@@ -3,6 +3,14 @@
 import { buildNets } from './nets.js';
 import { numberWires } from './number.js';
 import { problem, splitRef } from './model.js';
+import { makeMsg } from './words.js';
+/* i18n-ignore-start: the English source of the keys below */
+export const MESSAGES = {
+  'ccsch.plans.no_strip': '(no strip)',
+  'ccsch.plans.core_used_twice': 'Cable {cable} core {core} is used by two wires',
+};
+/* i18n-ignore-end */
+const msg = makeMsg(MESSAGES);
 
 export const csvCell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 export const toCsv = (rows) => rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
@@ -40,7 +48,7 @@ export function terminalPlan(sch, built = buildNets(sch)) {
   };
   for (const s of sch.symbols) {
     if (s.role !== 'terminal') continue;
-    const k = s.strip || '(no strip)'; if (!strips.has(k)) strips.set(k, []);
+    const k = s.strip || msg('ccsch.plans.no_strip'); if (!strips.has(k)) strips.set(k, []);
     const ids = s.pins.map((p) => p.id);
     strips.get(k).push({ id: s.id, number: s.number || '', a: side(s, ids[0]), b: ids[1] ? side(s, ids[1]) : null, part: s.part || '', sheet: s.sheet, col: s.col });
   }
@@ -62,7 +70,7 @@ export function cablePlan(sch, built = buildNets(sch)) {
     if (!w.cable) continue;
     if (!cables.has(w.cable)) cables.set(w.cable, { cable: w.cable, cores: [], length: 0 });
     const c = cables.get(w.cable);
-    if (w.core && c.cores.some((x) => x.core === w.core)) problems.push(problem('core-twice', 'error', 'Cable ' + w.cable + ' core ' + w.core + ' is used by two wires', { wire: w.id, cable: w.cable }));
+    if (w.core && c.cores.some((x) => x.core === w.core)) problems.push(problem('core-twice', 'error', msg('ccsch.plans.core_used_twice', { cable: w.cable, core: w.core }), { wire: w.id, cable: w.cable }));
     c.cores.push({ core: w.core || '', color: w.color || '', from: end(w.from), to: end(w.to), net: (built.netOf.get(w.from) || {}).name || '', number: nums.get(w.id) || '', length: w.length ?? null });
     if (w.length) c.length = Math.max(c.length, w.length);
   }

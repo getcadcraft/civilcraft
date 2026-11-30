@@ -1,0 +1,109 @@
+{
+ "cases": [
+  {
+   "id": "wn-demand",
+   "name": "Allocation conserves the total and matches hand arithmetic",
+   "result": "100 homes at 300 gpd is 20.83 gpm, 2 acres at 1,500 gpd per acre is 2.08 gpm, every flow is accounted for, a shared load adds back to its flow, every day pattern has a mean of exactly 1 (bin/test-waternet.mjs)"
+  },
+  {
+   "id": "wn-fire",
+   "name": "Fire flow against an independent bisection on the Hazen-Williams loss",
+   "result": "Available flow within 0.3 % of the independent answer for a 1,000 ft, 12 in main, and within 1 % of the Water mains window's own one-hydrant answer; a node already under the residual gives 0 (bin/test-waternet.mjs)"
+  },
+  {
+   "id": "wn-crit",
+   "name": "Outages in a dead-end line, a loop and a valved line",
+   "result": "Closing the pipe to a dead end cuts off exactly that junction's demand; in a loop one outage cuts off nothing; one valve in the middle of a line makes two sections and shutting the far one cuts off exactly its two junctions (bin/test-waternet.mjs)"
+  },
+  {
+   "id": "wn-quality",
+   "name": "Water age, chlorine and trace in one pipe, two feeds and a filling tank",
+   "result": "Age equals pipe volume over flow within 1.5 %; chlorine equals c0 times exp(-k t) within 1 %; two equal feeds trace 50 percent each within 0.5; a filling tank matches (L - L0)/L within 3 % (bin/test-waternet.mjs)"
+  },
+  {
+   "id": "wn-csv",
+   "name": "CSV quoting and formula guard",
+   "result": "Commas, quotes and a leading = or + are handled so a spreadsheet does not run a name as a formula (bin/test-waternet.mjs)"
+  },
+  {
+   "id": "wn-net1",
+   "name": "EPANET Example Network 1 (EPA, public domain), 24 hours with the tank rules",
+   "result": "Heads within 0.03 ft and flows within 0.15 gpm at hour 0; the tank level every hour within 0.03 ft and the pump flow within 0.2 gpm; the pump stops at 12.54 h and starts at 22.69 h; pump usage 57.7 %, kWh per million gallons within 0.3 % of EPANET 2.3.6's report (bin/test-waternet-11.mjs)"
+  },
+  {
+   "id": "wn-valves",
+   "name": "Flow-control and pressure-sustaining valves against EPANET 2.3.6",
+   "result": "Flow within 0.2 % and pressures within 0.12 psi for a flow-control valve at 200 and 600 gpm and a pressure-sustaining valve open and closed; throttling pressure-sustaining valve within 2 % (EPANET and we use slightly different psi per foot) (bin/test-waternet-11.mjs)"
+  },
+  {
+   "id": "wn-pdd",
+   "name": "Pressure-dependent demand and emitters against EPANET 2.3.6",
+   "result": "Net1 with every demand times 14, 20 to 60 psi, exponent 0.5: delivered flow within 0.6 gpm and pressure within 0.12 psi at every junction; emitters within 0.12 gpm and heads within 0.03 ft; the Wagner curve by hand (bin/test-waternet-11.mjs)"
+  },
+  {
+   "id": "wn-emerg",
+   "name": "Main break, power cut and fire against EPANET 2.3.6, and a tank by hand",
+   "result": "A tank feeding 100 gpm alone is empty at volume over flow, 9.79 h, within 0.005 h; the tank level every hour of a 4 h power cut within 0.05 ft and of a 1,500 gpm fire within 0.06 ft; pressures with a main closed within 0.12 psi (bin/test-waternet-11.mjs)"
+  },
+  {
+   "id": "wn-calib",
+   "name": "Calibration recovers a known roughness",
+   "result": "Readings from EPANET on Net1 with C 80, 130 and 70 in three groups, started at 100: each group recovered within 8 %, and a 30 % demand error found as a factor of 1.3 (bin/test-waternet-11.mjs)"
+  },
+  {
+   "id": "wn-size",
+   "name": "Pipe sizing against the closed form, and EPANET on the result",
+   "result": "One pipe gets the smallest listed size at or above the Hazen-Williams closed form; Net1 sized to 114 psi is checked by EPANET on the sized network (lowest 114.23 psi); a budget is never exceeded (bin/test-waternet-11.mjs)"
+  },
+  {
+   "id": "wn-hammer",
+   "name": "Water hammer against closed forms and an exact solution",
+   "result": "Instantaneous closure rises by a V/g (51.934 m, 1e-6 relative); the head repeats every 4L/a with the reflection at 2L/a; five closure curves (instant, 0.5 s, 5 s, two-stage, one segment or ten) equal the exact travelling-wave solution to under 0.00002 m; a slow closure is under Joukowsky; the peak converges as the grid is refined; a surge tank rises Q0 sqrt(L/(g A As)) (0.4555 m against 0.4558 m) with the Thoma period within 1 %; an air chamber matches a rigid-column RK4 integration within 3 % (20.09 m against 20.61 m); a pump stopping at once drops the head by a V/g at the first step; vapour pressure is flagged and never exceeded (bin/test-waternet-surge.mjs)"
+  },
+  {
+   "id": "wn-live",
+   "name": "Live data on EPANET Net1 with a known leak and noise (made-up readings, no real SCADA data)",
+   "result": "A 54 gpm emitter at a known junction from hour 30, every junction in turn, ten noise seeds each: a confirmed change within 2 h of the start in all 90 runs and none in 20 clean runs; the leak junction in the top 3 in 84 of 90 (top 1 in 57); the night-flow leak within 8 gpm of EPANET's emitter flow in every run (worst 5.3 gpm); CSV edge cases (separators, decimal comma, BOM, quality flags, bad values, regional dates, units, duplicates, gaps) (bin/test-waternet-live.mjs, 92 checks)"
+  },
+  {
+   "id": "sw-manning",
+   "name": "Manning flow in a circular pipe against the closed forms",
+   "result": "Full flow equals 0.3117/n D^(8/3) sqrt(S) (SI) and 0.463/n (feet); half depth carries half the full flow; the peak velocity is 1.1402 of full at y/D 0.8128 and the peak flow 1.0757 of full at y/D 0.938; area, perimeter, top width, normal depth and full flow equal CivilCraft's own hydro.js (bin/test-sewernet.mjs)"
+  },
+  {
+   "id": "sw-hand",
+   "name": "Peaking, time of concentration, rational method and RTK unit hydrographs by hand",
+   "result": "Harmon 3.8 at 1,000 people; FAA, Kerby, Kirpich and kinematic times of concentration to 0.02 min of hand values; rational Q = C i A exactly; steady rain on an RTK sewershed gives A times the sum of R times i; a one-inch pulse gives volume R A P and a peak within 3 % of 2 R A P / (T (1 + K)) (bin/test-sewernet.mjs)"
+  },
+  {
+   "id": "sw-steady",
+   "name": "Uniform flow, a wet well and mass balance",
+   "result": "One pipe at a steady inflow reaches the inflow and Manning's normal depth in steady, kinematic (1 %) and dynamic (5 %) routing; a wet well of 100 square feet with a 2 cfs inflow and a 6 cfs pump cycles every 225 s by hand within 20 s; every run balances mass within 1 to 2 % (bin/test-sewernet.mjs)"
+  },
+  {
+   "id": "sw-example1",
+   "name": "EPA SWMM 5 Example 1 (EPA, public domain): 8 subcatchments, Horton, 13 conduits",
+   "result": "Subcatchment runoff peaks within 0.02 % and hydrographs within 0.2 % of the peak; kinematic wave: conduit flow series within 0.3 % of the peak, peaks within 1.5 %, node depths within 0.004 ft, the flooded volume at node 10 within 0.2 %, total inflow 6.295 acre-ft as SWMM reports; dynamic wave: flow series within 0.4 % of the peak, peaks within 0.2 %, node depths within 0.02 ft, the flooded volume within 0.2 % (bin/test-sewernet.mjs; SWMM 5.2.4 as an oracle only, results in tools/sewernet-engine/ref)"
+  },
+  {
+   "id": "sw-extran",
+   "name": "EPA SWMM 5 Extran manual examples 1, 2 and 7: surcharge, a flooded manhole, trapezoidal channels, a pumped lift station",
+   "result": "Mean conduit flow series within 1.7 %, 1.9 % and 1.4 % of the peaks (worst pipe 3.9 %, 4.9 % and 3.0 %); node peak depths within 0.08 ft; the flooded volume within 0.2 % of SWMM's; the same manhole (80608) floods most; steps not converging in 8 trials 4 to 5 % (SWMM's own: 3.5 to 3.8 %); Extran 6 (Type 1 pump on the wet-well volume): mean 2.4 %, pump series 1.5 %, flooded volume within 2.4 % (bin/test-sewernet.mjs)"
+  },
+  {
+   "id": "wn-parcels",
+   "name": "Demands from parcels against hand arithmetic",
+   "result": "A 100 by 200 ft commercial parcel at 1,500 gal/day/acre is 0.4783 gpm, its centroid is found, homes equal the area over the area per home, metric parcels convert m2 to hectares, a parcel with no shape or no use is skipped and named, a host area for a curved boundary wins, and the loads reach the nearest junction with nothing lost (node bin/test-waternet-11.mjs, 173 checks pass and none fail, run 2026-11-28)"
+  },
+  {
+   "id": "wn-scenarios",
+   "name": "Scenarios side by side against EPANET 2.3.6",
+   "result": "Six scenarios read with one bad line refused by its number; closing a main gives node pressures within 0.12 psi of EPANET, a peak day of 1.5 times serves 1,650 against 1,100 and says +550, a diameter change equals a direct run, and a change to a pipe that is not there is reported rather than dropped (node bin/test-waternet-11.mjs, run 2026-11-28)"
+  },
+  {
+   "id": "wn-rules",
+   "name": "Control rules, valves and pump energy on EPANET Net1",
+   "result": "Four rules read back from their text and a fifth refused by line; over 24 hours the tank level is within 0.03 ft and the pump flow within 0.2 gpm of EPANET every hour, the pump stops at 140 ft (12.54 h) and starts at 110 ft (22.69 h), and pump energy and cost match EPANET's usage and kW within 0.3 percent (node bin/test-waternet-11.mjs, run 2026-11-28)"
+  }
+ ]
+}

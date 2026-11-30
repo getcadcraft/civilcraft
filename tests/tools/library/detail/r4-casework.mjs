@@ -285,8 +285,9 @@ P({ cat: 'casework/base', title: 'Generic jewelry display case',
     cab(a, { toe: 100, drawers: 1, drawerH: 150, doors: v.doors, pull: 'bar', topT: 35, swing: false });
     a.box(X0, YF, Z0 + 725, X1, YB, bz);
     for (const x of [X0, X1 - 25]) prismX(a, [[YF, bz], [YB, bz], [YB, Z1], [YF + 100, Z1]], x, x + 25);
-    prismX(a, [[YF, bz], [YF + 100, Z1], [YF + 100, Z1 - 8], [YF, bz + 8]], X0 + 25, X1 - 25);
-    a.box(X0 + 25, YB - 25, bz, X1 - 25, YB, Z1); a.box(X0 + 25, YF + 100, Z1 - 20, X1 - 25, YB, Z1);
+    // PS.11 (0.12): the glass front, back panel and top stop 0.5 mm short of the side frames and the top stops at the back panel, so no two solids share a face or overlap
+    prismX(a, [[YF + 0.5, bz + 0.5], [YF + 100, Z1 - 0.5], [YF + 100, Z1 - 8.5], [YF + 0.5, bz + 8]], X0 + 25.5, X1 - 25.5);
+    a.box(X0 + 25.5, YB - 25, bz, X1 - 25.5, YB, Z1); a.box(X0 + 25.5, YF + 100.5, Z1 - 20, X1 - 25.5, YB - 25.5, Z1);
     a.box(X0 + 40, YF + 130, bz + 120, X1 - 40, YB - 25, bz + 135); a.line(X0 + 25, YF + 100, X1 - 25, YF + 100, 'EQUIP-DETAIL');
     a.log('Added the drawer and door base, the side frames, the sloped glazed front, the glass top and the inner shelf (plan and 3D).');
   } });

@@ -12,6 +12,8 @@
   "ww.engine": "Kitas variklis: {name} ({license}) {why}",
   "ww.engine.held": "dar nesiūlomas: jo licencija laukia savininko sprendimo, todėl skriptas šiam varikliui nepateikiamas.",
   "ww.engine.ok": "gali veikti per CadCraft Studio, kai jis įdiegtas šiame kompiuteryje.",
+  "ww.settler": "Nusėdimo rezervuaras: dumblo sluoksnis {h} m iš {H} m (sluoksniai, kuriuose kietųjų dalelių koncentracija ne mažesnė nei {th} g/m3), išleidžiamame vandenyje kietųjų dalelių {x} g/m3, dumble {u} g/m3.",
+  "ww.settler.key": "Sluoksniai skaičiuojami nuo apačios į viršų, kietosios dalelės rodomos logaritminėje skalėje; įvedimo sluoksnis pažymėtas spalva, dumblo sluoksnis užbrūkšniuotas.",
   "calc.pick": "Skaičiuoklis",
   "calc.input": "Įvestis (JSON)",
   "calc.lede": "Pasirinkite skaičiuoklį, pakeiskite pavyzdinę įvestį ir paleiskite ją. Tai skaičiavimo priemonė, o ne inžinerinis patvirtinimas: įvestos konstantos pažymimos peržiūrai.",

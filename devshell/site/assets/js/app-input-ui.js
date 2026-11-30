@@ -533,6 +533,7 @@ function mount(cfg, reg) {
       cards,
       ...(alertBox ? [alertBox] : []),   // replaceChildren(null) writes the word "null" on the page (seen under the cards, 2026-11-12)
       el('p', { className: 'shell-hint-text' }, desc),
+      ...(LAB ? [aboutStyle(cur)] : []),
       el('label', { className: 'shell-check' }, every, ' ', T('shell.input.every')),
       el('p', { className: 'shell-hint-text', 'data-input-every-hint': '' }, fam ? T('shell.input.every.hint', { family: T('shell.input.family.' + fam) }) : T('shell.input.every.none')),
       el('div', { className: 'cc-in-setbtns' },
@@ -541,6 +542,55 @@ function mount(cfg, reg) {
         btn('shell.input.import', () => fileIn.click()),
         cur.builtin ? null : btn('shell.input.delete', () => removeCur())),
       fileIn);
+  }
+  // ---- what the style in use changes (owner 2026-11-28, lab builds): worked out from the style's own data, so it cannot drift from what the style does ----
+  const nowStyle = () => IP.resolve(raw(S.style) || STYLES[OWN], STYLES);
+  /** A style that takes orbit off the left button where the app's own views orbit with it (ModelCraft's left button always belongs to the tool). */
+  const leftLost = (m) => cfg.app !== 'modelcraft' && m.orbit3d?.left === 'none';
+  /** What to do instead: { text key, vars }. Shift with a panning button orbits. */
+  function orbitInstead(m) {
+    const by = (a) => IP.BUTTONS.find((b) => m.orbit3d?.[b] === a);
+    const o = by('orbit'), pan = by('pan');
+    if (o) return T('shell.input.about.orbit.drag', { button: T('shell.input.about.btn.' + o) });
+    return pan ? T('shell.input.about.orbit.shift', { button: T('shell.input.about.btn.' + pan) }) : T('shell.input.about.orbit.cube');
+  }
+  function aboutStyle(cur) {
+    const m = cur.mouse, rows = [];
+    const row = (k, v) => rows.push(el('dt', {}, T('shell.input.about.' + k)), el('dd', {}, v));
+    const screen = T('shell.input.about.layout.' + cur.layout);
+    row('screen', cur.commandLine && H.commandLine !== 'own' ? screen + ' ' + T('shell.input.about.cmdline') : screen);
+    row('mouse3d', m.orbit3d ? IP.BUTTONS.map((b) => T('shell.input.mouse.' + b) + ': ' + T('shell.input.mouse.act.' + (m.orbit3d[b] || 'none'))).join(' · ') : T('shell.input.about.mouse3d.own'));
+    row('pan2d', m.pan2d.length ? m.pan2d.map((b) => T('shell.input.mouse.' + b)).join(', ') : T('shell.input.mouse.act.none'));
+    row('wheel', T('shell.input.mouse.wheel.' + (m.wheel === -1 ? 'flip' : 'normal')));
+    if (cur.id !== OWN) {
+      const mine = new IP.KeyMatcher(cur, COMMANDS), own = new IP.KeyMatcher(IP.resolve(STYLES[OWN], STYLES), COMMANDS);
+      const n = COMMANDS.filter((c) => mine.keysOf(c.id).join('\n') !== own.keysOf(c.id).join('\n')).length;
+      row('keys', T(n ? 'shell.input.about.keys.n' : 'shell.input.about.keys.same', { n, style: nameOf(STYLES[OWN]) }));
+    }
+    const help = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-input-about-help': '' }, T('shell.input.about.help'));
+    help.addEventListener('click', () => { setHost.closest('dialog')?.close(); window.cadcraftHelp?.open('menus-keys-and-mouse'); });
+    return el('section', { className: 'cc-in-about', 'data-input-about': '', 'aria-live': 'polite' },
+      el('h4', {}, T('shell.input.about.title', { style: nameOf(raw(S.style) || STYLES[OWN]) })),
+      leftLost(m) ? el('p', { className: 'shell-alert', 'data-input-about-warn': '' }, T('shell.input.about.noleft') + ' ' + orbitInstead(m) + ' ' + T('shell.input.about.change')) : null,
+      el('dl', {}, rows), window.cadcraftHelp ? help : null);
+  }
+  // …and in the view itself: the first left drag in a 3D view that the style leaves doing nothing says so, once for each style on this page.
+  if (LAB) {
+    const told = new Set();
+    let from = null;
+    window.addEventListener('pointerdown', (e) => {
+      const view = e.button === 0 && e.pointerType === 'mouse' && !e.shiftKey && !e.ctrlKey && !e.metaKey && (window.ccViews?.list?.() || []).find((v) => v.kind === '3d' && v.el === e.target);
+      from = view ? { x: e.clientX, y: e.clientY } : null;
+    }, true);
+    window.addEventListener('pointerup', () => { from = null; }, true);
+    window.addEventListener('pointermove', (e) => {
+      if (!from || !(e.buttons & 1) || Math.hypot(e.clientX - from.x, e.clientY - from.y) < 40) return;
+      from = null;
+      const cur = nowStyle();
+      if (!leftLost(cur.mouse) || told.has(cur.id)) return;
+      told.add(cur.id);
+      status(T('shell.input.about.drag', { style: nameOf(raw(S.style) || STYLES[OWN]) }) + ' ' + orbitInstead(cur.mouse) + ' ' + T('shell.input.about.change.short'), true);
+    }, true);
   }
   setHost?.addEventListener('change', (e) => {
     if (e.target.name !== 'ccInputStyle') return;
@@ -805,7 +855,9 @@ function mount(cfg, reg) {
     });
   }
   /** Is this toolbar element one the palette should leave to paletteItems() (a command's own button, or the bar)? */
-  const ownButtons = () => new Set(COMMANDS.map(target).filter(Boolean));
+  // FX.679: built once per task, not once per toolbar element (a gather asked it for every element: hundreds of thousands of lookups, about 1.5 s per Ctrl+K in CadCraft)
+  let ownSet = null;
+  const ownButtons = () => { if (!ownSet) { ownSet = new Set(COMMANDS.map(target).filter(Boolean)); queueMicrotask(() => { ownSet = null; }); } return ownSet; };
   function covers(node) { return bar.contains(node) || ownButtons().has(node); }
 
   render();

@@ -18,6 +18,7 @@
 
 import { el } from './ui-util.js';
 import * as B from './basemap.js';
+import { IGN_LAYERS, ignRecord } from './map-presets-fr.js';
 import { byCode, crsFromEntry, crsFromPrj, frame, crsProblem, gridInfo } from './crs.js';
 import { t } from "./i18n.js";
 
@@ -532,6 +533,9 @@ export function install(host) {
         el('div', { className: 'cv-dlg-body' },
           top,
           el('section', { className: 'cv-crs-sec' }, el('h3', { className: 'cv-h3' }, t('mapl.layers')), rows),
+          el('section', { className: 'cv-crs-sec', dataset: { mapIgn: '' } }, el('h3', { className: 'cv-h3' }, t('mapl.ign.title')),
+            el('p', { className: 'cv-note' }, t('mapl.ign.help')),
+            el('div', { className: 'cv-links' }, ...IGN_LAYERS.map((p) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { mapIgnAdd: p.id }, title: p.credit }, t(p.key))))),
           el('section', { className: 'cv-crs-sec' }, el('h3', { className: 'cv-h3' }, t('mapl.add_layer')),
             el('div', { className: 'cv-props' }, el('label', { htmlFor: kindSel.id }, t('mapl.from')), kindSel),
             addBox, status),
@@ -699,6 +703,12 @@ export function install(host) {
         status.textContent = internetOn() ? t('mapl.added') : t('mapl.added_off');
       } catch (e) { status.textContent = e.message; }
     }
+    // FX.368: one click adds an IGN Géoplateforme layer (WMTS, web Mercator, no key); the grid stops at the deepest level the service serves
+    function addIgn(pid) {
+      const p = IGN_LAYERS.find((x) => x.id === pid); if (!p) return;
+      addMap(record({ ...ignRecord(p, t(p.key)), crs: crsFromEntry(byCode(3857)) }));
+      status.textContent = internetOn() ? t('mapl.added') : t('mapl.added_off');
+    }
     function addXyz() {
       try {
         const tpl = B.checkTemplate(addBox.querySelector('[data-map-url]').value);
@@ -718,6 +728,7 @@ export function install(host) {
       if (d.mapStop !== undefined) { ctrl?.abort(); return; }
       if (d.mapAddFound !== undefined) { addFound(); return; }
       if (d.mapAddXyz !== undefined) { addXyz(); return; }
+      if (d.mapIgnAdd) { addIgn(d.mapIgnAdd); return; }
       if (d.mapRemove) { const m = maps().find((x) => x.id === d.mapRemove); edit(t('mapl.undo.remove', { name: m?.name || '' }), (l) => { const i = l.findIndex((x) => x.id === d.mapRemove); if (i >= 0) l.splice(i, 1); }); runtime.delete(d.mapRemove); return; }
       if (d.mapMove) { edit(t('mapl.undo.reorder'), (l) => { const i = l.findIndex((x) => x.id === d.mapMove), j = i + Number(d.d); if (i >= 0 && j >= 0 && j < l.length) [l[i], l[j]] = [l[j], l[i]]; }); return; }
       if (d.mapZoom) { const m = maps().find((x) => x.id === d.mapZoom), cv = m && conv(m); if (!cv) return; const xs = [], ys = []; for (const [u, v] of [[0, 0], [m.width, 0], [m.width, m.height], [0, m.height]]) { const [x, y] = cv.fromSrc(...B.pixelToSystem([m.a0, m.a1, m.a2, m.a3, m.a4, m.a5], u, v)); xs.push(x); ys.push(y); } host.view.fit({ minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) }); }

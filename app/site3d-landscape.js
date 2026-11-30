@@ -145,6 +145,8 @@ export function roadMesh(B, corridors, L, exag, C) {
         n++;
       }
     }
+    // 0.12 SU.1937c: the pavement inside each curb return of a junction (corner polygon fans from junction-corner.js)
+    for (const f of c.cornerFill || []) for (const tri of f.fan || []) { face(B, L(tri[0].x, tri[0].y, tri[0].z), L(tri[1].x, tri[1].y, tri[1].z), L(tri[2].x, tri[2].y, tri[2].z), rgbOf(C.asphalt)); n++; }
   }
   return n;
 }

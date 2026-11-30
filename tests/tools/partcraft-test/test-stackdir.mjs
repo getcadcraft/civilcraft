@@ -141,10 +141,10 @@ export async function runStackDirTests({ ok, section }) {
     ok(A.fileVersion(asm) === 5 && A.readAssembly(A.toJSON(asm)).version === 5, 'a plain one-direction stack-up is still a version 5 file');
     asm.stackups = [{ ...s, links: [{ ...s.links[0], inst: id1 }] }];
     const v6 = A.readAssembly(A.toJSON(asm));
-    ok(A.VERSION === 6 && A.fileVersion(asm) === 6 && v6.version === 6 && v6.stackups[0].outputs.length === 2 && v6.stackups[0].links[0].inst === id1 && JSON.stringify(v6.stackups) === JSON.stringify(SU.readStackups(asm.stackups, [id1])), 'a stack-up with directions is a version 6 file and reads back the same');
+    ok(A.fileVersion(asm) === 6 && v6.version === 6 && v6.stackups[0].outputs.length === 2 && v6.stackups[0].links[0].inst === id1 && JSON.stringify(v6.stackups) === JSON.stringify(SU.readStackups(asm.stackups, [id1])), 'a stack-up with directions is a version 6 file and reads back the same');
     let refused = '';
-    try { A.readAssembly(JSON.stringify({ ...JSON.parse(A.toJSON(asm)), version: 7 })); } catch (e) { refused = e.message; }
-    ok(/newer/.test(refused), 'version 7 is refused as newer; 0.7, which reads up to 5, refuses version 6 the same way');
+    try { A.readAssembly(JSON.stringify({ ...JSON.parse(A.toJSON(asm)), version: A.VERSION + 1 })); } catch (e) { refused = e.message; }   // 0.12 ORS4.4: 7 is sub-assemblies and couplings
+    ok(/newer/.test(refused), 'a version newer than this one is refused as newer; 0.7, which reads up to 5, refuses version 6 the same way');
   }
 }
 

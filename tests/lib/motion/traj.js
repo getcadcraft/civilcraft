@@ -6,6 +6,7 @@
 import * as M from './math.js';
 import { ik } from './ik.js';
 import { rnea } from './dynamics.js';
+import { msg } from './msgs.js';
 
 /** 1-D rest-to-rest move of `delta` with peak speed vmax and acceleration amax: triangular when the distance is too short to reach vmax. */
 export function trapezoid(delta, vmax, amax) {
@@ -36,7 +37,7 @@ export function jointMove(robot, qa, qb, { vmax, amax = 2 } = {}) {
   const n = robot.dof, vm = (i) => Array.isArray(vmax) ? vmax[i] : (vmax ?? robot.dofJoints[i].limit?.velocity ?? 1), am = (i) => Array.isArray(amax) ? amax[i] : amax;
   const prof = qa.map((a, i) => trapezoid(qb[i] - a, vm(i), am(i))), T = Math.max(0, ...prof.map((p) => p.T));
   const problems = [], lim = robot.limits();
-  qb.forEach((v, i) => { if (v < lim[i].lower || v > lim[i].upper) problems.push(M.problem('limit', 'warning', `Target for joint "${robot.names[i]}" (${v}) is outside its limit.`, [{ id: robot.names[i] }])); });
+  qb.forEach((v, i) => { if (v < lim[i].lower || v > lim[i].upper) problems.push(M.problem('limit', 'warning', msg('ccmotion.traj.limit', { name: robot.names[i], value: v }), [{ id: robot.names[i] }])); });
   // every joint follows the slowest joint's profile scaled to its own distance, so all start and stop together
   const si = prof.reduce((b, p, i) => (p.T > prof[b].T ? i : b), 0), dS = qb[si] - qa[si];
   return { T, problems, at(t) {
@@ -51,7 +52,7 @@ export function linePath(robot, link, q0, pB, { n = 20, R, local, base } = {}) {
   let cur = q0.slice(), ok = true;
   for (let k = 1; k <= n; k++) {
     const p = M.add(pA, M.scale(M.sub(pB, pA), k / n)), r = ik(robot, link, R ? { p, R } : { p }, cur, { local, base });
-    if (!r.ok) { ok = false; problems.push(...r.problems.map((x) => ({ ...x, id: x.id + '@' + k, text: x.text + ` (step ${k} of ${n} along the line)` }))); break; }
+    if (!r.ok) { ok = false; problems.push(...r.problems.map((x) => ({ ...x, id: x.id + '@' + k, text: x.text + ' ' + msg('ccmotion.traj.step', { k, n }) }))); break; }
     cur = r.q; q.push(cur);
   }
   return { q, ok, problems };
@@ -61,6 +62,6 @@ export function linePath(robot, link, q0, pB, { n = 20, R, local, base } = {}) {
 export function checkTorques(robot, move, { samples = 50, gravity } = {}) {
   const peak = new Array(robot.dof).fill(0), problems = [];
   for (let k = 0; k <= samples; k++) { const s = move.at(move.T * k / samples), tau = rnea(robot, s.q, s.qd, s.qdd, { gravity }); tau.forEach((v, i) => { peak[i] = Math.max(peak[i], Math.abs(v)); }); }
-  robot.dofJoints.forEach((j, i) => { const e = j.limit?.effort; if (e && peak[i] > e) problems.push(M.problem('effort', 'warning', `Joint "${j.name}" needs a peak of ${peak[i].toFixed(2)} (N or N·m) on this move; its limit is ${e}.`, [{ id: j.name }], { found: peak[i], req: e })); });
+  robot.dofJoints.forEach((j, i) => { const e = j.limit?.effort; if (e && peak[i] > e) problems.push(M.problem('effort', 'warning', msg('ccmotion.traj.effort', { name: j.name, peak: peak[i].toFixed(2), limit: e }), [{ id: j.name }], { found: peak[i], req: e })); });
   return { peak, problems };
 }

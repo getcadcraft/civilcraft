@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Ükski parkimiskoht ei mahu: suurendage krunti või vähendage kohti.",
   "sp.pk.fine": "Sõiduk siseneb kõige raskemasse kohta, puudutamata naaberkohti ja rooli pöördepiirides.",
   "sp.pk.trouble": "{n} naaberparkimiskohta puudutatakse ning {p} rooli- või liigendipiiri saavutatakse.",
-  "sp.pk.note": "Kõige raskem koht on viimases reas viimane. Trass on sõidutee pöörde silutud kaar; tegelik juht võib sõita paremini või halvemini."
+  "sp.pk.note": "Kõige raskem koht on viimases reas viimane. Trass on sõidutee pöörde silutud kaar; tegelik juht võib sõita paremini või halvemini.",
+  "sp.fig.field": "Arv",
+  "sp.fig.value": "Väärtus",
+  "sp.fig.source": "Kust loeti",
+  "sp.fig.check": "Inimene on kontrollinud",
+  "sp.fig.link": "ava tekst",
+  "sp.fig.read": "loetud {date}",
+  "sp.fig.notchecked": "kontrollimata",
+  "sp.fig.checked": "kontrollitud {date}",
+  "sp.fig.tick": "Märgi {field} allikaga võrdlemisel kontrollituks",
+  "sp.fig.some": "Kontrollitud arve: {n} / {total}. Arvu ei loeta kontrollituks enne, kui inimene on selle märkinud tsiteeritud teksti järgi.",
+  "sp.fig.all": "Kõik arvud ({total}) on allikatega võrreldud ja kontrollitud.",
+  "sp.fig.dropped": "Arvud jäeti välja, sest nende allikas oli poolik: {list}."
 }

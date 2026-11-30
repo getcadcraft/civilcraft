@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Ingen plass får plass: gjør tomten større eller plassene mindre.",
   "sp.pk.fine": "Kjøretøyet svinger inn i den vanskeligste plassen uten å berøre naboene og innenfor styrelåsen.",
   "sp.pk.trouble": "{n} tilstøtende plasser berøres, og {p} grenser for styring eller knekk er nådd.",
-  "sp.pk.note": "Den vanskeligste plassen er den siste i siste rad. Banen er en glattet sving fra kjørebanen; en ekte sjåfør kan klare det bedre eller dårligere."
+  "sp.pk.note": "Den vanskeligste plassen er den siste i siste rad. Banen er en glattet sving fra kjørebanen; en ekte sjåfør kan klare det bedre eller dårligere.",
+  "sp.fig.field": "Tall",
+  "sp.fig.value": "Verdi",
+  "sp.fig.source": "Hvor den ble lest",
+  "sp.fig.check": "Kontrollert av en person",
+  "sp.fig.link": "åpne teksten",
+  "sp.fig.read": "lest {date}",
+  "sp.fig.notchecked": "ikke kontrollert",
+  "sp.fig.checked": "kontrollert {date}",
+  "sp.fig.tick": "Merk {field} som kontrollert mot kilden",
+  "sp.fig.some": "{n} av {total} tall kontrollert. Et tall er ikke kontrollert før en person har avmerket det mot teksten det siterer.",
+  "sp.fig.all": "Alle {total} tall er avmerket som kontrollert mot kildene.",
+  "sp.fig.dropped": "Tall utelatt fordi kilden var ufullstendig: {list}."
 }

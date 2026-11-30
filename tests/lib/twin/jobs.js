@@ -13,6 +13,7 @@
  *   jointValueAt(b, windows, t) → the joint's value at t: leaves home toward its far limit at its rate while a load is on the item, comes home at its rate after (never past a limit)
  *   jointPoses(behaviours, trace, t) → [{ id, part, value, matrix }] one entry per switched-on joint linked to an item that has a trace
  *   compose(M, J) → the part's world matrix with the joint turn applied in the part's own frame (column-major 4x4)
+ *   carriedPoses(poses, behaviours, matrixOf) → the poses with the parts each joint carries (behaviour.carries) moved along, chains included (see below)
  */
 import { conveyorOf, jointMatrix, sensorRay } from './behaviours.js';
 
@@ -91,6 +92,61 @@ export function jointValueAt(b, windows, t) {
 
 const mul = (A, B) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += A[k * 4 + r] * B[c * 4 + k]; return o; };
 export function compose(M, J) { return mul(M, J); }
+
+/** The inverse of a 4x4 (column-major) by Gauss-Jordan, or null when it has none. */
+function inv(m) {
+  const A = [0, 1, 2, 3].map((r) => [0, 1, 2, 3].map((c) => m[c * 4 + r])), I = [0, 1, 2, 3].map((r) => [0, 1, 2, 3].map((c) => (r === c ? 1 : 0)));
+  for (let c = 0; c < 4; c++) {
+    let p = c; for (let r = c + 1; r < 4; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    if (!(Math.abs(A[p][c]) > 1e-12)) return null;
+    [A[c], A[p]] = [A[p], A[c]]; [I[c], I[p]] = [I[p], I[c]];
+    const d = A[c][c]; for (let k = 0; k < 4; k++) { A[c][k] /= d; I[c][k] /= d; }
+    for (let r = 0; r < 4; r++) if (r !== c) { const f = A[r][c]; if (f) for (let k = 0; k < 4; k++) { A[r][k] -= f * A[c][k]; I[r][k] -= f * I[c][k]; } }
+  }
+  const o = new Array(16); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) o[c * 4 + r] = I[r][c]; return o;
+}
+const IDENT = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+const isIdent = (m) => m.every((x, i) => Math.abs(x - IDENT[i]) < 1e-9);
+
+/**
+ * TW.13: the parts a joint carries move with it. poses = jointPoses(…); matrixOf(partKey) → the part's world matrix at rest (null = not there).
+ * A part's motion = its carrier's motion (the joint it is listed under, first one wins), then its own joint's, so a carried part's own joint turns about an axis that
+ * moved with the carrier and a chain (A carries B, B carries C) follows through; a loop (A carries B, B carries A) stops where it closes.
+ * → every pose of jointPoses with `matrix` = the part's world matrix with all of that applied, plus one pose per carried part { id: '<joint id>><part>', part, carriedBy,
+ * matrix, value, home } (value 1 / home 0 while it is out, 0 / 0 at home); each pose gains `moved` (false = the part is where it rests).
+ */
+export function carriedPoses(poses, behaviours, matrixOf) {
+  const own = new Map(), carrier = new Map(), rest = new Map();
+  const M = (k) => { if (!rest.has(k)) rest.set(k, matrixOf(k) || null); return rest.get(k); };
+  for (const p of poses || []) {
+    const m = M(p.part), mi = m && inv(m); if (!mi || own.has(p.part)) continue;
+    own.set(p.part, mul(p.matrix, mi));   // the joint's motion in the world: (M · J) · M⁻¹
+  }
+  for (const b of behaviours || []) {
+    if (b.kind !== 'joint' || b.on === false || !Array.isArray(b.carries)) continue;
+    for (const c of b.carries) if (c !== b.part && !carrier.has(c)) carrier.set(c, { part: b.part, id: b.id });
+  }
+  // worked out fresh for each part (the lists are small): a cache filled while a loop is being closed would freeze a part at rest
+  const total = (k, seen = new Set()) => {
+    if (seen.has(k)) return IDENT;
+    seen.add(k);
+    const up = carrier.get(k), P = up ? total(up.part, seen) : IDENT, D = own.get(k) || IDENT;
+    return mul(P, D);
+  };
+  const out = [];
+  for (const p of poses || []) {
+    const m = M(p.part); if (!m) { out.push({ ...p, moved: Math.abs(p.value - p.home) > 1e-9 }); continue; }
+    const T = total(p.part); out.push({ ...p, matrix: mul(T, m), moved: !isIdent(T) });
+  }
+  const done = new Set((poses || []).map((p) => p.part));
+  for (const [k, up] of carrier) {
+    if (done.has(k)) continue;
+    const m = M(k); if (!m) continue;
+    const T = total(k), moved = !isIdent(T);
+    out.push({ id: up.id + '>' + k, part: k, carriedBy: up.id, matrix: mul(T, m), value: moved ? 1 : 0, home: 0, moved });
+  }
+  return out;
+}
 
 export function jointPoses(behaviours, trace, t, resolve) {
   const out = [];

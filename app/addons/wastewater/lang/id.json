@@ -12,6 +12,8 @@
   "ww.engine": "Mesin lain: {name} ({license}) {why}",
   "ww.engine.held": "belum ditawarkan: lisensinya menunggu pemilik dan tidak ada skrip yang dikirim untuknya.",
   "ww.engine.ok": "dapat dijalankan melalui CadCraft Studio saat sudah dipasang di komputer ini.",
+  "ww.settler": "Pengendap: selimut lumpur {h} m dari {H} m (lapisan pada atau di atas {th} g/m3), padatan efluen {x} g/m3, aliran bawah {u} g/m3.",
+  "ww.settler.key": "Lapisan dari bawah ke atas, padatan dalam skala logaritmik; lapisan umpan berwarna, selimut lumpur berbayang.",
   "calc.pick": "Kalkulator",
   "calc.input": "Input (JSON)",
   "calc.lede": "Pilih kalkulator, edit contoh input, lalu jalankan. Alat bantu hitung, bukan persetujuan teknik: konstanta yang diketik ditandai untuk ditinjau.",

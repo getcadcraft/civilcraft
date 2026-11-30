@@ -1,11 +1,11 @@
 ---
 title: Kaj je novega v 0.9 (prej)
-summary: Predloge koridorjev in terena, lovljenje ter gumbi Izberi med risanjem, analiza GIS s tabelo atributov, študije sence, sončne donosnosti, udobja in vetra za lokacijo, 3D pogled Upodobitev ter dodatka Oblaki točk in WaterCraft.
-keywords: kaj je novega 0.9, prejšnja izdaja, kaj je novega, 0.9, opombe ob izdaji, predloge koridorjev, predloge terena, urejevalnik predlog, tipični prerez, več koridorjev, lovljenje, izberi, premakni, kopiraj, zasukaj, tangenta, upodobitev, 3D upodobitev, analiza gis, pas, prekrivanje, prostorska združitev, tabela atributov, slog po atributu, študija sence, sončna donosnost, utci, udobje na prostem, študija vetra, openfoam, oblaki točk, las, laz, watercraft, požarni pretok, hidrant, starost vode, klor, odjemi, namigi, postavitev, dnevnik sprememb, spremembe, 0.8, 0.8.1, različica, nove funkcije, dež, zastajanje vode, prelivanje, zemeljska dela, uravnoteženje, prevoz, najboljša trasa, zadrževalnik, iztok, praznjenje, prosti bok, napredek, geodetski posnetek, dron, kup materiala, naslov v lokacijo, parcela, tla, poplava, stabilnost pobočja, Bishop, posedanje, križišče, označbe, prometni znaki, preglednost, izravnava, najmanjši kvadrati, poligonski vlak, odprti kop, blokovni model, radijska zveza, Fresnel, kretnica, križni prehod, jeziki, težave, v živo, dwg
-from: 4664522c
+summary: Predloge koridorjev in terena, lovljenje ter gumbi Izberi med risanjem, analiza GIS s tabelo atributov, študije sence, sončne donosnosti, udobja in vetra za lokacijo, 3D pogled Upodobitev ter dodatka Oblaki točk in WaterWorks.
+keywords: kaj je novega 0.9, prejšnja izdaja, kaj je novega, 0.9, opombe ob izdaji, predloge koridorjev, predloge terena, urejevalnik predlog, tipični prerez, več koridorjev, lovljenje, izberi, premakni, kopiraj, zasukaj, tangenta, upodobitev, 3D upodobitev, analiza gis, pas, prekrivanje, prostorska združitev, tabela atributov, slog po atributu, študija sence, sončna donosnost, utci, udobje na prostem, študija vetra, openfoam, oblaki točk, las, laz, waterworks, požarni pretok, hidrant, starost vode, klor, odjemi, namigi, postavitev, dnevnik sprememb, spremembe, 0.8, 0.8.1, različica, nove funkcije, dež, zastajanje vode, prelivanje, zemeljska dela, uravnoteženje, prevoz, najboljša trasa, zadrževalnik, iztok, praznjenje, prosti bok, napredek, geodetski posnetek, dron, kup materiala, naslov v lokacijo, parcela, tla, poplava, stabilnost pobočja, Bishop, posedanje, križišče, označbe, prometni znaki, preglednost, izravnava, najmanjši kvadrati, poligonski vlak, odprti kop, blokovni model, radijska zveza, Fresnel, kretnica, križni prehod, jeziki, težave, v živo, dwg
+from: 76946178
 ---
 
-To je, kaj se je spremenilo v CivilCraft 0.9 v primerjavi z 0.8.1. CivilCraft 0.9 je del CadCraft Studio 0.9 in njegovih osmih aplikacij. Glavni deli so predloge koridorjev in terena, lovljenje med risanjem, analiza GIS, študije sonca na lokaciji, sončne donosnosti, udobja in vetra ter dva dodatka: Oblaki točk in WaterCraft.
+To je, kaj se je spremenilo v CivilCraft 0.9 v primerjavi z 0.8.1. CivilCraft 0.9 je del CadCraft Studio 0.9 in njegovih osmih aplikacij. Glavni deli so predloge koridorjev in terena, lovljenje med risanjem, analiza GIS, študije sonca na lokaciji, sončne donosnosti, udobja in vetra ter dva dodatka: Oblaki točk in WaterWorks.
 
 ## Novo
 
@@ -37,9 +37,9 @@ To je, kaj se je spremenilo v CivilCraft 0.9 v primerjavi z 0.8.1. CivilCraft 0.
 
 - Vklopite {{ui:Oblaki točk}} v {{ui:Nastavitve}} › {{ui:Dodatki}}; v desnem podoknu se prikaže zavihek Oblaki točk. Odprite datoteko LAS ali LAZ, jo očistite, razvrstite na teren, rastje in stavbe, zgradite teren, plastnice in prostornine ter izvozite LAS ali LAZ. Glejte [Oblaki točk iz drona ali skenerja](topic:point-clouds).
 
-### WaterCraft (dodatek)
+### WaterWorks (dodatek)
 
-- Vklopite {{ui:WaterCraft (distribucija vode)}} v {{ui:Nastavitve}} › {{ui:Dodatki}}; prikaže se zavihek WaterCraft. Ima odjeme odjemalcev, požarni pretok pri vsakem hidrantu, kateri izpad voda najbolj škoduje ter starost vode in klor, vsak shranjen kot CSV. Glejte [WaterCraft: odjemi, požarni pretok, izpadi in starost vode](topic:watercraft).
+- Vklopite {{ui:WaterWorks}} v {{ui:Nastavitve}} › {{ui:Dodatki}}; prikaže se zavihek WaterWorks. Ima odjeme odjemalcev, požarni pretok pri vsakem hidrantu, kateri izpad voda najbolj škoduje ter starost vode in klor, vsak shranjen kot CSV. Glejte [WaterWorks: odjemi, požarni pretok, izpadi in starost vode](topic:waterworks).
 
 ### Skupno delo
 
@@ -66,7 +66,7 @@ To je, kaj se je spremenilo v CivilCraft 0.9 v primerjavi z 0.8.1. CivilCraft 0.
 - Oblaki točk so bili preizkušeni na izmišljenih datotekah, ne na pravem snemanju z dronom. Berejo se samo LAS in LAZ.
 - Analiza GIS je bila preizkušena na izmišljenih slojih.
 - Senca, sonce in udobje so načrtovalne ocene; veter je nepreverjeno presejanje. Nič od tega ni projektna vrednost.
-- WaterCraft je pomoč pri izračunih, preverjena na izmišljenih omrežjih. Vodni inženir odloči, kaj številke veljajo.
+- WaterWorks je pomoč pri izračunih, preverjena na izmišljenih omrežjih. Vodni inženir odloči, kaj številke veljajo.
 - Jeziki poleg angleščine so strojni osnutki.
 - Namestitveni programi za Windows niso podpisani s kodo, slika diska za macOS pa ni notarizirana.
 

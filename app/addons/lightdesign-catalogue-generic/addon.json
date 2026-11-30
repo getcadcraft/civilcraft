@@ -1,0 +1,25 @@
+{
+  "id": "lightdesign-catalogue-generic",
+  "name": "Generic luminaires (luminaire catalogue)",
+  "version": "0.12.0",
+  "apps": [
+    "cadcraft",
+    "bimcraft",
+    "civilcraft",
+    "modelcraft"
+  ],
+  "api": "1.0",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [],
+  "needs": [
+    {
+      "id": "lightdesign",
+      "range": "*"
+    }
+  ],
+  "description": "16 luminaire files for the Interior lighting design catalogue list: Generic luminaires. Synthetic luminaires of typical figures, not a maker's products. A design aid.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "default": "off"
+}

@@ -1,11 +1,17 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** Shared bits of cc-risk: the problem shape (docs/0.8-PROBLEMS-SPEC.md, rule 29), the method/limits record, and a small dense solver. */
+import { msg } from './messages.js';
+export { msg, setTranslator } from './messages.js';
 
 export function problem(code, severity, text, about = [], extra = {}) {
   return { id: 'risk:' + code + ':' + about.map((a) => a.id).join(','), code, severity, text, about, source: { kind: 'engine', name: 'cc-risk' }, ...extra };
 }
-/** Every result says how it was computed and what it does not do. */
-export function method(name, ref, limits) { return { name, ref, limits }; }
+/**
+ * Every result says how it was computed and what it does not do. name, ref and each limit are text or a message { key, fills }; a message is
+ * read when the record is read (not when the module loads), so it follows the page's language.
+ */
+const words = (x) => (x && typeof x === 'object' && typeof x.key === 'string' ? msg(x.key, x.fills || {}) : x);
+export function method(name, ref, limits) { return { get name() { return words(name); }, get ref() { return words(ref); }, get limits() { return limits.map(words); } }; }
 
 /** Solve A x = b by Gaussian elimination with partial pivoting; null when singular. A is an array of rows. */
 export function solve(A, b) {

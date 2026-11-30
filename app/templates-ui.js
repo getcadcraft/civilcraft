@@ -463,7 +463,8 @@ export function createTemplates(ctx) {
     const shapes = [['', t('tpl.tt.whole')],
       ...(s.parcels || []).map((x) => ['parcel:' + x.id, t('tpl.tt.parcel', { name: x.name })]),
       ...s.pads.map((x) => ['pad:' + x.id, t('tpl.tt.pad', { name: x.name })]),
-      ...(s.features || []).filter((f) => f.closed).map((x) => ['feature:' + x.id, t('tpl.tt.feature', { name: x.name })])];
+      ...(s.features || []).filter((f) => f.closed).map((x) => ['feature:' + x.id, t('tpl.tt.feature', { name: x.name })]),
+      ...(s.terrains || []).filter((tn) => tn.boundary).map((tn) => ['terrain:' + tn.id, t('tpl.tt.terrain', { name: tn.name })])];   // 0.12 pass 163: a terrain's exterior boundary
     const edit = (label, i, fn) => P().change(label, (st) => { fn(st.terrainTemplates[i], st); });
     list.forEach((x, i) => {
       const r = res.find((y) => y.id === x.id), tpl = tpls.find((y) => y.id === x.tpl);
@@ -471,9 +472,9 @@ export function createTemplates(ctx) {
       pick.addEventListener('change', () => edit(t('tpl.undo.tt'), i, (z) => { z.tpl = pick.value; delete z.params; }));
       const surf = el('select', { className: 'cv-select', 'aria-label': t('tpl.tt.surface', { name: x.name }), 'data-tt-surface': x.id }, el('option', { value: 'eg', selected: x.surface !== 'fg' }, t('tpl.tt.eg')), el('option', { value: 'fg', selected: x.surface === 'fg' }, t('tpl.tt.fg')));
       surf.addEventListener('change', () => edit(t('tpl.undo.tt'), i, (z) => { z.surface = surf.value; }));
-      const cur = x.clip ? x.clip.kind + ':' + x.clip.id : '';
+      const cur = x.clip ? (x.clip.terrain ? 'terrain:' + x.clip.terrain : x.clip.kind + ':' + x.clip.id) : '';
       const shape = el('select', { className: 'cv-select', 'aria-label': t('tpl.tt.shape', { name: x.name }), 'data-tt-shape': x.id }, ...shapes.map(([v, l]) => el('option', { value: v, selected: v === cur }, l)));
-      shape.addEventListener('change', () => edit(t('tpl.undo.tt'), i, (z) => { const [k, id] = shape.value.split(':'); z.clip = k ? { kind: k, id } : null; }));
+      shape.addEventListener('change', () => edit(t('tpl.undo.tt'), i, (z) => { const [k, id] = shape.value.split(':'); const tn = k === 'terrain' ? (P().state.terrains || []).find((q) => q.id === id) : null; z.clip = tn && tn.boundary ? { kind: 'feature', id: tn.boundary, terrain: tn.id } : k && k !== 'terrain' ? { kind: k, id } : null; }));
       const nm = el('input', { type: 'text', className: 'cv-input', value: x.name, maxLength: 80, 'aria-label': t('tpl.tt.name', { n: i + 1 }), 'data-tt-name': x.id });
       nm.addEventListener('change', () => edit(t('tpl.undo.tt'), i, (z) => { z.name = nm.value.trim().slice(0, 80) || t('tpl.tt.default', { n: i + 1 }); }));
       const box = el('div', { className: 'cv-tpl-region', 'data-tt': x.id },
@@ -527,12 +528,29 @@ export function createTemplates(ctx) {
     return out;
   }
 
+  /** 0.12 pass 163 (Terrains explorer › Terrain template…): a terrain template on the proposed surface, its shape the terrain's exterior
+   *  boundary (kept by the terrain's id), then Properties shows it. One undo step. A terrain that already has one just shows it. → the template's id. */
+  function addForTerrain(tn) {
+    const have = (P().state.terrainTemplates || []).find((x) => x.clip && x.clip.terrain === tn.id);
+    let id = have?.id;
+    if (!have) {
+      id = 'tt' + (P().state.seq || 1);
+      P().change(t('tpl.undo.tt'), (st) => {
+        const cur = (st.terrains || []).find((q) => q.id === tn.id), tid = (st.templates || []).find((y) => y.kind === 'terrain')?.id || exampleIn(st, 'topsoil'), n = st.seq || 1; st.seq = n + 1;
+        (st.terrainTemplates ||= []).push({ id: 'tt' + n, name: t('tpl.tt.named', { name: tn.name }), tpl: tid, surface: 'fg', clip: { kind: 'feature', id: cur.boundary, terrain: tn.id } });
+      });
+    }
+    ctx.showProject();
+    requestAnimationFrame(() => { const b = root().querySelector('[data-tt="' + id + '"]') || root().querySelector('[data-tt-block]'); b?.scrollIntoView?.({ block: 'center' }); b?.querySelector?.('select')?.focus?.(); });
+    return id;
+  }
+
   function command(c) {
     if (c === 'corridor-templates') { openManager(); return true; }
     if (c === 'terrain-templates') { ctx.showProject(); requestAnimationFrame(() => root().querySelector('[data-tt-block]')?.focus()); return true; }
     return false;
   }
-  return { command, corridorBlock, moreCorridors, terrainBlock, materialsBlock, sceneItems, library, openManager, openEditor, importText, label };
+  return { command, addForTerrain, corridorBlock, moreCorridors, terrainBlock, materialsBlock, sceneItems, library, openManager, openEditor, importText, label };
 }
 
 export { CORRIDOR_LINES };

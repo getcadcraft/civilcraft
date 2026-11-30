@@ -1,0 +1,14 @@
+{
+  "id": "site-fr-ban",
+  "name": "Address search (BAN, France)",
+  "version": "0.12.0",
+  "apps": ["civilcraft"],
+  "api": "1.0",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": ["network"],
+  "description": "Finds the latitude and longitude of a French address with the Base Adresse Nationale, through the IGN Géoplateforme geocoding service (Licence Ouverte; no key). Your address goes from this browser straight to data.geopf.fr, only when you press its button in Surface › More › Address to site; nothing is sent at start-up, and the answer is kept 24 hours in this browser.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "default": "off"
+}

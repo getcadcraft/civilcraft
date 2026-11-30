@@ -2,7 +2,7 @@
 title: Wat is er nieuw in 0.7 (eerder)
 summary: CivilCraft 0.7 voegt een werkomgeving Elektriciteitslijnen toe (bovenleidingen en ondergrondse kabels met uw eigen bibliotheken, doorhang en spanning, controles op vrije ruimte en sterkte, spanningstabellen, hoeveelheden, bladen en GIS), een werkomgeving Landschap (een plantenlijst, beplantingsplannen en staten, grading voor het landschap, bestrating, muren en trappen, een hulpmiddel voor de berekening van beregening, landschapsbladen en vrije objecten), gebouwmassa's met zelf ingetypte bouwgrenzen en zonuren, klothoïde-spiralen, corridors opgebouwd uit onderdelen aan elke kant, USD-export en meer hulpmiddelen voor AI-assistenten.
 keywords: wat is er nieuw 0.7, eerdere uitgave, release notes, wijzigingenlijst, wijzigingen, 0.7, versie, nieuwe functies, landschap, werkomgeving landschap, plantenlijst, planten, beplanting, plantenstaat, vak, haag, grading, platform, berm, greppel, hoogtepunt, hellingsanalyse, waterplassen, verharding, bestrating, pad, muur, trottoirband, trap, hellingbaan, trappen, beregening, sproeier, druppel, landschapsbladen, vrij object, gebouwmassa, massa, bruto vloeroppervlak, zonering, bouwafstand, envelop, hemelvlak, vloeroppervlakteratio, bebouwingsgraad, zonuren, schaduw, ifc, uitwerken in bimcraft, spiraal, klothoïde, overgang, assemblage, opsluitband, goot, trottoir, usd, assistenten, eenheden, portugees
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Dit is wat er is veranderd in CivilCraft 0.7, vergeleken met 0.6. De grootste nieuwe onderdelen zijn de werkomgevingen Elektriciteitslijnen en Landschap en de gebouwmassa's.

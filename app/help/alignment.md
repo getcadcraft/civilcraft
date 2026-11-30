@@ -83,10 +83,24 @@ On a Mac keyboard, the key labeled **delete** is {{key:Backspace}} to the browse
 - [Design a vertical profile](topic:profile).
 ## Design speed and class
 
-Under the alignment's Properties, **Design speed** (km/h or mph) and **Design class** are kept with the alignment, saved in the project and written to IFC (Pset_RoadDesignCriteriaCommon). CivilCraft has no table that ties a speed to a minimum radius, so nothing is checked from them: set **Minimum radius** from your own design standard.
+Under the alignment's Properties, **Design speed** (km/h or mph) and **Design class** are kept with the alignment, saved in the project and written to IFC (Pset_RoadDesignCriteriaCommon). They are not checked by themselves: to check an alignment against a national standard, use **Check against a national standard** (next section), or set **Minimum radius** from your own design standard.
 
 ## Spirals
 
 A curve can have a clothoid spiral at either end: tangent, spiral, curve, spiral, tangent. In the PI table, type a length in **Spiral in** and **Spiral out** for a PI that has a radius. The PI stays where it is; the curve moves in to make room, so the tangent distance grows by the spiral's offset. The two lengths can differ, and a PI with only one length gets a spiral at that end only.
 
 The curve list then reads TS, SC, CS and ST (tangent to spiral, spiral to curve, curve to spiral, spiral to tangent) with the spiral angle θs, the tangent distances and the external distance. Stations run along the spirals like everywhere else. Spirals that together turn more than the curve does are refused with the PI named; a spiral longer than the tangent allows is an overlap, as for any curve. Superelevation uses the spiral as its runoff (see [Corridor](topic:corridor)).
+
+## Check against a national standard
+
+Under the alignment's Properties, **Check against a national standard** lets you choose a standard and one of its categories. CivilCraft then checks the alignment's plan and design profile and lists each finding in Problems and in that block, naming the number and where it is printed (document, edition, page, table or section).
+
+What is checked, where the standard gives a value: a radius under the minimum, a curve below the transition threshold with no transition or one that is too short, the radius ratio and the straight length between successive curves, the maximum grade, and crest and sag curve radii (a radius under the normal radius is a note, under the minimum a warning).
+
+Sources, each entered from the document its publisher issues, on 2026-11-25:
+
+- **ICTAAL**, edition 2015 with the 2021 update (Cerema): categories L1 and L2 for the main carriageway, and the branch and ramp classes of chapter 5.
+- **ICTAVRU**, March 2009 reissue (Certu, now Cerema): categories A 80, A 100, U 60 and U 80.
+- **ARP 1994**: no value is entered. The 1994 edition is not available as a document from its publisher, and values are never taken from other copies.
+
+The block also lists every number used for the chosen category with its page, and what was not entered. Each standard says it was entered from the published document and **not yet checked by a road engineer**. This is a check against entered tables, not a compliance statement: the registered professional decides, with the printed standard in hand. Cross-fall in the standard's own terms is used only to size the transitions. The structure holds other countries' tables in the same shape.

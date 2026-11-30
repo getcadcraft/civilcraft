@@ -14,16 +14,35 @@
  * references are listed in its documentation); it is not re-checked here beyond the tests against NIST figures printed in textbooks.
  */
 import { COMPONENTS, R, T0 } from './data.js';
+import { makeMsg } from './words.js';
+
+/* i18n-ignore-start: the English source of the keys below */
+export const MESSAGES = {
+  'ccproc.coolprop.not_loaded': 'CoolProp could not be loaded ({reason}). It is an add-on that loads the first time a pure fluid is asked for.',
+  'ccproc.coolprop.no_fluid': 'CoolProp: no fluid is mapped for "{id}" (known: {known}).',
+  'ccproc.coolprop.no_state': 'CoolProp has no state for {fluid} at {T} K and {P} Pa.',
+  'ccproc.coolprop.no_saturation': 'CoolProp: {fluid} has no saturation state at {T} K (above the critical point or below the triple point).',
+  'ccproc.coolprop.no_cp': 'CoolProp: no ideal-gas heat capacity for {fluid}',
+  'ccproc.coolprop.unknown_fluid': 'CoolProp does not know "{fluid}".',
+  'ccproc.coolprop.fit_note': 'Constants and the heat-capacity fit are CoolProp {version}; the heat-capacity fit is a quadratic over 250–700 K (worst error {worst} %).',
+  'ccproc.coolprop.source': 'CoolProp (MIT); see the add-on notes',
+};
+/* i18n-ignore-end */
+const msg = makeMsg(MESSAGES);
 
 export const FLUIDS = {
   methane: 'Methane', ethane: 'Ethane', propane: 'Propane', nbutane: 'n-Butane', npentane: 'n-Pentane', nhexane: 'n-Hexane', ethylene: 'Ethylene', propylene: 'Propylene',
   benzene: 'Benzene', toluene: 'Toluene', water: 'Water', methanol: 'Methanol', ethanol: 'Ethanol', acetone: 'Acetone', ammonia: 'Ammonia', nitrogen: 'Nitrogen',
   oxygen: 'Oxygen', hydrogen: 'Hydrogen', co: 'CarbonMonoxide', co2: 'CO2', h2s: 'HydrogenSulfide',
 };
-export const DEFAULT_URL = '/assets/vendor/coolprop/current/coolprop.js';
+/** FX.426: the literal stays (devshell/edition.php and the packers read it to ship and pin the library). */
+export const VENDOR_PATH = '/assets/vendor/coolprop/current/coolprop.js';
+/** In a page: relative to this file (<app>/<build>/process/ -> assets/), so a packed edition, Studio and the site all find their own copy;
+ *  a copy run from a blob: URL (new URL(.., import.meta.url) throws there) keeps the site's address. */
+export const DEFAULT_URL = (() => { try { return new URL('../../../../' + VENDOR_PATH.slice('/assets/'.length), import.meta.url).href; } catch { return VENDOR_PATH; } })();
 
 let loading = null;
-/** In Node (tests, the CLI) there is no site to fetch from: walk up from this file to the vendored folder. A browser always uses DEFAULT_URL. */
+/** In Node (tests, the CLI) there is no site to fetch from: walk up from this file to the vendored folder. A browser uses DEFAULT_URL. */
 export async function nodeUrl(rel = 'assets/vendor/coolprop/current/coolprop.js') {
   if (typeof document !== 'undefined' || typeof process === 'undefined' || !process.versions?.node) return null;
   const { existsSync } = await import(/* @vite-ignore */ 'node:fs'), { fileURLToPath, pathToFileURL } = await import(/* @vite-ignore */ 'node:url'), path = await import(/* @vite-ignore */ 'node:path');
@@ -33,12 +52,12 @@ export async function nodeUrl(rel = 'assets/vendor/coolprop/current/coolprop.js'
 }
 /** The module, loaded once. In a browser: `await loadCoolProp()`; in Node pass { url: 'file:///…/coolprop.js' }. `importer` is for tests. */
 export function loadCoolProp({ url, importer = (u) => import(/* @vite-ignore */ u) } = {}) {
-  loading ||= Promise.resolve(url || nodeUrl().then((u) => u || DEFAULT_URL)).then((u) => importer(u)).then((m) => (m.default || m)()).catch((e) => { loading = null; throw new Error('CoolProp could not be loaded (' + (e && e.message ? e.message : e) + '). It is an add-on that loads the first time a pure fluid is asked for.'); });
+  loading ||= Promise.resolve(url || nodeUrl().then((u) => u || DEFAULT_URL)).then((u) => importer(u)).then((m) => (m.default || m)()).catch((e) => { loading = null; throw new Error(msg('ccproc.coolprop.not_loaded', { reason: e && e.message ? e.message : e })); });
   return loading;
 }
 export const forget = () => { loading = null; };
 
-const fluidOf = (id) => { const f = FLUIDS[id]; if (!f) throw new Error('CoolProp: no fluid is mapped for "' + id + '" (known: ' + Object.keys(FLUIDS).join(', ') + ').'); return f; };
+const fluidOf = (id) => { const f = FLUIDS[id]; if (!f) throw new Error(msg('ccproc.coolprop.no_fluid', { id, known: Object.keys(FLUIDS).join(', ') })); return f; };
 const g = (cp, k, f) => cp.PropsSI(k, '', 0, '', 0, f);
 const refs = new Map();           // id → the offsets that move CoolProp's reference state onto the package's
 function reference(cp, id) {
@@ -51,7 +70,7 @@ function reference(cp, id) {
 export function props(cp, id, T, P) {
   const f = fluidOf(id), o = reference(cp, id), q = (k) => cp.PropsSI(k, 'T', T, 'P', P, f);
   const H = q('Hmolar'), S = q('Smolar');
-  if (!Number.isFinite(H) || !Number.isFinite(S)) throw new Error('CoolProp has no state for ' + f + ' at ' + T + ' K and ' + P + ' Pa.');
+  if (!Number.isFinite(H) || !Number.isFinite(S)) throw new Error(msg('ccproc.coolprop.no_state', { fluid: f, T, P }));
   const out = { H: H + o.dH, S: S + o.dS, Cp: q('Cpmolar'), rho: q('Dmolar'), MW: g(cp, 'molar_mass', f) * 1000, phase: phaseOf(cp, f, T, P) };
   for (const [k, key] of [['mu', 'viscosity'], ['k', 'conductivity']]) { const v = q(key); if (Number.isFinite(v)) out[k] = v; }
   return out;
@@ -65,7 +84,7 @@ function phaseOf(cp, f, T, P) {
 }
 export function saturation(cp, id, T) {
   const f = fluidOf(id), q = (k, Q) => cp.PropsSI(k, 'T', T, 'Q', Q, f);
-  const P = q('P', 0); if (!Number.isFinite(P)) throw new Error('CoolProp: ' + f + ' has no saturation state at ' + T + ' K (above the critical point or below the triple point).');
+  const P = q('P', 0); if (!Number.isFinite(P)) throw new Error(msg('ccproc.coolprop.no_saturation', { fluid: f, T }));
   return { T, P, rhoL: q('Dmolar', 0), rhoV: q('Dmolar', 1), hvap: q('Hmolar', 1) - q('Hmolar', 0) };
 }
 export function backend(cp) {
@@ -76,7 +95,7 @@ export function backend(cp) {
 export function fitCp(cp, id, range = [250, 700]) {
   const f = fluidOf(id), pts = [];
   for (let i = 0; i <= 12; i++) { const T = range[0] + (range[1] - range[0]) * i / 12, h = cp.PropsSI('Hmolar', 'T', T + 0.5, 'Dmolar', 1e-4, f) - cp.PropsSI('Hmolar', 'T', T - 0.5, 'Dmolar', 1e-4, f); if (Number.isFinite(h)) pts.push([T, h / R]); }
-  if (pts.length < 4) throw new Error('CoolProp: no ideal-gas heat capacity for ' + f);
+  if (pts.length < 4) throw new Error(msg('ccproc.coolprop.no_cp', { fluid: f }));
   const M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], v = [0, 0, 0];
   for (const [T, c] of pts) { const b = [1, T, T * T]; for (let i = 0; i < 3; i++) { v[i] += b[i] * c; for (let j = 0; j < 3; j++) M[i][j] += b[i] * b[j]; } }
   // 3x3 solve by Cramer's rule (well-conditioned after scaling T)
@@ -90,13 +109,13 @@ export function fitCp(cp, id, range = [250, 700]) {
 export function componentFromFluid(cp, id, { fluid, newId } = {}) {
   const f = fluid || fluidOf(id);
   const Tc = g(cp, 'Tcrit', f), Pc = g(cp, 'pcrit', f), omega = g(cp, 'acentric', f), MW = g(cp, 'molar_mass', f) * 1000;
-  if (![Tc, Pc, omega, MW].every(Number.isFinite)) throw new Error('CoolProp does not know "' + f + '".');
+  if (![Tc, Pc, omega, MW].every(Number.isFinite)) throw new Error(msg('ccproc.coolprop.unknown_fluid', { fluid: f }));
   const Tb = cp.PropsSI('T', 'P', 101325, 'Q', 0, f), dH = Number.isFinite(Tb) ? cp.PropsSI('Hmolar', 'P', 101325, 'Q', 1, f) - cp.PropsSI('Hmolar', 'P', 101325, 'Q', 0, f) : null;
   const known = COMPONENTS[id], fit = fitFluid(cp, f);
-  const notes = ['Constants and the heat-capacity fit are CoolProp ' + (cp.get_global_param_string ? String(cp.get_global_param_string('version') || '') : '') + '; the heat-capacity fit is a quadratic over 250–700 K (worst error ' + (fit.worst * 100).toFixed(2) + ' %).'];
+  const notes = [msg('ccproc.coolprop.fit_note', { version: cp.get_global_param_string ? String(cp.get_global_param_string('version') || '') : '', worst: (fit.worst * 100).toFixed(2) })];
   if (!known || known.hf == null) notes.push('Formation enthalpy is not in CoolProp: hf = 0, so reaction energy balances with this component are wrong until a value is typed.');
   return { id: newId || id, name: f, formula: known?.formula || '', MW, Tc, Pc: Pc / 1e5, omega, Tb: Number.isFinite(Tb) ? Tb : null, dHvapTb: dH,
-    antoine: null, cp: { A: fit.A, B: fit.B, C: fit.C, D: 0 }, hf: known?.hf ?? 0, gf: known?.gf ?? null, src: 'CoolProp (MIT); see the add-on notes', notes };
+    antoine: null, cp: { A: fit.A, B: fit.B, C: fit.C, D: 0 }, hf: known?.hf ?? 0, gf: known?.gf ?? null, src: msg('ccproc.coolprop.source'), notes };
 }
 function fitFluid(cp, f) {
   const key = '__fluid:' + f; FLUIDS[key] = f; try { return fitCp(cp, key); } finally { delete FLUIDS[key]; }

@@ -8,7 +8,7 @@ export const numInput = (value, attrs = {}) => el('input', { type: 'number', val
 export function select(options, value) { const s = el('select', {}, ...options.map(([v, l]) => el('option', { value: String(v) }, l))); if (value !== undefined) s.value = String(value); return s; }
 export function table(head, rows) {
   return el('table', { className: 'sp-table' }, el('thead', {}, el('tr', {}, ...head.map((h) => el('th', {}, h)))),
-    el('tbody', {}, ...rows.map((r) => el('tr', { className: r.cls || '' }, ...r.cells.map((c) => el('td', {}, c == null ? '–' : String(c)))))));
+    el('tbody', {}, ...rows.map((r) => el('tr', { className: r.cls || '' }, ...r.cells.map((c) => el('td', {}, c == null ? '–' : c instanceof Node ? c : String(c))   /* DC.127: a cell may be an element (a link, a tick) */)))));
 }
 export function download(name, text, type = 'text/csv') {
   const a = el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });

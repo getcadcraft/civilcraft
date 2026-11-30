@@ -42,11 +42,40 @@ function sweepY(prof, cx, cy, cz, n = 36, a0 = 0, a1 = TAU, sx = 1, sz = 1) {
   return tris;
 }
 /** frustum between two polygons with the same point count: [x, y] at height zA and zB, both capped */
-function frustum(pa, za, pb, zb) {
+/** PS.11 (0.12): is a plane outline concave (the heart's notch)? */
+function concaveOutline(p) { let sg = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], c = p[(i + 2) % p.length]; const k = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); if (k !== 0) { if (sg && m.sign(k) !== sg) return true; sg = m.sign(k); } } return false; }
+/** ear clipping of a simple outline: index triples in the outline's own winding */
+function earClip(p) {
+  const idx = p.map((_, i) => i); let area = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; area += p[i][0] * q[1] - q[0] * p[i][1]; }
+  const sgn = area >= 0 ? 1 : -1, out = [], cr = (a, b, c) => ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) * sgn;
+  const inside = (q, a, b, c) => cr(a, b, q) >= 0 && cr(b, c, q) >= 0 && cr(c, a, q) >= 0;
+  let guard = p.length * p.length;
+  while (idx.length > 3 && guard-- > 0) {
+    let cut = false;
+    for (let k = 0; k < idx.length; k++) {
+      const ia = idx[(k + idx.length - 1) % idx.length], ib = idx[k], ic = idx[(k + 1) % idx.length], a = p[ia], b = p[ib], c = p[ic];
+      if (cr(a, b, c) <= 0) continue;
+      if (idx.some((j) => j !== ia && j !== ib && j !== ic && inside(p[j], a, b, c))) continue;
+      out.push([ia, ib, ic]); idx.splice(k, 1); cut = true; break;
+    }
+    if (!cut) break;
+  }
+  if (idx.length === 3) out.push([idx[0], idx[1], idx[2]]);
+  return out;
+}
+/** the cap of an outline at height z: a fan from the centre, or ear clipping when the outline is concave (a fan from the centre leaves slivers outside it) */
+function capTris(p, z) {
+  if (concaveOutline(p)) return earClip(p).map(([i, j, k]) => [[...p[i], z], [...p[j], z], [...p[k], z]]);
+  const n = p.length, c = [p.reduce((s, q) => s + q[0], 0) / n, p.reduce((s, q) => s + q[1], 0) / n, z];
+  return p.map((_, i) => [c, [...p[i], z], [...p[(i + 1) % n], z]]);
+}
+function bandTris(pa, za, pb, zb) {
   const t = [], n = pa.length;
   for (let i = 0; i < n; i++) { const j = (i + 1) % n; t.push([[...pa[i], za], [...pa[j], za], [...pb[j], zb]], [[...pa[i], za], [...pb[j], zb], [...pb[i], zb]]); }
-  for (const [p, z] of [[pa, za], [pb, zb]]) { const c = [p.reduce((s, q) => s + q[0], 0) / n, p.reduce((s, q) => s + q[1], 0) / n, z]; for (let i = 0; i < n; i++) t.push([c, [...p[i], z], [...p[(i + 1) % n], z]]); }
   return t;
+}
+function frustum(pa, za, pb, zb) {
+  return bandTris(pa, za, pb, zb).concat(capTris(pa, za), capTris(pb, zb));
 }
 const scl = (p, sx, sy = sx) => p.map(([x, y]) => [x * sx, y * sy]);
 /** extrude a convex [x, z] polygon along Y between y0 and y1 */
@@ -67,13 +96,14 @@ const pearPoly = (L, W, n = 22) => {
 function gemRound(r, seg = 14) { return TUBE([[0, 0, -0.62 * r], [0, 0, 0], [0, 0, 0.05 * r], [0, 0, 0.34 * r]], [0.03 * r, r, r, 0.57 * r], seg); }
 /** a step or brilliant cut on a convex girdle outline: crown steps (scale, height) and a pavilion to a small keel */
 function gemPoly(poly, depth, crown, keel = [0.06, 0.06]) {
-  let t = [], z = 0;
-  t = t.concat(frustum(poly, 0, poly, 0.05 * depth * 0.5));
-  z = 0.05 * depth * 0.5;
-  let cur = poly;
-  for (const [s, h] of crown) { const nx = scl(poly, s); t = t.concat(frustum(cur, z, nx, z + h)); cur = nx; z += h; }
-  t = t.concat(frustum(poly, 0, scl(poly, keel[0], keel[1]), -depth));
-  return t;
+  // PS.11 (0.12): one closed solid (the girdle band, the crown steps and the pavilion as bands, a cap on top and one at the keel). Each step used to be a capped solid of its own, so the stones were
+  // stacks of touching solids whose slivers the slicer split into hundreds of zero-thickness pieces.
+  let t = bandTris(poly, 0, poly, 0.05 * depth * 0.5);
+  let z = 0.05 * depth * 0.5, cur = poly;
+  for (const [s, h] of crown) { const nx = scl(poly, s); t = t.concat(bandTris(cur, z, nx, z + h)); cur = nx; z += h; }
+  t = t.concat(capTris(cur, z));
+  const kp = scl(poly, keel[0], keel[1]);
+  return t.concat(bandTris(poly, 0, kp, -depth), capTris(kp, -depth));
 }
 /** claws, a gallery ring and a base under a stone: clawPts = [x, y] positions at the girdle, bh = base height below the girdle */
 function head(gem, clawPts, bh, cr = 0.5, rg = 3, tipH = 0.6) {
@@ -551,12 +581,12 @@ function stoneOnPad(p) {
   if (p.cut === 'cab') { const g = scaleT(domeG(1, p.hz, 28, 8), W / 2, L / 2, 1), g2 = prismZ(ellPoly(W / 2, L / 2, 28), 0, 1.0); const pad = TUBE([[0, 0, 0], [0, 0, 0.8]], [m.max(L, W) / 2 + 2, m.max(L, W) / 2 + 2], 28); return pad.concat(mv(g2, 0, 0, 0.8), mv(g, 0, 0, 1.8)); }
   if (p.cut === 'baguette') { poly = octa(L, W, W * 0.1).map(([x, y]) => [y, x]); depth = W * 0.7; steps = [[0.86, 0.1 * W], [0.66, 0.12 * W], [0.46, 0.1 * W]]; keel = [0.5, 0.05]; }
   else if (p.cut === 'marquise') { poly = lensPoly(L, W); depth = W * 0.55; steps = [[0.84, 0.08 * W], [0.62, 0.1 * W], [0.5, 0.06 * W]]; }
-  else if (p.cut === 'heart') { poly = heartPoly(L, W); depth = W * 0.6; steps = [[0.84, 0.08 * W], [0.62, 0.1 * W], [0.5, 0.06 * W]]; }
+  else if (p.cut === 'heart') { poly = heartPoly(L, W); depth = W * 0.6; steps = [[0.84, 0.08 * W], [0.62, 0.1 * W], [0.5, 0.06 * W]]; keel = [0.3, 0.3]; }   // PS.11 (0.12): a flatter culet; at 0.06 the pavilion's faces at the heart's two tips were a few thousandths of a millimetre wide and welded to a line
   else if (p.cut === 'cushion') { poly = cushionPoly(L, W); depth = W * 0.62; steps = [[0.86, 0.08 * W], [0.64, 0.1 * W], [0.5, 0.06 * W]]; }
   else { poly = trillionPoly(L / 2); depth = L * 0.4; steps = [[0.84, 0.08 * L], [0.6, 0.1 * L]]; }
   let g = gemPoly(poly, depth, steps, keel); const b = bbox(g);
   const pr = m.max(b.x1 - b.x0, b.y1 - b.y0) / 2 + 2;
-  return TUBE([[0, 0, 0], [0, 0, 0.8]], [pr, pr], 28).concat(mv(g, 0, 0, 0.8 - b.z0));
+  return TUBE([[0, 0, 0], [0, 0, 0.8]], [pr, pr], 28).concat(mv(g, 0, 0, 0.75 - b.z0));   // PS.11 (0.12): the keel tip sits 0.05 inside the pad, not on its top face, where the two coplanar caps made a zero-area sliver
 }
 const stoneDims = (cut, L, W, hz) => ({ cut, L, W, hz });
 const stRowsOf = (defs) => defs.map(([l, p]) => rowOf(stoneOnPad, l, p));

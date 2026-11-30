@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Kein Stellplatz passt: Machen Sie das Grundstück größer oder die Stellplätze kleiner.",
   "sp.pk.fine": "Das Fahrzeug fährt ohne Berührung der Nachbarn und innerhalb seines Lenkanschlags in den schwierigsten Stellplatz ein.",
   "sp.pk.trouble": "{n} Nachbarstellplätze werden berührt und {p} Lenk- oder Knickgrenzen werden erreicht.",
-  "sp.pk.note": "Der schwierigste Stellplatz ist der letzte in der letzten Reihe. Der Pfad ist eine geglättete Kurve aus der Fahrgasse; ein echter Fahrer kann besser oder schlechter fahren."
+  "sp.pk.note": "Der schwierigste Stellplatz ist der letzte in der letzten Reihe. Der Pfad ist eine geglättete Kurve aus der Fahrgasse; ein echter Fahrer kann besser oder schlechter fahren.",
+  "sp.fig.field": "Kennzahl",
+  "sp.fig.value": "Wert",
+  "sp.fig.source": "Woher gelesen",
+  "sp.fig.check": "Von einer Person geprüft",
+  "sp.fig.link": "Text öffnen",
+  "sp.fig.read": "gelesen am {date}",
+  "sp.fig.notchecked": "nicht geprüft",
+  "sp.fig.checked": "geprüft {date}",
+  "sp.fig.tick": "{field} als gegen die Quelle geprüft markieren",
+  "sp.fig.some": "{n} von {total} Kennzahlen geprüft. Eine Kennzahl gilt erst als geprüft, wenn eine Person sie gegen den zitierten Text abhakt.",
+  "sp.fig.all": "Alle {total} Kennzahlen gegen ihre Quellen abgehakt.",
+  "sp.fig.dropped": "Kennzahlen ausgelassen, weil ihre Quelle unvollständig war: {list}."
 }

@@ -81,6 +81,10 @@ Feature lines show in the profile view too, so you can see a curb, a ditch or a 
 - Click a crossing's diamond to select that feature line; the selected line is drawn in the highlight color.
 - {{ui:Feature lines}} in the profile bar hides or shows them all. Both settings are saved with the project.
 
+## Points on the profile
+
+**Points** in the profile bar shows survey and design points at their own station and elevation: a dot for a survey point, a diamond for a design point, each labelled with its number, station, offset (L or R of the alignment) and elevation, and listed in a table under the bar. Choose which points: those within a band either side of the alignment (50 ft or 15 m until you change it; the default band and this alignment's own band are both boxes in the strip), the points selected on the plan (**Use selected points**), or a point group. Stations come from the alignment itself, curves included; points beyond either end are left out and counted. The picture follows the points: move one and it moves here. **CSV** downloads the table. The choices are saved with the project.
+
 See [Feature lines](topic:feature-lines).
 
 ## Next

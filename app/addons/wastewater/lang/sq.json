@@ -12,6 +12,8 @@
   "ww.engine": "Motor tjetër: {name} ({license}) {why}",
   "ww.engine.held": "nuk ofrohet ende: licenca e tij pret pronarin dhe nuk është dorëzuar asnjë skript për të.",
   "ww.engine.ok": "mund të funksionojë përmes CadCraft Studio kur është instaluar në këtë kompjuter.",
+  "ww.settler": "Dekantuesi: shtresa e llumit {h} m nga {H} m (shtresat me vlerë të barabartë ose mbi {th} g/m3), lëndë e ngurtë në efluent {x} g/m3, rrjedhja e poshtme {u} g/m3.",
+  "ww.settler.key": "Shtresat nga poshtë lart, lëndët e ngurta në shkallë logaritmike; shtresa e ushqimit është me ngjyrë, shtresa e llumit e hijezuar",
   "calc.pick": "Llogaritësi",
   "calc.input": "Hyrja (JSON)",
   "calc.lede": "Zgjidh një llogaritës, ndrysho hyrjen e mostrës dhe ekzekuto. Një mjet llogaritjeje, jo miratim inxhinierik: konstantet e shkruara shënohen për shqyrtim.",

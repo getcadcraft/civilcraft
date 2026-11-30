@@ -14,6 +14,7 @@
  *   parseSimLog(text, tool) → rows   (iverilog "file:line: error: …", vvp $error/$fatal "ERROR: file:line:", Verilator "%Error: file:line:col: …")
  */
 import { row } from './rows.js';
+import { msg } from '../messages.js';
 
 const HDL = /\.(v|sv|vh|svh)$/i;
 const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, '');
@@ -84,7 +85,7 @@ export function parseSimLog(text, tool = 'icarus') {
     n.n++; byText.set(k, n);
     if (n.n <= SAME_TEXT) rows.push(r);
   };
-  const more = () => { for (const [k, x] of byText) if (x.n > SAME_TEXT) rows.push(row({ source: 'sim', code: 'more', severity: x.sev, vars: { n: x.n - SAME_TEXT, what: x.text }, text: `${x.n - SAME_TEXT} more like this: ${x.text}`, key: 'more:' + k.slice(0, 80) })); };
+  const more = () => { for (const [k, x] of byText) if (x.n > SAME_TEXT) rows.push(row({ source: 'sim', code: 'more', severity: x.sev, vars: { n: x.n - SAME_TEXT, what: x.text }, text: msg('chip.say.run.sim.more_like_this', { value: x.n - SAME_TEXT, text: x.text }), key: 'more:' + k.slice(0, 80) })); };
   for (const raw of String(text).split(/\r?\n/)) {
     const l = raw.trim();
     let m;

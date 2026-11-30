@@ -15,7 +15,23 @@ export function activeHost() {
   return { kind: 'plan', el: document.querySelector('[data-over]') };
 }
 
-export function drawRing(ctx, shape, { message = '' } = {}) {
+const planReady = () => !!(window.civilcraft && window.civilcraft.view && window.civilcraft.view.toWorld);
+
+/**
+ * FX.36 (fx36-12): CadCraft and BimCraft have no CivilCraft plan to read ground coordinates from. Drawing over their 2D view used to
+ * throw on the first release and leave this full-size canvas over model space until Esc. In such a host the app's 3D view is opened first
+ * (host app().show3D), and if there is still no way to read a ground point nothing is drawn and the answer is null.
+ */
+export async function drawRing(ctx, shape, opts = {}) {
+  if (activeHost().kind === 'plan' && !planReady()) {
+    const a = typeof ctx.app === 'function' ? ctx.app() : null;
+    if (a && typeof a.show3D === 'function') { try { await a.show3D(); } catch { /* fall through */ } }
+    if (activeHost().kind === 'plan') return null;
+  }
+  return drawRing0(ctx, shape, opts);
+}
+
+function drawRing0(ctx, shape, { message = '' } = {}) {
   return new Promise((resolve) => {
     const host = activeHost();
     if (!host.el || !ctx.cloud) return resolve(null);
@@ -28,7 +44,7 @@ export function drawRing(ctx, shape, { message = '' } = {}) {
     const g = cv.getContext('2d');
     const midZ = (ctx.cloud.bounds.min[2] + ctx.cloud.bounds.max[2]) / 2;
     const toGround = (px, py) => {
-      if (host.kind === 'plan') { const w = window.civilcraft.view.toWorld(px, py); return [w.x, w.y]; }
+      if (host.kind === 'plan') { const w = planReady() ? window.civilcraft.view.toWorld(px, py) : null; return w ? [w.x, w.y] : null; }
       return ctx.view.screenToGround(px, py, midZ);
     };
     let pts = [], hover = null, down = false, done = false;
@@ -38,10 +54,12 @@ export function drawRing(ctx, shape, { message = '' } = {}) {
       cv.remove(); hint.remove(); window.removeEventListener('keydown', key, true);
       resolve(res);
     };
-    const toRing = (screen) => {
-      const out = [];
-      for (const p of screen) { const w = toGround(p.x, p.y); if (!w) return null; out.push(w); }
-      return out;
+    const toRing = (screen) => {   // never throws: finish() must always run, or the overlay stays over the drawing
+      try {
+        const out = [];
+        for (const p of screen) { const w = toGround(p.x, p.y); if (!w) return null; out.push(w); }
+        return out;
+      } catch { return null; }
     };
     const paint = () => {
       g.clearRect(0, 0, cv.width, cv.height);

@@ -1,11 +1,11 @@
 ---
 title: Ce este nou în 0.9 (anterior)
-summary: Șabloane de coridor și de teren, agățări și butoane Alegere la desen, analiză GIS cu tabel de atribute, studii de umbră, randament solar, confort și vânt pentru un amplasament, o vizualizare 3D de randare și suplimentele Nor de puncte și WaterCraft.
-keywords: ce este nou 0.9, versiune anterioară, ce este nou, 0.9, note de lansare, șabloane de coridor, șabloane de teren, editor de șabloane, secțiune tip, mai multe coridoare, agățare, agățări, alegere, mutare, copiere, rotire, tangentă, randare, randare 3d, analiză gis, tampon, suprapunere, îmbinare spațială, tabel de atribute, stil după atribut, studiu de umbră, randament solar, utci, confort în exterior, studiu de vânt, openfoam, nor de puncte, las, laz, watercraft, debit de incendiu, hidrant, vârsta apei, clor, consumuri, sugestii, aranjare în pagină, ce este nou, 0.8, 0.8.1, versiune, funcții noi, ploaie, furtună, acumulare de apă, depășire, terasamente, echilibru, debleu și rambleu, transport, cel mai bun traseu, cost minim, aliniament, bazin de retenție, evacuare, coborârea nivelului, bordaj liber, progres, măsurători, dronă, depozit de material, adresă la amplasament, parcelă, sol, inundație, stabilitatea taluzelor, Bishop, tasare, intersecție, marcaje, semne, distanță de vizibilitate, compensare, cele mai mici pătrate, drumuire, carieră, model de bloc, legătură radio, Fresnel, macaz, trecere, limbi, probleme, live, dwg
-from: 4664522c
+summary: Șabloane de coridor și de teren, agățări și butoane Alegere la desen, analiză GIS cu tabel de atribute, studii de umbră, randament solar, confort și vânt pentru un amplasament, o vizualizare 3D de randare și suplimentele Nor de puncte și WaterWorks.
+keywords: ce este nou 0.9, versiune anterioară, ce este nou, 0.9, note de lansare, șabloane de coridor, șabloane de teren, editor de șabloane, secțiune tip, mai multe coridoare, agățare, agățări, alegere, mutare, copiere, rotire, tangentă, randare, randare 3d, analiză gis, tampon, suprapunere, îmbinare spațială, tabel de atribute, stil după atribut, studiu de umbră, randament solar, utci, confort în exterior, studiu de vânt, openfoam, nor de puncte, las, laz, waterworks, debit de incendiu, hidrant, vârsta apei, clor, consumuri, sugestii, aranjare în pagină, ce este nou, 0.8, 0.8.1, versiune, funcții noi, ploaie, furtună, acumulare de apă, depășire, terasamente, echilibru, debleu și rambleu, transport, cel mai bun traseu, cost minim, aliniament, bazin de retenție, evacuare, coborârea nivelului, bordaj liber, progres, măsurători, dronă, depozit de material, adresă la amplasament, parcelă, sol, inundație, stabilitatea taluzelor, Bishop, tasare, intersecție, marcaje, semne, distanță de vizibilitate, compensare, cele mai mici pătrate, drumuire, carieră, model de bloc, legătură radio, Fresnel, macaz, trecere, limbi, probleme, live, dwg
+from: 76946178
 ---
 
-Iată ce s-a schimbat în CivilCraft 0.9, comparativ cu 0.8.1. CivilCraft 0.9 face parte din CadCraft Studio 0.9 și din cele opt aplicații ale sale. Părțile importante sunt șabloanele de coridor și de teren, agățările la desen, analiza GIS, studiile soarelui, randamentului solar, confortului și vântului pentru un amplasament și două suplimente: Nor de puncte și WaterCraft.
+Iată ce s-a schimbat în CivilCraft 0.9, comparativ cu 0.8.1. CivilCraft 0.9 face parte din CadCraft Studio 0.9 și din cele opt aplicații ale sale. Părțile importante sunt șabloanele de coridor și de teren, agățările la desen, analiza GIS, studiile soarelui, randamentului solar, confortului și vântului pentru un amplasament și două suplimente: Nor de puncte și WaterWorks.
 
 ## Noutăți
 
@@ -37,9 +37,9 @@ Iată ce s-a schimbat în CivilCraft 0.9, comparativ cu 0.8.1. CivilCraft 0.9 fa
 
 - Activați {{ui:Nor de puncte}} în {{ui:Setări}} › {{ui:Suplimente}}; în panoul din dreapta apare o filă Nor de puncte. Deschideți un fișier LAS sau LAZ, curățați-l, sortați-l în teren, vegetație și clădiri, construiți terenul, curbele de nivel și volumele și exportați LAS sau LAZ. Vedeți [Nor de puncte dintr-o dronă sau un scanner](topic:point-clouds).
 
-### WaterCraft (supliment)
+### WaterWorks (supliment)
 
-- Activați {{ui:WaterCraft (distribuție de apă)}} în {{ui:Setări}} › {{ui:Suplimente}}; apare o filă WaterCraft. Are consumuri de la clienți, debitul de incendiu la fiecare hidrant, care întrerupere de conductă contează cel mai mult și vârsta apei și clorul, fiecare salvat ca CSV. Vedeți [WaterCraft: consumuri, debit de incendiu, întreruperi și vârsta apei](topic:watercraft).
+- Activați {{ui:WaterWorks}} în {{ui:Setări}} › {{ui:Suplimente}}; apare o filă WaterWorks. Are consumuri de la clienți, debitul de incendiu la fiecare hidrant, care întrerupere de conductă contează cel mai mult și vârsta apei și clorul, fiecare salvat ca CSV. Vedeți [WaterWorks: consumuri, debit de incendiu, întreruperi și vârsta apei](topic:waterworks).
 
 ### Lucrul împreună
 
@@ -66,7 +66,7 @@ Iată ce s-a schimbat în CivilCraft 0.9, comparativ cu 0.8.1. CivilCraft 0.9 fa
 - Norii de puncte au fost testați pe fișiere inventate, nu pe o măsurătoare reală cu dronă. Se citesc doar LAS și LAZ.
 - Analiza GIS a fost testată pe straturi inventate.
 - Umbra, solarul și confortul sunt estimări de planificare; vântul este o evaluare preliminară nevalidată. Nimic din acestea nu este o valoare de proiectare.
-- WaterCraft este un instrument de calcul verificat pe rețele inventate. Un inginer de apă decide ce valoare au cifrele.
+- WaterWorks este un instrument de calcul verificat pe rețele inventate. Un inginer de apă decide ce valoare au cifrele.
 - Limbile în afara engleză sunt ciorne făcute de mașină.
 - Programele de instalare pentru Windows nu sunt semnate digital, iar imaginea de disc pentru macOS nu este notarizată.
 

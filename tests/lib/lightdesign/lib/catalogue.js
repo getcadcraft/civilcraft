@@ -94,3 +94,23 @@ export function cleanCatalogue(raw) {
   addFiles(cat, (Array.isArray(raw.files) ? raw.files : []).filter((f) => f && typeof f.text === 'string'));
   return cat;
 }
+
+/**
+ * 0.12 EC.6.2: catalogues that come from side add-ons. A catalogue add-on is data: catalogue.json = { format: 'cadcraft-luminaire-catalogue', version: 1, id, name,
+ * source: { by, licence, note }, files: [{ name, text }] } (the text of each .ies / .ldt, as the maker or the author wrote it). Switched on, it puts the file on
+ * globalThis.ccLightDesignCatalogues and fires 'cc-lightdesign-catalogues'; the panel lists it, read-only, beside the person's own catalogues. Nothing is copied
+ * into the person's storage. readCatalogueFile(raw) → { ok, catalogue: { id: 'ext-<id>', name, files, entries, external: true, source }, refused } | { ok: false, key }.
+ */
+export const EXT_FORMAT = 'cadcraft-luminaire-catalogue';
+const EXT_CACHE = new WeakMap();
+export function readCatalogueFile(raw) {
+  if (!raw || typeof raw !== 'object' || raw.format !== EXT_FORMAT || raw.version !== 1) return { ok: false, key: 'cat.ext.format' };
+  if (EXT_CACHE.has(raw)) return EXT_CACHE.get(raw);
+  const id = String(raw.id || '').replace(/[^a-z0-9-]/gi, '').slice(0, 34);
+  if (!id) return { ok: false, key: 'cat.ext.id' };
+  const cat = { id: 'ext-' + id, name: String(raw.name || '').trim().slice(0, 60) || id, files: [], entries: [], external: true, source: { by: String((raw.source && raw.source.by) || '').slice(0, 120), licence: String((raw.source && raw.source.licence) || '').slice(0, 80), note: String((raw.source && raw.source.note) || '').slice(0, 400) } };
+  const r = addFiles(cat, (Array.isArray(raw.files) ? raw.files : []).filter((f) => f && typeof f.text === 'string'));
+  const out = cat.entries.length ? { ok: true, catalogue: cat, refused: r.refused } : { ok: false, key: 'cat.ext.empty' };
+  EXT_CACHE.set(raw, out);
+  return out;
+}

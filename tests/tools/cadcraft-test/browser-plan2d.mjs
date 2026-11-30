@@ -67,7 +67,7 @@ try {
   await page.waitForTimeout(250);
   await shot('wall-selected');
   const propsText = await page.locator('.cc-right, [data-props]').first().innerText().catch(() => '');
-  ok(/Wall/.test(propsText) && /Door 1/.test(propsText), 'Properties shows the wall and its door', propsText.slice(0, 300));
+  ok(/Wall/.test(propsText) && /Doors and windows/.test(propsText) && /1 door/.test(propsText) && !/Door 1 /.test(propsText), 'Properties shows the wall and one line for its door (0.12 PLAN2D.5: a door has its own page when picked)', propsText.slice(0, 300));
   const grips = await ev(() => window.cadcraft.view?.state?.grips?.map((g) => g.key) ?? null);
   ok(grips && grips.includes('wall:a') && grips.includes('wall:swing:0'), 'the grips are there', grips);
   await page.keyboard.press('Escape');
@@ -111,6 +111,12 @@ try {
   await page.locator('[data-layer-group="Proposed"]').click();
   await page.waitForTimeout(100);
   ok(await page.locator('[data-layer-row="P-Walls"]').count() === 0, 'a group folds');
+  // cmp-integration: the fold is at once; a double click renames and leaves the fold as it was
+  { const was = await ev(() => window.cadcraft.doc.meta.layerGroups.find((g) => g.name === 'Existing').open);
+    await page.locator('[data-layer-group="Existing"]').dblclick(); await page.waitForTimeout(150);
+    ok(await page.locator('[data-group-rename="Existing"]').count() === 1, 'a double click on a group name starts the rename');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+    ok((await ev(() => window.cadcraft.doc.meta.layerGroups.find((g) => g.name === 'Existing').open)) === was, 'the double click leaves the group as open or folded as it was'); }
   await page.locator('[data-group-row="Existing"] [data-group-flag="on"]').click();
   ok(await ev(() => !window.cadcraft.doc.layers.get('E-Walls').on), 'a group\'s eye turns its layers off');
   await page.fill('[data-layer-filter]', 'drain');
@@ -122,13 +128,12 @@ try {
 
   console.log('\n== floors');
   await type('FLOORS');
-  await page.waitForSelector('[data-floors-panel]:not([hidden])');
+  await page.waitForSelector('[data-floors-sec] [data-floors-on]');   // 0.12 PLAN2D.8: the panel is docked under Layers
   await page.locator('[data-floors-on]').click();
   await page.waitForSelector('[data-floor-list]');
   ok(await page.locator('[data-floor]').count() === 2, 'starts with two floors');
-  await page.locator('[data-floor-active="f2"]').check();
+  await page.locator('[data-floor-id="f2"][data-floor-state="on"]').click();
   await page.waitForTimeout(150);
-  await page.locator('[data-floors-panel] .cc-align-close').click();
   await cmd('WALL', '0,0', '0,3000', '');
   await page.waitForTimeout(150);
   await type('ZOOM'); await type('E');
@@ -137,12 +142,10 @@ try {
   const on2 = await ev(() => { const d = window.cadcraft.doc, l = [...d.model.values()]; const g = l.filter((e) => !e.xd?.CADCRAFT_FLOOR), u = l.filter((e) => e.xd?.CADCRAFT_FLOOR?.[0]?.[1] === 'f2'); return { ground: g.length, upper: u.length, groundEditable: g.every((e) => d.editable(e)), upperEditable: u.every((e) => d.editable(e)) }; });
   ok(on2.upper === 1 && !on2.groundEditable && on2.upperEditable, 'the new wall is upstairs; downstairs can\'t be edited from here', on2);
   await type('FLOORS');
-  await page.waitForSelector('[data-floors-panel]:not([hidden])');
-  await page.locator('[data-floor-eye="f1"]').click();
+  await page.locator('[data-floor-id="f1"][data-floor-state="off"]').click();
   await page.waitForTimeout(200);
   ok(await ev(() => { const d = window.cadcraft.doc; return [...d.model.values()].filter((e) => !e.xd?.CADCRAFT_FLOOR).every((e) => !d.visible(e)); }), 'the ground floor turns off');
   await shot('floors-off');
-  await page.locator('[data-floors-panel] .cc-align-close').click();
   ok(!problems.length, 'no console errors', problems.slice(0, 6));
 } finally { await browser.close(); }
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

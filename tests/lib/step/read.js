@@ -258,7 +258,9 @@ export function readStep(input, { tol = null } = {}) {
   if (tol === null) {
     let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], n = 0;
     // every point of the file (vertices, placements, control points): a whole sphere has one vertex, its centre is a placement
-    for (const id of byType(new Set(['CARTESIAN_POINT']))) { const p = point(id); if (!p) continue; n++; for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } }
+    // but not the 2D points of the curves in a face's (u, v) (pcurves): those are parameters, an angle in radians among them,
+    // and taken as lengths they set the tolerance by the file's unit (FX.545: a file in metres came in 30 times coarser)
+    for (const id of byType(new Set(['CARTESIAN_POINT']))) { const c = get(id)?.params?.[1]; if (Array.isArray(c) && c.length === 2) continue; const p = point(id); if (!p) continue; n++; for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } }
     size = n > 1 ? Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) : 100;
     if (!(size > 0)) size = 100;
     tol = Math.max(size * 4e-4, 1e-4);
@@ -532,7 +534,7 @@ export function readStep(input, { tol = null } = {}) {
       const x = s.pos[i], y = s.pos[i + 1], z = s.pos[i + 2];
       pos[i] = T[0] * x + T[4] * y + T[8] * z + T[12]; pos[i + 1] = T[1] * x + T[5] * y + T[9] * z + T[13]; pos[i + 2] = T[2] * x + T[6] * y + T[10] * z + T[14];
     }
-    solids.push({ name: s.name, kind: s.kind, positions: pos, indices: Uint32Array.from(s.idx), triFace: Uint32Array.from(s.tf), surfs: (s.fsurf || []).map((x) => placeSurf(x, T)), faces: s.faces, failedFaces: s.failed, solid: id });
+    solids.push({ name: s.name, kind: s.kind, positions: pos, indices: Uint32Array.from(s.idx), triFace: Uint32Array.from(s.tf), surfs: (s.fsurf || []).map((x) => placeSurf(x, T)), faces: s.faces, failedFaces: s.failed, solid: id, T });   // SU.615: T = where the file placed this copy (16 numbers, column-major, mm); step-batch.js shares one part between copies
   }
   counts.solids = new Set(solids.map((s) => s.solid)).size;
   counts.instances = solids.length;

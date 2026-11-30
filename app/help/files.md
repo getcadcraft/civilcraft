@@ -16,7 +16,7 @@ Click {{ui:Open}} (or press {{key:Mod+O}}) and choose a file, or drag the file f
 |---|---|---|
 | Point file | `.csv`, `.txt`, `.pnt`, `.xyz` (any text file) | The **Import points** dialog opens. The points replace the project's points; alignments, pads and pipes stay. |
 | LandXML | `.xml`, `.landxml` | A **new project** is made from the file (you are asked first if the current one has unsaved changes). |
-| CivilCraft project | `.civilcraft.json` (any `.json`) | The project opens as it was saved (you are asked first if the current one has unsaved changes). |
+| CivilCraft project | `.civilcraft` (an older `.civilcraft.json`, or any `.json` project, opens too) | The project opens as it was saved (you are asked first if the current one has unsaved changes). |
 
 CivilCraft decides by the file's ending, then by its first characters: text starting with `{` is read as a project, text starting with `<` as LandXML, anything else as a point file. A file the open box grays out can still be dropped on the plan.
 
@@ -28,7 +28,9 @@ Details: [Point file formats](topic:point-file-formats), [LandXML: what is read 
 
 ## What it saves
 
-{{ui:Save}} ({{key:Mod+S}}) writes two files side by side, named after **Name** in the left panel: `<name>.civilcraft.json`, the project you go on editing, and `<name>.ifc`, the same design as IFC 4.3 for everyone else (see [IFC export and import](topic:ifc)). Each file records the other, and the IFC also carries a compressed copy of the project, so an IFC sent on its own still reopens fully editable.
+{{ui:Close}} in the {{ui:File}} group closes the open project and leaves an empty one, asking first when there are unsaved changes.
+
+{{ui:Save}} ({{key:Mod+S}}) writes two files side by side, named after **Name** in the left panel: `<name>.civilcraft`, the project you go on editing, and `<name>.ifc`, the same design as IFC 4.3 for everyone else (see [IFC export and import](topic:ifc)). Each file records the other, and the IFC also carries a compressed copy of the project, so an IFC sent on its own still reopens fully editable.
 
 - **In Studio** both files are written next to each other, in place.
 - **In Chrome and Edge** the first Save asks for a folder and writes both into it; later saves go to the same folder. Cancel the folder question to download both instead.
@@ -74,7 +76,7 @@ Open **Settings**, then **General**, and under **Files and Applications** choose
 Open **Safari > Settings > General** and set **File download location** to **Ask for each download**.
 :::
 
-If you save twice with the same name, the browser may add a number to the second file, for example `Site (1).civilcraft.json`. Open the newest one next time.
+If you save twice with the same name, the browser may add a number to the second file, for example `Site (1).civilcraft`. Open the newest one next time.
 
 ## Online and offline
 

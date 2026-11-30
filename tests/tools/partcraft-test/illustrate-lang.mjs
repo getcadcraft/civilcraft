@@ -192,6 +192,14 @@ export const EN = {
   'illustrate.tool.line': 'Line on the picture',
   'illustrate.tool.arrow2d': 'Arrow on the picture',
   'illustrate.tool.picture': 'Picture on the picture (PNG or JPEG)',
+  'illustrate.tool.rendered': 'Rendered picture',   // 0.12 ORS4.21
+  'illustrate.rendered.title': 'Add a rendered picture',   // 0.12 ORS4.21
+  'illustrate.rendered.none': 'No rendered pictures yet. Render one in the Render workspace, then come back.',   // 0.12 ORS4.21
+  'illustrate.rendered.pick': 'Picture',   // 0.12 ORS4.21
+  'illustrate.rendered.place': 'Place it',   // 0.12 ORS4.21
+  'illustrate.rendered.corner': 'In a corner of this view',   // 0.12 ORS4.21
+  'illustrate.rendered.fill': 'Over the whole view',   // 0.12 ORS4.21
+  'illustrate.rendered.add': 'Add picture',   // 0.12 ORS4.21
   'illustrate.tool.hint.label': 'Click a point on a part for the label. Drag the text afterwards to place it.',
   'illustrate.tool.hint.callout': 'Click a point on a part for the callout. Drag the box afterwards to place it.',
   'illustrate.tool.hint.arrow': 'Click a face: the arrow starts there and points out of the face.',
@@ -647,6 +655,14 @@ export const ES = {
   'illustrate.tool.line': 'Línea sobre la imagen',
   'illustrate.tool.arrow2d': 'Flecha sobre la imagen',
   'illustrate.tool.picture': 'Imagen sobre la imagen (PNG o JPEG)',
+  'illustrate.tool.rendered': 'Imagen renderizada',   // 0.12 ORS4.21
+  'illustrate.rendered.title': 'Agregar una imagen renderizada',   // 0.12 ORS4.21
+  'illustrate.rendered.none': 'Todavía no hay imágenes renderizadas. Renderice una en el espacio de trabajo Render y vuelva.',   // 0.12 ORS4.21
+  'illustrate.rendered.pick': 'Imagen',   // 0.12 ORS4.21
+  'illustrate.rendered.place': 'Dónde ponerla',   // 0.12 ORS4.21
+  'illustrate.rendered.corner': 'En una esquina de esta vista',   // 0.12 ORS4.21
+  'illustrate.rendered.fill': 'Sobre toda la vista',   // 0.12 ORS4.21
+  'illustrate.rendered.add': 'Agregar imagen',   // 0.12 ORS4.21
   'illustrate.tool.hint.label': 'Haga clic en un punto de una pieza para la etiqueta. Después arrastre el texto para colocarlo.',
   'illustrate.tool.hint.callout': 'Haga clic en un punto de una pieza para la llamada. Después arrastre el cuadro para colocarlo.',
   'illustrate.tool.hint.arrow': 'Haga clic en una cara: la flecha empieza ahí y sale de la cara.',

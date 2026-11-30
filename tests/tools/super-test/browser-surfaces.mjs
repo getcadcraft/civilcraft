@@ -15,6 +15,7 @@ const ok = (c, m, extra) => { if (c) { pass++; console.log('  ok   ' + m); } els
 const browser = await launch();
 const ctx = await browser.newContext({ viewport: { width: 1500, height: 1000 }, acceptDownloads: true });
 const page = await ctx.newPage();
+await page.addInitScript(() => { try { localStorage.setItem('cc-newhere', 'done'); } catch (e) { /* no storage */ } });   // the "I'm new" offer (app-newhere.js) sat over the export buttons
 const errors = [];
 page.on('pageerror', e => errors.push(String(e.message)));
 page.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource|bad HTTP response code|WebGL|GPU stall|GL_/i.test(m.text())) errors.push(m.text()); });
@@ -80,7 +81,7 @@ try {
   const vol = Number((line.match(/volume ([\d.]+) mm³/) || [])[1]), want = 100 * 60 * 40 - Math.PI * 15 * 15 * 40;
   ok(/7 faces/.test(line) && Math.abs(vol - want) / want < 5e-4, 'Subtract on the page\'s own manifold-3d: 7 faces, volume ' + vol + ' vs ' + want.toFixed(1) + ' - ' + line.slice(0, 120));
   const st = await S();
-  ok(st.solids.length === 1 && st.solids[0].n === 7 && st.trims === 3, 'one solid of 7 faces, three of them trimmed', st);
+  ok(st.solids.length === 1 && st.solids[0].n === 7 && st.trims === 2, 'one solid of 7 faces, built exact (KRN.1): the two holed faces are trimmed, the hole wall is a whole exact patch', st);
   const stray = await page.evaluate(() => [...document.querySelectorAll('[data-sc-surfaces] *')].filter(e => /^(null|undefined|NaN)$/.test(e.textContent.trim()) || [...e.childNodes].some(n => n.nodeType === 3 && /^(null|undefined)$/.test(n.textContent.trim()))).map(e => e.outerHTML.slice(0, 160)));
   ok(!stray.length, 'no stray "null" or "undefined" text in the panel', stray);
   await page.click('[data-nurbs-undo]');

@@ -82,6 +82,9 @@ body.app-shell > main { flex: 1 1 auto; min-height: 0; }
   .app-bar-area { flex: 0 0 auto; }
   .app-bar > .app-bar-btn, .app-bar > .app-bar-fs, .app-bar-more > summary { min-width: 2.75rem; min-height: 2.75rem; justify-content: center; padding: .2rem .45rem; }
   .app-bar-more { display: block; }
+  body.shell-bar-next > .app-bar > :is(.app-bar-btn, .app-bar-fs) { display: none !important; }   /* phone hamburger: listed in the menu (app-bar.inc mirror()) */
+  body.shell-bar-next .app-bar-more > summary .app-bar-more-dots { display: none; }
+  body.shell-bar-next .app-bar-more > summary .app-bar-more-burger { display: inline-block; font-size: 1.35rem; }
   .app-bar-more > summary {
     display: inline-flex; align-items: center; list-style: none; cursor: pointer;
     color: var(--ink); border: var(--pen-1) solid var(--ink); border-radius: var(--radius);
@@ -749,6 +752,11 @@ html.cc-touch .shell-unit-star { min-width: 2.75rem; }
 
 /* Recent files on an app's start screen ([data-recent-files], assets/js/host.js mountRecent; 0.4 item 1.4). */
 .shell-recent { display: grid; gap: .5rem; width: min(32rem, 100%); text-align: start; }
+/* Owner 2026-11-28: a start card that lets the mouse through to the drawing (ModelCraft .mc-hint, PartCraft .pc-hint: pointer-events none) left the list
+   unclickable, with the drawing's crosshair hiding the pointer over it; and the heading sat on the buttons above it. The list always takes the mouse and
+   keeps a gap from what comes before it, in every app. */
+.shell-recent:not(:first-child) { margin-top: 1rem; }
+[data-recent-files].shell-recent { pointer-events: auto; cursor: default; }
 .shell-recent[hidden] { display: none; }
 .shell-recent-h { margin: 0; font-size: var(--fs-base); font-weight: 700; color: var(--ink); }
 .shell-recent-list { list-style: none; margin: 0; padding: 0; border-top: var(--pen-1) solid var(--line); }
@@ -759,6 +767,17 @@ html.cc-touch .shell-unit-star { min-width: 2.75rem; }
 .shell-recent-name { grid-area: n; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .shell-recent-when { grid-area: w; font-size: var(--fs-sm); color: var(--ink-2); white-space: nowrap; }
 .shell-recent-where { grid-area: p; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--ink-2); }
+/* FX.646: the row being opened: a turning icon and "Opening…" until the app has finished reading the file */
+.shell-recent-open[aria-busy="true"] { cursor: progress; }
+.shell-recent-open[aria-busy="true"] .shell-recent-when { color: var(--action); font-weight: 600; }
+.shell-recent-spin { display: inline-block; animation: app-boot-spin .9s linear infinite; }
+/* "Opening" + three dots that light up one after another (opacity only: the text never moves) */
+.shell-dots > span { opacity: .2; animation: shell-dot 1.2s ease-in-out infinite; }
+.shell-dots > span:nth-child(2) { animation-delay: .2s; }
+.shell-dots > span:nth-child(3) { animation-delay: .4s; }
+@keyframes shell-dot { 0%, 60%, 100% { opacity: .2; } 30% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .shell-dots > span { animation: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .shell-recent-spin { animation-duration: 2.4s; } }
 .shell-recent-msg { grid-column: 1 / -1; margin: 0 0 .4rem; font-size: var(--fs-sm); color: var(--ink-2); }
 .shell-recent-msg:empty { display: none; }
 .shell-recent-clear { justify-self: start; padding: 0; font: inherit; font-size: var(--fs-sm); color: var(--ink-2); background: none; border: 0; text-decoration: underline; cursor: pointer; }
@@ -839,6 +858,15 @@ html.cc-touch .shell-unit-star { min-width: 2.75rem; }
 .app-bar-assist { border-color: var(--layer-orange); }
 .app-bar-assist .bi { color: var(--layer-orange); }
 .app-bar-assist[hidden] { display: none; }
+/* AC.19: the light. A dot on the plug icon; the state is also in the title and the click menu (never colour alone). */
+.app-bar-assist { position: relative; }
+.app-bar-assist-dot { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--bs-secondary-color, #8a8f98); box-shadow: 0 0 0 1px var(--bs-body-bg, #fff); }
+.app-bar-assist[data-assist-state="connected"] .app-bar-assist-dot { background: var(--layer-green, #2e9e5b); }
+.app-bar-assist[data-assist-state="listening"] .app-bar-assist-dot { background: var(--layer-green, #2e9e5b); opacity: .55; }
+.app-bar-assist[data-assist-state="waiting"] .app-bar-assist-dot { background: var(--layer-orange, #e08a00); }
+.app-bar-assist[data-assist-state="failed"] .app-bar-assist-dot { background: var(--layer-red, #d33b3b); }
+.app-bar-assist[data-assist-state="off"] { border-color: transparent; }
+.app-bar-assist[data-assist-state="off"] .bi, .app-bar-assist[data-assist-state="listening"] .bi, .app-bar-assist[data-assist-state="waiting"] .bi { color: var(--bs-secondary-color, #8a8f98); }
 
 /* ==== Phones and fold phones (assets/js/app-phone.js; 0.5 Track PH, session `phones`, owner 2026-10-15) ====
  * Every rule below hangs off a class only app-phone.js sets (html.cc-phone, cc-compact, cc-land, cc-tb-closed, cc-tb-bottom,
@@ -1064,6 +1092,27 @@ html.cc-phone .app-bar > .app-bar-mark, :is(html.cc-phone, html.cc-bar-narrow) .
 :is(html.cc-phone, html.cc-bar-narrow) .app-bar-more .space-toggle + .app-bar-more-item { border-top: var(--pen-1) solid var(--line); }
 /* The staff panel's tab (staff-panel.inc; staff and lab testers only) would sit on the bar's first button: above the bar. */
 html.cc-phone .sp-tab { bottom: 3.35rem !important; left: .35rem !important; padding: .2rem .45rem !important; font-size: .75rem !important; opacity: .8; }
+/* Phone hamburger (owner 2026-11-28, phone screenshot: six boxed buttons drawn over "CadCraft", the staff tab over Esc).
+   The bar keeps the app name and one menu button; every bar button is listed in the menu instead (app-bar.inc mirror()),
+   and the staff tab lives there too while its panel is closed. Behind body.shell-bar-next (lab + release ≥ 0.10.1), so older
+   published /use builds keep the bar they shipped with. */
+.app-bar-more-burger { display: none; }
+html.cc-phone body.shell-bar-next > .app-bar > :is(.app-bar-btn, .app-bar-fs) { display: none !important; }
+html.cc-phone body.shell-bar-next .app-bar-more > summary .app-bar-more-dots { display: none; }
+html.cc-phone body.shell-bar-next .app-bar-more > summary .app-bar-more-burger { display: inline-block; font-size: 1.35rem; }
+html.cc-phone body.shell-bar-next .app-bar-more > summary { border-color: var(--line); }
+html.cc-phone body.shell-bar-next .app-bar-more-item[aria-pressed="true"] { border-left-color: var(--layer); }
+html.cc-phone body.shell-bar-next .sp:not([open]) > .sp-tab { display: none !important; }
+/* The phone's bottom bar: a long panel name ("Layers and drawing") wraps to two short lines instead of ending in "…". */
+/* The status row (Grid, Ortho, Snap…, coordinates) folds behind the bottom bar's Status button (app-phone.js statusRow; cc-st-closed). */
+html.cc-phone.cc-st-closed body.shell-bar-next > main > .shell-phone-status { display: none !important; }
+.shell-phone-btn-st[aria-pressed="true"] { box-shadow: inset 0 -3px 0 var(--layer); }
+/* First visit on a phone: the tour and the start card covered each other and most of the drawing. While the tour runs
+   (CadCraft tour.js sets html.cc-tour-on) the card steps aside: the tour walks through the same first commands. */
+html.cc-phone.cc-tour-on body.shell-bar-next [data-hint] { display: none !important; }
+html.cc-phone body.shell-bar-next .shell-phone-btn { padding-inline: .2rem; }
+html.cc-phone body.shell-bar-next .shell-phone-btn .bi { line-height: 1; }   /* icon + two lines fit the 2.75rem bar */
+html.cc-phone body.shell-bar-next .shell-phone-btn-label { white-space: normal; text-align: center; line-height: 1.05; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 /* The status line's own toggles stay one short row on a compact screen. */
 html.cc-compact .shell-phone-status :is(button, select, summary) { min-height: 2.25rem !important; padding-block: .1rem !important; font-size: .75rem; }
 
@@ -1154,6 +1203,44 @@ html[data-cc-ws-boot][data-cc-ws-paint=pro] body>.app-bar .app-bar-name{font-siz
 html[data-cc-ws-boot][data-cc-ws-paint=pro] body>.app-bar :is(.app-bar-area,.app-bar-older,.app-bar-btn,.space-toggle){display:none}
 html[data-cc-ws-boot][data-cc-ws-paint=pro] body>.app-bar .app-bar-boot{--ink-2:var(--pro-title-muted);--action:var(--pro-title-ink)}
 html[data-cc-ws-boot][data-cc-ws-paint=pro] body>.app-bar::after{background:var(--pro-bar);border-bottom-color:var(--pro-line)}
+/* Owner 2026-11-28: the PRO-cad1 frame (core/components/app-prepaint.inc), shown under the bar while the layout's own code is still loading and gone the moment the
+   engine drops data-cc-ws-boot. Sizes are the mounted layout's. Stages while the start-up splash runs (html[data-cc-splash-p], app-boot.js, from the real file count):
+   0 = nothing yet, 1 = the title bar (from 20%), 2 = this frame too (from 40%); no splash = all of it at once. */
+.ws-prepaint{display:none}
+html[data-cc-ws-boot=pro-cad1][data-cc-ws-paint=pro]{--pro-band:#F4F6F8;--pro-panel:#FFFFFF}
+html[data-cc-ws-boot=pro-cad1][data-cc-ws-paint=pro][data-space=model]{--pro-band:#2A323C;--pro-panel:#1E242C}
+@media (prefers-color-scheme: dark){html[data-cc-ws-boot=pro-cad1][data-cc-ws-paint=pro]:not([data-space=paper]){--pro-band:#2A323C;--pro-panel:#1E242C}}
+html[data-cc-ws-boot=pro-cad1][data-cc-ws-paint=pro] .ws-prepaint{display:grid;position:fixed;inset:2rem 0 0 0;z-index:5;pointer-events:none;background:var(--pro-bar);
+  grid-template-columns:15.5rem minmax(0,1fr) 17.5rem;grid-template-rows:1.75rem 5.5625rem 1.75rem minmax(0,1fr) var(--pp-cmd,0rem) 1.5rem;
+  grid-template-areas:"tabs tabs tabs" "ribbon ribbon ribbon" "options options options" "left view right" "cmd cmd cmd" "status status status"}
+html[data-cc-ws-boot=pro-cad1][data-cc-ws-paint=pro] body>.app-bar::after{display:none}
+.ws-prepaint>span{display:block;min-width:0;min-height:0;box-sizing:border-box}
+.ws-prepaint .pp-tabs{grid-area:tabs;background:var(--pro-bar);border-bottom:1px solid var(--pro-line)}
+.ws-prepaint .pp-ribbon{grid-area:ribbon;background:var(--pro-band);border-bottom:1px solid var(--pro-line)}
+.ws-prepaint .pp-options{grid-area:options;background:var(--pro-band);border-bottom:1px solid var(--pro-line)}
+.ws-prepaint .pp-left{grid-area:left;background:var(--pro-panel);border-right:1px solid var(--pro-line)}
+.ws-prepaint .pp-right{grid-area:right;background:var(--pro-panel);border-left:1px solid var(--pro-line)}
+.ws-prepaint :is(.pp-left,.pp-right,.pp-view)>i{display:block;height:1.75rem;background:var(--pro-bar);border-bottom:1px solid var(--pro-line)}
+.ws-prepaint .pp-view{grid-area:view;background-color:var(--sheet)}
+.ws-prepaint .pp-cmd{grid-area:cmd;background:var(--pro-panel);border-top:1px solid var(--pro-line)}
+.ws-prepaint .pp-status{grid-area:status;background:var(--pro-bar);border-top:1px solid var(--pro-line)}
+/* The frame of ANY layout, from what the last start measured (app-prepaint.inc's script; app-boot.js recordFrame): boxes placed where the regions really were. */
+html[data-cc-ws-boot] .ws-prepaint.is-replay{display:block;position:fixed;left:0;right:0;bottom:0;z-index:5;pointer-events:none;overflow:hidden}
+html:not([data-cc-ws-boot]) .ws-prepaint{display:none!important}
+html[data-cc-ws-boot][data-cc-frame] body>.app-bar::after{display:none}
+.ws-prepaint .pp-box{position:absolute;display:block;box-sizing:border-box}
+/* Owner 2026-11-28 ("some apps now paint a grid on the canvas during app startup when the app doesn't use it.. like Partcraft" → "use that for universal .. but make
+   the paint case through more app specific designs"): one frame for every app, and the drawing area painted as that app's empty view looks (app-prepaint.inc data-pp-view):
+   grid = a square grid (CadCraft, BimCraft) · axes = the three axis lines from the origin (ModelCraft) · planes = the three origin planes (PartCraft) · plain = nothing
+   but the view's own colour (the others; the replayed frame carries each app's real colour). .pp-grid is the replayed frame's drawing area. */
+.ws-prepaint[data-pp-view=grid] .pp-view,.ws-prepaint[data-pp-view=grid] .pp-grid{background-image:linear-gradient(var(--grid,rgba(128,140,155,.18)) 1px,transparent 1px),linear-gradient(90deg,var(--grid,rgba(128,140,155,.18)) 1px,transparent 1px);background-size:1.5rem 1.5rem}
+.ws-prepaint[data-pp-view=grid] .pp-view{background-position:0 1.75rem}
+.ws-prepaint[data-pp-view=axes] :is(.pp-view,.pp-grid){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='240' viewBox='0 0 600 240' fill='none' stroke-width='1.25'%3E%3Cpath d='M300 150 L20 50' stroke='%23d9534f' stroke-opacity='.7' stroke-dasharray='8 6'/%3E%3Cpath d='M300 150 L580 10' stroke='%233f9a4f' stroke-opacity='.8'/%3E%3Cpath d='M300 150 L300 236' stroke='%235b7fd8' stroke-opacity='.75' stroke-dasharray='8 6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:center 60%}
+.ws-prepaint[data-pp-view=planes] :is(.pp-view,.pp-grid){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='240' viewBox='0 0 260 240' fill='%235b6fe0' fill-opacity='.10' stroke='%235b6fe0' stroke-opacity='.5' stroke-width='1'%3E%3Cpath d='M62,159 L198,237 L198,81 L62,3Z'/%3E%3Cpath d='M198,159 L62,237 L62,81 L198,3Z'/%3E%3Cpath d='M130,42 L265,120 L130,198 L-5,120Z'/%3E%3Cpath d='M130 120 l17 10 M130 120 v-20 M130 120 l-17 10' fill='none' stroke-opacity='.9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:center}
+/* The same steps in the classic layout, whose real page is in the document from the start: it shows from the second step, as a frame would. */
+html:is([data-cc-splash-p="0"],[data-cc-splash-p="1"]):not([data-cc-ws-boot]) #main{visibility:hidden}
+html[data-cc-splash-p="0"][data-cc-splash-p][data-cc-splash-p] body>.app-bar{visibility:hidden;animation:cc-ws-boot 0s 8s forwards}   /* shows by itself after 8 s if the start script never moves the stage */
+html:is([data-cc-splash-p="0"],[data-cc-splash-p="1"]) .ws-prepaint{visibility:hidden}
 /* 0.7 WS.17: layouts from add-ons and imported files, after the built-ins; an imported one has a remove button at the end */
 .shell-ws-extra { margin-top: .5rem; }
 .shell-ws-opt > .shell-ws-remove { margin-left: auto; padding: 0 .25rem; color: var(--ink-2); }
@@ -1178,6 +1265,9 @@ html:not(.cc-phone):not(.cc-touch) body[data-shell-tb-rows="2"]:not(:has(.cc[dat
   display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); grid-auto-columns: max-content;
   align-items: start; overflow-x: auto; scrollbar-width: thin; min-width: 0; max-width: 100%;
 }
+/* FX.680: a menu-style ribbon (app-input.css .cc-inbar-ribbon) opens its tab panels as absolutely placed boxes inside the bar: a scrolling bar clipped them
+   (ModelCraft with the ribbon pinned shut on 1 or 2 rows, or Automatic folding to one) and the left panel showed through */
+html:not(.cc-phone):not(.cc-touch) body[data-shell-tb-rows]:not(:has(.cc[data-toolbar-rows])) .shell-tb:has(> .cc-inbar-ribbon) { overflow: visible; }
 
 /* ---- 0.8 Track ID: Settings › Global › Input devices (assets/js/app-devices-ui.js; one card per device) ---- */
 .shell-dev { border: var(--pen-1) solid var(--line); border-radius: var(--radius); margin: .4rem 0; }
@@ -1244,6 +1334,16 @@ body.shell-lab :is(.shell-x, main .mc-x, main .bc-forget) .bi, body.shell-lab :i
 /* ---- About <app> (core/components/app-about.inc, assets/js/app-about.js): every app, every layout ---- */
 .about-dialog { width: min(34rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; padding: 1rem 1.25rem 1.25rem; border: 1px solid var(--rule, #888); border-radius: var(--radius, 2px); background: var(--sheet, #fff); color: var(--ink, #111); }
 .about-dialog::backdrop { background: rgba(0, 0, 0, .45); }
+/* window.ccConfirm (app-shell.js; owner 2026-11-28): a yes/no question in the app's own dialog, in place of the browser's confirm() box */
+.cc-confirm { width: min(26rem, calc(100vw - 2rem)); padding: 1.125rem 1.25rem 1rem; border: 1px solid var(--rule, #888); border-radius: var(--radius, 2px); background: var(--sheet, #fff); color: var(--ink, #111); box-shadow: 0 1rem 3rem rgba(0, 0, 0, .3); }
+.cc-confirm::backdrop { background: rgba(0, 0, 0, .45); }
+.cc-confirm-text { margin: 0 0 1rem; font-size: .9375rem; line-height: 1.45; white-space: pre-line; }
+.cc-confirm-row { display: flex; justify-content: flex-end; gap: .5rem; }
+.cc-confirm-btn { min-width: 5rem; min-height: 2.125rem; padding: .25rem .875rem; font: inherit; font-weight: 600; color: var(--ink, #111); background: var(--sheet, #fff); border: 1px solid var(--line, #888); border-radius: var(--radius, 2px); cursor: pointer; }
+.cc-confirm-btn:hover { border-color: var(--ink, #111); }
+.cc-confirm-btn.is-go { color: #fff; background: var(--action, #1e48c8); border-color: var(--action, #1e48c8); }
+.cc-confirm-btn.is-go.is-danger { background: var(--layer-red, #b3122e); border-color: var(--layer-red, #b3122e); }
+.cc-confirm-btn:focus-visible { outline: 2px solid var(--action, #1e48c8); outline-offset: 2px; }
 .about-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .75rem; }
 .about-brand { display: flex; align-items: center; gap: .6rem; min-width: 0; }
 .about-brand h2 { margin: 0; font-size: 1.125rem; }
@@ -1419,3 +1519,43 @@ html.sc-noshadow body.shell-lab dialog[open]:modal:not(.shell-dw-dialog) { box-s
 [data-addons-account-set] .btn-link { min-height: 0; padding: 0; font-size: var(--fs-sm); border: 0; }
 [data-addons-account-set] li { padding: .2rem 0; }
 .shell-acc-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+
+/* 0.12: one button look in every add-on's panel section. Add-ons bring no stylesheet of their own for the shared classes; each had set its own inline
+   size (or none, or used a class the app never loads, so the browser's grey default showed: Electrical's symbols). Same size and weight for all of them. */
+.shell-addon-section :is(.btn-line, .btn-plot, .btn-sm-cc):not(.shell-x) { font-size: .8125rem; font-weight: 600; line-height: 1.4; min-height: 0; padding: .125rem .5rem; }
+.shell-addon-section :is(.btn-line, .btn-plot, .btn-sm-cc):disabled { opacity: .55; cursor: default; }
+
+/* 0.12: one scrollbar in every app. scrollbar-width was set element by element (palettes, strips, tab rows), so a panel that was missed (Layers with an add-on's
+   section, docked panels, dialogs' bodies) showed the browser's thick dark bar beside the thin grey ones. :where() keeps this at zero specificity: a rule that sets
+   scrollbar-width: none (a tab strip) or its own colour (the Pro skin) still wins. */
+:where(body.app-shell, body.ws-on, .ws-ribbon-window, .ws-popout) :where(*) { scrollbar-width: thin; }
+/* Owner 2026-11-28, lab builds: an add-on section's grab handle sits LEFT of its name and stays away until the pointer has rested on the heading (.45s, the same wait
+   as a ribbon group's name strip); the name slides right to make room and slides back when the handle goes, so the handle takes no space while hidden. It shows at
+   once for the keyboard and while a section is being dragged, and always on a touch screen (no hover there). */
+body.shell-lab .shell-addon-section-grip { order: -1; }
+@media (hover: hover) {
+  body.shell-lab .shell-addon-section-grip { width: 0; min-width: 0; margin-inline-end: -.25rem; border-width: 0; opacity: 0; overflow: hidden; transition: width .16s ease, margin .16s ease, opacity .12s ease; }
+  body.shell-lab .shell-addon-section-h:hover .shell-addon-section-grip { width: 1.1rem; margin-inline-end: 0; opacity: 1; transition-delay: .45s; }
+  body.shell-lab .shell-addon-section-grip:focus-visible, body.shell-lab .shell-addon-sorting .shell-addon-section-grip { width: 1.1rem; margin-inline-end: 0; opacity: 1; transition: none; }
+}
+@media (prefers-reduced-motion: reduce) { body.shell-lab .shell-addon-section-grip { transition-duration: 0s; } }
+
+/* Busy card (FX.647, 2026-11-29; assets/js/app-busy.js = api.ui.busy for add-ons, and the apps' own long work): the look of
+   ModelCraft's 3D print check (FX.641). Fixed in the middle of the window, a third of the way down (over the drawing, below every app's toolbars), several stack. The ring and the moving stripe
+   are transform animations, run off the page's thread, so they keep moving while the page is busy. */
+.shell-busy-stack { position: fixed; z-index: 1090; top: max(9rem, 30vh); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: .5rem;
+  width: min(30rem, calc(100vw - 2rem)); pointer-events: none; }
+.shell-busy { pointer-events: auto; display: flex; align-items: center; gap: .85rem; padding: .75rem .9rem; color: var(--ink); background: var(--sheet-2, var(--sheet));
+  border: var(--pen-2, 2px) solid var(--ink); border-radius: var(--radius, .25rem); box-shadow: 0 .4rem 1.2rem color-mix(in srgb, var(--ink) 22%, transparent); font-size: .875rem; }
+.shell-busy-spin { flex: none; width: 1.6rem; height: 1.6rem; border: .2rem solid color-mix(in srgb, var(--action) 25%, transparent); border-top-color: var(--action); border-radius: 50%; animation: app-boot-spin .8s linear infinite; }
+.shell-busy-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
+.shell-busy-title { font-weight: 700; }
+.shell-busy-stage { color: var(--ink-2); overflow-wrap: anywhere; }
+.shell-busy-meta { display: flex; flex-wrap: wrap; gap: 0 .9rem; color: var(--ink-2); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.shell-busy-bar { position: relative; display: block; height: .35rem; margin-top: .3rem; overflow: hidden; background: color-mix(in srgb, var(--ink) 12%, transparent); border-radius: 1rem; }
+.shell-busy-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--action); border-radius: inherit; transition: width .2s linear; }
+.shell-busy-bar[data-indeterminate] .shell-busy-fill { width: 35%; transition: none; animation: shell-busy-slide 1.1s ease-in-out infinite; }
+.shell-busy-stop { flex: none; }
+.shell-busy-stop[hidden], .shell-busy-stage[hidden], .shell-busy-count[hidden] { display: none; }
+@keyframes shell-busy-slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+@media (prefers-reduced-motion: reduce) { .shell-busy-spin { animation-duration: 2.4s; } .shell-busy-bar[data-indeterminate] .shell-busy-fill { animation: none; width: 100%; opacity: .5; } }

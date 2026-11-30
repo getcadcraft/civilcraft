@@ -1,0 +1,13 @@
+{
+  "id": "render-mitsuba",
+  "name": "Mitsuba 3 render engine",
+  "version": "0.1.0",
+  "apps": ["modelcraft", "bimcraft"],
+  "api": "1.4",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": ["engine.run"],
+  "description": "Draws the Render dialog's picture with Mitsuba 3 (an open-source renderer you install with pip). Studio only; asks once before it runs Python with its own script.",
+  "author": "CadCraft",
+  "homepage": "https://github.com/getcadcraft"
+}

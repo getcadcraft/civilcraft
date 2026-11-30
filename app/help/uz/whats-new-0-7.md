@@ -2,7 +2,7 @@
 title: Yangi nima: 0.7 (oldingi)
 summary: CivilCraft 0.7 Elektr liniyalari ish maydonini (havo liniyalari va yer osti kabellari, oʻz kutubxonalaringiz, osilish va tortilish, masofa va mustahkamlik tekshiruvlari, tortish jadvallari, miqdorlar, varaqlar va GIS), Landshaft ish maydonini (oʻsimliklar roʻyxati, ekish rejalari va jadvallari, landshaft yer ishlari, qoplamalar, devorlar va zinapoyalar, sugʻorish hisob-kitob yordamchisi, landshaft varaqlari va erkin shakldagi obyektlar), siz kiritadigan zonalash chegaralari va quyosh soatlari bilan bino massalarini, klotoida spirallarini, har ikki tomonda qismlardan qurilgan koridorlarni, USD eksportini va AI yordamchilari uchun koʻproq vositalarni qoʻshadi.
 keywords: yangi nima 0.7, oldingi reliz, reliz eslatmalari, oʻzgarishlar jurnali, oʻzgarishlar, 0.7, versiya, yangi imkoniyatlar, landshaft, landshaft ish maydoni, oʻsimliklar roʻyxati, oʻsimliklar, ekish, oʻsimliklar jadvali, yotoq, jonli devor, vertikal rejalashtirish, platforma, tuproq toʻsiq, ariq, balandlik nuqtasi, qiyalik tahlili, suv toʻplanishi, qattiq qoplamalar, qoplama, yoʻlak, devor, bordyur, pandus, zinapoyalar, sugʻorish, sprinkler, tomchilatgich, landshaft varaqlari, erkin shakldagi obyekt, bino massasi, massalash, yalpi qavat maydoni, zonalash, chekinish, qobiq, osmon tekisligi, qavat maydoni nisbati, qoplash, quyosh soatlari, soya, ifc, bimcraft da ishlab chiqish, spiral, klotoida, oʻtish, yigʻma, bordyur, ariq, trotuar, usd, yordamchilar, birliklar, portugal
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Bu CivilCraft 0.7 da 0.6 bilan solishtirganda nimalar oʻzgardi. Eng katta yangi qismlar — Elektr liniyalari va Landshaft ish maydonlari hamda bino massalari.

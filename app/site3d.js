@@ -62,15 +62,19 @@ import { turnoutLines3d } from './rail-turnouts.js';   // CV.1 2026-11-12: turno
 import { buildObjects3D } from './site3d-objects.js';
 import { buildBodies3D } from './site3d-bodies.js';
 import { buildLines3D } from './site3d-lines.js';
+import { terrainTplInput, templateMesh } from './site3d-templates.js';
+import { visibleRuns } from './surface-merge.js';   // 0.12 #2167: a pad's outline is not drawn under an object on top of it   // 0.12 #2116: terrain templates as a tinted area with an edge band
 
 export const SHOW_DEFAULTS = {
   eg: true, fg: true, triangles: false, contours: true, breaklines: true, boundary: true,
   alignments: true, corridors: true, pads: true, pipes: true, points: false, gis: true,   // gis: 0.4 V4
   labels: true,   // 0.5 WL.22
+  terrains: true,   // 0.12 CV.10: terrains shown on their own
   masses: true,   // 0.7 LC.1
   roads: true, plants: true, hardscape: true, walls: true,   // walls: 0.7.1 71.22 retaining walls of pads and platforms
   track: true,   // 0.7.1 71.26: rails, sleepers and the ballast bed of a railway track
   solar: true,   // 0.8 EG.15 (civil_PART_3): ground PV tables
+  templates: true,   // 0.12 #2116: terrain templates (topsoil and the like)
   pit: true,   // 0.8 EG.27 (civil_PART_4): open pits cut into the ground, their bench rims and haul ramp
   spots: true,   // 0.8 SU.914 rest: spot levels (cut and fill depth) over the platforms
     // 0.7.1 71.19: the corridor's road body, the Landscape workspace's plants and hardscape
@@ -109,6 +113,7 @@ export function siteInput(project, { species = null } = {}) {
   return {
     units: s.units,
     eg, fg,
+    terrains: project.terrainViews3d ? project.terrainViews3d() : [],   // 0.12 CV.10: terrains shown on their own
     contours: { eg: eg ? (ps.ground ? (project.contoursOf ? project.contoursOf(ps.ground) : ps.ground.contours(Number(d.interval) || 1) || []) : project.contours(eg, 'eg')) : [], fg: fg ? project.contours(fg, 'fg') : [] },
     interval: Number(d.interval) || 1, major: Number(d.major) || 5, bandCount: Number(d.bandCount) || 8,
     // 0.4 V5: each breakline knows what it is (picking in 3D): a drawn one (its index), a point group's, or a feature line's
@@ -117,8 +122,8 @@ export function siteInput(project, { species = null } = {}) {
     alignments: s.alignments.map((a) => ({ id: a.id, name: a.name, alignment: project.alignment(a), profile: project.designProfile(a) })),
     // sections: 0.7.1 71.19. With no existing ground, the corridors built on a flat stand-in ground (project.standInCorridors),
     // each with its warning (owner 2026-10-26: drawn, but plainly provisional)
-    corridors: (eg ? items.filter((x) => x.kind === 'corridor' && x.lines) : project.standInCorridors?.() || []).map((x) => ({ id: x.id, name: x.name, lines: x.lines || {}, sections: x.sections || [], warnings: x.warnings || [] })),
-    pads: s.pads.map((p) => ({ id: p.id, name: p.name, pts: p.pts, z: Number(p.z), daylight: items.find((x) => x.id === p.id)?.daylight || [] })),
+    corridors: (eg ? items.filter((x) => x.kind === 'corridor' && x.lines) : project.standInCorridors?.() || []).map((x) => ({ id: x.id, name: x.name, lines: x.shown?.line1 || x.lines || {}, sections: x.shown?.sections || x.sections || [], warnings: x.warnings || [], cornerFill: x.cornerFill || [] })),   // shown: 0.12 #2167, a corridor cut by a clip boundary
+    pads: s.pads.map((p) => { const it = items.find((x) => x.id === p.id); return { id: p.id, name: p.name, pts: p.pts, z: Number(p.z), daylight: it?.daylight || [], daylightRuns: it?.shown?.daylight || null, under: it?.shown?.later?.length ? it.shown.later : null }; }),   // daylightRuns: 0.12 #2167
     // 0.7 LC.1 M2: each mass on the ground it was set on (existing, or the graded one by choice; no graded surface: existing)
     masses: (s.masses || []).map((m) => {
       const sf = (m.ground === 'fg' && fg) || eg, elev = sf ? (x, y) => { const z = sf.elevationAt(x, y, 1e-6); return Number.isFinite(z) ? z : null; } : null;
@@ -134,10 +139,12 @@ export function siteInput(project, { species = null } = {}) {
     walls: items.filter((x) => x.walls?.length).map((x) => ({ walls: x.walls, owner: x.kind === 'pad' ? { kind: 'pad', id: x.id, name: x.name } : { kind: 'ls-grade', id: x.id, name: x.name } })),
     pits: ps.pits, pitNotes: ps.notes, pitCut: !!ps.ground,   // 0.8 EG.27
     solar: solarInput(project),   // 0.8 EG.15: ground PV tables on the terrain
+    terrainTpl: terrainTplInput(project, eg, fg),   // 0.12 #2116: terrain templates on their surface
     tracks: railInput(eg ? items : project.standInCorridors?.() || []),   // 0.7.1 71.26: corridors built as railway tracks
     // CV.1 2026-11-12: each turnout's diverging rails at the main track's top of rail (its design profile; none = not drawn in 3D)
     turnouts: (project.allTurnouts?.() || []).flatMap((x) => { const pr = x.alignment.pvis?.length >= 2 ? project.designProfile(x.alignment) : null; return pr?.ok ? turnoutLines3d(x.placed, (sta) => pr.elevationAt(sta)).map((l) => ({ ...l, owner: { kind: 'alignment', id: x.alignment.id, name: x.alignment.name } })) : []; }),
     landscape: landscapeInput(project, { species, zAt: fg || eg ? (x, y) => { const z = (fg || eg).elevationAt(x, y, 1e-6); return Number.isFinite(z) ? z : null; } : null }),
+    extraSurfaces: project.extraViews3d ? project.extraViews3d() : [],   // civilcraft#6: the extra TIN surfaces
     ifcRefs: project.ifcRefs || [],   // 0.7.1 71.24: an opened IFC's other surfaces and elements (ifc-civil-read.js applyIfcImport), as reference
   };
 }
@@ -188,6 +195,8 @@ export function buildSite3D(input, opts = {}) {
   const surfs = [];
   if (show.eg && input.eg) surfs.push({ key: 'eg', name: t('surface.eg'), s: input.eg, color: C.surface });
   if (show.fg && input.fg) surfs.push({ key: 'fg', name: t('surface.fg'), s: input.fg, color: C.graded });
+  if (show.terrains !== false) for (const tn of input.terrains || []) surfs.push({ key: 'tn:' + tn.id, name: tn.name, s: tn.surface, color: C.graded, list: tn.contours });   // 0.12 CV.10
+  if (show.terrains !== false) for (const x of input.extraSurfaces || []) surfs.push({ key: 'xs:' + x.id, name: x.name, s: x.surface, color: C.graded, list: x.contours });   // civilcraft#6
   for (const it of surfs) {
     const st = it.s.stats();
     const n = Math.max(2, Math.min(64, Number(opts.bandCount ?? input.bandCount) || 8));
@@ -200,7 +209,7 @@ export function buildSite3D(input, opts = {}) {
     if (show.triangles) scene.lines.push({ key: it.key + '-tin', name: it.name + ' triangles', color: C.tin, positions: surfaceEdges(it.s, origin, exag, false) });
     if (show.boundary) scene.lines.push({ key: it.key + '-edge', name: it.name + ' edge', color: C.edge, positions: surfaceEdges(it.s, origin, exag, true) });
     if (show.contours) {
-      const list = input.contours?.[it.key] || [];
+      const list = it.list || input.contours?.[it.key] || [];
       const step = (Number(input.interval) || 1) * (Number(input.major) || 5);
       const isMaj = (z) => step > 0 && Math.abs(z / step - Math.round(z / step)) < 1e-6;
       const maj = [], min = [];
@@ -227,9 +236,15 @@ export function buildSite3D(input, opts = {}) {
     for (const p of input.pads || []) {
       if (!Number.isFinite(p.z) || (p.pts || []).length < 3) continue;
       const ow = { kind: 'pad', id: p.id, name: p.name };
-      pad.add(ow, (seg) => polySegs(seg, p.pts.map((q) => L(q.x, q.y, p.z)), true));
-      label('pad', p.name, p.pts.reduce((a, q) => a + q.x, 0) / p.pts.length, p.pts.reduce((a, q) => a + q.y, 0) / p.pts.length, p.z, C.pad);
-      day.add(ow, (seg) => polySegs(seg, (p.daylight || []).filter((q) => Number.isFinite(q.z)).map((q) => L(q.x, q.y, q.z)), true));
+      // 0.12 FX.483 (#2116): each corner at its OWN elevation when it carries one (the corner table, a ramp), as the surface is graded;
+      // the outline was drawn flat at the pad's single elevation and floated off the surface
+      const cz = (q) => (Number.isFinite(q.z) ? q.z : p.z);
+      if (p.under) for (const run of visibleRuns(p.pts.map((q) => ({ x: q.x, y: q.y, z: cz(q) })), true, { later: p.under })) pad.add(ow, (seg) => polySegs(seg, run.map((q) => L(q.x, q.y, q.z)), false));   // 0.12 #2167
+      else pad.add(ow, (seg) => polySegs(seg, p.pts.map((q) => L(q.x, q.y, cz(q))), true));
+      label('pad', p.name, p.pts.reduce((a, q) => a + q.x, 0) / p.pts.length, p.pts.reduce((a, q) => a + q.y, 0) / p.pts.length, p.pts.reduce((a, q) => a + cz(q), 0) / p.pts.length, C.pad);
+      // 0.12 #2167: only the parts of the daylight line not under another object or outside a clip boundary
+      if (p.daylightRuns) for (const run of p.daylightRuns) day.add(ow, (seg) => polySegs(seg, run.filter((q) => Number.isFinite(q.z)).map((q) => L(q.x, q.y, q.z)), false));
+      else day.add(ow, (seg) => polySegs(seg, (p.daylight || []).filter((q) => Number.isFinite(q.z)).map((q) => L(q.x, q.y, q.z)), true));
     }
     if (pad.seg.length) scene.lines.push(pad.done({ key: 'pads', name: t('scene.layer.pads'), color: C.pad }));
     if (day.seg.length) scene.lines.push(day.done({ key: 'daylight', name: t('scene.layer.dayl'), color: C.daylight }));
@@ -238,6 +253,10 @@ export function buildSite3D(input, opts = {}) {
   buildBodies3D({
     show, exag, C, notes, L, scene, label, input, meshBuilder,
   });
+  if (show.templates !== false && input.terrainTpl?.length) {   // 0.12 #2116
+    const tb = meshBuilder();
+    if (templateMesh(tb, input.terrainTpl, L, label)) scene.meshes.push({ key: 'templates', name: t('tpl.tb.tt'), onGround: true, ...tb.done() });
+  }
   if (show.hardscape && input.landscape?.hard?.length) {
     const hb = meshBuilder();
     if (hardMesh(hb, input.landscape.hard, L, exag, C)) scene.meshes.push({ key: 'hardscape', name: t('s3.hardscape'), onGround: true, ...hb.done() });
@@ -292,7 +311,7 @@ export function declutterLabels(labels, project, { w, h, hPx = 16, charPx = 7, g
 
 /** x, y: the existing ground's local origin (else the first thing with coordinates); z: its lowest elevation, rounded down. */
 export function siteOrigin(input) {
-  const s = input.eg || input.fg;
+  const s = input.eg || input.fg || input.terrains?.[0]?.surface;
   if (s) { const st = s.stats(); return { x: s.ox, y: s.oy, z: Math.floor(Math.min(st.minZ, input.fg && input.eg ? input.fg.stats().minZ : Infinity)) }; }
   const first = input.points?.find((p) => Number.isFinite(p.x)) || input.network?.structures?.[0] || input.alignments?.[0]?.alignment?.pis?.[0];
   let z = Infinity;

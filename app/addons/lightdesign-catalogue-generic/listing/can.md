@@ -1,0 +1,3 @@
+- Search the luminaires by name, flux, power and beam angle in the lighting panel.
+- Use any of them for a room, an outdoor area, a sports field or a road.
+- Keep your own catalogues apart: this one cannot be changed from the panel.

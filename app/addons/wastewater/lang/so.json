@@ -12,6 +12,8 @@
   "ww.engine": "Mishiin kale: {name} ({license}) {why}",
   "ww.engine.held": "weli lama soo bandhigin: rukhsadeeda waxay sugaysaa milkiilaha, oo qoraal loo soo diro ma jiro.",
   "ww.engine.ok": "wuxuu ku shaqayn karaa CadCraft Studio marka lagu rakibo kombiyuutarkan.",
+  "ww.settler": "Settler: lakabka dhuxusha {h} m oo ka mid ah {H} m (lakabyada ku dhowaad ama ka sarreeya {th} g/m3), waxyaabaha adag ee daadinta {x} g/m3, hoos-socodka {u} g/m3.",
+  "ww.settler.key": "Lakabyada laga bilaabo hoose ilaa sare, waxyaabaha adag miisaan logaritam ah; lakabka quudinta waa midab, lakabka dhuxusha waa la hoos-hadhay.",
   "calc.pick": "Xisaabiye",
   "calc.input": "Gelinta (JSON)",
   "calc.lede": "Dooro xisaabiye, wax ka beddel tusaalaha gelinta, oo socodsii. Waa caawin xisaab, ma aha ansixin injineer: joogteyaasha la qoro waa lagu calaamadeeyay in dib loo eego.",

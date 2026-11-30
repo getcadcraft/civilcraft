@@ -5,7 +5,7 @@ import { start, launch } from './serve.mjs';
 const GROUPS = {
   bimcad: { panels: ['bim', 'cad'], expect: [['lightdesign', 'bimcraft'], ['energy-code', 'bimcraft'], ['chip', 'cadcraft'], ['pool', 'bimcraft'], ['dome', 'bimcraft'], ['twin', 'bimcraft']], on: ['chip', 'lightdesign', 'energy-code', 'pool', 'dome'], section: { chip: /./ } },
   modelpart: { panels: ['model', 'part'], expect: [['print3d', 'modelcraft'], ['twin', 'modelcraft']], on: ['print3d', 'twin'], section: {} },
-  civil: { panels: ['civil'], expect: [['weather', 'bimcraft'], ['watercraft', 'civilcraft']], on: ['weather'], section: {} },
+  civil: { panels: ['civil'], expect: [['weather', 'bimcraft'], ['waterworks', 'civilcraft']], on: ['weather'], section: {} },
 };
 const want = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(GROUPS);
 const { url, close } = await start({ langs: [''] });
@@ -24,7 +24,7 @@ for (const g of want) {
     await page.waitForTimeout(2500);
     const info = await page.evaluate(() => { const a = window.superWindow.addons; return { apps: a.apps(), hosts: Object.keys(a.hosts.addons).length, list: a.list().map((x) => [x.id, x.app, x.state]) }; });
     console.log(g, JSON.stringify(info.apps), info.list.length + ' add-ons', 'hosts file entries ' + info.hosts);
-    ok(info.hosts === 9, g + ': the hosts file was read by the page', info.hosts);
+    ok(info.hosts === 11, g + ': the hosts file was read by the page', info.hosts);   // 11 = the 9 of 0.11 + wastewater (CH.20; the count here was left at 9) + exact-solids (0.12 KRN.1 phase 3c: PartCraft first, then ModelCraft)
     for (const p of G.panels) ok(await page.evaluate((i) => document.querySelector(`[data-panel="${i}"]`)?.dataset.mount === 'ready', p), g + ': ' + p + ' mounted');
     for (const [id, app] of G.expect) ok(info.list.some((r) => r[0] === id && r[1] === app), g + ': ' + id + ' listed, carried by ' + app, info.list.filter((r) => r[0] === id));
     for (const id of G.on) {

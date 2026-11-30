@@ -12,6 +12,8 @@
   "ww.engine": "Injini nyingine: {name} ({license}) {why}",
   "ww.engine.held": "bado haipatikani: leseni yake inasubiri mmiliki na hakuna hati iliyotolewa kwa ajili yake.",
   "ww.engine.ok": "inaweza kuendeshwa kupitia CadCraft Studio itakaposakinishwa kwenye kompyuta hii.",
+  "ww.settler": "Kitenganishi: kitanda cha tope {h} m kati ya {H} m (tabaka zenye yabisi sawa na au zaidi ya {th} g/m3), yabisi katika maji yanayotoka {x} g/m3, mtiririko wa chini {u} g/m3.",
+  "ww.settler.key": "Tabaka kutoka chini kwenda juu, yabisi kwa kipimo cha logi; tabaka la mlisho lina rangi, kitanda kina kivuli.",
   "calc.pick": "Kikokotoo",
   "calc.input": "Ingizo (JSON)",
   "calc.lede": "Chagua kikokotoo, hariri ingizo la sampuli, kisha uendeshe. Ni msaada wa kukokotoa, si idhini ya kihandisi: thamani zilizoandikwa zimewekwa alama ya kukaguliwa.",

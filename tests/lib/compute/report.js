@@ -63,6 +63,8 @@ export async function shareHardware({ facts, info, app, build = '', env = global
   // NET.1: Settings › Hardware specs › "See exactly what is sent" shows this object; keeping it here sends nothing
   try { if (env.window) env.window.ccHardwarePreview = body; } catch (e) { /* read-only window */ }
   if (!ok) return 'off';
+  // FX.426: a packed edition (#cc-edition: library or cloud off) sends nothing out of its own folder, so no report from it either
+  try { const ed = env.document?.getElementById?.('cc-edition'); const f = ed ? JSON.parse(ed.textContent || 'null') : null; if (f && (f.library === false || f.cloud === false)) return 'edition'; } catch (e) { /* no flags: a site page */ }
   const sig = JSON.stringify([body.build, body.tier, body.facts, body.browser_major]);
   const key = 'cc-hw-sent:' + body.app;
   let last = null;

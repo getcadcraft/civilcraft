@@ -7,6 +7,7 @@
  */
 import { pointPrimDist, primBox, pointInPoly } from './geom.js';
 import { problem } from './board.js';
+import { msg as say } from './messages.js';
 
 class Heap { // min-heap on f with parallel arrays
   constructor() { this.f = []; this.v = []; }
@@ -130,8 +131,8 @@ export function route(board, opts = {}) {
   }
 
   for (const [net, f] of failed) {
-    if (f.code === 'no-access') problems.push(problem('route.no-access', 'No room to start a track at pad ' + f.pad + ' (net ' + net + '): every grid point inside it is blocked.', { net, pad: f.pad, fix: 'A finer grid pitch (now ' + pitch + ' mm), or more space around the pad.' }));
-    else problems.push(problem('route.no-path', 'Net ' + net + ' could not be routed from ' + f.from + ' to ' + f.pad + '.', { net, pad: f.pad, fix: 'More layers, more space, or move parts; vias are allowed.' }));
+    if (f.code === 'no-access') problems.push(problem('route.no-access', say('boardlink.m.route.no_room_to_start_a', { pad: f.pad, net }), { net, pad: f.pad, fix: say('boardlink.m.route.a_finer_grid_pitch_now', { pitch }) }));
+    else problems.push(problem('route.no-path', say('boardlink.m.route.net_could_not_be_routed', { net, from: f.from, pad: f.pad }), { net, pad: f.pad, fix: say('boardlink.m.route.more_layers_more_space_or') }));
   }
   return { routed, failed: [...failed.keys()], problems, stats: { ...stats, pitch, grid: [Wc, Hc, L], ms: Date.now() - t0, tracks: board.tracks.length - initial.tracks, vias: board.vias.length - initial.vias }, skipped: [...skip] };
 }

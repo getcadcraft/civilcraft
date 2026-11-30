@@ -14,7 +14,7 @@
  *          sources: [{ bus, z1: [r, x], z2?, z0?, rating? }] }          z2 defaults to z1; no z0 = no zero-sequence path through it
  *   g0 on a bus = an impedance to ground in the zero-sequence network (a grounded transformer winding).
  */
-import { cadd, csub, cmul, cdiv, cabs, carg, cinvert, cscale, problem } from './numeric.js';
+import { cadd, csub, cmul, cdiv, cabs, carg, cinvert, cscale, problem, msg } from './numeric.js';
 
 const A = [-0.5, Math.sqrt(3) / 2], A2 = [-0.5, -Math.sqrt(3) / 2], ONE = [1, 0], ZERO = [0, 0];
 const inv = (z) => cdiv(ONE, z);
@@ -27,11 +27,11 @@ export function buildZbus(sys) {
   const add = (s, i, j, y) => { Y[s][i][i] = cadd(Y[s][i][i], y); if (j != null) { Y[s][j][j] = cadd(Y[s][j][j], y); Y[s][i][j] = csub(Y[s][i][j], y); Y[s][j][i] = csub(Y[s][j][i], y); } };
   const get = (z, dflt) => (z ? z : dflt);
   for (const l of sys.branches) {
-    const f = idx.get(l.from), t = idx.get(l.to); if (f == null || t == null) throw new Error(`branch ${l.id}: unknown bus`);
+    const f = idx.get(l.from), t = idx.get(l.to); if (f == null || t == null) throw new Error(`branch ${l.id}: unknown bus`); /* i18n-ignore: developer assertion on a malformed system object */
     add(0, f, t, inv(l.z1)); add(1, f, t, inv(get(l.z2, l.z1))); if (l.z0) add(2, f, t, inv(l.z0));
   }
   for (const s of sys.sources || []) {
-    const i = idx.get(s.bus); if (i == null) throw new Error(`source: unknown bus ${s.bus}`);
+    const i = idx.get(s.bus); if (i == null) throw new Error(`source: unknown bus ${s.bus}`); /* i18n-ignore: developer assertion on a malformed system object */
     add(0, i, null, inv(s.z1)); add(1, i, null, inv(get(s.z2, s.z1))); hasGround[0] = hasGround[1] = true;
     if (s.z0) { add(2, i, null, inv(s.z0)); hasGround[2] = true; }
   }
@@ -49,9 +49,9 @@ const toPhase = (i0, i1, i2) => [cadd(cadd(i0, i1), i2), cadd(cadd(i0, cmul(A2, 
  */
 export function fault(sys, zb, { type = '3ph', at, zf = [0, 0], c = 1 }) {
   const k = zb.idx.get(at), problems = [];
-  if (k == null) return { ok: false, problems: [problem('fault.bus', 'error', `Fault bus ${at} is not in the system.`, [{ kind: 'bus', id: String(at) }])] };
+  if (k == null) return { ok: false, problems: [problem('fault.bus', 'error', msg('ccnet.sc.faultbus', { at }), [{ kind: 'bus', id: String(at) }])] };
   const Z1 = zb.Z1[k][k], Z2 = zb.Z2[k][k], Z0 = zb.Z0 ? zb.Z0[k][k] : null, V = [c, 0];
-  if ((type === 'lg' || type === 'llg') && (!Z0 || cabs(Z0) > 1e6)) return { ok: false, problems: [problem('fault.noground', 'error', `Bus ${at} has no zero-sequence path to ground, so a fault to ground there has no current in this model.`, [{ kind: 'bus', id: String(at) }])] };
+  if ((type === 'lg' || type === 'llg') && (!Z0 || cabs(Z0) > 1e6)) return { ok: false, problems: [problem('fault.noground', 'error', msg('ccnet.sc.noground', { at }), [{ kind: 'bus', id: String(at) }])] };
   const Zf3 = cscale(zf, 3);
   let i0 = ZERO, i1, i2 = ZERO;
   if (type === '3ph') i1 = cdiv(V, cadd(Z1, zf));
@@ -60,7 +60,7 @@ export function fault(sys, zb, { type = '3ph', at, zf = [0, 0], c = 1 }) {
   else if (type === 'llg') {
     const Z0e = cadd(Z0, Zf3), par = cdiv(cmul(Z2, Z0e), cadd(Z2, Z0e));
     i1 = cdiv(V, cadd(Z1, par)); i2 = cscale(cmul(i1, cdiv(Z0e, cadd(Z2, Z0e))), -1); i0 = cscale(cmul(i1, cdiv(Z2, cadd(Z2, Z0e))), -1);
-  } else return { ok: false, problems: [problem('fault.type', 'error', `Unknown fault type ${type}.`, [])] };
+  } else return { ok: false, problems: [problem('fault.type', 'error', msg('ccnet.sc.faulttype', { type }), [])] };
   const [Ia, Ib, Ic] = toPhase(i0, i1, i2), Ibase = (sys.baseMVA * 1e6) / (Math.sqrt(3) * (sys.buses[k].kV ? sys.buses[k].kV * 1e3 : NaN));
   const mags = [cabs(Ia), cabs(Ib), cabs(Ic)], pu = Math.max(...mags);
   const r = Z1[0], x = Z1[1], xr = r > 1e-12 ? x / r : Infinity, kappa = Number.isFinite(xr) ? 1.02 + 0.98 * Math.exp(-3 / xr) : 1.02;
@@ -90,8 +90,8 @@ export function faultStudy(sys, { types = ['3ph', 'lg'], c = 1, ratings = {} } =
     if (!f.ok) { if (type !== 'lg' || zb.Z0) problems.push(...f.problems); continue; }
     rows.push({ bus: b.id, type, Ik: f.Ik, ip: f.ip, pu: f.Ik_pu });
     const rt = ratings[b.id];
-    if (rt && f.Ik != null && f.Ik / 1000 > rt.kA) problems.push(problem('duty.break', 'error', `Bus ${b.id}: ${f.Ik >= 1000 ? (f.Ik / 1000).toFixed(1) + ' kA' : f.Ik.toFixed(0) + ' A'} (${type}) is over the ${rt.kA} kA breaking rating.`, [{ kind: 'bus', id: b.id }], { req: { op: '<=', value: rt.kA * 1000, unit: 'A' }, found: { value: f.Ik, unit: 'A' } }));
-    if (rt && rt.peakKA && f.ip != null && f.ip / 1000 > rt.peakKA) problems.push(problem('duty.peak', 'error', `Bus ${b.id}: peak ${(f.ip / 1000).toFixed(1)} kA is over the ${rt.peakKA} kA making rating.`, [{ kind: 'bus', id: b.id }]));
+    if (rt && f.Ik != null && f.Ik / 1000 > rt.kA) problems.push(problem('duty.break', 'error', msg('ccnet.sc.dutybreak', { id: b.id, amount: f.Ik >= 1000 ? (f.Ik / 1000).toFixed(1) + ' kA' : f.Ik.toFixed(0) + ' A', type, rating: rt.kA }), [{ kind: 'bus', id: b.id }], { req: { op: '<=', value: rt.kA * 1000, unit: 'A' }, found: { value: f.Ik, unit: 'A' } }));
+    if (rt && rt.peakKA && f.ip != null && f.ip / 1000 > rt.peakKA) problems.push(problem('duty.peak', 'error', msg('ccnet.sc.dutypeak', { id: b.id, peak: (f.ip / 1000).toFixed(1), rating: rt.peakKA }), [{ kind: 'bus', id: b.id }]));
   }
   return { rows, problems, noGround0: zb.noGround0 };
 }

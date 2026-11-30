@@ -16,7 +16,7 @@ export function writeIfcCorridors(ctx) {
     const pos = [];
     for (const q of s.pts) pos.push(q.x, q.y, q.z);
     const mesh = { pos, idx: s.faces.flat(), closed: false };
-    const label = s.key === 'eg' ? 'Existing ground' : 'Design surface';   // i18n-ignore: IFC file data
+    const label = s.key === 'eg' ? 'Existing ground' : s.key.startsWith('xs:') ? 'Extra surface' : 'Design surface';   // i18n-ignore: IFC file data
     const el = element({ cls: 'IfcGeographicElement', pre: 'TERRAIN', name: s.name, label, tag: 'surface|' + s.key, rep: body(mesh, { tin: true }), extra: { ObjectType: S(label) } });
     put(site, el); counts.surfaces++;
     if (s.key === 'eg') egEl = el;

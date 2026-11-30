@@ -1,0 +1,17 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.8.0-draft",
+  "FriendlyName": "CadCraft link",
+  "Description": "Opens a CadCraft scene (USD + settings file) as a USD Stage, applies its sun, sky, lamps, cameras and exposure, reloads when CadCraft sends again, and renders a camera through Movie Render Queue. Holds no engine code.",
+  "Category": "Other",
+  "CreatedBy": "CadCraft",
+  "CanContainContent": false,
+  "IsBetaVersion": true,
+  "Installed": false,
+  "Plugins": [
+    { "Name": "PythonScriptPlugin", "Enabled": true },
+    { "Name": "USDImporter", "Enabled": true },
+    { "Name": "MovieRenderPipeline", "Enabled": true }
+  ]
+}

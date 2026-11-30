@@ -1,0 +1,5 @@
+Every number from a standard carries the standard, the clause or table and where it was read, and none was read in the standard itself:
+- Lightning levels, angle table, penetration table, ki, kc, km: IEC 62305-1 and 62305-3 as printed in the DEHN Lightning Protection Guide, 3rd edition, December 2014 (Tables 5.1.1.1 to 5.1.1.4, 5.2.1.1, 5.6.1, 5.6.2).
+- Busbar formulas and support table: IEC 60865-1:1993 as printed in the ABB Switchgear Manual section 4.2 and in CIGRE Technical Brochure 214 (2002).
+- Earthing formulas: IEEE Std 80 as printed in a public worksheet for Annex B example B.1, an MSc project (CSU Sacramento 2012) and a 2011 IEEE committee tutorial.
+Not found in any public source, and marked in the panel: the dynamic factors of the busbar standard as formulas (they are curves), psi and the largest swing angle for flexible conductors (charts), the section factor of a solid round bar, the rule for the least number of down conductors, the standard's own printed figures of its worked examples.

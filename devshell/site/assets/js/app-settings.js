@@ -416,6 +416,11 @@
   function applyRows() {
     if (!DENSITY) return;
     var want = s.tbRows;
+    // a layout's tool rows (app-workspace.js) are not .shell-tb: they read the person's choice itself, not the result measured below
+    if (body.getAttribute('data-shell-tb-rows-pref') !== want) {
+      body.setAttribute('data-shell-tb-rows-pref', want);
+      window.dispatchEvent(new Event('cc-tb-rows'));
+    }
     if ((want === '2' || want === 'auto') && tb && shown(tb)) {
       body.removeAttribute('data-shell-tb-rows');
       var tops = {}, n = 0;
@@ -616,6 +621,11 @@
     var KEY = 'cc-autofocus', STATE = 'cc-autofocus-state', LOCK = 'cc-autofocus-lock', ctls = [];
     var mem = { s: {}, l: {} }, byId = {};
     function enabled() { try { return localStorage.getItem(KEY) !== 'off'; } catch (e) { return true; } }
+    /* Owner 2026-11-28, lab builds: "the carets are affecting all panel items -- it should only affect the section that it belongs to". A click (or Enter) on a
+     * section's own heading or caret folds or opens THAT section only; the others stay as they are, and what a person left open stays open on the next visit.
+     * The auto-focus itself is unchanged: a tool or a menu that reveals a section (reveal()) still opens it and shuts the unlocked others. */
+    function own() { try { return !!document.body && document.body.classList.contains('shell-lab'); } catch (e) { return false; } }
+    function toggleOwn(c, id, on) { c.manual = true; setOpen(c, id, on); paint(c, units(c)); if (on && c.onOpen) c.onOpen(id); }
     function read(k) { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; } }
     function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private window: this visit only */ } }
     function slug(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x'; }
@@ -696,6 +706,7 @@
     function refresh(c) {
       if (!enabled() || (c.active && !c.active())) { clear(c); return; }
       var us = units(c); if (!us.length) return;
+      if (!c.settled && own()) c.settled = true;   // lab: what the person left open together stays open together
       if (!c.settled) {   // first time: sections left open together settle to one (+ the locked)
         c.settled = true;
         var kept = false;
@@ -706,7 +717,7 @@
       // (a host that sets window.ccAutoFocusAllowNone, SuperCad Studio, lets every section be folded: nothing opens by itself)
       // 2026-11-09: on the first pass only the classic folds count (a sub-section that starts open must not leave the panel's own first section closed, as /use shows it); afterwards any open fold does (opening a sub-section closes the first one, and it must stay closed)
       var firstPass = !c.passed; c.passed = true;
-      if (!window.ccAutoFocusAllowNone && seen.length && !seen.some(function (u) { return (!firstPass || !u.ext) && isOpen(c, u.id); })) setOpen(c, (seen.filter(function (u) { return u.id === c.defaultId; })[0] || seen.filter(function (u) { return !u.ext; })[0] || seen[0]).id, true);
+      if (!window.ccAutoFocusAllowNone && !c.manual && seen.length && !seen.some(function (u) { return (!firstPass || !u.ext) && isOpen(c, u.id); })) setOpen(c, (seen.filter(function (u) { return u.id === c.defaultId; })[0] || seen.filter(function (u) { return !u.ext; })[0] || seen[0]).id, true);
       paint(c, us);
     }
     function open(c, id, on, silent) {
@@ -726,7 +737,7 @@
         if (!enabled() || (c.active && !c.active())) return;
         var sm0 = d.querySelector(':scope > summary'), id = d.getAttribute(c.idAttr || 'data-af-id') || (sm0 && sm0.getAttribute('data-af-id')); if (!id) return;
         if (d.open === isOpen(c, id)) return;   // our own change (paint): already known
-        if (d.open) open(c, id, true); else { setOpen(c, id, false); paint(c, units(c)); }
+        if (d.open && own()) toggleOwn(c, id, true); else if (d.open) open(c, id, true); else { setOpen(c, id, false); paint(c, units(c)); }
       }, true);
       c.panel.addEventListener('click', function (e) {
         var lock = e.target.closest ? e.target.closest('button[data-af-lock]') : null, h = lock ? lock.parentNode : target(e);
@@ -735,13 +746,14 @@
         if (!lock && e.target.closest && e.target.closest('button, a, input, select, textarea, summary, label, [role="menuitem"]') && e.target.closest('button, a, input, select, textarea, summary, label, [role="menuitem"]') !== h) return;   // the section's own buttons keep their job
         var id = h.getAttribute('data-af-id');
         if (lock) { setLocked(c, id, !isLocked(c, id)); paint(c, units(c)); e.stopPropagation(); return; }
+        if (own()) { toggleOwn(c, id, h.getAttribute('data-af') !== 'open'); return; }
         open(c, id, h.getAttribute('data-af') !== 'open');
       });
       c.panel.addEventListener('keydown', function (e) {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         if (e.target.closest && e.target.closest('button[data-af-lock]')) return;
         var h = target(e); if (!h || e.target !== h) return;
-        e.preventDefault(); open(c, h.getAttribute('data-af-id'), h.getAttribute('data-af') !== 'open');
+        e.preventDefault(); if (own()) toggleOwn(c, h.getAttribute('data-af-id'), h.getAttribute('data-af') !== 'open'); else open(c, h.getAttribute('data-af-id'), h.getAttribute('data-af') !== 'open');
       });
       refresh(c);
       var api = { refresh: function () { refresh(c); }, reveal: function (id, silent) { if (!enabled() || (c.active && !c.active())) return; c.settled = true; open(c, id, true, silent); var h = c.panel.querySelector('[data-af-id="' + id + '"]'); if (h && h.scrollIntoView) h.scrollIntoView({ block: c.mode === 'details' ? 'start' : 'nearest' }); }, setOnOpen: function (f) { c.onOpen = f; } };
@@ -908,7 +920,10 @@
   function wsAppSlug() { try { var f = window.ccWorkspaceAppSlug && window.ccWorkspaceAppSlug(); if (f) return String(f); } catch (e) {} return dlg.getAttribute('data-app') || ''; }
   function wsAppMap() { try { var o = JSON.parse(localStorage.getItem(WSA_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
   function wsAppOwn() { var v = wsAppMap()[wsAppSlug()]; return typeof v === 'string' && WS_RE.test(v) ? v : null; }
-  function wsGlobal() { try { var v = localStorage.getItem(WS_KEY); return v && WS_RE.test(v) ? v : 'standard'; } catch (e) { return 'standard'; } }
+  /* Owner 2026-11-28: the layout for someone with nothing stored (#cc-workspace "default", app-shell.inc; '' = classic as before). With a default, picking
+   * the classic layout is stored as 'standard' (it used to be "no entry"), so the pick is kept. Not under automation: page tests start on classic. */
+  var WS_DEFAULT = (function () { try { if (navigator.webdriver) return ''; var d = (JSON.parse((document.getElementById('cc-workspace') || {}).textContent || 'null') || {})['default']; return typeof d === 'string' && WS_RE.test(d) ? d : ''; } catch (e) { return ''; } })();
+  function wsGlobal() { try { var v = localStorage.getItem(WS_KEY); return v && WS_RE.test(v) ? v : (WS_DEFAULT || 'standard'); } catch (e) { return WS_DEFAULT || 'standard'; } }
   function wsChoice() { return wsAppOwn() || wsGlobal(); }
   function wsAppSave(v) {
     var m = wsAppMap(), k = wsAppSlug(); if (!k) return;
@@ -980,7 +995,7 @@
   function setWs(v) {
     if (!v || !WS_RE.test(v)) v = 'standard';
     if (wsAppOwn() || (wsScoped && wsScope() === 'app')) wsAppSave(v);   // this app has its own (UI.7 lab: or keeps its own by default): the pick is for it alone
-    else { try { if (v === 'standard') localStorage.removeItem(WS_KEY); else localStorage.setItem(WS_KEY, v); } catch (e) {} }
+    else { try { if (v === 'standard' && !WS_DEFAULT) localStorage.removeItem(WS_KEY); else localStorage.setItem(WS_KEY, v); } catch (e) {} }
     wsMark();
     wsTell();
   }
@@ -1274,6 +1289,7 @@
     if (wsApi && wsApi.notice && wsApi.notice()) wsSay(wsApi.notice());   // a layout that could not be used: why
     if (form.elements.toursAll) form.elements.toursAll.checked = toursOn();
     if (form.elements.startTips) form.elements.startTips.checked = hintOn();
+    if (form.elements.viewcubeAt) { var vcAt = 'top'; try { if (localStorage.getItem('cc-viewcube-at') === 'bottom') vcAt = 'bottom'; } catch (e) { /* top */ } form.elements.viewcubeAt.value = vcAt; }   // owner 2026-11-28: one view cube position for every app (viewcube.js)
     hiddenRender();
     syncHw();
     wsMark();
@@ -1310,12 +1326,57 @@
     form.querySelector('[data-tb-groups-row]').hidden = !groupsOf().length;
   }
 
+  /* ---------------- Studio tab (SD.2) ----------------
+   * Inside Studio (the host sets window.ccEdition = 'desktop', or the desktop bridge / window.js's cadcraftStudio is on the page) the Settings gets a
+   * third tab, Studio, with the same sections as the hub's Settings > Studio: Your account, AI in Studio, Machines, Firm standards. The account, the
+   * keys and the machines live in the hub window (the shell holds the sign-in), so each section here says what it holds and has one button that asks the
+   * hub, over Studio's message channel, to open that section ("settings.open" {section}) and brings the hub forward. Outside Studio nothing is added. */
+  var studioHost = (function () { try { return window.ccEdition === 'desktop' || !!window.cadcraftDesktop || !!window.cadcraftStudio; } catch (e) { return false; } })();
+  if (studioHost) (function () {
+    var gen = dlg.querySelector('[data-settings-pane="general"]'), bar = dlg.querySelector('.shell-tabrow');
+    if (!gen || !bar || dlg.querySelector('[data-settings-pane="studio"]')) return;
+    var pane = document.createElement('section');
+    pane.className = 'shell-pane'; pane.id = 'shell-pane-studio'; pane.setAttribute('role', 'tabpanel'); pane.setAttribute('aria-labelledby', 'shell-tab-studio');
+    pane.setAttribute('data-settings-pane', 'studio'); pane.hidden = true;
+    var note = document.createElement('p'); note.className = 'shell-hint-text'; note.setAttribute('data-studio-say', ''); note.hidden = true;
+    [['account', 'person-circle'], ['ai', 'stars'], ['machines', 'printer'], ['standards', 'journal-check']].forEach(function (d) {
+      var fs = document.createElement('fieldset'), lg = document.createElement('legend'), hint = document.createElement('p'), b = document.createElement('button');
+      fs.className = 'shell-set'; fs.setAttribute('data-studio-sec', d[0]);
+      lg.textContent = T('shell.settings.studio.' + d[0]);
+      hint.className = 'shell-hint-text'; hint.textContent = T('shell.settings.studio.' + d[0] + '.hint');
+      b.type = 'button'; b.className = 'btn-line btn-sm-cc'; b.setAttribute('data-studio-open', d[0]);
+      b.innerHTML = '<i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> ';
+      b.appendChild(document.createTextNode(T('shell.settings.studio.open')));
+      b.addEventListener('click', function () {
+        var st = window.cadcraftStudio;
+        if (!st || typeof st.post !== 'function') { note.textContent = T('shell.settings.studio.gone'); note.hidden = false; return; }
+        note.hidden = true;
+        try { st.post('settings.open', { section: d[0] }); } catch (e) { note.textContent = T('shell.settings.studio.gone'); note.hidden = false; return; }
+        if (typeof st.hub === 'function') { try { var r = st.hub(); if (r && r.catch) r.catch(function () {}); } catch (e) { /* the hub is brought forward where the platform allows */ } }
+      });
+      fs.appendChild(lg); fs.appendChild(hint); fs.appendChild(b); pane.appendChild(fs);
+    });
+    pane.appendChild(note);
+    gen.parentNode.insertBefore(pane, gen.nextSibling);
+    var list = dlg.querySelector('[data-settings-tabs]');
+    if (!list) {   // an app with no tab of its own: Global and Studio
+      list = document.createElement('div'); list.className = 'shell-tabs'; list.setAttribute('role', 'tablist'); list.setAttribute('aria-label', T('shell.bar.settings')); list.setAttribute('data-settings-tabs', ''); list.hidden = true;
+      var g = document.createElement('button'); g.type = 'button'; g.setAttribute('role', 'tab'); g.id = 'shell-tab-general'; g.setAttribute('aria-controls', 'shell-pane-general');
+      g.setAttribute('aria-selected', 'true'); g.setAttribute('data-settings-tab', 'general'); g.textContent = T(dlg.hasAttribute('data-shell-07') ? 'shell.settings.global' : 'shell.settings.general');
+      list.appendChild(g); bar.insertBefore(list, bar.firstChild);
+      gen.setAttribute('role', 'tabpanel'); gen.setAttribute('aria-labelledby', 'shell-tab-general');
+    }
+    var tb = document.createElement('button'); tb.type = 'button'; tb.setAttribute('role', 'tab'); tb.id = 'shell-tab-studio'; tb.setAttribute('aria-controls', 'shell-pane-studio');
+    tb.setAttribute('aria-selected', 'false'); tb.tabIndex = -1; tb.setAttribute('data-settings-tab', 'studio'); tb.textContent = T('shell.settings.studio');
+    list.appendChild(tb);
+  })();
+
   /* ---------------- Tabs: the app's own panel and General ----------------
    * Only when the build brings settings.inc. The last tab used is remembered per app (s.tab). */
   var tabs = [].slice.call(dlg.querySelectorAll('[data-settings-tab]'));
   function showTab(name, focus) {
     if (!tabs.length) return;
-    if (!tabs.some(function (t) { return t.getAttribute('data-settings-tab') === name; })) name = 'app';
+    if (!tabs.some(function (t) { return t.getAttribute('data-settings-tab') === name; })) name = tabs[0].getAttribute('data-settings-tab');
     tabs.forEach(function (t) {
       var on = t.getAttribute('data-settings-tab') === name;
       t.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -1408,6 +1469,8 @@
         GROUPS.forEach(function (g) {
           var items = list.filter(function (fs) { return !isAddon(fs) && gOf(fs) === g; });
           if (!items.length) return;
+          var ord = function (fs) { return Number(fs.getAttribute('data-sec-order')) || 99; };   // a section with a set place comes first; the rest keep page order
+          items.sort(function (x, y) { return ord(x) - ord(y); });
           var eb = document.createElement('p'); eb.className = 'shell-sec-eyebrow'; eb.textContent = gName(g);
           var u = document.createElement('ul'); u.setAttribute('aria-label', gName(g));
           items.forEach(function (fs) { mk(fs, u); });
@@ -1499,6 +1562,7 @@
     else if (t.name === 'density') { s.density = t.value === 'compact' ? 'compact' : 'comfortable'; applyDensity(); save(); if (window.ccShellScreen) ccShellScreen.say(T('shell.settings.density.now', { density: (s.density === 'compact' ? T('shell.settings.density.compact') : T('shell.settings.density.comfortable')) })); }
     else if (t.name === 'toursAll') setToursOn(t.checked);
     else if (t.name === 'startTips') { setHintOn(t.checked); hiddenRender(); }
+    else if (t.name === 'viewcubeAt') { try { if (t.value === 'bottom') localStorage.setItem('cc-viewcube-at', 'bottom'); else localStorage.removeItem('cc-viewcube-at'); } catch (e) { /* this visit only */ } window.dispatchEvent(new Event('cc-viewcube-at')); }
     else if (t.name === 'autofocus') { try { localStorage.setItem('cc-autofocus', t.checked ? 'on' : 'off'); } catch (e) { /* this visit only */ } window.dispatchEvent(new Event('cc-autofocus-changed')); }
     else if (t.name === 'tips') { s.tips = t.checked; if (!s.tips) hideTip(); save(); }
     else if (t.name === 'screen') { s.screen = t.value; save(); }

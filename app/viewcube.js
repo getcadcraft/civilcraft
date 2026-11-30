@@ -19,7 +19,9 @@
  *     menu: {label, items: [{label, value}], value, onChange(value)},   optional (e.g. "WCS")
  *     onDrag(dx, dy),                            optional: dragging the cube orbits with the app's own
  *                                                controls (CSS px); without it the cube turns the view itself
- *     corner: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left',
+ *     corner: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left',   only the side (left / right) is the app's: top or
+ *                                                bottom is one choice for every app (Settings › Global › View cube position,
+ *                                                localStorage cc-viewcube-at = 'top' | 'bottom', no entry = top; cubeAt, cubeCorner)
  *   });
  *   cube.update()  (call after every render; cheap when nothing moved) · cube.setNorth(rad) ·
  *   cube.setVisible(bool) · cube.setMenuValue(v) · cube.destroy() · cube.el
@@ -459,6 +461,13 @@ function svgEl(doc, tag, attrs = {}, parent = null) {
 const f2 = (x) => (Math.round(x * 100) / 100).toString();
 const f4 = (x) => (Math.round(x * 1e4) / 1e4).toString();
 const CORNERS = ['top-right', 'top-left', 'bottom-right', 'bottom-left'];
+/** Owner 2026-11-28: "we should have the 3d gimbal in the same spot on all apps … have it set in Global (top|bottom)". The cube's height on the
+ *  view is one choice shared by every app: localStorage cc-viewcube-at ('bottom'; anything else = top). app-settings.js writes it and fires the
+ *  window event 'cc-viewcube-at'; a mounted cube moves at once (also when another tab changes it). */
+export const CUBE_AT_KEY = 'cc-viewcube-at';
+export function cubeAt(win) { try { return win?.localStorage?.getItem(CUBE_AT_KEY) === 'bottom' ? 'bottom' : 'top'; } catch { return 'top'; } }
+/** The corner a cube takes: the shared top / bottom, on the side the app asked for (right unless it said left). */
+export const cubeCorner = (corner, at) => (at === 'bottom' ? 'bottom' : 'top') + (/-left$/.test(String(corner || '')) ? '-left' : '-right');
 
 export function mountViewCube(host, opts = {}) {
   const doc = host.ownerDocument;
@@ -466,10 +475,14 @@ export function mountViewCube(host, opts = {}) {
   const tr = vcTranslator(opts.i18n);
   const labels = { ...Object.fromEntries(Object.keys(DEFAULT_LABELS).map((k) => [k, tr('viewcube.face.' + k)])), ...(opts.labels || {}) };
   let north = Number.isFinite(opts.north) ? opts.north : 0;
-  const corner = CORNERS.includes(opts.corner) ? opts.corner : 'top-right';
-
+  const win = doc.defaultView;
   const root = doc.createElement('div');
-  root.className = 'cc-vc at-' + corner;
+  root.className = 'cc-vc';
+  const place = () => { for (const c of CORNERS) root.classList.remove('at-' + c); root.classList.add('at-' + cubeCorner(opts.corner, cubeAt(win))); };
+  const onStore = (e) => { if (!e.key || e.key === CUBE_AT_KEY) place(); };
+  place();
+  win?.addEventListener?.('cc-viewcube-at', place);
+  win?.addEventListener?.('storage', onStore);
   root.setAttribute('role', 'group');
   root.setAttribute('aria-label', tr('viewcube.group'));
   root.dataset.viewcube = '';
@@ -775,7 +788,7 @@ export function mountViewCube(host, opts = {}) {
     setNorth(rad) { if (Number.isFinite(rad)) { north = rad; draw(true); } },
     setVisible(on) { root.hidden = !on; if (on) draw(true); },
     setMenuValue(v) { if (menuSel) menuSel.value = String(v); },
-    destroy() { root.remove(); },
+    destroy() { win?.removeEventListener?.('cc-viewcube-at', place); win?.removeEventListener?.('storage', onStore); root.remove(); },
   };
 }
 

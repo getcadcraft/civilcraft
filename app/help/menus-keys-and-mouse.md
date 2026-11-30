@@ -12,14 +12,22 @@ CivilCraft's commands are the same whichever way you reach them. A **menu style*
 
 | Style | What you get |
 |---|---|
-| {{ui:CivilCraft}} | CivilCraft's own toolbar (File, Export, Surface, Design, Edit, GIS, View) and single keys: {{key:A}} alignment, {{key:G}} pad, {{key:P}} pipes, {{key:B}} breakline, {{key:O}} boundary, {{key:L}} feature line, {{key:R}} profile, {{key:X}} sections, {{key:E}} grades, {{key:D}} 3D, {{key:F}} fit, {{key:V}} select. The start. |
-| {{ui:Drafting classic}} | A small ribbon ({{ui:Home}}, {{ui:Insert}}, {{ui:Output}}) and a command line, for people who type commands: ALIGNMENT, PAD, PIPE, FEATURELINE, BREAKLINE, PROFILE, SECTIONS, U (undo), ZOOM, 3D, PLOT, LANDXML, XATTACH, MAPIMPORT, HELP. Start typing anywhere and the letters go to the command line; {{key:Enter}} runs, {{key:Enter}} on nothing repeats the last command, {{key:Esc}} clears it. The middle button pans. |
-| {{ui:Civil ribbon}} | Tabs of large buttons the way civil design programs group their tools: {{ui:Home}} (ground data, create design, profile and section views), {{ui:Surfaces}}, {{ui:Modify}}, {{ui:Geolocation}}, {{ui:View}} and {{ui:Output}}, with a {{ui:File}} menu and quick buttons on the right. The single keys stay. The middle button pans the plan; in 3D the middle button pans and {{key:Shift}} with the middle button orbits. |
+| {{ui:CivilCraft}} | CivilCraft's own toolbar (File, Edit, View, Export, Surface, Design, GIS) and single keys: {{key:A}} alignment, {{key:G}} pad, {{key:P}} pipes, {{key:B}} breakline, {{key:O}} boundary, {{key:L}} feature line, {{key:R}} profile, {{key:X}} sections, {{key:E}} grades, {{key:D}} 3D, {{key:F}} fit, {{key:V}} select. The start. |
+| {{ui:Drafting classic}} | A small ribbon ({{ui:Home}}, {{ui:Insert}}, {{ui:Output}}) and a command line, for people who type commands: ALIGNMENT, PAD, PIPE, FEATURELINE, BREAKLINE, PROFILE, SECTIONS, U (undo), ZOOM, 3D, PLOT, LANDXML, XATTACH, MAPIMPORT, HELP. Start typing anywhere and the letters go to the command line; {{key:Enter}} runs, {{key:Enter}} on nothing repeats the last command, {{key:Esc}} clears it. The middle button pans; in 3D, {{key:Shift}} and the middle button orbit, and a left or right drag does nothing. |
+| {{ui:Civil ribbon}} | Tabs of large buttons the way civil design programs group their tools: {{ui:Home}} (ground data, create design, profile and section views), {{ui:Surfaces}}, {{ui:Modify}}, {{ui:Geolocation}}, {{ui:View}} and {{ui:Output}}, with a {{ui:File}} menu and quick buttons on the right. The single keys stay. The middle button pans the plan; in 3D the middle button pans and {{key:Shift}} with the middle button orbits, and a left or right drag does nothing. |
 
 Every style keeps the {{key:Mod}} keys: {{key:Mod+Z}}, {{key:Mod+Y}}, {{key:Mod+S}}, {{key:Mod+O}}, {{key:Mod+P}}, {{key:Mod+C}}, {{key:Mod+X}}, {{key:Mod+V}}, {{key:Mod+D}}, {{key:Mod+A}}.
 
 :::tip
 A key that belongs to CivilCraft's own layout but that your style gave another command does nothing, and the status line says where its command went ("In My keys, Pad is Ctrl+Alt+G"). {{key:Delete}}, {{key:Esc}}, {{key:Enter}}, {{key:Tab}}, {{key:Space}} and the arrows always keep their meaning, and while you draw a line its points keep their keys ({{key:Backspace}}, {{key:Enter}}).
+:::
+
+## What changing the style changes
+
+A style changes more than where the buttons are. It can also change your keyboard shortcuts and what the mouse buttons do. Under the style cards, {{ui:Settings}} lists what the style you picked does: what is on screen, what a drag does in 3D, which buttons pan, the wheel and the keyboard. The screen layout under {{ui:Settings}} › {{ui:Global}} › {{ui:Layout}} is a separate choice: a layout with "Ribbon" in its name is not the same thing as a ribbon menu style.
+
+:::tip
+**A left drag no longer turns the 3D model?** {{ui:Drafting classic}} and {{ui:Civil ribbon}} do this on purpose, as the programs they follow do. In those styles, hold {{key:Shift}} and drag with the middle button to orbit, or use the view cube. To get left-drag orbit back, pick the app's own style (the first card), or click {{ui:Customize…}}, open {{ui:Mouse}} and set the left button under {{ui:Drag in the 3D views}} to orbit.
 :::
 
 ## Make it your own

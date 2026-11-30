@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Nijedno mjesto ne staje: povećajte parcelu ili smanjite mjesta.",
   "sp.pk.fine": "Vozilo ulazi u najteže mjesto bez dodirivanja susjeda i unutar granice upravljanja.",
   "sp.pk.trouble": "Dodirnuta susjedna parking mjesta: {n}; dostignute granice upravljanja ili zgloba: {p}.",
-  "sp.pk.note": "Najteže mjesto je posljednje u posljednjem redu. Putanja je izglađeno skretanje iz prolaza; stvarni vozač može biti bolji ili lošiji."
+  "sp.pk.note": "Najteže mjesto je posljednje u posljednjem redu. Putanja je izglađeno skretanje iz prolaza; stvarni vozač može biti bolji ili lošiji.",
+  "sp.fig.field": "Brojka",
+  "sp.fig.value": "Vrijednost",
+  "sp.fig.source": "Gdje je pročitano",
+  "sp.fig.check": "Provjerila osoba",
+  "sp.fig.link": "otvori tekst",
+  "sp.fig.read": "pročitano {date}",
+  "sp.fig.notchecked": "nije provjereno",
+  "sp.fig.checked": "provjereno {date}",
+  "sp.fig.tick": "Označi {field} kao provjereno u odnosu na izvor",
+  "sp.fig.some": "{n} od {total} brojki provjereno. Brojka nije provjerena dok je osoba ne označi u odnosu na tekst koji navodi.",
+  "sp.fig.all": "Svih {total} brojki označeno kao provjereno u odnosu na izvore.",
+  "sp.fig.dropped": "Brojke izostavljene jer izvor nije bio potpun: {list}."
 }

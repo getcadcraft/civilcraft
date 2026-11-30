@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Žádné stání se nevejde: zvětšete pozemek nebo zmenšete stání.",
   "sp.pk.fine": "Vozidlo zajede do nejtěžšího stání, aniž by se dotklo sousedních stání a aniž by překročilo svůj zámek řízení.",
   "sp.pk.trouble": "Dotčeno sousedních stání: {n}; dosažen limit řízení nebo kloubu: {p}.",
-  "sp.pk.note": "Nejtěžší stání je poslední v poslední řadě. Dráha je vyhlazené zatočení z jízdního pruhu; skutečný řidič může jet lépe i hůře."
+  "sp.pk.note": "Nejtěžší stání je poslední v poslední řadě. Dráha je vyhlazené zatočení z jízdního pruhu; skutečný řidič může jet lépe i hůře.",
+  "sp.fig.field": "Údaj",
+  "sp.fig.value": "Hodnota",
+  "sp.fig.source": "Odkud bylo načteno",
+  "sp.fig.check": "Ověřeno osobou",
+  "sp.fig.link": "otevřít text",
+  "sp.fig.read": "načteno {date}",
+  "sp.fig.notchecked": "neověřeno",
+  "sp.fig.checked": "ověřeno {date}",
+  "sp.fig.tick": "Označit {field} jako ověřené podle zdroje",
+  "sp.fig.some": "Ověřeno {n} z {total} údajů. Údaj není ověřen, dokud ho člověk neoznačí podle textu, na který odkazuje.",
+  "sp.fig.all": "Všech {total} údajů označeno jako ověřené podle zdrojů.",
+  "sp.fig.dropped": "Údaje vynechány, protože jejich zdroj byl neúplný: {list}."
 }

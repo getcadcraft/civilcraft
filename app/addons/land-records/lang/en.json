@@ -407,5 +407,10 @@
  "lr.mk.err.bcf": "That file could not be read as BCF.",
  "lr.mk.back": "{updated} notes updated, {added} new notes pinned, {unplaced} left out because they have no place on the sheet.",
  "lr.undo.sheet": "Make the plan for marking up",
- "lr.undo.readback": "Read marked-up notes back"
+ "lr.undo.readback": "Read marked-up notes back",
+ "lr.file.records": "land records.csv",
+ "lr.file.designation": "land by designation.csv",
+ "lr.file.check": "drawing against record.csv",
+ "lr.file.plan": "parcel plan.pdf",
+ "lr.mk.north": "North is up"
 }

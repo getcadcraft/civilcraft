@@ -285,7 +285,7 @@ const FAMS = [
     vs: [['26 ft, 20 seats', 90, 312, 108, 0, { ft: 26, seats: 20 }], ['32 ft, 40 seats', 108, 384, 126, 0, { ft: 32, seats: 40 }]],
     build: (a, v) => {
       const { YF, YB, Z0, Z1, cx, W, D, H } = a, Y = (f) => YF + 10 + (D - 20) * f, bz = Z0 + 190;
-      const rx = (f) => W * 0.4 * (f < 0.18 ? m.sin((f / 0.18) * m.PI / 2) ** 0.7 : f > 0.9 ? 1 - 0.5 * (f - 0.9) / 0.1 : 1);
+      const rx = (f) => m.max(W * 0.012, W * 0.4 * (f < 0.18 ? m.sin((f / 0.18) * m.PI / 2) ** 0.7 : f > 0.9 ? 1 - 0.5 * (f - 0.9) / 0.1 : 1));   // PS.11 (0.12): never zero: the bow station was a ring of no width, a zero-thickness sheet
       const st = [];
       for (let i = 0; i <= 18; i++) { const f = i / 18; st.push({ y: Y(f), x: cx, rx: rx(f), z0: bz - 40 + 160 * (1 - f) ** 3 * 0.3, z1: bz + H * 0.5 * m.min(1, 0.4 + f * 3.5, (1 - f) * 8 + 0.3) }); }
       sup(a, st, { seg: 14, n: 2.6 }); planOf(a, st);

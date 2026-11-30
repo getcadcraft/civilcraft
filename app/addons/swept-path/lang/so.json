@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Ma jiro meel ku habboon: goobta ka dhig mid weyn ama meelaha yar.",
   "sp.pk.fine": "Gaarida waxay gelaysaa meesha ugu adag iyadoon taabanayn deriskeeda, iyadoonna ka bixin xadka wareegga.",
   "sp.pk.trouble": "{n} meelood oo deris ah ayaa la taabtay, {p} xadka wareegga ama isku-xidhka ayaana la gaadhay.",
-  "sp.pk.note": "Meesha ugu adag waa midda ugu dambeysa safka ugu dambeeya. Jidku waa wareeg nadiifiyay oo ka soo baxa waddada; darawal dhab ah wuu ka wanaagsan karaa ama ka xun."
+  "sp.pk.note": "Meesha ugu adag waa midda ugu dambeysa safka ugu dambeeya. Jidku waa wareeg nadiifiyay oo ka soo baxa waddada; darawal dhab ah wuu ka wanaagsan karaa ama ka xun.",
+  "sp.fig.field": "Lambar",
+  "sp.fig.value": "Qiimo",
+  "sp.fig.source": "Halka laga akhriyay",
+  "sp.fig.check": "Qof ayaa hubiyay",
+  "sp.fig.link": "fur qoraalka",
+  "sp.fig.read": "la akhriyay {date}",
+  "sp.fig.notchecked": "lama hubin",
+  "sp.fig.checked": "waa la hubiyay {date}",
+  "sp.fig.tick": "Calaamadi {field} inuu la hubiyay isha uu ka soo xigtay",
+  "sp.fig.some": "{n} ka mid ah {total} lambar ayaa la hubiyay. Lambar lama hubin ilaa qof uu ku calaamadiyo qoraalka uu tixraacayo.",
+  "sp.fig.all": "Dhammaan {total} lambarada waa la calaamadiyay inay la hubiyeen ilahooda.",
+  "sp.fig.dropped": "Lambarada laga reebay sababtoo ah isha oo aan dhammeystirnayn: {list}."
 }

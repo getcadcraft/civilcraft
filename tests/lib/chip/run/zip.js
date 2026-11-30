@@ -1,12 +1,14 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * zip.js — stored (uncompressed) zip files for the Chip design runners (0.9 HD.4–HD.9). DOM-free, no imports. Our own code from the
+ * zip.js — stored (uncompressed) zip files for the Chip design runners (0.9 HD.4–HD.9). DOM-free; imports only ../messages.js (the add-on carries it beside). Our own code from the
  * published zip file format (local headers, central directory, end record; CRC-32). The run package that goes to Studio and the result
  * that comes back are stored zips (engines.rs `unzip_stored` reads only stored entries).
  *   zipStored({ name: Uint8Array | string }) → Uint8Array
  *   unzipStored(bytes) → { name: Uint8Array }    throws on a compressed entry or a cut-off file
  *   crc32(bytes) → number
  */
+
+import { msg } from '../messages.js';
 
 let TABLE = null;
 export function crc32(b) {
@@ -47,17 +49,17 @@ export function unzipStored(bytes) {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   let e = b.length - 22;
   while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
-  if (e < 0) throw new Error('not a zip file');
+  if (e < 0) throw new Error(msg('chip.say.run.zip.not_a_zip_file'));
   const n = dv.getUint16(e + 10, true);
   let p = dv.getUint32(e + 16, true);
   const out = {}, dec = new TextDecoder();
   for (let i = 0; i < n; i++) {
-    if (p + 46 > b.length || dv.getUint32(p, true) !== 0x02014b50) throw new Error('the zip file is cut off');
+    if (p + 46 > b.length || dv.getUint32(p, true) !== 0x02014b50) throw new Error(msg('chip.say.run.zip.cut_off'));
     const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
     const name = dec.decode(b.subarray(p + 46, p + 46 + nl));
-    if (method !== 0) throw new Error('compressed entry ' + name);
+    if (method !== 0) throw new Error(msg('chip.say.run.zip.compressed_entry', { name }));
     const ln = dv.getUint16(lo + 26, true), lx = dv.getUint16(lo + 28, true), start = lo + 30 + ln + lx;
-    if (start + size > b.length) throw new Error('the zip file is cut off');
+    if (start + size > b.length) throw new Error(msg('chip.say.run.zip.cut_off'));
     if (!name.endsWith('/')) out[name] = b.slice(start, start + size);
     p += 46 + nl + xl + cl;
   }

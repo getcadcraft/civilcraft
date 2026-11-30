@@ -40,7 +40,7 @@ const n2 = (v) => (Math.round(v * 100) / 100).toString();
 export const toPaper = (map, x, y) => [map.a * x + map.bx, map.a * y + map.by];
 export const toDrawing = (map, px, py) => ({ x: (px - map.bx) / map.a, y: (py - map.by) / map.a });
 
-export function planSheet({ title = '', sub = '', parcels = [], buildings = [], notes = [], unitM = 1 } = {}) {
+export function planSheet({ title = '', sub = '', parcels = [], buildings = [], notes = [], unitM = 1, north = 'North is up' /* i18n-ignore: English default for Node callers; the panel passes t('lr.mk.north') */ } = {}) {
   const rings = [...parcels.map((p) => p.ring), ...buildings.map((b) => b.ring)].filter((r) => Array.isArray(r) && r.length >= 3);
   if (!rings.length) return { ok: false, why: 'empty' };
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -58,7 +58,7 @@ export function planSheet({ title = '', sub = '', parcels = [], buildings = [], 
   C.push('0.5 w 0 G', n2(MARGIN / 2) + ' ' + n2(MARGIN / 2) + ' ' + n2(PAPER.w - MARGIN) + ' ' + n2(PAPER.h - MARGIN) + ' re S');
   text(MARGIN, PAPER.h - MARGIN - 6, 15, String(title).slice(0, 110));
   text(MARGIN, PAPER.h - MARGIN - 24, 9, String(sub).slice(0, 200));
-  text(MARGIN, PAPER.h - MARGIN - 38, 9, '1:' + scale.toLocaleString('en-US') + '   North is up   A3');
+  text(MARGIN, PAPER.h - MARGIN - 38, 9, '1:' + scale.toLocaleString('en-US') + '   ' + north + '   A3');
   // a scale bar of a round length, and north
   const barM = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 50000].reverse().find((m) => m / (scale * PT_M) <= 170) || 1, barPt = barM / (scale * PT_M), bx = PAPER.w - MARGIN - 190, by = PAPER.h - MARGIN - 30;
   C.push('1 w', n2(bx) + ' ' + n2(by) + ' m ' + n2(bx + barPt) + ' ' + n2(by) + ' l S', n2(bx) + ' ' + n2(by - 3) + ' m ' + n2(bx) + ' ' + n2(by + 3) + ' l S', n2(bx + barPt) + ' ' + n2(by - 3) + ' m ' + n2(bx + barPt) + ' ' + n2(by + 3) + ' l S');

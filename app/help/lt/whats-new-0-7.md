@@ -2,7 +2,7 @@
 title: Kas naujo 0.7 versijoje (ankstesnė)
 summary: CivilCraft 0.7 prideda Elektros linijų darbo sritį (oro linijos ir požeminiai kabeliai su jūsų bibliotekomis, nuolinkis ir įtempimas, atstumų ir stiprumo patikros, įtempimo lentelės, kiekiai, lapai ir GIS), Kraštovaizdžio darbo sritį (augalų sąrašą, sodinimo planus ir žiniaraščius, kraštovaizdžio planiravimą, dangas, sienas ir laiptus, laistymo skaičiavimo pagalbinę priemonę, kraštovaizdžio lapus ir laisvus objektus), pastatų mases su jūsų įvedamomis zonavimo ribomis ir saulės valandas, klotoidines spirales, koridorius iš dalių abiejose pusėse, USD eksportą ir daugiau įrankių DI asistentams.
 keywords: kas naujo 0.7, ankstesnė versija, versijų pastabos, pakeitimų žurnalas, pakeitimai, 0.7, versija, naujos funkcijos, kraštovaizdis, kraštovaizdžio darbo sritis, augalų sąrašas, augalai, sodinimas, augalų žiniaraštis, lysvė, gyvatvorė, planiravimas, aikštelė, pylimas, grioviukas, taškinė aukštis, šlaito analizė, telkimasis, kietosios dangos, grindinys, takas, siena, bordiūras, nuolaidis, laiptai, laistymas, purkštukas, lašelinis, kraštovaizdžio lapai, laisvas objektas, pastato masė, masavimas, bendras grindų plotas, zonavimas, atstumas nuo ribos, apvalkalas, dangaus plokštuma, grindų ploto koeficientas, padengimas, saulės valandos, šešėlis, ifc, kurti BimCraft, spiralė, klotoidė, perėjimas, surinkimas, bordiūras, griovelis, šaligatvis, usd, asistentai, vienetai, portugalų
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Tai, kas pasikeitė CivilCraft 0.7 versijoje, palyginti su 0.6. Didžiausios naujos dalys – Elektros linijų ir Kraštovaizdžio darbo sritys bei pastatų masės.

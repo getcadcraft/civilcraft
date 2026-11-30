@@ -87,11 +87,12 @@ export function argsFor(cmdId, picks, opts = {}) {
 function fieldKind(name, v) {
   if (name === 'continuity') return 'continuity';
   if (name === 'frame') return 'frame';
+  if (name === 'match') return 'match';   // DC.131: Tween: by parameter | by length
   if (name === 'dir' && typeof v === 'string') return 'dir';
   if (typeof v === 'boolean') return 'bool';
   if (Array.isArray(v) && v.length === 3) return 'vec3';
   if (Array.isArray(v) && v.length === 2) return 'pair';
-  if (['degree', 'times', 'by', 'count', 'nu', 'nv', 'du', 'dv', 'maxPatches'].includes(name)) return 'int';
+  if (['degree', 'times', 'by', 'count', 'copies', 'nu', 'nv', 'du', 'dv', 'maxPatches'].includes(name)) return 'int';
   return 'number';
 }
 const LIMITS = { radius: [0.001, 1e6], radius2: [0, 1e6], thickness: [0.001, 1e6], height: [0.001, 1e6], u0: [0, 1], u1: [0, 1], v0: [0, 1], v1: [0, 1], u: [0, 1], v: [0, 1], r: [0.001, 0.5], degree: [1, 15], times: [1, 15], by: [1, 10], count: [2, 1000], nu: [2, 1000], nv: [2, 1000], du: [1, 15], dv: [1, 15], at: [0, 1], tol: [1e-6, 1000], minShare: [0.0005, 0.5], maxPatches: [1, 200], gap: [1e-4, 1000], angle: [-360, 360] };
@@ -162,6 +163,7 @@ export class Session {
     if (kind === 'continuity') { if (!['G0', 'G1', 'G2'].includes(s)) return { key: 'nurbs.ui.err.continuity' }; v = s; }
     else if (kind === 'frame') { if (!['rmf', 'fixed'].includes(s)) return { key: 'nurbs.ui.err.option' }; v = s; }
     else if (kind === 'dir') { if (!['u', 'v'].includes(s)) return { key: 'nurbs.ui.err.option' }; v = s; }
+    else if (kind === 'match') { if (!['param', 'length'].includes(s)) return { key: 'nurbs.ui.err.option' }; v = s; }   // DC.131
     else if (kind === 'bool') v = s === 'true' || s === '1' || s === 'on';
     else if (kind === 'vec3' || kind === 'pair') {
       const parts = s.split(/[\s,;]+/).filter(Boolean).map(num);   // "0, 0, 10" or "0 0 10" (a decimal point, never a comma, inside a vector)

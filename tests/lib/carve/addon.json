@@ -1,7 +1,7 @@
 {
   "id": "carving",
   "name": "Router carving",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "apps": [
     "cadcraft"
   ],

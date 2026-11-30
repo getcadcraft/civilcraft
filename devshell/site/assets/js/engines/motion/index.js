@@ -5,6 +5,8 @@ export * from './ik.js';
 export * from './dynamics.js';
 export * from './traj.js';
 export * from './urdf.js';
+export * from './mjcf.js';   // 0.12 ORS4.6
+export * from './sdf.js';
 export * from './loops.js';
 export { problem, singularValues, rotvec, rpy, toRpy, axisAngle } from './math.js';
 export const VERSION = 1;

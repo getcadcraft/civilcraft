@@ -12,6 +12,8 @@
   "ww.engine": "Enye injini: {name} ({license}) {why}",
   "ww.engine.held": "ayikatholakali okwamanje: ilayisense yayo ilinde umnikazi, futhi ayikho iskripthi esilethwa kuyo.",
   "ww.engine.ok": "ingasebenza nge-CadCraft Studio uma isifakiwe kule khompyutha.",
+  "ww.settler": "Isithangi sokuhlukanisa: ingubo yesludge {h} m / {H} m (izingqimba ezingaphezulu noma ezilingana: {th} g/m3), amasolidi aphumayo: {x} g/m3, okuphuma ngaphansi: {u} g/m3.",
+  "ww.settler.key": "Izingqimba ezisuka phansi kuya phezulu, amasolidi ngesikali se-logarithm; ungqimba lokondla lunombala, ingubo ishadiwe.",
   "calc.pick": "Isibali",
   "calc.input": "Okokufaka (JSON)",
   "calc.lede": "Khetha isibali, uhlele isampula yokufaka, bese usisebenzisa. Yisisiza sokubala, hhayi ukuvunyelwa kwezobunjiniyela: izinhlamvu ezibhaliwe zimakwe ukuze zibuyekezwe.",

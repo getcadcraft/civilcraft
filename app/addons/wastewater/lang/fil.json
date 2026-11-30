@@ -12,6 +12,8 @@
   "ww.engine": "Ibang engine: {name} ({license}) {why}",
   "ww.engine.held": "hindi pa available: naghihintay pa ang lisensya nito sa may-ari at walang script na inilabas para dito.",
   "ww.engine.ok": "maaaring tumakbo sa pamamagitan ng CadCraft Studio kapag naka-install sa computer na ito.",
+  "ww.settler": "Settler: sludge blanket {h} m ng {H} m (mga layer na katumbas o higit sa {th} g/m3), effluent solids {x} g/m3, underflow {u} g/m3.",
+  "ww.settler.key": "Mga layer mula sa ibaba pataas, solids sa log scale; nasa kulay ang feed layer, naka-shade ang blanket.",
   "calc.pick": "Calculator",
   "calc.input": "Input (JSON)",
   "calc.lede": "Pumili ng calculator, i-edit ang sample input, at patakbuhin ito. Pantulong sa pagkalkula lamang, hindi engineering approval: ang mga constant na tinype ay minarkahan para suriin.",

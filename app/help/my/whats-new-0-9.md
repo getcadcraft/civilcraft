@@ -1,11 +1,11 @@
 ---
 title: 0.9 ၌ အသစ်များ (အစောပိုင်း)
-summary: corridor နှင့် terrain ပုံစံများ၊ ရေးဆွဲစဉ် snap များနှင့် Pick ခလုတ်များ၊ attribute table ပါသော GIS ခွဲခြမ်းစိတ်ဖြာမှု၊ ဆိုက်အတွက် အရိပ်၊ နေရောင်အထွက်၊ အအေးဓာတ်နှင့် လေ လေ့လာမှုများ၊ 3D Render view နှင့် Point clouds နှင့် WaterCraft add-on များ။
-keywords: 0.9 အသစ်များ, အစောပိုင်း ဗားရှင်း, အသစ်များ, 0.9, ထုတ်ပြန်ချက် မှတ်စုများ, corridor ပုံစံများ, terrain ပုံစံများ, ပုံစံ တည်းဖြတ်ကိရိယာ, typical section, corridor အများအပြား, snap, snaps, pick, ရွှေ့ခြင်း, ကူးခြင်း, လည်ခြင်း, tangent, render, 3d render, gis ခွဲခြမ်းစိတ်ဖြာမှု, buffer, overlay, spatial join, attribute table, attribute ဖြင့် ပုံစံချခြင်း, shade study, solar yield, utci, outdoor comfort, wind study, openfoam, point clouds, las, laz, watercraft, မီးသတ် စီးဆင်းမှု, hydrant, ရေအသက်, ကလိုရင်း, ဝယ်လိုအား, tooltips, layout, whats new, release notes, changelog, changes, 0.8, 0.8.1, version, အသစ်ပါဝင်မှုများ, မိုး, storm, ponding, overtopping, earthwork, balance, cut and fill, haul, best route, least cost, alignment, detention pond, outlet, drawdown, freeboard, progress, survey, drone, stockpile, address to site, parcel, soil, flood, slope stability, bishop, settlement, junction, striping, signs, sight distance, adjustment, least squares, traverse, open pit, block model, radio link, fresnel, turnout, crossover, languages, problems, live, dwg
-from: 4664522c
+summary: corridor နှင့် terrain ပုံစံများ၊ ရေးဆွဲစဉ် snap များနှင့် Pick ခလုတ်များ၊ attribute table ပါသော GIS ခွဲခြမ်းစိတ်ဖြာမှု၊ ဆိုက်အတွက် အရိပ်၊ နေရောင်အထွက်၊ အအေးဓာတ်နှင့် လေ လေ့လာမှုများ၊ 3D Render view နှင့် Point clouds နှင့် WaterWorks add-on များ။
+keywords: 0.9 အသစ်များ, အစောပိုင်း ဗားရှင်း, အသစ်များ, 0.9, ထုတ်ပြန်ချက် မှတ်စုများ, corridor ပုံစံများ, terrain ပုံစံများ, ပုံစံ တည်းဖြတ်ကိရိယာ, typical section, corridor အများအပြား, snap, snaps, pick, ရွှေ့ခြင်း, ကူးခြင်း, လည်ခြင်း, tangent, render, 3d render, gis ခွဲခြမ်းစိတ်ဖြာမှု, buffer, overlay, spatial join, attribute table, attribute ဖြင့် ပုံစံချခြင်း, shade study, solar yield, utci, outdoor comfort, wind study, openfoam, point clouds, las, laz, waterworks, မီးသတ် စီးဆင်းမှု, hydrant, ရေအသက်, ကလိုရင်း, ဝယ်လိုအား, tooltips, layout, whats new, release notes, changelog, changes, 0.8, 0.8.1, version, အသစ်ပါဝင်မှုများ, မိုး, storm, ponding, overtopping, earthwork, balance, cut and fill, haul, best route, least cost, alignment, detention pond, outlet, drawdown, freeboard, progress, survey, drone, stockpile, address to site, parcel, soil, flood, slope stability, bishop, settlement, junction, striping, signs, sight distance, adjustment, least squares, traverse, open pit, block model, radio link, fresnel, turnout, crossover, languages, problems, live, dwg
+from: 76946178
 ---
 
-ဤသည်မှာ CivilCraft 0.9 တွင် 0.8.1 နှင့် နှိုင်းယှဉ်လျှင် ပြောင်းလဲချက်များ ဖြစ်သည်။ CivilCraft 0.9 သည် CadCraft Studio 0.9 နှင့် ၎င်း၏ app ရှစ်ခု၏ အစိတ်အပိုင်း ဖြစ်သည်။ အဓိက အစိတ်အပိုင်းများမှာ corridor နှင့် terrain ပုံစံများ၊ ရေးဆွဲစဉ် snap များ၊ GIS ခွဲခြမ်းစိတ်ဖြာမှု၊ ဆိုက်၏ နေရောင်၊ နေရောင်အထွက်၊ အအေးဓာတ်နှင့် လေ လေ့လာမှုများ၊ နှင့် add-on နှစ်ခု- Point clouds နှင့် WaterCraft။
+ဤသည်မှာ CivilCraft 0.9 တွင် 0.8.1 နှင့် နှိုင်းယှဉ်လျှင် ပြောင်းလဲချက်များ ဖြစ်သည်။ CivilCraft 0.9 သည် CadCraft Studio 0.9 နှင့် ၎င်း၏ app ရှစ်ခု၏ အစိတ်အပိုင်း ဖြစ်သည်။ အဓိက အစိတ်အပိုင်းများမှာ corridor နှင့် terrain ပုံစံများ၊ ရေးဆွဲစဉ် snap များ၊ GIS ခွဲခြမ်းစိတ်ဖြာမှု၊ ဆိုက်၏ နေရောင်၊ နေရောင်အထွက်၊ အအေးဓာတ်နှင့် လေ လေ့လာမှုများ၊ နှင့် add-on နှစ်ခု- Point clouds နှင့် WaterWorks။
 
 ## အသစ်
 
@@ -37,9 +37,9 @@ from: 4664522c
 
 - {{ui:ဆက်တင်များ}} › {{ui:ထပ်ဆောင်းများ}} တွင် {{ui:Point clouds}} ကို ဖွင့်ပါ; ညာဘက် panel တွင် Point clouds tab ပေါ်လာသည်။ LAS သို့မဟုတ် LAZ ဖိုင် ဖွင့်၊ ရှင်းလင်း၊ မြေပြင်၊ ရှုခင်းနှင့် အဆောက်အအုံအဖြစ် စီ၊ မြေပြင်၊ contours နှင့် ပမာဏများ တည်ဆောက်ပြီး LAS သို့မဟုတ် LAZ ထုတ်ပါ။ [Point clouds from a drone or scanner](topic:point-clouds) ကို ကြည့်ပါ။
 
-### WaterCraft (add-on)
+### WaterWorks (add-on)
 
-- {{ui:ဆက်တင်များ}} › {{ui:ထပ်ဆောင်းများ}} တွင် {{ui:WaterCraft (ရေဖြန့်ဝေမှု)}} ကို ဖွင့်ပါ; WaterCraft tab ပေါ်လာသည်။ ဖောက်သူများမှ ဝယ်လိုအား၊ hydrant တိုင်းရှိ မီးသတ် စီးဆင်းမှု၊ မည်သည့် main ရပ်ဆိုင်းမှုက အရေးကြီးသလဲ၊ နှင့် ရေအသက်နှင့် ကလိုရင်း၊ တစ်ခုစီကို CSV အဖြစ် သိမ်းနိုင်သည်။ [WaterCraft: demands, fire flow, outages and water age](topic:watercraft) ကို ကြည့်ပါ။
+- {{ui:ဆက်တင်များ}} › {{ui:ထပ်ဆောင်းများ}} တွင် {{ui:WaterWorks}} ကို ဖွင့်ပါ; WaterWorks tab ပေါ်လာသည်။ ဖောက်သူများမှ ဝယ်လိုအား၊ hydrant တိုင်းရှိ မီးသတ် စီးဆင်းမှု၊ မည်သည့် main ရပ်ဆိုင်းမှုက အရေးကြီးသလဲ၊ နှင့် ရေအသက်နှင့် ကလိုရင်း၊ တစ်ခုစီကို CSV အဖြစ် သိမ်းနိုင်သည်။ [WaterWorks: demands, fire flow, outages and water age](topic:waterworks) ကို ကြည့်ပါ။
 
 ### အတူတကွ လုပ်ခြင်း
 
@@ -66,7 +66,7 @@ from: 4664522c
 - Point clouds ကို ပြုလုပ်ထားသော ဖိုင်များ ပေါ်တွင် စမ်းသပ်ခဲ့ပြီး အမှန်တကယ် drone စစ်တမ်း မဟုတ်ပါ။ LAS နှင့် LAZ ကိုသာ ဖတ်သည်။
 - GIS ခွဲခြမ်းစိတ်ဖြာမှုကို ပြုလုပ်ထားသော layer များပေါ်တွင် စမ်းသပ်ခဲ့သည်။
 - အရိပ်၊ နေရောင်နှင့် အအေးဓာတ်တို့သည် ဆိုက်အတွက် ခန့်မှန်းချက်များ ဖြစ်ပြီး လေမှာ မစစ်ဆေးရသေးသော ကြည့်ရှုမှု ဖြစ်သည်။ ဤအရာများ မည်သည်မျှ ဒီဇိုင်းတန်ဖိုး မဟုတ်ပါ။
-- WaterCraft သည် ပြုလုပ်ထားသော ကွန်ရက်များပေါ် စစ်ဆေးထားသော တွက်ချက်မှု အကူအညီ ဖြစ်သည်။ ရေအင်ဂျင်နီယာက ဂဏန်းများ၏ တန်ဖိုးကို ဆုံးဖြတ်သည်။
+- WaterWorks သည် ပြုလုပ်ထားသော ကွန်ရက်များပေါ် စစ်ဆေးထားသော တွက်ချက်မှု အကူအညီ ဖြစ်သည်။ ရေအင်ဂျင်နီယာက ဂဏန်းများ၏ တန်ဖိုးကို ဆုံးဖြတ်သည်။
 - အင်္ဂလိပ်မှ အခြား ဘာသာစကားများသည် စက်ဖြင့် ဆွဲထားသော မူကြမ်းများ ဖြစ်သည်။
 - Windows installer များကို code-signed မလုပ်ထားပါ၊ macOS disk image ကို notarized မလုပ်ထားပါ။
 

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* i18n-ignore-file: DOM-free engine; problem codes are words in the host's strings (wn.* keys) */
-/** util.js — shared by the WaterCraft engine (0.9 WN.1): unit factors and the small guards every analysis uses. DOM-free, no imports. */
+/** util.js — shared by the WaterWorks engine (0.9 WN.1): unit factors and the small guards every analysis uses. DOM-free, no imports. */
 export const FT = 0.3048, INCH = 0.0254, GPM = 6.30902e-5, LS = 1e-3, MM = 1e-3;
 /** SI factors for project units 'm' (m, mm, L/s, kPa) or 'ft' (ft, in, gpm, psi): len, dia, q → metres, metres, m³/s. */
 export const si = (units) => (units === 'm' ? { len: 1, dia: MM, q: LS } : { len: FT, dia: INCH, q: GPM });

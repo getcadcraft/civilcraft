@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Żadne miejsce się nie mieści: powiększ działkę lub zmniejsz miejsca.",
   "sp.pk.fine": "Pojazd wjeżdża na najtrudniejsze miejsce bez dotykania sąsiednich i w granicach swojej blokady skrętu.",
   "sp.pk.trouble": "Dotknięte sąsiednie miejsca: {n}, a osiągnięte granice skrętu lub przegubu: {p}.",
-  "sp.pk.note": "Najtrudniejsze miejsce to ostatnie w ostatnim rzędzie. Ścieżka to wygładzony zakręt od przejazdu; prawdziwy kierowca może wypaść lepiej lub gorzej."
+  "sp.pk.note": "Najtrudniejsze miejsce to ostatnie w ostatnim rzędzie. Ścieżka to wygładzony zakręt od przejazdu; prawdziwy kierowca może wypaść lepiej lub gorzej.",
+  "sp.fig.field": "Rycina",
+  "sp.fig.value": "Wartość",
+  "sp.fig.source": "Skąd odczytano",
+  "sp.fig.check": "Sprawdzone przez osobę",
+  "sp.fig.link": "otwórz tekst",
+  "sp.fig.read": "odczytano {date}",
+  "sp.fig.notchecked": "niesprawdzone",
+  "sp.fig.checked": "sprawdzono {date}",
+  "sp.fig.tick": "Oznacz {field} jako sprawdzone względem źródła",
+  "sp.fig.some": "Sprawdzone rycin: {n} z {total}. Rycina nie jest uznawana za sprawdzoną, dopóki osoba nie zaznaczy jej względem cytowanego tekstu.",
+  "sp.fig.all": "Liczba rycin oznaczonych jako sprawdzone względem źródeł: {total} z {total}.",
+  "sp.fig.dropped": "Pominięto rycin, których źródła były niepełne: {list}."
 }

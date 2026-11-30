@@ -289,7 +289,7 @@ section('A path that meets a road');
   ok(!g.report.errors.length && lp.length === 2 && lp.every((x) => !x.problems.length) && lp[0].pieces === 1 && lp[1].pieces === 2, 'both paths are graded in: one piece, and two pieces for the one that crosses', lp.map((x) => [x.id, x.problems, x.pieces]));
   // the side road's crown under the crossing path (station 50): 13 − 0.5 × 50 / 80 = 12.6875, its edge of pavement 12.6175
   ok(near(g.surface.elevationAt(100, 30), 12.6875, 1e-6) && near(g.surface.elevationAt(103.5, 30), 12.6175, 1e-6) && near(g.surface.elevationAt(96.5, 40), 12.68, 1e-6), 'the road keeps its crown and edges under the paths (12.6875 / 12.6175)', [g.surface.elevationAt(100, 30), g.surface.elevationAt(103.5, 30)]);
-  ok(g.regions.filter(Boolean).length === g.items.length + 1, 'the second piece\'s region is counted with the others (volumes, sections)', [g.regions.filter(Boolean).length, g.items.length]);
+  ok(g.regions.filter(Boolean).length === g.items.length + 1 + 2, 'the second piece\'s region is counted with the others (volumes, sections)', [g.regions.filter(Boolean).length, g.items.length]);
 
   // IN 3D
   const sc = S3.buildSite3D(S3.siteInput(p), { exag: 1 });

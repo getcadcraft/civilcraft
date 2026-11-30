@@ -62,7 +62,7 @@ export function myTools(E) {
   /** 0.11 FX.308 (rule 62: lab / data-cc-ws-edit only, E.seed()): a person who has not touched My tools yet (no stored list) gets the first built tools of the toolbox
    *  instead of eight empty slots. Not stored until they change something, so a later change of the toolbox still shows. */
   const seeded = () => { if (!(E.seed && E.seed())) return null; try { if (localStorage.getItem(KEY) !== null) return null; } catch (e) { return null; }
-    const out = []; for (const g of E.A.toolbox ? E.A.toolbox() : []) for (const id of g.tools) { if (out.length >= MINE_DEFAULT) break; const t = E.A.tool(id, 'toolbox'); if (t.built !== false) out.push('tbx:' + id); } return out; };
+    const out = []; for (const g of E.A.toolbox ? E.A.toolbox() : []) for (const id of g.away ? [] : g.tools) { if (out.length >= MINE_DEFAULT) break; const t = E.A.tool(id, 'toolbox'); if (t.built !== false) out.push('tbx:' + id); } return out; };
   const slots = () => { const v = seeded() || read(); return Array.from({ length: MINE_SLOTS }, (_, i) => (typeof v[i] === 'string' && /^(tbx|cmd):[\w.:-]{1,80}$/.test(v[i]) ? v[i] : null)); };
   const write = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { E.say(E.T('shell.ws.mine.nostore'), true); } E.redraw(); };
   const toolboxIds = () => new Set((E.A.toolbox ? E.A.toolbox() : []).flatMap((g) => g.tools));

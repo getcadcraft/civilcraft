@@ -2,7 +2,7 @@
 title: Co nowego w 0.7 (wcześniejsza wersja)
 summary: CivilCraft 0.7 dodaje obszar roboczy Linie energetyczne (linie napowietrzne i kable podziemne z własnymi bibliotekami, zwis i naprężenie, sprawdzenia prześwitu i wytrzymałości, tabele naciągu, zestawienia ilości, arkusze i GIS), obszar roboczy Krajobraz (listę roślin, plany nasadzeń i zestawienia, niwelację terenu zieleni, nawierzchnie, mury i schody, pomocniczą kalkulację nawadniania, arkusze krajobrazowe i obiekty dowolne), bryły budynków z limitami zagospodarowania, które wpisujesz, oraz godziny nasłonecznienia, spirale klotoidalne, korytarze budowane z elementów po każdej stronie, eksport USD i więcej narzędzi dla asystentów AI.
 keywords: co nowego 0.7, wcześniejsze wydanie, informacje o wydaniu, dziennik zmian, zmiany, 0.7, wersja, nowe funkcje, krajobraz, obszar roboczy krajobraz, lista roślin, rośliny, nasadzenia, zestawienie roślin, rabata, żywopłot, niwelacja, platforma, wał ziemny, rów odwadniający, rzędna punktowa, analiza nachylenia, piętrzenie wody, nawierzchnie utwardzone, chodnik, mur, krawężnik, rampa, schody, nawadnianie, zraszacz, kroplowanie, arkusze krajobrazowe, obiekt dowolny, bryła budynku, masowanie, powierzchnia użytkowa brutto, zagospodarowanie, odsunięcie, obrys, płaszczyzna nasłonecznienia, wskaźnik intensywności zabudowy, udział zabudowy, godziny nasłonecznienia, cień, ifc, rozwiń w bimcraft, spirala, klotoida, przejście, zespół, krawężnik, rynsztok, chodnik, usd, asystenci, jednostki, portugalski
-from: 797d2f2f
+from: 1e830faa
 ---
 
 To jest lista zmian w CivilCraft 0.7 w porównaniu z 0.6. Największe nowe części to obszary robocze Linie energetyczne i Krajobraz oraz bryły budynków.

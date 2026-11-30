@@ -3,7 +3,7 @@ title: Interior lighting design: windows, furniture and emergency lighting
 summary: How to add windows for a daylight factor, boxes that block light, and an escape route for an emergency lighting check, and what each of them leaves out.
 section: reference
 order: 3
-keywords: daylight, daylight factor, window, glazing, overcast sky, furniture, partition, obstruction, emergency lighting, escape route, en 1838, lux, add-on
+keywords: high-risk task area, anti-panic, open area, central band, daylight, daylight factor, window, glazing, overcast sky, furniture, partition, obstruction, emergency lighting, escape route, en 1838, lux, add-on
 ---
 
 ## Windows and daylight
@@ -24,13 +24,22 @@ List boxes that block the direct light, one per line: `x0, y0, x1, y1, z0, z1` i
 
 Tick *Check emergency lighting*, say which luminaires are on the emergency circuit (every n-th one), what share of their rated light they give in an emergency, and draw the escape route as points. You get the lowest and highest lux on the route's centre line and the lowest lux over the open area, and ticks against three limits.
 
-The limits (1 lx on the route, highest to lowest at most 40 to 1, 0.5 lx over the open area) are **typical values in the style of EN 1838, typed from memory and not checked against the edition you work to; they wait for a lighting engineer to confirm them.** Type your own. Only the direct light on the floor is counted. Signs, how long the batteries last and the switch-over time are not checked.
+The limits (1 lx on the route, highest to lowest at most 40 to 1, 0.5 lx over the open area) are as a luminaire maker's public summary of EN 1838 gives them (January 2020, no edition named). **They were not checked against the standard and wait for a lighting engineer to confirm them.** Type your own. Only the direct light on the floor is counted. Signs, how long the batteries last and the switch-over time are not checked.
+
+### Checks by kind
+
+The panel lists the three kinds of emergency lighting with what each asks for, the standard and clause, where the value was read and the tag *Not checked against the standard*.
+
+- **Escape route.** Type a *Route width* (up to 2 m) and the panel also checks the central band: half the width, so a quarter of the width each side of the center line, against *Central band, lowest* (0.5 lx). A route wider than 2 m gets a note: the source treats it as several 2 m strips or as an open area.
+- **Open area.** The floor inside a 0.5 m border, lowest lux, and *Open area, highest to lowest at most* (40).
+- **High-risk task area.** Under *High-risk task areas* type one rectangle per line: `x0, y0, x1, y1` in millimeters, then the lux the task itself is lit to. Each area is checked on the *Task plane height* against 10 % of that lux and never less than 15 lx, and against highest to lowest at most 10 to 1. A 500 lx task needs 50 lx; a 100 lx task needs 15 lx.
+
+How it was checked: a point source of 1000 cd 3 m above the floor gives 111.1 lx straight below and 106.6 lx at the edge of the central band of a 2 m route, both by hand; a 1 m square task area 2.2 m below the source reads 187.7 to 206.6 lx by hand (`lib/lightdesign/test/ec6.test.mjs`).
 
 ## Not built yet
 
 - Isolines and a 3D picture of the result.
 - Choosing luminaires from a maker's catalogue.
-- Exterior and road lighting.
 - Daylight from the sun, from clear skies, or with buildings outside; glare from windows.
 - Emergency lighting signs, duration and light bounced off the room.
 

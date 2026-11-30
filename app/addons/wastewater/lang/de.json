@@ -12,6 +12,8 @@
   "ww.engine": "Andere Engine: {name} ({license}) {why}",
   "ww.engine.held": "wird noch nicht angeboten: Die Lizenz wartet noch auf die Freigabe durch den Inhaber, und dafür wird kein Skript ausgeliefert.",
   "ww.engine.ok": "kann über CadCraft Studio laufen, wenn es auf diesem Computer installiert ist.",
+  "ww.settler": "Nachklärbecken: Schlammbett {h} m von {H} m (Schichten bei oder über {th} g/m3), Ablauf-Feststoffe {x} g/m3, Unterlauf {u} g/m3.",
+  "ww.settler.key": "Schichten von unten nach oben, Feststoffe in logarithmischer Skala; die Zulaufschicht ist farbig, das Schlammbett schraffiert.",
   "calc.pick": "Rechner",
   "calc.input": "Eingabe (JSON)",
   "calc.lede": "Einen Rechner wählen, die Beispieleingabe bearbeiten und ausführen. Eine Rechenhilfe, keine technische Freigabe: eingegebene Konstanten sind zur Prüfung markiert.",

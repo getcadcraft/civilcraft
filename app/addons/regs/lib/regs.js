@@ -218,9 +218,24 @@ export function cleanPack(raw) {
     const v = releaseCheck ? releaseCheck(raw.release, 'release') : { ok: raw.release && typeof raw.release === 'object' && typeof raw.release.version === 'string' && Array.isArray(raw.release.changelog), errors: ['release: needs a version and a changelog'] };
     if (!v.ok) v.errors.slice(0, 5).forEach(bad); else release = JSON.parse(JSON.stringify(raw.release));
   }
+  // 0.12 DOME.31: `covers` = the building kinds this pack's rules DO cover (ids like concrete-shell-dome); `engineer_review` = what a structural engineer's review
+  // costs here, accepted ONLY with the page it was read from and the day it was read (no source, no figure). Both optional: a key only when the raw pack has it.
+  let covers = null, engineerReview = null;
+  if (raw.covers !== undefined && raw.covers !== null) {
+    if (!Array.isArray(raw.covers) || raw.covers.length > 30 || raw.covers.some((k) => typeof k !== 'string' || !ID_PACK.test(k))) bad('covers is a list of up to 30 building kinds written like concrete-shell-dome');
+    else covers = [...new Set(raw.covers)];
+  }
+  if (raw.engineer_review !== undefined && raw.engineer_review !== null) {
+    const er = raw.engineer_review, es = er && typeof er === 'object' && !Array.isArray(er) && er.source && typeof er.source === 'object' ? er.source : {};
+    const money = er && typeof er === 'object' && (er.low !== undefined || er.high !== undefined || er.currency !== undefined);
+    if (!er || typeof er !== 'object' || Array.isArray(er) || !str(er.text, 160)) bad('engineer_review is { text, source: { name, url, fetched } }');
+    else if (typeof es.url !== 'string' || !/^https:\/\/[^\s"<>]{1,300}$/.test(es.url) || typeof es.fetched !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(es.fetched) || !str(es.name, LIMITS.name)) bad('engineer_review needs the source it was read from: name, https url and the day it was read (fetched)');
+    else if (money && (!num(er.low) || !num(er.high) || er.low < 0 || er.high < er.low || typeof er.currency !== 'string' || !/^[A-Z]{3}$/.test(er.currency))) bad('engineer_review: low and high are numbers (low not above high) with an ISO 4217 currency');
+    else engineerReview = { text: str(er.text, 160), ...(money ? { low: er.low, high: er.high, currency: er.currency } : {}), source: { name: str(es.name, LIMITS.name), url: es.url, fetched: es.fetched } };
+  }
   const sections = cleanSections(raw, bad);   // a key only when the raw pack has it: an older pack cleans to what it always did
   if (errors.length) return { ok: false, pack: null, errors };
-  return { ok: true, pack: { format: FORMAT, version: FORMAT_VERSION, id, name, jurisdiction, base, edition, in_force: inForce, review, authority, source, maker, price, criteria, tables, rules, ...(release ? { release } : {}), ...sections }, errors: [] };
+  return { ok: true, pack: { format: FORMAT, version: FORMAT_VERSION, id, name, jurisdiction, base, edition, in_force: inForce, review, authority, source, maker, price, criteria, tables, rules, ...(release ? { release } : {}), ...(covers ? { covers } : {}), ...(engineerReview ? { engineer_review: engineerReview } : {}), ...sections }, errors: [] };
 }
 
 /* i18n-ignore-end */
@@ -251,6 +266,8 @@ export function resolve(packs, id) {
     id: leaf.id, name: leaf.name, chain, edition: leaf.edition, in_force: leaf.in_force, jurisdiction: leaf.jurisdiction, source: leaf.source,
     review: { state: weakest(chain.map((p) => p.review.state)), note: leaf.review.note },
     rules, criteria, tables, sections: mergeSections(chain),
+    covers: [...new Set(chain.flatMap((p) => p.covers || []))],   // 0.12 DOME.31: the building kinds the rules of this pack and those under it cover
+    engineerReview: [...chain].reverse().map((p) => (p.engineer_review ? { ...p.engineer_review, from: p.id } : null)).find(Boolean) || null,
     rule(rid) { return rules.get(rid) || null; },
     list() { return [...rules.values()]; },
     table(kind) { return Object.values(tables).find((t) => t.kind === kind) || null; },
@@ -282,6 +299,7 @@ export function strictest(profiles) {
     in_force: null, jurisdiction: last.jurisdiction, source: last.source,
     review: { state: weakest(list.map((p) => p.review.state)), note: '' },
     rules, criteria: Object.assign({}, ...list.map((p) => p.criteria || {})), tables: Object.assign({}, ...list.map((p) => p.tables || {})), sections: {},
+    covers: [...new Set(list.flatMap((p) => p.covers || []))], engineerReview: list.map((p) => p.engineerReview).find(Boolean) || null,
     rule(rid) { return rules.get(rid) || null; },
     list() { return [...rules.values()]; },
     table(kind) { return Object.values(this.tables).find((t) => t.kind === kind) || null; },

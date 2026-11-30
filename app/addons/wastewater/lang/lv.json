@@ -12,6 +12,8 @@
   "ww.engine": "Cits dzinējs: {name} ({license}) {why}",
   "ww.engine.held": "vēl nav piedāvāts: tā licence gaida īpašnieka lēmumu, un skripts šim dzinējam nav iekļauts.",
   "ww.engine.ok": "var darboties, izmantojot CadCraft Studio, ja tas ir instalēts šajā datorā.",
+  "ww.settler": "Nostādinātājs: dūņu slāņa biezums {h} m no {H} m (slāņi ar vērtību vismaz {th} g/m3), cietās daļiņas notekūdeņos {x} g/m3, apakšplūsma {u} g/m3.",
+  "ww.settler.key": "Slāņi no apakšas uz augšu, cietās vielas logaritmiskā skalā; barojošais slānis ir krāsots, dūņu slānis ir ēnots.",
   "calc.pick": "Kalkulators",
   "calc.input": "Ievade (JSON)",
   "calc.lede": "Izvēlieties kalkulatoru, rediģējiet parauga ievadi un palaidiet to. Tas ir aprēķinu palīglīdzeklis, nevis inženiertehniskais apstiprinājums: ievadītās konstantes tiek atzīmētas pārskatīšanai.",

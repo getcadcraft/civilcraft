@@ -195,7 +195,7 @@ export function createEg(ctx) {
         const items = contextItems(used);
         if (!items.length && !siteInfo.length) { status.textContent = t('eg.st.keep.none'); return; }
         const c = buildContext({ origin: { lat, lon }, radius: Number(S.radius) || 150, items, attribution: attrOf(used) });
-        const srcs = siteRuns.filter((r) => used.some((u) => r.kinds?.includes(u.kind)) || siteInfo.some((i) => i.src === r.id) || r.via === 'file');
+        const srcs = siteRuns.filter((r) => used.some((u) => r.kinds?.includes(u.kind)) || siteInfo.some((i) => i.src === r.id) || r.id === geoRunId || r.via === 'file');
         const site = buildSite({ address: S.address, origin: { lat, lon }, radius: Number(S.radius) || 150, items: c.items, attribution: c.attribution, sources: srcs,
           info: siteInfo.map((i) => ({ id: i.src + '-' + i.key, key: i.key, value: i.value, src: i.src })) });
         P.change(t('eg.st.keep.undo'), (st) => { st.site = site; });
@@ -213,6 +213,7 @@ export function createEg(ctx) {
         kids2.push(el('div', { className: 'cv-actions' }, ...list.map((x) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-eg-st-src': x.id, title: x.licence, onclick: () => pressSource(x) }, t('eg.st.ask', { name: x.name })))));
         srcBox.replaceChildren(...kids2);
       };
+      let geoRunId = '';
       let geoCredit = '';   // 0.11 FX.368: the credit of the geocoder that actually answered (it was always OpenStreetMap's, whatever answered)
       const pressSource = async (x) => {
         save('eg63', S);
@@ -222,6 +223,7 @@ export function createEg(ctx) {
         const res = r.result, tail = r.cached ? ' ' + t('eg.st.cached') : '';
         if (res.point) {
           geoCredit = String(x.licence || x.name || '');
+          geoRunId = x.id; noteRun({ id: x.id, name: x.name, licence: x.licence, where: x.where, via: 'fetch', kinds: x.kinds });   // the geocoder that answered is kept with the site too
           S.lat = String(res.point.lat); S.lon = String(res.point.lon);
           const a = body.querySelector('#eg-st-lat'), o = body.querySelector('#eg-st-lon'); if (a) a.value = S.lat; if (o) o.value = S.lon;
           status.textContent = t('eg.st.found', { label: res.point.label }) + tail; return;
@@ -256,7 +258,8 @@ export function createEg(ctx) {
         } catch (e) { status.textContent = t('eg.st.fail', { why: e.message }); }
         drawList();
       });
-      const attrOf = (used) => [...new Set(used.map((u) => SOURCES.find((x) => x.kinds.includes(u.kind === 'parcels' ? 'parcels' : u.kind))?.name).filter(Boolean))].concat(geoCredit ? [geoCredit] : []);
+      // 0.12 FX.368: a layer a source answered is credited with THAT source's own credit line (the add-on's `licence`); only a file the person brought falls back to the registry's first source of the kind
+      const attrOf = (used) => [...new Set(used.map((u) => { const run = siteRuns.find((r) => r.via === 'fetch' && r.kinds?.includes(u.kind)); return run ? (run.licence || run.name) : SOURCES.find((x) => x.kinds.includes(u.kind))?.name; }).filter(Boolean))].concat(geoCredit ? [geoCredit] : []);
       const run = () => {
         save('eg63', S);
         const lat = Number(S.lat), lon = Number(S.lon);

@@ -11,17 +11,18 @@
  *   bayPath(bay, aisle line…) is not here: the adapter drives the worst bay with run(); `worstBay(parking)` names which one.
  */
 import { arcPts, chaikin, inPoly, D2R, bbox, polyArea, fin, minRadius } from './geom.js';
+import { msg } from './messages.js';
 
 const dirOf = (deg) => ({ x: Math.cos(deg * D2R), y: Math.sin(deg * D2R) });
 
 export function roundabout({ centre, radius, width, apron = 0, legs, far = null, drive = 'right' }) {
   const bad = (m) => ({ ok: false, error: m });
-  if (!centre || !fin(radius) || radius <= 0 || !fin(width) || width <= 0 || width >= radius) return bad('The circulating lane must fit inside the inscribed circle.');
-  if (!Array.isArray(legs) || legs.length < 3 || legs.length > 8) return bad('A roundabout needs three to eight legs.');
+  if (!centre || !fin(radius) || radius <= 0 || !fin(width) || width <= 0 || width >= radius) return bad(msg('sp.lib.junc.lane'));
+  if (!Array.isArray(legs) || legs.length < 3 || legs.length > 8) return bad(msg('sp.lib.junc.legs'));
   const sorted = legs.map((l, i) => ({ ...l, i, angle: ((l.angle % 360) + 360) % 360 })).sort((a, b) => a.angle - b.angle);
-  for (let i = 0; i < sorted.length; i++) { const d = (sorted[(i + 1) % sorted.length].angle - sorted[i].angle + 360) % 360; if (d < 20 && sorted.length > 1) return bad('Two legs are closer than 20 degrees.'); }
+  for (let i = 0; i < sorted.length; i++) { const d = (sorted[(i + 1) % sorted.length].angle - sorted[i].angle + 360) % 360; if (d < 20 && sorted.length > 1) return bad(msg('sp.lib.junc.close')); }
   const R = radius, C = centre, island = R - width - (apron || 0), D = far || R * 3;
-  if (!(island > 0)) return bad('The island would have no size: reduce the lane or the apron.');
+  if (!(island > 0)) return bad(msg('sp.lib.junc.island'));
   const sgn = drive === 'left' ? -1 : 1;           // the circulating direction: right-hand traffic goes counter-clockwise
   const rc = R - width / 2;                         // the centre of the circulating lane
   const legsOut = sorted.map((l) => {
@@ -50,8 +51,8 @@ export function roundabout({ centre, radius, width, apron = 0, legs, far = null,
 }
 
 export function parking({ boundary, angle = 0, bay, aisle, loaded = 2 }) {
-  if (!Array.isArray(boundary) || boundary.length < 3) return { ok: false, error: 'The boundary needs three corners.' };
-  if (!bay || !(bay.width > 0) || !(bay.length > 0) || !(aisle > 0)) return { ok: false, error: 'Bay width, bay length and aisle width must be positive.' };
+  if (!Array.isArray(boundary) || boundary.length < 3) return { ok: false, error: msg('sp.lib.junc.boundary') };
+  if (!bay || !(bay.width > 0) || !(bay.length > 0) || !(aisle > 0)) return { ok: false, error: msg('sp.lib.junc.bay') };
   const th = angle * D2R, c = Math.cos(th), s = Math.sin(th);
   const to = (p) => ({ x: p.x * c + p.y * s, y: -p.x * s + p.y * c }), back = (p) => ({ x: p.x * c - p.y * s, y: p.x * s + p.y * c });
   const Q = boundary.map(to), bb = bbox(Q);

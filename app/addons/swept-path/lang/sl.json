@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Nobeno parkirno mesto ne prileže: povečajte parcelo ali zmanjšajte parkirna mesta.",
   "sp.pk.fine": "Vozilo se vtakne v najtežje parkirno mesto, ne da bi se dotaknilo sosedov, in ostane znotraj svoje omejitve zavijanja.",
   "sp.pk.trouble": "Dotaknjenih sosednjih mest: {n}; doseženih omejitev zavijanja ali zgiba: {p}.",
-  "sp.pk.note": "Najtežje mesto je zadnje v zadnji vrsti. Pot je zglajen zavoj iz voznega pasu; pravi voznik lahko stori bolje ali slabše."
+  "sp.pk.note": "Najtežje mesto je zadnje v zadnji vrsti. Pot je zglajen zavoj iz voznega pasu; pravi voznik lahko stori bolje ali slabše.",
+  "sp.fig.field": "Slika",
+  "sp.fig.value": "Vrednost",
+  "sp.fig.source": "Kje je bilo prebrano",
+  "sp.fig.check": "Ročno preverjeno",
+  "sp.fig.link": "odpri besedilo",
+  "sp.fig.read": "prebrano {date}",
+  "sp.fig.notchecked": "ni preverjeno",
+  "sp.fig.checked": "preverjeno {date}",
+  "sp.fig.tick": "Označite {field} kot preverjeno glede na vir",
+  "sp.fig.some": "Preverjenih slik: {n} od {total}. Slika ni preverjena, dokler je oseba ne označi glede na besedilo, ki ga navaja.",
+  "sp.fig.all": "Vse slike so označene kot preverjene glede na vire ({total}).",
+  "sp.fig.dropped": "Slike so izpuščene, ker vir ni bil popoln: {list}."
 }

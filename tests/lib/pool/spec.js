@@ -15,6 +15,7 @@
  * check(design, basis, circ, steps, spec) → rows for Problems and the report.
  * A side add-on puts its pack on the page (globalThis.ccPoolSpecs, event 'cc-pool-specs'); registeredSpecs() reads them.
  */
+import { msg } from './msg.js';
 import { GOVERNED, ruleOf, lookup } from './model.js';
 
 export const SPEC_FORMAT = 'cadcraft-pool-spec';
@@ -40,18 +41,18 @@ export function strengthOf(v) {
 
 export function cleanSpec(raw) {
   const problems = [];
-  if (!raw || typeof raw !== 'object' || raw.format !== SPEC_FORMAT || Number(raw.version) !== 1) return { ok: false, spec: null, problems: ['not a ' + SPEC_FORMAT + ' version 1 pack'] };
-  if (!/^[a-z0-9][a-z0-9-]{1,40}$/.test(String(raw.id || ''))) return { ok: false, spec: null, problems: ['the pack has no usable id'] };
+  if (!raw || typeof raw !== 'object' || raw.format !== SPEC_FORMAT || Number(raw.version) !== 1) return { ok: false, spec: null, problems: [msg('pool.spec.err.format', { format: SPEC_FORMAT })] };
+  if (!/^[a-z0-9][a-z0-9-]{1,40}$/.test(String(raw.id || ''))) return { ok: false, spec: null, problems: [msg('pool.spec.err.id')] };
   const standards = (Array.isArray(raw.standards) ? raw.standards : []).filter((s) => s && typeof s.key === 'string' && s.key)
     .map((s) => ({ key: str(s.key, 40), title: str(s.title, 300), edition: str(s.edition, 80), publisher: str(s.publisher, 120), url: /^https:\/\//.test(String(s.url || '')) ? str(s.url, 500) : '' }));
   const known = new Set(standards.map((s) => s.key));
   const values = {};
   for (const [rule, v] of Object.entries(raw.values && typeof raw.values === 'object' ? raw.values : {})) {
-    if (!RULE_RE.test(rule) || !v || typeof v !== 'object') { problems.push(rule + ': not a rule'); continue; }
+    if (!RULE_RE.test(rule) || !v || typeof v !== 'object') { problems.push(msg('pool.spec.err.rule', { rule })); continue; }
     const read = READS.includes(v.read) ? v.read : 'none';
     const has = v.value !== null && v.value !== undefined && v.value !== '' && read !== 'none';
-    if (has && !known.has(v.standard)) { problems.push(rule + ': names a standard the pack does not list'); continue; }
-    if (has && !/^https:\/\//.test(String(v.url || ''))) { problems.push(rule + ': has a value and no page it was read on'); continue; }
+    if (has && !known.has(v.standard)) { problems.push(msg('pool.spec.err.standard', { rule })); continue; }
+    if (has && !/^https:\/\//.test(String(v.url || ''))) { problems.push(msg('pool.spec.err.page', { rule })); continue; }
     let number = null;
     if (has) {
       const want = unitOf(rule);

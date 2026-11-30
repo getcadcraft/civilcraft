@@ -1,0 +1,326 @@
+{
+ "format": "cadcraft-library-item",
+ "format_version": 1,
+ "uuid": "27615369-5eef-5f15-b960-3da42dc6957e",
+ "version": 1,
+ "name": "Parametric conference table with chairs",
+ "kind": "furniture",
+ "category": "furniture/tables",
+ "description": "A conference table that seats itself: stretch the table and chairs are added along both sides (one every 750 or so), plus one at each end.",
+ "maker": "",
+ "model": "",
+ "ifc": {
+  "class": "IfcFurniture",
+  "predefined": "NOTDEFINED"
+ },
+ "plan": {
+  "layers": [
+   {
+    "name": "PB-OUTLINE",
+    "color": 7
+   },
+   {
+    "name": "PB-DETAIL",
+    "color": 8
+   },
+   {
+    "name": "PB-CENTER",
+    "color": 1
+   },
+   {
+    "name": "PB-TEXT",
+    "color": 3
+   }
+  ],
+  "entities": [
+   {
+    "type": "poly",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "pts": [
+     [
+      0,
+      0
+     ],
+     [
+      3000,
+      0
+     ],
+     [
+      3000,
+      1200
+     ],
+     [
+      0,
+      1200
+     ]
+    ],
+    "closed": true
+   },
+   {
+    "type": "poly",
+    "layer": "PB-DETAIL",
+    "color": null,
+    "pts": [
+     [
+      150,
+      -555
+     ],
+     [
+      600,
+      -555
+     ],
+     [
+      600,
+      -105
+     ],
+     [
+      150,
+      -105
+     ]
+    ],
+    "closed": true
+   },
+   {
+    "type": "poly",
+    "layer": "PB-DETAIL",
+    "color": null,
+    "pts": [
+     [
+      150,
+      1305
+     ],
+     [
+      600,
+      1305
+     ],
+     [
+      600,
+      1755
+     ],
+     [
+      150,
+      1755
+     ]
+    ],
+    "closed": true
+   },
+   {
+    "type": "poly",
+    "layer": "PB-DETAIL",
+    "color": null,
+    "pts": [
+     [
+      -555,
+      375
+     ],
+     [
+      -105,
+      375
+     ],
+     [
+      -105,
+      825
+     ],
+     [
+      -555,
+      825
+     ]
+    ],
+    "closed": true
+   },
+   {
+    "type": "poly",
+    "layer": "PB-DETAIL",
+    "color": null,
+    "pts": [
+     [
+      3105,
+      375
+     ],
+     [
+      3555,
+      375
+     ],
+     [
+      3555,
+      825
+     ],
+     [
+      3105,
+      825
+     ]
+    ],
+    "closed": true
+   },
+   {
+    "type": "text",
+    "layer": "PB-TEXT",
+    "color": null,
+    "x": 80,
+    "y": 80,
+    "h": 90,
+    "rot": 0,
+    "value": "seats 10"
+   }
+  ]
+ },
+ "body": null,
+ "params": {
+  "width": 3000,
+  "depth": 1200,
+  "height": 740,
+  "remarks": "Parametric block: the sizes here are its starting sizes."
+ },
+ "source_attrs": {},
+ "license": {
+  "id": "CC0-1.0"
+ },
+ "dynamic": {
+  "format": "cadcraft-parametric-block",
+  "version": 1,
+  "params": [
+   {
+    "name": "Length",
+    "expr": "3000",
+    "kind": "length",
+    "min": 1500,
+    "max": 9000,
+    "step": 50
+   },
+   {
+    "name": "Width",
+    "expr": "1200",
+    "kind": "length",
+    "min": 800,
+    "max": 2000,
+    "step": 50
+   },
+   {
+    "name": "PerSide",
+    "expr": "max(floor(Length / 750), 1)",
+    "kind": "count",
+    "note": "Worked out: chairs along one side"
+   },
+   {
+    "name": "Pitch",
+    "expr": "Length / PerSide",
+    "kind": "length",
+    "note": "Worked out"
+   },
+   {
+    "name": "Seats",
+    "expr": "2 * PerSide + 2",
+    "kind": "count",
+    "note": "Worked out"
+   }
+  ],
+  "acts": [
+   {
+    "t": "set",
+    "key": 0,
+    "f": {
+     "x0": "0",
+     "y0": "0",
+     "x1": "Length",
+     "y1": "0",
+     "x2": "Length",
+     "y2": "Width",
+     "x3": "0",
+     "y3": "Width"
+    }
+   },
+   {
+    "t": "set",
+    "key": 1,
+    "f": {
+     "x0": "Pitch / 2 - 225",
+     "y0": "-330 - 225",
+     "x1": "Pitch / 2 + 225",
+     "y1": "-330 - 225",
+     "x2": "Pitch / 2 + 225",
+     "y2": "-330 + 225",
+     "x3": "Pitch / 2 - 225",
+     "y3": "-330 + 225"
+    }
+   },
+   {
+    "t": "set",
+    "key": 2,
+    "f": {
+     "x0": "Pitch / 2 - 225",
+     "y0": "(Width + 330) - 225",
+     "x1": "Pitch / 2 + 225",
+     "y1": "(Width + 330) - 225",
+     "x2": "Pitch / 2 + 225",
+     "y2": "(Width + 330) + 225",
+     "x3": "Pitch / 2 - 225",
+     "y3": "(Width + 330) + 225"
+    }
+   },
+   {
+    "t": "array",
+    "keys": [
+     1,
+     2
+    ],
+    "n": "PerSide",
+    "dx": "Pitch",
+    "dy": "0"
+   },
+   {
+    "t": "set",
+    "key": 3,
+    "f": {
+     "x0": "-330 - 225",
+     "y0": "Width / 2 - 225",
+     "x1": "-330 + 225",
+     "y1": "Width / 2 - 225",
+     "x2": "-330 + 225",
+     "y2": "Width / 2 + 225",
+     "x3": "-330 - 225",
+     "y3": "Width / 2 + 225"
+    }
+   },
+   {
+    "t": "set",
+    "key": 4,
+    "f": {
+     "x0": "(Length + 330) - 225",
+     "y0": "Width / 2 - 225",
+     "x1": "(Length + 330) + 225",
+     "y1": "Width / 2 - 225",
+     "x2": "(Length + 330) + 225",
+     "y2": "Width / 2 + 225",
+     "x3": "(Length + 330) - 225",
+     "y3": "Width / 2 + 225"
+    }
+   },
+   {
+    "t": "label",
+    "key": 5,
+    "text": "seats {Seats}"
+   }
+  ],
+  "grips": [
+   {
+    "t": "linear",
+    "name": "Length",
+    "param": "Length",
+    "x": "Length",
+    "y": "Width / 4",
+    "ax": 1,
+    "ay": 0
+   },
+   {
+    "t": "linear",
+    "name": "Width",
+    "param": "Width",
+    "x": "Length / 2",
+    "y": "Width",
+    "ax": 0,
+    "ay": 1
+   }
+  ]
+ }
+}

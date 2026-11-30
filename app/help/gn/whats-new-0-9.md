@@ -1,11 +1,11 @@
 ---
 title: Novedades de la 0.9 (anteriores)
-summary: Plantillas de corredor y de terreno, ajustes y botones Elegir al dibujar, análisis GIS con una tabla de atributos, estudios de sombra, rendimiento solar, confort y viento para un sitio, una vista 3D de render, y los complementos Nubes de puntos y WaterCraft.
-keywords: novedades 0.9, versión anterior, novedades, 0.9, notas de la versión, plantillas de corredor, plantillas de terreno, editor de plantillas, sección típica, varios corredores, ajuste, ajustes, elegir, mover, copiar, rotar, tangente, render, render 3d, análisis gis, buffer, superposición, unión espacial, tabla de atributos, dar estilo por atributo, estudio de sombra, rendimiento solar, utci, confort exterior, estudio de viento, openfoam, nubes de puntos, las, laz, watercraft, caudal de incendio, hidrante, edad del agua, cloro, demandas, información emergente, diseño, lluvia, pluvial, encharcamiento, desbordamiento, movimiento de suelo, equilibrio, corte y relleno, acarreo, mejor recorrido, menor costo, trazado, estanque de detención, salida, abatimiento, resguardo, avance, relevamiento, dron, acopio, dirección a predio, parcela, suelo, inundación, estabilidad de taludes, bishop, asentamiento, empalme, señalización, señales, distancia de visibilidad, ajuste, mínimos cuadrados, poligonal, mina a cielo abierto, enlace de radio, fresnel, desvío, cruce, idiomas, problemas, en vivo, dwg
-from: 4664522c
+summary: Plantillas de corredor y de terreno, ajustes y botones Elegir al dibujar, análisis GIS con una tabla de atributos, estudios de sombra, rendimiento solar, confort y viento para un sitio, una vista 3D de render, y los complementos Nubes de puntos y WaterWorks.
+keywords: novedades 0.9, versión anterior, novedades, 0.9, notas de la versión, plantillas de corredor, plantillas de terreno, editor de plantillas, sección típica, varios corredores, ajuste, ajustes, elegir, mover, copiar, rotar, tangente, render, render 3d, análisis gis, buffer, superposición, unión espacial, tabla de atributos, dar estilo por atributo, estudio de sombra, rendimiento solar, utci, confort exterior, estudio de viento, openfoam, nubes de puntos, las, laz, waterworks, caudal de incendio, hidrante, edad del agua, cloro, demandas, información emergente, diseño, lluvia, pluvial, encharcamiento, desbordamiento, movimiento de suelo, equilibrio, corte y relleno, acarreo, mejor recorrido, menor costo, trazado, estanque de detención, salida, abatimiento, resguardo, avance, relevamiento, dron, acopio, dirección a predio, parcela, suelo, inundación, estabilidad de taludes, bishop, asentamiento, empalme, señalización, señales, distancia de visibilidad, ajuste, mínimos cuadrados, poligonal, mina a cielo abierto, enlace de radio, fresnel, desvío, cruce, idiomas, problemas, en vivo, dwg
+from: 76946178
 ---
 
-Esto es lo que cambió en CivilCraft 0.9, comparado con 0.8.1. CivilCraft 0.9 es parte de CadCraft Studio 0.9 y de sus ocho aplicaciones. Las partes principales son las plantillas de corredor y de terreno, los ajustes al dibujar, el análisis GIS, los estudios del sol, el rendimiento solar, el confort y el viento de un sitio, y dos complementos: Nubes de puntos y WaterCraft.
+Esto es lo que cambió en CivilCraft 0.9, comparado con 0.8.1. CivilCraft 0.9 es parte de CadCraft Studio 0.9 y de sus ocho aplicaciones. Las partes principales son las plantillas de corredor y de terreno, los ajustes al dibujar, el análisis GIS, los estudios del sol, el rendimiento solar, el confort y el viento de un sitio, y dos complementos: Nubes de puntos y WaterWorks.
 
 ## Novedades
 
@@ -37,9 +37,9 @@ Esto es lo que cambió en CivilCraft 0.9, comparado con 0.8.1. CivilCraft 0.9 es
 
 - Activá {{ui:Nubes de puntos}} en {{ui:Configuración}} › {{ui:Complementos}}; aparece una pestaña Nubes de puntos en el panel derecho. Abrí un archivo LAS o LAZ, limpialo, ordenalo en suelo, vegetación y edificios, construí el terreno, las curvas de nivel y los volúmenes, y exportá LAS o LAZ. Mirá [Nubes de puntos desde un dron o escáner](topic:point-clouds).
 
-### WaterCraft (complemento)
+### WaterWorks (complemento)
 
-- Activá {{ui:WaterCraft (distribución de agua)}} en {{ui:Configuración}} › {{ui:Complementos}}; aparece una pestaña WaterCraft. Tiene demandas de clientes, caudal de incendio en cada hidrante, qué corte de cañería importa más, y edad del agua y cloro, cada uno guardado como CSV. Mirá [WaterCraft: demandas, caudal de incendio, cortes y edad del agua](topic:watercraft).
+- Activá {{ui:WaterWorks}} en {{ui:Configuración}} › {{ui:Complementos}}; aparece una pestaña WaterWorks. Tiene demandas de clientes, caudal de incendio en cada hidrante, qué corte de cañería importa más, y edad del agua y cloro, cada uno guardado como CSV. Mirá [WaterWorks: demandas, caudal de incendio, cortes y edad del agua](topic:waterworks).
 
 ### Trabajo en conjunto
 
@@ -66,7 +66,7 @@ Esto es lo que cambió en CivilCraft 0.9, comparado con 0.8.1. CivilCraft 0.9 es
 - Las nubes de puntos se probaron con archivos inventados, no con un relevamiento real de dron. Solo se leen LAS y LAZ.
 - El análisis GIS se probó con capas inventadas.
 - Sombra, sol y confort son estimaciones de planificación; el viento es una evaluación preliminar no validada. Nada de eso es un valor de diseño.
-- WaterCraft es una ayuda de cálculo verificada con redes inventadas. Un ingeniero de aguas decide qué valen los números.
+- WaterWorks es una ayuda de cálculo verificada con redes inventadas. Un ingeniero de aguas decide qué valen los números.
 - Los idiomas distintos del inglés son borradores de máquina.
 - Los instaladores de Windows no están firmados con código, y la imagen de disco de macOS no está notarizada.
 

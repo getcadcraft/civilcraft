@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Nevienai stāvvietai nav vietas: padariet zemes gabalu lielāku vai stāvvietas mazākas.",
   "sp.pk.fine": "Transportlīdzeklis ieripo visgrūtākajā stāvvietā, nesaskaroties ar blakus stāvvietām un neiziet ārpus stūres ierobežojuma.",
   "sp.pk.trouble": "{n} blakus stāvvietas tiek skartas, un sasniegti {p} stūres vai locījuma ierobežojumi.",
-  "sp.pk.note": "Visgrūtākā stāvvieta ir pēdējā rindas pēdējā. Trajektorija ir izlīdzināts pagrieziens no braucamās joslas; īstais vadītājs var darīt labāk vai sliktāk."
+  "sp.pk.note": "Visgrūtākā stāvvieta ir pēdējā rindas pēdējā. Trajektorija ir izlīdzināts pagrieziens no braucamās joslas; īstais vadītājs var darīt labāk vai sliktāk.",
+  "sp.fig.field": "Skaitlis",
+  "sp.fig.value": "Vērtība",
+  "sp.fig.source": "Kur nolasīts",
+  "sp.fig.check": "Pārbaudījis cilvēks",
+  "sp.fig.link": "atvērt tekstu",
+  "sp.fig.read": "nolasīts {date}",
+  "sp.fig.notchecked": "nav pārbaudīts",
+  "sp.fig.checked": "pārbaudīts {date}",
+  "sp.fig.tick": "Atzīmēt {field} kā pārbaudītu pret avotu",
+  "sp.fig.some": "Pārbaudīti {n} no {total} skaitļiem. Skaitlis nav uzskatāms par pārbaudītu, kamēr cilvēks to neatzīmē pret tekstu, uz kuru tas atsaucas.",
+  "sp.fig.all": "Visi {total} skaitļi atzīmēti kā pārbaudīti pret to avotiem.",
+  "sp.fig.dropped": "Skaitļi izlaisti, jo to avots nebija pilnīgs: {list}."
 }

@@ -10,21 +10,22 @@
  */
 import { Spec, problem, clean, LINK_TYPES } from './model.js';
 import { parseXml, XmlError, kid, kids, plainText, esc } from './xml.js';
+import { msg } from './messages.js';
 
-const TITLE_NAMES = new Set(['ReqIF.ChapterName', 'ReqIF.Name', 'Name', 'Title', 'Chapter Name']);
+const TITLE_NAMES = new Set(['ReqIF.ChapterName', 'ReqIF.Name', 'Name', 'Title', 'Chapter Name']);   // i18n-ignore: attribute names of the ReqIF file format
 const TEXT_NAMES = new Set(['ReqIF.Text', 'Text', 'Description', 'ReqIF.Description']);
-const FOREIGN = new Set(['ReqIF.ForeignID', 'Object Identifier', 'ID']);
+const FOREIGN = new Set(['ReqIF.ForeignID', 'Object Identifier', 'ID']);   // i18n-ignore: attribute names of the ReqIF file format
 const STATUS_NAMES = new Set(['ReqIF.Status', 'Status']);
 const KIND_NAMES = new Set(['ReqIF.Kind', 'Kind']);
 
 export function readReqif(text) {
   const problems = []; let root;
-  try { root = parseXml(text); } catch (e) { return { spec: new Spec(), problems: [problem('reqif-xml', 'error', e instanceof XmlError ? e.message : 'The file could not be read.', [{ kind: 'file', id: 'reqif' }])] }; }
-  if (root.name !== 'REQ-IF') return { spec: new Spec(), problems: [problem('reqif-root', 'error', 'This is not a ReqIF file (the first element is ' + clean(root.name, 40) + ').', [{ kind: 'file', id: 'reqif' }])] };
+  try { root = parseXml(text); } catch (e) { return { spec: new Spec(), problems: [problem('reqif-xml', 'error', e instanceof XmlError ? e.message : msg('cctrace.reqif.unreadable'), [{ kind: 'file', id: 'reqif' }])] }; }
+  if (root.name !== 'REQ-IF') return { spec: new Spec(), problems: [problem('reqif-root', 'error', msg('cctrace.reqif.notreqif', { name: clean(root.name, 40) }), [{ kind: 'file', id: 'reqif' }])] };
   const header = kid(kid(kid(root, 'THE-HEADER'), 'REQ-IF-HEADER'), 'TITLE');
   const spec = new Spec(header ? header.text.trim() : '');
   const content = kid(kid(root, 'CORE-CONTENT'), 'REQ-IF-CONTENT');
-  if (!content) { problems.push(problem('reqif-empty', 'error', 'The file has no content.', [{ kind: 'file', id: 'reqif' }])); return { spec, problems }; }
+  if (!content) { problems.push(problem('reqif-empty', 'error', msg('cctrace.reqif.nocontent'), [{ kind: 'file', id: 'reqif' }])); return { spec, problems }; }
 
   // attribute definitions: id → long name; enum values: id → long name (or key)
   const defName = new Map(), enumVal = new Map();
@@ -38,7 +39,7 @@ export function readReqif(text) {
 
   const idOf = new Map(); // ReqIF identifier → our id
   for (const so of kids(kid(content, 'SPEC-OBJECTS'), 'SPEC-OBJECT')) {
-    const rid = so.attrs.IDENTIFIER; if (!rid) { problems.push(problem('reqif-noid', 'warning', 'A SPEC-OBJECT has no IDENTIFIER and was skipped.', [{ kind: 'file', id: 'reqif' }])); continue; }
+    const rid = so.attrs.IDENTIFIER; if (!rid) { problems.push(problem('reqif-noid', 'warning', msg('cctrace.reqif.noid'), [{ kind: 'file', id: 'reqif' }])); continue; }
     const it = { id: rid, title: so.attrs['LONG-NAME'] || '', text: '', attrs: {}, kind: 'requirement', status: 'draft' };
     const tref = kid(kid(so, 'TYPE'), 'SPEC-OBJECT-TYPE-REF'); if (tref && typeName.get(tref.text.trim())) it.attrs['ReqIF.Type'] = typeName.get(tref.text.trim());
     for (const v of kid(so, 'VALUES')?.children || []) {
@@ -54,9 +55,9 @@ export function readReqif(text) {
       else if (dn) it.attrs[dn] = val;
     }
     const keyId = it.attrs['ReqIF.ForeignID'] || rid;
-    it.id = keyId; if (idOf.has(rid)) problems.push(problem('reqif-dup', 'warning', `IDENTIFIER ${clean(rid, 60)} appears twice; the later one replaced the earlier.`, [{ kind: 'requirement', id: keyId }]));
+    it.id = keyId; if (idOf.has(rid)) problems.push(problem('reqif-dup', 'warning', msg('cctrace.reqif.dup', { id: clean(rid, 60) }), [{ kind: 'requirement', id: keyId }]));
     idOf.set(rid, keyId);
-    if (spec.get(keyId)) problems.push(problem('reqif-dupforeign', 'warning', `Two objects share the id ${clean(keyId, 60)}; the later one replaced the earlier.`, [{ kind: 'requirement', id: keyId }]));
+    if (spec.get(keyId)) problems.push(problem('reqif-dupforeign', 'warning', msg('cctrace.reqif.dupforeign', { id: clean(keyId, 60) }), [{ kind: 'requirement', id: keyId }]));
     spec.add(it);
   }
   // hierarchy → parent
@@ -64,7 +65,7 @@ export function readReqif(text) {
     for (const sh of kids(kid(h, 'CHILDREN'), 'SPEC-HIERARCHY')) {
       const ref = kid(kid(sh, 'OBJECT'), 'SPEC-OBJECT-REF'); const id = ref ? idOf.get(ref.text.trim()) : null;
       if (id) { const it = spec.get(id); if (it && parent && !it.parent) it.parent = parent; }
-      else problems.push(problem('reqif-hier', 'warning', 'A hierarchy entry points at an object that is not in the file.', [{ kind: 'file', id: 'reqif' }]));
+      else problems.push(problem('reqif-hier', 'warning', msg('cctrace.reqif.hier'), [{ kind: 'file', id: 'reqif' }]));
       walk(sh, id || parent);
     }
   };
@@ -72,10 +73,10 @@ export function readReqif(text) {
   // relations
   for (const rel of kids(kid(content, 'SPEC-RELATIONS'), 'SPEC-RELATION')) {
     const s = idOf.get(kid(kid(rel, 'SOURCE'), 'SPEC-OBJECT-REF')?.text.trim()), t = idOf.get(kid(kid(rel, 'TARGET'), 'SPEC-OBJECT-REF')?.text.trim());
-    if (!s || !t) { problems.push(problem('reqif-rel', 'warning', 'A relation points at an object that is not in the file and was skipped.', [{ kind: 'file', id: 'reqif' }])); continue; }
+    if (!s || !t) { problems.push(problem('reqif-rel', 'warning', msg('cctrace.reqif.rel'), [{ kind: 'file', id: 'reqif' }])); continue; }
     const rn = relTypeName.get(kid(kid(rel, 'TYPE'), 'SPEC-RELATION-TYPE-REF')?.text.trim()) || rel.attrs['LONG-NAME'] || '';
     const ty = LINK_TYPES.find((x) => x === rn.toLowerCase().trim());
-    if (!ty && rn) problems.push(problem('reqif-reltype', 'info', `Relation type "${clean(rn, 60)}" is not one we know; it is kept as "references".`, [{ kind: 'link', id: s }]));
+    if (!ty && rn) problems.push(problem('reqif-reltype', 'info', msg('cctrace.reqif.reltype', { type: clean(rn, 60) }), [{ kind: 'link', id: s }]));
     spec.link(s, t, ty || 'references');
   }
   for (const e of spec.errors) problems.push(problem('reqif-item', 'warning', e, [{ kind: 'file', id: 'reqif' }]));

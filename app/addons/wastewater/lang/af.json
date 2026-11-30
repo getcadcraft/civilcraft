@@ -12,6 +12,8 @@
   "ww.engine": "Ander enjin: {name} ({license}) {why}",
   "ww.engine.held": "word nog nie aangebied nie: die lisensie wag op die eienaar en daar is geen skrip vir gelewer nie.",
   "ww.engine.ok": "kan deur CadCraft Studio loop wanneer dit op hierdie rekenaar geïnstalleer is.",
+  "ww.settler": "Setlaar: slykdeken {h} m van {H} m (lae op of bo {th} g/m3), effluentsoliede {x} g/m3, onderloop {u} g/m3.",
+  "ww.settler.key": "Lae van onder na bo, soliede op 'n logskaal; die voerlaag is in kleur, die deken geskakeer.",
   "calc.pick": "Rekenaar",
   "calc.input": "Invoer (JSON)",
   "calc.lede": "Kies 'n rekenaar, wysig die voorbeeldinvoer en laat dit loop. 'n Berekeningshulpmiddel, nie 'n ingenieursgoedkeuring nie: getikte konstantes word vir nasien gemerk.",

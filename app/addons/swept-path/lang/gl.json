@@ -107,5 +107,17 @@
   "sp.pk.nobays": "Ningunha praza cabe: faga a parcela maior ou as prazas máis pequenas.",
   "sp.pk.fine": "O vehículo entra na praza máis difícil sen tocar as veciñas e dentro do seu límite de dirección.",
   "sp.pk.trouble": "{n} prazas veciñas son tocadas e alcánzanse {p} límites de dirección ou de articulación.",
-  "sp.pk.note": "A praza máis difícil é a última da última fila. O camiño é un xiro suavizado desde o corredor; un condutor real pode facelo mellor ou peor."
+  "sp.pk.note": "A praza máis difícil é a última da última fila. O camiño é un xiro suavizado desde o corredor; un condutor real pode facelo mellor ou peor.",
+  "sp.fig.field": "Figura",
+  "sp.fig.value": "Valor",
+  "sp.fig.source": "Dónde se leu",
+  "sp.fig.check": "Comprobado por unha persoa",
+  "sp.fig.link": "abrir o texto",
+  "sp.fig.read": "lida o {date}",
+  "sp.fig.notchecked": "sen comprobar",
+  "sp.fig.checked": "comprobado {date}",
+  "sp.fig.tick": "Marcar {field} como comprobado fronte á súa fonte",
+  "sp.fig.some": "{n} de {total} figuras comprobadas. Unha figura non se considera comprobada ata que unha persoa a marque fronte ao texto que cita.",
+  "sp.fig.all": "As {total} figuras marcadas como comprobadas fronte ás súas fontes.",
+  "sp.fig.dropped": "Figuras omitidas porque a súa fonte estaba incompleta: {list}."
 }

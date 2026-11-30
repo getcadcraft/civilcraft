@@ -25,10 +25,12 @@ const WORLD = path.join(HERE, 'world');
 const index = JSON.parse(fs.readFileSync(path.join(BUNDLED, 'index.json'), 'utf8'));
 let bad = 0;
 for (const [id, r] of Object.entries(research)) {
-  const files = [path.join(BUNDLED, id + '.json'), path.join(WORLD, id + '.json')];
-  const file = files.find((f) => fs.existsSync(f)) || (r.meta ? files[0] : null);
+  const ccDir = path.join(HERE, id.slice(0, 2));   // a Library-only pack of a country folder (us/ …), 2026-11-28
+  const files = [path.join(BUNDLED, id + '.json'), path.join(WORLD, id + '.json'), path.join(ccDir, id + '.json')];
+  const { library, ...meta } = r.meta || {};   // meta.library: true = a new pack lives in the Library only (the country folder), never bundled in the add-on
+  const file = files.find((f) => fs.existsSync(f)) || (r.meta ? (library ? files[2] : files[0]) : null);
   if (!file) { console.error('  ! ' + id + ': no pack file and no meta'); bad++; continue; }
-  const have = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { format: R.FORMAT, version: R.FORMAT_VERSION, id, base: null, rules: [], ...r.meta };
+  const have = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { format: R.FORMAT, version: R.FORMAT_VERSION, id, base: null, rules: [], ...meta };
   const raw = { ...have, ...Object.fromEntries([...SECTION_KEYS, 'release'].filter((k) => r[k]).map((k) => [k, r[k]])) };
   const c = R.cleanPack(raw);
   if (!c.ok) { console.error('  ! ' + id + ': ' + c.errors.join('; ')); bad++; continue; }

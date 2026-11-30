@@ -1,11 +1,11 @@
 ---
 title: Wat is nuut in 0.9 (vroeër)
-summary: Koridor- en terreinsjablone, vasvang en Kies-knoppies tydens tekening, GIS-ontleding met 'n eienskapstabel, skadu-, sonopbrengs-, gemak- en windstudies vir 'n terrein, 'n 3D-weergee-aansig, en die Puntwolke- en WaterCraft-byvoegings.
-keywords: wat is nuut 0.9, vroeëre vrystelling, wat is nuut, 0.9, vrystellingsnotas, koridorsjablone, terreinsjablone, sjabloonredigeerder, tipiese snit, verskeie koridors, vasvang, kies, skuif, kopieer, draai, raaklyn, weergee, 3d-weergee, gis-ontleding, buffer, oorlegging, ruimtelike samevoeging, eienskapstabel, styl volgens eienskap, skaduwestudie, sonopbrengs, utci, buitelugse gemak, windstudie, openfoam, puntwolke, las, laz, watercraft, brandvloei, brandkraan, waterouderdom, chloor, vraag, nutswenke, uitleg, veranderinglys, veranderinge, 0.8, 0.8.1, weergawe, nuwe kenmerke, reën, storm, water opdam, oorloop, grondwerk, balans, afgraving en opvulling, vervoer, beste roete, laagste koste, belyning, opvangdam, uitlaat, afsakking, vryboord, vordering, opmeting, hommeltuig, stapel, adres na terrein, erf, grond, vloed, hellingstabiliteit, bishop, versakking, aansluiting, merkings, seine, sigafstand, aanpassing, kleinste kwadrate, poligoon, oop groef, bloktmodel, radioskakel, fresnel, wissel, kruisoorgang, tale, probleme, lewend, dwg
-from: 4664522c
+summary: Koridor- en terreinsjablone, vasvang en Kies-knoppies tydens tekening, GIS-ontleding met 'n eienskapstabel, skadu-, sonopbrengs-, gemak- en windstudies vir 'n terrein, 'n 3D-weergee-aansig, en die Puntwolke- en WaterWorks-byvoegings.
+keywords: wat is nuut 0.9, vroeëre vrystelling, wat is nuut, 0.9, vrystellingsnotas, koridorsjablone, terreinsjablone, sjabloonredigeerder, tipiese snit, verskeie koridors, vasvang, kies, skuif, kopieer, draai, raaklyn, weergee, 3d-weergee, gis-ontleding, buffer, oorlegging, ruimtelike samevoeging, eienskapstabel, styl volgens eienskap, skaduwestudie, sonopbrengs, utci, buitelugse gemak, windstudie, openfoam, puntwolke, las, laz, waterworks, brandvloei, brandkraan, waterouderdom, chloor, vraag, nutswenke, uitleg, veranderinglys, veranderinge, 0.8, 0.8.1, weergawe, nuwe kenmerke, reën, storm, water opdam, oorloop, grondwerk, balans, afgraving en opvulling, vervoer, beste roete, laagste koste, belyning, opvangdam, uitlaat, afsakking, vryboord, vordering, opmeting, hommeltuig, stapel, adres na terrein, erf, grond, vloed, hellingstabiliteit, bishop, versakking, aansluiting, merkings, seine, sigafstand, aanpassing, kleinste kwadrate, poligoon, oop groef, bloktmodel, radioskakel, fresnel, wissel, kruisoorgang, tale, probleme, lewend, dwg
+from: 76946178
 ---
 
-Dit is wat in CivilCraft 0.9 verander het, vergeleke met 0.8.1. CivilCraft 0.9 is deel van CadCraft Studio 0.9 en sy agt programme. Die groot dele is koridor- en terreinsjablone, vasvang terwyl jy teken, GIS-ontleding, studies van 'n terrein se son, sonopbrengs, gemak en wind, en twee byvoegings: Puntwolke en WaterCraft.
+Dit is wat in CivilCraft 0.9 verander het, vergeleke met 0.8.1. CivilCraft 0.9 is deel van CadCraft Studio 0.9 en sy agt programme. Die groot dele is koridor- en terreinsjablone, vasvang terwyl jy teken, GIS-ontleding, studies van 'n terrein se son, sonopbrengs, gemak en wind, en twee byvoegings: Puntwolke en WaterWorks.
 
 ## Nuut
 
@@ -37,9 +37,9 @@ Dit is wat in CivilCraft 0.9 verander het, vergeleke met 0.8.1. CivilCraft 0.9 i
 
 - Skakel {{ui:Puntwolke}} aan in {{ui:Instellings}} › {{ui:Byvoegings}}; 'n Puntwolke-oortjie verskyn in die regterpaneel. Maak 'n LAS- of LAZ-lêer oop, maak dit skoon, sorteer dit in grond, plantegroei en geboue, bou die grond, kontoere en volumes, en voer LAS of LAZ uit. Sien [Puntwolke uit 'n hommeltuig of skandeerder](topic:point-clouds).
 
-### WaterCraft (byvoeging)
+### WaterWorks (byvoeging)
 
-- Skakel {{ui:WaterCraft (waterverspreiding)}} aan in {{ui:Instellings}} › {{ui:Byvoegings}}; 'n WaterCraft-oortjie verskyn. Dit het vraag van kliënte, brandvloei by elke brandkraan, watter hoofpyp-uitval die meeste saak maak, en waterouderdom en chloor, elk as CSV gestoor. Sien [WaterCraft: vraag, brandvloei, uitvalle en waterouderdom](topic:watercraft).
+- Skakel {{ui:WaterWorks}} aan in {{ui:Instellings}} › {{ui:Byvoegings}}; 'n WaterWorks-oortjie verskyn. Dit het vraag van kliënte, brandvloei by elke brandkraan, watter hoofpyp-uitval die meeste saak maak, en waterouderdom en chloor, elk as CSV gestoor. Sien [WaterWorks: vraag, brandvloei, uitvalle en waterouderdom](topic:waterworks).
 
 ### Saam werk
 
@@ -66,7 +66,7 @@ Dit is wat in CivilCraft 0.9 verander het, vergeleke met 0.8.1. CivilCraft 0.9 i
 - Puntwolke is getoets op verdigte lêers, nie 'n werklike hommeltuigopmeting nie. Slegs LAS en LAZ word gelees.
 - GIS-ontleding is getoets op verdigte lae.
 - Skadu, son en gemak is beplanningskattings; wind is nie-bekragtigde sifting. Niks daarvan is 'n ontwerpwaarde nie.
-- WaterCraft is 'n berekeningshulpmiddel wat op verdigte netwerke nagegaan is. 'n Wateringenieur besluit wat die getalle werd is.
+- WaterWorks is 'n berekeningshulpmiddel wat op verdigte netwerke nagegaan is. 'n Wateringenieur besluit wat die getalle werd is.
 - Tale behalwe Engels is masjienkonsepte.
 - Windows-installeerders is nie kode-onderteken nie, en die macOS-skyfbeeld is nie genotariseer nie.
 

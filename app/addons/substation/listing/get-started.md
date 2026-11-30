@@ -1,0 +1,6 @@
+- Switch the add-on on in Settings, Add-ons, then open the Lightning, earthing and busbars tab.
+- Under Lightning protection press Rods at the corners, then Roll the sphere, and read where the sphere can still touch the roof.
+- Under Earthing grid press Check the grid on the first example and read the mesh voltage against the tolerable touch voltage.
+- Under Busbar short-circuit forces pick Rigid or Flexible, load the published example and press Calculate.
+- Open Sources and marks to see where each value was read and what is not checked against the standard.
+- Open 3-D substation layout, Tower statics, Line routing, Layered soil from field readings or Lightning risk management and press the button in each: every fold starts from an example.

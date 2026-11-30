@@ -2,7 +2,7 @@
 title: Novità nella 0.7 (precedente)
 summary: CivilCraft 0.7 aggiunge l'area di lavoro Linee elettriche (linee aeree e cavi interrati con librerie proprie, freccia e tensione, verifiche di distanza di sicurezza e resistenza, tabelle di tesatura, quantità, tavole e GIS), l'area di lavoro Paesaggio (elenco delle piante, schemi di impianto e abachi, sistemazione del terreno, pavimentazioni, muri e gradini, un calcolo di supporto per l'irrigazione, tavole del paesaggio e oggetti a forma libera), volumi di edifici con i limiti urbanistici che digiti e ore di sole, curve di raccordo a clotoide, corridoi costruiti con elementi su ciascun lato, esportazione USD e altri strumenti per gli assistenti IA.
 keywords: novità 0.7, versione precedente, note di rilascio, registro modifiche, modifiche, 0.7, versione, nuove funzionalità, paesaggio, area di lavoro paesaggio, elenco delle piante, piante, impianto, abaco delle piante, aiuola, siepe, sistemazione, piattaforma, berma, cunetta, quota puntuale, analisi della pendenza, ristagno, superfici dure, pavimentazione, percorso, muro, cordolo, rampa, gradini, irrigazione, irrigatore, goccia a goccia, tavole del paesaggio, oggetto a forma libera, volume di edificio, volumetria, superficie lorda di pavimento, zonizzazione, arretramento, inviluppo, piano del cielo, indice di utilizzazione, copertura, ore di sole, ombra, ifc, sviluppa in BimCraft, spirale, clotoide, raccordo, assieme, cordolo, canaletta, marciapiede, usd, assistenti, unità, portoghese
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Ecco cosa è cambiato in CivilCraft 0.7, rispetto alla 0.6. Le parti nuove più importanti sono le aree di lavoro Linee elettriche e Paesaggio e i volumi degli edifici.

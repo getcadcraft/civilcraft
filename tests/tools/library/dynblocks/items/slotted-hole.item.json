@@ -1,0 +1,185 @@
+{
+ "format": "cadcraft-library-item",
+ "format_version": 1,
+ "uuid": "7e57ab85-22c0-57a3-b291-5cca608782ff",
+ "version": 1,
+ "name": "Parametric slotted hole",
+ "kind": "symbol",
+ "category": "machine/mechanisms",
+ "description": "A slot with round ends: the distance between the two centres and the slot width. The round ends stay round as it stretches.",
+ "maker": "",
+ "model": "",
+ "ifc": {
+  "class": "IfcAnnotation",
+  "predefined": "NOTDEFINED"
+ },
+ "plan": {
+  "layers": [
+   {
+    "name": "PB-OUTLINE",
+    "color": 7
+   },
+   {
+    "name": "PB-DETAIL",
+    "color": 8
+   },
+   {
+    "name": "PB-CENTER",
+    "color": 1
+   },
+   {
+    "name": "PB-TEXT",
+    "color": 3
+   }
+  ],
+  "entities": [
+   {
+    "type": "poly",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "pts": [
+     [
+      0,
+      -6
+     ],
+     [
+      40,
+      -6,
+      1
+     ],
+     [
+      40,
+      6
+     ],
+     [
+      0,
+      6,
+      1
+     ]
+    ],
+    "closed": true
+   },
+   {
+    "type": "line",
+    "layer": "PB-CENTER",
+    "color": null,
+    "x1": -10,
+    "y1": 0,
+    "x2": 50,
+    "y2": 0
+   },
+   {
+    "type": "line",
+    "layer": "PB-CENTER",
+    "color": null,
+    "x1": 0,
+    "y1": -10,
+    "x2": 0,
+    "y2": 10
+   },
+   {
+    "type": "line",
+    "layer": "PB-CENTER",
+    "color": null,
+    "x1": 40,
+    "y1": -10,
+    "x2": 40,
+    "y2": 10
+   }
+  ]
+ },
+ "body": null,
+ "params": {
+  "width": 52,
+  "depth": 12,
+  "remarks": "Parametric block: the sizes here are its starting sizes."
+ },
+ "source_attrs": {},
+ "license": {
+  "id": "CC0-1.0"
+ },
+ "dynamic": {
+  "format": "cadcraft-parametric-block",
+  "version": 1,
+  "params": [
+   {
+    "name": "Length",
+    "expr": "40",
+    "kind": "length",
+    "min": 1,
+    "max": 2000,
+    "step": 1,
+    "note": "Between the two centres"
+   },
+   {
+    "name": "Width",
+    "expr": "12",
+    "kind": "length",
+    "min": 2,
+    "max": 200,
+    "step": 1
+   }
+  ],
+  "acts": [
+   {
+    "t": "set",
+    "key": 0,
+    "f": {
+     "x1": "Length",
+     "x2": "Length",
+     "y0": "-Width / 2",
+     "y1": "-Width / 2",
+     "y2": "Width / 2",
+     "y3": "Width / 2"
+    }
+   },
+   {
+    "t": "set",
+    "key": 1,
+    "f": {
+     "x1": "-Width / 2 - 4",
+     "x2": "Length + Width / 2 + 4"
+    }
+   },
+   {
+    "t": "set",
+    "key": 2,
+    "f": {
+     "y1": "-Width / 2 - 4",
+     "y2": "Width / 2 + 4"
+    }
+   },
+   {
+    "t": "set",
+    "key": 3,
+    "f": {
+     "x1": "Length",
+     "x2": "Length",
+     "y1": "-Width / 2 - 4",
+     "y2": "Width / 2 + 4"
+    }
+   }
+  ],
+  "grips": [
+   {
+    "t": "linear",
+    "name": "Length",
+    "param": "Length",
+    "x": "Length + Width / 2",
+    "y": "0",
+    "ax": 1,
+    "ay": 0
+   },
+   {
+    "t": "linear",
+    "name": "Width",
+    "param": "Width",
+    "x": "Length / 2",
+    "y": "Width / 2",
+    "ax": 0,
+    "ay": 1,
+    "m": 2
+   }
+  ]
+ }
+}

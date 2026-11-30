@@ -12,6 +12,8 @@
   "ww.engine": "Iný engine: {name} ({license}) {why}",
   "ww.engine.held": "zatiaľ nie je ponúkaný: jeho licencia čaká na vlastníka a pre neho nie je dodaný žiadny skript.",
   "ww.engine.ok": "môže bežať cez CadCraft Studio, keď je nainštalovaný v tomto počítači.",
+  "ww.settler": "Usadzovacia nádrž: výška kalovej vrstvy {h} m z {H} m (vrstvy na úrovni {th} g/m3 alebo nad ňou), tuhé látky v odtoku {x} g/m3, odkal {u} g/m3.",
+  "ww.settler.key": "Vrstvy zdola nahor, tuhé látky v logaritmickej mierke; vstupná vrstva je farebná, kalová vrstva vyšrafovaná.",
   "calc.pick": "Kalkulátor",
   "calc.input": "Vstup (JSON)",
   "calc.lede": "Vyberte kalkulátor, upravte vzorový vstup a spustite ho. Ide o pomôcku na výpočty, nie o inžinierske schválenie: zadané konštanty sú označené na kontrolu.",

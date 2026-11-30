@@ -2,7 +2,7 @@
 title: Jaunumi 0.7 versijā (iepriekšējā)
 summary: CivilCraft 0.7 pievieno Elektrolīniju darbvietu (gaisvadu līnijas un pazemes kabeļi ar jūsu pašu bibliotēkām, izlieces un spriegums, brīvā attāluma un izturības pārbaudes, vadu izvilkšanas tabulas, daudzumi, lapas un GIS), Ainavu darbvietu (augu saraksts, stādīšanas plāni un specifikācijas, ainavu vertikālo plānošanu, bruģējumu, sienas un kāpnes, laistīšanas aprēķinu palīglīdzekli, ainavu lapas un brīvas formas objektus), ēku masas ar jūsu ierakstītajām zonējuma robežām un saules stundām, klotoīdu spirāles, koridorus, veidotus no daļām katrā pusē, USD eksportu un vairāk rīku MI asistentiem.
 keywords: jaunumi 0.7, iepriekšējā versija, izlaiduma piezīmes, izmaiņu žurnāls, izmaiņas, 0.7, versija, jaunas funkcijas, ainava, ainavu darbvieta, augu saraksts, augi, stādīšana, augu specifikācija, dobe, dzīvžogs, vertikālā plānošana, platforma, uzbērums, grāvis, atzīmes augstums, nogāzes analīze, ūdens uzkrāšanās, bruģējums, taka, siena, apmale, rampa, kāpnes, laistīšana, aplaistītājs, pilienveida, ainavu lapas, brīvas formas objekts, ēkas masa, masas, bruto stāvvietu platība, zonējums, atkāpe, aploksne, debesu plakne, stāvu platības koeficients, apbūve, saules stundas, ēna, ifc, izstrādāt bimcraft, spirāle, klotoīds, pāreja, mezgls, apmale, notekrēsls, gājēju celiņš, usd, asistenti, mērvienības, portugāļu
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Šis ir tas, kas ir mainījies CivilCraft 0.7 versijā, salīdzinot ar 0.6. Lielākās jaunās daļas ir Elektrolīniju un Ainavu darbvietas un ēku masas.

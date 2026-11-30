@@ -12,6 +12,8 @@
   "ww.engine": "Muu moottori: {name} ({license}) {why}",
   "ww.engine.held": "ei ole vielä tarjolla: lisenssi odottaa omistajan päätöstä, eikä sille toimiteta skriptiä.",
   "ww.engine.ok": "voidaan ajaa, kun CadCraft Studio on asennettu tälle tietokoneelle.",
+  "ww.settler": "Laskeutin: lietepeitteen paksuus {h} m / {H} m (kerrokset, joissa kiintoainetta on vähintään {th} g/m3), poistuvan veden kiintoaine {x} g/m3, pohjavirtaus {u} g/m3.",
+  "ww.settler.key": "Kerrokset alhaalta ylöspäin, kiintoaine logaritmisella asteikolla; syöttökerros on värillinen, lietepeite varjostettu.",
   "calc.pick": "Laskuri",
   "calc.input": "Syöte (JSON)",
   "calc.lede": "Valitse laskuri, muokkaa esimerkkisyötettä ja aja se. Laskentaapu, ei suunnitteluhyväksyntä: kirjoitetut vakiot merkitään tarkistettaviksi.",

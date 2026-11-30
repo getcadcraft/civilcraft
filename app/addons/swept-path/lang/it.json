@@ -109,5 +109,18 @@
   "sp.pk.nobays": "Nessuno stallo entra: rendere l'area più grande o gli stalli più piccoli.",
   "sp.pk.fine": "Il veicolo si inserisce nello stallo più difficile senza toccare quelli vicini e restando entro il fine corsa dello sterzo.",
   "sp.pk.trouble": "{n} stalli vicini sono toccati e si raggiungono {p} limiti di sterzo o di articolazione.",
-  "sp.pk.note": "Lo stallo più difficile è l'ultimo dell'ultima fila. Il tracciato è una svolta lisciata dalla corsia; un conducente reale può fare meglio o peggio."
+  "sp.pk.note": "Lo stallo più difficile è l'ultimo dell'ultima fila. Il tracciato è una svolta lisciata dalla corsia; un conducente reale può fare meglio o peggio.",
+  "sp.fig.field": "Figura",
+  "sp.fig.value": "Valore",
+  "sp.fig.source": "Dove è stato letto",
+  "sp.fig.check": "Verificato da una persona",
+  "sp.fig.link": "apri il testo",
+  "sp.fig.read": "letto il {date}",
+  "sp.fig.notchecked": "non verificato",
+  "sp.fig.checked": "verifica effettuata {date}",
+  "sp.fig.tick": "Contrassegna {field} come verificato rispetto alla sua fonte",
+  "sp.fig.some": "{n} di {total} figure verificate. Una figura non è verificata finché una persona non la spunta rispetto al testo che cita.",
+  "sp.fig.all": "Tutte le {total} figure spuntate come verificate rispetto alle fonti.",
+  "sp.fig.dropped": "Figure escluse perché la fonte era incompleta: {list}.",
+  "sp.lib.rep.title": "Rapporto delle traiettorie di manovra"
 }

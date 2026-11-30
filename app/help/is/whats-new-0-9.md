@@ -1,11 +1,11 @@
 ---
 title: Nýtt í 0.9 (eldra)
-summary: Gangasniðmát og landsniðmát, smellifesting og Velja-hnappar við teikningu, GIS-greining með eigindatöflu, skugga-, sólarorku-, þæginda- og vindrannsóknir fyrir svæði, 3D-myndgerðarsýn, og viðbæturnar Punktaský og WaterCraft.
-keywords: nýtt í 0.9, eldri útgáfa, nýtt, 0.9, útgáfuskýringar, gangasniðmát, landsniðmát, ritill sniðmáta, dæmigert snið, nokkrir gangar, smellifesting, smella, velja, færa, afrita, snúa, snertill, myndgerð, 3d myndgerð, gis greining, buffer, yfirlögn, rúmfræðileg tenging, eigindatafla, stíll eftir eigind, skuggarannsókn, sólarorka, utci, útiþægindi, vindrannsókn, openfoam, punktaský, las, laz, watercraft, brunaflæði, brunahani, vatnsaldur, klór, eftirspurn, vísbendingar, skipulag, nýtt, útgáfuskýringar, breytingaskrá, 0.8, 0.8.1, útgáfa, nýir eiginleikar, regn, storm, pollur, yfirfall, jarðvinna, jafnvægi, skurður og fylling, flutningur, besta leið, minnsta kostnaður, veglína, varnartjörn, útrás, lækkun, frír hæð, framvinda, mæling, dróni, haugur, heimilisfang á lóð, lóð, jarðvegur, flóð, stöðugleiki hlíða, bishop, sig, gatnamót, merkingar, skilti, sjónlína, jöfnun, minnstu ferningar, þræðing, opin náma, blokkalíkan, radíótenging, fresnel, brautarskiptir, krossgata, tungumál, vandamál, í beinni, dwg
-from: 4664522c
+summary: Gangasniðmát og landsniðmát, smellifesting og Velja-hnappar við teikningu, GIS-greining með eigindatöflu, skugga-, sólarorku-, þæginda- og vindrannsóknir fyrir svæði, 3D-myndgerðarsýn, og viðbæturnar Punktaský og WaterWorks.
+keywords: nýtt í 0.9, eldri útgáfa, nýtt, 0.9, útgáfuskýringar, gangasniðmát, landsniðmát, ritill sniðmáta, dæmigert snið, nokkrir gangar, smellifesting, smella, velja, færa, afrita, snúa, snertill, myndgerð, 3d myndgerð, gis greining, buffer, yfirlögn, rúmfræðileg tenging, eigindatafla, stíll eftir eigind, skuggarannsókn, sólarorka, utci, útiþægindi, vindrannsókn, openfoam, punktaský, las, laz, waterworks, brunaflæði, brunahani, vatnsaldur, klór, eftirspurn, vísbendingar, skipulag, nýtt, útgáfuskýringar, breytingaskrá, 0.8, 0.8.1, útgáfa, nýir eiginleikar, regn, storm, pollur, yfirfall, jarðvinna, jafnvægi, skurður og fylling, flutningur, besta leið, minnsta kostnaður, veglína, varnartjörn, útrás, lækkun, frír hæð, framvinda, mæling, dróni, haugur, heimilisfang á lóð, lóð, jarðvegur, flóð, stöðugleiki hlíða, bishop, sig, gatnamót, merkingar, skilti, sjónlína, jöfnun, minnstu ferningar, þræðing, opin náma, blokkalíkan, radíótenging, fresnel, brautarskiptir, krossgata, tungumál, vandamál, í beinni, dwg
+from: 76946178
 ---
 
-Þetta er það sem breyttist í CivilCraft 0.9, samanborið við 0.8.1. CivilCraft 0.9 er hluti af CadCraft Studio 0.9 og átta forritum þess. Stærstu hlutarnir eru gangasniðmát og landsniðmát, smellur við teikningu, GIS-greining, rannsóknir á sól, sólarorku, þægindum og vindi á svæði, og tvær viðbætur: Punktaský og WaterCraft.
+Þetta er það sem breyttist í CivilCraft 0.9, samanborið við 0.8.1. CivilCraft 0.9 er hluti af CadCraft Studio 0.9 og átta forritum þess. Stærstu hlutarnir eru gangasniðmát og landsniðmát, smellur við teikningu, GIS-greining, rannsóknir á sól, sólarorku, þægindum og vindi á svæði, og tvær viðbætur: Punktaský og WaterWorks.
 
 ## Nýtt
 
@@ -37,9 +37,9 @@ from: 4664522c
 
 - Kveiktu á {{ui:Punktaský}} í {{ui:Stillingar}} › {{ui:Viðbætur}}; flipi Punktaský birtist í hægra spjaldinu. Opnaðu LAS- eða LAZ-skrá, hreinsaðu hana, raðaðu henni í jörð, gróður og byggingar, byggðu landið, hæðarlínur og rúmmál, og fluttu út LAS eða LAZ. Sjá [Punktaský frá dróna eða skanna](topic:point-clouds).
 
-### WaterCraft (viðbót)
+### WaterWorks (viðbót)
 
-- Kveiktu á {{ui:WaterCraft (vatnsdreifing)}} í {{ui:Stillingar}} › {{ui:Viðbætur}}; flipi WaterCraft birtist. Hann hefur eftirspurn frá viðskiptavinum, brunarennsli við hvern brunahana, hvaða rof á lögn skiptir mestu máli, og vatnsaldur og klór, hvert vistað sem CSV. Sjá [WaterCraft: eftirspurn, brunaflæði, rof og vatnsaldur](topic:watercraft).
+- Kveiktu á {{ui:WaterWorks}} í {{ui:Stillingar}} › {{ui:Viðbætur}}; flipi WaterWorks birtist. Hann hefur eftirspurn frá viðskiptavinum, brunarennsli við hvern brunahana, hvaða rof á lögn skiptir mestu máli, og vatnsaldur og klór, hvert vistað sem CSV. Sjá [WaterWorks: eftirspurn, brunaflæði, rof og vatnsaldur](topic:waterworks).
 
 ### Vinna saman
 
@@ -66,7 +66,7 @@ from: 4664522c
 - Punktaský voru prófuð á tilbúnum skrám, ekki á raunverulegri drónamælingu. Aðeins LAS og LAZ eru lesin.
 - GIS-greining var prófuð á tilbúnum lögum.
 - Skuggi, sól og þægindi eru áætlanir fyrir skipulag; vindur er óstaðfest skimun. Ekkert af þessu er hönnunargildi.
-- WaterCraft er reiknihjálp sem var prófuð á tilbúnum netum. Vatnsverkfræðingur ákveður hvers virði tölurnar eru.
+- WaterWorks er reiknihjálp sem var prófuð á tilbúnum netum. Vatnsverkfræðingur ákveður hvers virði tölurnar eru.
 - Tungumál önnur en enska eru vélþýðingar þar til móðurmálsmaður hefur lesið þau.
 - Uppsetningarforrit fyrir Windows eru ekki undirrituð með kóðaundirritun, og diskmynd fyrir macOS er ekki staðfest (notarized). Windows gæti varað við, og macOS biður um hægrismell og síðan Opna.
 

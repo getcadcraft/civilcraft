@@ -12,10 +12,14 @@
  *              tail, engine pods; `ahead` = metres ahead (+) or behind (-) of the MAIN gear, `side` = metres left (+) of the centreline)
  *     rail     width, bogies (distance between the bogie centres), front, rear (body ends beyond the end bogie centres), cars (1–8),
  *              gap (between the end bogie centres of neighbouring cars), gauge (mm, a note)
+ *   figures (optional, 0.12 DC.127): { <field>: { value, unit, source: { document, section, url, read_on }, checked: false } } — a figure copied
+ *     from a published text, with where it was read. `checked` is always false in a pack: only a person's tick (kept apart from the pack by
+ *     the add-on, `figureStatus`) makes a figure checked, and a vehicle that carries figures is never shown as verified by the file alone.
  *   cleanPack(raw) → { ok, pack, problems[] } — untrusted: a bad vehicle is dropped and said, never half-kept.
  *   toUnits(vehicle, units) → the vehicle with its lengths in 'ft' or 'm'.
  */
 import { fin } from './geom.js';
+import { msg } from './messages.js';
 
 export const FORMAT = 'cadcraft-vehicle-pack';
 export const KINDS = ['road', 'aircraft', 'rail'];
@@ -26,15 +30,45 @@ const FT = 1 / 0.3048;
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
 const num = (v, lo, hi) => (fin(v) && v >= lo && v <= hi ? v : null);
 
+/** Units a pack figure may carry. */
+export const FIGURE_UNITS = ['m', 'mm', 'deg', 'kg', 't', 'count', 'ratio'];
+/**
+ * One cited figure → { field, value, unit, source: { document, section, url, read_on }, checked: false }, or { error }. A figure with no
+ * document, no section, no https link or no valid read-on date (YYYY-MM-DD, not in the future) is refused: a number whose source cannot be
+ * found again is not a figure. `checked` in the file is ignored: it is always false here.
+ */
+export function cleanFigure(field, o, today = new Date().toISOString().slice(0, 10)) {
+  if (!/^[A-Za-z][A-Za-z0-9.]{0,40}$/.test(String(field))) return { error: msg('sp.lib.fig.name') };
+  if (!o || typeof o !== 'object') return { error: msg('sp.lib.fig.not_object') };
+  if (!fin(o.value)) return { error: msg('sp.lib.fig.not_number') };
+  if (!FIGURE_UNITS.includes(o.unit)) return { error: msg('sp.lib.fig.unit', { units: FIGURE_UNITS.join(', ') }) };
+  const s = o.source && typeof o.source === 'object' ? o.source : {};
+  const document = clean(s.document, 200), section = clean(s.section, 120), url = clean(s.url, 300), read_on = clean(s.read_on, 10);
+  if (!document) return { error: msg('sp.lib.fig.no_document') };
+  if (!section) return { error: msg('sp.lib.fig.no_section') };
+  if (!/^https:\/\/[^\s]+$/.test(url)) return { error: msg('sp.lib.fig.url') };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(read_on) || Number.isNaN(Date.parse(read_on)) || read_on > today) return { error: msg('sp.lib.fig.read_on') };
+  return { field: String(field), value: o.value, unit: o.unit, source: { document, section, url, read_on }, checked: false };
+}
+/**
+ * How many of a vehicle's cited figures a person has ticked. `ticks` = { '<packId>/<vehicleKey>/<field>': 'YYYY-MM-DD' } (kept by the add-on).
+ * → { total, checked, unchecked: [field…], all }  (`all` is false for a vehicle with no figures: nothing was checked).
+ */
+export function figureStatus(packId, vehicle, ticks = {}) {
+  const f = vehicle.figures || [];
+  const unchecked = f.filter((x) => !ticks[packId + '/' + vehicle.key + '/' + x.field]).map((x) => x.field);
+  return { total: f.length, checked: f.length - unchecked.length, unchecked, all: f.length > 0 && unchecked.length === 0 };
+}
+
 /** One vehicle → the clean vehicle, or { error }. */
 export function cleanVehicle(o) {
-  if (!o || typeof o !== 'object') return { error: 'not an object' };
+  if (!o || typeof o !== 'object') return { error: msg('sp.lib.veh.not_object') };
   const key = clean(o.key, 40);
-  if (!/^[a-z][a-z0-9-]{1,39}$/.test(key)) return { error: 'key must be lower case letters, digits and dashes' };
+  if (!/^[a-z][a-z0-9-]{1,39}$/.test(key)) return { error: msg('sp.lib.veh.key') };
   const kind = o.kind;
-  if (!KINDS.includes(kind)) return { error: 'kind must be road, aircraft or rail' };
+  if (!KINDS.includes(kind)) return { error: msg('sp.lib.veh.kind') };
   const v = { key, name: clean(o.name, 80) || key, kind, verified: o.verified === true, source: clean(o.source, 200), note: clean(o.note, 300) };
-  const miss = (f) => ({ error: f + ' is missing or out of range' });
+  const miss = (f) => ({ error: msg('sp.lib.veh.range', { field: f }) });
   if (kind === 'road') {
     const f = { width: num(o.width, 0.5, 5), front: num(o.front, 0, 15), wheelbase: num(o.wheelbase, 0.5, 30), rear: num(o.rear, 0, 20), track: num(o.track, 0, 5), maxSteer: num(o.maxSteer, 1, 89) };
     for (const [k, x] of Object.entries(f)) if (x === null) return miss(k);
@@ -64,23 +98,29 @@ export function cleanVehicle(o) {
   const cite = {};
   if (o.cite && typeof o.cite === 'object') for (const k of Object.keys(o.cite).slice(0, 60)) { const c = clean(o.cite[k], 160); if (/^[A-Za-z][A-Za-z0-9.]{0,30}$/.test(k) && c) cite[k] = c; }
   v.cite = cite;
+  // cited figures (DC.127): a bad one is dropped and said on the vehicle, never half-kept; the file's own `verified` cannot lift a vehicle that has them
+  v.figures = []; v.figureProblems = [];
+  // a pack writes them as a map { field: figure }; a cleaned vehicle (saved by the editor, shown in its box) holds the list [{ field, ...figure }]: both read back
+  const entries = Array.isArray(o.figures) ? o.figures.slice(0, 80).map((x) => [x && x.field, x]) : o.figures && typeof o.figures === 'object' ? Object.keys(o.figures).slice(0, 80).map((k) => [k, o.figures[k]]) : [];
+  for (const [k, x] of entries) { const r = cleanFigure(k, x); if (r.error) v.figureProblems.push(k + ': ' + r.error); else v.figures.push(r); }
+  if (v.figures.length) v.verified = false;
   v.uncited = FIGURES[kind].filter((f) => !cite[f]);
   if (kind === 'road') v.trailers.forEach((t, i) => { for (const f of ['hitch', 'wheelbase', 'front', 'rear', 'width', 'track', 'maxArticulation']) if (!cite['trailer' + (i + 1) + '.' + f]) v.uncited.push('trailer' + (i + 1) + '.' + f); });
-  if (v.verified && (v.uncited.length || !v.source)) { v.verified = false; v.note = clean((v.note ? v.note + ' ' : '') + 'Marked checked but ' + (v.source ? 'figures without a source: ' + v.uncited.join(', ') : 'no source named') + ': shown as a placeholder.', 300); }
+  if (v.verified && (v.uncited.length || !v.source)) { v.verified = false; v.note = clean((v.note ? v.note + ' ' : '') + (v.source ? msg('sp.lib.veh.unsourced', { list: v.uncited.join(', ') }) : msg('sp.lib.veh.no_source')), 300); }
   return v;
 }
 
 export function cleanPack(raw) {
   const problems = [];
-  if (!raw || typeof raw !== 'object' || raw.format !== FORMAT || raw.version !== 1) return { ok: false, pack: null, problems: ['not a vehicle pack (format ' + FORMAT + ' version 1)'] };
+  if (!raw || typeof raw !== 'object' || raw.format !== FORMAT || raw.version !== 1) return { ok: false, pack: null, problems: [msg('sp.lib.pack.format', { format: FORMAT })] };
   const id = clean(raw.id, 64);
-  if (!/^[a-z][a-z0-9.-]{1,63}$/.test(id)) return { ok: false, pack: null, problems: ['pack id must be lower case letters, digits, dots and dashes'] };
+  if (!/^[a-z][a-z0-9.-]{1,63}$/.test(id)) return { ok: false, pack: null, problems: [msg('sp.lib.pack.id')] };
   const pack = { id, name: clean(raw.name, 80) || id, source: { title: clean(raw.source?.title, 200), note: clean(raw.source?.note, 400) }, vehicles: [] };
   const seen = new Set();
   (Array.isArray(raw.vehicles) ? raw.vehicles : []).slice(0, 200).forEach((o, i) => {
     const v = cleanVehicle(o);
     if (v.error) problems.push('vehicle ' + (i + 1) + (o?.key ? ' (' + clean(o.key, 40) + ')' : '') + ': ' + v.error);
-    else if (seen.has(v.key)) problems.push('vehicle ' + v.key + ': duplicate key');
+    else if (seen.has(v.key)) problems.push(msg('sp.lib.pack.dup', { key: v.key }));
     else { seen.add(v.key); pack.vehicles.push(v); }
   });
   return { ok: pack.vehicles.length > 0, pack, problems };

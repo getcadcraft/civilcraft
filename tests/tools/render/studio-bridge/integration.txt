@@ -1,0 +1,38 @@
+RE.3 hand-over for platforms-08 (from `engines`, 2026-10-27). NOT compiled with the shell here (rule 25: no cargo on the VPS);
+engines.rs's std-only core compiles and passes alone: `rustc --edition 2021 --test --cfg standalone engines.rs && ./engines`
+(18 tests: version parsing, each system's program places, the picked-file allow-list, typed settings → arguments, the whole
+command line, shipped-script-only, package names / CRC / limits, result file rules, progress lines, and — on Linux/macOS — a real
+child process: progress, exit codes, cancel kills the whole tree, a hung job is stopped, a program that cannot start).
+
+1. Copy tools/render/studio-bridge/engines.rs to desktop-shell/src-tauri/src/engines.rs (the file is the whole module: the core
+   plus `mod commands` behind `cfg(not(standalone))`; `pub use commands::*` re-exports the commands).
+2. lib.rs: `mod engines;`, `.manage(engines::Jobs::default())` next to the other managed state, and in generate_handler!
+   (desktop only, like render_nodes::*):
+       engines::cc_engine_list, engines::cc_engine_find, engines::cc_engine_pick, engines::cc_engine_forget,
+       engines::cc_engine_start, engines::cc_engine_status, engines::cc_engine_result, engines::cc_engine_cancel,
+   Tablets: leave them out of the handler list (the page never gets the bridge object there).
+3. Resources: ship getcadcraft.com/tools/render/engines/blender/cc_blender_render.py (RE.4) as
+   `<resources>/engines/blender/cc_blender_render.py` (tauri.conf resources). Until then `cc_engine_start` answers `no_script`.
+4. bridge/bridge.js: see bridge-lines.txt. 5. Capabilities: the dialog command needs nothing new (the same file dialog as files.rs).
+6. Test on workstation11a: `cargo test engines::` (the Unix process tests also run on macOS; on Windows the process tests are
+   skipped — the same logic is covered by the page-side stand-in bridge test and the owner's hand check with Blender installed).
+When landed: post "engines.rs landed" to docs/0.8-sessions/closing.md § Landed and tell `engines` here.
+
+RE.6 additions (same file): `cc_engine_open_list` and `cc_engine_open` — add both names to generate_handler! (computers only); ship
+`cc_blender_open.py` next to `cc_blender_render.py` in `<resources>/engines/blender/` (it imports the render script, so ship both).
+"Open in …" writes the package to `<Documents>/CadCraft hand-off/<name>/` (a new folder every time, nothing overwritten) and starts the
+program on one file of it without waiting. Bridge lines: bridge-lines.txt § Open in.
+
+RE.5 additions (same file): `cc_engine_project`, `cc_engine_project_pick`, `cc_engine_send` — add to generate_handler! (computers only).
+Bridge lines (inside `engines`): project: () => call('cc_engine_project'), pickProject: () => call('cc_engine_project_pick'),
+send: (bytes, { name = 'scene' } = {}) => call('cc_engine_send', wire(bytesOf(bytes)), { headers: { 'x-cc-open': encodeURIComponent(JSON.stringify({ name })) } }).
+Unreal link layout and why: docs/spikes/RE.5.md. 21 standalone tests.
+
+RE.7 additions (same file): `cc_engine_addon_find`, `cc_engine_addon_pick`, `cc_engine_addon_start` — add to generate_handler! (computers
+only; they use the same `cc_engine_status / result / cancel` as the Blender engine). The consent for "an add-on runs a program" is Studio's
+own native dialog inside `cc_engine_addon_start` (the page, and therefore the add-on, cannot answer it) and is remembered in engines.conf as
+`allow:<add-on id>:<program>`. Bridge lines (inside `engines`), each takes the declaration as `{addon, name, programs[], script, args[]}`:
+  addonFind: (decl) => call('cc_engine_addon_find', {}, { headers: { 'x-cc-engine': encodeURIComponent(JSON.stringify(decl)) } }),
+  addonPick: (decl) => call('cc_engine_addon_pick', {}, { headers: { 'x-cc-engine': encodeURIComponent(JSON.stringify(decl)) } }),
+  addonStart: (decl, bytes, settings = {}) => call('cc_engine_addon_start', wire(bytesOf(bytes)), { headers: { 'x-cc-engine': encodeURIComponent(JSON.stringify({ ...decl, settings })) } }),
+23 standalone tests in all. Spec: docs/ADDONS-SPEC.md § 16.

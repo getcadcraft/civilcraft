@@ -12,6 +12,8 @@
   "ww.engine": "Autre moteur : {name} ({license}) {why}",
   "ww.engine.held": "n'est pas encore proposé : sa licence est en attente de l'accord du titulaire, et aucun script n'est livré pour lui.",
   "ww.engine.ok": "peut s'exécuter via CadCraft Studio lorsqu'il est installé sur cet ordinateur.",
+  "ww.settler": "Décanteur : lit de boues de {h} m sur {H} m (couches à {th} g/m3 ou plus), matières en suspension de l'effluent {x} g/m3, sous-verse {u} g/m3.",
+  "ww.settler.key": "Couches de bas en haut, matières en échelle logarithmique ; la couche d'alimentation est en couleur, le lit de boues est hachuré.",
   "calc.pick": "Calculateur",
   "calc.input": "Données d'entrée (JSON)",
   "calc.lede": "Choisissez un calculateur, modifiez l'exemple de données et exécutez-le. Une aide au calcul, pas une validation d'ingénierie : les constantes saisies sont signalées pour revue.",

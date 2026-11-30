@@ -37,13 +37,14 @@ import { lerp3 } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/
 
 const STORE = 'civilcraft.view3d';
 const SHOW_LABELS = [   // [what, language key]: looked up when the bar is built
-  ['eg', 'surface.eg'], ['fg', 'surface.fg'], ['triangles', 'v3d.show.triangles'], ['contours', 'v3d.show.contours'], ['boundary', 'scene.layer.bndy'],
+  ['eg', 'surface.eg'], ['fg', 'surface.fg'], ['terrains', 'tn.v3d.show'], ['triangles', 'v3d.show.triangles'], ['contours', 'v3d.show.contours'], ['boundary', 'scene.layer.bndy'],
   ['breaklines', 'scene.layer.brkl'], ['alignments', 'v3d.show.alignments'], ['corridors', 's3.corridors'], ['pads', 'v3d.show.pads'],
   ['pipes', 'v3d.show.pipes'], ['points', 'scene.layer.node'], ['gis', 'v3d.show.gis'],   // gis: 0.4 V4
   ['labels', 'v3d.show.labels'],   // 0.5 WL.22
   ['masses', 'ms.show'],   // 0.7 LC.1
   ['roads', 'v3d.show.roads'], ['plants', 'v3d.show.plants'], ['hardscape', 'v3d.show.hardscape'],   // 0.7.1 71.19
   ['walls', 'v3d.show.walls'],   // 0.7.1 71.22
+  ['templates', 'tpl.tb.tt'],   // 0.12 #2116: terrain templates
   ['track', 'v3d.show.track'],   // 0.7.1 71.26
   ['solar', 'solar.show3d'],   // 0.8 EG.15
   ['pit', 'geo.pit.show3d'],   // 0.8 EG.27

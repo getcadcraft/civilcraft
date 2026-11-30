@@ -2,7 +2,7 @@
 title: Perkara baharu dalam 0.7 (terdahulu)
 summary: CivilCraft 0.7 menambah ruang kerja Talian kuasa (talian atas dan kabel bawah tanah dengan pustaka anda sendiri, lendutan dan tegangan, semakan jarak bebas dan kekuatan, jadual penarikan, kuantiti, helaian dan GIS), ruang kerja Landskap (senarai tumbuhan, pelan penanaman dan jadual, pembentukan landskap, turapan, dinding dan tangga, alat bantu pengairan, helaian landskap dan objek bentuk bebas), jisim bangunan dengan had zonasi yang anda taip dan jam matahari, lengkung peralihan klotoid, koridor yang dibina daripada bahagian di setiap sisi, eksport USD dan lebih banyak alat untuk pembantu AI.
 keywords: perkara baharu 0.7, keluaran terdahulu, nota keluaran, log perubahan, perubahan, 0.7, versi, ciri baharu, landskap, ruang kerja landskap, senarai tumbuhan, tumbuhan, penanaman, jadual tumbuhan, katil, pagar hidup, pembentukan, platform, berm, swale, aras titik, analisis cerun, pengumpulan air, landskap keras, turapan, laluan, dinding, kerb, ramp, tangga, pengairan, pemercik, titisan, helaian landskap, objek bentuk bebas, jisim bangunan, jisim, luas lantai kasar, zonasi, sisihan, sampul, satah langit, nisbah luas lantai, liputan, jam matahari, bayang, ifc, bangunkan dalam bimcraft, spiral, klotoid, peralihan, himpunan, kerb, parit, kaki lima, usd, pembantu, unit, portugis
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Ini ialah perubahan dalam CivilCraft 0.7, berbanding 0.6. Bahagian baharu yang paling besar ialah ruang kerja Talian kuasa dan Landskap serta jisim bangunan.

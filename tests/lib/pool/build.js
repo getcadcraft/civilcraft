@@ -15,6 +15,7 @@
  * Every host draws the same list: BimCraft as elements in the model, the IFC writer (ifcout.js) as a file, the drawings (drawings.js) as plan and section.
  */
 
+import { msg } from './msg.js';
 import { pipeFor } from './hydraulics.js';
 import { outlineOf, isRect, offset, bandQuads, edges, area, area2, centroidX, perimeter, along, inside, nearest, sOf, pathAlong, longestAtX, longestAtY, sharpCorners } from './plan.js';
 
@@ -264,7 +265,7 @@ function barrier(d, poly, pav1, add, M, rect) {
   add('barrier', 'surround', 'IFCRAILING', 'Barrier', 'steel', COLORS.barrier, pieces, { predefined: 'GUARDRAIL', props: { HeightMm: d.barrierHeight, GateWidthMm: gate ? gate.width : 0 } });
   M.barrierLength = (rect ? 2 * (d.length + d.width) + 8 * (pav1 - 25) : perimeter(mid)) - (gate ? gate.gone || gate.width : 0);
   if (gate) {
-    add('gate', 'surround', 'IFCDOOR', 'Barrier gate', 'steel', COLORS.gate, [vz(gate.plan, 50, Math.max(100, d.barrierHeight - 25))],
+    add('gate', 'surround', 'IFCDOOR', msg('pool.el.barrier-gate'), 'steel', COLORS.gate, [vz(gate.plan, 50, Math.max(100, d.barrierHeight - 25))],
       { predefined: 'GATE', params: { width: gate.width, height: d.barrierHeight }, props: { WidthMm: gate.width, HeightMm: d.barrierHeight, Side: gate.side } });
   } else if (gw > 0) M.gateNoFit = true;
   return gate;
@@ -287,10 +288,10 @@ function machineRoom(d, circ, L, B, edge, add, M, gutter) {
   const rl = Math.max(2500, items.reduce((s, i) => s + i.wv + c, c)), rw = Math.max(2000, Math.max(...items.map((i) => i.wu)) + c + 900);
   const pt = d.pavingThickness, roofT = 200, floorT = 200, ceil = -pt - roofT, zr = ceil - d.roomHeight;
   const inner = rect(trw, -rl / 2, trw + rw, rl / 2), outerR = rect(0, -rl / 2 - trw, rw + 2 * trw, rl / 2 + trw);
-  add('room-floor', 'room', 'IFCSLAB', 'Machine room floor', 'concrete', COLORS.room, [box(outerR[0], outerR[1], zr - floorT, outerR[2], outerR[3], zr)], { predefined: 'BASESLAB', props: { ThicknessMm: floorT } });
-  add('room-walls', 'room', 'IFCWALL', 'Machine room walls', 'concrete', COLORS.room, ring(inner[0], inner[1], inner[2], inner[3], 0, trw, zr, ceil).pieces, { predefined: 'SOLIDWALL', props: { ThicknessMm: trw } });
-  add('room-roof', 'room', 'IFCSLAB', 'Machine room roof', 'concrete', COLORS.room, [box(outerR[0], outerR[1], ceil, outerR[2], outerR[3], ceil + roofT)], { predefined: 'ROOF', alpha: 0.35, props: { ThicknessMm: roofT } });
-  add('room-space', 'room', 'IFCSPACE', 'Machine room', 'air', '#ffffff', [box(inner[0], inner[1], zr, inner[2], inner[3], ceil)], { predefined: 'INTERNAL', alpha: 0.05, props: { ClearHeightMm: d.roomHeight, LengthMm: rl, WidthMm: rw } });
+  add('room-floor', 'room', 'IFCSLAB', msg('pool.el.machine-room-floor'), 'concrete', COLORS.room, [box(outerR[0], outerR[1], zr - floorT, outerR[2], outerR[3], zr)], { predefined: 'BASESLAB', props: { ThicknessMm: floorT } });
+  add('room-walls', 'room', 'IFCWALL', msg('pool.el.machine-room-walls'), 'concrete', COLORS.room, ring(inner[0], inner[1], inner[2], inner[3], 0, trw, zr, ceil).pieces, { predefined: 'SOLIDWALL', props: { ThicknessMm: trw } });
+  add('room-roof', 'room', 'IFCSLAB', msg('pool.el.machine-room-roof'), 'concrete', COLORS.room, [box(outerR[0], outerR[1], ceil, outerR[2], outerR[3], ceil + roofT)], { predefined: 'ROOF', alpha: 0.35, props: { ThicknessMm: roofT } });
+  add('room-space', 'room', 'IFCSPACE', msg('pool.el.machine-room'), 'air', '#ffffff', [box(inner[0], inner[1], zr, inner[2], inner[3], ceil)], { predefined: 'INTERNAL', alpha: 0.05, props: { ClearHeightMm: d.roomHeight, LengthMm: rl, WidthMm: rw } });
   M.formwork += 2 * (2 * (rl + rw) + 4 * trw) * d.roomHeight + (rl + 2 * trw) * (rw + 2 * trw);
   let v = -rl / 2 + c;
   const placed = [];
@@ -299,12 +300,12 @@ function machineRoom(d, circ, L, B, edge, add, M, gutter) {
     const r = rect(u0, v, u0 + it.wu, v + it.wv), zb = zr + (it.lift || 0);
     const cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2;
     placed.push({ ...it, rect: r, at: [cx, cy, zb], u0, v0: v, vc: v + it.wv / 2 });
-    if (it.kind === 'filter') add('filter-' + it.n, 'equipment', 'IFCFILTER', 'Filter ' + it.n, 'equipment', COLORS.filter, [cyl([cx, cy, zb], [cx, cy, zb + it.h], fD / 2, 16)],
+    if (it.kind === 'filter') add('filter-' + it.n, 'equipment', 'IFCFILTER', msg('pool.el.filter', { n: it.n }), 'equipment', COLORS.filter, [cyl([cx, cy, zb], [cx, cy, zb + it.h], fD / 2, 16)],
       { predefined: 'WATERFILTER', props: { DiameterMm: fD, FilterAreaM2: circ.filter.area / circ.filter.count, FlowM3h: circ.pump.flowEach, RateMh: circ.filter.rate } });
-    else if (it.kind === 'pump') add('pump-' + it.n, 'equipment', 'IFCPUMP', 'Pump ' + it.n, 'equipment', COLORS.pump, [box(r[0], r[1], zb, r[2], r[3], zb + it.h)],
+    else if (it.kind === 'pump') add('pump-' + it.n, 'equipment', 'IFCPUMP', msg('pool.el.pump', { n: it.n }), 'equipment', COLORS.pump, [box(r[0], r[1], zb, r[2], r[3], zb + it.h)],
       { predefined: 'ENDSUCTION', props: { FlowM3h: circ.pump.flowEach, HeadM: circ.pump.head, ShaftKw: circ.pump.shaftKw, MotorKw: circ.pump.motorKw } });
-    else if (it.kind === 'tank') add('balance-tank', 'equipment', 'IFCTANK', 'Balance tank', 'equipment', COLORS.tank, [box(r[0], r[1], zb, r[2], r[3], zb + it.h)], { predefined: 'STORAGE', props: { VolumeM3: tankM3 } });
-    else add('panel', 'equipment', 'IFCELECTRICDISTRIBUTIONBOARD', 'Control panel', 'equipment', COLORS.panel, [box(r[0], r[1], zb, r[2], r[3], zb + it.h)], { predefined: 'DISTRIBUTIONBOARD' });
+    else if (it.kind === 'tank') add('balance-tank', 'equipment', 'IFCTANK', msg('pool.el.balance-tank'), 'equipment', COLORS.tank, [box(r[0], r[1], zb, r[2], r[3], zb + it.h)], { predefined: 'STORAGE', props: { VolumeM3: tankM3 } });
+    else add('panel', 'equipment', 'IFCELECTRICDISTRIBUTIONBOARD', msg('pool.el.control-panel'), 'equipment', COLORS.panel, [box(r[0], r[1], zb, r[2], r[3], zb + it.h)], { predefined: 'DISTRIBUTIONBOARD' });
     v += it.wv + c;
   }
   const room = { side, inner, outer: outerR, floorZ: zr, ceilZ: ceil, length: rl, width: rw, items: placed, wall: trw, clear: c, T };
@@ -312,7 +313,7 @@ function machineRoom(d, circ, L, B, edge, add, M, gutter) {
 }
 
 /** Pipe names by system. */
-const NAMES = { surface: 'Skimmer suction pipe', overflow: 'Overflow pipe', drain: 'Drain suction pipe', ret: 'Return pipe', jet: 'Jet supply pipe' };
+const pipeNames = () => ({ surface: msg('pool.el.pipe-skimmer'), overflow: msg('pool.el.pipe-overflow'), drain: msg('pool.el.pipe-drain'), ret: msg('pool.el.pipe-return'), jet: msg('pool.el.pipe-jet') });
 
 /**
  * Build everything. d = a resolved design (model.js resolve), circ = hydraulics.js circulation(d), steps = stepsOf(d), benches = benchesOf(d).list.
@@ -337,22 +338,22 @@ export function build(d, circ, steps = stepsOf(d), benches = benchesOf(d).list) 
   if (rectShape) {
     // ---- concrete shell (the exact rectangle of POOL.1)
     const slabTop = [[x0, zs(0)], [0, zs(0)], [L, zs(L)], [x1, zs(L)]];
-    add('shell-floor', 'shell', 'IFCSLAB', 'Pool floor slab', 'concrete', COLORS.concrete,
+    add('shell-floor', 'shell', 'IFCSLAB', msg('pool.el.floor-slab'), 'concrete', COLORS.concrete,
       [vy([...slabTop, ...slabTop.map(([x, z]) => [x, z - tfl]).reverse()], y0, y1)], { predefined: 'BASESLAB', props: { ThicknessMm: tfl } });
     const wallLong = [...slabTop, [x1, zt], [x0, zt]];
-    add('shell-wall-y0', 'shell', 'IFCWALL', 'Pool wall, side 1', 'concrete', COLORS.concrete, [vy(wallLong, y0, -tf)], { predefined: 'SOLIDWALL', props: { ThicknessMm: tw } });
-    add('shell-wall-y1', 'shell', 'IFCWALL', 'Pool wall, side 2', 'concrete', COLORS.concrete, [vy(wallLong, B + tf, y1)], { predefined: 'SOLIDWALL', props: { ThicknessMm: tw } });
+    add('shell-wall-y0', 'shell', 'IFCWALL', msg('pool.el.wall-side-1'), 'concrete', COLORS.concrete, [vy(wallLong, y0, -tf)], { predefined: 'SOLIDWALL', props: { ThicknessMm: tw } });
+    add('shell-wall-y1', 'shell', 'IFCWALL', msg('pool.el.wall-side-2'), 'concrete', COLORS.concrete, [vy(wallLong, B + tf, y1)], { predefined: 'SOLIDWALL', props: { ThicknessMm: tw } });
     const endRect = (zb) => [[-tf, zb], [B + tf, zb], [B + tf, zt], [-tf, zt]];
-    add('shell-wall-x0', 'shell', 'IFCWALL', 'Pool wall, shallow end', 'concrete', COLORS.concrete, [vx(endRect(zs(0)), x0, -tf)], { predefined: 'SOLIDWALL', props: { ThicknessMm: tw } });
-    add('shell-wall-x1', 'shell', 'IFCWALL', 'Pool wall, deep end', 'concrete', COLORS.concrete, [vx(endRect(zs(L)), L + tf, x1)], { predefined: 'SOLIDWALL', props: { ThicknessMm: tw } });
+    add('shell-wall-x0', 'shell', 'IFCWALL', msg('pool.el.wall-shallow'), 'concrete', COLORS.concrete, [vx(endRect(zs(0)), x0, -tf)], { predefined: 'SOLIDWALL', props: { ThicknessMm: tw } });
+    add('shell-wall-x1', 'shell', 'IFCWALL', msg('pool.el.wall-deep'), 'concrete', COLORS.concrete, [vx(endRect(zs(L)), L + tf, x1)], { predefined: 'SOLIDWALL', props: { ThicknessMm: tw } });
     const hAvg = (zt - zs(0) + zt - zs(L)) / 2;
     M.formwork = 2 * 2 * (L + 2 * e0) * hAvg + 2 * (B + 2 * tf) * ((zt - zs(0)) + (zt - zs(L)));
     M.tileFloor = B * Math.hypot(L, d.depthDeep - d.depthShallow);
     M.tileWalls = 2 * L * ((zt - zf(0) + zt - zf(L)) / 2) + B * (zt - zf(0)) + B * (zt - zf(L));
     if (tf > 0) {
-      add('finish-floor', 'finish', 'IFCCOVERING', 'Floor tiles', 'tile', COLORS.tile, [vy([[0, zs(0)], [L, zs(L)], [L, zf(L)], [0, zf(0)]], 0, B)], { predefined: 'FLOORING', qty: { area: M.tileFloor } });
+      add('finish-floor', 'finish', 'IFCCOVERING', msg('pool.el.floor-tiles'), 'tile', COLORS.tile, [vy([[0, zs(0)], [L, zs(L)], [L, zf(L)], [0, zf(0)]], 0, B)], { predefined: 'FLOORING', qty: { area: M.tileFloor } });
       const wl = [[0, zf(0)], [L, zf(L)], [L, zt], [0, zt]];
-      add('finish-walls', 'finish', 'IFCCOVERING', 'Wall tiles', 'tile', COLORS.tile,
+      add('finish-walls', 'finish', 'IFCCOVERING', msg('pool.el.wall-tiles'), 'tile', COLORS.tile,
         [vy(wl, -tf, 0), vy(wl, B, B + tf), vx([[0, zf(0)], [B, zf(0)], [B, zt], [0, zt]], -tf, 0), vx([[0, zf(L)], [B, zf(L)], [B, zt], [0, zt]], L, L + tf)],
         { predefined: 'CLADDING', qty: { area: M.tileWalls } });
     }
@@ -361,14 +362,14 @@ export function build(d, circ, steps = stepsOf(d), benches = benchesOf(d).list) 
     if (gutter) {
       const gw = d.gutterWidth, gd = d.gutterDepth, tg = d.gutterWall;
       const base = ring(0, 0, L, B, e0, e0 + gw + tg, zt - gd - tg, zt - gd), side = ring(0, 0, L, B, e0 + gw, e0 + gw + tg, zt - gd, zt);
-      add('gutter', 'shell', 'IFCWALL', 'Overflow channel', 'concrete', COLORS.concrete, [...base.pieces, ...side.pieces], { predefined: 'SOLIDWALL', objectType: 'OVERFLOWCHANNEL', props: { WidthMm: gw, DepthMm: gd } });
+      add('gutter', 'shell', 'IFCWALL', msg('pool.el.overflow-channel'), 'concrete', COLORS.concrete, [...base.pieces, ...side.pieces], { predefined: 'SOLIDWALL', objectType: 'OVERFLOWCHANNEL', props: { WidthMm: gw, DepthMm: gd } });
       M.formwork += 2 * (2 * (L + B) + 8 * (e0 + gw)) * (gd + tg);
-      add('grating', 'surround', 'IFCCOVERING', 'Overflow grating', 'plastic', COLORS.grating, ring(0, 0, L, B, e0, e0 + gw, zt, 0).pieces, { predefined: 'FLOORING', objectType: 'GRATING' });
+      add('grating', 'surround', 'IFCCOVERING', msg('pool.el.overflow-grating'), 'plastic', COLORS.grating, ring(0, 0, L, B, e0, e0 + gw, zt, 0).pieces, { predefined: 'FLOORING', objectType: 'GRATING' });
       M.gratingLength = 2 * (L + B) + 8 * (e0 + gw / 2);
       edge = e0 + gw + tg;
     }
     const coping = ring(0, 0, L, B, 0, cw, zt, 0);
-    add('coping', 'surround', 'IFCCOVERING', gutter ? 'Overflow edge' : 'Coping', 'stone', COLORS.coping, coping.pieces, { predefined: 'FLOORING', objectType: 'COPING', qty: { area: coping.area } });
+    add('coping', 'surround', 'IFCCOVERING', gutter ? msg('pool.el.overflow-edge') : msg('pool.el.coping'), 'stone', COLORS.coping, coping.pieces, { predefined: 'FLOORING', objectType: 'COPING', qty: { area: coping.area } });
     M.copingLength = 2 * (L + B); M.copingArea = coping.area;
     const pav0 = gutter ? edge : cw;
     const paving = ring(0, 0, L, B, pav0, pav0 + d.pavingWidth, -pt, 0);
@@ -379,8 +380,8 @@ export function build(d, circ, steps = stepsOf(d), benches = benchesOf(d).list) 
     const Pt = offset(poly, tf), Pe = offset(poly, e0);
     if (!Pt || !Pe) throw Object.assign(new Error('shape.offset'), { code: 'shape.offset' });
     const zsP = [fa - tf, fs];
-    add('shell-floor', 'shell', 'IFCSLAB', 'Pool floor slab', 'concrete', COLORS.concrete, [slab(Pe, [zsP[0] - tfl, fs], zsP)], { predefined: 'BASESLAB', props: { ThicknessMm: tfl } });
-    add('shell-walls', 'shell', 'IFCWALL', 'Pool walls', 'concrete', COLORS.concrete, bandQuads(Pt, Pe).map((q) => slab(q, zsP, [zt, 0])), { predefined: 'SOLIDWALL', props: { ThicknessMm: tw, Sides: poly.length } });
+    add('shell-floor', 'shell', 'IFCSLAB', msg('pool.el.floor-slab'), 'concrete', COLORS.concrete, [slab(Pe, [zsP[0] - tfl, fs], zsP)], { predefined: 'BASESLAB', props: { ThicknessMm: tfl } });
+    add('shell-walls', 'shell', 'IFCWALL', msg('pool.el.walls'), 'concrete', COLORS.concrete, bandQuads(Pt, Pe).map((q) => slab(q, zsP, [zt, 0])), { predefined: 'SOLIDWALL', props: { ThicknessMm: tw, Sides: poly.length } });
     const hAt = (x) => zt - (zsP[0] + fs * x);
     const faceSum = (p) => edges(p).reduce((s, e) => s + e.len * hAt((e.a[0] + e.b[0]) / 2), 0);
     M.formwork = faceSum(Pt) + faceSum(Pe);
@@ -388,21 +389,21 @@ export function build(d, circ, steps = stepsOf(d), benches = benchesOf(d).list) 
     M.tileFloor = A * Math.hypot(1, fs);
     M.tileWalls = edges(poly).reduce((s, e) => s + e.len * (zt - (fa + fs * (e.a[0] + e.b[0]) / 2)), 0);
     if (tf > 0) {
-      add('finish-floor', 'finish', 'IFCCOVERING', 'Floor tiles', 'tile', COLORS.tile, [slab(poly, zsP, [fa, fs])], { predefined: 'FLOORING', qty: { area: M.tileFloor } });
-      add('finish-walls', 'finish', 'IFCCOVERING', 'Wall tiles', 'tile', COLORS.tile, bandQuads(poly, Pt).map((q) => slab(q, [fa, fs], [zt, 0])), { predefined: 'CLADDING', qty: { area: M.tileWalls } });
+      add('finish-floor', 'finish', 'IFCCOVERING', msg('pool.el.floor-tiles'), 'tile', COLORS.tile, [slab(poly, zsP, [fa, fs])], { predefined: 'FLOORING', qty: { area: M.tileFloor } });
+      add('finish-walls', 'finish', 'IFCCOVERING', msg('pool.el.wall-tiles'), 'tile', COLORS.tile, bandQuads(poly, Pt).map((q) => slab(q, [fa, fs], [zt, 0])), { predefined: 'CLADDING', qty: { area: M.tileWalls } });
     }
     add('water', 'water', 'IFCBUILDINGELEMENTPROXY', 'Water', 'water', COLORS.water, [slab(poly, [fa, fs], [-d.freeboard, 0])], { objectType: 'WATER', alpha: 0.5, props: { VolumeM3: circ.volume, SurfaceM2: circ.surface } });
     if (gutter) {
       const gw = d.gutterWidth, gd = d.gutterDepth, tg = d.gutterWall;
       const base = band(poly, e0, e0 + gw + tg, zt - gd - tg, zt - gd), side = band(poly, e0 + gw, e0 + gw + tg, zt - gd, zt), grate = band(poly, e0, e0 + gw, zt, 0);
-      add('gutter', 'shell', 'IFCWALL', 'Overflow channel', 'concrete', COLORS.concrete, [...base.pieces, ...side.pieces], { predefined: 'SOLIDWALL', objectType: 'OVERFLOWCHANNEL', props: { WidthMm: gw, DepthMm: gd } });
+      add('gutter', 'shell', 'IFCWALL', msg('pool.el.overflow-channel'), 'concrete', COLORS.concrete, [...base.pieces, ...side.pieces], { predefined: 'SOLIDWALL', objectType: 'OVERFLOWCHANNEL', props: { WidthMm: gw, DepthMm: gd } });
       M.formwork += (perimeter(offset(poly, e0 + gw) || poly) + perimeter(offset(poly, e0 + gw + tg) || poly)) * (gd + tg);
-      add('grating', 'surround', 'IFCCOVERING', 'Overflow grating', 'plastic', COLORS.grating, grate.pieces, { predefined: 'FLOORING', objectType: 'GRATING' });
+      add('grating', 'surround', 'IFCCOVERING', msg('pool.el.overflow-grating'), 'plastic', COLORS.grating, grate.pieces, { predefined: 'FLOORING', objectType: 'GRATING' });
       M.gratingLength = perimeter(offset(poly, e0 + gw / 2) || poly);
       edge = e0 + gw + tg;
     }
     const coping = band(poly, 0, cw, zt, 0);
-    add('coping', 'surround', 'IFCCOVERING', gutter ? 'Overflow edge' : 'Coping', 'stone', COLORS.coping, coping.pieces, { predefined: 'FLOORING', objectType: 'COPING', qty: { area: coping.area } });
+    add('coping', 'surround', 'IFCCOVERING', gutter ? msg('pool.el.overflow-edge') : msg('pool.el.coping'), 'stone', COLORS.coping, coping.pieces, { predefined: 'FLOORING', objectType: 'COPING', qty: { area: coping.area } });
     M.copingLength = perimeter(poly); M.copingArea = coping.area;
     const pav0 = gutter ? edge : cw;
     const paving = band(poly, pav0, pav0 + d.pavingWidth, -pt, 0);
@@ -415,10 +416,10 @@ export function build(d, circ, steps = stepsOf(d), benches = benchesOf(d).list) 
   M.tileSteps = steps && !steps.nofit ? steps.tile * 1e6 : 0;
   if (steps && !steps.nofit) {
     const props = { Risers: steps.risers, Treads: steps.treads, RiserMm: steps.riser, TreadMm: steps.tread, BottomRiserMm: steps.lastRiser, WidthMm: steps.width, Side: steps.edge };
-    if (steps.plain) add('steps', 'shell', 'IFCSTAIRFLIGHT', 'Entry steps', 'concrete', COLORS.tile, [vy(steps.profile, 0, steps.width)], { predefined: 'STRAIGHT', props });
+    if (steps.plain) add('steps', 'shell', 'IFCSTAIRFLIGHT', msg('pool.el.entry-steps'), 'concrete', COLORS.tile, [vy(steps.profile, 0, steps.width)], { predefined: 'STRAIGHT', props });
     else {
       const s = [steps.at[0] - steps.d[0] * steps.width / 2, steps.at[1] - steps.d[1] * steps.width / 2];
-      add('steps', 'shell', 'IFCSTAIRFLIGHT', 'Entry steps', 'concrete', COLORS.tile, [{ profile: steps.profile, origin: [s[0], s[1], 0], x: [-steps.n[0], -steps.n[1], 0], z: [steps.d[0], steps.d[1], 0], depth: steps.width }], { predefined: 'STRAIGHT', props });
+      add('steps', 'shell', 'IFCSTAIRFLIGHT', msg('pool.el.entry-steps'), 'concrete', COLORS.tile, [{ profile: steps.profile, origin: [s[0], s[1], 0], x: [-steps.n[0], -steps.n[1], 0], z: [steps.d[0], steps.d[1], 0], depth: steps.width }], { predefined: 'STRAIGHT', props });
     }
   }
   benches.forEach((b, i) => {
@@ -540,7 +541,7 @@ export function build(d, circ, steps = stepsOf(d), benches = benchesOf(d).list) 
     const br = circ.drains > 1 ? circ.lines.drain.dn : circ.lines.drain.dn;
     ys.forEach((y, i) => {
       layout.drains.push([xd, y]);
-      add('drain-' + (i + 1), 'terminals', 'IFCWASTETERMINAL', fountain ? 'Sump' : 'Main drain ' + (i + 1), 'plastic', COLORS.fitting, [box(xd - 150, y - 150, zf(xd), xd + 150, y + 150, zf(xd) + 30)], { predefined: 'USERDEFINED', objectType: 'POOLMAINDRAIN' });
+      add('drain-' + (i + 1), 'terminals', 'IFCWASTETERMINAL', fountain ? msg('pool.el.sump') : msg('pool.el.main-drain', { n: i + 1 }), 'plastic', COLORS.fitting, [box(xd - 150, y - 150, zf(xd), xd + 150, y + 150, zf(xd) + 30)], { predefined: 'USERDEFINED', objectType: 'POOLMAINDRAIN' });
       term('drain-' + (i + 1), 'drain', 'drain', [xd, y, zf(xd)], [0, 0, -1], [xd, y, zd], br);
     });
     if (ys.length > 1) pipes.push({ system: 'drain', dn: circ.lines.drain.dn, flow: circ.lines.drain.flow / 2, role: 'branch', pts: [[xd, ys[0], zd], [xd, ys[1], zd]] });
@@ -561,5 +562,5 @@ export function build(d, circ, steps = stepsOf(d), benches = benchesOf(d).list) 
   M.excavation = (Math.max(...oxs) - Math.min(...oxs) + 1200) * (Math.max(...oys) - Math.min(...oys) + 1200) * (-(zs(0) + zs(L)) / 2 + tfl)
     + (room.outer[2] - room.outer[0] + 1200) * (room.outer[3] - room.outer[1] + 1200) * (-(room.floorZ - 200));
   M.zp = zp; M.zpR = zpR;
-  return { elements: E, layout, metrics: M, names: NAMES };
+  return { elements: E, layout, metrics: M, names: pipeNames() };
 }

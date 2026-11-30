@@ -1,11 +1,11 @@
 ---
 title: Waxa cusub 0.9 (hore)
-summary: Qaababka kooridorka iyo dhulka, qabsashada iyo badhamada Pick markaad naqshadeyso, falanqaynta GIS oo leh miis sifooyinka, daraasadaha hooska, qorraxda-korontada, raaxada iyo dabaysha goobta, muuqaalka 3D Render, iyo add-on-yada Daruurta barta iyo WaterCraft.
-keywords: waxa cusub 0.9, nooca hore, waxa cusub, 0.9, qoraalka nooca, qaababka kooridorka, qaababka dhulka, tifaftiraha qaababka, qaabka qaybta caadiga ah, kooridoro dhowr ah, snap, qabso, pick, guuri, koobiyee, leexi, tangent, render, 3d render, falanqaynta gis, buffer, overlay, spatial join, miiska sifooyinka, qaab sifada ku salaysan, daraasadda hooska, solar yield, utci, raaxada dibadda, daraasadda dabaysha, openfoam, daruurta barta, las, laz, watercraft, socodka dab-damin, hydrant, da'da biyaha, kloriin, baahiyo, tooltips, qaabeyn, waxa cusub, qoraalka nooca, isbedel, 0.8, 0.8.1, nooca, astaamaha cusub, roob, duufaan, ponding, overtopping, shaqada dhulka, balance, buuxin, gaadiid, jidka ugu wanaagsan, alignment, balliga ilaalinta, outlet, drawdown, freeboard, horumar, sahan, drone, kaydka, cinwaanka goobta, parcel, ciid, daad, xasilloonida jeexjeexa, bishop, settlement, isgoys, striping, calaamadaha, sight distance, hagaajin, least squares, traverse, godka furan, block model, xidhiidhka raadiyaha, fresnel, laf-jeexyada, crossover, luqadaha, dhibaatooyin, live, dwg
-from: 4664522c
+summary: Qaababka kooridorka iyo dhulka, qabsashada iyo badhamada Pick markaad naqshadeyso, falanqaynta GIS oo leh miis sifooyinka, daraasadaha hooska, qorraxda-korontada, raaxada iyo dabaysha goobta, muuqaalka 3D Render, iyo add-on-yada Daruurta barta iyo WaterWorks.
+keywords: waxa cusub 0.9, nooca hore, waxa cusub, 0.9, qoraalka nooca, qaababka kooridorka, qaababka dhulka, tifaftiraha qaababka, qaabka qaybta caadiga ah, kooridoro dhowr ah, snap, qabso, pick, guuri, koobiyee, leexi, tangent, render, 3d render, falanqaynta gis, buffer, overlay, spatial join, miiska sifooyinka, qaab sifada ku salaysan, daraasadda hooska, solar yield, utci, raaxada dibadda, daraasadda dabaysha, openfoam, daruurta barta, las, laz, waterworks, socodka dab-damin, hydrant, da'da biyaha, kloriin, baahiyo, tooltips, qaabeyn, waxa cusub, qoraalka nooca, isbedel, 0.8, 0.8.1, nooca, astaamaha cusub, roob, duufaan, ponding, overtopping, shaqada dhulka, balance, buuxin, gaadiid, jidka ugu wanaagsan, alignment, balliga ilaalinta, outlet, drawdown, freeboard, horumar, sahan, drone, kaydka, cinwaanka goobta, parcel, ciid, daad, xasilloonida jeexjeexa, bishop, settlement, isgoys, striping, calaamadaha, sight distance, hagaajin, least squares, traverse, godka furan, block model, xidhiidhka raadiyaha, fresnel, laf-jeexyada, crossover, luqadaha, dhibaatooyin, live, dwg
+from: 76946178
 ---
 
-Waa waxa isbeddelay CivilCraft 0.9, marka la barbardhigo 0.8.1. CivilCraft 0.9 waxa uu qayb ka yahay CadCraft Studio 0.9 iyo siddeeda app-keeda. Qaybaha waaweyn waa qaababka kooridorka iyo dhulka, qabsashada markaad sawirayso, falanqaynta GIS, daraasadaha qorraxda goobta, qorraxda-korontada, raaxada iyo dabaysha, iyo laba add-on: Daruurta barta iyo WaterCraft.
+Waa waxa isbeddelay CivilCraft 0.9, marka la barbardhigo 0.8.1. CivilCraft 0.9 waxa uu qayb ka yahay CadCraft Studio 0.9 iyo siddeeda app-keeda. Qaybaha waaweyn waa qaababka kooridorka iyo dhulka, qabsashada markaad sawirayso, falanqaynta GIS, daraasadaha qorraxda goobta, qorraxda-korontada, raaxada iyo dabaysha, iyo laba add-on: Daruurta barta iyo WaterWorks.
 
 ## Cusub
 
@@ -37,9 +37,9 @@ Waa waxa isbeddelay CivilCraft 0.9, marka la barbardhigo 0.8.1. CivilCraft 0.9 w
 
 - Shid {{ui:Daruurta barta}} ee {{ui:Dejinta}} › {{ui:Kordhinno}}; tab Daruurta barta ayaa ka soo muuqanaya garabka midig. Fur fayl LAS ama LAZ, nadiifi, u kala sooc dhul, dhir iyo dhismayaal, dhis dhulka, konturada iyo mugyada, oo dhoofi LAS ama LAZ. Eeg [Daruurta barta drone ama scanner-ka](topic:point-clouds).
 
-### WaterCraft (add-on)
+### WaterWorks (add-on)
 
-- Shid {{ui:WaterCraft (qaybinta biyaha)}} ee {{ui:Dejinta}} › {{ui:Kordhinno}}; tab WaterCraft ayaa soo muuqanaya. Waxa ku jira baahiyo macaamiisha ka imanaya, socodka dab-damin ee hydrant kasta, tuubada joojinteeda ugu muhiimsan, iyo da'da biyaha iyo kloriinta, midkoodba CSV ahaan loo kaydiyo. Eeg [WaterCraft: baahiyo, socodka dab-damin, shaqo-joogsi iyo da'da biyaha](topic:watercraft).
+- Shid {{ui:WaterWorks}} ee {{ui:Dejinta}} › {{ui:Kordhinno}}; tab WaterWorks ayaa soo muuqanaya. Waxa ku jira baahiyo macaamiisha ka imanaya, socodka dab-damin ee hydrant kasta, tuubada joojinteeda ugu muhiimsan, iyo da'da biyaha iyo kloriinta, midkoodba CSV ahaan loo kaydiyo. Eeg [WaterWorks: baahiyo, socodka dab-damin, shaqo-joogsi iyo da'da biyaha](topic:waterworks).
 
 ### Wada shaqaynta
 
@@ -66,7 +66,7 @@ Waa waxa isbeddelay CivilCraft 0.9, marka la barbardhigo 0.8.1. CivilCraft 0.9 w
 - Daruurta barta waxa lagu tijaabiyay faylal la sameeyay, ma aha sahan drone oo dhab ah. LAS iyo LAZ oo keliya ayaa la akhriyaa.
 - Falanqaynta GIS waxa lagu tijaabiyay lakabyo la sameeyay.
 - Hooska, qorraxda-korontada iyo raaxadu waa qiyaasaha qorshaynta; dabaysha waa baaritaan aan la xaqiijin. Midna ma aha qiime naqshadeed.
-- WaterCraft waa qalab xisaabin oo lagu hubiyay shabakado la sameeyay. Injineer biyo ah ayaa go'aaminaya qiimaha tirooyinka.
+- WaterWorks waa qalab xisaabin oo lagu hubiyay shabakado la sameeyay. Injineer biyo ah ayaa go'aaminaya qiimaha tirooyinka.
 - Luqadaha ka baxsan Ingiriisiga waa qoraalo mishiin.
 - Rakibayaasha Windows lama saxiixin code-ka, sawirka diskka macOS-na lama ansixin.
 

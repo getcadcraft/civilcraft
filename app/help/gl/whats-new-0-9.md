@@ -1,11 +1,11 @@
 ---
 title: Novidades da 0.9 (anteriores)
-summary: Plantillas de corredor e de terreo, encaixes e botóns Escoller ao debuxar, análise GIS cunha táboa de atributos, estudos de sombra, produción solar, confort e vento dun sitio, unha vista Render 3D, e os complementos Nubes de puntos e WaterCraft.
-keywords: novidades 0.9, versión anterior, novidades, 0.9, notas de versión, plantillas de corredor, plantillas de terreo, editor de plantillas, sección tipo, varios corredores, encaixe, encaixes, escoller, mover, copiar, xirar, tanxente, render, render 3D, análise GIS, zona de influencia, superposición, unión espacial, táboa de atributos, estilo por atributo, estudo de sombra, produción solar, UTCI, confort exterior, estudo de vento, OpenFOAM, nube de puntos, las, laz, watercraft, caudal de incendio, hidrante, antigüidade da auga, cloro, demandas, información emerxente, disposición, en directo, dwg, idiomas, problemas, en directo, 0.8, 0.8.1, versión, novidades, chuvia, temporal, encharcamento, desbordamento, balsa de retención, saída, descenso, resgardo, cubicación, drón, acopio, enderezo ao sitio, parcela, solo, inundación, estabilidade de taludes, Bishop, asentamento, cruzamento, marcas viarias, sinais, distancia de visibilidade, axuste, mínimos cuadrados, poligonal, canteira a ceo aberto, modelo de bloques, enlace de radio, Fresnel, desvío, comunicación, cambios, rutas, mellor ruta, custo mínimo, aliñación, levantamento, movemento de terras, balance, desmonte e terraplén, transporte
-from: 4664522c
+summary: Plantillas de corredor e de terreo, encaixes e botóns Escoller ao debuxar, análise GIS cunha táboa de atributos, estudos de sombra, produción solar, confort e vento dun sitio, unha vista Render 3D, e os complementos Nubes de puntos e WaterWorks.
+keywords: novidades 0.9, versión anterior, novidades, 0.9, notas de versión, plantillas de corredor, plantillas de terreo, editor de plantillas, sección tipo, varios corredores, encaixe, encaixes, escoller, mover, copiar, xirar, tanxente, render, render 3D, análise GIS, zona de influencia, superposición, unión espacial, táboa de atributos, estilo por atributo, estudo de sombra, produción solar, UTCI, confort exterior, estudo de vento, OpenFOAM, nube de puntos, las, laz, waterworks, caudal de incendio, hidrante, antigüidade da auga, cloro, demandas, información emerxente, disposición, en directo, dwg, idiomas, problemas, en directo, 0.8, 0.8.1, versión, novidades, chuvia, temporal, encharcamento, desbordamento, balsa de retención, saída, descenso, resgardo, cubicación, drón, acopio, enderezo ao sitio, parcela, solo, inundación, estabilidade de taludes, Bishop, asentamento, cruzamento, marcas viarias, sinais, distancia de visibilidade, axuste, mínimos cuadrados, poligonal, canteira a ceo aberto, modelo de bloques, enlace de radio, Fresnel, desvío, comunicación, cambios, rutas, mellor ruta, custo mínimo, aliñación, levantamento, movemento de terras, balance, desmonte e terraplén, transporte
+from: 76946178
 ---
 
-Isto é o que cambiou en CivilCraft 0.9, comparado coa 0.8.1. CivilCraft 0.9 forma parte de CadCraft Studio 0.9 e das súas oito aplicacións. As partes principais son as plantillas de corredor e de terreo, os encaixes ao debuxar, a análise GIS, estudos do sol, produción solar, confort e vento dun sitio, e dous complementos: Nubes de puntos e WaterCraft.
+Isto é o que cambiou en CivilCraft 0.9, comparado coa 0.8.1. CivilCraft 0.9 forma parte de CadCraft Studio 0.9 e das súas oito aplicacións. As partes principais son as plantillas de corredor e de terreo, os encaixes ao debuxar, a análise GIS, estudos do sol, produción solar, confort e vento dun sitio, e dous complementos: Nubes de puntos e WaterWorks.
 
 ## Novo
 
@@ -37,9 +37,9 @@ Isto é o que cambiou en CivilCraft 0.9, comparado coa 0.8.1. CivilCraft 0.9 for
 
 - Active {{ui:Nube de puntos}} en {{ui:Configuración}} › {{ui:Complementos}}; aparece unha lapela de Nubes de puntos no panel dereito. Abra un ficheiro LAS ou LAZ, límpeo, clasifíqueo en terreo, vexetación e edificios, constrúa o terreo, as curvas de nivel e os volumes, e exporte LAS ou LAZ. Véxase [Nubes de puntos desde un dron ou escáner](topic:point-clouds).
 
-### WaterCraft (complemento)
+### WaterWorks (complemento)
 
-- Active {{ui:WaterCraft (distribución de auga)}} en {{ui:Configuración}} › {{ui:Complementos}}; aparece unha lapela WaterCraft. Ten demandas dos clientes, caudal de incendio en cada hidrante, cal corte de conduta importa máis, e antigüidade da auga e cloro, cada un gardado como CSV. Véxase [WaterCraft: demandas, caudal de incendio, cortes e antigüidade da auga](topic:watercraft).
+- Active {{ui:WaterWorks}} en {{ui:Configuración}} › {{ui:Complementos}}; aparece unha lapela WaterWorks. Ten demandas dos clientes, caudal de incendio en cada hidrante, cal corte de conduta importa máis, e antigüidade da auga e cloro, cada un gardado como CSV. Véxase [WaterWorks: demandas, caudal de incendio, cortes e antigüidade da auga](topic:waterworks).
 
 ### Traballo conxunto
 
@@ -66,7 +66,7 @@ Isto é o que cambiou en CivilCraft 0.9, comparado coa 0.8.1. CivilCraft 0.9 for
 - As nubes de puntos probáronse con ficheiros inventados, non cun voo de drón real. Só se len LAS e LAZ.
 - A análise GIS probouse con capas inventadas.
 - Sombra, solar e confort son estimacións de planificación; o vento é un cribado sen validar. Nada diso é un valor de deseño.
-- WaterCraft é unha axuda de cálculo probada en redes inventadas. Un enxeñeiro de auga decide que valen os números.
+- WaterWorks é unha axuda de cálculo probada en redes inventadas. Un enxeñeiro de auga decide que valen os números.
 - Os idiomas máis aló do inglés son borradores automáticos.
 - Os instaladores de Windows non están asinados dixitalmente, e a imaxe de disco de macOS non está notarizada.
 

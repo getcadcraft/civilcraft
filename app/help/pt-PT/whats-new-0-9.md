@@ -1,11 +1,11 @@
 ---
 title: Novidades na versão 0.9 (anterior)
-summary: Modelos de corredor e de terreno, snaps e botões Escolher ao desenhar, análise SIG com tabela de atributos, estudos de sombra, produção solar, conforto e vento para um local, uma vista de renderização 3D, e os suplementos Nuvens de pontos e WaterCraft.
-keywords: novidades 0.9, versão anterior, novidades, 0.9, notas de lançamento, modelos de corredor, modelos de terreno, editor de modelos, perfil transversal tipo, vários corredores, snap, snaps, escolher, mover, copiar, rodar, tangente, renderizar, render 3d, análise SIG, zona-tampão, sobreposição, junção espacial, tabela de atributos, estilo por atributo, estudo de sombra, produção solar, utci, conforto exterior, estudo de vento, openfoam, nuvens de pontos, las, laz, watercraft, caudal de incêndio, hidrante, idade da água, cloro, consumos, dicas, layout, registo de alterações, 0.8, 0.8.1, versão, novas funcionalidades, chuva, tempestade, empoçamento, galgamento, movimentos de terras, equilíbrio, escavação e aterro, transporte, melhor percurso, menor custo, diretriz, bacia de retenção, saída, rebaixamento, folga, progresso, levantamento, drone, depósito de materiais, endereço para local, parcela, solo, cheia, estabilidade de taludes, bishop, assentamento, entroncamento, marcação, sinalização, distância de visibilidade, compensação, mínimos quadrados, poligonal, cava a céu aberto, ligação rádio, fresnel, aparelho de via, cruzamento, idiomas, problemas, live, dwg
-from: 4664522c
+summary: Modelos de corredor e de terreno, snaps e botões Escolher ao desenhar, análise SIG com tabela de atributos, estudos de sombra, produção solar, conforto e vento para um local, uma vista de renderização 3D, e os suplementos Nuvens de pontos e WaterWorks.
+keywords: novidades 0.9, versão anterior, novidades, 0.9, notas de lançamento, modelos de corredor, modelos de terreno, editor de modelos, perfil transversal tipo, vários corredores, snap, snaps, escolher, mover, copiar, rodar, tangente, renderizar, render 3d, análise SIG, zona-tampão, sobreposição, junção espacial, tabela de atributos, estilo por atributo, estudo de sombra, produção solar, utci, conforto exterior, estudo de vento, openfoam, nuvens de pontos, las, laz, waterworks, caudal de incêndio, hidrante, idade da água, cloro, consumos, dicas, layout, registo de alterações, 0.8, 0.8.1, versão, novas funcionalidades, chuva, tempestade, empoçamento, galgamento, movimentos de terras, equilíbrio, escavação e aterro, transporte, melhor percurso, menor custo, diretriz, bacia de retenção, saída, rebaixamento, folga, progresso, levantamento, drone, depósito de materiais, endereço para local, parcela, solo, cheia, estabilidade de taludes, bishop, assentamento, entroncamento, marcação, sinalização, distância de visibilidade, compensação, mínimos quadrados, poligonal, cava a céu aberto, ligação rádio, fresnel, aparelho de via, cruzamento, idiomas, problemas, live, dwg
+from: 76946178
 ---
 
-Estas são as alterações do CivilCraft 0.9, em comparação com a 0.8.1. O CivilCraft 0.9 faz parte do CadCraft Studio 0.9 e das suas oito aplicações. As partes principais são os modelos de corredor e de terreno, os snaps ao desenhar, a análise SIG, os estudos do sol, da produção solar, do conforto e do vento num local, e dois suplementos: Nuvens de pontos e WaterCraft.
+Estas são as alterações do CivilCraft 0.9, em comparação com a 0.8.1. O CivilCraft 0.9 faz parte do CadCraft Studio 0.9 e das suas oito aplicações. As partes principais são os modelos de corredor e de terreno, os snaps ao desenhar, a análise SIG, os estudos do sol, da produção solar, do conforto e do vento num local, e dois suplementos: Nuvens de pontos e WaterWorks.
 
 ## Novidades
 
@@ -37,9 +37,9 @@ Estas são as alterações do CivilCraft 0.9, em comparação com a 0.8.1. O Civ
 
 - Ative {{ui:Nuvens de pontos}} em {{ui:Definições}} › {{ui:Suplementos}}; aparece um separador Nuvens de pontos no painel da direita. Abra um ficheiro LAS ou LAZ, limpe-o, separe-o em terreno, vegetação e edifícios, construa o terreno, as curvas de nível e os volumes, e exporte LAS ou LAZ. Veja [Nuvens de pontos de um drone ou scanner](topic:point-clouds).
 
-### WaterCraft (suplemento)
+### WaterWorks (suplemento)
 
-- Ative {{ui:WaterCraft (distribuição de água)}} em {{ui:Definições}} › {{ui:Suplementos}}; aparece um separador WaterCraft. Tem consumos de clientes, caudal de incêndio em cada hidrante, a interrupção de conduta mais importante, e idade da água e cloro, cada um guardado como CSV. Veja [WaterCraft: consumos, caudal de incêndio, interrupções e idade da água](topic:watercraft).
+- Ative {{ui:WaterWorks}} em {{ui:Definições}} › {{ui:Suplementos}}; aparece um separador WaterWorks. Tem consumos de clientes, caudal de incêndio em cada hidrante, a interrupção de conduta mais importante, e idade da água e cloro, cada um guardado como CSV. Veja [WaterWorks: consumos, caudal de incêndio, interrupções e idade da água](topic:waterworks).
 
 ### Trabalhar em conjunto
 
@@ -66,7 +66,7 @@ Estas são as alterações do CivilCraft 0.9, em comparação com a 0.8.1. O Civ
 - As nuvens de pontos foram testadas com ficheiros fictícios, não com um levantamento real por drone. Só se leem LAS e LAZ.
 - A análise SIG foi testada com camadas fictícias.
 - Sombra, produção solar e conforto são estimativas de planeamento; o vento é uma triagem não validada. Nada disto é um valor de projeto.
-- O WaterCraft é uma ajuda de cálculo verificada com redes fictícias. Um engenheiro de águas decide o valor dos números.
+- O WaterWorks é uma ajuda de cálculo verificada com redes fictícias. Um engenheiro de águas decide o valor dos números.
 - Os idiomas além do inglês são rascunhos automáticos.
 - Os instaladores do Windows não têm assinatura de código, e a imagem de disco do macOS não está notarizada.
 

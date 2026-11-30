@@ -32,6 +32,8 @@ export function header(n, rows = 1, pitch = 2.54, drill = 1.0, pad = 1.7, name =
   for (let i = 0; i < n; i++) for (let r = 0; r < rows; r++) pads.push(tht(k, k++ === 1 ? 'rect' : 'circle', (r - (rows - 1) / 2) * pitch, ((n - 1) / 2 - i) * pitch, pad, pad, drill));
   return mk(name, pads, 0.4);
 }
+/** Five-pin SOT-23 (0.12 CL.4): pins 1 to 3 along the bottom row, 4 and 5 along the top (counter-clockwise), 0.95 mm pitch. An EXAMPLE land pattern like the others. */
+export function sot23_5(name = 'SOT-23-5') { return mk(name, [smd(1, 'rect', -0.95, 1.3, 0.6, 1.0), smd(2, 'rect', 0, 1.3, 0.6, 1.0), smd(3, 'rect', 0.95, 1.3, 0.6, 1.0), smd(4, 'rect', 0.95, -1.3, 0.6, 1.0), smd(5, 'rect', -0.95, -1.3, 0.6, 1.0)], 0.25); }
 export function sot23(name = 'SOT-23') { return mk(name, [smd(1, 'rect', -0.95, 1.0, 0.8, 0.9), smd(2, 'rect', 0.95, 1.0, 0.8, 0.9), smd(3, 'rect', 0, -1.0, 0.8, 0.9)], 0.25); }
 /** Quad flat pack: nPerSide pins on each side, pitch, span between opposite pad-row centres. Pin 1 top-left, counter-clockwise. */
 export function quad(nPerSide, pitch = 0.5, span = 8.4, padW = 0.3, padL = 1.4, name = 'QFP-' + nPerSide * 4) {
@@ -44,4 +46,6 @@ export function quad(nPerSide, pitch = 0.5, span = 8.4, padW = 0.3, padL = 1.4, 
 }
 /** Axial through-hole part (resistor, diode): lead pitch. */
 export const axial = (pitch = 7.62, drill = 0.8, pad = 1.6, name = 'AXIAL-' + pitch) => mk(name, [tht(1, 'rect', -pitch / 2, 0, pad, pad, drill), tht(2, 'circle', pitch / 2, 0, pad, pad, drill)], 0.4);
-export function standardLibrary() { return { ...CHIPS, 'SOIC-8': soic(8), 'SOIC-14': soic(14), 'DIP-8': dip(8), 'DIP-14': dip(14), 'HDR-1x2': header(2), 'HDR-1x4': header(4), 'HDR-1x6': header(6), 'HDR-2x5': header(5, 2), 'SOT-23': sot23(), 'QFP-32': quad(8), 'AXIAL-7.62': axial(), C0603: { ...chip('C0603', 1.6, 0.9, 1.0), name: 'C0603' }, C0805: { ...chip('C0805', 2.0, 1.0, 1.4), name: 'C0805' } }; }
+/** In-line three-lead through-hole transistor packages (0.12 finish): EXAMPLE land patterns, lead pitch 1.27 mm (small-signal, TO-92 style) and 2.54 mm (power, TO-220 style). Pad 1 square. */
+export const inline3 = (name, pitch, drill, pad) => mk(name, [tht(1, 'rect', -pitch, 0, pad, pad, drill), tht(2, 'circle', 0, 0, pad, pad, drill), tht(3, 'circle', pitch, 0, pad, pad, drill)], 0.4);
+export function standardLibrary() { return { ...CHIPS, 'SOIC-8': soic(8), 'SOIC-14': soic(14), 'DIP-8': dip(8), 'DIP-14': dip(14), 'DIP-16': dip(16), 'TO-92': inline3('TO-92', 1.27, 0.7, 1.1), 'TO-220': inline3('TO-220', 2.54, 1.1, 1.8), 'AXIAL-10.16': axial(10.16), 'HDR-1x2': header(2), 'HDR-1x3': header(3), 'HDR-1x4': header(4), 'HDR-1x6': header(6), 'HDR-2x5': header(5, 2), 'SOT-23': sot23(), 'SOT-23-5': sot23_5(), 'QFP-32': quad(8), 'AXIAL-7.62': axial(), C0603: { ...chip('C0603', 1.6, 0.9, 1.0), name: 'C0603' }, C0805: { ...chip('C0805', 2.0, 1.0, 1.4), name: 'C0805' } }; }

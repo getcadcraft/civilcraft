@@ -15,9 +15,31 @@
  * volume πH(3a² + H²)/6; half an ellipsoid of revolution has volume (2/3)πa²H.
  */
 
-/** → the meridian of a cleaned dome: { shape, a, H, R (sphere only), phiBase, point(s) }. */
+/**
+ * → the meridian of a cleaned dome: { shape, a, H, R (sphere only), phiBase, point(s) }.
+ * More than a half sphere (0.12 DOME.7): a sphere with H > a is the cap of a sphere of radius R = (a² + H²) / 2H that is cut BELOW its equator. Its
+ * centre is at z = H − R above the springline, it is widest (diameter 2R) at that height, and the base normal leans past the horizontal: the angle
+ * from the axis at the base is φ0 = π − asin(a / R) (more than 90°). The same point(s) formulas hold; z still falls monotonically from the crown to
+ * the base, only the radius now grows going down to the equator and then shrinks. `tall` marks it; point(s) accepts s < 0 there (the same sphere
+ * carried on below the springline, used to cut offset surfaces at the floor).
+ * Torus (shape 'torus'): the meridian is half an ellipse of half-width A = torusWidth / 2 and rise H, centred on the circle of radius
+ * a − A; s runs from the outer springline (0) over the crown (0.5) to the inner springline (1). point(s) has the same fields; φ is signed (the
+ * normal leans toward the axis on the inner half: negative), r2 is the signed normal length to the axis r / sin φ (infinite at the crown).
+ */
 export function meridian(d) {
   const a = d.diameter / 2, H = d.height;
+  if (d.shape === 'torus') {
+    const A = d.torusWidth / 2, rcirc = a - A;
+    return {
+      shape: 'torus', torus: true, a, H, A, rcirc, courtyard: a - 2 * A, R: null, phiBase: Math.PI / 2,
+      point(s) {
+        const u = Math.min(1, Math.max(0, s)) * Math.PI, cu = Math.cos(u), su = Math.sin(u);
+        const n = Math.hypot(H * cu, A * su), nr = (H * cu) / n, nz = (A * su) / n;
+        const phi = Math.atan2(nr, nz), k = A * A * nr * nr + H * H * nz * nz;
+        return { r: rcirc + A * cu, z: H * su, nr, nz, phi, r1: (A * A * H * H) / Math.pow(k, 1.5), r2: Math.abs(nr) < 1e-12 ? Infinity : (rcirc + A * cu) / nr };
+      },
+    };
+  }
   if (d.shape === 'ellipse') {
     return {
       shape: 'ellipse', a, H, R: null, phiBase: Math.PI / 2,
@@ -29,11 +51,14 @@ export function meridian(d) {
       },
     };
   }
-  const R = (a * a + H * H) / (2 * H), phi0 = H >= a ? Math.PI / 2 : Math.asin(Math.min(1, a / R));
+  const R = (a * a + H * H) / (2 * H), tall = H > a;
+  const phi0 = tall ? Math.PI - Math.asin(Math.min(1, a / R)) : H >= a ? Math.PI / 2 : Math.asin(Math.min(1, a / R));
   return {
-    shape: 'sphere', a, H, R, phiBase: phi0,
+    shape: 'sphere', a, H, R, phiBase: phi0, tall,
+    ...(tall ? { centre: H - R, widest: { diameter: 2 * R, z: H - R } } : {}),
     point(s) {
-      const phi = phi0 * (1 - Math.min(1, Math.max(0, s))), nr = Math.sin(phi), nz = Math.cos(phi);
+      const ss = tall ? Math.min(1, s) : Math.min(1, Math.max(0, s));
+      const phi = Math.min(Math.PI - 1e-9, phi0 * (1 - ss)), nr = Math.sin(phi), nz = Math.cos(phi);
       return { r: R * nr, z: R * nz - (R - H), nr, nz, phi, r1: R, r2: R };
     },
   };
@@ -49,7 +74,18 @@ export const thicknessAt = (d, z) => d.shell + d.thicken * (1 - Math.min(1, Math
 export function offsetCurve(m, off, n = 64) {
   const f = typeof off === 'function' ? off : () => off, out = [];
   for (let i = 0; i <= n; i++) { const p = m.point(i / n), o = f(p.z); out.push([Math.max(0, p.r - o * p.nr), p.z - o * p.nz]); }
-  out[n][0] = 0;
+  if (!m.torus) out[n][0] = 0;
+  // more than a half sphere: an inside surface leaves the springline ABOVE it (the normal points down there); carry the same sphere on below the
+  // springline, in the same steps, until it passes the floor, so that cutting at the floor (clipZ) is exact
+  if (m.tall && out[0][1] > 1e-9) {
+    const ext = [];
+    for (let k = 1; k <= 4 * n; k++) {
+      const p = m.point(-k / n), o = f(p.z), pt = [Math.max(0, p.r - o * p.nr), p.z - o * p.nz];
+      ext.push(pt);
+      if (pt[1] <= 0 || p.phi >= Math.PI - 1e-6) break;
+    }
+    out.unshift(...ext.reverse());
+  }
   return out;
 }
 
@@ -87,4 +123,14 @@ export function radiusAt(curve, z) {
     if (z <= q[1]) return q[1] === p[1] ? q[0] : p[0] + ((z - p[1]) / (q[1] - p[1])) * (q[0] - p[0]);
   }
   return 0;
+}
+
+/**
+ * Like radiusAt for a curve that may bulge (more than a half sphere): the radius where the part of the curve ABOVE its widest point is at the level z
+ * (the widest radius when z is below that point). For a curve whose radius only falls as it rises this is radiusAt.
+ */
+export function radiusAtUpper(curve, z) {
+  let k = 0;
+  for (let i = 1; i < curve.length; i++) if (curve[i][0] > curve[k][0] + 1e-9) k = i;
+  return radiusAt(k ? curve.slice(k) : curve, z);
 }

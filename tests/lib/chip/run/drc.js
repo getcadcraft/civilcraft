@@ -24,8 +24,8 @@ const RD_KEY = /^[A-Za-z_]\w{0,40}$/;
  *  Written for this add-on from KLayout's documented API (LoadLayoutOptions.lefdef_config, Layout.read, Cell.copy_tree). */
 export const DEF2GDS_PY = [
   "# made by CadCraft's Chip design add-on: DEF (+ LEF + layer map) to GDSII with the PDK's drawn cells",
-  "import os",
-  "import pya",
+  "import os",   // i18n-ignore: developer assertion, python script text
+  "import pya",   // i18n-ignore: developer assertion, python script text
   "# KLayout reads LEF and map paths relative to the DEF's folder: hand it full paths from the job folder",
   "opt = pya.LoadLayoutOptions()",
   "cfg = opt.lefdef_config",
@@ -40,14 +40,14 @@ export const DEF2GDS_PY = [
   "# cells of the same names fill them. Everything else (the DEF's vias such as L1M1_PR or via_1600x480, made from the LEF) stays as read.",
   "gds_files = [os.path.abspath(f) for f in cells.split(',') if f]",
   "drawn = set()",
-  "for g in gds_files:",
+  "for g in gds_files:",   // i18n-ignore: developer assertion, python script text
   "    names = pya.Layout()",
   "    names.read(g)",
   "    drawn.update(c.name for c in names.each_cell())",
-  "for c in layout.each_cell():",
+  "for c in layout.each_cell():",   // i18n-ignore: developer assertion, python script text
   "    if c.cell_index() != top.cell_index() and c.name in drawn:",
   "        c.clear()",
-  "for g in gds_files:",
+  "for g in gds_files:",   // i18n-ignore: developer assertion, python script text
   "    layout.read(g)",
   "keep = pya.Layout()",
   "keep.dbu = layout.dbu",
@@ -58,9 +58,9 @@ export const DEF2GDS_PY = [
 ].join('\n') + '\n';
 
 export function streamSteps({ def, lefs = [], cells = [], map = '', out = 'out/final.gds' } = {}) {
-  if (!def || !lefs.length) throw new Error('streamSteps: a DEF and its LEFs');
+  if (!def || !lefs.length) throw new Error('streamSteps: a DEF and its LEFs');   // i18n-ignore: developer assertion, python script text
   const args = ['-zz', '-r', 'cc_def2gds.py', '-rd', 'def_file=' + def, '-rd', 'lefs=' + lefs.join(','), '-rd', 'cells=' + cells.join(','), '-rd', 'map=' + (map || ''), '-rd', 'out=' + out];
-  return { steps: [{ tool: 'klayout', label: 'klayout gds', args }], extra: { 'cc_def2gds.py': DEF2GDS_PY }, out };
+  return { steps: [{ tool: 'klayout', label: 'klayout gds', args }], extra: { 'cc_def2gds.py': DEF2GDS_PY }, out };   // i18n-ignore: developer assertion, python script text
 }
 
 export function drcSteps({ gds, deck, top = '', report = 'out/drc.lyrdb', vars = {}, extra = {}, def = '', lefs = [], cellGds = [], map = '' } = {}) {

@@ -157,6 +157,9 @@ export function partOptions(id, size) {
   }
 }
 
+/** The nominal screw lengths a family's lengths are picked from, in mm (0.12 ORS4.16: the fastener stack). Metric: the preferred
+ *  lengths above; inch: the inch list above. A supplier may not stock every length in every size. */
+export const nominalLengths = (id) => (id === 'asme-hex-bolt' ? INCH_LENGTHS.map((v) => v * IN) : id === 'iso4017' || id === 'iso4014' ? [...R_LENGTHS] : []);
 const fmt = (v) => String(Number(Number(v).toFixed(3)));
 const inchText = (v) => {   // 1.5 → "1-1/2", 0.75 → "3/4" (to 1/64)
   const n = Math.round(v * 64), w = Math.floor(n / 64);

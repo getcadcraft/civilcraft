@@ -13,7 +13,7 @@ Single-letter keys work when you are not typing in a box. Shortcuts with {{key:M
 | Key | Action |
 |---|---|
 | {{key:Mod+O}} | Open a point file, LandXML or project |
-| {{key:Mod+S}} | Save the project (downloads a `.civilcraft.json` file) |
+| {{key:Mod+S}} | Save the project (downloads a `.civilcraft` file) |
 | {{key:Mod+P}} | Plot the plan to PDF (opens the plot dialog, not the browser's print) |
 | {{key:Mod+Z}} | Undo |
 | {{key:Mod+Y}} | Redo |
@@ -57,7 +57,8 @@ Pressing the key of the active tool again goes back to {{ui:Select}}. Letters wi
 |---|---|
 | {{key:Enter}} | Finish the alignment, pad, pipe run, breakline or boundary |
 | {{key:Backspace}} | Remove the last point clicked |
-| {{key:C}} | Feature line: turn arcs on or off (after a vertex, click a point on the curve, then its end) |
+| {{key:C}} | Feature line: turn tangent curves on or off (on: each vertex clicked is a PI with a curve of the radius in the bar) |
+| {{key:R}} | Feature line, with curves on: take the radius from a point the curve passes through |
 | {{key:Esc}} | Cancel the drawing (or the paste); pressed again (or with nothing drawn), go back to {{ui:Select}} and clear the selection |
 
 ## Plan view

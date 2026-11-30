@@ -90,7 +90,7 @@ export async function runSheetMetalTests({ ok, section, oc, skip = (m) => consol
     r = xb(part);
     ok(allOk(r) && rel(r.stats.volume, (84 * 2 + 6 * PI) * 50, 1e-9), `the U drawn from its other end: the thickness is still inside the bends (${r.stats.volume.toFixed(6)})`);
     const names = [...(r.faceNames || [])];
-    ok(P.EXACT_ONLY.has('sheetbase') && P.EXACT_ONLY.has('sheetflange'), 'sheet metal is exact-kernel only (the mesh kernel skips it, as with fillets)');
+    ok(!P.EXACT_ONLY.has('sheetbase') && !P.EXACT_ONLY.has('sheetflange'), 'sheet metal is no longer exact-kernel only: the mesh kernel builds it (0.12 ORS4.3, test-ors4-sheet.mjs)');
 
     // refusals: an open chain with an arc, two separate chains
     part = P.newPart('Bad');

@@ -1,11 +1,11 @@
 ---
 title: Kas naujo 0.9 (ankstesnė versija)
-summary: Koridoriaus ir reljefo šablonai, prisitraukimai ir pasirinkimo mygtukai braižant, GIS analizė su atributų lentele, šešėlio, saulės energijos derliaus, komforto ir vėjo tyrimai vietovei, 3D atvaizdavimo rodinys bei taškų debesų ir WaterCraft priedai.
-keywords: kas naujo 0.9, ankstesnė versija, kas naujo, 0.9, išleidimo pastabos, koridoriaus šablonai, reljefo šablonai, šablonų redaktorius, tipinis skyrius, keli koridoriai, prisitraukimas, prisitraukimai, pasirinkti, perkelti, kopijuoti, sukti, liestinė, atvaizdavimas, 3d atvaizdavimas, gis analizė, buferis, perdengimas, erdvinis sujungimas, atributų lentelė, stilius pagal atributą, šešėlio tyrimas, saulės energijos derlius, utci, lauko komfortas, vėjo tyrimas, openfoam, taškų debesys, las, laz, watercraft, gaisrinis debitas, hidrantas, vandens amžius, chloras, paklausos, patarimai, išdėstymas, pakeitimai, 0.8, 0.8.1, versija, naujos funkcijos, lietus, gruntų darbai, balansas, pylimas ir iškasa, vežimas, geriausias maršrutas, mažiausia kaina, trasa, sulaikymo tvenkinys, išleidimo anga, nuleidimas, laisvasis bortas, eiga, apklausa, dronas, krūva, adresas į vietovę, sklypas, dirvožemis, potvynis, nuolydžio stabilumas, bishop, nusėdimas, sankryža, ženklinimas, ženklai, matomumo atstumas, koregavimas, mažiausių kvadratų, traversa, atviras karjeras, blokinis modelis, radijo ryšys, fresnelio zona, išvažiavimas, kalbos, problemos, gyvai, dwg
-from: 4664522c
+summary: Koridoriaus ir reljefo šablonai, prisitraukimai ir pasirinkimo mygtukai braižant, GIS analizė su atributų lentele, šešėlio, saulės energijos derliaus, komforto ir vėjo tyrimai vietovei, 3D atvaizdavimo rodinys bei taškų debesų ir WaterWorks priedai.
+keywords: kas naujo 0.9, ankstesnė versija, kas naujo, 0.9, išleidimo pastabos, koridoriaus šablonai, reljefo šablonai, šablonų redaktorius, tipinis skyrius, keli koridoriai, prisitraukimas, prisitraukimai, pasirinkti, perkelti, kopijuoti, sukti, liestinė, atvaizdavimas, 3d atvaizdavimas, gis analizė, buferis, perdengimas, erdvinis sujungimas, atributų lentelė, stilius pagal atributą, šešėlio tyrimas, saulės energijos derlius, utci, lauko komfortas, vėjo tyrimas, openfoam, taškų debesys, las, laz, waterworks, gaisrinis debitas, hidrantas, vandens amžius, chloras, paklausos, patarimai, išdėstymas, pakeitimai, 0.8, 0.8.1, versija, naujos funkcijos, lietus, gruntų darbai, balansas, pylimas ir iškasa, vežimas, geriausias maršrutas, mažiausia kaina, trasa, sulaikymo tvenkinys, išleidimo anga, nuleidimas, laisvasis bortas, eiga, apklausa, dronas, krūva, adresas į vietovę, sklypas, dirvožemis, potvynis, nuolydžio stabilumas, bishop, nusėdimas, sankryža, ženklinimas, ženklai, matomumo atstumas, koregavimas, mažiausių kvadratų, traversa, atviras karjeras, blokinis modelis, radijo ryšys, fresnelio zona, išvažiavimas, kalbos, problemos, gyvai, dwg
+from: 76946178
 ---
 
-Tai, kas pasikeitė CivilCraft 0.9 versijoje, palyginti su 0.8.1. CivilCraft 0.9 yra CadCraft Studio 0.9 ir jos aštuonių programų dalis. Pagrindinės dalys: koridoriaus ir reljefo šablonai, prisitraukimas braižant, GIS analizė, vietovės saulės, saulės energijos derliaus, komforto ir vėjo tyrimai bei du priedai: Taškų debesys ir WaterCraft.
+Tai, kas pasikeitė CivilCraft 0.9 versijoje, palyginti su 0.8.1. CivilCraft 0.9 yra CadCraft Studio 0.9 ir jos aštuonių programų dalis. Pagrindinės dalys: koridoriaus ir reljefo šablonai, prisitraukimas braižant, GIS analizė, vietovės saulės, saulės energijos derliaus, komforto ir vėjo tyrimai bei du priedai: Taškų debesys ir WaterWorks.
 
 ## Naujovės
 
@@ -37,9 +37,9 @@ Tai, kas pasikeitė CivilCraft 0.9 versijoje, palyginti su 0.8.1. CivilCraft 0.9
 
 - Įjunkite {{ui:Taškų debesys}} skiltyje {{ui:Parametrai}} › {{ui:Priedai}}; dešiniajame skydelyje atsiras skirtukas Taškų debesys. Atidarykite LAS ar LAZ failą, išvalykite jį, surūšiuokite į žemę, augmeniją ir pastatus, sukurkite gruntą, kontūrus ir apimtis bei eksportuokite LAS ar LAZ. Žr. [Taškų debesys iš drono ar skenerio](topic:point-clouds).
 
-### WaterCraft (priedas)
+### WaterWorks (priedas)
 
-- Įjunkite {{ui:WaterCraft (vandens paskirstymas)}} skiltyje {{ui:Parametrai}} › {{ui:Priedai}}; atsiras skirtukas WaterCraft. Jame yra vartotojų paklausa, gaisrinis debitas kiekviename hidrante, kurio magistralės nutraukimas svarbiausias, ir vandens amžius bei chloras; kiekvienas įrašomas kaip CSV. Žr. [WaterCraft: paklausa, gaisrinis debitas, nutraukimai ir vandens amžius](topic:watercraft).
+- Įjunkite {{ui:WaterWorks}} skiltyje {{ui:Parametrai}} › {{ui:Priedai}}; atsiras skirtukas WaterWorks. Jame yra vartotojų paklausa, gaisrinis debitas kiekviename hidrante, kurio magistralės nutraukimas svarbiausias, ir vandens amžius bei chloras; kiekvienas įrašomas kaip CSV. Žr. [WaterWorks: paklausa, gaisrinis debitas, nutraukimai ir vandens amžius](topic:waterworks).
 
 ### Dirbame kartu
 
@@ -66,7 +66,7 @@ Tai, kas pasikeitė CivilCraft 0.9 versijoje, palyginti su 0.8.1. CivilCraft 0.9
 - Taškų debesys išbandyti su išgalvotais failais, o ne tikra dronų apklausa. Skaitomi tik LAS ir LAZ failai.
 - GIS analizė išbandyta su išgalvotais sluoksniais.
 - Šešėlis, saulė ir komfortas – planavimo įverčiai; vėjas – nepatvirtinta patikra. Nė vienas iš jų nėra projektinė reikšmė.
-- WaterCraft – skaičiavimo pagalbinė priemonė, patikrinta išgalvotuose tinkluose. Vandens inžinierius nusprendžia, kiek skaičiai vertingi.
+- WaterWorks – skaičiavimo pagalbinė priemonė, patikrinta išgalvotuose tinkluose. Vandens inžinierius nusprendžia, kiek skaičiai vertingi.
 - Kalbos, išskyrus anglų, yra mašininiai juodraščiai.
 - Windows diegimo programos nepasirašytos kodu, o macOS diskų vaizdas nėra notarizuotas.
 

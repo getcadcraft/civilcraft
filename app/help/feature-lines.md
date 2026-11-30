@@ -3,7 +3,7 @@ title: Feature lines
 summary: Draw 3D lines you grade vertex by vertex, make stepped offsets of them, and use them as breaklines of the ground or as sloped pads in the design.
 section: tasks
 order: 65
-keywords: arc, curve, radius, 3d arc, helix, curved curb, grade overlay, elevation overlay, grade arrows, feature line, grade, slope, elevation, stepped offset, offset, breakline, curb, ditch, berm, sloped pad, daylight, grading, 3d polyline
+keywords: tangent curve, PI, point of intersection, broken back curve, non tangent, fillet, trim, extend, break, join, reverse, arc, curve, radius, 3d arc, helix, curved curb, grade overlay, elevation overlay, grade arrows, feature line, grade, slope, elevation, stepped offset, offset, breakline, curb, ditch, berm, sloped pad, daylight, grading, 3d polyline
 ---
 
 A feature line is a line with an elevation at every vertex: a curb, a ditch flow line, the top of a berm, the edge of a sloped pad. You set its elevations by number or by grade, copy it sideways with a step up or down, and choose what the surfaces do with it.
@@ -16,16 +16,53 @@ A feature line is a line with an elevation at every vertex: a curb, a ditch flow
 
 The new line is selected and starts as a breakline of the existing ground, lying on the ground.
 
-## Arcs
+## Curves
 
-A segment can be an arc in plan whose ends sit at different elevations: a curb return, a curved ditch, a ramp that turns. Its grade runs evenly along the arc, and its length is measured along the curve.
+A curve in a feature line is a **tangent curve**: an arc that leaves the line before it and meets the line after it without a kink. You place it by its **PI**, the corner where its two tangents meet, as in the Alignment tool. Its ends sit at their own elevations, its grade runs evenly along the arc, and its length is measured along the curve.
 
-- **While drawing:** press {{key:C}} (on a touch screen, {{ui:Arc}} in the bar over the plan) to turn arcs on. After a vertex, click a point on the curve, then click where the arc ends. Press {{key:C}} again for straight segments. {{key:Backspace}} drops the point on the curve first.
-- **Afterwards:** in **Properties**, type a radius and the way it turns in the vertex's **Arc** box, for example `50 L` or `50 R` (left or right as you walk the line), and press {{key:Enter}}. Empty the box to make the segment straight again. A radius smaller than half the segment is refused.
+**While drawing**
+
+1. With the Feature line tool on, a bar at the top left of the plan shows {{ui:Curve}}, {{ui:Radius}} and {{ui:Radius from a point}}.
+2. Press {{key:C}} (or {{ui:Curve}}) to turn curves on. Type the radius in the bar and press {{key:Enter}}.
+3. Click the vertices. Each one you click while curves are on is a PI: once the line goes on past it, it is rounded with a curve of that radius, tangent to the line on both sides. The plan shows the curve as it will be, and the PIs joined by a thin dashed line.
+4. To take the radius from the drawing instead, place the vertex after the PI, press {{key:R}} (or {{ui:Radius from a point}}), and click a point the curve should pass through. You can snap to it.
+5. Press {{key:C}} again to go back to straight tangents. The curves already placed stay, and the vertices you click next are plain corners. You can turn curves on and off as often as you like in one line.
+
+If a curve does not fit (its tangent length is longer than the line beside it, or it would run into the next curve), the line is shown dashed in the warning colour and {{key:Enter}} tells you which vertex. Use a smaller radius or move on further before the next vertex.
+
+**Afterwards**, select the line. **Properties** has a table **Curves (by PI)** with a row for every corner and every curve:
+
+- Type a **radius** to change a curve. The PI and both tangents stay where they are; the ends of the curve slide along the tangents, at the tangents' own grades.
+- Type a radius at a plain corner to round it.
+- Empty the box to take the curve out. The corner comes back at the PI.
+- The crosshair moves the PI to a place you click. The target takes the radius from a point the curve must pass through.
+- On the plan, drag a PI (the small triangle) and the curve follows, still tangent.
+
+The table also gives each curve's deflection, tangent length and arc length. In the **Vertices** table a curve is listed by its **PI** (the vertex you drew, where the two tangents meet), with its PC and PT on the rows beside it for their elevations and grades. Type a **Radius** at any inner vertex to round it with a tangent curve, the vertex being the PI, exactly as in the alignment's curve properties; change the radius of an existing curve at its PI row; empty the box to take the curve out, back to the vertex. A radius that does not fit is refused with the same message as the table above. The first and last vertex have no radius box. One undo takes any of it back.
+
+:::note
+A curve that is **not** tangent (a broken-back curve) can still come in from a file, or from a line drawn before version 0.12, (the **Vertices** table no longer makes one: a radius there is always a tangent curve at the vertex). **Properties** then says how many joints are not tangent and rings them on the plan. {{ui:Make tangent}} puts a curve of the same radius at the PI where its two lines meet. Where an arc meets another arc at an angle there is no single answer, so that one is left for you.
+:::
+
+Spirals are not built: a feature line's curves are circular arcs.
 
 The selected line shows each arc's radius next to its grade. **Length** is along the arcs in plan; **3D length** also counts the rise and fall. Stepped offsets keep the arcs: an arc on the outside of a bend grows, one on the inside shrinks, and an offset past an arc's centre is refused.
 
 The surfaces, the 3D view and DXF and DWG take each arc as short straight pieces that stay within 0.01 of the curve. LandXML keeps them as arcs (see **Arcs in other files** below).
+
+## Trim, extend, break and join
+
+Select a feature line. Under **Trim, extend, break, join** in **Properties**:
+
+| Button | What it does |
+|---|---|
+| {{ui:Trim}} | Click the line to cut against, then the part of the selected line to take away. The line ends at the crossing, at its own elevation there. A part taken out of the middle leaves two lines. |
+| {{ui:Extend}} | Click the line to reach. The nearer end of the selected line is carried on until it meets that line: a straight end straight on, an arc round its own circle. The elevation carries on at the end's own grade. |
+| {{ui:Break}} | Click where to cut the line in two. A closed line is opened there instead. |
+| {{ui:Join}} | Click the line to add to this one. The nearest ends are joined. If they do not meet, a straight segment bridges the gap, and the message says how wide the gap was and how far the elevations were apart. |
+| {{ui:Reverse}} | The line runs the other way: stations start from the other end and grades change sign. |
+
+Lines and arcs are met exactly, not on the short pieces an arc is drawn with. Each of these is one step for {{key:Mod+Z}}. A piece cut off a line stays in the terrains its line was in (see [Terrains from feature lines](topic:terrains)).
 
 ## Set elevations and grades
 
@@ -67,6 +104,13 @@ Choose **Use**:
 | Only drawn | It stays on the plan and goes out in DXF, DWG and PDF (layer C-GRAD-FEAT, 3D polylines), but the surfaces ignore it. |
 
 Volumes, sections and the 3D view include feature lines graded into the design, like pads. Each change is one step: {{key:Mod+Z}} undoes it.
+
+## Stroking interval and tags
+
+In a feature line's Properties:
+
+- **Stroking interval** adds hidden vertices along the straight segments of the line, that far apart (blank = 10 ft, or 3 m in a metric project; 0 = off). They are used only to triangulate where the line is a breakline of a terrain or of the existing ground, so a 500 ft line with two vertices beside a line with a vertex every 5 ft no longer makes long thin triangles that contour badly. The hidden vertices are never stored as vertices of the line and never shown, and their elevations follow the segment's grade. Curves are already in short pieces and are left as they are. The value is saved with the file; older builds ignore it.
+- **Tag** is free text such as *Pond 1*. {{ui:Add by filter…}} in a terrain's menu picks lines by tag (see [Terrains from feature lines](topic:terrains)).
 
 ## Sharing lines with your team
 

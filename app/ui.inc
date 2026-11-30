@@ -29,8 +29,9 @@ $__tools = [
     'File' => [   // i18n-ignore: the group's key (also its aria-label and data-group-menu); the visible name is ui.tb.group.*
         ['new', 'file-earmark-plus', Lang::t('ui.tb.new'), Lang::t('ui.tb.new.title')],
         ['open', 'folder2-open', Lang::t('ui.tb.open'), Lang::t('ui.tb.open.title')],
-        ['save', 'save', Lang::t('ui.tb.save'), Lang::t('ui.tb.save.title')],
-        ['save-older', 'clock-history', Lang::t('ui.tb.save-older'), Lang::t('ui.tb.save-older.title')],   // 0.11 DC.27: a copy for 0.10 and older (Save writes the large ids)
+        ['save', 'save', Lang::t('ui.tb.save'), Lang::t('ui.tb.save.title.native')],   // DC.130: new key (the old text names .civilcraft.json)
+        ['save-older', 'clock-history', Lang::t('ui.tb.save-older'), Lang::t('ui.tb.save-older.title')],
+        ['close', 'x-square', Lang::t('ui.tb.close'), Lang::t('ui.tb.close.title')],   // 0.12 FX.666 (m-1711)   // 0.11 DC.27: a copy for 0.10 and older (Save writes the large ids)
     ],
     'Export' => [   // i18n-ignore: the group's key (also its aria-label and data-group-menu); the visible name is ui.tb.group.*
         ['landxml', 'filetype-xml', Lang::t('ui.tb.landxml'), Lang::t('ui.tb.landxml.title')],
@@ -64,6 +65,7 @@ $__tools = [
         ['select', 'cursor', Lang::t('ui.tb.select'), Lang::t('ui.tb.select.title')],
         ['fit', 'arrows-fullscreen', Lang::t('ui.tb.fit'), Lang::t('ui.tb.fit.title')],
         ['view3d', 'badge-3d', Lang::t('ui.tb.view3d'), Lang::t('ui.tb.view3d.title')],
+        ['measure', 'rulers', Lang::t('ui.tb.measure'), Lang::t('ui.tb.measure.title')],   // 0.12 SU.2032 (#2032): Measure on the main toolbar too (it stays in Surface › More)
     ],
 ];
 // 0.4: a group's More menu (as Edit's) keeps the toolbar on one row at 1440 px: [cmd, label, title, key, role]
@@ -74,6 +76,8 @@ $__more = [
         ['gis-table', Lang::t('gist.tb'), Lang::t('gist.tb.title'), '', 'menuitem'],   // 0.9 SU.1080 round 2: attribute table (gis-table-ui.js)
         ['scan-start', Lang::t('scanin.cmd'), Lang::t('scanin.cmd.title'), '', 'menuitem'],   // Super 0.1: Start from a scan (scan-start-ui.js)
         ['feature', Lang::t('toolbar.feature'), Lang::t('toolbar.feature.title'), 'L', 'menuitemcheckbox'],
+        ['design-point', Lang::t('dp.tb'), Lang::t('dp.tb.title'), '', 'menuitemcheckbox'],   // 0.12 CV.7: the Design point tool (design-points-ui.js)
+        ['point-groups', Lang::t('pg.tb'), Lang::t('pg.tb.title'), '', 'menuitem'],   // 0.12 CV.8: the Point groups dialog (point-groups-ui.js)
         ['sections', Lang::t('toolbar.sections'), Lang::t('toolbar.sections.title'), 'X', 'menuitemcheckbox'],
         ['mass', Lang::t('ms.tb'), Lang::t('ms.tb.title'), '', 'menuitemcheckbox'],   // 0.7 LC.1: the Mass tool (massing-ui.js)
         ['river', Lang::t('sx.su957.tb'), Lang::t('sx.su957.tb.title'), '', 'menuitemcheckbox'],   // 0.8 SU.957: the River tool (river-ui.js; lab)
@@ -82,6 +86,8 @@ $__more = [
         ['ground-contours', Lang::t('sx.su911.tb'), Lang::t('sx.su911.tb.title'), '', 'menuitem'],   // 0.8 SU.911: terrain from contour lines (ground-ui.js)
         ['corridor-templates', Lang::t('tpl.tb'), Lang::t('tpl.tb.title'), '', 'menuitem'],   // 0.9 SU.1110: corridor templates (templates-ui.js)
         ['terrain-templates', Lang::t('tpl.tb.tt'), Lang::t('tpl.tb.tt.title'), '', 'menuitem'],   // 0.9 WB.6: terrain templates (templates-ui.js)
+        ['terrains', Lang::t('tn.tb'), Lang::t('tn.tb.title'), '', 'menuitem'],   // 0.12 SU.2115: terrains built from feature lines, the Terrains explorer (terrains-ui.js)
+        ['surface-merge', Lang::t('mg.tb'), Lang::t('mg.tb.title'), '', 'menuitem'],   // 0.12 #2167: merge order and clip boundaries (merge-ui.js)
         ['water', Lang::t('wm.tb'), Lang::t('wm.tb.title'), '', 'menuitem'],   // 0.8 LC.16: water mains (water-ui.js)
         ['issues', Lang::t('iss.tb'), Lang::t('iss.tb.title'), '', 'menuitem'],   // 0.10 CV.1: issues and BCF (issues-ui.js)
         ['utilities', Lang::t('un.tb'), Lang::t('un.tb.title'), '', 'menuitem'],   // 0.10 SU.1810: utility networks (utilnet-ui.js)
@@ -107,12 +113,21 @@ $__more = [
         ['landscape', Lang::t('ls.tb.workspace'), Lang::t('ls.tb.workspace.title'), '', 'menuitemcheckbox'],   // 0.7 LD: the Landscape workspace (landscape/landscape-ui.js)
         ['powerlines', Lang::t('pl.tb.workspace'), Lang::t('pl.tb.workspace.title'), '', 'menuitemcheckbox'],   // 0.7 PL: the Power lines workspace (powerline/powerline-ui.js)
     ],
+    'View' => [   // i18n-ignore (the group's key in $__tools, not shown) — 0.12 SU.2032 (#2032): the measure and label tools (measure-tools-ui.js)
+        ['measure-3d', Lang::t('mt.cmd.measure-3d'), Lang::t('mt.cmd.measure-3d.title'), '', 'menuitem'],
+        ['measure-sta', Lang::t('mt.cmd.measure-sta'), Lang::t('mt.cmd.measure-sta.title'), '', 'menuitem'],
+        ['label-soe', Lang::t('mt.cmd.label-soe'), Lang::t('mt.cmd.label-soe.title'), '', 'menuitem'],
+        ['label-point', Lang::t('mt.cmd.label-point'), Lang::t('mt.cmd.label-point.title'), '', 'menuitem'],
+        ['label-slope', Lang::t('mt.cmd.label-slope'), Lang::t('mt.cmd.label-slope.title'), '', 'menuitem'],
+        ['labels', Lang::t('mt.cmd.labels'), Lang::t('mt.cmd.labels.title'), '', 'menuitem'],
+    ],
 ];
 ?>
 <main id="main" class="cv" data-civilcraft data-pdf-worker="<?= e($__manifest['pdfWorker'] ?? '') ?>"<?php if ($__bimUrl): ?> data-bim-url="<?= e($__bimUrl) ?>" data-bim-app="<?= e($__bim['name']) ?>"<?php endif; ?>>
   <h1 class="visually-hidden"><?= Lang::e('ui.h1', ['app' => $app['name']]) ?></h1>
 
   <div class="cv-tools" role="toolbar" aria-label="<?= Lang::e('ui.tools') ?>">
+    <?php $__tools = array_merge(array_flip(['File', 'Edit', 'View']), $__tools); // ORS4 menu (owner 2026-11-27): File first, then Edit and View; each group keeps its key ?>
     <?php foreach ($__tools as $__group => $__items): ?>
       <div class="cv-tool-group" role="group" aria-label="<?= e($__group) ?>">
         <span class="cv-tool-label" aria-hidden="true"><?= Lang::e('ui.tb.group.' . strtolower($__group)) ?></span>
@@ -151,7 +166,7 @@ $__more = [
         </div>
       </div>
     <?php endforeach; ?>
-    <input type="file" class="visually-hidden" accept=".csv,.txt,.ifc,.ccbundle,.pnt,.xyz,.xml,.landxml,.json,.dwg,.dxf,.geojson,.kml,.kmz,.shp,.shx,.dbf,.prj,.cpg,.zip,.gpkg,.tif,.tiff,.asc,.las,.laz,.png,.jpg,.jpeg,.pgw,.pngw,.jgw,.jpgw,.wld,.pdf" multiple tabindex="-1" aria-hidden="true" data-file>
+    <input type="file" class="visually-hidden" accept=".csv,.txt,.ifc,.ccbundle,.pnt,.xyz,.xml,.landxml,.civilcraft,.json,.dwg,.dxf,.geojson,.kml,.kmz,.shp,.shx,.dbf,.prj,.cpg,.zip,.gpkg,.tif,.tiff,.asc,.las,.laz,.png,.jpg,.jpeg,.pgw,.pngw,.jgw,.jpgw,.wld,.pdf" multiple tabindex="-1" aria-hidden="true" data-file>
   </div>
 
   <aside class="cv-panel cv-left" aria-label="<?= Lang::e('ui.left') ?>">
@@ -214,6 +229,7 @@ $__more = [
       </div>
       <p class="cv-note"><?= Lang::e('ui.grid.note') ?></p>
       <div class="cv-links" data-surface-actions></div>
+      <div class="cv-mt" data-xsurfaces hidden></div>
     </section>
     <section class="cv-sec" data-af-open>
       <h2 class="cv-h"><?= Lang::e('ui.display') ?></h2>

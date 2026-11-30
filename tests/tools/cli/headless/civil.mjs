@@ -53,7 +53,7 @@ export class CivilSession {
     const m = await civilModules();
     const text = new TextDecoder('utf-8').decode(bytes).replace(/^﻿/, '');
     const base = String(name).replace(/^.*[\\/]/, '');
-    if (/\.civilcraft\.json$/i.test(base) || (extOf(base) === 'json' && text.includes('"civilcraft-project"'))) {
+    if (/\.civilcraft(\.json)?$/i.test(base) || (extOf(base) === 'json' && text.includes('"civilcraft-project"'))) {
       let obj;
       try { obj = JSON.parse(text); } catch (e) { throw new Error(base + ' is not a CivilCraft project (' + e.message + ').'); }
       const { project, notes } = m.Project.fromJSON(obj);

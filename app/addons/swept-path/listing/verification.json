@@ -59,6 +59,16 @@
    "id": "sp-env",
    "name": "Envelope on a long alignment",
    "result": "A 1.68 km diagonal run keeps a cell of at most 0.1 m, the swath equals the semitrailer width of 2.6 m, mid vertices lie on the band edge within the stated error, and on a short line it agrees with the core grid within 2 percent (bin/test-sweptpath.mjs)"
+  },
+  {
+   "id": "sp-drive",
+   "name": "Drive with the cursor in the real page",
+   "result": "In CivilCraft's own page, with a real mouse and keyboard, a run driven from the plan follows the pointer's trail, reverses with R, takes the last bit of the trail back, ends on a click or Enter and drops on Escape, with no console error (tools/sweptpath-engine/browser-sw4.mjs, 25 checks pass and none fail, run 2026-11-28)"
+  },
+  {
+   "id": "sp-junction",
+   "name": "Junction turns and heights from the profile in the real page",
+   "result": "On a T junction with 9 m returns, Check turns with the swept path says per corner what a semi-trailer needs (more than a lane out of the centre) and that a car stays clear, puts the worst turn on the plan and the curb as its obstacle; a run along an alignment takes the design profile (13 to 12.5, 0.625% steepest) and Stamp draws at those heights; turning the add-on off removes the button (tools/sweptpath-engine/browser-sw4.mjs, 35 checks pass and none fail; bin/test-sweptpath-junction.mjs 31 pass, run 2026-11-28)"
   }
  ]
 }

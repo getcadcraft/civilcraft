@@ -1,11 +1,11 @@
 ---
 title: Jaunumi 0.9 versijā (iepriekšējā)
-summary: Koridoru un reljefa veidnes, piesaistes un izvēles pogas, zīmējot, GIS analīze ar atribūtu tabulu, ēnas, saules raža, komforta un vēja pētījumi objektam, 3D renderēšanas skats un Punktu mākoņu un WaterCraft papildinājumi.
-keywords: jaunumi 0.9, iepriekšējais izlaidums, jaunumi, 0.9, izlaiduma piezīmes, koridoru veidnes, reljefa veidnes, veidņu redaktors, tipiskais šķērsgriezums, vairāki koridori, piesaiste, piesaistes, izvēle, pārvietot, kopēt, pagriezt, tangente, renderēt, 3d renderēšana, gis analīze, buferis, pārklāšana, telpiskā savienošana, atribūtu tabula, stils pēc atribūta, ēnu pētījums, saules raža, utci, āra komforts, vēja pētījums, openfoam, punktu mākoņi, las, laz, watercraft, ugunsdzēsības plūsma, hidrants, ūdens vecums, hlors, pieprasījumi, rīku padomi, izkārtojums, izlaiduma piezīmes, izmaiņas, 0.8, 0.8.1, versija, jaunas iespējas, lietus, vētras ūdens, applūšana, zemes darbi, līdzsvars, izrakums un uzbērums, pārvadāšana, labākais maršruts, mazāko izmaksu ceļš, trase, aizturēšanas dīķis, noteka, nolaišanās, brīvais augstums, progress, uzmērījums, drons, krātuve, adrese uz objektu, gabals, augsne, plūdi, nogāzes stabilitāte, bišopa, sēšanās, krustojums, marķējums, zīmes, redzamības attālums, izlīdzināšana, mazāko kvadrātu, poligons, atklātā raktuve, bloku modelis, radio saite, fresnele, pārmija, pārmijas, valodas, problēmas, tiešraide, dwg
-from: 4664522c
+summary: Koridoru un reljefa veidnes, piesaistes un izvēles pogas, zīmējot, GIS analīze ar atribūtu tabulu, ēnas, saules raža, komforta un vēja pētījumi objektam, 3D renderēšanas skats un Punktu mākoņu un WaterWorks papildinājumi.
+keywords: jaunumi 0.9, iepriekšējais izlaidums, jaunumi, 0.9, izlaiduma piezīmes, koridoru veidnes, reljefa veidnes, veidņu redaktors, tipiskais šķērsgriezums, vairāki koridori, piesaiste, piesaistes, izvēle, pārvietot, kopēt, pagriezt, tangente, renderēt, 3d renderēšana, gis analīze, buferis, pārklāšana, telpiskā savienošana, atribūtu tabula, stils pēc atribūta, ēnu pētījums, saules raža, utci, āra komforts, vēja pētījums, openfoam, punktu mākoņi, las, laz, waterworks, ugunsdzēsības plūsma, hidrants, ūdens vecums, hlors, pieprasījumi, rīku padomi, izkārtojums, izlaiduma piezīmes, izmaiņas, 0.8, 0.8.1, versija, jaunas iespējas, lietus, vētras ūdens, applūšana, zemes darbi, līdzsvars, izrakums un uzbērums, pārvadāšana, labākais maršruts, mazāko izmaksu ceļš, trase, aizturēšanas dīķis, noteka, nolaišanās, brīvais augstums, progress, uzmērījums, drons, krātuve, adrese uz objektu, gabals, augsne, plūdi, nogāzes stabilitāte, bišopa, sēšanās, krustojums, marķējums, zīmes, redzamības attālums, izlīdzināšana, mazāko kvadrātu, poligons, atklātā raktuve, bloku modelis, radio saite, fresnele, pārmija, pārmijas, valodas, problēmas, tiešraide, dwg
+from: 76946178
 ---
 
-Šis ir tas, kas mainījās CivilCraft 0.9 versijā, salīdzinot ar 0.8.1. CivilCraft 0.9 ir daļa no CadCraft Studio 0.9 un tā astoņām lietotnēm. Galvenās daļas ir koridoru un reljefa veidnes, piesaistes zīmēšanas laikā, GIS analīze, pētījumi par objekta saulēm, saules ražu, komfortu un vēju, kā arī divi papildinājumi: Punktu mākoņi un WaterCraft.
+Šis ir tas, kas mainījās CivilCraft 0.9 versijā, salīdzinot ar 0.8.1. CivilCraft 0.9 ir daļa no CadCraft Studio 0.9 un tā astoņām lietotnēm. Galvenās daļas ir koridoru un reljefa veidnes, piesaistes zīmēšanas laikā, GIS analīze, pētījumi par objekta saulēm, saules ražu, komfortu un vēju, kā arī divi papildinājumi: Punktu mākoņi un WaterWorks.
 
 ## Jauns
 
@@ -37,9 +37,9 @@ from: 4664522c
 
 - Ieslēdziet {{ui:Punktu mākoņi}} sadaļā {{ui:Iestatījumi}} › {{ui:Papildinājumi}}; labās puses panelī parādās cilne Punktu mākoņi. Atveriet LAS vai LAZ failu, notīriet to, sakārtojiet pēc zemes, veģetācijas un ēkām, izveidojiet zemi, horizontāles un apjomus un eksportējiet LAS vai LAZ. Skatiet [Punktu mākoņi no drona vai skenera](topic:point-clouds).
 
-### WaterCraft (papildinājums)
+### WaterWorks (papildinājums)
 
-- Ieslēdziet {{ui:WaterCraft (ūdens sadale)}} sadaļā {{ui:Iestatījumi}} › {{ui:Papildinājumi}}; parādās cilne WaterCraft. Tajā ir pieprasījumi no patērētājiem, ugunsdzēsības plūsma pie katra hidranta, kura maģistrāles pārtraukums ir vissvarīgākais, un ūdens vecums un hlors, katrs saglabāts kā CSV. Skatiet [WaterCraft: patēriņš, ugunsdzēsības plūsma, pārtraukumi un ūdens vecums](topic:watercraft).
+- Ieslēdziet {{ui:WaterWorks}} sadaļā {{ui:Iestatījumi}} › {{ui:Papildinājumi}}; parādās cilne WaterWorks. Tajā ir pieprasījumi no patērētājiem, ugunsdzēsības plūsma pie katra hidranta, kura maģistrāles pārtraukums ir vissvarīgākais, un ūdens vecums un hlors, katrs saglabāts kā CSV. Skatiet [WaterWorks: patēriņš, ugunsdzēsības plūsma, pārtraukumi un ūdens vecums](topic:waterworks).
 
 ### Darbs kopā
 
@@ -66,7 +66,7 @@ from: 4664522c
 - Punktu mākoņi tika pārbaudīti uz izdomātiem failiem, nevis uz reāla drona uzmērījuma. Tiek lasīti tikai LAS un LAZ.
 - GIS analīze tika pārbaudīta uz izdomātiem slāņiem.
 - Ēnas, saule un komforts ir plānošanas aprēķini; vējš ir nevalidēts skrīnings. Nekas no tā nav projektēšanas vērtība.
-- WaterCraft ir aprēķinu palīglīdzeklis, pārbaudīts uz izdomātiem tīkliem. Ūdens inženieris nosaka, cik daudz skaitļi ir vērti.
+- WaterWorks ir aprēķinu palīglīdzeklis, pārbaudīts uz izdomātiem tīkliem. Ūdens inženieris nosaka, cik daudz skaitļi ir vērti.
 - Valodas, kas nav angļu, ir mašīntulkoti melnraksti.
 - Windows instalētāji nav parakstīti ar kodu, un macOS diska attēls nav notarizēts.
 

@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Nė viena vieta netelpa: padidinkite sklypą arba sumažinkite vietas.",
   "sp.pk.fine": "Transporto priemonė įsuka į sunkiausią vietą nesiliesdama prie kaimyninių ir neviršydama savo vairavimo ribos.",
   "sp.pk.trouble": "Kaimyninių vietų liečiama: {n}; pasiekta vairavimo ar sąlankos ribų: {p}.",
-  "sp.pk.note": "Sunkiausia vieta yra paskutinė paskutinėje eilėje. Trajektorija – išlygintas posūkis iš važiavimo juostos; tikras vairuotojas gali pasielgti geriau ar blogiau."
+  "sp.pk.note": "Sunkiausia vieta yra paskutinė paskutinėje eilėje. Trajektorija – išlygintas posūkis iš važiavimo juostos; tikras vairuotojas gali pasielgti geriau ar blogiau.",
+  "sp.fig.field": "Skaičius",
+  "sp.fig.value": "Reikšmė",
+  "sp.fig.source": "Iš kur nuskaityta",
+  "sp.fig.check": "Patikrino asmuo",
+  "sp.fig.link": "atidaryti tekstą",
+  "sp.fig.read": "perskaityta {date}",
+  "sp.fig.notchecked": "nepatikrinta",
+  "sp.fig.checked": "patikrinta {date}",
+  "sp.fig.tick": "Pažymėti {field} kaip patikrintą pagal šaltinį",
+  "sp.fig.some": "{n} iš {total} skaičių patikrinta. Skaičius laikomas nepatikrintu, kol asmuo jo nepažymės pagal cituojamą tekstą.",
+  "sp.fig.all": "Visi {total} skaičiai pažymėti kaip patikrinti pagal šaltinius.",
+  "sp.fig.dropped": "Neįtraukti skaičiai, kurių šaltinis neužbaigtas: {list}."
 }

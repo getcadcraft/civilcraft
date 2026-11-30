@@ -12,6 +12,8 @@
   "ww.engine": "Diğer motor: {name} ({license}) {why}",
   "ww.engine.held": "henüz sunulmuyor: lisansı sahibine bağlı ve bunun için hiçbir betik yayımlanmadı.",
   "ww.engine.ok": "bu bilgisayarda kurulu olduğunda CadCraft Studio üzerinden çalıştırılabilir.",
+  "ww.settler": "Çökeltici: çamur tabakası {h} m / {H} m (en az {th} g/m3 olan katmanlar), çıkış suyu katı maddesi {x} g/m3, alt akış {u} g/m3.",
+  "ww.settler.key": "Katmanlar alttan yukarıya, katılar logaritmik ölçekte; besleme katmanı renkli, çamur tabakası gölgeli.",
   "calc.pick": "Hesaplayıcı",
   "calc.input": "Girdi (JSON)",
   "calc.lede": "Bir hesaplayıcı seçin, örnek girdiyi düzenleyin ve çalıştırın. Bir hesap yardımcısıdır, mühendislik onayı değildir: yazılan sabitler gözden geçirme için işaretlenir.",

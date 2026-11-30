@@ -1,0 +1,267 @@
+{
+ "format": "cadcraft-library-item",
+ "format_version": 1,
+ "uuid": "d6ec8d12-a12e-5057-8437-99649a15e7db",
+ "version": 1,
+ "name": "Parametric shelving unit, elevation",
+ "kind": "furniture",
+ "category": "furniture/storage",
+ "description": "A shelving unit seen from the front: width, height, board thickness and a number of shelves spaced evenly. The clear gap is worked out and written on it.",
+ "maker": "",
+ "model": "",
+ "ifc": {
+  "class": "IfcFurniture",
+  "predefined": "NOTDEFINED"
+ },
+ "plan": {
+  "layers": [
+   {
+    "name": "PB-OUTLINE",
+    "color": 7
+   },
+   {
+    "name": "PB-DETAIL",
+    "color": 8
+   },
+   {
+    "name": "PB-CENTER",
+    "color": 1
+   },
+   {
+    "name": "PB-TEXT",
+    "color": 3
+   }
+  ],
+  "entities": [
+   {
+    "type": "poly",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "pts": [
+     [
+      0,
+      0
+     ],
+     [
+      900,
+      0
+     ],
+     [
+      900,
+      1800
+     ],
+     [
+      0,
+      1800
+     ]
+    ],
+    "closed": true
+   },
+   {
+    "type": "poly",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "pts": [
+     [
+      18,
+      18
+     ],
+     [
+      882,
+      18
+     ],
+     [
+      882,
+      1782
+     ],
+     [
+      18,
+      1782
+     ]
+    ],
+    "closed": true
+   },
+   {
+    "type": "poly",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "pts": [
+     [
+      18,
+      356.4
+     ],
+     [
+      882,
+      356.4
+     ],
+     [
+      882,
+      374.4
+     ],
+     [
+      18,
+      374.4
+     ]
+    ],
+    "closed": true
+   },
+   {
+    "type": "text",
+    "layer": "PB-TEXT",
+    "color": null,
+    "x": 60,
+    "y": 60,
+    "h": 50,
+    "rot": 0,
+    "value": "gap 338"
+   }
+  ]
+ },
+ "body": null,
+ "params": {
+  "width": 900,
+  "depth": 1800,
+  "height": 1800,
+  "remarks": "Parametric block: the sizes here are its starting sizes."
+ },
+ "source_attrs": {},
+ "license": {
+  "id": "CC0-1.0"
+ },
+ "dynamic": {
+  "format": "cadcraft-parametric-block",
+  "version": 1,
+  "params": [
+   {
+    "name": "Width",
+    "expr": "900",
+    "kind": "length",
+    "min": 300,
+    "max": 2400,
+    "step": 50
+   },
+   {
+    "name": "Height",
+    "expr": "1800",
+    "kind": "length",
+    "min": 400,
+    "max": 2700,
+    "step": 50
+   },
+   {
+    "name": "Shelves",
+    "expr": "4",
+    "kind": "count",
+    "min": 0,
+    "max": 20,
+    "step": 1
+   },
+   {
+    "name": "Board",
+    "expr": "18",
+    "kind": "length",
+    "list": [
+     12,
+     15,
+     16,
+     18,
+     19,
+     22,
+     25
+    ]
+   },
+   {
+    "name": "Gap",
+    "expr": "(Height - 2 * Board - Shelves * Board) / (Shelves + 1)",
+    "kind": "length",
+    "note": "Worked out: the clear height between boards"
+   }
+  ],
+  "acts": [
+   {
+    "t": "set",
+    "key": 0,
+    "f": {
+     "x0": "0",
+     "y0": "0",
+     "x1": "Width",
+     "y1": "0",
+     "x2": "Width",
+     "y2": "Height",
+     "x3": "0",
+     "y3": "Height"
+    }
+   },
+   {
+    "t": "set",
+    "key": 1,
+    "f": {
+     "x0": "Board",
+     "y0": "Board",
+     "x1": "Width - Board",
+     "y1": "Board",
+     "x2": "Width - Board",
+     "y2": "Height - Board",
+     "x3": "Board",
+     "y3": "Height - Board"
+    }
+   },
+   {
+    "t": "set",
+    "key": 2,
+    "f": {
+     "x0": "Board",
+     "y0": "Board + Gap",
+     "x1": "Width - Board",
+     "y1": "Board + Gap",
+     "x2": "Width - Board",
+     "y2": "Board + Gap + Board",
+     "x3": "Board",
+     "y3": "Board + Gap + Board"
+    }
+   },
+   {
+    "t": "array",
+    "keys": [
+     2
+    ],
+    "n": "Shelves",
+    "dx": "0",
+    "dy": "Gap + Board"
+   },
+   {
+    "t": "set",
+    "key": 3,
+    "f": {
+     "x": "Board + 40",
+     "y": "Board + 40"
+    }
+   },
+   {
+    "t": "label",
+    "key": 3,
+    "text": "gap {Gap:0}"
+   }
+  ],
+  "grips": [
+   {
+    "t": "linear",
+    "name": "Width",
+    "param": "Width",
+    "x": "Width",
+    "y": "Height / 2",
+    "ax": 1,
+    "ay": 0
+   },
+   {
+    "t": "linear",
+    "name": "Height",
+    "param": "Height",
+    "x": "Width / 2",
+    "y": "Height",
+    "ax": 0,
+    "ay": 1
+   }
+  ]
+ }
+}

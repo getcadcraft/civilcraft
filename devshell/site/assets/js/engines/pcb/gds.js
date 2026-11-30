@@ -6,6 +6,7 @@
  */
 import { polyArea, bbox, pointInPoly, polyEdges, segSegDist } from './geom.js';
 import { problem } from './board.js';
+import { msg as say } from './messages.js';
 
 const REC = { HEADER: 0x00, BGNLIB: 0x01, LIBNAME: 0x02, UNITS: 0x03, ENDLIB: 0x04, BGNSTR: 0x05, STRNAME: 0x06, ENDSTR: 0x07, BOUNDARY: 0x08, PATH: 0x09, SREF: 0x0a, AREF: 0x0b, TEXT: 0x0c, LAYER: 0x0d, DATATYPE: 0x0e, WIDTH: 0x0f, XY: 0x10, ENDEL: 0x11, SNAME: 0x12, COLROW: 0x13, NODE: 0x15, TEXTTYPE: 0x16, PRESENTATION: 0x17, STRING: 0x19, STRANS: 0x1a, MAG: 0x1b, ANGLE: 0x1c, PATHTYPE: 0x21, BOX: 0x2d, BOXTYPE: 0x2e };
 const NAME = Object.fromEntries(Object.entries(REC).map(([k, v]) => [v, k]));
@@ -22,13 +23,13 @@ export function toReal8(v) {
 /** Parse a GDSII stream. Returns {lib: {name, userPerDb, metersPerDb, cells: {name: {elements}}, order}, problems}. Unknown records are skipped and counted. */
 export function readGds(bytes, { maxBytes = 512 * 1024 * 1024 } = {}) {
   const problems = [], lib = { name: '', userPerDb: 0.001, metersPerDb: 1e-9, cells: {}, order: [], version: 0 };
-  if (bytes.length > maxBytes) return { lib, problems: [problem('gds.read.too-big', 'The file is larger than the ' + maxBytes + ' byte limit.')] };
+  if (bytes.length > maxBytes) return { lib, problems: [problem('gds.read.too-big', say('boardlink.m.gds.the_file_is_larger_than', { maxBytes }))] };
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength); let o = 0, cell = null, el = null, ended = false, skipped = 0, bad = false;
   const ints = (a, w) => { const r = []; for (let i = 0; i + w <= a.length; i += w) r.push(w === 2 ? dv.getInt16(a.start + i) : dv.getInt32(a.start + i)); return r; };
   const str = (a) => { let s = ''; for (let i = 0; i < a.len; i++) { const c = bytes[a.start + i]; if (c) s += String.fromCharCode(c); } return s; };
   while (o + 4 <= bytes.length && !ended) {
     const len = dv.getUint16(o), type = bytes[o + 2];
-    if (len < 4 || o + len > bytes.length) { problems.push(problem('gds.read.truncated', 'A record at byte ' + o + ' has length ' + len + ' and runs past the end of the file.')); bad = true; break; }
+    if (len < 4 || o + len > bytes.length) { problems.push(problem('gds.read.truncated', say('boardlink.m.gds.a_record_at_byte_has', { o, len }))); bad = true; break; }
     const a = { start: o + 4, len: len - 4 }; o += len;
     const d2 = () => ints({ start: a.start, length: a.len }, 2), d4 = () => ints({ start: a.start, length: a.len }, 4);
     switch (type) {
@@ -36,7 +37,7 @@ export function readGds(bytes, { maxBytes = 512 * 1024 * 1024 } = {}) {
       case REC.BGNLIB: break; case REC.LIBNAME: lib.name = str(a); break;
       case REC.UNITS: lib.userPerDb = real8(bytes, a.start); lib.metersPerDb = real8(bytes, a.start + 8); break;
       case REC.BGNSTR: cell = { name: '', elements: [] }; break;
-      case REC.STRNAME: if (cell) { cell.name = str(a); if (lib.cells[cell.name]) problems.push(problem('gds.read.duplicate-cell', 'Cell ' + cell.name + ' appears twice; the later one wins.', { severity: 'warning' })); lib.cells[cell.name] = cell; lib.order.push(cell.name); } break;
+      case REC.STRNAME: if (cell) { cell.name = str(a); if (lib.cells[cell.name]) problems.push(problem('gds.read.duplicate-cell', say('boardlink.m.gds.cell_appears_twice_the_later', { name: cell.name }), { severity: 'warning' })); lib.cells[cell.name] = cell; lib.order.push(cell.name); } break;
       case REC.ENDSTR: cell = null; break;
       case REC.BOUNDARY: case REC.PATH: case REC.SREF: case REC.AREF: case REC.TEXT: case REC.BOX: case REC.NODE: el = { type: NAME[type].toLowerCase(), layer: 0, datatype: 0, pts: [], width: 0, pathtype: 0, strans: 0, mag: 1, angle: 0 }; break;
       case REC.LAYER: if (el) el.layer = d2()[0]; break; case REC.DATATYPE: case REC.TEXTTYPE: case REC.BOXTYPE: if (el) el.datatype = d2()[0]; break;
@@ -50,11 +51,11 @@ export function readGds(bytes, { maxBytes = 512 * 1024 * 1024 } = {}) {
       default: skipped++;
     }
   }
-  if (!ended && !bad) problems.push(problem('gds.read.no-endlib', 'The stream has no ENDLIB record.', { severity: 'warning' }));
+  if (!ended && !bad) problems.push(problem('gds.read.no-endlib', say('boardlink.m.gds.the_stream_has_no_endlib'), { severity: 'warning' }));
   if (skipped) problems.push(problem('gds.read.skipped', skipped + ' record(s) of kinds this reader does not use were skipped (properties, plex, node data).', { severity: 'info' }));
   for (const c of Object.values(lib.cells)) for (const e of c.elements) {
-    if ((e.type === 'boundary') && (e.pts.length < 4)) problems.push(problem('gds.read.boundary', 'A boundary in ' + c.name + ' has fewer than 4 points.', { severity: 'warning' }));
-    if ((e.type === 'sref' || e.type === 'aref') && !lib.cells[e.ref]) problems.push(problem('gds.read.missing-cell', c.name + ' places cell ' + e.ref + ', which is not in the file.'));
+    if ((e.type === 'boundary') && (e.pts.length < 4)) problems.push(problem('gds.read.boundary', say('boardlink.m.gds.a_boundary_in_has_fewer', { name: c.name }), { severity: 'warning' }));
+    if ((e.type === 'sref' || e.type === 'aref') && !lib.cells[e.ref]) problems.push(problem('gds.read.missing-cell', say('boardlink.m.gds.places_cell_which_is_not', { name: c.name, ref: e.ref })));
   }
   return { lib, problems };
 }
@@ -107,15 +108,15 @@ export function flatten(lib, cellName, { maxShapes = 5e6 } = {}) {
   };
   const walk = (name, ox, oy, e0, depth, stack) => {
     const cell = lib.cells[name]; if (!cell) return;
-    if (depth > 64) { problems.push(problem('gds.flatten.depth', 'Hierarchy deeper than 64 levels at ' + name + '; cut.')); return; }
+    if (depth > 64) { problems.push(problem('gds.flatten.depth', say('boardlink.m.gds.hierarchy_deeper_than_64_levels', { name }))); return; }
     for (const e of cell.elements) {
-      if (shapes.length > maxShapes) { problems.push(problem('gds.flatten.too-many', 'More than ' + maxShapes + ' shapes; flattening stopped.')); return; }
+      if (shapes.length > maxShapes) { problems.push(problem('gds.flatten.too-many', say('boardlink.m.gds.more_than_shapes_flattening_stopped', { maxShapes }))); return; }
       const T = (pts) => (e0 ? xf(pts, e0, 0, 0).map((p) => [p[0] + ox, p[1] + oy]) : pts.map((p) => [p[0] + ox, p[1] + oy]));
       if (e.type === 'boundary' || e.type === 'box') { const p = e.type === 'box' ? e.pts.slice(0, 4) : e.pts.slice(0, -1); if (p.length >= 3) shapes.push({ layer: e.layer, datatype: e.datatype, poly: T(p) }); }
       else if (e.type === 'path') { const p = pathPoly(e); if (p) shapes.push({ layer: e.layer, datatype: e.datatype, poly: T(p) }); }
       else if (e.type === 'text') texts.push({ layer: e.layer, text: e.text, at: T([e.pts[0]])[0] });
       else if (e.type === 'sref' || e.type === 'aref') {
-        if (stack.includes(e.ref)) { problems.push(problem('gds.flatten.loop', 'Cell ' + e.ref + ' contains itself through ' + stack.join(' > ') + '; the loop was cut.')); continue; }
+        if (stack.includes(e.ref)) { problems.push(problem('gds.flatten.loop', say('boardlink.m.gds.cell_contains_itself_through_the', { ref: e.ref, stack: stack.join(' > ') }))); continue; }
         const place = (px, py) => { const t = e0 ? xf([[px, py]], e0, 0, 0)[0] : [px, py]; walk(e.ref, t[0] + ox, t[1] + oy, composed(e0, e), depth + 1, [...stack, e.ref]); };
         if (e.type === 'sref') place(e.pts[0][0], e.pts[0][1]);
         else { const [o, c, r] = e.pts, cs = [(c[0] - o[0]) / e.cols, (c[1] - o[1]) / e.cols], rs = [(r[0] - o[0]) / e.rows, (r[1] - o[1]) / e.rows]; for (let i = 0; i < e.cols; i++) for (let j = 0; j < e.rows; j++) place(o[0] + cs[0] * i + rs[0] * j, o[1] + cs[1] * i + rs[1] * j); }
@@ -124,7 +125,7 @@ export function flatten(lib, cellName, { maxShapes = 5e6 } = {}) {
   };
   // compose a child's transform with its parent's (parent applied after child): reflection toggles, mags multiply, angles add (with the parent's reflection flipping the child's)
   const composed = (parent, child) => { if (!parent) return { strans: child.strans, mag: child.mag, angle: child.angle }; const pr = parent.strans & 0x8000 ? -1 : 1, cr = child.strans & 0x8000 ? 1 : 0; return { strans: (pr === -1) !== !!cr ? 0x8000 : 0, mag: parent.mag * child.mag, angle: parent.angle + pr * child.angle }; };
-  if (!lib.cells[cellName]) return { shapes, texts, problems: [problem('gds.flatten.no-cell', 'No cell named ' + cellName + '.')] };
+  if (!lib.cells[cellName]) return { shapes, texts, problems: [problem('gds.flatten.no-cell', say('boardlink.m.gds.no_cell_named', { cellName }))] };
   walk(cellName, 0, 0, null, 0, [cellName]);
   const k = lib.userPerDb; // database units → user units
   for (const s of shapes) s.poly = s.poly.map((p) => [p[0] * k, p[1] * k]); for (const t of texts) t.at = [t.at[0] * k, t.at[1] * k];
@@ -152,12 +153,12 @@ export function layerSummary(shapes, map) {
 export function layoutDrc(shapes, map, rules) {
   const out = [];
   for (const r of rules) {
-    const m = map.layers.find((x) => x.name === r.layer); if (!m) { out.push(problem('layout.rule-layer', 'Rule for ' + r.layer + ' names a layer the map does not have.')); continue; }
+    const m = map.layers.find((x) => x.name === r.layer); if (!m) { out.push(problem('layout.rule-layer', say('boardlink.m.gds.rule_for_names_a_layer', { layer: r.layer }))); continue; }
     const polys = shapes.filter((s) => s.layer === m.gds[0] && s.datatype === m.gds[1]).map((s) => s.poly), boxes = polys.map(bbox);
     polys.forEach((P, i) => {
       const a = Math.abs(polyArea(P));
-      if (r.minArea && a < r.minArea - 1e-12) out.push(problem('layout.min-area', r.layer + ' shape at (' + P[0].map((v) => +v.toFixed(3)).join(', ') + ') has area ' + +a.toFixed(4) + '; the minimum is ' + r.minArea + '.', { rule: 'minArea', layer: r.layer, found: a, req: r.minArea, at: P[0] }));
-      if (r.minWidth) { const w = narrowest(P, r.minWidth); if (w !== null) out.push(problem('layout.min-width', r.layer + ' shape at (' + P[0].map((v) => +v.toFixed(3)).join(', ') + ') is ' + +w.toFixed(4) + ' wide; the minimum is ' + r.minWidth + '.', { rule: 'minWidth', layer: r.layer, found: +w.toFixed(4), req: r.minWidth, at: P[0] })); }
+      if (r.minArea && a < r.minArea - 1e-12) out.push(problem('layout.min-area', say('boardlink.m.gds.shape_has_area', { layer: r.layer, at: P[0].map((v) => +v.toFixed(3)).join(', '), area: +a.toFixed(4), minArea: r.minArea }), { rule: 'minArea', layer: r.layer, found: a, req: r.minArea, at: P[0] }));
+      if (r.minWidth) { const w = narrowest(P, r.minWidth); if (w !== null) out.push(problem('layout.min-width', say('boardlink.m.gds.shape_is_wide', { layer: r.layer, at: P[0].map((v) => +v.toFixed(3)).join(', '), width: +w.toFixed(4), minWidth: r.minWidth }), { rule: 'minWidth', layer: r.layer, found: +w.toFixed(4), req: r.minWidth, at: P[0] })); }
     });
     if (r.minSpace) {
       const cell = Math.max(r.minSpace * 4, 1), grid = new Map(), seen = new Set();
@@ -165,7 +166,7 @@ export function layoutDrc(shapes, map, rules) {
       for (const l of grid.values()) for (let a = 0; a < l.length; a++) for (let b = a + 1; b < l.length; b++) {
         const i = l[a], j = l[b], k = i + ':' + j; if (seen.has(k)) continue; seen.add(k);
         const A = boxes[i], B = boxes[j]; if (A[0] - B[2] > r.minSpace || B[0] - A[2] > r.minSpace || A[1] - B[3] > r.minSpace || B[1] - A[3] > r.minSpace) continue;
-        const d = polyDist(polys[i], polys[j]); if (d > 0 && d < r.minSpace - 1e-12) out.push(problem('layout.min-space', r.layer + ' shapes are ' + +d.toFixed(4) + ' apart near (' + polys[i][0].map((v) => +v.toFixed(3)).join(', ') + '); the minimum is ' + r.minSpace + '.', { rule: 'minSpace', layer: r.layer, found: +d.toFixed(4), req: r.minSpace, at: polys[i][0] }));
+        const d = polyDist(polys[i], polys[j]); if (d > 0 && d < r.minSpace - 1e-12) out.push(problem('layout.min-space', say('boardlink.m.gds.shapes_are_apart', { layer: r.layer, gap: +d.toFixed(4), at: polys[i][0].map((v) => +v.toFixed(3)).join(', '), minSpace: r.minSpace }), { rule: 'minSpace', layer: r.layer, found: +d.toFixed(4), req: r.minSpace, at: polys[i][0] }));
       }
     }
   }

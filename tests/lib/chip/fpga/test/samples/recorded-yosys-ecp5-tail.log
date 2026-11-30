@@ -1,0 +1,110 @@
+Parsing Verilog input from `/usr/bin/../share/yosys/ecp5/cells_map.v' to AST representation.
+Generating RTLIL representation for module `\$_DFF_N_'.
+Generating RTLIL representation for module `\$_DFF_P_'.
+Generating RTLIL representation for module `\$_DFFE_NN_'.
+Generating RTLIL representation for module `\$_DFFE_PN_'.
+Generating RTLIL representation for module `\$_DFFE_NP_'.
+Generating RTLIL representation for module `\$_DFFE_PP_'.
+Generating RTLIL representation for module `\$_DFF_NN0_'.
+Generating RTLIL representation for module `\$_DFF_NN1_'.
+Generating RTLIL representation for module `\$_DFF_PN0_'.
+Generating RTLIL representation for module `\$_DFF_PN1_'.
+Generating RTLIL representation for module `\$_DFF_NP0_'.
+Generating RTLIL representation for module `\$_DFF_NP1_'.
+Generating RTLIL representation for module `\$_DFF_PP0_'.
+Generating RTLIL representation for module `\$_DFF_PP1_'.
+Generating RTLIL representation for module `\$__DFFS_NN0_'.
+Generating RTLIL representation for module `\$__DFFS_NN1_'.
+Generating RTLIL representation for module `\$__DFFS_PN0_'.
+Generating RTLIL representation for module `\$__DFFS_PN1_'.
+Generating RTLIL representation for module `\$__DFFS_NP0_'.
+Generating RTLIL representation for module `\$__DFFS_NP1_'.
+Generating RTLIL representation for module `\$__DFFS_PP0_'.
+Generating RTLIL representation for module `\$__DFFS_PP1_'.
+Generating RTLIL representation for module `\$__DFFE_NN0'.
+Generating RTLIL representation for module `\$__DFFE_NN1'.
+Generating RTLIL representation for module `\$__DFFE_PN0'.
+Generating RTLIL representation for module `\$__DFFE_PN1'.
+Generating RTLIL representation for module `\$__DFFE_NP0'.
+Generating RTLIL representation for module `\$__DFFE_NP1'.
+Generating RTLIL representation for module `\$__DFFE_PP0'.
+Generating RTLIL representation for module `\$__DFFE_PP1'.
+Generating RTLIL representation for module `\$__DFFSE_NN0'.
+Generating RTLIL representation for module `\$__DFFSE_NN1'.
+Generating RTLIL representation for module `\$__DFFSE_PN0'.
+Generating RTLIL representation for module `\$__DFFSE_PN1'.
+Generating RTLIL representation for module `\$__DFFSE_NP0'.
+Generating RTLIL representation for module `\$__DFFSE_NP1'.
+Generating RTLIL representation for module `\$__DFFSE_PP0'.
+Generating RTLIL representation for module `\$__DFFSE_PP1'.
+Generating RTLIL representation for module `\FD1S3BX'.
+Generating RTLIL representation for module `\FD1S3DX'.
+Generating RTLIL representation for module `\FD1S3IX'.
+Generating RTLIL representation for module `\FD1S3JX'.
+Generating RTLIL representation for module `\IB'.
+Generating RTLIL representation for module `\IBPU'.
+Generating RTLIL representation for module `\IBPD'.
+Generating RTLIL representation for module `\OB'.
+Generating RTLIL representation for module `\OBZ'.
+Generating RTLIL representation for module `\OBZPU'.
+Generating RTLIL representation for module `\OBZPD'.
+Generating RTLIL representation for module `\OBCO'.
+Generating RTLIL representation for module `\BB'.
+Generating RTLIL representation for module `\BBPU'.
+Generating RTLIL representation for module `\BBPD'.
+Generating RTLIL representation for module `\ILVDS'.
+Generating RTLIL representation for module `\OLVDS'.
+Generating RTLIL representation for module `\IFS1P3BX'.
+Generating RTLIL representation for module `\IFS1P3DX'.
+Generating RTLIL representation for module `\IFS1P3IX'.
+Generating RTLIL representation for module `\IFS1P3JX'.
+Generating RTLIL representation for module `\OFS1P3BX'.
+Generating RTLIL representation for module `\OFS1P3DX'.
+Generating RTLIL representation for module `\OFS1P3IX'.
+Generating RTLIL representation for module `\OFS1P3JX'.
+Generating RTLIL representation for module `\$lut'.
+Successfully finished Verilog frontend.
+
+2.27.2. Continuing TECHMAP pass.
+Using template $paramod\$lut\WIDTH=2\LUT=4'0110 for cells of type $lut.
+Using template $paramod\$lut\WIDTH=3\LUT=8'01111000 for cells of type $lut.
+Using template $paramod\$lut\WIDTH=4\LUT=16'0111111110000000 for cells of type $lut.
+Using template $paramod\$lut\WIDTH=1\LUT=2'01 for cells of type $lut.
+No more expansions possible.
+<suppressed ~48 debug messages>
+Removed 0 unused cells and 8 unused wires.
+
+2.28. Executing HIERARCHY pass (managing design hierarchy).
+
+2.28.1. Analyzing design hierarchy..
+Top module:  \blink
+
+2.28.2. Analyzing design hierarchy..
+Top module:  \blink
+Removed 0 unused modules.
+
+2.29. Printing statistics.
+
+=== blink ===
+
+   Number of wires:                  4
+   Number of wire bits:             10
+   Number of public wires:           3
+   Number of public wire bits:       6
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                  9
+     LUT4                            4
+     TRELLIS_FF                      5
+
+2.30. Executing CHECK pass (checking for obvious problems).
+checking module blink..
+found and reported 0 problems.
+
+2.31. Executing JSON backend.
+
+End of script. Logfile hash: e2e39765a7
+CPU: user 0.67s system 0.11s, MEM: 153.12 MB total, 147.40 MB resident
+Yosys 0.9 (git sha1 1979e0b)
+Time spent: 70% 12x read_verilog (0 sec), 9% 1x share (0 sec), ...

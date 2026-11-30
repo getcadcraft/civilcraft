@@ -2,7 +2,7 @@
 title: Mitä uutta versiossa 0.7 (aiemmin)
 summary: CivilCraft 0.7 lisää voimalinjatyötilan (ilmajohdot ja maakaapelit omien kirjastojen kanssa, roikkuma ja jännitys, vapaaetäisyys- ja lujuustarkistukset, vetotaulukot, määrät, arkit ja GIS), maisematyötilan (kasvilista, istutussuunnitelmat ja -luettelot, maisematasaus, päällystys, seinät ja portaat, kastelun laskenta-apu, maisema-arkit ja vapaamuotoiset kohteet), rakennusmassat kirjoittamiesi kaavamääräysten ja aurinkotuntien kanssa, klotoidikaaret, osista rakennetut käytävät molemmilla puolilla, USD-viennin sekä lisää työkaluja tekoälyavustajille.
 keywords: mitä uutta 0.7, aiempi julkaisu, julkaisutiedot, muutosloki, muutokset, 0.7, versio, uudet ominaisuudet, maisema, maisematyötila, kasvilista, kasvit, istutus, kasviluettelo, istutusalue, pensasaita, tasaus, tasanne, vallitus, painanne, korkeuspiste, luiskaanalyysi, lammikoituminen, kovat pinnat, päällystys, polku, seinä, reunakivi, rampi, portaat, kastelu, suihkutin, tipputus, maisema-arkit, vapaamuotoinen kohde, rakennusmassa, massoittelu, bruttokerrosala, kaavoitus, rakennusetäisyys, rakennusala, taivasvalotaso, tehokkuusluku, rakennusprosentti, aurinkotunnit, varjo, ifc, kehitä bimcraftissa, siirtymäkaari, klotoidi, siirtymä, kokoonpano, reunakivi, vesiränni, jalkakäytävä, usd, avustajat, yksiköt, portugali
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Tämä on se, mitä CivilCraft 0.7:ssä muuttui verrattuna versioon 0.6. Suurimmat uudet osat ovat voimalinja- ja maisematyötilat sekä rakennusmassat.

@@ -21,18 +21,47 @@
  */
 import { solveLinear } from '../numeric.js';
 import { problem as baseProblem } from '../report.js';
+import { makeMsg } from '../words.js';
+/* i18n-ignore-start: the English source of the keys below */
+export const MESSAGES = {
+  'ccproc.water.give_the_water_temperature_in': 'Give the water temperature in degrees C.',
+  'ccproc.water.water_at_c_is_outside': 'Water at {t} C is outside 10 to 15 C, the two temperatures the source gives the ASM1 rates at; the corrected rates are an extrapolation of that law.',
+  'ccproc.water.the_settler_needs_an_area': 'The settler needs an area (m2) and a height (m).',
+  'ccproc.water.the_settler_needs_3_or': 'The settler needs 3 or more layers.',
+  'ccproc.water.the_feed_layer_counted_from': 'The feed layer (counted from the bottom) must be between 2 and layers - 1.',
+  'ccproc.water.the_non_settleable_fraction_fns': 'The non-settleable fraction fns must be 0 to below 1.',
+  'ccproc.water.this_model_has_no_solids': 'This model has no solids conversion (model.tss), so the layered settler cannot be used with it.',
+  'ccproc.water.this_model_has_no_temperature': 'This model has no temperature correction.',
+  'ccproc.water.the_settler_s_solids_balance': 'The settler\'s solids balance does not close ({v} %).',
+  'ccproc.water.the_sludge_blanket_solids_at': 'The sludge blanket (solids at or above {blanketat} g/m3) reaches the feed layer: the clarifier is overloaded at these flows.',
+  'ccproc.water.clarifier_the_layer_takacs_settler': 'Clarifier: the {l}-layer Takacs settler (SOURCES.settler); solubles pass through unchanged at steady state; the sludge blanket is the layers at or above {xt} g SS/m3.',
+  'ccproc.water.clarifier_captures_the_fraction_of': 'Clarifier: captures the fraction of particulates you gave; there is no settling model in this run.',
+  'ccproc.water.compared_with_the_bsm1_report': 'Compared with the BSM1 report by a session, not checked by an engineer.',
+  'ccproc.water.tank_has_no_positive_volume': 'Tank {id} has no positive volume and depth, so it has no footprint.',
+  'ccproc.water.treatment_basins': 'treatment basins',
+  'ccproc.water.settling_parameter_must_be_positive': 'Settling parameter {k} must be positive.',
+  'ccproc.water.model_rates_corrected': '{name} with its rates corrected to {t} C (SOURCES.temperature).',
+  'ccproc.water.model_parameters_as_given': '{name} with the parameter set as given (BSM1 basis, about 15 C; no temperature correction).',
+  'ccproc.water.settler_layer_tss': 'settler layer {n} TSS',
+  'ccproc.water.thickening_factor': 'thickening factor',
+  'ccproc.water.thinning_factor': 'thinning factor',
+  'ccproc.water.sludge_age_biomass_d': 'sludge age, biomass (d)',
+  'ccproc.water.sludge_age_traditional_d': 'sludge age, traditional (d)',
+};
+/* i18n-ignore-end */
+const msg = makeMsg(MESSAGES);
 
 export const COMP = ['SI', 'SS', 'XI', 'XS', 'XBH', 'XBA', 'XP', 'SO', 'SNO', 'SNH', 'SND', 'XND', 'SALK'];
 export const COMP_INFO = { SI: 'soluble inert COD', SS: 'readily biodegradable COD', XI: 'particulate inert COD', XS: 'slowly biodegradable COD', XBH: 'heterotrophic biomass', XBA: 'autotrophic biomass', XP: 'particulate products of decay', SO: 'dissolved oxygen', SNO: 'nitrate and nitrite N', SNH: 'ammonium N', SND: 'soluble organic N', XND: 'particulate organic N', SALK: 'alkalinity (mol HCO3/m3)' };
 const PARTICULATE = ['XI', 'XS', 'XBH', 'XBA', 'XP', 'XND'], COD_SPECIES = ['SI', 'SS', 'XI', 'XS', 'XBH', 'XBA', 'XP'], SOLIDS = ['XI', 'XS', 'XBH', 'XBA', 'XP'];
-const BSM1_REF = 'Alex et al., Benchmark Simulation Model no. 1 (BSM1), IWA Taskgroup / Lund University TEIE-7229, 2008';
+const BSM1_REF = 'Alex et al., Benchmark Simulation Model no. 1 (BSM1), IWA Taskgroup / Lund University TEIE-7229, 2008'; // i18n-ignore: literature citation
 export const SOURCES = {
-  matrix: 'ASM1 Petersen matrix (Henze et al. 1987) as written in ' + BSM1_REF + ', pages 5-6 (processes rho1-rho8, conversion rates r1-r13)',
-  params: 'ASM1 parameters, ' + BSM1_REF + ', Table 2 (stoichiometric) and Table 3 (kinetic), page 7, "approximately 15 C": YA 0.24, YH 0.67, fP 0.08, iXB 0.08, iXP 0.06, muH 4.0 /d, KS 10, KOH 0.2, KNO 0.5, bH 0.3 /d, etag 0.8, etah 0.8, kh 3.0, KX 0.1, muA 0.5 /d, KNH 1.0, bA 0.05 /d, KOA 0.4, ka 0.05',
-  oxygen: '2.86 g COD per g nitrate-N (to nitrogen gas) and 4.57 g O2 per g N nitrified, the ASM1 conversion constants in the rate equations of ' + BSM1_REF + ', page 6; oxygen saturation SO* = 8 g/m3, page 8',
-  settler: 'Double-exponential settling velocity (Takacs, Patry and Nolasco, Water Research 25(10), 1991) and the 10-layer settler as given in ' + BSM1_REF + ', pages 8-10: Table 4 (page 9) v0\' 250 m/d, v0 474 m/d, rh 0.000576 m3/g, rp 0.00286 m3/g, fns 0.00228; threshold Xt 3000 g/m3 (page 10); area 1500 m2, 10 layers of 0.4 m, feed at layer 6 from the bottom (page 8); TSS = 0.75 x particulate COD (page 10). The Takacs paper itself was not read.',
+  matrix: 'ASM1 Petersen matrix (Henze et al. 1987) as written in ' + BSM1_REF + ', pages 5-6 (processes rho1-rho8, conversion rates r1-r13)', // i18n-ignore: literature citation
+  params: 'ASM1 parameters, ' + BSM1_REF + ', Table 2 (stoichiometric) and Table 3 (kinetic), page 7, "approximately 15 C": YA 0.24, YH 0.67, fP 0.08, iXB 0.08, iXP 0.06, muH 4.0 /d, KS 10, KOH 0.2, KNO 0.5, bH 0.3 /d, etag 0.8, etah 0.8, kh 3.0, KX 0.1, muA 0.5 /d, KNH 1.0, bA 0.05 /d, KOA 0.4, ka 0.05', // i18n-ignore: literature citation
+  oxygen: '2.86 g COD per g nitrate-N (to nitrogen gas) and 4.57 g O2 per g N nitrified, the ASM1 conversion constants in the rate equations of ' + BSM1_REF + ', page 6; oxygen saturation SO* = 8 g/m3, page 8', // i18n-ignore: literature citation
+  settler: 'Double-exponential settling velocity (Takacs, Patry and Nolasco, Water Research 25(10), 1991) and the 10-layer settler as given in ' + BSM1_REF + ', pages 8-10: Table 4 (page 9) v0\' 250 m/d, v0 474 m/d, rh 0.000576 m3/g, rp 0.00286 m3/g, fns 0.00228; threshold Xt 3000 g/m3 (page 10); area 1500 m2, 10 layers of 0.4 m, feed at layer 6 from the bottom (page 8); TSS = 0.75 x particulate COD (page 10). The Takacs paper itself was not read.', // i18n-ignore: literature citation
   temperature: 'Temperature law of BSM2 as restated by O.B.L. Neto, M. Mulas, I. Harjunkoski, F. Corona, "Predictive control of wastewater treatment plants as energy-autonomous water resource recovery facilities", arXiv:2506.10490v1 (2025), Supplementary S1.3, Table 3 and the equation above it (supplement page 7): k(T) = k15 exp(ln(k15/k10) (T - 15)/5) for muH, muA, bH, bA, kh, ka with 10 C values muH 3.00, muA 0.30, bH 0.20, bA 0.03, kh 2.50, ka 0.04; SO_sat(T) from the same page. A secondary source: the IWA BSM2 texts could not be read in this session.',
-  benchmark: BSM1_REF + ', section 4 (page 14: open loop Qa 55,338 m3/d, KLa(5) 84 /d), Table 5 (page 14: influent), Appendix 4 (pages 39-41: steady state from the Matlab/Simulink implementation by U. Jeppsson, 2008-03-27)',
+  benchmark: BSM1_REF + ', section 4 (page 14: open loop Qa 55,338 m3/d, KLa(5) 84 /d), Table 5 (page 14: influent), Appendix 4 (pages 39-41: steady state from the Matlab/Simulink implementation by U. Jeppsson, 2008-03-27)', // i18n-ignore: literature citation
   kozeny: 'Carman-Kozeny laminar filter head loss h/L = 180 nu (1-eps)^2 v / (g eps^3 d^2)',
   kirschmer: 'Kirschmer bar-screen loss h = beta (w/b)^(4/3) (v^2/2g) sin(theta), beta = bar shape factor (the person\'s)',
   hazen: 'Ideal rectangular settling basin (Hazen): overflow rate vo = Q/A; a particle settling at vs >= vo is removed completely, otherwise a fraction vs/vo',
@@ -87,16 +116,16 @@ export const ASM1_TEMPERATURE = Object.freeze({
  * exp(ln(k15/k10) (T - 15)/5) with the source's 10 C and 15 C values; the other parameters do not move. → { par, factors, problems }.
  */
 export function asm1AtTemperature(par = PAR, T) {
-  if (!Number.isFinite(T)) throw new Error('Give the water temperature in degrees C.');
+  if (!Number.isFinite(T)) throw new Error(msg('ccproc.water.give_the_water_temperature_in'));
   const { at10, at15, range } = ASM1_TEMPERATURE, out = { ...par }, factors = {};
   for (const k of Object.keys(at15)) { const f = Math.exp(Math.log(at15[k] / at10[k]) * (T - 15) / 5); factors[k] = f; out[k] = (par[k] ?? at15[k]) * f; }
   const problems = [];
-  if (T < range[0] || T > range[1]) problems.push(problem('temperature.range', 'warning', `Water at ${T} C is outside 10 to 15 C, the two temperatures the source gives the ASM1 rates at; the corrected rates are an extrapolation of that law.`, [{ kind: 'plant', id: 'plant' }]));
+  if (T < range[0] || T > range[1]) problems.push(problem('temperature.range', 'warning', msg('ccproc.water.water_at_c_is_outside', { t: T }), [{ kind: 'plant', id: 'plant' }]));
   return { par: out, factors, problems };
 }
 /** Oxygen saturation (g/m3) at water temperature T (C), the BSM2 expression restated by Neto et al. 2025 (S1.3); 8.0 at 15 C. */
 export function soSatAt(T) {
-  if (!Number.isFinite(T)) throw new Error('Give the water temperature in degrees C.');
+  if (!Number.isFinite(T)) throw new Error(msg('ccproc.water.give_the_water_temperature_in'));
   const K = T + 273.15;
   return (8 * 6791.5 * 56.12 / 10.50237016) * Math.exp(-66.7354 + 8747.55 / K + 24.4526 * Math.log(K / 100));
 }
@@ -110,11 +139,11 @@ export const SETTLER_BSM1 = Object.freeze({ area: 1500, height: 4, layers: 10, f
 export function takacsVs(X, Xmin, p = TAKACS_BSM1) { const d = X - Xmin; return Math.max(0, Math.min(p.v0max, p.v0 * (Math.exp(-p.rh * d) - Math.exp(-p.rp * d)))); }
 function settlerSpec(s) {
   const o = { ...SETTLER_BSM1, ...s, params: { ...TAKACS_BSM1, ...(s.params || {}) } };
-  if (!(o.area > 0 && o.height > 0)) throw new Error('The settler needs an area (m2) and a height (m).');
-  if (!(Number.isInteger(o.layers) && o.layers >= 3)) throw new Error('The settler needs 3 or more layers.');
-  if (!(Number.isInteger(o.feedLayer) && o.feedLayer >= 2 && o.feedLayer <= o.layers - 1)) throw new Error('The feed layer (counted from the bottom) must be between 2 and layers - 1.');
-  const q = o.params; for (const k of ['v0max', 'v0', 'rh', 'rp', 'Xt']) if (!(q[k] > 0)) throw new Error('Settling parameter ' + k + ' must be positive.');
-  if (!(q.fns >= 0 && q.fns < 1)) throw new Error('The non-settleable fraction fns must be 0 to below 1.');
+  if (!(o.area > 0 && o.height > 0)) throw new Error(msg('ccproc.water.the_settler_needs_an_area'));
+  if (!(Number.isInteger(o.layers) && o.layers >= 3)) throw new Error(msg('ccproc.water.the_settler_needs_3_or'));
+  if (!(Number.isInteger(o.feedLayer) && o.feedLayer >= 2 && o.feedLayer <= o.layers - 1)) throw new Error(msg('ccproc.water.the_feed_layer_counted_from'));
+  const q = o.params; for (const k of ['v0max', 'v0', 'rh', 'rp', 'Xt']) if (!(q[k] > 0)) throw new Error(msg('ccproc.water.settling_parameter_must_be_positive', { k }));
+  if (!(q.fns >= 0 && q.fns < 1)) throw new Error(msg('ccproc.water.the_non_settleable_fraction_fns'));
   return o;
 }
 /**
@@ -174,14 +203,14 @@ export function plantSteady(model, plant) {
   if (!(Qin > 0 && Qr >= 0 && Qw >= 0 && Qw < Qin)) throw new Error('Flows: Qin > 0, Qr >= 0 and 0 <= Qw < Qin (the effluent is Qin - Qw).');
   const useSettler = plant.settler != null && plant.settler !== false;
   if (!useSettler && !(plant.capture >= 0 && plant.capture <= 1)) throw new Error('Give the clarifier capture of particulates (0 to 1), or a settler ({} for the BSM1 settler); no default is assumed.');
-  if (useSettler && typeof model.tss !== 'function') throw new Error('This model has no solids conversion (model.tss), so the layered settler cannot be used with it.');
+  if (useSettler && typeof model.tss !== 'function') throw new Error(msg('ccproc.water.this_model_has_no_solids'));
   for (const t of T) if (!(t.V > 0)) throw new Error('Tank ' + t.id + ' needs a volume.');
   if (plant.T != null) {
-    if (typeof model.temperature !== 'function') throw new Error('This model has no temperature correction.');
+    if (typeof model.temperature !== 'function') throw new Error(msg('ccproc.water.this_model_has_no_temperature'));
     const tc = model.temperature(par, plant.T); par = tc.par; problems.push(...tc.problems);
     temperature = { T: plant.T, factors: tc.factors, law: ASM1_TEMPERATURE.law };
   }
-  if (plant.soSatFromT && plant.T == null) throw new Error('soSatFromT needs the water temperature T.');
+  if (plant.soSatFromT && plant.T == null) throw new Error('soSatFromT needs the water temperature T.'); // i18n-ignore: developer assertion on an option name
   const soSat = plant.soSat ?? (plant.soSatFromT ? soSatAt(plant.T) : SO_SAT);
   if (temperature) temperature.soSat = soSat;
   const S = useSettler ? settlerSpec(plant.settler) : null, L = S ? S.layers : 0;
@@ -279,8 +308,8 @@ export function plantSteady(model, plant) {
       const TXs = X.reduce((s, x) => s + bio(last) * (x / Xf) * z * S.area, 0), lost = bio(effluent) * Qe + bio(waste) * Qw;
       sludgeAge = { biomass: lost > 0 ? (TXa + TXs) / lost : Infinity, reactorsOnly: srt };
     }
-    if (conv && Math.abs(settler.solids.rel) > 1e-6) problems.push(problem('settler.balance', 'error', `The settler's solids balance does not close (${(settler.solids.rel * 100).toFixed(4)} %).`, about));
-    if (settler.blanket.height >= S.feedLayer * z - 1e-9) problems.push(problem('settler.blanket', 'warning', `The sludge blanket (solids at or above ${blanketAt} g/m3) reaches the feed layer: the clarifier is overloaded at these flows.`, about));
+    if (conv && Math.abs(settler.solids.rel) > 1e-6) problems.push(problem('settler.balance', 'error', msg('ccproc.water.the_settler_s_solids_balance', { v: (settler.solids.rel * 100).toFixed(4) }), about));
+    if (settler.blanket.height >= S.feedLayer * z - 1e-9) problems.push(problem('settler.blanket', 'warning', msg('ccproc.water.the_sludge_blanket_solids_at', { blanketat: blanketAt }), about));
   }
   if (!conv) problems.push(problem('notsteady', 'warning', `The plant had not settled after ${it} Newton steps (the largest relative rate was above ${tol}); the numbers are the last state, not a steady state.`, about));
   if (conv && Math.abs(balances.cod.rel) > 1e-3) problems.push(problem('balance.cod', 'error', `COD balance does not close (${(balances.cod.rel * 100).toFixed(3)} %).`, about));
@@ -288,9 +317,9 @@ export function plantSteady(model, plant) {
   const nit = model.nitrifiers;
   if (nit && C.includes(nit) && Math.min(...c.map((ci) => ci[nit])) < 1e-3) problems.push(problem('washout', 'warning', 'Autotrophs have washed out of at least one tank: the sludge age is too short to nitrify.', about));
   const notes = [
-    `${model.name || model.id || 'Model'} with ${temperature ? 'its rates corrected to ' + temperature.T + ' C (SOURCES.temperature)' : 'the parameter set as given (BSM1 basis, about 15 C; no temperature correction)'}.`,
-    S ? `Clarifier: the ${L}-layer Takacs settler (SOURCES.settler); solubles pass through unchanged at steady state; the sludge blanket is the layers at or above ${S.blanketAt ?? S.params.Xt} g SS/m3.` : 'Clarifier: captures the fraction of particulates you gave; there is no settling model in this run.',
-    'Compared with the BSM1 report by a session, not checked by an engineer.',
+    temperature ? msg('ccproc.water.model_rates_corrected', { name: model.name || model.id || 'Model', t: temperature.T }) : msg('ccproc.water.model_parameters_as_given', { name: model.name || model.id || 'Model' }),
+    S ? msg('ccproc.water.clarifier_the_layer_takacs_settler', { l: L, xt: S.blanketAt ?? S.params.Xt }) : msg('ccproc.water.clarifier_captures_the_fraction_of'),
+    msg('ccproc.water.compared_with_the_bsm1_report'),
   ];
   return { model: model.id || null, tanks: T.map((t, i) => ({ id: t.id, c: c[i] })), effluent, waste, flows: { Qin, Qint, Qr, Qw, Qe, Qu, Qt }, srt, sludgeAge, settler, temperature, volume: T.reduce((s, t) => s + t.V, 0), balances, converged: conv, iterations: it, problems, notes };
 }
@@ -327,9 +356,9 @@ export function compareBsm1(res, tol = BSM1_TOLERANCE) {
   const add = (what, ours, published) => { const deviation = Math.abs(ours - published), limit = Math.max(tol.rel * Math.abs(published), tol.abs); rows.push({ what, ours, published, deviation, limit, within: deviation <= limit }); };
   res.tanks.forEach((t, i) => { const pub = P['R' + (i + 1)]; if (!pub) return; for (const k of COMP) add('reactor ' + (i + 1) + ' ' + k, t.c[k], pub[k]); add('reactor ' + (i + 1) + ' TSS', tss(t.c), pub.TSS); });
   for (const [name, o] of [['underflow', res.waste], ['effluent', res.effluent]]) { for (const k of COMP) add(name + ' ' + k, o[k], P[name][k]); add(name + ' TSS', tss(o), P[name].TSS); }
-  if (res.settler) { res.settler.layers.forEach((l, m) => add('settler layer ' + (m + 1) + ' TSS', l.X, P.settlerTSS[m])); add('thickening factor', res.settler.thickening, P.thickening); add('thinning factor', res.settler.thinning, P.thinning); }
-  if (res.sludgeAge) add('sludge age, biomass (d)', res.sludgeAge.biomass, P.sludgeAgeBiomass);
-  add('sludge age, traditional (d)', res.srt, P.sludgeAgeTraditional);
+  if (res.settler) { res.settler.layers.forEach((l, m) => add(msg('ccproc.water.settler_layer_tss', { n: m + 1 }), l.X, P.settlerTSS[m])); add(msg('ccproc.water.thickening_factor'), res.settler.thickening, P.thickening); add(msg('ccproc.water.thinning_factor'), res.settler.thinning, P.thinning); }
+  if (res.sludgeAge) add(msg('ccproc.water.sludge_age_biomass_d'), res.sludgeAge.biomass, P.sludgeAgeBiomass);
+  add(msg('ccproc.water.sludge_age_traditional_d'), res.srt, P.sludgeAgeTraditional);
   const worst = rows.reduce((a, b) => (!a || b.deviation / b.limit > a.deviation / a.limit ? b : a), null);
   return { rows, within: rows.filter((r) => r.within).length, total: rows.length, worst };
 }
@@ -367,11 +396,11 @@ export function basinPlan(plant, { depths = 4, gap = 5, origin = [0, 0] } = {}) 
   const g = Number.isFinite(gap) && gap >= 0 ? gap : 5, [x0, y0] = Array.isArray(origin) && origin.every(Number.isFinite) ? origin : [0, 0];
   let x = x0;
   for (const l of siteLinks(plant, depths)) {
-    if (!(l.volume > 0 && l.depth > 0 && Number.isFinite(l.area))) { problems.push(problem('site.basin', 'warning', `Tank ${l.id} has no positive volume and depth, so it has no footprint.`, [{ kind: 'tank', id: String(l.id) }])); continue; }
+    if (!(l.volume > 0 && l.depth > 0 && Number.isFinite(l.area))) { problems.push(problem('site.basin', 'warning', msg('ccproc.water.tank_has_no_positive_volume', { id: l.id }), [{ kind: 'tank', id: String(l.id) }])); continue; }
     const s = l.side, polygon = [[x, y0], [x + s, y0], [x + s, y0 + s], [x, y0 + s]].map(([a, b]) => [f6(a), f6(b)]);
     basins.push({ ...l, polygon }); x += s + g;
   }
-  const geojson = { type: 'FeatureCollection', name: 'treatment basins', features: basins.map((b) => ({ type: 'Feature',
+  const geojson = { type: 'FeatureCollection', name: msg('ccproc.water.treatment_basins'), features: basins.map((b) => ({ type: 'Feature',
     properties: { id: String(b.id), kind: 'basin', aerated: b.aerated, volume_m3: f6(b.volume), depth_m: f6(b.depth), area_m2: f6(b.area), review: REVIEW.state },
     geometry: { type: 'Polygon', coordinates: [b.polygon.concat([b.polygon[0]])] } })) };
   const dx = ['0', 'SECTION', '2', 'ENTITIES'];
@@ -395,6 +424,6 @@ export function basinPlan(plant, { depths = 4, gap = 5, origin = [0, 0] } = {}) 
  * (tools/process/engines/cc_watertap_flowsheet.py does not exist), so turning it on would still need that script and a Studio engine-table entry.
  */
 export const WATERTAP_ENGINE = { id: 'watertap', name: 'WaterTAP', license: 'BSD-3-Clause-LBNL', kind: 'program', program: { exe: 'python', script: 'cc_watertap_flowsheet.py', requires: ['watertap'] }, caps: ['water'],
-  licenseSource: { url: 'https://github.com/watertap-org/watertap/blob/main/LICENSE.md', read: '2026-11-21', spdx: 'BSD-3-Clause-LBNL', declared: 'BSD-3-Clause (pyproject.toml)', copyleft: false,
-    summary: 'BSD-3-Clause with the U.S. Dept. of Energy and laboratory names in the endorsement clause, and an Enhancements grant-back to LBNL for enhancements you make public or give to it.' },
-  note: 'Held: BSD-3-Clause-LBNL is not on the permissive list yet (owner decision), and no WaterTAP script is shipped.' };
+  licenseSource: { url: 'https://github.com/watertap-org/watertap/blob/main/LICENSE.md', read: '2026-11-21', spdx: 'BSD-3-Clause-LBNL', declared: 'BSD-3-Clause (pyproject.toml)', copyleft: false, // i18n-ignore: licence record
+    summary: 'BSD-3-Clause with the U.S. Dept. of Energy and laboratory names in the endorsement clause, and an Enhancements grant-back to LBNL for enhancements you make public or give to it.' }, // i18n-ignore: licence record
+  note: 'Held: BSD-3-Clause-LBNL is not on the permissive list yet (owner decision), and no WaterTAP script is shipped.' }; // i18n-ignore: licence record

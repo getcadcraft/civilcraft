@@ -54,7 +54,7 @@ export class PlanView {
   colorOf(token) { return this.colors[token] || (/^#[0-9a-f]{6}$/i.test(token || '') ? token : this.colors.ink); }   // 0.9 SU.1080: a layer may carry its own #rrggbb (GIS symbology by attribute)
 
   resize() {
-    const r = this.base.parentElement.getBoundingClientRect();
+    const r = (this.sizeEl || this.base.parentElement).getBoundingClientRect();   // 0.12 FX.306: the active pane while the plan is split
     const first = this.w <= 1;
     this.w = Math.max(1, r.width); this.h = Math.max(1, r.height);
     this.dpr = window.devicePixelRatio || 1;
@@ -85,7 +85,7 @@ export class PlanView {
   /** Paper mm per unit for the scene: the zoom rounded to a power of two. */
   mmBucket() { const mm = this.zoom / PX_PER_MM; return Math.pow(2, Math.round(Math.log2(mm))); }
 
-  invalidateScene() { this.sceneCache = null; this.paths = null; this.dirtyBase = true; this.schedule(); }
+  invalidateScene() { this.sceneCache = null; this.paths = null; this.dirtyBase = true; this.panes?.sceneChanged(); this.schedule(); }
   invalidate(base = false) { if (base) this.dirtyBase = true; this.schedule(); }
   schedule() { if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.paint(); }); }
 
@@ -143,11 +143,13 @@ export class PlanView {
   }
 
   paint() {
+    const baseDrawn = this.dirtyBase;
     if (this.dirtyBase) { this.dirtyBase = false; this.paintBase(); }
     const ctx = this.octx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, this.w, this.h);
     if (this.drawOverlay) this.drawOverlay(ctx, this);
+    if (baseDrawn) this.panes?.draw();   // 0.12 FX.306: the other panes of a split plan (viewports-civilcraft.js)
   }
 
   /** World (relative to origin) → CSS px, as a canvas transform scaled by dpr. */

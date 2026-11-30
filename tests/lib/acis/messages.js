@@ -37,9 +37,10 @@ export const MESSAGES = {
   'ccacis.note.read': '{n} 3D solids drawn from their ACIS data ({faces} faces); they show as they are and cannot be edited.',
   // the apps (CadCraft's 3D tab and Save, ModelCraft's import)
   'ccacis.app.kept': '{n} 3D solids (ACIS) in this drawing: the 3D tab shows them as they are (they cannot be edited), and saving as DWG keeps them unchanged.',
-  'ccacis.app.blocks': '{n} 3D solids inside blocks are not shown yet.',
+  'ccacis.app.blocks': '{n} of them are inside blocks: they are drawn wherever the block is placed.',
+  'ccacis.app.plan': '{n} 3D solids, surfaces and meshes are drawn in the plan view as a wireframe seen from above (not editable; saving as DWG keeps the solids and meshes as they are, surfaces are not saved).',
   'ccacis.app.drawn': '3D solids: {solids} drawn, {faces} faces.',
-  'ccacis.app.dxf': '{n} 3D solids are not in this DXF: CadCraft writes them into DWG only. Save as DWG to keep them.',
+  'ccacis.app.dxf': '{n} 3D solids and meshes are not in this DXF: CadCraft writes them into DWG only. Save as DWG to keep them.',
   'ccacis.app.import': '{n} 3D solids came in ({closed} closed, as solids).',
 };
 

@@ -2,7 +2,7 @@
 title: Lo nuevo en 0.7 (anterior)
 summary: CivilCraft 0.7 omoaña Espacio de trabajo de líneas eléctricas (líneas aéreas ha cables subterráneos con nde bibliotecas ndive, flecha ha tensión, controles de despeje ha resistencia, tablas de tendido, cantidades, hojas ha GIS), Espacio de trabajo de paisajismo (lista de plantas, planos de plantación ha planillas, movimiento de suelo paisajístico, pavimento, muros ha escalones, cálculo de riego, hojas de paisajismo ha objetos libres), volúmenes de edificio con límites de zonificación que escribís ha horas de sol, espirales clotoides, corredores armados con partes a cada lado, exportación USD ha más herramientas para asistentes de IA.
 keywords: lo nuevo 0.7, versión anterior, notas de versión, registro de cambios, cambios, 0.7, versión, nuevas funciones, paisajismo, espacio de trabajo de paisajismo, lista de plantas, plantas, plantación, planilla de plantas, cantero, seto, movimiento de suelo, plataforma, berma, cuneta, cota puntual, análisis de pendiente, encharcamiento, obras duras, pavimento, sendero, muro, cordón, rampa, escalones, riego, aspersor, goteo, hojas de paisajismo, objeto libre, volumen de edificio, masas, superficie bruta, zonificación, retiro, envolvente, plano de cielo, coeficiente de ocupación, cobertura, horas de sol, sombra, ifc, desarrollar en bimcraft, espiral, clotoide, transición, ensamble, cordón, cuneta, vereda, usd, asistentes, unidades, portugués
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Esto ha'e lo que cambió en CivilCraft 0.7, comparado con 0.6. Lo más grande ha'e Espacio de trabajo de líneas eléctricas ha Espacio de trabajo de paisajismo, ha volúmenes de edificio.

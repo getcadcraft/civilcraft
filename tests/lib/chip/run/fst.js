@@ -15,6 +15,7 @@
  * Everything is big-endian except reals (the writer's own byte order, found from the header's e = 2.718… check value).
  */
 import { inflateZlib, inflateRawSized } from './zlib.js';   // byte copy of lib/zip/zlib.js (tools/zip/sync.mjs)
+import { msg } from '../messages.js';
 
 const KIND = ['event', 'integer', 'parameter', 'real', 'real', 'reg', 'supply0', 'supply1', 'time', 'tri', 'triand', 'trior', 'trireg', 'tri0', 'tri1',
   'wand', 'wire', 'wor', 'port', 'sparray', 'realtime', 'string', 'wire', 'wire', 'integer', 'integer', 'integer', 'integer', 'reg', 'real'];
@@ -23,7 +24,7 @@ const DIR = ['implicit', 'input', 'output', 'inout', 'buffer', 'linkage'];
 
 class R {
   constructor(b, p = 0, end = b.length) { this.b = b; this.p = p; this.end = end; }
-  need(n) { if (this.p + n > this.end) throw new Error('the FST file ends early'); }
+  need(n) { if (this.p + n > this.end) throw new Error(msg('chip.say.run.fst.the_fst_file_ends_early')); }
   u8() { this.need(1); return this.b[this.p++]; }
   u64() { this.need(8); let v = 0; for (let i = 0; i < 8; i++) v = v * 256 + this.b[this.p++]; return v; }   // exact below 2^53
   i8() { const v = this.u8(); return v > 127 ? v - 256 : v; }
@@ -41,24 +42,24 @@ export function lz4Block(src, size) {
     const tok = src[i++];
     let lit = tok >> 4;
     if (lit === 15) { let x; do { x = src[i++]; lit += x; } while (x === 255); }
-    if (o + lit > size || i + lit > src.length) throw new Error('LZ4 data is damaged');
+    if (o + lit > size || i + lit > src.length) throw new Error(msg('chip.say.run.fst.lz4_data_is_damaged'));
     out.set(src.subarray(i, i + lit), o); i += lit; o += lit;
     if (i >= src.length) break;   // the last sequence has literals only
     const off = src[i] | (src[i + 1] << 8); i += 2;
-    if (!off || off > o) throw new Error('LZ4 data is damaged');
+    if (!off || off > o) throw new Error(msg('chip.say.run.fst.lz4_data_is_damaged'));
     let len = tok & 15;
     if (len === 15) { let x; do { x = src[i++]; len += x; } while (x === 255); }
     len += 4;
-    if (o + len > size) throw new Error('LZ4 data is damaged');
+    if (o + len > size) throw new Error(msg('chip.say.run.fst.lz4_data_is_damaged'));
     for (let k = 0; k < len; k++, o++) out[o] = out[o - off];
   }
-  if (o !== size) throw new Error('LZ4 data is shorter than it says');
+  if (o !== size) throw new Error(msg('chip.say.run.fst.lz4_data_is_shorter_than_it'));
   return out;
 }
 
 /** gzip (RFC 1952) member → bytes; the deflate data goes through our zlib inflate by wrapping it. */
 function gunzip(src, size) {
-  if (src[0] !== 0x1f || src[1] !== 0x8b || src[2] !== 8) throw new Error('not gzip data');
+  if (src[0] !== 0x1f || src[1] !== 0x8b || src[2] !== 8) throw new Error(msg('chip.say.run.fst.not_gzip_data'));
   const flg = src[3];
   let p = 10;
   if (flg & 4) p += 2 + (src[p] | (src[p + 1] << 8));
@@ -86,7 +87,7 @@ export function readFst(bytes, { maxChanges = 5e6 } = {}) {
   const blocks = [];
   for (let p = 0; p + 9 <= b.length;) {
     const type = b[p], len = new R(b, p + 1).u64();
-    if (len < 8 || p + 1 + len > b.length) { out.problems.push('block at byte ' + p + ' runs past the end of the file'); break; }
+    if (len < 8 || p + 1 + len > b.length) { out.problems.push(msg('chip.say.run.fst.block_at_byte_runs_past_the', { p })); break; }
     blocks.push({ type, at: p + 9, end: p + 1 + len });
     p += 1 + len;
   }
@@ -113,12 +114,12 @@ export function readFst(bytes, { maxChanges = 5e6 } = {}) {
       } else if (bl.type === 4) {
         const ulen = r.u64();
         hierBytes = gunzip(b.subarray(r.p, bl.end), ulen);
-      } else if (bl.type === 7) out.problems.push('this FST file stores its signal names twice-LZ4 compressed (block 7), which is not read');
-      else if (bl.type === 1 || bl.type === 5) out.problems.push('this FST file uses an older value-change block (' + bl.type + '), which is not read');
-      else if (bl.type === 254) out.problems.push('this FST file is wrapped in gzip as a whole; unpack it first');
+      } else if (bl.type === 7) out.problems.push(msg('chip.say.run.fst.this_fst_file_stores_its_signal'));
+      else if (bl.type === 1 || bl.type === 5) out.problems.push(msg('chip.say.run.fst.this_fst_file_uses_an_older', { type: bl.type }));
+      else if (bl.type === 254) out.problems.push(msg('chip.say.run.fst.this_fst_file_is_wrapped_in'));
     } catch (e) { out.problems.push('block ' + bl.type + ': ' + e.message); }
   }
-  if (!out.header) { out.problems.push('no FST header'); return out; }
+  if (!out.header) { out.problems.push(msg('chip.say.run.fst.no_fst_header')); return out; }
   // hierarchy → vars with paths
   if (hierBytes) {
     const h = new R(hierBytes), stack = [];
@@ -135,7 +136,7 @@ export function readFst(bytes, { maxChanges = 5e6 } = {}) {
         out.vars.push({ path: [...stack, name.replace(/\s+\[.*$/, '')].join('.'), name, kind: KIND[tag] || 'wire', width: len, handle: hd, dir: DIR[dir] || '' });
       }
     }
-  } else out.problems.push('no signal names (hierarchy block) in this FST file');
+  } else out.problems.push(msg('chip.say.run.fst.no_signal_names_hierarchy_block_in'));
   // value changes
   const W = (hd) => widths[hd - 1];
   const push = (hd, t, v) => { let c = out.changes.get(hd); if (!c) out.changes.set(hd, (c = { t: [], v: [] })); if (c.t.length && c.t[c.t.length - 1] === t) c.v[c.v.length - 1] = v; else { c.t.push(t); c.v.push(v); } nChanges++; };
@@ -192,7 +193,7 @@ export function readFst(bytes, { maxChanges = 5e6 } = {}) {
         if (ulen) {
           if (pack === '4') d = lz4Block(d, ulen);
           else if (pack === 'Z') d = inflateZlib(d, ulen);
-          else throw new Error('wave data packed with "' + pack + '" (FastLZ) is not read');
+          else throw new Error(msg('chip.say.run.fst.wave_data_packed_with', { pack }));
         }
         return d;
       };
@@ -204,7 +205,7 @@ export function readFst(bytes, { maxChanges = 5e6 } = {}) {
         const c = new R(d);
         let ti = 0;
         while (c.p < d.length) {
-          if (nChanges >= maxChanges) { out.problems.push('stopped after ' + maxChanges + ' changes'); break; }
+          if (nChanges >= maxChanges) { out.problems.push(msg('chip.say.run.fst.stopped_after_changes', { maxChanges })); break; }
           if (w === 1) {
             const v = c.leb();
             if (v & 1) { ti += Math.floor(v / 16); push(hd, times[ti], ONE_BIT[(v >> 1) & 7] === 'z' ? 'z' : 'x'); }
@@ -229,20 +230,20 @@ export function fstToVcd(fst) {
   const f = fst.vars ? fst : readFst(fst);
   const ex = f.header?.timescale ?? -9;
   const u = UNITS.find(([e]) => e <= ex) || [-15, 'fs'];
-  const L = ['$date ' + (f.header?.date || '') + ' $end', '$version ' + (f.header?.writer || 'FST') + ' (read by CadCraft) $end', `$timescale ${10 ** (ex - u[0])}${u[1]} $end`];
+  const L = ['$date ' + (f.header?.date || '') + ' $end', '$version ' + (f.header?.writer || 'FST') + ' (read by CadCraft) $end', `$timescale ${10 ** (ex - u[0])}${u[1]} $end`];   // i18n-ignore: VCD text written to a file
   const code = (n) => { let s = ''; n += 1; while (n > 0) { n--; s += String.fromCharCode(33 + (n % 94)); n = Math.floor(n / 94); } return s; };
   let open = [];
   for (const v of f.vars) {
     const parts = v.path.split('.'), scope = parts.slice(0, -1);
     let k = 0; while (k < open.length && k < scope.length && open[k] === scope[k]) k++;
-    for (let j = open.length; j > k; j--) L.push('$upscope $end');
-    for (let j = k; j < scope.length; j++) L.push('$scope module ' + scope[j] + ' $end');
+    for (let j = open.length; j > k; j--) L.push('$upscope $end');   // i18n-ignore: VCD text written to a file
+    for (let j = k; j < scope.length; j++) L.push('$scope module ' + scope[j] + ' $end');   // i18n-ignore: VCD text written to a file
     open = scope;
     const range = /\s+(\[[^\]]*\])$/.exec(v.name);
-    L.push(`$var ${v.kind === 'real' ? 'real' : v.kind} ${v.width || 1} ${code(v.handle)} ${parts[parts.length - 1]}${range ? ' ' + range[1] : ''} $end`);
+    L.push(`$var ${v.kind === 'real' ? 'real' : v.kind} ${v.width || 1} ${code(v.handle)} ${parts[parts.length - 1]}${range ? ' ' + range[1] : ''} $end`);   // i18n-ignore: VCD text written to a file
   }
-  for (let j = open.length; j > 0; j--) L.push('$upscope $end');
-  L.push('$enddefinitions $end');
+  for (let j = open.length; j > 0; j--) L.push('$upscope $end');   // i18n-ignore: VCD text written to a file
+  L.push('$enddefinitions $end');   // i18n-ignore: VCD text written to a file
   const ev = [];
   const widthOf = new Map(f.vars.map((v) => [v.handle, v]));
   for (const [hd, c] of f.changes) for (let i = 0; i < c.t.length; i++) ev.push([c.t[i], hd, c.v[i]]);

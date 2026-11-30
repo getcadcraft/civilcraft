@@ -21,7 +21,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 
-export const PROGRAMS = ['iverilog', 'vvp', 'verilator', 'yosys', 'yosys-abc', 'openroad', 'sta', 'klayout', 'magic', 'netgen', 'netgen-lvs'];
+export const PROGRAMS = ['iverilog', 'vvp', 'verilator', 'yosys', 'yosys-abc', 'openroad', 'sta', 'klayout', 'magic', 'netgen', 'netgen-lvs',
+  'vivado', 'quartus_sh', 'nextpnr-ice40', 'nextpnr-ecp5', 'icepack', 'ecppack'];   // 0.12 EC.16: FPGA bitstream flows (the person's own tools; not run by us)
 const BUILT = /^obj_dir\/V[A-Za-z_][A-Za-z0-9_]{0,60}$/;
 const SAFE_REL = /^[A-Za-z0-9_][A-Za-z0-9_.+-]*(\/[A-Za-z0-9_][A-Za-z0-9_.+-]*)*\/?$/;
 const MAX_COLLECT = 400 * 1024 * 1024;
@@ -57,7 +58,7 @@ export function checkArg(a, job, dir = '') {
   // {job}/<path inside the job folder> → that full path (some tools read a relative name against their input file's folder, not the
   // working folder: KLayout's DRC report, 2026-11-21). Only a plain relative path may follow, so it cannot leave the folder.
   const jm = /^([\w.-]*=)?\{job\}\/(.*)$/.exec(s);
-  if (jm) { if (!dir || !SAFE_REL.test(jm[2]) || jm[2].split('/').includes('..')) throw new Error('bad {job} path: ' + a); return (jm[1] || '') + path.join(dir, jm[2]); }
+  if (jm) { if (!dir || !SAFE_REL.test(jm[2]) || jm[2].split('/').includes('..')) throw new Error('bad {job} path: ' + a); return (jm[1] || '') + path.join(dir, jm[2]); }   // i18n-ignore: developer assertion (a bad job file), not shown to people
   if (s.startsWith('{tools}/')) { if (!job.toolsDir) throw new Error('no tools folder for ' + a); s = path.join(job.toolsDir, s.slice(8)); }
   else if (s.startsWith('{pdk}/')) { if (!job.pdkDir) throw new Error('no PDK folder for ' + a); s = path.join(job.pdkDir, s.slice(6)); }
   else {

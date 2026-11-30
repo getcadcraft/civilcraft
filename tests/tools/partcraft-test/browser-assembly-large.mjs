@@ -42,7 +42,8 @@ try {
     return { zoom: v.camera.zoom, calls: v.renderer.info.render.calls, tris: v.renderer.info.render.triangles };
   });
   R.draw_calls = R.fit_all.calls;
-  // a frame while the view turns (the page's own drawing choice: boxes for a very large assembly), then one at rest (full detail)
+  // a frame while the view turns (the page's own drawing choice: the real shapes; edge lines, then resolution, then boxes given up
+  // only when measured frames are slow, 0.12 ORS4.46), then one at rest (full detail). rotate_uses_boxes is reported, not required.
   const frames = await page.evaluate(async () => {
     const v = window.partcraft.view, gl = v.renderer.getContext(), px = new Uint8Array(4), ms = [];
     for (let k = 0; k < 5; k++) { v.orbitBy(7, 2); const t0 = performance.now(); v.renderNow(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); ms.push(performance.now() - t0); }

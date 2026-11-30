@@ -2,7 +2,7 @@
 title: Có gì mới trong 0.7 (trước đó)
 summary: CivilCraft 0.7 thêm Không gian làm việc Đường dây điện (đường dây trên không và cáp ngầm với thư viện riêng của bạn, độ võng và lực căng, kiểm tra khoảng cách và độ bền, bảng căng dây, khối lượng, tờ và GIS), Không gian làm việc Cảnh quan (danh sách cây, bản vẽ trồng cây và bảng thống kê, san nền cảnh quan, lát, tường và bậc thang, công cụ hỗ trợ tính toán tưới tiêu, tờ cảnh quan và đối tượng tự do), khối công trình với giới hạn quy hoạch bạn nhập và số giờ nắng, đường xoắn clothoid, hành lang xây từ các phần ở mỗi bên, xuất USD và thêm công cụ cho trợ lý AI.
 keywords: có gì mới 0.7, bản phát hành trước, ghi chú phát hành, nhật ký thay đổi, thay đổi, 0.7, phiên bản, tính năng mới, cảnh quan, không gian làm việc cảnh quan, danh sách cây, cây, trồng cây, bảng thống kê cây, luống, hàng rào cây, san nền, nền, gò đất, rãnh thoát, cao độ điểm, phân tích độ dốc, đọng nước, cảnh quan cứng, lát, đường đi, tường, bó vỉa, bậc thang, tưới tiêu, phun tưới, nhỏ giọt, tờ cảnh quan, đối tượng tự do, khối công trình, khối, quy hoạch, lùi đường, đường bao, mặt phẳng phơi sáng, hệ số sử dụng đất, mật độ xây dựng, số giờ nắng, bóng đổ, ifc, phát triển trong bimcraft, đường xoắn, clothoid, chuyển tiếp, định mức, bó vỉa, rãnh, vỉa hè, usd, trợ lý, đơn vị, tiếng Bồ Đào Nha
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Đây là những thay đổi trong CivilCraft 0.7 so với 0.6. Các phần mới lớn nhất là Không gian làm việc Đường dây điện, Không gian làm việc Cảnh quan và khối công trình.

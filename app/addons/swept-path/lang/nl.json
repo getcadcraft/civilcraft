@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Geen enkel vak past: maak het perceel groter of de vakken kleiner.",
   "sp.pk.fine": "Het voertuig rijdt het moeilijkste vak in zonder de buren te raken en binnen zijn stuuruitslag.",
   "sp.pk.trouble": "{n} naastgelegen vakken worden geraakt en {p} stuur- of knikgrenzen worden bereikt.",
-  "sp.pk.note": "Het moeilijkste vak is het laatste in de laatste rij. Het traject is een afgeronde bocht vanaf de rijbaan; een echte bestuurder kan het beter of slechter doen."
+  "sp.pk.note": "Het moeilijkste vak is het laatste in de laatste rij. Het traject is een afgeronde bocht vanaf de rijbaan; een echte bestuurder kan het beter of slechter doen.",
+  "sp.fig.field": "Figuur",
+  "sp.fig.value": "Waarde",
+  "sp.fig.source": "Bron",
+  "sp.fig.check": "Gecontroleerd door een persoon",
+  "sp.fig.link": "de tekst openen",
+  "sp.fig.read": "gelezen op {date}",
+  "sp.fig.notchecked": "niet gecontroleerd",
+  "sp.fig.checked": "gecontroleerd {date}",
+  "sp.fig.tick": "Markeer {field} als gecontroleerd aan de hand van de bron",
+  "sp.fig.some": "{n} van {total} figuren gecontroleerd. Een figuur is pas gecontroleerd wanneer een persoon het afvinkt aan de hand van de tekst waarnaar het verwijst.",
+  "sp.fig.all": "Alle {total} figuren zijn afgevinkt als gecontroleerd aan de hand van hun bronnen.",
+  "sp.fig.dropped": "Figuren weggelaten omdat hun bron onvolledig was: {list}."
 }

@@ -286,13 +286,13 @@ export class Autosave {
     const key = typeof rec === 'string' ? rec : rec.key;
     const idx = (await this.records()).find((r) => r.key === key);
     if (!idx) return null;
-    const data = await this.store.getData(dataKey(idx));
+    const data = idx.journal ? await getBig(this.store, dataKey(idx)) : await this.store.getData(dataKey(idx));
     if (data === undefined) return null;
     const out = { ...publicRec(idx), data };
     if (idx.journal) {
       out.segments = [];
       for (let i = 0; i < (idx.segs || 0); i++) {
-        const seg = await this.store.getData(segKey(idx, i));
+        const seg = await getBig(this.store, segKey(idx, i));
         if (seg === undefined) break;   // a missing change ends the copy at the last whole state before it
         out.segments.push(seg);
       }
@@ -346,10 +346,63 @@ const JOURNAL_RATIO = 0.5, JOURNAL_MIN = 262144, JOURNAL_MAX_SEGS = 400;   // re
 /** Where a record's data lives: a journal's base has a generation, so a new base never mixes with the old changes. */
 const dataKey = (r) => (r.journal ? r.key + '@' + r.gen : r.key);
 const segKey = (r, i) => dataKey(r) + '#' + i;
+
+/**
+ * Big copies in parts (0.12 PERF.79): a journal base or change over SPLIT_AT bytes is stored as several records of about PART_BYTES
+ * (one IndexedDB value past ~130 MB is refused by some browsers). The record at the usual key then holds a small marker
+ * {…head, __parts: n, __field: 'chunks'|'set'} and the parts sit at `<key>~p<i>` (each an array of the field's entries). Copies under
+ * SPLIT_AT are written exactly as before (no marker, no extra keys), and a copy written before this change has no marker, so both read the same way.
+ */
+export const SPLIT_AT = 64 * 1048576, PART_BYTES = 48 * 1048576;
+const partKey = (k, i) => k + '~p' + i;
+/** → null (store whole) or {marker, parts[]}. Only the journal shapes (an array of entries in `chunks` or `set`) are cut. */
+export function splitData(data, size, splitAt = SPLIT_AT, partBytes = PART_BYTES) {
+  if (!(size > splitAt) || !data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const f = Array.isArray(data.chunks) ? 'chunks' : Array.isArray(data.set) ? 'set' : null;
+  if (!f) return null;
+  const parts = [];
+  let cur = [], bytes = 0;
+  for (const e of data[f]) {
+    const b = Array.isArray(e) && typeof e[1] === 'string' ? e[1].length * 2 : sizeOf(e);
+    if (cur.length && bytes + b > partBytes) { parts.push(cur); cur = []; bytes = 0; }
+    cur.push(e); bytes += b;
+  }
+  parts.push(cur);
+  if (parts.length < 2) return null;
+  const marker = { ...data }; delete marker[f];
+  marker.__parts = parts.length; marker.__field = f;
+  return { marker, parts };
+}
+/** Write `data` under `key`, in parts when it is big. → the number of parts (0 = whole). */
+async function putBig(store, key, data, size) {
+  const sp = splitData(data, size);
+  if (!sp) { await store.putData(key, data); return 0; }
+  for (let i = 0; i < sp.parts.length; i++) await store.putData(partKey(key, i), sp.parts[i]);
+  await store.putData(key, sp.marker);   // the marker last: a record with a marker always has its parts
+  return sp.parts.length;
+}
+/** Read what putBig wrote (undefined = gone; a missing part = gone). */
+async function getBig(store, key) {
+  const d = await store.getData(key);
+  if (!d || typeof d !== 'object' || !d.__parts) return d;
+  const out = { ...d }, all = [];
+  for (let i = 0; i < d.__parts; i++) {
+    const part = await store.getData(partKey(key, i));
+    if (part === undefined) return undefined;
+    for (const e of part) all.push(e);
+  }
+  out[d.__field] = all; delete out.__parts; delete out.__field;
+  return out;
+}
+async function delBig(store, key, n) {
+  for (let i = 0; i < (n || 0); i++) await store.del(partKey(key, i)).catch(() => {});
+  await store.del(key).catch(() => {});
+}
 /** A journal's base and changes (not its index entry): the extra two cover a change written just before a crash. */
 async function delRecordData(store, r) {
-  for (let i = 0; i < (r.segs || 0) + 2; i++) await store.del(segKey(r, i)).catch(() => {});
-  await store.del(dataKey(r)).catch(() => {});
+  const big = r.bigSegs || {};
+  for (let i = 0; i < (r.segs || 0) + 2; i++) await delBig(store, segKey(r, i), big[i]);
+  await delBig(store, dataKey(r), r.parts);
 }
 async function delRecord(store, r) {
   await store.del(r.key);   // the index entry first: a copy is gone the moment it is not listed
@@ -468,14 +521,16 @@ export class AutosaveDoc {
     if (full) {
       const old = this.rec;
       const next = { key: this.key, format: FORMAT + 1, app: o.app + JOURNAL_SUFFIX, session: o.session, doc: this.id, name: this.name, savedAt, size, meta, journal: true, gen: newId().slice(0, 8), segs: 0 };
-      await st.putData(dataKey(next), snap.data);
+      const np = await putBig(st, dataKey(next), snap.data, size);
+      if (np) next.parts = np;
       await st.putIndex(next);
       this.rec = next;
       this.base = { segs: 0, baseBytes: size, segBytes: 0, epoch };
       if (old) await delRecordData(st, old);
     } else {
       const next = { ...this.rec, savedAt, size: b.baseBytes + b.segBytes + size, meta, name: this.name, segs: this.rec.segs + 1 };
-      await st.putData(segKey(this.rec, this.rec.segs), snap.data);
+      const np = await putBig(st, segKey(this.rec, this.rec.segs), snap.data, size);
+      if (np) next.bigSegs = { ...(this.rec.bigSegs || {}), [this.rec.segs]: np };
       await st.putIndex(next);
       this.rec = next;
       b.segs++; b.segBytes += size;

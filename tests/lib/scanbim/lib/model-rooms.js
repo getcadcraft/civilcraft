@@ -49,9 +49,27 @@ export function planLoops(polys, { snap = 1e-3, lines = [] } = {}) {
     if (t > EPS && t < 1 - EPS) cuts[i].push(t);
     if (u > EPS && u < 1 - EPS) cuts[j].push(u);
   }
-  const key = (p) => Math.round(p[0] / snap) + ',' + Math.round(p[1] / snap);
+  // FX.610: nodes merge by distance, not by a rounded key. Math.round(x / snap) sent two copies of one point to different keys when x / snap
+  // landed on a tie (-115.8875 / 0.001 = -115887.5) and the two computations differed by one bit. A grid of cells snap wide; a point joins the
+  // first node within snap in its own or a neighbouring cell.
   const pts = new Map();
-  const node = (p) => { const k = key(p); if (!pts.has(k)) pts.set(k, [p[0], p[1]]); return k; };
+  const cells = new Map();
+  let nodeN = 0;
+  const node = (p) => {
+    const cx = Math.floor(p[0] / snap), cy = Math.floor(p[1] / snap);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      for (const k of cells.get((cx + dx) + ',' + (cy + dy)) || []) {
+        const q = pts.get(k);
+        if (Math.abs(q[0] - p[0]) <= snap && Math.abs(q[1] - p[1]) <= snap) return k;
+      }
+    }
+    const k = 'n' + (nodeN++);
+    pts.set(k, [p[0], p[1]]);
+    const ck = cx + ',' + cy;
+    if (!cells.has(ck)) cells.set(ck, []);
+    cells.get(ck).push(k);
+    return k;
+  };
   const pieces = new Map();
   edges.forEach(([a, b], i) => {
     const ts = [...new Set(cuts[i].map((x) => Math.round(x * 1e9) / 1e9))].sort((x, y) => x - y);
@@ -59,7 +77,7 @@ export function planLoops(polys, { snap = 1e-3, lines = [] } = {}) {
       const p = [a[0] + (b[0] - a[0]) * ts[k], a[1] + (b[1] - a[1]) * ts[k]], q = [a[0] + (b[0] - a[0]) * ts[k + 1], a[1] + (b[1] - a[1]) * ts[k + 1]];
       const kp = node(p), kq = node(q);
       if (kp === kq) continue;
-      const id = kp < kq ? kp + '|' + kq : kq + '|' + kp;
+      const id = kp < kq ? kp + '|' + kq : kq + '|' + kp;   // ids are 'n<number>': any fixed order of the pair will do
       if (!pieces.has(id)) pieces.set(id, [kp, kq, i >= wallEdges]);   // a line lying along a wall's face is the wall's face
     }
   });
@@ -131,6 +149,15 @@ export function planLoops(polys, { snap = 1e-3, lines = [] } = {}) {
 /** The smallest loop containing p (rooms: not inside one of its holes), or null. */
 export function loopAt(loops, p) {
   return loops.filter((l) => inPoly(p[0], p[1], l.poly) && !(l.holes || []).some((h) => inPoly(p[0], p[1], h))).sort((a, b) => Math.abs(a.area) - Math.abs(b.area))[0] || null;
+}
+
+/**
+ * 0.12 DOME.28: the loop a ceiling covers. A ceiling by room or by building follows the walls (its seed); a ceiling by OUTLINE (mode 'outline')
+ * keeps the outline it was drawn with (c.points) and covers exactly that. null when there is nothing to cover.
+ */
+export function ceilingLoop(c, L) {
+  if (c.mode === 'outline') return c.points && c.points.length >= 3 ? { poly: c.points, holes: [], area: Math.abs(area(c.points)), perimeter: perim(c.points), centroid: centroid(c.points) } : null;
+  return loopAt(c.mode === 'building' ? L.outlines : L.rooms, c.seed);
 }
 
 export function area(p) { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - a[1] * b[0]; } return s / 2; }

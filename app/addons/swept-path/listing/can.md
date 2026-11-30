@@ -11,3 +11,6 @@
 - Print a report page (PDF) with the vehicle, whether it is checked, the steering and the swath. Swept path tab, Report. {#sp-pdf}
 - Save the run as a DXF on named layers, and jump from a problem in Problems to the place along the path where it happens. Draw into the project. {#sp-jump}
 - Get a smooth envelope on a long run: a 1.68 km diagonal keeps a cell of 0.1 m or finer instead of a staircase of metres. {#sp-env}
+- Drive a vehicle with the cursor: click where it starts, steer with the pointer, reverse with R, and the swath builds behind it; the run can then be stamped into the project. Swept path tab, Drive with the cursor. {#sp-drive}
+- Take the heights of a run from the profile (an alignment's design profile, or a line's own heights): the Run table gives the start and end elevation and the steepest grade, and Draw it stamps the lines at those heights. Swept path tab, Run along a path. {#sp-vert}
+- Check a vehicle's turn round every curb return of a junction from the junction's own Properties: which turns stay in their lane, which need to swing out of it and by how much, and which curb return is too small. Junction block of a corridor, Check turns with the swept path. {#sp-junction}

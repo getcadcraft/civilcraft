@@ -398,7 +398,7 @@ export function filletEdges(M, doc, solidId, edges, { radius = 5, radius2 = null
   const spheres = [];
   for (const c of cs) if (c.kind === 'sphere') { const t = cornerTool(M, d, c, tol); d = t.doc; spheres.push({ c, id: t.id }); }
   for (const pr of prs) {
-    const res = B.boolean(M, d, cur, pr.toolId, pr.convex ? 'subtract' : 'union', { tol, name: name || pr.sol.name || '', tangent: pr.tangentTo });
+    const res = B.boolean(M, d, cur, pr.toolId, pr.convex ? 'subtract' : 'union', { tol, name: name || pr.sol.name || '', tangent: pr.tangentTo, topology: false });
     const f = finish({ ...pr, Fsurf: pr.Fsurf }, res, before, cur);
     fills.push(f.report.fillet);
     d = res.doc; cur = res.id; before = res.report.volume; last = f;
@@ -406,13 +406,16 @@ export function filletEdges(M, doc, solidId, edges, { radius = 5, radius2 = null
   // the spherical corners: the cell at the vertex minus the ball, cut after the edges (it holds every part of them that lies in the cell)
   const cornerReports = cs.map((c) => ({ kind: c.kind, edges: c.edges.length, point: c.P, radius: c.r }));
   for (const { c, id } of spheres) {
-    const res = B.boolean(M, d, cur, id, 'subtract', { tol, name: name || last.report.name || '' });
+    const res = B.boolean(M, d, cur, id, 'subtract', { tol, name: name || last.report.name || '', topology: false });
     const taken = before - res.report.volume, cell = c.r ** 3;
     if (taken > cell * (1 + 1e-6) + 4 * tol * c.r * c.r) fail('nurbs.err.fillet_hits', { name: prs[0].sol.name || prs[0].sol.id, mm3: Math.round(taken - cell) });
     const rp = cornerReports.find((x) => x.point === c.P); if (rp) { rp.taken = taken; rp.face = B.solid(res.doc, res.id).faces.filter((f) => res.doc.items.find((i) => i.id === f).surface === c.sphereSurface); }
     d = res.doc; cur = res.id; before = res.report.volume; last = { ...last, report: { ...last.report, ...res.report, fillet: last.report.fillet } };
   }
-  return { doc: d, id: cur, report: { ...last.report, fillet: { ...fills[0], edges: fills.length }, fillets: fills, edges: fills.length, corners: cornerReports } };
+  // 0.12 KRN.1 phase 2: the steps in between stay as they were (no topology: every cut takes the mesh path it was tuned on); the
+  // finished solid's topology is found once, from its faces
+  const topo = B.deriveTopology(d, cur, { tol });
+  return { doc: topo.doc, id: cur, report: { ...last.report, topology: topo.report, fillet: { ...fills[0], edges: fills.length }, fillets: fills, edges: fills.length, corners: cornerReports } };
 }
 
 /**
@@ -467,7 +470,7 @@ function cornerTool(M, doc, c, tol) {
   const ball = B.sphere(cube.doc, { center: pt(r, r, r), radius: r, tol, name: 'corner ball' });
   const sph = B.solid(ball.doc, ball.id).faces.map((f) => ball.doc.items.find((i) => i.id === f))[0];
   c.sphereSurface = sph.surface;
-  const res = B.boolean(M, ball.doc, cube.id, ball.id, 'subtract', { tol, name: 'corner' });
+  const res = B.boolean(M, ball.doc, cube.id, ball.id, 'subtract', { tol, name: 'corner', topology: false });
   return { doc: res.doc, id: res.id };
 }
 
@@ -580,7 +583,7 @@ export function thicken(doc, surfaceId, { thickness = 2, side = 1, tol = B.TOL, 
   } else list.push(wall(trim.outer));
   if (trim) for (const hl of trim.holes) list.push(wall(hl));
   let made;
-  try { made = B.addFaces(doc, list, name || nm, tol); } catch (e) { if (e && e.code === 'nurbs.err.solid_open') fail('nurbs.err.thicken_open', { name: nm }); throw e; }
+  try { made = B.addFaces(doc, list, name || nm, tol, { topology: true }); } catch (e) { if (e && e.code === 'nurbs.err.solid_open') fail('nurbs.err.thicken_open', { name: nm }); throw e; }
   // the thickened solid replaces the surface (its first face is a copy of it)
   const out = { ...made.doc, items: made.doc.items.filter((i) => i.id !== surfaceId), links: made.doc.links.filter((l) => l.a !== surfaceId && l.b !== surfaceId) };
   return {

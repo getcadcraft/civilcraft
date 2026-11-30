@@ -12,6 +12,8 @@
   "ww.engine": "Muu mootor: {name} ({license}) {why}",
   "ww.engine.held": "ei ole veel pakutav: selle litsentsi kinnitamine on omaniku käes ja selle jaoks pole skripti.",
   "ww.engine.ok": "saab töötada CadCraft Studio kaudu, kui see on selles arvutis installitud.",
+  "ww.settler": "Settler: settekihi kõrgus {h} m / {H} m (kihid, mille tihedus on vähemalt {th} g/m3), väljavoolu tahked osakesed {x} g/m3, alamvool {u} g/m3.",
+  "ww.settler.key": "Kihid alt üles, tahked osakesed logaritmilises skaalas; söötekiht on värviline, settekiht varjutatud.",
   "calc.pick": "Kalkulaator",
   "calc.input": "Sisend (JSON)",
   "calc.lede": "Vali kalkulaator, muuda näidissisendit ja käivita see. See on arvutusabi, mitte insenerilik kinnitus: sisestatud konstandid on märgitud ülevaatamiseks.",

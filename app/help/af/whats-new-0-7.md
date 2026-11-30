@@ -2,7 +2,7 @@
 title: Wat is nuut in 0.7 (vroeër)
 summary: CivilCraft 0.7 voeg 'n Kraglyne-werkruimte by (oorhoofse lyne en ondergrondse kabels met jou eie biblioteke, deurhang en spanning, vryruimte- en sterktekontroles, draadleggingstabelle, hoeveelhede, blaaie en GIS), 'n Landskap-werkruimte ('n plantlys, beplantingsplanne en -skedules, landskapgelykmaking, plaveisel, mure en trappe, 'n besproeiingsberekeningshulp, landskapblaaie en vrye voorwerpe), gebouvolumes met sonering-perke wat jy tik en sonuur, klotoïde-spiraales, korridors wat uit dele aan elke kant gebou word, USD-uitvoer en meer gereedskap vir KI-assistente.
 keywords: wat is nuut 0.7, vroeër vrystelling, vrystellingnotas, veranderingslog, veranderinge, 0.7, weergawe, nuwe kenmerke, landskap, landskapwerkruimte, plantlys, plante, beplanting, plantskedule, plantbed, heining, gelykmaking, platform, wal, grondsloot, puntpeil, helling-ontleding, plasvorming, verhardings, pad, muur, kantsteen, hellingbaan, trappe, besproeiing, sproeier, druppel, landskapblaaie, vrye voorwerp, gebouvolume, volumes, bruto vloeroppervlakte, sonering, terugspring, omhulsel, hemelvlak, vloeroppervlakverhouding, dekking, sonure, skaduwee, ifc, ontwikkel in bimcraft, spiraal, klotoïde, oorgang, samestelling, kantsteen, goot, sypaadjie, usd, assistente, eenhede, portugees
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Dit is wat in CivilCraft 0.7 verander het, vergeleke met 0.6. Die grootste nuwe dele is die Kraglyne- en Landskap-werkruimtes en gebouvolumes.

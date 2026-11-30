@@ -113,7 +113,7 @@ export function installIfc(ctx) {
     const res = applyIfcImport(p, r, { eg: Number($(inDlg, '[data-ifc-in-eg]').value), refs: $(inDlg, '[data-ifc-in-refs]').checked, file });
     if (r.fresh) { p.undoStack = []; p.saved = p.version; }
     ctx.refresh(); ctx.fitAll();
-    ctx.say(t('ifc.in.done', { file, al: res.alignments.length, eg: res.eg ? t('ifc.in.done.eg') : '', refs: res.refs }) + (r.georef?.crs ? ' ' + t('ifc.in.crs', { crs: r.georef.crs }) : ''));
+    ctx.say(t('ifc.in.done', { file, al: res.alignments.length, eg: (res.eg ? t('ifc.in.done.eg') : '') + (res.extra ? t('ifc.in.done.xs', { n: res.extra }) : ''), refs: res.refs }) + (r.georef?.crs ? ' ' + t('ifc.in.crs', { crs: r.georef.crs }) : ''));
     pending = null;
   }
 

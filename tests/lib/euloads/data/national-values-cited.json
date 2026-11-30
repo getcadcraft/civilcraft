@@ -1,0 +1,1056 @@
+{
+ "format": "cadcraft-euloads-cited-values",
+ "version": 1,
+ "retrieved": "2026-11-24",
+ "status": "UNCHECKED. Found by search in free public sources; no value here has been compared with a purchased national annex. Not used as a default by the add-on.",
+ "parameters": [
+  "nMin",
+  "qEnv50",
+  "fQv",
+  "fFac",
+  "fIz",
+  "dUtb"
+ ],
+ "countries": {
+  "AT": {
+   "name": "Austria",
+   "national_annex": {
+    "number": "OENORM H 7500-1",
+    "title": "Heizungssysteme in Gebaeuden - Verfahren zur Berechnung der Norm-Heizlast fuer Gebaeude mit einem mittleren U-Wert >= 0,5 W/(m2 K) - Nationale Ergaenzung zu OENORM EN 12831",
+    "edition": "2015-02-15",
+    "adopted_for_2017": false,
+    "where": "https://austrian-standards.at/en/shop/onorm-h-7500-1-2015-02-15~p2116327"
+   },
+   "values": {
+    "dUtb": [
+     {
+      "value": 0.05,
+      "unit": "W/(m2*K)",
+      "category": "flat allowance chosen by the report's authors for PHPP and for their H 7500-1/H 7500-3 comparison runs",
+      "default": false,
+      "basis": "secondary",
+      "source_url": "https://www.zukunft-bau.at/sites/default/files/dateien/inhalt/20260729-endbericht-hl_nzeb_final_umschlag.pdf",
+      "source_title": "Endbericht HL-(N)ZEB (zukunft-bau.at, 2026)",
+      "locator": "section on thermal bridges (about p. 40-45 of the PDF text); H 7500-1 cited p. 16",
+      "edition": "OENORM H 7500-1:2015-02-15 cited",
+      "note": "This is the project's own simplification (wärmebrückenoptimierte Bauweise), not a value the report says the standard prescribes as default. Do not use as the national default. The report states the same 0.05 was used for consistency with PHPP.",
+      "confidence": "not-a-national-default"
+     }
+    ]
+   },
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz"
+   ]
+  },
+  "BE": {
+   "name": "Belgium",
+   "national_annex": {
+    "number": "NBN EN 12831-1 ANB",
+    "title": "Energieprestatie van gebouwen - Methode voor de berekening van de ontwerpwarmtebelasting - Deel 1 - Nationale bijlage",
+    "edition": "2020 (Flanders requires method NBN EN 12831-1:2017 with ANB:2020 per notified decree, TRIS 2020/24165; earlier ANB:2015 was for EN 12831:2003)",
+    "adopted_for_2017": true,
+    "where": "https://www.buildwise.be/fr/publications/chercher/nbn-en-12831-1-anb-nl/"
+   },
+   "values": {
+    "nMin": [
+     {
+      "value": 0.5,
+      "unit": "1/h",
+      "category": "all rooms (the manual states one minimum, no room-type split)",
+      "default": true,
+      "basis": "secondary",
+      "source_url": "https://www.buildwise.be/media/lyqfrglo/2026-03-heatload-manual-v1-fr.pdf",
+      "source_title": "Heatload - Manuel utilisateur (Buildwise, 03/2026)",
+      "locator": "section 2.2.3 Ventilation, 'Systeme de ventilation'",
+      "edition": "NBN EN 12831-1:2017 with ANB:2020 (as described by a Buildwise software manual)",
+      "note": "Manual says the standard gives a minimum air renewal of 0.5 per hour in all cases. Secondary: a Buildwise tool manual, not the annex text.",
+      "confidence": "as-stated-by-source"
+     }
+    ],
+    "qEnv50": [
+     {
+      "value": 6,
+      "unit": "1/h (n50)",
+      "category": "default when airtightness unknown",
+      "default": true,
+      "basis": "secondary",
+      "source_url": "https://www.buildwise.be/media/lyqfrglo/2026-03-heatload-manual-v1-fr.pdf",
+      "source_title": "Heatload - Manuel utilisateur (Buildwise, 03/2026)",
+      "locator": "section 2.2.3 Ventilation, 'Infiltrations' (p. 8)",
+      "edition": "NBN EN 12831-1:2017 with ANB:2020 (as described by a Buildwise software manual)",
+      "note": "The ANB default is given as n50 = 6 per hour (volume-related), NOT as q50 in m3/(h m2), so it does not map to qEnv50 without envelope-area-to-volume conversion per building. Unit is 1/h. Separately the manual says Belgian EPB (PEB) calculations use v50 = 12 m3/(h m2); that is the EPB default, not the heat-load annex.",
+      "confidence": "different-quantity"
+     }
+    ],
+    "dUtb": [
+     {
+      "value": 0.02,
+      "unit": "W/(m2*K)",
+      "category": "thermal bridges minimised beyond usual practice",
+      "default": false,
+      "basis": "secondary",
+      "source_url": "https://www.buildwise.be/media/lyqfrglo/2026-03-heatload-manual-v1-fr.pdf",
+      "source_title": "Heatload - Manuel utilisateur (Buildwise, 03/2026)",
+      "locator": "section 2.2.4 Parois et isolation (p. 11)",
+      "edition": "NBN EN 12831-1:2017 with ANB:2020 (as described by a Buildwise software manual)",
+      "note": "Recommended by ANB 2020 per the manual.",
+      "confidence": "as-stated-by-source"
+     },
+     {
+      "value": 0.05,
+      "unit": "W/(m2*K)",
+      "category": "new building meeting state of the art for thermal bridges",
+      "default": false,
+      "basis": "secondary",
+      "source_url": "https://www.buildwise.be/media/lyqfrglo/2026-03-heatload-manual-v1-fr.pdf",
+      "source_title": "Heatload - Manuel utilisateur (Buildwise, 03/2026)",
+      "locator": "section 2.2.4 (p. 11)",
+      "edition": "NBN EN 12831-1:2017 with ANB:2020 (as described by a Buildwise software manual)",
+      "note": "Recommended by ANB 2020 per the manual.",
+      "confidence": "as-stated-by-source"
+     },
+     {
+      "value": 0.15,
+      "unit": "W/(m2*K)",
+      "category": "buildings insulated mainly on the inside",
+      "default": false,
+      "basis": "secondary",
+      "source_url": "https://www.buildwise.be/media/lyqfrglo/2026-03-heatload-manual-v1-fr.pdf",
+      "source_title": "Heatload - Manuel utilisateur (Buildwise, 03/2026)",
+      "locator": "section 2.2.4 (p. 11)",
+      "edition": "NBN EN 12831-1:2017 with ANB:2020 (as described by a Buildwise software manual)",
+      "note": "Recommended by ANB 2020 per the manual.",
+      "confidence": "as-stated-by-source"
+     },
+     {
+      "value": 0.1,
+      "unit": "W/(m2*K)",
+      "category": "other cases, or by default",
+      "default": true,
+      "basis": "secondary",
+      "source_url": "https://www.buildwise.be/media/lyqfrglo/2026-03-heatload-manual-v1-fr.pdf",
+      "source_title": "Heatload - Manuel utilisateur (Buildwise, 03/2026)",
+      "locator": "section 2.2.4 (p. 11)",
+      "edition": "NBN EN 12831-1:2017 with ANB:2020 (as described by a Buildwise software manual)",
+      "note": "Manual calls this the default.",
+      "confidence": "as-stated-by-source"
+     }
+    ]
+   },
+   "not_found": [
+    "fQv",
+    "fFac",
+    "fIz"
+   ]
+  },
+  "BG": {
+   "name": "Bulgaria",
+   "national_annex": {
+    "number": "BDS EN 12831-1 (not confirmed)",
+    "title": null,
+    "edition": null,
+    "adopted_for_2017": null,
+    "where": null
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "CH": {
+   "name": "Switzerland",
+   "national_annex": {
+    "number": "SIA 384.201 (SN EN 12831-1)",
+    "title": "Heizungsanlagen in Gebaeuden - Verfahren zur Berechnung der Norm-Heizlast",
+    "edition": "2017 listing seen (DIN Media lists 'SN EN 12831-1; SIA 384.201:2017'); EnDK EN-103 and BFE docs cite SIA 384.201 without checked year; a canton file cites 2003",
+    "adopted_for_2017": null,
+    "where": "https://dinmedia.de/en/standard/sn-en-12831-1/302155012"
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "CY": {
+   "name": "Cyprus",
+   "national_annex": {
+    "number": "CYS EN 12831-1 (not confirmed)",
+    "title": null,
+    "edition": null,
+    "adopted_for_2017": null,
+    "where": null
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "CZ": {
+   "name": "Czechia",
+   "national_annex": {
+    "number": "CSN EN 12831-1",
+    "title": "Energeticka narocnost budov - Vypocet tepelneho vykonu - Cast 1: Tepelny vykon pro vytapeni, Modul M3-3",
+    "edition": "2018 (approved 24.8.2018, effective 1.10.2018; correction 2021 effective 1.10.2021); an earlier 2018-02 issue withdrawn",
+    "adopted_for_2017": true,
+    "where": "https://www.tzb-info.cz/normy/csn-en-12831-1-2018-09"
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "DE": {
+   "name": "Germany",
+   "national_annex": {
+    "number": "DIN/TS 12831-1",
+    "title": "Energetische Bewertung von Gebaeuden - Verfahren zur Berechnung der Raumheizlast - Teil 1: Nationale Ergaenzungen zur DIN EN 12831-1",
+    "edition": "2020-04",
+    "adopted_for_2017": true,
+    "where": "https://www.din.de/de/mitwirken/normenausschuesse/nhrs/veroeffentlichungen/wdc-beuth:din21:316645651/toc-3124717/download"
+   },
+   "values": {
+    "qEnv50": [
+     {
+      "value": 2.0,
+      "unit": "m3/(h*m2)",
+      "category": "Luftdichtheit hoch (worked example only)",
+      "default": false,
+      "basis": "secondary",
+      "source_url": "https://www.beuth.de/resource/blob/787818/6fe74cc28f02554f8bbd917634a1ce6c/errata-praxis-heizlastberechnung-data.pdf",
+      "source_title": "Errata Praxis Heizlastberechnung (Beuth)",
+      "locator": "worked example citing DIN/TS 12831-1:2020-04 Tab. 11 (as reported by a search summary; page not opened in full)",
+      "edition": "DIN/TS 12831-1:2020-04",
+      "note": "Only one category of Tab. 11 seen, via a search-result summary of a worked example; the full table was not read. Verify before use. Germany is outside my batch (not assigned); recorded as a lead for the DE researcher.",
+      "confidence": "lead-only"
+     }
+    ],
+    "dUtb": [
+     {
+      "value": 0.05,
+      "unit": "W/(m2*K)",
+      "category": "worked example only",
+      "default": false,
+      "basis": "secondary",
+      "source_url": "https://www.beuth.de/resource/blob/787818/6fe74cc28f02554f8bbd917634a1ce6c/errata-praxis-heizlastberechnung-data.pdf",
+      "source_title": "Errata Praxis Heizlastberechnung (Beuth)",
+      "locator": "worked example",
+      "edition": "DIN/TS 12831-1:2020-04",
+      "note": "Example input, not the table of levels. Not verified at source.",
+      "confidence": "lead-only"
+     }
+    ]
+   },
+   "not_found": [
+    "nMin",
+    "fQv",
+    "fFac",
+    "fIz"
+   ]
+  },
+  "DK": {
+   "name": "Denmark",
+   "national_annex": {
+    "number": "DS/EN 12831-1:2017 (Danish annex not found; DS 418 is the Danish heat-loss standard)",
+    "title": "Energy performance of buildings - Method for calculation of the design heat load - Part 1",
+    "edition": "2017",
+    "adopted_for_2017": null,
+    "where": "https://webstore.ansi.org/standards/ds/dsen128312017"
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "EE": {
+   "name": "Estonia",
+   "national_annex": {
+    "number": "EVS-EN 12831-1:2017",
+    "title": "Energy performance of buildings - Method for calculation of the design heat load - Part 1: Space heating load, Module M3-3",
+    "edition": "valid from 2017-08-02",
+    "adopted_for_2017": null,
+    "where": "https://www.evs.ee/en/evs-en-12831-1-2017"
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "ES": {
+   "name": "Spain",
+   "national_annex": {
+    "number": "UNE-EN 12831-1:2018 (Spanish annex not found)",
+    "title": "Eficiencia energetica de los edificios. Metodo para el calculo de la carga termica de diseno. Parte 1",
+    "edition": "2018",
+    "adopted_for_2017": null,
+    "where": "https://www.une.org/"
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "FI": {
+   "name": "Finland",
+   "national_annex": {
+    "number": "SFS-EN 12831-1:2017",
+    "title": "Energy performance of buildings - Method for calculation of the design heat load - Part 1",
+    "edition": "2017",
+    "adopted_for_2017": null,
+    "where": "https://sales.sfs.fi/julkaisu.html.stx?id=485932"
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "FR": {
+   "name": "France",
+   "national_annex": {
+    "number": "NF EN 12831-1 (July 2017); no NA found",
+    "title": "Performance energetique des batiments - Methode de calcul de la charge thermique nominale - Partie 1",
+    "edition": "2017; the old French national complement NF P52-612/CN belonged to the 2003 standard",
+    "adopted_for_2017": null,
+    "where": "https://www.boutique.afnor.org/fr-fr/norme/nf-en-128311/performance-energetique-des-batiments-methode-de-calcul-de-la-charge-thermique/fa184817/79485"
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "GB": {
+   "name": "United Kingdom",
+   "national_annex": {
+    "number": "BS EN 12831-1:2017 (UK National Annex not confirmed)",
+    "title": "Energy performance of buildings. Method for calculation of the design heat load. Space heating load, Module M3-3",
+    "edition": "31 Jul 2017",
+    "adopted_for_2017": null,
+    "where": "https://knowledge.bsigroup.com/products/energy-performance-of-buildings-method-for-calculation-of-the-design-heat-load-space-heating-load-module-m3-3",
+    "note": "BSI Knowledge page lists the standard (ISBN 978 0 580 87448 2, status current, under review) and does not mention a UK National Annex; whether one exists with values was not established."
+   },
+   "values": {
+    "nMin": [
+     {
+      "value": 0.5,
+      "unit": "1/h",
+      "category": "all habitable and wet rooms listed (bedroom, lounge, kitchen, bathroom, hall etc.)",
+      "default": true,
+      "basis": "secondary",
+      "source_url": "https://heatloadcalculator.mcscertified.com/docs/reference-sources/ventilation-rates",
+      "source_title": "MCS Heat Load Calculator, Ventilation Rates",
+      "locator": "table of minimum ACH, citing CIBSE Domestic Heating Design Guide Table 2-18",
+      "edition": "CIBSE DHDG (2026) as quoted by MCS",
+      "note": "Not the BS EN 12831-1 UK annex: this is the MCS tool quoting a CIBSE guide. Internal room/corridor with no external envelope: 0. A third-party author argues the CIBSE-based rates do not follow the standard's equations; unverified.",
+      "confidence": "as-stated-by-source"
+     }
+    ],
+    "qEnv50": [
+     {
+      "value": 12,
+      "unit": "m³/(h·m²)",
+      "category": "all property types, used only when no measured value or design air change rate exists",
+      "default": true,
+      "basis": "secondary",
+      "source_url": "https://heatloadcalculator.mcscertified.com/docs/reference-sources/ventilation-rates",
+      "source_title": "MCS Heat Load Calculator, Ventilation Rates",
+      "locator": "text citing BS 12831 Table B.6",
+      "edition": "BS EN 12831-1:2017 Table B.6 as quoted by MCS",
+      "note": "Quoted second-hand by MCS; I did not see the table. Table B is the standard's informative default annex, not necessarily a UK-specific national annex value.",
+      "confidence": "as-stated-by-source"
+     }
+    ],
+    "fIz": [
+     {
+      "value": 0.5,
+      "unit": "",
+      "category": "zone with more than one room",
+      "default": true,
+      "basis": "secondary",
+      "source_url": "https://docs.openenergymonitor.org/heatpumps/air_change_rate_calculations.html",
+      "source_title": "OpenEnergyMonitor docs, Air change rate calculation methods",
+      "locator": "Table B.2.9 (as cited by the page)",
+      "edition": "EN 12831-1:2017 Annex B default (as read by a community author)",
+      "note": "The page says the value 'appears to be' 0.5; the author was not certain. This is an EN informative default, not a UK national value. Low confidence, verify against the standard before use.",
+      "confidence": "lead-only"
+     }
+    ],
+    "dUtb": [
+     {
+      "value": 0.15,
+      "unit": "W/(m²·K)",
+      "category": "external elements, dwelling age bands A to I",
+      "default": false,
+      "basis": "secondary",
+      "source_url": "https://heatloadcalculator.mcscertified.com/docs/reference-sources/thermal-bridging",
+      "source_title": "MCS Heat Load Calculator, Thermal Bridging",
+      "locator": "RdSAP 10 (June 2025) Table 21 as quoted",
+      "edition": "RdSAP 10, 10-06-2025",
+      "note": "Existing-dwelling allowance from the UK energy-rating method, not a BS EN 12831-1 annex value.",
+      "confidence": "as-stated-by-source"
+     },
+     {
+      "value": 0.11,
+      "unit": "W/(m²·K)",
+      "category": "external elements, age band J",
+      "default": false,
+      "basis": "secondary",
+      "source_url": "https://heatloadcalculator.mcscertified.com/docs/reference-sources/thermal-bridging",
+      "source_title": "MCS Heat Load Calculator, Thermal Bridging",
+      "locator": "RdSAP 10 Table 21 as quoted",
+      "edition": "RdSAP 10, 10-06-2025",
+      "note": "As above.",
+      "confidence": "as-stated-by-source"
+     },
+     {
+      "value": 0.08,
+      "unit": "W/(m²·K)",
+      "category": "external elements, age band K onwards",
+      "default": false,
+      "basis": "secondary",
+      "source_url": "https://heatloadcalculator.mcscertified.com/docs/reference-sources/thermal-bridging",
+      "source_title": "MCS Heat Load Calculator, Thermal Bridging",
+      "locator": "RdSAP 10 Table 21 as quoted",
+      "edition": "RdSAP 10, 10-06-2025",
+      "note": "As above.",
+      "confidence": "as-stated-by-source"
+     },
+     {
+      "value": 0.1,
+      "unit": "W/(m²·K)",
+      "category": "internal elements and known-U elements, age bands A to K (default)",
+      "default": true,
+      "basis": "secondary",
+      "source_url": "https://heatloadcalculator.mcscertified.com/docs/reference-sources/thermal-bridging",
+      "source_title": "MCS Heat Load Calculator, Thermal Bridging",
+      "locator": "CIBSE DHDG Table 2-9 as quoted",
+      "edition": "CIBSE DHDG (2026)",
+      "note": "Default when no factor is specified, per the page.",
+      "confidence": "as-stated-by-source"
+     },
+     {
+      "value": 0.05,
+      "unit": "W/(m²·K)",
+      "category": "internal elements and known-U elements, age band L onwards",
+      "default": false,
+      "basis": "secondary",
+      "source_url": "https://heatloadcalculator.mcscertified.com/docs/reference-sources/thermal-bridging",
+      "source_title": "MCS Heat Load Calculator, Thermal Bridging",
+      "locator": "CIBSE DHDG Table 2-9 as quoted",
+      "edition": "CIBSE DHDG (2026)",
+      "note": "As above.",
+      "confidence": "as-stated-by-source"
+     }
+    ]
+   },
+   "not_found": [
+    "fQv",
+    "fFac"
+   ]
+  },
+  "GR": {
+   "name": "Greece",
+   "national_annex": {
+    "number": "ELOT EN 12831-1 (not confirmed)",
+    "title": null,
+    "edition": null,
+    "adopted_for_2017": null,
+    "where": null
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "HR": {
+   "name": "Croatia",
+   "national_annex": {
+    "number": "HRN EN 12831-1 (not confirmed)",
+    "title": null,
+    "edition": null,
+    "adopted_for_2017": null,
+    "where": null
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "HU": {
+   "name": "Hungary",
+   "national_annex": {
+    "number": "MSZ EN 12831-1",
+    "title": "Epuletek energetikai jellemzoi - Tervezesi hoterheles szamitasa - 1. resz",
+    "edition": "2017/2018 (adoption year not verified)",
+    "adopted_for_2017": null,
+    "where": "https://www.mszt.hu (publisher home page only; product page not located)"
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "IE": {
+   "name": "Ireland",
+   "national_annex": {
+    "number": "I.S. EN 12831-1:2017",
+    "title": "Energy performance of buildings - Method for calculation of the design heat load - Part 1: Space heating load, Module M3-3",
+    "edition": "2017",
+    "adopted_for_2017": null,
+    "where": "https://shop.standards.ie/en-ie/standards/i-s-en-12831-1-2017-880844_saig_nsai_nsai_2092548"
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "IS": {
+   "name": "Iceland",
+   "national_annex": {
+    "number": "ÍST EN 12831-1 (adoption not confirmed)",
+    "title": "Energy performance of buildings - Method for calculation of the design heat load - Part 1",
+    "edition": "unknown",
+    "adopted_for_2017": null,
+    "where": "https://www.stadlar.is/"
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "IT": {
+   "name": "Italy",
+   "national_annex": {
+    "number": "UNI EN 12831-1",
+    "title": "Prestazione energetica degli edifici - Metodo per il calcolo del carico termico di progetto - Parte 1 (Modulo M3-3)",
+    "edition": "2018 (March 2018)",
+    "adopted_for_2017": true,
+    "where": "https://www.progetto2000web.com/normativa/norme-uni/scheda/12449"
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "LT": {
+   "name": "Lithuania",
+   "national_annex": {
+    "number": "LST EN 12831-1:2017",
+    "title": "Energy performance of buildings - Method for calculation of the design heat load - Part 1",
+    "edition": "2017",
+    "adopted_for_2017": null,
+    "where": "https://www.lsd.lt/"
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "LU": {
+   "name": "Luxembourg",
+   "national_annex": {
+    "number": "ILNAS EN 12831-1",
+    "title": "Energy performance of buildings - Method for calculation of the design heat load - Part 1",
+    "edition": "2017 (EN adopted; a reseller page marks the 2017 edition as no longer valid, which was not checked at ILNAS)",
+    "adopted_for_2017": null,
+    "where": "https://www.en-standard.eu/ilnas-en-12831-1-energy-performance-of-buildings-method-for-calculation-of-the-design-heat-load-part-1-space-heating-load-module-m3-3/"
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "LV": {
+   "name": "Latvia",
+   "national_annex": {
+    "number": "LVS EN 12831-1:2017 (a national annex is referred to by the RTU book; its number was not found)",
+    "title": "Energy performance of buildings - Method for calculation of the design heat load - Part 1",
+    "edition": "2017",
+    "adopted_for_2017": true,
+    "where": "https://www.lvs.lv/products/137312",
+    "note": "The book says design temperature is taken from the national annex (-20 C for Riga, annual mean 7.6 C), which shows a Latvian annex exists. The LVS catalogue page was not opened by me; the annex for Part 1 was not seen listed in search results (only a Part 3 annex was)."
+   },
+   "values": {
+    "nMin": [
+     {
+      "value": 0.5,
+      "unit": "1/h",
+      "category": "minimum air change for the simplified method, dwelling; also used in the book's worked example",
+      "default": true,
+      "basis": "secondary",
+      "source_url": "https://ebooks.rtu.lv/wp-content/uploads/sites/32/2023/01/9789934228605_Apkures_siltumslodzes_aprekina_metodika_pdf.pdf",
+      "source_title": "Apkures siltumslodzes aprekina metodika (Heating load calculation method), RTU Izdevnieciba, Riga 2023, ISBN 9789934228605",
+      "locator": "section 'Ventilacijas siltuma zudumi' (page 23), worked example",
+      "edition": "Book 2023 on LVS EN 12831-1",
+      "note": "University teaching book; says the minimum is 0.5 per hour. It does not show a per-room-type table.",
+      "confidence": "as-stated-by-source"
+     }
+    ],
+    "qEnv50": [
+     {
+      "value": 3,
+      "unit": "m³/(h·m²)",
+      "category": "new building, natural ventilation (limit)",
+      "default": false,
+      "basis": "secondary",
+      "source_url": "https://ebooks.rtu.lv/wp-content/uploads/sites/32/2023/01/9789934228605_Apkures_siltumslodzes_aprekina_metodika_pdf.pdf",
+      "source_title": "Apkures siltumslodzes aprekina metodika (Heating load calculation method), RTU Izdevnieciba, Riga 2023, ISBN 9789934228605",
+      "locator": "page about air permeability, list of limit values",
+      "edition": "Book 2023",
+      "note": "A Latvian requirement limit for new buildings quoted by the book, not stated as an annex default for the heat-load calculation. Use as a design limit, not as a measured value.",
+      "confidence": "as-stated-by-source"
+     },
+     {
+      "value": 2,
+      "unit": "m³/(h·m²)",
+      "category": "new building, mechanical ventilation (limit)",
+      "default": false,
+      "basis": "secondary",
+      "source_url": "https://ebooks.rtu.lv/wp-content/uploads/sites/32/2023/01/9789934228605_Apkures_siltumslodzes_aprekina_metodika_pdf.pdf",
+      "source_title": "Apkures siltumslodzes aprekina metodika (Heating load calculation method), RTU Izdevnieciba, Riga 2023, ISBN 9789934228605",
+      "locator": "same list",
+      "edition": "Book 2023",
+      "note": "As above.",
+      "confidence": "as-stated-by-source"
+     },
+     {
+      "value": 1.5,
+      "unit": "m³/(h·m²)",
+      "category": "new building, mechanical ventilation with heat recovery (limit)",
+      "default": false,
+      "basis": "secondary",
+      "source_url": "https://ebooks.rtu.lv/wp-content/uploads/sites/32/2023/01/9789934228605_Apkures_siltumslodzes_aprekina_metodika_pdf.pdf",
+      "source_title": "Apkures siltumslodzes aprekina metodika (Heating load calculation method), RTU Izdevnieciba, Riga 2023, ISBN 9789934228605",
+      "locator": "same list",
+      "edition": "Book 2023",
+      "note": "As above.",
+      "confidence": "as-stated-by-source"
+     },
+     {
+      "value": 4,
+      "unit": "m³/(h·m²)",
+      "category": "production buildings (limit)",
+      "default": false,
+      "basis": "secondary",
+      "source_url": "https://ebooks.rtu.lv/wp-content/uploads/sites/32/2023/01/9789934228605_Apkures_siltumslodzes_aprekina_metodika_pdf.pdf",
+      "source_title": "Apkures siltumslodzes aprekina metodika (Heating load calculation method), RTU Izdevnieciba, Riga 2023, ISBN 9789934228605",
+      "locator": "same list",
+      "edition": "Book 2023",
+      "note": "As above.",
+      "confidence": "as-stated-by-source"
+     }
+    ],
+    "dUtb": [
+     {
+      "value": 0.02,
+      "unit": "W/(m²·K)",
+      "category": "new, highly insulated building with proven thermal-bridge minimisation beyond accepted practice",
+      "default": false,
+      "basis": "secondary",
+      "source_url": "https://ebooks.rtu.lv/wp-content/uploads/sites/32/2023/01/9789934228605_Apkures_siltumslodzes_aprekina_metodika_pdf.pdf",
+      "source_title": "Apkures siltumslodzes aprekina metodika (Heating load calculation method), RTU Izdevnieciba, Riga 2023, ISBN 9789934228605",
+      "locator": "Table 10 (page 19), headed 'default values of the national annex'",
+      "edition": "Book 2023",
+      "note": "Table is labelled national-annex defaults by the book; I could not check the annex itself.",
+      "confidence": "as-stated-by-source"
+     },
+     {
+      "value": 0.05,
+      "unit": "W/(m²·K)",
+      "category": "new building meeting accepted practice for thermal-bridge minimisation",
+      "default": false,
+      "basis": "secondary",
+      "source_url": "https://ebooks.rtu.lv/wp-content/uploads/sites/32/2023/01/9789934228605_Apkures_siltumslodzes_aprekina_metodika_pdf.pdf",
+      "source_title": "Apkures siltumslodzes aprekina metodika (Heating load calculation method), RTU Izdevnieciba, Riga 2023, ISBN 9789934228605",
+      "locator": "Table 10",
+      "edition": "Book 2023",
+      "note": "As above.",
+      "confidence": "as-stated-by-source"
+     },
+     {
+      "value": 0.15,
+      "unit": "W/(m²·K)",
+      "category": "building mainly insulated on the inside where a massive slab (e.g. reinforced concrete) crosses the insulation",
+      "default": false,
+      "basis": "secondary",
+      "source_url": "https://ebooks.rtu.lv/wp-content/uploads/sites/32/2023/01/9789934228605_Apkures_siltumslodzes_aprekina_metodika_pdf.pdf",
+      "source_title": "Apkures siltumslodzes aprekina metodika (Heating load calculation method), RTU Izdevnieciba, Riga 2023, ISBN 9789934228605",
+      "locator": "Table 10",
+      "edition": "Book 2023",
+      "note": "As above.",
+      "confidence": "as-stated-by-source"
+     },
+     {
+      "value": 0.1,
+      "unit": "W/(m²·K)",
+      "category": "all other buildings",
+      "default": true,
+      "basis": "secondary",
+      "source_url": "https://ebooks.rtu.lv/wp-content/uploads/sites/32/2023/01/9789934228605_Apkures_siltumslodzes_aprekina_metodika_pdf.pdf",
+      "source_title": "Apkures siltumslodzes aprekina metodika (Heating load calculation method), RTU Izdevnieciba, Riga 2023, ISBN 9789934228605",
+      "locator": "Table 10",
+      "edition": "Book 2023",
+      "note": "As above. It is the catch-all row, so treated as the default.",
+      "confidence": "as-stated-by-source"
+     }
+    ]
+   },
+   "not_found": [
+    "fQv",
+    "fFac",
+    "fIz"
+   ]
+  },
+  "MK": {
+   "name": "North Macedonia",
+   "national_annex": {
+    "number": "MKS EN 12831-1 (not confirmed)",
+    "title": null,
+    "edition": null,
+    "adopted_for_2017": null,
+    "where": null
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "MT": {
+   "name": "Malta",
+   "national_annex": {
+    "number": "not confirmed",
+    "title": null,
+    "edition": null,
+    "adopted_for_2017": null,
+    "where": null
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "NL": {
+   "name": "Netherlands",
+   "national_annex": {
+    "number": "ISSO 51 (Dutch design heat-loss publication; NEN-EN 12831-1 NB not verified)",
+    "title": "ISSO-publicatie 51 Warmteverliesberekening voor woningen en woongebouwen",
+    "edition": "2023 (erratum of 2023-09-01 opened)",
+    "adopted_for_2017": null,
+    "where": "https://www.isso.nl (publisher home page only; product page not located)"
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "NO": {
+   "name": "Norway",
+   "national_annex": {
+    "number": "NS-EN 12831-1:2017",
+    "title": "Energy performance of buildings - Method for calculation of the design heat load - Part 1: Space heating load",
+    "edition": "2017",
+    "adopted_for_2017": null,
+    "where": "https://online.standard.no/en/ns-en-12831-1-2017"
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "PL": {
+   "name": "Poland",
+   "national_annex": {
+    "number": "PN-EN 12831-1:2017-08 (a national annex NA is cited by a university handout; its values not found)",
+    "title": "Charakterystyka energetyczna budynkow - Metoda obliczania projektowego obciazenia cieplnego - Czesc 1: Obciazenie cieplne",
+    "edition": "2017-08",
+    "adopted_for_2017": true,
+    "where": "https://sklep.pkn.pl (publisher home page only; product page not located)"
+   },
+   "values": {
+    "nMin": [
+     {
+      "value": 0.5,
+      "unit": "1/h",
+      "category": "living room (indicative)",
+      "default": true,
+      "basis": "secondary",
+      "source_url": "https://pdl.piib.org.pl/wp-content/uploads/2024/09/nowa_norma.pdf",
+      "source_title": "Strzeszewski, Wereszczynski: Metoda obliczania obciazenia cieplnego budynkow wg normy PN-EN 12831 (PIIB guide)",
+      "locator": "Tabela 6.4",
+      "edition": "PN-EN 12831:2006 (old-edition-2003 method), NOT the 2017 annex",
+      "note": "old-edition-2003. Old method; also 0.5 kitchen/bath with window, 1.0 office, 2.0 meeting/classroom.",
+      "confidence": "old-edition"
+     }
+    ],
+    "qEnv50": [
+     {
+      "value": 4,
+      "unit": "1/h (n50)",
+      "category": "single-family house, high airtightness: n50 < 4 per hour",
+      "default": false,
+      "basis": "secondary",
+      "source_url": "https://pdl.piib.org.pl/wp-content/uploads/2024/09/nowa_norma.pdf",
+      "source_title": "Strzeszewski, Wereszczynski: Metoda obliczania obciazenia cieplnego budynkow wg normy PN-EN 12831 (PIIB guide)",
+      "locator": "Tabela 6.1",
+      "edition": "PN-EN 12831:2006 (old-edition-2003 method), NOT the 2017 annex",
+      "note": "old-edition-2003. Given as n50 (1/h), not q50; bands: 4-10 medium, >10 low; other dwellings <2 / 2-5 / >5. Value shown is the upper bound of the high class.",
+      "confidence": "old-edition"
+     }
+    ]
+   },
+   "not_found": [
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "PT": {
+   "name": "Portugal",
+   "national_annex": {
+    "number": "NP EN 12831-1 (not confirmed)",
+    "title": null,
+    "edition": null,
+    "adopted_for_2017": null,
+    "where": null
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "RO": {
+   "name": "Romania",
+   "national_annex": {
+    "number": "SR EN 12831-1 (not confirmed)",
+    "title": null,
+    "edition": null,
+    "adopted_for_2017": null,
+    "where": null
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "RS": {
+   "name": "Serbia",
+   "national_annex": {
+    "number": "SRPS EN 12831-1",
+    "title": "Energy performance of buildings - design heat load - Part 1",
+    "edition": "2017 (revision project naSRPS EN 12831-1:2023 listed)",
+    "adopted_for_2017": true,
+    "where": null
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "SE": {
+   "name": "Sweden",
+   "national_annex": {
+    "number": "SS-EN 12831-1:2017",
+    "title": "Byggnaders energiprestanda - Metod för beräkning av dimensionerande värmebehov - Del 1",
+    "edition": "approved 2017-07-25",
+    "adopted_for_2017": null,
+    "where": "https://www.sis.se/produkter/byggnadsmaterial-och-byggnader/bygginstallationer/centralvarme/ss-en-12831-12017"
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "SI": {
+   "name": "Slovenia",
+   "national_annex": {
+    "number": "SIST EN 12831-1",
+    "title": "Energijske lastnosti stavb - Metoda za izracun projektne toplotne obremenitve - 1. del",
+    "edition": "2018",
+    "adopted_for_2017": true,
+    "where": "https://iteh.es/catalog/standards/sist/c45be024-9a24-451b-9950-1148c9f3589d/sist-en-12831-1-2018"
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "SK": {
+   "name": "Slovakia",
+   "national_annex": {
+    "number": "STN EN 12831-1",
+    "title": "Energeticka hodnotenie budov - Metoda vypoctu projektovaneho tepelneho prikonu",
+    "edition": "2018 (EN 12831-1:2017 text; replaces STN EN 12831:2003)",
+    "adopted_for_2017": true,
+    "where": "https://normy.normoff.gov.sk/norma/125783/nahlad"
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  },
+  "TR": {
+   "name": "Turkey",
+   "national_annex": {
+    "number": "TS EN 12831-1 (not confirmed)",
+    "title": null,
+    "edition": null,
+    "adopted_for_2017": null,
+    "where": null
+   },
+   "values": {},
+   "not_found": [
+    "nMin",
+    "qEnv50",
+    "fQv",
+    "fFac",
+    "fIz",
+    "dUtb"
+   ]
+  }
+ },
+ "confidence_key": {
+  "as-stated-by-source": "a source we opened states this for the country",
+  "lead-only": "seen in a search summary or an example; the page was not read in full",
+  "old-edition": "from the superseded 2003-era method, not the 2017 annex",
+  "not-a-national-default": "the source authors chose it; it is not stated as the national default",
+  "different-quantity": "the source gives a differently defined quantity (here n50 in 1/h), not the add-on's q50 in m3/(h m2)"
+ }
+}

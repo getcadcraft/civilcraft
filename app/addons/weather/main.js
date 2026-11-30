@@ -19,6 +19,10 @@ function download(name, text, type = 'text/plain') {
 
 export async function activate(api) {
   const config = await (await fetch(api.url('sets.json'))).json();
+  // FX.426: a base that starts with /assets/ is read from this file's own place (add-on folder -> assets/), so a packed edition, Studio and the site find it; a full URL (the CDN) stays.
+  // An add-on added from the Library runs from a blob: address, where new URL('../..', import.meta.url) throws: then the site's own /assets/ address stays (same fallback as the kiri copies).
+  const own = (b) => { try { return new URL('../../../../../' + b.slice('/assets/'.length), import.meta.url).href; } catch { return b; } };
+  config.bases = (config.bases || []).map((b) => (/^\/assets\//.test(b) ? own(b) : b));
   const host = makeHost(api);
   const ctx = { api, host, config, panel: null };
   // one panel, made when the tab first opens or when a link asks for a view before that (WX.10)

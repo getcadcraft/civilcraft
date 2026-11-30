@@ -1,0 +1,160 @@
+{
+ "format": "cadcraft-library-item",
+ "format_version": 1,
+ "uuid": "129629b2-2790-555a-a48c-9af8caa6cff3",
+ "version": 1,
+ "name": "Parametric grid line with bubble",
+ "kind": "symbol",
+ "category": "symbols/annotation",
+ "description": "A grid line with its bubble: the line length, the bubble radius, and a flip that moves the bubble to the other end.",
+ "maker": "",
+ "model": "",
+ "ifc": {
+  "class": "IfcAnnotation",
+  "predefined": "NOTDEFINED"
+ },
+ "plan": {
+  "layers": [
+   {
+    "name": "PB-OUTLINE",
+    "color": 7
+   },
+   {
+    "name": "PB-DETAIL",
+    "color": 8
+   },
+   {
+    "name": "PB-CENTER",
+    "color": 1
+   },
+   {
+    "name": "PB-TEXT",
+    "color": 3
+   }
+  ],
+  "entities": [
+   {
+    "type": "line",
+    "layer": "PB-CENTER",
+    "color": null,
+    "x1": 0,
+    "y1": 0,
+    "x2": 6000,
+    "y2": 0
+   },
+   {
+    "type": "circle",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "x": -300,
+    "y": 0,
+    "r": 300
+   },
+   {
+    "type": "text",
+    "layer": "PB-TEXT",
+    "color": null,
+    "x": -405,
+    "y": -105,
+    "h": 210,
+    "rot": 0,
+    "value": "A"
+   }
+  ]
+ },
+ "body": null,
+ "params": {
+  "width": 6600,
+  "depth": 600,
+  "remarks": "Parametric block: the sizes here are its starting sizes."
+ },
+ "source_attrs": {},
+ "license": {
+  "id": "CC0-1.0"
+ },
+ "dynamic": {
+  "format": "cadcraft-parametric-block",
+  "version": 1,
+  "params": [
+   {
+    "name": "Length",
+    "expr": "6000",
+    "kind": "length",
+    "min": 500,
+    "max": 200000,
+    "step": 100
+   },
+   {
+    "name": "Radius",
+    "expr": "300",
+    "kind": "length",
+    "list": [
+     150,
+     200,
+     250,
+     300,
+     400,
+     500,
+     750
+    ]
+   },
+   {
+    "name": "FarEnd",
+    "expr": "0",
+    "kind": "yesno",
+    "note": "Bubble at the far end"
+   }
+  ],
+  "acts": [
+   {
+    "t": "set",
+    "key": 0,
+    "f": {
+     "x2": "Length"
+    }
+   },
+   {
+    "t": "set",
+    "key": 1,
+    "f": {
+     "cx": "if(FarEnd, Length + Radius, -Radius)",
+     "r": "Radius"
+    }
+   },
+   {
+    "t": "set",
+    "key": 2,
+    "f": {
+     "x": "if(FarEnd, Length + Radius, -Radius) - Radius * 0.35",
+     "y": "-Radius * 0.35",
+     "h": "Radius * 0.7"
+    }
+   }
+  ],
+  "grips": [
+   {
+    "t": "linear",
+    "name": "Length",
+    "param": "Length",
+    "x": "Length",
+    "y": "0",
+    "ax": 1,
+    "ay": 0
+   },
+   {
+    "t": "flip",
+    "name": "Bubble end",
+    "param": "FarEnd",
+    "x": "Length / 2",
+    "y": "0"
+   },
+   {
+    "t": "list",
+    "name": "Radius",
+    "param": "Radius",
+    "x": "if(FarEnd, Length + Radius, -Radius)",
+    "y": "Radius"
+   }
+  ]
+ }
+}

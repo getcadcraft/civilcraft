@@ -74,8 +74,17 @@ if (is_file("$__appDir/help/help.js")) $imports['app-help'] = $__build['url'] . 
 $__panels = AppBuilds::panels($__build);
 // workspace layouts (0.7 WS.6): the engine is imported as 'cc-workspace'; its modules import each other relatively
 $__wsCfg = AppBuilds::hasWorkspaces($__build) ? AppBuilds::workspaceConfig($__build, $app) : null;
+// Owner 2026-11-29 ("make [PRO-cad1 Ribbon] the default with the splash, rebuild"): the site's app-shell.inc / app-splash.inc follow .env APP_WS_DEFAULT /
+// APP_SPLASH = 0.12 (frozen builds of 0.12 or later). A packed page has no .env, so the same rule is the version here: an edition (browser zip, Studio,
+// SuperCad) of 0.12 or later opens on PRO-cad1 when nothing is stored (never under automation) and shows the start-up splash; the dev shell does not.
+$__relDefaults = $edition !== null && preg_match('/^\d+\.\d+(\.\d+)?$/', $edition) === 1 && version_compare($edition, '0.12', '>=');
+$__wsDefault = ($__relDefaults && $__wsCfg && in_array('pro-cad1', $__wsCfg['layouts'], true)) ? 'pro-cad1' : '';
+if ($__wsDefault !== '') $__wsCfg['default'] = $__wsDefault;
 // menus, keys and mouse: as the site's import map (AppBuilds::headTags), a module may import the engine by its absolute path
 if (AppBuilds::input($__build)) foreach ([AppBuilds::INPUT_ENGINE, AppBuilds::INPUT_SCRIPT] as $__m) $imports[$__m] = $R . ltrim($__m, '/');
+// FX.43: as AppBuilds::headTags: Problems' modules by their absolute names; the node editor's adapter imports '/assets/js/app-nodes.js' on first use, so that name must map to the edition's own copy
+if (AppBuilds::problems($__build)) foreach (AppBuilds::PROBLEMS_MODULES as $__m) $imports[$__m] = $R . ltrim($__m, '/');
+if (AppBuilds::nodes($__build)) $imports[AppBuilds::NODES_SCRIPT] = $R . ltrim(AppBuilds::NODES_SCRIPT, '/');
 if ($__wsCfg) { $imports['cc-workspace'] = $R . 'assets/js/app-workspace.js'; foreach ([...AppBuilds::WORKSPACE_MODULES, ...AppBuilds::WORKSPACE_BLOCK_MODULES] as $__m) $imports[$__m] = $R . ltrim($__m, '/'); }
 $__site = 'https://getcadcraft.com';
 // The edition's own facts for the apps and the shell (0.4 part 2 D.4): features that live only on getcadcraft.com are off.
@@ -108,6 +117,10 @@ function devshell_shell_js(array $panels, bool $offline): array
         $R . 'assets/js/site.js', $R . 'assets/js/app-shell.js', $R . 'assets/js/app-settings.js'];
     if ($panels) $out[] = $R . ltrim(AppBuilds::PANELS_SCRIPT, '/');
     if ($offline) $out[] = $R . 'assets/js/app-offline.js';
+    $out[] = $R . 'assets/js/app-palette.js';   // FX.43: the command palette, in every build of the site's page
+    // 0.12: the site's app-shell.inc loads these in every build (not dev-only); the desktop and browser editions rendered here missed them, so the app had
+    // no Bootstrap tooltips, no About (its Help link did nothing), no tour, and its start card had no small buttons, no close x and no "Don't show this again". Same order as app-shell.inc.
+    foreach (['app-about', 'app-newhere', 'app-popfit', 'app-tooltips', 'app-start-tip', 'app-tabs-scroll', 'app-doc-title'] as $__j) $out[] = $R . 'assets/js/' . $__j . '.js';
     return $out;
 }
 
@@ -148,11 +161,14 @@ ob_start();
 <?php if (AppBuilds::propgrid($__build)): /* shared property grid (0.7 PANEL-COMPACT item 4) */ ?>
   <link rel="stylesheet" href="<?= $R ?>assets/css/app-propgrid.css">
 <?php endif; ?>
+<?php if (AppBuilds::problems($__build)): /* FX.43: Problems' stylesheet, as the site's headTags */ ?>
+  <link rel="stylesheet" href="<?= $R ?>assets/css/app-problems.css">
+<?php endif; ?>
 <?php if (AppBuilds::extras($__build)): ?>  <link rel="stylesheet" href="<?= $R ?>assets/css/app-tools.css">
 <?php endif; ?>
 <?php if ($__wsCfg): /* workspace layouts (0.7 WS.6) */ ?>
   <link rel="stylesheet" href="<?= $R ?>assets/css/app-workspace.css">
-  <script>(function(){try{if(window.matchMedia&&matchMedia('(max-width: 760px)').matches)return;var w=new URLSearchParams(location.search).get('workspace')||localStorage.getItem('cc-workspace');if(w==='live')w='docked';var ok=<?= json_encode($__wsCfg['layouts']) ?>.indexOf(w)>=0||/^addon:/.test(w||'');if(!ok&&/^file:[a-z][a-z0-9-]{1,39}$/.test(w||'')){var f=JSON.parse(localStorage.getItem('cc-workspace-files')||'{}');ok=!!f&&typeof f[w.slice(5)]==='string';}if(ok)document.documentElement.setAttribute('data-cc-ws-boot',w)}catch(e){}})()</script>
+  <script>(function(){try{if(window.matchMedia&&matchMedia('(max-width: 760px)').matches)return;var w=new URLSearchParams(location.search).get('workspace')||localStorage.getItem('cc-workspace')<?= $__wsDefault !== '' ? '||(navigator.webdriver?null:' . json_encode($__wsDefault) . ')' : '' ?>;if(w==='live')w='docked';var ok=<?= json_encode($__wsCfg['layouts']) ?>.indexOf(w)>=0||/^addon:/.test(w||'');if(!ok&&/^file:[a-z][a-z0-9-]{1,39}$/.test(w||'')){var f=JSON.parse(localStorage.getItem('cc-workspace-files')||'{}');ok=!!f&&typeof f[w.slice(5)]==='string';}if(ok)document.documentElement.setAttribute('data-cc-ws-boot',w)}catch(e){}})()</script>
 <?php endif; ?>
 <?php foreach ($__manifest['css'] ?? [] as $c): ?>
   <link rel="stylesheet" href="<?= e($__build['url'] . $c) ?>">
@@ -163,6 +179,10 @@ ob_start();
 <?php endif; ?>
 </head>
 <body class="app-shell layer-<?= e($app['layer'] ?? 'red') ?>">
+<?php if ($__relDefaults && is_file(__DIR__ . '/site/core/components/app-splash.inc')) {   /* the start-up splash (owner 2026-11-27 / 2026-11-29), first in <body> as on the site */
+    if (!function_exists('env')) { function env(string $k, mixed $d = null): mixed { return $k === 'APP_SPLASH' ? '1' : $d; } }
+    require __DIR__ . '/site/core/components/app-splash.inc';
+} ?>
 <header class="app-bar">
   <span class="app-bar-mark" aria-hidden="true"><i class="bi bi-bounding-box"></i></span>
   <div class="app-bar-name">
@@ -175,6 +195,11 @@ ob_start();
     <span class="app-bar-area app-bar-version"><?= e($edition) ?></span>
 <?php endif; ?>
   </div>
+<?php if ($__relDefaults): /* FX.86 boot chip: app-boot.js names each file and takes the splash away when the app has settled (as app-bar.inc) */
+    $__bootWords = []; foreach (['lang', 'engine', 'view3d', 'layout', 'addons', 'library', 'input', 'devices', 'help', 'menus', 'account', 'app', 'draw', 'file', 'mount', 'page'] as $__bk) $__bootWords['shell.boot.' . $__bk] = Lang::t('shell.boot.' . $__bk); ?>
+  <span class="app-bar-boot" data-boot data-boot-words="<?= e((string)json_encode($__bootWords, JSON_UNESCAPED_UNICODE)) ?>" role="status" aria-live="polite"><svg class="app-bar-boot-clock" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4v4l2.6 1.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="app-bar-boot-label"><?= Lang::e('shell.bar.starting') ?></span><small class="app-bar-boot-step" data-boot-step><?= Lang::e('shell.boot.page') ?></small></span>
+  <script src="<?= $R ?>assets/js/app-boot.js"></script>
+<?php endif; ?>
   <nav class="app-bar-links" aria-label="<?= e($app['name']) ?>">
     <a href="<?= e($__site) ?>/apps/<?= e($app['slug']) ?>"<?= $edition !== null ? ' target="_blank" rel="noopener"' : '' ?>><?= Lang::e('shell.bar.about', ['app' => $app['name']]) ?></a>
   </nav>
@@ -206,6 +231,12 @@ ob_start();
 <script type="application/json" id="cc-phone"><?= json_embed(['app' => $app['slug'], 'phone' => (object)$__phone]) ?></script>
 <script src="<?= $R ?>assets/js/app-phone.js" defer></script>
 <?php endif; ?>
+<?php if ($__build['is_dev']): /* FX.43: as app-shell.inc, lab (dev) builds only: the full-screen crosshair, the toolbars torn into their own window, the "menus don't fit" question, units on import */ ?>
+<script src="<?= $R ?>assets/js/app-crosshair.js" defer></script>
+<script type="module" src="<?= $R ?>assets/js/app-toolbar-tear.js"></script>
+<script type="module" src="<?= $R ?>assets/js/app-fit.js"></script>
+<script type="module" src="<?= $R ?>assets/js/app-import-units.js"></script>
+<?php endif; ?>
 <script type="module" src="<?= $R ?>assets/js/help-panel.js"></script>
 <?php if ($__wsCfg): ?>
 <script type="application/json" id="cc-workspace"><?= json_embed($__wsCfg) ?></script>
@@ -221,9 +252,18 @@ ob_start();
 <script type="application/json" id="cc-hardware"><?= json_embed(['app' => $app['slug'], 'build' => (string)$__ver]) ?></script>
 <script type="module" src="<?= $R ?>assets/js/app-hardware.js"></script>
 <?php endif; ?>
+<?php if (AppBuilds::problems($__build)): /* FX.43: Problems, as app-shell.inc prints it (panel 1 = frozen releases, 2 = dev builds) */ ?>
+<script type="application/json" id="cc-problems"><?= json_embed(['app' => $app['slug'], 'appName' => $app['name'], 'panel' => $__build['is_dev'] ? 2 : 1]) ?></script>
+<script type="module" src="<?= $R ?>assets/js/app-problems.js"></script>
+<?php endif; ?>
 <?php if (AppBuilds::devices($__build)): /* input devices (0.8 Track ID): same module and settings as the site */ ?>
 <script type="application/json" id="cc-devices"><?= json_embed(['app' => $app['slug'], 'appName' => $app['name']]) ?></script>
 <script type="module" src="<?= $R ?>assets/js/app-devices-ui.js"></script>
+<?php endif; ?>
+<?php if (is_file($__appDir . '/addons.js') && ($__manifest['addons'] ?? null) !== 'own'): /* FX.43: the shell's add-on boot for builds with the loader and no loader start of their own, as app-shell.inc. It works offline: bundled add-ons and packages added from a file; its licence files make no call (a paid item needs the entitlement a signed-in site gives, and says so). */ ?>
+<script type="application/json" id="cc-addons"><?= json_embed(['app' => $app['slug'], 'appName' => $app['name'], 'build' => $__build['url'], 'bundled' => is_file($__appDir . '/addons/index.json'),
+    'apiVersion' => AppBuilds::problems($__build) ? (($__build['is_dev'] || version_compare((string)$__ver, '0.9', '>=')) ? '1.4' : '1.3') : '1.0']) ?></script>
+<script type="module" src="<?= $R ?>assets/js/app-addons.js"></script>
 <?php endif; ?>
 <?php if ($edition !== null && is_file($__appDir . '/addons.js')): /* AK.1: the account's add-ons in a packed page; idle until Studio sets window.ccEdition = 'desktop' (app-addons-account-mount.js) */ ?>
 <script type="application/json" id="cc-addons-account"><?= json_embed(['app' => $app['slug'], 'build' => $__build['url'], 'site' => $__site, 'edition' => 'custom', 'paid' => []]) ?></script>

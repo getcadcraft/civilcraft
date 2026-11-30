@@ -1,0 +1,184 @@
+{
+ "format": "cadcraft-library-item",
+ "format_version": 1,
+ "uuid": "ca5fdcd3-e694-50b9-965c-4db55c165556",
+ "version": 1,
+ "name": "Parametric parking row",
+ "kind": "symbol",
+ "category": "site/vehicles",
+ "description": "A row of right-angle parking stalls. Drag the end to add or remove stalls; stall width and length are sizes of their own.",
+ "maker": "",
+ "model": "",
+ "ifc": {
+  "class": "IfcAnnotation",
+  "predefined": "NOTDEFINED"
+ },
+ "plan": {
+  "layers": [
+   {
+    "name": "PB-OUTLINE",
+    "color": 7
+   },
+   {
+    "name": "PB-DETAIL",
+    "color": 8
+   },
+   {
+    "name": "PB-CENTER",
+    "color": 1
+   },
+   {
+    "name": "PB-TEXT",
+    "color": 3
+   }
+  ],
+  "entities": [
+   {
+    "type": "line",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "x1": 0,
+    "y1": 0,
+    "x2": 0,
+    "y2": 5000
+   },
+   {
+    "type": "line",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "x1": 2500,
+    "y1": 0,
+    "x2": 2500,
+    "y2": 5000
+   },
+   {
+    "type": "line",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "x1": 0,
+    "y1": 5000,
+    "x2": 15000,
+    "y2": 5000
+   },
+   {
+    "type": "text",
+    "layer": "PB-TEXT",
+    "color": null,
+    "x": 100,
+    "y": 5200,
+    "h": 250,
+    "rot": 0,
+    "value": "6 stalls"
+   }
+  ]
+ },
+ "body": null,
+ "params": {
+  "width": 15000,
+  "depth": 5000,
+  "remarks": "Parametric block: the sizes here are its starting sizes."
+ },
+ "source_attrs": {},
+ "license": {
+  "id": "CC0-1.0"
+ },
+ "dynamic": {
+  "format": "cadcraft-parametric-block",
+  "version": 1,
+  "params": [
+   {
+    "name": "Stalls",
+    "expr": "6",
+    "kind": "count",
+    "min": 1,
+    "max": 80,
+    "step": 1
+   },
+   {
+    "name": "StallWidth",
+    "expr": "2500",
+    "kind": "length",
+    "min": 2300,
+    "max": 3600,
+    "step": 50
+   },
+   {
+    "name": "Length",
+    "expr": "5000",
+    "kind": "length",
+    "min": 4500,
+    "max": 6500,
+    "step": 100
+   }
+  ],
+  "acts": [
+   {
+    "t": "set",
+    "key": 0,
+    "f": {
+     "y2": "Length"
+    }
+   },
+   {
+    "t": "set",
+    "key": 1,
+    "f": {
+     "x1": "StallWidth",
+     "x2": "StallWidth",
+     "y2": "Length"
+    }
+   },
+   {
+    "t": "array",
+    "keys": [
+     1
+    ],
+    "n": "Stalls",
+    "dx": "StallWidth",
+    "dy": "0"
+   },
+   {
+    "t": "set",
+    "key": 2,
+    "f": {
+     "x2": "Stalls * StallWidth",
+     "y1": "Length",
+     "y2": "Length"
+    }
+   },
+   {
+    "t": "set",
+    "key": 3,
+    "f": {
+     "y": "Length + 200"
+    }
+   },
+   {
+    "t": "label",
+    "key": 3,
+    "text": "{Stalls} stalls at {StallWidth}"
+   }
+  ],
+  "grips": [
+   {
+    "t": "linear",
+    "name": "Stalls",
+    "param": "Stalls",
+    "x": "Stalls * StallWidth",
+    "y": "Length / 2",
+    "ax": 1,
+    "ay": 0,
+    "m": "1 / StallWidth"
+   },
+   {
+    "t": "linear",
+    "name": "Length",
+    "param": "Length",
+    "x": "StallWidth / 2",
+    "y": "Length",
+    "ax": 0,
+    "ay": 1
+   }
+  ]
+ }
+}

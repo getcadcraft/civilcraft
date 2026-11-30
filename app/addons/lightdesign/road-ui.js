@@ -9,7 +9,7 @@
 import { runRoad, cleanSection, parseRTable, classValues, CLASS_SETS, RP8_00, PAVEMENTS, ARRANGEMENTS, STRIP_KINDS, ROAD_GRID, roadProblems, roadCsv } from './lib/index.js';
 
 export const ROAD_DEFAULTS = {
-  roadOn: false, rdSection: 'footway, 2\ncarriageway, 7, 2\nfootway, 2', rdType: 'single', rdSide: 'left', rdSpacing: 30, rdHeight: 8, rdOverhang: 1, rdTilt: 0, rdTurn: 0, rdCw: 1,
+  roadOn: false, rdSection: 'footway, 2\ncarriageway, 7, 2\nfootway, 2', rdType: 'single', rdSide: 'left', rdSpacing: 30, rdHeight: 8, rdOverhang: 1, rdTilt: 0, rdTurn: 0, rdCw: 1, // i18n-ignore: default text in the section input format (footway / carriageway are its keywords)
   rdAlong: ROAD_GRID.along, rdAcross: ROAD_GRID.across, rdRtable: '', rdAge: 0, rdSet: 'own', rdClass: '', rdPave: 'R3',
   rdL: 0, rdUo: 0, rdUl: 0, rdTi: 0, rdEir: 0, rdE: 0, rdUoE: 0, rdRatio: 0, rdVeil: 0, rdFE: 0, rdFEmin: 0, rdFEmax: 0,
 };
@@ -109,7 +109,7 @@ export function makeRoad(ctx) {
       kids.push(h('table', { 'data-ld-road-cw': String(c.index) }, rows.map(([a, b]) => h('tr', {}, h('th', { class: 'ld-note' }, a), h('td', {}, b)))));
       if (c.luminance && c.luminance.observers.length > 1) kids.push(h('p', { class: 'ld-note', 'data-ld-road-obs': '' }, c.luminance.observers.map((o) => t('road.r.obs', { n: o.lane + 1, l: fmt(o.avg, 2), uo: fmt(o.uo, 2), ul: fmt(o.ul, 2) })).join(' · ')));
     }
-    for (const f of res.footways) kids.push(h('p', { 'data-ld-road-fw': String(f.index) }, h('strong', {}, t('road.area.fw', { n: f.index + 1 }) + ' (' + t('road.kind.' + f.kind) + '): '), fmt(f.E.avg, 1) + ' / ' + fmt(f.E.min, 1) + ' / ' + fmt(f.E.max, 1) + ' lx, Uo ' + fmt(f.E.uo, 2)));
+    for (const f of res.footways) kids.push(h('p', { 'data-ld-road-fw': String(f.index) }, h('strong', {}, t('road.area.fw', { n: f.index + 1 }) + ' (' + t('road.kind.' + f.kind) + '): '), fmt(f.E.avg, 1) + ' / ' + fmt(f.E.min, 1) + ' / ' + fmt(f.E.max, 1) + ' lx, Uo ' + fmt(f.E.uo, 2))); // i18n-ignore: unit and symbol (lx, Uo)
     if (res.checks.length) {
       kids.push(h('ul', { 'data-ld-road-checks': '' }, res.checks.map((c) => h('li', { class: c.ok === true ? 'ld-ok' : 'ld-warn', 'data-ld-road-check': c.area + '.' + c.key + ':' + (c.ok === true ? 'ok' : c.ok === false ? 'fail' : 'unknown') },
         (c.ok === true ? '✓ ' : c.ok === false ? '✗ ' : '? ') + t(c.area.startsWith('cw') ? 'road.area.cw' : 'road.area.fw', { n: Number(c.area.slice(2)) + 1 }) + ': ' + t('road.chk.' + c.key) + ' ' + (c.op === '>=' ? '≥' : '≤') + ' ' + fmt(c.req, c.req < 10 ? 2 : 1) + ' — ' + (c.found === null ? t('road.chk.needs') : c.found === Infinity ? '∞' : fmt(c.found, c.found < 10 ? 2 : 1))))));

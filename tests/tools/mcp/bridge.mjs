@@ -13,10 +13,26 @@
  * While Studio is not running the bridge still answers `initialize`, `server/discover` and `tools/list` (one tool, studio_status,
  * which says so) and sends tools/list_changed when Studio appears, so the AI app shows CadCraft as connected and starts working
  * when Studio is opened.
+ *
+ * Start-up race (0.12, suggestion #1985): while Studio is starting (its hub page not loaded yet) or busy, it answers -32603
+ * ("Studio's hub is not listening", "Internal error", "No answer"). The bridge then tries again by itself, after 0.5, 1.5 and 3 s,
+ * for the messages that change nothing (initialize, tools/list, ping …) and for any message the hub never received; a tools/call
+ * the hub may have received is not sent twice. An error that is left is said in plain words, with what to do.
+ *
+ * AC.20 (the tool list updates by itself): Studio's HTTP server cannot push, so the bridge watches. Every few seconds (`watchMs`, 5 s; one cheap request,
+ * stops with the bridge) it asks the hub for a fingerprint of the tool list (`cadcraft/tools/revision`; an older Studio without it: a hash of tools/list)
+ * and sends notifications/tools/list_changed to the AI app only when that fingerprint really changed. The initialize answer says tools.listChanged: true
+ * (the hub's own says false: HTTP cannot deliver it, the bridge can). The 2026-07-28 server/discover answer is left as the hub gives it.
+ *
+ * AC.24 (cancel): notifications/cancelled for a request the bridge is still waiting on ends that wait at once, the request is not answered (the protocol: the
+ * AI app stopped waiting), and the notice is passed on to Studio, whose hub stops waiting for the app window and tells the window to stop the call (a window
+ * built before this change finishes the call, nobody waits for it). notifications/progress cannot come back over Studio's HTTP answer: tools of the app
+ * windows send no progress through the bridge (the headless server does, server.mjs).
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 export const BRIDGE_VERSION = '0.8.0';
 const META_V = 'io.modelcontextprotocol/protocolVersion';
@@ -40,8 +56,19 @@ export function readConnect(file) {
 
 const ascii = (v) => (/^[\x21-\x7e]([\x20-\x7e]*[\x21-\x7e])?$/.test(v) && !/^=\?base64\?.*\?=$/.test(v) ? v : '=?base64?' + Buffer.from(v, 'utf8').toString('base64') + '?=');
 
-export function runBridge({ input, output, log = () => {}, read = () => readConnect(connectFile()), doFetch = globalThis.fetch, pollMs = 3000, version = BRIDGE_VERSION } = {}) {
+/** Methods that change nothing in Studio: safe to send again when Studio could not answer. */
+const SAFE_AGAIN = new Set(['initialize', 'ping', 'server/discover', 'tools/list', 'prompts/list', 'resources/list', 'resources/templates/list']);
+const NOT_LISTENING = /hub is not listening/i;
+const BUSY = 'CadCraft Studio did not answer: it is still starting, or busy with something else. Try again in a moment; if it keeps happening, restart CadCraft Studio.';
+
+/** Studio's answer is "could not pass this on" (-32603: the hub not loaded yet, busy, or no answer in time). */
+export function studioBusy(a) {
+  return !!(a && a.error && a.error.code === -32603 && /hub is not listening|^Internal error|^No answer$|could not pass this on/i.test(String(a.error.message || '')));
+}
+
+export function runBridge({ input, output, log = () => {}, read = () => readConnect(connectFile()), doFetch = globalThis.fetch, pollMs = 3000, version = BRIDGE_VERSION, retryMs = [500, 1500, 3000], watchMs = 5000 } = {}) {
   let sessionId = null, initParams = null, wasUp = null, closed = false;
+  const flights = new Map();   // AC.24: request id → { ac, cancelled } while the bridge waits for Studio's answer
   const write = (msg) => { if (msg && !closed) output.write(JSON.stringify(msg) + '\n'); };
   const err = (id, code, message, data) => (id === undefined ? null : { jsonrpc: '2.0', id, error: { code, message, ...(data !== undefined ? { data } : {}) } });
   const isModern = (m) => m && m.params && m.params._meta && m.params._meta[META_V];
@@ -64,7 +91,7 @@ export function runBridge({ input, output, log = () => {}, read = () => readConn
     }
   }
 
-  async function post(c, m, retried = false) {
+  async function post(c, m, retried = false, signal = undefined) {
     const headers = { Authorization: 'Bearer ' + c.token, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' };
     const meta = isModern(m);
     if (meta) {
@@ -73,14 +100,14 @@ export function runBridge({ input, output, log = () => {}, read = () => readConn
       if (['tools/call', 'prompts/get'].includes(m.method) && m.params && typeof m.params.name === 'string') headers['Mcp-Name'] = ascii(m.params.name);
       if (m.method === 'resources/read' && m.params && typeof m.params.uri === 'string') headers['Mcp-Name'] = ascii(m.params.uri);
     } else if (sessionId && m.method !== 'initialize') headers['Mcp-Session-Id'] = sessionId;
-    const res = await doFetch(c.url, { method: 'POST', headers, body: JSON.stringify(m) });
+    const res = await doFetch(c.url, { method: 'POST', headers, body: JSON.stringify(m), ...(signal ? { signal } : {}) });
     const sid = res.headers.get('mcp-session-id');
     if (m.method === 'initialize' && sid) { sessionId = sid; initParams = m.params; }
     if (res.status === 202) return null;
     if (res.status === 404 && !meta && sessionId && m.method !== 'initialize' && !retried && initParams) {   // Studio restarted: a new session, silently
       sessionId = null;
-      const re = await post(c, { jsonrpc: '2.0', id: 'bridge-reinit', method: 'initialize', params: initParams });
-      if (re && re.result) { await post(c, { jsonrpc: '2.0', method: 'notifications/initialized' }); return post(c, m, true); }
+      const re = await post(c, { jsonrpc: '2.0', id: 'bridge-reinit', method: 'initialize', params: initParams }, false, signal);
+      if (re && re.result) { await post(c, { jsonrpc: '2.0', method: 'notifications/initialized' }, false, signal); return post(c, m, true, signal); }
     }
     const type = String(res.headers.get('content-type') || '');
     const text = await res.text();
@@ -92,19 +119,68 @@ export function runBridge({ input, output, log = () => {}, read = () => readConn
     try { return JSON.parse(text); } catch { return m.id === undefined ? null : err(m.id, -32603, 'Studio answered with something that is not JSON (HTTP ' + res.status + ').'); }
   }
 
-  async function handle(m) {
+  async function handle(m, flight = null) {
     if (!m || typeof m !== 'object' || Array.isArray(m)) return err(null, -32600, 'Invalid request');
+    if (m.method === 'initialize') watchWanted = true;   // a legacy client that was told listChanged: true
     const c = read();
     if (!c) { if (wasUp !== false) { wasUp = false; poll(); } return offline(m); }
+    const gone = () => !!(flight && flight.cancelled);
     try {
-      const a = await post(c, m);
+      let a = await post(c, m, false, flight ? flight.ac.signal : undefined);
+      if (gone()) return null;
+      // Studio could not pass it on: again after a pause, when sending it twice cannot do anything twice (#1985)
+      for (let i = 0; i < retryMs.length && !gone() && studioBusy(a) && (SAFE_AGAIN.has(m.method) || NOT_LISTENING.test(a.error.message)); i++) {
+        log('Studio busy (' + a.error.message + '), trying ' + m.method + ' again in ' + retryMs[i] + ' ms');
+        await new Promise((r) => setTimeout(r, retryMs[i]));
+        if (gone()) return null;
+        a = await post(read() || c, m, false, flight ? flight.ac.signal : undefined);
+      }
+      if (gone()) return null;
+      if (studioBusy(a)) a = { ...a, id: m.id, error: { ...a.error, message: BUSY, data: { studio: a.error.message, retry: 'soon' } } };   // Studio's "not listening" carries id null
       if (wasUp === false) { wasUp = true; write({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' }); } else wasUp = true;
+      if (m.method === 'initialize' && a && a.result && a.result.capabilities && typeof a.result.capabilities === 'object') {   // AC.20: this transport can deliver it
+        a = { ...a, result: { ...a.result, capabilities: { ...a.result.capabilities, tools: { ...(a.result.capabilities.tools || {}), listChanged: true } } } };
+      }
+      if (watchWanted) watch();
       return a;
     } catch (e) {
+      if (gone()) return null;   // the AI app cancelled: Studio is not down
       log('hub unreachable: ' + (e && e.message));
       if (wasUp !== false) { wasUp = false; poll(); }
       return offline(m);
     }
+  }
+
+  // AC.20: the fingerprint of the tool list, from the hub's light method, else (an older Studio) from tools/list itself
+  let revMode = 'method', lastRev = null, watchTimer = null, asking = false, watchWanted = false;
+  const modernMsg = (id, method) => ({ jsonrpc: '2.0', id, method, params: { _meta: { [META_V]: '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {} } } });
+  async function fetchRevision(c) {
+    if (revMode === 'method') {
+      const a = await post(c, modernMsg('bridge-rev', 'cadcraft/tools/revision'));
+      if (a && a.result && typeof a.result.revision === 'string') return a.result.revision;
+      if (a && a.error && a.error.code === -32601) revMode = 'list'; else return null;
+    }
+    const a = await post(c, modernMsg('bridge-rev', 'tools/list'));
+    if (!a || !a.result || !Array.isArray(a.result.tools)) return null;
+    return crypto.createHash('sha1').update(JSON.stringify(a.result.tools.map((t) => [t.name, t.description, t.inputSchema]))).digest('hex').slice(0, 16);
+  }
+  async function tick() {
+    if (closed || asking) return;
+    const c = read();
+    if (!c) { lastRev = null; return; }   // Studio is away: the "Studio is back" notice (poll) covers it
+    asking = true;
+    try {
+      const r = await fetchRevision(c);
+      if (r === null || closed) return;
+      if (lastRev !== null && r !== lastRev) write({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
+      lastRev = r;
+    } catch { /* Studio is busy or gone: the next look */ } finally { asking = false; }
+  }
+  function watch() {
+    if (watchTimer || closed || !(watchMs > 0)) return;
+    watchTimer = setInterval(tick, watchMs);
+    watchTimer.unref?.();
+    tick();   // the first answer is the baseline
   }
 
   let timer = null;
@@ -129,12 +205,18 @@ export function runBridge({ input, output, log = () => {}, read = () => readConn
     let m;
     try { m = JSON.parse(line); } catch { write(err(null, -32700, 'Parse error')); return; }
     // `initialize` goes first: the messages behind it wait for its answer (they need the session id it brings)
-    const run = Promise.resolve(gate).then(() => handle(m));
+    let flight = null;
+    if (m && typeof m === 'object' && m.id !== undefined && m.id !== null && m.method === 'tools/call') { flight = { ac: new AbortController(), cancelled: false }; flights.set(JSON.stringify(m.id), flight); }
+    if (m && typeof m === 'object' && m.method === 'notifications/cancelled' && m.params && m.params.requestId !== undefined) {   // AC.24
+      const f = flights.get(JSON.stringify(m.params.requestId));
+      if (f && !f.cancelled) { f.cancelled = true; f.ac.abort(); }
+    }
+    const run = Promise.resolve(gate).then(() => handle(m, flight));
     if (m && m.method === 'initialize') gate = run.catch(() => {});
-    const p = run.then((a) => (m && m.id === undefined ? null : a)).then(write, (e) => write(m && m.id !== undefined ? err(m.id, -32603, 'Internal error: ' + (e && e.message)) : null)).finally(() => pending.delete(p));
+    const p = run.then((a) => (m && m.id === undefined ? null : a)).then(write, (e) => write(m && m.id !== undefined ? err(m.id, -32603, 'Internal error: ' + (e && e.message)) : null)).finally(() => { pending.delete(p); if (flight && flights.get(JSON.stringify(m.id)) === flight) flights.delete(JSON.stringify(m.id)); });
     pending.add(p);
   };
   input.setEncoding?.('utf8');
   input.on('data', (chunk) => { buf += chunk; let i; while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i)); buf = buf.slice(i + 1); } });
-  return new Promise((resolve) => input.on('end', async () => { if (buf.trim()) onLine(buf); await Promise.allSettled([...pending]); closed = true; if (timer) clearInterval(timer); resolve(); }));
+  return new Promise((resolve) => input.on('end', async () => { if (buf.trim()) onLine(buf); await Promise.allSettled([...pending]); closed = true; if (timer) clearInterval(timer); if (watchTimer) clearInterval(watchTimer); resolve(); }));
 }

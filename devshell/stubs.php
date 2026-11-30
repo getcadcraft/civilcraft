@@ -57,6 +57,7 @@ if (!function_exists('shot_version')) {
 if (!class_exists('Catalog')) {
     final class Catalog
     {
+        public const TRADEMARKS = ['CadCraft'];   // as the site's Catalog (app-splash.inc)
         /** The app this shell runs, or one of the other apps (name only: they are not in this repo). */
         public static function app(string $slug): ?array
         {
@@ -136,11 +137,19 @@ if (!class_exists('AppBuilds')) {
         /** Hardware specs from the six apps without lib/compute (0.7 HW.2), as the site's AppBuilds::hardware. */
         public const HARDWARE_SCRIPT = '/assets/js/app-hardware.js';
         public static function hardware(array $build): bool { return ($build['manifest']['hardware'] ?? false) === true; }
+        /** FX.43: Problems and the node editor, as the site's AppBuilds::problems / nodes (manifest keys; the site's page prints the Problems tag, the adapter imports the node editor on first use). */
+        public const PROBLEMS_SCRIPT = '/assets/js/app-problems.js';
+        public const PROBLEMS_MODULES = ['/assets/js/problems.js', '/assets/js/problems-pdf.js', '/assets/js/app-problems.js', '/assets/js/app-workspace-popout.js', '/assets/js/app-windows.js'];
+        public const PROBLEMS_CSS = '/assets/css/app-problems.css';
+        public static function problems(array $build): bool { return ($build['manifest']['problems'] ?? false) === true; }
+        public const NODES_SCRIPT = '/assets/js/app-nodes.js';
+        public const NODES_CSS = '/assets/css/app-nodes.css';
+        public static function nodes(array $build): bool { return ($build['manifest']['nodes'] ?? false) === true; }
         /** Input devices (0.8 Track ID), as the site's AppBuilds::devices: a build opts in with manifest "devices": true. */
         public const DEVICES_SCRIPT = '/assets/js/app-devices-ui.js';
         public static function devices(array $build): bool { return ($build['manifest']['devices'] ?? false) === true; }
         /** Round 2 shell_PART_2: calc, reasons, totals, lessons, as the site's AppBuilds::extras / extraScript. */
-        public const EXTRA_KEYS = ['calc', 'reasons', 'totals', 'lessons', 'ai-suggest', 'ai-activity', 'ai-ask', 'access', 'fields'];
+        public const EXTRA_KEYS = ['calc', 'reasons', 'totals', 'lessons', 'ai-suggest', 'ai-activity', 'ai-ask', 'access', 'fields', 'engines', 'docinfo'];   // not 'teamwork': it talks to the site's /api/v1/team (FX.43)
         public const EXTRA_CSS = '/assets/css/app-tools.css';
         public static function extras(array $build): array { return array_values(array_filter(self::EXTRA_KEYS, fn($k) => ($build['manifest'][$k] ?? false) === true)); }
         public static function extraScript(string $key): string { return '/assets/js/app-' . $key . '.js'; }

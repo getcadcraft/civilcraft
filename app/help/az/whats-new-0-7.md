@@ -2,7 +2,7 @@
 title: 0.7-də yeniliklər (əvvəlki)
 summary: CivilCraft 0.7 Elektrik xətləri iş sahəsi (öz kitabxanalarınızla havaya asılı xətlər və yeraltı kabellər, sallanma və gərginlik, təmizlik və möhkəmlik yoxlamaları, çəkmə cədvəlləri, miqdarlar, vərəqlər və GIS), Abadlaşdırma iş sahəsi (bitki siyahısı, əkin planları və cədvəlləri, abadlaşdırma şaquli planlaşdırması, döşəmə, divarlar və pillələr, suvarma üzrə hesablama köməkçisi, abadlaşdırma vərəqləri və sərbəst obyektlər), tikinti kütlələri, daxil etdiyiniz zoninq limitləri və günəş saatları, klotoid spiralları, hər tərəfi hissələrdən qurulan korridorlar, USD ixracı və AI köməkçiləri üçün daha çox alət təqdim edir.
 keywords: 0.7 yenilikləri, əvvəlki buraxılış, buraxılış qeydləri, dəyişiklik jurnalı, dəyişikliklər, 0.7, versiya, yeni xüsusiyyətlər, abadlaşdırma, abadlaşdırma iş sahəsi, bitki siyahısı, bitkilər, əkin, bitki cədvəli, yataq, hasar, şaquli planlaşdırma, platforma, berm, arx, nöqtə yüksəkliyi, yamac təhlili, su yığılması, bərk örtük, döşəmə, cığır, divar, bordür, pandus, pillələr, suvarma, səpici, damcı, abadlaşdırma vərəqləri, sərbəst obyekt, tikinti kütləsi, kütlə, ümumi mərtəbə sahəsi, zoninq, geri çəkilmə, zərf, səma müstəvisi, mərtəbə sahəsi nisbəti, örtülmə, günəş saatları, kölgə, ifc, bimcraft-da işlət, spiral, klotoid, keçid, qurğu, bordür, oluk, səki, usd, köməkçilər, vahidlər, portuqal
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Bu, CivilCraft 0.6-ya nisbətən 0.7-də nəyin dəyişdiyini göstərir. Ən böyük yeni hissələr Elektrik xətləri və Abadlaşdırma iş sahələri və tikinti kütlələridir.

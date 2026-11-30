@@ -237,7 +237,10 @@ section('older files open and save as before');
   ok(j.version === 1 && !('templates' in j) && !('terrainTemplates' in j) && !('corridors' in j.alignments[0]), 'saved again: file version 1, no new keys');
   ok(!('from' in j.alignments[0].corridor) && !('regions' in j.alignments[0].corridor), 'its corridor has no new keys');
   delete oldFile.saved; delete j.saved;
-  delete j.formatVersion;   // 0.11 DC.27 (b): files saved since say formatVersion 2 (ids from session blocks); the released build does not write it
+  // 0.11 DC.27 (b): files say formatVersion (ids from session blocks). Released builds before 0.11 did not write it; 0.11 writes 3 (civilcraft#8/#9:
+  // this line used to drop it from this build's file only, so the comparison failed once 0.11 was the released build). This build never writes an older one.
+  ok(!Number.isFinite(oldFile.formatVersion) || j.formatVersion >= oldFile.formatVersion, 'saved again: the format version is not lowered', [oldFile.formatVersion, j.formatVersion]);
+  delete j.formatVersion; delete oldFile.formatVersion;
   if (j.display && !('secBasis' in (oldFile.display || {}))) delete j.display.secBasis;   // 0.10 (Sections): the volume basis, a display setting the released build does not have yet
   ok(JSON.stringify(j) === JSON.stringify(oldFile), 'opened and saved again: byte for byte what the released build writes');
   const before = old.graded().items[0], after = r.project.graded().items[0];

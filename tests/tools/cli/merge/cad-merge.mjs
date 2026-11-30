@@ -20,6 +20,8 @@ import { mergeJson, same } from './json-merge.mjs';
 import { CadSession, cadModules } from '../headless/cad.mjs';
 
 const VOLATILE_META = ['name', 'source', 'size', 'format', 'version', 'saved'];
+// FX.671: header variables the DXF writer works out again on every save (extents, next handle, version, code page): kept by dxf-keep.js (ORS3.4) but never an edit
+const DERIVED_HEADER = new Set(['$ACADVER', '$DWGCODEPAGE', '$HANDSEED', '$EXTMIN', '$EXTMAX']);
 const plain = (v) => JSON.parse(JSON.stringify(v ?? null));
 
 /** What kind of file → { kind: 'dwg' | 'dxf', tag }. */
@@ -45,6 +47,7 @@ export function mergeable(doc) {
   const model = ents(doc.model);
   const layouts = Object.fromEntries(doc.layouts.map((l) => [l.name, { paper: plain(l.paper), plotStyle: l.plotStyle || '', entities: ents(l.entities) }]));
   const meta = plain(doc.meta); for (const k of VOLATILE_META) delete meta[k];
+  if (meta.dxfKeep && Array.isArray(meta.dxfKeep.header)) meta.dxfKeep = { ...meta.dxfKeep, header: meta.dxfKeep.header.filter((h) => !DERIVED_HEADER.has(String(h && h.n).toUpperCase())) };   // FX.671
   const cons = plain(doc.constraints).map((c) => ({ ...c, refs: (c.refs || []).map((r) => ({ ...r, e: 'key:' + idKey.get(r.e) })) }));
   return {
     model, layouts,

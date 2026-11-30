@@ -66,7 +66,7 @@ export async function run(h) {
   ok(/7 faces/.test(line) && Math.abs(vol - want) / want < 5e-4 && /close again/.test(line), 'Subtract: 7 faces, volume ' + vol + ' vs ' + want.toFixed(2) + ' (closed form), the faces close again — ' + line.slice(0, 260));
   const sols = await pc(() => window.partcraft.part.studies?.nurbs?.solids || []);
   ok(sols.length === 1 && sols[0].faces.length === 7, 'the result is the one solid, kept in the part file (studies.nurbs.solids)');
-  ok((await pc(() => window.partcraft.part.studies.nurbs.items.filter((i) => i.trim).length)) === 3, 'three faces carry new trims (the two holes and the inside wall)');
+  ok((await pc(() => window.partcraft.part.studies.nurbs.items.filter((i) => i.trim).length)) === 2 && /Exact:/.test(line), 'built exact (KRN.1): the two holed faces carry new trims, the hole wall is a whole exact patch');
   await shot('solids-subtract');
   await page.click('[data-nurbs-undo]');
   ok((await pc(() => (window.partcraft.part.studies?.nurbs?.solids || []).length)) === 2, 'the panel Undo brings the box and the cylinder back');

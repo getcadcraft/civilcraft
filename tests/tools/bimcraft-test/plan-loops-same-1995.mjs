@@ -65,7 +65,9 @@ for (let k = 0; k < 120; k++) {
     polys.push([[x + nx, y + ny], [x + dx * len + nx, y + dy * len + ny], [x + dx * len - nx, y + dy * len - ny], [x - nx, y - ny]]);
   }
   const lines = rnd() < 0.3 ? [[[0, 0], [5000, 5000]], [[2500, 0], [2500, 9000]]] : [];
-  ok(same(OLD.planLoops(polys, { lines }), NEW.planLoops(polys, { lines })), 'random plan ' + k + ' (' + n + ' bars' + (lines.length ? ', 2 lines' : '') + ')');
+  // FX.610: the old rounded-key nodes lost joins where a slanted bar's corner fell on a rounding tie; the new loops may then hold MORE (never less)
+  const A = OLD.planLoops(polys, { lines }), B = NEW.planLoops(polys, { lines }), sumA = (L) => L.rooms.reduce((x, r) => x + r.area, 0);
+  ok(same(A, B) || (B.rooms.length >= A.rooms.length && B.outlines.length >= A.outlines.length && sumA(B) >= sumA(A) - 1e-6), 'random plan ' + k + ' (' + n + ' bars' + (lines.length ? ', 2 lines' : '') + ')');
 }
 if (timed) console.log(`walls-3500 ${timed.level}: ${timed.outlines} wall outlines, planLoops before ${timed.old} ms, now ${timed.now} ms`);
 console.log(`plan loops: ${pass} passed, ${fail} failed (${plans} real levels, 120 random plans)`);

@@ -123,6 +123,19 @@ function valueOf(kind, data) {
   if (kind === 'visibility') { const s = v.find(([c]) => c === 1); if (s && typeof s[1] === 'string') out.state = cleanName(s[1]); if (pts[0]) out.point = pts[0]; }
   else if (kind === 'linear' || kind === 'alignment') { if (pts.length >= 2) { out.p1 = pts[0]; out.p2 = pts[1]; if (kind === 'linear') out.distance = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y); else out.angle = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x); } }
   else if (kind === 'point' || kind === 'basepoint') { if (pts[0]) out.point = pts[0]; }
+  // DB.8 — Spec gap: a rotation or polar parameter's record holds 4 points (base, end, (0,0), the angle reference point: for a polar one it
+  // moves with the base), an XY parameter's 3 (base, end, (0,0)), a lookup parameter's a point and the text it shows (group 1). Found on
+  // AutoCAD's AC1032 samples (tools: tmp/db8, docs/DWG-DYNAMIC-BLOCKS.md § DB.8); the third point was (0,0) in every record.
+  else if (kind === 'rotation' || kind === 'polar' || kind === 'xy') {
+    if (pts.length >= 2) {
+      out.p1 = pts[0]; out.p2 = pts[1];
+      if (pts[2]) out.p3 = pts[2];
+      if (pts[3] && kind !== 'xy') out.ref = pts[3];
+      out.distance = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      out.angle = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
+    }
+  }
+  else if (kind === 'lookup') { if (pts[0]) out.point = pts[0]; const s = v.find(([c]) => c === 1); if (s && typeof s[1] === 'string') out.string = cleanName(s[1]); }
   else if (kind === 'flip') { if (pts.length >= 2) { out.p1 = pts[0]; out.p2 = pts[1]; } const f = v.find(([c]) => c === 70); if (f) out.flipped = f[1] === 1; }
   return out;
 }

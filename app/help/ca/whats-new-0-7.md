@@ -2,7 +2,7 @@
 title: Novetats de la 0.7 (anteriors)
 summary: CivilCraft 0.7 afegeix un espai de treball de línies elèctriques (línies aèries i cables soterrats amb biblioteques pròpies, fletxa i tensió, comprovacions de distància lliure i de resistència, taules de tesat, quantitats, fulls i GIS), un espai de treball de paisatgisme (una llista de plantes, plànols de plantació i quadres, moviment de terres de paisatgisme, paviments, murs i graons, un càlcul orientatiu de reg, fulls de paisatgisme i objectes lliures), volums d'edificació amb límits de zonificació que escriviu i hores de sol, espirals clotoides, corredors construïts amb peces a cada costat, exportació USD i més eines per als assistents d'IA.
 keywords: novetats 0.7, versió anterior, notes de la versió, registre de canvis, canvis, 0.7, versió, funcions noves, paisatgisme, espai de treball de paisatgisme, llista de plantes, plantes, plantació, quadre de plantes, bancal, seto, explanació, plataforma, bermes, rasa de drenatge, cota puntual, anàlisi de pendents, entollament, paviment, camí, mur, vorada, rampa, graons, reg, aspersor, degoteig, fulls de paisatgisme, objecte lliure, volum d'edificació, volum, superfície bruta construïda, zonificació, retrocés, envolupant, pla d'exposició al cel, coeficient d'edificabilitat, cobertura, hores de sol, ombra, ifc, desenvolupa a BimCraft, espiral, clotoide, transició, conjunt, vorada, cuneta, vorera, usd, assistents, unitats, portuguès
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Això és el que ha canviat a CivilCraft 0.7, en comparació amb la 0.6. Les parts noves més grans són els espais de treball de línies elèctriques i de paisatgisme, i els volums d'edificació.

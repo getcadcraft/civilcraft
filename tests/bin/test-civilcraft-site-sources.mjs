@@ -67,7 +67,8 @@ const o2 = S.siteAt([{ kind: 'zoning', layer: odd, fields: { code: 'weird' } }],
 ok(o2.zoning[0]?.code === 'Q-9' && o2.zoning[0].share === 1, 'a layer the person labels, fields they name');
 const rows = S.siteRows(site);
 ok(rows.some((r) => r.key === 'parcel') && rows.some((r) => r.key === 'flood') && rows.filter((r) => r.key === 'zoning').length === 2, 'rows for the UI');
-ok(S.SOURCES.every((s) => s.id && s.kinds.length && s.licence && s.where), 'every registered source says its licence and where it is'); ok(S.SOURCES.every((s) => s.checked === false), 'none claims to be checked against a real download');
+ok(S.SOURCES.every((s) => s.id && s.kinds.length && s.licence && s.where), 'every registered source says its licence and where it is'); const LIVE = ['ign-bdtopo-buildings', 'ign-pci-parcels', 'gpu-zoning'];   // FX.368: field names read from the Géoplateforme's own answers on 2026-11-26 (bin/fixtures/ign)
+ok(S.SOURCES.every((s) => s.checked === LIVE.includes(s.id)), 'only the sources recorded from a live answer claim to be checked against a real download');
 const bx = S.lonLatBox(40, -105, 1000); near((bx.maxY - bx.minY) * 111320, 2000, 1, 'lon/lat box height');
 // 0.8 EG.63 (civil_PART_4): the items the site-context file is made from
 {

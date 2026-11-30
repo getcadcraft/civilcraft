@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Nenhum lugar cabe: aumente o lote ou reduza os lugares.",
   "sp.pk.fine": "O veículo entra no lugar mais difícil sem tocar nos vizinhos e dentro do seu batente de direção.",
   "sp.pk.trouble": "{n} lugares vizinhos são tocados e {p} limites de direção ou de articulação são atingidos.",
-  "sp.pk.note": "O lugar mais difícil é o último da última fila. A trajetória é uma curva suavizada a partir do corredor; um condutor real pode fazer melhor ou pior."
+  "sp.pk.note": "O lugar mais difícil é o último da última fila. A trajetória é uma curva suavizada a partir do corredor; um condutor real pode fazer melhor ou pior.",
+  "sp.fig.field": "Figura",
+  "sp.fig.value": "Valor",
+  "sp.fig.source": "Onde foi obtido",
+  "sp.fig.check": "Verificado por uma pessoa",
+  "sp.fig.link": "abrir o texto",
+  "sp.fig.read": "lida em {date}",
+  "sp.fig.notchecked": "não verificado",
+  "sp.fig.checked": "verificado {date}",
+  "sp.fig.tick": "Marcar {field} como verificado em relação à sua fonte",
+  "sp.fig.some": "{n} de {total} figuras verificadas. Uma figura só fica verificada quando uma pessoa a marca em relação ao texto que cita.",
+  "sp.fig.all": "Todas as {total} figuras marcadas como verificadas em relação às suas fontes.",
+  "sp.fig.dropped": "Figuras omitidas porque a fonte estava incompleta: {list}."
 }

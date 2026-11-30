@@ -1,0 +1,90 @@
+{
+ "source": {"title":"International Energy Agency Building Energy Simulation Test (BESTEST) and Diagnostic Method","authors":"R. Judkoff, J. Neymark","number":"NREL/TP-472-6231","year":1995,"url_opened":"https://web.archive.org/web/2020/https://www.nrel.gov/docs/legosti/old/6231.pdf (Wayback copy of the NREL PDF, 296 pages, scanned images; the same file is served by https://www.osti.gov/servlets/purl/90674-6231). www.nrel.gov did not resolve from the VPS. Tables were read by eye from page images (no OCR).","publisher":"National Renewable Energy Laboratory, Golden, Colorado (US DOE); IEA SHC Task 12 / ECBCS Annex 21"},
+ "retrieved":"2026-11-24",
+ "note_on_edition":"This is the 1995 report with 8 reference programs (ESP, BLAST, DOE2, SERIRES/SUNCODE, SERIRES, S3PAS, TRNSYS, TASE). Later ANSI/ASHRAE 140 editions use more programs and have different (wider) ranges; they were not opened.",
+ "ranges": {
+  "600": {
+   "heat_MWh":{"min":4.296,"max":5.709,"mean":5.090},
+   "cool_MWh":{"min":6.137,"max":7.964,"mean":6.832},
+   "peakHeat_kW":{"min":3.437,"max":4.354,"mean":4.0386},
+   "peakCool_kW":{"min":5.965,"max":6.812,"mean":6.5971}
+  },
+  "900": {
+   "heat_MWh":{"min":1.170,"max":2.041,"mean":1.745},
+   "cool_MWh":{"min":2.132,"max":3.415,"mean":2.678},
+   "peakHeat_kW":{"min":2.850,"max":3.797,"mean":3.5778},
+   "peakCool_kW":{"min":2.888,"max":3.567,"mean":3.5788}
+  },
+  "600FF": {
+   "maxTemp_C":{"min":64.9,"max":69.8,"mean":66.7},
+   "minTemp_C":{"min":-18.8,"max":-10.0,"mean":-16.7},
+   "avgTemp_C":{"min":24.2,"max":25.9,"mean":25.1}
+  },
+  "900FF": {
+   "maxTemp_C":{"min":41.8,"max":44.8,"mean":43.1},
+   "minTemp_C":{"min":-6.4,"max":-1.6,"mean":-4.2},
+   "avgTemp_C":{"min":24.5,"max":25.9,"mean":25.2}
+  }
+ },
+ "range_conventions":"RANGE MIN/MAX columns are the report's own and in some rows leave out an outlier program (case 900 peak heating range 2.850-3.797 omits SERIRES 4.081; case 600 peak cooling 5.965-6.812 omits SERIRES 7.551 and SRES/SUN 6.827; case 900 peak cooling 2.888-3.567 omits SERIRES 4.901 and SRES/SUN 3.871). The 'mean' is the report's ALLCODE MEAN over all programs including omitted ones. Free-float temperature rows have no RANGE column, only the eight program values and ALLCODE MEAN, so the min/max given for 600FF and 900FF are the lowest and highest of the eight program values, read by me (derived, not a printed range). Annual-load rows and their means are as printed.",
+ "program_values_read": {
+  "600": {"heat":[4.296,4.773,5.709,5.226,5.596,4.882,4.872,5.362],"cool":[6.137,6.433,7.079,7.278,7.964,6.492,6.492,6.778],"peakHeat":[3.437,3.940,4.045,4.258,4.307,4.037,3.931,4.354],"peakCool":[6.194,5.965,6.656,6.827,7.551,6.286,6.486,6.812]},
+  "900": {"heat":[1.170,1.610,1.872,1.897,1.988,1.730,1.655,2.041],"cool":[2.132,2.600,2.455,3.165,3.415,2.572,2.485,2.599],"peakHeat":[2.850,3.453,3.557,3.760,4.081,3.608,3.517,3.797],"peakCool":[2.888,3.155,3.458,3.871,4.901,3.334,3.567,3.457]},
+  "order":"ESP, BLAST, DOE2, SRES/SUN, SERIRES, S3PAS, TRNSYS, TASE"
+ },
+ "locator":{
+  "heat_MWh and cool_MWh":"Part III (Results tables), page 3-2 (PDF page 250), 'ANNUAL LOADS': 'ANNUAL HEATING [MWH]' block and the 'ANNUAL COOLING' block below it, rows 600 and 900, columns RANGE MIN, RANGE MAX, ALLCODE MEAN",
+  "peakHeat_kW":"page 3-3 (PDF page 251) 'ANNUAL HOURLY INTEGRATED PEAK HEATING LOADS', rows 600 and 900; RANGE and ALLCODE MEAN columns at the right edge of the page. Peak is 4 January, hour 2 to 8 depending on program.",
+  "peakCool_kW":"page 3-4 (PDF page 252) 'ANNUAL HOURLY INTEGRATED PEAK COOLING LOADS', rows 600 and 900",
+  "free_float":"page 3-5 (PDF page 253) 'FREE-FLOAT TEMPERATURE OUTPUT': maximum, minimum and average annual hourly zone temperature, rows 600FF and 900FF",
+  "inputs":"Part I: Table 1-3 p.1-4 (site/weather), Table 1-4 p.1-5 (infiltration), 1.4.4 p.1-5 (gains), Tables 1-5 p.1-5 and 1-6 p.1-6 (surface coefficients), Table 1-7 and 1-8 p.1-8 (window), Table 1-9 p.1-9 (interior solar distribution), Table 1-14 p.1-17 (case descriptions), Table 1-15 p.1-18 (lightweight materials), Table 1-17 p.1-20 (heavyweight materials), 1.4.11 p.1-10 (HVAC)"
+ },
+ "inputs":{
+  "geometry":"Box 8 m x 6 m x 2.7 m, volume 129.6 m3, floor 48 m2; 12 m2 transparent window in the south wall, no shading in 600 and 900 (Table 1-14, Figures 1-2). Opaque wall area 63.6 m2 (Table 1-15 summary).",
+  "weather":"Table 1-3: TMY format, cold clear winters / hot dry summers; latitude 39.8 N, longitude 104.9 W, altitude 1609 m, time zone 7, ground reflectivity 0.2, flat unobstructed site, ground temperature 10 C, mean wind 4.02 m/s, mean dry bulb 9.71 C, min -24.39 C, max 35.00 C, global horizontal 1831.82 kWh/m2-y, direct normal 2353.58, direct horizontal 1339.48, diffuse horizontal 492.34. The report's own file is the weather diskette (TMY); the EnergyPlus Drycold_blast.epw conversion was not compared.",
+  "lightweight_wall_inside_to_outside":"plasterboard 0.012 m k0.160 rho950 cp840; fibreglass quilt 0.066 m k0.040 rho12 cp840; wood siding 0.009 m k0.140 rho530 cp900. U air-air 0.514 W/m2K (Table 1-15).",
+  "lightweight_floor":"timber flooring 0.025 m k0.140 rho650 cp1200; insulation 1.003 m k0.040 (very thick, so the floor is effectively decoupled from ground). U air-air 0.039 (Table 1-15).",
+  "lightweight_roof":"plasterboard 0.010 m k0.160 rho950 cp840; fibreglass quilt 0.1118 m k0.040 rho12 cp840; roofdeck 0.019 m k0.140 rho530 cp900. U air-air 0.318 (Table 1-15).",
+  "heavyweight_wall":"concrete block 0.100 m k0.510 rho1400 cp1000; foam insulation 0.0615 m k0.040 rho10 cp1400; wood siding 0.009 m k0.140 rho530 cp900. U air-air 0.512 (Table 1-17).",
+  "heavyweight_floor":"concrete slab 0.080 m k1.130 rho1400 cp1000; insulation 1.007 m k0.040. U air-air 0.039 (Table 1-17).",
+  "heavyweight_roof":"same as lightweight roof (Table 1-17).",
+  "UA_summary":"wall 32.715 (light) / 32.580 (heavy) W/K; floor 1.892; roof 15.253; south window 36.000; infiltration 18.440 W/K; total 104.300 (light) / 104.165 (heavy) W/K (Tables 1-15, 1-17).",
+  "glazing":"double pane, 3.175 mm panes, 13 mm air gap; U (air to air) 3.0 W/m2K; solar heat gain coefficient at normal incidence 0.787; shading coefficient 0.916; normal direct-beam transmittance of the assembly 0.74745 at 0 deg, falling with angle (10 deg 0.74682, 20 0.74465, 30 0.73989, 40 0.72983, 50 0.70733, 60 0.65233, 70 0.51675, 80 0.26301) (Tables 1-7, 1-8). Glass IR emittance 0.84 (0.9 allowed). No curtains, frames or shading.",
+  "infiltration":"0.5 ACH for cases 600 and 900 (Table 1-14), equal to 18.440 W/K with air density at 1609 m (Table 1-15 note 1). Programs that do not correct for altitude use 0.41 ACH (factor 0.822, Table 1-4).",
+  "internal_gains":"200 W continuous, sensible only, 60 % radiative / 40 % convective, 0 latent (1.4.4, Table 1-14)",
+  "setpoints":"heating 20 C, cooling 27 C (Table 1-14, row 600/900); deadband control, heat on below 20 C and cool on above 27 C, thermostat senses air temperature, 100 % convective system, no latent load, capacity 1000 kW each effectively infinite, efficiency 100 % (1.4.11, p.1-10).",
+  "surface_properties":"interior and exterior IR emissivity 0.9; interior and exterior solar absorptance 0.6 (Table 1-14, rows 600 and 900)",
+  "exterior_surface_coefficient":"29.3 W/m2K for walls and roofs at emissivity 0.9, 21.0 W/m2K for glass (Table 1-5, based on 4.02 m/s wind)",
+  "interior_surface_coefficient":"8.29 W/m2K on vertical surfaces, 9.26 upward, 6.13 downward on horizontal (Table 1-6); Table 1-15 uses 8.29 on all, noting floors and ceilings use a compromise value",
+  "interior_solar_distribution":"Table 1-9 (south window, absorptance 0.6): floor 0.642, ceiling 0.168, east and west walls 0.038 each, north wall 0.053, south wall 0.026, lost back through window 0.035. No solar absorbed by the zone air.",
+  "ground":"ground temperature 10 C (Table 1-3); the floor insulation is made very thick so the floor is thermally decoupled; case 990 alone tests ground coupling (1.4.2)."
+ },
+ "differences_from_our_script":[
+  {"item":"RANGES 600 cooling","ours":"6.137 to 8.448","report":"6.137 to 7.964 (mean 6.832)","effect":"Our maximum is 6 percent above the report. 8.448 is not in the 1995 table; it looks like a figure from a later ASHRAE 140 edition (not opened, unverified). A result between 7.964 and 8.448 would have shown as inside but is outside the 1995 range."},
+  {"item":"RANGES 900 cooling","ours":"2.132 to 3.669","report":"2.132 to 3.415 (mean 2.678)","effect":"Our maximum is 7 percent above the report; 3.669 is not in the 1995 table."},
+  {"item":"RANGES 600 peak cooling","ours":"5.965 to 7.188","report":"5.965 to 6.812 (mean 6.5971)","effect":"Maximum differs; 7.188 not in the 1995 table (printed program values go up to 7.551 for SERIRES, excluded from the range)."},
+  {"item":"RANGES 900 peak cooling","ours":"2.888 to 3.871","report":"2.888 to 3.567 (mean 3.5788)","effect":"Maximum differs; 3.871 is the SRES/SUN value, which the report leaves out of its range."},
+  {"item":"RANGES 600 and 900 annual heating","ours":"4.296-5.709 and 1.170-2.041","report":"identical (means 5.090 and 1.745)","effect":"Agree."},
+  {"item":"RANGES peak heating","ours":"3.437-4.354 and 2.850-3.797","report":"identical (means 4.0386 and 3.5778)","effect":"Agree."},
+  {"item":"Layer thicknesses, k, rho, cp (light and heavy wall, roof, floor)","ours":"as in script","report":"identical to Tables 1-15 and 1-17","effect":"Agree. Our U values 0.514, 0.512, 0.318, 0.039 match air-air totals."},
+  {"item":"Glazing U","ours":"3.0","report":"3.0 W/m2K air to air","effect":"Agrees."},
+  {"item":"Glazing solar gain","ours":"g 0.789 times transmittance 0.9 = 0.710 applied to total tilted irradiance, no angle dependence","report":"SHGC 0.787 at normal incidence (Table 1-7) and an angle table for direct-beam transmittance 0.747 at 0 deg falling to 0.652 at 60 deg and 0.263 at 80 deg (Table 1-8)","effect":"Source of the 0.9 is not in the report. A flat 0.710 gives about 10 percent less gain than 0.787 at normal incidence, and ignores the fall at high incidence angles; the net effect on south glass depends on the hour, so cooling and heating loads can both shift. The largest likely influence on cooling of any item here."},
+  {"item":"Infiltration 18.44","ours":"hve 18.44 (comment says m3/h)","report":"18.440 W/K, derived from 0.5 ACH, 129.6 m3 and air density at 1609 m (Table 1-15 note 1); equals 0.5 ACH if altitude is corrected, or 0.41 ACH where it is not (Table 1-4)","effect":"Number and unit in the engine (W/K) agree. It is not a flow in m3/h and not 0.142 ACH. The word m3/h should not appear in documentation."},
+  {"item":"Gains","ours":"200 W","report":"200 W, 60 % radiative / 40 % convective, sensible only","effect":"Number agrees; our radiative/convective split is not stated in the script. Check the engine's fIntC (the convective fraction applied to gains): the report asks 0.4."},
+  {"item":"Setpoints and control","ours":"20 C heat, 27 C cool, control 'air'","report":"20 and 27 C, thermostat on air temperature, 100 % convective, deadband","effect":"Agree."},
+  {"item":"Albedo","ours":"0.2","report":"0.2 (Table 1-3)","effect":"Agrees."},
+  {"item":"Floor and ground","ours":"floor kind ground, tVirt 10 C, hGround 1000, u 0.039","report":"constant ground temperature 10 C, floor insulation very thick so the floor is decoupled (1.4.2, Table 1-3, floor insulation 1.003 m or 1.007 m)","effect":"Consistent in intent. Our 0.039 is the air-to-air value including interior film; if the engine adds its own interior film the conductance is slightly low (floor UA is only 1.9 W/K of 104 W/K, so under 1 percent). hGround 1000 is our choice, not the report's."},
+  {"item":"Solar absorptance","ours":"aSol 0.6 on opaque elements","report":"0.6 exterior and 0.6 interior","effect":"Exterior agrees. The script has no interior value; check how the engine distributes transmitted sun inside against Table 1-9 (floor 0.642, ceiling 0.168, walls small, 0.035 lost out of the window). A different distribution moves cooling and peak loads, most in the heavyweight case."},
+  {"item":"Emissivity and surface coefficients","ours":"not set in script","report":"emissivity 0.9 both sides; exterior 29.3 W/m2K (glass 21.0); interior 8.29 vertical, 9.26 up, 6.13 down","effect":"Unverified in our engine. Exterior combined coefficient and radiation conventions change the roof and wall heat flows; the report's roof gain depends on 29.3 including long-wave exchange with sky."},
+  {"item":"Weather","ours":"Drycold_blast.epw (EnergyPlus conversion)","report":"original TMY weather diskette, 39.8 N 104.9 W, 1609 m, ground reflectivity 0.2","effect":"A conversion can differ in solar-hour convention and sky temperature handling; not compared. Our result is not directly comparable to the 1995 results to better than the file's fidelity."},
+  {"item":"Case 600FF and 900FF","ours":"not run","report":"ranges given above","effect":"Not compared; these would be a clean check of the envelope and solar model without the HVAC."}
+ ],
+ "unverified":[
+  "The 1995 report was read as scanned images; every figure above was read by eye from page images and cross-checked only by recomputing means where possible (case 600 heating mean of eight programs 5.0895 vs printed 5.090).",
+  "Printed RANGE columns do not exist for the free-float rows; 600FF/900FF min/max are the lowest and highest of the eight program values (derived).",
+  "Where the later ASHRAE 140 ranges (the likely source of 8.448 and 3.669 and 7.188 and 3.871 in our script) come from: not opened.",
+  "Whether the EnergyPlus Drycold_blast.epw file matches the report's TMY hour by hour.",
+  "Engine behaviour on interior solar distribution, interior radiation and the radiative/convective split of gains (engine not edited or run, as asked).",
+  "Hourly or monthly figures: the report's hourly day outputs (4 January, 27 July, 5 March) are plotted in graphs and tabulated elsewhere; not read."
+ ]
+}

@@ -46,16 +46,19 @@ try {
   s = await stats();
   const corner = (25 - 25 * PI / 4) * 20;
   ok(Math.abs(s.volume - (100000 - 2 * corner)) / (2 * corner) < 0.01, `radius 5: 100000 − 2·(5² − 25π/4)·20 = ${(100000 - 2 * corner).toFixed(3)} (${s.volume.toFixed(3)}; the rounds are faceted)`);
-  const r3 = await pc(() => window.partcraft.regen.results.get('f3'));
+  // (0.12 KRN.1 phase 3c: the fillet's and the extrude's ids are read from the part. They were written here as 'f3' and 'f2'; the
+  // part the page starts with has had other ids since, so results.get('f3') was undefined and the test stopped here: 6 / 1.)
+  const exId = await pc(() => window.partcraft.part.features.find((f) => f.type === 'extrude').id);
+  const r3 = await pc((id) => window.partcraft.regen.results.get(id), fil.id);
   ok(r3.status === 'ok' && !r3.warning, 'the fillet builds; its two edges do not meet, so there is no note');
   const blends = await pc(() => window.partcraft.regen.faces.filter((f) => /\.blend:/.test(f.name)).map((f) => [f.type, f.r]));
   ok(blends.length === 2 && blends.every(([ty, r]) => ty === 'cylinder' && near(r, 5, 1e-9)), 'its two round faces are cylinders r 5 (blend:0, blend:1), pickable like any face');
   await shot('fm-1-fillet');
-  await page.click('.pc-tree [data-id="f2"]');
+  await page.click(`.pc-tree [data-id="${exId}"]`);
   const w = page.locator('.pc-right .pc-dimrow').first().locator('input');
   await w.fill('120'); await w.press('Enter');
   s = await stats();
-  ok((await pc(() => window.partcraft.regen.results.get('f3').status)) === 'ok' && Math.abs(s.volume - (120000 - 2 * corner)) / (2 * corner) < 0.01, `width 100 → 120: the fillet follows its two edges by their names (${s.volume.toFixed(3)})`);
+  ok((await pc((id) => window.partcraft.regen.results.get(id).status, fil.id)) === 'ok' && Math.abs(s.volume - (120000 - 2 * corner)) / (2 * corner) < 0.01, `width 100 → 120: the fillet follows its two edges by their names (${s.volume.toFixed(3)})`);
 
   // shell: pick the top face, then "Shell, opening this face" (K.5)
   await pc(() => window.partcraft.view.view('iso'));

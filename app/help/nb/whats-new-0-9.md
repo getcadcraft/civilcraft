@@ -1,11 +1,11 @@
 ---
 title: Nytt i 0.9 (tidligere)
-summary: Korridor- og terrengmaler, fangst og plukkeknapper i tegning, GIS-analyse med attributttabell, skygge-, solenergi-, komfort- og vindstudier for et område, en 3D-rendervisning, og tilleggene Punktskyer og WaterCraft.
-keywords: nytt i 0.9, tidligere utgivelse, nytt, 0.9, utgivelsesnotater, korridormaler, terrengmaler, malredigerer, typisk tverrprofil, flere korridorer, fangst, fang, plukk, flytt, kopier, roter, tangent, render, 3d render, gis-analyse, buffer, overlegg, romlig sammenkobling, attributttabell, stil etter egenskap, skyggestudie, solenergi, utci, utendørs komfort, vindstudie, openfoam, punktskyer, las, laz, watercraft, brannvann, brannhydrant, vannalder, klor, forbruk, verktøytips, oppsett, endringslogg, endringer, 0.8, 0.8.1, versjon, nye funksjoner, regn, storm, dammer, overløp, jordarbeider, balanse, skjæring og fylling, transport, beste trasé, minste kostnad, veglinje, fordrøyningsdam, utløp, nedtapping, fribord, fremdrift, oppmåling, drone, lagerhaug, adresse til område, eiendom, jord, flom, skråningsstabilitet, bishop, setning, kryss, merking, skilt, siktlengde, utjevning, minste kvadrater, polygontog, dagbrudd, blokkmodell, radiolink, fresnel, sporveksel, språk, problemer, live, dwg
-from: 4664522c
+summary: Korridor- og terrengmaler, fangst og plukkeknapper i tegning, GIS-analyse med attributttabell, skygge-, solenergi-, komfort- og vindstudier for et område, en 3D-rendervisning, og tilleggene Punktskyer og WaterWorks.
+keywords: nytt i 0.9, tidligere utgivelse, nytt, 0.9, utgivelsesnotater, korridormaler, terrengmaler, malredigerer, typisk tverrprofil, flere korridorer, fangst, fang, plukk, flytt, kopier, roter, tangent, render, 3d render, gis-analyse, buffer, overlegg, romlig sammenkobling, attributttabell, stil etter egenskap, skyggestudie, solenergi, utci, utendørs komfort, vindstudie, openfoam, punktskyer, las, laz, waterworks, brannvann, brannhydrant, vannalder, klor, forbruk, verktøytips, oppsett, endringslogg, endringer, 0.8, 0.8.1, versjon, nye funksjoner, regn, storm, dammer, overløp, jordarbeider, balanse, skjæring og fylling, transport, beste trasé, minste kostnad, veglinje, fordrøyningsdam, utløp, nedtapping, fribord, fremdrift, oppmåling, drone, lagerhaug, adresse til område, eiendom, jord, flom, skråningsstabilitet, bishop, setning, kryss, merking, skilt, siktlengde, utjevning, minste kvadrater, polygontog, dagbrudd, blokkmodell, radiolink, fresnel, sporveksel, språk, problemer, live, dwg
+from: 76946178
 ---
 
-Dette er det som endret seg i CivilCraft 0.9, sammenlignet med 0.8.1. CivilCraft 0.9 er en del av CadCraft Studio 0.9 og dets åtte apper. De store delene er korridor- og terrengmaler, fangst mens du tegner, GIS-analyse, studier av et områdes sol, solenergi, komfort og vind, og to tillegg: Punktskyer og WaterCraft.
+Dette er det som endret seg i CivilCraft 0.9, sammenlignet med 0.8.1. CivilCraft 0.9 er en del av CadCraft Studio 0.9 og dets åtte apper. De store delene er korridor- og terrengmaler, fangst mens du tegner, GIS-analyse, studier av et områdes sol, solenergi, komfort og vind, og to tillegg: Punktskyer og WaterWorks.
 
 ## Nytt
 
@@ -37,9 +37,9 @@ Dette er det som endret seg i CivilCraft 0.9, sammenlignet med 0.8.1. CivilCraft
 
 - Slå på {{ui:Punktskyer}} i {{ui:Innstillinger}} › {{ui:Tillegg}}; fanen Punktskyer vises i høyre panel. Åpne en LAS- eller LAZ-fil, rens den, sorter den i terreng, vegetasjon og bygninger, bygg terreng, høydekurver og volumer, og eksporter LAS eller LAZ. Se [Punktskyer fra drone eller skanner](topic:point-clouds).
 
-### WaterCraft (tillegg)
+### WaterWorks (tillegg)
 
-- Slå på {{ui:WaterCraft (vannfordeling)}} i {{ui:Innstillinger}} › {{ui:Tillegg}}; en WaterCraft-fane vises. Den har forbruk fra kunder, brannvannsstrøm ved hver hydrant, hvilket hovedledningsavbrudd som betyr mest, og vannalder og klor, hver lagret som CSV. Se [WaterCraft: forbruk, brannvann, avbrudd og vannalder](topic:watercraft).
+- Slå på {{ui:WaterWorks}} i {{ui:Innstillinger}} › {{ui:Tillegg}}; en WaterWorks-fane vises. Den har forbruk fra kunder, brannvannsstrøm ved hver hydrant, hvilket hovedledningsavbrudd som betyr mest, og vannalder og klor, hver lagret som CSV. Se [WaterWorks: forbruk, brannvann, avbrudd og vannalder](topic:waterworks).
 
 ### Samarbeid
 
@@ -66,7 +66,7 @@ Dette er det som endret seg i CivilCraft 0.9, sammenlignet med 0.8.1. CivilCraft
 - Punktskyer er testet på oppdiktede filer, ikke en ekte drone-oppmåling. Bare LAS og LAZ leses.
 - GIS-analysen er testet på oppdiktede lag.
 - Skygge, sol og komfort er planleggingsanslag; vind er ikke validert grov vurdering. Ingenting av dette er en prosjekteringsverdi.
-- WaterCraft er et beregningshjelpemiddel kontrollert på oppdiktede nett. En vannfaglig ingeniør avgjør hva tallene er verdt.
+- WaterWorks er et beregningshjelpemiddel kontrollert på oppdiktede nett. En vannfaglig ingeniør avgjør hva tallene er verdt.
 - Språk utover engelsk er maskinelle utkast.
 - Installasjonsprogrammene for Windows er ikke kodesignert, og diskavbildet for macOS er ikke notarisert.
 

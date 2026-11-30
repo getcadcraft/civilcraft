@@ -1818,6 +1818,24 @@
 
   window.ccShellPanels = {
     managed: function () { return managed; },
+    /** A layout moved what a panel is named after (2026-11-27): the panel of `el` is called `name` everywhere its name shows; null = its own again. */
+    rename: function (el, name) {
+      var p = panels.filter(function (x) { return x.el === el; })[0];
+      if (!p) return false;
+      if (p.ownName === undefined) p.ownName = p.name;
+      var next = name || p.ownName;
+      if (p.name === next) return true;
+      var was = p.name; p.name = next;
+      el.setAttribute('aria-label', next);
+      // the grip, its menu / pin / close buttons, a tab of a tabbed frame or of a hidden panel: wherever the old name was written
+      [el].concat(Array.prototype.slice.call(document.querySelectorAll('.shell-grip, .shell-pintabs, .shell-grip-tabs'))).forEach(function (root) {
+        root.querySelectorAll('.shell-grip-name, .shell-grip-tab, .shell-pintab span').forEach(function (n) { if (!n.children.length && n.textContent === was) n.textContent = next; });
+        root.querySelectorAll('[aria-label], [title], [data-bs-title]').forEach(function (n) {
+          ['aria-label', 'title', 'data-bs-title'].forEach(function (a) { var v = n.getAttribute(a); if (v && v.indexOf(was) !== -1) n.setAttribute(a, v.split(was).join(next)); });
+        });
+      });
+      return true;
+    },
     state: function () {
       var o = JSON.parse(JSON.stringify(S));
       // 0.5 VP.5: a floating panel at its default place has no remembered place yet; report where it shows.

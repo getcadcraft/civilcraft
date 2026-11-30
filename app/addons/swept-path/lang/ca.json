@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Cap plaça hi cap: feu la parcel·la més gran o les places més petites.",
   "sp.pk.fine": "El vehicle entra a la plaça més difícil sense tocar les veïnes i dins del seu límit de direcció.",
   "sp.pk.trouble": "{n} places veïnes són tocades i s'arriba a {p} límits de direcció o articulació.",
-  "sp.pk.note": "La plaça més difícil és l'última de l'última fila. El camí és un gir suavitzat des del passadís; un conductor real pot fer-ho millor o pitjor."
+  "sp.pk.note": "La plaça més difícil és l'última de l'última fila. El camí és un gir suavitzat des del passadís; un conductor real pot fer-ho millor o pitjor.",
+  "sp.fig.field": "Figura",
+  "sp.fig.value": "Valor",
+  "sp.fig.source": "On s'ha llegit",
+  "sp.fig.check": "Revisada per una persona",
+  "sp.fig.link": "obre el text",
+  "sp.fig.read": "llegit el {date}",
+  "sp.fig.notchecked": "no revisada",
+  "sp.fig.checked": "revisada {date}",
+  "sp.fig.tick": "Marca {field} com a revisada respecte a la seva font",
+  "sp.fig.some": "{n} de {total} figures revisades. Una figura no es considera revisada fins que una persona la marca en contrastar-la amb el text que cita.",
+  "sp.fig.all": "Totes les {total} figures marcades com a revisades respecte a les seves fonts.",
+  "sp.fig.dropped": "Figures excloses perquè la seva font estava incompleta: {list}."
 }

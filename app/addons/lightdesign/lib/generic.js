@@ -22,6 +22,12 @@ export const SITE_GENERIC_IDS = ['pole', 'bollard', 'floodlight'];
 export function genericPhoto(id) {
   const s = SPECS[id];
   if (!s) return null;
+  return syntheticPhoto(id, s);
+}
+/**
+ * 0.12 EC.6.2: the same synthetic cos^n distribution for any figures (the generic luminaire catalogue add-on is made from this). spec = { n, lumens, watts, width, length, height, ra }.
+ */
+export function syntheticPhoto(id, s) {
   const i0 = s.lumens * (s.n + 1) / (2 * Math.PI);
   const v = [], row = [];
   for (let g = 0; g <= 90; g += 2.5) { v.push(g); row.push(i0 * Math.pow(Math.cos(g * Math.PI / 180), s.n)); }

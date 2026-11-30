@@ -6,7 +6,7 @@
  */
 import { rectangle, rotatedRectangle, polygon, arcByCentre, tangentArc, endTangent, chainFrom, lineAt, outlineAround, offsetPath, segsOf, pathArea } from '../draw.js';
 import { splitAt, deleteSegment, crossingAt, canRejoin, openingsAfter, station, wallLength } from '../cut.js';
-import { dimensionMove, boxStretch, offsetDistance, growFrom } from '../modify.js';
+import { dimensionMove, boxStretch, offsetDistance, growFrom, cornerJoin } from '../modify.js';
 import { keep, followGrid, distanceTo, drop, renameGrid } from '../hold.js';
 import { chordsOf, flatten } from '../straight.js';
 import { deriveJoins, reconcile, joinKey } from '../joins.js';
@@ -397,6 +397,31 @@ console.log('== walls moved together by different vectors keep their joins (wall
   ok(cutOutline({ a: [0, 0], b: [5000, 0], t: 200 }, sq, { slant: null, cut: 1200 }) === sq, 'no slant: the outline itself');
   c = cutOutline(w, out, { slant: [10], cut: 1200 });
   ok(near(Math.hypot(...c[0]), R + 100 - lean, 1e-6) && near(Math.hypot(...c[c.length - 1]), R - 100 - lean, 1e-6), 'a curved wall leans along its radius: both faces 211.59 nearer the centre', [Math.hypot(...c[0]), Math.hypot(...c[c.length - 1])]);
+}
+
+// ---- FX.530 cornerJoin (WALLJOIN; Imtaar 2026-11-24: two walls that do not meet, joined by grips and tracking before)
+{
+  const W = (guid, a, b, t = 114.3) => ({ guid, a, b, t });
+  // his picture: a horizontal wall to the right and a vertical one below, neither reaching the corner
+  let j = cornerJoin(W('h', [1000, 3000], [5000, 3000]), W('v', [0, 0], [0, 2000]), [3000, 3000], [0, 1000]);
+  ok(j.kind === 'L' && nearP(j.at, [0, 3000]), 'L: the centre lines meet at (0, 3000)', j.at);
+  ok(nearP(j.plan.get('h').a, [0, 3000]) && nearP(j.plan.get('h').b, [5000, 3000]), 'L: the horizontal wall grows back to the corner (its a end moves)');
+  ok(nearP(j.plan.get('v').b, [0, 3000]) && nearP(j.plan.get('v').a, [0, 0]), 'L: the vertical wall grows up to the corner (its b end moves)');
+  ok(near(j.moved.find((m) => m.guid === 'h').shift, -1000) && j.moved.find((m) => m.guid === 'v').shift === 0, 'L: the start moved back 1000, so openings measured from a move on by 1000');
+  // walls that run past each other: each keeps the clicked part
+  j = cornerJoin(W('h', [-1000, 3000], [5000, 3000]), W('v', [0, 0], [0, 4000]), [3000, 3000], [0, 1000]);
+  ok(j.kind === 'L' && nearP(j.plan.get('h').a, [0, 3000]) && nearP(j.plan.get('v').b, [0, 3000]), 'crossing walls: the corner keeps the clicked sides, the overhangs are trimmed');
+  // T: one wall ends short of the other's middle
+  j = cornerJoin(W('h', [-3000, 3000], [5000, 3000]), W('v', [0, 0], [0, 2000]), [3000, 3000], [0, 1000]);
+  ok(j.kind === 'T' && !j.plan.has('h') && nearP(j.plan.get('v').b, [0, 3000]), 'T: the through wall stays, the other ends on its centre line');
+  // trimming an end that runs past by less than the other's half thickness: still a corner
+  j = cornerJoin(W('h', [-30, 3000], [5000, 3000]), W('v', [0, 0], [0, 3040]), [3000, 3000], [0, 1000]);
+  ok(j.kind === 'L' && nearP(j.plan.get('h').a, [0, 3000]) && nearP(j.plan.get('v').b, [0, 3000]), 'ends that overrun by less than a half thickness are trimmed to the corner');
+  ok(throwsKey(() => cornerJoin(W('a', [0, 0], [1000, 0]), W('b', [0, 500], [1000, 500]), null, null), 'walls.err.parallel'), 'parallel walls are refused');
+  ok(throwsKey(() => cornerJoin(W('a', [0, 0], [1000, 0]), W('b', [1005, -500], [1005, 500]), [500, 0], [1005, 0]), 'walls.err.small') === false, 'a T at 5 mm past the end is fine (extends)');
+  // skewed walls (60 degrees) meet where the lines cross
+  j = cornerJoin(W('a', [0, 0], [1000, 0]), W('b', [2000, 1000 * Math.sqrt(3)], [3000, 2000 * Math.sqrt(3)]), [500, 0], [2500, 1500 * Math.sqrt(3)]);
+  ok(nearP(j.at, [1000, 0]) && nearP(j.plan.get('b').a, [1000, 0]), '60-degree walls meet at the crossing (1000, 0)', j.at);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

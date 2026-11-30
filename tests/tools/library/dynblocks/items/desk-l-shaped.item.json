@@ -1,0 +1,219 @@
+{
+ "format": "cadcraft-library-item",
+ "format_version": 1,
+ "uuid": "72d29df4-ab78-51b5-9284-e75ac78f7f08",
+ "version": 1,
+ "name": "Parametric desk, L-shaped",
+ "kind": "furniture",
+ "category": "furniture/desks",
+ "description": "An L-shaped desk in plan: main top and a return. Four sizes, and a flip grip that puts the return on the other hand.",
+ "maker": "",
+ "model": "",
+ "ifc": {
+  "class": "IfcFurniture",
+  "predefined": "NOTDEFINED"
+ },
+ "plan": {
+  "layers": [
+   {
+    "name": "PB-OUTLINE",
+    "color": 7
+   },
+   {
+    "name": "PB-DETAIL",
+    "color": 8
+   },
+   {
+    "name": "PB-CENTER",
+    "color": 1
+   },
+   {
+    "name": "PB-TEXT",
+    "color": 3
+   }
+  ],
+  "entities": [
+   {
+    "type": "poly",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "pts": [
+     [
+      0,
+      0
+     ],
+     [
+      1000,
+      0
+     ],
+     [
+      1000,
+      -1200
+     ],
+     [
+      1600,
+      -1200
+     ],
+     [
+      1600,
+      800
+     ],
+     [
+      0,
+      800
+     ]
+    ],
+    "closed": true
+   }
+  ]
+ },
+ "body": null,
+ "params": {
+  "width": 1600,
+  "depth": 2000,
+  "height": 740,
+  "remarks": "Parametric block: the sizes here are its starting sizes."
+ },
+ "source_attrs": {},
+ "license": {
+  "id": "CC0-1.0"
+ },
+ "dynamic": {
+  "format": "cadcraft-parametric-block",
+  "version": 1,
+  "params": [
+   {
+    "name": "Width",
+    "expr": "1600",
+    "kind": "length",
+    "min": 1200,
+    "max": 2400,
+    "step": 50
+   },
+   {
+    "name": "Depth",
+    "expr": "800",
+    "kind": "length",
+    "min": 600,
+    "max": 1000,
+    "step": 50
+   },
+   {
+    "name": "ReturnWidth",
+    "expr": "600",
+    "kind": "length",
+    "min": 400,
+    "max": 900,
+    "step": 50
+   },
+   {
+    "name": "ReturnLength",
+    "expr": "1200",
+    "kind": "length",
+    "min": 600,
+    "max": 2000,
+    "step": 50
+   },
+   {
+    "name": "Left",
+    "expr": "0",
+    "kind": "yesno",
+    "note": "The return on the left hand"
+   }
+  ],
+  "acts": [
+   {
+    "t": "stretch",
+    "keys": [
+     0
+    ],
+    "x0": 999,
+    "y0": -100000,
+    "x1": 1001,
+    "y1": 100000,
+    "dx": "600 - ReturnWidth",
+    "dy": "0"
+   },
+   {
+    "t": "stretch",
+    "keys": [
+     0
+    ],
+    "x0": 1,
+    "y0": -100000,
+    "x1": 100000,
+    "y1": 100000,
+    "dx": "Width - 1600",
+    "dy": "0"
+   },
+   {
+    "t": "stretch",
+    "keys": [
+     0
+    ],
+    "x0": -100000,
+    "y0": 799,
+    "x1": 100000,
+    "y1": 100000,
+    "dx": "0",
+    "dy": "Depth - 800"
+   },
+   {
+    "t": "stretch",
+    "keys": [
+     0
+    ],
+    "x0": -100000,
+    "y0": -100000,
+    "x1": 100000,
+    "y1": -1,
+    "dx": "0",
+    "dy": "1200 - ReturnLength"
+   },
+   {
+    "t": "mirror",
+    "when": "Left",
+    "x0": "Width / 2",
+    "y0": "0",
+    "x1": "Width / 2",
+    "y1": "1"
+   }
+  ],
+  "grips": [
+   {
+    "t": "linear",
+    "name": "Width",
+    "param": "Width",
+    "x": "Width",
+    "y": "Depth / 2",
+    "ax": 1,
+    "ay": 0
+   },
+   {
+    "t": "linear",
+    "name": "Depth",
+    "param": "Depth",
+    "x": "Width / 2",
+    "y": "Depth",
+    "ax": 0,
+    "ay": 1
+   },
+   {
+    "t": "linear",
+    "name": "Return length",
+    "param": "ReturnLength",
+    "x": "if(Left, ReturnWidth / 2, Width - ReturnWidth / 2)",
+    "y": "-ReturnLength",
+    "ax": 0,
+    "ay": -1
+   },
+   {
+    "t": "flip",
+    "name": "Left or right hand",
+    "param": "Left",
+    "x": "Width / 2",
+    "y": "Depth / 2"
+   }
+  ]
+ }
+}

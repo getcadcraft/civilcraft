@@ -1,11 +1,11 @@
 ---
 title: Yangiliklar 0.9 da (oldinroq)
-summary: Koridor va relyef shablonlari, chizish paytida tutib olish va tanlash tugmalari, atributlar jadvali bilan GIS tahlili, sayt uchun soya, quyosh energiyasi hosildorligi, qulaylik va shamol tadqiqotlari, 3D Render koʻrinishi hamda Nuqta bulutlari va WaterCraft qoʻshimchalari.
-keywords: yangiliklar 0.9, oldingi versiya, yangiliklar, 0.9, versiya haqida xabarlar, koridor shablonlari, relyef shablonlari, shablon muharriri, tipik kesim, bir nechta koridor, tutib olish, tanlash, koʻchirish, nusxalash, burish, tangens, render, 3d render, gis tahlili, bufer, qoplash, fazoviy birlashtirish, atributlar jadvali, atribut boʻyicha uslub, soya tadqiqoti, quyosh energiyasi, utci, ochiq havodagi qulaylik, shamol tadqiqoti, openfoam, nuqta bulutlari, las, laz, watercraft, yongʻin oqimi, gidrant, suv yoshi, xlor, isteʼmol, maslahatlar, tartib, yangiliklar, oʻzgarishlar jurnali, 0.8, 0.8.1, versiya, yangi imkoniyatlar, yomgʻir, ariq, hajm, balans, kesish va toʻldirish, tashish, eng yaxshi yoʻnalish, trassa, ushlab turuvchi havza, chiqish, drenaj, erkin balandlik, jarayon, surveylar, dron, zaxira, manzildan maydonga, uchastka, tuproq, toshqin, choʻkish, tutashuv, chiziqlash, belgilar, koʻrish masofasi, tuzatish, kichik kvadratlar, berk poligon, ochiq kon, blok modeli, radio aloqa, fresnel, strelka, krossover, tillar, muammolar, jonli, dwg
-from: 4664522c
+summary: Koridor va relyef shablonlari, chizish paytida tutib olish va tanlash tugmalari, atributlar jadvali bilan GIS tahlili, sayt uchun soya, quyosh energiyasi hosildorligi, qulaylik va shamol tadqiqotlari, 3D Render koʻrinishi hamda Nuqta bulutlari va WaterWorks qoʻshimchalari.
+keywords: yangiliklar 0.9, oldingi versiya, yangiliklar, 0.9, versiya haqida xabarlar, koridor shablonlari, relyef shablonlari, shablon muharriri, tipik kesim, bir nechta koridor, tutib olish, tanlash, koʻchirish, nusxalash, burish, tangens, render, 3d render, gis tahlili, bufer, qoplash, fazoviy birlashtirish, atributlar jadvali, atribut boʻyicha uslub, soya tadqiqoti, quyosh energiyasi, utci, ochiq havodagi qulaylik, shamol tadqiqoti, openfoam, nuqta bulutlari, las, laz, waterworks, yongʻin oqimi, gidrant, suv yoshi, xlor, isteʼmol, maslahatlar, tartib, yangiliklar, oʻzgarishlar jurnali, 0.8, 0.8.1, versiya, yangi imkoniyatlar, yomgʻir, ariq, hajm, balans, kesish va toʻldirish, tashish, eng yaxshi yoʻnalish, trassa, ushlab turuvchi havza, chiqish, drenaj, erkin balandlik, jarayon, surveylar, dron, zaxira, manzildan maydonga, uchastka, tuproq, toshqin, choʻkish, tutashuv, chiziqlash, belgilar, koʻrish masofasi, tuzatish, kichik kvadratlar, berk poligon, ochiq kon, blok modeli, radio aloqa, fresnel, strelka, krossover, tillar, muammolar, jonli, dwg
+from: 76946178
 ---
 
-Bu CivilCraft 0.9 da 0.8.1 bilan solishtirganda nima oʻzgargani. CivilCraft 0.9 CadCraft Studio 0.9 va uning sakkizta ilovasining bir qismi. Asosiy qismlar: koridor va relyef shablonlari, chizish paytida tutib olish, GIS tahlili, sayt quyoshi, quyosh energiyasi hosildorligi, qulaylik va shamol tadqiqotlari hamda ikkita qoʻshimcha: Nuqta bulutlari va WaterCraft.
+Bu CivilCraft 0.9 da 0.8.1 bilan solishtirganda nima oʻzgargani. CivilCraft 0.9 CadCraft Studio 0.9 va uning sakkizta ilovasining bir qismi. Asosiy qismlar: koridor va relyef shablonlari, chizish paytida tutib olish, GIS tahlili, sayt quyoshi, quyosh energiyasi hosildorligi, qulaylik va shamol tadqiqotlari hamda ikkita qoʻshimcha: Nuqta bulutlari va WaterWorks.
 
 ## Yangi
 
@@ -37,9 +37,9 @@ Bu CivilCraft 0.9 da 0.8.1 bilan solishtirganda nima oʻzgargani. CivilCraft 0.9
 
 - {{ui:Sozlamalar}} › {{ui:Qoʻshimchalar}} da {{ui:Nuqta bulutlari}} ni yoqing; oʻng panelda Nuqta bulutlari yorligʻi paydo boʻladi. LAS yoki LAZ faylni oching, uni tozalang, yer, oʻsimlik va binolarga ajrating, yer, konturlar va hajmlarni yarating hamda LAS yoki LAZ ni eksport qiling. Qarang: [Dron yoki skanerdan nuqta bulutlari](topic:point-clouds).
 
-### WaterCraft (qoʻshimcha)
+### WaterWorks (qoʻshimcha)
 
-- {{ui:Sozlamalar}} › {{ui:Qoʻshimchalar}} da {{ui:WaterCraft (suv taqsimoti)}} ni yoqing; WaterCraft yorligʻi paydo boʻladi. Unda mijozlardan isteʼmol, har bir gidrantda yongʻin oqimi, qaysi magistral uzilishi muhimroq ekani, suv yoshi va xlor — har biri CSV sifatida saqlanadi. Qarang: [WaterCraft: isteʼmol, yongʻin oqimi, uzilishlar va suv yoshi](topic:watercraft).
+- {{ui:Sozlamalar}} › {{ui:Qoʻshimchalar}} da {{ui:WaterWorks}} ni yoqing; WaterWorks yorligʻi paydo boʻladi. Unda mijozlardan isteʼmol, har bir gidrantda yongʻin oqimi, qaysi magistral uzilishi muhimroq ekani, suv yoshi va xlor — har biri CSV sifatida saqlanadi. Qarang: [WaterWorks: isteʼmol, yongʻin oqimi, uzilishlar va suv yoshi](topic:waterworks).
 
 ### Birgalikda ishlash
 
@@ -66,7 +66,7 @@ Bu CivilCraft 0.9 da 0.8.1 bilan solishtirganda nima oʻzgargani. CivilCraft 0.9
 - Nuqta bulutlari oʻylab topilgan fayllarda sinalgan, haqiqiy dron soʻrovida emas. Faqat LAS va LAZ oʻqiladi.
 - GIS tahlili oʻylab topilgan qatlamlarda sinalgan.
 - Soya, quyosh va qulaylik — rejalashtirish uchun taxminlar; shamol tasdiqlanmagan skrining. Bularning hech biri loyiha qiymati emas.
-- WaterCraft oʻylab topilgan tarmoqlarda tekshirilgan hisoblash vositasi. Raqamlarning qiymatini suv muhandisi hal qiladi.
+- WaterWorks oʻylab topilgan tarmoqlarda tekshirilgan hisoblash vositasi. Raqamlarning qiymatini suv muhandisi hal qiladi.
 - Inglizchadan boshqa tillar mashina qoralamalari.
 - Windows oʻrnatuvchilari kod bilan imzolanmagan, macOS disk tasviri esa notarizatsiya qilinmagan.
 

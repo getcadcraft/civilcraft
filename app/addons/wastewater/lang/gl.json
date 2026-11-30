@@ -10,6 +10,8 @@
   "ww.engine": "Outro motor: {name} ({license}) {why}",
   "ww.engine.held": "aínda non se ofrece: a súa licenza depende do propietario e non se distribúe ningún script para el.",
   "ww.engine.ok": "pode executarse a través de CadCraft Studio cando estea instalado neste computador.",
+  "ww.settler": "Decantador: manto de lodos {h} m de {H} m (capas en ou por riba de {th} g/m3), sólidos no efluente {x} g/m3, sólidos na saída inferior {u} g/m3.",
+  "ww.settler.key": "Capas de abaixo cara arriba, sólidos en escala logarítmica; a capa de alimentación vai en cor e o manto sombreado.",
   "calc.pick": "Calculadora",
   "calc.input": "Entrada (JSON)",
   "calc.lede": "Escolla unha calculadora, edite a entrada de exemplo e execútea. É unha axuda de cálculo, non unha aprobación de enxeñaría: as constantes escritas márcanse para revisión.",

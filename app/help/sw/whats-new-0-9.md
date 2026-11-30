@@ -1,11 +1,11 @@
 ---
 title: Kipya katika 0.9
-summary: Violezo vya ukanda na ardhi, snaps na vitufe vya Pick wakati wa kuchora, uchambuzi wa GIS wenye jedwali la sifa, utafiti wa kivuli, mavuno ya jua, faraja na upepo kwa eneo, mwonekano wa 3D wa kutengeneza picha, na nyongeza za Wingu la nukta na WaterCraft.
-keywords: nini kipya, whats new, what's new, 0.9, maelezo ya toleo, violezo vya ukanda, violezo vya ardhi, mhariri wa violezo, sehemu ya kawaida, ukanda kadhaa, snap, snaps, chagua, sogeza, nakili, zungusha, tanjenti, render, render 3d, uchambuzi wa gis, buffer, overlay, spatial join, jedwali la sifa, mtindo kwa sifa, utafiti wa kivuli, mavuno ya jua, utci, faraja ya nje, utafiti wa upepo, openfoam, wingu la nukta, las, laz, watercraft, mtiririko wa moto, hidranti, umri wa maji, klorini, mahitaji, vidokezo, mpangilio, mabadiliko, orodha ya mabadiliko, 0.8, 0.8.1, toleo, vipengele vipya, mvua, dhoruba, kujaa maji, kufurika, uchimbaji na ujazo, usawa, njia, njia bora, bwawa la kuhifadhi, mtiririko wa maji nje, kupungua kwa maji, ubao huru, maendeleo, upimaji, ndege isiyo na rubani, rundo la akiba, anwani hadi eneo, kiwanja, udongo, mafuriko, uthabiti wa miteremko, bishop, kutulia, makutano, mistari ya barabara, ishara, umbali wa kuona, marekebisho, mraba-dogo zaidi, kipimo cha njia, mashimo ya wazi, modeli ya vizuizi, kiungo cha redio, fresnel, mpinda, kivuko, lugha, matatizo, live, dwg
+summary: Violezo vya ukanda na ardhi, snaps na vitufe vya Pick wakati wa kuchora, uchambuzi wa GIS wenye jedwali la sifa, utafiti wa kivuli, mavuno ya jua, faraja na upepo kwa eneo, mwonekano wa 3D wa kutengeneza picha, na nyongeza za Wingu la nukta na WaterWorks.
+keywords: nini kipya, whats new, what's new, 0.9, maelezo ya toleo, violezo vya ukanda, violezo vya ardhi, mhariri wa violezo, sehemu ya kawaida, ukanda kadhaa, snap, snaps, chagua, sogeza, nakili, zungusha, tanjenti, render, render 3d, uchambuzi wa gis, buffer, overlay, spatial join, jedwali la sifa, mtindo kwa sifa, utafiti wa kivuli, mavuno ya jua, utci, faraja ya nje, utafiti wa upepo, openfoam, wingu la nukta, las, laz, waterworks, mtiririko wa moto, hidranti, umri wa maji, klorini, mahitaji, vidokezo, mpangilio, mabadiliko, orodha ya mabadiliko, 0.8, 0.8.1, toleo, vipengele vipya, mvua, dhoruba, kujaa maji, kufurika, uchimbaji na ujazo, usawa, njia, njia bora, bwawa la kuhifadhi, mtiririko wa maji nje, kupungua kwa maji, ubao huru, maendeleo, upimaji, ndege isiyo na rubani, rundo la akiba, anwani hadi eneo, kiwanja, udongo, mafuriko, uthabiti wa miteremko, bishop, kutulia, makutano, mistari ya barabara, ishara, umbali wa kuona, marekebisho, mraba-dogo zaidi, kipimo cha njia, mashimo ya wazi, modeli ya vizuizi, kiungo cha redio, fresnel, mpinda, kivuko, lugha, matatizo, live, dwg
 from: d7ac5b14
 ---
 
-Haya ndiyo yaliyobadilika katika CivilCraft 0.9, ikilinganishwa na 0.8.1. CivilCraft 0.9 ni sehemu ya CadCraft Studio 0.9 na programu zake nane. Sehemu kubwa ni violezo vya ukanda na ardhi, snaps wakati wa kuchora, uchambuzi wa GIS, tafiti za jua, nishati ya jua, faraja na upepo wa eneo, na nyongeza mbili: Wingu la nukta na WaterCraft.
+Haya ndiyo yaliyobadilika katika CivilCraft 0.9, ikilinganishwa na 0.8.1. CivilCraft 0.9 ni sehemu ya CadCraft Studio 0.9 na programu zake nane. Sehemu kubwa ni violezo vya ukanda na ardhi, snaps wakati wa kuchora, uchambuzi wa GIS, tafiti za jua, nishati ya jua, faraja na upepo wa eneo, na nyongeza mbili: Wingu la nukta na WaterWorks.
 
 ## Mpya
 
@@ -37,9 +37,9 @@ Haya ndiyo yaliyobadilika katika CivilCraft 0.9, ikilinganishwa na 0.8.1. CivilC
 
 - Washa {{ui:Wingu la nukta}} kwenye {{ui:Mipangilio}} › {{ui:Programu-jalizi}}; kichupo cha Wingu la nukta kinaonekana kwenye paneli ya kulia. Fungua faili ya LAS au LAZ, isafishe, ipange katika ardhi, mimea na majengo, jenga ardhi, kontua na ujazo, kisha hamisha LAS au LAZ. Angalia [Mawingu ya nukta kutoka ndege isiyo na rubani au skana](topic:point-clouds).
 
-### WaterCraft (nyongeza)
+### WaterWorks (nyongeza)
 
-- Washa {{ui:WaterCraft (usambazaji wa maji)}} kwenye {{ui:Mipangilio}} › {{ui:Programu-jalizi}}; kichupo cha WaterCraft kinaonekana. Kina mahitaji kutoka kwa wateja, mtiririko wa moto kwenye kila hidranti, bomba kuu lipi likikatika linajali zaidi, na umri wa maji na klorini, kila kimoja kikihifadhiwa kama CSV. Angalia [WaterCraft: mahitaji, mtiririko wa moto, kukatika na umri wa maji](topic:watercraft).
+- Washa {{ui:WaterWorks}} kwenye {{ui:Mipangilio}} › {{ui:Programu-jalizi}}; kichupo cha WaterWorks kinaonekana. Kina mahitaji kutoka kwa wateja, mtiririko wa moto kwenye kila hidranti, bomba kuu lipi likikatika linajali zaidi, na umri wa maji na klorini, kila kimoja kikihifadhiwa kama CSV. Angalia [WaterWorks: mahitaji, mtiririko wa moto, kukatika na umri wa maji](topic:waterworks).
 
 ### Kufanya kazi pamoja
 
@@ -66,7 +66,7 @@ Haya ndiyo yaliyobadilika katika CivilCraft 0.9, ikilinganishwa na 0.8.1. CivilC
 - Mawingu ya nukta yalijaribiwa kwa faili zilizotengenezwa, si upimaji halisi wa ndege isiyo na rubani. LAS na LAZ pekee ndizo zinazosomwa.
 - Uchambuzi wa GIS ulijaribiwa kwa tabaka zilizotengenezwa.
 - Kivuli, nishati ya jua na faraja ni makadirio ya kupanga; upepo ni uchunguzi usiothibitishwa. Hakuna kati ya hivyo ni thamani ya usanifu.
-- WaterCraft ni msaada wa hesabu uliokaguliwa kwa mitandao iliyotengenezwa. Mhandisi wa maji ndiye anayeamua thamani ya namba hizo.
+- WaterWorks ni msaada wa hesabu uliokaguliwa kwa mitandao iliyotengenezwa. Mhandisi wa maji ndiye anayeamua thamani ya namba hizo.
 - Lugha zaidi ya Kiingereza ni rasimu za mashine.
 - Visakinishi vya Windows havijasainiwa kwa msimbo, na picha ya diski ya macOS haijathibitishwa na mthibitishaji.
 

@@ -1,0 +1,6 @@
+SAMPLE WRITTEN BY HAND, NOT A RECORDING (see README.txt)
+Info: Running Quartus Prime Analysis & Synthesis
+Error (10161): Verilog HDL error at blink.v(12): object "pll_out" is not declared. Verify the object name is correct. File: /home/me/run/blink.v Line: 12
+Error (12153): Can't elaborate top-level user hierarchy
+Error: Quartus Prime Analysis & Synthesis was unsuccessful. 2 errors, 1 warning
+Info (332146): Worst-case setup slack is -1.250

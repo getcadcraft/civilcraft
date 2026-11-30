@@ -15,6 +15,8 @@
  *       list size, every word against the word lists of that property, and every reference against the objects in the file.
  *       `unlisted` counts words whose property has no list in the model (they cannot be checked, and are not called right).
  */
+import { msg } from './messages.js';
+
 const num = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
 
 function parseValue(raw) {
@@ -32,29 +34,29 @@ function parseValue(raw) {
 
 export function readRibd(text) {
   const errors = [], objects = [];
-  if (typeof text !== 'string' || !text.length) return { ok: false, errors: ['empty'], ruleset: null, objects };
+  if (typeof text !== 'string' || !text.length) return { ok: false, errors: [msg('ec.lib.ribd.empty')], ruleset: null, objects };
   const lines = text.replace(/^﻿/, '').split(/\r\n|\n|\r/);
   let ruleset = null, cur = null, i = 0;
   for (; i < lines.length; i++) {
     const line = lines[i];
     if (!line.trim()) continue;
     if (line.trim() === 'END_OF_FILE' && !cur) break;   // the program's own last line
-    if (line.trim() === '..') { if (!cur) errors.push('line ' + (i + 1) + ': an end with no object'); cur = null; continue; }
+    if (line.trim() === '..') { if (!cur) errors.push(msg('ec.lib.ribd.stray_end', { n: i + 1 })); cur = null; continue; }
     const head = /^([A-Za-z_][A-Za-z0-9_]*)\s+"([^"]*)"\s*$/.exec(line);
     if (head && !cur) {
       if (head[1] === 'RulesetFilename') { ruleset = head[2]; continue; }
       cur = { cls: head[1], name: head[2], props: [] }; objects.push(cur); continue;
     }
     const m = /^\s+([A-Za-z_][A-Za-z0-9_]*)(?:\[(\d+)\])?\s*=\s*(.*)$/.exec(line);
-    if (!m || !cur) { errors.push('line ' + (i + 1) + ': not understood'); if (errors.length > 20) break; continue; }
+    if (!m || !cur) { errors.push(msg('ec.lib.ribd.not_understood', { n: i + 1 })); if (errors.length > 20) break; continue; }
     let raw = m[3];
     if (raw.trim().startsWith('(')) while (!/\)\s*$/.test(raw) && i + 1 < lines.length) raw += ' ' + lines[++i].trim();
     const value = parseValue(raw);
-    if (value === null || (Array.isArray(value) && value.some((x) => x === null))) { errors.push('line ' + (i + 1) + ': value not understood'); continue; }
+    if (value === null || (Array.isArray(value) && value.some((x) => x === null))) { errors.push(msg('ec.lib.ribd.value', { n: i + 1 })); continue; }
     cur.props.push({ key: m[1], index: m[2] ? Number(m[2]) : null, value });
   }
-  if (cur) errors.push('the last object is not closed');
-  if (!ruleset) errors.push('no ruleset line');
+  if (cur) errors.push(msg('ec.lib.ribd.not_closed'));
+  if (!ruleset) errors.push(msg('ec.lib.ribd.no_ruleset'));
   return { ok: !errors.length, errors, ruleset, objects };
 }
 

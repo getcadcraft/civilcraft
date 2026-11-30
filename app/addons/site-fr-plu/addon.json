@@ -1,0 +1,14 @@
+{
+  "id": "site-fr-plu",
+  "name": "Zoning (PLU, France)",
+  "version": "0.12.0",
+  "apps": ["civilcraft"],
+  "api": "1.0",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": ["network"],
+  "description": "Reads the urban-planning zones (PLU, PLUi, carte communale: zone code and name) around the point from the Géoportail de l'Urbanisme through the Géoplateforme WFS (France only; Licence Ouverte; no key). The written rules are in each zone's document, not in the layer. It asks only when you press its button in Surface › More › Address to site; nothing is sent at start-up; the answer is kept 24 hours.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "default": "off"
+}

@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Tiada petak muat: jadikan lot lebih besar atau petak lebih kecil.",
   "sp.pk.fine": "Kenderaan masuk ke petak paling sukar tanpa menyentuh jirannya dan dalam had stereng.",
   "sp.pk.trouble": "{n} petak jiran disentuh dan {p} had stereng atau artikulasi dicapai.",
-  "sp.pk.note": "Petak paling sukar ialah yang terakhir dalam barisan terakhir. Laluan ialah pusingan yang dilicinkan dari laluan; pemandu sebenar mungkin lebih baik atau lebih teruk."
+  "sp.pk.note": "Petak paling sukar ialah yang terakhir dalam barisan terakhir. Laluan ialah pusingan yang dilicinkan dari laluan; pemandu sebenar mungkin lebih baik atau lebih teruk.",
+  "sp.fig.field": "Angka",
+  "sp.fig.value": "Nilai",
+  "sp.fig.source": "Di mana ia dibaca",
+  "sp.fig.check": "Disemak oleh seseorang",
+  "sp.fig.link": "buka teks",
+  "sp.fig.read": "dibaca pada {date}",
+  "sp.fig.notchecked": "belum disemak",
+  "sp.fig.checked": "disemak {date}",
+  "sp.fig.tick": "Tandakan {field} sebagai telah disemak berbanding sumbernya",
+  "sp.fig.some": "{n} daripada {total} angka disemak. Angka tidak disemak sehingga seseorang menandakannya berbanding teks yang dirujuknya.",
+  "sp.fig.all": "Semua {total} angka ditandakan sebagai disemak berbanding sumbernya.",
+  "sp.fig.dropped": "Angka dikeluarkan kerana sumbernya tidak lengkap: {list}."
 }

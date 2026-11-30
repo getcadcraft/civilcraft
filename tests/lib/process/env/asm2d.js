@@ -14,15 +14,22 @@
  * A study aid, not a process design approval.
  */
 import { deriveRow, continuity, plantSteady, pos } from './asm.js';
+import { makeMsg } from '../words.js';
+/* i18n-ignore-start: the English source of the keys below */
+export const MESSAGES = {
+  'ccproc.asm2d.asm2d_henze_et_al_1999': 'ASM2d (Henze et al. 1999/2000) with QSDsan\'s matrix and defaults, not from the report; the sludge age counts the particulate COD states.',
+};
+/* i18n-ignore-end */
+const msg = makeMsg(MESSAGES);
 
 export const COMP = ['SO2', 'SN2', 'SNH4', 'SNO3', 'SPO4', 'SF', 'SA', 'SI', 'SALK', 'XI', 'XS', 'XH', 'XPAO', 'XPP', 'XPHA', 'XAUT', 'XMeOH', 'XMeP'];
 export const INFO = { SO2: 'dissolved oxygen', SN2: 'dinitrogen N', SNH4: 'ammonium N', SNO3: 'nitrate and nitrite N', SPO4: 'phosphate P', SF: 'fermentable readily biodegradable COD',
-  SA: 'fermentation products (acetate) COD', SI: 'soluble inert COD', SALK: 'alkalinity (mol HCO3/m3)', XI: 'particulate inert COD', XS: 'slowly biodegradable COD',
-  XH: 'heterotrophic biomass', XPAO: 'phosphate-accumulating organisms', XPP: 'stored polyphosphate P', XPHA: 'stored PHA COD', XAUT: 'nitrifying biomass',
-  XMeOH: 'metal hydroxide (iron)', XMeP: 'metal phosphate (iron)' };
+  SA: 'fermentation products (acetate) COD', SI: 'soluble inert COD', SALK: 'alkalinity (mol HCO3/m3)', XI: 'particulate inert COD', XS: 'slowly biodegradable COD', // i18n-ignore: model nomenclature (published state and process names)
+  XH: 'heterotrophic biomass', XPAO: 'phosphate-accumulating organisms', XPP: 'stored polyphosphate P', XPHA: 'stored PHA COD', XAUT: 'nitrifying biomass', // i18n-ignore: model nomenclature (published state and process names)
+  XMeOH: 'metal hydroxide (iron)', XMeP: 'metal phosphate (iron)' }; // i18n-ignore: model nomenclature (published state and process names)
 export const PROCESSES = ['aerobic hydrolysis', 'anoxic hydrolysis', 'anaerobic hydrolysis', 'growth of XH on SF', 'growth of XH on SA', 'denitrification with SF',
-  'denitrification with SA', 'fermentation', 'lysis of XH', 'storage of XPHA', 'aerobic storage of XPP', 'anoxic storage of XPP', 'aerobic growth of XPAO',
-  'anoxic growth of XPAO', 'lysis of XPAO', 'lysis of XPP', 'lysis of XPHA', 'aerobic growth of XAUT', 'lysis of XAUT', 'precipitation', 'redissolution'];
+  'denitrification with SA', 'fermentation', 'lysis of XH', 'storage of XPHA', 'aerobic storage of XPP', 'anoxic storage of XPP', 'aerobic growth of XPAO', // i18n-ignore: model nomenclature (published state and process names)
+  'anoxic growth of XPAO', 'lysis of XPAO', 'lysis of XPP', 'lysis of XPHA', 'aerobic growth of XAUT', 'lysis of XAUT', 'precipitation', 'redissolution']; // i18n-ignore: model nomenclature (published state and process names)
 /** QSDsan ASM2d defaults (class ASM2d.__new__), 20 C. Half-saturation constants for alkalinity in mol HCO3-/m3 (QSDsan's docstring units). */
 export const PAR = Object.freeze({
   iN_SI: 0.01, iN_SF: 0.03, iN_XI: 0.02, iN_XS: 0.04, iN_BM: 0.07, iP_SI: 0.0, iP_SF: 0.01, iP_XI: 0.01, iP_XS: 0.01, iP_BM: 0.02,
@@ -36,8 +43,8 @@ export const PAR = Object.freeze({
 });
 export const P_IN_MEP = 30.974 / (55.845 + 30.974 + 4 * 15.999);
 export const SOURCES = {
-  model: 'Henze et al., Activated Sludge Model No. 2d, Water Sci. Technol. 39(1) 165-182 (1999); IWA STR 9 (2000). Not read: matrix and values from QSDsan, which cites it.',
-  values: 'QSDsan (University of Illinois/NCSA licence) _asm2d.tsv, _asm2d.py class ASM2d defaults and rhos_asm2d, _components.tsv; read 2026-11-21. -3.45 g Fe(OH)3 per g P precipitated is the tsv value.',
+  model: 'Henze et al., Activated Sludge Model No. 2d, Water Sci. Technol. 39(1) 165-182 (1999); IWA STR 9 (2000). Not read: matrix and values from QSDsan, which cites it.', // i18n-ignore: literature citation
+  values: 'QSDsan (University of Illinois/NCSA licence) _asm2d.tsv, _asm2d.py class ASM2d defaults and rhos_asm2d, _components.tsv; read 2026-11-21. -3.45 g Fe(OH)3 per g P precipitated is the tsv value.', // i18n-ignore: literature citation
   continuity: 'The "?" entries solved from continuity of COD (O2 -1, N2 -24/14, NO3 -64/14 g COD/g N), N, P (FePO4 30.974/150.815 g P/g) and charge (SA -1/64 per g COD, NH4 +1/14 and NO3 -1/14 per g N, PO4 -1.5/30.974 per g P (50 % H2PO4-, 50 % HPO4 2-), XPP -1/30.974 per g P, HCO3 -1 per mol).',
 };
 export const REVIEW = { state: 'not confirmed against the primary paper', note: 'ASM2d values come from QSDsan, which cites Henze et al. (1999/2000), not from the report itself. A person with the IWA report should compare the matrix and the parameter table before design use.' };
@@ -128,7 +135,7 @@ export const ASM2D_MODEL = Object.freeze({
   cod: Object.fromEntries(CODK.map((k) => [k, 1])), n: sum('N'), n2: () => 0, p: sum('P'), oxygenSpecies: 'SO2', biomass: ['XH', 'XPAO', 'XAUT'], nitrifiers: 'XAUT', signed: ['SALK'],
   particulate: ['XI', 'XS', 'XH', 'XPAO', 'XPP', 'XPHA', 'XAUT', 'XMeOH', 'XMeP'], solids: ['XI', 'XS', 'XH', 'XPAO', 'XPHA', 'XAUT'],
   oxygen: 'SO2', alk: 'SALK', autotrophs: 'XAUT', seed: { XH: 1000, XAUT: 60, XPAO: 200, XPP: 20, XPHA: 10 }, sources: SOURCES, review: REVIEW,
-  note: 'ASM2d (Henze et al. 1999/2000) with QSDsan\'s matrix and defaults, not from the report; the sludge age counts the particulate COD states.',
+  note: msg('ccproc.asm2d.asm2d_henze_et_al_1999'),
 });
 export const check = (par) => continuity(ASM2D_MODEL, par);
 export const plant = (pl) => plantSteady(ASM2D_MODEL, { ...pl, par: { ...PAR, ...(pl.par || {}) } });

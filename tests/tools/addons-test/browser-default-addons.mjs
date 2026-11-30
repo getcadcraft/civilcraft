@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
-/** browser-default-addons.mjs — /account/default-addons end to end in Chromium: the test account leaves WaterCraft out of CivilCraft and Electrical out
+/** browser-default-addons.mjs — /account/default-addons end to end in Chromium: the test account leaves WaterWorks out of CivilCraft and Electrical out
  *  of CadCraft; /use and /lab must not list or load them; signed out they are still there. Choices are set back to "include all". Run as root. */
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
@@ -8,7 +8,7 @@ import { launch, BASE, REPO, counter } from '../pointcloud-engine/browser-common
 const C = counter(), L = await launch('dfa-browser');
 const php = (code) => execFileSync('sudo', ['-u', 'www-data', 'php', '-r', `require '${REPO}/public_html/core/bootstrap.php'; ${code}`], { encoding: 'utf8' });
 const email = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'session', 'dfa-browser'], { encoding: 'utf8' })).email;
-const set = (keepAll) => php(`$u = Auth::byEmail('${email}'); foreach (['civilcraft' => 'watercraft', 'cadcraft' => 'electrical'] as $a => $x) { $ids = array_column(DefaultAddons::forApp($a), 'id'); DefaultAddons::save($u, $a, ${keepAll} ? $ids : array_values(array_diff($ids, [$x]))); } echo 'ok';`);
+const set = (keepAll) => php(`$u = Auth::byEmail('${email}'); foreach (['civilcraft' => 'waterworks', 'cadcraft' => 'electrical'] as $a => $x) { $ids = array_column(DefaultAddons::forApp($a), 'id'); DefaultAddons::save($u, $a, ${keepAll} ? $ids : array_values(array_diff($ids, [$x]))); } echo 'ok';`);
 set('false');
 const look = async (url, signed, id) => {
   const ctx = await L.browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -26,16 +26,16 @@ const look = async (url, signed, id) => {
   r.errors = errs; await ctx.close(); return r;
 };
 try {
-  for (const [area, id] of [['/use/civilcraft', 'watercraft'], ['/lab/civilcraft', 'watercraft'], ['/use/cadcraft', 'electrical'], ['/lab/cadcraft', 'electrical']]) {
+  for (const [area, id] of [['/use/civilcraft', 'waterworks'], ['/lab/civilcraft', 'waterworks'], ['/use/cadcraft', 'electrical'], ['/lab/cadcraft', 'electrical']]) {
     const a = await look(area, true, id);
     C.ok(a.has === false, `${area} signed in: ${id} left out`, a);
     C.ok(a.errors.length === 0, `${area} signed in: no page errors`, a.errors);
   }
-  const s = await look('/use/civilcraft', false, 'watercraft');
-  C.ok(s.has === true, '/use/civilcraft signed out: WaterCraft still offered', s);
+  const s = await look('/use/civilcraft', false, 'waterworks');
+  C.ok(s.has === true, '/use/civilcraft signed out: WaterWorks still offered', s);
   set('true');
-  const back = await look('/use/civilcraft', true, 'watercraft');
-  C.ok(back.has === true, 'after "Include all": WaterCraft is offered again', back);
+  const back = await look('/use/civilcraft', true, 'waterworks');
+  C.ok(back.has === true, 'after "Include all": WaterWorks is offered again', back);
 } catch (e) { C.ok(false, 'run failed: ' + e.message); } finally { set('true'); L.down(); await L.browser.close(); }
 console.log(`\n${C.pass} passed, ${C.fail} failed`);
 process.exit(C.fail ? 1 : 0);

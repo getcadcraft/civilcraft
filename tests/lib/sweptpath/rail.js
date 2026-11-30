@@ -9,10 +9,11 @@
  *   runRail(vehicle (project units), path, { step }) → the shape run.js returns; the front bogie of the first car follows the path.
  */
 import { pointAt, cumulative } from './geom.js';
+import { msg } from './messages.js';
 
 export function runRail(v, path, opts = {}) {
   const P = path.map((p) => ({ x: p.x, y: p.y })), cum = cumulative(P), total = cum[cum.length - 1];
-  if (!(total > 0)) return { kind: 'rail', ok: false, frames: [], traces: [], steer: [], maxSteer: 0, maxArt: [], problems: [], length: 0, envelope: null, notes: ['The path is too short.'], error: 'The path is too short.' };
+  if (!(total > 0)) return { kind: 'rail', ok: false, frames: [], traces: [], steer: [], maxSteer: 0, maxArt: [], problems: [], length: 0, envelope: null, notes: [msg('sp.lib.run.too_short')], error: msg('sp.lib.run.too_short') };
   const pitch = v.bogies + v.gap;                  // distance along the track from one car's front bogie to the next car's front bogie
   const back = (v.cars - 1) * pitch + v.bogies;    // the rearmost bogie is this far behind the first one
   const step = opts.step > 0 ? opts.step : Math.max(0.05, Math.min(v.bogies, total) / 40);

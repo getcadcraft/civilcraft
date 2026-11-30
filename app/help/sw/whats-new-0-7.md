@@ -2,7 +2,7 @@
 title: Nini kipya katika 0.7 (cha awali)
 summary: CivilCraft 0.7 inaongeza Eneo la kazi la njia za umeme (njia za juu na nyaya za chini ya ardhi zenye maktaba zako mwenyewe, mkunjo na mvutano, ukaguzi wa umbali na nguvu, jedwali za kuvuta nyaya, idadi, karatasi na GIS), Eneo la kazi la mandhari (orodha ya mimea, mipango ya upandaji na ratiba, usawazishaji wa mandhari, sehemu ngumu, kuta na ngazi, kikokotoo cha umwagiliaji, karatasi za mandhari na vitu huru), wingi wa majengo wenye mipaka ya ukandaji unayoandika na saa za jua, mikunjo ya klothoidi, barabara kuu zilizojengwa kutoka sehemu kila upande, usafirishaji wa USD na zana zaidi kwa wasaidizi wa AI.
 keywords: nini kipya 0.7, toleo la awali, maelezo ya toleo, mabadiliko, badiliko, 0.7, toleo, vipengele vipya, mandhari, eneo la kazi la mandhari, orodha ya mimea, mimea, kupanda, ratiba ya mimea, kitanda, ua, usawazishaji, jukwaa, tuta, mfereji wa mteremko, alama ya mwinuko, uchambuzi wa mteremko, madimbwi, sehemu ngumu, kuweka sakafu, njia, ukuta, ukingo, ramp, ngazi, umwagiliaji, kinyunyizio, matone, karatasi za mandhari, kitu huru, wingi wa jengo, uundaji wa wingi, eneo la sakafu jumla, ukandaji, umbali wa kurudi nyuma, bahasha, ndege ya anga, uwiano wa eneo la sakafu, ufunikaji, saa za jua, kivuli, ifc, tengeneza kwenye bimcraft, mkunjo, klothoidi, mpito, mkusanyiko, ukingo wa barabara, mfereji, njia ya miguu, usd, wasaidizi, vipimo, kireno
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Haya ndiyo yaliyobadilika katika CivilCraft 0.7, ikilinganishwa na 0.6. Sehemu kubwa mpya ni Maeneo ya kazi ya njia za umeme na ya mandhari, pamoja na wingi wa majengo.

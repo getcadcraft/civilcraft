@@ -12,6 +12,8 @@
   "ww.engine": "Másik motor: {name} ({license}) {why}",
   "ww.engine.held": "még nem érhető el: a licencére a tulajdonos jóváhagyására vár, és nincs hozzá szkript mellékelve.",
   "ww.engine.ok": "a CadCraft Studio révén futtatható, ha ez a számítógépen telepítve van.",
+  "ww.settler": "Ülepítő: iszapréteg {h} m a(z) {H} m-ből (a {th} g/m3 vagy annál nagyobb szilárdanyag-tartalmú rétegek), elfolyó víz szilárdanyaga {x} g/m3, alulfolyás {u} g/m3.",
+  "ww.settler.key": "A rétegek alulról felfelé, a szilárdanyag logaritmikus skálán; a betáplálási réteg színes, az iszapréteg árnyékolt.",
   "calc.pick": "Számológép",
   "calc.input": "Bemenet (JSON)",
   "calc.lede": "Válasszon egy számológépet, szerkessze a mintabemenetet, és futtassa. Számítási segédeszköz, nem mérnöki jóváhagyás: a beírt állandók felülvizsgálatra vannak jelölve.",

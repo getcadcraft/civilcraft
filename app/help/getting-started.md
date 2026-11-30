@@ -64,7 +64,7 @@ Do not worry about exact values. Every number can be changed in the right panel,
 
 1. Type a name in **Name** at the top of the left panel.
 2. Press {{key:Mod+S}} (or click {{ui:Save}}).
-   The browser downloads a file named after the site, ending in `.civilcraft.json`. It holds the points, the surface settings, alignments, profiles, corridors, pads and pipes.
+   The browser downloads a file named after the site, ending in `.civilcraft`. It holds the points, the surface settings, alignments, profiles, corridors, pads and pipes.
 3. To continue later, click {{ui:Open}} (or press {{key:Mod+O}}) and choose that file, or drop it on the plan.
 
 :::warning

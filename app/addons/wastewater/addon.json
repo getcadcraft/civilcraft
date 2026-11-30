@@ -1,7 +1,7 @@
 {
   "id": "wastewater",
   "name": "Water and wastewater treatment",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "apps": [
     "civilcraft"
   ],

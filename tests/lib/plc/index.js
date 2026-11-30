@@ -11,4 +11,9 @@ export { Conveyor, Cylinder, Tank } from './plant.js';
 export { callbackPlant, desPlant, scenePlant, addressMap } from './bind.js';
 export { crossCheckIO, normAddress } from './io.js';
 export { STD_FB, STD_FN } from './std.js';
+// 0.12 EC.18 (additive): function block diagram, a multi-task controller with watch and force, motion blocks, PLCopen XML with FBD bodies
+export { fbdToST, fbdFromText, fbdToText, fbdLayout, fbdInstances, FBD_OPERATORS } from './fbd.js';
+export { Controller } from './controller.js';
+export { Axis, MotionWorld, motionNatives, planMove, planVelocity, planStop, AXIS_STATES, MOTION_ERRORS } from './motion.js';
+export { readPlcopenAll, writePlcopenAll } from './plcopen-fbd.js';
 export const ENGINE_VERSION = 1;

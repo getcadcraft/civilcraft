@@ -16,6 +16,27 @@
 import { solveLinear } from '../numeric.js';
 import { problem as baseProblem } from '../report.js';
 import * as W from './water.js';
+import { makeMsg } from '../words.js';
+/* i18n-ignore-start: the English source of the keys below */
+export const MESSAGES = {
+  'ccproc.asm.a_plant_needs_at_least': 'A plant needs at least one tank.',
+  'ccproc.asm.tank_needs_a_volume_above': 'Tank {id} needs a volume above 0 m3.',
+  'ccproc.asm.aerated_tank_needs_kla_1': 'Aerated tank {id} needs KLa (1/d) or a fixed oxygen level.',
+  'ccproc.asm.kla_1_d_in_tank': 'KLa {kla} 1/d in tank {id} is far above what diffused aeration gives; check the units (1/d).',
+  'ccproc.asm.the_influent_flow_qin_must': 'The influent flow Qin must be above 0 m3/d.',
+  'ccproc.asm.return_sludge_qr_waste_sludge': 'Return sludge Qr, waste sludge Qw and internal recycle Qint cannot be negative.',
+  'ccproc.asm.the_waste_sludge_flow_qw': 'The waste sludge flow Qw must be less than Qin (the effluent is Qin - Qw).',
+  'ccproc.asm.has_no_solids_conversion_here': '{name} has no solids conversion here, so the layered settler cannot be used with it: give a clarifier capture instead.',
+  'ccproc.asm.give_the_clarifier_capture_of': 'Give the clarifier capture of particulates as a fraction from 0 to 1 (or a settler); no default is assumed.',
+  'ccproc.asm.a_capture_of_loses_of': 'A capture of {capture} loses {v} % of the solids over the weir every pass: the sludge age will be short.',
+  'ccproc.asm.influent_component_is_not_a': 'Influent component {k} is not a {name} component and is ignored (components: {comp}).',
+  'ccproc.asm.influent_is_not_a_number': 'Influent {k} is not a number.',
+  'ccproc.asm.influent_is_negative': 'Influent {k} is negative ({k2}).',
+  'ccproc.asm.alkalinity_falls_below_0_5': 'Alkalinity falls below 0.5 mol/m3 in a tank: nitrification is limited by it. The dosing calculator gives the lime or caustic to restore it.',
+  'ccproc.asm.phosphorus_balance_does_not_close': 'Phosphorus balance does not close ({v} %).',
+};
+/* i18n-ignore-end */
+const msg = makeMsg(MESSAGES);
 
 const SRC = { kind: 'engine', name: 'process.env' };
 export const problem = (code, severity, text, about = [], extra = {}) => { const p = baseProblem('asm.' + code, severity, text, about, extra); p.source = SRC; return p; };
@@ -63,25 +84,25 @@ export function derivs(model, c, par = model.PAR) {
 /** Problems for a plant before it runs: flows, capture, volumes, aeration, influent. */
 export function checkPlant(model, plant) {
   const ps = [], about = [{ kind: 'plant', id: 'plant' }], T = plant?.tanks || [];
-  if (!T.length) ps.push(problem('tanks', 'error', 'A plant needs at least one tank.', about));
+  if (!T.length) ps.push(problem('tanks', 'error', msg('ccproc.asm.a_plant_needs_at_least'), about));
   for (const t of T) {
-    if (!(t.V > 0)) ps.push(problem('volume', 'error', `Tank ${t.id} needs a volume above 0 m3.`, [{ kind: 'tank', id: String(t.id) }]));
-    if (t.aerated && !(t.KLa >= 0) && t.SOfixed == null) ps.push(problem('kla', 'error', `Aerated tank ${t.id} needs KLa (1/d) or a fixed oxygen level.`, [{ kind: 'tank', id: String(t.id) }]));
-    if (t.KLa > 2000) ps.push(problem('kla.high', 'warning', `KLa ${t.KLa} 1/d in tank ${t.id} is far above what diffused aeration gives; check the units (1/d).`, [{ kind: 'tank', id: String(t.id) }]));
+    if (!(t.V > 0)) ps.push(problem('volume', 'error', msg('ccproc.asm.tank_needs_a_volume_above', { id: t.id }), [{ kind: 'tank', id: String(t.id) }]));
+    if (t.aerated && !(t.KLa >= 0) && t.SOfixed == null) ps.push(problem('kla', 'error', msg('ccproc.asm.aerated_tank_needs_kla_1', { id: t.id }), [{ kind: 'tank', id: String(t.id) }]));
+    if (t.KLa > 2000) ps.push(problem('kla.high', 'warning', msg('ccproc.asm.kla_1_d_in_tank', { kla: t.KLa, id: t.id }), [{ kind: 'tank', id: String(t.id) }]));
   }
   const { Qin, Qint = 0, Qr, Qw } = plant || {};
-  if (!(Qin > 0)) ps.push(problem('qin', 'error', 'The influent flow Qin must be above 0 m3/d.', about));
-  if (!(Qr >= 0 && Qw >= 0 && Qint >= 0)) ps.push(problem('flows', 'error', 'Return sludge Qr, waste sludge Qw and internal recycle Qint cannot be negative.', about));
-  if (Qin > 0 && !(Qw < Qin)) ps.push(problem('qw', 'error', 'The waste sludge flow Qw must be less than Qin (the effluent is Qin - Qw).', about));
+  if (!(Qin > 0)) ps.push(problem('qin', 'error', msg('ccproc.asm.the_influent_flow_qin_must'), about));
+  if (!(Qr >= 0 && Qw >= 0 && Qint >= 0)) ps.push(problem('flows', 'error', msg('ccproc.asm.return_sludge_qr_waste_sludge'), about));
+  if (Qin > 0 && !(Qw < Qin)) ps.push(problem('qw', 'error', msg('ccproc.asm.the_waste_sludge_flow_qw'), about));
   const settler = plant?.settler != null && plant.settler !== false;
-  if (settler && typeof model.tss !== 'function') ps.push(problem('settler.tss', 'error', `${model.name} has no solids conversion here, so the layered settler cannot be used with it: give a clarifier capture instead.`, about));
-  if (!settler && !(plant?.capture >= 0 && plant.capture <= 1)) ps.push(problem('capture', 'error', 'Give the clarifier capture of particulates as a fraction from 0 to 1 (or a settler); no default is assumed.', about));
-  else if (!settler && plant.capture < 0.9) ps.push(problem('capture.low', 'warning', `A capture of ${plant.capture} loses ${((1 - plant.capture) * 100).toFixed(0)} % of the solids over the weir every pass: the sludge age will be short.`, about));
+  if (settler && typeof model.tss !== 'function') ps.push(problem('settler.tss', 'error', msg('ccproc.asm.has_no_solids_conversion_here', { name: model.name }), about));
+  if (!settler && !(plant?.capture >= 0 && plant.capture <= 1)) ps.push(problem('capture', 'error', msg('ccproc.asm.give_the_clarifier_capture_of'), about));
+  else if (!settler && plant.capture < 0.9) ps.push(problem('capture.low', 'warning', msg('ccproc.asm.a_capture_of_loses_of', { capture: plant.capture, v: ((1 - plant.capture) * 100).toFixed(0) }), about));
   const inf = plant?.influent || {};
   for (const k of Object.keys(inf)) {
-    if (!model.COMP.includes(k)) ps.push(problem('influent.unknown', 'warning', `Influent component ${k} is not a ${model.name} component and is ignored (components: ${model.COMP.join(', ')}).`, about));
-    else if (!(Number.isFinite(inf[k]))) ps.push(problem('influent.nan', 'error', `Influent ${k} is not a number.`, about));
-    else if (inf[k] < 0 && k !== model.alk) ps.push(problem('influent.negative', 'error', `Influent ${k} is negative (${inf[k]}).`, about));
+    if (!model.COMP.includes(k)) ps.push(problem('influent.unknown', 'warning', msg('ccproc.asm.influent_component_is_not_a', { k, name: model.name, comp: model.COMP.join(', ') }), about));
+    else if (!(Number.isFinite(inf[k]))) ps.push(problem('influent.nan', 'error', msg('ccproc.asm.influent_is_not_a_number', { k }), about));
+    else if (inf[k] < 0 && k !== model.alk) ps.push(problem('influent.negative', 'error', msg('ccproc.asm.influent_is_negative', { k, k2: inf[k] }), about));
   }
   return ps;
 }
@@ -96,8 +117,8 @@ export function plantSteady(model, plant) {
   if (pre.some((p) => p.severity === 'error')) { const e = new Error(pre.filter((p) => p.severity === 'error').map((p) => p.text).join(' ')); e.problems = pre; throw e; }
   const r = W.plantSteady(model, plant);
   r.problems = pre.concat(r.problems || []);
-  if (model.alk && r.tanks.some((t) => t.c[model.alk] < 0.5)) r.problems.push(problem('alkalinity', 'warning', 'Alkalinity falls below 0.5 mol/m3 in a tank: nitrification is limited by it. The dosing calculator gives the lime or caustic to restore it.', [{ kind: 'plant', id: 'plant' }]));
-  if (model.conserved.includes('P') && r.balances.p && r.converged && Math.abs(r.balances.p.rel) > 1e-3) r.problems.push(problem('balance.p', 'error', `Phosphorus balance does not close (${(r.balances.p.rel * 100).toFixed(3)} %).`, [{ kind: 'plant', id: 'plant' }]));
+  if (model.alk && r.tanks.some((t) => t.c[model.alk] < 0.5)) r.problems.push(problem('alkalinity', 'warning', msg('ccproc.asm.alkalinity_falls_below_0_5'), [{ kind: 'plant', id: 'plant' }]));
+  if (model.conserved.includes('P') && r.balances.p && r.converged && Math.abs(r.balances.p.rel) > 1e-3) r.problems.push(problem('balance.p', 'error', msg('ccproc.asm.phosphorus_balance_does_not_close', { v: (r.balances.p.rel * 100).toFixed(3) }), [{ kind: 'plant', id: 'plant' }]));
   r.matrix = continuity(model, { ...model.PAR, ...(plant.par || {}) });
   r.notes = [model.note, ...(r.notes || [])].filter(Boolean);
   return r;

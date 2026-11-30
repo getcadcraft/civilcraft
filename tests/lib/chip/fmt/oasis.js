@@ -40,7 +40,7 @@ class Src {
     }
   }
   byte() { if (this.p >= this.b.length) throw new Error('cut short'); return this.b[this.p++]; }   // an info-byte is ONE byte (SEMI P39), not an unsigned integer
-  str() { const n = this.u(); if (this.p + n > this.b.length) throw new Error('cut short'); let s = ''; for (let i = 0; i < n; i++) s += String.fromCharCode(this.b[this.p + i]); this.p += n; return s; }
+  str() { const n = this.u(); if (this.p + n > this.b.length) throw new Error('cut short'); let s = ''; for (let i = 0; i < n; i++) s += String.fromCharCode(this.b[this.p + i]); this.p += n; return s; }   // i18n-ignore: low-level detail filling the reader problem text, which fmt readers give in English (problem.js)
   bytes(n) { const v = this.b.subarray(this.p, this.p + n); this.p += n; return v; }
   g() { // g-delta → [dx, dy]
     const u = this.u();

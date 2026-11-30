@@ -2,7 +2,7 @@
 title: Nytt i 0.7 (tidigare)
 summary: CivilCraft 0.7 lägger till en arbetsyta för kraftledningar (luftledningar och markkablar med egna bibliotek, hängning och spänning, kontroll av frigång och hållfasthet, utläggningstabeller, mängder, blad och GIS), en arbetsyta för landskap (växtlista, planteringsplaner och förteckningar, planering av landskap, beläggning, murar och trappsteg, en beräkningshjälp för bevattning, landskapsblad och frihandsobjekt), byggnadsvolymer med planbestämmelser du skriver in och soltimmar, klotoidövergångar, korridorer byggda av delar på varje sida, USD-export och fler verktyg för AI-assistenter.
 keywords: nytt 0.7, tidigare version, versionsnoter, ändringslogg, ändringar, 0.7, version, nya funktioner, landskap, arbetsytan landskap, växtlista, växter, plantering, växtförteckning, bädd, häck, planering, plattform, vall, gräsdike, höjdkota, slänttanalys, vattenansamling, hårdgjorda ytor, beläggning, gångväg, mur, kantsten, ramp, trappsteg, bevattning, sprinkler, droppbevattning, landskapsblad, frihandsobjekt, byggnadsvolym, volymstudie, bruttoarea, planbestämmelser, avstånd, byggbar yta, himmelsplan, exploateringstal, bebyggelsegrad, soltimmar, skugga, ifc, utveckla i bimcraft, klotoid, övergång, sammansättning, trottoar, usd, assistenter, enheter, portugisiska
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Det här är vad som ändrats i CivilCraft 0.7, jämfört med 0.6. De största nya delarna är arbetsytorna för Kraftledningar och Landskap samt byggnadsvolymer.

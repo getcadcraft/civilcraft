@@ -12,6 +12,8 @@
   "ww.engine": "Anden motor: {name} ({license}) {why}",
   "ww.engine.held": "tilbydes endnu ikke: licensen afventer ejeren, og der leveres intet script til den.",
   "ww.engine.ok": "kan køre via CadCraft Studio, når den er installeret på denne computer.",
+  "ww.settler": "Bundfældningstank: slamlag {h} m af {H} m (lag ved eller over {th} g/m3), udløbsfaste stoffer {x} g/m3, underløb {u} g/m3.",
+  "ww.settler.key": "Lag fra bunden og op, faststoffer på logaritmisk skala; tilløbslaget er i farve, slamlaget er skraveret.",
   "calc.pick": "Beregner",
   "calc.input": "Input (JSON)",
   "calc.lede": "Vælg en beregner, rediger eksempelinputtet, og kør den. Et beregningshjælpemiddel, ikke en teknisk godkendelse: indtastede konstanter markeres til gennemsyn.",

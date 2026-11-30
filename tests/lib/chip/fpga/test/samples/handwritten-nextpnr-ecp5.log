@@ -1,0 +1,7 @@
+SAMPLE WRITTEN BY HAND, NOT A RECORDING (see README.txt)
+Info: Device utilisation:
+Info: 	          TRELLIS_IO:     2/  197     1%
+Info: 	          TRELLIS_FF:     5/24288     0%
+Info: 	        TRELLIS_COMB:    11/24288     0%
+Info: Max frequency for clock '$glbnet$clk$TRELLIS_IO_IN': 96.31 MHz (FAIL at 125.00 MHz)
+ERROR: Unable to find a placement location for cell 'led$tr_io'

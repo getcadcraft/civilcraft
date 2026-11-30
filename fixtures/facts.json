@@ -678,8 +678,8 @@
   "dxf": {
    "file": "fixtures/electrical/electrical-sample.dxf",
    "version": "AC1015",
-   "bytes": 252024,
-   "sha256": "0b174ede0b1e75459dcbe49eaee7399e49c83b1328dbb60e2546018f0595c242"
+   "bytes": 252696,
+   "sha256": "b80dadde2e1a2edab01b5a090464a6ffff6fa03729470fdd1b7357918c58abc0"
   },
   "generator": "node public_html/assets/apps/cadcraft/dev/addons/electrical/test/make-sample.mjs --out fixtures/electrical",
   "checkedBy": "public_html/assets/apps/cadcraft/dev/addons/electrical/test/test.mjs (E.11 the sample project)"

@@ -33,7 +33,7 @@ export const BY_GROUP = {
   library: 'cloud',
 };
 /** Single commands that sit in another menu than their group's (the registry's own ids). */
-export const BY_ID = { 'app.help': 'help', 'app.palette': 'help', 'app.settings': 'file' };
+export const BY_ID = { 'app.help': 'help', 'app.about': 'help', 'app.palette': 'help', 'app.settings': 'file' };
 const TEXT_ID = /^(text|mtext|text3d|note|font|spell)/;
 
 /**
@@ -52,7 +52,7 @@ export const SKETCH_BY_GROUP = {
   panels: 'window', panel: 'window', workspace: 'window', ws: 'window',
   library: 'extensions',
 };
-export const SKETCH_BY_ID = { 'app.help': 'help', 'app.palette': 'help', 'app.settings': 'window' };
+export const SKETCH_BY_ID = { 'app.help': 'help', 'app.about': 'help', 'app.palette': 'help', 'app.settings': 'window' };
 
 /**
  * The Rhino menu set (0.9 RH.1, 2026-11-09, a first-time visitor's ask): File Edit View Curve Surface Solid Mesh Dimension Transform Tools
@@ -75,7 +75,7 @@ export const RHINO_BY_GROUP = {
   library: 'tools',
 };
 export const RHINO_BY_ID = {
-  'app.help': 'help', 'app.palette': 'help', 'app.settings': 'tools', 'export.render': 'render',
+  'app.help': 'help', 'app.about': 'help', 'app.palette': 'help', 'app.settings': 'tools', 'export.render': 'render',
   'organize.union': 'solid', 'organize.subtract': 'solid', 'organize.intersect': 'solid', 'modify.push': 'solid', 'modify.follow': 'solid',
   'modify.tape': 'analyze', 'modify.protractor': 'analyze', 'modify.dim': 'dimension', 'draw.text3d': 'dimension',
   'modify.select': 'tools', 'modify.erase': 'edit', 'modify.paint': 'tools', 'camera.section': 'analyze', 'camera.sec-planes': 'analyze', 'camera.sec-cuts': 'analyze',
@@ -99,7 +99,7 @@ const DRAFTING_EXTRA = {
   dimension: ['takeoff', 'measure'], modify: ['align', 'revise', 'edit3d', 'uv', 'sculpt'], window: ['panels', 'panel', 'workspace', 'ws'],
 };
 const DRAFTING_BY_GROUP = (() => { const m = {}; for (const d of DRAFTING_MENUS) { for (const g of d.groups) m[g.toLowerCase()] = d.id; for (const g of DRAFTING_EXTRA[d.id] || []) if (!m[g]) m[g] = d.id; } return m; })();
-const DRAFTING_BY_ID = { 'app.help': 'help', 'app.palette': 'window', 'app.settings': 'tools', 'edit.undo': 'edit', 'edit.redo': 'edit' };
+const DRAFTING_BY_ID = { 'app.help': 'help', 'app.about': 'help', 'app.palette': 'window', 'app.settings': 'tools', 'edit.undo': 'edit', 'edit.redo': 'edit' };
 export const menuOrder = (set) => (set === 'sketch' ? SKETCH_ORDER : set === 'rhino' ? RHINO_ORDER : set === 'drafting' ? DRAFTING_ORDER : MENU_ORDER);
 
 export function menuOf(cmd, set = 'vector') {
@@ -156,7 +156,7 @@ export function menubar(E) {
   const has = (k) => (window.ccShellT?.has ? window.ccShellT.has(k) : false);
   const word = (k, fallback) => (has(k) ? T(k) : fallback);
   const text = (k) => (has(k) ? window.ccShellT(k) : String(k || ''));
-  const target = (c) => (c && c.sel ? E.A.root.querySelector(c.sel) || document.querySelector(c.sel) : null);
+  const target = (c) => (c && c.id === 'app.about' ? document.querySelector('[data-about]') : c && c.sel ? E.A.root.querySelector(c.sel) || document.querySelector(c.sel) : null);   // ABT.1: the About dialog is the shell's; its button lives only in menus, so the command is filed whenever the dialog exists
   let open = null;   // {btn, panel}
 
   function groups(set) {
@@ -176,6 +176,7 @@ export function menubar(E) {
   const item = (cmd) => {
     const label = text(cmd.label), ic = el('i', { className: 'bi ' + (cmd.icon || 'bi-dot') + ' ws-icon-bi', 'aria-hidden': 'true' });
     const b = el('button', { type: 'button', className: 'vw-item', role: 'menuitem', 'data-vw-cmd': cmd.id, 'aria-label': label }, ic, el('span', {}, label));
+    if (cmd.id === 'app.about') b.setAttribute('data-about-open', '');   // ABT.1: the shell's own click handler opens the dialog (see the bar click below)
     setIcon(b, cmd.id, label, true);
     const k = I()?.keysOf?.(cmd.id)?.[0]; if (k) b.append(el('kbd', {}, showSeq(k)));
     return b;
@@ -199,7 +200,7 @@ export function menubar(E) {
     const own = (id) => m.groups.some((g) => g.ids.some((c) => c.id === id));
     if (m.id === 'file' && !own('app.settings')) panel.append(el('hr', { role: 'separator' }), shellItem('[data-settings-open]', word('shell.ws.settings', 'Settings')));
     if (m.id === 'help' && !own('app.help')) panel.append(shellItem('[data-help-open]', word('shell.ws.help', 'Help')));
-    if (m.id === 'help') panel.append(el('hr', { role: 'separator' }), document.querySelector('[data-newhere]') ? el('button', { type: 'button', className: 'vw-item', role: 'menuitem', 'data-newhere-open': '' }, el('span', {}, T('shell.newhere.title'))) : null, el('button', { type: 'button', className: 'vw-item', role: 'menuitem', 'data-about-open': '' }, el('span', {}, T('shell.about.title', { app: document.querySelector('[data-about]')?.dataset.name || '' }))));   // About <app>: every Help menu (owner 2026-11-05)
+    if (m.id === 'help') panel.append(el('hr', { role: 'separator' }), document.querySelector('[data-newhere]') ? el('button', { type: 'button', className: 'vw-item', role: 'menuitem', 'data-newhere-open': '' }, el('span', {}, T('shell.newhere.title'))) : null, own('app.about') ? null : el('button', { type: 'button', className: 'vw-item', role: 'menuitem', 'data-about-open': '' }, el('span', {}, T('shell.about.title', { app: document.querySelector('[data-about]')?.dataset.name || '' }))));   // ABT.1: an app that carries its own app.about command shows that one, not a second   // About <app>: every Help menu (owner 2026-11-05)
     if (m.id === 'window') for (const n of Object.keys(A.palettes || {})) if (n !== 'panel') panel.append(el('button', { type: 'button', className: 'vw-item', role: 'menuitem', 'data-vw-palette': n }, el('span', {}, typeof A.palettes[n].label === 'function' ? A.palettes[n].label('right-panel') : A.palettes[n].label || n)));
     return panel;
   }
@@ -221,7 +222,7 @@ export function menubar(E) {
     const c = I(); if (!c) return;
     for (const b of panel.querySelectorAll('[data-vw-cmd]')) {
       const id = b.dataset.vwCmd, cmd = c.commands.find((x) => x.id === id);
-      let why = c.why ? c.why(id) : '';
+      let why = c.why && id !== 'app.about' ? c.why(id) : '';   // ABT.1: About is always available (the dialog is the shell's)
       const d = E.declared ? E.declared(id, 'menubar') : null;   // one state language (UI.25): the layout's declaration for this item
       if (d && !d.enabled && !why) why = T('shell.state.off');
       b.hidden = !!d && !d.visible;
@@ -264,7 +265,7 @@ export function menubar(E) {
       if (b.dataset.vwOpen) { if (open?.btn === b) close(); else { build(part, true); show(menus.querySelector('[data-vw-open="' + b.dataset.vwOpen + '"]') || b); } return; }
       if (b.dataset.vwSub !== undefined) { const f = b.parentNode.querySelector('.vw-flyout'), on = f.hidden; for (const x of b.closest('.vw-panel').querySelectorAll('.vw-flyout')) x.hidden = true; f.hidden = !on; b.setAttribute('aria-expanded', String(on)); return; }
       if (b.dataset.vwPalette) { window.dispatchEvent(new CustomEvent('cc-vector-palette', { detail: b.dataset.vwPalette })); close(); return; }
-      if (b.dataset.vwCmd) { close(); run(b); return; }
+      if (b.dataset.vwCmd) { close(); if (b.hasAttribute('data-about-open')) return; run(b); return; }   // ABT.1: About opens through app-about.js's click handler
       close();   // the engine's own click handler opens the shell's dialogs ([data-ws-shell])
     });
     bar.addEventListener('pointerover', (e) => { const b = e.target.closest?.('[data-vw-open]'); if (b && open && open.btn !== b) show(b); });
@@ -308,7 +309,7 @@ export function toolpalette(E) {
   const built = (id) => A.tool(id, 'toolbox').built !== false;
 
   function layout(o = {}) {
-    const sets = (E.toolboxData ? E.toolboxData('toolpalette') : A.toolbox()).map((g) => ({ ...g, tools: g.tools.filter(built) })).filter((g) => g.tools.length);
+    const sets = (E.toolboxData ? E.toolboxData('toolpalette') : A.toolbox()).filter((g) => !g.away).map((g) => ({ ...g, tools: g.tools.filter(built) })).filter((g) => g.tools.length);
     const all = sets.flatMap((g) => g.tools), seen = new Set(), basic = [];
     for (const key of (o.basic === 'sketch' ? BASIC_SKETCH : o.basic === 'rhino' ? BASIC_RHINO : BASIC)) { const id = all.find((t) => !seen.has(t) && iconKey(t, label(t)) === key); if (id) { seen.add(id); basic.push(id); } }
     // an app whose tools are not drawing primitives (steel connections, take-off) would leave Basic nearly empty: top it up from its own sets, in order
@@ -351,7 +352,7 @@ export function toolpalette(E) {
     const sig = JSON.stringify([sets.map((g) => [g.id, g.label, g.tools]), basic, part.sel, on, iconStyle()]);
     if (sig === part.sig) return;
     part.sig = sig;
-    if (!sets.some((g) => g.id === part.sel)) part.sel = sets[0]?.id || null;
+    if (!sets.some((g) => g.id === part.sel)) part.sel = (sets.find((g) => g.start) || sets[0])?.id || null;   // `start`: the set that opens first, when an adapter names one
     part.grid.replaceChildren(...basic.map((id) => cell(id, on, false)));
     part.basicBox.hidden = !basic.length;
     const cur = sets.find((g) => g.id === part.sel);

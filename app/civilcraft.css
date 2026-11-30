@@ -109,6 +109,16 @@ body.app-shell .sp-tab { bottom: 2.6rem; }
 .cv-table .cv-x { padding: .05rem .2rem; }
 .cv-table tr.is-sel td { background: color-mix(in srgb, var(--action) 12%, transparent); }
 .cv-table-wrap { overflow-x: auto; }
+/* pass 163: the Vertices table fits the Properties panel at its default width and at 300 px: fixed columns, small inputs, the row buttons stacked */
+.cv-vtable { table-layout: fixed; }
+.cv-vtable col.cv-vc-pick { width: 1.75rem; } .cv-vtable col.cv-vc-n { width: 1.55rem; } .cv-vtable col.cv-vc-sta { width: 17%; } .cv-vtable col.cv-vc-z { width: 24%; } .cv-vtable col.cv-vc-g { width: 16%; } .cv-vtable col.cv-vc-r { width: 15%; } .cv-vtable col.cv-vc-btn { width: 1.5rem; }
+.cv-vtable { font-size: .75rem; } .cv-vtable input { font-size: .74rem; }
+.cv-vtable th, .cv-vtable td { padding-right: .2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-vtable td:first-child, .cv-vtable td:last-child:has(.cv-x) { width: auto; }
+.cv-vtable input { width: 100% !important; min-width: 0; box-sizing: border-box; padding: .1rem .15rem; }
+.cv-vtable td .cv-row { display: block; }
+.cv-vtable .cv-rowbtns .cv-x { display: block; padding: .02rem .1rem; line-height: 1.1; }
+.cv-vtable .cv-pickcell .btn-line, .cv-vtable .cv-pickcell button { padding: .1rem .25rem; }
 .cv-swatch { display: inline-block; width: .9rem; height: .9rem; border: var(--pen-1) solid var(--line); border-radius: var(--radius); vertical-align: -2px; margin-right: .35rem; }
 .cv-legend { margin-top: .6rem; font-size: .8125rem; display: grid; gap: .1rem; font-variant-numeric: tabular-nums; }
 .cv-vol { display: grid; grid-template-columns: auto 1fr; gap: .2rem .75rem; font-size: .9375rem; margin: .35rem 0 0; }
@@ -128,6 +138,18 @@ body.app-shell .sp-tab { bottom: 2.6rem; }
 .cv-stage { grid-area: stage; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sheet); }
 .cv-plan { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
 .cv-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* 0.12 FX.306 Multi-view: the split plan (viewports-civilcraft.js); the 3D view (z-index 4) covers the panes */
+.cv-mv-pane { position: absolute; cursor: pointer; overflow: hidden; background: var(--sheet); }
+.cv-mv-pane canvas { display: block; width: 100%; height: 100%; }
+.cv-mv-pane:focus-visible { outline: var(--pen-2) solid var(--action); outline-offset: -2px; }
+.cv-mv-frame { position: absolute; pointer-events: none; box-shadow: inset 0 0 0 2px var(--action); z-index: 3; }
+.cv-mv-label { position: absolute; z-index: 3; pointer-events: none; font-size: .75rem; font-weight: 600; color: var(--ink-2); background: color-mix(in srgb, var(--sheet) 80%, transparent); padding: 0 .35rem; border-radius: 3px; }
+.cv-mv-label.is-active { color: var(--action); }
+/* 0.12 FX.306: while the plan is split, the view cube and the axis icon keep to the active pane's corners (viewports-civilcraft.js sets --mv-*) */
+.cv-mv > :is(.cc-vc, .cc-axes).at-top-right { top: calc(var(--mv-t, 0px) + .5rem); right: calc(var(--mv-r, 0px) + .5rem); }
+.cv-mv > :is(.cc-vc, .cc-axes).at-top-left { top: calc(var(--mv-t, 0px) + .5rem); left: calc(var(--mv-l, 0px) + .5rem); }
+.cv-mv > :is(.cc-vc, .cc-axes).at-bottom-right { bottom: calc(var(--mv-b, 0px) + .5rem); right: calc(var(--mv-r, 0px) + .5rem); }
+.cv-mv > :is(.cc-vc, .cc-axes).at-bottom-left { bottom: calc(var(--mv-b, 0px) + .5rem); left: calc(var(--mv-l, 0px) + .5rem); }
 .cv-over { cursor: crosshair; touch-action: none; }
 .cv-over:focus-visible { outline: var(--pen-3) solid var(--action); outline-offset: -3px; }
 .cv-over.is-panning { cursor: grabbing; }
@@ -549,3 +571,86 @@ summary.cv-tool { position: relative; }
   .shell-settings-secs .shell-sec-nav button { padding-top: .22rem; padding-bottom: .22rem; font-size: .8125rem; line-height: 1.25; }
   .shell-settings-secs .shell-sec-eyebrow { margin-top: .3rem; padding-top: .35rem; }
 }
+
+/* 0.12 SU.2168: the Feature line tool's curve bar (tangent curves by PI; features-edit-ui.js) */
+.cv-curvebar { position: absolute; z-index: 6; left: .75rem; top: .75rem; display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; max-width: calc(100% - 1.5rem);
+  padding: .3rem .4rem; background: var(--sheet-2); border: var(--pen-1) solid var(--line); border-radius: var(--radius); font-size: .8125rem; }
+.cv-curvebar[hidden] { display: none; }
+.cv-curvebar .cv-tool { border-color: var(--line); }
+.cv-curvebar .cv-tool[aria-pressed="true"] { background: var(--action, #1f5fbf); color: var(--paper, #fff); border-color: transparent; }
+.cv-curvebar-r { display: inline-flex; align-items: center; gap: .35rem; margin: 0; }
+.cv-curvebar-r .cv-input { width: 5.5rem; }
+.cv-curvebar :disabled { opacity: .5; }
+.is-touch .cv-curvebar { top: 4.75rem; }
+
+/* 0.12 SU.2115: the Terrains explorer (terrains-ui.js): not modal, beside the plan */
+.cv-tnx { position: fixed; z-index: 40; inset: 9rem 1rem auto auto; margin: 0; width: min(30rem, calc(100vw - 2rem)); max-height: calc(100vh - 10.5rem); overflow: auto; }
+.cv-tnx .cv-dlg-body { display: grid; gap: .6rem; }
+.cv-tnx .cv-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.cv-tn-tree { display: grid; gap: .35rem; }
+.cv-tn { border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
+.cv-tn.is-current { border-color: var(--action, #1f5fbf); }
+.cv-tn-sum { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; padding: .4rem .5rem; cursor: pointer; }
+.cv-tn-name { font-weight: 600; }
+.cv-tn-sum .cv-input { flex: 1 1 8rem; min-width: 6rem; }
+.cv-tn-stats { flex: 1 1 9rem; min-width: 0; font-size: .8125rem; color: var(--ink-2); text-align: right; overflow-wrap: anywhere; }
+.cv-tn-sum { position: relative; }
+.cv-tn-sum .cv-x { flex: none; margin-left: auto; position: relative; z-index: 1; }
+.cv-tn-name { margin-right: .3rem; min-width: 0; overflow-wrap: anywhere; }
+.cv-tn-stats.is-error { color: var(--danger, #b3261e); }
+.cv-tn-tag { font-size: .75rem; padding: .05rem .4rem; border-radius: 1rem; background: var(--action, #1f5fbf); color: var(--paper, #fff); }
+.cv-tn-body { display: grid; gap: .45rem; padding: .15rem .6rem .6rem 1.9rem; }
+.cv-tn-glabel { font-size: .8125rem; font-weight: 600; color: var(--ink-2); }
+.cv-tn-group .cv-note { margin: .1rem 0 0; }
+.cv-tn-ul { list-style: none; margin: .15rem 0 0; padding: 0; display: grid; gap: .1rem; }
+.cv-tn-li { display: flex; align-items: center; gap: .3rem; }
+.cv-tn-li .cv-grow { flex: 1 1 auto; }
+.cv-tn-member { flex: 1 1 auto; display: inline-flex; align-items: center; gap: .4rem; min-height: 1.75rem; padding: .1rem .35rem; text-align: left; color: inherit; background: none; border: var(--pen-1) solid transparent; border-radius: var(--radius); }
+.cv-tn-member:hover, .cv-tn-member:focus-visible { border-color: var(--line); background: var(--sheet); }
+.cv-tn-popup { position: absolute; z-index: 5; min-width: 15rem; max-width: 22rem; display: grid; padding: .25rem; background: var(--sheet-2); border: var(--pen-2) solid var(--ink); border-radius: var(--radius); box-shadow: 0 .4rem 1.2rem rgb(0 0 0 / .25); }
+.cv-tn-item { display: flex; align-items: center; gap: .5rem; min-height: 1.9rem; padding: .2rem .5rem; text-align: left; color: inherit; background: none; border: 0; border-radius: calc(var(--radius) - 1px); font-size: .875rem; }
+.cv-tn-item:hover:not(:disabled), .cv-tn-item:focus-visible { background: var(--action, #1f5fbf); color: var(--paper, #fff); outline: none; }
+.cv-tn-item:disabled { opacity: .45; }
+.cv-tn-sep { height: 1px; margin: .2rem .25rem; background: var(--line); }
+.cv-tnx .cv-dlg-body, .cv-tn-tree, .cv-tn-body { grid-template-columns: minmax(0, 1fr); }
+.cv-tn-member span, .cv-tnx .cv-note { overflow-wrap: anywhere; }
+.cv-stage:has([data-view3d]:not([hidden])) .cv-curvebar { display: none; }   /* the curve bar belongs to the plan */
+/* pass 163: the panel is dragged by its header, and docks to an edge of the plan (float-panel.js) */
+.cv-tnx .cv-dlg-head { position: sticky; top: 0; z-index: 2; background: var(--sheet-2); }
+.cv-fp-handle { cursor: grab; touch-action: none; user-select: none; }
+.cv-fp-handle:active { cursor: grabbing; }
+.cv-fp-docks { display: inline-flex; gap: .15rem; margin-left: auto; }
+.cv-fp-docks [aria-pressed="true"] { color: var(--action, #1f5fbf); background: color-mix(in srgb, var(--action, #1f5fbf) 14%, transparent); }
+.cv-tnx.is-docked { border-radius: 0; box-shadow: none; max-height: none; }
+.cv-tnx.is-docked.cv-gisv { width: min(26rem, 40vw); }
+.cv-report.is-ok { border-left: .25rem solid var(--green, #2a7d3f); padding: .4rem .6rem; }
+div.cv-tnx { display: block; }   /* the explorer is a panel (role dialog), not a <dialog>: keys go on working on the plan beside it */
+
+/* 0.12 CV.7 / CV.8 / CV.9: the design point bar, the point groups dialog, the points strip of the profile panel */
+.cv-dpbar { top: .75rem; }
+.cv-pgdlg .cv-folds { display: grid; gap: .5rem; }
+.cv-pgdlg details > summary { cursor: pointer; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.cv-prof-pts { border-bottom: var(--pen-1) solid var(--line); padding: .25rem .75rem; max-height: 9rem; overflow: auto; font-size: .85rem; }
+.cv-prof-pts[hidden] { display: none; }
+.cv-prof-pts-bar { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.cv-prof-pts-bar label { display: inline-flex; align-items: center; gap: .3rem; margin: 0; }
+.cv-prof-pts-table .cv-table { font-size: .8rem; }
+/* 0.12 CV.6: the Terrain filters panel */
+.cv-tfx { inset: 9rem 32rem auto auto; }
+.cv-tfx .cv-tf-f { display: grid; gap: .15rem; font-size: .8125rem; }
+.cv-tfx .cv-tf-row { display: flex; align-items: flex-start; gap: .4rem; padding: .3rem 0; border-bottom: var(--pen-1) solid var(--line, #d8d8d8); }
+.cv-tfx .cv-tf-row .cv-grow { flex: 1 1 auto; min-width: 0; }
+.cv-tfx .cv-tf-editor { display: grid; gap: .45rem; padding: .5rem; border: var(--pen-1) solid var(--line, #d8d8d8); border-radius: var(--radius); }
+.cv-tfx .cv-tf-z, .cv-tfx .cv-tf-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+.cv-tfx .cv-tf-boxes { grid-template-columns: repeat(4, 1fr); }
+.cv-tfx .cv-tf-file { cursor: pointer; display: inline-flex; align-items: center; }
+.cv-profile:has([data-prof-pts-panel]:not([hidden])) { flex-basis: 62%; }   /* CV.9: room for the strip and the profile under it */
+.cv-profile:has([data-prof-pts-panel]:not([hidden])) .cv-prof-canvas { min-height: 11rem; }
+.cv-prof-pts { max-height: 8.5rem; flex: 0 0 auto; }
+.cv-prof-pts-table .cv-table { width: 100%; }
+.cv-prof-pts-table th, .cv-prof-pts-table td { padding: .1rem .5rem; text-align: left; }
+.cv-prof-pts-table td.num { text-align: right; }
+
+/* Owner 2026-11-28 ("the margins on the panels are not honored"): in a layout's panels CivilCraft's Properties and Project browser content sat flush against the panel
+   edge (0px; the other apps keep 6 to 16px). The same half-rem gutter as the rest of the family. */
+.ws-palettes .ws-properties > .ws-palette-scroll > div, .ws-palettes .cv-ws-browser { padding: .375rem .5rem; box-sizing: border-box; }

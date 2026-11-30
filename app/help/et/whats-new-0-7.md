@@ -2,7 +2,7 @@
 title: Mis on uut versioonis 0.7 (varasem)
 summary: CivilCraft 0.7 lisab Elektriliinide tööruumi (õhuliinid ja maa-alused kaablid oma teekidega, hälve ja pinge, vabaruumi ja tugevuse kontrollid, paigaldustabelid, kogused, lehed ja GIS), Haljastuse tööruumi (taimenimekiri, istutusplaanid ja -loendid, haljastuse planeerimine, sillutis, seinad ja trepid, niisutuse arvutusabi, haljastuslehed ja vabakujulised objektid), ehitusmahud sinu sisestatud tsoneerimispiirangute ja päikesetundidega, klotoidsed üleminekukaared, koridorid, mis ehitatakse osadest mõlemal pool, USD-ekspordi ning rohkem tööriistu tehisintellekti abilistele.
 keywords: mis on uut 0.7, varasem väljalase, väljalaskemärkmed, muudatuste loend, muudatused, 0.7, versioon, uued funktsioonid, haljastus, haljastuse tööruum, taimenimekiri, taimed, istutamine, taimeloend, istutusala, hekk, planeerimine, platvorm, muldvall, kuivkraav, kõrgusmärk, nõlva analüüs, veelompimine, kõvad pinnad, sillutis, rada, sein, kanttee, rambid, trepid, niisutus, pihusti, tilkniisutus, haljastuslehed, vabakujuline objekt, ehitusmaht, mahud, brutopõrandapind, tsoneerimine, tagasiaste, ümbrik, hoonestusintensiivsus, katvus, päikesetunnid, vari, ifc, töötle BimCraftis, üleminekukaar, klotoid, üleminek, koost, kõnnitee, usd, abilised, ühikud, portugali keel
-from: 797d2f2f
+from: 1e830faa
 ---
 
 See on see, mis muutus CivilCraft 0.7 versioonis, võrreldes versiooniga 0.6. Suurimad uued osad on Elektriliinide ja Haljastuse tööruumid ning ehitusmahud.

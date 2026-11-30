@@ -1,0 +1,14 @@
+{
+  "id": "site-fr-bdtopo",
+  "name": "Buildings (BD TOPO, France)",
+  "version": "0.12.0",
+  "apps": ["civilcraft"],
+  "api": "1.0",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": ["network"],
+  "description": "Reads the building footprints, heights (hauteur) and floors (nombre d'étages) around the point from IGN's BD TOPO through the Géoplateforme WFS (France only; Licence Ouverte; no key). It asks the service only when you press its button in Surface › More › Address to site; nothing is sent at start-up, and the answer is kept 24 hours in this browser.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "default": "off"
+}

@@ -8,7 +8,11 @@
  * program sees one block per wall. The data is one JSON text in 1000 strings:
  *   { v:1, a:[x,y], b:[x,y] (the centre line, in the block's own coordinates), t (thickness), f ('' | 'solid' | a pattern name),
  *     ops: [ { k:'door'|'window', st, at (centre, measured from a), w (width), hinge:'s'|'e', sw:1|-1 (the side it swings to:
- *     1 = left of a→b), open (degrees, 0 = closed) } ],
+ *     1 = left of a→b), open (degrees, 0 = closed; a pocket door: 0 across the opening, 90 and over = fully in its pocket),
+ *     0.12 PLAN2D.5 design fields, each written only when it is not its default so older drawings read the same:
+ *     fw (frame width along the wall), fd (frame depth across it, 0 = the wall's thickness), lt (leaf thickness, 0 = a line),
+ *     sk (swing shown as 'arc' | 'darc' dashed arc | 'dline' dashed line | 'none'), mc (mullions across, windows), tr (transom: a dashed
+ *     line, windows), sd (sill projection, windows) } ],
  *     g (the wall's own id, stable through save and copy: 0.9 FX.59), jn (its join records, below), jo ('a' | 'b' | 'ab': an end that
  *     disallows joins), lj (location line: 'l' or 'r' = the left or right face is the line that holds when the thickness changes; absent = centre), h (the Hold records whose subject is this wall, lib/walls/hold.js) }
  *
@@ -23,13 +27,14 @@
  *   geometry(w, others) → { lines, arcs, fills } in world coordinates: clean corners, T joins, crossings, gaps for openings
  *   followMoves(changes, walls) → Map(id → { a, b }): the walls joined to the ones that moved keep their joins
  *   snapEnd(p, walls, reach) · offsetChain(pts, d, closed) · placeAt(w, p) → { at, side, d } · fits(w, op, skip)
- *   wallGrips(e) · wallGripMove(e, key, to) · wallGripAct(e, key) → the entity with its data changed (the host rebuilds the block)
+ *   wallGrips(e, only) · holdOpenings(w0, w1, keep) · clearSpan(op, t) · wallGripMove(e, key, to) · wallGripAct(e, key) → the entity with its data changed (the host rebuilds the block)
  */
 
 import { cornerEnds } from '../walls/joinstyle.js';
 
 export const APP = 'CADCRAFT_WALL';
-export const DOOR_STYLES = ['single', 'double', 'sliding', 'opening'];
+export const DOOR_STYLES = ['single', 'double', 'sliding', 'pocket', 'opening'];   // 0.12 PLAN2D.5: pocket
+export const SWING_SHOWS = ['arc', 'darc', 'dline', 'none'];
 export const WINDOW_STYLES = ['fixed', 'casement', 'sliding'];
 const CHUNK = 200, MAX_OPS = 200;
 const cache = new WeakMap();
@@ -42,7 +47,19 @@ function cleanOp(o) {
   const k = o.k === 'window' ? 'window' : o.k === 'door' ? 'door' : null;
   if (!k || !fin(o.at) || !(o.w > 0)) return null;
   const styles = k === 'door' ? DOOR_STYLES : WINDOW_STYLES;
-  return { k, st: styles.includes(o.st) ? o.st : styles[0], at: o.at, w: o.w, hinge: o.hinge === 'e' ? 'e' : 's', sw: o.sw === -1 ? -1 : 1, open: fin(o.open) ? Math.max(0, Math.min(180, o.open)) : 90 };
+  const out = { k, st: styles.includes(o.st) ? o.st : styles[0], at: o.at, w: o.w, hinge: o.hinge === 'e' ? 'e' : 's', sw: o.sw === -1 ? -1 : 1, open: fin(o.open) ? Math.max(0, Math.min(180, o.open)) : 90 };
+  // 0.12 PLAN2D.5: the design fields, kept only when set (an older drawing has none and draws as before)
+  const pos = (v) => (fin(v) && v > 0 ? v : 0);
+  if (pos(o.fw)) out.fw = o.fw;
+  if (pos(o.fd)) out.fd = o.fd;
+  if (pos(o.lt)) out.lt = o.lt;
+  if (SWING_SHOWS.includes(o.sk) && o.sk !== 'arc') out.sk = o.sk;
+  if (k === 'window') {
+    if (fin(o.mc) && o.mc >= 1) out.mc = Math.min(20, Math.floor(o.mc));
+    if (o.tr) out.tr = 1;
+    if (pos(o.sd)) out.sd = o.sd;
+  }
+  return out;
 }
 /** Untrusted (a file): anything that isn't a wall gives null. */
 export function cleanWall(d) {
@@ -91,7 +108,7 @@ export function model(e) {
   const m = matrixOf(e), det = m.xx * m.yy - m.xy * m.yx, scale = Math.sqrt(Math.abs(det)) || 1, flip = det < 0;
   const jo = d.jo || '';
   return { id: e.id, a: ap(m, d.a), b: ap(m, d.b), t: d.t * scale, f: d.f, flip, scale, g: d.g || '', jn: d.jn || [], jo, lj: d.lj || '', h: d.h || [],
-    ops: d.ops.map((o) => ({ ...o, at: o.at * scale, w: o.w * scale, sw: flip ? -o.sw : o.sw })) };
+    ops: d.ops.map((o) => { const x = { ...o, at: o.at * scale, w: o.w * scale, sw: flip ? -o.sw : o.sw }; for (const q of ['fw', 'fd', 'lt', 'sd']) if (x[q]) x[q] *= scale; return x; }) };
 }
 /** The reference for a wall model: no rotation or scale, placed at a; the block's local coordinates start at a. */
 export function canonical(e, w) {
@@ -231,46 +248,85 @@ function joinGaps(w, f, others) {
   return gaps;
 }
 
-/** A leaf from hinge H: closed along dc, opening towards sw·n by `deg` degrees. */
-function leaf(out, H, dc, n, sw, len, deg) {
+const dashLine = (out, p, q) => out.lines.push({ x1: p.x, y1: p.y, x2: q.x, y2: q.y, dash: 1 });
+/**
+ * A leaf from hinge H: closed along dc, opening towards sw·n by `deg` degrees. `lt` = its thickness (0 draws one line; else a
+ * rectangle whose thickness lies on the wall side). `sk` = how the swing shows: an arc, a dashed arc, a dashed line, nothing.
+ */
+function leaf(out, H, dc, n, sw, len, deg, lt = 0, sk = 'arc') {
   const r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
   const dir = { x: dc.x * c + n.x * sw * s, y: dc.y * c + n.y * sw * s };
-  out.lines.push({ x1: H.x, y1: H.y, x2: H.x + dir.x * len, y2: H.y + dir.y * len });
-  if (deg > 0.01) {
+  const tip = { x: H.x + dir.x * len, y: H.y + dir.y * len };
+  out.lines.push({ x1: H.x, y1: H.y, x2: tip.x, y2: tip.y });
+  if (lt > 0) {
+    const pv = { x: (dc.x * s - n.x * sw * c) * lt, y: (dc.y * s - n.y * sw * c) * lt };   // the thickness turns with the leaf
+    const H2 = { x: H.x + pv.x, y: H.y + pv.y }, T2 = { x: tip.x + pv.x, y: tip.y + pv.y };
+    out.lines.push({ x1: H2.x, y1: H2.y, x2: T2.x, y2: T2.y }, { x1: H.x, y1: H.y, x2: H2.x, y2: H2.y }, { x1: tip.x, y1: tip.y, x2: T2.x, y2: T2.y });
+  }
+  if (deg > 0.01 && sk !== 'none') {
+    if (sk === 'dline') { dashLine(out, { x: H.x + dc.x * len, y: H.y + dc.y * len }, tip); return; }
     const a0 = Math.atan2(dc.y, dc.x), a1 = Math.atan2(dir.y, dir.x);
     const ccw = cross(dc, dir) > 0;
-    out.arcs.push({ cx: H.x, cy: H.y, r: len, a0: ccw ? a0 : a1, a1: ccw ? a1 : a0 });
+    out.arcs.push({ cx: H.x, cy: H.y, r: len, a0: ccw ? a0 : a1, a1: ccw ? a1 : a0, ...(sk === 'darc' ? { dash: 1 } : {}) });
   }
 }
+
+/** The frame of an opening (0.12 PLAN2D.5): a rectangle of fw × fd at each jamb. Its inner edges are the clear opening. */
+export const clearSpan = (op, t) => { const fw = Math.min(op.fw || 0, op.w * 0.4); return { c0: op.at - op.w / 2 + fw, c1: op.at + op.w / 2 - fw, fw, fd: Math.min(op.fd || t, t) }; };
 
 function drawOpening(out, w, f, op) {
   const Q = (s, off) => ({ x: w.a.x + f.u.x * s + f.n.x * off, y: w.a.y + f.u.y * s + f.n.y * off });
   const L = (s0, o0, s1, o1) => { const p = Q(s0, o0), q = Q(s1, o1); out.lines.push({ x1: p.x, y1: p.y, x2: q.x, y2: q.y }); };
+  const D = (s0, o0, s1, o1) => dashLine(out, Q(s0, o0), Q(s1, o1));
   const s0 = op.at - op.w / 2, s1 = op.at + op.w / 2, h = f.h;
   L(s0, -h, s0, h); L(s1, -h, s1, h);   // the jambs
+  const { c0, c1, fw, fd } = clearSpan(op, w.t), cw = c1 - c0, hd = fd / 2;
+  if (fw > 0) {   // the frame at each jamb: its inner edge, and the two long edges when it is shallower than the wall
+    L(c0, -hd, c0, hd); L(c1, -hd, c1, hd);
+    if (fd < w.t - 1e-9) for (const o of [hd, -hd]) { L(s0, o, c0, o); L(c1, o, s1, o); }
+  }
   const fromS = op.hinge !== 'e';
-  const H = Q(fromS ? s0 : s1, op.sw * h);
+  const H = Q(fromS ? c0 : c1, op.sw * h);
   const dc = fromS ? f.u : { x: -f.u.x, y: -f.u.y };
+  const lt = op.lt || 0, sk = op.sk || 'arc';
   if (op.k === 'door') {
-    if (op.st === 'single') leaf(out, H, dc, f.n, op.sw, op.w, op.open);
+    if (op.st === 'single') leaf(out, H, dc, f.n, op.sw, cw, op.open, lt, sk);
     else if (op.st === 'double') {
-      leaf(out, Q(s0, op.sw * h), f.u, f.n, op.sw, op.w / 2, op.open);
-      leaf(out, Q(s1, op.sw * h), { x: -f.u.x, y: -f.u.y }, f.n, op.sw, op.w / 2, op.open);
+      leaf(out, Q(c0, op.sw * h), f.u, f.n, op.sw, cw / 2, op.open, lt, sk);
+      leaf(out, Q(c1, op.sw * h), { x: -f.u.x, y: -f.u.y }, f.n, op.sw, cw / 2, op.open, lt, sk);
     } else if (op.st === 'sliding') {
       const k = h / 4, m = op.at;
-      L(s0, k, m + op.w * 0.05, k); L(m - op.w * 0.05, -k, s1, -k);
+      L(c0, k, m + cw * 0.05, k); L(m - cw * 0.05, -k, c1, -k);
+    } else if (op.st === 'pocket') {
+      // the leaf slides into a pocket inside the wall, on the hinge side: the pocket is dashed, the leaf is solid
+      const slide = Math.max(0, Math.min(1, op.open / 90)), lg = lt > 0 ? lt : Math.max(w.t * 0.1, 1e-9), pd = Math.max(lg, w.t * 0.35) / 2;
+      const dir = fromS ? -1 : 1, p0 = fromS ? c0 : c1, x0 = p0 + dir * slide * cw, x1 = x0 - dir * cw;   // closed: across the opening, hinged at p0; open: all the way into the pocket
+      D(p0, -pd, p0 + dir * cw, -pd); D(p0, pd, p0 + dir * cw, pd); D(p0 + dir * cw, -pd, p0 + dir * cw, pd);
+      L(x0, -lg / 2, x1, -lg / 2); L(x0, lg / 2, x1, lg / 2); L(x0, -lg / 2, x0, lg / 2); L(x1, -lg / 2, x1, lg / 2);
     }
     return;
   }
   // windows: the sill lines on both faces, the glass inside
   L(s0, h, s1, h); L(s0, -h, s1, -h);
+  if (op.sd > 0) {   // a sill that stands out of the face on the swing side
+    const sd = op.sd, ov = sd / 2, o = op.sw * h;
+    L(s0 - ov, o, s0 - ov, o + op.sw * sd); L(s0 - ov, o + op.sw * sd, s1 + ov, o + op.sw * sd); L(s1 + ov, o + op.sw * sd, s1 + ov, o);
+  }
   if (op.st === 'sliding') {
     const k = h / 4, m = op.at;
-    L(s0, k, m + op.w * 0.05, k); L(m - op.w * 0.05, -k, s1, -k);
-    return;
+    L(c0, k, m + cw * 0.05, k); L(m - cw * 0.05, -k, c1, -k);
+  } else {
+    L(c0, h / 4, c1, h / 4); L(c0, -h / 4, c1, -h / 4);
+    if (op.st === 'casement') leaf(out, H, dc, f.n, op.sw, cw, op.open, lt, sk);
   }
-  L(s0, h / 4, s1, h / 4); L(s0, -h / 4, s1, -h / 4);
-  if (op.st === 'casement') leaf(out, H, dc, f.n, op.sw, op.w, op.open);
+  if (op.mc > 0) {   // mullions across: evenly spaced bars between the two glass lines
+    const mw = fw > 0 ? fw / 2 : 0;
+    for (let i = 1; i <= op.mc; i++) {
+      const m = c0 + cw * i / (op.mc + 1);
+      if (mw > 0) { L(m - mw / 2, -h / 4, m - mw / 2, h / 4); L(m + mw / 2, -h / 4, m + mw / 2, h / 4); } else L(m, -h / 4, m, h / 4);
+    }
+  }
+  if (op.tr) D(c0, 0, c1, 0);   // a transom is above the cut plane: dashed
 }
 
 /** The opening where it fits, or null. */
@@ -388,11 +444,12 @@ export function placeAt(w, p) {
   const f = frame(w), q = sub(p, w.a), off = dot(q, f.n);
   return { at: Math.max(0, Math.min(f.L, dot(q, f.u))), side: off >= 0 ? 1 : -1, d: Math.abs(off), inside: dot(q, f.u) >= 0 && dot(q, f.u) <= f.L };
 }
-/** Does the opening fit: within the wall and clear of the wall's other openings? → true | 'long' | 'overlap' */
+/** Does the opening fit: within the wall and clear of the wall's other openings? → true | 'long' | 'overlap' | 'pocket' */
 export function fits(w, op, skip = -1) {
   const f = frame(w);
   if (op.w > f.L + 1e-9) return 'long';
   const at = Math.min(Math.max(op.at, op.w / 2), f.L - op.w / 2);
+  if (op.k === 'door' && op.st === 'pocket' && (op.hinge === 'e' ? at + op.w / 2 + op.w > f.L + 1e-9 : at - op.w / 2 - op.w < -1e-9)) return 'pocket';   // the leaf needs a pocket as long as itself
   for (let i = 0; i < w.ops.length; i++) {
     if (i !== skip && Math.abs(w.ops[i].at - at) < (w.ops[i].w + op.w) / 2 - 1e-9) return 'overlap';
   }
@@ -401,21 +458,48 @@ export function fits(w, op, skip = -1) {
 
 // ---------------------------------------------------------------------------- grips
 
-/** Where each grip is: the two ends, the middle (moves the wall), each opening (slides it), each door's hinge and swing flips. */
-export function wallGrips(e) {
+/**
+ * Where each grip is: the two ends, the middle (moves the wall), each opening (slides it), each door's hinge and swing flips.
+ * `only` (0.12 PLAN2D.5): the openings that were picked on their own: then only their grips come with the wall's.
+ */
+export function wallGrips(e, only = null) {
   const w = model(e);
   if (!w) return [];
   const f = frame(w), out = [{ x: w.a.x, y: w.a.y, key: 'wall:a' }, { x: w.b.x, y: w.b.y, key: 'wall:b' }, { x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2, key: 'wall:mid' }];
   w.ops.forEach((o, i) => {
+    if (only && only.size && !only.has(i)) return;
     const c = { x: w.a.x + f.u.x * o.at, y: w.a.y + f.u.y * o.at };
     out.push({ x: c.x, y: c.y, key: 'wall:op:' + i });
+    const pocket = o.k === 'door' && o.st === 'pocket';
     const swings = (o.k === 'door' && (o.st === 'single' || o.st === 'double')) || (o.k === 'window' && o.st === 'casement');
-    if (!swings) return;
+    if (!swings && !pocket) return;
     const dd = f.h + Math.max(o.w * 0.2, f.h);
-    out.push({ x: c.x + f.n.x * dd, y: c.y + f.n.y * dd, key: 'wall:swing:' + i, shape: 'flip', ux: f.n.x, uy: f.n.y, kind: 'wall', name: 'swing' });
+    if (!pocket) out.push({ x: c.x + f.n.x * dd, y: c.y + f.n.y * dd, key: 'wall:swing:' + i, shape: 'flip', ux: f.n.x, uy: f.n.y, kind: 'wall', name: 'swing' });
     if (o.st !== 'double') out.push({ x: c.x + f.u.x * o.w * 0.35 - f.n.x * dd, y: c.y + f.u.y * o.w * 0.35 - f.n.y * dd, key: 'wall:hinge:' + i, shape: 'flip', ux: f.u.x, uy: f.u.y, kind: 'wall', name: 'hinge' });
   });
   return out;
+}
+/**
+ * 0.12 PLAN2D.5, "an opening stays put when its wall is stretched": the wall went from w0 to w1 by a pure stretch (same direction, same
+ * thickness, another length: an end dragged or a length typed). Every opening not in `keep` (the indexes that were picked with the
+ * wall) stays where it was in the drawing: its distance from a is measured again from the new a, and held inside the wall. A move,
+ * a turn or a scale changes nothing here. → the new ops, or null when nothing needs to change.
+ */
+export function holdOpenings(w0, w1, keep = null) {
+  if (!w0 || !w1 || !w1.ops.length || w0.ops.length !== w1.ops.length) return null;
+  const f0 = frame(w0), f1 = frame(w1), tol = Math.max(1e-7, w1.t * 1e-6);
+  if (Math.abs(f0.L - f1.L) < tol || Math.abs(w0.t - w1.t) > tol || dot(f0.u, f1.u) < 1 - 1e-9) return null;
+  let changed = false;
+  const ops = w1.ops.map((o, i) => {
+    if (keep && keep.has(i)) return o;
+    const o0 = w0.ops[i], p = { x: w0.a.x + f0.u.x * o0.at, y: w0.a.y + f0.u.y * o0.at };
+    let at = dot(sub(p, w1.a), f1.u);
+    if (o.w <= f1.L) at = Math.min(Math.max(at, o.w / 2), f1.L - o.w / 2);
+    if (Math.abs(at - o.at) < 1e-12) return o;
+    changed = true;
+    return { ...o, at };
+  });
+  return changed ? ops : null;
 }
 /** A drag on a grip → the reference with the wall changed (no block yet: the host's hook draws it, wallOutline previews it). */
 export function wallGripMove(e, key, to) {

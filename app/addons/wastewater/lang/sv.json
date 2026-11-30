@@ -12,6 +12,8 @@
   "ww.engine": "Annan motor: {name} ({license}) {why}",
   "ww.engine.held": "erbjuds inte ännu: licensen väntar på ägaren och inget skript levereras för den.",
   "ww.engine.ok": "kan köras via CadCraft Studio när den är installerad på den här datorn.",
+  "ww.settler": "Sedimenteringstank: slamlager {h} m av {H} m (skikt vid eller över {th} g/m3), utgående fasta ämnen {x} g/m3, underflöde {u} g/m3.",
+  "ww.settler.key": "Skikt nedifrån och upp, fasta ämnen på logaritmisk skala; matningsskiktet är färgat, slamlagret skuggat.",
   "calc.pick": "Kalkylator",
   "calc.input": "Indata (JSON)",
   "calc.lede": "Välj en kalkylator, redigera exempelindata och kör den. Ett beräkningsstöd, inte ett tekniskt godkännande: inmatade konstanter markeras för granskning.",

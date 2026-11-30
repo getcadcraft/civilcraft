@@ -22,6 +22,7 @@ import { launch, labCookie, remote, BASE } from '../gpu-remote/browser.mjs';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
 const FILE = arg('--file') || '/var/www/CADCRAFT/testfiles/generated/civil/survey-500k.civilcraft.json';
+const CAP = Number(arg('--cap') || 0);   // PERF.79: serve project.js with MAX_POINTS = N (the proof before the cap itself is raised)
 const SIG = process.argv.includes('--sig'), BEFORE = process.argv.includes('--before');
 const TIMEOUT = Number(arg('--timeout') || 1500) * 1000;
 const out = { file: FILE.split(/[\\/]/).pop(), before: BEFORE, remote, when: new Date().toISOString() };
@@ -42,6 +43,10 @@ try {
       try { const q = put.apply(this, a); q.addEventListener('success', () => { e.r = 'ok'; }); q.addEventListener('error', () => { e.r = 'error ' + (q.error && q.error.name + ': ' + q.error.message); }); this.transaction.addEventListener('abort', () => { e.r = 'abort ' + (this.transaction.error && this.transaction.error.name + ': ' + this.transaction.error.message); }); return q; }
       catch (err) { e.r = 'throw ' + err.name + ': ' + err.message; throw err; }
     };
+  });
+  if (CAP) await ctx.route('**/assets/apps/civilcraft/dev/project.js*', async (r) => {   // context route: the open Worker's own imports too
+    const resp = await r.fetch(); const body = (await resp.text()).replace(/export const MAX_POINTS = [^;]+;/, 'export const MAX_POINTS = ' + CAP + ';');
+    await r.fulfill({ response: resp, body });
   });
   const page = await ctx.newPage();
   const errors = [];
@@ -140,6 +145,25 @@ try {
   { const t8 = Date.now(); do { out.autosaveStored = await readStored(); if (Array.isArray(out.autosaveStored) && out.autosaveStored.length) break; await page.waitForTimeout(2000); } while (Date.now() - t8 < 180000 && !crashed); out.autosaveStoredAfterS = Math.round((Date.now() - t8) / 1000); }   // the write lands a little after the copy is made
   log('the autosave copies stored: ' + JSON.stringify(out.autosaveStored) + ' (looked for ' + out.autosaveStoredAfterS + ' s); status line: ' + JSON.stringify(await page.evaluate(() => (document.querySelector('[data-status]')?.textContent || '').slice(0, 200))) + '; IndexedDB writes: ' + JSON.stringify(await page.evaluate(() => window.__idb.filter((e) => e.store === 'data' || e.r !== 'ok').slice(-8))) + '; storage estimate: ' + JSON.stringify(await page.evaluate(async () => { try { const e = await navigator.storage.estimate(); return { usageMB: Math.round(e.usage / 1048576), quotaMB: Math.round(e.quota / 1048576) }; } catch (err) { return String(err); } })));
   if (!out.autosaveStored?.length) code = 1;
+  if (process.argv.includes('--recover')) {   // PERF.79: read the stored copy back the way the Recover dialog does (Autosave.load: base parts in order + changes), fold it, count the points
+    const base = await page.evaluate(() => (performance.getEntriesByType('resource').find((e) => /\/civilcraft\/dev\/app-autosave\.js/.test(e.name)) || {}).name.replace(/app-autosave\.js.*$/, ''));
+    const n9 = await ltN();
+    out.recover = await page.evaluate(async (b) => {
+      try {
+        const A = await import(b + 'app-autosave.js'), H = await import(b + 'history/index.js');
+        const as = new A.Autosave({ app: 'civilcraft', start: false }), t = performance.now();
+        const rec = (await as.records()).find((r) => r.journal);
+        if (!rec) return { ok: false, error: 'no journal record' };
+        const full = await as.load(rec), ms = Math.round(performance.now() - t);
+        const ex = H.recoverExtras(full); let blocks = 0, rows = 0;
+        for (const [k, v] of ex) if (k.startsWith('x:pb:')) { blocks++; const o = JSON.parse(v); rows += Array.isArray(o) ? o.length : (o.n ?? o.count ?? 0); }
+        return { ok: true, loadMs: ms, parts: rec.parts || 0, segs: rec.segs, baseChunks: full.data.chunks.length, segments: full.segments.length, blocks, rows, sizeMB: Math.round(rec.size / 1048576) };
+      } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 300) }; }
+    }, base);
+    Object.assign(out.recover, await lt(n9));
+    log('recover (the stored copy read back): ' + JSON.stringify(out.recover));
+    if (!out.recover.ok) code = 1;
+  }
   const tableSig = () => page.evaluate(() => {   // the points and the state as numbers and hashes (no row strings made)
     const p = window.civilcraft.project, T = p.pointTable, H = (s, h = 2166136261) => { for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0; return h; };
     const dh = T.dict.map((d) => H(String(d)));

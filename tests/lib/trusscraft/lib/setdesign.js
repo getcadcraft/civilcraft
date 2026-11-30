@@ -7,6 +7,7 @@
  *   setProblems(layout, designs, spec) → [problem]   the label first, then each distinct design's findings (prefixed with what it is), the layout's own issues
  *   setTotals(layout, designs) → { trusses, designs, members, timber (m by size) }
  */
+import { msg } from './msg.js';
 import { designTruss } from './design.js';
 import { trussProblems, layoutProblems, sourceName } from './problems.js';
 import { mouthGirder, valleyOnMain, valleyPointLoads, sizeGirder } from './mouth.js';
@@ -93,20 +94,20 @@ export function mouthProblems(L, designs) {
   if (g) {
     if (!g.ok) out.push(P('mouthgirder', 'warning', `Mouth girder: ${g.failed.join(', ')} could not be designed, so their reactions are missing from the girder's loads.`, 'valley'));
     const gv = g.governing;
-    out.push(P('mouthgirder', 'note', `Mouth girder (a girder truss or a bearing wall along the wing's mouth), span ${Math.round(g.span)} mm, carrying ${g.loads.length} main truss end${g.loads.length === 1 ? '' : 's'}: governing combination "${gv.name}" gives M ${gv.M} kN·m, V ${gv.V} kN, bearing reactions ${gv.RA} kN and ${gv.RB} kN (D ${g.cases.D.RA} / ${g.cases.D.RB}, S ${g.cases.S.RA} / ${g.cases.S.RB} kN).`, 'valley'));
+    out.push(P('mouthgirder', 'note', msg('truss.mouthgirder.note', { span: Math.round(g.span), n: g.loads.length, name: gv.name, M: gv.M, V: gv.V, RA: gv.RA, RB: gv.RB, dRA: g.cases.D.RA, dRB: g.cases.D.RB, sRA: g.cases.S.RA, sRB: g.cases.S.RB }), 'valley'));
     const d = [...designs.values()].find((x) => x && x.ok);
     const z = sizeGirder(g, d);
-    if (z.reason === 'nofb') out.push(P('mouthsize', 'warning', `Mouth girder size: the species table has no Fb (bending) for this species, so the girder is not sized. Enter an Fb to get a first size (it needs a section modulus of ${z.M} kN·m ÷ Fb).`, 'valley'));
-    else if (z.reason === 'toobig') out.push(P('mouthsize', 'warning', `Mouth girder size: even a ${z.id} beam (${z.b} × ${z.d} mm) is over (bending ${Math.round(z.util * 100)} % of Fb${z.defl && z.deflMax ? `, deflection ${z.defl.max} mm against ${z.deflMax} mm` : ''}). Use a girder truss, glulam or LVL, or a bearing wall: the truss designer sizes it.`, 'valley'));
-    else if (z.ok) out.push(P('mouthsize', 'note', `Mouth girder first size, if it is a beam: ${z.id} (${z.b} × ${z.d} mm), bending ${Math.round(z.util * 100)} % of Fb ${z.Fb} MPa × CD${z.defl ? `, dead + snow deflection ${z.defl.max} mm${z.deflMax ? ` (limit ${z.deflMax} mm, span / ${z.deflLimit})` : ' (no limit entered, none checked)'}` : ''}${z.bearingLen ? `, bearing at least ${z.bearingLen} mm at each end for ${z.R} kN (Fcp ${z.Fcp} MPa)` : ''}. Shear, lateral restraint, the plies' nailing and the posts or walls under it are not checked here: the truss designer's.`, 'valley'));
+    if (z.reason === 'nofb') out.push(P('mouthsize', 'warning', msg('truss.mouthsize.nofb', { M: z.M }), 'valley'));
+    else if (z.reason === 'toobig') out.push(P('mouthsize', 'warning', msg('truss.mouthsize.toobig', { id: z.id, b: z.b, d: z.d, pct: Math.round(z.util * 100), defl: z.defl && z.deflMax ? msg('truss.mouthsize.toobig.defl', { max: z.defl.max, limit: z.deflMax }) : '' }), 'valley'));
+    else if (z.ok) out.push(P('mouthsize', 'note', msg('truss.mouthsize.first', { id: z.id, b: z.b, d: z.d, pct: Math.round(z.util * 100), Fb: z.Fb, defl: z.defl ? msg('truss.mouthsize.first.defl', { max: z.defl.max, limit: z.deflMax ? msg('truss.mouthsize.first.limit', { max: z.deflMax, span: z.deflLimit }) : msg('truss.mouthsize.first.nolimit') }) : '', bearing: z.bearingLen ? msg('truss.mouthsize.first.bearing', { len: z.bearingLen, R: z.R, Fcp: z.Fcp }) : '' }), 'valley'));
   }
   const v = valleyOnMain(L, designs);
   if (v.length) {
     const top = v.reduce((b, o) => (o.D + o.S > b.D + b.S ? o : b), v[0]);
-    out.push(P('valleyload', 'note', `Valley trusses on the main roof: ${v.length} main truss${v.length === 1 ? '' : 'es'} take their end reactions as point loads on the top chord (largest on ${top.id}: D ${top.D} kN, S ${top.S} kN about ${top.x} mm from its start). Those trusses are designed with them, each at a panel point of its own.`, 'valley'));
+    out.push(P('valleyload', 'note', msg('truss.valleyload.onmain', { n: v.length, id: top.id, D: top.D, S: top.S, x: top.x }), 'valley'));
     const lost = [];
     for (const t of L.trusses) { const d = designs.get(t.key); if (t.baseKey && d && d.unplaced && d.unplaced.length) lost.push(t.id); }
-    if (lost.length) out.push(P('valleyload', 'warning', `Valley trusses on the main roof: on ${lost.join(', ')} a valley end falls where the top chord has no joint (on the overhang or past the heel), so that load is NOT in the design: check those trusses for it.`, 'valley'));
+    if (lost.length) out.push(P('valleyload', 'warning', msg('truss.valleyload.lost', { ids: lost.join(', ') }), 'valley'));
   }
   return out;
 }

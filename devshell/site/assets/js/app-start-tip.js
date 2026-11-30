@@ -87,4 +87,15 @@
   function setShown(on) { if (on) again(); else cards().forEach(never); }
   window.addEventListener('cc-start-tip-set', function (e) { setShown(!!(e.detail && e.detail.on)); });
   window.ccStartTip = { again: again, close: function () { cards().forEach(close); }, never: function () { cards().forEach(never); }, shown: function () { return !stored(); } };
+  /* Owner 2026-11-28: an add-on's screen clears the start card. Lab only for now. An add-on opens its own <dialog>, so the call stack says whose it is:
+   * its script is under addons/<id>/ (or a blob: URL for an installed package; the app's own add-on host, addons.js and addons/cadcraft-api.js, has neither).
+   * Closed like the x: gone for this visit, "Don't show this again" is not touched. */
+  var proto = window.HTMLDialogElement && window.HTMLDialogElement.prototype;
+  if (proto && /^\/lab\//.test(location.pathname)) ['show', 'showModal'].forEach(function (name) {
+    var open = proto[name]; if (!open) return;
+    proto[name] = function () {
+      if (/\/addons\/[a-z0-9.-]+\/|blob:/.test(String(new Error().stack || ''))) window.ccStartTip.close();
+      return open.apply(this, arguments);
+    };
+  });
 })();

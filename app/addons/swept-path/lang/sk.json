@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Žiadne miesto sa nezmestí: zväčšite pozemok alebo zmenšite miesta.",
   "sp.pk.fine": "Vozidlo sa zaparkuje na najťažšie miesto bez dotyku susedných miest a v rámci svojej zámky riadenia.",
   "sp.pk.trouble": "Dotknuté susedné miesta: {n}; dosiahnuté limity riadenia alebo zalomenia: {p}.",
-  "sp.pk.note": "Najťažšie miesto je posledné v poslednom rade. Trasa je vyhladené odbočenie z jazdného pruhu; skutočný vodič môže zvládnuť lepšie alebo horšie."
+  "sp.pk.note": "Najťažšie miesto je posledné v poslednom rade. Trasa je vyhladené odbočenie z jazdného pruhu; skutočný vodič môže zvládnuť lepšie alebo horšie.",
+  "sp.fig.field": "Údaj",
+  "sp.fig.value": "Hodnota",
+  "sp.fig.source": "Odkiaľ bolo načítané",
+  "sp.fig.check": "Overené osobou",
+  "sp.fig.link": "otvoriť text",
+  "sp.fig.read": "prečítané {date}",
+  "sp.fig.notchecked": "neoverené",
+  "sp.fig.checked": "overené {date}",
+  "sp.fig.tick": "Označiť {field} ako overený voči jeho zdroju",
+  "sp.fig.some": "{n} z {total} overených. Údaj nie je overený, kým ho osoba neoznačí voči citovanému textu.",
+  "sp.fig.all": "Všetky údaje ({total}) sú overené voči ich zdrojom.",
+  "sp.fig.dropped": "Údaje vynechané, lebo ich zdroj nebol úplný: {list}."
 }

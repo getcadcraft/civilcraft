@@ -12,6 +12,8 @@
   "ww.engine": "Altro motore: {name} ({license}) {why}",
   "ww.engine.held": "non è ancora disponibile: la sua licenza è in attesa del titolare e per essa non è fornito alcuno script.",
   "ww.engine.ok": "può essere eseguito tramite CadCraft Studio quando è installato su questo computer.",
+  "ww.settler": "Decantatore: strato di fango {h} m di {H} m (strati a o sopra {th} g/m3), solidi nell'effluente {x} g/m3, sottoflusso {u} g/m3.",
+  "ww.settler.key": "Strati dal basso verso l'alto, solidi su scala logaritmica; lo strato di alimentazione è colorato, lo strato di fango è ombreggiato.",
   "calc.pick": "Calcolatore",
   "calc.input": "Input (JSON)",
   "calc.lede": "Scegliere un calcolatore, modificare l'input di esempio ed eseguirlo. Un ausilio di calcolo, non un'approvazione tecnica: le costanti digitate sono segnalate per la revisione.",

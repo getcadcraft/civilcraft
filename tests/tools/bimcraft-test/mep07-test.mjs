@@ -194,7 +194,10 @@ export async function mep07Mode({ APP, ROOT, WebIFC, IfcModel, quiet, args = [] 
     console.log('== equipment with ports (mep/equipment.js): items, IFC classes, ports, systems, moves, undo');
     const E = await import(path.join(APP, 'mep/equipment.js'));
     const LI = await import(path.join(APP, 'libitem.js'));
-    for (const kind of E.EQUIPMENT_KINDS) {
+    // The nine kinds of 0.8 this suite was written for. Split/VRF/fan coil (mep/hvac.js, --hvac) and chiller/heat pump (mep/plant.js, --plant) are
+    // registered into EQUIPMENT_KINDS later and carry refrigerant/condenser port systems the library item format's closed list does not name; they have their own suites.
+    const KINDS = ['ahu', 'fan', 'pump', 'boiler', 'heater', 'terminal', 'diffuser', 'grille', 'tank'];
+    for (const kind of KINDS) {
       const item = E.equipmentItem(kind, {}, { name: kind });
       const v = LI.validateItem(item, { partial: true });
       const names = item.ports.map((p) => p.name);
@@ -218,7 +221,7 @@ export async function mep07Mode({ APP, ROOT, WebIFC, IfcModel, quiet, args = [] 
       const lvl = b.levels[0];
       const placed = {};
       let x = 0;
-      for (const kind of E.EQUIPMENT_KINDS) {
+      for (const kind of KINDS) {
         const n0 = b.ed.changes.length;
         const r = b.ed.modelChange(E.placeEquipment({ storey: lvl.guid, kind, values: {}, x, y: 0, z: kind === 'diffuser' || kind === 'grille' ? 2700 : 0, rot: 0, tag: kind.toUpperCase() + '-1', name: kind }), { label: kind });
         placed[kind] = { id: r.id, guid: [...r.made.keys()][0] };
@@ -227,15 +230,15 @@ export async function mep07Mode({ APP, ROOT, WebIFC, IfcModel, quiet, args = [] 
       }
       const w = b.w();
       const eqs = E.readEquipment(w);
-      ok(eqs.length === E.EQUIPMENT_KINDS.length && eqs.every((e) => e.storey === w.byGuid(lvl.guid)), 'every kind placed, one change each, on its level');
+      ok(eqs.length === KINDS.length && eqs.every((e) => e.storey === w.byGuid(lvl.guid)), 'every kind placed, one change each, on its level');
       const clsOf = (id) => String(b.ed.api.GetNameFromTypeCode(b.ed.api.GetLine(b.ed.mid, id, false).type)).toUpperCase();
       const want4 = { ahu: 'IFCUNITARYEQUIPMENT', fan: 'IFCFAN', pump: 'IFCPUMP', boiler: 'IFCBOILER', heater: 'IFCBOILER', terminal: 'IFCAIRTERMINALBOX', diffuser: 'IFCAIRTERMINAL', grille: 'IFCAIRTERMINAL', tank: 'IFCTANK' };
       const want3 = { ahu: 'IFCENERGYCONVERSIONDEVICE', fan: 'IFCFLOWMOVINGDEVICE', pump: 'IFCFLOWMOVINGDEVICE', boiler: 'IFCENERGYCONVERSIONDEVICE', heater: 'IFCENERGYCONVERSIONDEVICE', terminal: 'IFCFLOWCONTROLLER', diffuser: 'IFCFLOWTERMINAL', grille: 'IFCFLOWTERMINAL', tank: 'IFCFLOWSTORAGEDEVICE' };
       const wantC = schema === 'IFC4' ? want4 : want3;
-      const wrong = E.EQUIPMENT_KINDS.filter((k) => clsOf(placed[k].id) !== wantC[k]);
-      ok(!wrong.length, 'classes: ' + E.EQUIPMENT_KINDS.map((k) => k + ' → ' + wantC[k]).join(', '), wrong.join());
+      const wrong = KINDS.filter((k) => clsOf(placed[k].id) !== wantC[k]);
+      ok(!wrong.length, 'classes: ' + KINDS.map((k) => k + ' → ' + wantC[k]).join(', '), wrong.join());
       const ports = P.readPorts(w).filter((p) => p.role === 'equipment');
-      const total = E.EQUIPMENT_KINDS.reduce((n, k) => n + E.equipmentItem(k, {}).ports.length, 0);
+      const total = KINDS.reduce((n, k) => n + E.equipmentItem(k, {}).ports.length, 0);
       ok(ports.length === total, 'every port written (' + total + '), read back as equipment ports with their CadCraft_Port', ports.length + ' vs ' + total);
       const pump = eqs.find((e) => e.kind === 'pump');
       const pp = ports.filter((p) => p.owner === pump.id);
@@ -276,7 +279,7 @@ export async function mep07Mode({ APP, ROOT, WebIFC, IfcModel, quiet, args = [] 
       ok(!danglingRefs(dec(bytes)).length, 'saved: no reference to a missing line', danglingRefs(dec(bytes)).slice(0, 5).join());
       saved['equip-' + schema] = bytes;
       const b2 = await reopen(bytes);
-      ok(E.readEquipment(b2.w()).length === E.EQUIPMENT_KINDS.length && P.readPorts(b2.w()).filter((p) => p.role === 'equipment').length === total, 'reopened: the equipment and its ports read back');
+      ok(E.readEquipment(b2.w()).length === KINDS.length && P.readPorts(b2.w()).filter((p) => p.role === 'equipment').length === total, 'reopened: the equipment and its ports read back');
       // cc-ifc draws each piece (its own body)
       const eng = await quiet(IfcModel.create)(WebIFC, null), m = await quiet((x) => eng.load(x))(bytes);
       const drawn = new Set();
@@ -505,7 +508,7 @@ export async function mep07Mode({ APP, ROOT, WebIFC, IfcModel, quiet, args = [] 
       const dif = list.find((x) => x.class === 'IfcAirTerminal' && x.predefined === 'DIFFUSER');
       ok(dif && near(dif.ports[0].world[2], 2700 + 175, 0.5) && near(dif.ports[0].facing[2], 1, 1e-6) && near(dif.box.min[2], 2700, 0.5), 'the diffuser: face at 2700, its neck port 175 above, facing up', JSON.stringify(dif && { p: dif.ports[0], b: dif.box }));
       const heat = list.find((x) => x.object_type === 'Water heater');
-      ok(heat && heat.class === 'IfcBoiler' && heat.systems.length === 4, 'the water heater: IfcBoiler "Water heater" in cold, hot, gas and exhaust systems', JSON.stringify(heat && heat.systems));
+      ok(heat && heat.class === 'IfcBoiler' && heat.systems.length === 5, 'the water heater: IfcBoiler "Water heater" in cold, hot, hot-return (0.11 MEP.3), gas and exhaust systems', JSON.stringify(heat && heat.systems));
     } else if (saved['equip-IFC4']) ok(false, 'mep07_check.py read the IFC4 file', out.slice(0, 300));
     if (e3) {
       const list = Object.values(e3.equipment);

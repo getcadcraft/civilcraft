@@ -308,7 +308,7 @@ export function trackMarks(track, sta) {
 }
 
 /** CV.3: `volumeBasis` 'bottom' (default) measures cut and fill to the lowest surface under the design (bottomSurface: pavement courses,
- *  template components, track), 'top' to the design's top as before; `extraLayers(sta)` adds more component lines (the templates'). Each section
+ *  template components, track), 'top' to the design's top as before; `extraLayers(sta, line)` adds more component lines (the templates', and the terrain templates' layers, line = { a, b, left, right }). Each section
  *  keeps both: `cut`/`fill`/`parts` follow the basis, `cutTop`/`fillTop` are always the top surface's, `basis` the runs measured to. */
 export function buildSections({ alignment, ground, design, regions = null, corridor = null, courses = null, track = null, sampling, from, to, volumeBasis = 'bottom', extraLayers = null }) {
   const smp = sampling || SAMPLE_DEFAULTS();
@@ -318,7 +318,7 @@ export function buildSections({ alignment, ground, design, regions = null, corri
     const g = surfaceSection(ground, line.a, line.b, -smp.left, smp.right);
     let d = design && design !== ground ? surfaceSection(design, line.a, line.b, -smp.left, smp.right) : g;
     if (d !== g && regions) d = clipRuns(d, regionSpans(line, regions));
-    const layers = [...(courses?.length ? layerMarks(courses, line) : []), ...(track ? trackMarks(track, sta) : []), ...(extraLayers ? extraLayers(sta) : [])];
+    const layers = [...(courses?.length ? layerMarks(courses, line) : []), ...(track ? trackMarks(track, sta) : []), ...(extraLayers ? extraLayers(sta, { a: line.a, b: line.b, left: smp.left, right: smp.right }) : [])];   // 0.12 pass 163: the sample line too (terrain template layers are found along it)
     const top = cutFill(g, d);
     const basis = d !== g && volumeBasis !== 'top' ? bottomSurface(d, layers) : d, cf = basis === d ? top : cutFill(g, basis);
     return { sta, a: line.a, b: line.b, c: line.c, left: smp.left, right: smp.right, ground: g, design: d, basis, cut: cf.cut, fill: cf.fill, cutTop: top.cut, fillTop: top.fill, parts: cf.parts, marks: corridor ? featureMarks(corridor, line) : [], layers };   // track: 0.7.1 71.26

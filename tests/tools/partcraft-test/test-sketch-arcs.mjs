@@ -31,7 +31,7 @@ export async function runSketchArcTests({ ok, section, near }) {
   ok(SA.METHOD_ORDER.length === 11 && SA.METHOD_ORDER.every((m) => A.METHODS[m]), 'the eleven methods (ten + Continue) are all arcs.js methods');
   ok(Object.keys(SA.CMD_METHOD).length === 11 && SA.CMD_METHOD['tool-arc-sed'] === 'SED', 'each has a tool-arc-<id> command');
   const lang = JSON.parse(fs.readFileSync(DEV + 'lang/en.json', 'utf8'));
-  ok(SA.METHOD_ORDER.every((m) => lang['ui.sketch.arc.method.' + m] && lang['ui.tb.sketchmenu.arc_' + m.toLowerCase()] && lang['input.cmd.sketch.arc-' + m.toLowerCase()]), 'lang/en.json names every method (menu, command, prompt)');
+  ok(SA.METHOD_ORDER.every((m) => lang['ui.sketch.arc.method.' + m.toLowerCase()] && lang['ui.tb.sketchmenu.arc_' + m.toLowerCase()] && lang['input.cmd.sketch.arc-' + m.toLowerCase()]), 'lang/en.json names every method (menu, command, prompt)');
   ok(Object.keys(lang).filter((k) => k.startsWith('ui.sketch.arc.') || k.includes('sketchmenu.arc_') || k.startsWith('input.cmd.sketch.arc-')).every((k) => lang['@context'][k]), 'every new key has its @context note');
 
   section('sketch arcs: each method makes the arc arcs.js solves (centre, start, end)');

@@ -66,7 +66,7 @@ export function toIfc(result, opts = {}) {
   const org = E('IFCORGANIZATION', '$', S('CadCraft'), '$', '$', '$');
   const person = E('IFCPERSON', '$', '$', S(''), '$', '$', '$', '$', '$');
   const pao = E('IFCPERSONANDORGANIZATION', person, org, '$');
-  const app = E('IFCAPPLICATION', org, S('0.11'), S('CadCraft pool generator'), S('cadcraft-pool'));
+  const app = E('IFCAPPLICATION', org, S('0.11'), S('CadCraft pool generator') /* i18n-ignore: application name written into the IFC file */, S('cadcraft-pool'));
   const oh = E('IFCOWNERHISTORY', pao, app, '$', '.ADDED.', '$', '$', '$', String(Math.floor(date.getTime() / 1000)));
   const units = E('IFCUNITASSIGNMENT', L([E('IFCSIUNIT', '*', '.LENGTHUNIT.', '.MILLI.', '.METRE.'), E('IFCSIUNIT', '*', '.AREAUNIT.', '$', '.SQUARE_METRE.'), E('IFCSIUNIT', '*', '.VOLUMEUNIT.', '$', '.CUBIC_METRE.'), E('IFCSIUNIT', '*', '.PLANEANGLEUNIT.', '$', '.RADIAN.')]));
   const o = P3([0, 0, 0]), ax = E('IFCAXIS2PLACEMENT3D', o, '$', '$');
@@ -76,7 +76,7 @@ export function toIfc(result, opts = {}) {
   const lpSite = E('IFCLOCALPLACEMENT', '$', ax), lpB = E('IFCLOCALPLACEMENT', lpSite, ax), lpS = E('IFCLOCALPLACEMENT', lpB, ax);
   const site = E('IFCSITE', G('site'), oh, S('Site'), '$', '$', lpSite, '$', '$', '.ELEMENT.', '$', '$', '$', '$', '$');
   const building = E('IFCBUILDING', G('building'), oh, S(name), '$', '$', lpB, '$', '$', '.ELEMENT.', '$', '$', '$');
-  const storey = E('IFCBUILDINGSTOREY', G('storey'), oh, S('Pool level'), '$', '$', lpS, '$', '$', '.ELEMENT.', '0.');
+  const storey = E('IFCBUILDINGSTOREY', G('storey'), oh, S('Pool level') /* i18n-ignore: storey name written into the IFC file */, '$', '$', lpS, '$', '$', '.ELEMENT.', '0.');
   E('IFCRELAGGREGATES', G('agg-project'), oh, '$', '$', project, L([site]));
   E('IFCRELAGGREGATES', G('agg-site'), oh, '$', '$', site, L([building]));
   E('IFCRELAGGREGATES', G('agg-building'), oh, '$', '$', building, L([storey]));
@@ -171,7 +171,7 @@ export function designRows(result) {
     ['Spec', 'IFCLABEL', result.spec ? result.spec.name : 'none'],
     ['FiguresFromSpec', 'IFCLABEL', Object.entries(b).filter(([, x]) => x.from === 'spec').map(([k]) => k).join(' ') || 'none'],
     ['FiguresNotFromAStandard', 'IFCLABEL', Object.entries(b).filter(([, x]) => x.from === 'start').map(([k]) => k).join(' ') || 'none'],
-    ['Notice', 'IFCLABEL', 'A drawing aid. Not a structural, hydraulic or safety design: a licensed engineer must design and check the pool.'],
+    ['Notice', 'IFCLABEL', 'A drawing aid. Not a structural, hydraulic or safety design: a licensed engineer must design and check the pool.' /* i18n-ignore: notice written into the IFC file */],
   ];
   return rows.map(([n, t, v]) => [n, t, typeof v === 'number' ? Number(v.toFixed(6)) : v]);
 }

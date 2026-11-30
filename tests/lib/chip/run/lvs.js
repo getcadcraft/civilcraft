@@ -21,10 +21,10 @@ const CELLNAME = (c) => String(c || '').replace(/[^\w$.-]/g, '');
 const TCLWORD = (f) => '{' + String(f).replace(/[{}\\]/g, '') + '}';
 
 export function extractSteps({ gds, cell, tech, out = 'out/layout.spice' } = {}) {
-  if (!gds || !cell || !tech) throw new Error('extractSteps: a GDSII file, its top cell and the Magic tech file');
-  const tcl = ['# made by CadCraft\'s Chip design add-on: layout netlist for LVS', 'drc off', 'gds readonly true', 'gds read ' + TCLWORD(gds), 'load ' + CELLNAME(cell),
-    'select top cell', 'extract no all', 'extract do local', 'extract all', 'ext2spice lvs', 'ext2spice -o ' + TCLWORD(out), 'quit -noprompt', ''].join('\n');
-  return { steps: [{ tool: 'magic', label: 'magic extract', args: ['-dnull', '-noconsole', '-T', tech, 'cc_extract.tcl'] }], extra: { 'cc_extract.tcl': tcl }, out };
+  if (!gds || !cell || !tech) throw new Error('extractSteps: a GDSII file, its top cell and the Magic tech file');   // i18n-ignore: developer assertion or Tcl/netgen script text
+  const tcl = ['# made by CadCraft\'s Chip design add-on: layout netlist for LVS', 'drc off', 'gds readonly true', 'gds read ' + TCLWORD(gds), 'load ' + CELLNAME(cell),   // i18n-ignore: developer assertion or Tcl/netgen script text
+    'select top cell', 'extract no all', 'extract do local', 'extract all', 'ext2spice lvs', 'ext2spice -o ' + TCLWORD(out), 'quit -noprompt', ''].join('\n');   // i18n-ignore: developer assertion or Tcl/netgen script text
+  return { steps: [{ tool: 'magic', label: 'magic extract', args: ['-dnull', '-noconsole', '-T', tech, 'cc_extract.tcl'] }], extra: { 'cc_extract.tcl': tcl }, out };   // i18n-ignore: developer assertion or Tcl/netgen script text
 }
 
 export function lvsSteps({ layout, layoutCell, schematic, schematicCell, setup, out = 'out/lvs.out', cells = [], gds = '', tech = '' } = {}) {
@@ -34,13 +34,13 @@ export function lvsSteps({ layout, layoutCell, schematic, schematicCell, setup, 
   const cell = (f, c) => (c ? f + ' ' + CELLNAME(c) : f);
   if (cells.length) {
     const sc = CELLNAME(schematicCell || layoutCell), lc = CELLNAME(layoutCell);
-    const read = (f) => (/\.s?v$/i.test(f) ? 'readnet verilog ' : 'readnet spice ') + TCLWORD(f) + ' $source';
-    const tcl = ['# made by CadCraft\'s Chip design add-on: layout versus schematic', 'set layout [readnet spice ' + TCLWORD(layout) + ']',
-      'set source [readnet spice ' + TCLWORD(cells[0]) + ']', ...cells.slice(1).map(read), read(schematic),
-      `lvs "$layout ${lc}" "$source ${sc}" ${TCLWORD(setup)} ${TCLWORD(out)} -json`, 'quit', ''].join('\n');
+    const read = (f) => (/\.s?v$/i.test(f) ? 'readnet verilog ' : 'readnet spice ') + TCLWORD(f) + ' $source';   // i18n-ignore: developer assertion or Tcl/netgen script text
+    const tcl = ['# made by CadCraft\'s Chip design add-on: layout versus schematic', 'set layout [readnet spice ' + TCLWORD(layout) + ']',   // i18n-ignore: developer assertion or Tcl/netgen script text
+      'set source [readnet spice ' + TCLWORD(cells[0]) + ']', ...cells.slice(1).map(read), read(schematic),   // i18n-ignore: developer assertion or Tcl/netgen script text
+      `lvs "$layout ${lc}" "$source ${sc}" ${TCLWORD(setup)} ${TCLWORD(out)} -json`, 'quit', ''].join('\n');   // i18n-ignore: developer assertion or Tcl/netgen script text
     return { steps: [...pre.steps, { tool: 'netgen', label: 'netgen lvs', args: ['-batch', 'source', 'cc_lvs.tcl'] }], extra: { ...pre.extra, 'cc_lvs.tcl': tcl }, collect: ['out/'] };
   }
-  return { steps: [...pre.steps, { tool: 'netgen', label: 'netgen lvs', args: ['-batch', 'lvs', cell(layout, layoutCell), cell(schematic, schematicCell || layoutCell), setup, out, '-json'] }], extra: pre.extra, collect: ['out/'] };
+  return { steps: [...pre.steps, { tool: 'netgen', label: 'netgen lvs', args: ['-batch', 'lvs', cell(layout, layoutCell), cell(schematic, schematicCell || layoutCell), setup, out, '-json'] }], extra: pre.extra, collect: ['out/'] };   // i18n-ignore: developer assertion or Tcl/netgen script text
 }
 
 export function parseLvsText(text) {

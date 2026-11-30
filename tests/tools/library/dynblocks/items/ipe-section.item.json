@@ -1,0 +1,327 @@
+{
+ "format": "cadcraft-library-item",
+ "format_version": 1,
+ "uuid": "6e6c97d0-2688-5ce9-bf67-c76a7a1c091d",
+ "version": 1,
+ "name": "Parametric I-section (IPE), cross-section",
+ "kind": "symbol",
+ "category": "structural/steel",
+ "description": "An I-section drawn from its five sizes, root radius included, with a size table of six IPE sections (EN 10365 nominal sizes). Type your own sizes for any other I-section.",
+ "maker": "",
+ "model": "",
+ "ifc": {
+  "class": "IfcBeam",
+  "predefined": "NOTDEFINED"
+ },
+ "plan": {
+  "layers": [
+   {
+    "name": "PB-OUTLINE",
+    "color": 7
+   },
+   {
+    "name": "PB-DETAIL",
+    "color": 8
+   },
+   {
+    "name": "PB-CENTER",
+    "color": 1
+   },
+   {
+    "name": "PB-TEXT",
+    "color": 3
+   }
+  ],
+  "entities": [
+   {
+    "type": "poly",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "pts": [
+     [
+      -50,
+      -100
+     ],
+     [
+      50,
+      -100
+     ],
+     [
+      50,
+      -91.5
+     ],
+     [
+      14.8,
+      -91.5,
+      -0.414
+     ],
+     [
+      2.8,
+      -79.5
+     ],
+     [
+      2.8,
+      79.5,
+      -0.414
+     ],
+     [
+      14.8,
+      91.5
+     ],
+     [
+      50,
+      91.5
+     ],
+     [
+      50,
+      100
+     ],
+     [
+      -50,
+      100
+     ],
+     [
+      -50,
+      91.5
+     ],
+     [
+      -14.8,
+      91.5,
+      -0.414
+     ],
+     [
+      -2.8,
+      79.5
+     ],
+     [
+      -2.8,
+      -79.5,
+      -0.414
+     ],
+     [
+      -14.8,
+      -91.5
+     ],
+     [
+      -50,
+      -91.5
+     ]
+    ],
+    "closed": true
+   },
+   {
+    "type": "line",
+    "layer": "PB-CENTER",
+    "color": null,
+    "x1": -65,
+    "y1": 0,
+    "x2": 65,
+    "y2": 0
+   },
+   {
+    "type": "line",
+    "layer": "PB-CENTER",
+    "color": null,
+    "x1": 0,
+    "y1": -115,
+    "x2": 0,
+    "y2": 115
+   }
+  ]
+ },
+ "body": null,
+ "params": {
+  "width": 100,
+  "depth": 200,
+  "remarks": "Parametric block: the sizes here are its starting sizes."
+ },
+ "source_attrs": {},
+ "license": {
+  "id": "CC0-1.0"
+ },
+ "dynamic": {
+  "format": "cadcraft-parametric-block",
+  "version": 1,
+  "params": [
+   {
+    "name": "H",
+    "expr": "200",
+    "kind": "length",
+    "min": 20,
+    "max": 2000,
+    "note": "Depth of the section"
+   },
+   {
+    "name": "B",
+    "expr": "100",
+    "kind": "length",
+    "min": 10,
+    "max": 1000,
+    "note": "Flange width"
+   },
+   {
+    "name": "TW",
+    "expr": "5.6",
+    "kind": "length",
+    "min": 1,
+    "max": 100,
+    "note": "Web thickness"
+   },
+   {
+    "name": "TF",
+    "expr": "8.5",
+    "kind": "length",
+    "min": 1,
+    "max": 200,
+    "note": "Flange thickness"
+   },
+   {
+    "name": "R",
+    "expr": "12",
+    "kind": "length",
+    "min": 0.1,
+    "max": 100,
+    "note": "Root radius"
+   }
+  ],
+  "acts": [
+   {
+    "t": "set",
+    "key": 0,
+    "f": {
+     "x0": "-B / 2",
+     "y0": "-H / 2",
+     "x1": "B / 2",
+     "y1": "-H / 2",
+     "x2": "B / 2",
+     "y2": "-H / 2 + TF",
+     "x3": "TW / 2 + R",
+     "y3": "-H / 2 + TF",
+     "x4": "TW / 2",
+     "y4": "-H / 2 + TF + R",
+     "x5": "TW / 2",
+     "y5": "H / 2 - TF - R",
+     "x6": "TW / 2 + R",
+     "y6": "H / 2 - TF",
+     "x7": "B / 2",
+     "y7": "H / 2 - TF",
+     "x8": "B / 2",
+     "y8": "H / 2",
+     "x9": "-B / 2",
+     "y9": "H / 2",
+     "x10": "-B / 2",
+     "y10": "H / 2 - TF",
+     "x11": "-TW / 2 - R",
+     "y11": "H / 2 - TF",
+     "x12": "-TW / 2",
+     "y12": "H / 2 - TF - R",
+     "x13": "-TW / 2",
+     "y13": "-H / 2 + TF + R",
+     "x14": "-TW / 2 - R",
+     "y14": "-H / 2 + TF",
+     "x15": "-B / 2",
+     "y15": "-H / 2 + TF"
+    }
+   },
+   {
+    "t": "set",
+    "key": 1,
+    "f": {
+     "x1": "-B / 2 - 15",
+     "x2": "B / 2 + 15"
+    }
+   },
+   {
+    "t": "set",
+    "key": 2,
+    "f": {
+     "y1": "-H / 2 - 15",
+     "y2": "H / 2 + 15"
+    }
+   }
+  ],
+  "grips": [
+   {
+    "t": "list",
+    "name": "Section",
+    "table": "Section",
+    "x": "B / 2",
+    "y": "H / 2"
+   }
+  ],
+  "tables": [
+   {
+    "name": "Section",
+    "cols": [
+     "H",
+     "B",
+     "TW",
+     "TF",
+     "R"
+    ],
+    "rows": [
+     {
+      "name": "IPE 100",
+      "vals": [
+       "100",
+       "55",
+       "4.1",
+       "5.7",
+       "7"
+      ]
+     },
+     {
+      "name": "IPE 160",
+      "vals": [
+       "160",
+       "82",
+       "5",
+       "7.4",
+       "9"
+      ]
+     },
+     {
+      "name": "IPE 200",
+      "vals": [
+       "200",
+       "100",
+       "5.6",
+       "8.5",
+       "12"
+      ]
+     },
+     {
+      "name": "IPE 240",
+      "vals": [
+       "240",
+       "120",
+       "6.2",
+       "9.8",
+       "15"
+      ]
+     },
+     {
+      "name": "IPE 300",
+      "vals": [
+       "300",
+       "150",
+       "7.1",
+       "10.7",
+       "15"
+      ]
+     },
+     {
+      "name": "IPE 400",
+      "vals": [
+       "400",
+       "180",
+       "8.6",
+       "13.5",
+       "21"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

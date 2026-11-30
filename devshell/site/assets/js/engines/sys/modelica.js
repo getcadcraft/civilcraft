@@ -12,6 +12,7 @@
  */
 import { Model, step, sine } from './model.js';
 import { problem } from './solve.js';
+import { msg as say } from './messages.js';
 
 function strip(src) { return src.replace(/"[^"]*"/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ').replace(/annotation\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*;?/g, ' '); }
 
@@ -20,13 +21,13 @@ function evalExpr(text, vars) {
   const peek = () => toks[i], next = () => toks[i++];
   function prim() {
     const t = next();
-    if (t === undefined) throw new Error('unexpected end of expression');
+    if (t === undefined) throw new Error(say('blockdiagram.m.modelica.unexpected_end_of_expression'));
     if (t === '(') { const v = add(); if (next() !== ')') throw new Error('missing )'); return v; }
     if (t === '-') return -pow(); if (t === '+') return pow();
     if (/^[\d.]/.test(t)) return parseFloat(t);
     if (Object.prototype.hasOwnProperty.call(vars, t)) return vars[t];
     if (t === 'pi') return Math.PI;
-    throw new Error('unknown name ' + t);
+    throw new Error(say('blockdiagram.m.modelica.unknown_name', { t }));
   }
   function pow() { const b = prim(); if (peek() === '^') { next(); return Math.pow(b, pow()); } return b; }
   function mul() { let v = pow(); while (peek() === '*' || peek() === '/') v = next() === '*' ? v * pow() : v / pow(); return v; }
@@ -59,22 +60,22 @@ export function readModelica(text) {
   if (!m) { P('nomodel', 'No `model … end …;` found.'); return { ok: false, problems }; }
   const name = m[1], body = m[2], eqIdx = body.search(/\bequation\b/);
   const decls = (eqIdx < 0 ? body : body.slice(0, eqIdx)), eqs = eqIdx < 0 ? '' : body.slice(eqIdx + 8);
-  if (/\balgorithm\b|\bextends\b|\bwhen\b|\bif\b.*\bthen\b/.test(src)) P('unsupported', 'algorithm sections, extends, when and if are not part of the supported subset.');
+  if (/\balgorithm\b|\bextends\b|\bwhen\b|\bif\b.*\bthen\b/.test(src)) P('unsupported', say('blockdiagram.m.modelica.algorithm_sections_extends_when_and'));
   const vars = {}, comps = new Map();
   for (const raw of decls.split(';').map((s) => s.trim()).filter(Boolean)) {
     let mm = raw.match(/^(?:final\s+)?parameter\s+(?:Real|Modelica\.SIunits\.\w+|Integer)\s+(\w+)\s*=\s*([\s\S]+)$/);
-    if (mm) { try { vars[mm[1]] = evalExpr(mm[2], vars); } catch (e) { P('param', `parameter ${mm[1]}: ${e.message}`); } continue; }
+    if (mm) { try { vars[mm[1]] = evalExpr(mm[2], vars); } catch (e) { P('param', say('blockdiagram.m.modelica.parameter', { mm: mm[1], message: e.message })); } continue; }
     mm = raw.match(/^((?:\w+\.)+\w+)\s+(\w+)\s*(?:\(([\s\S]*)\))?$/);
-    if (!mm) { P('decl', `Cannot read the declaration "${raw.slice(0, 60)}".`); continue; }
+    if (!mm) { P('decl', say('blockdiagram.m.modelica.cannot_read_the_declaration', { raw: raw.slice(0, 60) })); continue; }
     const [, cls, cname, mods] = mm, C = CLASSES[keyOf(cls)];
-    if (!C) { P('class', `${cname}: the class ${cls} is not in the supported subset.`); continue; }
+    if (!C) { P('class', say('blockdiagram.m.modelica.the_class_is_not_in', { cname, cls })); continue; }
     const par = { ...C.par }, st = {};
     for (const part of splitTop(mods || '')) {
       const sm = part.trim().match(/^(\w+)\s*\(\s*start\s*=\s*([\s\S]+)\)$/);
-      if (sm) { try { st[sm[1]] = evalExpr(sm[2], vars); } catch (e) { P('mod', `${cname}.${sm[1]}(start): ${e.message}`); } continue; }
+      if (sm) { try { st[sm[1]] = evalExpr(sm[2], vars); } catch (e) { P('mod', say('blockdiagram.m.modelica.start', { cname, sm: sm[1], message: e.message })); } continue; }
       const em = part.trim().match(/^(\w+)\s*=\s*([\s\S]+)$/);
-      if (!em) { if (part.trim()) P('mod', `${cname}: cannot read the modifier "${part.trim()}".`); continue; }
-      if (!(em[1] in par)) { P('mod', `${cname}: ${cls} has no parameter ${em[1]} in this subset.`); continue; }
+      if (!em) { if (part.trim()) P('mod', say('blockdiagram.m.modelica.cannot_read_the_modifier', { cname, part: part.trim() })); continue; }
+      if (!(em[1] in par)) { P('mod', say('blockdiagram.m.modelica.has_no_parameter_in_this', { cname, cls, em: em[1] })); continue; }
       try { par[em[1]] = evalExpr(em[2], vars); } catch (e) { P('mod', `${cname}.${em[1]}: ${e.message}`); }
     }
     comps.set(cname, { C, par, st, cls });
@@ -85,7 +86,7 @@ export function readModelica(text) {
   for (const [cn, c] of comps) for (const pt of c.C.ports) { find(cn + '.' + pt); dom.set(cn + '.' + pt, c.C.domain || 'electrical'); }
   for (const e of eqs.split(';').map((s) => s.trim()).filter(Boolean)) {
     const cm = e.match(/^connect\s*\(\s*([\w.]+)\s*,\s*([\w.]+)\s*\)$/);
-    if (!cm) { P('equation', `Only connect(a, b) equations are supported; found "${e.slice(0, 60)}".`); continue; }
+    if (!cm) { P('equation', say('blockdiagram.m.modelica.only_connect_a_b_equations', { e: e.slice(0, 60) })); continue; }
     const [a, b] = [cm[1], cm[2]];
     if (!parent.has(a) || !parent.has(b)) { P('connect', `connect(${a}, ${b}): unknown port.`); continue; }
     if (dom.get(a) !== dom.get(b)) { P('domain', `connect(${a}, ${b}) joins ${dom.get(a)} to ${dom.get(b)}.`); continue; }
@@ -99,6 +100,6 @@ export function readModelica(text) {
     const a = {}; for (const pt of c.C.ports) a[pt] = nodeOf(cn + '.' + pt);
     for (const el of c.C.make(cn, c.par, a, c.st)) model.add(el);
   }
-  if (!gnd.size && [...comps.values()].some((c) => !c.C.domain)) problems.push(problem('modelica.noground', 'warning', 'The electrical part has no Ground component, so its potentials are undetermined.', []));
+  if (!gnd.size && [...comps.values()].some((c) => !c.C.domain)) problems.push(problem('modelica.noground', 'warning', say('blockdiagram.m.modelica.the_electrical_part_has_no'), []));
   return { ok: true, model, name, problems };
 }

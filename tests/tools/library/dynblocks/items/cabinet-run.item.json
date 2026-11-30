@@ -1,0 +1,216 @@
+{
+ "format": "cadcraft-library-item",
+ "format_version": 1,
+ "uuid": "e30144c8-d424-5d01-94f6-af8957afa164",
+ "version": 1,
+ "name": "Parametric base cabinet run",
+ "kind": "furniture",
+ "category": "casework/base",
+ "description": "A run of base cabinets in plan, back to the wall: number of units, unit width from a list, depth, and a worktop that overhangs the front by 20.",
+ "maker": "",
+ "model": "",
+ "ifc": {
+  "class": "IfcFurniture",
+  "predefined": "NOTDEFINED"
+ },
+ "plan": {
+  "layers": [
+   {
+    "name": "PB-OUTLINE",
+    "color": 7
+   },
+   {
+    "name": "PB-DETAIL",
+    "color": 8
+   },
+   {
+    "name": "PB-CENTER",
+    "color": 1
+   },
+   {
+    "name": "PB-TEXT",
+    "color": 3
+   }
+  ],
+  "entities": [
+   {
+    "type": "poly",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "pts": [
+     [
+      0,
+      -580
+     ],
+     [
+      600,
+      -580
+     ],
+     [
+      600,
+      0
+     ],
+     [
+      0,
+      0
+     ]
+    ],
+    "closed": true
+   },
+   {
+    "type": "poly",
+    "layer": "PB-DETAIL",
+    "color": null,
+    "pts": [
+     [
+      0,
+      -600
+     ],
+     [
+      1800,
+      -600
+     ],
+     [
+      1800,
+      0
+     ],
+     [
+      0,
+      0
+     ]
+    ],
+    "closed": true
+   },
+   {
+    "type": "text",
+    "layer": "PB-TEXT",
+    "color": null,
+    "x": 60,
+    "y": -200,
+    "h": 70,
+    "rot": 0,
+    "value": "3 x 600"
+   }
+  ]
+ },
+ "body": null,
+ "params": {
+  "width": 1800,
+  "depth": 600,
+  "height": 900,
+  "remarks": "Parametric block: the sizes here are its starting sizes."
+ },
+ "source_attrs": {},
+ "license": {
+  "id": "CC0-1.0"
+ },
+ "dynamic": {
+  "format": "cadcraft-parametric-block",
+  "version": 1,
+  "params": [
+   {
+    "name": "Units",
+    "expr": "3",
+    "kind": "count",
+    "min": 1,
+    "max": 30,
+    "step": 1
+   },
+   {
+    "name": "UnitWidth",
+    "expr": "600",
+    "kind": "length",
+    "list": [
+     300,
+     400,
+     450,
+     500,
+     600,
+     800,
+     900,
+     1000
+    ]
+   },
+   {
+    "name": "Depth",
+    "expr": "580",
+    "kind": "length",
+    "min": 300,
+    "max": 700,
+    "step": 10
+   }
+  ],
+  "acts": [
+   {
+    "t": "set",
+    "key": 0,
+    "f": {
+     "x0": "0",
+     "y0": "-Depth",
+     "x1": "UnitWidth",
+     "y1": "-Depth",
+     "x2": "UnitWidth",
+     "y2": "0",
+     "x3": "0",
+     "y3": "0"
+    }
+   },
+   {
+    "t": "array",
+    "keys": [
+     0
+    ],
+    "n": "Units",
+    "dx": "UnitWidth",
+    "dy": "0"
+   },
+   {
+    "t": "set",
+    "key": 1,
+    "f": {
+     "x0": "0",
+     "y0": "-Depth - 20",
+     "x1": "Units * UnitWidth",
+     "y1": "-Depth - 20",
+     "x2": "Units * UnitWidth",
+     "y2": "0",
+     "x3": "0",
+     "y3": "0"
+    }
+   },
+   {
+    "t": "label",
+    "key": 2,
+    "text": "{Units} x {UnitWidth}"
+   }
+  ],
+  "grips": [
+   {
+    "t": "linear",
+    "name": "Units",
+    "param": "Units",
+    "x": "Units * UnitWidth",
+    "y": "-Depth / 2",
+    "ax": 1,
+    "ay": 0,
+    "m": "1 / UnitWidth"
+   },
+   {
+    "t": "linear",
+    "name": "Depth",
+    "param": "Depth",
+    "x": "Units * UnitWidth / 2",
+    "y": "-Depth - 20",
+    "ax": 0,
+    "ay": -1
+   },
+   {
+    "t": "list",
+    "name": "Unit width",
+    "param": "UnitWidth",
+    "x": "UnitWidth / 2",
+    "y": "-Depth / 2"
+   }
+  ]
+ }
+}

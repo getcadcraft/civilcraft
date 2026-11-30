@@ -1,0 +1,156 @@
+{
+ "format": "cadcraft-library-item",
+ "format_version": 1,
+ "uuid": "4d0806c2-c7f4-572a-8de5-660bc07d57a3",
+ "version": 1,
+ "name": "Parametric table, rectangular",
+ "kind": "furniture",
+ "category": "furniture/tables",
+ "description": "A rectangular table in plan. Drag the two arrows, or type a width and a depth: 600 to 3000 by 400 to 1500, in steps of 50.",
+ "maker": "",
+ "model": "",
+ "ifc": {
+  "class": "IfcFurniture",
+  "predefined": "NOTDEFINED"
+ },
+ "plan": {
+  "layers": [
+   {
+    "name": "PB-OUTLINE",
+    "color": 7
+   },
+   {
+    "name": "PB-DETAIL",
+    "color": 8
+   },
+   {
+    "name": "PB-CENTER",
+    "color": 1
+   },
+   {
+    "name": "PB-TEXT",
+    "color": 3
+   }
+  ],
+  "entities": [
+   {
+    "type": "poly",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "pts": [
+     [
+      0,
+      0
+     ],
+     [
+      1500,
+      0
+     ],
+     [
+      1500,
+      750
+     ],
+     [
+      0,
+      750
+     ]
+    ],
+    "closed": true
+   },
+   {
+    "type": "text",
+    "layer": "PB-TEXT",
+    "color": null,
+    "x": 60,
+    "y": 60,
+    "h": 70,
+    "rot": 0,
+    "value": "1500 x 750"
+   }
+  ]
+ },
+ "body": null,
+ "params": {
+  "width": 1500,
+  "depth": 750,
+  "height": 740,
+  "remarks": "Parametric block: the sizes here are its starting sizes."
+ },
+ "source_attrs": {},
+ "license": {
+  "id": "CC0-1.0"
+ },
+ "dynamic": {
+  "format": "cadcraft-parametric-block",
+  "version": 1,
+  "params": [
+   {
+    "name": "Width",
+    "expr": "1500",
+    "kind": "length",
+    "min": 600,
+    "max": 3000,
+    "step": 50
+   },
+   {
+    "name": "Depth",
+    "expr": "750",
+    "kind": "length",
+    "min": 400,
+    "max": 1500,
+    "step": 50
+   }
+  ],
+  "acts": [
+   {
+    "t": "stretch",
+    "keys": [
+     0
+    ],
+    "x0": 1499,
+    "y0": -100000,
+    "x1": 100000,
+    "y1": 100000,
+    "dx": "Width - 1500",
+    "dy": "0"
+   },
+   {
+    "t": "stretch",
+    "keys": [
+     0
+    ],
+    "x0": -100000,
+    "y0": 749,
+    "x1": 100000,
+    "y1": 100000,
+    "dx": "0",
+    "dy": "Depth - 750"
+   },
+   {
+    "t": "label",
+    "key": 1,
+    "text": "{Width} x {Depth}"
+   }
+  ],
+  "grips": [
+   {
+    "t": "linear",
+    "name": "Width",
+    "param": "Width",
+    "x": "Width",
+    "y": "Depth / 2",
+    "ax": 1,
+    "ay": 0
+   },
+   {
+    "t": "linear",
+    "name": "Depth",
+    "param": "Depth",
+    "x": "Width / 2",
+    "y": "Depth",
+    "ax": 0,
+    "ay": 1
+   }
+  ]
+ }
+}

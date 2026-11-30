@@ -44,7 +44,7 @@ Each section shows a grid with offsets and elevations, the ground (dashed), the 
 
 A corridor can have layers under the pavement: pavement courses, template components, track. The select **Volumes measured to** in the section bar chooses what cut and fill run to:
 
-- **Bottom surface** (the start): to the bottom of those components, so the cut includes the depth of the pavement build-up.
+- **Bottom surface** (the start): to the bottom of those components, so the cut includes the depth of the pavement build-up. The bottom of a terrain template's layers counts the same way (topsoil on a pad, base under a parking lot), and the earthwork totals follow it too.
 - **Top surface**: to the top of the design only, as before components counted.
 
 The areas in the header, the volumes below, the CSV and the mass haul all follow this choice, and it is saved with the project.

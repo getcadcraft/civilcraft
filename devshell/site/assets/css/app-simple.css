@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* The Simple layouts (0.12 DC.128): big buttons with text labels, one calm column, the command line kept but not shown. Loaded by assets/js/app-simple.js
+   only while a simple-* layout is on; every rule starts with the layout's body class, so no other layout changes. Tokens only, rem. */
+body[class*="ws-layout-simple-"] .tbx-toolbox { min-width: 15rem; }
+body[class*="ws-layout-simple-"] .tbx-head { font-size: 1rem; padding: .6rem .75rem; }
+body[class*="ws-layout-simple-"] .tbx-tools { gap: .35rem; padding: .35rem .6rem .75rem; }
+body[class*="ws-layout-simple-"] .tbx-tool { min-height: 3.25rem; padding: .5rem .85rem; font-size: 1.0625rem; gap: .85rem; border-radius: .5rem; }
+body[class*="ws-layout-simple-"] .tbx-tool .bi { font-size: 1.5rem; }
+body[class*="ws-layout-simple-"] .tbx-tool .ws-icon { width: 1.75rem; height: 1.75rem; }
+/* the person's "icons only" or "labels only" setting never takes the words away here */
+body[class*="ws-layout-simple-"][data-shell-tb] .tbx-tool > span, body[class*="ws-layout-simple-"][data-shell-tb] .tbx-head > span { display: inline; }
+body[class*="ws-layout-simple-"][data-shell-tb] .tbx-tool { width: auto; height: auto; justify-content: flex-start; }
+body[class*="ws-layout-simple-"][data-shell-tb] .tbx-tool :is(.bi, .ws-icon) { display: inline-block; }
+body[class*="ws-layout-simple-"][data-shell-tb] .tbx-tools { grid-template-columns: minmax(min-content, 1fr); }
+/* the way back */
+.simple-all { display: flex; align-items: center; gap: .6rem; margin: .5rem .6rem .25rem; padding: .55rem .85rem; font: inherit; font-size: 1rem; font-weight: 600; color: var(--ink); background: var(--sheet); border: 1px solid var(--layer, var(--action)); border-radius: .5rem; cursor: pointer; text-align: left; }
+.simple-all .bi { font-size: 1.25rem; color: var(--layer, var(--action)); }
+.simple-all:hover { background: color-mix(in srgb, var(--layer, var(--action)) 12%, var(--sheet)); }
+.simple-all:focus-visible { outline: var(--pen-2, 2px) solid var(--action); outline-offset: 2px; }
+/* the options bar reads bigger: it carries the prompt the command line would have shown */
+body[class*="ws-layout-simple-"] .ws-options { font-size: 1rem; }
+/* CadCraft's own command line is not shown (the options bar carries the prompt) but stays in the page, so typing anywhere still reaches it and a command still runs */
+body[class*="ws-layout-simple-"] [data-cmd-bar] { position: absolute !important; left: 0; bottom: 0; width: 1px !important; height: 1px !important; min-height: 0 !important; overflow: hidden; opacity: 0; pointer-events: none; border: 0; padding: 0; margin: 0; }

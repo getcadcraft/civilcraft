@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Hech bir joy sigʻmaydi: uchastkani kattaroq yoki joylarni kichikroq qiling.",
   "sp.pk.fine": "Transport vositasi eng qiyin joyga qoʻshnilariga tegmasdan va burilish chegarasi ichida kiradi.",
   "sp.pk.trouble": "{n} ta qoʻshni joyga tegiladi va {p} ta burilish yoki boʻgʻin chegarasiga yetiladi.",
-  "sp.pk.note": "Eng qiyin joy oxirgi qatordagi oxirgi joy. Yoʻl yoʻlakdan silliqlangan burilish; haqiqiy haydovchi yaxshiroq yoki yomonroq qilishi mumkin."
+  "sp.pk.note": "Eng qiyin joy oxirgi qatordagi oxirgi joy. Yoʻl yoʻlakdan silliqlangan burilish; haqiqiy haydovchi yaxshiroq yoki yomonroq qilishi mumkin.",
+  "sp.fig.field": "Rasm",
+  "sp.fig.value": "Qiymat",
+  "sp.fig.source": "Qayerdan oʻqildi",
+  "sp.fig.check": "Inson tomonidan tekshirilgan",
+  "sp.fig.link": "matnni ochish",
+  "sp.fig.read": "{date} sanada oʻqilgan",
+  "sp.fig.notchecked": "tekshirilmagan",
+  "sp.fig.checked": "{date} sanasida tekshirilgan",
+  "sp.fig.tick": "{field} manbaga nisbatan tekshirilgan deb belgilang",
+  "sp.fig.some": "{n} ta rasm tekshirildi, jami {total} ta. Rasm, shaxs uni keltirilgan matn bilan solishtirib belgilamaguncha, tekshirilgan hisoblanmaydi.",
+  "sp.fig.all": "Barcha {total} ta rasm manbalari bilan solishtirilib belgilandi.",
+  "sp.fig.dropped": "Manbasi toʻliq boʻlmagani uchun chiqarib tashlangan rasmlar: {list}."
 }

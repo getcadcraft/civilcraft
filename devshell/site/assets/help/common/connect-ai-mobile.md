@@ -12,7 +12,7 @@ An AI app on a phone or tablet cannot read a settings file on your computer, so 
 
 ## How
 
-1. On the computer, open **CadCraft Studio › Connect your AI** and choose **Hosted connector**. Studio shows the address to add and asks you to sign in.
+1. On the computer, open **CadCraft Studio › Settings › Studio › AI in Studio › Connect your AI** and choose **Hosted connector**. Studio shows the address to add and asks you to sign in.
 2. In your AI app, add a connector (a "remote" or "custom" connector) with that address and sign in when asked.
 3. Keep Studio open. When it is closed the AI app says CadCraft is not reachable.
 

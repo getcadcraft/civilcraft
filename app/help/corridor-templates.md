@@ -69,7 +69,7 @@ Open {{ui:Surface}} › {{ui:More}} › {{ui:Terrain templates…}} (or type {{c
 - the **terrain**: the existing ground or the proposed surface,
 - the **shape** that clips it: the whole terrain, a parcel, a pad or a closed feature line. Several terrain templates can use different shapes on the same terrain.
 
-Each layer lists its thickness, plan area and volume. Volume is the plan area times the thickness, the thickness measured straight down; the area is measured on a grid, and the draped (sloped) area is given too. The shapes are drawn on the plan on the layer C-TOPO-TMPL. Terrain templates do not change the proposed surface.
+Each layer lists its thickness, plan area and volume. Volume is the plan area times the thickness, the thickness measured straight down; the area is measured on a grid, and the draped (sloped) area is given too. The shapes are drawn on the plan on the layer C-TOPO-TMPL. The layers are drawn in the cross sections, in a free section and in the 3D view ([Cut a section through the model](topic:model-cut)). Terrain templates do not change the proposed surface, but the bottom of their layers is part of the bottom surface that cut and fill are measured to (see [Sample lines and cross sections](topic:sections)): a 0.5 ft topsoil layer on a pad takes 0.5 ft of the depth of fill out of the pad's volume, in the section table and in the earthwork totals alike. Choose the top surface there to measure to the top of the design only.
 
 ## Materials and quantities
 

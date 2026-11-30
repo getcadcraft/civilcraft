@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Tidak ada petak yang muat: perbesar persil atau perkecil petak.",
   "sp.pk.fine": "Kendaraan masuk ke petak terberat tanpa menyentuh petak di sebelahnya dan tetap dalam batas kemudinya.",
   "sp.pk.trouble": "{n} petak di sebelahnya tersentuh dan {p} batas kemudi atau artikulasi tercapai.",
-  "sp.pk.note": "Petak terberat adalah yang terakhir di baris terakhir. Jalurnya adalah belokan halus dari gang; pengemudi sungguhan mungkin lebih baik atau lebih buruk."
+  "sp.pk.note": "Petak terberat adalah yang terakhir di baris terakhir. Jalurnya adalah belokan halus dari gang; pengemudi sungguhan mungkin lebih baik atau lebih buruk.",
+  "sp.fig.field": "Angka",
+  "sp.fig.value": "Nilai",
+  "sp.fig.source": "Tempat dibaca",
+  "sp.fig.check": "Diperiksa oleh seseorang",
+  "sp.fig.link": "buka teks",
+  "sp.fig.read": "dibaca pada {date}",
+  "sp.fig.notchecked": "belum diperiksa",
+  "sp.fig.checked": "diperiksa {date}",
+  "sp.fig.tick": "Tandai {field} sudah diperiksa terhadap sumbernya",
+  "sp.fig.some": "{n} dari {total} angka sudah diperiksa. Angka belum dianggap diperiksa sebelum seseorang menandainya terhadap teks yang dikutipnya.",
+  "sp.fig.all": "Semua {total} angka sudah ditandai diperiksa terhadap sumbernya.",
+  "sp.fig.dropped": "Angka dikeluarkan karena sumbernya tidak lengkap: {list}."
 }

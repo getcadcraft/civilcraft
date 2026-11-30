@@ -54,11 +54,19 @@ Ask in plain words, for example "what is the ground elevation every 50 feet alon
 
 ## Without opening CivilCraft
 
-The CadCraft file server for assistants (`npx @getcadcraft/mcp`) and the `cadcraft` command line open saved CivilCraft projects (`.civilcraft.json`) and points files with CivilCraft's own code, no window: the same reading tools, adding points, saving the project, LandXML and the site in 3D as OpenUSD. `cadcraft convert site.civilcraft.json site.xml` writes LandXML from the command line. Opening LandXML, the DWG export and the Landscape workspace's tools still need the CivilCraft window.
+The CadCraft file server for assistants (`npx @getcadcraft/mcp`) and the `cadcraft` command line open saved CivilCraft projects (`.civilcraft`, or an older `.civilcraft.json`) and points files with CivilCraft's own code, no window: the same reading tools, adding points, saving the project, LandXML and the site in 3D as OpenUSD. `cadcraft convert site.civilcraft.json site.xml` writes LandXML from the command line. Opening LandXML, the DWG export and the Landscape workspace's tools still need the CivilCraft window.
 
 ## Turn it off
 
 Untick **Let AI assistants and scripts use CivilCraft**. Every assistant is disconnected straight away, and the setting is kept for next time.
+
+## Start with what it can do, and long jobs
+
+Before it begins, an assistant connected through Studio can ask for an overview: which apps are open and taking assistants, what you allowed in each, what each app's tools can read, change, save or export (one line on each), which of them only check, the units the app works in, the ready-made workflows that go with it, and which tools go together (for example: try a change with a preview first, then run a check). It is made from what the apps and your allowed add-ons offer right now, so it is never out of date.
+
+The assistant also hears when that list changes. When you open an app, switch assistants on or off, change what is allowed, or allow or take back an add-on's tools, an assistant connected with Studio's connect command is told within a few seconds and asks for the new list by itself. One that connects by address and token sees the change the next time it asks.
+
+Long jobs say how far they are and can be stopped. When an assistant gives up waiting for a long call, Studio stops waiting too and tells the app to stop. A change that is already being made is finished, never left half done, so it is still one step you can undo. The progress notes reach assistants that run the command-line server; through Studio they do not yet.
 
 ## See also
 

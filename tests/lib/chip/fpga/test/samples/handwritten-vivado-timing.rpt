@@ -1,0 +1,12 @@
+SAMPLE WRITTEN BY HAND, NOT A RECORDING (see README.txt)
+------------------------------------------------------------------------------------------------
+| Design Timing Summary
+| ---------------------
+------------------------------------------------------------------------------------------------
+
+    WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints
+    -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------
+      6.512        0.000                      0                    9        0.264        0.000                      0                    9
+
+
+All user specified timing constraints are met.

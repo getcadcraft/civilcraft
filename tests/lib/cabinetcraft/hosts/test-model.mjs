@@ -130,6 +130,32 @@ if (!/modelcraft/.test(APP)) { ok(true, 'not ModelCraft: skipped'); } else {
   ok(![...model.root.insts.values()].some((i) => i.tag === 'CabinetCraft / cabinets'), 'Undo twice more: the model is as before');
   model.redo();
   ok([...model.root.insts.values()].some((i) => i.tag === 'CabinetCraft / cabinets'), 'Redo puts it back');
+  // 0.12 DOME.13 (hosts2): api.model.setVisible(ids, visible), the hide call the Dome add-on uses for "Hide the skin": through ModelCraft's own hide (the `hidden` flag the Outliner's eyes read)
+  {
+    window_ccAddonModel();   // the host object the test built above lacks setVisible: add the one modelcraft.js carries
+    globalThis.window.ccAddonModel.setVisible = (owner, ids, visible, opts = {}) => { const n = AB.setVisible(model, { ownerName: opts.ownerName, ids, visible: !!visible, label: visible ? 'Unhide' : 'Hide' }); refreshed++; return n; };
+    const api = captured, mdl = api.model;
+    ok(typeof mdl.setVisible === 'function', 'api.model.setVisible exists where the body host has it');
+    await mdl.addBodies('hide-demo', [{ name: 'Wall', color: '#999999', box: [0, 0, 0, 100, 100, 100] }, { name: 'Foam', color: '#eeeeaa', box: [0, 0, 100, 100, 100, 110], in: 'Skin' }, { name: 'Membrane', color: '#335577', box: [0, 0, 110, 100, 100, 111], in: 'Skin' }], { name: 'Hide demo' });
+    const inst = [...model.root.insts].find(([, i]) => i.tag === 'CabinetCraft / hide-demo'), top = model.defs.get(inst[1].def);
+    const subs = [...top.insts].filter(([, i]) => model.defs.get(i.def).name === 'Skin');
+    const steps0 = model.undoStack.length;
+    ok(mdl.setVisible(['hide-demo/Skin'], false) === 1 && subs.every(([, i]) => i.hidden === true) && !inst[1].hidden && model.undoStack.length === steps0 + 1, 'setVisible(["group/Skin"], false) hides only the sub-group, in one undo step like ModelCraft\'s own Hide');
+    ok(mdl.setVisible(['hide-demo/Skin'], false) === 1 && model.undoStack.length === steps0 + 1, 'again: nothing changes, no new undo step');
+    ok(mdl.setVisible(['hide-demo/Skin'], true) === 1 && subs.every(([, i]) => !i.hidden), 'visible: true shows it again');
+    ok(mdl.setVisible(['hide-demo'], false) === 1 && inst[1].hidden === true && mdl.setVisible('hide-demo', true) === 1 && !inst[1].hidden, 'a group id alone hides the whole group');
+    ok(mdl.setVisible(['nope', 'hide-demo/Nothing', 'cabinets-not-mine/Skin'], false) === 0, 'ids that are not this add-on\'s groups or sub-groups name nothing: 0');
+    let bad = ''; try { mdl.setVisible(['hide-demo'], 'yes'); } catch (e) { bad = e.message; }
+    ok(/setVisible/.test(bad), 'a visible that is not true / false is refused: ' + bad);
+    const skinNow = () => { const i2 = [...model.root.insts].find(([, i]) => i.tag === 'CabinetCraft / hide-demo'), t2 = model.defs.get(i2[1].def); return [...t2.insts].filter(([, i]) => model.defs.get(i.def).name === 'Skin').map(([, i]) => i); };
+    mdl.setVisible(['hide-demo/Skin'], false); model.undo();
+    ok(skinNow().every((i) => !i.hidden), 'Undo shows the skin again (ModelCraft\'s Hide is an undo step)');
+    mdl.setVisible(['hide-demo/Skin'], false);
+    ok(skinNow().every((i) => i.hidden) && JSON.stringify(model.toJSON ? model.toJSON() : M.toJSON(model)).includes('"hidden":true'), 'the hidden flag is kept in the saved file');
+    mdl.setVisible(['hide-demo/Skin'], true); mdl.removeBodies('hide-demo');
+    delete globalThis.window.ccAddonModel.setVisible;
+    ok(typeof mdl.setVisible === 'undefined', 'a host without setVisible: the call is absent (typeof is "undefined")');
+  }
   await loader.setEnabled('cabinetcraft', false);
   ok(loader.list().find((a) => a.id === 'cabinetcraft').state === 'off', 'switched off');
 }

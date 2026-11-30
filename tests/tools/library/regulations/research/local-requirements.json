@@ -1484,5 +1484,688 @@
     }
    ]
   }
+ },
+ "us-tx-italy": {
+  "meta": {
+   "library": true,
+   "name": "Italy, Texas: codes in force by state law, energy code and climate zone (city ordinance not yet read)",
+   "jurisdiction": {
+    "country": "US",
+    "level": "city",
+    "region": "US-TX",
+    "name": "City of Italy, Texas (Ellis County)"
+   },
+   "edition": "state law and pages read 2026-11-28",
+   "authority": "government",
+   "review": {
+    "state": "unchecked",
+    "note": "Read first-hand 2026-11-28: Texas Local Government Code ch. 214, the State Energy Conservation Office pages, the DOE/PNNL county climate-zone guide and the city's permits page. NOT read: the City of Italy's own code ordinance (our tools could not read it): ask the city which edition and amendments it enforces. No rules, so nothing for the checker."
+   },
+   "source": {
+    "name": "Texas Local Government Code ch. 214 (statutes.capitol.texas.gov)",
+    "url": "https://tcss.legis.texas.gov/resources/LG/htm/LG.214.htm",
+    "checked": "2026-11-28"
+   },
+   "criteria": {
+    "climate_zone": {
+     "text": "3A (the 2015 IRC energy chapter Texas enforces); 2A in the 2021 IECC county list"
+    }
+   }
+  },
+  "process": {
+   "authority": "City of Italy, Texas, Permits office",
+   "summary": "A permit is needed before building; the city's permits page offers a building application and a contractor registration form. Inspections, fees and review times are not on the page: ask the Permits office.",
+   "sources": [
+    {
+     "title": "City of Italy, Texas: Permits and Applications",
+     "url": "https://ci.italy.tx.us/service/city-permits/",
+     "fetched": "2026-11-28",
+     "licence": "Page copyright The City of Italy, Texas. Only the facts are listed here, in our own words; no text is copied."
+    }
+   ],
+   "steps": [
+    {
+     "id": "register",
+     "title": "Register the contractor with the city",
+     "who": "Contractor",
+     "handIn": "The city's contractor registration form",
+     "clause": "Permits page",
+     "source": 0
+    },
+    {
+     "id": "apply",
+     "title": "Apply for the building permit",
+     "who": "Owner or contractor",
+     "handIn": "The city's building application form, with the drawings the Permits office asks for",
+     "detail": "The page lists no drawing list, fees or time frame; the Permits office is at 161 West Main Street and on 972-483-7329.",
+     "clause": "Permits page",
+     "source": 0
+    }
+   ]
+  },
+  "notes": {
+   "sources": [
+    {
+     "title": "Texas Local Government Code, chapter 214, subchapter G (sections 214.212 to 214.216)",
+     "url": "https://tcss.legis.texas.gov/resources/LG/htm/LG.214.htm",
+     "fetched": "2026-11-28",
+     "licence": "Texas statute text is public law. Only the facts are listed here, in our own words."
+    },
+    {
+     "title": "Texas Comptroller, State Energy Conservation Office: Single-Family Construction",
+     "url": "https://comptroller.texas.gov/programs/seco/code/single-family.php",
+     "fetched": "2026-11-28",
+     "licence": "Page copyright the Texas Comptroller of Public Accounts. Only the facts are listed here, in our own words; no text is copied."
+    },
+    {
+     "title": "Texas Comptroller, State Energy Conservation Office: Local Ordinances",
+     "url": "https://comptroller.texas.gov/programs/seco/code/ordinances.php",
+     "fetched": "2026-11-28",
+     "licence": "Page copyright the Texas Comptroller of Public Accounts. Only the facts are listed here, in our own words; no text is copied."
+    },
+    {
+     "title": "PNNL / U.S. DOE: Guide to Determining Climate Zone by County, Building America and IECC 2021 Updates (2022)",
+     "url": "https://www.osti.gov/servlets/purl/1893981",
+     "fetched": "2026-11-28",
+     "licence": "U.S. Government report. Only the county's zone is listed here."
+    }
+   ],
+   "items": [
+    {
+     "id": "tx-irc",
+     "region": "US-TX",
+     "discipline": "general",
+     "title": "Residential code",
+     "text": "Texas law makes the International Residential Code as it stood on May 1, 2012 the residential building code of every city, for new work, alterations and repairs. A city may adopt a later edition or local amendments only by ordinance after a public hearing. Confirm with the City of Italy which edition and amendments it enforces.",
+     "clause": "Tex. Loc. Gov't Code 214.212",
+     "source": 0
+    },
+    {
+     "id": "tx-ibc",
+     "region": "US-TX",
+     "discipline": "general",
+     "title": "Commercial building code",
+     "text": "For commercial buildings Texas law makes the International Building Code as it stood on May 1, 2012 the city building code; a city may adopt later editions and amendments.",
+     "clause": "Tex. Loc. Gov't Code 214.216",
+     "source": 0
+    },
+    {
+     "id": "tx-electrical",
+     "region": "US-TX",
+     "discipline": "electrical",
+     "title": "Electrical work",
+     "text": "In Texas cities the IRC and IBC do not cover electrical wiring; the National Electrical Code is the electrical code, with the edition and amendments set by the city. Confirm the edition with the city.",
+     "clause": "Tex. Loc. Gov't Code 214.213, 214.214",
+     "source": 0
+    },
+    {
+     "id": "tx-energy",
+     "region": "US-TX",
+     "discipline": "energy",
+     "title": "Energy code",
+     "text": "The statewide minimum for one- and two-family homes of three stories or fewer is chapter 11 (energy efficiency) of the 2015 IRC, in force since September 1, 2016. The Energy Rating Index path is allowed; in climate zone 3 the index must be 59 or lower since September 1, 2022. A city may adopt a stricter code.",
+     "clause": "Tex. Health & Safety Code 388.003",
+     "source": 1
+    },
+    {
+     "id": "tx-climate",
+     "region": "US-TX",
+     "discipline": "energy",
+     "title": "Climate zone, Ellis County",
+     "text": "Ellis County is climate zone 3A in the county list the 2015 energy chapter uses, and 2A in the 2021 IECC list. Use the zone of the edition the city enforces.",
+     "clause": "PNNL county table, Texas",
+     "source": 3
+    },
+    {
+     "id": "dome-engineered",
+     "region": "US-TX",
+     "discipline": "structural",
+     "title": "Concrete shell domes",
+     "text": "None of these codes gives a thickness, bar size, bar spacing or foam thickness for a thin concrete shell dome. A dome is outside the IRC's prescriptive provisions, so the shell is designed and sealed by a licensed engineer; ask the city what it needs to see.",
+     "clause": "Our note",
+     "source": 0
+    }
+   ]
+  }
+ },
+ "us-or-marion-county": {
+  "meta": {
+   "library": true,
+   "name": "Marion County, Oregon: unincorporated areas, state residential code enforced by the county",
+   "jurisdiction": {
+    "country": "US",
+    "level": "county",
+    "region": "US-OR",
+    "name": "Marion County, Oregon (unincorporated areas)"
+   },
+   "base": "us-or",
+   "edition": "county and state pages read 2026-11-28",
+   "authority": "government",
+   "review": {
+    "state": "draft",
+    "note": "Draft, 2026-11-28, from first-hand official pages: county code ch. 15.05, the state notice adopting the 2026 ORSC (base us-or still matches), the county permit and design pages. No county change to stairs, ceiling, light/vent or egress found. Fees left out: see notes. The design sheet is rev. 9/2021, so its criteria are dated. Not professionally reviewed."
+   },
+   "source": {
+    "name": "Marion County Code ch. 15.05; Oregon BCD ORSC notice",
+    "url": "https://codepublishing.com/OR/MarionCounty/html/MarionCounty15/MarionCounty1505.html",
+    "checked": "2026-11-28"
+   },
+   "criteria": {
+    "wind_speed": {
+     "text": "98 mph, Risk Category II (92 to 108 across I to IV); county sheet rev. 9/2021, confirm"
+    },
+    "seismic_category": {
+     "text": "C, D0 or D1 by site; county sheet rev. 9/2021, confirm"
+    },
+    "ground_snow_load": {
+     "text": "Per site: the county sheet (rev. 9/2021) says use the SEAO snow load lookup"
+    },
+    "climate_zone": {
+     "text": "4C (Marine), from the 2021 IECC county list"
+    }
+   }
+  },
+  "process": {
+   "authority": "Marion County Public Works, Building Inspection Division",
+   "summary": "In unincorporated Marion County the county reviews and inspects building permits. Design with your professional, apply (in person at Public Works or online through Oregon ePermitting), wait for plan review, build with inspections called in as work goes, then final inspection and a Certificate of Final Occupancy.",
+   "sources": [
+    {
+     "title": "Marion County Building Inspection: Building Permit Process (PDF)",
+     "url": "https://www.co.marion.or.us/PW/EmergencyManagement/Fire/Documents/Building%20Process.pdf",
+     "fetched": "2026-11-28",
+     "licence": "Page copyright Marion County, Oregon. Only the facts are listed here, in our own words; no text is copied."
+    },
+    {
+     "title": "Marion County Public Works: Building Inspection",
+     "url": "https://co.marion.or.us/pw/buildinginspection",
+     "fetched": "2026-11-28",
+     "licence": "Page copyright Marion County, Oregon. Only the facts are listed here, in our own words; no text is copied."
+    },
+    {
+     "title": "Marion County Building Inspection: Plan Review Time Lines (PDF, undated)",
+     "url": "https://co.marion.or.us/PW/BuildingInspection/Documents/planreviewtimelines.pdf",
+     "fetched": "2026-11-28",
+     "licence": "Page copyright Marion County, Oregon. Only the facts are listed here, in our own words; no text is copied."
+    },
+    {
+     "title": "Marion County Building Inspection: Applications, Forms, and Brochures",
+     "url": "https://co.marion.or.us/PW/BuildingInspection/Pages/ApplicationsandBrochures.aspx",
+     "fetched": "2026-11-28",
+     "licence": "Page copyright Marion County, Oregon. Only the facts are listed here, in our own words; no text is copied."
+    }
+   ],
+   "steps": [
+    {
+     "id": "design",
+     "title": "Design with your professional",
+     "who": "Owner and designer",
+     "handIn": "Plans that meet the state residential code and the lot's setbacks",
+     "detail": "The county suggests talking with the contractor, architect or engineer first about code and setbacks; the Building Inspection office can say what the steps to develop a property are.",
+     "clause": "Building Permit Process",
+     "source": 0
+    },
+    {
+     "id": "apply",
+     "title": "Apply for the permit",
+     "who": "Contractor or owner",
+     "handIn": "The structural permit application and plans",
+     "detail": "For an unincorporated property the county takes the application at Public Works, 5155 Silverton Road NE, Salem (8:00 to 5:00 weekdays; no new applications are started after 4:30). Inside a city the application goes to that city. The county's home page also links to Oregon ePermitting for applying.",
+     "clause": "Building Permit Process",
+     "source": 0
+    },
+    {
+     "id": "review",
+     "title": "Plan review",
+     "who": "County plans examiner",
+     "handIn": "Corrections if the review finds deficiencies",
+     "detail": "The county's goal for a residential first review is 10 business days after the plans are received and accepted; a second review starts 5 to 7 days after corrections come in. Incomplete plans may be rejected, with notice within 3 business days. The document is undated and the county says staffing can change these goals.",
+     "clause": "Plan Review Time Lines",
+     "source": 2
+    },
+    {
+     "id": "inspect",
+     "title": "Inspections during construction",
+     "who": "Contractor",
+     "handIn": "Inspection requests as work reaches each stage",
+     "detail": "Work starts once the plans are approved; inspections can be scheduled online or through Oregon ePermitting.",
+     "clause": "Building Permit Process",
+     "source": 0
+    },
+    {
+     "id": "final",
+     "title": "Final inspection and occupancy",
+     "who": "Contractor",
+     "handIn": "Final inspection request",
+     "detail": "After the final inspection the county issues a Certificate of Final Occupancy. A permit that is not finaled can expire: see the notes on expiry.",
+     "clause": "Building Permit Process",
+     "source": 0
+    }
+   ]
+  },
+  "notes": {
+   "sources": [
+    {
+     "title": "Marion County Code chapter 15.05, Building Inspection Program (published by Code Publishing)",
+     "url": "https://codepublishing.com/OR/MarionCounty/html/MarionCounty15/MarionCounty1505.html",
+     "fetched": "2026-11-28",
+     "licence": "Public law. Only the facts are listed here, in our own words."
+    },
+    {
+     "title": "Oregon Building Codes Division: Notice of permanent rule, 2026 Oregon Residential Specialty Code adoption",
+     "url": "https://www.oregon.gov/bcd/laws-rules/Documents/20261001-2026orsc-adoption-pr.pdf",
+     "fetched": "2026-11-28",
+     "licence": "Public law. Only the facts are listed here, in our own words."
+    },
+    {
+     "title": "Marion County Public Works: Building Inspection",
+     "url": "https://co.marion.or.us/pw/buildinginspection",
+     "fetched": "2026-11-28",
+     "licence": "Page copyright Marion County, Oregon. Only the facts are listed here, in our own words; no text is copied."
+    },
+    {
+     "title": "Marion County Building Inspection: Building Permit Process (PDF)",
+     "url": "https://www.co.marion.or.us/PW/EmergencyManagement/Fire/Documents/Building%20Process.pdf",
+     "fetched": "2026-11-28",
+     "licence": "Page copyright Marion County, Oregon. Only the facts are listed here, in our own words; no text is copied."
+    },
+    {
+     "title": "Marion County Building Inspection: Plan Review Time Lines (PDF, undated)",
+     "url": "https://co.marion.or.us/PW/BuildingInspection/Documents/planreviewtimelines.pdf",
+     "fetched": "2026-11-28",
+     "licence": "Page copyright Marion County, Oregon. Only the facts are listed here, in our own words; no text is copied."
+    },
+    {
+     "title": "Marion County Building Inspection: Building Codes and Design Information for Marion County Oregon (PDF, rev. 9/21)",
+     "url": "https://co.marion.or.us/PW/BuildingInspection/Documents/Building%20Codes%20and%20Design%20Information%20for%20Marion%20County%20Oregon%202021.pdf",
+     "fetched": "2026-11-28",
+     "licence": "Page copyright Marion County, Oregon. Only the facts are listed here, in our own words; no text is copied."
+    },
+    {
+     "title": "PNNL / U.S. DOE: Guide to Determining Climate Zone by County, Building America and IECC 2021 Updates (2022)",
+     "url": "https://www.osti.gov/servlets/purl/1893981",
+     "fetched": "2026-11-28",
+     "licence": "U.S. Government report. Only the county's zone is listed here."
+    },
+    {
+     "title": "Marion County Building Inspection: Applications, Forms, and Brochures",
+     "url": "https://co.marion.or.us/PW/BuildingInspection/Pages/ApplicationsandBrochures.aspx",
+     "fetched": "2026-11-28",
+     "licence": "Page copyright Marion County, Oregon. Only the facts are listed here, in our own words; no text is copied."
+    }
+   ],
+   "items": [
+    {
+     "id": "or-county-codes",
+     "region": "US-OR",
+     "discipline": "general",
+     "title": "Which codes the county enforces",
+     "text": "In unincorporated Marion County the building code is the set of Oregon specialty codes as the state adopts and amends them: residential, structural, mechanical, plumbing, electrical, energy and others. Only a few structures (certain tall fences, signs and towers) are listed in the county code as getting the structural code.",
+     "clause": "Marion County Code 15.05.250",
+     "source": 0
+    },
+    {
+     "id": "or-orsc-2026",
+     "region": "US-OR",
+     "discipline": "general",
+     "title": "Residential code edition",
+     "text": "Oregon adopted the 2026 Oregon Residential Specialty Code, based on the 2024 IRC with Oregon amendments. Its administrative chapter is mandatory from October 1, 2026; the construction chapters are effective October 1, 2026 with a six-month phase-in and are mandatory from April 1, 2027. Ask the county which edition applies to a permit filed in between.",
+     "clause": "BCD notice of permanent rule",
+     "source": 1
+    },
+    {
+     "id": "or-design-sheet",
+     "region": "US-OR",
+     "discipline": "structural",
+     "title": "County design information sheet",
+     "text": "The county's own sheet lists the design wind speeds, the seismic design categories and the snow load lookup in the criteria. It is revision 9/2021 and names the 2021 codes, so treat the figures as the last the county published and confirm them for a new permit.",
+     "clause": "Design information sheet rev. 9/21",
+     "source": 5
+    },
+    {
+     "id": "or-alternate",
+     "region": "US-OR",
+     "discipline": "general",
+     "title": "Alternate materials and methods",
+     "text": "The county code lets the building official approve a material, design or method that the codes do not prescribe, if it is shown to be at least equal in strength, effectiveness, fire resistance, durability and safety; the official can require proof and tests by an approved agency. The county has a request form for this. A design outside the prescriptive tables is handled this way.",
+     "clause": "Marion County Code 15.05.050",
+     "source": 0
+    },
+    {
+     "id": "or-expiry",
+     "region": "US-OR",
+     "discipline": "general",
+     "title": "When applications and permits expire",
+     "text": "An application with no permit issued within 180 days expires; one 180-day extension is allowed. A permit expires if work does not start within 180 days or is stopped for 180 days (extensions of up to 180 days each can be asked for), if no approved inspection is on record within 24 months, and at 48 months from issue unless a longer period was approved when the permit was issued.",
+     "clause": "Marion County Code 15.05.190, 15.05.200",
+     "source": 0
+    },
+    {
+     "id": "or-sewage",
+     "region": "US-OR",
+     "discipline": "civil",
+     "title": "Sewage disposal comes first",
+     "text": "No building or site permit is issued until the plans for sewage disposal are approved by the authority that decides them. The county's Building Inspection Division runs the septic program under contract with the state environmental agency.",
+     "clause": "Marion County Code 15.05.180",
+     "source": 0
+    },
+    {
+     "id": "or-other-permits",
+     "region": "US-OR",
+     "discipline": "civil",
+     "title": "Driveway and fire access",
+     "text": "The county's forms page lists separate documents for fire district driveway requirements and for an access or driveway permit. Ask whether the lot needs them.",
+     "clause": "Applications, Forms and Brochures",
+     "source": 7
+    },
+    {
+     "id": "or-stormwater",
+     "region": "US-OR",
+     "discipline": "civil",
+     "title": "Erosion and sediment control",
+     "text": "Permits issued since September 3, 2025 carry language on controlling sediment runoff from the work site (a mercury limit for the Willamette basin). The county points to its erosion control resources.",
+     "clause": "Building Inspection page",
+     "source": 2
+    },
+    {
+     "id": "or-fees",
+     "region": "US-OR",
+     "discipline": "general",
+     "title": "Permit fees",
+     "text": "No fee amount is listed here: the file the county names as its 2026 fee schedule still states an effective date of September 1, 2015, so we could not tell which table is current. Ask Building Inspection for the current fee schedule.",
+     "clause": "Fee schedule",
+     "source": 7
+    },
+    {
+     "id": "or-climate",
+     "region": "US-OR",
+     "discipline": "energy",
+     "title": "Climate zone, Marion County",
+     "text": "Marion County is climate zone 4C (Marine) in the IECC 2021 county list.",
+     "clause": "PNNL county table, Oregon",
+     "source": 6
+    },
+    {
+     "id": "dome-engineered",
+     "region": "US-OR",
+     "discipline": "structural",
+     "title": "Concrete shell domes",
+     "text": "The prescriptive residential tables give no thickness, bar size or spacing for a thin concrete shell dome (our note, not a county statement). Expect the shell to need an engineer's design and sealed calculations, and to go through the alternate method route; ask Building Inspection what it needs to see.",
+     "clause": "Our note",
+     "source": 0
+    }
+   ]
+  }
+ },
+ "us-az-maricopa-county": {
+  "meta": {
+   "library": true,
+   "name": "Maricopa County, Arizona: 2024 IRC as adopted by the county, with local additions (unincorporated areas)",
+   "jurisdiction": {
+    "country": "US",
+    "level": "county",
+    "region": "US-AZ",
+    "name": "Maricopa County, Arizona (unincorporated areas)"
+   },
+   "base": "us-irc-2024",
+   "edition": "IRC 2024 as adopted, 2026-11-20",
+   "in_force": "2026-11-20",
+   "authority": "adopted-law",
+   "review": {
+    "state": "draft",
+    "note": "Draft, 2026-11-28. County notice: the Board adopted the 2024 I-Codes 2026-10-21, effective 2026-11-20 (notice posted July 2026; no adoption record found). Criteria and additions are from the 2018 additions: the adopted 2024 ones were not found, so confirm. No change to stairs, ceiling, light/vent, egress found. Fees, times left out. Not professionally reviewed."
+   },
+   "source": {
+    "name": "Maricopa County 2024 Building Code Implementation notice (BCAB packet, 14 July 2026)",
+    "url": "https://www.maricopa.gov/AgendaCenter/ViewFile/Item/10420?fileID=101957",
+    "date": "2026-07-07",
+    "checked": "2026-11-28"
+   },
+   "criteria": {
+    "ground_snow_load": {
+     "text": "N/A (none)"
+    },
+    "wind_speed": {
+     "text": "115 mph in the 2018 additions; confirm against the 2024 ones"
+    },
+    "wind_topographic": {
+     "text": "No"
+    },
+    "special_wind_region": {
+     "text": "No"
+    },
+    "windborne_debris": {
+     "text": "No"
+    },
+    "seismic_category": {
+     "text": "B (2018 additions; confirm against the 2024 ones)"
+    },
+    "weathering": {
+     "text": "Negligible"
+    },
+    "frost_depth": {
+     "text": "0 in",
+     "value": 0,
+     "unit": "mm"
+    },
+    "termite": {
+     "text": "Moderate to heavy"
+    },
+    "ice_barrier": {
+     "text": "No"
+    },
+    "flood_hazards": {
+     "text": "Maricopa County Flood Control District (county section R322 replaces the IRC flood section)"
+    },
+    "air_freezing_index": {
+     "text": "N/A"
+    },
+    "mean_annual_temp": {
+     "text": "71.2 F"
+    },
+    "climate_zone": {
+     "text": "2B (Hot-Dry), from the IECC 2021 county list"
+    }
+   }
+  },
+  "process": {
+   "authority": "Maricopa County Planning and Development Department, Permit Center",
+   "summary": "Residential permits in the unincorporated county are applied for online through the county's Permit Center: make an account, prepare the site plan and the documents the application lists, apply and pay any upfront fees, then schedule inspections through the same account.",
+   "sources": [
+    {
+     "title": "Maricopa County: Residential Construction",
+     "url": "https://www.maricopa.gov/1674/Residential-Construction",
+     "fetched": "2026-11-28",
+     "licence": "Page copyright Maricopa County, Arizona. Only the facts are listed here, in our own words; no text is copied."
+    },
+    {
+     "title": "Maricopa County: Obtain a Building Permit",
+     "url": "https://www.maricopa.gov/2384/Obtain-a-Building-Permit",
+     "fetched": "2026-11-28",
+     "licence": "Page copyright Maricopa County, Arizona. Only the facts are listed here, in our own words; no text is copied."
+    }
+   ],
+   "steps": [
+    {
+     "id": "prepare",
+     "title": "Get prepared",
+     "who": "Owner or contractor",
+     "handIn": "Site plan, the documents named on the application, parcel number, fee estimate",
+     "detail": "The county asks you to know the permit type, have a site plan, check the PDFs against its document guidelines and the lot coverage, and look up the upfront fees with its fee estimator.",
+     "clause": "Residential Construction",
+     "source": 0
+    },
+    {
+     "id": "account",
+     "title": "Make a Permit Center account",
+     "who": "Owner or contractor",
+     "handIn": "A personal or company account",
+     "detail": "The county publishes a separate guide for each kind of account.",
+     "clause": "Residential Construction",
+     "source": 0
+    },
+    {
+     "id": "apply",
+     "title": "Apply online",
+     "who": "Owner or contractor",
+     "handIn": "The online application, the PDF documents and any upfront fees",
+     "detail": "Questions on submittals: 602-506-3301.",
+     "clause": "Residential Construction page",
+     "source": 0
+    },
+    {
+     "id": "inspect",
+     "title": "Schedule inspections",
+     "who": "Contractor",
+     "handIn": "Inspection requests through the Permit Center",
+     "detail": "The county publishes a guide to which inspections a residential project needs. It asks that you contact the assigned inspector only on the day of a scheduled inspection.",
+     "clause": "Residential Construction",
+     "source": 0
+    }
+   ]
+  },
+  "notes": {
+   "sources": [
+    {
+     "title": "Maricopa County Planning and Development: Local Additions and Addenda (2022 version, PDF dated 19 September 2022)",
+     "url": "https://www.maricopa.gov/Archive.aspx?ADID=6309",
+     "fetched": "2026-11-28",
+     "licence": "Page copyright Maricopa County, Arizona. Only the facts are listed here, in our own words; no text is copied."
+    },
+    {
+     "title": "Maricopa County: Ordinances, Regulations and Codes",
+     "url": "https://www.maricopa.gov/2271/Ordinances-Regulations-and-Codes",
+     "fetched": "2026-11-28",
+     "licence": "Page copyright Maricopa County, Arizona. Only the facts are listed here, in our own words; no text is copied."
+    },
+    {
+     "title": "Maricopa County: Adopted Regulations",
+     "url": "https://www.maricopa.gov/2753/Adopted-Regulations",
+     "fetched": "2026-11-28",
+     "licence": "Page copyright Maricopa County, Arizona. Only the facts are listed here, in our own words; no text is copied."
+    },
+    {
+     "title": "Maricopa County: Building Code Advisory Board",
+     "url": "https://www.maricopa.gov/357/Building-Code-Advisory-Board",
+     "fetched": "2026-11-28",
+     "licence": "Page copyright Maricopa County, Arizona. Only the facts are listed here, in our own words; no text is copied."
+    },
+    {
+     "title": "PNNL / U.S. DOE: Guide to Determining Climate Zone by County, Building America and IECC 2021 Updates (2022)",
+     "url": "https://www.osti.gov/servlets/purl/1893981",
+     "fetched": "2026-11-28",
+     "licence": "U.S. Government report. Only the county's zone is listed here."
+    },
+    {
+     "title": "Maricopa County Building Code Advisory Board: Maricopa County 2024 Building Code Implementation (PDF posted with the 14 July 2026 agenda)",
+     "url": "https://www.maricopa.gov/AgendaCenter/ViewFile/Item/10420?fileID=101957",
+     "fetched": "2026-11-28",
+     "licence": "Page copyright Maricopa County, Arizona. Only the facts are listed here, in our own words; no text is copied."
+    },
+    {
+     "title": "Maricopa County Building Code Advisory Board: TA260001 tentative adoption step list (PDF posted with the 14 July 2026 agenda)",
+     "url": "https://www.maricopa.gov/AgendaCenter/ViewFile/Item/10420?fileID=101961",
+     "fetched": "2026-11-28",
+     "licence": "Page copyright Maricopa County, Arizona. Only the facts are listed here, in our own words; no text is copied."
+    },
+    {
+     "title": "Maricopa County Local Additions & Addenda, TA260001 final draft dated 21 October 2026 (PDF, not the adopted text)",
+     "url": "https://hsd.maricopa.gov/DocumentCenter/View/123290/Step-5-Final-Draft-TA260001-LAA---20",
+     "fetched": "2026-11-28",
+     "licence": "Page copyright Maricopa County, Arizona. Only the facts are listed here, in our own words; no text is copied."
+    }
+   ],
+   "items": [
+    {
+     "id": "az-codes-2018",
+     "region": "US-AZ",
+     "discipline": "general",
+     "title": "The 2018 codes, adopted 2022",
+     "text": "On August 17, 2022 the Board of Supervisors adopted the 2018 International Building, Residential, Plumbing, Mechanical, Fuel Gas and Existing Building Codes and the 2017 National Electrical Code with Arizona (AZBO/MAG) amendments, effective 30 days later. Those are the codes the 2024 adoption replaces.",
+     "clause": "Adopted Regulations page",
+     "source": 2
+    },
+    {
+     "id": "az-codes-2024",
+     "region": "US-AZ",
+     "discipline": "general",
+     "title": "The 2024 codes, effective 2026-11-20",
+     "text": "The county's implementation notice says the Board adopted the 2024 I-Codes and 2023 NEC on October 21, 2026, effective November 20, 2026; plans first submitted on or after that date follow them. The 2018 codes and 2017 NEC stay for plans already in development review (with the building official's approval) or submitted earlier, through May 20, 2027; approved standard plans under the 2018 codes stay valid until November 20, 2027.",
+     "clause": "2024 implementation notice",
+     "source": 5
+    },
+    {
+     "id": "az-laa-2024-draft",
+     "region": "US-AZ",
+     "discipline": "structural",
+     "title": "2024 local additions: only a draft found",
+     "text": "The county's final draft of the 2024 local additions, dated October 21, 2026, lists a 105 mph design wind speed against 115 mph in the 2018 additions. It is a draft, not the adopted text, so the pack keeps the 2018 values and says so; ask Planning and Development for the adopted table.",
+     "clause": "TA260001 final draft",
+     "source": 7
+    },
+    {
+     "id": "az-irc-additions",
+     "region": "US-AZ",
+     "discipline": "fire",
+     "title": "County additions to the residential code",
+     "text": "From the county's 2018 additions (check against the 2024 ones): a garage or carport may not open directly into a sleeping room; other doors from the garage need a solid wood or steel door at least 1 3/8 in thick or a 20-minute rated door, self-closing. The IRC sprinkler sections are deleted in favour of the fire authority that has jurisdiction.",
+     "clause": "Local Additions Tab G, R302.5.1",
+     "source": 0
+    },
+    {
+     "id": "az-flood",
+     "region": "US-AZ",
+     "discipline": "civil",
+     "title": "Flood hazard areas",
+     "text": "From the 2018 additions: the IRC flood section is replaced; development in a FEMA flood hazard area must meet the Maricopa County Flood Control District's requirements.",
+     "clause": "Local Additions Tab G, R322",
+     "source": 0
+    },
+    {
+     "id": "az-woodburning",
+     "region": "US-AZ",
+     "discipline": "mechanical",
+     "title": "Fireplaces and wood stoves",
+     "text": "From the 2018 additions: inside the county's Area A (the Phoenix-area air quality zone in state law) a new fireplace or wood stove must be the main heat or cooking source, meet the federal wood heater standard, burn gas, or meet the county's rules for approved appliances.",
+     "clause": "Local Additions Tab G, R1001.1",
+     "source": 0
+    },
+    {
+     "id": "az-energy",
+     "region": "US-AZ",
+     "discipline": "energy",
+     "title": "Energy chapter is optional",
+     "text": "From the 2018 additions: the IRC energy chapter and the IECC are optional unless a county ordinance requires them. If used, a HERS Index of 73 or less confirmed by a RESNET rater can stand in for the prescriptive path.",
+     "clause": "Local Additions Tab G, N1101.15",
+     "source": 0
+    },
+    {
+     "id": "az-codes-text",
+     "region": "US-AZ",
+     "discipline": "general",
+     "title": "The code books are not on the county site",
+     "text": "The county says it cannot post the ICC and NFPA codes because they are copyrighted; read them at a library or buy them.",
+     "clause": "Ordinances, Regulations and Codes",
+     "source": 1
+    },
+    {
+     "id": "az-climate",
+     "region": "US-AZ",
+     "discipline": "energy",
+     "title": "Climate zone, Maricopa County",
+     "text": "Maricopa County is climate zone 2B (Hot-Dry) in the IECC 2021 county list.",
+     "clause": "PNNL county table, Arizona",
+     "source": 4
+    },
+    {
+     "id": "dome-engineered",
+     "region": "US-AZ",
+     "discipline": "structural",
+     "title": "Concrete shell domes",
+     "text": "The county code adds no prescriptive provisions for a thin concrete shell dome (our note, from reading the county additions to the residential code). The county's Building Code Advisory Board decides whether alternate materials or construction methods are suitable under the county building safety code; expect the shell to need an engineer's design, and ask Planning and Development what it needs to see.",
+     "clause": "Our note",
+     "source": 3
+    }
+   ]
+  }
  }
 }

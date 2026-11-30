@@ -9,7 +9,7 @@
  *     extra    optional prompts of our own besides the packs' (see BUILTIN_PROMPTS)
  *     standards  optional { get() → the firm's cleaned standards | null, text(standards, app) → Markdown } (ai-standards.js, AC.14): when set they go
  *              in front of every starter and are the resource cadcraft://standards/firm; read on every call, so an edit applies at once
- *     more     optional { list() → [resource], read(uri) → Promise<{ uri, mimeType, text } | null> }: further resources served beside the packs'
+ *     more     optional { list() → [resource], read(uri, session) → Promise<{ uri, mimeType, text } | null> }: further resources served beside the packs'
  *              (the knowledge pack's documents, assets/js/knowledge-pack.js knowledgeResources; BK.57)
  *   → { off() }
  *
@@ -87,12 +87,12 @@ export function mountPacks(d, { packs = [], enabled = null, extra = BUILTIN_PROM
     ],
   }));
   methods.set('resources/templates/list', async () => ({ resourceTemplates: [] }));
-  methods.set('resources/read', async (params) => {
+  methods.set('resources/read', async (params, session) => {
     const uri = params && typeof params.uri === 'string' ? params.uri : '';
     if (uri === RESOURCE_BASE + 'index') return { contents: [{ uri, mimeType: 'application/json', text: JSON.stringify({ packs: visible().map((p) => ({ id: p.id, app: p.app, discipline: p.discipline, title: p.title, summary: p.summary, prompts: p.prompts.map((x) => promptName(p, x)) })) }, null, 1) }] };
     if (uri === STANDARDS_URI) { const f = firm(null); if (!f) throw rpc(-32602, 'Resource not found: ' + uri, { uri }); return { contents: [{ uri, mimeType: 'text/markdown', text: f.text }] }; }
     const p = visible().find((x) => skillUri(x) === uri);
-    if (!p && more) { const c = await more.read(uri); if (c) return { contents: [c] }; }
+    if (!p && more) { const c = await more.read(uri, session); if (c) return { contents: [c] }; }
     if (!p) throw rpc(-32602, 'Resource not found: ' + clean(uri, 120), { uri });
     return { contents: [{ uri, mimeType: 'text/markdown', text: p.skill }] };
   });

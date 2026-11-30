@@ -2,7 +2,7 @@
 title: Kaj je novega v 0.7 (prej)
 summary: CivilCraft 0.7 dodaja delovno okolje daljnovodov (nadzemne vode in podzemne kable z lastnimi knjižnicami, povešanje in napetost, preverjanja odmikov in trdnosti, tabele napeljave, količine, liste in GIS), delovno okolje krajinske ureditve (seznam rastlin, načrte sajenja in razpredelnice, niveliranje, tlakovanje, zidove in stopnice, pripomoček za izračun namakanja, liste krajinske ureditve in prostoročne objekte), gradbene mase z omejitvami prostorske ureditve, ki jih vpišete, in urami sončne svetlobe, klotoidne prehodnice, koridorje iz delov na vsaki strani, izvoz USD ter več orodij za pomočnike.
 keywords: kaj je novega 0.7, prejšnja izdaja, opombe ob izdaji, dnevnik sprememb, spremembe, 0.7, različica, nove funkcije, krajinska ureditev, delovno okolje krajinske ureditve, seznam rastlin, rastline, sajenje, razpredelnica rastlin, greda, živa meja, niveliranje, ploščad, berma, jarek, kota točke, analiza naklona, zajezitev vode, utrjene površine, tlakovanje, pot, zid, robnik, rampa, stopnice, namakanje, brizgalnik, kapljično, liste krajinske ureditve, prostoročni objekt, gradbena masa, masiranje, bruto tlorisna površina, prostorska ureditev, zoning, odmik, ovojnica, ravnina neba, faktor izrabe, zazidanost, ure sonca, senca, ifc, razvij v BimCraft, prehodnica, klotoida, prehod, sestav, robnik, obcestni jarek, pločnik, usd, pomočniki, enote, portugalščina
-from: 797d2f2f
+from: 1e830faa
 ---
 
 To so spremembe v CivilCraft 0.7 v primerjavi z 0.6. Največji novi deli sta delovni okolji daljnovodov in krajinske ureditve ter gradbene mase.

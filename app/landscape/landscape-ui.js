@@ -170,7 +170,7 @@ export function createLandscape(ctx) {
     el('option', { value: 'civil' }, t('ls.ws.civil')), el('option', { value: 'landscape' }, t('ls.ws.landscape')));
   wsSel.addEventListener('change', () => setActive(wsSel.value === 'landscape'));
   const wsGroup = el('div', { className: 'cv-tool-group cv-ls-wsgroup', role: 'group', 'aria-label': 'Workspace', dataset: { lsGroup: '' }, hidden: true },   // i18n-ignore: a group's aria-label is its key in Arrange the toolbar
-    el('label', { className: 'cv-tool-label', for: 'cv-workspace' }, t('ls.ws.group')), el('div', { className: 'cv-tool-row' }, wsSel));
+    el('label', { className: 'cv-tool-label', for: 'cv-workspace' }, t('cv.ws.switcher')), el('div', { className: 'cv-tool-row' }, wsSel));   // ORS4 menu: ls.ws.group is the worksheets' "Group by"
   const more = el('details', { className: 'cv-menu', dataset: { groupMenu: 'Landscape' } },   // i18n-ignore: the group's key
     el('summary', { className: 'cv-tool', title: t('ls.more.title') }, el('i', { className: 'bi bi-three-dots', 'aria-hidden': 'true' }), el('span', {}, t('toolbar.more'))),
     el('div', { className: 'cv-menu-list', role: 'menu' },
@@ -198,9 +198,11 @@ export function createLandscape(ctx) {
       ir.menu,
       more));
   if (toolbar) {
-    const exportGroup = [...toolbar.querySelectorAll('.cv-tool-group')].find((g) => g.getAttribute('aria-label') === 'Export');   // i18n-ignore: a group key
-    const after = exportGroup || toolbar.firstElementChild;
-    after.after(wsGroup, lsGroup);
+    const groupNamed = (key) => [...toolbar.querySelectorAll('.cv-tool-group')].find((g) => g.getAttribute('aria-label') === key);   // i18n-ignore: group keys
+    // ORS4 menu: File, Edit and View come first (ui.inc), then the switcher; the workspace's own tools follow Export as before
+    const view = groupNamed('View');
+    if (view) view.after(wsGroup); else toolbar.firstElementChild.after(wsGroup);
+    (groupNamed('Export') || wsGroup).after(lsGroup);
   }
 
   // ---- the Plants section (left panel, top) ----

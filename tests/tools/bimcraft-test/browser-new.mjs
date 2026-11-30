@@ -31,8 +31,13 @@ const admin = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp
 
 const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
+// The shell keeps one side-panel section open (cc-autofocus, 2026-11-09): Save sits in Changes, so switch the folding off (FX.176).
+await ctx.addInitScript(() => { try { localStorage.setItem('cc-autofocus', 'off'); } catch { /* ignore */ } });
 const problems = [];
+// Every page test on this server shares 127.0.0.1's rate limit: a 429 on the background hardware report or Library connect is not the page's fault.
+const throttled = new Set();
 const watch = (p) => {
+  p.on('response', (r) => { if (r.status() === 429) throttled.add(r.url()); });
   p.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
   p.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 };
@@ -87,7 +92,9 @@ try {
   await page.click('[data-rtab="library"]');
   await page.click('.bc-lib-src:has-text("Files")');
   await page.setInputFiles('[data-lib-file]', path.join(REPO, 'tools/library/seed.csv'));
-  await waitStatus(page, /Read seed\.csv: 6 items/);
+  // The seed's row count, not a fixed 6: it grew to 16 on 2026-10-31 (FX.176).
+  const seedRows = fs.readFileSync(path.join(REPO, 'tools/library/seed.csv'), 'utf8').trim().split('\n').length - 1;
+  await waitStatus(page, new RegExp('Read seed\\.csv: ' + seedRows + ' items'));
   await page.click('.bc-lib-card:has-text("reach-in")');
   await page.click('[data-lib-place]');
   const opts = await page.$$eval('[data-placebar] select option', (o) => o.map((x) => x.textContent.trim()));
@@ -121,11 +128,17 @@ try {
   fs.unlinkSync(kept);
 
   console.log('== Unsaved work is asked about');
+  // 0.12 FX.573: with a model open, New offers "Add to this model" (the default) or "Start a new file"; the unsaved-work question comes after "Start a new file".
   await page.click('.bc-left [data-new]');
+  ok(await page.isChecked('[data-new-where-opt="add"] input'), 'with a model open, New offers to add a building to it first');
+  await page.check('[data-new-where-opt="file"] input');
   await page.click('[data-new-ok]');
   await waitStatus(page, /^New building /);
   await page.click('.bc-left [data-new]');
-  ok(await page.isVisible('dialog.bc-dialog[aria-labelledby="bc-unsaved-h"]'), 'a second New asks about the unsaved building first');
+  await page.check('[data-new-where-opt="file"] input');
+  await page.click('[data-new-ok]');
+  await page.waitForSelector('dialog.bc-dialog[aria-labelledby="bc-unsaved-h"]', { timeout: 10000 }).catch(() => {});
+  ok(await page.isVisible('dialog.bc-dialog[aria-labelledby="bc-unsaved-h"]'), 'Start a new file over the unsaved building asks about it first');
   await page.click('dialog.bc-dialog button[value="cancel"]');
   ok(!(await page.isVisible('dialog.bc-new')), 'Cancel keeps it');
 } catch (e) {
@@ -133,7 +146,7 @@ try {
   console.log('  FAIL ' + (e.message || e).split('\n')[0]);
   try { console.log('  status: ' + await statusOf(page)); await shot(page, 'zz-failure'); } catch (x) { /* ignore */ }
 } finally {
-  const real = problems.filter((p) => !/favicon/.test(p));
+  const real = problems.filter((p) => !/favicon/.test(p) && !(/status of 429/.test(p) && [...throttled].length && [...throttled].every((u) => /\/api\/(v1\/hardware|library\/connect-auto)/.test(u))));
   ok(real.length === 0, 'no console errors' + (real.length ? ': ' + real.slice(0, 3).join(' | ') : ''));
   await browser.close();
   execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'down']);

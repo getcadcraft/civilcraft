@@ -16,10 +16,11 @@
  * network(built, d, circ) → { segments, fittings, ports, links: [[portKey, portKey]], open (ends that meet nothing), elements (the IFC
  *   elements: segments and fittings, plus `ports` lists to add to the terminals and equipment by key) }
  */
+import { msg } from './msg.js';
 import { cyl, box, tidy, pathLen, COLORS } from './build.js';
 
 const SIDE = { surface: 'suction', drain: 'suction', overflow: 'suction', suction: 'suction', ret: 'return', jet: 'return', return: 'return', link: 'link' };
-const NAME = { surface: 'Skimmer suction pipe', overflow: 'Overflow pipe', drain: 'Drain suction pipe', ret: 'Return pipe', jet: 'Jet supply pipe', suction: 'Suction header', return: 'Return header', link: 'Pump to filter pipe' };
+const NAME = () => ({ surface: msg('pool.el.pipe-skimmer'), overflow: msg('pool.el.pipe-overflow'), drain: msg('pool.el.pipe-drain'), ret: msg('pool.el.pipe-return'), jet: msg('pool.el.pipe-jet'), suction: msg('pool.el.pipe-suction-header'), return: msg('pool.el.pipe-return-header'), link: msg('pool.el.pipe-link') });
 const COLOR = { suction: COLORS.surface, return: COLORS.ret, link: COLORS.link };
 const K = (p) => p.map((v) => Math.round(v * 2) / 2).join(',');
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -167,7 +168,7 @@ export function network(built, d, circ) {
   const elements = [];
   for (const s of segs) {
     const L = len(sub(s.b, s.a));
-    elements.push({ key: s.key, group: 'pipes', ifc: 'IFCPIPESEGMENT', predefined: 'RIGIDSEGMENT', objectType: s.system.toUpperCase(), name: NAME[s.system] + ' DN' + s.dn, material: 'plastic',
+    elements.push({ key: s.key, group: 'pipes', ifc: 'IFCPIPESEGMENT', predefined: 'RIGIDSEGMENT', objectType: s.system.toUpperCase(), name: msg('pool.el.pipe-size', { name: NAME()[s.system], dn: s.dn }), material: 'plastic',
       color: COLORS[s.system] || COLOR[s.side] || COLORS.link, alpha: 1, pieces: [cyl(s.a, s.b, s.dn / 2, 8)], ports: s.ports,
       props: { System: s.system, NominalMm: s.dn, LengthMm: L, FlowM3h: s.flow || 0, ...(s.run !== null ? { Run: s.run + 1 } : {}) }, qty: { length: L } });
   }

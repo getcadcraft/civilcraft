@@ -75,3 +75,18 @@ body.ws-dock-dragging, body.ws-dock-dragging * { cursor: grabbing !important; }
 .ws-palette-heading:has(> .ws-pal-grip) { display: flex; align-items: center; gap: .125rem; }
 .ws-palette-heading:has(> .ws-pal-grip) > .ws-lower-tabs { flex: 1 1 auto; min-width: 0; }
 [data-dock-pal] { touch-action: none; }
+
+/* 0.12 CL.9 (lab): an add-on's own palette (api.ui.palette) in the dock. Sizes and spacing of its text come from the Pro skin block in app-workspace.css
+   ("ONE panel and menu scale": .ws-dock-palette is in its selectors); only the box is set here. */
+.ws-dock-body.ws-dock-addon { display: block; padding: 0; max-height: 26rem; overflow: auto; }
+.ws-dock-addon-win { min-height: 100%; }
+/* the drag handle under a docked add-on palette (app-dock.js sizer): same look as the split between two palette stacks (.ws-hsplit) */
+.ws-dock-resize { flex: 0 0 auto; height: .3125rem; background: var(--ws-line, var(--line)); cursor: row-resize; touch-action: none; }
+.ws-dock-resize:hover, .ws-dock-resize:focus-visible, .ws-dock-resize[data-dragging="true"] { background: var(--pro-accent, var(--ws-hover, var(--action))); outline: none; }
+.ws-dock-palette:has(> .ws-dock-resize) { flex-shrink: 0; }
+/* the add-on's content gets the same inset as the app's own panel sections (.cc-sec … in app-workspace.css), docked or in its own window */
+.ws-dock-addon > .shell-addon-palette, .ws-dock-addon-win > .shell-addon-palette { box-sizing: border-box; max-width: 100%; padding: calc(var(--pro-inset, .5rem) * .75) var(--pro-inset, .5rem); overflow-wrap: anywhere; }
+.shell-addon-palette :is(input, select, textarea) { max-width: 100%; box-sizing: border-box; }
+.ws-region.ws-stage-left > .ws-dock-palette:has(> .ws-dock-addon), .ws-region.ws-stage-right > .ws-dock-palette:has(> .ws-dock-addon) { width: 16rem; }
+.ws-dock-palette.ws-dock-float:has(> .ws-dock-addon) { width: 18rem; }
+.ws-dock-palette.ws-addon-shown { outline: 2px solid var(--pro-accent, var(--layer, var(--action))); outline-offset: -2px; }

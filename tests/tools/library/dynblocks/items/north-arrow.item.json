@@ -1,0 +1,175 @@
+{
+ "format": "cadcraft-library-item",
+ "format_version": 1,
+ "uuid": "02b1effd-54c6-59c0-96bc-2fb5d0b83141",
+ "version": 1,
+ "name": "Parametric north arrow",
+ "kind": "symbol",
+ "category": "symbols/annotation",
+ "description": "A north arrow: drag the round grip at its tip to turn it, and set its radius from a list or by typing.",
+ "maker": "",
+ "model": "",
+ "ifc": {
+  "class": "IfcAnnotation",
+  "predefined": "NOTDEFINED"
+ },
+ "plan": {
+  "layers": [
+   {
+    "name": "PB-OUTLINE",
+    "color": 7
+   },
+   {
+    "name": "PB-DETAIL",
+    "color": 8
+   },
+   {
+    "name": "PB-CENTER",
+    "color": 1
+   },
+   {
+    "name": "PB-TEXT",
+    "color": 3
+   }
+  ],
+  "entities": [
+   {
+    "type": "circle",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "x": 0,
+    "y": 0,
+    "r": 300
+   },
+   {
+    "type": "poly",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "pts": [
+     [
+      0,
+      300
+     ],
+     [
+      90,
+      -210
+     ],
+     [
+      0,
+      -120
+     ],
+     [
+      -90,
+      -210
+     ]
+    ],
+    "closed": true
+   },
+   {
+    "type": "line",
+    "layer": "PB-DETAIL",
+    "color": null,
+    "x1": 0,
+    "y1": 300,
+    "x2": 0,
+    "y2": -120
+   },
+   {
+    "type": "text",
+    "layer": "PB-TEXT",
+    "color": null,
+    "x": -45,
+    "y": 330,
+    "h": 110,
+    "rot": 0,
+    "value": "N"
+   }
+  ]
+ },
+ "body": null,
+ "params": {
+  "width": 600,
+  "depth": 740,
+  "remarks": "Parametric block: the sizes here are its starting sizes."
+ },
+ "source_attrs": {},
+ "license": {
+  "id": "CC0-1.0"
+ },
+ "dynamic": {
+  "format": "cadcraft-parametric-block",
+  "version": 1,
+  "params": [
+   {
+    "name": "North",
+    "expr": "0",
+    "kind": "angle",
+    "min": 0,
+    "max": 359,
+    "step": 1,
+    "note": "Turn of north from straight up, anticlockwise"
+   },
+   {
+    "name": "Radius",
+    "expr": "300",
+    "kind": "length",
+    "list": [
+     100,
+     150,
+     200,
+     300,
+     500,
+     750,
+     1000,
+     1500,
+     2000
+    ]
+   }
+  ],
+  "acts": [
+   {
+    "t": "scale",
+    "keys": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "s": "Radius / 300",
+    "cx": "0",
+    "cy": "0"
+   },
+   {
+    "t": "rotate",
+    "keys": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "a": "North",
+    "cx": "0",
+    "cy": "0"
+   }
+  ],
+  "grips": [
+   {
+    "t": "angle",
+    "name": "North",
+    "param": "North",
+    "x": "Radius * cos(North + 90)",
+    "y": "Radius * sin(North + 90)",
+    "cx": "0",
+    "cy": "0",
+    "a0": 90
+   },
+   {
+    "t": "list",
+    "name": "Radius",
+    "param": "Radius",
+    "x": "0",
+    "y": "0"
+   }
+  ]
+ }
+}

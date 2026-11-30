@@ -522,6 +522,26 @@ if (section('structure', 'structure a strict reader relies on, all six versions 
     const back = R.read.readDwg(Wr2.mod.writeDwg(small(), { version: 'AC1018' }).bytes);
     const cols = back.blocks[0].entities.filter((e) => e.type === 'LINE').map((e) => e.color?.index);
     ok(cols.join() === '256,256,3', 'an ACI outside 0–257 is written as ByLayer (256), a good one is kept', cols.join());
+    // sg-2166 (AutoCAD 2024 "Drawing file is not valid"): the type numbers AutoCAD's own files use — XRECORD 79 always, ACDBPLACEHOLDER 80 and
+    // LAYOUT 82 from R2004 (their classes still listed and counted), and the R2007+ header unknowns 10 / 1.0 / 1
+    for (const v of ['AC1015', 'AC1018', 'AC1021', 'AC1024', 'AC1027', 'AC1032']) {
+      const m = R.read.readDwg(Wr2.mod.writeDwg(kitchenSink(), { version: v }).bytes, { raw: true });
+      const tn = (t) => [...new Set([...m._records.values()].filter((r) => r.type === t).map((r) => r.typeNum))].join();
+      const r04 = v !== 'AC1015';
+      ok(tn('LAYOUT') === (r04 ? '82' : String(m.classes.find((c) => c.dxfName === 'LAYOUT')?.num)), `${v}: LAYOUT objects are type ${r04 ? 82 : 'of the LAYOUT class'} as in AutoCAD's files`, tn('LAYOUT'));
+      ok(tn('ACDBPLACEHOLDER') === (r04 ? '80' : String(m.classes.find((c) => c.dxfName === 'ACDBPLACEHOLDER')?.num)), `${v}: ACDBPLACEHOLDER is type ${r04 ? 80 : 'of its class'}`, tn('ACDBPLACEHOLDER'));
+      ok(m.classes.some((c) => c.dxfName === 'LAYOUT' && c.instanceCount === [...m._records.values()].filter((r) => r.type === 'LAYOUT').length) || !r04, `${v}: the LAYOUT class is listed with its count`);
+      ok(!m.classes.some((c) => c.dxfName === 'XRECORD') && (!tn('XRECORD') || tn('XRECORD') === '79'), `${v}: XRECORD is type 79, never a class`, tn('XRECORD'));
+      if (['AC1021', 'AC1024', 'AC1027', 'AC1032'].includes(v)) ok(m.header.UNKNOWN_20 === 10 && m.header.UNKNOWN_21 === 1 && m.header.UNKNOWN_22 === 1, `${v}: header unknowns 10 / 1.0 / 1 as AutoCAD writes them`, [m.header.UNKNOWN_20, m.header.UNKNOWN_21, m.header.UNKNOWN_22].join());
+    }
+    // the validator's class rules hold for AutoCAD's own files (so they are AutoCAD's rules, not ours)
+    for (const f of ['example_2004.dwg', 'example_2018.dwg']) {
+      const p = path.join('/var/www/CADCRAFT/testfiles/dwg-samples', f);
+      if (!fs.existsSync(p)) { skipT('structure: ' + f + ' not on this machine'); continue; }
+      const res = validate(new Uint8Array(fs.readFileSync(p)), { strictClasses: false });
+      const mine = res.problems.filter((x) => /AutoCAD writes|XRECORD/.test(x));
+      ok(!mine.length, `AutoCAD's ${f} passes the fixed-type rules`, mine.join(' | '));
+    }
     // container helpers: the layouts AutoCAD's own files have
     const C = W.cont;
     if (C) {
@@ -539,6 +559,11 @@ if (section('structure', 'structure a strict reader relies on, all six versions 
       ok(entries.length === hdr && entries[entries.length - 1].name === '' && entries[entries.length - 1].pages === 0, `R2007 section map: ${entries.length} entries, the header counts ${hdr}, the last is the empty closing one`);
     }
   }
+}
+
+if (section('autocad', 'sg-2166: CadCraft and BimCraft DWG / DXF 2000 by the rules AutoCAD\'s own files follow (tools/dwg-test/autocad-strict.mjs)')) {
+  const { runAutocadStrict } = await import(pathToFileURL(path.join(REPO, 'tools/dwg-test/autocad-strict.mjs')).href);
+  try { await runAutocadStrict({ ok: (c, m, why = '') => ok(c, m + (c || why === '' ? '' : ' — ' + why)), root: REPO }); } catch (e) { ok(false, 'autocad-strict: ' + e.message); }
 }
 
 console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped`);

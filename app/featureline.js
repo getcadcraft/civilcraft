@@ -82,6 +82,8 @@ export function cleanFeature(o, units = 'ft') {
     pts, closed,
     use: USES.includes(o.use) ? o.use : d.use,
     daylight: o.daylight === true,
+    ...(fin(o.stroke) && o.stroke >= 0 && o.stroke < 1e6 ? { stroke: o.stroke } : {}),   // 0.12 CV.5: stroking interval; absent = the default, 0 = off (older builds ignore it)
+    ...(typeof o.tag === 'string' && o.tag.trim() ? { tag: o.tag.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120) } : {}),   // 0.12 CV.6: free-text tag ("Pond 1")
     cut: fin(o.cut) && o.cut > 0 && o.cut < 1000 ? o.cut : d.cut,
     fill: fin(o.fill) && o.fill > 0 && o.fill < 1000 ? o.fill : d.fill,
     // 0.8 WL.26: the team's shared line this one came from or went to (team-lines.js); the project file keeps the link
@@ -318,9 +320,33 @@ export function offsetFeature(f, dist, { dz = null, slope = null } = {}) {
   return { f: { ...f, id: null, pts: out }, problem: null };
 }
 
-export function featureBreaklines(features, use) {
-  // arcs go in as short pieces within 0.01 of the true curve, z along the arc (0.6 WL.24)
-  return (features || []).filter((f) => f.use === use && f.pts.length >= 2).map((f) => ({ name: f.name, pts: flatten(f).map((p) => ({ x: p.x, y: p.y, z: p.z })), feature: f.id }));
+export function featureBreaklines(features, use, units = 'ft') {
+  // arcs go in as short pieces within 0.01 of the true curve, z along the arc (0.6 WL.24); straight segments are stroked (0.12 CV.5)
+  return (features || []).filter((f) => f.use === use && f.pts.length >= 2).map((f) => ({ name: f.name, pts: stroked(f, strokeOf(f, units)).map((p) => ({ x: p.x, y: p.y, z: p.z })), feature: f.id }));
+}
+
+// ---- stroking (0.12 CV.5, the tester's long thin triangles) ----
+/** The default stroking interval: 10 ft, or 3 m. */
+export const strokeDefault = (units = 'ft') => (units === 'm' ? 3 : 10);
+/** A line's stroking interval in project units: its own (0 = off), else `fallback`, else the default. */
+export const strokeOf = (f, units = 'ft', fallback = null) => (fin(f?.stroke) && f.stroke >= 0 ? f.stroke : fin(fallback) && fallback >= 0 ? fallback : strokeDefault(units));
+const MAX_STROKE_PER_SEG = 20000;
+/** The line's flat pieces with hidden vertices added along every STRAIGHT segment longer than `interval` (evenly, none further apart
+ *  than `interval`), z interpolated along the segment's grade. Used only to triangulate: they are never stored or shown. Arcs are
+ *  left as flatten made them. interval 0 / not a number = flatten itself. */
+export function stroked(f, interval) {
+  const flat = flatten(f);
+  if (!(interval > 0)) return flat;
+  const n = f.pts.length, out = [flat[0]];
+  for (let i = 1; i < flat.length; i++) {
+    const a = flat[i - 1], b = flat[i];
+    if (a.v >= 0 && b.v >= 0 && b.v === (a.v + 1) % n && !okBulge(f.pts[a.v].b)) {
+      const L = Math.hypot(b.x - a.x, b.y - a.y), k = Math.min(MAX_STROKE_PER_SEG, Math.ceil(L / interval - 1e-9));
+      for (let s = 1; s < k; s++) { const u = s / k; out.push({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + (b.z - a.z) * u, v: -1 }); }
+    }
+    out.push(b);
+  }
+  return out;
 }
 
 /** A closed design feature line as a grading item (grading.js gradedSurface): with daylight a sloped pad, without it the

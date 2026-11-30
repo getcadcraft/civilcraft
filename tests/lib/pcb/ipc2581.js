@@ -6,6 +6,7 @@
  * been validated against the consortium's XSD or opened in a second tool (see the session log). The file is plain XML 1.0, UTF-8, metric.
  */
 import { problem } from './board.js';
+import { msg as say } from './messages.js';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const n6 = (v) => String(+(+v).toFixed(6));
 
@@ -69,6 +70,6 @@ export function writeIpc2581(board, opts = {}) {
   o.push('    <PhyNetGroup name="phy">\n' + phy.join('\n') + '\n    </PhyNetGroup>');
   for (const f of feat) o.push(f);
   o.push('   </Step>\n  </CadData>\n </Ecad>\n</IPC-2581>', '');
-  if (!board.parts.length) problems.push(problem('ipc2581.empty', 'The board has no parts; the BOM and component list are empty.', { severity: 'warning' }));
+  if (!board.parts.length) problems.push(problem('ipc2581.empty', say('boardlink.m.ipc2581.the_board_has_no_parts'), { severity: 'warning' }));
   return { xml: o.join('\n'), problems, stats: { padStacks: padStacks.size, packages: packages.size, nets: logical.size, components: board.parts.length } };
 }

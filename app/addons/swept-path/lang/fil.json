@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Walang bay na kasya: gawing mas malaki ang lote o mas maliit ang mga bay.",
   "sp.pk.fine": "Pumapasok ang sasakyan sa pinakamahirap na bay nang hindi hinahawakan ang mga katabi nito at nasa loob ng steering lock nito.",
   "sp.pk.trouble": "{n} katabing bay ang nahahawakan at naabot ang {p} steering o articulation limit.",
-  "sp.pk.note": "Ang pinakamahirap na bay ay ang huli sa huling hanay. Ang path ay smoothed na pagliko mula sa aisle; maaaring mas mahusay o mas mahina ang tunay na driver."
+  "sp.pk.note": "Ang pinakamahirap na bay ay ang huli sa huling hanay. Ang path ay smoothed na pagliko mula sa aisle; maaaring mas mahusay o mas mahina ang tunay na driver.",
+  "sp.fig.field": "Figure",
+  "sp.fig.value": "Halaga",
+  "sp.fig.source": "Saan binasa",
+  "sp.fig.check": "Sinuri ng tao",
+  "sp.fig.link": "buksan ang teksto",
+  "sp.fig.read": "binasa noong {date}",
+  "sp.fig.notchecked": "hindi pa nasusuri",
+  "sp.fig.checked": "nasuri noong {date}",
+  "sp.fig.tick": "Markahan ang {field} bilang nasuri laban sa pinagmulan nito",
+  "sp.fig.some": "{n} sa {total} na figure ang nasuri na. Hindi pa nasusuri ang figure hangga't hindi ito minamarkahan ng tao laban sa tekstong sinisipi nito.",
+  "sp.fig.all": "Lahat ng {total} na figure ay minarkahan bilang nasuri laban sa kanilang mga pinagmulan.",
+  "sp.fig.dropped": "Mga figure na inalis dahil hindi kumpleto ang pinagmulan nila: {list}."
 }

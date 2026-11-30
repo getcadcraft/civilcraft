@@ -1,11 +1,11 @@
 ---
 title: Újdonságok a 0.9-ben (korábbi)
-summary: Sáv- és terepsablonok, fogások és kiválasztó gombok rajzoláskor, GIS-elemzés attribútumtáblával, árnyék-, napenergia-, komfort- és szélvizsgálatok egy telekre, 3D-s renderelt nézet, valamint a Pontfelhők és a WaterCraft bővítmények.
-keywords: újdonságok 0.9, korábbi kiadás, újdonságok, 0.9, kiadási megjegyzések, sávsablonok, terepsablonok, sablonszerkesztő, tipikus keresztmetszet, több sáv, fogás, fogások, kiválasztás, mozgatás, másolás, forgatás, érintő, renderelés, 3D renderelés, GIS-elemzés, puffer, átfedés, térbeli összekapcsolás, attribútumtábla, stílus attribútum szerint, árnyékvizsgálat, napenergia-hozam, UTCI, szabadtéri komfort, szélvizsgálat, OpenFOAM, pontfelhők, LAS, LAZ, WaterCraft, tűzivíz-hozam, tűzcsap, víz kora, klór, igények, súgóbuborékok, elrendezés, változásnapló, változások, 0.8, 0.8.1, verzió, új funkciók, eső, csapadékvíz, pangás, túlcsordulás, földmunka, kiegyenlítés, térfogat, bevágás és töltés, szállítás, legjobb nyomvonal, legolcsóbb út, nyomvonal, víztározó, kifolyó, leürülési idő, szabad magasság, előrehaladás, felmérés, drón, készlethalom, címre helyezés, telek, talaj, árvíz, lejtőstabilitás, Bishop, süllyedés, csomópont, festés, jelzések, látótávolság, kiegyenlítés, legkisebb négyzetek, poligonvonal, nyílt bánya, blokkmodell, rádiókapcsolat, Fresnel, váltó, átvezetés, nyelvek, problémák, élő, DWG
-from: 4664522c
+summary: Sáv- és terepsablonok, fogások és kiválasztó gombok rajzoláskor, GIS-elemzés attribútumtáblával, árnyék-, napenergia-, komfort- és szélvizsgálatok egy telekre, 3D-s renderelt nézet, valamint a Pontfelhők és a WaterWorks bővítmények.
+keywords: újdonságok 0.9, korábbi kiadás, újdonságok, 0.9, kiadási megjegyzések, sávsablonok, terepsablonok, sablonszerkesztő, tipikus keresztmetszet, több sáv, fogás, fogások, kiválasztás, mozgatás, másolás, forgatás, érintő, renderelés, 3D renderelés, GIS-elemzés, puffer, átfedés, térbeli összekapcsolás, attribútumtábla, stílus attribútum szerint, árnyékvizsgálat, napenergia-hozam, UTCI, szabadtéri komfort, szélvizsgálat, OpenFOAM, pontfelhők, LAS, LAZ, WaterWorks, tűzivíz-hozam, tűzcsap, víz kora, klór, igények, súgóbuborékok, elrendezés, változásnapló, változások, 0.8, 0.8.1, verzió, új funkciók, eső, csapadékvíz, pangás, túlcsordulás, földmunka, kiegyenlítés, térfogat, bevágás és töltés, szállítás, legjobb nyomvonal, legolcsóbb út, nyomvonal, víztározó, kifolyó, leürülési idő, szabad magasság, előrehaladás, felmérés, drón, készlethalom, címre helyezés, telek, talaj, árvíz, lejtőstabilitás, Bishop, süllyedés, csomópont, festés, jelzések, látótávolság, kiegyenlítés, legkisebb négyzetek, poligonvonal, nyílt bánya, blokkmodell, rádiókapcsolat, Fresnel, váltó, átvezetés, nyelvek, problémák, élő, DWG
+from: 76946178
 ---
 
-Ez a 0.8.1-hez képest a CivilCraft 0.9-ben megváltozott dolgokat tartalmazza. A CivilCraft 0.9 része a CadCraft Studio 0.9-nek és annak nyolc alkalmazásának. A nagy részek: sáv- és terepsablonok, fogások rajzoláskor, GIS-elemzés, a telek napjának, napenergia-hozamának, komfortjának és szelének vizsgálata, valamint két bővítmény: a Pontfelhők és a WaterCraft.
+Ez a 0.8.1-hez képest a CivilCraft 0.9-ben megváltozott dolgokat tartalmazza. A CivilCraft 0.9 része a CadCraft Studio 0.9-nek és annak nyolc alkalmazásának. A nagy részek: sáv- és terepsablonok, fogások rajzoláskor, GIS-elemzés, a telek napjának, napenergia-hozamának, komfortjának és szelének vizsgálata, valamint két bővítmény: a Pontfelhők és a WaterWorks.
 
 ## Új
 
@@ -37,9 +37,9 @@ Ez a 0.8.1-hez képest a CivilCraft 0.9-ben megváltozott dolgokat tartalmazza. 
 
 - Kapcsolja be a {{ui:Pontfelhők}} opciót a {{ui:Beállítások}} › {{ui:Bővítmények}} menüben; a jobb oldali panelen megjelenik a Pontfelhők lap. Nyisson meg egy LAS- vagy LAZ-fájlt, tisztítsa meg, válogassa szét talajra, növényzetre és épületekre, készítse el a terepet, a szintvonalakat és a térfogatokat, és exportálja LAS vagy LAZ formátumban. Lásd: [Pontfelhők drónról vagy szkennerről](topic:point-clouds).
 
-### WaterCraft (bővítmény)
+### WaterWorks (bővítmény)
 
-- Kapcsolja be a {{ui:WaterCraft (vízelosztás)}} opciót a {{ui:Beállítások}} › {{ui:Bővítmények}} menüben; megjelenik a WaterCraft lap. Van benne vevői igény, tűzivíz-hozam minden tűzcsapnál, az, hogy melyik vezeték kiesése a legfontosabb, valamint a víz kora és a klór, mindegyik CSV-ként mentve. Lásd: [WaterCraft: igények, tűzivíz-hozam, kiesések és víz kora](topic:watercraft).
+- Kapcsolja be a {{ui:WaterWorks}} opciót a {{ui:Beállítások}} › {{ui:Bővítmények}} menüben; megjelenik a WaterWorks lap. Van benne vevői igény, tűzivíz-hozam minden tűzcsapnál, az, hogy melyik vezeték kiesése a legfontosabb, valamint a víz kora és a klór, mindegyik CSV-ként mentve. Lásd: [WaterWorks: igények, tűzivíz-hozam, kiesések és víz kora](topic:waterworks).
 
 ### Közös munka
 
@@ -66,7 +66,7 @@ Ez a 0.8.1-hez képest a CivilCraft 0.9-ben megváltozott dolgokat tartalmazza. 
 - A pontfelhőket kitalált fájlokon teszteltük, nem valódi drónfelmérésen. Csak a LAS és LAZ formátum olvasható.
 - A GIS-elemzést kitalált rétegeken teszteltük.
 - Az árnyék-, napenergia- és komfortadatok tervezési becslések; a szél validálatlan szűrés. Egyik sem tervezési érték.
-- A WaterCraft kitalált hálózatokon ellenőrzött számítási segédeszköz. A vízmérnök dönti el, mit érnek a számok.
+- A WaterWorks kitalált hálózatokon ellenőrzött számítási segédeszköz. A vízmérnök dönti el, mit érnek a számok.
 - Az angolon túli nyelvek gépi piszkozatok.
 - A Windows-telepítők nincsenek kódaláírva, a macOS lemezkép pedig nincs notarizálva.
 

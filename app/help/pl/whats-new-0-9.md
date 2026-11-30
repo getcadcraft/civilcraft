@@ -1,11 +1,11 @@
 ---
 title: Co nowego w wersji 0.9 (wcześniej)
-summary: Szablony korytarzy i terenu, przyciąganie oraz przyciski Wskaż przy rysowaniu, analiza GIS z tabelą atrybutów, badania cienia, plonu słonecznego, komfortu i wiatru dla terenu, widok renderowania 3D oraz dodatki Chmury punktów i WaterCraft.
-keywords: co nowego 0.9, wcześniejsze wydanie, co nowego, 0.9, informacje o wydaniu, szablony korytarzy, szablony terenu, edytor szablonów, przekrój typowy, kilka korytarzy, przyciąganie, wskaż, przesuń, kopiuj, obróć, styczna, renderowanie, renderowanie 3D, analiza GIS, bufor, nakładka, łączenie przestrzenne, tabela atrybutów, styl według atrybutu, badanie cienia, plon słoneczny, UTCI, komfort na zewnątrz, badanie wiatru, OpenFOAM, chmury punktów, LAS, LAZ, WaterCraft, przepływ pożarowy, hydrant, wiek wody, chlor, zapotrzebowania, podpowiedzi, układ, co nowego, dziennik zmian, zmiany, 0.8, 0.8.1, wersja, nowe funkcje, deszcz, kanalizacja burzowa, zastoiska, przelew, roboty ziemne, bilans, wykop i nasyp, transport, najlepsza trasa, najmniejszy koszt, trasa, zbiornik retencyjny, wypływ, obniżenie zwierciadła, zapas wysokości, postęp, pomiar, dron, zwał, adres na teren, działka, gleba, powódź, stateczność skarp, Bishop, osiadanie, skrzyżowanie, oznakowanie, widoczność, wyrównanie, metoda najmniejszych kwadratów, ciąg poligonowy, wyrobisko odkrywkowe, łącze radiowe, rozjazd, języki, problemy, na żywo, DWG
-from: 4664522c
+summary: Szablony korytarzy i terenu, przyciąganie oraz przyciski Wskaż przy rysowaniu, analiza GIS z tabelą atrybutów, badania cienia, plonu słonecznego, komfortu i wiatru dla terenu, widok renderowania 3D oraz dodatki Chmury punktów i WaterWorks.
+keywords: co nowego 0.9, wcześniejsze wydanie, co nowego, 0.9, informacje o wydaniu, szablony korytarzy, szablony terenu, edytor szablonów, przekrój typowy, kilka korytarzy, przyciąganie, wskaż, przesuń, kopiuj, obróć, styczna, renderowanie, renderowanie 3D, analiza GIS, bufor, nakładka, łączenie przestrzenne, tabela atrybutów, styl według atrybutu, badanie cienia, plon słoneczny, UTCI, komfort na zewnątrz, badanie wiatru, OpenFOAM, chmury punktów, LAS, LAZ, WaterWorks, przepływ pożarowy, hydrant, wiek wody, chlor, zapotrzebowania, podpowiedzi, układ, co nowego, dziennik zmian, zmiany, 0.8, 0.8.1, wersja, nowe funkcje, deszcz, kanalizacja burzowa, zastoiska, przelew, roboty ziemne, bilans, wykop i nasyp, transport, najlepsza trasa, najmniejszy koszt, trasa, zbiornik retencyjny, wypływ, obniżenie zwierciadła, zapas wysokości, postęp, pomiar, dron, zwał, adres na teren, działka, gleba, powódź, stateczność skarp, Bishop, osiadanie, skrzyżowanie, oznakowanie, widoczność, wyrównanie, metoda najmniejszych kwadratów, ciąg poligonowy, wyrobisko odkrywkowe, łącze radiowe, rozjazd, języki, problemy, na żywo, DWG
+from: 76946178
 ---
 
-Oto, co zmieniło się w CivilCraft 0.9 w porównaniu z 0.8.1. CivilCraft 0.9 jest częścią CadCraft Studio 0.9 i jego ośmiu aplikacji. Najważniejsze części to szablony korytarzy i terenu, przyciąganie podczas rysowania, analiza GIS, badania słońca, plonu słonecznego, komfortu i wiatru dla terenu oraz dwa dodatki: Chmury punktów i WaterCraft.
+Oto, co zmieniło się w CivilCraft 0.9 w porównaniu z 0.8.1. CivilCraft 0.9 jest częścią CadCraft Studio 0.9 i jego ośmiu aplikacji. Najważniejsze części to szablony korytarzy i terenu, przyciąganie podczas rysowania, analiza GIS, badania słońca, plonu słonecznego, komfortu i wiatru dla terenu oraz dwa dodatki: Chmury punktów i WaterWorks.
 
 ## Nowości
 
@@ -37,9 +37,9 @@ Oto, co zmieniło się w CivilCraft 0.9 w porównaniu z 0.8.1. CivilCraft 0.9 je
 
 - Włącz {{ui:Chmury punktów}} w {{ui:Ustawienia}} › {{ui:Dodatki}}; w prawym panelu pojawia się karta Chmury punktów. Otwórz plik LAS lub LAZ, oczyść go, posortuj na grunt, roślinność i budynki, zbuduj teren, poziomice i objętości, a potem wyeksportuj LAS lub LAZ. Zobacz [Chmury punktów z drona lub skanera](topic:point-clouds).
 
-### WaterCraft (dodatek)
+### WaterWorks (dodatek)
 
-- Włącz {{ui:WaterCraft (dystrybucja wody)}} w {{ui:Ustawienia}} › {{ui:Dodatki}}; pojawia się karta WaterCraft. Ma zapotrzebowania od odbiorców, przepływ pożarowy przy każdym hydrancie, to, która awaria przewodu ma największe znaczenie, oraz wiek wody i chlor, każde zapisywane jako CSV. Zobacz [WaterCraft: zapotrzebowanie, przepływ pożarowy, awarie i wiek wody](topic:watercraft).
+- Włącz {{ui:WaterWorks}} w {{ui:Ustawienia}} › {{ui:Dodatki}}; pojawia się karta WaterWorks. Ma zapotrzebowania od odbiorców, przepływ pożarowy przy każdym hydrancie, to, która awaria przewodu ma największe znaczenie, oraz wiek wody i chlor, każde zapisywane jako CSV. Zobacz [WaterWorks: zapotrzebowanie, przepływ pożarowy, awarie i wiek wody](topic:waterworks).
 
 ### Praca wspólna
 
@@ -66,7 +66,7 @@ Oto, co zmieniło się w CivilCraft 0.9 w porównaniu z 0.8.1. CivilCraft 0.9 je
 - Chmury punktów testowano na wymyślonych plikach, a nie na rzeczywistym nalocie drona. Czytane są tylko LAS i LAZ.
 - Analizę GIS testowano na wymyślonych warstwach.
 - Cień, energia słoneczna i komfort to szacunki planistyczne; wiatr to niezweryfikowana wstępna ocena. Żadne z nich nie jest wartością projektową.
-- WaterCraft to pomoc w obliczeniach sprawdzona na wymyślonych sieciach. Inżynier wodny decyduje, ile warte są liczby.
+- WaterWorks to pomoc w obliczeniach sprawdzona na wymyślonych sieciach. Inżynier wodny decyduje, ile warte są liczby.
 - Języki inne niż angielski to wersje robocze tłumaczone maszynowo.
 - Instalatory Windows nie mają podpisu kodem, a obraz dysku macOS nie jest notaryzowany.
 

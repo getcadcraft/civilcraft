@@ -320,7 +320,7 @@ export async function egMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
       const posted = [];
       const saved = [];
       const ui = UI.mountMepCalc(pane, { w: () => w(), save: async (name, text) => saved.push([name, text]), apply: async (label, op) => ed.modelChange(op, { label }), problems: { source: () => ({ set: (l) => posted.push(l) }) } });
-      ok(find(pane, (n) => n.attrs['data-mepc-tab']).length === 4, 'the pane has four tabs: pipes, ducts, cables, lighting');
+      ok(find(pane, (n) => n.attrs['data-mepc-tab']).length === 5, 'the pane has five tabs: pipes, ducts, cables, lighting, circuits (0.12 FX.480)');
       ui.state.pipes.system = 'zz';
       await click(find(pane, (n) => n.attrs['data-mepc-check'] === 'pipes')[0]);
       ok(/mepc\.err\.norun|no runs/i.test(pane.textContent) && posted.at(-1).length === 0, 'a system with no runs: the pane says so and clears its Problems');

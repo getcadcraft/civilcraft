@@ -1,0 +1,1 @@
+The photometry files are read exactly as in the panel's own catalogues: flux, power and beam angle come from the files (the beam angle is worked out as the width at half the peak). Nothing is changed in the files.

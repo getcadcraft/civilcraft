@@ -1,0 +1,27 @@
+SAMPLE WRITTEN BY HAND, NOT A RECORDING (see README.txt)
+#-----------------------------------------------------------
+# Start of session at: Tue Nov 24 10:00:00 2026
+# Command line: vivado -mode batch -nojournal -log out/vivado.log -source fpga/build.tcl
+#-----------------------------------------------------------
+source fpga/build.tcl
+# read_verilog {blink.v}
+# read_xdc {fpga/blink.xdc}
+# synth_design -top blink -part xc7a35tcpg236-1
+Command: synth_design -top blink -part xc7a35tcpg236-1
+Starting synth_design
+INFO: [Synth 8-6157] synthesizing module 'blink' [/home/me/run/blink.v:1]
+WARNING: [Synth 8-3331] design blink has unconnected port spare
+WARNING: [Synth 8-6014] Unused sequential element tmp_reg was removed.  [/home/me/run/blink.v:7]
+INFO: [Synth 8-6155] done synthesizing module 'blink' (1#1) [/home/me/run/blink.v:1]
+CRITICAL WARNING: [Common 17-55] 'set_property' expects at least one object. [/home/me/run/fpga/blink.xdc:4]
+synth_design completed successfully
+# opt_design
+# place_design
+# route_design
+INFO: [Route 35-16] Router Completed Successfully
+# report_utilization -file out/utilization.rpt
+# report_timing_summary -file out/timing.rpt
+# write_bitstream -force out/blink.bit
+INFO: [Project 1-20] Writing bitstream out/blink.bit...
+write_bitstream completed successfully
+INFO: [Common 17-206] Exiting Vivado at Tue Nov 24 10:03:12 2026...

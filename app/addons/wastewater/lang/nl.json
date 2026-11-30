@@ -12,6 +12,8 @@
   "ww.engine": "Andere engine: {name} ({license}) {why}",
   "ww.engine.held": "wordt nog niet aangeboden: de licentie wacht op de eigenaar en er is geen script voor geleverd.",
   "ww.engine.ok": "kan worden uitgevoerd via CadCraft Studio wanneer het op deze computer is geïnstalleerd.",
+  "ww.settler": "Bezinker: slibdeken {h} m van {H} m (lagen op of boven {th} g/m3), effluentvaste stoffen {x} g/m3, onderstroom {u} g/m3.",
+  "ww.settler.key": "Lagen van onder naar boven, vaste stoffen op een logaritmische schaal; de invoerlaag is in kleur, de slibdeken gearceerd.",
   "calc.pick": "Rekenmodule",
   "calc.input": "Invoer (JSON)",
   "calc.lede": "Kies een rekenmodule, pas de voorbeeldinvoer aan en voer die uit. Een hulpmiddel bij het rekenen, geen technische goedkeuring: ingetypte constanten zijn gemarkeerd voor controle.",

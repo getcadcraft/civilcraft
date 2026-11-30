@@ -182,8 +182,11 @@ export async function modelMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, a
   const south = snap.walls.find((x) => near(x.a[1], 0) && near(x.b[1], 0) && x.typeKey === 'ext-2x6');
   ed.modelChange(OPS.changeWall(south.guid, { a: [-1000, 0] }));
   snap = OPS.snapshotModel(ed);
-  const west = snap.walls.find((x) => x.typeKey === 'ext-2x6' && near(x.a[0], 0) && near(x.a[1], 4000) && near(x.b[0], -1000) && near(x.b[1], 0));
-  ok(snap.walls.find((x) => x.guid === south.guid).len > 6999 && west, 'moving the south wall\'s start drags the joined west wall\'s end with it');
+  // 0.9 FX.22/FX.63 (walls keep square): the joined west wall keeps its angle, so it slides with the moved end (both its ends),
+  // and the north wall, joined at the west wall's other end, grows to meet it. (Before FX.63 the west wall tilted.) Checked 2026-11-28.
+  const west = snap.walls.find((x) => x.typeKey === 'ext-2x6' && near(x.a[0], -1000) && near(x.a[1], 4000) && near(x.b[0], -1000) && near(x.b[1], 0));
+  const north = snap.walls.find((x) => x.typeKey === 'ext-2x6' && near(x.a[1], 4000) && near(x.b[1], 4000));
+  ok(snap.walls.find((x) => x.guid === south.guid).len > 6999 && west && north && north.len > 6999, 'moving the south wall\'s start drags the joined west wall with it, square (the north wall grows to meet it)');
   ed.modelChange(OPS.changeWall(south.guid, { typeKey: 'cmu-8' }));
   snap = OPS.snapshotModel(ed);
   const s2 = snap.walls.find((x) => x.guid === south.guid);
@@ -397,6 +400,17 @@ export async function modelMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, a
     const L0 = R.planLoops([...MW.wallOutlines(ws).values()]);
     ok(L0.rooms.length === 2 && near(L0.rooms[0].area, 2850 * 3800 - 1000 * 100, 1) && L0.rooms[0].holes.length === 1 && near(L0.rooms[1].area, 2850 * 3800, 1), 'planLoops: two rooms either side of a T wall (inner faces), a free-standing wall a hole in the left one');
     ok(L0.outlines.length === 1 && near(L0.outlines[0].area, 6200 * 4200, 1) && R.loopAt(L0.rooms, [4500, 2000]) === L0.rooms[1], 'the building outline (outer faces); loopAt finds the room round a point');
+    // FX.610: a closed rectangle at any thickness is one room (brick-2x4 = 231.775 mm put corner points on a rounding tie)
+    for (const t of [231.775, 115.8875, 115.887, 100, 115.25, 115.5, 115.001, 116, 121.92, 57.15, 67.0564, 242.9, 114.3]) {
+      const wr = [[0, 0], [6000, 0], [6000, 4000], [0, 4000]].map((p, i, P) => ({ key: 'B' + i, a: p, b: P[(i + 1) % 4], t }));
+      const Lr = R.planLoops([...MW.wallOutlines(wr).values()]);
+      ok(Lr.rooms.length === 1 && near(Lr.rooms[0].area, (6000 - t) * (4000 - t), 1) && Lr.outlines.length === 1, 'planLoops: closed rectangle, wall thickness ' + t + ' mm = one room');
+    }
+    for (const t of [231.775, 115.8875 * 2]) {   // free ends: a joined polygon built from four plain bars (no mitre)
+      const h = t / 2, bars = [[[-h, -h], [6000 + h, -h], [6000 + h, h], [-h, h]], [[6000 - h, -h], [6000 + h, -h], [6000 + h, 4000 + h], [6000 - h, 4000 + h]], [[-h, 4000 - h], [6000 + h, 4000 - h], [6000 + h, 4000 + h], [-h, 4000 + h]], [[-h, -h], [h, -h], [h, 4000 + h], [-h, 4000 + h]]];
+      const Lb = R.planLoops(bars);
+      ok(Lb.rooms.length === 1 && near(Lb.rooms[0].area, (6000 - t) * (4000 - t), 1), 'planLoops: four overlapping bars (free ends), thickness ' + t + ' mm = one room');
+    }
     const s5 = 0.5, pd = Math.atan(s5) * 180 / Math.PI;
     const hip = RF.roofPlan([[0, 0], [8000, 0], [8000, 6000], [0, 6000]], { pitch: pd, overhang: 300 });
     ok(hip.kind === 'convex' && hip.faces.length === 4 && near(RF.heightAt(hip, [4000, 3000]), 1500, 0.01) && near(RF.heightAt(hip, [4000, -300]), -150, 0.01), 'roofPlan: a hip roof, 6/12 over 6 m: the ridge 1500 up, the eave 150 below the wall top at a 300 overhang');

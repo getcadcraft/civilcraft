@@ -45,6 +45,7 @@ import { planScene, toDxfEntities, LAYERS } from './scene.js';
 import { writeDxf } from './dxf.js';
 import { PAPERS, paperBy, scalesFor, fitScale, planSheet, toPdf, sheetWindow } from './plot.js';
 import { PlanView, mix, LABEL_FONT } from './view.js';
+import { createViewports } from './viewports-civilcraft.js';   // 0.12 FX.306
 import { ProfileView } from './profile-view.js';
 import { snapProfile, slopeOut, setSlope } from './profile-snap.js';   // CV.3 (#1534): snap, slope column and lock in the profile
 import { unitOf, formatStation, parseStation, fixed, pct, volumeText, areaText, dms, bearing, isNum, readLength, grouped, newProjectUnits, TABLE_ID as UNIT_TABLE_ID } from './units.js';
@@ -87,6 +88,9 @@ import { cleanSides, wallSceneItems } from './sides.js';
 import { createPowerlines } from './powerline/powerline-ui.js';   // 0.7 PL: the Power lines workspace (docs/0.7-PART8.md)
 import { riverProblems } from './problems-river.js';   // 0.8 SU.957: river warnings as Problems
 import { createPlatform } from './platform-ui.js';   // 0.8 SU.914: cut and fill map, free sections, ramps
+import { renderExtraSurfaces } from './extra-surfaces-ui.js';   // civilcraft#6
+import { createTerrains } from './terrains-ui.js';   // 0.12 SU.2115: terrains built from feature lines, the Terrains explorer
+import { createMerge } from './merge-ui.js';   // 0.12 #2167: merge order and clip boundaries
 import { createTemplates } from './templates-ui.js';   // 0.9 SU.1110 + WB.6: corridor templates, several corridors, terrain templates (session civil-templates-09)
 import { createGround } from './ground-ui.js';   // 0.8 SU.911/935: ground from contours / a point cloud (session civil-08)
 import { waterProblems } from './problems-water.js';   // 0.8 LC.16: the water mains' warnings as shared Problems
@@ -110,6 +114,7 @@ import { createIssues } from './issues-ui.js';   // 0.10 CV.1: issues and BCF
 import { createUtilnet } from './utilnet-ui.js';   // 0.10 SU.1810: utility networks
 import { createParking } from './parking-ui.js';   // 0.10 SU.1815: parking lots
 import { createFence } from './fence-ui.js';   // 0.10 SU.1814b: fences
+import { createMeasureTools } from './measure-tools-ui.js';   // 0.12 SU.2032: 3D measure, station/offset/elevation, plan labels
 import { siteGenTools } from './site-gen-agent.js';   // 0.10 SU.1815 + SU.1814b: their assistant tools
 import { createWater } from './water-ui.js';   // 0.8 LC.16 W1/W2: water mains (pressure networks)
 import { createRivers } from './river-ui.js';   // 0.8 SU.957: rivers, 1D steady flow (session sx-river)
@@ -130,6 +135,9 @@ import { mountFiles } from './files-ui.js';
 import { mountProps } from './props-ui.js';
 import { mountKeys } from './keys-ui.js';
 import { mountOverlay } from './overlay-ui.js';
+import { createDesignPoints } from './design-points-ui.js';   // 0.12 CV.7: the Design point tool
+import { createPointGroups } from './point-groups-ui.js';   // 0.12 CV.8: the Point groups dialog
+import { visibleTable } from './point-groups.js';   // 0.12 CV.8: the points to draw (a hidden group's are left out)
 import { mountPick } from './pick-ui.js';
 import { mountPointer } from './pointer-ui.js';
 import { mountDraft } from './draft-ui.js';
@@ -146,13 +154,13 @@ if (root) root.addEventListener('pointerdown', (e) => { if (e.pointerType === 't
 
 function init(root) {
   // PERF.71 round two (perf-finish-11 code): the closure's mutable state in one object (tools/perf/main-state.mjs); was one `let` each
-  const ST = { hintClosed: undefined, project: undefined, measClosed: undefined, tool: undefined, draft: undefined, sel: undefined, selPvi: undefined, cursor: undefined, snapPt: undefined, hoverPt: undefined, profCursor: undefined, hotVertex: undefined, snapHit: undefined, pickJob: undefined, drag: undefined, pvDrag: undefined, lastReport: undefined, picked: undefined, pickLast: undefined, pasteJob: undefined, clip: undefined, gnSrc: undefined, egSrc: undefined, lsSrcRef: undefined, draftClosed: undefined, flArc: undefined, flMid: undefined, gisReady: undefined, bandCache: undefined, asDoc: undefined, idsUi: undefined, afProps: undefined, propsPtr: undefined, pendingProps: undefined, pvHover: undefined, pvPick: undefined, profSnap: undefined, profSnapOn: undefined, profPan: undefined, pinch: undefined, spaceDown: undefined, longTimer: undefined, sayTimer: undefined, pendingClip: undefined, projectTarget: undefined, openingFrom: undefined, dragDepth: undefined, nativeReady: undefined, ifcReady: undefined, leaving: undefined };
+  const ST = { hintClosed: undefined, project: undefined, measClosed: undefined, tool: undefined, draft: undefined, sel: undefined, selPvi: undefined, cursor: undefined, snapPt: undefined, hoverPt: undefined, profCursor: undefined, hotVertex: undefined, snapHit: undefined, pickJob: undefined, mounts: undefined, drag: undefined, pvDrag: undefined, lastReport: undefined, picked: undefined, pickLast: undefined, pasteJob: undefined, clip: undefined, gnSrc: undefined, egSrc: undefined, lsSrcRef: undefined, draftClosed: undefined, flArc: undefined, flMid: undefined, gisReady: undefined, bandCache: undefined, asDoc: undefined, idsUi: undefined, afProps: undefined, propsPtr: undefined, pendingProps: undefined, pvHover: undefined, pvPick: undefined, profSnap: undefined, profSnapOn: undefined, profPan: undefined, pinch: undefined, spaceDown: undefined, longTimer: undefined, sayTimer: undefined, pendingClip: undefined, projectTarget: undefined, openingFrom: undefined, dragDepth: undefined, nativeReady: undefined, ifcReady: undefined, leaving: undefined };
   const $ = (s) => root.querySelector(s);
   const ui = {
     base: $('[data-base]'), over: $('[data-over]'), plan: $('[data-plan]'), hint: $('[data-hint]'), drop: $('[data-drop]'), busy: $('[data-busy]'), busyText: $('[data-busy-text]'),
     toolhint: $('[data-toolhint]'), file: $('[data-file]'), name: $('[data-name]'), units: $('[data-units]'),
     pointsEmpty: $('[data-points-empty]'), pointsInfo: $('[data-points-info]'), groups: $('[data-groups]'),
-    surfaceH: $('[data-surface-h]'), surfaceInfo: $('[data-surface-info]'), surfaceReport: $('[data-surface-report]'), maxEdge: $('[data-maxedge]'), gridMethod: $('[data-grid-method]'), gridQ: $('[data-grid-q]'), gridAcc: $('[data-grid-acc]'), smooth: $('[data-contour-smooth]'), gridStep: $('[data-grid-step]'), gridPower: $('[data-grid-power]'), surfaceActions: $('[data-surface-actions]'),
+    surfaceH: $('[data-surface-h]'), surfaceInfo: $('[data-surface-info]'), surfaceReport: $('[data-surface-report]'), maxEdge: $('[data-maxedge]'), gridMethod: $('[data-grid-method]'), gridQ: $('[data-grid-q]'), gridAcc: $('[data-grid-acc]'), smooth: $('[data-contour-smooth]'), gridStep: $('[data-grid-step]'), gridPower: $('[data-grid-power]'), surfaceActions: $('[data-surface-actions]'), xsurfaces: $('[data-xsurfaces]'),
     showSurface: $('[data-show-surface]'), interval: $('[data-interval]'), major: $('[data-major]'), bandCount: $('[data-bandcount]'), checks: $('[data-checks]'), legend: $('[data-legend]'),
     props: $('[data-props]'), propsH: $('[data-props-h]'),
     coords: $('[data-coords]'), elev: $('[data-elev]'), staoff: $('[data-staoff]'), status: $('[data-status]'),
@@ -171,10 +179,12 @@ function init(root) {
   ST.sel = null;
   ST.selPvi = -1;
   ST.cursor = null;
+  // 0.12 SW.4: the mounts an add-on draws on and drives the plan through (window.civilcraft.mounts): overlays are drawn after the core's own; one job at a time takes the pointer
+  ST.mounts = { overlays: new Set(), job: null };
   ST.snapPt = null;
   ST.hoverPt = null;
   ST.profCursor = null;
-  const SNAP_TOOLS = ['alignment', 'pad', 'parcel', 'mass', 'feature', 'measure', 'boundary', 'catchment', 'ramp', 'free-section', 'util-run'];   // 0.10.1 #1970: the ramp and free-section tools snap too
+  const SNAP_TOOLS = ['alignment', 'pad', 'parcel', 'mass', 'feature', 'measure', 'boundary', 'catchment', 'ramp', 'free-section', 'util-run', 'design-point'];   // 0.10.1 #1970: the ramp and free-section tools snap too
   ST.hotVertex = null;   // 0.10.1 #1970: the vertex whose row is under the pointer or has the focus in Properties { x, y, n }
   ST.snapHit = null;
   ST.pickJob = null;   // 0.9 WB.10: the vertex or point the pointer snaps to · a Pick button waiting for a plan click { label, cb }
@@ -188,6 +198,7 @@ function init(root) {
   const DEFAULT_R = { ft: 100, m: 30 };
 
   const view = new PlanView(ui.base, ui.over, { scene: buildScene, bands, underlay: (ctx, v) => { for (const f of gisReg.underlay) f(ctx, v); } });
+  const viewports = createViewports({ stage: ui.base.parentElement, base: ui.base, over: ui.over, view, bounds: () => extentsAll(), doc: () => ST.project, t });   // 0.12 FX.306: the Multi-view style's four views of the plan
   const { drawOverlay } = mountOverlay({
     ST, units, syncDraftBar,
     get drUi() { return drUi; },
@@ -195,6 +206,8 @@ function init(root) {
     get msUi() { return msUi; },
     get gisReg() { return gisReg; },
     get secUi() { return secUi; },
+    get mtUi() { return mtUi; },   // 0.12 SU.2032
+    get dpUi() { return dpUi; },   // 0.12 CV.7
     get flUi() { return flUi; },
     get swUi() { return swUi; },
     get lsUi() { return lsUi; },
@@ -277,6 +290,7 @@ function init(root) {
   const { snapHere, armPick, setHot, hotPoint, endPick, pickBtn, click, boxSelect, lassoTrack, lassoPick, nearestPoint, gripAt } = mountPick({
     ST, ui, SNAP_TOOLS, view, refresh, commitPaste, measureText, finishDraft, say, is3D,
     get lsUi() { return lsUi; },
+    get dpUi() { return dpUi; },   // 0.12 CV.7
     get wmUi() { return wmUi; },
     get plUi() { return plUi; },
     get selAl() { return selAl; },
@@ -296,7 +310,7 @@ function init(root) {
     get swUi() { return swUi; },
   });
   const { showProfile, renderProfile, pviPickBtn, slopeCell, setPviAdd } = mountProfile({
-    ST, ui, view, pview, secUi, units, refresh, updateTools, renderProps, numInput, say,
+    ST, ui, view, pview, secUi, units, refresh, updateTools, renderProps, numInput, say, download, fileStem,   // download, fileStem: 0.12 CV.9
     get utUi() { return utUi; },
     get findAl() { return findAl; },
     get flUi() { return flUi; },
@@ -314,6 +328,8 @@ function init(root) {
     get plotDialog() { return plotDialog; },
     get view3d() { return view3d; },
     get fitAll() { return fitAll; },
+    get dpUi() { return dpUi; },   // 0.12 CV.7
+    get pgUi() { return pgUi; },   // 0.12 CV.8
     get lsUi() { return lsUi; },
     get plUi() { return plUi; },
     get wmUi() { return wmUi; },
@@ -321,6 +337,7 @@ function init(root) {
     get utUi() { return utUi; },
     get pkUi() { return pkUi; },
     get fcUi() { return fcUi; },
+    get mtUi() { return mtUi; },   // 0.12 SU.2032
     get geoUi() { return geoUi; },
     get moUi() { return moUi; },
     get solarUi() { return solarUi; },
@@ -329,6 +346,8 @@ function init(root) {
     get pfUi() { return pfUi; },
     get gdUi() { return gdUi; },
     get tpUi() { return tpUi; },
+    get tnUi() { return tnUi; },   // 0.12 SU.2115
+    get mgUi() { return mgUi; },   // 0.12 #2167
     get msUi() { return msUi; },
     get GIS_CMDS() { return GIS_CMDS; },
     get gisReg() { return gisReg; },
@@ -336,7 +355,11 @@ function init(root) {
   // 0.4 V14: feature lines (features-ui.js)
   const flUi = createFeatures({ el, project: () => ST.project, units, say, numInput, row,
     select: (x) => { ST.sel = x; ST.selPvi = -1; ST.picked.clear(); refresh(); }, command, eg: () => eg().surface,
-    hot: setHot, pickBtn, armPick, graded: () => graded().surface });   // 0.10.1 #1970
+    hot: setHot, pickBtn, armPick, graded: () => graded().surface,   // 0.10.1 #1970
+    // 0.12 SU.2168: the Feature line tool's curve mode; SU.2115: the terrains a line is in (terrains-ui.js, made further down)
+    draw: { ST, redraw: () => view.invalidate(), focusPlan: () => ui.over.focus(), toggleArc: () => toggleFlArc() },
+    terrainsOf: (s) => s.terrains || [], drawInto: (s) => tnUi.drawInto(s), terrainBlock: (f) => tnUi.featureBlock(f), terrainOverlay: (c2d, toScreen, C) => tnUi.overlay(c2d, toScreen, C),
+    mergeBlock: (id) => mgUi.objectBlock(id) });   // 0.12 pass 163 (#2167): a closed design line's Merge and clip block
   const drUi = createDrainage({ el, root, download, fileStem, project: () => ST.project, units, numInput, row, say,   // 0.4 V19/V20
     select: (x) => { ST.picked.clear(); ST.sel = x; ST.selPvi = -1; refresh(); }, refresh: () => refresh(), tool: (x) => { if (ST.tool !== x) setTool(x); } });
   const seUi = createSewer({ el, project: () => ST.project, units, numInput, row, say,   // 0.6 LC.16 S1
@@ -394,6 +417,8 @@ function init(root) {
     selected: geomOfSel, groundAt: groundExisting, seed: () => lsUi.seedSpecies(), refresh: () => { view.invalidateScene(); view.invalidate(); } });
   const fcUi = createFence({ root, el, project: () => ST.project, units, say, refocus, download: (name, blob) => download(blob, name), fileStem,   // 0.10 SU.1814b
     selected: geomOfSel, groundAt: groundHere, refresh: () => { view.invalidateScene(); view.invalidate(); } });
+  const mtUi = createMeasureTools({ root, el, project: () => ST.project, units, say, armPick, setTool, view, zAt: groundHere,   // 0.12 SU.2032
+    refresh: () => { view.invalidateScene(); view.invalidate(); }, cursor: () => ST.cursor, picking: () => !!ST.pickJob });
   ST.gnSrc = null;   // the ground and platform steps' Problems source
   ST.egSrc = null;   // the Problems source for the round-2 tools (set where the sources are made)
   ST.lsSrcRef = null;   // 0.8 LA.4 (landscape-arch_PART_4): the Landscape junctions source (re-checked after a link regenerates)
@@ -405,18 +430,39 @@ function init(root) {
   const gdUi = createGround({ root, el, project: () => ST.project, say });   // 0.8 SU.911
   const tpUi = createTemplates({ root, el, project: () => ST.project, units, numInput, say, refresh: () => refresh(),   // 0.9 SU.1110 + WB.6
     download, fileStem, showProject: () => { ST.sel = null; ST.selPvi = -1; ST.picked.clear(); refresh(); } });
+  const mgUi = createMerge({ root, el, project: () => ST.project, units, numInput, say, refresh: () => refresh(), showProject: () => { ST.sel = null; ST.selPvi = -1; ST.picked.clear(); refresh(); },   // 0.12 #2167
+    select: (x) => { ST.sel = x; ST.selPvi = -1; ST.picked.clear(); refresh(); view.invalidate(); } });
   ST.draftClosed = false;   // 0.4 V14: the Feature line tool closed its line on the first vertex
   // 0.6 WL.24: arcs in the Feature line tool — C (or the touch bar's Arc) turns arc mode on/off; in it, after a vertex the
   // next click is a point on the curve (flMid), the click after that ends the arc (the earlier vertex gets its bulge)
+  // 0.12 SU.2168 (suggestion #2168): the mode now places TANGENT curves by PI, as the Alignment tool does: with it on, each vertex
+  // clicked is a PI that gets a curve of the current radius (ST.flRadius; typed in the curve bar, or R = from a point the curve
+  // passes through: ST.flRPick); C again goes back to straight tangents in the same line. flMid is no longer set.
   ST.flArc = false;
   ST.flMid = null;
+  ST.flRadius = 0;
+  ST.flRPick = false;
   function toggleFlArc() {
     if (ST.tool !== 'feature') return;
-    ST.flArc = !ST.flArc; ST.flMid = null;
-    say(t(ST.flArc ? 'fl.arc.on' : 'fl.arc.off'));
+    ST.flArc = !ST.flArc; ST.flMid = null; ST.flRPick = false;
+    say(t(ST.flArc ? 'fl.curve.on' : 'fl.curve.off', { r: fixed(flUi.curveRadius(), 2), u: u().short }));
     root.querySelector('[data-draft-act="arc"]')?.setAttribute('aria-pressed', String(ST.flArc));
+    flUi.syncCurveBar();
     view.invalidate();
   }
+  $('[data-plan]')?.append(flUi.curveBar());   // 0.12 SU.2168: Curve on/off, the radius, radius from a point (shown with the Feature line tool)
+  // 0.12 SU.2115 (suggestion #2115): proposed terrains built from feature lines, and their explorer (terrains-ui.js)
+  const tnUi = createTerrains({ root, el, project: () => ST.project, units, say, select: (x) => { ST.sel = x; ST.selPvi = -1; ST.picked.clear(); refresh(); view.invalidate(); },
+    selection: () => ST.sel, picked: () => ST.picked, redraw: () => view.invalidate(), command: (c) => command(c), setTool: (tl) => setTool(tl), armPick: (label, cb) => armPick(label, cb),
+    fit: (b) => view.fit(b), refocus, download: (name, blob) => download(blob, name), fileStem, terrainTemplate: (tn) => tpUi.addForTerrain(tn), planEl: () => $('[data-plan]'), relayout: () => view.resize() });
+  // 0.12 CV.7 / CV.8: design points (the tool) and point groups (the dialog)
+  const dpUi = createDesignPoints({ root, el, project: () => ST.project, units, say, setTool: (tl) => setTool(tl), tool: () => ST.tool, ground: groundExisting,
+    select: (n) => { ST.picked = new Set([n]); ST.sel = null; ST.selPvi = -1; refresh(); }, redraw: () => view.invalidate(), focusPlan: () => ui.over.focus() });
+  $('[data-plan]')?.append(dpUi.bar());
+  ST.dp = dpUi;   // updateTools can run before this line: it reads ST.dp / ST.pg
+  const pgUi = createPointGroups({ root, el, project: () => ST.project, units, say, refocus, download: (name, blob) => download(blob, name), fileStem,
+    select: (names) => { ST.picked = new Set(names.map(String)); ST.sel = null; ST.selPvi = -1; refresh(); view.invalidate(); }, picked: () => ST.picked, redraw: () => { view.invalidateScene(); view.invalidate(); } });
+  ST.pg = pgUi;
   // 0.4 V15: plan and profile sheets (pp-ui.js)
   const codesUi = createCodes({ root, el, project: () => ST.project, say, refocus });   // 0.4 V16
   root.querySelector('[data-codes-open]')?.addEventListener('click', () => codesUi.open());
@@ -457,7 +503,34 @@ function init(root) {
     return pickIds();
   }
   (window.ccPickers = window.ccPickers || {}).civilcraft = { apply: pickApply, get: () => ({ ids: pickIds() }), clear: () => { if (ST.sel || ST.picked.size) { ST.picked.clear(); ST.sel = null; ST.selPvi = -1; ST.pickLast = ''; refresh(); } return true; } };
+  /**
+   * 0.12 SW.4: what an add-on may do on the plan, in plan units, nothing else of the core is reachable this way.
+   *   overlay(fn)  fn(ctx2d, view, sel) is drawn over the plan after the core's own overlays (view.toScreen(x, y) → CSS px); returns remove()
+   *   redraw()     ask for one repaint of the overlays
+   *   cursor()     the pointer on the plan now { x, y } or null
+   *   drive(job)   takes the pointer: job = { label, move(p), click(p, e), key(e) → true when taken, cancel() }. While held, plan clicks and moves go to the job
+   *                (Escape calls cancel), the status line says the label; returns release(). One job at a time: a second drive() ends the first (its cancel() is called).
+   *   junction(fn) 0.12 SW.4 (EG.10): an add-on that can check a vehicle's turn round a junction's curb returns registers fn(j) → { ok, error?, lines: [{ text, bad }], note }
+   *                (j = the junction record of the corridor Properties' Junctions block, with its corners); returns release(). junctionCheck() gives fn or null
+   *                (the block shows its "Check turns" button only while there is one).
+   */
+  const mounts = {
+    overlay(fn) { if (typeof fn !== 'function') return () => {}; ST.mounts.overlays.add(fn); view.invalidate(); return () => { ST.mounts.overlays.delete(fn); view.invalidate(); }; },
+    redraw() { view.invalidate(); },
+    junction(fn) { if (typeof fn !== 'function') return () => {}; ST.mounts.junction = fn; return () => { if (ST.mounts.junction === fn) ST.mounts.junction = null; }; },
+    junctionCheck() { return ST.mounts.junction || null; },
+    cursor() { return ST.cursor ? { x: ST.cursor.x, y: ST.cursor.y } : null; },
+    drive(job) {
+      if (!job || typeof job !== 'object') return () => {};
+      if (is3D()) { say(t('cv.pick.plan')); return () => {}; }
+      const old = ST.mounts.job; ST.mounts.job = null; try { old?.cancel?.(); } catch { /* the earlier job's own cleanup */ }
+      ST.mounts.job = job; ui.over.classList.add('is-picking'); if (job.label) say(String(job.label)); view.invalidate();
+      return () => { if (ST.mounts.job === job) { ST.mounts.job = null; ui.over.classList.remove('is-picking'); view.invalidate(); } };
+    },
+  };
   window.civilcraft = {
+    viewports,
+    get mounts() { return mounts; },   // 0.12 SW.4: the plan's mounts for add-ons (overlay, cursor, drive)
     get project() { return ST.project; }, view, pview, structs: stUi, swept: swUi, setTool, command, openText, select: (s) => { ST.sel = s; ST.selPvi = -1; refresh(); },
     get tool() { return ST.tool; }, get sel() { return ST.sel; }, get selPvi() { return ST.selPvi; }, get picked() { return [...ST.picked]; },
     pick: (nums) => { ST.picked = new Set(nums.map(String)); ST.sel = null; ST.selPvi = -1; refresh(); }, clip: () => ST.clip || storedClip(), get settings() { return settings; }, toScreen: (x, y) => { const r = ui.over.getBoundingClientRect(), s = view.toScreen(x, y); return { x: r.left + s.x, y: r.top + s.y }; },
@@ -468,7 +541,7 @@ function init(root) {
     get hot() { const p = hotPoint(); return p ? { x: p.x, y: p.y } : null; }, get snap() { return ST.snapHit; }, get features() { return flUi; },   // 0.10.1 #1970 (tests)
     get landscape() { return lsUi; },   // 0.7 LD
     get powerlines() { return plUi; },   // 0.7 PL
-    get templates() { return tpUi; },   // 0.9 SU.1110 + WB.6 (tests)
+    get templates() { return tpUi; }, get terrains() { return tnUi; }, get merge() { return mgUi; },   // merge: 0.12 #2167 (tests)   // 0.9 SU.1110 + WB.6 (tests)
     get rivers() { return rvUi; }, get platform() { return pfUi; }, get water() { return wmUi; },   // 0.8 SU.957 / SU.914 / LC.16 (tests)
     get sheets() { return ppUi; },   // 0.4 V15
     get pipeProfile() { return pprUi; },   // 0.11 SU.1937
@@ -517,7 +590,7 @@ function init(root) {
     // GIS: accepts() may return a Promise (builder B reads a TIFF's band count to tell an elevation grid from a picture)
     let o = null;
     for (const x of gisReg.openers) { let yes = false; try { yes = await x.accepts(files, heads); } catch { yes = false; } if (yes) { o = x; break; } }
-    if (!o) { say(t('cv.open.cannot', { files: files.map((f) => f.name).join(', ') })); return true; }
+    if (!o) { say(t('cv.open.cannot', { files: files.map((f) => f.name).join(', ') })); for (const hf of ST.openingAll || []) await fileHost.recent.refused(hf); return true; }   // Owner 2026-11-28: a file this app could not open leaves Recent files (host.recent.refused)
     await o.open(files);
     return true;
   }
@@ -621,20 +694,21 @@ function init(root) {
   function buildScene(mm) {
     const s = ST.project.state, d = s.display, sh = shown();
     const gr = graded();
-    const padsOut = s.pads.map((p) => { const g = gr.items?.find((x) => x.id === p.id); return { name: p.name, pts: p.pts, z: Number(p.z), daylight: g?.daylight || [], rays: (g?.rays || []).filter((r) => r.kind !== 'wall'), walls: g?.walls || [] }; });   // walls: 0.7.1 71.22
+    const padsOut = s.pads.map((p) => { const g = gr.items?.find((x) => x.id === p.id); return { name: p.name, pts: p.pts, z: Number(p.z), daylight: g?.daylight || [], daylightRuns: g?.shown?.daylight || null, rays: (g?.shown?.rays || g?.rays || []).filter((r) => r.kind !== 'wall'), walls: g?.walls || [] }; });   // shown: 0.12 #2167 (what is left once objects on top and clip boundaries are taken away)   // walls: 0.7.1 71.22
     const breaklines = sh.tag === 'eg' ? ST.project.egBreaklines() : [];
     const bnd = s.surface.boundary;
     const scene = planScene({
-      units: s.units, points: ST.project.points, pointTable: ST.project.pointTable, surface: sh.s,   // pointTable: 0.11, the points as one item past 2,000,000
+      units: s.units, points: ST.project.points, pointTable: visibleTable(ST.project), surface: sh.s,   // pointTable: 0.11, the points as one item past 2,000,000
       contours: { interval: Number(d.interval), major: Number(d.major), list: sh.s ? ST.project.contours(sh.s, sh.tag) : [] },
       breaklines: bnd ? [...breaklines, { name: 'boundary', pts: [...bnd, bnd[0]] }] : breaklines,
       alignments: s.alignments.map((a) => ({ name: a.name, alignment: ST.project.alignment(a), pis: a.pis })),
       pads: padsOut,
-      corridors: (gr.items || []).filter((x) => x.kind === 'corridor').map((x) => ({ lines: x.lines, sections: x.sections })),
+      corridors: (gr.items || []).filter((x) => x.kind === 'corridor').map((x) => ({ lines: x.lines, sections: x.shown?.sections || x.sections, runs: x.shown?.lines || null, returns: (x.junctions || []).flatMap((j) => j.corners.filter((k) => k.line?.length > 1).map((k) => k.line)) })),   // runs: 0.12 #2167, a clipped corridor's lines
       network: s.network ? { net: s.network, check: ST.project.networkCheck() } : null,
     }, { mmPerUnit: mm, show: { ...d, pointLabelText: settings.labels } });
     if (d.alignments !== false) scene.items.push(...secUi.sceneItems(s.alignments));   // 0.4 V13 sample lines
     scene.items.push(...flUi.sceneItems());   // 0.4 V14 feature lines
+    scene.items.push(...mtUi.sceneItems(mm));   // 0.12 SU.2032: plan labels (C-ANNO-LABL)
     scene.items.push(...utUi.sceneItems(mm), ...issUi.sceneItems(mm), ...pkUi.sceneItems(mm), ...fcUi.sceneItems(mm));   // 0.10 SU.1810 utility networks, CV.1 issue pins
     scene.items.push(...wmUi.sceneItems(mm));   // 0.8 LC.16 rest + CV.2: water mains on C-WATR-MAIN, hydrants, valves and fittings
     scene.items.push(...rvUi.sceneItems());   // 0.8 SU.957: river centreline, cut lines with stations, the flood extent (C-WATR-*)
@@ -645,11 +719,13 @@ function init(root) {
     scene.items.push(...pcUi.sceneItems(mm));   // 0.4 V21 parcels, their courses and areas
     scene.items.push(...msUi.sceneItems(mm));   // 0.7 LC.1 masses: outline, name, floors and GFA (A-MASS)
     scene.items.push(...tpUi.sceneItems());   // 0.9 WB.6: terrain templates' shapes (C-TOPO-TMPL)
+    scene.items.push(...tnUi.sceneItems(mm));   // 0.12 CV.10: each terrain's own contours (the toggle in the explorer), with or without an existing ground
     if (d.points) scene.items.push(...codesUi.sceneItems());   // 0.4 V16 lines from line codes (groups that are not breaklines)
     for (const it of gr.items || []) {   // 0.4 V14: a daylighted feature line's slopes, as a pad's
       if (it.kind !== 'feature' || !it.daylight?.length) continue;
-      scene.items.push({ layer: 'C-GRAD-DAYL', kind: 'poly', pts: it.daylight, closed: true, z: true });
-      for (const r of it.rays || []) if (r.d > 1e-6) scene.items.push({ layer: 'C-GRAD-SLOP', kind: 'poly', pts: [{ x: r.x0, y: r.y0 }, { x: r.x, y: r.y }] });
+      if (it.shown?.daylight) for (const run of it.shown.daylight) scene.items.push({ layer: 'C-GRAD-DAYL', kind: 'poly', pts: run, z: true });   // 0.12 #2167
+      else scene.items.push({ layer: 'C-GRAD-DAYL', kind: 'poly', pts: it.daylight, closed: true, z: true });
+      for (const r of it.shown?.rays || it.rays || []) if (r.d > 1e-6) scene.items.push({ layer: 'C-GRAD-SLOP', kind: 'poly', pts: [{ x: r.x0, y: r.y0 }, { x: r.x, y: r.y }] });
     }
     // 0.7.1 71.22: retaining walls (pads here; Landscape platforms in grade-ui.js): outer face, ticks, heights
     if (d.pads !== false) for (const p of padsOut) scene.items.push(...wallSceneItems(p.walls, { layer: 'C-GRAD-WALL', unitPerMm: 1 / mm, fixed: (v) => fixed(v, 2) }));
@@ -723,9 +799,9 @@ function init(root) {
     ST.asDoc?.close();
     const p = ST.project;
     // 0.10 PERF.24: the first copy is the whole project, then only what each edit changed (lib/history)
-    const j = p.autosaveJournal(() => ({ name: fileStem() + '.civilcraft.json', points: p.points.length }));
-    ST.asDoc = autosave.doc({ name: fileStem() + '.civilcraft.json', journal: { epoch: j.epoch, base: () => (unsaved() ? j.base() : null), delta: () => (unsaved() ? j.delta() : null) } });
-    p.on(() => { if (p !== ST.project) return; ST.asDoc.rename(fileStem() + '.civilcraft.json'); if (unsaved()) ST.asDoc.changed(); else ST.asDoc.clean(); });
+    const j = p.autosaveJournal(() => ({ name: fileStem() + '.civilcraft', points: p.points.length }));   // DC.130 (here and below: the name of the kept copy)
+    ST.asDoc = autosave.doc({ name: fileStem() + '.civilcraft', journal: { epoch: j.epoch, base: () => (unsaved() ? j.base() : null), delta: () => (unsaved() ? j.delta() : null) } });
+    p.on(() => { if (p !== ST.project) return; ST.asDoc.rename(fileStem() + '.civilcraft'); if (unsaved()) ST.asDoc.changed(); else ST.asDoc.clean(); });
   }
   bindAutosave();
   const undoHook = mountUndoHook({ getProject: () => ST.project });   // 0.8 EG.77 undo across apps (follows the project when a file opens: rebind)
@@ -870,7 +946,7 @@ function init(root) {
     }
   }
   function updateTools() {
-    const hasData = ST.project.points.length || ST.project.state.surface.tin || ST.project.state.alignments.length || ST.project.state.gis?.layers?.length;   // GIS: layers count as data
+    const hasData = ST.project.points.length || ST.project.state.surface.tin || ST.project.state.alignments.length || ST.project.state.gis?.layers?.length || ST.project.state.terrains?.length;   // GIS: layers count as data
     const ls = ST.project.state.landscape;   // 0.7.1 71.19: plants, hardscape or grading alone are work too (3D, save, fit)
     const hasWork = hasData || ST.project.state.pads.length || (ST.project.state.features || []).length || (ST.project.state.masses || []).length
       || !!ST.project.state.water?.nodes.length   // 0.8 LC.16
@@ -878,12 +954,13 @@ function init(root) {
     for (const b of tearAll('[data-cmd]')) {
       const c = b.dataset.cmd;
       // nothing to save, export, fit or clear yet: greyed out (the Edit buttons below say why in their title)
-      if (c === 'new') b.disabled = !hasWork && !ST.project.dirty;
+      if (c === 'new' || c === 'close') b.disabled = !hasWork && !ST.project.dirty;
       else if (['save', 'save-older', 'landxml', 'dxf', 'dwg', 'pdf', 'gis-export', 'fit', 'view3d'].includes(c)) b.disabled = !hasWork;
       else if (c === 'breakline' || c === 'boundary') b.disabled = !ST.project.points.length;
       else if (c === 'profile') b.disabled = !ST.project.state.alignments.length;
       if (['select', 'alignment', 'pad', 'breakline', 'boundary', 'pipe'].includes(c)) b.setAttribute('aria-pressed', String(ST.tool === c));
       if (c === 'feature' || c === 'mass' || c === 'measure') b.setAttribute(b.getAttribute('role') === 'menuitemcheckbox' ? 'aria-checked' : 'aria-pressed', String(ST.tool === c));   // 0.4 V14
+      if (c === 'design-point') b.setAttribute(b.getAttribute('role') === 'menuitemcheckbox' ? 'aria-checked' : 'aria-pressed', String(ST.tool === c));   // 0.12 CV.7
       if (c === 'util-run') b.setAttribute(b.getAttribute('role') === 'menuitemcheckbox' ? 'aria-checked' : 'aria-pressed', String(ST.tool === c));   // 0.11 SU.1810
       if (c === 'free-section' || c === 'ramp') b.setAttribute(b.getAttribute('role') === 'menuitemcheckbox' ? 'aria-checked' : 'aria-pressed', String(ST.tool === c));   // 0.8 SU.914
       if (c === 'river') b.setAttribute(b.getAttribute('role') === 'menuitemcheckbox' ? 'aria-checked' : 'aria-pressed', String(ST.tool === 'river' || ST.tool === 'river-xs'));   // 0.8 SU.957
@@ -898,7 +975,8 @@ function init(root) {
       }
     }
     lsUi.updateTools();   // 0.7 LD: Plant, Bed, Hedge pressed; Landscape checked
-    plUi.updateTools(); plUi.refreshAfterChange();   wmUi.refreshWindow(); issUi.refreshWindow(); utUi.refreshWindow(); pkUi.refreshWindow(); fcUi.refreshWindow();   // 0.8 LC.16: the Water mains window follows the project   // 0.7 PL: tools pressed; the Power lines section and the line profile follow the project
+    ST.dp?.syncBar(); ST.pg?.refreshWindow();   // 0.12 CV.7 / CV.8: the design point bar; the point group counts
+    plUi.updateTools(); plUi.refreshAfterChange();   wmUi.refreshWindow(); issUi.refreshWindow(); utUi.refreshWindow(); pkUi.refreshWindow(); fcUi.refreshWindow(); mtUi.refreshWindow();   // 0.8 LC.16: the Water mains window follows the project   // 0.7 PL: tools pressed; the Power lines section and the line profile follow the project
     ui.over.classList.toggle('is-select', ST.tool === 'select');
     ui.hint.hidden = ST.hintClosed || !!hasData || ST.tool !== 'select';
   }
@@ -961,6 +1039,7 @@ function init(root) {
     if (s.surface.breaklines.length) acts.push(el('button', { type: 'button', className: 'cv-linkbtn', onclick: () => ST.project.change(t('cv.undo.breaklines.remove'), (st) => { st.surface.breaklines = []; }) }, t('cv.sf.breaklines.remove', { n: s.surface.breaklines.length })));
     if (s.surface.tin) acts.push(el('button', { type: 'button', className: 'cv-linkbtn', onclick: () => { ST.project.setTin(t('tin.rebuild.undo'), null); say(t('tin.rebuild.done')); }, disabled: !pts.length }, t('tin.rebuild.undo')));   // 0.4 V9: undoable
     ui.surfaceActions.replaceChildren(...acts);
+    renderExtraSurfaces(ui.xsurfaces, ST.project, say);   // civilcraft#6: the extra TIN surfaces
     // display
     const d = s.display;
     ui.showSurface.value = graded().surface ? d.surface : 'eg';
@@ -1064,6 +1143,7 @@ function init(root) {
   }
 
   const { projectProps, alignmentProps, cornersBlock, transformBlock, padProps, structureProps, pipeProps, pointProps, pickedProps } = mountProps({
+    get mgUi() { return mgUi; },   // 0.12 #2167
     ui, secUi, flUi, drUi, seUi, pcUi, msUi, tvUi, skUi, stUi, swUi, rvUi, wmUi, tpUi, codesUi, ppUi, pprUi, fileStem, download, units, u, eg, graded, findAl, findPad, net, findStruct, findPipe, diaU, refresh, renderProps, numInput, row, gridRow, roRow, propGrid, numberSpan, showProfile, renderProfile, pviPickBtn, slopeCell, command, armPick, say, hot: setHot,
     get project() { return ST.project; },
     get sel() { return ST.sel; }, set sel(v) { ST.sel = v; },
@@ -1103,8 +1183,9 @@ function init(root) {
   Object.assign(TOOL_HINT, pfUi.hints);   // 0.8 SU.914
   Object.assign(TOOL_HINT, egUi.hints);   // 0.8 EG.71
   Object.assign(TOOL_HINT, utUi.hints);   // 0.11 SU.1810: Utility run
+  Object.assign(TOOL_HINT, dpUi.hints);   // 0.12 CV.7: Design point
   function setTool(tl) {
-    if (tl !== ST.tool) { ST.draft = []; ST.flMid = null; ST.measClosed = false; if (tl !== 'feature') { ST.flArc = false; flUi.drawAs(null); } }
+    if (tl !== ST.tool) { ST.draft = []; ST.flMid = null; ST.flRPick = false; ST.measClosed = false; if (tl !== 'feature') { ST.flArc = false; flUi.drawAs(null); } }
     if (tl !== ST.tool) wmUi.cancel();   // 0.8 LC.16: a pipe half drawn is dropped
     if (tl !== 'paste') ST.pasteJob = null;
     ST.tool = tl;
@@ -1158,6 +1239,7 @@ function init(root) {
     if (b) b.hidden = !(root.classList.contains('is-touch') && ST.draft.length);
     const a = b?.querySelector('[data-draft-act="arc"]');
     if (a) { a.hidden = ST.tool !== 'feature'; a.setAttribute('aria-pressed', String(ST.flArc)); }   // 0.6 WL.24
+    flUi.syncCurveBar();   // 0.12 SU.2168
   }
   draftBar?.addEventListener('click', (e) => {
     const b = e.target.closest('[data-draft-act]');
@@ -1205,7 +1287,7 @@ function init(root) {
   function say(msg) { ui.status.textContent = msg; clearTimeout(ST.sayTimer); ST.sayTimer = setTimeout(() => { if (ui.status.textContent === msg) ui.status.textContent = ''; }, 12000); }
 
   mountKeys({
-    ST, ui, view, toggleFlArc, settingsDlg, refresh, showProfile, setPviAdd, setTool, command, closeMenus, selectAll, copyPoints, pasteFromButton, paste, duplicatePoints, commitPaste, finishDraft, endPick, say, root,
+    ST, ui, view, toggleFlArc, flRadiusPick: () => flUi.armRadiusPoint(), settingsDlg, refresh, showProfile, setPviAdd, setTool, command, closeMenus, selectAll, copyPoints, pasteFromButton, paste, duplicatePoints, commitPaste, finishDraft, endPick, say, root,
   });
 
   // ------------------------------------------------------------------ left panel inputs
@@ -1231,15 +1313,16 @@ function init(root) {
   // launch or while running, and Save writes the project file it was opened from (else asks where); in the browser Open
   // is the same input as before and Save a download.
   const fileHost = getHost({ app: 'civilcraft' });
-  const OPEN_TYPES = [{ description: 'CivilCraft, LandXML, points, GIS, DWG, DXF, IFC', extensions: ['.ifc', '.ccbundle', '.json', '.xml', '.landxml', '.csv', '.txt', '.pnezd', '.geojson', '.kml', '.kmz', '.shp', '.dbf', '.prj', '.gpkg', '.las', '.laz', '.tif', '.tiff', '.asc', '.dwg', '.dxf'] }];   // i18n-ignore: OS file types
-  const PROJECT_TYPES = [{ description: 'CivilCraft project', extensions: ['.json'] }];   // i18n-ignore: an OS file type
+  const OPEN_TYPES = [{ description: 'CivilCraft, LandXML, points, GIS, DWG, DXF, IFC', extensions: ['.ifc', '.ccbundle', '.civilcraft', '.json', '.xml', '.landxml', '.csv', '.txt', '.pnezd', '.geojson', '.kml', '.kmz', '.shp', '.dbf', '.prj', '.gpkg', '.las', '.laz', '.tif', '.tiff', '.asc', '.dwg', '.dxf'] }];   // i18n-ignore: OS file types
+  const PROJECT_TYPES = [{ description: 'CivilCraft project', extensions: ['.civilcraft', '.json'] }];   // DC.130: Save writes .civilcraft (ifc-native-ui.js); an older .json still opens   // i18n-ignore: an OS file type
   ST.projectTarget = null;   // the HostFile a project was opened from (desktop: Save writes it in place)
   ST.openingFrom = null;     // the HostFile being opened right now (openProject keeps it as projectTarget)
   async function openHostFiles(hfs) {
     if (!hfs || !hfs.length) return;
     const fs = [];
-    for (const hf of hfs) { const b = await hf.file(); fs.push(typeof File !== 'undefined' && b instanceof File ? b : new File([b], hf.name, { lastModified: hf.lastModified || Date.now() })); }
-    if (await gisOpen(fs)) return;
+    for (const hf of hfs) { let b; try { b = await hf.file(); } catch (err) { await fileHost.recent.refused(hf); throw err; } fs.push(typeof File !== 'undefined' && b instanceof File ? b : new File([b], hf.name, { lastModified: hf.lastModified || Date.now() })); }
+    ST.openingAll = hfs;   // for gisOpen's refusal
+    try { if (await gisOpen(fs)) return; } finally { ST.openingAll = null; }
     if (await openPairFiles(fs, hfs)) return;   // 0.7.1 71.27
     ST.openingFrom = hfs[0];
     try { await openFile(fs[0]); } finally { ST.openingFrom = null; }
@@ -1247,11 +1330,11 @@ function init(root) {
   autosave.offer({ onRecover: async (rec) => {
     const text = rec.data && rec.data.kind === 'chunks' ? recoverText(rec) : rec.data;   // 0.10: a base and its changes, or the old whole text
     if (typeof text !== 'string') throw new Error(t('recover.failed'));
-    await openProject(text, rec.meta?.name || 'project.civilcraft.json');
+    await openProject(text, rec.meta?.name || 'project.civilcraft');   // DC.130
     ST.project.saved = -1;   // recovered work is unsaved until it is saved to a file
     ST.asDoc?.changed();
     refresh();
-    say(t('recover.done', { file: rec.meta?.name || 'project.civilcraft.json', n: rec.meta?.points || 0 }));
+    say(t('recover.done', { file: rec.meta?.name || 'project.civilcraft', n: rec.meta?.points || 0 }));
   } });
   fileHost.onOpenFiles((files) => openHostFiles(files));
   fileHost.launchFiles().then((files) => openHostFiles(files));

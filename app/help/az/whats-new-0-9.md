@@ -1,11 +1,11 @@
 ---
 title: 0.9-da yeniliklər (əvvəlki)
-summary: Korridor və relyef şablonları, çəkərkən yapışmalar və Seç düymələri, atributlu GIS analizi, sahə üçün kölgə, günəş enerjisi, rahatlıq və külək tədqiqatları, 3D Render görünüşü və Nöqtə buludları və WaterCraft əlavələri.
-keywords: 0.9-da yeniliklər, əvvəlki buraxılış, yeniliklər, 0.9, buraxılış qeydləri, korridor şablonları, relyef şablonları, şablon redaktoru, tipik kəsik, bir neçə korridor, yapışma, yapışmalar, seç, köçür, kopyala, fırlat, tangens, render, 3D render, gis analizi, buffer, overlay, məkan birləşməsi, atribut cədvəli, atributa görə üslub, kölgə tədqiqatı, günəş enerjisi, utci, açıq hava rahatlığı, külək tədqiqatı, openfoam, nöqtə buludları, las, laz, watercraft, yanğın axını, hidrant, su yaşı, xlor, tələbatlar, ipucu, layout, buraxılış qeydləri, dəyişikliklər, 0.8, 0.8.1, versiya, yeni xüsusiyyətlər, yağış, qasırğa, su toplanması, torpaq işləri, balans, kəsmə və doldurma, daşınma, ən yaxşı marşrut, ən az xərc, trassa, gölməçə, çıxış, geri çəkilmə, sərbəstlik, irəliləyiş, survey, dron, anbar, ünvana sahə, parsel, torpaq, daşqın, yamac dayanıqlığı, bishop, oturma, qovşaq, nişanlama, işarələr, görmə məsafəsi, tənzimləmə, ən kiçik kvadratlar, açıq karxana, blok modeli, radio əlaqəsi, fresnel, strelka, keçid, dil, problemlər, canlı, dwg
-from: 4664522c
+summary: Korridor və relyef şablonları, çəkərkən yapışmalar və Seç düymələri, atributlu GIS analizi, sahə üçün kölgə, günəş enerjisi, rahatlıq və külək tədqiqatları, 3D Render görünüşü və Nöqtə buludları və WaterWorks əlavələri.
+keywords: 0.9-da yeniliklər, əvvəlki buraxılış, yeniliklər, 0.9, buraxılış qeydləri, korridor şablonları, relyef şablonları, şablon redaktoru, tipik kəsik, bir neçə korridor, yapışma, yapışmalar, seç, köçür, kopyala, fırlat, tangens, render, 3D render, gis analizi, buffer, overlay, məkan birləşməsi, atribut cədvəli, atributa görə üslub, kölgə tədqiqatı, günəş enerjisi, utci, açıq hava rahatlığı, külək tədqiqatı, openfoam, nöqtə buludları, las, laz, waterworks, yanğın axını, hidrant, su yaşı, xlor, tələbatlar, ipucu, layout, buraxılış qeydləri, dəyişikliklər, 0.8, 0.8.1, versiya, yeni xüsusiyyətlər, yağış, qasırğa, su toplanması, torpaq işləri, balans, kəsmə və doldurma, daşınma, ən yaxşı marşrut, ən az xərc, trassa, gölməçə, çıxış, geri çəkilmə, sərbəstlik, irəliləyiş, survey, dron, anbar, ünvana sahə, parsel, torpaq, daşqın, yamac dayanıqlığı, bishop, oturma, qovşaq, nişanlama, işarələr, görmə məsafəsi, tənzimləmə, ən kiçik kvadratlar, açıq karxana, blok modeli, radio əlaqəsi, fresnel, strelka, keçid, dil, problemlər, canlı, dwg
+from: 76946178
 ---
 
-Bu, CivilCraft 0.9-un 0.8.1-lə müqayisədə nəyi dəyişdiyidir. CivilCraft 0.9 CadCraft Studio 0.9-un və onun səkkiz tətbiqinin bir hissəsidir. Əsas hissələr korridor və relyef şablonları, çəkərkən yapışmalar, GIS analizi, sahənin günəşi, günəş enerjisi, rahatlıq və küləyi üzrə tədqiqatlar və iki əlavə: Nöqtə buludları və WaterCraft-dır.
+Bu, CivilCraft 0.9-un 0.8.1-lə müqayisədə nəyi dəyişdiyidir. CivilCraft 0.9 CadCraft Studio 0.9-un və onun səkkiz tətbiqinin bir hissəsidir. Əsas hissələr korridor və relyef şablonları, çəkərkən yapışmalar, GIS analizi, sahənin günəşi, günəş enerjisi, rahatlıq və küləyi üzrə tədqiqatlar və iki əlavə: Nöqtə buludları və WaterWorks-dır.
 
 ## Yeni
 
@@ -37,9 +37,9 @@ Bu, CivilCraft 0.9-un 0.8.1-lə müqayisədə nəyi dəyişdiyidir. CivilCraft 0
 
 - {{ui:Parametrlər}} › {{ui:Əlavələr}}-də {{ui:Nöqtə buludları}} açın; sağ paneldə Nöqtə buludları sekmesi görünür. LAS və ya LAZ faylı açın, təmizləyin, yerə, bitkilərə və binalara ayırın, zəmini, horizontalları və həcmləri qurun və LAS və ya LAZ ixrac edin. Bax: [Dron və ya skanerdən nöqtə buludları](topic:point-clouds).
 
-### WaterCraft (əlavə)
+### WaterWorks (əlavə)
 
-- {{ui:Parametrlər}} › {{ui:Əlavələr}}-də {{ui:WaterCraft (su paylanması)}} açın; WaterCraft sekmesi görünür. Müştərilərdən tələbatlar, hər hidrantda yanğın axını, hansı magistral kəsintisinin önəmli olduğu və su yaşı və xlor var, hər biri CSV kimi saxlanılır. Bax: [WaterCraft: tələbatlar, yanğın axını, kəsintilər və su yaşı](topic:watercraft).
+- {{ui:Parametrlər}} › {{ui:Əlavələr}}-də {{ui:WaterWorks}} açın; WaterWorks sekmesi görünür. Müştərilərdən tələbatlar, hər hidrantda yanğın axını, hansı magistral kəsintisinin önəmli olduğu və su yaşı və xlor var, hər biri CSV kimi saxlanılır. Bax: [WaterWorks: tələbatlar, yanğın axını, kəsintilər və su yaşı](topic:waterworks).
 
 ### Birlikdə işləmək
 
@@ -66,7 +66,7 @@ Bu, CivilCraft 0.9-un 0.8.1-lə müqayisədə nəyi dəyişdiyidir. CivilCraft 0
 - Nöqtə buludları uydurma fayllarda sınaqdan keçirilib, real dron survey-də yox. Yalnız LAS və LAZ oxunur.
 - GIS analizi uydurma qatlarda sınaqdan keçirilib.
 - Kölgə, günəş enerjisi və rahatlıq planlama təxminləridir; külək təsdiqlənməmiş ekran üçündür. Heç biri layihə dəyəri deyil.
-- WaterCraft uydurma şəbəkələrdə yoxlanmış hesablama köməkçisidir. Nəticələrin nəyə dəyərdiyini su mühəndisi qərar verir.
+- WaterWorks uydurma şəbəkələrdə yoxlanmış hesablama köməkçisidir. Nəticələrin nəyə dəyərdiyini su mühəndisi qərar verir.
 - İngilis dilindən başqa dillər maşın qaralamalarıdır.
 - Windows quraşdırıcıları kodla imzalanmayıb, macOS disk şəkli notarizasiya olunmayıb.
 

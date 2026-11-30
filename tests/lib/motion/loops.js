@@ -22,6 +22,7 @@
  * not forces; the solver follows one assembly branch and says when it cannot go on (a toggle position, a driver beyond the reach, a locked linkage).
  */
 import { solve, singularValues, problem } from './math.js';
+import { msg } from './msgs.js';
 
 const TOL = 1e-10;
 const rot = (th, p) => { const c = Math.cos(th), s = Math.sin(th); return [c * p[0] - s * p[1], s * p[0] + c * p[1]]; };
@@ -31,34 +32,34 @@ const isPt = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinit
 function prepare(model) {
   const problems = [];
   const bad = (code, text, about = []) => problems.push(problem(code, 'error', text, about));
-  if (!model || typeof model !== 'object') { bad('model', 'The mechanism needs bodies and joints.'); return { ok: false, problems }; }
+  if (!model || typeof model !== 'object') { bad('model', msg('ccmotion.loops.model')); return { ok: false, problems }; }
   const bodies = Array.isArray(model.bodies) ? model.bodies : [], joints = Array.isArray(model.joints) ? model.joints : [];
   const index = new Map(), ids = [];
   for (const b of bodies) {
-    if (!b || typeof b.id !== 'string' || !b.id || b.id === 'ground') { bad('body-id', 'Every moving body needs its own name ("ground" is the fixed frame).'); continue; }
-    if (index.has(b.id)) { bad('body-dup', 'Two bodies are called ' + b.id + '.', [{ id: b.id }]); continue; }
-    if (![b.x, b.y, b.theta].every(Number.isFinite)) { bad('body-pose', b.id + ' needs a starting position x, y and angle theta (the solver starts there).', [{ id: b.id }]); continue; }
+    if (!b || typeof b.id !== 'string' || !b.id || b.id === 'ground') { bad('body-id', msg('ccmotion.loops.body.id')); continue; }
+    if (index.has(b.id)) { bad('body-dup', msg('ccmotion.loops.body.dup', { id: b.id }), [{ id: b.id }]); continue; }
+    if (![b.x, b.y, b.theta].every(Number.isFinite)) { bad('body-pose', msg('ccmotion.loops.body.pose', { id: b.id }), [{ id: b.id }]); continue; }
     index.set(b.id, ids.length * 3); ids.push(b.id);
   }
   const has = (id) => id === 'ground' || index.has(id);
   joints.forEach((j, k) => {
     const about = [{ id: 'joint' + k }];
-    if (!j || (j.type !== 'revolute' && j.type !== 'prismatic')) { bad('joint-type', 'Joint ' + k + ' must be "revolute" or "prismatic".', about); return; }
-    if (!has(j.a) || !has(j.b) || j.a === j.b) { bad('joint-body', 'Joint ' + k + ' must join two different bodies that exist.', about); return; }
-    if (!isPt(j.pa) || !isPt(j.pb)) { bad('joint-point', 'Joint ' + k + ' needs its points pa and pb as [x, y] in each body\'s own axes.', about); return; }
-    if (j.type === 'prismatic' && !(isPt(j.dir) && Math.hypot(j.dir[0], j.dir[1]) > 1e-12)) bad('joint-dir', 'Prismatic joint ' + k + ' needs a direction dir = [x, y].', about);
+    if (!j || (j.type !== 'revolute' && j.type !== 'prismatic')) { bad('joint-type', msg('ccmotion.loops.joint.type', { k }), about); return; }
+    if (!has(j.a) || !has(j.b) || j.a === j.b) { bad('joint-body', msg('ccmotion.loops.joint.body', { k }), about); return; }
+    if (!isPt(j.pa) || !isPt(j.pb)) { bad('joint-point', msg('ccmotion.loops.joint.point', { k }), about); return; }
+    if (j.type === 'prismatic' && !(isPt(j.dir) && Math.hypot(j.dir[0], j.dir[1]) > 1e-12)) bad('joint-dir', msg('ccmotion.loops.joint.dir', { k }), about);
   });
-  if (!ids.length) bad('bodies', 'The mechanism has no moving body.');
+  if (!ids.length) bad('bodies', msg('ccmotion.loops.bodies'));
   (Array.isArray(model.drivers) ? model.drivers : []).forEach((d, k) => {
     const about = [{ id: 'driver' + k }];
-    if (!d || !Number.isFinite(d.value)) { bad('driver-value', 'Driver ' + k + ' needs a number "value".', about); return; }
-    if (d.type === 'angle') { if (!index.has(d.body)) bad('driver-body', 'Driver ' + k + ' names a body that does not move or does not exist.', about); }
+    if (!d || !Number.isFinite(d.value)) { bad('driver-value', msg('ccmotion.loops.driver.value', { k }), about); return; }
+    if (d.type === 'angle') { if (!index.has(d.body)) bad('driver-body', msg('ccmotion.loops.driver.body', { k }), about); }
     else if (d.type === 'relangle' || d.type === 'extension') {
       const j = joints[d.joint];
-      if (!j) bad('driver-joint', 'Driver ' + k + ' names a joint that does not exist.', about);
-      else if (d.type === 'relangle' && j.type !== 'revolute') bad('driver-joint', 'Driver ' + k + ': a relative angle drives a revolute joint.', about);
-      else if (d.type === 'extension' && j.type !== 'prismatic') bad('driver-joint', 'Driver ' + k + ': an extension drives a prismatic joint.', about);
-    } else bad('driver-type', 'Driver ' + k + ' must be "angle", "relangle" or "extension".', about);
+      if (!j) bad('driver-joint', msg('ccmotion.loops.driver.nojoint', { k }), about);
+      else if (d.type === 'relangle' && j.type !== 'revolute') bad('driver-joint', msg('ccmotion.loops.driver.rel', { k }), about);
+      else if (d.type === 'extension' && j.type !== 'prismatic') bad('driver-joint', msg('ccmotion.loops.driver.ext', { k }), about);
+    } else bad('driver-type', msg('ccmotion.loops.driver.type', { k }), about);
   });
   return { ok: problems.length === 0, problems, bodies: ids, index, joints, drivers: Array.isArray(model.drivers) ? model.drivers : [] };
 }
@@ -139,14 +140,14 @@ export function solvePose(model, opts = {}) {
   const problems = [];
   const m = mobility(model);
   if (P.drivers.length !== m.dof) {
-    problems.push(problem('drivers', 'error', P.drivers.length + ' driver(s) for a mechanism with ' + m.dof + ' degree(s) of freedom: give exactly ' + m.dof + ' (the pose is not fixed otherwise).', []));
+    problems.push(problem('drivers', 'error', msg('ccmotion.loops.drivers.count', { drivers: P.drivers.length, dof: m.dof }), []));
     return { ok: false, q: fromQ(P, toQ(P, model)), residual: NaN, iterations: 0, sigmaMin: NaN, problems };
   }
   const r = newton(P, opts.start || toQ(P, model), P.drivers, opts);
   const ratio = sigmaRatio(r.J);
   const ok = r.residual <= 1e-8;
-  if (!ok) problems.push(problem('no-solution', 'error', 'The linkage cannot reach that driver value from this starting pose (it may be beyond its reach, or the starting pose is on another assembly): residual ' + (+r.residual.toPrecision(3)) + '.', []));
-  else if (ratio < 1e-6) problems.push(problem('singular', 'warning', 'This pose is singular (a toggle or locked position): the driver cannot move the mechanism here, or the output moves without the driver.', []));
+  if (!ok) problems.push(problem('no-solution', 'error', msg('ccmotion.loops.nosolution', { residual: +r.residual.toPrecision(3) }), []));
+  else if (ratio < 1e-6) problems.push(problem('singular', 'warning', msg('ccmotion.loops.singular'), []));
   return { ok, q: fromQ(P, r.q), residual: r.residual, iterations: r.iterations, sigmaMin: ratio, problems, _q: r.q, _J: r.J, _P: P };
 }
 
@@ -155,9 +156,9 @@ export function sweep(model, { driver = 0, from, to, steps = 36 } = {}) {
   const P = prepare(model);
   if (!P.ok) return { ok: false, steps: [], stalledAt: null, problems: P.problems };
   const problems = [];
-  if (!P.drivers[driver] || !Number.isFinite(from) || !Number.isFinite(to)) return { ok: false, steps: [], stalledAt: null, problems: [problem('sweep', 'error', 'A sweep needs a driver that exists and a from and a to value.', [])] };
+  if (!P.drivers[driver] || !Number.isFinite(from) || !Number.isFinite(to)) return { ok: false, steps: [], stalledAt: null, problems: [problem('sweep', 'error', msg('ccmotion.loops.sweep'), [])] };
   const m = mobility(model);
-  if (P.drivers.length !== m.dof) return { ok: false, steps: [], stalledAt: null, problems: [problem('drivers', 'error', P.drivers.length + ' driver(s) for a mechanism with ' + m.dof + ' degree(s) of freedom: give exactly ' + m.dof + '.', [])] };
+  if (P.drivers.length !== m.dof) return { ok: false, steps: [], stalledAt: null, problems: [problem('drivers', 'error', msg('ccmotion.loops.drivers.count.sweep', { drivers: P.drivers.length, dof: m.dof }), [])] };
   const n = Math.max(1, Math.min(2000, Math.round(steps))), out = [];
   let q = toQ(P, model), stalledAt = null;
   const pts = Array.isArray(model.points) ? model.points : [];
@@ -165,10 +166,10 @@ export function sweep(model, { driver = 0, from, to, steps = 36 } = {}) {
     const value = from + (to - from) * k / n;
     const drivers = P.drivers.map((d, i) => (i === driver ? { ...d, value } : d));
     const r = newton(P, q, drivers);
-    if (r.residual > 1e-8) { stalledAt = value; problems.push(problem('stalled', 'warning', 'The linkage cannot follow the driver beyond ' + (+value.toPrecision(5)) + ' (a toggle position or the end of its reach); the sweep stops one step before.', [])); break; }
+    if (r.residual > 1e-8) { stalledAt = value; problems.push(problem('stalled', 'warning', msg('ccmotion.loops.stalled', { value: +value.toPrecision(5) }), [])); break; }
     q = r.q;
     const ratio = sigmaRatio(r.J);
-    if (ratio < 1e-6) problems.push(problem('singular', 'warning', 'The pose at driver value ' + (+value.toPrecision(5)) + ' is singular (a toggle or locked position).', [{ id: 'step' + k }]));
+    if (ratio < 1e-6) problems.push(problem('singular', 'warning', msg('ccmotion.loops.singular.at', { value: +value.toPrecision(5) }), [{ id: 'step' + k }]));
     // rates: d(q)/d(driver value) from the implicit function theorem  J dq = -dF/dvalue, where only the swept driver's row depends on the value (row = -1)
     const row = r.J.length - P.drivers.length + driver, e = new Array(r.J.length).fill(0); e[row] = 1;
     const dq = r.J.length === q.length ? solve(r.J, e) : null;
@@ -185,11 +186,11 @@ export function grashofClass(ground, crank, coupler, rocker) {
   const L = [ground, crank, coupler, rocker], sorted = L.slice().sort((a, b) => a - b), s = sorted[0], l = sorted[3], pq = sorted[1] + sorted[2];
   const grashof = s + l <= pq + 1e-12, change = Math.abs(s + l - pq) < 1e-12;
   let kind;
-  if (!grashof) kind = 'triple rocker (no link turns fully)';
-  else if (change) kind = 'change-point (it can fold flat, so its motion is not determined there)';
-  else if (s === ground) kind = 'double crank (drag link)';
-  else if (s === crank || s === rocker) kind = 'crank-rocker';
-  else kind = 'double rocker (Grashof)';
+  if (!grashof) kind = msg('ccmotion.loops.kind.triple');
+  else if (change) kind = msg('ccmotion.loops.kind.change');
+  else if (s === ground) kind = msg('ccmotion.loops.kind.dcrank');
+  else if (s === crank || s === rocker) kind = msg('ccmotion.loops.kind.crankrocker');
+  else kind = msg('ccmotion.loops.kind.drocker');
   return { s, l, grashof, change, kind };
 }
 
@@ -199,9 +200,9 @@ export function grashofClass(ground, crank, coupler, rocker) {
  */
 export function fourBar({ ground, crank, coupler, rocker, theta2 = 0.5, elbow = 1 } = {}) {
   const [g, a, b, c] = [ground, crank, coupler, rocker];
-  if (![g, a, b, c].every((v) => Number.isFinite(v) && v > 0)) return { model: null, grashof: null, problems: [problem('lengths', 'error', 'A four-bar needs four positive link lengths.', [])] };
+  if (![g, a, b, c].every((v) => Number.isFinite(v) && v > 0)) return { model: null, grashof: null, problems: [problem('lengths', 'error', msg('ccmotion.loops.lengths'), [])] };
   const A = [a * Math.cos(theta2), a * Math.sin(theta2)], D = [g, 0], dx = D[0] - A[0], dy = D[1] - A[1], d = Math.hypot(dx, dy);
-  if (d > b + c || d < Math.abs(b - c) || d === 0) return { model: null, grashof: grashofClass(g, a, b, c), problems: [problem('assembly', 'error', 'This four-bar cannot be assembled with the crank at ' + theta2 + ' rad: the coupler and rocker cannot meet.', [])] };
+  if (d > b + c || d < Math.abs(b - c) || d === 0) return { model: null, grashof: grashofClass(g, a, b, c), problems: [problem('assembly', 'error', msg('ccmotion.loops.assembly', { theta: theta2 }), [])] };
   // circle-circle intersection: B at distance b from A and c from D
   const k = (b * b - c * c + d * d) / (2 * d), h = Math.sqrt(Math.max(0, b * b - k * k)), ux = dx / d, uy = dy / d;
   const B = [A[0] + k * ux - elbow * h * uy, A[1] + k * uy + elbow * h * ux];
@@ -214,7 +215,7 @@ export function fourBar({ ground, crank, coupler, rocker, theta2 = 0.5, elbow = 
       { type: 'revolute', a: 'ground', b: 'rocker', pa: [g, 0], pb: [0, 0] },
     ],
     drivers: [{ type: 'angle', body: 'crank', value: theta2 }],
-    points: [{ name: 'coupler midpoint', body: 'coupler', p: [b / 2, 0] }, { name: 'coupler tip', body: 'coupler', p: [b, 0] }],
+    points: [{ name: msg('ccmotion.loops.point.mid'), body: 'coupler', p: [b / 2, 0] }, { name: msg('ccmotion.loops.point.tip'), body: 'coupler', p: [b, 0] }],
   };
   return { model, grashof: grashofClass(g, a, b, c), lengths: { ground: g, crank: a, coupler: b, rocker: c }, problems: [] };
 }

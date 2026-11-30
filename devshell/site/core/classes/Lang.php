@@ -396,9 +396,15 @@ final class Lang
     {
         if (self::$booted || self::$cur === null) return '';
         self::$booted = true;
+        return '<script type="application/json" id="cc-lang">' . self::bootJson() . '</script>';
+    }
+
+    /** The text bootTag() puts in its tag, without printing or marking anything (app-shell.inc names the cached catalog file from it, to hint it in <head>). */
+    public static function bootJson(): ?string
+    {
+        if (self::$cur === null) return null;
         $strings = array_diff_key(self::$cur['strings'], self::serverKeys());
         $data = ['locale' => self::$cur['locale'], 'chain' => self::$cur['chain'], 'strings' => (object)$strings];
-        $json = json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        return '<script type="application/json" id="cc-lang">' . $json . '</script>';
+        return (string)json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }
 }

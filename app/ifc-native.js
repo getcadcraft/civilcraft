@@ -142,7 +142,7 @@ export function productHashes(f) {
 // ---------------------------------------------------------------------------- writing
 
 export async function writePair(project, { stem = 'site', now = new Date(), species = null, lat = null, lon = null } = {}) {
-  const jsonName = stem + '.civilcraft.json', ifcName = stem + '.ifc', seed = project.state.name || 'site';
+  const jsonName = stem + '.civilcraft', ifcName = stem + '.ifc', seed = project.state.name || 'site';   // DC.130: jsonName was .civilcraft.json (the same JSON inside)
   const model = civilIfcModel(project, { species, lat, lon }), origin = fileOrigin(model);
   // 1. the IFC alone (no native set): its elements' fingerprints and where each came from
   const first = writeCivilIfc(model, { schema: NATIVE_SCHEMA, now, seed, origin });

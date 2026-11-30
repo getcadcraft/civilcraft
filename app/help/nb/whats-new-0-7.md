@@ -2,7 +2,7 @@
 title: Nytt i 0.7 (tidligere)
 summary: CivilCraft 0.7 legger til et Kraftlinjearbeidsområde (luftledninger og jordkabler med egne bibliotek, sag og strekk, kontroll av frihøyde og styrke, strekktabeller, mengder, ark og GIS), et Landskapsarbeidsområde (en planteliste, beplantningsplaner og lister, terrengforming for landskap, belegg, murer og trapper, en beregningshjelp for vanning, landskapsark og fritt formede objekter), bygningsmasser med soneringsgrenser som skrives inn og soltimer, klotoidespiraler, korridorer bygget av deler på hver side, USD-eksport og flere verktøy for AI-assistenter.
 keywords: nytt i 0.7, tidligere utgivelse, utgivelsesnotater, endringslogg, endringer, 0.7, versjon, nye funksjoner, landskap, landskapsarbeidsområde, planteliste, planter, beplantning, plantingsliste, bed, hekk, terrengforming, plattform, voll, grøft, kotehøyde, skråningsanalyse, oppdemming, harde flater, belegg, sti, mur, kantstein, rampe, trapper, vanning, sprinkler, dryppvanning, landskapsark, fritt objekt, bygningsmasse, volumstudie, bruttoareal, soning, tilbakerykking, byggbart område, frihimmelsplan, utnyttelsesgrad, bebygd areal, soltimer, skygge, ifc, utvikle i bimcraft, spiral, klotoide, overgang, sammenstilling, kantstein, renne, fortau, usd, assistenter, enheter, portugisisk
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Dette er endringene i CivilCraft 0.7 sammenlignet med 0.6. De største nye delene er kraftlinje- og landskapsarbeidsområdene og bygningsmasser.

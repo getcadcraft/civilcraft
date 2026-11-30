@@ -1,11 +1,11 @@
 ---
 title: Novedades de la versión 0.9 (anteriores)
-summary: Plantillas de obra lineal y de terreno, referencias y botones de precisión al dibujar, análisis SIG con tabla de atributos, estudios de sombra, rendimiento solar, confort y viento para un sitio, una vista de render 3D, y los complementos Nubes de puntos y WaterCraft.
-keywords: novedades 0.9, versión anterior, novedades, 0.9, notas de la versión, plantillas de obra lineal, plantillas de terreno, editor de plantillas, sección tipo, varias obras lineales, forzcursor, precisar, mover, copiar, girar, tangente, render, render 3D, análisis SIG, área de influencia, superposición, unión espacial, tabla de atributos, estilo por atributo, estudio de sombra, rendimiento solar, UTCI, confort exterior, estudio de viento, OpenFOAM, nubes de puntos, LAS, LAZ, watercraft, flujo contra incendio, hidrante, antigüedad del agua, cloro, demandas, descripciones emergentes, lluvia, tormenta, encharcamiento, desbordamiento, movimiento de tierras, balance, corte y terraplén, acarreo, mejor ruta, costo mínimo, alineación, estanque de retención, salida, abatimiento, bordo libre, avance, topografía, dron, acopio, dirección a sitio, parcela, suelo, inundación, estabilidad de taludes, Bishop, asentamiento, intersección, señalización, distancia de visibilidad, ajuste, mínimos cuadrados, poligonal, mina a cielo abierto, modelo de bloques, enlace de radio, Fresnel, desvío, cruce, idiomas, problemas, en vivo, DWG
-from: 4664522c
+summary: Plantillas de obra lineal y de terreno, referencias y botones de precisión al dibujar, análisis SIG con tabla de atributos, estudios de sombra, rendimiento solar, confort y viento para un sitio, una vista de render 3D, y los complementos Nubes de puntos y WaterWorks.
+keywords: novedades 0.9, versión anterior, novedades, 0.9, notas de la versión, plantillas de obra lineal, plantillas de terreno, editor de plantillas, sección tipo, varias obras lineales, forzcursor, precisar, mover, copiar, girar, tangente, render, render 3D, análisis SIG, área de influencia, superposición, unión espacial, tabla de atributos, estilo por atributo, estudio de sombra, rendimiento solar, UTCI, confort exterior, estudio de viento, OpenFOAM, nubes de puntos, LAS, LAZ, waterworks, flujo contra incendio, hidrante, antigüedad del agua, cloro, demandas, descripciones emergentes, lluvia, tormenta, encharcamiento, desbordamiento, movimiento de tierras, balance, corte y terraplén, acarreo, mejor ruta, costo mínimo, alineación, estanque de retención, salida, abatimiento, bordo libre, avance, topografía, dron, acopio, dirección a sitio, parcela, suelo, inundación, estabilidad de taludes, Bishop, asentamiento, intersección, señalización, distancia de visibilidad, ajuste, mínimos cuadrados, poligonal, mina a cielo abierto, modelo de bloques, enlace de radio, Fresnel, desvío, cruce, idiomas, problemas, en vivo, DWG
+from: 76946178
 ---
 
-Esto es lo que cambió en CivilCraft 0.9, en comparación con 0.8.1. CivilCraft 0.9 forma parte de CadCraft Studio 0.9 y de sus ocho aplicaciones. Las partes principales son las plantillas de obra lineal y de terreno, las referencias al dibujar, el análisis SIG, los estudios de sol, rendimiento solar, confort y viento de un sitio, y dos complementos: Nubes de puntos y WaterCraft.
+Esto es lo que cambió en CivilCraft 0.9, en comparación con 0.8.1. CivilCraft 0.9 forma parte de CadCraft Studio 0.9 y de sus ocho aplicaciones. Las partes principales son las plantillas de obra lineal y de terreno, las referencias al dibujar, el análisis SIG, los estudios de sol, rendimiento solar, confort y viento de un sitio, y dos complementos: Nubes de puntos y WaterWorks.
 
 ## Nuevo
 
@@ -37,9 +37,9 @@ Esto es lo que cambió en CivilCraft 0.9, en comparación con 0.8.1. CivilCraft 
 
 - Active {{ui:Nubes de puntos}} en {{ui:Configuración}} › {{ui:Complementos}}; aparece una pestaña Nubes de puntos en el panel derecho. Abra un archivo LAS o LAZ, límpielo, clasifíquelo en terreno, vegetación y edificios, genere el terreno, las curvas de nivel y los volúmenes, y exporte LAS o LAZ. Vea [Nubes de puntos de un dron o escáner](topic:point-clouds).
 
-### WaterCraft (complemento)
+### WaterWorks (complemento)
 
-- Active {{ui:WaterCraft (distribución de agua)}} en {{ui:Configuración}} › {{ui:Complementos}}; aparece una pestaña WaterCraft. Tiene demandas de clientes, flujo contra incendio en cada hidrante, qué interrupción de tubería importa más, y antigüedad del agua y cloro, cada una guardada como CSV. Vea [WaterCraft: demandas, flujo contra incendio, interrupciones y antigüedad del agua](topic:watercraft).
+- Active {{ui:WaterWorks}} en {{ui:Configuración}} › {{ui:Complementos}}; aparece una pestaña WaterWorks. Tiene demandas de clientes, flujo contra incendio en cada hidrante, qué interrupción de tubería importa más, y antigüedad del agua y cloro, cada una guardada como CSV. Vea [WaterWorks: demandas, flujo contra incendio, interrupciones y antigüedad del agua](topic:waterworks).
 
 ### Trabajo en conjunto
 
@@ -66,7 +66,7 @@ Esto es lo que cambió en CivilCraft 0.9, en comparación con 0.8.1. CivilCraft 
 - Las nubes de puntos se probaron con archivos ficticios, no con un levantamiento real con dron. Solo se leen LAS y LAZ.
 - El análisis SIG se probó con capas ficticias.
 - La sombra, el solar y el confort son estimaciones de planeación; el viento es un cribado no validado. Nada de ello es un valor de diseño.
-- WaterCraft es una ayuda de cálculo verificada con redes ficticias. Un ingeniero de agua decide el valor de las cifras.
+- WaterWorks es una ayuda de cálculo verificada con redes ficticias. Un ingeniero de agua decide el valor de las cifras.
 - Los idiomas distintos del inglés son borradores de traducción automática.
 - Los instaladores de Windows no están firmados digitalmente, y la imagen de disco de macOS no está notarizada.
 

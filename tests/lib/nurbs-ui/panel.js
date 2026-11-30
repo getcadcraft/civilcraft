@@ -19,11 +19,15 @@
  *                                           without it the Boolean buttons say the engine is missing)
  *     scan: { get() → { positions (mm), indices } | null }    the scan mesh to fit surfaces to (0.9 SU.1082): optional; the Scan group shows with it
  *     bake: { label, run(solidId) }         a host's own step for a solid (PartCraft: Bake into the part) — optional
+ *     groups: [[labelKey, [command id]]] | () => the same     more button groups, after the panel's own (0.12): for commands the
+ *                                           host put in the command table it hands the session (a command that is not in the table
+ *                                           gets no button; a group with none is not drawn). Read at every draw, so a host may
+ *                                           return different groups as its own state changes. Optional.
  *   }
  * Every change goes through the session (one history step); the host listens to session.onChange to redraw and save.
  */
 const GROUPS = [
-  ['nurbs.ui.g.curves', ['curve.points', 'curve.cvs', 'curve.join', 'curve.split', 'curve.insertKnot', 'curve.removeKnot', 'curve.elevate', 'curve.reduce', 'curve.rebuild', 'curve.match', 'curve.blend']],
+  ['nurbs.ui.g.curves', ['curve.points', 'curve.cvs', 'curve.join', 'curve.split', 'curve.insertKnot', 'curve.removeKnot', 'curve.elevate', 'curve.reduce', 'curve.rebuild', 'curve.match', 'curve.blend', 'curve.tween']],
   ['nurbs.ui.g.surfaces', ['surface.loft', 'surface.ruled', 'surface.extrude', 'surface.revolve', 'surface.sweep1', 'surface.sweep2', 'surface.network', 'surface.coons', 'surface.offset', 'surface.extend', 'surface.rebuild', 'surface.insertKnot', 'surface.elevate']],
   ['nurbs.ui.g.match', ['surface.match', 'surface.blend']],
   ['nurbs.ui.g.trim', ['surface.trimRect', 'surface.trimCircle', 'surface.trimCurve', 'surface.untrim']],
@@ -56,6 +60,13 @@ export function mountSurfacesPanel(box, host) {
   const root = h('div', { class: 'nui', data: { nurbsPanel: '' } });
   box.replaceChildren(root);
 
+  /** The host's own button groups (host.groups), read at every draw: only well-formed ones, only commands the table has. */
+  const extraGroups = () => {
+    let list;
+    try { list = typeof host.groups === 'function' ? host.groups() : host.groups; } catch { list = null; }
+    if (!Array.isArray(list)) return [];
+    return list.filter((g) => Array.isArray(g) && typeof g[0] === 'string' && Array.isArray(g[1])).map(([g, ids]) => [g, ids.filter((id) => typeof id === 'string' && N.tools.COMMANDS[id])]).filter(([, ids]) => ids.length);
+  };
   const say = (text) => { note = text; host.print?.(text); render(); };   // shown at once (a run has already redrawn before its line is known)
   const runIt = async () => {
     const cmd = S.cmd, def = N.tools.COMMANDS[cmd];
@@ -87,10 +98,16 @@ export function mountSurfacesPanel(box, host) {
       return;
     }
     if (rep.op) {   // a Boolean: what was measured, in words
-      say(t('nurbs.ui.solid.bool_done', { what: t(def.label), faces: rep.faces, volume: fmt(rep.volume, 2), dev: fmt(rep.deviation, 4), res: fmt(Math.max(1e-6, Math.ceil(rep.residual * 1e6) / 1e6), 6), tol: rep.tol })
+      say((rep.method === 'exact' ? t('nurbs.ui.solid.bool_exact', { what: t(def.label), faces: rep.faces, volume: fmt(rep.volume, 2) })   // KRN.1: no triangles went into it
+        : t('nurbs.ui.solid.bool_done', { what: t(def.label), faces: rep.faces, volume: fmt(rep.volume, 2), dev: fmt(rep.deviation, 4), res: fmt(Math.max(1e-6, Math.ceil(rep.residual * 1e6) / 1e6), 6), tol: rep.tol }))
         + ' ' + t(rep.closedAgain ? 'nurbs.ui.solid.closes' : 'nurbs.ui.solid.open_again', { n: rep.openAgain ?? 0, volume: fmt(rep.volumeAgain, 2) })
         + (rep.fillet ? ' ' + t(rep.fillet.radius2 !== rep.fillet.radius ? 'nurbs.ui.solid.fillet_var' : 'nurbs.ui.solid.fillet_done', { r: fmt(rep.fillet.radius, 3), r2: fmt(rep.fillet.radius2, 3), dev: fmt(Math.max(...(rep.fillets || [rep.fillet]).map((x) => x.deviation), 1e-6), 6), angle: fmt(Math.max(...(rep.fillets || [rep.fillet]).map((x) => x.tangent)), 4), n: rep.fillet.stations }) : '')
         + (rep.fillets && rep.fillets.length > 1 ? ' ' + t('nurbs.ui.solid.fillet_edges', { n: rep.fillets.length, corners: rep.corners && rep.corners.length ? t('nurbs.ui.solid.fillet_corners', { sphere: rep.corners.filter((c) => c.kind === 'sphere').length, mitre: rep.corners.filter((c) => c.kind === 'mitre').length }) : '' }) : ''));
+      return;
+    }
+    if (rep.tween) {   // DC.131: how many curves, matched how
+      const w = rep.tween;
+      say(t('nurbs.ui.tween.done', { n: w.count, how: t('nurbs.ui.opt.match.' + w.match).toLowerCase() }) + (w.reversed ? ' ' + t('nurbs.ui.tween.turned') : '') + (w.deviation > 0 ? ' ' + t('nurbs.ui.tween.dev', { mm: fmt(w.deviation) }) : ''));
       return;
     }
     if (rep.thickness !== undefined) { say(t('nurbs.ui.solid.thicken_done', { what: t(def.label), t: fmt(rep.thickness, 3), volume: fmt(rep.volume, 2), off: fmt(Math.max(rep.offset, 1e-6), 6), tol: rep.tol })); return; }
@@ -107,8 +124,8 @@ export function mountSurfacesPanel(box, host) {
       const id = 'nui-opt-' + f.name;
       let input;
       const set = (text) => { const e = S.setOption(f.name, text); error = e; if (e) render(); };
-      if (f.kind === 'continuity' || f.kind === 'frame' || f.kind === 'dir') {
-        const opts = f.kind === 'continuity' ? ['G0', 'G1', 'G2'] : f.kind === 'frame' ? ['rmf', 'fixed'] : ['u', 'v'];
+      if (f.kind === 'continuity' || f.kind === 'frame' || f.kind === 'dir' || f.kind === 'match') {
+        const opts = f.kind === 'continuity' ? ['G0', 'G1', 'G2'] : f.kind === 'frame' ? ['rmf', 'fixed'] : f.kind === 'match' ? ['param', 'length'] : ['u', 'v'];
         input = h('select', { id, class: 'select-cc', data: { nurbsOpt: f.name }, onchange: (e) => set(e.target.value) },
           ...opts.map((o) => h('option', { value: o, selected: o === f.value, text: f.kind === 'continuity' ? o : t('nurbs.ui.opt.' + f.kind + '.' + o) })));
       } else if (f.kind === 'bool') input = h('input', { id, type: 'checkbox', checked: !!f.value, data: { nurbsOpt: f.name }, onchange: (e) => set(e.target.checked ? 'true' : 'false') });
@@ -248,7 +265,7 @@ export function mountSurfacesPanel(box, host) {
             ...['shaded', 'zebra', 'curvature'].map((m) => h('option', { value: m, selected: v.mode === m, text: t('nurbs.ui.mode.' + m) })))),
         h('label', { class: 'nui-inline' }, h('input', { type: 'checkbox', checked: !!v.cvs, data: { nurbsCvs: '' }, onchange: (e) => host.setView({ ...host.view, cvs: e.target.checked }) }), ' ', t('nurbs.ui.cvs'))),
       kr ? h('p', { class: 'nui-note', data: { nurbsRange: '' }, text: t('nurbs.ui.krange', { min: fmt(kr.min, 6), max: fmt(kr.max, 6) }) }) : null,
-      ...[...GROUPS, ...(host.scan ? [SCAN_GROUP] : []), ...(host.cage ? [CAGE_GROUP] : [])].map(([g, ids]) => h('div', { class: 'nui-group' }, h('h3', { class: 'nui-h', text: t(g) }),
+      ...[...GROUPS, ...(host.scan ? [SCAN_GROUP] : []), ...(host.cage ? [CAGE_GROUP] : []), ...extraGroups()].map(([g, ids]) => h('div', { class: 'nui-group', data: { nurbsGroup: g } }, h('h3', { class: 'nui-h', text: t(g) }),
         h('div', { class: 'nui-cmds' }, ...ids.map((id) => h('button', { type: 'button', class: 'btn-line btn-sm-cc' + (S.cmd === id ? ' is-on' : ''), 'aria-pressed': String(S.cmd === id), data: { nurbsStart: id },
           onclick: () => { error = null; if (S.cmd === id) S.cancel(); else S.start(id); } }, t(N.tools.COMMANDS[id].label)))))),
       commandCard(),

@@ -1,0 +1,15 @@
+{
+  "group": "zz test",
+  "pegs": "Peg row",
+  "pegs.diameter": "Diameter (mm)",
+  "pegs.height": "Height (mm)",
+  "pegs.mode": "Make",
+  "pegs.mode.add": "Pegs",
+  "pegs.mode.cut": "Holes",
+  "block": "Test block",
+  "block.width": "Width (mm)",
+  "block.depth": "Depth (mm)",
+  "block.height": "Height (mm)",
+  "block.double": "Double the width",
+  "block.too_flat": "The height must be at least 1 mm."
+}

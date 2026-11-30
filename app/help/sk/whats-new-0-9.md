@@ -1,11 +1,11 @@
 ---
 title: Novinky vo verzii 0.9 (staršie)
-summary: Šablóny koridorov a terénu, prichytávanie a tlačidlá Zvoliť pri kreslení, analýza GIS s tabuľkou atribútov, tieň, solárny výnos, komfort a štúdie vetra pre lokalitu, 3D pohľad Vykreslenie a doplnky Oblaky bodov a WaterCraft.
-keywords: novinky 0.9, staršie vydanie, novinky, 0.9, poznámky k vydaniu, šablóny koridorov, šablóny terénu, editor šablón, priečny rez, viac koridorov, prichytávanie, zachytenie, zvoliť, presunúť, kopírovať, otočiť, dotyčnica, vykreslenie, 3d vykreslenie, analýza gis, nárazník, prekrytie, priestorové spojenie, tabuľka atribútov, štýlovanie podľa atribútu, štúdia tieňa, solárny výnos, utci, vonkajší komfort, štúdia vetra, openfoam, oblaky bodov, las, laz, watercraft, požiarny prietok, hydrant, vek vody, chlór, odbery, popisky, rozloženie, novinky, zmeny, 0.8, 0.8.1, verzia, nové funkcie, dážď, odvodnenie, zadržiavanie vody, pretekanie, zemné práce, bilancia, výkop a násyp, prevoz, najlepšia trasa, najmenšie náklady, os trasy, retenčná nádrž, odtok, pokles hladiny, voľný bok, postup, prieskum, dron, skládka, adresa na lokalitu, parcela, pôda, záplava, stabilita svahu, bishop, sadanie, križovatka, vodorovné značenie, dopravné značky, rozhľadová vzdialenosť, vyrovnanie, metóda najmenších štvorcov, traverz, povrchová baňa, blokový model, rádiový spoj, fresnel, výhybka
-from: 4664522c
+summary: Šablóny koridorov a terénu, prichytávanie a tlačidlá Zvoliť pri kreslení, analýza GIS s tabuľkou atribútov, tieň, solárny výnos, komfort a štúdie vetra pre lokalitu, 3D pohľad Vykreslenie a doplnky Oblaky bodov a WaterWorks.
+keywords: novinky 0.9, staršie vydanie, novinky, 0.9, poznámky k vydaniu, šablóny koridorov, šablóny terénu, editor šablón, priečny rez, viac koridorov, prichytávanie, zachytenie, zvoliť, presunúť, kopírovať, otočiť, dotyčnica, vykreslenie, 3d vykreslenie, analýza gis, nárazník, prekrytie, priestorové spojenie, tabuľka atribútov, štýlovanie podľa atribútu, štúdia tieňa, solárny výnos, utci, vonkajší komfort, štúdia vetra, openfoam, oblaky bodov, las, laz, waterworks, požiarny prietok, hydrant, vek vody, chlór, odbery, popisky, rozloženie, novinky, zmeny, 0.8, 0.8.1, verzia, nové funkcie, dážď, odvodnenie, zadržiavanie vody, pretekanie, zemné práce, bilancia, výkop a násyp, prevoz, najlepšia trasa, najmenšie náklady, os trasy, retenčná nádrž, odtok, pokles hladiny, voľný bok, postup, prieskum, dron, skládka, adresa na lokalitu, parcela, pôda, záplava, stabilita svahu, bishop, sadanie, križovatka, vodorovné značenie, dopravné značky, rozhľadová vzdialenosť, vyrovnanie, metóda najmenších štvorcov, traverz, povrchová baňa, blokový model, rádiový spoj, fresnel, výhybka
+from: 76946178
 ---
 
-Toto sa zmenilo v CivilCraft 0.9 oproti 0.8.1. CivilCraft 0.9 je súčasťou CadCraft Studio 0.9 a jeho ôsmich aplikácií. Hlavné časti sú šablóny koridorov a terénu, prichytávanie pri kreslení, analýza GIS, štúdie slnka, solárneho výnosu, komfortu a vetra na lokalite a dva doplnky: Oblaky bodov a WaterCraft.
+Toto sa zmenilo v CivilCraft 0.9 oproti 0.8.1. CivilCraft 0.9 je súčasťou CadCraft Studio 0.9 a jeho ôsmich aplikácií. Hlavné časti sú šablóny koridorov a terénu, prichytávanie pri kreslení, analýza GIS, štúdie slnka, solárneho výnosu, komfortu a vetra na lokalite a dva doplnky: Oblaky bodov a WaterWorks.
 
 ## Nové
 
@@ -37,9 +37,9 @@ Toto sa zmenilo v CivilCraft 0.9 oproti 0.8.1. CivilCraft 0.9 je súčasťou Cad
 
 - Zapnite {{ui:Oblaky bodov}} v {{ui:Nastavenia}} › {{ui:Doplnky}}; objaví sa karta Oblaky bodov. Otvorte súbor LAS alebo LAZ, vyčistite ho, roztrieďte na zem, vegetáciu a budovy, vytvorte terén, vrstevnice a objemy a exportujte LAS alebo LAZ. Pozri [Oblaky bodov z dronu alebo skenera](topic:point-clouds).
 
-### WaterCraft (doplnok)
+### WaterWorks (doplnok)
 
-- Zapnite {{ui:WaterCraft (distribúcia vody)}} v {{ui:Nastavenia}} › {{ui:Doplnky}}; objaví sa karta WaterCraft. Obsahuje odbery od zákazníkov, požiarny prietok pri každom hydrante, výpadok potrubia, na ktorom najviac záleží, a vek vody a chlór, každé uložené ako CSV. Pozri [WaterCraft: odbery, požiarny prietok, výpadky a vek vody](topic:watercraft).
+- Zapnite {{ui:WaterWorks}} v {{ui:Nastavenia}} › {{ui:Doplnky}}; objaví sa karta WaterWorks. Obsahuje odbery od zákazníkov, požiarny prietok pri každom hydrante, výpadok potrubia, na ktorom najviac záleží, a vek vody a chlór, každé uložené ako CSV. Pozri [WaterWorks: odbery, požiarny prietok, výpadky a vek vody](topic:waterworks).
 
 ### Spoločná práca
 
@@ -66,7 +66,7 @@ Toto sa zmenilo v CivilCraft 0.9 oproti 0.8.1. CivilCraft 0.9 je súčasťou Cad
 - Oblaky bodov boli testované na vymyslených súboroch, nie na skutočnom dronovom prieskume. Číta sa iba LAS a LAZ.
 - Analýza GIS bola testovaná na vymyslených vrstvách.
 - Tieň, solár a komfort sú odhady pre plánovanie; vietor je neoverené orientačné posúdenie. Nič z toho nie je projektová hodnota.
-- WaterCraft je pomôcka na výpočty overená na vymyslených sieťach. O tom, čo čísla stoja, rozhoduje vodohospodársky inžinier.
+- WaterWorks je pomôcka na výpočty overená na vymyslených sieťach. O tom, čo čísla stoja, rozhoduje vodohospodársky inžinier.
 - Jazyky okrem angličtiny sú strojové koncepty.
 - Inštalátory pre Windows nie sú podpísané certifikátom kódu a obraz disku pre macOS nie je notarizovaný.
 

@@ -574,6 +574,11 @@
     "After a Boolean: measured numbers.",
     "{what}: hecho, {faces} caras, volumen {volume} mm³. Los puntos del motor se movieron hasta {dev} mm para quedar sobre las superficies exactas (tolerancia {tol} mm); los puntos de intersección están a menos de {res} mm de ambas superficies."
   ],
+  "nurbs.ui.solid.bool_exact": [
+    "{what}: done, {faces} faces, volume {volume} mm³. Exact: the new edges are true lines, circles and ellipses where the surfaces meet, and the volume comes from the surfaces themselves, not from triangles.",
+    "After a Boolean that ran on the exact surfaces (planes, cylinders, cones, spheres).",
+    "{what}: hecho, {faces} caras, volumen {volume} mm³. Exacto: las aristas nuevas son rectas, círculos y elipses verdaderos donde se cruzan las superficies, y el volumen sale de las propias superficies, no de triángulos."
+  ],
   "nurbs.ui.solid.closes": [
     "The new faces close again (volume {volume} mm³).",
     "After a Boolean: the check passed.",
@@ -958,5 +963,45 @@
     "{n} quads were left out because their neighbours do not close up (a hole or a flipped face next to them).",
     "Why quads were left out.",
     "Se omitieron {n} cuadriláteros porque sus vecinos no se cierran (un agujero o una cara invertida a su lado)."
+  ],
+  "nurbs.ui.opt.copies": [
+    "Curves in between",
+    "Tween: how many curves to make between the two picked curves.",
+    "Curvas intermedias"
+  ],
+  "nurbs.ui.opt.match": [
+    "Match points by",
+    "Tween: how a point of one curve is paired with a point of the other.",
+    "Emparejar puntos por"
+  ],
+  "nurbs.ui.opt.match.param": [
+    "Parameter",
+    "Tween match choice.",
+    "Parámetro"
+  ],
+  "nurbs.ui.opt.match.length": [
+    "Arc length",
+    "Tween match choice.",
+    "Longitud de arco"
+  ],
+  "nurbs.ui.opt.refit": [
+    "Refit with fewer control points (uses the tolerance)",
+    "Tween: fit each new curve again within the tolerance.",
+    "Reajustar con menos puntos de control (usa la tolerancia)"
+  ],
+  "nurbs.ui.tween.done": [
+    "Tween made {n} curves in between, matched by {how}.",
+    "Status line after Tween.",
+    "Tween creó {n} curvas intermedias, emparejadas por {how}."
+  ],
+  "nurbs.ui.tween.turned": [
+    "The second curve was turned round so the ends line up.",
+    "Tween: curve direction flipped.",
+    "La segunda curva se invirtió para que los extremos coincidan."
+  ],
+  "nurbs.ui.tween.dev": [
+    "Largest fitting error {mm} mm.",
+    "Tween: deviation of a fitted curve.",
+    "Mayor error de ajuste: {mm} mm."
   ]
 }

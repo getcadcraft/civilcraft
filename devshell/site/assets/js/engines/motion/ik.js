@@ -4,6 +4,7 @@
  * adaptation and joint-limit clamping, plus the closed-form planar two-link solution used as an oracle.
  */
 import * as M from './math.js';
+import { msg } from './msgs.js';
 
 /** Pose error of `link` (point `local`) against target {p?, R?}: [Δp (3), rotation vector of R_t·Rᵀ (3)] in world axes. */
 export function poseError(robot, q, link, target, local = [0, 0, 0], base) {
@@ -24,7 +25,7 @@ export function ik(robot, link, target, q0 = null, opts = {}) {
   let lambda = opts.lambda ?? 0.1;
   const n = robot.dof, lim = robot.limits(), problems = [];
   if (!robot.ok) return { ok: false, q: q0 || new Array(n).fill(0), iterations: 0, error: { pos: NaN, rot: NaN }, problems: robot.problems.slice() };
-  if (!target.p && !target.R) return { ok: false, q: q0 || new Array(n).fill(0), iterations: 0, error: { pos: NaN, rot: NaN }, problems: [M.problem('target', 'error', 'The target has neither a position nor an orientation.')] };
+  if (!target.p && !target.R) return { ok: false, q: q0 || new Array(n).fill(0), iterations: 0, error: { pos: NaN, rot: NaN }, problems: [M.problem('target', 'error', msg('ccmotion.ik.notarget'))] };
   let q = limits ? clampQ(q0 || new Array(n).fill(0), lim) : (q0 || new Array(n).fill(0)).slice();
   const rows = (target.p ? 3 : 0) + (target.R ? 3 : 0);
   const errNorm = (e) => { let i = 0, pe = 0, re = 0; if (target.p) { pe = Math.hypot(e[0], e[1], e[2]); i = 3; } if (target.R) re = Math.hypot(e[i], e[i + 1], e[i + 2]); return { pos: pe, rot: re }; };
@@ -49,7 +50,7 @@ export function ik(robot, link, target, q0 = null, opts = {}) {
   const ok = er.pos <= tol * 10 && er.rot <= rotTol * 10;
   if (!ok) {
     const atLimit = limits ? robot.names.filter((_, i) => Math.abs(q[i] - lim[i].lower) < 1e-9 || Math.abs(q[i] - lim[i].upper) < 1e-9) : [];
-    problems.push(M.problem('ik.unreached', 'warning', `Inverse kinematics did not reach the target: ${er.pos.toExponential(2)} m and ${er.rot.toExponential(2)} rad short after ${it} iterations` + (atLimit.length ? `; joint ${atLimit.join(', ')} is at its limit.` : '. The target may be out of reach or at a singularity.'), [{ id: link }], { found: er, req: { pos: tol, rot: rotTol } }));
+    problems.push(M.problem('ik.unreached', 'warning', (() => { const fills = { pos: er.pos.toExponential(2), rot: er.rot.toExponential(2), iterations: it, joints: atLimit.join(', ') }; return atLimit.length ? msg('ccmotion.ik.unreached.limit', fills) : msg('ccmotion.ik.unreached.far', fills); })(), [{ id: link }], { found: er, req: { pos: tol, rot: rotTol } }));
   }
   return { ok, q, iterations: it, error: er, problems };
 }

@@ -16,6 +16,7 @@
 import { t } from './i18n.js';
 import { LAYERS } from './scene.js';
 import { depthMap, depthClasses, spotLevels, rampPad, freeSection, freeSectionSvg, freeSectionCsv } from './platform.js';
+import { modelCut, modelCutSvg, modelCutCsv, elementDetail, BAND_COLORS } from './model-cut.js';   // 0.12 #2116: the free section as a cut through every model element
 
 if (!LAYERS.some((l) => l.name === 'C-GRAD-CUTF')) LAYERS.push({ name: 'C-GRAD-CUTF', token: 'major', aci: 8, get label() { return t('sx.su914.layer'); } });
 
@@ -123,13 +124,22 @@ export function createPlatform(ctx) {
   function freeSectionDialog(line, saved = null) {
     const p = P(), eg = p.eg().surface, g = p.graded();
     if (!eg) { ctx.say(t('sx.su914.need.ground')); return; }
-    const sec = freeSection(eg, g.surface || null, line, { regions: g.surface ? g.regions.filter(Boolean) : null });
+    const sec = modelCut(p, line);   // 0.12 #2116: the two ground lines (platform.js freeSection) + terrain template layers, pipes, structures, crossing lines, masses
     if (!sec.ground.length) { ctx.say(t('sx.su914.sec.off')); return; }
     const vex = el('select', { className: 'cv-select', 'data-pf-vex': '' }, el('option', { value: '0' }, t('sx.su914.sec.vex.fit')), ...[1, 2, 5, 10].map((x) => el('option', { value: String(x) }, t('v3d.exag.opt', { x }))));
     const holder = el('div', { className: 'cv-pf-section', 'data-pf-section': '' });
-    const draw = () => { holder.innerHTML = freeSectionSvg(sec, { t, units: U(), vexag: Number(vex.value) || 0 }); };   // eslint-disable-line no-unsanitized/property -- our own SVG: numbers and our strings, escaped in freeSectionSvg
-    vex.onchange = draw;
+    const els = el('input', { type: 'checkbox', checked: true, 'data-pf-elements': '' });
+    const draw = () => { holder.innerHTML = modelCutSvg(sec, { t, units: U(), vexag: Number(vex.value) || 0, elements: els.checked }); };   // eslint-disable-line no-unsanitized/property -- our own SVG: numbers and our strings, escaped in freeSectionSvg
+    vex.onchange = draw; els.onchange = () => { draw(); list.hidden = !els.checked; };
     draw();
+    // what the line cuts, numbered as on the drawing
+    let ci = 0;
+    const bandRows = sec.bands.flatMap((T) => T.bands.filter((B) => B.polys.length).map((B) => { const col = BAND_COLORS[ci++ % BAND_COLORS.length]; return el('li', { 'data-pf-band': T.id }, el('span', { className: 'cv-swatch', style: 'display:inline-block;width:0.9em;height:0.9em;vertical-align:-0.1em;margin-inline-end:0.4em;background:' + col }), t('mc.band', { tpl: T.name, layer: B.name || t('tpl.ck.' + B.kind), t: fx(B.t, 3), unit: U(), on: t(T.surface === 'fg' ? 'tpl.tt.fg' : 'tpl.tt.eg') })); }));
+    const list = el('div', { 'data-pf-cutlist': '' },
+      ...(bandRows.length ? [el('ul', { className: 'cv-plainlist', 'data-pf-bands': '' }, ...bandRows)] : []),
+      sec.elements.length ? el('div', { className: 'cv-table-wrap' }, el('table', { className: 'cv-table', 'data-pf-els': '' },
+        el('thead', {}, el('tr', {}, ...['#', t('mc.csv.kind'), t('mc.csv.name'), t('sx.su914.csv.dist', { unit: U() }), t('mc.csv.elev'), t('mc.csv.detail')].map((h) => el('th', { scope: 'col' }, h)))),
+        el('tbody', {}, ...sec.elements.map((e) => el('tr', { 'data-pf-el': e.kind }, el('td', {}, String(e.n)), el('td', {}, t('mc.kind.' + e.kind)), el('td', {}, e.name || ''), el('td', { className: 'num' }, fx(e.o)), el('td', { className: 'num' }, e.z === null || e.z === undefined ? '' : fx(e.z)), el('td', {}, elementDetail(e, { units: U(), t }))))))) : el('p', { className: 'cv-muted', 'data-pf-els-none': '' }, t(bandRows.length ? 'mc.none.more' : 'mc.none')));
     const stem = () => (ctx.fileStem?.() || 'civilcraft') + '-section';
     const nm = el('input', { type: 'text', className: 'cv-input', value: saved ? saved.name : t('sx.su914.line.default', { n: (p.state.sectionLines || []).length + 1 }), maxLength: 80, 'data-pf-name': '' });
     const keep = () => {
@@ -140,9 +150,9 @@ export function createPlatform(ctx) {
       saved = { id, name, line }; ctx.say(t('sx.su914.line.saved', { name })); ctx.redraw?.();
     };
     dialog(t('sx.su914.sec.head'), [el('p', { className: 'cv-note' }, t('sx.su914.sec.note', { cut: fx(sec.cut), fill: fx(sec.fill), unit: U() + '²' })),
-      el('label', {}, t('sx.su914.sec.vex'), ' ', vex), holder, el('label', {}, t('sx.su914.line.name'), ' ', nm)],
-    [btn(t('sx.su914.line.save'), keep, 'data-pf-save-line'), btn(t('sx.su914.sec.svg'), () => { ctx.download(stem() + '.svg', new Blob([freeSectionSvg(sec, { t, units: U(), vexag: Number(vex.value) || 0 })], { type: 'image/svg+xml' })); ctx.say(t('sx.su957.saved')); }, 'data-pf-svg'),
-      btn(t('sx.su914.sec.csv'), () => { ctx.download(stem() + '.csv', new Blob(['﻿' + freeSectionCsv(sec, { units: U(), t })], { type: 'text/csv' })); ctx.say(t('sx.su957.saved')); }, 'data-pf-csv')], 'data-pf-dialog');
+      el('div', { className: 'cv-row' }, el('label', {}, t('sx.su914.sec.vex'), ' ', vex), el('label', {}, els, ' ', t('mc.show'))), holder, list, el('label', {}, t('sx.su914.line.name'), ' ', nm)],
+    [btn(t('sx.su914.line.save'), keep, 'data-pf-save-line'), btn(t('sx.su914.sec.svg'), () => { ctx.download(stem() + '.svg', new Blob([modelCutSvg(sec, { t, units: U(), vexag: Number(vex.value) || 0, elements: els.checked })], { type: 'image/svg+xml' })); ctx.say(t('sx.su957.saved')); }, 'data-pf-svg'),
+      btn(t('sx.su914.sec.csv'), () => { ctx.download(stem() + '.csv', new Blob(['﻿' + (els.checked ? modelCutCsv(sec, { units: U(), t }) : freeSectionCsv(sec, { units: U(), t }))], { type: 'text/csv' })); ctx.say(t('sx.su957.saved')); }, 'data-pf-csv')], 'data-pf-dialog');
     ctx.say(t('sx.su914.sec.done', { cut: fx(sec.cut), fill: fx(sec.fill), unit: U() + '²' }));
   }
 

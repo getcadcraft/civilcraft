@@ -127,7 +127,7 @@ section('fillet: an inside corner (concave: material added)');
   const u = B.boolean(M, d, a.id, b.id, 'union'); d = u.doc;
   const centre = (it) => { const t = N.trim.tessellate(it.surface, it.trim || null, { tol: 0.1 }); const c = [0, 0, 0], n = t.positions.length / 3; for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) c[k] += t.positions[i * 3 + k] / n; return c; };
   const fs2 = B.facesOf(d, u.id).map((it) => [it.id, centre(it)]);
-  const floor = fs2.find(([, c]) => Math.abs(c[2] - 20) < 1e-6 && c[1] > 30)[0], wall = fs2.find(([, c]) => Math.abs(c[1] - 30) < 1e-6 && c[2] > 20)[0];
+  const floor = fs2.find(([, c]) => Math.abs(c[2] - 20) < 1e-6 && c[1] > 30)[0], wall = fs2.find(([, c]) => Math.abs(c[1] - 30) < 1e-6 && c[2] > 20 && Math.abs(c[0] - 50) < 1e-6)[0];   // 0.12 KRN.1: + x = 50. The exact union joins the two coplanar end faces into one L-shaped face whose corner average also has y = 30; the wall is the one in the middle
   const res = BL.fillet(M, d, u.id, floor, wall, { radius: 5 });
   const fr = res.report.fillet, added = res.report.volume - 210000, addedExact = Q * 25 * 100;
   ok(fr.convex === false, 'the floor/wall edge of an L is concave');

@@ -130,15 +130,28 @@ export function mountPanel(root, host) {
   const table = (rows) => el('table', { className: 'pool-table' }, el('tbody', {}, rows.map((r) => el('tr', { className: r.cls || '' }, r.cells.map((c) => el('td', {}, c ?? ''))))));
   const run = async (fn) => { try { const m = await fn(current); status.textContent = m || ''; status.className = 'pool-note'; } catch (err) { status.textContent = String((err && err.message) || err); status.className = 'pool-note pool-err'; } };
   const base = () => String(current.design.name || 'pool').replace(/[^\w.-]+/g, '-').slice(0, 60) || 'pool';
+  const ifcSel = el('select', { 'data-pool-ifc': '', 'aria-label': t('ifc.schema.label'), title: t('ifc.schema.note.43') }, el('option', { value: 'IFC4X3_ADD2' }, t('ifc.schema.43')), el('option', { value: 'IFC4' }, t('ifc.schema.4')));
+  try { ifcSel.value = host.storage.get('ifc') === 'IFC4' ? 'IFC4' : 'IFC4X3_ADD2'; } catch { ifcSel.value = 'IFC4X3_ADD2'; }
   const buttons = [
     ...(host.actions || []),
-    { id: 'ifc', label: t('pool.act.ifc'), run: (r) => { host.download(base() + '.ifc', toIfc(r), 'application/x-step'); return t('pool.act.ifc.done'); } },
+    { id: 'ifc', label: t('pool.act.ifc'), run: async (r) => {
+      // 0.11 IFC43.2: the IFC version (the select beside the buttons, remembered in the host's storage). IFC4 is what this always wrote; IFC 4.3 is that file moved
+      // with cc-ifc's convert.js (the app's ifc/ folder, loaded now), never saved as 4.3 unless it is.
+      const v = ifcSel.value === 'IFC4' ? 'IFC4' : 'IFC4X3_ADD2';
+      try { host.storage.set('ifc', v); } catch { /* storage is a convenience */ }
+      if (v === 'IFC4') { host.download(base() + '.ifc', toIfc(r), 'application/x-step'); return t('pool.act.ifc.done'); }
+      let x;
+      try { x = await (await import('../../../ifc/export-schema.js')).exportInSchema(toIfc(r), v); } catch (err) { return t('ifc.schema.refused', { why: String((err && err.message) || err) }); }
+      if (x.refused) return t('ifc.schema.refused', { why: x.problems[0] ? x.problems[0].text : '' });
+      host.download(base() + '.ifc', x.text, 'application/x-step');
+      return t('ifc.schema.exported', { version: t('ifc.schema.43'), file: base() + '.ifc' }) + (x.n ? ' ' + t('ifc.schema.problems', { n: x.n }) + ' ' + x.problems.slice(0, 3).map((q) => q.text).join(' ') : '');
+    } },
     { id: 'csv', label: t('pool.act.csv'), run: (r) => { host.download(base() + '-quantities.csv', reportCsv(r, t), 'text/csv'); return t('pool.act.csv.done'); } },
     { id: 'md', label: t('pool.act.md'), run: (r) => { host.download(base() + ' calculation.md', reportMd(r, t, fmt()), 'text/markdown'); return t('pool.act.md.done'); } },
   ];
   const fmt = () => (imperial(sys()) ? { len: (mm) => formatFtIn(mm) } : { len: (mm) => fx(mm, 0) + ' mm' });
   const showQ = (v, unit, dp = 2) => { const o = shown(v, unit, sys()); return fx(o.value, dp) + ' ' + o.unit; };
-  actions.append(...buttons.map((b) => el('button', { type: 'button', className: 'btn-line', 'data-pool-act': b.id, onclick: () => run(b.run) }, b.label)));
+  actions.append(el('label', { className: 'pool-note' }, t('ifc.schema.label') + ' ', ifcSel), ...buttons.map((b) => el('button', { type: 'button', className: 'btn-line', 'data-pool-act': b.id, onclick: () => run(b.run) }, b.label)));
 
   function refresh() {
     fillSpecs();

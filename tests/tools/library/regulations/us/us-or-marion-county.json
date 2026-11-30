@@ -1,0 +1,279 @@
+{
+  "format": "cadcraft-regulation-pack",
+  "version": 1,
+  "id": "us-or-marion-county",
+  "name": "Marion County, Oregon: unincorporated areas, state residential code enforced by the county",
+  "jurisdiction": {
+    "country": "US",
+    "level": "county",
+    "region": "US-OR",
+    "name": "Marion County, Oregon (unincorporated areas)"
+  },
+  "base": "us-or",
+  "edition": "county and state pages read 2026-11-28",
+  "in_force": null,
+  "review": {
+    "state": "draft",
+    "note": "Draft, 2026-11-28, from first-hand official pages: county code ch. 15.05, the state notice adopting the 2026 ORSC (base us-or still matches), the county permit and design pages. No county change to stairs, ceiling, light/vent or egress found. Fees left out: see notes. The design sheet is rev. 9/2021, so its criteria are dated. Not professionally reviewed."
+  },
+  "authority": "government",
+  "source": {
+    "name": "Marion County Code ch. 15.05; Oregon BCD ORSC notice",
+    "url": "https://codepublishing.com/OR/MarionCounty/html/MarionCounty15/MarionCounty1505.html",
+    "date": "",
+    "checked": "2026-11-28"
+  },
+  "maker": null,
+  "price": null,
+  "criteria": {
+    "wind_speed": {
+      "text": "98 mph, Risk Category II (92 to 108 across I to IV); county sheet rev. 9/2021, confirm"
+    },
+    "seismic_category": {
+      "text": "C, D0 or D1 by site; county sheet rev. 9/2021, confirm"
+    },
+    "ground_snow_load": {
+      "text": "Per site: the county sheet (rev. 9/2021) says use the SEAO snow load lookup"
+    },
+    "climate_zone": {
+      "text": "4C (Marine), from the 2021 IECC county list"
+    }
+  },
+  "tables": {},
+  "rules": [],
+  "process": {
+    "authority": "Marion County Public Works, Building Inspection Division",
+    "summary": "In unincorporated Marion County the county reviews and inspects building permits. Design with your professional, apply (in person at Public Works or online through Oregon ePermitting), wait for plan review, build with inspections called in as work goes, then final inspection and a Certificate of Final Occupancy.",
+    "sources": [
+      {
+        "title": "Marion County Building Inspection: Building Permit Process (PDF)",
+        "url": "https://www.co.marion.or.us/PW/EmergencyManagement/Fire/Documents/Building%20Process.pdf",
+        "fetched": "2026-11-28",
+        "licence": "Page copyright Marion County, Oregon. Only the facts are listed here, in our own words; no text is copied."
+      },
+      {
+        "title": "Marion County Public Works: Building Inspection",
+        "url": "https://co.marion.or.us/pw/buildinginspection",
+        "fetched": "2026-11-28",
+        "licence": "Page copyright Marion County, Oregon. Only the facts are listed here, in our own words; no text is copied."
+      },
+      {
+        "title": "Marion County Building Inspection: Plan Review Time Lines (PDF, undated)",
+        "url": "https://co.marion.or.us/PW/BuildingInspection/Documents/planreviewtimelines.pdf",
+        "fetched": "2026-11-28",
+        "licence": "Page copyright Marion County, Oregon. Only the facts are listed here, in our own words; no text is copied."
+      },
+      {
+        "title": "Marion County Building Inspection: Applications, Forms, and Brochures",
+        "url": "https://co.marion.or.us/PW/BuildingInspection/Pages/ApplicationsandBrochures.aspx",
+        "fetched": "2026-11-28",
+        "licence": "Page copyright Marion County, Oregon. Only the facts are listed here, in our own words; no text is copied."
+      }
+    ],
+    "steps": [
+      {
+        "id": "design",
+        "title": "Design with your professional",
+        "who": "Owner and designer",
+        "handIn": "Plans that meet the state residential code and the lot's setbacks",
+        "documents": [],
+        "detail": "The county suggests talking with the contractor, architect or engineer first about code and setbacks; the Building Inspection office can say what the steps to develop a property are.",
+        "clause": "Building Permit Process",
+        "source": 0
+      },
+      {
+        "id": "apply",
+        "title": "Apply for the permit",
+        "who": "Contractor or owner",
+        "handIn": "The structural permit application and plans",
+        "documents": [],
+        "detail": "For an unincorporated property the county takes the application at Public Works, 5155 Silverton Road NE, Salem (8:00 to 5:00 weekdays; no new applications are started after 4:30). Inside a city the application goes to that city. The county's home page also links to Oregon ePermitting for applying.",
+        "clause": "Building Permit Process",
+        "source": 0
+      },
+      {
+        "id": "review",
+        "title": "Plan review",
+        "who": "County plans examiner",
+        "handIn": "Corrections if the review finds deficiencies",
+        "documents": [],
+        "detail": "The county's goal for a residential first review is 10 business days after the plans are received and accepted; a second review starts 5 to 7 days after corrections come in. Incomplete plans may be rejected, with notice within 3 business days. The document is undated and the county says staffing can change these goals.",
+        "clause": "Plan Review Time Lines",
+        "source": 2
+      },
+      {
+        "id": "inspect",
+        "title": "Inspections during construction",
+        "who": "Contractor",
+        "handIn": "Inspection requests as work reaches each stage",
+        "documents": [],
+        "detail": "Work starts once the plans are approved; inspections can be scheduled online or through Oregon ePermitting.",
+        "clause": "Building Permit Process",
+        "source": 0
+      },
+      {
+        "id": "final",
+        "title": "Final inspection and occupancy",
+        "who": "Contractor",
+        "handIn": "Final inspection request",
+        "documents": [],
+        "detail": "After the final inspection the county issues a Certificate of Final Occupancy. A permit that is not finaled can expire: see the notes on expiry.",
+        "clause": "Building Permit Process",
+        "source": 0
+      }
+    ]
+  },
+  "notes": {
+    "sources": [
+      {
+        "title": "Marion County Code chapter 15.05, Building Inspection Program (published by Code Publishing)",
+        "url": "https://codepublishing.com/OR/MarionCounty/html/MarionCounty15/MarionCounty1505.html",
+        "fetched": "2026-11-28",
+        "licence": "Public law. Only the facts are listed here, in our own words."
+      },
+      {
+        "title": "Oregon Building Codes Division: Notice of permanent rule, 2026 Oregon Residential Specialty Code adoption",
+        "url": "https://www.oregon.gov/bcd/laws-rules/Documents/20261001-2026orsc-adoption-pr.pdf",
+        "fetched": "2026-11-28",
+        "licence": "Public law. Only the facts are listed here, in our own words."
+      },
+      {
+        "title": "Marion County Public Works: Building Inspection",
+        "url": "https://co.marion.or.us/pw/buildinginspection",
+        "fetched": "2026-11-28",
+        "licence": "Page copyright Marion County, Oregon. Only the facts are listed here, in our own words; no text is copied."
+      },
+      {
+        "title": "Marion County Building Inspection: Building Permit Process (PDF)",
+        "url": "https://www.co.marion.or.us/PW/EmergencyManagement/Fire/Documents/Building%20Process.pdf",
+        "fetched": "2026-11-28",
+        "licence": "Page copyright Marion County, Oregon. Only the facts are listed here, in our own words; no text is copied."
+      },
+      {
+        "title": "Marion County Building Inspection: Plan Review Time Lines (PDF, undated)",
+        "url": "https://co.marion.or.us/PW/BuildingInspection/Documents/planreviewtimelines.pdf",
+        "fetched": "2026-11-28",
+        "licence": "Page copyright Marion County, Oregon. Only the facts are listed here, in our own words; no text is copied."
+      },
+      {
+        "title": "Marion County Building Inspection: Building Codes and Design Information for Marion County Oregon (PDF, rev. 9/21)",
+        "url": "https://co.marion.or.us/PW/BuildingInspection/Documents/Building%20Codes%20and%20Design%20Information%20for%20Marion%20County%20Oregon%202021.pdf",
+        "fetched": "2026-11-28",
+        "licence": "Page copyright Marion County, Oregon. Only the facts are listed here, in our own words; no text is copied."
+      },
+      {
+        "title": "PNNL / U.S. DOE: Guide to Determining Climate Zone by County, Building America and IECC 2021 Updates (2022)",
+        "url": "https://www.osti.gov/servlets/purl/1893981",
+        "fetched": "2026-11-28",
+        "licence": "U.S. Government report. Only the county's zone is listed here."
+      },
+      {
+        "title": "Marion County Building Inspection: Applications, Forms, and Brochures",
+        "url": "https://co.marion.or.us/PW/BuildingInspection/Pages/ApplicationsandBrochures.aspx",
+        "fetched": "2026-11-28",
+        "licence": "Page copyright Marion County, Oregon. Only the facts are listed here, in our own words; no text is copied."
+      }
+    ],
+    "items": [
+      {
+        "id": "or-county-codes",
+        "region": "US-OR",
+        "discipline": "general",
+        "title": "Which codes the county enforces",
+        "text": "In unincorporated Marion County the building code is the set of Oregon specialty codes as the state adopts and amends them: residential, structural, mechanical, plumbing, electrical, energy and others. Only a few structures (certain tall fences, signs and towers) are listed in the county code as getting the structural code.",
+        "clause": "Marion County Code 15.05.250",
+        "source": 0
+      },
+      {
+        "id": "or-orsc-2026",
+        "region": "US-OR",
+        "discipline": "general",
+        "title": "Residential code edition",
+        "text": "Oregon adopted the 2026 Oregon Residential Specialty Code, based on the 2024 IRC with Oregon amendments. Its administrative chapter is mandatory from October 1, 2026; the construction chapters are effective October 1, 2026 with a six-month phase-in and are mandatory from April 1, 2027. Ask the county which edition applies to a permit filed in between.",
+        "clause": "BCD notice of permanent rule",
+        "source": 1
+      },
+      {
+        "id": "or-design-sheet",
+        "region": "US-OR",
+        "discipline": "structural",
+        "title": "County design information sheet",
+        "text": "The county's own sheet lists the design wind speeds, the seismic design categories and the snow load lookup in the criteria. It is revision 9/2021 and names the 2021 codes, so treat the figures as the last the county published and confirm them for a new permit.",
+        "clause": "Design information sheet rev. 9/21",
+        "source": 5
+      },
+      {
+        "id": "or-alternate",
+        "region": "US-OR",
+        "discipline": "general",
+        "title": "Alternate materials and methods",
+        "text": "The county code lets the building official approve a material, design or method that the codes do not prescribe, if it is shown to be at least equal in strength, effectiveness, fire resistance, durability and safety; the official can require proof and tests by an approved agency. The county has a request form for this. A design outside the prescriptive tables is handled this way.",
+        "clause": "Marion County Code 15.05.050",
+        "source": 0
+      },
+      {
+        "id": "or-expiry",
+        "region": "US-OR",
+        "discipline": "general",
+        "title": "When applications and permits expire",
+        "text": "An application with no permit issued within 180 days expires; one 180-day extension is allowed. A permit expires if work does not start within 180 days or is stopped for 180 days (extensions of up to 180 days each can be asked for), if no approved inspection is on record within 24 months, and at 48 months from issue unless a longer period was approved when the permit was issued.",
+        "clause": "Marion County Code 15.05.190, 15.05.200",
+        "source": 0
+      },
+      {
+        "id": "or-sewage",
+        "region": "US-OR",
+        "discipline": "civil",
+        "title": "Sewage disposal comes first",
+        "text": "No building or site permit is issued until the plans for sewage disposal are approved by the authority that decides them. The county's Building Inspection Division runs the septic program under contract with the state environmental agency.",
+        "clause": "Marion County Code 15.05.180",
+        "source": 0
+      },
+      {
+        "id": "or-other-permits",
+        "region": "US-OR",
+        "discipline": "civil",
+        "title": "Driveway and fire access",
+        "text": "The county's forms page lists separate documents for fire district driveway requirements and for an access or driveway permit. Ask whether the lot needs them.",
+        "clause": "Applications, Forms and Brochures",
+        "source": 7
+      },
+      {
+        "id": "or-stormwater",
+        "region": "US-OR",
+        "discipline": "civil",
+        "title": "Erosion and sediment control",
+        "text": "Permits issued since September 3, 2025 carry language on controlling sediment runoff from the work site (a mercury limit for the Willamette basin). The county points to its erosion control resources.",
+        "clause": "Building Inspection page",
+        "source": 2
+      },
+      {
+        "id": "or-fees",
+        "region": "US-OR",
+        "discipline": "general",
+        "title": "Permit fees",
+        "text": "No fee amount is listed here: the file the county names as its 2026 fee schedule still states an effective date of September 1, 2015, so we could not tell which table is current. Ask Building Inspection for the current fee schedule.",
+        "clause": "Fee schedule",
+        "source": 7
+      },
+      {
+        "id": "or-climate",
+        "region": "US-OR",
+        "discipline": "energy",
+        "title": "Climate zone, Marion County",
+        "text": "Marion County is climate zone 4C (Marine) in the IECC 2021 county list.",
+        "clause": "PNNL county table, Oregon",
+        "source": 6
+      },
+      {
+        "id": "dome-engineered",
+        "region": "US-OR",
+        "discipline": "structural",
+        "title": "Concrete shell domes",
+        "text": "The prescriptive residential tables give no thickness, bar size or spacing for a thin concrete shell dome (our note, not a county statement). Expect the shell to need an engineer's design and sealed calculations, and to go through the alternate method route; ask Building Inspection what it needs to see.",
+        "clause": "Our note",
+        "source": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,2 @@
+Reads and writes its own project file (.json: the typed values). Writes a calculation page as Markdown and the results as CSV. In CadCraft it writes lines, circles and text on GROUND- layers, which export to DXF and DWG. In BimCraft it reads the open model's solid shapes and writes nothing into it. Files are read in your browser; nothing is sent anywhere.
+ Writes the 3-D layout as an OBJ file and as JSON, and a line route as CSV.

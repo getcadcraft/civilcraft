@@ -1,0 +1,18 @@
+In desktop-shell/bridge/bridge.js, next to `renderNodes` (computers only: `delete bridge.engines` where `delete bridge.renderNodes` is):
+
+  const engines = Object.freeze({
+    list: () => call('cc_engine_list'),                      // → [{id, name, kind 'render'|'link', found, version, path, why}]
+    find: (engine) => call('cc_engine_find', { engine }),    // → the same row for one engine; why: not_found | too_old | unknown_version
+    pick: (engine) => call('cc_engine_pick', { engine }),    // file dialog; → the row, or null when cancelled; rejects not_this_program
+    forget: (engine) => call('cc_engine_forget', { engine }),
+    // a job: the package (a stored zip, render/handoff.js zipPackage) + typed settings {key: string|number|bool}; → the job id
+    start: (engine, bytes, settings = {}) => call('cc_engine_start', wire(bytesOf(bytes)), { headers: { 'x-cc-engine': encodeURIComponent(JSON.stringify({ engine, settings })) } }),
+    status: (job) => call('cc_engine_status', { job }),      // → {state 'running'|'done'|'failed'|'cancelled', progress 0…1, error, log[]}
+    result: async (job) => new Uint8Array(await call('cc_engine_result', { job })),   // the picture; removes the job folder
+    cancel: (job) => call('cc_engine_cancel', { job }),
+  });
+  and `engines,` in the frozen bridge object; header comment: "engines (outside render programs, engines.rs, 0.8 RE.3)".
+
+  // Open in … (RE.6), inside the same `engines` object:
+    openList: () => call('cc_engine_open_list'),   // → [{id: 'blender'|'usdview'|'system', name, found, version, reads: ['usd','glb']}]
+    open: (program, bytes, { kind = 'usd', name = 'scene' } = {}) => call('cc_engine_open', wire(bytesOf(bytes)), { headers: { 'x-cc-open': encodeURIComponent(JSON.stringify({ program, kind, name })) } }),   // → the folder the files were written to

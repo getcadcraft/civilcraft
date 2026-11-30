@@ -12,6 +12,8 @@
   "ww.engine": "Digər mühərrik: {name} ({license}) {why}",
   "ww.engine.held": "hələ təklif olunmur: lisenziyası sahibin qərarını gözləyir və bu üçün skript təqdim edilmir.",
   "ww.engine.ok": "bu kompüterdə quraşdırıldıqda CadCraft Studio vasitəsilə işləyə bilər.",
+  "ww.settler": "Çöküdücü: lil təbəqəsi {h} m / {H} m (səviyyəsi {th} g/m3 və yuxarı olan təbəqələr), çıxan suda bərk hissəciklər {x} g/m3, alt axında {u} g/m3.",
+  "ww.settler.key": "Təbəqələr aşağıdan yuxarıya; bərk hissəciklər loqarifmik şkalada göstərilir; qidalandırma təbəqəsi rənglidir, lil təbəqəsi ştrixlanıb.",
   "calc.pick": "Hesablayıcı",
   "calc.input": "Giriş (JSON)",
   "calc.lede": "Hesablayıcını seçin, nümunə girişi redaktə edin və işlədin. Bu hesablama köməkçisidir, mühəndis təsdiqi deyil: yazılmış sabitlər yoxlama üçün qeyd olunur.",

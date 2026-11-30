@@ -23,6 +23,7 @@ const args = process.argv.slice(2);
 const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
 const APPS = (opt('--apps') || 'cadcraft').split(',');
 const SHOT = opt('--shot');
+const SHORT_H = 560;   // the short window's height (see step 2)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } };
@@ -51,7 +52,16 @@ const newCtx = async (w, h) => {
 const asking = (page) => page.evaluate(() => !!document.querySelector('dialog.shell-fit[open]'));
 const share = (page) => page.evaluate(() => window.ccFit.measure().share);
 const bars = (page) => page.evaluate(() => window.ccFit.measure().top);   // how far down the window the toolbars reach
-const open = async (ctx, slug) => { const p = await ctx.newPage(); p.on('pageerror', (e) => console.log('  pageerror: ' + e.message)); await p.goto(`${BASE}/lab/${slug}`, { waitUntil: 'load' }); await p.waitForFunction(() => !!window.ccFit, null, { timeout: 15000 }); return p; };
+// 2026-11-29 (FX.176 item 7): BimCraft starts with no model (no canvas, only the app bar), so it is never short; open a small model first.
+// The shell measures on load and on resize, so a resize after the model is in makes it look again, as a person's window change would.
+const MODEL = { bimcraft: { file: path.join(REPO, 'fixtures/bimcraft/small-house.ifc'), input: '[data-file]', done: /^Opened / } };
+const withModel = async (p, slug) => {
+  const m = MODEL[slug]; if (!m) return;
+  await p.setInputFiles(m.input, m.file);
+  await p.waitForFunction((src) => new RegExp(src).test(document.querySelector('[data-status]')?.textContent || ''), m.done.source, { timeout: 90000 });
+  await p.evaluate(() => window.dispatchEvent(new Event('resize')));
+};
+const open = async (ctx, slug) => { const p = await ctx.newPage(); p.on('pageerror', (e) => console.log('  pageerror: ' + e.message)); await p.goto(`${BASE}/lab/${slug}`, { waitUntil: 'load' }); await p.waitForFunction(() => !!window.ccFit, null, { timeout: 15000 }); await withModel(p, slug); return p; };
 const click = (page, a) => page.evaluate((x) => document.querySelector(`dialog.shell-fit [data-fit="${x}"]`).click(), a);
 
 try {
@@ -69,10 +79,19 @@ try {
     await ctx.close();
 
     // 2. a short window
-    ctx = await newCtx(1440, 640);
+    // 2026-11-29 (FX.176): was 1440 x 640. CadCraft's toolbar is one row now (19 % of the window at 640), so its drawing keeps 315 px = 49 %:
+    // over both the 40 % share and the 260 px floor, rightly no question. At 560 it is 42 % / 235 px, under the floor: short.
+    ctx = await newCtx(1440, SHORT_H);
     page = await open(ctx, slug);
     await page.waitForFunction(() => !!document.querySelector('dialog.shell-fit[open]'), null, { timeout: 12000 }).catch(() => {});
     const before = await share(page), barsBefore = await bars(page);
+    // 2026-11-29 (FX.176 item 7): an app with thin bars (BimCraft with a model open: 88 % of the height at 1440 x 560) is not short by the
+    // shell's own measure, so no question is the right answer there; an app the shell measures as tight must be asked.
+    const m0 = await page.evaluate(() => window.ccFit.measure());
+    if (!(await asking(page)) && !m0.tight && before >= 0.55) {
+      ok(true, `short window: this app's bars leave the drawing ${Math.round(before * 100)}% of the height (${m0.height} px), so no question (right for this app)`);
+      await ctx.close(); continue;
+    }
     ok(await asking(page), `short window (drawing ${Math.round(before * 100)}% of the height): the question is asked`);
     if (!(await asking(page))) {   // 2026-11-11: an app whose start page has no drawing yet (BimCraft before a model is open: no canvas, only the app bar) is never short, so there is no dialog to test; say so and go on instead of stopping the run on a missing dialog
       console.log('  note ' + slug + ': the short window is not short for this app as it starts (no drawing canvas yet); the dialog checks are skipped');
@@ -94,20 +113,22 @@ try {
     await sleep(1500);
     const after = await share(page), barsAfter = await bars(page);
     ok(!(await asking(page)), 'Yes closes the dialog');
-    ok(barsAfter < barsBefore - 0.03, `Yes tightens the toolbars: they took ${Math.round(barsBefore * 100)}% of the window, now ${Math.round(barsAfter * 100)}% (drawing ${Math.round(before * 100)}% → ${Math.round(after * 100)}%)`);
+    // 2026-11-29 (FX.176, FX.655): CadCraft already squeezes its own bars in a short window, so Yes may not shrink them further; what Yes must do
+    // is give the drawing more room and never make the bars taller (before FX.655 they grew 21 % -> 27 %).
+    ok(barsAfter <= barsBefore + 0.01 && after > before + 0.03, `Yes gives the drawing more room: ${Math.round(before * 100)}% → ${Math.round(after * 100)}% of the height; the toolbars took ${Math.round(barsBefore * 100)}%, now ${Math.round(barsAfter * 100)}%`);
     if (SHOT) await page.screenshot({ path: path.join(SHOT, `fit-${slug}-after.png`) });
     await ctx.close();
 
     // 3. No: nothing more in this tab
-    ctx = await newCtx(1440, 640);
+    ctx = await newCtx(1440, SHORT_H);
     page = await open(ctx, slug);
     await page.waitForFunction(() => !!document.querySelector('dialog.shell-fit[open]'), null, { timeout: 12000 }).catch(() => {});
     await click(page, 'no');
     ok(!(await asking(page)), 'No closes the dialog');
-    await page.setViewportSize({ width: 1430, height: 630 });
+    await page.setViewportSize({ width: 1430, height: SHORT_H - 10 });
     await sleep(2800);
     ok(!(await asking(page)), 'No: a resize does not ask again');
-    await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => !!window.ccFit); await sleep(3500);
+    await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => !!window.ccFit); await withModel(page, slug); await sleep(3500);
     ok(!(await asking(page)), 'No: a reload in the same tab does not ask again');
 
     // 4. Don't ask again: a new page too; reset brings it back

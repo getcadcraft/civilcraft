@@ -12,6 +12,8 @@
   "ww.engine": "Altre motor: {name} ({license}) {why}",
   "ww.engine.held": "encara no s'ofereix: la seva llicència depèn del titular i no s'envia cap script per a aquest motor.",
   "ww.engine.ok": "es pot executar a través de CadCraft Studio quan estigui instal·lat en aquest ordinador.",
+  "ww.settler": "Decantador: capa de fangs de {h} m de {H} m (capes iguals o superiors a {th} g/m3), sòlids a l'efluent {x} g/m3, underflow {u} g/m3.",
+  "ww.settler.key": "Capes de baix a dalt, sòlids en escala logarítmica; la capa d'alimentació és en color, la capa de fangs ombrejada.",
   "calc.pick": "Calculadora",
   "calc.input": "Entrada (JSON)",
   "calc.lede": "Tria una calculadora, edita l'entrada d'exemple i executa-la. Una ajuda de càlcul, no una aprovació d'enginyeria: les constants escrites es marquen per revisar.",

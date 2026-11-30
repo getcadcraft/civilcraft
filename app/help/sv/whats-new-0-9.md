@@ -1,11 +1,11 @@
 ---
 title: Nytt i 0.9 (tidigare)
-summary: Korridor- och terrängmallar, fångst och valknappar vid ritning, GIS-analys med en attributtabell, skugga, solenergi, komfort och vindstudier för en plats, en 3D-renderingsvy, samt tilläggen Punktmoln och WaterCraft.
-keywords: nytt i 0.9, tidigare version, nytt, 0.9, versionsinformation, korridormallar, terrängmallar, mallredigerare, typisk tvärsektion, flera korridorer, fångst, välj, flytta, kopiera, rotera, tangent, rendera, 3d-rendering, gis-analys, buffert, överlagring, rumslig koppling, attributtabell, formatera efter attribut, skuggstudie, solenergi, utci, utomhuskomfort, vindstudie, openfoam, punktmoln, las, laz, watercraft, brandflöde, brandpost, vattnets ålder, klor, förbrukning, verktygstips, layout, nytt i, versionsinformation, ändringslogg, ändringar, 0.8, 0.8.1, version, nya funktioner, regn, dagvatten, översvämning, överströmning, jordarbeten, balans, schakt och fyllning, transport, bästa sträckning, minst kostnad, linjeföring, fördröjningsdamm, utlopp, avsänkning, fribord, framdrift, inmätning, drönare, upplag, adress till tomt, fastighet, jord, översvämning, slänt-stabilitet, bishop, sättning, korsning, målning, skyltar, siktsträcka, utjämning, minsta kvadrat, polygontåg, dagbrott, blockmodell, radiolänk, fresnel, växel, korsningsspår, språk, problem, live, dwg
-from: 4664522c
+summary: Korridor- och terrängmallar, fångst och valknappar vid ritning, GIS-analys med en attributtabell, skugga, solenergi, komfort och vindstudier för en plats, en 3D-renderingsvy, samt tilläggen Punktmoln och WaterWorks.
+keywords: nytt i 0.9, tidigare version, nytt, 0.9, versionsinformation, korridormallar, terrängmallar, mallredigerare, typisk tvärsektion, flera korridorer, fångst, välj, flytta, kopiera, rotera, tangent, rendera, 3d-rendering, gis-analys, buffert, överlagring, rumslig koppling, attributtabell, formatera efter attribut, skuggstudie, solenergi, utci, utomhuskomfort, vindstudie, openfoam, punktmoln, las, laz, waterworks, brandflöde, brandpost, vattnets ålder, klor, förbrukning, verktygstips, layout, nytt i, versionsinformation, ändringslogg, ändringar, 0.8, 0.8.1, version, nya funktioner, regn, dagvatten, översvämning, överströmning, jordarbeten, balans, schakt och fyllning, transport, bästa sträckning, minst kostnad, linjeföring, fördröjningsdamm, utlopp, avsänkning, fribord, framdrift, inmätning, drönare, upplag, adress till tomt, fastighet, jord, översvämning, slänt-stabilitet, bishop, sättning, korsning, målning, skyltar, siktsträcka, utjämning, minsta kvadrat, polygontåg, dagbrott, blockmodell, radiolänk, fresnel, växel, korsningsspår, språk, problem, live, dwg
+from: 76946178
 ---
 
-Det här är vad som ändrats i CivilCraft 0.9, jämfört med 0.8.1. CivilCraft 0.9 ingår i CadCraft Studio 0.9 och dess åtta appar. De stora delarna är korridor- och terrängmallar, fångst vid ritning, GIS-analys, studier av en plats sol, solenergi, komfort och vind, samt två tillägg: Punktmoln och WaterCraft.
+Det här är vad som ändrats i CivilCraft 0.9, jämfört med 0.8.1. CivilCraft 0.9 ingår i CadCraft Studio 0.9 och dess åtta appar. De stora delarna är korridor- och terrängmallar, fångst vid ritning, GIS-analys, studier av en plats sol, solenergi, komfort och vind, samt två tillägg: Punktmoln och WaterWorks.
 
 ## Nytt
 
@@ -37,9 +37,9 @@ Det här är vad som ändrats i CivilCraft 0.9, jämfört med 0.8.1. CivilCraft 
 
 - Slå på {{ui:Punktmoln}} i {{ui:Inställningar}} › {{ui:Tillägg}}; en flik Punktmoln visas i högerpanelen. Öppna en LAS- eller LAZ-fil, rensa den, sortera den i mark, vegetation och byggnader, bygg marken, höjdkurvor och volymer, och exportera LAS eller LAZ. Se [Punktmoln från drönare eller skanner](topic:point-clouds).
 
-### WaterCraft (tillägg)
+### WaterWorks (tillägg)
 
-- Slå på {{ui:WaterCraft (vattendistribution)}} i {{ui:Inställningar}} › {{ui:Tillägg}}; en flik WaterCraft visas. Den har förbrukning från kunder, brandflöde vid varje brandpost, vilket ledningsavbrott som spelar roll, samt vattnets ålder och klor, var och en sparad som CSV. Se [WaterCraft: förbrukning, brandflöde, avbrott och vattenålder](topic:watercraft).
+- Slå på {{ui:WaterWorks}} i {{ui:Inställningar}} › {{ui:Tillägg}}; en flik WaterWorks visas. Den har förbrukning från kunder, brandflöde vid varje brandpost, vilket ledningsavbrott som spelar roll, samt vattnets ålder och klor, var och en sparad som CSV. Se [WaterWorks: förbrukning, brandflöde, avbrott och vattenålder](topic:waterworks).
 
 ### Att arbeta tillsammans
 
@@ -66,7 +66,7 @@ Det här är vad som ändrats i CivilCraft 0.9, jämfört med 0.8.1. CivilCraft 
 - Punktmoln testades på påhittade filer, inte på en verklig drönarmätning. Endast LAS och LAZ läses.
 - GIS-analysen testades på påhittade lager.
 - Sol, solenergi och komfort är planeringsuppskattningar; vind är ovaliderad screening. Ingen av dem är ett projekteringsvärde.
-- WaterCraft är ett beräkningsstöd som kontrollerats på påhittade nät. En vatteningenjör avgör vad siffrorna är värda.
+- WaterWorks är ett beräkningsstöd som kontrollerats på påhittade nät. En vatteningenjör avgör vad siffrorna är värda.
 - Språk utöver engelska är maskinöversättningar.
 - Windows-installerare är inte kodsignerade, och macOS-skivbilden är inte notariserad.
 

@@ -1,0 +1,26 @@
+{
+  "id": "waterworks",
+  "name": "WaterWorks",
+  "version": "0.12.0",
+  "apps": [
+    "civilcraft",
+    "bimcraft",
+    "cadcraft",
+    "supercadcraft"
+  ],
+  "api": "1.4",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "panel",
+    "files",
+    "objects",
+    "storage",
+    "network"
+  ],
+  "description": "Design and check a drinking-water network on top of CivilCraft's water mains: demands from parcels, fire flow at every hydrant, which main outage hurts most, water age and chlorine over 24 hours. Also gravity sewer and storm design, water hammer and surge, and live readings against the model. A design aid: an engineer checks every result.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "default": "off",
+  "help": "./help/help.js"
+}

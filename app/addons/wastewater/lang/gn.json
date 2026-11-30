@@ -10,6 +10,8 @@
   "ww.engine": "Otro motor: {name} ({license}) {why}",
   "ww.engine.held": "todavía no está disponible: su licencia depende del propietario y no se distribuye ningún script para él.",
   "ww.engine.ok": "puede ejecutarse mediante CadCraft Studio cuando esté instalado en esta computadora.",
+  "ww.settler": "Sedimentador: manto de lodo {h} m de {H} m (capas con sólidos iguales o superiores a {th} g/m3), sólidos del efluente {x} g/m3, descarga inferior {u} g/m3.",
+  "ww.settler.key": "Capas de abajo hacia arriba, sólidos en escala logarítmica; la capa de alimentación está en color, el manto sombreado.",
   "calc.pick": "Calculadora",
   "calc.input": "Entrada (JSON)",
   "calc.lede": "Elegí una calculadora, editá la entrada de ejemplo y ejecutala. Es una ayuda de cálculo, no una aprobación de ingeniería: las constantes escritas quedan marcadas para revisión.",

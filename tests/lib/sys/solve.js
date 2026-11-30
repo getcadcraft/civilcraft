@@ -11,6 +11,7 @@
  * Every failure (a floating node, a voltage-source loop, no convergence at time t) is a plain problem in the shared Problems shape (rule 29).
  */
 import { DOMAINS } from './model.js';
+import { msg as say } from './messages.js';
 
 function problem(code, severity, text, about = [], extra = {}) {
   return { id: 'sys:' + code + ':' + about.map((a) => a.id).join(','), code, severity, text, about, source: { kind: 'engine', name: 'cc-sys' }, ...extra };
@@ -75,8 +76,8 @@ export function floatingNodes(system) {
 
 function diagnose(system, where) {
   const fl = floatingNodes(system), out = [];
-  if (fl.length) out.push(problem('floating', 'error', `Nothing ties ${fl.length > 3 ? fl.slice(0, 3).join(', ') + ' and ' + (fl.length - 3) + ' more nodes' : 'node ' + fl.join(', ')} to ground, so its value is undetermined. Connect it to \`gnd\` through an element.`, fl.slice(0, 20).map((n) => ({ kind: 'node', id: n }))));
-  else out.push(problem('singular', 'error', `The equations are singular${where}: a loop of voltage-like sources, a cut set of flow-like sources, or an inductive loop with no resistance can make them so.`, [{ kind: 'model', id: 'all' }]));
+  if (fl.length) out.push(problem('floating', 'error', (fl.length > 3 ? say('blockdiagram.m.solve.nothing_ties_nodes', { list: fl.slice(0, 3).join(', '), n: fl.length - 3 }) : say('blockdiagram.m.solve.nothing_ties_node', { list: fl.join(', ') })), fl.slice(0, 20).map((n) => ({ kind: 'node', id: n }))));
+  else out.push(problem('singular', 'error', say(where === undefined ? 'blockdiagram.m.solve.singular' : where === null ? 'blockdiagram.m.solve.singular_operating_point' : 'blockdiagram.m.solve.singular_at_time', { t: where }), [{ kind: 'model', id: 'all' }]));
   return out;
 }
 
@@ -85,13 +86,13 @@ export function operatingPoint(model, { init = 'dc', t0 = 0 } = {}) {
   const sys = c.system, n = sys.size;
   const F = (x) => { const r = new Array(n).fill(0), S = new Array(n).fill(0); sys.eval(x, t0, init === 'ic' ? 'ic' : 'dc', r, S); return r; };
   const s = newton(F, new Array(n).fill(0));
-  if (!s.ok) return { ok: false, problems: s.singular ? diagnose(sys, ' at the operating point') : [problem('noconverge', 'error', 'The operating point did not converge.', [{ kind: 'model', id: 'all' }])], system: sys };
+  if (!s.ok) return { ok: false, problems: s.singular ? diagnose(sys, null) : [problem('noconverge', 'error', say('blockdiagram.m.solve.the_operating_point_did_not'), [{ kind: 'model', id: 'all' }])], system: sys };
   return { ok: true, x: s.x, system: sys, problems: [], v: (name) => sys.across(name, s.x), i: (id) => sys.through(id, s.x, t0) };
 }
 
 export function simulate(model, o = {}) {
   const { tEnd, method = 'trap', init = 'dc', adaptive = false, rtol = 1e-6, atol = 1e-9, maxPoints = 200000 } = o;
-  if (!(tEnd > 0)) return { ok: false, problems: [problem('tEnd', 'error', 'tEnd must be positive.', [])] };
+  if (!(tEnd > 0)) return { ok: false, problems: [problem('tEnd', 'error', say('blockdiagram.m.solve.tend_must_be_positive'), [])] };
   const dt0 = o.dt || tEnd / 1000, t0 = o.t0 || 0, bps = (o.breakpoints || []).filter((b) => b > t0 && b < tEnd).sort((a, b) => a - b);
   const op = operatingPoint(model, { init, t0 }); if (!op.ok) return { ok: false, problems: op.problems };
   const sys = op.system, n = sys.size, dynRows = sys.dyn.map((d, i) => (d ? i : -1)).filter((i) => i >= 0);
@@ -116,12 +117,12 @@ export function simulate(model, o = {}) {
     let hh = Math.min(h, tEnd - st.t); const nb = bps.find((b) => b > st.t + 1e-15); let hitBp = false; if (nb != null && st.t + hh > nb - 1e-15) { hh = nb - st.t; hitBp = true; }
     if (restart) {
       const hs = Math.min(hh, dt0 / 16); const n1 = advance(st, hs, true);
-      if (!n1 || n1.singular) { problems.push(n1 && n1.singular ? diagnose(sys, ` at t = ${st.t.toPrecision(4)} s`)[0] : problem('noconverge', 'error', `Newton did not converge at t = ${(st.t + hs).toPrecision(5)} s.`, [{ kind: 'model', id: 'all' }])); break; }
+      if (!n1 || n1.singular) { problems.push(n1 && n1.singular ? diagnose(sys, st.t.toPrecision(4))[0] : problem('noconverge', 'error', say('blockdiagram.m.solve.newton_failed', { t: (st.t + hs).toPrecision(5) }), [{ kind: 'model', id: 'all' }])); break; }
       st = n1; steps++; T.push(st.t); X.push(st.x); restart = false; continue;
     }
     if (!adaptive) {
       const n1 = advance(st, hh);
-      if (!n1 || n1.singular) { problems.push(n1 && n1.singular ? diagnose(sys, ` at t = ${st.t.toPrecision(4)} s`)[0] : problem('noconverge', 'error', `Newton did not converge at t = ${(st.t + hh).toPrecision(5)} s. Try a smaller step or check for a nonlinear element with no operating point.`, [{ kind: 'model', id: 'all' }])); break; }
+      if (!n1 || n1.singular) { problems.push(n1 && n1.singular ? diagnose(sys, st.t.toPrecision(4))[0] : problem('noconverge', 'error', say('blockdiagram.m.solve.newton_failed_step', { t: (st.t + hh).toPrecision(5) }), [{ kind: 'model', id: 'all' }])); break; }
       st = n1; steps++; T.push(st.t); X.push(st.x); if (hitBp && st.t >= nb - 1e-15) restart = true; continue;
     }
     // step doubling
@@ -139,7 +140,7 @@ export function simulate(model, o = {}) {
   const nodeIdx = (name) => sys.nodeNames.indexOf(String(name));
   const res = {
     ok: !problems.some((p) => p.severity === 'error'), t: T, x: X, system: sys, problems, steps, rejected,
-    v(name) { if (name === 'gnd') return T.map(() => 0); const i = nodeIdx(name); if (i < 0) throw new Error('no node ' + name); return X.map((x) => x[i]); },
+    v(name) { if (name === 'gnd') return T.map(() => 0); const i = nodeIdx(name); if (i < 0) throw new Error(say('blockdiagram.m.solve.no_node', { name })); return X.map((x) => x[i]); },
     i(id) { return X.map((x, k) => sys.through(id, x, T[k])); },
     at(name, t) { const y = this.v(name); return interp(T, y, t); },
     atThrough(id, t) { return interp(T, this.i(id), t); },

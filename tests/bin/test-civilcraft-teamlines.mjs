@@ -64,6 +64,13 @@ section('without a site: no sign-in, no cloud file, a refusal from the server');
 }
 
 // ------------------------------------------------------------------ real HTTP
+// The rest needs the getcadcraft.com site beside the app (its database, sudo -u www-data). A contributor's clone of the app repo has
+// neither, so it stops here with the client checks above counted (civilcraft#8/#9: this file failed there before any HTTP).
+if (!fs.existsSync(path.join(REPO, 'public_html/core/bootstrap.php'))) {
+  console.log('  skip the real-HTTP part: the getcadcraft.com site is not beside this checkout (site-only check)');
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+}
 const helper = path.join(REPO, 'tools/civilcraft-test/teamlines-helper.php');
 const wwwdata = (args) => execFileSync('sudo', ['-u', 'www-data', ...args], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 24 });
 let server = null, fx = null;

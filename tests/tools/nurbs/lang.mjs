@@ -98,6 +98,7 @@ export const NURBS_KEYS = {
   'nurbs.err.scan_empty': ['That mesh has no usable triangles.', 'Empty or degenerate scan.', 'Esa malla no tiene triángulos utilizables.'],
   'nurbs.err.scan_big': ['That scan has more than {max} triangles: reduce it first.', 'Scan too big for the in-browser fit.', 'Ese escaneo tiene más de {max} triángulos: redúzcalo primero.'],
   'nurbs.err.no_solid': ['That solid is not in the drawing any more.', 'A solid id that does not exist.', 'Ese sólido ya no está en el dibujo.'],
+  'nurbs.err.transform': ['This solid cannot be moved or mirrored that way.', 'solid.transform (0.12): the matrix is not a rigid motion or a reflection, or a mirror was asked of a solid with free-form faces or fitted edges.', 'Este sólido no se puede mover ni reflejar de esa manera.'],
   'nurbs.err.solid_none': ['Pick the surfaces that close the solid (or show some first).', 'Solid from surfaces with nothing to use.', 'Seleccione las superficies que cierran el sólido (o muestre algunas primero).'],
   'nurbs.err.solid_taken': ['Surface {id} is already a face of {solid}.', 'A surface can belong to one solid only.', 'La superficie {id} ya es una cara de {solid}.'],
   'nurbs.err.solid_size': ['Sizes must be numbers above zero.', 'Primitive with a zero, negative or missing size.', 'Las medidas deben ser números mayores que cero.'],
@@ -134,6 +135,10 @@ export const NURBS_KEYS = {
   'nurbs.cmd.reduce': ['Lower degree', 'Command.', 'Bajar grado'],
   'nurbs.cmd.rebuild': ['Rebuild curve', 'Command.', 'Reconstruir curva'],
   'nurbs.cmd.match_curve': ['Match curve', 'Command: make a curve end meet another with G0/G1/G2.', 'Igualar curva'],
+  'nurbs.cmd.curve_tween': ['Tween curves', 'Command.', 'Curvas intermedias'],   // DC.131
+  'nurbs.err.tween_compat': ['The two curves could not be matched up.', 'Tween: the curves could not be made compatible.', 'No se pudieron emparejar las dos curvas.'],
+  'nurbs.err.tween_count': ['The number of curves in between must be a whole number from 1 to {max}.', 'Tween count out of range.', 'El número de curvas intermedias debe ser un entero de 1 a {max}.'],
+  'nurbs.err.tween_match': ['Match the points by parameter or by length.', 'Tween: unknown match mode.', 'Empareja los puntos por parámetro o por longitud.'],
   'nurbs.cmd.blend_curve': ['Blend curve', 'Command.', 'Curva de fusión'],
   'nurbs.cmd.join': ['Join curves', 'Command.', 'Unir curvas'],
   'nurbs.cmd.split': ['Split curve', 'Command.', 'Dividir curva'],

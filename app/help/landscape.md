@@ -10,7 +10,7 @@ The Landscape workspace puts landscape design tools on the CivilCraft site you a
 
 ## Open it
 
-Choose {{ui:Surface}} › {{ui:More}} › {{ui:Landscape workspace}}. The toolbar then shows a **Workspace** choice and a **Landscape** group, and the Surface, Design and GIS groups step aside to make room. Choose **Civil** under Workspace to go back. CivilCraft remembers the workspace you used last on this computer.
+Choose {{ui:Surface}} › {{ui:More}} › {{ui:Landscape workspace}}. The toolbar then shows a **Workspace** choice and a **Landscape** group, and the Surface, Design and GIS groups step aside to make room. Choose **Civil** under Workspace to go back. The Workspace choice stands after File, Edit and View; in a layout with tool rows, a toolbox or tool sets it is a group of buttons that is always there. CivilCraft remembers the workspace you used last on this computer.
 
 The left panel gains three sections at the top:
 

@@ -37,7 +37,7 @@ export function synthScript({ files = [], top, liberty = '', period = 0, flatten
     const du = (dontUse || []).map(PAT).filter(Boolean).map((p) => ' -dont_use ' + p).join('');
     lines.push('dfflibmap' + L + du, 'abc' + L + du + (period > 0 ? ' -D ' + Math.round(period * 1000) : ''), 'opt_clean');
     if (tie && tie.cell) lines.push('setundef -zero', `hilomap -singleton -hicell ${CELL(tie.cell)} ${CELL(tie.hi || 'HI')} -locell ${CELL(tie.cell)} ${CELL(tie.lo || 'LO')}`);
-    if (buffer && buffer.cell) lines.push('splitnets', 'opt_clean -purge', `insbuf -buf ${CELL(buffer.cell)} ${CELL(buffer.in || 'A')} ${CELL(buffer.out || 'X')}`);
+    if (buffer && buffer.cell) lines.push('splitnets', 'opt_clean -purge', `insbuf -buf ${CELL(buffer.cell)} ${CELL(buffer.in || 'A')} ${CELL(buffer.out || 'X')}`);   // i18n-ignore: Yosys script text
   } else if (period > 0) {
     lines.push('abc -D ' + Math.round(period * 1000));
   }

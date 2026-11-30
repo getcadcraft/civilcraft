@@ -11,6 +11,9 @@
  *   features (0.5 WL.20, featureline.js featureProfile): [{ id, name, crossings [{sta, z}], runs [[{sta, z}]] }] — each
  *   crossing a diamond labelled "<name> <elevation>" (upright text, up from the mark), each run a dashed line named at its
  *   middle; `featSel` = the selected feature line's id (drawn in the action colour); pv.hitFeature(sx, sy) → id | null
+ *   points (0.12 CV.9, point-profile.js): [{ n, sta, off, z | null, d, source, label }] — a point at its station and its own elevation: a dot for a survey
+ *   point, a diamond for a design point, with `label` (number, station, offset L/R, elevation) beside it (a row of labels is thinned where they would overlap);
+ *   pv.hitPoint(sx, sy) → number | null
  * Labels: grades on each tangent, PVI station/elevation, each vertical curve's L and K with BVC/EVC
  * ticks, and its high or low point.
  */
@@ -72,6 +75,7 @@ export class ProfileView {
     for (const p of d.eg || []) if (p.z !== null) { lo = Math.min(lo, p.z); hi = Math.max(hi, p.z); }
     for (const v of d.pvis || []) { lo = Math.min(lo, v.z); hi = Math.max(hi, v.z); }
     for (const f of d.features || []) for (const q of [...f.crossings, ...f.runs.flat()]) { lo = Math.min(lo, q.z); hi = Math.max(hi, q.z); }
+    for (const q of d.points || []) if (q.z !== null) { lo = Math.min(lo, q.z); hi = Math.max(hi, q.z); }   // CV.9: a projected point stays in view
     for (const u of d.utilities || []) if (u.bottom !== null && u.top !== null) { lo = Math.min(lo, u.bottom); hi = Math.max(hi, u.top); }   // 0.11 SU.1810: a deep pipe stays in view
     if (!Number.isFinite(lo)) { lo = 0; hi = 10; }
     const span = Math.max(hi - lo, 2), m = span * 0.15;
@@ -171,6 +175,7 @@ export class ProfileView {
     ctx.restore();
     this.drawFeatures(C);
     this.drawUtilities(C);
+    this.drawPoints(C);
 
     // labels
     ctx.font = '600 11.5px ' + LABEL_FONT;
@@ -288,6 +293,39 @@ ProfileView.prototype.drawFeatures = function drawFeatures(C) {
 
 /** Utility runs crossing the alignment (0.11 SU.1810): a bar from the pipe's bottom to its top at the crossing station, in the service colour, with its name and size. */
 const UTIL_COLOR = { water: '#1d6fd8', sewer: '#8a5a2b', storm: '#1a9a8a', gas: '#c79200', power: '#d3302a', telecom: '#8a3fd0' };
+/** CV.9: survey (dot) and design (diamond) points at their station and elevation, labelled; labels that would overlap one another are left out (the table lists them all). */
+ProfileView.prototype.drawPoints = function drawPoints(C) {
+  const d = this.data, pts = (d?.points || []).filter((q) => q.z !== null);
+  if (!pts.length) return;
+  const ctx = this.ctx, P = this.plot;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(P.x0, P.y1, P.x1 - P.x0, P.y0 - P.y1); ctx.clip();
+  ctx.font = '600 11px ' + LABEL_FONT; ctx.textBaseline = 'bottom'; ctx.textAlign = 'left'; ctx.lineWidth = 1.6;
+  const ends = [-1e9, -1e9, -1e9];   // three label rows, each the right edge of its last label
+  for (const q of pts.slice().sort((a, b) => a.sta - b.sta)) {
+    const s = this.toScreen(q.sta, q.z);
+    if (s.x < P.x0 - 4 || s.x > P.x1 + 4) continue;
+    const design = q.source === 'design', col = design ? C.fg : C.action;
+    ctx.strokeStyle = col; ctx.fillStyle = design ? C.bg : col;
+    ctx.beginPath();
+    if (design) { ctx.moveTo(s.x, s.y - 5.5); ctx.lineTo(s.x + 5.5, s.y); ctx.lineTo(s.x, s.y + 5.5); ctx.lineTo(s.x - 5.5, s.y); ctx.closePath(); } else ctx.arc(s.x, s.y, 3.6, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    const w = ctx.measureText(q.label).width;
+    const row = ends.findIndex((e) => e < s.x - 2);
+    if (row >= 0) {
+      ends[row] = s.x + w + 8;
+      const y = Math.max(P.y1 + 12, s.y - 7 - row * 13);
+      ctx.fillStyle = C.bg; ctx.globalAlpha = 0.75; ctx.fillRect(s.x + 5, y - 12, w + 4, 13); ctx.globalAlpha = 1;
+      ctx.fillStyle = col; ctx.fillText(q.label, s.x + 7, y);
+    }
+  }
+  ctx.restore();
+};
+ProfileView.prototype.hitPoint = function hitPoint(sx, sy, px = 8) {
+  let best = null, bd = px;
+  for (const q of this.data?.points || []) { if (q.z === null) continue; const s = this.toScreen(q.sta, q.z), dd = Math.hypot(s.x - sx, s.y - sy); if (dd < bd) { bd = dd; best = q.n; } }
+  return best;
+};
 ProfileView.prototype.drawUtilities = function drawUtilities(C) {
   const ctx = this.ctx, d = this.data, P = this.plot;
   ctx.font = '600 11px ' + LABEL_FONT;

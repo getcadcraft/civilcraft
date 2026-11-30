@@ -17,6 +17,33 @@
  */
 import { solveLinear, illinois } from '../numeric.js';
 import { problem as baseProblem } from '../report.js';
+import { makeMsg } from '../words.js';
+/* i18n-ignore-start: the English source of the keys below */
+export const MESSAGES = {
+  'ccproc.adm1.the_feed_flow_q_must': 'The feed flow q must be above 0 m3/d.',
+  'ccproc.adm1.the_liquid_and_gas_volumes': 'The liquid and gas volumes must be above 0 m3.',
+  'ccproc.adm1.operating_temperature_c_is_outside': 'Operating temperature {t} C is outside 0-60 C, the range of the temperature laws (Rosen and Jeppsson p. 5).',
+  'ccproc.adm1.at_c_the_biochemical_rates': 'At {t} C the biochemical rates are still the 35 C values: ADM1 in BSM2 corrects only the physico-chemical constants for temperature (p. 5).',
+  'ccproc.adm1.feed_must_be_a_number': 'Feed {k} must be a number at or above 0 (it is {v}).',
+  'ccproc.adm1.feed_component_is_not_an': 'Feed component {k} is not an ADM1 state and is ignored.',
+  'ccproc.adm1.hydraulic_retention_d_is_short': 'Hydraulic retention {hrt} d is short for a digester without solids retention: check that the methanogens do not wash out (results below).',
+  'ccproc.adm1.flow_at_atmospheric_pressure_and': 'Flow at atmospheric pressure and the operating temperature (BSM2, p. 11 and p. 20), composition by partial pressure, water vapour included.',
+  'ccproc.adm1.biochemical_rates_are_the_35': 'Biochemical rates are the 35 C values whatever the temperature; physico-chemical constants follow it.',
+  'ccproc.adm1.the_digester_had_not_settled': 'The digester had not settled after {it} steps (largest relative rate {r0}); the numbers are the last state.',
+  'ccproc.adm1.balance_does_not_close': '{name} balance does not close ({v} %).',
+  'ccproc.adm1.ph_halves_acetate_uptake_or': 'pH {ph} halves acetate uptake or worse (pH inhibition {iph_ac}): the digester is souring.',
+  'ccproc.adm1.free_ammonia_kmol_n_m3': 'Free ammonia {snh3} kmol N/m3 slows acetate uptake to {v} % of its uninhibited rate (KI,nh3 {ki_nh3} M; the BSM2 test case itself runs at 31 %).',
+  'ccproc.adm1.methanogens_have_washed_out_the': 'Methanogens have washed out: the retention time is too short or the digester is inhibited; little or no methane.',
+  'ccproc.adm1.the_waste_sludge_flow_qw': 'The waste sludge flow Qw must be above 0 m3/d.',
+  'ccproc.adm1.thickening_must_be_1_none': 'Thickening must be 1 (none) or more.',
+  'ccproc.adm1.the_adm1_composites_carry_g': 'The ADM1 composites carry {v} g N/m3 but the sludge has only {v2} g N/m3 of reduced N: the difference is not in the feed.',
+  'ccproc.adm1.g_n_m3_of_asm1': '{v} g N/m3 of ASM1 organic N that the composites do not carry was added to SIN, so nitrogen is conserved.',
+  'ccproc.adm1.nitrate_g_n_m3_has': 'Nitrate ({v} g N/m3) has no ADM1 state and is left out.',
+  'ccproc.adm1.cations_and_anions_were_not': 'Cations and anions were not given: the BSM2 test values 0.04 and 0.02 kmol/m3 (Rosen and Jeppsson p. 20) are used; they set the pH.',
+  'ccproc.adm1.sludge_to_digester_this_program': 'Sludge to digester: this program\'s simple interface (see adm1.js fromSludge), not the BSM2 ASM1-ADM1 interface.',
+};
+/* i18n-ignore-end */
+const msg = makeMsg(MESSAGES);
 
 const SRC = { kind: 'engine', name: 'process.env' };
 const problem = (code, severity, text, about = [{ kind: 'digester', id: 'AD' }]) => { const p = baseProblem('adm1.' + code, severity, text, about); p.source = SRC; return p; };
@@ -26,8 +53,8 @@ export const STATES = ['Ssu', 'Saa', 'Sfa', 'Sva', 'Sbu', 'Spro', 'Sac', 'Sh2', 
 export const IONS = ['Scat', 'San'];
 export const GAS = ['Sgas_h2', 'Sgas_ch4', 'Sgas_co2'];
 export const PROCESSES = ['disintegration', 'hydrolysis of carbohydrates', 'hydrolysis of proteins', 'hydrolysis of lipids', 'uptake of sugars', 'uptake of amino acids',
-  'uptake of LCFA', 'uptake of valerate', 'uptake of butyrate', 'uptake of propionate', 'uptake of acetate', 'uptake of hydrogen', 'decay of Xsu', 'decay of Xaa', 'decay of Xfa',
-  'decay of Xc4', 'decay of Xpro', 'decay of Xac', 'decay of Xh2'];
+  'uptake of LCFA', 'uptake of valerate', 'uptake of butyrate', 'uptake of propionate', 'uptake of acetate', 'uptake of hydrogen', 'decay of Xsu', 'decay of Xaa', 'decay of Xfa', // i18n-ignore: ADM1 process names (Rosen and Jeppsson table nomenclature)
+  'decay of Xc4', 'decay of Xpro', 'decay of Xac', 'decay of Xh2']; // i18n-ignore: ADM1 process names (Rosen and Jeppsson table nomenclature)
 
 /** Rosen and Jeppsson (2006) § 6: stoichiometric p. 16, biochemical p. 17, physico-chemical and physical p. 18. Temperatures in K. */
 export const PAR = Object.freeze({
@@ -42,11 +69,11 @@ export const PAR = Object.freeze({
   Patm: 1.013, pgas_h2o_base: 0.0313, kp: 5e4, kLa: 200, KH_co2_base: 0.035, KH_ch4_base: 0.0014, KH_h2_base: 7.8e-4, Vliq: 3400, Vgas: 300,
 });
 export const SOURCES = {
-  model: 'Batstone et al. (2002), Anaerobic Digestion Model No. 1, IWA STR 13, as implemented for BSM2 by Rosen and Jeppsson (2006), LTH-IEA-7224 (Lund University), read in full.',
-  values: 'Rosen and Jeppsson (2006) § 6, tables on p. 16-18; the steady-state table p. 20 is reproduced by the tests.',
+  model: 'Batstone et al. (2002), Anaerobic Digestion Model No. 1, IWA STR 13, as implemented for BSM2 by Rosen and Jeppsson (2006), LTH-IEA-7224 (Lund University), read in full.', // i18n-ignore: literature citation
+  values: 'Rosen and Jeppsson (2006) § 6, tables on p. 16-18; the steady-state table p. 20 is reproduced by the tests.', // i18n-ignore: literature citation
   inhibition: 'BSM2 hydrogen-ion Hill functions, I = K^n/(SH^n + K^n), K = 10^-(pHLL+pHUL)/2, n = 3/(pHUL - pHLL) (Rosen and Jeppsson p. 7 and appendix A.2).',
   gas: 'Head-space outflow kp (Pgas - Patm) in the gas balances; reported qgas = kp (Pgas - Patm) Pgas/Patm, the BSM2 choice (p. 11), so the flow is at atmospheric pressure.',
-  temperature: 'Kw, Ka,co2, Ka,IN, KH,co2, KH,ch4, KH,h2 and pgas,h2o follow the operating temperature by van \'t Hoff factors (p. 4-5, p. 18); the biochemical rates do not (p. 5: still discussed by the task groups).',
+  temperature: 'Kw, Ka,co2, Ka,IN, KH,co2, KH,ch4, KH,h2 and pgas,h2o follow the operating temperature by van \'t Hoff factors (p. 4-5, p. 18); the biochemical rates do not (p. 5: still discussed by the task groups).', // i18n-ignore: literature citation
 };
 export const REVIEW = { state: 'reproduces the published BSM2 steady state', note: 'ADM1 as Rosen and Jeppsson (2006) publish it for BSM2, checked against their steady-state table. The sludge interface (fromSludge) is this program\'s own simple one, not the BSM2 ASM1-ADM1 interface, which was not read.' };
 
@@ -170,14 +197,14 @@ export const BSM2_STEADY_OUTPUT = Object.freeze({ Ssu: 0.0119548297170, Saa: 0.0
 /** Input checks → Problems. */
 export function checkInput(inp) {
   const ps = [], inf = inp?.influent || {};
-  if (!(inp?.q > 0)) ps.push(problem('q', 'error', 'The feed flow q must be above 0 m3/d.'));
+  if (!(inp?.q > 0)) ps.push(problem('q', 'error', msg('ccproc.adm1.the_feed_flow_q_must')));
   const V = inp?.par?.Vliq ?? PAR.Vliq;
-  if (!(V > 0) || !((inp?.par?.Vgas ?? PAR.Vgas) > 0)) ps.push(problem('volume', 'error', 'The liquid and gas volumes must be above 0 m3.'));
-  if (inp?.T != null && !(inp.T >= 0 && inp.T <= 60)) ps.push(problem('temperature', 'error', `Operating temperature ${inp.T} C is outside 0-60 C, the range of the temperature laws (Rosen and Jeppsson p. 5).`));
-  else if (inp?.T != null && (inp.T < 30 || inp.T > 40)) ps.push(problem('temperature.rates', 'warning', `At ${inp.T} C the biochemical rates are still the 35 C values: ADM1 in BSM2 corrects only the physico-chemical constants for temperature (p. 5).`));
-  for (const k of STATES.concat(IONS)) { const v = inf[k]; if (v != null && (!Number.isFinite(v) || v < 0)) ps.push(problem('influent', 'error', `Feed ${k} must be a number at or above 0 (it is ${v}).`)); }
-  for (const k of Object.keys(inf)) if (!STATES.includes(k) && !IONS.includes(k)) ps.push(problem('influent.unknown', 'warning', `Feed component ${k} is not an ADM1 state and is ignored.`));
-  if (inp?.q > 0 && V > 0) { const hrt = V / inp.q; if (hrt < 10) ps.push(problem('hrt', 'warning', `Hydraulic retention ${hrt.toFixed(1)} d is short for a digester without solids retention: check that the methanogens do not wash out (results below).`)); }
+  if (!(V > 0) || !((inp?.par?.Vgas ?? PAR.Vgas) > 0)) ps.push(problem('volume', 'error', msg('ccproc.adm1.the_liquid_and_gas_volumes')));
+  if (inp?.T != null && !(inp.T >= 0 && inp.T <= 60)) ps.push(problem('temperature', 'error', msg('ccproc.adm1.operating_temperature_c_is_outside', { t: inp.T })));
+  else if (inp?.T != null && (inp.T < 30 || inp.T > 40)) ps.push(problem('temperature.rates', 'warning', msg('ccproc.adm1.at_c_the_biochemical_rates', { t: inp.T })));
+  for (const k of STATES.concat(IONS)) { const v = inf[k]; if (v != null && (!Number.isFinite(v) || v < 0)) ps.push(problem('influent', 'error', msg('ccproc.adm1.feed_must_be_a_number', { k, v }))); }
+  for (const k of Object.keys(inf)) if (!STATES.includes(k) && !IONS.includes(k)) ps.push(problem('influent.unknown', 'warning', msg('ccproc.adm1.feed_component_is_not_an', { k })));
+  if (inp?.q > 0 && V > 0) { const hrt = V / inp.q; if (hrt < 10) ps.push(problem('hrt', 'warning', msg('ccproc.adm1.hydraulic_retention_d_is_short', { hrt: hrt.toFixed(1) }))); }
   return ps;
 }
 
@@ -234,13 +261,13 @@ export function digester(input) {
   }
   const ch4Frac = gp.pch4 / gp.Pgas, co2Frac = gp.pco2 / gp.Pgas;
   const biogas = { flow: gp.qgas, ch4: ch4Frac, co2: co2Frac, h2: gp.ph2 / gp.Pgas, h2o: k.pgas_h2o / gp.Pgas, methane: gp.qgas * ch4Frac, methaneCOD: gp.qhead * g.Sgas_ch4, headSpaceFlow: gp.qhead, Pgas: gp.Pgas,
-    pgas_h2: gp.ph2, pgas_ch4: gp.pch4, pgas_co2: gp.pco2, note: 'Flow at atmospheric pressure and the operating temperature (BSM2, p. 11 and p. 20), composition by partial pressure, water vapour included.' };
-  const notes = ['ADM1 in the BSM2 form (Rosen and Jeppsson 2006): steady state, ions at equilibrium, qgas = kp (Pgas - Patm) Pgas/Patm.', 'Biochemical rates are the 35 C values whatever the temperature; physico-chemical constants follow it.'];
-  if (!conv) problems.push(problem('notsteady', 'warning', `The digester had not settled after ${it} steps (largest relative rate ${r0.toExponential(2)}); the numbers are the last state.`));
-  for (const [name, b] of Object.entries(balances)) if (conv && Math.abs(b.rel) > 1e-6) problems.push(problem('balance.' + name, 'error', `${name} balance does not close (${(b.rel * 100).toFixed(4)} %).`));
-  if (r.inhibition.IpH_ac < 0.5) problems.push(problem('ph', 'warning', `pH ${ph.pH.toFixed(2)} halves acetate uptake or worse (pH inhibition ${r.inhibition.IpH_ac.toFixed(2)}): the digester is souring.`));
-  if (r.inhibition.Inh3 < 0.5) problems.push(problem('nh3', 'info', `Free ammonia ${ph.ions.Snh3.toExponential(2)} kmol N/m3 slows acetate uptake to ${(r.inhibition.Inh3 * 100).toFixed(0)} % of its uninhibited rate (KI,nh3 ${p.KI_nh3} M; the BSM2 test case itself runs at 31 %).`));
-  if (x.Xac < 1e-3 || x.Xh2 < 1e-3) problems.push(problem('washout', 'warning', 'Methanogens have washed out: the retention time is too short or the digester is inhibited; little or no methane.'));
+    pgas_h2: gp.ph2, pgas_ch4: gp.pch4, pgas_co2: gp.pco2, note: msg('ccproc.adm1.flow_at_atmospheric_pressure_and') };
+  const notes = ['ADM1 in the BSM2 form (Rosen and Jeppsson 2006): steady state, ions at equilibrium, qgas = kp (Pgas - Patm) Pgas/Patm.', msg('ccproc.adm1.biochemical_rates_are_the_35')];
+  if (!conv) problems.push(problem('notsteady', 'warning', msg('ccproc.adm1.the_digester_had_not_settled', { it, r0: r0.toExponential(2) })));
+  for (const [name, b] of Object.entries(balances)) if (conv && Math.abs(b.rel) > 1e-6) problems.push(problem('balance.' + name, 'error', msg('ccproc.adm1.balance_does_not_close', { name, v: (b.rel * 100).toFixed(4) })));
+  if (r.inhibition.IpH_ac < 0.5) problems.push(problem('ph', 'warning', msg('ccproc.adm1.ph_halves_acetate_uptake_or', { ph: ph.pH.toFixed(2), iph_ac: r.inhibition.IpH_ac.toFixed(2) })));
+  if (r.inhibition.Inh3 < 0.5) problems.push(problem('nh3', 'info', msg('ccproc.adm1.free_ammonia_kmol_n_m3', { snh3: ph.ions.Snh3.toExponential(2), v: (r.inhibition.Inh3 * 100).toFixed(0), ki_nh3: p.KI_nh3 })));
+  if (x.Xac < 1e-3 || x.Xh2 < 1e-3) problems.push(problem('washout', 'warning', msg('ccproc.adm1.methanogens_have_washed_out_the')));
   return { liquid: Object.fromEntries(STATES.map((s) => [s, x[s]])), gas: g, Scat, San, pH: ph.pH, SH: ph.SH, ions: { ...ph.ions, Sco2: gp.Sco2, Snh4: x.SIN - ph.ions.Snh3 }, biogas, balances,
     rates: r.rho, inhibition: r.inhibition, hrt: p.Vliq / q, converged: conv, iterations: it, residual: r0, problems, notes, T: p.Top - 273.15 };
 }
@@ -255,19 +282,19 @@ export function digester(input) {
  */
 export function fromSludge(waste, Qw, opts = {}) {
   const ps = [], k = opts.thicken ?? 1, p = { ...PAR, ...(opts.par || {}) }, iXB = opts.iXB ?? 0.08, iXP = opts.iXP ?? 0.06, w = (key) => (waste?.[key] ?? 0) / 1000;
-  if (!(Qw > 0)) ps.push(problem('sludge.q', 'error', 'The waste sludge flow Qw must be above 0 m3/d.'));
-  if (!(k >= 1)) ps.push(problem('sludge.thicken', 'error', 'Thickening must be 1 (none) or more.'));
+  if (!(Qw > 0)) ps.push(problem('sludge.q', 'error', msg('ccproc.adm1.the_waste_sludge_flow_qw')));
+  if (!(k >= 1)) ps.push(problem('sludge.thicken', 'error', msg('ccproc.adm1.thickening_must_be_1_none')));
   if (ps.length) { const e = new Error(ps.map((x) => x.text).join(' ')); e.problems = ps; throw e; }
   const Xc = (w('XS') + w('XBH') + w('XBA')) * k + w('SS'), XI = (w('XI') + w('XP')) * k, SI = w('SI');   // solubles keep their concentration: the thickener's water takes its share away
   const nAsm = (w('SND') + w('XND') * k) + iXB * (w('XBH') + w('XBA')) * k + iXP * w('XP') * k + w('SNH') + w('SNO');   // kg N/m3 (XI of ASM1 carries no N)
   const nAdm = (p.Nxc * Xc + p.NI * (XI + SI)) * 14, extra = nAsm - nAdm - w('SNO');
   let SIN = w('SNH') / 14 + Math.max(0, extra - w('SNH')) / 14;
-  if (extra - w('SNH') < 0) ps.push(problem('sludge.n', 'warning', `The ADM1 composites carry ${(nAdm * 1000).toFixed(1)} g N/m3 but the sludge has only ${((nAsm - w('SNO')) * 1000).toFixed(1)} g N/m3 of reduced N: the difference is not in the feed.`));
-  else ps.push(problem('sludge.n.info', 'info', `${(((extra - w('SNH')) * 1000)).toFixed(1)} g N/m3 of ASM1 organic N that the composites do not carry was added to SIN, so nitrogen is conserved.`));
-  if (w('SNO') > 0) ps.push(problem('sludge.no3', 'info', `Nitrate (${(w('SNO') * 1000).toFixed(2)} g N/m3) has no ADM1 state and is left out.`));
+  if (extra - w('SNH') < 0) ps.push(problem('sludge.n', 'warning', msg('ccproc.adm1.the_adm1_composites_carry_g', { v: (nAdm * 1000).toFixed(1), v2: ((nAsm - w('SNO')) * 1000).toFixed(1) })));
+  else ps.push(problem('sludge.n.info', 'info', msg('ccproc.adm1.g_n_m3_of_asm1', { v: (((extra - w('SNH')) * 1000)).toFixed(1) })));
+  if (w('SNO') > 0) ps.push(problem('sludge.no3', 'info', msg('ccproc.adm1.nitrate_g_n_m3_has', { v: (w('SNO') * 1000).toFixed(2) })));
   SIN = Math.max(SIN, 0);
   const influent = { Ssu: 0, Saa: 0, Sfa: 0, Sva: 0, Sbu: 0, Spro: 0, Sac: 0, Sh2: 0, Sch4: 0, SIC: (waste?.SALK ?? 0) / 1000, SIN, SI, Xc, Xch: 0, Xpr: 0, Xli: 0, Xsu: 0, Xaa: 0, Xfa: 0, Xc4: 0, Xpro: 0, Xac: 0, Xh2: 0, XI,
     Scat: opts.Scat ?? 0.04, San: opts.San ?? 0.02 };
-  if (opts.Scat == null || opts.San == null) ps.push(problem('sludge.ions', 'info', 'Cations and anions were not given: the BSM2 test values 0.04 and 0.02 kmol/m3 (Rosen and Jeppsson p. 20) are used; they set the pH.'));
-  return { q: Qw / k, influent, problems: ps, notes: ['Sludge to digester: this program\'s simple interface (see adm1.js fromSludge), not the BSM2 ASM1-ADM1 interface.'] };
+  if (opts.Scat == null || opts.San == null) ps.push(problem('sludge.ions', 'info', msg('ccproc.adm1.cations_and_anions_were_not')));
+  return { q: Qw / k, influent, problems: ps, notes: [msg('ccproc.adm1.sludge_to_digester_this_program')] };
 }

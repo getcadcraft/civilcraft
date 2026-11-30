@@ -294,11 +294,11 @@ function moreTools(app, P, findAl) {
   ];
   if (app.saveProject) tools.push({
     name: 'project_save', group: 'save', title: 'Save the project',
-    description: 'CivilCraft\'s own Save: the project file (.civilcraft.json) in place when it was opened from one on the desktop, else a new file; with a path (Studio) it is written there.',
+    description: 'CivilCraft\'s own Save: the project file (.civilcraft) in place when it was opened from one on the desktop, else a new file; with a path (Studio) it is written there.',
     inputSchema: { type: 'object', properties: { path: PATH, overwrite: { description: 'true replaces an existing file at the path (default false: an existing file is never overwritten).', type: 'boolean', default: false } }, additionalProperties: false },
     run: async (a) => {
       if (a.path) {
-        if (!/\.civilcraft\.json$/i.test(a.path)) throw new Error('A CivilCraft project is a .civilcraft.json file.');
+        if (!/\.civilcraft(\.json)?$/i.test(a.path)) throw new Error('A CivilCraft project is a .civilcraft file (or an older .civilcraft.json).');   // DC.130
         const r = await app.files.into(a.path, () => app.saveProject(), { overwrite: a.overwrite });
         if (!r.written.length) throw new Error(r.errors[0] || 'Nothing was written to ' + a.path + '.');
         return { saved: true, path: r.written[0] };

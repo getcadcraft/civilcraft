@@ -33,6 +33,8 @@ const { decompressR2004 } = await imp('lz-r2004.js');
 const BAD_NAME = /[<>/\\":;?*|,=`\x00-\x1f]/;
 const hex = (n) => Number(n).toString(16).toUpperCase();
 const VERNUM = { AC1015: 15, AC1018: 18, AC1021: 21, AC1024: 24, AC1027: 27, AC1032: 32 };
+/** sg-2166: classes AutoCAD still lists from R2004 on while their objects carry a fixed type number (every sample in testfiles/dwg-samples). */
+const FIXED_FROM_R2004 = { ACDBPLACEHOLDER: 80, LAYOUT: 82 };
 
 /** Reference fields that may legitimately be null (0) in AutoCAD's own files. */
 const NULLABLE = new Set(['owner', 'xrefBlock', 'plotstyle', 'material', 'unknown', 'background', 'visualStyle', 'sun', 'namedUcs', 'baseUcs', 'plotView',
@@ -195,10 +197,16 @@ export function validate(bytes, { label = '', strictClasses = true } = {}) {
       if (k.num < 500) bad('class number ' + k.num + ' below 500');
       if (seen.has(k.num)) bad('class number ' + k.num + ' twice'); seen.add(k.num);
       if (dxf.has(k.dxfName)) bad('class ' + k.dxfName + ' listed twice'); dxf.add(k.dxfName);
-      const used = [...recs.values()].filter((r) => r.typeNum === k.num).length;
+      // sg-2166: from R2004 AutoCAD lists the ACDBPLACEHOLDER and LAYOUT classes but gives those objects the fixed types 80 / 82;
+      // the class's instance count counts them
+      const fixedType = ver >= 18 ? FIXED_FROM_R2004[k.dxfName] : undefined;
+      if (fixedType && [...recs.values()].some((r) => r.typeNum === k.num)) bad(`${k.dxfName} objects use class number ${k.num}: AutoCAD writes them as type ${fixedType} from R2004 on`);
+      const used = [...recs.values()].filter((r) => r.typeNum === k.num || (fixedType && r.typeNum === fixedType)).length;
       if (strictClasses && ver >= 18 && used !== k.instanceCount) bad(`class ${k.dxfName}: instance count ${k.instanceCount}, ${used} objects`);
       if (strictClasses && !used) bad('class ' + k.dxfName + ' has no objects');
+      if (k.dxfName === 'XRECORD') bad('XRECORD listed as a class: AutoCAD writes XRECORD as type 79 in every version');
     }
+    for (const r of recs.values()) if (r.type === 'XRECORD' && r.typeNum !== 79) { bad('XRECORD written as type ' + r.typeNum + ', not 79'); break; }
     for (const r of recs.values()) if (r.typeNum >= 500 && !seen.has(r.typeNum)) { bad('object type ' + r.typeNum + ' has no class'); break; }
   }
 

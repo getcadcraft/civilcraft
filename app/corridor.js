@@ -83,6 +83,12 @@
  *     difference its own line has at the zone's edge, eased in by 3u² − 2u³ (no kink at either end); sec.blend = that weight.
  *     The design profile itself is not changed. info.ties = [{ kind, id, name, from, to (the zone), dz (the centreline's change
  *     at the zone's edge), len (the blend length) }]. Not used on a track.
+ *
+ * Turn lanes (0.12 SU.1937c; junction-corner.js turnWidenings): corridorPatch(…, { widen }), widen = [{ side 'L'|'R', knots
+ *   [[station, width]], jid, approach, turn }]. At each section the side's edge of pavement and every point outside it (shoulder,
+ *   curb, strip, walk) moves out by the width at that station (linear between knots, a section at every knot), the extra lane
+ *   at the lane's own cross slope (the points outside keep their drops), the daylight cast again from the new last point.
+ *   sec.widen = { L|R: width }; info.widen = [{ side, jid, approach, turn, w, from, to }]. Not used on a track.
  */
 
 import { t } from "./i18n.js";
@@ -90,6 +96,7 @@ import { castSlope, selfCrosses } from './grading.js';
 import { superPlan, slopesAt, keyStations as superStations } from './superelev.js';   // 0.4 V18
 import { cantPlan, cantAt, trackShape, trackQuantities } from './rail.js';   // 0.7.1 71.26: a track instead of a road
 import { evalTemplate, regionAt, namedAt } from './templates.js';   // 0.9 SU.1110: templates by station
+import { nominalWidths } from './junction.js';   // 0.12 SU.1937c: where the edges of a skewed side road meet the other road's lines
 
 export function defaultAssembly(units = 'ft') {
   return units === 'm'
@@ -334,7 +341,7 @@ export function componentQuantities(sections) {
   return [...out.values()];
 }
 
-export function corridorPatch(surface, alignment, profile, asm, { targets = [], units = 'ft', ties = [], openings = [] } = {}) {
+export function corridorPatch(surface, alignment, profile, asm, { targets = [], units = 'ft', ties = [], openings = [], widen = [] } = {}) {
   const problems = [];
   const empty = (msg) => ({ problems: [msg], region: null, points: [], breaklines: [], info: { sections: [], lines: {} } });
   if (!alignment?.ok) return empty(t('corr.err.al'));
@@ -369,6 +376,9 @@ export function corridorPatch(surface, alignment, profile, asm, { targets = [], 
   // (a station within a millimetre or so of one already there is that one: no two sections on top of each other)
   const addSta = (s) => { for (const x of st) if (Math.abs(x - s) < 1e-3) return x; const v = Number(s.toFixed(6)); if (v > from && v < to) st.add(v); return v; };
   for (const o of opens) { const e = Math.min(step * 0.01, units === 'm' ? 0.1 : 0.3); for (const [s, d] of [[o.from, -e], [o.to, e]]) if (s > from && s < to) { addSta(s); if (s + d > from && s + d < to) addSta(s + d); } }
+  // 0.12 SU.1937c: turn lanes: a section at every knot of the widening
+  const wid = railOn ? [] : (widen || []).filter((w) => (w?.side === 'L' || w?.side === 'R') && Array.isArray(w.knots) && w.knots.length >= 2);
+  for (const w of wid) for (const [s] of w.knots) if (s > from && s < to) addSta(s);
   const tieList = railOn ? [] : (ties || []).filter((g) => g && typeof g.inside === 'function' && typeof g.zAt === 'function').map((g) => ({ ...g, edges: [] }));
   if (tieList.length) {
     const fine = Math.max(step / 8, (to - from) / 4000), n = Math.max(2, Math.ceil((to - from) / fine));
@@ -391,6 +401,22 @@ export function corridorPatch(surface, alignment, profile, asm, { targets = [], 
         const u = ((c.x - a.x) * ey - (c.y - a.y) * ex) / den, v = ((c.x - a.x) * dy - (c.y - a.y) * dx) / den;
         if (u < 0 || u >= 1 || v < 0 || v > 1) continue;
         addSta(a.s + u * (b.s - a.s)); extra++;
+      }
+      // 0.12 SU.1937c: on a skew the side road's EDGES meet the other road's lines before its centreline does: a section where
+      // each edge of pavement and edge of body of this corridor crosses them too (so a section stands where the two edges of pavement meet)
+      if (g.lines?.length && !tplOn) {
+        const nw = nominalWidths(A, units);
+        let more = 0;
+        for (const side of ['L', 'R']) for (const off of [nw[side].pave, nw[side].body]) {
+          const sg = side === 'L' ? -1 : 1, os = cl.map((q) => { const p = alignment.pointAt(q.s); return { s: q.s, x: p.x + Math.sin(p.dir) * sg * off, y: p.y - Math.cos(p.dir) * sg * off }; });
+          for (const line of g.lines) for (let i = 0; i + 1 < line.length && more < 256; i++) for (let k = 1; k <= n; k++) {
+            const a = os[k - 1], b = os[k], c = line[i], d = line[i + 1], dx = b.x - a.x, dy = b.y - a.y, ex = d.x - c.x, ey = d.y - c.y, den = dx * ey - dy * ex;
+            if (Math.abs(den) < 1e-15) continue;
+            const u = ((c.x - a.x) * ey - (c.y - a.y) * ex) / den, v = ((c.x - a.x) * dy - (c.y - a.y) * dx) / den;
+            if (u < 0 || u >= 1 || v < 0 || v > 1) continue;
+            addSta(a.s + u * (b.s - a.s)); more++;
+          }
+        }
       }
     }
   }
@@ -478,6 +504,22 @@ export function corridorPatch(surface, alignment, profile, asm, { targets = [], 
     const r = castSlope(surface, sh, Math.sin(p.dir) * sx, -Math.cos(p.dir) * sx, sh.z, day?.cut || A.cut, day?.fill || A.fill, { step: Math.max(0.1, step / 20), far });
     dl.x = r.x; dl.y = r.y; dl.z = r.z; dl.kind = r.kind;
   };
+  // 0.12 SU.1937c: the turn lanes widen the pavement first (the openings and ties below read the widened edge)
+  for (const s of sections) for (const w of wid) {
+    let e = 0;
+    {
+      const K = w.knots;
+      if (s.sta >= K[0][0] && s.sta <= K[K.length - 1][0]) for (let i = 1; i < K.length; i++) { const [s0, w0] = K[i - 1], [s1, w1] = K[i]; if (s.sta <= s1) { e = s1 - s0 < 1e-9 ? Math.max(w0, w1) : w0 + ((s.sta - s0) / (s1 - s0)) * (w1 - w0); break; } }
+    }
+    if (!(e > 1e-9)) continue;
+    const pts = sidePts(s, w.side), eop = s[w.side][1], ie = pts.indexOf(eop), cl0 = pts[0];
+    if (ie < 1 || ie >= pts.length - 1) continue;
+    const d0 = Math.hypot(eop.x - cl0.x, eop.y - cl0.y), sl = d0 > 1e-9 ? (cl0.z - eop.z) / d0 : 0, p = alignment.pointAt(s.sta), sx = w.side === 'L' ? -1 : 1;
+    const ux = Math.sin(p.dir) * sx, uy = -Math.cos(p.dir) * sx;
+    for (let k = ie; k < pts.length - 1; k++) { pts[k].x += ux * e; pts[k].y += uy * e; pts[k].z -= e * sl; }
+    (s.widen ||= {})[w.side] = (s.widen[w.side] || 0) + e;
+    recast(s, w.side);
+  }
   for (const s of sections) for (const o of opens) {
     if (s.sta < o.from - 1e-6 || s.sta > o.to + 1e-6) continue;
     const pts = sidePts(s, o.side), cl = pts[0], eop = s[o.side][1], ie = pts.indexOf(eop);
@@ -519,6 +561,9 @@ export function corridorPatch(surface, alignment, profile, asm, { targets = [], 
           for (const side of ['L', 'R']) {
             const pts = sidePts(s, side);
             for (let k = 0; k < pts.length - 1; k++) pts[k].z += w * (d[side + (k ? pts[k].code || k : 'CL')] ?? dcl);
+            // 0.12 SU.1937c: on a skew the side road's body reaches into the other road's before its centreline does: a point of
+            // this section already inside what it joins lies on it (the zone is by the centreline, the surface is by the point)
+            for (let k = 0; k < pts.length - 1; k++) if (g.inside(pts[k].x, pts[k].y)) { const z = zOf(g, pts[k]); if (z !== null) pts[k].z = z; }
             recast(s, side);
           }
           s.blend = Math.max(s.blend || 0, w);
@@ -581,7 +626,7 @@ export function corridorPatch(surface, alignment, profile, asm, { targets = [], 
   // 0.7.1 71.26: the track's plan, quantities and any station's shape (absolute z) for the sections
   const rail = rp ? { plan: rp, rail: A.rail, units, quantities: trackQuantities(sections, A.rail, units), at: (sta) => { const z0 = profile.elevationAt(sta); if (z0 === null) return null; const h = cantAt(rp, sta); return { z0, E: h.E, shape: trackShape(A.rail, { hL: h.L, hR: h.R }, units) }; } } : null;
   const components = tplOn ? componentQuantities(sections) : null;   // 0.9 SU.1110
-  return { problems, region, points, breaklines, info: { sections, lines, from, to, assembly: A, super: sp, targets: tgInfo, courses, ...(tieInfo.length ? { ties: tieInfo } : {}), ...(rail ? { rail } : {}), ...(components ? { components } : {}) } };
+  return { problems, region, points, breaklines, info: { sections, lines, from, to, assembly: A, super: sp, targets: tgInfo, courses, ...(tieInfo.length ? { ties: tieInfo } : {}), ...(wid.length ? { widen: wid.map((w) => ({ side: w.side, jid: w.jid, approach: w.approach, turn: w.turn, w: Math.max(...w.knots.map((k) => k[1])), from: w.knots[0][0], to: w.knots[w.knots.length - 1][0] })) } : {}), ...(rail ? { rail } : {}), ...(components ? { components } : {}) } };
 }
 
 function cross(a, b, c, d) {

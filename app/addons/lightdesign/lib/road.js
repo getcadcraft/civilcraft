@@ -256,9 +256,9 @@ export const ROAD_GRID = { along: 10, across: 3 };   // OUR defaults (not a stan
  * }
  */
 export function runRoad({ section, arrangement, photo, llf = 0.8, grid = {}, rtable = null, observer = {}, requirements = {} }) {
-  if (!photo) throw Object.assign(new Error('no luminaire'), { key: 'road.err.nophoto' });
+  if (!photo) throw Object.assign(new Error('no luminaire'), { key: 'road.err.nophoto' }); // i18n-ignore: developer fallback; the person sees the language key carried in `key`
   const S = cleanSection(section), cws = carriageways(S);
-  if (!cws.length) throw Object.assign(new Error('no carriageway'), { key: 'road.err.nocw' });
+  if (!cws.length) throw Object.assign(new Error('no carriageway'), { key: 'road.err.nocw' }); // i18n-ignore: developer fallback; the person sees the language key carried in `key`
   const a = cleanArrangement(arrangement), sp = a.spacing, H = a.height, mf = Math.min(1, Math.max(0.05, fin(llf, 0.8)));
   const nx = Math.max(2, Math.min(60, Math.round(fin(grid.along, ROAD_GRID.along)))), ny = Math.max(1, Math.min(15, Math.round(fin(grid.across, ROAD_GRID.across))));
   const D = sp / nx, obsD = ROAD_CONV.observerDistance;

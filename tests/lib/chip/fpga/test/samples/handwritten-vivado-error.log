@@ -1,0 +1,5 @@
+SAMPLE WRITTEN BY HAND, NOT A RECORDING (see README.txt)
+# synth_design -top blink -part xc7a35tcpg236-1
+ERROR: [Synth 8-439] module 'pll' not found [/home/me/run/blink.v:12]
+ERROR: [Synth 8-6156] failed synthesizing module 'blink' [/home/me/run/blink.v:1]
+ERROR: [Common 17-69] Command failed: Synthesis failed - please see the console or run log file for details

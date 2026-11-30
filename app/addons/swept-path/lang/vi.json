@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Không ô đỗ nào vừa: làm lô đất lớn hơn hoặc ô đỗ nhỏ hơn.",
   "sp.pk.fine": "Phương tiện vào ô khó nhất mà không chạm các ô bên cạnh và nằm trong giới hạn lái.",
   "sp.pk.trouble": "{n} ô bên cạnh bị chạm và đã đạt {p} giới hạn lái hoặc góc gập.",
-  "sp.pk.note": "Ô khó nhất là ô cuối cùng ở hàng cuối. Đường đi là đoạn rẽ đã làm trơn từ lối đi; người lái thực tế có thể làm tốt hơn hoặc kém hơn."
+  "sp.pk.note": "Ô khó nhất là ô cuối cùng ở hàng cuối. Đường đi là đoạn rẽ đã làm trơn từ lối đi; người lái thực tế có thể làm tốt hơn hoặc kém hơn.",
+  "sp.fig.field": "Số liệu",
+  "sp.fig.value": "Giá trị",
+  "sp.fig.source": "Nơi đọc được",
+  "sp.fig.check": "Đã được người kiểm tra",
+  "sp.fig.link": "mở văn bản",
+  "sp.fig.read": "đọc ngày {date}",
+  "sp.fig.notchecked": "chưa kiểm tra",
+  "sp.fig.checked": "đã kiểm tra {date}",
+  "sp.fig.tick": "Đánh dấu {field} đã được đối chiếu với nguồn",
+  "sp.fig.some": "{n} trong số {total} số liệu đã kiểm tra. Số liệu chưa được coi là đã kiểm tra cho đến khi một người đánh dấu đối chiếu với văn bản được trích dẫn.",
+  "sp.fig.all": "Đã đánh dấu đối chiếu cả {total} số liệu với nguồn.",
+  "sp.fig.dropped": "Số liệu bị bỏ qua vì nguồn chưa đầy đủ: {list}."
 }

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-import { problem, method } from './common.js';
+import { problem, method, msg } from './common.js';
 
 /** Γ(x) for x > 0, Lanczos approximation (g = 7, n = 9), relative error about 1e-14. */
 export function gamma(x) {
@@ -21,16 +21,15 @@ export const W = {
   life: (p, b, e) => e * Math.pow(-Math.log(1 - p), 1 / b),
 };
 
-export const M_W = method('Two-parameter Weibull life data analysis', 'Maximum likelihood with right-censoring (Nelson 1982; Meeker & Escobar 1998); median-rank regression with Bernard\'s approximation and Johnson\'s adjusted ranks',
-  ['Two parameters, no failure-free period (no location parameter) and one failure mode: mixed modes make a bent Weibull plot, which is not fitted.', 'Right-censored (suspended) data only: no interval or left-censored data.',
-   'Confidence bounds are normal approximations from the observed information: rough below about 20 failures.', 'Fewer than two distinct failure times cannot be fitted.']);
+export const M_W = method({ key: 'ccrisk.weibull.m.name' }, 'Maximum likelihood with right-censoring (Nelson 1982; Meeker & Escobar 1998); median-rank regression with Bernard\'s approximation and Johnson\'s adjusted ranks',
+  [{ key: 'ccrisk.weibull.m.l1' }, { key: 'ccrisk.weibull.m.l2' }, { key: 'ccrisk.weibull.m.l3' }, { key: 'ccrisk.weibull.m.l4' }]);
 
 function prep(times, censored) {
   const d = times.map((t, i) => ({ t, c: !!(censored && censored[i]) }));
   const probs = [];
-  if (d.some((x) => !(x.t > 0) || !Number.isFinite(x.t))) probs.push(problem('time', 'error', 'Every time must be a positive number.', []));
+  if (d.some((x) => !(x.t > 0) || !Number.isFinite(x.t))) probs.push(problem('time', 'error', msg('ccrisk.weibull.time'), []));
   const fails = d.filter((x) => !x.c), distinct = new Set(fails.map((x) => x.t)).size;
-  if (!probs.length && distinct < 2) probs.push(problem('too-few', 'error', 'At least two failures at different times are needed to fit a Weibull.', [], { found: distinct, req: 2 }));
+  if (!probs.length && distinct < 2) probs.push(problem('too-few', 'error', msg('ccrisk.weibull.toofew'), [], { found: distinct, req: 2 }));
   return { d, fails, probs };
 }
 
@@ -43,7 +42,7 @@ export function fitMLE(times, censored = null, { level = 0.9 } = {}) {
   const r = fails.length, sumLn = fails.reduce((a, x) => a + Math.log(x.t), 0), tmax = Math.max(...d.map((x) => x.t));
   const g = (b) => { let s0 = 0, s1 = 0; for (const x of d) { const w = Math.pow(x.t / tmax, b); s0 += w; s1 += w * Math.log(x.t); } return s1 / s0 - 1 / b - sumLn / r; };
   let lo = 0.01, hi = 200; // g is increasing in β
-  if (g(lo) > 0 || g(hi) < 0) return { ok: false, problems: [problem('no-root', 'error', 'The likelihood has no maximum for these times (all alike?).', [])], method: M_W };
+  if (g(lo) > 0 || g(hi) < 0) return { ok: false, problems: [problem('no-root', 'error', msg('ccrisk.weibull.noroot'), [])], method: M_W };
   for (let i = 0; i < 200; i++) { const mid = (lo + hi) / 2; if (g(mid) > 0) hi = mid; else lo = mid; }
   const b = (lo + hi) / 2;
   const e = tmax * Math.pow(d.reduce((a, x) => a + Math.pow(x.t / tmax, b), 0) / r, 1 / b);
@@ -55,10 +54,10 @@ export function fitMLE(times, censored = null, { level = 0.9 } = {}) {
   const z = level === 0.95 ? 1.96 : level === 0.99 ? 2.576 : 1.645;
   const bounds = det > 0 && varU > 0 && varV > 0 ? { level, beta: [Math.exp(u0 - z * Math.sqrt(varU)), Math.exp(u0 + z * Math.sqrt(varU))], eta: [Math.exp(v0 - z * Math.sqrt(varV)), Math.exp(v0 + z * Math.sqrt(varV))] } : null;
   const out = [];
-  if (r < 20) out.push(problem('few-failures', 'info', `Only ${r} failure${r === 1 ? '' : 's'}: the confidence bounds are rough.`, [], { found: r, req: 20 }));
-  if (!bounds) out.push(problem('no-bounds', 'warning', 'Confidence bounds could not be worked out for these data.', []));
+  if (r < 20) out.push(problem('few-failures', 'info', msg('ccrisk.weibull.few', { n: r }), [], { found: r, req: 20 }));
+  if (!bounds) out.push(problem('no-bounds', 'warning', msg('ccrisk.weibull.nobounds'), []));
   return { ok: true, beta: b, eta: e, failures: r, suspended: d.length - r, logLik: logLik(d, b, e), bounds, mean: W.mean(b, e), b10: W.life(0.1, b, e),
-    shape: b < 0.95 ? 'infant mortality (falling hazard)' : b > 1.05 ? 'wear-out (rising hazard)' : 'about constant hazard (random failures)', problems: out, method: M_W };
+    shape: msg(b < 0.95 ? 'ccrisk.weibull.shape.infant' : b > 1.05 ? 'ccrisk.weibull.shape.wear' : 'ccrisk.weibull.shape.constant'), problems: out, method: M_W };
 }
 
 /** Median ranks: Johnson's adjusted rank for suspended data, Bernard's approximation (i − 0.3)/(n + 0.4). */
@@ -77,6 +76,6 @@ export function fitMRR(times, censored = null) {
   const n = pts.length, mx = X.reduce((a, b) => a + b, 0) / n, my = Y.reduce((a, b) => a + b, 0) / n;
   let sxy = 0, sxx = 0, syy = 0; for (let i = 0; i < n; i++) { sxy += (X[i] - mx) * (Y[i] - my); sxx += (X[i] - mx) ** 2; syy += (Y[i] - my) ** 2; }
   const b = sxy / sxx, a = my - b * mx, e = Math.exp(-a / b), r2 = syy > 0 ? (sxy * sxy) / (sxx * syy) : 1;
-  const out = r2 < 0.9 ? [problem('poor-fit', 'warning', `The points do not lie on a straight Weibull plot (R² ${r2.toFixed(2)}): mixed failure modes, or not Weibull.`, [], { found: r2, req: 0.9 })] : [];
+  const out = r2 < 0.9 ? [problem('poor-fit', 'warning', msg('ccrisk.weibull.poorfit', { r2: r2.toFixed(2) }), [], { found: r2, req: 0.9 })] : [];
   return { ok: true, beta: b, eta: e, r2, points: pts.map((p, i) => ({ ...p, x: X[i], y: Y[i] })), failures: fails.length, mean: W.mean(b, e), b10: W.life(0.1, b, e), problems: out, method: M_W };
 }

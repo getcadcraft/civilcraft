@@ -1,11 +1,11 @@
 ---
 title: Neu in 0.9 (früher)
-summary: Korridor- und Geländevorlagen, Einrasten und Abgreifen-Schaltflächen beim Zeichnen, GIS-Analyse mit Attributtabelle, Schatten-, Solar-, Komfort- und Windstudien für ein Gelände, eine 3D-Renderansicht sowie die Add-ons Punktwolken und WaterCraft.
-keywords: neu in 0.9, früheres Release, Neuerungen, 0.9, Versionshinweise, Korridorvorlagen, Geländevorlagen, Vorlageneditor, Regelquerschnitt, mehrere Korridore, Einrasten, Fang, Abgreifen, Verschieben, Kopieren, Drehen, Tangente, Rendern, 3D-Rendern, GIS-Analyse, Puffer, Überlagerung, räumliche Verknüpfung, Attributtabelle, nach Attribut gestalten, Schattenstudie, Solarertrag, UTCI, Außenkomfort, Windstudie, OpenFOAM, Punktwolken, LAS, LAZ, WaterCraft, Löschwasser, Hydrant, Wasseralter, Chlor, Bedarfe, Tooltips, Layout, Neuerungen, Versionshinweise, Änderungen, 0.8, 0.8.1, Version, neue Funktionen, Regen, Regenwasser, Überflutung, Erdmassen, Ausgleich, Abtrag und Auftrag, Förderung, beste Route, geringste Kosten, Trasse, Rückhaltebecken, Auslauf, Absenkung, Freibord, Fortschritt, Vermessung, Drohne, Halde, Adresse zum Grundstück, Flurstück, Boden, Hochwasser, Böschungsstabilität, Bishop, Setzung, Knotenpunkt, Markierungen, Schilder, Sichtweite, Ausgleichung, kleinste Quadrate, Traverse, Tagebau, Blockmodell, Funkstrecke, Fresnel, Weiche, Kreuzungsweiche, Sprachen, Probleme, live, dwg
-from: 4664522c
+summary: Korridor- und Geländevorlagen, Einrasten und Abgreifen-Schaltflächen beim Zeichnen, GIS-Analyse mit Attributtabelle, Schatten-, Solar-, Komfort- und Windstudien für ein Gelände, eine 3D-Renderansicht sowie die Add-ons Punktwolken und WaterWorks.
+keywords: neu in 0.9, früheres Release, Neuerungen, 0.9, Versionshinweise, Korridorvorlagen, Geländevorlagen, Vorlageneditor, Regelquerschnitt, mehrere Korridore, Einrasten, Fang, Abgreifen, Verschieben, Kopieren, Drehen, Tangente, Rendern, 3D-Rendern, GIS-Analyse, Puffer, Überlagerung, räumliche Verknüpfung, Attributtabelle, nach Attribut gestalten, Schattenstudie, Solarertrag, UTCI, Außenkomfort, Windstudie, OpenFOAM, Punktwolken, LAS, LAZ, WaterWorks, Löschwasser, Hydrant, Wasseralter, Chlor, Bedarfe, Tooltips, Layout, Neuerungen, Versionshinweise, Änderungen, 0.8, 0.8.1, Version, neue Funktionen, Regen, Regenwasser, Überflutung, Erdmassen, Ausgleich, Abtrag und Auftrag, Förderung, beste Route, geringste Kosten, Trasse, Rückhaltebecken, Auslauf, Absenkung, Freibord, Fortschritt, Vermessung, Drohne, Halde, Adresse zum Grundstück, Flurstück, Boden, Hochwasser, Böschungsstabilität, Bishop, Setzung, Knotenpunkt, Markierungen, Schilder, Sichtweite, Ausgleichung, kleinste Quadrate, Traverse, Tagebau, Blockmodell, Funkstrecke, Fresnel, Weiche, Kreuzungsweiche, Sprachen, Probleme, live, dwg
+from: 76946178
 ---
 
-Das ist, was sich in CivilCraft 0.9 gegenüber 0.8.1 geändert hat. CivilCraft 0.9 ist Teil von CadCraft Studio 0.9 und seinen acht Apps. Die großen Teile sind Korridor- und Geländevorlagen, Einrasten beim Zeichnen, GIS-Analyse, Studien zu Sonne, Solarertrag, Komfort und Wind auf einem Gelände sowie zwei Add-ons: Punktwolken und WaterCraft.
+Das ist, was sich in CivilCraft 0.9 gegenüber 0.8.1 geändert hat. CivilCraft 0.9 ist Teil von CadCraft Studio 0.9 und seinen acht Apps. Die großen Teile sind Korridor- und Geländevorlagen, Einrasten beim Zeichnen, GIS-Analyse, Studien zu Sonne, Solarertrag, Komfort und Wind auf einem Gelände sowie zwei Add-ons: Punktwolken und WaterWorks.
 
 ## Neu
 
@@ -37,9 +37,9 @@ Das ist, was sich in CivilCraft 0.9 gegenüber 0.8.1 geändert hat. CivilCraft 0
 
 - Schalten Sie {{ui:Punktwolken}} in {{ui:Einstellungen}} › {{ui:Add-ons}} ein; ein Reiter Punktwolken erscheint im rechten Bereich. Öffnen Sie eine LAS- oder LAZ-Datei, bereinigen Sie sie, sortieren Sie sie in Boden, Vegetation und Gebäude, erstellen Sie Gelände, Höhenlinien und Volumen, und exportieren Sie LAS oder LAZ. Siehe [Punktwolken von einer Drohne oder einem Scanner](topic:point-clouds).
 
-### WaterCraft (Add-on)
+### WaterWorks (Add-on)
 
-- Schalten Sie {{ui:WaterCraft (Wasserverteilung)}} in {{ui:Einstellungen}} › {{ui:Add-ons}} ein; ein Reiter WaterCraft erscheint. Er bietet Bedarfe von Kunden, Löschwasser an jedem Hydranten, die Frage, welcher Leitungsausfall am meisten zählt, sowie Wasseralter und Chlor, jeweils als CSV gespeichert. Siehe [WaterCraft: Bedarfe, Löschwasser, Ausfälle und Wasseralter](topic:watercraft).
+- Schalten Sie {{ui:WaterWorks}} in {{ui:Einstellungen}} › {{ui:Add-ons}} ein; ein Reiter WaterWorks erscheint. Er bietet Bedarfe von Kunden, Löschwasser an jedem Hydranten, die Frage, welcher Leitungsausfall am meisten zählt, sowie Wasseralter und Chlor, jeweils als CSV gespeichert. Siehe [WaterWorks: Bedarfe, Löschwasser, Ausfälle und Wasseralter](topic:waterworks).
 
 ### Zusammenarbeit
 
@@ -66,7 +66,7 @@ Das ist, was sich in CivilCraft 0.9 gegenüber 0.8.1 geändert hat. CivilCraft 0
 - Punktwolken wurden an selbst erstellten Dateien getestet, nicht an einer echten Drohnenbefliegung. Nur LAS und LAZ werden gelesen.
 - GIS-Analyse wurde an selbst erstellten Layern getestet.
 - Schatten, Solar und Komfort sind Planungsschätzungen; Wind ist eine nicht validierte Vorprüfung. Nichts davon ist ein Bemessungswert.
-- WaterCraft ist eine Berechnungshilfe, geprüft an selbst erstellten Netzen. Ein Wasseringenieur entscheidet, was die Zahlen wert sind.
+- WaterWorks ist eine Berechnungshilfe, geprüft an selbst erstellten Netzen. Ein Wasseringenieur entscheidet, was die Zahlen wert sind.
 - Sprachen über Englisch hinaus sind maschinelle Entwürfe.
 - Windows-Installer sind nicht code-signiert, und das macOS-Image ist nicht notarisiert.
 

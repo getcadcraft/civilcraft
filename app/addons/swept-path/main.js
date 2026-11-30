@@ -8,6 +8,8 @@ import * as SP from './lib/index.js';
 import * as core from '../../swept.js';
 import * as feat from '../../featureline.js';
 import { mountPanel } from './panel.js';
+import { planOverlay } from './drive.js';
+import { junctionReport } from './junction-turn.js';
 import { ensureStyle, removeStyle, el } from './ui.js';
 
 const PACKS = ['road-classes', 'aircraft-classes', 'rail-classes'];
@@ -34,6 +36,10 @@ export async function activate(api) {
     id: 'swept-path', title: api.t('sp.name'),
     render: (body) => { const root = el('div', { className: 'sp-panel', 'data-sp-panel': '' }); body.append(root); mountPanel(ctx, root); },
   });
+  // 0.12 SW.4: the run stays drawn on the plan and Drive steers it with the pointer (CivilCraft's plan mounts; a build without them keeps the panel picture only)
+  const unOverlay = window.civilcraft?.mounts?.overlay(planOverlay(ctx)) || null;
+  // 0.12 SW.4: CivilCraft's Junctions block asks for the turning check through the mounts (a build without them has no button)
+  const unJunction = window.civilcraft?.mounts?.junction?.((j) => junctionReport(ctx, j)) || null;
   window.ccSweptPath = ctx;   // the tests and the lab pass reach the add-on here
-  api.onDeactivate(() => { removeStyle(); if (window.ccSweptPath === ctx) delete window.ccSweptPath; });
+  api.onDeactivate(() => { try { ctx.drive?.stop(); } catch { /* */ } unOverlay?.(); unJunction?.(); removeStyle(); if (window.ccSweptPath === ctx) delete window.ccSweptPath; });
 }

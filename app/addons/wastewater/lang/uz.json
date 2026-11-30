@@ -12,6 +12,8 @@
   "ww.engine": "Boshqa dvigatel: {name} ({license}) {why}",
   "ww.engine.held": "hozircha taklif etilmaydi: uning litsenziyasi egasini kutmoqda va unga skript yuklanmagan.",
   "ww.engine.ok": "uni shu kompyuterga oʻrnatilganda CadCraft Studio orqali ishga tushirish mumkin.",
+  "ww.settler": "Choʻktirgich: choʻkma qatlam {h} m / {H} m (qiymati {th} g/m3 dan yuqori yoki teng qatlamlar), chiqindi qattiq zarralar {x} g/m3, pastki oqim {u} g/m3.",
+  "ww.settler.key": "Qatlamlar pastdan yuqoriga, qattiq zarralar logarifmik shkalada; oziqlantiruvchi qatlam rangda, choʻkma qatlam soyalangan.",
   "calc.pick": "Kalkulyator",
   "calc.input": "Kirish (JSON)",
   "calc.lede": "Kalkulyatorni tanlang, namuna kirishini tahrirlang va ishga tushiring. Bu hisoblash yordami, muhandislik tasdiqlashi emas: kiritilgan doimiy qiymatlar tekshirish uchun belgilanadi.",

@@ -2,7 +2,7 @@
 title: Ce este nou în 0.7 (versiune anterioară)
 summary: CivilCraft 0.7 adaugă un spațiu de lucru Linii electrice (linii aeriene și cabluri subterane cu bibliotecile proprii, săgeată și tensiune, verificări de distanță și rezistență, tabele de întindere, cantități, planșe și GIS), un spațiu de lucru Amenajări peisagistice (listă de plante, planuri de plantare și tabele, sistematizare peisagistică, pavaje, ziduri și trepte, un calcul orientativ pentru irigații, planșe peisagistice și obiecte libere), volume de clădiri cu limite de zonare pe care le introduceți și ore de soare, spirale clotoidale, coridoare construite din elemente pe fiecare parte, export USD și mai multe instrumente pentru asistenții AI.
 keywords: ce este nou 0.7, versiune anterioară, note de lansare, jurnal de modificări, modificări, 0.7, versiune, funcții noi, peisagistic, spațiu de lucru peisagistic, listă de plante, plante, plantare, tabel de plante, strat, gard viu, sistematizare, platformă, bermă, rigolă, cotă punctuală, analiza pantei, băltire, amenajări dure, pavaj, alee, zid, bordură, rampă, trepte, irigații, aspersor, picurare, planșe peisagistice, obiect liber, volum de clădire, suprafață brută a planșeelor, zonare, retragere, anvelopă, plan de expunere la cer, coeficient de utilizare a terenului, acoperire, ore de soare, umbră, ifc, dezvoltare în bimcraft, spirală, clotoidă, tranziție, ansamblu, trotuar, usd, asistenți, unități, portugheză
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Aceasta este lista modificărilor din CivilCraft 0.7, comparativ cu 0.6. Cele mai mari părți noi sunt spațiile de lucru Linii electrice și Amenajări peisagistice și volumele de clădiri.

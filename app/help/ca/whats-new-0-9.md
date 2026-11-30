@@ -1,11 +1,11 @@
 ---
 title: Novetats de la 0.9 (anteriors)
-summary: Plantilles de corredor i de terreny, encaixos i botons Tria mentre es dibuixa, anàlisi SIG amb una taula d'atributs, estudis d'ombra, producció solar, confort i vent per a un lloc, una vista Render 3D, i els complements Núvols de punts i WaterCraft.
-keywords: novetats 0.9, versió anterior, novetats, 0.9, notes de la versió, plantilles de corredor, plantilles de terreny, editor de plantilles, secció tipus, diversos corredors, encaix, encaixos, tria, moure, copiar, girar, tangent, render, render 3d, anàlisi sig, buffer, superposició, unió espacial, taula d'atributs, estil per atribut, estudi d'ombra, producció solar, utci, confort a l'exterior, estudi de vent, openfoam, núvols de punts, las, laz, watercraft, cabal d'incendi, boca d'incendi, edat de l'aigua, clor, demandes, indicacions, disposició, novetats, notes de la versió, registre de canvis, canvis, 0.8, 0.8.1, versió, noves funcions, pluja, pluvial, estancament, desbordament, moviment de terres, equilibri, desmunt i terraplè, transport, millor ruta, cost mínim, traçat, bassa de detenció, desguàs, buidatge, progrés, topografia, dron, pila d'acopi, adreça a lloc, parcel·la, sòl, inundació, estabilitat de talussos, bishop, assentament, cruïlla, senyalització, senyals, distància de visibilitat, ajust, mínims quadrats, itinerari, mina a cel obert, enllaç de ràdio, fresnel, agulla, encreuament, idiomes, problemes, en directe, dwg
-from: 4664522c
+summary: Plantilles de corredor i de terreny, encaixos i botons Tria mentre es dibuixa, anàlisi SIG amb una taula d'atributs, estudis d'ombra, producció solar, confort i vent per a un lloc, una vista Render 3D, i els complements Núvols de punts i WaterWorks.
+keywords: novetats 0.9, versió anterior, novetats, 0.9, notes de la versió, plantilles de corredor, plantilles de terreny, editor de plantilles, secció tipus, diversos corredors, encaix, encaixos, tria, moure, copiar, girar, tangent, render, render 3d, anàlisi sig, buffer, superposició, unió espacial, taula d'atributs, estil per atribut, estudi d'ombra, producció solar, utci, confort a l'exterior, estudi de vent, openfoam, núvols de punts, las, laz, waterworks, cabal d'incendi, boca d'incendi, edat de l'aigua, clor, demandes, indicacions, disposició, novetats, notes de la versió, registre de canvis, canvis, 0.8, 0.8.1, versió, noves funcions, pluja, pluvial, estancament, desbordament, moviment de terres, equilibri, desmunt i terraplè, transport, millor ruta, cost mínim, traçat, bassa de detenció, desguàs, buidatge, progrés, topografia, dron, pila d'acopi, adreça a lloc, parcel·la, sòl, inundació, estabilitat de talussos, bishop, assentament, cruïlla, senyalització, senyals, distància de visibilitat, ajust, mínims quadrats, itinerari, mina a cel obert, enllaç de ràdio, fresnel, agulla, encreuament, idiomes, problemes, en directe, dwg
+from: 76946178
 ---
 
-Això és el que ha canviat a CivilCraft 0.9, respecte de la 0.8.1. CivilCraft 0.9 forma part de CadCraft Studio 0.9 i de les seves vuit aplicacions. Les parts principals són les plantilles de corredor i de terreny, els encaixos mentre es dibuixa, l'anàlisi SIG, els estudis del sol, la producció solar, el confort i el vent d'un lloc, i dos complements: Núvols de punts i WaterCraft.
+Això és el que ha canviat a CivilCraft 0.9, respecte de la 0.8.1. CivilCraft 0.9 forma part de CadCraft Studio 0.9 i de les seves vuit aplicacions. Les parts principals són les plantilles de corredor i de terreny, els encaixos mentre es dibuixa, l'anàlisi SIG, els estudis del sol, la producció solar, el confort i el vent d'un lloc, i dos complements: Núvols de punts i WaterWorks.
 
 ## Novetats
 
@@ -37,9 +37,9 @@ Això és el que ha canviat a CivilCraft 0.9, respecte de la 0.8.1. CivilCraft 0
 
 - Activeu {{ui:Núvols de punts}} a {{ui:Configuració}} › {{ui:Complements}}; apareix una pestanya Núvols de punts a la fitxa de la dreta. Obriu un fitxer LAS o LAZ, netegeu-lo, classifiqueu-lo en terreny, vegetació i edificis, construïu el terreny, les corbes de nivell i els volums, i exporteu LAS o LAZ. Vegeu [Núvols de punts d'un dron o escàner](topic:point-clouds).
 
-### WaterCraft (complement)
+### WaterWorks (complement)
 
-- Activeu {{ui:WaterCraft (distribució d'aigua)}} a {{ui:Configuració}} › {{ui:Complements}}; apareix una pestanya WaterCraft. Té demandes dels clients, cabal d'incendi a cada boca d'incendi, quina interrupció de canonada importa més, i edat de l'aigua i clor, cada una desada com a CSV. Vegeu [WaterCraft: demandes, cabal d'incendi, interrupcions i edat de l'aigua](topic:watercraft).
+- Activeu {{ui:WaterWorks}} a {{ui:Configuració}} › {{ui:Complements}}; apareix una pestanya WaterWorks. Té demandes dels clients, cabal d'incendi a cada boca d'incendi, quina interrupció de canonada importa més, i edat de l'aigua i clor, cada una desada com a CSV. Vegeu [WaterWorks: demandes, cabal d'incendi, interrupcions i edat de l'aigua](topic:waterworks).
 
 ### Treballar junts
 
@@ -66,7 +66,7 @@ Això és el que ha canviat a CivilCraft 0.9, respecte de la 0.8.1. CivilCraft 0
 - Els núvols de punts es van provar amb fitxers inventats, no amb un vol de dron real. Només es llegeixen LAS i LAZ.
 - L'anàlisi SIG es va provar amb capes inventades.
 - L'ombra, la producció solar i el confort són estimacions de planificació; el vent és un cribratge no validat. Res d'això no és un valor de disseny.
-- WaterCraft és una ajuda al càlcul comprovada amb xarxes inventades. Un enginyer d'aigua decideix quin valor tenen els números.
+- WaterWorks és una ajuda al càlcul comprovada amb xarxes inventades. Un enginyer d'aigua decideix quin valor tenen els números.
 - Els idiomes diferents de l'anglès són esborranys automàtics.
 - Els instal·ladors de Windows no estan signats digitalment, i la imatge de disc de macOS no està notaritzada.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * browser-grade-undo.mjs — civilcraft#5 (0.10.1): landscape_grade on a site with no existing-ground surface is refused ("add points first"), and once
+ * browser-grade-undo.mjs — civilcraft#5 (0.10.1; 0.12 adds landscape_delete): landscape_grade on a site with no existing-ground surface is refused ("add points first"), and once
  * the site has points a grading object made by the tool goes away with the toolbar Undo (the command the Undo button runs), in headless Chromium at
  * https://getcadcraft.com/lab/civilcraft.
  *   node tools/civilcraft-test/browser-grade-undo.mjs [--out <dir>]
@@ -58,6 +58,19 @@ try {
   ok((await grading()) === 0, 'Undo removes the platform the assistant made', await grading());
   await page.evaluate(() => window.civilcraft.command('redo'));
   ok((await grading()) === 1, 'Redo brings it back');
+  // 0.12: landscape_delete / landscape_objects — delete the platform by id, Undo brings it back, Redo removes it
+  const id = r2.body.id;
+  const lst = await call('landscape_objects', {});
+  ok(!lst.isError && lst.body.objects?.some((o) => o.id === id && o.kind === 'grading'), 'landscape_objects lists the platform', lst.text.slice(0, 200));
+  const bad = await call('landscape_delete', { id: 'l99999' });
+  ok(bad.isError && /No landscape object/.test(bad.text) && (await grading()) === 1, 'an unknown id is refused and nothing changes', bad.text.slice(0, 200));
+  const del = await call('landscape_delete', { id });
+  ok(!del.isError && del.body.deleted?.id === id && typeof del.body.undo === 'string' && (await grading()) === 0, 'landscape_delete removes the platform: {deleted, undo}', del.text.slice(0, 200));
+  await page.evaluate(() => window.civilcraft.command('undo'));
+  ok((await grading()) === 1, 'Undo brings the deleted platform back (one step)');
+  await page.evaluate(() => window.civilcraft.command('redo'));
+  ok((await grading()) === 0, 'Redo removes it again');
+  await page.screenshot({ path: path.join(OUT, 'after-delete.png') });
   ok(problems.length === 0, 'no console errors', problems);
 } finally { await browser.close(); }
 console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

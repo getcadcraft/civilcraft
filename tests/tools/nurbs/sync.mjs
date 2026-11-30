@@ -15,10 +15,11 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const LIB = path.join(ROOT, 'lib/nurbs');
 const APPS = path.join(ROOT, 'public_html/assets/apps');
-export const FILES = ['basis.js', 'vec.js', 'curve.js', 'fit.js', 'surface.js', 'construct.js', 'continuity.js', 'match.js', 'analysis.js', 'doc.js', 'step.js', 'iges.js', 'tools.js', 'trim.js', 'solid.js', 'reverse.js', 'blend.js', 'nodes-solid.js', 'cage.js', 'index.js'];
+export const FILES = ['basis.js', 'vec.js', 'curve.js', 'fit.js', 'surface.js', 'construct.js', 'continuity.js', 'match.js', 'analysis.js', 'doc.js', 'step.js', 'iges.js', 'tools.js', 'trim.js', 'solid.js', 'reverse.js', 'blend.js', 'nodes-solid.js', 'cage.js', 'analytic.js', 'brep.js', 'exact.js', 'ssi.js', 'freeform.js', 'sbool.js', 'tween.js', 'index.js'];   // DC.131: tween.js   // 0.12 KRN.1 phase 1: analytic.js, brep.js, exact.js (exact solids); phase 3: ssi.js, freeform.js, sbool.js (free-form faces)
 export const TARGETS = {
   modelcraft: { dir: path.join(APPS, 'modelcraft/dev/nurbs'), files: FILES },
   partcraft: { dir: path.join(APPS, 'partcraft/dev/nurbs'), files: FILES },
+  cadcraft: { dir: path.join(APPS, 'cadcraft/dev/nurbs'), files: ['basis.js', 'vec.js', 'curve.js', 'fit.js', 'tween.js'] },   // DC.131: only what TWEEN needs (CadCraft has no surfaces)
   supercadcraft: { dir: path.join(APPS, 'supercadcraft/dev/nurbs'), files: FILES },   // 0.8 round 3 (nodes_PART_3): the node editor's geometry in Super
 };
 

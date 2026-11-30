@@ -1,0 +1,13 @@
+{
+  "name": "Specification: Calculation example",
+  "description": "A specification for working drawings, filled from the open IFC model: quantities by type, tag values and schedules. Edit the text, then save the document as PDF or Word. Reads the model’s tags (the definitions are listed with the template).",
+  "template": {
+    "format": "cadcraft-doc-template",
+    "version": 1,
+    "key": "spec-calcexample",
+    "trade": "working drawings",
+    "title": "Calculation example",
+    "tags": [],
+    "text": "# Calculation example\n\n**Project:** {{project}}. **Model:** {{file}}. **Issued:** {{date}}.\n\nA calculation block works out figures from the model. Each line is a name, an equals sign and a formula; a formula can use the names above it, numbers with units, and terms in square brackets that read the model: [count IfcDoor], [sum IfcWall NetSideArea]. The results print with their units, here and in the PDF and Word files. A line starting with # is a note.\n\n## Paint for the walls\n\n{{#calc Paint estimate}}\n# read from the model\nwall_area = [sum IfcWall NetSideArea]\n# your assumptions: change them here\ncoats = 2\ncoverage = 10 m^2/L\nwaste = 1.1\n# results\nlitres = wall_area * coats * waste / coverage to L\ntins = ceil(litres / 5 L)\n{{/calc}}\n\nThe walls have {{sum IfcWall NetSideArea}} of net side area, so the estimate is {{calc [sum IfcWall NetSideArea] * 2 * 1.1 / 10 round 1 unit L}} before rounding up to whole tins.\n\n## Door hardware\n\n{{#calc Hinges and handles}}\ndoors = [count IfcDoor]\nhinges_per_door = 3\nhinges = doors * hinges_per_door\nhandles = doors * 2\n{{/calc}}\n\n## Each door\n\n{{#each IfcDoor}}\n### {{name}}\n\n{{#calc}}\nwidth = [qty Width]\nclear_opening = width - 100 mm\n{{/calc}}\n{{/each}}\n"
+  }
+}

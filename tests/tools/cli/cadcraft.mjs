@@ -6,7 +6,7 @@
  *
  *   cadcraft info <file…>                        a drawing (.dwg .dxf), an IFC model, a takeoff (.takeoff.json) or a PDF
  *   cadcraft run <script.scr|.lsp> <drawing> (-o <out.dwg|.dxf> | --in-place) [--version 2018]
- *   cadcraft convert <in.dwg|.dxf> <out.dwg|.dxf> [--version 2018] [--format dwg|dxf2000|dxf]
+ *   cadcraft convert <in.dwg|.dxf> <out.dwg|.dxf> [--version 2018] [--format dwg|dxf2000|dxf2004..dxf2018|dxf2018b|dxf]
  *   cadcraft convert <in…> <folder> --to dwg|dxf  (several at once; 0.7 MCP-HEADLESS)
  *   cadcraft plot <drawing> <out.pdf|.svg> [--layout <name> | --all] [--paper iso-a3] [--portrait] [--scale 1:50|fit] [--color] [--pen 0.25]
  *   cadcraft plot <drawing…> <folder> [--to pdf|svg]
@@ -35,7 +35,7 @@ const USAGE = `cadcraft ${PACKAGE_VERSION} — the CadCraft apps from the comman
 
   cadcraft info <file…>                      .dwg .dxf · .ifc · .takeoff.json · .civilcraft.json · .partcraft.json · .pdf
   cadcraft run <script.scr|.lsp> <drawing> (-o <out.dwg|.dxf> | --in-place) [--version 2018]
-  cadcraft convert <in> <out.dwg|.dxf> [--version 2000|2004|2007|2010|2013|2018] [--format dwg|dxf2000|dxf]
+  cadcraft convert <in> <out.dwg|.dxf> [--version 2000|2004|2007|2010|2013|2018] [--format dwg|dxf2000|dxf2004..dxf2018|dxf2018b|dxf]
   cadcraft convert <site.civilcraft.json|points.csv> <out.xml>   LandXML 1.2 (CivilCraft)
   cadcraft convert <part.partcraft.json> <out.stl|.3mf|.step|.usdz|.usda|.usdc>   a PartCraft part, built (STEP faceted)
   cadcraft convert <manual.partcraft-manual.json> <out.pdf|.svg|.html> [--instructions] [--view <name>] [--paper a4|a3|letter|tabloid] [--layout sheet]
@@ -90,9 +90,9 @@ function targetFormat(out, f) {
   const ext = extOf(out);
   if (!['dwg', 'dxf'].includes(ext)) throw new Usage('The output must end in .dwg or .dxf: ' + out);
   const format = f['--format'] || (ext === 'dxf' ? 'dxf2000' : 'dwg');
-  if (!['dwg', 'dxf2000', 'dxf'].includes(format)) throw new Usage('--format is dwg, dxf2000 or dxf (R12).');
+  if (!['dwg', 'dxf', ...['2000', '2004', '2007', '2010', '2013', '2018'].flatMap((v) => ['dxf' + v, 'dxf' + v + 'b'])].includes(format)) throw new Usage('--format is dwg, dxf (R12), dxf2000 to dxf2018 (text) or dxf2000b to dxf2018b (binary).');   // ORS3.4
   if ((format === 'dwg') !== (ext === 'dwg')) throw new Usage('--format ' + format + ' writes a .' + (format === 'dwg' ? 'dwg' : 'dxf') + ' file.');
-  const version = f['--version'] || '2018';
+  const version = f['--version'] || (/^dxf2000b?$/.test(format) ? '2000' : '2018');   // ORS3.4: DXF 2000 stays the default for a .dxf
   if (!['2000', '2004', '2007', '2010', '2013', '2018'].includes(String(version).replace(/^R/i, ''))) throw new Usage('--version is 2000, 2004, 2007, 2010, 2013 or 2018.');
   return { format, version: String(version).replace(/^R/i, '') };
 }
@@ -103,7 +103,7 @@ const commands = {
   async merge([base, ours, theirs], f, out) {   // 0.8 DC.27: tools/cli/merge.mjs is the same code with git's argument order
     if (!base || !ours || !theirs) throw new Usage('cadcraft merge <base> <ours> <theirs> [-o <out>]');
     const { spawnSync } = await import('node:child_process');
-    const r = spawnSync(process.execPath, [new URL('./merge.mjs', import.meta.url).pathname, base, ours, theirs, ...(f['-o'] || f['--out'] ? ['--out', f['-o'] || f['--out']] : [])], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [new URL('./merge.mjs', import.meta.url).pathname, base, ours, theirs, ...(f['-o'] || f['--out'] ? ['--out', f['-o'] || f['--out']] : [])], { encoding: 'utf8', windowsHide: true });
     if (r.stdout) out.text.push(r.stdout.trimEnd());
     if (r.status === 2) throw new Problem((r.stderr || 'The files could not be merged.').trim());
     out.json = { ok: r.status === 0, conflicts: r.status === 1 };
@@ -137,7 +137,7 @@ const commands = {
       for (const f of d.failing) out.text.push('  failing: ' + f.name + (f.message ? ': ' + f.message : ''));
       return d.failing.length ? 1 : 0;
     }
-    if (/\.civilcraft\.json$/.test(lower)) {   // 0.7 AS.3: a CivilCraft project
+    if (/\.civilcraft(\.json)?$/.test(lower)) {   // 0.7 AS.3: a CivilCraft project   // DC.130: .civilcraft is the app's file name now; the older .civilcraft.json still reads
       const C = await import('./headless/civil.mjs');
       let s;
       try { s = await C.CivilSession.open(readIn(file), file); } catch (e) { throw new Problem(e.message); }
@@ -162,7 +162,7 @@ const commands = {
       out.text.push('Classes: ' + Object.entries(d.classes).map(([k, v]) => k + ' ' + v).join(', '));
       return 0;
     }
-    if (lower.endsWith('.takeoff.json')) {
+    if (lower.endsWith('.takeoff.json') || lower.endsWith('.takeoffcraft')) {   // DC.130: the app's new file name or the older one
       const { TakeoffSession } = await import('./headless/takeoff.mjs');
       let s;
       try { s = await TakeoffSession.open(readIn(file), file); } catch (e) { throw new Problem(e.message); }
@@ -243,7 +243,7 @@ const commands = {
     }
     if (extOf(target) === 'xml') {   // 0.7 AS.3: a CivilCraft project or points file → LandXML
       const C = await import('./headless/civil.mjs');
-      if (!/\.civilcraft\.json$/i.test(file) && !C.POINT_EXTS.includes(extOf(file))) throw new Usage('LandXML is written from a CivilCraft project (.civilcraft.json) or a points file.');
+      if (!/\.civilcraft(\.json)?$/i.test(file) && !C.POINT_EXTS.includes(extOf(file))) throw new Usage('LandXML is written from a CivilCraft project (.civilcraft, or an older .civilcraft.json) or a points file.');   // DC.130
       let s;
       try { s = await C.CivilSession.open(readIn(file), file); } catch (e) { throw new Problem(e.message); }
       const xml = new TextEncoder().encode((await C.civilModules()).landXmlOf(s.project));

@@ -1,0 +1,162 @@
+[
+  {
+    "key": "table-rectangular",
+    "name": "Parametric table, rectangular",
+    "file": "table-rectangular.item.json",
+    "uuid": "4d0806c2-c7f4-572a-8de5-660bc07d57a3",
+    "sha256": "b43a804d4be49a0a08c4cfb6428348b7e220ad7245eadc7d2a8eb5847d8f894e",
+    "changelog": "First version: a parametric block drawn for the starter set."
+  },
+  {
+    "key": "desk-l-shaped",
+    "name": "Parametric desk, L-shaped",
+    "file": "desk-l-shaped.item.json",
+    "uuid": "72d29df4-ab78-51b5-9284-e75ac78f7f08",
+    "sha256": "b4b6d689e9e5b6566e7a5c8b0cbf4d7aaf8df8b25dc65955525bec17f2b88a63",
+    "changelog": "First version: a parametric block drawn for the starter set."
+  },
+  {
+    "key": "door-single-swing",
+    "name": "Parametric door, single swing",
+    "file": "door-single-swing.item.json",
+    "uuid": "89b0292e-8ec9-54df-8205-b7a8a910af4b",
+    "sha256": "29aa6dabfa9080049710ba353ecc7333ef502bd2e4eb7e2652b69ca6f283d879",
+    "changelog": "First version: a parametric block drawn for the starter set."
+  },
+  {
+    "key": "door-double-swing",
+    "name": "Parametric door, double swing",
+    "file": "door-double-swing.item.json",
+    "uuid": "f1b80649-fca5-5258-adff-9c8a0dddd8f2",
+    "sha256": "a322c6dda84ffd583ddd559294aed6c83bf008378a49c59d6caf9c03840247fc",
+    "changelog": "First version: a parametric block drawn for the starter set."
+  },
+  {
+    "key": "window-plan",
+    "name": "Parametric window, plan",
+    "file": "window-plan.item.json",
+    "uuid": "ecf14524-8f70-5cba-9ea7-7c12853e8ae7",
+    "sha256": "a67940506c0521660815213fbb777c0e2ace022b20579ca9f2e2faeb08357a3e",
+    "changelog": "First version: a parametric block drawn for the starter set."
+  },
+  {
+    "key": "parking-row",
+    "name": "Parametric parking row",
+    "file": "parking-row.item.json",
+    "uuid": "ca5fdcd3-e694-50b9-965c-4db55c165556",
+    "sha256": "1cf1aabaf7d937f56e8381b84f5326c019e42d99e2a02ce388ae99cb3a12f19f",
+    "changelog": "First version: a parametric block drawn for the starter set."
+  },
+  {
+    "key": "stair-run",
+    "name": "Parametric stair run, plan",
+    "file": "stair-run.item.json",
+    "uuid": "609a753d-2e9e-5958-81d8-aee9eed592d8",
+    "sha256": "a940617ab036b5485107cbf9f99bbcd0c7aa720055236c744755e0213d4324ac",
+    "changelog": "First version: a parametric block drawn for the starter set."
+  },
+  {
+    "key": "cabinet-run",
+    "name": "Parametric base cabinet run",
+    "file": "cabinet-run.item.json",
+    "uuid": "e30144c8-d424-5d01-94f6-af8957afa164",
+    "sha256": "c9f9a2b874816b6796afd7ae23ecdcec95ef9ac1344fc162d1931f29453a994a",
+    "changelog": "First version: a parametric block drawn for the starter set."
+  },
+  {
+    "key": "shelving-elevation",
+    "name": "Parametric shelving unit, elevation",
+    "file": "shelving-elevation.item.json",
+    "uuid": "d6ec8d12-a12e-5057-8437-99649a15e7db",
+    "sha256": "c2e2202acc8a02a3f1f6688b3fa9c0e3229cd65c244a77d762c9b723f20db210",
+    "changelog": "First version: a parametric block drawn for the starter set."
+  },
+  {
+    "key": "hex-head-top",
+    "name": "Parametric hexagon head screw, top view",
+    "file": "hex-head-top.item.json",
+    "uuid": "8ca4b2dd-4867-5295-bfb0-360519ec7716",
+    "sha256": "05e58915d64df6887ae0b02091be07c348b38a7240d0c469772d1805f1072fa7",
+    "changelog": "First version: a parametric block drawn for the starter set."
+  },
+  {
+    "key": "slotted-hole",
+    "name": "Parametric slotted hole",
+    "file": "slotted-hole.item.json",
+    "uuid": "7e57ab85-22c0-57a3-b291-5cca608782ff",
+    "sha256": "cb3c5ad9efcac2b990ce46b564fc5263a9c9273ea3f7900f6a9b2fc96adec109",
+    "changelog": "First version: a parametric block drawn for the starter set."
+  },
+  {
+    "key": "base-plate-holes",
+    "name": "Parametric base plate with hole pattern",
+    "file": "base-plate-holes.item.json",
+    "uuid": "920b2a5f-98e3-54fd-9a8c-a7eaa5ef356d",
+    "sha256": "843da95a2cf55ca27199e989a295c7cce225e11e0fd1fffc4f899b743e0a7ccc",
+    "changelog": "First version: a parametric block drawn for the starter set."
+  },
+  {
+    "key": "flange-round",
+    "name": "Parametric round flange, face view",
+    "file": "flange-round.item.json",
+    "uuid": "e6df667a-3937-5a30-9b50-50aa213ff3e2",
+    "sha256": "624331abc51f670a3477731ef3b03f24e40a1bef260b23134de95b5da492a020",
+    "changelog": "First version: a parametric block drawn for the starter set."
+  },
+  {
+    "key": "north-arrow",
+    "name": "Parametric north arrow",
+    "file": "north-arrow.item.json",
+    "uuid": "02b1effd-54c6-59c0-96bc-2fb5d0b83141",
+    "sha256": "cb303801cf965e6aa2b1b7830920f26bb62a4342836e44d8aea4face675b4b2c",
+    "changelog": "First version: a parametric block drawn for the starter set."
+  },
+  {
+    "key": "grid-bubble",
+    "name": "Parametric grid line with bubble",
+    "file": "grid-bubble.item.json",
+    "uuid": "129629b2-2790-555a-a48c-9af8caa6cff3",
+    "sha256": "fe5e5cecf1d53601fe5baac6b43a467dae2fef8dfacc25eef47e5a0796a6351c",
+    "changelog": "First version: a parametric block drawn for the starter set."
+  },
+  {
+    "key": "break-line",
+    "name": "Parametric break line",
+    "file": "break-line.item.json",
+    "uuid": "f0be298b-09ef-58a0-8eac-07ce579c8560",
+    "sha256": "29169bc08e6d16a8a45083dda8c467742b33f35d4afe32a07a09355db8ff3d6c",
+    "changelog": "First version: a parametric block drawn for the starter set."
+  },
+  {
+    "key": "ipe-section",
+    "name": "Parametric I-section (IPE), cross-section",
+    "file": "ipe-section.item.json",
+    "uuid": "6e6c97d0-2688-5ce9-bf67-c76a7a1c091d",
+    "sha256": "190f794fe37cd0b08f1b1e9965a006fd5c65246ddd4d94f8ccee2626398acd98",
+    "changelog": "First version: a parametric block drawn for the starter set."
+  },
+  {
+    "key": "bed",
+    "name": "Parametric bed",
+    "file": "bed.item.json",
+    "uuid": "111bc33a-2b7c-550a-be37-6595c68bdc02",
+    "sha256": "ad978702d6918790b09bdf1b78b211f080f33ed9691c29fd2710c899aec6670e",
+    "changelog": "First version: a parametric block drawn for the starter set."
+  },
+  {
+    "key": "conference-table",
+    "name": "Parametric conference table with chairs",
+    "file": "conference-table.item.json",
+    "uuid": "27615369-5eef-5f15-b960-3da42dc6957e",
+    "sha256": "7f4230f36fdb9d51f6cb9748c4afa8cf1e802a7c9e5426f1407bffc043d6ce5d",
+    "changelog": "First version: a parametric block drawn for the starter set."
+  },
+  {
+    "key": "receptacle-symbol",
+    "name": "Parametric receptacle symbol",
+    "file": "receptacle-symbol.item.json",
+    "uuid": "3134a788-ce70-5cfe-a24b-158591ca13be",
+    "sha256": "257024b8a32a0d490f9c4f192e995bf15aabf0295f947897720252c8f7281e5f",
+    "changelog": "First version: a parametric block drawn for the starter set."
+  }
+]

@@ -62,7 +62,7 @@ export function shapeRibbon(data, spec) {
 export function shapeToolbox(groups, spec, kind = 'toolbox') {
   if (!spec || !Array.isArray(spec.groups) || !spec.groups.length) return groups;
   const byId = new Map(groups.map((g) => [g.id, g]));
-  return spec.groups.map((lg) => {
+  const out = spec.groups.map((lg) => {
     const base = byId.get(lg.id);
     const more = base?.more ? base.more.filter((id) => !lg.tools.includes(id)) : [];
     const g = { ...(base || {}), id: lg.id, label: lg.name || base?.label || lg.id, tools: lg.tools.slice(), ...(more.length ? { more } : { more: undefined }) };
@@ -70,6 +70,14 @@ export function shapeToolbox(groups, spec, kind = 'toolbox') {
     if (lg.size) g.size = lg.size;
     return g;
   }).map((g) => { if (g.more === undefined) delete g.more; return g; });
+  // `follow` (only dev adapters set it, for their Simple layouts): an app group the layout does not name but must still show (the workspace
+  // switcher, the open workspace's own tools): after the group `follow` names, else at the end. Without it nothing here changes.
+  for (const g of groups) {
+    if (!g.follow || out.some((x) => x.id === g.id)) continue;
+    const at = out.findIndex((x) => x.id === g.follow);
+    out.splice(at < 0 ? out.length : at + 1, 0, g);
+  }
+  return out;
 }
 
 /** `commands` = the registry's commands [{ id, group, label, … }]; an id it lacks is left out. */

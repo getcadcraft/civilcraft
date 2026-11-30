@@ -173,6 +173,20 @@
   window.addEventListener('scroll', hide, true);
   window.addEventListener('blur', hide);
 
+  // 2026-11-27 (lab): a bar that redraws writes `title` again on a button this engine owns, even under the pointer, and the browser's own bubble
+  // came back over ours. Take it back at once. The same words: nothing else changes (a command's two-stage tip stays); new words: the tip says them.
+  new MutationObserver(function (list) {
+    if (!document.body || !document.body.classList.contains('shell-lab')) return;
+    list.forEach(function (m) {
+      var el = m.target, tip = tips.get(el), text = tip && el.getAttribute('title');
+      if (!tip || text === null) return;
+      if (adhoc.has(el)) return;
+      if (text === el.getAttribute('data-bs-title') || (el.getAttribute('data-ws-reason') || '').trim() !== '') { el.removeAttribute('title'); return; }
+      if (text === '') { el.removeAttribute('title'); el.removeAttribute('data-bs-title'); if (current === tip) hide(); return; }
+      own(el); if (current === tip) stages(tip, el, describe(el));
+    });
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['title'], subtree: true });
+
   var swept = false;
   new MutationObserver(function () {
     if (swept) return; swept = true;

@@ -514,7 +514,7 @@ export async function runSketchToolTests({ ok, section, near, oc, skip = (m) => 
     const sv = solveSketch(t);
     ok(sv.ok && sv.dof === 0, 'projected geometry is fully defined (fixed)');
     const top = { o: [0, 0, 0], x: [1, 0, 0], y: [0, 0, -1], n: [0, 1, 0] };
-    ok(throws(() => T.projectEdge(S.newSketch(), top, circE), /ellipse/), 'a circle tilted to the sketch plane is refused (it would be an ellipse)');
+    ok(throws(() => T.projectEdge(S.newSketch(), top, circE), /edge-on|project_edge_on/), 'a circle seen edge-on is refused (ORS4.20: a tilted one now projects to its exact ellipse, test-ors4-sketch.mjs)');
     const vert = r.edges.find((e) => e.type === 'line' && Math.abs(e.a[0] - e.b[0]) < 1e-9 && Math.abs(e.a[1] - e.b[1]) < 1e-9);
     ok(throws(() => T.projectEdge(S.newSketch(), front, vert), /projects to a point/), 'an edge square to the sketch plane is refused (it projects to a point)');
     ok(throws(() => T.projectEdge(S.newSketch(), front, { type: 'curve', a: [0, 0, 0], b: [1, 1, 0] }), /free-form/), 'a free-form edge is refused');

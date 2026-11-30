@@ -1,0 +1,13 @@
+SAMPLE WRITTEN BY HAND, NOT A RECORDING (see README.txt)
+Info: constrained 'clk' to bel 'X0/Y8/io1'
+Info: constrained 'led' to bel 'X13/Y12/io1'
+Warning: unmatched constraint 'spare' (on line 3)
+Info: Device utilisation:
+Info: 	         ICESTORM_LC:    10/ 7680     0%
+Info: 	        ICESTORM_RAM:     0/   32     0%
+Info: 	               SB_IO:     2/  256     0%
+Info: 	               SB_GB:     1/    8    12%
+Info: Max frequency for clock 'clk$SB_IO_IN_$glb_clk': 311.04 MHz (PASS at 12.00 MHz)
+Info: Routing..
+Info: Max frequency for clock 'clk$SB_IO_IN_$glb_clk': 287.60 MHz (PASS at 12.00 MHz)
+Info: Program finished normally.

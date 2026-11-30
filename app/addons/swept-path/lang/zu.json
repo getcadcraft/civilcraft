@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Akukho ndawo yokupaka elingena: yenza isakhiwo sibe sikhulu noma izindawo zokupaka zibe zincane.",
   "sp.pk.fine": "Imoto ingena endaweni enzima kunazo zonke ingathinti izimoto ezisemaceleni futhi iphakathi komkhawulo wokuphendula wayo.",
   "sp.pk.trouble": "Izindawo zokupaka eziseduze: {n} ziyathintwa; imikhawulo yokuphendula noma yokuphambuka: {p} ifinyelelwe.",
-  "sp.pk.note": "Indawo enzima kunazo zonke iyeyokugcina emgqeni wokugcina. Umzila uyijika elibushelelezi kusuka endleleni ephakathi; umshayeli wangempela angenza kangcono noma kabi."
+  "sp.pk.note": "Indawo enzima kunazo zonke iyeyokugcina emgqeni wokugcina. Umzila uyijika elibushelelezi kusuka endleleni ephakathi; umshayeli wangempela angenza kangcono noma kabi.",
+  "sp.fig.field": "Inombolo",
+  "sp.fig.value": "Ixabiso",
+  "sp.fig.source": "Lapho kufundwe khona",
+  "sp.fig.check": "Ihlolwe umuntu",
+  "sp.fig.link": "vula umbhalo",
+  "sp.fig.read": "ifundwe mhla {date}",
+  "sp.fig.notchecked": "akukahlolwa",
+  "sp.fig.checked": "kuhlolwe {date}",
+  "sp.fig.tick": "Maka {field} njengokuhlolwe ngokumelene nomthombo wayo",
+  "sp.fig.some": "{n} / {total} izibalo zihloliwe. Ibalo alihlolwa kuze kube umuntu lilimaka ngokumelene nombhalo owucashunwayo.",
+  "sp.fig.all": "Izibalo zonke ({total}) zimakiwe njengezihloliwe ngokumelene nemithombo yazo.",
+  "sp.fig.dropped": "Izibalo ezishiywe ngoba umthombo wazo wawungaphelele: {list}."
 }

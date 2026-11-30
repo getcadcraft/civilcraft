@@ -43,7 +43,7 @@ The cell size is chosen for you so that the rectangle around the graded areas ho
 
 - Only the area inside daylight lines is counted. Ground outside them is unchanged.
 - A pad or corridor with a problem is not graded in and adds nothing. If the block says "No volumes yet: a pad needs to grade without problems.", look for a red box above it.
-- Where items overlap, the later one has replaced the earlier inside its daylight line, and the overlap is counted once.
+- Where items overlap, the one on top has replaced the other inside its daylight line and the overlap is counted once: in the total, and in the row of the one on top. Which one is on top, and cutting an area out of an object, is in [Merge and clip](topic:merge-and-clip).
 - No swell or shrink factor is applied. Multiply the results yourself if you need bank, loose or compacted volumes.
 - Topsoil stripping, pavement and subgrade depths, and TIN-to-TIN prism volumes are not available yet.
 

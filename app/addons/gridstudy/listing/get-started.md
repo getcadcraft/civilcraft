@@ -1,0 +1,6 @@
+- Switch the add-on on in Settings, Add-ons, then open the Grid study tab.
+- Under Network press Load example, then open Load flow and press Run load flow.
+- Open Short circuit, Stability and Protection curves and run each on the same network.
+- Open Solar and battery plant, type your load and array, and press Run the year.
+- Open IEC 61850 file to check a station file, or to save the network as SCL.
+- Open Switching transients, Line surges, Traction and railway supply, Wind and hybrid plants, Controller loops or Relay test plans and press the button in each: every fold starts from an example.

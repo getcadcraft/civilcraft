@@ -12,6 +12,8 @@
   "ww.engine": "Outro motor: {name} ({license}) {why}",
   "ww.engine.held": "ainda não está disponível: a licença aguarda decisão do proprietário e não é distribuído nenhum script para este motor.",
   "ww.engine.ok": "pode ser executado através do CadCraft Studio quando estiver instalado neste computador.",
+  "ww.settler": "Decantador: manto de lamas {h} m de {H} m (camadas em ou acima de {th} g/m3), sólidos no efluente {x} g/m3, underflow {u} g/m3.",
+  "ww.settler.key": "Camadas de baixo para cima, sólidos em escala logarítmica; a camada de alimentação está a cor, o manto sombreado.",
   "calc.pick": "Calculadora",
   "calc.input": "Entrada (JSON)",
   "calc.lede": "Escolha uma calculadora, edite a entrada de exemplo e execute-a. É um auxiliar de cálculo, não uma aprovação de engenharia: as constantes escritas ficam marcadas para revisão.",

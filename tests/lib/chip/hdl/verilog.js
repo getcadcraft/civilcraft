@@ -514,10 +514,11 @@ class Parser {
   }
   procBlock(m) {
     const t = this.next();
-    const b = { kind: t.v, reads: new Set(), writes: new Set(), edges: [], line: t.line, col: t.col };
+    const b = { kind: t.v, reads: new Set(), writes: new Set(), edges: [], line: t.line, col: t.col, body: [] };
+    b.stk = [b.body];   // 0.12 EC.16: the statement tree (if / case / assignments) for the clock-domain check and the lint (lib/chip/fpga)
     this.cur = b;
     try { this.statement(m); } finally { this.cur = null; }
-    delete b.edgesDone;
+    delete b.edgesDone; delete b.stk;
     m.blocks.push({ ...b, reads: [...b.reads].sort(), writes: [...b.writes].sort() });
   }
   subprogram(m) {
@@ -612,6 +613,11 @@ class Parser {
   }
 
   /* -------- statements */
+  /** 0.12 EC.16: a block's body as a small tree: { k: 'if', cond: [names], then: [], else: [] | null }, { k: 'case', sel: [names], items: [[…]], def },
+   *  { k: 'asg', lhs: [names], part, nb, rhs: [names], direct: name | null, line, col }. Loops and delays add their statements to the list they are in. */
+  emit(n) { const c = this.cur; if (c && c.stk) c.stk[c.stk.length - 1].push(n); }
+  sub(list, fn) { const c = this.cur; if (c && c.stk) { c.stk.push(list); try { fn(); } finally { c.stk.pop(); } } else fn(); }
+  idsOf(e) { const o = []; collectIds(e, o, false); return [...new Set(o.map((n) => n.name))]; }
   statement(m) {
     const t = this.peek();
     if (t.t === 'kw') switch (t.v) {
@@ -628,18 +634,24 @@ class Parser {
       case 'fork': { this.next(); while (!this.is('join')) { if (this.peek().t === 'eof') this.fail('join'); this.statement(m); } this.next(); return; }
       case 'unique': case 'priority': this.next(); return this.statement(m);
       case 'if': {
-        this.next(); this.expect('(', '"(" after if'); this.read(m, this.expr()); this.expect(')', '")" to close the if condition');
-        this.statement(m);
-        if (this.accept('else')) this.statement(m);
+        this.next(); this.expect('(', '"(" after if'); const ce = this.expr(); this.read(m, ce); this.expect(')', '")" to close the if condition');
+        const node = { k: 'if', cond: this.idsOf(ce), then: [], else: null, line: t.line, col: t.col };
+        if (ce.k === 'id') node.pos = ce.name; else if (ce.k === 'un' && (ce.op === '!' || ce.op === '~') && ce.a && ce.a.k === 'id') node.neg = ce.a.name;
+        this.emit(node);
+        this.sub(node.then, () => this.statement(m));
+        if (this.accept('else')) { node.else = []; this.sub(node.else, () => this.statement(m)); }
         return;
       }
       case 'case': case 'casez': case 'casex': {
-        this.next(); this.expect('('); this.read(m, this.expr()); this.expect(')');
+        this.next(); this.expect('('); const se = this.expr(); this.read(m, se); this.expect(')');
+        const node = { k: 'case', sel: this.idsOf(se), items: [], def: false, line: t.line, col: t.col };
+        this.emit(node);
         while (!this.is('endcase')) {
           if (this.peek().t === 'eof') this.fail('endcase');
-          if (this.accept('default')) { this.accept(':'); this.statement(m); continue; }
-          do this.read(m, this.expr()); while (this.accept(','));
-          this.expect(':', '":" after a case value'); this.statement(m);
+          const item = []; node.items.push(item);
+          if (this.accept('default')) { this.accept(':'); node.def = true; this.sub(item, () => this.statement(m)); continue; }
+          do { const le = this.expr(); this.read(m, le); for (const n of this.idsOf(le)) if (!node.sel.includes(n)) node.sel.push(n); } while (this.accept(','));
+          this.expect(':', '":" after a case value'); this.sub(item, () => this.statement(m));
         }
         this.next(); return;
       }
@@ -662,16 +674,17 @@ class Parser {
     }
     if (this.is('@')) {
       this.next();
-      if (this.accept('*')) { /* @* */ }
+      if (this.accept('*')) { if (this.cur && !this.cur.edgesDone) this.cur.star = true; /* @* */ }
       else if (this.peek().t === 'id') { this.next(); }
       else {
         this.expect('(');
-        if (this.accept('*')) { /* @(*) */ }
+        if (this.accept('*')) { if (this.cur && !this.cur.edgesDone) this.cur.star = true; /* @(*) */ }
         else do {
           let edge = null; if (this.is('posedge') || this.is('negedge')) edge = this.next().v;
           const e = this.expr(); this.read(m, e);
           const base = e.k === 'id' ? e : e.base && e.base.k === 'id' ? e.base : null;
           if (edge && this.cur && !this.cur.edgesDone && base) this.cur.edges.push({ edge, name: base.name });
+          if (!edge && this.cur && !this.cur.edgesDone && base) (this.cur.sens ||= []).push(base.name);   // 0.12 EC.16: the listed signals, for the lint
         } while (this.accept('or') || this.accept(','));
         this.expect(')', '")" to close the event list');
       }
@@ -688,12 +701,14 @@ class Parser {
     }
     if (t.t === 'id' || this.is('{')) {
       const lv = this.lvalue();
-      if (this.is('++') || this.is('--')) { this.next(); this.write(m, lv); this.expect(';'); return; }
+      if (this.is('++') || this.is('--')) { this.next(); this.write(m, lv); { const o = []; collectIds(lv, o, true); const names = [...new Set(o.map((n) => n.name))]; this.emit({ k: 'asg', lhs: names, part: lv.k !== 'id', nb: false, rhs: names, direct: null, line: t.line, col: t.col }); } this.expect(';'); return; }
       const op = this.peek();
       if (!(op.t === 'op' && ['=', '<=', '+=', '-=', '*=', '/=', '&=', '|=', '^=', '<<=', '>>='].includes(op.v))) this.fail('"=" or "<=" in an assignment');
       this.next();
       if (this.is('#')) { this.next(); this.delayValue(); } else if (this.is('@')) { this.next(); this.expect('('); this.skipTo(')'); this.next(); }
-      this.write(m, lv); this.read(m, this.expr());
+      this.write(m, lv); const re = this.expr(); this.read(m, re);
+      { const o = []; collectIds(lv, o, true); const ix = []; collectIndexIds(lv, ix); const self = op.v !== '=' && op.v !== '<=' ? o.map((n) => n.name) : [];
+        this.emit({ k: 'asg', lhs: [...new Set(o.map((n) => n.name))], part: lv.k !== 'id', nb: op.v === '<=', rhs: [...new Set([...this.idsOf(re), ...ix.map((n) => n.name), ...self])], direct: re.k === 'id' ? re.name : null, line: t.line, col: t.col }); }
       this.expect(';', '";" after an assignment'); return;
     }
     return this.fail('a statement');

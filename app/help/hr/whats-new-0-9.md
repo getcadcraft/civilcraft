@@ -1,11 +1,11 @@
 ---
 title: Što je novo u 0.9 (ranije)
-summary: Predlošci koridora i terena, hvatanja i gumbi Pick pri crtanju, GIS analiza s tablicom atributa, studije sjene, solarnog prinosa, udobnosti i vjetra za lokaciju, 3D prikaz Render te dodaci Oblaci točaka i WaterCraft.
-keywords: što je novo 0.9, ranije izdanje, što je novo, 0.9, bilješke o izdanju, predlošci koridora, predlošci terena, urednik predložaka, tipični poprečni presjek, više koridora, hvatanje, hvatanja, pick, pomakni, kopiraj, zakreni, tangenta, render, 3d render, gis analiza, pufer, preklapanje, prostorno spajanje, tablica atributa, stiliziraj po atributu, studija sjene, solarni prinos, utci, toplinska udobnost, studija vjetra, openfoam, oblaci točaka, las, laz, watercraft, protupožarni protok, hidrant, starost vode, klor, potražnje, savjeti, raspored, oborina, bujica, ponderiranje, zemljani radovi, ravnoteža, prijevoz, najbolja trasa, najkraći put, trasa, retencija, ispust, pražnjenje, slobodna visina, napredak, izmjera, dron, odlagalište, adresa, parcela, tlo, poplava, nosivost pokosa, bishop, slijeganje, raskrižje, oznake, preglednost, izjednačenje, poligonski vlak, kop, radioveza, fresnel, skretnica, križna veza, izdanje, problemi, live, dwg
-from: 4664522c
+summary: Predlošci koridora i terena, hvatanja i gumbi Pick pri crtanju, GIS analiza s tablicom atributa, studije sjene, solarnog prinosa, udobnosti i vjetra za lokaciju, 3D prikaz Render te dodaci Oblaci točaka i WaterWorks.
+keywords: što je novo 0.9, ranije izdanje, što je novo, 0.9, bilješke o izdanju, predlošci koridora, predlošci terena, urednik predložaka, tipični poprečni presjek, više koridora, hvatanje, hvatanja, pick, pomakni, kopiraj, zakreni, tangenta, render, 3d render, gis analiza, pufer, preklapanje, prostorno spajanje, tablica atributa, stiliziraj po atributu, studija sjene, solarni prinos, utci, toplinska udobnost, studija vjetra, openfoam, oblaci točaka, las, laz, waterworks, protupožarni protok, hidrant, starost vode, klor, potražnje, savjeti, raspored, oborina, bujica, ponderiranje, zemljani radovi, ravnoteža, prijevoz, najbolja trasa, najkraći put, trasa, retencija, ispust, pražnjenje, slobodna visina, napredak, izmjera, dron, odlagalište, adresa, parcela, tlo, poplava, nosivost pokosa, bishop, slijeganje, raskrižje, oznake, preglednost, izjednačenje, poligonski vlak, kop, radioveza, fresnel, skretnica, križna veza, izdanje, problemi, live, dwg
+from: 76946178
 ---
 
-Ovo se promijenilo u CivilCraft 0.9 u odnosu na 0.8.1. CivilCraft 0.9 dio je CadCraft Studio 0.9 i njegovih osam aplikacija. Velike cjeline su predlošci koridora i terena, hvatanja pri crtanju, GIS analiza, studije sunca, solarnog prinosa, udobnosti i vjetra za lokaciju te dva dodatka: Oblaci točaka i WaterCraft.
+Ovo se promijenilo u CivilCraft 0.9 u odnosu na 0.8.1. CivilCraft 0.9 dio je CadCraft Studio 0.9 i njegovih osam aplikacija. Velike cjeline su predlošci koridora i terena, hvatanja pri crtanju, GIS analiza, studije sunca, solarnog prinosa, udobnosti i vjetra za lokaciju te dva dodatka: Oblaci točaka i WaterWorks.
 
 ## Novo
 
@@ -37,9 +37,9 @@ Ovo se promijenilo u CivilCraft 0.9 u odnosu na 0.8.1. CivilCraft 0.9 dio je Cad
 
 - Uključite {{ui:Oblaci točaka}} u {{ui:Postavke}} › {{ui:Dodaci}}; pojavljuje se kartica Oblaci točaka u desnom panelu. Otvorite LAS ili LAZ datoteku, očistite je, razvrstajte u tlo, vegetaciju i zgrade, izradite tlo, izohipse i volumene te izvezite LAS ili LAZ. Vidi [Oblaci točaka iz drona ili skenera](topic:point-clouds).
 
-### WaterCraft (dodatak)
+### WaterWorks (dodatak)
 
-- Uključite {{ui:WaterCraft (distribucija vode)}} u {{ui:Postavke}} › {{ui:Dodaci}}; pojavljuje se kartica WaterCraft. Ima potražnje od korisnika, protupožarni protok na svakom hidrantu, koji ispad magistrale najviše važi, te starost vode i klor, a svaki se sprema kao CSV. Vidi [WaterCraft: potražnje, protupožarni protok, ispadi i starost vode](topic:watercraft).
+- Uključite {{ui:WaterWorks}} u {{ui:Postavke}} › {{ui:Dodaci}}; pojavljuje se kartica WaterWorks. Ima potražnje od korisnika, protupožarni protok na svakom hidrantu, koji ispad magistrale najviše važi, te starost vode i klor, a svaki se sprema kao CSV. Vidi [WaterWorks: potražnje, protupožarni protok, ispadi i starost vode](topic:waterworks).
 
 ### Zajednički rad
 
@@ -66,7 +66,7 @@ Ovo se promijenilo u CivilCraft 0.9 u odnosu na 0.8.1. CivilCraft 0.9 dio je Cad
 - Oblaci točaka testirani su na izmišljenim datotekama, a ne na stvarnom snimku drona. Čitaju se samo LAS i LAZ.
 - GIS analiza testirana je na izmišljenim slojevima.
 - Sjena, solarni prinos i udobnost su procjene za planiranje; vjetar je nepotvrđen grubi pregled. Ništa od toga nije projektna vrijednost.
-- WaterCraft je pomoćno sredstvo za proračun provjereno na izmišljenim mrežama. Inženjer za vodu odlučuje što brojevi vrijede.
+- WaterWorks je pomoćno sredstvo za proračun provjereno na izmišljenim mrežama. Inženjer za vodu odlučuje što brojevi vrijede.
 - Jezici osim engleskog su strojne radne verzije dok ih izvorni govornik ne pročita.
 - Instalateri za Windows nisu potpisani kodom, a disk slika za macOS nije notarizirana.
 

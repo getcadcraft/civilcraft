@@ -2,7 +2,7 @@
 title: Yang baru di 0.7 (sebelumnya)
 summary: CivilCraft 0.7 menambahkan Ruang kerja saluran listrik (saluran udara dan kabel bawah tanah dengan pustaka Anda sendiri, lendutan dan tegangan, pemeriksaan jarak bebas dan kekuatan, tabel penarikan kabel, kuantitas, lembar dan GIS), Ruang kerja lanskap (daftar tanaman, rencana penanaman dan jadwal, grading lanskap, perkerasan, dinding dan tangga, alat bantu hitung irigasi, lembar lanskap dan objek bentuk bebas), massa bangunan dengan batas zonasi yang Anda ketik serta jam penyinaran matahari, spiral klotoid, koridor yang dibangun dari bagian di setiap sisi, ekspor USD, dan lebih banyak alat untuk asisten AI.
 keywords: yang baru 0.7, rilis sebelumnya, catatan rilis, changelog, perubahan, 0.7, versi, fitur baru, lanskap, ruang kerja lanskap, daftar tanaman, tanaman, penanaman, jadwal tanaman, bedengan, pagar tanaman, grading, platform, berm, swale, elevasi titik, analisis kemiringan, genangan, hardscape, perkerasan, jalur, dinding, kanstin, ramp, tangga, irigasi, sprinkler, tetes, lembar lanskap, objek bentuk bebas, massa bangunan, massing, luas lantai kotor, zonasi, sempadan, amplop, bidang paparan langit, FAR, KDB, jam penyinaran matahari, bayangan, ifc, kembangkan di bimcraft, spiral, klotoid, transisi, rakitan, kanstin, selokan, trotoar, usd, asisten, satuan, portugis
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Ini yang berubah di CivilCraft 0.7, dibandingkan dengan 0.6. Bagian baru terbesarnya adalah Ruang kerja saluran listrik dan Ruang kerja lanskap, serta massa bangunan.

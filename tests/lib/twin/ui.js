@@ -17,7 +17,7 @@ import { sampleTracks, bakeAnim } from './bake.js';
 import { usdaOf } from './usd.js';
 import { CELLS, buildCell, billOfMaterials, bomCsv } from './templates.js';
 import { parseMeasured, compareMeasured, compareCsv } from './measured.js';
-import { applyJobs, jointPoses, ITEM_OK } from './jobs.js';
+import { applyJobs, jointPoses, carriedPoses, ITEM_OK } from './jobs.js';
 import { cleanBehaviours, matchFace, runConveyor, runJoint, runScene, faceAxes, describeFace } from './behaviours.js';
 
 export const CSS = `
@@ -27,6 +27,7 @@ export const CSS = `
 .twin details{border:1px solid var(--ws-line,#8884);border-radius:4px;padding:.3rem .5rem}
 .twin summary{cursor:pointer;font-weight:600;padding:.15rem 0}
 .twin .tw-row{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin:.3rem 0}
+.twin .tw-carries{border:0;padding:0;margin:.3rem 0 0;display:flex;flex-wrap:wrap;gap:.15rem .6rem}.twin .tw-carries legend{font-size:.8rem;margin:0 0 .1rem;padding:0;float:left;width:100%}.twin .tw-carries label{font-size:.8rem}
 .twin label{display:inline-flex;gap:.3rem;align-items:center}
 .twin input[type=number]{width:4.6rem}
 .twin input[type=range]{flex:1;min-width:6rem}
@@ -101,7 +102,7 @@ export function mountTwin(el, host) {
   /** Joints move the part in the view: each joint linked to a flow item turns or slides while loads are on that item (jobs.js). */
   function drawJoints(time) {
     const v = R.tv; if (!v || !BH() || !R.result || !host.behaviours.soup) return;
-    const poses = jointPoses(S.behaviours, R.result.trace, time, jobResolve);
+    const poses = carriedPoses(jointPoses(S.behaviours, R.result.trace, time, jobResolve), S.behaviours, (key) => host.behaviours.matrix(key));   // + the parts each joint carries
     v.drawJoints(poses, (key) => host.behaviours.soup(key));
   }
   function tick(prev) {
@@ -496,6 +497,19 @@ export function mountTwin(el, host) {
     R.bh.results[id] = out; render();
     return out;
   }
+  /** A joint's "Carries" list (TW.13): the other parts that move with it in the view, one tick box each. */
+  function bhCarries(b, parts) {
+    const others = parts.filter((p) => p.key !== b.part);
+    if (!others.length) return null;
+    const set = (key, on) => {
+      const cur = (b.carries || []).filter((k) => k !== key); if (on) cur.push(key);
+      if (cur.length) b.carries = cur; else delete b.carries;
+      save(); if (R.result) drawJoints(R.playT); render();
+    };
+    return h('fieldset', { class: 'tw-carries', 'data-tw-bh-carries': b.id }, h('legend', { text: t('twin.bh.carries') }),
+      others.map((p) => h('label', {}, h('input', { type: 'checkbox', 'data-tw-bh-carry': b.id + ':' + p.key, checked: (b.carries || []).includes(p.key), onchange: (e) => set(p.key, e.target.checked) }), ' ', p.name || p.key)),
+      (b.carries || []).some((k) => !parts.some((p) => p.key === k)) ? h('p', { class: 'tw-note', text: t('twin.bh.carriesGone') }) : null);
+  }
   function viewBehaviours() {
     const A = BH(), k = R.bh;
     if (!A) return null;
@@ -509,7 +523,7 @@ export function mountTwin(el, host) {
         h('td', {}, h('span', { class: m.status === 'lost' ? 'tw-bad' : '', 'data-tw-bh-status': b.id, text: bhStatusText(m) }), res ? h('p', { class: res.ok ? 'tw-ok' : 'tw-bad', 'data-tw-bh-result': b.id, text: res.text }) : null),
         h('td', {}, h('label', {}, t('twin.bh.flow'), h('select', { 'data-tw-bh-flow': b.id, onchange: (e) => { b.flow = e.target.value; save(); R.result = null; R.player = null; drawEquipment(); render(); } },
           h('option', { value: '', text: t('twin.bh.flowNone'), selected: !b.flow }), (L()?.items || []).filter((i) => ITEM_OK[b.kind].includes(i.kind)).map((i) => h('option', { value: i.id, text: i.id, selected: b.flow === i.id })))),
-          jobLine(b)),
+          jobLine(b), b.kind === 'joint' ? bhCarries(b, parts) : null),
         h('td', {}, btn(t('twin.bh.test'), () => bhTest(b.id), { id: 'bh-test-' + b.id }), ' ', btn(t('twin.bh.remove'), () => bhRemove(b.id), { id: 'bh-remove-' + b.id })));
     });
     return section('behaviours', t('twin.bh.title'),

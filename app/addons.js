@@ -64,6 +64,10 @@
  *   api.help(topics)       add compiled help topics to the help panel (done for you when addon.json has "help")
  *   api.renderEngines.register(def) / .remove(id)   (1.4, 0.8 RE.7, needs engine.run) a render engine; see ADDONS-SPEC § 16
  *   api.ui.panelTab · api.rules · api.model   (1.4, 0.8 REG.1 step 4) the host APIs every app shares — see sharedApi below and hostApi()
+ *   api.ownData            (1.5, 0.12 EC.23, needs library.data) the person's own data kept in their Library as kind `data`: signedIn(), list(format),
+ *                          get(id), put({id?, name, description, sourceName, block}), remove(id). The host holds the sign-in; see ownDataHost below and ADDONS-SPEC § 21
+ *   api.ui.busy(title, async (job) => …, opts)   (FX.647) the shell's "working on it" card (app-busy.js): job.stage / count / progress / signal; ADDONS-SPEC § 22
+ *   api.jobs.run(path, fn, args, {onProgress, signal, transfer})   (FX.647, needs jobs.run) one of its own modules' functions in a worker (jobsHost below)
  */
 
 export const LOADER_VERSION = 1;
@@ -309,6 +313,169 @@ function makeT(strings, locale) {
   };
 }
 
+// ------------------------------------------------------------------ api.jobs (FX.647, 2026-11-29)
+/**
+ * api.jobs.run(path, fn, args, { onProgress(f, detail), signal, transfer }) → Promise<result> — run fn(args, ctx) exported by one of the
+ * add-on's OWN modules (path inside its folder or package, as api.url takes it) in a module worker, off the page's thread
+ * (addon-job-worker.js, one worker per job). ctx = { progress(f 0..1, detail), cancelled() }. signal aborted (e.g. the busy card's
+ * job.signal) → the job is told, ended after JOB_GRACE_MS, and the promise rejects with code 'cancelled'. Needs the manifest permission
+ * "jobs.run"; without it the add-on has no api.jobs. No Worker (Node tests): the function runs on the page, with the same ctx.
+ * Errors carry code: 'cancelled' | 'bad_path' | 'bad_fn' | 'job_failed' | 'worker_failed'.
+ */
+export const JOBS_PERMISSION = 'jobs.run';
+export const JOB_GRACE_MS = 250;
+const JOB_FN_RE = /^[A-Za-z_$][A-Za-z0-9_$]{0,63}$/;
+export function jobsHost(urlFor, { workerUrl = null, makeWorker = null } = {}) {
+  const fail = (code, message) => Object.assign(new Error(message || code), { code });
+  return {
+    run(path, fn, args = null, { onProgress = null, signal = null, transfer = [] } = {}) {
+      const url = typeof path === 'string' && !/^[a-z][a-z0-9+.-]*:/i.test(path) ? urlFor(path) : null;   // the add-on's own file, never a URL
+      if (!url) return Promise.reject(fail('bad_path', 'jobs.run: a module of the add-on’s own package'));
+      if (!JOB_FN_RE.test(String(fn))) return Promise.reject(fail('bad_fn', 'jobs.run: the name of an exported function'));
+      if (signal && signal.aborted) return Promise.reject(fail('cancelled'));
+      const progress = (f, detail) => { try { if (typeof onProgress === 'function') onProgress(f, detail); } catch { /* add-on */ } };
+      const canWork = typeof Worker === 'function' && (workerUrl || makeWorker);
+      if (!canWork) {   // on the page: same contract, no thread of its own
+        let stop = false;
+        signal?.addEventListener('abort', () => { stop = true; }, { once: true });
+        return import(url).then(async (mod) => {
+          if (typeof mod[fn] !== 'function') throw fail('bad_fn', fn + ' is not a function of the job module');
+          const v = await mod[fn](args, { progress, cancelled: () => stop });
+          if (stop) throw fail('cancelled');
+          return v;
+        });
+      }
+      return new Promise((resolve, reject) => {
+        let w;
+        try {
+          if (makeWorker) w = makeWorker();
+          else {
+            // started from a blob: stub that imports the worker script, as PartCraft's own workers are: a blob: worker takes the page's
+            // cross-origin isolation (PartCraft's page is COEP require-corp), where a worker loaded straight from its URL would need a COEP header of its own
+            const stub = URL.createObjectURL(new Blob(['import ' + JSON.stringify(workerUrl) + ';\n'], { type: 'text/javascript' }));
+            try { w = new Worker(stub, { type: 'module', name: 'add-on job' }); } finally { setTimeout(() => URL.revokeObjectURL(stub), 60000); }
+          }
+        } catch (e) { reject(fail('worker_failed', e && e.message)); return; }
+        let over = false, grace = null;
+        const end = (fnEnd, v) => { if (over) return; over = true; if (grace) clearTimeout(grace); try { w.terminate(); } catch { /* gone */ } signal?.removeEventListener('abort', onAbort); fnEnd(v); };
+        const onAbort = () => { try { w.postMessage({ t: 'cancel' }); } catch { /* gone */ } grace = setTimeout(() => end(reject, fail('cancelled')), JOB_GRACE_MS); };
+        signal?.addEventListener('abort', onAbort, { once: true });
+        w.onmessage = (ev) => {
+          const m = ev.data || {};
+          if (m.t === 'progress') progress(m.f, m.detail);
+          else if (m.t === 'done') { if (signal?.aborted) end(reject, fail('cancelled')); else end(resolve, m.value); }   // a job that saw Stop and returned is still a stopped job (same as on the page)
+          else if (m.t === 'error') end(reject, fail(signal?.aborted ? 'cancelled' : (m.code || 'job_failed'), m.message));
+        };
+        w.onerror = (ev) => { ev.preventDefault?.(); end(reject, fail('worker_failed', ev.message)); };
+        try { w.postMessage({ t: 'run', url, fn: String(fn), args }, Array.isArray(transfer) ? transfer : []); } catch (e) { end(reject, fail('job_failed', e && e.message)); }
+      });
+    },
+  };
+}
+
+// ------------------------------------------------------------------ api.ownData (add-on API 1.5, 0.12 EC.23)
+
+/**
+ * "Your own data": a set an add-on keeps for the person is a private Library item of kind `data`. The host does the talking, with the page's own Library
+ * sign-in (sessionStorage `<app>.library.token`, kept by the app's Library panel); the add-on never sees the token, the base path or any other kind of item.
+ * Given to an add-on only when its manifest lists the permission `library.data` (AddonLoader.baseApi).
+ *   signedIn() → bool · list(format) → [{id, name, format, description, sourceName, updatedAt}] · get(id) → {name, block, description}
+ *   put({id?, name, description, sourceName, block}) → {id} · remove(id)
+ * Errors carry .code: 'closed' (My objects is not open yet), 'signin', 'server', 'network', 'missing', 'size'.
+ * The host forces kind `data`: list asks for it, put writes it, get and remove read the item's own kind first and refuse any other.
+ */
+export const OWNDATA_PERMISSION = 'library.data';
+const OD_BASE = '/api/v1/library';
+const OD_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function ownDataHost({ app, fetchFn = null, sessionStore = null } = {}) {
+  const slug = String(app || '').replace(/[^a-z0-9-]/g, '');
+  const key = slug + '.library.token';
+  const fail = (code, message, status) => Object.assign(new Error(message || code), { code, status });
+  const ss = () => { try { return sessionStore || g.sessionStorage || null; } catch { return null; } };
+  // CadCraft keeps the bare token, BimCraft a JSON {token, expires_at}
+  const token = () => {
+    try {
+      const s = ss(), raw = s && slug ? s.getItem(key) : null;
+      if (!raw) return null;
+      if (raw[0] === '{') { const o = JSON.parse(raw); return o && typeof o.token === 'string' && o.token && (!o.expires_at || Date.parse(o.expires_at) > Date.now()) ? o.token : null; }
+      return raw;
+    } catch { return null; }
+  };
+  const forget = () => { try { const s = ss(); s && s.removeItem(key); } catch { /* the page's own */ } };
+  const versions = new Map();
+  async function request(path, { method = 'GET', body = null, raw = false } = {}) {
+    const tk = token();
+    if (!tk) throw fail('signin', 'not signed in');
+    const headers = { Accept: 'application/json', Authorization: 'Bearer ' + tk };
+    if (body) headers['Content-Type'] = 'application/json';
+    let res;
+    try { res = await (fetchFn || g.fetch)(OD_BASE + path, { method, headers, body: body ? JSON.stringify(body) : undefined, credentials: 'omit' }); }
+    catch { throw fail('network', 'the Library could not be reached'); }
+    if (raw && res.ok) return res;
+    let json = null;
+    try { json = await res.json(); } catch { /* not JSON */ }
+    const msg = json && typeof json.message === 'string' ? json.message.slice(0, 300) : '';
+    if (res.status === 401) { forget(); throw fail('signin', msg || 'the sign-in ended', 401); }
+    if (res.status === 404 && (/my objects is not open/i.test(msg) || (method !== 'DELETE' && path.startsWith('/my-items')))) throw fail('closed', msg || 'My objects is not open yet.', 404);
+    if (!res.ok || !json || json.status === 'error') throw fail(res.status === 404 ? 'missing' : res.status === 413 ? 'size' : 'server', msg || 'the Library answered ' + res.status, res.status);
+    return json.data ?? {};
+  }
+  const uuidOf = (id) => { if (!OD_UUID.test(String(id))) throw fail('missing', 'not a Library id'); return String(id).toLowerCase(); };
+  // the item's own kind, read from the Library before anything is read or removed; the version rides along
+  async function dataItem(uuid) {
+    const d = await request('/items/' + uuid);
+    const it = d.item || {};
+    if (it.kind !== 'data') throw fail('missing', 'that Library item is not a set of your own data');
+    const v = Number(it.version || it.latest_version || (Array.isArray(it.versions) && it.versions.length ? Math.max(...it.versions.map((x) => +x.version || 0)) : 0)) || 1;
+    return v;
+  }
+  return Object.freeze({
+    signedIn: () => !!token(),
+    async list(format) {
+      const out = [];
+      for (let page = 1; page <= 6; page++) {
+        const p = new URLSearchParams({ kind: 'data', page: String(page), per: '48' });
+        if (format) p.set('format', String(format));
+        const d = await request('/my-items?' + p);
+        const items = Array.isArray(d.items) ? d.items : [];
+        for (const it of items) {
+          if (!it || !OD_UUID.test(String(it.uuid)) || it.kind !== 'data') continue;
+          const v = Number(it.version || it.latest_version || it.current_version || 0);
+          if (v > 0) versions.set(it.uuid, v);
+          out.push({ id: it.uuid, name: it.name, format: it.data_format || format, description: it.description, sourceName: it.source_name || '', updatedAt: it.updated_at || null });
+        }
+        if (!items.length || out.length >= (+d.total || 0)) break;
+      }
+      return out;
+    },
+    async get(id) {
+      const uuid = uuidOf(id);
+      const v = await dataItem(uuid);
+      versions.set(uuid, v);
+      const res = await request('/items/' + uuid + '/' + v + '/item.json?dynamic=1', { raw: true });
+      let item = null;
+      try { item = JSON.parse(await res.text()); } catch { throw fail('server', 'the Library sent a file that is not JSON'); }
+      if (!item || typeof item !== 'object' || item.kind !== 'data' || !item.data) throw fail('missing', 'that Library item holds no data');
+      return { name: item.name, block: item.data, description: item.description };
+    },
+    async put({ id, name, description, sourceName, block } = {}) {
+      const body = { item: { format: 1, kind: 'data', name, description: description || '', data: block }, source_name: String(sourceName || '').slice(0, 160) };
+      if (id) { body.uuid = uuidOf(id); await dataItem(body.uuid); }   // a new version only of a set that is data
+      const d = await request('/my-items', { method: 'POST', body });
+      const uuid = d.uuid || (d.item && d.item.uuid) || body.uuid;
+      if (!uuid || !OD_UUID.test(String(uuid))) throw fail('server', 'the Library did not say where it was kept');
+      if (d.version) versions.set(uuid, +d.version); else versions.delete(uuid);
+      return { id: uuid };
+    },
+    async remove(id) {
+      const uuid = uuidOf(id);
+      await dataItem(uuid);
+      await request('/my-items?uuid=' + uuid, { method: 'DELETE' });
+      versions.delete(uuid);
+    },
+  });
+}
+
 // ------------------------------------------------------------------ the loader
 
 export class AddonLoader {
@@ -339,6 +506,10 @@ export class AddonLoader {
     this.storage = o.storage !== undefined ? o.storage : (() => { try { return g.localStorage || null; } catch { return null; } })();
     this.hostBase = String(o.hostBase || new URL('../', this.base));   // where the app's own modules (host:) and its bundled engines (engine:) live: the build folder
     if (!this.hostBase.endsWith('/')) this.hostBase += '/';
+    this.ownDataOpts = { fetchFn: typeof o.fetchFn === 'function' ? o.fetchFn : null, sessionStore: o.sessionStore || null };   // api.ownData (tests pass a fake fetch and sessionStorage)
+    // api.jobs (FX.647): the worker script is this file's neighbour (every build carries both); tests may pass makeJobWorker, or null for "no worker"
+    this.makeJobWorker = typeof o.makeJobWorker === 'function' ? o.makeJobWorker : null;
+    this.jobWorkerUrl = o.jobWorkerUrl !== undefined ? o.jobWorkerUrl : (() => { try { return new URL('./addon-job-worker.js', import.meta.url).href; } catch { return null; } })();
     this.engineResolver = typeof o.engineResolver === 'function' ? o.engineResolver : null;   // (name, range) → {version, files} | null: a downloaded engine package (AL.5); null = use the app's own copy
     this.engineLinks = new Map();   // 'name@version' → linked engine files, one copy per page however many add-ons use it
     this.importer = o.importer || ((u) => import(/* @vite-ignore */ u));
@@ -378,8 +549,12 @@ export class AddonLoader {
 
   /** Find, check and activate everything. Never throws. */
   async start() {
-    if (this.started) return this.list();
+    if (this.started) return this.whenStarted ? this.whenStarted.then(() => this.list()) : this.list();
     this.started = true;
+    // FX.677: `whenStarted` resolves when this start is over, so a second caller (the account mount, app-addons-account-mount.js) waits for
+    // discover() and the activations instead of seeing an empty list and activating the same add-on a second time
+    let done; this.whenStarted = new Promise((r) => { done = r; });
+    try {
     await this.discover();
     // PERF.52: fetch every ready bundled add-on's entry module at once; activation below stays serial and in the same order
     // (an import() of an already-requested URL resolves from the same module record, so nothing runs twice).
@@ -391,6 +566,7 @@ export class AddonLoader {
     for (const e of this.entries.values()) if (e.state === 'ready') await this.activate(e);
     this.changed();
     this.mountSettings();
+    } finally { done(); }
     return this.list();
   }
 
@@ -505,6 +681,10 @@ export class AddonLoader {
       license: (this.licenseFor && this.licenseFor(e.id)) || NO_LICENSE,   // a free add-on never calls it; a paid one asks has()/active() (addon-license.js)
       log: (...a) => { try { console.info('[' + e.id + ']', ...a); } catch { /* no console */ } },
       help: (topics) => { try { if (typeof window !== 'undefined' && window.cadcraftHelp && window.cadcraftHelp.addTopics) window.cadcraftHelp.addTopics(e.id, topics); } catch { /* help panel */ } },
+      // 1.5, 0.12 EC.23: only an add-on whose manifest lists "library.data"; without it the property is absent
+      ...((e.manifest.permissions || []).includes(OWNDATA_PERMISSION) ? { ownData: ownDataHost({ app: this.app, ...this.ownDataOpts }) } : {}),
+      // FX.647: only an add-on whose manifest lists "jobs.run"; its own modules in a worker (addon-job-worker.js beside this file)
+      ...((e.manifest.permissions || []).includes(JOBS_PERMISSION) ? { jobs: jobsHost((p) => this.urlOf(e, p), { workerUrl: this.jobWorkerUrl, makeWorker: this.makeJobWorker }) } : {}),
     };
   }
 
@@ -584,6 +764,50 @@ export class AddonLoader {
       ]).finally(() => clearTimeout(timer));
       if (typeof r === 'function') e.cleanups.push(r);
       if (e.manifest.help) {
+        // PERF.52: the add-on's help module is fetched when someone asks for help (F1, a Help button, the palette, cadcraftHelp.*), not at activation.
+        // Only where the help panel is on the page; `localStorage cc-addon-help = "eager"` puts the old behaviour back.
+        if (this.deferHelp(e, () => this.loadAddonHelp(e, api, base))) { /* later */ } else await this.loadAddonHelp(e, api, base);
+      }
+      e.state = 'active';
+      e.reason = e.unsigned ? 'unsigned-dev' : '';
+      e.detail = '';
+      this.changed();
+      return true;
+    } catch (error) {
+      return fail(e.mod ? 'activate' : 'import', error);
+    }
+  }
+
+  /** PERF.52: queue an add-on's help load for the first ask. → true when queued (the caller does not load it now). */
+  deferHelp(e, fn) {
+    let eager = false;
+    try { eager = g.localStorage && g.localStorage.getItem('cc-addon-help') === 'eager'; } catch { eager = false; }
+    const H = g.cadcraftHelp;
+    if (eager || !H || typeof H.addTopics !== 'function' || typeof g.document === 'undefined' || !g.document.addEventListener) return false;
+    if (!this.helpPending) {
+      this.helpPending = new Map();
+      const flush = () => {
+        const list = [...this.helpPending.values()];
+        this.helpPending.clear();
+        return Promise.all(list.map((x) => (x.e.api ? x.fn().catch(() => {}) : null)));   // an add-on switched off meanwhile has no api
+      };
+      this.flushHelp = flush;
+      const ask = () => { if (this.helpPending.size) flush(); };
+      g.addEventListener('click', (ev) => { if (ev.target && ev.target.closest && ev.target.closest('[data-help-open]')) ask(); }, true);   // window capture: before the panel's own listeners
+      g.addEventListener('keydown', (ev) => { if (ev.key === 'F1') ask(); }, true);
+      const panel = g.document.querySelector('[data-help-panel]');   // however it was opened (F1, a button, a command, cadcraftHelp.open): the panel showing is the ask
+      if (panel && g.MutationObserver) new g.MutationObserver(() => { if (!panel.hidden) ask(); }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+      for (const name of ['open', 'toggle']) { const o = H[name]; if (typeof o === 'function') H[name] = (...a) => { ask(); return o.apply(H, a); }; }
+      if (typeof H.load === 'function') { const o = H.load; H.load = async (...a) => { await flush(); return o.apply(H, a); }; }   // the palette searches topics after load()
+    }
+    this.helpPending.set(e.id, { e, fn });
+    return true;
+  }
+
+  /** The add-on's help (the page's language first), handed to the help panel. */
+  async loadAddonHelp(e, api, base) {
+    {
+      {
         const helpApi = (d) => (api.help ? api.help(d) : base.help(d));
         // The add-on's help in the page's language: help/help.<locale>.js beside help.js (bin/build-help.php --addon writes them,
         // topics without a translation stay English), the exact locale first, then its language; else the English help.js.
@@ -602,13 +826,6 @@ export class AddonLoader {
           try { const h = await this.importer(this.urlOf(e, e.manifest.help)); if (h && h.default) helpApi(h.default); } catch { /* help is optional */ }
         }
       }
-      e.state = 'active';
-      e.reason = e.unsigned ? 'unsigned-dev' : '';
-      e.detail = '';
-      this.changed();
-      return true;
-    } catch (error) {
-      return fail(e.mod ? 'activate' : 'import', error);
     }
   }
 
@@ -1017,7 +1234,7 @@ export function sharedApi(base, addon, registry) {
       return fs;
     },
   };
-  const exts = (list) => (Array.isArray(list) ? list : [list]).map((e) => '.' + String(e).replace(/^\./, '').toLowerCase()).filter((e) => /^\.[a-z0-9]{1,12}$/.test(e));
+  const exts = (list) => (Array.isArray(list) ? list : [list]).map((e) => '.' + String(e).replace(/^\./, '').toLowerCase()).filter((e) => /^\.[a-z0-9][a-z0-9_]{0,15}(\.[a-z0-9][a-z0-9_]{0,15})?$/.test(e));   // .kicad_sch and .circuit.json are extensions too (CL.12, 2026-11-28)
   const files = {
     importer({ id, label, extensions, read } = {}) {
       if (!SAFE_ID.test(String(id)) || typeof read !== 'function') throw new Error('importer: id and read()');
@@ -1124,9 +1341,74 @@ export function sharedApi(base, addon, registry) {
   };
   model.removeBodies = (group, opts = {}) => need('bodies', 'removeBodies').removeBodies(addon.id, String(group), { ...opts, ownerName: addon.manifest.name });
   model.bodies = () => { const h = mh(); return h && typeof h.bodies === 'function' ? h.bodies(addon.id) : []; };
+  // 0.12 DOME.13 (session hosts2): an addition inside 1.4's body host, like BimCraft's setVisible (an add-on asks typeof api.model.setVisible === 'function' first): hide or show this add-on's OWN groups
+  // through the app's own hide: setVisible(ids, visible) → how many placements the ids name. An id is a group id given to addBodies, or 'group/Name' for the sub-group an `in: 'Name'` made. Not in apps whose host has no setVisible.
+  { const setVisible = (ids, visible) => {
+      const h = mh();
+      if (!h || typeof h.setVisible !== 'function') throw new Error('this app has no setVisible in its model host');
+      if (!(Array.isArray(ids) || typeof ids === 'string') || typeof visible !== 'boolean') throw new Error('model.setVisible: (ids, visible)');
+      return h.setVisible(addon.id, ids, visible, { ownerName: addon.manifest.name });
+    };
+    Object.defineProperty(model, 'setVisible', { enumerable: true, get: () => (typeof mh()?.setVisible === 'function' ? setVisible : undefined) });   // present only where the app's model host can do it
+  }
   model.rooms = () => { const h = mh(); return h && typeof h.rooms === 'function' ? h.rooms() : []; };
   if (!ui.panelTab) {
     ui.panelTab = ({ id, title, render } = {}) => ui.panelSection({ id, title, side: 'right', render: (body) => { if (typeof render === 'function') render(body); } });
+  }
+  // FX.647 (owner 2026-11-28: "a standard interface for any add-on that might take a moment to process something"):
+  // api.ui.busy(title, async (job) => …, { delayMs = 300, stop = true }) → the work's own promise. The shell's busy card (app-busy.js,
+  // this file's neighbour; the look of ModelCraft's 3D print check): turning ring, the title, job.stage(text), job.count(text),
+  // job.progress(0..1 | null), time so far, Stop → job.signal / job.stopped (hand the signal to api.jobs.run). Every app, every build
+  // that carries this addons.js; check `if (api.ui.busy)` to run in older ones.
+  if (!ui.busy) {
+    ui.busy = (title, work, opts = {}) => {
+      if (typeof work !== 'function') return Promise.reject(new Error('busy: work must be a function'));
+      const label = String(title || addon.manifest.name);
+      return import('./app-busy.js').then((B) => B.busy({ ...(opts && typeof opts === 'object' ? opts : {}), title: label }, work));
+    };
+  }
+  // Add-on API 1.5, 0.12 CL.9 (lab builds, which report 1.5): api.ui.palette({ id, title, icon: 'bi-…', render(el), side?: 'left' | 'right' }) → { el, show(), hide(), remove() }.
+  // The add-on's own PALETTE. In a layout that has the layout engine's palettes (PRO-cad1 …) it is a real palette of the layout (app-workspace.js addonPalette, app-dock.js):
+  // the same head, docked left or right, floated, closed, in a window of its own, its place kept per layout and per app. In every other layout (classic, toolbox, simple-*,
+  // an app without the engine, a released build) it is a panel section, exactly what panelSection draws; the engine says which with onMode(on) whenever the layout changes.
+  // The element `el` is made and rendered once and moves between the two. A page that does not report 1.5 has no api.ui.palette (add-ons that need it ask for api 1.5).
+  const have = apiParts(base.version);
+  if (!ui.palette && have && (have[0] > 1 || (have[0] === 1 && have[1] >= 5))) {
+    ui.palette = ({ id, title, icon, render, side } = {}) => {
+      if (!SAFE_ID.test(String(id))) throw new Error('palette: id');
+      const name = String(title || addon.manifest.name);
+      const el = document.createElement('div');
+      el.className = 'shell-addon-palette';
+      el.setAttribute('data-addon-palette', key(id));
+      let gone = false, held = null;   // held: the panel section drawn while the layout has no palettes
+      const section = () => (held ? held.closest('.shell-addon-section') : null);
+      const dropSection = () => { const sec = section(); const p = sec && sec.parentElement; held = null; if (sec) { sec.setAttribute('data-addon-gone', ''); sec.remove(); if (p) refreshGrips(p); } };   // data-addon-gone: the layout engine's homes stack must not put it back (app-workspace.js restoreAll)
+      const onMode = (on) => { 
+        if (gone) return;
+        if (on) { dropSection(); return; }
+        if (held && held.isConnected) return;
+        held = null;
+        try { held = ui.panelSection({ id, title: name, side, render: (body) => { body.append(el); } }) || null; } catch (err) { base.log('palette fallback failed', err); }
+      };
+      if (typeof render === 'function') render(el);
+      let eng = null;
+      try { const E = window.ccWorkspaceEngine; eng = E && E.addonPalette ? E.addonPalette.add({ addon: addon.id, id: String(id), title: name, icon: String(icon || ''), side: side === 'left' ? 'left' : 'right', el, onMode }) : null; } catch (err) { base.log('palette failed', err); }
+      if (!eng) onMode(false);   // a build or layout engine without palettes: a panel section for good
+      const handle = {
+        el,
+        show() {
+          if (eng && eng.show()) return true;
+          const sec = section(); if (!sec) return false;
+          sec.hidden = false; const tog = sec.querySelector('.shell-addon-section-tog');
+          if (tog && tog.getAttribute('aria-expanded') === 'false') tog.click();
+          sec.scrollIntoView({ block: 'nearest' }); return true;
+        },
+        hide() { if (eng && eng.hide()) return; const sec = section(); if (sec) sec.hidden = true; },
+        remove() { if (gone) return; gone = true; if (eng) eng.remove(); dropSection(); },
+      };
+      track(() => handle.remove());
+      return handle;
+    };
   }
   // Add-on API 1.4, 0.8 RE.7: a render engine. Needs the manifest permission "engine.run"; the script a `run` engine names is read from the add-on's own
   // package (installed files, else its own folder), never from anywhere else. Only apps with render/ (ModelCraft, BimCraft) have the registry.

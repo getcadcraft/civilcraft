@@ -2,7 +2,7 @@
 title: Nyt i 0.7 (tidligere)
 summary: CivilCraft 0.7 tilføjer et arbejdsområde for elledninger (luftledninger og jordkabler med dine egne biblioteker, gennemhæng og spænding, kontrol af frihøjde og styrke, stringing-tabeller, mængder, ark og GIS), et landskabsarbejdsområde (en planteliste, beplantningsplaner og -lister, landskabsplanering, belægning, mure og trin, en beregningshjælp til vanding, landskabsark og frie objekter), bygningsmasser med zoneringsgrænser, du selv indtaster, og soltimer, klothoide-overgangskurver, korridorer bygget af dele på hver side, USD-eksport og flere værktøjer til AI-assistenter.
 keywords: nyheder 0.7, tidligere udgivelse, udgivelsesnoter, ændringslog, ændringer, 0.7, version, nye funktioner, landskab, landskabsarbejdsområde, planteliste, planter, beplantning, plantetabel, bed, hæk, planering, plateau, vold, grøft, koteangivelse, hældningsanalyse, vandansamling, befæstelse, belægning, sti, mur, kantsten, rampe, trin, vanding, sprinkler, dryp, landskabsark, frit objekt, bygningsmasse, masseopbygning, bruttoetageareal, zonering, tilbagetrækning, byggefelt, lysplan, udnyttelsesgrad, bebyggelsesprocent, soltimer, skygge, ifc, udvikl i bimcraft, overgangskurve, klothoide, overgang, samling, kantsten, rendesten, fortov, usd, assistenter, enheder, portugisisk
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Dette er, hvad der er ændret i CivilCraft 0.7 sammenlignet med 0.6. De største nye dele er arbejdsområderne for elledninger og landskab samt bygningsmasser.

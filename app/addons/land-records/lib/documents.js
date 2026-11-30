@@ -28,7 +28,7 @@ export function cleanPack(o) {
   if (o.version !== 1) return { ok: false, why: 'newer' };
   const problems = [], documents = [];
   for (const d of (Array.isArray(o.documents) ? o.documents : []).slice(0, 50)) {
-    if (!d || typeof d !== 'object' || !/^[a-z][a-z0-9-]{1,40}$/.test(String(d.id))) { problems.push('a document without a usable id was left out'); continue; }
+    if (!d || typeof d !== 'object' || !/^[a-z][a-z0-9-]{1,40}$/.test(String(d.id))) { problems.push('a document without a usable id was left out'); continue; }   // i18n-ignore: developer diagnostics of a pack file, logged, never shown
     const fields = (Array.isArray(d.fields) ? d.fields : []).slice(0, 80).filter((f) => f && /^[a-z][a-z0-9_]{0,40}$/.test(String(f.key))).map((f) => ({ key: f.key, label: str(f.label, 120) || f.key, required: f.required === true }));
     const body = [];
     for (const b of (Array.isArray(d.body) ? d.body : []).slice(0, 400)) {
@@ -38,9 +38,9 @@ export function cleanPack(o) {
       else if (Array.isArray(b.list)) body.push({ list: b.list.slice(0, 100).map((x) => str(x, 600)).filter(Boolean) });
       else if (Array.isArray(b.check)) body.push({ check: b.check.slice(0, 100).map((x) => str(x, 600)).filter(Boolean) });
       else if (TABLES.includes(b.table)) body.push({ table: b.table });
-      else problems.push(d.id + ': a block that is not a heading, paragraph, list, checklist or known table was left out');
+      else problems.push(d.id + ': a block that is not a heading, paragraph, list, checklist or known table was left out');   // i18n-ignore: developer diagnostics of a pack file, logged, never shown
     }
-    if (!body.length) { problems.push(d.id + ': no body'); continue; }
+    if (!body.length) { problems.push(d.id + ': no body'); continue; }   // i18n-ignore: developer diagnostics of a pack file, logged, never shown
     documents.push({ id: d.id, title: str(d.title, 160) || d.id, for: (Array.isArray(d.for) ? d.for : []).map(String).slice(0, 8), fields, body });
   }
   if (!documents.length) return { ok: false, why: 'empty', problems };

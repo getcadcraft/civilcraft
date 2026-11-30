@@ -6,6 +6,7 @@
  */
 import { bbox } from './geom.js';
 import { problem } from './board.js';
+import { msg as say } from './messages.js';
 
 function rng(seed) { let a = seed >>> 0 || 1; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -28,7 +29,7 @@ export function place(board, { seed = 1, iterations = 30000, gap = 0.3, keepRota
   if (!free.length) return { before: hpwl(board), after: hpwl(board), overlaps: 0, outside: 0, moved: 0, problems };
   // courtyard area must fit
   const need = board.parts.reduce((s, p) => { const c = p.courtyard; return s + (c[2] - c[0] + gap) * (c[3] - c[1] + gap); }, 0);
-  if (need > W * H * 0.9) problems.push(problem('place.too-full', 'The courtyards add up to ' + need.toFixed(0) + ' mm² on a ' + (W * H).toFixed(0) + ' mm² board; they cannot fit without overlap.', { fix: 'Enlarge the outline or use smaller parts.', severity: 'warning' }));
+  if (need > W * H * 0.9) problems.push(problem('place.too-full', say('boardlink.m.place.the_courtyards_add_up_to', { need: need.toFixed(0), H: (W * H).toFixed(0) }), { fix: say('boardlink.m.place.enlarge_the_outline_or_use'), severity: 'warning' }));
   // initial spread: shelf packing, biggest first
   const stuck = free.length > 1 && free.every((p) => p.x === free[0].x && p.y === free[0].y);
   if (stuck) {
@@ -63,7 +64,7 @@ export function place(board, { seed = 1, iterations = 30000, gap = 0.3, keepRota
   }
   // report
   let overlaps = 0, outside = 0; for (let i = 0; i < boxes.length; i++) { if (outPen(boxes[i]) > 1e-9) outside++; for (let j = i + 1; j < boxes.length; j++) if (board.parts[i].side === board.parts[j].side && overlap(boxes[i], boxes[j]) > 1e-9) overlaps++; }
-  if (overlaps) problems.push(problem('place.overlap', overlaps + ' courtyard pair(s) still overlap after placement.', { severity: 'warning', fix: 'More iterations, a larger board, or move parts by hand.' }));
+  if (overlaps) problems.push(problem('place.overlap', say('boardlink.m.place.courtyard_pair_s_still_overlap', { overlaps }), { severity: 'warning', fix: say('boardlink.m.place.more_iterations_a_larger_board') }));
   if (outside) problems.push(problem('place.outside', outside + ' part(s) reach outside the outline margin.', { severity: 'warning' }));
   for (const p of board.parts) { p.x = Math.round(p.x * 1000) / 1000; p.y = Math.round(p.y * 1000) / 1000; }
   return { before, after: hpwl(board), overlaps, outside, moved, problems };

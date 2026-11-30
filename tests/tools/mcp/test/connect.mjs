@@ -100,7 +100,20 @@ await apply(cc, env, fakeIo);
 ok(calls.includes('claude mcp add cadcraft --scope user -- npx -y @getcadcraft/mcp connect'), 'Claude Code: `claude mcp add … -- npx -y @getcadcraft/mcp connect`', calls);
 ok((await remove(cc, env, fakeIo)).removed && calls.includes('claude mcp remove cadcraft --scope user'), 'Claude Code: remove');
 
-// ---- cards
+// ---- another product's server that is also called "cadcraft" (studio#8): not ours, so not "connected", and Disconnect leaves it alone
+const theirIo = { ...fakeIo, run: async (cmd, args) => ({ code: 0, out: args[1] === 'list' ? 'cadcraft: node /opt/other-cad/server.js - connected\nfiles: npx -y @getcadcraft/mcp-lookalike\n' : '' }) };
+const dt = await detect(cc, env, theirIo);
+ok(!dt.configured && dt.otherEntry, 'Claude Code: another "cadcraft" server is not counted as connected', dt);
+ok((await detect(cc, env, { ...fakeIo, run: async () => ({ code: 0, out: 'cadcraft: http://127.0.0.1:47615/mcp (HTTP)' }) })).configured, 'Claude Code: Studio\'s own local address is ours');
+const theirs = '{"mcpServers":{"cadcraft":{"command":"node","args":["/opt/other-cad/server.js"]}}}';
+fs.writeFileSync(cdFile, theirs);
+const dj = await detect(cd, env, io);
+ok(!dj.configured && dj.otherEntry, 'Claude Desktop: another "cadcraft" entry is not counted as connected', dj);
+ok(!(await remove(cd, env, io)).removed && get(cdFile) === theirs, 'Claude Desktop: Disconnect leaves the other entry as it is');
+const pt = await plan(cd, env, io);
+ok(pt.otherEntry && pt.backup, 'Claude Desktop: the plan says it would replace the other entry, with a backup', pt);
+fs.writeFileSync(cdFile, '{}');
+
 for (const c of CLIENTS) { const k = card(c, env); ok(k.paste && k.steps.length >= 3 && k.test === TEST_PROMPT && k.undo && !/Bearer|token=/i.test(k.paste), 'card: ' + c.id); }
 ok(card(cd, env).steps.join(' ').includes('Restart Claude Desktop completely'), 'the Claude Desktop card says to restart it');
 
@@ -209,6 +222,39 @@ await srv.close();
   await b.wait(4, 2500);
   ok(b.got[3] && b.got[3].method === 'notifications/tools/list_changed', 'bridge: tools/list_changed when Studio appears', b.got[3]);
   await b.end(); await srv2.close();
+}
+{
+  // #1985: Studio starting (its hub page not loaded) or busy answers -32603. Safe messages, and messages the hub never got, are
+  // sent again after a pause; a tools/call the hub may have got is not sent twice; what is left is said in plain words.
+  const seen = [];
+  let busyFor = 2;
+  const answer = (m, error) => new Response(JSON.stringify(error ? { jsonrpc: '2.0', id: error.nullId ? null : m.id, error: { code: -32603, message: error.message } } : { jsonrpc: '2.0', id: m.id, result: { tools: [{ name: 'cad_hello' }] } }), { status: 200, headers: { 'content-type': 'application/json' } });
+  const doFetch = async (u, o) => {
+    const m = JSON.parse(o.body); seen.push(m.method + ':' + (m.params && m.params.name || ''));
+    if (m.method === 'tools/list' && busyFor-- > 0) return answer(m, { message: "Studio's hub is not listening", nullId: true });
+    if (m.params && m.params.name === 'cad_edit') return answer(m, { message: 'Internal error' });
+    if (m.params && m.params.name === 'cad_late') return busyFor++ < 3 ? answer(m, { message: "Studio's hub is not listening", nullId: true }) : answer(m);
+    return answer(m);
+  };
+  const input = new PassThrough(), output = new PassThrough(); const got = [];
+  output.on('data', (c) => String(c).split('\n').filter(Boolean).forEach((l) => got.push(JSON.parse(l))));
+  const done = runBridge({ input, output, read: () => ({ url: 'http://127.0.0.1:1/mcp', token: 't' }), doFetch, retryMs: [5, 10, 20] });
+  const wait = async (n) => { const t0 = Date.now(); while (got.length < n && Date.now() - t0 < 3000) await new Promise((x) => setTimeout(x, 10)); };
+  input.write(JSON.stringify({ jsonrpc: '2.0', id: 7, method: 'tools/list' }) + '\n');
+  await wait(1);
+  ok(got[0] && got[0].id === 7 && got[0].result && got[0].result.tools[0].name === 'cad_hello' && seen.filter((x) => x === 'tools/list:').length === 3, 'bridge #1985: tools/list while Studio starts is tried again and answered', { got, seen });
+  input.write(JSON.stringify({ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'cad_edit', arguments: {} } }) + '\n');
+  await wait(2);
+  ok(got[1] && got[1].id === 8 && got[1].error.code === -32603 && /still starting, or busy/.test(got[1].error.message) && got[1].error.data.studio === 'Internal error' && seen.filter((x) => x === 'tools/call:cad_edit').length === 1, 'bridge #1985: a tools/call Studio may have got is not sent twice, and the error says what to do', got[1]);
+  busyFor = 0;
+  input.write(JSON.stringify({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'cad_late', arguments: {} } }) + '\n');
+  await wait(3);
+  ok(got[2] && got[2].id === 9 && got[2].result && seen.filter((x) => x === 'tools/call:cad_late').length === 4, 'bridge #1985: a tools/call the hub never got (not listening) is sent again', { r: got[2], seen });
+  busyFor = 99;
+  input.write(JSON.stringify({ jsonrpc: '2.0', id: 10, method: 'tools/list' }) + '\n');
+  await wait(4);
+  ok(got[3] && got[3].id === 10 && /still starting, or busy/.test(got[3].error.message) && got[3].error.data.retry === 'soon', 'bridge #1985: still busy after the last try: a plain error with the request id (Studio sent id null)', got[3]);
+  input.end(); await done;
 }
 fs.rmSync(root, { recursive: true, force: true });
 console.log(`\nconnect: ${pass} passed, ${fail} failed`);

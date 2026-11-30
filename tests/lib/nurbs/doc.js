@@ -8,8 +8,11 @@
  *   { format: 'cadcraft-nurbs', version: 1, unit: 'mm',
  *     items: [{ id, name, kind: 'curve' | 'surface', curve | surface, trim? (surface only: { outer, holes }, trim.js), hidden? }],
  *     links: [{ a, edgeA, b, edgeB, want: 'G0' | 'G1' | 'G2' }],      (a, b = item ids; edge names as in surface.js)
- *     solids?: [{ id, name, faces: [surface ids] }] }                    (0.9 DC.54: solids bounded by the faces, solid.js; the key is
- *                                                                         left out when there are none, so older readers open it)
+ *     solids?: [{ id, name, faces: [surface ids], brep? }] }             (0.9 DC.54: solids bounded by the faces, solid.js; the key is
+ *                                                                         left out when there are none, so older readers open it.
+ *                                                                         0.12 KRN.1: brep = the solid's exact topology, brep.js —
+ *                                                                         optional, untrusted: cleanDoc keeps it only when it is the
+ *                                                                         topology of exactly these faces, brep.cleanBrep)
  *
  *   newDoc() · cleanDoc(x, caps) → doc (untrusted input: every field checked; NurbsError nurbs.err.* when it cannot be read) ·
  *   toJSON(doc) → text · fromJSON(text, caps) → doc · add(doc, kind, geom, { name, id }) → { doc, id } · replace(doc, id, geom) ·
@@ -61,7 +64,9 @@ export function cleanDoc(x, caps = CAPS) {
       const s = S.cleanSurface(it.surface, { maxCvs: Math.max(0, left) });
       total += s.cvs.length * s.cvs[0].length;
       const trim = it.trim == null ? null : T.cleanTrim(it.trim, s);   // 0.8 DC.54 S2: the part of the patch that is shown
-      out.items.push({ id, name, kind: 'surface', surface: s, ...(trim ? { trim } : {}), ...(it.hidden === true ? { hidden: true } : {}) });
+      // aka (0.12 KRN.1 phase 3c): the other names a face of a solid answers to (faces that merged into it in a Boolean)
+      const aka = Array.isArray(it.aka) ? [...new Set(it.aka.slice(0, 64).map((n) => cleanName(n, caps.name)).filter((n) => n && n !== name))] : [];
+      out.items.push({ id, name, kind: 'surface', surface: s, ...(trim ? { trim } : {}), ...(aka.length ? { aka } : {}), ...(it.hidden === true ? { hidden: true } : {}) });
     } else fail('nurbs.err.item', { index: k });
     if (total > caps.cvs) fail('nurbs.err.too_many', { max: caps.cvs });
   });

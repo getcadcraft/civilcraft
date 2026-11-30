@@ -88,10 +88,12 @@ const engines = fs.existsSync(path.join(PUB, 'assets/js/engines'));   // the Eng
 const edTxt = fs.readFileSync(path.join(ROOT, 'devshell/edition.php'), 'utf8');
 const treeCopied = (u) => /\/assets\/js\/engines\//.test(u) && engines && /assets\/js\/engines/.test(edTxt);
 
-// Files the packers do not ship because the packed page has no tag or mount for the key (devshell/render.php prints tags only for
-// panels, phone, input, hardware, devices and the extras). A manifest key in this set is a known gap: listed as a note, never a failure.
-// Closing a gap is a feature (an edition mount for the key), not a list entry.
-const NOT_RENDERED = /\/(problems|problems-pdf|app-problems|app-nodes|app-lang-packs|app-crosshair|app-toolbar-tear|app-fit|app-palette|app-addons|app-addon-license|addon-license|addon-license-keys)\.(js|css)$|\/css\/app-(problems|nodes)\.css$|\/bootstrap\//;
+// Files the packers do not ship on purpose (FX.43, 2026-11-25: every other shell module the site's app page loads is now printed by devshell/render.php and listed).
+// A manifest key in this set is a left-out module: listed as a note, never a failure. Each entry carries its reason:
+//   app-lang-packs.js  asks getcadcraft.com's /api/v1/lang for add-on language layers: a packed page has no site to ask (it has its own language files, app-lang-boot.js)
+//   /bootstrap/        the site's own Bootstrap path in a manifest URL list; the packers ship Bootstrap under assets/vendor/bootstrap/<version>/ (a test artefact, not a gap)
+// (teamwork is a manifest key too: the module files are listed and copied, but render.php prints no mount, because it talks to the site's /api/v1/team.)
+const NOT_RENDERED = /\/app-lang-packs\.js$|\/bootstrap\//;
 
 const read = (f) => { const p = path.join(PUB, f); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null; };
 const dynNotes = new Set();

@@ -58,7 +58,7 @@ If you like the ribbon of Civil 3D, pick the {{ui:Civil ribbon}} menu style in {
 
 **Delete on a Mac.** The Mac key labeled delete is Backspace to the browser. Use Fn and delete, or the {{ui:Delete}} button, to delete a selection.
 
-**Files are downloads.** {{ui:Save}} downloads a `.civilcraft.json` file each time; there is no "save over the open file". A recovery copy of unsaved work is kept in this browser ([Recover unsaved work](common:recover)). Opening a point file replaces the points without asking. See [Files you can open, save and export](topic:files).
+**Files are downloads.** {{ui:Save}} downloads a `.civilcraft` file each time; there is no "save over the open file". A recovery copy of unsaved work is kept in this browser ([Recover unsaved work](common:recover)). Opening a point file replaces the points without asking. See [Files you can open, save and export](topic:files).
 
 **Rules are yours.** Pipe network rules and the corridor assembly start with placeholder values that are not a standard. Set your own before trusting any check.
 

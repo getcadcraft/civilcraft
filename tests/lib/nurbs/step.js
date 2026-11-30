@@ -30,6 +30,10 @@ import * as TR from './trim.js';
 import * as V from './vec.js';
 import * as SO from './solid.js';
 import * as CO from './construct.js';
+import * as AN from './analytic.js';
+import * as BR from './brep.js';
+
+SO.useShellOf((its, opts) => shellOf(its, opts));   // 0.12 phase 3c: solid.js no longer imports this module (an import circle): it is handed shellOf here
 
 const { fail } = C;
 export const MAX_BYTES = 200 * 1024 * 1024;
@@ -237,6 +241,33 @@ export function shellOf(items, { tol = SO.TOL } = {}) {
   return { faces, edges, verts: vertsUsed, stats: { faces: faces.length, edges: edges.length, vertices: vertsUsed.length, loops: nLoops, euler: vertsUsed.length - edges.length + faces.length - (nLoops - faces.length) } };
 }
 
+/** How a void's shell is used in a BREP_WITH_VOIDS: its faces are written with their normals pointing out of the material (into the void). */
+export const VOID_SENSE = '.T.';
+/**
+ * What writing a solid from its topology needs, worked out before a line is written: the shells (faces joined through edges), which
+ * are voids (their exact volume is negative: their faces look into them) and which outer shell holds each, and the B-spline fitted
+ * to every ssi edge with the largest measured distance from its formula. Throws analytic.Refuse when it cannot be told (shells of a
+ * solid with a free-form face: no exact volume to tell a void by).
+ */
+export function brepPlan(brep) {
+  const par = brep.faces.map((_, i) => i), find = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; }, first = new Map();
+  brep.faces.forEach((f, k) => f.loops.forEach((L) => L.forEach((ce) => { const e = BR.ceEdge(ce); if (first.has(e)) par[find(k)] = find(first.get(e)); else first.set(e, k); })));
+  const by = new Map();
+  brep.faces.forEach((_, k) => { const r = find(k); if (!by.has(r)) by.set(r, []); by.get(r).push(k); });
+  const shells = [...by.values()].map((faces) => ({ faces, void: false, host: -1 }));
+  if (shells.length > 1) {
+    for (const sh of shells) { const part = { ...brep, faces: sh.faces.map((k) => brep.faces[k]) }; sh.volume = BR.measure(part).volume; sh.void = sh.volume < 0; sh.box = BR.bboxOf({ ...part, vertices: [], edges: sh.faces.flatMap((k) => brep.faces[k].loops.flat().map((ce) => brep.edges[BR.ceEdge(ce)])) }); }
+    const outer = shells.map((s, i) => (s.void ? -1 : i)).filter((i) => i >= 0);
+    if (!outer.length) AN.refuse('topology', { at: 'shells' });
+    const inside = (a, b) => [0, 1, 2].every((k) => a.lo[k] >= b.lo[k] - 1e-9 * b.size && a.hi[k] <= b.hi[k] + 1e-9 * b.size);
+    for (const sh of shells) if (sh.void) { const hosts = outer.filter((i) => inside(sh.box, shells[i].box)).sort((x, y) => shells[x].volume - shells[y].volume); if (!hosts.length) AN.refuse('topology', { at: 'void' }); sh.host = hosts[0]; }
+  }
+  const fits = [];
+  let fitted = 0, fitDev = 0;
+  brep.edges.forEach((e, i) => { if (e.c.kind !== 'ssi') return; const f = AN.fitSsi(e.c, e.t[0], e.t[1]); fits[i] = f.curve; fitted++; fitDev = Math.max(fitDev, f.dev); });
+  return { shells, fits, fitted, fitDev };
+}
+
 /** writeStep plus what was written for each solid: { text, solids: [{ id, name, closed (one closed shell), faces, edges, vertices, loops, euler, why }] } */
 export function writeStepReport(doc, opts = {}) { const out = { solids: [] }; out.text = writeStep(doc, { ...opts, _report: out }); return out; }
 
@@ -285,6 +316,76 @@ export function writeStep(doc, { name = 'nurbs', author = '', org = '', time = n
   const inSolid = new Set();
   for (const b of SO.solids(d)) {
     const its = b.faces.map((f) => d.items.find((i) => i.id === f)).filter(Boolean);
+    // 0.12 KRN.1 phase 2: a solid that carries its topology (brep.js) is written FROM it — every edge its true curve (LINE, CIRCLE,
+    // ELLIPSE; an ssi curve as a B_SPLINE_CURVE_WITH_KNOTS fitted to analytic.FIT_TOL and measured), every analytic face its
+    // elementary surface (PLANE, CYLINDRICAL_ / CONICAL_ / SPHERICAL_ / TOROIDAL_SURFACE; ISO 10303-42 as in AP242's schema), a face
+    // on a free-form surface its B-spline surface; one MANIFOLD_SOLID_BREP per outer shell, a BREP_WITH_VOIDS when shells of the
+    // solid are voids inside it (each void an ORIENTED_CLOSED_SHELL). Anything it cannot write this way falls through to shellOf.
+    const topo = b.brep && its.length === b.brep.faces.length && BR.check(b.brep).ok && its.every((it, k) => BR.sigOf(it) === b.brep.sig[k]) ? b.brep : null;
+    if (topo) {
+      let plan = null;
+      try { plan = brepPlan(topo); } catch (e) { if (!(e instanceof AN.Refuse)) throw e; }
+      if (plan) {
+        const dir = (v) => add("DIRECTION('',(" + v.map(real).join(',') + '))');
+        const ax2 = (o, z, x) => add("AXIS2_PLACEMENT_3D('',#" + pt(o) + ',#' + dir(z) + ',#' + dir(x) + ')');
+        const vids = topo.vertices.map((p) => add("VERTEX_POINT('',#" + pt(p) + ')'));
+        const eids = topo.edges.map((e, i) => {
+          const c = e.c;
+          let g;
+          if (c.kind === 'line') g = add("LINE('',#" + pt(AN.cpoint(c, e.t[0])) + ',#' + add("VECTOR('',#" + dir(c.d) + ',1.)') + ')');
+          else if (c.kind === 'circle') g = add("CIRCLE('',#" + ax2(c.c, V.cross(c.x, c.y), c.x) + ',' + real(c.a) + ')');
+          // an ellipse's first semi-axis is its placement's x; written with the longer one first (the same curve: x' = y, y' = −x)
+          else if (c.kind === 'ellipse') g = c.a >= c.b ? add("ELLIPSE('',#" + ax2(c.c, V.cross(c.x, c.y), c.x) + ',' + real(c.a) + ',' + real(c.b) + ')') : add("ELLIPSE('',#" + ax2(c.c, V.cross(c.x, c.y), c.y) + ',' + real(c.b) + ',' + real(c.a) + ')');
+          else g = bsCurve(plan.fits[i] || AN.toNurbs(c, e.t[0], e.t[1]));
+          return add("EDGE_CURVE('',#" + vids[e.v[0]] + ',#' + vids[e.v[1]] + ',#' + g + ',.T.)');
+        });
+        const oe = (e, fwd) => add("ORIENTED_EDGE('',*,*,#" + e + ',' + (fwd ? '.T.' : '.F.') + ')');
+        const fids = topo.faces.map((f, k) => {
+          const rec = topo.surfaces[f.s], it = its[k];
+          let sid, bounds;
+          if (rec.kind === 'plane') sid = add("PLANE('',#" + ax2(rec.o, rec.n, rec.x) + ')');
+          else if (rec.kind === 'cylinder') sid = add("CYLINDRICAL_SURFACE('',#" + ax2(rec.o, rec.z, rec.x) + ',' + real(rec.r) + ')');
+          else if (rec.kind === 'cone') {
+            // the placement sits on the axis where the cone's radius is the given one: at the face's own farthest point from the apex
+            let h = 0;
+            for (const L of f.loops) for (const ce of L) { const e = topo.edges[BR.ceEdge(ce)]; for (const t of [e.t[0], (e.t[0] + e.t[1]) / 2]) h = Math.max(h, V.dot(V.sub(AN.cpoint(e.c, t), rec.o), rec.z)); }
+            if (!(h > 0)) h = 1;
+            sid = add("CONICAL_SURFACE('',#" + ax2(V.add(rec.o, V.mul(rec.z, h)), rec.z, rec.x) + ',' + real(h * Math.tan(rec.a)) + ',' + real(rec.a) + ')');
+          } else if (rec.kind === 'sphere') sid = add("SPHERICAL_SURFACE('',#" + ax2(rec.o, rec.z, rec.x) + ',' + real(rec.r) + ')');
+          else if (rec.kind === 'torus') sid = add("TOROIDAL_SURFACE('',#" + ax2(rec.o, rec.z, rec.x) + ',' + real(rec.R) + ',' + real(rec.r) + ')');
+          else sid = bsSurface(it.surface, it.id);
+          if (f.loops.length) {
+            // the bound that reaches furthest is named the outer one (a plane's outline; on a closed surface the name carries no more)
+            const ext = f.loops.map((L) => { const bx = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]; for (const ce of L) { const e = topo.edges[BR.ceEdge(ce)], q = AN.cbox(e.c, e.t[0], e.t[1]); for (let j = 0; j < 3; j++) { bx[j] = Math.min(bx[j], q[j]); bx[j + 3] = Math.max(bx[j + 3], q[j + 3]); } } return V.dist(bx.slice(0, 3), bx.slice(3)); });
+            const outer = ext.indexOf(Math.max(...ext));
+            bounds = f.loops.map((L, li) => add((li === outer ? 'FACE_OUTER_BOUND' : 'FACE_BOUND') + "('',#" + add("EDGE_LOOP('',(" + L.map((ce) => '#' + oe(eids[BR.ceEdge(ce)], BR.ceFwd(ce))).join(',') + '))') + ',.T.)'));
+          } else if (rec.kind === 'torus') {
+            // a whole torus has no edge of its own: bounded, as a closed surface is in a file, by its two seam circles each used both ways
+            const vx = add("VERTEX_POINT('',#" + pt(AN.at(rec, 0, 0)) + ')');
+            const ea = add("EDGE_CURVE('',#" + vx + ',#' + vx + ',#' + add("CIRCLE('',#" + ax2(rec.o, rec.z, rec.x) + ',' + real(rec.R + rec.r) + ')') + ',.T.)');
+            const eb = add("EDGE_CURVE('',#" + vx + ',#' + vx + ',#' + add("CIRCLE('',#" + ax2(V.add(rec.o, V.mul(rec.x, rec.R)), V.mul(rec.y, -1), rec.x) + ',' + real(rec.r) + ')') + ',.T.)');
+            bounds = [add("FACE_OUTER_BOUND('',#" + add("EDGE_LOOP('',(#" + [oe(ea, true), oe(eb, true), oe(ea, false), oe(eb, false)].join(',#') + '))') + ',.T.)')];
+          } else {
+            // a whole sphere: a vertex loop at its pole
+            bounds = [add("FACE_BOUND('',#" + add("VERTEX_LOOP('',#" + add("VERTEX_POINT('',#" + pt(AN.at(rec, 0, Math.PI / 2)) + ')') + ')') + ',.T.)')];
+          }
+          return add('ADVANCED_FACE(' + str(it.name || it.id) + ',(' + bounds.map((x) => '#' + x).join(',') + '),#' + sid + ',' + (f.out > 0 ? '.T.' : '.F.') + ')');
+        });
+        const shellIds = plan.shells.map((sh) => add("CLOSED_SHELL('',(" + sh.faces.map((k) => '#' + fids[k]).join(',') + '))'));
+        plan.shells.forEach((sh, si) => {
+          if (sh.void) return;
+          const voids = plan.shells.map((x, j) => (x.void && x.host === si ? j : -1)).filter((j) => j >= 0);
+          // a void's shell is written as it lies in the solid — its faces' normals point out of the material, into the void — and used
+          // as it is (orientation .T.)
+          breps.push(voids.length ? add('BREP_WITH_VOIDS(' + str(b.name || b.id) + ',#' + shellIds[si] + ',(' + voids.map((j) => '#' + add("ORIENTED_CLOSED_SHELL('',*,#" + shellIds[j] + ',' + VOID_SENSE + ')')).join(',') + '))')
+            : add('MANIFOLD_SOLID_BREP(' + str(b.name || b.id) + ',#' + shellIds[si] + ')'));
+        });
+        for (const f of b.faces) inSolid.add(f);
+        const chk = BR.check(topo);
+        if (_report) _report.solids.push({ id: b.id, name: b.name, closed: true, curves: topo.edges.some((e) => e.c.kind === 'bspline') ? 'fitted' : 'exact', faces: chk.F, edges: chk.E, vertices: chk.V, loops: chk.L, euler: chk.euler, shells: chk.shells, voids: plan.shells.filter((x) => x.void).length, fitted: plan.fitted, fitDev: plan.fitDev, fittedEdges: topo.edges.filter((e) => e.c.kind === 'bspline').length });
+        continue;
+      }
+    }
     let sh = null;
     try { sh = shellOf(its, { tol }); } catch (e) { sh = { fail: e && e.code ? e.code : 'error' }; }
     if (!sh || sh.fail) { if (_report) _report.solids.push({ id: b.id, name: b.name, closed: false, why: sh ? sh.fail : 'error' }); continue; }
@@ -301,7 +402,7 @@ export function writeStep(doc, { name = 'nurbs', author = '', org = '', time = n
     const shell = add("CLOSED_SHELL('',(" + fids.map((x) => '#' + x).join(',') + '))');
     breps.push(add('MANIFOLD_SOLID_BREP(' + str(b.name || b.id) + ',#' + shell + ')'));
     for (const f of b.faces) inSolid.add(f);
-    if (_report) _report.solids.push({ id: b.id, name: b.name, closed: true, ...sh.stats });
+    if (_report) _report.solids.push({ id: b.id, name: b.name, closed: true, curves: 'polyline', ...sh.stats });
   }
   for (const it of D.surfaces(d)) {
     if (inSolid.has(it.id)) continue;
@@ -656,6 +757,9 @@ export function readStep(text) {
       if (se.type === 'CYLINDRICAL_SURFACE') { if (!(r > 0) || !(z1 - z0 > 1e-9)) return null; profile = C.line(at(r, z0), at(r, z1)); }
       else if (se.type === 'CONICAL_SURFACE') {
         const k = Math.tan(num(se.params[3]) * angleUnit), rad = (z) => r + z * k;   // semi-angle in radians (the file's plane angle unit: radians for the SI case)
+        // bounds at one height only (a cone that ends in its apex: the apex is no edge): the face runs from there to the apex
+        let [z0, z1] = [zs.length ? Math.min(...zs) : 0, zs.length ? Math.max(...zs) : 0];
+        if (!(z1 - z0 > 1e-9) && Math.abs(k) > 1e-12) { const zA = -r / k; z0 = Math.min(z0, zA); z1 = Math.max(z1, zA); }
         if (!(z1 - z0 > 1e-9) || !(Math.max(rad(z0), rad(z1)) > 0)) return null;
         profile = C.line(at(Math.max(rad(z0), 0), z0), at(Math.max(rad(z1), 0), z1));
       } else if (se.type === 'SPHERICAL_SURFACE') { if (!(r > 0)) return null; profile = C.arc(f.o, f.x, f.z, r, -Math.PI / 2, Math.PI / 2); }
@@ -689,19 +793,116 @@ export function readStep(text) {
   }
   if (!doc.items.length) fail('nurbs.err.step_empty');
   // closed shells of manifold solid B-reps come back as solids (0.9 SU.747c); doc.cleanDoc drops any that do not name real faces
+  // 0.12 KRN.1 phase 2: the file's own topology comes back as the solid's topology (brep.js). Each EDGE_CURVE is one edge with its
+  // true curve (LINE, CIRCLE, ELLIPSE as written; a B-spline or polyline edge between two analytic faces is given the exact curve of
+  // their intersection when its points lie on one, else it stays a fitted edge); loops follow the ORIENTED_EDGEs; a surface's own seam
+  // (an edge used both ways in one loop) and a VERTEX_LOOP are no edges; a void's ORIENTED_CLOSED_SHELL turns its faces as it says.
+  // The result is checked as untrusted topology (brep.cleanBrep); a file whose topology does not hold is found again by sewing.
+  const topologyFor = (entries, its) => {
+    const vOf = new Map(), vertices = [], eOf = new Map(), edges = [], users = [];
+    const vid = (r) => { const k = r && r.ref; if (!vOf.has(k)) { const p = vertexAt(r); if (!p) return -1; vOf.set(k, vertices.length); vertices.push(p); } return vOf.get(k); };
+    const edgeOf = (ref) => {
+      if (eOf.has(ref.ref)) return eOf.get(ref.ref);
+      const ed = get(ref);
+      let out = null;
+      if (ed && ed.type === 'EDGE_CURVE') {
+        let ce = get(ed.params[3]);
+        if (ce && (ce.type === 'SURFACE_CURVE' || ce.type === 'SEAM_CURVE' || ce.type === 'INTERSECTION_CURVE')) ce = get(ce.params[1]);
+        const a = vid(ed.params[1]), b = vid(ed.params[2]), same = !(ed.params[4] && ed.params[4].enum === 'F');
+        if (ce && a >= 0 && b >= 0) {
+          const P1 = vertices[a], P2 = vertices[b];
+          if (ce.type === 'LINE') {
+            const pp = get(ce.params[1]), vv = get(ce.params[2]), d = vv && vec3(vv.params[1]), pc = pp && pp.params[1];
+            if (d && Array.isArray(pc)) { const c = AN.line([num(pc[0]) * unit, num(pc[1]) * unit, num(pc[2]) * unit], d), ta = AN.cparam(c, P1), tb = AN.cparam(c, P2); if (ta !== tb) out = ta < tb ? { c, t: [ta, tb], v: [a, b], rev: false } : { c, t: [tb, ta], v: [b, a], rev: true }; }
+          } else if (ce.type === 'CIRCLE' || ce.type === 'ELLIPSE') {
+            const f = frameOf(ce.params[1]), ra = num(ce.params[2]) * unit, rb = ce.type === 'ELLIPSE' ? num(ce.params[3]) * unit : ra;
+            if (f && ra > 0 && rb > 0) {
+              const c = ra === rb ? AN.circle(f.o, f.x, f.y, ra) : AN.ellipse(f.o, f.x, f.y, ra, rb), TWO = 2 * Math.PI, closed = a === b;
+              // the edge runs from its first vertex to its second: counter-clockwise about the placement's axis when same_sense
+              const [va, vb] = same ? [a, b] : [b, a], t0 = AN.cparam(c, vertices[va]);
+              let t1 = AN.cparam(c, vertices[vb]);
+              while (t1 <= t0 + 1e-12) t1 += TWO;
+              if (closed) t1 = t0 + TWO;
+              out = { c, t: [t0, t1], v: [va, vb], rev: !same };
+            }
+          } else {
+            const cv = curveOf(ce);
+            if (cv) { const [da, db] = C.domain(cv), fwd = V.dist(C.point(cv, da), P1) <= V.dist(C.point(cv, db), P1); out = { c: AN.bsplineCurve(cv, 0), t: [da, db], v: fwd ? [a, b] : [b, a], rev: !fwd, soft: true }; }
+          }
+        }
+      }
+      if (out) { out.i = edges.length; edges.push(out); users.push([]); }
+      eOf.set(ref.ref, out);
+      return out;
+    };
+    const faces = [], surfaces = [];
+    for (let k = 0; k < entries.length; k++) {
+      const e = E.get(entries[k].face), it = its[k], se = get(e.params[2]), sense = !(e.params[3] && e.params[3].enum === 'F');
+      const g = AN.recognise(it.surface), rec = g.rec && g.map ? g.rec : { kind: 'nurbs' }, loops = [];
+      for (const br of e.params[1] || []) {
+        const bd = get(br), lp = bd && get(bd.params[1]);
+        if (!lp || lp.type !== 'EDGE_LOOP') continue;
+        let ces = [];
+        for (const oer of lp.params[1] || []) {
+          const oe = get(oer), ed = oe && edgeOf(oe.params[3]);
+          if (!ed) return null;
+          ces.push((ed.i + 1) * ((!(oe.params[4] && oe.params[4].enum === 'F')) !== ed.rev ? 1 : -1));
+        }
+        if (bd.params[2] && bd.params[2].enum === 'F') ces = ces.reverse().map((x) => -x);
+        ces = ces.filter((x) => !ces.includes(-x));   // the surface's own seam
+        for (const part of BR.splitLoops(ces, edges)) { loops.push(part); for (const x of part) users[Math.abs(x) - 1].push(k); }
+      }
+      // which way is out: the face's normal is its surface's (an elementary surface's points away from its axis or centre, a plane's
+      // along its placement's axis, a B-spline surface's is Su × Sv) or the opposite, as the face says; a void's shell turns it again
+      let out = sense ? 1 : -1;
+      if (rec.kind === 'plane') { const f = se && se.type === 'PLANE' ? frameOf(se.params[1]) : null, s = it.surface, [ua, ub] = S.domainU(s), [va, vb] = S.domainV(s); if (V.dot(f ? f.z : S.normal(s, (ua + ub) / 2, (va + vb) / 2), rec.n) < 0) out = -out; }
+      else if (rec.kind !== 'nurbs' && se && !['CYLINDRICAL_SURFACE', 'CONICAL_SURFACE', 'SPHERICAL_SURFACE', 'TOROIDAL_SURFACE'].includes(se.type)) { const s = it.surface, [ua, ub] = S.domainU(s), [va, vb] = S.domainV(s), u = ua + (ub - ua) * 0.37, v = va + (vb - va) * 0.41; if (V.dot(S.normal(s, u, v), AN.normalAt(rec, S.point(s, u, v))) < 0) out = -out; }
+      if (entries[k].flip) out = -out;
+      surfaces.push(rec); faces.push({ s: k, out, loops });
+    }
+    // edges written as B-splines between two analytic faces: their exact curve, when their points lie on one
+    let size = 0;
+    for (const it of its) size = Math.max(size, S.size(it.surface));
+    for (const ed of edges) {
+      if (!ed.soft || users[ed.i].length !== 2) continue;
+      const [fa, fb] = users[ed.i], ra = surfaces[fa], rb = surfaces[fb];
+      if (ra.kind === 'nurbs' || rb.kind === 'nurbs' || fa === fb) continue;
+      const cv = ed.c.curve, [da, db] = C.domain(cv), pts = Array.from({ length: 25 }, (_, i) => C.point(cv, da + (db - da) * i / 24));
+      const x = BR.exactEdge(ra, rb, pts, 1e-9 * size, Math.max(1e-5, 1e-7 * size));
+      if (!x) continue;
+      // the curve's own direction may be the other way: the co-edges follow
+      if (x.rev) { ed.v = [ed.v[1], ed.v[0]]; for (const f of faces) f.loops = f.loops.map((L) => L.map((ce) => (Math.abs(ce) - 1 === ed.i ? -ce : ce))); }
+      ed.c = x.c; ed.t = x.t;
+    }
+    const used = new Set(faces.flatMap((f) => f.loops.flat().map((ce) => Math.abs(ce) - 1))), emap = new Map(), vmap = new Map(), E2 = [], V2 = [];
+    const vnew = (v) => { if (!vmap.has(v)) { vmap.set(v, V2.length); V2.push(vertices[v]); } return vmap.get(v); };
+    edges.forEach((ed) => { if (!used.has(ed.i)) return; emap.set(ed.i, E2.length); E2.push({ c: ed.c, t: ed.t, v: [vnew(ed.v[0]), vnew(ed.v[1])] }); });
+    for (const f of faces) f.loops = f.loops.map((L) => L.map((ce) => (emap.get(Math.abs(ce) - 1) + 1) * Math.sign(ce)));
+    return BR.cleanBrep(JSON.parse(JSON.stringify(BR.withSig({ v: 1, surfaces, vertices: V2, edges: E2, faces }, its))), its);
+  };
   const sols = [];
   for (const id of ids) {
     const e = E.get(id);
-    if (e.type !== 'MANIFOLD_SOLID_BREP') continue;
-    const sh = get(e.params[1]);
-    if (!sh || sh.type !== 'CLOSED_SHELL') continue;
-    const faces = (sh.params[1] || []).map((r) => faceItem.get(r && r.ref)).filter(Boolean);
-    if (faces.length) sols.push({ id: 'b' + (sols.length + 1), name: e.params[0] && e.params[0].str || '', faces });
+    if (e.type !== 'MANIFOLD_SOLID_BREP' && e.type !== 'BREP_WITH_VOIDS') continue;
+    const shells = [{ sh: get(e.params[1]), flip: false }];
+    if (e.type === 'BREP_WITH_VOIDS') for (const r of e.params[2] || []) { const o = get(r); if (o && o.type === 'ORIENTED_CLOSED_SHELL') shells.push({ sh: get(o.params[2]), flip: !!(o.params[3] && o.params[3].enum === 'F') }); else if (o) shells.push({ sh: o, flip: false }); }
+    const entries = [];
+    for (const { sh, flip } of shells) if (sh && sh.type === 'CLOSED_SHELL') for (const r of sh.params[1] || []) if (faceItem.has(r && r.ref)) entries.push({ face: r.ref, flip });
+    const whole = shells.every(({ sh }) => sh && sh.type === 'CLOSED_SHELL' && (sh.params[1] || []).every((r) => faceItem.has(r && r.ref)));
+    if (entries.length) sols.push({ id: 'b' + (sols.length + 1), name: e.params[0] && e.params[0].str || '', faces: entries.map((x) => faceItem.get(x.face)), entries: whole ? entries : null });
   }
   if (sols.length) {
     const used = new Set(doc.items.map((i) => i.id));
     for (const b of sols) { let n = 1; while (used.has('b' + n)) n++; b.id = 'b' + n; used.add(b.id); }
-    doc = D.cleanDoc({ ...doc, solids: sols });
+    doc = D.cleanDoc({ ...doc, solids: sols.map(({ id, name, faces }) => ({ id, name, faces })) });
+    for (const b of sols) {
+      const now = SO.solid(doc, b.id);
+      if (!now || now.faces.length !== b.faces.length) continue;
+      let brep = null;
+      if (b.entries) { try { brep = topologyFor(b.entries, now.faces.map((f) => doc.items.find((i) => i.id === f))); } catch (err) { if (!(err instanceof AN.Refuse) && !(err && err.code)) throw err; } }
+      if (brep) doc = { ...doc, solids: doc.solids.map((x) => (x.id === b.id ? { ...x, brep } : x)) };
+      else { try { doc = SO.deriveTopology(doc, b.id).doc; } catch (err) { if (!(err && err.code)) throw err; } }
+    }
   }
   void V;
   return doc;

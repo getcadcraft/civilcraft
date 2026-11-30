@@ -35,8 +35,8 @@ export async function resMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, arg
     return [...out];
   };
   /** A new building with `n` levels and closed rooms of walls drawn on Level 1 (corner lists, anticlockwise). */
-  async function building({ n = 2, h = 3000, loops = [], typeKey = 'ext-2x6' } = {}) {
-    const text = N.newBuilding({ name: 'Res', levels: lv(n, h), fileName: 'res.ifc', now: new Date('2026-10-14T12:00:00Z') });
+  async function building({ n = 2, h = 3000, loops = [], typeKey = 'ext-2x6', schema = 'IFC4' } = {}) {
+    const text = N.newBuilding({ name: 'Res', levels: lv(n, h), fileName: 'res.ifc', now: new Date('2026-10-14T12:00:00Z') }).replace(schema === 'IFC2X3' ? "FILE_SCHEMA(('IFC4'))" : '\u0000', "FILE_SCHEMA(('IFC2X3'))");   // IFC2X3: the same text under the older schema
     const eng = await quiet(IfcModel.create)(WebIFC, null);
     await quiet((b) => eng.load(b))(new TextEncoder().encode(text));
     const ed = new IfcEditor(WebIFC, eng);
@@ -533,6 +533,83 @@ export async function resMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, arg
       const id = a.OpenModel(saved.stair);
       ok(a.GetLineIDsWithType(id, Wi.IFCSTAIR).size() === 1 && a.GetLineIDsWithType(id, Wi.IFCSTAIRFLIGHT).size() === 2 && a.GetLineIDsWithType(id, Wi.IFCRAILING).size() === 1, 'web-ifc (oracle): the stair, its two flights, its handrail');
     } catch (e) { console.log('  --   web-ifc not installed: oracle check skipped'); }
+  }
+
+  // ============================================================================================ stairs up a typed rise (0.12.1 DOME.13, lane bimtools)
+  if (want('rc3')) {
+    console.log('== a stair up a typed rise (res-stair.js: top "rise")');
+    const ST = await import(path.join(APP, 'res-stair.js'));
+    const { ModelWriter } = await import(path.join(APP, 'model-write.js'));
+    const R24 = 24 * IN;   // 2 ft = 609.6
+    // hand counts: risers = ceil(rise / 7.75"), equal; treads = risers - 1 (the platform is the last step); each 10" deep
+    const hand = (rise, riserMax) => { const n = Math.max(2, Math.ceil(rise / riserMax - 1e-9)); return { n, r: rise / n, T: n - 1 }; };
+    let h = hand(R24, 7.75 * IN), Ls = ST.stairLayout({ kind: 'straight', start: [0, 0], height: R24 });
+    ok(h.n === 4 && Ls.n === 4 && near(Ls.riser, 6 * IN, 1e-9) && Ls.treads === 3 && near(Ls.run, 3 * 10 * IN, 1e-9), 'a 2 ft rise: 4 risers of 6", 3 treads of 10" (run 30"), by hand and by the layout');
+    ok(near(Ls.pieces[0].treads[2].z, R24 - Ls.riser, 1e-9), 'the last tread is one riser under the top: the platform is the last step');
+    for (const kind of ['l', 'u']) { const Lk = ST.stairLayout({ kind, start: [0, 0], height: R24 }); ok(!Lk.error && Lk.n === 4 && Lk.treads === 3, kind + ': the same 2 ft rise gives 4 risers and 3 treads (a landing or three winders counted as treads)'); }
+    { const Lk = ST.stairLayout({ kind: 'winder', start: [0, 0], height: R24 }), L4 = ST.stairLayout({ kind: 'winder', start: [0, 0], height: 48 * IN }); ok(Lk.error === 'res.err.stairshort' && !L4.error && L4.n === 7 && L4.treads === 6, 'winders need more steps: a 2 ft rise is too few (refused), a 4 ft rise gives 7 risers and 6 treads'); }
+    { const Lk = ST.stairLayout({ kind: 'spiral', start: [0, 0], height: R24 }); h = hand(R24, 9.5 * IN); ok(Lk.n === h.n && Lk.n === 3 && near(Lk.riser, R24 / 3, 1e-9), 'spiral: 3 risers of 8" (its own 9.5" most)'); }
+    h = hand(3 * 12 * IN, 7.75 * IN); ok(ST.stairLayout({ kind: 'straight', start: [0, 0], height: 3 * 12 * IN }).n === h.n && h.n === 5, 'a 3 ft rise (a stage): 5 risers of 7.2"');
+    for (const schema of ['IFC4', 'IFC2X3']) {
+      const Bd = [[0, 0], [8000, 0], [8000, 6000], [0, 6000]];
+      const { ed, levels } = await building({ loops: [Bd], h: 3000, schema });
+      const wr = () => new ModelWriter(ed.W, ed.api, ed.mid);
+      ed.modelChange(OPS.drawWalls({ storey: levels[1].guid, segs: Bd.map((p, i) => ({ a: p, b: Bd[(i + 1) % 4] })), typeKey: 'ext-2x6', height: 3000, extSide: 'right' }));
+      ed.modelChange(OPS.placeFloor({ storey: levels[1].guid, seed: [4000, 3000], mode: 'building', kind: 'wood', thickness: 12 * IN }));
+      const wellOpen = (t2) => (t2.match(/IFCOPENINGELEMENT\([^;]*'Stairwell'/g) || []).length;
+      const n0 = ed.changes.length;
+      ed.modelChange(ST.placeStair({ level: levels[0].guid, start: [1000, 800], angle: 0, kind: 'straight', width: 36 * IN, top: 'rise', rise: R24 }));
+      let S = ST.readStairs(wr()), txt = txtOf(ed);
+      ok(ed.changes.length === n0 + 1 && S.length === 1 && S[0].top === 'rise' && near(S[0].rise, R24, 1e-6) && !S[0].topLevel, schema + ': a stair up a 2 ft rise: one undo step; Top and Rise read back from CadCraft_Stair');
+      const fl = txt.match(/IFCSTAIRFLIGHT\([^;]*\);/)?.[0] || '';
+      ok((schema === 'IFC4' ? /,4,3,152\.4\d*,254[.\d]*,\.STRAIGHT\.\);$/ : /,4,3,152\.4\d*,254[.\d]*\);$/).test(fl) && /'NumberOfRiser',\$,IFCCOUNTMEASURE\(4/.test(txt) && /'Top',\$,IFCLABEL\('rise'\)/.test(txt), schema + ': the flight says 4 risers, 3 treads, riser 152.4, tread 254; Pset_StairCommon 4 risers: ' + fl.slice(-44));
+      ok(!wellOpen(txt), schema + ': no stairwell is cut in the floor above (the stair does not reach it)');
+      // a second stair to the level above: the old rule, with its stairwell
+      ed.modelChange(ST.placeStair({ level: levels[0].guid, start: [1000, 4200], angle: 0, kind: 'straight', width: 36 * IN }));
+      S = ST.readStairs(wr());
+      const up = S.find((x) => x.top !== 'rise'), plat = S.find((x) => x.top === 'rise');
+      ok(S.length === 2 && wellOpen(txtOf(ed)) === 1 && near(ST.stairHeight(wr(), up).height, 3000, 1e-6) && near(ST.stairHeight(wr(), plat).height, R24, 1e-6) && up.top === 'level', schema + ': a stair to the level above beside it: height 3000, one stairwell; the rise stair 609.6');
+      // follows the level: Level 1 made 3500 tall: the stair to the level above is made again, the 2 ft stair stays
+      ed.modelChange(OPS.changeLevel(levels[0].guid, { height: 3500 }));
+      S = ST.readStairs(wr());
+      const upN = S.find((x) => x.guid === up.guid), platN = S.find((x) => x.guid === plat.guid);
+      ok(near(ST.stairHeight(wr(), upN).height, 3500, 1e-6) && near(ST.stairHeight(wr(), platN).height, R24, 1e-6) && /,4,3,152\.4\d*,254/.test(txtOf(ed).split('\n').filter((l) => /IFCSTAIRFLIGHT\(/.test(l) && /,4,3,/.test(l))[0] || ''), schema + ': Level 1 made 3500: the stair to the level above follows, the 2 ft stair stays at 4 risers of 152.4');
+      ed.modelChange(OPS.changeLevel(levels[0].guid, { height: 3000 }));
+      // Properties: a new rise, back to the level and again up a rise
+      ed.modelChange(ST.changeStair(plat.guid, { rise: 36 * IN }));
+      let P = ST.readStairs(wr()).find((x) => x.guid === plat.guid);
+      let Lp = ST.stairLayout({ ...P, height: ST.stairHeight(wr(), P).height });
+      h = hand(36 * IN, 7.75 * IN);
+      ok(near(P.rise, 36 * IN, 1e-6) && Lp.n === h.n && h.n === 5 && near(Lp.riser, 36 * IN / 5, 1e-9), schema + ': Rise changed to 3 ft in Properties: 5 risers of 7.2"');
+      ed.modelChange(ST.changeStair(plat.guid, { top: 'level' }));
+      P = ST.readStairs(wr()).find((x) => x.guid === plat.guid);
+      ok(P.top === 'level' && near(ST.stairHeight(wr(), P).height, 3000, 1e-6) && wellOpen(txtOf(ed)) === 2, schema + ': Top "To the level above": 3000 and its own stairwell');
+      ed.undo();
+      P = ST.readStairs(wr()).find((x) => x.guid === plat.guid);
+      ok(P.top === 'rise' && near(P.rise, 36 * IN, 1e-6) && wellOpen(txtOf(ed)) === 1, schema + ': undo: back up a rise of 3 ft, its stairwell gone');
+      ed.undo();
+      P = ST.readStairs(wr()).find((x) => x.guid === plat.guid);
+      ok(near(P.rise, R24, 1e-6) && ST.readStairs(wr()).length === 2, schema + ': undo again: the 2 ft rise');
+      // each kind up a rise, written and read back
+      let kk = ''; try { ed.modelChange(ST.changeStair(plat.guid, { kind: 'winder' })); } catch (e) { kk = e.key; }
+      ok(kk === 'res.err.stairshort.rise', schema + ': winders up a 2 ft rise: refused, and the message says to make the rise taller (' + kk + ')');
+      for (const kind of ['l', 'u', 'spiral']) {
+        ed.modelChange(ST.changeStair(plat.guid, { kind }));
+        const K = ST.readStairs(wr()).find((x) => x.guid === plat.guid), LK = ST.stairLayout({ ...K, height: ST.stairHeight(wr(), K).height });
+        ok(K.kind === kind && K.top === 'rise' && near(K.rise, R24, 1e-6) && LK.n === (kind === 'spiral' ? 3 : 4) && K.parts.length > 0, schema + ': ' + kind + ' up the 2 ft rise: ' + LK.n + ' risers, written, read back');
+      }
+      ed.modelChange(ST.changeStair(plat.guid, { kind: 'straight' }));
+      // refusals
+      let key = ''; try { ed.modelChange(ST.placeStair({ level: levels[0].guid, start: [0, 0], angle: 0, kind: 'straight', top: 'rise', rise: 0 })); } catch (e) { key = e.key; }
+      let key2 = ''; try { ed.modelChange(ST.placeStair({ level: levels[0].guid, start: [0, 0], angle: 0, kind: 'straight', top: 'rise', rise: 50 })); } catch (e) { key2 = e.key; }
+      ok(key === 'res.err.stairrise' && key2 === 'res.err.stairrise.small', schema + ': a rise left empty or under 100 mm: refused with a plain message');
+      saved['stair-rise-' + schema] = ed.save();
+      // save and reopen: the same
+      { const e5 = await quiet(IfcModel.create)(WebIFC, null), m5 = await quiet((b) => e5.load(b))(ed.save()), w5 = new ModelWriter(WebIFC, e5.api, m5.modelID), S5 = ST.readStairs(w5), p5 = S5.find((x) => x.guid === plat.guid);
+        ok(S5.length === 2 && p5.top === 'rise' && near(p5.rise, R24, 1e-6) && p5.parts.length > 0 && S5.find((x) => x.guid === up.guid).top === 'level', schema + ': saved and reopened: the 2 ft stair and the stair to the level above, as they were'); }
+      ed.modelChange(ST.removeStairs([plat.guid, up.guid]));
+      ok(!ST.readStairs(wr()).length && !danglingRefs(txtOf(ed)).length, schema + ': both deleted; no dangling references');
+    }
   }
 
   // ============================================================================================ RC.9 framing

@@ -171,7 +171,9 @@ try {
     await page.mouse.move(box.x, box.y, { steps: 3 });
     await page.waitForFunction(() => !document.querySelector('[data-coords="3d"]').hidden, null, { timeout: 5000 });
     const r3 = await page.evaluate(() => [...document.querySelectorAll('[data-coords="3d"] [data-coords-lines] span')].map((s) => s.textContent));
-    ok(r3.length >= 2 && /^Level [12], /.test(r3[0]) && /^X -?\d+ mm {2}Y -?\d+ mm {2}Z -?\d+ mm$/.test(r3[1]), 'the pointer over the model: its level and X Y Z in millimetres', r3.join(' | '));
+    // 2026-11-29 (FX.176): the readout now opens with the element under the pointer ("Slab: S-201"); find the level line rather than assume it is first
+    const lv = r3.findIndex((x) => /^Level [12], /.test(x));
+    ok(lv >= 0 && /^X -?\d+ mm {2}Y -?\d+ mm {2}Z -?\d+ mm$/.test(r3[lv + 1] || ''), 'the pointer over the model: its level and X Y Z in millimetres', r3.join(' | '));
     await shot(page, 'df15-01-3d');
     // the plan: the level in its corner, the pointer's X and Y from the project origin
     await page.click('[data-model-toggle]');
@@ -197,7 +199,8 @@ try {
     await page.mouse.move(box.x + 3, box.y + 2, { steps: 2 });
     await page.waitForFunction(() => !document.querySelector('[data-coords="3d"]').hidden, null, { timeout: 5000 });
     const r3m = await page.evaluate(() => [...document.querySelectorAll('[data-coords="3d"] [data-coords-lines] span')].map((s) => s.textContent));
-    ok(r3m.length === 3 && /^E 33\d{7}(\.\d+)? {2}N 6\d{9}(\.\d+)? mm \(meters\)$/.test(r3m[2]), 'a map conversion: the readout adds eastings and northings on the map grid', r3m.join(' | '));
+    const lvm = r3m.findIndex((x) => /^Level \d+, /.test(x));   // FX.176: after the element's own line, as above
+    ok(lvm >= 0 && r3m.length === lvm + 3 && /^E 33\d{7}(\.\d+)? {2}N 6\d{9}(\.\d+)? mm \(meters\)$/.test(r3m[lvm + 2]), 'a map conversion: the readout adds eastings and northings on the map grid', r3m.join(' | '));
     ok(await page.evaluate(() => document.querySelectorAll('[data-coords-mark]').length === 1 && document.querySelector('[data-coords-mark]').dataset.coordsMark === 'both'), 'the site on the project origin: one marker for both');
     await shot(page, 'df15-03-map');
   }
@@ -445,7 +448,8 @@ try {
     s1 = await st();
     ok(s1.floors[0].holes === 1, 'Properties › Add an opening, four corners and Enter: the floor has an opening');
     // a ramp up 600 at 1:12
-    await page.click('[data-res-tools] summary');
+    // 2026-11-29 (FX.176): since 0.12 DOME.30 Ramp is in the "Stairs and ramps" menu, not the residential Build menu
+    await page.click('[data-stair-ramp-tools] > summary');
     await page.click('[data-mtool="ramp"]');
     await page.selectOption('[data-ramp-top]', 'rise');
     await page.fill('[data-ramp-rise]', '600'); await page.press('[data-ramp-rise]', 'Enter');
@@ -533,6 +537,10 @@ try {
     for (let k = 0; k < 24000; k++) { const z = rnd() * 2.7, tt = rnd(), side = k % 4; if (side === 0) put(tt * 6, 0, z); else if (side === 1) put(6, tt * 4, z); else if (side === 2) put(tt * 6, 4, z); else put(0, tt * 4, z); }
     for (let k = 0; k < 12000; k++) put(rnd() * 6, rnd() * 4, 0);
     await page.setInputFiles('[data-cloud-input]', { name: 'room-scan.xyz', mimeType: 'text/plain', buffer: Buffer.from(lines.join('\n')) });
+    // 2026-11-29 (FX.176): an .xyz states no units, so the shell asks (app-import-units.js) and places nothing until answered; this scan is in metres
+    await page.waitForSelector('[data-iu-unit]', { timeout: 20000 });
+    await page.selectOption('[data-iu-unit]', 'm');
+    await page.click('[data-iu-ok]');
     await page.waitForFunction(() => window.bimcraftCloud?.state?.()?.kept > 0, null, { timeout: 60000 });
     await page.evaluate(() => window.bimcraftScan.api.changed());
     await page.waitForTimeout(300);
@@ -596,6 +604,7 @@ try {
     await fresh();
     await newBuilding('Scan jump');
     await page.setInputFiles('[data-cloud-input]', { name: 'room-scan.xyz', mimeType: 'text/plain', buffer: Buffer.from(lines.join('\n')) });
+    await page.waitForSelector('[data-iu-unit]', { timeout: 20000 }); await page.selectOption('[data-iu-unit]', 'm'); await page.click('[data-iu-ok]');   // FX.176: the units question (metres)
     await page.waitForFunction(() => window.bimcraftCloud?.state?.()?.kept > 0, null, { timeout: 60000 });
     await page.evaluate(() => window.bimcraftScan.api.changed());
     const sliceAt = () => page.evaluate(() => { const s = window.bimcraftScan.state.slice; return { key: window.bimcraftScan.state.key, n: s?.n || 0, p: s?.n ? [s.xy[0], s.xy[1]] : null }; });
@@ -677,6 +686,7 @@ try {
     for (let k = 0; k < 12000; k++) put(rnd() * 6, rnd() * 4, 0);
     for (let k = 0; k < 400; k++) put(40 + rnd() * 3, 25 + rnd() * 3, 1.2 + rnd() * 0.1);   // a tree 40 m off, at the cut height
     await page.setInputFiles('[data-cloud-input]', { name: 'room-scan.xyz', mimeType: 'text/plain', buffer: Buffer.from(lines.join('\n')) });
+    await page.waitForSelector('[data-iu-unit]', { timeout: 20000 }); await page.selectOption('[data-iu-unit]', 'm'); await page.click('[data-iu-ok]');   // FX.176: the units question (metres)
     await page.waitForFunction(() => window.bimcraftCloud?.state?.()?.kept > 0, null, { timeout: 60000 });
     await page.evaluate(() => window.bimcraftScan.api.changed());
     const box = () => page.evaluate(() => window.bimcraftCloud.state().box);

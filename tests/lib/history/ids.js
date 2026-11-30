@@ -41,7 +41,7 @@ const random32 = () => {
 /** A tag not in `used` (a Set of tags), 1 … TAG_MAX. `rand` (tests) → a 32-bit integer. */
 export function randomTag(used = new Set(), rand = random32) {
   for (let i = 0; i < 1000; i++) { const t = rand() >>> 0; if (t >= 1 && t <= TAG_MAX && !used.has(t)) return t; }
-  throw new Error('no free id tag');
+  throw new Error('no free id tag');   // i18n-ignore: developer assertion, id space exhausted
 }
 
 /**
@@ -122,7 +122,7 @@ export function narrowIds(obj, { ids, limit, numeric = false }) {
   const all = [...new Set([...(ids || idNumbers(obj, { numeric }))].map(Number).filter((n) => Number.isSafeInteger(n) && n > 0))];
   const big = all.filter((n) => n > limit).sort((a, b) => a - b);
   const floor = maxOf(all.filter((n) => n <= limit)) + 1;
-  if (floor + big.length - 1 > limit) throw new Error('the ids do not fit below ' + limit);
+  if (floor + big.length - 1 > limit) throw new Error('the ids do not fit below ' + limit);   // i18n-ignore: developer assertion on the id limit
   const map = new Map(big.map((n, i) => [n, floor + i]));
   if (!map.size) return { obj: JSON.parse(JSON.stringify(obj)), map, floor };
   const re = /\d{10,16}/g;

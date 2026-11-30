@@ -2,7 +2,7 @@
 title: Nýtt í 0.7 (eldra)
 summary: CivilCraft 0.7 bætir við vinnusvæði fyrir raflínur (loftlínur og jarðstrengi með eigin söfnum, slaki og spennu, athugunum á fjarlægð og styrk, strengjatöflum, magntölum, blöðum og GIS), vinnusvæði fyrir landslag (plöntulista, gróðursetningaráætlunum og listum, landmótun, hellulögn, veggjum og þrepum, áveitureiknihjálp, landslagsblöðum og frjálsum hlutum), byggingarmössum með mörkum úr skipulagi sem þú slærð inn og sólarstundum, klóþoíðaspírölum, göngum með hlutum beggja vegna, USD-útflutningi og fleiri verkfærum fyrir gervigreindaraðstoðarmenn.
 keywords: nýtt 0.7, eldri útgáfa, útgáfuskýringar, breytingaskrá, breytingar, 0.7, útgáfa, nýir eiginleikar, landslag, vinnusvæði fyrir landslag, plöntulisti, plöntur, gróðursetning, plöntuáætlun, beð, limgerði, landmótun, pallur, bermur, rennur, punkthæð, hallagreining, pollur, harðyfirborð, hellulögn, stígur, veggur, kantsteinn, rampa, þrep, áveita, úðari, dropaáveita, landslagsblöð, frjáls hlutur, byggingarmassi, massi, brúttógólfflötur, skipulag, byggingarfjarlægð, umslag, himinflötur, nýtingarhlutfall, þekja, sólarstundir, skuggi, ifc, þróa í bimcraft, spíral, klóþoíð, umskipti, samsetning, kantsteinn, rennusteinn, gangstétt, usd, aðstoðarmenn, einingar, portúgalska
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Þetta er það sem breyttist í CivilCraft 0.7, miðað við 0.6. Stærstu nýju hlutarnir eru vinnusvæðin Raflínur og Landslag og byggingarmassar.

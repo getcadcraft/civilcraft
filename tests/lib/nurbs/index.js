@@ -17,10 +17,17 @@ export * as step from './step.js';
 export * as iges from './iges.js';
 export * as trim from './trim.js';
 export * as solid from './solid.js';
+export * as analytic from './analytic.js';   // 0.12 KRN.1 phase 1: exact solids (analytic records, exact topology, exact Booleans)
+export * as brep from './brep.js';
+export * as exact from './exact.js';
+export * as ssi from './ssi.js';   // 0.12 KRN.1 phase 3: free-form intersection, free-form faces, the surface Boolean
+export * as freeform from './freeform.js';
+export * as sbool from './sbool.js';
 export * as reverse from './reverse.js';
 export * as blend from './blend.js';
 export * as nodesSolid from './nodes-solid.js';
+export * as tween from './tween.js';   // 0.12 DC.131: N curves between two curves
 export * as tools from './tools.js';
 export * as cage from './cage.js';   // 0.9 D9.8: SubD cages that are exact NURBS
 export { NurbsError } from './curve.js';
-export const VERSION = '0.9.0';
+export const VERSION = '0.9.0';   // (not raised by 0.12 KRN.1 phase 1: the lead sets it with the release)

@@ -44,13 +44,13 @@ export function cleanRulePack(o) {
   if (o.version !== 1) return { ok: false, why: 'newer' };
   const problems = [], sources = [], keys = new Set();
   for (const s of (Array.isArray(o.sources) ? o.sources : []).slice(0, 100)) { if (!s || !idOk(s.key) || keys.has(s.key)) continue; keys.add(s.key); sources.push({ key: s.key, title: str(s.title, 300) || s.key, edition: str(s.edition, 200), publisher: str(s.publisher, 200), url: web(s.url) }); }
-  const cited = (r, what) => { if (!keys.has(r?.source)) { problems.push(what + ': names no source of this pack, left out'); return false; } if (!READS.includes(r.read)) { problems.push(what + ': does not say how it was read, left out'); return false; } return true; };
+  const cited = (r, what) => { if (!keys.has(r?.source)) { problems.push(what + ': names no source of this pack, left out'); return false; } if (!READS.includes(r.read)) { problems.push(what + ': does not say how it was read, left out'); return false; } return true; };   // i18n-ignore: developer diagnostics of a pack file, logged, never shown
   const rules = [];
   for (const r of (Array.isArray(o.rules) ? o.rules : []).slice(0, 2000)) {
     const what = 'rule ' + str(r?.zone, 40) + ' ' + str(r?.rule, 20);
-    if (!r || typeof r !== 'object' || !KIND[r.rule] || !zoneKey(r.zone)) { problems.push(what + ': not a rule this build knows, left out'); continue; }
+    if (!r || typeof r !== 'object' || !KIND[r.rule] || !zoneKey(r.zone)) { problems.push(what + ': not a rule this build knows, left out'); continue; }   // i18n-ignore: developer diagnostics of a pack file, logged, never shown
     const u = UNITS[r.unit], v = Number(r.value);
-    if (!u || u[0] !== KIND[r.rule] || !(Number.isFinite(v) && v > 0 && v < 1e9)) { problems.push(what + ': no usable figure or unit, left out'); continue; }
+    if (!u || u[0] !== KIND[r.rule] || !(Number.isFinite(v) && v > 0 && v < 1e9)) { problems.push(what + ': no usable figure or unit, left out'); continue; }   // i18n-ignore: developer diagnostics of a pack file, logged, never shown
     if (!cited(r, what)) continue;
     rules.push({ zone: str(r.zone, 40), zoneName: str(r.zoneName, 200), rule: r.rule, value: v, unit: r.unit, si: v * u[1], source: r.source, clause: str(r.clause, 200), quote: str(r.quote, 400), read: r.read, note: str(r.note, 600), ...(r.partial === true ? { partial: true } : {}) });
   }
@@ -63,7 +63,7 @@ export function cleanRulePack(o) {
   const forms = [];
   for (const f of (Array.isArray(o.forms) ? o.forms : []).slice(0, 50)) { if (!f || typeof f !== 'object' || !str(f.title, 200) || !cited(f, 'form ' + str(f?.id, 60))) continue; forms.push({ id: str(f.id, 60), title: str(f.title, 200), edition: str(f.edition, 200), authority: str(f.authority, 200), source: f.source, read: f.read, note: str(f.note, 600) }); }
   let templates = null;
-  if (o.templates) { const c = cleanPack(o.templates); if (c.ok) templates = c.pack; else problems.push('the papers of this pack could not be read'); }
+  if (o.templates) { const c = cleanPack(o.templates); if (c.ok) templates = c.pack; else problems.push('the papers of this pack could not be read'); }   // i18n-ignore: developer diagnostics of a pack file, logged, never shown
   if (!rules.length && !thresholds.length && !forms.length && !templates) return { ok: false, why: 'empty', problems };
   return { ok: true, problems, pack: { format: RULES_FORMAT, version: 1, id: idOk(o.id) ? o.id : 'place', name: str(o.name, 160) || 'Place', country: str(o.country, 8), researched: /^\d{4}-\d{2}-\d{2}$/.test(String(o.researched)) ? o.researched : '', base: idOk(o.base) ? o.base : '', note: str(o.note, 1200), sources, rules, thresholds, forms, templates } };
 }

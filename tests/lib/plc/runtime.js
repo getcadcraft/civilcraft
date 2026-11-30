@@ -7,6 +7,24 @@
 import { parseST, parseBody, problem, parseTime, INT_TYPES, ELEMENTARY } from './st.js';
 import { STD_FB, STD_FN, kindOf, defaultOf, wrapInt, conversion, runStdFb } from './std.js';
 import { execLadder, ladderToST } from './ladder.js';
+import { fbdToST } from './fbd.js';
+import { makeMsg } from './words.js';
+/* i18n-ignore-start: the English source of the keys below */
+export const MESSAGES = {
+  'ccplc.runtime.block_diagram_problem': '{name} (block diagram): {message}',
+};
+/* i18n-ignore-end */
+const msg = makeMsg(MESSAGES);
+
+// 0.12 EC.18, additive: `project.natives` = {TYPE: {in, out, run(vars, st, now, rt)}} are function blocks implemented outside the language (the
+// motion blocks of motion.js); a body of kind 'FBD' (fbd.js) runs as the statements fbdToST() writes for it. A project with neither behaves as before.
+const nativeOf = (project, t) => (project.natives && Object.prototype.hasOwnProperty.call(project.natives, t) ? project.natives[t] : null);
+const fbdCache = new WeakMap();
+function fbdStmts(project, body) {
+  let c = fbdCache.get(body);
+  if (!c) { const lt = fbdToST(body, (t) => fbIface(project, t)), parsed = parseBody(lt.text); c = { stmts: parsed.stmts, problems: [...lt.problems.map((q) => problem(q.id, 'error', q.message)), ...parsed.problems] }; fbdCache.set(body, c); }
+  return c;
+}
 
 export const LOOP_LIMIT = 1_000_000;
 
@@ -22,9 +40,10 @@ export function addPou(project, pou) { project.pous.set(pou.name.toUpperCase(), 
 // --------------------------------------------------------------------------------------------------------------------------------
 // static check
 // --------------------------------------------------------------------------------------------------------------------------------
-const isFbType = (project, t) => t in STD_FB || (project.pous.has(t) && project.pous.get(t).type === 'functionBlock');
+const isFbType = (project, t) => t in STD_FB || !!nativeOf(project, t) || (project.pous.has(t) && project.pous.get(t).type === 'functionBlock');
 function fbIface(project, t) {
   if (t in STD_FB) return STD_FB[t];
+  if (nativeOf(project, t)) return nativeOf(project, t);
   const p = project.pous.get(t); if (!p) return null;
   const o = { in: {}, out: {} };
   for (const v of p.vars) { if (v.kind === 'input' || v.kind === 'inout') o.in[v.key] = v.type; if (v.kind === 'output') o.out[v.key] = v.type; }
@@ -119,6 +138,11 @@ export function analyze(project) {
       if (parsed.problems.length) for (const q of parsed.problems) out.push({ ...q, pou: p.name, message: p.name + ' (ladder as ST): ' + q.message });
       else walk(parsed.stmts);
     }
+    else if (p.body.kind === 'FBD') {
+      const c = fbdStmts(project, p.body);
+      if (c.problems.length) for (const q of c.problems) out.push({ ...q, pou: p.name, message: msg('ccplc.runtime.block_diagram_problem', { name: p.name, message: q.message }) });
+      else walk(c.stmts);
+    }
   }
   return out;
 }
@@ -150,6 +174,7 @@ export class Runtime {
     const k = kindOf(v.type);
     if (k === 'other' || (!k && v.type)) {
       if (v.type in STD_FB) { vars.set(v.key, this.instantiateStd(v.type)); return; }
+      if (nativeOf(this.project, v.type)) { vars.set(v.key, this.instantiateNative(v.type)); return; }
       const p = this.project.pous.get(v.type);
       if (p && p.type === 'functionBlock') { vars.set(v.key, this.instantiate(p)); return; }
     }
@@ -159,6 +184,12 @@ export class Runtime {
   }
   instantiateStd(type) {
     const i = new Instance(type, true), f = STD_FB[type];
+    for (const [k, t] of Object.entries(f.in)) { i.vars.set(k, defaultOf(t)); i.decl.set(k, { key: k, type: t, kind: 'input' }); }
+    for (const [k, t] of Object.entries(f.out)) { i.vars.set(k, defaultOf(t)); i.decl.set(k, { key: k, type: t, kind: 'output' }); }
+    return i;
+  }
+  instantiateNative(type) {
+    const i = new Instance(type, false), f = nativeOf(this.project, type); i.native = f;
     for (const [k, t] of Object.entries(f.in)) { i.vars.set(k, defaultOf(t)); i.decl.set(k, { key: k, type: t, kind: 'input' }); }
     for (const [k, t] of Object.entries(f.out)) { i.vars.set(k, defaultOf(t)); i.decl.set(k, { key: k, type: t, kind: 'output' }); }
     return i;
@@ -264,7 +295,7 @@ export class Runtime {
       if (a.out) continue;
       const d = inst.decl.get(a.name); inst.vars.set(a.name, this.coerce(d ? d.type : null, this.eval(a.value, ctx)));
     }
-    if (inst.std) runStdFb(inst.type, inst.vars, inst.st, this.now); else this.execBody(inst, { depth: (ctx.depth || 0) + 1 });
+    if (inst.native) inst.native.run(inst.vars, inst.st, this.now, this); else if (inst.std) runStdFb(inst.type, inst.vars, inst.st, this.now); else this.execBody(inst, { depth: (ctx.depth || 0) + 1 });
     for (const a of args) if (a.out && a.value.k === 'var') this.assign(a.value, inst.vars.get(a.name), ctx);
   }
   exec(list, ctx) {
@@ -306,6 +337,7 @@ export class Runtime {
     const body = inst.pou.body, c = { inst, depth: ctx.depth || 0 };
     if (c.depth > 64) { this.fault('recursion', 'error', 'Calls nested more than 64 deep in ' + inst.type + ' (recursion is not allowed)'); return; }
     if (body.kind === 'ST') { this.exec(body.stmts, c); return; }
+    if (body.kind === 'FBD') { const f = fbdStmts(this.project, body); for (const q of f.problems) this.fault(q.id.replace(/^plc:/, ''), 'error', msg('ccplc.runtime.block_diagram_problem', { name: inst.type, message: q.message })); this.exec(f.stmts, c); return; }
     if (body.kind === 'LD') {
       const env = {
         mem: inst.mem, get: (n) => this.get(n, inst), set: (n, v) => this.set(n, v, inst),

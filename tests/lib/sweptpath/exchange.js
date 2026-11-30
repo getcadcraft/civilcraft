@@ -11,6 +11,7 @@
  */
 import { cleanPack, FORMAT } from './vehicle.js';
 import { fin } from './geom.js';
+import { msg } from './messages.js';
 
 export const LAYERS = { envelope: 'SWEPT-ENVELOPE', wheels: 'SWEPT-WHEELS', body: 'SWEPT-BODY', clear: 'SWEPT-CLEAR' };
 const COLORS = { [LAYERS.envelope]: 5, [LAYERS.wheels]: 3, [LAYERS.body]: 8, [LAYERS.clear]: 1 };
@@ -23,7 +24,7 @@ export function layerPlan(run, { every = 0, clear = null, size = 0.5 } = {}) {
   const step = Number.isInteger(every) && every > 0 ? every : Math.max(1, Math.ceil(F.length / 12));
   const idx = new Set(F.length ? [0, F.length - 1] : []);
   for (let i = 0; i < F.length; i += step) idx.add(i);
-  for (const i of [...idx].sort((a, b) => a - b)) for (const [j, B] of F[i].bodies.entries()) items.push({ layer: LAYERS.body, name: `body ${j + 1} step ${i}`, pts: B, closed: true });
+  for (const i of [...idx].sort((a, b) => a - b)) for (const [j, B] of F[i].bodies.entries()) items.push({ layer: LAYERS.body, name: `body ${j + 1} step ${i}` /* i18n-ignore: a layer item name written into the exchange file */, pts: B, closed: true });
   for (const c of clear?.conflicts || []) if (c.at && fin(c.at.x) && fin(c.at.y)) {
     const h = size / 2, { x, y } = c.at;
     items.push({ layer: LAYERS.clear, name: 'conflict ' + c.name, pts: [{ x: x - h, y: y - h }, { x: x + h, y: y - h }, { x: x + h, y: y + h }, { x: x - h, y: y + h }], closed: true });
@@ -37,7 +38,7 @@ export function vehicleToFile(vehicle) {
   return JSON.stringify({ format: FORMAT, version: 1, id: 'vehicle-file', name: String(v.name || v.key || 'vehicle').slice(0, 80), source: { title: String(v.source || ''), note: String(v.note || '') }, vehicles: [v] }, null, 1);
 }
 export function vehicleFromFile(text) {
-  let raw; try { raw = JSON.parse(String(text)); } catch { return { ok: false, vehicle: null, problems: ['not JSON'] }; }
+  let raw; try { raw = JSON.parse(String(text)); } catch { return { ok: false, vehicle: null, problems: [msg('sp.lib.exch.not_json')] }; }
   // a bare vehicle (the editor's box) is accepted too
   if (raw && raw.format !== FORMAT && raw.key) raw = { format: FORMAT, version: 1, id: 'vehicle-file', vehicles: [raw] };
   const c = cleanPack(raw);

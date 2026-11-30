@@ -17,6 +17,12 @@
  *       order. A road whose END lies on another road's body (within a tolerance: its own pavement half width, at least 2 m /
  *       6 ft) is the minor road of a T junction; two centrelines that cross are a crossing with the EARLIER road the major one.
  *       Roads on the same alignment, and roads that meet nearly in line (under 20°, one continuing the other), are left alone.
+ *       0.12 SU.1937c: each junction also carries id (a stable name: major|minor|end, #2 … for a second one of the same pair),
+ *       cl { staMajor, staMinor } (where the two centrelines' tangents cross, which the curb returns are laid from) and
+ *       mouth { major: { before, after }, minor: { before, after } } (stations on each road where its pavement meets the other
+ *       road's pavement edge on the way in; null for a side that does not exist), which a turn lane ends at.
+ *   tangentCross(A, staA, B, staB) → { staA, staB, x, y } | null   where the tangents of two centrelines cross
+ *   MIN_ANGLE · junctionAngleProblem(angle)   a skewed junction under 45° gets no curb returns (junction-corner.js says so)
  *   padEnds(road, pads, { units }) → [{ pad (id), end }]   the road's ends that lie in a pad or within the tolerance of its edge
  *   bodyOf(info) → { poly: [{x, y}], lines: [[{x, y, z}]] }   a built corridor's body: the outline between its last points
  *       before the daylight on each side, and its centreline, edges of pavement and body edges as 3D lines
@@ -65,6 +71,18 @@ const maxPave = (r) => Math.max(r.w.L.pave, r.w.R.pave);
 const maxBody = (r) => Math.max(r.w.L.body, r.w.R.body);
 const sinBetween = (d1, d2) => Math.abs(Math.sin(d1 - d2));
 
+/** 0.12 SU.1937c: where the tangents of A's centreline at staA and B's at staB cross: the stations there (along each tangent). */
+export function tangentCross(A, staA, B, staB) {
+  const pa = A.al.pointAt(staA), pb = B.al.pointAt(staB);
+  if (!pa || !pb) return null;
+  const ax = Math.cos(pa.dir), ay = Math.sin(pa.dir), bx = Math.cos(pb.dir), by = Math.sin(pb.dir), den = ax * by - ay * bx;
+  if (Math.abs(den) < 1e-9) return null;
+  const dx = pb.x - pa.x, dy = pb.y - pa.y, t = (dx * by - dy * bx) / den, s = (dx * ay - dy * ax) / den;
+  return { staA: staA + t, staB: staB + s, x: pa.x + ax * t, y: pa.y + ay * t };
+}
+export const MIN_ANGLE = Math.PI / 4;   // a junction crossing under 45° is left square (no curb returns)
+export const junctionAngleProblem = (angle) => angle < MIN_ANGLE - 1e-9;
+
 /** The ends of `minor` that lie on `major`'s body. */
 function endsOn(minor, major, minTol) {
   const out = [], tol = Math.max(maxPave(minor), minTol), len = minor.to - minor.from;
@@ -93,7 +111,10 @@ function endsOn(minor, major, minTol) {
       if (ob !== null && ob >= body) { for (let it = 0; it < 40 && Math.abs(b - a) > 1e-5; it++) { const m = (a + b) / 2, o = offAt(m); if (o !== null && o < body) a = m; else b = m; } sEdge = b; }
     }
     const pe = minor.al.pointAt(sEdge), qe = major.al.stationOffset(pe.x, pe.y), h = maxPave(minor) / Math.max(sn, MIN_SIN);
-    out.push({ major: major.key, minor: minor.key, end, at: { x: pe.x, y: pe.y }, staMajor: qe ? qe.sta : q.sta, staMinor: sEdge, angle: Math.asin(Math.min(1, sn)), openings: [{ side, from: (qe ? qe.sta : q.sta) - h, to: (qe ? qe.sta : q.sta) + h }] });
+    const X = tangentCross(major, qe ? qe.sta : q.sta, minor, sEdge), hp = major.w[side].pave / Math.max(sn, MIN_SIN);   // 0.12 SU.1937c
+    const cl = X ? { staMajor: X.staA, staMinor: X.staB } : { staMajor: qe ? qe.sta : q.sta, staMinor: sEdge };
+    const mouth = { major: { before: cl.staMajor - h, after: cl.staMajor + h }, minor: end === 'end' ? { before: cl.staMinor - hp, after: null } : { before: null, after: cl.staMinor + hp } };
+    out.push({ major: major.key, minor: minor.key, end, at: { x: pe.x, y: pe.y }, staMajor: qe ? qe.sta : q.sta, staMinor: sEdge, angle: Math.asin(Math.min(1, sn)), openings: [{ side, from: (qe ? qe.sta : q.sta) - h, to: (qe ? qe.sta : q.sta) + h }], cl, mouth });
   }
   return out;
 }
@@ -111,7 +132,11 @@ function crossings(A, B, minTol) {
     const sA = a.sta + u * (b.sta - a.sta), sB = c.sta + v * (d.sta - c.sta), sn = sinBetween(Math.atan2(dy, dx), Math.atan2(ey, ex));
     if (sn < MIN_SIN) continue;
     const h = maxPave(B) / Math.max(sn, MIN_SIN);
-    out.push({ major: A.key, minor: B.key, end: null, at: { x: a.x + u * dx, y: a.y + u * dy }, staMajor: sA, staMinor: sB, angle: Math.asin(Math.min(1, sn)), openings: [{ side: 'L', from: sA - h, to: sA + h }, { side: 'R', from: sA - h, to: sA + h }] });
+    // 0.12 SU.1937c: the mouth of the cross road on each road (its pavement meets the other's edge of pavement, on the way in)
+    const dirA = Math.atan2(dy, dx), dirB = Math.atan2(ey, ex);
+    const cr = Math.cos(dirB) * Math.sin(dirA) - Math.sin(dirB) * Math.cos(dirA) > 0 ? 'L' : 'R', cf = cr === 'R' ? 'L' : 'R';   // the side of A that B's lower-station leg lies on
+    const mouth = { major: { before: sA - h, after: sA + h }, minor: { before: sB - A.w[cr].pave / Math.max(sn, MIN_SIN), after: sB + A.w[cf].pave / Math.max(sn, MIN_SIN) } };
+    out.push({ major: A.key, minor: B.key, end: null, at: { x: a.x + u * dx, y: a.y + u * dy }, staMajor: sA, staMinor: sB, angle: Math.asin(Math.min(1, sn)), openings: [{ side: 'L', from: sA - h, to: sA + h }, { side: 'R', from: sA - h, to: sA + h }], cl: { staMajor: sA, staMinor: sB }, mouth });
   }
   return out;
 }
@@ -128,6 +153,9 @@ export function findJunctions(roads, { units = 'ft' } = {}) {
     for (const k of crossings(A, B, minTol)) if (!found.some((f) => near(f.at, k.at))) found.push(k);
     out.push(...found);
   }
+  // 0.12 SU.1937c: a stable name for each junction (what a corridor's corner radii and turn lanes refer to)
+  const seen = new Map();
+  for (const j of out) { const base = j.major + '|' + j.minor + '|' + (j.end || 'x'), n = (seen.get(base) || 0) + 1; seen.set(base, n); j.id = n > 1 ? base + '#' + n : base; }
   return out;
 }
 

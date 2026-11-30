@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Niciun loc nu încape: faceți lotul mai mare sau locurile mai mici.",
   "sp.pk.fine": "Vehiculul intră în cel mai greu loc fără să atingă vecinii și în limita blocajului său de direcție.",
   "sp.pk.trouble": "{n} locuri vecine sunt atinse și sunt atinse {p} limite de direcție sau de articulație.",
-  "sp.pk.note": "Cel mai greu loc este ultimul din ultimul rând. Traseul este o curbă netezită din alee; un șofer real poate face mai bine sau mai rău."
+  "sp.pk.note": "Cel mai greu loc este ultimul din ultimul rând. Traseul este o curbă netezită din alee; un șofer real poate face mai bine sau mai rău.",
+  "sp.fig.field": "Figură",
+  "sp.fig.value": "Valoare",
+  "sp.fig.source": "Unde a fost citită",
+  "sp.fig.check": "Verificat de o persoană",
+  "sp.fig.link": "deschidere text",
+  "sp.fig.read": "citită la {date}",
+  "sp.fig.notchecked": "neverificat",
+  "sp.fig.checked": "verificat {date}",
+  "sp.fig.tick": "Marcați {field} ca verificat față de sursa sa",
+  "sp.fig.some": "{n} din {total} figuri verificate. O figură nu este considerată verificată până când o persoană o bifează față de textul citat.",
+  "sp.fig.all": "Toate cele {total} figuri au fost bifate ca verificate față de sursele lor.",
+  "sp.fig.dropped": "Figuri excluse deoarece sursa lor era incompletă: {list}."
 }

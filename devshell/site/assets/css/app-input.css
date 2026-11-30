@@ -144,6 +144,13 @@ html.cc-phone .cc-in-ctl, html.cc-phone .cc-in-pmore { display: none; }
 .cc-in-thumb-ribbon i:nth-child(3) { display: none; }
 .cc-in-thumb.has-cmd i:nth-child(3) { display: block; margin-top: auto; height: .3rem; width: 55%; background: var(--ink-2); }
 .cc-in-setbtns { display: flex; flex-wrap: wrap; gap: .4rem; }
+.cc-in-about { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; margin: .25rem 0 .5rem; padding: .6rem .75rem; border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
+.cc-in-about h4 { margin: 0; font-size: .875rem; }
+.cc-in-about p { margin: 0; align-self: stretch; }
+.cc-in-about dl { display: grid; grid-template-columns: max-content 1fr; gap: .2rem .9rem; margin: 0; font-size: .8125rem; }
+.cc-in-about dt { font-weight: 600; }
+.cc-in-about dd { margin: 0; }
+@media (max-width: 45rem) { .cc-in-about dl { grid-template-columns: 1fr; } }
 .shell-check:has(input:disabled) { color: var(--ink-2); cursor: default; }
 
 /* Customize… (a dialog over Settings) */

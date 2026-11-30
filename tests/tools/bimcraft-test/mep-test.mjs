@@ -135,7 +135,8 @@ export async function mepMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   const after2 = M.readRuns(B.w()), mainNow = after2.find((r) => r.size === '2'), ductNow = after2.filter((r) => r.kind === 'duct');
   ok(mainNow.parts.join() !== before.get(mainNow.guid) && ductNow.every((r) => r.parts.join() === before.get(r.guid)), 'the branch made 3/4": the main is written again (its tee is 2" × 3/4" now), the ducts are not');
   ed.undo(); ed.undo();
-  ok(M.readRuns(B.w()).length === 5 && dec(ed.save()) === dec(saved.mm), 'two undos: the file is exactly what it was, line for line');
+  { const now = dec(ed.save()).split('\n'), was = dec(saved.mm).split('\n'), at = now.findIndex((x, i) => x !== was[i]);
+    ok(M.readRuns(B.w()).length === 5 && at < 0 && now.length === was.length, 'two undos: the file is exactly what it was, line for line', at < 0 ? 'lines ' + now.length + ' / ' + was.length : 'first change at line ' + (at + 1) + ': ' + now[at] + ' | was ' + was[at]); }
   // the shapes cc-ifc draws
   let mesh = await meshOf(saved.mm);
   const all = runs.map((r) => ({ ...r, sec: M.sectionOf(r), verts: M.runVertices(r) })), LL = M.mepLayout(all);
@@ -173,7 +174,7 @@ export async function mepMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   ed.modelChange(M.addValve(mainRun.guid, 2400, 'check'), { label: 'Valve' });
   ok(M.readRuns(B.w()).find((r) => r.guid === mainRun.guid).valves.map((v) => v.kind).join() === 'gate,check' && /IFCVALVE\([^;]*\.CHECK\.\)/.test(dec(ed.save())), 'a check valve added (.CHECK.), after the gate valve');
   let key2 = ''; try { ed.modelChange(M.addValve(mainRun.guid, 1460, 'ball')); } catch (e) { key2 = e.key; }
-  ok(key2 === 'mep.err.short' && M.readRuns(B.w()).find((r) => r.guid === mainRun.guid).valves.length === 2, 'a valve on top of the tee: refused, nothing written');
+  ok(/^mep\.err\.short/.test(key2) && M.readRuns(B.w()).find((r) => r.guid === mainRun.guid).valves.length === 2, 'a valve on top of the tee: refused, nothing written');
   ed.modelChange(M.removeValve(mainRun.guid, 1), { label: 'Valve' });
   ok(M.readRuns(B.w()).find((r) => r.guid === mainRun.guid).valves.length === 1, 'the check valve removed');
   // 0.11 SU.1561 (su-finish-11): instruments stored on the run (CadCraft_MepRun.Instruments), one undo step, no geometry change

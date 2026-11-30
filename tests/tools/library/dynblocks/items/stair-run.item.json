@@ -1,0 +1,252 @@
+{
+ "format": "cadcraft-library-item",
+ "format_version": 1,
+ "uuid": "609a753d-2e9e-5958-81d8-aee9eed592d8",
+ "version": 1,
+ "name": "Parametric stair run, plan",
+ "kind": "symbol",
+ "category": "architecture/circulation",
+ "description": "A straight stair in plan: risers, going and width. The treads, the walking line and the \"UP\" note follow.",
+ "maker": "",
+ "model": "",
+ "ifc": {
+  "class": "IfcAnnotation",
+  "predefined": "NOTDEFINED"
+ },
+ "plan": {
+  "layers": [
+   {
+    "name": "PB-OUTLINE",
+    "color": 7
+   },
+   {
+    "name": "PB-DETAIL",
+    "color": 8
+   },
+   {
+    "name": "PB-CENTER",
+    "color": 1
+   },
+   {
+    "name": "PB-TEXT",
+    "color": 3
+   }
+  ],
+  "entities": [
+   {
+    "type": "poly",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "pts": [
+     [
+      0,
+      0
+     ],
+     [
+      3080,
+      0
+     ],
+     [
+      3080,
+      1000
+     ],
+     [
+      0,
+      1000
+     ]
+    ],
+    "closed": true
+   },
+   {
+    "type": "line",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "x1": 280,
+    "y1": 0,
+    "x2": 280,
+    "y2": 1000
+   },
+   {
+    "type": "line",
+    "layer": "PB-DETAIL",
+    "color": null,
+    "x1": 140,
+    "y1": 500,
+    "x2": 2940,
+    "y2": 500
+   },
+   {
+    "type": "line",
+    "layer": "PB-DETAIL",
+    "color": null,
+    "x1": 2940,
+    "y1": 500,
+    "x2": 2790,
+    "y2": 560
+   },
+   {
+    "type": "line",
+    "layer": "PB-DETAIL",
+    "color": null,
+    "x1": 2940,
+    "y1": 500,
+    "x2": 2790,
+    "y2": 440
+   },
+   {
+    "type": "text",
+    "layer": "PB-TEXT",
+    "color": null,
+    "x": 140,
+    "y": 560,
+    "h": 120,
+    "rot": 0,
+    "value": "UP 12R"
+   }
+  ]
+ },
+ "body": null,
+ "params": {
+  "width": 3080,
+  "depth": 1000,
+  "remarks": "Parametric block: the sizes here are its starting sizes."
+ },
+ "source_attrs": {},
+ "license": {
+  "id": "CC0-1.0"
+ },
+ "dynamic": {
+  "format": "cadcraft-parametric-block",
+  "version": 1,
+  "params": [
+   {
+    "name": "Risers",
+    "expr": "12",
+    "kind": "count",
+    "min": 2,
+    "max": 40,
+    "step": 1
+   },
+   {
+    "name": "Going",
+    "expr": "280",
+    "kind": "length",
+    "min": 220,
+    "max": 400,
+    "step": 5
+   },
+   {
+    "name": "Width",
+    "expr": "1000",
+    "kind": "length",
+    "min": 600,
+    "max": 3000,
+    "step": 50
+   },
+   {
+    "name": "Run",
+    "expr": "(Risers - 1) * Going",
+    "kind": "length",
+    "note": "Worked out: the plan length"
+   }
+  ],
+  "acts": [
+   {
+    "t": "set",
+    "key": 0,
+    "f": {
+     "x0": "0",
+     "y0": "0",
+     "x1": "Run",
+     "y1": "0",
+     "x2": "Run",
+     "y2": "Width",
+     "x3": "0",
+     "y3": "Width"
+    }
+   },
+   {
+    "t": "set",
+    "key": 1,
+    "f": {
+     "x1": "Going",
+     "x2": "Going",
+     "y2": "Width"
+    }
+   },
+   {
+    "t": "array",
+    "keys": [
+     1
+    ],
+    "n": "Risers - 2",
+    "dx": "Going",
+    "dy": "0"
+   },
+   {
+    "t": "set",
+    "key": 2,
+    "f": {
+     "x1": "Going / 2",
+     "y1": "Width / 2",
+     "x2": "Run - Going / 2",
+     "y2": "Width / 2"
+    }
+   },
+   {
+    "t": "set",
+    "key": 3,
+    "f": {
+     "x1": "Run - Going / 2",
+     "y1": "Width / 2",
+     "x2": "Run - Going / 2 - 150",
+     "y2": "Width / 2 + 60"
+    }
+   },
+   {
+    "t": "set",
+    "key": 4,
+    "f": {
+     "x1": "Run - Going / 2",
+     "y1": "Width / 2",
+     "x2": "Run - Going / 2 - 150",
+     "y2": "Width / 2 - 60"
+    }
+   },
+   {
+    "t": "set",
+    "key": 5,
+    "f": {
+     "x": "Going / 2",
+     "y": "Width / 2 + 60"
+    }
+   },
+   {
+    "t": "label",
+    "key": 5,
+    "text": "UP {Risers}R"
+   }
+  ],
+  "grips": [
+   {
+    "t": "linear",
+    "name": "Risers",
+    "param": "Risers",
+    "x": "Run",
+    "y": "Width / 2",
+    "ax": 1,
+    "ay": 0,
+    "m": "1 / Going"
+   },
+   {
+    "t": "linear",
+    "name": "Width",
+    "param": "Width",
+    "x": "Run / 2",
+    "y": "Width",
+    "ax": 0,
+    "ay": 1
+   }
+  ]
+ }
+}

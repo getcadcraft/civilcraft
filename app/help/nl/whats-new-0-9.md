@@ -1,11 +1,11 @@
 ---
 title: Wat is er nieuw in 0.9 (eerder)
-summary: Corridor- en terreinsjablonen, snappen en Kiezen-knoppen bij het tekenen, GIS-analyse met een attributentabel, schaduw, zonneopbrengst, comfort- en windstudies voor een terrein, een 3D-renderweergave, en de add-ons Puntenwolken en WaterCraft.
-keywords: wat is er nieuw 0.9, eerdere uitgave, wat is er nieuw, 0.9, releasenotities, corridorsjablonen, terreinsjablonen, sjabloneneditor, dwarsprofiel, meerdere corridors, snap, snappen, kiezen, verplaatsen, kopiëren, roteren, raaklijn, render, 3d-render, gis-analyse, buffer, overlay, ruimtelijke samenvoeging, attributentabel, opmaak op attribuut, schaduwstudie, zonneopbrengst, utci, buitencomfort, windstudie, openfoam, puntenwolken, las, laz, watercraft, brandweerdebiet, brandkraan, waterleeftijd, chloor, vragen, infotips, indeling, wat is er nieuw, releasenotities, changelog, wijzigingen, 0.8, 0.8.1, versie, nieuwe functies, regen, riolering, ponding, overstorten, grondverzet, balans, ontgraving en ophoging, aanvoer, beste route, minste kosten, tracé, retentiebassin, uitstroom, leegloop, vrijboord, voortgang, opmeting, drone, stapel, adres naar terrein, perceel, bodem, overstroming, taludstabiliteit, bishop, zetting, kruispunt, markering, borden, zichtafstand, vereffening, kleinste kwadraten, polygoon, open mijn, blokmodel, radioverbinding, fresnel, wissel, kruisingspoor, talen, problemen, live, dwg
-from: 4664522c
+summary: Corridor- en terreinsjablonen, snappen en Kiezen-knoppen bij het tekenen, GIS-analyse met een attributentabel, schaduw, zonneopbrengst, comfort- en windstudies voor een terrein, een 3D-renderweergave, en de add-ons Puntenwolken en WaterWorks.
+keywords: wat is er nieuw 0.9, eerdere uitgave, wat is er nieuw, 0.9, releasenotities, corridorsjablonen, terreinsjablonen, sjabloneneditor, dwarsprofiel, meerdere corridors, snap, snappen, kiezen, verplaatsen, kopiëren, roteren, raaklijn, render, 3d-render, gis-analyse, buffer, overlay, ruimtelijke samenvoeging, attributentabel, opmaak op attribuut, schaduwstudie, zonneopbrengst, utci, buitencomfort, windstudie, openfoam, puntenwolken, las, laz, waterworks, brandweerdebiet, brandkraan, waterleeftijd, chloor, vragen, infotips, indeling, wat is er nieuw, releasenotities, changelog, wijzigingen, 0.8, 0.8.1, versie, nieuwe functies, regen, riolering, ponding, overstorten, grondverzet, balans, ontgraving en ophoging, aanvoer, beste route, minste kosten, tracé, retentiebassin, uitstroom, leegloop, vrijboord, voortgang, opmeting, drone, stapel, adres naar terrein, perceel, bodem, overstroming, taludstabiliteit, bishop, zetting, kruispunt, markering, borden, zichtafstand, vereffening, kleinste kwadraten, polygoon, open mijn, blokmodel, radioverbinding, fresnel, wissel, kruisingspoor, talen, problemen, live, dwg
+from: 76946178
 ---
 
-Dit is wat er is veranderd in CivilCraft 0.9, vergeleken met 0.8.1. CivilCraft 0.9 maakt deel uit van CadCraft Studio 0.9 en zijn acht apps. De grote onderdelen zijn corridor- en terreinsjablonen, snappen tijdens het tekenen, GIS-analyse, studies van de zon, zonneopbrengst, comfort en wind op een terrein, en twee add-ons: Puntenwolken en WaterCraft.
+Dit is wat er is veranderd in CivilCraft 0.9, vergeleken met 0.8.1. CivilCraft 0.9 maakt deel uit van CadCraft Studio 0.9 en zijn acht apps. De grote onderdelen zijn corridor- en terreinsjablonen, snappen tijdens het tekenen, GIS-analyse, studies van de zon, zonneopbrengst, comfort en wind op een terrein, en twee add-ons: Puntenwolken en WaterWorks.
 
 ## Nieuw
 
@@ -37,9 +37,9 @@ Dit is wat er is veranderd in CivilCraft 0.9, vergeleken met 0.8.1. CivilCraft 0
 
 - Zet {{ui:Puntenwolken}} aan in {{ui:Instellingen}} › {{ui:Add-ons}}; een tabblad Puntenwolken verschijnt in het rechterpaneel. Open een LAS- of LAZ-bestand, maak het schoon, sorteer het in grond, vegetatie en gebouwen, bouw het terrein, hoogtelijnen en volumes, en exporteer LAS of LAZ. Zie [Puntenwolken van een drone of scanner](topic:point-clouds).
 
-### WaterCraft (add-on)
+### WaterWorks (add-on)
 
-- Zet {{ui:WaterCraft (waterdistributie)}} aan in {{ui:Instellingen}} › {{ui:Add-ons}}; een tabblad WaterCraft verschijnt. Het heeft vragen van klanten, brandweerdebiet bij elke brandkraan, welke storing van een hoofdleiding het zwaarst weegt, en waterleeftijd en chloor, elk opgeslagen als CSV. Zie [WaterCraft: afnemers, brandweerdebiet, storingen en waterleeftijd](topic:watercraft).
+- Zet {{ui:WaterWorks}} aan in {{ui:Instellingen}} › {{ui:Add-ons}}; een tabblad WaterWorks verschijnt. Het heeft vragen van klanten, brandweerdebiet bij elke brandkraan, welke storing van een hoofdleiding het zwaarst weegt, en waterleeftijd en chloor, elk opgeslagen als CSV. Zie [WaterWorks: afnemers, brandweerdebiet, storingen en waterleeftijd](topic:waterworks).
 
 ### Samen werken
 
@@ -66,7 +66,7 @@ Dit is wat er is veranderd in CivilCraft 0.9, vergeleken met 0.8.1. CivilCraft 0
 - Puntenwolken zijn getest op verzonnen bestanden, niet op een echte drone-opmeting. Alleen LAS en LAZ worden gelezen.
 - GIS-analyse is getest op verzonnen lagen.
 - Zon, zonneopbrengst en comfort zijn planningsschattingen; wind is niet-gevalideerde screening. Niets daarvan is een ontwerpwaarde.
-- WaterCraft is een rekenhulp, gecontroleerd op verzonnen netwerken. Een waterdeskundige beslist wat de cijfers waard zijn.
+- WaterWorks is een rekenhulp, gecontroleerd op verzonnen netwerken. Een waterdeskundige beslist wat de cijfers waard zijn.
 - Talen anders dan Engels zijn machinale concepten.
 - Windows-installaties zijn niet code-ondertekend, en het macOS-schijfbeeld is niet genotariseerd.
 

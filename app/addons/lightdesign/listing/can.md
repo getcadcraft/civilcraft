@@ -4,6 +4,9 @@
 - Add windows (wall, position, size, glass) and read the daylight factor and its spread. Windows and daylight section; in BimCraft the model's windows fill in when you pick a room.
 - List boxes (furniture, columns, partitions) that block direct light. Furniture and partitions section.
 - Check emergency lighting along an escape route and over the open area. Emergency lighting section.
+- Check emergency lighting by kind: the center line and the central band of an escape route, the open area with its highest-to-lowest ratio, and high-risk task areas against a share of the task's own lux; each requirement is listed with its standard, clause and where it was read. Emergency lighting section. {#ld-12}
+- Check an outdoor work area (walkways, traffic areas, building sites, filling stations, industrial sites, parking) for mean lux, uniformity, glare rating and Ra against a row you pick or your own numbers. Tick Outdoors, then Requirements, Outdoor work area. {#ld-13}
+- Read the glare rating of an outdoor area, and limit the light that leaves the site: vertical lux at the boundary, intensity towards it and upward light, against an environmental zone or your own limits. Glare and light past the boundary section.
 - CadCraft: draw the luminaires and the lux values on layers LD-LUMINAIRE and LD-LUX (one undo). BimCraft: place them as IfcLightFixture in the room's level and draw the lux as numbers in the plan view (undo steps).
 - Print a report page (with a map, requirement checks, daylight and emergency results) or save every grid point as CSV.
 - See lines of equal lux drawn on the map and in the report page, so you can read where a level is reached at a glance.
@@ -13,3 +16,6 @@
 - BimCraft: see the night picture of a room with the model's own walls, floors and colours, and render the model in BimCraft's Render with each fixture's measured light spread.
 - CivilCraft: light a parking lot, parcel, paving or planting bed: an up-light at each tree and bollards along each path, the lux on the ground and a false-colour night view.
 - Light a straight road or street: a cross-section of carriageways, lanes, footways and verges (from a CivilCraft road's assembly, or typed), luminaires on one side, both sides, staggered or twin arms on the centre; illuminance and its uniformity on the carriageway and footways, road-surface luminance, overall and longitudinal uniformity from a reflection table you paste, threshold increment, edge illumination ratio, and checks against the class values you enter or a cited table, each failure a line in Problems. Road lighting section.
+- Light a sports field from poles along the sides or at the corners: horizontal light on a grid, uniformity U1 and U2, vertical light on planes facing each camera you place, and the glare rating; the requirements are numbers you type. Sports lighting.
+- Work out daylight over a whole year from a weather file (the Weather files station or an .epw file): the share of the room with enough daylight for enough hours, useful light, direct sun exposure, by month and hour. Daylight over a year.
+- List a luminaire catalogue that comes from a catalogue add-on (a generic one is provided; a maker can make one of their own files) read-only beside your own catalogues.

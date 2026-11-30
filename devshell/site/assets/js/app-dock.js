@@ -39,6 +39,7 @@
 const ZONES = ['left-panel', 'right-panel', 'stage-left', 'stage-right'];
 const FLOAT = 'float';   // 0.11 UI.26 (lab): a palette over the drawing
 const STORE = 'cc-ws-dock:';
+const MIN_H = 64;   // px: the smallest height an add-on palette can be dragged to
 const word = (T, k, fb, v) => { const s = T(k, v); if (s && s !== k) return s; return v ? fb.replace(/\{(\w+)\}/g, (m, n) => (n in v ? v[n] : m)) : fb; };
 
 export function dockManager(H) {
@@ -50,15 +51,18 @@ export function dockManager(H) {
   ZONE_NAME[FLOAT] = W('shell.dock.zone.float', 'Floating on the drawing');
   const key = () => STORE + H.app + ':' + (H.layout() || 'standard');
   const lab = () => !!H.lab?.();
-  const UNIT_RE = /^(ribbon|toolrows|toolbox):/, PIN_RE = /^((ribbon|toolrows|toolbox):|block:[a-z]+$|zone:[a-z-]+$)/;
+  const UNIT_RE = /^(ribbon|toolrows|toolbox|palette):/, PIN_RE = /^((ribbon|toolrows|toolbox|palette):|block:[a-z]+$|zone:[a-z-]+$)/;   // 0.12 CL.9 (lab): `palette:<addon>:<id>` is an add-on's own palette (api.ui.palette)
   const keys = (v, re, max) => (Array.isArray(v) ? [...new Set(v.filter((k) => typeof k === 'string' && k.length <= 120 && re.test(k)))].slice(0, max) : []);
   let S = read(), palettes = new Map(), overlay = null, drag = null, gone = false;
+  const lastZone = new Map();   // CL.9: where an add-on palette sat before it went to a window
+  const isPal = (k) => typeof k === 'string' && k.startsWith('palette:');
 
   // ------------------------------------------------------------------ state
   function read() { try { const o = JSON.parse(localStorage.getItem(key()) || 'null'); return clean(o); } catch (e) { return clean(null); } }
   function clean(o) {
     const z = {};
     for (const p of [...ZONES, FLOAT]) { const q = o?.zones?.[p]; if (!q || !Array.isArray(q.units)) continue; const units = keys(q.units, UNIT_RE, 24); if (units.length) z[p] = { units, act: units.includes(q.act) ? q.act : units[0], collapsed: !!q.collapsed };
+      if (z[p] && Number.isFinite(q.h) && q.h >= MIN_H && q.h <= 4000) z[p].h = Math.round(q.h);   // the height the person dragged an add-on palette to
       if (p === FLOAT) { z[p].x = Number.isFinite(q.x) ? Math.round(q.x) : 80; z[p].y = Number.isFinite(q.y) ? Math.round(q.y) : 80; } }
     return { zones: z, hidden: keys(o?.hidden, UNIT_RE, 64), pinned: keys(o?.pinned, PIN_RE, 64) };
   }
@@ -88,10 +92,11 @@ export function dockManager(H) {
     const from = zoneOf(k); if (from) leaveZone(k, from);
     if (!S.hidden.includes(k)) S.hidden.push(k);
     save(); H.redraw(); refresh();
-    H.say(W('shell.dock.closed', '{name} is closed. Its block\'s menu brings it back.', { name: unit(k).label }));
+    H.say(isPal(k) ? W('shell.dock.closed.palette', '{name} is closed. The Add-ons menu brings it back.', { name: unit(k).label }) : W('shell.dock.closed', '{name} is closed. Its block\'s menu brings it back.', { name: unit(k).label }));
     return true;
   }
   function reopen(k) {
+    if (isPal(k)) return showPalette(k);
     if (!S.hidden.includes(k)) return false;
     S.hidden = S.hidden.filter((x) => x !== k); save(); H.redraw(); refresh();
     if (kindOf(k) === 'ribbon') H.ribbonTab?.(k.split(':')[1]);
@@ -124,6 +129,7 @@ export function dockManager(H) {
     if (!z.units.length) delete S.zones[place]; else if (z.act === k) z.act = z.units[0];
   }
   function undock(k) {
+    if (isPal(k)) return false;   // an add-on palette has no bar to go home to: it closes, or floats, or goes to a window
     const from = zoneOf(k); if (!from) return false;
     const u = unit(k); leaveZone(k, from); save(); H.redraw(); refresh();
     H.say(W('shell.dock.back', '{name} is back in {home}.', { name: u?.label || k, home: HOME[kindOf(k)] }));
@@ -169,6 +175,8 @@ export function dockManager(H) {
     return h;
   }
 
+  // 2026-11-27 (lab): the status bar, tool rows, ribbon and toolbox may not be hidden, so their × and Hide only said "statusbar cannot go there"
+  const canHide = (kind) => !lab() || !H.canHide || H.canHide(kind);
   // ------------------------------------------------------------------ a block's head (ribbon, toolbox, tool rows, status bar)
   function blockItems(kind) {
     const B = H.blocks[kind]; if (!B) return [];
@@ -181,13 +189,13 @@ export function dockManager(H) {
       for (const k of S.hidden.filter((x) => kindOf(x) === kind)) { const u = unit(k); if (u) out.push([W('shell.dock.reopen', 'Show {name} again', { name: u.label }), 'bi-eye', () => reopen(k)]); }
       if (H.arrange) out.push([W('shell.dock.arrange', 'Arrange…'), 'bi-grid-1x2', () => H.arrange()]);
     }
-    if (!B.isOpen() && !pin_) out.push([W('shell.dock.hide', 'Hide'), 'bi-eye-slash', () => H.hide(kind)]);
+    if (!B.isOpen() && !pin_ && canHide(kind)) out.push([W('shell.dock.hide', 'Hide'), 'bi-eye-slash', () => H.hide(kind)]);
     return out;
   }
   function blockHead(kind) {
     const B = H.blocks[kind], pk = 'block:' + kind;
     const hd = head({ name: B.label, items: () => blockItems(kind),
-      close: { label: W('shell.dock.close', 'Close {name}', { name: B.label }), run: () => { if (pinned(pk)) return; if (B.isOpen()) B.back(); else H.hide(kind); } } });
+      close: canHide(kind) || B.isOpen() ? { label: W('shell.dock.close', 'Close {name}', { name: B.label }), run: () => { if (pinned(pk)) return; if (B.isOpen()) B.back(); else H.hide(kind); } } : null });
     if (lab()) { hd.dataset.dockPin = pk; for (const n of hd.querySelectorAll('.ws-head-grip, .ws-head-close')) n.dataset.dockPin = pk; }
     return hd;
   }
@@ -251,11 +259,12 @@ export function dockManager(H) {
     if (z) {
       const c = !!S.zones[z]?.collapsed;
       out.push([c ? W('shell.dock.open', 'Open') : W('shell.dock.collapse.short', 'Collapse'), c ? 'bi-chevron-down' : 'bi-chevron-up', () => collapse(z, !c)]);
-      if (!pin_) out.push([W('shell.dock.home', 'Put it back in {home}', { home: HOME[kindOf(k)] }), 'bi-box-arrow-in-up-left', () => undock(k)]);
+      if (!pin_ && !isPal(k)) out.push([W('shell.dock.home', 'Put it back in {home}', { home: HOME[kindOf(k)] }), 'bi-box-arrow-in-up-left', () => undock(k)]);
     }
+    if (isPal(k) && !pin_) { const w = unit(k)?.win; if (w) out.push(w.isOpen() ? [W('shell.dock.window.back', 'Put it back'), 'bi-box-arrow-in-down-left', () => w.back()] : [W('shell.dock.window', 'Open in a window'), 'bi-window-plus', () => w.open()]); }   // CL.9: an add-on palette in a window of its own
     if (lab()) {
       out.push(pin_ ? [W('shell.dock.unpin', 'Unpin'), 'bi-pin-angle-fill', () => pin(pk, false)] : [W('shell.dock.pin', 'Pin'), 'bi-pin-angle', () => pin(pk, true)]);
-      if (!pin_ && !z) out.push([W('shell.dock.close', 'Close {name}', { name: unit(k)?.label || k }), 'bi-x-lg', () => closeUnit(k)]);
+      if (!pin_ && (!z || isPal(k))) out.push([W('shell.dock.close', 'Close {name}', { name: unit(k)?.label || k }), 'bi-x-lg', () => closeUnit(k)]);
     }
     return out;
   }
@@ -264,25 +273,46 @@ export function dockManager(H) {
   function collapse(place, on) { const z = S.zones[place]; if (!z) return; z.collapsed = !!on; save(); refresh(); }
 
   // ------------------------------------------------------------------ palettes
+  /** CL.9 (lab): an add-on palette that is neither in a zone, closed nor in a window of its own goes to its side panel (the other panel when that one is hidden).
+   *  Placed quietly (no status line): it is where the add-on put it, until the person moves or closes it. Waits while no panel shows (the layout is still being measured). */
+  function placeDefaults() {
+    if (!lab()) return;
+    for (const g of H.groups('palette')) {
+      const k = g.key;
+      if (zoneOf(k) || S.hidden.includes(k) || g.win?.isOpen()) continue;
+      const want = lastZone.get(k) || (g.side === 'left' ? 'left-panel' : 'right-panel');
+      const place = [want, 'left-panel', 'right-panel'].find((p) => zonesHere().includes(p));
+      if (!place) continue;
+      const z = S.zones[place] || (S.zones[place] = { units: [], act: k, collapsed: false });
+      z.units.push(k); if (!unit(z.act)) z.act = k;
+    }
+  }
   function refresh() {
     if (gone) return;
+    placeDefaults();
     for (const [p, n] of [...palettes]) if (!S.zones[p] || !n.isConnected || !ZONES_NOW().includes(p)) { n.remove(); palettes.delete(p); }
     for (const p of Object.keys(S.zones)) {
       if (!ZONES_NOW().includes(p)) continue;   // a /use page leaves the lab's floating palette alone
       const z = S.zones[p];
-      z.units = z.units.filter((k) => unit(k)); if (!z.units.length) { delete S.zones[p]; palettes.get(p)?.remove(); palettes.delete(p); continue; }
-      if (!z.units.includes(z.act)) z.act = z.units[0];
-      const u = unit(z.act), block = kindOf(z.act);
-      const tools = u.tools.filter((id) => H.built(id, block)).map((id) => H.tool(id, block));
-      const body = el('div', { className: 'ws-dock-body', role: 'toolbar', 'aria-orientation': 'vertical', 'aria-label': u.label, hidden: z.collapsed }, tools);
+      // an add-on palette whose add-on has not started yet (it loads after the dock) keeps its place; it is drawn once the add-on registers it
+      const known = z.units.filter((k) => unit(k));
+      z.units = z.units.filter((k) => isPal(k) || unit(k));
+      if (!known.length) { if (!z.units.length) delete S.zones[p]; palettes.get(p)?.remove(); palettes.delete(p); continue; }
+      if (!known.includes(z.act)) z.act = known[0];
+      const u = unit(z.act), block = kindOf(z.act), addon = block === 'palette';
+      const tools = addon ? [] : u.tools.filter((id) => H.built(id, block)).map((id) => H.tool(id, block));
+      const body = addon ? el('div', { className: 'ws-dock-body ws-dock-addon', 'aria-label': u.label, hidden: z.collapsed }, u.node)
+        : el('div', { className: 'ws-dock-body', role: 'toolbar', 'aria-orientation': 'vertical', 'aria-label': u.label, hidden: z.collapsed }, tools);
       const hd = head({ name: u.label, items: () => unitItems(z.act),
-        tabs: z.units.map((k) => ({ key: k, label: unit(k).label, on: k === z.act })),
+        tabs: known.map((k) => ({ key: k, label: unit(k).label, on: k === z.act })),
         pick: (k, focus) => { z.act = k; save(); refresh(); if (focus) palettes.get(p)?.querySelector('[aria-selected="true"]')?.focus(); },
         collapse: { on: () => !!z.collapsed, set: (on) => collapse(p, on) },
-        close: { label: W('shell.dock.home', 'Put it back in {home}', { home: HOME[block] }), run: () => { if (!pinned('zone:' + p)) undock(z.act); } },
+        close: addon ? { label: W('shell.dock.close', 'Close {name}', { name: u.label }), run: () => { if (!pinned('zone:' + p)) closeUnit(z.act); } }
+          : { label: W('shell.dock.home', 'Put it back in {home}', { home: HOME[block] }), run: () => { if (!pinned('zone:' + p)) undock(z.act); } },
         drag: (e, g) => startDrag(e, g, z.act) });
       if (lab()) { hd.dataset.dockPin = 'zone:' + p; for (const n of hd.querySelectorAll('.ws-head-grip, .ws-head-close')) n.dataset.dockPin = 'zone:' + p; }
       const box = el('section', { className: 'ws-dock-palette' + (z.collapsed ? ' is-collapsed' : '') + (p === FLOAT ? ' ws-dock-float' : ''), 'data-dock-zone': p, 'data-dock-act': z.act, 'aria-label': u.label }, hd, body);
+      if (addon) { box.dataset.dockPalette = z.act; if (z.h) { body.style.height = z.h + 'px'; body.style.maxHeight = 'none'; } if (!z.collapsed) box.append(sizer(p, z, body)); }
       if (p === FLOAT) placeFloat(box, z);
       const old = palettes.get(p);
       if (old) old.replaceWith(box);
@@ -292,6 +322,59 @@ export function dockManager(H) {
     }
     markPins();
     save();
+  }
+  /** 2026-11-28 (owner: "allow height adjustments on panels"): the handle under an add-on palette. Drag or Up/Down arrows set its height (kept per zone with the
+   *  layout's dock state); double-click or Home gives back the default height. The rest of the panel (Layers, Floors …) takes what is left. */
+  function sizer(p, z, body) {
+    const s = el('div', { className: 'ws-dock-resize', role: 'separator', tabindex: 0, 'aria-orientation': 'horizontal',
+      'aria-label': W('shell.dock.resize', 'Resize {name}', { name: unit(z.act)?.label || '' }), title: W('shell.dock.resize.tip', 'Drag to change the height. Double-click for the default.') });
+    // heights are CSS px (offsetHeight); the Pro skin draws a side panel zoomed, so a pointer's screen px are divided by the zoom the body is drawn at
+    const zoom = () => { const v = body.getBoundingClientRect().height, c = body.offsetHeight; return c > 0 && v > 0 ? v / c : 1; };
+    const maxH = () => { const host = p === FLOAT ? H.stage : H.region(p); const r = host?.getBoundingClientRect(); return Math.max(MIN_H, (r ? r.height / zoom() : innerHeight) - 96); };
+    const zoneNow = () => S.zones[p];   // S is read again by reload(): never hold on to the zone object
+    const set = (v, keep) => { const h = Math.round(Math.max(MIN_H, Math.min(maxH(), v))); body.style.height = h + 'px'; body.style.maxHeight = 'none'; s.setAttribute('aria-valuenow', h);
+      if (keep && zoneNow()) { zoneNow().h = h; save(); } return h; };
+    const reset = () => { if (zoneNow()) delete zoneNow().h; body.style.height = ''; body.style.maxHeight = ''; s.removeAttribute('aria-valuenow'); save(); };
+    let y0 = 0, h0 = 0, k = 1, moved = false;
+    s.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; e.preventDefault(); y0 = e.clientY; h0 = body.offsetHeight; k = zoom(); moved = false; s.setPointerCapture(e.pointerId); s.dataset.dragging = 'true'; });
+    s.addEventListener('pointermove', (e) => { if (!s.hasPointerCapture(e.pointerId) || (!moved && Math.abs(e.clientY - y0) < 2)) return; moved = true; set(h0 + (e.clientY - y0) / k, false); });
+    const end = (e) => { if (!s.hasPointerCapture(e.pointerId)) return; s.releasePointerCapture(e.pointerId); delete s.dataset.dragging; if (moved) set(body.offsetHeight, true); };   // a click (no move) stores nothing, so a double-click stays a reset
+    s.addEventListener('pointerup', end); s.addEventListener('pointercancel', end);
+    s.addEventListener('dblclick', reset);
+    s.addEventListener('keydown', (e) => {
+      if (e.key === 'Home') { e.preventDefault(); reset(); return; }
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault(); set(body.offsetHeight + (e.key === 'ArrowDown' ? 1 : -1) * (e.shiftKey ? 96 : 24), true);
+    });
+    return s;
+  }
+  /** CL.9 (lab): show an add-on palette: reopen it when closed, bring a window forward, open a collapsed one, make it the showing tab of its zone and bring it to the front. */
+  function showPalette(k) {
+    if (!lab() || !isPal(k) || !unit(k)) return false;
+    const w = unit(k).win; if (w?.isOpen()) { w.open(); return true; }
+    S.hidden = S.hidden.filter((x) => x !== k);
+    placeDefaults();
+    const p = zoneOf(k); if (!p) return false;
+    const z = S.zones[p]; z.act = k; z.collapsed = false; save(); refresh();
+    const box = palettes.get(p); if (!box) return false;
+    if (p === FLOAT) H.stage.append(box);
+    box.scrollIntoView?.({ block: 'nearest' }); box.classList.add('ws-addon-shown'); setTimeout(() => box.classList.remove('ws-addon-shown'), 2200);
+    return true;
+  }
+  /** CL.9 (lab): the add-on's own call (handle.hide()): closed like the head's close, even when pinned. */
+  function hidePalette(k) {
+    if (!isPal(k)) return false;
+    const w = unit(k)?.win; if (w?.isOpen()) w.back();
+    const from = zoneOf(k); if (from) leaveZone(k, from);
+    if (!S.hidden.includes(k)) S.hidden.push(k);
+    save(); refresh(); return true;
+  }
+  /** CL.9 (lab): the engine tells that an add-on palette's window opened (it leaves its zone, which is kept in memory) or closed (it goes back to it). */
+  function palWin(k, open) {
+    if (!isPal(k)) return;
+    const from = zoneOf(k);
+    if (open) { if (from) { lastZone.set(k, from); leaveZone(k, from); save(); } } else if (!zoneOf(k) && !S.hidden.includes(k)) placeDefaults();
+    refresh();
   }
   /** A floating palette sits at { x, y } inside the drawing area, kept inside it. */
   function placeFloat(box, z) {
@@ -323,7 +406,7 @@ export function dockManager(H) {
     const cell = (place, r, label) => { const z = el('div', { className: 'shell-drop-zone ws-dock-zone', 'data-dock-target': place }, label); Object.assign(z.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }); return z; };
     const kids = zoneRects().map(({ place, r }) => cell(place, r, ZONE_NAME[place]));
     // a docked unit's home bar first: the first target under the pointer wins, and the toolbox's home column lies inside the drawing's left zone
-    if (k && isDocked(k)) { const r = homeRect(kindOf(k)); if (r) kids.unshift(cell('home', r, W('shell.dock.home', 'Put it back in {home}', { home: HOME[kindOf(k)] }))); }
+    if (k && isDocked(k) && !isPal(k)) { const r = homeRect(kindOf(k)); if (r) kids.unshift(cell('home', r, W('shell.dock.home', 'Put it back in {home}', { home: HOME[kindOf(k)] }))); }
     overlay.replaceChildren(...kids);
     overlay.classList.toggle('is-passive', !k);
   }
@@ -346,7 +429,7 @@ export function dockManager(H) {
       if (!d?.on) return;
       grip.dataset.dragged = '1'; setTimeout(() => { delete grip.dataset.dragged; }, 0);
       showZones(arranging(), null);
-      if (d.over === 'home') undock(d.k); else if (d.over) dock(d.k, d.over);
+      if (d.over === 'home') undock(d.k); else if (d.over) dock(d.k, d.over);   // (an add-on palette has no home cell)
       else if (lab()) {   // UI.26: dropped on the drawing, on no zone: it floats there
         const r = H.stage.getBoundingClientRect();
         if (d.px >= r.left && d.px <= r.right && d.py >= r.top && d.py <= r.bottom) dock(d.k, FLOAT, { x: Math.round(d.px - r.left - 12), y: Math.round(d.py - r.top - 10) });
@@ -458,5 +541,5 @@ export function dockManager(H) {
     for (const n of palettes.values()) n.remove(); palettes.clear();
   }
   return { isDocked, decorate, refresh, dock, undock, collapse, head, destroy, zones: zonesHere, state: () => JSON.parse(JSON.stringify(S)), reload: () => { S = read(); refresh(); },
-    pin, pinned, float: (k, x = 80, y = 80) => dock(k, FLOAT, { x, y }), close: closeUnit, reopen, movePalette, palMoves };
+    pin, pinned, float: (k, x = 80, y = 80) => dock(k, FLOAT, { x, y }), close: closeUnit, reopen, movePalette, palMoves, showPalette, hidePalette, palWin };
 }

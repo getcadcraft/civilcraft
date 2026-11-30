@@ -2,7 +2,7 @@
 title: Ano ang bago sa 0.7 (mas maaga)
 summary: Nagdaragdag ang CivilCraft 0.7 ng Power lines workspace (overhead line at underground cable na may sarili mong library, sag at tension, pagsusuri ng clearance at lakas, stringing table, dami, sheet at GIS), Landscape workspace (listahan ng halaman, planting plan at schedule, landscape grading, paving, pader at hagdan, pantulong sa pagkuwenta ng irrigation, landscape sheet at freeform object), building mass na may zoning limit na tina-type mo at sun hours, clothoid spiral, corridor na binuo mula sa mga bahagi sa bawat gilid, USD export at mas maraming tool para sa mga AI assistant.
 keywords: whats new 0.7, mas maagang release, release notes, changelog, mga pagbabago, 0.7, version, mga bagong feature, landscape, landscape workspace, listahan ng halaman, halaman, planting, plant schedule, bed, hedge, grading, platform, berm, swale, spot elevation, slope analysis, ponding, hardscape, paving, path, wall, kerb, ramp, steps, irrigation, sprinkler, drip, landscape sheets, freeform object, building mass, massing, gross floor area, zoning, setback, envelope, sky plane, floor area ratio, coverage, sun hours, shadow, ifc, develop in bimcraft, spiral, clothoid, transition, assembly, curb, gutter, sidewalk, usd, assistants, units, portuguese
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Ito ang mga pagbabago sa CivilCraft 0.7, kumpara sa 0.6. Ang pinakamalalaking bagong bahagi ay ang Power lines at Landscape workspace at ang building mass.

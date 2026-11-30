@@ -1,1 +1,32 @@
-{"addons": ["regs", "site-county-parcels", "site-fema-flood", "site-geocode-osm", "site-osm-buildings", "site-ssurgo-soil", "site-usgs-elevation", "wind-openfoam", "climate-futures", "pointcloud", "watercraft", "swept-path", "land-records", "weather", "land-rules-us-ca", "land-rules-us-ca-la", "land-rules-tr", "outdoor-noise", "lightdesign", "wastewater"]}
+{
+  "addons": [
+    "regs",
+    "site-county-parcels",
+    "site-fema-flood",
+    "site-geocode-osm",
+    "site-osm-buildings",
+    "site-ssurgo-soil",
+    "site-usgs-elevation",
+    "site-fr-ban",
+    "site-fr-rgealti",
+    "site-fr-bdtopo",
+    "site-fr-pci",
+    "site-fr-plu",
+    "wind-openfoam",
+    "climate-futures",
+    "pointcloud",
+    "waterworks",
+    "swept-path",
+    "land-records",
+    "weather",
+    "land-rules-us-ca",
+    "land-rules-us-ca-la",
+    "land-rules-tr",
+    "outdoor-noise",
+    "lightdesign",
+    "wastewater",
+    "gridstudy",
+    "lightdesign-catalogue-generic",
+    "substation"
+  ]
+}

@@ -1,17 +1,17 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-import { problem, method, solve } from './common.js';
+import { problem, method, solve, msg } from './common.js';
 
-export const M_MARKOV = method('Continuous-time Markov chain: steady state, transient (uniformisation), mean time to absorption', 'Jensen 1953 uniformisation; Trivedi 2001 ch. 7-8',
-  ['Constant transition rates (exponential times): wear-out and fixed repair times are not Markov.', 'The state space grows with the number of units; a model is built by hand or by kOutOfN.', 'Numbers are only as good as the rates given.']);
+export const M_MARKOV = method({ key: 'ccrisk.markov.m.name' }, 'Jensen 1953 uniformisation; Trivedi 2001 ch. 7-8',
+  [{ key: 'ccrisk.markov.m.l1' }, { key: 'ccrisk.markov.m.l2' }, { key: 'ccrisk.markov.m.l3' }]);
 
 /** Build the generator Q from states and transitions [{from, to, rate}] (names or indices). */
 export function chain(states, transitions) {
   const n = states.length, idx = (s) => (typeof s === 'number' ? s : states.indexOf(s)), Q = Array.from({ length: n }, () => new Array(n).fill(0)), probs = [];
   for (const t of transitions) {
     const i = idx(t.from), j = idx(t.to);
-    if (i < 0 || j < 0 || i >= n || j >= n) { probs.push(problem('state', 'error', `A transition names a state that does not exist (${t.from} → ${t.to}).`, [])); continue; }
-    if (i === j) { probs.push(problem('self', 'warning', `A transition from "${states[i]}" to itself is ignored.`, [{ id: states[i] }])); continue; }
-    if (!(t.rate >= 0) || !Number.isFinite(t.rate)) { probs.push(problem('rate', 'error', `The rate ${states[i]} → ${states[j]} must be zero or more (it is ${t.rate}).`, [{ id: states[i] }])); continue; }
+    if (i < 0 || j < 0 || i >= n || j >= n) { probs.push(problem('state', 'error', msg('ccrisk.markov.state', { link: `${t.from} → ${t.to}` }), [])); continue; }
+    if (i === j) { probs.push(problem('self', 'warning', msg('ccrisk.markov.self', { state: states[i] }), [{ id: states[i] }])); continue; }
+    if (!(t.rate >= 0) || !Number.isFinite(t.rate)) { probs.push(problem('rate', 'error', msg('ccrisk.markov.rate', { link: `${states[i]} → ${states[j]}`, rate: t.rate }), [{ id: states[i] }])); continue; }
     Q[i][j] += t.rate; Q[i][i] -= t.rate;
   }
   return { states, Q, problems: probs, ok: !probs.some((p) => p.severity === 'error'), method: M_MARKOV };
@@ -23,7 +23,7 @@ export function steady(c) {
   A[n - 1] = new Array(n).fill(1);
   const b = new Array(n).fill(0); b[n - 1] = 1;
   const pi = c.Q.length > 1 && c.Q.some((r, i) => r[i] === 0) ? null : solve(A, b); // a state with no way out makes the long-run answer meaningless
-  if (!pi || pi.some((x) => x < -1e-9 || !Number.isFinite(x))) return { ok: false, problems: [problem('reducible', 'error', 'No single long-run distribution: the chain has an absorbing or unreachable state (use meanTimeToAbsorption instead).', [])], method: M_MARKOV };
+  if (!pi || pi.some((x) => x < -1e-9 || !Number.isFinite(x))) return { ok: false, problems: [problem('reducible', 'error', msg('ccrisk.markov.reducible'), [])], method: M_MARKOV };
   return { ok: true, pi: pi.map((x) => Math.max(0, x)), probs: Object.fromEntries(c.states.map((s, i) => [s, Math.max(0, pi[i])])), problems: [], method: M_MARKOV };
 }
 
@@ -47,7 +47,7 @@ export function transient(c, p0, t) {
 export function meanTimeToAbsorption(c, p0, absorbing) {
   const abs = new Set(absorbing.map((s) => (typeof s === 'number' ? s : c.states.indexOf(s)))), T = c.states.map((_, i) => i).filter((i) => !abs.has(i));
   const A = T.map((i) => T.map((j) => -c.Q[i][j])), x = solve(A, T.map(() => 1));
-  if (!x || x.some((v) => !(v >= 0) || !Number.isFinite(v))) return { ok: false, problems: [problem('no-absorption', 'error', 'Some state can never reach the failed states, so the mean time is infinite or undefined.', [])], method: M_MARKOV };
+  if (!x || x.some((v) => !(v >= 0) || !Number.isFinite(v))) return { ok: false, problems: [problem('no-absorption', 'error', msg('ccrisk.markov.noabsorb'), [])], method: M_MARKOV };
   return { ok: true, mttf: T.reduce((a, i, k) => a + p0[i] * x[k], 0), perState: Object.fromEntries(T.map((i, k) => [c.states[i], x[k]])), problems: [], method: M_MARKOV };
 }
 

@@ -18,11 +18,13 @@
  */
 
 import { t } from './i18n.js';
-import { FEATURE_DEFAULTS, USES, stations, segments, setElevation, setGrade, evenGrade, raise, fromSurface, offsetFeature, gradeLabel, gradeOverlay, flatten, setArc, arcText, parseArc, pointOnSeg, cadPolyline, moveVertex, insertVertex, removeVertex, nearestOnFeature } from './featureline.js';
+import { FEATURE_DEFAULTS, strokeDefault, USES, stations, segments, setElevation, setGrade, evenGrade, raise, fromSurface, offsetFeature, gradeLabel, gradeOverlay, flatten, setArc, arcText, parseArc, pointOnSeg, cadPolyline, moveVertex, insertVertex, removeVertex, nearestOnFeature } from './featureline.js';
 import { fixed, unitOf } from './units.js';
 import { createTeamLines } from './team-lines.js';   // 0.8 WL.26
 import { slopeToSurface, slopePolygon, longOffset, planLength } from './feature-grade.js';   // 0.10.1 #1970
 import { parseSlope } from './sides.js';
+import { nodesOf, movePi } from './featureline-pi.js';
+import { createFeatureExtras } from './features-edit-ui.js';   // 0.12 SU.2168 (tangent curves by PI) + SU.2115 (trim, extend, break, join)
 
 const okB = (b) => Number.isFinite(b) && b !== 0 && Math.abs(b) < 100;
 
@@ -45,24 +47,34 @@ export function createFeatures(ctx) {
   // elevations read from the proposed surface (the pad) instead of the existing ground
   let nextUse = null;
   const drawAs = (use) => { nextUse = USES.includes(use) ? use : null; };
+  const fx = createFeatureExtras(ctx, { find: (id) => find(id), edit: (id, label, fn) => edit(id, label, fn) });   // 0.12 SU.2168 + SU.2115
   function finish(pts, closed) {
     const min = closed ? 3 : 2;
     if (pts.length < min) { ctx.say(t(closed ? 'fl.need3' : 'fl.need2')); return null; }
     const asUse = nextUse; nextUse = null;
     const sf = (asUse === 'design' && ctx.graded?.()) || ctx.eg();
     let guessed = 0, prev = null;
-    const out = pts.map((p) => {
+    let out = pts.map((p) => {
       let z = Number.isFinite(p.z) ? p.z : sf?.elevationAt(p.x, p.y, 1e-6);
       if (z === null || z === undefined) { z = prev ?? 0; guessed++; }
       prev = z;
-      return okB(p.b) ? { x: p.x, y: p.y, z, b: p.b } : { x: p.x, y: p.y, z };   // 0.6 WL.24: an arc drawn with C
+      return { ...(okB(p.b) ? { x: p.x, y: p.y, z, b: p.b } : { x: p.x, y: p.y, z }), ...(p.r > 0 ? { r: p.r } : {}) };   // 0.6 WL.24: a bulge; 0.12 SU.2168: r = a tangent curve at this PI
     });
     out.forEach((q, i) => { if (q.b && !closed && i === out.length - 1) delete q.b; });
+    // 0.12 SU.2168: the vertices drawn with the curve mode on are PIs: each gets its tangent curve (PC and PT on the tangents' own grades)
+    const solved = fx.resolve(out, !!closed);
+    if (!solved.pts) { ctx.say(solved.problem); nextUse = asUse; return null; }
+    out = solved.pts;
     const p = P(), id = p.nextId('f'), n = (p.state.features || []).length + 1, d = FEATURE_DEFAULTS(U());
     const name = t('fl.name', { n });
-    p.change(t('fl.undo.draw'), (s) => { (s.features ||= []).push({ id, name, pts: out, closed: !!closed, use: asUse || d.use, daylight: false, cut: d.cut, fill: d.fill }); });
+    let into = null;   // 0.12 SU.2115: the terrain new lines are drawn into (terrains-ui.js), in the same undo step
+    p.change(t('fl.undo.draw'), (s) => {
+      const tn = ctx.drawInto?.(s) || null;
+      (s.features ||= []).push({ id, name, pts: out, closed: !!closed, use: asUse || (tn ? 'off' : d.use), daylight: false, cut: d.cut, fill: d.fill });
+      if (tn) { tn.features.push(id); into = tn.name; }
+    });
     ctx.select({ kind: 'feature', id });
-    ctx.say(t('fl.drawn', { name, n: out.length }) + (guessed ? ' ' + t('fl.drawn.guessed', { n: guessed }) : ''));
+    ctx.say(t(into ? 'fl.drawn.plain' : 'fl.drawn', { name, n: out.length }) + (solved.curves ? ' ' + t('fl.drawn.curves', { n: solved.curves }) : '') + (into ? ' ' + t('fl.drawn.into', { name: into }) : '') + (guessed ? ' ' + t('fl.drawn.guessed', { n: guessed }) : ''));
     return id;
   }
 
@@ -264,6 +276,21 @@ export function createFeatures(ctx) {
       ...ctx.row(t('fl.props.length'), fixed(st[st.length - 1], 2) + ' ' + u.short),
       ...ctx.row(t('fl.props.length3d'), fixed(sg.reduce((a, s) => a + s.len3d, 0), 2) + ' ' + u.short)));
     out.push(el('label', { className: 'cv-check', for: 'cv-fl-closed' }, closed, ' ', t('fl.props.closed')));
+    // 0.12 CV.5: the stroking interval (hidden vertices along straight segments, for triangulation only); blank = the default, 0 = off
+    const strokeIn = ctx.numInput(f.stroke === undefined ? '' : fixed(f.stroke, 6).replace(/\.?0+$/, ''), (v) => {
+      if (String(v).trim() === '') { edit(id, t('fl.undo.stroke'), (x) => { const { stroke, ...r } = x; return r; }); return true; }
+      const n = Number(v);
+      if (!Number.isFinite(n) || n < 0 || n >= 1e6) return false;
+      edit(id, t('fl.undo.stroke'), (x) => ({ ...x, stroke: n }));
+      return true;
+    }, { id: 'cv-fl-stroke', label: t('fl.props.stroke') });
+    strokeIn.setAttribute('data-fl-stroke', ''); strokeIn.placeholder = fixed(strokeDefault(U()), 6).replace(/\.?0+$/, '');
+    // 0.12 CV.6: a free-text tag ("Pond 1"), for filters (terrain-filters.js)
+    const tagIn = el('input', { type: 'text', className: 'cv-input', id: 'cv-fl-tag', 'data-fl-tag': '', maxLength: 120, value: f.tag || '', 'aria-label': t('fl.props.tag') });
+    tagIn.addEventListener('change', () => edit(id, t('fl.undo.tag'), (x) => { const { tag, ...r } = x; const v = tagIn.value.trim().slice(0, 120); return v ? { ...r, tag: v } : r; }));
+    out.push(el('div', { className: 'cv-props' }, ...ctx.row(t('fl.props.tag'), tagIn, 'cv-fl-tag'),
+      ...ctx.row(t('fl.props.stroke'), el('div', { className: 'cv-row' }, strokeIn, el('span', { className: 'cv-unit' }, u.short)), 'cv-fl-stroke')));
+    out.push(el('p', { className: 'cv-note', 'data-fl-stroke-note': '' }, t('fl.props.stroke.note', { d: fixed(strokeDefault(U()), 6).replace(/\.?0+$/, ''), u: u.short })));
     out.push(el('p', { className: 'cv-note', 'data-fl-use-note': '' }, t(f.use === 'design' && !f.closed ? 'fl.use.note.design.breakline' : 'fl.use.note.' + f.use)));   // 0.10.1 #1970: an open design line is a breakline of the proposed surface
     if (f.use === 'design' && !f.closed) {
       const it = (P().graded().items || []).find((x) => x.kind === 'breakline' && x.id === id);
@@ -283,32 +310,63 @@ export function createFeatures(ctx) {
     // vertices: station, elevation (editable), grade to the next (editable)
     out.push(el('h3', { className: 'cv-h3' }, t('fl.props.vertices')));
     const tbody = el('tbody');
+    // 0.12 pass 163: the table lists the line's PIs. A tangent curve is its PI row (the radius box, the crosshair that moves the PI)
+    // between its PC and PT rows (elevation and grade only); a radius typed at a plain interior vertex is a fillet with that vertex as the PI.
+    const NODES = nodesOf(f), nv = f.pts.length;
+    const legacyEnd = (d) => !f.closed && (d.pc === 0 || d.pt === nv - 1);   // an arc at an end of an open line has no PI
+    const byPc = new Map(), byPt = new Map(), plainAt = new Map();
+    for (const d of NODES) { if (d.curve && !legacyEnd(d)) { byPc.set(d.pc, d); byPt.set(d.pt, d); } else if (!d.curve) plainAt.set(d.v, d); }
+    const legacyArc = (i, s) => ctx.numInput(arcText(f, i), (v) => {   // the 0.6 box: kept for an arc that is not a PI curve (flagged below with Make tangent)
+      const r = parseArc(v, !(s.arc && s.arc.sweep < 0));
+      if (!r) return false;
+      if (!r.r && !s.arc) return true;
+      const next = setArc(find(id), i, r.r, r.left);
+      if (next === find(id)) { if (r.r) ctx.say(t('fl.arc.short', { n: i + 1, min: fixed(s.chord / 2, 2) })); return !r.r; }
+      edit(id, t(r.r ? 'fl.undo.arc' : 'fl.undo.straight', { n: i + 1 }), () => next);
+      return true;
+    }, { label: t('fl.props.radius.of', { n: i + 1 }), text: true, calc: false, width: '4.25rem' });
+    const hotRow = (tr, get) => { const on = () => ctx.hot(get), off = () => ctx.hot(null); tr.addEventListener('mouseenter', on); tr.addEventListener('mouseleave', off); tr.addEventListener('focusin', on); tr.addEventListener('focusout', off); };
+    const addBtn = (i) => el('button', { type: 'button', className: 'cv-x', 'data-fl-vadd': String(i), title: t('fl.v.add.after', { n: i + 1 }), 'aria-label': t('fl.v.add.after', { n: i + 1 }), onclick: () => { if (edit(id, t('fl.undo.vadd'), (x) => insertVertex(x, i, 0.5))) ctx.say(t('fl.v.added', { n: i + 2 })); } }, el('i', { className: 'bi bi-plus-lg', 'aria-hidden': 'true' }));
+    const elevGrade = (i, s, nlab) => {
+      const zIn = ctx.numInput(fixed(f.pts[i].z, 3).replace(/,/g, ''), (v) => { const z = Number(v); if (!Number.isFinite(z) || v === '') return false; edit(id, t('fl.undo.elev', { n: nlab }), (x) => setElevation(x, i, z)); return true; }, { label: t('fl.props.elev.of', { n: nlab }), width: '5.25rem' });
+      const gIn = s ? ctx.numInput(s.grade === null ? '' : (s.grade * 100).toFixed(2), (v) => { const g = Number(String(v).replace('%', '')) / 100; if (!Number.isFinite(g) || v === '') return false; edit(id, t('fl.undo.grade', { n: nlab }), (x) => setGrade(x, i, g)); return true; }, { label: t('fl.props.grade.of', { n: nlab }), text: true, calc: false, width: '3.75rem' }) : '—';
+      return [zIn, gIn];
+    };
+    const rowOf = (i, role, node) => {
+      const s = sg[i], k = node ? node.k : i, n = k + 1, nlab = role === 'plain' ? n : role.toUpperCase() + ' ' + n;
+      let tr;
+      if (role === 'pi') {
+        const pcSeg = sg[(node.pc - 1 + sg.length) % sg.length], zPi = f.pts[node.pc].z + (pcSeg && !pcSeg.arc && pcSeg.grade !== null ? pcSeg.grade * node.T : 0);
+        const rIn = ctx.numInput(String(Number(node.r.toFixed(4))), fx.radiusAt(id, k), { label: t('fl.curve.radius.of', { n }), text: true, calc: false, width: '4.25rem' });
+        (rIn.tagName === 'INPUT' ? rIn : rIn.querySelector?.('input'))?.setAttribute('data-fl-v-r', String(k));
+        const pick = ctx.pickBtn(t('fl.curve.pick.pi', { n }), (pt) => { const cur = find(id), r = cur && movePi(cur, k, pt.x, pt.y); if (!r?.f) { ctx.say(t('fl.curve.err.' + (r?.problem || 'other'), { n })); return; } edit(id, t('fl.undo.curve.move', { n }), () => r.f); }, { 'data-fl-pi-pick-v': String(k) });
+        const del = el('button', { type: 'button', className: 'cv-x', 'data-fl-vdel': 'pi' + k, title: t('fl.v.remove', { n }), 'aria-label': t('fl.v.remove', { n }), onclick: () => { ctx.hot(null); const cur = find(id), nf = cur && fx.removePi(cur, k); if (nf && edit(id, t('fl.undo.vremove', { n }), () => nf)) ctx.say(t('fl.v.removed', { n })); else ctx.say(t('fl.v.few')); } }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
+        tr = el('tr', { 'data-fl-vrow-pi': String(k), className: 'cv-vrow-pi' }, el('td', { className: 'cv-pickcell' }, pick), el('td', {}, String(n)), el('td', { className: 'num' }, fixed(st[node.pc] + node.T, 2)), el('td', { title: t('fl.v.pi.elev') }, fixed(zPi, 3)), el('td', {}, '—'), el('td', { 'data-fl-arc': String(node.pc) }, rIn), el('td', { className: 'cv-rowbtns' }, del));
+        hotRow(tr, () => { const q = nodesOf(find(id) || f)[k]; return q ? { x: q.x, y: q.y } : null; });
+        return tr;
+      }
+      const [zIn, gIn] = elevGrade(i, s, nlab);
+      let rCell = '—';
+      if (role === 'plain') {
+        if (node && node.canCurve && !(s && s.arc)) { rCell = ctx.numInput('', fx.radiusAt(id, k), { label: t('fl.curve.radius.of', { n }), text: true, calc: false, width: '4.25rem' }); (rCell.tagName === 'INPUT' ? rCell : rCell.querySelector?.('input'))?.setAttribute('data-fl-v-r', String(k)); }
+        else if (s && s.arc) rCell = legacyArc(i, s);
+      }
+      const pick = role === 'plain' ? ctx.pickBtn(t('fl.pick.vertex', { n }), (pt) => edit(id, t('fl.undo.vmove', { n }), (x) => moveVertex(x, i, pt.x, pt.y)), { 'data-fl-pick': String(i) }) : '';
+      const add = s && role !== 'pc' ? addBtn(i) : null;
+      const del = role === 'plain' ? el('button', { type: 'button', className: 'cv-x', 'data-fl-vdel': String(i), title: t('fl.v.remove', { n }), 'aria-label': t('fl.v.remove', { n }), disabled: f.pts.length <= (f.closed ? 3 : 2), onclick: () => { ctx.hot(null); if (edit(id, t('fl.undo.vremove', { n }), (x) => removeVertex(x, i))) ctx.say(t('fl.v.removed', { n })); else ctx.say(t('fl.v.few')); } }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' })) : null;
+      tr = el('tr', { 'data-fl-row': String(i), ...(role !== 'plain' ? { 'data-fl-role': role, className: 'cv-vrow-sub' } : {}) }, el('td', { className: 'cv-pickcell' }, pick), el('td', {}, role === 'plain' ? String(n) : role.toUpperCase()), el('td', { className: 'num' }, fixed(st[i], 2)), el('td', {}, zIn), el('td', {}, gIn), el('td', { 'data-fl-arc': String(i) }, rCell), el('td', { className: 'cv-rowbtns' }, add, del));
+      hotRow(tr, () => find(id)?.pts[i] || null);
+      return tr;
+    };
     f.pts.forEach((p, i) => {
-      const s = sg[i];
-      const zIn = ctx.numInput(fixed(p.z, 3).replace(/,/g, ''), (v) => { const z = Number(v); if (!Number.isFinite(z) || v === '') return false; edit(id, t('fl.undo.elev', { n: i + 1 }), (x) => setElevation(x, i, z)); return true; }, { label: t('fl.props.elev.of', { n: i + 1 }), width: '5.25rem' });
-      const gIn = s ? ctx.numInput(s.grade === null ? '' : (s.grade * 100).toFixed(2), (v) => { const g = Number(String(v).replace('%', '')) / 100; if (!Number.isFinite(g) || v === '') return false; edit(id, t('fl.undo.grade', { n: i + 1 }), (x) => setGrade(x, i, g)); return true; }, { label: t('fl.props.grade.of', { n: i + 1 }), text: true, calc: false, width: '3.75rem' }) : '—';
-      // 0.6 WL.24: the segment from this vertex as an arc — "50 L" / "50 R", empty = straight
-      const rIn = s ? ctx.numInput(arcText(f, i), (v) => {
-        const r = parseArc(v, !(s.arc && s.arc.sweep < 0));
-        if (!r) return false;
-        if (!r.r && !s.arc) return true;   // straight already
-        const next = setArc(find(id), i, r.r, r.left);
-        if (next === find(id)) { if (r.r) ctx.say(t('fl.arc.short', { n: i + 1, min: fixed(s.chord / 2, 2) })); return !r.r; }
-        edit(id, t(r.r ? 'fl.undo.arc' : 'fl.undo.straight', { n: i + 1 }), () => next);
-        return true;
-      }, { label: t('fl.props.radius.of', { n: i + 1 }), text: true, calc: false, width: '4.25rem' }) : '—';
-      // 0.10.1 #1970: a Pick at the start of the row (its easting and northing from a plan click, snapped; the elevation stays), a vertex
-      // added after it or taken out at its end, and the row under the pointer or with the focus ringed on the plan
-      const pick = ctx.pickBtn(t('fl.pick.vertex', { n: i + 1 }), (pt) => edit(id, t('fl.undo.vmove', { n: i + 1 }), (x) => moveVertex(x, i, pt.x, pt.y)), { 'data-fl-pick': String(i) });
-      const add = s ? el('button', { type: 'button', className: 'cv-x', 'data-fl-vadd': String(i), title: t('fl.v.add.after', { n: i + 1 }), 'aria-label': t('fl.v.add.after', { n: i + 1 }), onclick: () => { if (edit(id, t('fl.undo.vadd'), (x) => insertVertex(x, i, 0.5))) ctx.say(t('fl.v.added', { n: i + 2 })); } }, el('i', { className: 'bi bi-plus-lg', 'aria-hidden': 'true' })) : null;
-      const del = el('button', { type: 'button', className: 'cv-x', 'data-fl-vdel': String(i), title: t('fl.v.remove', { n: i + 1 }), 'aria-label': t('fl.v.remove', { n: i + 1 }), disabled: f.pts.length <= (f.closed ? 3 : 2), onclick: () => { ctx.hot(null); if (edit(id, t('fl.undo.vremove', { n: i + 1 }), (x) => removeVertex(x, i))) ctx.say(t('fl.v.removed', { n: i + 1 })); else ctx.say(t('fl.v.few')); } }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
-      const tr = el('tr', { 'data-fl-row': String(i) }, el('td', { className: 'cv-pickcell' }, pick), el('td', {}, String(i + 1)), el('td', { className: 'num' }, fixed(st[i], 2)), el('td', {}, zIn), el('td', {}, gIn), el('td', { 'data-fl-arc': String(i) }, rIn), el('td', { className: 'cv-rowbtns' }, add, del));
-      const on = () => ctx.hot(() => find(id)?.pts[i] || null), off = () => ctx.hot(null);
-      tr.addEventListener('mouseenter', on); tr.addEventListener('mouseleave', off); tr.addEventListener('focusin', on); tr.addEventListener('focusout', off);
-      tbody.append(tr);
+      if (byPt.has(i)) tbody.append(rowOf(i, 'pt', byPt.get(i)));
+      if (byPc.has(i)) { const d = byPc.get(i); tbody.append(rowOf(i, 'pc', d), rowOf(i, 'pi', d)); }
+      if (!byPt.has(i) && !byPc.has(i)) tbody.append(rowOf(i, 'plain', plainAt.get(i) || null));
     });
-    out.push(el('div', { className: 'cv-table-wrap' }, el('table', { className: 'cv-table', 'data-fl-table': '' },
-      el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, el('span', { className: 'visually-hidden' }, t('fl.v.pick.head'))), el('th', { scope: 'col' }, '#'), el('th', { scope: 'col', className: 'num' }, t('fl.props.station')), el('th', { scope: 'col' }, t('fl.props.elev')), el('th', { scope: 'col' }, t('fl.props.grade')), el('th', { scope: 'col' }, t('fl.props.radius')), el('th', { scope: 'col' }, el('span', { className: 'visually-hidden' }, t('fl.v.edit.head'))))), tbody)));
+    const th = (cls, short, long) => el('th', { scope: 'col', className: cls || '', title: long }, short, el('span', { className: 'visually-hidden' }, ' ' + long));
+    out.push(el('div', { className: 'cv-table-wrap' }, el('table', { className: 'cv-table cv-vtable', 'data-fl-table': '' },
+      el('colgroup', {}, ...['pick', 'n', 'sta', 'z', 'g', 'r', 'btn'].map((c) => el('col', { className: 'cv-vc-' + c }))),
+      el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, el('span', { className: 'visually-hidden' }, t('fl.v.pick.head'))), el('th', { scope: 'col' }, '#'), th('num', t('fl.v.h.sta'), t('fl.props.station')), th('', t('fl.v.h.z'), t('fl.props.elev')), th('', t('fl.v.h.g'), t('fl.props.grade')), th('', t('fl.v.h.r'), t('fl.props.radius')), el('th', { scope: 'col' }, el('span', { className: 'visually-hidden' }, t('fl.v.edit.head'))))), tbody)));
     out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fl-vadd-pick': '', onclick: () => ctx.armPick(t('fl.v.add.pick'), (pt) => {
       const cur = find(id), h = cur && nearestOnFeature(cur, pt.x, pt.y);
       if (!h) return;
@@ -318,6 +376,9 @@ export function createFeatures(ctx) {
     out.push(el('p', { className: 'cv-note' }, t('fl.v.note')));
     out.push(el('p', { className: 'cv-note' }, t('fl.props.grade.note')));
     out.push(el('p', { className: 'cv-note' }, t('fl.props.radius.note')));
+    out.push(...fx.curvesBlock(f));   // 0.12 SU.2168: the PIs (a radius at each corner or curve), what is not tangent
+    out.push(...fx.editBlock(f));     // 0.12 SU.2115: trim, extend, break, join, reverse
+    out.push(...(ctx.terrainBlock?.(f) || []));   // 0.12 SU.2115: the terrains this line is in
     // whole-line actions
     const dz = ctx.numInput('', (v) => { const x = Number(v); if (!Number.isFinite(x) || v === '' || x === 0) return false; edit(id, t('fl.undo.raise'), (q) => raise(q, x)); return true; }, { id: 'cv-fl-raise' });
     out.push(el('div', { className: 'cv-props' }, ...ctx.row(t('fl.props.raise'), el('div', { className: 'cv-row' }, dz, el('span', { className: 'cv-unit' }, u.short)), 'cv-fl-raise')));
@@ -350,6 +411,7 @@ export function createFeatures(ctx) {
     } }, t('fl.offset.go')));
     out.push(...slopeBlock(f), ...longBlock(f));   // 0.10.1 #1970
     out.push(...teamBlock(f));   // 0.8 WL.26
+    if (f.closed && f.use === 'design' && ctx.mergeBlock) out.push(...ctx.mergeBlock(id));   // 0.12 pass 163 (#2167): merge order and clip boundaries of a closed design line
     out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', onclick: () => ctx.command('delete') }, el('i', { className: 'bi bi-trash3', 'aria-hidden': 'true' }), ' ', t('fl.props.delete'))));
     return out;
   }
@@ -373,9 +435,10 @@ export function createFeatures(ctx) {
   }
   function grip(sel) {
     const f = sel?.kind === 'feature' ? find(sel.id) : null;
-    return f ? { list: f.pts, label: t('fl.undo.move'), get: () => find(sel.id)?.pts, keys: P().keysOf('features', sel.id) } : null;
+    return f ? fx.grip(sel, { list: f.pts, label: t('fl.undo.move'), get: () => find(sel.id)?.pts, keys: P().keysOf('features', sel.id) }) : null;   // 0.12 SU.2168: a line with tangent curves is moved by its PIs
   }
   function overlay(c2d, toScreen, C, sel, font) {
+    ctx.terrainOverlay?.(c2d, toScreen, C);   // 0.12 SU.2115: the terrain the explorer is on (terrains-ui.js)
     const f = sel?.kind === 'feature' ? find(sel.id) : null;
     if (!f) return;
     const pts = flatten(f);   // 0.6 WL.24: arcs as pieces
@@ -400,11 +463,16 @@ export function createFeatures(ctx) {
       const q = toScreen(p.x, p.y), txt = fixed(p.z, 2), w = c2d.measureText(txt).width;
       c2d.fillStyle = C.bg; c2d.fillRect(q.x + 6, q.y - 15, w + 4, 13); c2d.fillStyle = C.ink; c2d.fillText(txt, q.x + 8, q.y - 3);
     }
+    fx.overlayMarks(c2d, toScreen, C, f, font);   // 0.12 SU.2168: the PIs of its tangent curves, a joint that is not tangent
   }
   function remove(id) {
     const f = find(id);
     if (!f) return false;
-    P().change(t('fl.undo.delete'), (s) => { s.features = s.features.filter((x) => x.id !== id); }, { keys: P().listKeys('features', id) });
+    const inTerrain = (ctx.terrainsOf?.(P().state) || []).some((tn) => tn.features.includes(id) || tn.boundary === id || (tn.holes || []).includes(id));
+    P().change(t('fl.undo.delete'), (s) => {
+      s.features = s.features.filter((x) => x.id !== id);
+      for (const tn of ctx.terrainsOf?.(s) || []) { tn.features = tn.features.filter((x) => x !== id); if (tn.boundary === id) tn.boundary = null; tn.holes = (tn.holes || []).filter((x) => x !== id); }   // 0.12 SU.2115
+    }, inTerrain ? undefined : { keys: P().listKeys('features', id) });
     ctx.say(t('fl.deleted', { name: f.name }));
     return true;
   }
@@ -437,5 +505,6 @@ export function createFeatures(ctx) {
     c2d.restore();
     return items.length;
   }
-  return { drawAs, finish, props, teamBlock, teamProject, sceneItems, pick, grip, overlay, remove, find, gradeLayer };
+  return { drawAs, finish, props, teamBlock, teamProject, sceneItems, pick, grip, overlay, remove, find, gradeLayer,
+    curveBar: fx.curveBar, syncCurveBar: fx.syncCurveBar, armRadiusPoint: fx.armRadiusPoint, radiusPoint: fx.radiusPoint, draftOverlay: fx.draftOverlay, curveRadius: fx.radius, replaceWith: fx.replaceWith };   // 0.12 SU.2168
 }

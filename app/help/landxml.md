@@ -64,4 +64,4 @@ When opening, CivilCraft does not read spirals other than clothoid, grid surface
 
 ## Round trips
 
-To hand work to someone using other civil software and get it back, export LandXML, let them edit, and open their LandXML as a new project. Keep your own `.civilcraft.json` as well: it is the only file that keeps everything CivilCraft knows.
+To hand work to someone using other civil software and get it back, export LandXML, let them edit, and open their LandXML as a new project. Keep your own `.civilcraft` file as well: it is the only file that keeps everything CivilCraft knows.

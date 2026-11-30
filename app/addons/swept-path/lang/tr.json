@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Hiçbir park yeri sığmıyor: arsayı büyütün veya park yerlerini küçültün.",
   "sp.pk.fine": "Araç, komşu park yerlerine değmeden ve direksiyon sınırı içinde en zor park yerine girer.",
   "sp.pk.trouble": "{n} komşu park yerine değiliyor ve {p} direksiyon veya eklem sınırına ulaşılıyor.",
-  "sp.pk.note": "En zor park yeri, son sıradaki sonuncusudur. Güzergâh, geçiş yolundan yumuşatılmış bir dönüştür; gerçek bir sürücü daha iyi ya da daha kötü yapabilir."
+  "sp.pk.note": "En zor park yeri, son sıradaki sonuncusudur. Güzergâh, geçiş yolundan yumuşatılmış bir dönüştür; gerçek bir sürücü daha iyi ya da daha kötü yapabilir.",
+  "sp.fig.field": "Rakam",
+  "sp.fig.value": "Değer",
+  "sp.fig.source": "Nereden okundu",
+  "sp.fig.check": "Bir kişi tarafından kontrol edildi",
+  "sp.fig.link": "metni aç",
+  "sp.fig.read": "{date} tarihinde okundu",
+  "sp.fig.notchecked": "kontrol edilmedi",
+  "sp.fig.checked": "{date} tarihinde kontrol edildi",
+  "sp.fig.tick": "{field} rakamını kaynağına karşı kontrol edildi olarak işaretleyin",
+  "sp.fig.some": "{total} rakamdan {n} tanesi kontrol edildi. Bir rakam, atıfta bulunduğu metne karşı bir kişi işaretleyene kadar kontrol edilmiş sayılmaz.",
+  "sp.fig.all": "Tüm {total} rakam, kaynaklarına karşı kontrol edildi olarak işaretlendi.",
+  "sp.fig.dropped": "Kaynağı eksik olduğu için dışarıda bırakılan rakamlar: {list}."
 }

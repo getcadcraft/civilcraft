@@ -2,7 +2,7 @@
 title: Waxa cusub ee 0.7 (hore)
 summary: CivilCraft 0.7 wuxuu ku daraa Shaqada xariiqyada korontada (xariiqyo sare iyo kable dhulka hoostiisa ah, oo leh maktabadahaaga, hoos-u-dhaca iyo xoogga, hubinta fogaanta iyo adkaanta, miisaska xariiqyada, tirooyinka, xaashiyada iyo GIS), Shaqada beerta (liiska geedaha, qorshayaasha beeristaa iyo jadwalada, simaynta dhulka beerta, duubista iyo derbiyada, biyo-qulqulka, xaashiyada beerta iyo shayada xor ah), tirooyinka dhismaha leh xadadka aad qortid iyo saacadaha qorraxda, clothoid spirals, kooridorada laga dhisay qaybo dhinac kasta, dhoofinta USD iyo qalab badan oo caawiyeyaasha AI.
 keywords: waxa cusub 0.7, nooca hore, qoraalka sii deynta, liiska isbedelada, isbedel, 0.7, nooca, astaamaha cusub, beerta, shaqada beerta, liiska geedaha, geedaha, beeristaa, jadwalka geedaha, geed, xaleen, simaynta dhulka, plaatfoom, berm, swale, dhibcaha dhererka, falanqaynta nuugga, biyo ku taagan, dhul adag, duubis, waddo, derbi, kerb, kontuur, biyo-qulqulka, sprinkler, drip, xaashiyada beerta, shayada xor ah, tirada dhismaha, qaabka dhismaha, dhererka guud ee dabaqa, xadka, dhererka ka hor, sinaha, qorraxda, hooska, nisbada dhulka dabaqa, dabool, saacadaha qorraxda, ifc, ku horumari bimcraft, spiral, clothoid, isbedel, qaab dhismo, curb, gutter, sidewalk, usd, caawiyeyaasha, unugyada, af-bortuqiis
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Waa wax ka beddelay CivilCraft 0.7, marka la barbar dhigo 0.6. Qaybaha cusub ee ugu waaweyn waa Shaqada xariiqyada korontada iyo Shaqada beerta, iyo tirooyinka dhismaha.

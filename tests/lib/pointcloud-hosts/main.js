@@ -46,6 +46,7 @@ export async function activate(api) {
       body.append(root);
       mountPanel(ctx, root, { folds, plan: ctx.plan });
       const f = root.querySelector('[data-pc-file]'); if (f) f.accept = hostMod.accept;
+      const fl = f && f.closest('label')?.querySelector('.pc-field-l'); if (fl) fl.textContent = api.t('pc.file.scan');   // FX.325: the shared panel's own label (pc.file) says LAS or LAZ, true only in CivilCraft; these hosts open more kinds
       const pl = root.querySelector('[data-pc-plan]'); if (pl && pl.closest('label')) pl.closest('label').remove();   // no plan raster in this app
       const edl = root.querySelector('[data-pc-edl]'); if (edl) edl.checked = ctx.view.edl;
       root.querySelector('[data-pc-sec="open"] summary')?.after(el('p', { className: 'pc-note', 'data-pcx-note': '' }, api.t(hostMod.ground ? 'pcx.note.bim' : 'pcx.note.cad')));

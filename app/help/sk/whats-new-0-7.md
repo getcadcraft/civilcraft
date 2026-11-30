@@ -2,7 +2,7 @@
 title: Novinky vo verzii 0.7 (staršie)
 summary: CivilCraft 0.7 pridáva pracovný priestor Elektrické vedenia (nadzemné vedenia a podzemné káble s vlastnými knižnicami, previsnutie a napätie, kontroly vôle a pevnosti, tabuľky napínania, množstvá, listy a GIS), pracovný priestor Krajina (zoznam rastlín, plány výsadby a tabuľky, úpravy terénu, spevnené plochy, múry a schody, výpočtovú pomôcku pre zavlažovanie, listy krajiny a voľné objekty), hmoty budov s limitmi zónovania, ktoré zadáte, a hodinami slnka, klotoidné špirály, koridory zostavené z častí na každej strane, export USD a ďalšie nástroje pre asistentov AI.
 keywords: novinky 0.7, staršie vydanie, poznámky k vydaniu, zoznam zmien, zmeny, 0.7, verzia, nové funkcie, krajina, pracovný priestor krajina, zoznam rastlín, rastliny, výsadba, tabuľka rastlín, záhon, živý plot, úpravy terénu, plošina, berma, odvodňovací žľab, bodová kóta, analýza sklonu, zaplavovanie, spevnená plocha, dláždenie, chodník, múr, obrubník, rampa, schody, zavlažovanie, postrekovač, kvapková závlaha, listy krajiny, voľný objekt, hmota budovy, hrubá podlažná plocha, zónovanie, odstup, obálka, rovina oblohy, koeficient podlažnej plochy, zastavanosť, hodiny slnka, tieň, ifc, rozpracovať v BimCraft, špirála, klotoida, prechod, zostava, obrubník, žľab, chodník, usd, asistenti, jednotky, portugalčina
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Toto sa zmenilo v CivilCraft 0.7 oproti verzii 0.6. Najväčšie nové časti sú pracovné priestory Elektrické vedenia a Krajina a hmoty budov.

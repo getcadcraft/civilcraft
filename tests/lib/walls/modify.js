@@ -17,6 +17,15 @@
  *                                      distance on the pointer's side
  *   growFrom(wall, mm, from)           FX.67: a new length with a fixed side: 'start' (a holds), 'end' (b holds) or 'centre' (both
  *                                      ends move by half) → { a, b, fixed: [[x, y]...] } (the fixed points, for the marker)
+ *   cornerJoin(w1, w2, p1, p2)         FX.530 (Imtaar 2026-11-24): join two straight walls where their centre lines meet, as FILLET
+ *                                      with radius 0 does for lines. p1, p2 = the points clicked on each wall. For each wall, X (the
+ *                                      crossing of the two centre lines) lies off the wall, near an end (within the other wall's half
+ *                                      thickness), or well inside it. Off or near an end: that end moves to X (extend or trim). Inside
+ *                                      one wall only: a T, that wall stays and the other ends on its centre line. Inside both: a corner
+ *                                      that keeps the clicked side of each (the far part is trimmed off at X). → { kind: 'L'|'T',
+ *                                      at: X, plan (Map guid → { a, b }), moved: [{ guid, end: 'a'|'b', shift }] } where shift = how far
+ *                                      along the old wall the new start lies (openings measured from a move back by it; 0 for end b).
+ *                                      Throws walls.err.parallel (the lines never meet), walls.err.small (a wall would be under MIN).
  */
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
@@ -84,4 +93,32 @@ export function growFrom(wall, mm, from = 'start') {
   if (from === 'end') { const a = [wall.a[0] - u[0] * d, wall.a[1] - u[1] * d]; return { a, b: wall.b, fixed: [wall.b] }; }
   if (from === 'centre') { const h = d / 2; return { a: [wall.a[0] - u[0] * h, wall.a[1] - u[1] * h], b: [wall.b[0] + u[0] * h, wall.b[1] + u[1] * h], fixed: [[(wall.a[0] + wall.b[0]) / 2, (wall.a[1] + wall.b[1]) / 2]] }; }
   return { a: wall.a, b: [wall.b[0] + u[0] * d, wall.b[1] + u[1] * d], fixed: [wall.a] };
+}
+
+const JOIN_MIN = 10;   // = draw.js MIN: no wall shorter than 10 mm
+export function cornerJoin(w1, w2, p1, p2) {
+  const u1 = unit(sub(w1.b, w1.a)), u2 = unit(sub(w2.b, w2.a)), L1 = dist(w1.a, w1.b), L2 = dist(w2.a, w2.b);
+  const den = cross(u1, u2);
+  if (!(L1 > 0 && L2 > 0) || Math.abs(den) < 1e-9) fail('walls.err.parallel');
+  const s1 = cross(sub(w2.a, w1.a), u2) / den;   // X = w1.a + u1 * s1
+  const X = [w1.a[0] + u1[0] * s1, w1.a[1] + u1[1] * s1];
+  const s2 = dot(sub(X, w2.a), u2);
+  const h1 = (w1.t || 0) / 2, h2 = (w2.t || 0) / 2;
+  // well inside = more than the other wall's half thickness (and 1 mm) from both ends
+  const inside1 = s1 > h2 + 1 && s1 < L1 - h2 - 1, inside2 = s2 > h1 + 1 && s2 < L2 - h1 - 1;
+  const nearEnd = (s, L) => (Math.abs(s) <= Math.abs(L - s) ? 'a' : 'b');
+  const keptSide = (w, u, s, p) => (p && dot(sub(p, w.a), u) < s ? 'b' : 'a');   // the clicked part runs from a to X: b moves; else a moves
+  const plan = new Map(), moved = [];
+  const move = (w, L, s, end) => {
+    const a = end === 'a' ? X : w.a, b = end === 'b' ? X : w.b;
+    if (dist(a, b) < JOIN_MIN) fail('walls.err.small');
+    plan.set(w.guid, { a, b });
+    moved.push({ guid: w.guid, end, shift: end === 'a' ? s : 0 });
+  };
+  let kind = 'L';
+  if (inside1 && inside2) { move(w1, L1, s1, keptSide(w1, u1, s1, p1)); move(w2, L2, s2, keptSide(w2, u2, s2, p2)); }
+  else if (inside1) { kind = 'T'; move(w2, L2, s2, nearEnd(s2, L2)); }
+  else if (inside2) { kind = 'T'; move(w1, L1, s1, nearEnd(s1, L1)); }
+  else { move(w1, L1, s1, nearEnd(s1, L1)); move(w2, L2, s2, nearEnd(s2, L2)); }
+  return { kind, at: X, plan, moved };
 }

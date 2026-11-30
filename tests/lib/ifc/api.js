@@ -258,8 +258,9 @@ export class IfcAPI {
     const code = f.schema.typeCode(name);
     const base = code ? code.replace(/^\[+/, '') : t.base;
     const raw = asRaw(prim, base === 'e' ? 'e' : base);
-    // a defined type in a SELECT is written with its name; where the attribute itself has that type, bare
-    if (t.base === 'S' || (t.tname && t.tname !== name)) return { typed: name, value: raw };
+    // a defined type in a SELECT is written with its name; anywhere else bare (ISO 10303-21 §12.1.1.4: only a SELECT member is typed),
+    // even when the value was made as another defined type (an IfcLabel given to Tag, an IfcIdentifier: #1986)
+    if (t.base === 'S') return { typed: name, value: raw };
     return raw;
   }
 

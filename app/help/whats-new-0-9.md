@@ -1,12 +1,12 @@
 ---
 title: What's new in 0.9 (earlier)
-summary: Corridor and terrain templates, snaps and Pick buttons while drafting, GIS analysis with an attribute table, shade, solar yield, comfort and wind studies for a site, a 3D Render view, and the Point clouds and WaterCraft add-ons.
+summary: Corridor and terrain templates, snaps and Pick buttons while drafting, GIS analysis with an attribute table, shade, solar yield, comfort and wind studies for a site, a 3D Render view, and the Point clouds and WaterWorks add-ons.
 section: start
-order: 6
-keywords: whats new 0.9, earlier release, whats new, 0.9, release notes, corridor templates, terrain templates, template editor, typical section, several corridors, snap, snaps, pick, move, copy, rotate, tangent, render, 3d render, gis analysis, buffer, overlay, spatial join, attribute table, style by attribute, shade study, solar yield, utci, outdoor comfort, wind study, openfoam, point clouds, las, laz, watercraft, fire flow, hydrant, water age, chlorine, demands, tooltips, layout, whats new, what's new, release notes, changelog, changes, 0.8, 0.8.1, version, new features, rain, storm, ponding, overtopping, earthwork, balance, cut and fill, haul, best route, least cost, alignment, detention pond, outlet, drawdown, freeboard, progress, survey, drone, stockpile, address to site, parcel, soil, flood, slope stability, bishop, settlement, junction, striping, signs, sight distance, adjustment, least squares, traverse, open pit, block model, radio link, fresnel, turnout, crossover, languages, problems, live, dwg
+order: 8
+keywords: whats new 0.9, earlier release, whats new, 0.9, release notes, corridor templates, terrain templates, template editor, typical section, several corridors, snap, snaps, pick, move, copy, rotate, tangent, render, 3d render, gis analysis, buffer, overlay, spatial join, attribute table, style by attribute, shade study, solar yield, utci, outdoor comfort, wind study, openfoam, point clouds, las, laz, waterworks, fire flow, hydrant, water age, chlorine, demands, tooltips, layout, whats new, what's new, release notes, changelog, changes, 0.8, 0.8.1, version, new features, rain, storm, ponding, overtopping, earthwork, balance, cut and fill, haul, best route, least cost, alignment, detention pond, outlet, drawdown, freeboard, progress, survey, drone, stockpile, address to site, parcel, soil, flood, slope stability, bishop, settlement, junction, striping, signs, sight distance, adjustment, least squares, traverse, open pit, block model, radio link, fresnel, turnout, crossover, languages, problems, live, dwg
 ---
 
-This is what changed in CivilCraft 0.9, compared with 0.8.1. CivilCraft 0.9 is part of CadCraft Studio 0.9 and its eight apps. The big parts are corridor and terrain templates, snaps while you draw, GIS analysis, studies of a site's sun, solar yield, comfort and wind, and two add-ons: Point clouds and WaterCraft.
+This is what changed in CivilCraft 0.9, compared with 0.8.1. CivilCraft 0.9 is part of CadCraft Studio 0.9 and its eight apps. The big parts are corridor and terrain templates, snaps while you draw, GIS analysis, studies of a site's sun, solar yield, comfort and wind, and two add-ons: Point clouds and WaterWorks.
 
 ## New
 
@@ -38,9 +38,9 @@ This is what changed in CivilCraft 0.9, compared with 0.8.1. CivilCraft 0.9 is p
 
 - Switch on {{ui:Point clouds}} in {{ui:Settings}} › {{ui:Add-ons}}; a Point clouds tab appears in the right-hand panel. Open a LAS or LAZ file, clean it, sort it into ground, vegetation and buildings, build the ground, contours and volumes, and export LAS or LAZ. See [Point clouds from a drone or scanner](topic:point-clouds).
 
-### WaterCraft (add-on)
+### WaterWorks (add-on)
 
-- Switch on {{ui:WaterCraft (water distribution)}} in {{ui:Settings}} › {{ui:Add-ons}}; a WaterCraft tab appears. It has demands from customers, fire flow at every hydrant, which main outage matters most, and water age and chlorine, each saved as CSV. See [WaterCraft: demands, fire flow, outages and water age](topic:watercraft).
+- Switch on {{ui:WaterWorks}} in {{ui:Settings}} › {{ui:Add-ons}}; a WaterWorks tab appears. It has demands from customers, fire flow at every hydrant, which main outage matters most, and water age and chlorine, each saved as CSV. See [WaterWorks: demands, fire flow, outages and water age](topic:waterworks).
 
 ### Working together
 
@@ -67,7 +67,7 @@ This is what changed in CivilCraft 0.9, compared with 0.8.1. CivilCraft 0.9 is p
 - Point clouds were tested on made-up files, not a real drone survey. Only LAS and LAZ are read.
 - GIS analysis was tested on made-up layers.
 - Shade, solar and comfort are planning estimates; wind is unvalidated screening. None of it is a design value.
-- WaterCraft is a calculation aid checked on made-up networks. A water engineer decides what the numbers are worth.
+- WaterWorks is a calculation aid checked on made-up networks. A water engineer decides what the numbers are worth.
 - Languages beyond English are machine drafts.
 - Windows installers are not code-signed, and the macOS disk image is not notarized.
 

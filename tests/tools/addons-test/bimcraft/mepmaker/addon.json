@@ -1,0 +1,1 @@
+{ "id": "zz-test.mepmaker", "name": "MEP maker", "version": "1.0.0", "apps": ["bimcraft"], "api": "1.6", "license": "Apache-2.0", "entry": "./main.js", "permissions": ["commands", "objects"], "lang": "./lang/" }

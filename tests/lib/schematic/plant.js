@@ -18,6 +18,19 @@
  */
 import { Schematic, problem } from './model.js';
 import { csvCell, toCsv } from './plans.js';
+import { makeMsg } from './words.js';
+/* i18n-ignore-start: the English source of the keys below */
+export const MESSAGES = {
+  'ccsch.plant.pending_other_view': 'pending in the other view',
+  'ccsch.plant.to_sheet': 'to sheet',
+  'ccsch.plant.open_end': 'open end',
+  'ccsch.plant.tag_used_times': 'The tag {tag} is used {count} times',
+  'ccsch.plant.line_joined_to_nothing': 'Line {line} is joined to no equipment at either end',
+  'ccsch.plant.line_not_a_nozzle': 'Line {line} {side} {equip}.{nozzle} is not a nozzle in the graph',
+  'ccsch.plant.line_size_differs': 'Line {line} is {size}" but nozzle {equip}.{nozzle} is {nozzleSize}"',
+};
+/* i18n-ignore-end */
+const msg = makeMsg(MESSAGES);
 
 export const PLANT_FORMAT = 'cc-plant-graph', PLANT_VERSION = 1;
 export const VIEWS = ['three', 'pid'];
@@ -381,7 +394,7 @@ function equipSvg(e) {
 }
 /** One sheet (index) of a layout as SVG, millimetres on paper. labels = {pending, offsheet, open, sheet} words in the person's language. */
 export function toSvg(doc, index = 0, opts = {}) {
-  const sh = doc.sheets[index], L = { pending: 'pending in the other view', offsheet: 'to sheet', open: 'open end', sheet: 'Sheet', of: 'of', ...(opts.labels || {}) };
+  const sh = doc.sheets[index], L = { pending: msg('ccsch.plant.pending_other_view'), offsheet: msg('ccsch.plant.to_sheet'), open: msg('ccsch.plant.open_end'), sheet: 'Sheet', of: 'of', ...(opts.labels || {}) };
   if (!sh) return '';
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${sh.w} ${sh.h}" width="${sh.w}mm" height="${sh.h}mm" fill="none" stroke="currentColor" stroke-width="0.4" font-family="sans-serif">`, `<rect x="5" y="5" width="${sh.w - 10}" height="${sh.h - 10}"/>`];
   for (const e of sh.equipment) out.push(equipSvg(e));
@@ -422,14 +435,14 @@ export function toSchematic(g) {
 export function checkPlant(g) {
   const out = [], seen = new Map();
   for (const t of [...g.live(g.equipment).map((e) => e.tag), ...g.live(g.items).map((i) => i.tag)]) seen.set(t, (seen.get(t) || 0) + 1);
-  for (const [t, n] of seen) if (n > 1) out.push(problem('plant-dup-tag', 'error', 'The tag ' + t + ' is used ' + n + ' times', { tag: t }));
+  for (const [t, n] of seen) if (n > 1) out.push(problem('plant-dup-tag', 'error', msg('ccsch.plant.tag_used_times', { tag: t, count: n }), { tag: t }));
   for (const l of g.live(g.lines)) {
-    if (!l.from && !l.to) out.push(problem('plant-line-loose', 'warning', 'Line ' + l.number + ' is joined to no equipment at either end', { line: l.id }));
+    if (!l.from && !l.to) out.push(problem('plant-line-loose', 'warning', msg('ccsch.plant.line_joined_to_nothing', { line: l.number }), { line: l.id }));
     for (const [side, end] of [['from', l.from], ['to', l.to]]) {
       if (!end) continue;
       const e = g.equip(end.equip), n = e && e.nozzles.find((z) => z.name === end.nozzle);
-      if (!e || !n) out.push(problem('plant-line-nozzle', 'error', 'Line ' + l.number + ' ' + side + ' ' + end.equip + '.' + end.nozzle + ' is not a nozzle in the graph', { line: l.id }));
-      else if (n.size && l.size && String(n.size) !== String(l.size)) out.push(problem('plant-size', 'warning', 'Line ' + l.number + ' is ' + l.size + '" but nozzle ' + end.equip + '.' + end.nozzle + ' is ' + n.size + '"', { line: l.id }));
+      if (!e || !n) out.push(problem('plant-line-nozzle', 'error', msg('ccsch.plant.line_not_a_nozzle', { line: l.number, side, equip: end.equip, nozzle: end.nozzle }), { line: l.id }));
+      else if (n.size && l.size && String(n.size) !== String(l.size)) out.push(problem('plant-size', 'warning', msg('ccsch.plant.line_size_differs', { line: l.number, size: l.size, equip: end.equip, nozzle: end.nozzle, nozzleSize: n.size }), { line: l.id }));
     }
   }
   for (const v of VIEWS) for (const p of g.pending(v)) out.push(problem('plant-pending-' + v, 'info', (v === 'three' ? '3D' : 'P&ID') + ' must ' + p.op + ' ' + p.label, { view: v, id: p.id }));

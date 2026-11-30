@@ -2,7 +2,7 @@
 title: 0.7 sürümündeki yenilikler (önceki)
 summary: CivilCraft 0.7, Enerji hatları çalışma alanı (kendi kütüphanelerinizle havai hatlar ve yeraltı kabloları, sarkma ve gerilme, açıklık ve dayanım denetimleri, gerdirme tabloları, miktarlar, sayfalar ve CBS), Peyzaj çalışma alanı (bitki listesi, dikim planları ve çizelgeler, peyzaj tesviyesi, kaplama, duvarlar ve basamaklar, bir sulama hesaplama yardımcısı, peyzaj sayfaları ve serbest biçimli nesneler), yazdığınız imar sınırları ve güneşlenme saatleriyle yapı kütleleri, klotoid spiraller, her iki yanı parçalardan oluşan koridorlar, USD dışa aktarımı ve yapay zekâ asistanları için daha fazla araç ekler.
 keywords: 0.7 yenilikleri, önceki sürüm, sürüm notları, değişiklik günlüğü, değişiklikler, 0.7, sürüm, yeni özellikler, peyzaj, peyzaj çalışma alanı, bitki listesi, bitkiler, dikim, bitki çizelgesi, yatak, çit, tesviye, platform, hendek, nokta kotu, eğim analizi, su birikmesi, sert zemin, kaplama, yol, duvar, bordür, rampa, basamaklar, sulama, yağmurlama, damla, peyzaj sayfaları, serbest biçimli nesne, yapı kütlesi, kütleleme, brüt kat alanı, imar, çekme mesafesi, zarf, gökyüzü düzlemi, emsal, yapılaşma oranı, güneşlenme saatleri, gölge, ifc, bimcraft'ta geliştir, spiral, klotoid, geçiş, kesit düzeni, bordür, yağmur oluğu, kaldırım, usd, asistanlar, birimler, portekizce
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Bu, CivilCraft 0.6 ile karşılaştırıldığında 0.7 sürümünde neyin değiştiğini gösterir. En büyük yeni bölümler Enerji hatları ve Peyzaj çalışma alanları ile yapı kütleleridir.

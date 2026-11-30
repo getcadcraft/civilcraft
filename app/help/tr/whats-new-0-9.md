@@ -1,11 +1,11 @@
 ---
 title: 0.9'da yenilikler (daha önce)
-summary: Koridor ve arazi şablonları, çizim sırasında yakalamalar ve seçme düğmeleri, GIS analizi ve öznitelik tablosu, bir site için gölge, güneş enerjisi verimi, konfor ve rüzgâr çalışmaları, 3B Render görünümü ve Nokta bulutları ile WaterCraft eklentileri.
-keywords: 0.9'da yenilikler, önceki sürüm, 0.9, sürüm notları, koridor şablonları, arazi şablonları, şablon düzenleyici, tipik kesit, birden çok koridor, yakalama, yakalamalar, seçme, taşı, kopyala, döndür, teğet, render, 3B render, gis analizi, tampon, bindirme, mekânsal birleştirme, öznitelik tablosu, niteliğe göre stil, gölge çalışması, güneş enerjisi verimi, utci, dış mekân konforu, rüzgâr çalışması, openfoam, nokta bulutları, las, laz, watercraft, yangın debisi, yangın musluğu, su yaşı, klor, talepler, ipuçları, yerleşim, yenilikler, değişiklik listesi, 0.8, 0.8.1, sürüm, yeni özellikler, yağmur, fırtına, su birikintisi, taşma, toprak işleri, denge, kazı ve dolgu, taşıma, en iyi güzergâh, en düşük maliyet, eksen, tutma havuzu, çıkış, boşalma, serbest yükseklik, ilerleme, ölçme, drone, stok sahası, adresten arsaya, parsel, toprak, sel, şev stabilitesi, bishop, oturma, birleşim, çizgilendirme, işaretler, görüş mesafesi, dengeleme, en küçük kareler, poligon, açık ocak, blok modeli, radyo linki, fresnel, makas, geçit, diller, sorunlar, canlı, dwg
-from: 4664522c
+summary: Koridor ve arazi şablonları, çizim sırasında yakalamalar ve seçme düğmeleri, GIS analizi ve öznitelik tablosu, bir site için gölge, güneş enerjisi verimi, konfor ve rüzgâr çalışmaları, 3B Render görünümü ve Nokta bulutları ile WaterWorks eklentileri.
+keywords: 0.9'da yenilikler, önceki sürüm, 0.9, sürüm notları, koridor şablonları, arazi şablonları, şablon düzenleyici, tipik kesit, birden çok koridor, yakalama, yakalamalar, seçme, taşı, kopyala, döndür, teğet, render, 3B render, gis analizi, tampon, bindirme, mekânsal birleştirme, öznitelik tablosu, niteliğe göre stil, gölge çalışması, güneş enerjisi verimi, utci, dış mekân konforu, rüzgâr çalışması, openfoam, nokta bulutları, las, laz, waterworks, yangın debisi, yangın musluğu, su yaşı, klor, talepler, ipuçları, yerleşim, yenilikler, değişiklik listesi, 0.8, 0.8.1, sürüm, yeni özellikler, yağmur, fırtına, su birikintisi, taşma, toprak işleri, denge, kazı ve dolgu, taşıma, en iyi güzergâh, en düşük maliyet, eksen, tutma havuzu, çıkış, boşalma, serbest yükseklik, ilerleme, ölçme, drone, stok sahası, adresten arsaya, parsel, toprak, sel, şev stabilitesi, bishop, oturma, birleşim, çizgilendirme, işaretler, görüş mesafesi, dengeleme, en küçük kareler, poligon, açık ocak, blok modeli, radyo linki, fresnel, makas, geçit, diller, sorunlar, canlı, dwg
+from: 76946178
 ---
 
-Bu, CivilCraft 0.9'da, 0.8.1 ile karşılaştırıldığında neyin değiştiğidir. CivilCraft 0.9, CadCraft Studio 0.9'un ve sekiz uygulamasının bir parçasıdır. Büyük parçalar koridor ve arazi şablonları, çizerken yakalamalar, GIS analizi, bir sitenin güneşini, güneş enerjisi verimini, konforunu ve rüzgârını inceleyen çalışmalar ve iki eklentidir: Nokta bulutları ile WaterCraft.
+Bu, CivilCraft 0.9'da, 0.8.1 ile karşılaştırıldığında neyin değiştiğidir. CivilCraft 0.9, CadCraft Studio 0.9'un ve sekiz uygulamasının bir parçasıdır. Büyük parçalar koridor ve arazi şablonları, çizerken yakalamalar, GIS analizi, bir sitenin güneşini, güneş enerjisi verimini, konforunu ve rüzgârını inceleyen çalışmalar ve iki eklentidir: Nokta bulutları ile WaterWorks.
 
 ## Yeni
 
@@ -37,9 +37,9 @@ Bu, CivilCraft 0.9'da, 0.8.1 ile karşılaştırıldığında neyin değiştiği
 
 - {{ui:Ayarlar}} › {{ui:Eklentiler}} içinde {{ui:Nokta bulutları}}'nı açın; sağ panelde bir Nokta bulutları sekmesi belirir. Bir LAS ya da LAZ dosyası açın, temizleyin, zemine, bitkiye ve binalara ayırın, zemini, kot eğrilerini ve hacimleri oluşturun ve LAS ya da LAZ olarak dışa aktarın. Bkz. [Bir drone'dan ya da tarayıcıdan nokta bulutları](topic:point-clouds).
 
-### WaterCraft (eklenti)
+### WaterWorks (eklenti)
 
-- {{ui:Ayarlar}} › {{ui:Eklentiler}} içinde {{ui:WaterCraft (su dağıtımı)}}'nı açın; bir WaterCraft sekmesi belirir. Müşterilerden gelen talepler, her yangın musluğunda yangın debisi, hangi ana boru kesintisinin önemli olduğu ve su yaşı ile klor vardır; her biri CSV olarak kaydedilir. Bkz. [WaterCraft: talepler, yangın debisi, kesintiler ve su yaşı](topic:watercraft).
+- {{ui:Ayarlar}} › {{ui:Eklentiler}} içinde {{ui:WaterWorks}}'nı açın; bir WaterWorks sekmesi belirir. Müşterilerden gelen talepler, her yangın musluğunda yangın debisi, hangi ana boru kesintisinin önemli olduğu ve su yaşı ile klor vardır; her biri CSV olarak kaydedilir. Bkz. [WaterWorks: talepler, yangın debisi, kesintiler ve su yaşı](topic:waterworks).
 
 ### Birlikte çalışma
 
@@ -66,7 +66,7 @@ Bu, CivilCraft 0.9'da, 0.8.1 ile karşılaştırıldığında neyin değiştiği
 - Nokta bulutları uydurma dosyalarda, gerçek bir drone ölçümünde değil, test edildi. Yalnızca LAS ve LAZ okunur.
 - GIS analizi uydurma katmanlarda test edildi.
 - Gölge, güneş enerjisi ve konfor planlama tahminleridir; rüzgâr doğrulanmamış bir taramadır. Hiçbiri bir tasarım değeri değildir.
-- WaterCraft, uydurma ağlarda denetlenmiş bir hesaplama yardımcısıdır. Sayıların neye değer olduğuna bir su mühendisi karar verir.
+- WaterWorks, uydurma ağlarda denetlenmiş bir hesaplama yardımcısıdır. Sayıların neye değer olduğuna bir su mühendisi karar verir.
 - İngilizce dışındaki diller makine taslaklarıdır.
 - Windows kurucuları kod imzalı değildir ve macOS disk görüntüsü noter onaylı değildir.
 

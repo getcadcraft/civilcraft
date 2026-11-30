@@ -30,6 +30,7 @@ import * as B from './solid.js';
 import * as RV from './reverse.js';
 import * as BL from './blend.js';
 import * as CG from './cage.js';
+import * as TW from './tween.js';   // DC.131
 
 const { fail } = C;
 
@@ -43,6 +44,7 @@ export const COMMANDS = Object.freeze({
   'curve.rebuild': { label: 'nurbs.cmd.rebuild', needs: [{ kind: 'curve', n: 1 }], options: { count: 8, degree: 3 } },
   'curve.match': { label: 'nurbs.cmd.match_curve', needs: [{ kind: 'end', n: 2 }], options: { continuity: 'G2' } },
   'curve.blend': { label: 'nurbs.cmd.blend_curve', needs: [{ kind: 'end', n: 2 }], options: { continuity: 'G2', bulge: [1, 1] } },
+  'curve.tween': { label: 'nurbs.cmd.curve_tween', needs: [{ kind: 'curve', n: 2 }], options: { copies: 3, match: 'param', refit: false, tol: 0.01 } },   // DC.131
   'curve.join': { label: 'nurbs.cmd.join', needs: [{ kind: 'curve', n: 2 }], options: { tol: 0.01 } },
   'curve.split': { label: 'nurbs.cmd.split', needs: [{ kind: 'curve', n: 1 }], options: { at: 0.5 } },
   'surface.loft': { label: 'nurbs.cmd.loft', needs: [{ kind: 'curve', n: 2 }], options: { degree: 3 } },
@@ -125,6 +127,12 @@ export function run(doc, id, args = {}, env = {}) {
     case 'curve.rebuild': { const [c] = curves(1); const r = F.rebuild(c, o.count, o.degree); out = replaced(doc, o.curves[0], r.curve); report = { deviation: r.deviation.max }; break; }
     case 'curve.match': { const r = M.matchCurve(geo(doc, o.curve, 'curve'), o.end, geo(doc, o.target, 'curve'), o.targetEnd, { continuity: o.continuity }); out = replaced(doc, o.curve, r.curve); report = r.report; break; }
     case 'curve.blend': { const r = M.blendCurve(geo(doc, o.a, 'curve'), o.endA, geo(doc, o.b, 'curve'), o.endB, { continuity: o.continuity, bulge: o.bulge }); [out, ids[0]] = addNew(doc, 'curve', r.curve, o.name); report = r.report; break; }
+    case 'curve.tween': {   // DC.131: count new curves between the two picked ones (both stay)
+      const [a, b] = curves(2); const r = TW.tween(a, b, o.copies, { match: o.match, refit: !!o.refit, tol: o.tol });
+      out = doc; ids = [];
+      r.curves.forEach((c, i) => { const x = D.add(out, 'curve', c, { name: (o.name || 'Tween') + ' ' + (i + 1) }); out = x.doc; ids.push(x.id); });
+      report = { tween: { count: r.curves.length, match: r.match, reversed: r.reversed, deviation: r.deviation } }; break;
+    }
     case 'curve.join': { const c = C.join(curves(2), o.tol); [out, ids[0]] = addNew(doc, 'curve', c, o.name); break; }
     case 'curve.split': { const [c] = curves(1); const [a, b] = C.split(c, at(c, o.at)); out = replaced(doc, o.curves[0], a); [out, ids[0]] = addNew(out, 'curve', b, o.name); break; }
     case 'surface.loft': { const r = K.loft(curves(2), { degree: o.degree }); [out, ids[0]] = addNew(doc, 'surface', r.surface, o.name); report = r.report; break; }

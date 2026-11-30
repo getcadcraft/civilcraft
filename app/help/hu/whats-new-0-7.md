@@ -2,7 +2,7 @@
 title: Újdonságok a 0.7 verzióban (korábbi)
 summary: A CivilCraft 0.7 Távvezetéki munkaterületet (légvezetékek és földkábelek saját könyvtárakkal, lehajlás és feszítés, szabad távolság- és szilárdsági ellenőrzések, kifeszítési táblázatok, mennyiségek, lapok és GIS), Tájépítészeti munkaterületet (növénylista, ültetési tervek és kimutatások, tájépítészeti szintezés, burkolat, falak és lépcsők, öntözési számítási segédeszköz, tájépítészeti lapok és szabad formájú objektumok), épülettömegeket megadott övezeti korlátokkal és napsütéses órákkal, klotoid átmeneti íveket, mindkét oldalon alkatrészekből épített sávokat, USD exportot és további eszközöket az AI-asszisztensekhez ad hozzá.
 keywords: újdonságok 0.7, korábbi kiadás, kiadási megjegyzések, változásnapló, változások, 0.7, verzió, új funkciók, tájépítészet, tájépítészeti munkaterület, növénylista, növények, ültetés, növénykimutatás, ágy, sövény, szintezés, platform, töltés, árok, pontmagasság, lejtőelemzés, pangó víz, burkolat, járda, fal, szegély, rámpa, lépcsők, öntözés, szóró, csepegtető, tájépítészeti lapok, szabad formájú objektum, épülettömeg, tömegmodellezés, bruttó alapterület, övezet, építési távolság, burkolat, égboltkitekintési sík, szintterületi mutató, beépítettség, napsütés, árnyék, ifc, fejlesztés a bimcraftban, spirál, klotoid, átmenet, alkatrész, szegély, vízelvezető, járda, usd, asszisztensek, mértékegységek, portugál
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Ez az, ami változott a CivilCraft 0.7 verziójában a 0.6-hoz képest. A legnagyobb új részek a Távvezetéki és a Tájépítészeti munkaterület, valamint az épülettömegek.

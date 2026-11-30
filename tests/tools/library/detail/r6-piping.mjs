@@ -109,9 +109,10 @@ function elbowDims(n, ang, flg) {
 /** an elbow standing in the X-Z plane: run in from the left, turning up by ang degrees; flanged or butt-weld */
 function elbow(a, v) {
   const { X0, Z0, cy } = a, n = v.n, R = 1.5 * n * IN, th = v.ang * m.PI / 180, r = od(n) / 2, flg = v.fl, tg = flg ? FLG[n][1] * IN * 2.7 : 0, r0 = flg ? fo(n) : r, zc = Z0 + r0 + 5;
-  const pts = [[X0 + 2, cy, zc], [X0 + tg, cy, zc]], cxc = X0 + tg, czc = zc + R;
+  // PS.11 (0.12): with no flange tg is 0, so the path ran from X0 + 2 back to X0 and then forward: the pipe folded over itself (zero-thickness sheets); a plain weld end starts at X0
+  const pts = flg ? [[X0 + 2, cy, zc], [X0 + tg, cy, zc]] : [[X0, cy, zc]], cxc = X0 + tg, czc = zc + R;
   for (let k = 1; k <= 14; k++) { const f = (k / 14) * th; pts.push([cxc + R * m.sin(f), cy, czc - R * m.cos(f)]); }
-  const last = pts[pts.length - 1]; pts.push([last[0] + tg * m.cos(th), cy, last[2] + tg * m.sin(th)]);
+  const last = pts[pts.length - 1]; if (tg > 0) pts.push([last[0] + tg * m.cos(th), cy, last[2] + tg * m.sin(th)]);   // PS.11 (0.12): not when tg is 0: a repeated point made a zero-length segment of zero-area faces
   sweep(a, pts, r, 22);
   const e = pts[pts.length - 1];
   if (flg) {

@@ -137,7 +137,7 @@ a:hover { text-decoration-thickness: 2px; }
 .nav-ver:hover .nav-ver-v, .nav-ver:focus-visible .nav-ver-v { color: inherit; }
 /* ™ from tm(): half size, top level with the capitals whatever the line height; never pushes the line box. */
 sup.tm { font-size: .5em; font-weight: 500; font-stretch: 100%; letter-spacing: 0; vertical-align: baseline; position: relative; top: -.72em; margin-left: .08em; line-height: 0; }
-.nav-links { display: none; align-items: center; gap: .25rem; margin: 0 0 0 1rem; padding: 0; list-style: none; }
+.nav-links { display: none; align-items: center; gap: clamp(.25rem, 1.6vw - .9rem, 1.5rem); margin: 0 0 0 clamp(1rem, 2vw - .4rem, 2rem); padding: 0; list-style: none; }
 .nav-links > li > a, .nav-dd > summary {
   display: inline-flex; align-items: center; gap: .3rem; padding: .5rem .7rem; min-height: 2.75rem;
   color: var(--ink); text-decoration: none; font-weight: 600; font-size: .9375rem; border-radius: var(--radius); cursor: pointer;
@@ -168,6 +168,8 @@ sup.tm { font-size: .5em; font-weight: 500; font-stretch: 100%; letter-spacing: 
   padding: .3rem .45rem; min-height: 0; min-width: 0; cursor: pointer;
 }
 .space-toggle button + button { border-left: var(--pen-1) solid var(--ink); }
+.space-toggle button:has(> .bi) { display: inline-flex; align-items: center; gap: .3em; }   /* Paper = lightbulb (light), Model = moon (dark) */
+.space-toggle button > .bi { font-size: 1.1em; line-height: 1; }
 .space-toggle button:hover { text-decoration: underline; }
 .space-toggle button:focus-visible { outline-offset: -4px; }
 :root[data-space="paper"] .space-toggle button[value="paper"],
@@ -203,6 +205,23 @@ sup.tm { font-size: .5em; font-weight: 500; font-stretch: 100%; letter-spacing: 
 .nav-acct .acct-name { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-acct .nav-dd-menu { left: auto; right: 0; min-width: 15rem; }
 .nav-dd-menu .menu-note { padding: .35rem 1rem .6rem; color: var(--ink-2); font-size: var(--fs-sm); overflow-wrap: anywhere; line-height: 1.35; }
+/* Products menu: each product is its own block, told apart by colour. CadCraft Studio = the site's action blue; SuperCad Studio = its eight-colour strip. */
+.nav-products .nav-dd-menu { min-width: 17rem; padding: 0 0 .4rem; overflow: hidden; }
+.nav-dd-menu .menu-head { position: relative; margin-bottom: .25rem; padding: .95rem 1rem .6rem; font-weight: 700; font-stretch: 112%; color: var(--ink); white-space: nowrap; background: color-mix(in srgb, var(--action) 9%, transparent); }
+.nav-dd-menu .menu-head:not(:first-child) { margin-top: .4rem; }
+.nav-dd-menu .menu-head::before { content: ''; position: absolute; inset: 0 0 auto 0; height: .35rem; background: var(--action); }
+.nav-dd-menu .menu-head.is-supercad { background: color-mix(in srgb, var(--layer-violet) 10%, transparent); }
+.nav-dd-menu .menu-head.is-supercad::before { background: linear-gradient(to right, var(--layer-red) 0 12.5%, var(--layer-orange) 0 25%, var(--layer-ochre) 0 37.5%, var(--layer-green) 0 50%, var(--layer-cyan) 0 62.5%, var(--layer-blue) 0 75%, var(--layer-violet) 0 87.5%, var(--layer-magenta) 0); }
+.nav-products .nav-dd-menu a { padding-left: 1.5rem; }
+/* Product icons: the CadCraft mark in a ring. CadCraft Studio = a blue ring; SuperCad Studio = its eight-colour ring (as on /apps, .app-wide-mark). */
+.prod-mark { position: relative; flex: none; display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; color: var(--ink); background: var(--action); }
+.prod-mark::before { content: ''; position: absolute; inset: 2.5px; border-radius: 50%; background: var(--sheet-2); }
+.prod-mark > svg { position: relative; }
+.is-supercad > .prod-mark { background: conic-gradient(var(--layer-red) 0 12.5%, var(--layer-blue) 0 25%, var(--layer-orange) 0 37.5%, var(--layer-magenta) 0 50%, var(--layer-ochre) 0 62.5%, var(--layer-green) 0 75%, var(--layer-violet) 0 87.5%, var(--layer-cyan) 0 100%); }
+.nav-dd-menu .menu-head { display: flex; align-items: center; gap: .6rem; }
+.nav-mobile-panel .sub-label.is-product { display: flex; align-items: center; gap: .6rem; color: var(--ink); font-weight: 700; font-size: 1rem; }
+.nav-mobile-panel .sub-label:first-child { margin-top: 0; }
+.nav-mobile-panel .nav-mobile-main { margin-top: 1rem; border-top: var(--pen-1) solid var(--ink); }
 .nav-dd-menu .menu-sep { border-top: var(--pen-1) solid var(--grid); margin: .3rem 0; }
 .nav-dd-menu form, .nav-mobile-panel form { margin: 0; }
 .menu-btn {
@@ -216,6 +235,10 @@ sup.tm { font-size: .5em; font-weight: 500; font-stretch: 100%; letter-spacing: 
 
 @media (min-width: 992px) {
   .nav-links { display: flex; }
+  /* The brand is clearly bigger than the menu items beside it (owner 2026-11-30). */
+  .site-nav .brand { gap: clamp(.55rem, 1vw - .1rem, .65rem); }
+  .site-nav .brand svg { width: clamp(1.75rem, 3.1vw - .25rem, 2.25rem); height: clamp(1.75rem, 3.1vw - .25rem, 2.25rem); }
+  .site-nav .brand-word { font-size: clamp(1.3rem, 2.5vw - .3rem, 1.7rem); }
   .nav-cta { display: inline-flex; }
   .nav-acct { display: block; }
   .nav-signin { display: inline-flex; }
@@ -782,3 +805,28 @@ body:not(.app-shell) > main { flex: 1 0 auto; }
 .drop-files-shot { display: block; margin-top: .4rem; }
 .drop-files-shot img { max-width: 100%; max-height: 22rem; height: auto; border: 1px solid var(--line, #ccc); background: #fff; }
 .subm-card:has(> .drop-files-staff:only-child) .drop-files-staff { margin: 0; }
+
+/* scan-badge.inc: the virus-scan record of a stored file, staff pages only (FileScans::badge levels). */
+.scan-badge { display: inline-flex; align-items: center; gap: .3rem; vertical-align: middle; font-size: .75rem; font-weight: 600; line-height: 1.2; padding: .12rem .4rem; border-radius: var(--radius, 2px);
+  border: 1px solid var(--line, #ccc); color: var(--ink-2); background: var(--sheet-2, transparent); white-space: nowrap; cursor: help; }
+.scan-badge.is-twice, .scan-badge.is-once { border-color: var(--layer-green); color: var(--layer-green); }
+.scan-badge.is-twice { background: color-mix(in srgb, var(--layer-green) 12%, var(--sheet-2, transparent)); }
+.scan-badge.is-off { border-color: var(--layer-ochre); color: var(--layer-ochre); }
+.scan-badge.is-bad { border-color: var(--layer-red); color: var(--layer-red); background: color-mix(in srgb, var(--layer-red) 10%, var(--sheet-2, transparent)); }
+.scan-badge.is-none { border-style: dashed; }
+.scan-badge-detail { margin-left: .35rem; }
+.dv-scan { margin: .5rem 0 0; }
+
+/* Bookmark this page (FX.650; core/components/bookmark-button.inc): in the navbar beside the account menu, and in the admin bar */
+.bm-form { display: inline-flex; align-self: center; margin: 0; }
+.bm-btn { appearance: none; display: inline-grid; place-items: center; width: 2rem; height: 2rem; margin: 0; padding: 0; color: var(--ink); background: transparent;
+  border: var(--pen-1) solid var(--ink); border-radius: var(--radius); cursor: pointer; font-size: 1rem; line-height: 1; }
+.bm-btn:hover, .bm-btn:focus-visible { color: var(--action); border-color: var(--action); }
+.bm-btn[aria-pressed="true"] { color: var(--action); }
+.admin-bm .bm-btn { width: 1.75rem; height: 1.75rem; font-size: .9rem; }
+/* below 992px the account links live in the Menu panel: so does Bookmark this page (the icon button would push Menu off a phone) */
+.nav-bm { display: none; }
+@media (min-width: 992px) { .nav-bm { display: inline-flex; } }
+.bm-in-menu { display: block; }
+.bm-text { display: inline-flex; align-items: center; gap: .45em; }
+.bm-text[aria-pressed="true"] .bi { color: var(--action); }

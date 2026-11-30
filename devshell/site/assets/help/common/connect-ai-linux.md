@@ -12,7 +12,7 @@ How to let the AI app you already use (Claude, Cursor, Visual Studio Code, Winds
 
 ## The easy way
 
-Open **CadCraft Studio › Connect your AI**. Studio looks for the AI apps on this computer, shows you in plain words what it would add to each one's settings, and writes it only after you press **Yes**. **Disconnect** takes it out again. Nothing secret is written into the AI app's settings.
+Open **CadCraft Studio › Settings › Studio › AI in Studio › Connect your AI**. Studio looks for the AI apps on this computer, shows you in plain words what it would add to each one's settings, and writes it only after you press **Yes**. **Disconnect** takes it out again. Nothing secret is written into the AI app's settings.
 
 ## Prove it works
 

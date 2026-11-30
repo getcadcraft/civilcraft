@@ -9,7 +9,7 @@
  *   Cable damage        t = (k S / I)²      IEC 60364-4-43 k: Cu PVC 115, Cu XLPE 143, Al PVC 76, Al XLPE 94 (S in mm²)
  * A relay = { pickup (A, primary), curve, tms|td, divisor?, inst?: { pickup (A), time (s) }, definite?: { pickup, time }, minTime? }.
  */
-import { problem } from './numeric.js';
+import { problem, msg } from './numeric.js';
 
 export const IEC_CURVES = { NI: { k: 0.14, a: 0.02, name: 'Normal inverse' }, VI: { k: 13.5, a: 1, name: 'Very inverse' }, EI: { k: 80, a: 2, name: 'Extremely inverse' }, LTI: { k: 120, a: 1, name: 'Long-time inverse' } };
 export const IEEE_CURVES = { MI: { A: 0.0515, B: 0.114, p: 0.02, name: 'Moderately inverse' }, VI: { A: 19.61, B: 0.491, p: 2, name: 'Very inverse' }, EI: { A: 28.2, B: 0.1217, p: 2, name: 'Extremely inverse' } };
@@ -21,8 +21,8 @@ export function relayTime(r, I) {
   if (!(I > r.pickup)) return Infinity;
   let t;
   if (r.definite) t = r.definite.time;
-  else if (r.standard === 'ieee') { const c = IEEE_CURVES[r.curve]; if (!c) throw new Error('unknown IEEE curve ' + r.curve); const M = I / r.pickup; t = (r.td ?? 1) / (r.divisor || 1) * (c.A / (Math.pow(M, c.p) - 1) + c.B); }
-  else { const c = IEC_CURVES[r.curve || 'NI']; if (!c) throw new Error('unknown IEC curve ' + r.curve); t = (r.tms ?? 1) * c.k / (Math.pow(I / r.pickup, c.a) - 1); }
+  else if (r.standard === 'ieee') { const c = IEEE_CURVES[r.curve]; if (!c) throw new Error('unknown IEEE curve ' + r.curve); /* i18n-ignore: developer assertion on a malformed relay object */ const M = I / r.pickup; t = (r.td ?? 1) / (r.divisor || 1) * (c.A / (Math.pow(M, c.p) - 1) + c.B); }
+  else { const c = IEC_CURVES[r.curve || 'NI']; if (!c) throw new Error('unknown IEC curve ' + r.curve); /* i18n-ignore: developer assertion on a malformed relay object */ t = (r.tms ?? 1) * c.k / (Math.pow(I / r.pickup, c.a) - 1); }
   return Math.max(t, r.minTime || 0);
 }
 /** Log–log interpolated curve from [[I, t], …] (a fuse or breaker as the maker published it). Outside the points: Infinity below, the last time above. */
@@ -51,16 +51,16 @@ export function coordinate(up, down, currents, { cti = 0.3, upId = 'upstream', d
   for (const I of currents) {
     const td = timeOf(down, I), tu = timeOf(up, I), margin = tu - td, ok = !Number.isFinite(tu) ? true : margin >= cti;
     rows.push({ I, down: td, up: tu, margin, ok });
-    if (!Number.isFinite(td)) problems.push(problem('coord.nopickup', 'warning', `At ${I.toFixed(0)} A the ${downId} device does not operate.`, [{ kind: 'device', id: downId }]));
-    else if (Number.isFinite(tu) && margin < cti) problems.push(problem('coord.margin', margin < 0 ? 'error' : 'warning', `At ${I.toFixed(0)} A ${upId} operates ${margin < 0 ? 'before' : 'only ' + margin.toFixed(2) + ' s after'} ${downId} (${tu.toFixed(2)} s vs ${td.toFixed(2)} s); the grading margin is ${cti} s.`, [{ kind: 'device', id: upId }, { kind: 'device', id: downId }], { req: { op: '>=', value: cti, unit: 's' }, found: { value: margin, unit: 's' } }));
+    if (!Number.isFinite(td)) problems.push(problem('coord.nopickup', 'warning', msg('ccnet.prot.nopickup', { i: I.toFixed(0), down: downId }), [{ kind: 'device', id: downId }]));
+    else if (Number.isFinite(tu) && margin < cti) problems.push(problem('coord.margin', margin < 0 ? 'error' : 'warning', msg(margin < 0 ? 'ccnet.prot.margin.before' : 'ccnet.prot.margin.after', { i: I.toFixed(0), up: upId, down: downId, margin: margin.toFixed(2), tu: tu.toFixed(2), td: td.toFixed(2), cti }), [{ kind: 'device', id: upId }, { kind: 'device', id: downId }], { req: { op: '>=', value: cti, unit: 's' }, found: { value: margin, unit: 's' } }));
   }
   return { rows, problems };
 }
 /** Pickup against load and the smallest fault it must see; and the device against the cable's damage curve at the listed fault currents. */
 export function relayChecks(r, { Iload, IfaultMin, IfaultMax, cable, id = 'relay' }) {
   const out = [];
-  if (Iload && r.pickup < 1.05 * Iload) out.push(problem('pickup.load', 'warning', `${id}: pickup ${r.pickup} A is under 1.05 times the load current ${Iload} A and may trip on load.`, [{ kind: 'device', id }], { req: { op: '>=', value: 1.05 * Iload, unit: 'A' }, found: { value: r.pickup, unit: 'A' } }));
-  if (IfaultMin && r.pickup > IfaultMin / 1.5) out.push(problem('pickup.sensitivity', 'warning', `${id}: pickup ${r.pickup} A is too close to the smallest fault ${IfaultMin} A (want at most ${(IfaultMin / 1.5).toFixed(0)} A for a 1.5 margin).`, [{ kind: 'device', id }], { req: { op: '<=', value: IfaultMin / 1.5, unit: 'A' }, found: { value: r.pickup, unit: 'A' } }));
-  if (cable) for (const I of [IfaultMin, IfaultMax].filter(Boolean)) { const t = relayTime(r, I), tc = cableDamageTime(cable.k * cable.S, I); if (t > tc) out.push(problem('cable.damage', 'error', `${id}: at ${I} A it clears in ${t.toFixed(2)} s, longer than the cable can stand (${tc.toFixed(2)} s).`, [{ kind: 'device', id }], { req: { op: '<=', value: tc, unit: 's' }, found: { value: t, unit: 's' } })); }
+  if (Iload && r.pickup < 1.05 * Iload) out.push(problem('pickup.load', 'warning', msg('ccnet.prot.pickupload', { id, pickup: r.pickup, load: Iload }), [{ kind: 'device', id }], { req: { op: '>=', value: 1.05 * Iload, unit: 'A' }, found: { value: r.pickup, unit: 'A' } }));
+  if (IfaultMin && r.pickup > IfaultMin / 1.5) out.push(problem('pickup.sensitivity', 'warning', msg('ccnet.prot.pickupsens', { id, pickup: r.pickup, fault: IfaultMin, max: (IfaultMin / 1.5).toFixed(0) }), [{ kind: 'device', id }], { req: { op: '<=', value: IfaultMin / 1.5, unit: 'A' }, found: { value: r.pickup, unit: 'A' } }));
+  if (cable) for (const I of [IfaultMin, IfaultMax].filter(Boolean)) { const t = relayTime(r, I), tc = cableDamageTime(cable.k * cable.S, I); if (t > tc) out.push(problem('cable.damage', 'error', msg('ccnet.prot.cabledamage', { id, i: I, t: t.toFixed(2), tc: tc.toFixed(2) }), [{ kind: 'device', id }], { req: { op: '<=', value: tc, unit: 's' }, found: { value: t, unit: 's' } })); }
   return out;
 }

@@ -34,6 +34,7 @@ import { stageInputs, hashFiles, recordRun } from './project.js';
 import { makePackage } from './runner.js';
 import { parseVersion } from './tools.js';
 import { row } from './rows.js';
+import { msg } from '../messages.js';
 
 const dec = new TextDecoder();
 const text = (v) => (v === undefined || v === null ? '' : typeof v === 'string' ? v : dec.decode(v));
@@ -75,18 +76,18 @@ export function planStage(project, stage, files) {
       break;
     }
     case 'pnr': {
-      if (!o.script) { need('lefs', 'LEF files'); if (!o.def) need('netlist', 'netlist'); for (const [a, b] of lefStemClash(list(o.lefs))) problems.push(`LEF files: ${a} and ${b} have the same name before the dot; OpenROAD names a library after it and would drop the second file's cells. Rename one`); }
+      if (!o.script) { need('lefs', 'LEF files'); if (!o.def) need('netlist', 'netlist'); for (const [a, b] of lefStemClash(list(o.lefs))) problems.push(msg('chip.say.run.flow.lef_files_same_name', { a, b })); }
       if (!problems.length) plan = pnrSteps({ ...o, lefs: list(o.lefs), libs: list(o.libs), top: project.top, script: has(o.script) ? o.script : '' });
       break;
     }
     case 'drc':
-      if (o.def) { need('def', 'DEF'); need('lefs', 'LEF files'); } else need('gds', 'layout');
+      if (o.def) { need('def', 'DEF'); need('lefs', msg('chip.say.run.flow.lef_files')); } else need('gds', 'layout');
       need('deck', 'DRC deck');
       if (!problems.length) plan = drcSteps({ gds: o.def ? '' : o.gds, deck: o.deck, top: o.top || project.top, vars: o.vars || {}, extra: o.flags || {}, def: o.def || '', lefs: list(o.lefs), cellGds: list(o.cellGds), map: o.map || '' });
       break;
     case 'lvs':
-      if (o.def) { need('def', 'DEF'); need('lefs', 'LEF files'); need('tech', 'Magic tech file'); }
-      else if (o.gds) { need('gds', 'layout'); need('tech', 'Magic tech file'); }
+      if (o.def) { need('def', 'DEF'); need('lefs', msg('chip.say.run.flow.lef_files')); need('tech', msg('chip.say.run.flow.magic_tech_file')); }
+      else if (o.gds) { need('gds', 'layout'); need('tech', msg('chip.say.run.flow.magic_tech_file')); }
       else need('layout', 'layout netlist');
       need('schematic', 'schematic netlist'); need('setup', 'setup file');
       if (!problems.length) {
@@ -105,7 +106,7 @@ export function planStage(project, stage, files) {
       more.push(tb.file);
       if (stage.kind === 'gls' || o.netlist) {
         need('netlist', 'netlist');
-        if (o.sdf && !has(o.sdf)) problems.push('SDF: ' + o.sdf + ' is not a project file');
+        if (o.sdf && !has(o.sdf)) problems.push(msg('chip.say.run.flow.sdf_is_not_a_project_file', { sdf: o.sdf }));
         if (!problems.length) plan = glsSteps({ netlist: o.netlist, cells: list(o.cells), testbench: tb.file, top, dut: o.dut || '', sdf: o.sdf || '', timescale: tb.timescale, corner: o.corner || 'max', interconnect: !!o.interconnect });
       } else plan = simSteps({ tool: 'icarus', files: stageInputs(project, { ...stage, kind: 'sim' }, names), top, dumps: tb.dumps, timescale: tb.timescale });
       break;
@@ -144,7 +145,7 @@ export function readStage(stage, out, record, { fmt = {} } = {}) {
         const sl = parseSlack(sta);
         res.summary.sta = sl;
         const slack = sl.wns !== null ? sl.wns : sl.worst;
-        if (slack !== null && slack < 0) res.rows.push(row({ source: 'synth', code: 'timing.slack', severity: 'error', vars: { slack }, text: `Timing is not met after synthesis: worst negative slack ${slack} ns (before placement and wires)`, key: 'sta.slack', req: { op: '>=', value: 0, unit: 'ns' }, found: { value: slack, unit: 'ns' } }));
+        if (slack !== null && slack < 0) res.rows.push(row({ source: 'synth', code: 'timing.slack', severity: 'error', vars: { slack }, text: msg('chip.say.run.flow.timing_is_not_met_after_synthesis', { slack }), key: 'sta.slack', req: { op: '>=', value: 0, unit: 'ns' }, found: { value: slack, unit: 'ns' } }));
         for (const l of sta.split(/\r?\n/)) { const m = /^(Error|Warning):\s*(.*)$/.exec(l.trim()); if (m) res.rows.push(row({ source: 'synth', code: m[1] === 'Error' ? 'sta.error' : 'sta.warning', severity: m[1] === 'Error' ? 'error' : 'warning', vars: { what: m[2] }, text: 'OpenSTA: ' + m[2], key: 'sta:' + m[2].replace(/\d+/g, '#').slice(0, 80) })); }
       }
       break;

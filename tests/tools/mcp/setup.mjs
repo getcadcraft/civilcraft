@@ -29,7 +29,7 @@ export function nodeIo(env = process.env) {
     rename: async (p, q) => fs.renameSync(p, q),
     mkdirp: async (d) => fs.mkdirSync(d, { recursive: true }),
     which: async (cmd) => { for (const dir of String(env.PATH || '').split(path.delimiter)) for (const x of exts) { const f = path.join(dir, cmd + x.toLowerCase()), g = path.join(dir, cmd + x); for (const q of [f, g]) { try { if (fs.statSync(q).isFile()) return q; } catch { /* next */ } } } return null; },
-    run: async (cmd, args) => { const r = spawnSync(cmd, args, { encoding: 'utf8', shell: process.platform === 'win32' }); return { code: r.status === null ? 1 : r.status, out: (r.stdout || '') + (r.stderr || '') }; },
+    run: async (cmd, args) => { const r = spawnSync(cmd, args, { encoding: 'utf8', shell: process.platform === 'win32', windowsHide: true }); return { code: r.status === null ? 1 : r.status, out: (r.stdout || '') + (r.stderr || '') }; },
   };
 }
 
@@ -64,6 +64,7 @@ export async function main(argv, { env = nodeEnv(), io = nodeIo(), out = (s) => 
     let p;
     try { p = await plan(c, env, io); } catch (e) { out(c.name + ': left alone — ' + e.message); code = 1; continue; }
     out('\n' + c.name + (d.configured ? ' (CadCraft is already there; it will be replaced with this)' : ''));
+    if (d.otherEntry) out('  note: there is already an entry named "cadcraft" that is not CadCraft\'s (another product). ' + (c.format === 'cli' && !c.dirs ? 'Claude Code will not add a second one with that name: rename or remove that entry first.' : 'Saying yes replaces it; a backup of the file is kept.'));
     if (p.cli) out('  will run: ' + p.command); else { out('  file: ' + p.path); out('  adds: ' + (c.format === 'toml' ? p.after.slice(p.before.length).trim() : '"cadcraft": ' + JSON.stringify(JSON.parse(p.after)[c.key].cadcraft))); if (p.backup) out('  backup: ' + p.backup); }
     if (o.dry) continue;
     if (!o.yes && !(await confirm('Connect CadCraft to ' + c.name + '? [y/N] '))) { out('  skipped.'); continue; }

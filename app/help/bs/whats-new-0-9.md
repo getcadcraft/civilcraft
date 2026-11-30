@@ -1,11 +1,11 @@
 ---
 title: Novosti u 0.9 (ranije)
-summary: Šabloni koridora i terena, hvatanja i dugmad za izbor pri crtanju, GIS analiza s tabelom atributa, sjena, solarni prinos, udobnost i studije vjetra za lokaciju, 3D prikaz za renderovanje, te dodaci Oblaci tačaka i WaterCraft.
-keywords: novosti 0.9, raniji izdanje, novosti, 0.9, bilješke o izdanju, šabloni koridora, šabloni terena, uređivač šablona, tipičan presjek, više koridora, hvatanje, hvatanja, izbor, pomjeri, kopiraj, rotiraj, tangenta, renderovanje, 3d renderovanje, gis analiza, bafer, preklapanje, prostorno spajanje, tabela atributa, oblikuj po atributu, studija sjene, solarni prinos, utci, udobnost na otvorenom, studija vjetra, openfoam, oblaci tačaka, las, laz, watercraft, protok za gašenje požara, hidrant, starost vode, hlor, potrošnja, savjeti, raspored, novosti, promjene, dodatak, 0.8, 0.8.1, verzija, nove funkcije, kiša, oborinska, plavljenje, prelijevanje, zemljani radovi, ravnoteža, iskop i nasip, transport, najbolja trasa, najjeftinija trasa, osa trase, retencioni bazen, ispust, pražnjenje, slobodna visina, napredak, snimanje, dron, deponija, adresa do lokacije, parcela, tlo, poplava, stabilnost nagiba, bishop, slijeganje, raskrsnica, oznake na kolovozu, znakovi, preglednost, izravnanje mreže, najmanji kvadrati, poligonski vlak, otvoreni kop, blok model, radio veza, fresnel, skretnica, prelazni kolosijek, jezici, problemi, uživo, dwg
-from: 4664522c
+summary: Šabloni koridora i terena, hvatanja i dugmad za izbor pri crtanju, GIS analiza s tabelom atributa, sjena, solarni prinos, udobnost i studije vjetra za lokaciju, 3D prikaz za renderovanje, te dodaci Oblaci tačaka i WaterWorks.
+keywords: novosti 0.9, raniji izdanje, novosti, 0.9, bilješke o izdanju, šabloni koridora, šabloni terena, uređivač šablona, tipičan presjek, više koridora, hvatanje, hvatanja, izbor, pomjeri, kopiraj, rotiraj, tangenta, renderovanje, 3d renderovanje, gis analiza, bafer, preklapanje, prostorno spajanje, tabela atributa, oblikuj po atributu, studija sjene, solarni prinos, utci, udobnost na otvorenom, studija vjetra, openfoam, oblaci tačaka, las, laz, waterworks, protok za gašenje požara, hidrant, starost vode, hlor, potrošnja, savjeti, raspored, novosti, promjene, dodatak, 0.8, 0.8.1, verzija, nove funkcije, kiša, oborinska, plavljenje, prelijevanje, zemljani radovi, ravnoteža, iskop i nasip, transport, najbolja trasa, najjeftinija trasa, osa trase, retencioni bazen, ispust, pražnjenje, slobodna visina, napredak, snimanje, dron, deponija, adresa do lokacije, parcela, tlo, poplava, stabilnost nagiba, bishop, slijeganje, raskrsnica, oznake na kolovozu, znakovi, preglednost, izravnanje mreže, najmanji kvadrati, poligonski vlak, otvoreni kop, blok model, radio veza, fresnel, skretnica, prelazni kolosijek, jezici, problemi, uživo, dwg
+from: 76946178
 ---
 
-Ovo je šta se promijenilo u CivilCraft 0.9, u odnosu na 0.8.1. CivilCraft 0.9 je dio CadCraft Studio 0.9 i njegovih osam aplikacija. Glavni dijelovi su šabloni koridora i terena, hvatanja pri crtanju, GIS analiza, studije sunca na lokaciji, solarni prinos, udobnost i vjetar, te dva dodatka: Oblaci tačaka i WaterCraft.
+Ovo je šta se promijenilo u CivilCraft 0.9, u odnosu na 0.8.1. CivilCraft 0.9 je dio CadCraft Studio 0.9 i njegovih osam aplikacija. Glavni dijelovi su šabloni koridora i terena, hvatanja pri crtanju, GIS analiza, studije sunca na lokaciji, solarni prinos, udobnost i vjetar, te dva dodatka: Oblaci tačaka i WaterWorks.
 
 ## Novo
 
@@ -37,9 +37,9 @@ Ovo je šta se promijenilo u CivilCraft 0.9, u odnosu na 0.8.1. CivilCraft 0.9 j
 
 - Uključi {{ui:Oblaci tačaka}} u {{ui:Postavke}} › {{ui:Dodaci}}; kartica Oblaci tačaka se pojavljuje u desnom panelu. Otvori LAS ili LAZ datoteku, očisti je, razvrstaj na teren, vegetaciju i zgrade, izradi teren, izohipse i zapremine, i izvezi LAS ili LAZ. Pogledaj [Oblaci tačaka iz drona ili skenera](topic:point-clouds).
 
-### WaterCraft (dodatak)
+### WaterWorks (dodatak)
 
-- Uključi {{ui:WaterCraft (distribucija vode)}} u {{ui:Postavke}} › {{ui:Dodaci}}; pojavljuje se kartica WaterCraft. Ima potrošnju kupaca, protok za gašenje požara na svakom hidrantu, koji prekid magistrale najviše znači, te starost vode i hlor, svako sačuvano kao CSV. Pogledaj [WaterCraft: potrošnja, protok za gašenje požara, prekidi i starost vode](topic:watercraft).
+- Uključi {{ui:WaterWorks}} u {{ui:Postavke}} › {{ui:Dodaci}}; pojavljuje se kartica WaterWorks. Ima potrošnju kupaca, protok za gašenje požara na svakom hidrantu, koji prekid magistrale najviše znači, te starost vode i hlor, svako sačuvano kao CSV. Pogledaj [WaterWorks: potrošnja, protok za gašenje požara, prekidi i starost vode](topic:waterworks).
 
 ### Zajednički rad
 
@@ -66,7 +66,7 @@ Ovo je šta se promijenilo u CivilCraft 0.9, u odnosu na 0.8.1. CivilCraft 0.9 j
 - Oblaci tačaka su provjereni na izmišljenim datotekama, a ne na stvarnom snimanju dronom. Čitaju se samo LAS i LAZ.
 - GIS analiza je provjerena na izmišljenim slojevima.
 - Sjena, solar i udobnost su procjene za planiranje; vjetar je neprovjerena preliminarna procjena. Ništa od toga nije projektna vrijednost.
-- WaterCraft je pomoć pri proračunu provjerena na izmišljenim mrežama. Inženjer za vodu odlučuje koliko brojevi vrijede.
+- WaterWorks je pomoć pri proračunu provjerena na izmišljenim mrežama. Inženjer za vodu odlučuje koliko brojevi vrijede.
 - Jezici osim engleskog su nacrti mašinskog prevoda.
 - Instalateri za Windows nisu potpisani kodom, a disk slika za macOS nije notarizovana.
 

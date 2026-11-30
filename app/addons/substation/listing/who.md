@@ -1,0 +1,4 @@
+- An electrical or substation engineer who wants a quick earthing grid check or a busbar force before a full study.
+- A lightning protection designer looking for the places a structure needs more air terminals.
+- A building designer who wants to see where the rolling sphere touches the model.
+- A student learning the rolling sphere, step and touch voltage and busbar electrodynamics on numbers they can change.

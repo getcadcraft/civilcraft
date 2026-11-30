@@ -224,6 +224,8 @@ export class AddonsAccount {
     if (this.token) return { ok: true, already: true };
     if (this.edition === 'desktop' || this.base) return { ok: false, reason: 'not-here' };
     if (pageOffline()) return { ok: false, reason: 'offline' };   // a saved offline copy asks nothing of the site
+    // FX.426: a packed edition (#cc-edition: library or cloud off) is not served by the site, so an absolute /api/... address would point at whatever hosts the copy: ask nothing
+    try { const ed = typeof document !== 'undefined' && document.getElementById('cc-edition'); const f = ed ? JSON.parse(ed.textContent || 'null') : null; if (f && (f.library === false || f.cloud === false)) return { ok: false, reason: 'not-here' }; } catch { /* no flags: a site page */ }
     try {
       const r = await this.fetch('/api/library/connect-auto', { method: 'POST', credentials: 'same-origin', cache: 'no-store',
         headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded', 'X-CC-Connect': '1' }, body: 'app=' + encodeURIComponent(this.app) });

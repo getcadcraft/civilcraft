@@ -164,8 +164,8 @@ try {
     return { label: g.querySelector('.cc-tool-label')?.textContent.trim(), items };
   });
   ok(tb && tb.label === 'Walls', 'the toolbar has a Walls group', tb && tb.label);
-  const WANT = ['WALL', 'WALLRECT', 'WALLROT', 'WALLPOLY', 'WALLARC', 'WALLTAN', 'WALLPICK', 'WALLTRACE', 'WALLSPLIT', 'WALLSPLITGAP', 'WALLDELSEG', 'WALLREJOIN', 'WALLDIM', 'WALLOFFSET', 'WALLSTRETCH', 'WALLHOLD', 'WALLHOLDDIM', 'WALLUNHOLD', 'WALLHOLDS', 'WALLGRID', 'WALLJOINS', 'WALLDISJOIN', 'WALLJOINSTYLE'];
-  ok(tb && WANT.every((c) => tb.items.some((i) => i.cmd === c)) && tb.items.length === WANT.length, 'it holds every plan wall tool (23 with Split with gap and Join style): 4 buttons and 19 in its More menu', tb && [tb.items.filter((i) => !i.menu).length, tb.items.filter((i) => i.menu).length]);
+  const WANT = ['WALL', 'WALLRECT', 'WALLROT', 'WALLPOLY', 'WALLARC', 'WALLTAN', 'WALLPICK', 'WALLTRACE', 'WALLSPLIT', 'WALLSPLITGAP', 'WALLDELSEG', 'WALLREJOIN', 'WALLDIM', 'WALLOFFSET', 'WALLSTRETCH', 'WALLHOLD', 'WALLHOLDDIM', 'WALLUNHOLD', 'WALLHOLDS', 'WALLGRID', 'WALLJOINS', 'WALLDISJOIN', 'WALLJOINSTYLE', 'WALLJOIN'];   // + WALLJOIN (FX.530)
+  ok(tb && WANT.every((c) => tb.items.some((i) => i.cmd === c)) && tb.items.length === WANT.length, 'it holds every plan wall tool (24 with Split with gap, Join style and Join walls): 4 buttons and 20 in its More menu', tb && [tb.items.filter((i) => !i.menu).length, tb.items.filter((i) => i.menu).length]);
   const noSvg = tb ? tb.items.filter((i) => !i.svg || !i.drawn || !(i.w > 8)).map((i) => i.cmd) : ['none'];
   ok(noSvg.length === 1 && noSvg[0] === 'WALLUNHOLD' && tb.items.find((i) => i.cmd === 'WALLUNHOLD').bi, 'each shows its drawing from the CadCraft icon set (WALLUNHOLD has none there: it keeps its Bootstrap icon); no blank', noSvg);
   ok(tb && tb.items.find((i) => i.cmd === 'WALLDISJOIN').key === 'walldisjoin' && tb.items.find((i) => i.cmd === 'WALLRECT').key === 'wallrect' && tb.items.find((i) => i.cmd === 'WALLSPLITGAP').key === 'wallsplitgap', 'the icons are the tools\' own (walldisjoin, wallrect, wallsplitgap)');
@@ -294,7 +294,7 @@ try {
   await ev(() => [...document.querySelectorAll('.cc-in-tab')].find((b) => b.textContent.trim() === 'Walls')?.click());
   await page.waitForTimeout(400);
   const rb = await ev(() => [...document.querySelectorAll('.cc-in-tool[data-cmd^="wall."]')].filter((b) => b.offsetParent).map((b) => ({ id: b.dataset.cmd, svg: !!b.querySelector('svg.ccic'), bi: !!b.querySelector('i.bi'), w: b.getBoundingClientRect().width })));
-  ok(rb.length === 23 && rb.every((b) => b.w > 10), 'its panels show the 23 wall tools', rb.length);
+  ok(rb.length === 24 && rb.every((b) => b.w > 10), 'its panels show the 24 wall tools', rb.length);
   ok(rb.filter((b) => !b.svg).map((b) => b.id).join() === 'wall.unlock' && rb.every((b) => b.svg || b.bi), 'with the icon set\'s drawings (Unlock keeps its Bootstrap icon)', rb.filter((b) => !b.svg).map((b) => b.id));
   await shot('ribbon-walls');
   await page.click('.cc-in-tool[data-cmd="wall.offset"]');
@@ -314,8 +314,8 @@ try {
     await ev((k) => window.ccShellWorkspace.set(k), dk);
     await page.waitForTimeout(1200);
     const tr = await ev(() => { const g = [...document.querySelectorAll('[data-tr-group]')].find((x) => x.getAttribute('aria-label') === 'Walls'); return g ? [...g.querySelectorAll('[data-ws-command]')].map((b) => ({ id: b.dataset.wsCommand, svg: !!b.querySelector('svg.ccic'), any: !!b.querySelector('svg, i') })) : null; });
-    ok(tr && tr.length === 23, 'the Duncan layout\'s tool rows have a Walls group with the 23 wall tools', tr && tr.length);
-    ok(tr && tr.every((b) => b.any) && tr.filter((b) => !b.svg).map((b) => b.id).join() === 'wall.unlock', 'each with its icon from the set (Unlock: a Bootstrap icon); none blank', tr && tr.filter((b) => !b.svg).map((b) => b.id));
+    ok(tr && tr.length === 24, 'the Duncan layout\'s tool rows have a Walls group with the 24 wall tools', tr && tr.length);
+    ok(tr && tr.every((b) => b.any && b.svg), 'each with its icon from the set (Unlock has its own drawing since 0.10); none blank', tr && tr.filter((b) => !b.svg).map((b) => b.id));
     await shot('duncan-walls');
     await ev(() => window.ccShellWorkspace.set('standard'));
     await page.waitForTimeout(800);

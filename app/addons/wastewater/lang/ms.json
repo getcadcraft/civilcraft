@@ -12,6 +12,8 @@
   "ww.engine": "Enjin lain: {name} ({license}) {why}",
   "ww.engine.held": "belum ditawarkan lagi: lesennya menunggu pemilik dan tiada skrip dihantar untuk enjin ini.",
   "ww.engine.ok": "boleh dijalankan melalui CadCraft Studio apabila dipasang pada komputer ini.",
+  "ww.settler": "Pengenap: selimut enap {h} m daripada {H} m (lapisan pada atau melebihi {th} g/m3), pepejal efluen {x} g/m3, aliran bawah {u} g/m3.",
+  "ww.settler.key": "Lapisan dari bawah ke atas, pepejal pada skala log; lapisan suapan diberi warna, selimut dilorek.",
   "calc.pick": "Pengira",
   "calc.input": "Input (JSON)",
   "calc.lede": "Pilih pengira, sunting input sampel, dan jalankannya. Ini alat bantuan pengiraan, bukan kelulusan kejuruteraan: pemalar yang ditaip ditandakan untuk semakan.",

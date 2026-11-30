@@ -34,14 +34,24 @@ const LAYOUT = {
   clipboard: { large: ['edit.paste'], small: ['edit.cut', 'edit.copy', 'edit.paste-in-place', 'edit.duplicate', 'edit.delete'] },
   selection: { large: ['view.select'], small: ['edit.select-all', 'edit.select-none'] },
   export: { large: ['export.landxml'], small: ['export.dxf', 'export.dwg', 'export.ifc'] },
+  measure: { large: ['surface.measure'], small: ['measure.two-point', 'measure.station', 'measure.labels', 'measure.label-soe', 'measure.label-point', 'measure.label-slope'] },   // 0.12 SU.2032
 };
 const SKIP = new Set(['surface.landscape', 'surface.powerlines']);   // the Workspace group switches workspaces on the ribbon
 const WS_TAB_LABELS = new Set(['input.m.landscape', 'input.m.powerlines']);   // 0.7.1: the style's workspace tabs (context tabs here)
 const TOOLBOX = [   // [label key, [ids]] — the drawing tools; workspaces follow
   ['input.grp.surface', ['surface.breakline', 'surface.boundary', 'surface.feature', 'surface.mass', 'surface.ground-contours', 'surface.river', 'surface.ramp', 'surface.sections', 'surface.free-section', 'surface.grades']],
   ['input.grp.design', ['design.alignment', 'design.pad', 'design.pipe', 'design.profile']],
-  ['input.grp.view', ['view.select', 'view.fit', 'view.view3d']],
+  ['input.grp.view', ['view.select', 'view.fit', 'view.view3d', 'surface.measure', 'measure.two-point', 'measure.station']],   // + measure: 0.12 SU.2032
+  ['input.grp.measure', ['measure.label-soe', 'measure.label-point', 'measure.label-slope', 'measure.labels']],   // 0.12 SU.2032
 ];
+// ORS4 menu (owner 2026-11-27): File, Edit, View and the workspace switcher come first. The drawing groups show where the classic toolbar shows
+// them: Surface in Civil and Power lines, Design in Civil; View and the measure tools everywhere; each workspace's own groups in it alone.
+const FIRST = [['tb-file', 'input.grp.file', ['file.new', 'file.open', 'file.save', 'file.save-older']],
+  ['tb-edit', 'input.grp.edit', ['edit.undo', 'edit.redo', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.delete']]];
+const ONLY_IN = { tb0: ['civil', 'powerlines'], tb1: ['civil'] };
+const ROW1_SHOWN = { 'tb-file': 4, 'tb-edit': 4, tb2: 4, 'tb-workspace': 3 };   // tool rows: how many of a common group show (the rest under ▾)
+/** The Simple layout's own ids for Civil's drawing groups (assets/workspaces/simple-civilcraft…): where each of them shows. */
+const SIMPLE_IN = { surface: ['civil', 'powerlines'], design: ['civil'] };
 // menu items have no icon of their own: these, else their menu's icon (a "More" menu's dots say nothing, so a plain dot)
 const ICON = { 'ls-schedule': 'bi-table', 'ls-freeform-open': 'bi-bezier', 'ls-sheets': 'bi-file-earmark-pdf', 'ls-ifc': 'bi-box-arrow-up', 'ls-size': 'bi-arrows-angle-expand',
   'ls-labels': 'bi-tag', 'pl-rules': 'bi-sliders', 'pl-stringing': 'bi-table', 'pl-quantities': 'bi-list-ol', 'pl-sheets': 'bi-file-earmark-pdf', 'pl-gis': 'bi-globe-americas',
@@ -56,6 +66,7 @@ export function mountCivilWorkspace({ root }) {
   const byId = new Map(COMMANDS.map((c) => [c.id, c]));
   const style = STYLES.ribbon;
   let engine = null, I = null, frame = 0;
+  let shown = null;   // the mounted layout's context (ORS4 menu: toolbox() lays itself out by it)
   const soon = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; engine?.refresh(); }); };
   const el = (tag, attrs = {}, ...kids) => {
     const e = document.createElement(tag);
@@ -102,7 +113,7 @@ export function mountCivilWorkspace({ root }) {
         const lay = LAYOUT[key] || { large: ids, small: [] };
         return { id: 'g' + ti + '-' + pi, label: t(pn.label), large: lay.large.filter((id) => ids.includes(id)), stacks: stack(lay.small.filter((id) => ids.includes(id))) };
       }).filter((g) => g.large.length || g.stacks.length);
-      if (ti === 0) groups.unshift({ id: 'workspace', label: t('ls.ws.group'), large: [], stacks: [Object.keys(WS)] });
+      if (ti === 0) groups.unshift({ id: 'workspace', label: t('cv.ws.switcher'), large: Object.keys(WS), stacks: [] });   // owner 2026-11-28: the three workspaces as large buttons side by side, not a small stack
       return { tab: 't' + ti, label: t(tab.label), groups };
     });
   }
@@ -125,8 +136,16 @@ export function mountCivilWorkspace({ root }) {
 
   // ---- the toolbox ----
   function toolbox() {
-    const out = TOOLBOX.map(([k, ids], i) => ({ id: 'tb' + i, label: t(k), tools: ids.filter((id) => byId.has(id)) }));
-    for (const w of ['landscape', 'powerlines']) for (const g of workspaceTab(w)?.groups || []) out.push({ id: g.id, label: w === 'landscape' && g.id === 'landscape-tools' ? wsName(w) : g.label, tools: [...g.large, ...g.stacks.flat()] });
+    const now = wsNow(), simple = String(shown?.layout || '').startsWith('simple-'), rows = !!shown?.has('toolrows') && !shown.has('toolbox');
+    // ids tb0 … tb3 and the workspace groups' own are what they were: a saved dock or a person's own layout names them
+    const draw = TOOLBOX.map(([k, ids], i) => ({ id: 'tb' + i, label: t(k), tools: ids.filter((id) => byId.has(id)) }));
+    const view = draw.splice(2, 1)[0];
+    const first = FIRST.map(([id, k, ids]) => ({ id, label: t(k), tools: ids.filter((x) => byId.has(x)) }));
+    const switcher = { id: 'tb-workspace', label: t('cv.ws.switcher'), tools: wsSelect() ? Object.keys(WS).filter((id) => [...wsSelect().options].some((o) => o.value === WS[id])) : [], ...(simple ? { follow: 'look' } : {}) };
+    const out = [...first, view, switcher].map((g) => ({ ...g, row: 1, ...(simple && g.id === 'tb-workspace' ? { visible: 1 } : rows && ROW1_SHOWN[g.id] ? { visible: ROW1_SHOWN[g.id] } : {}) }));
+    for (const g of draw) out.push({ ...g, row: 2,...(ONLY_IN[g.id] && !ONLY_IN[g.id].includes(now) ? { away: true } : {}) });
+    for (const w of ['landscape', 'powerlines']) for (const g of workspaceTab(w)?.groups || []) out.push({ id: g.id, label: w === 'landscape' && g.id === 'landscape-tools' ? wsName(w) : g.label, tools: [...g.large, ...g.stacks.flat()], row: 2, ...(w !== now ? { away: true } : {}), ...(simple ? { follow: true } : {}) });
+    if (simple) for (const [id, where] of Object.entries(SIMPLE_IN)) if (!where.includes(now)) out.push({ id, label: '', tools: ['view.fit'], away: true });
     return out.filter((g) => g.tools.length);
   }
 
@@ -146,7 +165,7 @@ export function mountCivilWorkspace({ root }) {
   }
   const mirrors = [];
   const labelled = (text, ctl) => { mirrors.push(ctl); return el('label', { className: 'cv-ws-slot' }, el('span', {}, text), ctl); };
-  const wsMirror = mirror(wsSelect, t('ls.ws.group'));
+  const wsMirror = mirror(wsSelect, t('cv.ws.switcher'));
   const surfMirror = mirror(root.querySelector('[data-show-surface]'), t('ui.surface'));
   const unitsMirror = mirror(root.querySelector('[data-units]'), t('ui.site.units'));
   const intervalMirror = mirror(root.querySelector('[data-interval]'), t('ui.display.interval'));
@@ -259,7 +278,7 @@ export function mountCivilWorkspace({ root }) {
     toolOptions: () => null,
     showProperties() { (propsHead || root.querySelector('[data-props-h]'))?.scrollIntoView({ block: 'nearest' }); (propsBody || root.querySelector('[data-props]'))?.querySelector(':is(input, select, button)')?.focus(); },
     slots: {
-      level: { label: t('ls.ws.group'), nodes: () => slotNodes.level },
+      level: { label: t('cv.ws.switcher'), nodes: () => slotNodes.level },
       document: { label: t('ui.surface'), nodes: () => slotNodes.document },
       layout: { label: '', nodes: (c) => ['view.view3d', 'design.profile', 'surface.sections'].map((id) => c.tool(id, 'quickbar', true)) },
       units: { label: '', nodes: () => slotNodes.units },
@@ -276,10 +295,11 @@ export function mountCivilWorkspace({ root }) {
       current: () => (is3D() ? '3d' : 'plan'),
       go: (id) => { const c = C(); if (!c) return; if ((id === '3d') !== is3D()) c.show3D(id === '3d'); soon(); },
     },
+    viewports: { flat: true, set: (layout) => C()?.viewports?.set(layout === 'four' ? 'four' : 'single') },   // 0.12 FX.306 (four plan panes; the 3D site view stays its own view)
     toolbar: () => root.querySelector(':scope > .cv-tools'),
     hide: [],
-    entered(ctx) { root.classList.toggle('cv-ws-palettes', ctx.has('palettes')); soon(); },
-    left() { root.classList.remove('cv-ws-palettes'); propsHome_(); },
+    entered(ctx) { shown = ctx; root.classList.toggle('cv-ws-palettes', ctx.has('palettes')); soon(); },
+    left() { shown = null; root.classList.remove('cv-ws-palettes'); propsHome_(); },
     refresh() { if (propsBody && (!propsBody.isConnected || (propsHead && !propsHead.isConnected))) propsHome_(); for (const m of mirrors) m.ccSync?.(); renderBrowser(); },
     resized() { C()?.view?.resize?.(); C()?.view3d?.view?.resize?.(); },
   };

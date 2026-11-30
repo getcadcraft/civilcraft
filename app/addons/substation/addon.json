@@ -1,0 +1,24 @@
+{
+  "id": "substation",
+  "name": "Lightning, earthing and busbars",
+  "version": "0.12.0",
+  "apps": [
+    "bimcraft",
+    "cadcraft",
+    "civilcraft"
+  ],
+  "api": "1.4",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "panel",
+    "files",
+    "storage",
+    "problems"
+  ],
+  "description": "Lightning protection of a structure (a sphere rolled over the model, protection angle, mesh, separation distance), an earthing grid's step and touch voltages against the tolerable values, and short-circuit forces on rigid and flexible busbars. Values not checked against the standard are marked. A calculation aid, not an approval.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off"
+}

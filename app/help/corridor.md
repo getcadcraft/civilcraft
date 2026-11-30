@@ -3,7 +3,7 @@ title: Sweep a road corridor
 summary: Turn on a corridor for an alignment, set lane, shoulder and side slope values, and read the sections, daylight lines and earthwork it produces.
 section: tasks
 order: 60
-keywords: junction, intersection, road meets road, side road, T junction, crossing, pad level, join, tie in, superelevation, super, banking, runoff, runout, rate table, cross slope, rotation, corridor, assembly, subassembly, typical section, road, lane, shoulder, cross slope, side slope, daylight, cut, fill, sections, target, targets, width target, elevation target, offset target, widening, edge of pavement, follow another corridor
+keywords: junction, curb return, corner radius, turn lane, turning lane, skewed junction, intersection, road meets road, side road, T junction, crossing, pad level, join, tie in, superelevation, super, banking, runoff, runout, rate table, cross slope, rotation, corridor, assembly, subassembly, typical section, road, lane, shoulder, cross slope, side slope, daylight, cut, fill, sections, target, targets, width target, elevation target, offset target, widening, edge of pavement, follow another corridor
 ---
 
 A corridor sweeps one simple typical section (an assembly) along an alignment and its design profile, grades it into the existing ground and adds the result to the proposed surface. An alignment can carry several corridors on different station ranges, and a corridor can be built from reusable templates by station ([Corridor templates](topic:corridor-templates)). The simple assembly below is the same on both sides; to give each side its own parts, see [Build each side from parts](topic:corridor#build-each-side-from-parts).
@@ -114,7 +114,17 @@ Properties says what each corridor joined, by how much it was raised or lowered 
 
 Turn the switch off on a corridor to leave it exactly as its profile and assembly say; it then takes no part in any junction, as the side road or the through road. Roads that meet nearly in line (under about 20°) are left alone, and so are tracks.
 
-What a junction does not do yet: there are no curb returns (corners are square), no turning lanes or islands, the side road's end is cut square to its own alignment, and a corridor built from templates opens its edge in the same plain way (a ditch or wall in its end condition is levelled across the mouth, with no culvert). For plan curb returns, sight triangles and striping see [Soils, roads, survey, mines and links](topic:soils-roads-survey-mines-links).
+### Curb returns, turn lanes and skewed junctions
+
+The corners of a junction are rounded. Under **Junctions** in a road's Properties, each junction it meets (as the side road or the through road) has a **Curb return radius**, then one radius per corner. A corner's return is the circular arc between the side road's edge of pavement and the through road's: the tangent length is the radius over tan(ψ/2) for the angle ψ between the two edges, so on a skewed junction the acute corner gets a longer return than the obtuse one. Left empty, the radius follows the plan intersection nearby (Soils, roads, survey, mines and links), or 9 m (30 ft) when there is none. A radius that does not fit the road is shortened and Properties says so.
+
+The surface inside each return is graded from the through road's edge of pavement, the side road's edge of pavement and the arc between them (its elevation eased from one tangent point to the other), so the contours, cross sections, volumes and the 3D view follow the rounded corner. Curb and gutter parts are not carried round the return: it is graded at the road's lane level, extended at the lane's cross slope.
+
+A **turn lane** widens a road's pavement as it nears a junction. For each approach (traffic from one side or the other) pick no turn lane, a left-turn lane or a right-turn lane, then its width, taper length and storage length: nothing before the taper, the taper up to the full width, the full width for the storage length up to the junction. The edge of pavement and everything outside it moves out, graded at the road's cross slope, and the curb return on that side starts from the widened edge.
+
+Roads that meet at an angle other than 90° are joined along the other road's edge at that angle. Under **45°** a curb return cannot be laid: Properties says so, the corners stay square and the roads are still joined.
+
+What a junction does not do yet: no islands, the curb and gutter are not drawn round a return, a turn lane is only the widening (no markings), and a corridor built from templates opens its edge in the plain way (a ditch or wall in its end condition is levelled across the mouth, with no culvert). For plan curb returns, sight triangles and striping see [Soils, roads, survey, mines and links](topic:soils-roads-survey-mines-links).
 
 ## What is not built yet
 

@@ -1,0 +1,23 @@
+{
+  "id": "gridstudy",
+  "name": "Grid study",
+  "version": "0.12.0",
+  "apps": [
+    "cadcraft",
+    "civilcraft"
+  ],
+  "api": "1.4",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "panel",
+    "files",
+    "storage",
+    "problems"
+  ],
+  "description": "An electrical network as tables and a single-line drawing: load flow, short-circuit currents the IEC 60909 way, first-swing stability, protection grading on time-current curves, a solar and battery plant against a load profile, and IEC 61850 SCL files read, checked and written. A study aid, not an approval: an engineer must check every result.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off"
+}

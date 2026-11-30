@@ -495,8 +495,10 @@ function cabKnob(a, v) {
   } else {
     const R = a.W / 2;
     revolveY(a, cx, cz, 0, [[10, 0], [10, 2.5], [6.5, 3], [6.5, 9]], 14);
-    const pr = [[0.01, 9]]; for (let i = 0; i <= 10; i++) { const q = (i / 10) * PI / 2; pr.push([R * m.sin(q) + 0.01, 9 + 4 + (a.D - 13) * (1 - m.cos(q)) * 0.9]); }
-    pr.splice(0, 1, [R * 0.55, 9]); revolveY(a, cx, cz, 0, [[R * 0.55, 9], [R * 0.9, 9 + 3], ...pr.slice(1)], 24);
+    // PS.11 (0.12): the head is one closed revolve, base disc on the axis to a dome that ends on the axis (before, the profile ran back to the axis and out again: an open, self-crossing surface)
+    const hh = (a.D - 13) * 0.9, hp = [[0, 9], [R * 0.55, 9], [R * 0.9, 12]];
+    for (let i = 0; i <= 10; i++) { const q = (i / 10) * PI / 2; hp.push([i === 10 ? 0 : R * m.cos(q), 13 + hh * m.sin(q)]); }
+    revolveY(a, cx, cz, 0, hp, 24);
     a.rect(cx - R, -a.D, cx + R, 0, 'EQUIP-DETAIL'); a.circ(cx, -4, R);
   }
   a.log('Added the mounting stem and screw, rosette and the ' + (v.sq ? 'square' : 'round mushroom') + ' knob head (plan and 3D).');

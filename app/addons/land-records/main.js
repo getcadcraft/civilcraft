@@ -27,12 +27,12 @@ function download(name, text, type = 'text/plain') {
 
 export async function activate(api) {
   const host = makeHost(api), packs = [];
-  try { const c = cleanPack(await (await fetch(api.url('packs/plain.json'))).json()); if (c.ok) packs.push(c.pack); } catch (err) { api.log('the template pack did not load', err); }
+  try { const c = cleanPack(await (await fetch(api.url('packs/plain.json'))).json()); if (c.ok) packs.push(c.pack); } catch (err) { api.log('the template pack did not load', err); }   // i18n-ignore: developer log line
   // the rule packs the side add-ons have put on the page, each cleaned once (untrusted: another add-on's data)
   const cleaned = new WeakMap();
   const rulePacks = () => (Array.isArray(globalThis.ccLandRules) ? globalThis.ccLandRules : []).map((raw) => {
     if (!raw || typeof raw !== 'object') return null;
-    if (!cleaned.has(raw)) { const c = cleanRulePack(raw); cleaned.set(raw, c.ok ? c.pack : null); if (!c.ok) api.log('a rule pack on the page could not be read', c.why); }
+    if (!cleaned.has(raw)) { const c = cleanRulePack(raw); cleaned.set(raw, c.ok ? c.pack : null); if (!c.ok) api.log('a rule pack on the page could not be read', c.why); }   // i18n-ignore: developer log line
     return cleaned.get(raw);
   }).filter(Boolean);
   const ctx = { api, host, packs, rulePacks, panel: null };

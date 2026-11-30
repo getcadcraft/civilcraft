@@ -42,9 +42,14 @@ const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', adminPh
 
 const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+// The shell keeps one side-panel section open (cc-autofocus, 2026-11-09): switch the folding off so the bundle's buttons are visible (FX.176).
+await ctx.addInitScript(() => { try { localStorage.setItem('cc-autofocus', 'off'); } catch { /* ignore */ } });
 const problems = [];
+// Every page test on this server shares 127.0.0.1's rate limit: a 429 on the background hardware report or Library connect is not the page's fault.
+const throttled = new Set();
 const page = await ctx.newPage();
-page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
+page.on('response', (r) => { if (r.status() === 429) throttled.add(r.url()); });
+page.on('console', (m) => { if (m.type() === 'error' && !(/status of 429/.test(m.text()) && [...throttled].length && [...throttled].every((u) => /\/api\/(v1\/hardware|library\/connect-auto)/.test(u)))) problems.push('console: ' + m.text()); });
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 const waitStatus = (re, timeout = 60000) => page.waitForFunction((src) => new RegExp(src).test(document.querySelector('[data-status]')?.textContent || ''), re.source, { timeout });
 const statusOf = () => page.textContent('[data-status]');

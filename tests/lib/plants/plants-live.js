@@ -22,6 +22,15 @@ function pageOffline() {
     return !!(nav && Array.isArray(nav.serverTiming) && nav.serverTiming.some((t) => t.name === 'cc-offline-copy'));
   } catch { return false; }
 }
+/** FX.426: a packed edition (#cc-edition says library off) is not served by the site, so /api/v1/library/… on its own origin would ask whatever
+ *  hosts the copy: ask nothing and keep the bundled list (same rule as the shell's autoConnect in app-addons-account.js). */
+function editionNoLibrary() {
+  try {
+    const ed = typeof document !== 'undefined' && document.getElementById('cc-edition');
+    const f = ed ? JSON.parse(ed.textContent || 'null') : null;
+    return !!(f && f.library === false);
+  } catch { return false; }
+}
 export const LIBRARY_PLANTS_PATH = '/api/v1/library/plants.csv';
 
 /** NET.2 (Lucas, Discord 2026-11-12): a server that misbehaves must not cost memory or hang the app. The list is ~90 KB today; 8 MB leaves
@@ -77,6 +86,7 @@ export function libraryBase(loc = (typeof location !== 'undefined' ? location : 
 export async function loadPlants({ seed = [], fetchFn = (typeof fetch === 'function' ? fetch : null), base = libraryBase(), timeoutMs = 4000, app = '' } = {}) {
   const bundled = { species: seed, source: 'bundled', fromLibrary: 0, note: '', collection: false };
   if (!fetchFn || pageOffline()) return { ...bundled, note: 'offline' };
+  if (editionNoLibrary()) return { ...bundled, note: 'no-library' };
   // 0.9 C.3: with an `app`, the plants of that app's default Library collection(s) come first; none set (or none published) = every published plant, as before
   const get = async (path) => {
     try {
@@ -103,7 +113,7 @@ export async function loadPlants({ seed = [], fetchFn = (typeof fetch === 'funct
  * `GET /api/v1/library/collections/app/<app>` (public, CORS *). Only the first default collection is described.
  */
 export async function loadDefaultCollection(app, { fetchFn = (typeof fetch === 'function' ? fetch : null), base = libraryBase(), timeoutMs = 4000 } = {}) {
-  if (!fetchFn || pageOffline()) return null;
+  if (!fetchFn || pageOffline() || editionNoLibrary()) return null;
   try {
     const r = await getCapped(fetchFn, base + '/api/v1/library/collections/app/' + encodeURIComponent(app), { timeoutMs, max: MAX_COLLECTION_BYTES });
     if (!r.ok) return null;

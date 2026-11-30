@@ -14,6 +14,7 @@ export async function docChecks({ APP, ROOT, WebIFC, IfcModel, quiet, ed, wallGu
   const { ModelWriter } = await import(path.join(APP, 'model-write.js'));
   const { IfcEditor } = await import(path.join(APP, 'ifc-edit.js'));
   const { propertyIndex } = await import(path.join(APP, 'ifc-props.js'));
+  const { createCalcs } = await import(path.join(ROOT, 'public_html/assets/js/calc.js'));   // FX.615: the calc sheet engine (EG.18), the one the Calculations panel runs
   const W = () => new ModelWriter(ed.W, ed.api, ed.mid);
 
   console.log('== Markdown → blocks');
@@ -42,7 +43,7 @@ export async function docChecks({ APP, ROOT, WebIFC, IfcModel, quiet, ed, wallGu
   const defs = T.readProjectDefs(w2);
   const units = D.projectUnits(ed2.api, ed2.mid);
   ok(units.area === 'm²' && units.volume === 'm³' && /^(mm|m)$/.test(units.length), 'units from IfcUnitAssignment: ' + JSON.stringify(units));
-  const src = D.docSource({ ixs: [ix], defs, units, unitMm: w2.unitMm, project: { name: 'Tags house', description: 'Test' }, file: 't.ifc', date: '2026-10-27' });
+  const src = D.docSource({ ixs: [ix], defs, units, unitMm: w2.unitMm, project: { name: 'Tags house', description: 'Test' }, file: 't.ifc', date: '2026-10-27', calc: () => createCalcs() });
   const r = (t) => D.render(t, src);
   const wallIds = ix.ids.filter((id) => /^IfcWall/.test(ix.value('cls', id)));
   const nsa = (id) => ix.value('p:Qto_WallBaseQuantities.NetSideArea', id);
@@ -64,6 +65,24 @@ export async function docChecks({ APP, ROOT, WebIFC, IfcModel, quiet, ed, wallGu
   ok(r('{{#each IfcWall}}{{calc [qty NetSideArea] * 2 round 1}};{{/each}}').markdown.split(';').filter((x) => x.trim()).length === 5, 'calc inside an each reads the element\'s own quantity');
   const cb = r('{{calc 1 / 0}} {{calc [count IfcWall] +}} {{calc [sum IfcWall Nothing]}} {{calc 2 ** 3}} {{calc system(1)}}');
   ok((cb.markdown.match(/\[\?/g) || []).length >= 5 && cb.warnings.length >= 3, 'calc: division by zero, a missing operand, an unknown quantity, ** and a function call all print [?…] and warn, never evaluate', cb.markdown);
+  console.log('== Calculation blocks (FX.615: the calc sheet engine inside a template)');
+  const cell = (b, i, j) => D.plainText(b.rows[i][j]);
+  const nm = (t) => Number(/-?\d+(\.\d+)?(e[+-]?\d+)?/i.exec(t)?.[0]);
+  const cs = r('{{#calc Paint estimate}}\n# read from the model\narea = [sum IfcWall NetSideArea]\ncoats = 2\ncoverage = 10 m^2/L\nneed = area * coats / coverage to L\nwalls = [count IfcWall]\ntotal_walls = walls + {{count IfcDoor}}\n{{/calc}}');
+  const ct = cs.blocks.find((b) => b.t === 'table');
+  ok(ct && D.plainText(ct.head[0]) === 'Name' && D.plainText(ct.head[1]) === 'Formula' && D.plainText(ct.head[2]) === 'Result' && ct.rows.length === 6 && !cs.warnings.length, 'a calc block prints a table of name, formula and result, six rows, no warnings', JSON.stringify(cs.warnings) + cs.markdown.slice(0, 300));
+  ok(ct && /Paint estimate/.test(cs.markdown) && cell(ct, 0, 0) === 'area' && cell(ct, 0, 1) === '[sum IfcWall NetSideArea]' && /m²$/.test(cell(ct, 0, 2).trim()) && Math.abs(nm(cell(ct, 0, 2)) - sumNsa) < 0.01, 'a [sum …] term reads the model: area = ' + (ct && cell(ct, 0, 2)) + ' (index ' + sumNsa.toFixed(2) + '), formula shown as written, result with its unit');
+  ok(ct && /L$/.test(cell(ct, 3, 2).trim()) && Math.abs(nm(cell(ct, 3, 2)) - sumNsa * 2 / 10) < 0.01, 'units are worked through: area (m²) × 2 ÷ 10 m²/L, converted `to L`: ' + (ct && cell(ct, 3, 2)) + ' (expected ' + (sumNsa * 2 / 10).toFixed(2) + ' L)');
+  ok(ct && nm(cell(ct, 4, 2)) === 5 && nm(cell(ct, 5, 2)) === 6, 'a [count …] term, and a {{count …}} field filled first, both feed the formulas (5 walls, 5 + 1 = 6)');
+  const ce = r('{{#calc}}\nspan = 6 m\nbad = span + 2 kN\nshare = [count IfcWall where Wall finish = paint] / [count IfcWall]\nmiss = [sum IfcWall Nothing] * 2\nnonsense\nfine = span * 2\n{{/calc}}');
+  const et = ce.blocks.find((b) => b.t === 'table');
+  ok(et && /m$/.test(cell(et, 0, 2).trim()) && /^\[\?/.test(cell(et, 1, 2)) && nm(cell(et, 2, 2)) === 0.8 && /^\[\?/.test(cell(et, 3, 2)) && cell(et, 5, 2) === '12 m', 'a dimension error (m + kN), a model quantity that is not there, a line with no "=": each prints [?…] in its row, the others still work', cell(et, 1, 2) + ' | ' + cell(et, 3, 2) + ' | ' + (et && cell(et, 5, 2)));
+  ok(['sx.su889.warn.calcrow', 'sx.su889.warn.calcline', 'sx.su889.warn.field'].every((k) => ce.warnings.some((x) => x.key === k)), 'and they warn: the engine\'s message for the row, the line that is not a calculation, the missing quantity');
+  const ci = r('{{#each IfcDoor}}{{#calc Door}}\nw = [qty Width]\nhalf = w / 2\n{{/calc}}{{/each}}');
+  ok(ci.blocks.find((b) => b.t === 'table') && !ci.warnings.length && /half/.test(ci.markdown), 'inside an each, [qty Width] is the element\'s own');
+  const cn = D.render('{{#calc}}\nx = 1\n{{/calc}}', D.docSource({ ixs: [ix], defs, units, unitMm: w2.unitMm }));
+  ok(cn.warnings.some((x) => x.key === 'sx.su889.warn.calcengine') && /\[\?calc\]/.test(cn.markdown), 'without the engine a block says so (a warning, [?calc]) and prints nothing else');
+  ok(!r('{{#calc}}\na = 1\n').warnings.every((x) => x.key !== 'sx.su889.warn.unclosed') && r('{{calc 1 + 1}}').markdown.trim() === '2.00', 'an unclosed block warns; the one-line {{calc …}} field is unchanged');
   const q = r('{{qty IfcWall NetSideArea by Type}}');
   const tb = q.blocks.find((b) => b.t === 'table');
   ok(tb && tb.rows.length === 3 && D.plainText(tb.head[2]) === 'NetSideArea (m²)', 'qty by Type: a table, two types + a total row, the unit in the header');
@@ -142,6 +161,17 @@ export async function docChecks({ APP, ROOT, WebIFC, IfcModel, quiet, ed, wallGu
     fs.writeFileSync(path.join(tmp, 'walls.docx'), dx);
     const py = spawnSync('python3', ['-I', '-c', 'import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);print(z.testzip() is None)', path.join(tmp, 'walls.docx')], { encoding: 'utf8' });
     if (py.status === 0) ok(py.stdout.trim() === 'True', 'python zipfile checks every entry\'s CRC');
+    // FX.615: the calculation example in both exports
+    const cx = out.find((o) => o.tpl.id === 'calcexample').res;
+    const cpdf = docPdf(cx.blocks, { title: 'Calculation example', footer: 'Tags house' });
+    const cfile = path.join(tmp, 'calc.pdf');
+    fs.writeFileSync(cfile, cpdf.bytes);
+    const ctxt = spawnSync('pdftotext', ['-layout', cfile, '-'], { encoding: 'utf8' }).stdout || '';
+    if (ctxt) ok(/litres\s+wall_area \* coats/.test(ctxt) && /litres[^\n]*\d\.?\d* L/.test(ctxt) && /wall_area[^\n]*m²/.test(ctxt) && /tins[^\n]*\b\d+\b/.test(ctxt), 'the calculation example\'s PDF shows each result with its unit (litres in L, wall_area in m², tins)', ctxt.slice(0, 400));
+    else console.log('  skip  poppler not installed: calculation PDF not read back');
+    const cdx = await unzip(docDocx(cx.blocks, { title: 'Calculation example' }));
+    const cxml = new TextDecoder().decode(cdx.get('word/document.xml'));
+    ok(cxml.includes('litres') && cxml.includes('hinges_per_door') && /<w:t[^>]*>[\d.]+ L<\/w:t>/.test(cxml) && cxml.includes('<w:tblHeader/>'), 'and the Word file has the same table with its results and units');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

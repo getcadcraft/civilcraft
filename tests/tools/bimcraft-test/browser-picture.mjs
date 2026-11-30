@@ -47,6 +47,7 @@ const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', adminPh
 
 const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const problems = [];
+const throttled = new Set();
 let ctx = null, page = null;
 /** A fresh browser context (its own storage: no autosave from an earlier section), signed in, on /lab/bimcraft in mm. */
 async function fresh() {
@@ -56,7 +57,9 @@ async function fresh() {
   const [cn, ...cv] = String(minted.cookie).split('=');
   await ctx.addCookies([{ name: cn, value: cv.join('='), domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
   page = await ctx.newPage();
-  page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
+  // Every page test on this server shares 127.0.0.1's rate limit: a 429 on the background hardware report or Library connect is not the page's fault (FX.176).
+  page.on('response', (r) => { if (r.status() === 429) throttled.add(r.url()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !(/status of 429/.test(m.text()) && [...throttled].length && [...throttled].every((u) => /\/api\/(v1\/hardware|library\/connect-auto)/.test(u)))) problems.push('console: ' + m.text()); });
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message + (process.env.DBG ? ' ' + String(e.stack).slice(0, 1800) : '')));
   await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'networkidle' });
   await page.evaluate(() => { try { localStorage.setItem('bimcraft.model.units', 'mm'); localStorage.removeItem('bimcraft.render'); } catch (e) { /* none */ } });

@@ -170,7 +170,9 @@ err('cadcraft-mcp ' + PACKAGE_VERSION + ': folders ' + (env.roots.any ? env.root
 
 const session = { id: 'stdio' };
 const send = (msg) => { if (msg) process.stdout.write(JSON.stringify(msg) + '\n'); };
+d.onNotify((note) => { if (note && note.method === 'notifications/progress') send(note); });   // AC.24: a long tool's progress (when the request had a progressToken)
 let queue = Promise.resolve();
+const waiting = new Map();   // AC.24: id → { skip } for a request still waiting its turn in the queue
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
 rl.on('line', (line) => {
   if (!line.trim()) return;
@@ -178,6 +180,14 @@ rl.on('line', (line) => {
   try { msg = JSON.parse(line); } catch { send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }); return; }
   if (Array.isArray(msg)) { send({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Batches are not supported' } }); return; }
   if (msg && msg.method === 'ping' && msg.id !== undefined) { send({ jsonrpc: '2.0', id: msg.id, result: {} }); return; }   // never queued behind a long call
-  queue = queue.then(() => d.handle(msg, session)).then(send, (e) => send({ jsonrpc: '2.0', id: msg && msg.id !== undefined ? msg.id : null, error: { code: -32603, message: String(e && e.message || e) } }));
+  // AC.24: a cancel is never queued behind the call it is about: it reaches the running call at once, or drops the request that has not started
+  if (msg && msg.method === 'notifications/cancelled' && msg.params && msg.params.requestId !== undefined) {
+    const w = waiting.get(JSON.stringify(msg.params.requestId));
+    if (w) w.skip = true; else d.handle(msg, session);
+    return;
+  }
+  const mine = msg && msg.id !== undefined && msg.id !== null ? { skip: false } : null;
+  if (mine) waiting.set(JSON.stringify(msg.id), mine);
+  queue = queue.then(() => { if (mine) { waiting.delete(JSON.stringify(msg.id)); if (mine.skip) return null; } return d.handle(msg, session); }).then(send, (e) => send({ jsonrpc: '2.0', id: msg && msg.id !== undefined ? msg.id : null, error: { code: -32603, message: String(e && e.message || e) } }));
 });
 rl.on('close', () => { queue.then(() => process.exit(0)); });

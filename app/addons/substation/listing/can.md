@@ -1,0 +1,14 @@
+- Roll a sphere of the radius of the protection level (20, 30, 45 or 60 m, or your own) over a 3-D model or a typed box, with rods and conductors as air terminals, and list and draw the places it can touch.
+- Give the protection angle for a rod's height and the penetration depth of the sphere between two terminals.
+- Count the mesh conductors and the down conductors for the level, and work out the separation distance from the number of down conductors and the material.
+- Check a rectangular earthing grid, with or without rods: resistance, ground potential rise, mesh voltage and step voltage against the tolerable touch and step voltages for a 50 or 70 kg person and a surface layer.
+- Suggest a closer conductor spacing when the mesh voltage is over the limit.
+- Work out rigid busbar forces, stresses and support forces for two- and three-phase faults, with sub-conductors.
+- Work out flexible busbar pull, swing angle and swing-out for a span, with the fall force when it applies.
+- Load the published worked examples and see how your numbers compare.
+- Save the project, a calculation page and a CSV file.
+- Lay out a station in 3-D from generic equipment (breakers, disconnectors, transformers, arresters, busbars), check clearances between bays and the busbar height, roll the sphere over it with masts, and save it as an OBJ file. 3-D substation layout. {#sub-layout}
+- Solve a lattice tower as a 3-D truss under conductor weight, wind and unbalance: bar forces, leg reactions, head deflection, bars over the limit. Tower statics. {#sub-tower}
+- Find a corridor for an overhead line over a cost grid with a price on every angle, or take the cost from the slope of the ground in CivilCraft. Line routing. {#sub-route}
+- Fit a two-layer soil to Wenner readings and use the result in the earthing grid. Layered soil from field readings. {#sub-soil}
+- Assess the lightning risk of a structure by the risk-component method against a tolerable risk. Lightning risk management. {#sub-risk}

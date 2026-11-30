@@ -42,7 +42,7 @@
 .blk-menu-theme { padding: 0.25rem 0.625rem; display: flex; justify-content: flex-start; }
 
 /* ---- UI.8: the title bar, the absolute top: one row, never wraps ---- */
-.blk-tb { display: flex; align-items: center; gap: 0.5rem; flex-wrap: nowrap; min-height: calc(2.25rem * var(--ws-scale, 1)); padding: 0 0.5rem; background: var(--sheet-2); border-bottom: 1px solid var(--line); overflow: hidden; white-space: nowrap; }
+.blk-tb { display: flex; align-items: center; gap: 0.5rem; flex-wrap: nowrap; min-height: calc(2.25rem * var(--ws-scale, 1)); padding: 0 0.5rem; background: var(--sheet-2); border-bottom: 1px solid var(--line); overflow-x: clip; overflow-y: visible; white-space: nowrap; }   /* DC.124: was overflow hidden, which cut the menu bar's drop-downs (they are inside this bar) to the bar's own height; x still clipped so nothing sticks out sideways */
 .blk-tb-brand { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.125rem 0.5rem; font-weight: 600; }
 .blk-tb-chip { font-weight: 400; font-size: 0.6875rem; color: var(--ink-2); border: 1px solid var(--line); border-radius: 1em; padding: 0 0.5em; }
 .blk-tb-dock { display: flex; align-items: center; min-width: 0; flex: 0 1 auto; }

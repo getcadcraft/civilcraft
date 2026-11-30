@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Nijedno mesto ne staje: napravi veću parcelu ili manja mesta.",
   "sp.pk.fine": "Vozilo ulazi na najteže mesto bez dodirivanja susednih i u okviru svoje granice skretanja.",
   "sp.pk.trouble": "Dodiruju se susedna mesta: {n}, a granice skretanja ili zgloba su dostignute: {p}.",
-  "sp.pk.note": "Najteže mesto je poslednje u poslednjem redu. Putanja je izglađeno skretanje od prilaza; stvarni vozač može biti bolji ili lošiji."
+  "sp.pk.note": "Najteže mesto je poslednje u poslednjem redu. Putanja je izglađeno skretanje od prilaza; stvarni vozač može biti bolji ili lošiji.",
+  "sp.fig.field": "Podatak",
+  "sp.fig.value": "Vrednost",
+  "sp.fig.source": "Gde je pročitano",
+  "sp.fig.check": "Proverila osoba",
+  "sp.fig.link": "otvori tekst",
+  "sp.fig.read": "pročitano {date}",
+  "sp.fig.notchecked": "nije proveren",
+  "sp.fig.checked": "proveren {date}",
+  "sp.fig.tick": "Označi {field} kao proveren prema izvoru",
+  "sp.fig.some": "Proveno je {n} od {total} podataka. Podatak nije proveren dok ga osoba ne označi prema tekstu koji navodi.",
+  "sp.fig.all": "Svih {total} podataka označeno je kao provereno prema izvorima.",
+  "sp.fig.dropped": "Podaci izostavljeni jer izvor nije bio potpun: {list}."
 }

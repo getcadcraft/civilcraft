@@ -1,0 +1,14 @@
+{
+  "id": "site-fr-rgealti",
+  "name": "Ground elevation (RGE ALTI, France)",
+  "version": "0.12.0",
+  "apps": ["civilcraft"],
+  "api": "1.0",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": ["network"],
+  "description": "Reads the ground elevation at the point from IGN's RGE ALTI through the Géoplateforme altimetry service (France only; Licence Ouverte; no key). It asks the service only when you press its button in Surface › More › Address to site; nothing is sent at start-up, and the answer is kept 24 hours in this browser.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "default": "off"
+}

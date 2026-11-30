@@ -1,0 +1,17 @@
+SAMPLE WRITTEN BY HAND, NOT A RECORDING (see README.txt)
+Info: *******************************************************************
+Info: Running Quartus Prime Analysis & Synthesis
+Info (12021): Found 1 design units, including 1 entities, in source file blink.v
+Warning (10230): Verilog HDL assignment warning at blink.v(3): truncated value with size 32 to match size of target (4) File: /home/me/run/blink.v Line: 3
+Warning (13024): Output pins are stuck at VCC or GND
+Info: Quartus Prime Analysis & Synthesis was successful. 0 errors, 2 warnings
+Info: Running Quartus Prime Fitter
+Critical Warning (169085): No exact pin location assignment(s) for 1 pins of 2 total pins
+Info: Running Quartus Prime Timing Analyzer
+Info (332146): Worst-case setup slack is 16.204
+Info (332146): Worst-case hold slack is 0.357
+Info (332146): Worst-case setup slack is 17.011
+Info (332146): Worst-case hold slack is 0.311
+; Fmax       ; Restricted Fmax ; Clock Name ; Note ;
+; 263.5 MHz  ; 250.0 MHz       ; clk        ;      ;
+Info: Quartus Prime Full Compilation was successful. 0 errors, 4 warnings

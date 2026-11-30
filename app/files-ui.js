@@ -11,6 +11,7 @@ import { Project, olderCopy, MAX_POINTS } from './project.js';
 /** 0.11 (the cap lifted, perf-finish-11 civil): the largest project file Open takes, in MB (measured: see docs/0.11-sessions/perf-finish-11-civil-cap.md). */
 export const OPEN_JSON_MB = 1024;
 import { readLandXml, writeLandXml, writeLandXmlChunks } from './landxml.js';
+import { compactTin } from './extra-surfaces.js';
 import { cleanRail, railDefaults } from './rail.js';
 import { cleanWater } from './water.js';
 import { waterFromNetwork, waterNetwork } from './water-objects.js';
@@ -28,27 +29,29 @@ import { LAYERS, toDxfEntities } from './scene.js';
 export function mountFiles(ctx) {
   const { ui, view, gisLoad, buildScene, refresh, rebind, say, nativeUi, ifcUi, refocus, busy, confirmDiscard } = ctx;
 
+  // Owner 2026-11-28: a file this app could not open leaves Recent files (host.recent.refused)
+  const refuseHanded = async () => { try { const hf = ctx.openingFrom; if (hf) await ctx.fileHost.recent.refused(hf); } catch { /* the list stays */ } };   // openingFrom: the HostFile being opened (null for a file the page itself made)
   async function openFile(f) {
     // 0.11 (the cap lifted): a project file streams into the point table in the Worker, never one string, so it may be as big as OPEN_JSON_MB;
     // every other file is still read whole (200 MB)
-    const maxMb = /\.json$/i.test(f.name) ? OPEN_JSON_MB : 200;
-    if (f.size > maxMb * 1024 * 1024) { say(maxMb === 200 ? t('cv.file.toobig') : t('cv.file.toobig.mb', { mb: maxMb.toLocaleString('en-US') })); return; }
+    const maxMb = /\.(civilcraft|json)$/i.test(f.name) ? OPEN_JSON_MB : 200;   // DC.130: a project is .civilcraft (or an older .json)
+    if (f.size > maxMb * 1024 * 1024) { say(maxMb === 200 ? t('cv.file.toobig') : t('cv.file.toobig.mb', { mb: maxMb.toLocaleString('en-US') })); await refuseHanded(); return; }
     if (/\.ccbundle$|ccbundle\.zip$/i.test(f.name)) {   // 0.8 BIM-BUNDLE-OPEN: a project bundle opens as its IFC model (shared reader and plan, ./bundle/plan.js)
       const r = await (await import('./bundle/plan.js')).expandBundles([f], 'civilcraft', { prefer: ['model'], limit: 1 });
       const n = r.notes[0];
-      if (!n || n.code === 'failed') { say(t('bundle.failed', { file: f.name, why: n ? n.why : '' })); return; }
-      if (n.code === 'empty' || !r.files.length) { say(t('bundle.nomodel', { file: f.name })); return; }
+      if (!n || n.code === 'failed') { say(t('bundle.failed', { file: f.name, why: n ? n.why : '' })); await refuseHanded(); return; }
+      if (n.code === 'empty' || !r.files.length) { say(t('bundle.nomodel', { file: f.name })); await refuseHanded(); return; }
       say(t('bundle.model', { file: f.name }));
       (await ifcUi())?.importFile(r.files[0]); return;
     }
     if (/\.ifc$/i.test(f.name)) { (await ifcUi())?.importFile(f); return; }   // 0.7.1 71.24: through cc-ifc (ifc-civil-read.js)
     busy(t('cad.ui.reading', { file: f.name }));
     // 0.11 PERF.33: a big project file is read and parsed in the open Worker (the page keeps answering); no Worker: as before
-    if (/\.json$/i.test(f.name) && f.size >= PARSE_ASYNC_FROM) {
+    if (/\.(civilcraft|json)$/i.test(f.name) && f.size >= PARSE_ASYNC_FROM) {   // DC.130
       let pre = null;
       performance.mark?.('cv-open:start');
       const onStage = (stage, q) => { if (stage === 'read' && q.of) busy(t('cv.open.reading', { file: f.name, pct: Math.min(100, Math.floor(100 * q.done / q.of)), n: q.points.toLocaleString('en-US') })); };   // 0.11: how far the read has got
-      try { pre = await parseProjectAsync(f, { max: MAX_POINTS, onStage }); } catch (err) { busy(null); say(t('cv.open.failed', { file: f.name, why: err.message })); return; }
+      try { pre = await parseProjectAsync(f, { max: MAX_POINTS, onStage }); } catch (err) { busy(null); say(t('cv.open.failed', { file: f.name, why: err.message })); await refuseHanded(); return; }
       if (pre) { try { await openParsed(pre, f.name); } finally { busy(null); } return; }
     }
     // 0.11 PERF.33: a big LandXML file: its TIN lists (<Pnts>, <Faces>) are read in the Worker, the rest here (no Worker, or no plain list: as before)
@@ -58,13 +61,13 @@ export function mountFiles(ctx) {
       if (pre) { try { await openLandXml(pre.rest, f.name, pre.cut); } finally { busy(null); } return; }
     }
     // 0.10 PERF.20: a big text file (over 32 MB) is read in parts of 4 MB: LandXML and project files never as one string
-    try { await openText(f.size > ctx.TEXT_PARTS_FROM ? await decodePartsAsync(f) : await f.text(), f.name); } catch (err) { say(t('cad.ui.read.failed', { file: f.name, why: err.message })); } finally { busy(null); }
+    try { await openText(f.size > ctx.TEXT_PARTS_FROM ? await decodePartsAsync(f) : await f.text(), f.name); } catch (err) { say(t('cad.ui.read.failed', { file: f.name, why: err.message })); await refuseHanded(); } finally { busy(null); }
   }
 
   async function openText(text, name, ownUnit = null) {
     const ext = (name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
     const head = (typeof text === 'string' ? text : partsOf(text)[0] || '').slice(0, 400).trimStart();
-    if (ext === 'json' || head.startsWith('{')) return openProject(text, name);
+    if (ext === 'json' || ext === 'civilcraft' || head.startsWith('{')) return openProject(text, name);   // DC.130: by name or by content (an older or renamed file starts with {)
     if (ext === 'xml' || ext === 'landxml' || head.startsWith('<')) return openLandXml(text, name);
     return importPoints(typeof text === 'string' ? text : (text.string ? text.string() : partsOf(text).join('')), name, ownUnit);   // a points file is read as one string; over the string limit it says so
   }
@@ -75,17 +78,17 @@ export function mountFiles(ctx) {
     performance.mark?.('cv-open:start');
     if (typeof text === 'string' && text.length >= PARSE_ASYNC_FROM) {   // 0.11 PERF.33: a big text (a kept copy, a host's file) is parsed in the Worker too
       let pre = null;
-      try { pre = await parseProjectAsync(text, { max: MAX_POINTS }); } catch (err) { say(t('cv.open.failed', { file: name, why: err.message })); return; }
-      if (pre) { try { r = Project.fromJSON(pre.obj, { table: pre.table, total: pre.total }); primeFigures(r.project, pre); } catch (err) { say(t('cv.open.failed', { file: name, why: err.message })); return; } return opened(r, name, from); }
+      try { pre = await parseProjectAsync(text, { max: MAX_POINTS }); } catch (err) { say(t('cv.open.failed', { file: name, why: err.message })); await refuseHanded(); return; }
+      if (pre) { try { r = Project.fromJSON(pre.obj, { table: pre.table, total: pre.total }); primeFigures(r.project, pre); } catch (err) { say(t('cv.open.failed', { file: name, why: err.message })); await refuseHanded(); return; } return opened(r, name, from); }
     }
-    try { r = Project.fromJSON(typeof text === 'string' ? JSON.parse(text) : parseJsonParts(text)); } catch (err) { say(t('cv.open.failed', { file: name, why: err.message })); return; }
+    try { r = Project.fromJSON(typeof text === 'string' ? JSON.parse(text) : parseJsonParts(text)); } catch (err) { say(t('cv.open.failed', { file: name, why: err.message })); await refuseHanded(); return; }
     return opened(r, name, from);
   }
   /** 0.11 PERF.33: a project parsed in the open Worker (parseProjectAsync): the rest of the file is read by fromJSON as always. */
   async function openParsed(pre, name) {
     const from = ctx.openingFrom;
     let r;
-    try { r = Project.fromJSON(pre.obj, { table: pre.table, total: pre.total }); primeFigures(r.project, pre); } catch (err) { say(t('cv.open.failed', { file: name, why: err.message })); return; }
+    try { r = Project.fromJSON(pre.obj, { table: pre.table, total: pre.total }); primeFigures(r.project, pre); } catch (err) { say(t('cv.open.failed', { file: name, why: err.message })); await refuseHanded(); return; }
     return opened(r, name, from);
   }
   async function opened(r, name, from) {
@@ -112,9 +115,9 @@ export function mountFiles(ctx) {
 
   async function openLandXml(text, name, cut = null) {
     let d;
-    try { d = readLandXml(text, cut ? { cut } : undefined); } catch (err) { say(t('cv.open.failed', { file: name, why: err.message })); return; }
+    try { d = readLandXml(text, cut ? { cut } : undefined); } catch (err) { say(t('cv.open.failed', { file: name, why: err.message })); await refuseHanded(); return; }
     performance.mark?.('cv-open:parsed');
-    if (!d.points.length && !d.surfaces.length && !d.alignments.length && !d.networks?.length && !d.features?.length) { say(t('cv.lx.empty', { file: name }) + (d.notes.length ? ' ' + d.notes.join(' ') : '')); return; }
+    if (!d.points.length && !d.surfaces.length && !d.alignments.length && !d.networks?.length && !d.features?.length) { say(t('cv.lx.empty', { file: name }) + (d.notes.length ? ' ' + d.notes.join(' ') : '')); await refuseHanded(); return; }
     if (!(await confirmDiscard())) return;
     const p = new Project(), notes = [...d.notes];
     const missingCrs = d.coordinateSystem ? '' : t('cv.lx.crs.missing');
@@ -128,8 +131,17 @@ export function mountFiles(ctx) {
       p.state.surface.breaklines = s0.breaklines.map((b) => ({ name: b.name.slice(0, 120), pts: b.pts }));
       p.state.surface.boundary = s0.boundary;
       if (s0.faces.length) p.state.surface.tin = { pts: s0.pts, faces: s0.faces };
-      if (d.surfaces.length > 1) notes.push(t('cv.lx.surfaces.more', { name: s0.name, n: d.surfaces.length - 1 }));
     }
+    // civilcraft#6: the other surfaces stay in the project as extra TIN surfaces (saved with it, written back out on export)
+    const rest = d.surfaces.slice(1).filter((x) => x.faces.length), flat = d.surfaces.slice(1).length - rest.length;
+    if (rest.length) {
+      const ids = p.addExtraSurfaces(t('xs.h'), rest.map((x) => ({ name: x.name, from: 'landxml', ...compactTin(x) })));
+      p.undoStack.length = 0; p.redoStack.length = 0;   // a fresh project: opening is not an undo step
+      const kept = ids.length;
+      notes.push(t('cv.lx.surfaces.kept', { name: s0.name, n: kept, list: rest.slice(0, kept).map((x) => '"' + x.name + '"').join(', ') }));
+      if (kept < rest.length) notes.push(t('xs.open.dropped', { n: rest.length - kept }));
+    }
+    if (flat) notes.push(t('cv.lx.surfaces.notin', { n: flat }));
     for (const a of d.alignments) {
       const prof = a.profiles[0], profName = cleanText(prof?.name, 120).trim();
       p.state.alignments.push({ id: p.nextId('a'), name: a.name.slice(0, 120), start: a.start, pis: a.pis, pvis: prof ? prof.pvis : [], ...(profName ? { profName } : {}),
@@ -264,7 +276,7 @@ export function mountFiles(ctx) {
     let obj;
     try { obj = olderCopy(ctx.project.toJSON()); } catch { say(t('file.older.full')); return false; }
     delete obj.pair;
-    const name = fileStem() + ' (0.10).civilcraft.json';   // i18n-ignore: a file name
+    const name = fileStem() + ' (0.10).civilcraft';   // i18n-ignore: a file name   // DC.130
     download(JSON.stringify(obj, null, 1), name, 'application/json');
     say(t('file.older.saved', { file: name }));
     return true;
@@ -275,6 +287,7 @@ export function mountFiles(ctx) {
     if (!ctx.project.points.length && !r.surface && !s.alignments.length && !(s.features || []).length) { say(t('cv.export.none')); return; }
     const surfaces = [];
     if (r.surface) surfaces.push({ name: s.surface.name || t('surface.eg'), desc: t('surface.eg'), surface: r.surface, breaklines: ctx.project.egBreaklines(), boundary: s.surface.boundary });
+    for (const x of ctx.project.extraForExport()) surfaces.push({ name: x.name, desc: t('xs.h'), surface: x.surface });   // civilcraft#6: the extra TIN surfaces
     const g = ctx.graded();
     if (g.surface) surfaces.push({ name: t('cv.lx.proposed'), desc: t('cv.lx.proposed.desc', { n: s.pads.length }), surface: g.surface });
     const xml = writeLandXmlChunks({   // PERF.26 (perf-finish-11): chunks; .output() below is the same string up to 300 MB of text, a Blob past it

@@ -107,5 +107,17 @@
   "sp.pk.nobays": "Ndaipóri plaza ojekera: emboguapy lote tuichave térã plaza iʼũve.",
   "sp.pk.fine": "Vehículo ojejuhu plaza hasyvévape ndojeʼe vecino ha ojupa ángulo de dirección tope-pe.",
   "sp.pk.trouble": "{n} plaza vecina ojehupyty ha {p} límite de dirección térã articulación ojehupyty.",
-  "sp.pk.note": "Plaza hasyvévape ha'e última fila-pe último. Trayectoria ha'e giro suavizado pasillo-gui; conductor real ikatu iporã térã iiʼỹ hag."
+  "sp.pk.note": "Plaza hasyvévape ha'e última fila-pe último. Trayectoria ha'e giro suavizado pasillo-gui; conductor real ikatu iporã térã iiʼỹ hag.",
+  "sp.fig.field": "Figura",
+  "sp.fig.value": "Valor",
+  "sp.fig.source": "Dónde se leyó",
+  "sp.fig.check": "Verificado por una persona",
+  "sp.fig.link": "abrir el texto",
+  "sp.fig.read": "leída el {date}",
+  "sp.fig.notchecked": "no verificado",
+  "sp.fig.checked": "verificado {date}",
+  "sp.fig.tick": "Marcar {field} como verificado contra su fuente",
+  "sp.fig.some": "{n} de {total} cifras verificadas. Una cifra no queda verificada hasta que una persona la marque contra el texto que cita.",
+  "sp.fig.all": "Las {total} cifras marcadas como verificadas contra sus fuentes.",
+  "sp.fig.dropped": "Cifras omitidas porque su fuente estaba incompleta: {list}."
 }

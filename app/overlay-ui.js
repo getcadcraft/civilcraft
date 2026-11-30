@@ -28,13 +28,16 @@ export function mountOverlay(mc) {
     mc.secUi.overlay(ctx, (x, y) => v.toScreen(x, y), C.action);   // 0.4 V13: the section on show
     if (ST.project.state.display.gradeOverlay) mc.flUi.gradeLayer(ctx, (x, y) => v.toScreen(x, y), C, ST.sel, LABEL_FONT);   // 0.5 WL.21: screen only
     mc.swUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel);   // 0.6 WL.28: the selected swept path, its vehicle where the slider is
+    for (const f of ST.mounts.overlays) { ctx.save(); try { f(ctx, v, ST.sel); } catch { /* an add-on's drawing never stops the plan */ } ctx.restore(); }   // 0.12 SW.4: add-ons' overlays (civilcraft.mounts.overlay)
     mc.lsUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel);   // 0.7 LD: the selected plant, bed or hedge; the plant under the pointer
     mc.plUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel);   // 0.7 PL: the selection, its grips, and what fails (red)
     mc.pfUi.overlay(ctx, (x, y) => v.toScreen(x, y), C);   // 0.8 SU.914 rest: the saved free-section lines
+    mc.mtUi.overlay(ctx, (x, y) => v.toScreen(x, y), C);   // 0.12 SU.2032: the line being measured along, the two points, the rubber band
     mc.solarUi.overlay(ctx, (x, y) => v.toScreen(x, y), C);   // 0.8 EG.15: ground PV tables
     mc.geoUi.overlay(ctx, (x, y) => v.toScreen(x, y), C);   // 0.8 EG.10/CV.1 (civil-geo_PART_3): junctions, striping, signs, crossings, turnouts
     mc.wmUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel);   // 0.8 LC.16: water nodes, pipes, pressures
     mc.rvUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel);   // 0.8 SU.957: rivers, cut lines, the flood extent when shown
+    mc.dpUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, LABEL_FONT, v.viewBounds());   // 0.12 CV.7: design points, diamonds with their number, elevation and description
     mc.flUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel, LABEL_FONT);   // 0.4 V14: the selected feature line, its elevations and grades
     const a = mc.selAl();
     if (a) {
@@ -113,11 +116,7 @@ export function mountOverlay(mc) {
       ctx.strokeStyle = ST.tool === 'parcel' || ST.tool === 'mass' ? C.ink2 : ST.tool === 'catchment' ? C.cyan || C.blue : ST.tool === 'pad' || ST.tool === 'pipe' ? C.blue : ST.tool === 'alignment' ? C.red : ST.tool === 'boundary' ? C.ink2 : ST.tool === 'feature' ? C.green || C.orange : ST.tool === 'measure' ? C.action : C.orange;
       ctx.lineWidth = 2; ctx.setLineDash(ST.tool === 'boundary' ? [7, 5] : ST.tool === 'measure' ? [4, 3] : []);
       if (ST.tool === 'feature' && ST.draft.length) {   // 0.6 WL.24: arcs drawn as arcs, the one being drawn through its curve point
-        const dp = ST.draft.map((p) => ({ ...p, z: 0 }));
-        if (ST.flMid && ST.cursor) { const b = bulgeThrough(dp[dp.length - 1], ST.flMid, ST.cursor); if (b) dp[dp.length - 1].b = b; }
-        if (ST.cursor) dp.push({ x: ST.cursor.x, y: ST.cursor.y, z: 0 });
-        path(flattenFl({ pts: dp, closed: false }), false); ctx.stroke();
-        if (ST.flMid) { const q = S(ST.flMid); ctx.strokeStyle = C.orange; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, 5, 0, Math.PI * 2); ctx.stroke(); }
+        mc.flUi.draftOverlay(ctx, S, C, ST.draft, ST.cursor || null);   // 0.12 SU.2168: the PIs placed so far with their tangent curves as they will be (features-edit-ui.js)
       } else if (pts.length >= 2) { path(pts, (ST.tool === 'pad' || ST.tool === 'boundary' || ST.tool === 'catchment' || ST.tool === 'parcel' || ST.tool === 'mass' || (ST.tool === 'measure' && ST.measClosed) || mc.lsUi.closedTool(ST.tool)) && pts.length >= 3); ctx.stroke(); }
       ctx.setLineDash([]);
       ST.draft.forEach((p) => grip(p, true));

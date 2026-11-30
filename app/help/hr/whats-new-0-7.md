@@ -2,7 +2,7 @@
 title: Novosti u verziji 0.7 (ranije)
 summary: CivilCraft 0.7 donosi radni prostor Dalekovodi (nadzemne vodove i podzemne kabele s vlastitim knjižnicama, progib i napetost, provjere razmaka i čvrstoće, tablice zatezanja, količine, listove i GIS), radni prostor Krajobraz (popis biljaka, planove sadnje i popise, uređenje terena, popločenje, zidove i stube, alat za izračun navodnjavanja, listove krajobraza i slobodne objekte), mase zgrada s ograničenjima zoniranja koja upisujete i satima sunca, klotoidne prijelaznice, koridore izgrađene od dijelova sa svake strane, izvoz u USD te više alata za AI pomoćnike.
 keywords: novosti 0.7, raniје izdanje, bilješke o izdanju, dnevnik promjena, promjene, 0.7, verzija, nove značajke, krajobraz, radni prostor krajobraza, popis biljaka, biljke, sadnja, popis sadnje, gredica, živica, uređenje terena, platforma, nasip, jarak, visinska kota, analiza nagiba, zadržavanje vode, popločenje, staza, zid, rubnjak, rampa, stube, navodnjavanje, prskalica, kap po kap, listovi krajobraza, slobodni objekt, masa zgrade, bruto površina poda, zoniranje, odmak, omotnica, ravnina neba, koeficijent iskorištenosti, pokrivenost, sati sunca, sjena, ifc, razradi u BimCraft, prijelaznica, klotoida, sklop, slivnik, pločnik, usd, pomoćnici, jedinice, portugalski
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Ovo je što se promijenilo u CivilCraftu 0.7 u odnosu na 0.6. Najveći novi dijelovi su radni prostori Dalekovodi i Krajobraz te mase zgrada.

@@ -18,7 +18,7 @@
  * Every failure is a plain problem in the shared Problems shape (rule 29). The nodal matrix is dense: thousands of nodes belong on the
  * workstation benchmark, not in a browser tab.
  */
-import { solveLinear, problem } from './numeric.js';
+import { solveLinear, problem, msg } from './numeric.js';
 
 export const G = 9.80665;
 const MIN_SLOPE = 1e-9;
@@ -74,7 +74,7 @@ export function linkLaw(l, kind = 'water') {
       const loss = (m) => { const Re = 4 * Math.abs(m) / (Math.PI * D * fl.mu); return friction(Re, rr) * L * R * T * Z / (D * A * A) * m * Math.abs(m); };
       return { loss, slope: (m) => Math.max(slopeOf(loss, m), MIN_SLOPE) };
     }
-    default: throw new Error(`link ${l.id}: unknown type ${l.type}`);
+    default: throw new Error(`link ${l.id}: unknown type ${l.type}`) /* i18n-ignore: developer assertion on a malformed network object */;
   }
 }
 
@@ -91,13 +91,13 @@ export function solveNetwork(net, opts = {}) {
   const links = [];
   for (const l of net.links) {
     const a = byId.get(l.from), b = byId.get(l.to);
-    if (a == null || b == null) { problems.push(problem('link.node', 'error', `Link ${l.id} joins a node that does not exist.`, [{ kind: 'link', id: l.id }])); continue; }
+    if (a == null || b == null) { problems.push(problem('link.node', 'error', msg('ccnet.fluid.link.node', { id: l.id }), [{ kind: 'link', id: l.id }])); continue; }
     let law; try { law = linkLaw(l, kind); } catch (e) { problems.push(problem('link.params', 'error', e.message, [{ kind: 'link', id: l.id }])); continue; }
     if (law) links.push({ l, a, b, law });
   }
   if (problems.some((p) => p.severity === 'error')) return { ok: false, problems, nodes: {}, links: {}, iterations: 0, residual: NaN, notes };
   const fixedCount = nodes.length - free.length;
-  if (!fixedCount) { problems.push(problem('network.nofixed', 'error', 'The network has no reservoir or fixed-pressure node, so the flows have no reference.', [{ kind: 'network', id: 'all' }])); return { ok: false, problems, nodes: {}, links: {}, iterations: 0, residual: NaN, notes }; }
+  if (!fixedCount) { problems.push(problem('network.nofixed', 'error', msg('ccnet.fluid.nofixed'), [{ kind: 'network', id: 'all' }])); return { ok: false, problems, nodes: {}, links: {}, iterations: 0, residual: NaN, notes }; }
   const top = Math.max(...nodes.map((m) => fixedOf(m) ?? -Infinity));
   const H = nodes.map((n) => { const f = fixedOf(n); return f != null ? f : top; });
   const demand = nodes.map((n) => n.demand || 0);
@@ -123,7 +123,7 @@ export function solveNetwork(net, opts = {}) {
     const cont = free.map((ni) => net_in[ni] - demand[ni]);       // A21 Q − q
     const b = free.map((_, r) => rhs[r] + cont[r]);
     const dH = nu ? solveLinear(N, b) : [];
-    if (!dH) { problems.push(problem('network.singular', 'error', 'The nodal equations are singular: part of the network is not connected to a reservoir, or a link is closed so that some nodes are cut off.', [{ kind: 'network', id: 'all' }])); return { ok: false, problems, nodes: {}, links: {}, iterations, residual: NaN, notes }; }
+    if (!dH) { problems.push(problem('network.singular', 'error', msg('ccnet.fluid.singular'), [{ kind: 'network', id: 'all' }])); return { ok: false, problems, nodes: {}, links: {}, iterations, residual: NaN, notes }; }
     free.forEach((ni, r) => { H[ni] += dH[r]; });
     let dq = 0, sq = 0;
     links.forEach((k, i) => {
@@ -132,35 +132,35 @@ export function solveNetwork(net, opts = {}) {
     });
     const ni2 = new Array(nodes.length).fill(0); links.forEach((k, i) => { ni2[k.b] += Q[i]; ni2[k.a] -= Q[i]; });
     resid = Math.max(0, ...free.map((ni) => Math.abs(ni2[ni] - demand[ni])));
-    if (!Number.isFinite(sq)) { problems.push(problem('network.diverged', 'error', 'The iteration diverged (flows are not finite). Check pump curves and closed links.', [{ kind: 'network', id: 'all' }])); return { ok: false, problems, nodes: {}, links: {}, iterations, residual: NaN, notes }; }
+    if (!Number.isFinite(sq)) { problems.push(problem('network.diverged', 'error', msg('ccnet.fluid.diverged'), [{ kind: 'network', id: 'all' }])); return { ok: false, problems, nodes: {}, links: {}, iterations, residual: NaN, notes }; }
     if (dq / Math.max(sq, 1e-30) < (opts.tol || 1e-8) && resid < 1e-6 * Math.max(1, sq)) converged = true;
   }
-  if (!converged) problems.push(problem('network.noconverge', 'error', `No steady solution after ${iterations} iterations (largest continuity error ${resid.toExponential(2)}).`, [{ kind: 'network', id: 'all' }]));
+  if (!converged) problems.push(problem('network.noconverge', 'error', msg('ccnet.fluid.noconverge', { n: iterations, err: resid.toExponential(2) }), [{ kind: 'network', id: 'all' }]));
   const outNodes = {}, outLinks = {};
   nodes.forEach((n, i) => {
-    if (kind === 'gas') { const p2 = H[i]; if (p2 < 0) problems.push(problem('gas.collapse', 'error', `Node ${n.id}: the pressure would be negative; the pipes cannot deliver this demand.`, [{ kind: 'node', id: n.id }])); outNodes[n.id] = { H: p2, p: Math.sqrt(Math.max(p2, 0)), demand: demand[i] }; }
+    if (kind === 'gas') { const p2 = H[i]; if (p2 < 0) problems.push(problem('gas.collapse', 'error', msg('ccnet.fluid.gascollapse', { id: n.id }), [{ kind: 'node', id: n.id }])); outNodes[n.id] = { H: p2, p: Math.sqrt(Math.max(p2, 0)), demand: demand[i] }; }
     else outNodes[n.id] = { H: H[i], head: H[i], p: (H[i] - (n.z || 0)) * 998.2 * G, pressureHead: H[i] - (n.z || 0), demand: demand[i] };
   });
   links.forEach((k, i) => {
     const r = { Q: Q[i], loss: H[k.a] - H[k.b], status: 'open' };
     if (k.l.D && kind === 'water') r.v = Q[i] / area(k.l.D);
-    if (k.l.type === 'pump' && Q[i] < -1e-9) problems.push(problem('pump.reverse', 'warning', `Pump ${k.l.id} would run backwards; its check valve closes it.`, [{ kind: 'link', id: k.l.id }]));
+    if (k.l.type === 'pump' && Q[i] < -1e-9) problems.push(problem('pump.reverse', 'warning', msg('ccnet.fluid.pumpreverse', { id: k.l.id }), [{ kind: 'link', id: k.l.id }]));
     outLinks[k.l.id] = r;
   });
   for (const l of net.links) if (l.status === 'closed') outLinks[l.id] = { Q: 0, loss: H[byId.get(l.from)] - H[byId.get(l.to)], status: 'closed' };
-  if (kind === 'gas') notes.push('Gas: isothermal long-pipe law, kinetic term neglected.');
+  if (kind === 'gas') notes.push(msg('ccnet.fluid.gasnote'));
   return { ok: converged, iterations, nodes: outNodes, links: outLinks, residual: resid, problems, notes };
 }
 
 /** Limits check on a solved network: velocity, minimum and maximum pressure head. → problems with req/found (Problems shape) */
 export function checkNetwork(net, res, lim = {}) {
   const out = [];
-  for (const l of net.links) { const r = res.links[l.id]; if (!r || r.v == null) continue; if (lim.vMax && Math.abs(r.v) > lim.vMax) out.push(problem('velocity.max', 'warning', `Link ${l.id}: velocity ${Math.abs(r.v).toFixed(2)} m/s is over ${lim.vMax} m/s.`, [{ kind: 'link', id: l.id }], { req: { op: '<=', value: lim.vMax, unit: 'm/s' }, found: { value: Math.abs(r.v), unit: 'm/s' } })); }
+  for (const l of net.links) { const r = res.links[l.id]; if (!r || r.v == null) continue; if (lim.vMax && Math.abs(r.v) > lim.vMax) out.push(problem('velocity.max', 'warning', msg('ccnet.fluid.velocity', { id: l.id, v: Math.abs(r.v).toFixed(2), max: lim.vMax }), [{ kind: 'link', id: l.id }], { req: { op: '<=', value: lim.vMax, unit: 'm/s' }, found: { value: Math.abs(r.v), unit: 'm/s' } })); }
   for (const n of net.nodes) {
     const r = res.nodes[n.id]; if (!r) continue;
-    if (net.kind === 'gas') { if (lim.pMin && r.p < lim.pMin) out.push(problem('pressure.min', 'warning', `Node ${n.id}: pressure ${(r.p / 1e5).toFixed(2)} bar is under ${(lim.pMin / 1e5).toFixed(2)} bar.`, [{ kind: 'node', id: n.id }], { req: { op: '>=', value: lim.pMin, unit: 'Pa' }, found: { value: r.p, unit: 'Pa' } })); continue; }
-    if (lim.hMin != null && r.pressureHead < lim.hMin) out.push(problem('pressure.min', 'warning', `Node ${n.id}: pressure head ${r.pressureHead.toFixed(1)} m is under ${lim.hMin} m.`, [{ kind: 'node', id: n.id }], { req: { op: '>=', value: lim.hMin, unit: 'm' }, found: { value: r.pressureHead, unit: 'm' } }));
-    if (lim.hMax != null && r.pressureHead > lim.hMax) out.push(problem('pressure.max', 'warning', `Node ${n.id}: pressure head ${r.pressureHead.toFixed(1)} m is over ${lim.hMax} m.`, [{ kind: 'node', id: n.id }], { req: { op: '<=', value: lim.hMax, unit: 'm' }, found: { value: r.pressureHead, unit: 'm' } }));
+    if (net.kind === 'gas') { if (lim.pMin && r.p < lim.pMin) out.push(problem('pressure.min', 'warning', msg('ccnet.fluid.barmin', { id: n.id, p: (r.p / 1e5).toFixed(2), min: (lim.pMin / 1e5).toFixed(2) }), [{ kind: 'node', id: n.id }], { req: { op: '>=', value: lim.pMin, unit: 'Pa' }, found: { value: r.p, unit: 'Pa' } })); continue; }
+    if (lim.hMin != null && r.pressureHead < lim.hMin) out.push(problem('pressure.min', 'warning', msg('ccnet.fluid.headmin', { id: n.id, h: r.pressureHead.toFixed(1), min: lim.hMin }), [{ kind: 'node', id: n.id }], { req: { op: '>=', value: lim.hMin, unit: 'm' }, found: { value: r.pressureHead, unit: 'm' } }));
+    if (lim.hMax != null && r.pressureHead > lim.hMax) out.push(problem('pressure.max', 'warning', msg('ccnet.fluid.headmax', { id: n.id, h: r.pressureHead.toFixed(1), max: lim.hMax }), [{ kind: 'node', id: n.id }], { req: { op: '<=', value: lim.hMax, unit: 'm' }, found: { value: r.pressureHead, unit: 'm' } }));
   }
   return out;
 }

@@ -1,0 +1,323 @@
+#!/usr/bin/env node
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * test-ors4-sheet.mjs — 0.12 ORS4.3: sheet metal on the mesh kernel (sheet-mesh.js) and its flat pattern (sheet-unfold.js).
+ * No OpenCascade. Every flat length is checked against a bend allowance worked by hand (the numbers are written out below,
+ * not taken from the code under test): BA = θ (r + K t), deduction BD = 2 (r + t) tan(θ/2) − BA.
+ *   node tools/partcraft-test/test-ors4-sheet.mjs [--verbose]    (or runOrs4SheetTests() from bin/test-partcraft.mjs)
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO = path.resolve(HERE, '../..');
+const DEV = path.join(REPO, 'public_html/assets/apps/partcraft/dev/');
+const PI = Math.PI;
+
+// ---- worked by hand (mm, K = 0.44)
+const BA90_22 = 4.523893421169302;    // 90°, r 2, t 2:   (π/2)(2 + 0.88)  = 1.5707963267949 × 2.88
+const BA45_22 = 2.261946710584651;    // 45°, r 2, t 2:   half of it
+const BA90_21 = 3.832743037379548;    // 90°, r 2, t 1:   (π/2)(2 + 0.44)  = 1.5707963267949 × 2.44
+const BA90_11 = 2.261946710584651;    // 90°, r 1, t 1:   (π/2)(1 + 0.44)
+const BA_CLOSED = 1.3823007675795091; // 180°, r 0, t 1:  π × 0.44
+const BA_OPEN = 4.523893421169302;    // 180°, r 1, t 1:  π × 1.44
+const BA_TEAR = 5.277875658030853;    // 210°, r 1, t 1:  (7π/6) × 1.44
+const BA_ROLL = 11.498229112138642;   // 270°, r 2, t 1:  (3π/2) × 2.44
+
+export async function runOrs4SheetTests({ ok, section, M }) {
+  const S = await import(DEV + 'sketch.js');
+  const P = await import(DEV + 'part.js');
+  const K = await import(DEV + 'kernel.js');
+  const U = await import(DEV + 'sheet-unfold.js');
+  const SM = await import(DEV + 'sheetmetal.js');
+  const EX = await import(DEV + 'export.js');
+  const X2 = await import(DEV + 'dxf2000-export.js');
+  const I18N = await import(DEV + 'i18n.js');
+  I18N.init({ locale: 'en', strings: JSON.parse(fs.readFileSync(DEV + 'lang/en.json', 'utf8')) });
+  const near = (a, b, t = 1e-9) => Math.abs(a - b) <= t;
+  const front = { kind: 'base', name: 'front' };
+  const sketchOn = (part, draw, plane = front) => { const sk = S.newSketch(); draw(sk); return P.addFeature(part, 'sketch', { plane, sketch: sk }); };
+  const chain = (sk, pts) => { let prev = null; for (let i = 0; i + 1 < pts.length; i++) prev = S.addLine(sk, prev ? prev.p2 : pts[i], pts[i + 1]); };
+  const loop = (sk, pts) => { const first = S.addLine(sk, pts[0], pts[1]); let prev = first; for (let i = 2; i < pts.length; i++) prev = S.addLine(sk, prev.p2, pts[i]); S.addLine(sk, prev.p2, first.p1); };
+  const build = (part) => K.regenerate(part, M, { checkpoints: false });
+  const allOk = (r) => [...r.results.values()].every((x) => x.status === 'ok');
+  const why = (r) => [...r.results].filter(([, x]) => x.status !== 'ok').map(([k, x]) => `${k}: ${x.message}`).join('; ');
+  const flat = (part) => { const r = build(part); if (!allOk(r)) throw new Error(why(r)); return { r, fl: U.flatFromRegen(part, r) }; };
+  const W = (fl) => fl.box.x1 - fl.box.x0, H = (fl) => fl.box.y1 - fl.box.y0;
+  const kinds = (fl) => fl.segs.reduce((m, s) => ({ ...m, [s.type]: (m[s.type] || 0) + 1 }), {});
+  /** A w × h plate on the front plane, t thick; edge(i): the top face's edge bottom, right, top, left. */
+  const plate = (w = 100, h = 60, t = 2, r = 2, extra = {}) => {
+    const part = P.newPart('Bracket'); let ids;
+    const sk = sketchOn(part, (s) => { S.addRect(s, [0, 0], [w, h]); ids = s.entities.filter((e) => e.type === 'line').map((e) => e.id); });
+    const base = P.addFeature(part, 'sheetbase', { sketch: sk.id, t, r, k: 0.44, ...extra });
+    const mids = [[w / 2, 0, t], [w, h / 2, t], [w / 2, h, t], [0, h / 2, t]];
+    return { part, base, edge: (i) => ({ faces: [`${base.id}.end`, `${base.id}.side:${ids[i]}`], at: mids[i] }) };
+  };
+  const edgeNear = (r, at, type = 'line') => { const e = r.edges.filter((x) => x.type === type).sort((a, b) => Math.hypot(...a.at.map((v, i) => v - at[i])) - Math.hypot(...b.at.map((v, i) => v - at[i])))[0]; return { faces: [...e.faces], at: [...e.at] }; };
+  const test = (name, fn) => { try { fn(); } catch (e) { ok(false, `${name}: ${e.stack || e.message}`); } };
+
+  section('ORS4.3: edge flange, reliefs, holes (mesh kernel)');
+  test('edge flange', () => {
+    const { part, edge } = plate();
+    const f = P.addFeature(part, 'sheetflange', { edge: edge(2), angle: 90, length: 20 });
+    let { r, fl } = flat(part);
+    ok(r.stats.bodies === 1 && near(r.stats.bbox.max[1], 64, 1e-6) && near(r.stats.bbox.max[2], 24, 1e-6), '90° flange: one body, outside face at y 64, top at z 24');
+    ok(kinds(fl).line === 4 && near(W(fl), 100) && near(H(fl), 60 + BA90_22 + 20) && near(fl.area, 100 * (80 + BA90_22), 1e-8), `flat 100 × (60 + ${BA90_22} + 20) = ${H(fl)}`);
+    ok(fl.bends.length === 1 && near(fl.bends[0].a[1], 60 + BA90_22 / 2) && near(Math.abs(fl.bends[0].b[0] - fl.bends[0].a[0]), 100) && fl.bends[0].up && near(fl.bends[0].ba, BA90_22, 1e-12) && near(fl.bends[0].deduction, 8 - BA90_22, 1e-12), 'bend line in the middle of the bend, UP, allowance and deduction 8 − BA');
+    f.offsets = [10, 10]; ({ fl } = flat(part));
+    ok(near(fl.area, 6000 - 16 + 80 * (BA90_22 + 20), 1e-6) && kinds(fl).line === 12 && near(Math.min(fl.bends[0].a[0], fl.bends[0].b[0]), 10) && near(Math.max(fl.bends[0].a[0], fl.bends[0].b[0]), 90), 'offsets 10 / 10: two 2 × 4 reliefs as notches, 12 lines, bend line x 10…90');
+    f.offsets = [0, 0]; f.flip = true; ({ r, fl } = flat(part));
+    ok(near(r.stats.bbox.min[2], -22, 1e-6) && near(H(fl), 80 + BA90_22) && !fl.bends[0].up, 'flipped: bends down, the same flat, marked DOWN');
+    f.flip = false; f.angle = 45; ({ fl } = flat(part));
+    ok(near(H(fl), 80 + BA45_22), `45°: 60 + ${BA45_22} + 20`);
+    f.angle = 90;
+    const hs = sketchOn(part, (s) => S.addCircle(s, [30, 30], 5)); P.addFeature(part, 'extrude', { sketch: hs.id, op: 'cut', end: 'mid', depth: 10 });
+    const ls = sketchOn(part, (s) => S.addCircle(s, [50, -14], 3), { kind: 'base', name: 'top' }); P.addFeature(part, 'extrude', { sketch: ls.id, op: 'cut', end: 'mid', depth: 200 });
+    ({ fl } = flat(part));
+    const circles = fl.segs.filter((s) => s.type === 'circle').sort((a, b) => b.r - a.r);
+    ok(circles.length === 2 && near(circles[0].r, 5) && near(circles[0].c[0], 30, 1e-4) && near(circles[1].c[1], 60 + BA90_22 + 10, 1e-4), 'a hole in the plate and one in the leg: true circles, the leg one at y 60 + BA + 10');
+    ok(near(fl.area, 100 * (80 + BA90_22) - 34 * PI, 1e-6), 'area less both holes');
+    const dxf = EX.dxfFlat(fl);
+    ok(dxf.counts.line === 4 && dxf.counts.circle === 2 && dxf.counts.bend === 1 && X2.dxf2000Flat(fl).counts.circle === 2, 'DXF R12 and R2000 from the same flat');
+  });
+
+  section('ORS4.3: bent base flange: cuts through bends, flanges on it');
+  test('bent', () => {
+    const U0 = () => { const part = P.newPart('Channel'); const sk = sketchOn(part, (s) => chain(s, [[0, 30], [0, 0], [40, 0], [40, 30]])); P.addFeature(part, 'sheetbase', { sketch: sk.id, t: 2, r: 2, k: 0.44, depth: 50 }); return part; };
+    const L = 84 + 2 * BA90_22;   // legs 26, 32, 26 between the bends (thickness inside, so the drawn face is the outer one: setback 4)
+    let part = U0(), { r, fl } = flat(part);
+    ok(fl.kind === 'bent' && near(W(fl), L) && near(H(fl), 50) && kinds(fl).line === 4 && fl.bends.length === 2 && near(fl.bends[0].a[0], 26 + BA90_22 / 2) && fl.bends.every((b) => !b.up), `U channel: ${L} × 50, two bends down`);
+    const hs = sketchOn(part, (s) => S.addCircle(s, [2, -25], 1.5), { kind: 'base', name: 'top' });
+    P.addFeature(part, 'extrude', { sketch: hs.id, op: 'cut', end: 'blind', depth: 10, two: true, depth2: 10 });
+    const cut = flat(part);
+    const hole = cut.fl.segs.filter((s) => s.type !== 'line' || s.a[0] > 20);
+    ok(cut.r.stats.volume < r.stats.volume - 20 && cut.fl.area < L * 50 - 5 && cut.fl.area > L * 50 - 12 && hole.length >= 1 && near(W(cut.fl), L), `a hole drilled through a bend comes along in the flat (area down ${(L * 50 - cut.fl.area).toFixed(3)} mm²)`);
+    part = U0(); r = build(part);
+    P.addFeature(part, 'sheetflange', { edge: edgeNear(r, [40, 30, 25]), angle: 90, length: 10 });
+    ({ fl } = flat(part));
+    ok(near(W(fl), L + BA90_22 + 10) && fl.bends.length === 3, `an edge flange on the bent base's leg: ${L + BA90_22 + 10} long`);
+  });
+
+  section('ORS4.3: flanges on flanges, curved edges');
+  test('flange on flange', () => {
+    const { part, edge } = plate();
+    P.addFeature(part, 'sheetflange', { edge: edge(2), angle: 90, length: 20 });
+    let r = build(part);
+    P.addFeature(part, 'sheetflange', { edge: edgeNear(r, [50, 62, 24]), angle: 90, length: 8 });
+    let { fl } = flat(part);
+    ok(near(H(fl), 60 + 20 + 8 + 2 * BA90_22), 'a flange on a flange tip: 60 + BA + 20 + BA + 8');
+    part.features.pop(); r = build(part);
+    P.addFeature(part, 'sheetflange', { edge: edgeNear(r, [100, 62, 14]), angle: 90, length: 8 });
+    ({ fl } = flat(part));
+    ok(near(W(fl), 100 + BA90_22 + 8), 'a flange on the side edge of a flange leg: 100 + BA + 8 wide');
+  });
+  test('disc', () => {
+    const part = P.newPart('Disc'); const sk = sketchOn(part, (s) => S.addCircle(s, [0, 0], 50)); P.addFeature(part, 'sheetbase', { sketch: sk.id, t: 1, r: 2, k: 0.44 });
+    let r = build(part);
+    P.addFeature(part, 'sheetflange', { edge: edgeNear(r, [41, 27, 1], 'circle'), angle: 90, length: 10 });
+    const got = flat(part);
+    const R = 50 + BA90_21 + 10;
+    ok(got.r.stats.bodies === 1 && got.fl.segs.length === 1 && got.fl.segs[0].type === 'circle' && near(got.fl.segs[0].r, R) && near(got.fl.area, PI * R * R, 1e-6), `a 90° flange round a Ø100 disc: one circle R ${R}`);
+    ok(got.fl.bends[0].arc && near(got.fl.bends[0].arc.r, 50 + BA90_21 / 2) && got.fl.notes.length === 1 && /estimate/.test(got.fl.notes[0]) && /stretches or shrinks/.test(got.r.results.get(part.features.at(-1).id).warning), 'its bend line is a circle, and both the feature and the flat say it is an estimate');
+    ok(EX.dxfFlat(got.fl).text.split('\r\n').filter((l) => l === 'CIRCLE').length === 2, 'DXF: the outline circle and the bend circle');
+  });
+  test('flanged hole', () => {
+    const part = P.newPart('Holed'); const sk = sketchOn(part, (s) => { S.addRect(s, [-40, -40], [40, 40]); S.addCircle(s, [0, 0], 15); }); P.addFeature(part, 'sheetbase', { sketch: sk.id, t: 1, r: 2, k: 0.44 });
+    const r = build(part);
+    P.addFeature(part, 'sheetflange', { edge: edgeNear(r, [11, 11, 1], 'circle'), angle: 90, length: 5 });
+    const { fl } = flat(part), c = fl.segs.find((s) => s.type === 'circle');
+    ok(c && near(c.r, 15 - BA90_21 - 5, 1e-6) && near(fl.area, 6400 - PI * c.r * c.r, 1e-6), `a flange round a hole: the blank's hole R 15 − BA − 5 = ${15 - BA90_21 - 5}`);
+  });
+
+  section('ORS4.3: hems and contour flange');
+  test('hems', () => {
+    for (const [hem, extra, ba, leg] of [['closed', { length: 8 }, BA_CLOSED, 8], ['open', { length: 8, gap: 2 }, BA_OPEN, 8], ['teardrop', { length: 3, r: 1, angle: 210 }, BA_TEAR, 3], ['rolled', { r: 2, angle: 270 }, BA_ROLL, 0]]) {
+      const { part, edge } = plate(50, 30, 1, 1);
+      P.addFeature(part, 'sheethem', { edge: edge(2), hem, ...extra });
+      const { r, fl } = flat(part);
+      ok(r.stats.bodies === 1 && near(H(fl), 30 + ba + leg) && near(fl.bends[0].ba, ba, 1e-12) && kinds(fl).line === 4, `${hem} hem: 30 + ${ba} + ${leg} = ${H(fl)}`);
+    }
+    const open = plate(50, 30, 1, 1); P.addFeature(open.part, 'sheethem', { edge: open.edge(2), hem: 'open', gap: 2, length: 8 });
+    ok(near(build(open.part).stats.bbox.max[2], 4, 1e-4), 'open hem, gap 2, t 1: the outer face 4 above the bottom (t + gap + t)');
+    const long = plate(50, 30, 1, 1); const h = P.addFeature(long.part, 'sheethem', { edge: long.edge(2), hem: 'teardrop', r: 1, angle: 210, length: 12 });
+    ok(/would run into the sheet/.test(build(long.part).results.get(h.id).message), 'a teardrop return that would run into the sheet is refused');
+  });
+  test('contour', () => {
+    const { part, edge } = plate();
+    const cs = sketchOn(part, (s) => chain(s, [[0, 0], [0, 20], [15, 20]]), { kind: 'base', name: 'right' });
+    P.addFeature(part, 'sheetcontour', { edge: edge(2), sketch: cs.id });
+    const { fl } = flat(part);
+    // the first corner at the edge, then one turn away: first line 20 − (r + t) = 16 after its bend, second 15 − 4 = 11
+    ok(near(H(fl), 60 + BA90_22 + 16 + BA90_22 + 11) && fl.bends.length === 2 && fl.bends[0].up && !fl.bends[1].up, `contour (up 20, out 15): 60 + BA + 16 + BA + 11 = ${H(fl)}, one bend up, one down`);
+  });
+
+  section('ORS4.3: miter flange and corner closure');
+  test('miter', () => {
+    for (const gap of [0, 1]) {
+      const { part, edge } = plate();
+      P.addFeature(part, 'sheetmiter', { edges: [edge(2), edge(1)], angle: 90, length: 20, gap });
+      const { r, fl } = flat(part);
+      // the end is cut square to the sheet and closes on the inner faces: along the leg the end sits r = 2 past the corner,
+      // less gap / √2
+      const end = 100 + 2 - gap / Math.SQRT2;
+      const ys = fl.segs.filter((s) => s.type === 'line' && near(s.a[1], s.b[1], 1e-6) && near(s.a[1], 80 + BA90_22, 1e-6));
+      ok(r.stats.bodies === 1 && ys.length === 1 && near(Math.max(ys[0].a[0], ys[0].b[0]), end, 1e-6) && !fl.notes.length && near(W(fl), 100 + BA90_22 + 20), `two mitered 90° flanges, gap ${gap}: the first leg ends at x ${end.toFixed(6)}, nothing overlaps in the flat`);
+    }
+    const part = P.newPart('L'); let ids;
+    const sk = sketchOn(part, (s) => { loop(s, [[0, 0], [100, 0], [100, 40], [60, 40], [60, 80], [0, 80]]); ids = s.entities.filter((e) => e.type === 'line').map((e) => e.id); });
+    const b = P.addFeature(part, 'sheetbase', { sketch: sk.id, t: 2, r: 2, k: 0.44 });
+    P.addFeature(part, 'sheetmiter', { edges: [{ faces: [`${b.id}.end`, `${b.id}.side:${ids[2]}`], at: [80, 40, 2] }, { faces: [`${b.id}.end`, `${b.id}.side:${ids[3]}`], at: [60, 60, 2] }], angle: 90, length: 15, gap: 0.5 });
+    const { fl } = flat(part);
+    ok(!fl.notes.length && fl.bends.length === 2 && near(Math.min(fl.bends[0].a[0], fl.bends[0].b[0]), 60 + 4 * Math.SQRT1_2 + 0.5 / Math.SQRT2, 1e-3), 'an inside corner: the flanges stop at the blank\'s diagonal and at the outer faces; no overlap');
+  });
+  test('corner', () => {
+    const areas = {};
+    for (const corner of ['overlap', 'underlap', 'miter']) {
+      const { part, edge } = plate();
+      const a = P.addFeature(part, 'sheetflange', { edge: edge(2), angle: 90, length: 20 });
+      const b = P.addFeature(part, 'sheetflange', { edge: edge(1), angle: 90, length: 20 });
+      P.addFeature(part, 'sheetcorner', { flanges: [a.id, b.id], corner, gap: 0.2 });
+      const { r, fl } = flat(part);
+      areas[corner] = fl.area;
+      ok(r.stats.bodies === 1 && !fl.notes.length, `${corner} corner builds as one body, flat without overlap`);
+    }
+    // flange legs are 20; overlap: one leg gains r + t = 4, the other r − gap = 1.8; miter: both r − gap/√2
+    const none = 6000 + (100 + 60) * (BA90_22 + 20);
+    ok(near(areas.overlap, none + 20 * (4 + 1.8), 1e-6) && near(areas.underlap, areas.overlap, 1e-9) && near(areas.miter, none + 40 * (2 - 0.2 / Math.SQRT2), 1e-6), 'flat areas: legs lengthened by 4 and 1.8, or by 2 − 0.2/√2 each');
+  });
+
+  section('ORS4.3: sketched bend and jog');
+  test('swap on a leg', () => {
+    const { part, edge } = plate(100, 60, 1, 1);
+    P.addFeature(part, 'sheetflange', { edge: edge(2), angle: 90, length: 40 });
+    const l = sketchOn(part, (s) => S.addLine(s, [-5, -20], [105, -20]), { kind: 'fixed', o: [0, 61, 0], n: [0, 1, 0] });
+    P.addFeature(part, 'sheetbend', { sketch: l.id, angle: 45, swap: true });
+    const got = flat(part);
+    ok(got.r.stats.bodies === 1 && near(H(got.fl), 100 + BA90_11) && near(got.fl.area, 100 * (100 + BA90_11), 1e-5) && got.fl.bends.length === 2 && Math.abs(got.r.stats.bbox.min[2]) > 1, 'Move the other side on a flange leg turns the base instead; the flat is unchanged, 60 + BA + 40');
+  });
+  test('sketched bend', () => {
+    const { part } = plate(100, 20, 1, 1);
+    const ls = sketchOn(part, (s) => S.addLine(s, [70, -5], [70, 25]), { kind: 'fixed', o: [0, 0, 1], n: [0, 0, 1] });
+    const f = P.addFeature(part, 'sheetbend', { sketch: ls.id, angle: 90 });
+    let { r, fl } = flat(part);
+    ok(r.stats.bodies === 1 && near(r.stats.bbox.max[2], 2 + 30 - BA90_11 / 2, 1e-5), `the 30 side stands up: top at 2 + 30 − BA/2 = ${2 + 30 - BA90_11 / 2}`);
+    ok(near(W(fl), 100) && near(H(fl), 20) && near(fl.area, 2000, 1e-6) && near(fl.bends[0].a[0], 70) && near(fl.bends[0].b[0], 70), 'the metal is kept: flat 100 × 20, bend line on the drawn line');
+    f.swap = true; ({ r, fl } = flat(part));
+    ok(near(r.stats.bbox.max[2], 2 + 70 - BA90_11 / 2, 1e-5) && near(fl.area, 2000, 1e-6), 'Move the other side: the 70 side stands up');
+    const withFlange = plate(100, 20, 1, 1);
+    P.addFeature(withFlange.part, 'sheetflange', { edge: withFlange.edge(1), angle: 90, length: 10 });
+    const l2 = sketchOn(withFlange.part, (s) => S.addLine(s, [70, -5], [70, 25]), { kind: 'fixed', o: [0, 0, 1], n: [0, 0, 1] });
+    const g = P.addFeature(withFlange.part, 'sheetbend', { sketch: l2.id, angle: 45 });
+    const carried = flat(withFlange.part);
+    ok(carried.r.stats.bodies === 1 && near(W(carried.fl), 100 + BA90_11 + 10) && carried.fl.bends.length === 2, 'a flange on the side that turns goes with it');
+    K.regenerate(withFlange.part, M); g.angle = 60;
+    ok(near(K.regenerate(withFlange.part, M).stats.volume, build(withFlange.part).stats.volume, 1e-6), 'an incremental rebuild (checkpoints) gives the same solid as a fresh one');
+  });
+  test('jog', () => {
+    const { part } = plate(100, 20, 1, 1);
+    const ls = sketchOn(part, (s) => S.addLine(s, [40, -5], [40, 25]), { kind: 'fixed', o: [0, 0, 1], n: [0, 0, 1] });
+    const f = P.addFeature(part, 'sheetjog', { sketch: ls.id, offset: 8 });
+    const { r, fl } = flat(part);
+    ok(r.stats.bodies === 1 && near(r.stats.bbox.max[2], 9, 1e-5) && near(r.stats.bbox.min[2], 0, 1e-5), 'jog 8: the far part sits 8 higher, face to same face (top at 1 + 8)');
+    // straight between the bends = 8 − (2r + t) = 5
+    ok(near(fl.area, 2000, 1e-6) && near(fl.bends[0].a[0], 40 - BA90_11 / 2, 1e-6) && near(fl.bends[1].a[0], 40 - BA90_11 - 5 - BA90_11 / 2, 1e-6) && fl.bends[0].up && !fl.bends[1].up, 'flat unchanged; bends at BA/2 and BA + 5 + BA/2 from the line, one up one down');
+    f.offset = 2;
+    ok(/too small/.test(build(part).results.get(f.id).message), 'an offset under 2r + t is refused');
+    const bad = plate(100, 20, 1, 1);
+    const hs = sketchOn(bad.part, (s) => S.addCircle(s, [40, 10], 3)); P.addFeature(bad.part, 'extrude', { sketch: hs.id, op: 'cut', end: 'mid', depth: 10 });
+    const l3 = sketchOn(bad.part, (s) => S.addLine(s, [40, -5], [40, 25]), { kind: 'fixed', o: [0, 0, 1], n: [0, 0, 1] });
+    const sb = P.addFeature(bad.part, 'sheetbend', { sketch: l3.id, angle: 90 });
+    ok(/straight sides/.test(build(bad.part).results.get(sb.id).message), 'a bend through a hole is refused in words');
+  });
+
+  section('ORS4.3: convert a solid');
+  test('convert', () => {
+    // an L of 2 mm: outside legs 40 and 30, extruded 50; r 2: flat = (40 − 4) + BA + (30 − 4)
+    const L = 36 + BA90_22 + 26;
+    const solid = () => { const part = P.newPart('L'); const sk = sketchOn(part, (s) => loop(s, [[0, 0], [40, 0], [40, 2], [2, 2], [2, 30], [0, 30]])); P.addFeature(part, 'extrude', { sketch: sk.id, depth: 50 }); return part; };
+    const face = (r, n) => { const f = r.faces.filter((x) => x.type === 'plane' && x.n.every((v, i) => Math.abs(v - n[i]) < 1e-6)).sort((a, b) => b.area - a.area)[0]; return { name: f.name, at: f.at }; };
+    for (const [n, word] of [[[0, -1, 0], 'outside'], [[0, 1, 0], 'inside']]) {
+      const part = solid(); const r = build(part);
+      P.addFeature(part, 'sheetconvert', { face: face(r, n), r: 2, k: 0.44 });
+      const got = flat(part);
+      ok(near(got.r.stats.volume, r.stats.volume, 1e-6) && near(W(got.fl), L) && near(H(got.fl), 50) && kinds(got.fl).line === 4 && near(got.fl.area, L * 50, 1e-6) && got.fl.bends.length === 1, `sharp L seen from the ${word}: ${L} × 50, the solid unchanged`);
+    }
+    let part = solid();
+    const hs = sketchOn(part, (s) => S.addCircle(s, [20, -25], 3), { kind: 'base', name: 'top' }); P.addFeature(part, 'extrude', { sketch: hs.id, op: 'cut', end: 'mid', depth: 10 });
+    let r = build(part); P.addFeature(part, 'sheetconvert', { face: face(r, [0, -1, 0]), r: 2, k: 0.44 });
+    let got = flat(part);
+    ok(got.fl.segs.some((s) => s.type === 'circle' && near(s.r, 3)) && near(got.fl.area, L * 50 - 9 * PI, 1e-6), 'its hole comes along as a circle');
+    P.addFeature(part, 'sheetflange', { edge: edgeNear(got.r, [0, 30, 25]), angle: 90, length: 10 });
+    got = flat(part);
+    ok(near(W(got.fl), L + BA90_22 + 10), 'an edge flange added to the converted sheet');
+    // a rounded L (inside radius 2): the same flat from the solid's own radius, whatever r is typed
+    part = P.newPart('LR');
+    const sk = sketchOn(part, (s) => {
+      const a = S.addLine(s, [0, 30], [0, 4]); const o = S.addArc(s, [4, 4], a.p2, [4, 0]); const b = S.addLine(s, o.e, [40, 0]); const c = S.addLine(s, b.p2, [40, 2]); const d = S.addLine(s, c.p2, [4, 2]);
+      const i = S.addArc(s, [4, 4], [2, 4], d.p2); const g = S.addLine(s, i.s, [2, 30]); S.addLine(s, g.p2, a.p1);
+    });
+    P.addFeature(part, 'extrude', { sketch: sk.id, depth: 50 });
+    r = build(part);
+    P.addFeature(part, 'sheetconvert', { face: face(r, [0, -1, 0]), r: 9, k: 0.44 });
+    got = flat(part);
+    ok(near(W(got.fl), L, 1e-6) && near(got.fl.bends[0].r, 2, 1e-6) && !got.fl.notes.length, `rounded L: ${L} from the solid's own 2 mm radius`);
+    // not a sheet
+    const cube = P.newPart('Cube'); const cs = sketchOn(cube, (s) => S.addRect(s, [0, 0], [20, 20])); P.addFeature(cube, 'extrude', { sketch: cs.id, depth: 20 });
+    const rc = build(cube); const cv = P.addFeature(cube, 'sheetconvert', { face: face(rc, [0, 0, 1]), r: 2, k: 0.44 });
+    ok(/too thick/.test(build(cube).results.get(cv.id).message), 'a cube is refused: too thick to be a sheet');
+  });
+
+  section('ORS4.3: bend tables');
+  test('tables', () => {
+    const t1 = plate(100, 60, 2, 2, { table: { kind: 'deduction', rows: [[2, 2, 90, 3.5]] } });
+    const f = P.addFeature(t1.part, 'sheetflange', { edge: t1.edge(2), angle: 90, length: 20 });
+    let { fl } = flat(t1.part);
+    ok(near(H(fl), 60 + 4.5 + 20) && near(fl.bends[0].deduction, 3.5, 1e-12), 'deduction 3.5 at 90°: BA = 2·4·tan 45° − 3.5 = 4.5');
+    f.angle = 45; const got = flat(t1.part);
+    ok(near(H(got.fl), 80 + BA45_22) && /no row/.test(got.r.results.get(f.id).warning) && got.fl.notes.some((n) => /no row/.test(n)), 'no row for 45°: the K-factor, and both say so');
+    const sheet = { t: 2, r: 2, k: 0.44, table: { kind: 'allowance', rows: [[2, 2, 60, 3], [2, 2, 120, 6.6], [2, 3, 90, 5]] } };
+    ok(near(SM.bendOf(sheet, PI / 2, 2).ba, 4.8, 1e-12) && SM.bendOf(sheet, PI / 2, 3).ba === 5 && SM.bendOf(sheet, PI / 6, 2).missing, 'allowance rows: halfway between 60° (3) and 120° (6.6) = 4.8; the row of its own radius; none below 60°');
+    ok(near(SM.bendOf({ t: 2, k: 0.44, table: { kind: 'k', rows: [[2, 2, 90, 0.33]] } }, PI / 2, 2).ba, (PI / 2) * 2.66, 1e-12), 'a K-factor row: (π/2)(2 + 0.66)');
+    const p = SM.parseTableText('thickness, radius, angle, value\n2, 2, 90, 3.5\n\n1.5; 2; 90; 2,75\n', 'deduction');
+    ok(p.rows.length === 2 && p.rows[1][3] === 2.75, 'rows from text: a heading, commas, or semicolons with decimal commas');
+    ok(SM.parseTableText('2, 2, 90', 'k').error === 'columns' && SM.parseTableText('2, 2, 180, 3', 'deduction').error === 'range' && SM.parseTableText('', 'k').error === 'empty', 'bad rows are refused with their line');
+  });
+
+  section('ORS4.3: the file');
+  test('file', () => {
+    const { part, edge } = plate(100, 60, 2, 2, { table: { kind: 'allowance', rows: [[2, 2, 90, 4.4]] } });
+    const a = P.addFeature(part, 'sheetflange', { edge: edge(2), angle: 90, length: 20 });
+    const b = P.addFeature(part, 'sheetflange', { edge: edge(1), angle: 90, length: 20 });
+    P.addFeature(part, 'sheetcorner', { flanges: [a.id, b.id], corner: 'miter', gap: 0.3 });
+    P.addFeature(part, 'sheethem', { edge: edge(0), hem: 'open', gap: 1.5, length: 6 });
+    P.addFeature(part, 'sheetmiter', { edges: [edge(3)], angle: 60, length: 9, gap: 0.2 });
+    const sk = sketchOn(part, (s) => S.addLine(s, [20, -5], [20, 65]));
+    P.addFeature(part, 'sheetjog', { sketch: sk.id, offset: 7, r: 3, swap: true });
+    P.addFeature(part, 'sheetbend', { sketch: sk.id, angle: 30 });
+    P.addFeature(part, 'sheetcontour', { sketch: sk.id, edge: edge(3) });
+    P.addFeature(part, 'sheetconvert', { face: { name: 'f2.end', at: [1, 2, 3] }, r: 1, k: 0.4 });
+    ok(P.fileVersion(part) === 7, 'a part with a bend table or a newer sheet feature says file version 7 (0.11 refuses it by its version)');
+    const back = P.readPart(P.toJSON(part));
+    const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
+    const strip = (x) => JSON.stringify(sorted(x.features.filter((f) => f.type.startsWith('sheet'))));
+    ok(strip(back) === strip(part), 'every sheet feature and the bend table come back unchanged');
+    ok(P.dependsOn(back.features.find((f) => f.type === 'sheetcorner')).includes(a.id), 'a corner closure depends on its two flanges');
+    const bad = (type, mut) => { const j = JSON.parse(P.toJSON(part)); mut(j.features.find((f) => f.type === type)); try { P.readPart(JSON.stringify(j)); return false; } catch { return true; } };
+    ok(bad('sheethem', (f) => { f.hem = 'x'; }) && bad('sheetjog', (f) => { f.offset = -1; }) && bad('sheetbase', (f) => { f.table.rows[0][3] = -2; }) && bad('sheetcorner', (f) => { f.flanges = ['f999', 'f998']; }) && bad('sheetmiter', (f) => { f.edges = 'all'; }), 'tampered values are refused');
+    const plain = plate(); ok(P.fileVersion(plain.part) === 3 && !P.EXACT_ONLY.has('sheetbase'), 'base and edge flange alone stay file version 3; the mesh kernel builds them');
+  });
+  K.clearCheckpoints();
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const VERBOSE = process.argv.includes('--verbose');
+  let pass = 0, fail = 0;
+  const ok = (c, m) => { if (c) { pass++; if (VERBOSE) console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } };
+  const section = (t) => console.log('\n== ' + t);
+  const { default: Module } = await import(path.join(REPO, 'public_html/assets/vendor/manifold-3d/current/manifold.js'));
+  const M = await Module(); M.setup();
+  await runOrs4SheetTests({ ok, section, M });
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+}

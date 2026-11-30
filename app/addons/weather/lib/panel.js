@@ -238,6 +238,8 @@ export function mountPanel(root, host) {
     setPlace(lat, lon) { S.place = { lat, lon, elev: null, from: 'typed' }; S.typed = { lat: String(lat), lon: String(lon) }; S.own = null; again(); },
     run: (id) => act((host.actions || []).find((a) => a.id === id)),
     explore, openShared, viewer: () => S.viewer,
+    /** The chosen station's year as .epw text (fetched if needed), for other add-ons (0.12 EC.6.2: the lighting add-on's daylight over a year). null = no station chosen. */
+    async yearText() { const c = chosen(); return c ? { text: await yearOf(c), name: nameOf(c), credit: creditOf(c.set) } : null; },
     unmount() { if (S.viewer) S.viewer.close(); wrap.remove(); },
   };
 }

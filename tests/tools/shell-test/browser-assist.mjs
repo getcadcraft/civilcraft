@@ -36,6 +36,28 @@ try {
     ok(['history_describe', 'guide_show', 'guide_close', 'problem_report', 'knowledge_info', 'knowledge_find', 'knowledge_get', 'stage_get'].every((t) => st.tools.includes(t)), 'the new tools are registered: history_describe, guide_show, guide_close, problem_report, knowledge_*, stage_get', st.tools.filter((t) => /history|guide|problem_report|knowledge|stage/.test(t)));
     ok(st.version === 'dev', 'the lab page says its version is a lab build ("dev")', st.version);
 
+    // ---- FX.461: Settings > Assistants says what Studio's server really does (the switch is on in this page: the store above saved it on)
+    const line = () => page.evaluate(() => { const e = document.querySelector('[data-assist-status]'); return e ? { text: e.textContent, link: e.getAttribute('data-assist-link'), on: document.querySelector('[data-assist-on]')?.checked } : null; });
+    const l0 = await line();
+    ok(l0 && l0.on === true && l0.link === 'browser' && /only through CadCraft Studio/.test(l0.text) && !/No assistant is connected/.test(l0.text), 'FX.461 browser edition, switch on: the panel says assistants reach it only through CadCraft Studio', l0);
+    // stand in for Studio's window channel (what window.cadcraftStudio is) and for the hub's reports
+    await page.evaluate(() => { const h = new Map(); window.__fxPosted = []; window.__fxHub = (type, data) => { const f = h.get(type); if (f) f(data, { from: 'hub' }); };
+      window.ccAssist.control.configure({ channel: { on: (t, f) => { h.set(t, f); return () => {}; }, post: (t, d) => { window.__fxPosted.push(t); } } }); });
+    const l1 = await line();
+    ok(l1.link === 'unknown' && /No assistant is connected/.test(l1.text), 'in Studio before the hub has reported: the old line (an older Studio sends no report)', l1);
+    ok(await page.evaluate(() => window.__fxPosted.includes('control.status')), 'the window told the hub its status when it joined the channel');
+    await page.evaluate(() => window.__fxHub('control.server', { running: false, failed: false })); await page.waitForTimeout(100);
+    const l2 = await line();
+    ok(l2.on === true && l2.link === 'stopped' && /not running right now/.test(l2.text) && !/No assistant is connected/.test(l2.text), 'FX.461 switch on, server stopped: the panel says so, the checkbox stays on', l2);
+    await page.evaluate(() => { document.querySelector('[data-settings-open]')?.click(); }); await page.waitForTimeout(600);
+    await page.screenshot({ path: '/tmp/claude-0/fx461-' + slug + '-stopped.png' }).catch(() => {});
+    await page.evaluate(() => window.__fxHub('control.server', { running: false, failed: true })); await page.waitForTimeout(100);
+    const l3 = await line();
+    ok(l3.link === 'failed' && /could not start/.test(l3.text), 'FX.461 server failed to start: the panel says that', l3);
+    await page.evaluate(() => window.__fxHub('control.server', { running: true, failed: false })); await page.waitForTimeout(100);
+    const l4 = await line();
+    ok(l4.link === 'running' && /connection is on\. No assistant is connected/.test(l4.text), 'FX.461 server running, nobody connected: "Studio\'s local connection is on. No assistant is connected."', l4);
+
     // ---- BK.145: model data only
     await page.evaluate(() => window.ccDocInfo.info.set({ title: 'Test house', author: 'Test Author', company: 'Test Office', comments: 'Ask author@example.com' }, { by: 'Test Author' }));
     const di = await call('docinfo_get');

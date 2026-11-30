@@ -1,7 +1,7 @@
 {
   "id": "lightdesign",
   "name": "Interior lighting design",
-  "version": "0.9.0",
+  "version": "0.12.0",
   "apps": [
     "cadcraft",
     "bimcraft",
@@ -17,7 +17,7 @@
     "storage",
     "commands"
   ],
-  "description": "Light a room from photometry files (.ies, .ldt): plan luminaires for a target lux, then get mean, lowest and highest lux on the workplane, uniformity, glare (UGR) and watts per m², with bounced light included. Map, isolines, a 3D lux surface, your own catalogues of luminaire files, requirement checks, printable report. A design aid, not a certificate.",
+  "description": "Light a room, site or road from photometry files (.ies, .ldt): lux, uniformity, glare (UGR), daylight, emergency lighting, outdoor work areas, sports fields with vertical light facing cameras, and daylight over a year from a weather file. Your own luminaire catalogues, or ones from catalogue add-ons. A design aid, not a certificate.",
   "author": "CadCraft",
   "lang": "./lang/",
   "help": "./help/help.js",

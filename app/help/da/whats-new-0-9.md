@@ -1,11 +1,11 @@
 ---
 title: Nyheder i 0.9 (tidligere)
-summary: Korridor- og terrænskabeloner, fang- og Vælg-knapper ved tegning, GIS-analyse med attributtabel, skygge-, solenergi-, komfort- og vindundersøgelser for et sted, en 3D-renderingsvisning og tilføjelserne Punktskyer og WaterCraft.
-keywords: nyheder 0.9, tidligere udgivelse, nyheder, 0.9, udgivelsesnoter, korridorskabeloner, terrænskabeloner, skabelonredigering, typisk tværsnit, flere korridorer, fang, vælg, flyt, kopiér, roter, tangent, render, 3d-render, gis-analyse, buffer, overlay, rumlig sammenkobling, attributtabel, stil efter attribut, skyggeundersøgelse, solenergi, utci, udendørs komfort, vindundersøgelse, openfoam, punktskyer, las, laz, watercraft, brandflow, brandhane, vandalder, klor, behov, tooltips, layout, changelog, ændringer, 0.8, 0.8.1, version, nye funktioner, regn, storm, oversvømmelse, overløb, jordarbejde, balance, afgravning og opfyld, transport, bedste rute, mindste omkostning, tracé, opholdsbassin, udløb, tømning, fribord, fremskridt, opmåling, drone, jordlager, adresse til område, matrikel, jord, skråningsstabilitet, bishop, sætning, kryds, afmærkning, sigtafstand, udjævning, mindste kvadrater, polygontræk, åbent brud, blokmodel, radiolink, fresnel, sporskifte, sprog, problemer, live, dwg
-from: 4664522c
+summary: Korridor- og terrænskabeloner, fang- og Vælg-knapper ved tegning, GIS-analyse med attributtabel, skygge-, solenergi-, komfort- og vindundersøgelser for et sted, en 3D-renderingsvisning og tilføjelserne Punktskyer og WaterWorks.
+keywords: nyheder 0.9, tidligere udgivelse, nyheder, 0.9, udgivelsesnoter, korridorskabeloner, terrænskabeloner, skabelonredigering, typisk tværsnit, flere korridorer, fang, vælg, flyt, kopiér, roter, tangent, render, 3d-render, gis-analyse, buffer, overlay, rumlig sammenkobling, attributtabel, stil efter attribut, skyggeundersøgelse, solenergi, utci, udendørs komfort, vindundersøgelse, openfoam, punktskyer, las, laz, waterworks, brandflow, brandhane, vandalder, klor, behov, tooltips, layout, changelog, ændringer, 0.8, 0.8.1, version, nye funktioner, regn, storm, oversvømmelse, overløb, jordarbejde, balance, afgravning og opfyld, transport, bedste rute, mindste omkostning, tracé, opholdsbassin, udløb, tømning, fribord, fremskridt, opmåling, drone, jordlager, adresse til område, matrikel, jord, skråningsstabilitet, bishop, sætning, kryds, afmærkning, sigtafstand, udjævning, mindste kvadrater, polygontræk, åbent brud, blokmodel, radiolink, fresnel, sporskifte, sprog, problemer, live, dwg
+from: 76946178
 ---
 
-Dette er hvad der ændrede sig i CivilCraft 0.9 sammenlignet med 0.8.1. CivilCraft 0.9 er en del af CadCraft Studio 0.9 og dets otte apps. De store dele er korridor- og terrænskabeloner, fang mens du tegner, GIS-analyse, undersøgelser af et steds sol, solenergi, komfort og vind samt to tilføjelser: Punktskyer og WaterCraft.
+Dette er hvad der ændrede sig i CivilCraft 0.9 sammenlignet med 0.8.1. CivilCraft 0.9 er en del af CadCraft Studio 0.9 og dets otte apps. De store dele er korridor- og terrænskabeloner, fang mens du tegner, GIS-analyse, undersøgelser af et steds sol, solenergi, komfort og vind samt to tilføjelser: Punktskyer og WaterWorks.
 
 ## Nyt
 
@@ -37,9 +37,9 @@ Dette er hvad der ændrede sig i CivilCraft 0.9 sammenlignet med 0.8.1. CivilCra
 
 - Slå {{ui:Punktskyer}} til i {{ui:Indstillinger}} › {{ui:Add-ons}}; en Punktskyer-fane vises i højre panel. Åbn en LAS- eller LAZ-fil, rens den, sorter den i terræn, vegetation og bygninger, byg terræn, højdekurver og volumener, og eksportér LAS eller LAZ. Se [Punktskyer fra drone eller scanner](topic:point-clouds).
 
-### WaterCraft (tilføjelse)
+### WaterWorks (tilføjelse)
 
-- Slå {{ui:WaterCraft (vanddistribution)}} til i {{ui:Indstillinger}} › {{ui:Add-ons}}; en WaterCraft-fane vises. Den har behov fra kunder, brandflow ved hver brandhane, hvilken ledningsafbrydelse der betyder mest, og vandalder og klor, hver gemt som CSV. Se [WaterCraft: behov, brandflow, afbrydelser og vandalder](topic:watercraft).
+- Slå {{ui:WaterWorks}} til i {{ui:Indstillinger}} › {{ui:Add-ons}}; en WaterWorks-fane vises. Den har behov fra kunder, brandflow ved hver brandhane, hvilken ledningsafbrydelse der betyder mest, og vandalder og klor, hver gemt som CSV. Se [WaterWorks: behov, brandflow, afbrydelser og vandalder](topic:waterworks).
 
 ### Arbejd sammen
 
@@ -66,7 +66,7 @@ Dette er hvad der ændrede sig i CivilCraft 0.9 sammenlignet med 0.8.1. CivilCra
 - Punktskyer er testet på opdigtede filer, ikke en rigtig drone-opmåling. Kun LAS og LAZ læses.
 - GIS-analyse er testet på opdigtede lag.
 - Skygge, sol og komfort er planlægningsskøn; vind er ikke-valideret screening. Intet af det er en projekteringsværdi.
-- WaterCraft er et beregningshjælpemiddel, kontrolleret på opdigtede net. En vandingeniør afgør, hvad tallene er værd.
+- WaterWorks er et beregningshjælpemiddel, kontrolleret på opdigtede net. En vandingeniør afgør, hvad tallene er værd.
 - Sprog ud over engelsk er maskinoversatte kladder.
 - Windows-installationsprogrammer er ikke kodesignerede, og macOS-diskbilledet er ikke notariseret.
 

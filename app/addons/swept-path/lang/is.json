@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Ekkert stæði passar: gerðu lóðina stærri eða stæðin minni.",
   "sp.pk.fine": "Ökutækið leggur í erfiðasta stæðið án þess að snerta nágrannana og innan stýrimarka sinna.",
   "sp.pk.trouble": "{n} nágrannastæði eru snert og {p} stýris- eða liðhornsmörkum er náð.",
-  "sp.pk.note": "Erfiðasta stæðið er það síðasta í síðustu röð. Ferillinn er mjúk beygja frá akbrautinni; raunverulegur ökumaður gæti gert betur eða verr."
+  "sp.pk.note": "Erfiðasta stæðið er það síðasta í síðustu röð. Ferillinn er mjúk beygja frá akbrautinni; raunverulegur ökumaður gæti gert betur eða verr.",
+  "sp.fig.field": "Tala",
+  "sp.fig.value": "Gildi",
+  "sp.fig.source": "Hvar var það lesið",
+  "sp.fig.check": "Yfirfarið af manneskju",
+  "sp.fig.link": "opna textann",
+  "sp.fig.read": "lesið {date}",
+  "sp.fig.notchecked": "ekki yfirfarið",
+  "sp.fig.checked": "yfirfarið {date}",
+  "sp.fig.tick": "Merkja {field} sem yfirfarið miðað við heimild þess",
+  "sp.fig.some": "{n} af {total} tölum yfirfarnar. Tala er ekki yfirfarin fyrr en einhver merkir hana við textann sem vísað er til.",
+  "sp.fig.all": "Allar {total} tölur merktar sem yfirfarnar miðað við heimildir þeirra.",
+  "sp.fig.dropped": "Tölum sleppt því heimild þeirra var ófullkomin: {list}."
 }

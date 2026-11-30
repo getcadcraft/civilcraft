@@ -1,11 +1,11 @@
 ---
 title: Çfarë ka të re në 0.9 (më herët)
-summary: Shabllonet e koridorit dhe të terrenit, kapjet dhe butonat e zgjedhjes gjatë hartimit, analiza GIS me tabelë atributesh, studime hije, prodhim diellor, komfort dhe erë për një vend, një pamje Render 3D, dhe shtojcat Retë e pikave dhe WaterCraft.
-keywords: çfarë ka të re 0.9, version më i hershëm, çfarë ka të re, 0.9, shënime versioni, shabllonet e koridorit, shabllonet e terrenit, redaktori i shabllonit, prerje tipike, disa koridore, kapje, kapjet, zgjedh, zhvendos, kopjo, rrotullo, tangjente, render, render 3d, analiza gis, buffer, mbivendosje, bashkim hapësinor, tabela e atributeve, stilo sipas atributit, studim hije, prodhim diellor, utci, komfort i jashtëm, studim ere, openfoam, retë e pikave, las, laz, watercraft, rrjedha për zjarrin, hidrant, mosha e ujit, klori, kërkesat, paraqitja, ndryshime, 0.8, 0.8.1, version, veçori të reja, shi, stuhi, ngopje, vëllime, ekuilibër, prerje dhe mbushje, transport, rruga më e mirë, kosto më e ulët, aks rrugor, pellg retensioni, dalje, zbritje, lirë, progres, matje, dron, grumbull, adresë në vend, parcelë, tokë, përmbytje, stabiliteti i pjerrësisë, bishop, zbritje, kryqëzim, shënjim, distanca e shikimit, rregullim, katrorët më të vegjël, traversë, minierë me hapje, lidhje radio, fresnel, devijim hekurudhor, kalim, gjuhët, probleme, live, dwg
-from: 4664522c
+summary: Shabllonet e koridorit dhe të terrenit, kapjet dhe butonat e zgjedhjes gjatë hartimit, analiza GIS me tabelë atributesh, studime hije, prodhim diellor, komfort dhe erë për një vend, një pamje Render 3D, dhe shtojcat Retë e pikave dhe WaterWorks.
+keywords: çfarë ka të re 0.9, version më i hershëm, çfarë ka të re, 0.9, shënime versioni, shabllonet e koridorit, shabllonet e terrenit, redaktori i shabllonit, prerje tipike, disa koridore, kapje, kapjet, zgjedh, zhvendos, kopjo, rrotullo, tangjente, render, render 3d, analiza gis, buffer, mbivendosje, bashkim hapësinor, tabela e atributeve, stilo sipas atributit, studim hije, prodhim diellor, utci, komfort i jashtëm, studim ere, openfoam, retë e pikave, las, laz, waterworks, rrjedha për zjarrin, hidrant, mosha e ujit, klori, kërkesat, paraqitja, ndryshime, 0.8, 0.8.1, version, veçori të reja, shi, stuhi, ngopje, vëllime, ekuilibër, prerje dhe mbushje, transport, rruga më e mirë, kosto më e ulët, aks rrugor, pellg retensioni, dalje, zbritje, lirë, progres, matje, dron, grumbull, adresë në vend, parcelë, tokë, përmbytje, stabiliteti i pjerrësisë, bishop, zbritje, kryqëzim, shënjim, distanca e shikimit, rregullim, katrorët më të vegjël, traversë, minierë me hapje, lidhje radio, fresnel, devijim hekurudhor, kalim, gjuhët, probleme, live, dwg
+from: 76946178
 ---
 
-Kjo është ajo që ndryshoi në CivilCraft 0.9, krahasuar me 0.8.1. CivilCraft 0.9 është pjesë e CadCraft Studio 0.9 dhe tetë aplikacioneve të tij. Pjesët kryesore janë shabllonet e koridorit dhe të terrenit, kapjet gjatë vizatimit, analiza GIS, studimet e diellit, prodhimit diellor, komfortit dhe erës së një vendi, dhe dy shtojca: Retë e pikave dhe WaterCraft.
+Kjo është ajo që ndryshoi në CivilCraft 0.9, krahasuar me 0.8.1. CivilCraft 0.9 është pjesë e CadCraft Studio 0.9 dhe tetë aplikacioneve të tij. Pjesët kryesore janë shabllonet e koridorit dhe të terrenit, kapjet gjatë vizatimit, analiza GIS, studimet e diellit, prodhimit diellor, komfortit dhe erës së një vendi, dhe dy shtojca: Retë e pikave dhe WaterWorks.
 
 ## E re
 
@@ -37,9 +37,9 @@ Kjo është ajo që ndryshoi në CivilCraft 0.9, krahasuar me 0.8.1. CivilCraft 
 
 - Ndiz {{ui:Retë e pikave}} në {{ui:Cilësimet}} › {{ui:Shtojcat}}; në panelin e djathtë shfaqet një skedë Retë e pikave. Hap një skedar LAS ose LAZ, pastroje, rendite në tokë, bimësi dhe ndërtesa, ndërto tokën, kurbat e nivelit dhe vëllimet, dhe eksporto LAS ose LAZ. Shih [Retë e pikave nga një dron ose skaner](topic:point-clouds).
 
-### WaterCraft (shtojcë)
+### WaterWorks (shtojcë)
 
-- Ndiz {{ui:WaterCraft (shpërndarja e ujit)}} në {{ui:Cilësimet}} › {{ui:Shtojcat}}; shfaqet një skedë WaterCraft. Ka kërkesa nga klientët, rrjedhën për zjarrin te çdo hidrant, cila ndërprerje tubi ka më shumë rëndësi, dhe moshën e ujit dhe klorin, secili i ruajtur si CSV. Shih [WaterCraft: kërkesat, rrjedha për zjarrin, ndërprerjet dhe mosha e ujit](topic:watercraft).
+- Ndiz {{ui:WaterWorks}} në {{ui:Cilësimet}} › {{ui:Shtojcat}}; shfaqet një skedë WaterWorks. Ka kërkesa nga klientët, rrjedhën për zjarrin te çdo hidrant, cila ndërprerje tubi ka më shumë rëndësi, dhe moshën e ujit dhe klorin, secili i ruajtur si CSV. Shih [WaterWorks: kërkesat, rrjedha për zjarrin, ndërprerjet dhe mosha e ujit](topic:waterworks).
 
 ### Puna bashkë
 
@@ -66,7 +66,7 @@ Kjo është ajo që ndryshoi në CivilCraft 0.9, krahasuar me 0.8.1. CivilCraft 
 - Retë e pikave u testuan me skedarë të trilluar, jo me një matje të vërtetë me dron. Lexohen vetëm LAS dhe LAZ.
 - Analiza GIS u testua me shtresa të trilluara.
 - Hija, prodhimi diellor dhe komforti janë vlerësime planifikimi; era është shqyrtim paraprak i pavlerësuar. Asnjë nga këto nuk është vlerë projektimi.
-- WaterCraft është një mjet llogaritjeje i kontrolluar në rrjete të trilluara. Një inxhinier uji vendos sa vlejnë shifrat.
+- WaterWorks është një mjet llogaritjeje i kontrolluar në rrjete të trilluara. Një inxhinier uji vendos sa vlejnë shifrat.
 - Gjuhët përtej anglishtes janë draft të përkthyer me makinë.
 - Instaluesit për Windows nuk janë të nënshkruar me kod, dhe imazhi i diskut për macOS nuk është noterizuar.
 

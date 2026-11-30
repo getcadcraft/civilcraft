@@ -12,6 +12,8 @@
   "ww.engine": "Drugi motor: {name} ({license}) {why}",
   "ww.engine.held": "još nije ponuđen: njegova licenca čeka vlasnika i za njega nije isporučena nijedna skripta.",
   "ww.engine.ok": "može raditi kroz CadCraft Studio kada je instaliran na ovom računaru.",
+  "ww.settler": "Taložnik: sloj mulja {h} m od {H} m (slojevi na ili iznad {th} g/m3), čvrste tvari u izlazu {x} g/m3, donji tok {u} g/m3.",
+  "ww.settler.key": "Slojevi odozdo prema gore, čvrste tvari na logaritamskoj skali; sloj dovoda je obojen, sloj mulja osjenčen.",
   "calc.pick": "Kalkulator",
   "calc.input": "Ulaz (JSON)",
   "calc.lede": "Odaberi kalkulator, uredi primjer ulaza i pokreni ga. Pomoćno sredstvo za proračun, a ne odobrenje: upisane konstante su označene za pregled.",

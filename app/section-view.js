@@ -14,6 +14,8 @@ import { LABEL_FONT, mix } from './view.js';
 import { segValues } from './sections.js';
 import { measureSection } from './section-measure.js';
 
+const BAND_COLORS = ['#7a5a2e', '#9a9a9a', '#c2a35c', '#5a5a5a', '#a0704a', '#7f8c6b'];   // 0.12 #2116: terrain template layers, top down (as model-cut.js)
+
 export class SectionView {
   constructor(canvas) {
     this.cv = canvas; this.ctx = canvas.getContext('2d');
@@ -55,7 +57,7 @@ export class SectionView {
     let lo = Infinity, hi = -Infinity;
     for (const r of [...s.ground, ...s.design]) for (const q of r) { lo = Math.min(lo, q.z); hi = Math.max(hi, q.z); }
     for (const m of s.marks) if (Number.isFinite(m.z)) { lo = Math.min(lo, m.z); hi = Math.max(hi, m.z); }
-    for (const L of s.layers || []) lo = Math.min(lo, L.a.z, L.b.z);
+    for (const L of s.layers || []) { lo = Math.min(lo, L.a.z, L.b.z); if (L.tt) hi = Math.max(hi, L.a.z, L.b.z); }   // tt: 0.12 #2116, a terrain template's layer may sit on the surface
     for (const r of s.basis || []) for (const q of r) lo = Math.min(lo, q.z);   // CV.3: the bottom surface too   // 0.7.1 71.24: the course bottoms stay in view
     if (!Number.isFinite(lo)) { lo = 0; hi = 10; }
     const pxPerO = (P.x1 - P.x0) / Math.max(this.o1 - this.o0, 1e-9);
@@ -130,7 +132,11 @@ export class SectionView {
     };
     line(s.ground, C.eg, 1.6);
     if (s.design !== s.ground) line(s.design, C.fg, 2.2);   // only where something is graded (sections.js clips it)
-    for (const L of s.layers || []) line([[L.a, L.b]], C.ink2, 1, [4, 2]);   // 0.7.1 71.24: pavement course bottoms
+    // 0.12 #2116: terrain template layers (topsoil and the like), filled, where the sample line crosses the template's shape
+    { let ci = 0; for (const T of s.bands || []) for (const B of T.bands) { const col = BAND_COLORS[ci++ % BAND_COLORS.length]; ctx.fillStyle = col; ctx.globalAlpha = 0.55;
+      for (const poly of B.polys) { ctx.beginPath(); poly.forEach((q, i) => { const p = this.toScreen(q.o, q.z); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); }); ctx.closePath(); ctx.fill(); }
+      ctx.globalAlpha = 1; for (const poly of B.polys) line([[...poly, poly[0]]], col, 1.2); } }
+    for (const L of s.layers || []) if (!L.tt) line([[L.a, L.b]], C.ink2, 1, [4, 2]);   // 0.7.1 71.24: pavement course bottoms
     if (s.basis && s.basis !== s.design) line(s.basis, C.cut, 1.8, [7, 3]);   // CV.3 (#1534): the bottom surface the volumes run to
     ctx.restore();
     if (d.snap) {   // CV.3: the vertex a click would take

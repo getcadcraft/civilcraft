@@ -11,7 +11,7 @@
  *   loadFlow(sys, opts) → { ok, iterations, buses: { id: { V, theta (deg), Vc, P, Q } }, branches: { id: { Pf, Qf, Pt, Qt, Sf, loss } },
  *                           slack: { P, Q }, loss: { P, Q }, mismatch, problems, switched[] }
  */
-import { solveLinear, problem, cabs } from './numeric.js';
+import { solveLinear, problem, cabs, msg } from './numeric.js';
 
 const DEG = Math.PI / 180;
 
@@ -23,8 +23,8 @@ export function buildYbus(sys) {
   sys.buses.forEach((b, i) => { G[i][i] += b.Gs || 0; B[i][i] += b.Bs || 0; });
   for (const l of sys.branches) {
     const f = idx.get(l.from), t = idx.get(l.to);
-    if (f == null || t == null) throw new Error(`branch ${l.id}: unknown bus`);
-    const den = l.r * l.r + l.x * l.x; if (!(den > 0)) throw new Error(`branch ${l.id}: zero impedance`);
+    if (f == null || t == null) throw new Error(`branch ${l.id}: unknown bus`); /* i18n-ignore: developer assertion on a malformed system object */
+    const den = l.r * l.r + l.x * l.x; if (!(den > 0)) throw new Error(`branch ${l.id}: zero impedance`); /* i18n-ignore: developer assertion on a malformed system object */
     const y = [l.r / den, -l.x / den], bc = (l.b || 0) / 2, tap = l.tap || 1, ph = (l.shift || 0) * DEG;
     const a = [tap * Math.cos(ph), tap * Math.sin(ph)], a2 = tap * tap;
     const yff = [y[0] / a2, (y[1] + bc) / a2], ytt = [y[0], y[1] + bc];
@@ -53,7 +53,7 @@ export function loadFlow(sys, opts = {}) {
   const { G, B, branches, idx } = buildYbus(sys);
   const n = sys.buses.length, base = sys.baseMVA || 100;
   const type = sys.buses.map((b) => b.type || 'pq');
-  if (!type.includes('slack')) { problems.push(problem('slack.none', 'error', 'The system has no slack bus.', [{ kind: 'system', id: 'all' }])); return { ok: false, problems, buses: {}, branches: {}, iterations: 0 }; }
+  if (!type.includes('slack')) { problems.push(problem('slack.none', 'error', msg('ccnet.power.noslack'), [{ kind: 'system', id: 'all' }])); return { ok: false, problems, buses: {}, branches: {}, iterations: 0 }; }
   const V = sys.buses.map((b) => (b.type === 'pq' || !b.type ? (b.V0 || 1) : (b.V || 1))), th = sys.buses.map((b) => (b.theta || 0) * DEG);
   const Psp = sys.buses.map((b) => (b.Pg || 0) - (b.Pd || 0)), Qsp = sys.buses.map((b) => (b.Qg || 0) - (b.Qd || 0));
   let iterations = 0, ok = false, mismatch = Infinity;
@@ -86,9 +86,9 @@ export function loadFlow(sys, opts = {}) {
         J[row(i, true)][ang.length + mag.indexOf(j)] = i === j ? Q[i] / V[i] - B[i][i] * V[i] : V[i] * (G[i][j] * s - B[i][j] * c);
       }
       const dx = solveLinear(J, f);
-      if (!dx) { problems.push(problem('loadflow.singular', 'error', 'The load-flow Jacobian is singular: the network is islanded or has a zero-impedance loop.', [{ kind: 'system', id: 'all' }])); return { ok: false, problems, buses: {}, branches: {}, iterations, mismatch }; }
+      if (!dx) { problems.push(problem('loadflow.singular', 'error', msg('ccnet.power.singular'), [{ kind: 'system', id: 'all' }])); return { ok: false, problems, buses: {}, branches: {}, iterations, mismatch }; }
       ang.forEach((i, k) => { th[i] += dx[k]; }); mag.forEach((i, k) => { V[i] += dx[ang.length + k]; });
-      if (V.some((v) => !(v > 0.05 && v < 5))) { problems.push(problem('loadflow.collapse', 'error', 'Voltage collapse: the load is beyond what the network can deliver (no real solution).', [{ kind: 'system', id: 'all' }])); return { ok: false, problems, buses: {}, branches: {}, iterations: iterations + it, mismatch }; }
+      if (V.some((v) => !(v > 0.05 && v < 5))) { problems.push(problem('loadflow.collapse', 'error', msg('ccnet.power.collapse'), [{ kind: 'system', id: 'all' }])); return { ok: false, problems, buses: {}, branches: {}, iterations: iterations + it, mismatch }; }
     }
     if (!ok) break;
     // Q limits on PV buses
@@ -101,7 +101,7 @@ export function loadFlow(sys, opts = {}) {
     });
     if (!changed) break;
   }
-  if (!ok) problems.push(problem('loadflow.noconverge', 'error', `The load flow did not converge (mismatch ${mismatch.toExponential(2)} pu after ${iterations} iterations).`, [{ kind: 'system', id: 'all' }]));
+  if (!ok) problems.push(problem('loadflow.noconverge', 'error', msg('ccnet.power.noconverge', { mismatch: mismatch.toExponential(2), n: iterations }), [{ kind: 'system', id: 'all' }]));
   const { P, Q } = inject(G, B, V, th);
   const outB = {}, outL = {}; let lossP = 0, lossQ = 0;
   sys.buses.forEach((b, i) => { outB[b.id] = { V: V[i], theta: th[i] / DEG, Vc: [V[i] * Math.cos(th[i]), V[i] * Math.sin(th[i])], P: P[i], Q: Q[i], type: type[i] }; });
@@ -113,10 +113,10 @@ export function loadFlow(sys, opts = {}) {
     const Sf = cm(Vc[k.f], [If[0], -If[1]]), St = cm(Vc[k.t], [It[0], -It[1]]);
     outL[k.id] = { Pf: Sf[0], Qf: Sf[1], Pt: St[0], Qt: St[1], Sf: cabs(Sf) * base, St: cabs(St) * base, loss: Sf[0] + St[0], If: cabs(If) };
     lossP += Sf[0] + St[0]; lossQ += Sf[1] + St[1];
-    if (k.rating && Math.max(outL[k.id].Sf, outL[k.id].St) > k.rating) problems.push(problem('branch.overload', 'warning', `Branch ${k.id} carries ${Math.max(outL[k.id].Sf, outL[k.id].St).toFixed(1)} MVA, over its ${k.rating} MVA rating.`, [{ kind: 'branch', id: k.id }], { req: { op: '<=', value: k.rating, unit: 'MVA' }, found: { value: Math.max(outL[k.id].Sf, outL[k.id].St), unit: 'MVA' } }));
+    if (k.rating && Math.max(outL[k.id].Sf, outL[k.id].St) > k.rating) problems.push(problem('branch.overload', 'warning', msg('ccnet.power.overload', { id: k.id, s: Math.max(outL[k.id].Sf, outL[k.id].St).toFixed(1), rating: k.rating }), [{ kind: 'branch', id: k.id }], { req: { op: '<=', value: k.rating, unit: 'MVA' }, found: { value: Math.max(outL[k.id].Sf, outL[k.id].St), unit: 'MVA' } }));
   }
   const lo = opts.vMin ?? 0.95, hi = opts.vMax ?? 1.05;
-  sys.buses.forEach((b, i) => { if (V[i] < lo || V[i] > hi) problems.push(problem('voltage.limit', 'warning', `Bus ${b.id}: voltage ${V[i].toFixed(3)} pu is outside ${lo}–${hi} pu.`, [{ kind: 'bus', id: b.id }], { req: { op: 'between', value: [lo, hi], unit: 'pu' }, found: { value: V[i], unit: 'pu' } })); });
+  sys.buses.forEach((b, i) => { if (V[i] < lo || V[i] > hi) problems.push(problem('voltage.limit', 'warning', msg('ccnet.power.voltage', { id: b.id, v: V[i].toFixed(3), lo, hi }), [{ kind: 'bus', id: b.id }], { req: { op: 'between', value: [lo, hi], unit: 'pu' }, found: { value: V[i], unit: 'pu' } })); });
   const sl = sys.buses.findIndex((b) => b.type === 'slack');
   return { ok, iterations, buses: outB, branches: outL, slack: { P: P[sl] + (sys.buses[sl].Pd || 0), Q: Q[sl] + (sys.buses[sl].Qd || 0) }, loss: { P: lossP, Q: lossQ }, mismatch, problems, switched, base };
 }

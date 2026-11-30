@@ -1,0 +1,153 @@
+{
+  "format": "cadcraft-regulation-pack",
+  "version": 1,
+  "id": "us-tx-italy",
+  "name": "Italy, Texas: codes in force by state law, energy code and climate zone (city ordinance not yet read)",
+  "jurisdiction": {
+    "country": "US",
+    "level": "city",
+    "region": "US-TX",
+    "name": "City of Italy, Texas (Ellis County)"
+  },
+  "base": null,
+  "edition": "state law and pages read 2026-11-28",
+  "in_force": null,
+  "review": {
+    "state": "unchecked",
+    "note": "Read first-hand 2026-11-28: Texas Local Government Code ch. 214, the State Energy Conservation Office pages, the DOE/PNNL county climate-zone guide and the city's permits page. NOT read: the City of Italy's own code ordinance (our tools could not read it): ask the city which edition and amendments it enforces. No rules, so nothing for the checker."
+  },
+  "authority": "government",
+  "source": {
+    "name": "Texas Local Government Code ch. 214 (statutes.capitol.texas.gov)",
+    "url": "https://tcss.legis.texas.gov/resources/LG/htm/LG.214.htm",
+    "date": "",
+    "checked": "2026-11-28"
+  },
+  "maker": null,
+  "price": null,
+  "criteria": {
+    "climate_zone": {
+      "text": "3A (the 2015 IRC energy chapter Texas enforces); 2A in the 2021 IECC county list"
+    }
+  },
+  "tables": {},
+  "rules": [],
+  "process": {
+    "authority": "City of Italy, Texas, Permits office",
+    "summary": "A permit is needed before building; the city's permits page offers a building application and a contractor registration form. Inspections, fees and review times are not on the page: ask the Permits office.",
+    "sources": [
+      {
+        "title": "City of Italy, Texas: Permits and Applications",
+        "url": "https://ci.italy.tx.us/service/city-permits/",
+        "fetched": "2026-11-28",
+        "licence": "Page copyright The City of Italy, Texas. Only the facts are listed here, in our own words; no text is copied."
+      }
+    ],
+    "steps": [
+      {
+        "id": "register",
+        "title": "Register the contractor with the city",
+        "who": "Contractor",
+        "handIn": "The city's contractor registration form",
+        "documents": [],
+        "detail": "",
+        "clause": "Permits page",
+        "source": 0
+      },
+      {
+        "id": "apply",
+        "title": "Apply for the building permit",
+        "who": "Owner or contractor",
+        "handIn": "The city's building application form, with the drawings the Permits office asks for",
+        "documents": [],
+        "detail": "The page lists no drawing list, fees or time frame; the Permits office is at 161 West Main Street and on 972-483-7329.",
+        "clause": "Permits page",
+        "source": 0
+      }
+    ]
+  },
+  "notes": {
+    "sources": [
+      {
+        "title": "Texas Local Government Code, chapter 214, subchapter G (sections 214.212 to 214.216)",
+        "url": "https://tcss.legis.texas.gov/resources/LG/htm/LG.214.htm",
+        "fetched": "2026-11-28",
+        "licence": "Texas statute text is public law. Only the facts are listed here, in our own words."
+      },
+      {
+        "title": "Texas Comptroller, State Energy Conservation Office: Single-Family Construction",
+        "url": "https://comptroller.texas.gov/programs/seco/code/single-family.php",
+        "fetched": "2026-11-28",
+        "licence": "Page copyright the Texas Comptroller of Public Accounts. Only the facts are listed here, in our own words; no text is copied."
+      },
+      {
+        "title": "Texas Comptroller, State Energy Conservation Office: Local Ordinances",
+        "url": "https://comptroller.texas.gov/programs/seco/code/ordinances.php",
+        "fetched": "2026-11-28",
+        "licence": "Page copyright the Texas Comptroller of Public Accounts. Only the facts are listed here, in our own words; no text is copied."
+      },
+      {
+        "title": "PNNL / U.S. DOE: Guide to Determining Climate Zone by County, Building America and IECC 2021 Updates (2022)",
+        "url": "https://www.osti.gov/servlets/purl/1893981",
+        "fetched": "2026-11-28",
+        "licence": "U.S. Government report. Only the county's zone is listed here."
+      }
+    ],
+    "items": [
+      {
+        "id": "tx-irc",
+        "region": "US-TX",
+        "discipline": "general",
+        "title": "Residential code",
+        "text": "Texas law makes the International Residential Code as it stood on May 1, 2012 the residential building code of every city, for new work, alterations and repairs. A city may adopt a later edition or local amendments only by ordinance after a public hearing. Confirm with the City of Italy which edition and amendments it enforces.",
+        "clause": "Tex. Loc. Gov't Code 214.212",
+        "source": 0
+      },
+      {
+        "id": "tx-ibc",
+        "region": "US-TX",
+        "discipline": "general",
+        "title": "Commercial building code",
+        "text": "For commercial buildings Texas law makes the International Building Code as it stood on May 1, 2012 the city building code; a city may adopt later editions and amendments.",
+        "clause": "Tex. Loc. Gov't Code 214.216",
+        "source": 0
+      },
+      {
+        "id": "tx-electrical",
+        "region": "US-TX",
+        "discipline": "electrical",
+        "title": "Electrical work",
+        "text": "In Texas cities the IRC and IBC do not cover electrical wiring; the National Electrical Code is the electrical code, with the edition and amendments set by the city. Confirm the edition with the city.",
+        "clause": "Tex. Loc. Gov't Code 214.213, 214.214",
+        "source": 0
+      },
+      {
+        "id": "tx-energy",
+        "region": "US-TX",
+        "discipline": "energy",
+        "title": "Energy code",
+        "text": "The statewide minimum for one- and two-family homes of three stories or fewer is chapter 11 (energy efficiency) of the 2015 IRC, in force since September 1, 2016. The Energy Rating Index path is allowed; in climate zone 3 the index must be 59 or lower since September 1, 2022. A city may adopt a stricter code.",
+        "clause": "Tex. Health & Safety Code 388.003",
+        "source": 1
+      },
+      {
+        "id": "tx-climate",
+        "region": "US-TX",
+        "discipline": "energy",
+        "title": "Climate zone, Ellis County",
+        "text": "Ellis County is climate zone 3A in the county list the 2015 energy chapter uses, and 2A in the 2021 IECC list. Use the zone of the edition the city enforces.",
+        "clause": "PNNL county table, Texas",
+        "source": 3
+      },
+      {
+        "id": "dome-engineered",
+        "region": "US-TX",
+        "discipline": "structural",
+        "title": "Concrete shell domes",
+        "text": "None of these codes gives a thickness, bar size, bar spacing or foam thickness for a thin concrete shell dome. A dome is outside the IRC's prescriptive provisions, so the shell is designed and sealed by a licensed engineer; ask the city what it needs to see.",
+        "clause": "Our note",
+        "source": 0
+      }
+    ]
+  }
+}

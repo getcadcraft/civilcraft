@@ -2,7 +2,7 @@
 title: Çfarë ka të re në 0.7 (më herët)
 summary: CivilCraft 0.7 shton një Hapësirë të linjave elektrike (linja ajrore dhe kabllo nëntokësore me bibliotekat tuaja, ulje dhe tension, kontrolle largësie dhe forcë, tabela tendosjeje, sasi, fletë dhe GIS), një Hapësirë peizazhi (listë bimësh, plane mbjelljeje dhe tabela, nivelim peizazhi, shtrim, mure dhe shkallë, një mjet llogaritjeje ujitjeje, fletë peizazhi dhe objekte të lira), masa ndërtesash me kufij zonizimi që shkruan dhe orë dielli, spirale klotoide, koridore të ndërtuara nga pjesë në çdo anë, eksport USD dhe më shumë vegla për asistentët AI.
 keywords: çfarë ka të re 0.7, version më i hershëm, shënime publikimi, regjistri i ndryshimeve, ndryshime, 0.7, version, veçori të reja, peizazh, hapësira e peizazhit, listë bimësh, bimë, mbjellje, tabela e bimëve, shtrat, gardh gjelbër, nivelim, platformë, bankinë, kanal, kota e pikës, analizë e pjerrësisë, grumbullim uji, elemente të ngurta, shtrim, shteg, mur, bordurë, rampë, shkallë, ujitje, spërkatës, pikim, fletë peizazhi, objekt i lirë, masë ndërtese, masim, sipërfaqe bruto, zonizim, prapavijë, mbështjellës, plan qielli, raport sipërfaqe kati, mbulim, orë dielli, hije, ifc, zhvillo në BimCraft, spirale, klotoide, kalim, montim, bordurë, kanal ujëmbledhës, trotuar, usd, asistentë, njësi, portugalisht
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Kjo është ajo që ndryshoi në CivilCraft 0.7, krahasuar me 0.6. Pjesët më të mëdha të reja janë hapësirat e Linjave elektrike dhe të Peizazhit, dhe masat e ndërtesave.

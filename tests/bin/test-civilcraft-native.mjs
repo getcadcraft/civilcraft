@@ -44,12 +44,12 @@ try {
 
   section('save: the pair');
   const w = await NA.writePair(p, { stem: 'demo', now: T0 });
-  ok(w.jsonName === 'demo.civilcraft.json' && w.ifcName === 'demo.ifc', 'names: demo.civilcraft.json + demo.ifc');
+  ok(w.jsonName === 'demo.civilcraft' && w.ifcName === 'demo.ifc', 'names: demo.civilcraft + demo.ifc');   // DC.130: was demo.civilcraft.json
   const obj = JSON.parse(w.jsonText);
   ok(obj.pair?.ifc === 'demo.ifc' && obj.pair.schema === 'IFC4X3_ADD2' && obj.pair.entityHash === w.entityHash && obj.pair.savedAt === T0.toISOString(), 'the JSON names its IFC, the schema, the IFC\'s element fingerprint and when', obj.pair);
   ok(/FILE_SCHEMA\(\('IFC4X3_ADD2'\)\);/.test(w.ifcText) && /'CadCraft_Native'/.test(w.ifcText) && w.ifcText.includes("'" + w.jsonHash + "'"), 'the IFC is IFC 4.3 with CadCraft_Native on the project, naming the JSON\'s hash');
   const r0 = await NA.readNative(enc(w.ifcText));
-  ok(r0.native && r0.native.jsonText === w.jsonText && r0.native.jsonName === 'demo.civilcraft.json' && r0.current.all === w.entityHash, 'read back: the embedded project is the JSON file byte for byte; the elements are as written');
+  ok(r0.native && r0.native.jsonText === w.jsonText && r0.native.jsonName === 'demo.civilcraft' && r0.current.all === w.entityHash, 'read back: the embedded project is the JSON file byte for byte; the elements are as written');
   ok(Object.keys(r0.native.elements).length > 50 && Object.values(r0.native.elements).every(([tag]) => tag), 'every element CivilCraft wrote is recorded with the object it came from', Object.keys(r0.native.elements).length);
   // the round trip: open the JSON, save again (same moment): the same JSON text
   const p2 = PJ.Project.fromJSON(JSON.parse(w.jsonText)).project, w2 = await NA.writePair(p2, { stem: 'demo', now: T0 });

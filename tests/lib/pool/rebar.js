@@ -11,6 +11,7 @@
  * What it is NOT: a reinforcement design. No second layer, no corner bars or bars round the steps, the gutter, the openings for skimmers and
  * inlets, no bending schedule shapes. A licensed engineer designs the reinforcement.
  */
+import { msg } from './msg.js';
 import { offset, perimeter, along, spansAtY, spansAtX } from './plan.js';
 import { floorPlane, cyl } from './build.js';
 
@@ -100,9 +101,9 @@ export function bars(d, layout) {
 /** The bar elements (IfcReinforcingBar, one per mark) for a bars() result; none when there would be too many pieces to draw. */
 export function barElements(r, d) {
   if (r.tooMany) return [];
-  const NAMES = { W1: 'Wall bars, vertical', W2: 'Wall bars, horizontal', F1: 'Floor bars, along', F2: 'Floor bars, across' };
+  const NAMES = { W1: msg('pool.rebar.w1'), W2: msg('pool.rebar.w2'), F1: msg('pool.rebar.f1'), F2: msg('pool.rebar.f2') };
   return r.marks.map((m) => ({
-    key: 'rebar-' + m.mark, group: 'rebar', ifc: 'IFCREINFORCINGBAR', predefined: 'MAIN', objectType: null, name: NAMES[m.mark] + ' ' + m.dia + ' mm at ' + m.spacing,
+    key: 'rebar-' + m.mark, group: 'rebar', ifc: 'IFCREINFORCINGBAR', predefined: 'MAIN', objectType: null, name: msg('pool.rebar.name', { name: NAMES[m.mark], dia: m.dia, spacing: m.spacing }),
     material: 'rebar', color: '#8b4513', alpha: 1, pieces: r.pieces[m.mark], bar: { dia: m.dia, area: Math.PI * m.dia * m.dia / 4, length: m.each },
     props: { Mark: m.mark, BarDiameterMm: m.dia, SpacingMm: m.spacing, Count: m.count, TotalLengthM: m.total, MassKg: m.mass, LapMm: d.lapDia * m.dia },
     qty: { length: m.total * 1000 },

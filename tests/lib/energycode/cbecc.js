@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file: the words in the object lists are CBECC-Res's own property values, written into the .ribd25 file that program reads; no person sees them here. */
 /**
  * cbecc.js — a house as a CBECC single-family project file (.ribd25): the envelope, for the energy consultant to finish (0.11 T24.10). Host-free.
  *

@@ -83,7 +83,7 @@ try {
   const vol = Number((line.match(/volume ([\d.]+) mm³/) || [])[1]), want = 1000 * 600 * 400 - Math.PI * 150 * 150 * 400;
   ok(/7 faces/.test(line) && Math.abs(vol - want) / want < 5e-4 && /close again/.test(line), 'Subtract: 7 faces, volume ' + vol + ' vs ' + want.toFixed(0) + ', the faces close again — ' + line.slice(0, 240));
   const st = await S();
-  ok(st.solids.length === 1 && st.solids[0].n === 7 && st.trims === 3, 'one solid of 7 faces, three of them with new trims');
+  ok(st.solids.length === 1 && st.solids[0].n === 7 && st.trims === 2 && /Exact:/.test(line), 'one solid of 7 faces, built exact (KRN.1): the two holed faces carry new trims, the hole wall is a whole exact patch');
   await page.screenshot({ path: path.join(OUT, '1-subtract.png') });
   await page.click('[data-nurbs-undo]');
   ok((await S()).solids.length === 2, 'the panel Undo brings the box and the cylinder back');
@@ -110,7 +110,8 @@ try {
   const [stp] = await Promise.all([page.waitForEvent('download'), page.click('[data-nurbs-export="step"]')]);
   const stText = fs.readFileSync(await stp.path(), 'utf8');
   const nf = (stText.match(/ADVANCED_FACE\(/g) || []).length, nh = (stText.match(/=FACE_BOUND\(/g) || []).length;
-  ok(nf === 7 && nh === 2, 'STEP: the 7 faces; the two round holes as inner bounds (the wall\'s trim is its outer bound): ' + nf + ' faces, ' + nh + ' holes');
+  const cyl = (stText.match(/=CYLINDRICAL_SURFACE\(/g) || []).length, circ = (stText.match(/=CIRCLE\(/g) || []).length;
+  ok(nf === 7 && nh === 3 && cyl === 1 && circ === 2, 'STEP, exact (KRN.1 phase 2): 7 faces, the hole wall a CYLINDRICAL_SURFACE between two CIRCLE edges (its second circle and the two holes are the 3 inner bounds): ' + nf + ' faces, ' + nh + ' inner bounds, ' + cyl + ' cylinder, ' + circ + ' circles');
   const [ig] = await Promise.all([page.waitForEvent('download'), page.click('[data-nurbs-export="iges"]')]);
   const igText = fs.readFileSync(await ig.path(), 'utf8');
   // a solid is ONE manifold solid B-rep in IGES since nurbs-s3-09 (186 over a closed shell of 7 faces, the 2 holes inside their loops), no loose trimmed faces

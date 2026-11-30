@@ -10,7 +10,7 @@ keywords: night render, night view, site lighting, exterior lighting, car park, 
 
 Tick *Outdoors: site lighting* under *Room*. The outline is now the area to light (a car park, a path, a forecourt), the ceiling height becomes the mounting height of the poles, and the workplane is the ground (0 mm). Pick a pole luminaire or a bollard, or load your own .ies or .ldt file, and place them as a grid or in rows.
 
-The result is the **direct** light of the luminaires on the ground: mean, lowest and highest lux and the uniformity, from the measured light spread of each luminaire. Boxes you list under *Furniture and partitions* (buildings, trees) shade it. There is no light bounced back from the ground or the buildings, and no plan-for-a-target mode outdoors: try a grid and read the numbers. The required lux for a car park or a road come from your rules; none is built in.
+The result is the **direct** light of the luminaires on the ground: mean, lowest and highest lux and the uniformity, from the measured light spread of each luminaire. Boxes you list under *Furniture and partitions* (buildings, trees) shade it. There is no light bounced back from the ground or the buildings, and no plan-for-a-target mode outdoors: try a grid and read the numbers. For an outdoor work area (a yard, a parking lot, a building site) the *Requirements* section offers rows with the lux, uniformity and glare rating to check against, and the result adds the glare rating and the light that leaves the site: see the help topic on outdoor work areas.
 
 ## The night view
 

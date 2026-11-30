@@ -1,0 +1,162 @@
+{
+ "format": "cadcraft-library-item",
+ "format_version": 1,
+ "uuid": "f0be298b-09ef-58a0-8eac-07ce579c8560",
+ "version": 1,
+ "name": "Parametric break line",
+ "kind": "symbol",
+ "category": "symbols/annotation",
+ "description": "A break line: the zigzag stays in the middle while the line stretches. The zigzag size is a size of its own.",
+ "maker": "",
+ "model": "",
+ "ifc": {
+  "class": "IfcAnnotation",
+  "predefined": "NOTDEFINED"
+ },
+ "plan": {
+  "layers": [
+   {
+    "name": "PB-OUTLINE",
+    "color": 7
+   },
+   {
+    "name": "PB-DETAIL",
+    "color": 8
+   },
+   {
+    "name": "PB-CENTER",
+    "color": 1
+   },
+   {
+    "name": "PB-TEXT",
+    "color": 3
+   }
+  ],
+  "entities": [
+   {
+    "type": "line",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "x1": 0,
+    "y1": 0,
+    "x2": 460,
+    "y2": 0
+   },
+   {
+    "type": "poly",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "pts": [
+     [
+      460,
+      0
+     ],
+     [
+      480,
+      60
+     ],
+     [
+      520,
+      -60
+     ],
+     [
+      540,
+      0
+     ]
+    ],
+    "closed": false
+   },
+   {
+    "type": "line",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "x1": 540,
+    "y1": 0,
+    "x2": 1000,
+    "y2": 0
+   }
+  ]
+ },
+ "body": null,
+ "params": {
+  "width": 1000,
+  "depth": 120,
+  "remarks": "Parametric block: the sizes here are its starting sizes."
+ },
+ "source_attrs": {},
+ "license": {
+  "id": "CC0-1.0"
+ },
+ "dynamic": {
+  "format": "cadcraft-parametric-block",
+  "version": 1,
+  "params": [
+   {
+    "name": "Length",
+    "expr": "1000",
+    "kind": "length",
+    "min": 100,
+    "max": 100000,
+    "step": 10
+   },
+   {
+    "name": "Zig",
+    "expr": "60",
+    "kind": "length",
+    "min": 5,
+    "max": 2000,
+    "step": 5,
+    "note": "Height of the zigzag"
+   }
+  ],
+  "acts": [
+   {
+    "t": "set",
+    "key": 0,
+    "f": {
+     "x2": "Length / 2 - Zig * 2 / 3"
+    }
+   },
+   {
+    "t": "set",
+    "key": 1,
+    "f": {
+     "x0": "Length / 2 - Zig * 2 / 3",
+     "x1": "Length / 2 - Zig / 3",
+     "y1": "Zig",
+     "x2": "Length / 2 + Zig / 3",
+     "y2": "-Zig",
+     "x3": "Length / 2 + Zig * 2 / 3"
+    }
+   },
+   {
+    "t": "set",
+    "key": 2,
+    "f": {
+     "x1": "Length / 2 + Zig * 2 / 3",
+     "x2": "Length"
+    }
+   }
+  ],
+  "grips": [
+   {
+    "t": "linear",
+    "name": "Length",
+    "param": "Length",
+    "x": "Length",
+    "y": "0",
+    "ax": 1,
+    "ay": 0
+   },
+   {
+    "t": "linear",
+    "name": "Zigzag height",
+    "param": "Zig",
+    "x": "Length / 2 - Zig / 3",
+    "y": "Zig",
+    "ax": 0,
+    "ay": 1
+   }
+  ]
+ }
+}

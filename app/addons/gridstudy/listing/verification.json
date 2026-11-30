@@ -1,0 +1,84 @@
+{
+ "cases": [
+  {
+   "id": "grid-tables",
+   "name": "Network tables are checked before a study",
+   "result": "A bus listed twice, a branch to a bus that is not there, a branch with no impedance, a second swing bus and a bus nothing reaches are each reported by name (bin/test-gridstudy.mjs)"
+  },
+  {
+   "id": "grid-loadflow",
+   "name": "Load flow against published test networks",
+   "result": "IEEE 14-bus test case, read from the public archive's own file: converges in 4 iterations, every bus within 0.0015 pu and 0.02 degrees of the solution printed in the file, swing bus 232.4 MW as printed. IEEE 30-bus: voltages within 0.001 pu and generator 2 on its 50 MVAr limit as printed; the file's printed angles differ from an exact solve of its own data by up to 0.43 degrees (bin/test-gridstudy.mjs)"
+  },
+  {
+   "id": "grid-shortcircuit",
+   "name": "Short circuit against published worked examples",
+   "result": "A feeder, 630 kVA transformer and cable example published for IEC 60909: 22.18 kA, peak factor 1.471 and 46.15 kA peak at the transformer, 21.24 kA and 43.19 kA behind the cable, all as printed. A second published example: 15.8, 13.7 and 16.3 kA for three-phase, two-phase and earth faults, and 7.5, 6.5 and 4.9 kA behind 80 m of cable, as printed. A power-station unit factor of 1.093 and 12.05 kA as printed. The standard itself was not read (bin/test-gridstudy.mjs)"
+  },
+  {
+   "id": "grid-stability",
+   "name": "Stability against the equal-area closed form",
+   "result": "One machine against an infinite bus: the critical clearing time found by stepping the swing equation is 0.3071 s, the closed form gives 0.3071 s; 10 ms shorter is stable and 10 ms longer is not. Five machines on the 14-bus network run through a fault (bin/test-gridstudy.mjs)"
+  },
+  {
+   "id": "grid-protection",
+   "name": "Curves and grading by hand",
+   "result": "An IEC normal inverse relay at ten times pickup operates in TMS times 0.14/(10^0.02 - 1); two relays with a 0.3 s margin pass, a smaller margin warns and a crossing is an error; a maker's curve passes through its own points; a cable line is (k S / I) squared (bin/test-gridstudy.mjs)"
+  },
+  {
+   "id": "grid-plant",
+   "name": "Plant energy bookkeeping against closed forms",
+   "result": "An array equal to the load buys and sells nothing; a 12-hour array with no battery covers half the load; a large battery gives back 81 % at 0.9 each way; a 5 kWh battery above 20 % moves 4 kWh a night; an export limit caps what is sold; energy closes to rounding in every case (bin/test-gridstudy.mjs)"
+  },
+  {
+   "id": "grid-scl",
+   "name": "An SCL file written by another tool",
+   "result": "A 2007B4 station file from another project's test set reads as one substation, two voltage levels and three IEDs, writes back to the same content, and the check finds its two real deviations from the schema, both confirmed by hand. Missing headers, wrong order, unknown attributes, duplicate names and broken references are each reported on small broken files (bin/test-gridstudy.mjs)"
+  },
+  {
+   "id": "grid-scl-write",
+   "name": "The network as SCL and back",
+   "result": "The 14-bus network written as an SCL system specification passes the structure check with no finding, and read back it has every impedance and tap and solves to the same load flow (bin/test-gridstudy.mjs)"
+  },
+  {
+   "id": "grid-sld",
+   "name": "Drawn in a real CadCraft page",
+   "result": "In CadCraft's lab build the add-on is switched on, the 14-bus single-line is drawn on GRID- layers in one undo step and removed again (tools/gridstudy/browser.mjs)"
+  },
+  {
+   "id": "grid-report",
+   "name": "Results saved from a real page",
+   "result": "In the lab build a load flow, a short-circuit run, a stability run, a grading check, a plant year and an SCL check are run from the panel and the numbers read on the page (tools/gridstudy/browser.mjs)"
+  },
+  {
+   "id": "grid-transients",
+   "name": "Switching transients against the series circuit closed form",
+   "result": "The RK4 trace agrees with the closed-form step response of the series R-L-C circuit (under-damped, critical and over-damped) within 1e-5 of the source at every sample; the peak equals V(1 + e^(-pi a/wd)); a DC link discharging into a short gives the closed-form peak current (bin/test-gridstudy2.mjs)"
+  },
+  {
+   "id": "grid-surge",
+   "name": "Line surges against the reflection lattice",
+   "result": "An open end doubles the first wave; a source impedance of 100 ohm on a 400 ohm line gives 1.6 at the far end and settles to 1; a matched load shows no reflection; a resistive load settles to V ZL/(ZL+Zs) (bin/test-gridstudy2.mjs)"
+  },
+  {
+   "id": "grid-traction",
+   "name": "Traction supply against the one-train closed form",
+   "result": "One train and one substation: the constant-power quadratic V = (Voc + sqrt(Voc^2 - 4RP))/2 to 1e-9; a train midway between two substations splits the current equally; the power balance closes to 1e-6 kW; a load the line cannot carry is refused as a voltage collapse (bin/test-gridstudy2.mjs)"
+  },
+  {
+   "id": "grid-wind",
+   "name": "Wind energy against the Weibull moments",
+   "result": "The mean power of P = v^3 equals c^3 Gamma(1 + 3/k) within 0.02 percent; the synthetic year keeps its mean within 4 percent; the hybrid year closes its energy balance (bin/test-gridstudy2.mjs)"
+  },
+  {
+   "id": "grid-control",
+   "name": "Controller margins against a closed form",
+   "result": "For 4/(s(s+1)(s+2)) the phase crossover is sqrt 2 rad/s and the gain margin 6/4 = 1.5; a gain of 6 gives margin 1; the closed-loop step of an integrator loop is 1 - e^-t; the overshoot of the second-order loop matches e^(-pi zeta/sqrt(1-zeta^2)) (bin/test-gridstudy2.mjs)"
+  },
+  {
+   "id": "grid-relaytest",
+   "name": "Relay test plan against the inverse-time formula",
+   "result": "A normal-inverse relay at 2 x pickup, TMS 1: 10.029 s, as worked by hand from 0.14/(2^0.02 - 1); the fault record reads back with the right rms before and after the fault. Not opened in another program (bin/test-gridstudy2.mjs)"
+  }
+ ]
+}

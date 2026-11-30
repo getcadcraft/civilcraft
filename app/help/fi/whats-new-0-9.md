@@ -1,11 +1,11 @@
 ---
 title: Uutta versiossa 0.9 (aiemmin)
-summary: Käytäväpohjat ja maastopohjat, tartunnat ja poimintapainikkeet piirtäessä, GIS-analyysi attribuuttitaulukolla, varjo-, aurinkoenergia-, mukavuus- ja tuulitutkimukset alueelle, 3D-renderöintinäkymä sekä Pistepilvet- ja WaterCraft-lisäosat.
-keywords: uutta 0.9, aiempi julkaisu, uutta, 0.9, julkaisutiedot, käytäväpohjat, maastopohjat, pohjaeditori, tyyppipoikkileikkaus, useita käytäviä, tartunta, tartunnat, poimi, siirrä, kopioi, kierrä, tangentti, renderöinti, 3d-renderöinti, gis-analyysi, puskuri, päällekkäisyys, paikkaliitos, attribuuttitaulukko, tyylitä attribuutin mukaan, varjotutkimus, aurinkoenergia, utci, ulkoilmamukavuus, tuulitutkimus, openfoam, pistepilvet, las, laz, watercraft, palovirtaama, palopostti, veden ikä, kloori, kysyntä, työkaluvihjeet, asettelu, uutta, julkaisutiedot, muutosloki, muutokset, 0.8, 0.8.1, versio, uudet ominaisuudet, sade, sadetus, maamassat, tasapaino, leikkaus ja täyttö, kuljetus, paras reitti, lyhin kustannus, linjaus, viivytysallas, purku, tyhjeneminen, vapaakorkeus, edistyminen, mittaus, drone, kasa, osoite, tontti, maaperä, tulva, luiskan vakavuus, bishop, painuma, liittymä, merkinnät, opasteet, näkemäetäisyys, tasoitus, pienimmän neliösumman, jonomittaus, avolouhos, lohkomalli, radiolinkki, fresnel, vaihde, ohitusraide, live, dwg
-from: 4664522c
+summary: Käytäväpohjat ja maastopohjat, tartunnat ja poimintapainikkeet piirtäessä, GIS-analyysi attribuuttitaulukolla, varjo-, aurinkoenergia-, mukavuus- ja tuulitutkimukset alueelle, 3D-renderöintinäkymä sekä Pistepilvet- ja WaterWorks-lisäosat.
+keywords: uutta 0.9, aiempi julkaisu, uutta, 0.9, julkaisutiedot, käytäväpohjat, maastopohjat, pohjaeditori, tyyppipoikkileikkaus, useita käytäviä, tartunta, tartunnat, poimi, siirrä, kopioi, kierrä, tangentti, renderöinti, 3d-renderöinti, gis-analyysi, puskuri, päällekkäisyys, paikkaliitos, attribuuttitaulukko, tyylitä attribuutin mukaan, varjotutkimus, aurinkoenergia, utci, ulkoilmamukavuus, tuulitutkimus, openfoam, pistepilvet, las, laz, waterworks, palovirtaama, palopostti, veden ikä, kloori, kysyntä, työkaluvihjeet, asettelu, uutta, julkaisutiedot, muutosloki, muutokset, 0.8, 0.8.1, versio, uudet ominaisuudet, sade, sadetus, maamassat, tasapaino, leikkaus ja täyttö, kuljetus, paras reitti, lyhin kustannus, linjaus, viivytysallas, purku, tyhjeneminen, vapaakorkeus, edistyminen, mittaus, drone, kasa, osoite, tontti, maaperä, tulva, luiskan vakavuus, bishop, painuma, liittymä, merkinnät, opasteet, näkemäetäisyys, tasoitus, pienimmän neliösumman, jonomittaus, avolouhos, lohkomalli, radiolinkki, fresnel, vaihde, ohitusraide, live, dwg
+from: 76946178
 ---
 
-Tämä on se, mikä muuttui CivilCraft 0.9:ssä verrattuna versioon 0.8.1. CivilCraft 0.9 on osa CadCraft Studio 0.9 -ohjelmistoa ja sen kahdeksaa sovellusta. Suurimmat osat ovat käytävä- ja maastopohjat, tartunnat piirtäessä, GIS-analyysi, tutkimukset tontin auringosta, aurinkoenergiasta, mukavuudesta ja tuulesta sekä kaksi lisäosaa: Pistepilvet ja WaterCraft.
+Tämä on se, mikä muuttui CivilCraft 0.9:ssä verrattuna versioon 0.8.1. CivilCraft 0.9 on osa CadCraft Studio 0.9 -ohjelmistoa ja sen kahdeksaa sovellusta. Suurimmat osat ovat käytävä- ja maastopohjat, tartunnat piirtäessä, GIS-analyysi, tutkimukset tontin auringosta, aurinkoenergiasta, mukavuudesta ja tuulesta sekä kaksi lisäosaa: Pistepilvet ja WaterWorks.
 
 ## Uutta
 
@@ -37,9 +37,9 @@ Tämä on se, mikä muuttui CivilCraft 0.9:ssä verrattuna versioon 0.8.1. Civil
 
 - Kytke {{ui:Pistepilvet}} päälle kohdassa {{ui:Asetukset}} › {{ui:Lisäosat}}; oikeanpuoleiseen paneeliin ilmestyy Pistepilvet-välilehti. Avaa LAS- tai LAZ-tiedosto, siivoa se, lajittele maanpintaan, kasvillisuuteen ja rakennuksiin, rakenna maanpinta, korkeuskäyrät ja tilavuudet sekä vie LAS- tai LAZ-tiedosto. Katso [Pistepilvet dronesta tai skannerista](topic:point-clouds).
 
-### WaterCraft (lisäosa)
+### WaterWorks (lisäosa)
 
-- Kytke {{ui:WaterCraft (vesijakelu)}} päälle kohdassa {{ui:Asetukset}} › {{ui:Lisäosat}}; WaterCraft-välilehti ilmestyy. Siinä on asiakkaiden kysyntä, palovirtaama jokaisessa palopostissa, se, mikä vesijohtokatko haittaa eniten, sekä veden ikä ja kloori, kukin tallennettuna CSV-muodossa. Katso [WaterCraft: kysyntä, palovirtaama, katkot ja veden ikä](topic:watercraft).
+- Kytke {{ui:WaterWorks}} päälle kohdassa {{ui:Asetukset}} › {{ui:Lisäosat}}; WaterWorks-välilehti ilmestyy. Siinä on asiakkaiden kysyntä, palovirtaama jokaisessa palopostissa, se, mikä vesijohtokatko haittaa eniten, sekä veden ikä ja kloori, kukin tallennettuna CSV-muodossa. Katso [WaterWorks: kysyntä, palovirtaama, katkot ja veden ikä](topic:waterworks).
 
 ### Yhdessä työskentely
 
@@ -66,7 +66,7 @@ Tämä on se, mikä muuttui CivilCraft 0.9:ssä verrattuna versioon 0.8.1. Civil
 - Pistepilviä on testattu keksityillä tiedostoilla, ei todellisella drone-mittauksella. Vain LAS- ja LAZ-tiedostot luetaan.
 - GIS-analyysiä on testattu keksityillä tasoilla.
 - Varjo-, aurinko- ja mukavuustiedot ovat suunnitteluarvioita; tuuli on vahvistamaton seulonta. Mikään niistä ei ole suunnitteluarvo.
-- WaterCraft on laskentaapu, jota on tarkistettu keksityillä verkoilla. Vesi-insinööri päättää, mitä luvut ovat arvoiltaan.
+- WaterWorks on laskentaapu, jota on tarkistettu keksityillä verkoilla. Vesi-insinööri päättää, mitä luvut ovat arvoiltaan.
 - Muut kuin englannin kielet ovat konekäännöksiä luonnoksina.
 - Windows-asentajat eivät ole koodisignoituja, eikä macOS-levykuvaa ole notarisoitu.
 

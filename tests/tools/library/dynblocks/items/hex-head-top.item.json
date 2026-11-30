@@ -1,0 +1,262 @@
+{
+ "format": "cadcraft-library-item",
+ "format_version": 1,
+ "uuid": "8ca4b2dd-4867-5295-bfb0-360519ec7716",
+ "version": 1,
+ "name": "Parametric hexagon head screw, top view",
+ "kind": "symbol",
+ "category": "machine/fasteners",
+ "description": "A hexagon head seen from above, with a size table: M5 to M24, across-flats widths as in ISO 4017. Choose the size from the triangle grip.",
+ "maker": "",
+ "model": "",
+ "ifc": {
+  "class": "IfcMechanicalFastener",
+  "predefined": "NOTDEFINED"
+ },
+ "plan": {
+  "layers": [
+   {
+    "name": "PB-OUTLINE",
+    "color": 7
+   },
+   {
+    "name": "PB-DETAIL",
+    "color": 8
+   },
+   {
+    "name": "PB-CENTER",
+    "color": 1
+   },
+   {
+    "name": "PB-TEXT",
+    "color": 3
+   }
+  ],
+  "entities": [
+   {
+    "type": "poly",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "pts": [
+     [
+      9.238,
+      0
+     ],
+     [
+      4.619,
+      8
+     ],
+     [
+      -4.619,
+      8
+     ],
+     [
+      -9.238,
+      0
+     ],
+     [
+      -4.619,
+      -8
+     ],
+     [
+      4.619,
+      -8
+     ]
+    ],
+    "closed": true
+   },
+   {
+    "type": "circle",
+    "layer": "PB-DETAIL",
+    "color": null,
+    "x": 0,
+    "y": 0,
+    "r": 7.6
+   },
+   {
+    "type": "circle",
+    "layer": "PB-DETAIL",
+    "color": null,
+    "x": 0,
+    "y": 0,
+    "r": 5
+   },
+   {
+    "type": "line",
+    "layer": "PB-CENTER",
+    "color": null,
+    "x1": -12,
+    "y1": 0,
+    "x2": 12,
+    "y2": 0
+   },
+   {
+    "type": "line",
+    "layer": "PB-CENTER",
+    "color": null,
+    "x1": 0,
+    "y1": -12,
+    "x2": 0,
+    "y2": 12
+   }
+  ]
+ },
+ "body": null,
+ "params": {
+  "width": 18.5,
+  "depth": 16,
+  "remarks": "Parametric block: the sizes here are its starting sizes."
+ },
+ "source_attrs": {},
+ "license": {
+  "id": "CC0-1.0"
+ },
+ "dynamic": {
+  "format": "cadcraft-parametric-block",
+  "version": 1,
+  "params": [
+   {
+    "name": "Thread",
+    "expr": "10",
+    "kind": "length",
+    "min": 1,
+    "max": 100,
+    "note": "Nominal thread diameter"
+   },
+   {
+    "name": "AcrossFlats",
+    "expr": "16",
+    "kind": "length",
+    "min": 2,
+    "max": 200,
+    "note": "Width across the flats"
+   }
+  ],
+  "acts": [
+   {
+    "t": "set",
+    "key": 0,
+    "f": {
+     "x0": "AcrossFlats * 0.57735",
+     "y0": "AcrossFlats * 0",
+     "x1": "AcrossFlats * 0.288675",
+     "y1": "AcrossFlats * 0.5",
+     "x2": "AcrossFlats * -0.288675",
+     "y2": "AcrossFlats * 0.5",
+     "x3": "AcrossFlats * -0.57735",
+     "y3": "AcrossFlats * 0",
+     "x4": "AcrossFlats * -0.288675",
+     "y4": "AcrossFlats * -0.5",
+     "x5": "AcrossFlats * 0.288675",
+     "y5": "AcrossFlats * -0.5"
+    }
+   },
+   {
+    "t": "set",
+    "key": 1,
+    "f": {
+     "r": "AcrossFlats * 0.475"
+    }
+   },
+   {
+    "t": "set",
+    "key": 2,
+    "f": {
+     "r": "Thread / 2"
+    }
+   },
+   {
+    "t": "set",
+    "key": 3,
+    "f": {
+     "x1": "-AcrossFlats * 0.75",
+     "x2": "AcrossFlats * 0.75"
+    }
+   },
+   {
+    "t": "set",
+    "key": 4,
+    "f": {
+     "y1": "-AcrossFlats * 0.75",
+     "y2": "AcrossFlats * 0.75"
+    }
+   }
+  ],
+  "grips": [
+   {
+    "t": "list",
+    "name": "Size",
+    "table": "Size",
+    "x": "AcrossFlats * 0.6",
+    "y": "AcrossFlats * 0.6"
+   }
+  ],
+  "tables": [
+   {
+    "name": "Size",
+    "cols": [
+     "Thread",
+     "AcrossFlats"
+    ],
+    "rows": [
+     {
+      "name": "M5",
+      "vals": [
+       "5",
+       "8"
+      ]
+     },
+     {
+      "name": "M6",
+      "vals": [
+       "6",
+       "10"
+      ]
+     },
+     {
+      "name": "M8",
+      "vals": [
+       "8",
+       "13"
+      ]
+     },
+     {
+      "name": "M10",
+      "vals": [
+       "10",
+       "16"
+      ]
+     },
+     {
+      "name": "M12",
+      "vals": [
+       "12",
+       "18"
+      ]
+     },
+     {
+      "name": "M16",
+      "vals": [
+       "16",
+       "24"
+      ]
+     },
+     {
+      "name": "M20",
+      "vals": [
+       "20",
+       "30"
+      ]
+     },
+     {
+      "name": "M24",
+      "vals": [
+       "24",
+       "36"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

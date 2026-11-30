@@ -18,6 +18,7 @@
  *   pnrRows(parsed) → rows   (ERROR → error, WARNING → warning, negative slack → error with req/found, route violations → error)
  */
 import { row } from './rows.js';
+import { msg as say } from '../messages.js';
 
 const q = (s) => '{' + String(s).replace(/[{}\\]/g, '') + '}';
 
@@ -133,7 +134,7 @@ export function pnrRows(p) {
     if (k > PER_ID) continue;
     rows.push(row({ source: 'pnr', code: msg.level === 'WARNING' ? 'warning' : 'error', severity: msg.level === 'WARNING' ? 'warning' : 'error', vars: { id: msg.id, what: msg.text }, text: '[' + msg.id + '] ' + msg.text, key }));
   }
-  for (const [id, n] of perId) if (n > PER_ID) { const lvl = p.messages.find((m) => m.id === id).level; rows.push(row({ source: 'pnr', code: 'more', severity: lvl === 'WARNING' ? 'warning' : 'error', vars: { id, n: n - PER_ID }, text: `[${id}] ${n - PER_ID} more like these (out/openroad.log)`, key: 'more:' + id })); }
+  for (const [id, n] of perId) if (n > PER_ID) { const lvl = p.messages.find((m) => m.id === id).level; rows.push(row({ source: 'pnr', code: 'more', severity: lvl === 'WARNING' ? 'warning' : 'error', vars: { id, n: n - PER_ID }, text: say('chip.say.run.pnr.more_like_these_out_openroad_log', { id, value: n - PER_ID }), key: 'more:' + id })); }
   const slack = p.wns !== null ? p.wns : p.worst;
   if (slack !== null && slack < 0) rows.push(row({ source: 'pnr', code: 'timing.slack', severity: 'error', vars: { slack, tns: p.tns ?? '' }, text: `Timing is not met after placement and routing: worst negative slack ${slack}${p.tns !== null ? ', total ' + p.tns : ''}`, key: 'slack', req: { op: '>=', value: 0, unit: 'ns' }, found: { value: slack, unit: 'ns' } }));
   if (p.drcCount) rows.push(row({ source: 'pnr', code: 'route.drc', severity: 'error', vars: { n: p.drcCount }, text: `The detailed router left ${p.drcCount} rule violations (out/route_drc.rpt)`, key: 'route.drc' }));

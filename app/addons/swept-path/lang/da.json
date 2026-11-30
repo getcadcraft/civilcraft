@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Ingen plads passer: gør grunden større eller pladserne mindre.",
   "sp.pk.fine": "Køretøjet kører ind i den vanskeligste plads uden at røre naboerne og inden for sit styreudslag.",
   "sp.pk.trouble": "{n} nabopladser berøres, og {p} styre- eller ledgrænser nås.",
-  "sp.pk.note": "Den vanskeligste plads er den sidste i den sidste række. Stien er en udjævnet drejning fra kørebanen; en rigtig fører kan klare det bedre eller dårligere."
+  "sp.pk.note": "Den vanskeligste plads er den sidste i den sidste række. Stien er en udjævnet drejning fra kørebanen; en rigtig fører kan klare det bedre eller dårligere.",
+  "sp.fig.field": "Figur",
+  "sp.fig.value": "Værdi",
+  "sp.fig.source": "Hvor den blev læst",
+  "sp.fig.check": "Kontrolleret af en person",
+  "sp.fig.link": "åbn teksten",
+  "sp.fig.read": "læst {date}",
+  "sp.fig.notchecked": "ikke kontrolleret",
+  "sp.fig.checked": "kontrolleret {date}",
+  "sp.fig.tick": "Markér {field} som kontrolleret mod kilden",
+  "sp.fig.some": "{n} af {total} figurer kontrolleret. En figur er ikke kontrolleret, før en person har afkrydset den mod den tekst, den henviser til.",
+  "sp.fig.all": "Alle {total} figurer er afkrydset som kontrolleret mod deres kilder.",
+  "sp.fig.dropped": "Figurer udeladt, fordi deres kilde var ufuldstændig: {list}."
 }

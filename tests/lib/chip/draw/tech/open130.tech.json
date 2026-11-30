@@ -1,0 +1,1297 @@
+{
+ "format": "cadcraft-layout-tech",
+ "version": 1,
+ "name": "open130",
+ "title": "SkyWater SKY130 (open 130 nm), written from its public rule documents",
+ "process": "SKY130",
+ "units": "um",
+ "dbPerUm": 1000,
+ "grid": 0.005,
+ "gridChecked": false,
+ "note": "Written by CadCraft from the public SKY130 rule documents named in sources (read 2026-11-24). It is not a kit file and holds no kit file: only layer numbers, a part of the periphery rules and three table values. Rules the documents give that are not listed here are not checked. Rule descriptions are in our words. An aid while drawing, not a sign-off rule deck.",
+ "sources": [
+  {
+   "id": "periphery",
+   "title": "SkyWater SKY130 PDK documentation, Design rules, Periphery rules",
+   "url": "https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html",
+   "read": "2026-11-24"
+  },
+  {
+   "id": "layers",
+   "title": "SkyWater SKY130 PDK documentation, Design rules, Layers (GDS layers table)",
+   "url": "https://skywater-pdk.readthedocs.io/en/main/rules/layers.html",
+   "read": "2026-11-24"
+  },
+  {
+   "id": "rcx",
+   "title": "SkyWater SKY130 PDK documentation, Design rules, Parasitic layout extraction (resistance and capacitance tables)",
+   "url": "https://skywater-pdk.readthedocs.io/en/main/rules/rcx.html",
+   "read": "2026-11-24"
+  },
+  {
+   "id": "device-details",
+   "title": "SkyWater SKY130 PDK documentation, Design rules, Device details",
+   "url": "https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html",
+   "read": "2026-11-24"
+  },
+  {
+   "id": "rcx2",
+   "title": "SkyWater SKY130 PDK documentation, Design rules, Parasitic layout extraction (resistivity and the three interlayer capacitance tables, read again for the extraction)",
+   "url": "https://skywater-pdk.readthedocs.io/en/main/rules/rcx.html",
+   "read": "2026-11-25"
+  }
+ ],
+ "notChecked": [
+  "grid: the 0.005 um drawing grid was not read in the rule documents",
+  "resistor: the gap between the resistor marker and the contact (0.08 um) is our choice, not a rule we read",
+  "capacitor: fringe capacitance is left out; the two plates are plain metal, not the kit's capacitor device",
+  "parasitics: capacitance to the substrate, same-layer coupling and width-dependent sheet resistance are not in the tables read, so they are not extracted",
+  "spiral inductor: the thickness of the top metal (0.85 um) is our estimate; no substrate loss, skin effect or proximity effect is modeled",
+  "plate capacitor: no capacitance to the substrate, no series inductance; the series resistance uses the plates' sheet resistance"
+ ],
+ "layers": [
+  {
+   "name": "nwell",
+   "gds": [
+    64,
+    20
+   ],
+   "purpose": "drawing",
+   "kind": "well",
+   "color": "#7fa8c9",
+   "title": "N-well"
+  },
+  {
+   "name": "diff",
+   "gds": [
+    65,
+    20
+   ],
+   "purpose": "drawing",
+   "kind": "active",
+   "color": "#5fbf6a",
+   "title": "Diffusion (active area)"
+  },
+  {
+   "name": "tap",
+   "gds": [
+    65,
+    44
+   ],
+   "purpose": "drawing",
+   "kind": "active",
+   "color": "#3f8f55",
+   "title": "Tap (well or substrate contact area)"
+  },
+  {
+   "name": "poly",
+   "gds": [
+    66,
+    20
+   ],
+   "purpose": "drawing",
+   "kind": "conductor",
+   "color": "#d9534f",
+   "title": "Polysilicon",
+   "label": [
+    66,
+    5
+   ],
+   "pin": [
+    66,
+    16
+   ]
+  },
+  {
+   "name": "polyres",
+   "gds": [
+    66,
+    13
+   ],
+   "purpose": "resistor id",
+   "kind": "marker",
+   "color": "#e9a23b",
+   "title": "Poly resistor marker"
+  },
+  {
+   "name": "npc",
+   "gds": [
+    95,
+    20
+   ],
+   "purpose": "drawing",
+   "kind": "cutmask",
+   "color": "#b58ad6",
+   "title": "Nitride poly cut"
+  },
+  {
+   "name": "nsdm",
+   "gds": [
+    93,
+    44
+   ],
+   "purpose": "drawing",
+   "kind": "implant",
+   "color": "#c9c14f",
+   "title": "N+ source and drain implant"
+  },
+  {
+   "name": "psdm",
+   "gds": [
+    94,
+    20
+   ],
+   "purpose": "drawing",
+   "kind": "implant",
+   "color": "#d98fb1",
+   "title": "P+ source and drain implant"
+  },
+  {
+   "name": "licon1",
+   "gds": [
+    66,
+    44
+   ],
+   "purpose": "drawing",
+   "kind": "cut",
+   "color": "#f2f2f2",
+   "title": "Contact to local interconnect"
+  },
+  {
+   "name": "li1",
+   "gds": [
+    67,
+    20
+   ],
+   "purpose": "drawing",
+   "kind": "conductor",
+   "color": "#c08a4a",
+   "title": "Local interconnect",
+   "label": [
+    67,
+    5
+   ],
+   "pin": [
+    67,
+    16
+   ]
+  },
+  {
+   "name": "mcon",
+   "gds": [
+    67,
+    44
+   ],
+   "purpose": "drawing",
+   "kind": "cut",
+   "color": "#e0e0e0",
+   "title": "Contact from local interconnect to metal 1"
+  },
+  {
+   "name": "met1",
+   "gds": [
+    68,
+    20
+   ],
+   "purpose": "drawing",
+   "kind": "conductor",
+   "color": "#4a7fd6",
+   "title": "Metal 1",
+   "label": [
+    68,
+    5
+   ],
+   "pin": [
+    68,
+    16
+   ]
+  },
+  {
+   "name": "via",
+   "gds": [
+    68,
+    44
+   ],
+   "purpose": "drawing",
+   "kind": "cut",
+   "color": "#cfd8ff",
+   "title": "Contact from metal 1 to metal 2"
+  },
+  {
+   "name": "met2",
+   "gds": [
+    69,
+    20
+   ],
+   "purpose": "drawing",
+   "kind": "conductor",
+   "color": "#c04ad6",
+   "title": "Metal 2",
+   "label": [
+    69,
+    5
+   ],
+   "pin": [
+    69,
+    16
+   ]
+  },
+  {
+   "name": "via2",
+   "gds": [
+    69,
+    44
+   ],
+   "purpose": "drawing",
+   "kind": "cut",
+   "color": "#f0cfff",
+   "title": "Contact from metal 2 to metal 3"
+  },
+  {
+   "name": "met3",
+   "gds": [
+    70,
+    20
+   ],
+   "purpose": "drawing",
+   "kind": "conductor",
+   "color": "#3fb8b0",
+   "title": "Metal 3",
+   "label": [
+    70,
+    5
+   ],
+   "pin": [
+    70,
+    16
+   ]
+  },
+  {
+   "name": "via3",
+   "gds": [
+    70,
+    44
+   ],
+   "purpose": "drawing",
+   "kind": "cut",
+   "color": "#cff5f2",
+   "title": "Contact from metal 3 to metal 4"
+  },
+  {
+   "name": "met4",
+   "gds": [
+    71,
+    20
+   ],
+   "purpose": "drawing",
+   "kind": "conductor",
+   "color": "#8a8fe6",
+   "title": "Metal 4",
+   "label": [
+    71,
+    5
+   ],
+   "pin": [
+    71,
+    16
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "id": "nwell.1",
+   "kind": "width",
+   "layer": "nwell",
+   "min": 0.84,
+   "text": "Width of the n-well",
+   "source": "periphery"
+  },
+  {
+   "id": "nwell.2a",
+   "kind": "space",
+   "layer": "nwell",
+   "min": 1.27,
+   "text": "Spacing between two n-wells",
+   "source": "periphery"
+  },
+  {
+   "id": "difftap.1",
+   "kind": "width",
+   "layer": "diff",
+   "min": 0.15,
+   "text": "Width of diffusion",
+   "source": "periphery"
+  },
+  {
+   "id": "difftap.1",
+   "kind": "width",
+   "layer": "tap",
+   "min": 0.15,
+   "text": "Width of tap",
+   "source": "periphery"
+  },
+  {
+   "id": "difftap.3",
+   "kind": "space",
+   "layer": "diff",
+   "min": 0.27,
+   "text": "Spacing of diffusion to diffusion",
+   "source": "periphery"
+  },
+  {
+   "id": "difftap.3",
+   "kind": "space",
+   "layer": "tap",
+   "min": 0.27,
+   "text": "Spacing of tap to tap",
+   "source": "periphery"
+  },
+  {
+   "id": "difftap.8",
+   "kind": "enclosure",
+   "layer": "diff",
+   "and": [
+    "nwell"
+   ],
+   "by": [
+    "nwell"
+   ],
+   "min": 0.18,
+   "text": "Enclosure of diffusion inside the n-well by the n-well",
+   "source": "periphery"
+  },
+  {
+   "id": "difftap.9",
+   "kind": "space",
+   "layer": "diff",
+   "not": [
+    "nwell"
+   ],
+   "to": {
+    "layer": "nwell"
+   },
+   "min": 0.34,
+   "text": "Spacing of diffusion outside the n-well to the n-well",
+   "source": "periphery"
+  },
+  {
+   "id": "poly.1a",
+   "kind": "width",
+   "layer": "poly",
+   "min": 0.15,
+   "text": "Width of poly",
+   "source": "periphery"
+  },
+  {
+   "id": "poly.2",
+   "kind": "space",
+   "layer": "poly",
+   "min": 0.21,
+   "text": "Spacing of poly to poly",
+   "source": "periphery"
+  },
+  {
+   "id": "poly.4",
+   "kind": "space",
+   "layer": "poly",
+   "not": [
+    "diff"
+   ],
+   "to": {
+    "layer": "diff"
+   },
+   "min": 0.075,
+   "text": "Spacing of poly on field to diffusion",
+   "source": "periphery"
+  },
+  {
+   "id": "poly.7",
+   "kind": "extension",
+   "of": "diff",
+   "beyond": "poly",
+   "min": 0.25,
+   "text": "Extension of diffusion beyond poly",
+   "source": "periphery"
+  },
+  {
+   "id": "poly.8",
+   "kind": "extension",
+   "of": "poly",
+   "beyond": "diff",
+   "min": 0.13,
+   "text": "Extension of poly beyond diffusion (end cap)",
+   "source": "periphery"
+  },
+  {
+   "id": "npc.1",
+   "kind": "width",
+   "layer": "npc",
+   "min": 0.27,
+   "text": "Width of the nitride poly cut",
+   "source": "periphery"
+  },
+  {
+   "id": "npc.2",
+   "kind": "space",
+   "layer": "npc",
+   "min": 0.27,
+   "text": "Spacing of nitride poly cut to nitride poly cut",
+   "source": "periphery"
+  },
+  {
+   "id": "npc.4",
+   "kind": "space",
+   "layer": "npc",
+   "to": {
+    "layer": "poly",
+    "and": [
+     "diff"
+    ]
+   },
+   "min": 0.09,
+   "text": "Spacing of the nitride poly cut to a gate",
+   "source": "periphery"
+  },
+  {
+   "id": "n/psd.1",
+   "kind": "width",
+   "layer": "nsdm",
+   "min": 0.38,
+   "text": "Width of the N+ implant",
+   "source": "periphery"
+  },
+  {
+   "id": "n/psd.1",
+   "kind": "width",
+   "layer": "psdm",
+   "min": 0.38,
+   "text": "Width of the P+ implant",
+   "source": "periphery"
+  },
+  {
+   "id": "n/psd.2",
+   "kind": "space",
+   "layer": "nsdm",
+   "min": 0.38,
+   "text": "Spacing of N+ implant to N+ implant",
+   "source": "periphery"
+  },
+  {
+   "id": "n/psd.2",
+   "kind": "space",
+   "layer": "psdm",
+   "min": 0.38,
+   "text": "Spacing of P+ implant to P+ implant",
+   "source": "periphery"
+  },
+  {
+   "id": "n/psd.5a",
+   "kind": "enclosure",
+   "layer": "diff",
+   "by": [
+    "nsdm",
+    "psdm"
+   ],
+   "min": 0.125,
+   "text": "Enclosure of diffusion by its implant",
+   "source": "periphery"
+  },
+  {
+   "id": "n/psd.10a",
+   "kind": "area",
+   "layer": "nsdm",
+   "min": 0.265,
+   "text": "Area of the N+ implant",
+   "source": "periphery"
+  },
+  {
+   "id": "n/psd.10b",
+   "kind": "area",
+   "layer": "psdm",
+   "min": 0.255,
+   "text": "Area of the P+ implant",
+   "source": "periphery"
+  },
+  {
+   "id": "licon.1",
+   "kind": "exact",
+   "layer": "licon1",
+   "min": 0.17,
+   "text": "Contacts are squares of exactly this size",
+   "source": "periphery"
+  },
+  {
+   "id": "licon.2",
+   "kind": "space",
+   "layer": "licon1",
+   "min": 0.17,
+   "text": "Spacing of contact to contact",
+   "source": "periphery"
+  },
+  {
+   "id": "licon.5a",
+   "kind": "enclosure",
+   "layer": "licon1",
+   "and": [
+    "diff"
+   ],
+   "by": [
+    "diff"
+   ],
+   "min": 0.04,
+   "text": "Enclosure of a contact by diffusion",
+   "source": "periphery"
+  },
+  {
+   "id": "licon.5c",
+   "kind": "enclosure",
+   "layer": "licon1",
+   "adjacent": true,
+   "and": [
+    "diff"
+   ],
+   "by": [
+    "diff"
+   ],
+   "min": 0.06,
+   "text": "Enclosure of a contact by diffusion on one of two adjacent sides",
+   "source": "periphery"
+  },
+  {
+   "id": "licon.8",
+   "kind": "enclosure",
+   "layer": "licon1",
+   "and": [
+    "poly"
+   ],
+   "not": [
+    "diff"
+   ],
+   "by": [
+    "poly"
+   ],
+   "min": 0.05,
+   "text": "Enclosure of a poly contact by poly",
+   "source": "periphery"
+  },
+  {
+   "id": "licon.8a",
+   "kind": "enclosure",
+   "layer": "licon1",
+   "adjacent": true,
+   "and": [
+    "poly"
+   ],
+   "not": [
+    "diff"
+   ],
+   "by": [
+    "poly"
+   ],
+   "min": 0.08,
+   "text": "Enclosure of a poly contact by poly on one of two adjacent sides",
+   "source": "periphery"
+  },
+  {
+   "id": "licon.9",
+   "kind": "space",
+   "layer": "licon1",
+   "and": [
+    "poly"
+   ],
+   "not": [
+    "diff"
+   ],
+   "to": {
+    "layer": "psdm"
+   },
+   "min": 0.11,
+   "text": "Spacing of a poly contact to the P+ implant",
+   "source": "periphery"
+  },
+  {
+   "id": "licon.11",
+   "kind": "space",
+   "layer": "licon1",
+   "and": [
+    "diff"
+   ],
+   "to": {
+    "layer": "poly",
+    "and": [
+     "diff"
+    ]
+   },
+   "min": 0.055,
+   "text": "Spacing of a contact on diffusion to a gate",
+   "source": "periphery"
+  },
+  {
+   "id": "licon.14",
+   "kind": "space",
+   "layer": "licon1",
+   "and": [
+    "poly"
+   ],
+   "not": [
+    "diff"
+   ],
+   "to": {
+    "layer": "diff"
+   },
+   "min": 0.19,
+   "text": "Spacing of a poly contact to diffusion",
+   "source": "periphery"
+  },
+  {
+   "id": "licon.15",
+   "kind": "enclosure",
+   "layer": "licon1",
+   "and": [
+    "poly"
+   ],
+   "not": [
+    "diff"
+   ],
+   "by": [
+    "npc"
+   ],
+   "min": 0.1,
+   "text": "Enclosure of a poly contact by the nitride poly cut",
+   "source": "periphery"
+  },
+  {
+   "id": "li.1",
+   "kind": "width",
+   "layer": "li1",
+   "min": 0.17,
+   "text": "Width of local interconnect",
+   "source": "periphery"
+  },
+  {
+   "id": "li.3",
+   "kind": "space",
+   "layer": "li1",
+   "min": 0.17,
+   "text": "Spacing of local interconnect to local interconnect",
+   "source": "periphery"
+  },
+  {
+   "id": "li.5",
+   "kind": "enclosure",
+   "layer": "licon1",
+   "adjacent": true,
+   "by": [
+    "li1"
+   ],
+   "min": 0.08,
+   "text": "Enclosure of a contact by local interconnect on one of two adjacent sides",
+   "source": "periphery"
+  },
+  {
+   "id": "li.6",
+   "kind": "area",
+   "layer": "li1",
+   "min": 0.0561,
+   "text": "Area of local interconnect",
+   "source": "periphery"
+  },
+  {
+   "id": "ct.1",
+   "kind": "exact",
+   "layer": "mcon",
+   "min": 0.17,
+   "text": "Contacts to metal 1 are squares of exactly this size",
+   "source": "periphery"
+  },
+  {
+   "id": "ct.2",
+   "kind": "space",
+   "layer": "mcon",
+   "min": 0.19,
+   "text": "Spacing of contact to contact",
+   "source": "periphery"
+  },
+  {
+   "id": "ct.4",
+   "kind": "enclosure",
+   "layer": "mcon",
+   "by": [
+    "li1"
+   ],
+   "min": 0.0,
+   "text": "A contact to metal 1 must be inside local interconnect",
+   "source": "periphery"
+  },
+  {
+   "id": "m1.1",
+   "kind": "width",
+   "layer": "met1",
+   "min": 0.14,
+   "text": "Width of metal 1",
+   "source": "periphery"
+  },
+  {
+   "id": "m1.2",
+   "kind": "space",
+   "layer": "met1",
+   "min": 0.14,
+   "text": "Spacing of metal 1 to metal 1",
+   "source": "periphery"
+  },
+  {
+   "id": "m1.4",
+   "kind": "enclosure",
+   "layer": "mcon",
+   "by": [
+    "met1"
+   ],
+   "min": 0.03,
+   "text": "Enclosure of a contact by metal 1",
+   "source": "periphery"
+  },
+  {
+   "id": "m1.5",
+   "kind": "enclosure",
+   "layer": "mcon",
+   "adjacent": true,
+   "by": [
+    "met1"
+   ],
+   "min": 0.06,
+   "text": "Enclosure of a contact by metal 1 on one of two adjacent sides",
+   "source": "periphery"
+  },
+  {
+   "id": "m1.6",
+   "kind": "area",
+   "layer": "met1",
+   "min": 0.083,
+   "text": "Area of metal 1",
+   "source": "periphery"
+  },
+  {
+   "id": "via.1a",
+   "kind": "exact",
+   "layer": "via",
+   "min": 0.15,
+   "text": "Vias are squares of exactly this size",
+   "source": "periphery"
+  },
+  {
+   "id": "via.2",
+   "kind": "space",
+   "layer": "via",
+   "min": 0.17,
+   "text": "Spacing of via to via",
+   "source": "periphery"
+  },
+  {
+   "id": "via.4a",
+   "kind": "enclosure",
+   "layer": "via",
+   "by": [
+    "met1"
+   ],
+   "min": 0.055,
+   "text": "Enclosure of a via by metal 1",
+   "source": "periphery"
+  },
+  {
+   "id": "via.5a",
+   "kind": "enclosure",
+   "layer": "via",
+   "adjacent": true,
+   "by": [
+    "met1"
+   ],
+   "min": 0.085,
+   "text": "Enclosure of a via by metal 1 on one of two adjacent sides",
+   "source": "periphery"
+  },
+  {
+   "id": "m2.1",
+   "kind": "width",
+   "layer": "met2",
+   "min": 0.14,
+   "text": "Width of metal 2",
+   "source": "periphery"
+  },
+  {
+   "id": "m2.2",
+   "kind": "space",
+   "layer": "met2",
+   "min": 0.14,
+   "text": "Spacing of metal 2 to metal 2",
+   "source": "periphery"
+  },
+  {
+   "id": "m2.4",
+   "kind": "enclosure",
+   "layer": "via",
+   "by": [
+    "met2"
+   ],
+   "min": 0.055,
+   "text": "Enclosure of a via by metal 2",
+   "source": "periphery"
+  },
+  {
+   "id": "m2.5",
+   "kind": "enclosure",
+   "layer": "via",
+   "adjacent": true,
+   "by": [
+    "met2"
+   ],
+   "min": 0.085,
+   "text": "Enclosure of a via by metal 2 on one of two adjacent sides",
+   "source": "periphery"
+  },
+  {
+   "id": "m2.6",
+   "kind": "area",
+   "layer": "met2",
+   "min": 0.0676,
+   "text": "Area of metal 2",
+   "source": "periphery"
+  },
+  {
+   "id": "via2.1a",
+   "kind": "exact",
+   "layer": "via2",
+   "min": 0.2,
+   "text": "Vias to metal 3 are squares of exactly this size",
+   "source": "periphery"
+  },
+  {
+   "id": "via2.2",
+   "kind": "space",
+   "layer": "via2",
+   "min": 0.2,
+   "text": "Spacing of via to via",
+   "source": "periphery"
+  },
+  {
+   "id": "via2.4",
+   "kind": "enclosure",
+   "layer": "via2",
+   "by": [
+    "met2"
+   ],
+   "min": 0.04,
+   "text": "Enclosure of a via by metal 2",
+   "source": "periphery"
+  },
+  {
+   "id": "via2.5",
+   "kind": "enclosure",
+   "layer": "via2",
+   "adjacent": true,
+   "by": [
+    "met2"
+   ],
+   "min": 0.085,
+   "text": "Enclosure of a via by metal 2 on one of two adjacent sides",
+   "source": "periphery"
+  },
+  {
+   "id": "m3.1",
+   "kind": "width",
+   "layer": "met3",
+   "min": 0.3,
+   "text": "Width of metal 3",
+   "source": "periphery"
+  },
+  {
+   "id": "m3.2",
+   "kind": "space",
+   "layer": "met3",
+   "min": 0.3,
+   "text": "Spacing of metal 3 to metal 3",
+   "source": "periphery"
+  },
+  {
+   "id": "m3.4",
+   "kind": "enclosure",
+   "layer": "via2",
+   "by": [
+    "met3"
+   ],
+   "min": 0.065,
+   "text": "Enclosure of a via by metal 3",
+   "source": "periphery"
+  },
+  {
+   "id": "m3.6",
+   "kind": "area",
+   "layer": "met3",
+   "min": 0.24,
+   "text": "Area of metal 3",
+   "source": "periphery"
+  },
+  {
+   "id": "via3.1",
+   "kind": "exact",
+   "layer": "via3",
+   "min": 0.2,
+   "text": "Vias to metal 4 are squares of exactly this size",
+   "source": "periphery"
+  },
+  {
+   "id": "via3.2",
+   "kind": "space",
+   "layer": "via3",
+   "min": 0.2,
+   "text": "Spacing of via to via",
+   "source": "periphery"
+  },
+  {
+   "id": "via3.4",
+   "kind": "enclosure",
+   "layer": "via3",
+   "by": [
+    "met3"
+   ],
+   "min": 0.06,
+   "text": "Enclosure of a via by metal 3",
+   "source": "periphery"
+  },
+  {
+   "id": "via3.5",
+   "kind": "enclosure",
+   "layer": "via3",
+   "adjacent": true,
+   "by": [
+    "met3"
+   ],
+   "min": 0.09,
+   "text": "Enclosure of a via by metal 3 on one of two adjacent sides",
+   "source": "periphery"
+  },
+  {
+   "id": "m4.1",
+   "kind": "width",
+   "layer": "met4",
+   "min": 0.3,
+   "text": "Width of metal 4",
+   "source": "periphery"
+  },
+  {
+   "id": "m4.2",
+   "kind": "space",
+   "layer": "met4",
+   "min": 0.3,
+   "text": "Spacing of metal 4 to metal 4",
+   "source": "periphery"
+  },
+  {
+   "id": "m4.3",
+   "kind": "enclosure",
+   "layer": "via3",
+   "by": [
+    "met4"
+   ],
+   "min": 0.065,
+   "text": "Enclosure of a via by metal 4",
+   "source": "periphery"
+  },
+  {
+   "id": "m4.4a",
+   "kind": "area",
+   "layer": "met4",
+   "min": 0.24,
+   "text": "Area of metal 4",
+   "source": "periphery"
+  },
+  {
+   "id": "difftap.2",
+   "kind": "value",
+   "use": "generators",
+   "min": 0.42,
+   "text": "Smallest channel width",
+   "source": "periphery"
+  },
+  {
+   "id": "poly.3",
+   "kind": "value",
+   "use": "generators",
+   "min": 0.33,
+   "text": "Smallest poly resistor width",
+   "source": "periphery"
+  }
+ ],
+ "connect": [
+  {
+   "cut": "licon1",
+   "lower": [
+    "poly"
+   ],
+   "upper": "li1"
+  },
+  {
+   "cut": "mcon",
+   "lower": [
+    "li1"
+   ],
+   "upper": "met1"
+  },
+  {
+   "cut": "via",
+   "lower": [
+    "met1"
+   ],
+   "upper": "met2"
+  },
+  {
+   "cut": "via2",
+   "lower": [
+    "met2"
+   ],
+   "upper": "met3"
+  },
+  {
+   "cut": "via3",
+   "lower": [
+    "met3"
+   ],
+   "upper": "met4"
+  }
+ ],
+ "conductors": [
+  "poly",
+  "li1",
+  "met1",
+  "met2",
+  "met3",
+  "met4"
+ ],
+ "breaks": [
+  {
+   "layer": "poly",
+   "by": "polyres"
+  }
+ ],
+ "devices": {
+  "nmos": {
+   "kind": "mos",
+   "polarity": "n",
+   "model": "sky130_fd_pr__nfet_01v8",
+   "modelSource": "device-details",
+   "bulk": "VSS",
+   "layers": {
+    "active": "diff",
+    "gate": "poly",
+    "implant": "nsdm",
+    "well": null,
+    "contact": "licon1",
+    "wire": "li1",
+    "gateCut": "npc"
+   },
+   "rules": {
+    "minW": "difftap.2",
+    "minL": "poly.1a",
+    "endcap": "poly.8",
+    "sdExt": "poly.7",
+    "contactSize": "licon.1",
+    "contactSpace": "licon.2",
+    "contactToGate": "licon.11",
+    "activeEncContact": "licon.5a",
+    "activeEncContact2": "licon.5c",
+    "wireEncContact2": "li.5",
+    "wireWidth": "li.1",
+    "wireSpace": "li.3",
+    "wireArea": "li.6",
+    "implantEnc": "n/psd.5a",
+    "gateEncContact": "licon.8",
+    "gateEncContact2": "licon.8a",
+    "cutEncContact": "licon.15",
+    "gateContactToActive": "licon.14",
+    "gateContactToImplant": "licon.9",
+    "cutToGate": "npc.4",
+    "cutWidth": "npc.1",
+    "gateSpace": "poly.2"
+   }
+  },
+  "pmos": {
+   "kind": "mos",
+   "polarity": "p",
+   "model": "sky130_fd_pr__pfet_01v8",
+   "modelSource": "device-details",
+   "bulk": "VDD",
+   "layers": {
+    "active": "diff",
+    "gate": "poly",
+    "implant": "psdm",
+    "well": "nwell",
+    "contact": "licon1",
+    "wire": "li1",
+    "gateCut": "npc"
+   },
+   "rules": {
+    "minW": "difftap.2",
+    "minL": "poly.1a",
+    "endcap": "poly.8",
+    "sdExt": "poly.7",
+    "contactSize": "licon.1",
+    "contactSpace": "licon.2",
+    "contactToGate": "licon.11",
+    "activeEncContact": "licon.5a",
+    "activeEncContact2": "licon.5c",
+    "wireEncContact2": "li.5",
+    "wireWidth": "li.1",
+    "wireSpace": "li.3",
+    "wireArea": "li.6",
+    "implantEnc": "n/psd.5a",
+    "gateEncContact": "licon.8",
+    "gateEncContact2": "licon.8a",
+    "cutEncContact": "licon.15",
+    "gateContactToActive": "licon.14",
+    "gateContactToImplant": "licon.9",
+    "cutToGate": "npc.4",
+    "cutWidth": "npc.1",
+    "gateSpace": "poly.2",
+    "wellEnc": "difftap.8",
+    "wellWidth": "nwell.1"
+   }
+  },
+  "resistor": {
+   "kind": "res",
+   "sheetOhms": 48.2,
+   "sheetSource": "rcx",
+   "sheetText": "Poly, 48200 milliohms per square",
+   "markerGap": 0.08,
+   "markerGapChecked": false,
+   "layers": {
+    "body": "poly",
+    "marker": "polyres",
+    "contact": "licon1",
+    "wire": "li1",
+    "cut": "npc"
+   },
+   "rules": {
+    "minW": "poly.3",
+    "contactSize": "licon.1",
+    "bodyEncContact": "licon.8",
+    "bodyEncContact2": "licon.8a",
+    "cutEncContact": "licon.15",
+    "cutSpace": "npc.2",
+    "wireEncContact2": "li.5",
+    "wireWidth": "li.1"
+   }
+  },
+  "capacitor": {
+   "kind": "cap",
+   "plates": [
+    {
+     "lower": "met1",
+     "upper": "met2",
+     "aFPerUm2": 133.861,
+     "source": "rcx",
+     "sourceText": "Interlayer parallel plate capacitance, Metal1 to Metal2"
+    },
+    {
+     "lower": "met3",
+     "upper": "met4",
+     "aFPerUm2": 84.0346,
+     "source": "rcx",
+     "sourceText": "Interlayer parallel plate capacitance, Metal3 to Metal4"
+    }
+   ],
+   "tab": 0.5
+  },
+  "spiral": {
+   "kind": "ind",
+   "title": "Square spiral inductor on the top metal, underpass on the metal below",
+   "layers": {
+    "top": "met4",
+    "under": "met3",
+    "via": "via3"
+   },
+   "rules": {
+    "topWidth": "m4.1",
+    "topSpace": "m4.2",
+    "topEncVia": "m4.3",
+    "viaSize": "via3.1",
+    "underWidth": "m3.1",
+    "underEncVia": "via3.4",
+    "underEncVia2": "via3.5",
+    "topArea": "m4.4a"
+   },
+   "thicknessUm": 0.85,
+   "thicknessChecked": false,
+   "thicknessText": "Metal thickness is not in the rule and extraction pages read; 0.85 um is our estimate (not checked against the kit). It enters the inductance only through a logarithm."
+  }
+ },
+ "rcx": {
+  "source": "rcx2",
+  "sheetOhms": {
+   "poly": 48.2,
+   "li1": 12.8,
+   "met1": 0.125,
+   "met2": 0.125,
+   "met3": 0.047,
+   "met4": 0.047
+  },
+  "cutOhms": {
+   "licon1": 15.0,
+   "mcon": 152.0,
+   "via": 4.5,
+   "via2": 3.41,
+   "via3": 3.41
+  },
+  "plateAFPerUm2": {
+   "poly/li1": 94.1644,
+   "poly/met1": 44.8056,
+   "poly/met2": 24.4968,
+   "poly/met3": 16.0552,
+   "poly/met4": 10.0131,
+   "li1/met1": 114.197,
+   "li1/met2": 37.5647,
+   "li1/met3": 20.7915,
+   "li1/met4": 11.6705,
+   "met1/met2": 133.861,
+   "met1/met3": 34.535,
+   "met1/met4": 15.0275,
+   "met2/met3": 86.1861,
+   "met2/met4": 20.3321,
+   "met3/met4": 84.0346
+  },
+  "fringeDownAFPerUm": {
+   "li1/poly": 51.846,
+   "met1/poly": 46.724,
+   "met1/li1": 59.496,
+   "met2/poly": 41.222,
+   "met2/li1": 46.277,
+   "met2/met1": 67.045,
+   "met3/poly": 43.531,
+   "met3/li1": 46.708,
+   "met3/met1": 54.814,
+   "met3/met2": 69.846,
+   "met4/poly": 38.105,
+   "met4/li1": 39.709,
+   "met4/met1": 42.563,
+   "met4/met2": 46.382,
+   "met4/met3": 70.522
+  },
+  "fringeUpAFPerUm": {
+   "poly/li1": 25.138,
+   "poly/met1": 16.691,
+   "poly/met2": 11.166,
+   "poly/met3": 9.18,
+   "poly/met4": 6.3505,
+   "li1/met1": 34.7,
+   "li1/met2": 21.739,
+   "li1/met3": 15.078,
+   "li1/met4": 10.141,
+   "met1/met2": 48.193,
+   "met1/met3": 26.676,
+   "met1/met4": 16.421,
+   "met2/met3": 44.432,
+   "met2/met4": 22.332,
+   "met3/met4": 42.643
+  },
+  "text": "Resistivity table and the three interlayer capacitance tables of the parasitic extraction page (read 2026-11-25). Plate and fringe keys are lower/upper (plate, fringe up: the lower layer edge toward the layer above) and upper/lower (fringe down: the upper layer edge toward the layer below). Capacitance to the substrate is not in the tables read.",
+  "checked": false
+ }
+}

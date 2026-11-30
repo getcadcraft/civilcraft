@@ -2,7 +2,7 @@
 title: Neuerungen in 0.7 (früher)
 summary: CivilCraft 0.7 bringt einen Arbeitsbereich Freileitungen (Freileitungen und Erdkabel mit eigenen Bibliotheken, Durchhang und Zug, Abstands- und Festigkeitsprüfungen, Seilzugtabellen, Mengen, Blätter und GIS), einen Arbeitsbereich Landschaft (eine Pflanzenliste, Bepflanzungspläne und -listen, Modellierung der Landschaft, Pflasterungen, Mauern und Stufen, eine Berechnungshilfe für die Bewässerung, Landschaftsblätter und Freiformobjekte), Baukörper mit von Ihnen eingegebenen Baurechtswerten und Sonnenstunden, Klothoiden, Korridore aus Teilen auf jeder Seite, USD-Export und weitere Werkzeuge für KI-Assistenten.
 keywords: neuerungen 0.7, früheres Release, Versionshinweise, Änderungsprotokoll, Änderungen, 0.7, Version, neue Funktionen, Landschaft, Arbeitsbereich Landschaft, Pflanzenliste, Pflanzen, Bepflanzung, Pflanzenliste, Beet, Hecke, Modellierung, Plattform, Erdwall, Mulde, Höhenkote, Hangneigungsanalyse, Staunässe, befestigte Flächen, Pflaster, Weg, Mauer, Bordstein, Rampe, Stufen, Bewässerung, Sprinkler, Tropf, Landschaftsblätter, Freiformobjekt, Baukörper, Massing, Bruttogeschossfläche, Baurecht, Abstand, Hüllkörper, Schrägebene, Geschossflächenzahl, Grundflächenzahl, Sonnenstunden, Schatten, IFC, In BimCraft weiterentwickeln, Spirale, Klothoide, Übergang, Regelquerschnitt, Bordstein, Rinne, Gehweg, USD, Assistenten, Einheiten, Portugiesisch
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Das hat sich in CivilCraft 0.7 gegenüber 0.6 geändert. Die größten neuen Teile sind die Arbeitsbereiche Freileitungen und Landschaft sowie Baukörper.

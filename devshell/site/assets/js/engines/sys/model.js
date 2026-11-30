@@ -18,6 +18,7 @@
  * Sources of time: step(t0, v0, v1), ramp(t0, t1, v0, v1), sine(amp, hz, offset, phaseRad), pulse(v0, v1, delay, width, period).
  */
 
+import { msg as say } from './messages.js';
 export const DOMAINS = {
   electrical: { across: 'V', through: 'A', acrossName: 'voltage', throughName: 'current' },
   thermal: { across: 'K', through: 'W', acrossName: 'temperature', throughName: 'heat flow' },
@@ -48,8 +49,8 @@ export class Model {
   add(e) {
     const T = TYPES[e.type];
     if (!e.id) e = { ...e, id: e.type + (this.elements.length + 1) };
-    if (!T) { this.errors.push(`${e.id}: unknown element type ${e.type}`); return this; }
-    if (this.elements.some((x) => x.id === e.id)) { this.errors.push(`${e.id}: id used twice`); return this; }
+    if (!T) { this.errors.push(say('blockdiagram.m.model.unknown_element_type', { id: e.id, type: e.type })); return this; }
+    if (this.elements.some((x) => x.id === e.id)) { this.errors.push(say('blockdiagram.m.model.id_used_twice', { id: e.id })); return this; }
     this.elements.push({ ...e }); return this;
   }
   /** Compile: node tables, unknown numbering, residual functions. → { ok, errors, system } */
@@ -59,24 +60,24 @@ export class Model {
       if (name == null || name === 'gnd' || name === 0 || name === '0') return -1;
       const key = String(name);
       if (!nodes.has(key)) { nodes.set(key, nodes.size); nodeDom.push(dom); }
-      else if (nodeDom[nodes.get(key)] !== dom) errors.push(`${el.id}: node ${key} is ${nodeDom[nodes.get(key)]} but this element is ${dom}`);
+      else if (nodeDom[nodes.get(key)] !== dom) errors.push(say('blockdiagram.m.model.node_is_but_this_element', { id: el.id, key, nodeDom: nodeDom[nodes.get(key)], dom }));
       return nodes.get(key);
     };
     const parts = [];
     for (let e of this.elements) {
       const T = TYPES[e.type]; let dom = T.dom;
-      if (T.kind === 'N') { dom = e.domain; if (!DOMAINS[dom]) { errors.push(`${e.id}: resistive needs a domain`); continue; } if (typeof e.f !== 'function') { errors.push(`${e.id}: resistive needs f(v, t)`); continue; } }
+      if (T.kind === 'N') { dom = e.domain; if (!DOMAINS[dom]) { errors.push(say('blockdiagram.m.model.resistive_needs_a_domain', { id: e.id })); continue; } if (typeof e.f !== 'function') { errors.push(say('blockdiagram.m.model.resistive_needs_f_v_t', { id: e.id })); continue; } }
       if (T.kind === 'X' || T.kind === 'Y') {
-        const d1 = e.domain1, d2 = e.domain2; if (!DOMAINS[d1] || !DOMAINS[d2]) { errors.push(`${e.id}: ${e.type} needs domain1 and domain2`); continue; }
-        const k = T.kind === 'X' ? e.n : e.r; if (!Number.isFinite(k) || k === 0) { errors.push(`${e.id}: ${e.type} needs a non-zero ${T.kind === 'X' ? 'n' : 'r'}`); continue; }
+        const d1 = e.domain1, d2 = e.domain2; if (!DOMAINS[d1] || !DOMAINS[d2]) { errors.push(say('blockdiagram.m.model.needs_domain1_and_domain2', { id: e.id, type: e.type })); continue; }
+        const k = T.kind === 'X' ? e.n : e.r; if (!Number.isFinite(k) || k === 0) { errors.push(say('blockdiagram.m.model.needs_a_non_zero', { id: e.id, type: e.type, kind: T.kind === 'X' ? 'n' : 'r' })); continue; }
         parts.push({ e, kind: T.kind, k, a: node(e.a, d1, e), b: node(e.b, d1, e), a2: node(e.a2, d2, e), b2: node(e.b2, d2, e), d1, d2 }); continue;
       }
-      const need = (T.p && typeof e[T.p] !== 'function' && !(e[T.p] > 0 || T.kind === 'E' || T.kind === 'J')) ? e.id + ': ' + T.p + ' must be a positive number' : null;
+      const need = (T.p && typeof e[T.p] !== 'function' && !(e[T.p] > 0 || T.kind === 'E' || T.kind === 'J')) ? say('blockdiagram.m.model.must_be_a_positive_number', { id: e.id, p: T.p }) : null;
       if (need) { errors.push(need); continue; }
       if (T.kind === 'D') e = { ...e, Is: e.Is ?? 1e-14, n: e.n ?? 1, Vt: e.Vt ?? 0.025852 };
       const a = node(e.a, dom, e), b = T.grounded ? -1 : node(e.b, dom, e);
-      if (a < 0 && b < 0) { errors.push(`${e.id}: both ends are ground`); continue; }
-      if (a === b) { errors.push(`${e.id}: both ends are the same node`); continue; }
+      if (a < 0 && b < 0) { errors.push(say('blockdiagram.m.model.both_ends_are_ground', { id: e.id })); continue; }
+      if (a === b) { errors.push(say('blockdiagram.m.model.both_ends_are_the_same', { id: e.id })); continue; }
       parts.push({ e, kind: T.kind, T, dom, a, b });
     }
     if (errors.length) return { ok: false, errors };

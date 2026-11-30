@@ -1,11 +1,11 @@
 ---
 title: Co je nového ve verzi 0.9 (dříve)
-summary: Šablony koridorů a terénu, přichycení a tlačítka Pick při kreslení, analýza GIS s tabulkou atributů, stínění, výtěžek solární energie, komfort a studie větru pro lokalitu, 3D pohled Vykreslení a doplňky Mračna bodů a WaterCraft.
-keywords: co je nového 0.9, dřívější vydání, co je nového, 0.9, poznámky k vydání, šablony koridorů, šablony terénu, editor šablon, typický příčný řez, více koridorů, přichycení, přichytit, pick, přesun, kopie, otočení, tečna, vykreslení, 3d vykreslení, analýza gis, buffer, překryv, prostorové spojení, tabulka atributů, stylování podle atributu, studie stínu, výtěžek solární energie, utci, venkovní komfort, studie větru, openfoam, mračna bodů, las, laz, watercraft, požární průtok, hydrant, stáří vody, chlor, odběry, popisky, rozvržení, co je nového, poznámky k vydání, changelog, změny, 0.8, 0.8.1, verze, nové funkce, déšť, dešťová kanalizace, zadržování vody, zemní práce, bilance, výkop a násyp, přeprava, nejlepší trasa, nejmenší náklady, osa trasy, retenční nádrž, výpust, pokles hladiny, volná výška, postup, zaměření, dron, zásobník, adresa na pozemek, parcela, půda, povodeň, stabilita svahu, bishop, sedání, křižovatka, značení, značky, rozhled, vyrovnání, nejmenší čtverce, polygonový pořad, povrchový důl, radiové spoje, fresnel, výhybka, jazyky, problémy, živě, dwg
-from: 4664522c
+summary: Šablony koridorů a terénu, přichycení a tlačítka Pick při kreslení, analýza GIS s tabulkou atributů, stínění, výtěžek solární energie, komfort a studie větru pro lokalitu, 3D pohled Vykreslení a doplňky Mračna bodů a WaterWorks.
+keywords: co je nového 0.9, dřívější vydání, co je nového, 0.9, poznámky k vydání, šablony koridorů, šablony terénu, editor šablon, typický příčný řez, více koridorů, přichycení, přichytit, pick, přesun, kopie, otočení, tečna, vykreslení, 3d vykreslení, analýza gis, buffer, překryv, prostorové spojení, tabulka atributů, stylování podle atributu, studie stínu, výtěžek solární energie, utci, venkovní komfort, studie větru, openfoam, mračna bodů, las, laz, waterworks, požární průtok, hydrant, stáří vody, chlor, odběry, popisky, rozvržení, co je nového, poznámky k vydání, changelog, změny, 0.8, 0.8.1, verze, nové funkce, déšť, dešťová kanalizace, zadržování vody, zemní práce, bilance, výkop a násyp, přeprava, nejlepší trasa, nejmenší náklady, osa trasy, retenční nádrž, výpust, pokles hladiny, volná výška, postup, zaměření, dron, zásobník, adresa na pozemek, parcela, půda, povodeň, stabilita svahu, bishop, sedání, křižovatka, značení, značky, rozhled, vyrovnání, nejmenší čtverce, polygonový pořad, povrchový důl, radiové spoje, fresnel, výhybka, jazyky, problémy, živě, dwg
+from: 76946178
 ---
 
-Toto se změnilo v CivilCraft 0.9 oproti 0.8.1. CivilCraft 0.9 je součástí CadCraft Studio 0.9 a jeho osmi aplikací. Hlavní části jsou šablony koridorů a terénu, přichycení při kreslení, analýza GIS, studie slunce, solárního výtěžku, komfortu a větru pro lokalitu a dva doplňky: Mračna bodů a WaterCraft.
+Toto se změnilo v CivilCraft 0.9 oproti 0.8.1. CivilCraft 0.9 je součástí CadCraft Studio 0.9 a jeho osmi aplikací. Hlavní části jsou šablony koridorů a terénu, přichycení při kreslení, analýza GIS, studie slunce, solárního výtěžku, komfortu a větru pro lokalitu a dva doplňky: Mračna bodů a WaterWorks.
 
 ## Nové
 
@@ -37,9 +37,9 @@ Toto se změnilo v CivilCraft 0.9 oproti 0.8.1. CivilCraft 0.9 je součástí Ca
 
 - Zapněte {{ui:Mračna bodů}} v {{ui:Nastavení}} › {{ui:Doplňky}}; na pravém panelu se objeví karta Mračna bodů. Otevřete soubor LAS nebo LAZ, vyčistěte ho, roztřiďte na terén, vegetaci a budovy, vytvořte terén, vrstevnice a objemy a exportujte LAS nebo LAZ. Viz [Mračna bodů z dronu nebo skeneru](topic:point-clouds).
 
-### WaterCraft (doplněk)
+### WaterWorks (doplněk)
 
-- Zapněte {{ui:WaterCraft (rozvod vody)}} v {{ui:Nastavení}} › {{ui:Doplňky}}; objeví se karta WaterCraft. Obsahuje odběry od zákazníků, požární průtok u každého hydrantu, který výpadek řadu je nejdůležitější, a stáří vody a chlor, každé uložitelné jako CSV. Viz [WaterCraft: odběry, požární průtok, výpadky a stáří vody](topic:watercraft).
+- Zapněte {{ui:WaterWorks}} v {{ui:Nastavení}} › {{ui:Doplňky}}; objeví se karta WaterWorks. Obsahuje odběry od zákazníků, požární průtok u každého hydrantu, který výpadek řadu je nejdůležitější, a stáří vody a chlor, každé uložitelné jako CSV. Viz [WaterWorks: odběry, požární průtok, výpadky a stáří vody](topic:waterworks).
 
 ### Společná práce
 
@@ -66,7 +66,7 @@ Toto se změnilo v CivilCraft 0.9 oproti 0.8.1. CivilCraft 0.9 je součástí Ca
 - Mračna bodů byla testována na smyšlených souborech, ne na skutečném dronovém měření. Čtou se jen LAS a LAZ.
 - Analýza GIS byla testována na smyšlených vrstvách.
 - Stín, solár a komfort jsou plánovací odhady; vítr je neověřený orientační výpočet. Nic z toho není návrhová hodnota.
-- WaterCraft je pomůcka pro výpočty ověřená na smyšlených sítích. Vodohospodářský inženýr rozhodne, co čísla stojí.
+- WaterWorks je pomůcka pro výpočty ověřená na smyšlených sítích. Vodohospodářský inženýr rozhodne, co čísla stojí.
 - Jazyky jiné než angličtina jsou strojové koncepty.
 - Instalátory pro Windows nejsou podepsané kódem a obraz disku pro macOS nemá notářské ověření.
 

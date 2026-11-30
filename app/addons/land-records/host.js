@@ -85,7 +85,7 @@ export function makeHost(api) {
           },
           removeParcel(id) { s.parcels = (s.parcels || []).filter((q) => q.id !== id); if (s.zoning) s.zoning = s.zoning.filter((z) => z.parcel !== id); },
           addPoints(list) {
-            if (!points) throw new Error('this step was not opened for points');
+            if (!points) throw new Error('this step was not opened for points');   // i18n-ignore: developer error and log line, never shown
             const all = [...p.points, ...newPts], taken = new Set(all.map((q) => q.n));
             let next = all.reduce((m, q) => (/^\d+$/.test(q.n) ? Math.max(m, Number(q.n)) : m), 0) + 1;
             const out = [];
@@ -101,7 +101,7 @@ export function makeHost(api) {
         p.editPointTable(label, (ed, s) => { try { run(s); } catch (err) { failed = err; return null; } if (newPts.length) ed.add(newPts); });   // 0.11: the step keeps the added rows only
         if (failed) throw failed;
         return true;
-      } catch (err) { api.log('change failed', err); return false; }
+      } catch (err) { api.log('change failed', err); return false; }   // i18n-ignore: developer error and log line, never shown
     },
     /** Where a position goes on the drawing. With a coordinate system: through it. Without: a site plane with its first point at `anchor`. */
     async placer(first, anchor = { x: 0, y: 0 }) {

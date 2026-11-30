@@ -39,7 +39,7 @@ function build(ws, ctx) {
 export function app(ctx) {
   if (!window.cadcraft || !window.cadcraft.host || !window.cadcraft.host.open3d) return null;
   return {
-    show3D: async () => { if (!wsOf()) await window.cadcraft.host.open3d(); },
+    show3D: async () => { if (!wsOf() || !wsOf().active) await window.cadcraft.host.open3d(); },   // FX.36: also when the 3D tab was left for the model tab
     get view3d() { const ws = wsOf(); if (!ws || !ws.view3d) return null; if (!current || current.view !== ws.view3d) current = build(ws, ctx); return { view: current.host }; },
   };
 }

@@ -340,12 +340,25 @@ export const endsOf = (c) => ({ start: point(c, domain(c)[0]), end: point(c, dom
 
 // ------------------------------------------------------------------------------------------------ measures
 
+const KNOT_PTS = new WeakMap();
 export function closestParam(c, p, { u0 = null } = {}) {
   const [a, b] = domain(c);
   let best = u0, bd = u0 == null ? Infinity : V.dist(point(c, u0), p);
   if (u0 == null) {
     const ks = distinctKnots(c.knots), per = 4 * c.deg + 4;
+    // 0.12 phase 3: a curve of many spans (a marched edge has a thousand) keeps its points at the knots; only the spans beside the
+    // three knots nearest p are sampled (the same samples as below, far fewer of them)
+    let spans = null;
+    if (ks.length > 65) {
+      let tab = KNOT_PTS.get(c);
+      if (!tab) { tab = ks.map((k) => point(c, k.u)); KNOT_PTS.set(c, tab); }
+      const near = [];
+      for (let s = 0; s < tab.length; s++) { const d = V.dist(tab[s], p); if (near.length < 3 || d < near[near.length - 1][0]) { near.push([d, s]); near.sort((x, y) => x[0] - y[0]); if (near.length > 3) near.pop(); } }
+      spans = new Set();
+      for (const [, s] of near) for (const j of [s - 2, s - 1, s, s + 1]) if (j >= 0 && j + 1 < ks.length) spans.add(j);
+    }
     for (let s = 0; s + 1 < ks.length; s++) for (let i = 0; i <= per; i++) {
+      if (spans && !spans.has(s)) break;
       const u = ks[s].u + (ks[s + 1].u - ks[s].u) * i / per, d = V.dist(point(c, u), p);
       if (d < bd) { bd = d; best = u; }
     }

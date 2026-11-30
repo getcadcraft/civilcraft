@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Hakuna nafasi inayotoshea: fanya kiwanja kiwe kikubwa au nafasi ziwe ndogo.",
   "sp.pk.fine": "Gari linaingia kwenye nafasi ngumu zaidi bila kugusa majirani na ndani ya kikomo chake cha usukani.",
   "sp.pk.trouble": "Nafasi jirani {n} zinaguswa na mipaka {p} ya usukani au kukunjika imefikiwa.",
-  "sp.pk.note": "Nafasi ngumu zaidi ni ya mwisho katika safu ya mwisho. Njia ni mzunguko uliolainishwa kutoka kwenye njia ya kupita; dereva halisi anaweza kufanya vizuri zaidi au vibaya zaidi."
+  "sp.pk.note": "Nafasi ngumu zaidi ni ya mwisho katika safu ya mwisho. Njia ni mzunguko uliolainishwa kutoka kwenye njia ya kupita; dereva halisi anaweza kufanya vizuri zaidi au vibaya zaidi.",
+  "sp.fig.field": "Takwimu",
+  "sp.fig.value": "Thamani",
+  "sp.fig.source": "Ilikosomwa wapi",
+  "sp.fig.check": "Imekaguliwa na mtu",
+  "sp.fig.link": "fungua maandishi",
+  "sp.fig.read": "ilisomwa tarehe {date}",
+  "sp.fig.notchecked": "haijakaguliwa",
+  "sp.fig.checked": "imekaguliwa {date}",
+  "sp.fig.tick": "Weka alama {field} kuwa imekaguliwa dhidi ya chanzo chake",
+  "sp.fig.some": "{n} kati ya {total} takwimu zimekaguliwa. Takwimu haijakaguliwa hadi mtu aweke alama dhidi ya maandishi inayoyanukuu.",
+  "sp.fig.all": "Takwimu zote {total} zimewekwa alama kuwa zimekaguliwa dhidi ya vyanzo vyake.",
+  "sp.fig.dropped": "Takwimu zimeachwa kwa sababu chanzo chake hakikukamilika: {list}."
 }

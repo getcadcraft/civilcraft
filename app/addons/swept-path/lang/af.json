@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Geen baai pas nie: maak die erf groter of die baaie kleiner.",
   "sp.pk.fine": "Die voertuig trek in die moeilikste baai in sonder om sy bure te raak en binne sy stuurslot.",
   "sp.pk.trouble": "{n} naburige baaie word geraak en {p} stuur- of artikulasielimiete word bereik.",
-  "sp.pk.note": "Die moeilikste baai is die laaste een in die laaste ry. Die pad is 'n gladde draai vanaf die paadjie; 'n werklike bestuurder kan beter of slechter vaar."
+  "sp.pk.note": "Die moeilikste baai is die laaste een in die laaste ry. Die pad is 'n gladde draai vanaf die paadjie; 'n werklike bestuurder kan beter of slechter vaar.",
+  "sp.fig.field": "Figuur",
+  "sp.fig.value": "Waarde",
+  "sp.fig.source": "Waar dit gelees is",
+  "sp.fig.check": "Deur 'n persoon nagegaan",
+  "sp.fig.link": "maak die teks oop",
+  "sp.fig.read": "gelees op {date}",
+  "sp.fig.notchecked": "nie nagegaan nie",
+  "sp.fig.checked": "nagegaan {date}",
+  "sp.fig.tick": "Merk {field} as nagegaan teen sy bron",
+  "sp.fig.some": "{n} van {total} figure nagegaan. 'n Figuur is nie nagegaan nie totdat 'n persoon dit teen die teks wat dit aanhaal, merk.",
+  "sp.fig.all": "Alle {total} figure gemerk as nagegaan teen hul bronne.",
+  "sp.fig.dropped": "Figure uitgelaat omdat hul bron onvolledig was: {list}."
 }

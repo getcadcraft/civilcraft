@@ -370,7 +370,6 @@ function joystick(a, v) {
   a.box(sx - 8, cy - 40, Z1 - 100, sx + 8, cy - 14, Z1 - 70); a.ell(sx, cy - 6, Z1 - 12, 14, 14, 10, 10, 6);
   a.cyl(sx - 8, cy - 10, Z1 - 4, Z1 - 1, 5, 8); a.cyl(sx + 8, cy - 10, Z1 - 4, Z1 - 1, 5, 8); a.cyl(sx, cy + 2, Z1 - 1.5, Z1, 4, 8);
   for (let i = 0; i < 3; i++) a.cyl(sx - 8 + i * 8, cy + 10, Z1 - 40 - i * 2, Z1 - 37 - i * 2, 3.2, 6);
-  for (let i = 0; i < 4; i++) a.cyl(sx + 8, cy + 12 + 0, Z0 + 30, Z0 + 31, 0.01, 3);
   for (const x of [X0 + 20, X0 + (v.kind === 'compact' ? W : W * 0.5) - 20]) for (const y of [YF + 18, YB - 18]) a.cyl(x, y, Z0, Z0 + 3, 9, 8);
   for (let i = 0; i < 4; i++) a.cyl(sx - 30 + i * 20, YF + 14, Z0 + 28, Z0 + 29.5, 4, 6);
   if (v.kind !== 'compact') {

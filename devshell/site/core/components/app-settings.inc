@@ -91,6 +91,9 @@ $__input_group = (string)($__build['manifest']['inputGroup'] ?? '');
 if (!preg_match('/^[a-z][a-z0-9-]{0,30}$/', $__input_group)) $__input_group = '';
 $__shell_07 = !empty($__build['is_dev']) || (preg_match('/^\d{1,3}\.\d{1,3}(\.\d{1,3})?$/', (string)($__build['version'] ?? '')) === 1 && version_compare((string)$__build['version'], '0.7', '>='));   // 0.7 PANEL-COMPACT (session shell-07): layout density, panel title bars
 $__shell_ui = !empty($__build['is_dev']) || (preg_match('/^\d{1,3}\.\d{1,3}(\.\d{1,3})?$/', $__ver) === 1 && version_compare($__ver, '0.6', '>='));
+// 2026-11-28 (owner): Appearance reads Theme, Interface style, Icons, Toolbar, Sizes and panels, Screen, Full-screen crosshair (lab builds only:
+// released builds share this file and keep page order). app-settings.js sorts a group's sections by data-sec-order.
+$__secOrd = static fn(int $n): string => !empty($__build['is_dev']) ? ' data-sec-order="' . $n . '"' : '';
 ?>
 <?php if ($__shell_ui): /* 0.6 DF.28: the interface size before the app's own scripts measure anything (app-settings.js keeps it after) */ ?>
 <script>(function () { try { var v = JSON.parse(localStorage.getItem(<?= json_embed('cc-app-settings:' . $app['slug']) ?>) || '{}').ui; if (typeof v === 'number' && v >= 0.8 && v <= 1.4 && v !== 1) { document.documentElement.style.setProperty('--shell-ui', String(v)); document.documentElement.classList.add('shell-ui-sized'); } } catch (e) {} })();</script>
@@ -128,7 +131,7 @@ $__shell_ui = !empty($__build['is_dev']) || (preg_match('/^\d{1,3}\.\d{1,3}(\.\d
       <?php endif; ?>
       <section class="shell-pane" id="shell-pane-general"<?= $__own_settings ? ' role="tabpanel" aria-labelledby="shell-tab-general"' : '' ?> data-settings-pane="general">
 <?php if ($__shell_ui): /* 0.6 DF.8: the way back when a bar, a menu or a panel went missing */ ?>
-      <fieldset data-sec-group="interface" class="shell-set" data-layout-set>
+      <fieldset data-sec-group="interface" class="shell-set" data-layout-set<?= $__secOrd(2) ?>>
         <legend><?= Lang::e('shell.layout') ?></legend>
         <?php /* 0.7 workspace layouts (owner 2026-10-24): one choice for every app (localStorage cc-workspace, app-settings.js); an app that
            has no such layout yet keeps its standard one. Names say how the workspace works, never which program it resembles. */
@@ -141,7 +144,7 @@ $__shell_ui = !empty($__build['is_dev']) || (preg_match('/^\d{1,3}\.\d{1,3}(\.\d
         <div class="shell-ws-pop" id="shell-ws-pop" data-ws-pop>
         <div class="shell-seg shell-seg-col" role="radiogroup" aria-labelledby="shell-ws-h" data-ws-set>
           <label class="shell-ws-opt"><input type="radio" name="workspace" value="standard"> <i class="bi bi-layout-text-window" aria-hidden="true"></i> <span><span class="shell-ws-name"><?= Lang::e('shell.ws.standard') ?></span> <span class="shell-hint-text shell-ws-hint"><?= Lang::e('shell.ws.standard.hint') ?></span></span></label>
-          <?php foreach (['docked' => 'bi-layout-sidebar-inset', 'toolbox' => 'bi-tools', 'autorev' => 'bi-layout-sidebar', 'duncan' => 'bi-layout-three-columns', 'vector' => 'bi-window-desktop', 'sketch' => 'bi-box', 'rhino' => 'bi-bounding-box', 'pro-cad1' => 'bi-layout-text-window-reverse', 'pro-cad2' => 'bi-diagram-3', 'pro-cad3' => 'bi-pencil-square', 'pro-cad4' => 'bi-columns-gap'] as $__wk => $__wi): $__won = in_array($__wk, $__ws, true); ?>
+          <?php foreach (['docked' => 'bi-layout-sidebar-inset', 'toolbox' => 'bi-tools', 'autorev' => 'bi-layout-sidebar', 'duncan' => 'bi-layout-three-columns', 'vector' => 'bi-window-desktop', 'sketch' => 'bi-box', 'rhino' => 'bi-bounding-box', 'pro-cad1' => 'bi-layout-text-window-reverse', 'pro-cad2' => 'bi-diagram-3', 'pro-cad3' => 'bi-pencil-square', 'pro-cad4' => 'bi-columns-gap'] + ['simple-' . $app['slug'] => 'bi-person-check'] as $__wk => $__wi): $__won = in_array($__wk, $__ws, true); ?>
           <label class="shell-ws-opt<?= $__won ? '' : ' is-off' ?>"><input type="radio" name="workspace" value="<?= $__wk ?>"<?= $__won ? '' : ' disabled' ?>> <i class="bi <?= $__wi ?>" aria-hidden="true"></i> <span><span class="shell-ws-name"><?= Lang::e('shell.ws.' . str_replace('-', '', $__wk)) ?><?php if (!$__won): ?> <span class="shell-hint-text">(<?= Lang::e($__wk === 'toolbox' ? 'shell.ws.notbuilt' : 'shell.ws.notyet', $__an) ?>)</span><?php endif; ?></span> <span class="shell-hint-text shell-ws-hint"><?= Lang::e('shell.ws.' . str_replace('-', '', $__wk) . '.hint') ?></span></span></label>
           <?php endforeach; ?>
         </div>
@@ -218,7 +221,7 @@ $__shell_ui = !empty($__build['is_dev']) || (preg_match('/^\d{1,3}\.\d{1,3}(\.\d
    (cc-icons {style, themeColor, labels}); .env SHELL_ICON_THEME=1 (`lab` = dev builds only) prints the markup, unset = nothing changes (rule 62, shared with released builds). */
 $__icTheme = strtolower(trim((string)(function_exists('env') ? env('SHELL_ICON_THEME', '') : '')));
 $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' || $__icTheme === 'yes' || ($__icTheme === 'lab' && !empty($__build['is_dev'])); ?>
-      <fieldset data-sec-group="interface" class="shell-set" data-icons-set>
+      <fieldset data-sec-group="interface" class="shell-set" data-icons-set<?= $__secOrd(3) ?>>
         <legend><?= Lang::e('shell.icons') ?></legend>
         <section class="shell-group" aria-labelledby="shell-grp-icstyle"><h3 class="shell-group-h" id="shell-grp-icstyle"><?= Lang::e('shell.group.ic.style') ?></h3>
         <p class="shell-hint-text" id="shell-ic-h"><?= Lang::e('shell.icons.label') ?></p>
@@ -253,7 +256,7 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
         </section>
       </fieldset>
 <?php endif; ?>
-      <fieldset data-sec-group="interface" class="shell-set">
+      <fieldset data-sec-group="interface" class="shell-set"<?= $__secOrd(1) ?>>
         <legend><?= Lang::e('shell.settings.theme') ?></legend>
         <?php /* 0.11 UI.20: with the owner's .env SHELL_THEME_TOGGLE on (as app-bar.inc reads it) the radios say Light / Dark like the sun and moon
            in the bar; off they keep Paper (light) / Model (dark). The values stay paper / model. */
@@ -287,7 +290,7 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
 <?php endif; ?>
 <?php if (!empty($__build['dir']) && is_file($__build['dir'] . '/unit-settings.js')): /* 0.7 UNITS: the build's copy of lib/units fills it (app-settings.js) */ ?>
 
-      <fieldset class="shell-set shell-set-wide" data-units-set data-units-src="<?= e(($__build['url'] ?? '') . 'unit-settings.js') ?>">
+      <fieldset data-sec-group="language" class="shell-set shell-set-wide" data-units-set data-units-src="<?= e(($__build['url'] ?? '') . 'unit-settings.js') ?>">
         <legend><?= Lang::e('shell.units.legend') ?></legend>
         <p class="shell-units-global"><i class="bi bi-globe2" aria-hidden="true"></i> <?= Lang::e('shell.units.global') ?></p>
         <p class="shell-hint-text"><?= Lang::e('shell.units.hint') ?></p>
@@ -313,8 +316,18 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
         </details>
 <?php endif; ?>
       </fieldset>
+<?php if (!empty($__build['is_dev'])): /* owner 2026-11-28: the view cube sits in the same spot in every app; top or bottom is chosen here (localStorage cc-viewcube-at; viewcube.js) */ ?>
+      <fieldset data-sec-group="interface" class="shell-set" data-viewcube-set<?= $__secOrd(8) ?>>
+        <legend><?= Lang::e('shell.viewcube.legend') ?></legend>
+        <div class="shell-seg" role="radiogroup" aria-label="<?= Lang::e('shell.viewcube.legend') ?>">
+          <label><input type="radio" name="viewcubeAt" value="top" data-viewcube-at> <i class="bi bi-arrow-up-right-square" aria-hidden="true"></i> <?= Lang::e('shell.viewcube.top') ?></label>
+          <label><input type="radio" name="viewcubeAt" value="bottom" data-viewcube-at> <i class="bi bi-arrow-down-right-square" aria-hidden="true"></i> <?= Lang::e('shell.viewcube.bottom') ?></label>
+        </div>
+        <p class="shell-hint-text"><?= Lang::e('shell.viewcube.hint') ?></p>
+      </fieldset>
+<?php endif; ?>
 <?php if (!empty($__build['is_dev'])): /* 0.8 D8.14: one switch for every app's full-screen crosshair (localStorage cc-crosshair; app-crosshair.js) */ ?>
-      <fieldset data-sec-group="interface" class="shell-set" data-crosshair-set>
+      <fieldset data-sec-group="interface" class="shell-set" data-crosshair-set<?= $__secOrd(7) ?>>
         <legend><?= Lang::e('shell.crosshair.legend') ?></legend>
         <label class="shell-check"><input type="checkbox" name="crosshairAll" data-crosshair-all> <?= Lang::e('shell.crosshair.all') ?></label>
         <p class="shell-hint-text"><?= Lang::e('shell.crosshair.hint') ?></p>
@@ -341,7 +354,7 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
 <?php endif; ?>
 
 <?php endif; ?>
-      <fieldset data-sec-group="interface" class="shell-set">
+      <fieldset data-sec-group="interface" class="shell-set"<?= $__secOrd(6) ?>>
         <legend><?= Lang::e('shell.settings.screen') ?></legend>
         <div class="shell-row">
           <label for="shell-screen"><?= Lang::e('shell.settings.screen.label', $__an) ?></label>
@@ -354,7 +367,7 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
         <p class="shell-hint-text"><?= Lang::e('shell.settings.screen.hint') ?></p>
       </fieldset>
 
-      <fieldset data-sec-group="interface" class="shell-set" data-tb-set>
+      <fieldset data-sec-group="interface" class="shell-set" data-tb-set<?= $__secOrd(4) ?>>
         <legend><?= Lang::e('shell.settings.tb') ?></legend>
         <section class="shell-group" aria-labelledby="shell-grp-tbbtn"><h3 class="shell-group-h" id="shell-grp-tbbtn"><?= Lang::e('shell.group.tb.buttons') ?></h3>
         <div class="shell-seg" role="radiogroup" aria-label="<?= Lang::e('shell.settings.tb.buttons') ?>">
@@ -436,7 +449,7 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
       <?php endif; ?>
 
       <?php if (AppBuilds::devices($__build)): /* 0.8 Track ID: input devices, every app or this app (assets/js/app-devices-ui.js fills it) */ ?>
-      <fieldset data-sec-group="other" class="shell-set shell-set-wide" data-dev-set>
+      <fieldset data-sec-group="<?= !empty($__build['is_dev']) ? 'input' : 'other' ?>" class="shell-set shell-set-wide" data-dev-set>
         <legend><?= Lang::e('shell.dev.legend') ?></legend>
         <div data-dev-settings><p class="shell-hint-text"><?= Lang::e('shell.input.loading') ?></p></div>
       </fieldset>
@@ -449,7 +462,7 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
       </fieldset>
       <?php endif; ?>
 
-      <fieldset data-sec-group="interface" class="shell-set" data-sizes-set>
+      <fieldset data-sec-group="interface" class="shell-set" data-sizes-set<?= $__secOrd(5) ?>>
         <legend><?= Lang::e($__shell_ui ? 'shell.settings.sizes' : 'shell.settings.panels') ?></legend>
         <section class="shell-group" aria-labelledby="shell-grp-szsize"><h3 class="shell-group-h" id="shell-grp-szsize"><?= Lang::e('shell.group.sz.text') ?></h3>
         <?php if ($__shell_ui): /* 0.6 DF.28: the whole app's size, beside the panel text size */ ?>

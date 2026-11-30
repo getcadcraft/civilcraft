@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Heç bir yer sığmır: sahəni böyüdün və ya yerləri kiçiltin.",
   "sp.pk.fine": "Nəqliyyat vasitəsi qonşu yerlərə toxunmadan və sükan kilidi daxilində ən çətin yerə girir.",
   "sp.pk.trouble": "{n} qonşu yerə toxunulur və {p} sükan və ya artikulyasiya limitinə çatılır.",
-  "sp.pk.note": "Ən çətin yer son sıradakı sonuncu yerdir. Trayektoriya keçiddən hamarlanmış dönüşdür; real sürücü daha yaxşı və ya pis edə bilər."
+  "sp.pk.note": "Ən çətin yer son sıradakı sonuncu yerdir. Trayektoriya keçiddən hamarlanmış dönüşdür; real sürücü daha yaxşı və ya pis edə bilər.",
+  "sp.fig.field": "Rəqəm",
+  "sp.fig.value": "Qiymət",
+  "sp.fig.source": "Haradan oxunub",
+  "sp.fig.check": "Şəxs tərəfindən yoxlanılıb",
+  "sp.fig.link": "mətni açın",
+  "sp.fig.read": "{date} tarixində oxunub",
+  "sp.fig.notchecked": "yoxlanılmayıb",
+  "sp.fig.checked": "{date} tarixində yoxlanılıb",
+  "sp.fig.tick": "{field} mənbəyə qarşı yoxlanılmış kimi qeyd edin",
+  "sp.fig.some": "{total} rəqəmdən {n} yoxlanılıb. Rəqəm, onu göstərən mətnlə bir şəxs tərəfindən işarələnənə qədər yoxlanılmış sayılmır.",
+  "sp.fig.all": "Bütün {total} rəqəm mənbələri ilə yoxlanılmış kimi işarələnib.",
+  "sp.fig.dropped": "Mənbəsi natamam olduğu üçün kənarda qalan rəqəmlər: {list}."
 }

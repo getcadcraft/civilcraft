@@ -4,6 +4,7 @@
  * coordinates, a side and a rotation), tracks, vias and zones, all carrying net names. Untrusted input goes through readBoard().
  */
 import { rectPoly, rotPt, bbox } from './geom.js';
+import { msg as say } from './messages.js';
 export const FORMAT = 'cc-board', VERSION = 1;
 export const problem = (id, message, extra = {}) => ({ id: 'pcb:' + id, message, source: { kind: 'engine', engine: 'pcb' }, ...extra, severity: extra.severity || 'error' });
 
@@ -14,21 +15,24 @@ export const EXAMPLE_RULES = { clearance: 0.2, trackWidth: 0.25, minTrackWidth: 
 export class Board {
   constructor({ name = 'board', outline = [[0, 0], [50, 0], [50, 40], [0, 40]], copper = 2, rules = {}, thickness = 1.6 } = {}) {
     this.name = name; this.outline = outline.map((p) => [+p[0], +p[1]]); this.copper = copper; this.layers = copperNames(copper); this.thickness = thickness;
-    this.rules = { ...EXAMPLE_RULES, ...rules }; this.parts = []; this.tracks = []; this.vias = []; this.zones = []; this.nets = new Set(); this.holes = [];
+    this.rules = { ...EXAMPLE_RULES, ...rules }; this.parts = []; this.tracks = []; this.vias = []; this.zones = []; this.nets = new Set(); this.holes = []; this.keepouts = []; this.cutouts = [];
   }
   part(ref) { return this.parts.find((p) => p.ref === ref) || null; }
   /** Add a part from a footprint (see footlib.js). padNets: {padNumber: netName}. */
-  addPart(ref, fp, { x = 0, y = 0, rot = 0, side = 'top', value = '', padNets = {}, locked = false, part = '' } = {}) {
-    if (this.part(ref)) throw new Error('duplicate reference ' + ref);
-    const p = { ref, footprint: fp.name, value, part, x, y, rot, side, locked, pads: fp.pads.map((q) => ({ ...q })), courtyard: fp.courtyard.slice(), silk: (fp.silk || []).map((l) => l.map((q) => q.slice())), padNets: { ...padNets } };
+  addPart(ref, fp, { x = 0, y = 0, rot = 0, side = 'top', value = '', padNets = {}, locked = false, part = '', height = 0, kind = '' } = {}) {
+    if (this.part(ref)) throw new Error(say('boardlink.m.board.duplicate_reference', { ref }));
+    const p = { ref, footprint: fp.name, value, part, x, y, rot, side, locked, height: height > 0 ? +height : 0, pads: fp.pads.map((q) => ({ ...q })), courtyard: fp.courtyard.slice(), silk: (fp.silk || []).map((l) => l.map((q) => q.slice())), padNets: { ...padNets } };
+    if (kind) p.kind = String(kind).slice(0, 32);   // the circuit part type (R, NPN …) when the board came from a circuit: the 3-D view reads its colour and height from it
     for (const n of Object.values(padNets)) if (n) this.nets.add(n);
     this.parts.push(p); return p;
   }
-  setNet(ref, pad, net) { const p = this.part(ref); if (!p) throw new Error('no part ' + ref); p.padNets[pad] = net; if (net) this.nets.add(net); }
+  setNet(ref, pad, net) { const p = this.part(ref); if (!p) throw new Error(say('boardlink.m.board.no_part', { ref })); p.padNets[pad] = net; if (net) this.nets.add(net); }
   addTrack(net, layer, width, pts) { this.nets.add(net); this.tracks.push({ net, layer, width, pts: pts.map((q) => [q[0], q[1]]) }); }
   addVia(net, x, y, drill = this.rules.viaDrill, dia = this.rules.viaDia) { this.nets.add(net); this.vias.push({ net, x, y, drill, dia }); }
   addZone(net, layer, poly, clearance = this.rules.clearance) { this.nets.add(net); this.zones.push({ net, layer, poly: poly.map((q) => [q[0], q[1]]), clearance }); }
-  addHole(x, y, drill, plated = false) { this.holes.push({ x, y, drill, plated }); }
+  addHole(x, y, drill, plated = false, id = '') { const h = { x, y, drill, plated }; if (id) h.id = String(id); this.holes.push(h); return h; }
+  /** A keep-out (0.12 EC.4): kind 'place' (no part taller than `height` mm; 0 = no part at all), 'route' (no copper) or 'via' (no vias); side 'top' | 'bottom' | 'both'. */
+  addKeepout(kind, poly, { side = 'both', height = 0, id = '' } = {}) { const k = { id: String(id || 'K' + (this.keepouts.length + 1)), kind: ['place', 'route', 'via'].includes(kind) ? kind : 'place', side: ['top', 'bottom', 'both'].includes(side) ? side : 'both', height: height > 0 ? +height : 0, poly: poly.map((q) => [+q[0], +q[1]]) }; this.keepouts.push(k); return k; }
 
   /** World placement of a pad: {x, y, shape, w, h, rot, drill, layers[], net, ref, num, poly (outline for rect-like), cap (for round/oval)}. */
   padWorld(part, pad) {
@@ -61,32 +65,34 @@ export class Board {
     return out;
   }
   extent() { return bbox(this.outline); }
-  toJSON() { return { format: FORMAT, version: VERSION, name: this.name, outline: this.outline, copper: this.copper, thickness: this.thickness, rules: this.rules, parts: this.parts, tracks: this.tracks, vias: this.vias, zones: this.zones, holes: this.holes }; }
+  toJSON() { return { format: FORMAT, version: VERSION, name: this.name, outline: this.outline, copper: this.copper, thickness: this.thickness, rules: this.rules, parts: this.parts, tracks: this.tracks, vias: this.vias, zones: this.zones, holes: this.holes, keepouts: this.keepouts, ...(this.cutouts.length ? { cutouts: this.cutouts } : {}) }; }
 }
 
 /** Untrusted file → Board. Returns {board, problems}; what could not be read is named and dropped, never guessed. */
 export function readBoard(json) {
   const problems = [];
-  let d; try { d = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { return { board: null, problems: [problem('read.json', 'The file is not valid JSON.')] }; }
-  if (!d || d.format !== FORMAT) return { board: null, problems: [problem('read.format', 'Not a cc-board file.')] };
-  if (d.version > VERSION) problems.push(problem('read.version', 'The file is a newer version (' + d.version + ') than this reader (' + VERSION + ').', { severity: 'warning' }));
+  let d; try { d = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { return { board: null, problems: [problem('read.json', say('boardlink.m.board.the_file_is_not_valid'))] }; }
+  if (!d || d.format !== FORMAT) return { board: null, problems: [problem('read.format', say('boardlink.m.board.not_a_cc_board_file'))] };
+  if (d.version > VERSION) problems.push(problem('read.version', say('boardlink.m.board.the_file_is_a_newer', { version: d.version, VERSION }), { severity: 'warning' }));
   const num = (v) => typeof v === 'number' && Number.isFinite(v), pt = (p) => Array.isArray(p) && p.length >= 2 && num(p[0]) && num(p[1]);
-  if (!Array.isArray(d.outline) || d.outline.length < 3 || !d.outline.every(pt)) return { board: null, problems: [...problems, problem('read.outline', 'The board outline needs at least three numeric points.')] };
-  const copper = [1, 2, 4, 6, 8, 10, 12].includes(d.copper) ? d.copper : 2; if (copper !== d.copper) problems.push(problem('read.copper', 'Copper layer count ' + d.copper + ' is not supported; 2 used.', { severity: 'warning' }));
+  if (!Array.isArray(d.outline) || d.outline.length < 3 || !d.outline.every(pt)) return { board: null, problems: [...problems, problem('read.outline', say('boardlink.m.board.the_board_outline_needs_at'))] };
+  const copper = [1, 2, 4, 6, 8, 10, 12].includes(d.copper) ? d.copper : 2; if (copper !== d.copper) problems.push(problem('read.copper', say('boardlink.m.board.copper_layer_count_is_not', { copper: d.copper }), { severity: 'warning' }));
   const b = new Board({ name: String(d.name || 'board').slice(0, 120), outline: d.outline, copper, rules: d.rules && typeof d.rules === 'object' ? Object.fromEntries(Object.entries(d.rules).filter(([, v]) => num(v) && v >= 0)) : {}, thickness: num(d.thickness) ? d.thickness : 1.6 });
   for (const p of Array.isArray(d.parts) ? d.parts : []) {
-    if (!p || typeof p.ref !== 'string' || !Array.isArray(p.pads) || !num(p.x) || !num(p.y)) { problems.push(problem('read.part', 'A part without a reference, pads or position was dropped.', { severity: 'warning' })); continue; }
-    if (b.part(p.ref)) { problems.push(problem('read.duplicate', 'Reference ' + p.ref + ' appears twice; the second was dropped.', { severity: 'warning' })); continue; }
+    if (!p || typeof p.ref !== 'string' || !Array.isArray(p.pads) || !num(p.x) || !num(p.y)) { problems.push(problem('read.part', say('boardlink.m.board.a_part_without_a_reference'), { severity: 'warning' })); continue; }
+    if (b.part(p.ref)) { problems.push(problem('read.duplicate', say('boardlink.m.board.reference_appears_twice_the_second', { ref: p.ref }), { severity: 'warning' })); continue; }
     const pads = p.pads.filter((q) => q && ['rect', 'circle', 'oval', 'roundrect'].includes(q.shape) && num(q.x) && num(q.y) && num(q.w) && q.w > 0 && num(q.h) && q.h > 0 && String(q.num) !== '').map((q) => ({ num: String(q.num), shape: q.shape, x: q.x, y: q.y, w: q.w, h: q.h, drill: num(q.drill) && q.drill > 0 ? q.drill : 0, plated: q.plated !== false, rot: num(q.rot) ? q.rot : 0 }));
-    if (pads.length !== p.pads.length) problems.push(problem('read.pad', p.ref + ': ' + (p.pads.length - pads.length) + ' unreadable pad(s) dropped.', { severity: 'warning' }));
+    if (pads.length !== p.pads.length) problems.push(problem('read.pad', say('boardlink.m.board.unreadable_pad_s_dropped', { ref: p.ref, n: (p.pads.length - pads.length) }), { severity: 'warning' }));
     const cy = Array.isArray(p.courtyard) && p.courtyard.length === 4 && p.courtyard.every(num) ? p.courtyard : bbox(pads.flatMap((q) => [[q.x - q.w / 2, q.y - q.h / 2], [q.x + q.w / 2, q.y + q.h / 2]]));
     const padNets = {}; if (p.padNets && typeof p.padNets === 'object') for (const [k, v] of Object.entries(p.padNets)) if (typeof v === 'string') padNets[k] = v;
-    b.addPart(p.ref, { name: String(p.footprint || ''), pads, courtyard: cy, silk: Array.isArray(p.silk) ? p.silk.filter((l) => Array.isArray(l) && l.every(pt)) : [] }, { x: p.x, y: p.y, rot: num(p.rot) ? p.rot : 0, side: p.side === 'bottom' ? 'bottom' : 'top', value: String(p.value || ''), padNets, locked: !!p.locked, part: String(p.part || '') });
+    b.addPart(p.ref, { name: String(p.footprint || ''), pads, courtyard: cy, silk: Array.isArray(p.silk) ? p.silk.filter((l) => Array.isArray(l) && l.every(pt)) : [] }, { x: p.x, y: p.y, rot: num(p.rot) ? p.rot : 0, side: p.side === 'bottom' ? 'bottom' : 'top', value: String(p.value || ''), padNets, locked: !!p.locked, part: String(p.part || ''), kind: typeof p.kind === 'string' && /^[A-Za-z0-9_]{1,32}$/.test(p.kind) ? p.kind : '', height: num(p.height) && p.height > 0 ? p.height : 0 });
   }
-  for (const t of Array.isArray(d.tracks) ? d.tracks : []) { if (t && b.layers.includes(t.layer) && num(t.width) && t.width > 0 && Array.isArray(t.pts) && t.pts.length >= 2 && t.pts.every(pt)) b.addTrack(String(t.net || ''), t.layer, t.width, t.pts); else problems.push(problem('read.track', 'A track with a bad layer, width or points was dropped.', { severity: 'warning' })); }
-  for (const v of Array.isArray(d.vias) ? d.vias : []) { if (v && num(v.x) && num(v.y) && num(v.drill) && v.drill > 0 && num(v.dia) && v.dia > v.drill) b.addVia(String(v.net || ''), v.x, v.y, v.drill, v.dia); else problems.push(problem('read.via', 'A via with a bad position, drill or diameter was dropped.', { severity: 'warning' })); }
-  for (const z of Array.isArray(d.zones) ? d.zones : []) { if (z && b.layers.includes(z.layer) && Array.isArray(z.poly) && z.poly.length >= 3 && z.poly.every(pt)) b.addZone(String(z.net || ''), z.layer, z.poly, num(z.clearance) ? z.clearance : b.rules.clearance); else problems.push(problem('read.zone', 'A zone with a bad layer or outline was dropped.', { severity: 'warning' })); }
-  for (const h of Array.isArray(d.holes) ? d.holes : []) if (h && num(h.x) && num(h.y) && num(h.drill) && h.drill > 0) b.addHole(h.x, h.y, h.drill, !!h.plated);
+  for (const t of Array.isArray(d.tracks) ? d.tracks : []) { if (t && b.layers.includes(t.layer) && num(t.width) && t.width > 0 && Array.isArray(t.pts) && t.pts.length >= 2 && t.pts.every(pt)) b.addTrack(String(t.net || ''), t.layer, t.width, t.pts); else problems.push(problem('read.track', say('boardlink.m.board.a_track_with_a_bad'), { severity: 'warning' })); }
+  for (const v of Array.isArray(d.vias) ? d.vias : []) { if (v && num(v.x) && num(v.y) && num(v.drill) && v.drill > 0 && num(v.dia) && v.dia > v.drill) b.addVia(String(v.net || ''), v.x, v.y, v.drill, v.dia); else problems.push(problem('read.via', say('boardlink.m.board.a_via_with_a_bad'), { severity: 'warning' })); }
+  for (const z of Array.isArray(d.zones) ? d.zones : []) { if (z && b.layers.includes(z.layer) && Array.isArray(z.poly) && z.poly.length >= 3 && z.poly.every(pt)) b.addZone(String(z.net || ''), z.layer, z.poly, num(z.clearance) ? z.clearance : b.rules.clearance); else problems.push(problem('read.zone', say('boardlink.m.board.a_zone_with_a_bad'), { severity: 'warning' })); }
+  for (const h of Array.isArray(d.holes) ? d.holes : []) if (h && num(h.x) && num(h.y) && num(h.drill) && h.drill > 0) b.addHole(h.x, h.y, h.drill, !!h.plated, typeof h.id === 'string' ? h.id.slice(0, 40) : '');
+  for (const k of Array.isArray(d.keepouts) ? d.keepouts : []) { if (k && Array.isArray(k.poly) && k.poly.length >= 3 && k.poly.every(pt)) b.addKeepout(k.kind, k.poly, { side: k.side, height: num(k.height) ? k.height : 0, id: typeof k.id === 'string' ? k.id.slice(0, 40) : '' }); else problems.push(problem('read.keepout', say('boardlink.m.board.a_keep_out_without_a'), { severity: 'warning' })); }
+  for (const c of Array.isArray(d.cutouts) ? d.cutouts : []) { if (Array.isArray(c) && c.length >= 3 && c.every(pt)) b.cutouts.push(c.map((q) => [+q[0], +q[1]])); else problems.push(problem('read.cutout', say('boardlink.m.board.a_cut_out_without_a'), { severity: 'warning' })); }
   return { board: b, problems };
 }
 
@@ -98,19 +104,19 @@ export function readBoard(json) {
 export function fromNetlist(board, netlist, lib, pinMap = {}) {
   const problems = [], placed = [];
   for (const q of netlist.parts) {
-    const fp = lib[q.footprint]; if (!fp) { problems.push(problem('import.footprint', q.ref + ': footprint "' + q.footprint + '" is not in the library.', { ref: q.ref, fix: 'Choose a footprint for ' + q.ref + '.' })); continue; }
-    if (board.part(q.ref)) { problems.push(problem('import.duplicate', q.ref + ' is already on the board.', { severity: 'warning', ref: q.ref })); continue; }
-    board.addPart(q.ref, fp, { value: q.value || '', part: q.part || '' }); placed.push(q.ref);
+    const fp = lib[q.footprint]; if (!fp) { problems.push(problem('import.footprint', say('boardlink.m.board.footprint_is_not_in_the', { ref: q.ref, footprint: q.footprint }), { ref: q.ref, fix: say('boardlink.m.board.choose_a_footprint_for', { ref: q.ref }) })); continue; }
+    if (board.part(q.ref)) { problems.push(problem('import.duplicate', say('boardlink.m.board.is_already_on_the_board', { ref: q.ref }), { severity: 'warning', ref: q.ref })); continue; }
+    board.addPart(q.ref, fp, { value: q.value || '', part: q.part || '', kind: q.type || '' }); placed.push(q.ref);
   }
   const used = new Set();
   for (const n of netlist.nets) for (const pin of n.pins) {
     const i = pin.lastIndexOf(':'), ref = pin.slice(0, i), pn = pin.slice(i + 1), part = board.part(ref);
-    if (!part) { if (!netlist.parts.some((q) => q.ref === ref)) problems.push(problem('import.unknown-part', 'Net ' + n.name + ' lists ' + pin + ' but no part ' + ref + ' is in the netlist.', { net: n.name })); continue; }
+    if (!part) { if (!netlist.parts.some((q) => q.ref === ref)) problems.push(problem('import.unknown-part', say('boardlink.m.board.net_lists_but_no_part', { name: n.name, pin, ref }), { net: n.name })); continue; }
     const pad = pinMap[ref]?.[pn] ?? pn;
-    if (!part.pads.some((p) => p.num === String(pad))) { problems.push(problem('import.no-pad', ref + ' (' + part.footprint + ') has no pad ' + pad + ' for pin ' + pn + ' on net ' + n.name + '.', { net: n.name, ref, fix: 'Map the pin to a pad, or fix the footprint.' })); continue; }
-    if (part.padNets[pad] && part.padNets[pad] !== n.name) { problems.push(problem('import.pad-two-nets', ref + '.' + pad + ' is on both ' + part.padNets[pad] + ' and ' + n.name + '.', { ref, net: n.name })); continue; }
+    if (!part.pads.some((p) => p.num === String(pad))) { problems.push(problem('import.no-pad', say('boardlink.m.board.has_no_pad_for_pin', { ref, footprint: part.footprint, pad, pn, name: n.name }), { net: n.name, ref, fix: say('boardlink.m.board.map_the_pin_to_a') })); continue; }
+    if (part.padNets[pad] && part.padNets[pad] !== n.name) { problems.push(problem('import.pad-two-nets', say('boardlink.m.board.is_on_both_and', { ref, pad, padNets: part.padNets[pad], name: n.name }), { ref, net: n.name })); continue; }
     board.setNet(ref, String(pad), n.name); used.add(ref + '.' + pad);
   }
-  for (const ref of placed) for (const p of board.part(ref).pads) if (!used.has(ref + '.' + p.num)) problems.push(problem('import.pad-unconnected', ref + '.' + p.num + ' is on no net.', { severity: 'info', ref }));
+  for (const ref of placed) for (const p of board.part(ref).pads) if (!used.has(ref + '.' + p.num)) problems.push(problem('import.pad-unconnected', say('boardlink.m.board.is_on_no_net', { ref, num: p.num }), { severity: 'info', ref }));
   return { placed, problems };
 }

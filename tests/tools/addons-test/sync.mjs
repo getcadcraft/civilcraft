@@ -6,6 +6,9 @@
  *   node tools/addons-test/sync.mjs           copy public_html/assets/js/addons-trust.js → <app>/dev/addons/trust.js
  *   node tools/addons-test/sync.mjs --check   exit 1 when a copy differs or is missing
  *
+ * Also (AC.23): public_html/assets/js/addons-tool-hub.js → <app>/dev/addons/tool-hub.js for the apps that offer assistant tools from
+ * add-ons (BimCraft, CadCraft): one implementation of the grants, the tool registry and api.tools.
+ *
  * Only builds that carry the loader (dev/addons.js) get a copy. Never edit a copy: change the canonical file and run this.
  */
 import fs from 'node:fs';
@@ -24,9 +27,24 @@ for (const app of fs.readdirSync(APPS).sort()) {
   const dst = path.join(dev, 'addons', 'trust.js');
   const have = fs.existsSync(dst) ? fs.readFileSync(dst) : null;
   if (have && have.equals(want)) continue;
+  // SuperCad Studio (0.12 DOME.7) re-exports ModelCraft's copy instead of keeping a second one: that shim is in step by design, never overwrite it.
+  if (have && /^export \* from '\/assets\/apps\/[a-z]+\/dev\/addons\/trust\.js';$/m.test(have.toString('utf8'))) continue;
   if (check) { console.log('differs: ' + path.relative(ROOT, dst)); bad++; continue; }
   fs.mkdirSync(path.dirname(dst), { recursive: true });
   fs.writeFileSync(dst, want);
+  console.log('copied: ' + path.relative(ROOT, dst));
+  wrote++;
+}
+const HUB_SRC = path.join(ROOT, 'public_html/assets/js/addons-tool-hub.js');
+const HUB_APPS = ['bimcraft', 'cadcraft'];
+const wantHub = fs.readFileSync(HUB_SRC);
+for (const app of HUB_APPS) {
+  const dst = path.join(APPS, app, 'dev', 'addons', 'tool-hub.js');
+  const have = fs.existsSync(dst) ? fs.readFileSync(dst) : null;
+  if (have && have.equals(wantHub)) continue;
+  if (check) { console.log('differs: ' + path.relative(ROOT, dst)); bad++; continue; }
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  fs.writeFileSync(dst, wantHub);
   console.log('copied: ' + path.relative(ROOT, dst));
   wrote++;
 }

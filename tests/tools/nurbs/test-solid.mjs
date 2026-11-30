@@ -97,7 +97,10 @@ section('sew');
     const p = [0, 1, 2].map((k) => [m.positions[m.indices[i + k] * 3], m.positions[m.indices[i + k] * 3 + 1], m.positions[m.indices[i + k] * 3 + 2]]);
     v += (p[0][0] * (p[1][1] * p[2][2] - p[1][2] * p[2][1]) - p[0][1] * (p[1][0] * p[2][2] - p[1][2] * p[2][0]) + p[0][2] * (p[1][0] * p[2][1] - p[1][1] * p[2][0])) / 6;
   }
-  ok(v > 0 && rel(v, cy.report.volume) < 1e-9, 'mesh(): outward triangles, the same volume', v + ' vs ' + cy.report.volume);
+  // 0.12 KRN.1 phase 2: mesh() joins the faces by the topology (boundary points on the exact edges), the primitive's own report still by
+  // nearness (the cap's trim polygon sits 1e-9 of the patch inside the circle): the two volumes differ by 1.6e-9, so the triangles are
+  // compared with mesh()'s own report at 1e-9 and with the primitive's at 1e-8 (was: with the primitive's at 1e-9)
+  ok(v > 0 && rel(v, m.report.volume) < 1e-9 && rel(v, cy.report.volume) < 1e-8, 'mesh(): outward triangles, the same volume', v + ' vs ' + m.report.volume + ' / ' + cy.report.volume);
   // PartCraft's own mesh check (the bake's path) agrees that it is closed
   const MI = await import(path.join(ROOT, 'public_html/assets/apps/partcraft/dev/meshimport.js'));
   const rep = MI.repairMesh({ positions: m.positions, indices: m.indices }).report;
@@ -110,7 +113,9 @@ const check = (lbl, r, want, { volTol }) => {
   const R = r.report;
   ok(R.closedAgain && R.openAgain === 0, lbl + ': the result faces close again from their exact surfaces');
   ok(rel(R.volume, want) < volTol, lbl + ': volume vs closed form within ' + (volTol * 100) + ' %', R.volume.toFixed(2) + ' vs ' + want.toFixed(2));
-  ok(rel(R.volumeAgain, R.volume) < 1e-3, lbl + ': the re-sewn faces hold the engine\'s volume', R.volumeAgain.toFixed(2) + ' vs ' + R.volume.toFixed(2));
+  // 0.12 KRN.1: on the exact path R.volume is the closed form's, so the re-sewn display mesh differs from it by its chord error (the
+  // budget this case already gives the mesh against the closed form), no longer mesh against mesh
+  ok(rel(R.volumeAgain, R.volume) < (R.method === 'exact' ? volTol : 1e-3), lbl + ': the re-sewn faces hold the engine\'s volume', R.volumeAgain.toFixed(2) + ' vs ' + R.volume.toFixed(2));
   ok(R.residual < 1e-5, lbl + ': intersection points lie on both exact surfaces', R.residual.toExponential(2) + ' mm');
   ok(R.deviation <= R.tol, lbl + ': the engine\'s points moved no more than the tolerance', R.deviation.toFixed(5) + ' mm');
 };
@@ -131,7 +136,9 @@ const check = (lbl, r, want, { volTol }) => {
   const A = (it) => N.trim.area(it.surface, it.trim || null, { tol: 0.05 });
   const a0 = faces.reduce((s, f) => s + A(f), 0), a1 = st.items.filter((i) => i.kind === 'surface').reduce((s, f) => s + A(f), 0);
   // STEP holds the bound in space (followed on the surface to 0.001 mm), so it reads back as a dense loop: the cut mesh differs a little
-  ok(st.items.filter((i) => i.trim).length === 3 && rel(a1, a0) < 2e-4, 'STEP round trip keeps the result faces and their trims', a1 + ' vs ' + a0);
+  // 0.12 KRN.1: 2 trimmed faces, not 3: the hole's wall is now an exact cylinder patch of the hole's own height (no trim), where the
+  // mesh path kept the tool's long patch with a band trimmed out of it
+  ok(st.items.filter((i) => i.trim).length === (r.report.method === 'exact' ? 2 : 3) && rel(a1, a0) < 2e-4, 'STEP round trip keeps the result faces and their trims', a1 + ' vs ' + a0);
   const ig = N.iges.readIges(N.iges.writeIges(r.doc));
   // a solid is one 186 since nurbs-s3-09: its bounds are the shared edges' polylines (followed on the surface), like STEP
   ok(rel(ig.items.reduce((s, f) => s + A(f), 0), a0) < 2e-4 && N.solid.solids(ig).length === 1, 'IGES round trip keeps them too (as one solid, within 0.02 %)');
@@ -156,7 +163,8 @@ const check = (lbl, r, want, { volTol }) => {
   const u = B.boolean(M, d, 'b1', 'b2', 'union');
   ok(u.report.closedAgain && Math.abs(u.report.volume - 2000) < 1e-3 && u.report.faces === 12, 'two boxes apart: union = one solid of both (12 faces)', u.report.volume + ' ' + u.report.faces);
   ok(code(() => B.boolean(M, d, 'b1', 'b1', 'union')) === 'nurbs.err.bool_same', 'the same solid twice is refused');
-  ok(code(() => B.boolean(null, d, 'b1', 'b2', 'union')) === 'nurbs.err.bool_engine', 'no engine: refused in words');
+  // 0.12 KRN.1: two boxes need no engine any more (exact path); the refusal is the mesh path's
+  ok(code(() => B.boolean(null, d, 'b1', 'b2', 'union', { method: 'mesh' })) === 'nurbs.err.bool_engine', 'no engine: refused in words');
   ok(code(() => B.boolean(M, d, 'b1', 'zz', 'union')) === 'nurbs.err.no_solid', 'an unknown solid is refused');
 }
 
@@ -197,7 +205,8 @@ section('tools');
   ok(!s.pick({ id: 'b1' }), 'the same solid twice is not taken');
   ok(s.pick({ id: 'b2' }), 'a solid by its own id');
   const noEngine = s.run('sub');
-  ok(!noEngine.ok && noEngine.error.key === 'nurbs.err.bool_engine', 'without the engine: refused, nothing changed');
+  // 0.12 KRN.1: a box and a cylinder are exact solids, so this Boolean runs without the mesh engine (it was refused before)
+  ok(noEngine.ok && noEngine.report.method === 'exact' && s.undo(), 'without the engine: the exact path runs (0.12; undone again)');
   s.start('solid.subtract'); s.pick({ id: 'b1' }); s.pick({ id: 'b2' });
   s.env.manifold = M;
   const r = s.run('sub');

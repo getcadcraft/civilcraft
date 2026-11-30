@@ -10,7 +10,21 @@
  *   substructure(rd, smiles, smarts)  → { count, matches[] }
  * Molecule objects RDKit makes live in WebAssembly memory: every function here deletes what it creates.
  */
-export const DEFAULT_URL = '/assets/vendor/rdkit/current/RDKit_minimal.js';
+import { makeMsg } from '../words.js';
+
+/* i18n-ignore-start: the English source of the keys below */
+export const MESSAGES = {
+  'ccproc.rdkit.script_not_loaded': 'the script did not load',
+  'ccproc.rdkit.not_loaded': 'RDKit could not be loaded ({reason}). It is an add-on that loads the first time the full chemistry is asked for.',
+};
+/* i18n-ignore-end */
+const msg = makeMsg(MESSAGES);
+
+/** FX.426: the literal stays (devshell/edition.php and the packers read it to ship and pin the library). */
+export const VENDOR_PATH = '/assets/vendor/rdkit/current/RDKit_minimal.js';
+/** In a page: relative to this file (<app>/<build>/process/env/ -> assets/), so a packed edition, Studio and the site all find their own copy;
+ *  a copy run from a blob: URL (new URL(.., import.meta.url) throws there) keeps the site's address. */
+export const DEFAULT_URL = (() => { try { return new URL('../../../../../' + VENDOR_PATH.slice('/assets/'.length), import.meta.url).href; } catch { return VENDOR_PATH; } })();
 let loading = null;
 
 async function nodeUrl() {
@@ -26,11 +40,11 @@ export function loadRDKit({ url, importer = (u) => import(/* @vite-ignore */ u) 
     const wasm = found ? found.file.replace(/\.js$/, '.wasm') : href.replace(/\.js(\?.*)?$/, '.wasm$1');
     const m = await importer(href); let init = m && (typeof m.default === 'function' ? m.default : typeof m === 'function' ? m : null);
     if (!init && typeof document !== 'undefined') {                     // in a page the file is a classic script (it sets initRDKitModule): load it with a script tag
-      await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = href; sc.onload = ok; sc.onerror = () => no(new Error('the script did not load')); document.head.append(sc); });
+      await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = href; sc.onload = ok; sc.onerror = () => no(new Error(msg('ccproc.rdkit.script_not_loaded'))); document.head.append(sc); });
       init = typeof globalThis.initRDKitModule === 'function' ? globalThis.initRDKitModule : null;
     }
     return init({ locateFile: () => wasm });
-  })().catch((e) => { loading = null; throw new Error('RDKit could not be loaded (' + (e && e.message ? e.message : e) + '). It is an add-on that loads the first time the full chemistry is asked for.'); });
+  })().catch((e) => { loading = null; throw new Error(msg('ccproc.rdkit.not_loaded', { reason: e && e.message ? e.message : e })); });
   return loading;
 }
 export const forget = () => { loading = null; };

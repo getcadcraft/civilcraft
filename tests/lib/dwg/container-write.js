@@ -70,10 +70,21 @@ export function wrapSection(begin, end, data, version) {
 export const headerSection = (data, version) => wrapSection(SN.HEADER, SN.HEADER_END, data, version);
 export const classesSection = (data, version) => wrapSection(SN.CLASSES, SN.CLASSES_END, data, version);
 
-/** An empty preview (14.2): no images. */
-export function previewSection() {
-  const o = new ByteWriter(64);
-  o.raw(SN.PREVIEW); o.RL(1); o.RC(0); o.raw(SN.PREVIEW_END);
+const PREVIEW_LATE = Symbol('preview laid out with its page');
+/** An empty preview (14.2): no images. With `image` { code (2 = BMP DIB, 6 = PNG), bytes } (ORS.19 step 1): the header-data entry (80 zero bytes, as AutoCAD writes it) and the picture;
+ *  `at` = the file offset the section's first byte (the sentinel) will have, because the entries' start fields are absolute file offsets in AutoCAD's files. */
+export function previewSection(image = null, at = 0) {
+  if (!image || !image.bytes || !image.bytes.length) {
+    const o = new ByteWriter(64);
+    o.raw(SN.PREVIEW); o.RL(1); o.RC(0); o.raw(SN.PREVIEW_END);
+    return o.bytes();
+  }
+  const HDR = 80, first = at + 16 + 4 + 1 + 2 * 9;
+  const o = new ByteWriter(image.bytes.length + 256);
+  o.raw(SN.PREVIEW); o.RL(1 + 2 * 9 + HDR + image.bytes.length); o.RC(2);
+  o.RC(1); o.RL(first); o.RL(HDR);
+  o.RC(image.code); o.RL(first + HDR); o.RL(image.bytes.length);
+  o.zeros(HDR); o.raw(image.bytes); o.raw(SN.PREVIEW_END);
   return o.bytes();
 }
 
@@ -202,7 +213,7 @@ export function layoutR2000(parts) {
   out.zeros(HDR_LEN);
   const aux = auxHeader(version, parts.jd, parts.handseed);
   const axAt = out.pos; out.raw(aux);
-  const pvAt = out.pos; out.raw(previewSection());
+  const pvAt = out.pos; out.raw(previewSection(parts.preview, pvAt));
   const hvAt = out.pos; const hv = headerSection(parts.header, version); out.raw(hv);
   const clAt = out.pos; const cl = classesSection(parts.classes, version); out.raw(cl);
   out.zeros(0x200);                                           // padding (ch. 11)
@@ -323,7 +334,7 @@ export function layoutR2004(parts, version) {
   const sections = [
     // [name, data, compressed (2) / not (1), max page size]
     ['AcDb:SummaryInfo', summaryInfo(version, parts.jd), 1, 0x100],
-    ['AcDb:Preview', previewSection(), 1, 0x400],
+    ['AcDb:Preview', parts.preview ? PREVIEW_LATE : previewSection(), 1, 0x400],   // ORS.19: with a picture its file offset is known only when its page is laid out (below)
     // R2013+ ACIS data storage (builder S: acds.js), compressed, its pages right after the preview's as AutoCAD writes them
     ...(parts.acds ? [['AcDb:AcDsPrototype_1b', parts.acds, 2, 0x7400]] : []),
     ['AcDb:RevHistory', revHistory(version), 2, 0x7400],
@@ -346,7 +357,10 @@ export function layoutR2004(parts, version) {
   const descs = [];                                            // section map entries
   let pageId = 0;
   const pad32 = () => { while (out.pos % 0x20) out.RC(MAGIC[out.pos % 0x100]); };
-  for (const [name, data, compressed, maxSize] of sections) {
+  for (const [name, data0, compressed, maxSize0] of sections) {
+    const late = data0 === PREVIEW_LATE;   // ORS.19: the preview with a picture, laid out now that its file offset is known; one page, as AutoCAD's
+    const data = late ? previewSection(parts.preview, out.pos + 32) : data0;
+    const maxSize = late ? Math.max(maxSize0, (data.length + 0x1F) & ~0x1F) : maxSize0;
     const id = ids.get(name);
     const desc = { name, size: data.length, maxSize, compressed, id, pages: [] };
     for (let start = 0; start < Math.max(1, data.length); start += maxSize) {

@@ -1,0 +1,4 @@
+SAMPLE WRITTEN BY HAND, NOT A RECORDING (see README.txt)
+    WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints
+    -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------
+     -0.731      -12.402                     31                  412        0.051        0.000                      0                  412

@@ -53,7 +53,7 @@ CivilCraft is early. This page lists what the current build does not do, so you 
 | Targets for the side slopes (daylight to a line or a surface), corridor surfaces of their own | Targets move the edges of pavement and shoulders ([Corridors](topic:corridor)); the corridor is graded into the proposed surface |
 | Curb returns, turning lanes and islands graded into a junction; a side road's end cut to the main road's edge on a skew; a path joined to a road in the plan, in its length and area | Roads that meet are joined square, with the main road's edge opened and the side road eased to it ([Where roads meet](topic:corridor#where-roads-meet-roads-pads-and-paths)); a path stops at the road's edge in the proposed surface and in 3D |
 | Corridors exported as LandXML roadways; a second corridor on an alignment in the IFC export | The proposed surface is exported |
-| Terrain templates that change the proposed surface, in 3D or in the sections | They give areas and volumes of each layer ([Terrain templates](topic:corridor-templates#terrain-templates)) |
+| Terrain templates that change the proposed surface | They give areas and volumes of each layer and are drawn in sections and in 3D ([Terrain templates](topic:corridor-templates#terrain-templates), [Cut a section through the model](topic:model-cut)) |
 | Swept paths with speed, tyre slip, steering time, steering trailers or body clearance; a library of standard design vehicles; a swept path drawn by dragging the vehicle | Low-speed swept paths along a feature line or an alignment, with your own vehicle sizes ([Vehicle swept paths](topic:swept-paths)) |
 
 ## Grading and volumes
@@ -114,7 +114,7 @@ CivilCraft is early. This page lists what the current build does not do, so you 
 | Portrait sheets, title blocks of your own, viewports you arrange, plan and profile sheets in DWG | One landscape plan sheet per PDF, or plan and profile sheets along an alignment (PDF) |
 | Plotting elevation bands and profiles | Bands are screen only; take a screenshot if you need them |
 | Changing layer names, colors or label styles | Change them in a CAD program after DXF export |
-| Cloud saving and version history | Save `.civilcraft.json` files and keep them backed up; to work on one project together, use a live session in CadCraft Studio ([Design one site together, live](topic:work-live)) |
+| Cloud saving and version history | Save `.civilcraft` files and keep them backed up; to work on one project together, use a live session in CadCraft Studio ([Design one site together, live](topic:work-live)) |
 | CadCraft Studio for iPad and iPhone, and from Google Play | Use CivilCraft in the browser on the device; on Android, CadCraft Studio installs from its APK on getcadcraft.com/download |
 | Opening several point or project files at once | One file per open (GIS files that belong together, such as a shapefile's parts, open together) |
 

@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Ingen plats får plats: gör tomten större eller platserna mindre.",
   "sp.pk.fine": "Fordonet parkerar på den svåraste platsen utan att röra grannarna och inom sitt styranslag.",
   "sp.pk.trouble": "{n} grannplatser berörs och {p} gränser för styrvinkel eller ledvinkel nås.",
-  "sp.pk.note": "Den svåraste platsen är den sista i den sista raden. Banan är en utjämnad sväng från körbanan; en verklig förare kan göra det bättre eller sämre."
+  "sp.pk.note": "Den svåraste platsen är den sista i den sista raden. Banan är en utjämnad sväng från körbanan; en verklig förare kan göra det bättre eller sämre.",
+  "sp.fig.field": "Figur",
+  "sp.fig.value": "Värde",
+  "sp.fig.source": "Var det lästes",
+  "sp.fig.check": "Kontrollerad av en person",
+  "sp.fig.link": "öppna texten",
+  "sp.fig.read": "läst {date}",
+  "sp.fig.notchecked": "inte kontrollerad",
+  "sp.fig.checked": "kontrollerad {date}",
+  "sp.fig.tick": "Markera {field} som kontrollerad mot källan",
+  "sp.fig.some": "{n} av {total} figurer kontrollerade. En figur är inte kontrollerad förrän en person har bockat av den mot texten den refererar till.",
+  "sp.fig.all": "Alla {total} figurer bockade som kontrollerade mot sina källor.",
+  "sp.fig.dropped": "Figurer utelämnade eftersom deras källa var ofullständig: {list}."
 }

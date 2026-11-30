@@ -7,7 +7,7 @@
  *
  *   CLIENTS                              [{id, name, kind, detect(env), config(env) → path|null, format, entry(entry), ...}]
  *   ENTRY                                the one `cadcraft` entry every client gets: the stdio bridge, no secret in it
- *   detect(client, env, io)              → { found: bool, why, path, configured: bool }
+ *   detect(client, env, io)              → { found: bool, why, path, configured: bool, otherEntry: bool }
  *   plan(client, env, io, entry?)        → { path, before, after, text(diff), backup } — what would be written, nothing written
  *   apply(client, env, io, entry?)       → { path, backup }   (backs up, writes atomically, reads back)
  *   remove(client, env, io)              → { path, removed: bool }
@@ -23,6 +23,9 @@
 export const SERVER_NAME = 'cadcraft';
 export const ENTRY = { command: 'npx', args: ['-y', '@getcadcraft/mcp', 'connect'] };
 export const TEST_PROMPT = 'Use the CadCraft tools: list the apps you can reach, then open the sample drawing in my CadCraft folder and tell me how many objects it has, by layer.';
+
+/** Other products also register a server called "cadcraft" (studio#8): an entry is ours only when it starts our bridge or names Studio's local address. */
+const OURS = /@getcadcraft\/mcp(?![\w-])|\bcadcraft-mcp\b|tools[\\/]+mcp[\\/]+(bridge|server)\.mjs|(127\.0\.0\.1|localhost):476(1[5-9]|2\d|3[0-4])\/mcp/;
 
 const join = (env, ...p) => p.join(env.platform === 'win32' ? '\\' : '/');
 
@@ -67,26 +70,35 @@ export async function detect(c, env, io) {
   if (c.format === 'cli' && !c.dirs) {
     const p = await io.which(c.cmd);
     if (!p) return { found: false, why: c.name + ' was not found on this computer.', path: null, configured: false };
-    let configured = false;
-    try { const r = await io.run(c.cmd, c.listArgs); configured = r.code === 0 && new RegExp('(^|\\s)' + SERVER_NAME + '[:\\s]', 'm').test(r.out); } catch { /* old version */ }
-    return { found: true, why: 'Found at ' + p + '.', path: p, configured };
+    let line = null;
+    try { const r = await io.run(c.cmd, c.listArgs); if (r.code === 0) line = new RegExp('(?:^|\\s)' + SERVER_NAME + '[:\\s].*$', 'm').exec(r.out); } catch { /* old version */ }
+    const configured = !!line && OURS.test(line[0]);
+    return { found: true, why: 'Found at ' + p + '.', path: p, configured, otherEntry: !!line && !configured };
   }
   const file = configPath(c, env), dir = resolveDir(c, env);
   const hasFile = await io.exists(file);
   const hasDir = hasFile || await io.exists(dir);
   const hasCmd = c.cmd ? !!(await io.which(c.cmd)) : false;
   if (!hasDir && !hasCmd) return { found: false, why: c.name + ' was not found on this computer.', path: file, configured: false };
-  let configured = false;
-  if (hasFile) { try { configured = await has(c, await io.read(file)); } catch { /* unreadable: treated as not configured */ } }
-  return { found: true, why: hasFile ? 'Its settings file is ' + file + '.' : 'Its settings folder exists; the file will be made.', path: file, configured };
+  let kind = null;
+  if (hasFile) { try { kind = entryKind(c, await io.read(file)); } catch { /* unreadable: treated as not configured */ } }
+  return { found: true, why: hasFile ? 'Its settings file is ' + file + '.' : 'Its settings folder exists; the file will be made.', path: file, configured: kind === 'ours', otherEntry: kind === 'other' };
 }
 
-async function has(c, text) {
-  if (c.format === 'toml') return new RegExp('^\\[mcp_servers\\.' + SERVER_NAME + '\\]', 'm').test(text);
-  if (!text.trim()) return false;
-  const j = JSON.parse(text);
-  return !!(j && j[c.key] && j[c.key][SERVER_NAME]);
+/** The "cadcraft" entry in a settings file: null (none), 'ours' or 'other' (another product's). Throws on a file that is not valid. */
+function entryKind(c, text) {
+  let entry = null;
+  if (c.format === 'toml') {
+    const m = new RegExp('^\\[mcp_servers\\.' + SERVER_NAME + '\\][\\s\\S]*?(?=^\\[|(?![\\s\\S]))', 'm').exec(text);
+    entry = m ? m[0] : null;
+  } else if (text.trim()) {
+    const j = JSON.parse(text);
+    const e = j && j[c.key] && j[c.key][SERVER_NAME];
+    entry = e ? JSON.stringify(e) : null;
+  }
+  return entry === null ? null : OURS.test(entry) ? 'ours' : 'other';
 }
+const has = (c, text) => entryKind(c, text) === 'ours';
 
 /** The new text of the settings file with CadCraft added or replaced. Throws when the file is not valid (nothing is guessed). */
 export function withEntry(c, text, entry = ENTRY) {
@@ -122,7 +134,9 @@ export async function plan(c, env, io, entry = ENTRY) {
   const file = configPath(c, env);
   const before = (await io.exists(file)) ? await io.read(file) : '';
   const after = withEntry(c, before, entry);
-  return { path: file, before, after, backup: before ? file + '.cadcraft-backup-' + stamp(env) : null, replaces: await has(c, before).catch(() => false) };
+  let kind = null;
+  try { kind = entryKind(c, before); } catch { /* withEntry has already accepted the file */ }
+  return { path: file, before, after, backup: before ? file + '.cadcraft-backup-' + stamp(env) : null, replaces: kind !== null, otherEntry: kind === 'other' };
 }
 
 /** Back the file up, write the entry atomically, read it back. */
@@ -138,7 +152,7 @@ export async function apply(c, env, io, entry = ENTRY) {
   const tmp = p.path + '.cadcraft-tmp';
   await io.write(tmp, p.after);
   await io.rename(tmp, p.path);
-  if (!(await has(c, await io.read(p.path)))) throw new Error('The settings were written but CadCraft is not in them when read back: ' + p.path);
+  if (!has(c, await io.read(p.path))) throw new Error('The settings were written but CadCraft is not in them when read back: ' + p.path);
   return { path: p.path, backup: p.backup };
 }
 
@@ -147,7 +161,7 @@ export async function remove(c, env, io) {
   const file = configPath(c, env);
   if (!(await io.exists(file))) return { path: file, removed: false };
   const before = await io.read(file);
-  if (!(await has(c, before))) return { path: file, removed: false };
+  if (!has(c, before)) return { path: file, removed: false };
   const backup = file + '.cadcraft-backup-' + stamp(env);
   await io.write(backup, before);
   const tmp = file + '.cadcraft-tmp';

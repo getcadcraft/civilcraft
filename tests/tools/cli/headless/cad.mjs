@@ -24,16 +24,16 @@ let M = null;
 /** The app's modules, loaded once. */
 export async function cadModules() {
   if (M) return M;
-  const [docm, cmd, geom, dxf, dxf2000, imp, read, save, plot, sheets, units, agents] = await Promise.all([
+  const [docm, cmd, geom, dxf, dxf2000, imp, read, save, plot, sheets, units, agents, dxfver, dxfbin] = await Promise.all([   // ORS3.4: dxfver, dxfbin
     load(APP, 'doc.js'), load(APP, 'commands.js'), load(APP, 'geom.js'), load(APP, 'dxf.js'), load(APP, 'dxf2000.js'),
     load(APP, 'dwg-import.js'), load(APP, 'dwg/read.js'), load(APP, 'dwg-save.js'), load(APP, 'plot.js'), load(APP, 'sheets.js'), load(APP, 'units.js'),
-    load(APP, 'agents.js'),
+    load(APP, 'agents.js'), load(APP, 'dxfver.js'), load(APP, 'dxf-binary.js'),
   ]);
   // plotted PDFs embed this font when a text needs more than Windows-1252 (plot.js; Node has no fetch for files)
   const fontDir = vendorDir('liberation-sans');
   if (fontDir && plot.setPdfFont) plot.setPdfFont(async () => new Uint8Array(fs.readFileSync(path.join(fontDir, 'LiberationSans-Regular.ttf'))));
   M = { Doc: docm.Doc, Engine: cmd.Engine, cmd, G: geom, readDxf: dxf.readDxf, writeDxf: dxf.writeDxf, writeDxf2000: dxf2000.writeDxf2000,
-    importDwg: imp.importDwg, readDwg: read.readDwg, saveDwg: save.saveDwg, DWG_VERSIONS: save.DWG_VERSIONS, dwgVersionKey: save.dwgVersionKey, P: plot, S: sheets, U: units, A: agents };
+    importDwg: imp.importDwg, readDwg: read.readDwg, saveDwg: save.saveDwg, DWG_VERSIONS: save.DWG_VERSIONS, dwgVersionKey: save.dwgVersionKey, parseDxfFormat: dxfver.parseDxfFormat, dxfVersion: dxfver.dxfVersion, DXF_VERSIONS: dxfver.DXF_VERSIONS, textToBinaryDxf: dxfbin.textToBinaryDxf, P: plot, S: sheets, U: units, A: agents };
   return M;
 }
 
@@ -172,9 +172,16 @@ export class CadSession {
       const { bytes, report } = M.saveDwg(d, { version: v });
       return { bytes, notes: report?.notes || [], format: 'DWG ' + v, ext: 'dwg' };
     }
-    if (format === 'dxf2000') { const { text, report } = M.writeDxf2000(d); return { bytes: new TextEncoder().encode(text), notes: report?.notes || [], format: 'DXF 2000', ext: 'dxf' }; }
+    const pf = M.parseDxfFormat(format);   // ORS3.4: dxf2000 / dxf2000b take the version from `version` (default 2000); dxf2004 … dxf2018 (+ b = binary) carry their own
+    if (pf) {
+      const legacy = format === 'dxf2000' || format === 'dxf2000b';
+      const dv = M.dxfVersion(legacy ? (version === '2000' || version === '2004' || version === '2007' || version === '2010' || version === '2013' || version === '2018' ? version : '2000') : pf.version);
+      const { text, report } = M.writeDxf2000(d, { version: dv.key });
+      const bytes = pf.binary ? M.textToBinaryDxf(text) : new TextEncoder().encode(text);
+      return { bytes, notes: report?.notes || [], format: 'DXF ' + dv.key + (pf.binary ? ' (binary)' : ''), ext: 'dxf' };
+    }
     if (format === 'dxf') { const { text, report } = M.writeDxf(d); return { bytes: new TextEncoder().encode(text), notes: report?.notes || [], format: 'DXF R12', ext: 'dxf' }; }
-    throw new Error('Formats: dwg, dxf (R12), dxf2000.');
+    throw new Error('Formats: dwg, dxf (R12), dxf2000 (with --version), dxf2004 to dxf2018, and each with b for binary.');
   }
 
   /** A PDF (or with svg: true an SVG) of a sheet (layout) or of the model. */

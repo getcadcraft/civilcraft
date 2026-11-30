@@ -1,0 +1,17 @@
+- Describe a network as tables of buses, lines, transformers, machines and feeders, in per unit, ohms or transformer nameplate figures. Grid study tab, Network. {#grid-tables}
+- Start from the published IEEE 14-bus test case, or open any case in the IEEE Common Data Format. Network, Load example and Open a file. {#grid-loadflow}
+- See the network as a single-line drawing with voltages, flows and fault currents on it, and draw it into a CadCraft drawing on GRID- layers. Single-line drawing. {#grid-sld}
+- Run a Newton-Raphson load flow with generator reactive limits and read voltages, angles, flows, losses and overloads. Load flow. {#grid-loadflow}
+- Work out three-phase, phase-to-phase and earth-fault currents with the voltage factor and the transformer and generator correction factors: initial, peak, breaking and heating current. Short circuit. {#grid-shortcircuit}
+- Follow the rotor angles of the machines through a fault and find the critical clearing time. Stability. {#grid-stability}
+- Draw relays, a maker's fuse or breaker curve and a cable's damage line on one time-current chart and check the grading margin between each pair. Protection curves. {#grid-protection}
+- Run a year of a solar array and battery against a load, from a weather file or a typed yearly yield, and fill a sizing table. Solar and battery plant. {#grid-plant}
+- Open an IEC 61850 SCL file, read what it holds and check it against the structure of the schema; save it again. IEC 61850 file. {#grid-scl}
+- Save the network as an SCL system specification and read it back complete. IEC 61850 file, Save the network as SCL. {#grid-scl-write}
+- Save the results as CSV and as a calculation page for the report binder. Load flow. {#grid-report}
+- Follow a switching surge or a DC link: a breaker closing onto a capacitor bank or a cable, a DC link charging or discharging into a short circuit, with peak voltage and current. Switching transients. {#grid-transients}
+- Follow a voltage step along a line with reflections at both ends and read the voltage at the far end. Line surges. {#grid-surge}
+- Solve a railway supply: voltage along the line with trains drawing or returning power from DC substations, or one train on an AC feed. Traction and railway supply. {#grid-traction}
+- Work out the yearly energy of wind turbines from a power curve and a Weibull wind distribution, then a year of wind, solar and load with a battery. Wind and hybrid plants. {#grid-wind}
+- Analyze a voltage regulator or speed governor loop: gain and phase margin and the closed-loop step response. Controller loops. {#grid-control}
+- Write a test plan for an overcurrent relay (inject current, expected time, allowed band) and a fault record to play back, as CSV, JSON and COMTRADE files. Relay test plans. {#grid-relaytest}

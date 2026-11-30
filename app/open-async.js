@@ -42,7 +42,7 @@ function decode(s) {
   try { const [k, p] = JSON.parse(s.slice(1)); return p ? t(k, p) : t(k); } catch { return s; }
 }
 
-async function text(url) { const r = await fetch(url); if (!r.ok) throw new Error('could not load ' + url + ' (' + r.status + ')'); return r.text(); }
+async function text(url) { const r = await fetch(url); if (!r.ok) throw new Error('could not load ' + url + ' (' + r.status + ')'); return r.text(); }   // i18n-ignore: developer error, caught and handled by a fallback, never shown
 const blob = (src) => URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
 const yieldNow = () => new Promise((r) => setTimeout(r, 0));
 
@@ -74,10 +74,10 @@ function startWorker() {
       const rpUrl = new URL(import.meta.resolve('robust-predicates'), location.href).href, dUrl = import.meta.resolve('delaunator');
       const [tin, del, cs, rows, dk, lists, tx, ptab, pstream] = await Promise.all([text(import.meta.resolve('./tin.js')), text(dUrl), text(import.meta.resolve('./contour-smooth.js')), text(import.meta.resolve('./project-rows.js')), text(import.meta.resolve('./desckeys.js')), text(import.meta.resolve('./landxml-lists.js')), text(import.meta.resolve('./textin.js')), text(import.meta.resolve('./point-table.js')), text(import.meta.resolve('./project-stream.js'))]);
       const stub = blob(`export const t = (k, p) => '${TAG}' + JSON.stringify([k, p || null]);`);
-      const delBlob = blob(del.split(`from 'robust-predicates'`).join(`from '${rpUrl}'`));
-      const src = tin.split('from "./i18n.js"').join(`from '${stub}'`).split(`from 'delaunator'`).join(`from '${delBlob}'`).split(`from 'robust-predicates'`).join(`from '${rpUrl}'`);
+      const delBlob = blob(del.split(`from 'robust-predicates'`).join(`from '${rpUrl}'`));   // i18n-ignore: worker source rewriting (module specifiers)
+      const src = tin.split('from "./i18n.js"').join(`from '${stub}'`).split(`from 'delaunator'`).join(`from '${delBlob}'`).split(`from 'robust-predicates'`).join(`from '${rpUrl}'`);   // i18n-ignore: worker source rewriting (module specifiers)
       const reach = /from\s+["']\.{0,2}\/|from\s+["'][a-z]/;
-      if (reach.test(src.replace(/from '(?:blob:|https?:)[^']*'/g, '')) || reach.test(cs) || reach.test(rows) || reach.test(dk) || reach.test(lists) || reach.test(tx) || reach.test(ptab) || reach.test(pstream)) throw new Error('a file of the open worker has an import the worker cannot reach');
+      if (reach.test(src.replace(/from '(?:blob:|https?:)[^']*'/g, '')) || reach.test(cs) || reach.test(rows) || reach.test(dk) || reach.test(lists) || reach.test(tx) || reach.test(ptab) || reach.test(pstream)) throw new Error('a file of the open worker has an import the worker cannot reach');   // i18n-ignore: developer error, caught and handled by a fallback, never shown
       const body = `import { buildSurface, surfaceFromFaces } from '${blob(src)}';
 import { smoothContours } from '${blob(cs)}';
 import { pointColumns, writeRow } from '${blob(rows)}';
@@ -197,9 +197,9 @@ self.onmessage = async (e) => {
 self.postMessage({ ready: true });`;
       const w = new Worker(blob(body), { type: 'module' });
       await new Promise((ok, fail) => {
-        const to = setTimeout(() => fail(new Error('the open worker did not start')), 15000);
+        const to = setTimeout(() => fail(new Error('the open worker did not start')), 15000);   // i18n-ignore: developer error, caught and handled by a fallback, never shown
         w.addEventListener('message', function ready(e) { if (e.data?.ready) { clearTimeout(to); w.removeEventListener('message', ready); ok(); } });
-        w.addEventListener('error', (e) => { clearTimeout(to); fail(new Error(e.message || 'the open worker failed to load')); }, { once: true });
+        w.addEventListener('error', (e) => { clearTimeout(to); fail(new Error(e.message || 'the open worker failed to load')); }, { once: true });   // i18n-ignore: developer error, caught and handled by a fallback, never shown
       });
       w.addEventListener('message', (e) => {
         const p = pending.get(e.data?.id);
@@ -211,7 +211,7 @@ self.postMessage({ ready: true });`;
       });
       w.addEventListener('error', () => {
         worker = Promise.resolve(null);
-        for (const [id, p] of pending) { pending.delete(id); p.reject(new Error('the open worker failed')); }
+        for (const [id, p] of pending) { pending.delete(id); p.reject(new Error('the open worker failed')); }   // i18n-ignore: developer error, caught and handled by a fallback, never shown
       });
       return w;
     } catch (err) {

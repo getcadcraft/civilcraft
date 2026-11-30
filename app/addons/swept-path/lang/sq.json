@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Asnjë vend nuk përshtatet: bëjeni parcelën më të madhe ose vendet më të vogla.",
   "sp.pk.fine": "Automjeti hyn në vendin më të vështirë pa prekur fqinjët dhe brenda kufirit të timonit.",
   "sp.pk.trouble": "{n} vende fqinje prekken dhe {p} kufij timoni ose artikulimi arrihen.",
-  "sp.pk.note": "Vendi më i vështirë është i fundit në radhën e fundit. Shtegu është një kthesë e butësuar nga korsia; një shofer i vërtetë mund të bëjë më mirë ose më keq."
+  "sp.pk.note": "Vendi më i vështirë është i fundit në radhën e fundit. Shtegu është një kthesë e butësuar nga korsia; një shofer i vërtetë mund të bëjë më mirë ose më keq.",
+  "sp.fig.field": "Shifra",
+  "sp.fig.value": "Vlera",
+  "sp.fig.source": "Ku u lexua",
+  "sp.fig.check": "Kontrolluar nga një person",
+  "sp.fig.link": "hap tekstin",
+  "sp.fig.read": "lexuar më {date}",
+  "sp.fig.notchecked": "jo e kontrolluar",
+  "sp.fig.checked": "kontrolluar më {date}",
+  "sp.fig.tick": "Shëno {field} si të kontrolluar me burimin e vet",
+  "sp.fig.some": "{n} nga {total} shifra të kontrolluara. Një shifër nuk konsiderohet e kontrolluar derisa një person ta shënojë me tekstin që citon.",
+  "sp.fig.all": "Të gjitha {total} shifrat u shënuan si të kontrolluara me burimet e tyre.",
+  "sp.fig.dropped": "Shifrat u lanë jashtë sepse burimi i tyre ishte i paplotë: {list}."
 }

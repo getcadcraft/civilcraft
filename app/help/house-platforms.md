@@ -22,7 +22,7 @@ A swell or shrink factor is in the mass-haul tool (**Design** › {{ui:Mass haul
 
 ## A free section
 
-Under **Surface** › {{ui:More}}, choose {{ui:Free section}}, click the points of the section line anywhere (it may bend) and press {{key:Enter}}. A dialog draws the section: the existing ground, the graded design (dashed) and the cut and fill between them, shaded, with their areas (the design counts only inside the pads and roads). {{ui:Vertical exaggeration}} defaults to fit the drawing; {{ui:Save as SVG}} and {{ui:Save as CSV}} give you a drawing for the council and the numbers.
+Under **Surface** › {{ui:More}}, choose {{ui:Free section}}, click the points of the section line anywhere (it may bend) and press {{key:Enter}}. A dialog draws the section: the existing ground, the graded design (dashed) and the cut and fill between them, shaded, with their areas (the design counts only inside the pads and roads). {{ui:Vertical exaggeration}} defaults to fit the drawing; {{ui:Save as SVG}} and {{ui:Save as CSV}} give you a drawing for the council and the numbers. The section also shows what the line cuts through: terrain template layers, pipes, structures, crossing lines and building masses ([Cut a section through the model](topic:model-cut)).
 
 ## Ramps and sloped pads
 

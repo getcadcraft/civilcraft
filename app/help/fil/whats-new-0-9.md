@@ -1,11 +1,11 @@
 ---
 title: Ano ang bago sa 0.9 (mas maaga)
-summary: Corridor at terrain template, snap at Pick button habang nagdo-draft, GIS analysis na may attribute table, shade, solar yield, comfort at wind study para sa isang site, 3D Render view, at ang mga add-on na Point clouds at WaterCraft.
-keywords: whats new 0.9, earlier release, ano ang bago, 0.9, release notes, corridor templates, terrain templates, template editor, typical section, several corridors, snap, snaps, pick, move, copy, rotate, tangent, render, 3d render, gis analysis, buffer, overlay, spatial join, attribute table, style by attribute, shade study, solar yield, utci, outdoor comfort, wind study, openfoam, point clouds, las, laz, watercraft, fire flow, hydrant, water age, chlorine, demands, tooltips, layout, mga pagbabago, changelog, 0.8, 0.8.1, version, bagong feature, rain, storm, ponding, overtopping, earthwork, balance, cut and fill, haul, best route, least cost, alignment, detention pond, outlet, drawdown, freeboard, progress, survey, drone, stockpile, address to site, parcel, soil, flood, slope stability, bishop, settlement, junction, striping, signs, sight distance, adjustment, least squares, traverse, open pit, block model, radio link, fresnel, turnout, crossover, languages, problems, live, dwg
-from: 4664522c
+summary: Corridor at terrain template, snap at Pick button habang nagdo-draft, GIS analysis na may attribute table, shade, solar yield, comfort at wind study para sa isang site, 3D Render view, at ang mga add-on na Point clouds at WaterWorks.
+keywords: whats new 0.9, earlier release, ano ang bago, 0.9, release notes, corridor templates, terrain templates, template editor, typical section, several corridors, snap, snaps, pick, move, copy, rotate, tangent, render, 3d render, gis analysis, buffer, overlay, spatial join, attribute table, style by attribute, shade study, solar yield, utci, outdoor comfort, wind study, openfoam, point clouds, las, laz, waterworks, fire flow, hydrant, water age, chlorine, demands, tooltips, layout, mga pagbabago, changelog, 0.8, 0.8.1, version, bagong feature, rain, storm, ponding, overtopping, earthwork, balance, cut and fill, haul, best route, least cost, alignment, detention pond, outlet, drawdown, freeboard, progress, survey, drone, stockpile, address to site, parcel, soil, flood, slope stability, bishop, settlement, junction, striping, signs, sight distance, adjustment, least squares, traverse, open pit, block model, radio link, fresnel, turnout, crossover, languages, problems, live, dwg
+from: 76946178
 ---
 
-Ito ang mga pagbabago sa CivilCraft 0.9, kumpara sa 0.8.1. Bahagi ang CivilCraft 0.9 ng CadCraft Studio 0.9 at ng walong app nito. Ang mga pangunahing bahagi ay corridor at terrain template, snap habang gumuguhit, GIS analysis, pag-aaral ng araw, solar yield, comfort at hangin ng isang site, at dalawang add-on: Point clouds at WaterCraft.
+Ito ang mga pagbabago sa CivilCraft 0.9, kumpara sa 0.8.1. Bahagi ang CivilCraft 0.9 ng CadCraft Studio 0.9 at ng walong app nito. Ang mga pangunahing bahagi ay corridor at terrain template, snap habang gumuguhit, GIS analysis, pag-aaral ng araw, solar yield, comfort at hangin ng isang site, at dalawang add-on: Point clouds at WaterWorks.
 
 ## Bago
 
@@ -37,9 +37,9 @@ Ito ang mga pagbabago sa CivilCraft 0.9, kumpara sa 0.8.1. Bahagi ang CivilCraft
 
 - I-on ang {{ui:Point clouds}} sa {{ui:Mga setting}} › {{ui:Mga Add-on}}; lalabas ang tab na Point clouds sa right-hand panel. Magbukas ng LAS o LAZ na file, linisin ito, ayusin sa ground, vegetation at mga gusali, buuin ang ground, mga contour at volume, at i-export ang LAS o LAZ. Tingnan ang [Point clouds from a drone or scanner](topic:point-clouds).
 
-### WaterCraft (add-on)
+### WaterWorks (add-on)
 
-- I-on ang {{ui:WaterCraft (water distribution)}} sa {{ui:Mga setting}} › {{ui:Mga Add-on}}; lalabas ang tab na WaterCraft. May demand mula sa mga customer, fire flow sa bawat hydrant, aling outage ng main ang pinakamahalaga, at water age at chlorine, na bawat isa ay naka-save bilang CSV. Tingnan ang [WaterCraft: demand, fire flow, outage at edad ng tubig](topic:watercraft).
+- I-on ang {{ui:WaterWorks}} sa {{ui:Mga setting}} › {{ui:Mga Add-on}}; lalabas ang tab na WaterWorks. May demand mula sa mga customer, fire flow sa bawat hydrant, aling outage ng main ang pinakamahalaga, at water age at chlorine, na bawat isa ay naka-save bilang CSV. Tingnan ang [WaterWorks: demand, fire flow, outage at edad ng tubig](topic:waterworks).
 
 ### Sabay-sabay na paggawa
 
@@ -66,7 +66,7 @@ Ito ang mga pagbabago sa CivilCraft 0.9, kumpara sa 0.8.1. Bahagi ang CivilCraft
 - Sinubukan ang Point clouds sa mga gawa-gawang file, hindi sa totoong drone survey. LAS at LAZ lang ang nababasa.
 - Sinubukan ang GIS analysis sa mga gawa-gawang layer.
 - Ang shade, solar at comfort ay tantya sa pagpaplano; ang wind ay hindi pa na-validate na screening. Wala sa mga ito ang design value.
-- Pantulong sa pagkukuwenta ang WaterCraft na sinuri sa mga gawa-gawang network. Ang isang water engineer ang magpapasya kung gaano kahalaga ang mga numero.
+- Pantulong sa pagkukuwenta ang WaterWorks na sinuri sa mga gawa-gawang network. Ang isang water engineer ang magpapasya kung gaano kahalaga ang mga numero.
 - Ang mga wikang higit pa sa Ingles ay machine draft.
 - Hindi naka-code-sign ang mga Windows installer, at hindi notarized ang macOS disk image.
 

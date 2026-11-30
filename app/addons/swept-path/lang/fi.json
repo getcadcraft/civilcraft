@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Yksikään paikka ei mahdu: tee tontista suurempi tai paikoista pienempiä.",
   "sp.pk.fine": "Ajoneuvo ajaa vaikeimpaan paikkaan koskematta naapureihinsa ja ohjauksen lukituksen sisällä.",
   "sp.pk.trouble": "{n} naapuripaikkaa kosketetaan ja {p} ohjauksen tai nivelen rajaa saavutetaan.",
-  "sp.pk.note": "Vaikein paikka on viimeisen rivin viimeinen. Reitti on tasoitettu käännös ajoväylästä; todellinen kuljettaja voi onnistua paremmin tai huonommin."
+  "sp.pk.note": "Vaikein paikka on viimeisen rivin viimeinen. Reitti on tasoitettu käännös ajoväylästä; todellinen kuljettaja voi onnistua paremmin tai huonommin.",
+  "sp.fig.field": "Luku",
+  "sp.fig.value": "Arvo",
+  "sp.fig.source": "Mistä luettu",
+  "sp.fig.check": "Henkilö tarkistanut",
+  "sp.fig.link": "avaa teksti",
+  "sp.fig.read": "luettu {date}",
+  "sp.fig.notchecked": "ei tarkistettu",
+  "sp.fig.checked": "tarkistettu {date}",
+  "sp.fig.tick": "Merkitse {field} tarkistetuksi lähteeseensä verrattuna",
+  "sp.fig.some": "{n} / {total} lukua tarkistettu. Lukua ei merkitä tarkistetuksi, ennen kuin henkilö on merkinnyt sen vertaamalla sitä lainattuun tekstiin.",
+  "sp.fig.all": "Kaikki {total} lukua on merkitty tarkistetuiksi lähteisiinsä verrattuna.",
+  "sp.fig.dropped": "Lukuja jätettiin pois, koska lähde oli puutteellinen: {list}."
 }

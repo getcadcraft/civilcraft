@@ -5,6 +5,7 @@
  *   { type: 'dim', layer, p1, p2, loc, rot }
  * CadCraft's host turns them into real entities; the panel draws the same list as its preview.
  */
+import { msg } from './msg.js';
 import { floorZ } from './build.js';
 import { edges, offset, longestAtY } from './plan.js';
 
@@ -21,7 +22,7 @@ const m = (mm) => (mm / 1000).toFixed(2);
 /** The plan. words = { depth, room, filter, pump, tank, panel, gate } (already in the person's language); fmt(mm) prints a length (metres by default). */
 export function planEnts(result, words = {}, fmt = null) {
   const d = result.design, { layout } = result.built, steps = result.steps, out = [];
-  const W = { depth: 'depth', room: 'Machine room', filter: 'Filter', pump: 'Pump', tank: 'Balance tank', panel: 'Panel', gate: 'Gate', ...words };
+  const W = { depth: msg('pool.draw.depth'), room: msg('pool.el.machine-room'), filter: msg('pool.draw.filter'), pump: msg('pool.draw.pump'), tank: msg('pool.el.balance-tank'), panel: msg('pool.draw.panel'), gate: msg('pool.draw.gate'), ...words };
   const F = fmt || ((mm) => m(mm));
   const poly = (layer, pts, closed = true) => out.push({ type: 'poly', layer, pts, closed });
   const text = (at, s, h = 150, ha = 'center') => out.push({ type: 'text', layer: 'POOL-TEXT', at, h, s: String(s), ha });
@@ -73,7 +74,7 @@ export function planEnts(result, words = {}, fmt = null) {
 /** The long section on the centre line: x along the drawing's x, level along its y, set down by `drop` so it sits under the plan. */
 export function sectionEnts(result, { drop = 0, words = {} } = {}) {
   const d = result.design, steps = result.steps, out = [];
-  const W = { section: 'Long section', water: 'water line', ...words };
+  const W = { section: msg('pool.draw.section'), water: msg('pool.draw.water'), ...words };
   const tf = d.finish, e0 = tf + d.wall, zt = -d.copingThickness;
   const P = (result.built && result.built.layout.poly) || [[0, 0], [d.length, 0], [d.length, d.width], [0, d.width]];
   const span = longestAtY(P, d.width / 2) || [0, d.length], xa = span[0], xb = span[1];

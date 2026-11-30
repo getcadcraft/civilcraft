@@ -246,9 +246,9 @@ export function mountPanel(root, ctx) {
   const recFold = fold('records', t('lr.sec.records'),
     el('p', { className: 'lr-note' }, t('lr.rec.help')), field(t('lr.f.showin'), unitSel), recBox, recForm,
     el('div', { className: 'lr-row' }, btn(t('lr.csv.open'), () => pickFile('.csv,.txt,text/csv', importCsv)),
-      btn(t('lr.csv.save'), () => { const names = new Map(parcels().map((p) => [p.id, p.name])); ctx.download(stem() + ' - land records.csv', '﻿' + recordsCsv(book(), (id) => names.get(id) || ''), 'text/csv'); })),
+      btn(t('lr.csv.save'), () => { const names = new Map(parcels().map((p) => [p.id, p.name])); ctx.download(stem() + ' - ' + t('lr.file.records'), '﻿' + recordsCsv(book(), (id) => names.get(id) || ''), 'text/csv'); })),
     el('h4', {}, t('lr.use.title')), el('p', { className: 'lr-note' }, t('lr.use.help')), useBox,
-    btn(t('lr.use.save'), () => { const lu = landUse(book(), parcels().map((p) => ({ id: p.id, areaM2: p.area * k2() }))); ctx.download(stem() + ' - land by designation.csv', '﻿' + csvRows([['use', 'zone', 'lots', 'area_m2', 'share_percent'], ...lu.map((r) => [r.use, r.zone, r.lots, Number(r.area.toFixed(2)), Number((r.share * 100).toFixed(2))])]), 'text/csv'); }),
+    btn(t('lr.use.save'), () => { const lu = landUse(book(), parcels().map((p) => ({ id: p.id, areaM2: p.area * k2() }))); ctx.download(stem() + ' - ' + t('lr.file.designation'), '﻿' + csvRows([['use', 'zone', 'lots', 'area_m2', 'share_percent'], ...lu.map((r) => [r.use, r.zone, r.lots, Number(r.area.toFixed(2)), Number((r.share * 100).toFixed(2))])]), 'text/csv'); }),
     el('h4', {}, t('lr.gis.title')), gisBox);
 
   // ================================================================ Check
@@ -274,7 +274,7 @@ export function mountPanel(root, ctx) {
         cells: [x.name, A(x.drawnM2), x.recordM2 === null ? '–' : A(x.recordM2), x.diffM2 === null ? '–' : (x.diffM2 > 0 ? '+' : '') + A(x.diffM2) + ' (' + fx(x.pct * 100, 2) + ' %)', x.ok === null ? t('lr.check.notcompared') : x.ok ? t('lr.check.within') : t('lr.check.outside')] })), { 'data-lr-check': '' }),
       r.issues.length ? el('ul', { 'data-lr-issues': '' }, ...r.issues.map((x) => el('li', { className: x.severity === 'warning' ? 'lr-warn' : '' }, issueWords(x.code, x)))) : el('p', { className: 'lr-note' }, t('lr.check.noissues')),
       tt.capped ? el('p', { className: 'lr-warn' }, t('lr.check.capped')) : '',
-      btn(t('lr.check.save'), () => ctx.download(stem() + ' - drawing against record.csv', '﻿' + reconcileCsv(lastCheck, unit), 'text/csv')));
+      btn(t('lr.check.save'), () => ctx.download(stem() + ' - ' + t('lr.file.check'), '﻿' + reconcileCsv(lastCheck, unit), 'text/csv')));
   }
   const checkFold = fold('check', t('lr.sec.check'), el('p', { className: 'lr-note' }, t('lr.check.help')),
     el('div', { className: 'lr-two' }, field(t('lr.check.tolpct'), tolPct), field(t('lr.check.tolgap'), tolGap)), btn(t('lr.check.run'), () => runCheck(), { 'data-lr-run': '' }), checkBox);
@@ -361,9 +361,9 @@ export function mountPanel(root, ctx) {
   /** The parcel plan as a PDF and the open notes as a BCF file placed on that sheet: what MarkupCraft opens (LR.16). */
   async function markupSet() {
     const ps = parcels(), list = notesNow().filter((n) => n.status !== 'closed'), { site } = siteNow();
-    const file = stem() + ' - parcel plan.pdf';
+    const file = stem() + ' - ' + t('lr.file.plan');
     const all = [...(host.buildings ? host.buildings() : []), ...(book().models || []).flatMap((m) => m.buildings.map((b) => ({ ring: b.pts })))];
-    const sheet = planSheet({ title: t('lr.mk.sheet', { name: host.name() || t('lr.mk.untitled') }), sub: t('lr.mk.sub', { date: new Date().toISOString().slice(0, 10), lots: ps.length, notes: list.length }), parcels: ps, buildings: all, notes: list.map((n, i) => ({ n: i + 1, x: n.x, y: n.y })), unitM: host.unitM() });
+    const sheet = planSheet({ title: t('lr.mk.sheet', { name: host.name() || t('lr.mk.untitled') }), sub: t('lr.mk.sub', { date: new Date().toISOString().slice(0, 10), lots: ps.length, notes: list.length }), parcels: ps, buildings: all, notes: list.map((n, i) => ({ n: i + 1, x: n.x, y: n.y })), unitM: host.unitM(), north: t('lr.mk.north') });
     void site;
     if (!sheet.ok) { say(t('lr.mk.empty'), true); return null; }
     host.change(t('lr.undo.sheet'), ({ book: b }) => { b.sheet = { file, ...sheet.map }; });
@@ -454,6 +454,7 @@ export function mountPanel(root, ctx) {
           return { cells: [el('span', { title: z.zoneName }, z.zone), show(z.area), show(z.width), show(z.depth), el('span', { title: all.map((r) => r.quote).filter(Boolean).join(' | ') }, [...new Set(all.map((r) => r.clause + ' (' + readWord(r.read) + ')'))].join('; '))] }; }), { 'data-lr-zones': '' })) : '',
         pack.thresholds.length ? el('div', {}, el('h4', {}, t('lr.place.thresholds')), el('ul', { className: 'lr-scroll', 'data-lr-thresholds': '' }, ...pack.thresholds.map((x) => el('li', { title: x.quote }, x.what + ' ', el('em', {}, '[' + [src(x.source)?.title, x.clause, readWord(x.read)].filter(Boolean).join(', ') + ']'))))) : '',
         pack.forms.length ? el('div', {}, el('h4', {}, t('lr.place.forms')), el('ul', {}, ...pack.forms.map((f) => el('li', {}, [f.id, f.title, f.edition].filter(Boolean).join(', ') + ' ', el('em', {}, '[' + readWord(f.read) + ']'), f.note ? ' ' + f.note : '')))) : '',
+        // i18n-ignore: rel attribute value
         el('h4', {}, t('lr.place.sources')), el('ul', {}, ...pack.sources.map((x) => el('li', {}, x.title + (x.edition ? ' (' + x.edition + ')' : '') + (x.publisher ? ', ' + x.publisher : '') + ' ', x.url ? el('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer' }, t('lr.place.link')) : ''))),
         btn(t('lr.place.check'), () => placeCheck(), { 'data-lr-placecheck': '' })) : '',
       pack && lastPlace ? el('div', { 'data-lr-placeout': '' }, el('p', { className: lastPlace.findings.length ? 'lr-warn' : 'lr-ok' }, t('lr.place.summary', { judged: lastPlace.judged, below: lastPlace.findings.length, un: lastPlace.unjudged.length })), el('ul', {}, ...placeLines(lastPlace, pack))) : '');

@@ -12,6 +12,8 @@
   "ww.engine": "其他引擎：{name}（{license}）{why}",
   "ww.engine.held": "尚未提供：授權仍待擁有者確認，且尚未附上任何指令稿。",
   "ww.engine.ok": "安裝於此電腦後，可透過CadCraft Studio執行。",
+  "ww.settler": "沉澱池：污泥層 {h} m / {H} m（濃度達 {th} g/m3以上的層），出流固體 {x} g/m3，底流 {u} g/m3。",
+  "ww.settler.key": "由下而上列出各層，固體量採對數刻度；進料層以色彩標示，污泥層以陰影表示。",
   "calc.pick": "計算器",
   "calc.input": "輸入 (JSON)",
   "calc.lede": "選擇計算器，編輯範例輸入後執行。這只是計算輔助，不是工程核准：手動輸入的常數會標示為待審閱。",

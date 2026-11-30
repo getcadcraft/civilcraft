@@ -2,7 +2,7 @@
 title: Co je nového ve verzi 0.7 (dřívější)
 summary: CivilCraft 0.7 přidává pracovní prostor Elektrická vedení (nadzemní vedení a podzemní kabely s vlastními knihovnami, průvěs a napětí, kontroly světlosti a pevnosti, tabulky natahování, výkazy, listy a GIS), pracovní prostor Krajina (seznam rostlin, plány výsadby a rozpisy, úpravy terénu, dlažby, cesty, zdi a schody, pomůcku pro výpočet závlahy, listy krajiny a volné objekty), hmoty budov s limity územního plánu, které zadáte, a hodiny slunečního svitu, klotoidní přechodnice, koridory sestavené z dílů na každé straně, export USD a další nástroje pro AI asistenty.
 keywords: co je nového 0.7, dřívější vydání, poznámky k vydání, changelog, změny, 0.7, verze, nové funkce, krajina, pracovní prostor krajina, seznam rostlin, rostliny, výsadba, rozpis rostlin, záhon, živý plot, úpravy terénu, plošina, násep, odvodňovací příkop, kóta bodu, analýza sklonu, zaplavování, zpevněné plochy, dlažba, cesta, zeď, obrubník, rampa, schody, závlaha, postřikovač, kapková závlaha, listy krajiny, volný objekt, hmota budovy, hrubá podlahová plocha, územní plán, ústup, obálka, rovina oblohy, koeficient podlažních ploch, zastavěnost, hodiny slunce, stín, ifc, rozpracovat v BimCraft, přechodnice, klotoida, přechod, sestava, obrubník, žlab, chodník, usd, asistenti, jednotky, portugalština
-from: 797d2f2f
+from: 1e830faa
 ---
 
 Tohle se změnilo v CivilCraft 0.7 oproti verzi 0.6. Největší nové části jsou pracovní prostory Elektrická vedení a Krajina a hmoty budov.

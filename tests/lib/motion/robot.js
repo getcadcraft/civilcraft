@@ -10,6 +10,7 @@
  * q is an array with one number per movable joint, in the order the joints were given (see robot.dof / robot.names).
  */
 import * as M from './math.js';
+import { msg } from './msgs.js';
 
 const MOVABLE = new Set(['revolute', 'continuous', 'prismatic']);
 
@@ -26,24 +27,24 @@ export class Robot {
     const P = this.problems; P.length = 0;
     const byChild = new Map(); const names = new Set();
     for (const j of this.joints) {
-      if (names.has(j.name)) P.push(M.problem('joint.dup', 'error', `Two joints are called "${j.name}".`, [{ id: j.name }]));
+      if (names.has(j.name)) P.push(M.problem('joint.dup', 'error', msg('ccmotion.robot.joint.dup', { name: j.name }), [{ id: j.name }]));
       names.add(j.name);
-      if (!this.links.has(j.parent)) P.push(M.problem('link.unknown', 'error', `Joint "${j.name}" joins unknown parent link "${j.parent}".`, [{ id: j.name }]));
-      if (!this.links.has(j.child)) P.push(M.problem('link.unknown', 'error', `Joint "${j.name}" joins unknown child link "${j.child}".`, [{ id: j.name }]));
-      if (byChild.has(j.child)) P.push(M.problem('loop', 'error', `Link "${j.child}" has two parent joints; closed loops are not supported (it would need a constraint solver).`, [{ id: j.child }]));
+      if (!this.links.has(j.parent)) P.push(M.problem('link.unknown', 'error', msg('ccmotion.robot.link.parent', { name: j.name, link: j.parent }), [{ id: j.name }]));
+      if (!this.links.has(j.child)) P.push(M.problem('link.unknown', 'error', msg('ccmotion.robot.link.child', { name: j.name, link: j.child }), [{ id: j.name }]));
+      if (byChild.has(j.child)) P.push(M.problem('loop', 'error', msg('ccmotion.robot.loop', { link: j.child }), [{ id: j.child }]));
       byChild.set(j.child, j);
-      if (!['revolute', 'continuous', 'prismatic', 'fixed'].includes(j.type)) P.push(M.problem('joint.type', 'error', `Joint "${j.name}" has an unsupported type "${j.type}".`, [{ id: j.name }]));
-      if (j.type === 'revolute' && j.limit && j.limit.lower > j.limit.upper) P.push(M.problem('limit.order', 'error', `Joint "${j.name}" has lower limit above upper limit.`, [{ id: j.name }]));
+      if (!['revolute', 'continuous', 'prismatic', 'fixed'].includes(j.type)) P.push(M.problem('joint.type', 'error', msg('ccmotion.robot.joint.type', { name: j.name, type: j.type }), [{ id: j.name }]));
+      if (j.type === 'revolute' && j.limit && j.limit.lower > j.limit.upper) P.push(M.problem('limit.order', 'error', msg('ccmotion.robot.limit.order', { name: j.name }), [{ id: j.name }]));
     }
     const roots = [...this.links.keys()].filter((n) => !byChild.has(n));
-    if (roots.length !== 1) P.push(M.problem('root', 'error', roots.length ? `The links form ${roots.length} separate trees (${roots.join(', ')}); a robot needs exactly one root.` : 'The links have no root (a loop).', roots.map((r) => ({ id: r }))));
+    if (roots.length !== 1) P.push(M.problem('root', 'error', roots.length ? msg('ccmotion.robot.roots', { n: roots.length, names: roots.join(', ') }) : msg('ccmotion.robot.noroot'), roots.map((r) => ({ id: r }))));
     this.root = roots[0] || null;
     // topological order of joints, parents first, declaration order kept among siblings
     const kids = new Map(); for (const j of this.joints) { if (!kids.has(j.parent)) kids.set(j.parent, []); kids.get(j.parent).push(j); }
     this.order = []; const seen = new Set();
     const walk = (l) => { if (seen.has(l)) return; seen.add(l); for (const j of kids.get(l) || []) { this.order.push(j); walk(j.child); } };
     if (this.root) walk(this.root);
-    if (this.order.length !== this.joints.length && !P.length) P.push(M.problem('unreachable', 'error', 'Some joints cannot be reached from the root.'));
+    if (this.order.length !== this.joints.length && !P.length) P.push(M.problem('unreachable', 'error', msg('ccmotion.robot.unreachable')));
     this.dofJoints = this.joints.filter((j) => MOVABLE.has(j.type));
     this.dof = this.dofJoints.length; this.names = this.dofJoints.map((j) => j.name);
     this.index = new Map(this.dofJoints.map((j, i) => [j.name, i]));
@@ -92,11 +93,11 @@ export class Robot {
   /** Problems for a configuration: a joint outside its limit, or near a singularity (manipulability from the Jacobian of `link`). */
   checkConfig(q, link, { singularBelow = 1e-3 } = {}) {
     const out = [], lim = this.limits();
-    q.forEach((v, i) => { if (v < lim[i].lower - 1e-9 || v > lim[i].upper + 1e-9) out.push(M.problem('limit', 'warning', `Joint "${this.names[i]}" is at ${v.toFixed(4)}, outside its limit [${lim[i].lower}, ${lim[i].upper}].`, [{ id: this.names[i] }], { found: v, req: lim[i] })); });
+    q.forEach((v, i) => { if (v < lim[i].lower - 1e-9 || v > lim[i].upper + 1e-9) out.push(M.problem('limit', 'warning', msg('ccmotion.robot.limit', { name: this.names[i], value: v.toFixed(4), lower: lim[i].lower, upper: lim[i].upper }), [{ id: this.names[i] }], { found: v, req: lim[i] })); });
     if (link) {
       // arms with fewer than six coordinates are judged on position alone (their orientation is under-actuated by design)
       const Jf = this.jacobian(q, link), J = this.dof >= 6 ? Jf : Jf.slice(0, 3), sv = M.singularValues(J), s = sv.slice(0, Math.min(J.length, this.dof));
-      if (s.length && s[s.length - 1] < singularBelow && this.dof >= 1 && this.dof <= 6) out.push(M.problem('singular', 'warning', `The arm is at or near a singularity for "${link}": the smallest singular value of its Jacobian is ${s[s.length - 1].toExponential(2)}.`, [{ id: link }], { found: s[s.length - 1], req: singularBelow }));
+      if (s.length && s[s.length - 1] < singularBelow && this.dof >= 1 && this.dof <= 6) out.push(M.problem('singular', 'warning', msg('ccmotion.robot.singular', { link, value: s[s.length - 1].toExponential(2) }), [{ id: link }], { found: s[s.length - 1], req: singularBelow }));
     }
     return out;
   }

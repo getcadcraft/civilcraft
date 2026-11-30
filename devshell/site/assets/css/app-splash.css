@@ -1,0 +1,119 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* app-splash.css — the start-up splash of an app page (core/components/app-splash.inc prints this file INLINE, so the splash needs no request of its
+   own and paints with the first frame). A centered card: the CadCraft mark and the app's name as real 3D solids (CSS boxes and stacked letter layers,
+   no image, no library) that assemble and orbit, the edition and version, and a one-line status strip naming the files being loaded (app-boot.js).
+   Sizes inside the card are em: the card sets the font size from its own width. */
+.spl { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; transition: opacity .22s ease; }
+/* Owner 2026-11-28 ("if we only refresh the page at the end of the load it feels like the app takes forever", then "not sure if we should have it faded/dimmed"): nothing
+   covers or dims the page. The card floats over the app, which is seen being drawn behind it as its parts arrive. The bar's own "Starting up…" chip is not shown
+   while the splash runs this start (app-boot.js, .is-splash): the card's strip says it. */
+.app-bar-boot.is-splash { display: none !important; }
+.spl.is-done { opacity: 0; pointer-events: none; }
+.spl-card { position: relative; z-index: 1; width: min(46rem, 94vw); aspect-ratio: 16 / 9; overflow: hidden; border-radius: .5rem; container-type: inline-size;
+  background: radial-gradient(120% 90% at 50% 38%, #2b3038 0%, #1a1d22 46%, #0c0e11 100%); color: #e9edf2;
+  box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, .35), 0 0 0 1px rgba(255, 255, 255, .06) inset; font-family: 'Archivo', system-ui, sans-serif; }
+.spl-stage { position: absolute; inset: 0 0 1.75rem 0; display: grid; place-items: center; perspective: 80em; perspective-origin: 50% 30%; font-size: 3.1cqw; animation: spl-fade .35s ease both; }
+.spl-cam, .spl-obj, .spl-mark, .spl-box, .spl-name, .spl-ch { transform-style: preserve-3d; }
+/* Owner 2026-11-28: "each app have its own motion path, nothing crazy but enough to recognize difference", then "some of those animations are too extreme, remember
+   this is professional software, can't have that much motion; also ensure that the motion is async from the loading process".
+   Calm paths: the camera arrives with one short move (never more than about 40 degrees or a few em) and then drifts slowly between two near poses. No tumbling,
+   no full turns, no roll. What tells the apps apart is the direction: CadCraft comes round from the left, TakeoffCraft from the right, BimCraft settles down from
+   a little above, ModelCraft turns the widest arc, MarkupCraft comes straight in, CivilCraft keeps a higher, map-like view, DetailCraft starts a little closer and
+   eases in, PartCraft comes in on the diagonal, SuperCad Studio takes the longest, slowest arc.
+   Independent of loading: every moving part animates `transform` only, from keyframes written out in full (no variables, nothing a script sets), so the browser
+   runs them on its compositor thread; they keep their pace while the page's main thread is busy fetching and running the app. app-boot.js never touches them. */
+/* Owner 2026-11-28: the slow turn after the entrance was "too drastic of a change from the intro sequence … meet in the middle": the turn takes half the time it did (6 to 8s, was 12 to 16s). */
+.spl-cam { will-change: transform; transform: rotateX(-9deg) rotateY(-24deg) translate3d(0em, 0em, 0em); animation: spl-in-cadcraft 1.2s cubic-bezier(.2, .7, .5, .9) both, spl-sway-cadcraft 6.5s cubic-bezier(.2, .3, .4, 1) 1.2s 1 normal, spl-sway-cadcraft 6.5s ease-in-out 7.7s infinite alternate-reverse; }
+/* Owner 2026-11-28 ("an unacceptable pause between the intro sweep and the slow pan sweep … it needs to … feel like it goes into a fluid motion"): the entrance used to
+   come to rest and the turn then started from rest, so the camera stood still for about half a second. Now the entrance arrives still moving (its curve ends with speed),
+   the first sweep of the turn starts at about that speed and slows to its far end, and only from there does the turn swing back and forth with soft ends. Three
+   animations: entrance, first sweep (once), then the same sweep back and forth starting from the far end. */
+.spl-m-takeoffcraft .spl-cam { transform: rotateX(-9deg) rotateY(24deg) translate3d(0em, 0em, 0em); animation-name: spl-in-takeoffcraft, spl-sway-takeoffcraft, spl-sway-takeoffcraft; animation-duration: 1.2s, 6.5s, 6.5s; animation-delay: 0s, 1.2s, 7.7s; }
+.spl-m-bimcraft .spl-cam { transform: rotateX(-12deg) rotateY(-14deg) translate3d(0em, 0em, 0em); animation-name: spl-in-bimcraft, spl-sway-bimcraft, spl-sway-bimcraft; animation-duration: 1.3s, 7s, 7s; animation-delay: 0s, 1.3s, 8.3s; }
+.spl-m-modelcraft .spl-cam { transform: rotateX(-10deg) rotateY(-30deg) translate3d(0em, 0em, 0em); animation-name: spl-in-modelcraft, spl-sway-modelcraft, spl-sway-modelcraft; animation-duration: 1.4s, 7.5s, 7.5s; animation-delay: 0s, 1.4s, 8.9s; }
+.spl-m-markupcraft .spl-cam { transform: rotateX(-8deg) rotateY(-8deg) translate3d(0em, 0em, 0em); animation-name: spl-in-markupcraft, spl-sway-markupcraft, spl-sway-markupcraft; animation-duration: 1.2s, 6s, 6s; animation-delay: 0s, 1.2s, 7.2s; }
+.spl-m-civilcraft .spl-cam { transform: rotateX(-18deg) rotateY(-10deg) translate3d(0em, 0em, 0em); animation-name: spl-in-civilcraft, spl-sway-civilcraft, spl-sway-civilcraft; animation-duration: 1.4s, 7.5s, 7.5s; animation-delay: 0s, 1.4s, 8.9s; }
+.spl-m-detailcraft .spl-cam { transform: rotateX(-8deg) rotateY(-20deg) translate3d(0em, 0em, 0em); animation-name: spl-in-detailcraft, spl-sway-detailcraft, spl-sway-detailcraft; animation-duration: 1.3s, 6.5s, 6.5s; animation-delay: 0s, 1.3s, 7.8s; }
+.spl-m-partcraft .spl-cam { transform: rotateX(-14deg) rotateY(-26deg) translate3d(0em, 0em, 0em); animation-name: spl-in-partcraft, spl-sway-partcraft, spl-sway-partcraft; animation-duration: 1.3s, 6.5s, 6.5s; animation-delay: 0s, 1.3s, 7.8s; }
+.spl-m-supercadcraft .spl-cam { transform: rotateX(-10deg) rotateY(-26deg) translate3d(0em, 0em, 0em); animation-name: spl-in-supercadcraft, spl-sway-supercadcraft, spl-sway-supercadcraft; animation-duration: 1.5s, 8s, 8s; animation-delay: 0s, 1.5s, 9.5s; }
+/* Owner 2026-11-28: "the app name is supposed to be vertical centered to the crosshair logo": the name sits on the mark's horizontal crosshair line, not on the floor. */
+.spl-obj { position: relative; display: flex; align-items: center; gap: 1em; --u: .185em; --c: #b8242f;
+  --c-hi: color-mix(in srgb, var(--c) 72%, #fff); --c-lo: color-mix(in srgb, var(--c) 62%, #000); --c-dk: color-mix(in srgb, var(--c) 38%, #000);
+  --fl: color-mix(in srgb, var(--c) 64%, #f3e7d6); }
+/* the drafting table: a horizontal plane under the solids, drawing lines fading out.
+   Owner 2026-11-28: "the floor should have a sepia tone that matches the app color (cadcraft floor should be more red, it's currently blue)": the grid and the
+   drawing on it are drawn in --fl, the app's own colour lightened with a warm paper tone, so each app's floor is a one-colour print in its colour. */
+.spl-floor { position: absolute; left: 50%; top: 100%; width: 90em; height: 90em; margin: -45em 0 0 -45em; transform: rotateX(90deg);
+  -webkit-mask-image: radial-gradient(closest-side, #000 18%, transparent 74%); mask-image: radial-gradient(closest-side, #000 18%, transparent 74%);
+  --fl-g: color-mix(in srgb, var(--fl) 36%, transparent);
+  background: repeating-linear-gradient(0deg, var(--fl-g) 0 .09em, transparent .09em 2.5em), repeating-linear-gradient(90deg, var(--fl-g) 0 .09em, transparent .09em 2.5em); }
+/* the blueprint on the table: the app's own concept drawing, lying flat under the logo, in blueprint line */
+.spl-floor > .spl-dwg { position: absolute; left: 50%; top: 50%; width: 40em; height: auto; margin: -9em 0 0 -20em; overflow: visible; color: color-mix(in srgb, var(--fl) 66%, transparent); }
+.spl-dwg :is(.k, .m, .t, .cl, .hd, .ph, .dm, .tk) { fill: none; stroke: currentColor; }
+.spl-dwg .k, .spl-dwg .tk { stroke-width: 2; } .spl-dwg .m { stroke-width: 1.4; } .spl-dwg :is(.t, .dm, .cl, .hd, .ph) { stroke-width: .8; }
+.spl-dwg .cl { stroke-dasharray: 16 3 3 3; } .spl-dwg .hd { stroke-dasharray: 5 3; } .spl-dwg .ph { stroke-dasharray: 18 3 3 3 3 3; }
+.spl-dwg :is(.fl, .fl2) { fill: currentColor; fill-opacity: .1; stroke: none; } .spl-dwg :is(.dot, .po) { fill: currentColor; stroke: none; }
+.spl-dwg .bg { fill: none; } .spl-dwg :is(.fc, .fc2, .fc3) { fill: color-mix(in srgb, var(--fl) 7%, transparent); stroke: currentColor; stroke-width: 1.4; }
+.spl-dwg text { fill: currentColor; stroke: none; font: 600 11.5px 'Archivo', system-ui, sans-serif; } .spl-dwg .tx-l { font-size: 16px; } .spl-dwg .mid { text-anchor: middle; } .spl-dwg .end { text-anchor: end; }
+.spl-shadow { position: absolute; left: -8%; top: 100%; width: 116%; height: 9em; margin-top: -4.5em; transform: rotateX(90deg) translateZ(-1px);
+  background: radial-gradient(closest-side, rgba(0, 0, 0, .7), transparent 78%); }
+/* the mark: eight boxes (a pickbox square of four bars, four crosshair ticks), six faces each */
+.spl-mark { position: relative; flex: none; width: calc(32 * var(--u)); height: calc(32 * var(--u)); will-change: transform; animation: spl-spin 1.1s cubic-bezier(.2, .7, .2, 1) both; }
+.spl-mark { --d: calc(6 * var(--u)); }
+.spl-box { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u)); }
+.spl-box i { position: absolute; display: block; }
+/* one solid face front and back: the whole mark (cross outline and its square hole) cut from a single piece, lit by one gradient */
+.spl-face { position: absolute; inset: 0; display: block; transform: translateZ(calc(var(--d) / 2)); background: linear-gradient(135deg, var(--c-hi) 0%, var(--c) 45%, var(--c-lo) 100%);
+  clip-path: polygon(evenodd, 46.875% 1.562%, 53.125% 1.562%, 53.125% 27.187%, 72.812% 27.187%, 72.812% 46.875%, 98.438% 46.875%, 98.438% 53.125%, 72.812% 53.125%, 72.812% 72.812%, 53.125% 72.812%, 53.125% 98.438%, 46.875% 98.438%, 46.875% 72.812%, 27.187% 72.812%, 27.187% 53.125%, 1.562% 53.125%, 1.562% 46.875%, 27.187% 46.875%, 27.187% 27.187%, 46.875% 27.187%, 46.875% 35.312%, 35.312% 35.312%, 35.312% 64.688%, 64.688% 64.688%, 64.688% 35.312%, 46.875% 35.312%, 46.875% 27.187%); }
+.spl-face.is-back { transform: rotateY(180deg) translateZ(calc(var(--d) / 2)); background: var(--c-dk); }
+.spl-box .t { left: 0; top: 0; width: 100%; height: var(--d); transform: translateY(-50%) rotateX(90deg); background: var(--c-hi); }
+.spl-box .o { left: 0; bottom: 0; width: 100%; height: var(--d); transform: translateY(50%) rotateX(-90deg); background: var(--c-dk); }
+.spl-box .l { left: 0; top: 0; width: var(--d); height: 100%; transform: translateX(-50%) rotateY(-90deg); background: var(--c-lo); }
+.spl-box .r { right: 0; top: 0; width: var(--d); height: 100%; transform: translateX(50%) rotateY(90deg); background: var(--c-lo); }
+/* the name: each letter is a stack of layers one step apart in depth, so it reads as an extruded solid from any side */
+.spl-name { display: flex; align-items: flex-end; font-size: calc(var(--fs, 3.2) * 1em); font-weight: 800; font-stretch: 108%; line-height: .74; letter-spacing: .01em; white-space: nowrap; }
+.spl-ch { position: relative; display: block; transform-origin: 50% 100%; will-change: transform; animation: spl-rise .55s cubic-bezier(.2, .8, .2, 1) calc(.2s + var(--n) * 40ms) both; }
+.spl-ch b { display: block; font-weight: inherit; color: var(--c-lo); transform: translateZ(calc((var(--i) - 5.5) * .034em)); }
+.spl-ch b + b { position: absolute; left: 0; top: 0; }
+.spl-ch b:first-child { color: var(--c-dk); }
+.spl-ch b:last-child { color: var(--c); background: linear-gradient(160deg, var(--c-hi), var(--c) 50%, var(--c-lo)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.spl-tm { align-self: flex-start; font-size: .26em; line-height: 1; margin-left: .15em; color: var(--c-hi); transform-origin: 0 100%; animation: spl-pop .4s ease 1.1s both; }
+/* edition and version, flat on the card. Owner 2026-11-28: "put the edition, version in the top right, smaller font, not so white". */
+.spl-meta { position: absolute; right: 1rem; top: .8rem; margin: 0; text-align: right; font-size: .625rem; line-height: 1.4; letter-spacing: .02em; color: #77818e; animation: spl-fade .5s ease .5s both; }
+.spl-meta strong { display: block; font-size: .6875rem; font-weight: 600; color: #a3adb9; }
+/* the status strip: what is being loaded right now */
+.spl-status { position: absolute; left: 0; right: 0; bottom: 0; height: 1.75rem; display: flex; align-items: center; gap: .4rem; padding: 0 .75rem; font-size: .6875rem; color: #aab4c0;
+  background: rgba(0, 0, 0, .45); border-top: 1px solid rgba(255, 255, 255, .08); white-space: nowrap; }
+.spl-status svg { flex: none; transform-box: view-box; transform-origin: 50% 50%; animation: app-boot-spin 1.6s linear infinite; }
+.spl-status-label { color: #e9edf2; }
+.spl-status-step { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.spl-status-step:not(:empty)::before { content: '\00b7\00a0'; }
+/* the progress line: how many of the app's files have arrived (a real count, app-boot.js) */
+.spl-status::after { content: ''; position: absolute; left: 0; top: -1px; height: 2px; width: calc(var(--spl-p, 0) * 100%); background: var(--spl-c, #b8242f); transition: width .25s ease; }
+.spl-status-pct { margin-left: auto; padding-left: .75rem; font-variant-numeric: tabular-nums; color: #e9edf2; }
+/* no opacity on anything inside the 3D chain: an opacity animation makes the browser flatten that element's children, and the solids go flat */
+@keyframes spl-in-cadcraft { from { transform: rotateX(-12deg) rotateY(-46deg) translate3d(0em, 0em, -10em); } to { transform: rotateX(-9deg) rotateY(-24deg) translate3d(0em, 0em, 0em); } }
+@keyframes spl-sway-cadcraft { from { transform: rotateX(-9deg) rotateY(-24deg) translate3d(0em, 0em, 0em); } to { transform: rotateX(-8deg) rotateY(-8deg) translate3d(0em, 0em, 0em); } }
+@keyframes spl-in-takeoffcraft { from { transform: rotateX(-12deg) rotateY(46deg) translate3d(0em, 0em, -10em); } to { transform: rotateX(-9deg) rotateY(24deg) translate3d(0em, 0em, 0em); } }
+@keyframes spl-sway-takeoffcraft { from { transform: rotateX(-9deg) rotateY(24deg) translate3d(0em, 0em, 0em); } to { transform: rotateX(-8deg) rotateY(8deg) translate3d(0em, 0em, 0em); } }
+@keyframes spl-in-bimcraft { from { transform: rotateX(-30deg) rotateY(-14deg) translate3d(0em, -2em, -6em); } to { transform: rotateX(-12deg) rotateY(-14deg) translate3d(0em, 0em, 0em); } }
+@keyframes spl-sway-bimcraft { from { transform: rotateX(-12deg) rotateY(-14deg) translate3d(0em, 0em, 0em); } to { transform: rotateX(-7deg) rotateY(-6deg) translate3d(0em, 0em, 0em); } }
+@keyframes spl-in-modelcraft { from { transform: rotateX(-10deg) rotateY(-62deg) translate3d(0em, 0em, -6em); } to { transform: rotateX(-10deg) rotateY(-30deg) translate3d(0em, 0em, 0em); } }
+@keyframes spl-sway-modelcraft { from { transform: rotateX(-10deg) rotateY(-30deg) translate3d(0em, 0em, 0em); } to { transform: rotateX(-9deg) rotateY(10deg) translate3d(0em, 0em, 0em); } }
+@keyframes spl-in-markupcraft { from { transform: rotateX(-6deg) rotateY(0deg) translate3d(0em, 0em, -16em); } to { transform: rotateX(-8deg) rotateY(-8deg) translate3d(0em, 0em, 0em); } }
+@keyframes spl-sway-markupcraft { from { transform: rotateX(-8deg) rotateY(-8deg) translate3d(0em, 0em, 0em); } to { transform: rotateX(-8deg) rotateY(8deg) translate3d(0em, 0em, 0em); } }
+@keyframes spl-in-civilcraft { from { transform: rotateX(-40deg) rotateY(0deg) translate3d(0em, 0em, -6em); } to { transform: rotateX(-18deg) rotateY(-10deg) translate3d(0em, 0em, 0em); } }
+@keyframes spl-sway-civilcraft { from { transform: rotateX(-18deg) rotateY(-10deg) translate3d(0em, 0em, 0em); } to { transform: rotateX(-14deg) rotateY(8deg) translate3d(0em, 0em, 0em); } }
+@keyframes spl-in-detailcraft { from { transform: rotateX(-8deg) rotateY(-30deg) translate3d(2em, 0em, 8em); } to { transform: rotateX(-8deg) rotateY(-20deg) translate3d(0em, 0em, 0em); } }
+@keyframes spl-sway-detailcraft { from { transform: rotateX(-8deg) rotateY(-20deg) translate3d(0em, 0em, 0em); } to { transform: rotateX(-7deg) rotateY(-10deg) translate3d(0em, 0em, 3em); } }
+@keyframes spl-in-partcraft { from { transform: rotateX(-24deg) rotateY(-40deg) translate3d(0em, 0em, -8em); } to { transform: rotateX(-14deg) rotateY(-26deg) translate3d(0em, 0em, 0em); } }
+@keyframes spl-sway-partcraft { from { transform: rotateX(-14deg) rotateY(-26deg) translate3d(0em, 0em, 0em); } to { transform: rotateX(-6deg) rotateY(-12deg) translate3d(0em, 0em, 0em); } }
+@keyframes spl-in-supercadcraft { from { transform: rotateX(-14deg) rotateY(-50deg) translate3d(0em, 0em, -14em); } to { transform: rotateX(-10deg) rotateY(-26deg) translate3d(0em, 0em, 0em); } }
+@keyframes spl-sway-supercadcraft { from { transform: rotateX(-10deg) rotateY(-26deg) translate3d(0em, 0em, 0em); } to { transform: rotateX(-8deg) rotateY(14deg) translate3d(0em, 0em, 0em); } }
+@keyframes spl-spin { from { transform: rotateY(-70deg) scale(.9); } to { transform: none; } }
+@keyframes spl-rise { from { transform: rotateX(-90deg) scale3d(1, 0, 1); } 1% { transform: rotateX(-90deg); } to { transform: none; } }
+@keyframes spl-pop { from { transform: scale3d(0, 0, 0); } to { transform: none; } }
+@keyframes spl-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes spl-run { from { left: -30%; } to { left: 100%; } }
+@keyframes app-boot-spin { to { transform: rotate(360deg); } }
+@media (max-width: 30rem) { .spl-meta { right: .6rem; top: .5rem; } }

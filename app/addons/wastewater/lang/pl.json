@@ -12,6 +12,8 @@
   "ww.engine": "Inny silnik: {name} ({license}) {why}",
   "ww.engine.held": "nie jest jeszcze dostępny: jego licencja czeka na decyzję właściciela i nie dołączono do niego żadnego skryptu.",
   "ww.engine.ok": "może działać przez CadCraft Studio, gdy jest zainstalowany na tym komputerze.",
+  "ww.settler": "Osadnik: wysokość koca osadu {h} m z {H} m (warstwy o stężeniu {th} g/m3 lub wyższym), zawiesina w odpływie {x} g/m3, dolny odpływ (underflow) {u} g/m3.",
+  "ww.settler.key": "Warstwy od dołu do góry, ciała stałe na skali logarytmicznej; warstwa zasilająca w kolorze, koc osadu zacieniowany.",
   "calc.pick": "Kalkulator",
   "calc.input": "Dane wejściowe (JSON)",
   "calc.lede": "Wybierz kalkulator, zmień przykładowe dane i uruchom go. To pomoc w obliczeniach, nie zatwierdzenie inżynierskie: wpisane stałe są oznaczone do przeglądu.",

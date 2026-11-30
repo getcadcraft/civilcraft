@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Aucune place ne convient : agrandissez le terrain ou réduisez les places.",
   "sp.pk.fine": "Le véhicule se range dans la place la plus difficile sans toucher ses voisines et sans dépasser son braquage maximal.",
   "sp.pk.trouble": "{n} places voisines sont touchées et {p} limites de braquage ou d'articulation sont atteintes.",
-  "sp.pk.note": "La place la plus difficile est la dernière de la dernière rangée. La trajectoire est un virage lissé depuis l'allée ; un conducteur réel peut faire mieux ou moins bien."
+  "sp.pk.note": "La place la plus difficile est la dernière de la dernière rangée. La trajectoire est un virage lissé depuis l'allée ; un conducteur réel peut faire mieux ou moins bien.",
+  "sp.fig.field": "Chiffre",
+  "sp.fig.value": "Valeur",
+  "sp.fig.source": "Où il a été relevé",
+  "sp.fig.check": "Vérifié par une personne",
+  "sp.fig.link": "ouvrir le texte",
+  "sp.fig.read": "lue le {date}",
+  "sp.fig.notchecked": "non vérifié",
+  "sp.fig.checked": "vérifié le {date}",
+  "sp.fig.tick": "Marquer {field} comme vérifié par rapport à sa source",
+  "sp.fig.some": "{n} sur {total} chiffres vérifiés. Un chiffre n’est pas vérifié tant qu’une personne ne l’a pas coché par rapport au texte qu’il cite.",
+  "sp.fig.all": "Les {total} chiffres sont cochés comme vérifiés par rapport à leurs sources.",
+  "sp.fig.dropped": "Chiffres écartés faute de source complète : {list}."
 }

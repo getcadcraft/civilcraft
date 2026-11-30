@@ -3,7 +3,7 @@
  * checks.js — what the traceability asks (0.8 XE.7). Coverage, the verification matrix, impact of a change, the design history file index.
  * Nothing here decides that a product is safe or compliant: it shows what is linked and what is not (`DISCLAIMER`).
  */
-import { problem, clean } from './model.js';
+import { problem, clean, msg } from './model.js';
 export const DISCLAIMER = 'Traceability shows what is linked and what has a recorded result. It does not show that a requirement is right, that a test is good enough, or that a product complies with any standard.';
 const about = (r) => [{ kind: 'requirement', id: r.id }];
 
@@ -51,19 +51,19 @@ export function check(spec, { requireSatisfy = true } = {}) {
   for (const r of matrix(spec)) {
     const leaf = !r.children.length;
     if (r.status === 'rejected') continue;
-    if (leaf && !r.tests.length) P.push(problem('untested', 'warning', `${r.id}${r.title ? ' (' + r.title + ')' : ''} has no test that verifies it.`, about(r)));
-    if (leaf && requireSatisfy && !r.elements.length && r.status !== 'draft') P.push(problem('unsatisfied', 'warning', `${r.id} is not satisfied by any element, design or document.`, about(r)));
+    if (leaf && !r.tests.length) P.push(problem('untested', 'warning', msg('cctrace.untested', { item: `${r.id}${r.title ? ' (' + r.title + ')' : ''}` }), about(r)));
+    if (leaf && requireSatisfy && !r.elements.length && r.status !== 'draft') P.push(problem('unsatisfied', 'warning', msg('cctrace.unsatisfied', { id: r.id }), about(r)));
     for (const t of r.tests) {
-      if (t.outcome === 'fail') P.push(problem('failed', 'error', `Test ${t.id} failed for ${r.id}.`, about(r)));
-      else if (t.outcome === 'blocked') P.push(problem('blocked', 'warning', `Test ${t.id} is blocked, so ${r.id} is not verified.`, about(r)));
+      if (t.outcome === 'fail') P.push(problem('failed', 'error', msg('cctrace.failed', { test: t.id, id: r.id }), about(r)));
+      else if (t.outcome === 'blocked') P.push(problem('blocked', 'warning', msg('cctrace.blocked', { test: t.id, id: r.id }), about(r)));
     }
-    if (r.status === 'verified' && roll.get(r.id) !== 'verified') P.push(problem('status', 'warning', `${r.id} says "verified" but its linked tests do not all pass (${roll.get(r.id)}).`, about(r), { found: roll.get(r.id), req: { op: '=', value: 'verified' } }));
+    if (r.status === 'verified' && roll.get(r.id) !== 'verified') P.push(problem('status', 'warning', msg('cctrace.status', { id: r.id, state: roll.get(r.id) }), about(r), { found: roll.get(r.id), req: { op: '=', value: 'verified' } }));
   }
-  for (const l of spec.links) for (const end of [l.from, l.to]) if (!ids.has(end)) P.push(problem('dangling', 'error', `A ${l.type} link points at "${end}", which is not in the specification.`, [{ kind: 'link', id: end }]));
-  for (const i of spec.live()) if (i.parent && !ids.has(i.parent)) P.push(problem('orphan', 'error', `${i.id} names a parent "${i.parent}" that is not in the specification.`, [{ kind: i.kind, id: i.id }]));
-  for (const cyc of cycles(spec)) P.push(problem('cycle', 'error', 'Requirements form a loop: ' + cyc.join(' → ') + '.', [{ kind: 'requirement', id: cyc[0] }]));
+  for (const l of spec.links) for (const end of [l.from, l.to]) if (!ids.has(end)) P.push(problem('dangling', 'error', msg('cctrace.dangling', { type: l.type, end }), [{ kind: 'link', id: end }]));
+  for (const i of spec.live()) if (i.parent && !ids.has(i.parent)) P.push(problem('orphan', 'error', msg('cctrace.orphan', { id: i.id, parent: i.parent }), [{ kind: i.kind, id: i.id }]));
+  for (const cyc of cycles(spec)) P.push(problem('cycle', 'error', msg('cctrace.cycle', { path: cyc.join(' → ') }), [{ kind: 'requirement', id: cyc[0] }]));
   const retiredLinked = spec.links.filter((l) => spec.items.get(l.from)?.retired || spec.items.get(l.to)?.retired);
-  for (const l of retiredLinked) P.push(problem('retired', 'info', `${l.from} ${l.type} ${l.to}: one end is retired.`, [{ kind: 'link', id: l.from }]));
+  for (const l of retiredLinked) P.push(problem('retired', 'info', msg('cctrace.retired', { from: l.from, type: l.type, to: l.to }), [{ kind: 'link', id: l.from }]));
   return P;
 }
 /** Loops in parent / derives / refines. Returns arrays of ids. */
@@ -94,7 +94,7 @@ export function impact(spec, id, { max = 500 } = {}) {
 const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 /** The verification matrix as CSV (formula-looking cells get a leading quote). */
 export function matrixCsv(spec) {
-  const roll = rollup(spec), head = ['Requirement', 'Title', 'Status', 'Satisfied by', 'Verified by', 'Test results', 'State'];
+  const roll = rollup(spec), head = ['requirement', 'title', 'status', 'satisfied', 'verified', 'results', 'state'].map((k) => msg('cctrace.csv.' + k));
   const lines = [head.join(',')];
   for (const r of matrix(spec)) lines.push([r.id, r.title, r.status, r.elements.map((e) => e.id).join('; '), r.tests.map((t) => t.id).join('; '), r.tests.map((t) => t.id + '=' + t.outcome).join('; '), roll.get(r.id)].map(cell).join(','));
   return lines.join('\r\n') + '\r\n';
@@ -108,7 +108,7 @@ export function dhfIndex(spec, sections = DHF_SECTIONS) {
   const docs = spec.live().filter((i) => i.kind === 'document');
   const out = sections.map((s) => ({ section: s, documents: docs.filter((d) => d.attrs.section === s).map((d) => ({ id: d.id, title: d.title, version: d.attrs.version || '', approved: d.attrs.approved || '', supports: spec.links.filter((l) => l.from === d.id || l.to === d.id).map((l) => (l.from === d.id ? l.to : l.from)) })) }));
   const other = docs.filter((d) => !sections.includes(d.attrs.section));
-  const problems = out.filter((s) => !s.documents.length).map((s) => problem('dhf-empty', 'info', `The design history file has no document under "${s.section}".`, [{ kind: 'section', id: clean(s.section, 60) }]));
-  for (const d of docs) if (!d.attrs.version) problems.push(problem('dhf-version', 'info', `Document ${d.id} has no version.`, [{ kind: 'document', id: d.id }]));
+  const problems = out.filter((s) => !s.documents.length).map((s) => problem('dhf-empty', 'info', msg('cctrace.dhf.empty', { section: s.section }), [{ kind: 'section', id: clean(s.section, 60) }]));
+  for (const d of docs) if (!d.attrs.version) problems.push(problem('dhf-version', 'info', msg('cctrace.dhf.version', { id: d.id }), [{ kind: 'document', id: d.id }]));
   return { sections: out, unsectioned: other.map((d) => ({ id: d.id, title: d.title })), problems, disclaimer: DISCLAIMER };
 }

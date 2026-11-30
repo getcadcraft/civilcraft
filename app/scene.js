@@ -108,7 +108,8 @@ export function planScene(state, { mmPerUnit = 1, show = {} } = {}) {
   if (S.pads) for (const pd of state.pads || []) {
     items.push({ layer: 'C-GRAD-PADS', kind: 'poly', pts: pd.pts, closed: true, elev: pd.z });
     if (pd.daylight?.length) {
-      items.push({ layer: 'C-GRAD-DAYL', kind: 'poly', pts: pd.daylight, closed: true, z: true });
+      if (pd.daylightRuns) for (const run of pd.daylightRuns) items.push({ layer: 'C-GRAD-DAYL', kind: 'poly', pts: run, z: true });   // 0.12 #2167: the parts not under another object
+      else items.push({ layer: 'C-GRAD-DAYL', kind: 'poly', pts: pd.daylight, closed: true, z: true });
       for (const r of pd.rays || []) if (r.d > 1e-6) items.push({ layer: 'C-GRAD-SLOP', kind: 'poly', pts: [{ x: r.x0, y: r.y0 }, { x: r.x, y: r.y }] });
     }
     const c = centroid(pd.pts);
@@ -116,9 +117,15 @@ export function planScene(state, { mmPerUnit = 1, show = {} } = {}) {
   }
   if (S.pads) for (const c of state.corridors || []) {
     const L = c.lines || {};
+    if (c.runs) {   // 0.12 #2167: a corridor cut by a clip boundary, each line in the runs that are left
+      for (const k of ['EOP_L', 'EOP_R', 'SH_L', 'SH_R']) for (const r of c.runs[k] || []) if (r.length >= 2) items.push({ layer: 'C-ROAD-CORR', kind: 'poly', pts: r, z: true });
+      for (const k of ['DL_L', 'DL_R']) for (const r of c.runs[k] || []) if (r.length >= 2) items.push({ layer: 'C-GRAD-DAYL', kind: 'poly', pts: r, z: true });
+    } else {
     for (const k of ['EOP_L', 'EOP_R', 'SH_L', 'SH_R']) if (L[k]?.length >= 2) items.push({ layer: 'C-ROAD-CORR', kind: 'poly', pts: L[k], z: true });
     for (const k of ['DL_L', 'DL_R']) if (L[k]?.length >= 2) items.push({ layer: 'C-GRAD-DAYL', kind: 'poly', pts: L[k], z: true });
+    }
     for (const sec of c.sections || []) for (const side of ['L', 'R']) { const q = sec[side]; if (q && Math.hypot(q[3].x - q[2].x, q[3].y - q[2].y) > 1e-6) items.push({ layer: 'C-GRAD-SLOP', kind: 'poly', pts: [q[2], q[3]] }); }
+    for (const line of c.returns || []) items.push({ layer: 'C-ROAD-CORR', kind: 'poly', pts: line, z: true });   // 0.12 SU.1937c: the curb returns of a junction
   }
   if (S.alignments) for (const a of state.alignments || []) {
     const al = a.alignment;

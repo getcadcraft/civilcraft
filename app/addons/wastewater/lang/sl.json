@@ -12,6 +12,8 @@
   "ww.engine": "Drug pogon: {name} ({license}) {why}",
   "ww.engine.held": "še ni na voljo: njena licenca čaka na lastnika in zanjo ni priložen noben skript.",
   "ww.engine.ok": "lahko deluje prek CadCraft Studio, ko je ta nameščen na tem računalniku.",
+  "ww.settler": "Usedalnik: plast blata {h} m od {H} m (sloji na ali nad {th} g/m3), trdne snovi v iztoku {x} g/m3, podtok {u} g/m3.",
+  "ww.settler.key": "Sloji od spodaj navzgor, trdne snovi na logaritemski lestvici; napajalni sloj je obarvan, plast blata je osenčena.",
   "calc.pick": "Kalkulator",
   "calc.input": "Vnos (JSON)",
   "calc.lede": "Izberite kalkulator, uredite vzorčni vnos in ga zaženite. Pripomoček za izračune, ne odobritev inženirja: vnesene konstante so označene za pregled.",

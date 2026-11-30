@@ -25,7 +25,7 @@ export const GOVERNED = {
   coverEarth: { start: 75, rule: 'shell.cover.min.earth', how: 'min', unit: 'mm' },
   concreteMPa: { start: 30, rule: 'shell.concrete.class.min', how: 'min', unit: 'MPa' },
   rebarRatio: { start: 0.003, rule: 'shell.rebar.ratio.min', how: 'min', unit: 'ratio' },
-  turnoverH: { start: 6, rule: 'water.turnover.{use}.max', how: 'max', unit: 'h' },
+  turnoverH: { start: 6, rule: 'water.turnover.{use}.max', how: 'max', unit: 'h' }, // i18n-ignore: rule identifier
   filterRate: { start: 30, rule: 'water.filter.rate.max', how: 'max', unit: 'm/h' },
   vSuction: { start: 1.5, rule: 'water.velocity.suction.max', how: 'max', unit: 'm/s' },
   vReturn: { start: 2, rule: 'water.velocity.return.max', how: 'max', unit: 'm/s' },
@@ -60,7 +60,7 @@ const TEXTS = { name: 80, corners: 6000, benches: 2000 };
 /** Generic equipment steps (NOT a maker's catalogue; verified false). Filters by tank diameter (mm), motors by rated kW, pipes by nominal size (mm). */
 export const SERIES = {
   verified: false,
-  note: 'Generic size steps. Not any maker\'s catalogue: set the sizes from the equipment you will buy.',
+  note: 'Generic size steps. Not any maker\'s catalogue: set the sizes from the equipment you will buy.', // i18n-ignore: data note on the size table; the report shows pool.series.note
   filters: [400, 500, 600, 750, 900, 1050, 1200, 1400, 1600, 1800, 2000, 2350],
   motorsKw: [0.25, 0.37, 0.55, 0.75, 1.1, 1.5, 2.2, 3, 4, 5.5, 7.5, 11, 15, 18.5, 22, 30, 37, 45],
   pipes: [40, 50, 65, 80, 100, 125, 150, 200, 250, 300, 350, 400],

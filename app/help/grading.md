@@ -29,7 +29,7 @@ The pad outline must not cross itself ("The pad outline crosses itself.").
 With the pad selected, the right panel shows **Pad**:
 
 1. **Name**.
-2. **Elevation**: the pad's flat elevation.
+2. **Elevation**: the pad's flat elevation. If corners carry their own elevations (the corner table, or a ramp), changing it raises or lowers the whole pad: every corner moves by the same amount.
 3. **Cut slope** and **Fill slope**, as H:V (2 means 2 : 1). Both must be more than 0.
 4. **Pad area** and **Corners** are shown for reference.
 

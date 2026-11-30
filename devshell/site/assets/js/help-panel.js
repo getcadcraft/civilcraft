@@ -210,6 +210,7 @@ function back() {
 function render() {
   const st = history[history.length - 1] || { view: 'index' };
   ui.back.disabled = history.length < 2;
+  ui.home.disabled = st.view === 'index' && !ui.search.value.trim();   // 0.12: "All topics" on the index only re-drew the index (it looked dead); greyed there, live on a topic or a search
   ui.body.replaceChildren();
   if (loadError || !help) {
     ui.body.append(el('div', { class: 'help-empty' },

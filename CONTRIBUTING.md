@@ -51,6 +51,14 @@ open-source apps for CAD and BIM work, each in its own repository. It is early: 
 time into `app/help/<locale>/<topic>.md`, with `from: <8 hex>` naming the English text they translate (the help build
 prints it). Try your work with `?lang=<locale>`; `?lang=en-XA` shows text that skipped the language files.
 
+## Design notes named in comments
+
+Comments in the code sometimes name CadCraft's design notes (`docs/ADDONS-SPEC.md`, `docs/AGENTS-SPEC.md`,
+`docs/AI-CONNECT-SPEC.md` and others, often with a section number). Those notes are kept in CadCraft's website repository
+and are not published here. What you can read instead: the comment at the top of each module, which describes what it
+offers; the help topics in `app/help/` (in the app: Help, or F1); and for add-ons, the guide and template at
+https://github.com/getcadcraft/addons. If a comment is not enough, open an issue and we will say more there.
+
 ## Questions
 
 Open a discussion or an issue, or write through https://getcadcraft.com/support.

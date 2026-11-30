@@ -4,6 +4,13 @@
  * (contacts, terminals, fuses — `through` pin pairs), ignoring switch state. Used by the rules and the numbering.
  */
 import { splitRef, problem } from './model.js';
+import { makeMsg } from './words.js';
+/* i18n-ignore-start: the English source of the keys below */
+export const MESSAGES = {
+  'ccsch.nets.names_joined': 'Net {names} are joined by wiring: one of them is a short or a mislabel',
+};
+/* i18n-ignore-end */
+const msg = makeMsg(MESSAGES);
 
 class DSU {
   constructor() { this.p = new Map(); }
@@ -37,7 +44,7 @@ export function buildNets(sch) {
   for (const n of nets) {
     n.id = 'N' + (++k); if (!n.name) n.name = 'N$' + k;
     for (const r of n.pins) netOf.set(r, n);
-    if (n.names.length > 1) problems.push(problem('net-two-names', 'error', 'Net ' + n.names.join(' and ') + ' are joined by wiring: one of them is a short or a mislabel', { net: n.id, names: n.names, ref: n.pins[0] }));
+    if (n.names.length > 1) problems.push(problem('net-two-names', 'error', msg('ccsch.nets.names_joined', { names: n.names.join(' and ') }), { net: n.id, names: n.names, ref: n.pins[0] }));
   }
   for (const w of sch.wires) { const n = netOf.get(w.from); if (n) n.wires.push(w.id); }
   return { nets, netOf, problems };

@@ -12,6 +12,8 @@
   "ww.engine": "Công cụ khác: {name} ({license}) {why}",
   "ww.engine.held": "chưa được cung cấp: giấy phép của công cụ này đang chờ chủ sở hữu và chưa có kịch bản nào đi kèm.",
   "ww.engine.ok": "có thể chạy qua CadCraft Studio khi được cài đặt trên máy tính này.",
+  "ww.settler": "Bể lắng: lớp bùn {h} m trên {H} m (các lớp có nồng độ từ {th} g/m3 trở lên), chất rắn trong nước ra {x} g/m3, dòng đáy {u} g/m3.",
+  "ww.settler.key": "Các lớp từ dưới lên, chất rắn theo thang logarit; lớp cấp liệu được tô màu, lớp bùn được tô bóng.",
   "calc.pick": "Công cụ tính",
   "calc.input": "Dữ liệu vào (JSON)",
   "calc.lede": "Chọn công cụ tính, sửa dữ liệu mẫu rồi chạy. Đây là công cụ hỗ trợ tính toán, không phải phê duyệt kỹ thuật: các hằng số nhập tay được đánh dấu để xem xét.",

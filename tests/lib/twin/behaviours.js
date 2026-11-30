@@ -33,7 +33,7 @@ const ident = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 const scaleOf = (m) => len([m[0], m[1], m[2]]) || 1;
 
 export const KINDS = ['conveyor', 'joint', 'sensor'];
-export const LIMITS = { behaviours: 200, speed: 5, range: 50 };
+export const LIMITS = { behaviours: 200, speed: 5, range: 50, carries: 50 };
 
 // ------------------------------------------------------------------------------------------------ the faces of a part
 /** Eigen-decomposition of a symmetric 3x3 by Jacobi turns → { values (ascending), vectors (columns as arrays, same order) }. */
@@ -52,6 +52,18 @@ function eig3(A) {
   }
   const idx = [0, 1, 2].sort((x, y) => a[x][x] - a[y][y]);
   return { values: idx.map((i) => a[i][i]), vectors: idx.map((i) => [V[0][i], V[1][i], V[2][i]]) };
+}
+
+/** Kåsa circle fit of points projected on the plane across axis a (e1, e2 span it): x² + y² = 2ax + 2by + k → { ca, cb, rad } | null. */
+function circleFit(pts, a, e1, e2) {
+  let sxx = 0, sxy = 0, syy = 0, sx = 0, sy = 0, n2 = 0, bx = 0, by2 = 0, bz = 0;
+  for (const p of pts) { const x = dot(p, e1), y = dot(p, e2), z = x * x + y * y; sxx += x * x; sxy += x * y; syy += y * y; sx += x; sy += y; bx += x * z; by2 += y * z; bz += z; n2++; }
+  const A = [[sxx, sxy, sx], [sxy, syy, sy], [sx, sy, n2]], B = [bx, by2, bz];
+  const det = (m) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  const D = det(A); if (!(Math.abs(D) > 1e-30)) return null;
+  const rep = (col) => A.map((row, i) => row.map((v, j) => (j === col ? B[i] : v)));
+  const ca = det(rep(0)) / D / 2, cb = det(rep(1)) / D / 2, kk = det(rep(2)) / D;
+  return { ca, cb, rad: Math.sqrt(Math.max(0, kk + ca * ca + cb * cb)) };
 }
 
 /**
@@ -83,8 +95,29 @@ export function faceTable(soup, { scale = null } = {}) {
       for (const q of tn) { for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) M[i][j] += q[i] * q[j] * q[3]; tot += q[3]; }
       for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) M[i][j] /= tot;
       const E = eig3(M);
-      if (E.values[0] < 1e-4 && E.values[1] > 0.05) {
-        const a = E.vectors[0], e1 = unit(cross(a, Math.abs(a[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0])), e2 = cross(a, e1);
+      // TW.13: the gate is loose on purpose. An importer that cuts a hole with slanted triangles (corners at different heights round it) tilts their normals off the
+      // axis plane, about 1e-4 on fixtures/step/plate.step since the 2026-11-28 tessellator, so 1e-4 turned a true hole into 'other'; the axis is still the
+      // smallest direction, and the strict test below (every point on one circle) is what tells a hinge from a fillet, a cone or a sphere.
+      if (E.values[0] < 1e-2 && E.values[1] > 0.05) {
+        let a = E.vectors[0], e1 = unit(cross(a, Math.abs(a[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0])), e2 = cross(a, e1);
+        // tilted normals leave the axis a little off (3e-5 rad on plate.step). Refine it: tilt the axis by two small angles and keep the tilt whose circle
+        // fits the points best (Gauss-Newton on the distances to the fitted circle, the circle refitted each time; a few steps)
+        const pts0 = [...vs].map((k) => [P[k], P[k + 1], P[k + 2]]);
+        const frame = (ax) => { const u = unit(ax), f1 = unit(cross(u, Math.abs(u[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0])); return [u, f1, cross(u, f1)]; };
+        const resid = (ax) => { const [u, f1, f2] = frame(ax), c0 = circleFit(pts0, u, f1, f2); return c0 ? pts0.map((p) => Math.hypot(dot(p, f1) - c0.ca, dot(p, f2) - c0.cb) - c0.rad) : null; };
+        for (let it = 0; it < 8; it++) {
+          const r0 = resid(a); if (!r0) break;
+          const hS = 1e-7, J1 = resid(add(a, mul(e1, hS))), J2 = resid(add(a, mul(e2, hS))); if (!J1 || !J2) break;
+          let s11 = 0, s12 = 0, s22 = 0, g1 = 0, g2 = 0;
+          for (let i = 0; i < r0.length; i++) { const d1 = (J1[i] - r0[i]) / hS, d2 = (J2[i] - r0[i]) / hS; s11 += d1 * d1; s12 += d1 * d2; s22 += d2 * d2; g1 += d1 * r0[i]; g2 += d2 * r0[i]; }
+          const dt = s11 * s22 - s12 * s12; if (!(Math.abs(dt) > 1e-300)) break;
+          const du = -(s22 * g1 - s12 * g2) / dt, dv = -(s11 * g2 - s12 * g1) / dt;
+          if (!(Math.hypot(du, dv) < 0.05)) break;   // a big step: not a cylinder near this axis; leave it to the test below
+          const na = unit(add(a, add(mul(e1, du), mul(e2, dv))));
+          const ss = (r) => r.reduce((q, x) => q + x * x, 0), rn = resid(na); if (!rn || ss(rn) > ss(r0)) break;
+          [a, e1, e2] = frame(na);
+          if (Math.hypot(du, dv) < 1e-12) break;
+        }
         // Kåsa circle fit of the face's points projected on the plane across the axis: x² + y² = 2ax + 2by + k
         let sxx = 0, sxy = 0, syy = 0, sx = 0, sy = 0, n2 = 0, bx = 0, by2 = 0, bz = 0, ax = 0;
         const pts = [...vs].map((k) => [P[k], P[k + 1], P[k + 2]]);
@@ -213,6 +246,10 @@ export function cleanBehaviours(raw) {
       if (b.type === 'slide' && f.kind !== 'plane' && f.kind !== 'cylinder') { bad('needs-axis'); continue; }
       if (!fin(b.min, b.max, b.home, b.rate) || !(b.min < b.max) || b.home < b.min || b.home > b.max || !(b.rate > 0)) { bad('limits'); continue; }
       out.type = b.type; out.min = b.min; out.max = b.max; out.home = b.home; out.rate = b.rate;
+      // TW.13: the other parts this joint carries (they move with it in the view); never its own part, no repeats, at most LIMITS.carries
+      const cs = Array.isArray(b.carries) ? b.carries : [], keep = [];
+      for (const c of cs) if (typeof c === 'string' && c && c.length <= 80 && c !== b.part && !keep.includes(c) && keep.length < LIMITS.carries) keep.push(c);
+      if (keep.length) out.carries = keep;
     } else {
       if (f.kind !== 'plane') { bad('needs-plane'); continue; }
       if (!(b.range > 0 && b.range <= LIMITS.range)) { bad('range'); continue; }

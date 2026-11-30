@@ -793,6 +793,9 @@ final class Help
     private static ?array $commonMemo = null;
 
     /** One topic of a compiled set. */
+    /** Help topics that were renamed: 'app/old-slug' => new slug (WaterCraft became WaterWorks, 2026-11-25). tutorials/topic.php 301s an old address once the old topic is gone from every build. */
+    public const RENAMED_TOPICS = ['civilcraft/watercraft' => 'waterworks'];
+
     public static function topic(array $data, string $slug, ?string $scope = null): ?array
     {
         foreach ($data['topics'] as $t) {

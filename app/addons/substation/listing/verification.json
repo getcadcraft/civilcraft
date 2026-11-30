@@ -1,0 +1,59 @@
+{
+ "cases": [
+  {
+   "id": "sub-sphere-closed-form",
+   "name": "Rolling sphere against closed forms",
+   "result": "A 5 m rod under a 20 m sphere over a wide roof: the nearest exposed roof point is at 13.25 m, the closed form sqrt(2 r H - H^2) gives 13.23 m. Class III (45 m): 20.6 m expected, found within 1.2 m. Two rods 20 m apart with a 20 m sphere: the middle of the roof is exposed at 2 m rod height and protected at 3.4 m, the printed sink between them is 2.68 m. The sphere never touches a point under the 70 degree cone of a 5 m rod (bin/test-substation.mjs)"
+  },
+  {
+   "id": "sub-tables",
+   "name": "Protection tables as printed",
+   "result": "The protection angle rows read from the DEHN guide, the penetration depths of its Table 5.1.1.2 (every one within 0.005 m of the formula), the radius formula r = 10 I^0.65 within 6 percent of each level's radius, and its two worked kc cases 0.51 and 0.7. The standard itself was not read (bin/test-substation.mjs)"
+  },
+  {
+   "id": "sub-earthing-b1",
+   "name": "Earthing grid against a published worked example",
+   "result": "The first example of the earthing standard's annex as recomputed unrounded in a public worksheet: tolerable step 2696.097 V and touch 840.548 V, grid resistance 2.776 ohm, potential rise 5296 V, n 11, Kii 0.57, Kh 1.225, Ki 2.272 as printed. Km 0.8896 against the worksheet's 0.883 and mesh voltage 1001.5 V against 994.7 V (0.7 percent apart, cause not found). Not the standard's own printed figures, which could not be read (bin/test-substation.mjs)"
+  },
+  {
+   "id": "sub-earthing-2",
+   "name": "Earthing grid with rods against a second example",
+   "result": "A 144 by 120 m grid with 22 rods from an MSc project: Cs 0.6997, tolerable step 2230 V and touch 680.6 V, resistance 0.2555 ohm, potential rise 2401.9 V, n 6.468, Ks 0.373786 as printed; Km within 0.25 percent and mesh voltage within 0.2 percent of the project's figures (bin/test-substation.mjs)"
+  },
+  {
+   "id": "sub-rigid",
+   "name": "Rigid busbars against a published worked example",
+   "result": "Three phases of three 80 by 10 mm bars, span 0.8 m, peak current 90 kA: force 9051 N (printed 9041), sub-conductor force 3130 N, total stress 10042 N/cm2 (printed 10037), force on the supports 14277 N (printed 14321), natural frequency 81.97 Hz (printed 82.4). IEC 60865-1:1993 as printed in a switchgear manual (bin/test-substation.mjs)"
+  },
+  {
+   "id": "sub-flexible",
+   "name": "Flexible busbars against a published worked example",
+   "result": "Two 1000 mm2 aluminum conductors, span 42.5 m, 50 kA, 1 s: force per metre 57.35 N/m, r 0.697, swing 34.9 degrees, bc 1.53 m, Tres 2.06 s, delta_k 66.5, phi 0.656, Es 23791 N/mm2, pull 20730 N, fall force 56961 N (ours 57015 with the norm and psi given as printed), CD 1.095, swing-out 1.01 m. The printed stiffness norm does not follow from the printed spring constant (94 against 70 times 1e-9 per newton): left open (bin/test-substation.mjs)"
+  },
+  {
+   "id": "sub-layout",
+   "name": "Layout mesh and clearances",
+   "result": "A box body's mesh volume is w d h and an 8-sided prism's is (n/2) r^2 sin(2 pi/n) h; the OBJ file reads back with the same vertices and faces; squeezed bays clash and a generic layout clears its own clearance at every level; masts do not raise the exposed share of the sphere (bin/test-substation2.mjs)"
+  },
+  {
+   "id": "sub-tower",
+   "name": "Tower statics against the two-bar truss",
+   "result": "Bar force P/(2 sin t) and deflection N L/(E A sin t) as the closed forms; the reactions of a 30 m lattice tower carry the load and balance the moment about the base; twice the stiffness gives half the deflection (bin/test-substation2.mjs)"
+  },
+  {
+   "id": "sub-route",
+   "name": "Line routing against a path worked by hand",
+   "result": "Around a wall on an eight-neighbour grid the shortest path is 18 sqrt 2 + 14 cells, as worked by hand; an open grid gives the straight line; a closed wall is reported as no route (bin/test-substation2.mjs)"
+  },
+  {
+   "id": "sub-soil",
+   "name": "Layered soil against the Wenner series",
+   "result": "The series summed by hand for 100 over 300 ohm m, 2 m thick, at a 2 m spacing gives 121.03 ohm m; small and large spacings give the layers' own values; a fit recovers four made-up soils within 1 percent for the resistivities and 2 percent for the thickness (bin/test-substation2.mjs)"
+  },
+  {
+   "id": "sub-risk",
+   "name": "Risk arithmetic worked by hand",
+   "result": "Collection area of a 30 m by 20 m by 12 m structure 8271.5 m2 as worked by hand; the components multiply as N P L; a class III system divides the physical-damage component by 10. The values themselves are not checked against the standard (bin/test-substation2.mjs)"
+  }
+ ]
+}

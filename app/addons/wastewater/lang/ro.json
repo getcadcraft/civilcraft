@@ -12,6 +12,8 @@
   "ww.engine": "Alt motor: {name} ({license}) {why}",
   "ww.engine.held": "nu este oferit încă: licența așteaptă decizia proprietarului și nu se livrează niciun script pentru el.",
   "ww.engine.ok": "poate rula prin CadCraft Studio, când este instalat pe acest calculator.",
+  "ww.settler": "Decantor: strat de nămol {h} m din {H} m (straturi la sau peste {th} g/m3), solide în efluent {x} g/m3, în subflux {u} g/m3.",
+  "ww.settler.key": "Straturile de jos în sus, solidele pe scară logaritmică; stratul de alimentare este colorat, patura umbrită.",
   "calc.pick": "Calculator",
   "calc.input": "Intrare (JSON)",
   "calc.lede": "Alegeți un calculator, editați intrarea de probă și rulați-l. Un instrument de calcul, nu o aprobare de inginerie: constantele introduse sunt marcate pentru verificare.",

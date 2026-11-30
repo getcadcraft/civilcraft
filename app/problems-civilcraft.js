@@ -20,6 +20,7 @@
  *   cleanAcceptedCivil(list)   the project file's problems.accepted (project.js), the same rules as the core's cleanAccepted
  */
 import { curveWhy, verticalWhy } from './solve-why.js';
+import { roadStdFindings } from './roadstd-check.js';   // 0.12 FX.367
 import { regionOf } from './solar-run.js';   // 0.8 EG.15: a solar array's problems are anchored at its region
 
 const n2 = (v) => String(Math.round(v * 100) / 100);
@@ -35,6 +36,7 @@ export function civilProblems({ alignments = [], standIn = [], graded = [], rail
     const about = [{ kind: 'alignment', id: a.id, label: a.name || a.id }];
     const piAt = (i) => (a.pis[i] ? [a.pis[i].x, a.pis[i].y] : null);
     const U = unit;
+    if (a.roadStd) out.push(...roadStdFindings(a, U, t));   // 0.12 FX.367: the chosen national standard's cited limits
     for (const w of curveWhy(a.pis, { minR: a.minR || 0 })) {
       if (w.kind === 'overlap') {
         const one = !(w.Ta > 0 && w.Tb > 0), [pi, other] = w.Ta > 0 ? [w.a, w.b] : [w.b, w.a];

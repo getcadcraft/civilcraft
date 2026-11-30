@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-import { problem, method } from './common.js';
+import { problem, method, msg } from './common.js';
 
 /**
  * Fault trees and reliability block diagrams on one coherent-logic core.
@@ -36,26 +36,25 @@ function prob(n, p) {
   }
 }
 
-export const M_FT = method('Fault tree: exact probability by factoring, minimal cut sets by MOCUS', 'Fussell & Vesely 1972; Shannon expansion for repeated events',
-  ['Coherent logic only (AND, OR, k-of-n): no NOT or exclusive-or.', 'Events are independent unless they are the same event; common cause needs its own event (see betaFactor).',
-   'Probabilities are the numbers given: failure data quality is the person\'s, not checked here.', 'Exact factoring is limited to 22 repeated events; above that only the cut-set bounds are given.']);
+export const M_FT = method({ key: 'ccrisk.ft.m.name' }, 'Fussell & Vesely 1972; Shannon expansion for repeated events',
+  [{ key: 'ccrisk.ft.m.l1' }, { key: 'ccrisk.ft.m.l2' }, { key: 'ccrisk.ft.m.l3' }, { key: 'ccrisk.ft.m.l4' }]);
 
 /** Validate a tree and its events; returns problems (empty when fine). */
 export function check(tree, events) {
   const out = [];
   const walk = (n, path) => {
     const k = kind(n);
-    if (!k) { out.push(problem('node', 'error', `A node at ${path} is not an event, and, or or koon.`, [{ id: path }])); return; }
-    if (k === 'event') { if (!events[n.event]) out.push(problem('event-missing', 'error', `Event "${n.event}" has no probability or failure data.`, [{ id: n.event }])); return; }
+    if (!k) { out.push(problem('node', 'error', msg('ccrisk.ft.node', { path }), [{ id: path }])); return; }
+    if (k === 'event') { if (!events[n.event]) out.push(problem('event-missing', 'error', msg('ccrisk.ft.eventmissing', { id: n.event }), [{ id: n.event }])); return; }
     const c = kids(n);
-    if (!Array.isArray(c) || !c.length) { out.push(problem('gate-empty', 'error', `A ${k} gate at ${path} has no inputs.`, [{ id: path }])); return; }
-    if (k === 'koon' && !(Number.isInteger(n.k) && n.k >= 1 && n.k <= c.length)) out.push(problem('koon', 'error', `A voting gate at ${path} needs k between 1 and ${c.length} (it has ${n.k}).`, [{ id: path }]));
+    if (!Array.isArray(c) || !c.length) { out.push(problem('gate-empty', 'error', msg('ccrisk.ft.gateempty', { kind: k, path }), [{ id: path }])); return; }
+    if (k === 'koon' && !(Number.isInteger(n.k) && n.k >= 1 && n.k <= c.length)) out.push(problem('koon', 'error', msg('ccrisk.ft.koon', { path, max: c.length, k: n.k }), [{ id: path }]));
     c.forEach((x, i) => walk(x, path + '/' + i));
   };
   walk(tree, 'top');
   for (const [id, e] of Object.entries(events)) {
     const p = eventProbability(e);
-    if (!(p >= 0 && p <= 1)) out.push(problem('event-p', 'error', `Event "${id}" gives a probability of ${p}; it must be between 0 and 1.`, [{ id }]));
+    if (!(p >= 0 && p <= 1)) out.push(problem('event-p', 'error', msg('ccrisk.ft.eventp', { id, p }), [{ id }]));
   }
   return out;
 }
@@ -115,16 +114,16 @@ export function faultTree(tree, events) {
   const ls = leaves(tree), count = new Map(); for (const l of ls) count.set(l, (count.get(l) || 0) + 1);
   const rep = [...count].filter(([, c]) => c > 1).map(([id]) => id), cs = cutSets(tree);
   const csP = cs.sets.map((s) => s.reduce((a, e) => a * p.get(e), 1)), rare = Math.min(1, csP.reduce((a, b) => a + b, 0)), mcub = 1 - csP.reduce((a, b) => a * (1 - b), 1);
-  if (cs.truncated) probs.push(problem('cutsets-truncated', 'warning', 'There are more cut sets than the limit; the list and its bounds are incomplete.', []));
+  if (cs.truncated) probs.push(problem('cutsets-truncated', 'warning', msg('ccrisk.ft.truncated'), []));
   let top = null;
   if (rep.length <= REPEATED_LIMIT) top = exact(tree, p);
-  else probs.push(problem('repeated-limit', 'warning', `${rep.length} events appear more than once; the exact probability is skipped. The cut-set bounds are shown instead.`, rep.slice(0, 10).map((id) => ({ id }))));
+  else probs.push(problem('repeated-limit', 'warning', msg('ccrisk.ft.repeated', { count: rep.length }), rep.slice(0, 10).map((id) => ({ id }))));
   const P = top ?? mcub, imp = {};
   if (top != null) for (const id of count.keys()) {
     const hi = exact(tree, new Map(p).set(id, 1)), lo = exact(tree, new Map(p).set(id, 0)), pi = p.get(id);
     imp[id] = { p: pi, birnbaum: hi - lo, criticality: P > 0 ? (hi - lo) * pi / P : 0, fussellVesely: P > 0 ? (P - lo) / P : 0, raw: P > 0 ? hi / P : null, rrw: lo > 0 ? P / lo : null };
   }
-  for (const s of cs.sets) if (s.length === 1) probs.push(problem('single-point', 'info', `"${s[0]}" alone brings the top event: a single point of failure.`, [{ id: s[0] }]));
+  for (const s of cs.sets) if (s.length === 1) probs.push(problem('single-point', 'info', msg('ccrisk.ft.single', { id: s[0] }), [{ id: s[0] }]));
   return { ok: true, top, rareEvent: rare, minCutUpperBound: mcub, cutSets: cs.sets, cutSetProbabilities: csP, truncated: cs.truncated, repeated: rep, importance: imp, problems: probs, method: M_FT };
 }
 
@@ -133,8 +132,8 @@ export function faultTree(tree, events) {
  * comps: { id: { r } | { lambda } | { weibull: { beta, eta } } } at mission time t. Done by converting to the failure logic above, so a block
  * used in two places is one component, not two.
  */
-export const M_RBD = method('Reliability block diagram by failure-logic duality and factoring', 'Series = OR of failures, parallel = AND, k-of-n working = (n−k+1)-of-n failing',
-  ['Binary components (working or failed) with independent failures; no standby switching, load sharing or repair (see markov).', 'Reliability at one mission time; MTTF is a numerical integral to a horizon.', 'Component data are the person\'s numbers.']);
+export const M_RBD = method({ key: 'ccrisk.rbd.m.name' }, 'Series = OR of failures, parallel = AND, k-of-n working = (n−k+1)-of-n failing',
+  [{ key: 'ccrisk.rbd.m.l1' }, { key: 'ccrisk.rbd.m.l2' }, { key: 'ccrisk.rbd.m.l3' }]);
 
 export function compReliability(c, t) {
   if (c.r != null) return c.r;
@@ -151,9 +150,9 @@ function toFailure(n) {
 }
 export function rbd(node, comps, t) {
   const events = {}, probs = [];
-  for (const [id, c] of Object.entries(comps)) { const r = compReliability(c, t); events[id] = { p: 1 - r }; if (!(r >= 0 && r <= 1)) probs.push(problem('rbd-r', 'error', `Block "${id}" gives a reliability of ${r}.`, [{ id }])); }
+  for (const [id, c] of Object.entries(comps)) { const r = compReliability(c, t); events[id] = { p: 1 - r }; if (!(r >= 0 && r <= 1)) probs.push(problem('rbd-r', 'error', msg('ccrisk.rbd.r', { id, r }), [{ id }])); }
   const koonBad = (n) => (n.koon && !(Number.isInteger(n.k) && n.k >= 1 && n.k <= n.koon.length)) || [n.series, n.parallel, n.koon].some((c) => c && c.some(koonBad));
-  if (koonBad(node)) probs.push(problem('rbd-koon', 'error', 'A k-of-n block needs k between 1 and n.', []));
+  if (koonBad(node)) probs.push(problem('rbd-koon', 'error', msg('ccrisk.rbd.koon'), []));
   if (probs.length) return { ok: false, problems: probs, method: M_RBD };
   const ft = faultTree(toFailure(node), events);
   if (!ft.ok) return { ok: false, problems: ft.problems, method: M_RBD };

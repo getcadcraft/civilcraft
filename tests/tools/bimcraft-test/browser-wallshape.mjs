@@ -161,7 +161,7 @@ try {
   ok(JSON.stringify(sp.profile.top) === '[[0,3000],[2500,4000],[5000,3000]]', 'the peak dragged down to 4000', JSON.stringify(sp.profile.top));
   { const q = await EV.pt(630, 3252); await page.mouse.dblclick(q[0], q[1]); await settled(); await page.waitForTimeout(250); }
   sp = await shapeOf(g1);
-  ok(sp.profile.top.length === 4 && sp.profile.top[1][0] === 630 && sp.profile.top[1][1] === 3252, 'a double-click on the top line adds a point at 630 (on the line: 3252 high)', JSON.stringify(sp.profile.top));
+  ok(sp.profile.top.length === 4 && Math.abs(sp.profile.top[1][0] - 630) <= 10 && Math.abs(sp.profile.top[1][1] - (3000 + sp.profile.top[1][0] * 0.4)) <= 2, 'a double-click on the top line adds a point at 630 (±10, the view in the plan pane has its own pixel size), on the line', JSON.stringify(sp.profile.top));   // FX.612: was exactly 630 / 3252 in the pop-up's size
   await EV.click(630, 3252);
   ok(await page.$('[data-ws-pv="top:1"][aria-selected="true"]'), 'a click picks that point');
   await page.keyboard.press('Delete'); await settled(); await page.waitForTimeout(250);

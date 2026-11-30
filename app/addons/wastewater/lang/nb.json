@@ -12,6 +12,8 @@
   "ww.engine": "Annen motor: {name} ({license}) {why}",
   "ww.engine.held": "tilbys ikke ennå: lisensen venter på eieren, og det finnes ikke noe skript for den.",
   "ww.engine.ok": "kan kjøres gjennom CadCraft Studio når den er installert på denne datamaskinen.",
+  "ww.settler": "Sedimenteringsbasseng: slamlag {h} m av {H} m (layer ved eller over {th} g/m3), faste stoffer i avløp {x} g/m3, underflyt {u} g/m3.",
+  "ww.settler.key": "Layer fra bunnen og opp, faststoff på logaritmisk skala; innmatingslaget er i farge, slamlaget er skravert.",
   "calc.pick": "Kalkulator",
   "calc.input": "Inndata (JSON)",
   "calc.lede": "Velg en kalkulator, rediger eksempelinndataene og kjør den. Et beregningshjelpemiddel, ikke en godkjenning fra ingeniør: skrevne konstanter er merket for gjennomgang.",

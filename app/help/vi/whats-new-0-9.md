@@ -1,11 +1,11 @@
 ---
 title: Có gì mới trong 0.9 (bản trước)
-summary: Mẫu hành lang và mẫu địa hình, bắt điểm và nút Chọn khi vẽ, phân tích GIS với bảng thuộc tính, nghiên cứu bóng, sản lượng năng lượng mặt trời, độ thoải mái và gió cho một khu đất, chế độ Kết xuất 3D, và các tiện ích Đám điểm và WaterCraft.
-keywords: có gì mới 0.9, bản phát hành trước, có gì mới, 0.9, ghi chú phát hành, mẫu hành lang, mẫu địa hình, trình chỉnh sửa mẫu, mặt cắt điển hình, nhiều hành lang, bắt điểm, chọn, di chuyển, sao chép, xoay, tiếp tuyến, kết xuất, kết xuất 3d, phân tích gis, đệm, chồng lớp, nối không gian, bảng thuộc tính, tô màu theo thuộc tính, nghiên cứu bóng, sản lượng năng lượng mặt trời, utci, độ thoải mái ngoài trời, nghiên cứu gió, openfoam, đám điểm, las, laz, watercraft, lưu lượng chữa cháy, trụ cứu hỏa, tuổi nước, clo, nhu cầu, gợi ý, bố cục, nhật ký thay đổi, thay đổi, 0.8, 0.8.1, phiên bản, tính năng mới, mưa, nước đọng, tràn, khối lượng đất, cân bằng, đào đắp, vận chuyển, tuyến tốt nhất, đường ít chi phí nhất, tuyến, ao điều tiết, cửa xả, hạ mực nước, chiều cao an toàn, tiến độ, khảo sát, máy bay không người lái, bãi chứa, địa chỉ đến công trường, thửa đất, đất, lũ lụt, ổn định mái dốc, bishop, lún, nút giao, kẻ vạch, biển báo, tầm nhìn, bình sai, bình phương tối thiểu, đường chuyền, mỏ lộ thiên, mô hình khối, liên kết vô tuyến, fresnel, ghi, đường ghi, ngôn ngữ, sự cố, trực tiếp, dwg
-from: 4664522c
+summary: Mẫu hành lang và mẫu địa hình, bắt điểm và nút Chọn khi vẽ, phân tích GIS với bảng thuộc tính, nghiên cứu bóng, sản lượng năng lượng mặt trời, độ thoải mái và gió cho một khu đất, chế độ Kết xuất 3D, và các tiện ích Đám điểm và WaterWorks.
+keywords: có gì mới 0.9, bản phát hành trước, có gì mới, 0.9, ghi chú phát hành, mẫu hành lang, mẫu địa hình, trình chỉnh sửa mẫu, mặt cắt điển hình, nhiều hành lang, bắt điểm, chọn, di chuyển, sao chép, xoay, tiếp tuyến, kết xuất, kết xuất 3d, phân tích gis, đệm, chồng lớp, nối không gian, bảng thuộc tính, tô màu theo thuộc tính, nghiên cứu bóng, sản lượng năng lượng mặt trời, utci, độ thoải mái ngoài trời, nghiên cứu gió, openfoam, đám điểm, las, laz, waterworks, lưu lượng chữa cháy, trụ cứu hỏa, tuổi nước, clo, nhu cầu, gợi ý, bố cục, nhật ký thay đổi, thay đổi, 0.8, 0.8.1, phiên bản, tính năng mới, mưa, nước đọng, tràn, khối lượng đất, cân bằng, đào đắp, vận chuyển, tuyến tốt nhất, đường ít chi phí nhất, tuyến, ao điều tiết, cửa xả, hạ mực nước, chiều cao an toàn, tiến độ, khảo sát, máy bay không người lái, bãi chứa, địa chỉ đến công trường, thửa đất, đất, lũ lụt, ổn định mái dốc, bishop, lún, nút giao, kẻ vạch, biển báo, tầm nhìn, bình sai, bình phương tối thiểu, đường chuyền, mỏ lộ thiên, mô hình khối, liên kết vô tuyến, fresnel, ghi, đường ghi, ngôn ngữ, sự cố, trực tiếp, dwg
+from: 76946178
 ---
 
-Đây là những thay đổi trong CivilCraft 0.9, so với 0.8.1. CivilCraft 0.9 là một phần của CadCraft Studio 0.9 và tám ứng dụng của nó. Các phần lớn là mẫu hành lang và mẫu địa hình, bắt điểm khi vẽ, phân tích GIS, các nghiên cứu về nắng, sản lượng năng lượng mặt trời, độ thoải mái và gió của một khu đất, và hai tiện ích: Đám điểm và WaterCraft.
+Đây là những thay đổi trong CivilCraft 0.9, so với 0.8.1. CivilCraft 0.9 là một phần của CadCraft Studio 0.9 và tám ứng dụng của nó. Các phần lớn là mẫu hành lang và mẫu địa hình, bắt điểm khi vẽ, phân tích GIS, các nghiên cứu về nắng, sản lượng năng lượng mặt trời, độ thoải mái và gió của một khu đất, và hai tiện ích: Đám điểm và WaterWorks.
 
 ## Mới
 
@@ -37,9 +37,9 @@ from: 4664522c
 
 - Bật {{ui:Đám điểm}} trong {{ui:Cài đặt}} › {{ui:Tiện ích bổ sung}}; một thẻ Đám điểm xuất hiện trong bảng bên phải. Mở một tệp LAS hoặc LAZ, làm sạch, phân loại thành mặt đất, thảm thực vật và công trình, dựng mặt đất, đường đồng mức và khối lượng, rồi xuất LAS hoặc LAZ. Xem [Đám điểm từ máy bay không người lái hoặc máy quét](topic:point-clouds).
 
-### WaterCraft (tiện ích)
+### WaterWorks (tiện ích)
 
-- Bật {{ui:WaterCraft (phân phối nước)}} trong {{ui:Cài đặt}} › {{ui:Tiện ích bổ sung}}; một thẻ WaterCraft xuất hiện. Nó có nhu cầu từ khách hàng, lưu lượng chữa cháy tại mọi trụ cứu hỏa, sự cố đường ống nào quan trọng nhất, và tuổi nước cùng clo, mỗi thứ được lưu dưới dạng CSV. Xem [WaterCraft: nhu cầu, lưu lượng chữa cháy, sự cố và tuổi nước](topic:watercraft).
+- Bật {{ui:WaterWorks}} trong {{ui:Cài đặt}} › {{ui:Tiện ích bổ sung}}; một thẻ WaterWorks xuất hiện. Nó có nhu cầu từ khách hàng, lưu lượng chữa cháy tại mọi trụ cứu hỏa, sự cố đường ống nào quan trọng nhất, và tuổi nước cùng clo, mỗi thứ được lưu dưới dạng CSV. Xem [WaterWorks: nhu cầu, lưu lượng chữa cháy, sự cố và tuổi nước](topic:waterworks).
 
 ### Làm việc cùng nhau
 
@@ -66,7 +66,7 @@ from: 4664522c
 - Đám điểm được thử trên tệp giả, không phải một khảo sát máy bay không người lái thực. Chỉ đọc LAS và LAZ.
 - Phân tích GIS được thử trên các lớp giả.
 - Bóng, năng lượng mặt trời và độ thoải mái là ước tính quy hoạch; gió là sàng lọc chưa kiểm định. Không cái nào là giá trị thiết kế.
-- WaterCraft là công cụ tính toán được kiểm tra trên các mạng giả. Một kỹ sư cấp nước quyết định các số đó có giá trị gì.
+- WaterWorks là công cụ tính toán được kiểm tra trên các mạng giả. Một kỹ sư cấp nước quyết định các số đó có giá trị gì.
 - Các ngôn ngữ ngoài tiếng Anh là bản dịch máy.
 - Trình cài đặt Windows chưa được ký mã, và ảnh đĩa macOS chưa được công chứng.
 

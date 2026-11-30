@@ -28,6 +28,18 @@
        url(/assets/fonts/archivo/current/archivo-latin-ext-wdth-normal.woff2) format('woff2');
   unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
 }
+/* GH.21 (cadcraft#11): Lao script only (38 KB, fetched only when Lao text is on the page); used first by :lang(lo) below. */
+@font-face {
+  font-family: 'Noto Sans Lao';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  font-stretch: 62.5% 100%;
+  src: local('Noto Sans Lao'),
+       url(/assets/fonts/noto-sans-lao/current/noto-sans-lao-lao-standard-normal.woff2) format('woff2-variations'),
+       url(/assets/fonts/noto-sans-lao/current/noto-sans-lao-lao-standard-normal.woff2) format('woff2');
+  unicode-range: U+0E81-0EDF,U+200C-200D,U+25CC;
+}
 
 :root {
   color-scheme: light;
@@ -73,14 +85,14 @@
   --fs-3xl: clamp(2.25rem, 1.1rem + 3.9vw, 4.5rem);    /* 72 */
 
   --font: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --container: 75rem;
+  --container: 90rem;   /* the /studio width, site-wide (owner 2026-11-30); was 75rem */
 }
 
 /* LANG-VISITORS (0.9): scripts Archivo and the usual system UI faces do not cover. Archivo stays first for Latin
    (commands, units, file formats); then each system's own face for the script: Windows, Apple, then Noto (Android, Linux). */
 :root:lang(am) { --font: 'Archivo', 'Ebrima', 'Nyala', 'Kefa', 'Noto Sans Ethiopic', system-ui, sans-serif; }
 :root:lang(km) { --font: 'Archivo', 'Leelawadee UI', 'Khmer UI', 'Khmer Sangam MN', 'Noto Sans Khmer', system-ui, sans-serif; }
-:root:lang(lo) { --font: 'Archivo', 'Leelawadee UI', 'Lao UI', 'Lao Sangam MN', 'Noto Sans Lao', system-ui, sans-serif; }
+:root:lang(lo) { --font: 'Archivo', 'Noto Sans Lao', 'Leelawadee UI', 'Lao Sangam MN', system-ui, sans-serif; }   /* GH.21 (cadcraft#11): our own Noto Sans Lao first, not the thin legacy Lao UI / DokChampa */
 :root:lang(si) { --font: 'Archivo', 'Nirmala UI', 'Iskoola Pota', 'Sinhala Sangam MN', 'Noto Sans Sinhala', system-ui, sans-serif; }
 :root:lang(ka) { --font: 'Archivo', 'Segoe UI', 'Sylfaen', 'Helvetica Neue', 'Noto Sans Georgian', system-ui, sans-serif; }
 :root:lang(hy) { --font: 'Archivo', 'Segoe UI', 'Sylfaen', 'Mshtakan', 'Noto Sans Armenian', system-ui, sans-serif; }

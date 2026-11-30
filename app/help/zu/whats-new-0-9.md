@@ -1,11 +1,11 @@
 ---
 title: Okusha ku-0.9 (kwangaphambili)
-summary: Izifanekiso zekhoridoro nezomhlaba, ukuhlanganisa nezinkinobho zokukhetha lapho udweba, ukuhlaziya kwe-GIS nethebula lesici, izifundo zesithunzi, amandla elanga, induduzo nomoya zesayithi, umbono we-3D Render, kanye nama-add-on we-Point clouds nowe-WaterCraft.
-keywords: okusha 0.9, inguqulo yangaphambili, okusha, 0.9, amanothi okukhishwa, izifanekiso zekhoridoro, izifanekiso zomhlaba, umhleli wesifanekiso, isigaba sohlobo, amakhoridoro amaningi, ukuhlanganisa, snap, izinkinobho zokukhetha, khetha, hambisa, kopisha, zungeza, tangent, render, render ye-3d, ukuhlaziya kwe-gis, buffer, overlay, ukujoyina kwendawo, ithebula lesici, ukuhlobisa ngesici, isifundo sesithunzi, amandla elanga, utci, induduzo yangaphandle, isifundo somoya, openfoam, ifu lamaphuzu, las, laz, watercraft, ukugeleza komlilo, hydrant, ubudala bamanzi, ikhlorini, izidingo, izinsiza, ukuhlelwa, okusha, 0.8, 0.8.1, inguqulo, izici ezintsha, imvula, ukuchitheka, ukumba nokugcwalisa, ukulinganisa, ukuthutha, indlela engcono kakhulu, umgodi wokugcina, ukuphuma, ukwehla kwamanzi, izinga lokuphakama, ukuhlolwa, indawo, ingqimba, i-drone, ukuhlolwa kwezinhlobonhlobo, ukuhamba kwesitimela, izixhumi, izinkinga, dwg
-from: 4664522c
+summary: Izifanekiso zekhoridoro nezomhlaba, ukuhlanganisa nezinkinobho zokukhetha lapho udweba, ukuhlaziya kwe-GIS nethebula lesici, izifundo zesithunzi, amandla elanga, induduzo nomoya zesayithi, umbono we-3D Render, kanye nama-add-on we-Point clouds nowe-WaterWorks.
+keywords: okusha 0.9, inguqulo yangaphambili, okusha, 0.9, amanothi okukhishwa, izifanekiso zekhoridoro, izifanekiso zomhlaba, umhleli wesifanekiso, isigaba sohlobo, amakhoridoro amaningi, ukuhlanganisa, snap, izinkinobho zokukhetha, khetha, hambisa, kopisha, zungeza, tangent, render, render ye-3d, ukuhlaziya kwe-gis, buffer, overlay, ukujoyina kwendawo, ithebula lesici, ukuhlobisa ngesici, isifundo sesithunzi, amandla elanga, utci, induduzo yangaphandle, isifundo somoya, openfoam, ifu lamaphuzu, las, laz, waterworks, ukugeleza komlilo, hydrant, ubudala bamanzi, ikhlorini, izidingo, izinsiza, ukuhlelwa, okusha, 0.8, 0.8.1, inguqulo, izici ezintsha, imvula, ukuchitheka, ukumba nokugcwalisa, ukulinganisa, ukuthutha, indlela engcono kakhulu, umgodi wokugcina, ukuphuma, ukwehla kwamanzi, izinga lokuphakama, ukuhlolwa, indawo, ingqimba, i-drone, ukuhlolwa kwezinhlobonhlobo, ukuhamba kwesitimela, izixhumi, izinkinga, dwg
+from: 76946178
 ---
 
-Lokhu kushintshe ku-CivilCraft 0.9, kuqhathaniswa no-0.8.1. I-CivilCraft 0.9 ingxenye ye-CadCraft Studio 0.9 nama-app ayo ayisishiyagalombili. Izingxenye ezinkulu yizifanekiso zekhoridoro nezomhlaba, ukuhlanganisa lapho udweba, ukuhlaziya kwe-GIS, izifundo zelanga esayithini, amandla elanga, induduzo nomoya, kanye nama-add-on amabili: Point clouds neWaterCraft.
+Lokhu kushintshe ku-CivilCraft 0.9, kuqhathaniswa no-0.8.1. I-CivilCraft 0.9 ingxenye ye-CadCraft Studio 0.9 nama-app ayo ayisishiyagalombili. Izingxenye ezinkulu yizifanekiso zekhoridoro nezomhlaba, ukuhlanganisa lapho udweba, ukuhlaziya kwe-GIS, izifundo zelanga esayithini, amandla elanga, induduzo nomoya, kanye nama-add-on amabili: Point clouds neWaterWorks.
 
 ## Okusha
 
@@ -37,9 +37,9 @@ Lokhu kushintshe ku-CivilCraft 0.9, kuqhathaniswa no-0.8.1. I-CivilCraft 0.9 ing
 
 - Vula {{ui:Point clouds}} ku-{{ui:Izilungiselelo}} › {{ui:Okwengeziwe}}; ithebhu ye-Point clouds iyavela ephaneli yesokudla. Vula ifayela le-LAS noma le-LAZ, lihlanze, lihlele libe umhlaba, izitshalo nezakhiwo, yakha umhlaba, ama-contour nemithamo, bese ukhipha i-LAS noma i-LAZ. Bheka [Amafu wamaphuzu avela ku-drone noma kuskena](topic:point-clouds).
 
-### WaterCraft (add-on)
+### WaterWorks (add-on)
 
-- Vula {{ui:WaterCraft (ukusabalalisa amanzi)}} ku-{{ui:Izilungiselelo}} › {{ui:Okwengeziwe}}; ithebhu ye-WaterCraft iyavela. Inezidingo zamakhasimende, ukugeleza komlilo kuwo wonke ama-hydrant, ukuthi yimuphi umugqa ophazamisa kakhulu, nobudala bamanzi nekhlorini, ngalinye lilondolozwa njenge-CSV. Bheka [WaterCraft: izidingo, ukugeleza komlilo, ukuphazamiseka nobudala bamanzi](topic:watercraft).
+- Vula {{ui:WaterWorks}} ku-{{ui:Izilungiselelo}} › {{ui:Okwengeziwe}}; ithebhu ye-WaterWorks iyavela. Inezidingo zamakhasimende, ukugeleza komlilo kuwo wonke ama-hydrant, ukuthi yimuphi umugqa ophazamisa kakhulu, nobudala bamanzi nekhlorini, ngalinye lilondolozwa njenge-CSV. Bheka [WaterWorks: izidingo, ukugeleza komlilo, ukuphazamiseka nobudala bamanzi](topic:waterworks).
 
 ### Ukusebenza ndawonye
 
@@ -66,7 +66,7 @@ Lokhu kushintshe ku-CivilCraft 0.9, kuqhathaniswa no-0.8.1. I-CivilCraft 0.9 ing
 - Amafu wamaphuzu ahlolwe ngamafayela enziwe ngabantu, hhayi isiphambano sangempela se-drone. Kufundwa i-LAS ne-LAZ kuphela.
 - Ukuhlaziya kwe-GIS kuhlolwe ngezendlalelo ezenziwe ngabantu.
 - Ilanga, amandla elanga nenduduzo kuyizilinganiso zokuhlela; umoya uyisikhulu esingahlolwe. Akukho lutho kwalokhu olungukukhethwa kwedizayini.
-- I-WaterCraft yisisekelo sokubala esihlolwe ngezinethiwekhi ezenziwe ngabantu. Umhlaziyi wamanzi unquma ukuthi izinombolo zibalulekile kangakanani.
+- I-WaterWorks yisisekelo sokubala esihlolwe ngezinethiwekhi ezenziwe ngabantu. Umhlaziyi wamanzi unquma ukuthi izinombolo zibalulekile kangakanani.
 - Izilimi ngaphandle kwesiNgisi ziyizinhlelo zomshini.
 - Abafakeli be-Windows abaphawulwa ngekhodi, nesithombe sediski se-macOS asiqinisekisiwe.
 

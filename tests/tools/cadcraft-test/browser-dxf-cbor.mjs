@@ -29,6 +29,7 @@ const admin = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.joi
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-cbor-'));
 const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1'] });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', acceptDownloads: true });
+await ctx.addInitScript(() => { try { delete window.showSaveFilePicker; } catch { /* none */ } });   // FX.609: Save as opens the browser's file picker; this test reads the download
 await ctx.addCookies([{ name: admin.name, value: admin.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true }]);
 const page = await ctx.newPage();
 const problems = [];

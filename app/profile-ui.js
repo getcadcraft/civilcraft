@@ -11,9 +11,14 @@ import { snapProfile, slopeOut, setSlope } from './profile-snap.js';
 import { pct, formatStation, fixed } from './units.js';
 import { PadDetector } from './wheel-pad.js';
 import { buildProfile } from './profile.js';
+import { createProfilePoints } from './profile-points-ui.js';   // 0.12 CV.9: points on the profile view
 
 export function mountProfile(ctx) {
   const { ST, ui, view, pview, secUi, units, refresh, updateTools, renderProps, numInput, say } = ctx;
+
+  // 0.12 CV.9: points (survey and design) projected onto the profile: the Points button and strip in the profile panel
+  const ppUi = createProfilePoints({ el, project: () => ST.project, units, say, picked: () => ST.picked, download: (name, blob) => ctx.download(blob, name), fileStem: ctx.fileStem });
+  { const bar = ui.profPanel.querySelector('.cv-profile-bar'); bar.after(ppUi.mount(bar, ui.profRead)); }
 
   // ------------------------------------------------------------------ profile view
   function showProfile(on, alId) {
@@ -34,10 +39,12 @@ export function mountProfile(ctx) {
     const s = ST.project.state, a = profileAlignment();
     ui.profAl.replaceChildren(...s.alignments.map((x) => el('option', { value: x.id }, x.name)));
     ui.profAl.disabled = s.alignments.length < 2;
-    if (!a) { pview.set(null); return; }
+    if (!a) { ppUi.sync(null); pview.set(null); return; }
     ui.profAl.value = a.id;
     const al = ST.project.alignment(a);
-    if (!al.ok) { pview.set(null); return; }
+    if (!al.ok) { ppUi.sync(null); pview.set(null); return; }
+    const projected = ppUi.rowsFor(a, al);   // CV.9: the points shown at their station and elevation (live: worked out again after every edit)
+    ppUi.sync(a, projected);
     const pvis = ST.pvDrag ? ST.pvDrag.pvis : a.pvis;
     const prof = ST.pvDrag ? ST.pvDrag.prof : ST.project.designProfile(a);
     // 0.5 WL.20: feature lines crossing it (and, within the set distance, running alongside), worked out again after every
@@ -50,7 +57,7 @@ export function mountProfile(ctx) {
     if (document.activeElement !== ui.profWithin) ui.profWithin.value = ds.profWithin ? String(ds.profWithin) : '';
     ui.profWithin.disabled = !ds.profFeatures;
     pview.set({ key: a.id + '|' + ST.project.version, align: a.id, snap: ST.profSnap && ST.profSnap.kind !== 'free' ? ST.profSnap : null, eg: ST.project.egProfile(a), profile: prof, pvis, start: al.start, end: al.end, units: units(), sel: ST.selPvi, hover: ST.pvHover, cursor: ST.profCursor,
-      features, utilities, featSel: ST.sel?.kind === 'feature' ? ST.sel.id : null, cant: ST.project.railPlan(a) });   // cant: 0.7.1 71.26
+      features, utilities, points: projected.rows, featSel: ST.sel?.kind === 'feature' ? ST.sel.id : null, cant: ST.project.railPlan(a) });   // cant: 0.7.1 71.26
   }
   ui.profFl.addEventListener('click', () => { ST.project.setDisplay('profFeatures', !ST.project.state.display.profFeatures); renderProfile(); });
   ui.profWithin.addEventListener('change', () => {

@@ -1,11 +1,11 @@
 ---
 title: Mis on uut versioonis 0.9 (varasem)
-summary: Koridori- ja maamallid, haakumised ja valimisnupud joonistamisel, GIS-analüüs atribuuttabeliga, varju-, päikesesaagi-, mugavus- ja tuulestuudiumid objektile, 3D renderdusvaade ning lisamoodulid Punktipilved ja WaterCraft.
-keywords: mis on uut 0.9, varasem väljalase, mis on uut, 0.9, väljalaske märkused, koridori mallid, maamallid, mallide redaktor, tüüpristlõige, mitu koridori, haakumine, haakumised, vali, teisalda, kopeeri, pööra, puutuja, renderda, 3D renderdus, GIS-analüüs, puhver, kattuvus, ruumiline ühendamine, atribuuttabel, stiil atribuudi järgi, varjuuuring, päikesesaak, UTCI, välistingimuste mugavus, tuulestuudium, OpenFOAM, punktipilved, LAS, LAZ, WaterCraft, tuletõrje vooluhulk, hüdrant, vee vanus, kloor, nõudlus, tööriistavihjed, paigutus, muudatuste logi, muudatused, 0.8, 0.8.1, versioon, uued funktsioonid, vihm, sadu, tiigid, ülevool, pinnasetööd, tasakaal, kaevand ja täide, vedu, parim tee, väikseim kulu, trass, viivitustiik, väljavool, tühjenemine, vaba kõrgus, edenemine, mõõdistus, droon, laoplats, aadress asukohani, krunt, pinnas, üleujutus, nõlva stabiilsus, Bishop, vajumine, ristmik, markeering, märgid, nähtavuskolmnurk, korrigeerimine, vähimruutude, polügoonikäik, lahtine kaevandus, blokkmudel, raadiolink, Fresnel, vahetus, ristühendus, keeled, probleemid, reaalajas, dwg
-from: 4664522c
+summary: Koridori- ja maamallid, haakumised ja valimisnupud joonistamisel, GIS-analüüs atribuuttabeliga, varju-, päikesesaagi-, mugavus- ja tuulestuudiumid objektile, 3D renderdusvaade ning lisamoodulid Punktipilved ja WaterWorks.
+keywords: mis on uut 0.9, varasem väljalase, mis on uut, 0.9, väljalaske märkused, koridori mallid, maamallid, mallide redaktor, tüüpristlõige, mitu koridori, haakumine, haakumised, vali, teisalda, kopeeri, pööra, puutuja, renderda, 3D renderdus, GIS-analüüs, puhver, kattuvus, ruumiline ühendamine, atribuuttabel, stiil atribuudi järgi, varjuuuring, päikesesaak, UTCI, välistingimuste mugavus, tuulestuudium, OpenFOAM, punktipilved, LAS, LAZ, WaterWorks, tuletõrje vooluhulk, hüdrant, vee vanus, kloor, nõudlus, tööriistavihjed, paigutus, muudatuste logi, muudatused, 0.8, 0.8.1, versioon, uued funktsioonid, vihm, sadu, tiigid, ülevool, pinnasetööd, tasakaal, kaevand ja täide, vedu, parim tee, väikseim kulu, trass, viivitustiik, väljavool, tühjenemine, vaba kõrgus, edenemine, mõõdistus, droon, laoplats, aadress asukohani, krunt, pinnas, üleujutus, nõlva stabiilsus, Bishop, vajumine, ristmik, markeering, märgid, nähtavuskolmnurk, korrigeerimine, vähimruutude, polügoonikäik, lahtine kaevandus, blokkmudel, raadiolink, Fresnel, vahetus, ristühendus, keeled, probleemid, reaalajas, dwg
+from: 76946178
 ---
 
-Need on muudatused CivilCraft 0.9-s võrreldes versiooniga 0.8.1. CivilCraft 0.9 on osa CadCraft Studio 0.9-st ja selle kaheksast rakendusest. Suured osad on koridori- ja maamallid, haakumised joonistamise ajal, GIS-analüüs, objekti päikese-, päikesesaagi-, mugavus- ja tuulestuudiumid ning kaks lisamoodulit: Punktipilved ja WaterCraft.
+Need on muudatused CivilCraft 0.9-s võrreldes versiooniga 0.8.1. CivilCraft 0.9 on osa CadCraft Studio 0.9-st ja selle kaheksast rakendusest. Suured osad on koridori- ja maamallid, haakumised joonistamise ajal, GIS-analüüs, objekti päikese-, päikesesaagi-, mugavus- ja tuulestuudiumid ning kaks lisamoodulit: Punktipilved ja WaterWorks.
 
 ## Uus
 
@@ -37,9 +37,9 @@ Need on muudatused CivilCraft 0.9-s võrreldes versiooniga 0.8.1. CivilCraft 0.9
 
 - Lülita {{ui:Punktipilved}} sisse menüüs {{ui:Sätted}} › {{ui:Lisandmoodulid}}; parempoolsel paneelil ilmub sakk Punktipilved. Ava LAS- või LAZ-fail, puhasta see, jaota maapinnaks, taimestikuks ja hoonteks, koosta maapind, kõverjooned ja mahud ning ekspordi LAS või LAZ. Vt [Punktipilved droonist või skannerist](topic:point-clouds).
 
-### WaterCraft (lisamoodul)
+### WaterWorks (lisamoodul)
 
-- Lülita {{ui:WaterCraft (veejaotus)}} sisse menüüs {{ui:Sätted}} › {{ui:Lisandmoodulid}}; ilmub sakk WaterCraft. Sellel on nõudlus klientidelt, tuletõrje vooluhulk igal hüdrandil, millise torustiku katkestus on kõige olulisem, ning vee vanus ja kloor, mis kõik salvestatakse CSV-na. Vt [WaterCraft: nõudlus, tuletõrje vooluhulk, katkestused ja vee vanus](topic:watercraft).
+- Lülita {{ui:WaterWorks}} sisse menüüs {{ui:Sätted}} › {{ui:Lisandmoodulid}}; ilmub sakk WaterWorks. Sellel on nõudlus klientidelt, tuletõrje vooluhulk igal hüdrandil, millise torustiku katkestus on kõige olulisem, ning vee vanus ja kloor, mis kõik salvestatakse CSV-na. Vt [WaterWorks: nõudlus, tuletõrje vooluhulk, katkestused ja vee vanus](topic:waterworks).
 
 ### Koostöö
 
@@ -66,7 +66,7 @@ Need on muudatused CivilCraft 0.9-s võrreldes versiooniga 0.8.1. CivilCraft 0.9
 - Punktipilved testiti tehtud failidega, mitte päris droonimõõdistusega. Loetakse ainult LAS ja LAZ.
 - GIS-analüüs testiti tehtud kihtidega.
 - Varju, päikesesaak ja mugavus on planeerimise hinnangud; tuul on kinnitamata sõelumine. Ükski neist pole projekteerimisväärtus.
-- WaterCraft on arvutusabi, mis on kontrollitud tehtud võrkudel. Vee insener otsustab, mida arvud väärt on.
+- WaterWorks on arvutusabi, mis on kontrollitud tehtud võrkudel. Vee insener otsustab, mida arvud väärt on.
 - Muud keeled kui inglise keel on masintõlked.
 - Windowsi paigaldajad pole koodiga allkirjastatud ja macOS-i kettapilt pole notariseeritud.
 

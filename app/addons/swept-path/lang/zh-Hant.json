@@ -109,5 +109,17 @@
   "sp.pk.nobays": "放不下任何車位：加大地塊或縮小車位。",
   "sp.pk.fine": "車輛駛入最難停的車位時，未碰觸鄰車，且未超過其轉向極限。",
   "sp.pk.trouble": "碰觸到{n}個鄰車位，並已達到{p}項轉向或鉸接極限。",
-  "sp.pk.note": "最難停的車位是最後一排的最後一個。路徑為由通道起始的平滑轉彎；實際駕駛可能更好或更差。"
+  "sp.pk.note": "最難停的車位是最後一排的最後一個。路徑為由通道起始的平滑轉彎；實際駕駛可能更好或更差。",
+  "sp.fig.field": "數字",
+  "sp.fig.value": "數值",
+  "sp.fig.source": "讀取來源",
+  "sp.fig.check": "經人工核對",
+  "sp.fig.link": "開啟原文",
+  "sp.fig.read": "讀取於{date}",
+  "sp.fig.notchecked": "未核對",
+  "sp.fig.checked": "已核對{date}",
+  "sp.fig.tick": "將{field}標記為已對照來源核對",
+  "sp.fig.some": "已核對{n}/{total}個數字。數字須經人員對照其所引用的文字並勾選後，才算已核對。",
+  "sp.fig.all": "所有{total}個數字均已對照來源核對並勾選。",
+  "sp.fig.dropped": "因來源不完整而未列入的數字：{list}。"
 }

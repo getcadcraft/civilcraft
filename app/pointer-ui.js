@@ -41,7 +41,7 @@ export function mountPointer(ctx) {
     }
     if ((e.button !== 0 && panButton(e.button)) || ST.spaceDown) { ST.drag = { kind: 'pan', s, last: s, moved: true }; ui.over.classList.add('is-panning'); return; }   // IP.3: the style's pan buttons (middle and right unless changed)
     if (e.button !== 0) return;   // a middle or right button the style took off panning does nothing
-    if (ST.tool === 'select' && !ST.pickJob) {   // 0.9 WB.15: a waiting Pick button takes the click, even on a grip
+    if (ST.tool === 'select' && !ST.pickJob && !ST.mounts.job) {   // 0.9 WB.15 (0.12 SW.4: nor a job that drives the plan): a waiting Pick button takes the click, even on a grip
       const g = gripAt(s);
       if (g) { ST.drag = { kind: 'grip', g, s, last: s, moved: false, orig: JSON.stringify(g.list[g.i]) }; return; }
       // 0.4 V2: the one selected survey point is a grip too — drag it to move it (one undo step on release)
@@ -76,6 +76,7 @@ export function mountPointer(ctx) {
       else if (ST.drag.kind === 'grip' && ST.drag.moved) { const g = ST.drag.g; g.list[g.i].x = ST.cursor.x; g.list[g.i].y = ST.cursor.y; view.invalidateScene(); ST.project.cache.clear(); }
       else if (ST.drag.kind === 'point' && ST.drag.moved) { ST.drag.at = { x: ST.cursor.x, y: ST.cursor.y }; say(t('pt.drag', { n: ST.drag.pt.n, e: fixed(ST.cursor.x, 3), nn: fixed(ST.cursor.y, 3) })); }
     }
+    if (ST.mounts.job?.move) { try { ST.mounts.job.move({ x: ST.cursor.x, y: ST.cursor.y }, e); } catch { /* the add-on's job is its own */ } }   // 0.12 SW.4: a job that drives the plan follows the pointer
     ST.snapPt = ST.tool === 'breakline' ? nearestPoint(s, 14, true) : null;
     ST.hoverPt = ST.tool === 'select' && !ST.drag ? nearestPoint(s, 6, false) : null;
     updateStatus();
@@ -92,7 +93,8 @@ export function mountPointer(ctx) {
       if (d.moved) {
         const g = d.g, now = { ...g.list[g.i] };
         Object.assign(g.list[g.i], JSON.parse(d.orig));   // put back, then make the move one undo step
-        ST.project.change(g.label, () => { const l = g.get(); if (l && l[g.i]) Object.assign(l[g.i], { x: now.x, y: now.y }); }, { keys: g.keys });   // 0.11 PERF.21: the grip names its object (none: the full look)
+        if (g.apply) { g.apply(g.i, now.x, now.y); view.invalidateScene(); view.invalidate(); }   // 0.12 SU.2168: the grip is a PI: its object works the move out (the curve follows, tangent)
+        else ST.project.change(g.label, () => { const l = g.get(); if (l && l[g.i]) Object.assign(l[g.i], { x: now.x, y: now.y }); }, { keys: g.keys });   // 0.11 PERF.21: the grip names its object (none: the full look)
       }
       return;
     }

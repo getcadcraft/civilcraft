@@ -7,6 +7,7 @@
  *   const info = createDocInfo({ now })
  *     get() → { title, subject, author, company, keywords, comments, stage, created, modified, modifiedBy, revision }
  *     set(patch, { by })   the person's words (FIELDS, and `stage`: one of STAGES or '' for not set); creates `created` the first time anything is written
+ *     begin({ by, author }) a new drawing was started: created = now, author = the person (ccDocInfo listens for the window event 'cc-doc-new')
  *     stamp(by)            a save happened: modified = now, revision + 1 (the app's serializer calls it through ccDocInfo.save())
  *     load(json) · save() → json | null (null until something was written)
  *     on(fn) → off         fn(why)
@@ -53,6 +54,15 @@ export function createDocInfo({ now = () => Date.now() } = {}) {
       if (!s.created) s.created = now();
       if (by) s.modifiedBy = text(by, LIMITS.by);
       changed('set'); return true;
+    },
+    /** DI.1: a NEW drawing was started: a clean store with `created` = today and, when the app knows who, the author (editable like any field).
+     *  Opening an old file never calls this, so a file written before keeps its own dates. */
+    begin({ by = '', author = '' } = {}) {
+      s = blank(); signoffs = [];
+      s.created = now();
+      if (author) s.author = text(author, LIMITS.author);
+      if (by) s.modifiedBy = text(by, LIMITS.by);
+      changed('begin'); return api.get();
     },
     /** A person signs off an estimate or an audit: who and when, at this revision. `by` is required; the newest sign-off of a kind is the one that counts. */
     sign(what, { by = '', note = '' } = {}) {

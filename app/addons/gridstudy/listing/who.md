@@ -1,0 +1,5 @@
+- An electrical engineer who wants a quick load flow or fault level before opening a full study program.
+- A protection engineer checking that relays, fuses and cables grade at given fault currents.
+- A designer sizing a solar array and a battery against a site's load.
+- A substation engineer who wants to open an SCL file, see what is in it and find structural mistakes.
+- A student learning load flow, symmetrical components, the swing equation and time-current curves on a network they can change.

@@ -12,6 +12,8 @@
   "ww.engine": "Annar reiknir: {name} ({license}) {why}",
   "ww.engine.held": "er ekki í boði enn: leyfið bíður eftir eiganda og engin handrit fylgja með.",
   "ww.engine.ok": "getur keyrt í gegnum CadCraft Studio þegar það er uppsett á þessari tölvu.",
+  "ww.settler": "Botnfellir: seyrulag {h} m af {H} m (lög við eða yfir {th} g/m3), svifefni í útrennsli {x} g/m3, undirrennsli {u} g/m3.",
+  "ww.settler.key": "Lög frá botni upp, efni á logaskala; innrennslislagið er í lit, seyrulagið skyggt.",
   "calc.pick": "Reiknivél",
   "calc.input": "Inntak (JSON)",
   "calc.lede": "Veldu reiknivél, breyttu sýnisinntakinu og keyrðu hana. Reiknihjálp, ekki verkfræðileg samþykkt: föst gildi sem slegin eru inn eru merkt til yfirferðar.",

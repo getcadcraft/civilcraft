@@ -1,0 +1,230 @@
+{
+ "format": "cadcraft-library-item",
+ "format_version": 1,
+ "uuid": "3134a788-ce70-5cfe-a24b-158591ca13be",
+ "version": 1,
+ "name": "Parametric receptacle symbol",
+ "kind": "symbol",
+ "category": "symbols/electrical",
+ "description": "An electrical receptacle symbol with visibility states (duplex, single, quadruplex, ground fault, weatherproof) and a size for the drawing scale.",
+ "maker": "",
+ "model": "",
+ "ifc": {
+  "class": "IfcAnnotation",
+  "predefined": "NOTDEFINED"
+ },
+ "plan": {
+  "layers": [
+   {
+    "name": "PB-OUTLINE",
+    "color": 7
+   },
+   {
+    "name": "PB-DETAIL",
+    "color": 8
+   },
+   {
+    "name": "PB-CENTER",
+    "color": 1
+   },
+   {
+    "name": "PB-TEXT",
+    "color": 3
+   }
+  ],
+  "entities": [
+   {
+    "type": "circle",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "x": 0,
+    "y": 0,
+    "r": 100
+   },
+   {
+    "type": "line",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "x1": 0,
+    "y1": -100,
+    "x2": 0,
+    "y2": -200
+   },
+   {
+    "type": "line",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "x1": -40,
+    "y1": -92,
+    "x2": -40,
+    "y2": 92
+   },
+   {
+    "type": "line",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "x1": 40,
+    "y1": -92,
+    "x2": 40,
+    "y2": 92
+   },
+   {
+    "type": "line",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "x1": 0,
+    "y1": -100,
+    "x2": 0,
+    "y2": 100
+   },
+   {
+    "type": "line",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "x1": -92,
+    "y1": -40,
+    "x2": 92,
+    "y2": -40
+   },
+   {
+    "type": "line",
+    "layer": "PB-OUTLINE",
+    "color": null,
+    "x1": -92,
+    "y1": 40,
+    "x2": 92,
+    "y2": 40
+   },
+   {
+    "type": "text",
+    "layer": "PB-TEXT",
+    "color": null,
+    "x": 120,
+    "y": 20,
+    "h": 70,
+    "rot": 0,
+    "value": "GFI"
+   },
+   {
+    "type": "text",
+    "layer": "PB-TEXT",
+    "color": null,
+    "x": 120,
+    "y": 20,
+    "h": 70,
+    "rot": 0,
+    "value": "WP"
+   }
+  ]
+ },
+ "body": null,
+ "params": {
+  "width": 200,
+  "depth": 300,
+  "remarks": "Parametric block: the sizes here are its starting sizes."
+ },
+ "source_attrs": {},
+ "license": {
+  "id": "CC0-1.0"
+ },
+ "dynamic": {
+  "format": "cadcraft-parametric-block",
+  "version": 1,
+  "params": [
+   {
+    "name": "Size",
+    "expr": "1",
+    "kind": "number",
+    "list": [
+     0.5,
+     1,
+     1.5,
+     2,
+     3,
+     4,
+     5
+    ],
+    "note": "Times the drawn size (the ring is 200 across at 1)"
+   }
+  ],
+  "vis": [
+   {
+    "name": "Type",
+    "objects": [
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "def": "Duplex",
+    "states": [
+     {
+      "name": "Duplex",
+      "show": [
+       2,
+       3
+      ]
+     },
+     {
+      "name": "Single",
+      "show": [
+       4
+      ]
+     },
+     {
+      "name": "Quadruplex",
+      "show": [
+       2,
+       3,
+       5,
+       6
+      ]
+     },
+     {
+      "name": "Ground fault",
+      "show": [
+       2,
+       3,
+       7
+      ]
+     },
+     {
+      "name": "Weatherproof",
+      "show": [
+       2,
+       3,
+       8
+      ]
+     }
+    ]
+   }
+  ],
+  "acts": [
+   {
+    "t": "scale",
+    "s": "Size",
+    "cx": "0",
+    "cy": "0"
+   }
+  ],
+  "grips": [
+   {
+    "t": "list",
+    "name": "Type",
+    "vis": "Type",
+    "x": "-130 * Size",
+    "y": "130 * Size"
+   },
+   {
+    "t": "list",
+    "name": "Size",
+    "param": "Size",
+    "x": "130 * Size",
+    "y": "-130 * Size"
+   }
+  ]
+ }
+}

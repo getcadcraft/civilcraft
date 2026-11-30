@@ -1,0 +1,52 @@
+{
+  "_": "Differences from web-ifc that were checked by hand and where cc-ifc follows the standard (or the true shape). compare.mjs shows them as explained, not failed. Each has a known-answer check in tools/ifc-test/test.mjs.",
+  "grid-placement.ifc": {
+    "kinds": [
+      "box"
+    ],
+    "why": "web-ifc does not read IfcGridPlacement (it logs 'unexpected placement type' and draws every column at the origin); cc-ifc places each column on its grid intersection in the grid's own frame (column CRE-001 at E/1 = (-14, 4) m)."
+  },
+  "mapped-shape-with-multiple-items.ifc": {
+    "kinds": [
+      "box",
+      "volume"
+    ],
+    "why": "IfcCartesianTransformationOperator3DnonUniform with Scale2 unset: the standard says Scale2 = Scale (0.5), so the four mapped 1 × 1 × 2 m boxes are 0.5 × 0.5 × 2 m (2.0 m³ in all, cc-ifc); web-ifc keeps Scale2 = 1 (4.0 m³)."
+  },
+  "beam-revolved-solid.ifc": {
+    "kinds": [
+      "box"
+    ],
+    "why": "An IPE600 turned 87.2° about an axis 7.25 m away: the exact world extent in X is 2.12 m; cc-ifc's arc (36 segments a turn) reaches 2.08 m, web-ifc's coarser arc 1.87 m."
+  },
+  "beam-parametric-cross-section.ifc": {
+    "kinds": [
+      "volume"
+    ],
+    "why": "IPE220 (A = 3337 mm² with its root fillets, as the section tables give) × 2 m = 0.0067 m³ (cc-ifc); web-ifc 0.0070 m³. ½ IPE300 T: 2691 mm² × 3 m = 0.0081 m³ (cc-ifc); web-ifc 0.0078 m³."
+  },
+  "1807_EP_AR_v18.ifc": {
+    "kinds": [
+      "box"
+    ],
+    "why": "Three walls with eight touching openings each: web-ifc's cut returns a broken mesh (two pieces, negative volume, 0.46 m past the uncut wall); cc-ifc's cut stays inside the wall (1.857 of 5.327 m³ left)."
+  },
+  "BsplinePathExtrusion.ifc": {
+    "kinds": [
+      "box"
+    ],
+    "why": "An IfcSurfaceCurveSweptAreaSolid: the profile's x axis follows the reference surface's normal. cc-ifc then matches the exporter's own tessellated twin (BsplinePathExtrusion.facet.ifc: same box, area 2.322 vs 2.320 m²); web-ifc orients the profile differently."
+  },
+  "linear-placement-of-signal.ifc": {
+    "kinds": [
+      "box"
+    ],
+    "why": "cc-ifc computes each referent's position from its station on the alignment (IfcAxis2PlacementLinear: clothoids, circles, gradient): all 25 lie within 1.8 mm of the CartesianPosition the authoring tool cached in the file; web-ifc places some 1–3.5 cm away."
+  },
+  "fixed-reference-swept-area-solid.ifc": {
+    "kinds": [
+      "box"
+    ],
+    "why": "The sweep runs from StartParam 300 m to EndParam 600 m along its gradient curve (IfcDirectrixCurveSweptAreaSolid): 300 m long in cc-ifc; web-ifc sweeps the whole 887 m curve."
+  }
+}

@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Ningún cajón cabe: haga el predio más grande o los cajones más pequeños.",
   "sp.pk.fine": "El vehículo entra al cajón más difícil sin tocar a sus vecinos y dentro de su límite de giro del volante.",
   "sp.pk.trouble": "{n} cajones vecinos son tocados y se alcanzan {p} límites de giro o de articulación.",
-  "sp.pk.note": "El cajón más difícil es el último de la última fila. La trayectoria es un giro suavizado desde el pasillo; un conductor real puede hacerlo mejor o peor."
+  "sp.pk.note": "El cajón más difícil es el último de la última fila. La trayectoria es un giro suavizado desde el pasillo; un conductor real puede hacerlo mejor o peor.",
+  "sp.fig.field": "Cifra",
+  "sp.fig.value": "Valor",
+  "sp.fig.source": "Dónde se leyó",
+  "sp.fig.check": "Revisada por una persona",
+  "sp.fig.link": "abrir el texto",
+  "sp.fig.read": "leída el {date}",
+  "sp.fig.notchecked": "no revisada",
+  "sp.fig.checked": "revisada {date}",
+  "sp.fig.tick": "Marcar {field} como revisada contra su fuente",
+  "sp.fig.some": "{n} de {total} cifras revisadas. Una cifra no se considera revisada hasta que una persona la marque contra el texto que cita.",
+  "sp.fig.all": "Las {total} cifras se marcaron como revisadas contra sus fuentes.",
+  "sp.fig.dropped": "Cifras omitidas porque su fuente estaba incompleta: {list}."
 }

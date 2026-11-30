@@ -19,13 +19,15 @@
  *   tessellate(s, trim, { tol, maxPerSpan, curvature }) → { positions, normals, uvs, indices, … }  as surface.tessellate, cut along the
  *       loops: every loop vertex and every crossing with the tessellation grid is a vertex, so neighbouring cells share them (no cracks)
  *   area(s, trim) → mm² of the shown part (from the cut mesh)        uvArea(trim) → the shown part in (u, v)
+ *   0.12 KRN.1 (krn-phase1): MAX_LOOPS 64 → 1024 (a plate with a hundred holes); hole bridges in the cell triangulation join the copy
+ *   of a ring point whose wedge the hole lies in (two holes one above the other in one cell overlapped before)
  */
 import * as C from './curve.js';
 import * as S from './surface.js';
 import * as V from './vec.js';
 
 const { fail } = C;
-export const MAX_LOOPS = 64;
+export const MAX_LOOPS = 1024;   // 0.12 KRN.1: was 64; a plate with a hundred holes has a hundred hole loops on one face
 export const MAX_LOOP_POINTS = 4096;
 
 // ------------------------------------------------------------------------------------------------ small geometry
@@ -208,16 +210,26 @@ function triangulate(outer, holes) {
       const a = ring[i], b = ring[(i + 1) % ring.length];
       if ((a.y > M.y) === (b.y > M.y) && !(a.y === M.y || b.y === M.y)) continue;
       if (a.y === b.y) continue;
+      // 0.12 KRN.1: only an edge that FACES M (the ring is counter-clockwise, so the first edge a ray to the right meets runs upward).
+      // A bridge to an earlier hole is two edges on one line, one each way; taking the one that faces away joined this hole to the
+      // wrong copy of the bridge's end and the ring overlapped itself (two holes with one rightmost x in one cell: a plate's holes)
+      if (b.y < a.y) continue;
       const x = a.x + (M.y - a.y) * (b.x - a.x) / (b.y - a.y);
       if (x >= M.x && x < bx && ((a.y <= M.y && b.y >= M.y) || (b.y <= M.y && a.y >= M.y))) { bx = x; best = a.x > b.x ? i : (i + 1) % ring.length; }
     }
     if (best == null) continue;   // not inside: the hole is dropped rather than a broken ring built
     // a reflex vertex inside the triangle (M, hit, endpoint) is a better, truly visible target
     const P = ring[best], I = { x: bx, y: M.y };
+    // 0.12 KRN.1: a point bridged to before is in the ring twice (or more), one copy per wedge between its bridges; only the copy
+    // whose wedge M lies in may be joined to (any other copy laid the new bridge across the old one and the ring overlapped itself)
+    const wedge = (k) => {
+      const n = ring.length, a = ring[(k + n - 1) % n], b = ring[k], c = ring[(k + 1) % n], l1 = cross3(a, b, M), l2 = cross3(b, c, M);
+      return cross3(a, b, c) >= 0 ? l1 >= 0 && l2 >= 0 : !(l1 < 0 && l2 < 0);
+    };
     let cand = best, ca = Infinity;
     for (let k = 0; k < ring.length; k++) {
       const q = ring[k];
-      if (q.x >= M.x && q.x <= P.x && inTri(M, I, P, q) && !sameXY(q, M)) {
+      if (q.x >= M.x && q.x <= P.x && (P.y >= M.y ? inTri(M, I, P, q) : inTri(M, P, I, q)) && !sameXY(q, M) && wedge(k)) {   // 0.12: the triangle taken counter-clockwise also when P is below the ray
         const ang = Math.abs(Math.atan2(q.y - M.y, q.x - M.x));
         if (ang < ca || (ang === ca && q.x < ring[cand].x)) { ca = ang; cand = k; }
       }

@@ -1,11 +1,11 @@
 ---
 title: Nouveautés de la version 0.9 (antérieure)
-summary: Gabarits de corridor et de terrain, accrochages et boutons de choix pendant le dessin, analyse SIG avec table attributaire, étude d'ombre, production solaire, confort et vent pour un site, vue 3D de rendu, et les modules complémentaires Nuages de points et WaterCraft.
-keywords: nouveautés 0.9, version antérieure, nouveautés, 0.9, notes de version, gabarits de corridor, gabarits de terrain, éditeur de gabarits, profil type, plusieurs corridors, accrochage, accrochages, choix, déplacer, copier, pivoter, tangente, rendu, rendu 3D, analyse SIG, zone tampon, superposition, jointure spatiale, table attributaire, styliser par attribut, étude d'ombre, production solaire, UTCI, confort extérieur, étude du vent, OpenFOAM, nuages de points, LAS, LAZ, WaterCraft, débit incendie, poteau d'incendie, âge de l'eau, chlore, demandes, info-bulles, disposition, changelog, modifications, 0.8, 0.8.1, version, nouvelles fonctions, pluie, pluvial, ruissellement, débordement, terrassement, équilibre, déblai et remblai, transport, meilleur tracé, moindre coût, tracé, bassin de rétention, exutoire, vidange, revanche, avancement, levé, drone, stock, adresse vers site, parcelle, sol, inondation, stabilité des pentes, Bishop, tassement, carrefour, marquage, signalisation, distance de visibilité, compensation, moindres carrés, cheminement, mine à ciel ouvert, modèle de blocs, liaison radio, Fresnel, aiguillage, croisement, langues, problèmes, Live, DWG
-from: 4664522c
+summary: Gabarits de corridor et de terrain, accrochages et boutons de choix pendant le dessin, analyse SIG avec table attributaire, étude d'ombre, production solaire, confort et vent pour un site, vue 3D de rendu, et les modules complémentaires Nuages de points et WaterWorks.
+keywords: nouveautés 0.9, version antérieure, nouveautés, 0.9, notes de version, gabarits de corridor, gabarits de terrain, éditeur de gabarits, profil type, plusieurs corridors, accrochage, accrochages, choix, déplacer, copier, pivoter, tangente, rendu, rendu 3D, analyse SIG, zone tampon, superposition, jointure spatiale, table attributaire, styliser par attribut, étude d'ombre, production solaire, UTCI, confort extérieur, étude du vent, OpenFOAM, nuages de points, LAS, LAZ, WaterWorks, débit incendie, poteau d'incendie, âge de l'eau, chlore, demandes, info-bulles, disposition, changelog, modifications, 0.8, 0.8.1, version, nouvelles fonctions, pluie, pluvial, ruissellement, débordement, terrassement, équilibre, déblai et remblai, transport, meilleur tracé, moindre coût, tracé, bassin de rétention, exutoire, vidange, revanche, avancement, levé, drone, stock, adresse vers site, parcelle, sol, inondation, stabilité des pentes, Bishop, tassement, carrefour, marquage, signalisation, distance de visibilité, compensation, moindres carrés, cheminement, mine à ciel ouvert, modèle de blocs, liaison radio, Fresnel, aiguillage, croisement, langues, problèmes, Live, DWG
+from: 76946178
 ---
 
-Voici ce qui a changé dans CivilCraft 0.9, par rapport à 0.8.1. CivilCraft 0.9 fait partie de CadCraft Studio 0.9 et de ses huit applications. Les grands axes sont les gabarits de corridor et de terrain, les accrochages pendant le dessin, l'analyse SIG, les études du soleil, de la production solaire, du confort et du vent sur un site, et deux modules complémentaires : Nuages de points et WaterCraft.
+Voici ce qui a changé dans CivilCraft 0.9, par rapport à 0.8.1. CivilCraft 0.9 fait partie de CadCraft Studio 0.9 et de ses huit applications. Les grands axes sont les gabarits de corridor et de terrain, les accrochages pendant le dessin, l'analyse SIG, les études du soleil, de la production solaire, du confort et du vent sur un site, et deux modules complémentaires : Nuages de points et WaterWorks.
 
 ## Nouveautés
 
@@ -37,9 +37,9 @@ Voici ce qui a changé dans CivilCraft 0.9, par rapport à 0.8.1. CivilCraft 0.9
 
 - Activez {{ui:Nuages de points}} dans {{ui:Paramètres}} › {{ui:Modules complémentaires}} ; un onglet Nuages de points apparaît dans le panneau de droite. Ouvrez un fichier LAS ou LAZ, nettoyez-le, classez-le en sol, végétation et bâtiments, calculez le sol, les courbes de niveau et les volumes, puis exportez en LAS ou LAZ. Voir [Nuages de points issus d'un drone ou d'un scanner](topic:point-clouds).
 
-### WaterCraft (module complémentaire)
+### WaterWorks (module complémentaire)
 
-- Activez {{ui:WaterCraft (distribution d'eau)}} dans {{ui:Paramètres}} › {{ui:Modules complémentaires}} ; un onglet WaterCraft apparaît. Il propose les demandes des abonnés, le débit incendie à chaque poteau, la coupure de conduite la plus importante, et l'âge de l'eau et le chlore, chacun enregistré en CSV. Voir [WaterCraft : demandes, débit incendie, coupures et âge de l'eau](topic:watercraft).
+- Activez {{ui:WaterWorks}} dans {{ui:Paramètres}} › {{ui:Modules complémentaires}} ; un onglet WaterWorks apparaît. Il propose les demandes des abonnés, le débit incendie à chaque poteau, la coupure de conduite la plus importante, et l'âge de l'eau et le chlore, chacun enregistré en CSV. Voir [WaterWorks : demandes, débit incendie, coupures et âge de l'eau](topic:waterworks).
 
 ### Travail à plusieurs
 
@@ -66,7 +66,7 @@ Voici ce qui a changé dans CivilCraft 0.9, par rapport à 0.8.1. CivilCraft 0.9
 - Les nuages de points ont été testés sur des fichiers fictifs, pas sur un vrai levé par drone. Seuls les LAS et LAZ sont lus.
 - L'analyse SIG a été testée sur des couches fictives.
 - L'ombre, la production solaire et le confort sont des estimations de planification ; le vent est un tri non validé. Rien de cela n'est une valeur de conception.
-- WaterCraft est un outil de calcul vérifié sur des réseaux fictifs. Un ingénieur en eau décide de la valeur des chiffres.
+- WaterWorks est un outil de calcul vérifié sur des réseaux fictifs. Un ingénieur en eau décide de la valeur des chiffres.
 - Les langues autres que l'anglais sont des brouillons de traduction automatique.
 - Les programmes d'installation Windows ne sont pas signés numériquement, et l'image disque macOS n'est pas notarisée.
 

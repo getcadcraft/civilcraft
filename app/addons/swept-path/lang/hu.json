@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Nem fér el parkolóhely: nagyobb telket vagy kisebb parkolóhelyeket adjon meg.",
   "sp.pk.fine": "A jármű úgy áll be a legnehezebb parkolóhelyre, hogy a szomszédait nem érinti, és a kormányzási határán belül marad.",
   "sp.pk.trouble": "{n} szomszédos parkolóhelyet érint, és {p} kormányzási vagy csuklóhatárt ér el.",
-  "sp.pk.note": "A legnehezebb parkolóhely az utolsó sor utolsó helye. A pálya a közlekedő sávból simított kanyar; egy valódi vezető ennél jobban vagy rosszabbul is járhat."
+  "sp.pk.note": "A legnehezebb parkolóhely az utolsó sor utolsó helye. A pálya a közlekedő sávból simított kanyar; egy valódi vezető ennél jobban vagy rosszabbul is járhat.",
+  "sp.fig.field": "Ábra",
+  "sp.fig.value": "Érték",
+  "sp.fig.source": "Honnan olvasva",
+  "sp.fig.check": "Személy által ellenőrizve",
+  "sp.fig.link": "a szöveg megnyitása",
+  "sp.fig.read": "olvasva: {date}",
+  "sp.fig.notchecked": "nincs ellenőrizve",
+  "sp.fig.checked": "ellenőrizve: {date}",
+  "sp.fig.tick": "Jelölje ellenőrzöttnek a(z) {field} értéket a forrásával egyeztetve",
+  "sp.fig.some": "{n} / {total} ábra ellenőrizve. Egy ábra addig nincs ellenőrizve, amíg személy be nem jelöli a hivatkozott szöveggel egyeztetve.",
+  "sp.fig.all": "Mind a {total} ábra ellenőrizve a forrásával egyeztetve.",
+  "sp.fig.dropped": "Kihagyott ábrák, mert forrásuk hiányos: {list}."
 }

@@ -109,5 +109,17 @@
   "sp.pk.nobays": "Ninguna plaza cabe: haga la parcela más grande o las plazas más pequeñas.",
   "sp.pk.fine": "El vehículo entra en la plaza más difícil sin tocar las vecinas y dentro de su límite de dirección.",
   "sp.pk.trouble": "{n} plazas vecinas son tocadas y se alcanzan {p} límites de dirección o de articulación.",
-  "sp.pk.note": "La plaza más difícil es la última de la última fila. La trayectoria es un giro suavizado desde el pasillo; un conductor real puede hacerlo mejor o peor."
+  "sp.pk.note": "La plaza más difícil es la última de la última fila. La trayectoria es un giro suavizado desde el pasillo; un conductor real puede hacerlo mejor o peor.",
+  "sp.fig.field": "Cifra",
+  "sp.fig.value": "Valor",
+  "sp.fig.source": "Dónde se leyó",
+  "sp.fig.check": "Comprobada por una persona",
+  "sp.fig.link": "abrir el texto",
+  "sp.fig.read": "consultado el {date}",
+  "sp.fig.notchecked": "sin comprobar",
+  "sp.fig.checked": "comprobada {date}",
+  "sp.fig.tick": "Marque {field} como comprobada frente a su fuente",
+  "sp.fig.some": "{n} de {total} cifras comprobadas. Una cifra no se considera comprobada hasta que una persona la marque frente al texto que cita.",
+  "sp.fig.all": "Las {total} cifras están marcadas como comprobadas frente a sus fuentes.",
+  "sp.fig.dropped": "Cifras excluidas porque su fuente estaba incompleta: {list}."
 }

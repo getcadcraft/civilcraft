@@ -1,11 +1,11 @@
 ---
 title: Perkara baharu dalam 0.9 (terdahulu)
-summary: Templat koridor dan templat rupa bumi, snap dan butang Pilih semasa melukis, analisis GIS dengan jadual atribut, kajian teduhan, hasil solar, keselesaan dan angin untuk tapak, paparan Render 3D, serta add-on Awan titik dan WaterCraft.
-keywords: perkara baharu 0.9, keluaran terdahulu, perkara baharu, 0.9, nota keluaran, templat koridor, templat rupa bumi, editor templat, keratan tipikal, beberapa koridor, snap, snaps, pilih, alih, salin, putar, tangen, render, render 3d, analisis gis, penampan, tindihan, sambung ruang, jadual atribut, gaya mengikut atribut, kajian teduhan, hasil solar, utci, keselesaan luar, kajian angin, openfoam, awan titik, las, laz, watercraft, aliran kebakaran, hidran, usia air, klorin, permintaan, tip alat, susun atur, nota keluaran, perubahan, 0.8, 0.8.1, versi, ciri baharu, hujan, ribut, pembentungan, limpahan, kerja tanah, imbangan, angkutan, laluan terbaik, kos terendah, penjajaran, kolam tahanan, saluran keluar, susut turun, ruang bebas, kemajuan, tinjauan, drone, timbunan, alamat ke tapak, lot, tanah, banjir, kestabilan cerun, bishop, mendapan, simpang, penandaan, papan tanda, jarak penglihatan, pelarasan, kuasa dua terkecil, terabas, lombong terbuka, model blok, pautan radio, fresnel, suis landasan, persilangan, bahasa, masalah, langsung, dwg
-from: 4664522c
+summary: Templat koridor dan templat rupa bumi, snap dan butang Pilih semasa melukis, analisis GIS dengan jadual atribut, kajian teduhan, hasil solar, keselesaan dan angin untuk tapak, paparan Render 3D, serta add-on Awan titik dan WaterWorks.
+keywords: perkara baharu 0.9, keluaran terdahulu, perkara baharu, 0.9, nota keluaran, templat koridor, templat rupa bumi, editor templat, keratan tipikal, beberapa koridor, snap, snaps, pilih, alih, salin, putar, tangen, render, render 3d, analisis gis, penampan, tindihan, sambung ruang, jadual atribut, gaya mengikut atribut, kajian teduhan, hasil solar, utci, keselesaan luar, kajian angin, openfoam, awan titik, las, laz, waterworks, aliran kebakaran, hidran, usia air, klorin, permintaan, tip alat, susun atur, nota keluaran, perubahan, 0.8, 0.8.1, versi, ciri baharu, hujan, ribut, pembentungan, limpahan, kerja tanah, imbangan, angkutan, laluan terbaik, kos terendah, penjajaran, kolam tahanan, saluran keluar, susut turun, ruang bebas, kemajuan, tinjauan, drone, timbunan, alamat ke tapak, lot, tanah, banjir, kestabilan cerun, bishop, mendapan, simpang, penandaan, papan tanda, jarak penglihatan, pelarasan, kuasa dua terkecil, terabas, lombong terbuka, model blok, pautan radio, fresnel, suis landasan, persilangan, bahasa, masalah, langsung, dwg
+from: 76946178
 ---
 
-Inilah yang berubah dalam CivilCraft 0.9, berbanding 0.8.1. CivilCraft 0.9 ialah sebahagian daripada CadCraft Studio 0.9 dan lapan aplikasinya. Bahagian utama ialah templat koridor dan rupa bumi, snap semasa melukis, analisis GIS, kajian matahari, hasil solar, keselesaan dan angin tapak, serta dua add-on: Awan titik dan WaterCraft.
+Inilah yang berubah dalam CivilCraft 0.9, berbanding 0.8.1. CivilCraft 0.9 ialah sebahagian daripada CadCraft Studio 0.9 dan lapan aplikasinya. Bahagian utama ialah templat koridor dan rupa bumi, snap semasa melukis, analisis GIS, kajian matahari, hasil solar, keselesaan dan angin tapak, serta dua add-on: Awan titik dan WaterWorks.
 
 ## Baharu
 
@@ -37,9 +37,9 @@ Inilah yang berubah dalam CivilCraft 0.9, berbanding 0.8.1. CivilCraft 0.9 ialah
 
 - Hidupkan {{ui:Awan titik}} dalam {{ui:Tetapan}} › {{ui:Add-on}}; tab Awan titik muncul dalam panel kanan. Buka fail LAS atau LAZ, bersihkannya, asingkan kepada tanah, tumbuhan dan bangunan, bina tanah, kontur dan isipadu, dan eksport LAS atau LAZ. Lihat [Awan titik daripada drone atau pengimbas](topic:point-clouds).
 
-### WaterCraft (add-on)
+### WaterWorks (add-on)
 
-- Hidupkan {{ui:WaterCraft (pengagihan air)}} dalam {{ui:Tetapan}} › {{ui:Add-on}}; tab WaterCraft muncul. Ia mempunyai permintaan daripada pelanggan, aliran kebakaran di setiap hidran, gangguan paip utama mana yang paling penting, serta usia air dan klorin, setiap satu disimpan sebagai CSV. Lihat [WaterCraft: permintaan, aliran kebakaran, gangguan dan usia air](topic:watercraft).
+- Hidupkan {{ui:WaterWorks}} dalam {{ui:Tetapan}} › {{ui:Add-on}}; tab WaterWorks muncul. Ia mempunyai permintaan daripada pelanggan, aliran kebakaran di setiap hidran, gangguan paip utama mana yang paling penting, serta usia air dan klorin, setiap satu disimpan sebagai CSV. Lihat [WaterWorks: permintaan, aliran kebakaran, gangguan dan usia air](topic:waterworks).
 
 ### Bekerja bersama
 
@@ -66,7 +66,7 @@ Inilah yang berubah dalam CivilCraft 0.9, berbanding 0.8.1. CivilCraft 0.9 ialah
 - Awan titik diuji pada fail rekaan, bukan tinjauan drone sebenar. Hanya LAS dan LAZ dibaca.
 - Analisis GIS diuji pada lapisan rekaan.
 - Teduhan, solar dan keselesaan ialah anggaran perancangan; angin ialah saringan yang belum disahkan. Tiada satu pun daripadanya ialah nilai reka bentuk.
-- WaterCraft ialah alat pengiraan yang disemak pada rangkaian rekaan. Seorang jurutera air memutuskan nilai nombor-nombor itu.
+- WaterWorks ialah alat pengiraan yang disemak pada rangkaian rekaan. Seorang jurutera air memutuskan nilai nombor-nombor itu.
 - Bahasa selain Inggeris ialah draf mesin.
 - Pemasang Windows tidak ditandatangani kod, dan imej cakera macOS tidak dinotarikan.
 

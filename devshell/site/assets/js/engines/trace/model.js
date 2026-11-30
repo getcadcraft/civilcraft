@@ -5,13 +5,15 @@
  * A Spec holds requirements (a tree: parent/child), typed links between items and the things that satisfy or verify them, and the evidence
  * (test results, documents). Everything is plain data so a host can keep it in the file. Nothing is deleted: `retire` marks an item.
  *
- *   item   { id, kind: 'requirement'|'element'|'test'|'document'|'hazard'|'other', title, text, status, parent?, attrs{}, retired? }
+ *   item   { id, kind: 'requirement'|'element'|'test'|'document'|'hazard'|'other'|'design'|'implementation', title, text, status, parent?, attrs{}, retired? }
  *   link   { from, to, type: 'satisfies'|'verifies'|'derives'|'refines'|'mitigates'|'references' }
  *            requirement ←satisfies— element · requirement ←verifies— test · child —derives→ parent (a decomposition)
  *   result { test, outcome: 'pass'|'fail'|'blocked'|'not-run', at?, by?, note?, evidence? }   the newest per test counts
  * Every check returns Problems-shape problems (KICKOFF rule 29), source kind `engine`.
  */
-export const KINDS = ['requirement', 'element', 'test', 'document', 'hazard', 'other'];
+import { msg } from './messages.js';
+export { msg, setTranslator } from './messages.js';
+export const KINDS = ['requirement', 'element', 'test', 'document', 'hazard', 'other', 'design', 'implementation'];   // design, implementation: the V's stages (0.12 EC.22, vee.js); 'element' stays a design
 export const LINK_TYPES = ['satisfies', 'verifies', 'derives', 'refines', 'mitigates', 'references'];
 export const STATUSES = ['draft', 'proposed', 'approved', 'implemented', 'verified', 'rejected'];
 export const OUTCOMES = ['pass', 'fail', 'blocked', 'not-run'];
@@ -28,8 +30,8 @@ export class Spec {
   /** Add or replace one item. Returns the stored item or null (the reason is pushed to this.errors). */
   add(it) {
     const id = clean(it?.id, LIMITS.id).trim();
-    if (!id) { this.errors.push('An item has no id.'); return null; }
-    if (this.items.size >= LIMITS.items && !this.items.has(id)) { this.errors.push('Too many items (limit ' + LIMITS.items + ').'); return null; }
+    if (!id) { this.errors.push(msg('cctrace.noid')); return null; }
+    if (this.items.size >= LIMITS.items && !this.items.has(id)) { this.errors.push(msg('cctrace.toomany.items', { max: LIMITS.items })); return null; }
     const kind = KINDS.includes(it.kind) ? it.kind : 'requirement';
     const attrs = {}; let n = 0;
     for (const [k, v] of Object.entries(it.attrs && typeof it.attrs === 'object' ? it.attrs : {})) { if (n++ >= LIMITS.attrs) break; if (k !== '__proto__') attrs[clean(k, 80)] = clean(v, LIMITS.attrValue); }
@@ -40,16 +42,16 @@ export class Spec {
   get(id) { return this.items.get(id) || null; }
   retire(id) { const it = this.items.get(id); if (it) it.retired = true; return !!it; }
   link(from, to, type) {
-    if (!LINK_TYPES.includes(type)) { this.errors.push('Unknown link type "' + clean(type, 40) + '".'); return false; }
+    if (!LINK_TYPES.includes(type)) { this.errors.push(msg('cctrace.linktype', { type: clean(type, 40) })); return false; }
     from = clean(from, LIMITS.id); to = clean(to, LIMITS.id);
-    if (from === to) { this.errors.push('An item cannot link to itself (' + from + ').'); return false; }
-    if (this.links.length >= LIMITS.links) { this.errors.push('Too many links.'); return false; }
+    if (from === to) { this.errors.push(msg('cctrace.selflink', { id: from })); return false; }
+    if (this.links.length >= LIMITS.links) { this.errors.push(msg('cctrace.toomany.links')); return false; }
     if (this.links.some((l) => l.from === from && l.to === to && l.type === type)) return true;
     this.links.push({ from, to, type }); return true;
   }
   /** Record a test outcome. */
   record(r) {
-    if (!OUTCOMES.includes(r?.outcome)) { this.errors.push('Unknown outcome.'); return false; }
+    if (!OUTCOMES.includes(r?.outcome)) { this.errors.push(msg('cctrace.outcome')); return false; }
     this.results.push({ test: clean(r.test, LIMITS.id), outcome: r.outcome, at: Number.isFinite(Date.parse(r.at)) ? new Date(Date.parse(r.at)).toISOString() : null, by: clean(r.by, 120), note: clean(r.note, 1000), evidence: clean(r.evidence, 500) });
     return true;
   }
@@ -69,7 +71,7 @@ export class Spec {
   toJSON() { return { format: 'cadcraft-trace', version: 1, name: this.name, items: [...this.items.values()], links: this.links, results: this.results }; }
   static fromJSON(o) {
     const s = new Spec(o?.name);
-    if (!o || o.format !== 'cadcraft-trace') { s.errors.push('Not a CadCraft trace file.'); return s; }
+    if (!o || o.format !== 'cadcraft-trace') { s.errors.push(msg('cctrace.notfile')); return s; }
     for (const i of Array.isArray(o.items) ? o.items : []) s.add(i);
     for (const l of Array.isArray(o.links) ? o.links : []) s.link(l.from, l.to, l.type);
     for (const r of Array.isArray(o.results) ? o.results : []) s.record(r);

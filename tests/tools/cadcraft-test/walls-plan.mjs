@@ -953,6 +953,50 @@ console.log('== 0.10.1 wall centre-line snap, WALLDIM between centre lines, WALL
   await h4.type('1000');
 }
 
+{
+  // #1973 (0.12): the centre line has an Intersection snap, and a dimension drawn centre line to centre line stays tied to the walls
+  await imp('dims-ors-cmd.js');   // the page loads it (cadcraft.js): it installs the dimension tie hook
+  const S = await imp('walls-snap.js');
+  const wall = (ax, ay, bx, by, id) => ({ id, a: { x: ax, y: ay }, b: { x: bx, y: by }, t: 100 });
+  let c = S.wallAxisSnaps([wall(0, 1000, 3000, 1000, 1), wall(1200, 0, 1200, 3000, 2)], { x: 1210, y: 1015 }, 50, new Set(['int']));
+  ok(c.length === 1 && c[0].kind === 'int' && near(c[0].x, 1200) && near(c[0].y, 1000), 'snap: where two centre lines cross', c);
+  c = S.wallAxisSnaps([wall(0, 1000, 3000, 1000, 1)], { x: 705, y: 990 }, 50, new Set(['int']), null, undefined, [{ a: { x: 700, y: 0 }, b: { x: 700, y: 2000 } }]);
+  ok(c.length === 1 && near(c[0].x, 700) && near(c[0].y, 1000), 'snap: where a centre line crosses a drawn line', c);
+
+  const h = harness();
+  const r = room(h.doc);   // centre lines x = 0, x = 4000, y = 0, y = 3000
+  const part = addWall(h.doc, [1500, 0], [1500, 3000]);
+  const lastDim = () => [...h.doc.model.values()].filter((e) => e.type === 'dim').pop();
+  await h.type('DIMLINEAR', '0,700', '1500,700', '750,1000');   // along the centre lines, not at an end or the middle
+  const id = lastDim().id, d0 = h.doc.get(id);
+  ok(d0.assoc && /^wt\d+$/.test(d0.assoc.p1?.g) && /^wt\d+$/.test(d0.assoc.p2?.g), 'a dimension drawn centre line to centre line is tied to both walls', d0.assoc);
+  const shift = (wid, dx) => h.doc.change('MOVE', () => { const e = h.doc.get(wid); h.doc.update(wid, { ...e, x: e.x + dx }); });
+  shift(part.id, 300);
+  ok(near(h.doc.get(id).p2.x, 1800) && near(h.doc.get(id).p2.y, 700) && near(h.doc.get(id).p1.x, 0), 'moving the wall: the dimension follows and reads 1800', [h.doc.get(id).p1, h.doc.get(id).p2]);
+  h.doc.undo();
+  ok(near(h.doc.get(id).p2.x, 1500), 'one undo puts both back');
+  await h.type('WALLDIM'); await h.click(750, 1000); await h.type('2000');
+  ok(near(M(h.doc, part.id).a.x, 2000) && near(h.doc.get(id).p2.x, 2000) && near(h.doc.get(id).p1.x, 0) && h.doc.get(id).assoc?.p2, 'Edit by dimension 1500 -> 2000: the wall moves, the dimension reads 2000 and is still tied', [M(h.doc, part.id).a, h.doc.get(id).p2, h.log.slice(-2)]);
+  // corner nodes: each point is inside two walls; the dimension follows the wall it measures across
+  await h.type('DIMLINEAR', '0,0', '4000,0', '2000,-600');
+  const cid = lastDim().id;
+  shift(r.e.id, 500);
+  ok(near(h.doc.get(cid).p2.x, 4500) && near(h.doc.get(cid).p1.x, 0), 'corner to corner: it follows the east wall', [h.doc.get(cid).p1, h.doc.get(cid).p2]);
+  // saved and reopened, the tie holds
+  const { saveDwg } = await imp('dwg-save.js'), { readDwg } = await imp('dwg/read.js'), { importDwg } = await imp('dwg-import.js'), { writeDxf2000 } = await imp('dxf2000.js'), { readDxf } = await imp('dxf.js'), { Doc } = await imp('doc.js');
+  for (const [label, read] of [['DWG 2018', () => importDwg(readDwg(saveDwg(h.doc, { version: '2018' }).bytes), { versionTag: 'x' })], ['DXF 2000', () => readDxf(writeDxf2000(h.doc).text)]]) {
+    const b = new Doc(); b.load(read());
+    const bd = [...b.model.values()].find((e) => e.type === 'dim' && Math.abs(e.p2.x - 2000) < 1e-6 && Math.abs(e.p2.y - 700) < 1e-6);
+    const bw = [...b.model.values()].filter(W.isWall).find((e) => Math.abs(W.model(e).a.x - 2000) < 1e-6);
+    if (!bd || !bw) { ok(false, label + ': the dimension and the wall are there'); continue; }
+    b.change('MOVE', () => b.update(bw.id, { ...b.get(bw.id), x: b.get(bw.id).x + 100 }));
+    ok(near(b.get(bd.id).p2.x, 2100), label + ': after reopening, moving the wall still moves the dimension', b.get(bd.id).p2);
+  }
+  // a point beside a wall's face is not on a centre line: not tied
+  await h.type('DIMLINEAR', '50,700', '1950,700', '1000,1200');
+  ok(!lastDim().assoc, 'face to face points are not tied');
+}
+
 // ======================================================================== done
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
