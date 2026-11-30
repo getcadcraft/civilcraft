@@ -2,7 +2,7 @@
 title: What's new in 0.10 (earlier)
 summary: Railroads with spirals, cant, track corridors, turnouts and clearance envelopes, the Swept path add-on for vehicles, big surveys that stay smooth when you zoom, and the concept stage with BimCraft and ModelCraft.
 section: start
-order: 7
+order: 8
 keywords: whats new 0.10, earlier release, whats new, what's new, 0.10, release notes, changelog, changes, version, new features, railroad, railway, rail, rail alignment, spiral, transition, cant, track, track corridor, ballast, sleepers, formation, turnout, crossover, clearance envelope, swept path, vehicle, truck, trailer, turning, big survey, large surface, outline, zoom, survey points, labels, concept stage, massing, building lines, boundary, ground surface, undo, paving, lawns, regulations, pro layouts, trackpad, swipe, tour
 ---
 

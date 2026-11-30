@@ -2,7 +2,7 @@
 title: What's new in 0.9 (earlier)
 summary: Corridor and terrain templates, snaps and Pick buttons while drafting, GIS analysis with an attribute table, shade, solar yield, comfort and wind studies for a site, a 3D Render view, and the Point clouds and WaterWorks add-ons.
 section: start
-order: 8
+order: 9
 keywords: whats new 0.9, earlier release, whats new, 0.9, release notes, corridor templates, terrain templates, template editor, typical section, several corridors, snap, snaps, pick, move, copy, rotate, tangent, render, 3d render, gis analysis, buffer, overlay, spatial join, attribute table, style by attribute, shade study, solar yield, utci, outdoor comfort, wind study, openfoam, point clouds, las, laz, waterworks, fire flow, hydrant, water age, chlorine, demands, tooltips, layout, whats new, what's new, release notes, changelog, changes, 0.8, 0.8.1, version, new features, rain, storm, ponding, overtopping, earthwork, balance, cut and fill, haul, best route, least cost, alignment, detention pond, outlet, drawdown, freeboard, progress, survey, drone, stockpile, address to site, parcel, soil, flood, slope stability, bishop, settlement, junction, striping, signs, sight distance, adjustment, least squares, traverse, open pit, block model, radio link, fresnel, turnout, crossover, languages, problems, live, dwg
 ---
 

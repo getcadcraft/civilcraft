@@ -93,7 +93,10 @@ $__shell_07 = !empty($__build['is_dev']) || (preg_match('/^\d{1,3}\.\d{1,3}(\.\d
 $__shell_ui = !empty($__build['is_dev']) || (preg_match('/^\d{1,3}\.\d{1,3}(\.\d{1,3})?$/', $__ver) === 1 && version_compare($__ver, '0.6', '>='));
 // 2026-11-28 (owner): Appearance reads Theme, Interface style, Icons, Toolbar, Sizes and panels, Screen, Full-screen crosshair (lab builds only:
 // released builds share this file and keep page order). app-settings.js sorts a group's sections by data-sec-order.
-$__secOrd = static fn(int $n): string => !empty($__build['is_dev']) ? ' data-sec-order="' . $n . '"' : '';
+// FX.692 (owner 2026-11-30): what was lab-only in this dialog ships from 0.12.1 (the new section order, This app / Every app, the hardware report preview,
+// the view cube's place, the "Don't show this again" list, Toolbar rows Automatic).
+$__setShip = (!empty($__build['is_dev']) || version_compare((string)($__build['version'] ?? '0'), '0.12.1', '>='));
+$__secOrd = static fn(int $n): string => $__setShip ? ' data-sec-order="' . $n . '"' : '';
 ?>
 <?php if ($__shell_ui): /* 0.6 DF.28: the interface size before the app's own scripts measure anything (app-settings.js keeps it after) */ ?>
 <script>(function () { try { var v = JSON.parse(localStorage.getItem(<?= json_embed('cc-app-settings:' . $app['slug']) ?>) || '{}').ui; if (typeof v === 'number' && v >= 0.8 && v <= 1.4 && v !== 1) { document.documentElement.style.setProperty('--shell-ui', String(v)); document.documentElement.classList.add('shell-ui-sized'); } } catch (e) {} })();</script>
@@ -101,7 +104,7 @@ $__secOrd = static fn(int $n): string => !empty($__build['is_dev']) ? ' data-sec
 <?php if ($__shell_07): /* 0.7 PANEL-COMPACT: the layout density before first paint (html[data-cc-density]; Comfortable sets nothing) */ ?>
 <script>(function () { try { var v = JSON.parse(localStorage.getItem(<?= json_embed('cc-app-settings:' . $app['slug']) ?>) || '{}').density; if (v === 'compact') document.documentElement.setAttribute('data-cc-density', 'compact'); } catch (e) {} })();</script>
 <?php endif; ?>
-<dialog class="shell-settings<?= method_exists('AppBuilds', 'wideSettings') && AppBuilds::wideSettings($__build) ? ' shell-settings-wide' : '' ?>" data-app-settings data-app="<?= e($app['slug']) ?>" data-app-name="<?= e($app['name']) ?>"<?= $__panels ? ' data-panels="' . e(implode(' ', $__panels)) . '"' : '' ?><?= $__shell_ui ? ' data-shell-ui' : '' ?><?= $__shell_07 ? ' data-shell-07' : '' ?><?= !empty($__build['is_dev']) && (($__build['manifest']['toolbarRows'] ?? null) === 'auto') ? ' data-tb-rows-default="auto"' : '' ?> aria-labelledby="shell-settings-h">
+<dialog class="shell-settings<?= method_exists('AppBuilds', 'wideSettings') && AppBuilds::wideSettings($__build) ? ' shell-settings-wide' : '' ?>" data-app-settings data-app="<?= e($app['slug']) ?>" data-app-name="<?= e($app['name']) ?>"<?= $__panels ? ' data-panels="' . e(implode(' ', $__panels)) . '"' : '' ?><?= $__shell_ui ? ' data-shell-ui' : '' ?><?= $__shell_07 ? ' data-shell-07' : '' ?><?= $__setShip && (($__build['manifest']['toolbarRows'] ?? null) === 'auto') ? ' data-tb-rows-default="auto"' : '' ?> aria-labelledby="shell-settings-h">
   <form method="dialog" class="shell-dlg">
     <div class="shell-dlg-head">
       <h2 id="shell-settings-h"><?= Lang::e('shell.settings.title', $__an) ?></h2>
@@ -156,7 +159,7 @@ $__secOrd = static fn(int $n): string => !empty($__build['is_dev']) ? ' data-sec
         </div>
         </div>
         </div>
-        <?php if (!empty($__build['is_dev'])): /* 0.11 UI.7 (1), lab (dev) builds only (rule 62): the pick is this app's by default; "This app" / "Every app" says where it goes
+        <?php if ($__setShip): /* 0.11 UI.7 (1), lab (dev) builds only (rule 62): the pick is this app's by default; "This app" / "Every app" says where it goes
            (app-settings.js wsScope: cc-workspace-app for this app, cc-workspace for every app, cc-workspace-every = the apps that follow every app) */ ?>
         <p class="shell-hint-text" id="shell-ws-scope-h"><?= Lang::e('shell.ws.scope') ?></p>
         <div class="shell-seg" role="radiogroup" aria-labelledby="shell-ws-scope-h" data-ws-scope-set>
@@ -307,7 +310,7 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
         <label class="shell-check"><input type="checkbox" name="hwNoShare" data-hw-noshare> <span data-hw-label><?= Lang::e('shell.hw.noshare') ?></span></label>
         <p class="shell-hint-text"><?= Lang::e('shell.hw.why') ?></p>
         <p class="shell-hint-text" data-hw-default></p>
-<?php if (!empty($__build['is_dev'])): /* NET.1 (Lucas, Discord 2026-11-12): the desktop box is a plain opt-in ("Share …", ticked = sent), and anyone can
+<?php if ($__setShip): /* NET.1 (Lucas, Discord 2026-11-12): the desktop box is a plain opt-in ("Share …", ticked = sent), and anyone can
          read the exact report this app would send (compute/report.js keeps it in window.ccHardwarePreview; nothing is sent to show it). */ ?>
         <details class="shell-hint-text" data-hw-preview>
           <summary><?= Lang::e('shell.hw.preview') ?></summary>
@@ -316,7 +319,7 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
         </details>
 <?php endif; ?>
       </fieldset>
-<?php if (!empty($__build['is_dev'])): /* owner 2026-11-28: the view cube sits in the same spot in every app; top or bottom is chosen here (localStorage cc-viewcube-at; viewcube.js) */ ?>
+<?php if ($__setShip): /* owner 2026-11-28: the view cube sits in the same spot in every app; top or bottom is chosen here (localStorage cc-viewcube-at; viewcube.js) */ ?>
       <fieldset data-sec-group="interface" class="shell-set" data-viewcube-set<?= $__secOrd(8) ?>>
         <legend><?= Lang::e('shell.viewcube.legend') ?></legend>
         <div class="shell-seg" role="radiogroup" aria-label="<?= Lang::e('shell.viewcube.legend') ?>">
@@ -326,7 +329,7 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
         <p class="shell-hint-text"><?= Lang::e('shell.viewcube.hint') ?></p>
       </fieldset>
 <?php endif; ?>
-<?php if (!empty($__build['is_dev'])): /* 0.8 D8.14: one switch for every app's full-screen crosshair (localStorage cc-crosshair; app-crosshair.js) */ ?>
+<?php if ($__setShip): /* 0.8 D8.14: one switch for every app's full-screen crosshair (localStorage cc-crosshair; app-crosshair.js); releases from 0.12.1 (FX.689) */ ?>
       <fieldset data-sec-group="interface" class="shell-set" data-crosshair-set<?= $__secOrd(7) ?>>
         <legend><?= Lang::e('shell.crosshair.legend') ?></legend>
         <label class="shell-check"><input type="checkbox" name="crosshairAll" data-crosshair-all> <?= Lang::e('shell.crosshair.all') ?></label>
@@ -343,7 +346,7 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
         <label class="shell-check"><input type="checkbox" name="toursAll" data-tours-all> <?= Lang::e('shell.tours.all') ?></label>
         <p class="shell-hint-text"><?= Lang::e('shell.tours.hint') ?></p>
       </fieldset>
-<?php if (!empty($__build['is_dev'])): /* 2026-11-12 (owner: "can those be reset from settings??"): every "Don't show this again" / "Don't ask again" in one list, each with Show again (app-settings.js fills it) */ ?>
+<?php if ($__setShip): /* 2026-11-12 (owner: "can those be reset from settings??"): every "Don't show this again" / "Don't ask again" in one list, each with Show again (app-settings.js fills it) */ ?>
       <fieldset data-sec-group="other" class="shell-set" data-hidden-set>
         <legend><?= Lang::e('shell.hidden.legend') ?></legend>
         <p class="shell-hint-text"><?= Lang::e('shell.hidden.lede') ?></p>
@@ -385,12 +388,12 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
             <label><input type="radio" name="tbRows" value="wrap"> <i class="bi bi-text-wrap" aria-hidden="true"></i> <?= Lang::e('shell.settings.tb.rows.wrap') ?></label>
             <label><input type="radio" name="tbRows" value="2"> <i class="bi bi-layout-split" aria-hidden="true"></i> <?= Lang::e('shell.settings.tb.rows.2') ?></label>
             <label><input type="radio" name="tbRows" value="1"> <i class="bi bi-distribute-vertical" aria-hidden="true"></i> <?= Lang::e('shell.settings.tb.rows.1') ?></label>
-            <?php if (!empty($__build['is_dev'])): /* 0.11 UI.17 (owner 2026-11-21): Automatic = one row when wrapping would take three or more; lab builds only */ ?>
+            <?php if ($__setShip): /* 0.11 UI.17 (owner 2026-11-21): Automatic = one row when wrapping would take three or more; lab builds only */ ?>
             <label><input type="radio" name="tbRows" value="auto"> <i class="bi bi-magic" aria-hidden="true"></i> <?= Lang::e('shell.settings.tb.rows.auto') ?></label>
             <?php endif; ?>
           </div>
           <p class="shell-hint-text"><?= Lang::e('shell.settings.tb.rows.hint') ?></p>
-          <?php if (!empty($__build['is_dev'])): ?><p class="shell-hint-text"><?= Lang::e('shell.settings.tb.rows.auto.hint') ?></p><?php endif; ?>
+          <?php if ($__setShip): ?><p class="shell-hint-text"><?= Lang::e('shell.settings.tb.rows.auto.hint') ?></p><?php endif; ?>
         </div>
         <?php endif; ?>
         <div data-tb-touch-row hidden>
@@ -449,7 +452,7 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
       <?php endif; ?>
 
       <?php if (AppBuilds::devices($__build)): /* 0.8 Track ID: input devices, every app or this app (assets/js/app-devices-ui.js fills it) */ ?>
-      <fieldset data-sec-group="<?= !empty($__build['is_dev']) ? 'input' : 'other' ?>" class="shell-set shell-set-wide" data-dev-set>
+      <fieldset data-sec-group="<?= $__setShip ? 'input' : 'other' ?>" class="shell-set shell-set-wide" data-dev-set>
         <legend><?= Lang::e('shell.dev.legend') ?></legend>
         <div data-dev-settings><p class="shell-hint-text"><?= Lang::e('shell.input.loading') ?></p></div>
       </fieldset>

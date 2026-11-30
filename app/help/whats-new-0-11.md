@@ -2,7 +2,7 @@
 title: What's new in 0.11 (earlier)
 summary: Spirals between curves of different radii, circular vertical curves by radius, a table of an alignment's elements, a PVI table, station tables for corridors, junctions and pads that meet roads, pipe run profiles, drainage rule sets, utility networks, BCF issues, and more for swept paths and WaterWorks.
 section: start
-order: 6
+order: 7
 keywords: whats new 0.11, earlier release, whats new, what's new, 0.11, release notes, changelog, changes, version, new features, clothoid, spiral, compound curve, reverse curve, vertical curve, radius, circcurve, landxml, alignment table, elements, stations, gisement, gons, french csv, pvi table, pick, slope, lock, corridor, named values, station table, widths, depths, cross slopes, pad corners, feature lines, breaklines, slope to a surface, junction, intersection, pipe run profile, hgl, drainage rule sets, rainfall, pipe materials, roughness, utility networks, openstreetmap, bcf, issues, profile, sections, measure, volumes, swept path, clearance, vehicle files, waterworks, scenarios, leakage, calibration, pump scheduling, land records, field walk, parcels, wastewater, french, dock, interface style, icons, theme
 ---
 

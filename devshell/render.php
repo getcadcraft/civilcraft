@@ -178,7 +178,7 @@ ob_start();
   <script type="module" src="<?= e($__build['url'] . $__manifest['module']) ?>"></script>
 <?php endif; ?>
 </head>
-<body class="app-shell layer-<?= e($app['layer'] ?? 'red') ?>">
+<body class="app-shell layer-<?= e($app['layer'] ?? 'red') ?><?= ($__build['is_dev'] || version_compare((string)$__ver, '0.12.1', '>=')) ? ' shell-lab' : '' /* FX.692: as app-shell.inc, releases from 0.12.1 carry what was built under this class */ ?>">
 <?php if ($__relDefaults && is_file(__DIR__ . '/site/core/components/app-splash.inc')) {   /* the start-up splash (owner 2026-11-27 / 2026-11-29), first in <body> as on the site */
     if (!function_exists('env')) { function env(string $k, mixed $d = null): mixed { return $k === 'APP_SPLASH' ? '1' : $d; } }
     require __DIR__ . '/site/core/components/app-splash.inc';
@@ -231,7 +231,7 @@ ob_start();
 <script type="application/json" id="cc-phone"><?= json_embed(['app' => $app['slug'], 'phone' => (object)$__phone]) ?></script>
 <script src="<?= $R ?>assets/js/app-phone.js" defer></script>
 <?php endif; ?>
-<?php if ($__build['is_dev']): /* FX.43: as app-shell.inc, lab (dev) builds only: the full-screen crosshair, the toolbars torn into their own window, the "menus don't fit" question, units on import */ ?>
+<?php if ($__build['is_dev'] || version_compare((string)$__ver, '0.12.1', '>=')): /* FX.43 + FX.689: as app-shell.inc, lab builds and releases from 0.12.1: the full-screen crosshair, the toolbars torn into their own window, the "menus don't fit" question, units on import */ ?>
 <script src="<?= $R ?>assets/js/app-crosshair.js" defer></script>
 <script type="module" src="<?= $R ?>assets/js/app-toolbar-tear.js"></script>
 <script type="module" src="<?= $R ?>assets/js/app-fit.js"></script>
@@ -245,7 +245,7 @@ ob_start();
 <script src="<?= $R ?>assets/js/app-propgrid.js" defer></script>
 <?php endif; ?>
 <?php if ($__input = AppBuilds::input($__build)): ?>
-<script type="application/json" id="cc-input"><?= json_embed(['app' => $app['slug'], 'appName' => $app['name'], 'registry' => $__input]) ?></script>
+<script type="application/json" id="cc-input"><?= json_embed(['app' => $app['slug'], 'appName' => $app['name'], 'registry' => $__input, 'lab' => ($__build['is_dev'] || version_compare((string)$__ver, '0.12.1', '>='))]) ?></script>
 <script type="module" src="<?= $R ?>assets/js/app-input-ui.js"></script>
 <?php endif; ?>
 <?php if (AppBuilds::hardware($__build)): /* hardware specs (0.7 HW.2): same report and switch as the site; desktop opt-in */ ?>
@@ -253,7 +253,7 @@ ob_start();
 <script type="module" src="<?= $R ?>assets/js/app-hardware.js"></script>
 <?php endif; ?>
 <?php if (AppBuilds::problems($__build)): /* FX.43: Problems, as app-shell.inc prints it (panel 1 = frozen releases, 2 = dev builds) */ ?>
-<script type="application/json" id="cc-problems"><?= json_embed(['app' => $app['slug'], 'appName' => $app['name'], 'panel' => $__build['is_dev'] ? 2 : 1]) ?></script>
+<script type="application/json" id="cc-problems"><?= json_embed(['app' => $app['slug'], 'appName' => $app['name'], 'panel' => ($__build['is_dev'] || version_compare((string)$__ver, '0.12.1', '>=')) ? 2 : 1]) ?></script>
 <script type="module" src="<?= $R ?>assets/js/app-problems.js"></script>
 <?php endif; ?>
 <?php if (AppBuilds::devices($__build)): /* input devices (0.8 Track ID): same module and settings as the site */ ?>
@@ -262,7 +262,7 @@ ob_start();
 <?php endif; ?>
 <?php if (is_file($__appDir . '/addons.js') && ($__manifest['addons'] ?? null) !== 'own'): /* FX.43: the shell's add-on boot for builds with the loader and no loader start of their own, as app-shell.inc. It works offline: bundled add-ons and packages added from a file; its licence files make no call (a paid item needs the entitlement a signed-in site gives, and says so). */ ?>
 <script type="application/json" id="cc-addons"><?= json_embed(['app' => $app['slug'], 'appName' => $app['name'], 'build' => $__build['url'], 'bundled' => is_file($__appDir . '/addons/index.json'),
-    'apiVersion' => AppBuilds::problems($__build) ? (($__build['is_dev'] || version_compare((string)$__ver, '0.9', '>=')) ? '1.4' : '1.3') : '1.0']) ?></script>
+    'apiVersion' => AppBuilds::problems($__build) ? (($__build['is_dev'] || version_compare((string)$__ver, '0.12.1', '>=')) ? '1.5' : (version_compare((string)$__ver, '0.9', '>=') ? '1.4' : '1.3'))   /* FX.693 (owner 2026-11-30): 1.5 from 0.12.1, as app-shell.inc */ : '1.0']) ?></script>
 <script type="module" src="<?= $R ?>assets/js/app-addons.js"></script>
 <?php endif; ?>
 <?php if ($edition !== null && is_file($__appDir . '/addons.js')): /* AK.1: the account's add-ons in a packed page; idle until Studio sets window.ccEdition = 'desktop' (app-addons-account-mount.js) */ ?>

@@ -86,7 +86,8 @@ a:hover { text-decoration-thickness: 2px; }
   padding-inline: 1rem;
 }
 @media (min-width: 768px) { .container, .container-cc { padding-inline: 1.5rem; } }
-@media (min-width: 1248px) { .container, .container-cc { max-width: calc(var(--container) + 3rem); } }
+/* Past the base width the sheet takes half of the spare room, so the side margins are split (owner 2026-11-30); it stops growing at +12rem. */
+@media (min-width: 1248px) { .container, .container-cc { max-width: clamp(calc(var(--container) + 3rem), calc(50vw + (var(--container) + 3rem) / 2), calc(var(--container) + 15rem)); } }
 
 .skip-link {
   position: absolute; left: 1rem; top: -3.75rem; z-index: 100;
@@ -658,7 +659,7 @@ body:not(.app-shell) > main { flex: 1 0 auto; }
 .tb-links { display: grid; grid-template-columns: 1fr 1fr; }
 .tb-col { padding: 1rem .9rem 1.1rem; border-bottom: var(--pen-1) solid var(--ink); }
 .tb-col:nth-child(odd) { border-right: var(--pen-1) solid var(--ink); }
-.tb-col h2 { font-size: var(--fs-base); font-stretch: 112%; margin: 0 0 .5rem; }
+.tb-col h2 { font-size: var(--fs-base); font-stretch: 112%; margin: 0 0 .5rem; color: var(--action); }   /* blueprint blue (owner 2026-11-30) */
 .tb-col ul { list-style: none; margin: 0; padding: 0; }
 .tb-col li { margin: .1rem 0; }
 .tb-col a { color: var(--ink); text-decoration: none; display: inline-flex; align-items: center; gap: .45rem; padding: .3rem 0; min-height: 2rem; }
@@ -689,7 +690,7 @@ body:not(.app-shell) > main { flex: 1 0 auto; }
 .tb-community .tb-lang { margin-top: auto; }
 .tb-community > ul, .tb-community > p { margin-bottom: 1rem; }
 /* From 1100px Product's short links need the least room; the spare width goes to Community (owner 2026-11-07). Below that the four columns stay equal. */
-@media (min-width: 1100px) { .tb-links { grid-template-columns: minmax(0, .75fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr); } }
+@media (min-width: 1100px) { .tb-links { grid-template-columns: minmax(0, .75fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, .8fr); } }
 
 /* ---------- Generic list of meta items (never middle-dot strings) ---------- */
 .meta-items { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: 0; padding: 0; list-style: none; color: var(--ink-2); font-size: var(--fs-sm); }
@@ -754,7 +755,29 @@ body:not(.app-shell) > main { flex: 1 0 auto; }
 /* Footer, Apps column: the eight apps sit closer together, then a rule, then SuperCad Studio with the eight-colour ring (owner 2026-11-01). */
 .tb-apps li { margin: 0; }
 .tb-apps a { padding: .1rem 0; min-height: 1.6rem; }
+.tb-apps .tb-compare-ico { width: .75rem; font-size: .75rem; line-height: 1; color: var(--ink-2); }   /* the same width as an app's swatch, so the text lines up */
 .tb-apps .tb-super { margin-top: .45rem; padding-top: .45rem; border-top: var(--pen-1) solid var(--ink); }
+/* A shorter footer (owner 2026-11-30): from 768px every column uses the Apps column's tight rows, and from 1400px Resources lists in two columns, read downwards. Phones keep the taller rows for fingers. */
+@media (min-width: 768px) { .tb-col li { margin: 0; } .tb-col a { padding: .1rem 0; min-height: 1.6rem; } }
+/* System status always sits at the bottom of the Resources box, as Compare does in Apps. */
+.tb-resources { display: flex; flex-direction: column; }
+.tb-resources ul { flex: 1; display: flex; flex-direction: column; }
+.tb-resources .tb-status { margin-top: auto; padding-top: .45rem; }
+.tb-status .tb-status-ok { color: var(--layer-green); font-size: .85rem; line-height: 1; }   /* shown only while StatusMonitor::allOperational() */
+@media (min-width: 1400px) {
+  .tb-links { grid-template-columns: minmax(0, .75fr) minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, .7fr); }   /* Resources takes the wide share, for its two columns; Community is three short links */
+  .tb-resources ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, auto) 1fr; grid-auto-flow: column; column-gap: 1.75rem; }
+  .tb-resources .tb-status { grid-column: 1 / -1; grid-row: 5; align-self: end; }
+}
+/* Apps column (owner 2026-11-30): the apps, a line, SuperCad Studio, and Compare always at the bottom of the box; on a wide window the apps list in two columns, read downwards. */
+.tb-apps { display: flex; flex-direction: column; }
+.tb-apps ul { flex: 1; display: flex; flex-direction: column; }
+.tb-apps .tb-compare { margin-top: auto; padding-top: .45rem; }
+@media (min-width: 1400px) {
+  .tb-apps ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, auto) auto 1fr; grid-auto-flow: column; column-gap: 1rem; }
+  .tb-apps .tb-super { grid-column: 1 / -1; grid-row: 5; }
+  .tb-apps .tb-compare { grid-column: 1 / -1; grid-row: 6; align-self: end; }
+}
 .layer-ring { display: inline-block; flex-shrink: 0; width: .9rem; height: .9rem; border-radius: 50%;
   background: conic-gradient(var(--layer-red) 0 12.5%, var(--layer-blue) 0 25%, var(--layer-orange) 0 37.5%, var(--layer-magenta) 0 50%, var(--layer-ochre) 0 62.5%, var(--layer-green) 0 75%, var(--layer-violet) 0 87.5%, var(--layer-cyan) 0 100%); }
 .layer-ring.sm { width: 1.05rem; height: 1.05rem; margin-left: -.15rem; }

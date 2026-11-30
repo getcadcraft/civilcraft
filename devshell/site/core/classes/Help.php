@@ -292,7 +292,7 @@ final class Help
             // Screenshot: ![what it shows](file.webp) alone on a line; the file lives in assets/help/img/<scope>/.
             if (preg_match('/^!\[([^\]]+)\]\(([a-z0-9][a-z0-9-]*\.(?:webp|png|jpg))\)$/', $line, $m)) {
                 $flushPara(); $flushList();
-                $rel = '/assets/help/img/' . $ctx['scope'] . '/' . $m[2];
+                $rel = '/assets/help/img/' . self::imgFolder((string)$ctx['scope']) . '/' . $m[2];
                 $size = @getimagesize(CC_PUBLIC . $rel);
                 if (!$size) { $errors[] = "$at: screenshot $rel does not exist."; continue; }
                 self::lintCopy($m[1], "$at screenshot", $errors);
@@ -553,6 +553,15 @@ final class Help
      * Each goes before the heading id in `before`, else after the topic's first paragraph; entries with the same
      * `before` keep their listed order. Works on frozen builds too. Made by tools/help-walkthrough-shots.mjs.
      */
+    /**
+     * The folder under assets/help/img/ that holds a scope's pictures. An add-on's scope is "addon:<id>", and a colon cannot be in a
+     * Windows file name: the 0.12 installers carried img/addon:plant/ and could not unpack (FX.709). The folder is "addon-<id>".
+     */
+    public static function imgFolder(string $scope): string
+    {
+        return str_replace(':', '-', $scope);
+    }
+
     public static function withScreens(string $html, string $scope, string $slug): string
     {
         static $map = null;
@@ -568,7 +577,7 @@ final class Help
         $afterFirst = null;   // pictures with no `before` go one after another after the first paragraph, in listed order
         foreach ($map[$scope][$slug] ?? [] as $s) {
             if (($s['alt'] ?? '') === '') continue;
-            $dir = '/assets/help/img/' . $scope . '/';
+            $dir = '/assets/help/img/' . self::imgFolder($scope) . '/';
             // "Step 3: ..." captions show the number as the same solid disc the picture carries on its control
             // "Step 3: ..." captions show the number as the same solid disc the picture carries on its control
             $cap = preg_match('/^Step (\\d+):\\s*(.*)$/s', $s['alt'], $cm)
