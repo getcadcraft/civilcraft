@@ -1,0 +1,11 @@
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2" date="2026-12-01" time="00:00:00">
+  <Units><Metric linearUnit="meter" areaUnit="squareMeter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars"/></Units>
+  <Alignments>
+    <Alignment name="Join test" length="200" staStart="0">
+      <CoordGeom>
+        <Line length="100"><Start>0.00 0.00</Start><End>0.00 100.00</End></Line>
+        <Line length="100"><Start>0.20 100.00</Start><End>0.00 200.00</End></Line>
+      </CoordGeom>
+    </Alignment>
+  </Alignments>
+</LandXML>

@@ -1,0 +1,12 @@
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2" date="2026-12-01" time="00:00:00">
+  <Units><Metric areaUnit="squareMeter" linearUnit="meter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars"/></Units>
+  <CoordinateSystem name="NAD83 / UTM zone 15N" epsgCode="26915"/>
+  <Project name="Synthetic alignment acceptance"/>
+  <Alignments name="Synthetic">
+    <Alignment name="Overflow" staStart="1e308" length="1e308">
+      <CoordGeom>
+        <Line staStart="1e308" length="1e308"><Start>10 0</Start><End>10 1e308</End></Line>
+      </CoordGeom>
+    </Alignment>
+  </Alignments>
+</LandXML>
