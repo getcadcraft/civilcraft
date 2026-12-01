@@ -56,7 +56,6 @@ function harness() {
 }
 
 const startStation = 1000;
-const kinds = ['Line', 'Spiral', 'Curve', 'Spiral', 'Line'];
 const lengths = [100, 48, 72, 32, 120];
 const curves = [[0, 0], [0, -1 / 120], [-1 / 120, -1 / 120], [-1 / 120, 0], [0, 0]];
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -80,60 +79,33 @@ function fixtureSegments() {
     };
     p = at(length);
     sta += length;
-    return { start, end: p, station, length, at };
+    return { station, length, at };
   });
-}
-
-function intersect(a, b) {
-  const u = { x: Math.cos(a.dir), y: Math.sin(a.dir) };
-  const v = { x: Math.cos(b.dir), y: Math.sin(b.dir) };
-  const cross = (p, q) => p.x * q.y - p.y * q.x;
-  const s = cross({ x: b.x - a.x, y: b.y - a.y }, v) / cross(u, v);
-  return { x: a.x + s * u.x, y: a.y + s * u.y };
 }
 
 const segments = fixtureSegments();
-const fmtPt = (p, digits) => `${p.y.toFixed(digits)} ${p.x.toFixed(digits)}`;
 const roundPt = (p, digits) => ({ x: Number(p.x.toFixed(digits)), y: Number(p.y.toFixed(digits)) });
 
-function sCurve({ digits = 9, shiftJoin = false, conflict = '', name = 'Synthetic S-A-S' } = {}) {
-  const rows = segments.map(({ start, end, station, length }, i) => {
-    const kind = kinds[i];
-    let extra = '';
-    if (kind === 'Spiral') extra = ` rot="cw" spiType="clothoid" radiusStart="${i === 1 ? 'INF' : 120}" radiusEnd="${i === 1 ? 120 : 'INF'}"`;
-    if (kind === 'Curve') extra = ' rot="' + (conflict === 'rotation' ? 'ccw' : 'cw') + '" crvType="arc" radius="120"';
-    const displaced = (p, shift) => ({ x: p.x + (shiftJoin && shift ? 0.2 : 0), y: p.y });
-    const pt = (tag, p) => `<${tag}>${fmtPt(p, digits)}</${tag}>`;
-    const center = kind === 'Curve' ? pt('Center', { x: start.x + 120 * Math.sin(start.dir) + (conflict === 'center' ? 0.2 : 0), y: start.y - 120 * Math.cos(start.dir) }) : '';
-    const pi = kind !== 'Line' ? pt('PI', intersect(start, end)) : '';
-    return `<${kind} staStart="${station + (i === 2 && conflict === 'station' ? 0.2 : 0)}" length="${length + (i === 2 && conflict === 'length' ? 0.2 : 0)}"${extra}>`
-      + pt('Start', displaced(start, i === 2)) + center + (kind === 'Spiral' ? pi : '')
-      + pt('End', displaced(end, i === 1)) + (kind === 'Curve' ? pi : '') + `</${kind}>`;
-  });
-  return `<Alignment name="${name}" staStart="${startStation}" length="${conflict === 'total length' ? 372.2 : 372}"><CoordGeom>${rows.join('\n')}</CoordGeom>`
-    + '</Alignment>';
+function readFixture(name) {
+  return fs.readFileSync(new URL('../fixtures/formats/civilcraft/landxml/' + name + '.landxml', import.meta.url), 'utf8');
 }
 
-function wrap(...alignments) {
-  return [
-    '<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2" date="2026-12-01" time="00:00:00">',
-    '<Units><Metric areaUnit="squareMeter" linearUnit="meter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars"/></Units>',
-    '<CoordinateSystem name="NAD83 / UTM zone 15N" epsgCode="26915"/>',
-    '<Project name="Synthetic alignment acceptance"/><Alignments name="Synthetic">',
-    ...alignments, '</Alignments></LandXML>',
-  ].join('\n');
-}
+const exactSpiral = readFixture('spiral-arc-spiral-exact');
+const roundedSpiral = readFixture('spiral-arc-spiral-rounded');
+const corner = readFixture('right-angle-corner');
+const cornerAlignment = corner.match(/<Alignment\b[\s\S]*?<\/Alignment>/)[0];
 
-function corner({ secondStart = '4876100 500310', length = '10', end = '4876110 500310' } = {}) {
-  return '<Alignment name="Right-angle corner" staStart="1000" length="20"><CoordGeom>'
-    + '<Line staStart="1000" length="10"><Start>4876100 500300</Start><End>4876100 500310</End></Line>'
-    + `<Line staStart="1010" length="${length}"><Start>${secondStart}</Start><End>${end}</End></Line></CoordGeom></Alignment>`;
-}
+const withCorner = (xml) => xml.replace('</Alignments>', cornerAlignment + '\n</Alignments>');
+const cornerWithLength = (length) => corner.replace('staStart="1010" length="10"', 'staStart="1010" length="' + length + '"');
 
-function verifyShape(al, digits, positionLimit, stationLimit, exported = false) {
+function verifyShape(al, source, positionLimit, stationLimit, exported = false) {
   assert.deepEqual(al.elements.map((e) => e.type), ['line', 'spiral', 'arc', 'spiral', 'line']);
-  const sourceStart = roundPt(segments[0].start, digits);
-  const sourceEnd = roundPt(segments.at(-1).end, digits);
+  const supplied = [...source.matchAll(/<(Start|End)>([^<]+)<\/\1>/g)].map(([, , text]) => {
+    const [y, x] = text.trim().split(/\s+/).map(Number);
+    return { x, y };
+  });
+  assert.equal(supplied.length, 2 * segments.length);
+  const sourceStart = supplied[0], sourceEnd = supplied.at(-1);
   if (exported) {
     assert(distance(sourceStart, al.pointAt(al.start)) <= 0.000001);
     assert(distance(sourceEnd, al.pointAt(al.end)) <= 0.000001);
@@ -147,13 +119,13 @@ function verifyShape(al, digits, positionLimit, stationLimit, exported = false) 
   for (const [i, s] of segments.entries()) {
     const e = al.elements[i];
     worstChainage = Math.max(worstChainage, Math.abs(e.sta - s.station), Math.abs(e.sta + e.len - s.station - s.length));
-    worstJoin = Math.max(worstJoin, distance(e.p0, roundPt(s.start, digits)), distance(e.p1, roundPt(s.end, digits)));
+    worstJoin = Math.max(worstJoin, distance(e.p0, supplied[2 * i]), distance(e.p1, supplied[2 * i + 1]));
     for (const fraction of [0, 0.25, 0.5, 0.75, 1]) {
       const d = s.length * fraction;
       worstPosition = Math.max(worstPosition, distance(al.pointAt(s.station + d), s.at(d)));
     }
   }
-  console.log(JSON.stringify({ digits, exported, worstPosition, worstChainage, worstJoin }));
+  console.log(JSON.stringify({ exported, worstPosition, worstChainage, worstJoin }));
   assert(worstChainage <= stationLimit, `maximum chainage residual ${worstChainage} m exceeds ${stationLimit} m`);
   assert(worstPosition <= positionLimit, `maximum fixed-station position residual ${worstPosition} m exceeds ${positionLimit} m`);
   assert(worstJoin <= positionLimit, `maximum element-end residual ${worstJoin} m exceeds ${positionLimit} m`);
@@ -169,8 +141,8 @@ function verifyShape(al, digits, positionLimit, stationLimit, exported = false) 
 
 test('centimetre-rounded spiral joins fit within the bound, keeping endpoints through Save and LandXML export', async () => {
   const h = harness();
-  await h.open(wrap(sCurve({ digits: 2 })));
-  verifyShape(h.alignment(), 2, 0.025, 0.025);
+  await h.open(roundedSpiral);
+  verifyShape(h.alignment(), roundedSpiral, 0.025, 0.025);
   assert.match(h.ctx.lastReport.join(' '), /adjusted.*supplied endpoints/i);
 
   const geometry = h.ctx.project.state.alignments[0];
@@ -181,19 +153,19 @@ test('centimetre-rounded spiral joins fit within the bound, keeping endpoints th
   assert.equal(await h.native.openFiles(pair), true);
   assert.notEqual(h.ctx.project, before);
   assert.deepEqual(h.ctx.project.state.alignments[0].pis, geometry.pis);
-  verifyShape(h.alignment(), 2, 0.025, 0.025);
+  verifyShape(h.alignment(), roundedSpiral, 0.025, 0.025);
 
   h.files.exportLandXml();
   const output = [...h.downloads.values()].find((f) => f.name.endsWith('.xml'));
   assert(output, 'LandXML download');
   await h.files.openFile(output);
-  verifyShape(h.alignment(), 2, 0.025, 0.025, true);
+  verifyShape(h.alignment(), roundedSpiral, 0.025, 0.025, true);
 });
 
 test('exact curves and intentional whole-number line corners still open without a rounding notice', async () => {
   const h = harness();
-  await h.open(wrap(sCurve(), corner()));
-  verifyShape(h.alignment(), 9, 0.000005, 0.000005);
+  await h.open(withCorner(exactSpiral));
+  verifyShape(h.alignment(), exactSpiral, 0.000005, 0.000005);
   assert(!h.ctx.lastReport?.some((s) => /adjusted|coordinate precision/i.test(s)));
   const a = h.ctx.project.alignment(h.ctx.project.state.alignments[1]);
   assert.equal(a.elements.length, 2);
@@ -203,19 +175,13 @@ test('exact curves and intentional whole-number line corners still open without 
   h.files.exportLandXml();
   const output = [...h.downloads.values()].find((f) => f.name.endsWith('.xml'));
   await h.files.openFile(output);
-  verifyShape(h.alignment(), 6, 0.000005, 0.000005, true);
+  verifyShape(h.alignment(), exactSpiral, 0.000005, 0.000005, true);
   assert.equal(h.ctx.project.state.alignments.length, 2);
 });
 
 test('issue #10 identifies a disconnected line join and preserves the connected control', async () => {
   const h = harness();
-  const disconnected = `<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2" date="2026-12-01" time="00:00:00">
-  <Units><Metric linearUnit="meter" areaUnit="squareMeter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars"/></Units>
-  <Alignments><Alignment name="Join test" length="200" staStart="0"><CoordGeom>
-    <Line length="100"><Start>0.00 0.00</Start><End>0.00 100.00</End></Line>
-    <Line length="100"><Start>0.20 100.00</Start><End>0.00 200.00</End></Line>
-  </CoordGeom></Alignment></Alignments>
-</LandXML>`;
+  const disconnected = readFixture('issue-10-disconnected-join');
   const connected = disconnected.replace('<Start>0.20 100.00</Start>', '<Start>0.00 100.00</Start>');
   await h.files.openFile(new File([connected], 'join-test.landxml'));
   const al = h.alignment();
@@ -234,26 +200,39 @@ test('issue #10 identifies a disconnected line join and preserves the connected 
 
 test('a displacement present on both copies of a shared join refuses just that alignment', async () => {
   const h = harness();
-  await h.open(wrap(sCurve({ digits: 2, shiftJoin: true }), corner()));
+  const join = '4876165.93 500462.99';
+  assert.equal(roundedSpiral.split(join).length, 3, 'the fixture supplies the join twice');
+  await h.open(withCorner(roundedSpiral.replaceAll(join, '4876165.93 500463.19')));
   assert.deepEqual(h.ctx.project.state.alignments.map((a) => a.name), ['Right-angle corner']);
   assert.match(h.ctx.lastReport.join(' '), /Synthetic S-A-S.*skipped.*coordinate precision/i);
 });
 
-for (const conflict of ['length', 'station']) {
+for (const [conflict, original, replacement] of [
+  ['length', 'staStart="1148" length="72"', 'staStart="1148" length="72.2"'],
+  ['station', '<Curve staStart="1148"', '<Curve staStart="1148.2"'],
+]) {
   test(`contradictory explicit element ${conflict} is refused even with unchanged coordinates`, async () => {
     const h = harness();
     const before = h.ctx.project;
-    await h.open(wrap(sCurve({ digits: 2, conflict })));
+    const source = roundedSpiral.replace(original, replacement);
+    assert.notEqual(source, roundedSpiral);
+    await h.open(source);
     assert(h.ctx.project === before, 'the refused file leaves the current project open');
     assert.match(h.status.at(-1), /no points, TIN surfaces or alignments.*Synthetic S-A-S.*skipped.*coordinate precision/i);
   });
 }
 
-for (const conflict of ['total length', 'center', 'rotation']) {
+for (const [conflict, original, replacement] of [
+  ['total length', 'staStart="1000" length="372"', 'staStart="1000" length="372.2"'],
+  ['center', '<Center>4876046.65 500476.16</Center>', '<Center>4876046.65 500476.36</Center>'],
+  ['rotation', 'rot="cw" crvType="arc"', 'rot="ccw" crvType="arc"'],
+]) {
   test(`contradictory alignment or curve ${conflict} is refused even with unchanged joins`, async () => {
     const h = harness();
     const before = h.ctx.project;
-    await h.open(wrap(sCurve({ digits: 2, conflict })));
+    const source = roundedSpiral.replace(original, replacement);
+    assert.notEqual(source, roundedSpiral);
+    await h.open(source);
     assert(h.ctx.project === before, 'the refused file leaves the current project open');
     assert.match(h.status.at(-1), /no points, TIN surfaces or alignments.*Synthetic S-A-S.*skipped.*coordinate precision/i);
   });
@@ -262,9 +241,7 @@ for (const conflict of ['total length', 'center', 'rotation']) {
 test('non-finite reconstructed station residuals refuse the alignment', async () => {
   const h = harness();
   const before = h.ctx.project;
-  await h.open(wrap('<Alignment name="Overflow" staStart="1e308" length="1e308"><CoordGeom>'
-    + '<Line staStart="1e308" length="1e308"><Start>10 0</Start><End>10 1e308</End></Line>'
-    + '</CoordGeom></Alignment>'));
+  await h.open(readFixture('overflowing-alignment'));
   assert(h.ctx.project === before, 'the refused file leaves the current project open');
   assert.match(h.status.at(-1), /Overflow.*skipped.*coordinate precision/i);
 });
@@ -272,7 +249,7 @@ test('non-finite reconstructed station residuals refuse the alignment', async ()
 test('integer coordinates at a large origin yield no broad tolerance', async () => {
   const h = harness();
   const before = h.ctx.project;
-  await h.open(wrap(corner({ length: '10.25' })));
+  await h.open(cornerWithLength('10.25'));
   assert(h.ctx.project === before, 'the refused file leaves the current project open');
   assert.match(h.status.at(-1), /Right-angle corner.*skipped.*coordinate precision/i);
 });
@@ -280,18 +257,20 @@ test('integer coordinates at a large origin yield no broad tolerance', async () 
 test('an isolated coarser coordinate does not overrule finer usable precision', async () => {
   const h = harness();
   const before = h.ctx.project;
-  await h.open(wrap(corner({ secondStart: '4876100.015 500310', end: '4876110.001 500310' })));
+  const source = corner.replace('<Start>4876100 500310</Start>', '<Start>4876100.015 500310</Start>')
+    .replace('<End>4876110 500310</End>', '<End>4876110.001 500310</End>');
+  await h.open(source);
   assert(h.ctx.project === before, 'the refused file leaves the current project open');
   assert.match(h.status.at(-1), /Right-angle corner.*skipped.*coordinate precision/i);
 });
 
 test('tenths explicitly supplied at distinct points allow a source-relative bound', async () => {
   const h = harness();
-  const source = corner({ length: '10.07' })
+  const source = cornerWithLength('10.07')
     .replaceAll('4876100 500300', '4876100.0 500300.0')
     .replaceAll('4876100 500310', '4876100.0 500310.0')
     .replaceAll('4876110 500310', '4876110.0 500310.0');
-  await h.open(wrap(source));
+  await h.open(source);
   assert.equal(h.alignment().length, 20);
   assert.match(h.ctx.lastReport.join(' '), /adjusted.*supplied endpoints/i);
 });
@@ -299,8 +278,8 @@ test('tenths explicitly supplied at distinct points allow a source-relative boun
 test('two copies of one coarsely written join do not widen the bound', async () => {
   const h = harness();
   const before = h.ctx.project;
-  const source = corner({ length: '10.07' }).replaceAll('4876100 500310', '4876100.0 500310.0');
-  await h.open(wrap(source));
+  const source = cornerWithLength('10.07').replaceAll('4876100 500310', '4876100.0 500310.0');
+  await h.open(source);
   assert(h.ctx.project === before, 'the refused file leaves the current project open');
   assert.match(h.status.at(-1), /Right-angle corner.*skipped.*coordinate precision/i);
 });
@@ -357,9 +336,9 @@ for (const [unit, factor] of [['radians', Math.PI / 180], ['grads', 10 / 9], ['o
 
 test('explicit spiral rotation must match its reconstructed turn', async () => {
   const h = harness(), before = h.ctx.project;
-  const source = sCurve({ digits: 2 }).replace(/(<Spiral\b[^>]*\brot=")cw"/, '$1ccw"');
+  const source = roundedSpiral.replace(/(<Spiral\b[^>]*\brot=")cw"/, '$1ccw"');
   assert.match(source, /<Spiral\b[^>]*\brot="ccw"/);
-  await h.open(wrap(source));
+  await h.open(source);
   assert(h.ctx.project === before, 'a reversed spiral must not be drawn');
   assert.match(h.status.at(-1), /Synthetic S-A-S.*skipped.*coordinate precision/i);
 });
@@ -376,12 +355,12 @@ for (const [attribute, value, place] of [
     const h = harness(), before = h.ctx.project;
     const node = place === 'alignment' ? 'Alignment' : 'Line';
     const pattern = new RegExp(`(<${node} [^>]*\\b${attribute}=")[^"]+`);
-    let source = corner().replace(pattern, '$1' + value);
+    let source = corner.replace(pattern, '$1' + value);
     if (place === 'alignment' && attribute === 'staStart') {
       source = source.replace('staStart="1000"', 'staStart="0"').replace('staStart="1010"', 'staStart="10"');
     }
     assert(source.includes(`${attribute}="${value}"`));
-    await h.open(wrap(source));
+    await h.open(source);
     assert(h.ctx.project === before, 'an explicit unusable constraint must not be treated as absent');
     assert.match(h.status.at(-1), /Right-angle corner.*skipped.*coordinate precision/i);
   });
@@ -390,8 +369,8 @@ for (const [attribute, value, place] of [
 for (const [length, accept] of [['10.025', true], ['10.025001', false]]) {
   test(`centimetre coordinates ${accept ? 'accept' : 'refuse'} explicit length ${length} at the 25 mm boundary`, async () => {
     const h = harness(), before = h.ctx.project;
-    const source = corner({ length }).replace(/(\d+) (\d+)/g, '$1.00 $2.00');
-    await h.open(wrap(source));
+    const source = cornerWithLength(length).replace(/(\d+) (\d+)/g, '$1.00 $2.00');
+    await h.open(source);
     assert.equal(h.ctx.project !== before, accept);
     assert.match(accept ? h.ctx.lastReport.join(' ') : h.status.at(-1), /Right-angle corner.*coordinate precision/i);
   });
@@ -414,8 +393,9 @@ for (const [x, y] of [[1, 1], [10, 10], [100, 200]]) {
 
 test('scalar rounding cannot widen the XY guard', async () => {
   const h = harness(), before = h.ctx.project;
-  const source = corner({ secondStart: '4876100.000000200 500310.000000000', length: '10.000000' });
-  await h.open(wrap(source));
+  const source = cornerWithLength('10.000000')
+    .replace('<Start>4876100 500310</Start>', '<Start>4876100.000000200 500310.000000000</Start>');
+  await h.open(source);
   assert(h.ctx.project === before, 'a 200 nm XY gap exceeds the 101 nm position limit');
   assert.match(h.status.at(-1), /Right-angle corner.*skipped.*coordinate precision/i);
 });
@@ -467,9 +447,9 @@ for (const [name, mutate] of [
   ['entry Spiral radius incompatible with the arc', (src) => src.replace('radiusEnd="120"', 'radiusEnd="1200"')],
 ]) {
   test(`a supplied ${name} refuses only the affected alignment`, async () => {
-    const h = harness(), source = sCurve({ digits: 2 }), changed = mutate(source);
-    assert.notEqual(changed, source);
-    await h.open(wrap(changed, corner()));
+    const h = harness(), changed = mutate(roundedSpiral);
+    assert.notEqual(changed, roundedSpiral);
+    await h.open(withCorner(changed));
     assert.deepEqual(h.ctx.project.state.alignments.map((a) => a.name), ['Right-angle corner']);
     assert.match(h.ctx.lastReport.join(' '), /Synthetic S-A-S.*skipped.*coordinate precision/i);
   });
