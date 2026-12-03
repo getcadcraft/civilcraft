@@ -396,6 +396,10 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
   }
 
   // alignments
+  // Files this app wrote itself (every release, six printed decimals): on a curve of a few thousand metres their printed
+  // coordinates differ from the curve by up to a few millimetres, so the six-decimal bound alone would refuse them.
+  const app = kid(root, 'Application');
+  const ownExport = /^civilcraft$/i.test(String(app?.attrs.name || '').trim()) && /^cadcraft$/i.test(String(app?.attrs.manufacturer || '').trim());
   for (const as of kids(root, 'Alignments')) for (const a of kids(as, 'Alignment')) {
     const name = a.attrs.name || t('scene.al.default');
     const cg = kid(a, 'CoordGeom');
@@ -443,7 +447,7 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
       if (result.residual <= bound) ({ pis, geo, residual } = result);
     }
     if (!geo.ok) { note(t('lx.al.unread', { name })); continue; }
-    if (!(residual <= bound)) { note(t('lx.al.precision', { name })); continue; }
+    if (!(residual <= (ownExport ? Math.max(bound, OWN_EXPORT_LIMIT) : bound))) { note(t('lx.al.precision', { name })); continue; }
     if (residual > ALIGNMENT_FIT_FLOOR) note(t('lx.al.adjusted', { name }));
     const rec = { name, start, pis, profiles: [], surfProfiles: [] };
     // CV.1 2026-11-12: a railway's <Cant>: the gauge (→ mm), the pivot, the speed, and each curve's applied cant (the largest CantStation on it) on its PI
@@ -574,6 +578,8 @@ function arcGeom(a, b) {
 
 // In source units. This floor covers floating-point reconstruction without scaling with the coordinate origin.
 const ALIGNMENT_FIT_FLOOR = 1e-7;
+// Largest conflict accepted (with the "adjusted" note) in a file CivilCraft itself wrote: 5 mm. Measured on the older writer: 2 mm at R 30 km.
+const OWN_EXPORT_LIMIT = 5e-3;
 const ALIGNMENT_FIT_EPSILON = 1e-9;   // Equality at the nominal limit after floating-point subtraction.
 const COORD_GEOM_NUMBER = /^[+-]?(?:\d+(?:\.(\d*))?|\.(\d+))(?:e([+-]?\d+))?$/i;
 const coordGeomMeasure = (v) => COORD_GEOM_NUMBER.test(v?.trim()) && Number.isFinite(Number(v)) ? Number(v) : undefined;
