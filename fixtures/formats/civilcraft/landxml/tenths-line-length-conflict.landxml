@@ -1,0 +1,16 @@
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.landxml.org/schema/LandXML-1.2 http://www.landxml.org/schema/LandXML-1.2/LandXML-1.2.xsd" version="1.2" date="2026-12-04" time="11:45:52">
+  <Units>
+    <Metric areaUnit="squareMeter" linearUnit="meter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars" diameterUnit="millimeter" angularUnit="decimal degrees" directionUnit="decimal degrees"/>
+  </Units>
+  <Project name="CivilCraft project"/>
+  <Alignments name="CivilCraft project">
+    <Alignment name="entry r=32.1234567 turn=0.04" length="217.4" staStart="1000.1">
+      <CoordGeom>
+        <Line staStart="1000.1" length="90.650000"><Start>4876000.4 500000.3</Start><End>4876016.6 500089.2</End></Line>
+        <Spiral rot="ccw" spiType="clothoid" length="0.5" radiusStart="INF" radiusEnd="32.1" staStart="1090.5" theta="0.41252961" totalX="0.462575" totalY="0.00111" tanLong="0.308386" tanShort="0.154193" constant="3.854815"><Start>4876016.6 500089.2</Start><PI>4876016.7 500089.5</PI><End>4876016.7 500089.7</End></Spiral>
+        <Curve rot="ccw" crvType="arc" radius="32.1" length="1.1" staStart="1090.9" chord="1.053602" delta="1.87930157" tangent="0.526872" external="0.00432" midOrd="0.00432"><Start>4876016.7 500089.7</Start><Center>4876048.3 500083.7</Center><End>4876016.9 500090.7</End><PI>4876016.8 500090.2</PI></Curve>
+        <Line staStart="1092.0" length="125.6"><Start>4876016.9 500090.7</Start><End>4876044.3 500213.3</End></Line>
+      </CoordGeom>
+    </Alignment>
+  </Alignments>
+</LandXML>

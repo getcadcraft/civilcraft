@@ -93,17 +93,15 @@ function readFixture(name) {
 const exactSpiral = readFixture('spiral-arc-spiral-exact');
 const roundedSpiral = readFixture('spiral-arc-spiral-rounded');
 const corner = readFixture('right-angle-corner');
-const cornerAlignment = corner.match(/<Alignment\b[\s\S]*?<\/Alignment>/)[0];
+const alignmentBlock = (xml) => xml.match(/<Alignment\b[\s\S]*?<\/Alignment>/)[0];
+const cornerAlignment = alignmentBlock(corner);
 
 const withCorner = (xml) => xml.replace('</Alignments>', cornerAlignment + '\n</Alignments>');
 const cornerWithLength = (length) => corner.replace('staStart="1010" length="10"', 'staStart="1010" length="' + length + '"');
 
 function verifyShape(al, source, positionLimit, stationLimit, exported = false) {
   assert.deepEqual(al.elements.map((e) => e.type), ['line', 'spiral', 'arc', 'spiral', 'line']);
-  const supplied = [...source.matchAll(/<(Start|End)>([^<]+)<\/\1>/g)].map(([, , text]) => {
-    const [y, x] = text.trim().split(/\s+/).map(Number);
-    return { x, y };
-  });
+  const supplied = [...source.matchAll(/<(Start|End)>([^<]+)<\/\1>/g)].map(([, , text]) => sourcePoint(text));
   assert.equal(supplied.length, 2 * segments.length);
   const sourceStart = supplied[0], sourceEnd = supplied.at(-1);
   if (exported) {
@@ -573,4 +571,165 @@ test('a rounded independent length written without a decimal still reopens preci
   const [line] = h.alignment().elements;
   assert.equal(line.len, 10.0000003);
   assert(!h.ctx.lastReport?.some((n) => /adjusted/.test(n)));
+});
+
+function sourcePoint(text) {
+  const [y, x] = text.trim().split(/\s+/).map(Number);
+  return { x, y };
+}
+
+const refinementReference = readFixture('spiral-refinement-reference');
+const metresPerSurveyFoot = 1200 / 3937;
+
+function roundedRefinementFile(unit, metresPerUnit, digits) {
+  const round = (value) => Number.isFinite(Number(value)) ? (Number(value) / metresPerUnit).toFixed(digits) : value;
+  const xml = refinementReference
+    .replace(/(<(?:Start|End|PI|Center)>)([^<]+)/g, (_, tag, values) => tag + values.trim().split(/\s+/).map(round).join(' '))
+    .replace(/\b(length|staStart|radius|radiusStart|radiusEnd|chord|tangent|external|midOrd|totalX|totalY|tanLong|tanShort|constant)="([^"]+)"/g,
+      (_, key, value) => key + '="' + round(value) + '"');
+  if (unit === 'meter' || unit === 'kilometer') return xml.replace('linearUnit="meter"', 'linearUnit="' + unit + '"');
+  return xml.replace(/<Metric\b[^>]*\/>/, '<Imperial areaUnit="squareFoot" linearUnit="' + unit
+    + '" volumeUnit="cubicYard" temperatureUnit="fahrenheit" pressureUnit="inHG" diameterUnit="inch" angularUnit="decimal degrees" directionUnit="decimal degrees"/>');
+}
+
+function connectedAlignment(metresPerUnit, digits) {
+  const leg = (10 / metresPerUnit).toFixed(digits), zero = (0).toFixed(digits);
+  const total = (2 * Number(leg)).toFixed(digits);
+  return '<Alignment name="Connected control" staStart="0" length="' + total + '"><CoordGeom>'
+    + '<Line staStart="0" length="' + leg + '"><Start>' + zero + ' ' + zero + '</Start><End>' + zero + ' ' + leg + '</End></Line>'
+    + '<Line staStart="' + leg + '" length="' + leg + '"><Start>' + zero + ' ' + leg + '</Start><End>' + leg + ' ' + leg + '</End></Line>'
+    + '</CoordGeom></Alignment>';
+}
+
+function verifyRefinedSpiral(alignment, source, bound) {
+  const points = [...source.matchAll(/<(Start|End)>([^<]+)<\/\1>/g)].map(([, , text]) => sourcePoint(text));
+  const measures = [...source.matchAll(/<(?:Line|Spiral|Curve)\b[^>]*>/g)].map(([tag]) => ({
+    station: Number(tag.match(/\bstaStart="([^"]+)"/)[1]),
+    length: Number(tag.match(/\blength="([^"]+)"/)[1]),
+  }));
+  const center = sourcePoint(source.match(/<Center>([^<]+)<\/Center>/)[1]);
+  assert.deepEqual(alignment.elements.map((element) => element.type), ['line', 'spiral', 'arc', 'spiral', 'line']);
+  assert.deepEqual(xy(alignment.elements[0].p0), points[0]);
+  assert.deepEqual(xy(alignment.elements.at(-1).p1), points.at(-1));
+  let worstPosition = distance(center, alignment.elements[2].c), worstStation = 0, worstLength = 0;
+  for (const [i, element] of alignment.elements.entries()) {
+    worstPosition = Math.max(worstPosition, distance(element.p0, points[2 * i]), distance(element.p1, points[2 * i + 1]));
+    worstStation = Math.max(worstStation, Math.abs(element.sta - measures[i].station));
+    worstLength = Math.max(worstLength, Math.abs(element.len - measures[i].length));
+  }
+  assert(worstPosition <= bound + 1e-9, 'rebuilt points fit the written coordinates');
+  assert(worstStation <= bound + 0.000000501, 'rebuilt stations fit the written stations');
+  assert(worstLength <= bound + 0.000000501, 'rebuilt lengths fit the written lengths');
+  return { worstPosition, worstStation, worstLength };
+}
+
+function refinementFaults(source, metresPerUnit, digits) {
+  const defects = [];
+  for (const mm of [200, 250]) {
+    const change = (pattern) => source.replace(pattern, (_, prefix, value) =>
+      prefix + (Number(value) + mm / (1000 * metresPerUnit)).toFixed(9));
+    defects.push([mm + ' mm total length', change(/(<Alignment\b[^>]*\blength=")([^"]+)/)]);
+    defects.push([mm + ' mm curve station', change(/(<Curve\b[^>]*\bstaStart=")([^"]+)/)]);
+    if (digits === 1) continue;
+    defects.push([mm + ' mm curve length', change(/(<Curve\b[^>]*\blength=")([^"]+)/)]);
+    const [start, prefix, coords] = source.match(/(<Curve\b[^>]*>\s*<Start>)([^<]+)/);
+    const [north, east] = coords.split(' ');
+    const moved = north + ' ' + (Number(east) + mm / (1000 * metresPerUnit)).toFixed(digits);
+    defects.push([mm + ' mm disconnected join', source.replace(start, prefix + moved)]);
+    defects.push([mm + ' mm moved join', source.replaceAll('>' + coords + '<', '>' + moved + '<')]);
+  }
+  if (metresPerUnit === 1 && digits === 2) {
+    for (const [i, value] of ['', '1,000', '100 m'].entries()) {
+      const malformed = source.replace(/(<Curve\b[^>]*\blength=")[^"]+/, (_, prefix) => prefix + value);
+      defects.push(['Malformed length ' + (i + 1), malformed]);
+    }
+  }
+  return defects.map(([name, changed]) => {
+    assert.notEqual(changed, source);
+    return [name, changed.replace('name="Rounded spiral"', 'name="' + name + '"')];
+  });
+}
+
+for (const [unit, metresPerUnit] of [['meter', 1], ['foot', 0.3048], ['USSurveyFoot', metresPerSurveyFoot]]) {
+  for (const digits of [1, 2, 4]) {
+    const bound = 2.5 * 10 ** -digits;
+    const xml = roundedRefinementFile(unit, metresPerUnit, digits);
+    const spiral = alignmentBlock(xml);
+    const connected = connectedAlignment(metresPerUnit, digits);
+
+    test(unit + ' at ' + digits + ' decimals keeps usable alignments and reports each rejected sibling', async () => {
+      const h = harness();
+      const faults = refinementFaults(spiral, metresPerUnit, digits);
+      await h.open(xml.replace(spiral, spiral + faults.map(([, bad]) => bad).join('') + connected));
+      const stored = h.ctx.project.state.alignments;
+      const keepsSpiral = digits > 1 || unit === 'USSurveyFoot';
+      assert.deepEqual(stored.map((a) => a.name), keepsSpiral ? ['Rounded spiral', 'Connected control'] : ['Connected control']);
+      const report = h.ctx.lastReport;
+      for (const [name] of faults) {
+        const note = report.find((line) => line.includes('"' + name + '"'));
+        assert.match(note, /skipped.*coordinate precision/i);
+        if (name.endsWith('disconnected join')) assert.match(note, /source elements 2 and 3/);
+      }
+      assert(!report.some((note) => note.includes('"Connected control"')));
+      const spiralNote = report.find((note) => note.includes('"Rounded spiral"'));
+      if (keepsSpiral) {
+        assert.match(spiralNote, /adjusted.*supplied endpoints/i);
+        const result = verifyRefinedSpiral(h.ctx.project.alignment(stored[0]), spiral, bound);
+        console.log(JSON.stringify({ unit, digits, ...result }));
+      } else {
+        assert.match(spiralNote, /skipped.*coordinate precision/i);
+      }
+    });
+
+    test(unit + ' at ' + digits + ' decimals checks the length boundary in source units', async () => {
+      const h = harness();
+      const roundedLength = Number(connected.match(/\blength="([^"]+)"/)[1]);
+      const connectedFile = (delta) => xml.replace(spiral,
+        connected.replace(/(<Alignment\b[^>]*\blength=")[^"]+/, (_, prefix) => prefix + (roundedLength + delta).toFixed(6)));
+      const first = h.ctx.project;
+      await h.open(connectedFile(0));
+      const control = h.ctx.project;
+      assert.notEqual(control, first);
+      assert.equal(h.alignment().length, roundedLength);
+      assert(!h.ctx.lastReport?.some((note) => /adjusted/.test(note)));
+      await h.open(connectedFile(bound));
+      const accepted = h.ctx.project;
+      assert.notEqual(accepted, control);
+      assert.equal(h.alignment().length, roundedLength);
+      assert.match(h.ctx.lastReport.join(' '), /adjusted.*supplied endpoints/i);
+      await h.open(connectedFile(bound + 0.000001));
+      assert.equal(h.ctx.project, accepted);
+      assert.match(h.status.at(-1), /skipped.*coordinate precision/i);
+    });
+  }
+}
+
+test('tenths coordinates still refuse a 250 mm line length contradiction', async () => {
+  const h = harness(), before = h.ctx.project;
+  const source = readFixture('tenths-line-length-conflict');
+  const first = source.match(/<Line staStart="([^"]+)" length="([^"]+)"/);
+  const second = source.match(/<Spiral\b[^>]*\bstaStart="([^"]+)"/);
+  assert(Math.abs(Number(first[2]) - (Number(second[1]) - Number(first[1])) - 0.25) < 1e-10);
+  await h.open(source);
+  assert.equal(h.ctx.project, before);
+  assert.match(h.status.at(-1), /skipped.*coordinate precision/i);
+});
+
+test('kilometre precision keeps the connected control and refuses a 250 mm curve length conflict', async () => {
+  const h = harness();
+  const source = readFixture('kilometre-curve-length-conflict');
+  const curve = source.match(/<Curve\b[^>]*\blength="([^"]+)"[^>]*\bstaStart="([^"]+)"/);
+  const next = source.match(/<\/Curve>\s*<Line staStart="([^"]+)"/);
+  assert(Math.abs((Number(curve[1]) - (Number(next[1]) - Number(curve[2]))) * 1000 - 0.25) < 1e-10);
+  await h.open(source.replace('</Alignments>', connectedAlignment(1000, 4) + '</Alignments>'));
+  assert.deepEqual(h.ctx.project.state.alignments.map((a) => a.name), ['Connected control']);
+  assert.match(h.ctx.lastReport.join(' '), /Kilometre contradiction.*skipped.*coordinate precision/i);
+});
+
+test('five-decimal kilometres qualify at the physical refinement ceiling', async () => {
+  const h = harness();
+  const xml = roundedRefinementFile('kilometer', 1000, 5);
+  await h.open(xml);
+  verifyRefinedSpiral(h.alignment(), alignmentBlock(xml), 0.000025);
+  assert.match(h.ctx.lastReport.join(' '), /adjusted.*supplied endpoints/i);
 });

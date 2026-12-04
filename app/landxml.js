@@ -396,6 +396,9 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
   }
 
   // alignments
+  const metresPerSourceUnit = Object.hasOwn(METRES_PER, out.linearUnit) ? METRES_PER[out.linearUnit] : Infinity;
+  // Extend refinement through a written hundredth of a source unit, capped at 25 mm on the ground.
+  const refinementLimit = Math.max(3e-6, 0.025 / Math.max(1, metresPerSourceUnit) + ALIGNMENT_FIT_EPSILON);
   for (const as of kids(root, 'Alignments')) for (const a of kids(as, 'Alignment')) {
     const name = a.attrs.name || t('scene.al.default');
     const cg = kid(a, 'CoordGeom');
@@ -432,7 +435,7 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
         if (error <= bound && error < residual) { pis = trial; geo = fitted; residual = error; }
       }
     }
-    if (residual > bound && bound <= 3e-6 && alternatives.size > 0 && alternatives.size <= 4) {
+    if (residual > bound && bound <= refinementLimit && alternatives.size > 0 && alternatives.size <= 4) {
       const assess = (trial) => {
         const fitted = buildAlignment({ pis: trial, start });
         const observations = [];
