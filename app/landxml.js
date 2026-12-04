@@ -136,7 +136,7 @@ export function writeLandXmlChunks({ name = 'CivilCraft project', units = 'ft', 
     for (const a of alignments) {
       const al = a.alignment;
       if (!al?.ok) continue;
-      L.push(`    <Alignment name="${esc(a.name)}" length="${num(al.length)}" staStart="${num(al.start)}">`);
+      L.push(`    <Alignment name="${esc(a.name)}" length="${num(al.length)}" staStart="${num(al.start, ALIGNMENT_DECIMALS)}">`);
       L.push('      <CoordGeom>');
       for (const e of al.elements) {
         if (e.type === 'line') {

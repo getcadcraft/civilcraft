@@ -284,17 +284,17 @@ test('two copies of one coarsely written join do not widen the bound', async () 
   assert.match(h.status.at(-1), /Right-angle corner.*skipped.*coordinate precision/i);
 });
 
-function exportSingleCurve(h, { r, tr, ls1 = 0, ls2 = 0, heading = 0.19, turn = 0.21, first = 900, last = 1000, origin = null }) {
+function exportSingleCurve(h, { r, tr, ls1 = 0, ls2 = 0, heading = 0.19, turn = 0.21, first = 900, last = 1000, origin = null, start = 1000 }) {
   const a = origin ?? { x: 500000.3345, y: 4876000.4321 };
   const b = { x: a.x + first * Math.cos(heading), y: a.y + first * Math.sin(heading), r, tr, ls1, ls2 };
   const c = { x: b.x + last * Math.cos(heading + turn), y: b.y + last * Math.sin(heading + turn) };
-  return exportAlignment(h, [a, b, c]);
+  return exportAlignment(h, [a, b, c], start);
 }
 
-function exportAlignment(h, pis) {
+function exportAlignment(h, pis, start = 1000) {
   h.ctx.project.change('Synthetic alignment', (s) => {
     s.units = 'm';
-    s.alignments.push({ id: 'a1', name: 'Writer control', start: 1000, pis, pvis: [] });
+    s.alignments.push({ id: 'a1', name: 'Writer control', start, pis, pvis: [] });
   });
   const built = h.alignment();
   assert(built.ok);
@@ -303,6 +303,20 @@ function exportAlignment(h, pis) {
   assert(output);
   return { output, built };
 }
+
+test('fresh LandXML preserves a fractional alignment start station', async () => {
+  const h = harness();
+  const r = 32.1234567, turn = 0.04, start = 1000.1234567;
+  const run = r * (Math.tan(turn / 2) + turn * 0.45);
+  const { output, built } = exportSingleCurve(h, {
+    r, turn, start, heading: 0.18, first: run + 90, last: run + 125,
+    ls1: r * turn * 0.36, origin: { x: 500000.33456789, y: 4876000.43212345 },
+  });
+  await verifyWriterReopen(h, output, built, 10);
+  assert.equal(h.alignment().start, start);
+  assert.match(await output.text(), /<Alignment\b[^>]*staStart="1000\.1234567"/);
+  assert(!h.ctx.lastReport?.some((note) => /adjusted/.test(note)));
+});
 
 const writerCases = [
   ['large radius arc', { r: 5000 }],
