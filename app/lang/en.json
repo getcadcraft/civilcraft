@@ -2869,7 +2869,7 @@
   "lx.al.adjusted": "Alignment \"{name}\" was adjusted within the file's coordinate precision and kept its supplied endpoints. Check the imported joins and measured stations before use.",
   "lx.al.join": "Alignment \"{name}\" was skipped because the join between source elements {before} and {after} exceeds the file's coordinate precision.",
   "lx.al.rounded": "Alignment \"{name}\" was adjusted for independently rounded source values and kept its supplied endpoints and starting station. Check the imported geometry and measured stations before use.",
-  "lx.al.precision": "Alignment \"{name}\" was skipped because its geometry or measured stations conflict beyond the file's coordinate precision. Check the source coordinates, lengths and stations, then export again.",
+  "lx.al.precision": "Alignment \"{name}\" was skipped because its geometry or measured stations conflict beyond the file's coordinate precision. Check the source coordinates, lengths, stations, curve radii, sweep angles and angular units, then export again.",
   "lx.al.unread": "Alignment \"{name}\" could not be read.",
   "lx.vc.other": "Unsymmetrical vertical curves are not read yet; their PVIs were kept without a curve.",
   "lx.def.profile": "Profile",

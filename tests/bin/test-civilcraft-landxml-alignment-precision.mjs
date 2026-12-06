@@ -379,8 +379,8 @@ for (const [attribute, value, place] of [
   });
 }
 
-for (const [length, accept] of [['10.025', true], ['10.025001', false]]) {
-  test(`centimetre coordinates ${accept ? 'accept' : 'refuse'} explicit length ${length} at the 25 mm boundary`, async () => {
+for (const [length, accept] of [['10.010004', true], ['10.010006', false]]) {
+  test(`centimetre coordinates ${accept ? 'accept' : 'refuse'} explicit length ${length} at the geometric chord boundary`, async () => {
     const h = harness(), before = h.ctx.project;
     const source = coherentCorner(length).replace(/(\d+) (\d+)/g, '$1.00 $2.00');
     await h.open(source);
@@ -685,9 +685,11 @@ for (const [unit, metresPerUnit] of [['meter', 1], ['foot', 0.3048], ['USSurveyF
       }
     });
 
-    test(unit + ' at ' + digits + ' decimals checks the length boundary in source units', async () => {
+    test(unit + ' at ' + digits + ' decimals checks the length and chord limits in source units', async () => {
       const h = harness();
       const roundedLength = Number(connected.match(/\blength="([^"]+)"/)[1]);
+      const quantum = 10 ** -digits, leg = roundedLength / 2;
+      const chordBoundary = Math.hypot(leg + quantum, quantum) - leg;
       const fitBoundary = Math.min(bound, Math.hypot(0.1, 0.1) / metresPerUnit);
       const connectedFile = (options) => xml.replace(spiral, connectedAlignment(metresPerUnit, digits, options));
       const first = h.ctx.project;
@@ -698,12 +700,12 @@ for (const [unit, metresPerUnit] of [['meter', 1], ['foot', 0.3048], ['USSurveyF
       assert(!h.ctx.lastReport?.some((note) => /adjusted/.test(note)));
       await h.open(connectedFile({ totalDelta: fitBoundary }));
       assert.equal(h.ctx.project, control, 'the total conflicts with the individual lengths');
-      await h.open(connectedFile({ lastDelta: fitBoundary }));
+      await h.open(connectedFile({ lastDelta: Math.floor(chordBoundary * 1e6) / 1e6 }));
       const accepted = h.ctx.project;
       assert.notEqual(accepted, control);
       assert.equal(h.alignment().length, roundedLength);
       assert.match(h.ctx.lastReport.join(' '), /adjusted.*supplied endpoints/i);
-      await h.open(connectedFile({ lastDelta: fitBoundary + 0.000001 }));
+      await h.open(connectedFile({ lastDelta: Math.ceil(chordBoundary * 1e6) / 1e6 + 0.000001 }));
       assert.equal(h.ctx.project, accepted);
       assert.match(h.status.at(-1), /skipped.*coordinate precision/i);
     });
@@ -1096,3 +1098,109 @@ test('a clean decimetre alignment can have more than four curves', async () => {
   const geo = verifySourceEndpoints(h, xml, built.elements.map((el) => el.type));
   assert.equal(geo.curves.length, 5);
 });
+
+async function shortDecimetreCurve(h, entry = false) {
+  const r = 32.1234567, turn = 0.04;
+  const run = r * (Math.tan(turn / 2) + turn * 0.45);
+  const { output } = exportSingleCurve(h, {
+    r, turn, heading: 0.18, first: run + 90, last: run + 125, start: 1000.1234567,
+    ls1: entry ? r * turn * 0.36 : 0, origin: { x: 500000.33456789, y: 4876000.43212345 },
+  });
+  const xml = roundedRefinementFile('meter', 1, 1, await output.text());
+  assert.match(xml, /<Alignment\b[^>]*length="217\.4"/);
+  return xml;
+}
+
+const changedTotal = (source) => source.replace('length="217.4"', 'length="217.600000000"');
+function withSweep(xml, unit, value) {
+  return xml.replace(' angularUnit="decimal degrees"', unit === undefined ? '' : ' angularUnit="' + unit + '"')
+    .replace('directionUnit="decimal degrees"', 'directionUnit="grads"')
+    .replace(/ delta="[^"]+"/, value === undefined ? '' : ' delta="' + value + '"');
+}
+
+for (const [unit, sweep, clockwise = false] of [
+  ['decimal degrees', '2.29183118'],
+  ['radians', '0.040000000000'],
+  ['grads', (0.04 * 200 / Math.PI).toFixed(11)],
+  ['decimal dd.mm.ss', '2.173059224988'],
+  [undefined, '4.0000000000e-2'],
+  ['decimal degrees', '-2.29183118', true],
+]) {
+  test(`the supplied ${clockwise ? 'clockwise signed ' : ''}${unit ?? 'default radian'} sweep caps the declared arc total`, async () => {
+    const h = harness();
+    let xml = await shortDecimetreCurve(h);
+    if (clockwise) xml = xml.replace('rot="ccw"', 'rot="cw"').replace(/(<(?:Start|End|PI|Center)>)(\d)/g, '$1-$2');
+    xml = withSweep(xml, unit, sweep);
+    const control = alignmentBlock(xml);
+    const bad = changedTotal(control).replace('Writer control', 'Impossible arc total');
+    await h.open(xml.replace(control, control + bad + connectedAlignment(1, 1)));
+    assert.deepEqual(h.ctx.project.state.alignments.map((a) => a.name), ['Writer control', 'Connected control']);
+    const geo = verifySourceEndpoints(h, control, ['line', 'arc', 'line']);
+    assert.equal(geo.elements[1].ccw, !clockwise);
+    assert.match(h.ctx.lastReport.join(' '), /Impossible arc total.*skipped.*coordinate precision/i);
+  });
+}
+
+test('the 217.6 m decimetre total remains readable with a separately rounded entry clothoid', async () => {
+  const h = harness();
+  const input = changedTotal(await shortDecimetreCurve(h, true));
+  const prior = h.ctx.project;
+  await h.open(input);
+  assert.notEqual(h.ctx.project, prior);
+  verifySourceEndpoints(h, input, ['line', 'spiral', 'arc', 'line']);
+});
+
+test('a loosely written delta can still overlap the rounded arc length range', async () => {
+  const h = harness();
+  const input = changedTotal(withSweep(await shortDecimetreCurve(h), 'decimal degrees', '2.3'));
+  const prior = h.ctx.project;
+  await h.open(input);
+  assert.notEqual(h.ctx.project, prior);
+  verifySourceEndpoints(h, input, ['line', 'arc', 'line']);
+});
+
+test('the arc guard uses the declared angular unit and rejects an unreadable sweep', async () => {
+  const h = harness(), xml = await shortDecimetreCurve(h);
+  for (const [label, unit, value] of [
+    ['wrong declared unit', 'grads', '2.29183118'],
+    ['unknown unit', 'mil', '2.29183118'],
+    ['malformed angle', 'decimal degrees', '2.29183118 degrees'],
+  ]) {
+    const input = withSweep(xml, unit, value);
+    const bad = alignmentBlock(input).replace('Writer control', 'Bad sweep');
+    await h.open(input.replace(alignmentBlock(input), bad + connectedAlignment(1, 1)));
+    assert.deepEqual(h.ctx.project.state.alignments.map((a) => a.name), ['Connected control'], label);
+    assert.match(h.ctx.lastReport.join(' '), /Bad sweep.*skipped.*coordinate precision/i, label);
+  }
+});
+
+test('an absent sweep or a chord-type Curve leaves the existing geometry check in use', async () => {
+  const h = harness(), xml = await shortDecimetreCurve(h);
+  for (const input of [withSweep(xml, 'mil', undefined), withSweep(xml, 'radians', '1').replace('crvType="arc"', 'crvType="chord"')]) {
+    const before = h.ctx.project;
+    await h.open(input);
+    assert.notEqual(h.ctx.project, before);
+    verifySourceEndpoints(h, input, ['line', 'arc', 'line']);
+  }
+});
+
+function twoPlaceStraight(length, declaredSegment = true) {
+  return `<Alignment name="Straight" length="${length}" staStart="0"><CoordGeom><Line staStart="0"${declaredSegment ? ' length="' + length + '"' : ''}><Start>0.00 0.00</Start><End>0.00 10.00</End></Line></CoordGeom></Alignment>`;
+}
+
+for (const [length, opens, declaredSegment = true] of [
+  ['10.010004', true], ['10.010006', false], ['9.990001', true], ['9.989999', false],
+  ['10.025000', false], ['10.025000', false, false],
+]) {
+  test(`the centimetre straight checks ${length} m against its endpoint cells ${declaredSegment ? 'with' : 'without'} a segment length`, async () => {
+    const h = harness();
+    await h.open(corner.replace(cornerAlignment, twoPlaceStraight(length, declaredSegment) + connectedAlignment(1, 2)));
+    assert.deepEqual(h.ctx.project.state.alignments.map((a) => a.name), opens ? ['Straight', 'Connected control'] : ['Connected control']);
+    if (opens) {
+      assert.equal(h.alignment().length, 10);
+      assert.deepEqual(xy(h.alignment().elements[0].p0), { x: 0, y: 0 });
+      assert.deepEqual(xy(h.alignment().elements[0].p1), { x: 10, y: 0 });
+      assert.match(h.ctx.lastReport.join(' '), /Straight.*adjusted.*supplied endpoints/i);
+    } else assert.match(h.ctx.lastReport.join(' '), /Straight.*skipped.*coordinate precision/i);
+  });
+}

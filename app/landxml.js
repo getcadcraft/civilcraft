@@ -400,6 +400,7 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
   }
 
   // alignments
+  const angularUnit = (unitEl?.attrs.angularUnit ?? 'radians').trim().toLowerCase();
   const metresPerSourceUnit = Object.hasOwn(METRES_PER, out.linearUnit) ? METRES_PER[out.linearUnit] : Infinity;
   // Extend refinement through a written hundredth of a source unit, capped at 25 mm on the ground.
   const refinementLimit = Math.max(3e-6, 0.025 / Math.max(1, metresPerSourceUnit) + ALIGNMENT_FIT_EPSILON);
@@ -427,7 +428,7 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
     const alternatives = new Map(), standalone = standaloneCurveIndex(els, pt);
     let pis = readCoordGeom(els, pt, alternatives, standalone);
     if (!pis || pis.length < 2) { note(t('lx.al.unread', { name })); continue; }
-    if (!coordGeomDeclarationsAgree(a.attrs, els, declarationStep)) { note(t('lx.al.precision', { name })); continue; }
+    if (!coordGeomDeclarationsAgree(a.attrs, els, declarationStep, angularUnit)) { note(t('lx.al.precision', { name })); continue; }
     const start = coordGeomMeasure(a.attrs.staStart) ?? 0;
     const length = a.attrs.length;
     let geo = buildAlignment({ pis, start }), residual = coordGeomResidual(els, geo, pt, length, bound, standalone);
@@ -636,16 +637,74 @@ function disagreeingCoordGeomJoin(previous, next, pt, bound, maxStep) {
   });
 }
 
+function coordGeomPointCells(el, tag, measure) {
+  const text = textOf(kid(el, tag));
+  if (!text) return null;
+  const [north, east] = text.split(/[\s,]+/);
+  return { x: measure(east), y: measure(north) };
+}
+
+// Near and far separations on each axis give the shortest and longest possible straight line.
+function straightLengthRange(el, measure) {
+  const start = coordGeomPointCells(el, 'Start', measure), end = coordGeomPointCells(el, 'End', measure);
+  if (!start?.x || !start.y || !end?.x || !end.y) return null;
+  const axis = (a, b) => {
+    const distance = Math.abs(a.value - b.value), allowance = a.rounding + b.rounding;
+    return [Math.max(0, distance - allowance), distance + allowance];
+  };
+  const [nearX, farX] = axis(start.x, end.x), [nearY, farY] = axis(start.y, end.y);
+  return [Math.hypot(nearX, nearY), Math.hypot(farX, farY)];
+}
+
+const RADIANS_PER_LANDXML_ANGLE = {
+  radians: 1, grads: Math.PI / 200, 'decimal degrees': Math.PI / 180, 'decimal dd.mm.ss': Math.PI / 180,
+};
+
+// LandXML rot controls direction. The numeric delta supplies the sweep magnitude.
+function arcSweepRange(token, angularUnit) {
+  const angle = coordGeomMeasure(token), step = coordGeomStep(token);
+  if (angle === undefined || !Number.isFinite(step)) return null;
+  let magnitude = Math.abs(angle), quantum = step;
+  if (angularUnit === 'decimal dd.mm.ss') {
+    if (magnitude > 360) return null;
+    const digits = Math.min(100, Math.max(0, -Math.round(Math.log10(step))));
+    const [degrees, fraction = ''] = magnitude.toFixed(digits).split('.');
+    const minutes = Number(fraction.slice(0, 2).padEnd(2, '0'));
+    const seconds = Number(fraction.slice(2, 4).padEnd(2, '0') + '.' + fraction.slice(4));
+    if (minutes > 60 || seconds > 60) return null;
+    magnitude = Number(degrees) + minutes / 60 + seconds / 3600;
+    quantum = [1, 10 / 60, 1 / 60][digits] ?? 10 ** (4 - digits) / 3600;
+  }
+  if (!Object.hasOwn(RADIANS_PER_LANDXML_ANGLE, angularUnit)) return null;
+  const factor = RADIANS_PER_LANDXML_ANGLE[angularUnit];
+  magnitude *= factor;
+  const rounding = quantum * factor / 2 + Number.EPSILON * Math.max(1, magnitude);
+  const low = Math.max(0, magnitude - rounding), high = Math.min(2 * Math.PI, magnitude + rounding);
+  return low <= high ? [low, high] : null;
+}
+
+function sourceLengthRange(el, measure, angularUnit) {
+  if (el.name === 'Line') return straightLengthRange(el, measure);
+  const { crvType, radius, delta } = el.attrs;
+  if (el.name !== 'Curve' || (crvType !== undefined && crvType.trim().toLowerCase() !== 'arc') || delta === undefined) return null;
+  const sweep = arcSweepRange(delta, angularUnit);
+  if (!sweep) return false;
+  const r = measure(radius);
+  if (!r || r.value <= 0) return null;
+  return [Math.max(0, r.value - r.rounding) * sweep[0], (r.value + r.rounding) * sweep[1]];
+}
+
 // Track the possible starting and current stations through explicit station and length intervals.
 // The total length must also overlap the range allowed by all redundant declarations.
-function coordGeomDeclarationsAgree(attrs, els, maxStep) {
-  const origin = writtenCoordGeomMeasure(attrs.staStart, maxStep);
+function coordGeomDeclarationsAgree(attrs, els, maxStep, angularUnit) {
+  const measure = (token) => writtenCoordGeomMeasure(token, maxStep);
+  const origin = measure(attrs.staStart);
   let startMin = origin ? origin.value - origin.rounding : -Infinity;
   let startMax = origin ? origin.value + origin.rounding : Infinity;
   let stationMin = startMin, stationMax = startMax;
   let lengthMin = 0, lengthMax = 0;
   for (const el of els) {
-    const station = writtenCoordGeomMeasure(el.attrs.staStart, maxStep);
+    const station = measure(el.attrs.staStart);
     if (station) {
       const low = station.value - station.rounding, high = station.value + station.rounding;
       stationMin = Math.max(stationMin, low);
@@ -654,15 +713,18 @@ function coordGeomDeclarationsAgree(attrs, els, maxStep) {
       startMax = Math.min(startMax, high - lengthMin);
       if (stationMin - stationMax > ALIGNMENT_FIT_EPSILON || startMin - startMax > ALIGNMENT_FIT_EPSILON) return false;
     }
-    const length = writtenCoordGeomMeasure(el.attrs.length, maxStep);
-    const low = length ? Math.max(0, length.value - length.rounding) : 0;
-    const high = length ? length.value + length.rounding : Infinity;
+    const length = measure(el.attrs.length);
+    const geometry = sourceLengthRange(el, measure, angularUnit);
+    if (geometry === false) return false;
+    const low = Math.max(length ? length.value - length.rounding : 0, geometry?.[0] ?? 0);
+    const high = Math.min(length ? length.value + length.rounding : Infinity, geometry?.[1] ?? Infinity);
+    if (low - high > ALIGNMENT_FIT_EPSILON) return false;
     lengthMin += low;
     lengthMax += high;
     stationMin += low;
     stationMax += high;
   }
-  const total = writtenCoordGeomMeasure(attrs.length, maxStep);
+  const total = measure(attrs.length);
   if (!total) return true;
   return total.value + total.rounding + ALIGNMENT_FIT_EPSILON >= Math.max(lengthMin, stationMin - startMax)
     && total.value - total.rounding - ALIGNMENT_FIT_EPSILON <= Math.min(lengthMax, stationMax - startMin);
@@ -831,10 +893,9 @@ function fitRoundedCoordGeom(els, { staStart, length }, { pis, start, alternativ
   const anchor = pis[0];
   const localPis = pis.map((p) => ({ ...p, x: p.x - anchor.x, y: p.y - anchor.y }));
   const point = (el, tag) => {
-    const text = textOf(kid(el, tag));
-    if (!text) return null;
-    const [north, east] = text.split(/[\s,]+/);
-    const x = measure(east), y = measure(north);
+    const position = coordGeomPointCells(el, tag, measure);
+    if (!position) return null;
+    const { x, y } = position;
     if (x) x.value -= anchor.x;
     if (y) y.value -= anchor.y;
     return { x, y };
