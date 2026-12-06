@@ -299,8 +299,12 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
   const root = parseXml(cut ? cut.rest : text);
   const blockOf = (el) => { const a = cut && el.attrs.ccfast; if (!a) return null; const c = a.lastIndexOf(':'); return a.slice(0, c) === cut.tag ? cut.blocks[Number(a.slice(c + 1))] || null : null; };
   if (root.name !== 'LandXML') throw new Error(t('lx.err.root', { tag: '<' + root.name + '>' }));
-  const notes = [];
-  const note = (m) => { if (!notes.includes(m)) notes.push(m); };
+  const notes = [], noted = new Set();
+  const note = (m) => {
+    if (noted.has(m)) return;
+    noted.add(m);
+    notes.push(m);
+  };
   const out = { units: null, linearUnit: null, name: '', points: [], surfaces: [], alignments: [], notes };
 
   const U = kid(root, 'Units');

@@ -915,3 +915,13 @@ test('different written precisions on adjoining curve fields must overlap', asyn
     assert.match(h.ctx.lastReport.join(' '), /Writer control.*skipped.*coordinate precision/i);
   }
 });
+
+test('repeated import notices are deduplicated in their first occurrence order', async () => {
+  const h = harness();
+  const invalid = alignmentBlock(cornerWithLength('10.25'));
+  const other = invalid.replace('Right-angle corner', 'Other conflict');
+  await h.open(corner.replace(cornerAlignment, invalid + other + invalid + cornerAlignment));
+  assert.deepEqual(h.ctx.project.state.alignments.map((item) => item.name), ['Right-angle corner']);
+  const refused = h.ctx.lastReport.filter((note) => /skipped.*coordinate precision/i.test(note));
+  assert.deepEqual(refused.map((note) => note.match(/"([^"]+)"/)[1]), ['Right-angle corner', 'Other conflict']);
+});
