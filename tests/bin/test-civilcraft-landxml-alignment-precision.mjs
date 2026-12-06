@@ -24,6 +24,7 @@ i18n.init({ strings: english });
 const { Project } = await load('project.js');
 const { mountFiles } = await load('files-ui.js');
 const { createNative } = await load('ifc-native-ui.js');
+const { kid, parseXml, textOf } = await load('xml.js');
 
 function harness() {
   const noop = () => {};
@@ -305,6 +306,16 @@ function exportAlignment(h, pis, start = 1000) {
   return { output, built };
 }
 
+function serializedAlignment(xml) {
+  return kid(kid(parseXml(xml), 'Alignments'), 'Alignment');
+}
+
+function checkWrittenMeasures({ attrs }, values) {
+  for (const [name, value] of Object.entries(values)) {
+    assert.equal(Number(attrs[name]), Number(value.toFixed(10)), name + ' uses the alignment coordinate precision');
+  }
+}
+
 test('fresh LandXML preserves a fractional alignment start station', async () => {
   const h = harness();
   const r = 32.1234567, turn = 0.04, start = 1000.1234567;
@@ -313,6 +324,17 @@ test('fresh LandXML preserves a fractional alignment start station', async () =>
     r, turn, start, heading: 0.18, first: run + 90, last: run + 125,
     ls1: r * turn * 0.36, origin: { x: 500000.33456789, y: 4876000.43212345 },
   });
+  const alignment = serializedAlignment(await output.text());
+  checkWrittenMeasures(alignment, { length: built.length, staStart: start });
+  for (const [i, element] of kid(alignment, 'CoordGeom').children.entries()) {
+    const e = built.elements[i];
+    checkWrittenMeasures(element, { length: e.len, staStart: e.sta });
+    if (e.type === 'arc') checkWrittenMeasures(element, { radius: e.r, chord: e.chord, tangent: e.T, external: e.E, midOrd: e.M });
+    if (e.type === 'spiral') checkWrittenMeasures(element, {
+      [e.io === 'in' ? 'radiusEnd' : 'radiusStart']: e.r,
+      totalX: e.Xc, totalY: e.Yc, tanLong: e.tanLong, tanShort: e.tanShort, constant: Math.sqrt(e.r * e.Ls),
+    });
+  }
   await verifyWriterReopen(h, output, built, 10);
   assert.equal(h.alignment().start, start);
   assert.match(await output.text(), /<Alignment\b[^>]*staStart="1000\.1234567"/);
@@ -448,8 +470,8 @@ async function verifyWriterReopen(h, output, built, digits) {
   const back = h.alignment();
   assert.deepEqual(back.elements.map((e) => e.type), built.elements.map((e) => e.type));
   const rounded = (p) => ({ x: Number(p.x.toFixed(digits)), y: Number(p.y.toFixed(digits)) });
-  assert.deepEqual(xy(back.elements[0].p0), rounded(built.elements[0].p0));
-  assert.deepEqual(xy(back.elements.at(-1).p1), rounded(built.elements.at(-1).p1));
+  assert.deepEqual(xy(back.pis[0]), rounded(built.pis[0]));
+  assert.deepEqual(xy(back.pis.at(-1)), rounded(built.pis.at(-1)));
   for (const [i, e] of back.elements.entries()) {
     assert(distance(e.p0, built.elements[i].p0) <= 0.000004);
     assert(distance(e.p1, built.elements[i].p1) <= 0.000004);
@@ -485,7 +507,7 @@ test('a standalone writer arc allows only quantization-sized model end tangents'
     const significant = back.elements.filter((e) => e.type !== 'line' || e.len > tolerance);
     assert.deepEqual(significant.map((e) => e.type), ['arc']);
     assert(Math.abs(back.length - built.length) <= 0.000004);
-    const start = roundPt(built.elements[0].p0, digits), end = roundPt(built.elements.at(-1).p1, digits);
+    const start = roundPt(built.pis[0], digits), end = roundPt(built.pis.at(-1), digits);
     const { pis } = h.ctx.project.state.alignments[0];
     assert.deepEqual(xy(pis[0]), start);
     assert.deepEqual(xy(pis.at(-1)), end);
@@ -504,15 +526,15 @@ test('a standalone writer arc allows only quantization-sized model end tangents'
 test('a clockwise writer arc reopens with a zero-length numerical end line', async () => {
   const h = harness(), length = 100 * Math.tan(0.65 / 2);
   const { output, built } = exportSingleCurve(h, { r: 100, heading: 0.71, turn: -0.65, first: length, last: length });
-  const xml = await output.text();
+  const xml = (await output.text()).replace(/(<Line staStart="1000" length=")[^"]+/, (_, prefix) => prefix + '0');
   assert.match(xml, /<Line staStart="1000" length="0">/);
-  for (const [file, digits] of [[output, 10], [await roundedWriterOutput(output), 6]]) {
+  for (const [file, digits] of [[new File([xml], output.name), 10], [await roundedWriterOutput(output), 6]]) {
     const before = h.ctx.project;
     await h.files.openFile(file);
     assert(h.ctx.project !== before, 'the arc with a rounded-to-zero end line opens');
     const { pis } = h.ctx.project.state.alignments[0];
-    assert.deepEqual(xy(pis[0]), roundPt(built.elements[0].p0, digits));
-    assert.deepEqual(xy(pis.at(-1)), roundPt(built.elements.at(-1).p1, digits));
+    assert.deepEqual(xy(pis[0]), roundPt(built.pis[0], digits));
+    assert.deepEqual(xy(pis.at(-1)), roundPt(built.pis.at(-1), digits));
     const back = h.alignment();
     const significant = back.elements.filter((e) => e.type !== 'line' || e.len > 0.000002501);
     assert.deepEqual(significant.map((e) => e.type), ['arc']);
@@ -531,6 +553,73 @@ test('a clockwise writer arc reopens with a zero-length numerical end line', asy
     await h.open(changed);
     assert.equal(h.ctx.project, accepted, `a conflicting end-line ${field} refuses the alignment`);
   }
+});
+
+for (const [r, heading, turn, side] of [[100, 0.71, -0.65, 'start'], [12500, 0.19, -0.19, 'end'], [12500, 0.71, 0.19, 'end']]) {
+  test('a ten-place standalone arc keeps its endpoints with a numerical ' + side + ' tangent, R' + r + ' turn ' + turn, async () => {
+    const h = harness(), t = r * Math.tan(Math.abs(turn) / 2), start = 1000.1234567;
+    const { output, built } = exportSingleCurve(h, { r, heading, turn, first: t, last: t, start });
+    const xml = await output.text(), alignment = serializedAlignment(xml), geometry = kid(alignment, 'CoordGeom').children;
+    const index = side === 'start' ? 0 : geometry.length - 1;
+    assert.equal(geometry[index].name, 'Line');
+    assert(built.elements[index].len > 0 && built.elements[index].len < 2e-9, 'fixture has a numerical rather than a design tangent');
+    checkWrittenMeasures(geometry[index], { length: built.elements[index].len, staStart: built.elements[index].sta });
+    assert(Number(geometry[index].attrs.length) > 0, 'the written tangent remains positive');
+
+    const endpoints = [sourcePoint(textOf(kid(geometry[0], 'Start'))), sourcePoint(textOf(kid(geometry.at(-1), 'End')))];
+    assert.deepEqual(endpoints, [roundPt(built.pis[0], 10), roundPt(built.pis.at(-1), 10)]);
+    const source = h.ctx.project;
+    await h.files.openFile(output);
+    assert.notEqual(h.ctx.project, source, h.status.at(-1));
+    const stored = h.ctx.project.state.alignments[0].pis;
+    assert.deepEqual([xy(stored[0]), xy(stored.at(-1))], endpoints);
+    const reopened = h.alignment(), [arc] = reopened.elements.filter((e) => e.type === 'arc');
+    assert.equal(arc.ccw, turn > 0);
+    assert.equal(reopened.start, start);
+    assert(Math.abs(reopened.length - built.length) <= 4e-6);
+    assert(distance(reopened.pointAt(reopened.start + reopened.length / 2), built.pointAt(start + built.length / 2)) <= 4e-6);
+
+    const previous = h.ctx.project;
+    const contradictory = xml.replace(/(<Line\b[^>]*?\blength=")[^"]+/, (_, prefix) => prefix + '0.2');
+    assert.notEqual(contradictory, xml);
+    await h.open(contradictory);
+    assert.equal(h.ctx.project, previous);
+    assert.match(h.status.at(-1), /skipped.*coordinate precision/i);
+
+    assert.equal(await h.files.saveProject(), true);
+    const pair = [...h.downloads.values()].filter((f) => /\.(civilcraft|ifc)$/.test(f.name));
+    assert.equal(await h.native.openFiles(pair), true);
+    assert.deepEqual(h.ctx.project.state.alignments[0].pis, stored);
+    h.downloads.clear();
+    h.files.exportLandXml();
+    const exported = [...h.downloads.values()][0], beforeExportOpen = h.ctx.project;
+    await h.files.openFile(exported);
+    assert.notEqual(h.ctx.project, beforeExportOpen, h.status.at(-1));
+    const saved = h.ctx.project.state.alignments[0].pis;
+    assert.deepEqual([xy(saved[0]), xy(saved.at(-1))], endpoints);
+  });
+}
+
+for (const [r, heading, turn] of [[10, 0.71, 0.19], [500, 1.21, 0.04], [500, 1.21, 0.19]]) {
+  test('an arc with projected anchors fits its tangent intersection at R' + r + ' turn ' + turn, async () => {
+    const h = harness(), t = r * Math.tan(turn / 2);
+    const { output, built } = exportSingleCurve(h, { r, heading, turn, first: t, last: t });
+    assert.deepEqual(built.elements.map((e) => e.type), ['arc']);
+    const before = h.ctx.project;
+    await h.files.openFile(output);
+    assert.notEqual(h.ctx.project, before, h.status.at(-1));
+    const back = h.alignment();
+    assert.deepEqual(back.elements.filter((e) => e.len > 1e-7).map((e) => e.type), ['arc']);
+    assert.deepEqual([xy(back.pis[0]), xy(back.pis.at(-1))], [roundPt(built.pis[0], 10), roundPt(built.pis.at(-1), 10)]);
+    assert(Math.abs(back.length - built.length) <= 4e-6);
+  });
+}
+
+test('a real short tangent stays a line beside a standalone-sized arc', async () => {
+  const h = harness(), r = 100, turn = -0.65, t = r * Math.tan(Math.abs(turn) / 2);
+  const { output, built } = exportSingleCurve(h, { r, heading: 0.71, turn, first: t + 0.0001, last: t + 0.0001 });
+  assert.deepEqual(built.elements.map((e) => e.type), ['line', 'arc', 'line']);
+  await verifyWriterReopen(h, output, built, 10);
 });
 
 for (const ls of [0, 10]) {
@@ -571,8 +660,9 @@ test('current writer preserves the shallow R5000 spiral pair found in review', a
 test('a rounded independent length written without a decimal still reopens precise coordinates', async () => {
   const h = harness();
   const { output, built } = exportAlignment(h, [{ x: 0, y: 0 }, { x: 10.0000003, y: 0 }]);
-  assert.match(await output.text(), /<Line [^>]*length="10"/);
-  await verifyWriterReopen(h, output, built, 10);
+  const mixed = (await output.text()).replaceAll(/length="10\.0000003"/g, 'length="10"');
+  assert.match(mixed, /<Line [^>]*length="10"/);
+  await verifyWriterReopen(h, new File([mixed], output.name), built, 10);
   const [line] = h.alignment().elements;
   assert.equal(line.len, 10.0000003);
   assert(!h.ctx.lastReport?.some((n) => /adjusted/.test(n)));

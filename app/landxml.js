@@ -52,19 +52,20 @@ function csSpirals(e) {
   return pieces.map(([f0, f1]) => {
     const s0 = e.len * f0, s1 = e.len * f1, a = spiralAt(e, s0), b = spiralAt(e, s1), ka = e.k1 + ((e.k2 - e.k1) * s0) / e.len, kb = e.k1 + ((e.k2 - e.k1) * s1) / e.len;
     const turn = AN((b.dir - a.dir)), sgn = (Math.abs(ka) > Math.abs(kb) ? ka : kb) > 0 ? 1 : -1;
-    const rad = (k) => (Math.abs(k) < 1e-12 ? 'INF' : num(1 / Math.abs(k)));
+    const rad = (k) => (Math.abs(k) < 1e-12 ? 'INF' : alignmentNum(1 / Math.abs(k)));
     const ux = Math.cos(a.dir), uy = Math.sin(a.dir), vx = Math.cos(b.dir), vy = Math.sin(b.dir), den = ux * vy - uy * vx, dx = b.x - a.x, dy = b.y - a.y;
     const t1 = Math.abs(den) > 1e-12 ? (dx * vy - dy * vx) / den : Math.hypot(dx, dy) / 2, pi = { x: a.x + ux * t1, y: a.y + uy * t1 }, t2 = Math.hypot(b.x - pi.x, b.y - pi.y);
     const lx = dx * ux + dy * uy, ly = -(dx * uy - dy * ux) * sgn;
     const c = Math.abs(kb - ka) > 1e-15 ? Math.sqrt(Math.abs((s1 - s0) / (kb - ka))) : 0;
-    return `        <Spiral rot="${sgn > 0 ? 'ccw' : 'cw'}" spiType="clothoid" length="${num(s1 - s0)}" radiusStart="${rad(ka)}" radiusEnd="${rad(kb)}" staStart="${num(e.sta + s0)}" theta="${num(Math.abs(turn) * 180 / Math.PI, 8)}" totalX="${num(lx)}" totalY="${num(ly)}" tanLong="${num(Math.max(t1, t2))}" tanShort="${num(Math.min(t1, t2))}"${c > 0 ? ` constant="${num(c)}"` : ''}>` +
-      `<Start>${ne(a)}</Start><PI>${ne(pi)}</PI><End>${ne(b)}</End></Spiral>`;
+    return `        <Spiral rot="${sgn > 0 ? 'ccw' : 'cw'}" spiType="clothoid" length="${alignmentNum(s1 - s0)}" radiusStart="${rad(ka)}" radiusEnd="${rad(kb)}" staStart="${alignmentNum(e.sta + s0)}" theta="${num(Math.abs(turn) * 180 / Math.PI, 8)}" totalX="${alignmentNum(lx)}" totalY="${alignmentNum(ly)}" tanLong="${alignmentNum(Math.max(t1, t2))}" tanShort="${alignmentNum(Math.min(t1, t2))}"${c > 0 ? ` constant="${alignmentNum(c)}"` : ''}>` +
+      `<Start>${alignmentNE(a)}</Start><PI>${alignmentNE(pi)}</PI><End>${alignmentNE(b)}</End></Spiral>`;
   });
 }
 const AN = (x) => { x %= 2 * Math.PI; if (x <= -Math.PI) x += 2 * Math.PI; if (x > Math.PI) x -= 2 * Math.PI; return x; };
 const ne = (p, d) => num(p.y, d) + ' ' + num(p.x, d);
 // Keep the printed coordinates and curve model consistent for shallow, endpoint-constrained alignments.
 const ALIGNMENT_DECIMALS = 10;
+const alignmentNum = (v) => num(v, ALIGNMENT_DECIMALS);
 const alignmentNE = (p) => ne(p, ALIGNMENT_DECIMALS);
 const nez = (p, d) => ne(p, d) + ' ' + num(p.z, d);
 
@@ -136,11 +137,14 @@ export function writeLandXmlChunks({ name = 'CivilCraft project', units = 'ft', 
     for (const a of alignments) {
       const al = a.alignment;
       if (!al?.ok) continue;
-      L.push(`    <Alignment name="${esc(a.name)}" length="${num(al.length)}" staStart="${num(al.start, ALIGNMENT_DECIMALS)}">`);
+      L.push(`    <Alignment name="${esc(a.name)}" length="${alignmentNum(al.length)}" staStart="${alignmentNum(al.start)}">`);
       L.push('      <CoordGeom>');
-      for (const e of al.elements) {
+      for (const [i, e] of al.elements.entries()) {
+        // The model can omit an end tangent below its numerical floor. Write the design anchors.
+        const p0 = i === 0 ? (al.pis?.[0] ?? e.p0) : e.p0;
+        const p1 = i + 1 === al.elements.length ? (al.pis?.at(-1) ?? e.p1) : e.p1;
         if (e.type === 'line') {
-          L.push(`        <Line staStart="${num(e.sta)}" length="${num(e.len)}"><Start>${alignmentNE(e.p0)}</Start><End>${alignmentNE(e.p1)}</End></Line>`);
+          L.push(`        <Line staStart="${alignmentNum(e.sta)}" length="${alignmentNum(e.len)}"><Start>${alignmentNE(p0)}</Start><End>${alignmentNE(p1)}</End></Line>`);
         } else if (e.type === 'spiral' && e.io === 'cs') {
           // 0.11 SU.1944: a spiral between two curves. Same way: ONE Spiral with both radii. Reverse: LandXML's Spiral has one rotation, so it
           // is written as two (radius → INF, INF → radius) cut where the curvature is zero; the two lengths add up to the spiral's.
@@ -148,11 +152,11 @@ export function writeLandXmlChunks({ name = 'CivilCraft project', units = 'ft', 
         } else if (e.type === 'spiral') {
           // 0.7 D7.35: a clothoid. Radius INF at the straight end; theta in decimal degrees like Curve's delta; PI = where the end tangents meet
           const inn = e.io === 'in';
-          L.push(`        <Spiral rot="${e.ccw ? 'ccw' : 'cw'}" spiType="${SPI_TYPES[e.tr] || 'clothoid'}" length="${num(e.len, ALIGNMENT_DECIMALS)}" radiusStart="${inn ? 'INF' : num(e.r, ALIGNMENT_DECIMALS)}" radiusEnd="${inn ? num(e.r, ALIGNMENT_DECIMALS) : 'INF'}" staStart="${num(e.sta)}" theta="${num(e.theta * 180 / Math.PI, 8)}" totalX="${num(e.Xc)}" totalY="${num(e.Yc)}" tanLong="${num(e.tanLong)}" tanShort="${num(e.tanShort)}"${!e.tr || e.tr === 'clothoid' ? ` constant="${num(Math.sqrt(e.r * e.Ls))}"` : ''}>` +
-            `<Start>${alignmentNE(e.p0)}</Start><PI>${alignmentNE(e.pi)}</PI><End>${alignmentNE(e.p1)}</End></Spiral>`);
+          L.push(`        <Spiral rot="${e.ccw ? 'ccw' : 'cw'}" spiType="${SPI_TYPES[e.tr] || 'clothoid'}" length="${alignmentNum(e.len)}" radiusStart="${inn ? 'INF' : alignmentNum(e.r)}" radiusEnd="${inn ? alignmentNum(e.r) : 'INF'}" staStart="${alignmentNum(e.sta)}" theta="${num(e.theta * 180 / Math.PI, 8)}" totalX="${alignmentNum(e.Xc)}" totalY="${alignmentNum(e.Yc)}" tanLong="${alignmentNum(e.tanLong)}" tanShort="${alignmentNum(e.tanShort)}"${!e.tr || e.tr === 'clothoid' ? ` constant="${alignmentNum(Math.sqrt(e.r * e.Ls))}"` : ''}>` +
+            `<Start>${alignmentNE(p0)}</Start><PI>${alignmentNE(e.pi)}</PI><End>${alignmentNE(p1)}</End></Spiral>`);
         } else {
-          L.push(`        <Curve rot="${e.ccw ? 'ccw' : 'cw'}" crvType="arc" radius="${num(e.r, ALIGNMENT_DECIMALS)}" length="${num(e.len)}" staStart="${num(e.sta)}" chord="${num(e.chord)}" delta="${num(e.delta * 180 / Math.PI, 8)}" tangent="${num(e.T)}" external="${num(e.E)}" midOrd="${num(e.M)}">` +
-            `<Start>${alignmentNE(e.p0)}</Start><Center>${alignmentNE(e.c)}</Center><End>${alignmentNE(e.p1)}</End><PI>${alignmentNE(e.pi)}</PI></Curve>`);
+          L.push(`        <Curve rot="${e.ccw ? 'ccw' : 'cw'}" crvType="arc" radius="${alignmentNum(e.r)}" length="${alignmentNum(e.len)}" staStart="${alignmentNum(e.sta)}" chord="${alignmentNum(e.chord)}" delta="${num(e.delta * 180 / Math.PI, 8)}" tangent="${alignmentNum(e.T)}" external="${alignmentNum(e.E)}" midOrd="${alignmentNum(e.M)}">` +
+            `<Start>${alignmentNE(p0)}</Start><Center>${alignmentNE(e.c)}</Center><End>${alignmentNE(p1)}</End><PI>${alignmentNE(e.pi)}</PI></Curve>`);
         }
       }
       L.push('      </CoordGeom>');
@@ -770,15 +774,19 @@ function coordGeomBound(els) {
   return Math.max(ALIGNMENT_FIT_FLOOR, 2.5 * step);
 }
 
-// The writer can round a numerical end tangent's length to zero. It is part of a standalone
-// arc only when it shares the arc's printed join and spans no more than the numerical floor.
+// A standalone arc may carry a numerical end tangent. Keep the printed anchor and join;
+// a positive declared length must also agree with that short chord.
 function standaloneCurveIndex(els, pt) {
   const i = els[0]?.name === 'Curve' ? 0 : 1, cv = els[i];
   if (cv?.name !== 'Curve' || els.length > i + 2) return -1;
   const roundingLine = (line, outer, join, arcJoin) => {
-    if (line.name !== 'Line' || coordGeomMeasure(line.attrs.length) !== 0) return false;
+    const length = roundedCoordGeomMeasure(line.attrs.length);
+    if (line.name !== 'Line' || !length || length.value > ALIGNMENT_FIT_FLOOR) return false;
     const a = pt(line, outer), b = pt(line, join), c = pt(cv, arcJoin);
-    return a && b && c && b.x === c.x && b.y === c.y && Math.hypot(a.x - b.x, a.y - b.y) <= ALIGNMENT_FIT_FLOOR;
+    if (!a || !b || !c || b.x !== c.x || b.y !== c.y) return false;
+    const span = Math.hypot(a.x - b.x, a.y - b.y);
+    return span <= ALIGNMENT_FIT_FLOOR
+      && (length.value === 0 || Math.abs(length.value - span) <= length.rounding + ALIGNMENT_FIT_EPSILON);
   };
   if (i === 1 && !roundingLine(els[0], 'Start', 'End', 'Start')) return -1;
   if (els[i + 1] && !roundingLine(els[i + 1], 'End', 'Start', 'End')) return -1;
@@ -1137,9 +1145,17 @@ function readCoordGeom(els, pt, alternatives, standalone) {
         const rot = cv.attrs.rot?.trim().toLowerCase();
         const dx = last.x - s0.x, dy = last.y - s0.y, chord = Math.hypot(dx, dy);
         if ((rot === 'ccw' || rot === 'cw') && chord > 0 && chord / 2 < r) {
-          const normal = (rot === 'ccw' ? 1 : -1) * Math.sqrt((r - chord / 2) * (r + chord / 2)) / chord;
-          const fit = tangentsMeet(s0, last, { x: s0.x + (dx / 2 - normal * dy), y: s0.y + (dy / 2 + normal * dx) });
-          if (fit && Number.isFinite(fit.x) && Number.isFinite(fit.y)) alternatives.set(pis.length - 1, [{ ...fit, r }]);
+          // Intersect the tangents in the chord frame. A rounded projected centre can move the PI off the arc.
+          const half = chord / 2, height = Math.sqrt((r - half) * (r + half));
+          const normal = (half / height) / 2, sign = rot === 'ccw' ? 1 : -1;
+          const fitAt = (offset) => ({ x: s0.x + (dx / 2 + sign * offset * dy), y: s0.y + (dy / 2 - sign * offset * dx), r });
+          const fit = fitAt(normal);
+          if (Number.isFinite(fit.x) && Number.isFinite(fit.y)) {
+            // A rounded PI can overrun a tangent by a coordinate-scale rounding step. Try just inside the chord fit.
+            const scale = Math.max(Math.abs(s0.x), Math.abs(s0.y), Math.abs(last.x), Math.abs(last.y));
+            const inward = fitAt(Math.max(0, normal - Number.EPSILON * scale / chord));
+            alternatives.set(pis.length - 1, [fit, inward]);
+          }
         }
       }
     } else {
