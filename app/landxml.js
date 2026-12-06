@@ -644,9 +644,8 @@ function coordGeomPointCells(el, tag, measure) {
   return { x: measure(east), y: measure(north) };
 }
 
-// Near and far separations on each axis give the shortest and longest possible straight line.
-function straightLengthRange(el, measure) {
-  const start = coordGeomPointCells(el, 'Start', measure), end = coordGeomPointCells(el, 'End', measure);
+// Near and far separations on each axis bound the distance between the two printed points.
+function coordGeomDistanceRange(start, end) {
   if (!start?.x || !start.y || !end?.x || !end.y) return null;
   const axis = (a, b) => {
     const distance = Math.abs(a.value - b.value), allowance = a.rounding + b.rounding;
@@ -684,14 +683,22 @@ function arcSweepRange(token, angularUnit) {
 }
 
 function sourceLengthRange(el, measure, angularUnit) {
-  if (el.name === 'Line') return straightLengthRange(el, measure);
+  const point = (tag) => coordGeomPointCells(el, tag, measure);
+  if (el.name === 'Line') return coordGeomDistanceRange(point('Start'), point('End'));
   const { crvType, radius, delta } = el.attrs;
-  if (el.name !== 'Curve' || (crvType !== undefined && crvType.trim().toLowerCase() !== 'arc') || delta === undefined) return null;
-  const sweep = arcSweepRange(delta, angularUnit);
-  if (!sweep) return false;
+  if (el.name !== 'Curve' || (crvType !== undefined && crvType.trim().toLowerCase() !== 'arc')) return null;
+  const sweep = delta === undefined ? null : arcSweepRange(delta, angularUnit);
+  if (delta !== undefined && !sweep) return false;
   const r = measure(radius);
-  if (!r || r.value <= 0) return null;
-  return [Math.max(0, r.value - r.rounding) * sweep[0], (r.value + r.rounding) * sweep[1]];
+  if (r?.value > 0) return sweep ? [Math.max(0, r.value - r.rounding) * sweep[0], (r.value + r.rounding) * sweep[1]] : null;
+
+  // An omitted radius (or the reader's zero sentinel) must fit both endpoint-to-center distances.
+  const center = point('Center');
+  const startRadius = coordGeomDistanceRange(point('Start'), center), endRadius = coordGeomDistanceRange(point('End'), center);
+  if (!startRadius || !endRadius) return null;
+  const low = Math.max(startRadius[0], endRadius[0]), high = Math.min(startRadius[1], endRadius[1]);
+  if (low - high > ALIGNMENT_FIT_EPSILON) return false;
+  return sweep ? [Math.min(low, high) * sweep[0], high * sweep[1]] : null;
 }
 
 // Track the possible starting and current stations through explicit station and length intervals.

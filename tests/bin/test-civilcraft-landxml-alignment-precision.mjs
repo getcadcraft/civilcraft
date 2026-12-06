@@ -1204,3 +1204,55 @@ for (const [length, opens, declaredSegment = true] of [
     } else assert.match(h.ctx.lastReport.join(' '), /Straight.*skipped.*coordinate precision/i);
   });
 }
+
+const radiusFromEndpoints = readFixture('rounded-arc-without-radius');
+
+test('an omitted arc radius is constrained by both distances to the printed center', async () => {
+  const h = harness(), control = alignmentBlock(radiusFromEndpoints);
+  assert(!/<Curve\b[^>]*\bradius=/.test(control));
+  const lengths = ['217.592000000', '217.600000000'];
+  // The first total is above the end-to-center limit but below the start-to-center limit.
+  const bad = (length) => control.replace('length="217.4"', `length="${length}"`)
+    .replace('Radius from endpoints', `Conflicting total ${length}`);
+  const zero = bad(lengths[1]).replace('crvType="arc"', 'crvType="arc" radius="0"')
+    .replace('Conflicting total ' + lengths[1], 'Conflicting total with zero radius');
+  await h.open(radiusFromEndpoints.replace(control, control + lengths.map(bad).join('') + zero + connectedAlignment(1, 1)));
+  assert.deepEqual(h.ctx.project.state.alignments.map((a) => a.name), ['Radius from endpoints', 'Connected control']);
+  verifySourceEndpoints(h, control, ['line', 'arc', 'line']);
+  for (const label of [...lengths, 'with zero radius']) {
+    const note = h.ctx.lastReport.find((m) => m.includes(`"Conflicting total ${label}"`));
+    assert.match(note, /skipped.*coordinate precision.*curve radii.*sweep angles/i);
+  }
+});
+
+const withoutCurveRadius = (xml) => xml.replace(/(<Curve\b[^>]*?) radius="[^"]+"/, '$1');
+const withoutCenter = (xml) => xml.replace(/<Center>[^<]+<\/Center>/, '');
+for (const [label, xml] of [
+  ['no radius or sweep', radiusFromEndpoints.replace(/ delta="[^"]+"/, '')],
+  ['a radius and sweep with no center', withoutCenter(radiusFromEndpoints.replace('crvType="arc"', 'crvType="arc" radius="32.1"'))],
+  ['two transitions with no arc radius or center', withoutCenter(withoutCurveRadius(refinementReference))],
+  ['mixed coordinate precision with no radius', withoutCurveRadius(olderAlignment)],
+]) {
+  test(`a supported source with ${label} keeps its endpoints`, async () => {
+    const h = harness(), before = h.ctx.project;
+    await h.open(xml);
+    assert.notEqual(h.ctx.project, before);
+    const [alignment] = h.ctx.project.state.alignments;
+    const points = [...alignmentBlock(xml).matchAll(/<(Start|End)>([^<]+)<\/\1>/g)].map(([, , at]) => sourcePoint(at));
+    assert.deepEqual(xy(alignment.pis[0]), points[0]);
+    assert.deepEqual(xy(alignment.pis.at(-1)), points.at(-1));
+    assert.equal(h.alignment().elements.filter((el) => el.type === 'arc').length, 1);
+  });
+}
+
+for (const sweep of [' delta="1.57079633"', '']) {
+  test(`disjoint inferred radii refuse a circle ${sweep ? 'with' : 'without'} a supplied sweep`, async () => {
+    const h = harness();
+    const block = '<Alignment name="Disjoint radii" staStart="0" length="1.57"><CoordGeom>'
+      + `<Curve rot="ccw" crvType="arc" length="1.57"${sweep}><Start>0.00 1.00</Start><Center>0 0</Center>`
+      + '<End>1.02 0.00</End><PI>1.02 1.00</PI></Curve></CoordGeom></Alignment>';
+    await h.open(corner.replace(cornerAlignment, block + connectedAlignment(1, 2)));
+    assert.deepEqual(h.ctx.project.state.alignments.map((a) => a.name), ['Connected control']);
+    assert.match(h.ctx.lastReport.join(' '), /Disjoint radii.*skipped.*coordinate precision/i);
+  });
+}
