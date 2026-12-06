@@ -424,10 +424,10 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
     const decimetre = sourceBound > materialLimit && sourceBound <= 2.5 * declarationStep + ALIGNMENT_FIT_EPSILON;
     const join = els.findIndex((el, i) => i > 0 && disagreeingCoordGeomJoin(els[i - 1], el, pt, bound, declarationStep));
     if (join >= 0) { note(t('lx.al.join', { name, before: join, after: join + 1 })); continue; }
-    if (!coordGeomDeclarationsAgree(a.attrs, els, declarationStep)) { note(t('lx.al.precision', { name })); continue; }
     const alternatives = new Map(), standalone = standaloneCurveIndex(els, pt);
     let pis = readCoordGeom(els, pt, alternatives, standalone);
     if (!pis || pis.length < 2) { note(t('lx.al.unread', { name })); continue; }
+    if (!coordGeomDeclarationsAgree(a.attrs, els, declarationStep)) { note(t('lx.al.precision', { name })); continue; }
     const start = coordGeomMeasure(a.attrs.staStart) ?? 0;
     const length = a.attrs.length;
     let geo = buildAlignment({ pis, start }), residual = coordGeomResidual(els, geo, pt, length, bound, standalone);
