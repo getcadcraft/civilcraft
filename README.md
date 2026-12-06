@@ -12,9 +12,17 @@ From survey points to finished grade.
 
 CivilCraft is the civil & site design app in the [CadCraft](https://getcadcraft.com) family: Surfaces from points and breaklines, alignments, profiles, corridors, grading and pipe networks. LandXML in and out.
 
-## Use it
+## Try it in a minute
 
-Use it now at https://getcadcraft.com/use/civilcraft, or install CadCraft Studio, which carries all eight apps. Your files stay on your computer either way.
+Nothing to install: it runs in the browser, and your files stay on your computer.
+
+1. Open [getcadcraft.com/use/civilcraft](https://getcadcraft.com/use/civilcraft).
+2. Click **Open the sample site** in the box on the plan, then click **Import**: the plan fills with 276 survey points, contours and a surface.
+3. Press `A`, click three points across the site, and press Enter to lay out a road alignment with stationing.
+
+## Get it
+
+CadCraft Studio carries all eight apps on the desktop. The browser edition is the same app as plain files for your own server.
 
 | Platform | Status |
 |---|---|
@@ -23,6 +31,10 @@ Use it now at https://getcadcraft.com/use/civilcraft, or install CadCraft Studio
 | [macOS](macos/) | In [CadCraft Studio 0.12.1](https://github.com/getcadcraft/studio/releases/tag/studio-v0.12.1) (universal disk image, signed and notarized by Apple) |
 | [Android](android/) | The Studio APK, on the [download page](https://getcadcraft.com/download#studio) |
 | [iPad](ios/) | From the App Store when it is released; not in the store yet |
+
+## The rest of the family
+
+CivilCraft is one of eight apps that share one desktop program, [CadCraft Studio](https://github.com/getcadcraft/studio): [CadCraft](https://github.com/getcadcraft/cadcraft), [BimCraft](https://github.com/getcadcraft/bimcraft), [ModelCraft](https://github.com/getcadcraft/modelcraft), [MarkupCraft](https://github.com/getcadcraft/markupcraft), [TakeoffCraft](https://github.com/getcadcraft/takeoffcraft), [DetailCraft](https://github.com/getcadcraft/detailcraft) and [PartCraft](https://github.com/getcadcraft/partcraft).
 
 ## Work on it
 
