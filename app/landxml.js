@@ -760,6 +760,8 @@ function refineCoordGeom(pis, alternatives, assess, bound) {
 // anchors may vary within their written rounding during this check only. This catches the
 // amplified error that fixing rounded endpoints can introduce on shallow curves.
 function fitRoundedCoordGeom(els, { staStart, length }, { pis, start, alternatives, pt, bound, metresPerSourceUnit, standalone }) {
+  // Use written hundredths and finer, up to a 10 mm step. Coarser tokens can be
+  // trimmed zeros, so keep the original six-place rounding allowance for them.
   const maxStep = 0.01 / Math.max(1, metresPerSourceUnit);
   const measure = (token) => {
     const value = coordGeomMeasure(token);
@@ -793,13 +795,12 @@ function fitRoundedCoordGeom(els, { staStart, length }, { pis, start, alternativ
 
   const variables = [...alternatives.keys()].flatMap((i) =>
     ['x', 'y', 'r', 'ls1', 'ls2'].filter((key) => key === 'x' || key === 'y' || pis[i][key] > 0).map((key) => [i, key]));
-  if (variables.length) variables.push([0, 'x'], [0, 'y'], [pis.length - 1, 'x'], [pis.length - 1, 'y']);
+  const last = pis.length - 1;
+  variables.push([0, 'x'], [0, 'y'], [last, 'x'], [last, 'y']);
   const stationIndex = variables.length;
-  const build = (offsets, fixedEnds = false) => {
+  const build = (offsets) => {
     const trial = pis.map((p) => ({ ...p }));
-    variables.forEach(([i, key], k) => {
-      if (!fixedEnds || (i > 0 && i < pis.length - 1)) trial[i][key] += offsets[k];
-    });
+    variables.forEach(([i, key], k) => { trial[i][key] += offsets[k]; });
     const station = start + (offsets[stationIndex] ?? 0);
     return { pis: trial, geo: buildAlignment({ pis: trial, start: station }) };
   };
@@ -832,18 +833,23 @@ function fitRoundedCoordGeom(els, { staStart, length }, { pis, start, alternativ
   const sourceFit = refineSourceCells(assessSource, seeds.reduce((a, b) => a.score < b.score ? a : b));
   if (!(sourceFit.score <= 1)) return null;
 
-  // Restore the printed anchors and minimize the resulting residual with the validated radii
-  // and spiral lengths. Bound the resulting change in the PI representation separately.
-  const anchored = build(sourceFit.offsets, true);
-  const guides = new Map([...alternatives].map(([i, fits]) => [i, fits.map((p) => p && { ...anchored.pis[i], x: p.x, y: p.y })]));
+  // Restore the printed anchors while retaining the validated radii and spiral lengths.
+  // Use the proven rounding and anchor movement to size the fit when E and N have different precisions.
+  const witness = build(sourceFit.offsets);
+  const anchored = [pis[0], ...witness.pis.slice(1, last), pis[last]];
+  const endpointShift = Math.max(...[0, last].map((i) => Math.hypot(witness.pis[i].x - pis[i].x, witness.pis[i].y - pis[i].y)));
+  const sourceError = coordGeomResidual(els, witness.geo, pt, length, bound, standalone, undefined, measure);
+  if (!Number.isFinite(sourceError)) return null;
+  const fitScale = Math.max(bound, sourceError, endpointShift);
+  const guides = new Map([...alternatives].map(([i, fits]) => [i, fits.map((p) => p && { ...anchored[i], x: p.x, y: p.y })]));
   const assessAnchors = (trial) => {
-    const geo = buildAlignment({ pis: trial, start: anchored.geo.start });
+    const geo = buildAlignment({ pis: trial, start: witness.geo.start });
     const observations = [];
     const residual = coordGeomResidual(els, geo, pt, length, bound, standalone, observations, measure);
     return { pis: trial, geo, residual, observations };
   };
-  const result = guides.size ? refineCoordGeom(anchored.pis, guides, assessAnchors, bound) : assessAnchors(anchored.pis);
-  if (!(result.residual <= Math.min(8 * bound, 0.025 / metresPerSourceUnit))) return null;
+  const result = guides.size ? refineCoordGeom(anchored, guides, assessAnchors, fitScale) : assessAnchors(anchored);
+  if (!(result.residual <= Math.min(8 * fitScale, 0.025 / metresPerSourceUnit))) return null;
   const geo = buildAlignment({ pis: result.pis, start });
   return geo.ok && Number.isFinite(geo.end) ? { pis: result.pis, geo } : null;
 }

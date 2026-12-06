@@ -925,3 +925,44 @@ test('repeated import notices are deduplicated in their first occurrence order',
   const refused = h.ctx.lastReport.filter((note) => /skipped.*coordinate precision/i.test(note));
   assert.deepEqual(refused.map((note) => note.match(/"([^"]+)"/)[1]), ['Right-angle corner', 'Other conflict']);
 });
+
+function roundAxes(xml, northDigits, eastDigits) {
+  return xml.replace(/(<(?:Start|End|PI|Center)>)([^<]+)/g, (_, tag, text) => {
+    const { x, y } = sourcePoint(text);
+    return tag + y.toFixed(northDigits) + ' ' + x.toFixed(eastDigits);
+  });
+}
+
+for (const [northDigits, eastDigits] of [[6, 4], [4, 6]]) {
+  test(`rounded curve retains six-place and four-place axes (N${northDigits}, E${eastDigits})`, async () => {
+    const h = harness();
+    const r = 2000.4567891, turn = -0.04, run = r * (Math.tan(-turn / 2) - turn * 0.45);
+    const { output, built } = exportSingleCurve(h, {
+      r, turn, first: run + 90, last: run + 290, heading: 0.18 + 3 / 17,
+      ls1: r * 0.04 * 0.25, ls2: r * 0.04 * 0.37, start: 1000.1234567,
+      origin: { x: 501051.17756789, y: 4876000.43212345 },
+    });
+    const input = roundAxes(await output.text(), northDigits, eastDigits);
+    const source = alignmentBlock(input);
+    const [, start] = source.match(/<Curve\b[^>]*>\s*<Start>([^<]+)<\/Start>/);
+    const [north, east] = start.split(' ');
+    const moved = northDigits === 6 ? (Number(north) + 0.001).toFixed(6) + ' ' + east
+      : north + ' ' + (Number(east) + 0.001).toFixed(6);
+    const other = source.replace('name="Writer control"', 'name="Moved on the fine axis"').replaceAll('>' + start + '<', '>' + moved + '<');
+    await h.open(input.replace(source, source + other + connectedAlignment(1, 6)));
+    assert.deepEqual(h.ctx.project.state.alignments.map((item) => item.name), ['Writer control', 'Connected control']);
+    const geo = verifySourceEndpoints(h, source, built.elements.map((e) => e.type));
+    assert(Math.abs(geo.length - built.length) <= 0.0002);
+    assert.match(h.ctx.lastReport.join(' '), /Moved on the fine axis.*skipped.*coordinate precision/i);
+  });
+}
+
+test('a line with differently rounded axes keeps its endpoints and derives its measured length', async () => {
+  const h = harness();
+  const { output } = exportAlignment(h, [{ x: 0.1234567, y: 0.654321 }, { x: 10.123491, y: 0.654321 }]);
+  const input = roundAxes(await output.text(), 6, 4);
+  const before = h.ctx.project;
+  await h.open(input);
+  assert.notEqual(h.ctx.project, before);
+  assert.equal(verifySourceEndpoints(h, input, ['line']).length, 10);
+});
