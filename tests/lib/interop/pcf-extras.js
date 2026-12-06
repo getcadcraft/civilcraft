@@ -36,7 +36,7 @@ export function extrasOf(model) {
   }
   const P = (code, n, text) => n && out.problems.push({ code, severity: 'note', vars: { n }, text: n + ' ' + text });
   P('pcf.import.support', out.supports.length, 'pipe support(s) in the file are not drawn: this model has no support object. Their positions and tags are kept as data (extrasOf).');
-  P('pcf.import.olet', out.olets.length, 'olet(s) became the start of a branch run from the olet centre; the olet fitting itself is not drawn.');
+  P('pcf.import.olet', out.olets.length, 'olet(s) became the start of a branch run from the olet center; the olet fitting itself is not drawn.');
   P('pcf.import.flange', out.flanges.length, 'flange(s) (blind flanges included) are not drawn as parts: the run passes through them and the model lays its own joints.');
   P('pcf.import.gasket', out.gaskets.length, 'gasket(s) are not drawn.');
   P('pcf.import.cap', out.caps.length, 'cap(s) are not drawn: the run simply ends there.');

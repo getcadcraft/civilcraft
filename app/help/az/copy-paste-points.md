@@ -2,7 +2,7 @@
 title: Geodezik nöqtələri seçin, kopyalayın və yapışdırın
 summary: Geodezik nöqtələri klikləmə, Shift və pəncərə ilə və ya hamısını birdən seçin; onları yeni, heç vaxt toqquşmayan nöqtə nömrələri ilə kopyalayın, kəsin, yapışdırın, yerində yapışdırın, dublikat yaradın və silin; nöqtə sətirlərini elektron cədvələ və ya ondan yapışdırın.
 keywords: kopyala, yapışdır, kəs, dublikat, nöqtələri sil, nöqtələri seç, hamısını seç, pəncərə, pəncərə seçimi, mübadilə buferi, elektron cədvəl, csv, nömrələri yenidən ver, nöqtə nömrələri, yerində yapışdır, klon, nişanlama
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Geodezik nöqtələri layihə daxilində, iki brauzer sekmesi arasında və elektron cədvələ və ya ondan kopyalayıb yapışdırmaq olar. Hər dəyişiklik bir geri qaytarma addımıdır və səth yeni nöqtələrdən dərhal yenidən qurulur.

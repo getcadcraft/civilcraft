@@ -2,7 +2,7 @@
 title: Einen Garten entwerfen, von Anfang bis Ende
 summary: Die zehn Schritte des Landschaftsarchitekten, von der Vermessung bis zum veröffentlichten Satz, mit dem, was der Arbeitsbereich Landschaft heute für jeden Schritt leistet und was er noch nicht kann.
 keywords: Anleitung, Schritt-für-Schritt-Anleitung, Gartenentwurf, Landschaftsplanung, Einstieg, Beispiel, Vermessung, Linien, Gelände, Bepflanzung, Listen, Blätter, veröffentlichen, ein Projekt
-from: 87900bf5
+from: 505abd96
 ---
 
 Ein Landschaftsentwurf läuft im Kreis: Vermessung, Skizze, Linien, Gelände, Flächen, Höhen, Bepflanzung, Listen, Blätter und wieder zurück. Dies sind die zehn Schritte mit dem, was es für jeden davon gibt. Wo ein Schritt eine Lücke hat, wird sie am Ende unter **Noch nicht umgesetzt** genannt und nicht im Schritt versteckt.

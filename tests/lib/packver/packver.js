@@ -20,10 +20,25 @@ export function compareVersions(a, b) {
   return 0;
 }
 export const versionStatus = (v) => ((parseVersion(v) || [0])[0] >= 1 ? 'adopted' : 'discussion');
+/* i18n-ignore-start: the English source of the keys below (docs/LANG.md, Shared libraries); a page in another language reads its own translation through globalThis.ccI18n */
+export const MESSAGES = {
+  'packver.label': '{version}, {status}',
+  'packver.status.adopted.owner': 'adopted by the owner',
+  'packver.status.adopted': 'adopted',
+  'packver.status.discussion': 'for discussion',
+};
+/* i18n-ignore-end */
+function msg(key, fills = {}) {
+  const i18n = globalThis.ccI18n;
+  if (i18n && typeof i18n.has === 'function' && i18n.has(key)) return i18n.t(key, fills);
+  const s = MESSAGES[key];
+  if (s === undefined) return key;
+  return s.replace(/\{(\w+)\}/g, (m, k) => (fills[k] !== undefined && fills[k] !== null ? String(fills[k]) : m));
+}
 export function versionLabel(v, adopted = false) {
   const p = parseVersion(v);
   if (!p) return v;
-  return v + ', ' + (p[0] >= 1 ? (adopted ? 'adopted by the owner' : 'adopted') : 'for discussion');
+  return msg('packver.label', { version: v, status: msg(p[0] >= 1 ? (adopted ? 'packver.status.adopted.owner' : 'packver.status.adopted') : 'packver.status.discussion') });
 }
 export const changelogNewestFirst = (list) => (Array.isArray(list) ? list : []).filter((e) => isObj(e) && isVersion(e.version)).sort((a, b) => compareVersions(b.version, a.version));
 
@@ -35,6 +50,7 @@ function validDate(d) {
 }
 const strlen = (s) => [...s].length;
 
+/* i18n-ignore-start: validator messages for the author of a pack file: JSON field paths and file-format terms, word for word the PHP twin's (core/classes/PackVersioning.php, bin/test-packver.php) */
 export function validatePackVersion(doc, path = 'pack') {
   const errors = [];
   const err = (p, m) => { if (errors.length < 50) errors.push(p + ': ' + m); };
@@ -121,6 +137,7 @@ export function parseChangelogMarkdown(md) {
   if (!log.length) errors.push('no "## 1.2.0 - 2026-11-11" headings found');
   return { changelog: log, errors };
 }
+/* i18n-ignore-end */
 
 export function changelogToMarkdown(list) {
   let out = '# Changelog\n';

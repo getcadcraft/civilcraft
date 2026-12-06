@@ -2,7 +2,7 @@
 title: Progettare un giardino, dall'inizio alla fine
 summary: I dieci passi del progettista del paesaggio, dal rilievo al set pubblicato, con ciò che l'area di lavoro Paesaggio fa oggi per ciascuno e ciò che non fa ancora.
 keywords: tutorial, percorso guidato, come fare, progettazione giardino, progettazione del paesaggio, primi passi, esempio, passo dopo passo, rilievo, linee, terreno, piantumazione, abaco, tavole, pubblicazione, un progetto
-from: 87900bf5
+from: 505abd96
 ---
 
 Un progetto del paesaggio procede a cerchio: rilievo, schizzo, linee, terreno, aree, quote, piantumazione, abachi, tavole, e di nuovo daccapo. Ecco i dieci passi, con ciò che esiste per ciascuno. Dove un passo presenta una lacuna, questa è indicata in **Non ancora implementato** alla fine, e non nascosta nel passo.

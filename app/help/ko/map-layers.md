@@ -2,7 +2,7 @@
 title: 평면 아래에 지도 레이어 표시
 summary: 지리 참조된 그림, 지도 타일, WMS 또는 WMTS 서버, 지도 서비스를 대지 맥락으로 평면 아래에 놓습니다. 인터넷 설정, 불투명도, 순서, 출처 표시도 함께 다룹니다.
 keywords: 지도 레이어, 배경 지도, basemap, 배경, 항공 사진, 정사사진, 영상, 위성, 래스터, 월드 파일, pgw, jgw, tfw, wld, geotiff, 지리 참조 이미지, xyz, 타일, slippy map, wms, wmts, getcapabilities, 지도 서비스, rest, mapserver, imageserver, usgs, national map, 출처 표시, 불투명도
-from: 32d7718e
+from: 78d2f37f
 ---
 
 지도 레이어는 설계 아래에 그리는 그림입니다. 월드 파일이 있는 항공 사진이나 인터넷 서버의 지도가 해당합니다. 화면에서만 보이는 대지 맥락이며, **PDF 플롯, DXF 또는 DWG 내보내기, 3D 보기에는 들어가지 않습니다**.

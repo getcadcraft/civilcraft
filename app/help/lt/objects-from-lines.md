@@ -2,7 +2,7 @@
 title: Objektai iš linijų, išlaikant susietus
 summary: Sukurkite grindinį, apsodintą plotą, lysvę, gyvatvorę, taką, sieną, bordiūrą, laiptus, nuožulnią, aikštelę, griovį ar charakteringą liniją iš linijos; objektas seka linijos pokyčius, kol nenutraukiate ryšio.
 keywords: iš linijos, linijų grafika, DWG, DXF, ryšys, susietas, sekti, atkurti, nutraukti ryšį, charakteringa linija, importuotas sluoksnis, kontūras, supercad studio, brėžinio linija
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Iš linijos}} (Kraštovaizdis › {{ui:Daugiau}}): spustelėkite charakteringą liniją arba importuoto DWG/DXF sluoksnio liniją ar kontūrą. Uždara linija gali sukurti grindinį, veją, apsodintą lysvę, pievą, žemės dangą, lysvę ar aikštelę; atvira – taką, sieną, bordiūrą, laiptus (pirmas ir paskutinis taškas), nuožulnią, gyvatvorę ar griovį. Abiejų rūšių linija gali sukurti **charakteringą liniją**, išskyrus pačią charakteringą liniją.

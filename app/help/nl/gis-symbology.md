@@ -2,7 +2,7 @@
 title: Een laag stijlen op basis van een attribuut
 summary: De objecten van een GIS-laag kleuren op basis van de waarden van een veld (één kleur per waarde, of per getalbereik), punten vergroten op basis van een getal, vlakken tinten en een legenda op het plan tonen.
 keywords: symboliek, stijl, kleur, gecategoriseerd, gegradueerd, unieke waarden, gelijke intervallen, quantiel, natuurlijke breuken, jenks, verloop, kleurenblindheid, legenda, grootte, punten, choropleet, klassen, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Open het **drie puntjes**-menu van een laag in de lijst GIS-lagen en kies {{ui:Opmaak op basis van attribuut…}}.

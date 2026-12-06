@@ -2,7 +2,7 @@
 title: Trasy przejazdu pojazdów
 summary: Przejedź pojazdem z maksymalnie trzema przyczepami wzdłuż linii elementu albo osi, do przodu lub wstecz, i zobacz obszar, który zakreśla, ślady kół, skręt kierownicą oraz miejsce, w którym pojazd się przełamuje.
 keywords: trasa przejazdu, ślad skrętu, symulacja pojazdu, szablon skrętu, pojazd projektowy, ciężarówka, autobus, przyczepa, naczepa, cofanie, przełamanie zespołu, przegub, zakres kierownicy, przesunięcie kół, ślad koła, rampa załadunkowa, promień skrętu
-from: 8caafb8a
+from: b5632960
 ---
 
 Trasa przejazdu prowadzi pojazd wzdłuż linii i pokazuje grunt, po którym przejeżdża jego nadwozie. Użyj jej, aby sprawdzić, czy ciężarówka pokona zakręt, dojedzie do rampy załadunkowej albo cofnie przyczepę na miejsce bez wyjeżdżania poza nawierzchnię.

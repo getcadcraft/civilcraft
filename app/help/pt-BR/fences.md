@@ -1,30 +1,30 @@
 ---
-title: Cercas
-summary: Uma cerca ao longo de uma linha, parcela ou plataforma: mourões, travessas, painéis ou ripas, portões, inclinados ou escalonados no terreno, um quantitativo, símbolos de planta e elementos IFC. Também disponível para um assistente.
-keywords: tipo de cerca, biblioteca, cerca, mourões, travessas, painéis, ripas, portão, inclinada, escalonada, terreno, quantitativo, ifc, guarda-corpo, limite
-from: 74cd5324
+title: "Cercas"
+summary: "Uma cerca ao longo de uma linha, lote ou plataforma: postes, travessas, painéis ou grades, portões, inclinados ou escalonados no terreno, uma tabela de quantitativos, símbolos de planta e elementos IFC. Também disponível para um assistente."
+keywords: "tipo de cerca, biblioteca, cerca, postes, travessas, painéis, grades, portão, inclinada, escalonada, terreno, tabela, ifc, guarda-corpo, divisa"
+from: bdfeb7a9
 ---
 
-Faça uma cerca ao longo de uma linha de feição, de um alinhamento, de uma parcela ou de uma plataforma, com seus mourões e portões posicionados para você.
+Faça uma cerca ao longo de uma linha de feição, de um alinhamento, de um lote ou de uma plataforma, com os seus postes e portões posicionados para você.
 
 ## Fazer uma cerca
 
-1. Selecione uma linha, uma parcela ou uma plataforma.
-2. Abra **Superfície, Mais, Cercas...**
-3. Escolha o estilo (painéis, travessas ou ripas), inclinada ou escalonada, a altura, o espaçamento dos mourões e a largura do portão, depois **Cerca ao longo da seleção**, ou **Com portão** para colocar um portão no meio do trecho reto mais longo.
+1. Selecione uma linha, um lote ou uma plataforma.
+2. Abra **Superfície, Mais, Cercas...** (na faixa de opções: a guia {{ui:Implantação}}, grupo {{ui:Projeto do terreno}}).
+3. Escolha o estilo (painéis, travessas ou grades), inclinada ou escalonada, a altura, o espaçamento entre postes e a largura do portão, depois **Cerca ao longo da seleção**, ou **Com um portão** para pôr um portão no meio do trecho reto mais longo.
 
-**Tipo de cerca** pega um tipo de cerca da Biblioteca (Tipos, Barreiras, com o subtipo cerca): seu estilo, sua altura, seu espaçamento dos mourões, suas travessas e os tamanhos de ripas tornam-se os da nova cerca, e a cerca mantém o nome do tipo para o quantitativo e para o IFC. Escolha um tipo que a Biblioteca lista, ou **De um arquivo de item da Biblioteca...** para ler um que você salvou. Uma altura ou um espaçamento de mourões que você digitar na janela prevalece sobre o do tipo. **Nenhum tipo da Biblioteca** volta às escolhas da própria janela.
+**Tipo de cerca** puxa um tipo de cerca da Biblioteca (Tipos, Barreiras, com o subtipo cerca): o seu estilo, altura, espaçamento entre postes, travessas e tamanhos de grade viram os da nova cerca, e a cerca mantém o nome do tipo para a tabela e para o IFC. Escolha um tipo que a Biblioteca lista, ou **De um arquivo de item da Biblioteca...** para ler um que você salvou. Uma altura ou um espaçamento entre postes que você digitar na janela prevalece sobre o do tipo. **Sem tipo da Biblioteca** volta às escolhas da própria janela.
 
-Os mourões vão nas extremidades, em cada canto (um vértice que gira 20 graus ou mais), em ambas as bordas de cada portão e em vãos iguais entre eles, nenhum mais longo que o espaçamento. Os painéis **inclinados** seguem o terreno entre seus mourões. Os painéis **escalonados** ficam nivelados e dão degrau nos mourões; a folga sob um painel é mais larga no seu mourão mais baixo, e a janela avisa quando essa folga passa do limite, ou quando o terreno sobe através de um painel. Portões de 6 ft (1,8 m) e mais largos recebem duas folhas; a planta mostra as folhas abertas com seu giro.
+Os postes ficam nas extremidades, em cada canto (um vértice que vira 20 graus ou mais), nos dois lados de cada portão e em vãos iguais entre eles, nenhum mais longo que o espaçamento. Os painéis **inclinados** acompanham o terreno entre os seus postes. Os painéis **escalonados** ficam nivelados e dão degrau nos postes; a folga sob um painel é mais larga no seu poste mais baixo, e a janela avisa quando essa folga passa do limite, ou quando o terreno sobe através de um painel. Portões de 6 pés (1.8 m) ou mais largos têm duas folhas; a planta mostra as folhas abertas com o seu giro.
 
-## Quantitativo e saídas
+## Tabela e saídas
 
-Cada cerca mostra seu comprimento, mourões por tipo, painéis, portões e degraus, com um quantitativo em **CSV** de mourões, painéis, travessas, ripas e portões. A planta tem camadas de cerca (C-FENC, C-FENC-POST, C-FENC-GATE) para PDF, DXF e DWG. A exportação IFC contém os mourões (IfcMember, post), os painéis (IfcRailing, user defined fence panel), as travessas (IfcMember) e os portões (IfcDoor, gate), um sistema por cerca.
+Cada cerca mostra o seu comprimento, os postes por tipo, os painéis, os portões e os degraus, com uma tabela de quantitativos em **CSV** dos postes, painéis, travessas, grades e portões. A planta tem as camadas de cerca (C-FENC, C-FENC-POST, C-FENC-GATE) para PDF, DXF e DWG. A exportação IFC leva os postes (IfcMember, poste), os painéis (IfcRailing, painel de cerca definido pelo usuário), as travessas (IfcMember) e os portões (IfcDoor, portão), um sistema por cerca.
 
-## Por um assistente
+## De um assistente
 
-`fence_build` faz uma cerca (pontos ou uma linha, parcela ou plataforma nomeada, portões por estaca) e `fence_list` lista as cercas com seu quantitativo.
+`fence_build` faz uma cerca (pontos ou uma linha, lote ou plataforma com nome, portões por estaca) e `fence_list` lista as cercas com a sua tabela.
 
-## O que não foi feito
+## O que não está feito
 
-Os tamanhos iniciais são escolhas comuns, não um código. Tipos da Biblioteca são carregados somente como um nome. Os portões devem estar em um único trecho reto. O BimCraft ainda não tem esta ferramenta.
+Os tamanhos iniciais são escolhas usuais, não uma norma. Os tipos da Biblioteca são levados apenas como nome. Os portões devem estar em um só trecho reto. O BimCraft ainda não tem esta ferramenta.

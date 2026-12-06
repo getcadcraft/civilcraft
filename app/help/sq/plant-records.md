@@ -2,7 +2,7 @@
 title: Regjistrimet e bimëve, kultivarët dhe madhësitë e furnizimit
 summary: Lista e bimëve e projektit tuaj si tabelë: kultivarët, madhësitë e furnizimit (enë, rrënjë me dhe, gjerësi trungu, trung i pastër), dendësia, shënimet e specifikimit, CSV hyrëse dhe dalëse; çdo bimë e vendosur emëron një madhësi; simbolet e bimëve sipas shkallës dhe simbolet dhe modelet 3D tuaja.
 keywords: tabela e bimëve, baza e bimëve, kultivar, varietet, madhësi furnizimi, enë, rrënjë me dhe, rootball, rrënjë e zhveshur, gjerësi trungu, trung i pastër, dendësi, bimë për metër katror, specifikim, shënime specifikimi, simbol bime, bllok, simboli im, bimë 3d, nivel detaji, shkallë
-from: 12251beb
+from: 45a1647d
 ---
 
 Hapni {{ui:Tabela e bimëve}} nga menuja {{ui:Më shumë}} e grupit Peizazh, ose nga seksioni Bimët. Çdo rresht është një regjistrim bime në listën e vetë këtij projekti (një regjistrim nga lista e bimëve kopjohet kur e shtoni). Çdo redaktim kontrollohet ashtu si një skedar i importuar, dhe është një hap zhbërjeje.

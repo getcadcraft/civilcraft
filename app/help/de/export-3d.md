@@ -2,7 +2,7 @@
 title: Das Baufeld in 3D exportieren
 summary: Speichern Sie, was die 3D-Ansicht zeigt, als GLB- oder OBJ-Datei für andere 3D-Programme, in Metern mit Y nach oben, um einen lokalen Ursprung, den die Datei speichert.
 keywords: glb, gltf, obj, 3D-Export, 3D exportieren, Modellexport, Spiel-Engine, Visualisierung, 3D-Betrachter, Meter, Y nach oben, Ursprung, lokaler Ursprung, State Plane
-from: 07d23992
+from: 34696380
 ---
 
 Die 3D-Ansicht exportiert, was sie zeigt, als 3D-Modell, das ein anderes Programm öffnen kann: einen 3D-Betrachter, einen Modellierer, eine Spiel-Engine oder ein Visualisierungswerkzeug.

@@ -2,7 +2,7 @@
 title: Exportul datelor as-built pentru GIS
 summary: Predați punctele de măsurătoare, curbele de nivel, aliniamentele, platformele, conductele și structurile unui departament GIS al orașului sau județului, ca shapefile, GeoPackage, GeoJSON sau KML, în coordonatele grid ale sistemului de coordonate al proiectului.
 keywords: gis, export, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, conducte, structuri, utilități, oraș, județ, grid, teren, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Multe orașe și județe cer date as-built într-un format GIS la închiderea unui proiect: unde au ajuns conductele și structurile, cotele finale, axul drumului. **GIS › Export** scrie ce păstrează CivilCraft ca straturi GIS, câte unul pentru fiecare tip de obiect.

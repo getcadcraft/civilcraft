@@ -63,7 +63,7 @@ import { buildObjects3D } from './site3d-objects.js';
 import { buildBodies3D } from './site3d-bodies.js';
 import { buildLines3D } from './site3d-lines.js';
 import { terrainTplInput, templateMesh } from './site3d-templates.js';
-import { visibleRuns } from './surface-merge.js';   // 0.12 #2167: a pad's outline is not drawn under an object on top of it   // 0.12 #2116: terrain templates as a tinted area with an edge band
+import { visibleRuns, edgesNoWalls } from './surface-merge.js';   // 0.12 #2167: a pad's outline is not drawn under an object on top of it   // 0.12 #2116: terrain templates as a tinted area with an edge band
 
 export const SHOW_DEFAULTS = {
   eg: true, fg: true, triangles: false, contours: true, breaklines: true, boundary: true,
@@ -113,16 +113,17 @@ export function siteInput(project, { species = null } = {}) {
   return {
     units: s.units,
     eg, fg,
+    clipped: !!(s.merge?.clips || []).length,   // FX.776
     terrains: project.terrainViews3d ? project.terrainViews3d() : [],   // 0.12 CV.10: terrains shown on their own
     contours: { eg: eg ? (ps.ground ? (project.contoursOf ? project.contoursOf(ps.ground) : ps.ground.contours(Number(d.interval) || 1) || []) : project.contours(eg, 'eg')) : [], fg: fg ? project.contours(fg, 'fg') : [] },
     interval: Number(d.interval) || 1, major: Number(d.major) || 5, bandCount: Number(d.bandCount) || 8,
     // 0.4 V5: each breakline knows what it is (picking in 3D): a drawn one (its index), a point group's, or a feature line's
     breaklines: project.egBreaklines().filter((b) => !b.feature).map((b) => ({ ...b, owner: b.fromGroup ? { kind: 'breakline', id: 'group:' + b.name, name: b.name } : { kind: 'breakline', id: 'drawn:' + s.surface.breaklines.indexOf(b), name: b.name } })),
-    features: (s.features || []).map((f) => ({ id: f.id, name: f.name, pts: flattenFeature(f) })),   // 0.4 V5; 0.6 WL.24: arcs in pieces
+    features: (s.features || []).filter((f) => !f.construction || s.display?.construction !== false).map((f) => ({ id: f.id, name: f.name, pts: flattenFeature(f) })),   // 0.4 V5; 0.6 WL.24: arcs in pieces
     alignments: s.alignments.map((a) => ({ id: a.id, name: a.name, alignment: project.alignment(a), profile: project.designProfile(a) })),
     // sections: 0.7.1 71.19. With no existing ground, the corridors built on a flat stand-in ground (project.standInCorridors),
     // each with its warning (owner 2026-10-26: drawn, but plainly provisional)
-    corridors: (eg ? items.filter((x) => x.kind === 'corridor' && x.lines) : project.standInCorridors?.() || []).map((x) => ({ id: x.id, name: x.name, lines: x.shown?.line1 || x.lines || {}, sections: x.shown?.sections || x.sections || [], warnings: x.warnings || [], cornerFill: x.cornerFill || [] })),   // shown: 0.12 #2167, a corridor cut by a clip boundary
+    corridors: (eg ? items.filter((x) => (x.kind === 'corridor' || x.kind === 'ftemplate') && x.lines) : project.standInCorridors?.() || []).map((x) => ({ id: x.id, name: x.name, lines: x.shown?.line1 || x.lines || {}, sections: x.shown?.sections || x.sections || [], warnings: x.warnings || [], cornerFill: x.cornerFill || [] })),   // shown: 0.12 #2167, a corridor cut by a clip boundary
     pads: s.pads.map((p) => { const it = items.find((x) => x.id === p.id); return { id: p.id, name: p.name, pts: p.pts, z: Number(p.z), daylight: it?.daylight || [], daylightRuns: it?.shown?.daylight || null, under: it?.shown?.later?.length ? it.shown.later : null }; }),   // daylightRuns: 0.12 #2167
     // 0.7 LC.1 M2: each mass on the ground it was set on (existing, or the graded one by choice; no graded surface: existing)
     masses: (s.masses || []).map((m) => {
@@ -206,7 +207,7 @@ export function buildSite3D(input, opts = {}) {
     if (map) m.uvs = drapeUVs(m.positions, origin, opts.drape);
     scene.meshes.push({ key: it.key, name: it.name, ...m });
     scene.counts.triangles += m.indices.length / 3;
-    if (show.triangles) scene.lines.push({ key: it.key + '-tin', name: it.name + ' triangles', color: C.tin, positions: surfaceEdges(it.s, origin, exag, false) });
+    if (show.triangles) scene.lines.push({ key: it.key + '-tin', name: it.name + ' triangles', color: C.tin, positions: surfaceEdges(it.s, origin, exag, false, it.key === 'fg' && input.clipped) });
     if (show.boundary) scene.lines.push({ key: it.key + '-edge', name: it.name + ' edge', color: C.edge, positions: surfaceEdges(it.s, origin, exag, true) });
     if (show.contours) {
       const list = it.list || input.contours?.[it.key] || [];
@@ -419,12 +420,12 @@ function clipZ(poly, level, side) {
 }
 
 /** Triangle edges (all) or the surface's outer edge (edges with one triangle), as segment pairs. */
-function surfaceEdges(s, O, exag, outerOnly) {
+function surfaceEdges(s, O, exag, outerOnly, noWalls = false) {   // noWalls: FX.776, a clip boundary's step is not drawn as triangles
   const { X, Y, Z, tris } = s, dx = s.ox - O.x, dy = s.oy - O.y;
   const out = [];
   const seg = (a, b) => out.push(X[a] + dx, Y[a] + dy, (Z[a] - O.z) * exag, X[b] + dx, Y[b] + dy, (Z[b] - O.z) * exag);
   if (!outerOnly) {
-    const e = s.edges();
+    const e = noWalls ? edgesNoWalls(s) : s.edges();
     for (let i = 0; i < e.length; i += 2) seg(e[i], e[i + 1]);
   } else {
     const dir = new Set();

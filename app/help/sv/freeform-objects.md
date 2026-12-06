@@ -2,7 +2,7 @@
 title: Frihandsobjekt
 summary: Ta in en form gjord i ett annat program (STL, OBJ eller ett biblioteksobjekt) till platsen; den står på marken eller skärs in i den, och dess volym, area och fotavtryck räknas som resten.
 keywords: frihand, eget objekt, skulptur, planteringslåda, sittplats, nät, stl, obj, biblioteksobjekt, terrängmedveten, följa marken, skära in i marken, mängder, volym, ifc
-from: ec835f33
+from: a2170692
 ---
 
 En engångsfunktion (en planteringslåda, en sittmur, en skulptur, en lekkulle) kan skapas i ModelCraft eller PartCraft och placeras här, så att den ingår i samma modell och förteckningar som allt annat.

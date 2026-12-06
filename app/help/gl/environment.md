@@ -2,7 +2,7 @@
 title: Sombra, produción solar e confort exterior
 summary: Estude a sombra que proxectan as súas masas de edificios ao longo dun día ou dunha estación, vexa unha animación, calcule canta electricidade producirían os paneis solares dos tellados e muros nun ano típico, vexa o confort da rúa xunto a un edificio (UTCI) e obteña unha lectura de cribado do confort do vento para peóns.
 keywords: estudo de sombra, sombra, horas de sol, animación, solar, FV, fotovoltaica, paneis, produción, kWh, EPW, ficheiro meteorolóxico, UTCI, confort térmico, confort exterior, estrés térmico, vento
-from: 96e7af4d
+from: b7480f1d
 ---
 
 A sección **Ambiente** sitúase baixo **Horas de sol** nas **Propiedades** dunha masa. Usa as masas que ten debuxado como edificios.

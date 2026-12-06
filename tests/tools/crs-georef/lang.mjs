@@ -137,7 +137,7 @@ const NOTE = {
   'georef.p.area': '{lon}/{lat} = degrees of the place, {name} = the system, {code} = its EPSG number, {w},{s},{e},{n} = the area\'s west, south, east, north edges in degrees.',
   'georef.p.grid': '{name} = the system, {grid} = the grid file\'s name.',
   'georef.p.noshift': '{name} = the system.',
-  'georef.p.approx': '{from}/{to} = system names, {acc} = metres of stated accuracy.',
+  'georef.p.approx': '{from}/{to} = system names, {acc} = meters of stated accuracy.',
   'georef.p.approx.unknown': '{from}/{to} = system names.',
   'georef.p.outside': '{name} = the system.',
   'georef.p.scale': '{scale} = the number typed.',

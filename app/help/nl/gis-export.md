@@ -2,7 +2,7 @@
 title: As-built-gegevens voor GIS exporteren
 summary: Inmetingspunten, hoogtelijnen, tracés, platen, leidingen en kunstwerken exporteren naar de GIS-afdeling van een gemeente of waterschap als shapefiles, GeoPackage, GeoJSON of KML, in rastercoördinaten van het coördinatenstelsel van het project.
 keywords: gis, export, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, leidingen, kunstwerken, nutsvoorzieningen, gemeente, raster, terrein, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Veel gemeenten en waterschappen vragen om as-built-gegevens in een GIS-formaat wanneer een project wordt opgeleverd: waar de leidingen en kunstwerken zijn gelegd, de definitieve hoogten, de wegas. **GIS › Exporteren** schrijft wat CivilCraft bewaart als GIS-lagen, één per soort object.

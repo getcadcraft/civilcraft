@@ -2,7 +2,7 @@
 title: Usawazishaji kwa mandhari
 summary: Majukwaa, matuta, mifereji ya maji na usawazishaji huru wenye viwango vya nukta na kontua unazoburuta, kukata na kujaza papo hapo, uchambuzi wa mteremko, mishale ya mtiririko na madimbwi, yote kwenye uso uliopendekezwa wa CivilCraft.
 keywords: kuta za kubakiza, ukuta wa kubakiza, upande wima, ukuta badala ya mteremko, mteremko kwa kila upande, tuta, usawazishaji, usawazishaji wa mandhari, jukwaa, mtaro, pedi, kilima kidogo, mfereji wa maji, kiwango cha nukta, kontua, hariri kontua, kukata na kujaza, kazi ya ardhi, uchambuzi wa mteremko, ufikivu, mteremko mkali, mishale ya mtiririko, madimbwi
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Kila kitu hapa kinasawazishwa kuwa **uso uliopendekezwa** kwa usawazishaji uleule wa pedi na korido. **Ardhi iliyopo** haibadilishwi kamwe, na Kazi ya Ardhi inahesabu yote. Menyu ya {{ui:Usawazishaji}} iko kwenye kikundi cha Mandhari.

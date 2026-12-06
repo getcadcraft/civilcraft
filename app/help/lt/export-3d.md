@@ -2,7 +2,7 @@
 title: Eksportuoti aikštelę 3D
 summary: Įrašykite tai, ką rodo 3D vaizdas, kaip GLB arba OBJ failą kitoms 3D programoms: metrais, su Y ašimi aukštyn, aplink vietinį pradžios tašką, kurį failas įrašo.
 keywords: glb, gltf, obj, 3d eksportas, eksportuoti 3d, modelio eksportas, žaidimų variklis, vizualizacija, 3d peržiūros programa, metrai, y aukštyn, pradžios taškas, vietinis pradžios taškas, valstybinė plokštuma
-from: 07d23992
+from: 34696380
 ---
 
 3D vaizdas eksportuoja tai, ką rodo, kaip 3D modelį, kurį gali atidaryti kita programa: 3D peržiūros programa, modeliavimo programa, žaidimų variklis ar vizualizacijos įrankis.

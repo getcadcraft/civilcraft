@@ -86,7 +86,8 @@ $__versionSet = static function () use ($app, $__build, $__an, $__vs): void {
       <?php endif; ?>
     </div>
 <?php };
-/* An app's own tab may put the shared "Menus, keys and mouse" section into one of its groups: manifest "inputGroup": "<group id>" */
+/* An app's own tab may put the shared "Menus, keys and mouse" section into one of its groups: manifest "inputGroup": "<group id>". FX.714: the section also
+   names the group (the app's own set.group.<id> words) so it can be the only section in it; it is first in the pane, so its group comes first. */
 $__input_group = (string)($__build['manifest']['inputGroup'] ?? '');
 if (!preg_match('/^[a-z][a-z0-9-]{0,30}$/', $__input_group)) $__input_group = '';
 $__shell_07 = !empty($__build['is_dev']) || (preg_match('/^\d{1,3}\.\d{1,3}(\.\d{1,3})?$/', (string)($__build['version'] ?? '')) === 1 && version_compare((string)$__build['version'], '0.7', '>='));   // 0.7 PANEL-COMPACT (session shell-07): layout density, panel title bars
@@ -104,7 +105,7 @@ $__secOrd = static fn(int $n): string => $__setShip ? ' data-sec-order="' . $n .
 <?php if ($__shell_07): /* 0.7 PANEL-COMPACT: the layout density before first paint (html[data-cc-density]; Comfortable sets nothing) */ ?>
 <script>(function () { try { var v = JSON.parse(localStorage.getItem(<?= json_embed('cc-app-settings:' . $app['slug']) ?>) || '{}').density; if (v === 'compact') document.documentElement.setAttribute('data-cc-density', 'compact'); } catch (e) {} })();</script>
 <?php endif; ?>
-<dialog class="shell-settings<?= method_exists('AppBuilds', 'wideSettings') && AppBuilds::wideSettings($__build) ? ' shell-settings-wide' : '' ?>" data-app-settings data-app="<?= e($app['slug']) ?>" data-app-name="<?= e($app['name']) ?>"<?= $__panels ? ' data-panels="' . e(implode(' ', $__panels)) . '"' : '' ?><?= $__shell_ui ? ' data-shell-ui' : '' ?><?= $__shell_07 ? ' data-shell-07' : '' ?><?= $__setShip && (($__build['manifest']['toolbarRows'] ?? null) === 'auto') ? ' data-tb-rows-default="auto"' : '' ?> aria-labelledby="shell-settings-h">
+<dialog class="shell-settings<?= method_exists('AppBuilds', 'wideSettings') && AppBuilds::wideSettings($__build) ? ' shell-settings-wide' : '' ?>" data-app-settings data-app="<?= e($app['slug']) ?>" data-app-name="<?= e($app['name']) ?>"<?= $__panels ? ' data-panels="' . e(implode(' ', $__panels)) . '"' : '' ?><?= $__shell_ui ? ' data-shell-ui' : '' ?><?= $__shell_07 ? ' data-shell-07' : '' ?><?= (!empty($__build['is_dev']) || version_compare((string)($__build['version'] ?? '0'), '0.13', '>=')) ? ' data-shell-search' : '' ?><?= $__setShip && (($__build['manifest']['toolbarRows'] ?? null) === 'auto') ? ' data-tb-rows-default="auto"' : '' ?> aria-labelledby="shell-settings-h">
   <form method="dialog" class="shell-dlg">
     <div class="shell-dlg-head">
       <h2 id="shell-settings-h"><?= Lang::e('shell.settings.title', $__an) ?></h2>
@@ -124,7 +125,7 @@ $__secOrd = static fn(int $n): string => $__setShip ? ' data-sec-order="' . $n .
         <section class="shell-pane" id="shell-pane-app" role="tabpanel" aria-labelledby="shell-tab-app" data-settings-pane="app">
           <p class="shell-hint-text shell-pane-lede"><?= Lang::e('shell.settings.app_only', $__an) ?></p>
           <?php if (AppBuilds::input($__build)): /* menus, keys and mouse (0.5 track IP): assets/js/app-input-ui.js fills it */ ?>
-          <fieldset class="shell-set shell-set-wide" data-input-set<?= $__input_group !== '' ? ' data-sec-group="' . e($__input_group) . '"' : '' ?>>
+          <fieldset class="shell-set shell-set-wide" data-input-set<?= $__input_group !== '' ? ' data-sec-group="' . e($__input_group) . '"' . (Lang::has('set.group.' . $__input_group) ? ' data-sec-group-label="' . Lang::e('set.group.' . $__input_group) . '"' : '') : '' ?>>
             <legend><?= Lang::e('shell.input.legend') ?></legend>
             <div data-input-settings><p class="shell-hint-text"><?= Lang::e('shell.input.loading') ?></p></div>
           </fieldset>
@@ -147,8 +148,8 @@ $__secOrd = static fn(int $n): string => $__setShip ? ' data-sec-order="' . $n .
         <div class="shell-ws-pop" id="shell-ws-pop" data-ws-pop>
         <div class="shell-seg shell-seg-col" role="radiogroup" aria-labelledby="shell-ws-h" data-ws-set>
           <label class="shell-ws-opt"><input type="radio" name="workspace" value="standard"> <i class="bi bi-layout-text-window" aria-hidden="true"></i> <span><span class="shell-ws-name"><?= Lang::e('shell.ws.standard') ?></span> <span class="shell-hint-text shell-ws-hint"><?= Lang::e('shell.ws.standard.hint') ?></span></span></label>
-          <?php foreach (['docked' => 'bi-layout-sidebar-inset', 'toolbox' => 'bi-tools', 'autorev' => 'bi-layout-sidebar', 'duncan' => 'bi-layout-three-columns', 'vector' => 'bi-window-desktop', 'sketch' => 'bi-box', 'rhino' => 'bi-bounding-box', 'pro-cad1' => 'bi-layout-text-window-reverse', 'pro-cad2' => 'bi-diagram-3', 'pro-cad3' => 'bi-pencil-square', 'pro-cad4' => 'bi-columns-gap'] + ['simple-' . $app['slug'] => 'bi-person-check'] as $__wk => $__wi): $__won = in_array($__wk, $__ws, true); ?>
-          <label class="shell-ws-opt<?= $__won ? '' : ' is-off' ?>"><input type="radio" name="workspace" value="<?= $__wk ?>"<?= $__won ? '' : ' disabled' ?>> <i class="bi <?= $__wi ?>" aria-hidden="true"></i> <span><span class="shell-ws-name"><?= Lang::e('shell.ws.' . str_replace('-', '', $__wk)) ?><?php if (!$__won): ?> <span class="shell-hint-text">(<?= Lang::e($__wk === 'toolbox' ? 'shell.ws.notbuilt' : 'shell.ws.notyet', $__an) ?>)</span><?php endif; ?></span> <span class="shell-hint-text shell-ws-hint"><?= Lang::e('shell.ws.' . str_replace('-', '', $__wk) . '.hint') ?></span></span></label>
+          <?php foreach (['docked' => 'bi-layout-sidebar-inset', 'toolbox' => 'bi-tools', 'autorev' => 'bi-layout-sidebar', 'duncan' => 'bi-layout-three-columns', 'vector' => 'bi-window-desktop', 'sketch' => 'bi-box', 'rhino' => 'bi-bounding-box', 'pro-cad1' => 'bi-layout-text-window-reverse', 'pro-cad2' => 'bi-diagram-3', 'pro-cad3' => 'bi-pencil-square', 'pro-cad4' => 'bi-columns-gap', 'simple' => 'bi-person-check'] as $__wk => $__wi): $__won = in_array($__wk, $__ws, true); ?>
+          <label class="shell-ws-opt<?= $__won ? '' : ' is-off' ?>"><input type="radio" name="workspace" value="<?= $__wk ?>"<?= $__won ? '' : ' disabled' ?>> <i class="bi <?= $__wi ?>" aria-hidden="true"></i> <span><span class="shell-ws-name"><?= Lang::e('shell.ws.' . str_replace('-', '', $__wk)) ?><?php if (!$__won): ?> <span class="shell-hint-text">(<?= Lang::e($__wk === 'toolbox' ? 'shell.ws.notbuilt' : 'shell.ws.notyet', $__an) ?>)</span><?php endif; ?></span> <span class="shell-hint-text shell-ws-hint"><?= Lang::e('shell.ws.' . str_replace('-', '', $__wk) . '.hint', $__an) ?></span></span></label>
           <?php endforeach; ?>
         </div>
         <?php /* 0.7 WS.17: layouts from add-ons and imported files (app-settings.js fills these from the engine, assets/js/app-workspace.js;

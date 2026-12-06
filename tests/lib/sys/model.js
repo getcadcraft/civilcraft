@@ -21,7 +21,7 @@
 import { msg as say } from './messages.js';
 export const DOMAINS = {
   electrical: { across: 'V', through: 'A', acrossName: 'voltage', throughName: 'current' },
-  thermal: { across: 'K', through: 'W', acrossName: 'temperature', throughName: 'heat flow' },
+  thermal: { across: 'K', through: 'W', acrossName: 'temperature', throughName: 'heat flow' }, // i18n-ignore: the quantity names have no reader (nothing displays them); the panels name quantities by key
   hydraulic: { across: 'Pa', through: 'm3/s', acrossName: 'pressure', throughName: 'flow' },
   translational: { across: 'm/s', through: 'N', acrossName: 'velocity', throughName: 'force' },
   rotational: { across: 'rad/s', through: 'N*m', acrossName: 'speed', throughName: 'torque' },

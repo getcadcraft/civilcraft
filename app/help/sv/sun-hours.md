@@ -2,7 +2,7 @@
 title: Beräkna soltimmarna på en tomt
 summary: Välj en dag (eller en säsong) och en tidszon, och se timmarna med direkt sol på varje vägg i varje byggnadsvolym och på marken runt dem, med marken ritad på planen och siffrorna som CSV.
 keywords: sol, soltimmar, skugga, solåtkomst, dagsljustimmar, fasad, vägg, säsong, solstånd, dagjämning, tidszon, sommartid, latitud, longitud, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Soltimmar** räknar timmarna med direkt sol som når varje vägg i varje byggnadsvolym och marken runt dem, en dag du väljer eller ett medelvärde över en säsong. Volymerna och själva marken kastar skugga; inget annat gör det (inga träd, inga grannar du inte har ritat). Himmelsljus som inte är direkt sol räknas inte.

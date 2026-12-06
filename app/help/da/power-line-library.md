@@ -2,7 +2,7 @@
 title: Dit elledningsbibliotek
 summary: Lav dine egne ledere, underjordiske kabler, understøtninger, udstyr og grøftetyper i kategorier, du selv navngiver, og del dem som filer.
 keywords: bibliotek, leder, kabel, stolpe, understøtning, tværbjælke, isolator, beslag, stag, barduner, transformer, skab, samling, grøft, kategori, csv, importér, eksportér
-from: 88733744
+from: 9e2c8f92
 ---
 
 **Bibliotek**-afsnittet i arbejdsområdet Elledninger indeholder alle de emner, en linje eller et kabel kan bruge. Intet i det er knyttet til et land eller en producent: du laver de emner, du arbejder med.

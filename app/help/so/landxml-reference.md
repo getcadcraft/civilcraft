@@ -2,7 +2,7 @@
 title: LandXML: waxa la akhriyo oo la qoro
 summary: Elementiyada iyo sifooyinka LandXML 1.2 ee CivilCraft akhriyo oo qoro, element kasta oo kale, iyo wixii ay ka tagto.
 keywords: landxml, xml, cgpoints, surface, tin, breaklines, boundary, alignment, coordgeom, profile, profalign, pvi, paracurve, pipenetworks, struct, pipe, planfeatures, planfeature, khadka muuqaalka, skeema
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft wuxuu qoraa LandXML 1.2 oo leh magaca rasmiga ah iyo goobta skeemada. Wuxuu akhrinayaa fayl kasta oo xididka elementigiisu yahay `LandXML`, wuxuuna qaataa elementiyada hoose magacyadooda: horyaalka magaca-meeleedka waa la iska indho tirayaa; nooca ma la hubinayo. Akhristaha XML-ka wuxuu aqbalaa kaliya shan entity-yada caadiga ah iyo tilmaamayaasha lambarka-xarfaha; ma soo rarto DTD ama fayl dibadda ah. Tallaabooyinka, eeg [Isweydaarsashada LandXML](topic:landxml).

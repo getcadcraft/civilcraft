@@ -2,7 +2,7 @@
 title: Başqa xətt proqramı üçün tədqiqat faylları (.DON)
 summary: Bir hava xəttini .DON tədqiqat faylı kimi saxlayın, və ya birinin dayaqlarını yeni xəttə oxuyun. Onu oxuyan proqramla sınanmayıb.
 keywords: don, .don, tədqiqat faylı, xml, ixrac, idxal, hava xətti proqramı, naqil çəkmə, kanton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Bəzi hava xətti proqramları tədqiqatı `.DON` faylında (XML mətn) saxlayır. CivilCraft bir xətti belə fayl kimi yaza və birinin dayaqlarını oxuya bilər.

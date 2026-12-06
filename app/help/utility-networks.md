@@ -10,7 +10,7 @@ Draw the buried services of a site as one network per service, check where they 
 
 ## Make runs
 
-Open **Surface, More, Utility networks...**
+Open **Surface, More, Utility networks...** (on a ribbon: the {{ui:Drainage and utilities}} tab, {{ui:Utilities}} group).
 
 - **Make a run from the selection** turns the selected alignment, feature line or pipe into a run of the service you chose. Then fill in material, size (mm), cover (the depth to the top of the pipe or cable) and owner in the table.
 - **Read OpenStreetMap data** reads an Overpass JSON file you saved (a query with `out geom;`). The project needs a coordinate system first, because OpenStreetMap positions are latitude and longitude. Pipelines (by substance), underground power and telecom cables, hydrants, manholes and storm drains are read; anything else is counted as left out and said in the message. Overhead lines are left out.
@@ -25,7 +25,7 @@ Open **Surface, More, Utility networks...**
 
 ## OpenStreetMap data
 
-OpenStreetMap data is copyright OpenStreetMap contributors and licensed under the ODbL. The attribution is added to the drawing, the CSV and the IFC. If you share a file that holds OpenStreetMap data, keep the attribution and read the licence's share-alike terms.
+OpenStreetMap data is copyright OpenStreetMap contributors and licensed under the ODbL. The attribution is added to the drawing, the CSV and the IFC. If you share a file that holds OpenStreetMap data, keep the attribution and read the license's share-alike terms.
 
 ## What is not done
 

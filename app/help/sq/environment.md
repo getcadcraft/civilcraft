@@ -2,7 +2,7 @@
 title: Hija, prodhimi diellor dhe rehatia e jashtme
 summary: Studioni hijen që hedhin masat e ndërtesave gjatë një dite ose një stine, shihni një animacion të saj, llogaritni sa energji elektrike do të prodhonin panelet diellore në çatitë dhe muret në një vit tipik, shihni sa e rehatshme është rruga pranë një ndërtese (UTCI), dhe merrni një lexim orientues të rehatisë ndaj erës për këmbësorët.
 keywords: studim hijeje, hije, orë dielli, animacion, diellor, PV, fotovoltaik, panele, prodhim, kWh, EPW, skedar moti, UTCI, rehati termike, rehati e jashtme, stres nga nxehtësia, erë
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Seksioni **Mjedisi** ndodhet nën **Orët e diellit** te **Vetitë** të një mase. Ai përdor masat që keni vizatuar si ndërtesa.

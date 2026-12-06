@@ -2,7 +2,7 @@
 title: Registres de plantes, cultivars i mides subministrades
 summary: La llista de plantes pròpia del projecte com a taula: cultivars, mides subministrades (contenidor, cep, perímetre, tronc lliure), densitat, notes d'especificació, CSV d'entrada i sortida; cada planta col·locada indica una mida; símbols de planta per escala i símbols propis i models 3D.
 keywords: taula de plantes, base de dades de plantes, cultivar, varietat, mida subministrada, contenidor, cep, arrel nua, perímetre, tronc lliure, densitat, plantes per metre quadrat, especificació, notes d'especificació, símbol de planta, bloc, símbol propi, planta en 3D, nivell de detall, escala
-from: 12251beb
+from: 45a1647d
 ---
 
 Obriu {{ui:Taula de plantes}} des del menú {{ui:Més}} del grup Paisatgisme, o des de la secció Plantes. Cada fila és un registre de planta a la llista pròpia d'aquest projecte (un registre de la llista de plantes es copia quan l'afegiu). Cada edició es comprova com un fitxer importat, i és un sol pas de desfer.

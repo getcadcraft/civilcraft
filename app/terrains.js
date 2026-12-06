@@ -33,6 +33,7 @@
 import { t } from './i18n.js';
 import { flatten, stroked, strokeOf } from './featureline.js';
 import { buildSurface, surfaceFromFaces, pointInPoly } from './tin.js';
+import { cleanObjects } from './terrain-objects.js';   // 0.13 FX.778
 
 export const MAX_TERRAINS = 200;
 const MAX_MEMBERS = 5000, MAX_POINTS = 200000, GAP = 0.05;
@@ -50,6 +51,7 @@ export function cleanTerrain(o) {
     features: ids(o.features, MAX_MEMBERS), points: pts,
     boundary: fid(o.boundary), holes: ids(o.holes, 500),
     ...(Array.isArray(o.filters) && o.filters.length ? { filters: [...new Set(o.filters.slice(0, 100).map((x) => (/^tf\d{1,16}$/.test(String(x)) ? String(x) : null)).filter(Boolean))].slice(0, 50) } : {}),   // 0.12 CV.6: the filters that fed it (Update)
+    ...(cleanObjects(o.objects).length ? { objects: cleanObjects(o.objects) } : {}),   // 0.13 FX.778: design objects it is made of (pad, corridor, closed design line, feature group)
     ...(o.contours === true ? { contours: true } : {}), ...(o.view3d === true ? { view3d: true } : {}),   // 0.12 CV.10: shown on its own: its contours on the plan, its surface in the 3D view
   };
 }
@@ -67,6 +69,7 @@ export function terrainData(tn, features, points, units = 'ft') {
     seen.add(id);
     const f = byId.get(id);
     if (!f || f.pts.length < 2) { missF++; return; }
+    if (f.construction) return;   // 0.13 FX.800: a construction line is never a breakline of a terrain (its ring still works as a boundary or a hole)
     breaklines.push({ name: f.name, feature: f.id, pts: stroked(f, strokeOf(f, units)).map((q) => ({ x: q.x, y: q.y, z: q.z })) });
   };
   const closedRing = (id) => { const f = byId.get(id); if (!f) return null; if (!f.closed) { open.push(f.name); return null; } const r = ring(f); return r.length >= 3 ? r : null; };
@@ -185,35 +188,43 @@ function insetRing(R, d) {
   return out;
 }
 
+/** One part of a terrain laid in: the piece of the proposed surface it replaces (0.13 FX.778: a terrain of objects has one part each). */
+function piecePatch(tn, B, surf) {
+  if (!B.surface || !B.outer || B.outer.length < 3) return null;
+  const outer = B.outer, holes = B.holes, rings = [outer, ...holes];
+  const inOuter = (x, y) => pointInPoly(x, y, outer), inHole = (x, y) => holes.some((h) => pointInPoly(x, y, h));
+  // old ground goes: inside the outer edge (and on it), except strictly inside an interior boundary
+  const inside = (p) => {
+    if (holes.some((h) => nearRing(p, h, GAP * 1.5))) return true;   // on the edge, or in the strip the inner ring takes
+    if (inHole(p.x, p.y)) return false;
+    return inOuter(p.x, p.y) || nearRing(p, outer, 1e-6);
+  };
+  const keepT = (x, y) => inOuter(x, y) && !inHole(x, y);
+  const F = B.surface.toFaces();
+  const points = F.pts.filter((p) => (inOuter(p.x, p.y) || nearRing(p, outer, 1e-6)) && (!inHole(p.x, p.y) || holes.some((h) => nearRing(p, h, 1e-6))));
+  const breaklines = [{ name: tn.name, pts: [...outer, outer[0]] }, ...holes.map((h) => ({ name: tn.name, pts: [...h, h[0]] }))];
+  for (const b of B.data.breaklines) {
+    if (b.feature && (b.feature === tn.boundary || (tn.holes || []).includes(b.feature))) continue;
+    for (const r of clipRuns(b.pts, rings, keepT)) breaklines.push({ name: b.name, feature: b.feature, pts: r });
+  }
+  // inside an interior boundary the surface that was there stays: a ring just inside it (0.05) at that surface's elevations,
+  // so the step from the terrain's edge to the old ground is at the boundary and not smeared across the opening
+  for (const h of holes) { const r = insetRing(h, GAP).map((q) => ({ ...q, z: surf?.elevationAt(q.x, q.y, 1e-6) ?? null })).filter((q) => q.z !== null && pointInPoly(q.x, q.y, h)); if (r.length >= 3) breaklines.push({ name: tn.name, pts: [...r, r[0]] }); else points.push(...r); }
+  return { region: outer.map((p) => ({ x: p.x, y: p.y })), points, breaklines, inside,
+    baseRuns: (b) => clipRuns(b.pts, rings, (x, y) => !inOuter(x, y) || inHole(x, y), GAP).map((pts) => ({ ...b, pts })) };
+}
+
 /** The terrain as a grading item: laid into the proposed surface inside its outer edge. */
 export function terrainItem(tn, getBuilt) {
   return {
     id: tn.id, kind: 'terrain', name: tn.name, about: { kind: 'terrain', id: tn.id },
     patch: (surf) => {
       const B = getBuilt();
-      if (!B.surface || !B.outer || B.outer.length < 3) return { problems: B.problems.length ? B.problems : [t('tn.err.empty')], region: null, points: [], breaklines: [], info: { terrain: true } };
-      const outer = B.outer, holes = B.holes, rings = [outer, ...holes];
-      const inOuter = (x, y) => pointInPoly(x, y, outer), inHole = (x, y) => holes.some((h) => pointInPoly(x, y, h));
-      // old ground goes: inside the outer edge (and on it), except strictly inside an interior boundary
-      const inside = (p) => {
-        if (holes.some((h) => nearRing(p, h, GAP * 1.5))) return true;   // on the edge, or in the strip the inner ring takes
-        if (inHole(p.x, p.y)) return false;
-        return inOuter(p.x, p.y) || nearRing(p, outer, 1e-6);
-      };
-      const keepT = (x, y) => inOuter(x, y) && !inHole(x, y);
-      const F = B.surface.toFaces();
-      const points = F.pts.filter((p) => (inOuter(p.x, p.y) || nearRing(p, outer, 1e-6)) && (!inHole(p.x, p.y) || holes.some((h) => nearRing(p, h, 1e-6))));
-      const breaklines = [{ name: tn.name, pts: [...outer, outer[0]] }, ...holes.map((h) => ({ name: tn.name, pts: [...h, h[0]] }))];
-      for (const b of B.data.breaklines) {
-        if (b.feature === tn.boundary || (tn.holes || []).includes(b.feature)) continue;
-        for (const r of clipRuns(b.pts, rings, keepT)) breaklines.push({ name: b.name, feature: b.feature, pts: r });
-      }
-      // inside an interior boundary the surface that was there stays: a ring just inside it (0.05) at that surface's elevations,
-      // so the step from the terrain's edge to the old ground is at the boundary and not smeared across the opening
-      for (const h of holes) { const r = insetRing(h, GAP).map((q) => ({ ...q, z: surf?.elevationAt(q.x, q.y, 1e-6) ?? null })).filter((q) => q.z !== null && pointInPoly(q.x, q.y, h)); if (r.length >= 3) breaklines.push({ name: tn.name, pts: [...r, r[0]] }); else points.push(...r); }
-      return { problems: [], region: outer.map((p) => ({ x: p.x, y: p.y })), points, breaklines, inside,
-        baseRuns: (b) => clipRuns(b.pts, rings, (x, y) => !inOuter(x, y) || inHole(x, y), GAP).map((pts) => ({ ...b, pts })),
-        info: { poly: outer, terrain: true, holes: holes.length, stats: B.stats } };
+      const pieces = (B.parts && B.parts.length ? B.parts : [B]).map((P) => piecePatch(tn, P, surf)).filter(Boolean);
+      if (!pieces.length) return { problems: B.problems.length ? B.problems : [t('tn.err.empty')], region: null, points: [], breaklines: [], info: { terrain: true } };
+      const [main, ...rest] = pieces;
+      return { problems: [], ...main, ...(rest.length ? { more: rest } : {}),
+        info: { poly: B.outer, terrain: true, holes: B.holes.length, stats: B.stats } };
     },
   };
 }
@@ -230,13 +241,19 @@ const oneDeps = (tn, state, pointsVersion) => { const m = members(tn); return JS
 export function installTerrains(Project) {
   /** A terrain's own surface and figures (kept until its lines or points change). */
   Project.prototype.terrainBuilt = function (tn) {
+    if ((tn.objects || []).length) {   // 0.13 FX.778: made of design objects too (follows every edit of them)
+      return this.memo('terrain:' + tn.id, oneDeps(tn, this.state, this.pointsVersion) + JSON.stringify(tn.objects) + '|' + this.surfaceDeps() + '|' + this.gradeDeps(), () => {
+        const own = tn.features.length || tn.points.length || tn.boundary || tn.holes.length;
+        return this.joinedBuild(tn, own ? buildTerrain(tn, this.state.features || [], tn.points.length ? this.points : [], this.state.units) : null);
+      });
+    }
     return this.memo('terrain:' + tn.id, oneDeps(tn, this.state, this.pointsVersion), () => buildTerrain(tn, this.state.features || [], tn.points.length ? this.points : [], this.state.units));
   };
   /** 0.12 CV.10: a terrain's own contours at the display interval, by the same code as every other surface's (project.contoursOf). */
   Project.prototype.terrainContours = function (tn) {
     const B = this.terrainBuilt(tn), d = this.state.display;
     if (!B.surface) return [];
-    return this.memo('tncontours:' + tn.id, oneDeps(tn, this.state, this.pointsVersion) + '|' + d.interval + '|' + (d.smooth || ''), () => this.contoursOf(B.surface));
+    return this.memo('tncontours:' + tn.id, oneDeps(tn, this.state, this.pointsVersion) + ((tn.objects || []).length ? JSON.stringify(tn.objects) + this.surfaceDeps() + this.gradeDeps() : '') + '|' + d.interval + '|' + (d.smooth || ''), () => this.contoursOf(B.surface));
   };
   /** The terrains shown in the 3D view on their own (surface + contours), whether or not there is an existing ground. */
   Project.prototype.terrainViews3d = function () {
@@ -245,6 +262,8 @@ export function installTerrains(Project) {
   Project.prototype.terrainDeps = function () { return terrainDeps(this.state, this.pointsVersion); };
   /** The terrains that are on, as grading items for the proposed surface. */
   Project.prototype.terrainItems = function () {
-    return (this.state.terrains || []).filter((tn) => tn.on !== false).map((tn) => terrainItem(tn, () => this.terrainBuilt(tn)));
+    // 0.13 FX.778: in the design-objects mode a terrain made of objects only is not laid in a second time: its objects already are
+    const redundant = (tn) => !this.proposedFromTerrains() && (tn.objects || []).length && !tn.features.length && !tn.points.length && !tn.boundary && !tn.holes.length;
+    return (this.state.terrains || []).filter((tn) => tn.on !== false && !redundant(tn)).map((tn) => terrainItem(tn, () => this.terrainBuilt(tn)));
   };
 }

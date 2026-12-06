@@ -2,7 +2,7 @@
 title: I-import ang datos ng GIS
 summary: Ilipat ang shapefile, GeoJSON at GeoPackage sa project bilang GIS layer, ilagay ang mga ito sa tamang coordinate system, tingnan ang kanilang attribute, at gamitin ang mga ito para sa surface.
 keywords: gis, labels, label features, attributes on the plan, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, import, layers, attributes, coordinate system, epsg, latitude, longitude, contour, parcels, breakline, hangganan
-from: f6b235cc
+from: 075a80cb
 ---
 
 Ang mga city at county GIS department ay nagbibigay ng site context bilang GIS file: parcels, easement, contour, utilities, survey control. Nagbubukas ang CivilCraft ng tatlong uri nito bilang **GIS layer** na nasa ilalim ng disenyo mo sa plano.

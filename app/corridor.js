@@ -96,6 +96,7 @@ import { castSlope, selfCrosses } from './grading.js';
 import { superPlan, slopesAt, keyStations as superStations } from './superelev.js';   // 0.4 V18
 import { cantPlan, cantAt, trackShape, trackQuantities } from './rail.js';   // 0.7.1 71.26: a track instead of a road
 import { evalTemplate, regionAt, namedAt } from './templates.js';   // 0.9 SU.1110: templates by station
+import { makeControl, logRows, newLog, rateStations } from './point-controls.js';   // 0.13 WB.10: template point controls
 import { nominalWidths } from './junction.js';   // 0.12 SU.1937c: where the edges of a skewed side road meet the other road's lines
 
 export function defaultAssembly(units = 'ft') {
@@ -273,6 +274,7 @@ function walkSide(parts, c) {
  */
 function walkTemplates(sideDef, c) {
   const { p, ux, uy, z0, cl, A, surface, step, far, tplMiss, eps, sta } = c;
+  const rx0 = Math.sin(p.dir), ry0 = -Math.cos(p.dir);
   const named = A.named?.length ? namedAt(A.named, sta) : null;   // 0.11 SU.1941: the corridor's named values at this station (they win over a use's fixed value)
   const W = (o) => ({ x: p.x + ux * o, y: p.y + uy * o });
   const ground = (o) => { const q = W(o), z = surface.elevationAt(q.x, q.y, 1e-6); return z === null || !Number.isFinite(z) ? null : z; };
@@ -286,14 +288,16 @@ function walkTemplates(sideDef, c) {
     const tpl = A.templates.get(u.tpl);
     if (!tpl) { tplMiss.add(u.tpl); return; }
     const hit = (cd, what) => { const line = u.lines?.[cd]; if (!line || line.length < 2) return null; const h = sectionHit(p, ux, uy, line); return h ? (what === 'width' ? { o: h.t } : { z: h.z }) : null; };
-    const r = evalTemplate(tpl, { params: named ? { ...(u.params || {}), ...named } : u.params || {}, origin: base, ground, cast, hit });
+    // 0.13 WB.10: this use's point controls (project.js resolves them to sources: u.ctlRes); none = exactly as before
+    const control = u.ctlRes && c.ctlLog ? makeControl({ resolved: u.ctlRes, rates: A.pc?.rates, log: c.ctlLog, tplId: u.tpl, sec: { sta, px: p.x, py: p.y, dir: p.dir, rx: rx0, ry: ry0, sx: c.sx, z0, side: c.side, region: c.ri, use: end ? 'E' : k } }) : null;
+    const r = evalTemplate(tpl, { params: named ? { ...(u.params || {}), ...named } : u.params || {}, origin: base, ground, cast, hit, ...(control ? { control } : {}) });
     for (const q of r.top) {
       // the surface is one height per offset: a point straight above or below the last one (a wall face, a curb face) is
       // nudged out by eps, a point that would step back inward is kept just outside the last one
       const o = Math.max(q.o, lastO + eps);
       lastO = o;
       const w = W(o);
-      det.push({ x: w.x, y: w.y, z: q.z, code: code(q.code), ...(q.kind === 'off' ? { kind: 'off' } : {}) });
+      det.push({ x: w.x, y: w.y, z: q.z, code: code(q.code), ...(q.kind === 'off' ? { kind: 'off' } : {}), ...(q.ctl ? { ctl: q.ctl } : {}) });
     }
     for (const cp of r.comps) comps.push({ key: (end ? 'E' : 'P' + k) + ':' + u.tpl + ':' + cp.k, use: k, end, tpl: u.tpl, name: cp.name, material: cp.material, kind: cp.kind, poly: cp.poly, area: cp.area, ...(cp.wall ? { wall: true, h: cp.h } : {}) });
     if (r.end) {
@@ -362,6 +366,8 @@ export function corridorPatch(surface, alignment, profile, asm, { targets = [], 
   for (const c of profile.curves) for (const s of [c.bvc, c.evc]) if (s > from && s < to) st.add(s);
   // 0.9: every region starts with a section, and the region before ends just short of it (the change of template is abrupt, as built)
   if (tplOn) for (const n of A.named || []) for (const r of n.rows) for (const q of [r.sta0, r.sta1]) if (q > from && q < to) st.add(q);   // 0.11 SU.1941: a named value's row ends
+  if (tplOn && A.pc) for (const s of rateStations(A.pc)) if (s > from && s < to) st.add(Number(s.toFixed(6)));   // 0.13 WB.10: a super table row
+  if (tplOn) for (const r of A.regions) for (const sd of [r.L, r.R]) for (const u of [...(sd.uses || []), sd.end]) for (const cs of Object.values(u?.ctlRes || {})) for (const s of cs.src?.stations?.() || []) if (s > from && s < to) st.add(Number(s.toFixed(6)));   // 0.13 WB.10: where a control alignment begins and ends
   if (tplOn) for (const r of A.regions) if (r.from > from && r.from < to) { st.add(r.from); const e = Math.min((A.step > 0 ? A.step : 10) * 0.01, units === 'm' ? 0.1 : 0.3); if (r.from - e > from) st.add(Number((r.from - e).toFixed(6))); }
   const railOn = !!A.rail?.on;   // 0.7.1 71.26
   const rp = railOn ? cantPlan(alignment, A.rail, { speed: A.rail.speed, minSpeed: A.rail.minSpeed, units, id: A.rail.id, name: A.rail.name }) : null;
@@ -432,6 +438,7 @@ export function corridorPatch(surface, alignment, profile, asm, { targets = [], 
   const hitOf = (g, p, ux, uy) => { if (!g) return null; g.of++; const h = sectionHit(p, ux, uy, g.line); if (h) g.found++; return h; };
   let off = 0;
   const tplMiss = new Set();   // 0.9: template ids a region names that are not in the project any more
+  const ctlLog = tplOn ? newLog() : null;   // 0.13 WB.10: what each point control did, per side, region, use and point
   for (const sta of stations) {
     const p = alignment.pointAt(sta), z0 = profile.elevationAt(sta);
     if (z0 === null) continue;
@@ -460,14 +467,14 @@ export function corridorPatch(surface, alignment, profile, asm, { targets = [], 
         // 0.9 SU.1110: this station's region, its templates on this side
         cl.code = 'CL';
         const ri = Math.max(0, regionAt(A.regions, sta));
-        const side0 = { side, p, ux, uy, z0, cl, A, surface, step, far, tplMiss, sta, eps: units === 'm' ? 0.003 : 0.01 };
+        const side0 = { side, p, ux, uy, z0, cl, A, surface, step, far, tplMiss, sta, eps: units === 'm' ? 0.003 : 0.01, sx, ri, ctlLog };
         const r = walkTemplates(A.regions[ri][side], side0);
         if (r.dl.kind === 'off') off++;
         sec[side] = [cl, r.eop, r.sh, r.dl];
         (sec.det ||= {})[side] = r.det;
         (sec.comps ||= {})[side] = r.comps;
         sec.region = ri;
-        if (ri > 0 && Math.abs(A.regions[ri].from - sta) < 1e-6) (sec.compsBefore ||= {})[side] = walkTemplates(A.regions[ri - 1][side], side0).comps;
+        if (ri > 0 && Math.abs(A.regions[ri].from - sta) < 1e-6) (sec.compsBefore ||= {})[side] = walkTemplates(A.regions[ri - 1][side], { ...side0, ctlLog: null }).comps;
         continue;
       }
       if (custom) {
@@ -626,7 +633,8 @@ export function corridorPatch(surface, alignment, profile, asm, { targets = [], 
   // 0.7.1 71.26: the track's plan, quantities and any station's shape (absolute z) for the sections
   const rail = rp ? { plan: rp, rail: A.rail, units, quantities: trackQuantities(sections, A.rail, units), at: (sta) => { const z0 = profile.elevationAt(sta); if (z0 === null) return null; const h = cantAt(rp, sta); return { z0, E: h.E, shape: trackShape(A.rail, { hL: h.L, hR: h.R }, units) }; } } : null;
   const components = tplOn ? componentQuantities(sections) : null;   // 0.9 SU.1110
-  return { problems, region, points, breaklines, info: { sections, lines, from, to, assembly: A, super: sp, targets: tgInfo, courses, ...(tieInfo.length ? { ties: tieInfo } : {}), ...(wid.length ? { widen: wid.map((w) => ({ side: w.side, jid: w.jid, approach: w.approach, turn: w.turn, w: Math.max(...w.knots.map((k) => k[1])), from: w.knots[0][0], to: w.knots[w.knots.length - 1][0] })) } : {}), ...(rail ? { rail } : {}), ...(components ? { components } : {}) } };
+  const controls = ctlLog && ctlLog.size ? logRows(ctlLog) : null;   // 0.13 WB.10
+  return { problems, region, points, breaklines, info: { sections, lines, from, to, assembly: A, super: sp, targets: tgInfo, courses, ...(tieInfo.length ? { ties: tieInfo } : {}), ...(wid.length ? { widen: wid.map((w) => ({ side: w.side, jid: w.jid, approach: w.approach, turn: w.turn, w: Math.max(...w.knots.map((k) => k[1])), from: w.knots[0][0], to: w.knots[w.knots.length - 1][0] })) } : {}), ...(rail ? { rail } : {}), ...(components ? { components } : {}), ...(controls ? { controls } : {}) } };
 }
 
 function cross(a, b, c, d) {

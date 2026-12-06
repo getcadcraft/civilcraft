@@ -2,7 +2,7 @@
 title: Xem công trường trong 3D
 summary: Mở khung nhìn 3D, xoay, di chuyển và thu phóng, đặt độ phóng đại đứng và màu sắc, chọn những gì hiển thị, và nhấp vào tuyến, nền, đường đặc trưng, đường ngắt, ống, công trình và điểm để chọn chúng.
 keywords: nhãn, nhãn 3d, bảng hiệu, nhãn hướng về camera, nhãn cọc, nhãn đường đồng mức, nhãn điểm, phủ, ảnh chụp từ trên cao, lớp bản đồ trên bề mặt, 3d, ba chiều, khung nhìn 3d, khối xem, la bàn, xoay, phối cảnh, song song, đẳng cự, iso, phóng đại đứng, địa hình, mô hình, mô hình công trường, bay quanh, trực quan hóa, kết xuất, ống trong 3d, công trình, ống 3d, hành lang 3d, mặt đường trong 3d, làn đường, bó vỉa, vỉa hè, cây trong 3d, cây bụi, hàng rào, cảnh quan 3d, dốc trong 3d, bậc thang, tường, lát nền, cứng hóa 3d
-from: a16bafe1
+from: 3183d248
 ---
 
 Khung nhìn 3D hiển thị công trường như một mô hình: địa hình hiện trạng và bề mặt đã san, các đường đồng mức phủ lên chúng, đường ngắt và mép bề mặt, mỗi tuyến trên trắc dọc thiết kế của nó với các vạch cọc, các đường đặc trưng của hành lang và chính con đường (làn, lề, rãnh, bó vỉa, dải và vỉa hè, mỗi cái có màu riêng), các nền với đường giao với mặt đất, mạng ống với ống và công trình ở cao độ thật, và từ không gian làm việc Cảnh quan là cây, lát nền, lối đi, tường, bó vỉa, dốc và bậc thang. Nó đọc cùng dự án như bình đồ, nên mọi chỉnh sửa đều hiện ở cả hai.

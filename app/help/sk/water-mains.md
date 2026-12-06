@@ -2,7 +2,7 @@
 title: Vodovod: tlaky, prietoky a požiarny prietok
 summary: Nakreslite tlakovú sieť uzlov, nádrží, vodojemov, potrubí, čerpadiel a redukčných ventilov na pláne; CivilCraft vypočíta výšky, tlaky a prietoky (Hazen–Williams, slučkové siete), prietok dostupný pre požiar a deň odberu. Laboratórna funkcia; každý výsledok vyžaduje kontrolu inžiniera.
 keywords: voda, vodovod, rozvod vody, tlaková sieť, tlakové potrubie, slučková sieť, hazen-williams, súčiniteľ C, strata výšky, zvyškový tlak, požiarny prietok, hydrant, odber, uzol, nádrž, vodojem, čerpadlo, charakteristika čerpadla, redukčný ventil, PRV, spätný ventil, rozšírené obdobie, epanet, inp, rýchlosť
-from: df46bf6d
+from: e698139e
 ---
 
 Vodovod je tlaková stránka lokality: potrubia, ktoré sú vždy plné, a voda sa do nich tlačí z nádrže, vodojemu alebo čerpadla. CivilCraft vypočíta výšku a tlak v každom uzle a prietok v každom potrubí, vrátane slučkových sietí, kde má voda viac ciest. Funkcia je v laboratóriu, kým sa overuje.

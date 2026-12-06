@@ -2,7 +2,7 @@
 title: Bevattningsdesign
 summary: Ett beräkningsstöd, inte en signerad konstruktion: sprinklers, grenledningar, huvudledning, ventiler och droppslangar på tomten; zoner som hittas från rören; tryckförlust enligt Hazen–Williams, värsta fallets sprinklerhuvud, flöde och tryck mot tillförseln, nederbördshastigheter, körtider, täckning och en materialförteckning.
 keywords: bevattning, sprinkler, sprinklers, sprej, roterare, roterande munstycke, bubbler, droppbevattning, droppslang, droppare, ventil, zon, station, styrenhet, huvudledning, grenledning, anslutningspunkt, vattenförsörjning, tryck, psi, kPa, flöde, gpm, friktionsförlust, hazen williams, nederbördshastighet, körtid, täckning, huvud mot huvud, materialförteckning
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

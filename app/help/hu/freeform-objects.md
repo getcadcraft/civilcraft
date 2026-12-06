@@ -2,7 +2,7 @@
 title: Szabad formájú objektumok
 summary: Vigyen a helyszínre egy másik alkalmazásban készült alakzatot (STL, OBJ vagy könyvtári elem); a talajra kerül, vagy belevágják a talajba, térfogatát, felületi területét és alapterületét pedig úgy számolják, mint a többi elemet.
 keywords: szabad forma, egyedi objektum, szobor, virágláda, ülőke, háló, stl, obj, könyvtári elem, terepkövető, követi a terepet, belevágás a talajba, mennyiségek, térfogat, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Egyszeri elemet (virágládát, ülőfalat, szobrot, játékdombot) a ModelCraft vagy a PartCraft programban lehet készíteni, és itt elhelyezni, hogy ugyanabban a modellben és kimutatásokban szerepeljen, mint minden más.

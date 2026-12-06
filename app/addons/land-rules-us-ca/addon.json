@@ -1,9 +1,10 @@
 {
   "id": "land-rules-us-ca",
   "name": "Land rules: California",
-  "version": "0.11.0",
+  "version": "0.11.2",
   "apps": [
-    "civilcraft"
+    "civilcraft",
+    "supercadcraft"
   ],
   "api": "1.0",
   "license": "Apache-2.0",

@@ -2,7 +2,7 @@
 title: GIS အတွက် as-built ဒေတာ ထုတ်ခြင်း
 summary: survey အမှတ်များ၊ contour များ၊ alignment များ၊ pad များ၊ ပိုက်များနှင့် structure များကို မြို့ သို့မဟုတ် ကောင်တီ GIS ဌာနသို့ shapefile၊ GeoPackage၊ GeoJSON သို့မဟုတ် KML အဖြစ် ပရောဂျက်၏ coordinate system ရှိ grid coordinate များဖြင့် ပို့ခြင်း။
 keywords: gis, ထုတ်ခြင်း, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, ပိုက်များ, structure များ, utility များ, မြို့, ကောင်တီ, grid, မြေပြင်, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 မြို့နှင့် ကောင်တီများသည် ပရောဂျက်ပိတ်သည့်အခါ GIS ဖော်မတ်ဖြင့် as-built ဒေတာ တောင်းဆိုကြသည်: ပိုက်နှင့် structure များ ရောက်ရှိရာနေရာ၊ နောက်ဆုံး grade များ၊ လမ်းမ၏ centerline။ **GIS › Export** က CivilCraft ထိန်းသိမ်းထားသည်များကို အမျိုးအစားတစ်ခုလျှင် GIS အလွှာတစ်ခုအဖြစ် ရေးသည်။

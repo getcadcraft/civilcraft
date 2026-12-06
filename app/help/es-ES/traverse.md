@@ -2,7 +2,7 @@
 title: Introducir una poligonal y ajustarla por la regla de la brújula
 summary: Escriba los ángulos o rumbos y las distancias, compruebe el error angular y lineal de cierre y la precisión, ajústela por la regla de la brújula y añada las estaciones como puntos de levantamiento o el lazo como parcela.
 keywords: poligonal, poligonal cerrada, lazo, ángulos a la derecha, visual atrás, rumbos, distancias, cierre, error de cierre, precisión, regla de la brújula, bowditch, compensación, levantamiento
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Una poligonal es una sucesión de tramos medidos: en cada estación, un ángulo (o un rumbo) y una distancia hasta la siguiente. Haga clic en **Introducir una poligonal**, bajo **Poligonal** en el panel derecho, cuando no haya nada seleccionado.

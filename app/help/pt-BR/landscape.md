@@ -2,7 +2,7 @@
 title: O espaço de trabalho de Paisagismo
 summary: Planos de plantio, terraplenagem, pavimentação, muros, degraus, irrigação e folhas de paisagismo sobre o mesmo site, as mesmas superfícies e o mesmo arquivo do trabalho civil.
 keywords: paisagismo, arquitetura paisagística, jardim, plantio, plantas, árvores, terraplenagem, pavimentação dura, pavimentação, irrigação, aspersores, espaço de trabalho, projeto do site, plano de paisagismo
-from: 0e6c88cb
+from: 940068ac
 ---
 
 O espaço de trabalho de Paisagismo coloca as ferramentas de projeto paisagístico sobre o site do CivilCraft que você já tem: os mesmos pontos de levantamento, o mesmo terreno natural, a mesma superfície projetada e o mesmo arquivo de projeto.

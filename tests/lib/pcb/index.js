@@ -32,3 +32,5 @@ export * from './circuitnet.js';
 export * from './board3d.js';
 export { buildCircuitBoard } from './boardbuild.js';
 export * as view3d from './view3d.js';
+// 0.13 MW.89 (Board design browser): the tree of sheets, parts, nets, layers and problems, with filter, zoom boxes and drawn object <-> id
+export * as browse from './browse.js';

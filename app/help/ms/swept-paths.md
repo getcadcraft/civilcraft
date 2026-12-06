@@ -2,7 +2,7 @@
 title: Laluan sapuan kenderaan
 summary: Pandu kenderaan dengan sehingga tiga treler sepanjang garisan ciri atau penjajaran, ke hadapan atau mengundur, dan lihat kawasan yang disapunya, laluan rodanya, kawalan stereng dan tempat ia terlipat.
 keywords: laluan sapuan, laluan pusingan, penjejakan kenderaan, templat pusingan, kenderaan reka bentuk, trak, bas, treler, semitreler, mengundur, undur, terlipat, artikulasi, kunci stereng, offtracking, laluan roda, dok pemuatan, jejari pusingan
-from: 8caafb8a
+from: b5632960
 ---
 
 Laluan sapuan memandu kenderaan sepanjang garisan dan menunjukkan tanah yang dilalui badannya. Gunakannya untuk menyemak sama ada trak boleh membelok di sudut, sampai ke dok pemuatan atau mengundurkan treler ke tempatnya tanpa keluar dari turapan.

@@ -2,7 +2,7 @@
 title: Uređene površine: travnjaci, gredice, livade, pokrivači tla
 summary: Uređene površine kao objekti s izgradnjom (humusni sloj, malč, membrana, ivičnjak), mješavinom biljaka i opcionalnim završnim nivoom; same se podrežu oko popločanja, zidova i stepenica te daju neto površinu, zapremine, dužinu ivičnjaka i broj biljaka.
 keywords: uređena površina, travnjak, busen, gredica, granica, livada, pokrivač tla, humusni sloj, malč, membrana, tkanina protiv korova, ivičnjak, završni nivo, količine, neto površina, podrezivanje
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Areas}} u grupi Pejzaž crta **travnjak**, **uređenu gredicu**, **livadu** ili **pokrivač tla**: kliknite njene uglove i pritisnite {{key:Enter}}. Gredica ili pokrivač tla počinje popunjena biljkom odabranom u odjeljku Biljke; travnjak nema biljke.

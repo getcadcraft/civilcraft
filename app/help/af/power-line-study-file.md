@@ -2,7 +2,7 @@
 title: Studielêers vir 'n ander kraglynprogram (.DON)
 summary: Stoor een bogrondse lyn as 'n .DON-studielêer, of lees die steune van een in 'n nuwe lyn. Nie met die program wat hulle lees, getoets nie.
 keywords: don, .don, studielêer, xml, uitvoer, invoer, bogrondse lynprogram, uitspanning, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Sommige bogrondse-lynprogramme hou 'n studie in 'n `.DON`-lêer (XML-teks). CivilCraft kan een lyn as so 'n lêer skryf en die steune van een lees.

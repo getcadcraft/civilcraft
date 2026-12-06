@@ -2,7 +2,7 @@
 title: Izris tlorisa v PDF
 summary: Izris celotnega tlorisa ali trenutnega pogleda v vektorski PDF na standardnem listu v inženirskem ali metričnem merilu, v barvah slojev ali v črni.
 keywords: izris, tiskanje, pdf, list, merilo, velikost papirja, list tlorisa, objava, glava risbe, puščica severa, merilna lestvica
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} izriše tloris v vektorski PDF na en list, z glavo risbe, puščico severa in merilno lestvico. PDF se ustvari v brskalniku in prenese; ne gre skozi pogovorno okno tiskanja brskalnika.

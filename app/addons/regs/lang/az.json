@@ -106,6 +106,8 @@
   "regs.auth.community": "İcma",
   "regs.where.egress": "Çıxış qapısı",
   "regs.where.guard": "Qoruyucu",
+  "regs.where.door": "Qapı",
+  "regs.where.ramp": "Rampa",
   "regs.sheet.button": "Norma xülasə vərəqi",
   "regs.sheet.title": "Norma xülasəsi",
   "regs.sheet.file": "norma xülasəsi",

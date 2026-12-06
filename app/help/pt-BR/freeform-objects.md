@@ -2,7 +2,7 @@
 title: Objetos de forma livre
 summary: Traga uma forma feita em outro aplicativo (STL, OBJ ou um item da biblioteca) para o terreno; ela fica apoiada no solo ou é recortada nele, e seu volume, sua área e sua pegada são contados como os demais itens.
 keywords: forma livre, objeto personalizado, escultura, jardineira, banco, malha, stl, obj, item da biblioteca, sensível ao terreno, acompanhar o terreno, recortar o terreno, quantitativos, volume, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Um elemento único (uma jardineira, um muro de banco, uma escultura, um monte para brincar) pode ser feito no ModelCraft ou no PartCraft e colocado aqui para que fique no mesmo modelo e nas mesmas tabelas que todo o restante.

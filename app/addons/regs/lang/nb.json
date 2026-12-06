@@ -106,6 +106,8 @@
   "regs.auth.community": "Fellesskap",
   "regs.where.egress": "Rømningsdør",
   "regs.where.guard": "Rekkverk",
+  "regs.where.door": "Dør",
+  "regs.where.ramp": "Rampe",
   "regs.sheet.button": "Regeloppsummeringsark",
   "regs.sheet.title": "Regeloppsummering",
   "regs.sheet.file": "regeloppsummering",

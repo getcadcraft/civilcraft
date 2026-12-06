@@ -2,7 +2,7 @@
 title: Greina GIS-lög
 summary: Jaðarsvæði, yfirlögn (skurðpunktur, sameining, eyðing, samruni), rúmfræðileg tenging, val eftir eigindum og mæling á GIS-lögum í verkefni, hvert sem nýtt lag sem hægt er að afturkalla.
 keywords: gis, greining, jaðarsvæði, buffer, yfirlögn, skurðpunktur, sameining, eyðing, klippa, samruni, rúmfræðileg tenging, tenging, velja eftir eigind, fyrirspurn, þar sem, segð, tölfræði, flatarmál, lengd, ummál, mæling, lóðir, kvöð, byggingarmörk, shapefile, geopackage, eigindatafla
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Þegar verkefni hefur GIS-lög (sjá [Flytja inn GIS-gögn](topic:gis-import)), opnar hnappurinn **Greina** í GIS-hópnum (skrifaður `GISANALYSIS`, `ANALYZE` eða `BUFFER`) glugga með fimm flipum. Hann helst opinn við hlið grunnmyndarinnar, þannig að það sem þú velur er teiknað á grunnmyndina á meðan þú vinnur.

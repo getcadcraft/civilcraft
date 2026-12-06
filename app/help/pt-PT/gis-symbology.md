@@ -2,7 +2,7 @@
 title: Definir o estilo de uma camada por atributo
 summary: Colorir os elementos de uma camada SIG pelos valores de um campo (uma cor por valor, ou por intervalos numéricos), dimensionar pontos por um número, preencher polígonos e mostrar uma legenda na planta.
 keywords: simbologia, estilo, cor, colorido, categorizado, graduado, valores únicos, intervalo igual, quantil, quebras naturais, jenks, rampa, daltonismo, legenda, tamanho, pontos, coroplético, classes, sig
-from: a3a69add
+from: 258e935b
 ---
 
 Abra o menu de **três pontos** de uma camada na lista de camadas SIG e escolha {{ui:Estilo por atributo…}}.

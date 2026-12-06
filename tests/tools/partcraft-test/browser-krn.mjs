@@ -28,6 +28,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../..');
 const { PARTS, REFUSED, P, holes100, thirty, dimensioned, mergedRef, variableFillet } = await import('./krn-parts.mjs');
 const { readStep } = await import(path.join(REPO, 'lib/step/read.js'));
+const S = await import(path.join(REPO, 'public_html/assets/apps/partcraft/dev/sketch.js'));
 const arg = (k, d = null) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const PERF = process.argv.includes('--perf'), ONLY = arg('--only'), SKIP_SUITES = process.argv.includes('--skip-suites');
 const PY = path.join(HERE, 'venv/bin/python');
@@ -139,7 +140,7 @@ try {
     if (p.key === 'up-to-next') ok(has(`${ids.ex.id}.side:${ids.c.made.id}`) && has(`${ids.ex.id}.start`), 'up-to-next: the boss stands on the slot floor (its side and its start cap are named)');
     if (p.key === 'chamfer-two' || p.key === 'chamfer-angle') { const b = face(`${ids.ch.id}.bevel:0`); ok(b && b.type === 'plane' && g.faces.length === 7, `${p.key}: ${ids.ch.id}.bevel:0 is a plane; 7 faces (no wedge face is left)`); }
     if (p.key === 'mirrored-body') ok(names.some((n) => n.endsWith(`@${ids.mi.id}#m`) && /\.wall:/.test(n)) && g.faces.some((f) => f.aka && f.aka.some((a) => a.endsWith(`@${ids.mi.id}#m`))), 'mirrored-body: the copy\'s faces are named <face>@<mirror>#m; the faces that merged across the mirror plane answer to both names');
-    if (p.key === 'patterned-body') ok([1, 2].every((i) => names.some((n) => n.endsWith(`@${ids.lp.id}#${i}`) && /\.wall:/.test(n))) && g.stats.bodies === 1, 'patterned-body: the copies\' holes are named <hole>.wall:<point>@<pattern>#<i>; one solid');
+    if (p.key === 'patterned-body') ok([1, 2].every((i) => names.some((n) => n.endsWith(`@${ids.lp.id}#${i}`) && /\.wall:/.test(n))) && g.stats.bodies === 3, 'patterned-body (0.13): the copies\' holes are named <hole>.wall:<point>@<pattern>#<i>; three bodies (the copies are new bodies, as on the reference kernel)');
     if (p.key === 'draft') ok([0, 1, 2, 3].every((i) => { const f = face(`${ids.dr.id}.draft:${i}`); return f && f.type === 'plane'; }) && g.faces.length === 6, 'draft: the drafted faces are planes named <draft>.draft:0 … 3');
     if (p.key === 'sweep') { const sides = g.faces.filter((f) => f.name === `${ids.sw.id}.side:${ids.pr.made.id}`); ok(sides.length === 3 && sides.filter((f) => f.type === 'cylinder').length === 2 && sides.filter((f) => f.type === 'torus' && near(f.R, 10, 1e-8) && near(f.r, 3, 1e-8)).length === 1 && has(`${ids.sw.id}.start`) && has(`${ids.sw.id}.end`), 'sweep: two cylinders and a torus (R 10, r 3), each named after the profile\'s circle; start and end caps'); }
     if (p.key === 'sweep-offset') { const bb = g.stats.bbox; ok(Math.abs(bb.min[0] + 1) < 1e-6 && Math.abs(bb.min[1]) < 1e-6 && Math.abs(bb.max[2] - 2) < 1e-6 && Math.abs(bb.min[2] + 4) < 1e-6 && Math.abs(bb.max[0] - 30) < 1e-6, `sweep-offset: the solid is where the sketch is (its box starts at x −1, y 0, z −4 … 2 and ends at x 30: ${JSON.stringify(bb.min.map((x) => +x.toFixed(6)))} … ${JSON.stringify(bb.max.map((x) => +x.toFixed(6)))})`); }
@@ -167,14 +168,16 @@ try {
     // ---------------------------------------------------------------- a feature the exact kernel does not build
     console.log('\n== a part the exact kernel does not build falls back whole, and says so');
     const fp = PARTS.find((x) => x.key === 'plate').make();
-    P.addFeature(fp.part, 'extrude', { sketch: fp.ids.b.sk.id, op: 'new', end: 'blind', depth: 5, reverse: true });
+    const sk2 = S.newSketch(); S.addLine(sk2, [10, -10], [10, 80]); S.addLine(sk2, [30, -10], [30, 80]);   // 0.13: a new body and the path pattern are built now; a Split by two lines is not
+    const skf = P.addFeature(fp.part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: sk2 });
+    P.addFeature(fp.part, 'split', { body: null, tool: { kind: 'sketch', sketch: skf.id }, keep: 'both' });
     await openPart(fp.part, 'NewBody');
     g = await regen();
     const last = g.results[g.results.length - 1];
-    ok(g.krn && g.krn.fallback && g.krn.engine === 'mesh' && g.krn.fallback.feature === last.id, `an extrude as a new body: the rebuild is the mesh kernel's (krn.engine ${g.krn && g.krn.engine}, why ${g.krn && g.krn.fallback && g.krn.fallback.why})`);
+    ok(g.krn && g.krn.fallback && g.krn.engine === 'mesh' && g.krn.fallback.feature === last.id, `a Split by two lines: the rebuild is the mesh kernel's (krn.engine ${g.krn && g.krn.engine}, why ${g.krn && g.krn.fallback && g.krn.fallback.why})`);
     await page.waitForFunction(() => /mesh kernel/.test(document.querySelector('[data-status]').textContent), null, { timeout: 5000 }).catch(() => {});
     g = await regen();
-    ok(/mesh kernel/.test(g.status) && /new body/i.test(g.status), 'the status line says it in words: ' + g.status.slice(0, 220));
+    ok(/mesh kernel/.test(g.status) && /Split/.test(g.status), 'the status line says it in words: ' + g.status.slice(0, 220));
     ok(g.chip === 'fallback', 'the kernel chip reads the fallback (' + g.chip + ')');
     ok(rel(g.stats.volume, plate.volume) > 1e-7 || last.status !== 'ok', `nothing approximate is called exact: the volume is the facets' (${g.stats.volume}), the feature says: ${(last.message || last.warning).slice(0, 160)}`);
     await page.click('.pc-tree [data-id="' + fp.ids.b.ex.id + '"]').catch(() => {});

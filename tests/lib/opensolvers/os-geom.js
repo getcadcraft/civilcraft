@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file: ASCII STL keywords written into the case: file-format text */
 /**
  * os-geom.js — geometry helpers of the open solver cases library (lib/opensolvers; suggestion 1309). DOM-free, imports nothing.
  *

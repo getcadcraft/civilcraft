@@ -2,7 +2,7 @@
 title: Näyttö osa kerrallaan
 summary: Kierros jokaiseen CivilCraftin palkkiin ja paneeliin sen näyttönimellä, työkaluriviltä tilariville.
 keywords: käyttöliittymä, näyttö, työkalurivi, paneelit, ominaisuudet, tilarivi, pituusleikkausnäkymä, asettelu, kierros
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraftissa on yksi näyttö. Välilehtiä ja asetteluja ei ole. Sivupaneeleja voi siirtää, irrottaa kelluviksi tai viedä omaan ikkunaansa: katso [Järjestä paneelit ja käytä toista näyttöä](common:arrange-panels). Ylhäältä alas ja vasemmalta oikealle:

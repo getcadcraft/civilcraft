@@ -2,7 +2,7 @@
 title: Saisir un cheminement et le compenser par la règle de la boussole
 summary: Saisissez les angles ou gisements de terrain et les distances, vérifiez la fermeture angulaire et linéaire ainsi que la précision, compensez par la règle de la boussole, puis ajoutez les stations comme points topographiques ou la boucle comme parcelle.
 keywords: cheminement, cheminement fermé, boucle, angles à droite, visée arrière, gisements, distances, fermeture, écart de fermeture, précision, règle de la boussole, bowditch, compensation, levé
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Un cheminement est une suite de côtés mesurés : à chaque station, un angle (ou un gisement) et une distance jusqu'à la station suivante. Cliquez sur **Saisir un cheminement** sous **Cheminement** dans le panneau de droite lorsque rien n'est sélectionné.

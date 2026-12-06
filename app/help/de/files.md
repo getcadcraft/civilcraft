@@ -1,113 +1,115 @@
 ---
 title: Dateien öffnen, speichern und exportieren
-summary: Punktdateien, LandXML und CivilCraft-Projekte einlesen; Projekte, LandXML, DXF und PDF ausgeben; was jede Datei enthält, wohin die Dateien gehen und was sich offline ändert.
-keywords: öffnen, speichern, exportieren, importieren, Dateiformate, csv, txt, landxml, xml, dxf, pdf, json, herunterladen, Projektdatei
-from: 82bff559
+summary: Punktdateien, LandXML und CivilCraft-Projekte hinein; Projekte, LandXML, DXF und PDF hinaus; was jede Datei enthält, wohin die Dateien gehen und was sich offline ändert.
+keywords: öffnen, speichern, exportieren, importieren, Dateiformate, csv, txt, landxml, xml, dxf, pdf, json, Download, Projektdatei
+from: 47e5e581
 ---
 
-CivilCraft öffnet Dateien von Ihrem Computer und speichert, indem Dateien zurück auf den Computer heruntergeladen werden. Nichts wird hochgeladen, und nichts wird auf einem Server gespeichert. Siehe auch [Ihre Dateien](common:your-files).
+CivilCraft öffnet Dateien von Ihrem Computer und speichert, indem es Dateien auf Ihren Computer zurücklädt. Nichts wird hochgeladen, und nichts wird auf einem Server aufbewahrt. Siehe auch [Ihre Dateien](common:your-files).
 
-## Was geöffnet werden kann
+## Was es öffnet
 
-Klicken Sie auf {{ui:Öffnen}} (oder drücken Sie {{key:Mod+O}}) und wählen Sie eine Datei, oder ziehen Sie die Datei aus {{pick:mac=Finder|windows=Datei-Explorer|linux=Ihrem Dateimanager}} auf den Plan. Jeweils eine Datei; Dateien über 200 MB werden abgelehnt. Eine LandXML- oder Projektdatei über 32 MB wird in Teilen von etwa 4 MB gelesen, niemals als ein einziger Textblock. Während eine LandXML-Datei geöffnet wird, rechnen Sie damit, dass sie etwa das 13-Fache der Dateigröße im Speicher benötigt (eine 69-MB-Datei benötigte in unserem Test etwa 0.9 GB).
+Klicken Sie auf {{ui:Öffnen}} (oder drücken Sie {{key:Mod+O}}) und wählen Sie eine Datei, oder ziehen Sie die Datei aus {{pick:mac=Finder|windows=Datei-Explorer|linux=Ihrem Dateimanager}} auf den Plan. Eine Datei nach der anderen; Dateien über 200 MB werden abgelehnt. Eine LandXML- oder Projektdatei über 32 MB wird in Stücken von etwa 4 MB gelesen, nie als ein Textblock; während eine LandXML-Datei geöffnet wird, rechnen Sie mit etwa dem 13-Fachen der Dateigröße im Arbeitsspeicher (eine 69-MB-Datei brauchte in unserem Test etwa 0,9 GB).
 
-| Art | Dateinamen | Was passiert |
+| Art | Dateinamen | Was geschieht |
 |---|---|---|
-| Punktdatei | `.csv`, `.txt`, `.pnt`, `.xyz` (jede Textdatei) | Das Dialogfeld **Punkte importieren** wird geöffnet. Die Punkte ersetzen die Punkte des Projekts; Trassen, Bauplätze und Rohre bleiben erhalten. |
-| LandXML | `.xml`, `.landxml` | Aus der Datei wird ein **neues Projekt** erstellt (Sie werden zuerst gefragt, wenn das aktuelle Projekt nicht gespeicherte Änderungen hat). |
-| CivilCraft-Projekt | `.civilcraft.json` (jede `.json`) | Das Projekt wird so geöffnet, wie es gespeichert wurde (Sie werden zuerst gefragt, wenn das aktuelle Projekt nicht gespeicherte Änderungen hat). |
+| Punktdatei | `.csv`, `.txt`, `.pnt`, `.xyz` (jede Textdatei) | Der Dialog **Punkte importieren** öffnet sich. Die Punkte ersetzen die Punkte des Projekts; Trassen, Plateaus und Rohre bleiben. |
+| LandXML | `.xml`, `.landxml` | Aus der Datei wird ein **neues Projekt** erstellt (Sie werden zuvor gefragt, wenn das aktuelle nicht gespeicherte Änderungen hat). |
+| CivilCraft-Projekt | `.civilcraft` (eine ältere `.civilcraft.json` oder jedes `.json`-Projekt öffnet sich ebenfalls) | Das Projekt öffnet sich so, wie es gespeichert wurde (Sie werden zuvor gefragt, wenn das aktuelle nicht gespeicherte Änderungen hat). |
 
-CivilCraft entscheidet anhand der Dateiendung, dann anhand der ersten Zeichen: Text, der mit `{` beginnt, wird als Projekt gelesen, Text, der mit `<` beginnt, als LandXML, alles andere als Punktdatei. Eine Datei, die das Öffnen-Dialogfeld ausgraut, kann trotzdem auf den Plan gezogen werden.
+CivilCraft entscheidet nach der Dateiendung, dann nach den ersten Zeichen: Text, der mit `{` beginnt, wird als Projekt gelesen, Text, der mit `<` beginnt, als LandXML, alles andere als Punktdatei. Eine Datei, die das Öffnen-Feld grau darstellt, kann dennoch auf den Plan gezogen werden.
 
 :::note
-Wenn Sie eine Punktdatei in ein Projekt importieren, das bereits Punkte hat, werden diese ohne Nachfrage ersetzt, und der Rückgängig-Verlauf wird gelöscht (jedes Öffnen einer Datei beginnt den Rückgängig-Verlauf neu). Stammt das Geländemodell aus LandXML, wird es beim Import von Punkten wieder zu einem aus den Punkten erstellten Geländemodell. Speichern Sie zuerst, wenn Sie die alten Punkte womöglich zurückholen möchten.
+Das Importieren einer Punktdatei in ein Projekt, das bereits Punkte hat, ersetzt sie ohne Rückfrage, und es löscht den Rückgängig-Verlauf (das Öffnen jeder Datei ist ein neuer Anfang für Rückgängig). Stammte das Geländemodell aus LandXML, schaltet das Importieren von Punkten es wieder auf ein aus den Punkten gebautes Geländemodell um. Speichern Sie zuerst, wenn Sie die alten Punkte womöglich zurückwollen.
 :::
 
-Details: [Punktdateiformate](topic:point-file-formats), [LandXML: was gelesen und geschrieben wird](topic:landxml-reference).
+Einzelheiten: [Punktdateiformate](topic:point-file-formats), [LandXML: was gelesen und geschrieben wird](topic:landxml-reference).
 
-## Was gespeichert wird
+## Was es speichert
 
-Mit {{ui:Speichern}} ({{key:Mod+S}}) werden zwei Dateien nebeneinander geschrieben, benannt nach **Name** im linken Bereich: `<name>.civilcraft.json`, das Projekt, das Sie weiter bearbeiten, und `<name>.ifc`, derselbe Entwurf als IFC 4.3 für alle anderen (siehe [IFC-Export und -Import](topic:ifc)). Jede Datei verweist auf die andere, und die IFC-Datei enthält außerdem eine komprimierte Kopie des Projekts, damit eine IFC-Datei, die allein weitergegeben wird, weiterhin vollständig bearbeitbar geöffnet werden kann.
+{{ui:Schließen}} in der Gruppe {{ui:Datei}} schließt das geöffnete Projekt und lässt ein leeres zurück; vorher wird gefragt, wenn es nicht gespeicherte Änderungen gibt.
 
-- **In Studio** werden beide Dateien nebeneinander direkt am Speicherort geschrieben.
-- **In Chrome und Edge** fragt das erste Speichern nach einem Ordner und schreibt beide Dateien dorthin; spätere Speicherungen landen im selben Ordner. Brechen Sie die Ordnerabfrage ab, um stattdessen beide Dateien herunterzuladen.
+{{ui:Speichern}} ({{key:Mod+S}}) schreibt zwei Dateien nebeneinander, benannt nach **Name** im linken Feld: `<name>.civilcraft`, das Projekt, das Sie weiter bearbeiten, und `<name>.ifc`, dasselbe Entwurfsmodell als IFC 4.3 für alle anderen (siehe [IFC-Export und -Import](topic:ifc)). Jede Datei verweist auf die andere, und die IFC trägt außerdem eine komprimierte Kopie des Projekts, sodass eine IFC, die allein versendet wird, weiterhin vollständig und bearbeitbar geöffnet werden kann.
+
+- **In Studio** werden beide Dateien nebeneinander am selben Ort geschrieben.
+- **In Chrome und Edge** fragt das erste Speichern nach einem Ordner und schreibt beide hinein; spätere Speicherungen gehen in denselben Ordner. Brechen Sie die Ordnerfrage ab, um beide stattdessen herunterzuladen.
 - **In anderen Browsern** werden beide Dateien heruntergeladen, zuerst die Projektdatei.
 
-Beim Öffnen einer der beiden Dateien wird nach der anderen gesucht. Öffnen Sie beide gemeinsam (oder ziehen Sie beide hinein), oder öffnen Sie nur eine: In Studio wird die andere im selben Ordner gefunden; in einem Browser fragt CivilCraft, ob Sie sie hinzufügen oder mit der vorhandenen weiterarbeiten möchten. Wurde die IFC-Datei von einem anderen Programm geändert, nachdem CivilCraft sie gespeichert hat, oder ist eine Datei älter als die andere, wird das Projekt aus dem neueren Entwurf geöffnet, und der Bereich Problems beschreibt, was passiert ist, mit **Jetzt speichern** (schreibt beide Dateien erneut) und **Geometrie der IFC als Referenz anzeigen**. Eine IFC-Datei allein, die ein anderes Programm geändert hat, wird aus deren Projektkopie geöffnet, mit dem, was noch zusammenpasst: Trassen, die geändert wurden, übernehmen deren Geometrie, entfernte Objekte fallen weg, und die übrigen Änderungen werden aufgelistet, aber nicht übernommen. Eine Projektdatei von vor 0.7.1 öffnet sich wie bisher.
+Beim Öffnen einer der beiden Dateien wird nach der anderen gesucht. Öffnen Sie beide zusammen (oder ziehen Sie beide), oder öffnen Sie eine: In Studio wird die andere im selben Ordner gefunden; in einem Browser fragt CivilCraft, ob Sie sie hinzufügen möchten, oder ob Sie mit der einen weitermachen wollen. Hat ein anderes Programm die IFC verändert, nachdem CivilCraft sie gespeichert hat, oder ist eine Datei älter als die andere, öffnet sich das Projekt aus dem neueren Entwurf, und das Feld Probleme sagt, was geschah, mit **Jetzt speichern** (schreibt beide Dateien erneut) und **Geometrie der IFC als Referenz zeigen**. Eine IFC allein, die ein anderes Programm verändert hat, öffnet sich aus ihrer Projektkopie mit dem, was noch übereinstimmt: Trassen, die sie verändert hat, übernehmen ihre Geometrie, entfernte Objekte fehlen, und die übrigen Änderungen werden aufgelistet, nicht übernommen. Eine Projektdatei von vor 0.7.1 öffnet sich wie zuvor.
 
 Die Projektdatei enthält:
 
 - jeden Punkt (Nummer, Koordinaten, Höhe, Beschreibung) und den Namen der Punktdatei, aus der sie stammen
-- die Einstellungen des Geländemodells: Gruppenauswahl, gezeichnete Bruchkanten, die Begrenzung, die längste äußere Kante und ein aus LandXML gelesenes TIN
+- die Einstellungen des Geländemodells: Gruppenwahl, gezeichnete Bruchkanten, Begrenzung, längste äußere Kante und ein aus LandXML gelesenes TIN
 - die Anzeigeeinstellungen
-- Trassen mit ihren PIs, Radien und Anfangsstation, ihre Entwurfslängsschnitte (PVIs und Kurvenlängen) und die Korridoreinstellungen
-- Bauplätze und das Leitungsnetz mit seinen Regeln
+- Trassen mit ihren PIs, Radien und Anfangsstation, ihren Entwurfslängsschnitten (PVIs und Ausrundungslängen) und Korridoreinstellungen
+- Plateaus und das Leitungsnetz mit seinen Regeln
 
-Der Rückgängig-Verlauf wird nicht gespeichert. Geländemodelle, Höhenlinien, Böschungsschnittlinien und Volumen werden nicht gespeichert; sie werden beim Öffnen des Projekts aus den gespeicherten Eingaben neu erstellt. Eine Projektdatei aus einer neueren CivilCraft-Version wird mit einer Meldung abgelehnt, die deren Version nennt.
+Der Rückgängig-Verlauf wird nicht gespeichert. Geländemodelle, Höhenlinien, Böschungslinien und Volumen werden nicht gespeichert; sie werden beim Öffnen des Projekts aus den gespeicherten Eingaben neu aufgebaut. Eine Projektdatei aus einer neueren CivilCraft-Version wird mit einer Meldung abgelehnt, die ihre Version nennt.
 
-## Was exportiert wird
+## Was es exportiert
 
 | Schaltfläche | Datei | Inhalt |
 |---|---|---|
-| {{ui:LandXML}} | `<name>.xml` | LandXML 1.2: Punkte, das bestehende Gelände (und das geplante Geländemodell, falls vorhanden) als TIN-Flächen, Trassen, Gelände- und Entwurfslängsschnitte, das Leitungsnetz |
-| {{ui:DXF}} | `<name>.dxf` | R12-DXF der Planlinien wie angezeigt, auf benannten Layern |
-| {{ui:DWG}} | `<name>.dwg` | Dieselben Linien als DWG-Zeichnung im gewählten Format (2000 bis 2018) |
-| {{ui:PDF}} | `<name>.pdf` | Ein Vektor-Plot des Plans auf einem Blatt, in einem von Ihnen gewählten Maßstab |
-| {{ui:GLB}} oder {{ui:OBJ}} (in der Leiste der 3D-Ansicht) | `<name>-3d.glb`, `<name>-3d.obj` | Was die 3D-Ansicht als 3D-Modell zeigt: Meter, Y nach oben, wahrer Maßstab, um einen aufgezeichneten lokalen Ursprung |
+| {{ui:LandXML}} | `<name>.xml` | LandXML 1.2: Punkte, das Bestandsgelände (und das modellierte Gelände, wenn es eines gibt) als TIN-Geländemodelle, Trassen, Gelände- und Entwurfslängsschnitte, das Leitungsnetz |
+| {{ui:DXF}} | `<name>.dxf` | R12-DXF des Linienwerks des Plans, wie angezeigt, auf benannten Layern |
+| {{ui:DWG}} | `<name>.dwg` | Dasselbe Linienwerk als DWG-Zeichnung im gewählten Format (2000 bis 2018) |
+| {{ui:PDF}} | `<name>.pdf` | Ein Vektorplot des Plans auf einem Blatt in einem gewählten Maßstab |
+| {{ui:GLB}} oder {{ui:OBJ}} (auf der Leiste der 3D-Ansicht) | `<name>-3d.glb`, `<name>-3d.obj` | Was die 3D-Ansicht als 3D-Modell zeigt: Meter, Y nach oben, wahrer Maßstab, um einen aufgezeichneten lokalen Ursprung |
 
-Was jeweils weggelassen wird: [LandXML-Austausch](topic:landxml), [Plan nach DXF exportieren](topic:dxf-export) (DWG ebenso), [Plan als PDF plotten](topic:plot-pdf), [Gelände in 3D exportieren](topic:export-3d).
+Was jede davon weglässt: [LandXML austauschen](topic:landxml), [Den Plan als DXF exportieren](topic:dxf-export) (DWG ebenso), [Den Plan als PDF plotten](topic:plot-pdf), [Das Gelände in 3D exportieren](topic:export-3d).
 
-## Wo die Dateien gespeichert werden
+## Wohin die Dateien gehen
 
-Gespeicherte und exportierte Dateien landen dort, wo Ihr Browser Downloads ablegt, meist im Ordner Downloads. Um jedes Mal einen Ordner zu wählen:
+Gespeicherte und exportierte Dateien landen dort, wohin Ihr Browser Downloads legt, meist im Ordner Downloads. Um jedes Mal einen Ordner zu wählen:
 
 :::chromium
-Öffnen Sie die **Einstellungen** des Browsers, dann **Downloads**, und aktivieren Sie **Vor dem Herunterladen nach dem Speicherort jeder Datei fragen**.
+Öffnen Sie die **Einstellungen** des Browsers, dann **Downloads**, und schalten Sie **Vor jedem Download nachfragen, wo die Datei gespeichert werden soll** ein.
 :::
 
 :::firefox
-Öffnen Sie **Einstellungen**, dann **Allgemein**, und wählen Sie unter **Dateien und Anwendungen** die Option **Immer nach dem Speicherort fragen**.
+Öffnen Sie die **Einstellungen**, dann **Allgemein**, und wählen Sie unter **Dateien und Anwendungen** die Option **Immer nachfragen, wo Dateien gespeichert werden sollen**.
 :::
 
 :::safari
-Öffnen Sie **Safari > Einstellungen > Allgemein** und stellen Sie **Ort für Dateidownloads** auf **Für jeden Download fragen**.
+Öffnen Sie **Safari > Einstellungen > Allgemein** und setzen Sie **Speicherort für Downloads** auf **Bei jedem Download fragen**.
 :::
 
-Wenn Sie zweimal mit demselben Namen speichern, hängt der Browser der zweiten Datei womöglich eine Nummer an, zum Beispiel `Site (1).civilcraft.json`. Öffnen Sie beim nächsten Mal die neueste.
+Speichern Sie zweimal mit demselben Namen, fügt der Browser der zweiten Datei womöglich eine Nummer hinzu, zum Beispiel `Gelände (1).civilcraft`. Öffnen Sie beim nächsten Mal die neueste.
 
 ## Online und offline
 
-CivilCraft arbeitet in beiden Fällen nur auf Ihrem Computer: Beim Öffnen wird die Datei im Browser gelesen, beim Speichern wird sie heruntergeladen. Um CivilCraft ganz ohne Verbindung zu öffnen, speichern Sie es zuerst für die Offline-Nutzung:
+CivilCraft arbeitet in beiden Fällen nur auf Ihrem Computer: Öffnen liest die Datei im Browser, Speichern lädt sie herunter. Um CivilCraft ganz ohne Verbindung zu öffnen, speichern Sie es vorher für die Offline-Nutzung:
 
-1. Klicken Sie online oben in der App-Leiste auf {{ui:Für Offline speichern}}.
-2. Die Schaltfläche zählt hoch („Speichern 12 von 30“) und zeigt danach {{ui:Offline bereit}}. CivilCraft ist klein (etwa 0.6 MB), daher dauert dies einen Moment. Die gespeicherte Kopie enthält diese Hilfe und den Beispielstandort.
-3. Ohne Verbindung öffnen Sie dieselbe Adresse (oder ein Lesezeichen dafür). Alles funktioniert, einschließlich {{ui:Beispielstandort öffnen}}.
+1. Klicken Sie bei bestehender Verbindung in der App-Leiste oben auf {{ui:Für Offline speichern}}.
+2. Die Schaltfläche zählt hoch („Speichere 12 von 30“) und zeigt dann {{ui:Offline bereit}}. CivilCraft ist klein (etwa 0,6 MB), daher dauert das einen Moment. Die gespeicherte Kopie enthält diese Hilfe und das Beispielgelände.
+3. Ohne Verbindung öffnen Sie dieselbe Adresse (oder ein Lesezeichen davon). Alles funktioniert, einschließlich {{ui:Beispielgelände öffnen}}.
 
-Die weiteren Zustände der Schaltfläche:
+Die anderen Zustände der Schaltfläche:
 
-- {{ui:Speichern nicht möglich}}: Einige Dateien wurden nicht heruntergeladen. Prüfen Sie die Verbindung und klicken Sie darauf, um es erneut zu versuchen.
-- {{ui:Offline nicht verfügbar}}: Dieses Browserfenster kann keine Offline-Kopie speichern (private Fenster und manche verwalteten Computer blockieren das). Verwenden Sie ein normales Fenster.
+- {{ui:Speichern nicht möglich}}: Einige Dateien wurden nicht heruntergeladen. Prüfen Sie die Verbindung und klicken Sie erneut, um es noch einmal zu versuchen.
+- {{ui:Offline nicht verfügbar}}: Dieses Browserfenster kann keine Offline-Kopie behalten (private Fenster und einige verwaltete Computer blockieren das). Verwenden Sie ein normales Fenster.
 
-Klicken Sie auf {{ui:Offline bereit}}, um zu sehen, wann die Kopie gespeichert wurde, mit zwei Möglichkeiten: {{ui:Erneut speichern (neueste Version holen)}} und {{ui:Offline-Kopie entfernen}}. Speichern Sie erneut vor einem Ortstermin, damit die Kopie zur neuesten Version passt. Mehr unter [Offline](common:offline).
+Klicken Sie auf {{ui:Offline bereit}}, um zu sehen, wann die Kopie gespeichert wurde, mit zwei Möglichkeiten: {{ui:Erneut speichern (neueste Version holen)}} und {{ui:Offline-Kopie entfernen}}. Speichern Sie vor einem Baustellenbesuch erneut, damit die Kopie zum neuesten Build passt. Mehr unter [Offline](common:offline).
 
 :::offline
-Sie sind jetzt offline. Wenn CivilCraft für die Offline-Nutzung gespeichert wurde, funktioniert alles, einschließlich des Beispielstandorts. Wenn nicht, arbeiten Sie in diesem Tab weiter, laden Sie ihn aber erst neu, wenn Sie wieder online sind; ohne gespeicherte Kopie schlägt {{ui:Beispielstandort öffnen}} mit „Das Beispiel konnte nicht geladen werden“ fehl.
+Sie sind jetzt offline. Wenn CivilCraft für die Offline-Nutzung gespeichert wurde, funktioniert alles, einschließlich des Beispielgeländes. Wenn nicht, arbeiten Sie in diesem Tab weiter, laden Sie ihn aber nicht neu, bis Sie wieder online sind; ohne gespeicherte Kopie schlägt {{ui:Beispielgelände öffnen}} mit „Das Beispiel konnte nicht geladen werden“ fehl.
 :::
 
 :::tip
-Für den Feldeinsatz speichern Sie CivilCraft für die Offline-Nutzung und bringen Ihre Punktdateien direkt auf dem Laptop mit. Projekte und Exporte werden ohne Verbindung als Downloads gespeichert, sodass Sie die Messungen eines Tages importieren, das Geländemodell prüfen und das Projekt vor Ort speichern können.
+Für den Einsatz im Feld speichern Sie CivilCraft für die Offline-Nutzung und bringen Ihre Punktdateien auf dem Laptop selbst mit. Projekte und Exporte werden auch ohne Verbindung als Downloads gespeichert, sodass Sie die Messungen eines Tages importieren, das Geländemodell prüfen und das Projekt auf der Baustelle speichern können.
 :::
 
-Cloud-Speicherung ist noch nicht umgesetzt, und Desktop-Versionen sind noch nicht verfügbar. Derzeit sind die gespeicherten Dateien die einzige Kopie: Bewahren Sie sie an einem gesicherten Ort auf.
+Cloud-Speicherung ist noch nicht verfügbar, und Desktop-Versionen sind noch nicht veröffentlicht. Heute sind die Dateien, die Sie speichern, die einzige Kopie: Bewahren Sie sie dort auf, wo ein Backup gemacht wird.
 
-## Add-ons, die eine Datei verwendet
+## Zusatzmodule, die eine Datei verwendet
 
-Wenn Sie ein Projekt speichern, das Daten aus einem Add-on enthält (die Häkchen der Bauvorschriften oder eine Quelle „Adresse zum Grundstück“), vermerkt die Datei, welche Add-ons und welche Versionen verwendet werden. Öffnen Sie sie auf einem Computer, dem eines davon fehlt, zeigt eine Leiste über dem Plan dies an und bietet an, es aus der Liste Ihres Kontos hinzuzufügen. Der Vermerk ist nur eine Notiz: Die Datei öffnet sich in jedem Fall.
+Wenn Sie ein Projekt speichern, das Daten eines Zusatzmoduls enthält (die Haken der Bauvorschriften oder eine Quelle von Adresse zum Grundstück), vermerkt die Datei, welche Zusatzmodule und welche Versionen. Öffnen Sie sie auf einem Computer, dem eines fehlt, zeigt eine Leiste über dem Plan das an und bietet an, es aus der Liste Ihres Kontos hinzuzufügen. Der Vermerk ist nur eine Notiz: Die Datei öffnet sich in jedem Fall.
 
 ## Rückgängig aus Studio
 
-Innerhalb von CadCraft Studio wird jeder Schritt, den Sie in CivilCraft abschließen, an Studio gemeldet, sodass dessen projektweites Rückgängig den letzten Schritt über alle Apps hinweg zurücknehmen kann. Studio macht einen Schritt nur dann rückgängig, wenn der eigene Rückgängig-Stapel von CivilCraft genau so ist, wie dieser Schritt ihn hinterlassen hat; nachdem Sie eine andere Datei geöffnet haben, überspringt es dieses Fenster.
+In CadCraft Studio wird jeder Schritt, den Sie in CivilCraft abschließen, an Studio gemeldet, damit dessen projektweites Rückgängig den letzten Schritt über alle Apps hinweg zurücknehmen kann. Studio nimmt einen Schritt nur zurück, wenn der Rückgängig-Stapel von CivilCraft genau so ist, wie dieser Schritt ihn hinterlassen hat; nachdem Sie eine andere Datei geöffnet haben, überspringt es dieses Fenster.
 
 ## Schließen mit nicht gespeicherten Änderungen
 
-Wenn das Projekt nicht gespeicherte Änderungen hat und Sie den Tab schließen, neu laden oder die Seite verlassen, fragt der Browser, ob Sie die Seite verlassen möchten. Wortlaut und Aussehen gehören dem Browser und können von CivilCraft nicht geändert werden. Stattdessen fragen {{ui:Neu}} sowie das Öffnen einer Projekt- oder LandXML-Datei im eigenen Dialogfeld **Nicht gespeicherte Änderungen** von CivilCraft nach, mit {{ui:Abbrechen}}, {{ui:Nicht speichern}} und {{ui:Kopie speichern}}.
+Wenn das Projekt nicht gespeicherte Änderungen hat und Sie den Tab schließen, neu laden oder die Seite verlassen, fragt der Browser, ob Sie gehen möchten. Wortlaut und Aussehen gehören dem Browser und können von CivilCraft nicht geändert werden. {{ui:Neu}} sowie das Öffnen eines Projekts oder einer LandXML-Datei fragen stattdessen im eigenen Feld **Nicht gespeicherte Änderungen** von CivilCraft nach, mit {{ui:Abbrechen}}, {{ui:Nicht speichern}} und {{ui:Kopie speichern}}.

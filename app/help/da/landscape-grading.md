@@ -2,7 +2,7 @@
 title: Planering til landskab
 summary: Platforme, jordvolde, grøfter og fri planering med koteangivelser og koter, du trækker, og som afgraves og opfyldes løbende; skråningsanalyse, flowpile og opstuvning — alt sammen i CivilCraft's projekterede overflade.
 keywords: støttemur, støttemure, lodret side, mur i stedet for skråning, skråning pr. side, dæmning, planering, landskabsplanering, platform, terrasse, byggeplateau, jordvold, vold, grøft, koteangivelse, koteangivelser, rediger koter, afgravning og opfyldning, jordarbejde, skråningsanalyse, tilgængelighed, stejle skråninger, flowpile, afvanding, opstuvning, vandpytter
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Alt her planeres ind i den **projekterede overflade** med samme planering som byggeplateauer og korridorer. Det **eksisterende terræn** ændres aldrig, og Jordarbejde tæller det hele. Planeringsmenuen findes i gruppen Landskab.

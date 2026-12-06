@@ -2,7 +2,7 @@
 title: Poves in napetost
 summary: Vaši obtežni primeri (temperatura, veter, led) in omejitve napetosti, kako CivilCraft izračuna napetost vsakega prereza in tabele napenjanja.
 keywords: poves, napetost, obtežni primer, temperatura, veter, led, asimetrični led, merodajni raspon, ekvivalentni raspon, sprememba stanja, verižnica, tabela napenjanja, prelomna trdnost, vsakdanja napetost
-from: f8876c35
+from: 4552e705
 ---
 
 ## Obtežni primeri in omejitve

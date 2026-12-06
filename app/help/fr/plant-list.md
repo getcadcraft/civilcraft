@@ -2,7 +2,7 @@
 title: La liste des plantes
 summary: Environ 420 plantes courantes des climats tempérés et méditerranéens, avec leurs dimensions, leur rusticité, leur ensoleillement et leur besoin en eau, recherchables dans n'importe quelle langue, plus votre propre liste enregistrée avec le projet.
 keywords: liste de plantes, base de données de plantes, espèce, nom botanique, nom courant, palette de plantes, liste de pépinière, zone de rusticité, csv, importer des plantes, exporter des plantes, mes plantes, liste d'arbres, liste d'arbustes, plantes, bibliothèque de plantes
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 La section **Plantes** du panneau de gauche liste toutes les plantes que vous pouvez placer. Cliquez sur une plante pour voir ses dimensions et en faire la plante qu'utilisent **Plante**, **Massif** et **Haie**.

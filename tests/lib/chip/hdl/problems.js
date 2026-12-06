@@ -38,7 +38,7 @@ export const TEMPLATES = {
   'hier.portmissing': '{type} has no port {port} (instance {inst} in {parent})',
   'hier.portcount': 'Instance {inst} of {type} connects {got} ports by position; {type} has {want}',
   'net.width': 'Pin {pin} of {inst} is {want} bits wide but is connected to {got} bits',
-  'net.behavioural': '{n} behavioural block(s) in {name} are shown as boxes, not gates',
+  'net.behavioural': '{n} behavioral block(s) in {name} are shown as boxes, not gates',
   'net.generate': 'Generate blocks in {name} are not unrolled; {n} instance(s) inside them are not shown',
   'net.positional': 'Instance {inst} of {type} connects by position and {type} is not in the project; pins are numbered',
   'net.unknown': '{name} is not a net or port of {scope}',

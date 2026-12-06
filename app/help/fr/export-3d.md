@@ -2,7 +2,7 @@
 title: Exporter le site en 3D
 summary: Enregistrer ce qu'affiche la vue 3D dans un fichier GLB ou OBJ pour d'autres logiciels 3D, en mètres avec Y vers le haut, autour d'une origine locale que le fichier mentionne.
 keywords: glb, gltf, obj, export 3d, exporter en 3d, export de modèle, moteur de jeu, visualisation, visionneuse 3D, mètres, y vers le haut, origine, origine locale, state plane
-from: 07d23992
+from: 34696380
 ---
 
 La vue 3D exporte ce qu'elle affiche sous forme de modèle 3D qu'un autre logiciel peut ouvrir : une visionneuse 3D, un logiciel de modélisation, un moteur de jeu ou un outil de visualisation.

@@ -2,7 +2,7 @@
 title: Conducte de apă: presiuni, debite și debit de incendiu
 summary: Desenați pe plan o rețea de presiune cu noduri, rezervoare, bazine, conducte, pompe și reductoare de presiune; CivilCraft calculează înălțimile piezometrice, presiunile și debitele (Hazen–Williams, rețele inelare), debitul disponibil pentru un incendiu și o zi de consum. Funcție de laborator; fiecare rezultat necesită verificarea unui inginer.
 keywords: apă, conductă de apă, distribuție de apă, rețea de presiune, conductă sub presiune, rețea inelară, hazen-williams, factor C, pierdere de sarcină, presiune reziduală, debit de incendiu, hidrant, consum, nod, rezervor, bazin, pompă, curba pompei, reductor de presiune, prv, clapet de neîntoarcere, perioadă extinsă, epanet, inp, viteză
-from: df46bf6d
+from: e698139e
 ---
 
 Conductele de apă sunt partea sub presiune a unui sit: conducte mereu pline, în care apa este împinsă de un rezervor, un bazin sau o pompă. CivilCraft calculează înălțimea și presiunea în fiecare nod și debitul din fiecare conductă, inclusiv rețelele inelare, unde apa are mai multe căi. Funcția este în laborator cât timp este verificată.

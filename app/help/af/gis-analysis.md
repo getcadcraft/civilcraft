@@ -2,7 +2,7 @@
 title: Analiseer GIS-lae
 summary: Buffer, oorlegging (snyl, unie, uitvee, smelt saam), ruimtelike koppeling, kies volgens eienskap en meet die GIS-lae in 'n projek, elk as 'n nuwe laag wat jy ongedaan kan maak.
 keywords: gis, analise, buffer, oorlegging, snyl, unie, uitvee, knip, smelt saam, ruimtelike koppeling, koppel, kies volgens eienskap, navraag, waar, uitdrukking, statistiek, oppervlakte, lengte, omtrek, meet, erwe, serwituut, terugsprong, shapefile, geopackage, eienskapstabel
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Sodra 'n projek GIS-lae het (sien [Voer GIS-data in](topic:gis-import)), open die **{{ui:Analiseer}}**-knoppie in die GIS-groep (getik as `GISANALYSIS`, `ANALYZE` of `BUFFER`) 'n paneel met vyf oortjies. Dit bly oop langs die plan, sodat wat jy kies op die plan geteken word terwyl jy werk.

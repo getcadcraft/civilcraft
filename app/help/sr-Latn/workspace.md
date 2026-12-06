@@ -2,7 +2,7 @@
 title: Ekran, deo po deo
 summary: Obilazak svake trake i panela u CivilCraft-u po njihovim nazivima na ekranu, od trake sa alatkama do statusne trake.
 keywords: sučelje, ekran, traka sa alatkama, paneli, svojstva, statusna traka, prikaz profila, raspored, obilazak, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft ima jedan ekran. Nema kartica i nema rasporeda. Bočni paneli mogu da se pomeraju, otkače ili idu u sopstveni prozor: pogledajte [Raspored panela i korišćenje drugog monitora](common:arrange-panels). Odozgo nadole i sleva nadesno:

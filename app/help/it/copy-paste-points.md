@@ -2,7 +2,7 @@
 title: Selezionare, copiare e incollare punti di rilievo
 summary: Selezionare punti di rilievo con un clic, con Shift e con un riquadro, o tutti insieme; copiare, tagliare, incollare, incollare nella stessa posizione, duplicare ed eliminare i punti con nuovi numeri che non entrano mai in conflitto; incollare righe di punti da e verso un foglio di calcolo.
 keywords: copia, incolla, taglia, duplica, elimina punti, seleziona punti, seleziona tutto, selezione a riquadro, finestra, appunti, foglio di calcolo, csv, rinumera, numeri di punto, incolla nella stessa posizione, clona, picchettamento
-from: 78a6aea7
+from: 7a59a713
 ---
 
 I punti di rilievo si possono copiare e incollare all'interno di un progetto, tra progetti in due schede del browser, e da e verso un foglio di calcolo. Ogni modifica è un solo passo di Annulla, e la superficie si ricostruisce subito dai nuovi punti.

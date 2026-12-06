@@ -2,7 +2,7 @@
 title: Plotta planen till PDF
 summary: Plotta allt eller den aktuella vyn till en vektor-PDF på ett standardblad i teknisk eller metrisk skala, i lagerfärger eller svart.
 keywords: plotta, skriv ut, pdf, blad, skala, pappersstorlek, planblad, publicera, ritningshuvud, nordpil, skalstapel
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} plottar planen till en vektor-PDF på ett blad, med ett titelfält, en nordpil och en skalstapel. PDF-filen görs i webbläsaren och laddas ner; den går inte via webbläsarens utskriftsdialog.

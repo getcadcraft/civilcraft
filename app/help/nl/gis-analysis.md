@@ -2,7 +2,7 @@
 title: GIS-lagen analyseren
 summary: Buffer, overlay (doorsnede, unie, uitknippen, samenvoegen), ruimtelijke koppeling, selecteren op attribuut en de GIS-lagen in een project meten, elk als nieuwe laag die u ongedaan kunt maken.
 keywords: gis, analyse, buffer, overlay, doorsnede, unie, uitknippen, samenvoegen, clip, ruimtelijke join, join, selecteren op attribuut, query, waar, expressie, statistiek, oppervlakte, lengte, omtrek, meten, percelen, erfdienstbaarheid, setback, shapefile, geopackage, attributentabel
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Zodra een project GIS-lagen heeft (zie [GIS-gegevens importeren](topic:gis-import)), opent de knop **Analyseren** in de groep GIS (getypt `GISANALYSIS`, `ANALYZE` of `BUFFER`) een paneel met vijf tabbladen. Het blijft open naast het plan, zodat wat u selecteert op het plan wordt getekend terwijl u werkt.

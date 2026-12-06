@@ -2,7 +2,7 @@
 title: Kartenlayer unter dem Plan anzeigen
 summary: Ein georeferenziertes Bild, Kartenkacheln, einen WMS- oder WMTS-Server oder einen Kartendienst als Geländekontext unter den Plan legen, mit der Internet-Einstellung, Deckkraft, Reihenfolge und Quellenangabe.
 keywords: Kartenlayer, Basiskarte, Hintergrund, Luftbild, Orthofoto, Luftbilder, Satellit, Raster, World-Datei, pgw, jgw, tfw, wld, geotiff, georeferenziertes Bild, xyz, Kacheln, Slippy Map, wms, wmts, getcapabilities, Kartendienst, rest, mapserver, imageserver, usgs, national map, Quellenangabe, Deckkraft
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Kartenlayer sind Bilder, die unter Ihrem Entwurf liegen: ein Luftbild mit seiner World-Datei oder Karten von Servern im Internet. Sie sind nur auf dem Bildschirm Geländekontext: Sie sind **nicht** in PDF-Ausdrucken, DXF- oder DWG-Exporten oder in der 3D-Ansicht enthalten.

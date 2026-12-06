@@ -139,6 +139,23 @@ export async function defaultsMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   su = NU.startFor({ metricOwn: true, unitsNow: 'mm' });
   ok(!su.metric && su.units === 'ftin' && su.heightText === "10'-0\"" && su.sheet.paper === 'tabloid', 'the unit system for every app, imperial: feet and inches, 10\'-0", Tabloid');
 
+  console.log('== sg-2462: the unit picked in the New building dialog (startForUnits, unitsLocked)');
+  doc = P.emptyDoc();
+  { const m0 = NU.startFor({ metricOwn: true, unitsNow: 'mm' }), i0 = NU.startFor({ metricOwn: false, unitsNow: 'ftin' });
+    const toI = NU.startForUnits(m0, 'ftin'), toM = NU.startForUnits(i0, 'cm');
+    ok(NU.startForUnits(m0, 'm').sheet === m0.sheet && NU.startForUnits(m0, 'm').heightText === '3000 mm', 'same system (metric, m): the start is unchanged');
+    ok(!toI.metric && toI.heightText === "10'-0\"" && toI.height === 3048 && toI.sheet.paper === 'tabloid' && toI.sheet.ratio === 96, 'metric start, imperial picked: 10\'-0", Tabloid at 1:96');
+    ok(toM.metric && toM.heightText === '3000 mm' && toM.height === 3000 && toM.sheet.paper === 'a3' && toM.sheet.ratio === 100, 'imperial start, centimeters picked: 3000 mm, A3 at 1:100');
+    ok(build(toI).text === before(false) && build(toM).text === before(true), 'the file made from the picked system is the same IFC text as that system gives with nothing picked');
+    ok(NU.unitsLocked() === '', 'no policy: the picker is free'); }
+  doc = P.setValue(P.emptyDoc(), 'all.system', 'imperial');
+  ok(NU.unitsLocked() === '', 'all.system alone does not lock the unit');
+  doc = P.setValue(P.emptyDoc(), 'bimcraft.units', 'm');
+  ok(NU.unitsLocked() === 'm', 'a bimcraft.units policy locks it to that unit');
+  { let q2 = P.setValue(P.emptyDoc(), 'bimcraft.levels.height', 2700, { system: 'metric' }); q2 = P.setValue(q2, 'bimcraft.sheet.paper', 'a1', { system: 'metric', optionsOf }); doc = q2;
+    const ps = NU.startFor({ metricOwn: true, unitsNow: 'mm' }), pi = NU.startForUnits(ps, 'ftin');
+    ok(pi.sheet.paper === 'a1' && pi.height === 2700 && /^8'-10 5\/16"$/.test(pi.heightText), 'a policy sheet and height stay when the other system is picked (height written in feet and inches)', JSON.stringify([pi.sheet.paper, pi.height, pi.heightText])); }
+
   H.setDefaults(null);
   const off = NU.startFor({ metricOwn: true, unitsNow: 'mm' });
   ok(!off.any && build(off).text === before(true) && !('lod' in MW.wallType('ext-2x6')), 'add-on switched off: everything is as before again');

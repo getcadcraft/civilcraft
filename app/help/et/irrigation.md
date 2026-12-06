@@ -2,7 +2,7 @@
 title: Niisutuse projekteerimine
 summary: Arvutusabi, mitte kinnitatud projekt: pihustid, harutorud, peatoru, ventiilid ja tilkjuhtmed objektil; tsoonid, mis leitakse torudest; survekadu Hazen–Williamsi järgi, halvima juhtumi pihusti, vool ja surve võrreldes veevarustusega, sademe kiirused, töötunnid, katvus ja materjalide loend.
 keywords: niisutus, pihusti, pihustid, pritsmed, rootor, pöörlev düüs, mullijaja, tilk, tilkjuhe, emitter, ventiil, tsoon, jaam, kontroller, peatoru, harutoru, ühenduspunkt, veevarustus, surve, psi, kpa, vool, gpm, hõõrdekadu, hazen williams, sademe kiirus, töötund, katvus, pea-pea, materjalide loend
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

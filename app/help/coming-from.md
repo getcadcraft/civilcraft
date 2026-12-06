@@ -9,7 +9,7 @@ keywords: switching, migrate, familiar, differences, workflow, commands, mapping
 If you have used Civil 3D, you already know the ideas in CivilCraft: points and point groups, TIN surfaces with breaklines and boundaries, alignments by PI, profiles by PVI, assemblies swept into corridors, grading to daylight, gravity pipe networks, LandXML. What is different is almost everything around them: there is no drawing file, no command line (unless you pick the {{ui:Drafting classic}} menu style), no styles, no Prospector and no settings dialogs. CivilCraft is a small, focused tool in a browser, and in this build it does a fraction of what a full civil package does. This page maps what you know to what is here.
 
 :::tip
-If you like the ribbon of Civil 3D, pick the {{ui:Civil ribbon}} menu style in {{ui:Settings}} › {{ui:CivilCraft}} › {{ui:Menus, keys and mouse}}: Home, Surfaces, Modify, Geolocation, View and Output tabs, the middle button pans, and {{key:Shift}} with the middle button orbits the 3D view. If you type commands, {{ui:Drafting classic}} adds a command line (ALIGNMENT, PAD, PROFILE, ZOOM …). See [Menus, keys and mouse](topic:menus-keys-and-mouse).
+If you like the ribbon of Civil 3D, pick the {{ui:Civil ribbon}} menu style in {{ui:Settings}} › {{ui:CivilCraft}} › {{ui:Menus, keys and mouse}}: Home, Geometry, Surfaces, Site, Corridors, Drainage and utilities, Modify, Geolocation, View and Output tabs (terrain tools on Surfaces, pads and feature lines on Site, corridors and road and rail tools on Corridors, pipes, ponds and utility runs on Drainage and utilities), the middle button pans, and {{key:Shift}} with the middle button orbits the 3D view. If you type commands, {{ui:Drafting classic}} adds a command line (ALIGNMENT, PAD, PROFILE, ZOOM …). See [Menus, keys and mouse](topic:menus-keys-and-mouse).
 :::
 
 ## Workflow map
@@ -50,11 +50,11 @@ If you like the ribbon of Civil 3D, pick the {{ui:Civil ribbon}} menu style in {
 
 **One of each.** One existing ground surface, one graded result, one pipe network per project. Many alignments and pads are fine.
 
-**Units are labels.** Choosing {{ui:US feet}} or {{ui:Metres}} does not convert anything. There is no drawing scale. A coordinate system is optional: set one under {{ui:Coordinates}} and nothing moves, it only says what the numbers mean (see [Set the project's coordinate system](topic:coordinate-systems)). Feet are treated as US survey feet when written to LandXML.
+**Units are labels.** Choosing {{ui:US feet}} or {{ui:Meters}} does not convert anything. There is no drawing scale. A coordinate system is optional: set one under {{ui:Coordinates}} and nothing moves, it only says what the numbers mean (see [Set the project's coordinate system](topic:coordinate-systems)). Feet are treated as US survey feet when written to LandXML.
 
 **Breakline groups join in point-number order.** A group set to {{ui:Breakline}} becomes one line through all its points, in number order. Shared codes (two flowlines both coded "FL") make one zig-zag line; draw those by hand.
 
-**Stations look the same, metres differ.** Feet use 100 ft stations (12+34.56); metres use 1000 m stations (1+234.567).
+**Stations look the same, meters differ.** Feet use 100 ft stations (12+34.56); meters use 1000 m stations (1+234.567).
 
 **Delete on a Mac.** The Mac key labeled delete is Backspace to the browser. Use Fn and delete, or the {{ui:Delete}} button, to delete a selection.
 

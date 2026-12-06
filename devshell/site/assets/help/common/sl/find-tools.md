@@ -2,7 +2,7 @@
 title: Poiščite orodje ali nastavitev
 summary: Pritisnite Ctrl+K in vnesite nekaj črk, da zaženete katerokoli orodje, spremenite nastavitev ali odprete temo pomoči.
 keywords: iskanje, najdi, paleta ukazov, hitro odpiranje, zaženi ukaz, ctrl k, cmd k, orodje, nastavitev, bližnjica
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Vsaka aplikacija ima iskalno polje za svoja orodja, nastavitve in to pomoč. Ni vam treba vedeti, kje je orodje v orodni vrstici.

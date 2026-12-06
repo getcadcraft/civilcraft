@@ -106,6 +106,8 @@
   "regs.auth.community": "Kogukond",
   "regs.where.egress": "Evakuatsiooniuks",
   "regs.where.guard": "Kaitse",
+  "regs.where.door": "Uks",
+  "regs.where.ramp": "Ramp",
   "regs.sheet.button": "Koodi kokkuvõtte leht",
   "regs.sheet.title": "Koodi kokkuvõte",
   "regs.sheet.file": "koodi kokkuvõte",

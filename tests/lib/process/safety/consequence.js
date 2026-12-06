@@ -50,7 +50,7 @@ export function gasRelease({ A, d, Cd = 1, P0, Pa = P_ATM, T, M, k = 1.4, Z = 1 
   const r = Pa / P0; return { mdot: Cd * a * P0 * Math.sqrt(2 * M / (Z * R * T) * k / (k - 1) * (Math.pow(r, 2 / k) - Math.pow(r, (k + 1) / k))), choked, ratio: r };
 }
 /** Fraction of a pressurised liquid that flashes to vapour on release to atmosphere (0 if T <= Tb). cp J/kg K, hfg J/kg. */
-export function flashFraction({ cp, T, Tb, hfg }) { if (!(cp > 0 && hfg > 0)) throw new Error('Flash needs cp and the heat of vaporisation.'); return T <= Tb ? 0 : 1 - Math.exp(-cp * (T - Tb) / hfg); }
+export function flashFraction({ cp, T, Tb, hfg }) { if (!(cp > 0 && hfg > 0)) throw new Error('Flash needs cp and the heat of vaporization.'); return T <= Tb ? 0 : 1 - Math.exp(-cp * (T - Tb) / hfg); }
 /** Pool area (m²) from a volume spilt: thin-layer limit hMin (m, the person's), capped by a bund area when given. */
 export function poolArea({ volume, hMin, bund }) { if (!(volume > 0) || !(hMin > 0)) throw new Error('A pool needs a volume and a minimum depth.'); const a = volume / hMin; return bund > 0 ? Math.min(a, bund) : a; }
 /** Evaporation from a pool, kg/s. U wind m/s at about 10 m, Pv Pa, Sc the vapour's Schmidt number in air (the person's). */
@@ -130,7 +130,7 @@ export function runCase(c) {
   } else if (c.kind === 'vce') {
     const m = need(p, 'm', 'dHc', 'eta'); if (m.length) return fail(m.join(', '));
     const W = tntEquivalent(p); for (const q of lv) circle(q, q / 1000 + ' kPa', blastDistance(W, q));
-    results.push({ tntKg: W }); notes.push('TNT equivalence ignores confinement and congestion: a vapour cloud explosion needs a multi-energy or similar method, which is not built.');
+    results.push({ tntKg: W }); notes.push('TNT equivalence ignores confinement and congestion: a vapor cloud explosion needs a multi-energy or similar method, which is not built.');
   } else {
     const m = need(p, 'Q', 'u'); if (m.length) return fail(m.join(', '));
     const pl = { Q: p.Q, u: p.u, H: p.H || 0, stab: STABILITY.includes(p.stab) ? p.stab : 'D' };

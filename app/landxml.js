@@ -420,15 +420,24 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
     const odd = els.find((e) => e.name === 'Spiral' && !SPI_READ[String(e.attrs.spiType || 'clothoid').toLowerCase()]);   // 0.7.1 71.26: rail kinds read too
     if (odd) { note(t('lx.al.spitype', { name, type: odd.attrs.spiType })); continue; }
     if (badCoordGeomMeasure(a) || els.some(badCoordGeomMeasure)) { note(t('lx.al.precision', { name })); continue; }
-    const pt = (el, tag) => {
+    const printedPoint = (el, tag) => {
       const v = nums(textOf(kid(el, tag)));
       return Number.isFinite(v[0]) && Number.isFinite(v[1]) ? { x: v[1], y: v[0] } : null;
     };
     const sourceBound = coordGeomBound(els);
     const bound = Math.min(sourceBound, materialLimit) + ALIGNMENT_FIT_EPSILON;
     const decimetre = sourceBound > materialLimit && sourceBound <= 2.5 * declarationStep + ALIGNMENT_FIT_EPSILON;
-    const join = els.findIndex((el, i) => i > 0 && disagreeingCoordGeomJoin(els[i - 1], el, pt, bound, declarationStep));
-    if (join >= 0) { note(t('lx.al.join', { name, before: join, after: join + 1 })); continue; }
+    const repairLimit = Number.isFinite(materialLimit) ? materialLimit + ALIGNMENT_FIT_EPSILON : bound;
+    const { gap, joined } = coordGeomJoins(els, printedPoint, bound, declarationStep, repairLimit);
+    if (gap) {
+      const knownUnit = Number.isFinite(metresPerSourceUnit);
+      const unit = knownUnit ? out.units : out.linearUnit;
+      const distance = knownUnit ? gap.d * (metresPerSourceUnit / METRES_PER[unit]) : gap.d;
+      const at = gap.at.x.toFixed(3) + ', ' + gap.at.y.toFixed(3);
+      note(t('lx.al.gap', { name, n: gap.n, at, gap: distance < 0.001 ? num(distance, ALIGNMENT_DECIMALS) : distance.toFixed(3), unit }));
+      continue;
+    }
+    const pt = (el, tag) => joined.get(el)?.[tag] ?? printedPoint(el, tag);
     const alternatives = new Map(), standalone = standaloneCurveIndex(els, pt);
     let pis = readCoordGeom(els, pt, alternatives, standalone);
     if (!pis || pis.length < 2) { note(t('lx.al.unread', { name })); continue; }
@@ -470,7 +479,7 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
     if (!geo.ok) { note(t('lx.al.unread', { name })); continue; }
     if (rounded) note(t('lx.al.rounded', { name }));
     else if (needsSourceFit || !(residual <= bound)) { note(t('lx.al.precision', { name })); continue; }
-    else if (residual > ALIGNMENT_FIT_FLOOR) note(t('lx.al.adjusted', { name }));
+    else if (joined.size || residual > ALIGNMENT_FIT_FLOOR) note(t('lx.al.adjusted', { name }));
     const rec = { name, start, pis, profiles: [], surfProfiles: [] };
     // CV.1 2026-11-12: a railway's <Cant>: the gauge (→ mm), the pivot, the speed, and each curve's applied cant (the largest CantStation on it) on its PI
     const cantEl = kid(a, 'Cant');
@@ -623,22 +632,42 @@ function writtenCoordGeomMeasure(token, maxStep) {
   if (value === undefined) return null;
   const step = coordGeomStep(token);
   const rounding = (step > 0 && step <= maxStep * (1 + ALIGNMENT_FIT_EPSILON) ? step : Math.min(step, 1e-6)) / 2;
-  return { value, rounding: rounding + ALIGNMENT_FIT_FLOOR };
+  return { value, rounding: rounding + ALIGNMENT_FIT_FLOOR, step };
 }
 
-// Two printed positions can share a join only where their E and N rounding intervals overlap.
-function disagreeingCoordGeomJoin(previous, next, pt, bound, maxStep) {
-  const end = pt(previous, 'End'), start = pt(next, 'Start');
-  if (!end || !start) return false;
-  const dx = end.x - start.x, dy = end.y - start.y;
-  if (!dx && !dy) return false;
-  if (Math.hypot(dx, dy) > bound) return true;
-  const a = textOf(kid(previous, 'End')).split(/[\s,]+/);
-  const b = textOf(kid(next, 'Start')).split(/[\s,]+/);
-  return [dy, dx].some((delta, i) => {
-    const x = writtenCoordGeomMeasure(a[i], maxStep), y = writtenCoordGeomMeasure(b[i], maxStep);
-    return Math.abs(delta) > (x?.rounding ?? 0) + (y?.rounding ?? 0) + ALIGNMENT_FIT_EPSILON;
-  });
+// Check the printed join on each axis. A straight-to-straight join whose cells overlap can retain the finer coordinate.
+function coordGeomJoins(els, pt, bound, maxStep, repairLimit) {
+  const joined = new Map();
+  const measure = (token) => writtenCoordGeomMeasure(token, maxStep);
+  const disjoint = (a, b, delta) => Math.abs(delta) > (a?.rounding ?? 0) + (b?.rounding ?? 0) + ALIGNMENT_FIT_EPSILON;
+  const shared = (a, b, delta) => {
+    if (!a || !b) return null;
+    if (!delta) return a.value;
+    const [fine, other] = a.step <= b.step ? [a, b] : [b, a];
+    // Use the written decimals here. Integer formatting and the arithmetic floor give no extra room to move a join.
+    if (!(fine.step > 0 && other.step <= maxStep * (1 + ALIGNMENT_FIT_EPSILON))
+      || Math.abs(delta) > (a.step + b.step) / 2 + ALIGNMENT_FIT_EPSILON) return null;
+    return Math.min(other.value + other.step / 2, Math.max(other.value - other.step / 2, fine.value));
+  };
+  for (let i = 1; i < els.length; i++) {
+    const previous = els[i - 1], next = els[i];
+    const end = pt(previous, 'End'), start = pt(next, 'Start');
+    if (!end || !start) continue;
+    const dx = end.x - start.x, dy = end.y - start.y, d = Math.hypot(dx, dy);
+    if (!d) continue;
+    const conflict = { gap: { n: i + 1, d, at: end }, joined };
+    if (d > bound && (d > repairLimit || previous.name !== 'Line' || next.name !== 'Line')) return conflict;
+    const a = coordGeomPointCells(previous, 'End', measure), b = coordGeomPointCells(next, 'Start', measure);
+    if (disjoint(a?.x, b?.x, dx) || disjoint(a?.y, b?.y, dy)) return conflict;
+    if (d <= bound) continue;
+    const x = shared(a?.x, b?.x, dx), y = shared(a?.y, b?.y, dy);
+    if (x === null || y === null) return conflict;
+    // Reconcile just this interior point. The raw measurements still bound segment lengths and stations.
+    const point = { x, y };
+    joined.set(previous, { ...joined.get(previous), End: point });
+    joined.set(next, { ...joined.get(next), Start: point });
+  }
+  return { gap: null, joined };
 }
 
 function coordGeomPointCells(el, tag, measure) {

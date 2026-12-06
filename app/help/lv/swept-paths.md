@@ -2,7 +2,7 @@
 title: Transportlīdzekļa apgrieziena trajektorijas
 summary: Vadīt transportlīdzekli ar līdz trim piekabēm pa elementa līniju vai trasi, uz priekšu vai atpakaļgaitā, un redzēt aizņemto zonu, tā riteņu trajektorijas, stūres leņķi un vietu, kur piekabe saliecas.
 keywords: apgrieziena trajektorija, pagrieziena trajektorija, transportlīdzekļa izsekošana, pagrieziena šablons, projektētais transportlīdzeklis, kravas auto, autobuss, piekabe, puspiekabe, atpakaļgaita, salocīšanās, locīšanās, stūres bloķējums, nobīde no trajektorijas, riteņa trajektorija, iekraušanas rampa, pagrieziena rādiuss
-from: 8caafb8a
+from: b5632960
 ---
 
 Apgrieziena trajektorija virza transportlīdzekli pa līniju un parāda zemi, pāri kurai iet tā korpuss. Izmantojiet to, lai pārbaudītu, vai kravas automašīna var pagriezties stūrī, nokļūt līdz iekraušanas rampai vai atpakaļ ievietot piekabi bez braukšanas ārpus seguma.

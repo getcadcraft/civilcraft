@@ -2,7 +2,7 @@
 title: Seleccionar, copiar e pegar puntos de levantamento
 summary: Seleccione puntos de levantamento con clic, Shift e un recadro, ou todos á vez; copie, corte, pegue, pegue no mesmo sitio, duplique e elimine con números novos que nunca coincidan; pegue filas de puntos desde e cara a unha folla de cálculo.
 keywords: copiar, pegar, cortar, duplicar, eliminar puntos, seleccionar puntos, seleccionar todo, selección por recadro, ventá, portapapeis, folla de cálculo, csv, renumerar, números de punto, pegar no mesmo sitio, clonar, replanteo
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Os puntos de levantamento pódense copiar e pegar dentro dun proxecto, entre proxectos en dúas pestanas do navegador, e desde e cara a unha folla de cálculo. Cada cambio é un paso de desfacer, e a superficie reconstrúese de inmediato a partir dos novos puntos.

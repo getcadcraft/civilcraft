@@ -2,7 +2,7 @@
 title: Frit formede objekter
 summary: Før en form lavet i et andet program (STL, OBJ eller et biblioteksemne) ind på projektet; den står på terrænet eller skæres ned i det, og dens volumen, areal og fodaftryk tælles ligesom resten.
 keywords: frit formet, brugerdefineret objekt, skulptur, plantekasse, bænk, net, stl, obj, biblioteksemne, terrænbevidst, følg terrænet, skær ned i terrænet, mængder, volumen, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Et engangsfeature (en plantekasse, en siddemur, en skulptur, en legebakke) kan laves i ModelCraft eller PartCraft og placeres her, så det står i samme model og lister som alt andet.

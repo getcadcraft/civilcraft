@@ -2,7 +2,7 @@
 title: Hojas de paisajismo
 summary: Planos de plantación, de explanación y de riego con sus leyendas, y una hoja de detalles de secciones de muros, capas de pavimentos y escalones, en un único PDF a partir de las hojas propias de CivilCraft.
 keywords: hojas de paisajismo, plano de plantación, plano de explanación, plano de riego, leyenda, listado de plantas, detalles, sección de muro, detalle de pavimento, escalones, pdf, trazado, imprimir, conjunto de planos
-from: 985bade6
+from: 7cba668c
 ---
 
 Paisajismo › Más › {{ui:Landscape sheets…}} crea un PDF con las hojas que marque:

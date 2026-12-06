@@ -2,7 +2,7 @@
 title: Ukuklama kokunisela
 summary: Isisiza ekubaleni, hhayi uklamo oqinisekisiwe: amakhanda, amapayipi amancane, umgogodla, amavalvu nemigqa yamathonsi esayithini; izifunda ezitholakala emapayipini; ukulahlekelwa kwengcindezi nge-Hazen–Williams, ikhanda elibi kakhulu, ukugeleza nengcindezi uma kuqhathaniswa nokuhlinzeka, amazinga emvula, izikhathi zokusebenza, ukumbozwa nohlu lwezinto.
 keywords: ukunisela, isiphonsi, iziphonsi, ukufafaza, rotor, inozzle ejikelezayo, bubbler, ukunisela ngamathonsi, dripline, emitter, ivalvu, indawo, isiteshi, umlawuli, umgogodla, ipayipi elincane, indawo yokuxhuma, ukuhlinzeka ngamanzi, ingcindezi, psi, kpa, ukugeleza, gpm, ukulahlekelwa kokumelana, hazen williams, izinga lemvula, isikhathi sokusebenza, ukumbozwa, ikhanda nekhanda, uhlu lwezinto
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

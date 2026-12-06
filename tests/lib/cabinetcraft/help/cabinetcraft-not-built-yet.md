@@ -9,7 +9,7 @@ keywords: limits, not built, missing, roadmap, cabinetcraft, machine run, maker
 ## Not built yet, and not done by software
 
 - **A machine run.** Nobody has cut a sheet from these programs or drilled from these hole lists on a machine. {{ui:Dry run}} reads the files and finds what it can, and the first-run checklist is for the person who makes the first run. The run itself is yours.
-- **A cabinet maker's review.** The corner cabinets' sizes, the closing panels, the mitres, how shelves rest at a corner and the curved-wall rules are common practice and geometry, not any maker's hardware. The maker's review sheet lists every one with a box for the maker to confirm or correct.
+- **A cabinet maker's review.** The corner cabinets' sizes, the closing panels, the miters, how shelves rest at a corner and the curved-wall rules are common practice and geometry, not any maker's hardware. The maker's review sheet lists every one with a box for the maker to confirm or correct.
 - **Your shop's rates.** Every rate is a placeholder until you type or import your own. The estimate is a draft until every category in use is yours, and only then is it called a final quote.
 - **Machine files for a boring machine.** The holes are a CSV and a generic XML list described in the export topic. They are not any machine's own format.
 - **Fixing and lazy susan sizes.** The size of a dowel or cam fixing and of a lazy susan's shaft and pivot depends on the hardware you chose, so the holes are in the list with the size left blank until you type it under {{ui:Export}} › {{ui:Drilling sizes you type}}.

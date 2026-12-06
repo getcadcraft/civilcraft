@@ -2,7 +2,7 @@
 title: Analysera GIS-lager
 summary: Buffert, överlagring (skärning, union, radera, lös upp), rumslig koppling, markering efter attribut och mätning av GIS-lagren i ett projekt, vart och ett som ett nytt lager som du kan ångra.
 keywords: gis, analys, buffert, överlagring, skärning, union, radera, klipp, lös upp, rumslig koppling, koppling, markera efter attribut, fråga, where, uttryck, statistik, area, längd, omkrets, mät, fastigheter, servitut, byggnadsgräns, shapefile, geopackage, attributtabell
-from: a6b2d3f9
+from: b6b76562
 ---
 
 När ett projekt har GIS-lager (se [Importera GIS-data](topic:gis-import)) öppnar knappen **Analysera** i gruppen GIS (skriven `GISANALYSIS`, `ANALYZE` eller `BUFFER`) en panel med fem flikar. Den förblir öppen bredvid planen, så det du markerar ritas på planen medan du arbetar.

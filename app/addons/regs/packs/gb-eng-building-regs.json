@@ -1,0 +1,126 @@
+{
+  "format": "cadcraft-regulation-pack",
+  "version": 1,
+  "id": "gb-eng-building-regs",
+  "name": "England: Building Regulations, stairs, doors, ramps and escape distance (draft)",
+  "jurisdiction": {
+    "country": "GB",
+    "level": "country",
+    "region": "ENG",
+    "name": "England"
+  },
+  "base": null,
+  "edition": "AD K 2013, M1 2015, B2 2019",
+  "in_force": null,
+  "review": {
+    "state": "unchecked",
+    "note": "Draft in the repository, not published to the Library. Numbers read from the Approved Documents named in each rule; none confirmed by a UK practitioner. Stairs are the private (dwelling) stair; escape distance is for offices, shops and commercial use (Volume 2). The authority decides."
+  },
+  "authority": "community",
+  "source": {
+    "name": "The Merged Approved Documents, October 2024 compilation for England (Approved Documents K, M Volume 1 and B Volume 2)",
+    "url": "https://assets.publishing.service.gov.uk/media/6717d29438149ce9d09e3862/The_Merged_Approved_Documents_Oct24.pdf",
+    "date": "2024-10",
+    "checked": "2026-12-02"
+  },
+  "maker": null,
+  "price": null,
+  "criteria": {},
+  "tables": {},
+  "rules": [
+    {
+      "id": "stair.riser.max",
+      "op": "<=",
+      "unit": "mm",
+      "label": "Private stair: rise at most",
+      "clause": "AD K 2013 Table 1.1",
+      "note": "Private stair, maximum rise 220 mm (minimum 150 mm, not checked). General access stair is 170 mm, utility stair 190 mm. Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 220
+    },
+    {
+      "id": "stair.tread.min",
+      "op": ">=",
+      "unit": "mm",
+      "label": "Private stair: going at least",
+      "clause": "AD K 2013 Table 1.1",
+      "note": "Private stair, minimum going 220 mm (maximum 300 mm, not checked). General access and utility stairs 250 mm. Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 220
+    },
+    {
+      "id": "stair.pitch.max",
+      "op": "<=",
+      "unit": "deg",
+      "label": "Private stair: pitch at most",
+      "clause": "AD K 2013 Table 1.1 note 1",
+      "note": "The maximum pitch for a private stair is 42 degrees. Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 42
+    },
+    {
+      "id": "stair.rise2going.range",
+      "op": "between",
+      "unit": "mm",
+      "label": "Twice the rise plus the going (2R + G)",
+      "clause": "AD K 2013 Table 1.1 note *",
+      "note": "The normal relationship between rise and going: 2R + G between 550 mm and 700 mm. Unchecked: read by us, not confirmed by a UK practitioner.",
+      "min": 550,
+      "max": 700
+    },
+    {
+      "id": "access.door.width.min",
+      "op": ">=",
+      "unit": "mm",
+      "label": "Door clear opening width at least",
+      "clause": "AD M1 2015 para 2.22c, Table 2.1",
+      "note": "Smallest doorway width in the table (750 mm); 775 mm at the principal private entrance (para 1.14a). A standard 826 mm leaf is deemed to give 775 mm. Clear width is estimated here as the leaf less 51 mm. Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 750
+    },
+    {
+      "id": "access.threshold.max",
+      "op": "<=",
+      "unit": "mm",
+      "label": "Accessible threshold height at most",
+      "clause": "AD M1 2015 App. A, para 1.14b",
+      "note": "Accessible threshold: level, or if raised a total height of not more than 15 mm, upstands over 5 mm chamfered. Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 15
+    },
+    {
+      "id": "access.ramp.gradient.max",
+      "op": "<=",
+      "unit": "pct",
+      "label": "Ramp gradient at most (1 in 12)",
+      "clause": "AD K 2013 Diagram 2.1",
+      "note": "Steepest ramp gradient, 1 in 12 (8.33 %), allowed only for a going up to 2 m; 1 in 15 up to 5 m, 1 in 20 up to 10 m. This rule checks the steepest value only. Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 8.333333333333334
+    },
+    {
+      "id": "fire.travel.route.max",
+      "op": "<=",
+      "unit": "mm",
+      "label": "Escape travel distance, one direction (offices, shops)",
+      "clause": "AD B2 2019 Table 2.1",
+      "note": "Offices and shops and commercial: 18 m where escape is possible in one direction only (45 m where more than one direction, not applied). Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 18000
+    },
+    {
+      "id": "fire.travel.direct.max",
+      "op": "<=",
+      "unit": "mm",
+      "label": "Escape direct distance, one direction (offices, shops)",
+      "clause": "AD B2 2019 Table 2.1 note 1",
+      "note": "Where the layout is not known the direct distance is assessed, taken as two-thirds of the travel distance: 12 m for 18 m. Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 12000
+    }
+  ],
+  "release": {
+    "version": "0.1.0",
+    "changelog": [
+      {
+        "version": "0.1.0",
+        "date": "2026-12-02",
+        "added": [
+          "Added: stair, door, ramp and escape distance rules for England, read from the official documents named in each rule (first version, a draft)"
+        ]
+      }
+    ]
+  }
+}

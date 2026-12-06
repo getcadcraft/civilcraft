@@ -2,7 +2,7 @@
 title: Flecha y tensión
 summary: Tus hipótesis de carga (temperatura, viento, hielo) y los límites de tensión, cómo CivilCraft calcula la tensión de cada sección, y las tablas de tendido.
 keywords: flecha, tensión, hipótesis de carga, temperatura, viento, hielo, hielo asimétrico, vano de cálculo, vano equivalente, cambio de estado, catenaria, tabla de tendido, resistencia a la rotura, esfuerzo cotidiano
-from: f8876c35
+from: 4552e705
 ---
 
 ## Hipótesis de carga y límites

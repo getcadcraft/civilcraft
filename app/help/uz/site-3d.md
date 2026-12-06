@@ -2,7 +2,7 @@
 title: Saytni 3D da koʻrish
 summary: 3D koʻrinishni oching, aylantiring, surib va kattalashtiring, vertikal oshirish va boʻyashni belgilang, nima koʻrinishini tanlang va trassalar, maydonchalar, yer chiziqlari, buzilish chiziqlari, quvurlar, inshootlar va nuqtalarni tanlash uchun bosing.
 keywords: yozuvlar, 3d yozuvlar, billboard, kameraga qaragan yozuvlar, stansiya yozuvlari, kontur yozuvlari, nuqta yozuvlari, yopishtirish, havo fotosurati, xarita qatlamlari yuzada, 3d, uch oʻlchamli, 3d koʻrinish, koʻrinish kubi, kompas, aylantirish, perspektiva, parallel, izometrik, vertikal oshirish, relyef, model, sayt modeli, atrofida uchish, vizualizatsiya, render, quvurlar 3d da, inshootlar, quduqlar, koridor 3d, yoʻl 3d da, yoʻl yuzasi, polosalar, bordyurlar, trotuarlar, oʻsimliklar 3d da, daraxtlar 3d da, butalar, jonli devorlar, landshaft 3d, pandus 3d da, zinalar, devorlar, plitkalar, qattiq qoplama 3d
-from: a16bafe1
+from: 3183d248
 ---
 
 3D koʻrinish saytni bitta model sifatida koʻrsatadi: mavjud yer va loyihalangan yuza, ustiga tushirilgan konturlar, buzilish chiziqlari va yuza chekkasi, har bir trassa loyiha profilida stansiya belgilari bilan, koridor chiziqlari va yoʻlning oʻzi (polosalar, yelkalar, ariqchalar, bordyurlar, chiziqlar va trotuarlar oʻz ranglarida), ochiq chiziqlari bilan maydonchalar, quvur tarmogʻi haqiqiy balandliklarida quvurlar va inshootlar, va Landshaft ish maydonidan oʻsimliklar, plitkalar, yoʻllar, devorlar, bordyurlar, pandus va zinalar. U rejadagi loyihani oʻqiydi, shuning uchun har bir oʻzgarish ikkalasida ham koʻrinadi.

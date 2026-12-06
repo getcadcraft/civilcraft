@@ -2,7 +2,7 @@
 title: Unități, pichete și formate de numere
 summary: Proiecte în picioare și în metri, cum se scriu și se tastează pichetele, pantele, taluzurile, orientările, suprafețele, volumele și diametrele conductelor, și ce schimbă modificarea unităților.
 keywords: introducere lungime, aritmetică, calculator, sumă, fracție, picioare și inci, 4+7/16, unități, picioare, US survey feet, metri, metric, imperial, format pichet, pichetare, pantă, procent, taluz, h:v, orientare, yarzi cubi, diametru
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Unitățile proiectului

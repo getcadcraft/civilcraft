@@ -2,7 +2,7 @@
 title: Chọn, sao chép và dán điểm đo
 summary: Chọn điểm đo bằng cách nhấp, Shift và khung, hoặc tất cả cùng lúc; sao chép, cắt, dán, dán tại chỗ, nhân bản và xóa chúng với số hiệu điểm mới không bao giờ trùng; dán các hàng điểm đến và từ bảng tính.
 keywords: sao chép, dán, cắt, nhân bản, xóa điểm, chọn điểm, chọn tất cả, chọn khung, cửa sổ, bộ nhớ tạm, bảng tính, csv, đánh số lại, số hiệu điểm, dán tại chỗ, bản sao, bố trí cọc
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Điểm đo có thể được sao chép và dán trong một dự án, giữa các dự án ở hai thẻ trình duyệt, và đến và đi từ bảng tính. Mọi thay đổi là một bước hoàn tác, và bề mặt được dựng lại ngay từ các điểm mới.

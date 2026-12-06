@@ -2,7 +2,7 @@
 title: Nivelacija za pejzaž
 summary: Platforme, nasipi, jarci za odvodnju i slobodna nivelacija sa tačkastim kotama i izohipsama koje prevlačite, iskop i nasip uživo, analiza nagiba, strelice toka i zadržavanje vode — sve u projektovanoj površini CivilCraft-a.
 keywords: potporni zid, potporni zidovi, vertikalna strana, zid umjesto nagiba, nagib po strani, nasip, nivelacija, nivelacija za pejzaž, platforma, terasa, plato, gomila, jarak za odvodnju, tačkasta kota, tačkasti nivo, izohipse, uredi konturu, iskop i nasip, zemljani radovi, analiza nagiba, pristupačnost, strmi nagibi, strelice toka, odvodnja, zadržavanje vode, lokve
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Sve ovdje se nivelira u **projektovanu površinu** istom nivelacijom kao platoi i koridori. **Postojeći teren** se nikada ne mijenja, a Zemljani radovi ga sve broje. Meni Nivelacija je u grupi Pejzaž.

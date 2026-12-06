@@ -2,7 +2,7 @@
 title: Unités, stations et formats de nombres
 summary: Projets en pieds et en mètres, écriture et saisie des stations, pentes, talus, gisements, surfaces, volumes et diamètres de canalisation, et effet d'un changement d'unités.
 keywords: saisir une longueur, arithmétique, calculatrice, somme, fraction, pieds et pouces, 4+7/16, unités, pieds, pieds US d'arpentage, mètres, métrique, impérial, format des stations, numérotation des stations, pente, pourcentage, talus, h:v, gisement, verges cubes, diamètre
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Unités du projet

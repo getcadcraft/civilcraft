@@ -2,7 +2,7 @@
 title: Növényrekordok, fajták és megadott méretek
 summary: A projekt saját növénylistája táblázatként: fajták, megadott méretek (konténer, gyökérlabda, törzskerület, szabad törzs), sűrűség, specifikációs megjegyzések, CSV be- és kivitel; minden elhelyezett növény méretet nevez meg; növényjelképek méretarány szerint, valamint saját jelképek és 3D-s modellek.
 keywords: növénytábla, növényadatbázis, fajta, változat, megadott méret, konténer, gyökérlabda, csupasz gyökér, törzskerület, szabad törzs, sűrűség, négyzetméterenkénti növény, specifikáció, specifikációs megjegyzések, növényjelkép, blokk, saját jelkép, 3D-s növény, részletességi szint, méretarány
-from: 12251beb
+from: 45a1647d
 ---
 
 Nyissa meg a Tájépítészet csoport {{ui:Továbbiak}} menüjéből a {{ui:Növénytábla}} elemet, vagy a Növények szakaszból. Minden sor egy növényrekord a projekt saját listájában (a növénylistából egy rekord másolódik be, amikor hozzáadja). Minden szerkesztést ugyanúgy ellenőrzünk, mint egy importált fájlt, és minden szerkesztés egy visszavonási lépés.

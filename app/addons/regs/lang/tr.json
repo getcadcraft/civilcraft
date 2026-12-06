@@ -106,6 +106,8 @@
   "regs.auth.community": "Topluluk",
   "regs.where.egress": "Kaçış kapısı",
   "regs.where.guard": "Korkuluk",
+  "regs.where.door": "Kapı",
+  "regs.where.ramp": "Rampa",
   "regs.sheet.button": "Yönetmelik özet sayfası",
   "regs.sheet.title": "Yönetmelik özeti",
   "regs.sheet.file": "yönetmelik özeti",

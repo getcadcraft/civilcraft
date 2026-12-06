@@ -2,7 +2,7 @@
 title: Bereken die sonure op 'n terrein
 summary: Kies 'n dag (of 'n seisoen) en 'n tydsone, en sien die direkte sonure op elke muur van elke gebouvolume en op die grond rondom hulle, met die grond op die plan geteken en die getalle as CSV.
 keywords: son, sonure, skadu, skaduwee, sontoegang, dagligure, gevel, muur, seisoen, sonstilstand, gelykdag, tydsone, somertyd, breedtegraad, lengtegraad, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Sonure** tel die direkte sonure wat elke muur van elke gebouvolume bereik, en die grond rondom hulle, op 'n dag wat jy kies of gemiddeld oor 'n seisoen. Die volumes en die grond self werp skadu; niks anders doen dit nie (geen bome, geen bure wat jy nie geteken het nie). Hemellig wat nie direkte son is nie, word nie getel nie.

@@ -22,7 +22,7 @@ This page describes the picker as it stands in the lab build. Some of the styles
 
 ## See what a style leaves out
 
-An app is not the same as every other app. A style may ask for a ribbon, a tool column, view tabs, several views side by side or a 3D view cube, and your app may have none of those. Under the picker {{ui:Settings}} says what the chosen style leaves out in this app, for example: "In this app this style leaves out: the ribbon (this app has none)." It also counts tools and commands the style names that the app does not have. {{ui:Multi-view}} splits the drawing area into Top, Front, Right and Perspective views, which needs an app with a 3D model; in an app with one view at a time it keeps that one view.
+An app is not the same as every other app. A style may ask for a ribbon, a tool column, view tabs, several views side by side or a 3D view cube, and your app may have none of those. Under the picker {{ui:Settings}} says what the chosen style leaves out in this app, for example: "In this app this style leaves out: the ribbon (this app has none)." It also counts tools and commands the style names that the app does not have. {{ui:Multi-view}} splits the drawing area into four views in every app: Top, Front, Right and Perspective (or Isometric) in the apps that draw a 3D model, and four panes of the same plan, sheet or drawing, each at its own zoom, in the flat apps. While a plan, a sketch or a drawing sheet is on screen in a 3D app, it stays one view.
 
 ## One style for every app, or one for this app
 

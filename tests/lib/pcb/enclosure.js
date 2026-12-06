@@ -131,6 +131,7 @@ export function boardBodies(board, opts = {}) {
 
 /** A small made-up board to try things on (0.12 EC.4): 60 × 40 mm, four mounting holes, a slot, a keep-out and five parts, three with heights. Made-up values. */
 export function exampleEnclosureBoard() {
+  // i18n-ignore: stored name of the made-up example board, written into the saved board (shown as stored)
   const b = new Board({ name: 'Example board', outline: [[0, 0], [60, 0], [60, 40], [0, 40]], thickness: 1.6 }), lib = standardLibrary();
   b.addHole(3.5, 3.5, 3.2, false, 'M1'); b.addHole(56.5, 3.5, 3.2, false, 'M2'); b.addHole(56.5, 36.5, 3.2, false, 'M3'); b.addHole(3.5, 36.5, 3.2, false, 'M4');
   b.cutouts = [[[24, 3], [24, 7], [36, 7], [36, 3]]];

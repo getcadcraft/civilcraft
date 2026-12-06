@@ -2,7 +2,7 @@
 title: A napos órák kiszámítása egy területen
 summary: Válasszon egy napot (vagy évszakot) és időzónát, és lássa az egyes épülettömegek minden falára és körülöttük a talajra eső közvetlen napsütés óráit, a talajt az alaprajzon, a számokat CSV-ben.
 keywords: nap, napos órák, árnyék, árnyékolás, napfény-hozzáférés, nappali órák, homlokzat, fal, évszak, napforduló, napéjegyenlőség, időzóna, nyári időszámítás, szélesség, hosszúság, CSV, raszter
-from: 4e32a314
+from: 76c230c3
 ---
 
 A **Napos órák** számolja a közvetlen napsütés óráit, amelyek minden épülettömeg minden falát és körülötte a talajt érik, egy kiválasztott napon vagy évszakra átlagolva. A tömegek és maga a talaj vetnek árnyékot; más nem (fák, nem rajzolt szomszédok nem). A nem közvetlen égboltfény nincs beszámítva.

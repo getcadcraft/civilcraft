@@ -2,7 +2,7 @@
 title: Thumela isayithi ku-3D
 summary: Londoloza okubonwa yi-3D view njenge-GLB noma i-OBJ ngamanye ama-3D programs, ngamamitha nge-Y iphezulu, ezungeze isiqalo sendawo esirekhodwa yifayela.
 keywords: glb, gltf, obj, thumela 3d, thumela 3d, thumela imodeli, injini yegemu, ukubona, isibuki se-3d, amamitha, y up, isiqalo, isiqalo sendawo, indiza yesifunda
-from: 07d23992
+from: 34696380
 ---
 
 Umbono we-3D uthumela okubonisayo njengemodeli ye-3D okwazi ukuvulwa yenye inhlelo: isibuki se-3D, isakhi semodeli, injini yegemu noma ithuluzi lokubonisa.

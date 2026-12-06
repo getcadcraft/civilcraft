@@ -2,7 +2,7 @@
 title: Diseño de riego
 summary: Una ayuda de cálculo, no un diseño sellado: aspersores, laterales, línea principal, válvulas y líneas de goteo en el sitio; zonas encontradas desde los caños; pérdida de presión por Hazen–Williams, el cabezal de peor caso, caudal y presión frente al suministro, tasas de precipitación, tiempos de riego, cobertura y una lista de materiales.
 keywords: riego, aspersor, aspersores, aspersión, rotor, boquilla rotativa, burbujeador, goteo, línea de goteo, emisor, válvula, zona, estación, controlador, línea principal, lateral, punto de conexión, suministro de agua, presión, psi, kpa, caudal, gpm, pérdida por fricción, hazen williams, tasa de precipitación, tiempo de riego, cobertura, cabeza a cabeza, lista de materiales
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

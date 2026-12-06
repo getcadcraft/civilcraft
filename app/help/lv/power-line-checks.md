@@ -2,7 +2,7 @@
 title: Elektrolīniju pārbaudes
 summary: Ko CivilCraft pārbauda katrā līnijā un kabelī, vienmēr atjaunots: atstatumus, fāzu izvietojumu, nobīdi, pacelšanos, balstu slodzes un izmērus, armatūru, stiepes, pamatus, trūkstošus datus, savienojumus, pārslodzes un sprieguma zudumu.
 keywords: pārbaudes, atstatums, atstatums līdz terēnam, šķērslis, krustojums, fāzu atstatums, izolatora nobīde, pacelšanās, balsta slodze, nominālā slodze, izmērs, pamats, stiepe, vanta, armatūra, šķērssija, sprieguma zudums, pārslodze, trūkstoši dati, atvienots
-from: e6a0da47
+from: 414c878e
 ---
 
 **Pārbaudes** sadaļā Elektrolīnijas uzskaita visas problēmas: sarkanā krāsā tās, kas neizpildās, un dzeltenā krāsā brīdinājumus. Noklikšķiniet uz vienas, lai atlasītu līniju, balstu, kabeli vai iekārtu, uz ko tā attiecas; neizpildītie balsti un posmi plānā ir apvilkti sarkanā krāsā, kamēr darbvieta ir atvērta.

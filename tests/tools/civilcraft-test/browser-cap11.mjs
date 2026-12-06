@@ -29,7 +29,8 @@ const out = { file: FILE.split(/[\\/]/).pop(), before: BEFORE, remote, when: new
 const T0 = Date.now();
 const log = (s) => { console.log(s); try { fs.mkdirSync(path.join(REPO, 'tmp'), { recursive: true }); fs.appendFileSync(path.join(REPO, 'tmp', 'civil-cap11-progress.txt'), new Date().toISOString().slice(11, 19) + ' ' + s + '\n'); } catch { /* */ } };
 
-const browser = await launch({ args: ['--enable-precise-memory-info', '--js-flags=--max-old-space-size=16000'] });
+// PERF.79 (0.13): --default-heap runs the page with the browser's own heap limit (no --max-old-space-size): what a person's tab has
+const browser = await launch({ args: process.argv.includes('--default-heap') ? ['--enable-precise-memory-info'] : ['--enable-precise-memory-info', '--js-flags=--max-old-space-size=16000'] });
 let code = 0;
 try {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
@@ -186,13 +187,30 @@ try {
     out.save = { ms: Date.now() - t6, downloads: dls.length, status: (await status()).slice(0, 300), ...(await lt(n6)), ...(await mem()) };
     const dir = remote ? 'C:\\Users\\Public\\cc-large\\civil\\' : path.join(REPO, 'tmp') + '/';
     const saved = dir + 'cap11-saved-' + out.file.replace(/\W+/g, '_') + '.civilcraft.json';
-    for (const d of dls) { const name = d.suggestedFilename(); const to = /\.json$/i.test(name) ? saved : dir + 'cap11-saved.ifc'; await d.saveAs(to); const sz = fs.existsSync(to) ? fs.statSync(to).size : null; (out.save.files ||= []).push({ name, bytes: sz }); }
+    for (const d of dls) { const name = d.suggestedFilename(); const to = /\.(json|civilcraft)$/i.test(name) ? saved : dir + 'cap11-saved.ifc'; await d.saveAs(to); const sz = fs.existsSync(to) ? fs.statSync(to).size : null; (out.save.files ||= []).push({ name, bytes: sz }); }
     log('save: ' + JSON.stringify(out.save));
-    if (process.argv.includes('--reopen') && out.save.files?.some((f) => /\.json$/i.test(f.name))) {
+    if (process.argv.includes('--ifcread') && fs.existsSync(dir + 'cap11-saved.ifc')) {   // PERF.79: the saved IFC read back the way opening a pair reads it (readNative: the fingerprint off the bytes), timed; written fingerprint = read fingerprint
+      const nIr = await ltN();
+      await page.evaluate(() => { const i = document.createElement('input'); i.type = 'file'; i.id = 'cap11-ifc'; i.style.display = 'none'; document.body.append(i); });
+      await page.setInputFiles('#cap11-ifc', dir + 'cap11-saved.ifc');
+      const u = await page.evaluate(() => (performance.getEntriesByType('resource').find((e) => /\/civilcraft\/dev\/ifc-native\.js/.test(e.name)) || {}).name || new URL('ifc-native.js', document.querySelector('script[src*="civilcraft/dev/"]')?.src || location.href).href);
+      out.ifcread = await page.evaluate(async (u) => {
+        try {
+          const { readNative } = await import(u), f = document.querySelector('#cap11-ifc').files[0], t = performance.now();
+          const bytes = new Uint8Array(await f.arrayBuffer()), tRead = Math.round(performance.now() - t), t2 = performance.now();
+          const r = await readNative(bytes);
+          return { ok: true, bytesMB: Math.round(bytes.length / 1048576), readMs: tRead, fingerprintMs: Math.round(performance.now() - t2), elements: Object.keys(r.current.items).length, written: r.native?.entityHash || null, read: r.current.all, same: !!r.native && r.native.entityHash === r.current.all };
+        } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 300) }; }
+      }, u);
+      Object.assign(out.ifcread, await lt(nIr), await mem());
+      log('ifcread (the saved IFC, fingerprint read off the bytes): ' + JSON.stringify(out.ifcread));
+      if (!out.ifcread.ok || !out.ifcread.same) code = 1;
+    }
+    if (process.argv.includes('--reopen') && out.save.files?.some((f) => /\.(json|civilcraft)$/i.test(f.name))) {
       await page.evaluate(() => performance.clearMarks());
       const n7 = await ltN(), t7 = Date.now();
       // the pair together (the JSON names its IFC: opened alone, the page would ask for the other one); a JSON over 200 MB opens on its own
-      await page.setInputFiles('[data-file]', fs.existsSync(dir + 'cap11-saved.ifc') && out.save.files.find((f) => /\.json$/i.test(f.name)).bytes <= 200 * 1048576 ? [saved, dir + 'cap11-saved.ifc'] : [saved]);
+      await page.setInputFiles('[data-file]', fs.existsSync(dir + 'cap11-saved.ifc') && out.save.files.find((f) => /\.(json|civilcraft)$/i.test(f.name)).bytes <= 200 * 1048576 ? [saved, dir + 'cap11-saved.ifc'] : [saved]);
       await page.waitForFunction(() => !!performance.getEntriesByName('cv-open:shown').length, null, { timeout: TIMEOUT });
       await quiet(t7);
       out.reopen = { ms: Date.now() - t7, ...(await lt(n7)), ...(await mem()) };

@@ -340,6 +340,18 @@ function padOf(pad, info, volumes) {
 
 const PREDEFINED = { manhole: 'MANHOLE', inlet: 'SUMP', junction: 'INSPECTIONCHAMBER', outlet: 'USERDEFINED' };   // as structs.js typeItem
 
+/**
+ * 0.13 PERF.79: a model surface held as typed arrays: `mesh` { pos: Float64Array (x, y, z of each point), idx: Uint32Array (three per triangle) }, `npts`, `ntris`.
+ * `pts` ([{x, y, z}]) and `faces` ([[a, b, c]]) are still there for code that wants them, made on first read (not listed, so a copy of the surface does not make them).
+ */
+export function meshSurface(key, name, mesh) {
+  const surf = { key, name, mesh, npts: mesh.pos.length / 3, ntris: mesh.idx.length / 3 };
+  let pts = null, faces = null;
+  Object.defineProperty(surf, 'pts', { enumerable: false, get() { if (!pts) { pts = []; for (let i = 0; i < mesh.pos.length; i += 3) pts.push({ x: mesh.pos[i], y: mesh.pos[i + 1], z: mesh.pos[i + 2] }); } return pts; } });
+  Object.defineProperty(surf, 'faces', { enumerable: false, get() { if (!faces) { faces = []; for (let i = 0; i < mesh.idx.length; i += 3) faces.push([mesh.idx[i], mesh.idx[i + 1], mesh.idx[i + 2]]); } return faces; } });
+  return surf;
+}
+
 export function civilIfcModel(project, { species = null, lat = null, lon = null } = {}) {
   const s = project.state, units = s.units, notes = [];
   const egR = project.eg(), eg = egR.surface || null, g = project.graded(), fg = g.surface || null;
@@ -368,8 +380,8 @@ export function civilIfcModel(project, { species = null, lat = null, lon = null 
   }
   if (!eg && items.length) notes.push('standin');
 
-  if (eg) model.surfaces.push({ key: 'eg', name: s.surface.name || 'Existing ground', ...eg.toFaces() });   // i18n-ignore: IFC file data (fallback name)
-  if (fg) model.surfaces.push({ key: 'fg', name: 'Proposed (graded) surface', ...fg.toFaces() });   // i18n-ignore: IFC file data
+  if (eg) model.surfaces.push(meshSurface('eg', s.surface.name || 'Existing ground', eg.toMesh()));   // i18n-ignore: IFC file data (fallback name)
+  if (fg) model.surfaces.push(meshSurface('fg', 'Proposed (graded) surface', fg.toMesh()));   // i18n-ignore: IFC file data
   for (const x of project.extraForExport?.() || []) model.surfaces.push({ key: 'xs:' + x.id, name: x.name, pts: x.pts, faces: x.faces });   // civilcraft#6: the extra TIN surfaces
 
   for (const p of s.pads) {

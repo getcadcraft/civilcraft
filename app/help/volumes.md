@@ -20,11 +20,11 @@ The **Earthwork** block shows:
 - a line per item when there is more than one, for example "Pad 1: cut 120.4 cu yd, fill 310.2 cu yd"
 - the method line: "Grid method: existing ground and the graded surface sampled every 0.5 ft inside the daylight lines (92,891 cells). No swell or shrink applied."
 
-Volumes are in cubic yards in a feet project and cubic metres in a metre project.
+Volumes are in cubic yards in a feet project and cubic meters in a meter project.
 
 ## Send them to TakeoffCraft
 
-To price the earthwork, choose {{ui:Send to TakeoffCraft}} at the foot of the **Earthwork** block. CivilCraft saves a quantities file (`<site>.quantities.json`) with two quantities: cut and fill, in cubic yards (feet project) or cubic metres (metre project), the same numbers as the block, to the hundredth. Open it in TakeoffCraft with **Open takeoff**, or drop it there: they become two items you can price ([Cut and fill from CivilCraft](app:takeoffcraft/earthwork#cut-and-fill-from-civilcraft)). Send again after a change and open the new file: the same items take the new numbers.
+To price the earthwork, choose {{ui:Send to TakeoffCraft}} at the foot of the **Earthwork** block. CivilCraft saves a quantities file (`<site>.quantities.json`) with two quantities: cut and fill, in cubic yards (feet project) or cubic meters (meter project), the same numbers as the block, to the hundredth. Open it in TakeoffCraft with **Open takeoff**, or drop it there: they become two items you can price ([Cut and fill from CivilCraft](app:takeoffcraft/earthwork#cut-and-fill-from-civilcraft)). Send again after a change and open the new file: the same items take the new numbers.
 
 Only the totals are sent, so nothing is counted twice; the file's note lists each pad's and corridor's own cut and fill.
 

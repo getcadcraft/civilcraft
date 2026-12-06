@@ -2,7 +2,7 @@
 title: Mkunjo na mvutano
 summary: Kesi zako za mzigo (joto, upepo, barafu) na mipaka ya mvutano, jinsi CivilCraft inavyokokotoa mvutano wa kila sehemu, na jedwali za kuvuta waya.
 keywords: mkunjo, mvutano, kesi ya mzigo, joto, upepo, barafu, barafu isiyo sawa, span ya kutawala, span sawa, mabadiliko ya hali, katenari, jedwali la kuvuta waya, nguvu ya kuvunjika, msongo wa kila siku
-from: f8876c35
+from: 4552e705
 ---
 
 ## Kesi za mzigo na mipaka

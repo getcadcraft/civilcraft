@@ -2,7 +2,7 @@
 title: Štýlovanie hladiny podľa atribútu
 summary: Sfarbite prvky hladiny GIS podľa hodnôt poľa (jedna farba pre každú hodnotu alebo podľa číselných rozsahov), zväčšite body podľa čísla, zafarbite polygóny a zobrazte legendu v pôdoryse.
 keywords: symbolika, štýl, farba, kategorizované, stupňované, jedinečné hodnoty, rovnaký interval, kvantil, prirodzené zlomy, jenks, prechod, farbosleposť, legenda, veľkosť, body, choropleth, triedy, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Otvorte ponuku **troch bodiek** v zozname hladín GIS a vyberte {{ui:Style by attribute…}}.

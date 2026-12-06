@@ -2,7 +2,7 @@
 title: Het 3D-terrein exporteren als USD
 summary: Schrijf de 3D-terreinweergave (terreinen, lijnen, tracés, leidingen en meetpunten) als USD op ware schaal en met ware coördinaten.
 keywords: usd, usda, usdc, usdz, openusd, exporteren, 3d, terrein, oppervlak, tracé, punten, coördinaten, scènesamenstelling
-from: e7be08ec
+from: 4dc192f0
 ---
 
 In de 3D-weergave schrijft {{ui:USD}} naast {{ui:GLB}} en {{ui:OBJ}} wat de weergave toont als USD.

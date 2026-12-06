@@ -208,19 +208,21 @@ export function checkSurvey({ header = {}, points = [], layers = [], projectUnit
 // ---------------------------------------------------------------- the Problems rows
 
 /** English words for every code (the apps give their own through msg.key `survey.p.<code>`). */
+/* i18n-ignore-start: the English source of the survey.p.<code> keys (a page in another language reads those) */
 export const MESSAGES = {
   'units.none': 'The drawing does not say what its units are; it is read as {unit}. Check a known distance.',
   'units.scaled': 'The drawing’s units are converted to {unit} (x {scale}).',
-  'units.big': 'The data spans about {km} km. The drawing may be in millimetres or another unit than the one it says.',
-  'units.small': 'The data spans {m} m. The drawing may be in metres but read as millimetres, or drawn tiny.',
+  'units.big': 'The data spans about {km} km. The drawing may be in millimeters or another unit than the one it says.',
+  'units.small': 'The data spans {m} m. The drawing may be in meters but read as millimeters, or drawn tiny.',
   'crs.none': 'No coordinate system is known for this drawing.',
-  'origin.far': 'The data lies about {km} km from the origin (centre near {x}, {y}). Far from zero, 3D views lose precision and shake.',
+  'origin.far': 'The data lies about {km} km from the origin (center near {x}, {y}). Far from zero, 3D views lose precision and shake.',
   'contours.flat': 'Contour layer {layer}: {flat} of {all} lines have no height (flat at 0). A ground built from them would be flat.',
   'z.zero': '{n} levels are exactly 0 while the typical level is {median}. They look like missing heights.',
   'z.outlier': '{n} levels are far from the rest (typical {median}; expected between {low} and {high}).',
   'dup.same': '{n} points sit on top of another point at the same level.',
   'dup.level': '{n} points sit on top of another point with a different level.',
 };
+/* i18n-ignore-end */
 const fill = (s, vars) => s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
 
 export function fileKey(name) { return String(name ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200).toLowerCase(); }

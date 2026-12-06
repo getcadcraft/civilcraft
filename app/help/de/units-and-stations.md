@@ -2,7 +2,7 @@
 title: Einheiten, Stationen und Zahlenformate
 summary: Projekte in US-Fuß oder Metern, wie Stationen, Neigungen, Böschungen, Richtungswinkel, Flächen, Massen und Rohrdurchmesser geschrieben und eingegeben werden und was das Ändern der Einheiten bewirkt.
 keywords: Länge eingeben, Rechnen, Taschenrechner, Summe, Bruch, Fuß und Zoll, 4+7/16, Einheiten, Fuß, US-Survey-Fuß, Meter, metrisch, imperial, Stationsformat, Stationierung, Neigung, Prozent, Böschung, h:v, Richtungswinkel, Kubikyard, Durchmesser
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Projekteinheiten

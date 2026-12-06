@@ -948,7 +948,7 @@ body.shell-lab.ws-skin-pro .ws-palettes :is(.cc-sec, .bc-sec, .mc-sec, .tc-sec, 
 body.shell-lab.ws-skin-pro .ws-palettes :is(.cc-sec, .bc-sec, .mc-sec, .tc-sec, .cv-sec, .dc-sec, .pc-sec):has(.pg) { padding-inline: 0 !important; }
 body.shell-lab.ws-skin-pro .ws-palettes :is(.cc-sec, .bc-sec, .mc-sec, .tc-sec, .cv-sec, .dc-sec, .pc-sec):has(.pg) > :not(:has(.pg)) { margin-inline: var(--pro-inset) !important; }
 /* …and so does what sits BESIDE the grid one level down (the Properties body: group picker, a block's attributes, library fields; FX.629). The divider handle is placed by script and keeps its spot. */
-body.shell-lab.ws-skin-pro .ws-palettes :is(.cc-sec, .bc-sec, .mc-sec, .tc-sec, .cv-sec, .dc-sec, .pc-sec):has(.pg) :has(> :has(.pg)) > :not(.pg, :has(.pg), .cc-pdiv) { margin-inline: var(--pro-inset) !important; }
+body.shell-lab.ws-skin-pro .ws-palettes :is(.cc-sec, .bc-sec, .mc-sec, .tc-sec, .cv-sec, .dc-sec, .pc-sec):has(.pg) > :has(.pg) > :not(.pg, :has(.pg), .cc-pdiv), body.shell-lab.ws-skin-pro .ws-palettes :is(.cc-sec, .bc-sec, .mc-sec, .tc-sec, .cv-sec, .dc-sec, .pc-sec):has(.pg) > :has(.pg) > :has(.pg) > :not(.pg, :has(.pg), .cc-pdiv) { margin-inline: var(--pro-inset) !important; }   /* 0.13: written as a chain, not :has(> :has(.pg)): a :has inside a :has is invalid and the browser dropped the whole rule (found in the lab page run) */
 /* ---- the Add-ons entry after the ribbon's tabs and its menu (app-workspace.js addonsMenu, lab builds; owner 2026-11-28) ---- */
 .ws-ribbon-tabs .ws-addons-tab { display: inline-flex; align-items: center; gap: .25rem; margin-inline-start: .5rem; }
 .ws-ribbon-tabs .ws-addons-tab .ws-addons-caret { font-size: .625rem; opacity: .7; }

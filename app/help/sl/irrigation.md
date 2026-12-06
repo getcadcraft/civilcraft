@@ -2,7 +2,7 @@
 title: Načrtovanje namakanja
 summary: Pomožno orodje za izračune, ne potrjena zasnova — glave, odcepi, glavni vod, ventili in kapljični vodi na lokaciji; cone, najdene iz cevi; izguba tlaka po Hazen–Williams, najslabša glava, pretok in tlak glede na dovod, stopnje padavin, časi zalivanja, pokritost in kosovnica.
 keywords: namakanje, pršilnik, pršilniki, razpršilo, rotor, rotacijska šoba, mehurčni namakalnik, kapljično, kapljični vod, oddajnik, ventil, cona, postaja, krmilnik, glavni vod, odcep, priključna točka, oskrba z vodo, tlak, psi, kpa, pretok, gpm, izguba zaradi trenja, hazen williams, stopnja padavin, čas zalivanja, pokritost, glava na glavo, kosovnica
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

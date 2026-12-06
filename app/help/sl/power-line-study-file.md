@@ -2,7 +2,7 @@
 title: Študijske datoteke za drug program za nadzemne linije (.DON)
 summary: Shranite eno nadzemno linijo kot študijsko datoteko .DON ali preberite podpore ene od njih v novo linijo. Še ni preizkušeno s programom, ki jo bere.
 keywords: don, .don, študijska datoteka, xml, izvoz, uvoz, program za nadzemne linije, napenjanje, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Nekateri programi za nadzemne linije hranijo študijo v datoteki `.DON` (besedilo XML). CivilCraft lahko eno linijo zapiše kot takšno datoteko in prebere podpore iz nje.

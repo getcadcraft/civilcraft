@@ -2,7 +2,7 @@
 title: Biblioteka juaj e linjave elektrike
 summary: Bëj përçuesit, kabllot nëntokësorë, mbajtëset, pajisjet dhe llojet e hendekut, në kategori që ti i emërton, dhe ndaji si skedarë.
 keywords: bibliotekë, përçues, kabllo, shtyllë, mbajtëse, traversë, izolator, pajisje lidhëse, tirant, guy, transformator, kabinet, bashkim, hendek, kategori, csv, importo, eksporto
-from: 88733744
+from: 9e2c8f92
 ---
 
 Seksioni **Biblioteka** i hapësirës së Linjave elektrike mban çdo artikull që mund ta përdorë një linjë ose kabllo. Asgjë në të nuk është e lidhur me një vend ose prodhues: ti bën artikujt me të cilët punon.

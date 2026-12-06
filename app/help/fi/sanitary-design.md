@@ -2,7 +2,7 @@
 title: Jätevesien mitoitusvirtaamien laskenta ja viemärin tarkistus
 summary: Anna jätevesiverkon kaivo kerrallaan ihmiset ja ala, jotka siihen tulevat; CivilCraft laskee ne yhteen verkossa alaspäin, laskee huippuvirtaaman huippukertoimella ja vuotovedellä ja tarkistaa jokaisen putken kapasiteetin ja virtausnopeuden.
 keywords: jätevesi, viemäri, jätevesiviemäri, jätevesi, mitoitusvirtaama, huippuvirtaama, huippukerroin, Harmon, Babbitt, vuotovesi, asukasmäärä, asukasta kohden, täyttöaste, itsepuhdistuva, virtausnopeus, putkikoon mitoitus, mitoituslaskelma
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Jätevesien mitoitusvirtaamat toimivat [putkiverkolle](topic:pipe-network), kun sen {{ui:Tyyppi}} on {{ui:Jätevesi}}. Kun mitään ei ole valittu, oikea paneeli näyttää **Jätevesien mitoitusvirtaamat** -kohdan, jossa hulevesiverkko näyttää hulevesien ojituksen.

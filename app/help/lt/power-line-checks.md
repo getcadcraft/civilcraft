@@ -2,7 +2,7 @@
 title: Elektros linijų patikros
 summary: Ką CivilCraft tikrina kiekvienoje linijoje ir kabelyje, visada atnaujinta: atstumus, tarpus, svyravimą, kilimą, atramų apkrovas ir dydį, tvirtinimo detales, laikiklius, pamatus, trūkstamus duomenis, jungtis, perkrovas ir įtampos nuostolius.
 keywords: patikros, atstumas, atstumas iki žemės, kliūtis, kirtimas, fazių tarpas, izoliatoriaus svyravimas, kilimas, atramos apkrova, nominalioji apkrova, dydis, pamatas, laikiklis, tvirtinimo detalė, skersinis, įtampos nuostolis, perkrova, trūkstami duomenys, atjungtas
-from: e6a0da47
+from: 414c878e
 ---
 
 **Patikros** Elektros linijų skyriuje rodo kiekvieną problemą: raudonai – tai, kas neatitinka, gintarine spalva – įspėjimus. Spustelėkite vieną, kad pasirinktumėte liniją, atramą, kabelį ar įrangą, kurios ji susijusi; neatitinkančios atramos ir tarpai plane apibraukiami raudonai, kol darbo sritis atidaryta.

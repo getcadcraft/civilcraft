@@ -72,9 +72,9 @@ export function fluidProps(name, T, p = 101325) {
 // where each materials.js figure comes from (its own header has the data sheets); E and yield are in MPa there
 const MAT_REF = {
   steel: 'ASM / MatWeb: ASTM A36 (E, nu, density, yield); AISI 1020 (k, cp, alpha), room temperature',
-  ss304: 'ASM / MatWeb: stainless steel 304 annealed, room temperature', al6061: 'ASM / MatWeb: aluminium 6061-T6, room temperature',
-  ti64: 'ASM / MatWeb: Ti-6Al-4V grade 5 annealed, room temperature', abs: 'MatWeb overview of materials, ABS injection moulded general purpose (typical)',
-  pla: 'NatureWorks Ingeo 4043D data sheet (E, yield, density); typical literature values (nu, k, cp, alpha)', nylon: 'MatWeb overview of materials, nylon 6/6 unfilled dry as moulded (typical)',
+  ss304: 'ASM / MatWeb: stainless steel 304 annealed, room temperature', al6061: 'ASM / MatWeb: aluminum 6061-T6, room temperature',
+  ti64: 'ASM / MatWeb: Ti-6Al-4V grade 5 annealed, room temperature', abs: 'MatWeb overview of materials, ABS injection molded general purpose (typical)',
+  pla: 'NatureWorks Ingeo 4043D data sheet (E, yield, density); typical literature values (nu, k, cp, alpha)', nylon: 'MatWeb overview of materials, nylon 6/6 unfilled dry as molded (typical)',
 };
 const MATERIALS = () => hostOf().materials;
 export const materialIds = () => MATERIALS().map((m) => m.id);

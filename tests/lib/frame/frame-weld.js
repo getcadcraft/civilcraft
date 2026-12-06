@@ -53,10 +53,10 @@ export const BETA_W = Object.freeze({ S235: 0.8, S275: 0.85, S355: 0.9, S420: 1.
 /** AISC 360-16 Table J2.4 (SI form): minimum fillet leg by the thinner part joined (upper limit in mm, leg in mm). */
 export const MIN_LEG = Object.freeze([[6, 3], [13, 5], [19, 6], [Infinity, 8]]);
 export const SOURCES = Object.freeze([
-  'ANSI/AISC 360-16, Specification for Structural Steel Buildings, Chapter J: §J2.2a effective area, §J2.2b minimum and maximum size, Table J2.4, §J2.4 Eq. J2-4/J2-5, Table J2.5, §J4.2',
+  'ANSI/AISC 360-16, Specification for Structural Steel Buildings, Chapter J: §J2.2a effective area, §J2.2b minimum and maximum size, Table J2.4, §J2.4 Eq. J2-4/J2-5, Table J2.5, §J4.2', // i18n-ignore: citation, as written
   'ANSI/AISC 360-16 Commentary / AISC Steel Construction Manual 15th ed., Part 8: weld group as lines, elastic vector method; 1.392 kip/in per sixteenth of an inch for an E70 fillet (= 0.75 · 0.60 · 70 · 0.7071 / 16)',
   'EN 1993-1-8:2005+AC:2009: §4.5.1, §4.5.2, §4.5.3.3 Eq. (4.3)-(4.4), Table 4.1, §4.7.1; National Annex γM2 (recommended 1.25) in the project settings',
-  'R. J. Blodgett, Design of Welded Structures, James F. Lincoln Arc Welding Foundation, 1966, §7.4 (weld groups treated as lines)',
+  'R. J. Blodgett, Design of Welded Structures, James F. Lincoln Arc Welding Foundation, 1966, §7.4 (weld groups treated as lines)', // i18n-ignore: citation, as written
 ]);
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -140,7 +140,7 @@ export function segmentChecks(seg, f, W, mat) {
   } else {                                                           // cjp
     const t = seg.size, sig = Math.abs(f.qx) / t, tau = Math.hypot(qL, qInT) / t;
     if (W.code === 'asce-aisc') {
-      add('butt-normal', 'AISC 360-16 Table J2.5 (CJP, tension/compression normal to the weld axis)', sig, 0.90 * mat.fy, 'MPa');
+      add('butt-normal', 'AISC 360-16 Table J2.5 (CJP, tension/compression normal to the weld axis)', sig, 0.90 * mat.fy, 'MPa'); // i18n-ignore: citation, as written
       add('butt-shear', 'AISC 360-16 Table J2.5, §J4.2(a) (CJP, shear)', tau, 1.00 * 0.60 * mat.fy, 'MPa');
     } else {
       const fyd = mat.fy / W.na.steel.gammaM0;

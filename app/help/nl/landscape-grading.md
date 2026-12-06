@@ -2,7 +2,7 @@
 title: Grading voor landschap
 summary: Plateaus, bermen, wadi's en vrije grading met hoogtepunten en hoogtelijnen die u sleept, live ontgraving en ophoging, hellingsanalyse, stroompijlen en waterplassen, alles in het ontworpen terrein van CivilCraft.
 keywords: keermuur, keermuren, verticale zijde, wand in plaats van helling, talud per zijde, ophogingsdijk, grading, landschapsgrading, plateau, terras, plaat, berm, heuvel, wadi, hoogtepunt, hoogtelijnen, hoogtelijnen bewerken, ontgraving en ophoging, grondverzet, hellingsanalyse, toegankelijkheid, steile hellingen, stroompijlen, afwatering, waterplassen, plassen
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Alles hier wordt in het **ontworpen terrein** gegraded, met dezelfde grading als platen en corridors. Het **bestaande maaiveld** wordt nooit gewijzigd, en Grondverzet telt het allemaal mee. Het menu Grading staat in de groep Landschap.

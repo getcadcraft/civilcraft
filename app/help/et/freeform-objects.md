@@ -2,7 +2,7 @@
 title: Vabakujulised objektid
 summary: Too teises rakenduses tehtud kuju (STL, OBJ või teegi objekt) alale; see asub maapinnal või lõigatakse maasse ning selle maht, pindala ja jalajälg arvestatakse nagu teistel.
 keywords: vabakujuline, kohandatud objekt, skulptuur, istutuskast, istmed, võrk, stl, obj, teegi objekt, maastikuteadlik, järgib maapinda, lõigatakse maapinda, koguseid, maht, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Ühekordse elemendi (istutuskast, istmemüür, skulptuur, mänguküngas) võib teha ModelCraftis või PartCraftis ja paigutada siia, et see asuks samas mudelis ja loendites kõige muuga.

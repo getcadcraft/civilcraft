@@ -16,7 +16,7 @@
  *   runSequence(seq, { transports: { name: { query(cmd) } }, wait?(ms), now?() }) → Promise<result>
  *   judge(value, low, high) → true | false | null
  *   reportHtml(result, words) → a complete HTML page (prints on one sheet per ~40 steps)      reportCsv(result, words) → text
- *   SAMPLE_SEQUENCE   a sequence for the simulated bench
+ *   SAMPLE_SEQUENCE   a sequence for the simulated bench; sampleSequence() gives it with its names in the page's language
  */
 import { evalExpr } from './analysis.js';
 import { msg } from './messages.js';
@@ -118,14 +118,22 @@ export function reportCsv(res, W) {
 
 /** For the simulated bench (10 Ω load): 5 V with a 1 A limit gives 5 V, 0.5 A, 2.5 W; the scope's source reads 1 kHz. */
 export const SAMPLE_SEQUENCE = { name: 'Supply and load check', unitUnderTest: 'Simulated 10 ohm load', onFail: 'continue', steps: [
-  { kind: 'write', instrument: 'psu', name: 'Set 5 V', command: 'VOLT 5' },
-  { kind: 'write', instrument: 'psu', name: 'Limit 1 A', command: 'CURR 1' },
-  { kind: 'write', instrument: 'psu', name: 'Output on', command: 'OUTP ON' },
-  { kind: 'wait', name: 'Settle', ms: 100 },
-  { kind: 'measure', instrument: 'dmm', id: 'V1', name: 'Load voltage', command: 'MEAS:VOLT:DC?', low: 4.9, high: 5.1, unit: 'V' },
-  { kind: 'measure', instrument: 'dmm', id: 'I1', name: 'Load current', command: 'MEAS:CURR:DC?', low: 0.45, high: 0.55, unit: 'A' },
-  { kind: 'compute', id: 'P1', name: 'Load power', expr: 'V1 * I1', low: 2.3, high: 2.7, unit: 'W' },
-  { kind: 'measure', instrument: 'scope', id: 'F1', name: 'Signal frequency', command: 'MEAS:FREQ?', low: 990, high: 1010, unit: 'Hz' },
-  { kind: 'measure', instrument: 'scope', id: 'VPP', name: 'Signal peak to peak', command: 'MEAS:VPP?', low: 1.9, high: 2.1, unit: 'V' },
-  { kind: 'write', instrument: 'psu', name: 'Output off', command: 'OUTP OFF' },
+  { kind: 'write', instrument: 'psu', name: 'Set 5 V', command: 'VOLT 5' }, // i18n-ignore: the stored English; the names are read through sampleSequence()
+  { kind: 'write', instrument: 'psu', name: 'Limit 1 A', command: 'CURR 1' }, // i18n-ignore: the stored English; the names are read through sampleSequence()
+  { kind: 'write', instrument: 'psu', name: 'Output on', command: 'OUTP ON' }, // i18n-ignore: the stored English; the names are read through sampleSequence()
+  { kind: 'wait', name: 'Settle', ms: 100 }, // i18n-ignore: the stored English; the names are read through sampleSequence()
+  { kind: 'measure', instrument: 'dmm', id: 'V1', name: 'Load voltage', command: 'MEAS:VOLT:DC?', low: 4.9, high: 5.1, unit: 'V' }, // i18n-ignore: the stored English; the names are read through sampleSequence()
+  { kind: 'measure', instrument: 'dmm', id: 'I1', name: 'Load current', command: 'MEAS:CURR:DC?', low: 0.45, high: 0.55, unit: 'A' }, // i18n-ignore: the stored English; the names are read through sampleSequence()
+  { kind: 'compute', id: 'P1', name: 'Load power', expr: 'V1 * I1', low: 2.3, high: 2.7, unit: 'W' }, // i18n-ignore: the stored English; the names are read through sampleSequence()
+  { kind: 'measure', instrument: 'scope', id: 'F1', name: 'Signal frequency', command: 'MEAS:FREQ?', low: 990, high: 1010, unit: 'Hz' }, // i18n-ignore: the stored English; the names are read through sampleSequence()
+  { kind: 'measure', instrument: 'scope', id: 'VPP', name: 'Signal peak to peak', command: 'MEAS:VPP?', low: 1.9, high: 2.1, unit: 'V' }, // i18n-ignore: the stored English; the names are read through sampleSequence()
+  { kind: 'write', instrument: 'psu', name: 'Output off', command: 'OUTP OFF' }, // i18n-ignore: the stored English; the names are read through sampleSequence()
 ] };
+/** The example sequence with its names (and the unit under test) in the page's language; the ids, commands and numbers are as in SAMPLE_SEQUENCE. */
+const SAMPLE_STEP_KEYS = ['volt', 'limit', 'on', 'settle', 'v1', 'i1', 'p1', 'f1', 'vpp', 'off'];
+export function sampleSequence() {
+  const s = JSON.parse(JSON.stringify(SAMPLE_SEQUENCE));
+  s.name = msg('ccbench.sample.name'); s.unitUnderTest = msg('ccbench.sample.unit');
+  s.steps.forEach((st, i) => { st.name = msg('ccbench.sample.step.' + SAMPLE_STEP_KEYS[i]); });
+  return s;
+}

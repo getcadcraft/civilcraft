@@ -2,7 +2,7 @@
 title: Njia za kugeuza za chombo
 summary: Endesha chombo chenye hadi trela tatu kando ya mstari wa kipengele au mpangilio wa njia, mbele au kurudi nyuma, na uone eneo kinalopitia, njia za magurudumu yake, usukani wake na mahali kinapojikunja.
 keywords: njia ya kugeuza, njia ya kugeuza kona, ufuatiliaji wa chombo, kiolezo cha kugeuza, chombo cha usanifu, lori, basi, trela, nusu-trela, kurudi nyuma, kujikunja, mkunjo, kufuli ya usukani, kuhama kwa kugeuza, njia ya gurudumu, gati la kupakia, radius ya kugeuza
-from: 8caafb8a
+from: b5632960
 ---
 
 Njia ya kugeuza inaendesha chombo kwenye mstari na kuonyesha ardhi ambayo mwili wake unapita juu yake. Tumia kuangalia kama lori linaweza kugeuka kona, kufikia gati la kupakia au kurudisha trela nyuma mahali pake bila kutoka kwenye lami.

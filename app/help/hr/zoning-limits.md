@@ -2,7 +2,7 @@
 title: Provjera masa prema ograničenjima zoniranja koja upisujete
 summary: Upišite odmake katastarske čestice liniju po liniju, ograničenje visine, ravninu izloženosti nebu, koeficijent iskorištenosti i pokrivenost, pogledajte građevinsku omotnicu na planu te pročitajte koja masa krši koje ograničenje.
 keywords: zoniranje, odmak, odmaci, prednji, bočni, stražnji, omotnica, građevna površina, ograničenje visine, ravnina izloženosti nebu, koeficijent iskorištenosti, FAR, pokrivenost, katastarska čestica, pravilnik, provjera propisa
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft nema nikakav pravilnik o zoniranju ugrađen.** Ne poznaje pravila nijednog grada i ne isporučuje njihovu knjižnicu. Svaki broj na ovoj stranici upisujete vi, iz vlastitog gradskog pravilnika, a svaki rezultat kaže da je mjeren prema ograničenjima koja ste upisali. To je način da vidite kako ograničenja katastarske čestice oblikuju zgradu, a ne presuda o tome je li projekt dopušten.

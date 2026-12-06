@@ -2,7 +2,7 @@
 title: Umbră, producție solară și confort în aer liber
 summary: Studiați umbra pe care o proiectează volumele clădirilor într-o zi sau un sezon, vedeți o animație a acesteia, calculați cât energie electrică ar produce panourile solare de pe acoperișuri și pereți într-un an tipic, vedeți cât de confortabilă este strada de lângă o clădire (UTCI) și obțineți o citire orientativă a confortului vântului pentru pietoni.
 keywords: studiu de umbră, umbră, ore de soare, animație, solar, PV, fotovoltaic, panouri, producție, kWh, EPW, fișier meteo, UTCI, confort termic, confort în aer liber, stres termic, vânt
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Secțiunea **Mediu** se află sub **Ore de soare** în **Proprietățile** unui volum. Folosește volumele desenate ca fiind clădirile.

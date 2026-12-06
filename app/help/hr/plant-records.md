@@ -2,7 +2,7 @@
 title: Zapisi biljaka, kultivari i isporučene veličine
 summary: Vlastiti popis biljaka projekta kao tablica: kultivari, isporučene veličine (posuda, korijenska bala, opseg, slobodno deblo), gustoća, bilješke o specifikaciji, CSV ulaz i izlaz; svaka postavljena biljka navodi veličinu; simboli biljaka prema mjerilu te vlastiti simboli i 3D modeli.
 keywords: tablica biljaka, baza biljaka, kultivar, sorta, isporučena veličina, posuda, korijenska bala, golo korijenje, opseg, slobodno deblo, gustoća, biljke po kvadratnom metru, specifikacija, bilješke specifikacije, simbol biljke, blok, vlastiti simbol, 3D biljka, razina detalja, mjerilo
-from: 12251beb
+from: 45a1647d
 ---
 
 Otvorite {{ui:Tablica biljaka}} iz izbornika {{ui:Više}} grupe Krajobraz ili iz odjeljka Biljke. Svaki redak je zapis biljke na vlastitom popisu ovog projekta (zapis s popisa biljaka kopira se kad ga dodate). Svaka izmjena provjerava se kao uvezena datoteka i jedan je korak poništavanja.

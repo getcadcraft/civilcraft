@@ -2,7 +2,7 @@
 title: Projektovanje železničke pruge
 summary: Pretvorite osovinu trase u železničku prugu: prelazne krivine (klotoida, kubna parabola, Bloss, Helmert, sinusna polutalasna, sinusna), nagib šina na svakoj krivini s ravnotežnim nagibom, manjak i višak, granice nagiba i geometrije pruge kao upozorenja, skretnice i ukrsnice po stacionaži, slobodni profil koji se povlači duž trase i kolosek sa šinama, pragovima i tučeničkom posteljicom, izgrađen kao koridor, u planu, presecima, podužnom profilu, 3D prikazu i količinama.
 keywords: železnica, šina, pruga, kolosek, voz, metro, tramvaj, nagib šina, nagib, manjak nagiba, višak nagiba, ravnotežni nagib, prelazna krivina, klotoida, kubna parabola, bloss, helmert, sinusna polutalasna, kosinusna, raspon koloseka, normalni raspon, široki raspon, metarski raspon, uski raspon, prag, tučenik, donji stroj, zemljana posteljica, bankina, osovine koloseka, 60E1, 54E1, UIC60, 115RE, 136RE, gradijent nagiba, brzina promene nagiba, skretnica, kretnica, ukrsnica, srce, broj srca, vodeći deo, krivina zatvaranja, brzina u skretanju, slobodni profil, omotač slobodnog profila, gabarit, peron, razmak perona, osovinski razmak, vertikalna krivina, najmanji poluprečnik, LandXML nagib
-from: 99de9745
+from: f67a6f13
 ---
 
 Svaka osovina trase može biti železnički kolosek. Njene krivine tada dobijaju prelazne krivine i nagib (nadvišenje šina), a njen koridor se gradi kao kolosek: šine na pragovima, na tučeničkoj posteljici, zasečen u teren kao put. Skretnice i ukrsnice se postavljaju po stacionaži, a slobodni profil može da se povuče duž trase i proveri u odnosu na ono što stoji pored koloseka.

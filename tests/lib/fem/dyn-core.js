@@ -163,7 +163,7 @@ export function syntheticMotion(kind, p = {}) {
   }
   if (kind === 'pulse-rect') {
     const d = Number(p.dur ?? 0.5), n = Math.round(d / dt) + 1;
-    return { kind, dt, a: Float64Array.from({ length: n }, (_, i) => (i === n - 1 ? 0 : amp)), label: 'synthetic', text: 'rectangular pulse' };
+    return { kind, dt, a: Float64Array.from({ length: n }, (_, i) => (i === n - 1 ? 0 : amp)), label: 'synthetic', text: 'rectangular pulse' }; // i18n-ignore: solver label stored in the load record
   }
   return null;
 }

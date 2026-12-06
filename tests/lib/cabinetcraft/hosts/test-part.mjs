@@ -239,7 +239,7 @@ section('Panel: room, islands, openings, corners, viewport, rates');
   let tries = 0; while (job().rates?.labour?.perHour !== 62 && tries++ < 50) await settle();
   ok(job().rates.labour.perHour === 62 && job().rates.markup === 0.3, 'importing a shop\'s own CSV puts its rates in the job');
   ok(/2 rates imported, 1 lines ignored/.test(q('[data-cc-rates-result]').textContent) && /foo \(not a rate\)/.test(q('[data-cc-rates-result]').textContent), 'and says what it took and what it left: ' + q('[data-cc-rates-result]').textContent);
-  ok(/lines still use a placeholder/.test(q('[data-cc-placeholder]').textContent), 'the rest are still labelled placeholders');
+  ok(/lines still use a placeholder/.test(q('[data-cc-placeholder]').textContent), 'the rest are still labeled placeholders');
   // the nest shows progress and the page keeps going
   q('[data-cc-view="layout"]').click(); q('[data-cc-view="job"]').click(); q('[data-cc-sample]').click();
   q('[data-cc-view="export"]').click();

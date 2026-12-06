@@ -76,7 +76,7 @@ export default {
   "chip.src.e.hier.portmissing": "{type} has no port {port} (instance {inst} in {parent})",
   "chip.src.e.hier.portcount": "Instance {inst} of {type} connects {got} ports by position; {type} has {want}",
   "chip.src.e.net.width": "Pin {pin} of {inst} is {want} bits wide but is connected to {got} bits",
-  "chip.src.e.net.behavioural": "{n} behavioural block(s) in {name} are shown as boxes, not gates",
+  "chip.src.e.net.behavioural": "{n} behavioral block(s) in {name} are shown as boxes, not gates",
   "chip.src.e.net.generate": "Generate blocks in {name} are not unrolled; {n} instance(s) inside them are not shown",
   "chip.src.e.net.positional": "Instance {inst} of {type} connects by position and {type} is not in the project; pins are numbered",
   "chip.src.e.net.unknown": "{name} is not a net or port of {scope}",

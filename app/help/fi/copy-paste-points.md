@@ -2,7 +2,7 @@
 title: Valitse, kopioi ja liitä mittauspisteitä
 summary: Valitse mittauspisteitä napsautuksella, Shift-näppäimellä ja laatikolla tai kaikki kerralla; kopioi, leikkaa, liitä, liitä samaan paikkaan, monista ja poista niitä uusilla pistenumeroilla, jotka eivät koskaan mene päällekkäin; liitä pisterivejä taulukkolaskentaan ja sieltä pois.
 keywords: kopioi, liitä, leikkaa, monista, poista pisteitä, valitse pisteitä, valitse kaikki, laatikkovalinta, ikkuna, leikepöytä, taulukkolaskenta, csv, uudelleennumerointi, pistenumerot, liitä samaan paikkaan, kloonaa, maastoon merkintä
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Mittauspisteitä voi kopioida ja liittää projektin sisällä, projektien välillä kahdessa selainvälilehdessä sekä taulukkolaskentaan ja sieltä pois. Jokainen muutos on yksi kumoamisvaihe, ja maastomalli rakentuu heti uudelleen uusista pisteistä.

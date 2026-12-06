@@ -2,7 +2,7 @@
 title: Vitu kutoka kwenye mistari, vimeunganishwa
 summary: Tengeneza kuweka lami, eneo lililopandwa, kitanda, ua, njia, ukuta, kingo, ngazi, rampu, jukwaa, mtaro wa kupitisha maji au mstari wa kipengele kutoka kwenye mstari; hufuata mstari unaposogea, hadi uvunje muunganisho.
 keywords: kutoka kwenye mstari, mistari, DWG, DXF, muunganisho, kuunganishwa, kufuata, zalisha upya, vunja muunganisho, mstari wa kipengele, mstari wa kipengele kutoka mistari, tabaka lililoingizwa, muhtasari, supercad studio, mstari wa kuchora
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Kutoka kwenye mstari}} (Mandhari › {{ui:Zaidi}}): bofya mstari wa kipengele, au mstari au muhtasari wa tabaka la DWG/DXF lililoingizwa. Mstari uliofungwa unaweza kutengeneza kuweka lami, lawn, kitanda cha mimea, malisho, mimea ya kufunika ardhi, kitanda au jukwaa; mstari wazi unaleta njia, ukuta, kingo, ngazi (nukta yake ya kwanza na ya mwisho), rampu, ua au mtaro wa kupitisha maji. Aina yoyote kati ya hizi inaweza kutengeneza **mstari wa kipengele**, isipokuwa mstari wa kipengele wenyewe.

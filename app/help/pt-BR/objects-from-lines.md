@@ -2,7 +2,7 @@
 title: Objetos a partir de linhas, mantidos vinculados
 summary: Crie um pavimento, uma área plantada, um canteiro, uma sebe, um caminho, um muro, um meio-fio, degraus, uma rampa, uma plataforma, uma valeta ou uma linha de feição a partir de uma linha; ele acompanha a linha quando ela se move, até você romper o vínculo.
 keywords: a partir de uma linha, linework, DWG, DXF, vínculo, vinculado, acompanhar, regenerar, romper vínculo, linha de feição, linha de feição a partir de linework, camada importada, contorno, supercad studio, linha de desenho
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:From a line}} (Paisagismo › {{ui:More}}): clique em uma linha de feição, ou em uma linha ou contorno de uma camada importada de DWG/DXF. Uma linha fechada pode criar um pavimento, um gramado, um canteiro plantado, um campo, cobertura do solo, um canteiro ou uma plataforma; uma linha aberta, um caminho, um muro, um meio-fio, degraus (o primeiro e o último ponto), uma rampa, uma sebe ou uma valeta. Qualquer um dos dois tipos pode criar uma **linha de feição**, exceto uma própria linha de feição.

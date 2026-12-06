@@ -91,7 +91,7 @@ export function ic0(A) {
       for (let p = s0; p < s1; p++) work[col[p]] = 0;
     }
     if (!broke) return { n, ptr, col, val, shift };
-    if (shift > 10) throw new Error('ic0: matrix is not positive definite');
+    if (shift > 10) throw new Error('ic0: matrix is not positive definite'); // i18n-ignore: developer assertion of the solver
   }
 }
 /** z = (L Lᵀ)⁻¹ r */

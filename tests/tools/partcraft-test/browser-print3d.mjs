@@ -76,6 +76,7 @@ try {
   ok(/What prints: the whole assembly/.test(d.text) && /Volume:/.test(d.text), 'in an assembly: the whole assembly is checked — ' + (d.ok === '1' ? 'ready' : 'not ready') + (d.warnings.length ? ' (' + d.warnings.join(' | ') + ')' : ''));
   await page.screenshot({ path: path.join(TMP, '02-assembly.png') });
   await close();
+
   ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ': ' + h.problems.join('; ') : ''));
 } catch (e) { await h.failed(e); }
 await h.finish();

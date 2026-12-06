@@ -44,7 +44,7 @@ export const MESSAGES = {
   'ccdwg.read.section_map_damaged': 'The section map is damaged ({n} pages for one section).',
   'ccdwg.read.page_map_rebuilt': 'The page map could not be read ({reason}); the pages were found by scanning the file.',
   'ccdwg.read.section_map_search': 'The section map could not be read ({reason}); another copy was looked for in the file.',
-  'ccdwg.read.sections_guessed': 'No section map was found; the sections were recognised by their contents.',
+  'ccdwg.read.sections_guessed': 'No section map was found; the sections were recognized by their contents.',
   'ccdwg.read.section_not_found': 'Section {name} was not found.',
   'ccdwg.read.section_encrypted': 'Section {name} is encrypted and was skipped.',
   'ccdwg.read.section_failed': 'Section {name} could not be read: {reason}',
@@ -132,8 +132,8 @@ export const MESSAGES = {
     other: '{n} extended-data blocks referring to objects this writer does not copy (materials, groups, …) were left out.',
   },
   'ccdwg.write.true_colours': {
-    one: '{n} true colour became the nearest AutoCAD colour index (R2000 stores colour indexes only).',
-    other: '{n} true colours became the nearest AutoCAD colour index (R2000 stores colour indexes only).',
+    one: '{n} true color became the nearest AutoCAD color index (R2000 stores color indexes only).',
+    other: '{n} true colors became the nearest AutoCAD color index (R2000 stores color indexes only).',
   },
   'ccdwg.write.chars_lost': {
     one: '{n} character outside the Basic Multilingual Plane (emoji and the like) became "?".',

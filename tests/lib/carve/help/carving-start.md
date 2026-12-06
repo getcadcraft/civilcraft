@@ -8,11 +8,13 @@ keywords: carving, router, cnc, v-carve, vcarve, engraving, relief, depth map, g
 
 ## What it is
 
-Router carving turns drawn shapes or a grey picture into G-code for a CNC router (or any machine that follows G-code). It does three things:
+Router carving turns drawn shapes or a gray picture into G-code for a CNC router (or any machine that follows G-code). It does four things:
 
 - **V-carve**: closed outlines such as letters and logos are carved with a V-bit that follows the middle of each shape, going deeper where the shape is wider, so the walls of the cut meet the edge of the outline exactly.
 - **Engrave**: lines and outlines are followed at a depth.
-- **Relief**: a grey picture becomes a 3D relief. White stays at the top and black is cut to the full depth.
+- **Relief**: a gray picture becomes a 3D relief. White stays at the top and black is cut to the full depth.
+- **Inlay**: a pocket and a matching plug from one outline and one V-bit (see [Inlay: a pocket and a plug that fit](topic:carving-inlay)).
+- **Tiles**: a job larger than the table, cut into pieces that each fit (see [Tiles: a job larger than the table](topic:carving-tiles)).
 
 It is an add-on, not another app. It is free and off until you switch it on in {{ui:Settings}} › {{ui:General}} › {{ui:Add-ons}} › {{ui:Router carving}}. Its tab, {{ui:Carving}}, is then in the right panel.
 

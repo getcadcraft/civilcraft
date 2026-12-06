@@ -2,7 +2,7 @@
 title: Aseta projektin koordinaattijärjestelmä
 summary: Kerro, missä koordinaattijärjestelmässä mittaus on, jotta CivilCraft näyttää leveys- ja pituusasteet, sijoittaa GIS-tiedostot ja karttatasot sekä kirjoittaa .prj-tiedostot. Valitse koodin, nimen, koordinaattien itsensä tai .prj-tiedoston perusteella.
 keywords: koordinaattijärjestelmä, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, projektio, prj, wkt, datum, leveysaste, pituusaste, lat long, maantieteellinen, ruudukko, georeferointi, georeferoida, koordinaattijärjestelmän asettaminen
-from: 964250e2
+from: 59e0938e
 ---
 
 Projektin koordinaatit ovat pelkkiä lukuja, kunnes kerrot, mitä ne tarkoittavat. Koordinaattijärjestelmän asettaminen **ei siirrä mitään**: se kertoo CivilCraftille, että esimerkiksi E 6,150,000 N 2,080,000 ovat Kalifornian vyöhykkeen 6 state plane -koordinaatteja US survey feet -yksiköissä. Kun CivilCraft tietää tämän:

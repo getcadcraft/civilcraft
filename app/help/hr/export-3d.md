@@ -2,7 +2,7 @@
 title: Izvoz lokacije u 3D
 summary: Spremite ono što 3D prikaz pokazuje kao GLB ili OBJ datoteku za druge 3D programe, u metrima s Y prema gore, oko lokalnog ishodišta koje datoteka bilježi.
 keywords: glb, gltf, obj, 3D izvoz, izvoz 3D, izvoz modela, pogon za igre, vizualizacija, 3D preglednik, metri, y prema gore, ishodište, lokalno ishodište, državna ravnina
-from: 07d23992
+from: 34696380
 ---
 
 3D prikaz izvozi ono što prikazuje kao 3D model koji drugi program može otvoriti: 3D preglednik, modelator, pogon za igre ili alat za vizualizaciju.

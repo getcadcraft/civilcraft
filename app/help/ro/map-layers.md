@@ -2,7 +2,7 @@
 title: Afișarea straturilor de hartă sub plan
 summary: Puneți o imagine georeferențiată, dale de hartă, un server WMS sau WMTS ori un serviciu de hartă sub plan, ca context al amplasamentului, cu setarea de internet, opacitatea, ordinea și atribuirea.
 keywords: straturi de hartă, hartă de bază, fundal, aerian, ortofotoplan, imagini, satelit, raster, fișier de lume, pgw, jgw, tfw, wld, geotiff, imagine georeferențiată, xyz, dale, hartă slippy, wms, wmts, getcapabilities, serviciu de hartă, rest, mapserver, imageserver, usgs, national map, atribuire, opacitate
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Straturile de hartă sunt imagini desenate sub proiect: o fotografie aeriană cu fișierul ei de lume sau hărți de la servere de pe internet. Sunt doar context al amplasamentului pe ecran: **nu** sunt în trasările PDF, în exporturile DXF sau DWG și nici în vizualizarea 3D.

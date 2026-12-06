@@ -1,0 +1,19 @@
+{
+ "volume": 23.999999999999996,
+ "area": 52.0,
+ "bbox": [
+  0.0,
+  0.0,
+  0.0,
+  2.0,
+  3.0,
+  4.0
+ ],
+ "faces": 6,
+ "solids": 1,
+ "shells": 1,
+ "surfaces": {
+  "plane": 6
+ },
+ "valid": true
+}

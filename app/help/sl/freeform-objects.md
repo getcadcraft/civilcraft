@@ -2,7 +2,7 @@
 title: Prostoročni objekti
 summary: Prenesite obliko, narejeno v drugi aplikaciji (STL, OBJ ali element knjižnice), na lokacijo; stoji na terenu ali je vrezana vanj, njeni prostornina, površina in tloris pa se štejejo kot ostalo.
 keywords: prostoročni, objekt po meri, skulptura, korito, klop, mreža, stl, obj, element knjižnice, upoštevanje terena, sledi terenu, vrezan v teren, količine, prostornina, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Enkratno elemento (korito za rastline, klop z zidom, skulpturo, igralni nasip) lahko izdelate v ModelCraft ali PartCraft in ga tukaj postavite, da je v istem modelu in razporedih kot vse ostalo.

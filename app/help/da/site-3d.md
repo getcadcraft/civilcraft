@@ -2,7 +2,7 @@
 title: Se byggepladsen i 3D
 summary: Åbn 3D-visningen, drej rundt, panorér og zoom, angiv lodret overdrivelse og farvelægning, vælg hvad der vises, og klik på tracéer, byggepladser, feature-linjer, brudlinjer, rør, konstruktioner og punkter for at vælge dem.
 keywords: etiketter, 3D-etiketter, vendt mod kameraet, etiketter der vender mod kameraet, stationsetiketter, højdekurveetiketter, punktetiketter, drapering, luftfoto, kortlag på overfladerne, 3D, tredimensionel, 3D-visning, ViewCube, kompas, drej rundt, perspektiv, parallel, isometrisk, iso, lodret overdrivelse, terræn, model, byggepladsmodel, kør rundt, visualisér, render, rør i 3D, konstruktioner, brønde, korridor i 3D, vej i 3D, vejoverflade, kørespor, kantsten, fortov, planter i 3D, træer i 3D, buske, hække, landskab i 3D, rampe i 3D, trin, mure, belægning, hårde anlæg i 3D
-from: a16bafe1
+from: 3183d248
 ---
 
 3D-visningen viser byggepladsen som én model: det eksisterende terræn og den planerede overflade, højdekurver draperet over dem, brudlinjer og overfladens kant, hvert tracé på sit projekterede profil med stationsmærker, korridorens feature-linjer og selve vejen (kørespor, skuldre, rendesten, kantsten, striber og fortove i hver sin farve), byggeplateauer med deres skæringslinjer i terrænet, rørnettet med rør og konstruktioner i deres rigtige koter, og fra arbejdsområdet Landskab planterne, belægningen, stierne, murene, kantstenene, rampene og trinene. Den læser samme projekt som planen, så hver redigering vises i begge.

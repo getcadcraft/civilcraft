@@ -2,7 +2,7 @@
 title: Ukulinganisa umhlaba wesikhala sangaphandle
 summary: Amapulatifomu, amabhemu, imifudlana nokulinganisa okukhululekile ngamazinga aphoyinti namajika wokudonsa ohlanganisa, ukusika nokugcwalisa okuphilayo, ukuhlaziywa kwamathambeka, imicibisholo yokugeleza nokuchitheka kwamanzi — konke ngaphakathi komphezulu ohlongozwayo we-CivilCraft.
 keywords: udonga lokubamba, izindonga zokubamba, uhlangothi oluqondile, udonga esikhundleni sethambeka, uhlangothi ngalunye lwethambeka, umhlanga, ukulinganisa, ukulinganisa umhlaba wesikhala sangaphandle, iplatifomu, iterasi, ipedi, ibhemu, umfudlana, izinga lephoyinti, ilebula yephoyinti, amajika, hlela amajika, ukusika nokugcwalisa, umsebenzi womhlaba, ukuhlaziywa kwethambeka, ukufinyelela, amathambeka angqindilili, imicibisholo yokugeleza, ukukhipha amanzi, ukuchitheka kwamanzi, amachibi
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Konke lapha kulinganiswa kube **umphezulu ohlongozwayo** ngokulinganisa okufanayo nopedi namakoridoro. **Umhlaba ovele ukhona** awushintshwa ngokuphelele, futhi i-Earthwork iyawubala wonke. Imenyu {{ui:Grade}} itholakala eqenjini le-Landscape.

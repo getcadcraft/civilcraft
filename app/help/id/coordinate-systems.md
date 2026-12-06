@@ -2,7 +2,7 @@
 title: Atur sistem koordinat proyek
 summary: Tentukan sistem koordinat survei agar CivilCraft menampilkan lintang dan bujur, menempatkan file GIS dan layer peta, serta menulis file .prj. Pilih berdasarkan kode, nama, koordinatnya sendiri, atau dari file .prj.
 keywords: sistem koordinat, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, proyeksi, prj, wkt, datum, lintang, bujur, lat long, geografis, grid, georeferensi, georeferencing, atur sistem koordinat
-from: 964250e2
+from: 59e0938e
 ---
 
 Koordinat proyek hanyalah angka biasa sampai Anda menyebutkan artinya. Mengatur sistem koordinat **tidak pernah memindahkan apa pun**: ia hanya memberi tahu CivilCraft bahwa, misalnya, E 6,150,000 N 2,080,000 adalah koordinat state plane zona 6 California dalam US survey feet. Setelah CivilCraft mengetahuinya:

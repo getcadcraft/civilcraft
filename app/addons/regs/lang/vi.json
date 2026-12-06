@@ -106,6 +106,8 @@
   "regs.auth.community": "Cộng đồng",
   "regs.where.egress": "Cửa thoát hiểm",
   "regs.where.guard": "Lan can",
+  "regs.where.door": "Cửa đi",
+  "regs.where.ramp": "Đường dốc",
   "regs.sheet.button": "Tờ tóm tắt quy chuẩn",
   "regs.sheet.title": "Tóm tắt quy chuẩn",
   "regs.sheet.file": "tom tat quy chuan",

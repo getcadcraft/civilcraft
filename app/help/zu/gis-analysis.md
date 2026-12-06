@@ -2,7 +2,7 @@
 title: Hlaziya izingqimba ze-GIS
 summary: Yenza i-buffer, ukubeka phezulu (intersect, union, erase, dissolve), ukuhlanganisa ngendawo, ukukhetha ngesici nokukala izingqimba ze-GIS kuphrojekthi, ngayinye njengesingqimba esisha ongasihlehlisa.
 keywords: gis, ukuhlaziya, buffer, overlay, intersect, union, erase, clip, dissolve, spatial join, join, ukukhetha ngesici, query, where, expression, izibalo, indawo, ubude, perimeter, ukulinganisa, parcels, easement, setback, shapefile, geopackage, ithebula lezici
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Uma iphrojekthi sesinezingqimba ze-GIS (bona [Ngenisa idatha ye-GIS](topic:gis-import)), inkinobho **Hlaziya** eqenjini le-GIS (ibhalwa `GISANALYSIS`, `ANALYZE` noma `BUFFER`) ivula iphaneli enamathebhu amahlanu. Ihlala ivulekile eduze kwephlani, ngakho okukhethwayo kudwetshwa ephlanini ngenkathi usebenza.

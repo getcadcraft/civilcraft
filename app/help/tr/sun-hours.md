@@ -2,7 +2,7 @@
 title: Bir sahadaki güneşlenme saatlerini hesaplama
 summary: Bir gün (veya bir mevsim) ve saat dilimi seçin; her bina kütlesinin her duvarında ve çevresindeki zeminde doğrudan güneş alan saatleri görün; zemin planda çizilir, sayılar CSV olarak alınır.
 keywords: güneş, güneş saatleri, gölge, gölgelenme, güneş erişimi, gün ışığı saatleri, cephe, duvar, mevsim, gündönümü, ekinoks, saat dilimi, yaz saati, enlem, boylam, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Güneş saatleri**, seçtiğiniz bir günde veya bir mevsim boyunca ortalama olarak, her bina kütlesinin her duvarına ve çevresindeki zemine ulaşan doğrudan güneş saatlerini sayar. Kütleler ve zemin kendileri gölge düşürür; başka hiçbir şey düşürmez (ağaçlar, çizmediğiniz komşu binalar yok). Doğrudan güneş olmayan gökyüzü ışığı sayılmaz.

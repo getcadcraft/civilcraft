@@ -153,6 +153,7 @@ export async function runEngine(id, host, tris, job, opts = {}) {
     return viaWorker || slice(await host.manifold(), tris, job, opts);
   }
   const def = defOf(id, host);
+  // i18n-ignore: technical reason, shown after the engine name
   if (!def) return { ok: false, error: 'failed', detail: 'unknown slicer', lines: [], stats: null, warnings: [] };
   // the same refusal as ours, before an outside engine is asked: nothing off the bed
   for (const t of tris) for (const p of t) if (p[0] < 0 || p[1] < 0 || p[0] > job.bed[0] || p[1] > job.bed[1]) return { ok: false, error: 'bed', lines: [], stats: null, warnings: [] };

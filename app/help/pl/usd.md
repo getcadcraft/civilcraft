@@ -2,7 +2,7 @@
 title: Eksport terenu 3D jako USD
 summary: Zapisz widok 3D terenu (powierzchnie, linie, trasy, rurociągi i punkty pomiarowe) jako USD w prawdziwej skali i prawdziwych współrzędnych.
 keywords: usd, usda, usdc, usdz, openusd, eksport, 3d, teren, powierzchnia, trasa, punkty pomiarowe, współrzędne, składanie sceny
-from: e7be08ec
+from: 4dc192f0
 ---
 
 W widoku 3D {{ui:USD}} obok {{ui:GLB}} i {{ui:OBJ}} zapisuje to, co pokazuje widok, jako USD.

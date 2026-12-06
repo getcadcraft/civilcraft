@@ -2,7 +2,7 @@
 title: Tyylitä taso attribuutin mukaan
 summary: Väritä GIS-tason kohteet kentän arvojen mukaan (yksi väri arvoa kohden tai lukualueittain), kokoile pisteitä luvun mukaan, sävytä monikulmioita ja näytä selite suunnitelmassa.
 keywords: symbologia, tyyli, väri, värit, luokiteltu, portaittainen, yksilölliset arvot, yhtä suuri väli, kvantiili, luonnolliset katkaisut, jenks, liukuväri, värisokeus, selite, koko, pisteet, aluevärikartta, luokat, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Avaa tason **kolmen pisteen** valikko GIS-tasojen luettelossa ja valitse {{ui:Tyyli attribuutin mukaan…}}.

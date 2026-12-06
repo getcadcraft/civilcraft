@@ -2,7 +2,7 @@
 title: LandXML: ano ang binabasa at isinusulat
 summary: Ang mga elemento at attribute ng LandXML 1.2 na binabasa at isinusulat ng CivilCraft, elemento por elemento, at ang lahat ng nilalaktawan nito.
 keywords: landxml, xml, cgpoints, surface, tin, breaklines, hangganan, alignment, coordgeom, profile, profalign, pvi, paracurve, pipenetworks, struct, tubo, planfeatures, planfeature, feature line, schema
-from: ca3cf359
+from: 57ab1281
 ---
 
 Sumusulat ang CivilCraft ng LandXML 1.2 gamit ang opisyal na namespace at schema location. Binabasa nito ang anumang file na ang root element ay `LandXML` at kinukuha ang mga elemento sa ibaba ayon sa pangalan (hindi pinapansin ang namespace prefix; hindi sinusuri ang bersyon). Limang standard na entity at numeric character reference lamang ang tinatanggap ng XML reader nito; hindi ito kailanman naglo-load ng DTD o external na file. Para sa mga hakbang, tingnan ang [I-exchange ang LandXML](topic:landxml).

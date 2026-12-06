@@ -2,7 +2,7 @@
 title: Een meettekening controleren bij het importeren
 summary: Lees hoogtes die als tekst of in blokattributen zijn geschreven in als meetpunten, en controleer een DWG of DXF op verkeerde eenheden, geen coördinatenstelsel, een oorsprong ver weg, vlakke hoogtelijnen, rare hoogtes en dubbele punten voordat u er terrein van bouwt.
 keywords: meettekening, importcontrole, meethoogtes, hoogtepunten, tekst-hoogtes, hoogtes als tekst, attributen, eenheden, coördinatenstelsel, ver van de oorsprong, hoogtelijnen op nul, afwijkers, dubbele punten, problemen, landschapsarchitect
-from: d46acd24
+from: 32563ff1
 ---
 
 Een meettekening kan goed lijken en toch fout zijn voor een terrein: de eenheden kunnen zijn geraden, de hoogtelijnen kunnen vlak op hoogte 0 liggen, of de hoogtes kunnen als tekst zijn geschreven die helemaal geen geometrie is. Het gedeelte **Meethoogtes en controle** van het dialoogvenster {{ui:Lijnwerk}} (zie [Een DWG of DXF als lijnwerk openen](topic:open-dwg-dxf)) leest die hoogtes en laat zien wat er niet klopt voordat er iets wordt toegevoegd.

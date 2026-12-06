@@ -2,7 +2,7 @@
 title: IFC ixrac və idxal
 summary: Bütün layihəni IFC 4.3, IFC4 və ya IFC2x3-də bir IFC faylı kimi saxlayın (trassalar, yollar, torpaq işləri, səthlər, divarlar, borular) və trassaları və səthləri üçün IFC fayllarını açın.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, trassa, ifcalignment, yol, ifcroad, torpaq işləri, tin, təhvil, satınalma, ifc ixrac et, ifc idxal et
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC layihə təhvili kimi bir çox dövlət müştərisinin tələb etdiyi açıq mübadilə formatıdır. CivilCraft bütün layihəni bir IFC faylına yazır və trassaları və səthləri IFC fayllarından geri oxuyur.

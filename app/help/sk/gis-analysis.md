@@ -2,7 +2,7 @@
 title: Analýza hladín GIS
 summary: Okolie (buffer), prekrytie (prienik, zjednotenie, vymazanie, rozpustenie), priestorové spojenie, výber podľa atribútu a meranie hladín GIS v projekte, každá ako nová hladina, ktorú môžete vrátiť späť.
 keywords: gis, analýza, buffer, prekrytie, prienik, zjednotenie, vymazanie, orezanie, rozpustenie, priestorové spojenie, spojenie, výber podľa atribútu, dopyt, where, výraz, štatistika, plocha, dĺžka, obvod, meranie, parcely, vecné bremeno, odstup od stavebnej čiary, shapefile, geopackage, tabuľka atribútov
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Keď projekt obsahuje hladiny GIS (pozri [Import údajov GIS](topic:gis-import)), tlačidlo **Analyzovať** v skupine GIS (zadané ako `GISANALYSIS`, `ANALYZE` alebo `BUFFER`) otvorí panel s piatimi kartami. Zostáva otvorený vedľa pôdorysu, takže to, čo vyberiete, sa kreslí do pôdorysu počas vašej práce.

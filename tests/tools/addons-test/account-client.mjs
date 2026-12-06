@@ -275,4 +275,70 @@ let a6, d1;
   ok(A.deliveryFor({ id: 'pid', class: 'code', firstParty: true }, 'apple_store', ['pid']).how === 'bundled' && !A.deliveryFor({ id: 'pid', class: 'code', firstParty: true }, 'apple_store', []).ok, 'AL.9: Apple runs a first-party add-on only when it is in the binary');
 }
 
+
+// ---- PERF.58 (2026-12-05): ?format=bin — asked only by a trust module that can read it; every other answer falls back to the JSON
+{
+  const T = await import('../../public_html/assets/js/addons-trust.js');
+  const te = new TextEncoder();
+  const mkBin = (manifest, files, jsonSha, signature = null, tweak = (h) => h) => {
+    const list = Object.entries(files).map(([path, u8]) => ({ path, size: u8.length }));
+    const head = te.encode(JSON.stringify(tweak({ format: T.PACKAGE_FORMAT, version: 2, jsonSha256: jsonSha, manifest, ...(signature ? { signature } : {}), files: list })));
+    const out = new Uint8Array(9 + head.length + Object.values(files).reduce((a, u8) => a + u8.length, 0));
+    out.set([0x43, 0x43, 0x41, 0x50, 2]); new DataView(out.buffer).setUint32(5, head.length); out.set(head, 9);
+    let at = 9 + head.length; for (const [, u8] of Object.entries(files)) { out.set(u8, at); at += u8.length; }
+    return out;
+  };
+  const man = { id: 'binpkg', version: '1.0.0', permissions: [] };
+  const files = { 'addon.json': te.encode(JSON.stringify(man)), 'main.js': te.encode('export const a = 1;'), 'lib/b.js': te.encode('export const b = 2;') };
+  const jsonBody = te.encode(JSON.stringify({ format: T.PACKAGE_FORMAT, version: 1, manifest: man, files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, Buffer.from(v).toString('base64')])), signature: { alg: 'Ed25519', key: 'k', sig: 's' } }));
+  const jsonSha = sha(jsonBody);
+  const bin = mkBin(man, files, jsonSha, { alg: 'Ed25519', key: 'k', sig: 's' });
+  // the reader itself
+  const rd = T.readPackageBinary(bin);
+  ok(rd.ok && rd.jsonSha256 === jsonSha && Object.keys(rd.pkg.files).join() === 'addon.json,main.js,lib/b.js' && new TextDecoder().decode(rd.pkg.files['lib/b.js']) === 'export const b = 2;' && rd.pkg.signature.key === 'k', 'bin: readPackageBinary reads the container');
+  ok(rd.pkg.files['main.js'].buffer.byteLength === rd.pkg.files['main.js'].length, 'bin: each file is a copy, not a view of the whole response (IndexedDB would keep the whole buffer)');
+  const same = T.readPackageJson(JSON.parse(new TextDecoder().decode(jsonBody)));
+  ok(same.ok && Object.keys(same.pkg.files).every((k) => Buffer.from(same.pkg.files[k]).equals(Buffer.from(rd.pkg.files[k]))) && Object.keys(same.pkg.files).length === Object.keys(rd.pkg.files).length, 'bin: the same files and manifest as the JSON form');
+  const badTries = [
+    ['wrong magic', (b) => { const c = b.slice(); c[0] = 0x58; return c; }],
+    ['wrong version byte', (b) => { const c = b.slice(); c[4] = 3; return c; }],
+    ['truncated', (b) => b.slice(0, b.length - 3)],
+    ['trailing bytes', (b) => { const c = new Uint8Array(b.length + 1); c.set(b); return c; }],
+    ['header length past the end', (b) => { const c = b.slice(); new DataView(c.buffer).setUint32(5, 0xfffffff); return c; }],
+  ];
+  for (const [what, f] of badTries) ok(!T.readPackageBinary(f(bin)).ok, 'bin: refused: ' + what);
+  ok(!T.readPackageBinary(mkBin(man, files, jsonSha, null, (h) => { h.files[1].path = '../x.js'; return h; })).ok, 'bin: a path that climbs is refused');
+  ok(!T.readPackageBinary(mkBin(man, files, jsonSha, null, (h) => { h.files[1].size = 5; return h; })).ok, 'bin: sizes that do not add up to the bytes are refused');
+  ok(!T.readPackageBinary(mkBin(man, files, jsonSha, null, (h) => { h.files[2].path = 'main.js'; return h; })).ok, 'bin: a duplicate path is refused');
+  ok(!T.readPackageBinary(mkBin(man, files, 'xyz')).ok, 'bin: a header without a sha256 is refused');
+  // through the client
+  const seen = [];
+  let mode = 'bin';   // what the fake server does for ?format=bin: bin | json (an old server ignores the query) | error | offline | badhash
+  const mkFetch = () => async (u) => {
+    const str = String(u); seen.push(str.replace(/^https?:\/\/[^/]+/, ''));
+    if (str.includes('/api/v1/account/addons')) return { ok: true, status: 200, json: async () => ({ data: { items: [{ id: 'binpkg', name: 'binpkg', kind: 'addon', class: 'code', needs: [], available: true, source: 'you', pin: null, package: { url: '/addons/package/binpkg/1.0.0', version: '1.0.0', sha256: jsonSha } }] } }) };
+    const ab = (u8) => u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
+    if (str.endsWith('?format=bin')) {
+      if (mode === 'offline') throw new Error('offline');
+      if (mode === 'error') return { ok: false, status: 500, headers: { get: () => 'text/html' }, arrayBuffer: async () => new ArrayBuffer(0) };
+      if (mode === 'json') return { ok: true, status: 200, headers: { get: () => 'application/json' }, arrayBuffer: async () => ab(jsonBody) };
+      if (mode === 'badhash') return { ok: true, status: 200, headers: { get: () => T.PACKAGE_BIN_TYPE }, arrayBuffer: async () => ab(mkBin(man, files, 'a'.repeat(64), { alg: 'Ed25519', key: 'k', sig: 's' })) };
+      return { ok: true, status: 200, headers: { get: () => T.PACKAGE_BIN_TYPE }, arrayBuffer: async () => ab(bin) };
+    }
+    return { ok: true, status: 200, headers: { get: () => 'application/json' }, arrayBuffer: async () => ab(jsonBody) };
+  };
+  const tr = { sha256Hex: async (u8) => sha(u8), readPackageJson: T.readPackageJson, readPackageBinary: T.readPackageBinary, verifyPackage: async () => ({ ok: true }) };
+  const run = async (m, trust2 = tr) => { mode = m; seen.length = 0; const pk2 = mem(); const a2 = new A.AddonsAccount({ app: 'cadcraft', edition: 'web', fetch: mkFetch(), trust: trust2, packages: pk2, engines: mem() }); await a2.sync(); const r2 = await a2.ensure('binpkg'); return { r2, pk2, calls: seen.filter((x) => x.includes('/addons/package/')) }; };
+  let x = await run('bin');
+  ok(x.r2.ok && x.calls.length === 1 && x.calls[0] === '/addons/package/binpkg/1.0.0?format=bin', 'bin: a trust module that can read it asks ?format=bin, once, and installs');
+  const stored = await x.pk2.get('binpkg');
+  ok(stored && stored.files['main.js'] instanceof Uint8Array && new TextDecoder().decode(stored.files['main.js']) === 'export const a = 1;' && stored.signature.key === 'k', 'bin: what is stored is the same bytes as from the JSON form (Uint8Array per file)');
+  x = await run('json'); ok(x.r2.ok && x.calls.length === 1 && x.calls[0].endsWith('?format=bin'), 'bin: a server that ignores the query and answers JSON (an old server): installs from that JSON, no second request');
+  x = await run('error'); ok(x.r2.ok && x.calls.length === 2 && x.calls[1] === '/addons/package/binpkg/1.0.0', 'bin: a server error for ?format=bin falls back to the plain URL');
+  x = await run('offline'); ok(x.r2.ok && x.calls.length === 2 && x.calls[1] === '/addons/package/binpkg/1.0.0', 'bin: a network failure for ?format=bin falls back to the plain URL (the copy a service worker saved under it)');
+  x = await run('badhash'); ok(!x.r2.ok && x.r2.reason === 'hash', 'bin: a header whose sha256 is not the list\'s is refused (hash)');
+  x = await run('bin', { ...tr, readPackageBinary: undefined }); ok(x.r2.ok && x.calls.length === 1 && x.calls[0] === '/addons/package/binpkg/1.0.0', 'bin: a trust module that cannot read it (a released build\'s frozen copy) never asks for it');
+  x = await run('bin', { ...tr, verifyPackage: async () => ({ ok: false, reason: 'signature' }) }); ok(!x.r2.ok && x.r2.reason.startsWith('signature') && (await x.pk2.list()).length === 0, 'bin: the signature check still runs on a binary package, and a bad one installs nothing');
+}
+
 console.log(`account-client: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

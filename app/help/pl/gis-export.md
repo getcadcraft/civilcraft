@@ -2,7 +2,7 @@
 title: Eksport danych powykonawczych do GIS
 summary: Przekaż punkty pomiaru, poziomice, osie tras, place, rurociągi i budowle do działu GIS miasta lub powiatu jako shapefile, GeoPackage, GeoJSON lub KML, we współrzędnych siatki układu współrzędnych projektu.
 keywords: gis, eksport, kml, kmz, google earth, powykonawcze, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, rurociągi, budowle, uzbrojenie, miasto, powiat, siatka, grunt, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Wiele miast i powiatów wymaga danych powykonawczych w formacie GIS po zamknięciu projektu: gdzie poszły rurociągi i budowle, końcowe niwelety, oś drogi. **GIS › Eksport** zapisuje to, co CivilCraft przechowuje, jako warstwy GIS, po jednej na każdy rodzaj obiektu.

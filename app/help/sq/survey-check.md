@@ -2,7 +2,7 @@
 title: Kontrollo një vizatim rilevimi gjatë importit
 summary: Lexo kotat e shkruara si tekst ose në atribute blloqesh si pika rilevimi, dhe kontrollo një DWG ose DXF për njësi të gabuara, pa sistem koordinatash, origjinë shumë larg, izoipsa të sheshta, kota të çuditshme dhe pika të dyfishuara, përpara se të ndërtosh tokë prej tij.
 keywords: kontroll rilevimi, kontroll importi, kota rilevimi, kota pikash, kota tekstesh, kota si tekst, atribute, njësi, sistem koordinatash, larg origjinës, izoipsa në zero, vlera të jashtme, pika të dyfishuara, probleme, arkitekt peizazhi, vizatim rilevimi
-from: d46acd24
+from: 32563ff1
 ---
 
 Një vizatim rilevimi mund të duket i saktë dhe të jetë i gabuar për një tokë: njësitë e tij mund të jenë supozuar, izoipsat e tij mund të qëndrojnë të sheshta në lartësi 0, ose kotat e tij mund të jenë shkruar si tekst që fare nuk është gjeometri. Seksioni **Kotat e rilevimit dhe kontrolli** i dialogut {{ui:Vijat e vizatimit}} (shih [Hap një DWG ose DXF si vija vizatimi](topic:open-dwg-dxf)) i lexon ato kota dhe të thotë çfarë duket e gabuar përpara se të shtohet ndonjë gjë.

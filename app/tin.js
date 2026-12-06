@@ -673,6 +673,21 @@ export class Surface {
     return (this._outline = loops);
   }
 
+  /**
+   * 0.13 PERF.79: the same vertices and faces as toFaces(), as two typed arrays (no object per point, no array per triangle: at 5,000,000 points those are
+   * 5 million objects and 10 million small arrays). pos = x, y, z of each used vertex (project coordinates, Float64), idx = three vertex numbers per triangle (Uint32),
+   * in the order toFaces() lists them.
+   */
+  toMesh() {
+    const used = this.usedVertices(), map = new Int32Array(this.X.length).fill(-1);
+    let n = 0;
+    for (let i = 0; i < this.X.length; i++) if (used[i]) map[i] = n++;
+    const pos = new Float64Array(n * 3), idx = new Uint32Array(this.tris.length);
+    for (let i = 0; i < this.X.length; i++) if (map[i] >= 0) { const k = map[i] * 3; pos[k] = this.X[i] + this.ox; pos[k + 1] = this.Y[i] + this.oy; pos[k + 2] = this.Z[i]; }
+    for (let t = 0; t < this.tris.length; t++) idx[t] = map[this.tris[t]];
+    return { pos, idx };
+  }
+
   /** Vertices in project coordinates [{x,y,z}] and faces [[i,j,k]] (for LandXML). */
   toFaces() {
     const used = this.usedVertices(), map = new Int32Array(this.X.length).fill(-1), pts = [];

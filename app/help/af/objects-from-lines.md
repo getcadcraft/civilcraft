@@ -2,7 +2,7 @@
 title: Voorwerpe uit lynwerk, skakel behou
 summary: Maak plaveisel, 'n beplante gebied, 'n bedding, 'n heining, 'n pad, 'n muur, 'n randsteen, trappe, 'n hellingbaan, 'n platform, 'n sloot of 'n kenmerklyn uit 'n lyn; dit volg wanneer die lyn beweeg, totdat jy die skakel breek.
 keywords: uit 'n lyn, lynwerk, DWG, DXF, skakel, geskakel, volg, herbou, breek skakel, kenmerklyn, kenmerklyn uit lynwerk, ingevoerde laag, omtrek, tekenlyn, supercad studio
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Van 'n lyn}} (Landskap › {{ui:Meer}}): klik op 'n kenmerklyn, of op 'n lyn of omtrek van 'n ingevoerde DWG/DXF-laag. 'n Geslote lyn kan plaveisel, 'n gazon, 'n beplante bedding, 'n weiveld, grondbedekker, 'n bedding of 'n platform maak; 'n oop lyn 'n pad, 'n muur, 'n randsteen, trappe (sy eerste en laaste punt), 'n hellingbaan, 'n heining of 'n sloot. Enige soort kan 'n **kenmerklyn** maak, behalwe 'n kenmerklyn self.

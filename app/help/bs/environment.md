@@ -2,7 +2,7 @@
 title: Sjena, solarni prinos i udobnost na otvorenom
 summary: Proučite sjenu koju vaše mase bacaju tokom dana ili sezone, pogledajte njenu animaciju, izračunajte koliko električne energije bi solarni paneli na krovovima i zidovima proizveli u tipičnoj godini, pogledajte koliko je ulica pored zgrade ugodna (UTCI) i dobijte orijentacioni podatak o udobnosti vjetra za pješake.
 keywords: studija sjene, sjena, sunčani sati, animacija, solar, PV, fotonaponski, paneli, prinos, kWh, EPW, meteo datoteka, UTCI, toplinska udobnost, udobnost na otvorenom, toplotni stres, vjetar
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Odjeljak **Okolina** nalazi se ispod **Sunčani sati** u **Svojstvima** mase. Koristi mase koje ste nacrtali kao zgrade.

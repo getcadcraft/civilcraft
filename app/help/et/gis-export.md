@@ -2,7 +2,7 @@
 title: Ekspordi teostusandmed GIS-i
 summary: Edasta punktid, samakõrgusjooned, trassid, platsid, torud ja rajatised linna või maakonna GIS-osakonnale shapefile'idena, GeoPackage'ina, GeoJSON'ina või KML-ina projekti koordinaatsüsteemi ruudustiku koordinaatides.
 keywords: gis, eksport, kml, kmz, google earth, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, torud, rajatised, utiliidid, linn, maakond, ruudustik, maapind, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Paljud linnad ja maakonnad nõuavad projekti lõpetamisel teostusandmeid GIS-vormingus: kus torud ja rajatised asuvad, lõplikud kõrgused, tee telgjoon. **GIS › Ekspordi** kirjutab selle, mida CivilCraft hoiab, GIS-kihtidena, üks iga objektiliigi kohta.

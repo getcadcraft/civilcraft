@@ -2,7 +2,7 @@
 title: Növénygrafika méretarányonként, saját jelképek és 3D-s növények
 summary: Hogyan rajzolódnak ki a növények az alaprajzon minden rajzi méretarányban és részletességi szinten, és hogyan kaphat egy növényrekord saját jelképet (SVG vagy DXF/DWG blokk) és saját 3D-s modellt (OBJ, STL vagy GLB).
 keywords: növénygrafika, növényjelkép, jelkép méretarány szerint, részletességi szint, részletesség, egyszerű kör, körvonal, részletes jelkép, saját jelkép, blokk, svg, dxf, dwg, 3D-s növény, saját 3D-s modell, obj, stl, glb, gltf, fa modell, növények 3D-ben
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Alaprajzi jelképek méretarány szerint

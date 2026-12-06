@@ -2,7 +2,7 @@
 title: Pilih, salin dan tempel titik survei
 summary: Pilih titik survei dengan klik, Shift dan kotak, atau semuanya sekaligus; salin, potong, tempel, tempel di tempat yang sama, duplikat dan hapus dengan nomor titik baru yang tidak pernah bertabrakan; tempel baris titik ke dan dari spreadsheet.
 keywords: salin, tempel, potong, duplikat, hapus titik, pilih titik, pilih semua, pilih kotak, jendela, papan klip, spreadsheet, csv, nomori ulang, nomor titik, tempel di tempat yang sama, klon, pematokan
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Titik survei dapat disalin dan ditempel di dalam proyek, di antara proyek di dua tab peramban, serta ke dan dari spreadsheet. Setiap perubahan adalah satu langkah urungkan, dan permukaan langsung dibangun ulang dari titik-titik baru.

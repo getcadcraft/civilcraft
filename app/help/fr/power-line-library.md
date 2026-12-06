@@ -2,7 +2,7 @@
 title: Votre bibliothèque de lignes électriques
 summary: Créez vos propres conducteurs, câbles souterrains, appuis, équipements et types de tranchée, dans des catégories que vous nommez, et partagez-les sous forme de fichiers.
 keywords: bibliothèque, conducteur, câble, poteau, appui, traverse, isolateur, accessoire, hauban, haubanage, transformateur, armoire, jonction, tranchée, catégorie, csv, importer, exporter
-from: 88733744
+from: 9e2c8f92
 ---
 
 La section **Bibliothèque** de l'espace de travail Lignes électriques contient tous les éléments qu'une ligne ou un câble peut utiliser. Rien n'y est lié à un pays ni à un fabricant : vous créez les éléments avec lesquels vous travaillez.

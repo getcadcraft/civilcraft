@@ -2,7 +2,7 @@
 title: Eksporter 3D-området som USD
 summary: Skriv 3D-områdevisningen (terrengmodeller, linjer, veglinjer, rør og oppmålingspunkter) som USD i riktig målestokk og med riktige koordinater.
 keywords: usd, usda, usdc, usdz, openusd, eksport, 3d, område, terrengmodell, veglinje, oppmålingspunkter, koordinater, scenesammenstilling
-from: e7be08ec
+from: 4dc192f0
 ---
 
 I 3D-visningen skriver {{ui:USD}} ved siden av {{ui:GLB}} og {{ui:OBJ}} det visningen viser som USD.

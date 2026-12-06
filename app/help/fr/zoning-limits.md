@@ -2,7 +2,7 @@
 title: Vérifier les volumes par rapport aux limites de zonage que vous saisissez
 summary: Saisissez les reculs d'un lot ligne par ligne, une limite de hauteur, un plan d'exposition au ciel, un coefficient d'occupation des sols et une emprise au sol, visualisez l'enveloppe constructible sur le plan, et lisez quels volumes dépassent quelle limite.
 keywords: zonage, recul, reculs, avant, latéral, arrière, enveloppe, surface constructible, limite de hauteur, plan d'exposition au ciel, COS, FAR, emprise, lot, parcelle, règlement, contrôle réglementaire
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft ne contient aucun code de zonage.** Il ne connaît les règles d'aucune ville et n'en livre aucune bibliothèque. Chaque valeur de cette page est celle que vous saisissez, tirée de votre propre règlement, et chaque résultat indique qu'il est mesuré par rapport aux limites que vous avez saisies. C'est un moyen de voir comment les limites d'un lot façonnent un bâtiment, et non une décision sur le fait qu'un projet soit autorisé.

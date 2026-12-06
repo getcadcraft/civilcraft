@@ -54,7 +54,7 @@ const U = {
 export const SOURCES = Object.freeze({
   'wind.qz': { what: 'qz = 0.00256 Kz Kzt Kd V² (psf, mph); 7-16 adds Ke', edition: '7-10, 7-16', urls: [U.spri, U.bentleyWind, U.skycivWindP, U.neTexas, U.dlubal] },
   'wind.Kd': { what: 'Kd = 0.85 for buildings (MWFRS)', edition: '7-10, 7-16', urls: [U.bentleyWind, U.skycivWind716, U.steelcalc] },
-  'wind.Ke': { what: 'Ke = e^(−0.0000362 ze) with ze in feet (= e^(−0.000119 ze) in metres); Ke = 1.0 is allowed (conservative)', edition: '7-16', urls: [U.bentleyKz, U.skycivWind716, U.dlubal, U.spri, U.structure716] },
+  'wind.Ke': { what: 'Ke = e^(−0.0000362 ze) with ze in feet (= e^(−0.000119 ze) in meters); Ke = 1.0 is allowed (conservative)', edition: '7-16', urls: [U.bentleyKz, U.skycivWind716, U.dlubal, U.spri, U.structure716] },
   'wind.Kzt': { what: 'Kzt = (1 + K1 K2 K3)²', edition: '7-10, 7-16', urls: [U.medeek, U.spri] },
   'wind.Kz': { what: 'Kz = 2.01 (z/zg)^(2/α), z not below 15 ft; α, zg: B 7.0 / 1200 ft, C 9.5 / 900 ft, D 11.5 / 700 ft', edition: '7-10, 7-16', urls: [U.bentleyKz, U.bentleyWind, U.skycivWindP, U.steelcalc, U.skycivWind716] },
   'wind.Kz-points': { what: 'Table values used as checks: Exposure C 0.85 (0-15 ft), 0.90 (20 ft), 0.98 (30 ft); Exposure B 0.57, 0.62, 0.70, 0.76 (0-15, 20, 30, 40 ft)', edition: '7-10, 7-16', urls: [U.skycivWindP, U.steelcalcRef, U.bentleyKz, U.bentleyWind] },

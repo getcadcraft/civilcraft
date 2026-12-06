@@ -2,7 +2,7 @@
 title: Landshaft uchun tekislash
 summary: Maydonchalar, tuproq toʻgʻonlari, oqova ariqlar va erkin tekislash, sudrab oʻzgartiriladigan nuqtaviy balandliklar va konturlar bilan, jonli kesish va toʻldirish, qiyalik tahlili, oqim strelkalari va suv toʻplanishi — hammasi CivilCraft ning loyihaviy yuzasida.
 keywords: tutib turuvchi devor, tutib turuvchi devorlar, tik tomon, tomon oʻrniga devor, har bir tomon uchun qiyalik, nasp, tekislash, landshaft tekislash, maydoncha, teras, tuproq toʻgʻoni, koʻtarma, tepacha, oqova ariq, nuqtaviy balandlik, nuqtaviy sath, konturlar, konturlarni tahrirlash, kesish va toʻldirish, yer ishlari, qiyalik tahlili, qulaylik, tik qiyaliklar, oqim strelkalari, drenaj, suv toʻplanishi, koʻlmaklar
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Hammasi **loyihaviy yuza** ichiga maydonlar va maydonchalar bilan bir xil tekislash bilan tekislanadi. **Mavjud yer** hech qachon oʻzgartirilmaydi, va yer ishlari uni hisobga oladi. Tekislash menyusi Landshaft guruhida joylashgan.

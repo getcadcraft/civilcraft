@@ -1,7 +1,7 @@
 {
   "id": "lightdesign",
   "name": "Interior lighting design",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "apps": [
     "cadcraft",
     "bimcraft",

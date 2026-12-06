@@ -2,7 +2,7 @@
 title: LandXML: mida loetakse ja kirjutatakse
 summary: LandXML 1.2 elemendid ja atribuudid, mida CivilCraft loeb ja kirjutab, element elemendi kaupa, ning kõik, mida ta vahele jätab.
 keywords: landxml, xml, cgpoints, pind, tin, murdejooned, piir, trass, coordgeom, profiil, profalign, pvi, paracurve, torustikud, rajatis, toru, planfeatures, planfeature, tunnusjoon, skeem
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft kirjutab LandXML 1.2 ametliku nimeruumi ja skeemi asukohaga. Ta loeb iga faili, mille juurelement on `LandXML`, ning võtab allpool loetletud elemendid nime järgi (nimeruumi eesliited jäetakse arvestamata; versiooni ei kontrollita). Tema XML-lugeja aktsepteerib ainult viit standardset olemit ja numbrilisi märgiviiteid; ta ei lae kunagi DTD-d ega välist faili. Sammude kohta vaata [LandXML-i vahetamine](topic:landxml).

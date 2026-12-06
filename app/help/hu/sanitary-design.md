@@ -2,7 +2,7 @@
 title: Szennyvíz-tervezési vízhozamok kiszámítása és a csatorna ellenőrzése
 summary: Adja meg a szennyvízhálózat minden aknájába érkező embereket és területet; a CivilCraft lefelé összeadja őket a hálózaton, kiszámítja a csúcsvízhozamot csúcstényezővel és beszivárgással, és ellenőrzi minden cső kapacitását és sebességét.
 keywords: szennyvíz, csatorna, szennyvízcsatorna, szennyvízelvezetés, tervezési vízhozam, csúcsvízhozam, csúcstényező, harmon, babbitt, beszivárgás, népesség, fajlagos, telítettség, öntisztuló, sebesség, csőméretezés, tervlap
-from: 73ba197a
+from: 97b04aa7
 ---
 
 A szennyvíz-tervezési vízhozamok a [csőhálózaton](topic:pipe-network) működnek, ha annak {{ui:Típus}} értéke {{ui:Szennyvíz}}. Semmi kijelölése nélkül a jobb oldali panel ekkor a **Szennyvíz-tervezési vízhozamok** részt mutatja, ahol csapadékvíz-hálózatnál a csapadékvíz-elvezetés látszik.

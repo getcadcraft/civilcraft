@@ -2,7 +2,7 @@
 title: Maktabadda xariiqyada korontadaada
 summary: Samee alaabtaada, xadhigyada korontada, kaablaha dhulka hoostiisa, tiirarka, qalabka iyo noocyada jidka, oo ku dhex jira qaybo aad magacdarto, oo ku wadaag sida faylal.
 keywords: maktabad, xadhig, kaabal, tiir, tiir-taageere, kaabal-dhexe, qalab xidhid, jir-kaabbe, transformer, kabineeti, isku-xidhid, jid, qaybta, csv, soo dhoofi, dhoofi
-from: 88733744
+from: 9e2c8f92
 ---
 
 Qaybta **Maktabad** ee Xariiqyada korontada waxay haysaa dhammaan alaabta xariiq ama kaabal kasta ay isticmaali karto. Waxba ku xidhan maaha dal ama soo saare gaar ah: alaabta aad shaqaysid ayaad samaysaa.

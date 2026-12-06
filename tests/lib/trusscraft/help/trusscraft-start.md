@@ -21,4 +21,4 @@ This is a design aid. It is **not a substitute for engineered truss design or ma
 
 ## What is yours to set
 
-The species and grade table, the sizes and the dead-load starting values are labelled typical values, rounded, and not a standard's table. Wind, uplift, combination factors, Fb, bearing stress and the deflection limit start empty. Load your own species table and your own connector plate table (CSV or JSON) to replace the typical values and the placeholder plates.
+The species and grade table, the sizes and the dead-load starting values are labeled typical values, rounded, and not a standard's table. Wind, uplift, combination factors, Fb, bearing stress and the deflection limit start empty. Load your own species table and your own connector plate table (CSV or JSON) to replace the typical values and the placeholder plates.

@@ -2,7 +2,7 @@
 title: Planı PDF olarak çıktı alın
 summary: Her şeyi ya da geçerli görünümü, mühendislik veya metrik ölçekte standart bir sayfaya, katman renkleriyle ya da siyah olarak vektör PDF'e çıktı alın.
 keywords: çıktı al, yazdır, pdf, sayfa, ölçek, kâğıt boyutu, plan sayfası, yayımla, künye, kuzey oku, ölçek çubuğu
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} planı tek bir sayfada, bir künye şeridi, kuzey oku ve ölçek çubuğuyla vektör PDF olarak çıktı alır. PDF tarayıcıda oluşturulup indirilir; tarayıcının yazdırma iletişim kutusundan geçmez.

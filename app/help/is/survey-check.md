@@ -2,7 +2,7 @@
 title: Athuga mæliteikningu við innflutning
 summary: Lesa hæðir sem eru skrifaðar sem texti eða í eigindum blokka sem mælipunkta, og athuga DWG eða DXF fyrir röngum einingum, engu hnitakerfi, fjarlægum upphafspunkti, flötum hæðarlínum, undarlegum hæðum og tvöföldum punktum áður en landið er byggt úr henni.
 keywords: mæliathugun, innflutningsathugun, mælihæðir, textahæðir, hæðir sem texti, eigindi, einingar, hnitakerfi, fjarri upphafi, hæðarlínur á núlli, útlagar, tvöfaldir punktar, vandamál, landslagsarkitekt, mæliteikning
-from: d46acd24
+from: 32563ff1
 ---
 
 Mæliteikning getur litið rétt út og samt verið röng fyrir landið: einingar hennar gætu verið giskaðar, hæðarlínur hennar gætu legið flatar í hæð 0, eða hæðir hennar gætu verið skrifaðar sem texti sem er alls ekki rúmfræði. Kaflinn **Hæðir mælinga og athugun** í glugganum {{ui:Línur}} (sjá [Opna DWG eða DXF sem línur](topic:open-dwg-dxf)) les þessar hæðir og segir þér hvað virðist rangt áður en nokkuð er bætt við.

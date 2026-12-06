@@ -2,7 +2,7 @@
 title: Áreas plantadas: céspedes, macizos, praderas, cubresuelos
 summary: Áreas plantadas como objetos con un paquete de capas (tierra vegetal, acolchado, membrana, perfilado), una mezcla de plantas y un nivel de acabado opcional; se recortan solas alrededor de pavimentos, muros y escaleras, y dan superficie neta, volúmenes, longitud de perfilado y recuentos de plantas.
 keywords: área plantada, césped, macizo, borde, pradera, cubresuelos, tierra vegetal, acolchado, membrana, tela antihierbas, perfilado, nivel de acabado, mediciones, superficie neta, recorte
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Zonas}} en el grupo Paisajismo dibuja un **césped**, un **macizo plantado**, una **pradera** o un **cubresuelos**: pulse sus esquinas y pulse {{key:Enter}}. Un macizo o cubresuelos empieza lleno con la planta elegida en la sección Plantas; un césped no tiene plantas.

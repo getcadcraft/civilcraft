@@ -2,7 +2,7 @@
 title: Hängning och dragkraft
 summary: Dina lastfall (temperatur, vind, is) och gränser för dragkraft, hur CivilCraft räknar ut varje sektions dragkraft och uppspänningstabellerna.
 keywords: hängning, dragkraft, lastfall, temperatur, vind, is, asymmetrisk islast, avgörande spännvidd, ekvivalent spännvidd, tillståndsändring, kedjelinje, uppspänningstabell, brottstyrka, vardagsspänning
-from: f8876c35
+from: 4552e705
 ---
 
 ## Lastfall och gränser

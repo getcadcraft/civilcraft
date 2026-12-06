@@ -2,7 +2,7 @@
 title: Đồ họa cây theo tỷ lệ, ký hiệu riêng và cây 3D
 summary: Cách cây được vẽ trên mặt bằng ở mỗi tỷ lệ bản vẽ và mức chi tiết, và cách một bản ghi cây nhận ký hiệu riêng (SVG, hoặc khối DXF/DWG) và mô hình 3D riêng (OBJ, STL hoặc GLB) của bạn.
 keywords: đồ họa cây, ký hiệu cây, ký hiệu theo tỷ lệ, mức chi tiết, mức độ chi tiết, vòng tròn đơn giản, đường viền, ký hiệu chi tiết, ký hiệu riêng, khối, svg, dxf, dwg, cây 3d, mô hình 3d riêng, obj, stl, glb, gltf, mô hình cây, cây trong 3d
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Ký hiệu mặt bằng theo tỷ lệ

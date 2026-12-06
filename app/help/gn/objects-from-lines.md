@@ -2,7 +2,7 @@
 title: Objetos a partir de líneas, con vínculo
 summary: Cree pavimento, un área plantada, un cantero, un seto, un sendero, un muro, un cordón, escalones, una rampa, una plataforma, una cuneta o una línea característica a partir de una línea; sigue a la línea cuando esta se mueve, hasta que usted rompa el vínculo.
 keywords: desde una línea, líneas de dibujo, DWG, DXF, vínculo, vinculado, seguir, regenerar, romper vínculo, línea característica, línea característica desde dibujo, capa importada, contorno, línea de dibujo, supercad studio
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Línea-gui}} (Paisajismo › {{ui:Más}}): haga clic en una línea característica, o en una línea o contorno de una capa DWG/DXF importada. Una línea cerrada puede crear pavimento, un césped, un cantero plantado, un prado, cubresuelo, un cantero o una plataforma; una línea abierta, un sendero, un muro, un cordón, escalones (su primer y último punto), una rampa, un seto o una cuneta. Cualquiera de los dos tipos puede crear una **línea característica**, excepto una línea característica en sí misma.

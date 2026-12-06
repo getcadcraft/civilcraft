@@ -2,7 +2,7 @@
 title: Xuất công trường ra 3D
 summary: Lưu những gì khung nhìn 3D hiển thị thành tệp GLB hoặc OBJ để dùng với các chương trình 3D khác, tính bằng mét với trục Y hướng lên, quanh một gốc cục bộ mà tệp ghi lại.
 keywords: glb, gltf, obj, xuất 3d, xuất mô hình, công cụ game, trực quan hóa, trình xem 3d, mét, trục y hướng lên, gốc, gốc cục bộ, state plane
-from: 07d23992
+from: 34696380
 ---
 
 Khung nhìn 3D xuất những gì nó hiển thị thành một mô hình 3D mà chương trình khác có thể mở: trình xem 3D, phần mềm mô hình hóa, công cụ game hoặc công cụ trực quan hóa.

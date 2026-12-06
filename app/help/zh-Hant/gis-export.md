@@ -2,7 +2,7 @@
 title: 匯出竣工資料供 GIS 使用
 summary: 將測量點、等高線、路線、平台、管線與構造物匯出為 shapefile、GeoPackage、GeoJSON 或 KML，座標採用專案座標系統的格網座標。
 keywords: gis, 匯出, kml, kmz, google earth, 竣工, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, 管線, 構造物, 公用設施, 市, 縣, 格網, 地面, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 許多市政府與縣政府會在專案結案時，要求以 GIS 格式提供竣工資料：管線與構造物的位置、最終整地高程、道路中心線。**GIS › 匯出**會將 CivilCraft 所保存的內容寫成 GIS 圖層，每種物件類型一個圖層。

@@ -61,7 +61,7 @@ export function processTools(env) {
     },
     {
       name: 'streams_list', group: 'read', untrusted: true, title: 'List the streams',
-      description: 'The stream table of the solved model, one row per stream: line number, from and to, temperature (C), pressure (bar), vapour fraction, flows, line velocity and drop where a line size is known, and the main mole fractions. Pages by limit and offset.',
+      description: 'The stream table of the solved model, one row per stream: line number, from and to, temperature (C), pressure (bar), vapor fraction, flows, line velocity and drop where a line size is known, and the main mole fractions. Pages by limit and offset.',
       inputSchema: obj({ ...PAGE }),
       run: (a) => { const m = need(), r = runModel(m, env.ctx ? env.ctx() : {}), t = r.table, off = a.offset || 0, lim = a.limit || 50; return { columns: t.columns, keys: t.keys, rows: t.rows.slice(off, off + lim), total: t.rows.length, returned: Math.min(lim, Math.max(0, t.rows.length - off)) }; },
     },
@@ -87,7 +87,7 @@ export function processTools(env) {
     },
     {
       name: 'line_set', group: 'edit', title: 'Change a line',
-      description: 'Sets the size (nominal inches such as 6, or millimetres such as 150mm), length or fittings of the line carrying a stream or line number, reruns the hydraulics, and updates the P&ID line data and the stream table. Returns the new velocity and drop and any new problems.',
+      description: 'Sets the size (nominal inches such as 6, or millimeters such as 150mm), length or fittings of the line carrying a stream or line number, reruns the hydraulics, and updates the P&ID line data and the stream table. Returns the new velocity and drop and any new problems.',
       inputSchema: obj({ line: str('Line number such as 4"-PL-102-A1A.', 40), stream: str('Stream id such as S2 (use line or stream).', 24), size: str('New size: nominal inches (6) or millimetres (150mm).', 12), length: num('Length of line in metres.', { minimum: 0, maximum: 100000 }) }),
       outputSchema: obj({ line: str('Line number.', 40) }),
       preview: (a) => { const m = cleanModel(JSON.parse(JSON.stringify(need()))); const r = applyChange(m, { ln: a.line, stream: a.stream, size: a.size, L: a.length, by: '3d' }, env.ctx ? env.ctx() : {}); return { would: r.edits, problems: counts(r.problems) }; },
@@ -111,7 +111,7 @@ export function processTools(env) {
       },
     },
     {
-      name: 'optimise_start', group: 'read', title: 'Start an optimisation',
+      name: 'optimise_start', group: 'read', title: 'Start an optimization',
       description: 'Starts a design study over flowsheet variables (a unit parameter between two values) judged by energy, cost or emissions, and returns a job handle that lasts 24 hours. Cost and emissions need prices and factors you give; nothing is assumed. Use optimise_status then optimise_result.',
       inputSchema: obj({
         title: str('Study title.', 60),
@@ -124,13 +124,13 @@ export function processTools(env) {
       run: (a) => { const m = need(); makeStudy(a); const job = env.jobs.start(m, a); return { job, state: 'running', expires: '24 hours', next: ['Call optimise_status {job}.'] }; },
     },
     {
-      name: 'optimise_status', group: 'read', title: 'Optimisation status',
-      description: 'The state of an optimisation job: running, done, cancelled or failed, with progress from 0 to 1 and how many variants are done. Returns not_found when the handle is older than 24 hours or unknown.',
+      name: 'optimise_status', group: 'read', title: 'Optimization status',
+      description: 'The state of an optimization job: running, done, canceled or failed, with progress from 0 to 1 and how many variants are done. Returns not_found when the handle is older than 24 hours or unknown.',
       inputSchema: obj({ job: str('Job handle from optimise_start.', 40) }, ['job']),
       run: (a) => { const s = env.jobs.status(a.job); if (!s) throw toolError('not_found', 'No job with that handle.', ['Call optimise_start again.']); return s; },
     },
     {
-      name: 'optimise_result', group: 'read', untrusted: true, title: 'Optimisation result',
+      name: 'optimise_result', group: 'read', untrusted: true, title: 'Optimization result',
       description: 'The finished optimisation: the trade-off front (variants nobody beats on every goal), the ranking, the best variant\'s settings and results, and problems. Returns needs_person while the job is still running; call optimise_status first.',
       inputSchema: obj({ job: str('Job handle from optimise_start.', 40) }, ['job']),
       run: (a) => {

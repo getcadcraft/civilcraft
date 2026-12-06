@@ -2,7 +2,7 @@
 title: LandXML. ինչ է կարդացվում և գրվում
 summary: LandXML 1.2 տարրերը և ատրիբուտները, որ CivilCraft-ը կարդում և գրում է, տարր առ տարր, և այն ամենը, ինչ բաց է թողնում։
 keywords: landxml, xml, cgpoints, surface, tin, breaklines, boundary, alignment, coordgeom, profile, profalign, pvi, paracurve, pipenetworks, struct, pipe, planfeatures, planfeature, հատկանշական գիծ, սխեմա
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft-ը գրում է LandXML 1.2 պաշտոնական անվանատարածքով և սխեմայի տեղադրությամբ։ Այն կարդում է ցանկացած ֆայլ, որի արմատային տարրն է `LandXML`, և վերցնում է ստորև թվարկված տարրերը անունով (անվանատարածքի նախածանցները անտեսվում են, տարբերակը չի ստուգվում)։ Նրա XML ընթերցիչը ընդունում է միայն հինգ ստանդարտ նշանակությունը և թվային նիշերի հղումները․ այն երբեք չի բեռնում DTD կամ արտաքին ֆայլ։ Քայլերի համար տես [Փոխանակել LandXML-ը](topic:landxml)։

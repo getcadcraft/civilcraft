@@ -2,7 +2,7 @@
 title: Ingresar una poligonal y ajustarla por la regla de la brújula
 summary: Escribí ángulos de campo o rumbos y distancias, revisá el cierre angular y lineal y la precisión, ajustá por la regla de la brújula y agregá las estaciones como puntos de relevamiento o el circuito como parcela.
 keywords: poligonal, poligonal cerrada, circuito, ángulos a la derecha, vista atrás, rumbos, distancias, cierre, error de cierre, precisión, regla de la brújula, bowditch, ajuste, relevamiento
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Poligonal ha'e peteĩ serie de tramos medidos: estación peteĩ-peteĩ pe ángulo (térã rumbo) ha peteĩ distancia peve ojeho hasta la próxima. Ejecutá **Ingresar una poligonal** bajo **Poligonal** en el panel derecho cuando nada esté seleccionado.

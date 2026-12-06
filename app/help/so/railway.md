@@ -2,7 +2,7 @@
 title: Naqshadaynta waddada tareenka
 summary: Ka dhig jid-hagaha waddo tareen: isbedelka dhamaadka (kolotoid, parabolad saddex-geesood, Bloss, Helmert, nuska-mawjadka sine, sine), kaadhka qalooca kasta oo leh kaadhkeeda isla-miisaanka, dhaawaca iyo xadka, xadadka qaabka waddada oo digniin ah, shaqaaqyada iyo isgoysyada saldhigyada, muuqaal ballaaran oo tareenka ku dhex socda, iyo waddo leh rails, sleepers iyo sariir ballast oo loo dhisay sida koridor, qorshe, goyn, qorshe-dhererka, 3D iyo tirooyinka.
 keywords: tareen, rail, railroad, waddo, qatar, metro, tram, kaadh, superelevation, dhaawaca kaadhka, kaadh xad-dhaaf ah, kaadh isla-miisaan, isbedel, isbedelka dhamaadka, kolotoid, parabolad saddex-geesood, bloss, helmert, nuska-mawjadka sine, cosine, balac, balaca caadiga ah, balaca ballaaran, balaca mitir, balaca yar, sleeper, tie, crosstie, ballast, sub-ballast, formation, cess, masaafada waddooyinka, 60E1, 54E1, UIC60, 115RE, 136RE, gradient kaadhka, xawaaraha isbedelka kaadhka, shaqaaq, lambarka shaqaaqa, frog, lambarka frog, lead, khadka xidhitaanka, xawaaraha kala firdhiska, cilad, cilad-koobaad, koobaadka cilada, balaca dhismaha, balaca culeyska, kinematic envelope, saldhig, balaca saldhigga, masaafada waddooyinka, gradient, vertical curve, radius ugu yar, LandXML cant
-from: 99de9745
+from: f67a6f13
 ---
 
 Jid-hagaha kasta wuxuu noqon karaa waddo tareen. Markaas qalooca wuxuu helaa isbedelo tareen iyo kaadh (kor-u-kaca rails-ka), koridorkiisana waxaa loo dhisaa sida waddo: rails oo ku taal sleepers, oo ku taal sariir ballast, oo lagu dhejiyay dhulka sida waddo. Shaqaaqyada iyo isgoysyada waxaa lagu daraa saldhigyada, waxaana la rari karaa muuqaal xad ah oo jid-hagaha ku dhex socda, kana hubi karaa waxa ku taagan dhinaca waddada.

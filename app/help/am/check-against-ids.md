@@ -2,7 +2,7 @@
 title: IFC ላኪውን በደንበኛ IDS ይፈትሹ
 summary: ደንበኛው ወይም የመንገድ ባለሥልጣኑ የሰጠዎትን .ids ፋይል ይጫኑ እና ከእሱ ጋር የማይስማማ እያንዳንዱን የተላከ አካል በችግሮች ውስጥ ይመልከቱ።
 keywords: ids, information delivery specification, buildingsmart, መስፈርቶች, ርክክብ, ፍተሻ, ማረጋገጫ, qa, ifc ላክ, ifc 4.3, አሰላለፍ, መንገድ, ግዥ
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## የሚያደርጉት

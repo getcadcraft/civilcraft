@@ -2,7 +2,7 @@
 title: Thiết kế đường ray
 summary: Biến một tuyến thành đường sắt: đoạn chuyển tiếp (clothoid, parabol bậc ba, Bloss, Helmert, nửa sóng sin, sin), siêu cao tại mỗi đường cong với siêu cao cân bằng, thiếu và thừa siêu cao, giới hạn siêu cao và hình học đường ray dưới dạng cảnh báo, ghi và đường chéo ghi theo cọc, bao khổ giới hạn quét dọc theo tuyến, và đường ray gồm ray, tà vẹt và nền đá balát được dựng như hành lang, trên bình đồ, mặt cắt, trắc dọc, 3D và khối lượng.
 keywords: đường sắt, ray, đường ray, tàu hỏa, tàu điện ngầm, tàu điện, siêu cao, thiếu siêu cao, thừa siêu cao, siêu cao cân bằng, đoạn chuyển tiếp, đường cong chuyển tiếp, clothoid, parabol bậc ba, bloss, helmert, nửa sóng sin, cosin, khổ đường, khổ tiêu chuẩn, khổ rộng, khổ mét, khổ hẹp, tà vẹt, tà vẹt ngang, đá balát, balát phụ, nền đường, lề đường sắt, khoảng cách tâm đường ray, 60E1, 54E1, UIC60, 115RE, 136RE, độ dốc siêu cao, tốc độ thay đổi siêu cao, ghi, mũi ghi, đường chéo ghi, tim ghi, số tim ghi, đoạn dẫn, đường cong khép, tốc độ đi ghi, khoảng cách an toàn, bao khổ giới hạn, khổ giới hạn, khổ giới hạn công trình, sân ga, khoảng cách sân ga, khoảng cách đường ray, độ dốc, đường cong đứng, bán kính tối thiểu, siêu cao LandXML
-from: 99de9745
+from: f67a6f13
 ---
 
 Mọi tuyến đều có thể là một đường ray. Khi đó các đường cong của tuyến nhận đoạn chuyển tiếp ray và siêu cao (độ nghiêng của ray), còn hành lang được dựng như một đường ray: ray đặt trên tà vẹt, nằm trên nền đá balát, và được san vào nền đất như đường bộ. Ghi và đường chéo ghi được đặt theo cọc, và có thể quét một bao khổ giới hạn dọc theo tuyến rồi kiểm tra với các vật nằm cạnh đường ray.

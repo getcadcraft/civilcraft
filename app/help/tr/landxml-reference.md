@@ -2,7 +2,7 @@
 title: LandXML: okunan ve yazılan
 summary: CivilCraft'ın okuduğu ve yazdığı LandXML 1.2 öğeleri ve öznitelikleri, öğe öğe; ve atladığı her şey.
 keywords: landxml, xml, cgpoints, yüzey, tin, kırılma çizgileri, sınır, eksen, coordgeom, profil, profalign, pvi, paracurve, pipenetworks, struct, boru, planfeatures, planfeature, özellik çizgisi, şema
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft, resmî ad alanı ve şema konumuyla LandXML 1.2 yazar. Kök öğesi `LandXML` olan her dosyayı okur ve aşağıdaki öğeleri ada göre alır (ad alanı önekleri yok sayılır; sürüm denetlenmez). XML okuyucusu yalnızca beş standart varlığı ve sayısal karakter başvurularını kabul eder; hiçbir zaman DTD ya da dış dosya yüklemez. Adımlar için bkz. [LandXML ile veri alışverişi](topic:landxml).

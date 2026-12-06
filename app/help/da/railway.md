@@ -2,7 +2,7 @@
 title: Projektér et jernbanespor
 summary: Gør et tracé til et jernbanespor: overgangskurver (klothoide, kubisk parabel, Bloss, Helmert, sinus halvbølge, sinus), overhøjde i hver kurve med ligevægtsoverhøjde, overhøjdemangel og overhøjdeoverskud, grænser for overhøjde og sporgeometri som advarsler, sporskifter og forbindelsesspor efter station, et frirum sweepet langs linjen og et spor med skinner, svellere og ballastlag bygget som korridoren, i plan, snit, længdeprofil, 3D og mængder.
 keywords: jernbane, skinne, jernbane, spor, tog, metro, sporvogn, overhøjde, overhøjdemangel, overhøjdeoverskud, ligevægtsoverhøjde, overgang, overgangskurve, klothoide, kubisk parabel, bloss, helmert, sinus halvbølge, cosinus, sporvidde, normalspor, bredspor, meterspor, smalspor, sveller, ballast, underballast, banelegeme, cess, sporafstand, 60E1, 54E1, UIC60, 115RE, 136RE, overhøjdegradient, ændringshastighed for overhøjde, sporskifte, tunge, sporskifte, forbindelsesspor, hjertestykke, hjertenummer, indledning, lukningskurve, afgrenende hastighed, frirum, lysprofil, kinematisk profil, perron, perronåbning, sporafstand, længdefald, lodret kurve, mindste radius, LandXML overhøjde
-from: 99de9745
+from: f67a6f13
 ---
 
 Ethvert tracé kan være et jernbanespor. Dets kurver får så overgangskurver og en overhøjde (skinnernes overhøjde), og korridoren bygges som et spor: skinner på svellere på et ballastlag, planeret ned i terrænet som en vej. Sporskifter og forbindelsesspor placeres på det efter station, og et frirum kan sweeppes langs det og kontrolleres mod det, der står ved siden af sporet.

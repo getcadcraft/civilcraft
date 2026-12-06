@@ -2,7 +2,7 @@
 title: Objets de forme libre
 summary: Importer sur le site une forme créée dans une autre application (STL, OBJ ou un élément de bibliothèque) ; elle repose sur le terrain ou y est creusée, et son volume, sa surface et son emprise sont comptés comme le reste.
 keywords: forme libre, objet personnalisé, sculpture, bac à plantes, banc, maillage, stl, obj, élément de bibliothèque, tient compte du terrain, suit le terrain, creuser dans le terrain, quantités, volume, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Un élément unique (un bac à plantes, un muret de banc, une sculpture, un monticule de jeu) peut être créé dans ModelCraft ou PartCraft, puis placé ici, afin qu'il figure dans le même modèle et les mêmes nomenclatures que tous les autres éléments.

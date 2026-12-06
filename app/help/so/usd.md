@@ -2,7 +2,7 @@
 title: Dhoofi goobta 3D ee USD ahaan
 summary: Qor muuqaalka goobta 3D (dusha, jeexyada, jeexyada jidka, tuubooyinka iyo barooyinka sahan dhulka) USD ahaan, iyada oo saxda ah tirada iyo koorodinadaha.
 keywords: usd, usda, usdc, usdz, openusd, dhoofin, 3d, goob, dusha, jeexa, jeexyada jidka, barooyinka sahan dhulka, koorodinado, isku-dhis qaabka
-from: e7be08ec
+from: 4dc192f0
 ---
 
 Muuqaalka 3D, {{ui:USD}} oo ku taal dhinaca {{ui:GLB}} iyo {{ui:OBJ}} wuxuu qoraa waxa muuqaalku muujinayo oo USD ah.

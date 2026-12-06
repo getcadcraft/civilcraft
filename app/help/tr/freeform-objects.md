@@ -2,7 +2,7 @@
 title: Serbest biçimli nesneler
 summary: Başka bir uygulamada yapılmış bir şekli (STL, OBJ ya da bir kütüphane öğesi) sahaya getirin; zemine oturur ya da içine kesilir ve hacmi, alanı ve taban izi diğerleri gibi sayılır.
 keywords: serbest biçimli, özel nesne, heykel, saksı, oturma, ağ, stl, obj, kütüphane öğesi, araziye duyarlı, zemini takip et, zemine kes, miktarlar, hacim, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Tek seferlik bir özellik (bir saksı, bir oturma duvarı, bir heykel, bir oyun tepesi) ModelCraft ya da PartCraft'ta yapılabilir ve buraya yerleştirilebilir; böylece diğer her şeyle aynı modelde ve listelerde yer alır.

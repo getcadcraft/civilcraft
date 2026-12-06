@@ -2,7 +2,7 @@
 title: Hlutir úr línum, haldið tengdum
 summary: Búðu til lagningu, gróðursvæði, beð, limgerði, stíg, vegg, kantstein, þrep, rampa, pall, skurð eða einkennalínu úr línu; hluturinn fylgir þegar línan hreyfist, þar til þú rýfur tenginguna.
 keywords: úr línu, línur, DWG, DXF, tenging, tengt, fylgja, endurbyggja, rjúfa tengingu, einkennalína, einkennalína úr línum, innflutt lag, útlína, supercad studio, teikningarlína
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Lína úr línu}} (Landslag › {{ui:Meira}}): smelltu á einkennalínu, eða línu eða útlínu innflutts DWG/DXF-lags. Lokuð lína getur búið til lagningu, grasflöt, gróðurbeð, engi, þekju, beð eða pall; opin lína stíg, vegg, kantstein, þrep (fyrsti og síðasti punktur þess), rampa, limgerði eða skurð. Hvor tegundin sem er getur búið til **einkennalínu**, nema einkennalína sjálf.

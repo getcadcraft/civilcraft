@@ -2,7 +2,7 @@
 title: Växtposter, sorter och levererade storlekar
 summary: Projektets egna växtlista som en tabell: sorter, levererade storlekar (behållare, rotklump, stamomfång, fri stam), täthet, specifikationsanteckningar, CSV in och ut; varje placerad växt anger en storlek; växtsymboler efter skala och egna symboler och 3D-modeller.
 keywords: växttabell, växtdatabas, sort, kultivar, levererad storlek, behållare, rotklump, bar rot, stamomfång, fri stam, täthet, växter per kvadratmeter, specifikation, specifikationsanteckning, växtsymbol, block, egen symbol, 3D-växt, detaljnivå, skala
-from: 12251beb
+from: 45a1647d
 ---
 
 Öppna {{ui:Växtlista}} från gruppen Landskap, menyn {{ui:Mer}}, eller från avsnittet Växter. Varje rad är en växtpost i projektets egen lista (en post från växtlistan kopieras in när du lägger till den). Varje redigering kontrolleras som en importerad fil, och är ett steg i Ångra.

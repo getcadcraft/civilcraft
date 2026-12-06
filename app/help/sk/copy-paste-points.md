@@ -2,7 +2,7 @@
 title: Výber, kopírovanie a prilepovanie meračských bodov
 summary: Vyberte merané body kliknutím, klávesom Shift a rámčekom alebo všetky naraz; kopírujte, vystrihujte, prilepujte, prilepujte na rovnaké miesto, duplikujte a zmažte ich s novými číslami bodov, ktoré sa nikdy nezhodujú; prilepujte riadky bodov z tabuľky a do tabuľky.
 keywords: kopírovať, prilepiť, vystrihnúť, duplikovať, zmazať body, vybrať body, vybrať všetko, rámček výberu, okno, schránka, tabuľka, csv, prečíslovanie, čísla bodov, prilepiť na rovnaké miesto, klón, vytyčovanie
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Merané body možno kopírovať a prilepovať v rámci projektu, medzi projektmi v dvoch kartách prehliadača a do tabuľky a z nej. Každá zmena je jeden krok späť a povrch sa hneď znova vytvorí z nových bodov.

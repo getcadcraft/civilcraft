@@ -2,7 +2,7 @@
 title: Enheder, stationer og talformater
 summary: Fod- og meterprojekter, hvordan stationer, hældninger, sideskråninger, retninger, arealer, volumener og rørdimensioner skrives og indtastes, og hvad ændring af enheder gør.
 keywords: indtast længde, regning, lommeregner, sum, brøk, fod og tommer, 4+7/16, enheder, fod, US survey-fod, meter, metrisk, imperial, stationsformat, stationering, hældning, procent, sideskråning, h:v, retning, kubikyard, diameter
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Projektenheder

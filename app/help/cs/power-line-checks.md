@@ -2,7 +2,7 @@
 title: Kontroly elektrických vedení
 summary: Co CivilCraft kontroluje na každém vedení a kabelu, vždy aktuálně: světlé výšky, rozteče, výkyv, vytržení, zatížení podpěr a jejich dimenzování, armatury, kotvení, základy, chybějící údaje, připojení, přetížení a úbytek napětí.
 keywords: kontroly, světlá výška, překážka, křížení, rozteč fází, výkyv izolátoru, vytržení, zatížení podpěry, jmenovité zatížení, dimenzování, základ, kotvení, armatura, traverza, úbytek napětí, přetížení, chybějící údaje, odpojeno
-from: e6a0da47
+from: 414c878e
 ---
 
 **Kontroly** v části Elektrická vedení vypisují každý problém: červeně to, co nevyhovuje, oranžově varování. Kliknutím na problém vyberete vedení, podpěru, kabel nebo zařízení, kterého se týká. Nevyhovující podpěry a rozpětí jsou při otevřeném pracovním prostoru na půdorysu obkrouženy červeně.

@@ -2,7 +2,7 @@
 title: Tracer le plan en PDF
 summary: Tracer l'ensemble ou la vue actuelle en PDF vectoriel sur une feuille standard, à une échelle d'ingénierie ou métrique, en couleurs de calques ou en noir.
 keywords: tracer, imprimer, pdf, feuille, échelle, format de papier, feuille de plan, publier, cartouche, flèche du nord, échelle graphique
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} trace le plan en PDF vectoriel sur une feuille, avec un cartouche, une flèche du nord et une échelle graphique. Le PDF est produit dans le navigateur et téléchargé ; il ne passe pas par la boîte de dialogue d'impression du navigateur.

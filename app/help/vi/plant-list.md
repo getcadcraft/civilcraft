@@ -2,7 +2,7 @@
 title: Danh sách cây
 summary: Khoảng 420 cây ôn đới và Địa Trung Hải phổ biến, kèm kích thước, khả năng chịu lạnh, ánh sáng và nước, có thể tìm kiếm bằng mọi ngôn ngữ, cùng danh sách cây riêng của bạn được lưu với dự án.
 keywords: danh sách cây, cơ sở dữ liệu cây, loài, tên khoa học, tên thông thường, bảng màu cây, danh mục vườn ươm, vùng chịu lạnh, csv, nhập cây, xuất cây, cây của tôi, danh sách cây thân gỗ, danh sách cây bụi, plantas, thư viện cây
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Mục **Cây trồng** trong bảng bên trái liệt kê mọi cây bạn có thể đặt. Nhấn một cây để xem kích thước và chọn nó làm cây mà **Cây**, **Luống** và **Hàng rào cây** sử dụng.

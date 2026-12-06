@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "name": "CabinetCraft",
   "tab": "CabinetCraft",
   "view.job": "Traballo",

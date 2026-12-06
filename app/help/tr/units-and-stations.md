@@ -2,7 +2,7 @@
 title: Birimler, istasyonlar ve sayı biçimleri
 summary: Feet ve metre projeleri; istasyonların, eğimlerin, yan şevlerin, yön açılarının, alanların, hacimlerin ve boru ölçülerinin nasıl yazılıp girildiği; birimleri değiştirmenin ne yaptığı.
 keywords: uzunluk yazma, aritmetik, hesap makinesi, toplam, kesir, feet ve inç, 4+7/16, birimler, feet, US survey feet, metre, metrik, emperyal, istasyon biçimi, istasyonlama, eğim, yüzde, yan şev, h:v, yön açısı, cu yd, çap
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Proje birimleri

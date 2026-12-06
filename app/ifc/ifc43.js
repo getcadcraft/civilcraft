@@ -112,7 +112,7 @@ export function read43(file, { world = false } = {}) {
   const un = unitScales(g);
   const L = un.length;
   const out = { schema: file.fileSchema || file.schemaName, is43, units: { length: un.length, area: un.area, volume: un.volume, mass: un.mass }, facilities: [], elements: [], alignments: [], counts: {}, problems };
-  if (!is43) problems.push(P('ifc43.schema', 'note', { schema: out.schema }, 'This file is ' + out.schema + '. Roads, railways, bridges, courses, kerbs, rails and the other infrastructure classes exist only in IFC4X3, so none can be read from it.'));
+  if (!is43) problems.push(P('ifc43.schema', 'note', { schema: out.schema }, 'This file is ' + out.schema + '. Roads, railways, bridges, courses, curbs, rails and the other infrastructure classes exist only in IFC4X3, so none can be read from it.'));
 
   // ---- spatial structure: aggregation parents, containment
   const parentOf = new Map();
@@ -415,7 +415,7 @@ export function write43(spec) {
     const curve = w.ent('IfcCompositeCurve', { Segments: Lst(segs), SelfIntersect: '.F.' });
     const rep = w.ent('IfcShapeRepresentation', { ContextOfItems: cAxis, RepresentationIdentifier: S('Axis'), RepresentationType: S('Curve3D'), Items: Lst([curve]) });
     const al = w.ent('IfcAlignment', { GlobalId: gid('alignment|' + ai), Name: S(a.name || 'Alignment ' + (ai + 1)), ObjectPlacement: w.ent('IfcLocalPlacement', { RelativePlacement: WCS }),
-      Representation: w.ent('IfcProductDefinitionShape', { Representations: Lst([rep]) }), PredefinedType: '.USERDEFINED.', ObjectType: S('Centreline') });
+      Representation: w.ent('IfcProductDefinitionShape', { Representations: Lst([rep]) }), PredefinedType: '.USERDEFINED.', ObjectType: S('Centerline') });
     alignments.push({ id: al, curve, length: at, related: [] });
     counts.alignments++;
   }

@@ -2,7 +2,7 @@
 title: Schleppkurven von Fahrzeugen
 summary: Ein Fahrzeug mit bis zu drei Anhängern entlang einer Freilinie oder einer Trasse vorwärts oder rückwärts fahren lassen und die überstrichene Fläche, die Radspuren, den Lenkeinschlag und die Stelle sehen, an der es einknickt.
 keywords: Schleppkurve, Wendekurve, Fahrzeugschleppkurve, Wendeschablone, Bemessungsfahrzeug, Lkw, Bus, Anhänger, Sattelanhänger, Rückwärtsfahren, Rückwärtsfahrt, Einknicken, Knickwinkel, Lenkanschlag, Schleppabweichung, Radspur, Laderampe, Wenderadius
-from: 8caafb8a
+from: b5632960
 ---
 
 Eine Schleppkurve lässt ein Fahrzeug entlang einer Linie fahren und zeigt die Fläche des Geländes, über die sein Aufbau fährt. Verwenden Sie sie, um zu prüfen, ob ein Lkw eine Ecke nehmen, eine Laderampe erreichen oder einen Anhänger ohne Verlassen der Befestigung einrangieren kann.

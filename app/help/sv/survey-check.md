@@ -2,7 +2,7 @@
 title: Kontrollera en mätritning vid import
 summary: Läs nivåer som skrivits som text eller i blockattribut som mätpunkter, och kontrollera en DWG eller DXF för fel enheter, inget koordinatsystem, ett avlägset origo, platta höjdkurvor, udda nivåer och dubblerade punkter innan du bygger mark av den.
 keywords: mätkontroll, importkontroll, mätnivåer, punkthöjder, textnivåer, nivåer som text, attribut, enheter, koordinatsystem, långt från origo, höjdkurvor vid noll, avvikande värden, dubbletter, problem, landskapsarkitekt, mätritning
-from: d46acd24
+from: 32563ff1
 ---
 
 En mätritning kan se rätt ut och ändå vara fel för en mark: dess enheter kan vara gissade, dess höjdkurvor kan ligga platt på höjden 0, eller dess nivåer kan vara skrivna som text som inte alls är geometri. Avsnittet **Mätnivåer och kontroll** i dialogrutan {{ui:Linjer}} (se [Öppna en DWG- eller DXF-fil som linjer](topic:open-dwg-dxf)) läser av de nivåerna och säger vad som ser fel ut innan något läggs till.

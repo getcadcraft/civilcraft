@@ -2,7 +2,7 @@
 title: Aree piantumate: prati, aiuole, prati fioriti, coperture del suolo
 summary: Aree piantumate come oggetti con una stratificazione (terriccio, pacciame, telo, bordatura), una miscela di piante e una quota finita facoltativa; si ritagliano da sole attorno a pavimentazioni, muri e gradini, e forniscono area netta, volumi, lunghezza della bordatura e conteggi delle piante.
 keywords: area piantumata, prato, tappeto erboso, aiuola, bordura, prato fiorito, copertura del suolo, terriccio, pacciame, telo, telo antierbe, bordatura, quota finita, quantità, area netta, ritaglio
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Aree}} nel gruppo Paesaggio disegna un **prato**, un'**aiuola piantumata**, un **prato fiorito** o una **copertura del suolo**: fare clic sui suoi angoli e premere {{key:Enter}}. Un'aiuola o una copertura del suolo inizia riempita con la pianta scelta nella sezione Piante; un prato non ha piante.

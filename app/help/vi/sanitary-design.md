@@ -2,7 +2,7 @@
 title: Tính lưu lượng thiết kế thoát nước thải và kiểm tra cống
 summary: Nhập số người và diện tích đổ vào tại mỗi hố ga của mạng thoát nước thải; CivilCraft cộng dồn xuống mạng, tính lưu lượng đỉnh với hệ số đỉnh và thấm, rồi kiểm tra khả năng chứa và vận tốc của mỗi ống.
 keywords: thoát nước thải, cống, cống thoát nước thải, nước thải, lưu lượng thiết kế, lưu lượng đỉnh, hệ số đỉnh, harmon, babbitt, thấm, dân số, trên đầu người, phần trăm đầy, tự làm sạch, vận tốc, định cỡ ống, bảng thiết kế
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Tính lưu lượng thiết kế thoát nước thải làm việc trên [mạng ống](topic:pipe-network) khi {{ui:Type}} của nó là {{ui:Sanitary}}. Khi không chọn gì, bảng bên phải khi đó hiển thị **Lưu lượng thiết kế thoát nước thải** ở nơi mạng thoát nước mưa hiển thị thoát nước mưa.

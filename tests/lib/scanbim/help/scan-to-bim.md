@@ -13,14 +13,14 @@ Scan to BIM reads a point cloud you have already opened and proposes a first mod
 ## Steps
 
 1. Open a model in BimCraft, switch on **Point clouds** in Settings, General, Add-ons, and build your cloud there (LAS, LAZ, E57, PLY, PCD, PTX, XYZ or PTS). Use the Point clouds tab to clean stray points first.
-2. Switch on **Scan to BIM** and open its tab. It says which cloud is open and whether the cloud lines up with the model or is centred on it.
+2. Switch on **Scan to BIM** and open its tab. It says which cloud is open and whether the cloud lines up with the model or is centered on it.
 3. **Find the floors.** The add-on looks at the heights of all the points. Where many points lie on one level it finds a flat surface. The lowest is a floor. A surface at least 1.8 m above it is its ceiling. If it guessed wrong, type the floor and ceiling heights.
 4. Choose a floor and press **Propose**. For walls it cuts a slice 1.2 m over the floor and finds the long thin runs of points, as the plan-trace in BimCraft's Scan menu does. For each wall it reads the rest of the storey's points to get its height and, when both faces were scanned, its thickness. Doors and windows are gaps in the wall's own points.
 5. Look at the table. Untick what you do not want, type a new thickness, height, width or sill, then press **Show on the plan** to see the proposals on the level, or **Accept ticked** to draw them. Accepting is one undo step. **Reject all** drops everything.
 
 ## How far from the points
 
-Every proposal carries a number in millimetres: how far it sits from the scanned points, with the number of points it was measured on.
+Every proposal carries a number in millimeters: how far it sits from the scanned points, with the number of points it was measured on.
 
 - A **wall**: the spread of the points that lie on its faces (within 60 mm), around the face. Points of other walls meeting it are not counted.
 - A **door or window**: the gap between each proposed edge and the nearest point beside it, and the number of points left inside the opening.

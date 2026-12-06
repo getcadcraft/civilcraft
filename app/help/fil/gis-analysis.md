@@ -2,7 +2,7 @@
 title: Suriin ang mga GIS layer
 summary: Buffer, overlay (intersect, union, erase, dissolve), spatial join, piliin ayon sa attribute, at sukatin ang mga GIS layer sa isang project, bawat isa bilang bagong layer na maaari mong i-undo.
 keywords: gis, analysis, buffer, overlay, intersect, union, erase, clip, dissolve, spatial join, join, piliin ayon sa attribute, query, where, expression, statistics, lawak, haba, perimeter, sukatin, parcels, easement, setback, shapefile, geopackage, attribute table
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Kapag may GIS layers na ang project (tingnan ang [I-import ang datos ng GIS](topic:gis-import)), ang button na **Analyze** sa GIS group (tina-type bilang `GISANALYSIS`, `ANALYZE` o `BUFFER`) ay magbubukas ng panel na may limang tab. Nananatili itong bukas sa tabi ng plano, kaya ang piliin mo ay iginuguhit sa plano habang nagtatrabaho ka.

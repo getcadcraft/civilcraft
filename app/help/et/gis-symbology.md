@@ -2,7 +2,7 @@
 title: Kihi värvimine atribuudi järgi
 summary: Värvi GIS-kihi objektid välja väärtuste järgi (üks värv väärtuse kohta või arvuvahemike järgi), suurenda punkte arvu järgi, tooni hulknurki ja näita joonisel legendi.
 keywords: sümboolika, stiil, värv, liigitatud, graduaalne, unikaalsed väärtused, võrdne intervall, kvantiil, looduslikud piirid, jenks, gradient, värvipimedus, legend, suurus, punktid, koropleet, klassid, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Ava kihi **kolme punkti** menüü GIS-kihtide loendis ja vali {{ui:Stiil atribuudi järgi…}}.

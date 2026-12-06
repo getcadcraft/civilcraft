@@ -2,7 +2,7 @@
 title: Ange ett polygontåg och justera det med kompassregeln
 summary: Skriv in vinklar eller riktningsvinklar och avstånd, kontrollera vinkel- och längdmisslutningen samt precisionen, justera med kompassregeln och lägg till stationerna som punkter eller slingan som fastighet.
 keywords: polygontåg, slutet polygontåg, slinga, högervinklar, bakåtsikt, riktningsvinklar, avstånd, misslutning, precision, kompassregeln, bowditch, justering, mätning
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Ett polygontåg är en följd av uppmätta sträckor: vid varje station en vinkel (eller en riktningsvinkel) och ett avstånd till nästa. Klicka på **Ange ett polygontåg** under **Polygontåg** i högerpanelen när inget är markerat.

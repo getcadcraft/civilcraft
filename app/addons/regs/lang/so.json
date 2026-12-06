@@ -106,6 +106,8 @@
   "regs.auth.community": "Bulsho",
   "regs.where.egress": "Albaabka baxsashada",
   "regs.where.guard": "Ilaaliye",
+  "regs.where.door": "Albaab",
+  "regs.where.ramp": "Rambo",
   "regs.sheet.button": "Xaashida koobka xeerka",
   "regs.sheet.title": "Koob xeerka",
   "regs.sheet.file": "koob xeerka",

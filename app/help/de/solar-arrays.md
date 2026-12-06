@@ -1,37 +1,37 @@
 ---
-title: Solaranlagen auf dem Gelände anordnen
-summary: Bodenmontierte Modultische innerhalb einer Parzelle oder eines Plateaus platzieren, mit Reihenabständen, die auf das tatsächliche Gelände jeder Reihe abgestimmt sind, steiles Gelände frei lassen, den Jahresertrag berechnen und die Modultische im Plan und in 3D anzeigen.
-keywords: Solar, PV, Photovoltaik, Anlage, Freiaufstellung, Modultische, Reihen, Reihenabstand, Verschattung, Gelände, Gefälle, Pfähle, Ertrag, kWp, Energie, Horizont
-from: 95593fd6
+title: Solarfelder auf dem Gelände aufstellen
+summary: Bodenmontierte Solartische innerhalb einer Parzelle oder eines Plateaus platzieren, mit Reihenabständen, die auf dem Gelände jedes Tisches passen, steiles Gelände frei lassen, die Jahresenergie berechnen und die Tische im Plan und in 3D zeigen.
+keywords: Solar, PV, Photovoltaik, Feld, Bodenmontage, Tische, Reihen, Reihenabstand, Verschattung, Gelände, Gefälle, Pfähle, Ertrag, kWp, Energie, Horizont
+from: 922eaa20
 ---
 
 ## Was Sie lernen
 
-Wie Sie ein Feld mit Modultischen auf einem nicht ebenen Gelände anordnen und was die Zahlen bedeuten. Öffnen Sie es über Geländemodell › Mehr › Solaranlagen.
+Wie Sie ein Feld mit Solartischen auf einem nicht ebenen Gelände anlegen und was die Zahlen bedeuten. Öffnen Sie es über Geländemodell › Mehr › Solarfelder (auf einem Menüband: die Registerkarte {{ui:Grundstück}}, unter dem Pfeil der Gruppe {{ui:Geländeplanung}}).
 
-## Modultische anordnen
+## Die Tische auslegen
 
-1. Wählen Sie **Wo**: eine Parzelle oder ein Plateau des Projekts oder geben Sie die Eckpunkte eines Bereichs ein. Markieren Sie alle Plateaus oder Parzellen, die **frei** bleiben müssen (ein Gebäude, ein Teich).
-2. Geben Sie den **Breiten- und Längengrad** des Standorts ein. Die Sonne hängt davon ab; hier wird nichts geschätzt. Hat das Projekt ein Koordinatensystem, übernimmt **Aus dem Koordinatensystem übernehmen** die Werte.
-3. Legen Sie die Neigung, die Ausrichtung (leer bedeutet nach Süden), die Anzahl der Module pro Modultisch sowie Leistung und Größe des Moduls fest. Die Modulwerte sind zunächst allgemeine Werte und entsprechend gekennzeichnet; geben Sie Ihre eigenen Werte ein.
-4. Drücken Sie **Modultische anordnen**. Das Dialogfeld zeigt die Anzahl der Modultische und Module, die Größe in kWp und den Abstand von Reihe zu Reihe.
+1. Wählen Sie **Wo**: eine Parzelle oder ein Plateau des Projekts, oder tippen Sie die Ecken eines Bereichs ein. Haken Sie alle Plateaus oder Parzellen an, die **frei** bleiben müssen (ein Gebäude, ein Teich).
+2. Tippen Sie den **Breiten- und Längengrad** des Geländes ein. Von ihnen hängt die Sonne ab; nichts wird geraten. Hat das Projekt ein Koordinatensystem, füllt **Aus dem Koordinatensystem übernehmen** sie aus.
+3. Legen Sie die Neigung fest, die Ausrichtung (leer bedeutet zum Äquator), wie viele Module einen Tisch bilden, und die Leistung und Größe des Moduls. Die Modulwerte beginnen als allgemeine Werte und sind so gekennzeichnet; tragen Sie Ihre eigenen ein.
+4. Drücken Sie **Tische auslegen**. Das Fenster nennt die Anzahl der Tische und Module, die Größe in kWp und den Abstand von Reihe zu Reihe.
 
-Jeder Modultisch ist eine Spalte im Bereich, die von vorn gesetzt und nach hinten fortgeführt wird. Ein Modultisch wird nur dort platziert, wo das Gelände darunter innerhalb der Gefällegrenze liegt, innerhalb des Bereichs und des Abstands zur Grenze, und wo die benötigten Pfähle nicht höher sind als die eingestellte Grenze. Stellen, die die Bedingungen nicht erfüllen, bleiben frei; das Dialogfeld zeigt an, wie viele es sind und warum.
+Jeder Tisch ist eine Spalte im Bereich, von vorn platziert und nach hinten abgegangen. Ein Tisch wird nur dort gesetzt, wo das Gelände darunter innerhalb der Neigungsgrenze liegt, innerhalb des Bereichs und des Abstands zur Grenze, und wo die Pfähle, die er braucht, nicht höher sind als die von Ihnen festgelegte Grenze. Stellen, an denen das nicht gelingt, bleiben frei, und das Fenster sagt, wie viele es sind und warum.
 
-## Reihenabstände richten sich nach dem Gelände
+## Die Reihen sind für das Gelände bemessen
 
-Auf ebenem Gelände stehen die Reihen im üblichen Abstand ohne Verschattung: Der Schatten einer Reihe zur Mittagszeit an der Wintersonnenwende darf nicht die untere Kante der dahinterliegenden Reihe erreichen. An einem Hang wendet CivilCraft dieselbe Regel auf das Gelände an, auf dem die nächste Reihe tatsächlich steht. Steigt das Gelände hinter einem Modultisch an, können die Reihen näher beieinander stehen; fällt es ab, stehen sie weiter auseinander. Das Dialogfeld zeigt den kleinsten, den größten und den mittleren Abstand neben dem Abstand auf ebenem Gelände, damit Sie sehen, welche Wirkung das Gelände hat.
+Auf ebenem Gelände stehen die Reihen im üblichen Abstand ohne Verschattung: Der Schatten einer Reihe um Mittag zur Wintersonnenwende darf die untere Kante der Reihe dahinter nicht erreichen. Am Hang wendet CivilCraft dieselbe Regel auf das Gelände an, auf dem die nächste Reihe tatsächlich steht. Wo das Gelände hinter einem Tisch ansteigt, können die Reihen näher stehen; wo es abfällt, stehen sie weiter auseinander. Das Fenster zeigt den kleinsten, den größten und den mittleren Abstand neben dem Abstand auf ebenem Gelände, damit Sie sehen, was das Gelände bewirkt hat.
 
-Die Ebene eines Modultisches wird auf Pfählen angehoben, bis jeder Messpunkt darunter den eingestellten Mindestabstand zum Gelände hat. Die höchste Pfahllänge wird im Ergebnis angezeigt.
+Die Ebene eines Tisches wird auf Pfählen angehoben, bis jeder Messpunkt darunter die Freiheit über dem Gelände hat, die Sie festgelegt haben. Der höchste Pfahl erscheint im Ergebnis.
 
 ## Die Jahresenergie
 
-**Jahresenergie** berechnet das Licht auf der geneigten Ebene für einen repräsentativen Tag jedes Monats, die Zelltemperatur, die eingegebenen Verluste, die gegenseitige Verschattung der Modultische und die Hügel am Horizont, die die Sonne verdecken. Der Himmel wird als wolkenlos angenommen, daher ist das Ergebnis eine obere Grenze; reales Wetter liefert weniger. Es handelt sich um eine Schätzung für die frühe Entwurfsphase, nicht um einen Ertragsbericht.
+**Jahresenergie** berechnet das Licht auf der geneigten Ebene für einen typischen Tag jedes Monats, die Zellentemperatur, die eingegebenen Verluste, die gegenseitige Verschattung der Tische und die Hügel am Horizont, die die Sonne verdecken, nehmen ihr Licht weg. Der Himmel ist ein wolkenloser Himmel, daher ist das Ergebnis eine obere Grenze; reales Wetter ergibt weniger. Es ist eine Schätzung für den frühen Entwurf, kein Ertragsbericht.
 
 ## Speichern
 
-**Im Projekt speichern** sichert die Eingaben und Ergebnisse in der Projektdatei; die Modultische werden beim Öffnen der Datei aus dem Gelände neu berechnet, sodass eine geänderte Geländefläche sie verschiebt. Sie werden im Plan und in 3D angezeigt (Anzeigen › Solaranlagen). Die Tabelle der Modultische lässt sich als CSV herunterladen. Ein Schritt von Rückgängig entfernt eine Anlage oder stellt sie wieder her.
+**Im Projekt speichern** behält die Eingaben und die Zahlen in der Projektdatei; die Tische werden beim Öffnen der Datei aus dem Gelände neu berechnet, sodass sich eine geänderte Oberfläche auf sie auswirkt. Sie werden im Plan und in 3D angezeigt (Anzeigen › Solarfelder). Die Tischliste lädt als CSV herunter. Ein Rückgängig-Schritt entfernt ein Feld oder stellt es wieder her.
 
 ## Noch nicht umgesetzt
 
-Wetterdaten anstelle des klaren Himmels, Modultische, die dem Gelände in Ost-West-Richtung folgen, Nachführungen sowie die elektrische Planung (Strings, Leitungen, Wechselrichter) in CivilCraft. Der Bereich Solar-PV von BimCraft enthält Strings und das Einliniendiagramm für Dächer.
+Wetterdaten anstelle des wolkenlosen Himmels, Tische, die dem Gelände in Ost-West-Richtung folgen, Nachführungen und die elektrische Auslegung (Stränge, Leitungen, Wechselrichter) in CivilCraft. Das Fenster Solar-PV von BimCraft hat Stränge und das Einlinienschema für Dächer.

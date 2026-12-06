@@ -2,7 +2,7 @@
 title: Réteg stílusa attribútum alapján
 summary: A GIS-réteg elemeinek színezése egy mező értékei szerint (értékenként egy szín, vagy számtartományonként), pontok méretezése egy számmal, poligonok árnyalása és jelmagyarázat a terven.
 keywords: szimbólum, stílus, szín, színezés, kategorizált, fokozatos, egyedi értékek, egyenlő intervallum, kvantilis, természetes törések, jenks, színskála, színvakság, jelmagyarázat, méret, pontok, choropleth, osztályok, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Nyissa meg a réteg **három pont** menüjét a GIS-rétegek listájában, és válassza a {{ui:Stílus attribútum szerint…}} lehetőséget.

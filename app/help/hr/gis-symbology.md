@@ -2,7 +2,7 @@
 title: Oboji sloj prema atributu
 summary: Obojite značajke GIS sloja prema vrijednostima polja (jedna boja po vrijednosti ili po rasponima brojeva), veličinom točaka prema broju, tonirajte poligone i prikažite legendu na tlocrtu.
 keywords: simbologija, stil, boja, kategorizirano, stupnjevano, jedinstvene vrijednosti, jednaki intervali, kvantil, prirodni prekidi, jenks, paleta, daltonizam, legenda, veličina, točke, kloroplet, klase, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Otvorite izbornik s **tri točkice** sloja u popisu GIS slojeva i odaberite {{ui:Stiliziraj po atributu…}}.

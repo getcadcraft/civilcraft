@@ -2,7 +2,7 @@
 title: Atrast rīku vai iestatījumu
 summary: Nospiediet Ctrl+K un ierakstiet dažus burtus, lai palaistu jebkuru rīku, mainītu iestatījumu vai atvērtu palīdzības tematu.
 keywords: meklēt, atrast, komandu palete, ātrā atvēršana, palaist komandu, ctrl k, cmd k, rīks, iestatījums, īsceļš
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Katrai lietotnei ir meklēšanas lauks tās rīkiem, iestatījumiem un šai palīdzībai. Jums nav jāzina, kur rīks atrodas rīkjoslā.

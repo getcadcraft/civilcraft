@@ -194,8 +194,17 @@ export function mountFiles(ctx) {
   function importPoints(text, name, ownUnit = null) {   // ownUnit: the unit of a list the app itself supplies (the sample site)
     const dlg = ui.imp, $d = (s) => dlg.querySelector(s);
     let res = null;
+    // 0.13 D9.6: a column after the format's own can be the second reading (cokriging); None is the start, never guessed
+    const fillSecond = () => {
+      const sel = $d('[data-imp-second]'), keep = sel.value, ex = res.extras || [];
+      const same = ex.length === sel.options.length - 1 && ex.every((x, k) => sel.options[k + 1].value === String(x.i));
+      if (!same) sel.replaceChildren(el('option', { value: '' }, t('ui.imp.second.none')), ...ex.map((x) => el('option', { value: String(x.i) }, x.name || t('cv.imp.second.col', { n: x.i + 1 }))));
+      sel.value = ex.some((x) => String(x.i) === keep) ? keep : '';
+      for (const n of dlg.querySelectorAll('[data-imp-second],[data-imp-second-label],[data-imp-second-note]')) n.hidden = !ex.length;
+    };
     const parse = () => {
-      res = parsePoints(text, { format: $d('[data-imp-format]').value, prefer: ctx.settings.order });
+      res = parsePoints(text, { format: $d('[data-imp-format]').value, prefer: ctx.settings.order, second: $d('[data-imp-second]').value });
+      fillSecond();
       $d('[data-imp-file]').textContent = name;
       const delimKey = { ',': 'cv.imp.delim.comma', '\t': 'cv.imp.delim.tab', ';': 'cv.imp.delim.semi', ws: 'cv.imp.delim.space' }[res.delimiter];
       const delim = delimKey ? t(delimKey) : '—';
@@ -209,11 +218,12 @@ export function mountFiles(ctx) {
         el('thead', {}, el('tr', {}, ...[t('sk.c.point'), t('pt.props.northing'), t('pt.props.easting'), t('pt.props.elev'), t('pt.props.desc')].map((h) => el('th', { scope: 'col' }, h)))),
         el('tbody', {}, ...rows.map((p) => el('tr', {}, el('td', {}, p.n), el('td', { className: 'num' }, fixed(p.y, 3)), el('td', { className: 'num' }, fixed(p.x, 3)), el('td', { className: 'num' }, p.z === null ? '—' : fixed(p.z, 3)), el('td', {}, p.d))))) : '');
       $d('[data-imp-bad]').replaceChildren(res.bad.length ? el('div', { className: 'cv-report' }, el('p', {}, t('cv.imp.bad.head')), el('ul', {}, ...res.bad.slice(0, 25).map((b) => el('li', {}, t('cv.imp.bad.line', { line: b.line, why: b.why, text: b.text.slice(0, 60) })))), res.badCount > 25 ? el('p', {}, t('cv.imp.bad.more', { count: num(res.badCount - 25) })) : '') : '');
+      if ($d('[data-imp-second]').value !== '' && res.points.length) $d('[data-imp-summary]').textContent += ' ' + t('cv.imp.second.n', { n: res.points.length - res.secondSkipped, skipped: res.secondSkipped });
       $d('[data-imp-ok]').disabled = !res.points.length;
     };
-    $d('[data-imp-format]').value = 'auto';
+    $d('[data-imp-format]').value = 'auto'; $d('[data-imp-second]').replaceChildren();
     parse();
-    $d('[data-imp-format]').onchange = parse;
+    $d('[data-imp-format]').onchange = parse; $d('[data-imp-second]').onchange = parse;
     $d('[data-imp-ok]').onclick = async () => {
       dlg.close('ok');
       // GIS: latitude/longitude → project coordinates through the project's system, or one picked now (gis-vector-ui.js)
@@ -284,7 +294,7 @@ export function mountFiles(ctx) {
 
   function exportLandXml() {
     const s = ctx.project.state, r = ctx.eg();
-    if (!ctx.project.points.length && !r.surface && !s.alignments.length && !(s.features || []).length) { say(t('cv.export.none')); return; }
+    if (!ctx.project.points.length && !r.surface && !s.alignments.length && !(s.features || []).some((f) => !f.construction)) { say(t('cv.export.none')); return; }
     const surfaces = [];
     if (r.surface) surfaces.push({ name: s.surface.name || t('surface.eg'), desc: t('surface.eg'), surface: r.surface, breaklines: ctx.project.egBreaklines(), boundary: s.surface.boundary });
     for (const x of ctx.project.extraForExport()) surfaces.push({ name: x.name, desc: t('xs.h'), surface: x.surface });   // civilcraft#6: the extra TIN surfaces
@@ -293,7 +303,7 @@ export function mountFiles(ctx) {
     const xml = writeLandXmlChunks({   // PERF.26 (perf-finish-11): chunks; .output() below is the same string up to 300 MB of text, a Blob past it
       name: s.name, units: s.units, points: ctx.project.points, surfaces, crs: s.crs,   // GIS: <CoordinateSystem> when the project has one
       alignments: s.alignments.map((a) => ({ name: a.name, alignment: ctx.project.alignment(a), eg: r.surface ? { name: s.surface.name || t('surface.eg'), pts: ctx.project.egProfile(a) } : null, profile: a.pvis.length >= 2 ? { name: ctx.project.designProfileName(a), profile: ctx.project.designProfile(a) } : null, cant: a.rail?.on ? { plan: ctx.project.railPlan(a), rail: a.rail, speed: ctx.project.railAsm(a).rail.speed } : null })),   // cant: CV.1 2026-11-12
-      features: s.features || [],   // 0.6 WL.24
+      features: (s.features || []).filter((f) => !f.construction),   // 0.6 WL.24; 0.13 FX.800: construction elements are design aids, never sent out
       networks: [...(s.water?.pipes?.length ? [waterNetwork(cleanWater(s.water, s.units), s.units, { zAt: (x, y) => { const z = (ctx.graded().surface || ctx.eg().surface)?.elevationAt(x, y); return Number.isFinite(z) ? z : null; } })] : []), ...(s.network ? [{ ...s.network, structures: s.network.structures.map((x) => { const i = ctx.project.networkCheck().structs.get(x.id); return { ...x, rimShown: i?.rim ?? null, sump: i?.sump ?? null }; }) }] : [])],
     });
     download(xml.output('application/xml'), fileStem() + '.xml', 'application/xml');
@@ -301,7 +311,7 @@ export function mountFiles(ctx) {
     const als = t('cv.als.n', { n: s.alignments.length - skipped });
     const list = [t('cv.pts.n', { n: ctx.project.points.length, count: num(ctx.project.points.length) }), t('cv.surfaces.n', { n: surfaces.length }), skipped ? t('cv.lx.als.skipped', { alignments: als, n: skipped }) : als];
     if (s.network) list.push(t('cv.lx.network'));
-    if ((s.features || []).length) list.push(t('cv.lx.features', { n: s.features.length }));   // 0.6 WL.24
+    if ((s.features || []).some((f) => !f.construction)) list.push(t('cv.lx.features', { n: s.features.filter((f) => !f.construction).length }));   // 0.6 WL.24
     say(t('cv.lx.exported', { list: list.join(', ') }));
   }
 
@@ -327,8 +337,8 @@ export function mountFiles(ctx) {
     const ext = extentsAll();
     if (!ext) { say(t('cv.export.none')); return; }
     const scale = fitScale(ctx.units(), ext, paperBy(ctx.units() === 'm' ? 'a3' : 'tabloid'));
-    const sc = buildScene(scale.mmPerUnit);
-    const { text, report } = writeDxf({ units: ctx.units(), layers: LAYERS.map((l) => ({ name: l.name, color: l.aci })), entities: toDxfEntities(sc, scale.mmPerUnit) });
+    const sc = buildScene(scale.mmPerUnit, { output: true });
+    const { text, report } = writeDxf({ units: ctx.units(), layers: LAYERS.filter((l) => l.name !== 'C-GRAD-CONS' || sc.items.some((it) => it.layer === l.name)).map((l) => ({ name: l.name, color: l.aci })), entities: toDxfEntities(sc, scale.mmPerUnit) });
     download(text, fileStem() + '.dxf', 'application/dxf');
     say(t('cv.dxf.done', { n: sc.items.length, count: num(sc.items.length), scale: scale.label }) + (report.notes.length ? ' ' + report.notes.join(' ') : '') + ' ' + t('cv.bands.no'));
   }
@@ -352,14 +362,14 @@ export function mountFiles(ctx) {
     const ext = extentsAll();
     if (!ext) { say(t('cv.export.none')); return; }
     const scale = fitScale(ctx.units(), ext, paperBy(ctx.units() === 'm' ? 'a3' : 'tabloid'));
-    const sc = buildScene(scale.mmPerUnit);
+    const sc = buildScene(scale.mmPerUnit, { output: true });
     let writeDwg;
     try { ({ writeDwg } = await import('./dwg-write.js')); } catch { say(t('cv.dwg.noload')); return; }
     // 0.4 V8: with map layers, a .zip: the drawing + the picture (PNG + world file) its IMAGE points at
     let pic = null;
     if (visibleMaps() && ui.dwg.querySelector('[data-dwg-map]').checked) { busy(t('map.out.busy')); pic = await mapPicture(ext, 4096, 'image/png').finally(() => busy(null)); }
     const picName = fileStem() + '-map.png';
-    const { bytes, report } = writeDwg({ units: ctx.units(), layers: LAYERS.map((l) => ({ name: l.name, color: l.aci })), entities: toDxfEntities(sc, scale.mmPerUnit), version,
+    const { bytes, report } = writeDwg({ units: ctx.units(), layers: LAYERS.filter((l) => l.name !== 'C-GRAD-CONS' || sc.items.some((it) => it.layer === l.name)).map((l) => ({ name: l.name, color: l.aci })), entities: toDxfEntities(sc, scale.mmPerUnit), version,
       images: pic ? [{ fileName: picName, pxW: pic.pxW, pxH: pic.pxH, box: pic.box, layer: 'G-MAP-IMAG' }] : [] });
     if (pic) {
       const { zip } = await import('./zipfile.js');
@@ -396,7 +406,7 @@ export function mountFiles(ctx) {
     if (!area) { say(t('cv.plot.none')); return null; }
     const pk = PAPERS.some((p) => p.key === paper) ? paper : ctx.units() === 'm' ? 'a3' : 'tabloid';
     const s = scalesFor(ctx.units()).find((x) => x.label === scale) || fitScale(ctx.units(), area, paperBy(pk));
-    const sc = buildScene(s.mmPerUnit);
+    const sc = buildScene(s.mmPerUnit, { output: true });
     const d = ctx.project.state.display;
     const notes = [];
     if (d.contours && ctx.shown().s) notes.push(t(ctx.shown().tag === 'fg' ? 'cv.plot.contours.fg' : 'cv.plot.contours.eg', { i: d.interval, u: ctx.u().short }));

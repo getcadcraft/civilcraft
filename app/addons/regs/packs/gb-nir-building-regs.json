@@ -1,0 +1,126 @@
+{
+  "format": "cadcraft-regulation-pack",
+  "version": 1,
+  "id": "gb-nir-building-regs",
+  "name": "Northern Ireland: Building Regulations, stairs, doors, ramps and escape distance (draft)",
+  "jurisdiction": {
+    "country": "GB",
+    "level": "country",
+    "region": "NIR",
+    "name": "Northern Ireland"
+  },
+  "base": null,
+  "edition": "Booklets E, H, R 2012",
+  "in_force": null,
+  "review": {
+    "state": "unchecked",
+    "note": "Draft in the repository, not published to the Library. Numbers read from the Department of Finance technical booklets named in each rule; none confirmed by a UK practitioner. Stairs are the private stair; escape distance is for offices and shops. The authority decides."
+  },
+  "authority": "community",
+  "source": {
+    "name": "NI Technical Booklet H, with Booklets R and E, October 2012",
+    "url": "https://www.finance-ni.gov.uk/sites/default/files/publications/dfp/Technical-booklet-H-Stairs-ramps-guarding-and-protection-from-impact-October-2012.pdf",
+    "date": "2012-10",
+    "checked": "2026-12-02"
+  },
+  "maker": null,
+  "price": null,
+  "criteria": {},
+  "tables": {},
+  "rules": [
+    {
+      "id": "stair.riser.max",
+      "op": "<=",
+      "unit": "mm",
+      "label": "Private stair: rise at most",
+      "clause": "TB H 2012 para 3.5 Table 3.1",
+      "note": "Table 3.1, private stair, rise 75 mm to 220 mm. Stair in any other building 170 mm. Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 220
+    },
+    {
+      "id": "stair.tread.min",
+      "op": ">=",
+      "unit": "mm",
+      "label": "Private stair: going at least",
+      "clause": "TB H 2012 para 3.5 Table 3.1",
+      "note": "Table 3.1, private stair, minimum going 220 mm. Other stairs 250 mm. Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 220
+    },
+    {
+      "id": "stair.pitch.max",
+      "op": "<=",
+      "unit": "deg",
+      "label": "Private stair: pitch at most",
+      "clause": "TB H 2012 para 3.12",
+      "note": "Paragraph 3.12: the pitch of a private stair should not exceed 42 degrees. Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 42
+    },
+    {
+      "id": "stair.rise2going.range",
+      "op": "between",
+      "unit": "mm",
+      "label": "Twice the rise plus the going (2R + G)",
+      "clause": "TB H 2012 para 3.5",
+      "note": "Paragraph 3.5: 2R + G should be between 550 mm and 700 mm. Unchecked: read by us, not confirmed by a UK practitioner.",
+      "min": 550,
+      "max": 700
+    },
+    {
+      "id": "access.door.width.min",
+      "op": ">=",
+      "unit": "mm",
+      "label": "Door clear opening width at least",
+      "clause": "TB R 2012 Table 8.1",
+      "note": "Table 8.1: smallest doorway clear opening 750 mm; principal entrance 775 mm (para 7.9). Clear width estimated as the leaf less 51 mm. Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 750
+    },
+    {
+      "id": "access.threshold.max",
+      "op": "<=",
+      "unit": "mm",
+      "label": "Accessible threshold upstands at most",
+      "clause": "TB R 2012 para 3.10",
+      "note": "Paragraph 3.10: threshold level, or upstands with a cumulative height of not more than 15 mm. Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 15
+    },
+    {
+      "id": "access.ramp.gradient.max",
+      "op": "<=",
+      "unit": "pct",
+      "label": "Ramp gradient at most (1 in 12)",
+      "clause": "TB H 2012 para 4.2",
+      "note": "Paragraph 4.2: a ramp in a dwelling should have a gradient not steeper than 1 in 12 (8.33 %). Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 8.333333333333334
+    },
+    {
+      "id": "fire.travel.route.max",
+      "op": "<=",
+      "unit": "mm",
+      "label": "Escape travel distance, one direction (offices, shops)",
+      "clause": "TB E 2012 Table 2.3",
+      "note": "Office and shop and commercial: 18 m where travel is possible in one direction only (45 m more than one direction, not applied). Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 18000
+    },
+    {
+      "id": "fire.travel.direct.max",
+      "op": "<=",
+      "unit": "mm",
+      "label": "Escape direct distance, one direction (offices, shops)",
+      "clause": "TB E 2012 Table 2.3 note 1",
+      "note": "Direct distance may be used when the layout is not known; taken as two-thirds of the travel distance: 12 m for 18 m. Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 12000
+    }
+  ],
+  "release": {
+    "version": "0.1.0",
+    "changelog": [
+      {
+        "version": "0.1.0",
+        "date": "2026-12-02",
+        "added": [
+          "Added: stair, door, ramp and escape distance rules for Northern Ireland, read from the official documents named in each rule (first version, a draft)"
+        ]
+      }
+    ]
+  }
+}

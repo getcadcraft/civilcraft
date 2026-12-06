@@ -2,7 +2,7 @@
 title: Revisar un plano topográfico al importarlo
 summary: Lea los niveles escritos como texto o en atributos de bloque como puntos topográficos, y revise un DWG o DXF por unidades incorrectas, falta de sistema de coordenadas, origen lejano, curvas planas, niveles extraños y puntos duplicados antes de construir el terreno con él.
 keywords: revisión topográfica, revisión al importar, niveles topográficos, cotas puntuales, niveles como texto, atributos, unidades, sistema de coordenadas, lejos del origen, curvas en cero, valores atípicos, puntos duplicados, problemas, arquitecto paisajista, plano topográfico
-from: d46acd24
+from: 32563ff1
 ---
 
 Un plano topográfico puede verse bien y aun así ser incorrecto para un terreno: sus unidades pueden ser supuestas, sus curvas de nivel pueden quedar planas en la altura 0, o sus niveles pueden estar escritos como texto que no es geometría en absoluto. La sección **Niveles topográficos y revisión** del cuadro de diálogo {{ui:Geometría lineal}} (vea [Abrir un DWG o DXF como geometría lineal](topic:open-dwg-dxf)) lee esos niveles y le indica qué parece incorrecto antes de agregar algo.

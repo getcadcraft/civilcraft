@@ -2,7 +2,7 @@
 title: Analiza warstw GIS
 summary: Bufor, nakładanie (przecięcie, suma, wymazanie, rozpuszczenie), łączenie przestrzenne, wybór według atrybutu i pomiar warstw GIS w projekcie, każde jako nowa warstwa, którą można cofnąć.
 keywords: gis, analiza, bufor, nakładanie, przecięcie, suma, wymazanie, przycinanie, rozpuszczenie, łączenie przestrzenne, łączenie, wybór według atrybutu, zapytanie, where, wyrażenie, statystyka, powierzchnia, długość, obwód, pomiar, działki, służebność, odległość od granicy, shapefile, geopackage, tabela atrybutów
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Gdy projekt ma warstwy GIS (zob. [Importuj dane GIS](topic:gis-import)), przycisk **Analizuj** w grupie GIS (wpisywany jako `GISANALYSIS`, `ANALYZE` lub `BUFFER`) otwiera panel z pięcioma kartami. Panel pozostaje otwarty obok planu, więc to, co zaznaczysz, jest rysowane na planie podczas pracy.

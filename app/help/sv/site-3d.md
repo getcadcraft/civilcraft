@@ -2,7 +2,7 @@
 title: Visa tomten i 3D
 summary: Öppna 3D-vyn, kretsa, panorera och zooma, välj vertikal överdrift och färgsättning, välj vad som visas och klicka på linjeföringar, byggplattor, funktionslinjer, brytlinjer, ledningar, brunnar och punkter för att markera dem.
 keywords: etiketter, 3D-etiketter, etiketter som vetter mot kameran, stationsetiketter, höjdkurvsetiketter, punktetiketter, dra över, flygbild, kartlager på ytan, 3d, tre d, 3D-vy, ViewCube, kompass, kretsa, perspektiv, parallell, isometrisk, iso, vertikal överdrift, terräng, modell, tomtmodell, flyga runt, visualisera, rendera, ledningar i 3D, brunnar, korridor i 3D, väg i 3D, vägyta, körfält, kantsten, gångbanor, växter i 3D, träd i 3D, buskar, häckar, landskap i 3D, ramper i 3D, trappsteg, murar, beläggning, hårdgjorda ytor i 3D
-from: a16bafe1
+from: 3183d248
 ---
 
 3D-vyn visar tomten som en modell: den befintliga marken och den planerade ytan, höjdkurvor dragna över dem, brytlinjer och ytkanten, varje linjeföring på sin projekteringsprofil med stationsmarkeringar, korridorens funktionslinjer och själva vägen (körfält, vägrenar, rännstenar, kantstenar, remsor och gångbanor i egna färger), byggplattor med sina släntkrön, ledningsnätet med ledningar och brunnar på deras verkliga höjder, och från arbetsytan Landskap växterna, beläggningen, gångarna, murarna, kantstenarna, ramperna och trappstegen. Den läser samma projekt som planen, så varje ändring syns i båda.

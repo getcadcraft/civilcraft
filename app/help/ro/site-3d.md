@@ -2,7 +2,7 @@
 title: Vizualizarea amplasamentului în 3D
 summary: Deschideți vederea 3D, orbitați, deplasați-vă și măriți, setați exagerarea verticală și colorarea, alegeți ce se afișează și faceți clic pe axe, platforme, linii caracteristice, linii de rupere, conducte, structuri și puncte pentru a le selecta.
 keywords: etichete, etichete 3D, etichete orientate spre cameră, etichete de pichete, etichete de curbe de nivel, etichete de puncte, proiectare pe suprafață, aerian, straturi de hartă pe suprafață, 3d, trei dimensiuni, vedere 3D, ViewCube, busolă, orbitare, perspectivă, paralelă, izometrică, iso, exagerare verticală, teren, model, model al amplasamentului, zbor în jur, vizualizare, randare, conducte în 3D, structuri, guri de vizitare, coridor în 3D, drum în 3D, suprafața drumului, benzi, borduri, trotuare, plante în 3D, copaci în 3D, arbuști, garduri vii, peisaj 3D, rampe în 3D, trepte, ziduri, pavaj, amenajări dure 3D
-from: a16bafe1
+from: 3183d248
 ---
 
 Vederea 3D arată amplasamentul ca un singur model: terenul existent și suprafața nivelată, curbele de nivel proiectate pe ele, liniile de rupere și marginea suprafeței, fiecare ax pe profilul său de proiectare, cu marcaje de pichet, liniile caracteristice ale coridorului și drumul însuși (benzi, acostamente, rigole, borduri, fâșii și trotuare, în culorile lor), platformele cu liniile lor de ieșire la lumină, rețeaua de conducte cu conducte și structuri la cotele lor reale și, din spațiul de lucru Peisaj, plantele, pavajul, aleile, zidurile, bordurile, rampele și treptele. Citește același proiect ca planul, deci fiecare modificare apare în ambele.

@@ -2,7 +2,7 @@
 title: Importuj dane GIS
 summary: Wczytaj shapefile, GeoJSON i GeoPackage do projektu jako warstwy GIS, umieść je przez właściwy układ współrzędnych, przejrzyj ich atrybuty i użyj ich do powierzchni.
 keywords: gis, etykiety, etykietuj obiekty, atrybuty na planie, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, importuj, warstwy, atrybuty, układ współrzędnych, epsg, szerokość, długość, poziomice, działki, linie charakterystyczne, granica
-from: f6b235cc
+from: 075a80cb
 ---
 
 Działy GIS miast i powiatów wydają kontekst terenowy jako pliki GIS: działki, służebności, poziomice, uzbrojenie, osnowę pomiarową. CivilCraft otwiera trzy ich rodzaje jako **warstwy GIS**, które leżą pod projektem na planie.

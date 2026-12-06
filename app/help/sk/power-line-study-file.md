@@ -2,7 +2,7 @@
 title: Súbory štúdií pre iný program vedení (.DON)
 summary: Uložte jedno nadzemné vedenie ako štúdijný súbor .DON alebo načítajte podpery z neho do nového vedenia. Neotestované s programom, ktorý ich číta.
 keywords: don, .don, súbor štúdie, xml, export, import, program nadzemných vedení, vešanie, kanton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Niektoré programy nadzemných vedení uchovávajú štúdiu v súbore `.DON` (text XML). CivilCraft dokáže jedno vedenie zapísať ako takýto súbor a načítať podpery z jedného.

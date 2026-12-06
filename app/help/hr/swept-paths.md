@@ -2,7 +2,7 @@
 title: Prijeđene putanje vozila
 summary: Vozite vozilo s do tri prikolice duž značajne linije ili osi trase, naprijed ili unatrag, i pogledajte površinu koju prelazi, putanje kotača, upravljanje i mjesto gdje se prelama.
 keywords: prijeđena putanja, putanja skretanja, praćenje vozila, predložak skretanja, projektno vozilo, kamion, autobus, prikolica, poluprikolica, vožnja unatrag, prelamanje, zglob, zaključavanje upravljača, odstupanje, putanja kotača, istovarna rampa, radijus skretanja
-from: 8caafb8a
+from: b5632960
 ---
 
 Prijeđena putanja vozi vozilo duž linije i prikazuje tlo preko kojeg mu prolazi karoserija. Koristite je da provjerite može li kamion skrenuti za zavoj, doći do istovarne rampe ili unatrag ubaciti prikolicu na mjesto bez izlaska s kolnika.

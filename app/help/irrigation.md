@@ -39,14 +39,14 @@ Pipe ends snap to heads, valves, the supply and other pipe ends, so the network 
 
 Select a valve to see its zone's figures and its worst-case head ringed on the plan. The bill of materials counts heads by kind and arc, pipe by size, valves, drip line and emitters, and the controller's stations. **Save as CSV** keeps both.
 
-Settings in the Irrigation section: **Hazen–Williams C** (150 for new plastic pipe), the **fastest flow** in a pipe (1.5 m/s), the **loss through a valve**, and **water a week**. They are labelled defaults.
+Settings in the Irrigation section: **Hazen–Williams C** (150 for new plastic pipe), the **fastest flow** in a pipe (1.5 m/s), the **loss through a valve**, and **water a week**. They are labeled defaults.
 
 ## Coverage
 
-{{ui:Irrigation}} › {{ui:Show coverage}} says how much of the area the heads leave dry, how much two or more heads water, and which heads do not reach a neighbour (head-to-head spacing).
+{{ui:Irrigation}} › {{ui:Show coverage}} says how much of the area the heads leave dry, how much two or more heads water, and which heads do not reach a neighbor (head-to-head spacing).
 
 ## Heads
 
 The heads listed are **generic** kinds written by CadCraft from design precipitation rates (fixed sprays, rotary nozzles, gear rotors, bubblers, micro-sprays, emitters), not any maker's products. **Add heads from a file…** reads your own heads (a JSON list with each head's throw, flow or precipitation rate, and pressure range); they are saved with the project. A maker's published data goes in only with that maker's recorded permission.
 
-Below the generic heads the list has **typical heads** (their names end in "typical values"): nozzle sizes of fixed sprays, rotary nozzles and gear rotors, micro-sprays, bubblers and emitters, with a radius, a flow and a pressure range. They are worked out by CadCraft from published maths (the orifice equation for flow, the jet-throw scaling for radius) and nominal flow classes, from open sources only; no maker's table is copied. Choose one and the picker shows its basis and licence. A project that uses one keeps the head and its source in the project file. They are for planning: check the real head's own data before building.
+Below the generic heads the list has **typical heads** (their names end in "typical values"): nozzle sizes of fixed sprays, rotary nozzles and gear rotors, micro-sprays, bubblers and emitters, with a radius, a flow and a pressure range. They are worked out by CadCraft from published math (the orifice equation for flow, the jet-throw scaling for radius) and nominal flow classes, from open sources only; no maker's table is copied. Choose one and the picker shows its basis and license. A project that uses one keeps the head and its source in the project file. They are for planning: check the real head's own data before building.

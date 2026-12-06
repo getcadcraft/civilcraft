@@ -2,7 +2,7 @@
 title: Stil et lag efter en attribut
 summary: Farvelæg objekterne i et GIS-lag efter værdierne i et felt (én farve pr. værdi eller efter talintervaller), gør punkter større efter et tal, farvetone polygoner og vis en signaturforklaring på planen.
 keywords: symbologi, stil, farve, color, kategoriseret, graduleret, unikke værdier, lige interval, kvantil, naturlige brud, jenks, farveskala, farveblindhed, signaturforklaring, størrelse, punkter, choropleth, klasser, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Åbn et lags **tre prikker**-menu i listen over GIS-lag, og vælg {{ui:Stil efter attribut…}}.

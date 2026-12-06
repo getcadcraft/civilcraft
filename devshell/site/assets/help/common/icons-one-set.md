@@ -1,9 +1,9 @@
 ---
 title: One set of icons in every layout
-summary: Every tool in the ribbon, the tool rows, the toolbox, the menus and the palettes is drawn from one icon set, in the same style in every layout; choose full colour, an outline in your own colour, or the app's own drawings under Settings.
+summary: Every tool in the ribbon, the tool rows, the toolbox, the menus and the palettes is drawn from one icon set, in the same style in every layout; choose full color, an outline in your own color, or the app's own drawings under Settings.
 section: start
 order: 37
-keywords: icons, icon set, icon style, full colour, outline, colorized, each app's own drawings, ribbon icons, toolbar icons, toolbox icons, menu icons, palette icons, consistent icons, layout icons, tool pictures, icon colour
+keywords: icons, icon set, icon style, full colour, outline, colorized, each app's own drawings, ribbon icons, toolbar icons, toolbox icons, menu icons, palette icons, consistent icons, layout icons, tool pictures, icon colour, full color, icon color
 ---
 
 Every tool has one picture, and the picture is the same wherever you meet the tool: in the ribbon, in a row of tool buttons, in the toolbox, in the File menu, in a menu opened from a panel's {{ui:⋯}} button, and in the palettes of the Vector and Sketch layouts. Switch the layout and the picture stays put, so you learn each tool once.
@@ -16,8 +16,8 @@ This is in the lab builds first. A tool the set has no drawing for yet shows its
 
 1. Open {{ui:Settings}} (Ctrl+,) and find {{ui:Icons}}.
 2. Pick one:
-   - {{ui:Full colour}}: two-tone drawings with colour fills.
-   - {{ui:Outline}}: line drawings in one colour. {{ui:Outline colour}} sets the colour; {{ui:Use the theme colour}} puts it back.
+   - {{ui:Full color}}: two-tone drawings with color fills.
+   - {{ui:Outline}}: line drawings in one color. {{ui:Outline color}} sets the color; {{ui:Use the theme color}} puts it back.
    - {{ui:Each app's own drawings}}: the pictures the app drew for itself, as before. Every layout then shows those instead of the set.
 
 The drawings are vectors, so they stay sharp at any size and follow {{ui:Interface size}}. They follow the light and dark theme too.

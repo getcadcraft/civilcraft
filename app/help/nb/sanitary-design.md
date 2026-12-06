@@ -2,7 +2,7 @@
 title: Beregn dimensjonerende spillvannsstrømmer og kontroller avløpsledningen
 summary: Skriv inn personene og arealet som kommer inn ved hver kum i et spillvannsnett; CivilCraft legger dem sammen nedover nettet, regner ut topp-vannføringen med en toppfaktor og innlekking, og kontrollerer kapasiteten og hastigheten i hvert rør.
 keywords: spillvann, avløp, spillvannsledning, avløpsvann, dimensjonerende vannmengde, topp-vannføring, toppfaktor, harmon, babbitt, innlekking, befolkning, per person, fyllingsgrad, selvrensende, hastighet, rørdimensjonering, beregningsskjema
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Dimensjonerende spillvannsstrømmer virker på [rørnettet](topic:pipe-network) når dets {{ui:Type}} er {{ui:Sanitary}}. Uten noe valgt viser høyre panel da **Dimensjonerende spillvannsstrømmer**, der et overvannsnett viser overvannsdrenering.

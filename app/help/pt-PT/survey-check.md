@@ -2,7 +2,7 @@
 title: Verificar um desenho de levantamento na importação
 summary: Ler as cotas escritas como texto ou em atributos de blocos como pontos de levantamento, e verificar um DWG ou DXF quanto a unidades erradas, falta de sistema de coordenadas, origem distante, curvas de nível planas, cotas estranhas e pontos duplicados antes de construir terreno a partir dele.
 keywords: verificação de levantamento, verificação na importação, cotas de levantamento, cotas pontuais, cotas em texto, cotas como texto, atributos, unidades, sistema de coordenadas, longe da origem, curvas a zero, valores atípicos, pontos duplicados, problemas, arquiteto paisagista, desenho de levantamento
-from: d46acd24
+from: 32563ff1
 ---
 
 Um desenho de levantamento pode parecer correto e estar errado para um terreno: as suas unidades podem ser presumidas, as suas curvas de nível podem ficar planas à altura 0, ou as suas cotas podem estar escritas como texto que de todo não é geometria. A secção **Cotas de levantamento e verificação** da caixa de diálogo {{ui:Linhas}} (ver [Abrir um DWG ou DXF como linhas](topic:open-dwg-dxf)) lê essas cotas e indica o que parece errado antes de se acrescentar seja o que for.

@@ -2,7 +2,7 @@
 title: Sahayı 3B olarak dışa aktarma
 summary: 3B görünümde gösterilenleri GLB ya da OBJ dosyası olarak kaydedin; diğer 3B programlar için, metre cinsinden, Y yukarı ve dosyanın kaydettiği yerel bir başlangıç noktası etrafında.
 keywords: glb, gltf, obj, 3B dışa aktarma, model dışa aktarma, oyun motoru, görselleştirme, 3B görüntüleyici, metre, y yukarı, başlangıç noktası, yerel başlangıç noktası, state plane
-from: 07d23992
+from: 34696380
 ---
 
 3B görünüm, gösterdiğini başka bir programın açabileceği bir 3B model olarak dışa aktarır: bir 3B görüntüleyici, bir modelleyici, bir oyun motoru ya da bir görselleştirme aracı.

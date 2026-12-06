@@ -2,7 +2,7 @@
 title: Gjej një mjet ose cilësim
 summary: Shtyp Ctrl+K dhe shkruaj disa shkronja për të ekzekutuar çdo mjet, për të ndryshuar një cilësim ose për të hapur një temë ndihme.
 keywords: gjej, kërko, kutia e komandave, hapje e shpejtë, ekzekuto komandën, ctrl k, cmd k, mjet, cilësim, shkurtore
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Çdo aplikacion ka një kuti kërkimi për veglat e tij, cilësimet e tij dhe këtë ndihmë. Nuk ke nevojë të dish ku ndodhet një mjet në shiritin e veglave.

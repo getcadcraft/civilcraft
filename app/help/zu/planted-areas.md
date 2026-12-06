@@ -2,7 +2,7 @@
 title: Izindawo ezitshaliwe: amathanga otshani, amabhedi, amadlelo, izitshalo ezimbozayo
 summary: Izindawo ezitshaliwe njengezinto ezinesakhiwo (inhlabathi yomhlaba engaphezulu, ugqoko, imembrane, umphetho), ingxube yezitshalo kanye nezinga eliqediwe elikhethekayo; zizinqamula zodwa ezungeze ukugqoka, izindonga nezinyathelo, futhi zinikeza indawo esele, amavolumu, ubude womphetho kanye nenani lezitshalo.
 keywords: indawo etshaliwe, ithanga lotshani, ibhedi, umda, idlelo, isitshalo esimbozayo, inhlabathi yomhlaba engaphezulu, ugqoko, imembrane, indwangu yokhula, umphetho, izinga eliqediwe, izinani, indawo esele, ukusika
-from: 2617ec0e
+from: 6899a453
 ---
 
 I-{{ui:Areas}} kwiqembu le-Landscape idweba **ithanga lotshani**, **ibhedi etshaliwe**, **idlelo** noma **isitshalo esimbozayo**: chofoza amakhona alo bese ucindezela i-{{key:Enter}}. Ibhedi noma isitshalo esimbozayo siqala sigcwele isitshalo esikhethwe esigabeni se-Izitshalo; ithanga lotshani alinazo izitshalo.

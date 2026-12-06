@@ -73,12 +73,35 @@ export const templatesOf = (standard, kind = null) => cleanOffice(standard).stan
 export const schedulePolicy = (standard) => ({ ...cleanOffice(standard).standard.schedules.policy });
 export const policiesFor = (standard) => toPolicies(standard);
 
+/* i18n-ignore-start: the English source of the keys below (docs/LANG.md, Shared libraries); a page in another language reads its own translation through globalThis.ccI18n */
+export const MESSAGES = {
+  'office.desc.annotation.one': '{n} text height on paper',
+  'office.desc.annotation.many': '{n} text heights on paper',
+  'office.desc.titleblock.one': '{n} title block field',
+  'office.desc.titleblock.many': '{n} title block fields',
+  'office.desc.layers.one': '{n} layer',
+  'office.desc.layers.many': '{n} layers',
+  'office.desc.templates.one': '{n} template',
+  'office.desc.templates.many': '{n} templates',
+  'office.desc.schedules.one': '{n} schedule setting',
+  'office.desc.schedules.many': '{n} schedule settings',
+};
+/* i18n-ignore-end */
+function msg(key, fills = {}) {
+  const i18n = globalThis.ccI18n;
+  if (i18n && typeof i18n.has === 'function' && i18n.has(key)) return i18n.t(key, fills);
+  const s = MESSAGES[key];
+  if (s === undefined) return key;
+  return s.replace(/\{(\w+)\}/g, (m, k) => (fills[k] !== undefined && fills[k] !== null ? String(fills[k]) : m));
+}
+const count = (base, n) => msg(base + (n === 1 ? '.one' : '.many'), { n });
+
 export function describe(standard) {
   const n = summary(standard), out = [];
-  if (n.annotation) out.push({ section: 'annotation', text: `${n.annotation} text height${n.annotation === 1 ? '' : 's'} on paper` });
-  if (n.titleBlockFields) out.push({ section: 'titleBlock', text: `${n.titleBlockFields} title block field${n.titleBlockFields === 1 ? '' : 's'}` });
-  if (n.drawingLayers) out.push({ section: 'drawingLayers', text: `${n.drawingLayers} layer${n.drawingLayers === 1 ? '' : 's'}` });
-  if (n.templates) out.push({ section: 'templates', text: `${n.templates} template${n.templates === 1 ? '' : 's'}` });
-  if (n.schedules) out.push({ section: 'schedules', text: `${n.schedules} schedule setting${n.schedules === 1 ? '' : 's'}` });
+  if (n.annotation) out.push({ section: 'annotation', text: count('office.desc.annotation', n.annotation) });
+  if (n.titleBlockFields) out.push({ section: 'titleBlock', text: count('office.desc.titleblock', n.titleBlockFields) });
+  if (n.drawingLayers) out.push({ section: 'drawingLayers', text: count('office.desc.layers', n.drawingLayers) });
+  if (n.templates) out.push({ section: 'templates', text: count('office.desc.templates', n.templates) });
+  if (n.schedules) out.push({ section: 'schedules', text: count('office.desc.schedules', n.schedules) });
   return out;
 }

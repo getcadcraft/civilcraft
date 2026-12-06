@@ -2,7 +2,7 @@
 title: Tieň, solárny výnos a vonkajšia pohoda
 summary: Preštudujte tieň, ktorý vaše hmoty vrhajú počas dňa alebo sezóny, pozrite si jeho animáciu, zistite, koľko elektriny by solárne panely na strechách a stenách vyrobili za typický rok, ako pohodlná je ulica pri budove (UTCI), a získajte orientačný údaj o pohode pešieho vetra.
 keywords: štúdia tieňa, tieň, hodiny slnka, animácia, solárne, PV, fotovoltický, panely, výnos, kWh, EPW, súbor počasia, UTCI, tepelná pohoda, vonkajšia pohoda, tepelná záťaž, vietor
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Časť **Prostredie** sa nachádza pod **Hodiny slnka** vo **Vlastnostiach** hmoty. Využíva hmoty, ktoré ste nakreslili, ako budovy.

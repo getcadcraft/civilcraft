@@ -237,7 +237,7 @@ export function createDispatcher(opts = {}) {
       if (!t) throw new RpcError(-32602, 'Unknown tool: ' + name);
       const al = allowed(session);
       if (session.apply === true && al.size) al.add('edit');   // d.apply(): what Accept does with a suggestion; only host code sets it (a transport never builds the session), and an app that is off (nothing allowed) stays off
-      if (!has(al, t.group)) return fail(t.name + ' needs the ' + t.group + ' permission, which is not allowed. ' + (opts.howToAllow ? opts.howToAllow(t.group) : ''), 'refused', 'permission_needed', { group: t.group, next: ['Ask the person to allow ' + t.group + ' in the Assistants settings.'] });
+      if (!has(al, t.group)) return fail(t.name + ' needs the ' + t.group + ' permission, which is not allowed. ' + (opts.howToAllow ? opts.howToAllow(t.group) : ''), 'refused', 'permission_needed', { group: t.group, next: [opts.allowNext ? opts.allowNext(t.group) : 'Ask the person to allow ' + t.group + ' in the Assistants settings.'] });
       const a = args === undefined || args === null ? {} : args;
       if (typeof a !== 'object' || Array.isArray(a)) return fail('arguments must be an object.', 'refused', 'invalid_argument');
       let copy = JSON.parse(JSON.stringify(a));
@@ -301,7 +301,7 @@ export function createDispatcher(opts = {}) {
           entry.outcome = 'suggested';
         } else if (t.group === 'read' && extra.signal) {
           // a read tool that never looks at the signal is let go at once; its result, if it ever comes, is dropped
-          const gone = new Promise((_, no) => { const f = () => no(extra.signal.reason || new ToolError('failed', 'The call was cancelled.')); if (extra.signal.aborted) f(); else extra.signal.addEventListener('abort', f, { once: true }); });
+          const gone = new Promise((_, no) => { const f = () => no(extra.signal.reason || new ToolError('failed', 'The call was canceled.')); if (extra.signal.aborted) f(); else extra.signal.addEventListener('abort', f, { once: true }); });
           const running = Promise.resolve(t.run(copy, ctx));
           running.catch(() => {});
           r = await Promise.race([running, gone]);
@@ -315,7 +315,7 @@ export function createDispatcher(opts = {}) {
         if (structured.error && structured.isError) { res.isError = true; return finish(res, 'error', structured.error.message || structured.error); }
         return finish(res, entry.outcome === 'suggested' ? 'suggested' : 'ok');
       } catch (err) {
-        if (extra.signal && extra.signal.aborted) return fail('The call was cancelled.', 'error', 'failed');
+        if (extra.signal && extra.signal.aborted) return fail('The call was canceled.', 'error', 'failed');
         if (err instanceof ToolError || (err && err.name === 'ToolError')) return fail(err.message, err.refused ? 'refused' : 'error', err.code, { next: err.next, retry: err.retry, group: err.group, elements: err.elements });
         return fail(err && err.message ? err.message : String(err), err && err.refused ? 'refused' : 'error', 'failed', { elements: err && err.elements });
       }
@@ -364,7 +364,7 @@ export function createDispatcher(opts = {}) {
           case 'notifications/initialized': session.ready = true; return null;
           case 'notifications/cancelled': {   // AC.24: the client no longer waits for that request: stop it; unknown or finished ones are ignored
             const hit = p.requestId !== undefined ? inflight.get(flightKey(session, p.requestId)) : null;
-            if (hit && !hit.cancelled) { hit.cancelled = true; hit.ac.abort(new ToolError('failed', 'The call was cancelled' + (typeof p.reason === 'string' && p.reason ? ': ' + p.reason.slice(0, 120) : '') + '.')); }
+            if (hit && !hit.cancelled) { hit.cancelled = true; hit.ac.abort(new ToolError('failed', 'The call was canceled' + (typeof p.reason === 'string' && p.reason ? ': ' + p.reason.slice(0, 120) : '') + '.')); }
             return null;
           }
           case 'notifications/progress': case 'notifications/roots/list_changed': return null;

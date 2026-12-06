@@ -3,7 +3,7 @@ title: CabinetCraft: rooms, runs and cabinets
 summary: How a room (rectangle, L, U, free outline with angled and curved walls), its doors and windows, its runs and islands are laid out, the catalog, corner cabinets, face frames, fillers, end panels and countertops.
 section: tasks
 order: 2
-keywords: run, room, angled wall, curved wall, bay, bow, arc, wedge, mitre, L-shaped, U-shaped, outline, island, peninsula, door, window, lazy susan, wall, corner, filler, end panel, countertop, face frame, frameless, blind corner, template, catalog
+keywords: run, room, angled wall, curved wall, bay, bow, arc, wedge, mitre, L-shaped, U-shaped, outline, island, peninsula, door, window, lazy susan, wall, corner, filler, end panel, countertop, face frame, frameless, blind corner, template, catalog, miter
 ---
 
 ## The room
@@ -28,10 +28,10 @@ A run on a slanted wall is turned to follow it: its cabinets, end panels and fil
 
 On a **curved wall** the cabinets stay straight and are stepped along the curve, each turned to the tangent at its own middle.
 
-- On a **bay** (the centre of the curve in the room) the back corners of each cabinet touch the wall, the middle of its back is a sagitta from the curve (the largest gap, stated in {{ui:Checks}}), neighbours just clear each other at their fronts and a wedge-shaped void is left at the wall behind them.
-- On a **bow** (the wall bulges into the room) the middle of each back touches the wall, neighbours just clear at their backs, and a wedge gap opens at the fronts: close it with wedge fillers or choose narrower cabinets. {{ui:Checks}} warns.
+- On a **bay** (the center of the curve in the room) the back corners of each cabinet touch the wall, the middle of its back is a sagitta from the curve (the largest gap, stated in {{ui:Checks}}), neighbors just clear each other at their fronts and a wedge-shaped void is left at the wall behind them.
+- On a **bow** (the wall bulges into the room) the middle of each back touches the wall, neighbors just clear at their backs, and a wedge gap opens at the fronts: close it with wedge fillers or choose narrower cabinets. {{ui:Checks}} warns.
 - Fewer cabinets fit than their widths add up to, because of the wedges. A run that goes past the end of the curve is an error with the amount.
-- A **curved-front cabinet** (Base, curved front) is a sector of the ring, its width an arc length. It is **made to order**: flagged in {{ui:Checks}}, a segmented body in the drawings and viewport, a placeholder line in the estimate by the metre of front arc, no cut list or drilling. Its front radius is shown.
+- A **curved-front cabinet** (Base, curved front) is a sector of the ring, its width an arc length. It is **made to order**: flagged in {{ui:Checks}}, a segmented body in the drawings and viewport, a placeholder line in the estimate by the meter of front arc, no cut list or drilling. Its front radius is shown.
 - A countertop on a curve is one piece following the cabinets' corners.
 
 Doors and windows work on angled walls; on a curve they sit at positions along the chord (the straight line between its corners).
@@ -46,7 +46,7 @@ A corner cabinet is the first or last item of a run that reaches a room corner. 
 
 The corner cabinet has a countertop of its own with the shape of its footprint. A gap before it that is 75 mm (3 in) or less becomes a filler beside it; any more is left as a gap. Corner cabinets are drilled: see the export topic.
 
-At a corner that is **not** a right angle only the **diagonal front** cabinet is made, at the true angle: two arm boards joined in a mitre, a triangle closing the front and one door as long as the front. The L-shaped and lazy susan cabinets only fit a right angle and are laid out as plain cabinets with an error. A corner cabinet needs two straight walls. The common-practice sizes are in numbers you can change, and {{ui:Checks}} says when an arm is too short for a door.
+At a corner that is **not** a right angle only the **diagonal front** cabinet is made, at the true angle: two arm boards joined in a miter, a triangle closing the front and one door as long as the front. The L-shaped and lazy susan cabinets only fit a right angle and are laid out as plain cabinets with an error. A corner cabinet needs two straight walls. The common-practice sizes are in numbers you can change, and {{ui:Checks}} says when an arm is too short for a door.
 
 ## Islands and peninsulas
 

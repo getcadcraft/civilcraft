@@ -2,7 +2,7 @@
 title: Ajoneuvon ajoradan pyyhkäisy
 summary: Aja ajoneuvoa, jossa on enintään kolme perävaunua, pitkin piirrelinjaa tai linjausta, eteenpäin tai peruuttaen, ja katso alue, jonka se pyyhkäisee, sen pyörien radat, ohjaus sekä kohta, jossa se kääntyy poikittain.
 keywords: ajoradan pyyhkäisy, kääntörata, ajoneuvon seuranta, kääntömalli, suunnitteluajoneuvo, kuorma-auto, linja-auto, perävaunu, puoliperävaunu, peruuttaminen, poikittain kääntyminen, nivelöinti, ohjauksen raja, sivuunajo, pyöräradat, lastauslaituri, kääntösäde
-from: 8caafb8a
+from: b5632960
 ---
 
 Ajoradan pyyhkäisy ajaa ajoneuvoa pitkin viivaa ja näyttää maan, jonka sen runko ylittää. Käytä sitä tarkistamaan, että kuorma-auto pystyy kääntymään mutkassa, pääsee lastauslaiturille tai peruuttaa perävaunun paikalleen ilman, että se poistuu päällysteeltä.

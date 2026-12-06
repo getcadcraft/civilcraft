@@ -2,7 +2,7 @@
 title: Bir poligon girin ve pusula kuralıyla düzeltin
 summary: Alan açılarını ya da yön açılarını ve uzunlukları yazın, açısal ve doğrusal kapanma hatasını ile hassasiyeti kontrol edin, pusula kuralıyla düzeltin ve istasyonları ölçüm noktası olarak ya da döngüyü parsel olarak ekleyin.
 keywords: poligon, kapalı poligon, döngü, sağa açılar, geri nişan, yön açıları, uzunluklar, kapanma, kapanma hatası, hassasiyet, pusula kuralı, bowditch, düzeltme, ölçüm
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Poligon, ölçülen kenarlardan oluşan bir dizidir: her istasyonda bir açı (ya da bir yön açısı) ve sonraki istasyona bir uzunluk bulunur. Hiçbir şey seçili değilken sağ paneldeki **Poligon** altında **Poligon girin** düğmesini tıklayın.

@@ -2,7 +2,7 @@
 title: Hlola izinhlanga ngemikhawulo yokuhlela oyibhalayo
 summary: Thayipha ukuhlehla kwesiza ngasinye ngomugqa, umkhawulo wobude, indiza yokuchayeka kwesibhakabhaka, isilinganiso sendawo yefulo kanye nokumbozwa, bona indawo ekwakhiwa kuyo epulanini, bese ufunda ukuthi yiziphi izinhlanga eziphula yiziphi izinkawulo.
 keywords: ukuhlela, ukuhlehla, izinhlehlo, phambili, ecaleni, emuva, imvelo, indawo ekwakhiwa kuyo, umkhawulo wobude, indiza yokuchayeka kwesibhakabhaka, isilinganiso sendawo yefulo, FAR, ukumbozwa, isiza, iphasela, umthetho, ukuhlola ikhodi
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **I-CivilCraft ayinayo ikhodi yokuhlela ngaphakathi kwayo.** Ayazi imithetho yanoma yiliphi idolobha futhi ayinalo ilabhulali yayo. Yonke inombolo kulelikhasi yinto oyithayipha, ethathwe ekhodini yakho yomasipala, futhi yonke imiphumela ithi ilinganiswa ngemikhawulo oyithayiphile. Yindlela yokubona ukuthi imikhawulo yesiza ilolekisa kanjani isakhiwo, hhayi isinqumo sokuthi ukuklama kuvunyelwe yini.

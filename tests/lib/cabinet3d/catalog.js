@@ -95,6 +95,7 @@ export const kinds = (c) => [...new Set((c.devices || []).map((d) => d.kind))].s
 // ------------------------------------------------------------------------------------------------ the generic starter set
 // Typical outside sizes of rail devices, in 17.5 mm modules (the common width of a small modular device); NOT any maker's data.
 const M = 17.5;
+// i18n-ignore-start: stored catalog names, the English source; the panel shows a starter device's name by its id (panelbuild.dev.<id>) and keeps this text as the fallback
 const GEN = [
   // id, name, kind, mount, w, h, d, loss W, weight kg
   ['mcb-1p', 'Circuit breaker, 1 pole', 'breaker', 'rail', M, 90, 70, 2, 0.12], ['mcb-2p', 'Circuit breaker, 2 poles', 'breaker', 'rail', 2 * M, 90, 70, 4, 0.24],
@@ -109,11 +110,13 @@ const GEN = [
   ['pushbutton', 'Pushbutton, 22 mm', 'pushbutton', 'door', 30, 30, 50, 0, 0.04], ['pilot-lamp', 'Pilot lamp, 22 mm', 'lamp', 'door', 30, 30, 45, 0.5, 0.04],
   ['selector', 'Selector switch, 22 mm', 'switch', 'door', 30, 30, 55, 0, 0.05], ['estop', 'Emergency stop, 22 mm', 'estop', 'door', 40, 40, 60, 0, 0.08],
 ];
+// i18n-ignore-end
 export function starterCatalog() {
   const devices = GEN.map(([id, name, kind, mount, w, h, d, loss, weight]) => {
     const pins = mount === 'rail' ? [{ label: 'A', x: 0, y: h / 2 - 4 }, { label: 'B', x: 0, y: -h / 2 + 4 }] : [];
     return { id, name, kind, mount, w, h, d, loss, weight, modules: mount === 'rail' ? Math.round((w / M) * 100) / 100 : undefined, generic: true, pins };
   });
+  // i18n-ignore: the starter catalog's file text (name and source note), written into a saved catalog
   return cleanCatalog({ name: 'Generic starter set', source: 'typical sizes written for this add-on; not any maker\'s data', devices });
 }
 

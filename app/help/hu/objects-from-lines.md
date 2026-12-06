@@ -2,7 +2,7 @@
 title: Vonalakból készült objektumok, megtartott kapcsolattal
 summary: Burkolat, ültetett terület, ágyás, sövény, ösvény, fal, szegély, lépcsők, rámpa, platform, árok vagy jellemzővonal készítése egy vonalból; a vonal mozgásakor követi, amíg meg nem szakítja a kapcsolatot.
 keywords: vonalból, vonalrajz, DWG, DXF, kapcsolat, kapcsolt, követés, újragenerálás, kapcsolat megszüntetése, jellemzővonal, jellemzővonal vonalrajzból, importált réteg, körvonal, supercad studio, rajzvonal
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:From a line}} (Tájrendezés › {{ui:More}}): kattintson egy jellemzővonalra, vagy egy importált DWG/DXF-réteg vonalára vagy körvonalára. Egy zárt vonal burkolatot, gyepet, ültetett ágyást, rétet, talajtakaró növényzetet, ágyást vagy platformot készíthet; egy nyitott vonal ösvényt, falat, szegélyt, lépcsőket (az első és az utolsó pontjával), rámpát, sövényt vagy árkot. Mindkét fajta készíthet **jellemzővonalat**, kivéve magát a jellemzővonalat.

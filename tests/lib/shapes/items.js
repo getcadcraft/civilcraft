@@ -126,7 +126,7 @@ export function sectionItem(sec, { view = 'section', length = 3000 } = {}) {
   return item({
       category: 'structural/steel',
     name: sec.name + ' section',
-    description: sec.name + ' (' + type + ') from the ' + src.title + ': ' + secDims(sec) + '; ' + kgm(massM) + ' kg/m. Cross-section at its centre.' + how,
+    description: sec.name + ' (' + type + ') from the ' + src.title + ': ' + secDims(sec) + '; ' + kgm(massM) + ' kg/m. Cross-section at its center.' + how,
     plan: { layers: layers('STEEL'), entities: d.ents },
     params: { width: r1(bb.w), depth: r1(bb.h), remarks: kgm(massM) + ' kg/m' },
     attrs,
@@ -205,7 +205,7 @@ function partDims(p) {
 const VIEW_TEXT = {
   bolt: 'Side view across corners; thread drawn by the ISO 6410 convention.', nut: 'Face view; thread drawn by the ISO 6410 convention.',
   washer: 'Face view.', pin: 'Side view.', bearing: 'Face view, simplified (rings and ball pitch circle).', key: 'Top view (form A, round ends).',
-  gear: 'Face view by the drawing convention: tip circle, pitch circle as a centre line, root circle thin; teeth not drawn one by one.',
+  gear: 'Face view by the drawing convention: tip circle, pitch circle as a center line, root circle thin; teeth not drawn one by one.',
 };
 
 /** A standard part (parts.js makePart(…).part) as a library item. */

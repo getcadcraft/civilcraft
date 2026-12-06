@@ -2,7 +2,7 @@
 title: Amafayela wocwaningo wolunye uhlelo lomugudu (.DON)
 summary: Londoloza umugudu owodwa wephezulu njengefayela locwaningo le-.DON, noma ufunde amasekelo kwelinye ube umugudu omusha. Akuhlolwanga nohlelo olufunda lawa.
 keywords: don, .don, ifayela locwaningo, xml, thumela, ngenisa, uhlelo lomugudu wephezulu, ukufaka umugudu, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Ezinye izinhlelo zomugudu wephezulu zigcina ucwaningo kufayela le-`.DON` (umbhalo we-XML). I-CivilCraft ingabhala umugudu owodwa njengalelo fayela futhi ifunde amasekelo kwelinye.

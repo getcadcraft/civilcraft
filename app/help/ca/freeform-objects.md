@@ -2,7 +2,7 @@
 title: Objectes lliures
 summary: Porteu al lloc una forma feta en una altra aplicació (STL, OBJ o un element de biblioteca); se situa sobre el terreny o s'hi talla, i el seu volum, la seva àrea i la seva petjada es compten com la resta.
 keywords: lliure, objecte personalitzat, escultura, jardinera, seient, malla, stl, obj, element de biblioteca, conscient del terreny, segueix el terreny, talla el terreny, quantitats, volum, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Un element d'una sola vegada (una jardinera, un mur de seient, una escultura, un túmul de jocs) es pot fer a ModelCraft o PartCraft i col·locar aquí perquè quedi al mateix model i als mateixos quadres que la resta.

@@ -260,6 +260,7 @@ export function rebar(d, built, inp, spec = null, opt = {}) {
       if (R.pieces.length > MAX_DRAWN) { remarks.push({ code: 'draw.many', vars: { n: R.pieces.length, max: MAX_DRAWN } }); out.draw = false; }
       else {
         out.elements = barElements(R.rows, d, v); out.drawn = R.pieces.length;
+        // i18n-ignore: element name written into the model, like the other bar names
         if (R.endBars) { const ee = barElements(R.endBars.rows, d, v); for (const e of ee) { e.key = 'end.' + e.key; e.name = 'Rounded end, ' + e.name; } out.elements.push(...ee); out.drawn += R.endBars.drawn; }   // 0.12 DOME.34: drawn, not in the schedule
         if (R.rows.length > MAX_ELEMENTS) remarks.push({ code: 'draw.merged', vars: { rows: R.rows.length, n: out.elements.length } });
       }

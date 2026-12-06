@@ -2,7 +2,7 @@
 title: Dhoofinta iyo soo dhoofinta IFC
 summary: Kaydi mashruuca oo dhan hal fayl IFC oo IFC 4.3, IFC4 ama IFC2x3 ah (xariiqyada, waddooyinka, shaqada dhulka, dusha, derbiyada, tuubooyinka), oo fur fayllada IFC si aad xariiqyada iyo dusha uga soo qaaddo.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, xariiq, ifcalignment, waddo, ifcroad, shaqada dhulka, tin, wax la gudbiyo, la-iibsiga, dhoofi ifc, soo dhoofi ifc
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC waa qaabka isweydaarsiga furan ee macaamiil badan oo dadweyne ay weydiistaan inuu yahay wax la gudbiyo. CivilCraft wuxuu mashruuca oo dhan ku qoraa hal fayl IFC, wuxuuna xariiqyada iyo dusha dib uga akhriyaa fayllada IFC.

@@ -2,7 +2,7 @@
 title: Mga plant record, cultivar at ibinigay na sukat
 summary: Ang sarili mong listahan ng halaman ng proyekto bilang talahanayan: cultivar, ibinigay na sukat (lalagyan, rootball, girth, clear stem), density, mga tala ng specification, CSV papasok at palabas; bawat nailagay na halaman ay may pinangalanang sukat; mga simbolo ng halaman ayon sa scale at sarili mong simbolo at 3D model.
 keywords: plant table, database ng halaman, cultivar, variety, ibinigay na sukat, container, rootball, root ball, bare root, girth, clear stem, density, halaman bawat metro kuwadrado, specification, spec notes, simbolo ng halaman, block, sariling simbolo, 3D na halaman, antas ng detalye, scale
-from: 12251beb
+from: 45a1647d
 ---
 
 Buksan ang {{ui:Plant table}} mula sa menu na {{ui:More}} ng grupong Landscape, o mula sa seksyong Plants. Ang bawat hilera ay isang plant record sa sariling listahan ng proyektong ito (kinokopya ang record mula sa listahan ng halaman kapag idinagdag mo ito). Bawat pag-edit ay sinusuri na parang inaangkat na file, at bawat isa ay isang undo step.

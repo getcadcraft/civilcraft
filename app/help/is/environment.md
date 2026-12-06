@@ -2,7 +2,7 @@
 title: Skuggi, sólarorka og útivistarþægindi
 summary: Rannsakaðu skuggann sem byggingarmassarnir þínir varpa yfir dag eða árstíð, sjáðu hreyfimynd af honum, reiknaðu hversu mikla raforku sólarplötur á þökum og veggjum myndu framleiða á dæmigerðu ári, sjáðu hversu þægileg gatan við byggingu er (UTCI), og fáðu forskoðunarmat á vindþægindi gangandi vegfarenda.
 keywords: skuggarannsókn, skuggi, sólarstundir, hreyfimynd, sólar, PV, sólarrafhlöður, plötur, afrakstur, kWh, EPW, veðurskrá, UTCI, hitaþægindi, útivistarþægindi, hitaálag, vindur
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Hlutinn **Umhverfi** er undir **Sólarstundir** í **Eiginleikum** massa. Hann notar massana sem þú hefur teiknað sem byggingarnar.

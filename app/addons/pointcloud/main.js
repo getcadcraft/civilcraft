@@ -5,7 +5,8 @@
  * handed the app's own LAS reader, thinner and ground modules once; the add-on adds one right-panel tab. Nothing is sent anywhere:
  * the file is read in this browser and the tiles live in this browser's own storage (OPFS, else IndexedDB).
  */
-import * as PC from './lib/index.js';
+import * as PC0 from './lib/index.js';
+import { wrapPC } from './common.js';   // 0.13 FX.719: E57, PLY, OBJ, GLB, USDZ, PCD, PTX, XYZ and PTS through the app's own pointcloud.js (canonical in lib/pointcloud-hosts)
 import * as las from '../../las.js';
 import * as thin from '../../thin.js';
 import * as groundClassify from '../../ground-classify.js';
@@ -22,7 +23,8 @@ import { mountOrtho } from './ortho-ui.js';
 import { mountPlanOverlay } from './plan-overlay.js';
 
 export async function activate(api) {
-  PC.configure({ las, thin, groundClassify, groundSurface });
+  PC0.configure({ las, thin, groundClassify, groundSurface });
+  const PC = wrapPC(PC0, { readers: () => import('../../pointcloud.js'), e57: () => import('../../e57.js') }, api.t);
   ensureStyle();
   const ctx = createCtx(api, PC);
   ctx.view = createCloudView(ctx);
@@ -49,6 +51,8 @@ export async function activate(api) {
       const root = el('div', { className: 'pc-panel', 'data-pc-panel': '' });
       body.append(root);
       mountPanel(ctx, root, { folds, plan });
+      const f = root.querySelector('[data-pc-file]'); if (f) f.accept = '.las,.laz,.e57,.ply,.obj,.usdz,.usdc,.glb,.pcd,.ptx,.xyz,.pts';
+      const fl = f && f.closest('label')?.querySelector('.pc-field-l'); if (fl) fl.textContent = api.t('pc.file.scan');
     },
   });
   window.ccPointCloud = ctx;   // the browser test and the lab pass reach the add-on here

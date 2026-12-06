@@ -104,7 +104,7 @@ for (const [name, poly] of [['rectangle', room().polygon], ['L shape', [[0, 0], 
   const photo = L.genericPhoto('downlight'), lum = [{ photo, p: [3000, 2000, 2800] }], r = L.runRoom({ room: room(), luminaires: lum, llf: 1, spacing: 500 });
   const at = (x, y) => r.grid.values[r.grid.points.findIndex((p) => Math.abs(p[0] - x) < 1 && Math.abs(p[1] - y) < 1)];
   const a = at(r.grid.points[0][0], r.grid.points[0][1]), b = at(6000 - r.grid.points[0][0], 4000 - r.grid.points[0][1]);
-  near(a, b, 1e-6 * a, 'a centred luminaire lights opposite corners alike');
+  near(a, b, 1e-6 * a, 'a centered luminaire lights opposite corners alike');
   ok(r.stats.max > r.stats.min * 1.5, 'one downlight in a room is clearly uneven');
 }
 
@@ -180,7 +180,7 @@ for (const [m, rm] of [['two points', { polygon: [[0, 0], [1000, 0]] }], ['a poi
   ok(!html.includes('<script>') && html.includes('&lt;script&gt;'), 'report escapes the title');
   ok(html.startsWith('<!doctype html>') && html.includes('<svg') && html.includes('rep.em'), 'report is a page with a map');
   ok(csv.split('\n')[0].includes("'=HYPERLINK") && csv.includes('x_mm,y_mm,z_mm,lux'), 'CSV guards a formula-looking title and lists the grid');
-  ok(L.scaleColor(0, 100) !== L.scaleColor(100, 100) && /^#[0-9a-f]{6}$/.test(L.scaleColor(50, 100)), 'colour scale');
+  ok(L.scaleColor(0, 100) !== L.scaleColor(100, 100) && /^#[0-9a-f]{6}$/.test(L.scaleColor(50, 100)), 'color scale');
 }
 
 // ---- time: a 12 × 8 m hall with 24 luminaires inside a second
@@ -290,7 +290,7 @@ for (const [m, rm] of [['two points', { polygon: [[0, 0], [1000, 0]] }], ['a poi
   ok(blockedE.route.max < 1e-9, 'a partition blocks the emergency light too');
   let key = ''; try { L.runEmergency({ room: rm, luminaires: [], share: 1 }); } catch (e) { key = e.key; }
   ok(key === 'err.noemergency', 'no emergency luminaires: error key');
-  ok(/UNVERIFIED|not checked/i.test(L.EMERGENCY_NOTE) && /engineer/.test(L.EMERGENCY_NOTE), 'the emergency limits are labelled unverified and waiting for an engineer');
+  ok(/UNVERIFIED|not checked/i.test(L.EMERGENCY_NOTE) && /engineer/.test(L.EMERGENCY_NOTE), 'the emergency limits are labeled unverified and waiting for an engineer');
 }
 
 console.log(pass + ' passed, ' + fail + ' failed');

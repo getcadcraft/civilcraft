@@ -2,7 +2,7 @@
 title: Proiectarea irigațiilor
 summary: Un instrument de calcul, nu un proiect ștampilat: capete, derivații, conducta principală, vane și linii de picurare pe sit; zone găsite din conducte; pierderea de presiune prin Hazen–Williams, capul cel mai defavorabil, debitul și presiunea față de alimentare, ratele de precipitații, duratele de funcționare, acoperirea și lista de materiale.
 keywords: irigații, stropitor, stropitoare, pulverizator, rotor, duză rotativă, barbotor, picurare, linie de picurare, emitor, vană, zonă, stație, controler, conductă principală, derivație, punct de racord, alimentare cu apă, presiune, psi, kpa, debit, gpm, pierdere prin frecare, hazen williams, rată de precipitare, durată de funcționare, acoperire, cap la cap, listă de materiale
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

@@ -106,6 +106,8 @@
   "regs.auth.community": "Fællesskab",
   "regs.where.egress": "Flugtvejsdør",
   "regs.where.guard": "Værn",
+  "regs.where.door": "Dør",
+  "regs.where.ramp": "Rampe",
   "regs.sheet.button": "Regelsammendrag",
   "regs.sheet.title": "Regelsammendrag",
   "regs.sheet.file": "regelsammendrag",

@@ -2,7 +2,7 @@
 title: Obrazovka po částech
 summary: Prohlídka všech lišt a panelů v CivilCraftu podle jejich názvu na obrazovce, od panelu nástrojů po stavový řádek.
 keywords: rozhraní, obrazovka, panel nástrojů, panely, vlastnosti, stavový řádek, podélný profil, rozvržení, prohlídka, uživatelské rozhraní
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft má jednu obrazovku. Nejsou tu karty ani rozvržení. Boční panely lze přesouvat, nechat plovoucí nebo přesunout do samostatného okna: viz [Uspořádání panelů a použití druhého monitoru](common:arrange-panels). Shora dolů a zleva doprava:

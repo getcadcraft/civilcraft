@@ -205,7 +205,7 @@ function stateCore(cfg) {
 }
 
 const CORE = stateCore({
-  lists: { 'state/alignments': 'id', 'state/pads': 'id', 'state/features': 'id', 'state/parcels': 'id', 'state/gis/layers': 'id', 'state/gis/maps': 'id', 'state/surface/breaklines': 'id', points: 'n' },
+  lists: { 'state/alignments': 'id', 'state/offsetAlignments': 'id', 'state/pads': 'id', 'state/features': 'id', 'state/parcels': 'id', 'state/gis/layers': 'id', 'state/gis/maps': 'id', 'state/surface/breaklines': 'id', points: 'n', 'state/land/records': 'id', 'state/land/walks': 'id', 'state/land/proposals': 'id', 'state/land/rules': 'id', 'state/land/models': 'id' },   // 0.13 LR.8: the land book's lists merge per item, so the phone's walk and the office's records both stay
   personal: ['state/seq'],
   depth: 3,
 });
@@ -221,7 +221,7 @@ export function createLive(getProject) {
     const s = P().state, lo = client.c * ID_BLOCK, hi = lo + ID_BLOCK;
     let next = lo + 1;
     const see = (id) => { const n = num(id); if (n > lo && n < hi && n >= next) next = n + 1; };
-    for (const k of ['alignments', 'pads', 'features', 'parcels']) for (const x of s[k] || []) see(x.id);
+    for (const k of ['alignments', 'offsetAlignments', 'pads', 'features', 'parcels']) for (const x of s[k] || []) see(x.id);
     for (const x of s.gis?.layers || []) see(x.id);
     s.seq = Math.max(next, s.seq > lo && s.seq < hi ? s.seq : 0);
     P().h?.sync?.(s, { keys: ['k:seq'] });   // 0.11 (live-fix-11): the claimed counter into the chunk table, not a step (as takeIdBlock does)
@@ -229,7 +229,7 @@ export function createLive(getProject) {
   function releaseIds() {
     const s = P().state;
     let top = s.seq || 1;
-    for (const k of ['alignments', 'pads', 'features', 'parcels']) for (const x of s[k] || []) top = Math.max(top, num(x.id) + 1 || 0);
+    for (const k of ['alignments', 'offsetAlignments', 'pads', 'features', 'parcels']) for (const x of s[k] || []) top = Math.max(top, num(x.id) + 1 || 0);
     s.seq = top;
     P().h?.sync?.(s, { keys: ['k:seq'] });
   }

@@ -2,7 +2,7 @@
 title: Køretøjers kørespor
 summary: Kør et køretøj med op til tre anhængere langs en feature-linje eller et tracé, fremad eller bakkende, og se det areal, det fejer, dets hjulspor, dets styring og hvor det knækker.
 keywords: kørespor, drejespor, køretøjssporing, drejeskabelon, dimensionerende køretøj, lastbil, bus, anhænger, sættevogn, bakning, knækning, led, styrelås, udsving, hjulspor, læssekaj, drejeradius
-from: 8caafb8a
+from: b5632960
 ---
 
 Et kørespor kører et køretøj langs en linje og viser det terræn, dets karrosseri passerer over. Brug det til at kontrollere, at en lastbil kan tage et hjørne, nå en læssekaj eller bakke en anhænger på plads uden at forlade belægningen.

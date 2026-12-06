@@ -2,7 +2,7 @@
 title: Progettazione dell'irrigazione
 summary: Uno strumento di calcolo, non un progetto timbrato: irrigatori, derivazioni, linea principale, valvole e ali gocciolanti nel sito; settori ricavati dalle tubazioni; perdite di carico con Hazen–Williams, pressione critica, portata e pressione rispetto all'alimentazione, intensità di precipitazione, tempi di funzionamento, copertura e distinta base.
 keywords: irrigazione, irrigatore, irrigatori, getto fisso, rotore, ugello rotante, bubbler, goccia a goccia, ala gocciolante, gocciolatore, valvola, settore, stazione, centralina, linea principale, derivazione, punto di allacciamento, alimentazione idrica, pressione, psi, kpa, portata, gpm, perdita di carico, hazen williams, intensità di precipitazione, tempo di funzionamento, copertura, da irrigatore a irrigatore, distinta base
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

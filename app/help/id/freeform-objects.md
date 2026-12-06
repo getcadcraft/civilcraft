@@ -2,7 +2,7 @@
 title: Objek bentuk bebas
 summary: Bawa bentuk yang dibuat di aplikasi lain (STL, OBJ, atau item pustaka) ke lokasi; ia berdiri di atas tanah atau dipotong ke dalamnya, dan volume, luas, serta jejaknya dihitung seperti yang lain.
 keywords: bentuk bebas, objek kustom, patung, pot tanaman, kursi, mesh, stl, obj, item pustaka, sadar medan, mengikuti tanah, memotong tanah, kuantitas, volume, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Fitur satu kali (pot tanaman, dinding kursi, patung, gundukan bermain) dapat dibuat di ModelCraft atau PartCraft dan ditempatkan di sini agar berada di model dan jadwal yang sama dengan semua yang lain.

@@ -2,7 +2,7 @@
 title: Začetne vrednosti in začasni zamenjevalniki
 summary: Vse vrednosti, s katerimi CivilCraft začne, za nove projekte, prikaz, trase, ploščadi, koridorje, cevna omrežja, prostornine in izris, ter katere od njih so začasni zamenjevalniki, ki jih je treba zamenjati.
 keywords: privzete vrednosti, nastavitve, začetne vrednosti, začasni zamenjevalniki, projektna merila, standardi, pravila, predpostavke
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft nima pogovornega okna z nastavitvami ali predloge. To so vrednosti, s katerimi stvari začnejo. Vrednosti, označene z **začasni zamenjevalnik**, niso vzete iz nobenega standarda: zamenjajte jih z merili svojega projekta, preden se zanesete na preverjanje ali količino.

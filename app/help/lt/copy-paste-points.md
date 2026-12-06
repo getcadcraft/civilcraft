@@ -2,7 +2,7 @@
 title: Pasirinkti, kopijuoti ir įklijuoti topografinius taškus
 summary: Pasirinkite topografinius taškus spustelėdami, su Shift ir langeliu arba visus iš karto; kopijuokite, iškirpkite, įklijuokite, įklijuokite vietoje, dubliuokite ir naikinkite juos su nauju, niekada nesutampančiu numeriu; įklijuokite taškų eilutes iš skaičiuoklės ir į ją.
 keywords: kopijuoti, įklijuoti, iškirpti, dubliuoti, naikinti taškus, pasirinkti taškus, pasirinkti visus, langelio pasirinkimas, langas, iškarpinė, skaičiuoklė, csv, pernumeravimas, taškų numeriai, įklijuoti vietoje, klonas, nužymėjimas
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Topografinius taškus galima kopijuoti ir įklijuoti projekte, tarp projektų dviejuose naršyklės skirtukuose bei į skaičiuoklę ir iš jos. Kiekvienas pakeitimas – vienas anuliavimo žingsnis, o paviršius iš karto perskaičiuojamas pagal naujus taškus.

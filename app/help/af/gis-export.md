@@ -2,7 +2,7 @@
 title: Voer as-gebou-data vir GIS uit
 summary: Lewer opnamepunte, kontoere, belynings, terreine, dagligtelyne, pype en strukture aan 'n stad of distrik se GIS-departement as shapefiles, GeoPackage, GeoJSON of KML, in roosterkoördinate van die projek se koördinaatstelsel.
 keywords: gis, uitvoer, kml, kmz, google earth, as-gebou, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, pype, strukture, nutsdienste, stad, distrik, rooster, grond, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Baie stede en distrikte vra vir as-gebou-data in 'n GIS-formaat wanneer 'n projek afsluit: waar die pype en strukture gaan het, finale gradiënte, die padsentrumlyn. **GIS › Uitvoer** skryf wat CivilCraft hou as GIS-lae, een vir elke soort voorwerp.

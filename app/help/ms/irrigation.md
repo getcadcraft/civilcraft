@@ -2,7 +2,7 @@
 title: Reka bentuk pengairan
 summary: Alat pengiraan, bukan reka bentuk bercop: kepala pancutan, paip sisi, saluran utama, injap dan talian titisan di tapak; zon yang ditemui daripada paip; kehilangan tekanan mengikut Hazen–Williams, kepala kes terburuk, aliran dan tekanan berbanding bekalan, kadar hujan, masa operasi, liputan dan senarai bahan.
 keywords: pengairan, pemercik, semburan, rotor, muncung berputar, pembuih, titisan, talian titisan, pemancar, injap, zon, stesen, pengawal, saluran utama, paip sisi, titik sambungan, bekalan air, tekanan, psi, kpa, aliran, gpm, kehilangan geseran, hazen williams, kadar hujan, masa operasi, liputan, hujung ke hujung, senarai bahan
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

@@ -55,7 +55,7 @@ section('Estimate: sheets from the nest or from the area');
   ok(area >= nest.sheets - 3 && area <= nest.sheets + 1, 'without one the area estimate is close: ' + area + ' against ' + nest.sheets);
   ok(withNest.rows.some((r) => r.key.startsWith('counter:')) && withNest.rows.some((r) => r.key === 'machine'), 'countertops and machine time are in');
   const ff = A.analyze({ ...P.sampleProject(), construction: 'faceframe' }).est;
-  ok(ff.rows.some((r) => r.key.startsWith('frame:')) && ff.total > a.est.total, 'a face frame adds hardwood and labour');
+  ok(ff.rows.some((r) => r.key.startsWith('frame:')) && ff.total > a.est.total, 'a face frame adds hardwood and labor');
   const inch = A.analyze(P.sampleProject('in')).est;
   ok(inch.total > a.est.total * 0.8 && inch.total < a.est.total * 1.25, 'the same kitchen in inches costs about the same: ' + inch.total + ' against ' + a.est.total);
 }

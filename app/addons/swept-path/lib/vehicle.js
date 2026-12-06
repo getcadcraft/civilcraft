@@ -82,6 +82,9 @@ export function cleanVehicle(o) {
     const f = { length: num(o.length, 3, 90), span: num(o.span, 3, 100), noseToMain: num(o.noseToMain, 1, 40), noseToNose: num(o.noseToNose, 0, 20), track: num(o.track, 0.5, 20), fuselage: num(o.fuselage, 0.5, 10), maxNoseSteer: num(o.maxNoseSteer, 1, 89) };
     for (const [k, x] of Object.entries(f)) if (x === null) return miss(k);
     Object.assign(v, f); v.points = [];
+    // SW.7 (0.13): optional, for the FAA taxiway groups: the cockpit to main gear distance and the outer-to-outer main gear width (metres); both or neither are used
+    const cmg = num(o.cmg, 1, 60), mgw = num(o.mgw, 0.5, 20);
+    if (cmg !== null) v.cmg = cmg; if (mgw !== null) v.mgw = mgw;
     for (const p of (Array.isArray(o.points) ? o.points : []).slice(0, 12)) {
       const q = { name: clean(p?.name, 40), ahead: num(p?.ahead, -80, 80), side: num(p?.side, -60, 60) };
       if (!q.name || q.ahead === null || q.side === null) return miss('point');
@@ -132,7 +135,7 @@ export function toUnits(v, units) {
   const f = units === 'ft' ? FT : 1;
   if (v.kind === 'road') return { ...v, width: L(v.width, f), front: L(v.front, f), wheelbase: L(v.wheelbase, f), rear: L(v.rear, f), track: L(v.track, f),
     trailers: v.trailers.map((t) => ({ ...t, hitch: L(t.hitch, f), wheelbase: L(t.wheelbase, f), front: L(t.front, f), rear: L(t.rear, f), width: L(t.width, f), track: L(t.track, f) })) };
-  if (v.kind === 'aircraft') return { ...v, length: L(v.length, f), span: L(v.span, f), noseToMain: L(v.noseToMain, f), noseToNose: L(v.noseToNose, f), track: L(v.track, f), fuselage: L(v.fuselage, f),
+  if (v.kind === 'aircraft') return { ...v, length: L(v.length, f), span: L(v.span, f), noseToMain: L(v.noseToMain, f), noseToNose: L(v.noseToNose, f), track: L(v.track, f), fuselage: L(v.fuselage, f), ...(v.cmg != null ? { cmg: L(v.cmg, f) } : {}), ...(v.mgw != null ? { mgw: L(v.mgw, f) } : {}),
     points: v.points.map((p) => ({ ...p, ahead: L(p.ahead, f), side: L(p.side, f) })) };
   return { ...v, width: L(v.width, f), bogies: L(v.bogies, f), front: L(v.front, f), rear: L(v.rear, f), gap: L(v.gap, f) };
 }

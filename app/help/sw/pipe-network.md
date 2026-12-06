@@ -2,7 +2,7 @@
 title: Panga mtandao wa mabomba ya mvuto
 summary: Chora sehemu za mabomba ya dhoruba au maji taka muundo kwa muundo, weka kanuni zako za mteremko, kifuniko na kushuka, acha CivilCraft iweke kina cha ndani, na rekebisha matatizo inayoorodhesha.
 keywords: mjenzi wa miundo, aina ya muundo, muundo wa mstatili, kikapu cha maji, fremu, kifuniko, unene wa ukuta, kipengee cha maktaba, mtandao wa mabomba, dhoruba, maji taka, mitaro, miundo, mashimo ya kukagua, matundu ya kuingia, kina cha ndani, mteremko, kushuka, ukingo, sump, mabomba ya mvuto
-from: 10a3c14d
+from: eec523bf
 ---
 
 Mradi mmoja una mtandao mmoja wa mabomba ya mvuto, dhoruba au maji taka. Umejengwa kwa miundo (mashimo ya kukagua, matundu ya kuingia) na mabomba mnyoofu kati yao. Mtiririko unaenda upande unaouchora. CivilCraft inakagua kila bomba na muundo dhidi ya kanuni tatu unazoweka, na inaweza kuweka kila kina cha ndani kutoka kwenye kanuni hizo.

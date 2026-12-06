@@ -2,7 +2,7 @@
 title: Uzmērījuma punktu atlasīšana, kopēšana un ielīmēšana
 summary: Atlasiet uzmērījuma punktus ar klikšķi, Shift un rāmi vai visus uzreiz; kopējiet, izgriezt, ielīmējiet, ielīmējiet vietā, dublējiet un dzēsiet tos ar jauniem punktu numuriem, kas nekad nesakrīt; ielīmējiet punktu rindas no un uz izklājlapu.
 keywords: kopēt, ielīmēt, izgriezt, dublēt, dzēst punktus, atlasīt punktus, atlasīt visu, rāmja atlase, logs, starpliktuve, izklājlapa, csv, pārnumurēt, punktu numuri, ielīmēt vietā, klons, nospraušana
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Uzmērījuma punktus var kopēt un ielīmēt projektā, starp projektiem divos pārlūka logos un uz izklājlapu un no tās. Katra izmaiņa ir viens atsaukšanas solis, un virsma uzreiz tiek atjaunota no jaunajiem punktiem.

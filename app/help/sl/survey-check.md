@@ -2,7 +2,7 @@
 title: Preverjanje geodetskega načrta pri uvozu
 summary: Kote, zapisane kot besedilo ali v atributih blokov, preberite kot geodetske točke, preverite DWG ali DXF glede napačnih enot, manjkajočega koordinatnega sistema, oddaljenega izhodišča, ravnih plastnic, nenavadnih kot in podvojenih točk, preden iz njega zgradite teren.
 keywords: preverjanje geodetskega načrta, preverjanje uvoza, geodetske kote, kotne točke, kote kot besedilo, atributi, enote, koordinatni sistem, daleč od izhodišča, plastnice pri ničli, osamelci, podvojene točke, težave, krajinski arhitekt, geodetski načrt
-from: d46acd24
+from: 32563ff1
 ---
 
 Geodetski načrt je lahko videti pravilen in je vseeno napačen za teren: njegove enote so lahko uganjene, njegove plastnice so lahko ravne na višini 0 ali pa so kote zapisane kot besedilo, ki sploh ni geometrija. Oddelek **Geodetske kote in preverjanje** v pogovornem oknu {{ui:Črtovje}} (glejte [Odpiranje DWG ali DXF kot črtovja](topic:open-dwg-dxf)) prebere te kote in pove, kaj je videti narobe, preden se kaj doda.

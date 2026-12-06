@@ -2,7 +2,7 @@
 title: Senarai tumbuhan
 summary: Kira-kira 420 tumbuhan sederhana dan Mediterranean yang biasa dengan saiz, ketahanan, cahaya dan airnya, boleh dicari dalam mana-mana bahasa, serta senarai anda sendiri yang disimpan bersama projek.
 keywords: senarai tumbuhan, pangkalan data tumbuhan, spesies, nama botani, nama biasa, palet tumbuhan, senarai pembibitan, zon ketahanan, csv, import tumbuhan, eksport tumbuhan, tumbuhan saya, senarai pokok, senarai pokok renek, plantas, pustaka tumbuhan
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Bahagian **Tumbuhan** dalam panel kiri menyenaraikan setiap tumbuhan yang boleh anda letakkan. Klik satu untuk melihat saiznya dan menjadikannya tumbuhan yang digunakan oleh **Tumbuhan**, **Katil** dan **Pagar hidup**.

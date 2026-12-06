@@ -106,6 +106,8 @@
   "regs.auth.community": "コミュニティ",
   "regs.where.egress": "避難用ドア",
   "regs.where.guard": "転落防止手すり",
+  "regs.where.door": "ドア",
+  "regs.where.ramp": "スロープ",
   "regs.sheet.button": "法規概要シート",
   "regs.sheet.title": "法規概要",
   "regs.sheet.file": "法規概要",

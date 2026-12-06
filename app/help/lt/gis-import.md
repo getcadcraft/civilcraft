@@ -2,7 +2,7 @@
 title: GIS duomenų importavimas
 summary: Įkelkite shapefile, GeoJSON ir GeoPackage failus į projektą kaip GIS sluoksnius, išdėstykite juos per tinkamą koordinačių sistemą, peržiūrėkite jų atributus ir naudokite paviršiui.
 keywords: gis, etiketės, objektų ženklinimas, atributai plane, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, importas, sluoksniai, atributai, koordinačių sistema, epsg, platuma, ilguma, horizontalės, sklypai, lūžio linijos, riba
-from: f6b235cc
+from: 075a80cb
 ---
 
 Miestų ir apskričių GIS skyriai pateikia vietovės kontekstą GIS failais: sklypus, servitutus, horizontales, komunalinius tinklus, geodezinio pagrindo taškus. CivilCraft atveria tris jų tipus kaip **GIS sluoksnius**, kurie plane guli po jūsų projektu.

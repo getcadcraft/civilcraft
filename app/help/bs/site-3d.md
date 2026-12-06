@@ -2,7 +2,7 @@
 title: Pregled lokacije u 3D-u
 summary: Otvorite 3D pogled, orbitirajte, pomjerajte pogled i zumirajte, postavite vertikalno uvećanje i bojenje, izaberite šta se prikazuje, te kliknite osi, platoe, linije karakteristika, linije prijeloma, cijevi, građevine i tačke da ih izaberete.
 keywords: oznake, 3d oznake, oznake okrenute ka kameri, oznake stacionaža, oznake izohipsa, oznake tačaka, preklapanje, iz vazduha, slojevi karte na površini, 3d, tri d, 3d pogled, kocka pogleda, kompas, orbitiranje, perspektiva, paralelno, izometrijski, iso, vertikalno uvećanje, teren, model, model lokacije, obilazak, vizualizacija, render, cijevi u 3D-u, građevine, šahtovi, koridor u 3D-u, put u 3D-u, površina puta, trake, ivičnjaci, trotoari, biljke u 3D-u, drveće u 3D-u, žbunje, živice, pejzaž 3D, rampe u 3D-u, stepenice, zidovi, popločanje, tvrdo uređenje 3D
-from: a16bafe1
+from: 3183d248
 ---
 
 3D pogled prikazuje lokaciju kao jedan model: postojeći teren i uređenu površinu, izohipse preko njih, linije prijeloma i ivicu površine, svaku os trase na njenom projektnom profilu s oznakama stacionaža, linije karakteristika koridora i sam put (trake, bankine, slivnike, ivičnjake, pojaseve i trotoare u sopstvenim bojama), platoe s njihovim linijama presijecanja, mrežu cijevi s cijevima i građevinama na njihovim stvarnim kotama, te iz radnog prostora Pejzaž biljke, popločanje, staze, zidove, ivičnjake, rampe i stepenice. Čita isti projekat kao plan, pa se svaka izmjena vidi na oba.

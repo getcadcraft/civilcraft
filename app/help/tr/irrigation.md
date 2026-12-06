@@ -2,7 +2,7 @@
 title: Sulama tasarımı
 summary: Bir hesaplama yardımcısı, damgalı bir tasarım değil: arazide başlıklar, laterallar, ana hat, vanalar ve damla hatları; borulardan bulunan bölgeler; Hazen–Williams ile basınç kaybı, en kötü durum başlığı, besleme karşısında debi ve basınç, yağış hızları, çalışma süreleri, kapsama ve malzeme listesi.
 keywords: sulama, yağmurlama, sprey, rotor, döner meme, kabarcıklandırıcı, damla, damla hattı, damlatıcı, vana, bölge, istasyon, kontrolör, ana hat, lateral, bağlantı noktası, su temini, basınç, psi, kpa, debi, gpm, sürtünme kaybı, hazen williams, yağış hızı, çalışma süresi, kapsama, başlıktan başlığa, malzeme listesi
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

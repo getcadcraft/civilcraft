@@ -2,7 +2,7 @@
 title: Obalové dráhy vozidel
 summary: Veďte vozidlo s až třemi přívěsy po lomové čáře nebo ose, vpřed nebo couváním, a zjistěte plochu, kterou zamete, stopy kol, řízení a místo, kde se složí v kloubu.
 keywords: obalová dráha, dráha při otáčení, sledování vozidla, šablona otáčení, návrhové vozidlo, nákladní vozidlo, autobus, přívěs, návěs, couvání, složení, kloub, zámek řízení, odsazení stopy, stopa kola, nakládací rampa, poloměr otáčení
-from: 8caafb8a
+from: b5632960
 ---
 
 Obalová dráha vede vozidlo po čáře a ukazuje terén, přes který přejíždí jeho karoserie. Použijte ji ke kontrole, že nákladní auto zvládne zatáčku, dosáhne na nakládací rampu nebo zacouvá přívěs na místo, aniž by sjelo z dlažby.

@@ -2,7 +2,7 @@
 title: Obiekty z linii, z zachowanym powiązaniem
 summary: Twórz nawierzchnię, obszar nasadzeń, rabatę, żywopłot, ścieżkę, mur, krawężnik, schody, pochylnię, platformę, zagłębienie odwadniające albo linię charakterystyczną z linii; obiekt podąża za linią, gdy ta się przesunie, dopóki nie przerwiesz powiązania.
 keywords: z linii, linie rysunku, DWG, DXF, powiązanie, powiązany, podążaj, regeneruj, przerwij powiązanie, linia charakterystyczna, linia z rysunku, zaimportowana warstwa, zarys, SuperCad Studio, linia rysunku
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Z linii}} (Krajobraz › {{ui:Więcej}}): kliknij linię charakterystyczną albo linię lub zarys zaimportowanej warstwy DWG/DXF. Linia zamknięta może utworzyć nawierzchnię, trawnik, obsadzoną rabatę, łąkę, okrywę roślinną, klomb albo platformę; linia otwarta — ścieżkę, mur, krawężnik, schody (ich pierwszy i ostatni punkt), pochylnię, żywopłot lub zagłębienie odwadniające. Każdy rodzaj może utworzyć **linię charakterystyczną**, z wyjątkiem samej linii charakterystycznej.

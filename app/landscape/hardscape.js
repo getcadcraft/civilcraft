@@ -6,7 +6,7 @@
  *
  * state.landscape.hardscape = [
  *   { id, kind: 'paving', name, pts (closed), level: null (the ground's mean) | z, falls: { mode: 'none'|'cross'|'drain', pct, dir (deg),
- *     drain: {x,y} }, edge (edging width, 0 = none), pattern: { kind: 'none'|'grid'|'stretcher'|'herringbone', w, l, joint, angle },
+ *     drain: {x,y} }, edge (edging width, 0 = none), pattern: { kind: 'none'|'grid'|'stretcher'|'herringbone'|'bond3'|'basketweave'|'ashlar'|'flagstone'|'setts'|'hexagon', w, l, joint, angle },
  *     layers: [{ name, thickness }] (top first), grade (bool: part of the proposed surface) }
  *   { id, kind: 'path', name, pts (open), width, crossfall (%), edge, layers, maxGrade (%) }
  *   { id, kind: 'wall', name, pts (open), wall: 'retaining'|'freestanding', thickness, top: null (ground + height) | z, height,
@@ -35,11 +35,12 @@
 import { meanGround, planeZ } from './grade.js';
 import { inside, offsetLine } from './planting.js';
 import { t } from '../i18n.js';
+import { NEW_KINDS, pavingSegments } from './paving-patterns.js';
 import { cleanLink } from './links.js';   // 0.8 LA.2
 import './layers.js';
 
 export const HARD_KINDS = ['paving', 'path', 'wall', 'kerb', 'ramp', 'steps'];
-export const PATTERNS = ['none', 'grid', 'stretcher', 'herringbone'];
+export const PATTERNS = ['none', 'grid', 'stretcher', 'herringbone', ...NEW_KINDS];   // 0.13 FX.721: + running bond by thirds, basketweave, ashlar, flagstone, setts, hexagon (paving-patterns.js)
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const str = (v, n = 120) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, n);
 const XY = (q) => (q && fin(q.x) && fin(q.y) && Math.abs(q.x) < 1e9 && Math.abs(q.y) < 1e9 ? { x: q.x, y: q.y } : null);
@@ -176,6 +177,12 @@ export function patternLines(p, { max = 20000 } = {}) {
       const y = y0 + row * W, shift = pat.kind === 'stretcher' && row % 2 ? Lg / 2 : 0;
       for (let k = 0; x0 + shift + k * Lg < x1 - eps; k++) { const x = x0 + shift + k * Lg; if (x > x0 + eps && !add({ x, y }, { x, y: y + W })) return out; }
     }
+    return out;
+  }
+  if (NEW_KINDS.includes(pat.kind)) {   // 0.13 FX.721: paving-patterns.js lays the joints over the box; they are clipped to the paving here
+    const area = (x1 - x0) * (y1 - y0), unit = Math.max(1e-9, pat.w * pat.l);
+    if (area / unit > max / 2) return [];
+    pavingSegments(pat.kind, { x0, y0, x1, y1, w: pat.w, l: pat.l, joint: pat.joint }, (u, v) => add(u, v));
     return out;
   }
   // herringbone (90°): L-shaped pairs of units on a 45° lattice, drawn as each unit's outline

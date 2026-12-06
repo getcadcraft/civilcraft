@@ -2,7 +2,7 @@
 title: Sua biblioteca de linhas de energia
 summary: Crie seus próprios condutores, cabos subterrâneos, estruturas, equipamentos e tipos de vala, em categorias que você nomeia, e compartilhe-os como arquivos.
 keywords: biblioteca, condutor, cabo, poste, estrutura, travessa, isolador, acessório, estai, transformador, gabinete, emenda, vala, categoria, csv, importar, exportar
-from: 88733744
+from: 9e2c8f92
 ---
 
 A seção **Biblioteca** da área de trabalho de linhas de energia guarda todos os itens que uma linha ou um cabo pode usar. Nada nela está ligado a um país ou a um fabricante: você cria os itens com que trabalha.

@@ -2,7 +2,7 @@
 title: Plottaa suunnitelma PDF-muotoon
 summary: Plottaa kaikki tai nykyinen näkymä vektori-PDF-tiedostoksi standardikoossa insinööri- tai metrimittakaavassa, tason väreillä tai mustana.
 keywords: plottaus, tulostus, pdf, arkki, mittakaava, paperikoko, suunnitelmaarkki, julkaisu, piirustusotsikko, pohjoisnuoli, mittakaavapalkki
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} plottaa suunnitelman vektori-PDF-tiedostoksi yhdelle arkille, jossa on otsikkokaista, pohjoisnuoli ja mittakaavapalkki. PDF tehdään selaimessa ja ladataan. Se ei kulje selaimen tulostusikkunan kautta.

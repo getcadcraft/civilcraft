@@ -2,7 +2,7 @@
 title: Ukuhlolwa kwemigudu kagesi
 summary: Okuhlolwa kwe-CivilCraft kwalo lonke umugudu nocingo, njalo kubuyekeziwe: amagebe, ukuma kwamakhonkolo, ukugxumela, ukuphakanyiswa, imithwalo yamasekelo nosayizi wawo, izixhumi, izintambo zokubamba, izisekelo, idatha engekho, ukuxhumeka, ukweqa kwemithwalo nokwehla kovolovolo.
 keywords: ukuhlola, igebe, igebe emhlabeni, isithiyo, ukuwela, ukuhlukana kwezigaba, ukugxumela, ukuphakanyiswa, umthwalo wesekelo, umthwalo ohlongozwayo, ukukala usayizi, isisekelo, intambo yokubamba, ixhumi, i-crossarm, ukwehla kovolovolo, ukweqa kwemithwalo, idatha engekho, okungaxhunyiwe
-from: e6a0da47
+from: 414c878e
 ---
 
 **Okuhlolwa** ohlwini lwe-Power lines lukhombisa zonke izinkinga, okubomvu okwehlulekayo nokuphuzi okulumbisayo. Chofoza eyodwa ukuze ukhethe umugudu, isekelo, ucingo noma impahla okuyiyo; amasekelo nezinhlu ezehlulekayo zibekwa umbambo obomvu epulanini uma indawo yokusebenza ivulekile.

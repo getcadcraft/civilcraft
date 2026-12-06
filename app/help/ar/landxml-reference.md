@@ -2,7 +2,7 @@
 title: LandXML: ما يُقرأ ويُكتب
 summary: عناصر وخصائص LandXML 1.2 التي يقرأها CivilCraft ويكتبها، عنصرًا عنصرًا، وكل ما يتخطّاه.
 keywords: landxml، xml، cgpoints، السطح، tin، خطوط الكسر، الحد، المحور، coordgeom، القطاع الطولي، profalign، pvi، paracurve، pipenetworks، struct، أنبوب، planfeatures، planfeature، خط ميزة، المخطط
-from: ca3cf359
+from: 57ab1281
 ---
 
 يكتب CivilCraft LandXML 1.2 مع مساحة الأسماء الرسمية وموقع المخطط الرسمي. يقرأ أي ملف يكون عنصره الجذري `LandXML`، ويأخذ العناصر أدناه بأسمائها (بادئات مساحات الأسماء مُتجاهلة، والإصدار لا يُتحقَّق منه). لا يقبل قارئ XML فيه إلا الكيانات الخمسة القياسية ومراجع الأحرف الرقمية؛ ولا يحمّل أبدًا DTD أو ملفًا خارجيًا. للخطوات، انظر [تبادل LandXML](topic:landxml).

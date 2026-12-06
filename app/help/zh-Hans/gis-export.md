@@ -2,7 +2,7 @@
 title: 导出竣工数据供 GIS 使用
 summary: 将测量点、等高线、路线、平台、管道和构筑物以 shapefile、GeoPackage、GeoJSON 或 KML 格式交付给市或县的 GIS 部门，坐标位于项目坐标系的格网坐标中。
 keywords: gis, 导出, kml, kmz, google earth, 竣工, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, 管道, 构筑物, 管线, 城市, 县, 格网, 地面, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 许多城市和县在项目结束时要求提供 GIS 格式的竣工数据：管道和构筑物的位置、最终场地标高、道路中线等。**GIS › 导出**会将 CivilCraft 中的内容按对象类别分别写入为 GIS 图层，每类对象一个图层。

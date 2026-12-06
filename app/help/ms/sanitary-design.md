@@ -2,7 +2,7 @@
 title: Kira aliran reka bentuk kumbahan dan semak pembetung
 summary: Masukkan orang dan kawasan yang masuk di setiap lubang periksa rangkaian kumbahan; CivilCraft menjumlahkannya ke bawah rangkaian, mengira aliran puncak dengan faktor puncak dan penyusupan, serta menyemak kapasiti dan halaju setiap paip.
 keywords: kumbahan, pembetung, pembetung kumbahan, air sisa, aliran reka bentuk, aliran puncak, faktor puncak, harmon, babbitt, penyusupan, populasi, setiap kapita, peratus penuh, pembersihan sendiri, halaju, saiz paip, helaian reka bentuk
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Aliran reka bentuk kumbahan berfungsi pada [rangkaian paip](topic:pipe-network) apabila {{ui:Jenis}} ialah {{ui:Kumbahan}}. Tanpa apa-apa dipilih, panel kanan kemudian menunjukkan **Aliran reka bentuk kumbahan** di tempat rangkaian saliran ribut menunjukkan saliran ribut.

@@ -2,7 +2,7 @@
 title: IFC export at import
 summary: I-save ang buong proyekto bilang isang IFC file sa IFC 4.3, IFC4 o IFC2x3 (alignments, roads, earthworks, surfaces, walls, pipes), at magbukas ng IFC file para sa mga alignment at surface nito.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, alignment, ifcalignment, road, ifcroad, earthworks, tin, deliverable, procurement, I-export ang ifc, I-import ang ifc
-from: 6b998bcf
+from: e4abf582
 ---
 
 Ang IFC ay bukas na exchange format na hinihingi ng maraming public client bilang deliverable. Isinusulat ng CivilCraft ang buong proyekto sa isang IFC file at binabasa pabalik ang mga alignment at surface mula sa mga IFC file.

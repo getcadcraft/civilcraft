@@ -2,7 +2,7 @@
 title: LandXML: hvað er lesið og skrifað
 summary: LandXML 1.2-þættirnir og eigindin sem CivilCraft les og skrifar, þátt fyrir þátt, og allt sem það sleppir.
 keywords: landxml, xml, cgpoints, yfirborð, tin, brotlínur, mörk, veglína, coordgeom, langsnið, profalign, pvi, paracurve, pipenetworks, struct, pipe, planfeatures, planfeature, eiginlína, skema
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft skrifar LandXML 1.2 með opinberu nafnarými og skemastaðsetningu. Það les hvaða skrá sem er þar sem rótarþátturinn er `LandXML`, og tekur þættina hér að neðan eftir heiti (forskeyti nafnarýma eru hunsuð; útgáfan er ekki athuguð). XML-lesari þess tekur aðeins við fimm stöðluðu táknunum og tölugildistilvísunum; hann hleður aldrei DTD né ytri skrá. Fyrir skrefin sjá [Skipta á LandXML](topic:landxml).

@@ -55,7 +55,7 @@ export function readStudy(raw) {
     if (s.seed !== undefined) out.source.seed = Math.round(num(s.seed, 'seed')) >>> 0;
   } else if (s.kind === 'configs') {
     if (!Array.isArray(s.names) || !s.names.length || s.names.length > LIMITS.variants) bad('A configuration study needs 1 to ' + LIMITS.variants + ' configuration names.');   // i18n-ignore
-    out.source = { kind: 'configs', names: s.names.map((n, i) => str(n, 'Configuration name ' + (i + 1))) };
+    out.source = { kind: 'configs', names: s.names.map((n, i) => str(n, 'Configuration name ' + (i + 1))) }; // i18n-ignore: developer assertion label
   } else if (s.kind === 'list') {
     if (!Array.isArray(s.variants) || !s.variants.length || s.variants.length > LIMITS.variants) bad('A list study needs 1 to ' + LIMITS.variants + ' variants.');   // i18n-ignore
     out.source = { kind: 'list', variants: s.variants.map((v, i) => {

@@ -2,7 +2,7 @@
 title: Slobodni objekti
 summary: Unesite oblik napravljen u drugoj aplikaciji (STL, OBJ ili stavka iz biblioteke) na teren; stoji na tlu ili je usječen u njega, a njegova zapremina, površina i tlocrt se računaju kao i ostalo.
 keywords: slobodni objekat, prilagođeni objekat, skulptura, sadilica, klupa, mreža, stl, obj, stavka biblioteke, prati teren, usjeci u teren, količine, zapremina, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Jednokratni element (sadilica, zid klupe, skulptura, brežuljak za igru) može se napraviti u ModelCraft ili PartCraft i postaviti ovdje, da bude u istom modelu i specifikacijama kao sve ostalo.

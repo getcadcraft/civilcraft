@@ -106,6 +106,8 @@
   "regs.auth.community": "Comunità",
   "regs.where.egress": "Porta di uscita",
   "regs.where.guard": "Parapetto",
+  "regs.where.door": "Porta",
+  "regs.where.ramp": "Rampa",
   "regs.sheet.button": "Tavola riepilogativa delle norme",
   "regs.sheet.title": "Riepilogo delle norme",
   "regs.sheet.file": "riepilogo norme",

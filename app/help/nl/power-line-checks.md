@@ -2,7 +2,7 @@
 title: Controles elektriciteitslijnen
 summary: Wat CivilCraft op elke lijn en kabel controleert, altijd actueel: vrije hoogten, afstanden, uitzwaai, optrek, mastbelastingen en dimensionering, aansluitstukken, stagen, funderingen, ontbrekende gegevens, verbindingen, overbelasting en spanningsval.
 keywords: controles, vrije hoogte, grondvrije hoogte, obstakel, kruising, fasenafstand, isolatorzwaai, optrek, mastbelasting, nominale belasting, dimensionering, fundering, stag, spanstag, aansluitstuk, dwarsarm, spanningsval, overbelasting, ontbrekende gegevens, losgekoppeld
-from: e6a0da47
+from: 414c878e
 ---
 
 **Controles** in de sectie Elektriciteitslijnen toont elk probleem: rood voor wat faalt en oranje voor waarschuwingen. Klik op een regel om de lijn, mast, kabel of apparatuur te selecteren waar het over gaat; falende masten en overspanningen worden rood omcirkeld op het plan zolang de werkomgeving open is.

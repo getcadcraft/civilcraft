@@ -2,7 +2,7 @@
 title: Vodovodne mreže: tlakovi, protoci i protupožarni protok
 summary: Nacrtajte mrežu tlaka od čvorova, rezervoara, spremnika, cijevi, crpki i redukcijskih ventila na planu; CivilCraft izračunava visine, tlakove i protoke (Hazen–Williams, prstenaste mreže), protok dostupan za požar i dan potrošnje. Laboratorijska značajka; svaki rezultat treba provjeru inženjera.
 keywords: voda, vodovodna mreža, distribucija vode, mreža tlaka, cijev pod tlakom, prstenasta mreža, Hazen-Williams, C faktor, gubitak visine, preostali tlak, protupožarni protok, hidrant, potrošnja, čvor, rezervoar, spremnik, crpka, krivulja crpke, redukcijski ventil, PRV, nepovratni ventil, produženo razdoblje, epanet, inp, brzina
-from: df46bf6d
+from: e698139e
 ---
 
 Vodovodne mreže su tlačna strana lokacije: cijevi koje su uvijek pune, a vodu tjera rezervoar, spremnik ili crpka. CivilCraft izračunava visinu i tlak na svakom čvoru te protok u svakoj cijevi, uključujući prstenaste mreže u kojima voda ima više od jednog puta. Značajka je u laboratoriju dok se provjerava.

@@ -2,7 +2,7 @@
 title: Analizuoti GIS sluoksnius
 summary: Buferis, persidengimas (sankirta, sąjunga, pašalinimas, sujungimas), erdvinis susiejimas, pasirinkimas pagal atributą ir GIS sluoksnių matavimas projekte. Kiekvienas rezultatas tampa nauju sluoksniu, kurį galima anuliuoti.
 keywords: gis, analizė, buferis, persidengimas, sankirta, sąjunga, pašalinimas, iškirpimas, sujungimas, erdvinis susiejimas, susiejimas, pasirinkimas pagal atributą, užklausa, sąlyga, išraiška, statistika, plotas, ilgis, perimetras, matavimas, sklypai, servitutas, atitraukimas, shapefile, geopackage, atributų lentelė
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Kai projekte yra GIS sluoksnių (žr. [Importuoti GIS duomenis](topic:gis-import)), mygtukas **Analizuoti** GIS grupėje (įvedamas kaip `GISANALYSIS`, `ANALYZE` arba `BUFFER`) atveria skydelį su penkiais skirtukais. Jis lieka atidarytas šalia plano, todėl tai, ką pasirenkate, rodoma plane jums dirbant.

@@ -2,7 +2,7 @@
 title: Ang listahan ng halaman
 summary: Mga 420 karaniwang halaman ng temperate at Mediterranean na may kanilang sukat, hardiness, liwanag at tubig, mahahanap sa anumang wika, at ang sarili mong listahan na naka-save kasama ng proyekto.
 keywords: plant list, plant database, species, botanical name, common name, plant palette, listahan ng nursery, hardiness zone, csv, mag-import ng halaman, mag-export ng halaman, aking mga halaman, listahan ng puno, listahan ng shrub, plantas, plant library
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Ang seksyong **Plants** ng kaliwang panel ay naglilista ng bawat halamang maaari mong ilagay. I-click ang isa para makita ang sukat nito at gawin itong halamang gagamitin ng **Plant**, **Bed** at **Hedge**.

@@ -2,7 +2,7 @@
 title: Nəqliyyat vasitəsinin keçid yolları
 summary: Üç qoşquya qədər nəqliyyat vasitəsini xüsusiyyət xətti və ya trassa boyunca irəli və ya geri sürün, süpürdüyü sahəni, təkər yollarını, sükanını və harada qatlanma baş verdiyini görün.
 keywords: keçid yolu, dönmə yolu, nəqliyyat izləmə, dönmə şablonu, layihə vasitəsi, yük maşını, avtobus, qoşqu, yarımqoşqu, geriyə sürmə, geri manevr, qatlanma, oynaqlılıq, sükan kilidi, kənara sürüşmə, təkər yolu, yükləmə rampası, dönmə radiusu
-from: 8caafb8a
+from: b5632960
 ---
 
 Keçid yolu nəqliyyat vasitəsini xətt boyunca sürür və onun gövdəsinin keçdiyi torpağı göstərir. Yük maşınının künc dönə bilməsini, yükləmə rampasına çatmasını və ya qoşquya yerə geri manevr etdirməsini, örtükdən çıxmadan, yoxlamaq üçün istifadə edin.

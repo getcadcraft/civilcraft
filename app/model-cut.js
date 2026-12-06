@@ -28,6 +28,7 @@
 import { cutSection, locateOn, lineLength } from './terrain-section.js';
 import { freeSection, freeSectionSvg, freeSectionCsv, polylineSpans } from './platform.js';
 import { surfaceSection, regionSpans, clipRuns } from './sections.js';
+import { regionSpans as regionSpansOf } from './terrain-regions.js';   // 0.13 FX.779
 import { flatten as flattenFeature } from './featureline.js';
 import { measureMass, massHeight } from './massing.js';
 import { DIA_UNIT } from './pipes.js';
@@ -52,10 +53,10 @@ export function sectionBands(project, sec, eg, fg) {
   const out = [];
   for (const r of project.terrainResults()) {
     if (!r.q?.ok) continue;
-    const surf = r.surface === 'fg' ? fg || eg : eg, shape = project.clipShape(r.clip);
+    const surf = r.surface === 'fg' ? fg || eg : eg, shape = project.ttRegion(r);   // 0.13 FX.779: several shapes
     if (!surf || shape === undefined) continue;
     const runs = surfaceSection(surf, sec.a, sec.b, -sec.left, sec.right);
-    const spans = shape ? regionSpans(sec, [shape]) : [[-sec.left, sec.right]];
+    const spans = shape ? regionSpansOf(shape, [[-sec.left, sec.right]], (polys) => regionSpans(sec, polys)) : [[-sec.left, sec.right]];
     const bands = templateBands(runs, spans, r.q.layers);
     if (bands.some((b) => b.polys.length)) out.push({ id: r.id, name: r.name, surface: r.surface, bands });
   }
@@ -92,11 +93,11 @@ export function modelCut(project, line) {
   let fgRuns = null;
   for (const r of project.terrainResults()) {
     if (!r.q?.ok) continue;
-    const shape = project.clipShape(r.clip);
+    const shape = project.ttRegion(r);
     if (shape === undefined) continue;
     const useFg = r.surface === 'fg' && fg;
     if (useFg && !fgRuns) fgRuns = cutSection(fg, line, { origin: 0 }).runs.map((run) => run.map((p) => ({ o: p.o, z: p.z })));
-    const b = templateBands(useFg ? fgRuns : sec.ground, shape ? polylineSpans(line, [shape]) : [[0, length]], r.q.layers);
+    const b = templateBands(useFg ? fgRuns : sec.ground, shape ? regionSpansOf(shape, [[0, length]], (polys) => polylineSpans(line, polys)) : [[0, length]], r.q.layers);
     if (b.some((x) => x.polys.length)) bands.push({ id: r.id, name: r.name, surface: useFg ? 'fg' : 'eg', bands: b });
   }
   // pipes and structures

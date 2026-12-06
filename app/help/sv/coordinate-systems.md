@@ -2,7 +2,7 @@
 title: Ange projektets koordinatsystem
 summary: Ange vilket koordinatsystem mätningen är i, så att CivilCraft visar latitud och longitud, placerar GIS-filer och kartlager och skriver .prj-filer. Välj efter kod, efter namn, efter koordinaterna själva eller från en .prj-fil.
 keywords: koordinatsystem, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, projektion, prj, wkt, datum, latitud, longitud, lat long, geografisk, rutnät, georeferens, georeferera, ange koordinatsystem
-from: 964250e2
+from: 59e0938e
 ---
 
 Ett projekts koordinater är bara siffror tills du anger vad de betyder. Att ange koordinatsystemet **flyttar aldrig något**: det talar om för CivilCraft att till exempel E 6,150,000 N 2,080,000 är state plane-koordinater för zon 6 i Kalifornien, i US survey feet. När programmet vet det:

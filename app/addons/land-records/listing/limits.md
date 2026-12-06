@@ -8,9 +8,13 @@ The watch button works by showing the walk as "what is playing" on the phone. Wh
 
 A walk on a drawing with no coordinate system is placed beside the drawing, north up, not where it really is.
 
-The check compares the drawing with the records. It does not say which is right. It reports corners that nearly meet a neighbor; it does not measure the area of a gap.
+The check compares the drawing with the records. It does not say which is right. It reports corners that nearly meet a neighbor, and measures the ground between two sides that face each other (up to your gap tolerance); a gap at a corner, where no two sides face, is reported by its corners only.
 
-Joining parcels needs a shared side. Parcels that meet at a corner as well as along a side, or that would enclose a gap, are refused. Cuts are straight lines.
+Joining parcels needs a shared side. Parcels that would enclose a gap are refused unless you say to include the gap (the ground added is shown, and the totals no longer balance). Parcels that meet at a corner as well as along a side join into one outline that touches itself there, and the panel says so; check it before applying. A curved cut is drawn as short chords within a millimeter of the arc, so its areas are those of the chords. Lineage follows only proposals applied from this version on; an older one is followed as far as the record's own "made from" list goes.
+
+In SuperCad Studio with no app open, the land has no drawing: it keeps the parcels the add-on itself made (from a walk or a proposal), its points, notes and building masses in one file of the project, and has no IFC reading, no MarkupCraft round trip, no GIS layers and no street lines. That file travels in the .supercad as a row of the plug-ins' files (the file format's own tables for land are not written yet).
+
+Walking with the office watching uses the drawing's own Studio Live session and nothing else: no new service, nothing sent while you are not in one. The phone is an ordinary editor of the session (a field role that can only add points is not built), so what protects the drawing is that the walk screen only ever adds survey points and its own walk. Two people adding the very first land item to a drawing at the same moment replace one another; after that, items merge one by one. A corner is a point on the plan to about the accuracy the phone reports, as for any walk.
 
 The buildings counted on a lot are the drawing's building masses: a footprint, a number of floors and a floor height. Coverage and floor area ratio are plain quotients of those; your code's own definition of floor area or coverage may differ.
 

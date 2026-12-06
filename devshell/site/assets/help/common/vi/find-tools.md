@@ -2,7 +2,7 @@
 title: Tìm một công cụ hoặc cài đặt
 summary: Nhấn Ctrl+K và gõ vài chữ cái để chạy bất kỳ công cụ nào, đổi một cài đặt hoặc mở một chủ đề trợ giúp.
 keywords: tìm, tìm kiếm, bảng lệnh, mở nhanh, chạy lệnh, ctrl k, cmd k, công cụ, cài đặt, phím tắt
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Mỗi ứng dụng có một ô tìm kiếm cho các công cụ, cài đặt và phần trợ giúp này. Bạn không cần biết công cụ nằm ở đâu trên thanh công cụ.

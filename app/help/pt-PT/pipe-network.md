@@ -2,7 +2,7 @@
 title: Desenhar uma rede de coletores por gravidade
 summary: Desenhe troços de coletores órgão a órgão, defina as suas regras de declive, recobrimento e queda, deixe o CivilCraft fixar as cotas de soleira, e resolva os problemas que ele lista.
 keywords: construtor de órgãos, tipo de órgão, órgão retangular, caixa de sumidouro, aro, recobrimento, espessura de parede, item da biblioteca, rede de coletores, pluvial, doméstica, esgoto, órgãos, caixas de visita, sumidouros, cotas de soleira, declive, queda, poço, coletores por gravidade
-from: 10a3c14d
+from: eec523bf
 ---
 
 Um projeto tem uma rede de coletores por gravidade, pluvial ou doméstica. É feita de órgãos (caixas de visita, sumidouros) e de coletores retos entre eles. O escoamento corre no sentido em que desenha. O CivilCraft verifica cada coletor e órgão contra três regras que define, e pode fixar todas as cotas de soleira a partir dessas regras.

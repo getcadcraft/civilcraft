@@ -2,7 +2,7 @@
 title: Objekta skats 3D
 summary: Atveriet 3D skatu, orbītu, pārvietojiet un tuviniet, iestatiet vertikālo pārspīlējumu un krāsojumu, izvēlieties, ko rādīt, un noklikšķiniet trasēm, platformām, raksturlīnijām, lūzumlīnijām, caurulēm, būvēm un punktiem, lai tos atlasītu.
 keywords: etiķetes, 3d etiķetes, pieskaņotas, etiķetes pret kameru, pikšetu etiķetes, horizontāļu etiķetes, punktu etiķetes, nolaist, aerofotogrāfija, kartes slāņi virsmā, 3d, trīs d, 3d skats, skata kubs, kompass, orbīta, perspektīva, paralēla, izometriska, iso, vertikālais pārspīlējums, reljefs, modelis, objekta modelis, lidot apkārt, vizualizēt, renderēt, caurules 3D, būves, revīzijas akas, koridors 3D, ceļš 3D, brauktuve, joslas, bordiūras, gājēju ceļi, augi 3D, koki 3D, krūmi, dzīvžogi, ainava 3D, rampas 3D, kāpnes, sienas, bruģis, cietās virsmas 3D
-from: a16bafe1
+from: 3183d248
 ---
 
 3D skats parāda objektu kā vienu modeli: esošo zemi un projektēto virsmu, uz tām nolaistas horizontāles, lūzumlīnijas un virsmas mala, katra trase uz tās projektētā profila ar pikšetu atzīmēm, koridora raksturlīnijas un pats ceļš (joslas, pievedceļi, notekas, bordiūras, joslas un ietves savās krāsās), zemesgabali ar savām izrakuma līnijām, caurules tīkls ar caurulēm un būvēm to reālajos augstumos, un no Ainavas darbvietas augi, bruģis, ceļi, sienas, bordiūras, rampas un kāpnes. Tas nolasa to pašu projektu, kas plāns, tāpēc katra izmaiņa redzama abos.

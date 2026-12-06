@@ -2,7 +2,7 @@
 title: ညစ်ညမ်းရေ ဒီဇိုင်းစီးဆင်းမှုများ တွက်ချက်ပြီး ရေပိုက်ကို စစ်ဆေးခြင်း
 summary: ညစ်ညမ်းရေကွန်ယက်၏ manhole တစ်ခုစီသို့ ဝင်ရောက်သော လူနှင့် ဧရိယာကို ထည့်ပါ; CivilCraft က ကွန်ယက်တလျှောက် ပေါင်းပြီး peaking factor နှင့် infiltration ဖြင့် အမြင့်ဆုံး flow ကို တွက်ပြီး ပိုက်တစ်ခုစီ၏ စွမ်းရည်နှင့် အမြန်နှုန်းကို စစ်ဆေးသည်။
 keywords: sanitary, sewer, sanitary sewer, wastewater, design flow, peak flow, peaking factor, harmon, babbitt, infiltration, population, per capita, percent full, self-cleansing, velocity, pipe sizing, design sheet, ညစ်ညမ်းရေ, ရေပိုက်, အမြင့်ဆုံး flow, လူဦးရေ, ပိုက်အရွယ်
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Sanitary design flows သည် {{ui:Type}} သည် {{ui:Sanitary}} ဖြစ်သောအခါ [pipe network](topic:pipe-network) ပေါ်တွင် အလုပ်လုပ်သည်။ ဘာမှ မရွေးထားသောအခါ ညာဘက် panel တွင် storm network က storm drainage ပြသသကဲ့သို့ **Sanitary design flows** ကို ပြသသည်။

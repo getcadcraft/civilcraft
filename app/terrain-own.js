@@ -14,6 +14,7 @@
 
 import { planScene } from './scene.js';
 import { writeLandXmlChunks } from './landxml.js';
+import { writeDxf } from './dxf.js';
 import { flatten } from './featureline.js';
 import { pointInPoly } from './tin.js';
 
@@ -32,7 +33,8 @@ export function terrainLandXml(project, tn, { date = new Date(), name = null } =
   if (!B.surface) return null;
   const byId = new Map((s.features || []).map((f) => [f.id, f]));
   const breaklines = B.data.breaklines.map((b) => { const f = byId.get(b.feature); return { name: b.name, pts: f ? flatten(f).map((q) => ({ x: q.x, y: q.y, z: q.z })) : b.pts }; });   // the lines as drawn, not the hidden vertices
-  const surface = { name: tn.name, desc: 'Terrain ' + tn.name, surface: B.surface, breaklines, boundary: tn.boundary && B.outer ? B.outer.map((p) => ({ x: p.x, y: p.y })) : null };   // i18n-ignore: file content
+  const single = (tn.objects || []).length > 0 && (B.parts || []).length === 1 && !tn.features.length;   // 0.13 FX.778: one object = its daylight line is the boundary
+  const surface = { name: tn.name, desc: 'Terrain ' + tn.name, surface: B.surface, breaklines, boundary: (tn.boundary || single) && B.outer ? B.outer.map((p) => ({ x: p.x, y: p.y })) : null };   // i18n-ignore: file content
   return writeLandXmlChunks({ name: name || (s.name ? s.name + ' - ' + tn.name : tn.name), units: s.units, points: [], surfaces: [surface], alignments: [], features: [], crs: s.crs, date });
 }
 
@@ -60,4 +62,15 @@ export function terrainVolume(project, from, to, { cells = 200000 } = {}) {
   }
   if (!n) return { ok: false, why: 'nooverlap' };
   return { ok: true, cut, fill, net: fill - cut, area: n * a, cell: Math.max(cx, cy) };
+}
+
+/** 0.13 FX.778: a terrain as a DXF of 3D faces (one 3DFACE per triangle on the layer of its name) with its breaklines as 3D polylines. { text, report } or null. */
+export function terrainDxf(project, tn) {
+  const B = project.terrainBuilt(tn);
+  if (!B.surface) return null;
+  const { pts, faces } = B.surface.toFaces();
+  const layer = 'TERRAIN-' + tn.name, lines = 'TERRAIN-' + tn.name + '-LINES';
+  const entities = faces.map((f) => ({ type: 'face3d', layer, pts: [pts[f[0]], pts[f[1]], pts[f[2]]] }));
+  for (const b of B.data.breaklines) if (b.pts.length >= 2) entities.push({ type: 'poly3d', layer: lines, pts: b.pts, closed: false });
+  return writeDxf({ units: project.state.units, layers: [{ name: layer, color: 'green' }, { name: lines, color: 'yellow' }], entities });
 }

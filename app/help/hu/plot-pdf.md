@@ -2,7 +2,7 @@
 title: Az alaprajz plottolása PDF-be
 summary: Az összes vagy az aktuális nézet plottolása vektoros PDF-be szabványos lapon, mérnöki vagy metrikus méretarányban, rétegszínekkel vagy feketében.
 keywords: plottolás, nyomtatás, pdf, lap, méretarány, papírméret, alaprajzi lap, közzététel, rajzfej, északi nyíl, méretarány-sáv
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} az alaprajzot egy lapon vektoros PDF-be plottolja, rajzfejjel, északi nyíllal és méretarány-sávval. A PDF a böngészőben készül és töltődik le; nem használja a böngésző nyomtatási párbeszédpanelét.

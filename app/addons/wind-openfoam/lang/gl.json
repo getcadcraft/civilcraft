@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "wind.of.label": "OpenFOAM (complemento)",
   "wind.of.note": "Executa a túa propia instalación de OpenFOAM mediante un pequeno programa auxiliar neste computador: un caso RANS estacionario (k-epsilon) por cada dirección do vento, con entrada de capa límite atmosférica. Nada sae deste computador. CadCraft non inclúe OpenFOAM.",
   "wind.of.url": "Enderezo do auxiliar",

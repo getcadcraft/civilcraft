@@ -2,7 +2,7 @@
 title: Analisis lapisan GIS
 summary: Penampan, tindihan (persilangan, kesatuan, padam, larutkan), cantum ruang, pilih mengikut atribut dan ukur lapisan GIS dalam projek, setiap satu sebagai lapisan baharu yang boleh dibuat asal.
 keywords: gis, analisis, penampan, tindihan, persilangan, kesatuan, padam, klip, larutkan, cantum ruang, cantum, pilih mengikut atribut, pertanyaan, di mana, ungkapan, statistik, luas, panjang, perimeter, ukur, lot, hak laluan, garis sekatan, shapefile, geopackage, jadual atribut
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Apabila projek mempunyai lapisan GIS (lihat [Import data GIS](topic:gis-import)), butang **Analisis** dalam kumpulan GIS (ditaip `GISANALYSIS`, `ANALYZE` atau `BUFFER`) membuka panel dengan lima tab. Panel kekal terbuka di sebelah pelan, jadi apa yang anda pilih dilukis pada pelan semasa anda bekerja.

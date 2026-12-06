@@ -2,7 +2,7 @@
 title: Exportar el sitio 3D como USD
 summary: Escriba la vista 3D del sitio (superficies, líneas, alineaciones, tuberías y puntos de levantamiento) como USD a escala real y con coordenadas reales.
 keywords: usd, usda, usdc, usdz, openusd, exportar, 3d, sitio, superficie, alineación, puntos de levantamiento, coordenadas, ensamblaje de escena
-from: e7be08ec
+from: 4dc192f0
 ---
 
 En la vista 3D, {{ui:USD}} junto a {{ui:GLB}} y {{ui:OBJ}} exporta lo que muestra la vista en formato USD.

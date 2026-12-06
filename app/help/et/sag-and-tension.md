@@ -2,7 +2,7 @@
 title: Rippe ja pinge
 summary: Sinu koormusjuhud (temperatuur, tuul, jää) ja pingepiirangud, kuidas CivilCraft arvutab iga lõigu pinge ning paigaldustabelid.
 keywords: rippe, pinge, koormusjuht, temperatuur, tuul, jää, asümmeetriline jää, arvutuslik ava, ekvivalentne ava, olekumuutus, ahelkõver, paigaldustabel, purunemistugevus, igapäevane pinge
-from: f8876c35
+from: 4552e705
 ---
 
 ## Koormusjuhud ja piirangud

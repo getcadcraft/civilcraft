@@ -2,7 +2,7 @@
 title: Semakan talian kuasa
 summary: Apa yang CivilCraft semak pada setiap talian dan kabel, sentiasa dikemas kini: ruang bebas, jarak, ayunan, angkatan, beban penyokong dan penentuan saiz, aksesori, tegang, asas, data yang hilang, sambungan, beban lampau dan susut voltan.
 keywords: semakan, ruang bebas, halangan, persilangan, jarak fasa, ayunan penebat, angkatan, beban penyokong, beban nominal, penentuan saiz, asas, tegang, penegang, aksesori, rasuk silang, susut voltan, beban lampau, data hilang, tidak bersambung
-from: e6a0da47
+from: 414c878e
 ---
 
 **Semakan** dalam bahagian Talian kuasa menyenaraikan setiap masalah, merah untuk yang gagal dan kuning untuk amaran. Klik satu untuk memilih talian, penyokong, kabel atau peralatan yang berkaitan; penyokong dan rentang yang gagal dibulatkan merah pada pelan semasa ruang kerja dibuka.

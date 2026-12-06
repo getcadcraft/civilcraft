@@ -2,7 +2,7 @@
 title: Skygge, solenergi og utendørs komfort
 summary: Studer skyggen massene dine kaster over en dag eller en sesong, se en animasjon av den, beregn hvor mye strøm solcellepaneler på tak og vegger ville gi i et typisk år, se hvor komfortabel gaten ved siden av en bygning er (UTCI), og få en veiledende avlesning av vindkomfort for fotgjengere.
 keywords: skyggestudie, skygge, soltimer, animasjon, sol, PV, solceller, paneler, avkastning, kWh, EPW, værfil, UTCI, termisk komfort, utendørs komfort, varmestress, vind
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Seksjonen **Miljø** ligger under **Soltimer** i en masses **Egenskaper**. Den bruker massene som er tegnet som bygninger.

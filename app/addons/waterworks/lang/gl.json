@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "wn.name": "WaterWorks",
   "wn.numbers": "Todo o que hai aquí é unha axuda para o cálculo. Un enxeñeiro de augas comproba cada resultado; os números non son un certificado nin un deseño selado.",
   "wn.privacy": "A súa rede permanece neste proxecto e neste computador. Non se envía nada a ningún sitio.",

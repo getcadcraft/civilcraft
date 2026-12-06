@@ -59,7 +59,7 @@
   "dp.o.all.system.metric": "Metric",
   "dp.o.all.system.imperial": "Imperial (feet and inches)",
   "dp.p.all.anno.text": "Notes and labels",
-  "dp.p.all.anno.text.hint": "Millimetres on the printed sheet (the height of a capital letter). The model is drawn full size; a new building takes these heights and keeps them at every drawing scale.",
+  "dp.p.all.anno.text.hint": "Millimeters on the printed sheet (the height of a capital letter). The model is drawn full size; a new building takes these heights and keeps them at every drawing scale.",
   "dp.p.all.anno.dimension": "Dimension text",
   "dp.p.all.anno.tag": "Tags and level names",
   "dp.p.all.anno.room": "Room names",

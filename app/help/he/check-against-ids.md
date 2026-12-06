@@ -2,7 +2,7 @@
 title: "בדיקת ייצוא IFC מול IDS של לקוח"
 summary: "טענו את קובץ ה-.ids שלקוח או רשות דרכים נתנו לכם, וראו ב-בעיות כל אלמנט מיוצא שאינו עומד בו."
 keywords: "ids, information delivery specification, buildingsmart, דרישות, מסירה, בדיקה, אימות, qa, ייצוא ifc, ifc 4.3, ציר, כביש, רכש"
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## מה תעשו

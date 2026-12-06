@@ -51,7 +51,7 @@ CivilCraft has no settings dialog or template. These are the values things start
 
 ## Corridor assembly (placeholders)
 
-| Setting | US feet | Metres |
+| Setting | US feet | Meters |
 |---|---|---|
 | Lane width | 12 ft | 3.6 m |
 | Lane slope | 2% | 2% |
@@ -63,7 +63,7 @@ CivilCraft has no settings dialog or template. These are the values things start
 
 ## Pipe network
 
-| Setting | US feet | Metres |
+| Setting | US feet | Meters |
 |---|---|---|
 | Name and type | Storm, storm | Storm, storm |
 | Least slope (placeholder) | 0.50% | 0.50% |
@@ -89,8 +89,8 @@ A pipe network opened from LandXML uses these rules too, because LandXML does no
 | Setting | Value |
 |---|---|
 | Area | {{ui:Everything}} |
-| Paper | Tabloid 11 × 17 in (feet projects), ISO A3 (metre projects); always landscape |
+| Paper | Tabloid 11 × 17 in (feet projects), ISO A3 (meter projects); always landscape |
 | Scale | The largest listed scale that fits |
 | Ink | {{ui:Layer colors}} |
 
-DXF labels are sized for the scale at which everything fits on Tabloid (feet) or A3 (metres).
+DXF labels are sized for the scale at which everything fits on Tabloid (feet) or A3 (meters).

@@ -2,7 +2,7 @@
 title: LandXML: რა იკითხება და იწერება
 summary: LandXML 1.2 ელემენტები და ატრიბუტები, რომლებსაც CivilCraft კითხულობს და წერს, ელემენტ-ელემენტად, და ყველაფერი, რასაც ის გამოტოვებს.
 keywords: landxml, xml, cgpoints, ზედაპირი, tin, ზედაპირის ხაზები, საზღვარი, ტრასა, coordgeom, პროფილი, profalign, pvi, paracurve, pipenetworks, struct, მილი, planfeatures, planfeature, მახასიათებელი ხაზი, სქემა
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft წერს LandXML 1.2-ს ოფიციალური namespace-ითა და schema location-ით. ის კითხულობს ნებისმიერ ფაილს, რომლის ძირითადი ელემენტია `LandXML`, და იღებს ქვემოთ მოცემულ ელემენტებს სახელით (namespace-ის პრეფიქსები უგულებელყოფილია; ვერსია არ მოწმდება). მისი XML წამკითხველი იღებს მხოლოდ ხუთ სტანდარტულ entity-სა და რიცხვით სიმბოლოთა მითითებებს; ის არასდროს ტვირთავს DTD-ს ან გარე ფაილს. ნაბიჯებისთვის იხილეთ [LandXML-ის გაცვლა](topic:landxml).

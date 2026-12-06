@@ -2,7 +2,7 @@
 title: Myndmerki gróðurs eftir mælikvarða, eigin tákn og 3D-plöntur
 summary: Hvernig plöntur eru teiknaðar í grunnmynd við hvern teikningarmælikvarða og ítarleika, og hvernig plöntufærsla fær þitt eigið tákn (SVG, eða DXF/DWG-blokk) og þitt eigið 3D-líkan (OBJ, STL eða GLB).
 keywords: myndmerki gróðurs, plöntutákn, tákn eftir mælikvarða, ítarleiki, ítarleikastig, einfaldur hringur, útlína, ítarlegt tákn, eigið tákn, blokk, svg, dxf, dwg, 3D-planta, eigið 3D-líkan, obj, stl, glb, gltf, trjálíkan, plöntur í 3D
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Grunnmyndartákn eftir mælikvarða

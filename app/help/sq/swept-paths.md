@@ -2,7 +2,7 @@
 title: Shtigjet e lëvizjes së automjetit
 summary: Drejto një automjet me deri në tre rimorkio përgjatë një vije karakteristike ose një boshti, përpara ose duke lëvizur prapa, dhe shiko sipërfaqen që kalon, shtigjet e rrotave, timonin dhe vendin ku përkulet.
 keywords: shtegu i lëvizjes, shtegu i kthesës, ndjekja e automjetit, shabllon kthese, automjet projektimi, kamion, autobus, rimorkio, gjysmërimorkio, lëvizje prapa, përkulje, artikulim, kufiri i timonit, devijim, shtegu i rrotës, rampë ngarkimi, rreze kthese
-from: 8caafb8a
+from: b5632960
 ---
 
 Një shteg lëvizjeje e drejton një automjet përgjatë një vije dhe tregon tokën mbi të cilën kalon trupi i tij. Përdore për të kontrolluar që një kamion mund të bëjë një kthesë, të arrijë një rampë ngarkimi ose të lëvizë prapa një rimorkio në vend pa dalë nga shtresa e rrugës.

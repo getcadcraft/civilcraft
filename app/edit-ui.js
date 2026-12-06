@@ -6,6 +6,7 @@
  */
 import { t } from './i18n.js';
 import { num } from './ui-util.js';
+import * as OA from './offset-alignment.js';   // 0.13 WB.11
 import { readClip, makeClip, choosePaste, centre, moveBy, renumber, renumberText } from './clip.js';
 
 export function mountEdit(ctx) {
@@ -14,7 +15,19 @@ export function mountEdit(ctx) {
   function deleteSelected() {
     const a = ctx.selAl();
     if (a && ST.selPvi >= 0 && ST.selPvi < a.pvis.length) { const i = ST.selPvi; ST.project.change(t('cv.undo.pvi.delete'), () => { ctx.findAl(a.id).pvis.splice(i, 1); }, { keys: ST.project.keysOf('alignments', a.id) }); ST.selPvi = -1; say(t('cv.pvi.deleted')); return; }
-    if (a) { ST.project.change(t('cv.undo.al.delete'), (s) => { s.alignments = s.alignments.filter((x) => x.id !== a.id); }); ST.sel = null; refresh(); say(t('fl.deleted', { name: a.name })); return; }
+    if (ST.sel?.kind === 'offalign' && ctx.oaUi.find(ST.sel.id)) { const o = ctx.oaUi.find(ST.sel.id); ctx.oaUi.remove(o.id); ST.sel = null; refresh(); return; }   // 0.13 WB.11
+    if (a) {
+      const kids = OA.offsetsOf(ST.project.state, a.id);
+      // 0.13 WB.11: an alignment with offset alignments asks, then takes them with it (one undo step); Cancel keeps everything
+      if (kids.length) {
+        ctx.ask({ title: t('oa.ask.title'), text: t('oa.ask.text', { name: a.name, n: kids.length }), buttons: [['cancel', t('cad.ui.cancel'), 'btn-line'], ['go', t('oa.ask.go'), 'btn-plot']] }).then((c) => {
+          if (c !== 'go') return;
+          ST.project.change(t('oa.undo.parent.delete'), (s) => { OA.removeOffsetsOf(s, a.id); s.alignments = s.alignments.filter((x) => x.id !== a.id); }); ST.sel = null; refresh(); say(t('fl.deleted', { name: a.name }));
+        });
+        return;
+      }
+      ST.project.change(t('cv.undo.al.delete'), (s) => { s.alignments = s.alignments.filter((x) => x.id !== a.id); }); ST.sel = null; refresh(); say(t('fl.deleted', { name: a.name })); return;
+    }
     const d = ctx.selPad();
     if (d) { ST.project.change(t('cv.undo.pad.delete'), (s) => { s.pads = s.pads.filter((x) => x.id !== d.id); }); ST.sel = null; refresh(); say(t('fl.deleted', { name: d.name })); return; }
     const st = ctx.selStruct();

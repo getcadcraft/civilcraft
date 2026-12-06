@@ -2,7 +2,7 @@
 title: Tegn et jernbanespor
 summary: Gjør en veglinje til et jernbanespor: overgangskurver (klotoide, kubisk parabel, Bloss, Helmert, sinus halvbølge, sinus), overhøyde i hver kurve med likevektsoverhøyde, overhøydeunderskudd og overhøydeoverskudd, grenser for overhøyde og sporgeometri som advarsler, sporveksler og sporforbindelser etter stasjonering, en frirom-omhylling som sveipes langs linjen, og et spor med skinner, sviller og ballastseng bygget som korridoren, i plan, snitt, lengdeprofil, 3D og mengder.
 keywords: jernbane, skinne, jernbanespor, spor, tog, t-bane, sporvei, overhøyde, superelevasjon, overhøydeunderskudd, overhøydeoverskudd, likevektsoverhøyde, overgang, overgangskurve, klotoide, kubisk parabel, bloss, helmert, sinus halvbølge, cosinus, sportvidde, normalsportvidde, bredsporvidde, meterspor, smalspor, sville, ballast, underballast, planum, sidestripe, sporavstand, 60E1, 54E1, UIC60, 115RE, 136RE, endring av overhøyde, endringshastighet for overhøyde, sporveksel, tunge, sporforbindelse, hjertestykke, ledelengde, avslutningskurve, avgreningshastighet, frirom, frirom-omhylling, lastprofil, perrong, perronggap, sporavstand, stigning, vertikalkurve, minste radius, LandXML-overhøyde
-from: 99de9745
+from: f67a6f13
 ---
 
 Enhver veglinje kan være et jernbanespor. Kurvene får da overgangskurver og en overhøyde (skinnenes superelevasjon), og korridoren bygges som et spor: skinner på sviller over en ballastseng, og terrenget formes inn mot bakken slik som for en vei. Sporveksler og sporforbindelser legges på etter stasjonering, og en frirom-omhylling kan sveipes langs sporet og kontrolleres mot det som står ved siden av.

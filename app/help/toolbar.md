@@ -88,7 +88,7 @@ The GIS tools load the first time you use one of these buttons, open a GIS file,
 |---|---|---|
 | {{ui:Select}} | {{key:V}} or {{key:Esc}} | Click to select alignments, pads, structures, pipes and points ({{key:Shift}} and a click or a drag adds points); drag grips to move PIs, pad corners and structures. |
 | {{ui:Fit}} | {{key:F}} | Zooms the plan to show the surface, points, alignments and pads (in the 3D view: shows everything). |
-| {{ui:3D}} | {{key:D}} | Shows the site in 3D over the plan, or goes back to the plan. The bar over the 3D view sets the view, exaggeration, colouring and what shows, and exports GLB or OBJ. See [View the site in 3D](topic:site-3d). |
+| {{ui:3D}} | {{key:D}} | Shows the site in 3D over the plan, or goes back to the plan. The bar over the 3D view sets the view, exaggeration, coloring and what shows, and exports GLB or OBJ. See [View the site in 3D](topic:site-3d). |
 
 ## Buttons in the panels
 

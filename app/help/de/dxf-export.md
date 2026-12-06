@@ -1,65 +1,66 @@
 ---
-title: Lageplan als DXF exportieren
-summary: Schreibt die Linien des Lageplans als R12-DXF auf benannte Layer, mit Höhenlinien auf ihrer Höhe und Bruchkanten in 3D, für jedes CAD-Programm.
-keywords: dxf, dwg, cad, export, Linienzüge, r12, 2000, 2004, 2007, 2010, 2013, 2018, layer, Höhenlinien, Zeichnungsaustausch, Basiskarte, Hintergrund
-from: f2d8ede9
+title: Den Plan als DXF exportieren
+summary: Schreiben Sie das Linienwerk des Plans als R12-DXF auf benannte Layer, mit Höhenlinien auf ihren Höhen und Bruchkanten in 3D, für jedes CAD-Programm.
+keywords: dxf, dwg, cad, Export, Linienwerk, r12, 2000, 2004, 2007, 2010, 2013, 2018, Layer, Höhenlinien, Zeichnungsaustausch, Kartenhintergrund, Hintergrund
+from: 34849cc2
 ---
 
-{{ui:DXF}} schreibt, was der Lageplan zeigt, als DXF-Datei im R12-Format, der Version, die jedes CAD-Programm öffnet. Wenn Sie mit AutoCAD oder Civil 3D gearbeitet haben, öffnen oder fügen Sie die Datei wie jede andere DXF-Datei ein.
+{{ui:DXF}} schreibt, was der Plan zeigt, als DXF-Datei im Format R12, der Version, die jedes CAD-Programm öffnet. Wenn Sie AutoCAD oder Civil 3D verwendet haben, öffnen oder einfügen Sie sie wie jede andere DXF-Datei.
 
 ## Exportieren
 
-1. Richten Sie den Lageplan so ein, wie Sie die Zeichnung haben möchten: Wählen Sie unter **Anzeige** das Geländemodell (bestehend oder geplant), das Höhenlinienintervall und welche Elemente eingeschaltet sind (Höhenlinien, Beschriftungen, Punkte, Punktbeschriftungen, Dreiecke, Bruchkanten, Flächenrand, Rohre, Gefällepfeile).
+1. Richten Sie den Plan so ein, wie Sie die Zeichnung wollen: Wählen Sie unter **Anzeige** das Geländemodell (bestehend oder geplant), das Höhenlinienintervall und was eingeschaltet ist (Höhenlinien, Beschriftungen, Punkte, Punktbeschriftungen, Dreiecke, Bruchkanten, Rand des Geländemodells, Rohre, Gefällepfeile).
 2. Klicken Sie in der Gruppe **Exportieren** auf {{ui:DWG/DXF}} und wählen Sie {{ui:DXF (R12, Text) — die einfache Austauschdatei}}, dann {{ui:Herunterladen}}.
-3. Der Browser lädt `<name>.dxf` herunter. Die Statusleiste meldet zum Beispiel: "Exportiert R12-DXF: 2,140 Objekte; Beschriftungen bemessen für 1" = 40'. Höhenbänder werden nicht exportiert."
+3. Der Browser lädt `<name>.dxf` herunter. Die Statusleiste meldet zum Beispiel: „R12-DXF exportiert: 2.140 Objekte; Beschriftungen bemessen für 1 = 40'. Stufen werden nicht exportiert.“
 
-Koordinaten werden in Ihren Projekteinheiten mit ihren echten Werten geschrieben (State-Plane-Koordinaten bleiben, wie sie sind). Nichts wird skaliert oder verschoben.
+Koordinaten werden in Ihren Projekteinheiten geschrieben, mit ihren echten Werten (Koordinaten des Landeskoordinatensystems bleiben wie sie sind). Nichts wird skaliert oder verschoben.
 
-## Was in der Datei enthalten ist
+## Was in der Datei ist
 
 | Element | DXF-Objekt | Layer |
 |---|---|---|
-| Kleine und große Höhenlinien | 2D-Polylinien auf ihrer Höhe | C-TOPO-MINR, C-TOPO-MAJR |
+| Nebenhöhenlinien und Haupthöhenlinien | 2D-Polylinien auf ihrer Höhe | C-TOPO-MINR, C-TOPO-MAJR |
 | Höhenlinienbeschriftungen | Text | C-TOPO-TEXT |
 | Dreiecke | Polylinien | C-TOPO-TINN |
 | Bruchkanten und Begrenzung | 3D-Polylinien | C-TOPO-BRKL |
-| Flächenrand | Polylinien | C-TOPO-BNDY |
+| Rand des Geländemodells | Polylinien | C-TOPO-BNDY |
 | Gefällepfeile | Polylinien | C-TOPO-SLOP |
 | Vermessungspunkte und ihre Beschriftungen | Punkte (mit Höhe), Text | V-NODE, V-NODE-TEXT |
-| Linien aus Linien-Codes | 3D-Polylinien | V-NODE-LINE |
+| Linien aus Linienschlüsseln | 3D-Polylinien | V-NODE-LINE |
 | Trassenachsen | Linien und Bögen | C-ROAD-CNTR |
-| Stationierungsstriche und Beschriftungen | Polylinien, Text | C-ROAD-STAN |
-| Korridorränder | Polylinien | C-ROAD-CORR |
-| Querprofilachsen | Polylinien | C-ROAD-SCTN |
-| Bauplätze, Böschungsschnittlinien, Böschungslinien | Polylinien | C-GRAD-PADS, C-GRAD-DAYL, C-GRAD-SLOP |
-| Feature-Linien | 3D-Polylinien (Bögen als Stücke innerhalb von 0.01; siehe [Feature-Linien](topic:feature-lines)) | C-GRAD-FEAT |
+| Stationsstriche und Beschriftungen | Polylinien, Text | C-ROAD-STAN |
+| Korridorkanten | Polylinien | C-ROAD-CORR |
+| Schnittlinien | Polylinien | C-ROAD-SCTN |
+| Plateaus, Böschungslinien, Böschungslinien für Hänge | Polylinien | C-GRAD-PADS, C-GRAD-DAYL, C-GRAD-SLOP |
+| Feature-Linien | 3D-Polylinien (Bögen als Stücke innerhalb 0.01; siehe [Feature-Linien](topic:feature-lines)) | C-GRAD-FEAT |
 | Schleppkurven | Polylinien, Text | C-ROAD-SWPT |
 | Rohre, Bauwerke, Beschriftungen | Polylinien, Text | C-STRM-PIPE, C-STRM-STRC, C-STRM-TEXT |
 | Rohre und Bauwerke mit Problemen | Polylinien | C-STRM-PROB |
 
-Jeder Layer hat eine Farbe. Die vollständige Liste finden Sie unter [Plan-Layer](topic:plan-layers).
+Jeder Layer hat eine Farbe. Die vollständige Liste steht unter [Plan-Layer](topic:plan-layers).
 
 ## Beschriftungsgröße
 
-Text braucht eine Größe in Zeichnungseinheiten. CivilCraft bemisst die Beschriftungen für den Maßstab, in dem der ganze Lageplan auf ein Tabloid-Blatt (Fuß) oder ein A3-Blatt (Meter) passt, und nennt diesen Maßstab in der Statusmeldung. Wenn Sie in Ihrem CAD-Programm in einem anderen Maßstab plotten, skalieren Sie den Text dort.
+Text braucht eine Größe in Zeichnungseinheiten. CivilCraft bemisst Beschriftungen für den Maßstab, in dem der ganze Plan auf ein Tabloid-Blatt (Fuß) oder ein A3-Blatt (Meter) passt, und nennt den Maßstab in der Statusmeldung. Wenn Sie in Ihrem CAD-Programm in einem anderen Maßstab plotten, skalieren Sie den Text dort.
 
 ## Was nicht exportiert wird
 
-- Höhenbänder (nur auf dem Bildschirm).
-- Die Profilansicht. Profile werden als LandXML exportiert, nicht als Zeichnung.
-- Das Geländemodell selbst als 3D-Objekt. Verwenden Sie LandXML für das TIN, oder schalten Sie {{ui:Dreiecke}} ein, um dessen Kanten als Linien zu erhalten.
+- Höhenstufen (nur auf dem Bildschirm).
+- Die Längsschnittansicht. Längsschnitte gehen als LandXML hinaus, nicht als Zeichnung.
+- Das Geländemodell selbst als 3D-Objekt. Verwenden Sie LandXML für das TIN oder schalten Sie {{ui:Dreiecke}} ein, um seine Kanten als Linienwerk zu erhalten.
 - Alles, was Sie unter **Anzeige** ausgeschaltet haben.
+- Konstruktionselemente (gestrichelte Entwurfslinien), es sei denn, Sie setzen im Exportdialog den Haken bei {{ui:Konstruktionselemente einbeziehen}}.
 
 ## DWG
 
-{{ui:DWG/DXF}} schreibt dieselben Linien auch als DWG-Zeichnung. Der Dialog fragt nach dem Format: DXF oder DWG von 2000, 2004, 2007, 2010, 2013 oder 2018. 2000 öffnet sich in fast jedem CAD-Programm, alt wie neu; wählen Sie ein neueres Format, wenn die Person, die die Zeichnung erhält, es verlangt. Ihre Auswahl wird in diesem Browser gespeichert.
+{{ui:DWG/DXF}} schreibt dasselbe Linienwerk auch als DWG-Zeichnung. Sein Dialog fragt nach dem **Format**: DXF oder DWG von 2000, 2004, 2007, 2010, 2013 oder 2018. 2000 öffnet fast jedes CAD-Programm, alt wie neu; wählen Sie ein neueres Format, wenn die Person, die die Zeichnung bekommt, danach fragt. Ihre Wahl wird in diesem Browser gemerkt.
 
 1. Klicken Sie in der Gruppe **Exportieren** auf {{ui:DWG}}.
 2. Wählen Sie das **Format** und klicken Sie auf **DWG herunterladen**.
-3. Der Browser lädt `<name>.dwg` herunter. Die Statusleiste meldet, was enthalten ist, zum Beispiel "Exportiert DWG (Format 2018): 12 Polylinien, 40 Beschriftungen auf 9 Layern".
+3. Der Browser lädt `<name>.dwg` herunter. Die Statusleiste meldet, was hineinkam, zum Beispiel „DWG exportiert (Format 2018): 12 Polylinien, 40 Beschriftungen auf 9 Layern“.
 
-Die DWG enthält dieselben Layer, Farben, Höhenlinien (als Polylinien auf ihrer Höhe), 3D-Bruchkanten, Beschriftungen und Punkte wie die DXF, in denselben Koordinaten. Layernamen, die eine DWG nicht aufnehmen kann, werden geändert, und die Statusmeldung sagt das. CivilCraft schreibt die DWG mit eigenem Code, daher verlässt nichts Ihren Computer.
+Die DWG hat dieselben Layer, Farben, Höhenlinien (als Polylinien auf ihrer Höhe), 3D-Bruchkanten, Beschriftungen und Punkte wie die DXF, in denselben Koordinaten. Layernamen, die eine DWG nicht halten kann, werden geändert, und die Statusmeldung sagt es. CivilCraft schreibt DWG mit eigenem Code, sodass nichts Ihren Computer verlässt.
 
 ### Kartenlayer in der DWG
 
-Eine DWG-Zeichnung kann kein Bild in sich enthalten: CAD-Programme zeigen ein Bild, das neben der Zeichnung liegt. Sind Kartenlayer sichtbar, bietet der Dialog **Kartenlayer als Bild neben der Zeichnung** an. Ist das Kästchen angekreuzt, ist der Download eine `.zip`-Datei mit `<name>.dwg`, `<name>-map.png` (die Kartenlayer über der ganzen Zeichnung, bis zu 4,096 Pixel breit) und `<name>-map.pgw` (ihrer Weltdatei für GIS-Programme). Die Zeichnung zeigt das Bild als Bild auf dem Layer G-MAP-IMAG an der richtigen Stelle. Entpacken Sie die Dateien in einen Ordner und halten Sie sie zusammen.
+Eine DWG-Zeichnung kann kein Bild in sich enthalten: CAD-Programme zeigen ein Bild, das neben der Zeichnung liegt. Wenn Kartenlayer angezeigt werden, bietet der Dialog **Kartenlayer als Bild neben der Zeichnung** an. Mit gesetztem Haken ist der Download eine `.zip`-Datei mit `<name>.dwg`, `<name>-map.png` (die Kartenlayer über der ganzen Zeichnung, bis zu 4.096 Pixel breit) und `<name>-map.pgw` (ihrer Georeferenzdatei für GIS-Programme). Die Zeichnung zeigt das Bild als Bild auf dem Layer G-MAP-IMAG, an Ort und Stelle. Entpacken Sie die Dateien in einen Ordner und halten Sie sie zusammen.

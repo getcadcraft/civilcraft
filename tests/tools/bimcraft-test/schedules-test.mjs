@@ -23,6 +23,7 @@ export async function schedulesMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   const SD = await import(path.join(APP, 'schedule-data.js'));
   const SL = await import(path.join(APP, 'schedule-layouts.js'));
   const FM = await import(path.join(APP, 'finishes-model.js'));
+  const CM = await import(path.join(APP, 'curtains-model.js'));   // 0.13 MW.54
   const SP = await import(path.join(APP, 'spec-model.js'));
   const SA = await import(path.join(APP, 'schedule-agents.js'));
   const AG = await import(path.join(APP, 'agents.js'));
@@ -172,6 +173,57 @@ export async function schedulesMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   // porcelain: 48 + 16 = 64 whole, 15 + 9 = 24 cut, 88 x 1.1 = 96.8 → 97 to order; screed (18 984 364.49 + 8 327 264.49) x 50 = 1.3656 m3
   ok(por && por[3] === '64' && por[4] === '24' && por[5] === '97' && por[6] === 'Screed' && /^1\.37 m³$/.test(por[7]), 'Finish quantities: porcelain 64 whole + 24 cut, 97 to order, 1.37 m3 of screed', por);
   ok(/Tiles are laid as a grid from one corner/.test(FT.note) && /offcuts are not reused/.test(FT.note), 'the schedules state how tiles are counted');
+
+  // ================================================================================================ MW.53 wallpaper in rolls
+  console.log('== MW.53 wallpaper in rolls: strips, short pieces, rolls, the cutting plan');
+  const RL = await import(path.join(APP, 'quantities/rolls.js'));
+  const wopts = { fmtLen: (x) => String(Math.round(x)), fmtArea: (x) => String(Math.round(x)), fmtVol: (x) => String(Math.round(x)), t, unit: 'mm' };
+  const plain = FM.finishSchedules({ format: 'cadcraft-finishes', version: 1, finishes: [{ id: 'pp', name: 'Paper', kind: 'sheet', thickness: 0 }], rooms: { [room1.guid]: { walls: 'pp' } }, zones: [] }, m.snap, m.loopsFor, wopts);
+  ok(!plain.wallpaper && plain.finishtotals.rows.length === 1, 'a sheet finish without rolls: no Wallpaper schedule, the four schedules as before');
+  const rollDoc = (repeat, match) => ({ format: 'cadcraft-finishes', version: 1, finishes: [{ id: 'pp', name: 'Paper', kind: 'sheet', thickness: 0, rolls: { width: 530, length: 10050, repeat, match, trim: 100 } }], rooms: { [room1.guid]: { walls: 'pp' } }, zones: [] });
+  const wp = FM.finishSchedules(rollDoc(0, 'none'), m.snap, m.loopsFor, wopts).wallpaper;
+  // walls 2700 high + 100 trim = 2800 a strip: 3 to a roll (3 x 2800 = 8400, 4 would be 11 200); walk 17 542.8 / 530 = 33.1 → 34 strips
+  const mine = RL.stripsFor(R1, rollDoc(0, 'none').finishes[0]);
+  const fullN = mine.strips.filter((x) => x.kind === 'full').length;
+  ok(mine.columns === 34 && mine.strips.every((x) => x.length === 2800 || x.length < 2800), '34 strips round the room (ceil(17 542.8 / 530)); a full strip is 2800 mm', [mine.columns, mine.short]);
+  ok(mine.short >= 2 && mine.strips.some((x) => x.kind === 'above' && x.wall === south.guid) || mine.short === 0, 'a strip wholly in the door gives a short piece above it', mine.strips.filter((x) => x.kind !== 'full'));
+  const last = wp.rows[wp.rows.length - 1], rolls = Math.ceil(fullN / 3);
+  ok(wp.title === 'Wallpaper' && wp.rows.length === 2 && wp.rows[0][2] === '34' && last[5] === String(rolls) && wp.cols.map((c) => c.id).join() === 'finish,room,strips,short,length,rolls,waste,wastepct', 'Wallpaper schedule: a row for the room (34 strips) and a total with ' + rolls + ' rolls (' + fullN + ' full strips, 3 to a roll, short pieces from offcuts)', wp.rows);
+  const planLen = wp.cutplan.rows.reduce((a, r) => a + Number(r[5]), 0);
+  ok(wp.cutplan.rows.length === mine.strips.length && planLen === mine.strips.reduce((a, x) => a + Math.round(x.length), 0) && wp.cutplan.head.length === 7, 'the cutting plan has one line per piece and its lengths add up to the length used', [wp.cutplan.rows.length, planLen]);
+  ok(/start corner/.test(wp.note) && /Waste is the rolls/.test(wp.note), 'the note states the rule');
+  const half = FM.finishSchedules(rollDoc(640, 'half'), m.snap, m.loopsFor, wopts).wallpaper;
+  ok(half && half.cutplan.rows.filter((r) => !/[↑↓]/.test(r[2])).every((r) => (Number(r[6]) % 640 === 0) === ((Number(r[2]) - 1) % 2 === 0)), 'half-drop: even strips start on a multiple of the repeat, odd ones half a repeat after');
+  const short = FM.finishSchedules({ ...rollDoc(0, 'none'), finishes: [{ ...rollDoc(0, 'none').finishes[0], rolls: { width: 530, length: 2000, repeat: 0, match: 'none', trim: 100 } }] }, m.snap, m.loopsFor, wopts).wallpaper;
+  ok(/shorter than a strip/.test(short.note) && short.cutplan.rows.length === 0, 'a roll shorter than a strip is said in the note and gives no plan');
+  const saved = (() => { try { FM.saveFinishesOp(rollDoc(640, 'half')); return true; } catch (e) { return e.message; } })();
+  ok(saved === true && !!FM.saveFinishesOp({ ...rollDoc(0, 'none') }), 'a document with rolls is accepted for saving');
+
+  // ================================================================================================ MW.54 curtains and blinds
+  console.log('== MW.54 curtains and blinds: the list per window, the stored document, blinds');
+  const cur0 = SD.modelSchedules(ed, { units: 'mm', t }).all.curtains;
+  // room 1 has one window (east wall, 1000 x 1000 at sill 900) and a door: the window gets a curtain by default, the door none
+  // rod 1000 + 2 x 150 = 1300; rod height 900 + 1000 + 100 = 2000 (level 3000); drop 2000 - 10 = 1990; widths ceil((1300 x 2 + 100) / 1400) = 2; cut 1990 + 150 + 100 = 2240; fabric 2 x 2240 = 4480; tape 2800; hooks 28 + 1
+  const cRows = (sc) => sc.rows.map((r, i) => ({ r, v: sc.vals[i] })).filter((x) => x.v.some((n) => n !== null));
+  const c0 = cRows(cur0);
+  ok(cur0 && cur0.title === 'Curtains and blinds' && c0.length === 1 && cur0.cols.length === 13 && cur0.head.length === 13, 'one curtain line (the window); the door is left out', c0.length);
+  ok(c0[0].v[3] === 1300 && c0[0].v[5] === 1990 && c0[0].v[6] === 2 && c0[0].v[7] === 2240 && c0[0].v[8] === 4480 && c0[0].v[9] === 2800 && c0[0].v[10] === 29, 'rod 1300, drop 1990, 2 widths, cut 2240, fabric 4480, tape 2800, 29 hooks', c0[0].v);
+  ok(cur0.rows.length === 2 && /rods/.test(cur0.rows[1][2]) && cur0.total[8] === cur0.rows[0][8] && cur0.ids[0].length === 1, 'a total line for the room and the project total; the line selects its window', cur0.rows[1]);
+  const wkey = rooms.find((r) => r.key === room1.guid).edges.flatMap((e) => e.openings).find((o) => !o.door).key;
+  ok(wkey === win.guid, 'the window is named by its GlobalId', wkey);
+  let cthrew = null;
+  try { CM.saveCurtainsOp({ format: 'cadcraft-curtains', version: 1, settings: {}, windows: { [wkey]: 'maybe' } }); } catch (e) { cthrew = e; }
+  ok(cthrew && cthrew.key === 'cur.err.choice' && /curtain, blind, both or none/.test(t(cthrew.key, cthrew.fill)), 'a wrong choice is refused with its reason', cthrew?.key);
+  const cdoc = { format: 'cadcraft-curtains', version: 1, settings: { end: 'sill', blind: { fit: 'over' } }, windows: { [wkey]: 'both', [d1.guid]: 'blind' } };
+  ed.modelChange(CM.saveCurtainsOp(cdoc), { label: 'curtains' });
+  const cback = CM.readCurtains(W());
+  ok(cback.settings.end === 'sill' && cback.settings.blind.fit === 'over' && cback.settings.past === 150 && cback.windows[wkey] === 'both' && cback.windows[d1.guid] === 'blind', 'settings and choices are kept in the file and read back');
+  const cur1 = SD.modelSchedules(ed, { units: 'mm', t }).all.curtains, c1 = cRows(cur1);
+  // end at the sill: drop 2000 - 900 = 1100. Blind over: 1000 + 2 x 50 = 1100 wide, 1000 + 75 = 1075 high. The door as a blind over: 900 + 100 = 1000 wide, 2100 + 75 = 2175 high
+  ok(c1.length === 3 && c1.filter((x) => x.v[5] === 1100).length === 1 && c1.some((x) => x.v[11] === 1100 && x.v[12] === 1075) && c1.some((x) => x.v[11] === 1000 && x.v[12] === 2175), 'the sill end gives drop 1100; blind over 1100 x 1075; the door set to a blind is listed 1000 x 2175', c1.map((x) => x.v));
+  ed.modelChange(CM.saveCurtainsOp({ ...cdoc, windows: { [wkey]: 'none', [d1.guid]: 'none' } }), { label: 'curtains none' });
+  ok(!SD.modelSchedules(ed, { units: 'mm', t }).all.curtains, 'every window set to none: the schedule is not listed');
+  ed.modelChange(CM.saveCurtainsOp({ format: 'cadcraft-curtains', version: 1, settings: {}, windows: {} }), { label: 'curtains reset' });
 
   // ================================================================================================ BK.61 the assistant tools
   console.log('== BK.61 the assistant sets up, the engine fills (tools called as an assistant would)');

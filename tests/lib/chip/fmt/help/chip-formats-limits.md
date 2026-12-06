@@ -10,9 +10,9 @@ keywords: limits, not supported, oasis, gdsii, liberty, lef, def, sdc, spef, sdf
 
 Every reader and writer is our own, written from the published descriptions of the formats. They are tested with small sample files we wrote by hand, with round trips (read, write, read again, compare), against a second reader in CadCraft for GDSII, and against a standard compression library for OASIS. **They have not yet been tried on files from other programs or from a foundry's design kit.** If a file of yours does not read, the Problems panel says where reading stopped.
 
-## Not read or not modelled
+## Not read or not modeled
 
-- **Liberty**: composite current source and other current-based models are kept but not shown; only table lookups (delay, transition, constraint, power) are modelled. Bus pins are read; bundles are read as buses.
+- **Liberty**: composite current source and other current-based models are kept but not shown; only table lookups (delay, transition, constraint, power) are modeled. Bus pins are read; bundles are read as buses.
 - **LEF / DEF**: properties, non-default rules, blockages, regions, groups, fills and scan chains are kept and written back but not drawn. Wires drawn with `RECT` or `VIRTUAL` in DEF are kept, not drawn.
 - **SDC**: no Tcl is run (see the constraints topic). Only `set` with a plain value is used.
 - **SPEF**: inductances are read but not used; pin loads are not added to the delay estimate.

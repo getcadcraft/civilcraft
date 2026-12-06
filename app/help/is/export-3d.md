@@ -2,7 +2,7 @@
 title: Flytja svæðið út í þrívídd
 summary: Vistaðu það sem þrívíddarsýnin sýnir sem GLB- eða OBJ-skrá fyrir önnur þrívíddarforrit, í metrum með Y upp, um staðbundinn upphafspunkt sem skráin skráir.
 keywords: glb, gltf, obj, flutningur í þrívídd, flytja út þrívídd, flutningur líkans, leikjavél, myndræn framsetning, þrívíddarskoðari, metrar, Y upp, upphafspunktur, staðbundinn upphafspunktur, landshnitakerfi
-from: 07d23992
+from: 34696380
 ---
 
 Þrívíddarsýnin flytur út það sem hún sýnir sem þrívíddarlíkan sem annað forrit getur opnað: þrívíddarskoðara, líkanagerðarforrit, leikjavél eða myndrænt framsetningarforrit.

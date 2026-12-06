@@ -2,7 +2,7 @@
 title: Den IFC-Export gegen das IDS eines Auftraggebers prüfen
 summary: Laden Sie die .ids-Datei, die Ihnen ein Auftraggeber oder eine Straßenbaubehörde gegeben hat, und sehen Sie unter Probleme jedes exportierte Element, das sie nicht erfüllt.
 keywords: IDS, Information Delivery Specification, buildingSMART, Anforderungen, Lieferung, Prüfung, Validierung, QS, IFC-Export, IFC 4.3, Trasse, Straße, Vergabe
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## Was Sie tun werden

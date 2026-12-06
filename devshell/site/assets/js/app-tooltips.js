@@ -48,7 +48,7 @@
      the tip goes on top. Keyboard focus (no recent pointer over it) keeps below. Popper still flips at the window edges. */
   var ptr = null;
   document.addEventListener('pointermove', function (e) { if (e.pointerType !== 'touch') ptr = { x: e.clientX, y: e.clientY, t: Date.now() }; }, { capture: true, passive: true });
-  var CURSOR_H = 24, ROOM = 44;
+  var CURSOR_H = 34, ROOM = 44;   // 34: a Windows arrow at 125-150% scaling (owner 2026-12-04, site header: "the mouse covers it"; was 24)
   /* In a ribbon or tool row the tip sits under the whole bar (owner 2026-11-22): it never covers the tools beside the one you point at. */
   var BAR = '.ws-ribbon, .tr-rows, .tr-row';
   function bar(el) { return el && el.closest ? el.closest(BAR) : null; }
@@ -56,7 +56,7 @@
   /** Popper's distance: past the bar's edge for a bar control, and always past the cursor's arrow when it points at the control. */
   function gap(o, el) {
     var r = el.getBoundingClientRect(), b = bar(el), p = overPtr(el), d = 6, below = String(o.placement).indexOf('bottom') === 0, above = String(o.placement).indexOf('top') === 0;
-    if (below) { if (b) d = Math.max(d, b.getBoundingClientRect().bottom - r.bottom + 6); if (p) d = Math.max(d, p.y + CURSOR_H - r.bottom); }
+    if (below) { if (b) d = Math.max(d, b.getBoundingClientRect().bottom - r.bottom + 6); if (p) d = Math.max(d, p.y + CURSOR_H + 4 - r.bottom); }
     else if (above && b) d = Math.max(d, r.top - b.getBoundingClientRect().top + 6);
     return [0, Math.round(d)];
   }

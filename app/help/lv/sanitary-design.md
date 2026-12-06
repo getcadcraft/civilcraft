@@ -2,7 +2,7 @@
 title: Sadzīves kanalizācijas projektētās plūsmas un kanalizācijas pārbaude
 summary: Ievadiet iedzīvotājus un platību, kas ieplūst katrā revīzijas akā sadzīves kanalizācijas tīklā; CivilCraft tos saskaita pa tīklu lejup, aprēķina maksimālo plūsmu ar maksimālās plūsmas koeficientu un infiltrāciju un pārbauda katras caurules jaudu un ātrumu.
 keywords: sadzīves kanalizācija, kanalizācija, notekūdeņi, sadzīves kanalizācijas caurule, projektētā plūsma, maksimālā plūsma, maksimālās plūsmas koeficients, harmons, babits, infiltrācija, iedzīvotāji, uz vienu iedzīvotāju, procenti pilni, pašattīrīšanās, ātrums, caurules izmēra noteikšana, projektēšanas lapa
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Sadzīves kanalizācijas projektētās plūsmas darbojas uz [caurulu tīkla](topic:pipe-network), kad tā {{ui:Tips}} ir {{ui:Sadzīves kanalizācija}}. Ja nekas nav atlasīts, labajā panelī tad tiek rādīts **Sadzīves kanalizācijas projektētās plūsmas**, kur lietus tīklam tiek rādīta lietus ūdens novadīšana.

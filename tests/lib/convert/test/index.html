@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conversion engine test page</title>
+<style>
+  body { font: 15px/1.45 system-ui, sans-serif; margin: 1.5rem; color: #1d2430; background: #fbfaf7; }
+  h1 { font-size: 1.25rem; margin: 0 0 .25rem; }
+  p.lede { margin: 0 0 1rem; color: #4b5565; }
+  .row { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; margin: .5rem 0; }
+  progress { width: 18rem; }
+  pre { background: #fff; border: 1px solid #d9d6cf; padding: .75rem; overflow: auto; max-height: 24rem; font-size: 13px; }
+  table { border-collapse: collapse; }
+  td, th { border: 1px solid #d9d6cf; padding: .25rem .5rem; text-align: left; font-size: 13px; }
+  button, select { font: inherit; }
+</style>
+</head>
+<body>
+<h1>Conversion engine test page</h1>
+<p class="lede">Lab only (CVT.1). Opens a file with the format's own conversion module, shows what came in, and saves it as another format. Nothing is uploaded: everything runs in this tab.</p>
+<div class="row">
+  <label>Modules folder <input id="base" size="40" value="./wasm/"></label>
+  <input type="file" id="file">
+</div>
+<div class="row"><progress id="bar" max="1" value="0"></progress><span id="phase">Pick a file.</span></div>
+<table id="facts" hidden><tbody></tbody></table>
+<div class="row" id="saveRow" hidden>
+  <label>Save as <select id="to"></select></label>
+  <button id="save" type="button">Save</button>
+  <button id="json" type="button">Show the neutral model</button>
+</div>
+<pre id="out" hidden></pre>
+<script type="module" src="./page.js"></script>
+</body>
+</html>

@@ -10,7 +10,7 @@ keywords: liberty, lib, lef, def, standard cell, cell library, timing, nldm, loo
 
 Open the {{ui:Cell library and floorplan}} panel and choose a file in {{ui:Liberty, LEF or DEF file}}. You can open one of each; they are joined by cell name.
 
-- **Liberty (`.lib`)**: every cell with its area, leakage power, pins (direction, capacitance, function), timing arcs (related pin, sense, type) and their lookup tables (delay and transition by input slew and output load), internal power and flip-flop or latch behaviour.
+- **Liberty (`.lib`)**: every cell with its area, leakage power, pins (direction, capacitance, function), timing arcs (related pin, sense, type) and their lookup tables (delay and transition by input slew and output load), internal power and flip-flop or latch behavior.
 - **LEF (`.lef`)**: units, routing and cut layers (direction, pitch, width, spacing), vias, sites, and each cell's size, pins with their shapes and obstructions.
 - **DEF (`.def`)**: die area, rows, tracks, placed components, pins, nets and power nets with their routed wires.
 

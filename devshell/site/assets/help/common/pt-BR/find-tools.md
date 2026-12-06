@@ -2,7 +2,7 @@
 title: Localizar uma ferramenta ou configuração
 summary: Pressione Ctrl+K e digite algumas letras para executar qualquer ferramenta, alterar uma configuração ou abrir um tópico da ajuda.
 keywords: localizar, pesquisar, busca, paleta de comandos, abertura rápida, executar comando, ctrl k, cmd k, ferramenta, configuração, atalho
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Todo app tem uma caixa de pesquisa para suas ferramentas, suas configurações e esta ajuda. Você não precisa saber onde uma ferramenta fica na barra de ferramentas.

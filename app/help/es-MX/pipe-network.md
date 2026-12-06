@@ -2,7 +2,7 @@
 title: Trazar una red de tuberías por gravedad
 summary: Dibuje tramos de tuberías pluviales o sanitarias estructura por estructura, defina sus reglas de pendiente, recubrimiento y caída, deje que CivilCraft fije las cotas de batea, y corrija los problemas que enumera.
 keywords: constructor de estructuras, tipo de estructura, estructura rectangular, pozo de visita, coladera, marco, recubrimiento, espesor de pared, elemento de biblioteca, red de tuberías, pluvial, sanitario, alcantarillado, estructuras, pozos de registro, cotas de batea, pendiente, caída, brocal, sumidero, tuberías por gravedad
-from: 10a3c14d
+from: eec523bf
 ---
 
 Un proyecto contiene una sola red de tuberías por gravedad, pluvial o sanitaria. Se compone de estructuras (pozos de registro, coladeras) y tuberías rectas entre ellas. El flujo va en la dirección en que usted dibuja. CivilCraft verifica cada tubería y estructura contra tres reglas que usted define, y puede fijar todas las cotas de batea a partir de esas reglas.

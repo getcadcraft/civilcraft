@@ -2,7 +2,7 @@
 title: Oggetti dalle linee, collegati
 summary: Creare una pavimentazione, un'area piantumata, un'aiuola, una siepe, un percorso, un muro, un cordolo, dei gradini, una rampa, una piattaforma, una depressione o una linea caratteristica da una linea; segue la linea quando questa si sposta, finché non si interrompe il collegamento.
 keywords: da una linea, linee, DWG, DXF, collegamento, collegato, seguire, rigenerare, interrompi collegamento, linea caratteristica, linea caratteristica da linee, layer importato, contorno, supercad studio, linea di disegno
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Da una linea}} (Paesaggio › {{ui:Altro}}): cliccare una linea caratteristica, oppure una linea o un contorno di un layer DWG/DXF importato. Una linea chiusa può creare una pavimentazione, un prato, un'aiuola piantumata, un prato fiorito, una copertura del suolo, un'aiuola o una piattaforma; una linea aperta un percorso, un muro, un cordolo, dei gradini (il suo primo e ultimo punto), una rampa, una siepe o una depressione. Entrambi i tipi possono creare una **linea caratteristica**, tranne una linea caratteristica stessa.

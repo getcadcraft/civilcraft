@@ -2,7 +2,7 @@
 title: LandXML: kas nuskaitoma ir įrašoma
 summary: LandXML 1.2 elementai ir atributai, kuriuos CivilCraft nuskaito ir įrašo, elementas po elemento, ir viskas, ką jis praleidžia.
 keywords: landxml, xml, cgpoints, paviršius, tin, lūžio linijos, riba, trasa, coordgeom, profilis, profalign, pvi, paracurve, pipenetworks, struct, vamzdis, planfeatures, planfeature, charakteringoji linija, schema
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft įrašo LandXML 1.2 su oficialia vardų sritimi ir schemos vieta. Jis nuskaito bet kurį failą, kurio šakninis elementas yra `LandXML`, ir paima žemiau nurodytus elementus pagal pavadinimą (vardų srities prefiksai ignoruojami; versija netikrinama). Jo XML skaitiklis priima tik penkias standartines esybes ir skaitines simbolių nuorodas; jis niekada neįkelia DTD ar išorinio failo. Žingsnius žr. [LandXML keitimas](topic:landxml).

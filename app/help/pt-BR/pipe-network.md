@@ -2,7 +2,7 @@
 title: Montar uma rede de tubos por gravidade
 summary: Desenhe trechos de tubos de drenagem pluvial ou de esgoto estrutura por estrutura, defina suas regras de declividade, cobertura e queda, deixe o CivilCraft definir as cotas de fundo e corrija os problemas que ele lista.
 keywords: construtor de estruturas, tipo de estrutura, estrutura retangular, boca de lobo, quadro, cobertura, espessura de parede, item da biblioteca, rede de tubos, pluvial, esgoto, sanitário, estruturas, poços de visita, bocas de lobo, cotas de fundo, cobertura, declividade, queda, borda, poço de sedimentos, tubos por gravidade
-from: 10a3c14d
+from: eec523bf
 ---
 
 Um projeto tem uma rede de tubos por gravidade, pluvial ou de esgoto. Ela é formada por estruturas (poços de visita, bocas de lobo) e tubos retos entre elas. O fluxo vai no sentido em que você desenha. O CivilCraft verifica cada tubo e cada estrutura contra três regras que você define, e pode definir todas as cotas de fundo a partir dessas regras.

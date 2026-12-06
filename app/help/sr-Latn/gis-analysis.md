@@ -2,7 +2,7 @@
 title: Analiza GIS slojeva
 summary: Bafer, preklapanje (presek, unija, brisanje, stapanje), prostorno spajanje, izbor po atributu i merenje GIS slojeva u projektu, svaki kao novi sloj koji možete opozvati.
 keywords: gis, analiza, bafer, preklapanje, presek, unija, brisanje, stapanje, prostorno spajanje, spajanje, izbor po atributu, upit, uslov, izraz, statistika, površina, dužina, obim, merenje, parcele, služnost, odstupanje, shapefile, geopackage, tabela atributa
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Kada projekat ima GIS slojeve (vidi [Uvoz GIS podataka](topic:gis-import)), dugme **Analiziraj** u grupi GIS (kuca se `GISANALYSIS`, `ANALYZE` ili `BUFFER`) otvara panel sa pet kartica. Ostaje otvoren pored osnove, pa se ono što izaberete crta na osnovi dok radite.

@@ -2,7 +2,7 @@
 title: Verificações de linhas elétricas
 summary: O que o CivilCraft verifica em cada linha e cabo, sempre atualizado: folgas, espaçamentos, balanço, levantamento, cargas e dimensionamento dos apoios, acessórios, retenidas, fundações, dados em falta, ligações, sobrecargas e queda de tensão.
 keywords: verificações, folga, folga ao solo, obstáculo, cruzamento, espaçamento entre fases, balanço do isolador, levantamento, carga do apoio, carga nominal, dimensionamento, fundação, retenida, cabo de retenção, acessório, cruzeta, queda de tensão, sobrecarga, dados em falta, desligado
-from: e6a0da47
+from: 414c878e
 ---
 
 **Verificações** na secção Linhas elétricas lista todos os problemas: a vermelho o que falha e a âmbar os avisos. Clique num para selecionar a linha, o apoio, o cabo ou o equipamento a que diz respeito; os apoios e vãos que falham são assinalados a vermelho na planta enquanto a área de trabalho estiver aberta.

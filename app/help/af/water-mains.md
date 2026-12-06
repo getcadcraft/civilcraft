@@ -2,7 +2,7 @@
 title: Watervoorsieningspype: druk, vloei en brandvloei
 summary: Teken 'n druknetwerk van aansluitpunte, reservoirs, tenks, pype, pompe en drukverminderingsklepe op die plan; CivilCraft werk die drukhoogtes, drukke en vloeie uit (Hazen–Williams, lusnetwerke), die vloei wat vir 'n brand beskikbaar is, en 'n dag se vraag. 'n Laboratoriumfunksie; elke resultaat benodig 'n ingenieur se nagaan.
 keywords: water, watervoorsieningspyp, waterverspreiding, druknetwerk, drukpyp, lusnetwerk, hazen-williams, C-faktor, drukhoogteverlies, reskerende druk, brandvloei, brandkraan, vraag, aansluitpunt, reservoir, tenk, pomp, pompkurwe, drukverminderingsklep, prv, terugslagklep, uitgebreide tydperk, epanet, inp, snelheid
-from: df46bf6d
+from: e698139e
 ---
 
 Watervoorsieningspype is die drukkant van 'n terrein: pype wat altyd vol is, met water wat deur 'n reservoir, 'n tenk of 'n pomp gestoot word. CivilCraft werk die drukhoogte en druk by elke aansluitpunt en die vloei in elke pyp uit, insluitend lusnetwerke waar die water meer as een manier het om te gaan. Dit is in die laboratorium terwyl dit nagegaan word.

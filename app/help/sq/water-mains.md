@@ -2,7 +2,7 @@
 title: Tubacionet e ujit: presionet, rrjedhjet dhe rrjedha për zjarrin
 summary: Vizato në plan një rrjet presioni me nyje, rezervuarë, cisterna, tuba, pompa dhe valvula reduktuese presioni; CivilCraft llogarit kotat, presionet dhe rrjedhjet (Hazen–Williams, rrjete unazore), rrjedhën e disponueshme për një zjarr dhe një ditë kërkese. Funksion laboratorik; çdo rezultat kërkon kontrollin e një inxhinieri.
 keywords: ujë, tub uji, shpërndarje uji, rrjet presioni, tub presioni, rrjet unazor, hazen-williams, faktori c, humbje kote, presion i mbetur, rrjedhë zjarri, hidrant, kërkesë, nyje, rezervuar, cisternë, pompë, kurba e pompës, valvulë reduktuese presioni, prv, valvulë kontrolli, periudhë e zgjatur, epanet, inp, shpejtësi
-from: df46bf6d
+from: e698139e
 ---
 
 Tubacionet e ujit janë ana e presionit të një vendi: tuba që janë gjithmonë plot, me ujin të shtyrë nga një rezervuar, një cisternë ose një pompë. CivilCraft llogarit kotën dhe presionin në çdo nyje dhe rrjedhjen në çdo tub, duke përfshirë rrjetet unazore ku uji ka më shumë se një rrugë. Është në laborator ndërsa verifikohet.

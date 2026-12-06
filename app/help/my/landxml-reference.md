@@ -2,7 +2,7 @@
 title: LandXML: ဖတ်ခြင်းနှင့် ရေးခြင်း
 summary: CivilCraft ဖတ်ပြီး ရေးသော LandXML 1.2 element နှင့် attribute များကို element အလိုက်၊ နှင့် ကျော်သွားသော အရာအားလုံး။
 keywords: landxml, xml, cgpoints, surface, tin, breaklines, boundary, alignment, coordgeom, profile, profalign, pvi, paracurve, pipenetworks, struct, pipe, planfeatures, planfeature, feature line, schema, မျက်နှာပြင်, နယ်နိမိတ်, ဖြောင့်မျဉ်း, ပရိုဖိုင်, ပိုက်, အင်္ဂါရပ်မျဉ်း
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft သည် LandXML 1.2 ကို တရားဝင် namespace နှင့် schema location ဖြင့် ရေးသည်။ root element `LandXML` ဖြစ်သော မည်သည့်ဖိုင်ကိုမဆို ဖတ်ပြီး အောက်ပါ element များကို အမည်ဖြင့် ယူသည် (namespace prefix များကို လျစ်လျူရှုသည်; ဗားရှင်းကို မစစ်ဆေးပါ)။ ၎င်း၏ XML ဖတ်ကိရိယာသည် စံ entity ငါးခုနှင့် ဂဏန်း character reference များကိုသာ လက်ခံသည်; DTD သို့မဟုတ် ပြင်ပဖိုင်ကို ဘယ်တော့မှ မတင်ပါ။ အဆင့်များအတွက် [LandXML ကို လဲလှယ်ခြင်း](topic:landxml) ကို ကြည့်ပါ။

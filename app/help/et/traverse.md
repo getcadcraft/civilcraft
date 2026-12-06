@@ -2,7 +2,7 @@
 title: Polügoonikäigu sisestamine ja korrigeerimine kompassireegli järgi
 summary: Sisesta välja nurgad või suunanurgad ja kaugused, kontrolli nurgalist ja lineaarset sulgumisviga ning täpsust, korrigeeri kompassireegli järgi ning lisa punktid mõõdistuspunktidena või ring katastriüksusena.
 keywords: polügoonikäik, suletud polügoonikäik, ring, paremad nurgad, tagasivaade, suunanurgad, kaugused, sulgumisviga, täpsus, kompassireegel, bowditch, korrigeerimine, mõõdistus
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Polügoonikäik on mõõdetud lõikude jada: igas punktis nurk (või suunanurk) ja kaugus järgmiseni. Kui midagi pole valitud, klõpsa paremal paneelil jaotises **Polügoonikäik** nuppu **Sisesta polügoonikäik**.

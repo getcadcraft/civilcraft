@@ -1,0 +1,4 @@
+- A drafter or BIM coordinator who repeats the same edit across a drawing or model and wants to say it once in a few lines.
+- An engineer who needs numbers out of a model into a calculation, or a table of parameters tried one after another on a part.
+- A student or teacher who wants to learn scripting on real drawings with a language they may already know.
+- A team that wants a shared script for a routine job, written in a language everyone reads.

@@ -2,7 +2,7 @@
 title: Ekraan, osa kaupa
 summary: Iga CivilCraft'i riba ja paneel oma ekraanil oleva nime järgi, tööriistaribalt olekuribani.
 keywords: liides, ekraan, tööriistariba, paneelid, omadused, olekuriba, profiilivaade, paigutus, ekskursioon, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft'il on üks ekraan. Vahelehti ega paigutusi pole. Külgpaneele saab liigutada, ujuvaks muuta või viia eraldi aknasse: vaata [Paneelide paigutamine ja teise monitori kasutamine](common:arrange-panels). Ülevalt alla ja vasakult paremale:

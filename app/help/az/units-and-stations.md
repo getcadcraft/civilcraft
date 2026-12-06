@@ -2,7 +2,7 @@
 title: Vahidlər, stansiyalar və ədəd formatları
 summary: Fut və metr layihələri, stansiyaların, meyllərin, yan yamacların, istiqamətlərin, sahələrin, həcmlərin və boru ölçülərinin necə yazıldığı və yazıldığı, vahidləri dəyişmənin nə etdiyi.
 keywords: uzunluq yazmaq, hesab, kalkulyator, cəm, kəsr, fut və düym, 4+7/16, vahidlər, fut, ABŞ planalma futu, metrlər, metr, metrik, imperial, stansiya formatı, stansionlama, meyl, faiz, yan yamac, h:v, istiqamət, kub yard, diametr
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Layihə vahidləri

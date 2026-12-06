@@ -53,7 +53,7 @@ ok(await primeSurface(mk(600, (p) => { p.state.surface.flatFix = 1; }), { minPoi
 ok(ASYNC_FROM === 20000, 'ASYNC_FROM is 20,000');
 
 // ---- the point cap
-ok(MAX_POINTS === 2e6, 'the cap is 2,000,000 (perf-finish-11 civil: the size Save and autosave are proven at)');
+ok(MAX_POINTS === 1e7, 'the cap is 10,000,000 (0.13 PERF.79: Save, its IFC and reopen proven at 5 M and 10 M on workstation11a)');
 const file = (n, extra = []) => ({ format: 'civilcraft-project', version: 1, name: 'cap', units: 'm', points: Array.from({ length: n }, (_, i) => [String(i), i, i * 2, 1, '']).concat(extra) });
 const small = Project.fromJSON(file(10, [['bad']]));
 ok(small.project.points.length === 10 && small.notes.length === 1 && /could not be read/.test(small.notes[0]), 'an unreadable row is still "could not be read"', small.notes);
@@ -65,8 +65,8 @@ const capped = PointTable.from(Array.from({ length: 50 }, (_, i) => ({ n: String
 const r = Project.fromJSON({ ...file(0), points: undefined }, { table: capped, total: 50 });
 ok(r.notes.length === 0, 'rows as many as the file had: no note', r.notes);
 const r2 = Project.fromJSON({ ...file(0), points: undefined }, { table: PointTable.from([]), total: MAX_POINTS + 7 });
-ok(r2.notes.length === 2 && /7 points past the limit of 2,000,000/.test(r2.notes[0]), 'past the cap: the note says how many were left out (and the rows that did not come, as could not be read)', r2.notes);
+ok(r2.notes.length === 2 && /7 points past the limit of 10,000,000/.test(r2.notes[0]), 'past the cap: the note says how many were left out (and the rows that did not come, as could not be read)', r2.notes);
 const r3 = Project.fromJSON(file(2e6 + 7));
-ok(r3.project.points.length === 2e6 && r3.notes.length === 1 && /7 points past the limit of 2,000,000/.test(r3.notes[0]), 'a file of 2,000,007 points opens with 2,000,000 and says 7 were left out', [r3.project.points.length, r3.notes]);
+ok(r3.project.points.length === 2e6 + 7 && r3.notes.length === 0, 'a file of 2,000,007 points opens whole now (the cap was 2,000,000 before 0.13)', [r3.project.points.length, r3.notes]);
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -2,7 +2,7 @@
 title: Verifiche delle linee elettriche
 summary: Cosa CivilCraft verifica su ogni linea e cavo, sempre aggiornato: distanze di sicurezza, interassi, oscillazione, sollevamento, carichi sui sostegni e dimensionamento, accessori, tiranti, fondazioni, dati mancanti, collegamenti, sovraccarichi e caduta di tensione.
 keywords: verifiche, distanza di sicurezza, ostacolo, attraversamento, interasse delle fasi, oscillazione dell'isolatore, sollevamento, carico sul sostegno, carico nominale, dimensionamento, fondazione, tirante, strallo, accessorio, mensola, caduta di tensione, sovraccarico, dati mancanti, scollegato
-from: e6a0da47
+from: 414c878e
 ---
 
 **Verifiche** nella sezione Linee elettriche elenca ogni problema: in rosso ciò che non è conforme, in ambra gli avvisi. Fare clic su una voce per selezionare la linea, il sostegno, il cavo o l'apparecchiatura a cui si riferisce; mentre l'area di lavoro è aperta, i sostegni e le campate non conformi sono cerchiati in rosso nella pianta.

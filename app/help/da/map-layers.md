@@ -2,7 +2,7 @@
 title: Vis kortlag under planen
 summary: Sæt et georefereret billede, kortfliser, en WMS- eller WMTS-server eller en kortservice under planen som områdekontekst, med internetindstillingen, opacitet, rækkefølge og kildeangivelse.
 keywords: kortlag, baggrundskort, basiskort, baggrund, luftfoto, ortofoto, billeder, satellit, raster, world file, pgw, jgw, tfw, wld, geotiff, georefereret billede, xyz, fliser, slippy map, wms, wmts, getcapabilities, kortservice, rest, mapserver, imageserver, usgs, national map, kildeangivelse, opacitet
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Kortlag er billeder, der tegnes under dit design: et luftfoto med sin world file, eller kort fra servere på internettet. De er kun områdekontekst på skærmen: de er **ikke** med i PDF-plots, DXF- eller DWG-eksporter eller 3D-visningen.

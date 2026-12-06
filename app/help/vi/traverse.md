@@ -2,7 +2,7 @@
 title: Nhập đường chuyền và điều chỉnh theo quy tắc la bàn
 summary: Nhập góc hoặc phương vị và khoảng cách của từng cạnh, kiểm tra sai số khép góc và sai số khép dài cùng độ chính xác, điều chỉnh theo quy tắc la bàn, rồi thêm các cọc thành điểm đo hoặc vòng kín thành thửa đất.
 keywords: đường chuyền, đường chuyền khép kín, vòng kín, góc phải, ngắm sau, phương vị, khoảng cách, sai số khép, độ chính xác, quy tắc la bàn, bowditch, điều chỉnh, trắc địa
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Đường chuyền là một chuỗi các cạnh đo: tại mỗi cọc là một góc (hoặc một phương vị) và khoảng cách đến cọc kế tiếp. Nhấp **Nhập đường chuyền** dưới **Đường chuyền** trong bảng bên phải khi chưa chọn gì.

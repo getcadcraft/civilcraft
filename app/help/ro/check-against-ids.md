@@ -2,7 +2,7 @@
 title: Verificarea exportului IFC față de IDS-ul clientului
 summary: Încărcați fișierul .ids pe care vi l-a dat un client sau o autoritate rutieră și vedeți în Probleme fiecare element exportat care nu îl îndeplinește.
 keywords: ids, information delivery specification, buildingsmart, cerințe, livrare, verificare, validare, control al calității, export ifc, ifc 4.3, ax, drum, achiziții
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## Ce veți face

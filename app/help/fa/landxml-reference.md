@@ -2,7 +2,7 @@
 title: LandXML: آنچه خوانده و نوشته می‌شود
 summary: عناصر و ویژگی‌های LandXML 1.2 که CivilCraft می‌خواند و می‌نویسد، عنصر به عنصر، و هر آنچه را که رد می‌کند.
 keywords: landxml, xml, cgpoints, سطح, tin, خطوط شکست, حد, محور, coordgeom, پروفیل, profalign, pvi, paracurve, pipenetworks, struct, pipe, planfeatures, planfeature, خط ویژگی, طرح‌واره
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft، LandXML 1.2 را با فضای نام و مکان طرح‌واره رسمی می‌نویسد. هر فایلی را که ریشه‌اش `LandXML` باشد می‌خواند و عناصر زیر را با نامشان برمی‌دارد (پیشوندهای فضای نام نادیده گرفته می‌شوند؛ نسخه بررسی نمی‌شود). خواننده XML آن فقط پنج موجودیت استاندارد و ارجاع‌های نویسه عددی را می‌پذیرد؛ هرگز DTD یا فایل خارجی را بارگذاری نمی‌کند. برای گام‌ها نگاه کنید به [تبادل LandXML](topic:landxml).

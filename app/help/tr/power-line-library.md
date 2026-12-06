@@ -2,7 +2,7 @@
 title: Enerji hattı kütüphaneniz
 summary: Kendi iletkenlerinizi, yeraltı kablolarınızı, direklerinizi, ekipmanlarınızı ve hendek türlerinizi, adlandırdığınız kategorilerde yapın ve dosya olarak paylaşın.
 keywords: kütüphane, iletken, kablo, direk, destek, traversi, izolatör, armatür, gergi, çekme teli, trafo, dolap, ek, hendek, kategori, csv, içe aktar, dışa aktar
-from: 88733744
+from: 9e2c8f92
 ---
 
 Enerji hatları çalışma alanının **Kütüphane** bölümü, bir hattın ya da kablonun kullanabileceği her öğeyi tutar. Hiçbiri bir ülkeye ya da üreticiye bağlı değildir: çalıştığınız öğeleri siz oluşturursunuz.

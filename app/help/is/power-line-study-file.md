@@ -2,7 +2,7 @@
 title: Rannsóknarskrár fyrir annað línuforrit (.DON)
 summary: Vistaðu eina loftlínu sem .DON-rannsóknarskrá, eða lestu möstur úr einni slíkri inn í nýja línu. Ekki prófað með forritinu sem les þær.
 keywords: don, .don, rannsóknarskrá, xml, útflutningur, innflutningur, loftlínuforrit, strengingar, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Sum loftlínuforrit geyma rannsókn í `.DON`-skrá (XML-texti). CivilCraft getur skrifað eina línu sem slíka skrá og lesið möstur úr einni.

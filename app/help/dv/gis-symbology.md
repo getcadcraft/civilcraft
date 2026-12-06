@@ -2,7 +2,7 @@
 title: ޚާސިއްޔަތުން ލޭޔަރު ސްޓައިލްކުރޭ
 summary: GIS ލޭޔަރުގެ ފީޗަރތައް ފީލްޑެއްގެ އަގުތަކުން ރަން ދިނުން (އަގު އެއް ރަން، ނުވަތަ ނަންބަރު ރޭންޖްތަކުން)، ޕޮއިންޓްތައް ނަންބަރުން ސައިޒްކުރުން، ޕޮލިގަން ރަން ހެލުން އަދި ޕްލޭނުގައި ލެޖެންޑް ދައްކުން.
 keywords: symbology, ސްޓައިލް, ރަން, colour, color, categorized, graduated, unique values, equal interval, quantile, natural breaks, jenks, ramp, colour blind, ލެޖެންޑް, size, points, choropleth, classes, gis
-from: a3a69add
+from: 258e935b
 ---
 
 GIS ލޭޔަރުތަކުގެ ލިސްޓުގައި ލޭޔަރުގެ **ތިން ޑޮޓްސް** މެނޫ ހުޅުވައި {{ui:ޚާސިއްޔަތުން ސްޓައިލްކުރޭ…}} ހޮވާ.

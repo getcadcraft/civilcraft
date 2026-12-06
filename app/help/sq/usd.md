@@ -2,7 +2,7 @@
 title: Eksporto vendin 3D si USD
 summary: Shkruaj pamjen 3D të vendit (sipërfaqet, vijat, aksët rrugorë, tubat dhe pikat e rilevimit) si USD me shkallë të vërtetë dhe koordinata të vërteta.
 keywords: usd, usda, usdc, usdz, openusd, eksport, 3d, vend, sipërfaqe, aks rrugor, pika rilevimi, koordinata, montim skene
-from: e7be08ec
+from: 4dc192f0
 ---
 
 Në pamjen 3D, {{ui:USD}} pranë {{ui:GLB}} dhe {{ui:OBJ}} shkruan atë që shfaq pamja si USD.

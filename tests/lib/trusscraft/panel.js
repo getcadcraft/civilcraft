@@ -49,7 +49,7 @@ export function start(api, makeHost) {
   };
   const save = () => { for (const k of ['spec', 'loads', 'loadUnit', 'combos', 'species', 'fb', 'fcp', 'momentDiv', 'deflLimit', 'fixity', 'ridge', 'roof', 'outline', 'ends', 'hipMethod', 'setback', 'minHeight', 'valleyMode', 'valley', 'fixed', 'stockLengths']) api.storage.set(k, S[k]); };
   const table = () => { const c = cleanSpecies(stored('speciesTable', [])); return c.length ? c : DEFAULT_SPECIES; };
-  const plateTable = () => { const p = stored('plateTable', null); return p && Array.isArray(p.list) && p.list.length ? { list: p.list, label: String(p.label || 'Your plate table'), placeholder: false } : null; };
+  const plateTable = () => { const p = stored('plateTable', null); return p && Array.isArray(p.list) && p.list.length ? { list: p.list, label: String(p.label || t('plates.label')), placeholder: false } : null; };
   let src = null;
   try { if (api.problems && typeof api.problems.source === 'function') src = api.problems.source({ id: 'trusscraft', kind: 'engine', label: t('name') }); } catch { src = null; }
 

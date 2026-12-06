@@ -2,7 +2,7 @@
 title: Pflanzendarstellung nach Maßstab, eigene Zeichen und 3D-Pflanzen
 summary: Wie Pflanzen im Plan je Zeichenmaßstab und Detailstufe gezeichnet werden und wie ein Pflanzendatensatz ein eigenes Zeichen (SVG oder einen DXF- bzw. DWG-Block) und ein eigenes 3D-Modell (OBJ, STL oder GLB) erhält.
 keywords: Pflanzendarstellung, Pflanzenzeichen, Zeichen nach Maßstab, Detailstufe, einfacher Kreis, Umriss, detailliertes Zeichen, eigenes Zeichen, Block, SVG, DXF, DWG, 3D-Pflanze, eigenes 3D-Modell, OBJ, STL, GLB, glTF, Baummodell, Pflanzen in 3D
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Pflanzenzeichen nach Maßstab

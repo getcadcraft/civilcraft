@@ -2,7 +2,7 @@
 title: Áveituhönnun
 summary: Reiknihjálp, ekki stimpluð hönnun: úðarar, hliðarlagnir, aðallögn, lokar og dropalínur á svæðinu; svæði fundin út frá lögnunum; þrýstitap samkvæmt Hazen–Williams, versti úðari, rennsli og þrýstingur miðað við veituna, vökvunarhraði, keyrslutími, þekja og efnisskrá.
 keywords: áveita, sprinkler, sprinklers, sprey, snúningsúðari, snúningsstútur, bubbler, dropi, dropalína, dropari, loki, svæði, stöð, stýring, aðallögn, hliðarlögn, tengipunktur, vatnsveita, þrýstingur, psi, kpa, rennsli, gpm, núningstap, hazen williams, vökvunarhraði, keyrslutími, þekja, úðari í úðara, efnisskrá
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

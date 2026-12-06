@@ -2,7 +2,7 @@
 title: Ukuthunzi, isivuno selanga nenduduzo yangaphandle
 summary: Hlola ukuthunzi okuphonswa yizinqwaba zezakhiwo zakho ngosuku noma ngonyaka, bona i-animation yakho, ubale ukuthi amaphaneli elanga ophahleni nasezindongeni angakhiqiza kangakanani ugesi ngonyaka ojwayelekile, bone ukuthi isitaladi esiseduze nesakhiwo sinenduduzo kangakanani (UTCI), futhi uthole ukufunda kokuhlola komoya wabahambi ngezinyawo.
 keywords: ukuhlolwa kokuthunzi, isithunzi, amahora elanga, i-animation, solar, PV, photovoltaic, amaphaneli, isivuno, kWh, EPW, ifayela lesimo sezulu, UTCI, induduzo yokushisa, induduzo yangaphandle, ukucindezeleka kokushisa, umoya
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Isigaba se-**Imvelo** sisemuva kwe-**Amahora elanga** ku-**Izakhiwo** zenqwaba. Sisebenzisa izinqwaba ozidwebile njengezakhiwo.

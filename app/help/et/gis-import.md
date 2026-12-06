@@ -2,7 +2,7 @@
 title: Impordi GIS-andmed
 summary: Too shapefile'id, GeoJSON'id ja GeoPackage'id projekti GIS-kihtidena, aseta need õige koordinaatsüsteemi kaudu, vaata nende atribuute ja kasuta neid pinna jaoks.
 keywords: gis, sildid, objektide sildistamine, atribuudid joonisel, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, import, kihid, atribuudid, koordinaatsüsteem, epsg, laiuskraad, pikkuskraad, samakõrgusjooned, krundid, murdejooned, piir
-from: f6b235cc
+from: 075a80cb
 ---
 
 Linnade ja maakondade GIS-osakonnad jagavad asukohakonteksti GIS-failidena: krundid, servituudid, samakõrgusjooned, kommunaalvõrgud, mõõdistusalused. CivilCraft avab neist kolme liiki **GIS-kihtidena**, mis asuvad sinu kujunduse all joonisel.

@@ -2,7 +2,7 @@
 title: Het terrein in 3D bekijken
 summary: Open de 3D-weergave, draai, verschuif en zoom, stel de verticale overdrijving en kleuring in, kies wat er getoond wordt, en klik op tracés, plateaus, elementlijnen, breeklijnen, leidingen, kunstwerken en punten om ze te selecteren.
 keywords: labels, 3d-labels, billboard, labels die naar de camera gericht zijn, stationlabels, hoogtelijnlabels, puntlabels, drapen, luchtfoto, kaartlagen op het oppervlak, 3d, drie d, 3d-weergave, oriëntatiekubus, kompas, draaien, perspectief, parallel, isometrisch, iso, verticale overdrijving, terrein, model, terreinmodel, rondvliegen, visualiseren, renderen, leidingen in 3d, kunstwerken, putten, corridor 3d, weg in 3d, wegoppervlak, rijstroken, kantstenen, trottoirs, planten in 3d, bomen in 3d, struiken, hagen, landschap 3d, hellingbanen in 3d, trappen, muren, bestrating, verharding 3d
-from: a16bafe1
+from: 3183d248
 ---
 
 De 3D-weergave toont het terrein als één model: het bestaande terrein en het geplaneerde oppervlak, hoogtelijnen erop getekend, breeklijnen en de rand van het oppervlak, elk tracé op zijn ontwerpprofiel met stationsstreepjes, de corridor-elementlijnen en de weg zelf (rijstroken, bermen, goten, kantstenen, stroken en trottoirs in hun eigen kleuren), plateaus met hun daglichtlijnen, het leidingnetwerk met leidingen en kunstwerken op hun werkelijke hoogte, en vanuit de werkomgeving Landschap de beplanting, bestrating, paden, muren, kantstenen, hellingbanen en trappen. Het leest hetzelfde project als het plan, dus elke bewerking verschijnt in beide.

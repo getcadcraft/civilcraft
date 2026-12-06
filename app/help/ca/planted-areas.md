@@ -2,7 +2,7 @@
 title: Àrees plantades: gespats, bancals, prats, cobridores
 summary: Àrees plantades com a objectes amb les seves capes (terra vegetal, encoixinat, membrana, vora), una mescla de plantes i un nivell acabat opcional; es retallen soles al voltant del paviment, els murs i els graons, i donen l'àrea neta, els volums, la longitud de la vora i el recompte de plantes.
 keywords: àrea plantada, gespat, bancal, prat, cobridora, terra vegetal, encoixinat, membrana, tela antiherbes, vora, nivell acabat, amidaments, àrea neta, retall
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Àrees}} del grup Paisatgisme dibuixa un **gespat**, un **bancal plantat**, un **prat** o una **cobridora**: feu clic als seus cantons i premeu {{key:Enter}}. Un bancal o una cobridora comença plena amb la planta triada a la secció Plantes; un gespat no té plantes.

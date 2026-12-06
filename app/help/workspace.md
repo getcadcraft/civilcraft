@@ -49,7 +49,7 @@ On a narrow window the toolbar scrolls sideways.
 ### Site
 
 - **Name**: the project name. It names every file you save or export and is printed in the PDF title strip.
-- **Units**: {{ui:US feet}} or {{ui:Metres}}. This says what the numbers mean. Changing it does **not** convert coordinates; see [Units, stations and number formats](topic:units-and-stations).
+- **Units**: {{ui:US feet}} or {{ui:Meters}}. This says what the numbers mean. Changing it does **not** convert coordinates; see [Units, stations and number formats](topic:units-and-stations).
 
 ### Points
 

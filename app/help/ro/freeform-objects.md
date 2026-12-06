@@ -2,7 +2,7 @@
 title: Obiecte libere
 summary: Aduceți pe șantier o formă realizată într-o altă aplicație (STL, OBJ sau un element de bibliotecă); stă pe teren sau este tăiată în teren, iar volumul, aria și amprenta sa sunt numărate ca restul.
 keywords: obiect liber, obiect personalizat, sculptură, jardinieră, bancă, movilă de joacă, plasă, stl, obj, element de bibliotecă, conștient de teren, urmărește terenul, tăiat în teren, cantități, volum, ifc
-from: ec835f33
+from: a2170692
 ---
 
 O operație unică (o jardinieră, un zid-bancă, o sculptură, o movilă de joacă) poate fi realizată în ModelCraft sau PartCraft și plasată aici, ca să stea în același model și în aceleași liste ca tot restul.

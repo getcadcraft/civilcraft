@@ -2,7 +2,7 @@
 title: Verificaciones de líneas eléctricas
 summary: Lo que CivilCraft verifica en cada línea y cable, siempre actualizado: libranzas, separación entre fases, oscilación, levantamiento, cargas en apoyos y dimensionamiento, accesorios, retenidas, cimentaciones, datos faltantes, conexiones, sobrecargas y caída de tensión.
 keywords: verificaciones, libranza, libranza sobre el terreno, obstáculo, cruce, separación entre fases, oscilación del aislador, levantamiento, carga en el apoyo, carga nominal, dimensionamiento, cimentación, retenida, tirante, accesorio, cruceta, caída de tensión, sobrecarga, datos faltantes, desconectado
-from: e6a0da47
+from: 414c878e
 ---
 
 **Verificaciones** en la sección Líneas eléctricas enumera cada problema: en rojo lo que falla y en ámbar las advertencias. Haga clic en uno para seleccionar la línea, el apoyo, el cable o el equipo al que se refiere; los apoyos y vanos que fallan se marcan con un círculo rojo en la planta mientras el espacio de trabajo está abierto.

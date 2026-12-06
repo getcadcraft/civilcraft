@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file: program names and licence names as the makers write them: citation, as written */
 /**
  * os-programs.js — the outside programs the Open solver cases add-on writes files for: what each is for, its licence as its own project
  * states it, and its own download page (lib/opensolvers; suggestion 1309). DOM-free data. Read on 2026-11-11:

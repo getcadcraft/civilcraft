@@ -52,7 +52,7 @@ export function planSheet({ title = '', sub = '', parcels = [], buildings = [], 
   const map = { a, bx: MARGIN + (W - (x1 - x0) * a) / 2 - x0 * a, by: MARGIN + (H - (y1 - y0) * a) / 2 - y0 * a };
   const P = (p) => { const [u, v] = toPaper(map, p.x, p.y); return n2(u) + ' ' + n2(v); };
   const C = [];
-  const text = (x, y, size, s, centre = false) => { const t = pdfText(s); if (!t) return; const w = centre ? t.length * size * 0.25 : 0; C.push('BT /F1 ' + size + ' Tf ' + n2(x - w) + ' ' + n2(y) + ' Td (' + t + ') Tj ET'); };
+  const text = (x, y, size, s, centre = false) => { const t = pdfText(s); if (!t) return; const w = centre ? t.length * size * 0.25 : 0; C.push('BT /F1 ' + size + ' Tf ' + n2(x - w) + ' ' + n2(y) + ' Td (' + t + ') Tj ET'); };   // i18n-ignore: PDF content-stream operator, file-format text
   const path = (r, close = true) => { C.push(P(r[0]) + ' m'); for (let i = 1; i < r.length; i++) C.push(P(r[i]) + ' l'); C.push(close ? 'h S' : 'S'); };
   // the frame and the head
   C.push('0.5 w 0 G', n2(MARGIN / 2) + ' ' + n2(MARGIN / 2) + ' ' + n2(PAPER.w - MARGIN) + ' ' + n2(PAPER.h - MARGIN) + ' re S');

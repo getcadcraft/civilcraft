@@ -2,7 +2,7 @@
 title: Stilla hnitakerfi verkefnisins
 summary: Segðu í hvaða hnitakerfi mælingin er, svo CivilCraft geti sýnt breiddar- og lengdargráður, staðsett GIS-skrár og kortalög og skrifað .prj-skrár. Veldu eftir kóða, nafni, sjálfum hnitunum eða úr .prj-skrá.
 keywords: hnitakerfi, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, varpun, prj, wkt, grunnvarpun, breiddargráða, lengdargráða, lat long, landfræðilegt, reitur, landstaðsetning, stilla hnitakerfi
-from: 964250e2
+from: 59e0938e
 ---
 
 Hnit verkefnisins eru einfaldar tölur þar til þú segir hvað þær þýða. Að stilla hnitakerfið **færir aldrei neitt**: það segir CivilCraft til dæmis að E 6,150,000 N 2,080,000 séu state plane-hnit fyrir svæði 6 í Kaliforníu í US survey feet. Um leið og það veit það:

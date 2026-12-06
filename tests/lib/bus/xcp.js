@@ -22,7 +22,7 @@ export const CHECKED_AGAINST_STANDARD = false;
 export const COMMANDS = { CONNECT: 0xff, DISCONNECT: 0xfe, GET_STATUS: 0xfd, SYNCH: 0xfc, GET_COMM_MODE_INFO: 0xfb, GET_ID: 0xfa, SET_MTA: 0xf6, UPLOAD: 0xf5, SHORT_UPLOAD: 0xf4, DOWNLOAD: 0xf0 };
 export const ERRORS = {
   // i18n-ignore-start: protocol terms named by the standard, shown as the standard names them
-  0x00: 'command processor synchronised', 0x10: 'command was not executed, the slave is busy', 0x11: 'measurement is running', 0x12: 'programming is running', 0x20: 'unknown command',
+  0x00: 'command processor synchronized', 0x10: 'command was not executed, the slave is busy', 0x11: 'measurement is running', 0x12: 'programming is running', 0x20: 'unknown command',
   0x21: 'command syntax not valid', 0x22: 'parameter out of range', 0x23: 'the memory is write protected', 0x24: 'access denied', 0x25: 'access locked, a key is needed', 0x26: 'page not valid',
   0x27: 'mode not valid', 0x28: 'segment not valid', 0x29: 'sequence error', 0x2a: 'measurement configuration not valid', 0x30: 'memory overflow', 0x31: 'generic error', 0x32: 'verification failed',
   // i18n-ignore-end

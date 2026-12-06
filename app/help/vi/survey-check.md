@@ -2,7 +2,7 @@
 title: Kiểm tra bản vẽ đo đạc khi nhập
 summary: Đọc các cao độ viết dưới dạng văn bản hoặc trong thuộc tính khối như điểm đo, và kiểm tra DWG hoặc DXF xem có đơn vị sai, thiếu hệ tọa độ, gốc ở rất xa, đường đồng mức phẳng, cao độ bất thường hay điểm trùng lặp hay không, trước khi dựng mặt đất từ nó.
 keywords: kiểm tra đo đạc, kiểm tra khi nhập, cao độ đo đạc, cao độ điểm, cao độ dạng văn bản, thuộc tính, đơn vị, hệ tọa độ, xa gốc, đường đồng mức bằng không, điểm ngoại lai, điểm trùng, vấn đề, kiến trúc sư cảnh quan, bản vẽ đo đạc
-from: d46acd24
+from: 32563ff1
 ---
 
 Bản vẽ đo đạc có thể trông đúng mà vẫn sai cho một mặt đất: đơn vị của nó có thể bị đoán, các đường đồng mức có thể nằm phẳng ở độ cao 0, hoặc các cao độ có thể được viết dưới dạng văn bản mà thực chất không phải hình học. Phần **Cao độ đo đạc và kiểm tra** trong hộp thoại {{ui:Đường nét}} (xem [Mở DWG hoặc DXF làm đường nét](topic:open-dwg-dxf)) đọc các cao độ đó và cho biết điều gì trông sai trước khi bất cứ thứ gì được thêm vào.

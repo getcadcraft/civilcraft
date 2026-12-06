@@ -27,7 +27,7 @@ export function assemblyProps(ctx, a) {
     const lane = { type: 'lane', w: c.lane, slope: c.laneSlope }, shoulder = { type: 'shoulder', w: c.shoulder, slope: c.shoulderSlope }, day = { type: 'daylight', cut: c.cut, fill: c.fill };
     c.parts = { L: cleanParts([lane, shoulder, day], U), R: cleanParts([lane, shoulder, day], U) };   // what the simple assembly already is
   }));
-  out.push(el('h3', { className: 'cv-h3' }, t('as.head')), el('label', { className: 'cv-check', for: 'cv-as-on' }, on, ' ', t('as.on')));
+  out.push(el('h3', { className: 'cv-h3' }, t('as.head.off')), el('label', { className: 'cv-check', for: 'cv-as-on' }, on, ' ', t('as.on')));
   if (!parts) { out.push(el('p', { className: 'cv-note' }, t('as.off.note'))); return out; }
 
   const setSide = (side, label, fn) => edit(label, (c) => { const list = (c.parts[side] ||= []); fn(list); c.parts[side] = cleanParts(list, U) || []; });

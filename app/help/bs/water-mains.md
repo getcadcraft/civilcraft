@@ -2,7 +2,7 @@
 title: Vodovodne mreže: pritisci, protoci i protok za gašenje požara
 summary: Nacrtaj mrežu pod pritiskom od čvorova, rezervoara, tankova, cijevi, pumpi i ventila za smanjenje pritiska na planu; CivilCraft računa visine, pritiske i protoke (Hazen–Williams, petljaste mreže), protok dostupan za požar i dan potrošnje. Laboratorijska funkcija; svaki rezultat treba provjeru inženjera.
 keywords: voda, vodovodna mreža, distribucija vode, mreža pod pritiskom, cijev pod pritiskom, petljasta mreža, hazen-williams, C faktor, gubitak visine, preostali pritisak, protok za požar, hidrant, potrošnja, čvor, rezervoar, tank, pumpa, kriva pumpe, ventil za smanjenje pritiska, prv, nepovratni ventil, produženi period, epanet, inp, brzina
-from: df46bf6d
+from: e698139e
 ---
 
 Vodovodne mreže su pritisna strana lokacije: cijevi koje su uvijek pune, a vodu tjera rezervoar, tank ili pumpa. CivilCraft računa visinu i pritisak u svakom čvoru i protok u svakoj cijevi, uključujući petljaste mreže u kojima voda ima više od jednog puta. Dok se provjerava, nalazi se u laboratoriji.

@@ -2,7 +2,7 @@
 title: Plotar a planta em PDF
 summary: Plotar tudo ou a vista atual em PDF vetorial, em uma folha padrão, em escala de engenharia ou métrica, com cores das camadas ou em preto.
 keywords: plotar, imprimir, pdf, folha, escala, tamanho do papel, folha de planta, publicar, legenda, seta do norte, barra de escala
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} plota a planta em um PDF vetorial em uma folha, com faixa da legenda, seta do norte e barra de escala. O PDF é gerado no navegador e baixado; ele não passa pela caixa de diálogo de impressão do navegador.

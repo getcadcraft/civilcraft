@@ -2,7 +2,7 @@
 title: Eksport data as-built untuk GIS
 summary: Hantar titik ukur, kontur, penjajaran, pelantar, paip dan struktur kepada jabatan GIS bandaraya atau daerah sebagai shapefile, GeoPackage, GeoJSON atau KML, dalam koordinat grid sistem koordinat projek.
 keywords: gis, eksport, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, paip, struktur, utiliti, bandaraya, daerah, grid, tanah, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Banyak bandaraya dan daerah meminta data as-built dalam format GIS apabila projek ditutup: di mana paip dan struktur diletakkan, gred akhir, dan garis tengah jalan. **GIS › Eksport** menulis apa yang CivilCraft simpan sebagai lapisan GIS, satu lapisan bagi setiap jenis objek.

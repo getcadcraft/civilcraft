@@ -2,7 +2,7 @@
 title: "Įvesti poligoninę eigą ir ją išlyginti kompaso taisykle"
 summary: "Įveskite lauko kampus arba rumbus ir atstumus, patikrinkite kampinį ir linijinį uždarymą bei tikslumą, išlyginkite kompaso taisykle ir įtraukite stotis kaip geodezinius taškus, o ciklą – kaip sklypą."
 keywords: "poligoninė eiga, uždara eiga, ciklas, kampai dešinėn, atgalinis taškas, rumbai, atstumai, uždarymas, nesutapimas, tikslumas, kompaso taisyklė, bowditch, išlyginimas, geodezija"
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Poligoninė eiga – tai matuotų atkarpų seka: kiekvienoje stotyje nurodomas kampas (arba rumbas) ir atstumas iki kitos stoties. Kai nieko nepasirinkta, dešiniajame skydelyje spustelėkite **Įvesti poligoninę eigą**, esančią po **Poligoninė eiga**.

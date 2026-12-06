@@ -2,7 +2,7 @@
 title: Klama ingadi, kusukela kokuqala kuya kokuphela
 summary: Izinyathelo ezilishumi zomklami wesikhala sangaphandle, kusukela ekuhloleni kuya kusethi epublishiwe, nokuthi indawo yokusebenza yesikhala sangaphandle yenza ini kulowo nalowo mnyathelo namanje ukuthi ayikwenzi.
 keywords: isifundo, ukuhamba ngesinyathelo, indlela yokwenza, ukuklama ingadi, ukuklama isikhala sangaphandle, ukuqala, isibonelo, isampula, isinyathelo ngesinyathelo, ukuhlola, imigqa, umhlaba, ukutshala, uhlu, amashidi, ukushicilela, iphrojekthi eyodwa
-from: 87900bf5
+from: 505abd96
 ---
 
 Ukuklama kwesikhala sangaphandle kuyazungeza: ukuhlola, uhlaka, imigqa, umhlaba, izindawo, amazinga, ukutshala, izinhlu, amashidi, bese kuyabuya futhi. Lezi yizinyathelo ezilishumi, nokuthi yini ekhona ngayinye. Lapho isinyathelo sinokuntuleka, sikhonjwa ku-**Akukakhiwa okwamanje** ekugcineni, hhayi sifihlwe kuso.

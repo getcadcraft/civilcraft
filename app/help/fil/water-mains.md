@@ -2,7 +2,7 @@
 title: Water mains: presyon, daloy, at fire flow
 summary: Gumuhit ng pressure network ng junctions, reservoirs, tanks, pipes, pumps, at pressure reducing valves sa plano; kinakalkula ng CivilCraft ang heads, presyon, at daloy (Hazen–Williams, looped networks), ang daloy na available para sa sunog, at isang araw ng demand. Lab feature; kailangang suriin ng engineer ang bawat resulta.
 keywords: tubig, water main, water distribution, pressure network, pressure pipe, looped network, hazen-williams, c factor, head loss, residual pressure, fire flow, hydrant, demand, junction, reservoir, tank, pump, pump curve, pressure reducing valve, prv, check valve, extended period, epanet, inp, velocity
-from: df46bf6d
+from: e698139e
 ---
 
 Ang water mains ang pressure side ng site: mga tubo na laging puno, na itinutulak ng tubig mula sa reservoir, tank, o pump. Kinakalkula ng CivilCraft ang head at presyon sa bawat junction at ang daloy sa bawat pipe, kasama ang looped networks kung saan may higit sa isang daan ang tubig. Nasa lab ito habang sinusuri.

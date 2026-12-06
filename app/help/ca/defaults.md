@@ -2,7 +2,7 @@
 title: Valors inicials i valors provisionals
 summary: Cada valor amb què comença CivilCraft, per a projectes nous, visualització, traçats, plataformes, corredors, xarxes de tuberies, volums i plànols, i quins són provisionals per substituir.
 keywords: valors per defecte, configuració, valors inicials, provisionals, criteris de disseny, normes, regles, suposicions
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft no té diàleg de configuració ni plantilla. Aquests són els valors amb què comencen les coses. Els valors marcats com a **provisional** no provenen de cap norma: substituïu-los pels criteris del vostre projecte abans de confiar en una comprovació o una quantitat.

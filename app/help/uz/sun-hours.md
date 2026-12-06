@@ -2,7 +2,7 @@
 title: Saytdagi quyosh soatlarini hisoblash
 summary: Kunni (yoki faslni) va vaqt mintaqasini tanlang hamda har bir bino massasining har bir devorida va ular atrofidagi yerda toʻgʻridan-toʻgʻri quyosh soatlarini koʻring; yer rejada chiziladi, raqamlar CSV sifatida chiqadi.
 keywords: quyosh, quyosh soatlari, soya, soyalash, quyosh yetarliligi, kunduzgi soatlar, fasad, devor, fasl, quyosh turishi, tenglik, vaqt mintaqasi, yoz vaqti, kenglik, uzunlik, CSV, rastr
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Quyosh soatlari** har bir bino massasining har bir devoriga va ular atrofidagi yerga yetib boradigan toʻgʻridan-toʻgʻri quyosh soatlarini sanaydi — siz tanlagan kun boʻyicha yoki faslga oʻrtacha. Massalar va yerning oʻzi soya tashlaydi; boshqa hech narsa (daraxt, siz chizmagan qoʻshni binolar) soya tashlamaydi. Toʻgʻridan-toʻgʻri quyosh boʻlmagan osmon yorugʻligi hisobga olinmaydi.

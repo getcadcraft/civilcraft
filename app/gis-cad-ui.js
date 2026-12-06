@@ -131,11 +131,13 @@ export async function install(host) {
       const bDesc = el('select', { className: 'cv-select', id: 'cv-blk-desc-' + uid, 'data-blk-desc': '' });
       const bZ = el('select', { className: 'cv-select', id: 'cv-blk-z-' + uid, 'data-blk-z': '' });
       const bNum = el('select', { className: 'cv-select', id: 'cv-blk-num-' + uid, 'data-blk-num': '' });
+      const bV = el('select', { className: 'cv-select', id: 'cv-blk-v-' + uid, 'data-blk-v': '' });   // 0.13 D9.6: a second reading for cokriging
       const bWhat = el('p', { className: 'cv-note', 'data-blk-what': '' });
-      const touched = { desc: false, z: false, num: false };
+      const touched = { desc: false, z: false, num: false, v: false };
       bDesc.onchange = () => { touched.desc = true; sum(); };
       bZ.onchange = () => { touched.z = true; sum(); };
       bNum.onchange = () => { touched.num = true; sum(); };
+      bV.onchange = () => { touched.v = true; sum(); };
       const blkSec = el('section', { className: 'cv-blk', 'data-blk-sec': '', hidden: true },
         el('h3', { className: 'cv-h3' }, t('cad.blk.head')),
         el('p', { className: 'cv-note' }, t('cad.blk.lede')),
@@ -146,7 +148,9 @@ export async function install(host) {
         el('div', { className: 'cv-props cv-blk-how' },
           el('label', { for: bNum.id }, t('cad.blk.num')), bNum,
           el('label', { for: bDesc.id }, t('cad.blk.desc')), bDesc,
-          el('label', { for: bZ.id }, t('cad.blk.z')), bZ),
+          el('label', { for: bZ.id }, t('cad.blk.z')), bZ,
+          el('label', { for: bV.id }, t('cad.blk.v')), bV),
+        el('p', { className: 'cv-note' }, t('cad.blk.v.note')),
         bWhat);
       // ---- survey levels + the check (LA.3) ----
       let svTag = recallTag(globalThis.localStorage, file), svOn = null, lv = { points: [], tags: [], layers: [], tag: null }, chk = { issues: [] };
@@ -216,6 +220,7 @@ export async function install(host) {
         // an elevation attribute is only guessed when the blocks sit at zero (a 2D drawing)
         const flat = chosenRefs().every((x) => x.z === 0);
         fillSelect(bZ, [['insert', t('cad.blk.z.insert')], ['none', t('cad.blk.z.none')]], tags, flat ? TAG_GUESS.z : /^$/, touched.z);
+        fillSelect(bV, [['none', t('cad.blk.v.none')]], tags, /^$/, touched.v);   // never guessed: a second reading is the person's choice
       }
 
       const choicesFor = (l) => useChoices({ geom: l.geom, fields: l.fields }, l.features);
@@ -290,12 +295,14 @@ export async function install(host) {
         const msgs = ls.length ? [t('cad.ui.added', { n: ids.length, file })] : [];
         let blk = null;
         if (chosenRefs().length) {
-          blk = pointsFromBlocks(br.refs, { blocks: [...bPick], layers: [...lPick], desc: bDesc.value, z: bZ.value, number: bNum.value, existing: P().points });
+          blk = pointsFromBlocks(br.refs, { blocks: [...bPick], layers: [...lPick], desc: bDesc.value, z: bZ.value, number: bNum.value, second: bV.value, existing: P().points });
           P().editPointTable(t('cad.blk.undo', { file }), (ed) => { ed.add(blk.points); });
           msgs.push(t('cad.blk.added', { n: blk.points.length, file }));
           if (blk.renumbered) msgs.push(t('cad.blk.renumbered', { n: blk.renumbered }));
           if (blk.skipped.noZ) msgs.push(t('cad.blk.noz', { n: blk.skipped.noZ }));
           if (blk.skipped.noNumber) msgs.push(t('cad.blk.nonum', { n: blk.skipped.noNumber }));
+          if (bV.value !== 'none') msgs.push(t('cad.blk.second', { n: blk.points.filter((q) => q.blk.v !== undefined).length, tag: bV.value.slice(5) }));
+          if (blk.skipped.noSecond) msgs.push(t('cad.blk.nosecond', { n: blk.skipped.noSecond }));
         }
         let svN = 0;
         if (svBox.checked && lv.points.length) {   // 0.8 LA.3: levels from text and attributes, one undo step

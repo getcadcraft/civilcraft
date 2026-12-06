@@ -52,7 +52,7 @@ function* pointLines(text) {
   yield carry;
 }
 
-export function parsePoints(text, { format = 'auto', prefer = 'PNEZD' } = {}) {
+export function parsePoints(text, { format = 'auto', prefer = 'PNEZD', second = '' } = {}) {   // 0.13 D9.6: second = the 0-based index of a column holding a second reading (cokriging), '' = none
   const rows = [];
   let li = 0;
   for (const line of pointLines(text ?? '')) {
@@ -61,7 +61,7 @@ export function parsePoints(text, { format = 'auto', prefer = 'PNEZD' } = {}) {
     if (!t || t.startsWith('#') || t.startsWith(';') || t.startsWith('//')) continue;
     rows.push({ line: li, text: line });
   }
-  const out = { points: [], format: null, formatFrom: '', delimiter: null, header: null, bad: [], badCount: 0, duplicates: 0 };
+  const out = { points: [], format: null, formatFrom: '', delimiter: null, header: null, bad: [], badCount: 0, duplicates: 0, extras: [], secondSkipped: 0 };
   if (!rows.length) return out;
 
   const delim = detectDelimiter(rows.slice(0, 20).map((r) => r.text));
@@ -96,6 +96,11 @@ export function parsePoints(text, { format = 'auto', prefer = 'PNEZD' } = {}) {
   out.format = fmt;
 
   const cols = fmt.split('');
+  {   // the columns after the format's own: what a second reading can be taken from (named by the header when there is one)
+    const widest = Math.max(0, ...rows.slice(start, start + 20).map((r) => split(r.text).length));
+    for (let i = cols.length; i < widest; i++) out.extras.push({ i, name: out.header && out.header[i] ? String(out.header[i]).slice(0, 60) : '' });
+  }
+  const secondIdx = second !== '' && Number.isInteger(Number(second)) && Number(second) >= cols.length ? Number(second) : -1;
   const iP = cols.indexOf('P'), iN = cols.indexOf('N'), iE = cols.indexOf('E'), iZ = cols.indexOf('Z'), iD = cols.indexOf('D');
   const seen = new BigSet();
   let auto = 0;
@@ -103,8 +108,9 @@ export function parsePoints(text, { format = 'auto', prefer = 'PNEZD' } = {}) {
   for (let k = start; k < rows.length; k++) {
     const r = rows[k];
     let c = split(r.text);
-    // whitespace-separated descriptions may contain spaces: glue the tail back on
-    if (iD === cols.length - 1 && c.length > cols.length) c = [...c.slice(0, iD), c.slice(iD).join(delim === 'ws' ? ' ' : delim === ',' ? ',' : ' ')];
+    const rawc = c, glueWith = delim === 'ws' ? ' ' : delim === ',' ? ',' : ' ';
+    // whitespace-separated descriptions may contain spaces: glue the tail back on (up to the second reading's column when one is chosen)
+    if (iD === cols.length - 1 && c.length > cols.length) c = [...c.slice(0, iD), c.slice(iD, secondIdx > iD ? secondIdx : undefined).join(glueWith)];
     if (c.length < cols.length - (iD >= 0 ? 1 : 0)) { bad(r, t('pts.bad.cols', { n: c.length, want: cols.length, format: fmt })); continue; }
     const N = c[iN], E = c[iE], Z = c[iZ];
     if (!isNum(N) || !isNum(E)) { bad(r, t('pts.bad.ne')); continue; }
@@ -116,7 +122,9 @@ export function parsePoints(text, { format = 'auto', prefer = 'PNEZD' } = {}) {
     if (seen.has(n)) { out.duplicates++; bad(r, t('pts.bad.twice', { num: n })); continue; }
     seen.add(n);
     const z = Z === undefined || Z === '' ? null : Number(Z);
-    out.points.push({ n, x: Number(E), y: Number(N), z, d: iD >= 0 ? cleanText(c[iD] ?? '') : '' });
+    const pt = { n, x: Number(E), y: Number(N), z, d: iD >= 0 ? cleanText(c[iD] ?? '') : '' };
+    if (secondIdx >= 0) { const sv = String(rawc[secondIdx] ?? '').trim(); if (isNum(sv) && Math.abs(Number(sv)) < 1e12) pt.blk = { v: Number(sv) }; else out.secondSkipped++; }
+    out.points.push(pt);
   }
   return out;
 }

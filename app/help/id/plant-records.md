@@ -2,7 +2,7 @@
 title: Rekaman tanaman, kultivar, dan ukuran pasok
 summary: Daftar tanaman proyek Anda sendiri sebagai tabel: kultivar, ukuran pasok (pot, bola akar, lingkar batang, batang bersih), kerapatan, catatan spesifikasi, CSV masuk dan keluar; setiap tanaman yang ditempatkan menyebutkan ukuran; simbol tanaman menurut skala serta simbol dan model 3D sendiri.
 keywords: tabel tanaman, basis data tanaman, kultivar, varietas, ukuran pasok, pot, bola akar, rootball, akar telanjang, lingkar batang, batang bersih, kerapatan, tanaman per meter persegi, spesifikasi, catatan spesifikasi, simbol tanaman, blok, simbol sendiri, tanaman 3D, tingkat detail, skala
-from: 12251beb
+from: 45a1647d
 ---
 
 Buka {{ui:Tabel tanaman}} dari menu {{ui:Lainnya}} grup Lanskap, atau dari bagian Tanaman. Setiap baris adalah rekaman tanaman dalam daftar proyek ini sendiri (rekaman dari daftar tanaman disalin saat Anda menambahkannya). Setiap perubahan diperiksa seperti file yang diimpor, dan merupakan satu langkah urungkan.

@@ -103,7 +103,7 @@ try {
     return true;
   }, aid);
   await page.waitForTimeout(800);
-  for (const rx of ['^Templates by station$', '^Named values by station$', '^Corridor$']) {
+  for (const rx of ['^Corridor - by templates$', '^Named values by station$', '^Corridor - offset feature assemblies$']) {
     if (await page.evaluate(() => { const b = document.querySelector('[data-tpl-nv-add]'); return !!b && b.offsetParent !== null; })) break;
     await page.evaluate((r) => { const h = [...document.querySelectorAll('h3')].find((x) => new RegExp(r).test(x.textContent.trim())); h?.click(); }, rx); await page.waitForTimeout(300);
   }

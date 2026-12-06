@@ -2,7 +2,7 @@
 title: Vatnsveitulagnir, þrýstingar, rennsli og brunaflæði
 summary: Teiknaðu þrýstinet tengipunkta, lóna, geyma, lagna, dæla og þrýstiminnkunarloka á teikninguna. CivilCraft reiknar þrýstihæðir, þrýsting og rennsli (Hazen–Williams, lykkjunet), rennslið sem er tiltækt fyrir eld og sólarhringsnotkun. Tilraunaeiginleiki; sérhver niðurstaða þarf yfirferð verkfræðings.
 keywords: vatn, vatnsveitulögn, vatnsdreifing, þrýstinet, þrýstilögn, lykkjunet, hazen-williams, C-stuðull, þrýstihæðartap, eftirþrýstingur, brunaflæði, brunahani, notkun, tengipunktur, lón, geymir, dæla, dælukúrfa, þrýstiminnkunarloki, prv, bakstreymisloki, lengdartímabil, epanet, inp, hraði
-from: df46bf6d
+from: e698139e
 ---
 
 Vatnsveitulagnir eru þrýstihlið svæðisins: lagnir sem eru alltaf fullar, þar sem vatn er þrýst áfram af lóni, geymi eða dælu. CivilCraft reiknar þrýstihæð og þrýsting við hvern tengipunkt og rennsli í hverri lögn, þar á meðal í lykkjunetum þar sem vatnið á fleiri en eina leið. Eiginleikinn er á tilraunastigi meðan hann er prófaður.

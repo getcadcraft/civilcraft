@@ -2,7 +2,7 @@
 title: Exporta el lloc en 3D
 summary: Desa el que mostra la vista 3D com a fitxer GLB o OBJ per a altres programes 3D, en metres amb Y cap amunt, al voltant d'un origen local que el fitxer registra.
 keywords: glb, gltf, obj, exportació 3D, exporta 3D, exportació de model, motor de jocs, visualització, visor 3D, metres, Y cap amunt, origen, origen local, State Plane
-from: 07d23992
+from: 34696380
 ---
 
 La vista 3D exporta el que mostra com a model 3D que un altre programa pot obrir: un visor 3D, un modelador, un motor de jocs o una eina de visualització.

@@ -27,6 +27,8 @@ Choose {{ui:Every app}} again to drop this app's own settings and go back to the
 
 The app tells a trackpad from a mouse wheel by the way it scrolls, so a mouse wheel keeps doing what it does.
 
+A mouse that scrolls smoothly (many small steps, as a trackpad sends) counts as a trackpad here. If its wheel moves the view and does not zoom, set {{ui:Two-finger scroll}} to {{ui:Zoom}}; tick {{ui:Reverse the direction}} if it then zooms the wrong way.
+
 ## Mouse buttons
 
 - {{ui:Back side button}} and {{ui:Forward side button}}: run any command, such as Undo and Redo, or {{ui:Fit everything in view}}. A side button set to a command no longer takes the browser back a page.

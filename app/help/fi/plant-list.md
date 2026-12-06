@@ -2,7 +2,7 @@
 title: Kasviluettelo
 summary: Noin 420 yleistä lauhkean ja Välimeren alueen kasvia kokoineen, kestävyyksineen sekä valo- ja vesitarpeineen, haettavissa millä tahansa kielellä, plus oma luettelo, joka tallennetaan projektin mukana.
 keywords: kasviluettelo, kasvitietokanta, laji, kasvitieteellinen nimi, yleisnimi, kasvipaletti, taimitarhaluettelo, kestävyysvyöhyke, csv, kasvien tuonti, kasvien vienti, omat kasvit, puuluettelo, pensasluettelo, kasvit, kasvikirjasto
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 **Kasvit**-osio vasemmassa paneelissa luettelee kaikki kasvit, jotka voit sijoittaa. Klikkaa yhtä nähdäksesi sen koot ja tehdäksesi siitä kasvin, jota {{ui:Kasvi}}, {{ui:Istutusalue}} ja {{ui:Pensasaita}} käyttävät.

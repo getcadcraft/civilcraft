@@ -2,7 +2,7 @@
 title: Folhas de paisagismo
 summary: Plantas de plantio, de terraplenagem e de irrigação com as suas legendas, e uma folha de detalhes com seções de muros, composições de pavimentos e degraus, em um único PDF gerado pelas folhas próprias do CivilCraft.
 keywords: folhas de paisagismo, planta de plantio, planta de terraplenagem, planta de irrigação, legenda, tabela de plantio, detalhes, seção de muro, detalhe de pavimento, degraus, pdf, plotar, imprimir, conjunto de desenhos
-from: 985bade6
+from: 7cba668c
 ---
 
 Paisagismo › Mais › {{ui:Landscape sheets…}} gera um PDF com as folhas que você marcar:

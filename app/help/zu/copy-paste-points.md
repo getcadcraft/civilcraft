@@ -2,7 +2,7 @@
 title: Khetha, kopisha futhi unamathisele amaphoyinti okuhlola
 summary: Khetha amaphoyinti okuhlola ngokuchofoza, nge-Shift nebhokisi, noma wonke ngesikhathi esisodwa; kopisha, sika, namathisele, namathisela endaweni, phinda futhi usule ngezinombolo ezintsha zamaphoyinti angalokothi ahlangane; namathisela imigqa yamaphoyinti kusuka nakuya kuspredishithi.
 keywords: kopisha, namathisela, sika, phinda, susa amaphoyinti, khetha amaphoyinti, khetha konke, ukukhetha ngebhokisi, ibhokisi, ibhodi lokukopisha, ispredishithi, csv, nomeleza kabusha, izinombolo zamaphoyinti, namathisela endaweni, clone, stakeout
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Amaphoyinti okuhlola angakopishwa futhi anamathiselwe ngaphakathi kweprojekthi, phakathi kweprojekthi ezimbili kumathebhu amabili esiphequluli, nokuya nokusuka kuspredishithi. Yonke inguquko yisinyathelo esisodwa sokuhlehlisa, futhi indawo yakhiwa kabusha ngokushesha kumaphoyinti amasha.

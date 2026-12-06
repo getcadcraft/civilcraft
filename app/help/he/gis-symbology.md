@@ -2,7 +2,7 @@
 title: עיצוב שכבה לפי תכונה
 summary: צביעת הפיצ'רים של שכבת GIS לפי ערכי שדה (צבע לכל ערך, או לפי טווחי מספרים), גודל נקודות לפי מספר, מילוי מצולעים והצגת מקרא בתוכנית.
 keywords: symbology, סימבולוגיה, style, סגנון, colour, color, צבע, categorized, לפי קטגוריות, graduated, מדורג, unique values, ערכים ייחודיים, equal interval, מרווח שווה, quantile, כמות, natural breaks, jenks, ramp, מדרג צבעים, colour blind, עיוורון צבעים, legend, מקרא, size, גודל, points, נקודות, choropleth, מחלקות, gis
-from: a3a69add
+from: 258e935b
 ---
 
 פתחו את תפריט **שלוש הנקודות** של שכבה ברשימת שכבות GIS ובחרו {{ui:Style by attribute…}}.

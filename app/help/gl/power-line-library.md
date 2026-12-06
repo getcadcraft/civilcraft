@@ -2,7 +2,7 @@
 title: A súa biblioteca de liñas eléctricas
 summary: Cree os seus propios condutores, cables subterráneos, apoios, equipos e tipos de zanxa, en categorías que nomee, e compártaos como ficheiros.
 keywords: biblioteca, condutor, cable, poste, apoio, cruceta, illador, accesorio, tensor, tirante, transformador, armario, xunta, zanxa, categoría, csv, importar, exportar
-from: 88733744
+from: 9e2c8f92
 ---
 
 A sección **Biblioteca** do espazo de traballo Liñas eléctricas contén cada elemento que pode usar unha liña ou un cable. Nada nela está ligado a un país ou a un fabricante: vostede crea os elementos cos que traballa.

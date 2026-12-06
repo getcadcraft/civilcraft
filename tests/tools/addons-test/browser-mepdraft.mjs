@@ -85,7 +85,7 @@ try {
   me = await page.evaluate(() => window.ccAddons.list().find((a) => a.id === 'mepdraft'));
   ok(me?.state === 'active', 'added: active', JSON.stringify(me && [me.state, me.reason, me.detail]));
   const ui = await page.evaluate(() => { const s = document.querySelector('[data-addon-section="mepdraft:mepdraft"]'); return { cmds: s ? s.querySelectorAll('[data-mep-cmd]').length : -1, syms: s ? s.querySelectorAll('[data-mep-sym]').length : -1, eq: s ? s.querySelectorAll('[data-mep-eq]').length : -1 }; });
-  ok(ui.cmds === 12 && ui.syms === 26 && ui.eq === 10, 'its panel section has the 12 commands, 26 symbols and 10 kinds of equipment as buttons', JSON.stringify(ui));
+  ok(ui.cmds === 13 && ui.syms === 28 && ui.eq === 14, 'its panel section has the 13 commands, 28 symbols and 14 kinds of equipment as buttons', JSON.stringify(ui));
 
   console.log('\n== a small heating plan');
   await typeAll('MEPSCALE', '50');

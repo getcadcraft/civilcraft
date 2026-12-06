@@ -2,7 +2,7 @@
 title: Izračun projektnih pretokov fekalne kanalizacije in preverjanje kanalizacije
 summary: Vpišite prebivalce in površino, ki vstopata v vsak jašek fekalnega omrežja; CivilCraft ju sešteje po omrežju navzdol, izračuna konični pretok s faktorjem konice in infiltracijo ter preveri zmogljivost in hitrost vsake cevi.
 keywords: fekalna kanalizacija, kanalizacija, odpadna voda, projektni pretok, konični pretok, faktor konice, harmon, babbitt, infiltracija, prebivalstvo, na prebivalca, odstotek zapolnjenosti, samočistilnost, hitrost, dimenzioniranje cevi, projektni list
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Projektni pretoki fekalne kanalizacije delujejo na [omrežju cevi](topic:pipe-network), kadar je njegova {{ui:Vrsta}} {{ui:Fekalna}}. Če nič ni izbrano, desna plošča nato prikaže **Projektni pretoki fekalne kanalizacije**, kjer omrežje meteornih vod prikaže odvodnjavanje meteornih vod.

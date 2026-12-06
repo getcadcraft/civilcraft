@@ -2,7 +2,7 @@
 title: Comprovacions de línies elèctriques
 summary: Què comprova CivilCraft a cada línia i cable, sempre al dia: franquies, separacions, oscil·lació, arrencada, càrregues als suports i dimensionat, accessoris, tirants, fonamentacions, dades que falten, connexions, sobrecàrregues i caiguda de tensió.
 keywords: comprovacions, franquia, franquia sobre el terreny, obstacle, encreuament, separació de fases, oscil·lació de l'aïllador, arrencada, càrrega del suport, càrrega nominal, dimensionat, fonamentació, tirant, braç transversal, accessori, caiguda de tensió, sobrecàrrega, dades que falten, desconnectat
-from: e6a0da47
+from: 414c878e
 ---
 
 **Comprovacions** a la secció Línies elèctriques llista cada problema: en vermell el que no compleix i en ambre els avisos. Feu clic en una per seleccionar la línia, el suport, el cable o l'equip a què es refereix; els suports i els vans que no compleixen es ressalten amb un cercle vermell a la planta mentre l'espai de treball és obert.

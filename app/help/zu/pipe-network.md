@@ -2,7 +2,7 @@
 title: Hlela inethiwekhi yamapayipi edonsa ngesisindo
 summary: Dweba izingxenye zepayipi lemvula noma lemfucuza isakhiwo ngesakhiwo, setha isiyingi sakho, ukumbozwa nemithetho yokwehla, vumela i-CivilCraft isethe amazinga aphansi, bese ulungisa izinkinga ezikhombiswa yi-CivilCraft.
 keywords: umakhi wesakhiwo, uhlobo lwesakhiwo, isakhiwo esinxeleyo, catch basin, uhlaka, ukumbozwa, ukuqina kodonga, ilibrari, inethiwekhi yamapayipi, imvula, umfucuza, isewula, izakhiwo, izimbobo, izingenisi, amazinga aphansi, isiyingi, ukwehla, umphetho, isigxobo, amapayipi adonsa ngesisindo
-from: 10a3c14d
+from: eec523bf
 ---
 
 Iphrojekthi ibamba inethiwekhi eyodwa yamapayipi edonsa ngesisindo, imvula noma imfucuza. Yakhiwe ngezakhiwo (izimbobo, izingenisi) namapayipi aqondile phakathi kwazo. Ukugeleza kuhamba ngendlela odweba ngayo. I-CivilCraft ihlola ipayipi ngalinye nesakhiwo ngasinye ngokuvumelana nemithetho emithathu osetha wena, futhi ingasetha wonke amazinga aphansi kusuka kuleyo mithetho.

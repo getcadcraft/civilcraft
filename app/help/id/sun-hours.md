@@ -2,7 +2,7 @@
 title: Hitung jam matahari di lokasi
 summary: Pilih hari (atau musim) dan zona waktu, lalu lihat jam sinar matahari langsung pada setiap dinding setiap massa bangunan dan pada tanah di sekitarnya, dengan tanah digambar di denah dan angkanya sebagai CSV.
 keywords: matahari, jam matahari, bayangan, naungan, akses matahari, jam siang, fasad, dinding, musim, solstis, ekuinoks, zona waktu, waktu musim panas, lintang, bujur, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Jam matahari** menghitung jam sinar matahari langsung yang mencapai setiap dinding setiap massa bangunan dan tanah di sekitarnya, pada hari yang Anda pilih atau dirata-ratakan selama satu musim. Massa bangunan dan tanahnya sendiri menimbulkan bayangan; tidak ada yang lain (tidak ada pohon, tidak ada tetangga yang belum Anda gambar). Cahaya langit yang bukan sinar matahari langsung tidak dihitung.

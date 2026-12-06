@@ -2,7 +2,7 @@
 title: LandXML: окулган жана жазылган нерселер
 summary: CivilCraft окуган жана жазган LandXML 1.2 элементтери жана атрибуттары элемент-элемент боюнча, ошондой эле ал өткөрүп жиберген нерселердин баары.
 keywords: landxml, xml, cgpoints, surface, tin, breaklines, boundary, alignment, coordgeom, profile, profalign, pvi, paracurve, pipenetworks, struct, pipe, planfeatures, planfeature, өзгөчөлүк сызыгы, схема
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft LandXML 1.2 жазат, расмий атын жана схеманын жайгашуусун кошуп. Ал тамыр элементи `LandXML` болгон каалаган файлды окуйт жана төмөндөгү элементтерди аты боюнча алат (атын мейкиндик префикстери эске алынбайт; версия текшерилбейт). Анын XML окуучусу беш стандарттуу белгини жана сандык белги шилтемелерин гана кабыл алат; DTD же тышкы файлды эч качан жүктөбөйт. Кадамдар үчүн караңыз: [LandXML алмашуусу](topic:landxml).

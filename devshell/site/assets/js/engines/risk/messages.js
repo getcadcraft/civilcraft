@@ -53,7 +53,7 @@ export const MESSAGES = {
  "ccrisk.rbd.m.l3": "Component data are the person's numbers.",
  "ccrisk.rbd.r": "Block \"{id}\" gives a reliability of {r}.",
  "ccrisk.rbd.koon": "A k-of-n block needs k between 1 and n.",
- "ccrisk.markov.m.name": "Continuous-time Markov chain: steady state, transient (uniformisation), mean time to absorption",
+ "ccrisk.markov.m.name": "Continuous-time Markov chain: steady state, transient (uniformization), mean time to absorption",
  "ccrisk.markov.m.l1": "Constant transition rates (exponential times): wear-out and fixed repair times are not Markov.",
  "ccrisk.markov.m.l2": "The state space grows with the number of units; a model is built by hand or by kOutOfN.",
  "ccrisk.markov.m.l3": "Numbers are only as good as the rates given.",

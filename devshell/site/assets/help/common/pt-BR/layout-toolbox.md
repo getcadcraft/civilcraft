@@ -2,7 +2,7 @@
 title: Trabalhar no layout de caixa de ferramentas e caixa de informações
 summary: Mude o aplicativo para uma coluna de ferramentas à esquerda, com espaços para as suas, uma caixa de informações no topo que acompanha a ferramenta em uso ou o que você selecionou, um navegador à direita, uma guia para cada vista, opções rápidas e uma paleta de edição, e volte ao layout clássico quando quiser.
 keywords: estilo de interface, layout, área de trabalho, caixa de ferramentas, coluna de ferramentas, caixa de informações, barra de informações, navegador, mapa do projeto, barra rápida, opções rápidas, paleta de edição, paleta de pet, minhas ferramentas, ferramentas favoritas, guias de vista, janela da caixa de ferramentas, layout clássico, mudar layout, trocar layout
-from: 9024be13
+from: 0d11b511
 ---
 
 **Caixa de ferramentas e caixa de informações** é um dos estilos de interface do aplicativo. As ferramentas de desenho ficam em uma coluna à esquerda, uma caixa de informações no topo mostra o que a ferramenta em uso precisa ou o que você selecionou, cada vista tem uma guia, e uma barra rápida sob o desenho reúne algumas opções do dia a dia. As ferramentas são as do próprio aplicativo: tudo o que você faz no layout clássico funciona aqui também, e seu desenho, seu estilo de menu e suas teclas continuam os mesmos.

@@ -2,7 +2,7 @@
 title: Plot denah ke PDF
 summary: Plot semuanya atau tampilan saat ini ke PDF vektor pada lembar standar dengan skala teknik atau metrik, dalam warna layer atau hitam.
 keywords: plot, cetak, pdf, lembar, skala, ukuran kertas, lembar denah, publikasi, kepala gambar, panah utara, bilah skala
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} mem-plot denah ke PDF vektor pada satu lembar, dengan strip judul, panah utara, dan bilah skala. PDF dibuat di peramban dan diunduh; PDF tidak melalui dialog cetak peramban.

@@ -2,7 +2,7 @@
 title: Vis området i 3D
 summary: Åpne 3D-visningen, kretse, panorere og zoome, sett vertikal overdrivelse og farging, velg hva som vises, og klikk veglinjer, byggeplater, formlinjer, bruddlinjer, rør, konstruksjoner og punkter for å velge dem.
 keywords: etiketter, 3d-etiketter, billboard, etiketter som vender mot kameraet, profilnummeretiketter, høydekurvetiketter, punktetiketter, drapering, flyfoto, kartlag på terrengmodellen, 3d, tre d, 3d-visning, visningskube, kompass, kretse, perspektiv, parallell, isometrisk, iso, vertikal overdrivelse, terreng, modell, områdemodell, flyr rundt, visualiser, render, rør i 3d, konstruksjoner, kummer, korridor i 3d, vei i 3d, veibane, kjørefelt, kantsteiner, fortau, planter i 3d, trær i 3d, busker, hekker, landskap i 3d, ramper i 3d, trapper, murer, belegning, hardscape 3d
-from: a16bafe1
+from: 3183d248
 ---
 
 3D-visningen viser området som én modell: det eksisterende terrenget og det konstruerte terrenget, høydekurver tegnet på dem, bruddlinjer og terrengkanten, hver veglinje på sitt dimensjoneringsprofil med profilnummermerker, korridorens formlinjer og selve veien (kjørefelt, skuldre, renner, kantsteiner, striper og fortau i egne farger), byggeplater med sine dagslinjer, rørnettet med rør og konstruksjoner i sine virkelige koter, og fra arbeidsområdet Landskap planter, belegning, stier, murer, kantsteiner, ramper og trapper. Den leser samme prosjekt som planen, så hver redigering vises i begge.

@@ -2,7 +2,7 @@
 title: Masukkan poligon dan sesuaikan dengan aturan kompas
 summary: Ketik sudut lapangan atau bearing dan jarak, periksa salah penutup sudut dan linear serta presisinya, sesuaikan dengan aturan kompas, dan tambahkan stasiun sebagai titik survei atau lingkaran sebagai persil.
 keywords: poligon, poligon tertutup, lingkaran, sudut kanan, backsight, bearing, jarak, penutupan, salah penutup, presisi, aturan kompas, bowditch, penyesuaian, survei
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Poligon adalah rangkaian ukuran garis: di setiap stasiun ada sudut (atau bearing) dan jarak ke stasiun berikutnya. Klik **Masukkan poligon** di bawah **Poligon** di panel kanan saat tidak ada yang dipilih.

@@ -1,0 +1,9 @@
+A script can do what the app's tools can do, and no more: the functions are the tools the app offers to assistants, with their limits and their messages. It can change, save and export the open file, so read a script you did not write before you run it.
+
+Python is the standard library only: no third-party packages, no way to add them. A script has no files on your computer, no network and no access to the page. A run starts a fresh interpreter, so nothing carries over from one run to the next except what the script changed in the app.
+
+It needs a recent Chrome or Edge (version 137 or newer), because it relies on WebAssembly stack switching; other browsers show a plain message instead of running. The first run needs a connection to fetch the runtime (about 7 MB), later runs use the browser's copy, and Studio carries it. Keep Python on this device, or Save for offline with this add-on on, makes it work with no connection. A script is stopped after two minutes or five million lines. Python is slower than the app's own code, and a script that makes thousands of calls takes the time those calls take.
+
+In ModelCraft, MarkupCraft, TakeoffCraft, CivilCraft and DetailCraft each change a script makes is its own undo step. The script cannot yet be kept inside the file: save it as a `.py` file, or in Scripts (kept in this browser). A plug-in folder is read as text and runs only when you press a button or type a command; read a folder you did not write before you add it. The package for outside programs needs Node 20.19 or newer and a running Studio (or a folder it may touch); it is a file you download, not something published to a package index.
+
+This is an aid for doing your own work faster. It does not check the work, and it is not an approval: you stay responsible for what a script changes.

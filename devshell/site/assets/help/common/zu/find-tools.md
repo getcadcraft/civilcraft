@@ -2,7 +2,7 @@
 title: Thola ithuluzi noma isilungiselelo
 summary: Cindezela Ctrl+K bese uthayipha izinhlamvu ezimbalwa ukuze usebenzise noma yiliphi ithuluzi, ushintshe noma yisiphi isilungiselelo noma uvule isihloko sosizo.
 keywords: thola, sesha, ipaleti yomyalo, vula ngokushesha, sebenzisa umyalo, ctrl k, cmd k, ithuluzi, isilungiselelo, inqamulelo
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Uhlelo ngalunye linebhokisi lokusesha lamathuluzi alo, izilungiselelo zalo kanye nalolu sizo. Akudingeki wazi ukuthi ithuluzi likuphi ebhareni yamathuluzi.

@@ -2,7 +2,7 @@
 title: Izinto ezikhululekile
 summary: Letha isakhiwo esenziwe kwenye i-app (STL, OBJ noma into yelabhulali) esitebhini; sihlala phezu komhlaba noma sisikwa kuwo, futhi ivolumu, indawo nendawo ehlala phansi kubalwa njengakwezinye.
 keywords: freeform, into yezifiso, umfanekiso, ibhokisi lezimbali, isihlalo, mesh, stl, obj, into yelabhulali, ukuqaphela umhlaba, ukulandela umhlaba, ukusika emhlabeni, izinani, ivolumu, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Isici esisodwa (ibhokisi lezimbali, udonga lwesihlalo, umfanekiso, indunduma yokudlala) singenziwa ku-ModelCraft noma ku-PartCraft bese sibekwa lapha ukuze sihlale kumodeli nakumashejuli afanayo nakho konke okunye.

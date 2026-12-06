@@ -2,7 +2,7 @@
 title: Uvoz podatkov GIS
 summary: Shapefile, GeoJSON in GeoPackage uvozite v projekt kot GIS-sloje, jih postavite prek pravilnega koordinatnega sistema, pregledate njihove atribute in jih uporabite za površje.
 keywords: gis, oznake, označevanje značilnic, atributi na načrtu, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, uvoz, sloji, atributi, koordinatni sistem, epsg, zemljepisna širina, zemljepisna dolžina, plastnice, parcele, prelomnice, meja
-from: f6b235cc
+from: 075a80cb
 ---
 
 Mestni in okrajni oddelki GIS razdelijo podatke o okolici gradbišča kot GIS-datoteke: parcele, služnosti, plastnice, komunalna omrežja, geodetske točke. CivilCraft odpre tri vrste takih datotek kot **GIS-sloje**, ki ležijo pod vašo zasnovo na načrtu.

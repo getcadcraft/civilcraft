@@ -2,7 +2,7 @@
 title: Bonisa izingqimba zemephu ngaphansi kwepulani
 summary: Beka isithombe esinesikhundla somhlaba, amathayili emephu, i-WMS noma i-WMTS noma inkonzo yemephu ngaphansi kwepulani njengesimo sesayithi, ngesethingi yokuxhuma, ukukhanya, ukuhleleka nokuvunywa.
 keywords: izingqimba zemephu, isisekelo semephu, isisekelo, ingemuva, i-aerial, i-orthophoto, izithombe, isathelayithi, raster, ifayela lomhlaba, pgw, jgw, tfw, wld, geotiff, isithombe esinesikhundla, xyz, amathayili, slippy map, wms, wmts, getcapabilities, inkonzo yemephu, rest, mapserver, imageserver, usgs, national map, ukuvunywa, ukukhanya
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Izingqimba zemephu yizithombe ezidwetshwe ngaphansi kwomklamo wakho: isithombe se-aerial nefayela lakhe lomhlaba, noma imephu evela kumaseva ku-inthanethi. Zisesimweni sesayithi esikrinini kuphela: **azikho** emanothini wePDF, ekuthunyelweni kwe-DXF noma i-DWG, noma kubukwa kwe-3D.

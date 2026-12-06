@@ -2,7 +2,7 @@
 title: GIS ডেটা আমদানি করুন
 summary: shapefile, GeoJSON ও GeoPackage প্রকল্পে GIS স্তর হিসেবে আনুন, সঠিক স্থানাঙ্ক সিস্টেমের মাধ্যমে সেগুলো বসান, অ্যাট্রিবিউট দেখুন এবং সারফেসের জন্য ব্যবহার করুন।
 keywords: gis, লেবেল, labels, বৈশিষ্ট্যে লেবেল, label features, প্ল্যানে অ্যাট্রিবিউট, attributes on the plan, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, আমদানি, import, স্তর, layers, অ্যাট্রিবিউট, attributes, স্থানাঙ্ক সিস্টেম, coordinate system, epsg, latitude, longitude, কনট্যুর, contours, প্লট, parcels, ব্রেকলাইন, breaklines, সীমানা, boundary
-from: f6b235cc
+from: 075a80cb
 ---
 
 শহর ও কাউন্টির GIS বিভাগগুলো সাইটের প্রেক্ষাপটের GIS ফাইল দেয়: প্লট, ইজমেন্ট, কনট্যুর, ইউটিলিটি, জরিপ নিয়ন্ত্রণ বিন্দু। CivilCraft তিন ধরনের ফাইল **GIS স্তর** হিসেবে খোলে, যা প্ল্যানে আপনার ডিজাইনের নিচে থাকে।

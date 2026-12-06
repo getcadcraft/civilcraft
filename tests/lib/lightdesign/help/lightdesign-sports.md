@@ -8,7 +8,7 @@ keywords: sports lighting, playing field, pitch, floodlight, uniformity, vertica
 
 ## Light a playing area
 
-Open the add-on, scroll to *Sports lighting* and tick *Light a playing area*. Type the playing area as four numbers (x0, y0, x1, y1, in millimeters), choose the luminaire above (a floodlight from the generic catalogue, a file of your own, or a luminaire from a catalogue add-on), then choose where the poles stand: along the two long sides or at the four corners, how many, how far outside the line and how high.
+Open the add-on, scroll to *Sports lighting* and tick *Light a playing area*. Type the playing area as four numbers (x0, y0, x1, y1, in millimeters), choose the luminaire above (a floodlight from the generic catalog, a file of your own, or a luminaire from a catalog add-on), then choose where the poles stand: along the two long sides or at the four corners, how many, how far outside the line and how high.
 
 ## What you get
 

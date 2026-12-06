@@ -2,7 +2,7 @@
 title: Ang screen, bahagi-bahagi
 summary: Isang pag-tour sa bawat bar at panel ng CivilCraft ayon sa pangalang nakikita sa screen, mula sa toolbar hanggang sa status bar.
 keywords: interface, screen, toolbar, panel, properties, status bar, profile view, layout, pag-tour, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 Isang screen lang ang CivilCraft. Walang tab at walang layout. Maaaring ilipat, i-float, o ilagay sa sariling window ang mga side panel: tingnan ang [Ayusin ang mga panel at gumamit ng pangalawang monitor](common:arrange-panels). Mula itaas hanggang ibaba at kaliwa hanggang kanan:

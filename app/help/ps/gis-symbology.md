@@ -2,7 +2,7 @@
 title: د ځانګړتیا له مخې لایه بڼه ورکول
 summary: د GIS لایې عناصر د یوې ساحې ارزښتونو له مخې رنګ کول (د هرې ارزښت لپاره یو رنګ، یا د عددي سلسلو له مخې)، ټکي د یوې شمېرې له مخې اندازه کول، کثیر ضلعې رنګ کول او په پلان کې لیجنډ ښودل.
 keywords: symbology, بڼه ورکول, style, رنګ, colour, color, د ډولونو له مخې, categorized, graduated, بېل ارزښتونه, unique values, مساوي فاصله, equal interval, quantile, طبیعي وقفې, natural breaks, jenks, ramp, د رنګ کموالی, colour blind, لیجنډ, legend, اندازه, size, ټکي, points, choropleth, ټولګي, classes, gis
-from: a3a69add
+from: 258e935b
 ---
 
 د GIS لایو لیست کې د لایې **درې نقطې** مینو خلاص کړئ او {{ui:Style by attribute…}} وټاکئ.

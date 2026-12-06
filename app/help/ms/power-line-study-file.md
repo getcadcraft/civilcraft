@@ -2,7 +2,7 @@
 title: Fail kajian untuk program talian lain (.DON)
 summary: Simpan satu talian atas sebagai fail kajian .DON, atau baca penyokong satu talian ke dalam talian baharu. Belum diuji dengan program yang membacanya.
 keywords: don, .don, fail kajian, xml, eksport, import, program talian atas, penarikan, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Sesetengah program talian atas menyimpan kajian dalam fail `.DON` (teks XML). CivilCraft boleh menulis satu talian sebagai fail sedemikian dan membaca penyokong satu fail.

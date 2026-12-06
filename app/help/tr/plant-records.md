@@ -2,7 +2,7 @@
 title: Bitki kayıtları, çeşitler ve sağlanan boyutlar
 summary: Projenizin kendi bitki listesi bir tablo olarak: çeşitler, sağlanan boyutlar (kap, kök topağı, gövde çevresi, temiz gövde), yoğunluk, şartname notları, CSV girişi ve çıkışı; yerleştirilen her bitki bir boyut belirtir; ölçeğe göre bitki sembolleri, kendi sembolleriniz ve 3B modelleriniz.
 keywords: bitki tablosu, bitki veritabanı, çeşit, varyete, sağlanan boyut, kap, kök topağı, çıplak kök, gövde çevresi, temiz gövde, yoğunluk, metrekare başına bitki, şartname, şartname notları, bitki sembolü, blok, kendi sembolünüz, 3B bitki, ayrıntı düzeyi, ölçek
-from: 12251beb
+from: 45a1647d
 ---
 
 {{ui:Bitki tablosu}} öğesini Peyzaj grubunun {{ui:Daha fazla}} menüsünden ya da Bitkiler bölümünden açın. Her satır, bu projenin kendi listesindeki bir bitki kaydıdır (bitki listesinden bir kayıt eklediğinizde kopyalanır). Her düzenleme, içe aktarılmış bir dosya gibi denetlenir ve tek bir geri al adımıdır.

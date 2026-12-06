@@ -2,7 +2,7 @@
 title: Kontrola hmôt voči limitom zónovania, ktoré zadáte
 summary: Zadajte odstupy pozemku riadok po riadku, výškový limit, rovinu expozície oblohy, koeficient podlažnej plochy a zastavanosť, pozrite zastavateľnú obálku na pláne a zistite, ktoré hmoty porušujú ktorý limit.
 keywords: zónovanie, odstup, odstupy, predný, bočný, zadný, obálka, zastavateľná plocha, výškový limit, rovina expozície oblohy, koeficient podlažnej plochy, FAR, zastavanosť, pozemok, parcela, nariadenie, kontrola predpisov
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft nemá v sebe žiadny stavebný poriadok.** Nepozná pravidlá žiadneho mesta a neobsahuje ich knižnicu. Každé číslo na tejto stránke zadáte vy zo svojho nariadenia a každý výsledok hovorí, že bol meraný voči limitom, ktoré ste zadali. Je to spôsob, ako vidieť, ako limity pozemku tvarujú budovu, nie rozhodnutie o tom, či je návrh povolený.

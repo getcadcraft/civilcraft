@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * os-vtk.js — a reader (and a small writer, for tests and round trips) of legacy ASCII VTK files, and of the text force files a
- * flow solver's "forces" function object writes (lib/opensolvers; suggestion 1309). DOM-free, imports nothing.
+ * flow solver's "forces" function object writes (lib/opensolvers; suggestion 1309). DOM-free, imports only os-msg.js.
  *
  * Format: "VTK File Formats" of The VTK User's Guide (Kitware), section "Simple Legacy Formats": line 1 `# vtk DataFile Version x.y`,
  * line 2 a title, line 3 ASCII | BINARY, line 4 `DATASET UNSTRUCTURED_GRID | POLYDATA`, then POINTS n type, CELLS n size (each cell:
@@ -19,6 +19,7 @@
  *   writeVtk({ title, points, cells, cellTypes, pointData, cellData }) → text
  *   parseForces(text) → { columns, rows: [[t, …]], last: { time, total, pressure, viscous } }
  */
+import { oserror } from './os-msg.js';
 const CELL = { VERTEX: 1, LINE: 3, TRIANGLE: 5, STRIP: 6, POLYGON: 7, PIXEL: 8, QUAD: 9, TETRA: 10, VOXEL: 11, HEXAHEDRON: 12, WEDGE: 13, PYRAMID: 14,
   QUADRATIC_TRIANGLE: 22, QUADRATIC_QUAD: 23, QUADRATIC_TETRA: 24, QUADRATIC_HEXAHEDRON: 25 };
 export const CELL_TYPES = CELL;
@@ -33,19 +34,19 @@ const FACES = {
   14: [[0, 3, 2, 1], [0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]],
 };
 
-function fail(msg) { throw new Error(msg); }
+function fail(key, fills) { throw oserror(key, fills); }
 
 export function parseVtk(text) {
-  if (typeof text !== 'string') fail('VTK: text expected');
+  if (typeof text !== 'string') fail('osvtk.text_expected');
   let pos = 0;
   const line = () => { const e = text.indexOf('\n', pos); const s = text.slice(pos, e < 0 ? text.length : e); pos = e < 0 ? text.length : e + 1; return s.replace(/\r$/, ''); };
   const head = line();
   const m = /^#\s*vtk\s+DataFile\s+Version\s+(\d+)\.(\d+)/i.exec(head);
-  if (!m) fail('This is not a legacy VTK file (the first line is not "# vtk DataFile Version").');
+  if (!m) fail('osvtk.not_vtk');
   const out = { version: +(m[1] + '.' + m[2]), title: line().trim(), dataset: '', points: new Float64Array(0), cells: [], cellTypes: new Int32Array(0), pointData: {}, cellData: {}, fieldData: {} };
   const kind = line().trim().toUpperCase();
-  if (kind === 'BINARY') fail('This VTK file is binary. Ask the converter for ASCII (the README of the case gives the option).');
-  if (kind !== 'ASCII') fail('VTK: the third line must be ASCII.');
+  if (kind === 'BINARY') fail('osvtk.binary');
+  if (kind !== 'ASCII') fail('osvtk.third_line');
   // token scanner (no giant arrays of strings)
   const n = text.length;
   const tok = () => {
@@ -56,10 +57,10 @@ export function parseVtk(text) {
     return text.slice(a, pos);
   };
   const peek = () => { const p = pos, t = tok(); pos = p; return t; };
-  const int = (what) => { const t = tok(), v = Number(t); if (t === null || !Number.isInteger(v)) fail('VTK: a whole number was expected for ' + what + ', found "' + t + '"'); return v; };
+  const int = (what) => { const t = tok(), v = Number(t); if (t === null || !Number.isInteger(v)) fail('osvtk.whole_number', { what, found: String(t) }); return v; };
   const nums = (count, what) => {
     const a = new Float64Array(count);
-    for (let i = 0; i < count; i++) { const t = tok(); const v = Number(t); if (t === null || Number.isNaN(v)) fail('VTK: ' + what + ' ends early or holds "' + t + '" (number ' + (i + 1) + ' of ' + count + ')'); a[i] = v; }
+    for (let i = 0; i < count; i++) { const t = tok(); const v = Number(t); if (t === null || Number.isNaN(v)) fail('osvtk.numbers_end', { what, found: String(t), i: i + 1, count }); a[i] = v; }
     return a;
   };
   const restOfLine = () => { const s = line(); return s; };
@@ -67,8 +68,8 @@ export function parseVtk(text) {
   const store = (name, comps, data) => { const tgt = section === 'point' ? out.pointData : section === 'cell' ? out.cellData : out.fieldData; tgt[name] = { comps, data }; };
   const cellsFromFlat = (count, flat) => {
     const cells = []; let p = 0;
-    for (let c = 0; c < count; c++) { const k = flat[p++]; if (!(k >= 0) || p + k > flat.length) fail('VTK: the cell list is shorter than its header says'); cells.push(Int32Array.from(flat.subarray(p, p + k))); p += k; }
-    if (p !== flat.length) fail('VTK: the cell list is longer than its cells');
+    for (let c = 0; c < count; c++) { const k = flat[p++]; if (!(k >= 0) || p + k > flat.length) fail('osvtk.cells_short'); cells.push(Int32Array.from(flat.subarray(p, p + k))); p += k; }
+    if (p !== flat.length) fail('osvtk.cells_long');
     return cells;
   };
   const cellsBlock = (what) => {
@@ -76,7 +77,7 @@ export function parseVtk(text) {
     const nx = peek();
     if (nx && nx.toUpperCase() === 'OFFSETS') {   // version 5.1: a = offsets length (cells + 1), b = connectivity length
       tok(); tok(); const off = nums(a, 'OFFSETS');
-      const c = tok(); if (!c || c.toUpperCase() !== 'CONNECTIVITY') fail('VTK: CONNECTIVITY expected after OFFSETS');
+      const c = tok(); if (!c || c.toUpperCase() !== 'CONNECTIVITY') fail('osvtk.connectivity');
       tok(); const con = nums(b, 'CONNECTIVITY');
       const cells = [];
       for (let i = 0; i + 1 < a; i++) cells.push(Int32Array.from(con.subarray(off[i], off[i + 1])));
@@ -88,18 +89,18 @@ export function parseVtk(text) {
     const t = tok();
     if (t === null) break;
     const K = t.toUpperCase();
-    if (K === 'DATASET') { out.dataset = (tok() || '').toUpperCase(); if (out.dataset !== 'UNSTRUCTURED_GRID' && out.dataset !== 'POLYDATA') fail('VTK: only UNSTRUCTURED_GRID and POLYDATA files are read (this one is ' + out.dataset + ').'); }
+    if (K === 'DATASET') { out.dataset = (tok() || '').toUpperCase(); if (out.dataset !== 'UNSTRUCTURED_GRID' && out.dataset !== 'POLYDATA') fail('osvtk.dataset', { dataset: out.dataset }); }
     else if (K === 'POINTS') { const c = int('POINTS'); tok(); out.points = nums(3 * c, 'POINTS'); }
     else if (K === 'CELLS') out.cells = cellsBlock('CELLS');
     else if (K === 'CELL_TYPES') { const c = int('CELL_TYPES'); out.cellTypes = Int32Array.from(nums(c, 'CELL_TYPES')); }
     else if (K === 'POLYGONS') { const cells = cellsBlock('POLYGONS'); for (const c of cells) out.cells.push(c); const ty = new Int32Array(out.cells.length); ty.set(out.cellTypes); for (let i = out.cellTypes.length; i < ty.length; i++) ty[i] = out.cells[i].length === 3 ? 5 : out.cells[i].length === 4 ? 9 : 7; out.cellTypes = ty; }
     else if (K === 'TRIANGLE_STRIPS') { const cells = cellsBlock('TRIANGLE_STRIPS'); for (const c of cells) out.cells.push(c); const ty = new Int32Array(out.cells.length); ty.set(out.cellTypes); for (let i = out.cellTypes.length; i < ty.length; i++) ty[i] = 6; out.cellTypes = ty; }
     else if (K === 'VERTICES' || K === 'LINES') { const a = int(K), b = int(K); const nx = peek(); if (nx && nx.toUpperCase() === 'OFFSETS') { tok(); tok(); nums(a, K); tok(); tok(); nums(b, K); } else nums(b, K); }   // read and left out: nothing to draw
-    else if (K === 'POINT_DATA') { section = 'point'; sectionN = int('POINT_DATA'); if (sectionN !== out.points.length / 3) fail('VTK: POINT_DATA says ' + sectionN + ' but the file has ' + out.points.length / 3 + ' points'); }
-    else if (K === 'CELL_DATA') { section = 'cell'; sectionN = int('CELL_DATA'); if (out.cells.length && sectionN !== out.cells.length) fail('VTK: CELL_DATA says ' + sectionN + ' but the file has ' + out.cells.length + ' cells'); }
+    else if (K === 'POINT_DATA') { section = 'point'; sectionN = int('POINT_DATA'); if (sectionN !== out.points.length / 3) fail('osvtk.point_data', { says: sectionN, has: out.points.length / 3 }); }
+    else if (K === 'CELL_DATA') { section = 'cell'; sectionN = int('CELL_DATA'); if (out.cells.length && sectionN !== out.cells.length) fail('osvtk.cell_data', { says: sectionN, has: out.cells.length }); }
     else if (K === 'SCALARS') {
       const name = tok(); const rest = restOfLine().trim().split(/\s+/).filter(Boolean); const comps = rest.length > 1 ? Number(rest[1]) : 1;
-      if (!(comps >= 1 && comps <= 9)) fail('VTK: SCALARS ' + name + ' has a bad component count');
+      if (!(comps >= 1 && comps <= 9)) fail('osvtk.comps', { name });
       const p = peek(); if (p && p.toUpperCase() === 'LOOKUP_TABLE') { tok(); tok(); }
       store(name, comps, nums(comps * sectionN, 'SCALARS ' + name));
     }
@@ -119,12 +120,12 @@ export function parseVtk(text) {
       }
     }
     else if (K === 'METADATA') { for (;;) { const s = line(); if (!s.trim()) break; if (pos >= n) break; } }
-    else fail('VTK: the keyword "' + t + '" is not one this reader knows');
+    else fail('osvtk.keyword', { keyword: t });
   }
-  if (!out.dataset) fail('VTK: no DATASET line');
-  if (out.dataset === 'UNSTRUCTURED_GRID' && out.cellTypes.length !== out.cells.length) fail('VTK: ' + out.cells.length + ' cells but ' + out.cellTypes.length + ' cell types');
+  if (!out.dataset) fail('osvtk.no_dataset');
+  if (out.dataset === 'UNSTRUCTURED_GRID' && out.cellTypes.length !== out.cells.length) fail('osvtk.cell_types', { cells: out.cells.length, types: out.cellTypes.length });
   const np = out.points.length / 3;
-  for (const c of out.cells) for (const v of c) if (!(v >= 0 && v < np)) fail('VTK: a cell names point ' + v + ' but the file has ' + np + ' points');
+  for (const c of out.cells) for (const v of c) if (!(v >= 0 && v < np)) fail('osvtk.cell_point', { point: v, points: np });
   return out;
 }
 
@@ -221,7 +222,7 @@ export function parseForces(text) {
     const v = s.replace(/[()]/g, ' ').trim().split(/\s+/).map(Number);
     if (v.length >= 4 && v.every((x) => Number.isFinite(x))) rows.push(v);
   }
-  if (!rows.length) throw new Error('No force rows were found in this file.');
+  if (!rows.length) throw oserror('osvtk.no_forces');
   const cols = header.replace(/[()]/g, ' ').trim().split(/\s+/).filter(Boolean);
   const r = rows[rows.length - 1], last = { time: r[0], total: null, pressure: null, viscous: null };
   const at = (name) => { const i = cols.indexOf(name); return i >= 0 && i + 2 < r.length ? [r[i], r[i + 1], r[i + 2]] : null; };

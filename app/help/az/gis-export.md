@@ -2,7 +2,7 @@
 title: GIS üçün as-built məlumatlarını ixrac et
 summary: Nöqtələri, horizontalları, trassaları, platformaları, boruları və qurğuları şəhər və ya rayon GIS şöbəsinə shapefile, GeoPackage, GeoJSON və ya KML formatında, layihənin koordinat sisteminin şəbəkə koordinatlarında təhvil verin.
 keywords: gis, ixrac, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, borular, qurğular, kommunal xidmətlər, şəhər, rayon, şəbəkə, zəmin, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Bir çox şəhər və rayonlar layihə bağlananda GIS formatında as-built məlumatları tələb edir: boruların və qurğuların yerləşməsi, son planlaşdırılmış səviyyələr, yol mərkəz xətti. **GIS › İxrac** CivilCraft-ın saxladığı məlumatları GIS qatları kimi, hər obyekt növü üçün bir olmaqla yazır.

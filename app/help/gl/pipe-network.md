@@ -2,7 +2,7 @@
 title: Deseñar unha rede de tubaxes por gravidade
 summary: Debuxe tramos de pluvial ou saneamento estrutura por estrutura, fixe as súas regras de pendente, recubrimento e caída, deixe que CivilCraft fixe as cotas de fondo, e corrixa os problemas que lista.
 keywords: construtor de estruturas, tipo de estrutura, estrutura rectangular, pozo de rexistro, sumidoiro, marco, recubrimento, espesor de parede, elemento da biblioteca, rede de tubaxes, pluvial, saneamento, colector, estruturas, pozos de rexistro, sumidoiros, cotas de fondo, pendente, caída, brocal, pozo colector, tubaxes por gravidade
-from: 10a3c14d
+from: eec523bf
 ---
 
 Un proxecto contén unha rede de tubaxes por gravidade, pluvial ou de saneamento. Compóñena estruturas (pozos de rexistro, sumidoiros) e tubaxes rectas entre elas. O fluxo vai na dirección en que as debuxa. CivilCraft comproba cada tubaxe e cada estrutura contra tres regras que vostede fixa, e pode fixar todas as cotas de fondo a partir desas regras.

@@ -2,7 +2,7 @@
 title: Importa dades SIG
 summary: Porta shapefiles, GeoJSON i GeoPackages a un projecte com a capes SIG, situa-les pel sistema de coordenades correcte, mira'n els atributs i usa-les per a la superfície.
 keywords: sig, etiquetes, etiqueta elements, atributs al plànol, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, importa, capes, atributs, sistema de coordenades, epsg, latitud, longitud, corbes de nivell, parcel·les, línies de ruptura, límit
-from: f6b235cc
+from: 075a80cb
 ---
 
 Els departaments municipals i comarcals de SIG faciliten el context del lloc com a fitxers SIG: parcel·les, servituds, corbes de nivell, serveis, punts de control topogràfic. CivilCraft n'obre tres tipus com a **capes SIG** que se situen sota el disseny al plànol.

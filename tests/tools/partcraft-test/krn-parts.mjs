@@ -237,7 +237,7 @@ function mirroredBody() {
   return { part, ids: { b, hs, mi } };
 }
 function patternedBody() {
-  // the same block with its hole at x 25, the whole body copied twice 40 along x: the copies overlap by 10 and join
+  // the same block with its hole at x 25, the whole body copied twice 40 along x: the copies overlap by 10 and are new bodies (0.13)
   const part = P.newPart('PatternedBody'), b = box(part, 50, 40, 30);
   const hs = pointSketch(part, onFace(b.ex.id, 'end'), [[25, 20]]);
   P.addFeature(part, 'hole', { sketch: hs.id, kind: 'simple', d: 8, through: true });
@@ -333,7 +333,7 @@ export const PARTS = [
   { key: 'chamfer-two', engine: 'nurbs', tol: 1e-9, make: chamferTwo, volume: 240000 - 0.5 * 3 * 6 * 100, note: 'a two-distance chamfer 3 × 6 along a 100 mm edge' },
   { key: 'chamfer-angle', engine: 'nurbs', tol: 1e-9, make: chamferAngle, volume: 240000 - 0.5 * 4 * 4 * Math.tan(PI / 6) * 100, note: 'a distance-angle chamfer 4 at 30°' },
   { key: 'mirrored-body', engine: 'nurbs', tol: 1e-9, make: mirroredBody, volume: 2 * (60000 - PI * 16 * 30), note: 'a block with a hole, mirrored as a whole in the plane it stands against' },
-  { key: 'patterned-body', engine: 'nurbs', tol: 1e-9, make: patternedBody, volume: 130 * 40 * 30 - 3 * PI * 16 * 30, note: 'the whole body copied twice along x, the copies overlapping' },
+  { key: 'patterned-body', engine: 'nurbs', tol: 1e-9, make: patternedBody, volume: 3 * (50 * 40 * 30 - PI * 16 * 30), note: 'the whole body copied twice along x as two new bodies (0.13; before, the copies were joined into one solid), overlapping: the part volume is the sum of its bodies' },
   { key: 'draft', engine: 'nurbs', tol: 1e-9, make: draftPart, volume: FRUSTUM, note: 'four sides of a block drafted 5° about the sketch plane (the frustum again)' },
   { key: 'sweep', engine: 'smlib', tol: 1e-7, make: sweepPart, volume: PI * 9 * (20 + 10 * PI / 2 + 20), note: 'a circle r 3 along a line, a quarter bend R 10, a line (Pappus)' },
   { key: 'sweep-offset', engine: 'smlib', tol: 1e-7, make: sweepOffset, volume: 24 * (20 + 9 * PI / 2 + 20), note: 'a 4 × 6 rectangle NOT centred on the path: the solid is where the sketch is (Pappus: the centroid is 9 from the bend\'s axis)' },

@@ -19,6 +19,7 @@
 
 import { t } from './i18n.js';
 import { FEATURE_DEFAULTS, strokeDefault, USES, stations, segments, setElevation, setGrade, evenGrade, raise, fromSurface, offsetFeature, gradeLabel, gradeOverlay, flatten, setArc, arcText, parseArc, pointOnSeg, cadPolyline, moveVertex, insertVertex, removeVertex, nearestOnFeature } from './featureline.js';
+import { isConstruction, withConstruction } from './featureline.js';   // 0.13 FX.800
 import { fixed, unitOf } from './units.js';
 import { createTeamLines } from './team-lines.js';   // 0.8 WL.26
 import { slopeToSurface, slopePolygon, longOffset, planLength } from './feature-grade.js';   // 0.10.1 #1970
@@ -35,6 +36,9 @@ export function createFeatures(ctx) {
   const U = () => ctx.units();
 
   /** Replace a feature line by fn(f) → f' as one undo step. */
+  /** 0.13 FX.800: are construction elements shown on the plan right now (View attributes, saved with the project)? */
+  const consShown = () => P().state.display?.construction !== false;
+
   function edit(id, label, fn) {
     const f = find(id);
     if (!f) return false;
@@ -175,49 +179,62 @@ export function createFeatures(ctx) {
   const box = (id, value) => el('input', { type: 'text', className: 'cv-input', id, value: String(value), inputMode: 'decimal' });
   const choose = (id, opts) => el('select', { className: 'cv-select', id }, ...opts.map(([v, label]) => el('option', { value: v }, label)));
   const numOf = (inp) => { const x = Number(String(inp.value).replace('%', '').trim()); return String(inp.value).trim() !== '' && Number.isFinite(x) ? x : null; };
-  const addLine = (label, obj, done) => {
-    const p = P(), nid = p.nextId('f'), d = FEATURE_DEFAULTS(U());
-    p.change(label, (st) => { (st.features ||= []).push({ daylight: false, cut: d.cut, fill: d.fill, ...obj, id: nid, name: String(obj.name).slice(0, 120) }); });
-    ctx.select({ kind: 'feature', id: nid });
+  /** FX.802: one or several new lines made by one run of a tool: ONE undo step; the first new line ends up selected. */
+  const addLines = (label, objs, done) => {
+    if (!objs.length) return [];
+    const p = P(), d = FEATURE_DEFAULTS(U()), nids = objs.map(() => p.nextId('f'));
+    p.change(label, (st) => { objs.forEach((obj, i) => (st.features ||= []).push({ daylight: false, cut: d.cut, fill: d.fill, ...obj, id: nids[i], name: String(obj.name).slice(0, 120) })); });
+    ctx.select({ kind: 'feature', id: nids[0] });
     ctx.say(done);
+    return nids;
   };
+  const addLine = (label, obj, done) => addLines(label, [obj], done);
+  const manyWords = (n, what) => t('flt.done.' + what, { n });
   /** Slope to a surface: a daylight line from this line at a slope (start and stop slope, start and stop distance). */
-  function slopeBlock(f) {
-    const u = unitOf(U()), id = f.id, L = planLength(f);
+  function slopeBlock(f, ids = [f.id], done = null) {   // FX.802: ids = the lines picked (several: each one over its whole length)
+    const u = unitOf(U()), id = f.id, L = planLength(f), many = ids.length > 1;
     const side = choose('cv-fl-sl-side', [['1', t('fl.side.right')], ['-1', t('fl.side.left')]]);
     const surf = choose('cv-fl-sl-surf', [['eg', t('fl.sl.surf.eg')], ['fg', t('fl.sl.surf.fg')]]);
     const from = box('cv-fl-sl-from', 0), to = box('cv-fl-sl-to', Number(L.toFixed(3))), s0 = box('cv-fl-sl-s0', '3:1'), s1 = box('cv-fl-sl-s1', '3:1');
     const make = choose('cv-fl-sl-make', [['line', t('fl.sl.make.line')], ['area', t('fl.sl.make.area')]]);
     const unit = (inp) => el('div', { className: 'cv-row' }, inp, el('span', { className: 'cv-unit' }, u.short));
     const go = () => {
-      const cur = find(id); if (!cur) return;
-      const a = numOf(from), b = numOf(to), H0 = parseSlope(s0.value), H1 = String(s1.value).trim() === '' ? H0 : parseSlope(s1.value);
+      const a = many ? 0 : numOf(from), b = many ? 0 : numOf(to), H0 = parseSlope(s0.value), H1 = String(s1.value).trim() === '' ? H0 : parseSlope(s1.value);
       if (a === null || b === null || !(H0 > 0) || !(H1 > 0)) { ctx.say(t('fl.sl.bad')); return; }
       const sf = surf.value === 'fg' ? ctx.graded?.() : ctx.eg();
       if (!sf) { ctx.say(t(surf.value === 'fg' ? 'fl.sl.nofg' : 'fl.sl.noeg')); return; }
-      const r = slopeToSurface(cur, sf, { side: Number(side.value), from: a, to: b, slope0: H0, slope1: H1 });
-      if (r.problem) { ctx.say(t('fl.sl.err.' + r.problem)); return; }
-      const missed = r.missed ? ' ' + t('fl.sl.missed', { n: r.missed }) : '';
-      if (make.value === 'area') {
-        const poly = slopePolygon(r);
-        if (!poly) { ctx.say(t('fl.sl.err.cross')); return; }
-        const name = t('fl.sl.name.area', { name: cur.name });
-        addLine(t('fl.undo.slope'), { name, pts: poly, closed: true, use: 'design' }, t('fl.sl.done.area', { name }) + missed);
-      } else {
-        const name = t('fl.sl.name.line', { name: cur.name });
-        addLine(t('fl.undo.slope'), { name, pts: r.pts, closed: false, use: 'off' }, t('fl.sl.done.line', { name, n: r.pts.length }) + missed);
+      const objs = [];
+      let missedAll = 0, said = '';
+      for (const lid of ids) {
+        const cur = find(lid); if (!cur) continue;
+        const r = slopeToSurface(cur, sf, { side: Number(side.value), from: many ? 0 : a, to: many ? planLength(cur) : b, slope0: H0, slope1: H1 });
+        if (r.problem) { if (!many) { ctx.say(t('fl.sl.err.' + r.problem)); return; } continue; }
+        missedAll += r.missed || 0;
+        if (make.value === 'area') {
+          const poly = slopePolygon(r);
+          if (!poly) { if (!many) { ctx.say(t('fl.sl.err.cross')); return; } continue; }
+          const name = t('fl.sl.name.area', { name: cur.name });
+          objs.push({ name, pts: poly, closed: true, use: 'design' }); said = t('fl.sl.done.area', { name });
+        } else {
+          const name = t('fl.sl.name.line', { name: cur.name });
+          objs.push({ name, pts: r.pts, closed: false, use: 'off' }); said = t('fl.sl.done.line', { name, n: r.pts.length });
+        }
       }
+      if (!objs.length) { ctx.say(t('flt.none.made')); return; }
+      const missed = missedAll ? ' ' + t('fl.sl.missed', { n: missedAll }) : '';
+      addLines(t('fl.undo.slope'), objs, (many ? manyWords(objs.length, 'slope') : said) + missed);
+      done?.();
     };
     return [el('h3', { className: 'cv-h3' }, t('fl.sl.head')),
       el('div', { className: 'cv-props', 'data-fl-slope': '' }, ...ctx.row(t('fl.side'), side, 'cv-fl-sl-side'), ...ctx.row(t('fl.sl.surf'), surf, 'cv-fl-sl-surf'),
-        ...ctx.row(t('fl.range.from'), unit(from), 'cv-fl-sl-from'), ...ctx.row(t('fl.range.to'), unit(to), 'cv-fl-sl-to'),
+        ...(many ? [] : [...ctx.row(t('fl.range.from'), unit(from), 'cv-fl-sl-from'), ...ctx.row(t('fl.range.to'), unit(to), 'cv-fl-sl-to')]),
         ...ctx.row(t('fl.sl.s0'), s0, 'cv-fl-sl-s0'), ...ctx.row(t('fl.sl.s1'), s1, 'cv-fl-sl-s1'), ...ctx.row(t('fl.sl.make'), make, 'cv-fl-sl-make')),
       el('p', { className: 'cv-note' }, t('fl.sl.note')),
       el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fl-slope-go': '', onclick: go }, t('fl.sl.go')))];
   }
   /** Longitudinal feature: an offset whose distance and elevations change along the line. */
-  function longBlock(f) {
-    const u = unitOf(U()), id = f.id, L = planLength(f), d0 = FEATURE_DEFAULTS(U());
+  function longBlock(f, ids = [f.id], done = null) {   // FX.802: several lines: each one over its whole length
+    const u = unitOf(U()), id = f.id, L = planLength(f), d0 = FEATURE_DEFAULTS(U()), many = ids.length > 1;
     const side = choose('cv-fl-lo-side', [['1', t('fl.side.right')], ['-1', t('fl.side.left')]]);
     const from = box('cv-fl-lo-from', 0), to = box('cv-fl-lo-to', Number(L.toFixed(3))), o0 = box('cv-fl-lo-o0', d0.offset), o1 = box('cv-fl-lo-o1', d0.offset);
     const mode = choose('cv-fl-lo-mode', [['slope', t('fl.lo.mode.slope')], ['elev', t('fl.lo.mode.elev')], ['grade', t('fl.lo.mode.grade')], ['toelev', t('fl.lo.mode.toelev')]]);
@@ -240,26 +257,60 @@ export function createFeatures(ctx) {
     });
     show();
     const go = () => {
-      const cur = find(id); if (!cur) return;
-      const m = mode.value, A = numOf(a), B = numOf(b), C = numOf(c), F0 = numOf(from), F1 = numOf(to), O0 = numOf(o0), O1 = numOf(o1);
+      const m = mode.value, A = numOf(a), B = numOf(b), C = numOf(c), F0 = many ? 0 : numOf(from), F1 = many ? 0 : numOf(to), O0 = numOf(o0), O1 = numOf(o1);
       if (F0 === null || F1 === null || A === null || B === null || (m === 'toelev' ? C === null : O0 === null || O1 === null)) { ctx.say(t('fl.lo.err.numbers')); return; }
-      const opts = { side: Number(side.value), from: F0, to: F1, off0: O0 ?? 0, off1: O1 ?? 0, mode: m };
-      if (m === 'slope') { opts.s0 = A / 100; opts.s1 = B / 100; }
-      else if (m === 'elev') { opts.z0 = A; opts.z1 = B; }
-      else if (m === 'grade') { opts.z0 = A; opts.grade = B / 100; }
-      else { opts.s0 = A / 100; opts.s1 = B / 100; opts.target = C; }
-      const r = longOffset(cur, opts);
-      if (r.problem) { ctx.say(t('fl.lo.err.' + r.problem)); return; }
-      const name = t('fl.lo.name', { name: cur.name });
-      addLine(t('fl.undo.long'), { name, pts: r.pts, closed: false, use: cur.use === 'design' ? 'design' : 'off' }, t('fl.lo.done', { name, n: r.pts.length }));
+      const objs = [];
+      let said = '';
+      for (const lid of ids) {
+        const cur = find(lid); if (!cur) continue;
+        const opts = { side: Number(side.value), from: many ? 0 : F0, to: many ? planLength(cur) : F1, off0: O0 ?? 0, off1: O1 ?? 0, mode: m };
+        if (m === 'slope') { opts.s0 = A / 100; opts.s1 = B / 100; }
+        else if (m === 'elev') { opts.z0 = A; opts.z1 = B; }
+        else if (m === 'grade') { opts.z0 = A; opts.grade = B / 100; }
+        else { opts.s0 = A / 100; opts.s1 = B / 100; opts.target = C; }
+        const r = longOffset(cur, opts);
+        if (r.problem) { if (!many) { ctx.say(t('fl.lo.err.' + r.problem)); return; } continue; }
+        const name = t('fl.lo.name', { name: cur.name });
+        objs.push({ name, pts: r.pts, closed: false, use: cur.use === 'design' ? 'design' : 'off' }); said = t('fl.lo.done', { name, n: r.pts.length });
+      }
+      if (!objs.length) { ctx.say(t('flt.none.made')); return; }
+      addLines(t('fl.undo.long'), objs, many ? manyWords(objs.length, 'long') : said);
+      done?.();
     };
     return [el('h3', { className: 'cv-h3' }, t('fl.lo.head')),
       el('div', { className: 'cv-props', 'data-fl-long': '' }, ...ctx.row(t('fl.side'), side, 'cv-fl-lo-side'),
-        ...ctx.row(t('fl.range.from'), el('div', { className: 'cv-row' }, from, el('span', { className: 'cv-unit' }, u.short)), 'cv-fl-lo-from'),
-        ...ctx.row(t('fl.range.to'), el('div', { className: 'cv-row' }, to, el('span', { className: 'cv-unit' }, u.short)), 'cv-fl-lo-to'),
+        ...(many ? [] : [...ctx.row(t('fl.range.from'), el('div', { className: 'cv-row' }, from, el('span', { className: 'cv-unit' }, u.short)), 'cv-fl-lo-from'),
+          ...ctx.row(t('fl.range.to'), el('div', { className: 'cv-row' }, to, el('span', { className: 'cv-unit' }, u.short)), 'cv-fl-lo-to')]),
         ...rowO0, ...rowO1, ...ctx.row(t('fl.lo.mode'), mode, 'cv-fl-lo-mode'), la, a, lb, b, lc, c),
       el('p', { className: 'cv-note' }, t('fl.lo.note')),
       el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fl-long-go': '', onclick: go }, t('fl.lo.go')))];
+  }
+
+  /** Stepped offset: a copy of the line at a distance, its elevations stepped (a rise) or at a slope. FX.802: ids = the lines picked (one undo step). */
+  function offsetBlock(f, ids = [f.id], done = null) {
+    const u = unitOf(U()), id = f.id, d0 = FEATURE_DEFAULTS(U());
+    const dist = el('input', { type: 'text', className: 'cv-input', id: 'cv-fl-odist', value: String(d0.offset), inputMode: 'decimal' });
+    const how = el('select', { className: 'cv-select', id: 'cv-fl-ohow' }, el('option', { value: 'dz' }, t('fl.offset.by.dz')), el('option', { value: 'slope' }, t('fl.offset.by.slope')));
+    const amt = el('input', { type: 'text', className: 'cv-input', id: 'cv-fl-oamt', value: '0', inputMode: 'decimal' });
+    return [el('h3', { className: 'cv-h3' }, t('fl.props.offset')),
+      el('div', { className: 'cv-props', 'data-fl-offset': '' }, ...ctx.row(t('fl.offset.dist'), el('div', { className: 'cv-row' }, dist, el('span', { className: 'cv-unit' }, u.short)), 'cv-fl-odist'),
+        ...ctx.row(t('fl.offset.how'), how, 'cv-fl-ohow'), ...ctx.row(t('fl.offset.amount'), amt, 'cv-fl-oamt')),
+      el('p', { className: 'cv-note' }, t('fl.offset.note')),
+      el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fl-offset-go': '', onclick: () => {
+        const D = Number(dist.value), A = Number(String(amt.value).replace('%', ''));
+        if (!Number.isFinite(D) || !Number.isFinite(A)) { ctx.say(t('fl.offset.numbers')); return; }
+        const objs = [];
+        let problem = '';
+        for (const lid of ids) {
+          const cur = find(lid); if (!cur) continue;
+          const r = offsetFeature(cur, D, how.value === 'dz' ? { dz: A } : { slope: A / 100 });
+          if (!r.f) { problem = r.problem; continue; }
+          objs.push({ ...r.f, name: t('fl.offset.name', { name: cur.name, d: (D > 0 ? '+' : '') + D }) });
+        }
+        if (!objs.length) { ctx.say(problem || t('flt.none.made')); return; }
+        addLines(t('fl.undo.offset'), objs, ids.length > 1 ? manyWords(objs.length, 'offset') : t('fl.offset.done', { name: objs[0].name.slice(0, 120) }));
+        done?.();
+      } }, t('fl.offset.go')))];
   }
 
   function props(f) {
@@ -268,7 +319,10 @@ export function createFeatures(ctx) {
     nm.addEventListener('change', () => edit(id, t('fl.undo.rename'), (x) => ({ ...x, name: nm.value.trim().slice(0, 120) || x.name })));
     const use = el('select', { className: 'cv-select', id: 'cv-fl-use', 'data-fl-use': '' }, ...USES.map((k) => el('option', { value: k }, t('fl.use.' + k))));
     use.value = f.use;
+    use.disabled = isConstruction(f);   // 0.13 FX.800: a construction element grades nothing; its earlier use comes back when it is switched off
     use.addEventListener('change', () => edit(id, t('fl.undo.use'), (x) => ({ ...x, use: use.value })));
+    const cons = el('input', { type: 'checkbox', id: 'cv-fl-cons', 'data-fl-cons': '', checked: isConstruction(f) });
+    cons.addEventListener('change', () => { edit(id, t(cons.checked ? 'fl.undo.cons.on' : 'fl.undo.cons.off'), (x) => withConstruction(x, cons.checked)); ctx.say(t(cons.checked ? 'fl.cons.said.on' : 'fl.cons.said.off', { name: f.name })); });
     const closed = el('input', { type: 'checkbox', id: 'cv-fl-closed', checked: f.closed, disabled: f.pts.length < 3 });
     closed.addEventListener('change', () => edit(id, t(closed.checked ? 'fl.undo.close' : 'fl.undo.open'), (x) => ({ ...x, closed: closed.checked })));
     const st = stations(f), sg = segments(f);
@@ -276,6 +330,8 @@ export function createFeatures(ctx) {
       ...ctx.row(t('fl.props.length'), fixed(st[st.length - 1], 2) + ' ' + u.short),
       ...ctx.row(t('fl.props.length3d'), fixed(sg.reduce((a, s) => a + s.len3d, 0), 2) + ' ' + u.short)));
     out.push(el('label', { className: 'cv-check', for: 'cv-fl-closed' }, closed, ' ', t('fl.props.closed')));
+    out.push(el('label', { className: 'cv-check', for: 'cv-fl-cons', 'data-bs-toggle': 'tooltip', 'data-bs-title': t('fl.cons.tip') }, cons, ' ', t('fl.cons.label')));   // 0.13 FX.800
+    if (isConstruction(f)) out.push(el('p', { className: 'cv-note', 'data-fl-cons-note': '' }, t('fl.cons.note')));
     // 0.12 CV.5: the stroking interval (hidden vertices along straight segments, for triangulation only); blank = the default, 0 = off
     const strokeIn = ctx.numInput(f.stroke === undefined ? '' : fixed(f.stroke, 6).replace(/\.?0+$/, ''), (v) => {
       if (String(v).trim() === '') { edit(id, t('fl.undo.stroke'), (x) => { const { stroke, ...r } = x; return r; }); return true; }
@@ -291,7 +347,7 @@ export function createFeatures(ctx) {
     out.push(el('div', { className: 'cv-props' }, ...ctx.row(t('fl.props.tag'), tagIn, 'cv-fl-tag'),
       ...ctx.row(t('fl.props.stroke'), el('div', { className: 'cv-row' }, strokeIn, el('span', { className: 'cv-unit' }, u.short)), 'cv-fl-stroke')));
     out.push(el('p', { className: 'cv-note', 'data-fl-stroke-note': '' }, t('fl.props.stroke.note', { d: fixed(strokeDefault(U()), 6).replace(/\.?0+$/, ''), u: u.short })));
-    out.push(el('p', { className: 'cv-note', 'data-fl-use-note': '' }, t(f.use === 'design' && !f.closed ? 'fl.use.note.design.breakline' : 'fl.use.note.' + f.use)));   // 0.10.1 #1970: an open design line is a breakline of the proposed surface
+    if (!isConstruction(f)) out.push(el('p', { className: 'cv-note', 'data-fl-use-note': '' }, t(f.use === 'design' && !f.closed ? 'fl.use.note.design.breakline' : 'fl.use.note.' + f.use)));   // 0.10.1 #1970: an open design line is a breakline of the proposed surface
     if (f.use === 'design' && !f.closed) {
       const it = (P().graded().items || []).find((x) => x.kind === 'breakline' && x.id === id);
       if (it?.problems?.length) out.push(el('div', { className: 'cv-report is-error', 'data-fl-bl-problem': '' }, el('ul', {}, ...it.problems.map((x) => el('li', {}, x)))));
@@ -377,8 +433,7 @@ export function createFeatures(ctx) {
     out.push(el('p', { className: 'cv-note' }, t('fl.props.grade.note')));
     out.push(el('p', { className: 'cv-note' }, t('fl.props.radius.note')));
     out.push(...fx.curvesBlock(f));   // 0.12 SU.2168: the PIs (a radius at each corner or curve), what is not tangent
-    out.push(...fx.editBlock(f));     // 0.12 SU.2115: trim, extend, break, join, reverse
-    out.push(...(ctx.terrainBlock?.(f) || []));   // 0.12 SU.2115: the terrains this line is in
+    out.push(...(ctx.terrainBlock?.(f) || []));   // FX.802: only the feature templates stay here (the terrains and groups are commands now)
     // whole-line actions
     const dz = ctx.numInput('', (v) => { const x = Number(v); if (!Number.isFinite(x) || v === '' || x === 0) return false; edit(id, t('fl.undo.raise'), (q) => raise(q, x)); return true; }, { id: 'cv-fl-raise' });
     out.push(el('div', { className: 'cv-props' }, ...ctx.row(t('fl.props.raise'), el('div', { className: 'cv-row' }, dz, el('span', { className: 'cv-unit' }, u.short)), 'cv-fl-raise')));
@@ -390,27 +445,9 @@ export function createFeatures(ctx) {
         ctx.say(t('fl.surface.done') + (r.missing.length ? ' ' + t('fl.surface.missing', { list: r.missing.map((k) => k + 1).join(', ') }) : ''));
       } }, t('fl.props.surface')),
       f.pts.length > 2 ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fl-even': '', onclick: () => { edit(id, t('fl.undo.even'), (x) => evenGrade(x, 0, x.pts.length - 1)); ctx.say(t('fl.even.done')); } }, t('fl.props.even')) : null));
-    // stepped offset
-    out.push(el('h3', { className: 'cv-h3' }, t('fl.props.offset')));
-    const d0 = FEATURE_DEFAULTS(U());
-    const dist = el('input', { type: 'text', className: 'cv-input', id: 'cv-fl-odist', value: String(d0.offset), inputMode: 'decimal' });
-    const how = el('select', { className: 'cv-select', id: 'cv-fl-ohow' }, el('option', { value: 'dz' }, t('fl.offset.by.dz')), el('option', { value: 'slope' }, t('fl.offset.by.slope')));
-    const amt = el('input', { type: 'text', className: 'cv-input', id: 'cv-fl-oamt', value: '0', inputMode: 'decimal' });
-    out.push(el('div', { className: 'cv-props', 'data-fl-offset': '' }, ...ctx.row(t('fl.offset.dist'), el('div', { className: 'cv-row' }, dist, el('span', { className: 'cv-unit' }, u.short)), 'cv-fl-odist'),
-      ...ctx.row(t('fl.offset.how'), how, 'cv-fl-ohow'), ...ctx.row(t('fl.offset.amount'), amt, 'cv-fl-oamt')));
-    out.push(el('p', { className: 'cv-note' }, t('fl.offset.note')));
-    out.push(el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fl-offset-go': '', onclick: () => {
-      const D = Number(dist.value), A = Number(String(amt.value).replace('%', ''));
-      if (!Number.isFinite(D) || !Number.isFinite(A)) { ctx.say(t('fl.offset.numbers')); return; }
-      const r = offsetFeature(find(id), D, how.value === 'dz' ? { dz: A } : { slope: A / 100 });
-      if (!r.f) { ctx.say(r.problem); return; }
-      const p = P(), nid = p.nextId('f'), name = t('fl.offset.name', { name: f.name, d: (D > 0 ? '+' : '') + D });
-      p.change(t('fl.undo.offset'), (s) => { s.features.push({ ...r.f, id: nid, name: name.slice(0, 120) }); });
-      ctx.select({ kind: 'feature', id: nid });
-      ctx.say(t('fl.offset.done', { name }));
-    } }, t('fl.offset.go')));
-    out.push(...slopeBlock(f), ...longBlock(f));   // 0.10.1 #1970
-    out.push(...teamBlock(f));   // 0.8 WL.26
+    // FX.802: the terrains, feature groups, trim / extend / break / join, stepped offset, slope, longitudinal and team tools are Feature lines commands now
+    // (feature-tools-ui.js); this page keeps one compact row of buttons that start them with this line picked.
+    out.push(...(ctx.toolsRow?.(f) || []));
     if (f.closed && f.use === 'design' && ctx.mergeBlock) out.push(...ctx.mergeBlock(id));   // 0.12 pass 163 (#2167): merge order and clip boundaries of a closed design line
     out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', onclick: () => ctx.command('delete') }, el('i', { className: 'bi bi-trash3', 'aria-hidden': 'true' }), ' ', t('fl.props.delete'))));
     return out;
@@ -418,11 +455,18 @@ export function createFeatures(ctx) {
 
   function sceneItems() {
     // 0.6 WL.24: arcs in pieces; the extended data lets CivilCraft read the arcs back from a DXF or DWG
-    return (P().state.features || []).map((f) => { const c = cadPolyline(f); return { layer: 'C-GRAD-FEAT', kind: 'poly', pts: c.pts, closed: c.closed, z: true, xdata: c.xdata }; });
+    const gi = (P().state.merge?.clips || []).length ? P().graded().items || [] : [];   // FX.776: a clipped design line is drawn cut at the clip edge
+    return (P().state.features || []).flatMap((f) => {
+      if (isConstruction(f)) { const c = cadPolyline(f); return [{ layer: 'C-GRAD-CONS', kind: 'poly', pts: c.pts, closed: c.closed, z: true, dashed: true, xdata: c.xdata }]; }   // 0.13 FX.800: dashed, its own layer (left out of printed sheets and exports unless asked)
+      const cut = gi.find((x) => x.id === f.id && x.kind === 'feature')?.shown?.outline;
+      if (cut) return cut.map((run) => ({ layer: 'C-GRAD-FEAT', kind: 'poly', pts: run, z: true }));
+      const c = cadPolyline(f); return [{ layer: 'C-GRAD-FEAT', kind: 'poly', pts: c.pts, closed: c.closed, z: true, xdata: c.xdata }];
+    });
   }
   function pick(w, tol) {
     let best = null, bd = tol;
     for (const f of P().state.features || []) {
+      if (isConstruction(f) && !consShown()) continue;   // hidden: not on the screen to click (it still controls everything)
       const pts = flatten(f);   // 0.6 WL.24: arcs as pieces
       for (let i = 1; i < pts.length; i++) {
         const a = pts[i - 1], b = pts[i], dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy;
@@ -478,7 +522,7 @@ export function createFeatures(ctx) {
   }
   /** 0.5 WL.21: grades and elevations along every feature line, screen only (the selected line keeps its own labels). */
   function gradeLayer(c2d, toScreen, C, sel, font) {
-    const items = gradeOverlay(P().state.features || [], toScreen, { skip: sel?.kind === 'feature' ? sel.id : null });
+    const items = gradeOverlay((P().state.features || []).filter((f) => !isConstruction(f) || consShown()), toScreen, { skip: sel?.kind === 'feature' ? sel.id : null });
     if (!items.length) return 0;
     c2d.save();
     c2d.font = '600 10.5px ' + font;
@@ -505,6 +549,6 @@ export function createFeatures(ctx) {
     c2d.restore();
     return items.length;
   }
-  return { drawAs, finish, props, teamBlock, teamProject, sceneItems, pick, grip, overlay, remove, find, gradeLayer,
+  return { drawAs, finish, props, teamBlock, slopeBlock, longBlock, offsetBlock, editActions: fx.editActions, addLines, teamProject, sceneItems, pick, grip, overlay, remove, find, gradeLayer,
     curveBar: fx.curveBar, syncCurveBar: fx.syncCurveBar, armRadiusPoint: fx.armRadiusPoint, radiusPoint: fx.radiusPoint, draftOverlay: fx.draftOverlay, curveRadius: fx.radius, replaceWith: fx.replaceWith };   // 0.12 SU.2168
 }

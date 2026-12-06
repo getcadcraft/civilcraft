@@ -2,7 +2,7 @@
 title: Jednostki, kilometraże i formaty liczb
 summary: Projekty w stopach i metrach, sposób zapisu i wpisywania kilometraży, spadków, skarp, kierunków, pól, objętości i średnic rur oraz skutki zmiany jednostek.
 keywords: wpisywanie długości, arytmetyka, kalkulator, suma, ułamek, stopy i cale, 4+7/16, jednostki, stopy, stopy US survey, metry, metryczne, imperialne, format kilometrażu, kilometraż, spadek, procent, skarpa, h:v, kierunek, jardy sześcienne, średnica
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Jednostki projektu

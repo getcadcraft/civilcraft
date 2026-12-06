@@ -2,7 +2,7 @@
 title: Độ võng và lực căng
 summary: Các trường hợp tải (nhiệt độ, gió, băng) và giới hạn lực căng của bạn, cách CivilCraft tính lực căng của mỗi đoạn, và các bảng căng dây.
 keywords: độ võng, lực căng, trường hợp tải, nhiệt độ, gió, băng, băng không đối xứng, khoảng vượt chuẩn, khoảng vượt tương đương, thay đổi trạng thái, đường xích, phương trình trạng thái, bảng căng dây, cường độ đứt, ứng suất thường ngày
-from: f8876c35
+from: 4552e705
 ---
 
 ## Trường hợp tải và giới hạn

@@ -2,7 +2,7 @@
 title: Graphics ng halaman ayon sa scale, sariling simbolo at 3D na halaman
 summary: Paano iginuguhit ang mga halaman sa plano sa bawat drawing scale at antas ng detalye, at paano nagkakaroon ng sariling simbolo (SVG, o block ng DXF/DWG) at sariling 3D model (OBJ, STL o GLB) ang isang plant record.
 keywords: plant graphics, simbolo ng halaman, simbolo ayon sa scale, level of detail, detail level, simple circle, outline, detailed symbol, own symbol, block, svg, dxf, dwg, 3d plant, own 3d model, obj, stl, glb, gltf, tree model, mga halaman sa 3d
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Mga simbolo sa plano ayon sa scale

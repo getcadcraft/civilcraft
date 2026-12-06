@@ -106,6 +106,8 @@
   "regs.auth.community": "समुदाय",
   "regs.where.egress": "निकास ढोका",
   "regs.where.guard": "गार्ड",
+  "regs.where.door": "ढोका",
+  "regs.where.ramp": "र्याम्प",
   "regs.sheet.button": "कोड सारांश पाना",
   "regs.sheet.title": "कोड सारांश",
   "regs.sheet.file": "कोड सारांश",

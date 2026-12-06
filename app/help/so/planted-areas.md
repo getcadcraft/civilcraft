@@ -2,7 +2,7 @@
 title: Aagagga beeran: cawlaha, beeraha, buuraha, dhulka faafa
 summary: Aagagga beeran oo ah shay leh dhismo dusha (ciid sare, mulch, membrane, xad), isku-dar geed iyo heer dhammaystiran oo ikhtiyaari ah; waxay iska gooyaan dhulka, derbiyada iyo tallaabooyinka, waxayna bixiyaan aagga saafi ah, mugga, dhererka xadka iyo tirada geedka.
 keywords: aagga beeran, cawl, cawsho, beer, xad, beer-cawl, dhul faafa, ciid sare, mulch, membrane, maro-cawska, xadka, heerka dhammaystiran, qadarka, aagga saafi ah, gooyo
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Areas}} oo ku jirta kooxda Beerta wuxuu sawiraa **cawl**, **beer geedka lagu beeray**, **buur** ama **dhulka faafa**: guji geesaha, oo riix {{key:Enter}}. Beer ama dhulka faafa wuxuu ku bilaabmaa geedka lagu doortay qaybta Geedaha; cawl ma leh geedo.

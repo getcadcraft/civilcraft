@@ -8,23 +8,34 @@
  * tension (6.2.3), compression (6.2.4), bending (6.2.5), shear with the plastic shear area (6.2.6, with EN 1993-1-5 §5 beyond the buckling limit) and the bending
  * reduction at high shear (6.2.8), bending + axial force (6.2.9), flexural and torsional buckling (6.3.1), lateral-torsional
  * buckling by the general case (6.3.2.2, curves of Table 6.4) with Mcr from the moment gradient, and bending + compression
- * by Annex B "method 2" (Tables B.1, B.2, B.3 in the simplified use described at `cm`). NOT built: class 4, welded sections,
+ * by Annex B "method 2" (Tables B.1, B.2, B.3 in the simplified use described at `cm`). Lateral-torsional buckling may instead
+ * use the method for rolled or equivalent welded sections (6.3.2.3: λ̄LT,0, β, Table 6.5 curves and χLT,mod with f from kc),
+ * chosen in the National Annex table (`ltbMethod`). NOT built: class 4, welded sections,
  * shear buckling beyond 72ε/η by EN 1993-1-5 §5 (web contribution, unstiffened, non-rigid end post; its interaction with bending, §7, is "not checked"), torsion (6.2.7), second-order effects (5.2: first-order analysis
  * only — check α_cr ≥ 10 or use a second-order run before relying on a result).
  *
- *   NA_STEEL, cleanSteelNA(obj) → { gammaM0, gammaM1, gammaM2, eta }  recommended 1.00, 1.00, 1.25, η = 1.2 (EN 1993-1-5)
+ *   NA_STEEL, cleanSteelNA(obj) → { gammaM0, gammaM1, gammaM2, eta, ltbMethod, lamLT0, beta }  recommended 1.00, 1.00, 1.25,
+ *     η = 1.2 (EN 1993-1-5); ltbMethod 'general' (6.3.2.2) or 'rolled' (6.3.2.3) with λ̄LT,0 = 0.4 (at most) and β = 0.75 (at least)
  *   props(shape, sec) → section properties used here (Wpl, Wel, Av, Iw …)
  *   classify(p, fy) → { flange, web, compression, bending, epsilon }   classes 1–4 (rolled I, Table 5.2)
  *   cross-section: tension / compression / bendingMajor / bendingMinor / shearMajor / shearMinor / momentAxial
  *   buckling(p, fy, E, G, Lcy, Lcz, Lt, M1) → { NbRd, chi, mode, … };   ltb(p, fy, E, G, Lb, C1, M1) → { MbRd, chiLT, Mcr, … }
+ *   ltbRolled(p, fy, E, G, Lb, C1, cls, na, kc) → 6.3.2.3, same shape as ltb() plus chiLTraw, f;   kc(x, M, hasPointLoad) → Table 6.6
  *   interaction(...) → Annex B method 2, eqs (6.61) and (6.62)
+ *
+ * Checked 2026-12-01 against the worked examples of JRC report EUR 27346 EN (Design of Steel Buildings with Worked Examples,
+ * 2015, chapter 1: an HEB 340 column, an IPE 400 beam, an IPE 360 beam-column): bin/test-frame-design-jrc.mjs, sources in
+ * refs/eurocode3/SOURCES.md. Table B.2's branch for λ̄z < 0.4 was not in that report and is not read.
  */
 export const EDITION = 'EN 1993-1-1:2005+A1:2014';
 
-export const NA_STEEL = Object.freeze({ gammaM0: 1.0, gammaM1: 1.0, gammaM2: 1.25, eta: 1.2 });
+export const NA_STEEL = Object.freeze({ gammaM0: 1.0, gammaM1: 1.0, gammaM2: 1.25, eta: 1.2, ltbMethod: 'general', lamLT0: 0.4, beta: 0.75, gammaC: 1.5, betaJ: 2 / 3 });
 export function cleanSteelNA(x) {
   const n = (v, d, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : d);
-  return { gammaM0: n(x?.gammaM0, 1.0, 0.8, 2), gammaM1: n(x?.gammaM1, 1.0, 0.8, 2), gammaM2: n(x?.gammaM2, 1.25, 0.8, 2), eta: n(x?.eta, 1.2, 1, 1.5) };
+  return { gammaM0: n(x?.gammaM0, 1.0, 0.8, 2), gammaM1: n(x?.gammaM1, 1.0, 0.8, 2), gammaM2: n(x?.gammaM2, 1.25, 0.8, 2), eta: n(x?.eta, 1.2, 1, 1.5),
+    ltbMethod: x?.ltbMethod === 'rolled' ? 'rolled' : 'general',
+    lamLT0: n(x?.lamLT0, 0.4, 0.2, 0.4), beta: n(x?.beta, 0.75, 0.75, 1),
+    gammaC: n(x?.gammaC, 1.5, 1, 2), betaJ: n(x?.betaJ, 2 / 3, 0.5, 1) };   // 0.13 FX.745: concrete partial factor and the joint coefficient of frame-joint-en.js (recommended 1.5 and 2/3); 6.3.2.3(1): λ̄LT,0 at most 0.4, β at least 0.75
 }
 
 export const ALPHA = { a0: 0.13, a: 0.21, b: 0.34, c: 0.49, d: 0.76 };       // Table 6.1
@@ -142,6 +153,45 @@ export function ltb(p, fy, E, G, Lb, C1, cls, na) {
   const curve = p.h / p.b <= 2 ? 'a' : 'b';                                                // Table 6.4
   const chi = chiOf(lam, ALPHA[curve], 0.2);
   return { MbRd: chi * W * fy / na.gammaM1, chiLT: chi, lamLT: lam, Mcr, curve };
+}
+
+/**
+ * 6.3.2.3: lateral-torsional buckling of rolled or equivalent welded sections. Curves of Table 6.5 (rolled I: h/b ≤ 2 → b,
+ * > 2 → c); (6.57) χLT = 1 / (Φ + √(Φ² − β λ̄²)) ≤ 1 and ≤ 1/λ̄², Φ = 0.5 [1 + αLT (λ̄ − λ̄LT,0) + β λ̄²];
+ * (6.58) χLT,mod = χLT / f ≤ 1 (and ≤ 1/λ̄²), f = 1 − 0.5 (1 − kc) [1 − 2 (λ̄ − 0.8)²] ≤ 1. Mcr as in ltb().
+ */
+export function ltbRolled(p, fy, E, G, Lb, C1, cls, na, kcv = 1) {
+  const g = ltb(p, fy, E, G, Lb, C1, cls, na);
+  const W = cls <= 2 ? p.Wply : p.Wely, lam = g.lamLT;
+  const curve = p.h / p.b <= 2 ? 'b' : 'c';
+  const cap = lam > 0 ? 1 / (lam * lam) : Infinity;
+  const phi = 0.5 * (1 + ALPHA[curve] * (lam - na.lamLT0) + na.beta * lam * lam);
+  const raw = lam <= na.lamLT0 ? 1 : Math.min(1, cap, 1 / (phi + Math.sqrt(phi * phi - na.beta * lam * lam)));
+  const f = Math.min(1, 1 - 0.5 * (1 - kcv) * (1 - 2 * (lam - 0.8) * (lam - 0.8)));
+  const chi = Math.min(1, cap, raw / f);
+  return { MbRd: chi * W * fy / na.gammaM1, chiLT: chi, chiLTraw: raw, f, kc: kcv, lamLT: lam, Mcr: g.Mcr, curve, method: 'rolled' };
+}
+
+/**
+ * kc of Table 6.6 from a segment's moment series (as read in the JRC report's Table 1.24): a straight diagram → 1/(1.33 − 0.33ψ);
+ * a diagram with a load between the ends → 0.94 / 0.90 / 0.91 (uniform load) or 0.86 / 0.77 / 0.82 (point load) for no, one or two
+ * ends held against the span's moment (an end counts when its moment is of the other sign and over 2 % of the peak).
+ */
+export function kc(x, M, hasPointLoad) {
+  const n = M.length - 1, M0 = M[0], M1 = M[n];
+  const peak = Math.max(...M.map(Math.abs));
+  if (peak < 1e-9) return 1;
+  let dev = 0;
+  for (let k = 0; k <= n; k++) dev = Math.max(dev, Math.abs(M[k] - (M0 + (M1 - M0) * x[k] / x[n])));
+  if (dev <= 0.02 * peak) {
+    const lo = Math.abs(M0) <= Math.abs(M1) ? M0 : M1, hi = Math.abs(M0) <= Math.abs(M1) ? M1 : M0;
+    const psi = hi === 0 ? 1 : Math.max(-1, Math.min(1, lo / hi));
+    return 1 / (1.33 - 0.33 * psi);
+  }
+  let kMid = 1; for (let k = 2; k < n; k++) if (Math.abs(M[k]) > Math.abs(M[kMid])) kMid = k;   // the span's peak, ends left out
+  const sgn = Math.sign(M[kMid]) || 1;
+  const held = [M0, M1].filter((m) => m * sgn < 0 && Math.abs(m) > 0.02 * peak).length;
+  return hasPointLoad ? [0.86, 0.77, 0.82][held] : [0.94, 0.90, 0.91][held];
 }
 
 /**

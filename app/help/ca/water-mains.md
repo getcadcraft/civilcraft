@@ -2,7 +2,7 @@
 title: Xarxes d'aigua: pressions, cabals i cabal d'incendi
 summary: Dibuixeu al plànol una xarxa de pressió de nusos, embassaments, dipòsits, canonades, bombes i vàlvules reductores de pressió; CivilCraft calcula les alçades, les pressions i els cabals (Hazen–Williams, xarxes en bucle), el cabal disponible per a un incendi i un dia de demanda. Una funció de laboratori; cada resultat necessita la comprovació d'un enginyer.
 keywords: aigua, canonada d'aigua, distribució d'aigua, xarxa de pressió, canonada a pressió, xarxa en bucle, hazen-williams, factor C, pèrdua de càrrega, pressió residual, cabal d'incendi, boca d'incendi, demanda, nus, embassament, dipòsit, bomba, corba de bomba, vàlvula reductora de pressió, prv, vàlvula de retenció, període estès, epanet, inp, velocitat
-from: df46bf6d
+from: e698139e
 ---
 
 Les xarxes d'aigua són la part de pressió d'un lloc: canonades sempre plenes, amb l'aigua impulsada per un embassament, un dipòsit o una bomba. CivilCraft calcula l'alçada i la pressió a cada nus i el cabal de cada canonada, incloent-hi les xarxes en bucle on l'aigua té més d'un camí. Està en fase de laboratori mentre se'n verifica el funcionament.

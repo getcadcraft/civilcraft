@@ -2,7 +2,7 @@
 title: Trazar una red de caños por gravedad
 summary: Dibuje tramos de caños pluviales o cloacales estructura por estructura, fije sus reglas de pendiente, recubrimiento y caída, deje que CivilCraft fije las cotas de fondo, y corrija los problemas que lista.
 keywords: constructor de estructuras, tipo de estructura, estructura rectangular, boca de registro, marco, recubrimiento, espesor de pared, elemento de biblioteca, red de caños, pluvial, cloacal, alcantarilla, estructuras, cámaras, bocas de tormenta, cotas de fondo, pendiente, caída, cota de tapa, pozo de decantación, caños por gravedad
-from: 10a3c14d
+from: eec523bf
 ---
 
 Un proyecto contiene una red de caños por gravedad, pluvial o cloacal. Se compone de estructuras (cámaras, bocas) y caños rectos entre ellas. El flujo va en la dirección en que usted dibuja. CivilCraft verifica cada caño y cada estructura contra tres reglas que usted fija, y puede fijar todas las cotas de fondo a partir de ellas.

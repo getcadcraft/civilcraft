@@ -2,7 +2,7 @@
 title: Planșe peisagistice
 summary: Planuri de plantare, de sistematizare verticală și de irigații, cu legendele lor, și o planșă de detalii cu secțiuni prin ziduri, alcătuiri de pavaj și trepte, ca un singur PDF din planșele proprii ale CivilCraft.
 keywords: planșe peisagistice, plan de plantare, plan de sistematizare verticală, plan de irigații, legendă, tabel de plante, detalii, secțiune prin zid, detaliu de pavaj, trepte, pdf, trasare, imprimare, set de desene
-from: 985bade6
+from: 7cba668c
 ---
 
 Amenajări peisagistice › {{ui:Mai multe}} › {{ui:Planșe peisagistice…}} creează un PDF cu planșele bifate:

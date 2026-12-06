@@ -2,7 +2,7 @@
 title: Definir o sistema de coordenadas do proxecto
 summary: Indique en que sistema de coordenadas está o levantamento, para que CivilCraft mostre a latitude e a lonxitude, sitúe os ficheiros GIS e as capas de mapa, e escriba ficheiros .prj. Escolla por código, por nome, polas propias coordenadas ou desde un ficheiro .prj.
 keywords: sistema de coordenadas, crs, epsg, srid, plano estatal, spcs, utm, nad83, wgs 84, proxección, prj, wkt, datum, latitude, lonxitude, lat long, xeográfico, cuadrícula, xeorreferencia, asignar sistema de coordenadas
-from: 964250e2
+from: 59e0938e
 ---
 
 As coordenadas dun proxecto son simples números ata que indique o que significan. Definir o sistema de coordenadas **non move nada nunca**: indica a CivilCraft que, por exemplo, E 6.150.000 N 2.080.000 son coordenadas do plano estatal da zona 6 de California en pés de agrimensura dos EUA. Unha vez que o sabe:

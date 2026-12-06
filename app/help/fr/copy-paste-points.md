@@ -2,7 +2,7 @@
 title: Sélectionner, copier et coller des points topographiques
 summary: Sélectionnez des points par clic, Maj et un cadre, ou tous à la fois ; copiez, coupez, collez, collez à la même position, dupliquez et supprimez-les avec de nouveaux numéros de point qui n'entrent jamais en conflit ; collez des lignes de points depuis et vers un tableur.
 keywords: copier, coller, couper, dupliquer, supprimer des points, sélectionner des points, tout sélectionner, sélection par cadre, fenêtre, presse-papiers, tableur, csv, renuméroter, numéros de point, coller à la même position, cloner, implantation
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Les points topographiques peuvent être copiés et collés dans un projet, entre deux projets ouverts dans deux onglets du navigateur, et depuis et vers un tableur. Chaque modification est une étape d'annulation, et la surface se reconstruit aussitôt à partir des nouveaux points.

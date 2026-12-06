@@ -55,3 +55,16 @@ export function parseDuctSize(text) {
   if (m) { const w = Number(m[1]), h = Number(m[2]); return w > 0 && h > 0 ? { shape: 'rect', w, h, label: m[1] + 'x' + m[2] } : null; }
   return null;
 }
+
+/** Duct kinds the draw-time options offer, in order. Oval and flat-oval ducts are not drawn: parseDuctSize reads rectangular and round only. */
+export const DUCT_KINDS = Object.freeze(['rect', 'round', 'flex']);
+/** Starting lists of duct sizes for the options window (mm; the field also takes any size typed). */
+export const ROUND_DUCT_SIZES = Object.freeze([100, 125, 150, 160, 200, 250, 315, 400, 500, 630]);
+export const RECT_DUCT_SIZES = Object.freeze(['200x100', '300x150', '400x250', '500x300', '600x400', '800x500', '1000x600']);
+/** Is the typed size right for the duct kind? → the normalised text for storage, or null. */
+export function ductSizeFor(kind, text) {
+  const s = String(text ?? '').trim();
+  if (kind === 'rect') return parseDuctSize(s)?.shape === 'rect' ? s.replace(/\s*(mm|in|")$/i, '') : null;
+  const d = s.replace(/\s*(mm|in|")$/i, '').replace(/^(ø|Ø|d|dia\.?)\s*/i, '');
+  return Number(d) > 0 && /^\d+(\.\d+)?$/.test(d) ? d : null;
+}

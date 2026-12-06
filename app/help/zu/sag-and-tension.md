@@ -2,7 +2,7 @@
 title: Ukuwa nokungcindezeleka
 summary: Izimo zakho zomthwalo (izinga lokushisa, umoya, iqhwa) nemikhawulo yokungcindezeleka, indlela i-CivilCraft ebala ngayo ukungcindezeleka kwesigaba ngasinye, namathebula okufaka umugqa.
 keywords: ukuwa, ukungcindezeleka, isimo somthwalo, izinga lokushisa, umoya, iqhwa, iqhwa elingalingani, ruling span, equivalent span, ushintsho lwesimo, catenary, ithebula lokufaka umugqa, amandla okuqhekeka, ukucindezeleka kwansuku zonke
-from: f8876c35
+from: 4552e705
 ---
 
 ## Izimo zomthwalo nemikhawulo

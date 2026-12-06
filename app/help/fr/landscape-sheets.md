@@ -2,7 +2,7 @@
 title: Feuilles du paysage
 summary: Plans de plantation, de terrassement et d'irrigation avec leurs légendes, et une feuille de détails des coupes de murs, des compositions de revêtements et des marches, en un seul PDF généré à partir des feuilles propres à CivilCraft.
 keywords: feuilles du paysage, plan de plantation, plan de terrassement, plan d'irrigation, légende, nomenclature des plantes, détails, coupe de mur, détail de revêtement, marches, pdf, tracer, imprimer, jeu de plans
-from: 985bade6
+from: 7cba668c
 ---
 
 Paysage › Plus › {{ui:Feuilles de paysage…}} crée un seul PDF avec les feuilles que vous cochez :

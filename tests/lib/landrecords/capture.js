@@ -11,7 +11,7 @@
  * plays ten seconds of silence in a loop under the title "Field walk: N points", so play / pause / next on the wrist is the Mark button and
  * previous is Undo. A Bluetooth page-turner or presenter is simpler still: it types Page Down or Enter.
  *
- *   makeCapture({ env, onFix(fix), onError(code), onButton('mark' | 'undo'), keepS }) → {
+ *   makeCapture({ env, onFix(fix), onError(code), onButton('mark' | 'undo'), keepS, album }) → {   album = the walk's name for the watch (translated by the caller)
  *     supported: { position, media, wake, buzz, speech },
  *     start() / stop()                    watch the position (high accuracy); every fix is cleaned, kept keepS seconds, and handed to onFix
  *     push(fix)                           a fix from elsewhere (the tests, a simulated walk)
@@ -38,7 +38,7 @@ export function silenceUrl(env, seconds = 10) {
   return env.URL.createObjectURL(new env.Blob([buf], { type: 'audio/wav' }));
 }
 
-export function makeCapture({ env = globalThis, onFix = () => {}, onError = () => {}, onButton = () => {}, keepS = 60 } = {}) {
+export function makeCapture({ env = globalThis, onFix = () => {}, onError = () => {}, onButton = () => {}, keepS = 60, album = 'Field walk' } = {}) {   // i18n-ignore: English default; the walk screen passes its translated name
   const nav = env.navigator || {}, doc = env.document;
   const supported = {
     position: !!(nav.geolocation && nav.geolocation.watchPosition), media: !!nav.mediaSession, wake: !!(nav.wakeLock && nav.wakeLock.request),
@@ -100,7 +100,7 @@ export function makeCapture({ env = globalThis, onFix = () => {}, onError = () =
   }
   function title(text) {
     if (!supported.media || !env.MediaMetadata) return;
-    try { nav.mediaSession.metadata = new env.MediaMetadata({ title: String(text || 'Field walk').slice(0, 80), artist: 'CadCraft', album: 'Field walk' }); } catch { /* no metadata here */ }
+    try { nav.mediaSession.metadata = new env.MediaMetadata({ title: String(text || album).slice(0, 80), artist: 'CadCraft', album }); } catch { /* no metadata here */ }
   }
 
   async function awake(on) {

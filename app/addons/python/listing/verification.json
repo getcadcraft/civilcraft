@@ -1,0 +1,29 @@
+{
+ "cases": [
+  {
+   "id": "py-module",
+   "name": "The cadcraft module is made from a tool list",
+   "result": "Names, keyword-only arguments, docstrings, cc.tools(), cc.app, schema refusal before the tool runs, a tool error as cadcraft.ToolError, results as plain data, names that are Python keywords or contain dashes (bin/test-pyhost.mjs, run on real CPython for WebAssembly)"
+  },
+  {
+   "id": "py-bridge",
+   "name": "A call crosses the sandbox and back",
+   "result": "Fifty calls in a row, a slow call that suspends Python and resumes it, output on stdout and stderr kept apart, errors with the script's line (bin/test-pyhost.mjs)"
+  },
+  {
+   "id": "py-stop",
+   "name": "Stop and the budgets end a script",
+   "result": "Stop ends an endless loop and a call in progress at once, a line budget and a time budget end a runaway script, and a script cannot catch the budget stop (bin/test-pyhost.mjs)"
+  },
+  {
+   "id": "py-seal",
+   "name": "The sandbox is sealed",
+   "result": "No network, no host files, no JavaScript, no packages beyond the standard library, a fresh interpreter per run (bin/test-pyhost.mjs)"
+  },
+  {
+   "id": "py-browser",
+   "name": "In the lab build, in a real browser",
+   "result": "In CadCraft a script draws three lines and a circle through cc, they exist, and one Undo removes all four; in BimCraft a script reads the model, draws walls and names one, and one Undo takes both back; in PartCraft a script makes a part, changes a parameter and the volume follows, and one Undo takes it back; Stop ends an endless loop; an error shows its line; nothing runs on open; the help examples run in the app (tools/pyhost/browser-py-console.mjs)"
+  }
+ ]
+}

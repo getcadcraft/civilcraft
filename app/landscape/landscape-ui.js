@@ -20,6 +20,7 @@
 import { readPlants, plantsFromCsv, plantsToCsv, search, displayName, sizeOf, TYPES, LIGHT, WATER, mergeLists, supplyLabel } from './plants.js';
 import { loadPlants, loadDefaultCollection } from './plants-live.js';   // 0.8 LD.1
 import { splitMenus } from '../split-menu.js';
+import { LABEL_STYLES } from './plant-labels.js';   // 0.13 FX.721
 import { createToolPanels } from './tool-panels.js';
 import { emptyLandscape, speciesIndex, bedFill, hedgeFill, schedule, supplyWords, scheduleRows, scheduleCsv, scheduleQuantities, sceneItems as plantItems,
   pickPlanting, unitM, bedSpacingM, inside, useSpeciesIndex, spacingStale, listSpacingM, usedSpacingM, dropSpacing } from './planting.js';
@@ -110,6 +111,13 @@ export function createLandscape(ctx) {
   const pt = createPlantTable(ctx, { edit, LS, index, lang, current: () => cur, importList });   // 0.8 LA.6
   const supLabel = (s) => supplyLabel(s, supplyWords());
   /** LA.6: the cultivar + supplied-size picker for a placement (shown only when the record has them). */
+  // 0.13 FX.721: a plant's, bed's or hedge's own label style (empty = the project's)
+  const styleRow = (id, kind, it) => {
+    const s = el('select', { className: 'cv-select', id, 'data-ls-style': kind }, el('option', { value: '' }, t('ls.lbl.style.same')), ...LABEL_STYLES.map((v) => el('option', { value: v }, t('ls.lbl.style.' + v))));
+    s.value = it.labelStyle || '';
+    s.addEventListener('change', () => edit(t('ls.undo.lblstyle'), () => { const o = find(kind, it.id); if (s.value) o.labelStyle = s.value; else delete o.labelStyle; }));
+    return [el('label', { for: id }, t('ls.lbl.style')), s];
+  };
   const variantRow = (id, key, o, set) => { const sp = index().get(key); return pt.hasVariants(sp) ? [el('label', { for: id }, t('ls.v.label')), pt.variantSelect(id, sp, o.cv, o.sup, (cv, sup) => edit(t('ls.undo.variant'), () => set(cv, sup)), supLabel)] : []; };
   const setVar = (o, cv, sup) => { if (cv) o.cv = cv; else delete o.cv; if (sup) o.sup = sup; else delete o.sup; };
 
@@ -286,6 +294,12 @@ export function createLandscape(ctx) {
       el('h2', { className: 'cv-h', id: 'cv-ls-plants-h' }, t('ls.pl.head')),
       el('p', { className: 'cv-note' }, t('ls.pl.lede')),
       el('p', { className: 'cv-note', 'data-ls-from': '' }, fromText()),
+      el('div', { className: 'cv-props' }, ...(() => {   // 0.13 FX.721: the project's default label style
+        const d = el('select', { className: 'cv-select', id: 'cv-ls-dstyle', 'data-ls-dstyle': '', title: t('ls.lbl.default.title') }, ...LABEL_STYLES.map((v) => el('option', { value: v }, t('ls.lbl.style.' + v))));
+        d.value = LS().labelStyle || 'text';
+        d.addEventListener('change', () => edit(t('ls.undo.lblstyle'), (l) => { if (d.value === 'text') delete l.labelStyle; else l.labelStyle = d.value; }));
+        return [el('label', { for: 'cv-ls-dstyle', title: t('ls.lbl.default.title') }, t('ls.lbl.default')), d];
+      })()),
       el('div', { className: 'cv-props' }, el('label', { for: 'cv-ls-q' }, t('ls.pl.search')), q,
         ...sel('cv-ls-type', t('ls.pl.f.type'), TYPES.map((x) => [x, t('ls.type.' + x)]), 'type'),
         ...sel('cv-ls-light', t('ls.pl.f.light'), LIGHT.map((x) => [x, t('ls.light.' + x)]), 'light'),
@@ -501,7 +515,7 @@ export function createLandscape(ctx) {
         el('label', { for: 'cv-ls-px' }, t('ls.p.x')), ctx.numInput(fixed(it.x, 3), (v) => { const n = Number(v); if (!Number.isFinite(n)) return false; edit(t('ls.undo.move'), () => { find('plant', it.id).x = n; }); return true; }, { label: t('ls.p.x'), id: 'cv-ls-px' }),
         el('label', { for: 'cv-ls-py' }, t('ls.p.y')), ctx.numInput(fixed(it.y, 3), (v) => { const n = Number(v); if (!Number.isFinite(n)) return false; edit(t('ls.undo.move'), () => { find('plant', it.id).y = n; }); return true; }, { label: t('ls.p.y'), id: 'cv-ls-py' }),
         el('label', { for: 'cv-ls-pz' }, t('ls.p.z')), z,
-        el('label', { for: 'cv-ls-plabel' }, t('ls.p.label')), lab),
+        el('label', { for: 'cv-ls-plabel' }, t('ls.p.label')), lab, ...styleRow('cv-ls-pstyle', 'plant', it)),
       el('p', { className: 'cv-note' }, it.z == null ? (Number.isFinite(g) ? t('ls.p.ongrade', { z: fixed(g, 2) }) : t('ls.p.noground')) : t('ls.p.fixed')),
       sp ? facts([[t('ls.pl.f.mature'), t('ls.pl.hs', { h: sp.size.mature.h, s: sp.size.mature.s })], [t('ls.pl.f.planting'), t('ls.pl.hs', { h: sizeOf(sp, 'plant').h, s: sizeOf(sp, 'plant').s })]]) : el('p', { className: 'cv-report is-error' }, t('ls.missing', { key: it.key })),
       delBtn());
@@ -524,7 +538,7 @@ export function createLandscape(ctx) {
       box.replaceChildren(el('div', { className: 'cv-props' },
         el('label', { for: 'cv-ls-bname' }, t('ls.b.name')), nm,
         el('label', { for: 'cv-ls-bsp' }, t('ls.b.spacing')), ctx.numInput(it.spacing ?? '', (v) => { const n = v.trim() === '' ? null : Number(v); if (n !== null && !(n >= 0.05 && n <= 50)) return false; edit(t('ls.undo.spacing'), () => { find('bed', it.id).spacing = n; }); return true; }, { label: t('ls.b.spacing'), id: 'cv-ls-bsp', calc: false }),
-        el('label', { for: 'cv-ls-bpat' }, t('ls.b.pattern')), pat,
+        el('label', { for: 'cv-ls-bpat' }, t('ls.b.pattern')), pat, ...styleRow('cv-ls-bstyle', 'bed', it),
         el('label', { for: 'cv-ls-bang' }, t('ls.b.angle')), ctx.numInput(it.angle, (v) => { const n = Number(v); if (!Number.isFinite(n)) return false; edit(t('ls.undo.angle'), () => { find('bed', it.id).angle = ((n % 360) + 360) % 360; }); return true; }, { label: t('ls.b.angle'), id: 'cv-ls-bang', calc: false })),
       el('p', { className: 'cv-note' }, it.spacing ? t('ls.b.spacing.own') : t('ls.b.spacing.from', { s: fixed(bedSpacingM(it, idx), 2) })),
       staleNote('bed', it, idx),
@@ -551,7 +565,7 @@ export function createLandscape(ctx) {
       el('label', { for: 'cv-ls-hsp' }, t('ls.p.species')), speciesSelect('cv-ls-hsp', it.key, (k) => edit(t('ls.undo.species'), () => { const h = find('hedge', it.id); h.key = k; setVar(h, '', ''); })),
       ...variantRow('cv-ls-hvar', it.key, it, (cv, sup) => setVar(find('hedge', it.id), cv, sup)),
       el('label', { for: 'cv-ls-hspc' }, t('ls.b.spacing')), ctx.numInput(it.spacing ?? '', (v) => { const n = v.trim() === '' ? null : Number(v); if (n !== null && !(n >= 0.05 && n <= 50)) return false; edit(t('ls.undo.spacing'), () => { find('hedge', it.id).spacing = n; }); return true; }, { label: t('ls.b.spacing'), id: 'cv-ls-hspc', calc: false }),
-      el('label', { for: 'cv-ls-hrows' }, t('ls.h.rows')), rows,
+      el('label', { for: 'cv-ls-hrows' }, t('ls.h.rows')), rows, ...styleRow('cv-ls-hstyle', 'hedge', it),
       el('label', { for: 'cv-ls-hgap' }, t('ls.h.gap')), ctx.numInput(it.rowGap, (v) => { const n = Number(v); if (!(n > 0 && n <= 10)) return false; edit(t('ls.undo.rows'), () => { find('hedge', it.id).rowGap = n; }); return true; }, { label: t('ls.h.gap'), id: 'cv-ls-hgap', calc: false })),
     facts([[t('ls.h.length'), lenText(f.length * um())], [t('ls.b.count'), String(f.pts.length)], [t('ls.b.spacing.used'), lenText(f.spacing * um())]]),
     staleNote('hedge', it, idx),

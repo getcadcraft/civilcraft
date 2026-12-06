@@ -10,7 +10,7 @@ import { t } from './i18n.js';
 import { snapProfile, slopeOut, setSlope } from './profile-snap.js';
 import { pct, formatStation, fixed } from './units.js';
 import { PadDetector } from './wheel-pad.js';
-import { buildProfile } from './profile.js';
+import { buildProfile, sampleSurface } from './profile.js';
 import { createProfilePoints } from './profile-points-ui.js';   // 0.12 CV.9: points on the profile view
 
 export function mountProfile(ctx) {
@@ -29,7 +29,14 @@ export function mountProfile(ctx) {
     renderProfile();
     view.resize();
   }
+  /** 0.13 WB.11: the offset alignment the profile shows (read-only: its rows are edited in the Offset alignments panel), or null. */
+  function offsetShown() {
+    const k = ST.sel?.kind, want = ui.profAl.dataset.want || '';
+    const id = k === 'offalign' ? ST.sel.id : k !== 'alignment' && /^oa\d+$/.test(want) ? want : null;
+    return id && ctx.oaUi?.find(id) ? id : null;
+  }
   function profileAlignment() {
+    if (offsetShown()) return null;
     const s = ST.project.state;
     const want = ST.sel?.kind === 'alignment' ? ST.sel.id : ui.profAl.dataset.want || ui.profAl.value;
     return s.alignments.find((a) => a.id === want) || s.alignments[0] || null;
@@ -37,8 +44,17 @@ export function mountProfile(ctx) {
   function renderProfile() {
     if (ui.profPanel.hidden) return;
     const s = ST.project.state, a = profileAlignment();
-    ui.profAl.replaceChildren(...s.alignments.map((x) => el('option', { value: x.id }, x.name)));
-    ui.profAl.disabled = s.alignments.length < 2;
+    const offs = s.offsetAlignments || [], oid = offsetShown();
+    ui.profAl.replaceChildren(...s.alignments.map((x) => el('option', { value: x.id }, x.name)), ...offs.map((x) => el('option', { value: x.id }, t('oa.prof.option', { name: x.name, parent: (s.alignments.find((q) => q.id === x.parent) || {}).name || '?' }))));
+    ui.profAl.disabled = s.alignments.length + offs.length < 2;
+    if (oid) {   // an offset alignment: its own samples as grade breaks, the ground along it, no editing
+      const d = ctx.oaUi.profileData(oid);
+      ui.profAl.value = oid; ppUi.sync(null);
+      if (!d) { pview.set(null); return; }
+      const eg = ST.project.memo('eg:oa:' + oid, String(ST.project.version), () => sampleSurface(ST.project.eg().surface, d.al));
+      pview.set({ key: oid + '|' + ST.project.version, align: oid, eg, profile: d.profile || buildProfile([]), pvis: d.pvis, start: d.al.start, end: d.al.end, units: units(), sel: -1, hover: -1, cursor: null, features: [], utilities: [], points: [], featSel: null, cant: null });
+      return;
+    }
     if (!a) { ppUi.sync(null); pview.set(null); return; }
     ui.profAl.value = a.id;
     const al = ST.project.alignment(a);
@@ -50,7 +66,7 @@ export function mountProfile(ctx) {
     // 0.5 WL.20: feature lines crossing it (and, within the set distance, running alongside), worked out again after every
     // edit — the labels follow the lines
     const ds = ST.project.state.display;
-    const features = ds.profFeatures ? ST.project.memo('flprof:' + a.id, ST.project.version + '|' + ds.profWithin, () => featureProfile(al, ST.project.state.features || [], { within: ds.profWithin })) : [];
+    const features = ds.profFeatures ? ST.project.memo('flprof:' + a.id, ST.project.version + '|' + ds.profWithin + '|' + (ds.construction !== false), () => featureProfile(al, (ST.project.state.features || []).filter((f) => !f.construction || ds.construction !== false), { within: ds.profWithin })) : [];
     // 0.11 SU.1810: utility runs that cross the alignment, as bars at their station (the ground under each crossing gives the pipe its height)
     const utilities = ST.project.state.utilities?.runs?.length ? ST.project.memo('utprof:' + a.id, ST.project.version + '|' + ST.project.gisVersion, () => ctx.utUi.crossingsAlong(al.polyline(1))) : [];
     ui.profFl.setAttribute('aria-pressed', String(!!ds.profFeatures));
@@ -107,7 +123,7 @@ export function mountProfile(ctx) {
       return true;
     }, { label: t('cv.pvi.slope.of', { a: i + 1, b: i + 2 }), calc: false }));
   }
-  ui.profAl.addEventListener('change', () => { ui.profAl.dataset.want = ui.profAl.value; ST.sel = { kind: 'alignment', id: ui.profAl.value }; ST.selPvi = -1; refresh(); });
+  ui.profAl.addEventListener('change', () => { ui.profAl.dataset.want = ui.profAl.value; ST.sel = { kind: /^oa\d+$/.test(ui.profAl.value) ? 'offalign' : 'alignment', id: ui.profAl.value }; ST.selPvi = -1; refresh(); });
   ui.profClose.addEventListener('click', () => showProfile(false));
   ui.pviAdd.addEventListener('click', () => setPviAdd(ui.pviAdd.getAttribute('aria-pressed') !== 'true'));
   function setPviAdd(on) { ui.pviAdd.setAttribute('aria-pressed', String(on)); if (on) say(t('cv.pvi.add.hint')); }
@@ -150,6 +166,19 @@ export function mountProfile(ctx) {
     } else { ST.selPvi = -1; renderProps(); renderProfile(); }
   });
   ui.prof.addEventListener('pointermove', (e) => {
+    const oid = offsetShown();
+    if (oid && pview.data && !ST.profPan) {   // an offset alignment: a read-out of station, ground, design and cross slope under the pointer
+      const r0 = ui.prof.getBoundingClientRect(), d0 = pview.toData(e.clientX - r0.left, e.clientY - r0.top), d = ctx.oaUi.profileData(oid);
+      if (d) {
+        const sta = Math.max(d.al.start, Math.min(d.al.end, d0.sta)), z = d.o.elevationAt(sta), ps = d.o.parentStationOf(sta), sl = d.o.slopeAtParent(ps), eg = ST.project.memo('eg:oa:' + oid, String(ST.project.version), () => sampleSurface(ST.project.eg().surface, d.al)), egz = interpEg(eg, sta);
+        const read = [t('cv.read.sta', { sta: formatStation(sta, units()) })];
+        if (egz !== null) read.push(t('cv.read.ground', { z: fixed(egz, 2) }));
+        if (z !== null && z !== undefined) read.push(t('cv.read.design', { z: fixed(z, 2) }));
+        if (sl !== null && sl !== undefined) read.push(t('oa.read.slope', { s: pct(sl) }));
+        ui.profRead.textContent = read.join(' · ');
+      }
+      return;
+    }
     const a = profileAlignment(); if (!a || !pview.data) return;
     const r = ui.prof.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
     if (ST.profPan) { pview.panBy(e.clientX - ST.profPan.x, e.clientY - ST.profPan.y); ST.profPan = { x: e.clientX, y: e.clientY }; return; }

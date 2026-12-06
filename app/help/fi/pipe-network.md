@@ -2,7 +2,7 @@
 title: Suunnittele painovoimainen putkiverkko
 summary: Piirrä sade- tai jätevesiputkia rakenne kerrallaan, aseta kaltevuus-, peite- ja pudotussäännöt, anna CivilCraftin asettaa pohjien korkeudet ja korjaa sen luettelemat ongelmat.
 keywords: rakenteen muokkain, rakennetyyppi, suorakaiderakenne, sadevesikaivo, kehys, peite, seinämänpaksuus, kirjastokohde, putkiverkko, sade, jätevesi, viemäri, kaivot, sadevesikaivot, pohjien korkeudet, peite, kaltevuus, pudotus, reuna, lietekuoppa, painovoimaputket
-from: 10a3c14d
+from: eec523bf
 ---
 
 Projektissa on yksi painovoimainen putkiverkko, sade- tai jätevesi. Se koostuu rakenteista (kaivoista ja sadevesikaivoista) ja suorista putkista niiden välillä. Virtaus kulkee siihen suuntaan, johon piirrät. CivilCraft tarkistaa jokaisen putken ja rakenteen kolmea asettamaasi sääntöä vastaan ja voi asettaa kaikki pohjien korkeudet näistä säännöistä.

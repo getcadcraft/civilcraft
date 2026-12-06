@@ -2,7 +2,7 @@
 title: Izbor, kopiranje i nalepljivanje geodetskih tačaka
 summary: Izaberi geodetske tačke klikom, Shift-om i okvirom ili sve odjednom; kopiraj, iseci, nalepi, nalepi na mestu, dupliraj i obriši ih uz nove brojeve tačaka koji se nikad ne sudaraju; nalepi redove tačaka iz i u tabelu.
 keywords: kopiraj, nalepi, iseci, dupliraj, obriši tačke, izaberi tačke, izaberi sve, izbor okvirom, prozor, međuspremnik, tabela, csv, preoznači, brojevi tačaka, nalepi na mestu, klon, iskolčavanje
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Geodetske tačke mogu da se kopiraju i nalepljuju unutar projekta, između projekata u dve kartice pregledača i u tabelu i iz nje. Svaka promena je jedan korak za opozivanje, a površ se odmah ponovo gradi iz novih tačaka.

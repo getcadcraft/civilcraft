@@ -2,7 +2,7 @@
 title: Exportar o local em 3D
 summary: Guardar o que a vista 3D mostra como um ficheiro GLB ou OBJ para outros programas 3D, em metros e com Y para cima, em torno de uma origem local que o ficheiro regista.
 keywords: glb, gltf, obj, exportação 3d, exportar 3d, exportação de modelos, motor de jogo, visualização, visualizador 3d, metros, y para cima, origem, origem local, state plane
-from: 07d23992
+from: 34696380
 ---
 
 A vista 3D exporta o que mostra como um modelo 3D que outro programa pode abrir: um visualizador 3D, um programa de modelação, um motor de jogo ou uma ferramenta de visualização.

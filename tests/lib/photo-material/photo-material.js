@@ -26,13 +26,35 @@
  *   roughness  your base value, made rougher in the pits and smoother on the raised parts. It is an estimate, always
  */
 export const SIZE = 512;
+
+/* i18n-ignore-start: the English source of the keys below (docs/LANG.md, Shared libraries); a page in another language reads its own translation through globalThis.ccI18n */
+export const MESSAGES = {
+  'photomat.err.large': 'That picture is larger than {max} pixels on a side.',
+  'photomat.err.unusable': 'That is not a usable picture (16 to {max} pixels on a side).',
+  'photomat.err.crop.shape': 'crop is [x, y, width, height] as fractions of the picture, e.g. [0.1, 0.1, 0.5, 0.5].',
+  'photomat.err.crop.small': 'That crop is smaller than 16 pixels.',
+  'photomat.note.crop.square': 'The crop is not square: the tile squeezes it to a square, so the pattern is stretched. Choose a square part for a true-to-scale tile.',
+  'photomat.note.photo.square': 'The photo is not square: the middle square was used (give crop to use another part).',
+  'photomat.note.join': 'The tile still shows a join (ratio {ratio}): the picture has a strong pattern or one large feature. Try a plainer crop.',
+  'photomat.note.flat': 'The picture has very little fine detail (a smooth surface): the normal map is nearly flat.',
+  'photomat.note.roughness': 'Roughness is an estimate: {base} from your choice, rougher in the pits the photo shows. A photo cannot tell polished from matt: say so with roughness.',
+};
+/* i18n-ignore-end */
+const FILL = /\{\{|\}\}|\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
+function msg(key, fills = {}) {
+  const i18n = globalThis.ccI18n;
+  if (i18n && typeof i18n.has === 'function' && i18n.has(key)) return i18n.t(key, fills);
+  const s = MESSAGES[key];
+  if (s === undefined) return key;
+  return s.replace(FILL, (m, k) => (m === '{{' ? '{' : m === '}}' ? '}' : fills[k] !== undefined && fills[k] !== null ? String(fills[k]) : m));
+}
 export const MAX_SIDE = 12000;
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 /** Browser decode of a PNG / JPEG / WebP, rows top-down, with the picture's own proportions kept (the file pictures are squared; this is not). */
 export async function decodePhoto(mime, bytes) {
   const bmp = await createImageBitmap(new Blob([bytes], { type: mime }));
-  if (bmp.width > MAX_SIDE || bmp.height > MAX_SIDE) { bmp.close?.(); throw new RangeError('That picture is larger than ' + MAX_SIDE + ' pixels on a side.'); }
+  if (bmp.width > MAX_SIDE || bmp.height > MAX_SIDE) { bmp.close?.(); throw new RangeError(msg('photomat.err.large', { max: MAX_SIDE })); }
   const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(bmp.width, bmp.height) : Object.assign(document.createElement('canvas'), { width: bmp.width, height: bmp.height });
   const g = cv.getContext('2d');
   g.drawImage(bmp, 0, 0);
@@ -132,22 +154,22 @@ function toImage(rp, gp, bp, n) {
 }
 
 export function fromPhoto(photo, opts = {}) {
-  if (!photo || !Number.isInteger(photo.w) || !Number.isInteger(photo.h) || photo.w < 16 || photo.h < 16 || photo.w > MAX_SIDE || photo.h > MAX_SIDE || !photo.data || photo.data.length < photo.w * photo.h * 4) throw new RangeError('That is not a usable picture (16 to ' + MAX_SIDE + ' pixels on a side).');
+  if (!photo || !Number.isInteger(photo.w) || !Number.isInteger(photo.h) || photo.w < 16 || photo.h < 16 || photo.w > MAX_SIDE || photo.h > MAX_SIDE || !photo.data || photo.data.length < photo.w * photo.h * 4) throw new RangeError(msg('photomat.err.unusable', { max: MAX_SIDE }));
   const n = SIZE, notes = [];
   const flatten = opts.flatten !== false, seamless = opts.seamless !== false;
   const base = clamp(Number.isFinite(opts.roughness) ? opts.roughness : 0.65, 0, 1), bump = clamp(Number.isFinite(opts.bump) ? opts.bump : 1, 0, 4);
   // ---- which part of the photo
   let crop = opts.crop;
   if (crop) {
-    if (!Array.isArray(crop) || crop.length !== 4 || crop.some((v) => !Number.isFinite(v))) throw new RangeError('crop is [x, y, width, height] as fractions of the picture, e.g. [0.1, 0.1, 0.5, 0.5].');
+    if (!Array.isArray(crop) || crop.length !== 4 || crop.some((v) => !Number.isFinite(v))) throw new RangeError(msg('photomat.err.crop.shape'));
     const [x, y, w, h] = crop.map((v) => clamp(v, 0, 1));
     crop = [x, y, Math.min(w, 1 - x), Math.min(h, 1 - y)];
-    if (crop[2] * photo.w < 16 || crop[3] * photo.h < 16) throw new RangeError('That crop is smaller than 16 pixels.');
-    if (Math.abs(crop[2] * photo.w - crop[3] * photo.h) > 0.1 * Math.max(crop[2] * photo.w, crop[3] * photo.h)) notes.push('The crop is not square: the tile squeezes it to a square, so the pattern is stretched. Choose a square part for a true-to-scale tile.');
+    if (crop[2] * photo.w < 16 || crop[3] * photo.h < 16) throw new RangeError(msg('photomat.err.crop.small'));
+    if (Math.abs(crop[2] * photo.w - crop[3] * photo.h) > 0.1 * Math.max(crop[2] * photo.w, crop[3] * photo.h)) notes.push(msg('photomat.note.crop.square'));
   } else {
     const s = Math.min(photo.w, photo.h);
     crop = [(photo.w - s) / 2 / photo.w, (photo.h - s) / 2 / photo.h, s / photo.w, s / photo.h];
-    if (Math.max(photo.w, photo.h) > s * 1.05) notes.push('The photo is not square: the middle square was used (give crop to use another part).');
+    if (Math.max(photo.w, photo.h) > s * 1.05) notes.push(msg('photomat.note.photo.square'));
   }
   let planes = cropTo(photo, crop, n);
   // ---- the light across the photo
@@ -160,7 +182,7 @@ export function fromPhoto(photo, opts = {}) {
   const before = seamRatio(luma(...planes), n);
   if (seamless) planes = makeSeamless(planes, n);
   const L = luma(...planes), after = seamRatio(L, n);
-  if (seamless && after > 2.2) notes.push('The tile still shows a join (ratio ' + after.toFixed(1) + '): the picture has a strong pattern or one large feature. Try a plainer crop.');
+  if (seamless && after > 2.2) notes.push(msg('photomat.note.join', { ratio: after.toFixed(1) }));
   // ---- relief from the detail band
   const fine = blur(L, n, 1), coarse = blur(L, n, n >> 5), band = new Float32Array(n * n);
   let ss = 0;
@@ -168,7 +190,7 @@ export function fromPhoto(photo, opts = {}) {
   const sigma = Math.sqrt(ss / band.length) || 1e-6;
   const hgt = new Float32Array(n * n);
   for (let i = 0; i < hgt.length; i++) hgt[i] = 0.5 + 0.5 * Math.tanh(band[i] / (2 * sigma));
-  if (sigma < 1.5) notes.push('The picture has very little fine detail (a smooth surface): the normal map is nearly flat.');
+  if (sigma < 1.5) notes.push(msg('photomat.note.flat'));
   // ---- normal map (OpenGL: +Y is up the tile, the picture's rows bottom-up)
   const S = 4 * bump, nx = new Float32Array(n * n), ny = new Float32Array(n * n), nz = new Float32Array(n * n);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
@@ -184,7 +206,7 @@ export function fromPhoto(photo, opts = {}) {
   const rg = new Float32Array(n * n);
   for (let i = 0; i < rg.length; i++) rg[i] = rs[i] * 255;
   const mc = planes.map(mean);
-  notes.push('Roughness is an estimate: ' + base.toFixed(2) + ' from your choice, rougher in the pits the photo shows. A photo cannot tell polished from matt: say so with roughness.');
+  notes.push(msg('photomat.note.roughness', { base: base.toFixed(2) }));
   return {
     color: toImage(planes[0], planes[1], planes[2], n),
     roughness: toImage(rg, rg, rg, n),

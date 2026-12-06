@@ -2,7 +2,7 @@
 title: GIS ဒေတာ သွင်းခြင်း
 summary: shapefile၊ GeoJSON နှင့် GeoPackage များကို GIS အလွှာများအဖြစ် ပရောဂျက်သို့ သွင်းခြင်း၊ မှန်ကန်သော coordinate system ဖြင့် နေရာချခြင်း၊ attribute များကို ကြည့်ခြင်းနှင့် မျက်နှာပြင်အတွက် အသုံးပြုခြင်း။
 keywords: gis, အညွှန်းများ, အင်္ဂါရပ်အညွှန်းများ, plan ပေါ်ရှိ attribute များ, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, သွင်းခြင်း, အလွှာများ, attribute များ, coordinate system, epsg, latitude, longitude, contour များ, မြေကွက်များ, breakline များ, နယ်နိမိတ်
-from: f6b235cc
+from: 075a80cb
 ---
 
 မြို့နှင့် ကောင်တီ GIS ဌာနများသည် site context ကို GIS ဖိုင်များအဖြစ် ပေးသည်: မြေကွက်များ၊ easement များ၊ contour များ၊ utility များ၊ survey control။ CivilCraft က ၎င်းတို့အနက် သုံးမျိုးကို ဒီဇိုင်းအောက်တွင် plan ပေါ်ရှိ **GIS အလွှာများ** အဖြစ် ဖွင့်သည်။

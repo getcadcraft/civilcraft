@@ -2,7 +2,7 @@
 title: Grading untuk lanskap
 summary: Platform, berm, swale, dan grading bebas dengan level titik dan kontur yang Anda seret, galian dan timbunan langsung, analisis kemiringan, panah aliran, dan genangan, semuanya dalam permukaan rencana CivilCraft.
 keywords: dinding penahan, retaining wall, retaining walls, sisi vertikal, vertical side, dinding alih-alih lereng, wall instead of slope, lereng per sisi, side slope per side, timbunan, embankment, grading, grading lanskap, landscape grading, platform, teras, terrace, pad, berm, gundukan, mound, swale, level titik, spot elevation, spot level, kontur, contours, sunting kontur, edit contours, galian dan timbunan, cut and fill, pekerjaan tanah, earthwork, analisis kemiringan, slope analysis, aksesibilitas, accessibility, lereng curam, steep slopes, panah aliran, flow arrows, drainase, drainage, genangan, ponding, air tergenang, puddles
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Semua di sini di-grading ke dalam **permukaan rencana** dengan grading yang sama seperti pad dan koridor. **Tanah yang ada** tidak pernah diubah, dan Pekerjaan tanah menghitung semuanya. Menu Grading berada di grup Lanskap.

@@ -2,7 +2,7 @@
 title: Soo dhoofi xogta GIS
 summary: Soo geli shapefile, GeoJSON iyo GeoPackage mashruuc ahaan lakabyo GIS, ku dhig nidaamka koordinates-ka saxda ah, eeg sifooyinkooda, oo isticmaal dusha.
 keywords: gis, calaamadee goobaha, sifooyinka qorshaha, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, soo dhoofin, lakabyada, sifooyinka, nidaamka koordinates-ka, epsg, latitude, longitude, konturada, qaybaha dhulka, breaklines, xuduudda
-from: f6b235cc
+from: 075a80cb
 ---
 
 Xafiisyada GIS ee magaalada iyo degmada waxay siiyaan xogta deegaanka sida faylasha GIS: qaybaha dhulka, xaqa-maro, konturada, adeegyada, xakamaynta sahanka. CivilCraft wuxuu furaa saddex nooc oo ka mid ah **lakabyo GIS** oo ku jira naqshadaada qorshaha.

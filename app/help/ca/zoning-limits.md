@@ -2,7 +2,7 @@
 title: Comproveu els volums amb els límits de zonificació que escriviu
 summary: Escriviu els retrocessos d'una parcel·la línia per línia, un límit d'alçada, un pla d'exposició al cel, un coeficient d'edificabilitat i una cobertura; veieu l'envolupant edificable al plànol i llegiu quins volums superen quin límit.
 keywords: zonificació, retrocés, retrocessos, davant, lateral, posterior, envolupant, superfície edificable, límit d'alçada, pla d'exposició al cel, coeficient d'edificabilitat, FAR, cobertura, parcel·la, ordenança, comprovació normativa
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft no té cap codi de zonificació.** No coneix les normes de cap ciutat i no n'inclou cap biblioteca. Tots els números d'aquesta pàgina els escriviu vosaltres, presos de la vostra pròpia ordenança, i cada resultat indica que es mesura amb els límits que heu escrit. És una manera de veure com els límits d'una parcel·la condicionen un edifici, no un dictamen sobre si un disseny està permès.

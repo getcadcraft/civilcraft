@@ -2,7 +2,7 @@
 title: Iskrini, ingxenye ngengxenye
 summary: Ukuhambisa ngako konke ibha nephaneli ye-CivilCraft ngamagama abo ekuskrini, kusuka kubha yamathuluzi kuya kubha yesimo.
 keywords: isixhumi, iskrini, amaphaneli, izakhiwo, ibha yesimo, ibuka lephrofayili, isakhiwo, ukuhamba, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 I-CivilCraft ineskrini eyodwa. Ayinawo amathebhu futhi ayinawo amalayawudi. Amaphaneli asohlangothini angahamba, ahlale esikhundleni, noma aye kwiwindi lawo: bheka [Hlela amaphaneli usebenzise isikrini sesibili](common:arrange-panels). Kusuka phezulu kuya ezansi nakwesobunxele kuya kwesokudla:

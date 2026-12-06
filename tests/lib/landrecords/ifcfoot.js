@@ -83,7 +83,7 @@ export function straighten(ring, tol) {
 
 const NOT_BUILDING_PARTS = new Set(['IFCOPENINGELEMENT', 'IFCSPACE', 'IFCSITE', 'IFCANNOTATION', 'IFCGRID', 'IFCVIRTUALELEMENT', 'IFCGEOGRAPHICELEMENT']);
 
-export function buildingsFromIfc(bytes, deps, { unitM = 1, shift = { x: 0, y: 0 }, turn = 0, maxCells = 6e6, maxTriangles = 3e6 } = {}) {
+export function buildingsFromIfc(bytes, deps, { unitM = 1, shift = { x: 0, y: 0 }, turn = 0, groundM = null, maxCells = 6e6, maxTriangles = 3e6 } = {}) {
   const { IfcFile, GeoCtx, Geometry } = deps || {};
   let f, g, geom;
   try { f = IfcFile.open(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)); g = new GeoCtx(f); geom = new Geometry(f); geom.voids = new Map(); } catch { return { ok: false, why: 'read' }; }
@@ -100,6 +100,11 @@ export function buildingsFromIfc(bytes, deps, { unitM = 1, shift = { x: 0, y: 0 
   const rels = (type, one, many) => { for (const rel of f.ofType(type)) { const o = g.ref(g.a(rel, one)); if (o === null) continue; for (const c of g.refs(g.a(rel, many))) if (!parent.has(c)) parent.set(c, o); } };
   try { rels('IFCRELAGGREGATES', 'RelatingObject', 'RelatedObjects'); rels('IFCRELCONTAINEDINSPATIALSTRUCTURE', 'RelatingStructure', 'RelatedElements'); } catch { return { ok: false, why: 'read' }; }
   const home = (id) => { let building = null, storey = null, cur = id; for (let i = 0; i < 64 && cur !== undefined && cur !== null; i++) { const t = f.type(cur); if (t === 'IFCBUILDINGSTOREY' && storey === null) storey = cur; if (t === 'IFCBUILDING') { building = cur; break; } cur = parent.get(cur); } return { building, storey }; };
+
+  // 0.13 LR.17: storeys whose floor is below `groundM` (metres, in the model's own heights) are left out: not counted as floors, their elements not traced, and a total the
+  // model states for the whole building (which may include them) is not used
+  const below = new Set();
+  if (groundM !== null && fin(groundM)) for (const sid of f.ofType('IFCBUILDINGSTOREY')) { const e = g.num(g.a(sid, 'Elevation')); if (fin(e) && e * fileUnit < groundM - 1e-9) below.add(sid); }
 
   // what the model itself states: quantities and CadCraft's own pset
   const stated = new Map();
@@ -121,6 +126,7 @@ export function buildingsFromIfc(bytes, deps, { unitM = 1, shift = { x: 0, y: 0 
     if (NOT_BUILDING_PARTS.has(tp) || isA(tp, 'IFCSPATIALSTRUCTUREELEMENT') || isA(tp, 'IFCFEATUREELEMENT')) continue;
     const h = home(pid);
     if (h.building === null) { loose++; continue; }
+    if (h.storey !== null && below.has(h.storey)) continue;
     let pieces; try { pieces = geom.pieces(pid); } catch { skipped++; continue; }
     const pos = [];
     for (const pc of pieces) {
@@ -137,7 +143,8 @@ export function buildingsFromIfc(bytes, deps, { unitM = 1, shift = { x: 0, y: 0 
     if (h.storey !== null) B.get(h.building).storeys.add(h.storey);
   }
   // every storey the model gives a building counts as a floor, with or without elements of its own
-  for (const sid of f.ofType('IFCBUILDINGSTOREY')) { const b = B.get(home(sid).building); if (b) b.storeys.add(sid); }
+  for (const sid of f.ofType('IFCBUILDINGSTOREY')) { if (below.has(sid)) continue; const b = B.get(home(sid).building); if (b) b.storeys.add(sid); }
+  if (below.size) notes.add('below');
   if (loose) notes.add('loose'); if (skipped) notes.add('skipped');
   if (!B.size) return { ok: false, why: 'nobuilding' };
 
@@ -171,9 +178,9 @@ export function buildingsFromIfc(bytes, deps, { unitM = 1, shift = { x: 0, y: 0 
     const total = count(mask) * cell * cell; if (!(total > 0)) continue;
     const floors = Math.max(1, b.storeys.size), name = g.str(g.a(bid, 'Name')) || g.str(g.a(bid, 'LongName')) || '';
     // floor area: stated, else the storeys' slabs, else footprint × storeys
-    const own = stated.get(bid) || {}; let gfa = own.qto ? own.qto / (unitM * unitM) : 0, gfaFrom = 'stated';
+    const own = below.size ? {} : stated.get(bid) || {}; let gfa = own.qto ? own.qto / (unitM * unitM) : 0, gfaFrom = 'stated';
     if (!gfa) { let s = 0; for (const sid of b.storeys) s += (stated.get(sid) || {}).qto || 0; gfa = s / (unitM * unitM); }
-    if (!gfa) { let s = own.cc || 0; for (const e of b.els) s += (stated.get(e.id) || {}).cc || 0; gfa = s / (unitM * unitM); }   // CivilCraft's own masses: on the mass element
+    if (!gfa && !below.size) { let s = own.cc || 0; for (const e of b.els) s += (stated.get(e.id) || {}).cc || 0; gfa = s / (unitM * unitM); }   // CivilCraft's own masses: on the mass element
     if (!gfa) {
       gfaFrom = 'slabs';
       for (const sid of b.storeys) { const els = b.els.filter((e) => e.floor && e.storey === sid); if (!els.length) continue; const sm = new Uint8Array(w * hh); for (const e of els) paint(sm, e); gfa += count(sm) * cell * cell; }
@@ -190,5 +197,5 @@ export function buildingsFromIfc(bytes, deps, { unitM = 1, shift = { x: 0, y: 0 
     });
   }
   if (!buildings.length) return { ok: false, why: 'nobuilding' };
-  return { ok: true, schema: f.schemaName || '', fileUnit, georef: !!M, cell, buildings, notes: [...notes], counts: { buildings: B.size, triangles: tris, loose, skipped } };
+  return { ok: true, schema: f.schemaName || '', fileUnit, georef: !!M, cell, buildings, notes: [...notes], counts: { buildings: B.size, triangles: tris, loose, skipped, storeysLeftOut: below.size } };
 }

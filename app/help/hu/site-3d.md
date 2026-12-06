@@ -2,7 +2,7 @@
 title: A terület megtekintése 3D-ben
 summary: A 3D-nézet megnyitása, körbeforgatás, pásztázás és nagyítás, a magasságnagyítás és a színezés beállítása, a megjelenítendő elemek kiválasztása, és nyomvonalak, tereplépcsők, jellemzővonalak, törésvonalak, csövek, építmények és pontok kijelölése kattintással.
 keywords: feliratok, 3D-feliratok, táblafelirat, kamera felé néző feliratok, állomásfeliratok, szintvonal-feliratok, pontfeliratok, ráterítés, légifelvétel, térképrétegek a felületen, 3d, három dimenzió, 3D-nézet, nézetkocka, iránytű, körbeforgatás, perspektíva, párhuzamos, izometrikus, iso, magasságnagyítás, terep, modell, terepmodell, körüljárás, vizualizáció, renderelés, csövek 3D-ben, építmények, aknák, folyosó 3D-ben, út 3D-ben, útfelület, sávok, szegélyek, járdák, növények 3D-ben, fák 3D-ben, cserjék, sövények, tájépítés 3D, rámpák 3D-ben, lépcsők, falak, burkolás, kemény felület 3D
-from: a16bafe1
+from: 3183d248
 ---
 
 A 3D-nézet a területet egyetlen modellként mutatja: a meglévő terepet és a kialakított felületet, rá terített szintvonalakkal, törésvonalakkal és a felület szélével; minden nyomvonalat a tervezett hossz-szelvényén, szelvényjelölésekkel; a folyosó jellemzővonalait és magát az utat (sávok, padkák, vízelvezető árkok, szegélyek, sávok és járdák a saját színükben); a tereplépcsőket a határvonalukkal; a csőhálózatot csövekkel és építményekkel a valós magasságukban; a Tájépítés munkaterületéről pedig a növényeket, burkolatokat, ösvényeket, falakat, szegélyeket, rámpákat és lépcsőket. Ugyanazt a projektet olvassa, mint az alaprajz, így minden változtatás mindkettőben megjelenik.

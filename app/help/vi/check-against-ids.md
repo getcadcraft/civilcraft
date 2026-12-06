@@ -2,7 +2,7 @@
 title: Kiểm tra tệp xuất IFC theo IDS của khách hàng
 summary: Nạp tệp .ids mà chủ đầu tư hoặc cơ quan quản lý đường đã gửi cho bạn, rồi xem mọi cấu kiện đã xuất không đạt yêu cầu trong Vấn đề.
 keywords: ids, đặc tả cung cấp thông tin, buildingsmart, yêu cầu, bàn giao, kiểm tra, xác nhận, qa, xuất ifc, ifc 4.3, tuyến, đường, đấu thầu
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## Bạn sẽ làm gì

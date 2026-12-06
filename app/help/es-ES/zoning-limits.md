@@ -2,7 +2,7 @@
 title: Comprobar volúmenes frente a los límites de zonificación que escribe
 summary: Escriba los retranqueos de una parcela línea a línea, un límite de altura, un plano de cielo, un coeficiente de edificabilidad y una ocupación, vea la envolvente edificable en el plano y lea qué volúmenes incumplen qué límite.
 keywords: zonificación, retranqueo, retranqueos, frente, lateral, fondo, envolvente, superficie edificable, límite de altura, plano de cielo, FAR, coeficiente de edificabilidad, ocupación, parcela, ordenanza, comprobación normativa
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft no tiene ningún código de zonificación.** No conoce las normas de ninguna ciudad y no incluye una biblioteca de ellas. Cada número de esta página lo escribe usted, tomado de su propia ordenanza, y cada resultado indica que se mide frente a los límites que escribió. Es una forma de ver cómo los límites de una parcela condicionan un edificio, no un dictamen sobre si un diseño está permitido.

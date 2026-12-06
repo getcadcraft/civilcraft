@@ -2,7 +2,7 @@
 title: Kubuni njia ya reli
 summary: Geuza mstari wa usawa kuwa reli: mpito wa reli (klothoidi, parabola ya ujazo, Bloss, Helmert, nusu-wimbi ya sine, sine), mwinuko wa kona kwenye kila mkunjo pamoja na mwinuko wake wa usawa, upungufu na ziada, mipaka ya mwinuko na jiometri ya njia kama onyo, swichi na njia za kuvuka kwa kituo, mkunjo wa nafasi ya kupita unaopitishwa kando ya mstari, na njia yenye reli, mbao na changarawe iliyojengwa kama ukanda, katika mpango, sehemu, wasifu, 3D na kiasi.
 keywords: reli, njia ya reli, reli, treni, metro, tramu, mwinuko wa kona, upungufu wa mwinuko, ziada ya mwinuko, mwinuko wa usawa, mpito, mkunjo wa mpito, klothoidi, parabola ya ujazo, bloss, helmert, nusu-wimbi ya sine, kosine, kipimo, kipimo cha kawaida, kipimo pana, kipimo cha mita, kipimo chembamba, mbao za reli, changarawe, changarawe ndogo, msingi wa njia, ukingo, umbali wa njia, 60E1, 54E1, UIC60, 115RE, 136RE, kasi ya mabadiliko ya mwinuko, swichi, njia ya kuvuka, frog, nambari ya frog, mteremko, mkunjo wima, radius ndogo zaidi, nafasi ya kupita, mkunjo wa nafasi ya kupita, kipimo cha muundo, kipimo cha mzigo, jukwaa, pengo la jukwaa, mwinuko wa kona wa LandXML
-from: 99de9745
+from: f67a6f13
 ---
 
 Mstari wowote unaweza kuwa njia ya reli. Mikunjo yake kisha hupata mpito wa reli na mwinuko wa kona (mwinuko wa juu wa reli), na ukanda wake unajengwa kama njia: reli juu ya mbao, juu ya kitanda cha changarawe, zikiwekwa kwenye ardhi kama barabara. Swichi na njia za kuvuka huwekwa kwa kituo, na mkunjo wa nafasi ya kupita unaweza kupitishwa kando ya mstari na kukaguliwa dhidi ya kilichosimama kando ya njia.

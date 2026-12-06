@@ -2,7 +2,7 @@
 title: Početne vrijednosti i zamjenske vrijednosti
 summary: Svaka vrijednost sa kojom CivilCraft počinje, za nove projekte, prikaz, trase, platoe, koridore, mreže cijevi, zapremine i štampu, i koje su zamjenske i treba ih zamijeniti.
 keywords: podrazumijevane vrijednosti, postavke, početne vrijednosti, zamjenske vrijednosti, projektni kriteriji, standardi, pravila, pretpostavke
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft nema dijalog postavki ni šablon. Ovo su vrijednosti s kojima stvari počinju. Vrijednosti označene kao **zamjenske** nisu preuzete iz nikakvog standarda: zamijenite ih kriterijumima vašeg projekta prije nego što se oslonite na provjeru ili količinu.

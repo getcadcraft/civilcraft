@@ -2,7 +2,7 @@
 title: Seleccionar, copiar y pegar puntos topográficos
 summary: Seleccione puntos topográficos con clic, Shift y un recuadro, o todos a la vez; cópielos, córtelos, péguelos, péguelos en el mismo lugar, duplíquelos y elimínelos con números de punto nuevos que nunca coinciden; pegue filas de puntos desde y hacia una hoja de cálculo.
 keywords: copiar, pegar, cortar, duplicar, eliminar puntos, seleccionar puntos, seleccionar todo, selección por recuadro, ventana, portapapeles, hoja de cálculo, csv, renumerar, números de punto, pegar en el mismo lugar, clonar, replanteo
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Los puntos topográficos se pueden copiar y pegar dentro de un proyecto, entre proyectos en dos pestañas del navegador, y desde y hacia una hoja de cálculo. Cada cambio es un paso de deshacer, y la superficie se reconstruye de inmediato a partir de los nuevos puntos.

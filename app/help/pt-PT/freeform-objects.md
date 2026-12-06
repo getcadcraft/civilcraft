@@ -2,7 +2,7 @@
 title: Objetos de forma livre
 summary: Trazer para o local uma forma feita noutra aplicação (STL, OBJ ou um item da biblioteca); fica assente no terreno ou é cortada nele, e o seu volume, área e implantação são contados como o resto.
 keywords: forma livre, objeto personalizado, escultura, floreira, banco, malha, stl, obj, item da biblioteca, consciente do terreno, seguir o terreno, cortar o terreno, quantidades, volume, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Uma intervenção única (uma floreira, um muro-banco, uma escultura, um monte para brincar) pode ser feita no ModelCraft ou no PartCraft e colocada aqui, para ficar no mesmo modelo e nos mesmos mapas que tudo o resto.

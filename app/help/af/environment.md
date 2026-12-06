@@ -2,7 +2,7 @@
 title: Skadu, sonopbrengs en buitekomfort
 summary: Bestudeer die skadu wat jou geboumassas oor 'n dag of 'n seisoen werp, sien 'n animasie daarvan, bereken hoeveel elektrisiteit sonpanele op die dakke en mure in 'n tipiese jaar sou maak, sien hoe gemaklik die straat langs 'n gebou is (UTCI), en kry 'n voorlopige lesing van voetgangerswindgemak.
 keywords: skadustudie, skadu, sonure, animasie, sonkrag, PV, fotovoltaïes, panele, opbrengs, kWh, EPW, weerlêer, UTCI, termiese gemak, buitekomfort, hitte-spanning, wind
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Die **Omgewing**-afdeling sit onder **Sonure** in 'n massa se **Eienskappe**. Dit gebruik die massas wat jy geteken het as die geboue.

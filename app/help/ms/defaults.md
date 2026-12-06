@@ -2,7 +2,7 @@
 title: Nilai permulaan dan nilai sementara
 summary: Setiap nilai yang CivilCraft mulakan dengannya, untuk projek baharu, paparan, penjajaran, pelantar, koridor, rangkaian paip, isipadu dan plot, dan yang mana merupakan nilai sementara untuk digantikan.
 keywords: lalai, tetapan, nilai permulaan, nilai sementara, kriteria reka bentuk, piawaian, peraturan, andaian
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft tidak mempunyai dialog tetapan atau templat. Ini ialah nilai yang perkara mula dengannya. Nilai yang ditanda **nilai sementara** tidak diambil daripada mana-mana piawaian: gantikannya dengan kriteria projek anda sebelum anda bergantung pada semakan atau kuantiti.

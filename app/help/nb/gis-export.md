@@ -2,7 +2,7 @@
 title: Eksporter as-built-data for GIS
 summary: Lever oppmålingspunkter, koter, linjeføringer, byggeplater, rør og konstruksjoner til en kommunes eller fylkes GIS-avdeling som shapefiler, GeoPackage, GeoJSON eller KML, i rutenettkoordinater for prosjektets koordinatsystem.
 keywords: gis, eksport, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, rør, konstruksjoner, ledninger, kommune, fylke, rutenett, terreng, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Mange kommuner og fylker ber om as-built-data i et GIS-format når et prosjekt avsluttes: hvor rørene og konstruksjonene ble lagt, endelige høyder, og veglinjen. **GIS › Eksporter** skriver det CivilCraft har som GIS-layere, ett for hver type objekt.

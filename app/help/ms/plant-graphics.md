@@ -2,7 +2,7 @@
 title: Grafik tumbuhan mengikut skala, simbol sendiri anda dan tumbuhan 3D
 summary: Cara tumbuhan dilukis dalam pelan pada setiap skala lukisan dan tahap perincian, serta cara rekod tumbuhan mendapat simbol sendiri anda (SVG, atau blok DXF/DWG) dan model 3D sendiri anda (OBJ, STL atau GLB).
 keywords: grafik tumbuhan, simbol tumbuhan, simbol mengikut skala, tahap perincian, tahap butiran, bulatan ringkas, lakaran, simbol terperinci, simbol sendiri, blok, svg, dxf, dwg, tumbuhan 3d, model 3d sendiri, obj, stl, glb, gltf, model pokok, tumbuhan dalam 3d
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Simbol pelan mengikut skala

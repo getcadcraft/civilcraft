@@ -453,17 +453,39 @@ export class AddonsAccount {
     if (!d.ok) return { ok: false, reason: d.why || 'refused', id: item.id };
     if (d.how === 'bundled') return { ok: true, id: item.id, bundled: true };
     if (!this.fetch || !this.trust) return { ok: false, reason: 'offline', id: item.id };
-    let res;
-    try { res = await this.fetch(new URL(pk.url, this.base || 'http://x').pathname === pk.url && this.base ? this.base + pk.url : pk.url, { headers: this.#headers(), credentials: 'same-origin', cache: 'force-cache' }); } catch { return { ok: false, reason: 'offline', id: item.id }; }
+    const url = new URL(pk.url, this.base || 'http://x').pathname === pk.url && this.base ? this.base + pk.url : pk.url;
+    const init = { headers: this.#headers(), credentials: 'same-origin', cache: 'force-cache' };
+    let res = null, bin = false;
+    // PERF.58 (2026-12-05): a build whose trust module can read the binary form (lab builds; released builds carry their own frozen copy, which cannot) asks for it with
+    // ?format=bin: the same package as bytes, 28 to 38 % smaller on the wire. Anything but that exact type back (an old server, an error, no network, a copy the service
+    // worker saved under the plain URL) falls through to the plain request below, which is the JSON as ever.
+    if (typeof this.trust.readPackageBinary === 'function') {
+      try {
+        const r = await this.fetch(url + (url.includes('?') ? '&' : '?') + 'format=bin', init);
+        if (r.ok && /^application\/vnd\.cadcraft\.addon\b/i.test((r.headers && r.headers.get && r.headers.get('content-type')) || '')) { res = r; bin = true; }
+        else if (r.ok) res = r;   // a server that ignores the query: this IS the plain package (JSON), no second request
+        else { try { await r.arrayBuffer(); } catch { /* drained */ } }
+      } catch { /* offline, or a server that cannot: the plain request says which */ }
+    }
+    if (!res) { try { res = await this.fetch(url, init); } catch { return { ok: false, reason: 'offline', id: item.id }; } }
     if (!res.ok) return { ok: false, reason: 'fetch-' + res.status, id: item.id };
     const raw = new Uint8Array(await res.arrayBuffer());
-    if (pk.sha256) {
-      const h = await this.trust.sha256Hex(raw);
-      if (h !== String(pk.sha256).toLowerCase()) return { ok: false, reason: 'hash', id: item.id };   // the list said one thing, the bytes are another
-    } else if (item.class !== 'content') return { ok: false, reason: 'no-hash', id: item.id };
-    let obj; try { obj = JSON.parse(new TextDecoder().decode(raw)); } catch { return { ok: false, reason: 'unreadable', id: item.id }; }
-    const read = this.trust.readPackageJson(obj);
-    if (!read.ok) return { ok: false, reason: 'unreadable', id: item.id };
+    let read;
+    if (bin) {
+      read = this.trust.readPackageBinary(raw);
+      if (!read.ok) return { ok: false, reason: 'unreadable', id: item.id };
+      // the list's sha256 is the hash of the JSON form; the binary form names it in its header, so the list is still checked against what was sent (the signature below covers the content itself)
+      if (pk.sha256) { if (read.jsonSha256 !== String(pk.sha256).toLowerCase()) return { ok: false, reason: 'hash', id: item.id }; }
+      else if (item.class !== 'content') return { ok: false, reason: 'no-hash', id: item.id };
+    } else {
+      if (pk.sha256) {
+        const h = await this.trust.sha256Hex(raw);
+        if (h !== String(pk.sha256).toLowerCase()) return { ok: false, reason: 'hash', id: item.id };   // the list said one thing, the bytes are another
+      } else if (item.class !== 'content') return { ok: false, reason: 'no-hash', id: item.id };
+      let obj; try { obj = JSON.parse(new TextDecoder().decode(raw)); } catch { return { ok: false, reason: 'unreadable', id: item.id }; }
+      read = this.trust.readPackageJson(obj);
+      if (!read.ok) return { ok: false, reason: 'unreadable', id: item.id };
+    }
     const pkg = read.pkg;
     if (pkg.manifest.id !== item.id || pkg.manifest.version !== pk.version) return { ok: false, reason: 'mismatch', id: item.id };
     const v = await this.trust.verifyPackage(pkg);
@@ -745,7 +767,7 @@ export function fileResultText(r, t = defaultT) {
     unreadable: t('addons.file.r.unreadable', 'the file is not a readable add-on package'),
     unsigned: t('addons.file.r.unsigned', 'it is not signed by getcadcraft.com'),
     'other-app': t('addons.file.r.otherapp', 'it is made for another app'),
-    paid: t('addons.file.r.paid', 'it is a paid add-on and this device holds no licence for it; sign in and add it to your account first'),
+    paid: t('addons.file.r.paid', 'it is a paid add-on and this device holds no license for it; sign in and add it to your account first'),
     write: t('addons.file.r.write', 'this device could not store it'),
   };
   const reason = String(r.reason || '');

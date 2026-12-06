@@ -2,7 +2,7 @@
 title: Analyser les couches SIG
 summary: Zone tampon, superposition (intersection, union, effacement, dissolution), jointure spatiale, sélection par attribut et mesure des couches SIG d'un projet, chacune sous forme de nouvelle couche annulable.
 keywords: sig, analyse, zone tampon, superposition, intersection, union, effacer, découper, dissoudre, jointure spatiale, jointure, sélection par attribut, requête, où, expression, statistiques, aire, longueur, périmètre, mesure, parcelles, servitude, recul, shapefile, geopackage, table attributaire
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Une fois qu'un projet contient des couches SIG (voir [Importer des données SIG](topic:gis-import)), le bouton **Analyser** du groupe SIG (saisi `GISANALYSIS`, `ANALYZE` ou `BUFFER`) ouvre un panneau à cinq onglets. Il reste ouvert à côté du plan : ce que vous sélectionnez est dessiné sur le plan pendant votre travail.

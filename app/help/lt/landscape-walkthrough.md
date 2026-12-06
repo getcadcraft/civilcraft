@@ -2,7 +2,7 @@
 title: Sodo projektavimas nuo pradžios iki galo
 summary: Kraštovaizdžio architekto dešimt žingsnių nuo geodezinės nuotraukos iki paskelbto rinkinio, su tuo, ką kiekvienam žingsniui šiandien atlieka Kraštovaizdžio darbo sritis ir ko ji dar nedaro.
 keywords: vadovas, žingsnis po žingsnio, kaip atlikti, sodo projektavimas, kraštovaizdžio projektavimas, pradžia, pavyzdys, pavyzdinis, geodezinė nuotrauka, linijos, reljefas, sodinimas, žiniaraštis, lapai, paskelbimas, vienas projektas
-from: 87900bf5
+from: 505abd96
 ---
 
 Kraštovaizdžio projektas eina ratu: geodezinė nuotrauka, eskizas, linijos, gruntas, plotai, lygiai, sodinimas, žiniaraščiai, lapai ir vėl iš naujo. Štai dešimt žingsnių ir tai, kas šiuo metu yra kiekvienam iš jų. Kai žingsnyje yra spraga, ji nurodoma **Dar nesukurta** pabaigoje, o ne paslepiama žingsnyje.

@@ -20,7 +20,8 @@
  *   zonesOf(pack) → [{ zone, zoneName, area: [rule], width: [rule], depth: [rule] }]   (several rows for one zone and rule = the text gives more than one case)
  *   zoneKey(text) → the form zones are matched in ("R-1", "r1" and "R 1" are one zone)
  *   depthFrom(ring, a, b) → how far the outline reaches from the line a–b (project units)
- *   checkPlace(lots, pack) → { findings, unjudged, judged }
+ *   checkPlace(lots, pack, { yardM }) → { findings, unjudged, judged }   yardM (0.13 LR.17): the yard distance the person's plan adds to a figure the text states as "a yard distance + this figure"
+ *       (a length rule only: widths and depths); with it such a figure is compared as figure + yard, without it the figure alone is a floor and a lot above it is not judged
  *     lots: [{ name, zone, areaM2, widthM | null, depthM | null }]   zone may name several cases, separated by a comma
  *     findings: [{ code: 'minarea' | 'minwidth' | 'mindepth', lot, zone, value, limit (SI), printed ("5,000 sq ft"), rule }]
  *     unjudged: [{ lot, why: 'nozone' | 'unknownzone' | 'nomeasure' | 'several' | 'partial', zone?, rule? }]   never a pass: what could not be compared is said
@@ -101,7 +102,7 @@ const group = (v, d) => Number(v).toLocaleString('en-US', { maximumFractionDigit
 export const printed = (r) => (r.partial ? '+ ' : '') + group(r.value, 4) + ' ' + r.unit;
 export function citeOf(pack, r) { const s = pack.sources.find((x) => x.key === r.source); return [s ? s.title + (s.edition ? ' (' + s.edition + ')' : '') : '', r.clause].filter(Boolean).join(', '); }
 
-export function checkPlace(lots, pack) {
+export function checkPlace(lots, pack, { yardM = null } = {}) {
   const zones = new Map(zonesOf(pack).map((z) => [zoneKey(z.zone), z])), findings = [], unjudged = []; let judged = 0;
   for (const lot of lots) for (const part of (String(lot.zone ?? '').split(/[,;+]/).map((x) => x.trim()).filter(Boolean).slice(0, 6).concat(zoneKey(lot.zone) ? [] : ['']))) {
     const k = zoneKey(part);   // a record may name more than one case of the rules ("KT-BIT-4, KT-OBZ"): each is compared
@@ -112,10 +113,12 @@ export function checkPlace(lots, pack) {
       if (!list.length) continue;
       if (list.length > 1) { unjudged.push({ lot: lot.name, why: 'several', zone: z.zone, rule: code }); continue; }
       if (value === null || value === undefined || !Number.isFinite(value)) { unjudged.push({ lot: lot.name, why: 'nomeasure', zone: z.zone, rule: code }); continue; }
-      const below = value < list[0].si - 1e-9;
-      if (list[0].partial && !below) { unjudged.push({ lot: lot.name, why: 'partial', zone: z.zone, rule: code }); continue; }   // the text adds a distance this pack does not know
+      // a figure the text adds a yard distance to (partial): with the yard the person typed the lot is compared with figure + yard; with none, the figure alone is only a floor
+      const yard = list[0].partial && yardM !== null && Number.isFinite(yardM) && yardM >= 0 && list[0].si !== undefined && code !== 'minarea' ? yardM : null, limit = list[0].si + (yard || 0);
+      const below = value < limit - 1e-9;
+      if (list[0].partial && !below && yard === null) { unjudged.push({ lot: lot.name, why: 'partial', zone: z.zone, rule: code }); continue; }   // the text adds a distance this pack does not know
       judged++;
-      if (below) findings.push({ code, lot: lot.name, zone: z.zone, value, limit: list[0].si, printed: printed(list[0]), rule: list[0] });
+      if (below) findings.push({ code, lot: lot.name, zone: z.zone, value, limit, printed: yard === null ? printed(list[0]) : group(list[0].value, 4) + ' ' + list[0].unit + ' + ' + group(yard, 4) + ' m', rule: list[0], ...(yard === null ? {} : { yardM: yard }) });
     }
   }
   return { findings, unjudged, judged };

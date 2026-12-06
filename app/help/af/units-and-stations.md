@@ -2,7 +2,7 @@
 title: Eenhede, stasies en getalformate
 summary: Voet- en meterprojekte, hoe stasies, gradiënte, sywaartse hellings, rigtings, oppervlaktes, volumes en pypgroottes geskryf en getik word, en wat die verandering van eenhede doen.
 keywords: tik 'n lengte, rekenkunde, sakrekenaar, som, breuk, voet en duim, 4+7/16, eenhede, voet, US-landmeetvoet, meter, metriese, imperiaal, stasieformaat, stasionering, gradiënt, persent, sywaartse helling, h:v, rigting, kubieke yard, deursnee
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Projekeenhede

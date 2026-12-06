@@ -2,7 +2,7 @@
 title: Területi növényzet: gyepek, ágyak, rétek, talajtakarók
 summary: A területi növényzet objektumként: szerkezettel (humuszréteg, takarás, fólia, szegély), növénykeverékkel és opcionális kész szinttel; burkolat, falak és lépcsők körül automatikusan levágódnak, és nettó területet, térfogatokat, szegélyhosszt és növényszámokat adnak.
 keywords: területi növényzet, gyep, pázsit, ágy, szegély, rét, talajtakaró, humuszréteg, takarás, fólia, gyomgátló fólia, kész szint, mennyiségek, nettó terület, levágás
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Területek}} a Tájépítészet csoportban **gyepet**, **ültetett ágyat**, **rétet** vagy **talajtakarót** rajzol: kattintson a sarkaira, majd nyomja meg az {{key:Enter}} billentyűt. Az ágy vagy a talajtakaró a Növények szakaszban kiválasztott növénnyel indul; a gyep nem tartalmaz növényt.

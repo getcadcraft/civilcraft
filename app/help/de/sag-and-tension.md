@@ -2,7 +2,7 @@
 title: Durchhang und Zugspannung
 summary: Ihre Lastfälle (Temperatur, Wind, Eis) und Zuggrenzen, wie CivilCraft die Zugspannung jedes Abschnitts berechnet und die Seilzugtabellen.
 keywords: Durchhang, Zugspannung, Lastfall, Temperatur, Wind, Eis, einseitige Vereisung, Regelspannweite, Ersatzspannweite, Zustandsänderung, Kettenlinie, Seilzugtabelle, Bruchkraft, Alltagsspannung
-from: f8876c35
+from: 4552e705
 ---
 
 ## Lastfälle und Grenzwerte

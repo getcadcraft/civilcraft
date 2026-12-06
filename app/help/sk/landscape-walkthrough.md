@@ -2,7 +2,7 @@
 title: Navrhnite záhradu od začiatku do konca
 summary: Desať krokov architekta krajiny od prieskumu po publikovanú sadu, s tým, čo pracovný priestor Krajina dnes robí pri každom z nich a čo zatiaľ nerobí.
 keywords: návod, postup, ako na to, návrh krajiny, návrh záhrady, začíname, príklad, vzorka, krok za krokom, prieskum, čiary, terén, výsadba, zoznam, listy, publikovanie, jeden projekt
-from: 87900bf5
+from: 505abd96
 ---
 
 Návrh krajiny sa točí v kruhu: prieskum, náčrt, čiary, terén, plochy, úrovne, výsadba, zoznamy, listy a späť. Tu je desať krokov s tým, čo pre každý z nich existuje. Kde má krok medzeru, je uvedená v časti **Ešte nie je hotové** na konci a nie je skrytá v kroku.

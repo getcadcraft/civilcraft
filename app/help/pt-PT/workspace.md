@@ -2,7 +2,7 @@
 title: O ecrã, parte por parte
 summary: Uma visita a todas as barras e painéis do CivilCraft pelo nome que têm no ecrã, da barra de ferramentas à barra de estado.
 keywords: interface, ecrã, barra de ferramentas, painéis, propriedades, barra de estado, vista do perfil, disposição, visita, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 O CivilCraft tem um único ecrã. Não há separadores nem layouts. Os painéis laterais podem mover-se, flutuar ou passar para uma janela própria: consulte [Organizar os painéis e utilizar um segundo monitor](common:arrange-panels). De cima para baixo e da esquerda para a direita:

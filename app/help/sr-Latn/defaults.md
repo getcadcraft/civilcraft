@@ -2,7 +2,7 @@
 title: Početne vrednosti i privremene vrednosti
 summary: Svaka vrednost sa kojom CivilCraft počinje, za nove projekte, prikaz, trase i profile, platoe, koridore, mreže cevi, zapremine i štampu, i koje su privremene pa ih treba zameniti.
 keywords: podrazumevano, podešavanja, početne vrednosti, privremene vrednosti, projektni kriterijumi, standardi, pravila, pretpostavke
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft nema dijalog podešavanja ni šablon. Ovo su vrednosti sa kojima stvari počinju. Vrednosti obeležene kao **privremeno** nisu preuzete ni iz jednog standarda: zameni ih kriterijumima svog projekta pre nego što se osloniš na proveru ili količinu.

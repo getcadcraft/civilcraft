@@ -2,7 +2,7 @@
 title: Deji nidaamka koordinaatada mashruuca
 summary: Sheeg nidaamka koordinaatada sahanka, si CivilCraft u muujiyo latitude iyo longitude, u dhigo faylasha GIS iyo layers-ka khariidadda, oo u qoro faylasha .prj. Dooro koodka, magaca, koordinaatada laftooda ama fayl .prj.
 keywords: nidaamka koordinaatada, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, projection, prj, wkt, datum, latitude, longitude, lat long, juqraafi, grid, georeference, georeferencing, deji nidaamka koordinaatada
-from: 964250e2
+from: 59e0938e
 ---
 
 Koordinaatada mashruuca waa tiro caadi ah ilaa aad sheegto waxay macnaheeda yihiin. Dejinta nidaamka koordinaatada **weligeed ma dhaqaajiso wax**: waxay u sheegtaa CivilCraft in, tusaale ahaan, E 6,150,000 N 2,080,000 yihiin koordinaatada state plane ee California aagga 6 oo ku qoran fiit sahan oo US ah. Markay taas garato:

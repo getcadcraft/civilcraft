@@ -1,0 +1,168 @@
+#!/usr/bin/env node
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * browser-hand-lines.mjs — MW.69 hand-drawn line styles in /lab/bimcraft, headless, real clicks.
+ *   node tools/bimcraft-test/browser-hand-lines.mjs [--shots <dir>]
+ * Steps: Pens › Line style on a plan (walls, doors drawn uneven; Ruled again exactly as before), no change on redraw / pan / zoom,
+ * the model's own values (walls, snap) untouched, the style kept in the file and carried by Duplicate; redraw time before and after.
+ */
+/**
+ * browser-views09.mjs — BimCraft 0.9 D8.12 (working style, A–D) and SU.1123 in the lab, headless, real clicks (session `bim-views-09`).
+ *   node tools/bimcraft-test/browser-views09.mjs [--shots <dir>] [--only w,a,b,c,d,s,t]
+ * Run as root: a session minted for its own test admin (tools/cadcraft-test/admin.php session bimviews09). Fails on any console error.
+ *   w   Settings › BimCraft › Working style: presets, one default changed on its own (Custom)
+ *   a   Duplicate a plan as an own copy and as a linked one from the project browser; the copy's own view range; Up; Delete
+ *   b   Pens: every category in For, Apply keeps them in the IFC, Keep these in the file (the old browser store), Print through a pen
+ *       table and the plan Print in monochrome
+ *   c   Report as in Properties: search, class, type, Apply; saved as the reported class
+ *   d   Save as template, then New building › Start from the template
+ *   s   SU.1123: sheet formats and title blocks in the sheet editor, rename a family from the browser, edit in the south elevation
+ *   t   D8.14-17: portrait sheets, a typed scale, move a view (typed place, arrow keys), an SVG title block imported or drawn
+ */
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const BASE = 'https://getcadcraft.com';
+const si = process.argv.indexOf('--shots');
+const SHOTS = si > 0 ? process.argv[si + 1] : null;
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+const oi = process.argv.indexOf('--only');
+const ONLY = oi > 0 ? process.argv[oi + 1].split(',') : null;
+const want = (k) => !ONLY || ONLY.includes(k);
+
+let pass = 0, fail = 0;
+const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d ? ' (' + d + ')' : '')); } };
+const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
+
+const { chromium } = await import('playwright-core');
+const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
+const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
+const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
+const adminPhp = path.join(REPO, 'tools/cadcraft-test/admin.php');
+const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'session', 'handlines69'], { encoding: 'utf8' }));
+const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const problems = [];
+let ctx = null, page = null;
+async function fresh() {
+  if (ctx) await ctx.close();
+  ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  await ctx.addInitScript(() => { try { localStorage.setItem('cc-autofocus', 'off'); } catch (e) { /* private window */ } });   // tests-10: the side panel folds to one open section (shell, 2026-11-09); a page test clicks any section, so folding is off
+  await ctx.addCookies([{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  page = await ctx.newPage();
+  page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
+  page.on('pageerror', (e) => problems.push('pageerror: ' + e.message + (process.env.V09_DEBUG ? ' @ ' + String(e.stack || '').split('\n').slice(1, 9).map((l) => l.replace(/https:\/\/getcadcraft.com\/assets\/apps\/bimcraft\/dev\//, '').trim()).join(' | ') : '')));
+  await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'networkidle' });
+  await page.evaluate(() => { try { localStorage.setItem('bimcraft.model.units', 'mm'); localStorage.removeItem('bimcraft.workstyle'); } catch (e) { /* none */ } });
+  await page.reload({ waitUntil: 'networkidle' });
+}
+const waitStatus = (re, timeout = 60000) => page.waitForFunction((src) => new RegExp(src).test(document.querySelector('[data-status]')?.textContent || ''), re.source, { timeout });
+const settled = () => page.waitForFunction(() => { const s = window.bimcraftPlan?.state; return s && !s.busy && !s.reloading && !s.queue.length; }, null, { timeout: 90000 });
+async function newBuilding(name, n = 2, h = 3000) {
+  await page.click('[data-empty] [data-new]');
+  await page.waitForSelector('dialog.bc-new');
+  await page.fill('[data-new-name]', name);
+  if (await page.isVisible('[data-new-levels]')) { await page.fill('[data-new-levels]', String(n)); await page.fill('[data-new-height]', h + ' mm'); }
+  await page.click('[data-new-ok]');
+  await waitStatus(/^New building /);
+  await page.waitForSelector('[data-plan-wrap]:not([hidden])');
+  await settled();
+}
+const at = async (x, y) => page.evaluate(([x, y]) => { const pv = window.bimcraftPlan.view, r = pv.canvas.getBoundingClientRect(), s = pv.toScreen([x, y]); return [r.left + s.x, r.top + s.y]; }, [x, y]);
+// a click on the plan at a plan point; through the plan's own click handler, since the Draw bar can sit over a fitted empty plan's origin
+const planClick = async (x, y) => { await page.evaluate(([x, y]) => { window.bimcraftPlan.move([x, y]); window.bimcraftPlan.click([x, y]); }, [x, y]); };
+const room = async (x0, y0, x1, y1) => {
+  for (let tryN = 0; tryN < 2; tryN++) {
+    const n0 = await page.evaluate(() => window.bimcraftPlan.state.data?.walls.length || 0);
+    await page.mouse.move(5, 5); await page.waitForTimeout(400);   // the status line fades before the first click
+    // the room in the middle of the plan's canvas (dev's floating Draw bar can leave a fitted empty plan's origin under it)
+    await page.evaluate(([x0, y0, x1, y1]) => { const st = document.querySelector('.bc-stage'); if (st) st.scrollTop = 0; const pv = window.bimcraftPlan.view; const r = pv.canvas.getBoundingClientRect(); pv.scale = Math.min(r.width / (x1 - x0), r.height / 2 / (y1 - y0)) * 0.7; pv.cx = (x0 + x1) / 2; pv.cy = (y0 + y1) / 2 - r.height * 0.15 / pv.scale; pv.render(); }, [x0, y0, x1, y1]);
+    await tool('wall'); await planClick(x0, y0); await planClick(x1, y0); await planClick(x1, y1); await planClick(x0, y1); await planClick(x0, y0); await page.keyboard.press('Escape'); await settled();
+    // a plan click can land on the Materials button of the Draw bar (the bar overlaps the fitted empty plan): close what it opened
+    await page.evaluate(() => document.querySelectorAll('dialog[data-material-library][open]').forEach((d) => d.close()));
+    if ((await page.evaluate(() => window.bimcraftPlan.state.data?.walls.length || 0)) > n0) return;
+    if (process.env.V09_DEBUG) { const [px, py] = await at(x0, y0); console.log('    (room: no wall', px, py, await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? e.tagName + '.' + e.className + ' ' + (e.getAttribute('data-status') !== null) : null; }, [px, py]), JSON.stringify(await page.evaluate(() => ({ tool: window.bimcraftPlan.state.tool, on: window.bimcraftPlan.state.on, st: document.querySelector('[data-status]')?.textContent }))), ')'); await shot(page, 'room-' + tryN); }
+  }
+};
+const download = async (sel) => { const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click(sel)]); return { name: dl.suggestedFilename(), bytes: fs.readFileSync(await dl.path()) }; };
+/** A Draw tool inside its menu (the Build menu is a <details>), as a person opens the menu and picks it. */
+const tool = async (name) => { await page.evaluate((n) => { const b = document.querySelector(`[data-mtool="${n}"]`); b.closest('details')?.setAttribute('open', ''); b.click(); b.closest('details')?.removeAttribute('open'); }, name); };
+const levels = () => page.evaluate(() => window.bimcraftPlan.state.data.levels.map((l) => ({ id: l.id, guid: l.guid, name: l.name })));
+/** A module of the build, read in the page (ops are plain functions of the editor). */
+const M = (name) => `/assets/apps/bimcraft/dev/${name}`;
+const inPage = (fn, arg) => page.evaluate(fn, arg);
+
+try {
+  await fresh();
+  await newBuilding('Hand test');
+  await room(0, 0, 8000, 5000);
+  await tool('door'); await planClick(4000, 0); await page.keyboard.press('Escape'); await settled();
+  const L = await levels();
+  const grab = () => page.evaluate(() => { const c = window.bimcraftPlan.view.canvas; return c.toDataURL(); });
+  const timeDraw = (n = 10) => page.evaluate((n) => { const v = window.bimcraftPlan.view; const t0 = performance.now(); for (let i = 0; i < n; i++) v.draw(); return (performance.now() - t0) / n; }, n);
+  const vs = await inPage(() => { const v = window.bimcraftPlan.view; return [v.cx, v.cy, v.scale]; });
+  const restore = () => inPage((a) => { const v = window.bimcraftPlan.view; [v.cx, v.cy, v.scale] = a; v.draw(); }, vs);
+  const ruled = await grab(), tRuled = await timeDraw();
+  const walls0 = await inPage(() => JSON.stringify(window.bimcraftPlan.view.scene.walls.map((w) => w.poly)));
+  await shot(page, 'h-00-ruled');
+  await tool('pens');
+  await page.waitForSelector('[data-pen-hand]');
+  ok((await page.$$eval('[data-pen-hand] option', (o) => o.map((x) => x.textContent))).join() === 'Ruled,Steady hand,Loose,Pencil,Ink', 'Pens › Line style lists Ruled and the four hands');
+  const shots = {};
+  for (const h of ['steady', 'loose', 'pencil', 'ink']) {
+    await page.selectOption('[data-pen-hand]', h);
+    await settled();
+    shots[h] = await grab();
+    await shot(page, 'h-01-' + h);
+  }
+  ok(ruled !== shots.steady && shots.steady !== shots.loose && shots.loose !== shots.pencil && shots.pencil !== shots.ink && shots.steady !== shots.ink, 'Steady hand, Loose, Pencil, Ink each draw differently from Ruled and from each other');
+  await page.selectOption('[data-pen-hand]', 'steady'); await settled();
+  const again = await grab();
+  await inPage(() => window.bimcraftPlan.view.draw());
+  ok((await grab()) === again && again === shots.steady, 'a redraw gives the same picture (no shimmer)');
+  // pan and back: the picture moves, then returns to the same pixels
+  await inPage(() => { const v = window.bimcraftPlan.view; window.__c = [v.cx, v.cy, v.scale]; v.cx += 1300; v.scale *= 1.5; v.draw(); v.cx = window.__c[0]; v.cy = window.__c[1]; v.scale = window.__c[2]; v.draw(); });
+  ok((await grab()) === shots.steady, 'pan and zoom away and back: the same pixels');
+  const tHand = await timeDraw();
+  console.log('  redraw time (ms per draw, sample house): ruled ' + tRuled.toFixed(2) + ', steady hand ' + tHand.toFixed(2));
+  ok(await inPage((w) => JSON.stringify(window.bimcraftPlan.view.scene.walls.map((x) => x.poly)) === w, walls0), 'the model\'s walls are the same points as with Ruled (measure and snap read these)');
+  ok(await inPage(() => window.bimcraftPlan.view.scene.hand?.hand === 'steady'), 'the scene carries the view\'s hand');
+  // kept in the file with the view
+  const inFile = await inPage(async (u) => { const P = await import(u); const ed = window.bimcraftRes.api.ed(); const { ModelWriter } = await import(u.replace('pens.js', 'model-write.js')); return [...P.readViewHands(new ModelWriter(ed.W, ed.api, ed.mid))]; }, M('pens.js'));
+  ok(inFile.length === 1 && inFile[0][0] === 'plan:' + L[0].guid && inFile[0][1].hand === 'steady', 'kept in the IFC with the view', JSON.stringify(inFile));
+  // strength 0 equals ruled
+  await page.fill('[data-pen-handstr]', '0'); await page.dispatchEvent('[data-pen-handstr]', 'change'); await settled();
+  ok((await grab()) === ruled, 'Strength 0 is exactly the ruled drawing');
+  await page.fill('[data-pen-handstr]', '60'); await page.dispatchEvent('[data-pen-handstr]', 'change'); await settled();
+  // duplicate carries it
+  await page.click(`[data-pb-dup="plan:${L[0].guid}"]`);
+  await page.waitForSelector('[data-dup-dialog][open]');
+  await page.fill('[data-dup-name]', 'Hand copy');
+  await page.click('[data-dup-ok]');
+  await settled();
+  await page.waitForSelector('[data-pb-copy]');
+  const dupHand = await inPage(async (u) => { const P = await import(u); const ed = window.bimcraftRes.api.ed(); const { ModelWriter } = await import(u.replace('pens.js', 'model-write.js')); return [...P.readViewHands(new ModelWriter(ed.W, ed.api, ed.mid))].length; }, M('pens.js'));
+  ok(dupHand === 2, 'Duplicate: the copy has the style too', String(dupHand));
+  // back to Ruled in the first view: exactly as before
+  await page.click(`[data-pb-plan="${L[0].guid}"]`); await settled();
+  await tool('pens');
+  await page.selectOption('[data-pen-hand]', ''); await settled(); await restore();
+  ok((await grab()) === ruled, 'Ruled again: the drawing is exactly as before (same pixels)');
+  await shot(page, 'h-02-ruled-again');
+
+  const real = problems.filter((p) => !/favicon|ERR_ABORTED/.test(p));
+  ok(!real.length, 'no console errors', real.slice(0, 5).join(' | '));
+} catch (e) {
+  fail++;
+  console.log('  FAIL ' + (e.stack || e));
+  if (problems.length) console.log('  console: ' + problems.slice(0, 5).join(' | '));
+  await shot(page, 'zz-error').catch(() => {});
+} finally {
+  await browser.close();
+  try { execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'down', 'handlines69']); } catch (e) { /* the session ends on its own */ }
+}
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

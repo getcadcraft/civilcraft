@@ -2,7 +2,7 @@
 title: Introduzir uma poligonal e ajustá-la pela regra de Bowditch
 summary: Introduzir os ângulos de campo ou os rumos e as distâncias, verificar o erro de fecho angular e linear e a precisão, ajustar pela regra de Bowditch e acrescentar as estações como pontos topográficos ou o circuito como lote (parcela).
 keywords: poligonal, poligonal fechada, circuito, ângulos à direita, ré, rumos, distâncias, fecho, erro de fecho, precisão, regra de Bowditch, ajustamento, levantamento
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Uma poligonal é uma sucessão de lanços medidos: em cada estação, um ângulo (ou um rumo) e uma distância até à seguinte. Clique em **Introduzir uma poligonal** em **Poligonal** no painel direito quando nada estiver selecionado.

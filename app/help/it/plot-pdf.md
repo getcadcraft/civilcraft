@@ -2,7 +2,7 @@
 title: Stampare la planimetria in PDF
 summary: Stampa tutto o la vista corrente in un PDF vettoriale su un foglio standard, a scala ingegneristica o metrica, con i colori dei layer oppure in nero.
 keywords: stampa, plot, pdf, foglio, scala, formato carta, tavola di planimetria, pubblica, cartiglio, freccia del nord, barra di scala
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} stampa la planimetria in un PDF vettoriale su un solo foglio, con un cartiglio, una freccia del nord e una barra di scala. Il PDF viene creato nel browser e scaricato; non passa dalla finestra di stampa del browser.

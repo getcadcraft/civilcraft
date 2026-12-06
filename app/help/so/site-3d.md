@@ -2,7 +2,7 @@
 title: Goobta ka eeg 3D
 summary: Fur muuqaalka 3D, wareeg, ku dhaqaaq iyo zoom samee, deji weynaynta toosa iyo midabka, dooro waxa muuqda, oo riix jid-hagaha, padka, khadka muuqaalka, khadadka-jeexa, tuubooyinka, dhismayaasha iyo barta si aad u doorato.
 keywords: calaamadaha, calaamadaha 3d, billboard, calaamadaha u jeeda kamarada, calaamadaha saldhigga, calaamadaha kontuurka, calaamadaha barta, drape, aerial, lakabyada khariidadda ee dusha, 3d, saddex-geesood, muuqaalka 3d, kubka muuqaalka, qutub-tilmaame, wareeg, orbit, perspective, parallel, isometric, iso, weynaynta toosa, dhul, moodel, moodeelka goobta, muuqaal, render, tuubooyinka 3d, dhismayaasha, manholes, koridorka 3d, waddada 3d, dusha waddada, dariiqyada, geedaha 3d, shrubs, hedges, landscape 3d, sallaalmo 3d, tallaabooyinka, darbiyada, paving, hardscape 3d
-from: a16bafe1
+from: 3183d248
 ---
 
 Muuqaalka 3D wuxuu muujinayaa goobta moodel keli ah: dhulka jira iyo dusha la sagaaday, kontuurrada lagu daray, khadadka-jeexa iyo geesaha dusha, jid-hagaha kasta oo ku taal qorshaha naqshadda leh calaamadaha saldhigga, khadadka muuqaalka koridorka iyo waddada laftiisa (xariiqyada, garabka, daadka, curbs, xariijimada iyo dariiqyada oo midabkooda gaarka ah), padka leh khadadka iftiinka, shabakada tuubooyinka leh tuubooyinka iyo dhismayaasha sare-dhaadheerkooda dhabta ah, iyo Landscape workspace-ka geedaha, paving-ka, dariiqyada, darbiyada, kerbs, ramps iyo steps. Waxay akhrisaa isla mashruuca sida qorshaha, sidaas darteed tafatir kasta waxay muuqataa labadaba.

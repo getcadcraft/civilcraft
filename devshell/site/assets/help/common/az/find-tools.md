@@ -2,7 +2,7 @@
 title: Alət və ya parametri tapın
 summary: İstənilən aləti işə salmaq, parametri dəyişmək və ya kömək mövzusunu açmaq üçün Ctrl+K basın və bir neçə hərf yazın.
 keywords: tap, axtar, əmr paleti, sürətli aç, əmri işə sal, alət, parametr, qısayol, ctrl k, cmd k
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Hər tətbiqin alətləri, parametrləri və bu kömək üçün axtarış qutusu var. Alətin alətlər panelində harada olduğunu bilmək lazım deyil.

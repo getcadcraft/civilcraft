@@ -2,7 +2,7 @@
 title: Lê 'n swaartekrag-pypnetwerk uit
 summary: Teken storm- of sanitêre pyplope struktuur vir struktuur, stel jou helling-, dekking- en daalreëls, laat CivilCraft die binnepeile stel, en los die probleme wat dit lys op.
 keywords: struktuurbouer, struktuurtipe, reghoekige struktuur, opvangput, raam, dekking, wanddikte, biblioteekitem, pypnetwerk, storm, sanitêr, riool, strukture, inspeksiegate, inlate, binnepeile, helling, daling, rand, sompput, swaartekragpype
-from: 10a3c14d
+from: eec523bf
 ---
 
 'n Projek hou een swaartekrag-pypnetwerk, storm of sanitêr. Dit bestaan uit strukture (inspeksiegate, inlate) en reguit pype tussen hulle. Vloei loop in die rigting wat jy teken. CivilCraft kontroleer elke pyp en struktuur teen drie reëls wat jy stel, en kan elke binnepeil uit daardie reëls stel.

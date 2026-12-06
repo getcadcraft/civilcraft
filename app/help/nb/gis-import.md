@@ -2,7 +2,7 @@
 title: Importer GIS-data
 summary: Hent shapefiler, GeoJSON og GeoPackage-filer inn i et prosjekt som GIS-layere, plasser dem gjennom riktig koordinatsystem, se på attributtene og bruk dem til terrengmodellen.
 keywords: gis, etiketter, merk objekter, attributter på planen, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, import, layere, attributter, koordinatsystem, epsg, breddegrad, lengdegrad, koter, eiendommer, bruddlinjer, avgrensning
-from: f6b235cc
+from: 075a80cb
 ---
 
 Kommuner og fylker deler ut stedsdata som GIS-filer: eiendommer, servitutter, koter, ledninger og oppmålingsstøtte. CivilCraft åpner tre typer av dem som **GIS-layere** som ligger under designet ditt på planen.

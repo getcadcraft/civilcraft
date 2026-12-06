@@ -2,7 +2,7 @@
 title: Trajetórias de giro de veículos
 summary: Conduza um veículo com até três reboques ao longo de uma linha de feição ou de um alinhamento, para frente ou em marcha à ré, e veja a área que ele varre, as trajetórias das rodas, o esterçamento e onde ele se dobra.
 keywords: trajetória de giro, trajetória de veículo, rastreamento de veículo, gabarito de giro, veículo de projeto, caminhão, ônibus, reboque, semirreboque, marcha à ré, dar ré, dobrar-se (jackknife), articulação, limite de esterçamento, offtracking, trajetória da roda, doca de carga, raio de giro
-from: 8caafb8a
+from: b5632960
 ---
 
 Uma trajetória de giro conduz um veículo ao longo de uma linha e mostra o terreno que seu corpo percorre. Use-a para verificar se um caminhão consegue fazer uma curva, alcançar uma doca de carga ou dar ré com um reboque até o lugar sem sair do pavimento.

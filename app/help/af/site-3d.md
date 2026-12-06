@@ -2,7 +2,7 @@
 title: Besigtig die terrein in 3D
 summary: Maak die 3D-aansig oop, wentel, skuif en zoem, stel die vertikale oordrywing en kleur, kies wat wys, en klik belynings, plataforms, kenlyne, breeklyne, pype, strukture en punte om hulle te kies.
 keywords: etikette, 3d-etikette, bordjie, etikette wat na die kamera kyk, stasie-etikette, kontoretikette, puntetikette, dra, lugfoto, kaartlae op die oppervlak, 3d, drie d, 3d-aansig, aansigkubus, kompas, wentel, perspektief, parallel, isometries, iso, vertikale oordrywing, terrein, model, terreinmodel, vlieg rond, visualiseer, render, pype in 3d, strukture, putgate, korridor 3d, pad in 3d, padoppervlak, rywe, sypaadjies, kerbs, plante in 3d, bome in 3d, struike, heinings, landskap 3d, hellings in 3d, trappe, mure, plaveisel, harde oppervlak 3d
-from: a16bafe1
+from: 3183d248
 ---
 
 Die 3D-aansig wys die terrein as een model: die bestaande grond en die gegradeerde oppervlak, kontoere daaroor gedreineer, breeklyne en die oppervlakrand, elke belyning op sy ontwerpprofiel met stasie-merkers, die korridor se kenlyne en die pad self (rywe, skouers, geute, kerbs, stroke en sypaadjies in hul eie kleure), plataforms met hul dagligtelyne, die pypnetwerk met pype en strukture op hul ware hoogtes, en uit die Landskap-werkruimte die plante, plaveisel, paaie, mure, kerbs, hellings en trappe. Dit lees dieselfde projek as die plan, so elke verandering wys in albei.

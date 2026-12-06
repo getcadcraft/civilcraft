@@ -2,7 +2,7 @@
 title: San nền cảnh quan
 summary: Nền, bờ đất, mương cỏ và san nền tự do với cao độ điểm và đường đồng mức bạn kéo, đào và đắp tức thời, phân tích độ dốc, mũi tên dòng chảy và đọng nước — tất cả trong bề mặt đề xuất của CivilCraft.
 keywords: tường chắn, các tường chắn, cạnh đứng, tường thay mái dốc, độ dốc theo từng cạnh, taluy, san nền, san nền cảnh quan, nền, sân thượng, bờ đất, gò đất, mương cỏ, cao độ điểm, mốc cao độ, đường đồng mức, sửa đường đồng mức, đào và đắp, khối lượng đất, phân tích độ dốc, khả năng tiếp cận, dốc đứng, mũi tên dòng chảy, thoát nước, đọng nước, vũng nước
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Mọi thứ ở đây được san thành **bề mặt đề xuất** với cùng cách san như nền và hành lang. **Mặt đất tự nhiên** không bao giờ bị thay đổi, và Khối lượng đất tính toàn bộ phần đó. Menu San nền nằm trong nhóm Cảnh quan.

@@ -15,9 +15,9 @@ const An = await mine('lib/analyze.js');
 section('Display bodies: the schema');
 {
   const box = AB.cleanBody({ name: 'a<b>', color: '#AABBCC', box: [10, 5, 0, 0, 0, 20], opacity: 0.5 });
-  ok(box && box.box.join() === '0,0,0,10,5,20' && box.color === '#aabbcc' && !/[<>]/.test(box.name) && box.opacity === 0.5, 'a box: corners put in order, colour lower-cased, markup out of the name');
+  ok(box && box.box.join() === '0,0,0,10,5,20' && box.color === '#aabbcc' && !/[<>]/.test(box.name) && box.opacity === 0.5, 'a box: corners put in order, color lower-cased, markup out of the name');
   ok(AB.cleanBody({ box: [0, 0, 0, 0, 5, 5] }) === null && AB.cleanBody({ box: [0, 0, 0, 1, 1] }) === null && AB.cleanBody({ box: [0, 0, 0, NaN, 1, 1] }) === null && AB.cleanBody({}) === null && AB.cleanBody(null) === null, 'a flat box, a short list, NaN, nothing: refused');
-  ok(AB.cleanBody({ box: [0, 0, 0, 1, 1, 1], color: 'red' }).color === '#c9c2b4', 'a colour that is not #rrggbb becomes the plain one');
+  ok(AB.cleanBody({ box: [0, 0, 0, 1, 1, 1], color: 'red' }).color === '#c9c2b4', 'a color that is not #rrggbb becomes the plain one');
   ok(AB.cleanBody({ box: [0, 0, 0, 1, 1, 1], opacity: 7 }).opacity === undefined, 'opacity outside 0.05–1 is left out');
   const mesh = { positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [0, 1, 2] };
   ok(AB.cleanBody({ mesh }) && AB.cleanBody({ mesh: { positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [0, 1, 3] } }) === null && AB.cleanBody({ mesh: { positions: [0, 0], indices: [0, 0, 0] } }) === null, 'a mesh: indices must point at points');
@@ -54,7 +54,7 @@ section('Display bodies: a THREE group');
     const g = AB.cleanGroup({ name: 'k', bodies: [{ color: '#ff0000', box: [0, 0, 0, 1, 1, 1] }, { color: '#ff0000', box: [2, 0, 0, 3, 1, 1] }, { color: '#00ff00', opacity: 0.4, box: [0, 2, 0, 1, 3, 1] }] });
     const obj = AB.groupObject(THREE, g);
     const meshes = obj.children.filter((c) => c.isMesh), lines = obj.children.filter((c) => c.isLineSegments);
-    ok(meshes.length === 2 && lines.length === 1 && obj.userData.addonBodies === 3, 'one mesh per colour and opacity, one set of edges (translucent bodies have none)');
+    ok(meshes.length === 2 && lines.length === 1 && obj.userData.addonBodies === 3, 'one mesh per color and opacity, one set of edges (translucent bodies have none)');
     ok(meshes[0].geometry.getAttribute('position').count === 72 && meshes[1].material.transparent === true, 'two red boxes merged (72 corners); the green one is see-through');
   }
 }
@@ -92,7 +92,7 @@ section('API 1.1: api.model');
   const n0 = history.length;
   ok(started.runCommand('cabinetcraft:cab3d') === true, 'the command CAB3D runs');
   const ab = part.addonBodies && part.addonBodies.cabinetcraft && part.addonBodies.cabinetcraft.kitchen;
-  ok(ab && ab.bodies.length > 60 && history.length === n0 + 1 && /CabinetCraft/.test(history.at(-1).label), 'the cabinets are in the part as display bodies in ONE history step labelled with the add-on: ' + (ab ? ab.bodies.length : 0) + ' bodies');
+  ok(ab && ab.bodies.length > 60 && history.length === n0 + 1 && /CabinetCraft/.test(history.at(-1).label), 'the cabinets are in the part as display bodies in ONE history step labeled with the add-on: ' + (ab ? ab.bodies.length : 0) + ' bodies');
   ok(calls.fit === 1, 'the app was asked to frame them (fit)');
   const names = ab.bodies.map((b) => b.name);
   ok(names.some((x) => /Door/.test(x)) && names.some((x) => /Drawer front/.test(x)) && names.some((x) => /Countertop/.test(x)) && names.some((x) => /Side/.test(x)) && names.some((x) => /Floor/.test(x)) && names.some((x) => /Wall/.test(x)), 'panels, doors, drawer fronts, countertop, floor and walls are named in words');

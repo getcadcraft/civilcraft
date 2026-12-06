@@ -36,7 +36,7 @@ As you type, the dialog shows:
 
 ## The adjustment
 
-First the angular misclosure is spread equally over the angles. Then the linear misclosure is spread over the legs by the compass rule (Bowditch): each station moves against the misclosure in proportion to the length travelled to reach it, so the traverse ends exactly where it should.
+First the angular misclosure is spread equally over the angles. Then the linear misclosure is spread over the legs by the compass rule (Bowditch): each station moves against the misclosure in proportion to the length traveled to reach it, so the traverse ends exactly where it should.
 
 :::note
 The compass rule is a standard adjustment, not a least-squares one, and it does not weigh angles against distances. Whether the precision is good enough is for your own standards and your jurisdiction's to say.

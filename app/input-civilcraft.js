@@ -63,6 +63,18 @@ export const COMMANDS = [
   C('surface.cad-open', 'surface', 'bi-file-earmark-ruled', T('Surface', 'cad-open')),
   C('surface.scan-start', 'surface', 'bi-file-earmark-image', T('Surface', 'scan-start'), { label: 'scanin.cmd' }),   // Super 0.1: Start from a scan (scan-start-ui.js)
   C('surface.feature', 'surface', 'bi-bezier', T('Surface', 'feature'), { defKeys: ['L'] }),
+  // 0.13 FX.802 (s-2459): the Feature lines commands (feature-tools-ui.js): run, then pick the line (a selected line is used)
+  C('surface.fl-trim', 'surface', 'bi-scissors', T('Surface', 'fl-trim'), { label: 'flt.cmd.fl-trim' }),
+  C('surface.fl-extend', 'surface', 'bi-arrow-bar-right', T('Surface', 'fl-extend'), { label: 'flt.cmd.fl-extend' }),
+  C('surface.fl-break', 'surface', 'bi-slash-lg', T('Surface', 'fl-break'), { label: 'flt.cmd.fl-break' }),
+  C('surface.fl-join', 'surface', 'bi-link-45deg', T('Surface', 'fl-join'), { label: 'flt.cmd.fl-join' }),
+  C('surface.fl-reverse', 'surface', 'bi-arrow-left-right', T('Surface', 'fl-reverse'), { label: 'flt.cmd.fl-reverse' }),
+  C('surface.fl-terrain', 'surface', 'bi-layers', T('Surface', 'fl-terrain'), { label: 'flt.cmd.fl-terrain' }),
+  C('surface.fl-group', 'surface', 'bi-collection', T('Surface', 'fl-group'), { label: 'flt.cmd.fl-group' }),
+  C('surface.fl-offset', 'surface', 'bi-layers-half', T('Surface', 'fl-offset'), { label: 'flt.cmd.fl-offset' }),
+  C('surface.fl-slope', 'surface', 'bi-graph-down-arrow', T('Surface', 'fl-slope'), { label: 'flt.cmd.fl-slope' }),
+  C('surface.fl-long', 'surface', 'bi-bezier2', T('Surface', 'fl-long'), { label: 'flt.cmd.fl-long' }),
+  C('surface.fl-team', 'surface', 'bi-people', T('Surface', 'fl-team'), { label: 'flt.cmd.fl-team' }),
   C('surface.design-point', 'surface', 'bi-diamond', T('Surface', 'design-point'), { label: 'dp.tb' }),   // 0.12 CV.7: the Design point tool (design-points-ui.js)
   C('surface.point-groups', 'surface', 'bi-collection', T('Surface', 'point-groups'), { label: 'pg.tb' }),   // 0.12 CV.8: the Point groups dialog (point-groups-ui.js)
   C('surface.sections', 'surface', 'bi-layout-three-columns', T('Surface', 'sections'), { defKeys: ['X'] }),
@@ -72,6 +84,9 @@ export const COMMANDS = [
   C('surface.corridor-templates', 'surface', 'bi-sign-merge-right', T('Surface', 'corridor-templates'), { label: 'tpl.tb' }),   // 0.9 SU.1110: corridor templates (templates-ui.js)
   C('surface.terrain-templates', 'surface', 'bi-layers-half', T('Surface', 'terrain-templates'), { label: 'tpl.tb.tt' }),   // 0.9 WB.6: terrain templates
   C('surface.terrains', 'surface', 'bi-list-nested', T('Surface', 'terrains'), { label: 'tn.tb' }),   // 0.12 SU.2115: the Terrains explorer (terrains-ui.js)
+  C('surface.feature-groups', 'surface', 'bi-collection', T('Surface', 'feature-groups'), { label: 'fg.tb' }),   // 0.13 FX.777: the Feature groups dialog (feature-groups-ui.js)
+  C('surface.corridors', 'surface', 'bi-signpost-split', T('Surface', 'corridors'), { label: 'co.tb' }),   // 0.13 FX.780: the Corridors panel (corridors-ui.js)
+  C('surface.offset-alignment', 'surface', 'bi-distribute-horizontal', T('Surface', 'offset-alignment'), { label: 'oa.tb' }),   // 0.13 WB.11: the Offset alignment panel (offset-alignment-ui.js)
   C('surface.surface-merge', 'surface', 'bi-intersect', T('Surface', 'surface-merge'), { label: 'mg.tb' }),   // 0.12 #2167: merge order and clip boundaries (merge-ui.js)
   C('surface.issues', 'surface', 'bi-chat-square-text', T('Surface', 'issues'), { label: 'iss.tb' }),   // 0.10 CV.1: issues and BCF (issues-ui.js)
   C('surface.utilities', 'surface', 'bi-diagram-3', T('Surface', 'utilities'), { label: 'un.tb' }),   // 0.10 SU.1810: utility networks (utilnet-ui.js)
@@ -82,7 +97,8 @@ export const COMMANDS = [
   C('surface.eg-rain', 'surface', 'bi-cloud-rain', T('Surface', 'eg-rain'), { label: 'eg.tb.rain' }),   // 0.8 EG.69 Make it rain (eg-ui.js)
   C('surface.eg-earthwork', 'surface', 'bi-truck', T('Surface', 'eg-earthwork'), { label: 'eg.tb.earthwork' }),   // 0.8 EG.70 earthwork balancer
   C('surface.eg-route', 'surface', 'bi-signpost-split', T('Surface', 'eg-route'), { label: 'eg.tb.route' }),   // 0.8 EG.71 best route
-  C('surface.section-lines', 'surface', 'bi-list-ul', T('Surface', 'section-lines'), { label: 'sx.su914.line.tb' }),   // 0.8 SU.914 rest: the saved free-section lines
+  C('surface.section-lines', 'surface', 'bi-list-ul', T('Surface', 'section-lines'), { label: 'sx.su914.line.tb' }),
+  C('surface.sample-lines', 'surface', 'bi-distribute-vertical', T('Surface', 'sample-lines'), { label: 'sl.tb' }),   // 0.13 FX.803: the Sample lines panel (samples-ui.js), run then pick the alignment   // 0.8 SU.914 rest: the saved free-section lines
   C('surface.mass-options', 'surface', 'bi-building-gear', T('Surface', 'mass-options'), { label: 'mo.tb' }),   // 0.8 EG.58: BimCraft's massing options on a parcel
   C('surface.solar', 'surface', 'bi-sun', T('Surface', 'solar'), { label: 'solar.tb' }),   // 0.8 EG.15 ground solar arrays on terrain
   C('surface.eg-pond', 'surface', 'bi-water', T('Surface', 'eg-pond'), { label: 'eg.tb.pond' }),   // 0.8 EG.12 detention ponds
@@ -122,12 +138,13 @@ export const COMMANDS = [
   C('edit.delete', 'edit', 'bi-trash', E('delete'), { defKeys: ['Delete'], fixed: true }),
   C('edit.select-all', 'edit', 'bi-check2-all', E('select-all'), { defKeys: ['Ctrl+A'] }),
   C('edit.select-none', 'edit', 'bi-x-square', E('select-none'), { defKeys: ['Escape'], fixed: true }),
+  C('edit.my-objects', 'edit', 'bi-box-seam', E('my-objects')),   // 0.13 PO.3: My objects
   C('gis.crs', 'gis', 'bi-globe-americas', T('GIS', 'crs')),
   C('gis.import', 'gis', 'bi-box-arrow-in-down', T('GIS', 'gis-import')),
   C('gis.export', 'gis', 'bi-box-arrow-up', T('GIS', 'gis-export')),
   C('gis.basemap', 'gis', 'bi-map', T('GIS', 'basemap')),
-  C('gis.analysis', 'gis', 'bi-funnel', T('GIS', 'gis-analysis'), { label: 'gisa.tb' }),   // 0.9 SU.1080: GIS analysis (gis-analysis-ui.js)
-  C('gis.table', 'gis', 'bi-table', T('GIS', 'gis-table'), { label: 'gist.tb' }),   // 0.9 SU.1080 round 2: attribute table (gis-table-ui.js)
+  C('gis.analysis', 'gis', 'bi-funnel', T('Surface', 'gis-analysis'), { label: 'gisa.tb' }),   // FX.750: the item sits in Surface's More menu (ui.inc), not in the GIS group: the selector found nothing, so layouts had no tool for it;   // 0.9 SU.1080: GIS analysis (gis-analysis-ui.js)
+  C('gis.table', 'gis', 'bi-table', T('Surface', 'gis-table'), { label: 'gist.tb' }),   // FX.750: same, Surface's More menu;   // 0.9 SU.1080 round 2: attribute table (gis-table-ui.js)
   C('view.select', 'view', 'bi-cursor', T('View', 'select'), { defKeys: ['V'] }),
   C('view.fit', 'view', 'bi-arrows-fullscreen', T('View', 'fit'), { defKeys: ['F'] }),
   C('view.view3d', 'view', 'bi-badge-3d', T('View', 'view3d'), { defKeys: ['D'] }),
@@ -152,6 +169,53 @@ const FILE_MENU = ['file.new', 'file.open', 'file.save', 'file.save-older', 'fil
 // 0.7.1: a tab per workspace (Landscape, Power lines), a group per toolbar menu: the first tool large, the rest small
 const WS_TABS = WS_TOOLS.map(([ws, , panels]) => ({ label: 'input.m.' + ws, panels: panels.map(([l, items]) => ({ label: 'input.m.' + l, items: items.map(([id]) => ws + '.' + id), mixed: true })) }));
 
+// FX.801 (s-2347): the Geometry tab. Civil, landscape, utilities and drainage all start from geometry, so points (survey control, property corners,
+// right-of-way markers, as-built, high-water marks, temporary design points: not always part of a surface), alignments, profiles, sections and the
+// import and export of that geometry sit together. The tools moved here from Home, Surfaces, Geolocation and Output; each is on exactly one tab.
+// Reports: no report is a command in CivilCraft today (they are panels: the surface report, quantities, Plot), so there is no Reports group yet.
+const GEOMETRY_RIBBON = tab('geometry', [
+  ['points', [{ id: 'surface.design-point', size: 'lg' }, { id: 'surface.point-groups', size: 'sm' }], { more: ['surface.geo-survey'] }],   // FX.805: Survey (civil-geo) came from Home > Create
+  ['alignments', [{ id: 'design.alignment', size: 'lg' }]],
+  ['profiles', [{ id: 'design.profile', size: 'lg' }, { id: 'design.pvi-add', size: 'sm' }]],
+  ['sections', [{ id: 'surface.sections', size: 'lg' }, { id: 'surface.free-section', size: 'sm' }, { id: 'surface.section-lines', size: 'sm' }, { id: 'surface.sample-lines', size: 'sm' }]],
+  ['exchange', [{ id: 'export.landxml', size: 'lg' }, { id: 'gis.import', size: 'sm' }, { id: 'gis.export', size: 'sm' }]],
+]);
+const GEOMETRY_DRAFTING = tab('geometry', [
+  ['points', ['surface.design-point', 'surface.point-groups', 'surface.geo-survey']],
+  ['alignments', ['design.alignment']],
+  ['profiles', ['design.profile', 'design.pvi-add']],
+  ['sections', ['surface.sections', 'surface.free-section', 'surface.section-lines', 'surface.sample-lines']],
+  ['exchange', ['export.landxml', 'gis.import', 'gis.export']],
+]);
+
+// FX.805 (s-2467): the tabs by discipline. One table feeds both styles (the ribbon: first tool large, the next small; Drafting: plain lists), so the
+// two cannot drift: each command is on exactly one tab. [group, [ids], more-ids]. Surfaces: the ground and the terrain tools; Site: pads, parking,
+// fences and the feature tools; Corridors: roads and rail; Drainage and utilities: pipes, water, ponds, rivers, utility runs. Sample lines and Sections
+// stay on Geometry (shared by every discipline). Feature templates have no command (they are a section of a feature line's Properties).
+const DISCIPLINES = {
+  surfaces: [
+    ['editsurface', ['surface.breakline', 'surface.boundary']],
+    ['terrains', ['surface.terrains', 'surface.terrain-templates', 'surface.surface-merge', 'surface.ground-contours']],
+    ['analyze', ['surface.grades', 'surface.measure', 'surface.eg-earthwork', 'surface.eg-progress'], ['surface.geo-soil']],
+  ],
+  site: [
+    ['sitedesign', ['design.pad', 'surface.parking', 'surface.fences', 'surface.ramp'], ['surface.mass', 'surface.mass-options', 'surface.solar', 'surface.eg-site']],
+    ['features', ['surface.feature', 'surface.feature-groups']],
+    ['featurelines', ['surface.fl-terrain', 'surface.fl-group', 'surface.fl-offset', 'surface.fl-slope'], ['surface.fl-long', 'surface.fl-trim', 'surface.fl-extend', 'surface.fl-break', 'surface.fl-join', 'surface.fl-reverse', 'surface.fl-team']],
+  ],
+  corridors: [
+    ['corridors', ['surface.corridors', 'surface.corridor-templates', 'surface.offset-alignment']],
+    ['roadrail', ['surface.geo-road', 'surface.geo-rail', 'surface.eg-route']],
+  ],
+  drainage: [
+    ['drainagegrp', ['design.pipe', 'surface.eg-rain', 'surface.eg-pond', 'surface.river']],
+    ['utilitiesgrp', ['surface.utilities', 'surface.util-run', 'surface.water']],
+  ],
+};
+const discTab = (name, drafting) => tab(name, DISCIPLINES[name].map(([g, ids, more = []]) => [g,
+  drafting ? ids : ids.map((id, i) => ({ id, size: i === 0 ? 'lg' : 'sm' })), more.length ? { more } : undefined]));
+const DISC_NAMES = ['surfaces', 'site', 'corridors', 'drainage'];
+
 export const STYLES = {
   civilcraft: {
     format: 'cadcraft-input', version: 1, id: 'civilcraft', name: 'input.style.civilcraft', builtin: true, layout: 'toolbar',
@@ -164,23 +228,29 @@ export const STYLES = {
     quick: ['file.new', 'file.open', 'file.save', 'export.pdf', 'edit.undo', 'edit.redo'],
     tabs: [
       tab('home', [
-        ['draw', ['design.alignment', 'design.pad', 'design.pipe', 'surface.feature', 'surface.breakline', 'surface.boundary', 'surface.mass', 'surface.ground-contours', 'surface.river', 'surface.ramp', 'surface.landscape', 'surface.powerlines'], { more: ['surface.design-point', 'surface.point-groups', 'surface.water', 'surface.eg-rain', 'surface.eg-earthwork', 'surface.eg-route', 'surface.section-lines', 'surface.mass-options', 'surface.solar', 'surface.eg-pond', 'surface.eg-site', 'surface.eg-progress', 'surface.geo-soil', 'surface.geo-road', 'surface.geo-survey', 'surface.geo-mine', 'surface.geo-link', 'surface.geo-rail', 'surface.corridor-templates', 'surface.terrain-templates', 'surface.terrains', 'surface.surface-merge', 'surface.issues', 'surface.utilities', 'surface.util-run', 'surface.parking', 'surface.fences'] }],
+        ['draw', ['surface.geo-mine', 'surface.geo-link', 'surface.landscape', 'surface.powerlines']],   // FX.805: the discipline tools moved to Surfaces, Site, Corridors and Drainage and utilities; what fits no tab stays here
         ['modify', ['view.select', 'edit.copy', 'edit.paste', 'edit.duplicate', 'edit.delete']],
-        ['view', ['view.fit', 'view.view3d', 'design.profile', 'design.pvi-add', 'surface.sections', 'surface.free-section', 'surface.grades', 'surface.measure']],
-        ['clipboard', ['edit.cut', 'edit.paste-in-place', 'edit.select-all', 'edit.select-none']],
+        ['view', ['view.fit', 'view.view3d', 'surface.issues']],
+        ['clipboard', ['edit.cut', 'edit.paste-in-place', 'edit.my-objects', 'edit.select-all', 'edit.select-none']],
         ['measure', ['surface.measure', 'measure.two-point', 'measure.station', 'measure.label-soe', 'measure.label-point', 'measure.label-slope', 'measure.labels']],   // 0.12 SU.2032
       ]),
-      tab('insert', [['import', ['surface.cad-open', 'surface.scan-start', 'gis.import']], ['geolocation', ['gis.crs', 'gis.basemap']], ['analysis', ['gis.analysis', 'gis.table']]]),
-      tab('output', [['plot', ['export.pdf']], ['export', ['export.landxml', 'export.dxf', 'export.dwg', 'export.ifc', 'gis.export']]]),
+      // FX.801 (s-2347): Geometry, the tab every discipline shares: points, alignments, profiles, sections, import and export. The tools moved here from Home, Insert and Output (none is copied)
+      GEOMETRY_DRAFTING,
+      ...DISC_NAMES.map((n) => discTab(n, true)),   // FX.805
+      tab('insert', [['import', ['surface.cad-open', 'surface.scan-start']], ['geolocation', ['gis.crs', 'gis.basemap']], ['analysis', ['gis.analysis', 'gis.table']]]),
+      tab('output', [['plot', ['export.pdf']], ['export', ['export.dxf', 'export.dwg', 'export.ifc']]]),
       ...WS_TABS,   // 0.7.1
     ],
     labels: { 'export.pdf': 'input.lbl.drafting.plot', 'surface.cad-open': 'input.lbl.drafting.xattach' },
     keys: { ...CTRL_KEYS },
     typed: {
       'design.alignment': ['ALIGNMENT', 'AL'], 'design.pad': ['PAD', 'GRADING'], 'design.pipe': ['PIPE', 'PIPENETWORK'], 'surface.feature': ['FEATURELINE', 'FL'],
+      // 0.13 FX.802 (s-2459): the Feature lines commands
+      'surface.fl-trim': ['FLTRIM', 'TRIMLINE'], 'surface.fl-extend': ['FLEXTEND', 'EXTENDLINE'], 'surface.fl-break': ['FLBREAK', 'BREAKFL'], 'surface.fl-join': ['FLJOIN', 'JOINLINES'], 'surface.fl-reverse': ['FLREVERSE', 'REVERSELINE'],
+      'surface.fl-terrain': ['FLTERRAIN', 'ADDTOTERRAIN'], 'surface.fl-group': ['FLGROUP', 'ADDTOGROUP'], 'surface.fl-offset': ['FLOFFSET', 'STEPOFFSET'], 'surface.fl-slope': ['FLSLOPE', 'SLOPETOSURFACE'], 'surface.fl-long': ['FLLONG', 'LONGITUDINAL'], 'surface.fl-team': ['FLTEAM', 'TEAMLINES'],
       'surface.breakline': ['BREAKLINE', 'BL'], 'surface.boundary': ['BOUNDARY', 'BO'], 'view.select': ['SELECT'], 'view.fit': ['ZOOM', 'Z', 'ZE', 'FIT'],
-      'view.view3d': ['3D', '3DORBIT', 'ORBIT'], 'design.profile': ['PROFILE', 'PROFILEVIEW', 'PV'], 'design.pvi-add': ['PVI'], 'surface.sections': ['SECTIONS', 'SAMPLELINES', 'SECTIONVIEW'],
-      'surface.grades': ['GRADES', 'SLOPES'], 'surface.mass': ['MASS'], 'surface.river': ['RIVER'], 'surface.ground-contours': ['CONTOURSURF', 'TERRAINCONTOURS'], 'surface.corridor-templates': ['TEMPLATES', 'CORRIDORTEMPLATES'], 'surface.terrain-templates': ['TERRAINTEMPLATES'], 'surface.terrains': ['TERRAINS', 'TERRAIN', 'SURFACES'],'surface.surface-merge': ['MERGE', 'CLIPBOUNDARY', 'SURFACEMERGE'], 'surface.free-section': ['FREESECTION'], 'surface.ramp': ['RAMP'], 'surface.landscape': ['LANDSCAPE'], 'surface.powerlines': ['POWERLINES'], 'edit.undo': ['U', 'UNDO'], 'edit.redo': ['REDO'], 'edit.copy': ['COPYCLIP'], 'edit.cut': ['CUTCLIP'], 'edit.paste': ['PASTECLIP'],
+      'view.view3d': ['3D', '3DORBIT', 'ORBIT'], 'design.profile': ['PROFILE', 'PROFILEVIEW', 'PV'], 'design.pvi-add': ['PVI'], 'surface.sections': ['SECTIONS', 'SECTIONVIEW'],
+      'surface.grades': ['GRADES', 'SLOPES'], 'surface.mass': ['MASS'], 'surface.river': ['RIVER'], 'surface.ground-contours': ['CONTOURSURF', 'TERRAINCONTOURS'], 'surface.corridor-templates': ['TEMPLATES', 'CORRIDORTEMPLATES'], 'surface.terrain-templates': ['TERRAINTEMPLATES'], 'surface.feature-groups': ['FEATUREGROUPS', 'FGROUPS', 'FEATUREGROUP'], 'surface.corridors': ['CORRIDORS', 'CORRIDOR'], 'surface.offset-alignment': ['OFFSETALIGNMENT', 'OFFSETAL', 'OFFSETALIGN'], 'surface.sample-lines': ['SAMPLELINES', 'SAMPLELINE'], 'surface.terrains': ['TERRAINS', 'TERRAIN', 'SURFACES'],'surface.surface-merge': ['MERGE', 'CLIPBOUNDARY', 'SURFACEMERGE'], 'surface.free-section': ['FREESECTION'], 'surface.ramp': ['RAMP'], 'surface.landscape': ['LANDSCAPE'], 'surface.powerlines': ['POWERLINES'], 'edit.undo': ['U', 'UNDO'], 'edit.redo': ['REDO'], 'edit.copy': ['COPYCLIP'], 'edit.cut': ['CUTCLIP'], 'edit.paste': ['PASTECLIP'],
       'edit.paste-in-place': ['PASTEORIG'], 'edit.duplicate': ['DUPLICATE', 'DUP'], 'edit.delete': ['ERASE', 'E', 'DELETE'], 'edit.select-all': ['SELECTALL', 'AI_SELALL'],
       'edit.select-none': ['DESELECT'], 'file.new': ['NEW'], 'file.open': ['OPEN'], 'file.save': ['SAVE', 'QSAVE'], 'export.pdf': ['PLOT', 'PRINT', 'PDF'],
       'export.landxml': ['LANDXML', 'LANDXMLOUT'], 'export.dxf': ['DXFOUT', 'DXF'], 'export.dwg': ['DWGOUT', 'DWG', 'SAVEAS'], 'export.ifc': ['IFCOUT', 'IFC', 'IFCEXPORT'], 'surface.cad-open': ['XATTACH', 'LINEWORK'],
@@ -197,16 +267,16 @@ export const STYLES = {
     tabs: [
       // 0.8 RIBBON-COMPACT (shell-08): the group's most-used tool large, the next three small, the rest behind the group name's arrow
       tab('home', [
-        ['ground', [{ split: ['surface.cad-open', 'surface.scan-start', 'gis.import', 'file.open'], size: 'lg' }]],
-        ['create', [{ id: 'design.alignment', size: 'lg' }, { id: 'design.pad', size: 'sm' }, { id: 'design.pipe', size: 'sm' }, { id: 'surface.feature', size: 'sm' }], { more: ['surface.mass', 'surface.ground-contours', 'surface.river', 'surface.ramp', 'surface.free-section', 'surface.water', 'surface.eg-rain', 'surface.eg-earthwork', 'surface.eg-route', 'surface.section-lines', 'surface.mass-options', 'surface.solar', 'surface.eg-pond', 'surface.eg-site', 'surface.eg-progress', 'surface.geo-soil', 'surface.geo-road', 'surface.geo-survey', 'surface.geo-mine', 'surface.geo-link', 'surface.geo-rail', 'surface.corridor-templates', 'surface.terrain-templates', 'surface.terrains', 'surface.surface-merge', 'surface.issues', 'surface.utilities', 'surface.util-run', 'surface.parking', 'surface.fences', 'surface.landscape', 'surface.powerlines'] }],
-        ['views', [{ id: 'design.profile', size: 'lg' }, { id: 'design.pvi-add', size: 'sm' }, { id: 'surface.sections', size: 'sm' }]],
+        ['ground', [{ split: ['surface.cad-open', 'surface.scan-start', 'file.open'], size: 'lg' }]],
+        ['create', [{ id: 'surface.geo-mine', size: 'lg' }, { id: 'surface.geo-link', size: 'sm' }], { more: ['surface.landscape', 'surface.powerlines'] }],   // FX.805: Pad, Pipe, Feature line and the long list moved to their discipline's tab; what fits no tab stays here
         ['measure', [{ id: 'surface.measure', size: 'lg' }, { id: 'measure.two-point', size: 'sm' }, { id: 'measure.station', size: 'sm' }, { id: 'measure.labels', size: 'sm' }], { more: ['measure.label-soe', 'measure.label-point', 'measure.label-slope'] }],   // 0.12 SU.2032 (#2032): on Home, not only Surfaces › Analyze
       ]),
-      tab('surfaces', [['editsurface', ['surface.breakline', 'surface.boundary', 'surface.design-point', 'surface.point-groups']], ['analyze', ['surface.grades', 'surface.measure']]]),
-      tab('modify', [['clipboard', [{ id: 'edit.paste', size: 'lg' }, { id: 'edit.cut', size: 'sm' }, { id: 'edit.copy', size: 'sm' }, { id: 'edit.delete', size: 'sm' }], { more: ['edit.paste-in-place', 'edit.duplicate'] }], ['selection', ['view.select', 'edit.select-all', 'edit.select-none']]]),
-      tab('geolocation', [['coordinates', ['gis.crs']], ['map', ['gis.basemap']], ['data', ['gis.export']], ['analysis', ['gis.analysis', 'gis.table']]]),
-      tab('view', [['navigate', ['view.fit', 'view.view3d']]]),
-      tab('output', [['export', ['export.landxml', 'export.dxf', 'export.dwg', 'export.ifc']], ['plot', ['export.pdf']]]),
+      GEOMETRY_RIBBON,
+      ...DISC_NAMES.map((n) => discTab(n, false)),   // FX.805: Surfaces, Site, Corridors, Drainage and utilities (the Feature lines group is on Site)
+      tab('modify', [['clipboard', [{ id: 'edit.paste', size: 'lg' }, { id: 'edit.cut', size: 'sm' }, { id: 'edit.copy', size: 'sm' }, { id: 'edit.delete', size: 'sm' }], { more: ['edit.paste-in-place', 'edit.duplicate'] }], ['selection', ['view.select', 'edit.select-all', 'edit.select-none', 'edit.my-objects']]]),
+      tab('geolocation', [['coordinates', ['gis.crs']], ['map', ['gis.basemap']], ['analysis', ['gis.analysis', 'gis.table']]]),
+      tab('view', [['navigate', ['view.fit', 'view.view3d']], ['review', ['surface.issues']]]),
+      tab('output', [['export', ['export.dxf', 'export.dwg', 'export.ifc']], ['plot', ['export.pdf']]]),
       ...WS_TABS,   // 0.7.1 (the workspace layouts show these as context tabs instead: workspace-civilcraft.js)
     ],
     labels: { 'surface.cad-open': 'input.lbl.ribbon.cad', 'view.view3d': 'input.lbl.ribbon.3d' },

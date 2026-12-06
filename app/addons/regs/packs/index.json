@@ -11,7 +11,11 @@
     "us-aashto-sight",
     "gb-eng-planning",
     "us-or-portland",
-    "us-sample-practice"
+    "us-sample-practice",
+    "gb-eng-building-regs",
+    "gb-wls-building-regs",
+    "gb-sct-building-regs",
+    "gb-nir-building-regs"
   ],
   "default": "us-irc-2021"
 }

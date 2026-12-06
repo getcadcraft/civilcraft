@@ -2,7 +2,7 @@
 title: Ekran, hissə-hissə
 summary: CivilCraft-ın hər panelini və barını ekranda göstərilən adı ilə təsvir edir, alət panelindən status panelinə qədər.
 keywords: interfeys, ekran, alət paneli, panellər, xüsusiyyətlər, status paneli, profil görünüşü, tərtibat, tur, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft-ın bir ekranı var. Tablar və tərtibatlar yoxdur. Yan panellər yerini dəyişə, üzə bilər və ya öz pəncərəsinə keçə bilər: bax [Panelləri düzənləyin və ikinci monitordan istifadə edin](common:arrange-panels). Yuxarıdan aşağı və soldan sağa:

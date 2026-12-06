@@ -2,7 +2,7 @@
 title: Buscar una herramienta o un ajuste
 summary: Pulse Ctrl+K y escriba unas letras para ejecutar cualquier herramienta, cambiar un ajuste o abrir un tema de la ayuda.
 keywords: buscar, búsqueda, paleta de comandos, apertura rápida, ejecutar comando, ctrl k, cmd k, herramienta, ajuste, atajo
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Todas las aplicaciones tienen un cuadro de búsqueda para sus herramientas, sus ajustes y esta ayuda. No necesita saber en qué lugar de la barra de herramientas está cada herramienta.

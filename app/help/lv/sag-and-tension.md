@@ -2,7 +2,7 @@
 title: Izliekums un spriegums
 summary: Jūsu slodžu gadījumi (temperatūra, vējš, ledus) un sprieguma ierobežojumi, kā CivilCraft aprēķina katra posma spriegumu un vilkšanas tabulas.
 keywords: izliekums, spriegums, slodzes gadījums, temperatūra, vējš, ledus, asimetrisks ledus, noteicošais posms, ekvivalentais posms, stāvokļa maiņa, katenāra, vilkšanas tabula, pārraušanas stiprība, ikdienas spriegums
-from: f8876c35
+from: 4552e705
 ---
 
 ## Slodžu gadījumi un ierobežojumi

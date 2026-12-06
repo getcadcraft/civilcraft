@@ -2,7 +2,7 @@
 title: Stilizovanje sloja po atributu
 summary: Obojte objekte GIS sloja prema vrednostima polja (jedna boja po vrednosti ili po opsezima brojeva), veličinu tačaka prema broju, nijansirajte poligone i prikažite legendu na osnovi.
 keywords: simbologija, stil, boja, kategorisano, stepenovano, jedinstvene vrednosti, jednak interval, kvantil, prirodni prekidi, jenks, paleta, daltonizam, legenda, veličina, tačke, horopleta, klase, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Otvorite meni **tri tačke** sloja u listi GIS slojeva i izaberite {{ui:Stilizuj po atributu…}}.

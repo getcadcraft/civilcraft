@@ -75,7 +75,7 @@ export async function regsMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   const stop = A.onRegsChange((list) => seen.push(list.map((p) => p.id).join('+')));
   A.setAppliesFilter(['stair', 'room', 'door', 'window', 'building', 'storey', 'foundation', 'wall', 'header', 'floor', 'roof']);   // BimCraft's main.js sets the same: the drawing, zoning, road and connection packs belong to other apps
   await A.loadPacks({ fetchJson, base: 'file:///packs/' });
-  ok(A.listPacks().map((p) => p.id).join() === 'us-irc-2021,za-sans10400,us-sample-maker-stairs' && A.activeId() === 'us-irc-2021' && !A.loadProblems().length, 'loaded: the list, the default pack active, no problems');
+  ok(A.listPacks().map((p) => p.id).join() === 'us-irc-2021,za-sans10400,us-sample-maker-stairs,gb-eng-building-regs,gb-wls-building-regs,gb-sct-building-regs,gb-nir-building-regs' && A.activeId() === 'us-irc-2021' && !A.loadProblems().length, 'loaded: the list, the default pack active, no problems');
   ok(Math.abs(ST.stairLimits().riserMax - ST.STAIR_LIMITS.riserMax) < 1e-9, 'the default pack leaves the stair limits as they were');
   const bad1 = await (async () => { A.setActivePack('us-irc-2021'); await A.loadPacks({ fetchJson: async (u) => (u.endsWith('index.json') ? { packs: ['us-irc-2021', 'zz-broken', '../etc'], default: 'us-irc-2021' } : u.endsWith('us-irc-2021.json') ? read('us-irc-2021.json') : { format: 'nope' }), base: 'x/' }); return A.loadProblems(); })();
   ok(bad1.length === 1 && /zz-broken/.test(bad1[0]) && A.listPacks().length === 1, 'a pack that does not validate is left out and reported; an unsafe id in the list is ignored');
@@ -131,7 +131,7 @@ export async function regsMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   A.setActivePack('us-irc-2021');
 
   console.log('== regions, Library packs and the drawing\'s own ticks (owner decisions 7 and 8)');
-  ok(A.regions() === null && A.listPacks().length === 3, 'no region picked yet: every bundled pack is shown, as before');
+  ok(A.regions() === null && A.listPacks().length === 7, 'no region picked yet: every bundled pack is shown, as before');
   A.setRegions(['ZA']);
   ok(A.listPacks().map((p) => p.id).join() === 'za-sans10400' && A.listedIds().length === 0, 'South Africa picked: only its packs are shown; the listed IRC is not shown, so nothing is listed');
   A.setRegions([]);
@@ -395,6 +395,8 @@ export async function regsMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   const pcape = R.resolve(new Map([[zaBase.id, zaBase], [cape.pack.id, cape.pack]]), cape.pack.id);
   ok(pcape && pcape.chain.length === 2 && pcape.rule('stair.riser.max').from === 'za-sans10400' && pcape.review.state === 'unchecked', 'the chain country -> city resolves; the riser rule comes from SANS 10400 and the whole stays "not checked"');
   ok(/openbylaws\.org\.za|lawlibrary\.org\.za/.test(cape.pack.source.url) && cape.pack.source.checked && cape.pack.rules.length === 0, 'the city pack cites the by-law and invents no limit: the research found none that maps to a rule');
+
+  await (await import('./regs-uk-test.mjs')).ukTests({ APP, R, C, ok });   // 0.13 FX.722: UK packs, stair pitch, escape distance, accessible access
 
   console.log('== tools/regs/sync.mjs: one engine, byte-identical copies');
   {

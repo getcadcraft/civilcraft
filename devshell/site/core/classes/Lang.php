@@ -54,6 +54,7 @@ final class Lang
     private static bool $booted = false;
     private static ?array $printed = null;  // record(): every t() in call order, for a packed page (printedTag)
     private static array $fileCache = [];
+    private static ?array $split = null;    // splitFor(): {eager: [group => true], keys: [key => true], dir, url}
 
     // ------------------------------------------------------------------ setup
 
@@ -147,6 +148,7 @@ final class Lang
         self::$cur = null;
         self::$booted = false;
         self::$fileCache = [];
+        self::$split = null;
     }
 
     public static function shellDir(): string
@@ -404,7 +406,95 @@ final class Lang
     {
         if (self::$cur === null) return null;
         $strings = array_diff_key(self::$cur['strings'], self::serverKeys());
-        $data = ['locale' => self::$cur['locale'], 'chain' => self::$cur['chain'], 'strings' => (object)$strings];
+        $data = ['locale' => self::$cur['locale'], 'chain' => self::$cur['chain']];
+        if (self::$split !== null && ($sp = self::splitStrings($strings)) !== null) { $strings = $sp['strings']; $data['deferred'] = (object)$sp['deferred']; }
+        $data['strings'] = (object)$strings;
         return (string)json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }
+
+    // ------------------------------------------------------------------ deferred groups (0.13 PERF.55)
+
+    /** Where a page may ask for the language groups it does not read at start: the lists in `assets/lang/eager/<slug>.json`. */
+    public const EAGER_DIR = 'assets/lang/eager';
+    /** Groups smaller than this share a file with their neighbours (bytes of JSON), so a page asks for few files. */
+    private const BUNDLE_MIN = 12000;
+
+    /**
+     * Ship only what a page reads at start (PERF.55): the shell's keys, the groups and the single keys named in
+     * assets/lang/eager/<slug>.json, and for every other group a URL of a static file the browser reads the first time a key
+     * of it is asked for (assets/js/i18n.js, "deferred"). Off (returns false, the catalog is whole as before) unless the build
+     * has such a list and an i18n.js that reads the `deferred` map. $publicDir is the document root; $buildUrlDir is unused room for a CDN.
+     */
+    public static function splitFor(array $build, string $publicDir): bool
+    {
+        self::$split = null;
+        if (self::$cur === null) return false;
+        $dir = (string)($build['dir'] ?? '');
+        $slug = (string)($build['slug'] ?? '');
+        $list = $publicDir . '/' . self::EAGER_DIR . '/' . $slug . '.json';
+        if ($slug === '' || !preg_match('/^[a-z0-9-]+$/', $slug) || !is_file($list) || !is_file($dir . '/i18n.js')) return false;
+        if (!str_contains((string)file_get_contents($dir . '/i18n.js', false, null, 0, 6000), 'Deferred namespaces')) return false;
+        $d = json_decode((string)file_get_contents($list), true);
+        if (!is_array($d)) return false;
+        $groups = ['shell' => true];
+        foreach ((array)($d['groups'] ?? []) as $g) if (is_string($g)) $groups[$g] = true;
+        $keys = [];
+        foreach ((array)($d['keys'] ?? []) as $k) if (is_string($k)) $keys[$k] = true;
+        self::$split = ['eager' => $groups, 'keys' => $keys, 'dir' => $publicDir . '/assets/lang/cache/ns', 'url' => '/assets/lang/cache/ns/', 'slug' => $slug,
+            'version' => (string)($build['version'] ?? 'v')];
+        return true;
+    }
+
+    /** The cached bundle files of the page's deferred groups (for "Save for offline"): [url, …]. */
+    public static function deferredUrls(): array
+    {
+        if (self::$split === null || self::$cur === null) return [];
+        $sp = self::splitStrings(array_diff_key(self::$cur['strings'], self::serverKeys()), false);
+        return $sp === null ? [] : array_values(array_unique(array_values($sp['deferred'])));
+    }
+
+    /** {strings: the part shipped inline, deferred: group => url}; null when nothing would be deferred. */
+    private static function splitStrings(array $strings, bool $write = true): ?array
+    {
+        $sp = self::$split;
+        $inline = []; $groups = [];
+        foreach ($strings as $k => $v) {
+            $k = (string)$k;
+            $dot = strpos($k, '.');
+            if ($dot === false || $dot === 0) { $inline[$k] = $v; continue; }
+            $g = substr($k, 0, $dot);
+            if (isset($sp['eager'][$g])) { $inline[$k] = $v; continue; }
+            if (isset($sp['keys'][$k])) $inline[$k] = $v;    // read at start: also ships whole; the group file repeats it, harmless
+            $groups[$g][$k] = $v;
+        }
+        if (!$groups) return null;
+        $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+        ksort($groups);
+        // bundle: a group of 12 KB or more is a file of its own; smaller ones join the next small ones up to 12 KB
+        $bundles = []; $open = null; $openSize = 0;
+        foreach ($groups as $g => $kv) {
+            $json = (string)json_encode((object)$kv, $flags);
+            if (strlen($json) >= self::BUNDLE_MIN) { $bundles[] = [[$g], $kv]; continue; }
+            if ($open === null) { $open = [[], []]; $openSize = 0; }
+            $open[0][] = $g; $open[1] = array_merge($open[1], $kv); $openSize += strlen($json);
+            if ($openSize >= self::BUNDLE_MIN) { $bundles[] = $open; $open = null; }
+        }
+        if ($open !== null) $bundles[] = $open;
+        $deferred = [];
+        $loc = preg_replace('/[^a-z0-9-]+/i', '-', (string)self::$cur['locale']);
+        foreach ($bundles as [$names, $kv]) {
+            $json = (string)json_encode((object)$kv, $flags);
+            $file = $sp['slug'] . '-' . preg_replace('/[^a-z0-9.]+/i', '-', $sp['version']) . '-' . $loc . '-' . substr(sha1($json), 0, 12) . '.json';
+            if ($write && !is_file($sp['dir'] . '/' . $file)) {
+                if (!is_dir($sp['dir']) && !@mkdir($sp['dir'], 0775, true) && !is_dir($sp['dir'])) return null;   // cannot cache: ship it whole
+                $tmp = $sp['dir'] . '/' . $file . '.' . getmypid() . '.tmp';
+                if (@file_put_contents($tmp, $json) === false || !@rename($tmp, $sp['dir'] . '/' . $file)) { @unlink($tmp); return null; }
+                // an older bundle of this build and language is of no use once its words changed: keep two weeks for pages already open (one still in use is written again when missing)
+                $pre = $sp['slug'] . '-' . preg_replace('/[^a-z0-9.]+/i', '-', $sp['version']) . '-' . $loc . '-';
+                foreach (glob($sp['dir'] . '/' . $pre . '*.json') ?: [] as $old) if ($old !== $sp['dir'] . '/' . $file && filemtime($old) < time() - 14 * 86400) @unlink($old);
+            }
+            foreach ($names as $g) $deferred[$g] = $sp['url'] . $file;
+        }
+        return ['strings' => $inline, 'deferred' => $deferred];
     }
 }

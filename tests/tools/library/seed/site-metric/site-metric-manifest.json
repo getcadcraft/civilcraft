@@ -1,0 +1,2046 @@
+[
+  {
+    "key": "generic-shade-tree-7-5-m-crown",
+    "name": "Generic shade tree, 7.5 m crown",
+    "file": "generic-shade-tree-7-5-m-crown.item.json",
+    "sha256": "ea15de4f15915538cd23f141526796bb5c97c14f99f7e5fd5e1cb523dfb5202b",
+    "changelog": "Metric-sized version of \"Generic shade tree, 25 ft crown\": sizes rounded to the metric series, plan and 3D scaled to them; the size taken from the name (the imperial item was drawn in inches where its name says feet)."
+  },
+  {
+    "key": "generic-ornamental-tree-3-5-m-crown",
+    "name": "Generic ornamental tree, 3.5 m crown",
+    "file": "generic-ornamental-tree-3-5-m-crown.item.json",
+    "sha256": "7eb5a5f4522b9afe3df28c1fadd673a3b1db4354bd6858f9ad6c63106609d78a",
+    "changelog": "Metric-sized version of \"Generic ornamental tree, 12 ft crown\": sizes rounded to the metric series, plan and 3D scaled to them; the size taken from the name (the imperial item was drawn in inches where its name says feet)."
+  },
+  {
+    "key": "generic-evergreen-tree-10-m-crown",
+    "name": "Generic evergreen tree, 10 m crown",
+    "file": "generic-evergreen-tree-10-m-crown.item.json",
+    "sha256": "dfbbfca47c64bdf1b9f4bd2911cee87b285aeccfe90f82a54a3d3a82a397409e",
+    "changelog": "Metric-sized version of \"Generic evergreen tree, 35 ft crown\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-columnar-tree-6-m",
+    "name": "Generic columnar tree, 6 m",
+    "file": "generic-columnar-tree-6-m.item.json",
+    "sha256": "18597070dee247dcc660103aaed9ac01d06117b4e3a060db2100c0058cb66233",
+    "changelog": "Metric-sized version of \"Generic columnar tree, 20 ft\": sizes rounded to the metric series, plan and 3D scaled to them; the size taken from the name (the imperial item was drawn in inches where its name says feet)."
+  },
+  {
+    "key": "generic-palm-tree-9-m",
+    "name": "Generic palm tree, 9 m",
+    "file": "generic-palm-tree-9-m.item.json",
+    "sha256": "8c5f8e61aeb50dfbfe7dedcf61b5dfde3af96cfb9c0e85ffeec337454535d220",
+    "changelog": "Metric-sized version of \"Generic palm tree, 30 ft\": sizes rounded to the metric series, plan and 3D scaled to them; the size taken from the name (the imperial item was drawn in inches where its name says feet)."
+  },
+  {
+    "key": "generic-palm-tree-3-5-m",
+    "name": "Generic palm tree, 3.5 m",
+    "file": "generic-palm-tree-3-5-m.item.json",
+    "sha256": "cb69bdb38247207fdde2e601407013402eabc06c3d168aede4b6085696d9b124",
+    "changelog": "Metric-sized version of \"Generic palm tree, 12 ft\": sizes rounded to the metric series, plan and 3D scaled to them; the size taken from the name (the imperial item was drawn in inches where its name says feet)."
+  },
+  {
+    "key": "generic-groundcover-bed-1-8-m",
+    "name": "Generic groundcover bed, 1.8 m",
+    "file": "generic-groundcover-bed-1-8-m.item.json",
+    "sha256": "8d29b91e70ae3eeca0a03dc538f8e079904fe9da865679031c53c1a3c426748d",
+    "changelog": "Metric-sized version of \"Generic groundcover bed, 6 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-hedge-run-2-5-m",
+    "name": "Generic hedge run, 2.5 m",
+    "file": "generic-hedge-run-2-5-m.item.json",
+    "sha256": "3f49211f2d651383cbab11ef5554fd907d8874bb2d941b637cd9be57f067e688",
+    "changelog": "Metric-sized version of \"Generic hedge run, 8 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-flower-bed-1-2-m",
+    "name": "Generic flower bed, 1.2 m",
+    "file": "generic-flower-bed-1-2-m.item.json",
+    "sha256": "bfd472b471a28c79f31ba430645326cc522cb2f3ff0cb98bc47e6556c847871f",
+    "changelog": "Metric-sized version of \"Generic flower bed, 4 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-planter-box-1-2-m",
+    "name": "Generic planter box, 1.2 m",
+    "file": "generic-planter-box-1-2-m.item.json",
+    "sha256": "7a01f9b28d5ff6e446c10b819b4d3a20bedc5fdb60380135f507dd8bab3172db",
+    "changelog": "Metric-sized version of \"Generic planter box, 48 in\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-stone-patio-3-5-x-5-m",
+    "name": "Generic stone patio, 3.5 x 5 m",
+    "file": "generic-stone-patio-3-5-x-5-m.item.json",
+    "sha256": "63268e1e3d7c1f1512b9f848e7b8a95b046e9a25c09dbd99d5fbe6e52802f06e",
+    "changelog": "Metric-sized version of \"Generic stone patio, 12 x 16 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-brick-walkway-1-2-m-wide",
+    "name": "Generic brick walkway, 1.2 m wide",
+    "file": "generic-brick-walkway-1-2-m-wide.item.json",
+    "sha256": "d2d01be2af65395946fe188853bbd699f01a669b2bef660857812c739e4d3557",
+    "changelog": "Metric-sized version of \"Generic brick walkway, 4 ft wide\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-wood-deck-3-5-x-6-m",
+    "name": "Generic wood deck, 3.5 x 6 m",
+    "file": "generic-wood-deck-3-5-x-6-m.item.json",
+    "sha256": "6cfd2e96b30848b7e3d3a981a8c6a0ae860050b3ddaef981bab55834926a3bd4",
+    "changelog": "Metric-sized version of \"Generic wood deck, 12 x 20 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-lawn-area-6-x-9-m",
+    "name": "Generic lawn area, 6 x 9 m",
+    "file": "generic-lawn-area-6-x-9-m.item.json",
+    "sha256": "604830e05dede0a66d825deedf99f00c5c73fba350a568cc1046be0f6d7741b1",
+    "changelog": "Metric-sized version of \"Generic lawn area, 20 x 30 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-gravel-parking-space-3-x-6-m",
+    "name": "Generic gravel parking space, 3 x 6 m",
+    "file": "generic-gravel-parking-space-3-x-6-m.item.json",
+    "sha256": "1feb0aa1d56ed3c3864d80e1e41bf87ee6bafdf3fd8defd92d7e88fb7b6acc92",
+    "changelog": "Metric-sized version of \"Generic gravel parking space, 9 x 18 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-pergola-3-x-3-5-m",
+    "name": "Generic pergola, 3 x 3.5 m",
+    "file": "generic-pergola-3-x-3-5-m.item.json",
+    "sha256": "cdbccd22e6aa082979db5573c3a83c099323110f170e4ca40eda61a5ed88e776",
+    "changelog": "Metric-sized version of \"Generic pergola, 10 x 12 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-gazebo-3-5-m-diameter",
+    "name": "Generic gazebo, 3.5 m diameter",
+    "file": "generic-gazebo-3-5-m-diameter.item.json",
+    "sha256": "a397804d7b6341203b293fe0d53997b541d27e669582eced7856d299b16b0112",
+    "changelog": "Metric-sized version of \"Generic gazebo, 12 ft diameter\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-picnic-table-1-8-m",
+    "name": "Generic picnic table, 1.8 m",
+    "file": "generic-picnic-table-1-8-m.item.json",
+    "sha256": "5605fa8646d559177ad3c9080c2634dd1d2e4ecf3d5f27bac1886f54b05cbfc4",
+    "changelog": "Metric-sized version of \"Generic picnic table, 6 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-wood-privacy-fence-1-8-m-high",
+    "name": "Generic wood privacy fence, 1.8 m high",
+    "file": "generic-wood-privacy-fence-1-8-m-high.item.json",
+    "sha256": "c1a9ea6c4dfe803a73d31d83b4c767852da7de8d945c7f05b6a407357c5a31f8",
+    "changelog": "Metric-sized version of \"Generic wood privacy fence, 6 ft high\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-ornamental-iron-fence-1-2-m-high",
+    "name": "Generic ornamental iron fence, 1.2 m high",
+    "file": "generic-ornamental-iron-fence-1-2-m-high.item.json",
+    "sha256": "89281dbf0c4c877f1ee45cc0c46c3c588a1ac46de78bbce09cb4f17e538496df",
+    "changelog": "Metric-sized version of \"Generic ornamental iron fence, 4 ft high\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-retaining-wall-900-mm-high",
+    "name": "Generic retaining wall, 900 mm high",
+    "file": "generic-retaining-wall-900-mm-high.item.json",
+    "sha256": "554acffe722c366d3c27316dcacad6c64c8a78d6215731d87c170e6ef4151656",
+    "changelog": "Metric-sized version of \"Generic retaining wall, 3 ft high\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-shrub-1-2-m",
+    "name": "Generic shrub, 1.2 m",
+    "file": "generic-shrub-1-2-m.item.json",
+    "sha256": "258955abd0a0a132dcd055756820b6f2bf03e4c78f9020b8a90448012d04cc82",
+    "changelog": "Metric-sized version of \"Generic shrub, 4 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-ornamental-tree-5-m-crown",
+    "name": "Generic ornamental tree, 5 m crown",
+    "file": "generic-ornamental-tree-5-m-crown.item.json",
+    "sha256": "4536b48b3152b274503bd84a209193722053f39ac90dec36ee80427b0e44aee5",
+    "changelog": "Metric-sized version of \"Generic ornamental tree, 16 ft crown\": sizes rounded to the metric series, plan and 3D scaled to them; the size taken from the name (the imperial item was drawn in inches where its name says feet)."
+  },
+  {
+    "key": "generic-planter-pot-450-mm",
+    "name": "Generic planter pot, 450 mm",
+    "file": "generic-planter-pot-450-mm.item.json",
+    "sha256": "9320f9ad2c621723e10c6c3f6feda3bf7f7df853bb6049db0feb4ef18d7833e3",
+    "changelog": "Metric-sized version of \"Generic planter pot, 18 in\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-swimming-pool-3-5-x-7-5-m",
+    "name": "Generic swimming pool, 3.5 x 7.5 m",
+    "file": "generic-swimming-pool-3-5-x-7-5-m.item.json",
+    "sha256": "e5eb97fc39f14bfb3829ee89b8e2f3e68c1eb24321e0c60dff33600f30bccf61",
+    "changelog": "Metric-sized version of \"Generic swimming pool, 12 x 24 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-park-bench-1-2-m",
+    "name": "Generic park bench, 1.2 m",
+    "file": "generic-park-bench-1-2-m.item.json",
+    "sha256": "f71ed36b451a69a0b3fd96baa4d5d6dd774184eda57c782ce953a0c4034c2bea",
+    "changelog": "Metric-sized version of \"Generic park bench, 4 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-light-pole-4-5-m",
+    "name": "Generic light pole, 4.5 m",
+    "file": "generic-light-pole-4-5-m.item.json",
+    "sha256": "678a53c3c8dd47546eb1182f0b41316a88bc5be075aeb7f078f163143fcc2ead",
+    "changelog": "Metric-sized version of \"Generic light pole, 14 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-bus-shelter-3-5-m",
+    "name": "Generic bus shelter, 3.5 m",
+    "file": "generic-bus-shelter-3-5-m.item.json",
+    "sha256": "2c4fb130827803a96063467d17d83aa638d5ffcefc31faaffeeeb52fe5ccbcf3",
+    "changelog": "Metric-sized version of \"Generic bus shelter, 12 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-bicycle-shelter-3-5-m",
+    "name": "Generic bicycle shelter, 3.5 m",
+    "file": "generic-bicycle-shelter-3-5-m.item.json",
+    "sha256": "4b62ef24e30f247aa1d5b88429046fbd9a9a6245696a863eaa9e0c4f3f5f8b84",
+    "changelog": "Metric-sized version of \"Generic bicycle shelter, 12 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-covered-walkway-1-8-m-wide",
+    "name": "Generic covered walkway, 1.8 m wide",
+    "file": "generic-covered-walkway-1-8-m-wide.item.json",
+    "sha256": "9549eec9c6c15c1931e37a87b5374ed03269f4ea9f0fc27e733bb7659c43686d",
+    "changelog": "Metric-sized version of \"Generic covered walkway, 6 ft wide\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-dumpster-enclosure-3-5-x-3-m",
+    "name": "Generic dumpster enclosure, 3.5 x 3 m",
+    "file": "generic-dumpster-enclosure-3-5-x-3-m.item.json",
+    "sha256": "c8e3c57e0b74fe68c61ea9e88fe45e2350494576a2336d1a7bf3336b5d797140",
+    "changelog": "Metric-sized version of \"Generic dumpster enclosure, 12 x 10 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-parking-area-light-pole-7-5-m",
+    "name": "Generic parking area light pole, 7.5 m",
+    "file": "generic-parking-area-light-pole-7-5-m.item.json",
+    "sha256": "1aaa7d91c3a59642fa65926af35bbb5554fbf2c2af72b8b410ea31f23a80e3de",
+    "changelog": "Metric-sized version of \"Generic parking area light pole, 25 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-flagpole-9-m",
+    "name": "Generic flagpole, 9 m",
+    "file": "generic-flagpole-9-m.item.json",
+    "sha256": "80149dd780f20c83345d3315b84cc9b23391a092715f2f6633748edd0151af8b",
+    "changelog": "Metric-sized version of \"Generic flagpole, 30 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-monument-sign-3-5-m",
+    "name": "Generic monument sign, 3.5 m",
+    "file": "generic-monument-sign-3-5-m.item.json",
+    "sha256": "00c231d842bda5e81479d561c6f48f7b160782e8487e9c6b09f97547fde1a5ac",
+    "changelog": "Metric-sized version of \"Generic monument sign, 12 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-pylon-sign-7-5-m",
+    "name": "Generic pylon sign, 7.5 m",
+    "file": "generic-pylon-sign-7-5-m.item.json",
+    "sha256": "9790b1220e65da8d86b4c284ba841c0cbb2d46c3b435f3759763b8c6277f9df1",
+    "changelog": "Metric-sized version of \"Generic pylon sign, 25 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-long-planter-2-5-m",
+    "name": "Generic long planter, 2.5 m",
+    "file": "generic-long-planter-2-5-m.item.json",
+    "sha256": "8617e77b02109164ac6530e4907cc6f293dd3584fb09db2916f8e72b1509ad2e",
+    "changelog": "Metric-sized version of \"Generic long planter, 8 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-tree-grate-1-2-m-square",
+    "name": "Generic tree grate, 1.2 m square",
+    "file": "generic-tree-grate-1-2-m-square.item.json",
+    "sha256": "6c115ff2ccb90bd2a2c3be3511a3e5c50e61af3879ffff0b5dd1ce6586789efb",
+    "changelog": "Metric-sized version of \"Generic tree grate, 4 ft square\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-park-bench-with-back-1-8-m",
+    "name": "Generic park bench with back, 1.8 m",
+    "file": "generic-park-bench-with-back-1-8-m.item.json",
+    "sha256": "66e5b6629e50376652eecde8f019490b1dded9fbe22860e66a02b2a82ac612d8",
+    "changelog": "Metric-sized version of \"Generic park bench with back, 6 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-chain-link-fence-with-gate-2-5-m",
+    "name": "Generic chain link fence with gate, 2.5 m",
+    "file": "generic-chain-link-fence-with-gate-2-5-m.item.json",
+    "sha256": "0e6448c63ae3715cd9e2165ac7b30df7f3dca29b6d1d1b4eebf40a3ea1eab769",
+    "changelog": "Metric-sized version of \"Generic chain link fence with gate, 8 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-cantilever-sliding-gate-6-m",
+    "name": "Generic cantilever sliding gate, 6 m",
+    "file": "generic-cantilever-sliding-gate-6-m.item.json",
+    "sha256": "bd7f246510cf12ba6736a67d54aeed27ca00608324dbe765d907c755a1c0aa17",
+    "changelog": "Metric-sized version of \"Generic cantilever sliding gate, 20 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-guard-booth-1-8-x-2-5-m",
+    "name": "Generic guard booth, 1.8 x 2.5 m",
+    "file": "generic-guard-booth-1-8-x-2-5-m.item.json",
+    "sha256": "d314965a7389c5bc99f69a96a962282ca8b1f89af03aaed201b52d216b28cc40",
+    "changelog": "Metric-sized version of \"Generic guard booth, 6 x 8 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-segmental-retaining-wall-1-5-m",
+    "name": "Generic segmental retaining wall, 1.5 m",
+    "file": "generic-segmental-retaining-wall-1-5-m.item.json",
+    "sha256": "c076c42ef4fd26c4e5902e4fb748fe34313a7c5b3a36bb9bfb314ee9128936ae",
+    "changelog": "Metric-sized version of \"Generic segmental retaining wall, 5 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-bioswale-6-m",
+    "name": "Generic bioswale, 6 m",
+    "file": "generic-bioswale-6-m.item.json",
+    "sha256": "0bf6618e9da63a48c498615381fd9f073fca4b8248690bdd9f374435d8c0619a",
+    "changelog": "Metric-sized version of \"Generic bioswale, 20 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-drive-through-canopy-3-5-m",
+    "name": "Generic drive-through canopy, 3.5 m",
+    "file": "generic-drive-through-canopy-3-5-m.item.json",
+    "sha256": "4afecb985480fdf7c266f298823afad817d198a43734eab386d282375c427682",
+    "changelog": "Metric-sized version of \"Generic drive-through canopy, 12 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-loading-dock-3-x-3-m",
+    "name": "Generic loading dock, 3 x 3 m",
+    "file": "generic-loading-dock-3-x-3-m.item.json",
+    "sha256": "3e2d84d1b1025d0b38c9c028903bb69f6ff8f210be8d6998268faf1f8b80f2ab",
+    "changelog": "Metric-sized version of \"Generic loading dock, 10 x 10 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-stop-sign-750-mm-on-post",
+    "name": "Generic stop sign, 750 mm, on post",
+    "file": "generic-stop-sign-750-mm-on-post.item.json",
+    "sha256": "eeaf8130dcecaf3d30dfd46849ad5c983d83c9c619fbad01eb0fb4cf3b8a4433",
+    "changelog": "Metric-sized version of \"Generic stop sign, 30 in, on post\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-speed-limit-sign-600-x-750-mm-on-post",
+    "name": "Generic speed limit sign, 600 x 750 mm, on post",
+    "file": "generic-speed-limit-sign-600-x-750-mm-on-post.item.json",
+    "sha256": "3172bce6b43226263939adbeb249943edeaafc6bda39bef0bd6b6924b4400a60",
+    "changelog": "Metric-sized version of \"Generic speed limit sign, 24 x 30 in, on post\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-yield-sign-900-mm-on-post",
+    "name": "Generic yield sign, 900 mm, on post",
+    "file": "generic-yield-sign-900-mm-on-post.item.json",
+    "sha256": "823f04c7ff92061947150fc28027364ea26d16cfc259d26be94ee77b4c8a69a9",
+    "changelog": "Metric-sized version of \"Generic yield sign, 36 in, on post\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-one-way-sign-900-x-300-mm-on-post",
+    "name": "Generic one-way sign, 900 x 300 mm, on post",
+    "file": "generic-one-way-sign-900-x-300-mm-on-post.item.json",
+    "sha256": "6e6979297b1d5f88be620f083bbc90b0d22c2fb26d77dbc41bb04d914e4e3561",
+    "changelog": "Metric-sized version of \"Generic one-way sign, 36 x 12 in, on post\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-street-name-sign-250-x-900-mm-on-post",
+    "name": "Generic street name sign, 250 x 900 mm, on post",
+    "file": "generic-street-name-sign-250-x-900-mm-on-post.item.json",
+    "sha256": "c72cc72d79e58435078555af8acc547649f17db45f0bba0fee3e5db0ed2d750e",
+    "changelog": "Metric-sized version of \"Generic street name sign, 9 x 36 in, on post\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-pedestrian-crossing-sign-750-mm-on-post",
+    "name": "Generic pedestrian crossing sign, 750 mm, on post",
+    "file": "generic-pedestrian-crossing-sign-750-mm-on-post.item.json",
+    "sha256": "fa5c2c8b592c5667bfd1caf2f763838346db73ef96eb60c14f4649ea06212905",
+    "changelog": "Metric-sized version of \"Generic pedestrian crossing sign, 30 in, on post\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-parking-regulation-sign-300-x-450-mm-on-post",
+    "name": "Generic parking regulation sign, 300 x 450 mm, on post",
+    "file": "generic-parking-regulation-sign-300-x-450-mm-on-post.item.json",
+    "sha256": "c8bf82ca648dbdebcf358395c9a5d47391f90ebd568240da9a2b8a5e53fa7151",
+    "changelog": "Metric-sized version of \"Generic parking regulation sign, 12 x 18 in, on post\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-traffic-signal-pole-6-m-mast-arm",
+    "name": "Generic traffic signal pole, 6 m mast arm",
+    "file": "generic-traffic-signal-pole-6-m-mast-arm.item.json",
+    "sha256": "3b171b86d1601030364747a9d0fd012c5d61d4a2aad2f663f25144b7e4b166b8",
+    "changelog": "Metric-sized version of \"Generic traffic signal pole, 20 ft mast arm\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-cobra-head-street-light-9-m",
+    "name": "Generic cobra head street light, 9 m",
+    "file": "generic-cobra-head-street-light-9-m.item.json",
+    "sha256": "0a0f850d0851a2cf358b1f73ea863e4f06e8e010f21ccd73bcaea8031f53fc8c",
+    "changelog": "Metric-sized version of \"Generic cobra head street light, 30 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-decorative-street-light-4-5-m-single",
+    "name": "Generic decorative street light, 4.5 m, single",
+    "file": "generic-decorative-street-light-4-5-m-single.item.json",
+    "sha256": "e8c7cc69b0745da04b8a8c5b05c78b5bc4d5129b44dbe587e2a869747e1eccc2",
+    "changelog": "Metric-sized version of \"Generic decorative street light, 14 ft, single\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-double-arm-street-light-9-m",
+    "name": "Generic double-arm street light, 9 m",
+    "file": "generic-double-arm-street-light-9-m.item.json",
+    "sha256": "478e947753274fce18710d814e4909ad0e9a8b80e960d75840973fb24395a3f8",
+    "changelog": "Metric-sized version of \"Generic double-arm street light, 30 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-pedestrian-pole-light-3-5-m",
+    "name": "Generic pedestrian pole light, 3.5 m",
+    "file": "generic-pedestrian-pole-light-3-5-m.item.json",
+    "sha256": "ad17be666faac3e6f2332de8e0f4544edc006f2712f3811f2a9f7ea7b04856eb",
+    "changelog": "Metric-sized version of \"Generic pedestrian pole light, 12 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-curb-inlet-1-2-m",
+    "name": "Generic curb inlet, 1.2 m",
+    "file": "generic-curb-inlet-1-2-m.item.json",
+    "sha256": "fe6f30783c726c7b8240ac6260e7579a02b96dca0f476b74937576369b256571",
+    "changelog": "Metric-sized version of \"Generic curb inlet, 4 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-catch-basin-grate-600-x-600-mm",
+    "name": "Generic catch basin grate, 600 x 600 mm",
+    "file": "generic-catch-basin-grate-600-x-600-mm.item.json",
+    "sha256": "6ebfc8b917ef09bf4d2fad6661bde4ae0726aed7d963b804bfc395b9cc562aee",
+    "changelog": "Metric-sized version of \"Generic catch basin grate, 24 x 24 in\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-area-drain-300-mm-round",
+    "name": "Generic area drain, 300 mm round",
+    "file": "generic-area-drain-300-mm-round.item.json",
+    "sha256": "f564af48c3371136fb31655a7d5de8f0b8af138ba169423390a850feeb60b7db",
+    "changelog": "Metric-sized version of \"Generic area drain, 12 in round\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-manhole-cover-600-mm",
+    "name": "Generic manhole cover, 600 mm",
+    "file": "generic-manhole-cover-600-mm.item.json",
+    "sha256": "a85caf39192719d2fbe4bde025df10a69d6670a26c20499f7252ad271142d5c5",
+    "changelog": "Metric-sized version of \"Generic manhole cover, 24 in\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-storm-manhole-1-2-m",
+    "name": "Generic storm manhole, 1.2 m",
+    "file": "generic-storm-manhole-1-2-m.item.json",
+    "sha256": "bc6804d996d79c00504233b4e63eee2d8e753ce961ebd6c4f0d4976a6ee2ffb1",
+    "changelog": "Metric-sized version of \"Generic storm manhole, 48 in\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-culvert-headwall-900-mm-pipe",
+    "name": "Generic culvert headwall, 900 mm pipe",
+    "file": "generic-culvert-headwall-900-mm-pipe.item.json",
+    "sha256": "e348e409924d46f1a0c40d9ae1b230eda6294214e4e6a66d713949cf83b7b111",
+    "changelog": "Metric-sized version of \"Generic culvert headwall, 36 in pipe\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-cleanout-150-mm-flush",
+    "name": "Generic cleanout, 150 mm, flush",
+    "file": "generic-cleanout-150-mm-flush.item.json",
+    "sha256": "dbb3c144dadac7adb1a79cec518d9db47d3d68fe1d7a7f26dbed0ceb6fd684ab",
+    "changelog": "Metric-sized version of \"Generic cleanout, 6 in, flush\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-curb-and-gutter-section-3-m",
+    "name": "Generic curb and gutter section, 3 m",
+    "file": "generic-curb-and-gutter-section-3-m.item.json",
+    "sha256": "102a1af328b8768c0555d828cb84457b8fc9aea7fe3ed4317259176e176d4a11",
+    "changelog": "Metric-sized version of \"Generic curb and gutter section, 10 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-drop-inlet-900-x-900-mm",
+    "name": "Generic drop inlet, 900 x 900 mm",
+    "file": "generic-drop-inlet-900-x-900-mm.item.json",
+    "sha256": "90fe7d1cc235bdf2f4836837a1543da55a969b19e5cb73cfc216aba401ae1c43",
+    "changelog": "Metric-sized version of \"Generic drop inlet, 3 x 3 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-utility-pole-12-m",
+    "name": "Generic utility pole, 12 m",
+    "file": "generic-utility-pole-12-m.item.json",
+    "sha256": "f38a6d8f38aa8f56069ca3aa623956babfc8d6b45c29fe74e84250d76fb83bb0",
+    "changelog": "Metric-sized version of \"Generic utility pole, 40 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-street-valve-box-150-mm",
+    "name": "Generic street valve box, 150 mm",
+    "file": "generic-street-valve-box-150-mm.item.json",
+    "sha256": "9a23d05b28ec9b327674d9920b0ee4be062769c25268a66ab0d8b60156fb028a",
+    "changelog": "Metric-sized version of \"Generic street valve box, 6 in\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-windsock-3-5-m-pole-2-5-m-sock",
+    "name": "Generic windsock, 3.5 m pole, 2.5 m sock",
+    "file": "generic-windsock-3-5-m-pole-2-5-m-sock.item.json",
+    "sha256": "ebc62af6c351616a27af07c380679a332b2a2aa7f0fb329f3f937ab3be329973",
+    "changelog": "Metric-sized version of \"Generic windsock, 12 ft pole, 8 ft sock\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-windsock-4-5-m-pole-3-m-sock",
+    "name": "Generic windsock, 4.5 m pole, 3 m sock",
+    "file": "generic-windsock-4-5-m-pole-3-m-sock.item.json",
+    "sha256": "48824ca317340022a0af1d8eca9f2bd390bd7815e47b0060bfd36e1989cbad2e",
+    "changelog": "Metric-sized version of \"Generic windsock, 15 ft pole, 10 ft sock\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-windsock-6-m-pole-3-5-m-sock",
+    "name": "Generic windsock, 6 m pole, 3.5 m sock",
+    "file": "generic-windsock-6-m-pole-3-5-m-sock.item.json",
+    "sha256": "5ac35fdb51b022147f3e51212e0131508c8a7a4b6a84ce2d0b30a1916fd0f32b",
+    "changelog": "Metric-sized version of \"Generic windsock, 20 ft pole, 12 ft sock\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-guidance-sign-1-panel-450-mm",
+    "name": "Generic airfield guidance sign, 1 panel, 450 mm",
+    "file": "generic-airfield-guidance-sign-1-panel-450-mm.item.json",
+    "sha256": "4583586e5a4c06bc17f710bfe7689ec76f540bc315915ccd0be78324cac16067",
+    "changelog": "Metric-sized version of \"Generic airfield guidance sign, 1 panel, 18 in\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-guidance-sign-2-panel-600-mm",
+    "name": "Generic airfield guidance sign, 2 panel, 600 mm",
+    "file": "generic-airfield-guidance-sign-2-panel-600-mm.item.json",
+    "sha256": "a89e89a1ad37a280f2d908d7c50b6a5e48b0b0ad03acbf71061cf7fab6a3d769",
+    "changelog": "Metric-sized version of \"Generic airfield guidance sign, 2 panel, 24 in\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-guidance-sign-3-panel-750-mm",
+    "name": "Generic airfield guidance sign, 3 panel, 750 mm",
+    "file": "generic-airfield-guidance-sign-3-panel-750-mm.item.json",
+    "sha256": "ff87fb34ae078623d00735e28009ea0fe17646a4d428c1c9ae7c5ddf5b7213ae",
+    "changelog": "Metric-sized version of \"Generic airfield guidance sign, 3 panel, 30 in\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-guidance-sign-4-panel-750-mm",
+    "name": "Generic airfield guidance sign, 4 panel, 750 mm",
+    "file": "generic-airfield-guidance-sign-4-panel-750-mm.item.json",
+    "sha256": "4659a68b2abaaf48757bc1268712e925511a30f101f4cdbd128b7c7d3444a94a",
+    "changelog": "Metric-sized version of \"Generic airfield guidance sign, 4 panel, 30 in\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-apron-floodlight-mast-18-m-6-lamps",
+    "name": "Generic apron floodlight mast, 18 m, 6 lamps",
+    "file": "generic-apron-floodlight-mast-18-m-6-lamps.item.json",
+    "sha256": "95a80b4d7dec53a97631e6389fecd46e06236db9e59dd3d54b417c1767a2021d",
+    "changelog": "Metric-sized version of \"Generic apron floodlight mast, 60 ft, 6 lamps\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-apron-floodlight-mast-25-m-8-lamps",
+    "name": "Generic apron floodlight mast, 25 m, 8 lamps",
+    "file": "generic-apron-floodlight-mast-25-m-8-lamps.item.json",
+    "sha256": "ab996d9c35250a1cf25ff383d8b56a0797ffb2ee69fa22be87d63a6b80dc08ef",
+    "changelog": "Metric-sized version of \"Generic apron floodlight mast, 80 ft, 8 lamps\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-apron-floodlight-mast-30-m-12-lamps",
+    "name": "Generic apron floodlight mast, 30 m, 12 lamps",
+    "file": "generic-apron-floodlight-mast-30-m-12-lamps.item.json",
+    "sha256": "5acd901e3bf61b15cfee1877d91b33693d4dfc79088cffc2dd6dd0097b534eb9",
+    "changelog": "Metric-sized version of \"Generic apron floodlight mast, 100 ft, 12 lamps\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-curbside-departures-canopy-12-m-long",
+    "name": "Generic curbside departures canopy, 12 m long",
+    "file": "generic-curbside-departures-canopy-12-m-long.item.json",
+    "sha256": "dfff21d82de50b5fa578ac573c3f027cef22f213d18ca45a221b9c80cc606fad",
+    "changelog": "Metric-sized version of \"Generic curbside departures canopy, 40 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-curbside-departures-canopy-18-m-long",
+    "name": "Generic curbside departures canopy, 18 m long",
+    "file": "generic-curbside-departures-canopy-18-m-long.item.json",
+    "sha256": "c99665704752e01d90702e7ff2099c0c6bd6a42062896b39df34b060ba72da2e",
+    "changelog": "Metric-sized version of \"Generic curbside departures canopy, 60 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-curbside-departures-canopy-25-m-long",
+    "name": "Generic curbside departures canopy, 25 m long",
+    "file": "generic-curbside-departures-canopy-25-m-long.item.json",
+    "sha256": "7a15c6963d1df26741d91b94749a4ff4c76f015fa8de9db5dc733087a09c9a48",
+    "changelog": "Metric-sized version of \"Generic curbside departures canopy, 80 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-curbside-departures-canopy-30-m-long",
+    "name": "Generic curbside departures canopy, 30 m long",
+    "file": "generic-curbside-departures-canopy-30-m-long.item.json",
+    "sha256": "31eae23273f2e4add057bae285c78f58a9eebf853ea4a73b80e76062b22994e6",
+    "changelog": "Metric-sized version of \"Generic curbside departures canopy, 100 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-curbside-shelter-with-bench-2-5-m",
+    "name": "Generic curbside shelter with bench, 2.5 m",
+    "file": "generic-curbside-shelter-with-bench-2-5-m.item.json",
+    "sha256": "7929f038eb82f98ca086c7397ba0028f92e7fe1e30b68603c66f25311f7653d0",
+    "changelog": "Metric-sized version of \"Generic curbside shelter with bench, 8 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-curbside-shelter-with-bench-3-5-m",
+    "name": "Generic curbside shelter with bench, 3.5 m",
+    "file": "generic-curbside-shelter-with-bench-3-5-m.item.json",
+    "sha256": "d74e6f63f86959cad18d481c9022990b86ee2734bb42c08cba83c9a8e4579122",
+    "changelog": "Metric-sized version of \"Generic curbside shelter with bench, 12 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-curbside-shelter-with-bench-5-m",
+    "name": "Generic curbside shelter with bench, 5 m",
+    "file": "generic-curbside-shelter-with-bench-5-m.item.json",
+    "sha256": "defc590741638e57d0ff24fd082e2eb04e5aac16fcf4f3bb78f50b1461ad5074",
+    "changelog": "Metric-sized version of \"Generic curbside shelter with bench, 16 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-patio-dining-set-600-mm-table-2-chairs",
+    "name": "Generic patio dining set, 600 mm table, 2 chairs",
+    "file": "generic-patio-dining-set-600-mm-table-2-chairs.item.json",
+    "sha256": "ade95598e96b89119ac3ffc0f144538d2857dea0938b11609c13871b0b653cfd",
+    "changelog": "Metric-sized version of \"Generic patio dining set, 24 in table, 2 chairs\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-patio-dining-set-750-mm-table-2-chairs",
+    "name": "Generic patio dining set, 750 mm table, 2 chairs",
+    "file": "generic-patio-dining-set-750-mm-table-2-chairs.item.json",
+    "sha256": "10810d56b629e5a57682f3b887cc4881b102ab6798dc385039a04e3ac5bfca0e",
+    "changelog": "Metric-sized version of \"Generic patio dining set, 30 in table, 2 chairs\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-patio-dining-set-900-mm-table-4-chairs",
+    "name": "Generic patio dining set, 900 mm table, 4 chairs",
+    "file": "generic-patio-dining-set-900-mm-table-4-chairs.item.json",
+    "sha256": "9ea9174326cdc235c683ca1f70ee066b6c1b8fdfdb9b291eaae40220a615288b",
+    "changelog": "Metric-sized version of \"Generic patio dining set, 36 in table, 4 chairs\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-patio-dining-set-1-m-table-4-chairs",
+    "name": "Generic patio dining set, 1 m table, 4 chairs",
+    "file": "generic-patio-dining-set-1-m-table-4-chairs.item.json",
+    "sha256": "3ce1c8ec15f717d16017fbfff525c0779690177e2f117843bdf5f545d66adb28",
+    "changelog": "Metric-sized version of \"Generic patio dining set, 42 in table, 4 chairs\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-patio-dining-set-1-2-m-table-6-chairs",
+    "name": "Generic patio dining set, 1.2 m table, 6 chairs",
+    "file": "generic-patio-dining-set-1-2-m-table-6-chairs.item.json",
+    "sha256": "48c015e35c8b5636e242c85b3c1cbc24e9158134cdfa65ae4e64de9f79eb1623",
+    "changelog": "Metric-sized version of \"Generic patio dining set, 48 in table, 6 chairs\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-cantilever-patio-umbrella-2-5-m-canopy",
+    "name": "Generic cantilever patio umbrella, 2.5 m canopy",
+    "file": "generic-cantilever-patio-umbrella-2-5-m-canopy.item.json",
+    "sha256": "86f2f2c426478e6346d0eeeaa1e7e161b5208e737ae9922ce7e86fe40760543e",
+    "changelog": "Metric-sized version of \"Generic cantilever patio umbrella, 8 ft canopy\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-cantilever-patio-umbrella-3-m-canopy",
+    "name": "Generic cantilever patio umbrella, 3 m canopy",
+    "file": "generic-cantilever-patio-umbrella-3-m-canopy.item.json",
+    "sha256": "e9896101187e466cf3e5986886e9a8ad3f7c222b998dad4dd1f5fa151c4f1db9",
+    "changelog": "Metric-sized version of \"Generic cantilever patio umbrella, 9 ft canopy\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-cantilever-patio-umbrella-3-5-m-canopy",
+    "name": "Generic cantilever patio umbrella, 3.5 m canopy",
+    "file": "generic-cantilever-patio-umbrella-3-5-m-canopy.item.json",
+    "sha256": "d5178173643330171bfbcb7953f05ad6edb8c9f35e84e108941b17120ba25a26",
+    "changelog": "Metric-sized version of \"Generic cantilever patio umbrella, 11 ft canopy\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-gas-fire-table-750-mm-square",
+    "name": "Generic gas fire table, 750 mm square",
+    "file": "generic-gas-fire-table-750-mm-square.item.json",
+    "sha256": "aa6ffae7368788c63a4b20677ff9d6ceb7e57ae4701a8b236a693e29147f6448",
+    "changelog": "Metric-sized version of \"Generic gas fire table, 30 in square\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-gas-fire-table-900-mm-square",
+    "name": "Generic gas fire table, 900 mm square",
+    "file": "generic-gas-fire-table-900-mm-square.item.json",
+    "sha256": "48d5e7f1e369d446f2d004eb23af6436aa8a6a3144fd35fcf5c63db3b182beb5",
+    "changelog": "Metric-sized version of \"Generic gas fire table, 36 in square\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-gas-fire-table-1-2-x-0-6-m-rectangular",
+    "name": "Generic gas fire table, 1.2 x 0.6 m rectangular",
+    "file": "generic-gas-fire-table-1-2-x-0-6-m-rectangular.item.json",
+    "sha256": "7f541b517fca5bb6d14648fee6e8ab9e1358a2a358fec409e020c915459b7213",
+    "changelog": "Metric-sized version of \"Generic gas fire table, 48 x 24 in rectangular\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-glazed-entrance-vestibule-2-5-m-wide",
+    "name": "Generic glazed entrance vestibule, 2.5 m wide",
+    "file": "generic-glazed-entrance-vestibule-2-5-m-wide.item.json",
+    "sha256": "1c5044aa58fc8b48a1f0a5b174dd0e75f913d4873f921baccc343957b9cf6dee",
+    "changelog": "Metric-sized version of \"Generic glazed entrance vestibule, 8 ft wide\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-glazed-entrance-vestibule-3-m-wide",
+    "name": "Generic glazed entrance vestibule, 3 m wide",
+    "file": "generic-glazed-entrance-vestibule-3-m-wide.item.json",
+    "sha256": "b1b2d0fb0c8a10bb17f601a68a043fee2e192facd238f2e0d8dec02ed490688e",
+    "changelog": "Metric-sized version of \"Generic glazed entrance vestibule, 10 ft wide\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-glazed-entrance-vestibule-5-m-wide",
+    "name": "Generic glazed entrance vestibule, 5 m wide",
+    "file": "generic-glazed-entrance-vestibule-5-m-wide.item.json",
+    "sha256": "5676abae44daf4fe3deeb07c72dd4c21cd53d102540b3b6c88d875c96c821da9",
+    "changelog": "Metric-sized version of \"Generic glazed entrance vestibule, 16 ft wide\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-parking-gate-arm-2-5-m-arm",
+    "name": "Generic parking gate arm, 2.5 m arm",
+    "file": "generic-parking-gate-arm-2-5-m-arm.item.json",
+    "sha256": "70d1c52c67e0b9e006b8df6b863d54657e5f68f079c54fcdbb18bec5f7d21ccb",
+    "changelog": "Metric-sized version of \"Generic parking gate arm, 8 ft arm\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-parking-gate-arm-3-m-arm",
+    "name": "Generic parking gate arm, 3 m arm",
+    "file": "generic-parking-gate-arm-3-m-arm.item.json",
+    "sha256": "f80fe195be0e4888c77cb7ab0ccfdf20dc04201cdd0c699f28bd4133b2034123",
+    "changelog": "Metric-sized version of \"Generic parking gate arm, 10 ft arm\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-parking-gate-arm-3-5-m-arm",
+    "name": "Generic parking gate arm, 3.5 m arm",
+    "file": "generic-parking-gate-arm-3-5-m-arm.item.json",
+    "sha256": "86740425db6026886f6839deac8994887dc9f3cf111e7a324be6493722b017ca",
+    "changelog": "Metric-sized version of \"Generic parking gate arm, 12 ft arm\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-parking-gate-arm-4-5-m-arm",
+    "name": "Generic parking gate arm, 4.5 m arm",
+    "file": "generic-parking-gate-arm-4-5-m-arm.item.json",
+    "sha256": "8f06a7a500a48799013479f14bb2788ba39ee524aeee4bc38661e2512b4634a9",
+    "changelog": "Metric-sized version of \"Generic parking gate arm, 14 ft arm\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-plaza-retail-kiosk-1-8-x-1-8-m",
+    "name": "Generic plaza retail kiosk, 1.8 x 1.8 m",
+    "file": "generic-plaza-retail-kiosk-1-8-x-1-8-m.item.json",
+    "sha256": "3dddc632e22b3d7326b932284a1f9bf7d7b74c5fa85c92dac72aa5a79c1260cc",
+    "changelog": "Metric-sized version of \"Generic plaza retail kiosk, 6 x 6 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-plaza-retail-kiosk-2-5-x-2-5-m",
+    "name": "Generic plaza retail kiosk, 2.5 x 2.5 m",
+    "file": "generic-plaza-retail-kiosk-2-5-x-2-5-m.item.json",
+    "sha256": "f91102514e4f38446fa744a789c623c55ceefd66eb16c1dc01e325ef8366dbdb",
+    "changelog": "Metric-sized version of \"Generic plaza retail kiosk, 8 x 8 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-plaza-retail-kiosk-3-5-x-3-m",
+    "name": "Generic plaza retail kiosk, 3.5 x 3 m",
+    "file": "generic-plaza-retail-kiosk-3-5-x-3-m.item.json",
+    "sha256": "96ed576f1ccd2bb648be2c5bf30355136eecfef19f58bd893fce03dfcb4f0298",
+    "changelog": "Metric-sized version of \"Generic plaza retail kiosk, 12 x 10 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-vendor-cart-with-umbrella-1-2-m-cart",
+    "name": "Generic vendor cart with umbrella, 1.2 m cart",
+    "file": "generic-vendor-cart-with-umbrella-1-2-m-cart.item.json",
+    "sha256": "bce7a206514574b0d3a9acc45c78bd6f3cf3fb9de9e431fbedc083265e4407a2",
+    "changelog": "Metric-sized version of \"Generic vendor cart with umbrella, 48 in cart\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-vendor-cart-with-umbrella-1-5-m-cart",
+    "name": "Generic vendor cart with umbrella, 1.5 m cart",
+    "file": "generic-vendor-cart-with-umbrella-1-5-m-cart.item.json",
+    "sha256": "7da1649c6eba069da050f0f4367f270e37d4bc445ef295bd8ccf7d956a06595e",
+    "changelog": "Metric-sized version of \"Generic vendor cart with umbrella, 60 in cart\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-vendor-cart-with-umbrella-1-8-m-cart",
+    "name": "Generic vendor cart with umbrella, 1.8 m cart",
+    "file": "generic-vendor-cart-with-umbrella-1-8-m-cart.item.json",
+    "sha256": "21b4a198e5d81fab41b170e0f1e44fb400ce4ea469f921a789baa3a7a471bddb",
+    "changelog": "Metric-sized version of \"Generic vendor cart with umbrella, 72 in cart\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-plaza-planter-round-750-mm",
+    "name": "Generic plaza planter, round, 750 mm",
+    "file": "generic-plaza-planter-round-750-mm.item.json",
+    "sha256": "f1672b11c12669d5511617fed5ebd974c278d80c4e53461c89fab74b01fb8d34",
+    "changelog": "Metric-sized version of \"Generic plaza planter, round, 30 in\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-plaza-planter-round-1-2-m",
+    "name": "Generic plaza planter, round, 1.2 m",
+    "file": "generic-plaza-planter-round-1-2-m.item.json",
+    "sha256": "09e0dab539e49dd7ee8a0e3e52d4b33149c5f0ec1150a33e5de44073bc144f8f",
+    "changelog": "Metric-sized version of \"Generic plaza planter, round, 48 in\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-plaza-planter-long-1-8-x-0-6-m",
+    "name": "Generic plaza planter, long, 1.8 x 0.6 m",
+    "file": "generic-plaza-planter-long-1-8-x-0-6-m.item.json",
+    "sha256": "9e759f4d7441a9f39e733c79f9273ede863c52980de024a4e230e13b096bf9e8",
+    "changelog": "Metric-sized version of \"Generic plaza planter, long, 72 x 24 in\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-backless-plaza-bench-1-2-m",
+    "name": "Generic backless plaza bench, 1.2 m",
+    "file": "generic-backless-plaza-bench-1-2-m.item.json",
+    "sha256": "edd2ed9121b7fed80d490005e0cc99a6088dd5200088cf56b5cd99dfb837d02c",
+    "changelog": "Metric-sized version of \"Generic backless plaza bench, 4 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-backless-plaza-bench-1-8-m",
+    "name": "Generic backless plaza bench, 1.8 m",
+    "file": "generic-backless-plaza-bench-1-8-m.item.json",
+    "sha256": "d92696470ecf65ac06043e805c4dabb539ebc6641ad18a40a121368d192546c8",
+    "changelog": "Metric-sized version of \"Generic backless plaza bench, 6 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-backless-plaza-bench-2-5-m",
+    "name": "Generic backless plaza bench, 2.5 m",
+    "file": "generic-backless-plaza-bench-2-5-m.item.json",
+    "sha256": "bd2a1f9d6991b93d3bf3d830261ccaf7da4d231746e4755335234d2aabae40ba",
+    "changelog": "Metric-sized version of \"Generic backless plaza bench, 8 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-plaza-fountain-1-8-m-single-bowl",
+    "name": "Generic plaza fountain, 1.8 m, single bowl",
+    "file": "generic-plaza-fountain-1-8-m-single-bowl.item.json",
+    "sha256": "e9d5d8f5293000d2e97c1cc8ffa6696739ed7e0d1270e529fead9b731e777e37",
+    "changelog": "Metric-sized version of \"Generic plaza fountain, 6 ft, single bowl\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-plaza-fountain-3-m-two-tier",
+    "name": "Generic plaza fountain, 3 m, two tier",
+    "file": "generic-plaza-fountain-3-m-two-tier.item.json",
+    "sha256": "9686e4ca853a6767e5f0a3f0b83fe45d79fbe509b3721e06dd033c114b8c364e",
+    "changelog": "Metric-sized version of \"Generic plaza fountain, 10 ft, two tier\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-plaza-fountain-3-5-m-two-tier",
+    "name": "Generic plaza fountain, 3.5 m, two tier",
+    "file": "generic-plaza-fountain-3-5-m-two-tier.item.json",
+    "sha256": "74f71497b4b1ef280d03c5578a001611950ed65908d728dd33826e96e4d065aa",
+    "changelog": "Metric-sized version of \"Generic plaza fountain, 12 ft, two tier\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-plaza-directory-sign-1-m-wide",
+    "name": "Generic plaza directory sign, 1 m wide",
+    "file": "generic-plaza-directory-sign-1-m-wide.item.json",
+    "sha256": "27e834e9bc70107f5ff73e32527a7909f3851d178b37d7e793ed5e8700e0bfc9",
+    "changelog": "Metric-sized version of \"Generic plaza directory sign, 40 in wide\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-plaza-directory-sign-1-5-m-wide",
+    "name": "Generic plaza directory sign, 1.5 m wide",
+    "file": "generic-plaza-directory-sign-1-5-m-wide.item.json",
+    "sha256": "965fcdd5829bd19edb4e790349c25f52e4dfbb20e55c6a1e7b28a94809d152f7",
+    "changelog": "Metric-sized version of \"Generic plaza directory sign, 60 in wide\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-plaza-directory-sign-1-8-m-wide",
+    "name": "Generic plaza directory sign, 1.8 m wide",
+    "file": "generic-plaza-directory-sign-1-8-m-wide.item.json",
+    "sha256": "3d03dcba0541095c143160ebecea2c693005847f2791d989c78d3b2938bd2d12",
+    "changelog": "Metric-sized version of \"Generic plaza directory sign, 72 in wide\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-plaza-light-pole-3-5-m-single-arm",
+    "name": "Generic plaza light pole, 3.5 m, single arm",
+    "file": "generic-plaza-light-pole-3-5-m-single-arm.item.json",
+    "sha256": "ef3f5f96fe83ce78c7c06c4eadb3f56ebce1c4f3eee757c3c3c0cc6aec0ad148",
+    "changelog": "Metric-sized version of \"Generic plaza light pole, 12 ft, single arm\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-plaza-light-pole-5-m-single-arm",
+    "name": "Generic plaza light pole, 5 m, single arm",
+    "file": "generic-plaza-light-pole-5-m-single-arm.item.json",
+    "sha256": "fd54ac0199613e8032c8773f77a1d1aa0ba043768500bb42338296f8197950b9",
+    "changelog": "Metric-sized version of \"Generic plaza light pole, 16 ft, single arm\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-plaza-light-pole-6-m-twin-arm",
+    "name": "Generic plaza light pole, 6 m, twin arm",
+    "file": "generic-plaza-light-pole-6-m-twin-arm.item.json",
+    "sha256": "71536ed0a07735188f99d53f7ce4f25e2c612f82cebb5eb0d2d7c2230809364f",
+    "changelog": "Metric-sized version of \"Generic plaza light pole, 20 ft, twin arm\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-plaza-tree-in-grate-3-m-crown",
+    "name": "Generic plaza tree in grate, 3 m crown",
+    "file": "generic-plaza-tree-in-grate-3-m-crown.item.json",
+    "sha256": "91ec1b9a62d26a4ee901e8cf2b18d4ebd6166423259b707ca9d0f27c14279e8b",
+    "changelog": "Metric-sized version of \"Generic plaza tree in grate, 10 ft crown\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-plaza-tree-in-grate-4-5-m-crown",
+    "name": "Generic plaza tree in grate, 4.5 m crown",
+    "file": "generic-plaza-tree-in-grate-4-5-m-crown.item.json",
+    "sha256": "03c7b61bb2bedb4d475a363db192d676f383c2dcc511d3dd420b0346a571c841",
+    "changelog": "Metric-sized version of \"Generic plaza tree in grate, 14 ft crown\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-plaza-tree-in-grate-6-m-crown",
+    "name": "Generic plaza tree in grate, 6 m crown",
+    "file": "generic-plaza-tree-in-grate-6-m-crown.item.json",
+    "sha256": "36f64cd055dca55fb7ed1d5ee7ca3f28689f633b7d704f3b4694b4dcfb66b5e6",
+    "changelog": "Metric-sized version of \"Generic plaza tree in grate, 18 ft crown\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-transit-shelter-with-advertising-panel-3-m",
+    "name": "Generic transit shelter with advertising panel, 3 m",
+    "file": "generic-transit-shelter-with-advertising-panel-3-m.item.json",
+    "sha256": "1f82ab349d2e42814ba39a1c0345025c705e8c133af7009e202f691967d7f0f8",
+    "changelog": "Metric-sized version of \"Generic transit shelter with advertising panel, 10 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-transit-shelter-with-advertising-panel-4-5-m",
+    "name": "Generic transit shelter with advertising panel, 4.5 m",
+    "file": "generic-transit-shelter-with-advertising-panel-4-5-m.item.json",
+    "sha256": "1b231f864ccadc05d4757e7ea94df37a15bf90660bfb1cd3efb1d1967e2d02dc",
+    "changelog": "Metric-sized version of \"Generic transit shelter with advertising panel, 14 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-hospital-rooftop-helipad-9-m-touchdown",
+    "name": "Generic hospital rooftop helipad, 9 m touchdown",
+    "file": "generic-hospital-rooftop-helipad-9-m-touchdown.item.json",
+    "sha256": "ac6ea2a3740dbb5b1ff9e988aba20afaf6f5152ae744c1d222469bed0f85d8c5",
+    "changelog": "Metric-sized version of \"Generic hospital rooftop helipad, 30 ft touchdown\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-hospital-rooftop-helipad-12-m-touchdown",
+    "name": "Generic hospital rooftop helipad, 12 m touchdown",
+    "file": "generic-hospital-rooftop-helipad-12-m-touchdown.item.json",
+    "sha256": "b8b2916ddca216f8ece0a62439e61866a589177a09147753d8e7b11e0b5ff656",
+    "changelog": "Metric-sized version of \"Generic hospital rooftop helipad, 40 ft touchdown\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-hospital-rooftop-helipad-15-m-touchdown",
+    "name": "Generic hospital rooftop helipad, 15 m touchdown",
+    "file": "generic-hospital-rooftop-helipad-15-m-touchdown.item.json",
+    "sha256": "3e1ca7726b5ad74dc2425b77b65b83144c47d8d8e160d21d3f642ca2d0b706a8",
+    "changelog": "Metric-sized version of \"Generic hospital rooftop helipad, 50 ft touchdown\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-hospital-rooftop-helipad-18-m-touchdown",
+    "name": "Generic hospital rooftop helipad, 18 m touchdown",
+    "file": "generic-hospital-rooftop-helipad-18-m-touchdown.item.json",
+    "sha256": "2dced13b9f9756fa19f8bc43266f1755edf20ef9af9a6a517189988e743c8414",
+    "changelog": "Metric-sized version of \"Generic hospital rooftop helipad, 60 ft touchdown\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-hospital-emergency-entrance-canopy-5-m-canopy-1-door-pair",
+    "name": "Generic hospital emergency entrance canopy, 5 m canopy, 1 door pair",
+    "file": "generic-hospital-emergency-entrance-canopy-5-m-canopy-1-door-pair.item.json",
+    "sha256": "942a4acfccafd5eb03f2614612c6532ad1679ee22ad95c3e4db3c51b11a57c69",
+    "changelog": "Metric-sized version of \"Generic hospital emergency entrance canopy, 16 ft canopy, 1 door pair\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-hospital-emergency-entrance-canopy-7-5-m-canopy-2-door-pairs",
+    "name": "Generic hospital emergency entrance canopy, 7.5 m canopy, 2 door pairs",
+    "file": "generic-hospital-emergency-entrance-canopy-7-5-m-canopy-2-door-pairs.item.json",
+    "sha256": "5050f17099a3edc053af3db0b079682f6e6fe18b45295c0cb71a11eeb1525819",
+    "changelog": "Metric-sized version of \"Generic hospital emergency entrance canopy, 24 ft canopy, 2 door pairs\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-hospital-emergency-entrance-canopy-10-m-canopy-3-door-pairs",
+    "name": "Generic hospital emergency entrance canopy, 10 m canopy, 3 door pairs",
+    "file": "generic-hospital-emergency-entrance-canopy-10-m-canopy-3-door-pairs.item.json",
+    "sha256": "81d3fd1320802d748fe739f22519b07aaebe122aa31eff438a476c129421d857",
+    "changelog": "Metric-sized version of \"Generic hospital emergency entrance canopy, 32 ft canopy, 3 door pairs\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-hospital-campus-wayfinding-totem-4-panels-2-5-m",
+    "name": "Generic hospital campus wayfinding totem, 4 panels, 2.5 m",
+    "file": "generic-hospital-campus-wayfinding-totem-4-panels-2-5-m.item.json",
+    "sha256": "b723efc5a05e2eed64721cd463f712bcfc831547fee1364a5bccdf083473eda4",
+    "changelog": "Metric-sized version of \"Generic hospital campus wayfinding totem, 4 panels, 8 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-hospital-campus-wayfinding-totem-6-panels-3-m",
+    "name": "Generic hospital campus wayfinding totem, 6 panels, 3 m",
+    "file": "generic-hospital-campus-wayfinding-totem-6-panels-3-m.item.json",
+    "sha256": "680ba93207d07d8a71c3f7b676fa7a641f450a84d4fcb93d29e1d49dabfcb6a9",
+    "changelog": "Metric-sized version of \"Generic hospital campus wayfinding totem, 6 panels, 10 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-hospital-campus-wayfinding-totem-8-panels-3-5-m",
+    "name": "Generic hospital campus wayfinding totem, 8 panels, 3.5 m",
+    "file": "generic-hospital-campus-wayfinding-totem-8-panels-3-5-m.item.json",
+    "sha256": "eefdeec49d979c5c38fc86791ae857819a6da7585d107aeb4ea444845da4fefd",
+    "changelog": "Metric-sized version of \"Generic hospital campus wayfinding totem, 8 panels, 12 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-hospital-accessible-ramp-with-handrails-6-m-long-400-mm-rise",
+    "name": "Generic hospital accessible ramp with handrails, 6 m long, 400 mm rise",
+    "file": "generic-hospital-accessible-ramp-with-handrails-6-m-long-400-mm-rise.item.json",
+    "sha256": "566534bed96482888775f18246d16845b00abc9ff700d279446fcfe165b7fc59",
+    "changelog": "Metric-sized version of \"Generic hospital accessible ramp with handrails, 20 ft long, 15 in rise\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-hospital-accessible-ramp-with-handrails-9-m-long-600-mm-rise",
+    "name": "Generic hospital accessible ramp with handrails, 9 m long, 600 mm rise",
+    "file": "generic-hospital-accessible-ramp-with-handrails-9-m-long-600-mm-rise.item.json",
+    "sha256": "bc515b5352102e10e034b3481b3d01105a524027b4a81b9fc6df99a9e4144003",
+    "changelog": "Metric-sized version of \"Generic hospital accessible ramp with handrails, 30 ft long, 25 in rise\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-hospital-accessible-ramp-with-handrails-12-m-long-750-mm-rise",
+    "name": "Generic hospital accessible ramp with handrails, 12 m long, 750 mm rise",
+    "file": "generic-hospital-accessible-ramp-with-handrails-12-m-long-750-mm-rise.item.json",
+    "sha256": "19ca76f1cbe2971ad758c08b5e88bc5353fa15b54d8161ca11c15afefa97669a",
+    "changelog": "Metric-sized version of \"Generic hospital accessible ramp with handrails, 40 ft long, 30 in rise\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-healing-garden-pergola-3-x-3-m",
+    "name": "Generic healing garden pergola, 3 x 3 m",
+    "file": "generic-healing-garden-pergola-3-x-3-m.item.json",
+    "sha256": "7b976e69b8a1cad2253d60fe9742ce3162c6fc856593a75e2a63cdc9d0e3f353",
+    "changelog": "Metric-sized version of \"Generic healing garden pergola, 10 x 10 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-healing-garden-pergola-3-5-x-5-m",
+    "name": "Generic healing garden pergola, 3.5 x 5 m",
+    "file": "generic-healing-garden-pergola-3-5-x-5-m.item.json",
+    "sha256": "cdf40338784e7303f32aea0109a780970542606d894d8811b8ee29d7ff13edf2",
+    "changelog": "Metric-sized version of \"Generic healing garden pergola, 12 x 16 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-healing-garden-pergola-3-5-x-7-5-m",
+    "name": "Generic healing garden pergola, 3.5 x 7.5 m",
+    "file": "generic-healing-garden-pergola-3-5-x-7-5-m.item.json",
+    "sha256": "039fe013f4068ccfca7c35b4112fccea73b513d7034c03228cb95cafba951eff",
+    "changelog": "Metric-sized version of \"Generic healing garden pergola, 12 x 24 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-healing-garden-pergola-5-x-7-5-m-with-bench",
+    "name": "Generic healing garden pergola, 5 x 7.5 m with bench",
+    "file": "generic-healing-garden-pergola-5-x-7-5-m-with-bench.item.json",
+    "sha256": "1b28de9be7830858cfdedda8e1c18c52c12ef4ad56834a67bb586a6ecbe193a7",
+    "changelog": "Metric-sized version of \"Generic healing garden pergola, 16 x 24 ft with bench\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-tower-crane-mast-and-ballasted-base-1-5-m-mast-2-sections",
+    "name": "Generic tower crane mast and ballasted base, 1.5 m mast, 2 sections",
+    "file": "generic-tower-crane-mast-and-ballasted-base-1-5-m-mast-2-sections.item.json",
+    "sha256": "2315357718483775f08f6414d17dddabe975cb4a0be33d087ce995fa3341639e",
+    "changelog": "Metric-sized version of \"Generic tower crane mast and ballasted base, 4.5 ft mast, 2 sections\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-tower-crane-mast-and-ballasted-base-1-5-m-mast-3-sections",
+    "name": "Generic tower crane mast and ballasted base, 1.5 m mast, 3 sections",
+    "file": "generic-tower-crane-mast-and-ballasted-base-1-5-m-mast-3-sections.item.json",
+    "sha256": "d82213087e4b77326e913e0237f7561c4a5ef5d69d6139216b2dc10e1aa22980",
+    "changelog": "Metric-sized version of \"Generic tower crane mast and ballasted base, 4.5 ft mast, 3 sections\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-tower-crane-mast-and-ballasted-base-1-8-m-mast-3-sections",
+    "name": "Generic tower crane mast and ballasted base, 1.8 m mast, 3 sections",
+    "file": "generic-tower-crane-mast-and-ballasted-base-1-8-m-mast-3-sections.item.json",
+    "sha256": "b06dc87f29c6a668c701392fa5ce9327f753885fe92bf334555a532b368cc163",
+    "changelog": "Metric-sized version of \"Generic tower crane mast and ballasted base, 6 ft mast, 3 sections\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-tower-crane-mast-and-ballasted-base-2-5-m-mast-3-sections",
+    "name": "Generic tower crane mast and ballasted base, 2.5 m mast, 3 sections",
+    "file": "generic-tower-crane-mast-and-ballasted-base-2-5-m-mast-3-sections.item.json",
+    "sha256": "919329a9a6d5692bf409383c4821f6c30231cb9996b5b42d9cb5f9b533a53422",
+    "changelog": "Metric-sized version of \"Generic tower crane mast and ballasted base, 7.5 ft mast, 3 sections\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-construction-material-hoist-12-m-mast",
+    "name": "Generic construction material hoist, 12 m mast",
+    "file": "generic-construction-material-hoist-12-m-mast.item.json",
+    "sha256": "08d392f0734bc99228e5aeced68ee6badc27ec2e3320347b39ec7f8a43aac8f0",
+    "changelog": "Metric-sized version of \"Generic construction material hoist, 40 ft mast\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-construction-material-hoist-18-m-mast",
+    "name": "Generic construction material hoist, 18 m mast",
+    "file": "generic-construction-material-hoist-18-m-mast.item.json",
+    "sha256": "5bb28032c4b0df7c134dc0e285134ec0aaa7492c0a05b86b6414cfcff3f3696e",
+    "changelog": "Metric-sized version of \"Generic construction material hoist, 60 ft mast\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-construction-material-hoist-25-m-mast",
+    "name": "Generic construction material hoist, 25 m mast",
+    "file": "generic-construction-material-hoist-25-m-mast.item.json",
+    "sha256": "2c8966619819406930bfabfa2632c3bd93f13ac9b8d842e56bf5fc53746d2569",
+    "changelog": "Metric-sized version of \"Generic construction material hoist, 80 ft mast\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-construction-material-hoist-30-m-mast",
+    "name": "Generic construction material hoist, 30 m mast",
+    "file": "generic-construction-material-hoist-30-m-mast.item.json",
+    "sha256": "45222d3d385193b67a7c49389962ecf80f3bff607c7f647719cf8312417c686c",
+    "changelog": "Metric-sized version of \"Generic construction material hoist, 100 ft mast\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-construction-site-hoarding-2-5-m-high-5-m-run",
+    "name": "Generic construction site hoarding, 2.5 m high, 5 m run",
+    "file": "generic-construction-site-hoarding-2-5-m-high-5-m-run.item.json",
+    "sha256": "cc16a082e1c0ccccd70bacee03c627f83918bc6a039057c62bedcfff24117fe4",
+    "changelog": "Metric-sized version of \"Generic construction site hoarding, 8 ft high, 16 ft run\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-construction-site-hoarding-2-5-m-high-10-m-run",
+    "name": "Generic construction site hoarding, 2.5 m high, 10 m run",
+    "file": "generic-construction-site-hoarding-2-5-m-high-10-m-run.item.json",
+    "sha256": "66e6a1824c484669e2a953cc539f5ee6ce937766ff57e5b5947bd6c376eb68b8",
+    "changelog": "Metric-sized version of \"Generic construction site hoarding, 8 ft high, 32 ft run\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-construction-site-hoarding-3-m-high-5-m-run",
+    "name": "Generic construction site hoarding, 3 m high, 5 m run",
+    "file": "generic-construction-site-hoarding-3-m-high-5-m-run.item.json",
+    "sha256": "83a84326891a8d921cddb784155ed1f1a46a965df589469367ec8e5b2e1b6d25",
+    "changelog": "Metric-sized version of \"Generic construction site hoarding, 10 ft high, 16 ft run\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-construction-site-hoarding-3-m-high-10-m-run-with-viewing-windows",
+    "name": "Generic construction site hoarding, 3 m high, 10 m run with viewing windows",
+    "file": "generic-construction-site-hoarding-3-m-high-10-m-run-with-viewing-windows.item.json",
+    "sha256": "b834ca9878bf098b8a0fbc5db34349a81c7b0a6acd10ef0c3a7dbde696ab925b",
+    "changelog": "Metric-sized version of \"Generic construction site hoarding, 10 ft high, 32 ft run with viewing windows\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-temporary-construction-fence-2-m-high-3-panels",
+    "name": "Generic temporary construction fence, 2 m high, 3 panels",
+    "file": "generic-temporary-construction-fence-2-m-high-3-panels.item.json",
+    "sha256": "f3571a56227931782df7e9d73668f4a45567cc8088353dbcf6bf231d6f1c632f",
+    "changelog": "Metric-sized version of \"Generic temporary construction fence, 6.5 ft high, 3 panels\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-temporary-construction-fence-2-m-high-5-panels",
+    "name": "Generic temporary construction fence, 2 m high, 5 panels",
+    "file": "generic-temporary-construction-fence-2-m-high-5-panels.item.json",
+    "sha256": "1d326613b0e6d52664aa73d97e686433bf97a3377351bc5597b4d126789b2d4c",
+    "changelog": "Metric-sized version of \"Generic temporary construction fence, 6.5 ft high, 5 panels\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-temporary-construction-fence-2-5-m-high-3-panels",
+    "name": "Generic temporary construction fence, 2.5 m high, 3 panels",
+    "file": "generic-temporary-construction-fence-2-5-m-high-3-panels.item.json",
+    "sha256": "066add5a4a2196dda2b7a1fcf255ce129713b628353f90eedab81c012e29e68f",
+    "changelog": "Metric-sized version of \"Generic temporary construction fence, 8 ft high, 3 panels\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-temporary-construction-fence-2-5-m-high-5-panels-with-screen",
+    "name": "Generic temporary construction fence, 2.5 m high, 5 panels with screen",
+    "file": "generic-temporary-construction-fence-2-5-m-high-5-panels-with-screen.item.json",
+    "sha256": "69bb8f9d79c2b969e19ac2959908642ced8c1c9900d47c363b5bd4c4247331d6",
+    "changelog": "Metric-sized version of \"Generic temporary construction fence, 8 ft high, 5 panels with screen\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-construction-site-swing-gate-3-5-m-opening",
+    "name": "Generic construction site swing gate, 3.5 m opening",
+    "file": "generic-construction-site-swing-gate-3-5-m-opening.item.json",
+    "sha256": "a012a87b7aa0278c849187d8e39700108c902738dbf152c6dd582496e7b5b87d",
+    "changelog": "Metric-sized version of \"Generic construction site swing gate, 12 ft opening\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-construction-site-swing-gate-5-m-opening",
+    "name": "Generic construction site swing gate, 5 m opening",
+    "file": "generic-construction-site-swing-gate-5-m-opening.item.json",
+    "sha256": "1fe5dedf19cad2799896ea346739d3bcf6324717de95c0b074e1a4aeb9f3a831",
+    "changelog": "Metric-sized version of \"Generic construction site swing gate, 16 ft opening\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-construction-site-swing-gate-6-m-opening",
+    "name": "Generic construction site swing gate, 6 m opening",
+    "file": "generic-construction-site-swing-gate-6-m-opening.item.json",
+    "sha256": "1e87c19be862f1ffd2fddd549ac89db18ce6103450ef0e6133c700a8d3f17db3",
+    "changelog": "Metric-sized version of \"Generic construction site swing gate, 20 ft opening\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-construction-site-swing-gate-7-5-m-opening",
+    "name": "Generic construction site swing gate, 7.5 m opening",
+    "file": "generic-construction-site-swing-gate-7-5-m-opening.item.json",
+    "sha256": "ff818ada36fec5229199d62bf07b21260253d4d2777018a2b4dcaf95903e6825",
+    "changelog": "Metric-sized version of \"Generic construction site swing gate, 24 ft opening\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-construction-site-sliding-gate-5-m-opening",
+    "name": "Generic construction site sliding gate, 5 m opening",
+    "file": "generic-construction-site-sliding-gate-5-m-opening.item.json",
+    "sha256": "88f428b3870779ee87144083f7d323d33c43fde1db78b85cf0d0f1503558835c",
+    "changelog": "Metric-sized version of \"Generic construction site sliding gate, 16 ft opening\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-construction-site-sliding-gate-7-5-m-opening",
+    "name": "Generic construction site sliding gate, 7.5 m opening",
+    "file": "generic-construction-site-sliding-gate-7-5-m-opening.item.json",
+    "sha256": "f366a10ab6d71cab31b22d8516df77cdc5843fa721b4e5f0289efa71900ed483",
+    "changelog": "Metric-sized version of \"Generic construction site sliding gate, 24 ft opening\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-construction-site-sliding-gate-10-m-opening",
+    "name": "Generic construction site sliding gate, 10 m opening",
+    "file": "generic-construction-site-sliding-gate-10-m-opening.item.json",
+    "sha256": "95dfde0e5a82088ee6edc31a23430f6e85e66a7aaa7190df817baf7f5018756b",
+    "changelog": "Metric-sized version of \"Generic construction site sliding gate, 32 ft opening\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-wheel-wash-bay-9-m-long",
+    "name": "Generic site wheel wash bay, 9 m long",
+    "file": "generic-site-wheel-wash-bay-9-m-long.item.json",
+    "sha256": "3aa3f80f7fd828f88c5c26bd89039e595998e1516f8c5992930bd85ea1c42e62",
+    "changelog": "Metric-sized version of \"Generic site wheel wash bay, 30 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-wheel-wash-bay-12-m-long",
+    "name": "Generic site wheel wash bay, 12 m long",
+    "file": "generic-site-wheel-wash-bay-12-m-long.item.json",
+    "sha256": "7fd2c99558e53295ffa57e5141e8fbbb038d6174a8b011842ae2dc8521c201ea",
+    "changelog": "Metric-sized version of \"Generic site wheel wash bay, 40 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-wheel-wash-bay-15-m-long",
+    "name": "Generic site wheel wash bay, 15 m long",
+    "file": "generic-site-wheel-wash-bay-15-m-long.item.json",
+    "sha256": "49c009c4ca876ad84b4d6be214292cb1989ec61e90d58f5b74c2bac599e29ae4",
+    "changelog": "Metric-sized version of \"Generic site wheel wash bay, 50 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-portable-site-office-3-m-long",
+    "name": "Generic portable site office, 3 m long",
+    "file": "generic-portable-site-office-3-m-long.item.json",
+    "sha256": "e8d5d95dc17addea01a8b62a6af823f3db94f634b10eb6248aa8aefed5270757",
+    "changelog": "Metric-sized version of \"Generic portable site office, 10 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-portable-site-office-5-m-long",
+    "name": "Generic portable site office, 5 m long",
+    "file": "generic-portable-site-office-5-m-long.item.json",
+    "sha256": "40597cbc4949451dc6450cffa7a100687b5ac0ed4ffc9ba7bf8b7a99baa7a9b5",
+    "changelog": "Metric-sized version of \"Generic portable site office, 16 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-portable-site-office-7-5-m-long",
+    "name": "Generic portable site office, 7.5 m long",
+    "file": "generic-portable-site-office-7-5-m-long.item.json",
+    "sha256": "9dba7957bc4fe27ff65640605e298e05e942dc4f44defcac740f662d0f4c1341",
+    "changelog": "Metric-sized version of \"Generic portable site office, 24 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-portable-site-office-10-m-long",
+    "name": "Generic portable site office, 10 m long",
+    "file": "generic-portable-site-office-10-m-long.item.json",
+    "sha256": "608c837871487603daff85df1aad6ccef1c79c574ce3647f32ff335448f6fbc4",
+    "changelog": "Metric-sized version of \"Generic portable site office, 32 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-shipping-container-3-m",
+    "name": "Generic site shipping container, 3 m",
+    "file": "generic-site-shipping-container-3-m.item.json",
+    "sha256": "672d786f827f9d578b2a50bf091beef507aeb7c70b78245ecc00d4d91503a649",
+    "changelog": "Metric-sized version of \"Generic site shipping container, 10 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-shipping-container-6-m",
+    "name": "Generic site shipping container, 6 m",
+    "file": "generic-site-shipping-container-6-m.item.json",
+    "sha256": "261c67f486a37d6c0703b6306720309bff2c367e8857e6fbd6fdaa932c3a02b7",
+    "changelog": "Metric-sized version of \"Generic site shipping container, 20 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-shipping-container-12-m",
+    "name": "Generic site shipping container, 12 m",
+    "file": "generic-site-shipping-container-12-m.item.json",
+    "sha256": "baebb1f0de68e0623e83bbe324286d9a22a7abcabd98119da5cdeafa36b5b8ca",
+    "changelog": "Metric-sized version of \"Generic site shipping container, 40 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-shipping-container-12-m-high-cube",
+    "name": "Generic site shipping container, 12 m high cube",
+    "file": "generic-site-shipping-container-12-m-high-cube.item.json",
+    "sha256": "9e787f3de42f97c3007a084a7009c0621225d88e122ac2887e7f3fba0e0d331a",
+    "changelog": "Metric-sized version of \"Generic site shipping container, 40 ft high cube\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-covered-pedestrian-walkway-5-m-long",
+    "name": "Generic site covered pedestrian walkway, 5 m long",
+    "file": "generic-site-covered-pedestrian-walkway-5-m-long.item.json",
+    "sha256": "d5d2fabd10111d9174cac7939d0fa2015a1b0c82a3e6b52087b427d27201c497",
+    "changelog": "Metric-sized version of \"Generic site covered pedestrian walkway, 16 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-covered-pedestrian-walkway-7-5-m-long",
+    "name": "Generic site covered pedestrian walkway, 7.5 m long",
+    "file": "generic-site-covered-pedestrian-walkway-7-5-m-long.item.json",
+    "sha256": "a9f26c75ce24990c8e212ed8c77671fb550e47569ad6adfb48c5dfbf486b4d2b",
+    "changelog": "Metric-sized version of \"Generic site covered pedestrian walkway, 24 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-covered-pedestrian-walkway-10-m-long",
+    "name": "Generic site covered pedestrian walkway, 10 m long",
+    "file": "generic-site-covered-pedestrian-walkway-10-m-long.item.json",
+    "sha256": "45f5c604d6cdf08f08d8d845d3c823996b146f42c66b8bacb35e64ce51c423ce",
+    "changelog": "Metric-sized version of \"Generic site covered pedestrian walkway, 32 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-covered-pedestrian-walkway-12-m-long",
+    "name": "Generic site covered pedestrian walkway, 12 m long",
+    "file": "generic-site-covered-pedestrian-walkway-12-m-long.item.json",
+    "sha256": "4f77e08acc51f8bf09c3899d8b7fbb81e0ec4eb834701cdb28cf9b49864129e0",
+    "changelog": "Metric-sized version of \"Generic site covered pedestrian walkway, 40 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-debris-chute-6-m-long",
+    "name": "Generic site debris chute, 6 m long",
+    "file": "generic-site-debris-chute-6-m-long.item.json",
+    "sha256": "d4a9b31e8f3bb97481c3f268527cf1a64d6444853580f09231e93a7bb7e29fb3",
+    "changelog": "Metric-sized version of \"Generic site debris chute, 20 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-debris-chute-9-m-long",
+    "name": "Generic site debris chute, 9 m long",
+    "file": "generic-site-debris-chute-9-m-long.item.json",
+    "sha256": "653e87f3e5392f407825390054ea92e8d64fd48fcb13404306c3ab58ad1b2bf0",
+    "changelog": "Metric-sized version of \"Generic site debris chute, 30 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-debris-chute-12-m-long",
+    "name": "Generic site debris chute, 12 m long",
+    "file": "generic-site-debris-chute-12-m-long.item.json",
+    "sha256": "9201e0d6f6b86eff414fe0bbd5e30ef753a1dc564670e1b4be212b853bd2e0c0",
+    "changelog": "Metric-sized version of \"Generic site debris chute, 40 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-notice-board-on-posts-2-5-x-1-2-m",
+    "name": "Generic site notice board on posts, 2.5 x 1.2 m",
+    "file": "generic-site-notice-board-on-posts-2-5-x-1-2-m.item.json",
+    "sha256": "d1b95a1ae660a31ad1a6459476b76d35143ec41b74860fb5d61ad19bc3c21a64",
+    "changelog": "Metric-sized version of \"Generic site notice board on posts, 8 x 4 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-notice-board-on-posts-3-5-x-1-8-m",
+    "name": "Generic site notice board on posts, 3.5 x 1.8 m",
+    "file": "generic-site-notice-board-on-posts-3-5-x-1-8-m.item.json",
+    "sha256": "4d36684e6d9f6f1b951119400c91026cad27273b007d4aeeb3f338df9efadc2b",
+    "changelog": "Metric-sized version of \"Generic site notice board on posts, 12 x 6 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-notice-board-on-posts-5-x-2-5-m-with-lights",
+    "name": "Generic site notice board on posts, 5 x 2.5 m with lights",
+    "file": "generic-site-notice-board-on-posts-5-x-2-5-m-with-lights.item.json",
+    "sha256": "a3ad03e44047130c0fdce161baf1b7b12d92e97afe2a2e9f7ebb15a4ab37a376",
+    "changelog": "Metric-sized version of \"Generic site notice board on posts, 16 x 8 ft with lights\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-precast-barrier-run-0-3-x-3-m-800-mm-tall",
+    "name": "Generic site precast barrier run, 0.3 x 3 m, 800 mm tall",
+    "file": "generic-site-precast-barrier-run-0-3-x-3-m-800-mm-tall.item.json",
+    "sha256": "07b2c835394977e0f19102d99a7aabfbc919a63c14e9c81bcab5b51f804d2303",
+    "changelog": "Metric-sized version of \"Generic site precast barrier run, 1 x 10 ft, 32 in tall\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-precast-barrier-run-0-9-x-3-m-800-mm-tall",
+    "name": "Generic site precast barrier run, 0.9 x 3 m, 800 mm tall",
+    "file": "generic-site-precast-barrier-run-0-9-x-3-m-800-mm-tall.item.json",
+    "sha256": "51a8f6f7fbdbfc9e1dd2e259d2627bde53c05cdf975e556a5d28d5ca4595326a",
+    "changelog": "Metric-sized version of \"Generic site precast barrier run, 3 x 10 ft, 32 in tall\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-precast-barrier-run-0-3-x-3-5-m-1-m-tall",
+    "name": "Generic site precast barrier run, 0.3 x 3.5 m, 1 m tall",
+    "file": "generic-site-precast-barrier-run-0-3-x-3-5-m-1-m-tall.item.json",
+    "sha256": "3d36fe504ce1d04796af3c7d539f354fa4ee53105d5491b0a8ec718634ad14b8",
+    "changelog": "Metric-sized version of \"Generic site precast barrier run, 1 x 12 ft, 42 in tall\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-precast-barrier-run-1-2-x-1-8-m-600-mm-tall",
+    "name": "Generic site precast barrier run, 1.2 x 1.8 m, 600 mm tall",
+    "file": "generic-site-precast-barrier-run-1-2-x-1-8-m-600-mm-tall.item.json",
+    "sha256": "85790142948d0ce8ba435dfe3de6a7962e7e3f314b108ccab25e8659b8b6451e",
+    "changelog": "Metric-sized version of \"Generic site precast barrier run, 4 x 6 ft, 24 in tall\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-stair-tower-2-5-m-high",
+    "name": "Generic site stair tower, 2.5 m high",
+    "file": "generic-site-stair-tower-2-5-m-high.item.json",
+    "sha256": "379ebb1db66c9dba38515baab24019393231b32aeea8ecaa7705cbcf30b21374",
+    "changelog": "Metric-sized version of \"Generic site stair tower, 8 ft high\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-stair-tower-3-5-m-high",
+    "name": "Generic site stair tower, 3.5 m high",
+    "file": "generic-site-stair-tower-3-5-m-high.item.json",
+    "sha256": "9c6bc015a7aae26c11ae59c73cff81b6971eb35dc9cc1a0aed1d47fe7ad95069",
+    "changelog": "Metric-sized version of \"Generic site stair tower, 12 ft high\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-stair-tower-5-m-high",
+    "name": "Generic site stair tower, 5 m high",
+    "file": "generic-site-stair-tower-5-m-high.item.json",
+    "sha256": "e18b084c969eb47c3a7929b7229e30cefc433d83541120c2326fa3a5af501e27",
+    "changelog": "Metric-sized version of \"Generic site stair tower, 16 ft high\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-site-stair-tower-6-m-high",
+    "name": "Generic site stair tower, 6 m high",
+    "file": "generic-site-stair-tower-6-m-high.item.json",
+    "sha256": "9c9690897c95582ded48bdb7e1460ddf7fa317a6e3a124436a6107785facf9cb",
+    "changelog": "Metric-sized version of \"Generic site stair tower, 20 ft high\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-haul-road-safety-berm-1-2-m-high",
+    "name": "Generic mine haul-road safety berm, 1.2 m high",
+    "file": "generic-mine-haul-road-safety-berm-1-2-m-high.item.json",
+    "sha256": "0af49ea955b10f5d14aa4bfe0b6c04c87cb61efc407414a81845915aea209504",
+    "changelog": "Metric-sized version of \"Generic mine haul-road safety berm, 4 ft high\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-haul-road-safety-berm-1-5-m-high",
+    "name": "Generic mine haul-road safety berm, 1.5 m high",
+    "file": "generic-mine-haul-road-safety-berm-1-5-m-high.item.json",
+    "sha256": "ab939d08d470f273278a542a5ca7ed7bbd56ca480d7e7f9092f9c713b19c8b52",
+    "changelog": "Metric-sized version of \"Generic mine haul-road safety berm, 5 ft high\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-haul-road-safety-berm-1-8-m-high",
+    "name": "Generic mine haul-road safety berm, 1.8 m high",
+    "file": "generic-mine-haul-road-safety-berm-1-8-m-high.item.json",
+    "sha256": "1768dabcca61612a11f0dd9e20491c09acf5bab83f8b3a196c39a41e0f5eb163",
+    "changelog": "Metric-sized version of \"Generic mine haul-road safety berm, 6 ft high\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-haul-road-safety-berm-2-m-high",
+    "name": "Generic mine haul-road safety berm, 2 m high",
+    "file": "generic-mine-haul-road-safety-berm-2-m-high.item.json",
+    "sha256": "4c9323fef4fc42fdae182750989c39dae20352d2569af7775066750584ada4d0",
+    "changelog": "Metric-sized version of \"Generic mine haul-road safety berm, 7 ft high\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-ore-stockpile-12-m-base",
+    "name": "Generic mine ore stockpile, 12 m base",
+    "file": "generic-mine-ore-stockpile-12-m-base.item.json",
+    "sha256": "bea1d03bce8b71679cb5757569cde4bf104bbc09b0a5bb39fbc7715495728a35",
+    "changelog": "Metric-sized version of \"Generic mine ore stockpile, 40 ft base\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-ore-stockpile-18-m-base",
+    "name": "Generic mine ore stockpile, 18 m base",
+    "file": "generic-mine-ore-stockpile-18-m-base.item.json",
+    "sha256": "6a05d803a9dbe48f6f16567f1f82b9ddcdea933b05478d71b9e33d5df2227a48",
+    "changelog": "Metric-sized version of \"Generic mine ore stockpile, 60 ft base\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-ore-stockpile-25-m-base",
+    "name": "Generic mine ore stockpile, 25 m base",
+    "file": "generic-mine-ore-stockpile-25-m-base.item.json",
+    "sha256": "15db1317173e6d38a772eb7a340995baa2a880f137f3e6d7a3170fb39103d223",
+    "changelog": "Metric-sized version of \"Generic mine ore stockpile, 80 ft base\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-ore-stockpile-30-m-base",
+    "name": "Generic mine ore stockpile, 30 m base",
+    "file": "generic-mine-ore-stockpile-30-m-base.item.json",
+    "sha256": "6fee2cb0258d19ab48884d4995fa626ead243677058c348a9a3f23b920d140f5",
+    "changelog": "Metric-sized version of \"Generic mine ore stockpile, 100 ft base\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-ore-stockpile-35-m-base",
+    "name": "Generic mine ore stockpile, 35 m base",
+    "file": "generic-mine-ore-stockpile-35-m-base.item.json",
+    "sha256": "b335a8c536865e0c5954b4b495d306c9de58a4b755e1794bc9fb2692b974decd",
+    "changelog": "Metric-sized version of \"Generic mine ore stockpile, 120 ft base\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-weighbridge-15-m-deck",
+    "name": "Generic mine weighbridge, 15 m deck",
+    "file": "generic-mine-weighbridge-15-m-deck.item.json",
+    "sha256": "f71c0325d3ce01e49dcbc819b7f8b2831d2369d31a5c2f74fa5ac5c64f8dafd2",
+    "changelog": "Metric-sized version of \"Generic mine weighbridge, 50 ft deck\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-weighbridge-18-m-deck",
+    "name": "Generic mine weighbridge, 18 m deck",
+    "file": "generic-mine-weighbridge-18-m-deck.item.json",
+    "sha256": "3adf51dda0849bf27d695c51c301fb5ec5ac8177b8f9931086f23c04742404da",
+    "changelog": "Metric-sized version of \"Generic mine weighbridge, 60 ft deck\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-weighbridge-25-m-deck",
+    "name": "Generic mine weighbridge, 25 m deck",
+    "file": "generic-mine-weighbridge-25-m-deck.item.json",
+    "sha256": "834dfc1b7abf2c23b308b605c0e6c35519f2f938ad9ad8b09d9b8179439a992a",
+    "changelog": "Metric-sized version of \"Generic mine weighbridge, 80 ft deck\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-weighbridge-30-m-deck",
+    "name": "Generic mine weighbridge, 30 m deck",
+    "file": "generic-mine-weighbridge-30-m-deck.item.json",
+    "sha256": "09ab569581259044f89cdbf96df213fcb827243c4a4bd0814830265ae042e730",
+    "changelog": "Metric-sized version of \"Generic mine weighbridge, 100 ft deck\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-haul-road-sign-stop-octagon-1-2-m",
+    "name": "Generic mine haul-road sign, stop octagon, 1.2 m",
+    "file": "generic-mine-haul-road-sign-stop-octagon-1-2-m.item.json",
+    "sha256": "9ec8e4432d30617fe42655af0128783c7d931b1a7d1574163f7c27c27fcade38",
+    "changelog": "Metric-sized version of \"Generic mine haul-road sign, stop octagon, 48 in\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-haul-road-sign-speed-circle-1-2-m",
+    "name": "Generic mine haul-road sign, speed circle, 1.2 m",
+    "file": "generic-mine-haul-road-sign-speed-circle-1-2-m.item.json",
+    "sha256": "0efffa8a1d312769f982e8ad9b7354e06878bf87ce1f78a049fb9f7661599ee7",
+    "changelog": "Metric-sized version of \"Generic mine haul-road sign, speed circle, 48 in\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-haul-road-sign-give-way-triangle-1-5-m",
+    "name": "Generic mine haul-road sign, give-way triangle, 1.5 m",
+    "file": "generic-mine-haul-road-sign-give-way-triangle-1-5-m.item.json",
+    "sha256": "9c0f9cc9e557afe5d42104d16453f5ca8f7411910a5f6ad814455d6f6c477849",
+    "changelog": "Metric-sized version of \"Generic mine haul-road sign, give-way triangle, 60 in\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-haul-road-sign-multi-sign-board-0-9-x-2-5-m",
+    "name": "Generic mine haul-road sign, multi-sign board, 0.9 x 2.5 m",
+    "file": "generic-mine-haul-road-sign-multi-sign-board-0-9-x-2-5-m.item.json",
+    "sha256": "af42f69ffc2eca1a704394ef102a59e44a2de64212e9039fda8acc6bd9e7728d",
+    "changelog": "Metric-sized version of \"Generic mine haul-road sign, multi-sign board, 36 x 96 in\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-decline-portal-4-5-m-opening",
+    "name": "Generic mine decline portal, 4.5 m opening",
+    "file": "generic-mine-decline-portal-4-5-m-opening.item.json",
+    "sha256": "9992ddcc92b81e366271eb3ee72bcee0721fadf0745b8bcb040948364549bef1",
+    "changelog": "Metric-sized version of \"Generic mine decline portal, 14 ft opening\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-decline-portal-6-m-opening",
+    "name": "Generic mine decline portal, 6 m opening",
+    "file": "generic-mine-decline-portal-6-m-opening.item.json",
+    "sha256": "0729ff4f2676a0b8e520424b72cd0003c53db8560dcbe655c58c64e8b0db07a3",
+    "changelog": "Metric-sized version of \"Generic mine decline portal, 18 ft opening\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-decline-portal-7-5-m-opening",
+    "name": "Generic mine decline portal, 7.5 m opening",
+    "file": "generic-mine-decline-portal-7-5-m-opening.item.json",
+    "sha256": "3846fcc4ca188682b15ee43fedde0f21dbbcd53cc9e20662347f20e07ef32dc8",
+    "changelog": "Metric-sized version of \"Generic mine decline portal, 24 ft opening\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-change-building-12-m-long",
+    "name": "Generic mine change building, 12 m long",
+    "file": "generic-mine-change-building-12-m-long.item.json",
+    "sha256": "6a01342b004b0b1d61003f3c2162f2010b47034494377149bc6521dce0087a64",
+    "changelog": "Metric-sized version of \"Generic mine change building, 40 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-change-building-18-m-long",
+    "name": "Generic mine change building, 18 m long",
+    "file": "generic-mine-change-building-18-m-long.item.json",
+    "sha256": "1e963eb7b2c62d98640e3c59cc2b733d3702ea43ebab8667dd3aada339fada64",
+    "changelog": "Metric-sized version of \"Generic mine change building, 60 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-change-building-25-m-long",
+    "name": "Generic mine change building, 25 m long",
+    "file": "generic-mine-change-building-25-m-long.item.json",
+    "sha256": "6794642aa8d2b95b95a56abb8312c94fd385a2377e8481706e511e8055192367",
+    "changelog": "Metric-sized version of \"Generic mine change building, 80 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-headframe-18-m-tall",
+    "name": "Generic mine headframe, 18 m tall",
+    "file": "generic-mine-headframe-18-m-tall.item.json",
+    "sha256": "e487d1990b85c6f6dca4fbec0630314b0d3a262551ef11387d0f43139bb2f3ec",
+    "changelog": "Metric-sized version of \"Generic mine headframe, 60 ft tall\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-headframe-30-m-tall",
+    "name": "Generic mine headframe, 30 m tall",
+    "file": "generic-mine-headframe-30-m-tall.item.json",
+    "sha256": "025834f620618312c137d0712846c01363268684a3d26cc23922327fb1c41d4e",
+    "changelog": "Metric-sized version of \"Generic mine headframe, 90 ft tall\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-headframe-35-m-tall",
+    "name": "Generic mine headframe, 35 m tall",
+    "file": "generic-mine-headframe-35-m-tall.item.json",
+    "sha256": "83639ffb2a30de3020c147e04ed520411bacc4b8765010c7989d6b902f70453b",
+    "changelog": "Metric-sized version of \"Generic mine headframe, 120 ft tall\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-headframe-45-m-tall",
+    "name": "Generic mine headframe, 45 m tall",
+    "file": "generic-mine-headframe-45-m-tall.item.json",
+    "sha256": "24d6a22510cc37823ab077a990dc0c867970147bf771784de286bbfcf3e0ebd6",
+    "changelog": "Metric-sized version of \"Generic mine headframe, 150 ft tall\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-floodlight-skid-6-m-mast-4-lamps",
+    "name": "Generic mine floodlight skid, 6 m mast, 4 lamps",
+    "file": "generic-mine-floodlight-skid-6-m-mast-4-lamps.item.json",
+    "sha256": "6637eb66653d81a2783e14ffcf85a50a9355fe230506ef7785341d1c1f6f285b",
+    "changelog": "Metric-sized version of \"Generic mine floodlight skid, 20 ft mast, 4 lamps\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-floodlight-skid-9-m-mast-6-lamps",
+    "name": "Generic mine floodlight skid, 9 m mast, 6 lamps",
+    "file": "generic-mine-floodlight-skid-9-m-mast-6-lamps.item.json",
+    "sha256": "28fb3bcca3ef8ac0b496164ab58a8f1868ed123133f991035097c2590b76ac8f",
+    "changelog": "Metric-sized version of \"Generic mine floodlight skid, 30 ft mast, 6 lamps\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-floodlight-skid-12-m-mast-6-lamps",
+    "name": "Generic mine floodlight skid, 12 m mast, 6 lamps",
+    "file": "generic-mine-floodlight-skid-12-m-mast-6-lamps.item.json",
+    "sha256": "514817db0f153e5102f60d55de80b291363c7072f9a5e5240f0428a14fde8630",
+    "changelog": "Metric-sized version of \"Generic mine floodlight skid, 40 ft mast, 6 lamps\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-run-of-mine-dump-ramp-7-5-m-wide",
+    "name": "Generic mine run-of-mine dump ramp, 7.5 m wide",
+    "file": "generic-mine-run-of-mine-dump-ramp-7-5-m-wide.item.json",
+    "sha256": "d5702b1a0bf769a3884435fbf34aa29f8f4de588893387955d4dbebac7a85cdc",
+    "changelog": "Metric-sized version of \"Generic mine run-of-mine dump ramp, 24 ft wide\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-run-of-mine-dump-ramp-12-m-wide",
+    "name": "Generic mine run-of-mine dump ramp, 12 m wide",
+    "file": "generic-mine-run-of-mine-dump-ramp-12-m-wide.item.json",
+    "sha256": "eccf3045ac38f5a1cb41d939109ea150842da2097f1dad0145e65a289ae8f5ce",
+    "changelog": "Metric-sized version of \"Generic mine run-of-mine dump ramp, 40 ft wide\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-run-of-mine-dump-ramp-18-m-wide",
+    "name": "Generic mine run-of-mine dump ramp, 18 m wide",
+    "file": "generic-mine-run-of-mine-dump-ramp-18-m-wide.item.json",
+    "sha256": "1cc8eed01f0e504a39c8529d2f1073fba175d53efe0e630e621bdc9796691f6a",
+    "changelog": "Metric-sized version of \"Generic mine run-of-mine dump ramp, 60 ft wide\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-taxiway-direction-sign-1-panel-450-mm-tall",
+    "name": "Generic airfield taxiway direction sign, 1 panel, 450 mm tall",
+    "file": "generic-airfield-taxiway-direction-sign-1-panel-450-mm-tall.item.json",
+    "sha256": "eae6fc5fda545eedd8ea8fd200792dfa9152014d3a464c4df5cafbeef43f3429",
+    "changelog": "Metric-sized version of \"Generic airfield taxiway direction sign, 1 panel, 18 in tall\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-taxiway-direction-sign-2-panels-600-mm-tall",
+    "name": "Generic airfield taxiway direction sign, 2 panels, 600 mm tall",
+    "file": "generic-airfield-taxiway-direction-sign-2-panels-600-mm-tall.item.json",
+    "sha256": "c0f273cda4b87e261bad14ba9966821200ea2283d65cbe8a6e63e9aa80921e21",
+    "changelog": "Metric-sized version of \"Generic airfield taxiway direction sign, 2 panels, 24 in tall\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-taxiway-direction-sign-3-panels-750-mm-tall",
+    "name": "Generic airfield taxiway direction sign, 3 panels, 750 mm tall",
+    "file": "generic-airfield-taxiway-direction-sign-3-panels-750-mm-tall.item.json",
+    "sha256": "ab127f99246dcd33a69fb7c08d6c18c7f58d1ca21b9026e0a18865a0338f7d43",
+    "changelog": "Metric-sized version of \"Generic airfield taxiway direction sign, 3 panels, 30 in tall\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-taxiway-direction-sign-4-panels-900-mm-tall",
+    "name": "Generic airfield taxiway direction sign, 4 panels, 900 mm tall",
+    "file": "generic-airfield-taxiway-direction-sign-4-panels-900-mm-tall.item.json",
+    "sha256": "2850f75b5dd8efc4139dfcff594a642f99c8b58793f4491f957ee4b4b6ebaffc",
+    "changelog": "Metric-sized version of \"Generic airfield taxiway direction sign, 4 panels, 36 in tall\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-control-tower-18-m-tall",
+    "name": "Generic airfield control tower, 18 m tall",
+    "file": "generic-airfield-control-tower-18-m-tall.item.json",
+    "sha256": "7da0a89cac51a859de2fd0769fe10650b0845200059b01ec8a97b1a31283b985",
+    "changelog": "Metric-sized version of \"Generic airfield control tower, 60 ft tall\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-control-tower-30-m-tall",
+    "name": "Generic airfield control tower, 30 m tall",
+    "file": "generic-airfield-control-tower-30-m-tall.item.json",
+    "sha256": "537f14382da9cbef5c80aae14cef62c5e37e25a30e82e193457e86eb74277d3b",
+    "changelog": "Metric-sized version of \"Generic airfield control tower, 90 ft tall\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-control-tower-35-m-tall",
+    "name": "Generic airfield control tower, 35 m tall",
+    "file": "generic-airfield-control-tower-35-m-tall.item.json",
+    "sha256": "64773ad96d753da4761ca7c03db253c673e2b64e4410e5d0cf0630f10e2faf2b",
+    "changelog": "Metric-sized version of \"Generic airfield control tower, 120 ft tall\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-control-tower-45-m-tall",
+    "name": "Generic airfield control tower, 45 m tall",
+    "file": "generic-airfield-control-tower-45-m-tall.item.json",
+    "sha256": "718b7890de9c5315e1f323339027021e84320205ad69410932c007a514441284",
+    "changelog": "Metric-sized version of \"Generic airfield control tower, 150 ft tall\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-windsock-mast-3-5-m-pole",
+    "name": "Generic airfield windsock mast, 3.5 m pole",
+    "file": "generic-airfield-windsock-mast-3-5-m-pole.item.json",
+    "sha256": "08b8648594ba591e59386f1803408ecce030d9dae4b285e879ffc261e10b9c61",
+    "changelog": "Metric-sized version of \"Generic airfield windsock mast, 12 ft pole\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-windsock-mast-6-m-pole",
+    "name": "Generic airfield windsock mast, 6 m pole",
+    "file": "generic-airfield-windsock-mast-6-m-pole.item.json",
+    "sha256": "c99d41dac4f14554358bd56106e02332b629d46697a0d70c75becf3503020921",
+    "changelog": "Metric-sized version of \"Generic airfield windsock mast, 20 ft pole\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-windsock-mast-9-m-pole-frangible",
+    "name": "Generic airfield windsock mast, 9 m pole, frangible",
+    "file": "generic-airfield-windsock-mast-9-m-pole-frangible.item.json",
+    "sha256": "4f990212834e7c43821fff037f31b4cf54f6d5404c418a3c62c6442dadf731e3",
+    "changelog": "Metric-sized version of \"Generic airfield windsock mast, 30 ft pole, frangible\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-windsock-mast-6-m-pole-with-lit-ring",
+    "name": "Generic airfield windsock mast, 6 m pole with lit ring",
+    "file": "generic-airfield-windsock-mast-6-m-pole-with-lit-ring.item.json",
+    "sha256": "fd5f3e59bb12638531a446e90788d717289bf5fa770fb3c979d6df90dbf7c091",
+    "changelog": "Metric-sized version of \"Generic airfield windsock mast, 20 ft pole with lit ring\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-jet-blast-fence-3-m-high-6-m-long",
+    "name": "Generic airfield jet blast fence, 3 m high, 6 m long",
+    "file": "generic-airfield-jet-blast-fence-3-m-high-6-m-long.item.json",
+    "sha256": "9585dafdc31a57a831f96bcc799478324b6bef998e3aaf45a3caf4945327c975",
+    "changelog": "Metric-sized version of \"Generic airfield jet blast fence, 10 ft high, 20 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-jet-blast-fence-4-5-m-high-9-m-long",
+    "name": "Generic airfield jet blast fence, 4.5 m high, 9 m long",
+    "file": "generic-airfield-jet-blast-fence-4-5-m-high-9-m-long.item.json",
+    "sha256": "8e1cc0623bf92ca5ad6ec3289e13ea7b01d6e463cadbdd604321e6d7d9620c51",
+    "changelog": "Metric-sized version of \"Generic airfield jet blast fence, 14 ft high, 30 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-jet-blast-fence-4-5-m-high-12-m-long",
+    "name": "Generic airfield jet blast fence, 4.5 m high, 12 m long",
+    "file": "generic-airfield-jet-blast-fence-4-5-m-high-12-m-long.item.json",
+    "sha256": "7f02846182f96c4bc92b1406b472d09970386eca8efa4f0192a75cecb90d1701",
+    "changelog": "Metric-sized version of \"Generic airfield jet blast fence, 14 ft high, 40 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-jet-blast-fence-6-m-high-12-m-long",
+    "name": "Generic airfield jet blast fence, 6 m high, 12 m long",
+    "file": "generic-airfield-jet-blast-fence-6-m-high-12-m-long.item.json",
+    "sha256": "702703d1491b9a4ad90f40086fdbd4f9709ce0ba57f4135ebb223137b590afeb",
+    "changelog": "Metric-sized version of \"Generic airfield jet blast fence, 20 ft high, 40 ft long\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-beacon-tower-12-m-tall",
+    "name": "Generic airfield beacon tower, 12 m tall",
+    "file": "generic-airfield-beacon-tower-12-m-tall.item.json",
+    "sha256": "59b245e913083fbf41eaee377e6f880625baae10cd344c60d5c9bff4eaa86466",
+    "changelog": "Metric-sized version of \"Generic airfield beacon tower, 40 ft tall\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-beacon-tower-18-m-tall",
+    "name": "Generic airfield beacon tower, 18 m tall",
+    "file": "generic-airfield-beacon-tower-18-m-tall.item.json",
+    "sha256": "38f632b260c8276e50058a7a34e93f670250cd8cb178eb488ce747a2af269b66",
+    "changelog": "Metric-sized version of \"Generic airfield beacon tower, 60 ft tall\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-beacon-tower-25-m-tall",
+    "name": "Generic airfield beacon tower, 25 m tall",
+    "file": "generic-airfield-beacon-tower-25-m-tall.item.json",
+    "sha256": "137dd7b7a35bf92b1b663dfee733afe46dfdfed6fa89264f40a33da630140867",
+    "changelog": "Metric-sized version of \"Generic airfield beacon tower, 80 ft tall\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-navigation-antenna-station-9-m-ground-plane",
+    "name": "Generic airfield navigation antenna station, 9 m ground plane",
+    "file": "generic-airfield-navigation-antenna-station-9-m-ground-plane.item.json",
+    "sha256": "8324592f7384770be732c89ae3956d4f7565cf5055f40f449a1c919948a740d5",
+    "changelog": "Metric-sized version of \"Generic airfield navigation antenna station, 30 ft ground plane\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-navigation-antenna-station-15-m-ground-plane",
+    "name": "Generic airfield navigation antenna station, 15 m ground plane",
+    "file": "generic-airfield-navigation-antenna-station-15-m-ground-plane.item.json",
+    "sha256": "771d2af0338271394a6b97d184dd1ad2b5425955a76736432955d0a9a347f83b",
+    "changelog": "Metric-sized version of \"Generic airfield navigation antenna station, 50 ft ground plane\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-airfield-navigation-antenna-station-30-m-ground-plane",
+    "name": "Generic airfield navigation antenna station, 30 m ground plane",
+    "file": "generic-airfield-navigation-antenna-station-30-m-ground-plane.item.json",
+    "sha256": "232b4c78ed5b6a7b92aa826618625e6fba3bc9d349cd8df366237370edb31377",
+    "changelog": "Metric-sized version of \"Generic airfield navigation antenna station, 100 ft ground plane\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-explosives-magazine-3-m-store",
+    "name": "Generic mine explosives magazine, 3 m store",
+    "file": "generic-mine-explosives-magazine-3-m-store.item.json",
+    "sha256": "06a262e515c0df199a968ccf46e95d09c50e93b95405d13758704dfe9415235b",
+    "changelog": "Metric-sized version of \"Generic mine explosives magazine, 10 ft store\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-explosives-magazine-6-m-store",
+    "name": "Generic mine explosives magazine, 6 m store",
+    "file": "generic-mine-explosives-magazine-6-m-store.item.json",
+    "sha256": "b0e5b71bed7ab259013e0b766a684b3a5c62c04f1b2d7a90961ed3b71f02582c",
+    "changelog": "Metric-sized version of \"Generic mine explosives magazine, 20 ft store\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-mine-explosives-magazine-12-m-store",
+    "name": "Generic mine explosives magazine, 12 m store",
+    "file": "generic-mine-explosives-magazine-12-m-store.item.json",
+    "sha256": "a2ebc396123f75ddf399ca54759337604e271c9ab56c9dbed75ff284b277d770",
+    "changelog": "Metric-sized version of \"Generic mine explosives magazine, 40 ft store\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-deciduous-tree-6-m-crown",
+    "name": "Generic deciduous tree, 6 m crown",
+    "file": "generic-deciduous-tree-6-m-crown.item.json",
+    "sha256": "16d3eb656e032459cfb23df703303b7562d0211abf72a15626554a8a470c2a79",
+    "changelog": "Metric-sized version of \"Generic deciduous tree, 20 ft crown\": sizes rounded to the metric series, plan and 3D scaled to them; the size taken from the name (the imperial item was drawn in inches where its name says feet)."
+  },
+  {
+    "key": "generic-deciduous-tree-9-m-crown",
+    "name": "Generic deciduous tree, 9 m crown",
+    "file": "generic-deciduous-tree-9-m-crown.item.json",
+    "sha256": "49d5b59e27d2bf3d372764defd73107d910c0c559a2bcfe242f39a024a1b41fc",
+    "changelog": "Metric-sized version of \"Generic deciduous tree, 30 ft crown\": sizes rounded to the metric series, plan and 3D scaled to them; the size taken from the name (the imperial item was drawn in inches where its name says feet)."
+  },
+  {
+    "key": "generic-deciduous-tree-12-m-crown",
+    "name": "Generic deciduous tree, 12 m crown",
+    "file": "generic-deciduous-tree-12-m-crown.item.json",
+    "sha256": "a5c48babdb68880fd4673c96c5ffafcbef56c42639b4a608212144b3ab4c5d7c",
+    "changelog": "Metric-sized version of \"Generic deciduous tree, 40 ft crown\": sizes rounded to the metric series, plan and 3D scaled to them; the size taken from the name (the imperial item was drawn in inches where its name says feet)."
+  },
+  {
+    "key": "generic-conifer-4-5-m",
+    "name": "Generic conifer, 4.5 m",
+    "file": "generic-conifer-4-5-m.item.json",
+    "sha256": "bc47fa8e6ad72bdec75990ba6450ce1b49b34ad1f43b6e137f730dca1489c8d9",
+    "changelog": "Metric-sized version of \"Generic conifer, 15 ft\": sizes rounded to the metric series, plan and 3D scaled to them; the size taken from the name (the imperial item was drawn in inches where its name says feet)."
+  },
+  {
+    "key": "generic-conifer-7-5-m",
+    "name": "Generic conifer, 7.5 m",
+    "file": "generic-conifer-7-5-m.item.json",
+    "sha256": "b2e3a8e55277484254c11d5e05018728dec57e248c36c8db693599b50361847c",
+    "changelog": "Metric-sized version of \"Generic conifer, 25 ft\": sizes rounded to the metric series, plan and 3D scaled to them; the size taken from the name (the imperial item was drawn in inches where its name says feet)."
+  },
+  {
+    "key": "generic-palm-tree-6-m",
+    "name": "Generic palm tree, 6 m",
+    "file": "generic-palm-tree-6-m.item.json",
+    "sha256": "df8895cb04b282c2c95b0125cb11c3f379854309b7f4190d3695bf9e871a2537",
+    "changelog": "Metric-sized version of \"Generic palm tree, 20 ft\": sizes rounded to the metric series, plan and 3D scaled to them; the size taken from the name (the imperial item was drawn in inches where its name says feet)."
+  },
+  {
+    "key": "generic-ornamental-tree-3-5-m",
+    "name": "Generic ornamental tree, 3.5 m",
+    "file": "generic-ornamental-tree-3-5-m.item.json",
+    "sha256": "3ca55d908777186c12055952fd4a57706763eb6fec19f1e510a9b8ac8d325ef4",
+    "changelog": "Metric-sized version of \"Generic ornamental tree, 12 ft\": sizes rounded to the metric series, plan and 3D scaled to them; the size taken from the name (the imperial item was drawn in inches where its name says feet)."
+  },
+  {
+    "key": "generic-street-tree-7-5-m",
+    "name": "Generic street tree, 7.5 m",
+    "file": "generic-street-tree-7-5-m.item.json",
+    "sha256": "c4582e08462bd16e17cd74edd2ef19c1a40f1cb97c46e8fbd6dcf19807a4d9ca",
+    "changelog": "Metric-sized version of \"Generic street tree, 25 ft\": sizes rounded to the metric series, plan and 3D scaled to them; the size taken from the name (the imperial item was drawn in inches where its name says feet)."
+  },
+  {
+    "key": "generic-shrub-900-mm",
+    "name": "Generic shrub, 900 mm",
+    "file": "generic-shrub-900-mm.item.json",
+    "sha256": "95354570d4f6867259ac3f998065a8de6eafa5d671da233b6e5a65d5f893bea4",
+    "changelog": "Metric-sized version of \"Generic shrub, 3 ft\": sizes rounded to the metric series, plan and 3D scaled to them; the size taken from the name (the imperial item was drawn in inches where its name says feet)."
+  },
+  {
+    "key": "generic-shrub-1-8-m",
+    "name": "Generic shrub, 1.8 m",
+    "file": "generic-shrub-1-8-m.item.json",
+    "sha256": "1fa63d852e948b618c4a15f9f8946e9742313824e1cc30d55080dcb0656529f4",
+    "changelog": "Metric-sized version of \"Generic shrub, 6 ft\": sizes rounded to the metric series, plan and 3D scaled to them; the size taken from the name (the imperial item was drawn in inches where its name says feet)."
+  },
+  {
+    "key": "generic-hedge-600-mm-high",
+    "name": "Generic hedge, 600 mm high",
+    "file": "generic-hedge-600-mm-high.item.json",
+    "sha256": "13421db4c0409b0320450fa1133a4f6e4fa36574b2401fd18a8ed14837791ed0",
+    "changelog": "Metric-sized version of \"Generic hedge, 24 in high\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-hedge-1-2-m-high",
+    "name": "Generic hedge, 1.2 m high",
+    "file": "generic-hedge-1-2-m-high.item.json",
+    "sha256": "58aa7b96b35de5aa874b71a85be057fa32eba884526b77e31662d6b631b7a468",
+    "changelog": "Metric-sized version of \"Generic hedge, 48 in high\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-ornamental-grass-clump-1-2-m",
+    "name": "Generic ornamental grass clump, 1.2 m",
+    "file": "generic-ornamental-grass-clump-1-2-m.item.json",
+    "sha256": "42362b9f7646b23111e6e565080e58a421d25c45f6a96904b7c0266695b1e46e",
+    "changelog": "Metric-sized version of \"Generic ornamental grass clump, 4 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-groundcover-patch-1-8-m",
+    "name": "Generic groundcover patch, 1.8 m",
+    "file": "generic-groundcover-patch-1-8-m.item.json",
+    "sha256": "898e426cf8a1af79c3a782348fb772118cdf2efa4705f63853212e085ad0bd8f",
+    "changelog": "Metric-sized version of \"Generic groundcover patch, 6 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-flower-bed-2-5-m",
+    "name": "Generic flower bed, 2.5 m",
+    "file": "generic-flower-bed-2-5-m.item.json",
+    "sha256": "725383faf3f2b81a32218c197f1e97f89f208a0c59ca30453adafb08c607cb7b",
+    "changelog": "Metric-sized version of \"Generic flower bed, 8 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-raised-planter-1-2-m",
+    "name": "Generic raised planter, 1.2 m",
+    "file": "generic-raised-planter-1-2-m.item.json",
+    "sha256": "85593543221a285b3f5ea5b0ba853da70a3da3c334baefb89a6bfcd62c420525",
+    "changelog": "Metric-sized version of \"Generic raised planter, 4 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-planter-pot-600-mm",
+    "name": "Generic planter pot, 600 mm",
+    "file": "generic-planter-pot-600-mm.item.json",
+    "sha256": "ae80a1481d9c89285b7b99f0be98a362fb32b8779b0c7cb53b1d9b062d771247",
+    "changelog": "Metric-sized version of \"Generic planter pot, 24 in\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-planter-pot-900-mm",
+    "name": "Generic planter pot, 900 mm",
+    "file": "generic-planter-pot-900-mm.item.json",
+    "sha256": "bc1287d4fafd4ac66e444eb5f15d166b37bc18142513e43324f56d213617a00b",
+    "changelog": "Metric-sized version of \"Generic planter pot, 36 in\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-park-bench-1-8-m",
+    "name": "Generic park bench, 1.8 m",
+    "file": "generic-park-bench-1-8-m.item.json",
+    "sha256": "d4d5d9c1deef516da0f0890c7ca6b788d4b283ebd77896eeb773d318f208e673",
+    "changelog": "Metric-sized version of \"Generic park bench, 6 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-bike-rack-1-8-m",
+    "name": "Generic bike rack, 1.8 m",
+    "file": "generic-bike-rack-1-8-m.item.json",
+    "sha256": "c0a91462f45a1e6914e559d761065fbc316cb635f9820e192d6fd6c4b88c7dc2",
+    "changelog": "Metric-sized version of \"Generic bike rack, 6 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-bollard-150-mm",
+    "name": "Generic bollard, 150 mm",
+    "file": "generic-bollard-150-mm.item.json",
+    "sha256": "e8e1af39b24d46d571b5244f1aa49bf4f024b32c8226437a0ada65c766957d37",
+    "changelog": "Metric-sized version of \"Generic bollard, 6 in\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-light-pole-6-m",
+    "name": "Generic light pole, 6 m",
+    "file": "generic-light-pole-6-m.item.json",
+    "sha256": "9da3f405927f8080970844b5a4ad4d7f0b99f62bd773f64cf0ed085f7b9cd32f",
+    "changelog": "Metric-sized version of \"Generic light pole, 20 ft\": sizes rounded to the metric series, plan and 3D scaled to them; the size taken from the name (the imperial item was drawn in inches where its name says feet)."
+  },
+  {
+    "key": "generic-wood-fence-1-8-m-2-5-m-run",
+    "name": "Generic wood fence, 1.8 m, 2.5 m run",
+    "file": "generic-wood-fence-1-8-m-2-5-m-run.item.json",
+    "sha256": "f3ae6f533d9ebd55f6d2715999fd784805f4780303b447e9240cad69dcb84c7a",
+    "changelog": "Metric-sized version of \"Generic wood fence, 6 ft, 8 ft run\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-chain-link-fence-2-5-m-run",
+    "name": "Generic chain link fence, 2.5 m run",
+    "file": "generic-chain-link-fence-2-5-m-run.item.json",
+    "sha256": "2d6e97a0b0afb05893242c2d04bd420610c869c0c8a97e60dffe1d0bead2582d",
+    "changelog": "Metric-sized version of \"Generic chain link fence, 8 ft run\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-gate-1-2-m",
+    "name": "Generic gate, 1.2 m",
+    "file": "generic-gate-1-2-m.item.json",
+    "sha256": "143e94f0b1ff61dddbca401f8cc635e661d101d2e28cec0438fdc9f24e1006a5",
+    "changelog": "Metric-sized version of \"Generic gate, 4 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-retaining-wall-2-5-m-run",
+    "name": "Generic retaining wall, 2.5 m run",
+    "file": "generic-retaining-wall-2-5-m-run.item.json",
+    "sha256": "355ae9c762e634c460566b00858d4976d40b41580bf98fdca8af10794665ffc0",
+    "changelog": "Metric-sized version of \"Generic retaining wall, 8 ft run\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-stone-wall-low-2-5-m",
+    "name": "Generic stone wall, low, 2.5 m",
+    "file": "generic-stone-wall-low-2-5-m.item.json",
+    "sha256": "9dff936d8d71f512cc82b0110d37232a8fb27ddb52e952bcc93124d7f3ab5ec3",
+    "changelog": "Metric-sized version of \"Generic stone wall, low, 8 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-pergola-3-5-x-3-m",
+    "name": "Generic pergola, 3.5 x 3 m",
+    "file": "generic-pergola-3-5-x-3-m.item.json",
+    "sha256": "55dfc52694b67514d5f359908f6701946d7f07f0a5879a8cf4b65e8cd68f8fa5",
+    "changelog": "Metric-sized version of \"Generic pergola, 12 x 10 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-gazebo-3-m",
+    "name": "Generic gazebo, 3 m",
+    "file": "generic-gazebo-3-m.item.json",
+    "sha256": "cd7b1691aa740412d16e4cdc847594611b7408bd0a0dbc754176dc232bb800fc",
+    "changelog": "Metric-sized version of \"Generic gazebo, 10 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-fountain-2-5-m",
+    "name": "Generic fountain, 2.5 m",
+    "file": "generic-fountain-2-5-m.item.json",
+    "sha256": "263bd9b7599ab8bfc6c384c06ec618f9af63c053c8c7e65b4453ef9ce820fb62",
+    "changelog": "Metric-sized version of \"Generic fountain, 8 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-pond-1-8-m",
+    "name": "Generic pond, 1.8 m",
+    "file": "generic-pond-1-8-m.item.json",
+    "sha256": "5adb6a99493b371925aa35c6088f229d4e63838b63e083aba7493e77572560ab",
+    "changelog": "Metric-sized version of \"Generic pond, 6 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-patio-3-5-x-3-5-m",
+    "name": "Generic patio, 3.5 x 3.5 m",
+    "file": "generic-patio-3-5-x-3-5-m.item.json",
+    "sha256": "8fbf3f4f0512437658dd1fdca9285a2aa0c475e9df104c9224ce4dbd3153c35a",
+    "changelog": "Metric-sized version of \"Generic patio, 12 x 12 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-deck-3-5-x-5-m",
+    "name": "Generic deck, 3.5 x 5 m",
+    "file": "generic-deck-3-5-x-5-m.item.json",
+    "sha256": "be3c564ffcf42dfcead397756fee6dd1566fb333254834cef0137b44dac65c19",
+    "changelog": "Metric-sized version of \"Generic deck, 12 x 16 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-walkway-1-2-m-wide-2-5-m",
+    "name": "Generic walkway, 1.2 m wide, 2.5 m",
+    "file": "generic-walkway-1-2-m-wide-2-5-m.item.json",
+    "sha256": "d43edc4f412762210ef0fae2929dace93b6dffe8b5fa54d4cc0f484bc3a5c48d",
+    "changelog": "Metric-sized version of \"Generic walkway, 4 ft wide, 8 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-swimming-pool-5-x-10-m",
+    "name": "Generic swimming pool, 5 x 10 m",
+    "file": "generic-swimming-pool-5-x-10-m.item.json",
+    "sha256": "159b5182a5970440a01a6438071ad2287d27f343895c504b53aa57b5f26fd46f",
+    "changelog": "Metric-sized version of \"Generic swimming pool, 16 x 32 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  },
+  {
+    "key": "generic-parking-stall-3-x-6-m",
+    "name": "Generic parking stall, 3 x 6 m",
+    "file": "generic-parking-stall-3-x-6-m.item.json",
+    "sha256": "0e8dc1c448254dcf49f7e9a2607970ef5bb3f9707160d58e66157e5f22470dec",
+    "changelog": "Metric-sized version of \"Generic parking stall, 9 x 18 ft\": sizes rounded to the metric series, plan and 3D scaled to them."
+  }
+]

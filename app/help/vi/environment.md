@@ -2,7 +2,7 @@
 title: Bóng đổ, sản lượng điện mặt trời và tiện nghi ngoài trời
 summary: Nghiên cứu bóng đổ mà các khối nhà của bạn tạo ra trong một ngày hoặc một mùa, xem hoạt ảnh của nó, tính lượng điện mà các tấm pin mặt trời trên mái và tường sẽ tạo ra trong một năm điển hình, xem mức độ dễ chịu của con đường bên cạnh tòa nhà (UTCI), và nhận chỉ số sàng lọc về tiện nghi gió cho người đi bộ.
 keywords: nghiên cứu bóng đổ, bóng, giờ nắng, hoạt ảnh, mặt trời, solar, PV, quang điện, tấm pin, sản lượng, kWh, EPW, tệp thời tiết, UTCI, tiện nghi nhiệt, tiện nghi ngoài trời, căng thẳng nhiệt, gió
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Mục **Môi trường** nằm dưới **Giờ nắng** trong **Thuộc tính** của một khối. Nó dùng các khối bạn đã vẽ làm công trình.

@@ -2,7 +2,7 @@
 title: Eksporto të dhënat as-built për GIS
 summary: Dorëzo pikat e matjes, konturat, aks-et, platformat, tubat dhe strukturat te departamenti GIS i një qyteti ose qarku si shapefile, GeoPackage, GeoJSON ose KML, në koordinata rrjeti të sistemit koordinativ të projektit.
 keywords: gis, eksport, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, tuba, struktura, shërbime, qytet, qark, rrjet, tokë, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Shumë qytete dhe qarqe kërkojnë të dhëna as-built në një format GIS kur mbyllet një projekt: ku shkuan tubat dhe strukturat, nivelet finale, boshti i rrugës. **GIS › Eksporto** shkruan atë që mban CivilCraft si shtresa GIS, një për çdo lloj objekti.

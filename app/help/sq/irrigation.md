@@ -2,7 +2,7 @@
 title: Projektimi i ujitjes
 summary: Mjet llogaritjeje, jo projekt i vulosur: spërkatës, linja anësore, linja kryesore, valvula dhe linja pikuese në vend; zona të gjetura nga tubat; humbja e presionit sipas Hazen–Williams, presioni më i keq, rrjedha dhe presioni kundrejt furnizimit, shpejtësitë e reshjeve, kohët e punës, mbulimi dhe lista e materialeve.
 keywords: ujitje, sprinkler, spërkatës, spërkatje, rotor, grykë rrotulluese, fshikëzues, pikim, linjë pikuese, emetues, valvul, zonë, stacion, kontrollues, linja kryesore, linja anësore, pika e lidhjes, furnizim me ujë, presion, psi, kpa, rrjedhë, gpm, humbje fërkimi, hazen williams, shpejtësia e reshjeve, kohë pune, mbulim, kokë më kokë, lista e materialeve
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

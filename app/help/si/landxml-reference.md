@@ -2,7 +2,7 @@
 title: LandXML: කියවන සහ ලියන දේ
 summary: CivilCraft කියවන සහ ලියන LandXML 1.2 මූලද්‍රව්‍ය සහ ලක්ෂණ, මූලද්‍රව්‍යයෙන් මූලද්‍රව්‍යයට, සහ එය මඟ හරින සියල්ල.
 keywords: landxml, xml, cgpoints, මතුපිට, tin, breaklines, මායිම, පෙළගැස්ම, coordgeom, පැතිකඩ, profalign, pvi, paracurve, pipenetworks, struct, නළය, planfeatures, planfeature, විශේෂාංග රේඛාව, schema
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft නිල නාම අවකාශය සහ schema ස්ථානය සමඟ LandXML 1.2 ලියයි. එය මූල මූලද්‍රව්‍යය `LandXML` වන ඕනෑම ගොනුවක් කියවයි සහ පහත මූලද්‍රව්‍ය නමින් ගනී (නාම අවකාශ උපසර්ග නොසලකා හරින අතර; අනුවාදය පරීක්ෂා නොකෙරේ). එහි XML කියවනය ප්‍රමිත entity පහ සහ සංඛ්‍යාත්මක අක්ෂර යොමු පමණක් පිළිගනී; එය කිසිදා DTD හෝ බාහිර ගොනුවක් පූරණය නොකරයි. පියවර සඳහා, බලන්න [LandXML හුවමාරුව](topic:landxml).

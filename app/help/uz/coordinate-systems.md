@@ -2,7 +2,7 @@
 title: Loyihaning koordinatalar tizimini belgilang
 summary: Geodezik suratning qaysi koordinatalar tizimida ekanini ayting, shunda CivilCraft kenglik va uzunlikni koʻrsatadi, GIS fayllarini va xarita qatlamlarini joylashtiradi hamda .prj fayllarini yozadi. Kod, nom, koordinatalarning oʻzi yoki .prj fayli boʻyicha tanlang.
 keywords: koordinatalar tizimi, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, proyeksiya, prj, wkt, datum, kenglik, uzunlik, lat long, geografik, toʻr, georeferencing, koordinatalar tizimini belgilash
-from: 964250e2
+from: 59e0938e
 ---
 
 Loyihaning koordinatalari siz ularning maʼnosini aytmaguningizcha oddiy raqamlardir. Koordinatalar tizimini belgilash **hech narsani hech qachon siljitmaydi**: u CivilCraft ga, masalan, E 6,150,000 N 2,080,000 AQSh geodezik futidagi Kaliforniya 6-zona state plane koordinatalari ekanini aytadi. Buni bilgach:

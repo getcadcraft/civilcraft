@@ -27,9 +27,13 @@
  *   applyRoutes(project)            → report; MUTATES the (already cleaned) project's cable lengths and, where asked, kGroup
  */
 export const FILL_LIMITS = {
+  // i18n-ignore: citation, as written
   conduit1: { value: 53, unit: '%', cite: 'NFPA 70, Chapter 9, Table 1 (one cable); read in the 2017 edition', read: 'standard' },
+  // i18n-ignore: citation, as written
   conduit2: { value: 31, unit: '%', cite: 'NFPA 70, Chapter 9, Table 1 (two cables); read in the 2017 edition', read: 'standard' },
+  // i18n-ignore: citation, as written
   conduitN: { value: 40, unit: '%', cite: 'NFPA 70, Chapter 9, Table 1 (more than two cables); read in the 2017 edition', read: 'standard' },
+  // i18n-ignore: citation, as written
   tray: { value: 40, unit: '%', cite: 'A design allowance, not the Code\'s rule: NFPA 70 392.22 (2017 edition) uses fill tables by tray width, and 40 percent only for a solid-bottom tray of control or signal cables', read: 'none' },
 };
 export const SEGMENT_KINDS = ['tray', 'conduit'];

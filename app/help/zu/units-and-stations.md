@@ -2,7 +2,7 @@
 title: Iyunithi, iziteshi nefomethi zezinombolo
 summary: Amaprojekthi amafidi namamitha, indlela okubhalwa ngayo nokuthayipha ngayo iziteshi, amagredi, ama-side slope, ama-bearing, izindawo, amavolumu nosayizi bamapayipi, nokuthi ukushintsha iyunithi kwenzani.
 keywords: thayipha ubude, izibalo, isibalo, isamba, ingxenye, amafidi namaintshi, amafidi aseMelika, iyunithi, amafidi, amamitha, metric, imperial, ifomethi yeziteshi, ukuhlelwa kweziteshi, igredi, iphesenti, side slope, h:v, ibheringi, amayadi ayiqhubu, idayamitha
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Iyunithi yephrojekthi

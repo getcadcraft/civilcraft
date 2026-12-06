@@ -2,7 +2,7 @@
 title: Ozelenjene površine: travnjaci, gredice, livade, pokrivači tla
 summary: Ozelenjene površine kao objekti sa slojevima izgradnje (humus, malč, membrana, ivičnjak), mešavinom biljaka i opcionalnim završnim nivoom; same se seku oko popločanja, zidova i stepenica, i daju neto površinu, zapremine, dužinu ivičnjaka i broj biljaka.
 keywords: ozelenjena površina, travnjak, gredica, bordura, livada, pokrivač tla, humus, malč, membrana, geotekstil protiv korova, ivičnjak, završni nivo, količine, neto površina, sečenje
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Površine}} u grupi Uređenje crta **travnjak**, **ozelenjenu gredicu**, **livadu** ili **pokrivač tla**: kliknite njegove uglove i pritisnite {{key:Enter}}. Gredica ili pokrivač tla počinje popunjena biljkom izabranom u odeljku Biljke; travnjak nema biljke.

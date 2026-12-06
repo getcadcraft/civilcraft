@@ -2,7 +2,7 @@
 title: Startvärden och platshållare
 summary: Varje värde CivilCraft börjar med, för nya projekt, visning, linjeföringar, byggplattor, korridorer, ledningsnät, volymer och plottar, och vilka som är platshållare att ersätta.
 keywords: standardvärden, inställningar, startvärden, platshållare, projekteringskriterier, standarder, regler, antaganden
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft har ingen inställningsdialog eller mall. Det här är de värden som saker startar med. Värden markerade som **platshållare** är inte hämtade från någon standard: ersätt dem med ditt projekts kriterier innan du litar på en kontroll eller en kvantitet.

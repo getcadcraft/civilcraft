@@ -2,7 +2,7 @@
 title: Sahəni 3D-də ixrac et
 summary: 3D görünüşün göstərdiyini digər 3D proqramlar üçün GLB və ya OBJ faylı kimi saxlayın, metrlərdə, Y yuxarı ilə, faylın qeyd etdiyi lokal başlanğıc nöqtəsi ətrafında.
 keywords: glb, gltf, obj, 3d ixracı, 3d ixrac, model ixracı, oyun mühərriki, vizuallaşdırma, 3d baxan, metrlər, y yuxarı, başlanğıc nöqtəsi, lokal başlanğıc, dövlət müstəvi
-from: 07d23992
+from: 34696380
 ---
 
 3D görünüş göstərdiyini başqa proqramın aça biləcəyi 3D model kimi ixrac edir: 3D baxan, modelləşdirici, oyun mühərriki və ya vizuallaşdırma aləti.

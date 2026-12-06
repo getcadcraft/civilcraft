@@ -2,7 +2,7 @@
 title: Vandforsyningsledninger: tryk, flow og brandvandsmængde
 summary: Tegn et trykledningsnet af samlinger, reservoirer, tanke, rør, pumper og trykreduktionsventiler på planen; CivilCraft beregner trykhøjder, tryk og flow (Hazen–Williams, sløjfede net), den brandvandsmængde, der er til rådighed, og et døgns forbrug. En laboratoriefunktion; alle resultater kræver en ingeniørs kontrol.
 keywords: vand, vandledning, vanddistribution, trykledningsnet, trykrør, sløjfet net, hazen-williams, C-faktor, trykhøjdetab, restryk, brandvandsmængde, brandhane, forbrug, samling, reservoir, tank, pumpe, pumpekurve, trykreduktionsventil, prv, tilbageslagsventil, udvidet periode, epanet, inp, hastighed
-from: df46bf6d
+from: e698139e
 ---
 
 Vandforsyningsledninger er trykssiden af et sted: rør, der altid er fyldt, med vand skubbet igennem af et reservoir, en tank eller en pumpe. CivilCraft beregner trykhøjden og trykket ved hver samling og flowet i hvert rør, herunder sløjfede net, hvor vandet har mere end én vej at gå. Funktionen er i laboratoriet, mens den kontrolleres.

@@ -2,7 +2,7 @@
 title: Laistīšanas projektēšana
 summary: Aprēķinu palīglīdzeklis, nevis apstiprināts projekts. Smidzinātāji, zarojumi, maģistrāle, vārsti un pilienu līnijas uz vietas; zonas, kas atrastas pēc caurulēm; spiediena zudumi pēc Hazen–Williams formulas, sliktākā gadījuma smidzinātājs, plūsma un spiediens pret padevi, nokrišņu intensitāte, darbības laiki, pārklājums un materiālu saraksts.
 keywords: laistīšana, smidzinātājs, smidzinātāji, sprejs, rotors, rotējoša sprausla, burbuļotājs, pilieni, pilienu līnija, emitētājs, vārsts, zona, stacija, kontrolieris, maģistrāle, zarojums, pieslēgšanas punkts, ūdens padeve, spiediens, psi, kpa, plūsma, gpm, berzes zudums, hazen williams, nokrišņu intensitāte, darbības laiks, pārklājums, galva pie galvas, materiālu saraksts
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

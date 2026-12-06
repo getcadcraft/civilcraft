@@ -9,6 +9,10 @@
  *     how = { mode: 'line', p, q }                  cut by the line through two points
  *         | { mode: 'equal', dir, n }               n lots of equal area by parallel lines of direction dir (radians, 0 = east, counter-clockwise)
  *         | { mode: 'areas', dir, areas: [a, …] }   lots of the given areas (project units²) cut off in turn; what is left is the last lot
+ *         | { mode: 'path', path: [{ x, y, b? }], tol }   (0.13 LR.14) cut along a course of straight and bulged pieces (a bulge b on a point bends the piece to the next
+ *                                               point: 4·atan(b) included angle) that crosses the outline twice; tol = how close the chords follow an arc
+ *         | { mode: 'arc', p, q, bulge, tol }       cut along one arc from p to q
+ *         | { mode: 'arcarea', p, q, area, tol }    the arc from p to q that leaves `area` on the left of p → q
  *     why: 'miss' | 'along' | 'ring' | 'area' | 'pieces' (a cut leaves a lot in more than one piece) | 'count'
  *   consolidate(lots, tol) → { ok, proposal } | { ok: false, why: 'few' | 'overlap' | 'apart' | 'hole' | 'touch' }      adjoining lots made one
  *   moveBoundary(a, b, p, q, tol) → { ok, proposal } | { ok: false, why }       the two made one, then cut again by the line through p and q
@@ -18,7 +22,7 @@
  *   onLine(ring, a, b, eps) → length of the ring's outline that lies on the segment a–b (a lot's frontage on a street line)
  *   lotName(base, i)                             "Lot 7 A", "Lot 7 B", …
  */
-import { area, cutByLine, cutToArea, merge } from './geo.js';
+import { area, cutByLine, cutToArea, cutByPath, cutByArc, cutArcToArea, merge } from './geo.js';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 export const lotName = (base, i) => base + ' ' + (i < 26 ? LETTERS[i] : LETTERS[Math.floor(i / 26) - 1] + LETTERS[i % 26]);
@@ -37,6 +41,13 @@ export function subdivide(lot, how) {
     const parts = [...c.left, ...c.right];
     return { ok: true, proposal: make('subdivision', [lot], parts.map(child), lot.name) };
   }
+  if (how.mode === 'path' || how.mode === 'arc' || how.mode === 'arcarea') {
+    const tol = how.tol > 0 ? how.tol : Math.sqrt(area(lot.ring)) * 1e-6, eps = Math.sqrt(area(lot.ring)) * 1e-9;
+    const c = how.mode === 'path' ? cutByPath(lot.ring, how.path, tol, eps) : how.mode === 'arc' ? cutByArc(lot.ring, how.p, how.q, how.bulge, tol, eps) : cutArcToArea(lot.ring, how.p, how.q, how.area, tol, eps);
+    if (!c.ok) return c;
+    if (c.left.length !== 1 || c.right.length !== 1) return { ok: false, why: 'pieces' };
+    return { ok: true, proposal: make('subdivision', [lot], [c.left[0], c.right[0]].map(child), lot.name), ...(how.mode === 'arcarea' ? { bulge: c.bulge } : {}) };
+  }
   const total = area(lot.ring);
   let areas;
   if (how.mode === 'equal') { const n = Math.floor(how.n); if (!(n >= 2 && n <= 200)) return { ok: false, why: 'count' }; areas = Array.from({ length: n - 1 }, () => total / n); }
@@ -53,25 +64,26 @@ export function subdivide(lot, how) {
   return { ok: true, proposal: make('subdivision', [lot], out.map(child), lot.name) };
 }
 
-export function consolidate(lots, tol = 1e-6) {
+export function consolidate(lots, tol = 1e-6, opts = {}) {
   if (!Array.isArray(lots) || lots.length < 2) return { ok: false, why: 'few' };
-  let ring = lots[0].ring; const left = lots.slice(1);
+  let ring = lots[0].ring; const left = lots.slice(1); let filled = 0; const pinched = []; let holes = null;
   while (left.length) {   // any order: take the next lot that adjoins what has been joined so far
-    let done = false, why = 'apart';
+    let done = false, why = 'apart', extra = null;
     for (let i = 0; i < left.length; i++) {
-      const m = merge(ring, left[i].ring, tol);
-      if (m.ok) { ring = m.ring; left.splice(i, 1); done = true; break; }
-      if (m.why !== 'apart') why = m.why;
+      const m = merge(ring, left[i].ring, tol, { fill: opts.fill });
+      if (m.ok) { ring = m.ring; filled += m.filled || 0; if (m.pinched) pinched.push(...m.pinched); left.splice(i, 1); done = true; break; }
+      if (m.why !== 'apart') { why = m.why; extra = m; }
     }
-    if (!done) return { ok: false, why };
+    if (!done) return { ok: false, why, ...(extra && extra.holes ? { holes: extra.holes, outer: extra.outer } : {}), ...(extra && extra.pieces ? { pieces: extra.pieces } : {}) };
   }
   const name = lots.map((l) => l.name).join(' + ').slice(0, 120);
-  return { ok: true, proposal: make('consolidation', lots, [{ name, pts: copy(ring), use: lots[0].use || '', zone: lots[0].zone || '' }], name) };
+  return { ok: true, proposal: make('consolidation', lots, [{ name, pts: copy(ring), use: lots[0].use || '', zone: lots[0].zone || '' }], name), ...(filled ? { filled } : {}), ...(pinched.length ? { pinched } : {}) };
 }
 
 export function moveBoundary(a, b, p, q, tol = 1e-6) {
   const m = merge(a.ring, b.ring, tol);
   if (!m.ok) return m;
+  if (m.pinched) return { ok: false, why: 'touch' };   // the two meet at a corner as well as along a side: a line would cut a pinched outline
   const c = cutByLine(m.ring, p, q, Math.sqrt(m.area) * 1e-9);
   if (!c.ok) return c;
   if (c.left.length !== 1 || c.right.length !== 1) return { ok: false, why: 'pieces' };

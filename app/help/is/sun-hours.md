@@ -2,7 +2,7 @@
 title: Reikna út sólarstundir á svæði
 summary: Veldu dag (eða árstíð) og tímabelti og sjáðu beinar sólarstundir á hverjum vegg hvers byggingarmassa og á jörðinni umhverfis þá, með jörðinni teiknaðri á grunnmynd og tölunum sem CSV.
 keywords: sól, sólarstundir, skuggi, sólaraðgangur, dagsbirtustundir, framhlið, veggur, árstíð, sólstöður, jafndægur, tímabelti, sumartími, breiddargráða, lengdargráða, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Sólarstundir** telur beinar sólarstundir sem ná til hvers veggs í hverjum byggingarmassa og jörðinni umhverfis þá, á degi sem þú velur eða meðaltal yfir árstíð. Massarnir og jörðin sjálf varpa skugga; ekkert annað gerir það (engin tré, engir nágrannar sem þú hefur ekki teiknað). Ljós af himninum sem er ekki bein sól er ekki talið með.

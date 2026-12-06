@@ -2,7 +2,7 @@
 title: Ang iyong power-line library
 summary: Gumawa ng sarili mong conductor, underground cable, support, kagamitan at uri ng trench, sa mga kategoryang ikaw ang pumangalan, at i-share ang mga ito bilang file.
 keywords: library, conductor, cable, pole, support, crossarm, insulator, fitting, stay, guy, transformer, cabinet, joint, trench, category, csv, import, export
-from: 88733744
+from: 9e2c8f92
 ---
 
 Hawak ng seksyong **Library** ng Power lines workspace ang bawat item na magagamit ng linya o kable. Walang nakatali rito sa isang bansa o gumagawa: ikaw ang gumagawa ng mga item na ginagamit mo.

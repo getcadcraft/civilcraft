@@ -2,7 +2,7 @@
 title: Elektriliinide kontrollid
 summary: Mida CivilCraft iga liini ja kaabli kohta kontrollib, alati ajakohasena: vabaruumid, vahed, kõikumine, üleslükkamine, toetuskoormused ja mõõtmine, kinnitusdetailid, tõmbetrossid, vundamendid, puuduvad andmed, ühendused, ülekoormused ja pingelang.
 keywords: kontrollid, vabaruum, maapinna vabaruum, takistus, ristumine, faasivahe, isolaatori kõikumine, üleslükkamine, toetuskoormus, nimikoormus, mõõtmine, vundament, tõmbetross, post, kinnitusdetail, traavers, pingelang, ülekoormus, puuduvad andmed, lahti ühendatud
-from: e6a0da47
+from: 414c878e
 ---
 
 **Kontrollid** jaotises Elektriliinid loetleb iga probleemi: punane tähistab ebaõnnestumist, kollane hoiatust. Kliki ühel, et valida liin, toeta, kaabel või seade, millest see räägib; ebaõnnestunud toed ja vahemikud on plaanil punase ringiga, kui tööruum on avatud.

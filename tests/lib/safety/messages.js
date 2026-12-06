@@ -289,7 +289,7 @@ export const MESSAGES = {
  "safety.csv.source": "Source",
  "safety.csv.environment": "Environment",
  "safety.csv.total-failures-per-million-hours": "Total (failures per million hours)",
- "safety.csv.mil-hdbk-217f-2-december-1991-appendix-a-public-domain-rows-for-resistors-and-capacitors-not-compared-with-notice-2": "MIL-HDBK-217F, 2 December 1991, Appendix A (public domain); rows for resistors and capacitors not compared with Notice 2",
+ "safety.csv.mil-hdbk-217f-2-appendix-a-source": "MIL-HDBK-217F, 2 December 1991, Appendix A (public domain); rows for resistors and capacitors not compared with Notice 2",
  "safety.rep.title": "Safety file",
  "safety.rep.na": "n/a",
  "safety.rep.h.requirements": "Requirements",

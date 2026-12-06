@@ -1,4 +1,6 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "site-county-parcels.name": "Parcelas (servizo do condado)"
 }

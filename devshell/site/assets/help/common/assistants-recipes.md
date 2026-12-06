@@ -58,7 +58,7 @@ Needs Read and Export; the originals are not changed. From the command line: `ca
 
 ### Check drawings before sending them
 
-**Ask:** "Check the drawings in Kitchen: nothing on layer 0, colours by layer, no unused blocks. Give me a table of what fails."
+**Ask:** "Check the drawings in Kitchen: nothing on layer 0, colors by layer, no unused blocks. Give me a table of what fails."
 
 ```
 drawing_check {doc, rules: {layers: {noObjectsOn: ["0"]}, objects: {colorByLayer: true}, blocks: {noUnused: true}}}
@@ -80,7 +80,7 @@ Needs Read. In Studio, BimCraft's own tools answer the same about the model you 
 
 ### Draw a room in BimCraft
 
-**Ask:** "Draw a 6 by 4 metre room on Level 1 with a single door in the south wall."
+**Ask:** "Draw a 6 by 4 meter room on Level 1 with a single door in the south wall."
 
 ```
 walls_add {points: [[0, 0], [6000, 0], [6000, 4000], [0, 4000]], closed: true}     one undo step

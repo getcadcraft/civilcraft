@@ -2,7 +2,7 @@
 title: Hitta ett verktyg eller en inställning
 summary: Tryck på Ctrl+K och skriv några bokstäver för att köra ett verktyg, ändra en inställning eller öppna ett hjälpämne.
 keywords: hitta, sök, kommandopalett, snabböppna, köra kommando, ctrl k, cmd k, verktyg, inställning, kortkommando
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Varje app har en sökruta för sina verktyg, sina inställningar och den här hjälpen. Du behöver inte veta var ett verktyg sitter i verktygsfältet.

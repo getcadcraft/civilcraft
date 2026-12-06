@@ -2,7 +2,7 @@
 title: Xerar a planta en PDF
 summary: Xerar todo ou a vista actual como PDF vectorial nunha folla estándar, a unha escala de enxeñaría ou métrica, en cores de capa ou en negro.
 keywords: xerar, imprimir, pdf, folla, escala, tamaño de papel, folla de planta, publicar, cartela, frecha norte, barra de escala
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} xera a planta como PDF vectorial nunha folla, cunha cartela do título, unha frecha norte e unha barra de escala. O PDF créase no navegador e descárgase; non pasa polo diálogo de impresión do navegador.

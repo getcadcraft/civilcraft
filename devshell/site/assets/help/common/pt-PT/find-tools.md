@@ -2,7 +2,7 @@
 title: Encontrar uma ferramenta ou uma definição
 summary: Prima Ctrl+K e escreva algumas letras para executar qualquer ferramenta, alterar uma definição ou abrir um tópico de ajuda.
 keywords: localizar, procurar, paleta de comandos, abertura rápida, executar comando, ctrl k, cmd k, ferramenta, definição, atalho
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Cada aplicação tem uma caixa de pesquisa para as suas ferramentas, as suas definições e esta ajuda. Não precisa de saber onde está uma ferramenta na barra de ferramentas.

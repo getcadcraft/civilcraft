@@ -2,7 +2,7 @@
 title: Analizar capas SIG
 summary: Búfer, superposición (intersección, unión, borrar, disolver), combinación espacial, selección por atributo y medición de las capas SIG de un proyecto, cada una como capa nueva que puede deshacer.
 keywords: sig, análisis, búfer, zona de influencia, superposición, intersección, unión, borrar, recortar, disolver, combinación espacial, combinar, seleccionar por atributo, consulta, donde, expresión, estadísticas, área, longitud, perímetro, medir, parcelas, servidumbre, retiro, shapefile, geopackage, tabla de atributos
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Una vez que el proyecto tenga capas SIG (vea [Importar datos SIG](topic:gis-import)), el botón {{ui:Analizar}} del grupo SIG (escriba `GISANALYSIS`, `ANALYZE` o `BUFFER`) abre un panel con cinco pestañas. El panel permanece abierto junto a la planta, de modo que lo que seleccione se dibuja en la planta mientras trabaja.

@@ -5,10 +5,6 @@ section: start
 order: 36
 keywords: dock, palette, ribbon group, tool group, toolbox group, tool rows, side panel, tabs, collapse, grip, handle, drag, close, open in a window, restore my windows, second monitor, two screens, remembered windows
 ---
-<!-- SPDX-License-Identifier: Apache-2.0 -->
-<!-- DRAFT (session ui-dock2-10, 2026-11-15). Not in assets/help/: what it describes shows only with the owner's switch (html[data-cc-ws-edit="1"]). Move it to
-     assets/help/common/ and run php bin/build-help.php <app> for the eight apps in the same step that turns the switch on; other languages are lang-10's. -->
-
 In a layout with a ribbon, tool rows or a toolbox, any group of tools can leave its bar and become a palette at the side, as a column of tools.
 
 ## The grip and the close button

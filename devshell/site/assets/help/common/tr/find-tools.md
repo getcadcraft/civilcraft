@@ -2,7 +2,7 @@
 title: Bir araç ya da ayar bulun
 summary: Ctrl+K tuşlarına basıp birkaç harf yazarak herhangi bir aracı çalıştırın, bir ayarı değiştirin ya da bir yardım konusu açın.
 keywords: bul, ara, komut paleti, hızlı aç, komut çalıştır, ctrl k, cmd k, araç, ayar, kısayol
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Her uygulamada araçları, ayarları ve bu yardımı arayan bir arama kutusu vardır. Bir aracın araç çubuğunda nerede durduğunu bilmeniz gerekmez.

@@ -2,7 +2,7 @@
 title: Nastavitev koordinatnega sistema projekta
 summary: Določite, v katerem koordinatnem sistemu je izmera, da CivilCraft prikaže zemljepisno širino in dolžino, postavi datoteke GIS in kartne plasti ter zapisuje datoteke .prj. Sistem izberite po kodi, imenu, samih koordinatah ali iz datoteke .prj.
 keywords: koordinatni sistem, crs, epsg, srid, državna ravninska mreža, spcs, utm, nad83, wgs 84, projekcija, prj, wkt, datum, zemljepisna širina, zemljepisna dolžina, lat long, zemljepisni, mreža, georeferenciranje, georeference, dodelitev koordinatnega sistema
-from: 964250e2
+from: 59e0938e
 ---
 
 Koordinate projekta so zgolj številke, dokler ne povete, kaj pomenijo. Nastavitev koordinatnega sistema **ničesar ne premakne**: CivilCraft samo ve, da so na primer E 6,150,000 N 2,080,000 koordinate državne ravninske mreže cone 6 v Kaliforniji v ameriških geodetskih čevljih (US survey feet). Ko to ve:

@@ -22,15 +22,15 @@ In BimCraft, press **Use the year in the EnergyPlus check** to fetch the station
 
 Press **Explore the year** to open the station's 8,760 hours as a chart that fills the window.
 
-- **3D surface** draws the chosen quantity as a surface: the days of the year one way, the hours of the day the other, the value as height and colour. Drag to turn it, drag with Shift to slide it, roll the wheel to move nearer. Keys 1 to 5 give five views: perspective, parallel, from above, along the year and along the day.
+- **3D surface** draws the chosen quantity as a surface: the days of the year one way, the hours of the day the other, the value as height and color. Drag to turn it, drag with Shift to slide it, roll the wheel to move nearer. Keys 1 to 5 give five views: perspective, parallel, from above, along the year and along the day.
 - **Quantity** lists every hourly column the file carries (temperatures, humidity, pressure, sun, daylight, wind, sky cover, visibility, rain and more) and five worked out from them: wet-bulb temperature, humidity ratio, enthalpy, dew-point depression and the height of the sun. **Previous** and **Next**, or the M key, step through them.
 - **Cuts** slice the surface at a date, a time of day and a value. Click the surface to put the date and time cuts there, or drag a cut by its line. Alt+drag moves the value cut. The buttons jump to the solstices and equinoxes and to dawn, sunrise, solar noon, sunset and dusk. **Cut at a value** shows where the quantity is at or above a level, and the foot of the window counts those hours. **Show as a cut block** removes the part in front of the cuts.
 - **Rolling average** smooths each hour over the days before and after it, up to 45 days each way.
-- **Scale and colours** sets the scale by hand or fits it to the data, with six colour scales, colour steps, contour lines and the sunrise and sunset lines.
+- **Scale and colors** sets the scale by hand or fits it to the data, with six color scales, color steps, contour lines and the sunrise and sunset lines.
 - **Motion** runs a cut through the year, the day or the values.
 - **Flat map**, **Year and day**, **Wind rose**, **Hours at each value** and **By month** show the same year as a map with contour lines, two profiles, a wind rose for the year, a month, or daylight or night hours, a histogram and a monthly table.
-- **Psychrometric chart** plots the hours by dry-bulb temperature and humidity ratio, under the saturation curve and the relative humidity curves, coloured by how many hours fall in each cell or by the chosen quantity. **Show a comfort range** draws a range of air temperature and relative humidity that you set, and counts the hours inside it; **By month** lists that count for each month. It is a plain range, not a comfort standard.
-- **Sun path** draws where the sun stands in each daylight hour of the year, coloured by the chosen quantity, with the path of the cut date and the sun at the cut time.
+- **Psychrometric chart** plots the hours by dry-bulb temperature and humidity ratio, under the saturation curve and the relative humidity curves, colored by how many hours fall in each cell or by the chosen quantity. **Show a comfort range** draws a range of air temperature and relative humidity that you set, and counts the hours inside it; **By month** lists that count for each month. It is a plain range, not a comfort standard.
+- **Sun path** draws where the sun stands in each daylight hour of the year, colored by the chosen quantity, with the path of the cut date and the sun at the cut time.
 - **Two stations** shows a second station under the first on the same scale, and the difference between them. Choose it under **Compare with**, or Shift+click it on the Stations map.
 - **Stations** is a map of every station in the weather sets. Click one to open its year.
 - **Units** switches between metric and US customary.

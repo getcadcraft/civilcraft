@@ -2,7 +2,7 @@
 title: Projekti koordinaatsüsteemi määramine
 summary: Ütle, mis koordinaatsüsteemis mõõdistus on, et CivilCraft näitaks laiuskraadi ja pikkuskraadi, paigutaks GIS-failid ja kaardikihid ning kirjutaks .prj-faile. Vali koodi, nime, koordinaatide enda või .prj-faili järgi.
 keywords: koordinaatsüsteem, crs, epsg, srid, riigi tasandikoordinaadid, spcs, utm, nad83, wgs 84, projektsioon, prj, wkt, datum, laiuskraad, pikkuskraad, lat long, geograafiline, ruudustik, georefereerimine, koordinaatsüsteemi määramine
-from: 964250e2
+from: 59e0938e
 ---
 
 Projekti koordinaadid on lihtsad arvud, kuni ütled, mida need tähendavad. Koordinaatsüsteemi määramine **ei liiguta midagi**: see ütleb CivilCraftile näiteks, et I 6,150,000 P 2,080,000 on Kalifornia 6. tsooni riigi tasandikoordinaadid USA mõõdistusjalgades. Kui see on teada:

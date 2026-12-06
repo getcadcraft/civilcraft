@@ -2,7 +2,7 @@
 title: Inserire una poligonale e compensarla con la regola di Bowditch
 summary: Digitare gli angoli di direzione o le direzioni e le distanze, verificare la chiusura angolare e lineare e la precisione, compensare con la regola di Bowditch e aggiungere le stazioni come punti di rilievo o la poligonale chiusa come particella.
 keywords: poligonale, poligonale chiusa, anello, angoli a destra, battuta indietro, direzioni, distanze, chiusura, errore di chiusura, precisione, regola di Bowditch, bowditch, compensazione, rilievo
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Una poligonale è una serie di tratti misurati: in ogni stazione un angolo (o una direzione) e una distanza fino alla stazione successiva. Fare clic su **Inserisci una poligonale** sotto **Poligonale** nel pannello destro quando non è selezionato nulla.

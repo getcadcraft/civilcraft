@@ -2,7 +2,7 @@
 title: Calcular as vazões de projeto de esgoto sanitário e verificar o coletor
 summary: Informe as pessoas e a área que entram em cada poço de visita de uma rede sanitária; o CivilCraft as soma ao longo da rede, calcula a vazão de pico com um coeficiente de pico e infiltração, e verifica a capacidade e a velocidade de cada tubo.
 keywords: sanitário, esgoto, coletor sanitário, águas residuais, vazão de projeto, vazão de pico, coeficiente de pico, harmon, babbitt, infiltração, população, per capita, percentual de enchimento, autolimpante, velocidade, dimensionamento de tubos, planilha de cálculo
-from: 73ba197a
+from: 97b04aa7
 ---
 
 As vazões de projeto de esgoto sanitário funcionam na [rede de tubos](topic:pipe-network) quando o seu {{ui:Type}} é {{ui:Sanitary}}. Sem nada selecionado, o painel da direita mostra então **Vazões de projeto de esgoto sanitário**, onde uma rede de drenagem pluvial mostra a drenagem pluvial.

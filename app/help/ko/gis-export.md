@@ -2,7 +2,7 @@
 title: GIS용 준공 데이터 내보내기
 summary: 측량 점, 등고선, 선형, 패드, 관로, 구조물을 프로젝트 좌표계의 격자 좌표로 시·군 GIS 부서에 셰이프파일, GeoPackage, GeoJSON 또는 KML로 전달합니다.
 keywords: gis, 내보내기, kml, kmz, google earth, 준공, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, 관로, 구조물, 유틸리티, 시, 군, 격자, 지면, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 많은 시·군은 프로젝트를 마칠 때 준공 데이터를 GIS 형식으로 요구합니다. 관로와 구조물이 어디에 설치되었는지, 최종 구배, 도로 중심선 등이 해당합니다. **GIS › 내보내기**는 CivilCraft가 가진 내용을 종류별로 하나씩 GIS 레이어로 씁니다.

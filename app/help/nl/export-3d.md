@@ -2,7 +2,7 @@
 title: De bouwplaats in 3D exporteren
 summary: Sla op wat de 3D-weergave toont als GLB- of OBJ-bestand voor andere 3D-programma's, in meter met Y omhoog, rond een lokale oorsprong die het bestand vastlegt.
 keywords: glb, gltf, obj, 3d-export, 3D exporteren, modelexport, game-engine, visualisatie, 3D-viewer, meter, y omhoog, oorsprong, lokale oorsprong, state plane
-from: 07d23992
+from: 34696380
 ---
 
 De 3D-weergave exporteert wat die toont als 3D-model dat een ander programma kan openen: een 3D-viewer, een modelleerprogramma, een game-engine of een visualisatietool.

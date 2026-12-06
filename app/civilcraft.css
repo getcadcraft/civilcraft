@@ -211,6 +211,23 @@ body.app-shell .sp-tab { bottom: 2.6rem; }
 .cv-dlg-head .cv-h { margin: 0; }
 .cv-dlg-foot { justify-content: flex-end; border-top: var(--pen-1) solid var(--line); flex-wrap: wrap; }
 .cv-dlg-body { padding: .9rem 1rem; overflow: auto; min-height: 0; }
+/* Compact type in every dialog, the shell's Settings size (owner 2026-12-03: "the large font looks unprofessional"): labels and buttons
+   took the page's base size (up to 125% on wide screens) while the fields were smaller. */
+.cv-dialog .cv-dlg-body, .cv-dialog .cv-dlg-foot { font-size: .8125rem; line-height: 1.4; }
+.cv-dialog .cv-dlg-body > .cv-row { gap: .4rem .5rem; flex-wrap: wrap; margin-bottom: .45rem; }
+.cv-dialog .cv-dlg-body > .cv-row > label { font-weight: 500; white-space: nowrap; }
+.cv-dialog .cv-dlg-body > .cv-row > .cv-input { flex: 1 1 5rem; min-width: 4.5rem; }
+.cv-dialog .cv-dlg-body > .cv-row > .cv-select { flex: 1 1 12rem; width: auto; }
+.cv-dialog .cv-input, .cv-dialog .cv-select, .cv-dialog .cv-props, .cv-dialog .cv-report, .cv-dialog .cv-check, .cv-dialog .cv-dl { font-size: .8125rem; }
+.cv-dialog .cv-note { font-size: .75rem; }
+.cv-dialog .cv-block-label { display: block; margin: .25rem 0 .25rem; }
+.cv-dialog .cv-dlg-foot .btn-sm-cc { min-height: 2rem; padding: .3rem .75rem; font-size: .8125rem; }
+/* One close button size in every dialog's title bar (owner 2026-12-03: "not consistent ... the same universal size"):
+   a 1.5rem square with a .8125rem x (owner: "large and ugly", made smaller), wherever the app drew it; finger-sized on touch screens. */
+.cv-dialog [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.5rem; height: 1.5rem; min-width: 1.5rem; min-height: 1.5rem; padding: 0; margin: 0 -.25rem 0 auto; font-size: .8125rem; line-height: 1; color: var(--ink); background: transparent; border: var(--pen-1) solid transparent; border-radius: var(--radius); cursor: pointer; }
+.cv-dialog [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child):hover { border-color: var(--line); background: var(--sheet); }
+.cv-dialog [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) > .bi { font-size: .8125rem; line-height: 1; }
+@media (pointer: coarse) { .cv-dialog [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) { width: 2.25rem; height: 2.25rem; min-width: 2.25rem; min-height: 2.25rem; } }
 .cv-imp-preview { overflow-x: auto; margin-top: .6rem; }
 .cv-ask { width: min(30rem, calc(100vw - 2rem)); }
 .cv-ask-text { margin: 0; padding: 1rem; }
@@ -423,6 +440,10 @@ html.cc-compact .cv-toolhint { left: .5rem; right: 5.75rem; transform: none; max
 .cv-ws-pb-go:hover { border-color: var(--line); }
 .cv-ws-pb-go[aria-current="true"] { border-color: var(--layer, var(--action)); font-weight: 600; }
 .cv-ws-pb-go[aria-disabled="true"] { color: var(--ink-2); }
+/* 0.13 FX.777: the Project browser's right-click menu (terrains, corridors, feature groups): fixed, kept inside the window by the script */
+.cv-pb-menu { position: fixed; z-index: 3000; min-width: 12rem; max-width: calc(100vw - 8px); background: #fff; border: var(--pen-1) solid var(--line); border-radius: var(--radius, 2px); box-shadow: 0 4px 16px rgb(0 0 0 / .2); padding: .2rem; display: flex; flex-direction: column; }
+.cv-pb-item { display: flex; gap: .5rem; align-items: center; text-align: left; border: 0; background: none; color: inherit; font: inherit; padding: .3rem .5rem; border-radius: var(--radius, 2px); }
+.cv-pb-item:hover, .cv-pb-item:focus-visible { background: rgb(0 0 0 / .08); }
 /* Check against IDS (0.7.1 71.25): ids-ui.js */
 .cv-ids-specs { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: .4rem; }
 .cv-ids-specs li { border-left: var(--pen-3) solid var(--line); padding-left: .5rem; }
@@ -593,8 +614,12 @@ summary.cv-tool { position: relative; }
 .cv-tn-sum { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; padding: .4rem .5rem; cursor: pointer; }
 .cv-tn-name { font-weight: 600; }
 .cv-tn-sum .cv-input { flex: 1 1 8rem; min-width: 6rem; }
-.cv-tn-stats { flex: 1 1 9rem; min-width: 0; font-size: .8125rem; color: var(--ink-2); text-align: right; overflow-wrap: anywhere; }
+.cv-tn-stats { flex: 1 0 100%; order: 5; min-width: 0; font-size: .8125rem; color: var(--ink-2); text-align: left; overflow-wrap: anywhere; }   /* FX.776: on its own line under the name */
 .cv-tn-sum { position: relative; }
+/* FX.776: the shell turns every fold's summary into a one-line block that is cut with an ellipsis (app-shell.css). A terrain's row holds a rename box and buttons, so it was cut to "..." and
+   the typed text vanished. More specific than that rule: the row is a wrapping flex row again (the caret is still the shell's, at the right). */
+.cv-tnx details.cv-tn > summary.cv-tn-sum { display: flex; flex-wrap: wrap; align-items: center; overflow: visible; text-overflow: clip; white-space: normal; padding-right: 1.6rem; }
+.cv-tnx details.cv-tn > summary.cv-tn-sum .cv-input { background: #fff; }   /* form fields are white */
 .cv-tn-sum .cv-x { flex: none; margin-left: auto; position: relative; z-index: 1; }
 .cv-tn-name { margin-right: .3rem; min-width: 0; overflow-wrap: anywhere; }
 .cv-tn-stats.is-error { color: var(--danger, #b3261e); }
@@ -643,6 +668,10 @@ div.cv-tnx { display: block; }   /* the explorer is a panel (role dialog), not a
 .cv-tfx .cv-tf-editor { display: grid; gap: .45rem; padding: .5rem; border: var(--pen-1) solid var(--line, #d8d8d8); border-radius: var(--radius); }
 .cv-tfx .cv-tf-z, .cv-tfx .cv-tf-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
 .cv-tfx .cv-tf-boxes { grid-template-columns: repeat(4, 1fr); }
+.cv-tfx .cv-tf-objs { display: grid; gap: .3rem; }
+.cv-tfx .cv-tf-objs input[type=search] { background: #fff; }
+.cv-tfx .cv-tf-objlist { max-height: 11rem; overflow: auto; margin: 0; padding: .2rem .35rem; border: var(--pen-1) solid var(--line, #d8d8d8); border-radius: var(--radius); background: #fff; list-style: none; }
+.cv-tfx .cv-tf-objrow { padding: .1rem 0; }
 .cv-tfx .cv-tf-file { cursor: pointer; display: inline-flex; align-items: center; }
 .cv-profile:has([data-prof-pts-panel]:not([hidden])) { flex-basis: 62%; }   /* CV.9: room for the strip and the profile under it */
 .cv-profile:has([data-prof-pts-panel]:not([hidden])) .cv-prof-canvas { min-height: 11rem; }
@@ -654,3 +683,25 @@ div.cv-tnx { display: block; }   /* the explorer is a panel (role dialog), not a
 /* Owner 2026-11-28 ("the margins on the panels are not honored"): in a layout's panels CivilCraft's Properties and Project browser content sat flush against the panel
    edge (0px; the other apps keep 6 to 16px). The same half-rem gutter as the rest of the family. */
 .ws-palettes .ws-properties > .ws-palette-scroll > div, .ws-palettes .cv-ws-browser { padding: .375rem .5rem; box-sizing: border-box; }
+/* 0.13 FX.779: the shapes of a terrain template, one row each, wide enough to read */
+.cv-stack { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
+.cv-stack .cv-row { flex-wrap: wrap; }
+.cv-stack .cv-row .cv-select { flex: 1 1 100%; min-width: 0; }
+
+/* 0.13 FX.780: the Corridors panel and corridors listed under their alignment in the Project browser */
+.cv-ws-pb-sublabel { display: block; padding: .15rem .35rem; color: var(--ink-2); font-size: .85em; }
+.cv-co-ul { padding-left: 0; }
+.cv-co-row { padding: .35rem 0; border-top: var(--pen-1, 1px) solid var(--line); }
+.cv-co-row .cv-input { background: #fff; min-width: 0; }
+.cv-co-sta { width: 7rem; background: #fff; }
+.cv-co-range { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; font-size: .9em; }
+.cv-co-range select { max-width: 100%; }
+.cv-co-range label { display: inline-flex; align-items: center; gap: .3rem; }
+.cv-badge { margin-left: auto; font-size: .75em; padding: 0 .4rem; border: var(--pen-1, 1px) solid var(--line); border-radius: var(--radius, 2px); }
+
+/* FX.801 (s-2347): the point Properties' Pick buttons and the point selection / edit button row */
+.cv-pt-tools { display: flex; flex-wrap: wrap; gap: .25rem; margin: .5rem 0; }
+.cv-pt-tool[aria-pressed="true"] { background: var(--bs-primary, #0d6efd); color: #fff; border-color: var(--bs-primary, #0d6efd); }
+.cv-pt-pickrow { display: flex; align-items: center; gap: .25rem; }
+.cv-pt-pickrow > input { flex: 1 1 auto; min-width: 0; }
+.pg-value > .cv-pick { flex: 0 0 auto; }

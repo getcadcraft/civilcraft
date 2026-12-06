@@ -2,7 +2,7 @@
 title: Ala vaatamine 3D-s
 summary: Ava 3D-vaade, liigu ringi, sea ruum ja värvid, vali, mis näidatakse, ning klõpsa trasse, platse, joonelemente, murdejooni, torusid, rajatisi ja punkte, et neid valida.
 keywords: sildid, 3D-sildid, sildid kaamera poole, jaamasildid, kontuurisildid, punktisildid, kattuvus, õhufoto, kaardikihid pinnal, 3D, kolmemõõtmeline, 3D-vaade, vaatekuup, kompass, orbiit, perspektiiv, paralleelprojektsioon, isomeetriline, iso, vertikaalne liialdus, maastik, mudel, alamudel, ümber sõitmine, visualiseerimine, renderdamine, torud 3D-s, rajatised, kaevud, koridor 3D-s, tee 3D-s, teepind, sõidurajad, äärekivid, kõnniteed, taimed 3D-s, puud 3D-s, põõsad, hekid, haljastus 3D-s, rambid 3D-s, trepid, müürid, sillutis 3D-s
-from: a16bafe1
+from: 3183d248
 ---
 
 3D-vaade näitab ala ühe mudelina: olemasolev maapind ja profileeritud pind, neile kantud kontuurid, murdejooned ja pinna serv, iga trass oma projekteerimisprofiilil koos pikettide märkidega, koridori joonelemendid ja tee ise (sõidurajad, õlaalad, kraavid, äärekivid, ribad ja kõnniteed omal värvil), platsid koos nõlvajoontega, torustik torude ja rajatistega oma tegelikel kõrgustel ning haljastuse tööruumist taimed, sillutis, rajad, müürid, äärekivid, rambid ja trepid. See loeb sama projekti mis plaan, nii et iga muudatus on mõlemas näha.

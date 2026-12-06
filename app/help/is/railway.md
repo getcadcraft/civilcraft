@@ -2,7 +2,7 @@
 title: Hanna járnbrautarspor
 summary: Gerðu veglínu að járnbraut: teinaaðlaganir (klóþoíð, þriðja stigs parabóla, Bloss, Helmert, hálf sínusbylgja, sínus), halli í hverri beygju með jafnvægishalla hennar, skortur og umfram, mörk halla og brautarrúmfræði sem viðvaranir, skiptispor og millispor eftir stöð, frjálst rými dregið eftir línunni og braut með teinum, þverbitum og ballestarbeði byggð sem gangur, í grunnmynd, sniðum, langsniði, þrívídd og magntölum.
 keywords: járnbraut, teinn, braut, lest, neðanjarðarlest, sporvagn, halli, halli í beygju, ofurhækkun, skortur á halla, umfram halli, jafnvægishalli, aðlögun, aðlögunarbogi, klóþoíð, þriðja stigs parabóla, bloss, helmert, hálf sínusbylgja, kósínus, sporvídd, staðlað sporvídd, breið sporvídd, metrasporvídd, mjó sporvídd, þverbiti, ballest, undirballest, undirbygging, sporbrún, miðjufjarlægð brauta, 60E1, 54E1, UIC60, 115RE, 136RE, halli á halla, hraðabreyting á halla, skiptir, skiptispor, millispor, kross, krossnúmer, forlengd, lokabogi, hraði í afleið, rými, frjálst rými, rýmisumlykja, rýmisrammi, hleðslurammi, hreyfiumlykja, pallur, bil á palli, sporbil, halli, lóðréttur bogi, lágmarksradíus, LandXML halli
-from: 99de9745
+from: f67a6f13
 ---
 
 Sérhver veglína getur verið járnbrautarspor. Beygjur hennar fá þá aðlögunarboga og halla (ofurhækkun teinanna), og gangur hennar er byggður sem braut: teinar á þverbitum, á ballestarbeði, mótaðir inn í landið eins og vegur. Skiptispor og millispor fara á hana eftir stöð, og hægt er að draga frjálst rými eftir línunni og athuga það gegn því sem stendur við brautina.

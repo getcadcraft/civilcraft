@@ -2,7 +2,7 @@
 title: Pipa air bersih: tekanan, aliran, dan aliran kebakaran
 summary: Gambar jaringan tekanan berisi junction, reservoir, tangki, pipa, pompa, dan katup pereduksi tekanan di denah; CivilCraft menghitung head, tekanan, dan aliran (Hazen–Williams, jaringan berloop), aliran yang tersedia untuk kebakaran, serta demand satu hari. Fitur lab; setiap hasil memerlukan pemeriksaan insinyur.
 keywords: air, pipa air bersih, distribusi air, jaringan tekanan, pipa tekanan, jaringan berloop, hazen-williams, faktor C, kehilangan head, tekanan sisa, aliran kebakaran, hidran, demand, junction, reservoir, tangki, pompa, kurva pompa, katup pereduksi tekanan, prv, katup periksa, periode diperpanjang, epanet, inp, kecepatan
-from: df46bf6d
+from: e698139e
 ---
 
 Pipa air bersih adalah sisi bertekanan dari sebuah situs: pipa yang selalu penuh, dengan air didorong oleh reservoir, tangki, atau pompa. CivilCraft menghitung head dan tekanan di setiap junction serta aliran di setiap pipa, termasuk jaringan berloop tempat air memiliki lebih dari satu jalur. Fitur ini masih di lab selama sedang diperiksa.

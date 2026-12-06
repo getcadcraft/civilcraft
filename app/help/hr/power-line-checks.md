@@ -2,7 +2,7 @@
 title: Provjere dalekovoda
 summary: Što CivilCraft provjerava na svakom vodu i kabelu, uvijek ažurno: slobodne visine, razmake, otklone, podizanje, opterećenja stupova i dimenzioniranje, pribor, zatege, temelje, nedostajuće podatke, spojeve, preopterećenja i pad napona.
 keywords: provjere, slobodna visina, prepreka, križanje, razmak faza, otklon izolatora, podizanje, opterećenje stupa, nazivno opterećenje, dimenzioniranje, temelj, zatega, pribor, traverza, pad napona, preopterećenje, nedostajući podaci, nespojeno
-from: e6a0da47
+from: 414c878e
 ---
 
 **Provjere** u odjeljku Dalekovodi navodi svaki problem: crveno za ono što ne prolazi, a žuto za upozorenja. Kliknite jednu da odaberete vod, stup, kabel ili opremu na koje se odnosi; neuspjeli stupovi i rasponi zaokruženi su crveno na tlocrtu dok je radni prostor otvoren.

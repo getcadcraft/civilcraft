@@ -2,7 +2,7 @@
 title: Diseñar un jardín de principio a fin
 summary: Los diez pasos del arquitecto paisajista, desde el levantamiento hasta el conjunto publicado, con lo que el espacio de trabajo de Paisajismo hace hoy en cada uno y lo que todavía no hace.
 keywords: recorrido, tutorial, cómo hacerlo, diseño paisajístico, diseño de jardines, primeros pasos, ejemplo, muestra, paso a paso, levantamiento, geometría, terreno, plantación, listado, hojas, publicar, un solo proyecto
-from: 87900bf5
+from: 505abd96
 ---
 
 Un diseño paisajístico avanza en círculo: levantamiento, boceto, geometría, terreno, zonas, cotas, plantación, listados, hojas, y de vuelta. Estos son los diez pasos, con lo que existe para cada uno. Cuando un paso tiene un hueco, se indica en **Todavía no implementado** al final, y no se oculta dentro del paso.

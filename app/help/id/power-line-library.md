@@ -2,7 +2,7 @@
 title: Pustaka saluran listrik Anda
 summary: Buat konduktor, kabel bawah tanah, tiang, peralatan, dan jenis parit Anda sendiri, dalam kategori yang Anda namai, dan bagikan sebagai file.
 keywords: pustaka, konduktor, kabel, tiang, penyangga, travers, isolator, perlengkapan, kabel penahan, guy, stay, transformator, kabinet, sambungan, parit, kategori, csv, impor, ekspor
-from: 88733744
+from: 9e2c8f92
 ---
 
 Bagian **Pustaka** di ruang kerja Saluran listrik menyimpan setiap item yang dapat digunakan oleh saluran atau kabel. Tidak ada yang terikat pada negara atau pabrikan: Anda membuat item yang Anda gunakan.

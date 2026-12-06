@@ -106,6 +106,8 @@
   "regs.auth.community": "Kopiena",
   "regs.where.egress": "Evakuācijas durvis",
   "regs.where.guard": "Aizsargs",
+  "regs.where.door": "Durvis",
+  "regs.where.ramp": "Rampa",
   "regs.sheet.button": "Kodeksa kopsavilkuma lapa",
   "regs.sheet.title": "Kodeksa kopsavilkums",
   "regs.sheet.file": "kodeksa kopsavilkums",

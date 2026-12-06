@@ -1,40 +1,40 @@
 ---
 title: Der Arbeitsbereich Landschaft
-summary: Bepflanzungspläne, Geländemodellierung, Pflaster, Mauern, Stufen, Bewässerung und Landschaftsblätter auf demselben Gelände, mit denselben Oberflächen und derselben Datei wie die Tiefbauarbeiten.
-keywords: Landschaft, Landschaftsarchitektur, Garten, Bepflanzung, Pflanzen, Bäume, Geländemodellierung, befestigte Flächen, Pflaster, Bewässerung, Sprinkler, Arbeitsbereich, Geländeplanung, Landschaftsplan
-from: eea929d1
+summary: Bepflanzungspläne, Modellierung, Pflasterung, Mauern, Stufen, Bewässerung und Landschaftsblätter auf demselben Gelände, mit denselben Geländemodellen und derselben Datei wie die Tiefbauarbeit.
+keywords: Landschaft, Landschaftsarchitektur, Garten, Bepflanzung, Pflanzen, Bäume, Modellierung, befestigte Flächen, Pflasterung, Bewässerung, Sprinkler, Arbeitsbereich, Geländeplanung, Landschaftsplan
+from: 940068ac
 ---
 
-Der Arbeitsbereich Landschaft stellt Werkzeuge für die Landschaftsplanung auf das CivilCraft-Gelände, das Sie bereits haben: dieselben Vermessungspunkte, dasselbe vorhandene Gelände, dieselbe geplante Oberfläche und dieselbe Projektdatei.
+Der Arbeitsbereich Landschaft bringt Werkzeuge für die Landschaftsplanung auf das CivilCraft-Gelände, das Sie bereits haben: dieselben Vermessungspunkte, dasselbe Bestandsgelände, dasselbe geplante Geländemodell und dieselbe Projektdatei.
 
 ## Öffnen
 
-Wählen Sie {{ui:Geländemodell}} › {{ui:Mehr}} › {{ui:Arbeitsbereich Landschaft}}. Die Symbolleiste zeigt dann eine Auswahl **Arbeitsbereich** und eine Gruppe **Landschaft**, und die Gruppen Geländemodell, Entwurf und GIS treten zur Seite, um Platz zu machen. Wählen Sie unter **Arbeitsbereich** die Option **Civil**, um zurückzukehren. CivilCraft merkt sich den zuletzt verwendeten Arbeitsbereich auf diesem Computer.
+Wählen Sie {{ui:Geländemodell}} › {{ui:Mehr}} › {{ui:Arbeitsbereich Landschaft}}. Die Werkzeugleiste zeigt dann eine Auswahl **{{ui:Arbeitsbereich}}** und eine Gruppe **Landschaft**, und die Gruppen Geländemodell, Planung und GIS treten zur Seite, um Platz zu machen. Wählen Sie unter **{{ui:Arbeitsbereich}}** die Option **Tiefbau**, um zurückzukehren. Die Auswahl Arbeitsbereich steht nach Datei, Bearbeiten und Ansicht; in einem Layout mit Werkzeugzeilen, einem Werkzeugkasten oder Werkzeugsätzen ist sie eine Gruppe von Schaltflächen, die immer da ist. CivilCraft merkt sich den Arbeitsbereich, den Sie zuletzt auf diesem Computer verwendet haben.
 
-Der linke Bereich erhält oben drei Abschnitte:
+Das linke Feld erhält oben drei neue Abschnitte:
 
-- **Pflanzen**: die Pflanzenliste, zum Suchen und Auswählen dessen, was Sie setzen. Siehe [Die Pflanzenliste](topic:plant-list).
-- **Geländeprüfungen**: Neigungsanalyse, Fließpfeile und Wasserstau. Siehe [Geländemodellierung](topic:landscape-grading).
-- **Bewässerung**: die Regner und Rohre, die Sie als Nächstes setzen, und die Einstellungen der Wasserversorgung. Siehe [Bewässerung](topic:irrigation).
+- **Pflanzen**: die Pflanzenliste, zum Suchen und zum Auswählen dessen, was Sie setzen. Siehe [Die Pflanzenliste](topic:plant-list).
+- **Modellierungsprüfungen**: Neigungsanalyse, Fließpfeile und Staunässe. Siehe [Modellierung für die Landschaft](topic:landscape-grading).
+- **Bewässerung**: die Sprinkler und Leitungen, die Sie als Nächstes setzen, die Einstellungen der Wasserversorgung. Siehe [Bewässerung](topic:irrigation).
 
-## Was in der Gruppe Landschaft enthalten ist
+## Was in der Gruppe Landschaft ist
 
 | Werkzeug | Was es tut | Thema |
 |---|---|---|
-| **Pflanze**, **Beet**, **Hecke** | Einzelne Pflanzen, Pflanzbeete, im Pflanzabstand gefüllt, Hecken entlang einer Linie | [Bepflanzung](topic:planting) |
-| **Gelände** | Plattformen, Erdwälle, Mulden, Geländebereiche mit Höhenpunkten und Höhenlinien, Prüfungen von Neigung und Abfluss | [Geländemodellierung](topic:landscape-grading) |
-| **Befestigte Flächen** | Pflaster, Wege, Mauern, Bordsteine, Rampen und Stufen, die dem Gelände folgen | [Befestigte Flächen](topic:hardscape) |
-| **Flächen** | Bepflanzte Flächen: Rasen, Beete, Wiesen und Bodendecker mit Aufbau, um befestigte Flächen herum zugeschnitten | [Bepflanzte Flächen](topic:planted-areas) |
-| **Höhen** | Geländeänderungen in Reihenfolge mit Abtrag und Auftrag, Höhenpunkte, Gefällepfeile, Schnittlinien | [Geländeänderungen](topic:ground-modifiers), [Schnitte](topic:landscape-sections) |
-| **Bewässerung** | Regner, Rohre, Ventile, Tropfleitungen, die Versorgung, Abdeckung und eine hydraulische Prüfung | [Bewässerung](topic:irrigation) |
-| **Mehr** | Aus einer Linie (Objekte bleiben mit den Linien verknüpft), die Pflanzenliste, die Pflanzentabelle, Auswertungen, Pflanzendarstellung, Freiform-Objekte, Landschaftsblätter und der Veröffentlichungssatz, IFC-Export, Pflanzengröße und Beschriftungen | [Objekte aus Linien](topic:objects-from-lines), [Pflanzendatensätze](topic:plant-records), [Auswertungen](topic:worksheets), [Landschaftsblätter](topic:landscape-sheets), [Freiform-Objekte](topic:freeform-objects) |
+| **{{ui:Pflanze}}**, **{{ui:Beet}}**, **{{ui:Hecke}}** | Einzelne Pflanzen, Pflanzbeete, die mit dem Pflanzabstand gefüllt werden, Hecken entlang einer Linie | [Bepflanzung](topic:planting) |
+| **{{ui:Modellieren}}** | Plattformen, Bermen, Mulden, Modellierungsbereiche mit Höhenpunkten und Höhenlinien, Prüfungen von Gefälle und Abfluss | [Modellierung](topic:landscape-grading) |
+| **{{ui:Befestigte Flächen}}** | Pflasterung, Wege, Mauern, Bordsteine, Rampen und Stufen, die dem Gelände folgen | [Befestigte Flächen](topic:hardscape) |
+| **Flächen** | Bepflanzte Flächen: Rasen, Beete, Wiesen und Bodendecker mit einem Aufbau, beschnitten um die befestigten Flächen | [Bepflanzte Flächen](topic:planted-areas) |
+| **Höhen** | Geländemodifikatoren in Reihenfolge mit Abtrag und Auftrag, Höhenpunkten, Gefällepfeilen, Schnittlinien | [Geländemodifikatoren](topic:ground-modifiers), [Schnitte](topic:landscape-sections) |
+| **{{ui:Bewässerung}}** | Sprinkler, Leitungen, Ventile, Tropfleitungen, die Versorgung, Abdeckung und eine hydraulische Prüfung | [Bewässerung](topic:irrigation) |
+| **{{ui:Mehr}}** | Aus einer Linie (Objekte, die mit der Linienzeichnung verknüpft bleiben), die Pflanzenliste, die Pflanzentabelle, Arbeitsblätter, Pflanzengrafiken, Freiformobjekte, Landschaftsblätter und der Veröffentlichungssatz, IFC-Export, Pflanzengröße und Beschriftungen | [Objekte aus Linien](topic:objects-from-lines), [Pflanzendaten](topic:plant-records), [Arbeitsblätter](topic:worksheets), [Landschaftsblätter](topic:landscape-sheets), [Freiformobjekte](topic:freeform-objects) |
 
-Alles, was Sie hinzufügen, ist ein einzelner Rückgängig-Schritt, wird in der Projektdatei gespeichert und wird im Plan auf Layern mit den Namen `L-PLNT-…`, `L-GRAD-…`, `L-HARD-…` und `L-IRRG-…` gezeichnet, sodass auch die DXF-, DWG- und PDF-Exporte es enthalten.
+Alles, was Sie hinzufügen, ist ein Rückgängig-Schritt, wird in der Projektdatei gespeichert und zeichnet sich im Plan auf Layern mit Namen wie `L-PLNT-…`, `L-GRAD-…`, `L-HARD-…` und `L-IRRG-…`, sodass DXF-, DWG- und PDF-Exporte es ebenfalls enthalten.
 
-## Eine Oberfläche für alles
+## Ein Gelände für alles
 
-Plattformen, Erdwälle, Mulden, Geländebereiche, Pflaster und Wege werden in die **geplante Oberfläche** eingearbeitet, dieselbe, die Korridore und Bauplätze verwenden. Das **vorhandene Gelände** ändert sich nie. Pflanzen stehen auf dem Gelände, das unter ihnen liegt, und bewegen sich daher, wenn sich die Geländemodellierung ändert. Erdarbeiten zählen die Geländemodellierung der Landschaft mit allem anderen.
+Plattformen, Bermen, Mulden, Modellierungsbereiche, Pflasterung und Wege werden in das **geplante Geländemodell** modelliert, dasselbe, das Korridore und Plateaus verwenden. Das **Bestandsgelände** ändert sich nie. Pflanzen stehen auf dem Gelände, das unter ihnen liegt, sodass sie sich mit der Modellierung bewegen. Die Erdarbeiten zählen die Landschaftsmodellierung zusammen mit allem anderen.
 
 :::tip
-Neu hier? [Einen Garten entwerfen, von Anfang bis Ende](topic:landscape-walkthrough) führt Sie durch den ganzen Arbeitsbereich auf dem Beispielgelände.
+Neu dabei? [Einen Garten entwerfen, von Anfang bis Ende](topic:landscape-walkthrough) führt durch den ganzen Arbeitsbereich am Beispielgelände.
 :::

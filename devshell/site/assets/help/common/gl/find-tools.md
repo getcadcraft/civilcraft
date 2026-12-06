@@ -2,7 +2,7 @@
 title: Buscar unha ferramenta ou configuración
 summary: Prema Ctrl+K e escriba algunhas letras para executar calquera ferramenta, cambiar unha configuración ou abrir un tema da axuda.
 keywords: buscar, procurar, paleta de comandos, apertura rápida, executar comando, ctrl k, cmd k, ferramenta, configuración, atallo
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Cada aplicación ten unha caixa de busca para as súas ferramentas, as súas configuracións e esta axuda. Non hai que saber onde está unha ferramenta na barra de ferramentas.

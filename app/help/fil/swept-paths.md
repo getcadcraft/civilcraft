@@ -2,7 +2,7 @@
 title: Mga swept path ng sasakyan
 summary: Patakbuhin ang sasakyan na may hanggang tatlong trailer sa kahabaan ng feature line o alignment, pasulong o paatras, at tingnan ang lugar na sinasaklaw nito, ang mga landas ng gulong, ang steering nito at kung saan ito nag-jackknife.
 keywords: swept path, turning path, vehicle tracking, turning template, design vehicle, truck, bus, trailer, semitrailer, reversing, backing, jackknife, articulation, steering lock, offtracking, wheel path, loading dock, turning radius
-from: 8caafb8a
+from: b5632960
 ---
 
 Ipinapatakbo ng swept path ang sasakyan sa kahabaan ng linya at ipinapakita ang lupang nadadaanan ng katawan nito. Gamitin ito para tingnan kung kayang lumiko ng trak, maabot ang loading dock, o maiatras ang trailer sa tamang puwesto nang hindi lumalabas sa pavement.

@@ -2,7 +2,7 @@
 title: Analitza les capes SIG
 summary: Zona d'influència (buffer), superposició (intersecció, unió, esborrat, dissolució), unió espacial, selecció per atribut i mesura de les capes SIG d'un projecte, cadascuna com a capa nova que es pot desfer.
 keywords: sig, anàlisi, zona d'influència, buffer, superposició, intersecció, unió, esborra, retalla, dissol, unió espacial, uneix, selecciona per atribut, consulta, on, expressió, estadístiques, àrea, longitud, perímetre, mesura, parcel·les, servitud, retrocés, shapefile, geopackage, taula d'atributs
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Quan un projecte ja té capes SIG (vegeu [Importa dades SIG](topic:gis-import)), el botó **Analitza** del grup SIG (escrit `GISANALYSIS`, `ANALYZE` o `BUFFER`) obre un panell amb cinc pestanyes. Es queda obert al costat del plànol, de manera que el que seleccioneu es dibuixa al plànol mentre treballeu.

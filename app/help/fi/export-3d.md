@@ -2,7 +2,7 @@
 title: Vie kohde 3D-muodossa
 summary: Tallenna 3D-näkymän sisältö GLB- tai OBJ-tiedostoksi muihin 3D-ohjelmiin, metreinä ja Y ylöspäin, paikallisen origon ympärillä, jonka tiedosto tallentaa.
 keywords: glb, gltf, obj, 3D-vienti, vie 3D, mallin vienti, pelimoottori, visualisointi, 3D-katselin, metrit, y ylöspäin, origo, paikallinen origo, tasokoordinaatisto
-from: 07d23992
+from: 34696380
 ---
 
 3D-näkymä vie näkemänsä 3D-mallina, jonka toinen ohjelma voi avata: 3D-katselimen, mallinnusohjelman, pelimoottorin tai visualisointityökalun.

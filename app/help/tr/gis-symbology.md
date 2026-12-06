@@ -2,7 +2,7 @@
 title: Katmanı bir özniteliğe göre stillendirme
 summary: Bir GIS katmanının özelliklerini bir alanın değerlerine göre renklendirin (değer başına bir renk veya sayı aralıklarıyla), noktaları bir sayıya göre boyutlandırın, çokgenleri tonlayın ve plan üzerinde bir gösterge gösterin.
 keywords: sembolizasyon, stil, renk, renklendirme, kategorili, derecelendirilmiş, benzersiz değerler, eşit aralık, çeyrek, doğal kırılmalar, jenks, renk skalası, renk körü, gösterge, boyut, noktalar, koroplet, sınıflar, gis, cbs
-from: a3a69add
+from: 258e935b
 ---
 
 Bir katmanın GIS katmanları listesindeki **üç nokta** menüsünü açın ve {{ui:Style by attribute…}} seçeneğini seçin.

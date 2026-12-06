@@ -2,7 +2,7 @@
 title: Traça el plànol a PDF
 summary: Traceu-ho tot o la vista actual a un PDF vectorial en un full estàndard a escala d'enginyeria o mètrica, amb colors de capa o en negre.
 keywords: traça, imprimeix, pdf, full, escala, mida de paper, plànol de full, publica, caixetí, fletxa del nord, barra d'escala
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} traça el plànol a un PDF vectorial en un sol full, amb un caixetí, una fletxa del nord i una barra d'escala. El PDF es genera al navegador i es baixa; no passa pel diàleg d'impressió del navegador.

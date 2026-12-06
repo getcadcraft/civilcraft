@@ -2,7 +2,7 @@
 title: Orodha ya mimea
 summary: Takriban mimea 420 ya kawaida ya hali ya wastani na ya Mediterania, pamoja na ukubwa wake, ustahimilivu, mwanga na maji, inayoweza kutafutwa kwa lugha yoyote, pamoja na orodha yako mwenyewe iliyohifadhiwa na mradi.
 keywords: orodha ya mimea, hifadhidata ya mimea, spishi, jina la kisayansi, jina la kawaida, palette ya mimea, orodha ya kitalu, eneo la ustahimilivu, csv, ingiza mimea, hamisha mimea, mimea yangu, orodha ya miti, orodha ya vichaka, plantas, maktaba ya mimea
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Sehemu ya **Mimea** ya paneli ya kushoto inaorodhesha kila mmea unaoweza kuwekwa. Bofya moja ili kuona ukubwa wake na kulifanya kuwa mmea ambao **{{ui:Mmea}}**, **{{ui:Kitanda}}** na **{{ui:Ua}}** hutumia.

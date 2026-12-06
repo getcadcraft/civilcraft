@@ -8,7 +8,7 @@ keywords: freeform, custom object, sculpture, planter, seat, mesh, stl, obj, lib
 
 A one-off feature (a planter, a seat wall, a sculpture, a play mound) can be made in ModelCraft or PartCraft and placed here so it sits in the same model and schedules as everything else.
 
-1. Landscape › More › {{ui:Freeform object…}} and choose an **STL** or **OBJ** file (in the project's units: feet in a feet project, metres in a metres project) or a CadCraft **library item** (`.json`) with a mesh body.
+1. Landscape › More › {{ui:Freeform object…}} and choose an **STL** or **OBJ** file (in the project's units: feet in a feet project, meters in a meters project) or a CadCraft **library item** (`.json`) with a mesh body.
 2. Click where it goes.
 
 ## Its base

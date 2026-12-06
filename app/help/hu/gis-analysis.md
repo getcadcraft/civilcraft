@@ -2,7 +2,7 @@
 title: GIS-rétegek elemzése
 summary: Puffer, átfedés (metszet, unió, törlés, összevonás), térbeli összekapcsolás, kijelölés attribútum szerint és a projekt GIS-rétegeinek mérése; mindegyik új rétegként, visszavonható módon.
 keywords: gis, elemzés, puffer, átfedés, metszet, unió, törlés, vágás, összevonás, térbeli összekapcsolás, összekapcsolás, kijelölés attribútum szerint, lekérdezés, where, kifejezés, statisztika, terület, hossz, kerület, mérés, telkek, szolgalmi jog, beépítési távolság, shapefile, geopackage, attribútumtábla
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Ha a projektben már vannak GIS-rétegek (lásd [GIS-adatok importálása](topic:gis-import)), a **GIS** csoport **Elemzés** gombja (beírva: `GISANALYSIS`, `ANALYZE` vagy `BUFFER`) öt lapot tartalmazó panelt nyit meg. A panel a terv mellett marad nyitva, így a kijelölt elemek a munka közben is megjelennek a terven.

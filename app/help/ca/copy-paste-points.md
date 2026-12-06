@@ -2,7 +2,7 @@
 title: Selecciona, copia i enganxa punts topogràfics
 summary: Seleccioneu punts topogràfics amb un clic, amb Shift i un rectangle, o tots de cop; copieu, retalleu, enganxeu, enganxeu al mateix lloc, dupliqueu i suprimiu'ls amb números de punt nous que mai no xoquen; enganxeu files de punts des d'un full de càlcul i cap a un full de càlcul.
 keywords: copia, enganxa, retalla, duplica, suprimeix punts, selecciona punts, selecciona-ho tot, selecció per rectangle, finestra, porta-retalls, full de càlcul, csv, renumera, números de punt, enganxa al mateix lloc, clona, replanteig
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Els punts topogràfics es poden copiar i enganxar dins d'un projecte, entre projectes en dues pestanyes del navegador, i des d'un full de càlcul i cap a ell. Cada canvi és un pas de desfer, i la superfície es reconstrueix de seguida a partir dels punts nous.

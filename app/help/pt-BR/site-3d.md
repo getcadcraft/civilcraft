@@ -2,7 +2,7 @@
 title: Ver o local em 3D
 summary: Abra a vista 3D, oriente, faça pan e zoom, defina o exagero vertical e as cores, escolha o que aparece, e clique em alinhamentos, pads, linhas de feição, linhas de quebra, tubos, estruturas e pontos para selecioná-los.
 keywords: rótulos, rótulos 3D, rótulo sempre voltado para a câmera, rótulos voltados para a câmera, rótulos de estaca, rótulos de curva de nível, rótulos de ponto, drapejar, aéreo, camadas de mapa sobre a superfície, 3d, três dimensões, vista 3D, cubo de vista, bússola, orbitar, perspectiva, paralela, isométrica, iso, exagero vertical, terreno, modelo, modelo do local, sobrevoar, visualizar, renderizar, tubos em 3D, estruturas, poços de visita, corredor em 3D, estrada em 3D, superfície da estrada, faixas, meios-fios, calçadas, plantas em 3D, árvores em 3D, arbustos, sebes, paisagismo em 3D, rampas em 3D, degraus, muros, pavimentação, elementos rígidos em 3D
-from: a16bafe1
+from: 3183d248
 ---
 
 A vista 3D mostra o local como um único modelo: o terreno existente e a superfície terraplenada, curvas de nível aplicadas sobre eles, linhas de quebra e a borda da superfície, cada alinhamento sobre o seu perfil de projeto com marcas de estaca, as linhas de feição do corredor e a própria estrada (faixas, acostamentos, sarjetas, meios-fios, faixas e calçadas, cada um em sua cor), pads com as suas linhas de pé de talude, a rede de tubos com tubos e estruturas nas suas cotas reais, e, a partir do espaço de trabalho Paisagismo, as plantas, a pavimentação, os caminhos, os muros, os meios-fios, as rampas e os degraus. Ela lê o mesmo projeto que a planta, então toda edição aparece nas duas.

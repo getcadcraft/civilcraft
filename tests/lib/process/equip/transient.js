@@ -66,6 +66,6 @@ export function pumpTrip(spec) {
     T.push(t); Hpump.push(Hh[0]); Qpump.push(Q[0]); Spd.push(w / w0);
     for (const hv of Hh) { if (hv < Hmin) Hmin = hv; if (hv > Hmax) Hmax = hv; }
   }
-  if (Hv != null && Hmin < Hv) problems.push(problem('pumptrip.cavitation', 'error', `After the trip the head falls to ${Hmin.toFixed(1)} m, below the vapour head ${Hv.toFixed(1)} m: the liquid can separate and this model (no column separation) is not valid.`, [{ id: 'pump' }]));
+  if (Hv != null && Hmin < Hv) problems.push(problem('pumptrip.cavitation', 'error', `After the trip the head falls to ${Hmin.toFixed(1)} m, below the vapor head ${Hv.toFixed(1)} m: the liquid can separate and this model (no column separation) is not valid.`, [{ id: 'pump' }]));
   return { t: T, Hpump, Qpump, speed: Spd, Hmin, Hmax, tClose, steadyH: Hs + Hp0, friction: Rr, period: 4 * L / a, dtStep: dt, problems, notes: ['no reverse flow through the pump is modelled: the check valve is assumed to close at zero flow'] };
 }

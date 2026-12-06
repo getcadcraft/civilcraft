@@ -2,7 +2,7 @@
 title: Ojeporeka sol horas peteĩ sitio-pe
 summary: Eheja peteĩ día (térã estación) ha zona horaria, ha ohechauka sol directo horas peteĩteĩ pared peteĩteĩ masa-pe ha terreno ryepýpe, terreno plano-pe ohechaukáva ha números CSV-pe.
 keywords: sol, horas de sol, sombra, solar, horas de luz, fachada, pared, estación, solsticio, equinoccio, zona horaria, horario de verano, latitud, longitud, CSV, ráster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Sun hours** ojeporeka horas sol directo ohupytýva peteĩteĩ pared peteĩteĩ masa edificio-pe ha terreno ryepýpe, eheja día térã estación promedio. Masa ha terreno ipópe ojapo sombra; ambue ndaipóri (árbol ndaipóri, vecino nde'ỹva ndaipóri). Sol directo ndaha'éi luz cielo ndojeporeʼỹi.

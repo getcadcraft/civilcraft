@@ -2,7 +2,7 @@
 title: Importēt GIS datus
 summary: Ievietot shapefile, GeoJSON un GeoPackage failus projektā kā GIS slāņus, novietot tos caur pareizo koordinātu sistēmu, apskatīt to atribūtus un izmantot tos virsmai.
 keywords: gis, etiķetes, objektu etiķetes, atribūti plānā, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, imports, slāņi, atribūti, koordinātu sistēma, epsg, platums, garums, horizontāles, zemesgabali, lūzumlīnijas, robeža
-from: f6b235cc
+from: 075a80cb
 ---
 
 Pilsētu un novadu GIS nodaļas izsniedz vietas kontekstu GIS failos: zemesgabalus, servitūtus, horizontāles, komunikācijas, uzmērīšanas kontroles punktus. CivilCraft atver trīs veidu failus kā **GIS slāņus**, kas atrodas zem jūsu projekta plānā.

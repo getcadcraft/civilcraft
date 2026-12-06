@@ -2,7 +2,7 @@
 title: Sprawdź rysunek pomiarowy przy imporcie
 summary: Odczytaj rzędne zapisane jako tekst lub w atrybutach bloków jako punkty pomiarowe i sprawdź DWG lub DXF pod kątem złych jednostek, braku układu współrzędnych, odległego początku układu, płaskich warstwic, dziwnych rzędnych i zdublowanych punktów, zanim zbudujesz z niego teren.
 keywords: sprawdzenie pomiaru, sprawdzenie importu, rzędne pomiarowe, rzędne tekstowe, rzędne jako tekst, atrybuty, jednostki, układ współrzędnych, daleko od początku, warstwice na zero, wartości odstające, zduplikowane punkty, problemy, architekt krajobrazu, rysunek geodezyjny
-from: d46acd24
+from: 32563ff1
 ---
 
 Rysunek pomiarowy może wyglądać poprawnie i być błędny jako podstawa terenu: jego jednostki mogą być zgadywane, warstwice mogą leżeć płasko na wysokości 0, a rzędne mogą być zapisane jako tekst, który w ogóle nie jest geometrią. Sekcja **Rzędne pomiarowe i sprawdzenie** w oknie {{ui:Linie rysunku}} (zob. [Otwieranie DWG lub DXF jako linii rysunku](topic:open-dwg-dxf)) odczytuje te rzędne i mówi, co wygląda źle, zanim cokolwiek zostanie dodane.

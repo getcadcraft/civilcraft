@@ -42,7 +42,7 @@ Each layer has a color. The full list is in [Plan layers](topic:plan-layers).
 
 ## Label size
 
-Text has to have a size in drawing units. CivilCraft sizes labels for the scale at which the whole plan fits on a Tabloid sheet (feet) or an A3 sheet (metres), and says which scale in the status message. If you plot at another scale in your CAD program, scale the text there.
+Text has to have a size in drawing units. CivilCraft sizes labels for the scale at which the whole plan fits on a Tabloid sheet (feet) or an A3 sheet (meters), and says which scale in the status message. If you plot at another scale in your CAD program, scale the text there.
 
 ## What is not exported
 
@@ -50,6 +50,7 @@ Text has to have a size in drawing units. CivilCraft sizes labels for the scale 
 - The profile view. Profiles go out as LandXML, not as a drawing.
 - The surface itself as a 3D object. Use LandXML for the TIN, or turn on {{ui:Triangles}} to get its edges as linework.
 - Anything you turned off under **Display**.
+- Construction elements (dashed design lines), unless you tick {{ui:Include construction elements}} in the export dialog.
 
 ## DWG
 

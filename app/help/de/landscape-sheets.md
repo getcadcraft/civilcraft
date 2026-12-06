@@ -2,7 +2,7 @@
 title: Landschaftsblätter
 summary: Bepflanzungs-, Geländeplan und Bewässerungsplan mit ihren Legenden sowie ein Detailblatt mit Mauerschnitten, Pflasteraufbauten und Stufen, als eine PDF-Datei aus den eigenen Blättern von CivilCraft.
 keywords: Landschaftsblätter, Bepflanzungsplan, Geländeplan, Bewässerungsplan, Legende, Pflanzenliste, Details, Mauerschnitt, Pflasterdetail, Stufen, PDF, Plotten, Drucken, Zeichnungssatz
-from: 985bade6
+from: 7cba668c
 ---
 
 Landschaft › Mehr › {{ui:Landschaftsblätter…}} erstellt eine PDF-Datei mit den Blättern, die Sie markieren:

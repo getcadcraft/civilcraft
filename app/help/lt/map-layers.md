@@ -2,7 +2,7 @@
 title: Žemėlapių sluoksnių rodymas po planu
 summary: Įdėkite georeferencinį paveikslėlį, žemėlapio plytelių, WMS ar WMTS serverį ar žemėlapio paslaugą po planu kaip vietovės kontekstą, su interneto nustatymu, nepermatomumu, tvarka ir autorystės nurodymu.
 keywords: žemėlapių sluoksniai, pagrindinis žemėlapis, fonas, aerofotografija, ortofotografija, vaizdai, palydovinis, rastras, pasaulio failas, pgw, jgw, tfw, wld, geotiff, georeferencinis paveikslėlis, xyz, plytelės, slippy map, wms, wmts, getcapabilities, žemėlapio paslauga, rest, mapserver, imageserver, usgs, national map, autorystė, nepermatomumas
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Žemėlapių sluoksniai – tai paveikslėliai, piešiami po jūsų projektu: aerofotografija su pasaulio failu arba žemėlapiai iš interneto serverių. Jie rodomi tik ekrane kaip vietovės kontekstas: jie **nėra** PDF spaudiniuose, DXF ar DWG eksportuose ar 3D vaizde.

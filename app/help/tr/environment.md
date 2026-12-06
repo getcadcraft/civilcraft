@@ -2,7 +2,7 @@
 title: Gölge, güneş enerjisi verimi ve açık hava konforu
 summary: Binalarınızın kütlelerinin bir gün ya da bir mevsim boyunca attığı gölgeyi inceleyin, bunu canlandırmada görün, kütlelerdeki ve çatılardaki güneş panellerinin tipik bir yılda ne kadar elektrik üreteceğini hesaplayın, bir binanın yanındaki sokağın ne kadar konforlu olduğunu görün (UTCI) ve yaya rüzgar konforunun ön tarama okumasını alın.
 keywords: gölge çalışması, gölge, güneşlenme saatleri, canlandırma, güneş, PV, fotovoltaik, paneller, verim, kWh, EPW, hava durumu dosyası, UTCI, termal konfor, açık hava konforu, sıcak stresi, rüzgar
-from: 96e7af4d
+from: b7480f1d
 ---
 
 **Çevre** bölümü, bir kütlenin **Özellikler** kısmında **Güneşlenme saatleri** altında yer alır. Binalar olarak çizdiğiniz kütleleri kullanır.

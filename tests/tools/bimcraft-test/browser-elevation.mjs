@@ -59,7 +59,7 @@ try {
   const view = await inPage((g) => { const inp = window.bimcraftRes.api.host && window.bimcraftViews.api ? null : null; const i = window.bimcraftRes.state && window.bimcraftPlan ? window.bimcraftRes.api.ask?.('sheetInput') : null; const v = (i?.sections || []).find((x) => x.ref === g); return v ? { title: v.title, bounds: v.view.bounds, lines: (v.view.lines || v.view.visible || []).length, keys: Object.keys(v.view) } : null; }, G);
   ok(view && view.title === 'Elevation 1' && view.bounds, 'the sheets have its view, titled "Elevation 1", with something drawn in it', JSON.stringify(view)?.slice(0, 300));
   // the elevation editor
-  await inPage((g) => document.querySelector('[data-pb-elevedit="section:' + g + '"]').click(), G);   // the row's own button (its group may be folded)
+  await inPage((g) => document.querySelector('[data-pb-section="' + g + '"]').click(), G);   // the row's own button (its group may be folded)
   await page.waitForSelector('[data-ev-dialog][open]');
   await page.waitForSelector('[data-ev-wall]', { state: 'attached' });
   const ev = await inPage(() => ({ walls: document.querySelectorAll('[data-ev-wall]').length, levels: document.querySelectorAll('[data-ev-level]').length, title: document.querySelector('[data-ev-dialog] h2, [data-ev-dialog] [data-ev-title]')?.textContent || '' }));

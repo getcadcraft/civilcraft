@@ -2,7 +2,7 @@
 title: Contrôler l'export IFC selon l'IDS d'un client
 summary: Charger le fichier .ids que vous a remis un client ou une autorité routière, et voir dans Problèmes chaque élément exporté qui ne le respecte pas.
 keywords: ids, information delivery specification, buildingsmart, exigences, livraison, contrôle, validation, assurance qualité, export ifc, ifc 4.3, tracé, route, marchés publics
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## Ce que vous allez faire

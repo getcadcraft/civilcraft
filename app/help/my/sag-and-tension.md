@@ -2,7 +2,7 @@
 title: Sag နှင့် tension
 summary: သင့် load cases (အပူချိန်၊ လေ၊ ရေခဲ) နှင့် tension ကန့်သတ်ချက်များ၊ CivilCraft က section တစ်ခုစီ၏ tension ကို မည်သို့ တွက်သလဲ၊ နှင့် stringing tables။
 keywords: sag, tension, load case, temperature, wind, ice, asymmetric ice, ruling span, equivalent span, change of state, catenary, stringing table, breaking strength, everyday stress, ဆွဲတင်, အပူချိန်, လေ, ရေခဲ, sag
-from: f8876c35
+from: 4552e705
 ---
 
 ## Load cases နှင့် ကန့်သတ်ချက်များ

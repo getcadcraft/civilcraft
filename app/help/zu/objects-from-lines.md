@@ -2,7 +2,7 @@
 title: Izinto ezenziwe ezigqeni, zihlala zixhunyiwe
 summary: Yenza ukwakha, indawo etshalwe, ibhedi, ihlaza, indlela, udonga, ikhanda, izinyathelo, irempu, iplathifomu, umfudlana noma umugqa wesici kusuka emgqeni; iyalandela lapho umugqa unyakaza, kuze kube yilapho uyihlukanisa ixhumanisi.
 keywords: kusuka emgqeni, umugqa, DWG, DXF, xhuma, xhunyiwe, landela, akha kabusha, hlukanisa ixhumanisi, umugqa wesici, umugqa wesici kusuka emgqeni, ingqimba engeniswe, umbandela, supercad studio, umugqa wokudweba
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Kumugqa}} (Ukuhlobisa › {{ui:Okuningi}}): chofoza umugqa wesici, noma umugqa noma umbandela wengqimba ye-DWG/DXF engeniswe. Umugqa ovaliwe ungenza ukwakha, ihlaza, ibhedi lezitshalo, ibhedi, ihlaza elimfushane noma iplathifomu; umugqa ovulekile wenza indlela, udonga, ikhanda (amaphoyinti okuqala nokugcina), izinyathelo, irempu, ukuvimba noma umfudlana. Zombili izinhlobo zingenza **feature line**, ngaphandle komugqa wesici ngokwawo.

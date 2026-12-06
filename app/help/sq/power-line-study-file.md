@@ -2,7 +2,7 @@
 title: Skedarët e studimit për një program tjetër linjash (.DON)
 summary: Ruaj një linjë ajrore si skedar studimi .DON, ose lexo mbajtëset e një linje në një linjë të re. I pa testuar me programin që i lexon.
 keywords: don, .don, skedar studimi, xml, eksporto, importo, program linjash ajrore, shtrirje, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Disa programe linjash ajrore mbajnë një studim në një skedar `.DON` (tekst XML). CivilCraft mund të shkruajë një linjë si një skedar të tillë dhe të lexojë mbajtëset e një skedari.

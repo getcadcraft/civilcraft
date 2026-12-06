@@ -6,7 +6,7 @@
 // i18n-ignore-start: English defaults; the same keys live in lang/en.json (words-11)
 export const EN = {
   'env.head': 'Environment: shade, solar yield and comfort',
-  'env.note': 'Shade studies over a day or a season, solar panel yield on roofs and walls, and outdoor comfort (UTCI), from a typical-year weather file. A pedestrian-wind screening is included and labelled with its validation state.',
+  'env.note': 'Shade studies over a day or a season, solar panel yield on roofs and walls, and outdoor comfort (UTCI), from a typical-year weather file. A pedestrian-wind screening is included and labeled with its validation state.',
   'env.nomass': 'Draw a mass first.',
   'env.need.place': 'Set the project coordinate system, or load a weather file, so the site has a place on Earth.',
   'env.epw': 'Weather file (EPW)',

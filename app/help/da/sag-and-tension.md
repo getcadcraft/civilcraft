@@ -2,7 +2,7 @@
 title: Gennemhæng og spænding
 summary: Dine lasttilfælde (temperatur, vind, is) og spændingsgrænser, hvordan CivilCraft beregner hvert afsnits spænding, og optrækningstabellerne.
 keywords: gennemhæng, spænding, lasttilfælde, temperatur, vind, is, asymmetrisk is, dimensionsgivende spændvidde, ækvivalent spændvidde, tilstandsskift, tilstandsligning, kædelinje, optrækningstabel, brudstyrke, daglig belastning
-from: f8876c35
+from: 4552e705
 ---
 
 ## Lasttilfælde og grænser

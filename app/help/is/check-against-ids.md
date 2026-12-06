@@ -2,7 +2,7 @@
 title: Athugaðu IFC-útflutninginn gegn IDS viðskiptavinar
 summary: Hlaðið inn .ids-skránni sem viðskiptavinur eða vegayfirvöld gáfu þér og sjáðu hvern útfluttan hlut sem uppfyllir hana ekki í Vandamálum.
 keywords: ids, information delivery specification, buildingsmart, kröfur, afhending, athugun, staðfesting, gæðaeftirlit, ifc útflutningur, ifc 4.3, veglína, vegur, innkaup
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## Það sem þú gerir

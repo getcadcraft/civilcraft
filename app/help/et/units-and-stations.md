@@ -2,7 +2,7 @@
 title: Ühikud, pikketid ja arvuvormingud
 summary: Jalgade ja meetrite projektid, kuidas pikkusi, pikette, kaldeid, nõlvu, suunanurki, pindalasid, mahte ja torude mõõtmeid kirjutatakse ja sisestatakse ning mida ühikute muutmine teeb.
 keywords: pikkuse sisestamine, aritmeetika, kalkulaator, summa, murd, jalad ja tollid, 4+7/16, ühikud, jalad, USA mõõdistusjalad, meetrid, meetermõõdustik, pikkus, pikketi vorming, pikettimine, kalle, protsent, nõlv, h:v, suunanurk, kuupjardid, läbimõõt
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Projekti ühikud

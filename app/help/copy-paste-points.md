@@ -68,7 +68,7 @@ When both are there, CivilCraft decides by what is newer: rows on the system cli
 
 ## Between projects and tabs
 
-The copy is kept in this browser, so a second tab of CivilCraft can paste it, even after the first tab closes. Points copied in a metre project and pasted into a feet project keep their numbers as they are: nothing is converted, and the status bar says so.
+The copy is kept in this browser, so a second tab of CivilCraft can paste it, even after the first tab closes. Points copied in a meter project and pasted into a feet project keep their numbers as they are: nothing is converted, and the status bar says so.
 
 ## What is not copied
 

@@ -2,7 +2,7 @@
 title: Ekrāns pa daļām
 summary: Ekskursija pa katru CivilCraft joslu un paneli to ekrāna nosaukumos — no rīkjoslas līdz statusa joslai.
 keywords: saskarne, ekrāns, rīkjosla, paneļi, rekvizīti, statusa josla, garenprofila skats, izkārtojums, ekskursija, lietotāja saskarne
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft ir viens ekrāns. Cilņu un izkārtojumu nav. Sānu paneļus var pārvietot, atbrīvot vai novietot savā logā: skat. [Paneļu izkārtošana un otrā monitora lietošana](common:arrange-panels). No augšas uz leju un no kreisās uz labo pusi:

@@ -103,6 +103,8 @@
   "regs.auth.community": "Community",
   "regs.where.egress": "Egress door",
   "regs.where.guard": "Guard",
+  "regs.where.door": "Door",
+  "regs.where.ramp": "Ramp",
   "regs.sheet.button": "Code summary sheet",
   "regs.sheet.title": "Code summary",
   "regs.sheet.file": "code summary",
@@ -182,5 +184,5 @@
   "regs.conn.type.splice": "Splice",
   "regs.conn.type.gusset": "Gusset",
   "regs.conn.type.baseplate": "Base plate",
-  "regs.conn.type.mitre": "Mitre"
+  "regs.conn.type.mitre": "Miter"
 }

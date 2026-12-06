@@ -2,7 +2,7 @@
 title: Đối tượng tự do
 summary: Đưa một hình khối được làm trong ứng dụng khác (STL, OBJ hoặc mục thư viện) lên công trường; nó đặt trên mặt đất hoặc được đào vào mặt đất, và thể tích, diện tích và diện tích chiếm đất được tính như các phần còn lại.
 keywords: tự do, đối tượng tùy chỉnh, điêu khắc, chậu cây, ghế, lưới, stl, obj, mục thư viện, nhận biết địa hình, theo mặt đất, cắt vào mặt đất, khối lượng, thể tích, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Một đặc trưng dùng một lần (chậu cây, tường ghế, tác phẩm điêu khắc, gò chơi) có thể được làm trong ModelCraft hoặc PartCraft và đặt ở đây để nó nằm trong cùng mô hình và bảng thống kê như mọi thứ khác.

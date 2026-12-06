@@ -62,7 +62,7 @@ export function readSet(obj) {
   const problems = [];
   const bad = (code, text, extra = {}) => problems.push({ code, severity: 'warning', text, ...extra });
   if (!obj || typeof obj !== 'object' || !ID_RE.test(String(obj.id || ''))) {
-    bad('symbols.set.id', 'A symbol set needs an id of lower case letters, digits, dots and dashes.');
+    bad('symbols.set.id', 'A symbol set needs an id of lower case letters, digits, dots and dashes.'); // i18n-ignore: English fallback of the problem: a page reads the sym.problem.<code> key it carries
     return { set: null, problems };
   }
   const id = obj.id;
@@ -70,26 +70,26 @@ export function readSet(obj) {
     source: clean(obj.source, 400), scale: 'paper', categories: [], symbols: [] };
   const seenCat = new Set();
   for (const c of Array.isArray(obj.categories) ? obj.categories.slice(0, 40) : []) {
-    if (!c || !KEY_RE.test(String(c.id || '')) || seenCat.has(c.id)) { bad('symbols.cat.bad', `Set ${id}: a category was dropped (missing or repeated id).`, { set: id }); continue; }
+    if (!c || !KEY_RE.test(String(c.id || '')) || seenCat.has(c.id)) { bad('symbols.cat.bad', `Set ${id}: a category was dropped (missing or repeated id).`, { set: id }); continue; } // i18n-ignore: English fallback of the problem: a page reads the sym.problem.<code> key it carries
     seenCat.add(c.id);
     set.categories.push({ id: c.id, name: clean(c.name) || c.id, nameKey: clean(c.nameKey, 80) || null });
   }
   const seen = new Set();
   const list = Array.isArray(obj.symbols) ? obj.symbols : [];
-  if (list.length > LIMITS.symbols) bad('symbols.set.big', `Set ${id}: only the first ${LIMITS.symbols} symbols are read.`, { set: id });
+  if (list.length > LIMITS.symbols) bad('symbols.set.big', `Set ${id}: only the first ${LIMITS.symbols} symbols are read.`, { set: id }); // i18n-ignore: English fallback of the problem: a page reads the sym.problem.<code> key it carries
   for (const s of list.slice(0, LIMITS.symbols)) {
     const key = String(s?.key || '');
-    if (!KEY_RE.test(key) || seen.has(key)) { bad('symbols.sym.key', `Set ${id}: a symbol was dropped (missing or repeated key "${clean(key, 30)}").`, { set: id, key }); continue; }
+    if (!KEY_RE.test(key) || seen.has(key)) { bad('symbols.sym.key', `Set ${id}: a symbol was dropped (missing or repeated key "${clean(key, 30)}").`, { set: id, key }); continue; } // i18n-ignore: English fallback of the problem: a page reads the sym.problem.<code> key it carries
     const ents = (Array.isArray(s.ents) ? s.ents.slice(0, LIMITS.ents) : []).map(readEnt).filter(Boolean);
-    if (!ents.length) { bad('symbols.sym.empty', `Set ${id}: symbol ${key} has no usable drawing and was dropped.`, { set: id, key }); continue; }
+    if (!ents.length) { bad('symbols.sym.empty', `Set ${id}: symbol ${key} has no usable drawing and was dropped.`, { set: id, key }); continue; } // i18n-ignore: English fallback of the problem: a page reads the sym.problem.<code> key it carries
     const category = seenCat.has(s.category) ? s.category : null;
-    if (!category) bad('symbols.sym.cat', `Set ${id}: symbol ${key} names a category the set does not have; it is listed under Other.`, { set: id, key });
+    if (!category) bad('symbols.sym.cat', `Set ${id}: symbol ${key} names a category the set does not have; it is listed under Other.`, { set: id, key }); // i18n-ignore: English fallback of the problem: a page reads the sym.problem.<code> key it carries
     if (!category && !seenCat.has('other')) { seenCat.add('other'); set.categories.push({ id: 'other', name: 'Other', nameKey: null }); }
     seen.add(key);
     set.symbols.push({ key, category: category || 'other', name: clean(s.name) || key, nameKey: clean(s.nameKey, 80) || null, abbr: clean(s.abbr, 12),
       kind: KINDS.includes(s.kind) ? s.kind : 'symbol', ...(s.wall === true ? { wall: true } : {}), ents, ...(Number.isFinite(s.load) ? { load: s.load } : {}) });
   }
-  if (!set.symbols.length) { bad('symbols.set.empty', `Set ${id} has no usable symbols.`, { set: id }); return { set: null, problems }; }
+  if (!set.symbols.length) { bad('symbols.set.empty', `Set ${id} has no usable symbols.`, { set: id }); return { set: null, problems }; } // i18n-ignore: English fallback of the problem: a page reads the sym.problem.<code> key it carries
   return { set, problems };
 }
 
@@ -99,7 +99,7 @@ export function createSymbolSets() {
     register(obj) {
       const r = readSet(obj);
       if (!r.set) return { ok: false, set: null, problems: r.problems };
-      if (!sets.has(r.set.id) && sets.size >= LIMITS.sets) return { ok: false, set: null, problems: [{ code: 'symbols.set.many', severity: 'warning', text: 'Too many symbol sets.' }] };
+      if (!sets.has(r.set.id) && sets.size >= LIMITS.sets) return { ok: false, set: null, problems: [{ code: 'symbols.set.many', severity: 'warning', text: 'Too many symbol sets.' }] }; // i18n-ignore: English fallback of the problem: a page reads the sym.problem.<code> key it carries
       sets.set(r.set.id, r.set);
       return { ok: true, set: r.set, problems: r.problems };
     },
@@ -141,7 +141,7 @@ export function placedProblems(placed, registry) {
   for (const p of placed || []) {
     if (registry.find(p.set, p.key)) continue;
     out.push({ code: 'symbols.placed.missing', severity: 'warning', msg: { key: 'sym.problem.symbols.placed.missing', vars: { set: p.set, key: p.key } },
-      text: `The symbol "${clean(p.key, 40)}" of the set "${clean(p.set, 40)}" is not available here; the plan shows a box in its place.`,
+      text: `The symbol "${clean(p.key, 40)}" of the set "${clean(p.set, 40)}" is not available here; the plan shows a box in its place.`, // i18n-ignore: English fallback of the problem: a page reads the sym.problem.<code> key it carries
       about: [{ kind: 'element', id: p.guid, label: clean(p.tag || p.key, 40) }], source: { kind: 'check', name: 'symbols.placed' }, id: 'symbols.placed:' + p.guid });
   }
   return out;
@@ -153,7 +153,7 @@ export function lostWallProblems(placed) {
   for (const p of placed || []) {
     if (!p.lostWall) continue;
     out.push({ code: 'symbols.placed.nowall', severity: 'warning', msg: { key: 'sym.problem.symbols.placed.nowall', vars: { tag: clean(p.tag || p.key, 40) } },
-      text: `The symbol "${clean(p.tag || p.key, 40)}" lost its wall: it stays where it was and no longer follows a wall.`,
+      text: `The symbol "${clean(p.tag || p.key, 40)}" lost its wall: it stays where it was and no longer follows a wall.`, // i18n-ignore: English fallback of the problem: a page reads the sym.problem.<code> key it carries
       about: [{ kind: 'element', id: p.guid, label: clean(p.tag || p.key, 40) }], source: { kind: 'check', name: 'symbols.placed' }, id: 'symbols.nowall:' + p.guid });
   }
   return out;

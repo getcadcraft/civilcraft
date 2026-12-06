@@ -2,7 +2,7 @@
 title: Een zwaartekrachtleidingnetwerk opzetten
 summary: Teken hemelwater- of vuilwaterleidingen kunstwerk voor kunstwerk, stel uw regels in voor helling, dekking en val, laat CivilCraft de binnenonderkanten bepalen, en los de problemen op die het aangeeft.
 keywords: kunstwerkbouwer, kunstwerktype, rechthoekig kunstwerk, straatkolk, ring, dekking, wanddikte, bibliotheekitem, leidingnetwerk, hemelwater, vuilwater, riool, kunstwerken, putten, straatkolken, binnenonderkanten, helling, val, rand, zandvang, zwaartekrachtleidingen
-from: 10a3c14d
+from: eec523bf
 ---
 
 Een project bevat één zwaartekrachtleidingnetwerk, hemelwater of vuilwater. Het bestaat uit kunstwerken (putten, straatkolken) en rechte leidingen ertussen. De stroming loopt in de richting die u tekent. CivilCraft controleert elke leiding en elk kunstwerk tegen drie regels die u instelt, en kan alle binnenonderkanten uit die regels instellen.

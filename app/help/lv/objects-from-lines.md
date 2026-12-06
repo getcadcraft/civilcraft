@@ -2,7 +2,7 @@
 title: Objekti no līnijzīmējuma, saglabāti saistīti
 summary: Izveidojiet bruģējumu, apstādītu laukumu, dobi, dzīvžogu, taku, sienu, apmali, pakāpienus, rampu, platformu, grāvi vai raksturlīniju no līnijas; tas seko, kad līnija pārvietojas, līdz pārtraucat saiti.
 keywords: no līnijas, līnijzīmējums, DWG, DXF, saite, saistīts, sekot, regenerēt, pārtraukt saiti, raksturlīnija, raksturlīnija no līnijzīmējuma, importēts slānis, kontūra, supercad studio, zīmēšanas līnija
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:No līnijas}} (Ainava › {{ui:Vairāk}}): noklikšķiniet raksturlīniju vai importēta DWG/DXF slāņa līniju vai kontūru. Slēgta līnija var izveidot bruģējumu, zālienu, apstādītu dobi, pļavu, zemsegu, dobi vai platformu; atvērta līnija — taku, sienu, apmali, pakāpienus (to pirmais un pēdējais punkts), rampu, dzīvžogu vai grāvi. Abi veidi var izveidot **raksturlīniju**, izņemot pašu raksturlīniju.

@@ -2,7 +2,7 @@
 title: Nastavenie súradnicového systému projektu
 summary: Určte, v akom súradnicovom systéme je meranie, aby CivilCraft zobrazoval zemepisnú šírku a dĺžku, umiestňoval GIS súbory a mapové vrstvy a zapisoval súbory .prj. Vyberte systém podľa kódu, názvu, samotných súradníc alebo zo súboru .prj.
 keywords: súradnicový systém, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, zobrazenie, prj, wkt, datum, zemepisná šírka, zemepisná dĺžka, lat long, geografický, mriežka, georeferencovanie, priradenie súradnicového systému
-from: 964250e2
+from: 59e0938e
 ---
 
 Súradnice projektu sú obyčajné čísla, kým neuvediete, čo znamenajú. Nastavenie súradnicového systému **nikdy nič nepresúva**: CivilCraft tak napríklad dostane informáciu, že E 6,150,000 N 2,080,000 sú súradnice štátnej roviny v kalifornskej zóne 6 v US survey stopách. Keď to vie:

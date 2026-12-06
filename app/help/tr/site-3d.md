@@ -2,7 +2,7 @@
 title: Sahayı 3B görün
 summary: 3B görünümü açın, döndürün, kaydırın ve yakınlaştırın; dikey abartmayı ve renklendirmeyi ayarlayın, neyin gösterileceğini seçin ve eksenleri, platformları, özellik çizgilerini, kırılma çizgilerini, boruları, yapıları ve noktaları seçmek için tıklayın.
 keywords: etiketler, 3b etiketler, kameraya bakan etiketler, istasyon etiketleri, kontur etiketleri, nokta etiketleri, yüzeye yerleştirme, hava fotoğrafı, yüzeydeki harita katmanları, 3b, üç boyut, 3b görünüm, görünüm küpü, pusula, yörünge, perspektif, paralel, izometrik, iso, dikey abartma, arazi, model, saha modeli, etrafında uçma, görselleştir, render, 3b borular, yapılar, rögarlar, koridor 3b, 3b yol, yol yüzeyi, şeritler, bordürler, kaldırımlar, 3b bitkiler, 3b ağaçlar, çalılar, çitler, 3b peyzaj, 3b rampalar, basamaklar, duvarlar, kaplama, 3b sert peyzaj
-from: a16bafe1
+from: 3183d248
 ---
 
 3B görünüm sahayı tek bir model olarak gösterir: mevcut arazi ve işlenmiş yüzey, üzerlerine yerleştirilmiş konturlar, kırılma çizgileri ve yüzey kenarı, her eksen tasarım boy kesiti üzerinde istasyon işaretleriyle, koridorun özellik çizgileri ve yolun kendisi (şeritler, bankuetler, oluklar, bordürler, şeritler ve kaldırımlar kendi renklerinde), yarma-dolgu çizgileriyle platformlar, borular ve yapılar gerçek kotlarında boru ağı ve Peyzaj çalışma alanından bitkiler, kaplama, yollar, duvarlar, bordürler, rampalar ve basamaklar. Planla aynı projeyi okur, bu yüzden her düzenleme ikisinde de görünür.

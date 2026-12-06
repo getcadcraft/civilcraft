@@ -2,7 +2,7 @@
 title: Kivitelezés utáni (as-built) adatok exportálása GIS-hez
 summary: Felmért pontok, szintvonalak, nyomvonalak, tereplépcsők, csövek és műtárgyak átadása városi vagy megyei GIS-osztálynak shapefile, GeoPackage, GeoJSON vagy KML formátumban, a projekt koordináta-rendszerének rácskoordinátáiban.
 keywords: gis, export, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, csövek, műtárgyak, közművek, város, megye, rács, terep, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Sok város és megye GIS-formátumú as-built adatot kér, amikor a projekt lezárul: hol kerültek a csövek és a műtárgyak, a végső szintek, az út tengelyvonala. A **GIS › Exportálás** a CivilCraft által tárolt adatokat GIS-rétegekként írja ki, típusonként egyet.

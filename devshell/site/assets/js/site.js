@@ -121,3 +121,30 @@
   var was = sel.value;
   sel.addEventListener('change', function () { f.classList.toggle('is-changed', sel.value !== was); });
 })();
+
+// Header translate icon (owner 2026-12-04): jump to the footer language picker and put the focus on it.
+document.addEventListener('click', function (ev) {
+  var a = ev.target.closest && ev.target.closest('[data-nav-lang]');
+  if (!a) return;
+  var pick = document.getElementById('site-lang-pick');
+  // Flash once the smooth scroll has arrived (scrollend; a timer for browsers without it).
+  var done = false, t;
+  function arrived() {
+    if (done) return; done = true; clearTimeout(t);
+    window.removeEventListener('scrollend', arrived);
+    if (pick) pick.focus({ preventScroll: true });
+    siteLangFlash();
+  }
+  window.addEventListener('scrollend', arrived);
+  t = setTimeout(arrived, 900);
+});
+// Blue flash that fades back to the page, restarted on every click (and on arriving with #site-lang in the address).
+function siteLangFlash() {
+  var box = document.getElementById('site-lang');
+  if (!box) return;
+  box.classList.remove('is-flash');
+  void box.offsetWidth;   // restart the animation
+  box.classList.add('is-flash');
+}
+document.addEventListener('animationend', function (ev) { if (ev.target.id === 'site-lang') ev.target.classList.remove('is-flash'); });
+if (location.hash === '#site-lang') siteLangFlash();

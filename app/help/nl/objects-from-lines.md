@@ -2,7 +2,7 @@
 title: Objecten uit lijnen, die gekoppeld blijven
 summary: Maak bestrating, een beplante zone, een perk, een haag, een pad, een muur, een stoeprand, trappen, een helling, een platform, een greppel of een featurelijn uit een lijn; het volgt de lijn wanneer die verschuift, totdat u de koppeling verbreekt.
 keywords: vanuit een lijn, lijnwerk, DWG, DXF, koppeling, gekoppeld, volgen, opnieuw genereren, koppeling verbreken, featurelijn, featurelijn uit lijnwerk, geïmporteerde laag, omtrek, SuperCad Studio, tekenlijn
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Vanuit een lijn}} (Landschap › {{ui:Meer}}): klik op een featurelijn, of op een lijn of omtrek van een geïmporteerde DWG/DXF-laag. Een gesloten lijn kan bestrating, een gazon, een beplant perk, een weide, bodembedekker, een perk of een platform maken; een open lijn een pad, een muur, een stoeprand, trappen (het eerste en laatste punt), een helling, een haag of een greppel. Beide soorten kunnen een **featurelijn** maken, behalve een featurelijn zelf.

@@ -2,7 +2,7 @@
 title: Objekte aus Linien, mit Verknüpfung
 summary: Pflaster, eine bepflanzte Fläche, ein Beet, eine Hecke, einen Weg, eine Mauer, einen Bordstein, Stufen, eine Rampe, ein Podest, eine Mulde oder eine Feature-Linie aus einer Linie erstellen; es folgt, wenn sich die Linie bewegt, bis Sie die Verknüpfung lösen.
 keywords: aus einer Linie, Linien, DWG, DXF, Verknüpfung, verknüpft, folgen, neu erzeugen, Verknüpfung lösen, Feature-Linie, Feature-Linie aus Linien, importierter Layer, Umriss, SuperCad Studio, Zeichnungslinie
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Aus einer Linie}} (Landschaft › {{ui:Mehr}}): Klicken Sie eine Feature-Linie oder eine Linie bzw. einen Umriss eines importierten DWG/DXF-Layers an. Eine geschlossene Linie kann Pflaster, einen Rasen, ein bepflanztes Beet, eine Wiese, Bodendecker, ein Beet oder ein Podest ergeben; eine offene Linie einen Weg, eine Mauer, einen Bordstein, Stufen (ihr erster und letzter Punkt), eine Rampe, eine Hecke oder eine Mulde. Beide Arten können eine **Feature-Linie** ergeben, außer eine Feature-Linie selbst.

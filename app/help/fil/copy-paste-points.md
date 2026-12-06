@@ -2,7 +2,7 @@
 title: Piliin, kopyahin at i-paste ang survey points
 summary: Pumili ng survey points sa pamamagitan ng click, Shift at box, o lahat nang sabay; kopyahin, i-cut, i-paste, i-paste sa mismong lugar, i-duplicate at burahin ang mga ito na may bagong point numbers na hindi kailanman nagbabanggaan; mag-paste ng point rows papunta at mula sa spreadsheet.
 keywords: kopyahin, copy, paste, cut, duplicate, burahin ang points, piliin ang points, select points, piliin lahat, select all, box select, window, clipboard, spreadsheet, csv, renumber, point numbers, paste sa mismong lugar, clone, stakeout
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Maaaring kopyahin at i-paste ang survey points sa loob ng isang project, sa pagitan ng mga project sa dalawang browser tab, at papunta at mula sa spreadsheet. Bawat pagbabago ay isang undo step, at agad nabubuo muli ang surface mula sa mga bagong punto.

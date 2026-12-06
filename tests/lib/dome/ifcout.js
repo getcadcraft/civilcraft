@@ -424,7 +424,7 @@ export function designRows(result) {
     // i18n-ignore: text written into the IFC file
     ...(F.partial ? [['TorusOpenDeg', 'IFCREAL', d.torusOpen], ['TorusOpenAzimuthDeg', 'IFCREAL', d.torusOpenAz], ['TorusEnds', 'IFCLABEL', d.torusEnds], ['ForcesNote', 'IFCLABEL', 'A partial ring has no closed analysis here (membrane, bending, wind and buckling solutions assume a whole ring): use the shell analysis.']] : []),
     // i18n-ignore: text written into the IFC file
-    ...(F.partial ? [] : result.principal ? [['Plan', 'IFCLABEL', d.plan || 'round'], ['DomesJoined', 'IFCREAL', result.built.layout.units.length], ['ForcesNote', 'IFCLABEL', 'No analysis of this whole shape is made: the report gives two sections analysed as round domes, as bounds for an engineer to start from.']] : [
+    ...(F.partial ? [] : result.principal ? [['Plan', 'IFCLABEL', d.plan || 'round'], ['DomesJoined', 'IFCREAL', result.built.layout.units.length], ['ForcesNote', 'IFCLABEL', 'No analysis of this whole shape is made: the report gives two sections analyzed as round domes, as bounds for an engineer to start from.']] : [
     // i18n-ignore: text written into the IFC file
     ['LoadCase', 'IFCLABEL', (F.cases.snow ? c.label.dead + ' x own weight + ' + c.label.snow + ' x snow ' + d.snow + ' kPa' : c.label.dead + ' x own weight') + (F.unfactored ? ', unfactored' : ', factored')],
     ['MembraneMaxCompressionMPa', 'IFCREAL', c.maxCompression.stress], ['MembraneRingTensionKN', 'IFCREAL', c.base.ringTension], ['MembraneHoopTensionKNm', 'IFCREAL', c.maxHoopTension ? c.maxHoopTension.n : 0],

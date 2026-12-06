@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file: text written into the OpenRadioss deck and README: solver-file text, not panel words */
 /**
  * os-radioss.js — writes an explicit dynamics run (a drop onto a rigid floor, an impact, a push at a given speed) as the two input decks of
  * the OpenRadioss solver (lib/opensolvers; suggestion 1309). DOM-free. The solver is a separate program the person adds to their own

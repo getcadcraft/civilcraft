@@ -2,7 +2,7 @@
 title: Ontwerpafvoeren vuilwater bepalen en het riool controleren
 summary: Voer de personen en het oppervlak in die bij elke put van een vuilwaterriool binnenkomen; CivilCraft telt ze op stroomafwaarts door het net, berekent de piekafvoer met een piekfactor en infiltratie, en controleert de capaciteit en snelheid van elke leiding.
 keywords: vuilwater, riool, vuilwaterriool, afvalwater, ontwerpafvoer, piekafvoer, piekfactor, harmon, babbitt, infiltratie, bevolking, per hoofd, procent vol, zelfreinigend, snelheid, leidingdimensionering, ontwerpblad
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Ontwerpafvoeren voor vuilwater werken op het [leidingnetwerk](topic:pipe-network) wanneer het {{ui:Type}} {{ui:Vuilwater}} is. Zonder selectie toont het rechterpaneel dan **Ontwerpafvoeren vuilwater** waar een hemelwaternetwerk de hemelwaterafvoer toont.

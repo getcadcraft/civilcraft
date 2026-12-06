@@ -2,7 +2,7 @@
 title: Angi prosjektets koordinatsystem
 summary: Si hvilket koordinatsystem målingen er i, slik at CivilCraft viser breddegrad og lengdegrad, plasserer GIS-filer og kartlag, og skriver .prj-filer. Velg etter kode, etter navn, etter koordinatene selv eller fra en .prj-fil.
 keywords: koordinatsystem, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, projeksjon, prj, wkt, datum, breddegrad, lengdegrad, bredde lengde, geografisk, rutenett, georeferering, georeferer, angi koordinatsystem
-from: 964250e2
+from: 59e0938e
 ---
 
 Et prosjekts koordinater er bare tall til du sier hva de betyr. Å angi koordinatsystemet **flytter aldri noe**: det forteller CivilCraft at for eksempel Ø 6,150,000 N 2,080,000 er statsplankoordinater i sone 6 i California, i US survey feet. Når CivilCraft vet det:

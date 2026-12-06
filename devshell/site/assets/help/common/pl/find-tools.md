@@ -2,7 +2,7 @@
 title: Znajdź narzędzie lub ustawienie
 summary: Naciśnij Ctrl+K i wpisz kilka liter, aby uruchomić dowolne narzędzie, zmienić ustawienie lub otworzyć temat pomocy.
 keywords: znajdź, wyszukiwanie, paleta poleceń, szybkie otwieranie, uruchom polecenie, ctrl k, cmd k, narzędzie, ustawienie, skrót
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Każda aplikacja ma pole wyszukiwania swoich narzędzi, ustawień i tej pomocy. Nie musisz wiedzieć, gdzie na pasku narzędzi znajduje się dane narzędzie.

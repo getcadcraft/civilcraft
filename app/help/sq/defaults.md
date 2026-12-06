@@ -2,7 +2,7 @@
 title: Vlerat fillestare dhe vendmbajtësit
 summary: Çdo vlerë me të cilën fillon CivilCraft, për projektet e reja, shfaqjen, aksët, platformat, koridoret, rrjetet e tubave, vëllimet dhe grafikët, dhe cilat janë vende-mbajtëse që duhet zëvendësuar.
 keywords: parazgjedhjet, cilësimet, vlerat fillestare, vende-mbajtëse, kritere projektimi, standarde, rregulla, supozime
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft nuk ka dialog cilësimesh apo shabllon. Këto janë vlerat me të cilat fillojnë gjërat. Vlerat e shënuara **vend-mbajtës** nuk janë marrë nga asnjë standard: zëvendësojini me kriteret e projektit tuaj përpara se t'u besoni një kontrolli ose një sasie.

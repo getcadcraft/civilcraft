@@ -2,7 +2,7 @@
 title: ހިޔަލު، ސޯލާ ޔީލްޑް އަދި ބޭރު ރާހަތް
 summary: ތިބާގެ ބިލްޑިންގ ފުންކޮށްތައް ދުވަހާއި ސީޒަނުން ލައްވާ ހިޔަލު ބެލުން، އެކަމުގެ އެނިމޭޝަން ފެނުން، ރޫފާއި ފާރުގައި ހުރި ސޯލާ ޕެނަލްތައް ސާލު ކިތަން ކަމެއް ދޭނެ ކަން ކަނޑައަޅުން، ބިލްޑިންގ ކައިރީ ވީދިން ރާހަތް (UTCI) ބެލުން، އަދި ޕެޑެސްޓްރިއަން ހުޅު ރާހަތް ސްކްރީން ކުރުން.
 keywords: shade study, shadow, sun hours, animation, solar, PV, photovoltaic, panels, yield, kWh, EPW, weather file, UTCI, thermal comfort, outdoor comfort, heat stress, wind
-from: 96e7af4d
+from: b7480f1d
 ---
 
 **Environment** ސެކްޝަން މަހަފުޅަކުން **Sun hours** ގެ ދަށުން ވެއެވެ، ވަނީ ފުންކޮށްގެ **Properties** ގައި. އޭ ތިބާ ހަދާ މާސްތަކާ ބިލްޑިންގަކަށް ބޭނުން ކުރެއެވެ.

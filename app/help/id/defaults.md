@@ -2,7 +2,7 @@
 title: Nilai awal dan placeholder
 summary: Setiap nilai yang dimulai CivilCraft, untuk proyek baru, tampilan, alinyemen, pad, koridor, jaringan pipa, volume dan plot, serta mana yang merupakan placeholder untuk diganti.
 keywords: default, pengaturan, nilai awal, placeholder, kriteria desain, standar, aturan, asumsi
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft tidak memiliki dialog pengaturan atau templat. Ini adalah nilai-nilai yang dimulai oleh hal-hal di dalamnya. Nilai yang ditandai **placeholder** tidak diambil dari standar apa pun: gantilah dengan kriteria proyek Anda sebelum Anda mengandalkan sebuah pemeriksaan atau kuantitas.

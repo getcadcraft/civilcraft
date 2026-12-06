@@ -29,7 +29,7 @@ export const MATERIALS = {
   'brick': { name: 'Brick, unglazed', kind: 'wall', alpha: [0.03, 0.03, 0.03, 0.04, 0.05, 0.07] },
   'plaster': { name: 'Plaster on solid backing', kind: 'any', alpha: [0.01, 0.02, 0.02, 0.03, 0.04, 0.05] },
   'gypsum': { name: 'Gypsum board on studs', kind: 'any', alpha: [0.29, 0.10, 0.05, 0.04, 0.07, 0.09] },
-  'wood-panel': { name: 'Wood panelling on battens', kind: 'wall', alpha: [0.28, 0.22, 0.17, 0.09, 0.10, 0.11] },
+  'wood-panel': { name: 'Wood paneling on battens', kind: 'wall', alpha: [0.28, 0.22, 0.17, 0.09, 0.10, 0.11] },
   'wood-floor': { name: 'Wood floor on joists', kind: 'floor', alpha: [0.15, 0.11, 0.10, 0.07, 0.06, 0.07] },
   'vinyl-floor': { name: 'Vinyl or tile floor on concrete', kind: 'floor', alpha: [0.02, 0.03, 0.03, 0.03, 0.03, 0.02] },
   'carpet': { name: 'Carpet, heavy, on concrete', kind: 'floor', alpha: [0.02, 0.06, 0.14, 0.37, 0.60, 0.65] },

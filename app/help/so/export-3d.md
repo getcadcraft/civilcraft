@@ -2,7 +2,7 @@
 title: Dhoofi goobta 3D ahaan
 summary: Waxa muujinaya muuqaalka 3D u kaydi fayl GLB ama OBJ ah barnaamijyada 3D kale, mitirro iyo Y kor, iyada oo asal maxalli ah oo fayshu diiwaangeliyo.
 keywords: glb, gltf, obj, dhoofinta 3D, dhoofinta 3D, dhoofinta moodeelka, mishiinka ciyaarta, muujinta, daawaha 3D, mitirro, Y kor, asal, asal maxalli ah, state plane
-from: 07d23992
+from: 34696380
 ---
 
 Muuqaalka 3D wuxuu dhoofiyaa waxa muujinayo sida moodel 3D ah oo barnaamij kale furi karo: daawaha 3D, moodelke, mishiinka ciyaarta ama qalabka muujinta.

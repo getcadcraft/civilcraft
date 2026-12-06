@@ -2,7 +2,7 @@
 title: Objek bentuk bebas
 summary: Bawa bentuk yang dibuat dalam aplikasi lain (STL, OBJ atau item pustaka) ke tapak; ia terletak di atas tanah atau dipotong ke dalamnya, dan isi padu, luas serta jejaknya dikira seperti yang lain.
 keywords: bentuk bebas, objek tersuai, arca, pasu, kerusi, jejaring, stl, obj, item pustaka, sedar tanah, ikut tanah, potong ke dalam tanah, kuantiti, isi padu, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Satu ciri sekali sahaja (pasu, dinding kerusi, arca, busut permainan) boleh dibuat dalam ModelCraft atau PartCraft dan diletakkan di sini supaya ia berada dalam model dan jadual yang sama seperti yang lain.

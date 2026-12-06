@@ -2,7 +2,7 @@
 title: Putanje zamaha vozila
 summary: Vozi vozilo sa do tri prikolice duž linije oblika ili trase, napred ili unazad, i vidi površinu koju prelazi, putanje točkova, upravljanje i mesto gde se prikolica prelama.
 keywords: putanja zamaha, putanja zaokretanja, praćenje vozila, šablon zaokretanja, projektno vozilo, kamion, autobus, prikolica, poluprikolica, vožnja unazad, prelamanje, zglob, blokada upravljača, odstupanje na krivini, putanja točka, rampa za utovar, poluprečnik zaokretanja
-from: 8caafb8a
+from: b5632960
 ---
 
 Putanja zamaha vozi vozilo duž linije i prikazuje površinu tla preko koje prolazi njegovo telo. Koristite je da proverite da kamion može da skrene u uglu, dođe do rampe za utovar ili unazad uvuče prikolicu na mesto bez napuštanja popločanja.

@@ -2,7 +2,7 @@
 title: Representació de plantes per escala, símbols propis i plantes en 3D
 summary: Com es dibuixen les plantes en planta a cada escala de dibuix i nivell de detall, i com un registre de planta rep el seu propi símbol (SVG, o un bloc DXF/DWG) i el seu propi model 3D (OBJ, STL o GLB).
 keywords: representació de plantes, símbol de planta, símbol per escala, nivell de detall, cercle simple, contorn, símbol detallat, símbol propi, bloc, svg, dxf, dwg, planta en 3D, model 3D propi, obj, stl, glb, gltf, model d'arbre, plantes en 3D
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Símbols en planta per escala

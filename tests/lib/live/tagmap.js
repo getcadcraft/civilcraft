@@ -18,6 +18,7 @@ import * as bacnet from './bacnet.js';
 import { addressPolicy, cleanTarget, PROTOCOLS } from './policy.js';
 import { problem, LiveStore } from './store.js';
 import { cleanText } from './bytes.js';
+import { msg } from './msgs.js';
 
 export const COLUMNS = ['id', 'device', 'address', 'label', 'unit', 'scale', 'offset', 'low', 'high', 'deadband', 'staleS', 'type', 'target'];
 export const TEMPLATE = 'id,device,address,label,unit,scale,offset,low,high,deadband,staleS,type,target\nTI-101,plc1,40001,Reactor temperature,C,0.1,0,,300,5,30,s16,TI-101\n';
@@ -28,23 +29,23 @@ const num = (v) => { if (v === '' || v == null) return null; const n = Number(v)
 /** One address for its protocol → { ok } or { ok: false, message }. */
 export function checkAddress(protocol, address, type) {
   const a = String(address ?? '').trim();
-  if (!a) return { ok: false, message: 'The address is empty.' };
+  if (!a) return { ok: false, message: msg('ccliveio.map.addr.empty') };
   try {
     if (protocol === 'modbus') {
       const r = modbus.parseAddress(a);
-      if (type && !modbus.TYPES[type]) return { ok: false, message: `Type "${type}" is not one of ${Object.keys(modbus.TYPES).join(', ')}.` };
-      if ((r.fc === 1 || r.fc === 2) && type && type !== 'bool') return { ok: false, message: 'A coil or discrete input is one bit: use type bool or none.' };
+      if (type && !modbus.TYPES[type]) return { ok: false, message: msg('ccliveio.map.type.unknown', { type, types: Object.keys(modbus.TYPES).join(', ') }) };
+      if ((r.fc === 1 || r.fc === 2) && type && type !== 'bool') return { ok: false, message: msg('ccliveio.map.type.bit') };
       return { ok: true, parsed: r };
     }
-    if (protocol === 'mqtt') { const topic = a.split('#json.')[0] || a; return mqtt.validFilter(topic) ? { ok: true } : { ok: false, message: 'That is not a valid topic.' }; }
+    if (protocol === 'mqtt') { const topic = a.split('#json.')[0] || a; return mqtt.validFilter(topic) ? { ok: true } : { ok: false, message: msg('ccliveio.map.topic') }; }
     if (protocol === 'bacnet') {
       const m = /^([a-z\-]+)\s*,\s*(\d{1,7})$/i.exec(a);
-      if (!m || !(m[1].toLowerCase() in bacnet.OBJECT_TYPES)) return { ok: false, message: 'Use an object such as analog-input,1.' };
+      if (!m || !(m[1].toLowerCase() in bacnet.OBJECT_TYPES)) return { ok: false, message: msg('ccliveio.map.bacnet') };
       return { ok: true, parsed: { type: m[1].toLowerCase(), instance: +m[2] } };
     }
-    if (protocol === 'opcua') return a.length <= 300 && /^(ns=\d+;)?[isgb]=.+/.test(a) ? { ok: true } : { ok: false, message: 'Use a node id such as ns=2;s=Tank1.Level.' };
+    if (protocol === 'opcua') return a.length <= 300 && /^(ns=\d+;)?[isgb]=.+/.test(a) ? { ok: true } : { ok: false, message: msg('ccliveio.map.opcua') };
   } catch (e) { return { ok: false, message: String(e && e.message || e) }; }
-  return { ok: false, message: 'Unknown protocol.' };
+  return { ok: false, message: msg('ccliveio.map.protocol') };
 }
 
 /** The devices and tags → problems. A public address is refused until the person approved that host. */
@@ -52,8 +53,8 @@ export function check({ devices = [], tags = [] } = {}, { loopback = false } = {
   const P = [], dev = new Map();
   for (const d of devices) {
     const about = [{ kind: 'device', id: String(d && d.id || '?') }];
-    if (!d || !/^[A-Za-z0-9_.\-]{1,40}$/.test(String(d.id || ''))) { P.push(problem('map.device', 'error', 'A device needs a short id (letters, digits, - _ .).', about)); continue; }
-    if (dev.has(d.id)) { P.push(problem('map.devdup', 'error', `The device id ${d.id} is used twice.`, about)); continue; }
+    if (!d || !/^[A-Za-z0-9_.\-]{1,40}$/.test(String(d.id || ''))) { P.push(problem('map.device', 'error', msg('ccliveio.map.device.id'), about)); continue; }
+    if (dev.has(d.id)) { P.push(problem('map.devdup', 'error', msg('ccliveio.map.device.dup', { id: d.id }), about)); continue; }
     dev.set(d.id, d);
     const t = cleanTarget(d, d.protocol);
     if (!t.ok) { P.push(problem('map.target', 'error', `${d.id}: ${t.message}`, about)); continue; }
@@ -63,16 +64,16 @@ export function check({ devices = [], tags = [] } = {}, { loopback = false } = {
   const seen = new Set(), P2 = [];
   for (const g of tags) {
     const id = cleanText(g && g.id, 120), about = [{ kind: 'tag', id: id || '?' }];
-    if (!id) { P2.push(problem('map.tag', 'error', 'A tag needs an id.', about)); continue; }
-    if (seen.has(id)) { P2.push(problem('map.dup', 'error', `The tag id ${id} is used twice.`, about)); continue; }
+    if (!id) { P2.push(problem('map.tag', 'error', msg('ccliveio.map.tag.id'), about)); continue; }
+    if (seen.has(id)) { P2.push(problem('map.dup', 'error', msg('ccliveio.map.tag.dup', { id }), about)); continue; }
     seen.add(id);
-    if (String(g.address ?? '').trim() === '') { P2.push(problem('map.unbound', 'note', `${id}: no address yet, so it is not read (fill in the device and the address).`, about)); continue; }   // 0.11 IND.12: a row filled from the drawing
+    if (String(g.address ?? '').trim() === '') { P2.push(problem('map.unbound', 'note', msg('ccliveio.map.tag.unbound', { id }), about)); continue; }   // 0.11 IND.12: a row filled from the drawing
     const d = dev.get(g.device);
-    if (!d) { P2.push(problem('map.nodevice', 'error', `${id}: there is no device called "${g.device || ''}".`, about)); continue; }
+    if (!d) { P2.push(problem('map.nodevice', 'error', msg('ccliveio.map.tag.nodevice', { id, device: g.device || '' }), about)); continue; }
     const a = checkAddress(d.protocol, g.address, g.type);
     if (!a.ok) P2.push(problem('map.address', 'error', `${id}: ${a.message}`, about));
-    for (const k of ['scale', 'offset', 'low', 'high', 'deadband', 'staleS']) if (g[k] != null && g[k] !== '' && !Number.isFinite(Number(g[k]))) P2.push(problem('map.number', 'error', `${id}: ${k} is not a number.`, about));
-    if (g.low != null && g.high != null && g.low !== '' && g.high !== '' && !(Number(g.low) < Number(g.high))) P2.push(problem('map.limits', 'error', `${id}: the low limit must be below the high limit.`, about));
+    for (const k of ['scale', 'offset', 'low', 'high', 'deadband', 'staleS']) if (g[k] != null && g[k] !== '' && !Number.isFinite(Number(g[k]))) P2.push(problem('map.number', 'error', msg('ccliveio.map.tag.number', { id, field: k }), about));
+    if (g.low != null && g.high != null && g.low !== '' && g.high !== '' && !(Number(g.low) < Number(g.high))) P2.push(problem('map.limits', 'error', msg('ccliveio.map.tag.limits', { id }), about));
   }
   const all = P.concat(P2);
   return { ok: !all.some((p) => p.severity === 'error'), problems: all };
@@ -95,13 +96,13 @@ function splitCsv(text) {
 }
 export function parseCsv(text) {
   const rows = splitCsv(text), P = [];
-  if (!rows.length) return { tags: [], problems: [problem('map.empty', 'error', 'The table is empty.')] };
+  if (!rows.length) return { tags: [], problems: [problem('map.empty', 'error', msg('ccliveio.map.csv.empty'))] };
   const head = rows[0].map((h) => h.trim()), col = (n) => head.indexOf(n);
-  for (const need of ['id', 'device', 'address']) if (col(need) < 0) return { tags: [], problems: [problem('map.columns', 'error', `The table needs a "${need}" column. Columns: ${COLUMNS.join(', ')}.`)] };
+  for (const need of ['id', 'device', 'address']) if (col(need) < 0) return { tags: [], problems: [problem('map.columns', 'error', msg('ccliveio.map.csv.column', { column: need, columns: COLUMNS.join(', ') }))] };
   const tags = [];
   for (const r of rows.slice(1, 5001)) {
     const g = {}; for (const c of COLUMNS) { const i = col(c); const v = i >= 0 ? String(r[i] ?? '').trim() : ''; if (v !== '') g[c] = v; }
-    for (const k of ['scale', 'offset', 'low', 'high', 'deadband', 'staleS']) if (g[k] !== undefined) { const n = num(g[k]); if (Number.isNaN(n)) P.push(problem('map.number', 'error', `${g.id || '?'}: ${k} "${g[k]}" is not a number.`, [{ kind: 'tag', id: g.id || '?' }])); else g[k] = n; }
+    for (const k of ['scale', 'offset', 'low', 'high', 'deadband', 'staleS']) if (g[k] !== undefined) { const n = num(g[k]); if (Number.isNaN(n)) P.push(problem('map.number', 'error', msg('ccliveio.map.csv.number', { id: g.id || '?', field: k, value: g[k] }), [{ kind: 'tag', id: g.id || '?' }])); else g[k] = n; }
     if (g.id || g.address) tags.push(g);
   }
   return { tags, problems: P };

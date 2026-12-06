@@ -2,7 +2,7 @@
 title: วิเคราะห์เลเยอร์ GIS
 summary: บัฟเฟอร์ ซ้อนทับ (ตัดกัน รวม ลบ ยุบรวม) เชื่อมข้อมูลเชิงพื้นที่ เลือกตามแอตทริบิวต์ และวัดเลเยอร์ GIS ในโปรเจกต์ แต่ละผลลัพธ์เป็นเลเยอร์ใหม่ที่เลิกทำได้
 keywords: gis, การวิเคราะห์, บัฟเฟอร์, buffer, ซ้อนทับ, overlay, intersect, union, erase, clip, dissolve, spatial join, join, เลือกตามแอตทริบิวต์, select by attribute, query, where, นิพจน์, expression, สถิติ, statistics, พื้นที่, area, ความยาว, length, เส้นรอบรูป, perimeter, วัด, measure, แปลงที่ดิน, parcels, สิทธิ์ผ่านทาง, easement, ระยะร่น, setback, shapefile, geopackage, ตารางแอตทริบิวต์, attribute table
-from: a6b2d3f9
+from: b6b76562
 ---
 
 เมื่อโปรเจกต์มีเลเยอร์ GIS แล้ว (ดู [นำเข้าข้อมูล GIS](topic:gis-import)) ปุ่ม **วิเคราะห์** ในกลุ่ม GIS (พิมพ์ `GISANALYSIS`, `ANALYZE` หรือ `BUFFER`) จะเปิดพาเนลที่มีห้าแท็บ พาเนลนี้เปิดค้างอยู่ข้างผัง ดังนั้นสิ่งที่เลือกจะถูกวาดบนผังขณะที่ทำงาน

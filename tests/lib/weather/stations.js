@@ -84,5 +84,6 @@ export async function loadYear(set, station, { bases, fetch: f = globalThis.fetc
       return { text: new TextDecoder('latin1').decode(bytes), from: base };
     } catch (e) { last = e.key ? e : Object.assign(new Error(String(e.message || e)), { key: 'wx.err.fetch' }); }
   }
+  // i18n-ignore: developer message; the page reads .key
   throw last || Object.assign(new Error('no base'), { key: 'wx.err.fetch' });
 }

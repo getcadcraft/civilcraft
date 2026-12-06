@@ -2,7 +2,7 @@
 title: Vitu huru
 summary: Leta umbo lililotengenezwa kwenye programu nyingine (STL, OBJ au kipengee cha maktaba) kwenye eneo; linakaa juu ya ardhi au linakatwa ndani yake, na ujazo, eneo na alama yake vinahesabiwa kama vingine.
 keywords: huru, kitu maalum, sanamu, kipanda, kiti, mesh, stl, obj, kipengee cha maktaba, kinachofahamu ardhi, kufuata ardhi, kukatwa ndani ya ardhi, kiasi, ujazo, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Kipengele cha mara moja (kipanda, ukuta wa kiti, sanamu, kilima cha kucheza) kinaweza kutengenezwa kwenye ModelCraft au PartCraft na kuwekwa hapa, ili kiwe kwenye modeli na ratiba ile ile kama vingine vyote.

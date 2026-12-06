@@ -2,7 +2,7 @@
 title: GIS-kihtide analüüs
 summary: Puhverdamine, ülekate (lõikumine, ühend, kustutamine, sulandamine), ruumiline ühendamine, valimine atribuudi järgi ja mõõtmine: projekti GIS-kihid, igaüks uue kihina, mille saab tagasi võtta.
 keywords: gis, analüüs, puhver, ülekate, lõikumine, ühend, kustutamine, lõikamine, sulandamine, ruumiline ühendamine, ühendamine, valimine atribuudi järgi, päring, kus, avaldis, statistika, pindala, pikkus, ümbermõõt, mõõtmine, katastriüksused, servituut, ehitusjoon, shapefile, geopackage, atribuuditabel
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Kui projektis on GIS-kihid (vt [GIS-andmete importimine](topic:gis-import)), avab GIS-rühma nupp **Analüüsi** (tippides `GISANALYSIS`, `ANALYZE` või `BUFFER`) paneeli viie vahelehega. See jääb joonise kõrvale avatuks, nii et valitu kuvatakse joonisel, kui töötad.

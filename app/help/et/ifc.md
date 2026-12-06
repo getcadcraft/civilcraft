@@ -2,7 +2,7 @@
 title: IFC eksport ja import
 summary: Salvesta kogu projekt ühe IFC-failina formaadis IFC 4.3, IFC4 või IFC2x3 (joondused, teed, pinnatööd, pinnad, seinad, torustikud) ja ava IFC-failid nende joonduste ja pindade jaoks.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, joondus, ifcalignment, tee, ifcroad, pinnatööd, tin, tarnitav dokument, hange, ekspordi ifc, impordi ifc
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC on avatud vahetusformaat, mida paljud avaliku sektori kliendid nõuavad tarnena. CivilCraft kirjutab kogu projekti ühte IFC-faili ja loeb joondused ning pinnad IFC-failidest tagasi.

@@ -119,7 +119,7 @@ try {
     await newBuilding('Dup test');
     await room(0, 0, 8000, 5000);
     const L = await levels();
-    ok(!!(await page.$(`[data-pb-dup="plan:${L[0].guid}"]`)) && !!(await page.$(`[data-pb-dup="rcp:${L[0].guid}"]`)) && !!(await page.$('[data-pb-dup="elevation:north"]')) && !!(await page.$('[data-pb-elevedit="elevation:north"]')), 'Duplicate is on every plan, ceiling plan and elevation row (elevations also Edit in this view)');
+    ok(!!(await page.$(`[data-pb-dup="plan:${L[0].guid}"]`)) && !!(await page.$(`[data-pb-dup="rcp:${L[0].guid}"]`)) && !!(await page.$('[data-pb-dup="elevation:north"]')) && !!(await page.$('[data-pb-plot="elevation:north"]')), 'Duplicate is on every plan, ceiling plan and elevation row (elevations also Edit in this view)');
     await page.click(`[data-pb-dup="plan:${L[0].guid}"]`);
     await page.waitForSelector('[data-dup-dialog][open]');
     ok(await page.isChecked('[data-dup-mode="own"]'), 'the dialog offers Own copy first (the working style)');
@@ -336,7 +336,7 @@ try {
     // edit in the south elevation: drag the south wall 500 mm along it
     const wall = await inPage(() => { const s = window.bimcraftPlan.state.data; const w = s.walls.find((x) => Math.abs(x.a[1]) < 1 && Math.abs(x.b[1]) < 1); return { guid: w.guid, a: w.a, b: w.b }; });
     await page.evaluate(() => { const d = document.querySelector('[data-pb-group="elev"]'); if (d) d.open = true; });
-    await page.click('[data-pb-elevedit="elevation:south"]');
+    await page.click('[data-pb-elev="south"]');
     await page.waitForSelector('[data-ev-dialog][open]');
     await page.waitForSelector(`[data-ev-wall="${wall.guid}"]`, { state: 'attached' });
     ok((await page.$$('[data-ev-wall]')).length >= 1 && (await page.$$('[data-ev-level]')).length === 2, 'Edit in this view: the south elevation with its wall and both level lines to pick');

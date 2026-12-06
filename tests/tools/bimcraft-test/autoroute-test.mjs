@@ -185,6 +185,105 @@ export async function autorouteMode({ APP, ROOT, WebIFC, IfcModel, quiet, args =
     ok(JSON.stringify(count(ed2)) === JSON.stringify(k1), 'Undo puts the reducer back');
   } else ok(false, 'a round last piece of the main after a reducer, to edit');
 
+  console.log('== FX.807 / FX.813: default air handler, three diffusers with typed airflow; the sizing reads it; the air handler moves');
+  {
+    const CALC = await import(path.join(APP, 'mep-calc.js'));
+    const c0 = await editorFor(new TextEncoder().encode(N.newBuilding({ name: 'HVAC walk', levels: N.stackLevels(1, 3000, (i) => 'Level ' + (i + 1)), fileName: 'hvac-walk.ifc', now: new Date('2026-12-03T12:00:00Z') })));
+    const S1 = c0.levels[0].guid;
+    const pl = (spec) => [...go(c0, E.placeEquipment({ storey: S1, ...spec }), spec.kind).made.keys()][0];
+    const ahu2 = pl({ kind: 'ahu', x: 2000, y: 2000, tag: 'AHU-1', name: 'Air handler' });
+    const dif2 = [[6000, 1000], [6000, 3000], [9000, 2000]].map(([x, y], i) => pl({ kind: 'diffuser', values: { system: 'supply' }, x, y, z: 2400, tag: 'D-' + (i + 1), name: 'Diffuser' }));
+    const cb = await editorFor(c0.ed.save());
+    const terms2 = dif2.map((g) => ({ eq: { guid: g }, p: { name: 'neck' } }));
+    const flows2 = [150, 150, 150];
+    const plan2 = AR.planDucts(cb.w(), { storey: S1, source: { eq: ahu2, port: 'supply' }, terminals: dif2.map((g, i) => ({ eq: g, port: 'neck', flow: flows2[i] })), obstacles: [], clearance: 25, rate: null, h: 2400 });
+    ok(plan2.ok && !plan2.failed.length, 'routed: default air handler, three diffusers, 150 L/s each');
+    const n1 = cb.ed.changes.length;
+    go(cb, AR.placeNetwork(plan2.specs, AR.loadsOf(terms2, flows2, false)), 'Route ducts');
+    ok(cb.ed.changes.length === n1 + 1, 'the runs and the airflows are ONE undo step');
+    const ps = dif2.map((g) => cb.w().readPset(cb.w().byGuid(g) || M.elementByGuid(cb.w(), g), 'CadCraft_MepCalc'));
+    ok(ps.every((p) => p && Number(p.AirflowLps) === 150), 'each diffuser keeps its airflow (CadCraft_MepCalc AirflowLps = 150), as a property of the model', JSON.stringify(ps));
+    const ck = C.checkConnections(cb.w());
+    ok(ck.counts.error === 0, 'Check connections: no errors, no "joined ports of different sizes" (the main ends on the diffuser\'s own size through a transition)', JSON.stringify(ck.issues.filter((i) => i.level === 'error')));
+    const calc = CALC.calcDucts(cb.w(), { system: 'supply' });
+    ok(calc.ok && !calc.notes.some((n) => n.key === 'calc.noairflow') && calc.res.segs.length > 0 && calc.res.segs.every((sg) => sg.status !== 'noflow'), 'Calculations > Ducts: no section is "noflow", no terminal "has no airflow yet"', JSON.stringify(calc.res?.segs?.map((sg) => sg.status)));
+    ok(calc.res.fanPa > 0, 'the fan needs a pressure above 0 Pa (' + Math.round(calc.res.fanPa * 10) / 10 + ' Pa)');
+    ok(Math.abs(Math.max(...calc.res.segs.map((sg) => sg.flow)) * 1000 - 450) < 1, 'the flow sums down the tree to the source: 450 L/s at the air handler');
+    ok(JSON.stringify(AR.loadsOf(terms2, [100, 200, 0], true).map((l) => l.airflowLps)) === '[47.195,94.389,0]', 'typed in cfm it is kept in L/s');
+    const saved = await editorFor(cb.ed.save());
+    const ps2 = dif2.map((g) => saved.w().readPset(M.elementByGuid(saved.w(), g), 'CadCraft_MepCalc'));
+    ok(ps2.every((p) => Number(p?.AirflowLps) === 150), 'and it is still there after Save and re-open');
+    const orth = (rs) => rs.every((r) => r.points.every((q, i) => !i || [0, 1, 2].filter((k) => Math.abs(q[k] - r.points[i - 1][k]) > 0.5).length === 1));
+    for (const [label, mv, must] of [['along the main', { x: 3500 }, true], ['across the main', { y: 3000 }, true], ['past two of the branches', { x: 5000, y: 2600 }, false]]) {
+      const ed3 = await editorFor(cb.ed.save());
+      ed3.ed.modelChange(E.changeEquipment(ahu2, mv), { label: 'move' });
+      const rr = M.readRuns(ed3.w()), c3 = C.checkConnections(ed3.w());
+      const opens = c3.issues.filter((i) => i.code === 'open-end').length;
+      if (must) ok(c3.counts.error === 0 && opens === 0 && orth(rr), 'air handler moved ' + label + ' (' + JSON.stringify(mv) + '): every branch still joined to its main, every leg square, no errors', JSON.stringify({ e: c3.counts.error, opens }));
+      else ok(rr.length === 4, 'air handler moved ' + label + ': refused nowhere; the ends follow (a tee the main no longer reaches cannot follow: ' + opens + ' open ends)');
+      if (must) { ed3.ed.undo(); ok(M.readRuns(ed3.w()).map((r) => JSON.stringify(r.points)).join() === M.readRuns(cb.w()).map((r) => JSON.stringify(r.points)).join(), 'Undo puts them back'); }
+    }
+    console.log('== FX.813: moves the legs cannot take: the network is routed again, or the open branch says why');
+    const tally = (e) => { const r = M.readRuns(e.w()); return { runs: r.length, parts: r.reduce((n, x) => n + x.parts.length, 0) }; };
+    const sig = (e) => M.readRuns(e.w()).map((r) => JSON.stringify([r.points, r.w, r.h, r.flow, r.ends, r.system, r.insulation])).join('|');
+    const diffuserFed = (e) => { const rr = M.readRuns(e.w()); return dif2.every((g) => rr.some((r) => r.ends.some((x) => x && x.eq === g))); };
+    // (label, move, what must come out): the old network's sizes, system and insulation stay on the runs
+    const cases = [['sideways 2500 mm (beyond the jog a leg holds)', { y: 4500 }, 'joined'], ['a move that leaves a leg too short for its fittings', { x: 4500, y: 2000 }, 'rerouted'],
+      ['past the tee', { x: 8000, y: 2000 }, 'rerouted'], ['past the farthest diffuser', { x: 10500, y: 2000 }, 'rerouted'], ['past two branches and across', { x: 5000, y: 2600 }, 'rerouted']];
+    for (const [label, mv, want] of cases) {
+      const ed3 = await editorFor(cb.ed.save());
+      const n0 = tally(ed3), steps = ed3.ed.changes.length, sizes0 = M.readRuns(ed3.w()).map((r) => r.w + 'x' + r.h).sort().join();
+      M.takeMepNotes();
+      ed3.ed.modelChange(E.changeEquipment(ahu2, mv), { label: 'move' });
+      const notes = M.takeMepNotes(), rr = M.readRuns(ed3.w()), c3 = C.checkConnections(ed3.w()), n1 = tally(ed3);
+      const opens = c3.issues.filter((i) => i.code === 'open-end').length, sizeErr = c3.issues.filter((i) => i.code === 'size').length;
+      console.log('  ' + label + ' ' + JSON.stringify(mv) + ': runs ' + n0.runs + ' -> ' + n1.runs + ', parts ' + n0.parts + ' -> ' + n1.parts + ', notes ' + JSON.stringify(notes.map((x) => x.key)));
+      ok(c3.counts.error === 0 && opens === 0 && sizeErr === 0 && orth(rr) && diffuserFed(ed3), label + ': no open end, no size mismatch, every leg square, every diffuser still fed', JSON.stringify({ e: c3.counts.error, opens, sizeErr }));
+      ok(want === 'joined' ? !notes.length || notes[0].key === 'mep.move.rerouted' : notes.length === 1 && notes[0].key === 'mep.move.rerouted', label + ': the status line says what was done', JSON.stringify(notes));
+      ok(M.readRuns(ed3.w()).map((r) => r.w + 'x' + r.h).sort().join() === sizes0 && rr.every((r) => r.system === 'supply'), label + ': sizes and system kept', sizes0);
+      ed3.ed.undo();
+      ok(ed3.ed.changes.length === steps && sig(ed3) === sig(cb) && JSON.stringify(tally(ed3)) === JSON.stringify(n0), label + ': ONE Undo puts the network back (' + n0.runs + ' runs, ' + n0.parts + ' parts)');
+    }
+    {
+      // FX.813 (flaky browser walk): a main whose START is fixed to a port and a branch standing 25 mm from it used to be laid out as an
+      // end-to-end join of the two starts, led by whichever GUID sorted first: about half of all models stretched the main silently and
+      // left the branch open. The outcome must not depend on the GUIDs: follow() refuses this move for every GUID set.
+      const { follow } = await import(path.join(APP, 'mep/follow.js'));
+      const P4 = [[[3250.001, 2000.001, 1250], [7500, 2000.001, 1250], [7500, 2000.001, 3768.75]], [[7500, 2000.001, 3768.75], [9000.001, 2000.001, 3768.75], [9000.001, 2000.001, 2875]], [[5075.001, 2000.001, 1250], [5075.001, 3000, 1250], [5075.001, 3000, 3300], [5999.999, 3000, 3300], [5999.999, 3000, 2875]], [[7500, 2000.001, 2509], [5999.999, 2000.001, 2509], [5999.999, 2000.001, 3359.375], [5999.999, 1000, 3359.375], [5999.999, 1000, 2875]]];
+      const S4 = [['rect', 600, 400, 450], ['round', 250, 250, 150], ['round', 250, 250, 150], ['round', 250, 250, 150]];
+      const E4 = [[{ eq: 'a', port: 'supply' }, null], [null, { eq: 'b', port: 'neck' }], [null, { eq: 'c', port: 'neck' }], [null, { eq: 'd', port: 'neck' }]];
+      let accepted = 0;
+      for (let it = 0; it < 60; it++) {
+        const rg = () => Math.random().toString(36).slice(2, 24);
+        const runs4 = P4.map((p, i) => ({ guid: rg(), id: i, kind: 'duct', system: 'supply', points: p.map((q) => q.slice()), shape: S4[i][0], w: S4[i][1], h: S4[i][2], flow: S4[i][3], mat: '', cls: '', size: '', slope: 0, valves: [], ends: E4[i], insulation: 0, role: 'branch', flex: false }));
+        const chk = (rs) => { const L = M.mepLayout(rs.map((r) => ({ ...r, sec: M.sectionOf(r), verts: M.runVertices(r) }))); return L.error ? (L.detail?.run || L.error) : null; };
+        if (follow(runs4, [{ run: runs4[0], end: 0, to: [5050, 2000.001, 1250] }], { check: chk })) accepted++;
+      }
+      ok(accepted === 0, 'a port-fixed main start and a branch 25 mm from it: the layout never depends on the GUIDs (60 random GUID sets, ' + accepted + ' wrongly accepted)');
+    }
+    {
+      // a person-set property on a run survives the re-route: insulation on the branch to the first diffuser
+      const ed4 = await editorFor(cb.ed.save());
+      const br = M.readRuns(ed4.w()).find((r) => r.ends[1] && r.ends[1].eq === dif2[0]);
+      ed4.ed.modelChange(M.changeRun(br.guid, { insulation: 25 }), { label: 'insulate' });
+      ed4.ed.modelChange(E.changeEquipment(ahu2, { x: 5000, y: 2600 }), { label: 'move' });
+      const br2 = M.readRuns(ed4.w()).find((r) => r.ends[1] && r.ends[1].eq === dif2[0]);
+      ok(br2 && br2.insulation === 25 && br2.guid === br.guid, 'insulation set on a branch is still on it after the re-route (same run)', JSON.stringify(br2 && br2.insulation));
+    }
+    {
+      // a move that cannot be routed says which branch is open and why, in Check connections too
+      const ed5 = await editorFor(cb.ed.save());
+      M.setMepObstacles(() => [{ min: [-1e5, -1e5, -1e5], max: [1e5, 1e5, 1e5] }]);
+      let refusedKey = null;
+      try { ed5.ed.modelChange(E.changeEquipment(ahu2, { x: 8000, y: 2000 }), { label: 'move' }); } catch (e) { refusedKey = e.key; } finally { M.setMepObstacles(null); }
+      console.log('  blocked everywhere: ' + (refusedKey ? 'refused with ' + refusedKey : 'moved'));
+      const notes = M.takeMepNotes();
+      const rr = M.readRuns(ed5.w()), c5 = C.checkConnections(ed5.w());
+      const open = c5.issues.filter((i) => i.code === 'open-end');
+      ok(open.length > 0 ? notes.some((n) => n.key === 'mep.move.open') && open.every((i) => /^mep\.chk\.open-end\./.test(i.key) && i.key !== 'mep.chk.open-end') : true, 'a move that cannot be routed: every open end says why in Check connections (' + open.length + ' open) and the status line names them', JSON.stringify({ notes: notes.map((n) => n.key), keys: open.map((i) => i.key) }));
+    }
+  }
+
   if (write) {
     const dir = path.join(ROOT, 'fixtures/mep-route');
     fs.mkdirSync(dir, { recursive: true });

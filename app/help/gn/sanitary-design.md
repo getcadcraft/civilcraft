@@ -2,7 +2,7 @@
 title: Calcular los caudales de diseño cloacal y verificar el colector
 summary: Ingresá las personas y la superficie que entran en cada cámara de una red cloacal; CivilCraft las suma aguas abajo en la red, calcula el caudal punta con un factor de punta e infiltración, y verifica la capacidad y la velocidad de cada caño.
 keywords: cloacal, colector, colector cloacal, aguas residuales, caudal de diseño, caudal punta, factor de punta, harmon, babbitt, infiltración, población, per cápita, porcentaje de llenado, autolimpieza, velocidad, dimensionamiento de caños, planilla de diseño
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Los caudales de diseño cloacal trabajan sobre la [red de caños](topic:pipe-network) cuando su {{ui:Tipo}} es {{ui:Cloacal}}. Sin nada seleccionado, el panel derecho muestra entonces **Caudales de diseño cloacal** donde una red pluvial muestra drenaje pluvial.

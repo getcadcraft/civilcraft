@@ -2,7 +2,7 @@
 title: Boshqa liniya dasturi uchun tadqiqot fayllari (.DON)
 summary: Bitta havo liniyasini .DON tadqiqot fayli sifatida saqlang yoki boshqasining tayanchlarini yangi liniyaga oʻqing. Uni oʻqiydigan dastur bilan sinovdan oʻtmagan.
 keywords: don, .don, tadqiqot fayli, xml, eksport, import, havo liniyasi dasturi, tortish, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Baʼzi havo liniyasi dasturlari tadqiqotni `.DON` faylida saqlaydi (XML matn). CivilCraft bitta liniyani shunday faylga yozishi va boshqasining tayanchlarini oʻqishi mumkin.

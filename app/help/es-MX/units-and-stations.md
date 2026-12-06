@@ -2,7 +2,7 @@
 title: Unidades, estaciones y formatos de número
 summary: Proyectos en pies y en metros, cómo se escriben y se introducen las estaciones, pendientes, taludes, rumbos, áreas, volúmenes y diámetros de tubería, y qué hace el cambio de unidades.
 keywords: escribir una longitud, aritmética, calculadora, suma, fracción, pies y pulgadas, 4+7/16, unidades, pies, pies topográficos de EE. UU., metros, métrico, imperial, formato de estación, cadenamiento, pendiente, porcentaje, talud, h:v, rumbo, yardas cúbicas, diámetro
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Unidades del proyecto

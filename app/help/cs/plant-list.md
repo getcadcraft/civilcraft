@@ -2,7 +2,7 @@
 title: Seznam rostlin
 summary: Asi 420 běžných rostlin mírného pásma a středomořských rostlin s jejich velikostmi, mrazuvzdorností, osvětlením a vláhou, prohledatelných v libovolném jazyce, plus váš vlastní seznam uložený s projektem.
 keywords: seznam rostlin, databáze rostlin, druh, botanický název, běžný název, paleta rostlin, seznam školky, zóna mrazuvzdornosti, csv, import rostlin, export rostlin, moje rostliny, seznam stromů, seznam keřů, knihovna rostlin
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Sekce **Rostliny** v levém panelu vypisuje každou rostlinu, kterou můžete umístit. Kliknutím na ni zobrazíte její velikosti a nastavíte ji jako rostlinu, kterou použijí **Zasadit**, **Záhon** a **Živý plot**.

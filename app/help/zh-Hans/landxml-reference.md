@@ -2,7 +2,7 @@
 title: LandXML：读取和写入的内容
 summary: CivilCraft 读取和写入的 LandXML 1.2 元素和属性（逐个元素说明），以及它跳过的所有内容。
 keywords: landxml, xml, cgpoints, surface, tin, breaklines, boundary, alignment, coordgeom, profile, profalign, pvi, paracurve, pipenetworks, struct, pipe, planfeatures, planfeature, 特征线, 架构
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft 写入带官方命名空间和架构位置的 LandXML 1.2。它读取根元素为 `LandXML` 的任何文件，并按名称读取下列元素（忽略命名空间前缀；不检查版本）。其 XML 读取器只接受五个标准实体和数字字符引用；它从不加载 DTD 或外部文件。步骤说明见[交换 LandXML](topic:landxml)。

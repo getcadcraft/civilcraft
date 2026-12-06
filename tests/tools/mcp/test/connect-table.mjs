@@ -24,6 +24,9 @@ for (const c of withDirs) {
   const r = rows.find((x) => x.id === c.id);
   ok(r && r.win32 === c.dirs.win32 && r.darwin === c.dirs.darwin && r.linux === c.dirs.linux && r.file === c.file, 'connect.rs has the same folders and file for ' + c.id, { rust: r, js: { dirs: c.dirs, file: c.file } });
 }
+const alts = [...src.slice(src.indexOf('const ALT_FILES'), src.indexOf('];', src.indexOf('const ALT_FILES'))).matchAll(/\("([^"]+)", "([^"]+)"\)/g)].map((m) => [m[1], m[2]]);
+const jsAlts = CLIENTS.filter((c) => c.alt).flatMap((c) => c.alt.map((a) => [c.id, a]));
+ok(JSON.stringify(alts) === JSON.stringify(jsAlts) && jsAlts.length === 1, 'connect.rs allows the same alternative settings files', [alts, jsAlts]);
 const progs = [...src.slice(src.indexOf('const PROGRAMS'), src.indexOf('];', src.indexOf('const PROGRAMS'))).matchAll(/"([a-z]+)"/g)].map((m) => m[1]);
 const want = [...new Set(CLIENTS.map((c) => c.cmd).filter(Boolean).concat(['code']))].sort();
 ok(JSON.stringify(progs.slice().sort()) === JSON.stringify(want), 'the programs Studio may look for', [progs, want]);

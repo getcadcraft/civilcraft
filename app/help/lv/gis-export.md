@@ -2,7 +2,7 @@
 title: Eksportēt izbūves datus GIS
 summary: Nodot uzmērījumu punktus, horizontāles, trases, platformas, caurules un konstrukcijas pilsētas vai novada GIS nodaļai kā shapefile, GeoPackage, GeoJSON vai KML, projekta koordinātu sistēmas režģa koordinātēs.
 keywords: gis, eksports, kml, kmz, google earth, izbūves dati, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, caurules, konstrukcijas, komunikācijas, pilsēta, novads, režģis, zeme, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Daudzas pilsētas un novadi projekta noslēgumā prasa izbūves datus GIS formātā: kur ir novietotas caurules un konstrukcijas, gala augstumi, ceļa centrālā līnija. **GIS › Eksportēt** ieraksta to, ko CivilCraft glabā, kā GIS slāņus, pa vienam katram objekta veidam.

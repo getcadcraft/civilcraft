@@ -1,0 +1,128 @@
+[
+  {
+    "key": "cabled-ip-camera-dome",
+    "name": "Generic cabled IP camera, dome",
+    "file": "cabled-ip-camera-dome.item.json",
+    "sha256": "cb78f18895869107812d3ce35cd23cef9534be45c58045a2b9c3e3ff1cc296b1",
+    "changelog": "First drawn version: plan symbol and body, IFC class, and the device type and ports for Systems cabling."
+  },
+  {
+    "key": "cabled-ip-camera-ptz",
+    "name": "Generic cabled IP camera, PTZ",
+    "file": "cabled-ip-camera-ptz.item.json",
+    "sha256": "4b894eb9c2ea39f535f8916b6919f5ffbc21b10b6e4e29dafab079e624a1ee4c",
+    "changelog": "First drawn version: plan symbol and body, IFC class, and the device type and ports for Systems cabling."
+  },
+  {
+    "key": "cabled-analog-camera-bullet",
+    "name": "Generic cabled analog camera, bullet",
+    "file": "cabled-analog-camera-bullet.item.json",
+    "sha256": "941dec74b62be5e902bfe04559ed8a3ef777a6add89d8700193ceda8ecb25cdc",
+    "changelog": "First drawn version: plan symbol and body, IFC class, and the device type and ports for Systems cabling."
+  },
+  {
+    "key": "cabled-card-reader-door",
+    "name": "Generic cabled card reader, door mounted",
+    "file": "cabled-card-reader-door.item.json",
+    "sha256": "f0b39df09ad890e33457360e84f7dc1968812ed571a56e7c0ce2bd23498db993",
+    "changelog": "First drawn version: plan symbol and body, IFC class, and the device type and ports for Systems cabling."
+  },
+  {
+    "key": "cabled-door-controller-2",
+    "name": "Generic cabled door controller, 2 doors",
+    "file": "cabled-door-controller-2.item.json",
+    "sha256": "2e8882ab4b659c0a857fcbcc08a9d5fa04cd0999d7b55f0877f020d048368131",
+    "changelog": "First drawn version: plan symbol and body, IFC class, and the device type and ports for Systems cabling."
+  },
+  {
+    "key": "cabled-electric-strike",
+    "name": "Generic cabled electric strike",
+    "file": "cabled-electric-strike.item.json",
+    "sha256": "d0a76f2daee964309315be13160ee626259731af01dab70e6af63772ae8b7200",
+    "changelog": "First drawn version: plan symbol and body, IFC class, and the device type and ports for Systems cabling."
+  },
+  {
+    "key": "cabled-door-contact",
+    "name": "Generic cabled door contact",
+    "file": "cabled-door-contact.item.json",
+    "sha256": "9283d3f5255d618e0d3121128a8a844e37cc3fe13c2c1103bdb5586c396ebd52",
+    "changelog": "First drawn version: plan symbol and body, IFC class, and the device type and ports for Systems cabling."
+  },
+  {
+    "key": "cabled-exit-button",
+    "name": "Generic cabled exit button",
+    "file": "cabled-exit-button.item.json",
+    "sha256": "c5463d9aa83ad19c1fd3f0b9a9ed61948d285926751a67616d0070cd41348828",
+    "changelog": "First drawn version: plan symbol and body, IFC class, and the device type and ports for Systems cabling."
+  },
+  {
+    "key": "cabled-ip-intercom-station",
+    "name": "Generic cabled IP intercom station",
+    "file": "cabled-ip-intercom-station.item.json",
+    "sha256": "1cc00899f9d7b5dff5a3adda639a6df440e4d8748f9efa9de1990e9fa2983c32",
+    "changelog": "First drawn version: plan symbol and body, IFC class, and the device type and ports for Systems cabling."
+  },
+  {
+    "key": "cabled-ceiling-speaker-6in",
+    "name": "Generic cabled ceiling speaker, 6 in",
+    "file": "cabled-ceiling-speaker-6in.item.json",
+    "sha256": "d20801df90992d4ca1234e51397debf9b3e07e0dfe6911fdb75d20a179b626d2",
+    "changelog": "First drawn version: plan symbol and body, IFC class, and the device type and ports for Systems cabling."
+  },
+  {
+    "key": "cabled-amplifier-4-zone-1u",
+    "name": "Generic cabled amplifier, 4 zone, 1U",
+    "file": "cabled-amplifier-4-zone-1u.item.json",
+    "sha256": "2f51cf647617858bff814a41d1d2c474703c947f9ddcd02c4366fd1fc3b7bddb",
+    "changelog": "First drawn version: plan symbol and body, IFC class, and the device type and ports for Systems cabling."
+  },
+  {
+    "key": "cabled-nvr-16-1u",
+    "name": "Generic cabled network video recorder, 16 channel, 1U",
+    "file": "cabled-nvr-16-1u.item.json",
+    "sha256": "3d1b4f2d0db00df727f4a8978c1df9b0e55e48c42af11e3a89f720b1370ab11e",
+    "changelog": "First drawn version: plan symbol and body, IFC class, and the device type and ports for Systems cabling."
+  },
+  {
+    "key": "cabled-switch-poe-24-1u",
+    "name": "Generic cabled network switch, 24 port PoE, 1U",
+    "file": "cabled-switch-poe-24-1u.item.json",
+    "sha256": "46f2e0d458b7210b5f3981f548b67de1d3ae0c875c2054986f759e1f9234311a",
+    "changelog": "First drawn version: plan symbol and body, IFC class, and the device type and ports for Systems cabling."
+  },
+  {
+    "key": "cabled-switch-poe-8",
+    "name": "Generic cabled network switch, 8 port PoE",
+    "file": "cabled-switch-poe-8.item.json",
+    "sha256": "76bfc7dceebc6f3da8dbc4abc37fb7f3f508cbc80fa12f32e2d35b2c468ad0b4",
+    "changelog": "First drawn version: plan symbol and body, IFC class, and the device type and ports for Systems cabling."
+  },
+  {
+    "key": "cabled-switch-24-1u",
+    "name": "Generic cabled network switch, 24 port, 1U",
+    "file": "cabled-switch-24-1u.item.json",
+    "sha256": "0a0a2ca0b87128333d7f967b351e86ba19493155dd6721667840336b1fa88e89",
+    "changelog": "First drawn version: plan symbol and body, IFC class, and the device type and ports for Systems cabling."
+  },
+  {
+    "key": "cabled-patch-panel-24-1u",
+    "name": "Generic cabled patch panel, 24 port, 1U",
+    "file": "cabled-patch-panel-24-1u.item.json",
+    "sha256": "a495f59fa4ba774782ea2b54ce3cd1944dedd0bb7e69a0e83898938ac05176c8",
+    "changelog": "First drawn version: plan symbol and body, IFC class, and the device type and ports for Systems cabling."
+  },
+  {
+    "key": "cabled-controller-24v",
+    "name": "Generic cabled programmable controller, 24 V",
+    "file": "cabled-controller-24v.item.json",
+    "sha256": "df85155a1bb7fe6b4c6f3cf2116b10b4937ba022139538c9bffd176da22bba7d",
+    "changelog": "First drawn version: plan symbol and body, IFC class, and the device type and ports for Systems cabling."
+  },
+  {
+    "key": "cabled-relay-module-8",
+    "name": "Generic cabled relay module, 8 channel",
+    "file": "cabled-relay-module-8.item.json",
+    "sha256": "f89df25ca70b9939c00b9bcb8c7d91038e5e29a35d26863d8b5f60e59ede5257",
+    "changelog": "First drawn version: plan symbol and body, IFC class, and the device type and ports for Systems cabling."
+  }
+]

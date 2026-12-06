@@ -1,7 +1,7 @@
 {
   "id": "swept-path",
   "name": "Swept path (vehicles, aircraft, light rail)",
-  "version": "0.12.0",
+  "version": "0.13.1",
   "apps": [
     "civilcraft"
   ],

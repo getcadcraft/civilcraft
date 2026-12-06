@@ -2,7 +2,7 @@
 title: "Zones plantées : pelouses, massifs, prairies, couvre-sols"
 summary: Zones plantées sous forme d'objets avec une composition (terre végétale, paillis, membrane, bordure), un mélange de plantes et un niveau fini facultatif ; elles se découpent automatiquement autour des revêtements, murs et marches, et donnent la surface nette, les volumes, la longueur de bordure et le nombre de plantes.
 keywords: zone plantée, pelouse, gazon, massif, bordure, prairie, couvre-sol, terre végétale, paillis, membrane, toile anti-mauvaises herbes, bordure, niveau fini, quantités, aire nette, découpe
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Zones}} du groupe Paysage dessine une **pelouse**, un **massif planté**, une **prairie** ou un **couvre-sol** : cliquez sur ses angles, puis appuyez sur {{key:Enter}}. Un massif ou un couvre-sol commence rempli avec la plante choisie dans la section Plantes ; une pelouse ne contient aucune plante.

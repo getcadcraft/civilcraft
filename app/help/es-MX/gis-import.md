@@ -2,7 +2,7 @@
 title: Importar datos SIG
 summary: Traiga shapefiles, GeoJSON y GeoPackages a un proyecto como capas SIG, colóquelos mediante el sistema de coordenadas correcto, revise sus atributos y úselos para la superficie.
 keywords: sig, etiquetas, etiquetar entidades, atributos en la planta, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, importar, capas, atributos, sistema de coordenadas, epsg, latitud, longitud, curvas de nivel, parcelas, líneas de quiebre, límite
-from: f6b235cc
+from: 075a80cb
 ---
 
 Las dependencias municipales y de condado entregan el contexto del sitio como archivos SIG: parcelas, servidumbres, curvas de nivel, servicios, control topográfico. CivilCraft abre tres tipos de ellos como **capas SIG** que quedan debajo de su diseño en la planta.

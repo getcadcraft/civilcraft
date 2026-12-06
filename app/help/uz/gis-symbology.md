@@ -2,7 +2,7 @@
 title: Qatlamni atribut boʻyicha uslublash
 summary: GIS qatlami obyektlarini maydon qiymatlari boʻyicha ranglang (har bir qiymatga bitta rang yoki raqamli oraliqlar boʻyicha), nuqtalarni raqam boʻyicha kattalashtiring, poligonlarni boʻyang va rejada legenda koʻrsating.
 keywords: uslub, uslublash, rang, colour, color, kategoriyalangan, darajalangan, noyob qiymatlar, teng interval, kvantil, tabiiy chegaralar, jenks, gradient, rang koʻrmaslik, legenda, oʻlcham, nuqtalar, xoroplet, sinflar, belgilar, gis
-from: a3a69add
+from: 258e935b
 ---
 
 GIS qatlamlari roʻyxatidagi qatlamning **uchta nuqta** menyusini oching va {{ui:Style by attribute…}} ni tanlang.

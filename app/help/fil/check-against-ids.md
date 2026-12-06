@@ -2,7 +2,7 @@
 title: Suriin ang IFC export laban sa IDS ng kliyente
 summary: I-load ang .ids file na ibinigay sa iyo ng kliyente o road authority at tingnan sa Problems ang bawat na-export na elemento na hindi ito tinutugunan.
 keywords: ids, information delivery specification, buildingsmart, requirements, delivery, check, validation, qa, ifc export, ifc 4.3, alignment, road, procurement
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## Ang gagawin mo

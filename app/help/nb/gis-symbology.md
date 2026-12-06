@@ -2,7 +2,7 @@
 title: Stil et layer etter en egenskap
 summary: Farg objektene i et GIS-layer etter verdiene i et felt (én farge per verdi, eller etter tallintervaller), størrelse på punkter etter et tall, tone polygoner og vis en tegnforklaring på planen.
 keywords: symbologi, stil, farge, kategorisert, gradert, unike verdier, lik intervall, kvantil, naturlige brudd, jenks, fargeskala, fargeblind, tegnforklaring, størrelse, punkter, koropleth, klasser, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Åpne et layers **tre prikker**-meny i GIS-layerlisten og velg {{ui:Stil etter egenskap…}}.

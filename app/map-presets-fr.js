@@ -14,7 +14,7 @@
 import { HALF_MERC, gridJson } from './basemap.js';
 
 export const IGN_WMTS = 'https://data.geopf.fr/wmts';
-const LO = 'Licence Ouverte / Open Licence (Etalab)';
+const LO = 'License Ouverte / Open License (Etalab)';
 
 export const IGN_LAYERS = [
   { id: 'ortho', key: 'mapl.ign.ortho', layer: 'ORTHOIMAGERY.ORTHOPHOTOS', set: 'PM_0_19', min: 0, max: 19, format: 'image/jpeg', style: 'normal',

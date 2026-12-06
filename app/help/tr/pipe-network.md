@@ -2,7 +2,7 @@
 title: Yerçekimli boru ağı oluşturun
 summary: Boru hatlarını yapı yapı çizin, eğim, örtü ve düşüş kurallarınızı ayarlayın, CivilCraft'ın bağlantı kotlarını ayarlamasına izin verin ve listelediği sorunları çözün.
 keywords: yapı oluşturucu, yapı türü, dikdörtgen yapı, rögar, çerçeve, örtü, duvar kalınlığı, kütüphane öğesi, boru ağı, yağmur suyu, pis su, kanalizasyon, yapılar, rögarlar, giriş ağızları, bağlantı kotları, eğim, düşüş, kapak kotu, çukur, yerçekimli borular
-from: 10a3c14d
+from: eec523bf
 ---
 
 Bir projede tek bir yerçekimli boru ağı bulunur: yağmur suyu ya da pis su. Yapılardan (rögarlar, giriş ağızları) ve aralarındaki düz borulardan oluşur. Akış çizdiğiniz yönde gider. CivilCraft her boruyu ve yapıyı sizin belirlediğiniz üç kurala karşı denetler ve bağlantı kotlarının tümünü bu kurallardan ayarlayabilir.

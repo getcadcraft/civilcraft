@@ -2,7 +2,7 @@
 title: Bố trí mạng ống tự chảy
 summary: Vẽ các tuyến ống thoát nước mưa hoặc nước thải theo từng công trình, đặt quy tắc độ dốc, độ che phủ và độ sụt, để CivilCraft đặt cao độ đáy, và sửa các vấn đề nó liệt kê.
 keywords: trình tạo công trình, loại công trình, công trình hình chữ nhật, hố ga, khung, nắp, độ dày thành, mục thư viện, mạng ống, thoát nước mưa, nước thải, cống, công trình, cửa thu, cao độ đáy, độ che phủ, độ dốc, độ sụt, miệng, hố thu, ống tự chảy
-from: 10a3c14d
+from: eec523bf
 ---
 
 Một dự án chứa một mạng ống tự chảy, thoát nước mưa hoặc nước thải. Nó gồm các công trình (hố ga, cửa thu) và các ống thẳng giữa chúng. Dòng chảy đi theo hướng bạn vẽ. CivilCraft kiểm tra mọi ống và công trình theo ba quy tắc bạn đặt, và có thể đặt mọi cao độ đáy từ các quy tắc đó.

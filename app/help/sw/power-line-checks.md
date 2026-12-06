@@ -2,7 +2,7 @@
 title: Ukaguzi wa njia za umeme
 summary: Kile CivilCraft inakagua kwenye kila njia na kila kebo, daima kikiwa kimesasishwa: vibali, nafasi, mzunguko, kunyanyuka, mizigo ya nguzo na ukubwa, viunganishi, kamba za kushikilia, misingi, data inayokosekana, miunganisho, mizigo kupita kiasi na upotevu wa volteji.
 keywords: ukaguzi, kibali, kibali cha ardhi, kizuizi, kuvuka, nafasi ya awamu, mzunguko wa kihami, kunyanyuka, mzigo wa nguzo, mzigo wa kawaida, ukubwa, msingi, kamba, kamba ya kushikilia, kiunganishi, mkono wa msalaba, upotevu wa volteji, mzigo kupita kiasi, data inayokosekana, iliyokatika
-from: e6a0da47
+from: 414c878e
 ---
 
 **Ukaguzi** katika sehemu ya Njia za umeme unaorodhesha kila tatizo: nyekundu kwa kinachoshindwa na rangi ya kaharabu kwa onyo. Bofya moja ili kuchagua njia, nguzo, kebo au kifaa kinachohusika; nguzo na miinuko inayoshindwa imezungushwa kwa nyekundu kwenye mpango wakati eneo la kazi liko wazi.

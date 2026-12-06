@@ -2,7 +2,7 @@
 title: Nedheng og strekk
 summary: Dine lasttilfeller (temperatur, vind, is) og strekkgrenser, hvordan CivilCraft regner ut strekket i hvert spenn, og strekketabellene.
 keywords: nedheng, strekk, lasttilfelle, temperatur, vind, is, asymmetrisk is, dimensjonerende spenn, ekvivalent spenn, tilstandsendring, kjedelinje, strekketabell, bruddstyrke, hverdagsspenning
-from: f8876c35
+from: 4552e705
 ---
 
 ## Lasttilfeller og grenser

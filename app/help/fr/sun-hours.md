@@ -2,7 +2,7 @@
 title: Calculer les heures d'ensoleillement d'un site
 summary: Choisissez un jour (ou une saison) et un fuseau horaire, et voyez les heures de soleil direct sur chaque mur de chaque volume bâti et sur le terrain autour, avec le terrain dessiné sur le plan et les chiffres en CSV.
 keywords: soleil, heures d'ensoleillement, ombre, ombrage, accès au soleil, heures de jour, façade, mur, saison, solstice, équinoxe, fuseau horaire, heure d'été, latitude, longitude, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Heures d'ensoleillement** compte les heures de soleil direct qui atteignent chaque mur de chaque volume bâti et le terrain autour, un jour que vous choisissez ou en moyenne sur une saison. Les volumes et le terrain lui-même projettent de l'ombre ; rien d'autre n'en projette (pas d'arbres, ni de voisins que vous n'avez pas dessinés). La lumière du ciel qui n'est pas du soleil direct n'est pas comptée.

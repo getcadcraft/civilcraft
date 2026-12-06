@@ -183,7 +183,7 @@ export function mountPanel(root, host) {
   // ================================================================================================ 4 chain budget
   const chOut = out('chain'), chRows = h('table', { class: 'rf-table', 'data-rf-chain': '' });
   const cf = { pin: field('ch', 'pin', '-70', { unit: t('rf.u.dbm') }), bw: field('ch', 'bw', '1M', { unit: t('rf.u.hz') }), snr: field('ch', 'snr', '10', { unit: t('rf.u.db') }), temp: field('ch', 'temp', '290', { unit: t('rf.u.k') }) };
-  let stages = store('ch.stages'); if (!Array.isArray(stages) || !stages.length) stages = [{ name: 'Filter', gain: '-1.5', nf: '1.5', oip3: '', op1: '' }, { name: 'LNA', gain: '20', nf: '1', oip3: '25', op1: '12' }, { name: 'Mixer', gain: '-7', nf: '8', oip3: '12', op1: '2' }, { name: 'IF amplifier', gain: '25', nf: '4', oip3: '30', op1: '18' }];
+  let stages = store('ch.stages'); if (!Array.isArray(stages) || !stages.length) stages = [{ name: t('rf.ch.stage.filter'), gain: '-1.5', nf: '1.5', oip3: '', op1: '' }, { name: t('rf.ch.stage.lna'), gain: '20', nf: '1', oip3: '25', op1: '12' }, { name: t('rf.ch.stage.mixer'), gain: '-7', nf: '8', oip3: '12', op1: '2' }, { name: t('rf.ch.stage.if'), gain: '25', nf: '4', oip3: '30', op1: '18' }];
   const drawRows = () => {
     chRows.replaceChildren(h('tr', {}, ['rf.ch.name', 'rf.ch.gain', 'rf.ch.nf', 'rf.ch.oip3', 'rf.ch.op1', ''].map((k) => h('th', { text: k ? t(k) : '' }))));
     stages.forEach((s, i) => {

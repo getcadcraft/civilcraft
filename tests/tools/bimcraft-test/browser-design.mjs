@@ -57,6 +57,17 @@ try {
   ok(/pieces placed/.test(await status()), 'furnished: ' + await status());
   await shot(page, 'design-furnished');
 
+  console.log('== Living group of Design checks (MW.100): the furnished living room, People 4');
+  await page.click('[data-rtab="design"]');
+  await page.waitForSelector('[data-design-group="living"]');
+  const liv0 = await page.textContent('[data-design-group="living"]');
+  ok(/not a check against any regulation/.test(liv0) && /piece\(s\) of furniture/.test(liv0), 'the Living group says the figures are ours and counts the furniture');
+  await page.fill('[data-living-people]', '4'); await page.press('[data-living-people]', 'Enter'); await page.waitForTimeout(700);
+  const kindsNow = await page.$$eval('[data-design-group="living"] [data-design-finding]', (l) => l.map((x) => x.dataset.designFinding.split(':')[0]));
+  ok(kindsNow.includes('bedsshort') || kindsNow.includes('nofurniture'), 'People 4 counts beds against people: ' + kindsNow.join(', '));
+  await page.fill('[data-living-people]', ''); await page.press('[data-living-people]', 'Enter');
+  await shot(page, 'design-living');
+
   console.log('== Room program to massing (EG.58)');
   await page.click('[data-eg58-details] summary');
   await page.click('[data-eg58-find]');

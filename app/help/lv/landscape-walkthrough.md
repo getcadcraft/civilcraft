@@ -2,7 +2,7 @@
 title: Dārza projektēšana no sākuma līdz beigām
 summary: Ainavu arhitekta desmit soļi no uzmērījuma līdz publicētajam komplektam, ar to, ko ainavu darbvieta šodien dara katrā solī un ko vēl nedara.
 keywords: pamācība, soli pa solim, kā, ainavu projektēšana, dārza projektēšana, darba sākums, piemērs, paraugs, uzmērījums, līnijas, reljefs, stādīšana, specifikācija, lapas, publicēšana, viens projekts
-from: 87900bf5
+from: 505abd96
 ---
 
 Ainavu projekts iet pa apli: uzmērījums, skice, līnijas, zeme, laukumi, līmeņi, stādīšana, specifikācijas, lapas un atpakaļ. Šeit ir desmit soļi un tas, kas katram no tiem jau ir. Ja solim ir trūkums, tas minēts beigās sadaļā **Vēl nav izveidots**, nevis paslēpts solī.

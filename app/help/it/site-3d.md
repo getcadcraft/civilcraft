@@ -2,7 +2,7 @@
 title: Visualizzare il sito in 3D
 summary: Aprire la vista 3D, orbitare, fare Pan e zoom, impostare l'esagerazione verticale e i colori, scegliere cosa mostrare, e fare clic su tracciati, piazzali, linee caratteristiche, linee di discontinuità, tubazioni, manufatti e punti per selezionarli.
 keywords: etichette, etichette 3D, etichette rivolte alla camera, etichette delle progressive, etichette delle curve di livello, etichette dei punti, sovrapposizione, aerea, layer cartografici sulla superficie, 3D, tre D, vista 3D, cubo di navigazione, bussola, orbita, prospettiva, parallela, isometrica, iso, esagerazione verticale, terreno, modello, modello del sito, volo intorno, visualizzare, render, tubazioni in 3D, manufatti, pozzetti, corridoio in 3D, strada in 3D, superficie stradale, corsie, cordoli, marciapiedi, piante in 3D, alberi in 3D, arbusti, siepi, paesaggio 3D, rampe in 3D, gradini, muri, pavimentazione, opere in 3D
-from: a16bafe1
+from: 3183d248
 ---
 
 La vista 3D mostra il sito come un unico modello: il terreno esistente e la superficie sistemata, le curve di livello sovrapposte, le linee di discontinuità e il bordo della superficie, ogni tracciato sul suo profilo di progetto con i segni delle progressive, le linee caratteristiche del corridoio e la strada stessa (corsie, banchine, cunette, cordoli, fasce e marciapiedi, ciascuno nel proprio colore), i piazzali con le loro linee di intersezione con il terreno, la rete delle tubazioni con tubazioni e manufatti alle loro quote reali, e dall'area di lavoro Paesaggio le piante, le pavimentazioni, i percorsi, i muri, i cordoli, le rampe e i gradini. Legge lo stesso progetto della pianta, quindi ogni modifica appare in entrambe.

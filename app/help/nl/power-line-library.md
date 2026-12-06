@@ -2,7 +2,7 @@
 title: Uw elektriciteitslijnbibliotheek
 summary: Maak uw eigen geleiders, ondergrondse kabels, masten, apparatuur en sleuftypen, in categorieën die u benoemt, en deel ze als bestanden.
 keywords: bibliotheek, geleider, kabel, paal, mast, dwarsarm, isolator, aansluitstuk, fitting, stag, spanstag, transformator, kast, verbinding, sleuf, categorie, csv, importeren, exporteren
-from: 88733744
+from: 9e2c8f92
 ---
 
 De **Bibliotheek**-sectie van de werkomgeving Elektriciteitslijnen bevat elk item dat een lijn of kabel kan gebruiken. Niets erin is gekoppeld aan een land of een fabrikant: u maakt de items waarmee u werkt.

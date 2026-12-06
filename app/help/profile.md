@@ -11,7 +11,7 @@ Each alignment has one design profile: a list of PVIs (station and elevation) jo
 ## Open the profile view
 
 1. Select the alignment (click it with {{ui:Select}}).
-2. Press {{key:R}}, or click {{ui:Profile}} in the toolbar, or {{ui:Profile view}} at the bottom of the right panel.
+2. Press {{key:R}}, or click {{ui:Profile view}} in the bar under the plan or in the alignment's panel (in the classic layout, {{ui:Profile}} in the toolbar).
    The profile view opens under the plan with the existing ground along the alignment. With two or more alignments, pick one in the list at the left of the profile bar.
 
 The view starts by showing the whole alignment and stretching the elevations to fill the panel; the exaggeration is printed in the lower-left corner, for example "Vertical exaggeration 10×".
@@ -75,7 +75,7 @@ If the PVIs do not reach both ends of the alignment, a note says so. A corridor 
 
 Feature lines show in the profile view too, so you can see a curb, a ditch or a wall top against the road's profile.
 
-- Where a feature line **crosses** the alignment, the profile shows a small diamond at that station and elevation, labelled with the line's name and its elevation there (the line's own elevation, worked out along the segment that crosses).
+- Where a feature line **crosses** the alignment, the profile shows a small diamond at that station and elevation, labeled with the line's name and its elevation there (the line's own elevation, worked out along the segment that crosses).
 - Type a distance in {{ui:Alongside within}} to also draw the feature lines that **run beside** the alignment within that distance, as dashed lines at their own elevations. Empty or 0 shows only the crossings.
 - The marks and labels follow every change: move a vertex, type a grade or raise the line, and the profile shows the new elevations at once.
 - Click a crossing's diamond to select that feature line; the selected line is drawn in the highlight color.
@@ -83,7 +83,7 @@ Feature lines show in the profile view too, so you can see a curb, a ditch or a 
 
 ## Points on the profile
 
-**Points** in the profile bar shows survey and design points at their own station and elevation: a dot for a survey point, a diamond for a design point, each labelled with its number, station, offset (L or R of the alignment) and elevation, and listed in a table under the bar. Choose which points: those within a band either side of the alignment (50 ft or 15 m until you change it; the default band and this alignment's own band are both boxes in the strip), the points selected on the plan (**Use selected points**), or a point group. Stations come from the alignment itself, curves included; points beyond either end are left out and counted. The picture follows the points: move one and it moves here. **CSV** downloads the table. The choices are saved with the project.
+**Points** in the profile bar shows survey and design points at their own station and elevation: a dot for a survey point, a diamond for a design point, each labeled with its number, station, offset (L or R of the alignment) and elevation, and listed in a table under the bar. Choose which points: those within a band either side of the alignment (50 ft or 15 m until you change it; the default band and this alignment's own band are both boxes in the strip), the points selected on the plan (**Use selected points**), or a point group. Stations come from the alignment itself, curves included; points beyond either end are left out and counted. The picture follows the points: move one and it moves here. **CSV** downloads the table. The choices are saved with the project.
 
 See [Feature lines](topic:feature-lines).
 

@@ -2,7 +2,7 @@
 title: "Ống cấp nước: áp lực, lưu lượng và lưu lượng chữa cháy"
 summary: Vẽ mạng áp lực gồm các nút, hồ chứa, bể, ống, bơm và van giảm áp trên mặt bằng; CivilCraft tính cột áp, áp lực và lưu lượng (Hazen–Williams, mạng vòng), lưu lượng sẵn có cho chữa cháy, và một ngày nhu cầu. Tính năng thử nghiệm; mọi kết quả đều cần kỹ sư kiểm tra.
 keywords: nước, ống nước, mạng phân phối nước, mạng áp lực, ống áp lực, mạng vòng, hazen-williams, hệ số C, tổn thất cột áp, áp lực dư, lưu lượng chữa cháy, trụ cứu hỏa, nhu cầu, nút, hồ chứa, bể, bơm, đường cong bơm, van giảm áp, prv, van một chiều, thời kỳ kéo dài, epanet, inp, vận tốc
-from: df46bf6d
+from: e698139e
 ---
 
 Ống cấp nước là phần áp lực của công trường: các ống luôn đầy, với nước được đẩy đi bởi hồ chứa, bể hoặc bơm. CivilCraft tính cột áp và áp lực tại mỗi nút cùng lưu lượng trong mỗi ống, kể cả mạng vòng nơi nước có nhiều hơn một đường đi. Tính năng này đang ở khu thử nghiệm (lab) trong khi được kiểm tra.

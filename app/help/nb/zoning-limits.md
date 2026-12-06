@@ -2,7 +2,7 @@
 title: Kontroller masser mot soneringsgrensene som skrives inn
 summary: Skriv inn en tomts tilbakerykkinger linje for linje, en høydegrense, et frihimmelsplan, en utnyttelsesgrad og en bebygd andel, se det byggbare området i planen, og les hvilke masser som bryter hvilke grenser.
 keywords: soning, tilbakerykking, tilbakerykkinger, forkant, side, bakkant, byggbart område, høydegrense, frihimmelsplan, utnyttelsesgrad, FAR, bebygd areal, tomt, eiendom, reguleringsbestemmelse, regelkontroll
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft har ingen soneringsregler innebygd.** Det kjenner ikke til noen by sine regler og leveres ikke med et bibliotek av dem. Alle tall på denne siden skrives inn fra egen reguleringsbestemmelse, og hvert resultat sier at det er målt mot grensene som er skrevet inn. Det er en måte å se hvordan en tomts grenser former en bygning, ikke en avgjørelse om hvorvidt en prosjektering er tillatt.

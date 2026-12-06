@@ -2,7 +2,7 @@
 title: Izračunaj sunčane sate na lokaciji
 summary: Izaberi dan (ili godišnje doba) i vremensku zonu i vidi sate direktnog sunca na svakom zidu svake mase i na terenu oko njih, sa terenom nacrtanim na planu i brojevima kao CSV.
 keywords: sunce, sunčani sati, senka, osunčanost, solarni pristup, dnevni sati, fasada, zid, godišnje doba, solsticij, ekvinocij, vremenska zona, letnje računanje vremena, geografska širina, geografska dužina, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Sunčani sati** broje sate direktnog sunca koji dopiru do svakog zida svake zgrade i do terena oko njih, za dan koji izaberete ili usrednjeno za godišnje doba. Mase i sam teren bacaju senku; ništa drugo ne baca (nema drveća, ni suseda koje niste nacrtali). Svetlost neba koja nije direktno sunce se ne računa.

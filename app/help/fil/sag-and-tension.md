@@ -2,7 +2,7 @@
 title: Sag at tension
 summary: Ang mga load case mo (temperatura, hangin, yelo) at mga limit ng tension, kung paano kinukuwenta ng CivilCraft ang tension ng bawat section, at ang mga stringing table.
 keywords: sag, tension, load case, temperatura, temperature, hangin, wind, yelo, ice, asymmetric ice, ruling span, equivalent span, change of state, catenary, stringing table, breaking strength, everyday stress
-from: f8876c35
+from: 4552e705
 ---
 
 ## Load case at mga limit

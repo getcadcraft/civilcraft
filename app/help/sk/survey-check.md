@@ -2,7 +2,7 @@
 title: Skontrolovať geodetický výkres pri importe
 summary: Načítajte výšky zapísané ako text alebo v atribútoch blokov ako geodetické body a skontrolujte DWG alebo DXF na chybné jednotky, chýbajúci súradnicový systém, vzdialený počiatok, ploché vrstevnice, podivné výšky a zdvojené body, skôr než z neho vytvoríte terén.
 keywords: geodetické meranie, kontrola importu, výšky z merania, bodové výšky, výšky ako text, atribúty, jednotky, súradnicový systém, ďaleko od počiatku, vrstevnice na nule, odľahlé hodnoty, zdvojené body, problémy, krajinný architekt, geodetický výkres
-from: d46acd24
+from: 32563ff1
 ---
 
 Geodetický výkres môže vyzerať správne a byť pre terén chybný: jeho jednotky môžu byť len odhadnuté, jeho vrstevnice môžu ležať ploché na výške 0, alebo jeho výšky môžu byť zapísané ako text, ktorý vôbec nie je geometria. Sekcia **Geodetické výšky a kontrola** v dialógu {{ui:Čiary}} (pozri [Otvoriť DWG alebo DXF ako čiary](topic:open-dwg-dxf)) načíta tieto výšky a povie vám, čo vyzerá zle, skôr než sa čokoľvek pridá.

@@ -2,7 +2,7 @@
 title: Indlela yokushayela yesithuthi
 summary: Shayela isithuthi esinamatrela amathathu ngomugqa wesici noma umzila, phambili noma emuva, bese ubona indawo esiyisulayo, izindlela zamasondo, ukuqondisa kwaso nalapho sigoba khona.
 keywords: indlela yokushayela, indlela yokujikela, ukulandelwa kwesithuthi, isifanekiso sokujikela, isithuthi esiklanyelwe, ilori, ibhasi, itrela, isemitrela, ukubuyela emuva, ukubuyela emuva kwetrela, ukugoba, ukuxhunyeka, ukukhiya kokuqondisa, ukuphambuka kwesondo, indlela yamasondo, ukukhishwa kokulayisa, ububanzi bokujikela
-from: 8caafb8a
+from: b5632960
 ---
 
 Indlela yokushayela ishayela isithuthi ngomugqa futhi ibonise umhlaba umzimba waso edlula kuwo. Yisebenzise ukuhlola ukuthi ilori lingajika ikhona, lifinyelele indawo yokulayisha noma lihlehlele itrela endaweni ngaphandle kokuphuma emgwaqweni.

@@ -2,7 +2,7 @@
 title: Elektr liniyasi tekshiruvlari
 summary: CivilCraft har bir liniya va kabelda nimalarni tekshirishini, doim dolzarb holda: masofalar, oraliqlar, tebranish, koʻtarilish, tayanch yuklari va oʻlchamlari, armaturalar, ushlagichlar, poydevorlar, yetishmayotgan maʼlumotlar, ulanishlar, ortiqcha yuklanish va kuchlanish pasayishi.
 keywords: tekshiruvlar, masofa, yer masofasi, toʻsiq, kesishish, faza oraligʻi, izolyator tebranishi, koʻtarilish, tayanch yuki, nominal yuk, oʻlcham, poydevor, ushlagich, armatura, travers, kuchlanish pasayishi, ortiqcha yuklanish, yetishmayotgan maʼlumot, uzilgan
-from: e6a0da47
+from: 414c878e
 ---
 
 **Tekshiruvlar** (Elektr liniyalari boʻlimida) barcha muammolarni roʻyxatlaydi: muvaffaqiyatsiz boʻlganlari qizil, ogohlantirishlar sariq. Birortasini bossangiz, u bilan bogʻliq liniya, tayanch, sim yoki jihoz tanlanadi; ish maydoni ochiq boʻlganda, muvaffaqiyatsiz tayanchlar va oraliqlar rejada qizil aylana bilan belgilanadi.

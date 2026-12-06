@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file: data; every symbol and category "name" is the English fallback of its "nameKey" (sym.plumb.*), which the registry reads first */
 /**
  * plumbing-set.js — "Plumbing plan symbols": an open, offline set drawn by CadCraft (0.8 GH.3-G). DATA, not code (rule 44): the registry in
  * symbol-sets.js reads it like any set. Canonical in lib/symbols/sets/; copied by tools/symbols/sync.mjs. Licence: Apache-2.0 (our drawings).

@@ -2,7 +2,7 @@
 title: Mga study file para sa ibang line program (.DON)
 summary: I-save ang isang overhead line bilang .DON study file, o basahin ang mga support ng isa papasok sa bagong line. Hindi pa nasusubukan sa program na bumabasa nito.
 keywords: don, .don, study file, xml, export, import, overhead line program, stringing, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 May ilang overhead-line program na nagtatago ng study sa `.DON` file (XML text). Maisusulat ng CivilCraft ang isang linya bilang ganoong file at makakabasa ng mga support ng isa.

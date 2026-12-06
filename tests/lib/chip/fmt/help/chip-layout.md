@@ -16,7 +16,7 @@ The line under the view says how many cells were read and how long it took. Anyt
 
 {{ui:Layers}} lists every layer and datatype the layout uses, with two counts: how many shapes are stored in the file, and how many there are once every placement is counted ("placed"). Untick a layer to hide it.
 
-Layers have no names in a GDSII file, only numbers. To name and colour them, choose a layer map in {{ui:Layer map file}}. Two kinds are read:
+Layers have no names in a GDSII file, only numbers. To name and color them, choose a layer map in {{ui:Layer map file}}. Two kinds are read:
 
 - a plain text file, one layer a line, in any of these forms: `1/0 : NWELL`, `METAL1 5/0 #2e6fd1 drawing`, `VIA1 6 0`, or `metal1 drawing 15 0` (name, purpose, layer, datatype). Lines starting with `#` or `//` are comments.
 - a CadCraft layer map (`.json`, format `cc-layer-map`), the same kind the PCB tools use.

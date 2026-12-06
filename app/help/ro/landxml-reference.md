@@ -2,7 +2,7 @@
 title: LandXML: ce se citește și ce se scrie
 summary: Elementele și atributele LandXML 1.2 pe care CivilCraft le citește și le scrie, element cu element, și tot ce omite.
 keywords: landxml, xml, cgpoints, model de teren, TIN, linii de rupere, limită, aliniament, coordgeom, profil, profalign, pvi, paracurve, pipenetworks, struct, conductă, planfeatures, planfeature, linie caracteristică, schemă
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft scrie LandXML 1.2 cu spațiul de nume oficial și locația schemei. Citește orice fișier al cărui element rădăcină este `LandXML` și ia elementele de mai jos după nume (prefixele de spațiu de nume sunt ignorate; versiunea nu se verifică). Cititorul său XML acceptă numai cele cinci entități standard și referințele numerice la caractere; nu încarcă niciodată un DTD sau un fișier extern. Pentru pași, vedeți [Schimbul de date LandXML](topic:landxml).

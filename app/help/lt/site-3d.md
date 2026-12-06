@@ -2,7 +2,7 @@
 title: Vietovės rodymas 3D
 summary: Atidarykite 3D rodinį, sukite, slinkite ir keiskite mastelį, nustatykite vertikalų perdėjimą ir spalvinimą, pasirinkite, kas rodoma, ir spustelėkite trasas, aikšteles, reljefo linijas, lūžio linijas, vamzdžius, statinius ir taškus, kad juos pasirinktumėte.
 keywords: žymos, 3d žymos, lipdukai, žymos, nukreiptos į kamerą, stoties žymos, horizontalių žymos, taškų žymos, uždengimas, aerofotografija, žemėlapių sluoksniai ant paviršiaus, 3d, trys d, 3d rodinys, rodinio kubas, kompasas, orbita, perspektyva, lygiagretus, izometrinis, iso, vertikalus perdėjimas, reljefas, modelis, vietovės modelis, skristi aplink, vizualizuoti, atvaizdavimas, vamzdžiai 3d, statiniai, šuliniai, koridorius 3d, kelias 3d, kelio paviršius, juostos, bordiūrai, šaligatviai, augalai 3d, medžiai 3d, krūmai, gyvatvorės, kraštovaizdis 3d, rampos 3d, laiptai, sienos, grindinys, kietos dangos 3d
-from: a16bafe1
+from: 3183d248
 ---
 
 3D rodinys rodo vietovę kaip vieną modelį: esamą žemę ir išlygintą paviršių, ant jų uždėtas horizontales, lūžio linijas ir paviršiaus kraštą, kiekvieną trasą ant jos projektinio profilio su pikietų žymėmis, koridoriaus reljefo linijas ir patį kelią (juostas, pečius, griovius, bordiūrus, juostas ir šaligatvius savo spalvomis), aikšteles su jų dienos linijomis, vamzdynų tinklą su vamzdžiais ir statiniais jų tikruose aukščiuose, o iš Kraštovaizdžio darbo srities – augalus, grindinį, takus, sienas, bordiūrus, rampas ir laiptus. Jis skaito tą patį projektą kaip planas, todėl kiekvienas pakeitimas matomas abiejuose.

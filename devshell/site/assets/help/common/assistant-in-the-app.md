@@ -22,7 +22,7 @@ With a question goes a short note of where you are: the file's name, how much is
 2. Read the list. It is the last steps in this window, oldest first: the commands you started, each change to the model by its name in the undo list, steps you took back or put back, and what an assistant did or was refused.
 3. With an assistant connected, choose {{ui:Ask the assistant to explain}} and it explains from those same steps.
 
-The list works with no assistant connected. It is a record of steps, not a judgement.
+The list works with no assistant connected. It is a record of steps, not a judgment.
 
 ## Report a problem with the steps
 
@@ -35,7 +35,7 @@ An assistant can write the draft for you. It can only put the draft in this box:
 
 ## What an assistant is sent
 
-Assistants get model data only. People's names (author, drawn by, last saved by), contact details, account and licence details and your user name in a folder path are held back before anything leaves the app.
+Assistants get model data only. People's names (author, drawn by, last saved by), contact details, account and license details and your user name in a folder path are held back before anything leaves the app.
 
 1. Choose {{ui:Activity}} in the bar at the top.
 2. Set the list to {{ui:Everything}}.

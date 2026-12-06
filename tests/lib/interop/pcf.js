@@ -100,10 +100,10 @@ export function readPcf(input) {
   }
   const P = (code, severity, n, text) => n && model.problems.push({ code, severity, vars: { n }, text: n + ' ' + text });
   P('pcf.number.bad', 'warning', lost.badNumbers, 'coordinate line(s) did not hold three numbers and were left out.');
-  P('pcf.units.unknown', 'warning', lost.unitUnknown, 'unit name(s) in the header are not known; millimetres were assumed.');
-  P('pcf.component.shape', 'warning', lost.shape, 'component(s) lack end points, a centre point or a branch point their type needs' + (about.length ? ' (' + about.join(', ') + ').' : '.'));
+  P('pcf.units.unknown', 'warning', lost.unitUnknown, 'unit name(s) in the header are not known; millimeters were assumed.');
+  P('pcf.component.shape', 'warning', lost.shape, 'component(s) lack end points, a center point or a branch point their type needs' + (about.length ? ' (' + about.join(', ') + ').' : '.'));
   P('pcf.pipe.zero', 'warning', lost.zero, 'pipe(s) have no length.');
-  P('pcf.elbow.centre', 'warning', lost.elbowCentre, 'elbow(s) or bend(s) have a centre point that is not the same distance from both ends.');
+  P('pcf.elbow.centre', 'warning', lost.elbowCentre, 'elbow(s) or bend(s) have a center point that is not the same distance from both ends.');
   P('pcf.bore.mismatch', 'note', lost.bore, 'straight part(s) change bore between their two ends.');
   P('pcf.pipeline.missing', 'note', lost.noPipeline, 'component(s) came before any PIPELINE-REFERENCE and were put in an unnamed line.');
   if (!model.pipelines.some((p) => p.components.some((c) => COMPONENTS[c.type]))) model.problems.push({ code: 'pcf.empty', severity: 'error', vars: {}, text: 'The file holds no piping components.' });

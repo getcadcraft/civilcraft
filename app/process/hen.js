@@ -59,7 +59,7 @@ export function design(streams, dTmin) {
   }
   const sumQ = (l) => l.reduce((a, x) => a + x.Q, 0), QH = sumQ(heaters), QC = sumQ(coolers), mu = minUnits(S, dTmin).total, units = matches.length + heaters.length + coolers.length;
   if (QH > pt.QHmin + 1e-6 || QC > pt.QCmin + 1e-6) problems.push(prob('hen.target', 'warning', `The network uses ${QH.toFixed(2)} of heating and ${QC.toFixed(2)} of cooling; the targets are ${pt.QHmin.toFixed(2)} and ${pt.QCmin.toFixed(2)}.`));
-  problems.push(prob('hen.note', 'info', `${units} units against a minimum of ${mu}; first design by the pinch method with tick-off matches, temperatures between matches are not optimised, no stream splits.`));
+  problems.push(prob('hen.note', 'info', `${units} units against a minimum of ${mu}; first design by the pinch method with tick-off matches, temperatures between matches are not optimized, no stream splits.`));
   return { pinchHot: Th, pinchCold: Tc, QHmin: pt.QHmin, QCmin: pt.QCmin, dTmin, streams: S, matches, heaters, coolers, units, minUnits: mu, problems, closed: QH <= pt.QHmin + 1e-6 && QC <= pt.QCmin + 1e-6 };
 }
 function Ts_hot(s) { return s.Ts > s.Tt; }

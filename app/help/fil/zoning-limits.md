@@ -2,7 +2,7 @@
 title: Suriin ang mga mass laban sa mga zoning limit na tina-type mo
 summary: I-type ang mga setback ng isang lot linya-linya, isang height limit, isang sky-exposure plane, isang floor area ratio at isang coverage, tingnan ang buildable envelope sa plano, at basahin kung aling mga mass ang lumalabag sa aling limit.
 keywords: zoning, setback, setbacks, harap, gilid, likod, envelope, buildable area, height limit, sky exposure plane, floor area ratio, FAR, coverage, lot, parcel, ordinansa, pagsusuri ng code
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **Walang zoning code ang CivilCraft.** Hindi nito alam ang anumang panuntunan ng lungsod at hindi ito nagdadala ng library ng mga ito. Bawat numero sa pahinang ito ay tina-type mo, mula sa sarili mong ordinansa, at sinasabi ng bawat resulta na sinusukat ito laban sa mga limit na tina-type mo. Paraan ito para makita kung paano hinuhubog ng mga limit ng lot ang isang gusali, hindi isang desisyon kung pinapayagan ang isang disenyo.

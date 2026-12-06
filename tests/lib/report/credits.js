@@ -96,7 +96,7 @@ export function fromFile(name, bytes, { dxfText = null } = {}) {
   if (x === 'dwg') return { entries: [], checked: false };
   if (x !== 'ifc' && x !== 'dxf') return { entries: [], checked: true };
   if (!bytes || bytes.length > MAX_SCAN_BYTES) return { entries: [], checked: false };
-  if (x === 'dxf' && dec.decode(bytes.subarray(0, 22)).startsWith('AutoCAD Binary DXF')) {   // ORS.18: read through the host's converter when it has one
+  if (x === 'dxf' && dec.decode(bytes.subarray(0, 22)).startsWith('AutoCAD Binary DXF')) {   // ORS.18: read through the host's converter when it has one // i18n-ignore: file signature text
     if (typeof dxfText !== 'function') return { entries: [], checked: false };
     try { return { entries: fromDxfText(String(dxfText(bytes)), name), checked: true }; } catch { return { entries: [], checked: false }; }
   }

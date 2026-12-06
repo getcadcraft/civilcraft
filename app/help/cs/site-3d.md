@@ -2,7 +2,7 @@
 title: Prohlížení staveniště ve 3D
 summary: Otevřete 3D pohled, oběhněte, posouvejte a přibližujte, nastavte svislé zvětšení a barvení, vyberte, co se zobrazí, a klikněte na osy trasy, plošiny, čáry prvků, lomové hrany, potrubí, objekty a body pro jejich výběr.
 keywords: popisky, 3D popisky, popisky natočené ke kameře, popisky staničení, popisky vrstevnic, popisky bodů, přetažení, letecký snímek, mapové vrstvy na povrchu, 3D, tři D, 3D pohled, kostka pohledu, kompas, oběh, perspektiva, rovnoběžné promítání, izometrie, iso, svislé zvětšení, terén, model, model staveniště, prolétnutí, vizualizace, vykreslení, potrubí v 3D, objekty, šachty, koridor v 3D, silnice v 3D, povrch vozovky, jízdní pruhy, obrubníky, chodníky, rostliny v 3D, stromy v 3D, keře, živé ploty, krajina 3D, rampy v 3D, schody, zdi, dlažba, zpevněné plochy 3D
-from: a16bafe1
+from: 3183d248
 ---
 
 3D pohled ukazuje staveniště jako jeden model: stávající terén a upravený povrch, vrstevnice na nich položené, lomové hrany a okraj povrchu, každou osu trasy na jejím návrhovém profilu se značkami staničení, charakteristické čáry koridoru a samotnou silnici (jízdní pruhy, krajnice, žlaby, obrubníky, pásy a chodníky ve vlastních barvách), plošiny s jejich napojením na terén, síť potrubí s potrubím a objekty ve skutečných výškách, a z pracovního prostoru Krajina také rostliny, dlažbu, cesty, zdi, obrubníky, rampy a schody. Čte stejný projekt jako půdorys, takže každá úprava se ukáže v obou.

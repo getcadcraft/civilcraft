@@ -2,7 +2,7 @@
 title: Movimiento de suelo para paisajismo
 summary: Plataformas, albardones, canaletas y movimiento de suelo libre con elevaciones puntuales y curvas de nivel que arrastras, con corte y relleno en vivo, análisis de pendientes, flechas de flujo y encharcamiento, todo dentro de la superficie proyectada de CivilCraft.
 keywords: muro de contención, muros de contención, lado vertical, muro en lugar de pendiente, pendiente por lado, talud, movimiento de suelo, movimiento de suelo para paisajismo, plataforma, terraza, base, albardón, montículo, canaleta, nivel puntual, curvas de nivel, editar curvas de nivel, corte y relleno, movimiento de tierra, análisis de pendientes, accesibilidad, pendientes pronunciadas, flechas de flujo, drenaje, encharcamiento, charcos
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Todo lo que está aquí se nivela dentro de la **superficie proyectada** con el mismo movimiento de suelo que las bases y los corredores. El **terreno existente** nunca se cambia, y el Movimiento de tierra lo cuenta todo. El menú Movimiento de suelo está en el grupo paisajismo.

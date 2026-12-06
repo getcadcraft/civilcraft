@@ -19,7 +19,7 @@ You can draw pipes without a surface, but rims, cover and automatic inverts need
 4. Press {{key:Enter}}.
    The pipes are drawn, their inverts are set from the rules, and the status bar says, for example, "3 pipes drawn, 12", inverts set from the rules; every check passes."
 
-New structures are named S1, S2 … with a 48 in (1200 mm) diameter. New pipes are named P1, P2 … with a 12 in (300 mm) diameter. Diameters are in inches in a feet project and millimetres in a metre project.
+New structures are named S1, S2 … with a 48 in (1200 mm) diameter. New pipes are named P1, P2 … with a 12 in (300 mm) diameter. Diameters are in inches in a feet project and millimeters in a meter project.
 
 Finish with {{key:Enter}}. Double-clicking also works, but when you double-click on an existing structure to end the run there, the join is dropped: click it once, then press {{key:Enter}}.
 

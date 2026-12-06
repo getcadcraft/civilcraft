@@ -18,7 +18,7 @@ export const MESSAGES = {
   'ccproc.treat.the_activated_sludge_plant_had': 'The activated sludge plant had not settled; its waste sludge is the last state.',
   'ccproc.treat.hydraulic_retention': 'hydraulic retention',
   'ccproc.treat.carbon_dioxide': 'carbon dioxide',
-  'ccproc.treat.water_vapour': 'water vapour',
+  'ccproc.treat.water_vapour': 'water vapor',
   'ccproc.treat.methane_flow': 'methane flow',
   'ccproc.treat.methane_cod': 'methane COD',
   'ccproc.treat.inorganic_nitrogen': 'inorganic nitrogen',

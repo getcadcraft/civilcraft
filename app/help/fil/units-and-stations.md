@@ -2,7 +2,7 @@
 title: Mga unit, station, at format ng numero
 summary: Mga project sa feet at metro, kung paano isinusulat at tinatype ang mga station, grade, side slope, bearing, lawak, volume, at laki ng tubo, at ang epekto ng pagpapalit ng unit.
 keywords: mag-type ng haba, arithmetic, calculator, sum, fraction, feet at inches, 4+7/16, units, feet, us survey feet, metro, meters, metric, imperial, station format, stationing, grade, percent, side slope, h:v, bearing, cubic yards, diameter
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Mga unit ng project

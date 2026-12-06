@@ -2,7 +2,7 @@
 title: Ditt kraftlinjebibliotek
 summary: Lag egne ledere, jordkabler, master, utstyr og grøftetyper, i kategorier du gir navn, og del dem som filer.
 keywords: bibliotek, leder, kabel, stolpe, mast, tverrarm, isolator, beslag, stag, avspenning, transformator, skap, skjøt, grøft, kategori, csv, importer, eksporter
-from: 88733744
+from: 9e2c8f92
 ---
 
 **Bibliotek**-delen i Kraftlinjer-arbeidsområdet holder alle elementene en linje eller kabel kan bruke. Ingenting der er knyttet til et land eller en produsent: du lager elementene du arbeider med.

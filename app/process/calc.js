@@ -63,6 +63,20 @@ export function flatten(obj, { max = 80, prefix = '' } = {}) {
 }
 export const toCsv = (lines) => 'quantity,value\n' + lines.map((l) => '"' + String(l.k).replace(/"/g, '""') + '","' + String(l.v).replace(/"/g, '""') + '"').join('\n') + '\n';
 
+/** Support reactions as readable lines with their units (FX.809): one line per support and load case, forces in kN and moments in kN·m (the pipe stress
+ *  engine works in N and N·mm). `Fz` is the vertical force the support carries; the resultant is the size of the three forces together. */
+export function reactionLines(reactions) {
+  const out = [], f = (n) => (Math.abs(n) < 5e-6 ? 0 : +n.toFixed(3));
+  for (const [kase, nodes] of Object.entries(reactions || {})) {
+    for (const [node, r] of Object.entries(nodes || {})) {
+      if (!Array.isArray(r) || r.length < 6) continue;
+      const F = r.slice(0, 3).map((n) => f(n / 1000)), M = r.slice(3, 6).map((n) => f(n / 1e6)), R = f(Math.hypot(r[0], r[1], r[2]) / 1000);
+      out.push({ k: 'reactions.' + kase + '.' + node, v: 'Fx ' + F[0] + ', Fy ' + F[1] + ', Fz ' + F[2] + ' kN (resultant ' + R + ' kN); Mx ' + M[0] + ', My ' + M[1] + ', Mz ' + M[2] + ' kN·m' });   // i18n-ignore (result lines are English like the rest of this file's quantities)
+    }
+  }
+  return out;
+}
+
 const prob = (code, severity, text) => ({ code, severity, text, source: { kind: 'engine', name: 'process' } });
 const fromEngine = (list) => (Array.isArray(list) ? list : []).map((p) => (typeof p === 'string' ? prob('process.note', 'info', p) : { source: { kind: 'engine', name: 'process' }, ...p, text: p.text || p.message || String(p.code || '') }));
 const strip = (o, ...keys) => { const c = { ...o }; for (const k of keys) delete c[k]; return c; };
@@ -93,7 +107,7 @@ export const CALCS = [
       try { out.bubbleT = th.bubbleT(z, i.P)?.T; out.dewT = th.dewT(z, i.P)?.T; } catch { /* two-phase only */ }
       return ok(out);
     } },
-  { id: 'vlle', group: 'thermo', rows: ['CH.1'], title: 'Three-phase flash (vapour and two liquids, activity model)',
+  { id: 'vlle', group: 'thermo', rows: ['CH.1'], title: 'Three-phase flash (vapor and two liquids, activity model)',
     input: { components: ['water', 'nbutane', 'npentane'], model: 'nrtl', params: { a: [[0, 3.5, 3.5], [3.5, 0, 0.1], [3.5, 0.1, 0]], b: [[0, 0, 0], [0, 0, 0], [0, 0, 0]], alpha: 0.3 }, T: 300, P: 1.5e5, z: [0.4, 0.3, 0.3] },
     async run(i) {
       const { Thermo } = await import('./thermo.js'), { flashVLLE, vlleResiduals } = await import('./vlle.js');
@@ -112,7 +126,7 @@ export const CALCS = [
         const out = CP.props(cp, i.fluid, i.T, i.P), lines = flatten({ ...out });
         let sat = null; try { sat = CP.saturation(cp, i.fluid, i.T); } catch { /* single phase only */ }
         if (sat) lines.push(...flatten({ saturation: sat }, { prefix: '' }));
-        const problems = [prob('coolprop.source', 'info', 'Properties are CoolProp\'s own correlations (MIT licence), moved onto the CH.1 reference state: elements at 298.15 K for H, ideal gas at 1 bar for S.')];
+        const problems = [prob('coolprop.source', 'info', 'Properties are CoolProp\'s own correlations (MIT license), moved onto the CH.1 reference state: elements at 298.15 K for H, ideal gas at 1 bar for S.')];
         if (i.addComponentAs) { const { defineComponent } = await import('./data.js'), c = CP.componentFromFluid(cp, i.fluid, { newId: String(i.addComponentAs) }); defineComponent(c); lines.push({ k: 'component added', v: c.id + ' (Tc ' + c.Tc.toFixed(2) + ' K, Pc ' + c.Pc.toFixed(2) + ' bar, omega ' + c.omega.toFixed(4) + ')' }); for (const n of c.notes) problems.push(prob('coolprop.note', 'info', n)); }
         return { lines, problems };
       } catch (e) { return { lines: [], problems: [prob('coolprop.fluid', 'error', e.message)] }; }
@@ -173,7 +187,7 @@ export const CALCS = [
     async run(i) {
       const E = await import('./engines.js'); const lic = E.checkLicense('GPL-3.0'), lic2 = E.checkLicense('BSD-3-Clause');
       const r = await E.solveWith(i.def, i.engine || 'ours'); const lines = flatten(r.result || r, { max: 40 });
-      lines.push({ k: 'licence gate: GPL-3.0', v: lic.ok ? 'allowed' : 'refused' }, { k: 'licence gate: BSD-3-Clause', v: lic2.ok ? 'allowed' : 'refused' });
+      lines.push({ k: 'licence gate: GPL-3.0', v: lic.ok ? 'allowed' : 'refused' }, { k: 'license gate: BSD-3-Clause', v: lic2.ok ? 'allowed' : 'refused' });
       return { lines, problems: fromEngine(r.problems) };
     } },
   { id: 'exchanger', group: 'equipment', rows: ['CH.8'], title: 'Shell-and-tube exchanger rating',
@@ -205,7 +219,7 @@ export const CALCS = [
     async run(i) { const N = await import('./equip/network.js'); const r = N.hammer(i); return ok({ ...strip(r, 'history', 'series', 'profile'), joukowsky: N.joukowsky(i.a, i.V0, 998) }); } },
   { id: 'pipestress', group: 'equipment', rows: ['CH.11'], title: 'Pipe stress (B31.3 screening)',
     input: { points: [[0, 0, 0], [3000, 0, 0], [3000, 3000, 0], [3000, 3000, 3000]], size: '4', material: { E: 200000, alpha: 1.2e-5, Sh: 138, Sc: 138 }, Thot: 200, P: 2, supports: [{ s: 0, type: 'anchor' }, { s: 9000, type: 'anchor' }] },
-    async run(i) { const PS = await import('./equip/pipestress.js'); const r = PS.analyse(i); return ok(strip(r, 'model', 'displacements', 'forces'), { problems: fromEngine(r.problems).concat([prob('pipestress.review', 'info', NOTE)]) }); } },
+    async run(i) { const PS = await import('./equip/pipestress.js'); const r = PS.analyse(i); const res = ok(strip(r, 'model', 'displacements', 'forces', 'reactions'), { problems: fromEngine(r.problems).concat([prob('pipestress.review', 'info', NOTE)]) }); res.lines.push(...reactionLines(r.reactions)); return res; } },
   { id: 'relief', group: 'equipment', rows: ['CH.12'], title: 'Relief valve sizing (API 520 style)',
     input: { gas: { W: 1, k: 1.4, M: 0.02897, T: 300, Z: 1, P1: 1e6, Kd: 0.975 }, liquid: { Q: 0.01, rho: 998, dP: 1e6 }, fire: { A: 40, drainage: 'adequate' },
       steam: { W: 2, P1: 1.2e6, Ksh: 1 }, disc: 'none', outlet: { D: 0.15, L: 40, K: 3, Pdown: 130000, Pset: 1e6 }, thrust: { Ae: 0.0081 } },

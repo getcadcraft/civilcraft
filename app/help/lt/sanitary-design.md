@@ -2,7 +2,7 @@
 title: Buitinių nuotekų projektinių debitų skaičiavimas ir kanalizacijos patikra
 summary: Įveskite žmones ir plotą, kurie patenka į kiekvieną buitinio tinklo šulinį; CivilCraft juos sumuoja tinkle žemyn, apskaičiuoja smailės debitą su smailės koeficientu ir infiltracija bei tikrina kiekvieno vamzdžio pajėgumą ir greitį.
 keywords: buitinės nuotekos, kanalizacija, buitinė kanalizacija, nuotekos, projektinis debitas, smailės debitas, smailės koeficientas, harmon, babbitt, infiltracija, gyventojai, vienam asmeniui, procentas pilnas, savaiminis valymas, greitis, vamzdžių parinkimas, projektinė lentelė
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Buitinių nuotekų projektiniai debitai veikia [vamzdynų tinkle](topic:pipe-network), kai jo {{ui:Tipas}} yra {{ui:Buitinis}}. Kai nieko nepasirinkta, dešinysis skydelis tada rodo **Buitinių nuotekų projektiniai debitai**, o lietaus nuotekų tinklas rodo lietaus nuotekų duomenis.

@@ -2,7 +2,7 @@
 title: Plot pelan ke PDF
 summary: Plot semua atau paparan semasa ke PDF vektor pada helaian standard, pada skala kejuruteraan atau metrik, dalam warna lapisan atau hitam.
 keywords: plot, cetak, pdf, helaian, skala, saiz kertas, helaian pelan, terbit, blok tajuk, anak panah utara, bar skala
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} memplot pelan ke PDF vektor pada satu helaian, dengan jalur tajuk, anak panah utara dan bar skala. PDF itu dihasilkan dalam pelayar dan dimuat turun; ia tidak melalui kotak dialog cetak pelayar.

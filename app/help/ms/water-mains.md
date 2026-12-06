@@ -2,7 +2,7 @@
 title: Paip utama air: tekanan, aliran dan aliran kebakaran
 summary: Lukis rangkaian tekanan simpang, takungan, tangki, paip, pam dan injap kawal tekanan pada pelan; CivilCraft mengira ketinggian, tekanan dan aliran (Hazen–Williams, rangkaian gelung), aliran yang tersedia untuk kebakaran, dan satu hari permintaan. Ciri makmal; setiap hasil memerlukan semakan jurutera.
 keywords: air, paip utama air, pengagihan air, rangkaian tekanan, paip tekanan, rangkaian gelung, hazen-williams, faktor C, kehilangan ketinggian, tekanan baki, aliran kebakaran, hidran, permintaan, simpang, takungan, tangki, pam, lengkung pam, injap kawal tekanan, prv, injap semak, tempoh lanjutan, epanet, inp, halaju
-from: df46bf6d
+from: e698139e
 ---
 
 Paip utama air ialah bahagian tekanan sesebuah tapak: paip yang sentiasa penuh, dengan air ditolak oleh takungan, tangki atau pam. CivilCraft mengira ketinggian dan tekanan di setiap simpang serta aliran dalam setiap paip, termasuk rangkaian gelung di mana air mempunyai lebih daripada satu laluan. Ia berada dalam makmal semasa ia disemak.

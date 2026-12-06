@@ -2,7 +2,7 @@
 title: Oñemoĩ sistema de coordenadas del proyecto
 summary: Indicá en qué sistema de coordenadas está el relevamiento, para que CivilCraft muestre latitud y longitud, ubique archivos GIS y capas de mapa, y escriba archivos .prj. Elegí por código, por nombre, por las propias coordenadas o desde un archivo .prj.
 keywords: sistema de coordenadas, crs, epsg, srid, plano estatal, spcs, utm, nad83, wgs 84, proyección, prj, wkt, datum, latitud, longitud, lat long, geográfico, cuadrícula, georreferencia, georreferenciación, asignar sistema de coordenadas
-from: 964250e2
+from: 59e0938e
 ---
 
 Las coordenadas de un proyecto son simples números hasta que digas qué significan. Fijar el sistema de coordenadas **nunca mueve nada**: solo le dice a CivilCraft que, por ejemplo, E 6,150,000 N 2,080,000 son coordenadas de plano estatal de California zona 6 en US survey feet. Una vez que lo sabe:

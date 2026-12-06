@@ -12,15 +12,15 @@ export function writeIfcCorridors(ctx) {
   // ---- surfaces (first: in IFC 4.3 an IfcEarthworksCut is a subtraction that voids the existing ground)
   let egEl = null;
   for (const s of model.surfaces) {
-    if (!s.faces.length) continue;
-    const pos = [];
-    for (const q of s.pts) pos.push(q.x, q.y, q.z);
-    const mesh = { pos, idx: s.faces.flat(), closed: false };
+    if (s.mesh ? !s.mesh.idx.length : !s.faces.length) continue;
+    let mesh;
+    if (s.mesh) mesh = { pos: s.mesh.pos, idx: s.mesh.idx, closed: false };   // 0.13 PERF.79: the typed arrays as they are
+    else { const pos = []; for (const q of s.pts) pos.push(q.x, q.y, q.z); mesh = { pos, idx: s.faces.flat(), closed: false }; }
     const label = s.key === 'eg' ? 'Existing ground' : s.key.startsWith('xs:') ? 'Extra surface' : 'Design surface';   // i18n-ignore: IFC file data
     const el = element({ cls: 'IfcGeographicElement', pre: 'TERRAIN', name: s.name, label, tag: 'surface|' + s.key, rep: body(mesh, { tin: true }), extra: { ObjectType: S(label) } });
     put(site, el); counts.surfaces++;
     if (s.key === 'eg') egEl = el;
-    pset([el], 'CadCraft_Surface', [['Kind', label, 'label'], ['Points', s.pts.length, 'int'], ['Triangles', s.faces.length, 'int'], ['SurfaceArea', meshArea(mesh), 'area']], 'surface|' + s.key);
+    pset([el], 'CadCraft_Surface', [['Kind', label, 'label'], ['Points', mesh.pos.length / 3, 'int'], ['Triangles', mesh.idx.length / 3, 'int'], ['SurfaceArea', meshArea(mesh), 'area']], 'surface|' + s.key);
   }
 
   // ---- corridors: roads, their parts, earthworks

@@ -2,7 +2,7 @@
 title: Fiches de plantes, cultivars et calibres fournis
 summary: La liste de plantes propre à votre projet sous forme de tableau : cultivars, calibres fournis (contenant, motte, circonférence, tige libre), densité, notes de spécification, import et export CSV ; chaque plante placée indique un calibre ; symboles de plantes selon l'échelle, vos propres symboles et modèles 3D.
 keywords: tableau des plantes, base de données de plantes, cultivar, variété, calibre fourni, contenant, motte, racines nues, circonférence, tige libre, densité, plantes par mètre carré, spécification, notes de spécification, symbole de plante, bloc, symbole propre, plante 3D, niveau de détail, échelle
-from: 12251beb
+from: 45a1647d
 ---
 
 Ouvrez {{ui:Tableau des plantes}} depuis le menu {{ui:Plus}} du groupe Paysage, ou depuis la section Plantes. Chaque ligne est une fiche de plante de la liste propre à ce projet (une fiche de la liste de plantes y est copiée lorsque vous l'ajoutez). Chaque modification est vérifiée comme un fichier importé, et constitue une seule étape d'annulation.

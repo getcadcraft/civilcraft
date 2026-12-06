@@ -2,7 +2,7 @@
 title: Hannaðu garð frá upphafi til enda
 summary: Tíu skref landslagsarkitektsins, frá mælingunni til útgefna safnsins, með því sem Landslagsvinnusvæðið gerir fyrir hvert þeirra í dag og því sem það gerir ekki enn.
 keywords: kennsla, leiðbeiningar, hvernig á að, landslagshönnun, garðhönnun, byrjun, dæmi, sýnishorn, skref fyrir skref, mæling, línuteikning, landlíkan, landmótun, gróðursetning, listi, blöð, útgáfa, eitt verkefni
-from: 87900bf5
+from: 505abd96
 ---
 
 Landslagshönnun gengur í hring: mæling, skissa, línuvinna, landlíkan, svæði, kótar, gróðursetning, listar, blöð, og aftur til baka. Þetta eru tíu skrefin, með því sem er til fyrir hvert þeirra. Þar sem skref hefur eyðu er hún nefnd í **Ekki byggt enn** aftast, og ekki falin í skrefinu.

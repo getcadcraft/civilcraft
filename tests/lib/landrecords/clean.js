@@ -31,10 +31,18 @@ export function newWalk({ name = '', t = 0, device = '' } = {}) {
   return { format: WALK_FORMAT, version: WALK_VERSION, name: str(name, LIMITS.name) || 'Walk', started: fin(t) && t > 0 ? t : 0, device: str(device, 80), points: [], track: [], closed: false, notes: '' };
 }
 
+/** Where a walk's first corner was put on the drawing's site plane, kept so points sent as they were taken and the parcel made later agree: { first: { lat, lon }, anchor: { x, y } }. */
+function cleanPlace(o) {
+  if (!o || typeof o !== 'object') return null;
+  const lat = Number(o.first?.lat), lon = Number(o.first?.lon), x = Number(o.anchor?.x), y = Number(o.anchor?.y);
+  return fin(lat) && fin(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && fin(x) && fin(y) && Math.abs(x) < 1e9 && Math.abs(y) < 1e9 ? { first: { lat, lon }, anchor: { x, y } } : null;
+}
+
 function cleanPoint(p, n) {
   const f = cleanFix(p); if (!f) return null;
   const spread = Number(p.spread), fixes = Number(p.fixes);
-  return { n, lat: f.lat, lon: f.lon, alt: f.alt, acc: f.acc, spread: fin(spread) && spread >= 0 ? spread : null, fixes: Number.isInteger(fixes) && fixes > 0 ? Math.min(fixes, LIMITS.fixes) : 1, t: f.t, code: str(p.code, LIMITS.code) || 'C' };
+  return { n, lat: f.lat, lon: f.lon, alt: f.alt, acc: f.acc, spread: fin(spread) && spread >= 0 ? spread : null, fixes: Number.isInteger(fixes) && fixes > 0 ? Math.min(fixes, LIMITS.fixes) : 1, t: f.t, code: str(p.code, LIMITS.code) || 'C',
+    ...((typeof p.sent === 'string' || typeof p.sent === 'number') && /^[0-9A-Za-z_.-]{1,20}$/.test(String(p.sent)) ? { sent: String(p.sent) } : {}) };   // 0.13 LR.8: the survey point number this point already has on the plan (it was sent to the office as it was taken)
 }
 
 export function cleanWalk(o) {
@@ -45,6 +53,7 @@ export function cleanWalk(o) {
   for (const p of Array.isArray(o.points) ? o.points.slice(0, LIMITS.points) : []) { const c = cleanPoint(p, w.points.length + 1); if (c) w.points.push(c); else dropped++; }
   for (const f of Array.isArray(o.track) ? o.track.slice(0, LIMITS.track) : []) { const c = cleanFix(f); if (c) w.track.push(c); else dropped++; }
   w.closed = o.closed === true; w.notes = str(o.notes, 2000);
+  const place = cleanPlace(o.place); if (place) w.place = place;
   return { ok: true, walk: w, dropped };
 }
 
@@ -55,7 +64,7 @@ export const AREA_UNITS = { m2: 1, ha: 10000, ft2: 0.09290304, ac: 4046.8564224 
 export const STATUSES = ['draft', 'walked', 'surveyed', 'agreed', 'disputed', 'registered'];
 export const KINDS = ['subdivision', 'consolidation', 'boundary', 'designation'];
 export const MAX = { records: 5000, walks: 100, proposals: 500, rules: 200, children: 200, ring: 5000, models: 20, modelBuildings: 500 };
-export const DEFAULT_SETTINGS = Object.freeze({ areaTolPct: 1, gapTol: 0.5, maxAcc: 15, averageS: 5 });
+export const DEFAULT_SETTINGS = Object.freeze({ areaTolPct: 1, gapTol: 0.5, maxAcc: 15, averageS: 5, yardM: null });   // yardM (0.13 LR.17): the yard distance the person's plan adds to a place's figure that the text states as "a yard + this figure"
 
 const text = (v, n = 4000) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').slice(0, n);
 const num = (v, lo, hi, d) => { const x = Number(v); return v !== null && v !== '' && fin(x) && x >= lo && x <= hi ? x : d; };
@@ -70,6 +79,7 @@ export function cleanRecord(o, id) {
     use: str(o.use, 80), zone: str(o.zone, 80), recordArea: ra !== null && ra > 0 ? ra : null, areaUnit: AREA_UNITS[o.areaUnit] ? o.areaUnit : 'm2',
     source: str(o.source, 200), status: STATUSES.includes(o.status) ? o.status : 'draft', notes: text(o.notes, 2000),
     parent: (Array.isArray(o.parent) ? o.parent : []).slice(0, 50).map((x) => str(x, 80)).filter(Boolean),
+    ...(/^lp\d{1,16}$/.test(String(o.by)) ? { by: String(o.by) } : {}),   // 0.13 LR.14: the applied proposal that made this parcel (lineage.js)
   };
 }
 export const ringOf = (pts) => (Array.isArray(pts) ? pts : []).slice(0, MAX.ring).filter((p) => p && fin(p.x) && fin(p.y) && Math.abs(p.x) < 1e9 && Math.abs(p.y) < 1e9).map((p) => ({ x: p.x, y: p.y }));
@@ -80,6 +90,7 @@ function cleanProposal(o, id) {
   return {
     id, kind: o.kind, title: str(o.title, 160), parents: (Array.isArray(o.parents) ? o.parents : []).slice(0, 200).map(String).filter((x) => /^r\d{1,16}$/.test(x)),
     children, from: desig(o.from), to: desig(o.to), reason: text(o.reason, 4000), status: o.status === 'applied' ? 'applied' : 'draft', made: num(o.made, 1, 1e14, 0),
+    ...(Array.isArray(o.result) ? { result: o.result.slice(0, MAX.children).map(String).filter((x) => /^r\d{1,16}$/.test(x)) } : {}),   // 0.13 LR.14: the parcels an applied proposal made
     ...(Array.isArray(o.parentNames) ? { parentNames: o.parentNames.slice(0, 200).map((x) => str(x, 120)) } : {}),
     ...(Array.isArray(o.parentAreas) ? { parentAreas: o.parentAreas.slice(0, 200).map((x) => num(x, 0, 1e15, 0)) } : {}),
   };
@@ -109,7 +120,7 @@ export function cleanBook(o) {
   for (const p of Array.isArray(o.proposals) ? o.proposals.slice(0, MAX.proposals) : []) { const c = cleanProposal(p, idOf(p?.id, 'lp')); if (c) b.proposals.push(c); }
   for (const r of Array.isArray(o.rules) ? o.rules.slice(0, MAX.rules) : []) { if (r && typeof r === 'object') b.rules.push({ id: idOf(r.id, 'lu'), use: str(r.use, 80), minArea: num(r.minArea, 0, 1e12, 0), minFrontage: num(r.minFrontage, 0, 1e6, 0) }); }
   const s = o.settings || {};
-  b.settings = { areaTolPct: num(s.areaTolPct, 0, 100, DEFAULT_SETTINGS.areaTolPct), gapTol: num(s.gapTol, 0, 1000, DEFAULT_SETTINGS.gapTol), maxAcc: num(s.maxAcc, 0.01, 10000, DEFAULT_SETTINGS.maxAcc), averageS: num(s.averageS, 1, 120, DEFAULT_SETTINGS.averageS) };
+  b.settings = { areaTolPct: num(s.areaTolPct, 0, 100, DEFAULT_SETTINGS.areaTolPct), gapTol: num(s.gapTol, 0, 1000, DEFAULT_SETTINGS.gapTol), maxAcc: num(s.maxAcc, 0.01, 10000, DEFAULT_SETTINGS.maxAcc), averageS: num(s.averageS, 1, 120, DEFAULT_SETTINGS.averageS), yardM: num(s.yardM, 0, 1000, DEFAULT_SETTINGS.yardM) };
   const a = o.applicant && typeof o.applicant === 'object' ? o.applicant : {};
   for (const k of ['name', 'agent', 'address', 'contact', 'authority', 'site']) { const v = str(a[k], 300); if (v) b.applicant[k] = v; }
   // what a document asks for and the person typed (documents.js: a pack's own fields)
@@ -117,7 +128,7 @@ export function cleanBook(o) {
   for (const m of Array.isArray(o.models) ? o.models.slice(0, MAX.models) : []) { const c = cleanModel(m, idOf(m?.id, 'lm')); if (c) b.models.push(c); }
   // the sheet the notes last went out on for marking up (plansheet.js): its file name and the way from the drawing to its paper
   { const s = o.sheet; if (s && typeof s === 'object' && fin(Number(s.a)) && Number(s.a) > 0 && fin(Number(s.bx)) && fin(Number(s.by))) b.sheet = { file: str(s.file, 160), a: Number(s.a), bx: Number(s.bx), by: Number(s.by) }; }
-  if (/^[a-z][a-z0-9-]{1,40}$/.test(String(o.place))) b.place = String(o.place);   // the rule pack the person chose for this land (rules.js); only its id
+  if (typeof o.place === 'string' && /^[a-z][a-z0-9-]{1,40}$/.test(o.place)) b.place = o.place;   // (0.13: String(undefined) used to pass this test, so every cleaned book said its place was "undefined")   // the rule pack the person chose for this land (rules.js); only its id
   for (const id of ids) { const m = /(\d+)$/.exec(id); if (m && Number(m[1]) >= b.seq) b.seq = Number(m[1]) + 1; }
   return b;
 }

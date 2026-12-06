@@ -2,18 +2,19 @@
 /**
  * app-simple.js: the Simple layout's small shell support (0.12 DC.128; Discord #suggest-a-craft 2026-11-14: "a simple UI mode for all apps").
  *
- * A Simple layout is DATA: assets/workspaces/simple-<app>.ccworkspace.json (layout format v2: the title bar with the brand mark, a toolbox column that
+ * The Simple layout is DATA: ONE file for every app, assets/workspaces/simple.ccworkspace.json (it was eight simple-<app> files until 2026-12-03; layout format v2: the title bar with the brand mark, a toolbox column that
  * lists the 10 to 20 tools a first-time user needs, the options bar, one panel, the status line). This module is the part data cannot say:
  *   - the "Show all tools" button at the top of the toolbox column: it returns to the layout the person had before (remembered by the engine when
  *     they pick Simple, localStorage cc-simple-prev:<app>; "standard" when there was none) and says so in the status line;
  *   - the stylesheet app-simple.css (big buttons with text labels, the app's own command line kept reachable but not shown).
- * The engine imports this file only when a layout whose id starts with "simple-" is entered, and calls the returned function when it is left.
- * Nothing here knows an app: the tool lists live in the layout files.
+ * The engine imports this file only when the layout "simple" is entered, and calls the returned function when it is left.
+ * Nothing here knows an app: the tool lists live in the layout file, one list per app (toolbox.tools.byApp).
  *
  *   simpleMode({ app, T, say, setLayout, prev }) -> off()
  */
-export const PREFIX = 'simple-';
-export const isSimple = (key) => typeof key === 'string' && key.startsWith(PREFIX);
+export const ID = 'simple';
+/** The Simple layout, by its id or by one of the per-app names it had in 0.12 (a stored way back may still hold one). */
+export const isSimple = (key) => typeof key === 'string' && (key === ID || key.startsWith(ID + '-'));
 const prevKey = (app) => 'cc-simple-prev:' + app;
 /** The layout to go back to: what the engine stored, else the standard one. A simple layout is never its own way back. */
 export function backTo(read) {

@@ -2,7 +2,7 @@
 title: Upphafsgildi og staðgenglar
 summary: Hvert gildi sem CivilCraft byrjar með, fyrir ný verkefni, birtingu, veglínur, palla, ganga, pípunet, rúmmál og prentun, og hver þeirra eru staðgenglar sem á að skipta út.
 keywords: sjálfgildi, stillingar, upphafsgildi, staðgenglar, hönnunarviðmið, staðlar, reglur, forsendur
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft er hvorki með stillingaglugga né sniðmát. Þetta eru gildin sem hlutir byrja með. Gildi sem merkt eru **staðgengill** eru ekki tekin úr neinum staðli: skiptu þeim út fyrir viðmið verkefnisins áður en þú treystir athugun eða magni.

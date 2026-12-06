@@ -2,7 +2,7 @@
 title: Zapisi biljaka, kultivari i navedene veličine
 summary: Vaš vlastiti spisak biljaka projekta kao tabela: kultivari, navedene veličine (kontejner, korijenski balon, zapremina, obim debla, čisto deblo), gustina, bilješke o specifikaciji, CSV na ulazu i izlazu; svaka postavljena biljka navodi veličinu; simboli biljaka po razmjeri te vlastiti simboli i 3D modeli.
 keywords: tabela biljaka, baza biljaka, kultivar, sorta, navedena veličina, kontejner, korijenski balon, golo korijenje, obim debla, čisto deblo, gustina, biljke po kvadratnom metru, specifikacija, bilješke specifikacije, simbol biljke, blok, vlastiti simbol, 3D biljka, stupanj detalja, razmjera
-from: 12251beb
+from: 45a1647d
 ---
 
 Otvorite {{ui:Plant table}} iz menija {{ui:More}} grupe Pejzaž ili iz odjeljka Biljke. Svaki red je zapis biljke na vlastitom spisku ovog projekta (zapis sa spiska biljaka se kopira kad ga dodate). Svaka izmjena se provjerava kao uvezena datoteka i jedan je korak poništavanja.

@@ -2,7 +2,7 @@
 title: Beregeningsontwerp
 summary: Een rekenhulp, geen gewaarmerkt ontwerp: sproeikoppen, zijleidingen, hoofdleiding, afsluiters en druppelleidingen op het terrein; zones afgeleid uit de leidingen; drukverlies volgens Hazen–Williams, de ongunstigste sproeikop, debiet en druk ten opzichte van de toevoer, neerslagsnelheden, looptijden, bereik en een materiaallijst.
 keywords: beregening, sproeier, sproeiers, besproeiing, sproeikop, rotor, roterend mondstuk, bubbler, druppel, druppelleiding, emitter, afsluiter, zone, station, besturing, hoofdleiding, zijleiding, aansluitpunt, watertoevoer, druk, psi, kpa, debiet, gpm, wrijvingsverlies, hazen williams, neerslagsnelheid, looptijd, bereik, kop-tegen-kop, materiaallijst
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

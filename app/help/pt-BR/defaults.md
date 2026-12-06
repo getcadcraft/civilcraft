@@ -2,7 +2,7 @@
 title: Valores iniciais e provisórios
 summary: Todos os valores com que o CivilCraft começa, para projetos novos, exibição, alinhamentos, plataformas, corredores, redes de tubulação, volumes e plotagens, e quais deles são provisórios para substituir.
 keywords: padrões, configurações, valores iniciais, provisórios, critérios de projeto, normas, regras, premissas
-from: fbfc7432
+from: efcc520b
 ---
 
 O CivilCraft não tem caixa de diálogo de configurações nem modelo. Estes são os valores com que as coisas começam. Valores marcados como **provisório** não são tirados de nenhuma norma: substitua-os pelos critérios do seu projeto antes de confiar em uma verificação ou em um quantitativo.

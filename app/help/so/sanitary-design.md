@@ -2,7 +2,7 @@
 title: Xisaabi socodka naqshadda biyo-qashinka iyo hubi marinka
 summary: Gali dadka iyo aagga ku imanaya god kasta oo shabakada biyo-qashinka ah; CivilCraft wuxuu isku daraa hoosta shabakada, wuxuu xisaabiyaa socodka ugu sarreeya tirada kororka iyo biyaha dhulka galaya, wuxuuna hubiyaa awoodda iyo xawaaraha tuubo kasta.
 keywords: biyo-qashin, marinka biyo-qashinka, biyo-qashin (wastewater), socodka naqshadda, socodka ugu sarreeya, tirada kororka, harmon, babbitt, biyaha dhulka galaya, dadka, dad halkii qof, boqolkiiba buuxda, is-nadiifin, xawaaraha, cabbirka tuubada, xaashida naqshadda
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Socodka naqshadda biyo-qashinka wuxuu ku shaqeeyaa [shabakada tuubooyinka](topic:pipe-network) marka {{ui:Type}} tahay {{ui:Sanitary}}. Marka waxba la dooran, panelka midig wuxuu markaas muujinayaa **Socodka naqshadda biyo-qashinka**, halka shabakada duufaanka ay muujinto socodka duufaanka.

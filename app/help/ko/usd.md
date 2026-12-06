@@ -2,7 +2,7 @@
 title: 3D 사이트를 USD로 내보내기
 summary: 3D 보기(지표면, 선, 선형, 관, 측량점)를 실제 축척과 실제 좌표의 USD 파일로 씁니다.
 keywords: usd, usda, usdc, usdz, OpenUSD, 내보내기, 3D, 사이트, 지표면, 선형, 측량점, 좌표, 장면 조립
-from: e7be08ec
+from: 4dc192f0
 ---
 
 3D 보기에서 {{ui:GLB}} 및 {{ui:OBJ}} 옆에 있는 {{ui:USD}}는 보기에 표시된 내용을 USD로 씁니다.

@@ -2,7 +2,7 @@
 title: Beregn soltimene på en tomt
 summary: Velg en dag (eller en årstid) og en tidssone, og se timene med direkte sol på hver vegg i hver bygningsmasse og på terrenget rundt dem, med terrenget tegnet i planen og tallene som CSV.
 keywords: sol, soltimer, skygge, solforhold, dagslystimer, fasade, vegg, årstid, solverv, jevndøgn, tidssone, sommertid, breddegrad, lengdegrad, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Soltimer** teller timene med direkte sol som når hver vegg i hver bygningsmasse og terrenget rundt dem, på en dag du velger eller som et gjennomsnitt over en årstid. Massene og terrenget selv kaster skygge; ingenting annet gjør det (ingen trær, ingen naboer du ikke har tegnet). Himmellys som ikke er direkte sol, telles ikke.

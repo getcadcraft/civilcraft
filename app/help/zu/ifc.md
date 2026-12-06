@@ -2,7 +2,7 @@
 title: Ukuthumela nokungenisa i-IFC
 summary: Londoloza iphrojekthi yonke njengefayela elilodwe le-IFC ku-IFC 4.3, IFC4 noma IFC2x3 (ama-alignment, imigwaqo, imisebenzi yomhlaba, izindawo, izindonga, amapayipi), futhi uvule amafayela e-IFC ngama-alignment nezindawo zawo.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, umzila, ifcalignment, umgwaqo, ifcroad, imisebenzi yomhlaba, tin, okunikezwayo, ukuthenga, thumela i-ifc, ngenisa i-ifc
-from: 6b998bcf
+from: e4abf582
 ---
 
 I-IFC iyifomethi evulekile yokushintshanisa abaningi abaklienti bomphakathi abayicelayo njengento okunikezwayo. I-CivilCraft ibhala iphrojekthi yonke ifayela elilodwa le-IFC futhi ifunda ama-alignment nezindawo kubuyiswe kumafayela e-IFC.

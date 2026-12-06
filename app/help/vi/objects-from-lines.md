@@ -2,7 +2,7 @@
 title: Đối tượng từ đường nét, giữ liên kết
 summary: Tạo lát nền, khu vực trồng cây, luống, hàng rào, lối đi, tường, bó vỉa, bậc thang, dốc, bệ, rãnh thoát nước hoặc đường đặc trưng từ một đường; đối tượng theo đường khi đường di chuyển, cho đến khi bạn ngắt liên kết.
 keywords: từ một đường, đường nét, DWG, DXF, liên kết, đã liên kết, theo dõi, tạo lại, ngắt liên kết, đường đặc trưng, đường đặc trưng từ đường nét, lớp đã nhập, đường viền, supercad studio, đường vẽ
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Từ một đường}} (Cảnh quan › {{ui:Thêm}}): nhấn một đường đặc trưng, hoặc một đường hay đường viền của lớp DWG/DXF đã nhập. Một đường khép kín có thể tạo lát nền, bãi cỏ, luống trồng, đồng cỏ, cây phủ đất, luống hoặc bệ; một đường hở tạo lối đi, tường, bó vỉa, bậc thang (điểm đầu và điểm cuối), dốc, hàng rào hoặc rãnh thoát nước. Cả hai loại đều có thể tạo một **đường đặc trưng**, trừ chính đường đặc trưng.

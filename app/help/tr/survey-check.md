@@ -2,7 +2,7 @@
 title: İçe aktarırken ölçü çizimini denetleme
 summary: Metin olarak veya blok özniteliklerinde yazılı kotları nokta olarak okuyun; bir DWG veya DXF'i, bundan zemin oluşturmadan önce yanlış birimler, koordinat sistemi olmaması, uzak bir başlangıç noktası, düz kot eğrileri, tuhaf kotlar ve çift noktalar için denetleyin.
 keywords: ölçü denetimi, içe aktarma denetimi, ölçü kotları, nokta kotları, metin kotları, metin olarak kotlar, öznitelikler, birimler, koordinat sistemi, başlangıç noktasından uzak, sıfırdaki kot eğrileri, uç değerler, çift noktalar, sorunlar, peyzaj mimarı, ölçü çizimi
-from: d46acd24
+from: 32563ff1
 ---
 
 Bir ölçü çizimi doğru görünüp yine de bir zemin için yanlış olabilir: birimleri tahmin edilmiş olabilir, kot eğrileri 0 yükseklikte düz duruyor olabilir ya da kotları hiç geometri olmayan metin olarak yazılmış olabilir. {{ui:Çizgi işi}} iletişim kutusunun **Ölçü kotları ve denetim** bölümü (bkz. [DWG veya DXF'i çizgi işi olarak aç](topic:open-dwg-dxf)) bu kotları okur ve bir şey eklenmeden önce neyin yanlış göründüğünü size bildirir.

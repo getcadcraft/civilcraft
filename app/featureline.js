@@ -20,6 +20,7 @@
  *   cadPolyline(f) → { pts, closed, xdata, arcsLeft } · featureFromCad(vertices, closed, xdata, units) → feature | null
  *       (DXF/DWG: the pieces + CADCRAFT extended data naming the arcs; see the section below)
  *
+ *   isConstruction(f) · withConstruction(f, on) → the line as a construction element or an ordinary line (0.13 FX.800)
  *   USES · FEATURE_DEFAULTS(units) · cleanFeature(obj, units) → feature | null (untrusted: the project file)
  *   stations(f) → [0, …] plan distance to each vertex (and the closing segment's end for a closed line: length n + 1)
  *   segments(f) → [{ i, j, len, chord, len3d, dz, grade, arc }]       grade null for a zero-length segment
@@ -80,7 +81,8 @@ export function cleanFeature(o, units = 'ft') {
     id: /^f\d{1,16}$/.test(String(o.id)) ? String(o.id) : null,
     name: String(o.name ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120) || t('toolbar.feature'),
     pts, closed,
-    use: USES.includes(o.use) ? o.use : d.use,
+    use: o.construction === true ? 'off' : USES.includes(o.use) ? o.use : d.use,   // 0.13 FX.800: a construction line is 'off' for every older build
+    ...(o.construction === true ? { construction: true, ...(o.was === 'eg' || o.was === 'design' ? { was: o.was } : {}) } : {}),
     daylight: o.daylight === true,
     ...(fin(o.stroke) && o.stroke >= 0 && o.stroke < 1e6 ? { stroke: o.stroke } : {}),   // 0.12 CV.5: stroking interval; absent = the default, 0 = off (older builds ignore it)
     ...(typeof o.tag === 'string' && o.tag.trim() ? { tag: o.tag.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120) } : {}),   // 0.12 CV.6: free-text tag ("Pond 1")
@@ -94,6 +96,17 @@ export function cleanFeature(o, units = 'ft') {
 }
 
 const segLen = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+
+/** 0.13 FX.800: a construction element (a control line, a shape or a target used for design): drawn dashed in its own colour, graded into nothing,
+ *  never a breakline of any terrain or filter result; still a clip shape, a template shape and a target. Stored as `construction: true` with
+ *  `use` 'off' (an older build draws it and grades nothing) and `was` = the use to put back. */
+export const isConstruction = (f) => !!f && f.construction === true;
+/** The line as a construction element (on) or as an ordinary line again (off, its earlier use back). Returns a new object. */
+export function withConstruction(f, on) {
+  const { construction, was, ...rest } = f;
+  if (on) return construction ? f : { ...rest, construction: true, ...(f.use === 'eg' || f.use === 'design' ? { was: f.use } : {}), use: 'off' };
+  return construction ? { ...rest, use: was === 'eg' || was === 'design' ? was : 'off' } : f;
+}
 
 // ---- arcs (0.6 WL.24) ----
 /** A usable bulge, else 0: finite, not zero, under 100 (a sweep short of a full circle). */
@@ -400,7 +413,7 @@ export const CAD_MAX_ARCS = 500;   // extended data is at most 16 KB per object:
 export function cadPolyline(f) {
   const flat = flatten(f), pts = flat.map(({ x, y, z }) => ({ x, y, z }));
   if (f.closed && pts.length > 1) pts.pop();
-  const items = [[1000, CAD_TAG], [1000, String(f.name || '').slice(0, 120)], [1000, (USES.includes(f.use) ? f.use : 'eg') + '|' + (f.closed ? 1 : 0)]];
+  const items = [[1000, CAD_TAG], [1000, String(f.name || '').slice(0, 120)], [1000, (USES.includes(f.use) ? f.use : 'eg') + '|' + (f.closed ? 1 : 0) + (f.construction ? '|c' : '')]];
   let arcs = 0, left = 0;
   flat.forEach((p, k) => {
     if (p.v < 0 || !okBulge(f.pts[p.v].b) || k === flat.length - 1) return;
@@ -418,7 +431,7 @@ export function featureFromCad(vertices, closed, xdata, units = 'ft') {
   const it = xdata?.CADCRAFT;
   if (!Array.isArray(it) || it[0]?.[0] !== 1000 || it[0][1] !== CAD_TAG || !Array.isArray(vertices) || vertices.length < 2) return null;
   const name = it[1]?.[0] === 1000 ? String(it[1][1]) : '';
-  const [use, cl] = it[2]?.[0] === 1000 ? String(it[2][1]).split('|') : [];
+  const [use, cl, cons] = it[2]?.[0] === 1000 ? String(it[2][1]).split('|') : [];
   const arcs = new Map();
   for (let q = 3; q + 2 < it.length; q += 3) {
     const [k, m, b] = [it[q], it[q + 1], it[q + 2]].map((x) => (x?.[0] === 1040 ? Number(x[1]) : NaN));
@@ -431,7 +444,7 @@ export function featureFromCad(vertices, closed, xdata, units = 'ft') {
     if (a && k + a.m + 1 <= vertices.length) { p.b = a.b; pts.push(p); k += a.m; continue; }   // skip the arc's inner pieces
     pts.push(p);
   }
-  return cleanFeature({ name, pts, closed: cl === '1' || (cl === undefined && !!closed), use }, units);
+  return cleanFeature({ name, pts, closed: cl === '1' || (cl === undefined && !!closed), use, ...(cons === 'c' ? { construction: true } : {}) }, units);
 }
 
 export const gradeLabel = (g) => (fin(g) ? (g >= 0 ? '+' : '') + (g * 100).toFixed(2) + '%' : '—');

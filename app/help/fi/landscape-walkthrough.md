@@ -2,7 +2,7 @@
 title: Puutarhan suunnittelu alusta loppuun
 summary: Maisema-arkkitehdin kymmenen vaihetta mittauksesta julkaisusarjaan sekä se, mitä Maisematyötila tekee kussakin vaiheessa tänään ja mitä se ei vielä tee.
 keywords: opastus, läpikäynti, ohje, puutarhasuunnittelu, maisemasuunnittelu, aloittaminen, esimerkki, mallikohde, vaihe vaiheelta, mittaus, viivageometria, maasto, istutus, luettelo, arkit, julkaise, yksi projekti
-from: 87900bf5
+from: 505abd96
 ---
 
 Maisemasuunnittelu on kiertävä prosessi: mittaus, luonnos, viivageometria, maanpinta, alueet, korkeudet, istutus, luettelot, arkit ja takaisin alkuun. Nämä ovat kymmenen vaihetta ja se, mitä kullekin on olemassa. Jos vaiheessa on aukko, se mainitaan lopussa kohdassa **Ei vielä toteutettu** eikä piiloteta vaiheen sisään.

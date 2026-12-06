@@ -585,6 +585,9 @@ export function framePanel(host) {
           naRow('γQ', na.combos.gammaQ, (d, v) => { d.na.combos.gammaQ = v; return d; }), naRow('ξ', na.combos.xi, (d, v) => { d.na.combos.xi = v; return d; }),
           naRow('γM0', na.steel.gammaM0, (d, v) => { d.na.steel.gammaM0 = v; return d; }), naRow('γM1', na.steel.gammaM1, (d, v) => { d.na.steel.gammaM1 = v; return d; }),
           naRow('γM2', na.steel.gammaM2, (d, v) => { d.na.steel.gammaM2 = v; return d; }), naRow('η', na.steel.eta, (d, v) => { d.na.steel.eta = v; return d; })),
+        el('div', { className: 'fa-row' },
+          field(t('frame.des.f-ltb'), sel(na.steel.ltbMethod, [['general', t('frame.des.ltb-general')], ['rolled', t('frame.des.ltb-rolled')]], (v) => set(t('frame.des.undo-settings'), (d) => { d.na.steel.ltbMethod = v; return d; }), { 'data-fa-des': 'ltb' })),
+          ...(na.steel.ltbMethod === 'rolled' ? [naRow('λ̄LT,0', na.steel.lamLT0, (d, v) => { d.na.steel.lamLT0 = v; return d; }), naRow('β', na.steel.beta, (d, v) => { d.na.steel.beta = v; return d; })] : [])),
         table([t('frame.des.psi'), ...kinds.map((k) => t('frame.kind.' + k))], [1, 2, 3, 4], ['psi0', 'psi1', 'psi2'].map((key) => el('tr', {}, td('ψ' + key.slice(3)),
           ...kinds.map((k) => el('td', {}, numIn(na.combos[key][k], (v) => set(t('frame.des.undo-settings'), (d) => { d.na.combos[key][k] = v; return d; }), { 'data-fa-psi': key + ':' + k }))))))));
     }

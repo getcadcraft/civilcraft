@@ -2,7 +2,7 @@
 title: Exportar dados as-built para GIS
 summary: Entregue pontos de levantamento, curvas de nível, alinhamentos, plataformas, tubulações e estruturas a um departamento de GIS municipal ou do condado, como shapefiles, GeoPackage, GeoJSON ou KML, nas coordenadas de grade do sistema de coordenadas do projeto.
 keywords: gis, exportar, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, tubulações, estruturas, utilidades, município, condado, grade, solo, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Muitos municípios e condados pedem dados as-built em formato GIS quando um projeto é encerrado: onde foram as tubulações e as estruturas, as cotas finais, o eixo da via. **GIS › Exportar** grava o que o CivilCraft tem como camadas GIS, uma para cada tipo de objeto.

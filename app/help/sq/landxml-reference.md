@@ -2,7 +2,7 @@
 title: LandXML: çfarë lexohet dhe shkruhet
 summary: Elementet dhe atributet LandXML 1.2 që CivilCraft lexon dhe shkruan, element pas elementi, dhe gjithçka që kalon pa u marrë.
 keywords: landxml, xml, cgpoints, sipërfaqe, tin, vija karakteristike, kufi, aks, coordgeom, profil, profalign, pvi, paracurve, pipenetworks, struct, tub, planfeatures, planfeature, vijë karakteristike, skemë
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft shkruan LandXML 1.2 me hapësirën zyrtare të emrave dhe vendndodhjen e skemës. Lexon çdo skedar që ka si element rrënjë `LandXML` dhe merr elementet e mëposhtme sipas emrit (prefiksat e hapësirës së emrave injorohen; versioni nuk kontrollohet). Lexuesi i tij XML pranon vetëm pesë entitetet standarde dhe referencat numerike të karaktereve; nuk ngarkon kurrë një DTD ose skedar të jashtëm. Për hapat, shihni [Shkëmbe LandXML](topic:landxml).

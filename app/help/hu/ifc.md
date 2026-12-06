@@ -2,7 +2,7 @@
 title: IFC-exportálás és -importálás
 summary: A teljes projekt mentése egyetlen IFC-fájlként IFC 4.3, IFC4 vagy IFC2x3 formátumban (nyomvonalak, utak, földmunkák, felületek, falak, csővezetékek), valamint IFC-fájlok megnyitása nyomvonalaik és felületeik kiolvasásához.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, nyomvonal, ifcalignment, út, ifcroad, földmunka, tin, átadandó dokumentum, beszerzés, ifc exportálása, ifc importálása
-from: 6b998bcf
+from: e4abf582
 ---
 
 Az IFC az a nyílt csereformátum, amelyet sok közintézmény átadandó dokumentumként kér. A CivilCraft a teljes projektet egyetlen IFC-fájlba írja, és IFC-fájlokból olvassa vissza a nyomvonalakat és felületeket.

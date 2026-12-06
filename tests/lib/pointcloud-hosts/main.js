@@ -38,7 +38,8 @@ export async function activate(api) {
   ctx.on('edited', () => ctx.view.reload());
 
   const classifyMod = hostMod.ground ? await import('./classify-ui.js') : null;   // only the apps that carry the ground modules have this file
-  const folds = [mountClean(ctx), classifyMod ? classifyMod.mountClassify(ctx) : null, mountSection(ctx), typeof hostMod.model === 'function' ? mountCompare(ctx, hostMod) : null].filter(Boolean);
+  const terrainMod = typeof hostMod.makeTerrain === 'function' ? await import('./terrain-ui.js') : null;   // 0.13 FX.719: only BimCraft's host can make terrain
+  const folds = [mountClean(ctx), classifyMod ? classifyMod.mountClassify(ctx) : null, terrainMod ? terrainMod.mountTerrainFold(ctx, hostMod) : null, mountSection(ctx), typeof hostMod.model === 'function' ? mountCompare(ctx, hostMod) : null].filter(Boolean);
   api.ui.panelTab({
     id: 'pointcloud', title: api.t('pc.name'),
     render: (body) => {

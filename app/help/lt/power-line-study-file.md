@@ -2,7 +2,7 @@
 title: Tyrimo failai kitai linijų programai (.DON)
 summary: Įrašykite vieną oro liniją kaip .DON tyrimo failą arba nuskaitykite jos atramas į naują liniją. Nepatikrinta su programa, kuri šiuos failus skaito.
 keywords: don, .don, tyrimo failas, xml, eksportas, importas, oro linijų programa, montavimas, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Kai kurios oro linijų programos tyrimą laiko `.DON` faile (XML tekstas). CivilCraft gali įrašyti vieną liniją į tokį failą ir nuskaityti vienos linijos atramas.

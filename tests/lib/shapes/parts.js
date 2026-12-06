@@ -38,6 +38,8 @@
  */
 
 export const STEEL_DENSITY = 7850;   // kg/m³
+/** ISO 53 basic rack of cylindrical gears (0.13 MW.18: the gear feature reads these): pressure angle (deg), addendum and dedendum (x module); rootRadius = the rack's tip radius (x module, profile A: 0.38; not checked against the standard's text). */
+export const GEAR_RACK = { alpha: 20, addendum: 1, dedendum: 1.25, rootRadius: 0.38 };
 const IN = 25.4;
 
 export const PART_STANDARDS = {

@@ -2,7 +2,7 @@
 title: Find et værktøj eller en indstilling
 summary: Tryk på Ctrl+K, og skriv nogle få bogstaver for at køre et hvilket som helst værktøj, ændre en indstilling eller åbne et hjælpeemne.
 keywords: find, søg, kommandopalette, hurtig åbning, kør kommando, ctrl k, cmd k, værktøj, indstilling, genvej
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Hver app har et søgefelt til sine værktøjer, sine indstillinger og denne hjælp. Du behøver ikke vide, hvor et værktøj sidder på værktøjslinjen.

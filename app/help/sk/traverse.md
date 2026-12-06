@@ -2,7 +2,7 @@
 title: Zadať polygónový ťah a vyrovnať ho metódou kompasu
 summary: Zadajte uhly alebo smerníky a dĺžky, skontrolujte uhlový a lineárny uzáver a presnosť, vyrovnajte metódou kompasu a pridajte stanoviská ako body alebo slučku ako parcelu.
 keywords: polygónový ťah, uzavretý polygónový ťah, slučka, uhly vpravo, spätný zámer, smerníky, dĺžky, uzáver, odchýlka uzáveru, presnosť, metóda kompasu, Bowditch, vyrovnanie, geodézia
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Polygónový ťah je rad meraných úsekov: na každom stanovisku uhol (alebo smerník) a dĺžka k ďalšiemu. Kliknite na **Zadať polygónový ťah** pod **Polygónový ťah** na pravom paneli, keď nič nie je vybrané.

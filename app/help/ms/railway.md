@@ -2,7 +2,7 @@
 title: Reka landasan kereta api
 summary: Jadikan penjajaran sebagai landasan kereta api: peralihan rel (clothoid, parabola kubik, Bloss, Helmert, separuh gelombang sinus, sinus), kant pada setiap lengkung dengan kant keseimbangannya, kekurangan dan lebihan, had geometri kant dan landasan sebagai amaran, simpang suis dan persilangan mengikut stesen, sampul kelegaan yang disapu sepanjang laluan, dan landasan dengan rel, bantalan dan katil balast yang dibina sebagai koridor, dalam pelan, keratan, profil, 3D dan kuantiti.
 keywords: kereta api, rel, landasan kereta api, landasan, metro, trem, kant, superelevasi, kekurangan kant, lebihan kant, kant keseimbangan, peralihan, lengkung peralihan, clothoid, parabola kubik, bloss, helmert, separuh gelombang sinus, kosinus, tolok, tolok standard, tolok lebar, tolok metrik, tolok sempit, bantalan, rasuk melintang, balast, sub-balast, formasi, cess, jarak landasan, 60E1, 54E1, UIC60, 115RE, 136RE, kecerunan kant, kadar perubahan kant, simpang suis, suis, frog, nombor frog, pendahuluan, lengkung penutup, laju pencabangan, kelegaan, sampul kelegaan, tolok struktur, tolok muatan, sampul kinematik, platform, jurang platform, kecerunan, lengkung menegak, jejari minimum, LandXML kant
-from: 99de9745
+from: f67a6f13
 ---
 
 Mana-mana penjajaran boleh menjadi landasan kereta api. Lengkungnya kemudian mendapat peralihan rel dan kant (superelevasi rel), dan koridornya dibina sebagai landasan: rel di atas bantalan pada katil balast, digred ke dalam tanah seperti jalan raya. Simpang suis dan persilangan boleh diletakkan padanya mengikut stesen, dan sampul kelegaan boleh disapu sepanjang laluan itu serta disemak terhadap apa yang berdiri di sisi landasan.

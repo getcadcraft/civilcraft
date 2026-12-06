@@ -2,7 +2,7 @@
 title: Flytja út þrívíddarsvæðið sem USD
 summary: Skrifa þrívíddarsýnina (yfirborð, línur, veglínur, lagnir og mælipunkta) sem USD í réttum mælikvarða og réttum hnitum.
 keywords: usd, usda, usdc, usdz, openusd, útflutningur, þrívídd, svæði, yfirborð, veglínur, mælipunktar, hnit, samsetning senu
-from: e7be08ec
+from: 4dc192f0
 ---
 
 Í þrívíddarsýninni skrifar {{ui:USD}} við hlið {{ui:GLB}} og {{ui:OBJ}} það sem sýnin sýnir sem USD.

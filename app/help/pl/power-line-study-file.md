@@ -2,7 +2,7 @@
 title: Pliki analizy dla innego programu linii (.DON)
 summary: Zapisz jedną linię napowietrzną jako plik analizy .DON albo odczytaj podpory z jednego z nich do nowej linii. Niesprawdzone w programie, który je odczytuje.
 keywords: don, .don, plik analizy, xml, eksport, import, program linii napowietrznych, naciąg, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Niektóre programy do linii napowietrznych przechowują analizę w pliku `.DON` (tekst XML). CivilCraft może zapisać jedną linię jako taki plik i odczytać podpory z jednego z nich.

@@ -1,7 +1,7 @@
 {
   "id": "site-geocode-osm",
   "name": "Address search (OpenStreetMap)",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "apps": ["civilcraft"],
   "api": "1.0",
   "license": "Apache-2.0",

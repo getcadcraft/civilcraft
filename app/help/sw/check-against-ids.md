@@ -2,7 +2,7 @@
 title: Kagua usafirishaji wa IFC dhidi ya IDS ya mteja
 summary: Pakia faili la .ids ambalo mteja au mamlaka ya barabara alikupa, kisha uone katika Matatizo kila kipengele kilichosafirishwa ambacho hakikidhi.
 keywords: ids, information delivery specification, buildingsmart, mahitaji, uwasilishaji, ukaguzi, uthibitishaji, qa, usafirishaji wa ifc, ifc 4.3, mpangilio wa njia, barabara, ununuzi
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## Utakachofanya

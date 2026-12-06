@@ -2,7 +2,7 @@
 title: Kaartlagen onder het plan tonen
 summary: Een georefereerde afbeelding, kaarttegels, een WMS- of WMTS-server of een kaartservice onder het plan als terreincontext plaatsen, met de internetinstelling, dekking, volgorde en bronvermelding.
 keywords: kaartlagen, achtergrondkaart, basiskaart, achtergrond, luchtfoto, orthofoto, beeldmateriaal, satelliet, raster, wereldbestand, pgw, jgw, tfw, wld, geotiff, georefereerde afbeelding, xyz, tegels, verschuifbare kaart, wms, wmts, getcapabilities, kaartservice, rest, mapserver, imageserver, usgs, national map, bronvermelding, dekking
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Kaartlagen zijn afbeeldingen die onder uw ontwerp worden getekend: een luchtfoto met zijn wereldbestand, of kaarten van servers op internet. Ze zijn alleen terreincontext op het scherm: ze staan **niet** in PDF-afdrukken, DXF- of DWG-exports, of de 3D-weergave.

@@ -2,7 +2,7 @@
 title: Styl warstwy według atrybutu
 summary: Koloruj obiekty warstwy GIS według wartości pola (jeden kolor na wartość albo według przedziałów liczbowych), skaluj punkty według liczby, zabarwiaj poligony i pokaż legendę na planie.
 keywords: symbolika, styl, kolor, kolorowanie kategorii, stopniowanie, unikalne wartości, przedziały równe, kwantyle, naturalne przerwy, jenks, gradient, daltonizm, legenda, rozmiar, punkty, choropleta, klasy, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Otwórz menu **trzech kropek** warstwy na liście warstw GIS i wybierz {{ui:Styl według atrybutu…}}.

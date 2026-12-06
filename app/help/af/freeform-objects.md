@@ -2,7 +2,7 @@
 title: Vrye voorwerpe
 summary: Bring 'n vorm wat in 'n ander app gemaak is (STL, OBJ of 'n biblioteekitem) na die terrein; dit staan op die grond of word daarin gesny, en sy volume, oppervlakte en voetspoor word soos die res getel.
 keywords: vrye vorm, pasgemaakte voorwerp, beeldhouwerk, plantbak, sitplek, maas, stl, obj, biblioteekitem, terrein-bewus, volg die grond, sny in die grond, hoeveelhede, volume, ifc
-from: ec835f33
+from: a2170692
 ---
 
 'n Eenmalige kenmerk ('n plantbak, 'n sitmuur, 'n beeldhouwerk, 'n speelheuwel) kan in ModelCraft of PartCraft gemaak word en hier geplaas word, sodat dit in dieselfde model en skedules staan as alles anders.

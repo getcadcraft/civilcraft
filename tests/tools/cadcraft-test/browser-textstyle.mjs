@@ -52,9 +52,8 @@ try {
   await page.click('[data-ts-act="new"]');
   await page.fill('[data-ts-input]', 'Notes');
   await page.click('[data-ts-ok]');
-  await page.fill('[data-ts-font]', 'Courier New');
-  await page.press('[data-ts-font]', 'Enter');
-  await page.dispatchEvent('[data-ts-font]', 'change');
+  await page.click('[data-ts-font]');   // FX.831: the font is picked from the dropdown (font-picker.js)
+  await page.click('[data-fp-list] [role=option]:text-is("Courier New")');
   await shot('style-01-dialog');
   const st = await page.evaluate(() => ({ cur: window.cadcraft.doc.current.textStyle, s: window.cadcraft.doc.textStyles.get('Notes') }));
   ok(st.cur === 'Notes' && st.s?.font === 'Courier New', 'New style "Notes" is current and has the font Courier New', JSON.stringify(st));
@@ -76,7 +75,8 @@ try {
   await page.keyboard.press('Enter');
   await page.keyboard.type('second line');
   await page.keyboard.press('Control+a');
-  await page.selectOption('[data-te-font]', 'Courier New');
+  await page.click('[data-te-font]');
+  await page.click('[data-fp-list] [role=option]:text-is("Courier New")');
   await shot('mtext-01-editor');
   await page.focus('[data-text-edit]'); await page.keyboard.press('Control+End');
   await page.click('[data-te-sym="°"]');

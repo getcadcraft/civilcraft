@@ -2,7 +2,7 @@
 title: Projenin koordinat sistemini belirleyin
 summary: Ölçümün hangi koordinat sisteminde olduğunu söyleyin; böylece CivilCraft enlem ve boylamı gösterir, CBS dosyalarını ve harita katmanlarını yerleştirir ve .prj dosyaları yazar. Koda, ada, koordinatların kendisine göre ya da bir .prj dosyasından seçin.
 keywords: koordinat sistemi, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, izdüşüm, prj, wkt, datum, enlem, boylam, enlem boylam, coğrafi, ızgara, coğrafi referanslama, koordinat sistemi atama
-from: 964250e2
+from: 59e0938e
 ---
 
 Proje koordinatları, ne anlama geldiklerini söyleyene kadar yalnızca sayılardır. Koordinat sistemini ayarlamak **hiçbir şeyi taşımaz**: CivilCraft'a örneğin E 6,150,000 N 2,080,000 değerlerinin ABD ölçü ayağı cinsinden Kaliforniya 6. bölge state plane koordinatları olduğunu söyler. Bunu bildiğinde:

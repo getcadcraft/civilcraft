@@ -2,7 +2,7 @@
 title: Verificările liniilor electrice
 summary: Ce verifică CivilCraft pe fiecare linie și cablu, mereu actualizat: distanțe libere, distanțe între faze, balansare, ridicare, sarcini pe suporturi și dimensionare, accesorii, odgoane, fundații, date lipsă, conexiuni, suprasarcini și cădere de tensiune.
 keywords: verificări, distanță liberă, distanță față de sol, obstacol, traversare, distanță între faze, balansarea izolatorului, ridicare, sarcină pe suport, sarcină nominală, dimensionare, fundație, odgon, tirant, accesoriu, traversă, cădere de tensiune, suprasarcină, date lipsă, deconectat
-from: e6a0da47
+from: 414c878e
 ---
 
 **Verificări** din secțiunea Linii electrice listează fiecare problemă: roșu pentru ce eșuează și chihlimbariu pentru avertismente. Faceți clic pe una pentru a selecta linia, suportul, cablul sau echipamentul la care se referă; suporturile și deschiderile care eșuează sunt încercuite cu roșu în plan cât timp spațiul de lucru este deschis.

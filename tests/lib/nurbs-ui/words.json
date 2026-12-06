@@ -534,6 +534,16 @@
     "solid.make: picks are optional.",
     "Seleccione las superficies que cierran el sólido ({have} seleccionadas), o pulse Crear para usar todas las superficies visibles que aún no están en un sólido."
   ],
+  "nurbs.ui.need.more_curve": [
+    "Pick more closed flat curves if you like ({have} picked): a curve inside another becomes a hole. Then press Make.",
+    "surface.planar: extra picks are optional.",
+    "Seleccione más curvas planas cerradas si quiere ({have} seleccionadas): una curva dentro de otra se vuelve un agujero. Luego pulse Crear."
+  ],
+  "nurbs.ui.planar.done": [
+    "Flat surface: {n} surface(s), area {area} mm², the curves lie within {flat} mm of one plane.",
+    "Status line after Flat surface.",
+    "Superficie plana: {n} superficie(s), área {area} mm², las curvas quedan a {flat} mm de un plano."
+  ],
   "nurbs.ui.solid.none": [
     "No solids yet. Make a box, cylinder or sphere, or group surfaces that close a volume.",
     "Empty Solids list.",
@@ -1003,5 +1013,75 @@
     "Largest fitting error {mm} mm.",
     "Tween: deviation of a fitted curve.",
     "Mayor error de ajuste: {mm} mm."
+  ],
+  "nurbs.ui.comb": [
+    "Curvature comb",
+    "Check box: draw a curvature comb on curves and surface edges.",
+    "Peine de curvatura"
+  ],
+  "nurbs.ui.iso": [
+    "Isocurves",
+    "Label of the isocurve count list.",
+    "Isocurvas"
+  ],
+  "nurbs.ui.iso_off": [
+    "Off",
+    "Isocurves: none drawn.",
+    "No"
+  ],
+  "nurbs.ui.comb_note": [
+    "Comb on {n} curves and edges, one scale: the longest tooth is a tenth of the biggest one. Largest curvature {k} 1/mm, which is a radius of {r} mm.",
+    "What the curvature comb shows, measured from the exact curves.",
+    "Peine en {n} curvas y bordes, a una sola escala: el diente más largo es una décima parte del más grande. Mayor curvatura {k} 1/mm, es decir un radio de {r} mm."
+  ],
+  "nurbs.ui.comb_flat": [
+    "Comb on {n} curves and edges: all of them are straight (no curvature).",
+    "The comb has nothing to show.",
+    "Peine en {n} curvas y bordes: todos son rectos (sin curvatura)."
+  ],
+  "nurbs.ui.iso.opt.dir": [
+    "Direction",
+    "Isocurve option.",
+    "Dirección"
+  ],
+  "nurbs.ui.iso.dir.u": [
+    "Along u",
+    "Isocurve direction: the curve runs in the u direction.",
+    "A lo largo de u"
+  ],
+  "nurbs.ui.iso.dir.v": [
+    "Along v",
+    "Isocurve direction: the curve runs in the v direction.",
+    "A lo largo de v"
+  ],
+  "nurbs.ui.iso.dir.both": [
+    "Both",
+    "Isocurve direction: one set each way.",
+    "Ambas"
+  ],
+  "nurbs.ui.iso.opt.at": [
+    "Where (0 to 1)",
+    "Isocurve option.",
+    "Dónde (0 a 1)"
+  ],
+  "nurbs.ui.iso.opt.count": [
+    "How many",
+    "Isocurve option.",
+    "Cuántas"
+  ],
+  "nurbs.ui.iso.opt.ends": [
+    "Include the edges",
+    "Isocurve option.",
+    "Incluir los bordes"
+  ],
+  "nurbs.ui.iso.done": [
+    "{n} curves made.",
+    "Status line after Isocurve.",
+    "Se crearon {n} curvas."
+  ],
+  "nurbs.ui.iso.trimmed": [
+    "The surface is trimmed: the curve runs over the whole surface under the trim.",
+    "Status line after Isocurve on a trimmed surface.",
+    "La superficie está recortada: la curva recorre toda la superficie bajo el recorte."
   ]
 }

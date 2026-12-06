@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file: assertions on stored settings (a hand-edited or damaged saved file): developer text, never shown in the panel flow */
 /**
  * os-setup.js — the settings of the Open solver cases add-on as plain data, and the reader that checks them (lib/opensolvers; suggestion 1309).
  * DOM-free, imports nothing. A host registers the reader for the file's key (PartCraft: part.studies['open-solvers']) so a file saved with the

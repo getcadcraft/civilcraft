@@ -2,7 +2,7 @@
 title: LandXML: के पढिन्छ र के लेखिन्छ
 summary: CivilCraft ले पढ्ने र लेख्ने LandXML 1.2 तत्त्व र विशेषताहरू, तत्व-तत्वअनुसार, र त्यसले छोड्ने सबै कुरा।
 keywords: landxml, xml, cgpoints, surface, tin, breaklines, boundary, alignment, coordgeom, profile, profalign, pvi, paracurve, pipenetworks, struct, pipe, planfeatures, planfeature, फिचर रेखा, स्कीमा
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft ले आधिकारिक नेमस्पेस र स्कीमा स्थानसहित LandXML 1.2 लेख्छ। यसले root element `LandXML` भएको कुनै पनि फाइल पढ्छ र तलका तत्वहरू तिनको नामबाट लिन्छ (नेमस्पेस उपसर्ग बेवास्ता गरिन्छ; संस्करण जाँचिँदैन)। यसको XML रिडरले पाँच मानक एन्टिटी र संख्यात्मक क्यारेक्टर सन्दर्भ मात्र स्वीकार्छ; यसले कहिल्यै DTD वा बाह्य फाइल लोड गर्दैन। चरणहरूका लागि हेर्नुहोस् [LandXML आदान-प्रदान](topic:landxml)।

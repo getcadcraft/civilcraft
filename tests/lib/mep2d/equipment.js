@@ -11,6 +11,8 @@
  *   equipSizeLabel(key, p)    → "1000x100"
  *   buildEquipment(key, p, k) → { ents, ports: [{ x, y, dx, dy, use, name }], box: { minX, maxX, minY, maxY } }   k = drawing units per mm
  *   equipBlockName(key, p)
+ *   equipParams(key, p)  → { width: 400, depth: 300 } the same figures under their own names (what a 3D reader wants)
+ *   equipMount(key)      → default height of the item's underside above the floor, mm (0 = on the floor)
  */
 import { L, poly, circle, rect } from './geom.js';
 import { extentOf } from './symbols.js';
@@ -42,6 +44,7 @@ const defs = {
       rect(x1 + a * 0.08, -b * 0.4, x2 - a * 0.08, b * 0.4), L(x1 + a * 0.08, -b * 0.4, x2 - a * 0.08, b * 0.4),
       // fan: a circle with the discharge triangle
       circle(fx, 0, r), L(fx, r, fx + r * 1.2, r), L(fx + r * 0.94, r * 0.34, fx + r * 1.2, r), L(fx + r * 1.2, r, fx + r * 1.2, r * 0.2)],
+      // i18n-ignore: port names are ids stored in the drawing's connection records (matched by name), not displayed words
       ports: [ductPort(-a / 2, 0, -1, 0, 'air in'), ductPort(a / 2, 0, 1, 0, 'air out'), pipePort(x1 + a * 0.12, b / 2, 0, 1, 'coil flow'), pipePort(x2 - a * 0.12, b / 2, 0, 1, 'coil return')] };
   } },
   boiler: { prefix: 'B', params: [['width', 600], ['depth', 600]], use: 'pipe', draw: (a, b) => {
@@ -64,6 +67,7 @@ const defs = {
   } },
   exchanger: { prefix: 'HX', params: [['length', 600], ['depth', 300]], use: 'pipe', draw: (a, b) => ({
     ents: [rect(-a / 2, -b / 2, a / 2, b / 2), poly([[-a / 2, 0], [-a * 0.25, b * 0.3], [0, -b * 0.3], [a * 0.25, b * 0.3], [a / 2, 0]])],
+    // i18n-ignore: port names are ids stored in the drawing's connection records (matched by name), not displayed words
     ports: [pipePort(-a / 2, b * 0.3, -1, 0, 'primary in'), pipePort(-a / 2, -b * 0.3, -1, 0, 'primary out'), pipePort(a / 2, b * 0.3, 1, 0, 'secondary out'), pipePort(a / 2, -b * 0.3, 1, 0, 'secondary in')],
   }) },
   diffuser: { prefix: 'SD', params: [['size', 600], ['', 0]], use: 'duct', draw: (a) => {
@@ -79,6 +83,37 @@ const defs = {
     const bars = [], n = Math.max(2, Math.min(12, Math.round(b / 75)));
     for (let i = 1; i < n; i++) bars.push(L(-a / 2, -b / 2 + (b * i) / n, a / 2, -b / 2 + (b * i) / n));
     return { ents: [rect(-a / 2, -b / 2, a / 2, b / 2), ...bars, L(-a / 2, -b / 2, a / 2, b / 2)],
+      ports: [ductPort(0, 0, 0, 0, 'neck'), ductPort(0, b / 2, 0, 1, 'side')] };
+  } },
+  // ---- 0.9.3: wall-hung boiler, manifold, round diffuser, register
+  boiler_wall: { prefix: 'WB', params: [['width', 400], ['depth', 300]], use: 'pipe', draw: (a, b) => {
+    const s = Math.min(a, b), xs = [-0.4, -0.2, 0, 0.2, 0.4], names = ['flow', 'return', 'gas', 'cold', 'hot'];
+    return { ents: [rect(-a / 2, -b / 2, a / 2, b / 2), rect(-a * 0.42, -b * 0.08, a * 0.42, b * 0.42), circle(-a * 0.2, b * 0.17, s * 0.12),
+      poly([[a * 0.05, b * 0.05], [a * 0.12, b * 0.32], [a * 0.19, b * 0.05], [a * 0.12, b * 0.12]], true), L(-a / 2, b / 2 - b * 0.06, a / 2, b / 2 - b * 0.06)],
+      // the pipes leave the bottom edge (the wall side is the top edge of the outline)
+      ports: xs.map((x, i) => pipePort(x * a, -b / 2, 0, -1, names[i])) };
+  } },
+  manifold: { prefix: 'MF', params: [['outlets', 4], ['', 0]], use: 'pipe', draw: (n) => {
+    const N = Math.max(2, Math.min(12, Math.round(n))), pitch = 100, W = N * pitch + 140, ents = [], ports = [];
+    ents.push(rect(-W / 2, 20, W / 2, 60), rect(-W / 2, -60, W / 2, -20));   // flow bar above, return bar below
+    // i18n-ignore: port names are ids stored in the drawing's connection records (matched by name), not displayed words
+    ports.push(pipePort(-W / 2, 40, -1, 0, 'flow in'), pipePort(-W / 2, -40, -1, 0, 'return out'));
+    for (let i = 0; i < N; i++) {
+      const x = -W / 2 + 70 + pitch * (i + 0.5);
+      ents.push(L(x - 20, 20, x - 20, -60), L(x + 20, -60, x + 20, -80));   // the flow outlet passes the return bar, the return outlet leaves it
+      ports.push(pipePort(x - 20, -60, 0, -1, 'flow ' + (i + 1)), pipePort(x + 20, -60, 0, -1, 'return ' + (i + 1)));
+    }
+    return { ents, ports };
+  } },
+  diffuser_round: { prefix: 'SD', params: [['diameter', 300], ['', 0]], use: 'duct', draw: (a) => {
+    const r = a / 2;
+    return { ents: [circle(0, 0, r), circle(0, 0, r * 0.68), circle(0, 0, r * 0.36), L(-r, 0, -r * 0.36, 0), L(r, 0, r * 0.36, 0), L(0, r, 0, r * 0.36), L(0, -r, 0, -r * 0.36)],
+      ports: [ductPort(0, 0, 0, 0, 'neck'), ductPort(-r, 0, -1, 0, 'side'), ductPort(r, 0, 1, 0, 'side'), ductPort(0, r, 0, 1, 'side'), ductPort(0, -r, 0, -1, 'side')] };
+  } },
+  register: { prefix: 'REG', params: [['width', 400], ['depth', 200]], use: 'duct', draw: (a, b) => {
+    const bars = [], n = Math.max(2, Math.min(10, Math.round(b / 50)));
+    for (let i = 1; i < n; i++) { const y = -b / 2 + (b * i) / n; bars.push(L(-a / 2 + a * 0.04, y - b * 0.03, a / 2 - a * 0.04, y + b * 0.03)); }
+    return { ents: [rect(-a / 2, -b / 2, a / 2, b / 2), rect(-a / 2 + a * 0.04, -b / 2 + b * 0.08, a / 2 - a * 0.04, b / 2 - b * 0.08), ...bars],
       ports: [ductPort(0, 0, 0, 0, 'neck'), ductPort(0, b / 2, 0, 1, 'side')] };
   } },
 };
@@ -97,9 +132,20 @@ export function parseEquipSize(key, textIn) {
   if (!m) return null;
   const a = Number(m[1]), b = m[2] !== undefined ? Number(m[2]) : d.params[1][1];
   if (!(a > 0) || a > 100000 || (two(key) && !(b > 0)) || b > 100000) return null;
+  if (key === 'manifold') return Number.isInteger(a) && a >= 2 && a <= 12 ? { a, b: 0 } : null;   // outlets: whole numbers 2 to 12
   return { a, b: two(key) ? b : 0 };
 }
 export const equipSizeLabel = (key, p) => (two(key) ? fmt(p.a) + 'x' + fmt(p.b) : fmt(p.a));
+/** The sizes under their own names: { width: 400, depth: 300 }, { outlets: 4 }. */
+export function equipParams(key, p) {
+  const d = defs[key], out = {};
+  if (!d || !p) return out;
+  d.params.forEach(([name], i) => { if (name) out[name] = i === 0 ? p.a : p.b; });
+  return out;
+}
+/** Default height of the underside above the finished floor, mm: the wall-hung boiler 1200, a radiator 150, a manifold 1200, ceiling terminals 2700; 0 = stands on the floor. */
+const MOUNT = { boiler_wall: 1200, radiator: 150, manifold: 1200, diffuser: 2700, diffuser_round: 2700, linear: 2700, register: 2100, grille: 2100, fancoil: 2400 };
+export const equipMount = (key) => MOUNT[key] ?? 0;
 export const equipBlockName = (key, p) => 'MEP_EQ_' + String(key).toUpperCase() + '_' + equipSizeLabel(key, p).replace(/\./g, '_').toUpperCase();
 
 export function buildEquipment(key, p, k = 1) {

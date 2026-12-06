@@ -2,10 +2,10 @@
  "format": "cadcraft-chain-table",
  "format_version": 2,
  "units": "mm",
- "standard_short": "catalogue dimensions for ISO 606 and ANSI B29.1 roller chain (cross-checked, not copied from the standards)",
- "standard": "ISO 606 (short-pitch transmission precision roller chain, A and B series) and ANSI/ASME B29.1 (precision power transmission roller chain), as published in manufacturers' catalogues and reference pages; edition not stated by the catalogues",
- "source": "Dimensions read from the public catalogues listed in `sources` on 2026-11-06 and cross-checked: a value is kept only where at least two catalogues print it. NOT copied from the standard itself; CadCraft does not hold ISO 606 or ASME B29.1. inches converted with 25.4 exactly.",
- "note": "pitch p, roller diameter d1 (maximum; for chains 25, 35, 04C, 06C the bushing diameter, they have no rollers), inner width b1 (ISO: width between inner plates, minimum; ANSI: nominal roller width), plate = inner (roller-link) plate height h2 (maximum, null when the catalogues disagree). Tolerance for \"the same value\": 0.06 mm (0.10 mm for plate). `checks` names the catalogues that agree on each number and, in `differ`, those that print something else. ANSI and ISO A-series twins (`twin`) are the same chain in two systems; their inner widths are different quantities (nominal vs minimum) and differ by up to 0.3 mm. Tip diameter, seat angle and tooth width are NOT in any source: they stay generator parameters in lib/chain/chain.mjs.",
+ "standard_short": "catalog dimensions for ISO 606 and ANSI B29.1 roller chain (cross-checked, not copied from the standards)",
+ "standard": "ISO 606 (short-pitch transmission precision roller chain, A and B series) and ANSI/ASME B29.1 (precision power transmission roller chain), as published in manufacturers' catalogs and reference pages; edition not stated by the catalogs",
+ "source": "Dimensions read from the public catalogs listed in `sources` on 2026-11-06 and cross-checked: a value is kept only where at least two catalogs print it. NOT copied from the standard itself; CadCraft does not hold ISO 606 or ASME B29.1. inches converted with 25.4 exactly.",
+ "note": "pitch p, roller diameter d1 (maximum; for chains 25, 35, 04C, 06C the bushing diameter, they have no rollers), inner width b1 (ISO: width between inner plates, minimum; ANSI: nominal roller width), plate = inner (roller-link) plate height h2 (maximum, null when the catalogs disagree). Tolerance for \"the same value\": 0.06 mm (0.10 mm for plate). `checks` names the catalogs that agree on each number and, in `differ`, those that print something else. ANSI and ISO A-series twins (`twin`) are the same chain in two systems; their inner widths are different quantities (nominal vs minimum) and differ by up to 0.3 mm. Tip diameter, seat angle and tooth width are NOT in any source: they stay generator parameters in lib/chain/chain.mjs.",
  "sources": {
   "AN1": {
    "name": "Sprocket Engineering Datasheet, \"Roller Chain Dimensions\" (ANSI chain numbers, inches; maker not named in the file)",
@@ -77,7 +77,7 @@
    "url": "https://webstore.ansi.org/standards/asme/asmeb292011r2022"
   },
   {
-   "what": "ISO 606:2015 is stated as the current (fourth) edition by a sprocket supplier; the catalogues above name ISO 606 / DIN 8187 / DIN 8188 / BS 228 without an edition",
+   "what": "ISO 606:2015 is stated as the current (fourth) edition by a sprocket supplier; the catalogs above name ISO 606 / DIN 8187 / DIN 8188 / BS 228 without an edition",
    "url": "https://chainsprocketchina.com/iso-sprockets/"
   }
  ],
@@ -91,17 +91,17 @@
   {
    "chain": "04C",
    "series": "A",
-   "reason": "no value for inner printed by two catalogues within tolerance (sources that print this chain: PTI)"
+   "reason": "no value for inner printed by two catalogs within tolerance (sources that print this chain: PTI)"
   },
   {
    "chain": "06C",
    "series": "A",
-   "reason": "no value for inner printed by two catalogues within tolerance (sources that print this chain: PTI)"
+   "reason": "no value for inner printed by two catalogs within tolerance (sources that print this chain: PTI)"
   },
   {
    "chain": "36A",
    "series": "A",
-   "reason": "no value for inner printed by two catalogues within tolerance (sources that print this chain: PTI)"
+   "reason": "no value for inner printed by two catalogs within tolerance (sources that print this chain: PTI)"
   }
  ],
  "rows": [

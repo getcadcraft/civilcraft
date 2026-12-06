@@ -27,7 +27,7 @@ Holders' names are personal data. They are kept in the drawing's own file and ar
 The check lists, for each parcel, the drawn area, the recorded area and the difference, and says whether the difference is within the tolerance you typed. It also reports:
 
 - parcels that share ground, with the area shared;
-- corners that lie close to a neighbor's line without being on it, which is what a common boundary drawn twice leaves behind;
+- corners that lie close to a neighbor's line without being on it, which is what a common boundary drawn twice leaves behind, and the area of the ground between two sides that face each other;
 - an outline that crosses itself;
 - a number used by more than one record, a parcel with no record, and a record with no parcel.
 
@@ -39,11 +39,25 @@ Tick the parcels, choose the change and press **Work it out**:
 
 - **Cut one parcel into equal lots**, or **cut lots of given areas off**, by parallel lines in a direction you give in degrees clockwise from north.
 - **Cut one parcel by a line** through two points.
-- **Make adjoining parcels one**. They must share a side.
+- **Cut one parcel along a bent line or curve**: type the points the cut passes through, one per line (easting, northing). A third number bends the piece that starts at that point into an arc: 0.5 bends it a little, 1 makes a half circle, and a positive number puts the arc to the right of the way you go. The cut must leave the parcel at both ends and cross its outline exactly twice.
+- **Cut one parcel along an arc** between two points, with a bulge you type, or **along the arc that leaves a given area** on the left of the way from the first point to the second. An arc is drawn as short chords within a millimeter of the true curve, and the areas are those of the chords.
+- **Make adjoining parcels one**. They must share a side. If joined they would enclose a gap that belongs to neither, the panel says how much ground that is and stops; tick **Join them even if that encloses ground neither has** to add it (the balance then shows it). Parcels that meet at a corner as well as along a side join into one outline that touches itself there, and the panel warns you.
 - **Move the line between two parcels** to a line through two points.
 - **Change the land use or zone**.
 
 The result is shown with the parcels before and after and a balance of ground, which should be nothing. **Your lot rules** are limits you type yourself (the smallest lot, the shortest street frontage); new lots are checked against them. **Keep as a proposal** stores it with the drawing. **Apply to the drawing** replaces the old parcels with the new ones, each with a record that names what it came from, as one undo step.
+
+## Parcel lineage
+
+Open **Parcel lineage** with a parcel ticked or chosen. It lists what the parcel was made from and what became of it, through every proposal applied in this drawing, with the proposal and the date. A change of land use or zone is listed beside the parcel it changed. **Save the lineage as text** writes it out. A parcel made by an older version of the add-on is followed only as far as its record's own "made from" list.
+
+## Snapping a walked outline
+
+Tick **Snap the walked outline to neighbors' corners and sides** under Field walk before adding a walk to the drawing as a parcel. Each corner within the gap tolerance of a neighbor's corner lands on it; failing that, on the nearest point of a neighbor's side. The message says how many corners moved.
+
+## In SuperCad Studio
+
+With **CivilCraft** open in SuperCad Studio, Land records runs on CivilCraft's drawing exactly as in CivilCraft itself, and the land book is part of CivilCraft's own file in the project. With **no app open**, Studio keeps the land in its own file of the project, Data/land-records/land.json: the parcels a walk or a proposal makes, the walk's survey points, the notes on the plan, the building masses and the land book. That file is saved with the project, in the .supercad (as a row of the plug-ins' files) and in the .ccproject (as a file), and opens again with it. Two things come with that: **Undo the last change** and **Redo** buttons at the top of the panel (the panel has no drawing to undo in), and no IFC reading, no MarkupCraft round trip, no GIS layers and no street lines (they need a drawing). A walk placed here lands on a site plane beside what is already there.
 
 ## Buildings and quantities
 

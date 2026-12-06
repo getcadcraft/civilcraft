@@ -2,7 +2,7 @@
 title: Objekt från linjer, kvar länkade
 summary: Gör läggning, en planterad yta, en rabatt, en häck, en gång, en mur, en kantsten, steg, en ramp, en plattform, ett dike eller en funktionslinje från en linje; objektet följer med när linjen flyttas, tills du bryter länken.
 keywords: från en linje, linjer, DWG, DXF, länk, länkad, följ, generera om, bryt länken, funktionslinje, funktionslinje från linjer, importerat lager, kontur, ritlinje, supercad studio
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Från en linje}} (Landskap › {{ui:Mer}}): klicka på en funktionslinje, eller på en linje eller kontur i ett importerat DWG/DXF-lager. En sluten linje kan bli läggning, en gräsmatta, en planterad rabatt, en äng, marktäckare, en bädd eller en plattform; en öppen linje kan bli en gång, en mur, en kantsten, steg (dess första och sista punkt), en ramp, en häck eller ett dike. Båda typerna kan bli en **funktionslinje**, utom en funktionslinje själv.

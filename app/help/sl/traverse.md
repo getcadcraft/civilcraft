@@ -2,7 +2,7 @@
 title: Vnesite poligonski vlak in ga prilagodite s pravilom kompasa
 summary: Vpišite kote ali smeri in razdalje, preverite kotno in linearno zaprtje ter natančnost, prilagodite s pravilom kompasa in postaje dodajte kot točke izmere ali zanko kot parcelo.
 keywords: poligonski vlak, zaprt poligonski vlak, zanka, koti desno, vzvratni pogled, smeri, razdalje, zaprtje, odstopanje zaprtja, natančnost, pravilo kompasa, bowditch, prilagoditev, zemljiška izmera
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Poligonski vlak je niz izmerjenih odsekov: na vsaki postaji sta podana kot (ali smer) in razdalja do naslednje. Kliknite **Vnesite poligonski vlak** pod **Poligonski vlak** v desnem podoknu, kadar nič ni izbrano.

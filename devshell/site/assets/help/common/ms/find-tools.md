@@ -2,7 +2,7 @@
 title: Cari alat atau tetapan
 summary: Tekan Ctrl+K dan taip beberapa huruf untuk menjalankan mana-mana alat, menukar tetapan atau membuka topik bantuan.
 keywords: cari, carian, palet arahan, buka pantas, jalankan arahan, ctrl k, cmd k, alat, tetapan, pintasan
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Setiap aplikasi mempunyai kotak carian untuk alatnya, tetapannya dan bantuan ini. Anda tidak perlu tahu di mana alat terletak dalam bar alat.

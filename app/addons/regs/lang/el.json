@@ -106,6 +106,8 @@
   "regs.auth.community": "Κοινότητα",
   "regs.where.egress": "Πόρτα διαφυγής",
   "regs.where.guard": "Κιγκλίδωμα",
+  "regs.where.door": "Πόρτα",
+  "regs.where.ramp": "Ράμπα",
   "regs.sheet.button": "Φύλλο σύνοψης κανονισμών",
   "regs.sheet.title": "Σύνοψη κανονισμών",
   "regs.sheet.file": "σύνοψη κανονισμών",

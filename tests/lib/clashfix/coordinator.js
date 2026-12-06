@@ -68,7 +68,7 @@ export function brief(model, result, d) {
   }
   const lim = {};
   for (const t of DISCIPLINES[d].tools) if (result.limits[t]) lim[t] = result.limits[t];
-  return { discipline: d, units: 'mm, z up', tools: DISCIPLINES[d].tools, limits: lim, gap: result.limits.gap, checks: DISCIPLINES[d].checks, clashes };
+  return { discipline: d, units: 'mm, z up', tools: DISCIPLINES[d].tools, limits: lim, gap: result.limits.gap, checks: DISCIPLINES[d].checks, clashes }; // i18n-ignore: units tag written into the export
 }
 
 export async function askAssistants(model, result, ask, { disciplines = DISCIPLINE_IDS } = {}) {

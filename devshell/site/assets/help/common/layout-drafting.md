@@ -12,7 +12,7 @@ Drafting is a layout for people who draw in 2D all day: the whole chrome is dark
 
 - **Top row:** the app mark and name, your quick-access tools (the ones this app has), the document name and the window buttons. The document name shows a dot while there are unsaved changes.
 - **Menu bar** under it, with the menus drafting programs use: {{ui:File}}, {{ui:Edit}}, {{ui:View}}, {{ui:Modify}}, {{ui:Tools}} and the rest the app has.
-- **Ribbon** under the menu bar. A tab that appears when something is selected lights up in the app's colour. The ribbon never wraps: what does not fit goes behind a {{ui:⋯}} button.
+- **Ribbon** under the menu bar. A tab that appears when something is selected lights up in the app's color. The ribbon never wraps: what does not fit goes behind a {{ui:⋯}} button.
 - **Over the drawing:** the view label at the top left, the navigation bar at the right edge and the axes at the bottom left. An app with a 3D view also gets a view cube at the top right. Between them the drawing keeps the pointer.
 - **Command line:** in an app that has one (CadCraft), the app's own command bar stays where it was: Drafting does not add a second one.
 - **Bottom:** the Model and sheet tabs, and a row of mode toggles ({{ui:Grid}}, {{ui:Snap}}, {{ui:Ortho}}, {{ui:Polar}} and the others the app has) with the app's messages beside them. A toggle the app does not have is simply not there.

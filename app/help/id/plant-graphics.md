@@ -2,7 +2,7 @@
 title: Grafik tanaman menurut skala, simbol sendiri, dan tanaman 3D
 summary: Cara tanaman digambar di denah pada setiap skala gambar dan tingkat detail, serta cara sebuah rekaman tanaman mendapatkan simbol sendiri (SVG, atau blok DXF/DWG) dan model 3D sendiri (OBJ, STL, atau GLB).
 keywords: grafik tanaman, simbol tanaman, simbol menurut skala, tingkat detail, level detail, lingkaran sederhana, garis tepi, simbol rinci, simbol sendiri, blok, svg, dxf, dwg, tanaman 3d, model 3d sendiri, obj, stl, glb, gltf, model pohon, tanaman dalam 3d
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Simbol denah menurut skala

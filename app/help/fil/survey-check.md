@@ -2,7 +2,7 @@
 title: I-check ang survey drawing sa import
 summary: Basahin ang mga level na nakasulat bilang text o sa block attributes bilang survey point, at i-check ang DWG o DXF para sa maling unit, walang coordinate system, malayong origin, patag na contour, kakaibang level, at dobleng point bago gumawa ng lupa mula rito.
 keywords: survey check, import check, survey levels, spot levels, text levels, level bilang text, attributes, units, coordinate system, malayo sa origin, contours sa zero, outliers, duplicate points, problems, landscape architect, survey drawing
-from: d46acd24
+from: 32563ff1
 ---
 
 Maaaring mukhang tama ang isang survey drawing pero mali pa rin para sa isang lupa: maaaring hula lang ang unit nito, patag na nakalagay sa taas na 0 ang mga contour nito, o nakasulat bilang text ang mga level na hindi naman geometry. Binabasa ng seksyong **Survey levels at check** ng dialog na {{ui:Linework}} (tingnan ang [Buksan ang DWG o DXF bilang linework](topic:open-dwg-dxf)) ang mga level na iyon at sinasabi kung ano ang mukhang mali bago idagdag ang anuman.

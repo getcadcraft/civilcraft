@@ -34,7 +34,7 @@ export const SOURCE = {
    "sha256": "838fd7675e7ef4f824c84d0142c1eaddf0a72ddd9876b8191acf751c6f19f358"
   }
  ],
- "licence": "ISO Customer Licence Agreement, https://www.iso.org/terms-conditions-licence-agreement.html#Customer-Licence ; the XSD files are not redistributed here",
+ "licence": "ISO Customer License Agreement, https://www.iso.org/terms-conditions-licence-agreement.html#Customer-Licence ; the XSD files are not redistributed here",
  "builtBy": "tools/buslab/build-v2g-grammar.mjs"
 };
 export const SETS = {"app":["urn:iso:15118:2:2010:AppProtocol"],"iso2":["urn:iso:15118:2:2013:MsgDef","urn:iso:15118:2:2013:MsgBody","urn:iso:15118:2:2013:MsgDataTypes","urn:iso:15118:2:2013:MsgHeader","http://www.w3.org/2000/09/xmldsig#"]};

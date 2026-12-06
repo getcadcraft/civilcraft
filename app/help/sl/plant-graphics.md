@@ -2,7 +2,7 @@
 title: Grafika rastlin glede na merilo, lastni simboli in rastline v 3D
 summary: Kako so rastline narisane v tlorisu pri vsakem merilu risbe in stopnji podrobnosti ter kako zapis rastline dobi lasten simbol (SVG ali blok DXF/DWG) in lasten 3D model (OBJ, STL ali GLB).
 keywords: grafika rastlin, simbol rastline, simbol glede na merilo, stopnja podrobnosti, podrobnost, preprost krog, obris, podroben simbol, lasten simbol, blok, svg, dxf, dwg, 3d rastlina, lasten 3d model, obj, stl, glb, gltf, model drevesa, rastline v 3d
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Simboli v tlorisu glede na merilo

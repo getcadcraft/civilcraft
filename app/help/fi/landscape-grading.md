@@ -2,7 +2,7 @@
 title: Maiseman tasaaminen
 summary: Tasanteet, maavallit, laskuojat ja vapaa tasaus korkeuspisteillä ja korkeuskäyrillä, joita vedät, leikkaus ja penger elävinä, rinneanalyysi, virtausnuolet ja allas — kaikki CivilCraftin suunnitellussa pinnassa.
 keywords: tukimuuri, tukimuurit, pystysuora sivu, seinä luiskan sijaan, luiska sivuittain, penger, maiseman tasaus, tasanne, terassi, alusta, maavalli, kumpu, laskuoja, korkeuspiste, korkeuskäyrät, muokkaa korkeuskäyriä, leikkaus ja penger, maanrakennus, rinneanalyysi, esteettömyys, jyrkät rinteet, virtausnuolet, kuivatus, allas, lätäkkö
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Kaikki tässä tasataan **suunniteltuun pintaan** samalla tasauksella kuin alustat ja käytävät. **Nykyistä maanpintaa** ei koskaan muuteta, ja Maanrakennus laskee sen kaiken. Tasaus-valikko on Maisema-ryhmässä.

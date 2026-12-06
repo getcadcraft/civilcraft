@@ -2,7 +2,7 @@
 title: स्याग र तनाव
 summary: तपाईंका लोड केसहरू (तापक्रम, हावा, बरफ) र तनाव सीमाहरू, CivilCraft ले हरेक खण्डको तनाव कसरी निकाल्छ, र स्ट्रिङ्गिङ तालिकाहरू।
 keywords: sag, tension, load case, temperature, wind, ice, asymmetric ice, ruling span, equivalent span, change of state, catenary, stringing table, breaking strength, everyday stress, स्याग, तनाव, लोड केस, तापक्रम, हावा, बरफ, असममित बरफ, नियन्त्रक स्प्यान, समतुल्य स्प्यान, अवस्था परिवर्तन, क्याटेनरी, स्ट्रिङ्गिङ तालिका, टुट्ने बल, दैनिक तनाव
-from: f8876c35
+from: 4552e705
 ---
 
 ## लोड केसहरू र सीमाहरू

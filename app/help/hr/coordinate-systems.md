@@ -2,7 +2,7 @@
 title: Postavljanje koordinatnog sustava projekta
 summary: Recite u kojem je koordinatnom sustavu snimka, pa CivilCraft prikazuje zemljopisnu širinu i dužinu, smješta GIS datoteke i slojeve karte te piše .prj datoteke. Odaberite po kodu, po nazivu, prema samim koordinatama ili iz .prj datoteke.
 keywords: koordinatni sustav, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, projekcija, prj, wkt, datum, zemljopisna širina, zemljopisna dužina, lat long, geografski, mreža, georeferenciranje, georeferenca, dodjela koordinatnog sustava
-from: 964250e2
+from: 59e0938e
 ---
 
 Koordinate projekta su obični brojevi dok ne kažete što znače. Postavljanje koordinatnog sustava **nikad ništa ne pomiče**: samo CivilCraftu kaže da su, na primjer, E 6,150,000 N 2,080,000 koordinate State Plane zone 6 u Kaliforniji u US survey feet. Kad to zna:

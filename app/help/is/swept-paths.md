@@ -2,7 +2,7 @@
 title: Beygjuferlar ökutækja
 summary: Aktu ökutæki með allt að þremur eftirvögnum eftir eiginlínu eða veglínu, áfram eða afturábak, og sjáðu svæðið sem það sveiflar yfir, hjólaferla þess, stýri og hvar það brettist saman (jackknife).
 keywords: beygjuferill, beygjusniðmát, ökutækjarakning, hönnunarökutæki, vörubíll, rúta, eftirvagn, hálfeftirvagn, bakkað, bakk, jackknife, liðun, stýrislás, útsveifla, hjólaferill, hleðslubryggja, beygjuradíus
-from: 8caafb8a
+from: b5632960
 ---
 
 Beygjuferill keyrir ökutæki eftir línu og sýnir landið sem líkami þess fer yfir. Notaðu hann til að athuga hvort vörubíll geti tekið beygju, náð að hleðslubryggju eða bakkað eftirvagni í stöðu án þess að fara af hellulögninni.

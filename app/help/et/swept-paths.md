@@ -2,7 +2,7 @@
 title: Sõiduki sõidutrajektoorid
 summary: Sõida sõidukiga kuni kolme haagisega mööda joont või trassi, edasi või tagurpidi, ning vaata, millist ala see läbib, selle rattarada, roolimist ja kohta, kus see lõigub kokku.
 keywords: sõidutrajektoor, pöörde trajektoor, sõiduki jälgimine, pöörde šabloon, projekteerimissõiduk, veoauto, buss, haagis, poolhaagis, tagurpidi sõit, tagurdamine, kokkulõikumine, liigendus, roolilukk, tagumise ratta nihe, rattarada, laadimisrampi, pöörderaadius
-from: 8caafb8a
+from: b5632960
 ---
 
 Sõidutrajektoor sõidutab sõidukit mööda joont ja näitab maapinda, mida selle keha läbib. Kasuta seda, et kontrollida, kas veoauto saab nurga, jõuab laadimisrampi või saab haagise tagurdada kohale, ilma et sõiduk katendilt välja läheks.

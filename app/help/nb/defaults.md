@@ -2,7 +2,7 @@
 title: Startverdier og plassholdere
 summary: Hver verdi CivilCraft starter med, for nye prosjekter, visning, veglinjer, byggeplater, korridorer, rørnett, volumer og plott, og hvilke som er plassholdere som må erstattes.
 keywords: standardverdier, startverdier, innstillinger, plassholdere, prosjekteringskrav, standarder, regler, forutsetninger
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft har ingen innstillingsdialog eller mal. Dette er verdiene ting starter med. Verdier merket **plassholder** er ikke hentet fra noen standard: erstatt dem med prosjektets egne krav før du stoler på en kontroll eller en mengde.

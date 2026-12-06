@@ -2,7 +2,7 @@
 title: Prikaz slojev zemljevida pod načrtom
 summary: Postavite georeferencirano sliko, ploščice zemljevida, strežnik WMS ali WMTS ali kartografsko storitev pod načrt kot kontekst lokacije, z nastavitvijo interneta, neprosojnostjo, vrstnim redom in navedbo avtorja.
 keywords: sloji zemljevida, podlaga, osnovni zemljevid, ozadje, zračni posnetek, ortofoto, satelitska slika, raster, world file, pgw, jgw, tfw, wld, geotiff, georeferencirana slika, xyz, ploščice, slippy map, wms, wmts, getcapabilities, kartografska storitev, rest, mapserver, imageserver, usgs, national map, navedba avtorja, neprosojnost
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Sloji zemljevida so slike, narisane pod vaš načrt: zračni posnetek z možno world datoteko ali zemljevidi s strežnikov na internetu. So zgolj kontekst lokacije na zaslonu: **niso** v izrisih PDF, izvozih DXF ali DWG ali v 3D pogledu.

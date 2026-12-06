@@ -2,7 +2,7 @@
 title: Unesi poligonski vlak i izravnaj ga pravilom kompasa
 summary: Unesite uglove ili pravce i dužine, proverite ugaono i linearno zatvaranje i tačnost, izravnajte pravilom kompasa i dodajte tačke kao geodetske tačke ili petlju kao parcelu.
 keywords: poligonski vlak, zatvoren poligonski vlak, petlja, uglovi desno, unazadna tačka, pravci, dužine, zatvaranje, odstupanje zatvaranja, tačnost, pravilo kompasa, bowditch, izravnanje, geodetsko snimanje
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Poligonski vlak je niz izmerenih pravaca: na svakoj tački stajanja nalaze se ugao (ili pravac) i dužina do sledeće tačke. Kliknite **Unesi poligonski vlak** pod **Poligonski vlak** u desnom panelu kada ništa nije izabrano.

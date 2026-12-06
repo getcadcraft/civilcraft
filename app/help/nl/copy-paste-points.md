@@ -2,7 +2,7 @@
 title: Opmeetpunten selecteren, kopiëren en plakken
 summary: Selecteer opmeetpunten met een klik, Shift en een kader, of allemaal tegelijk; kopieer, knip, plak, plak op dezelfde plaats, dupliceer en verwijder ze met nieuwe puntnummers die nooit botsen; plak puntrijen van en naar een spreadsheet.
 keywords: kopiëren, plakken, knippen, dupliceren, punten verwijderen, punten selecteren, alles selecteren, kaderselectie, venster, klembord, spreadsheet, csv, hernummeren, puntnummers, plakken op dezelfde plaats, klonen, uitzetten
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Opmeetpunten kunnen binnen een project worden gekopieerd en geplakt, tussen projecten in twee browsertabbladen, en van en naar een spreadsheet. Elke wijziging is één ongedaan-stap, en het oppervlak wordt meteen opnieuw opgebouwd uit de nieuwe punten.

@@ -44,7 +44,7 @@ export function readLayerMap(text) {
   return { map: { format: FORMAT, layers }, problems };
 }
 
-export function writeLayerMapText(map) { return '# CadCraft layer map: name layer/datatype [colour] [purpose]\n' + map.layers.map((l) => [l.name, l.gds[0] + '/' + l.gds[1], l.color, l.purpose].filter(Boolean).join(' ')).join('\n') + '\n'; }
+export function writeLayerMapText(map) { return '# CadCraft layer map: name layer/datatype [color] [purpose]\n' + map.layers.map((l) => [l.name, l.gds[0] + '/' + l.gds[1], l.color, l.purpose].filter(Boolean).join(' ')).join('\n') + '\n'; }
 export function writeLayerMapJson(map) { return JSON.stringify({ format: FORMAT, name: map.name, note: map.note, layers: map.layers.map((l) => ({ name: l.name, gds: l.gds, color: l.color, purpose: l.purpose })) }, null, 1) + '\n'; }
 
 /** A steady, readable colour for a layer nobody named (golden-angle hues). */

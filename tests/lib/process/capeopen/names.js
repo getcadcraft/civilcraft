@@ -109,7 +109,7 @@ export function casValid(cas) {
  * answer on 2026-11-03 (https://forum.colan.org/viewtopic.php?p=2605); false = from memory, compare with the type library.
  */
 export const CATIDS = {
-  CAPEOPEN_COMPONENT: { guid: '{678C09A1-7D66-11D2-A67D-00105A42887F}', what: 'CAPE-OPEN process modelling component', checked: true },
+  CAPEOPEN_COMPONENT: { guid: '{678C09A1-7D66-11D2-A67D-00105A42887F}', what: 'CAPE-OPEN process modeling component', checked: true },
   UNIT_OPERATION: { guid: '{678C09A5-7D66-11D2-A67D-00105A42887F}', what: 'Unit operation', checked: true },
   CONSUMES_THERMO: { guid: '{4150C28A-EE06-403F-A871-87AFEC38A249}', what: 'Consumes thermodynamics', checked: true },
   SUPPORTS_THERMO_11: { guid: '{4667023A-5A8E-4CCA-AB6D-9D78C5112FED}', what: 'Supports Thermo 1.1', checked: true },

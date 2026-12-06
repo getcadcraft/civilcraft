@@ -2,7 +2,7 @@
 title: একটি স্তরকে অ্যাট্রিবিউট অনুযায়ী স্টাইল দিন
 summary: একটি ফিল্ডের মান অনুযায়ী GIS স্তরের বৈশিষ্ট্যে রং দিন (প্রতি মানে একটি রং, বা সংখ্যার পরিসর অনুযায়ী), একটি সংখ্যা অনুযায়ী বিন্দুর আকার দিন, বহুভুজ রঙিন করুন এবং প্ল্যানে একটি লিজেন্ড দেখান।
 keywords: symbology, স্টাইল, style, রং, colour, color, শ্রেণিবদ্ধ, categorized, গ্রেডুয়েটেড, graduated, অনন্য মান, unique values, সমান ব্যবধান, equal interval, কোয়ান্টাইল, quantile, প্রাকৃতিক বিভাজন, natural breaks, jenks, র‍্যাম্প, ramp, রঙান্ধতা, colour blind, লিজেন্ড, legend, আকার, size, বিন্দু, points, কোরোপ্লেথ, choropleth, শ্রেণি, classes, gis
-from: a3a69add
+from: 258e935b
 ---
 
 একটি স্তরের **তিন বিন্দু** মেনু GIS স্তরের তালিকায় খুলুন এবং {{ui:Style by attribute…}} বেছে নিন।

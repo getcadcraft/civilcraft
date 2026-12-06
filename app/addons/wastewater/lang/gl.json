@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "ww.name": "Tratamento de augas",
   "ww.lede": "Dimensione unha planta de lodos activados (o modelo ASM1 publicado) ou resolva as ecuacións de deseño, e despois sitúe cada tanque no terreo a partir do seu volume e da altura da auga. Axuda de estudo, non unha aprobación de enxeñaría: as constantes do ASM1 están introducidas e aínda non as revisou un enxeñeiro.",
   "ww.place": "Situar os tanques no terreo",

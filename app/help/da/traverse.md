@@ -2,7 +2,7 @@
 title: Angiv et polygontræk og udjævn det med Bowditch-reglen
 summary: Skriv markvinkler eller retninger og afstande, kontrollér vinkel- og længdelukkefejlen og præcisionen, udjævn efter Bowditch-reglen, og tilføj stationerne som punkter eller sløjfen som matrikel.
 keywords: polygontræk, lukket polygontræk, sløjfe, vinkler til højre, bagudsigt, retninger, afstande, lukkefejl, præcision, Bowditch-reglen, udjævning, måling
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Et polygontræk er en række målte strækninger: ved hver station en vinkel (eller en retning) og en afstand til den næste. Klik på **Angiv et polygontræk** under **Polygontræk** i højre panel, når intet er valgt.

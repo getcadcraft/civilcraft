@@ -1,70 +1,74 @@
 ---
-title: Schnittlinien und Querprofile
-summary: Querprofile rechtwinklig zu einer Trasse schneiden, das Gelände, die Planung sowie Abtrag und Auftrag an jeder Station ansehen und Volumen nach der Methode der mittleren Endflächen erhalten.
-keywords: Massenförderdiagramm, Massenlinie, Ausgleichspunkt, Schwund, Auflockerung, Förderweite, Entnahme, Deponie, Querprofilblätter, Querprofile PDF, Querprofile, Schnittlinien, Querprofilansicht, Abtrag, Auftrag, Flächen, mittlere Endflächen, Erdmassen, Station, Versatz, CSV
-from: 09639ce2
+title: Probenlinien und Querprofile
+summary: Querprofile rechtwinklig zu einer Trasse schneiden, an jeder Station das Gelände, den Entwurf und Abtrag und Auftrag sehen und Volumen nach dem Verfahren der mittleren Endflächen erhalten.
+keywords: Massenlinie, Massendiagramm, Ausgleichspunkt, Schrumpfung, Auflockerung, Transportweite, Entnahme, Deponie, Querprofilblätter, Querprofile PDF, Querprofile, Probenlinien, Querprofilansicht, Abtrag, Auftrag, Flächen, Verfahren der mittleren Endflächen, Endflächenvolumen, Erdarbeiten, Station, Versatz, CSV
+from: 3596db96
 ---
 
-Ein Querprofil zeigt die Straße so, wie sie gebaut wird: quer zur Trasse an einer Station, das bestehende Gelände, die Planung (der Korridor oder Bauplatz, modelliert) und den Abtrag und Auftrag dazwischen.
+Ein Querprofil zeigt die Straße so, wie sie gebaut wird: quer zur Trasse an einer Station, das Bestandsgelände, den Entwurf (der Korridor oder das Plateau, in die Modellierung eingefügt) und den Abtrag und Auftrag dazwischen.
 
-## Schnittlinien hinzufügen
+## Probenlinien hinzufügen
 
-1. Wählen Sie eine Trasse. Klicken Sie in den **Eigenschaften** unter **Schnittlinien** auf {{ui:Schnittlinien hinzufügen}}.
-2. Setzen Sie **Abstand** (der Abstand: zum Start 50 ft oder 20 m), **Breite links** und **Breite rechts** (wie weit jedes Querprofil von der Achse reicht).
-3. Um an einer bestimmten Station zu schneiden, geben Sie sie in **Station hinzufügen** ein (zum Beispiel `2+35`) und drücken Sie {{key:Enter}}.
+1. Wählen Sie **Geometrie > Querprofile > Schnittlinien...** (oder geben Sie SAMPLELINES ein). Ist eine Trasse gewählt, öffnet sich das Fenster mit ihr; andernfalls klicken Sie im Plan auf eine Trasse (Esc bricht ab). Klicken Sie im Fenster auf {{ui:Schnittlinien hinzufügen}}. Die Eigenschaften der Trasse zeigen den Abstand in einer Zeile mit einer Schaltfläche **Schnittlinien öffnen**.
+2. Legen Sie **Jede** fest (den Abstand: zu Beginn 50 ft oder 20 m), **Linke Breite** und **Rechte Breite** (wie weit jedes Querprofil von der Achse reicht).
+3. Um ein Querprofil bei einer bestimmten Station zu schneiden, tippen Sie sie unter **Station hinzufügen** ein (zum Beispiel `2+35`) und drücken Sie {{key:Enter}}.
 
-Querprofile werden bei jedem ganzen Vielfachen des Abstands, an beiden Enden der Trasse, am Anfang und am Ende jeder Kurve (PC und PT) und an den Stationen, die Sie hinzufügen, geschnitten. Die Schnittlinien erscheinen im Plan als graue Linien quer zur Trasse; sie gehen auch in DXF, DWG und PDF auf den Layer C-ROAD-SCTN. Jede Änderung ist ein Schritt: {{key:Mod+Z}} macht sie rückgängig.
+Querprofile werden bei jedem ganzen Vielfachen des Abstands geschnitten, an beiden Enden der Trasse, am Anfang und Ende jedes Bogens (PC und PT) und an den Stationen, die Sie hinzufügen. Die Probenlinien erscheinen im Plan als graue Linien quer zur Trasse; sie gehen auch in DXF, DWG und PDF auf dem Layer C-ROAD-SCTN hinaus. Jede Änderung ist ein Schritt: {{key:Mod+Z}} macht sie rückgängig.
 
 ## Die Querprofilansicht
 
-Öffnen Sie sie mit {{ui:Querprofilansicht}} in den **Eigenschaften** der Trasse, mit {{ui:Querprofile}} unter **Geländemodell** › {{ui:Mehr}} oder mit {{key:X}}. Sie nimmt den Platz der Längsschnittansicht unter dem Plan ein.
+Öffnen Sie sie mit {{ui:Querprofilansicht}} in den **Eigenschaften** der Trasse, mit {{ui:Querprofile}} unter **Geländemodell** › {{ui:Mehr}} oder mit {{key:X}}. Sie tritt an die Stelle der Längsschnittansicht unter dem Plan.
 
-- Blättern Sie mit den Pfeilen in ihrer Leiste, in der Stationsliste oder mit {{key:Left}} und {{key:Right}}, wenn die Querprofilansicht den Fokus hat ({{key:Home}} und {{key:End}} für das erste und das letzte).
-- Die graue Linie ist das bestehende Gelände, die rote Linie die Planung. Abtrag ist orange, Auftrag grün schattiert. Korridorpunkte sind markiert: CL (Achse), EOP (Fahrbahnkante), SH (Bankett) und DL (Böschungslinie).
-- Die Kopfzeile nennt die Station, die Abtrags- und Auftragsflächen dieses Querprofils und die vertikale Überhöhung. **Einpassen** füllt das Feld; wählen Sie 1×, um das Querprofil im wahren Maßstab zu sehen.
+- Blättern Sie mit den Pfeilen in ihrer Leiste, der Stationsliste oder mit {{key:Left}} und {{key:Right}}, wenn die Querprofilansicht den Fokus hat ({{key:Home}} und {{key:End}} für das erste und das letzte).
+- Die graue Linie ist das Bestandsgelände, die rote Linie der Entwurf. Abtrag ist orange schraffiert, Auftrag grün. Korridorpunkte sind markiert: CL (Achse), EOP (Fahrbahnrand), SH (Bankett) und DL (Abtragslinie).
+- Die Kopfzeile gibt die Station, die Flächen von Abtrag und Auftrag dieses Querprofils und die Überhöhung an. **Einpassen** füllt das Feld; wählen Sie 1×, um das Querprofil maßstabsgetreu zu sehen.
 - Die dicke Linie im Plan zeigt, welches Querprofil auf dem Bildschirm ist.
-- **Zoomen und verschieben:** Das Rad zoomt um den Zeiger, und Ziehen verschiebt die Ansicht. {{ui:Einpassen}} (oder {{key:F}}, oder ein Doppelklick) passt das ganze Querprofil wieder ein.
+- **Zoomen und Verschieben:** Das Mausrad zoomt um den Zeiger, und Ziehen verschiebt die Ansicht. {{ui:Einpassen}} (oder {{key:F}} oder ein Doppelklick) passt das ganze Querprofil wieder ein.
 
-## Im Querprofil messen
+## In einem Querprofil messen
 
-1. Klicken Sie in der Querprofilleiste auf {{ui:Messen}} oder drücken Sie {{key:M}}. Der Hinweis sagt: „Ersten Punkt anklicken, dann zweiten.“
+1. Klicken Sie in der Leiste des Querprofils auf {{ui:Messen}} oder drücken Sie {{key:M}}. Der Hinweis lautet „Klicken Sie den ersten Punkt, dann den zweiten.“
 2. Klicken Sie zwei Punkte an. Jeder rastet am Ende einer Linie oder an einem Korridorpunkt (CL, EOP, SH, DL) ein; halten Sie {{key:Alt}} für einen freien Punkt.
-3. Die Anzeige gibt die horizontale Strecke (ΔH), den vertikalen Abstand (ΔV), die Neigung in Prozent mit ihrem Verhältnis und die gerade Länge, in den Projekteinheiten.
+3. Die Anzeige gibt die waagerechte Strecke (ΔH), den senkrechten Abstand (ΔV), das Gefälle in Prozent mit seinem Verhältnis und die gerade Länge in den Einheiten des Projekts.
 
-Klicken Sie erneut, um eine neue Messung zu beginnen. {{key:Esc}} löscht sie, und {{key:M}} schaltet Messen aus.
+Ein weiterer Klick beginnt eine neue Messung. {{key:Esc}} löscht sie, und {{key:M}} schaltet Messen aus.
 
 ## Querprofilblätter
 
-{{ui:Querprofilblätter (PDF)}} unter **Schnittlinien** legt jedes Querprofil auf PDF-Seiten, in Reihen von links nach rechts und von oben nach unten in Stationsreihenfolge. Wählen Sie das **Papier**, den **Planmaßstab** (den horizontalen Maßstab der Querprofile) und die **Profilüberhöhung** (1×, 2×, 5× oder 10×); der Dialog sagt, wie viele Querprofile auf eine Seite passen und wie viele Seiten das ergibt.
+{{ui:Querprofilblätter (PDF)}} unter **Probenlinien** setzt jedes Querprofil auf PDF-Seiten, in Reihen von links nach rechts und von oben nach unten in der Reihenfolge der Stationen. Wählen Sie das **Papier**, den **Planmaßstab** (den waagerechten Maßstab der Querprofile) und die **Überhöhung im Längsschnitt** (1×, 2×, 5× oder 10×); der Dialog sagt, wie viele Querprofile auf eine Seite passen und wie viele Seiten das ergibt.
 
-Jedes Querprofil zeigt ein Raster mit Versätzen und Höhen, das Gelände (gestrichelt), die Planung, Abtrag und Auftrag (orange und grün schattiert), die Korridorpunkte und darunter seine Station sowie seine Abtrags- und Auftragsflächen. Alle Querprofile auf den Blättern werden gleich groß gezeichnet, hoch genug für das größte. Passt das bei Ihrer Überhöhung nicht auf die Seite, verwendet CivilCraft das größte, das passt, und sagt es. Der Titelstreifen nennt die Trasse, die Stationen auf dieser Seite, die Maßstäbe und „Blatt 1 von 3“.
+Jedes Querprofil zeigt ein Raster mit Abständen und Höhen, das Gelände (gestrichelt), den Entwurf, Abtrag und Auftrag (orange und grün schraffiert), die Korridorpunkte und darunter seine Station und seine Flächen von Abtrag und Auftrag. Alle Querprofile auf den Blättern sind gleich groß gezeichnet, hoch genug für das größte; passt das bei Ihrer Überhöhung nicht auf die Seite, nimmt CivilCraft das größte, das passt, und sagt es. Der Titelstreifen nennt die Trasse, die Stationen auf dieser Seite, die Maßstäbe und „Blatt 1 von 3“.
 
-## Worauf Abtrag und Auftrag gemessen werden
+## Worauf Abtrag und Auftrag bezogen werden
 
-Ein Korridor kann Schichten unter der Fahrbahn haben: Fahrbahnschichten, Komponenten einer Vorlage, Gleis. Die Auswahl **Volumen gemessen bis** in der Querprofilleiste bestimmt, bis wohin Abtrag und Auftrag reichen:
+Ein Korridor kann Schichten unter der Fahrbahn haben: Deckschichten, Komponenten der Vorlage, Gleis. Die Auswahl **Massen bezogen auf** in der Querprofilleiste bestimmt, worauf sich Abtrag und Auftrag beziehen:
 
-- **Untere Fläche** (der Start): bis zur Unterseite dieser Komponenten, sodass der Abtrag die Tiefe des Fahrbahnaufbaus einschließt.
-- **Obere Fläche**: nur bis zur Oberkante der Planung, wie früher, bevor Komponenten mitgezählt wurden.
+- **Unterste Oberfläche** (der Ausgangswert): bis zur Unterseite dieser Komponenten, sodass der Abtrag die Tiefe des Straßenaufbaus einschließt. Die Unterseite der Schichten einer Geländevorlage zählt genauso (Oberboden auf einem Plateau, Schotter unter einem Parkplatz), und die Erdmassensummen folgen dem ebenfalls.
+- **Oberste Oberfläche**: nur bis zur Oberkante des Entwurfs, wie früher, als Komponenten nicht gezählt wurden.
 
-Die Flächen in der Kopfzeile, die Volumen darunter, die CSV und die Massenförderung folgen dieser Wahl, und sie wird mit dem Projekt gespeichert.
+Die Flächen in der Kopfzeile, die Volumen darunter, die CSV und die Massenlinie richten sich alle nach dieser Wahl, und sie wird mit dem Projekt gespeichert.
 
-## Volumen nach mittleren Endflächen
+## Volumen nach dem Verfahren der mittleren Endflächen
 
-Zwischen zwei benachbarten Querprofilen ist das Volumen der Mittelwert ihrer beiden Flächen mal dem Abstand ihrer Stationen. Die Leiste zeigt die Summen für die Trasse, und {{ui:CSV}} lädt die Flächen und Volumen jedes Querprofils mit laufenden Summen (Kubikyards bei Fuß-Projekten, Kubikmeter bei metrischen).
+Zwischen zwei benachbarten Querprofilen ist das Volumen der Mittelwert ihrer beiden Flächen mal dem Abstand zwischen ihren Stationen. Die Leiste zeigt die Summen für die Trasse, und {{ui:CSV}} lädt die Flächen und Volumen jedes Querprofils mit laufenden Summen herunter (Kubikyard bei Projekten in Fuß, Kubikmeter bei metrischen).
 
-**Eigenschaften** zeigt dieselben Summen neben den Volumen nach dem Rasterverfahren aus [Erdmassen](topic:volumes). Die beiden sind verschiedene Näherungen: Engere Querprofile bringen sie näher zusammen, und auf einer geraden Straße in flachem Gelände sind sie gleich.
+**Eigenschaften** zeigen dieselben Summen neben den Volumen nach dem Rasterverfahren aus [Erdmassen](topic:volumes). Die beiden sind verschiedene Näherungen: Nähere Querprofile bringen sie näher zusammen, und auf einer geraden Straße in ebenem Gelände sind sie gleich.
 
 :::note
-Abtrag und Auftrag werden nur innerhalb der modellierten Bereiche (die Böschungslinien eines Korridors oder Bauplatzes) gezählt, wie beim Rasterverfahren. Ohne Korridor oder Bauplatz ist die Planung das Gelände, sodass ein Querprofil keinen Abtrag oder Auftrag zeigt.
+Abtrag und Auftrag werden nur innerhalb der modellierten Bereiche gezählt (der Abtrags- und Auftragslinien eines Korridors oder Plateaus), wie beim Rasterverfahren. Ohne Korridor oder Plateau ist der Entwurf das Gelände, sodass ein Querprofil keinen Abtrag oder Auftrag zeigt.
 :::
 
-## Massenförderung
+## Massenlinie
 
-**Massenförderung** unter **Schnittlinien** zeichnet das Massenförderdiagramm aus denselben Endflächen-Volumen: entlang der Stationen die laufende Summe von Abtrag minus Auftrag.
+**Massenlinie** unter **Probenlinien** zeichnet das Massendiagramm aus denselben Endflächenvolumen: entlang der Stationen die laufende Summe von Abtrag abzüglich Auftrag.
 
-- **Schwund (−) oder Auflockerung (+) des Abtrags** gibt an, was ein Kubikyard Abtrag ergibt, sobald er als Auftrag eingebaut ist: −10 % (der Startwert, ein Platzhalter) bedeutet, dass er auf 0.9 schrumpft; Fels, der aufquillt, könnte +5 % haben. Verwenden Sie den Wert aus Ihrem Baugrundgutachten.
-- Wo die Linie steigt, liegt die Straße im Abtrag; wo sie fällt, im Auftrag. Über null (orange schattiert) bewegt sich Erde in Stationsrichtung aufwärts; unter null (grün) abwärts.
-- **Ausgleichspunkte** sind dort, wo die Linie null schneidet: Zwischen zwei davon gleichen sich Abtrag und Auftrag aus. Die Tabelle listet jeden ausgeglichenen Abschnitt, das bewegte Volumen (sein höchster oder tiefster Punkt) und die mittlere Förderweite (die schattierte Fläche geteilt durch dieses Volumen).
-- Endet die Linie nicht auf null, ist der Rest **Deponie** (oben) oder **Entnahme** (unten). Auf diesem letzten Abschnitt zählt nur die Erde jenseits des Niveaus, auf dem sie endet, als bewegt.
+- **Schrumpfung (−) oder Auflockerung (+) des Abtrags** sagt, was ein Kubikyard Abtrag ergibt, wenn er als Auftrag eingebaut wird: −10 % (der Ausgangswert, ein Platzhalter) bedeutet Schrumpfung auf 0,9; Fels, der sich auflockert, könnte +5 % haben. Verwenden Sie den Wert aus Ihrem Baugrundgutachten.
+- Wo die Linie steigt, liegt die Straße im Abtrag; wo sie fällt, im Auftrag. Über null (orange schraffiert) bewegt sich das Erdreich in Richtung wachsender Stationen; unter null (grün) in Richtung fallender Stationen.
+- **Ausgleichspunkte** sind die Stellen, an denen die Linie die Null schneidet: Zwischen zwei davon gleichen sich Abtrag und Auftrag aus. Die Tabelle listet jeden ausgeglichenen Abschnitt, das bewegte Volumen (an seinem höchsten oder tiefsten Punkt) und die mittlere Transportweite (die schraffierte Fläche geteilt durch dieses Volumen).
+- Endet die Linie außerhalb der Null, ist der Überschuss **Deponie** (oben) oder **Entnahme** (unten). In diesem letzten Abschnitt zählt nur das Erdreich jenseits des Niveaus, auf dem sie endet, als bewegt.
 
 **CSV** speichert die Massenordinate an jedem Querprofil, die Abschnitte und den Faktor.
+
+## Querprofile in einer eigenen Datei
+
+Probenlinien gehören zu der Datei, in der Sie arbeiten, auch bei einer Trasse, die aus einer anderen Datei referenziert wird (siehe Korridore). Eine Datei für Querprofile erhält ihr Gelände und ihren Korridor, indem sie die Trasse referenziert, mit angehakten **Auch das Gelände der Quelldatei übernehmen** und **Auch die Korridore auf dieser Trasse übernehmen** (siehe Korridore): Das Fenster sagt dann, dass ihre Querprofile das übernommene Gelände und die Korridore schneiden, und die Flächen entsprechen denen der Quelldatei. Ohne diese Haken braucht die Datei ihr eigenes Gelände (die Vermessungspunkte oder eine Oberfläche öffnen oder importieren) und einen Korridor auf der Trasse; das Fenster Schnittlinien sagt, wenn das Gelände fehlt.

@@ -2,7 +2,7 @@
 title: Gravitācijas cauruļu tīkla izveide
 summary: Zīmējiet lietusūdens vai sadzīves kanalizācijas caurules posmus pa konstrukcijām, iestatiet savus slīpuma, pārklājuma un krituma noteikumus, ļaujiet CivilCraft iestatīt atzīmes un labojiet tā uzskaitītās problēmas.
 keywords: konstrukciju veidotājs, konstrukcijas tips, taisnstūra konstrukcija, ūdens uztvērējs, rāmis, pārklājums, sienas biezums, bibliotēkas vienums, cauruļu tīkls, lietusūdens, sadzīves kanalizācija, kanalizācija, konstrukcijas, revīzijas akas, ieteces, atzīmes, pārsegums, slīpums, kritums, malas atzīme, sūkņa bedre, gravitācijas caurules
-from: 10a3c14d
+from: eec523bf
 ---
 
 Projektā ir viens gravitācijas cauruļu tīkls, lietusūdens vai sadzīves kanalizācija. Tas sastāv no konstrukcijām (revīzijas akām, ietekām) un taisnām caurulēm starp tām. Plūsma iet virzienā, kādā zīmējat. CivilCraft pārbauda katru cauruli un konstrukciju pret trim noteikumiem, ko iestatāt, un var iestatīt visas atzīmes pēc šiem noteikumiem.

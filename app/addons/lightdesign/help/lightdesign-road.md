@@ -10,16 +10,16 @@ keywords: road lighting, street lighting, carriageway, footway, luminance, r-tab
 
 Tick *Road lighting* at the top of the panel. The room is replaced by a road.
 
-1. **The road.** In CivilCraft pick a road from the project: its corridor assembly becomes the cross-section (lanes next to the centre line make the carriageway, a walk is a footway, shoulders, gutters, curbs and planting strips are verges). Anywhere else, or to change it, type the cross-section, one strip a line from the left edge: `footway, 2`, `carriageway, 7, 2` (width in metres and the number of lanes; add `one-way` for a one-way carriageway), `verge, 1.5`, `median, 2`, `cycleway, 2`.
-2. **The luminaire.** A pole to try the add-on, or your own .ies or .ldt file, or one from your catalogues. The file is read with C 90° pointing out over the road and C 0° along it; if your file is the other way round, *Turn the file* by 90° or 180°.
-3. **Luminaires.** One side (left or right), both sides opposite, both sides staggered (the second row half a spacing along), or twin arms on the centre (on the middle of the median). Spacing, mounting height, overhang (how far the luminaire reaches over the carriageway from its edge; negative means set back behind it) and tilt (towards the road).
+1. **The road.** In CivilCraft pick a road from the project: its corridor assembly becomes the cross-section (lanes next to the center line make the carriageway, a walk is a footway, shoulders, gutters, curbs and planting strips are verges). Anywhere else, or to change it, type the cross-section, one strip a line from the left edge: `footway, 2`, `carriageway, 7, 2` (width in meters and the number of lanes; add `one-way` for a one-way carriageway), `verge, 1.5`, `median, 2`, `cycleway, 2`.
+2. **The luminaire.** A pole to try the add-on, or your own .ies or .ldt file, or one from your catalogs. The file is read with C 90° pointing out over the road and C 0° along it; if your file is the other way round, *Turn the file* by 90° or 180°.
+3. **Luminaires.** One side (left or right), both sides opposite, both sides staggered (the second row half a spacing along), or twin arms on the center (on the middle of the median). Spacing, mounting height, overhang (how far the luminaire reaches over the carriageway from its edge; negative means set back behind it) and tilt (towards the road).
 4. **The grid.** Points along the field and across each lane or strip. Type the grid your standard asks for: the defaults (10 along, 3 across a lane) are ours.
 5. **The road surface.** To get luminance, paste a reflection table (an r-table, values r × 10 000) from your standard's table or a measured surface: first line the tan γ values, then one line a β angle with its values. Without one you get illuminance only.
 6. **Lighting class.** Type the values from your standard's class table, or start from one of the cited tables below and check them. Then *Calculate*.
 
 ## What you get
 
-The calculation field is the road between two neighbouring luminaires of a row. For each carriageway:
+The calculation field is the road between two neighboring luminaires of a row. For each carriageway:
 
 - **Illuminance** (lux, maintained): average, lowest and highest on the carriageway; Uo = lowest / average; Eavg / Emin.
 - **Luminance** (cd/m², maintained, only with a reflection table): an observer stands in the middle of each lane, 60 m before the field, eyes 1.5 m up, looking along the lane. Average L, overall uniformity Uo = lowest / average and longitudinal uniformity Ul = lowest / highest along the line of points in the observer's lane. The lowest value over the observers is shown, as the conventions say.
@@ -27,7 +27,7 @@ The calculation field is the road between two neighbouring luminaires of a row. 
 - **Edge illumination ratio** (the surround ratio): the average illuminance on a strip one lane wide just outside each edge of the carriageway over the one just inside.
 - **Footways and cycleways**: average, lowest and highest illuminance and Uo on each.
 
-Each criterion you entered is checked; one not met becomes a warning in the app's Problems panel (where the app has it), and one that needs the reflection table you did not give becomes a note. The plan shows the field, the illuminance in colour and the luminaires. *Save as CSV* writes every point.
+Each criterion you entered is checked; one not met becomes a warning in the app's Problems panel (where the app has it), and one that needs the reflection table you did not give becomes a note. The plan shows the field, the illuminance in color and the luminaires. *Save as CSV* writes every point.
 
 ## Where the methods and values come from
 

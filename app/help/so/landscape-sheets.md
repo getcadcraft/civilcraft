@@ -2,7 +2,7 @@
 title: Xaashiyada beerta
 summary: Qorshayaasha beerdhigga, sare-u-qaadista iyo biyo-qulqulka oo leh sharraxaadahooda, iyo xaashi faahfaahin ah oo darbiyada, dahaadhka dhagax-dhigista iyo tallaabooyinka, oo ah hal PDF laga sameeyay xaashiyada CivilCraft laftiisa.
 keywords: xaashiyada beerta, qorshaha beerdhigga, qorshaha sare-u-qaadista, qorshaha biyo-qulqulka, sharraxaad, jadwalka geedaha, faahfaahin, qayb darbi, faahfaahinta dhagax-dhigista, tallaabooyin, pdf, daabac, kooxda naqshadda
-from: 985bade6
+from: 7cba668c
 ---
 
 Beerta › Wax dheeraad ah › {{ui:Landscape sheets…}} waxay samaysaa hal PDF oo leh xaashiyada aad calaamadiso:

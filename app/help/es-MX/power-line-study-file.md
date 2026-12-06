@@ -2,7 +2,7 @@
 title: Archivos de estudio para otro programa de líneas (.DON)
 summary: Guarde una línea aérea como archivo de estudio .DON, o lea los apoyos de uno para crear una línea nueva. Sin probar con el programa que los lee.
 keywords: don, .don, archivo de estudio, xml, exportar, importar, programa de líneas aéreas, tendido, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Algunos programas de líneas aéreas guardan un estudio en un archivo `.DON` (texto XML). CivilCraft puede escribir una línea como ese archivo y leer los apoyos de uno.

@@ -106,6 +106,8 @@
   "regs.auth.community": "Community",
   "regs.where.egress": "Utrymningsdörr",
   "regs.where.guard": "Skydd",
+  "regs.where.door": "Dörr",
+  "regs.where.ramp": "Ramp",
   "regs.sheet.button": "Kodsammanställning",
   "regs.sheet.title": "Kodsammanställning",
   "regs.sheet.file": "kodsammanställning",

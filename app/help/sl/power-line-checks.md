@@ -2,7 +2,7 @@
 title: Preverjanja daljnovodov
 summary: Kaj CivilCraft preverja pri vsaki liniji in kablu, vedno posodobljeno: odmike, razmike, zanihanje, dvig, obremenitve podpor in dimenzioniranje, okove, zatege, temelje, manjkajoče podatke, povezave, preobremenitve in padec napetosti.
 keywords: preverjanja, odmik, odmik od tal, ovira, križanje, razmik faz, zanihanje izolatorja, dvig, obremenitev podpore, nazivna obremenitev, dimenzioniranje, temelj, zatega, vlečna vrv, okov, prečka, padec napetosti, preobremenitev, manjkajoči podatki, odklopljeno
-from: e6a0da47
+from: 414c878e
 ---
 
 **Preverjanja** v razdelku Daljnovodi navajajo vse težave: rdeče za to, kar ne uspe, in jantarno za opozorila. Kliknite eno od njih, da izberete linijo, podporo, kabel ali opremo, na katero se nanaša; podpore in razponi, ki ne ustrezajo, so v tlorisu obkroženi z rdečo, dokler je delovno okolje odprto.

@@ -24,6 +24,7 @@ export async function loadItem(uuid, version, { fetchFn, base = BASE } = {}) {
   const res = await fetchFn(base + '/items/' + encodeURIComponent(uuid) + '/' + Number(version) + '/item.json', { credentials: 'omit' });
   if (!res.ok) throw new Error('library ' + res.status);
   const text = await res.text();
+  // i18n-ignore: technical reason for a refused Library answer
   if (text.length > MAX_BYTES) throw new Error('too large');
   return JSON.parse(text);
 }

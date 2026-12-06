@@ -2,7 +2,7 @@
 title: Oʻsimlik yozuvlari, navlar va taqdim etiladigan oʻlchamlar
 summary: Loyihangizning oʻz oʻsimliklar roʻyxati jadval koʻrinishida: navlar, taqdim etiladigan oʻlchamlar (idish, ildiz kosasi, obxvat, toza poya), zichlik, spetsifikatsiya izohlari, CSV kirish va chiqish; har bir joylashtirilgan oʻsimlik oʻlchamini nomlaydi; masshtab boʻyicha oʻsimlik belgilari, oʻz belgilari va 3D modellari.
 keywords: oʻsimliklar jadvali, oʻsimliklar bazasi, nav, xilma, taqdim etiladigan oʻlcham, idish, ildiz kosasi, ochiq ildiz, obxvat, toza poya, zichlik, metr kvadratiga oʻsimliklar soni, spetsifikatsiya, spetsifikatsiya izohi, oʻsimlik belgisi, blok, oʻz belgisi, 3D oʻsimlik, tafsilot darajasi, masshtab
-from: 12251beb
+from: 45a1647d
 ---
 
 Landshaft guruhining {{ui:Yana}} menyusidan yoki **Oʻsimliklar** boʻlimidan {{ui:Oʻsimliklar jadvali}} ni oching. Har bir qator loyihaning oʻz roʻyxatidagi oʻsimlik yozuvi (oʻsimliklar roʻyxatidagi yozuv qoʻshilganda nusxalanadi). Har bir tahrir import qilingan fayl kabi tekshiriladi va bitta bekor qilish amali hisoblanadi.

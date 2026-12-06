@@ -2,7 +2,7 @@
 title: Calcular as horas de sol em um terreno
 summary: Escolha um dia (ou uma estação) e um fuso horário, e veja as horas de sol direto em cada parede de cada volume edificado e no terreno ao redor, com o terreno desenhado na planta e os números em CSV.
 keywords: sol, horas de sol, sombra, sombreamento, acesso solar, horas de luz do dia, fachada, parede, estação, solstício, equinócio, fuso horário, horário de verão, latitude, longitude, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Horas de sol** conta as horas de sol direto que atingem cada parede de cada volume edificado e o terreno ao redor, em um dia escolhido ou com média de uma estação. Os volumes e o próprio terreno projetam sombra; nada mais projeta (sem árvores, sem vizinhos que você não desenhou). A luz do céu que não é sol direto não é contada.

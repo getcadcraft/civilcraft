@@ -2,7 +2,7 @@
 title: "Vandentiekio tinklai: slėgiai, srautai ir gaisrinis debitas"
 summary: "Nubrėžkite slėgio tinklą iš mazgų, rezervuarų, bakų, vamzdžių, siurblių ir slėgio reduktorių plane; CivilCraft apskaičiuoja aukščius, slėgius ir srautus (Hazen–Williams, cikliniai tinklai), gaisrui galimą srautą ir paros sunaudojimą. Laboratorinė funkcija; kiekvieną rezultatą turi patikrinti inžinierius."
 keywords: "vanduo, vandentiekio magistralė, vandens paskirstymas, slėgio tinklas, slėginis vamzdis, ciklinis tinklas, hazen-williams, C koeficientas, nuostolių aukštis, likęs slėgis, gaisrinis debitas, hidrantas, sunaudojimas, mazgas, rezervuaras, bakas, siurblys, siurblio kreivė, slėgio reduktorius, prv, atbulinis vožtuvas, išplėstinis laikotarpis, epanet, inp, greitis"
-from: df46bf6d
+from: e698139e
 ---
 
 Vandentiekio magistralės yra vietovės slėginė pusė: visada pilni vamzdžiai, per kuriuos vandenį stumia rezervuaras, bakas ar siurblys. CivilCraft apskaičiuoja aukštį ir slėgį kiekviename mazge bei srautą kiekviename vamzdyje, įskaitant ciklinius tinklus, kur vandeniui yra daugiau nei vienas kelias. Ši funkcija yra laboratorijoje, kol ji tikrinama.

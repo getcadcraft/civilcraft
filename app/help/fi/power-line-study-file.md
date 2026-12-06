@@ -2,7 +2,7 @@
 title: Selvitystiedostot toiselle linjaohjelmalle (.DON)
 summary: Tallenna yksi ilmajohtolinja .DON-selvitystiedostona tai lue toisen ohjelman tuet uuteen linjaan. Ei testattu sen ohjelman kanssa, joka niitä lukee.
 keywords: don, .don, selvitystiedosto, xml, vienti, tuonti, ilmajohtolinjaohjelma, vetotaulukko, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Jotkin ilmajohtolinjaohjelmat tallentavat selvityksen `.DON`-tiedostoon (XML-teksti). CivilCraft voi kirjoittaa yhden linjan tällaiseen tiedostoon ja lukea yhden linjan tuet.

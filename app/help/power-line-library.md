@@ -33,7 +33,7 @@ What each kind needs:
 
 | Kind | Needed for the checks |
 |---|---|
-| Overhead conductor | cross-section, diameter, mass per metre, breaking strength, elastic modulus, thermal expansion |
+| Overhead conductor | cross-section, diameter, mass per meter, breaking strength, elastic modulus, thermal expansion |
 | Underground cable | cores, cross-section, voltage, diameter, resistance, current rating |
 | Support | overall length, nominal load (taken at a point below the top), depth in the ground |
 | Equipment | its type; a rated load for crossarms, fittings and stays; phase spacing and drop for crossarms; length for insulators; the angle for stays |

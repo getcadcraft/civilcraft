@@ -2,7 +2,7 @@
 title: Pārbaudīt uzmērījuma zīmējumu importēšanas laikā
 summary: Nolasīt augstumus, kas rakstīti kā teksts vai bloku atribūti, kā uzmērīšanas punktus, un pārbaudīt DWG vai DXF nepareizas mērvienības, trūkstošu koordinātu sistēmu, tālu sākumpunktu, plakanas horizontāles, dīvainus augstumus un dubultotus punktus, pirms no tā veidojat zemi.
 keywords: uzmērījuma pārbaude, importa pārbaude, uzmērījuma augstumi, atzīmju augstumi, teksta augstumi, augstumi kā teksts, atribūti, mērvienības, koordinātu sistēma, tālu no sākumpunkta, horizontāles nulles augstumā, izlecošas vērtības, dublēti punkti, problēmas, ainavu arhitekts, uzmērījuma zīmējums
-from: d46acd24
+from: 32563ff1
 ---
 
 Uzmērījuma zīmējums var izskatīties pareizs un tomēr būt nepareizs zemei: tā mērvienības var būt tikai pieņemtas, tā horizontāles var atrasties plakanas 0 augstumā, vai tā augstumi var būt rakstīti kā teksts, kas nemaz nav ģeometrija. Sadaļa **Uzmērījuma augstumi un pārbaude** dialogā {{ui:Līnijzīmējums}} (skatiet [Atvērt DWG vai DXF kā līnijzīmējumu](topic:open-dwg-dxf)) nolasa šos augstumus un pasaka, kas izskatās nepareizi, pirms kaut kas tiek pievienots.

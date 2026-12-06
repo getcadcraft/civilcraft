@@ -2,7 +2,7 @@
 title: Traxectorias de xiro de vehículos
 summary: Conducir un vehículo con ata tres remolques ao longo dunha liña de elementos ou dun trazado, cara adiante ou en marcha atrás, e ver a superficie que barre, as súas traxectorias de rodas, a súa dirección e onde se dobra.
 keywords: traxectoria de xiro, seguimento de vehículos, plantilla de xiro, vehículo de deseño, camión, autobús, remolque, semirremolque, marcha atrás, dobrarse, articulación, límite de dirección, desviación traseira, traxectoria das rodas, moelle de carga, raio de xiro
-from: 8caafb8a
+from: b5632960
 ---
 
 Unha traxectoria de xiro conduce un vehículo por unha liña e amosa o terreo que pasa baixo o seu corpo. Use esta ferramenta para comprobar que un camión pode tomar unha curva, chegar a unha moelle de carga ou meter un remolque en marcha atrás sen saír do pavimento.

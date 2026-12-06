@@ -2,7 +2,7 @@
 title: Onyesha tabaka za ramani chini ya mpango
 summary: Weka picha iliyowekwa kwenye kuratibu, vigae vya ramani, seva ya WMS au WMTS, au huduma ya ramani chini ya mpango kama muktadha wa tovuti, pamoja na mpangilio wa intaneti, uwazi, mpangilio na uhusishaji.
 keywords: tabaka za ramani, msingi wa ramani, msingi, mandharinyuma, angani, orthophoto, picha, setilaiti, raster, faili la dunia, pgw, jgw, tfw, wld, geotiff, picha iliyowekwa kwenye kuratibu, xyz, vigae, ramani ya slippy, wms, wmts, getcapabilities, huduma ya ramani, rest, mapserver, imageserver, usgs, national map, uhusishaji, uwazi
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Tabaka za ramani ni picha zinazochorwa chini ya muundo wako: picha ya angani pamoja na faili lake la dunia, au ramani kutoka seva za intaneti. Ni muktadha wa tovuti kwenye skrini tu: **hazimo** katika chapa za PDF, usafirishaji wa DXF au DWG, wala mwonekano wa 3D.

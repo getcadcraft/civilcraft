@@ -2,7 +2,7 @@
 title: Usanifu wa umwagiliaji
 summary: Chombo cha kukokotoa, si muundo uliothibitishwa: vichwa, bomba la pembeni, bomba kuu, vali na mistari ya matone kwenye eneo; maeneo yanayotambuliwa kutoka kwenye mabomba; upotevu wa shinikizo kwa Hazen–Williams, kichwa cha hali mbaya zaidi, mtiririko na shinikizo dhidi ya usambazaji, viwango vya mvua, muda wa kufanya kazi, ufunikaji na orodha ya vifaa.
 keywords: umwagiliaji, kinyunyizio, vinyunyizio, dawa, rota, pua ya mzunguko, kidondoshi, matone, mstari wa matone, kitoa maji, vali, eneo, kituo, kidhibiti, bomba kuu, bomba la pembeni, sehemu ya kuunganishia, usambazaji wa maji, shinikizo, psi, kpa, mtiririko, gpm, upotevu wa msuguano, hazen williams, kiwango cha mvua, muda wa kufanya kazi, ufunikaji, kichwa hadi kichwa, orodha ya vifaa
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

@@ -8,10 +8,10 @@
  *   The host (detect(api, { t })) provides shapes() → { closed, open, layers, skipped }, draw(ops), erase(), count(), selectionSize(), units(), start(app).
  *   app (handed to host.start): run() → { ok, message, summary }, draw() → { n }, download().
  *
- * Panel: Shapes (selection or drawing, layers) → Operation (V-carve | Engrave | Relief) → Cutting (feeds, speeds, heights) → Post (a dialect and its
+ * Panel: Shapes (selection or drawing, layers) → Operation (V-carve | Engrave | Relief | Inlay) → Cutting (feeds, speeds, heights) → Post (a dialect and its
  * text, which you can change) → Make toolpaths → preview of the cut block, the numbers, what to watch for → Draw / Download / Check.
  */
-import { vcarve, relief, engrave, gcode, cleanPost, cleanJob, POSTS, checkProgram, simulate, bounds } from './lib/index.js';
+import { vcarve, relief, engrave, inlay, gcode, cleanPost, cleanJob, POSTS, checkProgram, simulate, bounds, tilePlan, zipStore } from './lib/index.js';
 import * as hostMod from './host.js';
 
 const DEFAULTS = {
@@ -19,22 +19,28 @@ const DEFAULTS = {
   angle: 60, maxDepth: 3, clear: 'endmill', clearDia: 6, clearStep: 60, ridgeTol: 0.15,
   engDepth: 1, engPass: 0.5, engTool: 'v',
   relWidth: 100, relDepth: 3, relInvert: false, relTool: 'ball', relDia: 3, relAngle: 60, relStep: 12, relDir: 'x', relRough: true, relRoughDia: 6, relStepdown: 1.5, relLeave: 0.3, relX: 0, relY: 0,
+  inlayPocket: 3, inlayStart: 2.5, inlayGlue: 0.5, inlayMargin: 10, inlayView: 'pocket',
   feed: 1000, plunge: 300, rpm: 12000, safeZ: 10, clearZ: 2, unit: 'mm', bedW: 0, bedH: 0,
+  tiles: false, tileMargin: 10, tileOverlap: 0, tileHoles: false, tileHoleSpacing: 100, tileHoleDepth: 2,
   post: 'grbl', postEdit: null,
+  bcPark: false, bcParkX: 0, bcParkY: 0, bcPause: false, bcProbe: false, bcPlate: 19.05, bcProbeFeed: 100, bcProbeDist: 25, bcSkipFirst: true,   // MW.109
 };
 
 export function activate(api) {
   const t = (k, v) => api.t(k, v);
   const host = typeof hostMod.detect === 'function' ? hostMod.detect(api, { t }) : null;
   const S = { ...DEFAULTS, ...(safe(() => api.storage.get('settings')) || {}) };
-  const R = { plan: null, program: null, check: null, ext: null, shapes: null, image: null, imageName: '', busy: false, message: '', error: '' };
+  const R = { tiles: null, tileSel: null, plan: null, program: null, check: null, plans: null, ext: null, shapes: null, image: null, imageName: '', busy: false, message: '', error: '' };
   let pane = null, styleEl = null;
   const save = () => { const { ...keep } = S; safe(() => api.storage.set('settings', keep)); };
   function safe(fn) { try { return fn(); } catch { return null; } }
 
   // ------------------------------------------------------------------------------------------------ the work
   const postOf = () => cleanPost({ ...(POSTS[S.post] || POSTS.grbl), ...(S.postEdit && S.postEdit.base === S.post ? S.postEdit.fields : {}), id: S.post });
-  const jobOf = () => cleanJob({ unit: S.unit, safeZ: S.safeZ, clearZ: S.clearZ, feed: S.feed, plunge: S.plunge, rpm: S.rpm, name: t('job.name') });
+  // MW.109: the bit-change block is only in the job when a tick is on (and the dialect has touch-plate lines for the plate tick), so a job without it is the program it always was
+  const probeOk = () => postOf().probe.length > 0;
+  const bitChangeOf = () => (S.bcPark || S.bcPause || (S.bcProbe && probeOk()) ? { park: !!S.bcPark, parkX: S.bcParkX, parkY: S.bcParkY, pause: !!S.bcPause, probe: !!S.bcProbe && probeOk(), plate: S.bcPlate, probeFeed: S.bcProbeFeed, probeDist: S.bcProbeDist, skipFirst: !!S.bcSkipFirst } : undefined);
+  const jobOf = () => cleanJob({ unit: S.unit, safeZ: S.safeZ, clearZ: S.clearZ, feed: S.feed, plunge: S.plunge, rpm: S.rpm, name: t('job.name'), bitChange: bitChangeOf() });
   const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
   const say = (m) => { try { api.print(m); } catch { /* no history */ } };
 
@@ -45,8 +51,16 @@ export function activate(api) {
   }
   const NAMES = { vcarve: () => t('tool.v', { a: S.angle }), clear: () => t('tool.flat', { d: S.clearDia }), engrave: () => (S.engTool === 'v' ? t('tool.v', { a: S.angle }) : t('tool.ball', { d: S.relDia })), rough: () => t('tool.flat', { d: S.relRoughDia }), finish: () => (S.relTool === 'v' ? t('tool.v', { a: S.relAngle }) : t(S.relTool === 'flat' ? 'tool.flat' : 'tool.ball', { d: S.relDia })) };
 
+  /** Names the ops, makes the program through the post and checks it: { plan, program, check } (an inlay makes two of these). */
+  function finish(plan, jobName) {
+    for (const op of plan.ops) op.name = (NAMES[op.id] ? NAMES[op.id]() : op.id);
+    const job = { ...jobOf(), name: jobName };
+    const g = gcode(plan.ops, job, postOf());
+    const bed = num(S.bedW, 0) > 0 && num(S.bedH, 0) > 0 ? { x0: 0, y0: 0, x1: num(S.bedW, 0), y1: num(S.bedH, 0) } : null;
+    return { plan, program: g, check: checkProgram(g.parts, { bed, maxDepth: plan.depth + 0.01 }) };   // perf-finish-11 (PERF.26): the parts, so a program past one string is checked too
+  }
   function make() {
-    R.error = ''; R.message = ''; R.plan = null; R.program = null; R.check = null;
+    R.error = ''; R.message = ''; R.plan = null; R.program = null; R.check = null; R.plans = null; R.tiles = null; R.tileSel = null;
     const sh = readShapes();
     let plan;
     try {
@@ -55,6 +69,18 @@ export function activate(api) {
         const loops = sh.closed.map((c) => c.pts);
         const r = vcarve(loops, { angle: num(S.angle, 60), maxDepth: num(S.maxDepth, 3), clear: { mode: S.clear, dia: num(S.clearDia, 6), stepover: num(S.clearStep, 60) / 100 }, ridgeTol: num(S.ridgeTol, 0.15) });
         plan = { mode: 'vcarve', ops: r.ops, stats: r.stats, bounds: r.stats.bounds, warnings: r.stats.warnings, depth: num(S.maxDepth, 3) };
+      } else if (S.mode === 'inlay') {
+        if (!sh.closed.length) throw Object.assign(new Error('carve.err.noshape'), { key: 'carve.err.noshape' });
+        const r = inlay(sh.closed.map((c) => c.pts), { angle: num(S.angle, 60), pocketDepth: num(S.inlayPocket, 3), startDepth: num(S.inlayStart, 2.5), glueGap: num(S.inlayGlue, 0.5), margin: num(S.inlayMargin, 10), clear: { mode: S.clear, dia: num(S.clearDia, 6), stepover: num(S.clearStep, 60) / 100 } });
+        const pd = num(S.inlayPocket, 3);
+        const mk = (part, depth) => ({ mode: 'inlay', ops: part.ops, stats: part.stats, bounds: part.stats.bounds, warnings: r.fit.warnings, depth, fit: r.fit });
+        const built = { pocket: finish(mk(r.pocket, pd), t('job.name.pocket')), plug: finish(mk(r.plug, r.fit.plugDepth), t('job.name.plug')) };
+        R.plans = built;
+        const view = S.inlayView === 'plug' ? 'plug' : 'pocket';
+        R.plan = built[view].plan; R.program = built[view].program; R.check = built[view].check;
+        const g = R.program.stats;
+        render();
+        return { ok: true, summary: { ops: R.plan.ops.length, lines: R.program.lines, minutes: Math.max(1, Math.round(g.minutes)), length: Math.round(g.length / 10) / 100 }, message: '' };
       } else if (S.mode === 'engrave') {
         const paths = [...sh.open.map((p) => ({ pts: p.pts, closed: false })), ...sh.closed.map((p) => ({ pts: p.pts, closed: true }))];
         const r = engrave(paths, { depth: num(S.engDepth, 1), passDepth: num(S.engPass, 0.5), tool: S.engTool === 'v' ? { type: 'v', angle: num(S.angle, 60) } : { type: 'ball', dia: num(S.relDia, 3) } });
@@ -67,28 +93,80 @@ export function activate(api) {
         for (const op of r.ops) op.paths = op.paths.map((p) => p.map((q) => [q[0] + dx, q[1] + dy, q[2]]));
         plan = { mode: 'relief', ops: r.ops, stats: r.stats, bounds: { x0: dx, y0: dy, x1: dx + r.stats.width, y1: dy + r.stats.height }, warnings: [], depth: num(S.relDepth, 3) };
       }
-    } catch (e) { R.error = e && e.key ? t(e.key, { count: e.count }) : String((e && e.message) || e); render(); return { ok: false, message: R.error }; }
-    for (const op of plan.ops) op.name = (NAMES[op.id] ? NAMES[op.id]() : op.id);
-    const job = jobOf();
-    const g = gcode(plan.ops, job, postOf());
-    const bed = num(S.bedW, 0) > 0 && num(S.bedH, 0) > 0 ? { x0: 0, y0: 0, x1: num(S.bedW, 0), y1: num(S.bedH, 0) } : null;
-    R.plan = plan; R.program = g;
-    R.check = checkProgram(g.parts, { bed, maxDepth: plan.depth + 0.01 });   // perf-finish-11 (PERF.26): the parts, so a program past one string is checked too
+    } catch (e) { R.error = e && e.key ? t(e.key, { count: e.count, ...(e.params || {}) }) : String((e && e.message) || e); render(); return { ok: false, message: R.error }; }
+    const done = finish(plan, t('job.name'));
+    const g = done.program;
+    R.plan = plan; R.program = g; R.check = done.check;
     const summary = { ops: plan.ops.length, lines: g.lines, minutes: Math.max(1, Math.round(g.stats.minutes)), length: Math.round(g.stats.length / 10) / 100 };
+    if (S.tiles && plan.mode !== 'inlay') {
+      try { R.tiles = buildTiles(plan, t('job.name')); } catch (e) { R.error = e && e.key ? t(e.key, { count: e.count, ...(e.params || {}), w: e.w, max: e.max }) : String((e && e.message) || e); render(); return { ok: false, message: R.error }; }
+      summary.tiles = R.tiles.items.length - R.tiles.empty; summary.empty = R.tiles.empty; summary.lines = R.tiles.items.reduce((n, i) => n + (i.program ? i.program.lines : 0), 0); summary.minutes = Math.max(1, R.tiles.items.reduce((n, i) => n + (i.program ? Math.round(i.program.stats.minutes) : 0), 0));
+    }
     render();
     return { ok: true, summary, message: '' };
   }
-  function download() {
-    if (!R.program) return;
-    const blob = new Blob(R.program.parts, { type: 'text/plain' });   // perf-finish-11 (PERF.26): the parts, never one joined string (same bytes)
+  /** MW.97: a job larger than the table as one program per tile: { grid, items: [{ id, tile, empty, program, check }], empty }. Throws an error with a `key`. */
+  function buildTiles(plan, jobName) {
+    const bedW = num(S.bedW, 0), bedH = num(S.bedH, 0);
+    const tp = tilePlan(plan.ops, { bedW, bedH, margin: num(S.tileMargin, 0), overlap: num(S.tileOverlap, 0), holes: !!S.tileHoles, holeSpacing: num(S.tileHoleSpacing, 100), holeDepth: num(S.tileHoleDepth, 2), drillName: t('tiles.holes.name') });
+    const bed = { x0: 0, y0: 0, x1: bedW, y1: bedH };
+    const items = tp.tiles.map((tile) => {
+      if (tile.empty) return { id: tile.id, tile, empty: true, program: null, check: null };
+      const program = gcode(tile.ops, { ...jobOf(), name: jobName + ' ' + tile.id }, postOf());
+      return { id: tile.id, tile, empty: false, program, check: checkProgram(program.parts, { bed, maxDepth: plan.depth + 0.01 }) };
+    });
+    return { grid: tp.grid, items, empty: tp.empty, depth: plan.depth };
+  }
+  const ext = () => (S.post === 'fanuc' ? 'nc' : 'gcode');
+  const bytesOf = (parts) => { const enc = new TextEncoder(), a = parts.map((p) => enc.encode(p)); const out = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let o = 0; for (const x of a) { out.set(x, o); o += x.length; } return out; };
+  const f2 = (v) => (Math.round(v * 100) / 100).toFixed(2).replace(/\.?0+$/, '');
+  /** What tiles.txt says: the grid, the order to cut in, where each tile's zero is (from the job's lower left), the overlap. */
+  function tilesText() {
+    const T = R.tiles, g = T.grid, nm = (id) => fileName() + '-' + id + '.' + ext(), L = [];
+    L.push(t('tiles.txt.title', { name: t('job.name') }), '');
+    L.push(t('tiles.txt.table', { w: f2(num(S.bedW, 0)), h: f2(num(S.bedH, 0)), margin: f2(g.margin) }));
+    L.push(t('tiles.txt.grid', { cols: g.cols, rows: g.rows, n: T.items.length - T.empty, empty: T.empty }));
+    L.push(t('tiles.txt.overlap', { overlap: f2(g.overlap) }));
+    L.push(t('tiles.txt.job', { x: f2(g.bounds.x0), y: f2(g.bounds.y0), w: f2(g.bounds.x1 - g.bounds.x0), h: f2(g.bounds.y1 - g.bounds.y0) }));
+    if (S.tileHoles) L.push(t('tiles.txt.holes', { spacing: f2(num(S.tileHoleSpacing, 100)), depth: f2(num(S.tileHoleDepth, 2)) }));
+    L.push('', t('tiles.txt.order'));
+    for (const i of T.items) {
+      if (i.empty) { L.push(t('tiles.txt.empty', { id: i.id })); continue; }
+      const tl = i.tile;
+      L.push(t('tiles.txt.row', { id: i.id, file: nm(i.id), zx: f2(tl.zx - g.bounds.x0), zy: f2(tl.zy - g.bounds.y0), w: f2(tl.x1 - tl.x0), h: f2(tl.y1 - tl.y0), lines: i.program.lines, minutes: Math.max(1, Math.round(i.program.stats.minutes)) }));
+    }
+    return L.join('\n') + '\n';
+  }
+  /** The zip of every tile that has something to cut, with tiles.txt: Uint8Array. */
+  function tilesZip() {
+    const files = R.tiles.items.filter((i) => !i.empty).map((i) => ({ name: fileName() + '-' + i.id + '.' + ext(), bytes: bytesOf(i.program.parts) }));
+    files.push({ name: 'tiles.txt', text: tilesText() });
+    return zipStore(files);
+  }
+  const saveFile = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+  function downloadTiles(id) {
+    if (!R.tiles) return;
+    if (id) { const i = R.tiles.items.find((x) => x.id === id); if (i && i.program) saveFile(new Blob(i.program.parts, { type: 'text/plain' }), fileName() + '-' + id + '.' + ext()); return; }
+    saveFile(new Blob([tilesZip()], { type: 'application/zip' }), fileName() + '-tiles.zip');
+  }
+  function download(which) {
+    if (S.tiles && R.tiles && !which) { downloadTiles(); return; }
+    const prog = which && R.plans ? R.plans[which].program : R.program;
+    if (!prog) return;
+    const blob = new Blob(prog.parts, { type: 'text/plain' });   // perf-finish-11 (PERF.26): the parts, never one joined string (same bytes)
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = fileName() + '.' + (S.post === 'fanuc' ? 'nc' : 'gcode'); a.click();
+    a.href = URL.createObjectURL(blob); a.download = fileName() + (which ? '-' + which : '') + '.' + (S.post === 'fanuc' ? 'nc' : 'gcode'); a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
   // perf-finish-11 (PERF.26): what an export hands the host: the text as before while it is up to 300 M characters, a Blob of the parts past that
   const programData = () => { const p = R.program.parts; let n = 0; for (const x of p) n += x.length; return n > 300 * 1048576 ? new Blob(p, { type: 'text/plain' }) : R.program.text; };
   const fileName = () => String(t('job.name')).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'carving';
-  const app = { run: () => make(), draw: () => (host && R.plan ? host.draw(R.plan.ops) : { n: 0 }), download };
+  function setView(v) {
+    S.inlayView = v === 'plug' ? 'plug' : 'pocket'; save();
+    if (R.plans) { const b = R.plans[S.inlayView]; R.plan = b.plan; R.program = b.program; R.check = b.check; }
+    render();
+  }
+  const app = { run: () => make(), draw: () => (host && R.plan ? host.draw(R.plan.ops) : { n: 0 }), download, view: (v) => setView(v) };
 
   // ------------------------------------------------------------------------------------------------ the panel
   const CSS = `.cv { font-size: .85rem; padding: .25rem .1rem; } .cv h4 { font-size: .8rem; margin: .8rem 0 .3rem; text-transform: none; font-weight: 600; }
@@ -96,14 +174,14 @@ export function activate(api) {
 .cv input[type=number] { width: 5.2rem; } .cv input[type=text], .cv select { max-width: 100%; min-width: 0; text-overflow: ellipsis; } .cv textarea { width: 100%; font-family: monospace; font-size: .75rem; min-height: 3.6rem; }
 .cv .cv-tabs button[aria-pressed="true"] { background: var(--action, #2563eb); color: var(--sheet, #fff); } .cv .cv-note { opacity: .75; } .cv .cv-err { color: #b91c1c; font-weight: 600; }
 .cv .cv-warn { color: #92400e; } .cv canvas { width: 100%; max-width: 28rem; border: 1px solid var(--line, #888); image-rendering: pixelated; background: #fff; } .cv table { border-collapse: collapse; } .cv td { padding: 0 .6rem 0 0; }
-.cv .cv-issues li { margin: .1rem 0; }`;
+.cv .cv-issues li { margin: .1rem 0; } .cv .cv-sel td { background: rgba(37, 99, 235, .12); }`;
   const h = (tag, attrs = {}, ...kids) => {
     const n = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs || {})) {
       if (v === false || v === null || v === undefined) continue;
       if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (k === 'value') n.value = v; else if (k === 'checked' || k === 'selected' || k === 'disabled') n[k] = !!v; else n.setAttribute(k, v === true ? '' : String(v));
     }
-    for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c.nodeType ? c : document.createTextNode(String(c)));
+    for (const c of kids.flat(Infinity)) if (c !== null && c !== undefined && c !== false) n.append(c.nodeType ? c : document.createTextNode(String(c)));
     return n;
   };
   const field = (key, label, o = {}) => h('label', {}, label, h('input', { type: 'number', value: S[key], step: o.step ?? 'any', min: o.min, 'data-cv': key, onchange: (e) => { S[key] = Number(e.target.value); save(); } }), o.unit ? h('span', { class: 'cv-note' }, o.unit) : null);
@@ -112,10 +190,12 @@ export function activate(api) {
 
   function preview() {
     if (!R.plan || !R.plan.bounds || !Number.isFinite(R.plan.bounds.x0)) return null;
-    const b = R.plan.bounds, pad = 3, W = b.x1 - b.x0 + 2 * pad, Hh = b.y1 - b.y0 + 2 * pad;
+    const one = R.tiles && R.tileSel ? R.tiles.items.find((i) => i.id === R.tileSel && !i.empty) : null;   // MW.97: one tile alone, on its own table
+    const ops = one ? one.tile.ops : R.plan.ops;
+    const b = one ? { x0: 0, y0: 0, x1: num(S.bedW, 0), y1: num(S.bedH, 0) } : R.plan.bounds, pad = 3, W = b.x1 - b.x0 + 2 * pad, Hh = b.y1 - b.y0 + 2 * pad;
     const res = Math.max(W, Hh) / 360;
     let S2;
-    try { S2 = simulate(R.plan.ops, { x0: b.x0 - pad, y0: b.y0 - pad, x1: b.x0 - pad + W, y1: b.y0 - pad + Hh, res }); } catch { return null; }
+    try { S2 = simulate(ops, { x0: b.x0 - pad, y0: b.y0 - pad, x1: b.x0 - pad + W, y1: b.y0 - pad + Hh, res }); } catch { return null; }
     const cv = h('canvas', { width: S2.w, height: S2.h, 'data-cv-preview': '', role: 'img', 'aria-label': t('preview.alt') });
     const ctx = cv.getContext('2d');
     const img = ctx.createImageData(S2.w, S2.h);
@@ -125,6 +205,17 @@ export function activate(api) {
       img.data[o] = v; img.data[o + 1] = v; img.data[o + 2] = Math.min(255, v + (z < 0 ? 12 : 0)); img.data[o + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
+    if (R.tiles && !one) {   // the grid and each tile's name, over the whole job
+      const px = (X) => (X - (b.x0 - pad)) / res, py = (Y) => S2.h - 1 - (Y - (b.y0 - pad)) / res;
+      ctx.lineWidth = 1.5; ctx.font = 'bold ' + Math.max(12, Math.round(S2.h / 14)) + 'px sans-serif'; ctx.textBaseline = 'top';
+      for (const i of R.tiles.items) {
+        const tl = i.tile;
+        ctx.strokeStyle = i.empty ? '#9ca3af' : '#dc2626'; ctx.setLineDash(i.empty ? [4, 4] : []);
+        ctx.strokeRect(px(tl.x0), py(tl.y1), (tl.x1 - tl.x0) / res, (tl.y1 - tl.y0) / res);
+        ctx.fillStyle = i.empty ? '#6b7280' : '#b91c1c'; ctx.fillText(i.id, px(tl.x0) + 4, py(tl.y1) + 3);
+      }
+      ctx.setLineDash([]);
+    }
     return cv;
   }
 
@@ -146,12 +237,16 @@ export function activate(api) {
     }
     // operation
     kids.push(h('h4', {}, t('sec.op')));
-    kids.push(h('div', { class: 'cv-row cv-tabs' }, ['vcarve', 'engrave', 'relief'].map((m) => h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'aria-pressed': S.mode === m ? 'true' : 'false', 'data-cv-mode': m, onclick: () => { S.mode = m; R.plan = R.program = R.check = null; R.error = R.message = ''; save(); render(); } }, t('mode.' + m)))));
+    kids.push(h('div', { class: 'cv-row cv-tabs' }, ['vcarve', 'engrave', 'relief', 'inlay'].map((m) => h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'aria-pressed': S.mode === m ? 'true' : 'false', 'data-cv-mode': m, onclick: () => { S.mode = m; R.plan = R.program = R.check = R.plans = R.tiles = null; R.tileSel = null; R.error = R.message = ''; save(); render(); } }, t('mode.' + m)))));
     kids.push(h('p', { class: 'cv-note' }, t('mode.' + S.mode + '.note')));
     if (S.mode === 'vcarve') {
       kids.push(h('div', { class: 'cv-row' }, field('angle', t('f.angle'), { unit: '°', min: 10 }), field('maxDepth', t('f.maxdepth'), { unit: 'mm', min: 0.1 })));
       kids.push(h('div', { class: 'cv-row' }, choice('clear', t('f.clear'), [['endmill', t('clear.endmill')], ['vbit', t('clear.vbit')], ['none', t('clear.none')]]),
         S.clear === 'endmill' ? [field('clearDia', t('f.cleardia'), { unit: 'mm', min: 0.5 }), field('clearStep', t('f.clearstep'), { unit: '%', min: 10 })] : null, S.clear !== 'none' ? field('ridgeTol', t('f.ridge'), { unit: 'mm', min: 0.02 }) : null));
+    } else if (S.mode === 'inlay') {
+      kids.push(h('div', { class: 'cv-row' }, field('angle', t('f.angle'), { unit: '°', min: 10 }), field('inlayPocket', t('f.pocketdepth'), { unit: 'mm', min: 0.1 }), field('inlayStart', t('f.startdepth'), { unit: 'mm', min: 0.1 }), field('inlayGlue', t('f.gluegap'), { unit: 'mm', min: 0 }), field('inlayMargin', t('f.margin'), { unit: 'mm', min: 1 })));
+      kids.push(h('div', { class: 'cv-row' }, choice('clear', t('f.clear'), [['endmill', t('clear.endmill')], ['vbit', t('clear.vbit')], ['none', t('clear.none')]]),
+        S.clear === 'endmill' ? [field('clearDia', t('f.cleardia'), { unit: 'mm', min: 0.5 }), field('clearStep', t('f.clearstep'), { unit: '%', min: 10 })] : null));
     } else if (S.mode === 'engrave') {
       kids.push(h('div', { class: 'cv-row' }, choice('engTool', t('f.tool'), [['v', t('tool.vname')], ['ball', t('tool.ballname')]]), S.engTool === 'v' ? field('angle', t('f.angle'), { unit: '°', min: 10 }) : field('relDia', t('f.dia'), { unit: 'mm', min: 0.1 }), field('engDepth', t('f.depth'), { unit: 'mm', min: 0.05 }), field('engPass', t('f.pass'), { unit: 'mm', min: 0.05 })));
     } else {
@@ -164,18 +259,34 @@ export function activate(api) {
     kids.push(h('h4', {}, t('sec.cut')));
     kids.push(h('div', { class: 'cv-row' }, field('feed', t('f.feed'), { unit: 'mm/min', min: 1 }), field('plunge', t('f.plunge'), { unit: 'mm/min', min: 1 }), field('rpm', t('f.rpm'), { min: 100 }), field('safeZ', t('f.safez'), { unit: 'mm', min: 1 }), field('clearZ', t('f.clearz'), { unit: 'mm', min: 0 })));
     kids.push(h('div', { class: 'cv-row' }, choice('unit', t('f.unit'), [['mm', t('unit.mm')], ['in', t('unit.in')]]), field('bedW', t('f.bedw'), { unit: 'mm', min: 0 }), field('bedH', t('f.bedh'), { unit: 'mm', min: 0 })));
+    // MW.97: tiles
+    const inl = S.mode === 'inlay';
+    kids.push(h('div', { class: 'cv-row', 'data-cv-tilesrow': '' }, h('label', {}, h('input', { type: 'checkbox', checked: !!S.tiles && !inl, disabled: inl, 'data-cv': 'tiles', onchange: (e) => { S.tiles = e.target.checked; R.tiles = null; R.tileSel = null; save(); render(); } }), t('f.tiles')),
+      S.tiles && !inl ? [field('tileMargin', t('f.tilemargin'), { unit: 'mm', min: 0 }), field('tileOverlap', t('f.tileoverlap'), { unit: 'mm', min: 0 }), check('tileHoles', t('f.tileholes')), S.tileHoles ? [field('tileHoleSpacing', t('f.holespacing'), { unit: 'mm', min: 5 }), field('tileHoleDepth', t('f.holedepth'), { unit: 'mm', min: 0.1 })] : null] : null));
+    kids.push(h('p', { class: 'cv-note' }, inl ? t('tiles.inlay') : t('tiles.note')));
     // post
     const post = postOf();
     kids.push(h('h4', {}, t('sec.post')));
-    kids.push(h('div', { class: 'cv-row' }, choice('post', t('f.post'), Object.values(POSTS).map((p) => [p.id, p.name])), h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv': 'post-reset', onclick: () => { S.postEdit = null; save(); render(); } }, t('post.reset'))));
+    kids.push(h('div', { class: 'cv-row' }, choice('post', t('f.post'), Object.values(POSTS).map((p) => [p.id, t('post.name.' + p.id)])), h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv': 'post-reset', onclick: () => { S.postEdit = null; save(); render(); } }, t('post.reset'))));
+    // MW.109: bit change
+    const bcOn = !!bitChangeOf(), probeBlocked = !probeOk();
+    kids.push(h('h4', {}, t('bc.sec')));
+    kids.push(h('p', { class: 'cv-note' }, t('bc.note')));
+    kids.push(h('div', { class: 'cv-row', 'data-cv-bc': '' }, check('bcPark', t('bc.park')), S.bcPark ? [field('bcParkX', t('bc.parkx'), { unit: 'mm' }), field('bcParkY', t('bc.parky'), { unit: 'mm' })] : null, check('bcPause', t('bc.pause')),
+      h('label', {}, h('input', { type: 'checkbox', checked: !!S.bcProbe && !probeBlocked, disabled: probeBlocked, 'data-cv': 'bcProbe', onchange: (e) => { S.bcProbe = e.target.checked; save(); render(); } }), t('bc.probe')),
+      bcOn || S.bcSkipFirst === false ? check('bcSkipFirst', t('bc.skipfirst')) : null));
+    if (probeBlocked) kids.push(h('p', { class: 'cv-note', 'data-cv-bc-noprobe': '' }, t('bc.noprobe')));
+    else if (S.bcProbe) kids.push(h('div', { class: 'cv-row' }, field('bcPlate', t('bc.plate'), { unit: 'mm', min: 0.1 }), field('bcProbeFeed', t('bc.probefeed'), { unit: 'mm/min', min: 1 }), field('bcProbeDist', t('bc.probedist'), { unit: 'mm', min: 0.1 })));
+    if (bcOn) kids.push(h('p', { class: 'cv-note' }, t('bc.risk') + (S.bcProbe && !probeBlocked && /G92(?![.\d])/.test(postOf().probe.join(' ')) ? ' ' + t('bc.g92') : '')));
     const lines = (key, label) => h('label', { style: 'display:block' }, label, h('textarea', { 'data-cv-post': key, onchange: (e) => { const f = { ...((S.postEdit && S.postEdit.base === S.post && S.postEdit.fields) || {}) }; f[key] = key === 'spindleOn' || key === 'spindleOff' ? e.target.value : e.target.value.split('\n'); S.postEdit = { base: S.post, fields: f }; save(); } }, Array.isArray(post[key]) ? post[key].join('\n') : post[key]));
-    kids.push(h('details', {}, h('summary', {}, t('post.edit')), h('p', { class: 'cv-note' }, t('post.note')), lines('header', t('post.header')), lines('toolChange', t('post.toolchange')), lines('spindleOn', t('post.spindleon')), lines('spindleOff', t('post.spindleoff')), lines('footer', t('post.footer')),
+    kids.push(h('details', {}, h('summary', {}, t('post.edit')), h('p', { class: 'cv-note' }, t('post.note')), lines('header', t('post.header')), lines('toolChange', t('post.toolchange')), lines('spindleOn', t('post.spindleon')), lines('spindleOff', t('post.spindleoff')), lines('footer', t('post.footer')), lines('probe', t('post.probe')),
       h('div', { class: 'cv-row' }, h('label', {}, h('input', { type: 'checkbox', checked: post.lineNumbers, 'data-cv-post': 'lineNumbers', onchange: (e) => { const f = { ...((S.postEdit && S.postEdit.base === S.post && S.postEdit.fields) || {}) }; f.lineNumbers = e.target.checked; S.postEdit = { base: S.post, fields: f }; save(); } }), t('post.numbers')))));
     // actions
     kids.push(h('div', { class: 'cv-row', style: 'margin-top:.8rem' }, h('button', { type: 'button', class: 'btn-plot btn-sm-cc', 'data-cv': 'make', onclick: () => { make(); } }, t('act.make')),
       h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv': 'draw', disabled: !R.plan || !host, onclick: () => { const r = app.draw(); R.message = t('cad.draw.done', { n: r.n }); say(R.message); render(); } }, t('act.draw')),
       h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv': 'erase', disabled: !host || !host.count(), onclick: () => { const n = host.erase(); R.message = t('cad.erase.done', { n }); render(); } }, t('act.erase')),
-      h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv': 'download', disabled: !R.program, onclick: () => download() }, t('act.download'))));
+      S.mode === 'inlay' ? [h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv': 'download-pocket', disabled: !R.plans, onclick: () => download('pocket') }, t('inlay.dl.pocket')), h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv': 'download-plug', disabled: !R.plans, onclick: () => download('plug') }, t('inlay.dl.plug'))]
+        : h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv': 'download', disabled: !R.program, onclick: () => download() }, t('act.download'))));
     kids.push(h('div', { class: 'cv-row' }, h('label', {}, t('check.file'), h('input', { type: 'file', accept: '.gcode,.nc,.ngc,.tap,.txt,.cnc,text/plain', 'data-cv': 'checkfile', onchange: (e) => checkFile(e.target.files && e.target.files[0]) }))));
     if (R.ext) kids.push(R.ext.result.ok ? h('p', { 'data-cv-ext': 'ok' }, t('check.file.ok', { name: R.ext.name, cuts: R.ext.result.stats.cuts })) : h('div', { 'data-cv-ext': 'issues' }, h('p', { class: 'cv-warn' }, t('check.file.found', { name: R.ext.name, n: R.ext.result.issues.length })), h('ul', { class: 'cv-issues cv-warn' }, R.ext.result.issues.slice(0, 12).map((i) => h('li', {}, t('check.' + i.key) + (i.line ? ' (' + t('check.line', { n: i.line }) + ')' : ''))))));
     if (R.error) kids.push(h('p', { class: 'cv-err', role: 'alert', 'data-cv-error': '' }, R.error));
@@ -185,17 +296,34 @@ export function activate(api) {
       const st = R.plan.stats, g = R.program.stats;
       kids.push(h('h4', {}, t('sec.result')));
       const rows = [[t('r.ops'), R.plan.ops.map((o) => o.name + ' (' + o.paths.length + ')').join(', ')], [t('r.length'), t('r.lengthv', { cut: Math.round(g.cut), rapid: Math.round(g.rapid) })], [t('r.time'), t('r.timev', { m: Math.max(1, Math.round(g.minutes)) })], [t('r.lines'), g.lines]];
+      if (bitChangeOf()) rows.push([t('bc.sec'), h('span', { 'data-cv-changes': String(g.changes) }, g.tools < 2 && !g.changes ? t('bc.onebit') : g.changes === 1 ? t('r.changes.one') : t('r.changes.n', { n: g.changes }))]);   // MW.109
+      if (R.plan.mode === 'inlay') kids.push(h('div', { class: 'cv-row', 'data-cv-view': '' }, t('inlay.view'), ['pocket', 'plug'].map((v) => h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'aria-pressed': S.inlayView === v ? 'true' : 'false', 'data-cv-inlay-view': v, onclick: () => setView(v) }, t('inlay.' + v)))));
+      if (R.plan.mode === 'inlay') rows.push([t('inlay.fit'), h('span', { 'data-cv-fit': '' }, t('inlay.fit.glue', { glue: R.plan.fit.gapGlue }) + ' ' + t('inlay.fit.saw', { saw: R.plan.fit.gapSaw }))]);
       if (R.plan.mode === 'vcarve') rows.push([t('r.flat'), st.wide ? t('r.flatyes', { d: (2 * st.dflat).toFixed(2), z: st.maxDepth }) : t('r.flatno')]);
       if (R.plan.mode === 'engrave') rows.push([t('r.width'), t('r.widthv', { w: st.width.toFixed(2) })]);
       if (R.plan.mode === 'relief') rows.push([t('r.cell'), t('r.cellv', { p: st.cell.toFixed(2), step: st.stepover.toFixed(2) }) + (st.scallop !== null ? ' ' + t('r.scallop', { s: st.scallop.toFixed(3) }) : '')]);
       kids.push(h('table', { 'data-cv-result': '' }, rows.map(([a, b]) => h('tr', {}, h('td', { class: 'cv-note' }, a), h('td', {}, b)))));
-      const warns = (R.plan.warnings || []).map((k) => t(k));
+      const warns = (R.plan.warnings || []).map((k) => (typeof k === 'object' ? t(k.key, k) : t(k)));
+      if (R.plan.mode === 'inlay') warns.push(t('inlay.fit.depth', { plug: R.plan.fit.plugDepth, pocket: num(S.inlayPocket, 3) }), t('inlay.fit.mirror'), t('inlay.fit.note'));
       if (warns.length) kids.push(h('ul', { class: 'cv-warn' }, warns.map((w) => h('li', {}, w))));
       const pv = preview();
-      if (pv) kids.push(h('div', {}, h('p', { class: 'cv-note' }, t('preview.note')), pv));
+      if (pv) kids.push(h('div', {}, h('p', { class: 'cv-note' }, t(R.tiles ? 'tiles.preview.note' : 'preview.note')), pv));
+      if (R.tiles) {
+        const T = R.tiles;
+        kids.push(h('h4', {}, t('tiles.sec')));
+        kids.push(h('p', { 'data-cv-tiles-count': '' }, t('tiles.count', { n: T.items.length - T.empty, empty: T.empty, cols: T.grid.cols, rows: T.grid.rows })));
+        kids.push(h('table', { 'data-cv-tiles': '' }, T.items.map((i) => h('tr', { 'data-cv-tile': i.id, class: R.tileSel === i.id ? 'cv-sel' : null },
+          h('td', {}, h('button', { type: 'button', class: 'btn-line btn-sm-cc', disabled: i.empty, 'aria-pressed': R.tileSel === i.id ? 'true' : 'false', 'data-cv-tile-show': i.id, onclick: () => { R.tileSel = R.tileSel === i.id ? null : i.id; render(); } }, i.id)),
+          i.empty ? h('td', { colspan: 4, class: 'cv-note' }, t('tiles.nothing'))
+            : [h('td', {}, t('tiles.size', { w: f2(i.tile.x1 - i.tile.x0), h: f2(i.tile.y1 - i.tile.y0) })), h('td', {}, t('tiles.lines', { n: i.program.lines })), h('td', {}, t('r.timev', { m: Math.max(1, Math.round(i.program.stats.minutes)) })),
+              h('td', {}, h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv-tile-dl': i.id, onclick: () => downloadTiles(i.id) }, t('tiles.dl.one')))]))));
+        kids.push(h('div', { class: 'cv-row' }, h('button', { type: 'button', class: 'btn-plot btn-sm-cc', 'data-cv': 'download-tiles', onclick: () => downloadTiles() }, t('tiles.dl.all')), R.tileSel ? h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv': 'tiles-all', onclick: () => { R.tileSel = null; render(); } }, t('tiles.showall')) : null));
+      }
       // the check
       kids.push(h('h4', {}, t('sec.check')));
       kids.push(R.check.ok ? h('p', { 'data-cv-check': 'ok' }, t('check.ok', { cuts: R.check.stats.cuts })) : h('ul', { class: 'cv-issues cv-warn', 'data-cv-check': 'issues' }, R.check.issues.map((i) => h('li', {}, t('check.' + i.key) + (i.line ? ' (' + t('check.line', { n: i.line }) + ')' : '')))));
+      if (!R.check.ok && R.check.issues.some((i) => i.key === 'outsidebed') && !S.tiles && R.plan.mode !== 'inlay') kids.push(h('p', { class: 'cv-warn', 'data-cv-tiles-hint': '' }, t('tiles.hint')));   // MW.97
+      if (R.tiles) { const bad = R.tiles.items.filter((i) => i.check && !i.check.ok).length; kids.push(h('p', { 'data-cv-tiles-check': bad ? 'issues' : 'ok' }, bad ? t('tiles.check.bad', { n: bad }) : t('tiles.check.ok'))); }
       kids.push(h('p', { class: 'cv-note' }, t('check.note')));
     }
     pane.replaceChildren(h('div', { class: 'cv', 'data-cv-root': '' }, kids));

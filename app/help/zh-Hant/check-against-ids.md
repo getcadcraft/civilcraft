@@ -2,7 +2,7 @@
 title: 依客戶的 IDS 檢查 IFC 匯出
 summary: 載入客戶或道路主管機關提供的 .ids 檔案，並在「問題」中查看每個不符合規定的匯出元素。
 keywords: ids, 資訊交付規範, buildingsmart, 需求, 交付, 檢查, 驗證, qa, ifc 匯出, ifc 4.3, 路線, 道路, 採購
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## 操作內容

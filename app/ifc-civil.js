@@ -8,6 +8,8 @@
  * USERDEFINED with the meaning kept in ObjectType. So the same code writes all three schemas, and a slip shows in the Node test.
  *
  *   writeCivilIfc(model, { schema, now, seed }) → { text, schema, counts, unit, origin }
+ *     { parts: true } (0.13 PERF.79, for millions of points; IFC4 and IFC4X3 only) → { chunks (a TextChunks: .output(type) is the string while it fits, else a Blob), … } and no `text`: a surface of
+ *     `bigFrom` points or more (default 100,000) is written a block of points at a time instead of as one list entity, the same bytes as the one-string output, so no string of the whole file is made.
  *     model   ifc-civil-model.js civilIfcModel(project) (project units, absolute coordinates)
  *     schema  'IFC4X3_ADD2' (default) | 'IFC4' (ADD2 TC1) | 'IFC2X3' (TC1)
  *   SCHEMAS · SCHEMA_INFO[schema] = { label, file, losses: [lang keys] } (what the export dialog says each schema loses)
@@ -51,6 +53,7 @@ import { writeIfcNetworks } from './ifc-civil-networks.js';
 import { writeIfcCorridors } from './ifc-civil-corridors.js';
 import { writeIfcAlignments, parabolaLength } from './ifc/align-write.js';   // 2026-11: the alignment writer is shared (lib/ifc)
 import { W, R, E, fin, words, PROP_T, makePset } from './ifc/writer.js';   // and so is the STEP writer
+import { TextChunks } from './chunks.js';   // 0.13 PERF.79: the file of a very large surface written in parts
 export { parabolaLength };
 
 export const SCHEMAS = ['IFC4X3_ADD2', 'IFC4', 'IFC2X3'];
@@ -69,7 +72,7 @@ export function fileOrigin(m) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const see = (x, y) => { if (fin(x) && fin(y)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } };
   for (const a of m.alignments) for (const q of a.poly) see(q.x, q.y);
-  for (const s of m.surfaces) for (const q of s.pts) see(q.x, q.y);
+  for (const s of m.surfaces) { if (s.mesh) { for (let i = 0; i < s.mesh.pos.length; i += 3) see(s.mesh.pos[i], s.mesh.pos[i + 1]); } else for (const q of s.pts) see(q.x, q.y); }   // 0.13 PERF.79: typed surfaces are read where they are
   for (const p of m.pads) for (let i = 0; i < (p.top?.pos.length || 0); i += 3) see(p.top.pos[i], p.top.pos[i + 1]);
   for (const s of m.network?.structures || []) see(s.x, s.y);
   for (const r of m.parcels) for (const q of r.pts) see(q.x, q.y);
@@ -79,7 +82,10 @@ export function fileOrigin(m) {
   return { x: Math.round((x0 + x1) / 200) * 100, y: Math.round((y0 + y1) / 200) * 100, z: 0 };
 }
 
-export function writeCivilIfc(model, { schema = 'IFC4X3_ADD2', now = new Date(), seed = model.name || 'site', origin = null, projectPsets = [] } = {}) {
+/** PERF.79: points per piece of a surface written in parts, and the default size from which a surface is. */
+const BLOCK = 20000, BIG_FROM = 100000;
+
+export function writeCivilIfc(model, { schema = 'IFC4X3_ADD2', now = new Date(), seed = model.name || 'site', origin = null, projectPsets = [], parts = false, bigFrom = BIG_FROM } = {}) {
   if (!SCHEMA_INFO[schema]) throw new Error('Unknown IFC schema ' + schema);   // i18n-ignore: a programming error
   const w = new W(schema), X4 = w.x4, X2 = w.x2, units = model.units, crs = model.crs;
   const o = origin || fileOrigin(model), lx = (x) => x - o.x, ly = (y) => y - o.y, lz = (z) => z - o.z;
@@ -130,10 +136,38 @@ export function writeCivilIfc(model, { schema = 'IFC4X3_ADD2', now = new Date(),
   // ---- geometry helpers (local coordinates)
   const place = (rel, at = null) => w.ent('IfcLocalPlacement', { PlacementRelTo: rel, RelativePlacement: at || ax0 });
   const shape = (reps) => w.ent('IfcProductDefinitionShape', { Representations: L(reps.map(([c, ident, type, items]) => w.ent('IfcShapeRepresentation', { ContextOfItems: c, RepresentationIdentifier: S(ident), RepresentationType: S(type), Items: L(items) }))) });
+  // PERF.79: a very large surface's lists are not made as strings here: the entity line carries a token and the generator writes the list into the output (see the end)
+  const lazy = [], lazyTok = (gen) => { lazy.push(gen); return '@@LZ' + (lazy.length - 1) + '@@'; };
   /** A triangle mesh (project coordinates) as a body item: [rep type, item]. */
   const tess = (mesh, { tin = false } = {}) => {
     const P = mesh.pos, I = mesh.idx, n = P.length / 3;
     counts.triangles += I.length / 3;
+    if (!X2 && parts && n >= bigFrom) {
+      const nt = I.length / 3;
+      const coords = w.ent('IfcCartesianPointList3D', { CoordList: lazyTok(function* () {
+        yield '(';
+        for (let a0 = 0; a0 < n; a0 += BLOCK) {
+          const a1 = Math.min(n, a0 + BLOCK), rows = new Array(a1 - a0);
+          for (let i = a0; i < a1; i++) rows[i - a0] = '(' + R(lx(P[i * 3])) + ',' + R(ly(P[i * 3 + 1])) + ',' + R(lz(P[i * 3 + 2])) + ')';
+          yield (a0 ? ',' : '') + rows.join(',');
+        }
+        yield ')';
+      }) });
+      const tris = lazyTok(function* () {
+        yield '(';
+        for (let a0 = 0; a0 < nt; a0 += BLOCK) {
+          const a1 = Math.min(nt, a0 + BLOCK), rows = new Array(a1 - a0);
+          for (let i = a0; i < a1; i++) rows[i - a0] = '(' + (I[i * 3] + 1) + ',' + (I[i * 3 + 1] + 1) + ',' + (I[i * 3 + 2] + 1) + ')';
+          yield (a0 ? ',' : '') + rows.join(',');
+        }
+        yield ')';
+      });
+      if (tin && X4) {
+        const flags = lazyTok(function* () { yield '('; for (let a0 = 0; a0 < nt; a0 += BLOCK * 8) yield (a0 ? ',' : '') + new Array(Math.min(nt, a0 + BLOCK * 8) - a0).fill('0').join(','); yield ')'; });
+        return ['Tessellation', w.ent('IfcTriangulatedIrregularNetwork', { Coordinates: coords, Closed: '.F.', CoordIndex: tris, Flags: flags })];
+      }
+      return ['Tessellation', w.ent('IfcTriangulatedFaceSet', { Coordinates: coords, Closed: B(!!mesh.closed), CoordIndex: tris })];
+    }
     if (!X2) {
       const pts = [];
       for (let i = 0; i < n; i++) pts.push('(' + R(lx(P[i * 3])) + ',' + R(ly(P[i * 3 + 1])) + ',' + R(lz(P[i * 3 + 2])) + ')');
@@ -231,5 +265,21 @@ export function writeCivilIfc(model, { schema = 'IFC4X3_ADD2', now = new Date(),
   const view = X2 ? 'CoordinationView_V2.0' : 'ReferenceView';
   const head = ['ISO-10303-21;', 'HEADER;', "FILE_DESCRIPTION(('ViewDefinition [" + view + "]'),'2;1');",
     'FILE_NAME(' + S((model.name || 'site') + '.ifc') + ",'" + stamp + "',(''),(''),'CivilCraft 0.7.1','CivilCraft','');", "FILE_SCHEMA(('" + schema + "'));", 'ENDSEC;', 'DATA;'];   // i18n-ignore: file header
+  if (parts) {
+    // the file as a TextChunks (separator '', every line carries its own newline): a line with a token is cut at the tokens and each generator's pieces go in between
+    const out = new TextChunks('');
+    for (const l of head) out.add(l + '\n');
+    for (const l of w.lines) {
+      if (!l.includes('@@LZ')) { out.add(l + '\n'); continue; }
+      const bits = l.split(/@@LZ(\d+)@@/);   // text, id, text, id, …, text
+      for (let i = 0; i < bits.length; i++) {
+        if (i % 2 === 0) { if (bits[i]) out.add(bits[i]); } else for (const piece of lazy[+bits[i]]()) out.add(piece);
+      }
+      out.add('\n');
+    }
+    out.add('ENDSEC;\nEND-ISO-10303-21;\n');
+    out.finish();
+    return { chunks: out, schema, counts, unit, origin: o, georef: geo, tags };
+  }
   return { text: [...head, ...w.lines, 'ENDSEC;', 'END-ISO-10303-21;', ''].join('\n'), schema, counts, unit, origin: o, georef: geo, tags };
 }

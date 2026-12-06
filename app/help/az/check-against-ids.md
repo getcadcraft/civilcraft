@@ -2,7 +2,7 @@
 title: IFC ixracını müştərinin IDS-inə görə yoxlayın
 summary: Müştəri və ya yol orqanının verdiyi .ids faylını yükləyin və Problemlər-də ona uyğun gəlməyən hər ixrac elementini görün.
 keywords: ids, məlumat çatdırılma spesifikasiyası, buildingsmart, tələblər, çatdırılma, yoxlama, keyfiyyət, qa, ifc ixracı, ifc 4.3, trassa, yol, satınalma
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## Nə edəcəksiniz

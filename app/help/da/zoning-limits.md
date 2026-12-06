@@ -2,7 +2,7 @@
 title: Kontrollér masser mod de zoneringsgrænser, du indtaster
 summary: Indtast en grunds tilbagetrækninger linje for linje, en højdegrænse, et lysplan, en udnyttelsesgrad og en bebyggelsesprocent, se byggefeltet på planen, og læs hvilke masser der overskrider hvilke grænser.
 keywords: zonering, tilbagetrækning, tilbagetrækninger, forside, side, bagside, byggefelt, byggeareal, højdegrænse, lysplan, udnyttelsesgrad, bebyggelsesprocent, grund, matrikel, lokalplan, regelkontrol
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft indeholder ingen zoneringsregler.** Det kender ikke nogen kommunes regler og leveres ikke med et bibliotek af dem. Alle tal på denne side er dem, du selv indtaster fra din egen lokalplan, og hvert resultat oplyser, at det er målt mod de grænser, du har indtastet. Det er en måde at se, hvordan en grunds grænser former en bygning, ikke en afgørelse af, om et projekt er tilladt.

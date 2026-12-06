@@ -59,6 +59,36 @@
    "id": "lr-markup",
    "name": "Notes to MarkupCraft and back",
    "result": "A 200 m by 50 m plan goes out on an A3 sheet at 1:1,000, the first round scale that fits, as a PDF whose cross-reference table and stream length are checked; in the real MarkupCraft page the BCF file made beside it puts each note within a point and a half of its spot on the sheet, and MarkupCraft's own BCF export of that sheet is read back with every note recognized and none doubled; a note moved nowhere but given a new status and comment is updated, and a note drawn on the sheet becomes a note at that place on the plan (bin/test-landrecords.mjs, tools/landrecords/browser.mjs)"
+  },
+  {
+   "id": "lr-gap",
+   "name": "The ground between two lots",
+   "result": "Two 10 m by 10 m lots 0.5 m apart leave 5 m² exactly; a neighbour whose side leans (0.5 m apart below, 0.25 m above) leaves (0.5 + 0.25) / 2 x 10 = 3.75 m²; one set 4 m up faces 6 m of the side and leaves 3 m²; a gap wider than the tolerance is not measured (bin/test-landrecords.mjs, LR.14)"
+  },
+  {
+   "id": "lr-curved",
+   "name": "A cut along a bent line or an arc",
+   "result": "A bent line through a 10 m square leaves 25 m² and 75 m². A 10 m chord bent with bulge 0.5 (radius 6.25 m) leaves 50 plus or minus the closed-form area of the chord polygon, to the last digit, and within a thousandth of a square metre of the true circle segment R squared (theta minus sin theta) over 2 = 17.4724694 m²; the arc that leaves 60 m² is found to 1e-10 m² (bin/test-landrecords.mjs, LR.14)"
+  },
+  {
+   "id": "lr-join",
+   "name": "Joining lots that enclose a gap or meet at a corner",
+   "result": "Four lots round a 3 m by 3 m hollow are refused with the gap named (9 m²), or joined as 81 m² of which 9 m² was nobody's; two lots of 7 m² that wrap a triangular gap touching the outside at (0, 2) join into 14 m² with the touching corner reported (bin/test-landrecords.mjs, LR.14)"
+  },
+  {
+   "id": "lr-lineage",
+   "name": "Parcel lineage",
+   "result": "A lot cut in two and one half cut again is traced back two cuts to the original, and forward from the original to four lots; the links survive the project file (bin/test-landrecords.mjs, tools/landrecords/browser.mjs, LR.14)"
+  },
+  {
+   "id": "lr-super",
+   "name": "The land in a SuperCad Studio project file",
+   "result": "A walk's parcel, its record, a note, a building and an applied cut are kept by the Studio adapter in Data/land-records/land.json; written through the host's own writers, an independent SQLite reader finds the file as a row of the .supercad, and read back from the .supercad and from the .ccproject a new adapter sees the same two lots, land book, note and building (tools/landrecords/test-super-file.mjs 24/0); in the real lab page a walk of four corners becomes a 2,000 m2 parcel, is cut and undone (tools/landrecords/browser-super.mjs)"
+  },
+  {
+   "id": "lr-office",
+   "name": "A walk straight to the office",
+   "result": "Against the real Studio Live session server with three CivilCraft windows (office, host, phone), the walk's four corners of 50 m by 40 m are on every window's plan, to the millimetre apart, as each is marked; an undone corner leaves every plan; the phone's walk and the office's record written at the same moment both stay in every window; putting the walk into the drawing adds no corner twice and its parcel's corners are exactly on the points sent; a viewer sends nothing; a walk thrown away takes its points and its entry in the land book back (tools/landrecords/test-live.mjs 24/0, tools/landrecords/browser.mjs for the walk screen in the real page)"
   }
  ]
 }

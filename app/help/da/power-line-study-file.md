@@ -2,7 +2,7 @@
 title: Undersøgelsesfiler til et andet linjeprogram (.DON)
 summary: Gem én luftledning som en .DON-undersøgelsesfil, eller læs understøtningerne fra en ind i en ny linje. Ikke testet med det program, der læser dem.
 keywords: don, .don, undersøgelsesfil, xml, eksport, import, luftledningsprogram, optrækning, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Nogle luftledningsprogrammer gemmer en undersøgelse i en `.DON`-fil (XML-tekst). CivilCraft kan skrive én linje til en sådan fil og læse understøtningerne fra en.

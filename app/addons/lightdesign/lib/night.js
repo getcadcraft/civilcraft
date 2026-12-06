@@ -77,6 +77,7 @@ const f3 = (x) => (Math.round(x * 1000) / 1000).toString();
 export function iesText(photo, { rotation = 0, name = '' } = {}) {
   const V = photo.vAngles.map(Number), axial = isAxial(photo), step = 5;
   const H = axial ? [0] : Array.from({ length: 360 / step + 1 }, (_, i) => i * step);
+  // i18n-ignore: IES file text written into a file
   const lines = ['IESNA:LM-63-2002', '[TEST] generated from a CadCraft luminaire web', '[MANUFAC] ' + String(photo.keywords?.MANUFAC || '').slice(0, 80), '[LUMCAT] ' + String(name || photo.name || '').replace(/[\r\n\[\]]/g, ' ').slice(0, 80), 'TILT=NONE'];
   const mm = (v) => f3((v || 0) / 1000);
   lines.push(['1', f3(photo.lumens > 0 ? photo.lumens : webFlux(photo)), '1', V.length, H.length, '1', '2', mm(photo.width), mm(photo.length), mm(photo.height)].join(' '));
@@ -127,6 +128,7 @@ export function renderLamps(luminaires, opts = {}) {
     }
     const w = Math.sqrt(Math.max(0, photo.width || 0) * Math.max(0, photo.length || 0)) / 1000, size = Math.min(0.12, Math.max(0.03, w || 0.06)), K = cctOf(L);
     lamps.push({
+      // i18n-ignore: lamp name written into the render scene
       key: i, name: name || 'LD luminaire ' + (i + 1), kind: 'point', p: A.pt(L.p), dir: n, color: K === null ? '#ffffff' : kelvinToHex(K),
       lumens: webFlux(photo) * (L.scale ?? 1) * (opts.maintained ? llf : 1), size: [size, size], angle: 170, on: true,
     });

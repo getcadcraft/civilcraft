@@ -1,12 +1,12 @@
 ---
 title: View the site in 3D
-summary: Open the 3D view, orbit, pan and zoom, set the vertical exaggeration and colouring, choose what shows, and click alignments, pads, feature lines, breaklines, pipes, structures and points to select them.
+summary: Open the 3D view, orbit, pan and zoom, set the vertical exaggeration and coloring, choose what shows, and click alignments, pads, feature lines, breaklines, pipes, structures and points to select them.
 section: tasks
 order: 125
 keywords: labels, 3d labels, billboard, labels facing the camera, station labels, contour labels, point labels, drape, aerial, map layers on the surface, 3d, three d, 3d view, view cube, compass, orbit, perspective, parallel, isometric, iso, vertical exaggeration, terrain, model, site model, fly around, visualize, render, pipes in 3d, structures, manholes, corridor 3d, road in 3d, road surface, lanes, curbs, sidewalks, plants in 3d, trees in 3d, shrubs, hedges, landscape 3d, ramps in 3d, steps, walls, paving, hardscape 3d
 ---
 
-The 3D view shows the site as one model: the existing ground and the graded surface, contours draped on them, breaklines and the surface edge, each alignment on its design profile with station ticks, the corridor feature lines and the road itself (lanes, shoulders, gutters, curbs, strips and sidewalks in their own colours), pads with their daylight lines, the pipe network with pipes and structures at their real elevations, and from the Landscape workspace the plants, paving, paths, walls, kerbs, ramps and steps. It reads the same project as the plan, so every edit shows in both.
+The 3D view shows the site as one model: the existing ground and the graded surface, contours draped on them, breaklines and the surface edge, each alignment on its design profile with station ticks, the corridor feature lines and the road itself (lanes, shoulders, gutters, curbs, strips and sidewalks in their own colors), pads with their daylight lines, the pipe network with pipes and structures at their real elevations, and from the Landscape workspace the plants, paving, paths, walls, curbs, ramps and steps. It reads the same project as the plan, so every edit shows in both.
 
 ## Open the 3D view
 
@@ -43,10 +43,10 @@ On the plan the same cube shows the top. Click any other side, edge or corner (o
 
 Sites are usually much wider than they are high, so the elevations are stretched by **2×** to start with. Choose **1×**, **2×**, **3×**, **5×** or **10×** in the list on the bar, or under **3D vertical exaggeration** in [CivilCraft settings](topic:settings) (the two are one setting). Only the view changes: volumes, profiles and exports stay at true scale.
 
-## Colour the surfaces
+## Color the surfaces
 
-- **Elevation bands**: the same bands and colours as the plan's elevation bands (the number of bands is set under **Display** in the left panel). Each band edge is cut exactly at its elevation.
-- **One colour**: the existing ground and the graded surface each in a plain colour.
+- **Elevation bands**: the same bands and colors as the plan's elevation bands (the number of bands is set under **Display** in the left panel). Each band edge is cut exactly at its elevation.
+- **One color**: the existing ground and the graded surface each in a plain color.
 - **Map layers**: the map layers shown under the plan (a georeferenced picture, map tiles or a map service; see [Map layers](topic:map-layers)) laid over the surfaces like a sheet, so an aerial photo shows on the hills. Pictures still arriving fill in as they come. With no map layer showing, the surfaces keep their elevation bands and the view says so. The picture is for the screen: GLB and OBJ exports do not carry it.
 
 When both surfaces are shown, the existing ground is see-through over the graded surface, so you can see the cut (ground above the design) and the fill.
@@ -65,9 +65,9 @@ Click {{ui:Show}} on the bar and tick or clear:
 | Breaklines | Every breakline, at its elevations |
 | Alignments and stations | Each alignment on its design profile (on the ground where there is no profile), with ticks every 50 ft or 20 m |
 | Corridor feature lines | Edge of pavement, shoulder and daylight on both sides |
-| Road surfaces | The road each corridor builds, from its assembly: lanes, shoulders, gutters, curbs, strips and sidewalks, each in its own colour, on the graded surface |
+| Road surfaces | The road each corridor builds, from its assembly: lanes, shoulders, gutters, curbs, strips and sidewalks, each in its own color, on the graded surface |
 | Plants | Every plant, and the plants in beds and hedges, as simple forms sized from the plant list: a tree is a trunk and a round crown (a cone for a conifer, a tuft on a tall trunk for a palm), shrubs, hedge plants, perennials and groundcovers are domes, grasses tufts, climbers thin columns. They stand on the graded surface (or the existing ground) at the size the plan shows: mature, or at planting |
-| Hardscape | Paving and paths with their falls, walls, kerbs, steps, and ramps that climb in runs with level landings between them |
+| Hardscape | Paving and paths with their falls, walls, curbs, steps, and ramps that climb in runs with level landings between them |
 | Pads and daylight | Each pad outline at its elevation and its daylight line |
 | Pipes and structures | Pipes as round pipes between their inverts, structures from rim to sump |
 | Survey points | A dot at each point with an elevation (off at first) |
@@ -76,7 +76,7 @@ Click {{ui:Show}} on the bar and tick or clear:
 
 Labels stay the same size and upright however you turn or zoom, and a hill in front of a label hides it. Where they would crowd, the most important show and the rest wait until you zoom in: alignments first, then structures, pads, feature lines, stations, contours and points, nearer ones first. They are on the screen only; exports and plots leave them out.
 
-Your choices, the exaggeration and the colouring are remembered in this browser.
+Your choices, the exaggeration and the coloring are remembered in this browser.
 
 A road is built on the existing ground. With an alignment and a corridor but no survey points or surface yet, the road is drawn on flat stand-in ground for now: at the average elevation of its design profile, or level at elevation 0 when there is no profile either. A warning at the bottom of the 3D view and in the corridor's properties says so. It is only a picture: no volumes or sections come from it. Open survey points or a surface and the road moves onto the real ground by itself.
 

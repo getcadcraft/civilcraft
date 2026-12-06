@@ -3,7 +3,7 @@ title: Chip design: FPGA projects
 summary: Keep an FPGA project with its constraints, check clock-domain crossings and lint the Verilog, make a test bench and see its waves, write the run scripts for your own tools, and keep version state and a pipeline file.
 section: tasks
 order: 75
-keywords: fpga, constraints, xdc, sdc, qsf, pcf, lpf, pins, clock, clock domain crossing, cdc, synchroniser, lint, test bench, waves, bitstream, build, nextpnr, yosys, git, pipeline, workflow
+keywords: fpga, constraints, xdc, sdc, qsf, pcf, lpf, pins, clock, clock domain crossing, cdc, synchroniser, lint, test bench, waves, bitstream, build, nextpnr, yosys, git, pipeline, workflow, synchronizer
 ---
 
 ## Where it is
@@ -28,7 +28,7 @@ I/O standard names are each tool's own words; they are written as typed, never t
 
 ## Crossings and lint
 
-**Run the checks** reads the Verilog the way the reader sees it. The crossing check finds the flops, their clock domains, and where a value computed in one domain is used in another. It recognises a two-flop (or longer) synchroniser and a handshake (data loaded under a control signal that was itself synchronised) and lists everything else: no synchroniser, one flop, logic before the first flop, a bus through a plain synchroniser, separately synchronised signals that meet again. It cannot see that the data of a handshake is held still while it is loaded, and the row says so. Tell it which clocks belong to one domain (for example two outputs of one clock source) in the box above the results.
+**Run the checks** reads the Verilog the way the reader sees it. The crossing check finds the flops, their clock domains, and where a value computed in one domain is used in another. It recognizes a two-flop (or longer) synchronizer and a handshake (data loaded under a control signal that was itself synchronized) and lists everything else: no synchronizer, one flop, logic before the first flop, a bus through a plain synchronizer, separately synchronized signals that meet again. It cannot see that the data of a handshake is held still while it is loaded, and the row says so. Tell it which clocks belong to one domain (for example two outputs of one clock source) in the box above the results.
 
 The lint lists latches, a case with no default, a sensitivity list that misses a signal, `=` in a clocked block and `<=` outside one, one signal assigned both ways or in several places, signals used and never driven or driven and never read, loops of assignments, width mismatches in plain assigns, and a signal used as both clock and data. VHDL is not checked this round. Both are our own methods and aids while you write, not sign-off checks; rows also go to Problems.
 

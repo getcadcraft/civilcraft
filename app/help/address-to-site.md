@@ -8,7 +8,7 @@ keywords: address, geocode, site, parcel, buildings, zoning, soil, flood, open d
 
 ## What it does
 
-Surface › More › Address to site answers, for a point: which parcel it is in, the buildings round it, the zoning, the soil and the flood zone. The data are open: files you add (GeoJSON, shapefile, KML, GeoPackage) and, when you switch the add-ons on, buttons that ask one open service each.
+Surface › More › Address to site (on a ribbon: the {{ui:Site}} tab, under the arrow of the {{ui:Site design}} group) answers, for a point: which parcel it is in, the buildings round it, the zoning, the soil and the flood zone. The data are open: files you add (GeoJSON, shapefile, KML, GeoPackage) and, when you switch the add-ons on, buttons that ask one open service each.
 
 ## How to use it
 
@@ -20,5 +20,5 @@ Surface › More › Address to site answers, for a point: which parcel it is in
 ## What to know
 
 - The address search goes through getcadcraft.com, which asks OpenStreetMap's Nominatim for you (one request a second at most, answers kept 90 days so the same address is never asked twice; only a hash of the address is stored, never who asked). The other buttons go straight from your browser to their service.
-- Each source has its own licence (OpenStreetMap is ODbL: keep the credit line).
+- Each source has its own license (OpenStreetMap is ODbL: keep the credit line).
 - The layers are as good as the open data in your place. Check what matters against a survey.

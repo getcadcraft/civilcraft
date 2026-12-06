@@ -2,7 +2,7 @@
 title: Comprobar as masas cos límites urbanísticos que escriba
 summary: Escriba os retranqueos dunha parcela liña a liña, un límite de altura, un plano de exposición ao ceo, un índice de edificabilidade e unha ocupación, vexa a envolvente edificable no plano e lea que masas rompen cada límite.
 keywords: urbanismo, retranqueo, retranqueos, frontal, lateral, posterior, envolvente, superficie edificable, límite de altura, plano de exposición ao ceo, índice de edificabilidade, ocupación, parcela, ordenanza, comprobación normativa
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft non ten ningún código urbanístico.** Non coñece as normas de ningunha cidade e non inclúe unha biblioteca delas. Cada número desta páxina é un que vostede escribe, tirado da súa propia ordenanza, e cada resultado indica que se mide cos límites que escribiu. É unha forma de ver como os límites dunha parcela condicionan un edificio, non un dictame sobre se un deseño está permitido.

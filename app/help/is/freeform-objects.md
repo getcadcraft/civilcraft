@@ -2,7 +2,7 @@
 title: Frjálsir hlutir
 summary: Settu inn lögun sem gerð er í öðru forriti (STL, OBJ eða safnhlut) á svæðið; hún stendur á landinu eða er skorin inn í það, og rúmmál hennar, flatarmál og fótspor eru talin eins og annað.
 keywords: frjáls, sérsniðinn hlutur, skúlptúr, blómaker, sæti, net, stl, obj, safnhlutur, meðvituð um landslag, fylgja landinu, skerast inn í landið, magntölur, rúmmál, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Stakur eiginleiki (blómaker, sætisveggur, skúlptúr, leikhóll) er hægt að gera í ModelCraft eða PartCraft og setja hann hér, þannig að hann sé í sama líkani og sömu listum og allt annað.

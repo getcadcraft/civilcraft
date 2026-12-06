@@ -42,7 +42,7 @@ export function policySource() {
 export function hostDefaultsApi(track) {
   return {
     provide(provider) {
-      if (!provider || typeof provider !== 'object' || typeof provider.get !== 'function') throw new Error('defaults.provide: (provider with get(id, ctx))');
+      if (!provider || typeof provider !== 'object' || typeof provider.get !== 'function') throw new Error('defaults.provide: (provider with get(id, ctx))'); // i18n-ignore: developer assertion
       setDefaults(provider);
       const off = () => { if (current === provider) setDefaults(null); };
       if (typeof track === 'function') track(off);

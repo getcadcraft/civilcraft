@@ -2,7 +2,7 @@
 title: ສົ່ງອອກຂໍ້ມູນ as-built ສຳລັບ GIS
 summary: ສົ່ງຈຸດສຳຫຼວດ, ເສັ້ນຊັ້ນລະດັບ, ແນວທາງ, ແທ່ນ, ທໍ່ ແລະ ໂຄງສ້າງ ໄປຫາພະແນກ GIS ຂອງເມືອງ ຫຼື ແຂວງ ເປັນ shapefile, GeoPackage, GeoJSON ຫຼື KML, ໃນພິກັດຕາຕະລາງຂອງລະບົບພິກັດຂອງໂຄງການ.
 keywords: gis, ສົ່ງອອກ, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, ທໍ່, ໂຄງສ້າງ, ສາທາລະນູປະໂພກ, ເມືອງ, ແຂວງ, ຕາຕະລາງ, ພື້ນດິນ, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 ຫຼາຍເມືອງ ແລະ ແຂວງຂໍຂໍ້ມູນ as-built ໃນຮູບແບບ GIS ເມື່ອໂຄງການປິດ: ທໍ່ ແລະ ໂຄງສ້າງຢູ່ໃສ, ລະດັບສຸດທ້າຍ, ເສັ້ນກາງຖະໜົນ. **GIS › ສົ່ງອອກ** ຂຽນສິ່ງທີ່ CivilCraft ເກັບໄວ້ເປັນເລເຢີ GIS, ໜຶ່ງເລເຢີຕໍ່ປະເພດວັດຖຸ.

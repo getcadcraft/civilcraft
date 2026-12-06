@@ -10,7 +10,7 @@ Once a project has GIS layers (see [Import GIS data](topic:gis-import)), the **A
 
 Every tool that makes something **adds a new layer** and leaves the layers it read exactly as they were. Each is one undo step: {{ui:Undo}} in the panel (or Ctrl+Z) removes the new layer. Export the result like any layer with [Export as-built data for GIS](topic:gis-export) as a shapefile, GeoJSON or GeoPackage.
 
-The full table of a layer, with sorting, editing and a field calculator, is in [Work with a layer's attribute table](topic:gis-table); colouring by a field is in [Style a layer by an attribute](topic:gis-symbology).
+The full table of a layer, with sorting, editing and a field calculator, is in [Work with a layer's attribute table](topic:gis-table); coloring by a field is in [Style a layer by an attribute](topic:gis-symbology).
 
 Everything is worked in the plan, in the project's units (feet or meters). A project is always in a projected or local system, so a distance of 50 means 50 feet or 50 meters, never degrees. Heights (z) are not kept in the results.
 

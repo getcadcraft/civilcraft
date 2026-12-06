@@ -2,7 +2,7 @@
 title: Plot die plan na PDF
 summary: Plot alles of die huidige aansig na 'n vektor-PDF op 'n standaardblad teen 'n ingenieurs- of metriese skaal, in laagkleure of swart.
 keywords: plot, druk, pdf, blad, skaal, papiergrootte, planblad, publiseer, titelblok, noordpyl, skaalbalk
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} plot die plan na 'n vektor-PDF op een blad, met 'n titelstrook, 'n noordpyl en 'n skaalbalk. Die PDF word in die blaaier gemaak en afgelaai; dit gaan nie deur die blaaier se drukdialoog nie.

@@ -45,7 +45,7 @@ export function parseXml(text, { maxDepth = 256 } = {}) {
   };
   // startsWith that reads on only when what is left of the part is the start of `str` (a token cut by the part's end)
   const has = (str, at) => { if (s.startsWith(str, at)) return true; if (s.length - at < str.length && str.startsWith(s.slice(at)) && more()) return s.startsWith(str, at); return false; };
-  const NEED = Symbol('need more text');
+  const NEED = Symbol('need more text'); // i18n-ignore: internal symbol description
   let i = 0;
   const root = { name: '#doc', attrs: {}, children: [], text: '' };
   const stack = [root];

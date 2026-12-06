@@ -2,7 +2,7 @@
 title: Buni bustani, kuanzia mwanzo hadi mwisho
 summary: Hatua kumi za mbunifu wa mandhari, kuanzia upimaji hadi seti iliyochapishwa, pamoja na kile Eneo la kazi la mandhari linachofanya kwa kila hatua leo na kisichofanya bado.
 keywords: mafunzo, hatua kwa hatua, jinsi ya, usanifu wa mandhari, usanifu wa bustani, kuanza, mfano, sampuli, hatua kwa hatua, upimaji, mistari, ardhi, upandaji, jedwali, karatasi, kuchapisha, mradi mmoja
-from: 87900bf5
+from: 505abd96
 ---
 
 Usanifu wa mandhari hufanya mzunguko: upimaji, mchoro, mistari, ardhi, maeneo, viwango, upandaji, majedwali, karatasi, na kurudi tena. Hizi ni hatua kumi, pamoja na kilichopo kwa kila moja. Ambapo hatua ina pengo, linatajwa chini ya **Bado hazijajengwa** mwishoni, si kufichwa ndani ya hatua.

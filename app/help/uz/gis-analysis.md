@@ -2,7 +2,7 @@
 title: GIS qatlamlarini tahlil qilish
 summary: Buffer, ustma-ust qoʻyish (kesishish, birlashma, oʻchirib tashlash, eritib birlashtirish), fazoviy birlashtirish, atribut boʻyicha tanlash va loyihadagi GIS qatlamlarini oʻlchash — har biri bekor qilinadigan yangi qatlam sifatida.
 keywords: gis, tahlil, buffer, ustma-ust qoʻyish, kesishish, birlashma, oʻchirib tashlash, kesish, eritib birlashtirish, fazoviy birlashtirish, birlashtirish, atribut boʻyicha tanlash, soʻrov, shart, ifoda, statistika, maydon, uzunlik, perimetr, oʻlchash, uchastkalar, servitut, chegaradan chekinish, shapefile, geopackage, atributlar jadvali
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Loyihada GIS qatlamlari boʻlgach (qarang: [GIS maʼlumotlarini import qilish](topic:gis-import)), GIS guruhidagi **Tahlil** tugmasi (`GISANALYSIS`, `ANALYZE` yoki `BUFFER` buyrugʻi bilan) beshta yorliqli panelni ochadi. U reja yonida ochiq qoladi, shuning uchun siz tanlagan narsa siz ishlayotganda rejada chiziladi.

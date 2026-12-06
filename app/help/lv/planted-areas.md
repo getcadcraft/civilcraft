@@ -2,7 +2,7 @@
 title: Stādījumu laukumi: zālāji, dobes, pļavas, segaugi
 summary: Stādījumu laukumi kā objekti ar uzbūvi (augsne, mulča, membrāna, apmale), augu maisījumu un papildu gala līmeni; tie paši sevi apgriež ap segumu, sienām un kāpnēm un sniedz neto laukumu, tilpumus, apmales garumu un augu skaitu.
 keywords: stādījumu laukums, zālājs, velēna, dobe, apmale, pļava, segaugi, augsnes slānis, mulča, membrāna, nezāļu audums, malu apmale, gala līmenis, daudzumi, neto laukums, apgriešana
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Laukumi}} ainavas grupā zīmē **zālāju**, **stādījumu dobi**, **pļavu** vai **segaugu**: noklikšķiniet uz tā stūriem un nospiediet {{key:Enter}}. Dobe vai segaugi sākas aizpildīti ar augu, kas izvēlēts sadaļā Augi; zālājā augu nav.

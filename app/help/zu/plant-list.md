@@ -2,7 +2,7 @@
 title: Uhlu lwezitshalo
 summary: Cishe izitshalo ezingu-420 ezivamile ezishisayo nezaseMedithera nosayizi wazo, ukuqina, ukukhanya namanzi, okusesha ngalo noma yiluphi ulimi, kanye nohlu lwakho olugcinwe neprojekthi.
 keywords: uhlu lwezitshalo, inkomba yezitshalo, izinhlobo, igama lesayensi, igama elivamile, ibhodi yezitshalo, uhlu lwesitshalishi, izone yokuqina, csv, ngenisa izitshalo, thumela izitshalo, izitshalo zami, uhlu lwezihlahla, uhlu lwezihlahlana, plantas, umtapo wezitshalo
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Isigaba se-**Izitshalo** ekhoneni elingakwesobunxele kubhalwe zonke izitshalo ongazibeka. Chofoza enye ukubona usayizi wayo futhi uyenze isitshalo esisetshenziswa yi-**Isitshalo**, i-**Ibhedi** ne-**Umduli wezihlahla**.

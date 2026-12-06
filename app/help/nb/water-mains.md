@@ -2,7 +2,7 @@
 title: Vannledninger: trykk, vannmengder og brannvann
 summary: Tegn et trykknett av knutepunkter, reservoarer, tanker, rør, pumper og trykkreduksjonsventiler på planen; CivilCraft regner ut trykkhøyder, trykk og vannmengder (Hazen–Williams, sløyfede nett), vannmengden som er tilgjengelig for brann, og et døgns forbruk. En laboratoriefunksjon; alle resultater trenger kontroll av en ingeniør.
 keywords: vann, vannledning, vannfordeling, trykknett, trykkrør, sløyfet nett, hazen-williams, C-faktor, trykktap, restrykk, brannvann, brannhydrant, forbruk, knutepunkt, reservoar, tank, pumpe, pumpekurve, trykkreduksjonsventil, prv, tilbakeslagsventil, utvidet periode, epanet, inp, hastighet
-from: df46bf6d
+from: e698139e
 ---
 
 Vannledninger er trykksiden av et område: rør som alltid er fulle, med vann presset gjennom av et reservoar, en tank eller en pumpe. CivilCraft regner ut trykkhøyde og trykk i hvert knutepunkt og vannmengden i hvert rør, også for sløyfede nett der vannet har mer enn én vei å gå. Funksjonen er i laboratoriet mens den kontrolleres.

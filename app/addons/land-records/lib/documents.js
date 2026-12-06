@@ -47,14 +47,16 @@ export function cleanPack(o) {
   return { ok: true, pack: { format: PACK_FORMAT, version: 1, id: /^[a-z][a-z0-9-]{1,40}$/.test(String(o.id)) ? o.id : 'pack', name: str(o.name, 120) || 'Templates', note: str(o.note, 600), documents }, problems };
 }
 
-export function fill(doc, { fields = {}, tables = {} } = {}) {
+/** The words printed for a field nobody stated; the panel passes its translated sentence (`notStated(label)`), this is the English one. */
+const NOT_STATED = (label) => '[not stated: ' + label + ']';   // i18n-ignore: English default for the notStated function the panel passes in
+export function fill(doc, { fields = {}, tables = {}, notStated = NOT_STATED } = {}) {
   const labels = new Map(doc.fields.map((f) => [f.key, f.label])), missing = new Set();
   const put = (text) => String(text).replace(/\{([a-z][a-z0-9_]{0,40})\}/g, (m, k) => {
     const v = fields[k];
     if (v !== undefined && v !== null && String(v).trim() !== '') return String(v);
     if (!labels.has(k) && !BUILT_IN.includes(k)) return m;   // not a field: leave the braces as written
     const label = labels.get(k) || k.replace(/_/g, ' '); missing.add(label);
-    return '[not stated: ' + label + ']';
+    return notStated(label);
   });
   for (const f of doc.fields) if (f.required && (fields[f.key] === undefined || String(fields[f.key]).trim() === '')) missing.add(f.label);
   const blocks = [];
@@ -65,7 +67,8 @@ export function fill(doc, { fields = {}, tables = {} } = {}) {
     else if (b.check) blocks.push({ check: b.check.map(put) });
     else if (b.table) { const t = tables[b.table]; if (t && t.rows.length) blocks.push({ table: { head: t.head.map(String), rows: t.rows.map((r) => r.map((c) => (c === null || c === undefined ? '' : String(c)))) } }); }
   }
-  return { title: put(doc.title), blocks, missing: [...missing] };
+  const [pre, post] = notStated('\u0001').split('\u0001');   // what stands before and after a label, so toHtml can mark them in any language
+  return { title: put(doc.title), blocks, missing: [...missing], marks: [pre, post ?? ''] };
 }
 
 const mdCell = (s) => String(s).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
@@ -86,22 +89,25 @@ export function toHtml(filled, { lang = 'en' } = {}) {
   const H = ['<!doctype html>', '<html lang="' + esc(lang) + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">', '<title>' + esc(filled.title) + '</title>',
     '<style>body{font:12pt/1.45 Georgia,serif;color:#111;background:#fff;max-width:48em;margin:2em auto;padding:0 1em}h1{font-size:18pt}h2{font-size:13pt;margin-top:1.4em}table{border-collapse:collapse;width:100%;margin:.6em 0}th,td{border:1px solid #777;padding:.25em .5em;text-align:left;font-size:10.5pt}th{background:#eee}.missing{background:#fff3b0}ul.check{list-style:none;padding-left:0}ul.check li::before{content:"\\2610  "}@media print{body{margin:0;max-width:none}}</style>', '</head><body>', '<h1>' + mark(filled.title) + '</h1>'];
   for (const b of filled.blocks) {
-    if (b.h !== undefined) H.push('<h2>' + mark(b.h) + '</h2>');
-    else if (b.p !== undefined) H.push('<p>' + mark(b.p) + '</p>');
-    else if (b.list) H.push('<ul>' + b.list.map((x) => '<li>' + mark(x) + '</li>').join('') + '</ul>');
-    else if (b.check) H.push('<ul class="check">' + b.check.map((x) => '<li>' + mark(x) + '</li>').join('') + '</ul>');
+    if (b.h !== undefined) H.push('<h2>' + mark(b.h, filled.marks) + '</h2>');
+    else if (b.p !== undefined) H.push('<p>' + mark(b.p, filled.marks) + '</p>');
+    else if (b.list) H.push('<ul>' + b.list.map((x) => '<li>' + mark(x, filled.marks) + '</li>').join('') + '</ul>');
+    else if (b.check) H.push('<ul class="check">' + b.check.map((x) => '<li>' + mark(x, filled.marks) + '</li>').join('') + '</ul>');
     else if (b.table) H.push('<table><thead><tr>' + b.table.head.map((h) => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + b.table.rows.map((r) => '<tr>' + r.map((c) => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table>');
   }
   H.push('</body></html>');
   return H.join('\n') + '\n';
 }
 /** Escaped text with every "[not stated: …]" marked so it cannot be missed on paper. */
-function mark(s) { return esc(s).replace(/\[not stated: [^\]]{1,160}\]/g, (m) => '<span class="missing">' + m + '</span>'); }
+function mark(s, marks = ['[not stated: ', ']']) {   // i18n-ignore: English default, fill() hands back the marks of the words it used
+  const re = (x) => esc(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return esc(s).replace(new RegExp(re(marks[0]) + '[^\\n]{1,160}?' + re(marks[1]), 'g'), (m) => '<span class="missing">' + m + '</span>');
+}
 
 const fmtArea = (m2, unit) => { const v = fromM2(m2, unit), d = unit === 'ha' || unit === 'ac' ? 4 : 1; return v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); };
 export const UNIT_WORDS = { m2: 'm²', ha: 'ha', ft2: 'sq ft', ac: 'acres' };
 
-export function dataFor(proposal, sched, { book = null, project = '', date = '', unit = 'm2', lotChecks = [], landuse = [], extra = {}, words = (k) => k } = {}) {
+export function dataFor(proposal, sched, { book = null, project = '', date = '', unit = 'm2', lotChecks = [], landuse = [], extra = {}, words = (k) => k, notStated = null } = {}) {
   const u = UNIT_WORDS[unit] || unit, a = (v) => fmtArea(v, unit) + ' ' + u, ap = (book && book.applicant) || {};
   const fields = {
     ...((book && book.fields) || {}),   // what a pack's own fields asked for and the person typed; the drawing's own values below win
@@ -120,5 +126,5 @@ export function dataFor(proposal, sched, { book = null, project = '', date = '',
     checks: { head: [words('col.lot'), words('col.check'), words('col.value'), words('col.limit')], rows: lotChecks.map((c) => [c.lot, words('check.' + c.code), c.code === 'minarea' ? fmtArea(c.value, 'm2') + ' m²' : c.value.toFixed(2) + ' m', c.code === 'minarea' ? fmtArea(c.limit, 'm2') + ' m²' : c.limit.toFixed(2) + ' m']) },
   };
   for (const [k, v] of Object.entries(extra || {})) if (TABLES.includes(k) && v && Array.isArray(v.head) && Array.isArray(v.rows)) tables[k] = v;
-  return { fields, tables };
+  return { fields, tables, ...(notStated ? { notStated } : {}) };
 }

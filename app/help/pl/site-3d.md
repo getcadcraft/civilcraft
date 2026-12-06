@@ -2,7 +2,7 @@
 title: Teren w widoku 3D
 summary: Otwórz widok 3D, orbituj, przesuwaj i powiększaj, ustaw przewyższenie pionowe i kolorowanie, wybierz, co ma być widoczne, i klikaj osie trasy, place, linie charakterystyczne, linie załamań, rury, konstrukcje i punkty, aby je zaznaczyć.
 keywords: etykiety, etykiety 3d, tablica, etykiety zwrócone do kamery, etykiety pikiet, etykiety warstwic, etykiety punktów, drapowanie, lotniczy, warstwy map na powierzchni, 3d, trzy wymiary, widok 3d, kostka widoku, kompas, orbita, perspektywa, równoległy, izometryczny, iso, przewyższenie pionowe, teren, model, model terenu, przelot, wizualizacja, renderowanie, rury w 3d, konstrukcje, studzienki, korytarz 3d, droga w 3d, nawierzchnia drogi, pasy ruchu, krawężniki, chodniki, rośliny w 3d, drzewa w 3d, krzewy, żywopłoty, krajobraz 3d, rampy w 3d, schody, mury, bruk, twarde nawierzchnie 3d
-from: a16bafe1
+from: 3183d248
 ---
 
 Widok 3D pokazuje teren jako jeden model: istniejący grunt i wyrównany teren, warstwice narysowane na nich, linie załamań i krawędź powierzchni, każdą oś trasy na jej linii projektowej z kreskami kilometrażu, linie charakterystyczne korytarza oraz samą drogę (pasy ruchu, pobocza, rynny, krawężniki, pasy i chodniki w ich własnych kolorach), place z liniami przecięcia z terenem, sieć rur z rurami i konstrukcjami na ich rzeczywistych rzędnych oraz, z obszaru roboczego Krajobraz, rośliny, nawierzchnie, ścieżki, mury, obrzeża, rampy i schody. Czyta ten sam projekt co plan, więc każda edycja jest widoczna w obu.

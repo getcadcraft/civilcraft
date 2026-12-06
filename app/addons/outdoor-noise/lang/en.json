@@ -9,7 +9,7 @@
   "nz.period.day": "Day",
   "nz.period.evening": "Evening",
   "nz.period.night": "Night",
-  "nz.p": "Favourable conditions (0 to 1)",
+  "nz.p": "Favorable conditions (0 to 1)",
   "nz.hours": "Hours",
   "nz.p.help": "How often the weather bends sound down towards the ground on these paths, as a share of the period (0.82 = 82 %). The method takes this from your local weather; it gives no default, so set your own. Hours: the length of each period (12, 4 and 8 by default; the evening may be 2 or 3 hours with the day or night longer, Directive 2002/49/EC Annex I), used for Lden and for the working hours of point sources.",
   "nz.ground": "Ground between sources and receivers",

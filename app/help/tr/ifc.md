@@ -2,7 +2,7 @@
 title: IFC dışa aktarma ve içe aktarma
 summary: Tüm projeyi IFC 4.3, IFC4 veya IFC2x3 olarak tek bir IFC dosyası olarak kaydedin (eksenler, yollar, toprak işleri, yüzeyler, duvarlar, borular); IFC dosyalarını eksenleri ve yüzeyleri için açın.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, eksen, ifcalignment, yol, ifcroad, toprak işleri, tin, teslim edilebilir, tedarik, ifc dışa aktar, ifc içe aktar
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC, birçok kamu müşterisinin teslimat olarak istediği açık değişim biçimidir. CivilCraft tüm projeyi tek bir IFC dosyasına yazar ve eksenleri ile yüzeyleri IFC dosyalarından geri okur.

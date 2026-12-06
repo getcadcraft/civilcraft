@@ -2,7 +2,7 @@
 title: Ułóż grawitacyjną sieć rurociągów
 summary: Rysuj odcinki rurociągów deszczowych lub sanitarnych budowla po budowli, ustaw zasady spadku, przykrycia i uskoku, pozwól CivilCraft ustawić dna i napraw problemy, które wymienia.
 keywords: kreator budowli, typ budowli, budowla prostokątna, studzienka, rama, przykrycie, grubość ścianki, element biblioteki, sieć rurociągów, deszczowa, sanitarna, kanalizacja, budowle, studzienki, wpusty, dna, spadek, uskok, obrzeże, osadnik, rurociągi grawitacyjne
-from: 10a3c14d
+from: eec523bf
 ---
 
 Projekt zawiera jedną grawitacyjną sieć rurociągów, deszczową albo sanitarną. Składa się z budowli (studzienek, wpustów) i prostych rurociągów między nimi. Przepływ idzie w kierunku rysowania. CivilCraft sprawdza każdy rurociąg i każdą budowlę według trzech zasad, które ustawia się samodzielnie, i może ustawić wszystkie dna według tych zasad.

@@ -63,7 +63,7 @@ for (const f of COPY) want[f] = read(f);
 want['doc.js'] = HEAD('doc.js', 'doc.js', 'the ACI colour functions') + docCut + '\n';
 want['sheets.js'] = HEAD('sheets.js', 'sheets.js', 'the standard papers and unit helpers')
   + "import { t as tr } from '../i18n.js';\n"
-  + `const EN = ${JSON.stringify(fallback)};\n`
+  + `const EN = ${JSON.stringify(fallback)}; // i18n-ignore: standard paper size names\n`
   + 'const t = (k) => { const s = tr(k); return s === k && EN[k] ? EN[k] : s; };\n\n'
   + sheetsCut + '\n';
 

@@ -2,7 +2,7 @@
 title: Pogled lokaliteta u 3D-u
 summary: Otvorite 3D prikaz, okrećite, pomičite i zumirajte, postavite vertikalno pretjerivanje i bojanje, odaberite što se prikazuje te kliknite osi trase, platoe, linije značajki, prijelomnice, cijevi, građevine i točke za odabir.
 keywords: oznake, 3d oznake, bilborad, oznake okrenute prema kameri, oznake stacionaža, oznake izohipsi, oznake točaka, spuštanje, zračni snimak, karte na površini, 3d, tri d, 3d prikaz, ViewCube, kompas, orbita, perspektiva, paralelna, izometrijska, iso, vertikalno pretjerivanje, teren, model, model lokaliteta, obilazak, vizualizacija, render, cijevi u 3D-u, građevine, reviziona okna, koridor u 3D-u, cesta u 3D-u, površina ceste, trake, rubnjaci, pločnici, biljke u 3D-u, drveće u 3D-u, grmlje, živice, krajobraz 3D, rampe u 3D-u, stepenice, zidovi, popločenje 3D
-from: a16bafe1
+from: 3183d248
 ---
 
 3D prikaz prikazuje lokalitet kao jedan model: postojeći teren i planirana površina, izohipse položene na njih, prijelomnice i rub površine, svaka os trase na svom projektiranom profilu s oznakama stacionaža, linije značajki koridora i sama cesta (trake, bankine, žlijebovi, rubnjaci, trake i pločnici, svaki u vlastitoj boji), platoi s nožičnim linijama, mreža cijevi s cijevima i građevinama na njihovim stvarnim kotama te iz radnog prostora Krajobraz biljke, popločenja, staze, zidovi, rubnjaci, rampe i stepenice. Čita isti projekt kao tlocrt, pa se svaka izmjena prikazuje u oba.

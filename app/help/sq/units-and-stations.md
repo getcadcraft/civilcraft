@@ -2,7 +2,7 @@
 title: Njësitë, stacionet dhe formatet e numrave
 summary: Projekte në këmbë dhe metra, si shkruhen dhe shkruhen me dorë stacionet, pjerrësitë, pjerrësitë anësore, drejtimet, sipërfaqet, vëllimet dhe madhësitë e tubave, dhe çfarë bën ndryshimi i njësive.
 keywords: shkruaj një gjatësi, aritmetikë, kalkulator, shumë, thyesë, këmbë dhe inç, 4+7/16, njësitë, këmbë, këmbë rilevimi amerikan, metra, metër, metrik, imperial, format stacioni, stacionim, pjerrësi, përqind, pjerrësi anësore, h:v, drejtim, jard kub, diametër
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Njësitë e projektit

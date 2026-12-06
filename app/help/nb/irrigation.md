@@ -2,7 +2,7 @@
 title: Vanningsdesign
 summary: Et beregningshjelpemiddel, ikke en godkjent design: hoder, grenrør, hovedledning, ventiler og dryppslanger på tomten; soner funnet fra rørene; trykktap etter Hazen–Williams, dimensjonerende hode, flyt og trykk mot forsyningen, nedbørintensitet, kjøretider, dekning og stykkliste.
 keywords: vanning, sprinkler, sprinklere, sprøyte, rotor, roterende dyse, bobler, drypp, dryppslange, dripper, ventil, sone, stasjon, styreenhet, hovedledning, grenrør, tilkoblingspunkt, vannforsyning, trykk, psi, kpa, flyt, gpm, friksjonstap, hazen williams, nedbørintensitet, kjøretid, dekning, hode mot hode, stykkliste
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

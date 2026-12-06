@@ -2,7 +2,7 @@
 title: Hoos-u-dhac iyo tension
 summary: Xaaladaha culeyska (heerkulka, dabaysha, barafka) iyo xaddidaadda tension-ka, sida CivilCraft u xisaabiyo tension-ka qayb kasta, iyo miisaska isku-xirka.
 keywords: sag, tension, xaalad culeys, heerkulka, dabaysha, barafka, barafka dhinac-kaliya, ruling span, equivalent span, isbedelka xaaladda, catenary, miiska isku-xirka, xoogga jabinta, xoogga caadiga ah
-from: f8876c35
+from: 4552e705
 ---
 
 ## Xaaladaha culeyska iyo xaddidaadda

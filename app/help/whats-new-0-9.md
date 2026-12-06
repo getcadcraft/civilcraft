@@ -20,7 +20,7 @@ This is what changed in CivilCraft 0.9, compared with 0.8.1. CivilCraft 0.9 is p
 
 - **Snaps.** The Alignment, Pad, Parcel, Mass, Feature line, Measure, Boundary and Catchment tools snap to survey points, PIs, corners, vertices and structures, with a label by the marker. Hold {{key:Alt}} for a free point.
 - **Pick buttons, tangent and move, copy, rotate.** Pad, parcel and feature-line corners have typed Easting and Northing boxes and a crosshair Pick button. Properties also has {{ui:Tangent from two points}} for alignments and {{ui:Move, copy and rotate}} for alignments, pads, parcels and feature lines. See [Draft with snaps, picked corners and move, copy, rotate](topic:draft-with-snaps).
-- **Render view in 3D.** The {{ui:Render}} button on the 3D bar draws the land with natural colours, sky, haze and soft shadows. It does not change the model. The {{ui:Sun}} menu now has {{ui:Apply}} and {{ui:Close}} buttons. See [View the site in 3D](topic:site-3d).
+- **Render view in 3D.** The {{ui:Render}} button on the 3D bar draws the land with natural colors, sky, haze and soft shadows. It does not change the model. The {{ui:Sun}} menu now has {{ui:Apply}} and {{ui:Close}} buttons. See [View the site in 3D](topic:site-3d).
 - **Panels open one section at a time.** The left panel and the Properties panel open one section and close the others, and the Landscape ribbon tiles that hold several tools are split buttons.
 
 ### GIS analysis
@@ -31,7 +31,7 @@ This is what changed in CivilCraft 0.9, compared with 0.8.1. CivilCraft 0.9 is p
 ### The site: sun, solar, comfort and wind
 
 - **Environment section.** Select a mass: the {{ui:Environment}} section sits under {{ui:Sun hours}} in its Properties. It has a shade study (map, table, animation, CSV), solar yield from a typical-year weather file (.epw) and outdoor comfort (UTCI).
-- **Wind, screening only.** {{ui:Run wind study}} colours the ground from sitting to uncomfortable for each wind direction in the weather file. It is unvalidated and the panel says so.
+- **Wind, screening only.** {{ui:Run wind study}} colors the ground from sitting to uncomfortable for each wind direction in the weather file. It is unvalidated and the panel says so.
 - **Pedestrian wind (OpenFOAM) add-on.** Off until you switch it on in {{ui:Settings}} › {{ui:Add-ons}}. OpenFOAM is software you install yourself. See [Shade, solar yield and outdoor comfort](topic:environment).
 
 ### Point clouds (add-on)
@@ -87,15 +87,15 @@ This is what changed in CivilCraft 0.8 (2026-11-01) and 0.8.1 (2026-11-02), comp
 
 **Know the site**
 
-- **Address to site.** {{ui:Address to site…}} lines up open parcel, building, zoning, soil, flood and terrain data on one site. You can keep the site in the project file: the typed address, each source with the day you fetched it and its licence, and what came back. Reopen or share the project and the site is still there, with nothing fetched again. You can also save it as a site file or send it to BimCraft. See [Address to site](topic:address-to-site).
+- **Address to site.** {{ui:Address to site…}} lines up open parcel, building, zoning, soil, flood and terrain data on one site. You can keep the site in the project file: the typed address, each source with the day you fetched it and its license, and what came back. Reopen or share the project and the site is still there, with nothing fetched again. You can also save it as a site file or send it to BimCraft. See [Address to site](topic:address-to-site).
 
 **Ground, roads, survey, mines, links and rail**
 
 - **Soils and slopes.** {{ui:Soils and slopes…}} draws the soil profile between borings you type. Bishop's method then searches the critical circle on your ground, with a water table, a surcharge and an earthquake coefficient; settlement of a footing gets consolidation, immediate settlement and time.
-- **Junctions and striping.** {{ui:Junctions and striping…}} puts legs together with curb returns (one radius per leg, or three-centre returns), the sight distance for the design speed, a check of the sight triangles, crosswalks, stop bars, markings and signs with a sign schedule. They are drawn on the plan and saved as a .dxf with named layers.
+- **Junctions and striping.** {{ui:Junctions and striping…}} puts legs together with curb returns (one radius per leg, or three-center returns), the sight distance for the design speed, a check of the sight triangles, crosswalks, stop bars, markings and signs with a sign schedule. They are drawn on the plan and saved as a .dxf with named layers.
 - **Survey adjustment.** {{ui:Survey adjustment…}} runs a least-squares adjustment of a traverse or network: adjusted coordinates, error ellipses, the chi-squared test and a flag on the measurement that does not fit. Free networks, closing a traverse by the compass rule and RW5, GSI, JobXML or CSV field files are included, and the adjusted points save as CSV.
 - **Open pits.** {{ui:Open pits…}} turns drill samples into a block model and the ultimate pit within your slope angle, with the strip ratio, a table by bench and a grade and tonnage curve. Nested pits by revenue factor and a production schedule with a discounted cash flow are there too.
-- **Radio links.** {{ui:Radio links…}} checks line of sight over your ground with the earth's bulge, the first Fresnel zone, link budget, fade margin and multipath outage, and gives the mast height that would clear the path. It also does fibre loss budgets, route quantities and the wind on a tower.
+- **Radio links.** {{ui:Radio links…}} checks line of sight over your ground with the earth's bulge, the first Fresnel zone, link budget, fade margin and multipath outage, and gives the mast height that would clear the path. It also does fiber loss budgets, route quantities and the wind on a tower.
 - **Rail turnouts.** {{ui:Rail turnouts…}} makes a turnout from its frog number, crossovers between parallel tracks and a structure gauge tilted by cant and widened on a curve. A turnout can sit at a station of an alignment.
 
 See [Soils, junctions, survey adjustment, pits, radio links and turnouts](topic:soils-roads-survey-mines-links).

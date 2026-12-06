@@ -2,7 +2,7 @@
 title: Analizar capas GIS
 summary: Zona de influencia, superposición (intersección, unión, borrado, disolución), unión espacial, selección por atributo e medición das capas GIS dun proxecto, cada unha como unha capa nova que se pode desfacer.
 keywords: gis, análise, zona de influencia, superposición, intersección, unión, borrar, recortar, disolver, unión espacial, unir, seleccionar por atributo, consulta, onde, expresión, estatística, superficie, lonxitude, perímetro, medir, parcelas, servidume, retranqueo, shapefile, geopackage, táboa de atributos
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Cando un proxecto teña capas GIS (ver [Importar datos GIS](topic:gis-import)), o botón **Analizar** do grupo GIS (escrito `GISANALYSIS`, `ANALYZE` ou `BUFFER`) abre un panel con cinco lapelas. Permanece aberto xunto á planta, así que o que selecciona debúxase na planta mentres traballa.

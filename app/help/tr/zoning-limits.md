@@ -2,7 +2,7 @@
 title: Kütleleri yazdığınız imar sınırlarına göre denetleyin
 summary: Bir parselin çekme mesafelerini satır satır, bir yükseklik sınırını, bir gökyüzü düzlemini, bir emsali ve bir yapılaşma oranını yazın; yapılabilir zarfı planda görün ve hangi kütlenin hangi sınırı aştığını okuyun.
 keywords: imar, çekme mesafesi, çekme mesafeleri, ön, yan, arka, zarf, yapılabilir alan, yükseklik sınırı, gökyüzü açısı düzlemi, emsal, yapılaşma oranı, parsel, imar yönetmeliği, kod denetimi
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft'ın içinde hiçbir imar kuralı yoktur.** Hiçbir şehrin kurallarını bilmez ve bunların bir kütüphanesini sunmaz. Bu sayfadaki her sayı, sizin kendi imar yönetmeliğinizden yazdığınız bir sayıdır ve her sonuç, yazdığınız sınırlara göre ölçüldüğünü söyler. Bu, bir parselin sınırlarının bir yapıyı nasıl şekillendirdiğini görmenin bir yoludur; bir tasarımın izinli olup olmadığına dair bir karar değildir.

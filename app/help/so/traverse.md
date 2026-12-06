@@ -2,7 +2,7 @@
 title: Geli jeex oo hagaaji iyada oo loo marayo xeerka compass
 summary: Ku qor xagasha ama jihada iyo masaafooyinka, hubi xidhitaanka xagasha iyo tooska iyo saxnaanta, hagaaji xeerka compass, oo ku dar istaysinnada sidii barooyin sahan dhulka ama wareegga sidii barsel.
 keywords: jeex, jeex xidhan, wareeg, xagasha midig, aragti dambe, jihooyin, masaafooyin, xidhitaan, ka-xidhnaan, saxnaan, xeerka compass, bowditch, hagaynta, sahan dhul
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Jeex waa silsilad jeexyo la cabbiray: barta kasta waxaa jira xagasha (ama jihada) iyo masaafada ilaa barta xigta. Marka wax aan la dooran jirin, guji **Geli jeex** hoosta **Jeex** ee panel-ka midig.

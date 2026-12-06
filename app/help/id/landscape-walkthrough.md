@@ -2,7 +2,7 @@
 title: Merancang taman dari awal sampai akhir
 summary: Sepuluh langkah arsitek lanskap, dari survei sampai set terbit, dengan apa yang dilakukan ruang kerja Lanskap untuk tiap langkah saat ini dan apa yang belum dilakukannya.
 keywords: tutorial, panduan langkah demi langkah, cara, desain lanskap, desain taman, mulai, contoh, sampel, survei, garis gambar, medan, penanaman, jadwal, lembar, terbit, satu proyek
-from: 87900bf5
+from: 505abd96
 ---
 
 Desain lanskap berputar: survei, sketsa, garis gambar, tanah, area, level, penanaman, jadwal, lembar, lalu kembali lagi. Ini adalah sepuluh langkahnya, beserta apa yang tersedia untuk tiap langkah. Jika suatu langkah masih memiliki kekurangan, hal itu disebutkan di **Belum dibuat** di akhir, dan tidak disembunyikan di dalam langkah.

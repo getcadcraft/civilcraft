@@ -2,7 +2,7 @@
 title: Đặt hệ tọa độ của dự án
 summary: Cho biết khảo sát nằm trong hệ tọa độ nào, để CivilCraft hiển thị vĩ độ và kinh độ, đặt tệp GIS và lớp bản đồ, và ghi tệp .prj. Chọn theo mã, theo tên, theo chính tọa độ hoặc từ tệp .prj.
 keywords: hệ tọa độ, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, phép chiếu, prj, wkt, datum, vĩ độ, kinh độ, lat long, địa lý, lưới, georeference, georeferencing, gán hệ tọa độ
-from: 964250e2
+from: 59e0938e
 ---
 
 Tọa độ của dự án chỉ là các số cho đến khi bạn nói chúng có nghĩa gì. Đặt hệ tọa độ **không bao giờ làm di chuyển gì**: nó chỉ cho CivilCraft biết, chẳng hạn, rằng E 6,150,000 N 2,080,000 là tọa độ state plane vùng 6 của California, tính bằng feet khảo sát Hoa Kỳ. Khi đã biết:

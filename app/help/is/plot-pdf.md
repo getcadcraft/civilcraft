@@ -2,7 +2,7 @@
 title: Teikna grunnmynd út í PDF
 summary: Teiknaðu allt eða núverandi sýn út sem vigur-PDF á venjulegu blaði í verk- eða metrískum mælikvarða, í litum laga eða svörtu.
 keywords: teikning, prentun, pdf, blað, mælikvarði, pappírsstærð, grunnmyndarblað, birta, titilreitur, norðurör, mælistika
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} teiknar grunnmyndina út sem vigur-PDF á einu blaði, með titilræmu, norðurör og mælistiku. PDF-skráin er búin til í vafranum og sótt; hún fer ekki í gegnum prentglugga vafrans.

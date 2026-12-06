@@ -2,7 +2,7 @@
 title: Verificar volúmenes contra los límites de zonificación que escribís
 summary: Escribí los retiros de un lote línea por línea, un límite de altura, un plano de exposición al cielo, un coeficiente de ocupación y una cobertura; mirá la envolvente edificable en el plano y leé qué volúmenes rompen qué límite.
 keywords: zonificación, retiro, retiros, frente, lateral, fondo, envolvente, superficie edificable, límite de altura, plano de exposición al cielo, coeficiente de ocupación, FAR, cobertura, lote, parcela, ordenanza, verificación normativa
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft no tiene código de zonificación incorporado.** No conoce las reglas de ninguna ciudad ni trae una biblioteca de ellas. Cada número de esta página es uno que escribís, tomado de tu propia ordenanza, y cada resultado dice que se mide contra los límites que escribiste. Es una manera de ver cómo los límites de un lote dan forma a un edificio, no un dictamen sobre si un diseño está permitido.

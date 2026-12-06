@@ -114,6 +114,7 @@ export const bandColor = (i, n) => {
 
 export async function compareWithModel(o) {
   const model = o.model;
+  // i18n-ignore: developer assertion; the page reads .code
   if (!model || !Array.isArray(model.elements)) throw Object.assign(new Error('compare: no model'), { code: 'compare_no_model' });
   const tol = o.tol > 0 ? o.tol : 0.02;
   const bands = (o.bands && o.bands.length ? o.bands : [tol / 2, tol, 2 * tol, 5 * tol]).slice().sort((a, b) => a - b);

@@ -96,5 +96,24 @@ ok(lim2.failed.some((f) => f.error === 'vent-distance' && f.id === 'wc1'), 'rule
 
 console.log('== 0.11: 45-degree wye junctions named');
 ok(own.junctions.length === 2 && own.junctions.every((j) => j.kind === 'wye' && j.angle === 45 && Array.isArray(j.at)), 'two junctions (3 fixtures = main + 2 branches), each a 45-degree wye');
+console.log('== 0.13 MEP.2: branches lean into the drain (a wye), the square tee stays where there is no room');
+{
+  const leaned = one.runs.filter((r) => r.role === 'branch');
+  ok(leaned.length >= 1 && leaned.some((r) => r.wye), 'at least one branch leans (wye true): ' + leaned.map((r) => r.terminal + ':' + r.wye).join(', '));
+  for (const r of leaned.filter((q) => q.wye)) {
+    const last = r.points[r.points.length - 1], prev = r.points[r.points.length - 2];
+    const dx = last[0] - prev[0], dy = last[1] - prev[1];
+    ok(Math.abs(Math.abs(dx) - Math.abs(dy)) < 1e-6 && Math.abs(dx) > 0, r.terminal + ': the last leg is 45 degrees in plan (' + Math.round(dx) + ', ' + Math.round(dy) + ')');
+    const main = one.runs.find((m) => m.role === 'main');
+    const onMain = main.points.some((p, i) => i && Math.abs((last[1] - p[1]) * (main.points[i - 1][0] - p[0]) - (last[0] - p[0]) * (main.points[i - 1][1] - p[1])) < 1e-3);
+    ok(onMain, r.terminal + ': the arm ends on the main\'s centre line');
+    const L = r.points.reduce((n, p, i) => n + (i ? Math.hypot(p[0] - r.points[i - 1][0], p[1] - r.points[i - 1][1]) : 0), 0);
+    ok(Math.abs((r.inverts[0] - r.inverts[1]) - L * r.slope) < 0.5, r.terminal + ': the fall counts the leaning arm at its true length');
+  }
+  ok(one.junctions.filter((j) => j.leaned).length === leaned.filter((r) => r.wye).length, 'the junction list says which ones lean');
+  const sq = planDrainage({ fixtures: fx.slice(0, 3), outlet: { p: [0, 1500, 0], out: [-1, 0, 0] }, rules, minTail: 100, obstacles: [], wye: false });
+  ok(sq.runs.every((r) => !r.wye) && sq.ok, 'wye: false keeps the square tees');
+  ok(!one.clash, 'the leaning arms clear the obstacles');
+}
 console.log((bad ? 'FAILED ' : 'passed ') + good + ' / ' + (good + bad));
 process.exit(bad ? 1 : 0);

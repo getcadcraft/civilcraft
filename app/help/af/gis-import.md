@@ -2,7 +2,7 @@
 title: Voer GIS-data in
 summary: Haal shapefiles, GeoJSON en GeoPackages in 'n projek in as GIS-lae, plaas hulle deur die regte koördinaatstelsel, kyk na hul eienskappe en gebruik hulle vir die oppervlak.
 keywords: gis, etikette, kenmerke etiketteer, eienskappe op die plan, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, invoer, lae, eienskappe, koördinaatstelsel, epsg, breedtegraad, lengtegraad, kontoere, erwe, breeklyne, grens
-from: f6b235cc
+from: 075a80cb
 ---
 
 Stads- en distriks-GIS-departemente gee terreinkonteks as GIS-lêers uit: erwe, serwitute, kontoere, nutsdienste, opmetingsbeheer. CivilCraft open drie soorte daarvan as **GIS-lae** wat onder jou ontwerp op die plan lê.

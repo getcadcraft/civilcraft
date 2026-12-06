@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 import { pointInPolygon } from './geom2d.js';
+import { regionBounds, regionHas } from './terrain-regions.js';   // 0.13 FX.779
+import { cleanCtl } from './point-controls.js';   // 0.13 WB.10: template point controls
 /**
  * templates.js — corridor templates (0.9 SU.1110 + WB.6, session `civil-templates-09`). No DOM, no storage: the UI
  * (templates-ui.js) keeps the library in localStorage and files; the corridor (corridor.js) and the terrain templates
@@ -99,6 +101,7 @@ export function cleanTemplate(o, units = 'ft') {
     else if (q.kind === 'ground') set('dx', -big, big, 0);
     else if (q.kind === 'wall') { set('dx', 0, big / 10, units === 'm' ? 0.3 : 1); pt.name = str(q.name, 60); pt.material = str(q.material, 60); }
     pt.top = q.top === true || q.kind === 'wall';
+    if (q.sup === true && (q.kind === 'slope' || q.kind === 'delta' || q.kind === 'vertical')) pt.sup = true;   // 0.13 WB.10: marked as a super elevation control point (a mark only)
     const tg = TARGET_KINDS.includes(q.target) ? q.target : '';
     if (tg && (q.kind === 'slope' || q.kind === 'delta' || (tg === 'elev' && q.kind === 'vertical'))) pt.target = tg;
     codes.add(q.code);
@@ -241,7 +244,7 @@ export function templateProblems(tpl) {
  * → { pts: Map(code → {o, z, code, kind}), top: [{o, z, code, kind}], attach, end (bool), comps: [{ k, name, material,
  *     kind, poly: [{o,z}], area }], problems: [code…], hits: n }
  */
-export function evalTemplate(tpl, { params = {}, origin = { o: 0, z: 0 }, ground = null, cast = null, hit = null } = {}) {
+export function evalTemplate(tpl, { params = {}, origin = { o: 0, z: 0 }, ground = null, cast = null, hit = null, control = null } = {}) {
   const pts = new Map([[ORIGIN, { o: origin.o, z: origin.z, code: ORIGIN, kind: 'origin' }]]);
   const top = [], problems = [], comps = [];
   let hits = 0;
@@ -288,8 +291,18 @@ export function evalTemplate(tpl, { params = {}, origin = { o: 0, z: 0 }, ground
       wallComps.push({ name: q.name || '', material: q.material || '', kind: 'wall', poly, wall: q.code, h: Math.abs(go - b.z) });
       continue;
     }
+    let mark = '';
+    if (control && (q.kind === 'slope' || q.kind === 'delta' || q.kind === 'vertical')) {
+      // 0.13 WB.10: a point control (point-controls.js) places this point; the points after it follow it as usual
+      const c = control(q, { o, z }, b, pts);
+      if (c) {
+        if (c.o !== undefined && Number.isFinite(c.o)) { o = c.o; if (q.kind === 'slope') z = b.z + (o - b.o) * V(q.slope); }
+        if (c.z !== undefined && Number.isFinite(c.z)) z = c.z;
+        mark = c.mark || '';
+      }
+    }
     if (!Number.isFinite(o) || !Number.isFinite(z)) { problems.push('number'); continue; }
-    const p = { o, z, code: q.code, kind };
+    const p = { o, z, code: q.code, kind, ...(mark ? { ctl: mark } : {}) };
     pts.set(q.code, p);
     if (q.top) top.push(p);
   }
@@ -365,6 +378,11 @@ export function exampleTemplates(units = 'ft') {
       { code: 'B', from: 'A', kind: 'vertical', dz: '-t' },
       { code: 'C', from: '0', kind: 'vertical', dz: '-t' },
     ], [{ name: 'tpl.ex.topsoil.layer', material: 'tpl.mat.topsoil', kind: 'topsoil', pts: ['0', 'A', 'B', 'C'] }]),
+    ex('gravel', 'terrain', [P('t', L(0.5, 0.15))], [   // 0.13 FX.779: a gravel course under the surface (the pad's top, say)
+      { code: 'A', from: '0', kind: 'delta', dx: 1, dz: 0 },
+      { code: 'B', from: 'A', kind: 'vertical', dz: '-t' },
+      { code: 'C', from: '0', kind: 'vertical', dz: '-t' },
+    ], [{ name: 'tpl.ex.gravel.layer', material: 'tpl.mat.gravel', kind: 'base', pts: ['0', 'A', 'B', 'C'] }]),
     ex('parking', 'terrain', [P('base', L(1, 0.3)), P('pave', L(5 / 12, 0.125))], [
       { code: 'A', from: '0', kind: 'delta', dx: 1, dz: 0 },
       { code: 'B1', from: '0', kind: 'vertical', dz: 'base' },
@@ -405,7 +423,8 @@ export function cleanUse(u, ids) {
     if (f.kind === 'feature' && /^f\d{1,16}$/.test(id)) targets[k] = { kind: 'feature', id };
     else if (f.kind === 'corridor' && /^a\d{1,16}$/.test(id) && typeof f.line === 'string' && /^[A-Z][A-Z0-9_]{0,24}$/.test(f.line)) targets[k] = { kind: 'corridor', id, line: f.line };
   }
-  return { tpl: u.tpl, ...(Object.keys(params).length ? { params } : {}), ...(Object.keys(targets).length ? { targets } : {}) };
+  const ctl = cleanCtl(u.ctl);   // 0.13 WB.10: point controls (alignment, super elevation)
+  return { tpl: u.tpl, ...(Object.keys(params).length ? { params } : {}), ...(Object.keys(targets).length ? { targets } : {}), ...(ctl ? { ctl } : {}) };
 }
 /** The regions of a corridor: [{ from (station), L: { uses: [use], end: use | null }, R: {…} }], sorted by station, one per station. */
 export function cleanRegions(list, ids) {
@@ -454,16 +473,24 @@ export function terrainQuantities(surface, clip, tpl, params = {}, { cell } = {}
   const layers = terrainLayers(tpl, params);
   if (!surface) return { ok: false, why: 'noground', layers: [] };
   const b = surface.bounds;
-  const poly = clip && clip.length >= 3 ? clip : [{ x: b.minX, y: b.minY }, { x: b.maxX, y: b.minY }, { x: b.maxX, y: b.maxY }, { x: b.minX, y: b.maxY }];
+  // 0.13 FX.779: clip = a polygon, null (the whole surface) or a region { inc, exc } of several shapes, each outside or a hole (terrain-regions.js)
+  const R = clip && clip.inc ? clip : null;
+  const rb = R ? regionBounds(R) : null;
+  const poly = !R && clip && clip.length >= 3 ? clip : null;
+  const box = rb || { minX: b.minX, minY: b.minY, maxX: b.maxX, maxY: b.maxY };
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const p of poly) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
-  const shapeArea = Math.abs(polyArea2(poly));
+  if (poly) for (const p of poly) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+  else { x0 = box.minX; y0 = box.minY; x1 = box.maxX; y1 = box.maxY; }
+  const hole = (x, y) => (R ? !regionHas(R, x, y) : poly ? !inside(x, y, poly) : false);
+  const boxArea = (x1 - x0) * (y1 - y0);
+  const shapeArea = poly ? Math.abs(polyArea2(poly)) : boxArea;
   if (!(shapeArea > 0)) return { ok: false, why: 'noshape', layers: [] };
   const c = cell > 0 ? cell : Math.sqrt(shapeArea / 20000);
-  let n = 0, sloped = 0;
+  let n = 0, sloped = 0, nShape = 0;
   const h = c / 2;
   for (let y = y0 + h; y < y1; y += c) for (let x = x0 + h; x < x1; x += c) {
-    if (!inside(x, y, poly)) continue;
+    if (hole(x, y)) continue;
+    nShape++;
     const z = surface.elevationAt(x, y);
     if (z === null || z === undefined || !Number.isFinite(z)) continue;
     n++;
@@ -472,6 +499,6 @@ export function terrainQuantities(surface, clip, tpl, params = {}, { cell } = {}
     sloped += Math.sqrt(1 + gx * gx + gy * gy);
   }
   const planArea = n * c * c, slopedArea = sloped * c * c;
-  return { ok: n > 0, why: n > 0 ? '' : 'offground', cells: n, cell: c, planArea, slopedArea, shapeArea,
+  return { ok: n > 0, why: n > 0 ? '' : 'offground', cells: n, cell: c, planArea, slopedArea, shapeArea: R ? nShape * c * c : shapeArea,
     layers: layers.map((L) => ({ ...L, planArea, slopedArea, volume: planArea * L.t, where: L.bottom >= -1e-9 ? 'on' : L.top <= 1e-9 ? 'below' : 'both' })) };
 }

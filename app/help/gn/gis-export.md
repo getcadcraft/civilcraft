@@ -2,7 +2,7 @@
 title: Exportar datos como construidos para GIS
 summary: Entregar puntos de relevamiento, curvas de nivel, trazados, plataformas, caños y estructuras a un departamento GIS municipal o departamental como shapefiles, GeoPackage, GeoJSON o KML, en coordenadas de cuadrícula del sistema de coordenadas del proyecto.
 keywords: gis, exportar, kml, kmz, google earth, como construido, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, caños, estructuras, servicios, municipio, departamento, cuadrícula, suelo, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Muchas municipalidades y departamentos piden datos como construidos en formato GIS al cerrar un proyecto: dónde fueron los caños y las estructuras, las pendientes finales, el eje de la calle. **GIS › Exportar** escribe lo que CivilCraft tiene como capas GIS, una por tipo de objeto.

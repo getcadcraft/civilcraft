@@ -2,7 +2,7 @@
 title: Fut një poligonal dhe rregulloje me rregullën e busullës
 summary: Shkruaj këndet ose drejtimet e fushës dhe distancat, kontrollo mbylljen këndore dhe lineare dhe saktësinë, rregullo me rregullën e busullës, dhe shto stacionet si pika rilevimi ose unazën si parcelë.
 keywords: poligonal, poligon i mbyllur, unazë, kënde djathtas, vizë mbrapa, drejtime, distanca, mbyllje, mospërputhje, saktësi, rregulla e busullës, bowditch, rregullim, rilevim
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Një poligonal është një seri segmentesh të matura: në çdo stacion një kënd (ose një drejtim) dhe një distancë deri te stacioni tjetër. Kliko **Fut një poligonal** nën **Poligonal** në panelin e djathtë kur nuk ka asgjë të zgjedhur.

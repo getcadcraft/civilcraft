@@ -2,7 +2,7 @@
 title: Cutubyada, istaysinnada iyo qaababka tirada
 summary: Mashaariicda feet iyo mitir, sida istaysinnada, heerarka, jiifyada dhinacyada, jihooyinka, baaxadaha, mugga iyo cabbirrada tuubooyinka loo qoro iyo loo qoro, iyo waxa beddelidda cutubyada sameyso.
 keywords: qor dherer, xisaab, xisaabiye, wadar, qayb, feet iyo inji, 4+7/16, cutubyo, feet, US survey feet, mitir, metric, imperial, qaabka istaysinka, istaysinka, heerka, boqolleyda, jiifka, h:v, jihada, yaard cubic, dhexroor
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Cutubyada mashruuca

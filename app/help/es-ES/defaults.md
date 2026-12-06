@@ -2,7 +2,7 @@
 title: Valores iniciales y marcadores
 summary: Todos los valores con los que empieza CivilCraft, para proyectos nuevos, visualización, alineaciones, plataformas, corredores, redes de tuberías, volúmenes y planos, y cuáles son marcadores que hay que sustituir.
 keywords: valores predeterminados, configuración, valores iniciales, marcadores, criterios de diseño, normas, reglas, supuestos
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft no tiene un cuadro de configuración ni una plantilla. Estos son los valores con los que empiezan las cosas. Los valores marcados como **marcador** no proceden de ninguna norma: sustitúyalos por los criterios de su proyecto antes de fiarse de una comprobación o de una medición.

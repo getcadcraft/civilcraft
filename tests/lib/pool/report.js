@@ -5,16 +5,19 @@
  * t(key, vars) = the host's translator (lang keys pool.*); with none, the keys print.
  */
 import { citation } from './spec.js';
+import { stampFor } from './stamp.js';
 
 const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 const line = (...c) => c.map(cell).join(',');
 const n = (v, dp = 2) => (Number.isFinite(v) ? String(Number(v.toFixed(dp))) : '');
 
-export function reportCsv(result, t = (k) => k) {
-  const d = result.design, c = result.circ, q = result.quantities, out = [];
+export function reportCsv(result, t = (k) => k, opts = {}) {
+  const d = result.design, c = result.circ, q = result.quantities, out = [], st = stampFor(result, opts);
   out.push(line(t('pool.report.title'), d.name));
   out.push(line(t('pool.notice')));
   out.push(line(t('pool.report.spec'), result.spec ? result.spec.name : t('pool.spec.none')));
+  out.push(line(t('pool.report.made'), st.at));
+  out.push(line(t('pool.report.set'), st.code, st.inputs));
   out.push('');
   out.push(line(t('pool.report.figure'), t('pool.report.value'), t('pool.report.unit'), t('pool.report.from'), t('pool.report.source'), t('pool.report.read')));
   for (const [k, b] of Object.entries(result.basis)) {
@@ -59,11 +62,13 @@ const mdTable = (head, rows) => [mdRow(head), '|' + head.map(() => ' --- |').joi
  * The pool as one calculation page in Markdown (0.11 POOL.8): what a report binder sets in type. Every figure a spec governs says where it came
  * from; the notice stays at the top. fmt = { len(mm) → text } prints lengths in the person's units (millimetres when absent).
  */
-export function reportMd(result, t = (k) => k, fmt = {}) {
-  const d = result.design, c = result.circ, q = result.quantities, L = fmt.len || ((mm) => Math.round(mm) + ' mm'), out = [];
+export function reportMd(result, t = (k) => k, fmt = {}, opts = {}) {
+  const d = result.design, c = result.circ, q = result.quantities, L = fmt.len || ((mm) => Math.round(mm) + ' mm'), out = [], st = stampFor(result, opts);
   out.push('# ' + esc(t('pool.report.title')) + ': ' + esc(d.name), '');
   out.push('> ' + esc(t('pool.notice')), '');
   out.push(esc(t('pool.report.spec')) + ': ' + esc(result.spec ? result.spec.name : t('pool.spec.none')), '');
+  out.push(esc(t('pool.report.made')) + ': ' + esc(st.at), '');
+  out.push(esc(t('pool.report.set')) + ': ' + esc(st.code) + ' (' + esc(st.inputs) + ')', '');
   out.push('## ' + esc(t('pool.sec.shape')), '');
   out.push(mdTable([t('pool.report.figure'), t('pool.report.value')], [
     [t('pool.f.shape'), t('pool.opt.shape.' + d.shape)], [t('pool.f.length'), L(d.length)], [t('pool.f.width'), L(d.width)],

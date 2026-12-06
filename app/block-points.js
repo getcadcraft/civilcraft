@@ -15,6 +15,7 @@
  *     blocks / layers: names to take (a reference is taken when its block OR its layer is chosen; neither given = none)
  *     desc   'block' | 'layer' | 'attr:<TAG>' (an empty attribute falls back to the block name)
  *     z      'insert' | 'attr:<TAG>' | 'none' (an attribute that does not read as a number → no elevation, counted)
+ *     second 'none' | 'attr:<TAG>' (0.13 D9.6: a second reading kept on the point as blk.v, for cokriging; one that does not read as a number is left off and counted in skipped.noSecond)
  *     number 'next' | 'attr:<TAG>'   numbers taken already (or twice in the drawing) get new ones after the highest
  *     → points { n, x, y, z | null, d, blk: { name, layer, handle } }
  *   cleanBlk(raw) → a safe `blk` (project files are untrusted)
@@ -84,15 +85,15 @@ export function attrNumber(text) {
 }
 
 /** The chosen references as survey points (see the header). */
-export function pointsFromBlocks(refs, { blocks = [], layers = [], desc = 'block', z = 'insert', number = 'next', existing = [], start = null } = {}) {
+export function pointsFromBlocks(refs, { blocks = [], layers = [], desc = 'block', z = 'insert', number = 'next', second = 'none', existing = [], start = null } = {}) {
   const wantB = new Set(blocks), wantL = new Set(layers);
   const chosen = refs.filter((r) => wantB.has(r.block) || wantL.has(r.layer));
   const tagOf = (how) => (typeof how === 'string' && how.startsWith('attr:') ? how.slice(5).toUpperCase() : null);
-  const dTag = tagOf(desc), zTag = tagOf(z), nTag = tagOf(number);
+  const dTag = tagOf(desc), zTag = tagOf(z), nTag = tagOf(number), vTag = tagOf(second);   // 0.13 D9.6: a second reading (cokriging) from an attribute
   const taken = new Set(existing.map((p) => String(p.n)));
   let highest = existing.reduce((m, p) => (/^\d+$/.test(String(p.n)) ? Math.max(m, Number(p.n)) : m), 0);
   if (Number.isFinite(start) && start > 0) highest = Math.max(0, Math.floor(start) - 1);
-  const skipped = { noZ: 0, noNumber: 0 };
+  const skipped = { noZ: 0, noNumber: 0, noSecond: 0 };
   let renumbered = 0;
   const points = [];
   const fresh = () => { do highest++; while (taken.has(String(highest))); return String(highest); };
@@ -106,7 +107,9 @@ export function pointsFromBlocks(refs, { blocks = [], layers = [], desc = 'block
     else if (zTag) { zz = attrNumber(r.attrs[zTag]); if (zz === null) skipped.noZ++; }
     let d = desc === 'layer' ? r.layer : dTag ? str(r.attrs[dTag]) : r.block;
     if (!d) d = str(r.block);
-    points.push({ n, x: r.x, y: r.y, z: Number.isFinite(zz) && Math.abs(zz) < 1e6 ? zz : null, d: str(d), blk: { name: str(r.block, 255), layer: str(r.layer, 255), handle: str(r.handle, 40) } });
+    const blk = { name: str(r.block, 255), layer: str(r.layer, 255), handle: str(r.handle, 40) };
+    if (vTag) { const v = attrNumber(r.attrs[vTag]); if (v !== null && Math.abs(v) < 1e12) blk.v = v; else skipped.noSecond++; }
+    points.push({ n, x: r.x, y: r.y, z: Number.isFinite(zz) && Math.abs(zz) < 1e6 ? zz : null, d: str(d), blk });
   }
   return { points, skipped, renumbered };
 }
@@ -114,6 +117,9 @@ export function pointsFromBlocks(refs, { blocks = [], layers = [], desc = 'block
 /** A point's `blk` from a project file (untrusted), or undefined. */
 export function cleanBlk(raw) {
   if (raw && typeof raw === 'object' && raw.src === 'design' && typeof raw.name !== 'string') return { src: 'design' };   // 0.12 CV.7: a design point's mark (design-points.js)
+  if (raw && typeof raw === 'object' && typeof raw.name !== 'string' && typeof raw.v === 'number' && Number.isFinite(raw.v) && Math.abs(raw.v) < 1e12) return { v: raw.v };   // 0.13 D9.6: a second reading typed or read from a column (no block behind it)
   if (!raw || typeof raw !== 'object' || typeof raw.name !== 'string') return undefined;
-  return { name: str(raw.name, 255), layer: str(raw.layer, 255), handle: str(raw.handle, 40) };
+  const out = { name: str(raw.name, 255), layer: str(raw.layer, 255), handle: str(raw.handle, 40) };
+  if (typeof raw.v === 'number' && Number.isFinite(raw.v) && Math.abs(raw.v) < 1e12) out.v = raw.v;   // 0.13 D9.6: the point's second reading (cokriging)
+  return out;
 }

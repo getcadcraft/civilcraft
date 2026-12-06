@@ -2,7 +2,7 @@
 title: Landskapsark
 summary: Planteplaner, terrengforming- og vanningsplaner med sine tegnforklaringer, og et detaljark med veggsnitt, oppbygging av belegg og trapper, som én PDF fra CivilCraft sine egne ark.
 keywords: landskapsark, planteplan, terrengformingsplan, vanningsplan, tegnforklaring, planteliste, detaljer, veggsnitt, beleggdetalj, trapper, pdf, plott, skriv ut, tegningssett
-from: 985bade6
+from: 7cba668c
 ---
 
 Landskap › Mer › {{ui:Landskapsark…}} lager én PDF med arkene du huker av:

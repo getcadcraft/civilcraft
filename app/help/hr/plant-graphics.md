@@ -2,7 +2,7 @@
 title: Grafika biljaka prema mjerilu, vlastiti simboli i 3D biljke
 summary: Kako se biljke crtaju u tlocrtu pri svakom mjerilu i razini detalja te kako zapis biljke dobiva vlastiti simbol (SVG ili blok DXF/DWG) i vlastiti 3D model (OBJ, STL ili GLB).
 keywords: grafika biljaka, simbol biljke, simbol prema mjerilu, razina detalja, detaljnost, jednostavna kružnica, obris, detaljan simbol, vlastiti simbol, blok, svg, dxf, dwg, 3d biljka, vlastiti 3D model, obj, stl, glb, gltf, model stabla, biljke u 3D
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Simboli u tlocrtu prema mjerilu

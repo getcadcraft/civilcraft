@@ -2,7 +2,7 @@
 title: Verifique massas contra os limites de zoneamento que você digita
 summary: Digite os recuos de um lote linha a linha, um limite de altura, um plano de exposição ao céu, um coeficiente de aproveitamento e uma taxa de ocupação, veja o envelope construtivo na planta e leia quais massas ultrapassam quais limites.
 keywords: zoneamento, recuo, recuos, frontal, lateral, fundos, envelope, área edificável, limite de altura, plano de exposição ao céu, coeficiente de aproveitamento, CA, taxa de ocupação, lote, lei municipal, verificação de código
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **O CivilCraft não tem código de zoneamento.** Ele não conhece as regras de nenhuma cidade e não traz uma biblioteca delas. Todo número desta página é um que você digita, tirado da sua própria lei municipal, e todo resultado informa que foi medido contra os limites que você digitou. É uma forma de ver como os limites de um lote moldam uma edificação, não uma decisão sobre se um projeto é permitido.

@@ -2,7 +2,7 @@
 title: Registos de plantas, cultivares e tamanhos fornecidos
 summary: A lista de plantas do seu projeto como tabela: cultivares, tamanhos fornecidos (contentor, torrão, perímetro do tronco, fuste livre), densidade, notas de especificação, CSV de entrada e saída; cada planta colocada indica um tamanho; símbolos de plantas por escala e os seus próprios símbolos e modelos 3D.
 keywords: tabela de plantas, base de dados de plantas, cultivar, variedade, tamanho fornecido, contentor, torrão, raiz nua, perímetro do tronco, fuste livre, densidade, plantas por metro quadrado, especificação, notas de especificação, símbolo de planta, bloco, símbolo próprio, planta 3D, nível de detalhe, escala
-from: 12251beb
+from: 45a1647d
 ---
 
 Abra {{ui:Plant table}} a partir do menu {{ui:More}} do grupo Paisagismo, ou a partir da secção Plantas. Cada linha é um registo de planta na lista própria deste projeto (um registo da lista de plantas é copiado quando o adiciona). Cada edição é verificada da mesma forma que um ficheiro importado, e corresponde a um passo de anulação.

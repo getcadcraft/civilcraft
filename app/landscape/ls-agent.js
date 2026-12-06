@@ -56,7 +56,7 @@ export function landscapeTools(app) {
     },
     {
       name: 'landscape_plant', group: 'edit', title: 'Place plants',
-      description: 'Place plants: single plants at points, a planting bed (closed outline, mix by percent, optional spacing in metres) or a hedge (a line). One undo step. Plants sit on the ground (they follow later grading).',
+      description: 'Place plants: single plants at points, a planting bed (closed outline, mix by percent, optional spacing in meters) or a hedge (a line). One undo step. Plants sit on the ground (they follow later grading).',
       inputSchema: { type: 'object', properties: {
         species: { type: 'string', description: 'A plant key (from landscape_plants_find) or a name.' },
         points: { type: 'array', items: XY, maxItems: 1000, description: 'Single plants of `species`.' },
@@ -116,7 +116,7 @@ export function landscapeTools(app) {
         if (!rec) throw new Error(a.kind === 'swale' ? 'A swale needs a line of at least two points.' : 'Needs an outline of at least three points.');
         edit('Assistant: grade', (l) => { l.grading = [...(l.grading || []), rec]; });
         const g = p.graded(), item = g.items?.find((x) => x.id === id), v = p.volumes()?.items?.find((x) => x.id === id);
-        return { id, kind: rec.kind, problems: item?.problems || [], cut: v ? r3(v.cut) : 0, fill: v ? r3(v.fill) : 0, units: p.state.units === 'm' ? 'cubic metres' : 'cubic feet' };
+        return { id, kind: rec.kind, problems: item?.problems || [], cut: v ? r3(v.cut) : 0, fill: v ? r3(v.fill) : 0, units: p.state.units === 'm' ? 'cubic meters' : 'cubic feet' };
       },
     },
     {

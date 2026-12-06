@@ -2,7 +2,7 @@
 title: Fordons svepytor
 summary: Kör ett fordon med upp till tre släpvagnar längs en funktionslinje eller en linjeföring, framåt eller bakåt, och se den yta det sveper över, dess hjulspår, styrningen och var det viker ihop sig.
 keywords: svepyta, fordonsspårning, svängmall, dimensionerande fordon, lastbil, buss, släpvagn, påhängsvagn, backning, backa, knäckning, leddvinkel, styrlås, spårutvidgning, hjulspår, lastkaj, svängradie
-from: 8caafb8a
+from: b5632960
 ---
 
 En svepyta kör ett fordon längs en linje och visar marken som dess kaross passerar över. Använd den för att kontrollera att en lastbil kan ta en kurva, nå en lastkaj eller backa in en släpvagn utan att lämna beläggningen.

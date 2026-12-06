@@ -48,6 +48,9 @@ export const MESSAGES = {
   'pool.draw.gate': 'Gate',
   'pool.draw.section': 'Long section',
   'pool.draw.water': 'water line',
+  'pool.draw.pipes': 'Pipes', 'pool.draw.equip': 'Equipment', 'pool.draw.size': 'Size', 'pool.draw.flow': 'Flow', 'pool.draw.speed': 'Speed', 'pool.draw.count': 'Number',
+  'pool.draw.eq.skimmers': 'Skimmers', 'pool.draw.eq.inlets': 'Inlets', 'pool.draw.eq.drains': 'Main drains', 'pool.draw.eq.jets': 'Jets',
+  'pool.draw.line.surface': 'Skimmer suction', 'pool.draw.line.drain': 'Drain suction', 'pool.draw.line.ret': 'Return', 'pool.draw.line.jet': 'Jet supply', 'pool.draw.line.overflow': 'Overflow',
   // reinforcing bar marks (rebar.js)
   'pool.rebar.w1': 'Wall bars, vertical',
   'pool.rebar.w2': 'Wall bars, horizontal',

@@ -2,7 +2,7 @@
 title: Tvoja biblioteka dalekovoda
 summary: Napravi sopstvene provodnike, podzemne kablove, stubove, opremu i tipove rovova, u kategorijama koje imenuješ, i deli ih kao datoteke.
 keywords: biblioteka, provodnik, kabl, stub, nosač, traverza, izolator, spojnica, zatega, zatezna žica, transformator, ormarić, spoj, rov, kategorija, csv, uvoz, izvoz
-from: 88733744
+from: 9e2c8f92
 ---
 
 Odeljak **Biblioteka** radnog prostora Dalekovodi sadrži svaku stavku koju vod ili kabl može da koristi. Ništa u njoj nije vezano za zemlju ili proizvođača: pravi stavke koje koristiš.

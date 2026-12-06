@@ -2,7 +2,7 @@
 title: Dikili alanlar: çimler, yataklar, çayırlar, yer örtücüler
 summary: Kat yapısı (üst toprak, malç, membran, kenar çerçevesi), bitki karışımı ve isteğe bağlı bitmiş kot ile nesne olarak dikili alanlar; sert zemin, duvar ve basamakların etrafında kendilerini kırpar; net alan, hacim, kenar uzunluğu ve bitki sayımı verir.
 keywords: dikili alan, çim, çimen, yatak, kenar yatağı, çayır, yer örtücü, üst toprak, malç, membran, yabani ot örtüsü, kenar çerçevesi, bitmiş kot, miktarlar, net alan, kırpma
-from: 2617ec0e
+from: 6899a453
 ---
 
 Peyzaj grubundaki {{ui:Alanlar}}, bir **çim**, **dikili yatak**, **çayır** ya da **yer örtücü** çizer: köşelerine tıklayın ve {{key:Enter}} tuşuna basın. Bir yatak ya da yer örtücü, Bitkiler bölümünde seçilen bitkiyle dolu başlar; bir çimde bitki bulunmaz.

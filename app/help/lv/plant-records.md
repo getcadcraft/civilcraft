@@ -2,7 +2,7 @@
 title: Augu ieraksti, šķirnes un piegādes izmēri
 summary: Jūsu projekta augu saraksts kā tabula: šķirnes, piegādes izmēri (konteiners, saknu bumba, apkārtmērs, tīrais stumbrs), blīvums, specifikācijas piezīmes, CSV ievade un izvade; katrs ievietotais augs norāda izmēru; augu simboli pēc mēroga un jūsu simboli un 3D modeļi.
 keywords: augu tabula, augu datubāze, šķirne, sugas šķirne, piegādes izmērs, konteiners, saknu bumba, ar atsegtām saknēm, apkārtmērs, tīrais stumbrs, blīvums, augi uz kvadrātmetru, specifikācija, specifikācijas piezīmes, augu simbols, bloks, savs simbols, 3D augs, detalizācijas līmenis, mērogs
-from: 12251beb
+from: 45a1647d
 ---
 
 Atveriet {{ui:Augu tabula}} no ainavas grupas izvēlnes {{ui:Vairāk}} vai no sadaļas Augi. Katra rinda ir augu ieraksts šī projekta sarakstā (ieraksts no augu saraksta tiek nokopēts, kad to pievienojat). Katra izmaiņa tiek pārbaudīta tāpat kā importētais fails, un tā ir viens atsaukšanas solis.

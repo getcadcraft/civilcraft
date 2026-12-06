@@ -13,14 +13,14 @@
  *     issues: [{ code, severity: 'warning' | 'note', parcel?, other?, record?, value?, at?: { x, y } }]
  *       'area' (differs by more than the tolerance) · 'overlap' (two parcels share ground; value = m²) · 'near' (a corner within the gap
  *       tolerance of a neighbour's line without being on it; value = m) · 'crossing' (the outline crosses itself) · 'dupref' · 'norecord' ·
- *       'noparcel' · 'noarea' (a record that states no area: a note)
+ *       'noparcel' · 'noarea' (a record that states no area: a note); a 'near' issue also carries gapM2 (0.13 LR.14: the ground between the facing sides, when there is some)
  *     totals: { parcels, records, drawnM2, recordM2, compared, outside }
  *   checkLots(lots, rules) → [{ code: 'minarea' | 'minfrontage', lot, value, limit, use }]   lots: [{ name, use, areaM2, frontageM | null }] against the
  *       person's own rules (the rule for the lot's designation, else the rule for every lot); a frontage that is not known is not judged
  *   toProblems(issues, words) → the shared Problems shape (docs/0.8-PROBLEMS-SPEC.md § 1), one row per issue; words(code, vars) → text
  *   reconcileCsv(result, unit) → text
  */
-import { area as ringAreaAbs, overlapArea, nearMisses, selfCrossings, bbox, centroid } from './geo.js';
+import { area as ringAreaAbs, overlapArea, nearMisses, gapAreas, selfCrossings, bbox, centroid } from './geo.js';
 import { recordOf, toM2, fromM2 } from './book.js';
 import { csvRows } from './walk.js';
 
@@ -54,7 +54,11 @@ export function reconcile(book, parcels, { unitM = 1 } = {}) {
     if (ov > floor && ov * k2 > 1e-6) issues.push({ code: 'overlap', severity: 'warning', parcel: a.id, other: b.id, value: ov * k2 });
     if (gap > 0) {
       const near = [...nearMisses(a.ring, b.ring, gap), ...nearMisses(b.ring, a.ring, gap)];
-      if (near.length) { const worst = near.reduce((m, x) => (x.d > m.d ? x : m)); issues.push({ code: 'near', severity: 'warning', parcel: a.id, other: b.id, value: worst.d * unitM, count: near.length, at: worst.at }); }
+      const gp = gapAreas(a.ring, b.ring, gap, gap / 1000);   // 0.13 LR.14: the ground between facing sides, measured
+      if (near.length || gp.area > 0) {
+        const worst = near.length ? near.reduce((m, x) => (x.d > m.d ? x : m)) : null, mid = gp.pieces[0] ? { x: (gp.pieces[0].from.x + gp.pieces[0].to.x) / 2, y: (gp.pieces[0].from.y + gp.pieces[0].to.y) / 2 } : null;
+        issues.push({ code: 'near', severity: 'warning', parcel: a.id, other: b.id, value: worst ? worst.d * unitM : gp.maxWidth * unitM, count: near.length, at: worst ? worst.at : mid, ...(gp.area > 0 ? { gapM2: gp.area * k2 } : {}) });
+      }
     }
   }
   const refs = new Map();
@@ -89,8 +93,8 @@ export function toProblems(issues, words) {
 export function reconcileCsv(result, unit = 'm2') {
   const f = (v) => (v === null || v === undefined ? '' : Number(fromM2(v, unit).toFixed(unit === 'm2' || unit === 'ft2' ? 2 : 5)));
   const rows = [['parcel', 'reference', 'drawn_' + unit, 'record_' + unit, 'difference_' + unit, 'difference_percent', 'within_your_tolerance']];
-  for (const r of result.rows) rows.push([r.name, r.ref, f(r.drawnM2), f(r.recordM2), f(r.diffM2), r.pct === null ? '' : Number((r.pct * 100).toFixed(3)), r.ok === null ? 'not compared' : r.ok ? 'yes' : 'NO']);
-  rows.push([], ['issue', 'parcel', 'other', 'value']);
-  for (const x of result.issues) rows.push([x.code, x.parcel || x.ref || '', x.other || '', x.value === undefined ? '' : Number(Number(x.value).toFixed(3))]);
+  for (const r of result.rows) rows.push([r.name, r.ref, f(r.drawnM2), f(r.recordM2), f(r.diffM2), r.pct === null ? '' : Number((r.pct * 100).toFixed(3)), r.ok === null ? 'not compared' : r.ok ? 'yes' : 'NO']);   // i18n-ignore: CSV cell of the exported report, read back by the test as written (column headers are English too)
+  rows.push([], ['issue', 'parcel', 'other', 'value', 'gap_area_' + unit]);
+  for (const x of result.issues) rows.push([x.code, x.parcel || x.ref || '', x.other || '', x.value === undefined ? '' : Number(Number(x.value).toFixed(3)), x.gapM2 ? f(x.gapM2) : '']);
   return csvRows(rows);
 }

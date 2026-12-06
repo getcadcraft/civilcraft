@@ -2,7 +2,7 @@
 title: Preverite izvoz IFC glede na IDS naročnika
 summary: Naložite datoteko .ids, ki vam jo je dal naročnik ali cestna uprava, in v Težavah poglejte vsak izvoženi element, ki ji ne ustreza.
 keywords: ids, specifikacija za dostavo informacij, buildingsmart, zahteve, dostava, preverjanje, validacija, qa, izvoz ifc, ifc 4.3, trasa, cesta, javno naročanje
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## Kaj boste naredili

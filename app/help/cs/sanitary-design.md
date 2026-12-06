@@ -2,7 +2,7 @@
 title: Výpočet návrhových průtoků splaškové kanalizace a kontrola stoky
 summary: Zadejte obyvatele a plochu, které vtékají v každé šachtě splaškové sítě; CivilCraft je sčítá po síti, počítá maximální průtok se součinitelem špičky a infiltrací a kontroluje kapacitu a rychlost každého potrubí.
 keywords: splašková, kanalizace, splašková kanalizace, odpadní voda, návrhový průtok, maximální průtok, součinitel špičky, Harmon, Babbitt, infiltrace, počet obyvatel, na obyvatele, naplnění v procentech, samočisticí, rychlost, návrh profilu potrubí, návrhový list
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Návrhové průtoky splaškové kanalizace fungují na [potrubní síti](topic:pipe-network), když je její {{ui:Typ}} {{ui:Splašková}}. Když nic není vybráno, pravý panel pak ukazuje **Návrhové průtoky splaškové kanalizace** tam, kde dešťová síť ukazuje **Odvodnění dešťových vod**.

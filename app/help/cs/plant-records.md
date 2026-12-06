@@ -2,7 +2,7 @@
 title: Záznamy rostlin, kultivary a dodávané velikosti
 summary: Vlastní seznam rostlin projektu jako tabulka: kultivary, dodávané velikosti (kontejner, kořenový bal, obvod, čistý kmen), hustota, poznámky ke specifikaci, CSV dovnitř i ven; každá umístěná rostlina uvádí velikost; značky rostlin podle měřítka, vlastní značky a 3D modely.
 keywords: tabulka rostlin, databáze rostlin, kultivar, odrůda, dodávaná velikost, kontejner, kořenový bal, rootball, holý kořen, obvod kmene, čistý kmen, hustota, rostlin na metr čtvereční, specifikace, poznámky ke specifikaci, značka rostliny, blok, vlastní značka, 3D rostlina, stupeň podrobnosti, měřítko
-from: 12251beb
+from: 45a1647d
 ---
 
 Otevřete {{ui:Tabulka rostlin}} z nabídky {{ui:Více}} skupiny Krajina, nebo ze sekce Rostliny. Každý řádek je záznam rostliny ve vlastním seznamu tohoto projektu (záznam ze seznamu rostlin se při přidání zkopíruje). Každá úprava se kontroluje stejně jako importovaný soubor a je jedním krokem zpět.

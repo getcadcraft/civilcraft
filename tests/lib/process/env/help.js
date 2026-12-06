@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file: help topic data of the CH.19 to CH.27 panels; no host mounts this folder yet (words.js header, rule 41), so no page shows these words today. They get keys when a host mounts it. */
 /**
  * help.js — help topics for the CH.19 to CH.27 areas (0.8 Track CH, CH.32), as data a host's help system can show. Plain text paragraphs; every topic says what it
  * does NOT do and ends with the not-an-approval line. No claim goes beyond what the tests prove (see the session log's Results).

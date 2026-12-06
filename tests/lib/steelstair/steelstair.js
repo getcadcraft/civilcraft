@@ -40,14 +40,19 @@ const num = (v, lo, hi, d) => { const n = Number(v ?? d); return Number.isFinite
 /** Rule sets. Every number is mm (inches converted exactly: 1 in = 25.4 mm) unless it says degrees. */
 export const RULES = Object.freeze({
   'us-ibc-2021': Object.freeze({
+    // i18n-ignore: citation, as written
     id: 'us-ibc-2021', region: 'US', name: 'International Building Code 2021 (buildings)',
     riser: { min: 4 * INCH, max: 7 * INCH }, going: { min: 11 * INCH, max: null }, blondel: null, pitch: null, minWidth: null,
     maxFlightRise: 144 * INCH, landing: { min: 0, asWide: true },
     handrail: { min: 34 * INCH, max: 38 * INCH }, topRailAsHandrail: null, guard: 42 * INCH, opening: 4 * INCH,
     cite: [
+      // i18n-ignore: citation, as written
       { ref: 'IBC 2021 section 1011.5.2', says: 'riser 4 in minimum, 7 in maximum; tread depth 11 in minimum', checked: 'secondary', note: 'also quoted in the DetailCraft help since 0.4 (stair.js D23)' },
+      // i18n-ignore: citation, as written
       { ref: 'IBC 2021 section 1011.8', says: 'vertical rise of a flight 12 ft maximum between floor levels or landings', checked: 'unverified', note: 'not read in the code text: the ICC page was not reachable (403); confirm before relying on it' },
+      // i18n-ignore: citation, as written
       { ref: 'IBC 2021 section 1014.2', says: 'handrail height 34 in minimum, 38 in maximum, above the nosings', checked: 'secondary', note: 'agreed by several building-department handouts; not read in the code text' },
+      // i18n-ignore: citation, as written
       { ref: 'IBC 2021 sections 1015.3 and 1015.4', says: 'guard 42 in; no opening a 4 in sphere passes', checked: 'secondary', note: 'stair-side openings have their own larger limits there; this generator uses the 4 in everywhere' },
     ],
   }),
@@ -58,27 +63,35 @@ export const RULES = Object.freeze({
     handrail: { min: 30 * INCH, max: 38 * INCH }, topRailAsHandrail: { min: 36 * INCH, max: 38 * INCH }, guard: 42 * INCH, opening: 19 * INCH,
     cite: [
       { ref: '29 CFR 1910.25(c)(1) to (c)(4)', says: 'standard stairs at 30 to 50 degrees; riser 9.5 in maximum; tread 9.5 in minimum; 22 in minimum between vertical barriers', checked: 'primary', note: 'read at osha.gov 2026-11-14' },
+      // i18n-ignore: citation, as written
       { ref: '29 CFR 1910.25(b)(3) and (b)(4)', says: 'uniform risers and treads between landings; landing as wide as the stair and 30 in deep or more in the direction of travel', checked: 'primary', note: 'same page' },
+      // i18n-ignore: citation, as written
       { ref: '29 CFR 1910.29(f)(1) and (f)(4)', says: 'handrail 30 to 38 in; stair rail 42 in (installed since 17 Jan 2017), or a top rail used as handrail 36 to 38 in; no opening over 19 in', checked: 'primary', note: 'read at osha.gov 2026-11-14' },
     ],
   }),
   'uk-adk-2013-general': Object.freeze({
+    // i18n-ignore: citation, as written
     id: 'uk-adk-2013-general', region: 'UK', name: 'Approved Document K (England, 2013 edition), general access stairs',
     riser: { min: 150, max: 170 }, going: { min: 250, max: 400 }, blondel: { min: 550, max: 700 }, pitch: null, minWidth: null,
     maxFlightRise: null, landing: { min: 0, asWide: true },
     handrail: null, topRailAsHandrail: null, guard: null, opening: 100,
     cite: [
+      // i18n-ignore: citation, as written
       { ref: 'Approved Document K (2013) Table 1.1, general access stair', says: 'rise 150 to 170 mm, going 250 to 400 mm, 2R + G 550 to 700 mm', checked: 'secondary', note: 'read in Table 1 of the Rise and Going Consultancy report for MHCLG, "Approved Document K - general access and utility stairs" (gov.uk, 2026), which tabulates the 2013 values; the Approved Document itself was not reachable' },
+      // i18n-ignore: citation, as written
       { ref: 'Approved Document K (2013) the 100 mm opening', says: 'openings in guarding no larger than 100 mm', checked: 'unverified', note: 'remembered, not read; confirm' },
     ],
   }),
   'uk-adk-2013-utility': Object.freeze({
+    // i18n-ignore: citation, as written
     id: 'uk-adk-2013-utility', region: 'UK', name: 'Approved Document K (England, 2013 edition), utility stairs',
     riser: { min: 150, max: 190 }, going: { min: 250, max: 400 }, blondel: { min: 550, max: 700 }, pitch: null, minWidth: null,
     maxFlightRise: null, landing: { min: 0, asWide: true },
     handrail: null, topRailAsHandrail: null, guard: null, opening: 100,
     cite: [
+      // i18n-ignore: citation, as written
       { ref: 'Approved Document K (2013) Table 1.1, utility stair', says: 'rise 150 to 190 mm, going 250 to 400 mm, 2R + G 550 to 700 mm', checked: 'secondary', note: 'same report, same table as the general access row' },
+      // i18n-ignore: citation, as written
       { ref: 'Approved Document K (2013) the 100 mm opening', says: 'openings in guarding no larger than 100 mm', checked: 'unverified', note: 'remembered, not read; confirm' },
     ],
   }),
@@ -189,6 +202,7 @@ export function build(rec0, { profileOf = () => null } = {}) {
   const tEff = rec.treadType === 'grating' ? Math.round((tr.barDepth * tr.barT / tr.barPitch) * 100) / 100 : tr.t;
   const parts = [], welds = [], steps = [];
   const add = (p) => { parts.push({ position: 'middle', rotation: 0, attachTo: null, holes: [], ...p }); return p.key; };
+  // i18n-ignore: part role and weld note: written into marks, cut list, NC, IFC and matched by name
   const roleOf = { stringerL: 'Stringer, left', stringerR: 'Stringer, right', tread: rec.treadType === 'grating' ? 'Grating tread' : rec.treadType === 'folded' ? 'Folded tread' : 'Chequer tread', nosing: 'Tread nosing return' };
 
   let s = 0, z = 0;   // along the climb and up, where the current flight starts
@@ -218,6 +232,7 @@ export function build(rec0, { profileOf = () => null } = {}) {
       add({ key, type: 'plate', group: asm, role: roleOf.tread, profileName: 'PL' + tEff + 'x' + r1(depth), material: rec.material, start: P(mid, rec.width / 2, top - tEff / 2), end: P(mid, -rec.width / 2, top - tEff / 2), attachTo: mainKey });
       if (rec.treadType === 'folded') add({ key: key + 'n', type: 'plate', group: asm, role: roleOf.nosing, profileName: 'PL' + tEff + 'x' + tr.fold, material: rec.material,
         start: P(front + tEff / 2, rec.width / 2, top - tEff - tr.fold / 2), end: P(front + tEff / 2, -rec.width / 2, top - tEff - tr.fold / 2), rotation: 90, attachTo: key });
+      // i18n-ignore: part role and weld note: written into marks, cut list, NC, IFC and matched by name
       for (const sg of [fk + 'stringerL', fk + 'stringerR']) welds.push({ between: [sg, key], size: Math.min(6, tr.t), length: fixBolt ? 0 : 2 * depth, where: 'treads to stringers', bolted: fixBolt });
       // bolted treads: two holes through each stringer web at the tread's end flange (a folded pan's returned end, a chequer or grating tread's clip), 0.3 and 0.7 of the depth
       if (fixBolt) for (const f of [0.3, 0.7]) {
@@ -237,11 +252,14 @@ export function build(rec0, { profileOf = () => null } = {}) {
       // an intermediate landing: a frame of two side beams and two cross angles under a cover, on posts at the far corners
       const lk = 'l' + (fi + 1), lasm = 'landing' + (fi + 1), D = so.landingDepth, top = z, beamZ = top - tEff - sd / 2, w2 = rec.width / 2 + sw / 2;
       const lm = lk + 'beamL';
+      // i18n-ignore: part role and weld note: written into marks, cut list, NC, IFC and matched by name
       for (const [bk, sign, role] of [['beamL', 1, 'Landing beam, left'], ['beamR', -1, 'Landing beam, right']])
         add({ key: lk + bk, type: 'stringer', group: lasm, role, profileName: rec.stringer, material: rec.material, start: P(s, sign * w2, beamZ), end: P(s + D, sign * w2, beamZ), rotation: sp && sp.kind === 'C' ? (sign > 0 ? 180 : 0) : isPL ? 90 : 0, attachTo: bk === 'beamL' ? null : lm });
       const cs = profileOf(rec.crossSection), ch = cs ? (cs.depth || 76) : 76;
+      // i18n-ignore: part role and weld note: written into marks, cut list, NC, IFC and matched by name
       for (const [ck, along, role] of [['crossA', s + ch / 2, 'Landing cross angle, near'], ['crossB', s + D - ch / 2, 'Landing cross angle, far']])
         add({ key: lk + ck, type: 'stringer', group: lasm, role, profileName: rec.crossSection, material: rec.material, start: P(along, rec.width / 2, top - tEff - ch / 2), end: P(along, -rec.width / 2, top - tEff - ch / 2), attachTo: lm });
+      // i18n-ignore: part role and weld note: written into marks, cut list, NC, IFC and matched by name
       add({ key: lk + 'cover', type: 'plate', group: lasm, role: rec.treadType === 'grating' ? 'Grating landing panel' : 'Landing plate', profileName: 'PL' + tEff + 'x' + r1(D), material: rec.material,
         start: P(s + D / 2, rec.width / 2, top - tEff / 2), end: P(s + D / 2, -rec.width / 2, top - tEff / 2), attachTo: lm });
       if (rec.landingPosts) {
@@ -250,13 +268,16 @@ export function build(rec0, { profileOf = () => null } = {}) {
           const px = s + D - pw / 2 - 5, top2 = beamZ - sd / 2;
           const bt = rec.postBase ? rec.baseT : 0;
           if (top2 > bt + 100) {
+            // i18n-ignore: part role and weld note: written into marks, cut list, NC, IFC and matched by name
             add({ key: lk + pk, type: 'column', group: lasm, role: 'Landing post', profileName: rec.postSection, material: rec.material, start: P(px, sign * w2, bt), end: P(px, sign * w2, top2), attachTo: lm });
             if (rec.postBase) {
               // a square base plate under the post: the post's width plus 50 mm each side, to the next 10 mm; four anchor holes 30 mm in from the edges. A starting detail: the anchors, the plate's thickness
               // and the floor are not checked (say so in the help); the numbers are defaults the person can change, not values read from a standard
               const B = Math.ceil((pw + 100) / 10) * 10, e = 30, hd = rec.anchor + 2, key = lk + pk + 'base';
+              // i18n-ignore: part role and weld note: written into marks, cut list, NC, IFC and matched by name
               add({ key, type: 'plate', group: lasm, role: 'Post base plate', profileName: 'PL' + bt + 'x' + B, material: rec.material, start: P(px, sign * w2 + B / 2, bt / 2), end: P(px, sign * w2 - B / 2, bt / 2), attachTo: lk + pk,
                 holes: [[e, e], [e, B - e], [B - e, e], [B - e, B - e]].map(([x, y]) => ({ face: 'plate', x, y: y - B / 2, d: hd })) });
+              // i18n-ignore: part role and weld note: written into marks, cut list, NC, IFC and matched by name
               welds.push({ between: [lk + pk, key], size: Math.min(6, bt), length: 4 * pw, where: 'post to base plate', bolted: false });
             }
           }
@@ -289,10 +310,12 @@ export function build(rec0, { profileOf = () => null } = {}) {
         const lineZ = (a) => z0f + k * (a - a0 + g) + rec.railTop - rod / 2;
         const edgeZ = (a) => z0f + k * (a - a0 + g) + 50 / cosA;   // the stringer's top edge stands 50 mm above the nosing line, measured square to the slope
         const nPost = Math.max(2, Math.ceil(((aEnd - aStart) / cosA) / rec.postSpacing) + 1);
+        // i18n-ignore: part role and weld note: written into marks, cut list, NC, IFC and matched by name
         const rail = add({ key: rk + 'rail', type: 'stringer', group: asm, role: 'Top rail', profileName: rec.railSection, material: rec.material, start: P(aStart, sign * across, lineZ(aStart)), end: P(aEnd, sign * across, lineZ(aEnd)) });
         const posts = [];
         for (let i = 0; i < nPost; i++) {
           const a = aStart + (aEnd - aStart) * (i / (nPost - 1)), top = lineZ(a) - rod / 2, bottom = edgeZ(a);
+          // i18n-ignore: part role and weld note: written into marks, cut list, NC, IFC and matched by name
           posts.push(add({ key: rk + 'post' + (i + 1), type: 'column', group: asm, role: 'Rail post', profileName: rec.postSection2, material: rec.material, start: P(a, sign * across, bottom), end: P(a, sign * across, top), attachTo: rail }));
         }
         let nBal = 0;
@@ -314,8 +337,10 @@ export function build(rec0, { profileOf = () => null } = {}) {
     landings.forEach((ld) => {
       for (const [side, sign] of sides) {
         const rk = 'rl' + ld.n + side, asm = 'rail-landing' + ld.n + side, a0 = ld.along[0], a1 = ld.along[1], zt = ld.up + rec.railTop - rod / 2;
+        // i18n-ignore: part role and weld note: written into marks, cut list, NC, IFC and matched by name
         const rail = add({ key: rk + 'rail', type: 'stringer', group: asm, role: 'Landing rail', profileName: rec.railSection, material: rec.material, start: P(a0, sign * across, zt), end: P(a1, sign * across, zt) });
         const nPost = Math.max(2, Math.ceil((a1 - a0) / rec.postSpacing) + 1);
+        // i18n-ignore: part role and weld note: written into marks, cut list, NC, IFC and matched by name
         for (let i = 0; i < nPost; i++) { const a = a0 + (a1 - a0) * (i / (nPost - 1)); add({ key: rk + 'post' + (i + 1), type: 'column', group: asm, role: 'Rail post', profileName: rec.postSection2, material: rec.material, start: P(a, sign * across, ld.up), end: P(a, sign * across, zt - rod / 2), attachTo: rail }); }
         if (rec.infill === 'balusters') {
           const nb = Math.max(0, Math.ceil((a1 - a0) / (rec.balusterGap + bw)) - 1);
@@ -344,6 +369,7 @@ export function cutList(layout, { profileOf = () => null } = {}) {
     const row = rows.get(key);
     row.qty++;
     row.unitKg = Math.round(massOf(profileOf, p.profileName, length) * 100) / 100;
+    // i18n-ignore: cut-list note written into the cut list file
     if (/^Grating/.test(p.role)) row.note = 'equivalent solid plate of the bars (bearing bar depth x thickness / pitch); cross bars and banding not counted';
   }
   const out = [...rows.values()].sort((a, b) => a.group.localeCompare(b.group) || a.role.localeCompare(b.role) || b.length - a.length);
@@ -353,6 +379,7 @@ export function cutList(layout, { profileOf = () => null } = {}) {
 
 const csvCell = (v) => { const s = String(v ?? ''); const safe = /^[=+\-@]/.test(s) ? "'" + s : s; return /[",\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe; };
 export function cutListCsv(list) {
+  // i18n-ignore: cut-list CSV header, file text
   const head = ['Item', 'Assembly', 'Part', 'Section', 'Length mm', 'Qty', 'Each kg', 'Total kg', 'Note'];
   return [head, ...list.rows.map((r) => [r.item, r.group, r.role, r.section, r.length, r.qty, r.unitKg, r.totalKg, r.note]), ['', '', '', '', '', '', 'Total', list.totalKg, '']].map((r) => r.map(csvCell).join(',')).join('\n') + '\n';
 }

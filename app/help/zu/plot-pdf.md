@@ -2,7 +2,7 @@
 title: Shicilela iplani ibe yi-PDF
 summary: Shicilela konke noma okubonakalayo kamanje ibe yi-PDF yevekthaza ephepheni elijwayelekile ngesikali sobunjiniyela noma semethrikhi, ngemibala yezingqimba noma ngomnyama.
 keywords: shicilela, phrinta, pdf, ishidi, isikali, usayizi wephepha, ishidi leplani, shicilela, ibhulokhi yesihloko, umcibisholo wasenyakatho, ibha yesikali
-from: 9af396ca
+from: 1819f0e5
 ---
 
 I-{{ui:PDF}} ishicilela iplani ibe yi-PDF yevekthaza ishidini elilodwa, nebhendi yesihloko, umcibisholo wasenyakatho kanye nebha yesikali. I-PDF yenziwa kusiphequluli futhi ilandelwa; ayidlulisi ku-ingxoxo yokuphrinta yesiphequluli.

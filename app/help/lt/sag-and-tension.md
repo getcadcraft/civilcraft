@@ -2,7 +2,7 @@
 title: Nuolinkis ir įtempimas
 summary: Jūsų apkrovų atvejai (temperatūra, vėjas, ledas) ir įtempimo ribos, kaip CivilCraft apskaičiuoja kiekvieno pjūvio įtempimą, ir montavimo lentelės.
 keywords: nuolinkis, įtempimas, apkrovos atvejis, temperatūra, vėjas, ledas, nesimetriškas ledas, lemiamas tarpatramis, ekvivalentinis tarpatramis, būsenos pokytis, grandinėlės kreivė, katenara, montavimo lentelė, gniuždymo stipris, kasdienis įtempimas
-from: f8876c35
+from: 4552e705
 ---
 
 ## Apkrovų atvejai ir ribos

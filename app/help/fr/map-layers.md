@@ -2,7 +2,7 @@
 title: Afficher des couches cartographiques sous le plan
 summary: Placez une image géoréférencée, des tuiles de carte, un serveur WMS ou WMTS ou un service cartographique sous le plan comme contexte du site, avec le réglage Internet, l'opacité, l'ordre et la mention de source.
 keywords: couches cartographiques, couche cartographique, fond de plan, fond cartographique, arrière-plan, aérienne, orthophoto, imagerie, satellite, raster, world file, pgw, jgw, tfw, wld, geotiff, image géoréférencée, xyz, tuiles, carte en tuiles, wms, wmts, getcapabilities, service cartographique, rest, mapserver, imageserver, usgs, national map, attribution, opacité
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Les couches cartographiques sont des images dessinées sous votre projet : une photo aérienne avec son world file, ou des cartes provenant de serveurs sur Internet. Elles ne servent que de contexte de site à l'écran : elles **ne figurent pas** dans les tracés PDF, les exports DXF ou DWG, ni dans la vue 3D.

@@ -2,7 +2,7 @@
 title: Esporta i dati come costruito per il GIS
 summary: Consegnare punti di rilievo, curve di livello, tracciati, piazzole, tubazioni e manufatti a un ufficio GIS comunale o provinciale come shapefile, GeoPackage, GeoJSON o KML, in coordinate di griglia del sistema di coordinate del progetto.
 keywords: gis, esportazione, kml, kmz, google earth, come costruito, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, tubazioni, manufatti, utenze, comune, provincia, griglia, terreno, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Molti comuni e province chiedono dati come costruito in formato GIS alla chiusura di un progetto: dove sono finite le tubazioni e i manufatti, le quote finali, l'asse della strada. **GIS › Esporta** scrive ciò che CivilCraft contiene come layer GIS, uno per tipo di oggetto.

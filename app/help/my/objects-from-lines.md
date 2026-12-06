@@ -2,7 +2,7 @@
 title: မျဉ်းမှ ပစ္စည်းများ၊ link ထားခြင်း
 summary: မျဉ်းတစ်ခုမှ ခင်းကျင်းမှု၊ အပင်ခင်းထားသော နေရာ၊ ခြံစည်း၊ လမ်းကြောင်း၊ နံရံ၊ ကာဘ်၊ လှေကားများ၊ ramp၊ platform၊ swale သို့မဟုတ် feature line ကို ဖန်တီးပါ; မျဉ်းရွှေ့သည့်အခါ ၎င်းလိုက်ပါသည်၊ link ကို မဖြတ်သေးသရွေ့။
 keywords: မျဉ်းမှ, linework, DWG, DXF, link, linked, follow, regenerate, link ဖြတ်ခြင်း, feature line, မျဉ်းမှ feature line, imported layer, outline, supercad studio, ဆွဲထားသော မျဉ်း
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:From a line}} (Landscape › {{ui:More}}): feature line တစ်ခု သို့မဟုတ် တင်သွင်းထားသော DWG/DXF layer ၏ မျဉ်း သို့မဟုတ် outline ကို နှိပ်ပါ။ ပိတ်ထားသော မျဉ်းက ခင်းကျင်းမှု၊ မြက်ခင်း၊ အပင်ခင်းထားသော နေရာ၊ meadow၊ groundcover၊ bed သို့မဟုတ် platform ဖန်တီးနိုင်သည်; ဖွင့်ထားသော မျဉ်းက လမ်းကြောင်း၊ နံရံ၊ ကာဘ်၊ လှေကား (ပထမနှင့် နောက်ဆုံးအမှတ်)၊ ramp၊ ခြံစည်း သို့မဟုတ် swale ဖန်တီးနိုင်သည်။ အမျိုးအစားနှစ်မျိုးလုံးက **feature line** ဖန်တီးနိုင်သည်၊ feature line ကိုယ်တိုင်မှလွဲ၍။

@@ -2,7 +2,7 @@
 title: Thamani za kuanzia na vishika nafasi
 summary: Kila thamani ambayo CivilCraft inaanza nayo, kwa miradi mipya, onyesho, mipangilio ya njia, majukwaa, ukanda, mitandao ya mabomba, ujazo na chapisho, na zipi ni vishika nafasi vya kubadilishwa.
 keywords: chaguo-msingi, mipangilio, thamani za kuanzia, vishika nafasi, vigezo vya muundo, viwango, kanuni, dhana
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft haina dirisha la mipangilio wala kiolezo. Hizi ni thamani ambazo vitu huanza nazo. Thamani zilizowekwa alama ya **kishika nafasi** hazitokani na kiwango chochote: zibadilishe kwa vigezo vya mradi wako kabla ya kutegemea ukaguzi au kiasi.

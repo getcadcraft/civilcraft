@@ -2,7 +2,7 @@
 title: Trovare uno strumento o un'impostazione
 summary: Premere Ctrl+K e digitare poche lettere per eseguire uno strumento, cambiare un'impostazione o aprire un argomento della guida.
 keywords: trova, ricerca, riquadro dei comandi, apertura rapida, esegui comando, ctrl k, cmd k, strumento, impostazione, scorciatoia
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Ogni app ha una casella di ricerca per i suoi strumenti, le sue impostazioni e questa guida. Non occorre sapere dove si trova uno strumento nella barra degli strumenti.

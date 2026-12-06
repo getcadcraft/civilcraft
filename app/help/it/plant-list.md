@@ -2,7 +2,7 @@
 title: L'elenco delle piante
 summary: Circa 420 piante comuni delle zone temperate e mediterranee con dimensioni, rusticità, luce e acqua, ricercabili in qualsiasi lingua, più un proprio elenco salvato con il progetto.
 keywords: elenco piante, banca dati piante, specie, nome botanico, nome comune, tavolozza piante, elenco per vivaio, zona di rusticità, csv, importa piante, esporta piante, le mie piante, elenco alberi, elenco arbusti, plantas, libreria di piante
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 La sezione **Piante** del pannello di sinistra elenca ogni pianta che si può collocare. Fare clic su una pianta per vederne le dimensioni e per renderla la pianta usata da **Pianta**, **Aiuola** e **Siepe**.

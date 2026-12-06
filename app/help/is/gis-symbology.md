@@ -2,7 +2,7 @@
 title: Stíll lags eftir eigind
 summary: Litaðu hluti GIS-lags eftir gildum reits (einn lit fyrir hvert gildi, eða eftir talnabilum), stærðu punkta eftir tölu, litaðu marghyrninga og sýndu skýringu á grunnmyndinni.
 keywords: táknfræði, stíll, litur, flokkað, stigskipt, einstök gildi, jöfnt bil, hlutfallsskipting, náttúruleg skil, jenks, litróf, litblinda, skýring, stærð, punktar, litun, flokkar, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Opnaðu valmynd lags með **þremur punktum** í lagalistanum **GIS-lög** og veldu {{ui:Stíll eftir eiginleika…}}.

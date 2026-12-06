@@ -2,7 +2,7 @@
 title: Tệp nghiên cứu cho chương trình đường dây khác (.DON)
 summary: Lưu một đường dây trên không thành tệp nghiên cứu .DON, hoặc đọc các trụ của một tệp như vậy vào một đường dây mới. Chưa được kiểm thử với chương trình đọc chúng.
 keywords: don, .don, tệp nghiên cứu, xml, xuất, nhập, chương trình đường dây trên không, căng dây, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Một số chương trình đường dây trên không lưu một nghiên cứu trong tệp `.DON` (văn bản XML). CivilCraft có thể ghi một đường dây thành tệp như vậy và đọc các trụ của một tệp.

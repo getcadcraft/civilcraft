@@ -2,7 +2,7 @@
 title: Nustatyti projekto koordinačių sistemą
 summary: Nurodykite, kokioje koordinačių sistemoje yra topografija, kad CivilCraft rodytų platumą ir ilgumą, dėliotų GIS failus bei žemėlapių sluoksnius ir rašytų .prj failus. Pasirinkite pagal kodą, pavadinimą, pačias koordinates arba iš .prj failo.
 keywords: koordinačių sistema, crs, epsg, srid, valstybinė plokštuma, spcs, utm, nad83, wgs 84, projekcija, prj, wkt, datumas, platuma, ilguma, platuma ilguma, geografinis, tinklelis, georeferencija, georeferencavimas, priskirti koordinačių sistemą
-from: 964250e2
+from: 59e0938e
 ---
 
 Projekto koordinatės yra tik skaičiai, kol nenurodote, ką jie reiškia. Koordinačių sistemos nustatymas **niekada nieko nepajudina**: jis tik sako CivilCraft, kad, pavyzdžiui, E 6,150,000 N 2,080,000 yra Kalifornijos 6 zonos valstybinės plokštumos koordinatės US survey feet vienetais. Kai sistema žinoma:

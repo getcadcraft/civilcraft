@@ -2,7 +2,7 @@
 title: Plantede områder: græsplæner, bede, enge, jorddække
 summary: Plantede områder som objekter med en opbygning (muld, mulch, membran, kantsten), en planteblanding og et valgfrit færdigt niveau; de klipper sig selv omkring belægning, mure og trapper og giver nettoareal, volumener, kantlængde og plantetællinger.
 keywords: plantet område, græsplæne, tørv, bed, kant, eng, jorddække, muld, mulch, membran, ukrudtsdug, kantsten, færdigt niveau, mængder, nettoareal, klip
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Områder}} i gruppen Landskab tegner en **græsplæne**, et **plantet bed**, en **eng** eller et **jorddække**: klik på dets hjørner, og tryk på {{key:Enter}}. Et bed eller jorddække starter fyldt med den plante, der er valgt i afsnittet Planter; en græsplæne har ingen planter.

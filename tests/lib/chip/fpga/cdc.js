@@ -252,14 +252,14 @@ export const CDC_TEXT = Object.freeze({
   'cdc.blackbox': 'Module {type} is not in the project: nothing is followed through it',
   'cdc.clock.generated': 'Clock {clock} comes out of a flop clocked by {from}; it is treated as a domain of its own',
   'cdc.clock.logic': 'Clock {clock} comes out of logic; it is treated as a domain of its own',
-  'cdc.sync': '{from} ({fromClock}) to {to} ({toClock}): synchroniser of {stages} flops',
-  'cdc.handshake': '{from} ({fromClock}) to {to} ({toClock}): loaded under a synchronised control signal (handshake); the data must be held still meanwhile, which is not checked',
+  'cdc.sync': '{from} ({fromClock}) to {to} ({toClock}): synchronizer of {stages} flops',
+  'cdc.handshake': '{from} ({fromClock}) to {to} ({toClock}): loaded under a synchronized control signal (handshake); the data must be held still meanwhile, which is not checked',
   'cdc.single': '{from} ({fromClock}) to {to} ({toClock}): only one flop before the value is used',
-  'cdc.logic': '{from} ({fromClock}) to {to} ({toClock}): logic in front of the first synchroniser flop',
-  'cdc.unsync': '{from} ({fromClock}) to {to} ({toClock}): crossing with no synchroniser',
-  'cdc.unsync.cond': '{from} ({fromClock}) controls {to} ({toClock}) with no synchroniser',
-  'cdc.bus': '{to} is {bits} bits wide and goes through a plain synchroniser from {fromClock} to {toClock}: its bits can arrive in different cycles',
-  'cdc.reconverge': '{signals} were synchronised separately from {fromClock} to {toClock} and meet again at {at}',
+  'cdc.logic': '{from} ({fromClock}) to {to} ({toClock}): logic in front of the first synchronizer flop',
+  'cdc.unsync': '{from} ({fromClock}) to {to} ({toClock}): crossing with no synchronizer',
+  'cdc.unsync.cond': '{from} ({fromClock}) controls {to} ({toClock}) with no synchronizer',
+  'cdc.bus': '{to} is {bits} bits wide and goes through a plain synchronizer from {fromClock} to {toClock}: its bits can arrive in different cycles',
+  'cdc.reconverge': '{signals} were synchronized separately from {fromClock} to {toClock} and meet again at {at}',
 });
 // i18n-ignore-end
 export const fillText = (tpl, vars = {}) => String(tpl).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));

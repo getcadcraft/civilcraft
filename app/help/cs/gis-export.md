@@ -2,7 +2,7 @@
 title: Exportovat data skutečného provedení pro GIS
 summary: Předejte body měření, vrstevnice, osy tras, plošiny, potrubí a objekty oddělení GIS města nebo kraje jako shapefile, GeoPackage, GeoJSON nebo KML, v mřížkových souřadnicích souřadnicového systému projektu.
 keywords: gis, export, kml, kmz, google earth, skutečné provedení, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, potrubí, objekty, inženýrské sítě, město, kraj, mřížka, terén, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Mnoho měst a krajů žádá data skutečného provedení v GIS formátu při uzavření projektu: kam šlo potrubí a objekty, konečné sklony, osa silnice. **GIS › Export** zapíše to, co CivilCraft drží, jako vrstvy GIS, jednu pro každý druh objektu.

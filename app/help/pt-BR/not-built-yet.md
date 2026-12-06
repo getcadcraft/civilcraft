@@ -2,7 +2,7 @@
 title: Ainda não implementado
 summary: O que esta versão do CivilCraft ainda não faz, e o que fazer em vez disso hoje.
 keywords: faltando, limitações, roteiro, não disponível, espirais, alargamento, dwg, dxf, bocas de lobo, detenção, seções transversais, próximas versões, limites
-from: 3c9fc4ef
+from: cebb4395
 ---
 
 O CivilCraft está no começo. Esta página lista o que a versão atual não faz, para que você não procure por isso. Nada aqui tem data prometida.

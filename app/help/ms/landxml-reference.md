@@ -2,7 +2,7 @@
 title: LandXML: apa yang dibaca dan ditulis
 summary: Elemen dan atribut LandXML 1.2 yang CivilCraft baca dan tulis, elemen demi elemen, dan semua yang dilangkaunya.
 keywords: landxml, xml, cgpoints, permukaan, tin, garisan putus, sempadan, penjajaran, coordgeom, profil, profalign, pvi, paracurve, pipenetworks, struct, paip, planfeatures, planfeature, garisan ciri, skema
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft menulis LandXML 1.2 dengan ruang nama rasmi dan lokasi skema. Ia membaca mana-mana fail yang elemen akarnya `LandXML` dan mengambil elemen di bawah mengikut nama (awalan ruang nama diabaikan; versi tidak disemak). Pembaca XML-nya hanya menerima lima entiti standard dan rujukan aksara berangka; ia tidak sekali-kali memuat DTD atau fail luaran. Untuk langkah-langkahnya, lihat [Tukar LandXML](topic:landxml).

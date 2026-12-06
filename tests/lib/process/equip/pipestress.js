@@ -56,7 +56,7 @@ function roundBends(pts, R1) {
     const u1 = unit(sub(pts[i], pts[i - 1])), u2 = unit(sub(pts[i + 1], pts[i])), th = Math.acos(Math.max(-1, Math.min(1, dot(u1, u2))));
     if (th < 1e-3 || th > Math.PI - 1e-3) { push(pts[i], cumOld); continue; }
     const a = R1 * Math.tan(th / 2);
-    if (a > 0.5 * Math.min(l1, l2)) { notes.push('the bend at point ' + (i + 1) + ' is too tight for its neighbours at radius ' + R1.toFixed(0) + ' mm: left as a stiff corner'); push(pts[i], cumOld); continue; }
+    if (a > 0.5 * Math.min(l1, l2)) { notes.push('the bend at point ' + (i + 1) + ' is too tight for its neighbors at radius ' + R1.toFixed(0) + ' mm: left as a stiff corner'); push(pts[i], cumOld); continue; }
     const P1 = pts[i].map((v, k) => v - u1[k] * a), P2 = pts[i].map((v, k) => v + u2[k] * a);
     const s1 = push(P1, cumOld - a), s2 = push(P2, cumOld + a); ranges.push([s1, s2]);
   }
@@ -91,8 +91,9 @@ export function buildModel(spec) {
     members: nodes.slice(1).map((n, k) => { const mid = (nodes[k].s + n.s) / 2; return { id: 'E' + k, i: nodes[k].id, j: n.id, section: bendRanges.some(([a, b]) => mid > a + 1e-6 && mid < b - 1e-6) ? 'B' : 'S', material: 'M' }; }), supports: [], cases: [], combos: [] };
   // supports
   const dirOf = (k) => unit(sub(nodes[Math.min(k + 1, nodes.length - 1)].point, nodes[Math.max(k - 1, 0)].point));
-  const warnings = flexNotes.slice();
-  for (const sp of supportsIn) {
+  const warnings = flexNotes.slice(), supportNodes = [], muByNode = new Map();   // supportNodes[i] = the frame node of the i-th input support (null when none); muByNode: a per-support Coulomb friction (0.13 FX.746)
+  for (const [si, sp] of supportsIn.entries()) {
+    supportNodes[si] = null;
     const k = nodes.findIndex((n) => Math.abs(n.s - sp.s) < 1e-2 || (sp.s <= 0 && n.s === 0) || (sp.s >= nodes[nodes.length - 1].s && n.s === nodes[nodes.length - 1].s)); if (k < 0) continue;
     const id = nodes[k].id; let fix, kk;
     if (sp.type === 'anchor') fix = [1, 1, 1, 1, 1, 1];
@@ -103,6 +104,8 @@ export function buildModel(spec) {
       if (Math.abs(d[2]) > 0.9) fix = [1, 1, 0, 0, 0, 0]; else if (Math.abs(d[0]) > 0.9) fix[1] = 1; else if (Math.abs(d[1]) > 0.9) fix[0] = 1; else warnings.push('guide at s=' + sp.s + ' on a diagonal run holds only the vertical direction');
     } else throw new Error('support type: anchor | rest | guide | spring');
     fm.supports.push({ node: id, fix, ...(kk ? { k: kk } : {}) });
+    supportNodes[si] = id;
+    if (sp.type === 'rest' && Number.isFinite(sp.mu) && sp.mu >= 0) muByNode.set(id, sp.mu);
   }
   // weight case: self weight + contents + insulation (N/mm along each member, downward)
   const dI = sec.d, wContents = (spec.contentsRho || 0) * 1e-9 * Math.PI / 4 * dI * dI * G, wIns = (spec.insulationKgPerM || 0) / 1000 * G;
@@ -114,7 +117,7 @@ export function buildModel(spec) {
   fm.cases.push(W, T);
   if (spec.wind) fm.cases.push({ id: 'Wd', name: 'Wind', kind: 'wind', selfWeight: 0, loads: fm.members.map((e) => ({ type: 'udl', member: e.id, dir: spec.wind.dir || 'X', w: spec.wind.w })) });
   const clean = cleanFrame(fm);
-  return { model: clean.model, nodes, section: sec, warnings: warnings.concat(clean.warnings.map((w) => 'frame: ' + w.code)), dT, bends: bendRanges.length, kflex, supportsUsed: supportsIn };
+  return { model: clean.model, nodes, section: sec, warnings: warnings.concat(clean.warnings.map((w) => 'frame: ' + w.code)), dT, bends: bendRanges.length, kflex, supportsUsed: supportsIn, supportNodes, muByNode };
 }
 
 /** Appendix D stress intensification for a bend: { h, ii, io, k (flexibility, NOT applied) }. R1 bend radius (mm). */
@@ -185,13 +188,13 @@ export function analyse(spec) {
   const growth = b.dT * m.alpha * (b.nodes[nn - 1].s - b.nodes[0].s);
   for (const r of nl.released) problems.push({ id: 'process:support.lift:' + r.node, code: 'support.lift', severity: 'info', text: `The rest at ${r.node} (s = ${r.s.toFixed(0)} mm) would have to pull the pipe down in the operating case, so it lifts off and is treated as free.`, about: [{ id: r.node }], source: SRC });
   for (const w of b.warnings) problems.push({ id: 'process:pipestress.warning:' + problems.length, code: 'pipestress.warning', severity: 'info', text: w, source: SRC });
-  const notes = [b.bends && spec.flexibility ? `${b.bends} bend(s) modelled with the flexibility factor k = ${b.kflex.toFixed(2)}` : 'bend flexibility factor not applied: corners are stiff (conservative for expansion stress, not for supports); set flexibility: true', 'to be checked by an engineer; allowable stresses are the caller\'s (B31.3 Table A-1 is not reproduced)'];
-  return { stresses, reactions, problems, bend: sif, section: sec, thermalGrowth: growth, warnings: b.warnings, model, released: nl.released, friction: nl.friction, notes };
+  const notes = [b.bends && spec.flexibility ? `${b.bends} bend(s) modeled with the flexibility factor k = ${b.kflex.toFixed(2)}` : 'bend flexibility factor not applied: corners are stiff (conservative for expansion stress, not for supports); set flexibility: true', 'to be checked by an engineer; allowable stresses are the caller\'s (B31.3 Table A-1 is not reproduced)'];
+  return { stresses, reactions, supportNodes: b.supportNodes, problems, bend: sif, section: sec, thermalGrowth: growth, warnings: b.warnings, model, released: nl.released, friction: nl.friction, notes };
 }
 
 /** Lift-off of rests and Coulomb friction (opt-in through supports of type 'rest' and `mu`). The operating case is weight + thermal; a rest with a negative reaction there is released and the run solved again. */
 function solveNonlinear(b, spec) {
-  const mu = spec.mu ?? 0, released = [], friction = [];
+  const mu0 = spec.mu ?? 0, muOf = (node) => (b.muByNode && b.muByNode.has(node) ? b.muByNode.get(node) : mu0), anyMu = mu0 > 0 || (b.muByNode && [...b.muByNode.values()].some((v) => v > 0)), released = [], friction = [];   // per-support mu (0.13 FX.746) overrides the run's
   const restNodes = (b.model.supports || []).filter((sp) => sp.fix[2] && !sp.fix[0] && !sp.fix[1] && !sp.fix[3] && !sp.fix[4] && !sp.fix[5]).map((sp) => sp.node);
   let off = new Set(), fric = new Map(), model = b.model, res = null;
   const make = () => {
@@ -210,13 +213,13 @@ function solveNonlinear(b, spec) {
       if (op < -1e-6) { off.add(node); changed = true; }
     }
     if (changed) { fric = new Map(); continue; }
-    if (mu > 0) {
+    if (anyMu) {
       const u = res.results['case:T'].u; let moved = false; const next = new Map();
       for (const node of restNodes) {
         if (off.has(node)) continue;
         const i = idx(node), N = Rw[6 * i + 2] + Rt[6 * i + 2], ux = u[6 * i], uy = u[6 * i + 1], h = Math.hypot(ux, uy);
         if (h < 1e-6 || N <= 0) continue;
-        const F = [-mu * N * ux / h, -mu * N * uy / h], prev = fric.get(node) || [0, 0], relaxed = [prev[0] + 0.6 * (F[0] - prev[0]), prev[1] + 0.6 * (F[1] - prev[1])];
+        const mu = muOf(node); if (!(mu > 0)) continue; const F = [-mu * N * ux / h, -mu * N * uy / h], prev = fric.get(node) || [0, 0], relaxed = [prev[0] + 0.6 * (F[0] - prev[0]), prev[1] + 0.6 * (F[1] - prev[1])];
         if (Math.hypot(relaxed[0] - prev[0], relaxed[1] - prev[1]) > 1e-3 * Math.max(1, Math.hypot(...F))) moved = true;
         next.set(node, relaxed);
       }
@@ -225,7 +228,7 @@ function solveNonlinear(b, spec) {
     break;
   }
   for (const node of off) { const nd = b.nodes.find((n) => n.id === node); released.push({ node, s: nd ? nd.s : 0 }); }
-  for (const [node, F] of fric) friction.push({ node, F: Math.hypot(F[0], F[1]), mu });
+  for (const [node, F] of fric) friction.push({ node, F: Math.hypot(F[0], F[1]), mu: muOf(node) });
   return { res, model, released, friction };
 }
 

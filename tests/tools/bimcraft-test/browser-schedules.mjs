@@ -164,6 +164,48 @@ try {
   ok(S.rows.length === 1 && S.rows[0][3] === String(whole) && S.rows[0][4] === String(cut) && S.rows[0][5] === String(order) && S.rows[0][6] === 'Screed' && /m³$/.test(S.rows[0][7]), 'Finish quantities: ' + whole + ' whole + ' + cut + ' cut tiles, ' + order + ' to order, the screed volume', S.rows[0]);
   ok(/a tile partly on it is a cut tile/.test(await page.locator('[data-schedule-note]').textContent()), 'the note says how tiles are counted');
 
+  console.log('== MW.53 wallpaper in rolls: the dialog, the Wallpaper schedule, the cutting plan, save and reopen');
+  ok(await page.locator('[data-sched-kind] option[value="wallpaper"]').count() === 0 && await page.locator('[data-sched-cutplan]').isHidden(), 'before any finish is sold in rolls: no Wallpaper schedule and no Cutting plan button');
+  await page.click('[data-sched-finishes]');
+  await page.waitForSelector('[data-fin-dialog]');
+  await page.click('[data-fin-add-type]');
+  const pid = await page.locator('[data-fin-type]').last().getAttribute('data-fin-type');
+  await page.fill(`[data-fin-name="${pid}"]`, 'Paper'); await page.selectOption(`[data-fin-kind="${pid}"]`, 'sheet');
+  await page.check(`[data-fin-rolls="${pid}"]`);
+  await page.fill(`[data-fin-rw="${pid}"]`, '530'); await page.fill(`[data-fin-rl="${pid}"]`, '10050'); await page.fill(`[data-fin-rr="${pid}"]`, '0'); await page.fill(`[data-fin-rt="${pid}"]`, '100');
+  await page.selectOption(`[data-fin-room-walls="${M.rooms[0].guid}"]`, pid);
+  await page.fill(`[data-fin-rw="${pid}"]`, 'abc');
+  await page.click('[data-fin-save]'); await page.waitForTimeout(200);
+  ok(/Roll width.* is not a length/.test(await page.locator('[data-fin-alert]').textContent()) && await page.locator('[data-fin-dialog]').count() === 1, 'a roll width that is not a length is said in words and nothing is saved');
+  await page.fill(`[data-fin-rw="${pid}"]`, '530');
+  await shot('finishes-rolls-dialog');
+  await page.click('[data-fin-save]'); await settled(); await page.waitForTimeout(300);
+  ok(await page.locator('[data-fin-dialog]').count() === 0, 'Save closes the dialog');
+  S = await sched('wallpaper');
+  // perimeter 2 (RW + RH) round the room's faces; strips = ceil(perimeter / 530); a full strip = wall height + 100 trim
+  const perim = 2 * (RW + RH), strips = Math.ceil(perim / 530 - 1e-9), strip = Hh + 100;
+  ok(S.head[0] === 'Finish' && S.head[2] === 'Strips' && S.rows.length === 2 && S.rows[0][1] !== '' && S.rows[0][2] === String(strips), 'Wallpaper schedule: the room has ' + strips + ' strips (ceil(' + Math.round(perim) + ' / 530))', S.rows);
+  const dlc = page.waitForEvent('download', { timeout: 20000 });
+  await page.click('[data-sched-cutplan]');
+  const fcut = await dlc, pc = path.join(fs.mkdtempSync('/tmp/bk-cut-'), 'cut.csv'); await fcut.saveAs(pc);
+  const lines = fs.readFileSync(pc, 'utf8').replace(/^\ufeff/, '').split(/\r?\n/).filter(Boolean).map((l) => l.split(','));
+  const body = lines.slice(1), lenOf = (r) => Number(r[5]);
+  const fullN = body.filter((r) => !/[↑↓]/.test(r[2])).length, shortRows = body.filter((r) => /[↑↓]/.test(r[2]));
+  const rollsN = Math.max(...body.map((r) => Number(r[1])));
+  ok(lines[0].length === 7 && /Cutting plan/i.test(fcut.suggestedFilename()) && body.length === strips - (strips - fullN - 0) + shortRows.length && fullN <= strips, 'Cutting plan (CSV): seven columns, one line per piece (' + body.length + ' lines)', lines[0]);
+  ok(shortRows.length === 1 && lenOf(shortRows[0]) === Hh - DOOR.h + 100 && body.filter((r) => !/[↑↓]/.test(r[2])).every((r) => lenOf(r) === strip), 'the strip wholly over the door is one short piece of ' + (Hh - DOOR.h + 100) + ' mm (height above the door + 100 trim); the others are ' + strip + ' mm', shortRows);
+  ok(rollsN === Math.ceil(fullN / Math.floor(10050 / strip)) && S.rows[1][5] === String(rollsN), 'the rolls: ' + fullN + ' full strips, ' + Math.floor(10050 / strip) + ' to a roll → ' + rollsN + ' rolls; the plan and the schedule agree', [rollsN, S.rows[1]]);
+  const roll1 = body.filter((r) => r[1] === '1');
+  // full strips fill the rolls 3 to a roll (the strip is Hh + 100): the first roll with the room left takes the short piece, else the last roll's tail, else a new roll
+  const perRoll = Math.floor(10050 / strip), R = Math.ceil(fullN / perRoll), left = (n) => 10050 - (n < R ? perRoll : n === R ? (fullN % perRoll || perRoll) : 0) * strip;
+  let want = 0; for (let n = 1; n <= Math.ceil(fullN / perRoll) + 1 && !want; n++) if (left(n) >= lenOf(shortRows[0])) want = n;
+  ok(Number(shortRows[0][1]) === want && roll1.reduce((a, r) => a + lenOf(r), 0) <= 10050, 'the door piece is cut from the first offcut it fits (roll ' + want + '); the plan names the roll', shortRows);
+  ok(body.reduce((a, r) => a + lenOf(r), 0) === strip * fullN + lenOf(shortRows[0]), 'the lengths in the plan add up to the length used');
+  await page.click('[data-sched-finishes]');
+  await page.waitForSelector('[data-fin-dialog]');
+  ok(await page.locator(`[data-fin-rolls="${pid}"]`).isChecked() && await page.inputValue(`[data-fin-rw="${pid}"]`) === '530' && await page.inputValue(`[data-fin-rl="${pid}"]`) === '10050' && await page.inputValue(`[data-fin-rt="${pid}"]`) === '100' && await page.inputValue(`[data-fin-room-start="${M.rooms[0].guid}"]`) === '0', 'reopened: Sold in rolls and its five fields are kept, the start corner is the first edge');
+  await page.click('[data-fin-cancel]'); await page.waitForTimeout(200);
+
   console.log('== BK.149 the office standard (the Default Policies store) lays out every schedule');
   const setStd = (pol) => page.evaluate((pol) => { window.__std = pol; return import('/assets/apps/bimcraft/dev/defaults-hook.js').then((H) => { H.setDefaults(pol ? { get: (id) => pol[id], source: () => 'from your Default Policies' } : null); }); }, pol);
   await setStd({ 'all.schedule.group': 'level', 'all.schedule.totals': 'groups', 'all.schedule.headings': 'upper', 'all.schedule.title': '{project}: {schedule}' });
@@ -180,7 +222,7 @@ try {
   await page.click('[data-sched-spec]');
   await page.waitForSelector('[data-spec-dialog]');
   const secs = await page.evaluate(() => [...document.querySelectorAll('[data-spec-section]')].map((s) => ({ id: s.getAttribute('data-spec-section'), facts: [...s.querySelectorAll('li')].map((l) => l.textContent) })));
-  ok(secs.length === 3 && secs[0].id.startsWith('wall:') && secs[1].id.startsWith('door:') && secs[2].id.startsWith('finish:') && secs[0].facts.some((f) => /^Layer 1: /.test(f)) && secs[0].facts.some((f) => /In the model: 4 walls/.test(f)), 'the Specification dialog: a section for the wall type, the door type and the finish, with facts from the model', secs.map((s) => s.id));
+  ok(secs.length === 4 && secs[0].id.startsWith('wall:') && secs[1].id.startsWith('door:') && secs[2].id.startsWith('finish:') && secs[3].id.startsWith('finish:') && secs[0].facts.some((f) => /^Layer 1: /.test(f)) && secs[0].facts.some((f) => /In the model: 4 walls/.test(f)), 'the Specification dialog: a section for the wall type, the door type and the finishes (Porcelain, Paper), with facts from the model', secs.map((s) => s.id));
   await page.fill(`[data-spec-text="${secs[0].id}"]`, 'Studs at 400 centres, boards screwed.');
   await page.click('[data-spec-save]'); await settled();
   ok(await page.evaluate(() => window.bimcraftSchedules.sections()[0].text) === 'Studs at 400 centres, boards screwed.', 'the person\'s text is saved in the file');

@@ -36,7 +36,8 @@ Survey drawings often carry their points as blocks: a small symbol at each shot,
 
 1. Tick the blocks to take (the table says how many references each has, on which layers, and which attributes), or tick layers to take every block reference on them.
 2. Choose where each point's **number**, **description** and **elevation** come from: an attribute, the block's or the layer's name, the next free numbers, or the insertion point's Z. CivilCraft starts on the likely attributes (PT, DESC, ELEV and similar), and takes the elevation from an attribute only when the blocks sit at zero.
-3. Untick the linework layers if you only want the points, then click {{ui:Add}}.
+3. Choose a **Second reading** only if the blocks carry another number you want to keep on the point (a depth, a thickness, a water level). It is never guessed: the choice is yours, and "None" keeps no second reading. A block whose attribute is not a number keeps none, and the status line says how many. The reading stays on the point as it was in the block and is used by the **Cokriging** contouring method (see [Read contours, elevations and slopes](topic:contours)).
+4. Untick the linework layers if you only want the points, then click {{ui:Add}}.
 
 Each reference becomes one survey point at its insertion point. Only references placed in model space count; blocks nested inside other blocks do not. Numbers already in the project, or used twice in the drawing, get new numbers after the highest, and an elevation attribute that is not a number leaves that point without an elevation; the status line counts both. The drawing is never changed, and each point remembers its block: its Properties show **From block** with the block, layer and handle. Adding the points is one step, so {{key:Mod+Z}} takes them all away.
 

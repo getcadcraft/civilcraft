@@ -2,7 +2,7 @@
 title: Faktinių (as-built) duomenų eksportas į GIS
 summary: Perduokite taškus, horizontales, trasas, aikšteles, vamzdžius ir statinius miesto ar apskrities GIS skyriui kaip shapefile, GeoPackage, GeoJSON arba KML, projekto koordinačių sistemos tinklelio koordinatėmis.
 keywords: gis, eksportas, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, vamzdžiai, statiniai, komunalinės paslaugos, miestas, apskritis, tinklelis, žemė, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Daugelis miestų ir apskričių prašo faktinių (as-built) duomenų GIS formatu, kai projektas užbaigiamas: kur nutiesti vamzdžiai ir statiniai, galutiniai nuolydžiai, kelio ašis. **GIS › Eksportuoti** įrašo tai, ką CivilCraft laiko, kaip GIS sluoksnius, po vieną kiekvienam objektų tipui.

@@ -2,7 +2,7 @@
 title: Falanqee lakabyada GIS
 summary: Buffer, overlay (intersect, union, erase, dissolve), spatial join, dooro sifada ku salaysan iyo qiyaas lakabyada GIS ee mashruuca, mid kasta oo ah lakab cusub oo aad ka noqon karto.
 keywords: gis, falanqeyn, buffer, overlay, intersect, union, erase, clip, dissolve, spatial join, join, dooro sifada, baaritaan, where, expression, tirakoob, bed, dherer, perimeter, qiyaas, qaybaha dhulka, easement, setback, shapefile, geopackage, miiska sifooyinka
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Marka mashruucu lakabyo GIS leeyahay (eeg [Soo dhoofi xogta GIS](topic:gis-import)), badhanka **Falanqee** ee kooxda GIS (lagu qoro `GISANALYSIS`, `ANALYZE` ama `BUFFER`) wuxuu furaa daaqad leh shan tab. Waxay ku sii jirtaa dhinaca qorshaha, sidaas darteed waxa aad dooratid waxaa lagu muujinayaa qorshaha intaad ku shaqeynayso.

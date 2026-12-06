@@ -174,7 +174,7 @@ export function readGpx(text) {
 }
 
 export function walkFromGpx(gpx, { name = 'GPX', use = null, tol = 3 } = {}) {
-  const w = newWalk({ name, device: 'GPX file' });
+  const w = newWalk({ name, device: 'GPX file' });   // i18n-ignore: device name stored in the walk file as written
   const kind = use || (gpx.waypoints.length >= 3 ? 'waypoints' : gpx.routes.length ? 'route' : 'track');
   const put = (f, code = 'C') => { w.points.push({ n: w.points.length + 1, lat: f.lat, lon: f.lon, alt: f.alt, acc: f.acc, spread: null, fixes: 1, t: f.t, code }); };
   if (kind === 'waypoints') gpx.waypoints.forEach((f) => put(f));
@@ -218,14 +218,14 @@ export function walkCsv(walk) {
 
 export function walkGeoJSON(walk) {
   const pos = (p) => (p.alt !== null ? [Number(p.lon.toFixed(8)), Number(p.lat.toFixed(8)), Number(p.alt.toFixed(2))] : [Number(p.lon.toFixed(8)), Number(p.lat.toFixed(8))]);
-  const features = walk.points.map((p) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: pos(p) }, properties: { kind: 'walk point', point: p.n, code: p.code, accuracy_m: p.acc, spread_m: p.spread, fixes: p.fixes, time: iso(p.t) } }));
+  const features = walk.points.map((p) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: pos(p) }, properties: { kind: 'walk point', point: p.n, code: p.code, accuracy_m: p.acc, spread_m: p.spread, fixes: p.fixes, time: iso(p.t) } }));   // i18n-ignore: GeoJSON property value written into the exported file
   const corners = walk.points.filter(isCorner);
   if (corners.length >= 3) {
     const pl = localPlane(corners[0]), ring = corners.map((p) => pl.toXY(p.lat, p.lon));
     let s = 0; for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length]; s += a.x * b.y - b.x * a.y; }
     const order = s < 0 ? corners.slice().reverse() : corners;   // RFC 7946: the outer ring counter-clockwise
     const c = order.map((p) => [Number(p.lon.toFixed(8)), Number(p.lat.toFixed(8))]); c.push(c[0]);
-    features.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [c] }, properties: { kind: 'walk outline', name: walk.name, ...(() => { const st = stats(walk); return { area_m2: Number(st.area.toFixed(2)), area_sigma_m2: st.areaSigma === null ? null : Number(st.areaSigma.toFixed(2)), worst_accuracy_m: st.worst }; })() } });
+    features.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [c] }, properties: { kind: 'walk outline', name: walk.name, ...(() => { const st = stats(walk); return { area_m2: Number(st.area.toFixed(2)), area_sigma_m2: st.areaSigma === null ? null : Number(st.areaSigma.toFixed(2)), worst_accuracy_m: st.worst }; })() } });   // i18n-ignore: GeoJSON property value written into the exported file
   }
   return { type: 'FeatureCollection', name: walk.name, features };
 }

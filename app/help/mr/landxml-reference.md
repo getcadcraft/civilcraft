@@ -2,7 +2,7 @@
 title: LandXML: काय वाचले आणि लिहिले जाते
 summary: CivilCraft वाचत आणि लिहिणारे LandXML 1.2 घटक आणि गुणधर्म, घटकानुसार, आणि जे सर्व ते वगळते.
 keywords: landxml, xml, cgpoints, surface, tin, breaklines, boundary, alignment, coordgeom, profile, profalign, pvi, paracurve, pipenetworks, struct, pipe, planfeatures, planfeature, फीचर रेषा, स्कीमा
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft `LandXML` हा मूळ घटक असलेली कोणतीही फाइल वाचते आणि LandXML 1.2 ला अधिकृत नेमस्पेस व स्कीमा स्थानासह लिहिते. खालील घटक नावाने घेतले जातात (नेमस्पेस प्रीफिक्स दुर्लक्षित; आवृत्ती तपासली जात नाही). त्याचा XML वाचक फक्त पाच मानक एंटिटी आणि संख्यात्मक वर्ण संदर्भ स्वीकारतो; तो DTD किंवा बाह्य फाइल कधीही लोड करत नाही. पायऱ्यांसाठी पाहा [LandXML देवाणघेवाण](topic:landxml).

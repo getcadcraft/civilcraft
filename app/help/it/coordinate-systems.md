@@ -2,7 +2,7 @@
 title: Impostare il sistema di coordinate del progetto
 summary: Indicare in quale sistema di coordinate si trova il rilievo, così CivilCraft mostra latitudine e longitudine, colloca i file GIS e i livelli di mappa, e scrive i file .prj. Scegliere per codice, per nome, dalle coordinate stesse o da un file .prj.
 keywords: sistema di coordinate, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, proiezione, prj, wkt, datum, latitudine, longitudine, lat long, geografico, griglia, georeferenziazione, georeferenziare, assegnare sistema di coordinate
-from: 964250e2
+from: 59e0938e
 ---
 
 Le coordinate di un progetto sono numeri semplici finché non si dice cosa significano. Impostare il sistema di coordinate **non sposta mai nulla**: dice a CivilCraft che, per esempio, E 6,150,000 N 2,080,000 sono coordinate state plane della zona 6 della California in piedi US survey. Una volta che lo sa:

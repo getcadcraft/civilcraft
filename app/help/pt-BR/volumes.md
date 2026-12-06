@@ -2,7 +2,7 @@
 title: Volumes de terraplenagem
 summary: Leia os volumes de corte, aterro e líquido entre o terreno natural e a superfície projetada, por plataforma e corredor e no total, e entenda o método da grade por trás deles.
 keywords: volumes, terraplenagem, corte, aterro, líquido, corte e aterro, quantitativos, método da grade, comparação de superfícies, superfície de volume, jardas cúbicas, metros cúbicos
-from: 3fab13a0
+from: 7f075ec6
 ---
 
 Assim que uma plataforma ou um corredor é terraplenado sem problemas, o CivilCraft compara a superfície projetada com o terreno natural e informa corte e aterro. Os números são atualizados a cada alteração.

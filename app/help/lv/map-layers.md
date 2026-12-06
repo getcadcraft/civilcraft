@@ -2,7 +2,7 @@
 title: Kartes slāņu rādīšana zem plāna
 summary: Ievietojiet georeferencētu attēlu, kartes flīzes, WMS vai WMTS serveri vai kartes pakalpojumu zem plāna kā objekta kontekstu, ar interneta iestatījumu, necaurredzamību, secību un autoru atsauci.
 keywords: kartes slāņi, pamatkarte, fona karte, fons, aerofotogrāfija, ortofoto, attēls, satelīts, rastrs, world file, pgw, jgw, tfw, wld, geotiff, georeferencēts attēls, xyz, flīzes, slīdošā karte, wms, wmts, getcapabilities, kartes pakalpojums, rest, mapserver, imageserver, usgs, national map, autoru atsauce, necaurredzamība
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Kartes slāņi ir attēli, kas zīmēti zem jūsu projekta: aerofotogrāfija ar savu world file vai kartes no serveriem internetā. Tie ir objekta konteksts tikai ekrānā: tie **nav** iekļauti PDF izdrukās, DXF vai DWG eksportos vai 3D skatā.

@@ -25,7 +25,7 @@ The layout changes at once. The choice is one for every app in this browser: eac
 - **View tabs:** one tab per view you opened (a sheet, a plan, a scene…). Close one with its close button; the file stays open.
 - **View bar and status bar:** under the drawing, the view's own controls (scale, zoom); at the bottom, the app's messages.
 
-A tool that can't run right now is greyed, and its tooltip says why (for example "Open a file first", or that the app does not have that tool yet). Click it, or press {{key:Enter}} on it, to read the reason in a box.
+A tool that can't run right now is grayed, and its tooltip says why (for example "Open a file first", or that the app does not have that tool yet). Click it, or press {{key:Enter}} on it, to read the reason in a box.
 
 ## Use the ribbon from the keyboard
 

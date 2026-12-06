@@ -2,7 +2,7 @@
 title: Voer die terrein in 3D uit
 summary: Stoor wat die 3D-aansig wys as 'n GLB- of OBJ-lêer vir ander 3D-programme, in meter met Y op, rondom 'n plaaslike oorsprong wat die lêer aanteken.
 keywords: glb, gltf, obj, 3D-uitvoer, uitvoer 3D, modeluitvoer, speelmotor, visualisering, 3D-kyker, meter, y op, oorsprong, plaaslike oorsprong, staatsvlak
-from: 07d23992
+from: 34696380
 ---
 
 Die 3D-aansig voer uit wat dit wys as 'n 3D-model wat 'n ander program kan oopmaak: 'n 3D-kyker, 'n modelleerder, 'n speelmotor of 'n visualiseringshulpmiddel.

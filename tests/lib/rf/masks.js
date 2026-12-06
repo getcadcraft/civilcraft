@@ -37,6 +37,7 @@ export function writeMask(m) {
 }
 /** A hexagon of total width w (UI) and total height h (V): flat top and bottom of width w/2, points at ±w/2 on the axis. */
 export const hexagon = (w, h) => [[-w / 2, 0], [-w / 4, h / 2], [w / 4, h / 2], [w / 2, 0], [w / 4, -h / 2], [-w / 4, -h / 2]];
+// i18n-ignore: source line stored in the mask data and written into mask files; the hint a person reads is rf.mk.ownhint
 const NOTE = 'A hexagon of the width and height recalled from public summaries; not the standard\'s mask and not checked against it. The specification is not public: check it against your own copy.';
 /**
  * USB 2.0 high-speed eye templates, READ FROM THE SPECIFICATION (2026-11-25).
@@ -60,6 +61,7 @@ const usbT = (t, pt) => {
   const x = (pct) => pct / 100 - 0.5, [p1, p3, lvl] = pt, hex = [[x(p1), 0], [x(p3[0]), p3[1]], [x(100 - p3[0]), p3[1]], [x(100 - p1), 0], [x(100 - p3[0]), -p3[1]], [x(p3[0]), -p3[1]]];
   return { kind: 'keepout', hex, lvl, t };
 };
+// i18n-ignore-start: mask names are the stored identity (written into mask files); the menu a person reads uses rf.mk.mask.<id>
 const USB_TEMPLATES = [
   { id: 'usb2-t1', n: 1, fig: '7-13', name: 'USB 2.0 high speed, Template 1 (transmit: hub at TP2, device without captive cable at TP3)', pt: [7.5, [37.5, 0.3], 0.525] },
   { id: 'usb2-t2', n: 2, fig: '7-14', name: 'USB 2.0 high speed, Template 2 (transmit: device with captive cable at TP2)', pt: [12.5, [35, 0.175], 0.525] },
@@ -80,6 +82,7 @@ const UNCHECKED = [
   { id: 'sata3g', name: 'Serial ATA 3 Gb/s (receiver)', bit: 3e9, swing: 0.6, polygons: [{ kind: 'keepout', pts: hexagon(0.5, 0.275) }] },
   { id: 'ddr3', name: 'DDR3-1600 data (receiver, rectangle)', bit: 1.6e9, swing: 0.8, polygons: [{ kind: 'keepout', pts: [[-0.2, -0.175], [0.2, -0.175], [0.2, 0.175], [-0.2, 0.175]] }] },
 ].map((m) => ({ ...m, source: NOTE, checked: false }));
+// i18n-ignore-end
 /** The USB 2.0 masks are read from the public specification; PCIe, SATA and DDR are not public and stay marked "not checked against the standard". */
 export const NAMED = [...USB_TEMPLATES, ...UNCHECKED];
 

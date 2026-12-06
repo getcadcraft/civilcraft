@@ -2,7 +2,7 @@
 title: Hitung debit desain air limbah dan periksa saluran pembuangan
 summary: Masukkan orang dan luas yang masuk di setiap lubang manhole jaringan air limbah; CivilCraft menjumlahkannya ke bawah jaringan, menghitung debit puncak dengan faktor puncak dan infiltrasi, lalu memeriksa kapasitas dan kecepatan setiap pipa.
 keywords: air limbah, saluran pembuangan, saluran air limbah, air buangan, debit desain, debit puncak, faktor puncak, harmon, babbitt, infiltrasi, populasi, per kapita, persen terisi, pembersihan mandiri, kecepatan, ukuran pipa, lembar desain
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Debit desain air limbah bekerja pada [jaringan pipa](topic:pipe-network) ketika {{ui:Tipe}}-nya adalah {{ui:Air limbah}}. Jika tidak ada yang dipilih, panel kanan menampilkan **Debit desain air limbah** di tempat jaringan drainase badai akan menampilkan drainase badai.

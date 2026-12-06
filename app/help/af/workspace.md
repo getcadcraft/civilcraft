@@ -2,7 +2,7 @@
 title: Die skerm, deel vir deel
 summary: 'n Rondleiding deur elke balk en paneel in CivilCraft volgens hul naam op die skerm, van die nutsbalk tot die statusbalk.
 keywords: koppelvlak, skerm, nutsbalk, paneel, eienskappe, statusbalk, profielaansig, uitleg, rondleiding, gebruikerskoppelvlak
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft het een skerm. Daar is geen oortjies en geen uitlegte nie. Die syspanele kan skuif, dryf of na 'n eie venster gaan: sien [Rangskik die paneels en gebruik 'n tweede monitor](common:arrange-panels). Van bo na onder en links na regs:

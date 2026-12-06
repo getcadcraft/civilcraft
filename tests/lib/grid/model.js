@@ -219,12 +219,16 @@ export const netFromCdfText = (text, name) => { const c = readCdf(text); return 
  * "feeder" is the network of the worked example of IEC TR 60909-4:2000 clause 3 as far as a public source reproduces it (docs/0.12-sessions/electro-grids.md).
  */
 export const EXAMPLES = {
-  ieee14() { const net = netFromCdf(ieee14(), 'IEEE 14-bus test case'); net.gens.forEach((g, i) => { Object.assign(g, [{ Sr: 600, xd2: 0.2, xd1: 0.3, H: 5 }, { Sr: 100, xd2: 0.2, xd1: 0.3, H: 4 }, { Sr: 100, xd2: 0.2, xd1: 0.3, H: 3 }, { Sr: 50, xd2: 0.2, xd1: 0.3, H: 3 }, { Sr: 50, xd2: 0.2, xd1: 0.3, H: 3 }][i] || {}); }); net.example = 'ieee14'; return net; },
-  feeder() {
-    const net = emptyNet('Feeder, transformer and cable'); net.baseMVA = 1;
-    net.buses.push({ id: 'Q', name: 'Network 20 kV', kV: 20, type: 'slack', V: 1, Pd: 0, Qd: 0, Gs: 0, Bs: 0 }, { id: 'T', name: 'Transformer 400 V', kV: 0.4, type: 'pq', V: 1, Pd: 0, Qd: 0, Gs: 0, Bs: 0 }, { id: 'F1', name: 'Board F1', kV: 0.4, type: 'pq', V: 1, Pd: 0.3, Qd: 0.1, Gs: 0, Bs: 0 });
+  // `tr(key, English)` words the example's names (the panel passes t); the default keeps English for Node and the tests.
+  ieee14(tr = (k, d) => d) { const net = netFromCdf(ieee14(), tr('gridstudy.example.ieee14', 'IEEE 14-bus test case')); // i18n-ignore: English fallback of the key
+    net.gens.forEach((g, i) => { Object.assign(g, [{ Sr: 600, xd2: 0.2, xd1: 0.3, H: 5 }, { Sr: 100, xd2: 0.2, xd1: 0.3, H: 4 }, { Sr: 100, xd2: 0.2, xd1: 0.3, H: 3 }, { Sr: 50, xd2: 0.2, xd1: 0.3, H: 3 }, { Sr: 50, xd2: 0.2, xd1: 0.3, H: 3 }][i] || {}); }); net.example = 'ieee14'; return net; },
+  feeder(tr = (k, d) => d) {
+    // i18n-ignore-start: the English argument of tr() is the fallback of the key before it
+    const net = emptyNet(tr('gridstudy.example.feeder', 'Feeder, transformer and cable')); net.baseMVA = 1;
+    net.buses.push({ id: 'Q', name: tr('gridstudy.example.feeder.bus.q', 'Network 20 kV'), kV: 20, type: 'slack', V: 1, Pd: 0, Qd: 0, Gs: 0, Bs: 0 }, { id: 'T', name: tr('gridstudy.example.feeder.bus.t', 'Transformer 400 V'), kV: 0.4, type: 'pq', V: 1, Pd: 0, Qd: 0, Gs: 0, Bs: 0 }, { id: 'F1', name: tr('gridstudy.example.feeder.bus.f1', 'Board F1'), kV: 0.4, type: 'pq', V: 1, Pd: 0.3, Qd: 0.1, Gs: 0, Bs: 0 });
     net.branches.push({ id: 'T1', kind: 'transformer', from: 'Q', to: 'T', unit: 'plate', r: 0, x: 0, b: 0, Sr: 0.63, uk: 4, ur: 6.5 / 630 * 100, UrHV: 20, UrLV: 0.41, vector: 'Dyn', rating: 0.63 }, { id: 'L1', kind: 'line', from: 'T', to: 'F1', unit: 'ohm', r: 0.077 * 0.01 / 2, x: 0.079 * 0.01 / 2, b: 0 });
     net.gens.push({ id: 'Q1', bus: 'Q', kind: 'feeder', P: 0, Sk: Math.sqrt(3) * 20 * 10, rx: 0.1 });
+    // i18n-ignore-end
     net.example = 'feeder'; return net;
   },
 };

@@ -2,7 +2,7 @@
 title: Calcular as horas de sol nun lugar
 summary: Escolla un día (ou unha estación) e un fuso horario, e vexa as horas de sol directo en cada muro de cada masa e no terreo ao redor, co terreo debuxado no plano e os números en CSV.
 keywords: sol, horas de sol, sombra, sombreado, acceso solar, horas de luz, fachada, muro, estación, solsticio, equinoccio, fuso horario, horario de verán, latitude, lonxitude, CSV, ráster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Horas de sol** conta as horas de sol directo que chegan a cada muro de cada masa de edificación e ao terreo ao redor, nun día que escolla ou promediadas nunha estación. As masas e o propio terreo proxectan sombra; nada máis o fai (non hai árbores nin veciños que non debuxou). A luz do ceo que non é sol directo non se conta.

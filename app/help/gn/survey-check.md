@@ -2,7 +2,7 @@
 title: Ohechakuaa relevamiento plano importación-pe
 summary: Ojehai niveles texto-pe térã bloque atributo-pe relevamiento puntos rehe, ha DWG térã DXF ohechakuaa unidades ojeikeʼỹva, sistema de coordenadas ndaipóriva, origen hetã-pe, curvas plano-pe, niveles raro ha puntos doble, terreno ojapo mboyve.
 keywords: revisión de relevamiento, revisión de importación, niveles de relevamiento, cotas puntuales, niveles en texto, niveles como texto, atributos, unidades, sistema de coordenadas, lejos del origen, curvas en cero, valores atípicos, puntos duplicados, problemas, arquitecto paisajista, plano de relevamiento
-from: d46acd24
+from: 32563ff1
 ---
 
 Relevamiento plano oĩ porã ha oĩ mbaʼeporã terreno-pe ndaha'éi: unidades oñemboguatáva, curvas plano 0 altura-pe, térã niveles texto ha'e ndaha'éi geometría. **Survey levels and check** sección de {{ui:Linework}} diálogo-pe (ver [Abrir DWG térã DXF líneas-pe](topic:open-dwg-dxf)) ohecha niveles ha ohechauka mba'e ojeikeʼỹ oñemoĩ mboyve.

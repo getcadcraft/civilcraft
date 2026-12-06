@@ -2,7 +2,7 @@
 title: Calcula les hores de sol en un emplaçament
 summary: Trieu un dia (o una estació) i un fus horari, i vegeu les hores de sol directe a cada mur de cada massa i al terreny del voltant, amb el terreny dibuixat al plànol i els números en CSV.
 keywords: sol, hores de sol, ombra, ombrejat, accés solar, hores de llum, façana, mur, estació, solstici, equinocci, fus horari, horari d'estiu, latitud, longitud, CSV, ràster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Hores de sol** compta les hores de sol directe que arriben a cada mur de cada massa d'edifici i al terreny del voltant, en un dia que trieu o com a mitjana d'una estació. Les masses i el terreny projecten ombra; res més no ho fa (ni arbres, ni veïns que no heu dibuixat). La llum del cel que no és sol directe no es compta.

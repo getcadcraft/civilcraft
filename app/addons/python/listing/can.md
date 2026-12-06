@@ -1,0 +1,8 @@
+- Open the Python panel in CadCraft, BimCraft, ModelCraft, MarkupCraft, TakeoffCraft, CivilCraft, DetailCraft or PartCraft: it appears in the right panel once the add-on is switched on in Settings, Add-ons.
+- Call any tool the app offers to assistants as `cc.<tool>(name=value)`: read, edit, save and export groups.
+- List them with `cc.tools()`, read one with `help(cc.<tool>)`, search them in the panel's Tools list.
+- Run the whole script (F5), run the selected lines (Ctrl+Enter), stop at once (Stop).
+- See output and errors in the console, with the line number of an error.
+- Open a `.py` file into the editor and save the script as a `.py` file.
+- Undo a whole run with one Undo in CadCraft, BimCraft and PartCraft.
+- In PartCraft, use `cadcraft` beside the Script workspace, whose own Python and `cs` object work as before.

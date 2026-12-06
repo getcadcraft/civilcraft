@@ -2,7 +2,7 @@
 title: Redes de água: pressões, vazões e vazão de incêndio
 summary: Desenhe na planta uma rede de pressão com nós, reservatórios, tanques, tubos, bombas e válvulas redutoras de pressão; o CivilCraft calcula as cargas, pressões e vazões (Hazen–Williams, redes em malha), a vazão disponível para um incêndio e um dia de demanda. Recurso de laboratório; todo resultado precisa da verificação de um engenheiro.
 keywords: água, rede de água, distribuição de água, rede de pressão, tubulação de pressão, rede em malha, hazen-williams, fator C, perda de carga, pressão residual, vazão de incêndio, hidrante, demanda, nó, reservatório, tanque, bomba, curva da bomba, válvula redutora de pressão, prv, vrp, válvula de retenção, período estendido, epanet, inp, velocidade
-from: df46bf6d
+from: e698139e
 ---
 
 Redes de água são o lado de pressão de um terreno: tubos sempre cheios, com a água empurrada por um reservatório, um tanque ou uma bomba. O CivilCraft calcula a carga e a pressão em cada nó e a vazão em cada tubo, inclusive em redes em malha, onde a água tem mais de um caminho. Está em laboratório enquanto é verificado.

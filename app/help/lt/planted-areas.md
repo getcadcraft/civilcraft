@@ -2,7 +2,7 @@
 title: Apželdinti plotai: vejos, lysvės, pievos, dengiantieji augalai
 summary: Apželdinti plotai kaip objektai su sluoksnių struktūra (viršutinis gruntas, mulčias, membrana, kraštinė), augalų mišiniu ir pasirinktiniu baigtiniu lygiu; jie patys apkarpomi aplink grindinį, sienas ir laiptus bei pateikia grynąjį plotą, tūrius, kraštinės ilgį ir augalų kiekius.
 keywords: apželdintas plotas, veja, žolė, lysvė, kraštas, pieva, dengiantysis augalas, viršutinis gruntas, mulčias, membrana, geotekstilė, kraštinė, baigtinis lygis, kiekiai, grynasis plotas, apkarpymas
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Plotai}} Kraštovaizdžio grupėje braižo **vejas**, **apželdintas lysves**, **pievas** arba **dengiančiuosius augalus**: spustelėkite jų kampus ir paspauskite {{key:Enter}}. Lysvė ar dengiantysis augalas pradedamas užpildytas augalu, pasirinktu skiltyje Augalai; veja augalų neturi.

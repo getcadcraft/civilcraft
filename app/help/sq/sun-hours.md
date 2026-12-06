@@ -2,7 +2,7 @@
 title: Llogarit orët e diellit në një vend
 summary: Zgjidh një ditë (ose një stinë) dhe një zonë kohore, dhe shiko orët e diellit të drejtpërdrejtë në çdo mur të çdo mase dhe në tokën rreth tyre, me tokën e vizatuar në planimetri dhe numrat si CSV.
 keywords: diell, orët e diellit, hije, qasje diellore, orë drite, fasadë, mur, stinë, solstic, ekuinoks, zonë kohore, ora e verës, gjerësi, gjatësi, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Orët e diellit** numëron orët e diellit të drejtpërdrejtë që arrijnë çdo mur të çdo mase ndërtese dhe tokën rreth tyre, në një ditë që zgjedh ti ose mesatarisht gjatë një stine. Masat dhe vetë toka hedhin hije; asgjë tjetër nuk hedh (asnjë pemë, asnjë fqinj që nuk e ke vizatuar). Drita e qiellit që nuk është diell i drejtpërdrejtë nuk numërohet.

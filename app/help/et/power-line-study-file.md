@@ -2,7 +2,7 @@
 title: Uuringufailid teise liiniprogrammi jaoks (.DON)
 summary: Salvesta üks õhuliin .DON-uuringufailina või loe ühe toed uude liini. Pole testitud programmiga, mis neid loeb.
 keywords: don, .don, uuringufail, xml, eksport, import, õhuliini programm, paigaldus, kanton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Mõned õhuliinide programmid hoiavad uuringut `.DON`-failis (XML-tekst). CivilCraft saab kirjutada ühe liini sellisesse faili ja lugeda ühe toed.

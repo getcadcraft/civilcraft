@@ -2,7 +2,7 @@
 title: "Vienetai, stotys ir skaičių formatai"
 summary: "Pėdų ir metrų projektai, kaip rašomos ir įvedamos stotys, nuolydžiai, šoniniai nuolydžiai, rumbai, plotai, tūriai ir vamzdžių dydžiai bei ką daro vienetų keitimas."
 keywords: "ilgio įvedimas, aritmetika, skaičiuotuvas, suma, trupmena, pėdos ir coliai, 4+7/16, vienetai, pėdos, JAV geodezinės pėdos, metrai, metrinė, imperinė, stočių formatas, stacionavimas, nuolydis, procentas, šoninis nuolydis, h:v, rumbas, kubiniai jardai, skersmuo"
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Projekto vienetai

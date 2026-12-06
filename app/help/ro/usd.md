@@ -2,7 +2,7 @@
 title: Exportul sitului 3D în USD
 summary: Scrie vizualizarea 3D a sitului (suprafețe, linii, aliniamente, conducte și puncte topografice) în USD, la scară reală și în coordonate reale.
 keywords: usd, usda, usdc, usdz, openusd, export, 3d, sit, suprafață, aliniament, puncte topografice, coordonate, asamblare scenă
-from: e7be08ec
+from: 4dc192f0
 ---
 
 În vizualizarea 3D, {{ui:USD}} alături de {{ui:GLB}} și {{ui:OBJ}} scrie ce arată vizualizarea în format USD.

@@ -2,7 +2,7 @@
 title: Exportar el lloc 3D en USD
 summary: Escriure la vista 3D del lloc (superfícies, línies, traçats, canonades i punts topogràfics) en USD a escala real i amb coordenades reals.
 keywords: usd, usda, usdc, usdz, openusd, exportar, 3d, lloc, superfície, traçat, punts topogràfics, coordenades, muntatge de l'escena
-from: e7be08ec
+from: 4dc192f0
 ---
 
 A la vista 3D, {{ui:USD}} al costat de {{ui:GLB}} i {{ui:OBJ}} escriu el que mostra la vista en USD.

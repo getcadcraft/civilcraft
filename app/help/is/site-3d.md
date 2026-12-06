@@ -2,7 +2,7 @@
 title: Skoðaðu svæðið í 3D
 summary: Opnaðu 3D-sýnina, snúðu, færðu til og aðdráttu, stilltu lóðrétta ofhækkun og litun, veldu hvað birtist, og smelltu á veglínur, undirstöður, eiginleikalínur, brotlínur, pípur, mannvirki og punkta til að velja þá.
 keywords: merkimiðar, 3D-merkimiðar, merkimiðar sem snúa að þér, stöðvamerki, hæðarlínumerki, punktamerki, leggja yfir, loftmynd, kortalög á yfirborði, 3d, þrívídd, 3D-sýn, útsýniskubbur, áttaviti, snúa, hornrétt sýn, samsíða, ísó, lóðrétt ofhækkun, landslag, líkan, líkan af lóð, fljúga um, sjónræn framsetning, myndgerð, pípur í 3D, mannvirki, brunnar, akbraut í 3D, vegur í 3D, akreinar, öxl, kantsteinar, gangstéttir, gróður í 3D, tré í 3D, runnar, limgerði, landmótun í 3D, rampar í 3D, þrep, veggir, hellulögn, harðgert yfirborð í 3D
-from: a16bafe1
+from: 3183d248
 ---
 
 3D-sýnin sýnir svæðið sem eitt líkan: núverandi land og mótaða yfirborðið, hæðarlínur lagðar yfir þau, brotlínur og jaðar yfirborðsins, hverja veglínu á hönnunarlangsniði sínu með stöðvamerkjum, eiginleikalínur gangsins og veginn sjálfan (akreinar, axlir, rennur, kantsteina, ræmur og gangstéttir í sínum eigin litum), undirstöður með útlínulínum sínum, pípunetið með pípum og mannvirkjum í réttum hæðum, og úr Landslagsvinnusvæðinu gróðurinn, hellulögnina, stíga, veggi, kanta, rampa og þrep. Hún les sama verkefni og grunnmyndin, þannig að hver breyting birtist í báðum.

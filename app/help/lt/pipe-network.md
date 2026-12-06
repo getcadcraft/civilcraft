@@ -2,7 +2,7 @@
 title: Gravitacinio vamzdynų tinklo išdėstymas
 summary: Braižykite lietaus ar buitinių nuotekų vamzdžių ruožus konstrukcija po konstrukcijos, nustatykite nuolydžio, uždengimo ir nuleidimo taisykles, leiskite CivilCraft nustatyti dugnų aukščius ir ištaisykite jo nurodytas problemas.
 keywords: konstrukcijų kūrėjas, konstrukcijos tipas, stačiakampė konstrukcija, įleidimo šulinys, rėmas, gaubtas, sienelės storis, bibliotekos elementas, vamzdynų tinklas, lietaus, buitinės, nuotekos, konstrukcijos, šachtos, įtakos, dugnai, nuolydis, nuleidimas, viršutinis kraštas, duobė, gravitaciniai vamzdžiai
-from: 10a3c14d
+from: eec523bf
 ---
 
 Projekte yra vienas gravitacinis vamzdynų tinklas: lietaus ar buitinis. Jį sudaro konstrukcijos (šachtos, įtakos) ir tiesūs vamzdžiai tarp jų. Srautas teka ta kryptimi, kuria braižote. CivilCraft kiekvieną vamzdį ir konstrukciją tikrina pagal tris jūsų nustatytas taisykles ir gali nustatyti visus dugnų aukščius iš tų taisyklių.

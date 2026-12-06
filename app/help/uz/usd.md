@@ -2,7 +2,7 @@
 title: 3D obyektni USD formatida eksport qilish
 summary: 3D koʻrinishda koʻrsatilgan narsalarni (sirtlar, chiziqlar, trassalar, quvurlar va geodezik nuqtalar) haqiqiy masshtab va haqiqiy koordinatalarda USD sifatida yozish.
 keywords: usd, usda, usdc, usdz, openusd, eksport, 3d, obyekt, sirt, trassa, geodezik nuqtalar, koordinatalar, sahna yigʻish
-from: e7be08ec
+from: 4dc192f0
 ---
 
 3D koʻrinishda {{ui:USD}} tugmasi {{ui:GLB}} va {{ui:OBJ}} yonida joylashgan va koʻrinish koʻrsatayotgan narsani USD sifatida yozadi.

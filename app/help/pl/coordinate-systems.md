@@ -2,7 +2,7 @@
 title: Ustaw układ współrzędnych projektu
 summary: Określ, w jakim układzie współrzędnych jest pomiar, aby CivilCraft pokazywał szerokość i długość geograficzną, umieszczał pliki GIS i warstwy map oraz zapisywał pliki .prj. Wybierz według kodu, nazwy, samych współrzędnych lub z pliku .prj.
 keywords: układ współrzędnych, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, odwzorowanie, prj, wkt, datum, szerokość geograficzna, długość geograficzna, lat long, geograficzny, siatka, georeferencja, przypisanie układu współrzędnych
-from: 964250e2
+from: 59e0938e
 ---
 
 Współrzędne projektu są zwykłymi liczbami, dopóki nie powiesz, co oznaczają. Ustawienie układu współrzędnych **nigdy niczego nie przesuwa**: mówi CivilCraft, że na przykład E 6,150,000 N 2,080,000 to współrzędne state plane strefy 6 Kalifornii w stopach US survey. Gdy już to wie:

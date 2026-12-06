@@ -19,5 +19,5 @@ A tool runs as if you had clicked it in the toolbar. A setting opens {{ui:Settin
 ## Things to know
 
 - What you used last comes first the next time, so a tool you use often is one key press away.
-- Tools that can't run right now, for example before a file is open, are listed but greyed out.
+- Tools that can't run right now, for example before a file is open, are listed but grayed out.
 - Add-ons' tools are in the list too, once the add-on is switched on.

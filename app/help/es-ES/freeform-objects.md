@@ -2,7 +2,7 @@
 title: Objetos de forma libre
 summary: Traiga al emplazamiento una forma hecha en otra aplicación (STL, OBJ o un elemento de biblioteca); se apoya en el terreno o se corta en él, y su volumen, área y huella se cuentan como el resto.
 keywords: forma libre, objeto personalizado, escultura, jardinera, asiento, malla, stl, obj, elemento de biblioteca, consciente del terreno, seguir el terreno, cortar el terreno, mediciones, volumen, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Un elemento único (una jardinera, un muro-asiento, una escultura, un montículo de juego) puede hacerse en ModelCraft o PartCraft y colocarse aquí, para que esté en el mismo modelo y en las mismas tablas de cantidades que todo lo demás.

@@ -2,7 +2,7 @@
 title: Terraplenagem para paisagismo
 summary: Plataformas, camalhões, valas de drenagem e terraplenagem livre com cotas de nível e curvas de nível que você arrasta, corte e aterro em tempo real, análise de declividade, setas de fluxo e empoçamento — tudo na superfície projetada do CivilCraft.
 keywords: muro de arrimo, muros de arrimo, lado vertical, muro em vez de talude, talude por lado, aterro, terraplenagem, terraplenagem para paisagismo, plataforma, terraço, camalhão, montículo, vala de drenagem, cota de nível, curvas de nível, editar curvas de nível, corte e aterro, movimento de terra, análise de declividade, acessibilidade, encostas íngremes, setas de fluxo, drenagem, empoçamento, poças
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Tudo aqui é terraplenado na **superfície projetada**, com a mesma terraplenagem de plataformas e corredores. O **terreno existente** nunca é alterado, e o Movimento de terra contabiliza tudo. O menu Terraplenagem fica no grupo Paisagismo.

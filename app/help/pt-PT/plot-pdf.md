@@ -2,7 +2,7 @@
 title: Imprimir (plotar) a planta em PDF
 summary: Imprima tudo ou a vista atual para um PDF vetorial numa folha normalizada, a uma escala de engenharia ou métrica, com cores de camada ou a preto.
 keywords: imprimir, plotar, pdf, folha, escala, formato do papel, folha de planta, publicar, legenda, seta do norte, barra de escala
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} imprime a planta num PDF vetorial numa folha, com uma legenda, uma seta do norte e uma barra de escala. O PDF é criado no navegador e transferido; não passa pela caixa de diálogo de impressão do navegador.

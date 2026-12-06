@@ -19,15 +19,18 @@ import { el, css, fold, field, grid, rowsTable, table, note, button, tips, untip
 const f1 = (v) => (Number.isFinite(v) ? String(Math.round(v * 10) / 10) : '–');
 const num = (v, d = '') => (v === '' || v === null || v === undefined || !Number.isFinite(Number(v)) ? d : Number(v));
 
-export function exampleState() {
-  return clean({ name: 'Machine harness',
-    boxes: [{ name: 'Floor', x0: -200, y0: -200, z0: -20, x1: 600, y1: 400, z1: 0 }, { name: 'Frame wall', x0: 200, y0: -200, z0: 0, x1: 215, y1: 400, z1: 300 }, { name: 'Gearbox', x0: 380, y0: 40, z0: 0, x1: 520, y1: 180, z1: 120 }],
+/** The English of the example's names (the panel passes its own `tr` to get them in the page's language: keys harness3d.ex.<name>). */
+const EXAMPLE_EN = { project: 'Machine harness', floor: 'Floor', frame_wall: 'Frame wall', gearbox: 'Gearbox', system: 'Packaging machine', option_drive: 'Drive', option_lights: 'Lights', variant_base: 'Base', variant_plus: 'Plus', variant_dc: 'DC drive', psu: 'Power supply', fuse: 'Fuse 6 A', drive_ac: 'AC drive', drive_dc: 'DC drive', lights: 'Work lights' }; // i18n-ignore: the English source of the example's names; lang/en.json carries them as harness3d.ex.*
+export function exampleState(tr) {
+  const N = (k) => (typeof tr === 'function' ? tr('ex.' + k) : EXAMPLE_EN[k]);
+  return clean({ name: N('project'),
+    boxes: [{ name: N('floor'), x0: -200, y0: -200, z0: -20, x1: 600, y1: 400, z1: 0 }, { name: N('frame_wall'), x0: 200, y0: -200, z0: 0, x1: 215, y1: 400, z1: 300 }, { name: N('gearbox'), x0: 380, y0: 40, z0: 0, x1: 520, y1: 180, z1: 120 }],
     connectors: [{ id: 'X1', x: 20, y: 100, z: 150 }, { id: 'X2', x: 120, y: 300, z: 30 }, { id: 'M1', x: 450, y: 110, z: 121 }], wires: [{ id: 'W1', from: 'X1', to: 'M1', od: 2.5, mm2: '' }, { id: 'W2', from: 'X1', to: 'M1', od: 2.5, mm2: '' }, { id: 'W3', from: 'X1', to: 'M1', od: 2.5, mm2: '' }, { id: 'W4', from: 'X2', to: 'M1', od: '', mm2: 1.5 }],
     options: { clearance: 5, cell: 0, allow: 15, loop: 20, slack: 3, bendFactor: 1 }, view: { az: -35, el: 28 },
-    system: V.toText(V.cleanSystem({ name: 'Packaging machine', options: [{ id: 'drive', name: 'Drive', choices: ['none', 'ac', 'dc'] }, { id: 'lights', name: 'Lights', choices: ['no', 'yes'] }],
-      variants: [{ id: 'base', name: 'Base', select: { drive: 'ac', lights: 'no' } }, { id: 'plus', name: 'Plus', select: { drive: 'ac', lights: 'yes' } }, { id: 'dc', name: 'DC drive', select: { drive: 'dc', lights: 'yes' } }],
-      components: [{ id: 'PSU', name: 'Power supply', kind: 'source', amps: 10, weight: 0.9 }, { id: 'F1', name: 'Fuse 6 A', kind: 'fuse', amps: 6, weight: 0.01 }, { id: 'M1', name: 'AC drive', kind: 'load', amps: 4, via: 'F1', when: 'drive=ac', weight: 2.8 },
-        { id: 'M2', name: 'DC drive', kind: 'load', amps: 4, via: 'F1', when: 'drive=dc', weight: 2.1 }, { id: 'L1', name: 'Work lights', kind: 'load', amps: 1.5, via: 'F1', when: 'lights', weight: 0.4 }],
+    system: V.toText(V.cleanSystem({ name: N('system'), options: [{ id: 'drive', name: N('option_drive'), choices: ['none', 'ac', 'dc'] }, { id: 'lights', name: N('option_lights'), choices: ['no', 'yes'] }],
+      variants: [{ id: 'base', name: N('variant_base'), select: { drive: 'ac', lights: 'no' } }, { id: 'plus', name: N('variant_plus'), select: { drive: 'ac', lights: 'yes' } }, { id: 'dc', name: N('variant_dc'), select: { drive: 'dc', lights: 'yes' } }],
+      components: [{ id: 'PSU', name: N('psu'), kind: 'source', amps: 10, weight: 0.9 }, { id: 'F1', name: N('fuse'), kind: 'fuse', amps: 6, weight: 0.01 }, { id: 'M1', name: N('drive_ac'), kind: 'load', amps: 4, via: 'F1', when: 'drive=ac', weight: 2.8 },
+        { id: 'M2', name: N('drive_dc'), kind: 'load', amps: 4, via: 'F1', when: 'drive=dc', weight: 2.1 }, { id: 'L1', name: N('lights'), kind: 'load', amps: 1.5, via: 'F1', when: 'lights', weight: 0.4 }],
       wires: [{ id: 'W1', from: 'PSU', to: 'F1', mm2: 2.5, len: 600 }, { id: 'W2', from: 'F1', to: 'M1', mm2: 1.5, len: 1400, when: 'drive=ac' }, { id: 'W3', from: 'F1', to: 'M2', mm2: 1.5, len: 1300, when: 'drive=dc' }, { id: 'W4', from: 'F1', to: 'L1', mm2: 1, len: 900, when: 'lights' }] })) });
 }
 function clean(s) {
@@ -243,7 +246,7 @@ export function mountPanel(root, host) {
       note(t('notice'), 'warn'), ...(host.notes || []).map((n) => note(n)),
       routeFold(isOpen('route', true)), systemFold(isOpen('system', false)),
       el('div', { className: 'ecp-row' },
-        button(t('act.example'), () => { state = clean(exampleState()); assembly = []; assemblyName = ''; result = null; sys = V.cleanSystem(safeJson(state.system)); pickA = ''; pickB = ''; draw(); say(t('done.example')); }, { icon: 'lightbulb', data: 'example' }),
+        button(t('act.example'), () => { state = clean(exampleState((k) => t(k))); assembly = []; assemblyName = ''; result = null; sys = V.cleanSystem(safeJson(state.system)); pickA = ''; pickB = ''; draw(); say(t('done.example')); }, { icon: 'lightbulb', data: 'example' }),
         button(t('act.clear'), () => { state = clean({}); assembly = []; assemblyName = ''; result = null; sys = V.cleanSystem({}); pickA = ''; pickB = ''; draw(); say(t('done.clear')); }, { icon: 'eraser', data: 'clear' })),
       status));
     showRoute(); showSystem(); save();

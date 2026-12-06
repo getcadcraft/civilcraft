@@ -2,7 +2,7 @@
 title: Hojas de paisaje
 summary: Planos de plantación, nivelación y riego con sus leyendas, y una hoja de detalles con secciones de muros, composiciones de pavimento y escalones, como un solo PDF a partir de las propias hojas de CivilCraft.
 keywords: hojas de paisaje, plano de plantación, plano de nivelación, plano de riego, leyenda, cuadro de plantas, detalles, sección de muro, detalle de pavimento, escalones, pdf, trazar, imprimir, juego de dibujos
-from: 985bade6
+from: 7cba668c
 ---
 
 Paisajismo › Más › {{ui:Hojas de paisaje…}} genera un PDF con las hojas que marque:

@@ -2,7 +2,7 @@
 title: Kontroller for kraftlinjer
 summary: Hva CivilCraft kontrollerer på hver linje og kabel, alltid oppdatert: frirom, avstander, utslag, oppløft, mastelaster og dimensjonering, beslag, stag, fundamenter, manglende data, tilkoblinger, overbelastning og spenningsfall.
 keywords: kontroller, frirom, hindring, kryssing, fasavstand, isolatorutslag, oppløft, mastelast, nominell last, dimensjonering, fundament, stag, avspenning, beslag, tverrarm, spenningsfall, overbelastning, manglende data, frakoblet
-from: e6a0da47
+from: 414c878e
 ---
 
 **Kontroller** i Kraftlinjer-delen lister opp alle problemer, rødt for det som feiler og gult for advarsler. Klikk på en for å velge linjen, masten, kabelen eller utstyret den gjelder; masteer og spenn som feiler, markeres med rødt rundt på planen mens arbeidsområdet er åpent.

@@ -2,7 +2,7 @@
 title: Pustaka talian kuasa anda
 summary: Buat konduktor, kabel bawah tanah, penyokong, peralatan dan jenis parit anda sendiri, dalam kategori yang anda namakan, dan kongsikannya sebagai fail.
 keywords: pustaka, konduktor, kabel, tiang, penyokong, rasuk silang, penebat, aksesori, tegang, penegang, pengubah, kabinet, sambungan, parit, kategori, csv, import, eksport
-from: 88733744
+from: 9e2c8f92
 ---
 
 Bahagian **Pustaka** dalam ruang kerja Talian kuasa menyimpan setiap item yang boleh digunakan oleh talian atau kabel. Tiada apa-apa di dalamnya terikat kepada mana-mana negara atau pengeluar: anda membuat item yang anda gunakan.

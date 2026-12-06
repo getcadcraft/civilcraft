@@ -2,7 +2,7 @@
 title: Përzgjidh, kopjo dhe ngjit pikat e rilevimit
 summary: Përzgjidh pikat e rilevimit me klikim, me Shift dhe një kuti, ose të gjitha njëherësh; kopjo, prit, ngjit, ngjit në vend, dublo dhe fshi ato me numra të rinj pikash që nuk përplasen kurrë; ngjit rreshtat e pikave nga dhe te një fletëllogaritëse.
 keywords: kopjo, ngjit, prit, dublo, fshi pikat, përzgjidh pikat, përzgjidh të gjitha, përzgjedhje me kuti, dritare, vendlënie, fletëllogaritëse, csv, rinumëro, numrat e pikave, ngjit në vend, klonim, piketim
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Pikat e rilevimit mund të kopjohen dhe ngjiten brenda një projekti, midis projekteve në dy skeda shfletuesi, dhe nga dhe te një fletëllogaritëse. Çdo ndryshim është një hap zhbërjeje, dhe sipërfaqja rindërtohet menjëherë nga pikat e reja.

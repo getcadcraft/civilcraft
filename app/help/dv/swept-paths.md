@@ -2,7 +2,7 @@
 title: ވާހަނައިގެ ސްވެޕްޑް ޕާތްތައް
 summary: ޓްރެއިލަރ ތިން ގެ ހަތަރު ވާހަނައެއް ފީޗަރ ލައިން ނުވަތަ އެލައިންމަންޓާ ހިސާބުގައި ފުރަތަމަ ނުވަތަ ފަހަތަށް ޑްރައިވް ކުރޭ، އެ ސްވީޕް ކުރާ ސަރަހައްދު، ވީލް ޕާތްތައް، ސްޓިއަރިންގ އަދި ޖެކްނައިފް ވާ ތަން ފެންނާ.
 keywords: swept path, turning path, vehicle tracking, turning template, design vehicle, truck, bus, trailer, semitrailer, reversing, backing, jackknife, articulation, steering lock, offtracking, wheel path, loading dock, turning radius
-from: 8caafb8a
+from: b5632960
 ---
 
 ސްވެޕްޑް ޕާތެއް ވާހަނައެއް ލައިނެއްގައި ޑްރައިވް ކުރައްވައި، އެ ވާހަނައިގެ ހަށިގަނޑު ހިނގާ ބިން ދައްކައެވެ. ޓްރަކެއް ކޮޅެއް ހަދާ ގޮތް، ލޯޑިންގ ޑޮކަށް ދެވޭ ގޮތް، ނުވަތަ ޓްރެއިލަރއެއް ފަހަތަށް ބަހައްޓާ ގޮތް ބަލައި ބަލަން ބޭނުން: ފަރުޝް ނުވާ ކުރުމަށް.

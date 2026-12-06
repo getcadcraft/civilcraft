@@ -2,7 +2,7 @@
 title: Eksporto vendin në 3D
 summary: Ruani atë që shfaq pamja 3D si skedar GLB ose OBJ për programe të tjera 3D, në metra me Y lart, rreth një origjine lokale që skedari e regjistron.
 keywords: glb, gltf, obj, eksport 3d, eksport modeli, motor lojërash, vizualizim, shikues 3d, metra, y lart, origjinë, origjinë lokale, sistem shtetëror
-from: 07d23992
+from: 34696380
 ---
 
 Pamja 3D eksporton atë që shfaq si një model 3D që një program tjetër mund ta hapë: një shikues 3D, një modelues, një motor lojërash ose një mjet vizualizimi.

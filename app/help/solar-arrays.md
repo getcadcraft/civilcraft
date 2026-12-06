@@ -8,13 +8,13 @@ keywords: solar, pv, photovoltaic, array, ground mount, tables, rows, row spacin
 
 ## What you will learn
 
-How to lay a field of solar tables on a site that is not flat, and what the numbers mean. Open it from Surface › More › Solar arrays.
+How to lay a field of solar tables on a site that is not flat, and what the numbers mean. Open it from Surface › More › Solar arrays (on a ribbon: the {{ui:Site}} tab, under the arrow of the {{ui:Site design}} group).
 
 ## Lay out the tables
 
 1. Pick **Where**: a parcel or a pad of the project, or type the corners of an area. Tick any pads or parcels that must stay **empty** (a building, a pond).
 2. Type the **latitude and longitude** of the site. The sun depends on them; nothing is guessed. If the project has a coordinate system, **Place from the coordinate system** fills them in.
-3. Set the tilt, the facing (blank is toward the equator), how many modules make a table and the module's power and size. The module numbers start as generic values and are labelled so; type your own.
+3. Set the tilt, the facing (blank is toward the equator), how many modules make a table and the module's power and size. The module numbers start as generic values and are labeled so; type your own.
 4. Press **Lay out tables**. The window gives the number of tables and modules, the size in kWp and the row-to-row distance.
 
 Each table is a column in the area, placed from the front and walked back. A table is placed only where the ground under it is within the slope limit, inside the area and the setback, and where the piles it needs are not taller than the limit you set. Places that fail are left empty, and the window says how many and why.

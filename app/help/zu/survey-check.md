@@ -2,7 +2,7 @@
 title: Hlola umdwebo wokuhlola lapho kungenisa
 summary: Funda amazinga abhalwe njengombhalo noma ezicini zebhulokhi njengamaphoyinti okuhlola, bese uhlola i-DWG noma i-DXF ukuthola izinyunithi ezingalungile, ukuntuleka kohlelo lokuxhumanisa, imvelaphi ekude, amakhontuwa asicaba, amazinga angajwayelekile namaphoyinti aphindiwe, ngaphambi kokuthi wakhe umhlaba kuwo.
 keywords: ukuhlola umdwebo, ukuhlola ukungenisa, amazinga okuhlola, amazinga okuhlola ngombhalo, amazinga ombhalo, izici, izinyunithi, ohlelo lokuxhumanisa, ukude nemvelaphi, amakhontuwa ku-zero, ukuphambuka, amaphoyinti aphindiwe, izinkinga, umklami wezindawo, umdwebo wokuhlola
-from: d46acd24
+from: 32563ff1
 ---
 
 Umdwebo wokuhlola ungabukeka ulungile kodwa ungalungile ngomhlaba: izinyunithi zawo zingase zibe ziqagelwe, amakhontuwa awo angase ahlale esicaba ebude be-0, noma amazinga awo angase abhalwe njengombhalo ongewona ijiyomethri. Isigaba se-**Amazinga okuhlola nokuhlola** sengxoxo ye-{{ui:Imigqa}} (bona [Vula i-DWG noma i-DXF njengemigqa](topic:open-dwg-dxf)) sifunda la mazinga futhi sikutshele okubonakala kungalungile ngaphambi kokuthi kungezwe lutho.

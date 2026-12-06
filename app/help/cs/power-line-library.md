@@ -2,7 +2,7 @@
 title: Vaše knihovna elektrických vedení
 summary: Vytvořte si vlastní vodiče, podzemní kabely, podpěry, zařízení a typy výkopů v kategoriích, které pojmenujete, a sdílejte je jako soubory.
 keywords: knihovna, vodič, kabel, sloup, podpěra, traverza, izolátor, armatura, kotvení, transformátor, skříň, spojka, výkop, kategorie, csv, import, export
-from: 88733744
+from: 9e2c8f92
 ---
 
 Část **Knihovna** pracovního prostoru Elektrická vedení obsahuje každou položku, kterou může vedení nebo kabel použít. Nic v ní není vázáno na konkrétní zemi ani výrobce: položky si vytváříte podle toho, se kterými pracujete.

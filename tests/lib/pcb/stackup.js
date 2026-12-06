@@ -62,10 +62,12 @@ export function striplineThick(w, b, t, er) {
 export const LAYER_TYPES = ['mask', 'copper', 'dielectric'];
 /** EXAMPLES only (round numbers for generic glass-epoxy; not a maker's laminate, not from a standard): replace with your board house's stackup. */
 export function exampleStackup(copper = 2, thickness = 1.6) {
+  // i18n-ignore: layer names of an example stackup, stored in the saved board (shown as stored)
   const cu = 0.035, mask = { type: 'mask', name: 'Mask', thickness: 0.02, er: 3.5, tand: 0.02 }, L = [{ ...mask, name: 'Top mask' }];
   const names = copper <= 1 ? ['F.Cu'] : ['F.Cu', ...Array.from({ length: copper - 2 }, (_, i) => 'In' + (i + 1) + '.Cu'), 'B.Cu'];
   const gaps = Math.max(1, copper - 1), core = Math.max(0.05, (thickness - copper * cu) / gaps);
   names.forEach((n, i) => { L.push({ type: 'copper', name: n, thickness: cu, er: 1, tand: 0 }); if (i < names.length - 1 || copper === 1) L.push({ type: 'dielectric', name: copper === 1 ? 'Core' : 'Dielectric ' + (i + 1), thickness: +core.toFixed(4), er: 4.4, tand: 0.02 }); });
+  // i18n-ignore: layer name of an example stackup, stored in the saved board
   if (copper > 1) L.push({ ...mask, name: 'Bottom mask' });
   return { name: 'Example ' + copper + '-layer', layers: L, example: true };
 }

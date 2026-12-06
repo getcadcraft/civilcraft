@@ -2,7 +2,7 @@
 title: Kontrollera volymer mot de planbestämmelser du skriver in
 summary: Skriv in en tomts avstånd rad för rad, en höjdbegränsning, ett himmelsplan, ett exploateringstal och en bebyggelsegrad, se den byggbara ytan i planen och läs vilka volymer som bryter mot vilken gräns.
 keywords: planbestämmelser, avstånd, framavstånd, sidoavstånd, bakavstånd, byggbar yta, höjdbegränsning, himmelsexponeringsplan, exploateringstal, bebyggelsegrad, tomt, fastighet, bestämmelser, kontroll av bestämmelser
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft har inga planbestämmelser i sig.** Det känner inte till någon stads regler och levererar inget bibliotek med dem. Varje siffra på den här sidan är en du skriver in, hämtad från dina egna bestämmelser, och varje resultat säger att det mäts mot de gränser du skrev in. Det är ett sätt att se hur en tomts gränser formar en byggnad, inte ett besked om en design är tillåten.

@@ -2,7 +2,7 @@
 title: Ölçeğe göre bitki grafikleri, kendi sembolleriniz ve 3B bitkiler
 summary: Bitkilerin her çizim ölçeğinde ve ayrıntı düzeyinde planda nasıl çizildiği ve bir bitki kaydına kendi sembolünüzün (SVG veya DXF/DWG bloğu) ile kendi 3B modelinizin (OBJ, STL veya GLB) nasıl ekleneceği.
 keywords: bitki grafikleri, bitki sembolü, ölçeğe göre sembol, ayrıntı düzeyi, detay düzeyi, basit daire, ana hat, ayrıntılı sembol, kendi sembolünüz, blok, svg, dxf, dwg, 3B bitki, kendi 3B modeliniz, obj, stl, glb, gltf, ağaç modeli, 3B'de bitkiler
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Ölçeğe göre planda semboller

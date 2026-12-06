@@ -2,7 +2,7 @@
 title: Vrije objecten
 summary: Breng een vorm die in een andere app is gemaakt (STL, OBJ of een bibliotheekitem) op de bouwplaats; hij staat op de grond of wordt erin gesneden, en zijn volume, oppervlak en voetafdruk worden geteld zoals de rest.
 keywords: vrij, vrij object, beeldhouwwerk, plantenbak, zitbank, mesh, stl, obj, bibliotheekitem, terreinbewust, volg het maaiveld, snijd in het maaiveld, hoeveelheden, volume, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Een eenmalig onderdeel (een plantenbak, een zitmuur, een beeldhouwwerk, een speelheuvel) kan in ModelCraft of PartCraft gemaakt en hier geplaatst worden, zodat het in hetzelfde model en in dezelfde staten voorkomt als alles andere.

@@ -2,7 +2,7 @@
 title: Projeto de rega
 summary: Um auxiliar de cálculo, não um projeto carimbado: aspersores, ramais, conduta principal, válvulas e linhas de gota a gota no terreno; zonas identificadas a partir das tubagens; perda de pressão por Hazen–Williams, o aspersor mais desfavorável, caudal e pressão face ao abastecimento, taxas de precipitação, tempos de rega, cobertura e lista de materiais.
 keywords: rega, aspersor, aspersores, difusor, rotor, bocal rotativo, borbulhador, gota a gota, linha de gota a gota, emissor, válvula, zona, estação, controlador, conduta principal, ramal, ponto de ligação, abastecimento de água, pressão, psi, kpa, caudal, gpm, perda por atrito, hazen williams, taxa de precipitação, tempo de rega, cobertura, aspersor a aspersor, lista de materiais
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

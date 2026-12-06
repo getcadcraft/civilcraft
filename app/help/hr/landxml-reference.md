@@ -2,7 +2,7 @@
 title: LandXML: što se čita i zapisuje
 summary: Elementi i atributi LandXML 1.2 koje CivilCraft čita i zapisuje, element po element, i sve što preskače.
 keywords: landxml, xml, cgpoints, površina, tin, linije loma, granica, trasa, coordgeom, profil, profalign, pvi, paracurve, pipenetworks, struct, cijev, planfeatures, planfeature, značajna linija, shema
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft zapisuje LandXML 1.2 sa službenim imenskim prostorom i lokacijom sheme. Čita svaku datoteku čiji je korijenski element `LandXML` i uzima dolje navedene elemente po nazivu (prefiksi imenskih prostora se zanemaruju; verzija se ne provjerava). Njegov XML čitač prihvaća samo pet standardnih entiteta i numeričke referencije znakova; nikad ne učitava DTD ni vanjsku datoteku. Korake pogledajte u [Razmjena LandXML](topic:landxml).

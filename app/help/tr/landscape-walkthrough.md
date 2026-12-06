@@ -2,7 +2,7 @@
 title: Bir bahçeyi baştan sona tasarlayın
 summary: Peyzaj mimarının on adımı; arazi ölçümünden yayım takımına kadar. Her adım için Peyzaj çalışma alanının bugün ne yaptığı ve henüz ne yapmadığıyla.
 keywords: eğitim, adım adım, nasıl yapılır, peyzaj tasarımı, bahçe tasarımı, başlangıç, örnek, adım adım, arazi ölçümü, çizgi işi, zemin, bitkilendirme, liste, sayfalar, yayım, tek proje
-from: 87900bf5
+from: 505abd96
 ---
 
 Bir peyzaj tasarımı döngüsel ilerler: arazi ölçümü, eskiz, çizgi işi, zemin, alanlar, kotlar, bitkilendirme, listeler, sayfalar ve sonra yeniden başa dönülür. İşte on adım ve her biri için var olanlar. Bir adımda eksik bir şey varsa, bu eksik sonundaki **Henüz yapılmadı** bölümünde belirtilir; adımın içinde gizlenmez.

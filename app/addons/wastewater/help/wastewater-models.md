@@ -26,7 +26,7 @@ A study aid, not an engineering approval. The ADM1 digester reproduces the publi
 
 1. Pick {{ui:Anaerobic digester (ADM1 as published for BSM2): biogas and digested sludge}}.
 2. In the list, pick {{ui:BSM2 test feed}} to run the published test case. The last line gives the largest difference from the published table, which is below one part in a hundred thousand. Pick {{ui:Waste sludge from the activated sludge plant}} to digest the BSM1 plant's waste sludge, thickened by `sludge.thicken`.
-3. The results give the pH, the biogas flow at atmospheric pressure, its methane, carbon dioxide, hydrogen and water vapour, the methane flow and COD, and the COD, carbon and nitrogen balances.
+3. The results give the pH, the biogas flow at atmospheric pressure, its methane, carbon dioxide, hydrogen and water vapor, the methane flow and COD, and the COD, carbon and nitrogen balances.
 
 The sludge-to-digester step is this program's own simple interface, not the BSM2 interface: composites take the degradable COD, inerts the inert COD, and any organic nitrogen the composites cannot carry goes to ammonium so nitrogen is kept. Cations and anions set the pH; if you leave them out, the BSM2 test values are used and the result says so.
 
@@ -46,7 +46,7 @@ The sample values are one seawater element's (Li and Li, 2025): Lp 1.06 L/m2/h/b
 
 Pick {{ui:Chemical dosing: phosphorus precipitation, alkalinity, chlorine}}. Fill in any of the three parts:
 
-- `phosphorus`: flow, soluble phosphate, the molar ratio (mol of iron or aluminium per mol of phosphate) and `fe` or `al`. 1.0 is the stoichiometric dose; 1.5 to 2.0 removes 80 to 98 % of soluble phosphorus, and about 6 to 7 is needed below 0.1 mg/L (US EPA Nutrient Control Design Manual, 2010). Give the product strength (ferric chloride is typically 37 to 47 %, alum 48 %) and your supplier's density to get the daily volume.
+- `phosphorus`: flow, soluble phosphate, the molar ratio (mol of iron or aluminum per mol of phosphate) and `fe` or `al`. 1.0 is the stoichiometric dose; 1.5 to 2.0 removes 80 to 98 % of soluble phosphorus, and about 6 to 7 is needed below 0.1 mg/L (US EPA Nutrient Control Design Manual, 2010). Give the product strength (ferric chloride is typically 37 to 47 %, alum 48 %) and your supplier's density to get the daily volume.
 - `alkalinity`: nitrogen nitrified and denitrified, the feed alkalinity and the residual to keep (all in mg/L as CaCO3), and `lime` or `caustic`. Nitrification uses 7.14 and denitrification gives back 3.57 mg CaCO3 per mg N (same manual).
 - `chlorine`: demand plus residual gives the dose. Give the hypochlorite strength and density from your supplier for the volume.
 

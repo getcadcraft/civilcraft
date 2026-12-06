@@ -2,7 +2,7 @@
 title: Cień, uzysk energii słonecznej i komfort na zewnątrz
 summary: Zbadaj cień, jaki bryły budynków rzucają w ciągu dnia lub roku, zobacz jego animację, oblicz, ile energii elektrycznej wytworzą panele słoneczne na dachach i ścianach w typowym roku, sprawdź komfort ulicy przy budynku (UTCI) i uzyskaj orientacyjną ocenę komfortu wiatru dla pieszych.
 keywords: badanie cienia, cień, godziny słoneczne, animacja, energia słoneczna, PV, fotowoltaika, panele, uzysk, kWh, EPW, plik pogodowy, UTCI, komfort cieplny, komfort na zewnątrz, stres cieplny, wiatr
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Sekcja **Środowisko** znajduje się pod **Godziny słoneczne** we **Właściwościach** bryły. Używa narysowanych brył jako budynków.

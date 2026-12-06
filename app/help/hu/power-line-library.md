@@ -2,7 +2,7 @@
 title: A saját távvezeték-könyvtár
 summary: Készítsen saját vezetőket, földkábeleket, tartókat, berendezéseket és árokfajtákat a saját nevű kategóriákban, és ossza meg őket fájlként.
 keywords: könyvtár, vezető, kábel, oszlop, tartó, keresztkar, szigetelő, szerelvény, feszítőkötél, transzformátor, szekrény, kötés, árok, kategória, csv, importálás, exportálás
-from: 88733744
+from: 9e2c8f92
 ---
 
 A Távvezetékek munkaterület **Könyvtár** szakasza tartalmaz minden elemet, amelyet egy vezeték vagy kábel használhat. Semmi nincs hozzá kötve országhoz vagy gyártóhoz: a használt elemeket maga a felhasználó készíti el.

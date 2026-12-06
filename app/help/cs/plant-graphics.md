@@ -2,7 +2,7 @@
 title: Grafika rostlin podle měřítka, vlastní značky a rostliny ve 3D
 summary: Jak se rostliny kreslí v půdorysu při každém měřítku výkresu a stupni podrobnosti a jak záznam rostliny dostane vlastní značku (SVG, nebo blok DXF/DWG) a vlastní 3D model (OBJ, STL nebo GLB).
 keywords: grafika rostlin, značka rostliny, značka podle měřítka, stupeň podrobnosti, úroveň podrobnosti, jednoduchý kruh, obrys, podrobná značka, vlastní značka, blok, svg, dxf, dwg, 3d rostlina, vlastní 3D model, obj, stl, glb, gltf, model stromu, rostliny ve 3D
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Značky v půdorysu podle měřítka

@@ -2,7 +2,7 @@
 title: Aprēķināt saules stundas teritorijā
 summary: Izvēlieties dienu (vai sezonu) un laika joslu un skatiet tiešās saules stundas uz katras ēku masas sienas un apkārtējās zemes, ar zemi, kas zīmēta plānā, un skaitļiem CSV formātā.
 keywords: saule, saules stundas, ēna, ēnojums, saules pieejamība, dienasgaismas stundas, fasāde, siena, sezona, saulgrieži, ekvinokcija, laika josla, vasaras laiks, platums, garums, CSV, rastrs
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Saules stundas** skaita tiešās saules stundas, kas sasniedz katru ēku masas sienu un apkārtējo zemi, izvēlētā dienā vai vidēji pa sezonu. Masas un pati zeme met ēnu; nekas cits to nedara (nav koku, nav kaimiņu ēku, ko neesat zīmējis). Debess gaisma, kas nav tiešā saule, netiek skaitīta.

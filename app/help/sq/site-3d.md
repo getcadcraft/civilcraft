@@ -2,7 +2,7 @@
 title: Shikoni vendin në 3D
 summary: Hapni pamjen 3D, rrotulloni, lëvizni dhe zmadhoni, vendosni ekzagjerimin vertikal dhe ngjyrosjen, zgjidhni çfarë shfaqet, dhe klikoni aksët, platformat, vijat e veçorive, vijat e thyerjes, tubat, strukturat dhe pikat për t'i përzgjedhur.
 keywords: etiketa, etiketa 3d, billboard, etiketa që shikojnë kamerën, etiketa stacionesh, etiketa konturash, etiketa pikash, rrëshqitje, ajror, shtresat e hartës mbi sipërfaqe, 3d, tre d, pamja 3d, kub pamjeje, busull, rrotullim, perspektivë, paralele, izometrike, iso, ekzagjerim vertikal, terren, model, model vendi, fluturim rreth, vizualizim, render, tuba në 3d, struktura, pusetë, korridor 3d, rrugë në 3d, sipërfaqe rrugore, korsi, bordura, trotuare, bimë në 3d, pemë në 3d, shkurre, gardhe, peizazh 3d, rampa në 3d, shkallë, mure, shtrime, punime të forta 3d
-from: a16bafe1
+from: 3183d248
 ---
 
 Pamja 3D tregon vendin si një model të vetëm: tokën ekzistuese dhe sipërfaqen e nivelizuar, konturat e rrëshqitura mbi to, vijat e thyerjes dhe skajin e sipërfaqes, çdo akst rrugor mbi profilin e vet të projektit me shenja stacionesh, vijat e veçorive të korridorit dhe vetë rrugën (korsi, bankina, kanale, bordura, shirita dhe trotuare, secila në ngjyrat e veta), platformat me vijat e tyre të dritës së ditës, rrjetin e tubave me tubat dhe strukturat në kotat e tyre reale, dhe nga hapësira e punës Landscape bimët, shtrimet, shtigjet, muret, bordurat, rampat dhe shkallët. Ai lexon të njëjtin projekt si plani, kështu që çdo ndryshim shfaqet në të dyja.

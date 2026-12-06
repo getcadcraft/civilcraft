@@ -2,7 +2,7 @@
 title: Seleccionar, copiar y pegar puntos de relevamiento
 summary: Seleccioná puntos por clic, Shift y un recuadro, o todos a la vez; copialos, cortalos, pegalos, pegá en el mismo lugar, duplicalos y eliminalos con números nuevos que nunca chocan; pegá filas de puntos desde y hacia una planilla.
 keywords: copiar, pegar, cortar, duplicar, eliminar puntos, seleccionar puntos, seleccionar todo, selección por recuadro, ventana, portapapeles, planilla, csv, renumerar, números de punto, pegar en el mismo lugar, clonar, replanteo
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Los puntos de relevamiento se pueden copiar y pegar dentro de un proyecto, entre proyectos en dos pestañas del navegador, y desde y hacia una planilla. Cada cambio es un paso de deshacer, y la superficie se reconstruye de inmediato con los puntos nuevos.

@@ -2,7 +2,7 @@
 title: Helaian landskap
 summary: Pelan penanaman, penggredan dan pengairan dengan lejen masing-masing, dan helaian perincian bagi keratan dinding, binaan turapan dan anak tangga, sebagai satu PDF daripada helaian CivilCraft sendiri.
 keywords: helaian landskap, pelan penanaman, pelan penggredan, pelan pengairan, lejen, jadual tumbuhan, perincian, keratan dinding, perincian turapan, anak tangga, pdf, plot, cetak, set lukisan
-from: 985bade6
+from: 7cba668c
 ---
 
 Landskap › Lagi › {{ui:Helaian landskap…}} menghasilkan satu PDF dengan helaian yang anda tandakan:

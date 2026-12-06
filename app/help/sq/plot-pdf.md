@@ -2,7 +2,7 @@
 title: Plotimi i planimetrisë në PDF
 summary: Plotoni gjithçka ose pamjen aktuale në një PDF vektorial në një fletë standarde, me shkallë inxhinierike ose metrike, me ngjyra shtresash ose të zeza.
 keywords: plotim, printim, pdf, fletë, shkallë, madhësia e letrës, fletë planimetrie, publikim, bllok titulli, shigjeta e veriut, shtyllë shkalle
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} plotoi planimetrinë në një PDF vektorial në një fletë, me një shirit titulli, një shigjetë veriu dhe një shtyllë shkalle. PDF-ja bëhet në shfletues dhe shkarkohet; nuk kalon përmes dialogut të printimit të shfletuesit.

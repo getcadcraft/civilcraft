@@ -2,7 +2,7 @@
 title: Designa en trädgård från start till mål
 summary: Landskapsarkitektens tio steg, från mätningen till den publicerade uppsättningen, med vad arbetsytan Landskap gör för vart och ett idag och vad den inte gör ännu.
 keywords: handledning, genomgång, hur man, landskapsdesign, trädgårdsdesign, komma igång, exempel, provexempel, steg för steg, mätning, linjer, terräng, plantering, förteckning, blad, publicera, ett projekt
-from: 87900bf5
+from: 505abd96
 ---
 
 En landskapsdesign går i ett kretslopp: mätning, skiss, linjer, mark, ytor, nivåer, plantering, förteckningar, blad och tillbaka igen. Här är de tio stegen, med vad som finns för vart och ett. Där ett steg har en lucka nämns den under **Finns inte ännu** i slutet, och döljs inte i steget.

@@ -24,6 +24,7 @@ export * from './quantities.js';
 export * from './spec.js';
 export * from './drawings.js';
 export * from './report.js';
+export * from './stamp.js';
 export * from './ifcout.js';
 export * from './units.js';
 

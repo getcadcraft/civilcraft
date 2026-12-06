@@ -2,7 +2,7 @@
 title: LandXML: mit olvas és mit ír
 summary: A CivilCraft által olvasott és írt LandXML 1.2 elemek és attribútumok, elemenként, valamint minden, amit kihagy.
 keywords: landxml, xml, cgpoints, felület, tin, töréspontok, határ, nyomvonal, coordgeom, szelvény, profalign, pvi, paracurve, csőhálózatok, pipenetworks, struct, cső, planfeatures, planfeature, tervezővonal, séma
-from: ca3cf359
+from: 57ab1281
 ---
 
 A CivilCraft LandXML 1.2-t ír a hivatalos névtérrel és sémahellyel. Olvas minden olyan fájlt, amelynek gyökéreleme `LandXML`, és a lent felsorolt elemeket névvel veszi; a névtérelőtagokat figyelmen kívül hagyja, a verziót nem ellenőrzi. XML-olvasója csak az öt szabványos entitást és a numerikus karakterhivatkozásokat fogadja el, soha nem tölt be DTD-t vagy külső fájlt. A lépésekhez lásd [LandXML-csere](topic:landxml).

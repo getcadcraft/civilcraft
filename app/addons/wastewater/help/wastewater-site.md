@@ -16,7 +16,7 @@ A study aid, not an engineering approval. The ASM1 equations and parameters were
 
 1. Open the {{ui:Water treatment}} tab in the right panel.
 2. Pick {{ui:Activated sludge plant, screens, clarifier and disinfection}} or {{ui:Activated sludge: tank size, return ratio, clarifier}}.
-3. Edit the sample input (plain JSON): the tanks and their volumes in m3, the flows in m3/d, the influent, and under `site` the water depth in metres (one number, or one per tank such as `{"A1": 4, "O1": 6}`) and the gap between basins.
+3. Edit the sample input (plain JSON): the tanks and their volumes in m3, the flows in m3/d, the influent, and under `site` the water depth in meters (one number, or one per tank such as `{"A1": 4, "O1": 6}`) and the gap between basins.
 4. Press {{ui:Run}}. The results come as a table: the steady state, the COD and nitrogen balances (they must close), the effluent, the sludge age, and one line per basin with its area. Anything to check is listed under the table and in Problems.
 
 ## The clarifier, the sludge blanket and the water temperature
@@ -37,8 +37,8 @@ Pick {{ui:BSM1 benchmark: steady state against the published table}} and press {
 1. After a run of the activated sludge calculator, press {{ui:Put the basins on the site}}.
 2. Each tank becomes a closed feature line (use "off": linework, not part of the ground surface), named with its volume and depth, all in one undo step. The footprint is a square of the right area, in one row from west to east: the shape and the place are yours to change.
 3. The basins go to the middle of the points and lines already in the project. To choose the place, add `"at": [x, y]` (project units, the south-west corner of the first basin) under `site` and run again.
-4. {{ui:Site plan (GeoJSON)}} and {{ui:Site plan (DXF)}} save the same footprints in metres, for another program or for Import.
+4. {{ui:Site plan (GeoJSON)}} and {{ui:Site plan (DXF)}} save the same footprints in meters, for another program or for Import.
 
 ## Other engines
 
-WaterTAP is listed as an engine it could use one day. Its licence (BSD-3-Clause with a grant-back clause for enhancements, read from its own licence file) waits on the owner's decision, and no script for it ships, so the panel says it is not offered. It would only ever run as a program installed on your own computer, through CadCraft Studio, never inside CadCraft.
+WaterTAP is listed as an engine it could use one day. Its license (BSD-3-Clause with a grant-back clause for enhancements, read from its own license file) waits on the owner's decision, and no script for it ships, so the panel says it is not offered. It would only ever run as a program installed on your own computer, through CadCraft Studio, never inside CadCraft.

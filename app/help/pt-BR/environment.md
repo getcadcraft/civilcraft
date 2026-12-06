@@ -2,7 +2,7 @@
 title: Sombra, rendimento solar e conforto ao ar livre
 summary: Estude a sombra que os volumes das edificações projetam ao longo de um dia ou de uma estação, veja uma animação dela, calcule quanta eletricidade painéis solares nos telhados e nas paredes produziriam em um ano típico, veja o quão confortável é a rua ao lado de uma edificação (UTCI) e obtenha uma leitura preliminar do conforto do vento para pedestres.
 keywords: estudo de sombra, sombra, horas de sol, animação, solar, PV, fotovoltaico, painéis, rendimento, kWh, EPW, arquivo climático, UTCI, conforto térmico, conforto ao ar livre, estresse térmico, vento
-from: 96e7af4d
+from: b7480f1d
 ---
 
 A seção **Ambiente** fica abaixo de **Horas de sol** nas **Propriedades** de um volume. Ela usa os volumes que você desenhou como edificações.

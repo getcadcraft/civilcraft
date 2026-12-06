@@ -2,7 +2,7 @@
 title: Importera GIS-data
 summary: Hämta shapefiler, GeoJSON och GeoPackage till ett projekt som GIS-lager, placera dem via rätt koordinatsystem, titta på deras attribut och använd dem för terrängmodellen.
 keywords: gis, etiketter, etikettera objekt, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, importera, lager, attribut, koordinatsystem, epsg, latitud, longitud, höjdkurvor, fastigheter, brytlinjer, gräns
-from: f6b235cc
+from: 075a80cb
 ---
 
 Kommuner och län delar ut platsunderlag som GIS-filer: fastigheter, servitut, höjdkurvor, ledningar, mätstommar. CivilCraft öppnar tre slags av dem som **GIS-lager** som ligger under din konstruktion på planen.

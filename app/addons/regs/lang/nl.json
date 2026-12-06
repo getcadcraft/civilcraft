@@ -106,6 +106,8 @@
   "regs.auth.community": "Community",
   "regs.where.egress": "Vluchtdeur",
   "regs.where.guard": "Afscherming",
+  "regs.where.door": "Deur",
+  "regs.where.ramp": "Helling",
   "regs.sheet.button": "Overzichtsblad regelgeving",
   "regs.sheet.title": "Overzicht regelgeving",
   "regs.sheet.file": "overzicht regelgeving",

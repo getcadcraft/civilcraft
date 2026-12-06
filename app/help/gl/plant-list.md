@@ -2,7 +2,7 @@
 title: A lista de plantas
 summary: Preto de 420 plantas temperadas e mediterráneas habituais, con tamaños, rusticidade, luz e auga, buscables en calquera idioma, máis a súa propia lista gardada co proxecto.
 keywords: lista de plantas, base de datos de plantas, especies, nome botánico, nome común, paleta de plantas, lista de viveiro, zona de rusticidade, csv, importar plantas, exportar plantas, as miñas plantas, lista de árbores, lista de arbustos, plantas, biblioteca de plantas
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 A sección **Plantas** do panel esquerdo lista todas as plantas que pode colocar. Prema unha para ver os seus tamaños e para que sexa a planta que usan **Vexetal**, **Canteiro** e **Seto**.

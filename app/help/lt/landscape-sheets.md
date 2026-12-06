@@ -2,7 +2,7 @@
 title: Kraštovaizdžio lapai
 summary: Sodinimo, nuolydžių ir laistymo planai su legendomis bei detalių lapas su sienų pjūviais, grindinio sluoksniais ir laiptais – vienas PDF iš CivilCraft savų lapų.
 keywords: kraštovaizdžio lapai, sodinimo planas, nuolydžio planas, laistymo planas, legenda, augalų žiniaraštis, detalės, sienos pjūvis, grindinio detalė, laiptai, pdf, spausdinimas, spausdinimo išvestis, brėžinių rinkinys
-from: 985bade6
+from: 7cba668c
 ---
 
 {{ui:Kraštovaizdis}} › {{ui:Daugiau}} › {{ui:Kraštovaizdžio lapai…}} sukuria vieną PDF su pažymėtais lapais:

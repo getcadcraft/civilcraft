@@ -2,7 +2,7 @@
 title: Listovi pejzaža
 summary: Planovi sadnje, nivelacije i navodnjavanja sa legendama, i list detalja sa presecima zidova, slojevima popločavanja i stepenicama, kao jedan PDF iz sopstvenih listova CivilCraft-a.
 keywords: listovi pejzaža, plan sadnje, plan nivelacije, plan navodnjavanja, legenda, spisak biljaka, detalji, presek zida, detalj popločavanja, stepenice, pdf, štampa, skup crteža
-from: 985bade6
+from: 7cba668c
 ---
 
 Pejzažno uređenje › Više › {{ui:Listovi za pejzaž…}} pravi jedan PDF sa listovima koje označite:

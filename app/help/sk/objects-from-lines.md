@@ -2,7 +2,7 @@
 title: Objekty z čiarovej grafiky, zachované prepojené
 summary: Vytvorte dláždenie, osadenú plochu, záhon, živý plot, chodník, stenu, obrubník, schody, rampu, plošinu, priekopu alebo charakteristickú čiaru z čiary; sleduje pohyb čiary, kým prepojenie nezrušíte.
 keywords: z čiary, čiarová grafika, DWG, DXF, prepojenie, prepojený, sledovať, znova vytvoriť, zrušiť prepojenie, charakteristická čiara, importovaná vrstva, obrys, supercad studio, kreslená čiara
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:From a line}} (Krajina › {{ui:More}}): kliknite na charakteristickú čiaru, alebo na čiaru či obrys importovanej vrstvy DWG/DXF. Uzavretá čiara môže vytvoriť dláždenie, trávnik, osadenú plochu, lúku, pokryvnú vegetáciu, záhon alebo plošinu; otvorená čiara chodník, stenu, obrubník, schody (ich prvý a posledný bod), rampu, živý plot alebo priekopu. Oba druhy môžu vytvoriť **charakteristickú čiaru**, okrem samotnej charakteristickej čiary.

@@ -2,7 +2,7 @@
 title: Reka bentuk taman, dari awal hingga akhir
 summary: Sepuluh langkah arkitek landskap, dari tinjauan hingga set yang diterbitkan, dengan apa yang dilakukan Ruang kerja Landskap bagi setiap langkah hari ini dan apa yang belum dilakukannya.
 keywords: tutorial, panduan langkah demi langkah, cara, reka bentuk landskap, reka bentuk taman, bermula, contoh, sampel, langkah demi langkah, tinjauan, garisan, tanah, penanaman, jadual, helaian, terbit, satu projek
-from: 87900bf5
+from: 505abd96
 ---
 
 Reka bentuk landskap berkitaran: tinjauan, lakaran, garisan, tanah, kawasan, aras, penanaman, jadual, helaian, dan kembali semula. Inilah sepuluh langkahnya, dengan apa yang ada bagi setiap satu. Di mana satu langkah mempunyai jurang, ia dinamakan dalam **Belum dibina** di hujung, dan tidak disembunyikan dalam langkah itu.

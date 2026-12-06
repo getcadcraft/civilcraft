@@ -2,7 +2,7 @@
 title: traverse ထည့်ရန်နှင့် compass rule ဖြင့် ချိန်ညှိရန်
 summary: field angle သို့မဟုတ် bearing နှင့် အကွာအဝေးများ ရိုက်ထည့်ရန်၊ angular နှင့် linear closure နှင့် precision ကို စစ်ရန်၊ compass rule ဖြင့် ချိန်ညှိရန်၊ station များကို survey point အဖြစ် သို့မဟုတ် loop ကို parcel အဖြစ် ထည့်ရန်။
 keywords: traverse, ပိတ်ထားသော traverse, loop, ညာဘက်ထောင့်များ, backsight, bearing များ, အကွာအဝေးများ, closure, misclosure, precision, compass rule, bowditch, ချိန်ညှိခြင်း, survey
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 traverse ဆိုသည်မှာ တိုင်းတာထားသော လမ်းပိုင်းများ အစုဖြစ်သည်။ station တစ်ခုစီတွင် angle (သို့မဟုတ် bearing) နှင့် နောက် station အထိ အကွာအဝေး ရှိသည်။ ဘာမှ ရွေးမထားသောအခါ right panelရှိ **Traverse** အောက်တွင် **traverse ထည့်ရန်** ကို နှိပ်ပါ။

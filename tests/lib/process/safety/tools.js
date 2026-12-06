@@ -101,7 +101,7 @@ export function safetyTools(env) {
     },
     {
       name: 'area_zones_check', group: 'read', untrusted: true, title: 'Check the hazardous area zones',
-      description: 'The zones the release sources give with the classification pack in use, their extents and how each was found, and Problems for missing limits, outdoor sources and heavy vapours. The default pack is a simplified rule, not the standard\'s table, and the result says so.',
+      description: 'The zones the release sources give with the classification pack in use, their extents and how each was found, and Problems for missing limits, outdoor sources and heavy vapors. The default pack is a simplified rule, not the standard\'s table, and the result says so.',
       inputSchema: obj({ ...PAGE }),
       run: (a) => { const s = env.safety(); if (!s) noWs(); const r = A.classify(s.sources, env.areaPack ? env.areaPack() : A.SCREENING_PACK), off = a.offset || 0, lim = a.limit || 50; return { zones: r.zones.slice(off, off + lim).map((z) => ({ id: z.id, tag: z.tag, zone: z.zone, grade: z.grade, extent: z.extent, extentFrom: z.extentFrom })), total: r.zones.length, problems: r.problems.slice(0, 50).map(brief), notes: r.notes }; },
     },

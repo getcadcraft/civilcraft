@@ -2,7 +2,7 @@
 title: Traçar um alinhamento horizontal
 summary: Desenhe um alinhamento pelos seus PIs, defina os raios das curvas e a estaca inicial, mova PIs e leia os dados da curva e a estaca e afastamento.
 keywords: alinhamento, sem solução, curva não cabe, maior raio, menor raio, raio mínimo, velocidade de projeto, sobreposição, eixo, pi, curva horizontal, raio, estaqueamento, tangente, criar alinhamento, layout do alinhamento, pc, pt, estaca afastamento
-from: dabfb21b
+from: 81f61339
 ---
 
 Um alinhamento no CivilCraft é uma cadeia de tangentes ligadas por pontos de interseção (PIs), com uma curva circular em qualquer PI interno que tenha um raio. Ele é estaqueado a partir de uma estaca inicial que você escolhe. Um projeto pode ter vários alinhamentos.

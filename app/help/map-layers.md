@@ -50,7 +50,7 @@ Many city and county GIS departments publish their own WMS or map services; thei
 ## How layers are drawn
 
 - Pictures in another system than the project's are warped into it: the picture is cut into pieces, each placed so it is within a quarter of a screen pixel of where an exact conversion puts it.
-- Tiles are chosen for the area on screen and the zoom: never more than 64 for a view, 6 at a time. When you pan or zoom, requests for the old view are cancelled. About 200 tiles are kept in memory (nothing is stored on disk).
+- Tiles are chosen for the area on screen and the zoom: never more than 64 for a view, 6 at a time. When you pan or zoom, requests for the old view are canceled. About 200 tiles are kept in memory (nothing is stored on disk).
 - A WMS or map service picture is asked for once the view has stopped moving; until it arrives the last one stays in place.
 - The attribution of each layer on screen shows small at the bottom right of the plan.
 

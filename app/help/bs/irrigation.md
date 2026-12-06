@@ -2,7 +2,7 @@
 title: Projektovanje navodnjavanja
 summary: Pomoćni alat za proračun, a ne ovjereni projekat — raspršivači, bočne cijevi, glavni vod, ventili i linije kapanja na terenu; zone pronađene iz cijevi; gubitak pritiska po Hazen–Williams formuli, najnepovoljniji raspršivač, protok i pritisak u odnosu na dovod, intenzitet padavina, vrijeme rada, pokrivenost i spisak materijala.
 keywords: navodnjavanje, prskalica, prskalice, sprej, rotor, rotacioni mlaznik, bubler, kap, linija kapanja, emiter, ventil, zona, stanica, kontroler, glavni vod, bočna cijev, tačka priključka, vodovod, pritisak, psi, kpa, protok, gpm, gubitak trenjem, hazen williams, intenzitet padavina, vrijeme rada, pokrivenost, glava do glave, spisak materijala
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

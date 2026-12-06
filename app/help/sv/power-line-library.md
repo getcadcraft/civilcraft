@@ -2,7 +2,7 @@
 title: Ditt bibliotek för kraftledningar
 summary: Skapa egna linor, underjordiska kablar, stöd, utrustning och kabelgravtyper, i kategorier du namnger, och dela dem som filer.
 keywords: bibliotek, lina, kabel, stolpe, stöd, tvärarm, isolator, beslag, stag, barduner, transformator, skåp, skarv, kabelgrav, kategori, csv, import, export
-from: 88733744
+from: 9e2c8f92
 ---
 
 Avsnittet **Bibliotek** i arbetsytan Kraftledningar innehåller alla objekt som en linje eller kabel kan använda. Inget i det är kopplat till ett land eller en tillverkare: du skapar de objekt du arbetar med.

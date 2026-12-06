@@ -17,6 +17,7 @@ import { genericPhoto } from './generic.js';
 
 export const SITE_NOTES = ['note.site', 'note.llf'];
 export function runSite({ room: roomIn, luminaires, llf = DEFAULT_LLF.value, spacing = 0, obstacles = null, requirements = {} }) {
+  // i18n-ignore: developer message; the page reads .key
   if (!luminaires || !luminaires.length) throw Object.assign(new Error('no luminaires'), { key: 'err.noluminaires' });
   const rm = cleanRoom({ ...roomIn, margin: roomIn && roomIn.margin !== undefined ? roomIn.margin : 0 });
   const sp = spacing > 0 ? spacing : autoSpacing(rm.polygon);
@@ -25,6 +26,7 @@ export function runSite({ room: roomIn, luminaires, llf = DEFAULT_LLF.value, spa
   if (!pts.length) { const g2 = gridPoints(rm.polygon, { spacing: sp, height: rm.workplane, margin: 0 }); pts = g2.points; Object.assign(g, g2); }
   let excluded = 0;
   if (obstacles && obstacles.length) { const keep = pts.filter((p) => !hiddenByObstacle(p, obstacles)); excluded = pts.length - keep.length; pts = keep; }
+  // i18n-ignore: developer message; the page reads .key
   if (!pts.length) throw Object.assign(new Error('no grid'), { key: 'err.nogrid' });
   const direct = pts.map((p) => directAt(luminaires, p, [0, 0, 1], obstacles)), values = direct.map((x) => x * llf), st = stats(values);
   const lumens = luminaires.reduce((s, L) => s + (L.photo.lumens || 0) * (L.scale ?? 1), 0), watts = luminaires.reduce((s, L) => s + (L.photo.watts || 0) * (L.scale ?? 1), 0), areaM2 = polyArea(rm.polygon);

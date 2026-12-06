@@ -2,7 +2,7 @@
 title: Térképrétegek megjelenítése a terv alatt
 summary: Georeferált kép, térképcsempék, WMS- vagy WMTS-szerver vagy térképszolgáltatás a terv alá helyezése helyszíni kontextusként, az internetes beállítással, átlátszatlansággal, sorrenddel és forrásmegjelöléssel.
 keywords: térképrétegek, alaptérkép, háttér, légifelvétel, ortofotó, képalkotás, műholdkép, raszter, world file, pgw, jgw, tfw, wld, geotiff, georeferált kép, xyz, csempék, wms, wmts, getcapabilities, térképszolgáltatás, rest, mapserver, imageserver, usgs, national map, forrásmegjelölés, átlátszatlanság
-from: 32d7718e
+from: 78d2f37f
 ---
 
 A térképrétegek a tervezés alatt megjelenített képek: egy légifelvétel a world file-jával, vagy térképek internetes szerverekről. Csak képernyőn jelennek meg helyszíni kontextusként: **nincsenek** a PDF-kiíratásokban, DXF- vagy DWG-exportokban, sem a 3D-nézetben.

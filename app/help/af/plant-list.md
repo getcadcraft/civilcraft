@@ -2,7 +2,7 @@
 title: Die plantlys
 summary: Ongeveer 420 algemene gematigde en Middellandse See-plante met hul groottes, winterhardheid, lig en water, soekbaar in enige taal, plus jou eie lys wat saam met die projek gestoor word.
 keywords: plantlys, plantdatabasis, spesies, botaniese naam, algemene naam, plantpalet, kwekerylys, winterhardheidsone, csv, plante invoer, plante uitvoer, my plante, boomlys, bossielys, plantbiblioteek
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Die **Plante**-afdeling van die linkerpaneel lys elke plant wat jy kan plaas. Klik op een om sy groottes te sien en om dit die plant te maak wat **Plant**, **Plantbed** en **Heining** gebruik.

@@ -2,7 +2,7 @@
 title: Organizar os painéis e usar um segundo monitor
 summary: Acople os painéis laterais à esquerda, à direita ou embaixo, empilhe-os, agrupe-os como guias, fixe ou oculte-os, deixe-os flutuando sobre o desenho, torne o layout mais denso, escolha quantas linhas a barra de ferramentas usa ou mova-os para a própria janela em outra tela.
 keywords: painéis, acoplar, flutuar, mover painel, arrastar, layout, guias, grupo de guias, empilhar, fixar, ocultação automática, ocultar painel, fechar painel, compacto, densidade do layout, denso, linhas da barra de ferramentas, quebrar, 1 linha, 2 linhas, linhas da barra, segundo monitor, duas telas, monitor duplo, vários monitores, janela, pop-up, redefinir layout
-from: aa0ae37a
+from: c059cb20
 ---
 
 Os painéis ao lado do desenho podem ser movidos. Coloque-os onde preferir, ou dê a eles uma janela própria em um segundo monitor para que o desenho ocupe todo o primeiro.

@@ -2,7 +2,7 @@
 title: Objetos desde geometría lineal, con vínculo
 summary: Cree pavimento, una zona plantada, un arriate, un seto, un sendero, un muro, una guarnición, escalones, una rampa, una plataforma, una cuneta o una línea de elemento a partir de una línea; el objeto se mueve cuando la línea se mueve, hasta que rompa el vínculo.
 keywords: desde una línea, geometría lineal, DWG, DXF, vínculo, vinculado, seguir, regenerar, romper vínculo, línea de elemento, línea de elemento desde geometría lineal, capa importada, contorno, supercad studio, línea de dibujo
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Desde una línea}} (Paisaje › {{ui:Más}}): haga clic en una línea de elemento, o en una línea o contorno de una capa DWG/DXF importada. Una línea cerrada puede crear pavimento, un césped, un arriate plantado, una pradera, un cubresuelo, un arriate o una plataforma; una línea abierta, un sendero, un muro, una guarnición, escalones (su primer y último punto), una rampa, un seto o una cuneta. Cualquiera de los dos tipos puede crear una **línea de elemento**, excepto una línea de elemento en sí.

@@ -382,6 +382,97 @@ export async function runDesignFeatureTests({ ok, section, oc, skip = (m) => con
     ex.reverse = false; r = xb(part);
     ok(/meets no face|Reverse/.test(r.results.get(ex.id).message || ''), 'up to next with nothing ahead fails, saying try reversing');
   }
+  // MW.1: the same end conditions on the mesh kernel (the shipped default; Exact Solids is an add-on). The circle is the inscribed 64-gon,
+  // so every volume is that polygon's area (k·r²) times the height the closed form gives.
+  if (M) {
+    section('design: extrude end conditions on the mesh kernel (MW.1)');
+    const I18N = await import(DEV + 'i18n.js');
+    I18N.init({ locale: 'en', strings: JSON.parse(fs.readFileSync(path.join(DEV, 'lang/en.json'), 'utf8')) });   // the messages below are read in English
+    const mk = (64 / 2) * Math.sin(2 * PI / 64), AREA = mk * 100;   // a Ø20 circle as a 64-gon
+    const circleOn = (part, plane) => sketchOn(part, plane, (sk) => S.addCircle(sk, [50, 30], 10));
+    const rm = (part) => K.regenerate(part, M);
+    const good = (r) => [...r.results.values()].every((x) => x.status === 'ok');
+    const msg = (r, id) => r.results.get(id).message || '';
+    let { part } = block();
+    const pl = P.addFeature(part, 'plane', { mode: 'offset', planes: [front], d: 80 });
+    let c = circleOn(part, front);
+    let ex = P.addFeature(part, 'extrude', { sketch: c.id, end: 'upto', upto: { kind: 'ref', feature: pl.id } });
+    let r = rm(part);
+    ok(good(r) && rel(r.stats.volume, 240000 + AREA * 40, 1e-6) && near(r.stats.bbox.max[2], 80, 1e-4), `mesh: up to a parallel plane (z 80): bbox z max ${r.stats.bbox?.max[2]}, volume ${r.stats.volume.toFixed(3)}`);
+    ok(r.faces.some((f) => f.name === `${ex.id}.end` && f.type === 'plane' && near(f.o[2], 80, 1e-4)), 'mesh: the face it stops at is named end');
+    pl.mode = '3pt'; pl.points = [{ kind: 'fixed', p: [0, 0, 60] }, { kind: 'fixed', p: [100, 0, 80] }, { kind: 'fixed', p: [0, 10, 60] }];
+    r = rm(part);
+    ok(good(r) && rel(r.stats.volume, 240000 + AREA * 30, 1e-6), `mesh: up to a slanted plane: mean height 70 → 240000 + ${(AREA * 30).toFixed(3)} (${r.stats.volume.toFixed(3)})`);
+    ok(r.faces.some((f) => f.name === `${ex.id}.end` && f.type === 'plane' && Math.abs(f.n[0]) > 0.1), 'mesh: the slanted face it was cut to is named end');
+    ex.end = 'offset'; ex.offset = 5;
+    r = rm(part);
+    ok(good(r) && rel(r.stats.volume, 240000 + AREA * (30 - 5 / Math.cos(Math.atan(0.2))), 1e-6), 'mesh: offset 5 from that face: 5/cos θ shorter along Z');
+    // a plane the extrude runs away from, and a plane parallel to the direction
+    pl.mode = 'offset'; pl.planes = [front]; pl.d = -10; ex.end = 'upto';
+    ok(/behind|Reverse/i.test(msg(rm(part), ex.id)), 'mesh: a plane behind the sketch fails, saying so');
+    pl.d = 0; pl.planes = [{ kind: 'base', name: 'top' }];
+    ok(/parallel/i.test(msg(rm(part), ex.id)), 'mesh: a plane parallel to the extrude direction fails, saying so');
+    // cut up to a plane, intersect, reverse
+    ({ part } = block());
+    const pl2 = P.addFeature(part, 'plane', { mode: 'offset', planes: [front], d: 25 });
+    c = sketchOn(part, { kind: 'fixed', o: [0, 0, 40], n: [0, 0, 1] }, (sk) => S.addCircle(sk, [50, 30], 10));
+    ex = P.addFeature(part, 'extrude', { sketch: c.id, op: 'cut', end: 'upto', upto: { kind: 'ref', feature: pl2.id } });
+    r = rm(part);
+    ok(good(r) && rel(r.stats.volume, 240000 - AREA * 15, 1e-6), 'mesh: a cut from the top face down to a plane at z 25: 240000 − 15 deep');
+    // vertex
+    ({ part } = block());
+    const pt = P.addFeature(part, 'point', { mode: 'xyz', p: [0, 0, 70] });
+    c = circleOn(part, front);
+    ex = P.addFeature(part, 'extrude', { sketch: c.id, end: 'vertex', vertex: { kind: 'ref', feature: pt.id } });
+    r = rm(part);
+    ok(good(r) && rel(r.stats.volume, 240000 + AREA * 30, 1e-6) && near(r.stats.bbox.max[2], 70, 1e-4), 'mesh: to a vertex (point at z 70): 240000 + 30 · area');
+    ex.vertex = { kind: 'fixed', p: [0, 0, -5] };
+    ok(/behind/i.test(msg(rm(part), ex.id)), 'mesh: a vertex behind the sketch fails, saying so');
+    // next: a boss from z 100 down stops on the slot floor at z 25
+    ({ part } = block());
+    const slot = sketchOn(part, { kind: 'fixed', o: [0, 0, 40], n: [0, 0, 1] }, (sk) => S.addRect(sk, [20, 0], [80, 60]));
+    P.addFeature(part, 'extrude', { sketch: slot.id, op: 'cut', depth: 15 });
+    const hole = sketchOn(part, { kind: 'fixed', o: [0, 0, 100], n: [0, 0, 1] }, (sk) => S.addCircle(sk, [50, 30], 5));
+    ex = P.addFeature(part, 'extrude', { sketch: hole.id, end: 'next', reverse: true });
+    r = rm(part);
+    const A5 = (64 / 2) * Math.sin(2 * PI / 64) * 25;
+    ok(good(r) && rel(r.stats.volume, 240000 - 60 * 60 * 15 + A5 * 75, 1e-6), `mesh: up to next (a boss from z 100 down) stops on the slot floor at z 25 (${r.stats.volume.toFixed(3)})`);
+    ex.reverse = false;
+    ok(/meets no face|Reverse/.test(msg(rm(part), ex.id)), 'mesh: up to next with nothing ahead fails, saying try reversing');
+    // next onto a flat top face: a 10 × 10 boss from z 120 down stops on the cylinder's top at z 70 (a Ø20 post on the block)
+    ({ part } = block());
+    const post = sketchOn(part, { kind: 'fixed', o: [0, 0, 40], n: [0, 0, 1] }, (sk) => S.addCircle(sk, [50, 30], 10));
+    const postEx = P.addFeature(part, 'extrude', { sketch: post.id, depth: 30 });
+    const cap = sketchOn(part, { kind: 'fixed', o: [0, 0, 120], n: [0, 0, 1] }, (sk) => S.addRect(sk, [45, 25], [55, 35]));
+    ex = P.addFeature(part, 'extrude', { sketch: cap.id, end: 'next', reverse: true });
+    r = rm(part);
+    ok(good(r) && rel(r.stats.volume, 240000 + AREA * 30 + 100 * 50, 1e-6) && near(r.stats.bbox.max[2], 120, 1e-4), `mesh: up to next onto a flat top face (the post at z 70): a 10 × 10 boss, 50 deep (${r.stats.volume.toFixed(3)})`);
+    // next into a curved face: a Ø6 prism along −X from x 130 meets the post's round side first
+    const sideAt = V.toPlane(V.frameFor([-1, 0, 0], [130, 30, 55]), [130, 30, 55]);   // sketch coordinates are the plane's own
+    const side = sketchOn(part, { kind: 'fixed', o: [130, 30, 55], n: [-1, 0, 0] }, (sk) => S.addCircle(sk, sideAt, 3));
+    const ex2 = P.addFeature(part, 'extrude', { sketch: side.id, end: 'next' });
+    ok(/curved/.test(msg(rm(part), ex2.id)), 'mesh: up to next where the next face is round says it stops at flat faces only');
+    part.features.splice(part.features.indexOf(ex2), 1); part.features.splice(part.features.indexOf(side), 1);
+    // a vertex of the body: the end of the edge round the post's top (found again by its two face names), and the face of a feature as the target
+    const rp = rm(part), topEdge = rp.edges.find((e) => e.faces.includes(`${postEx.id}.end`) && Math.abs(e.a[2] - 70) < 1e-6);
+    if (topEdge) {
+      const dot = sketchOn(part, { kind: 'fixed', o: [0, 0, 100], n: [0, 0, 1] }, (sk) => S.addCircle(sk, [10, 10], 3));
+      const exv = P.addFeature(part, 'extrude', { sketch: dot.id, end: 'vertex', reverse: true, vertex: { kind: 'vertex', edge: { faces: [...topEdge.faces], at: [...topEdge.at] }, p: [...topEdge.a] } });
+      const rv = rm(part);
+      ok(good(rv) && near(rv.stats.bbox.max[2], 120, 1e-4) && rel(rv.stats.volume, rp.stats.volume + (64 / 2) * Math.sin(2 * PI / 64) * 9 * 30, 1e-6), `mesh: up to a vertex of the body (the post's top edge, z 70): a Ø6 boss 30 deep (${rv.stats.volume.toFixed(3)})`);
+      exv.vertex.edge.faces = ['f99.end', 'f99.side:x'];
+      ok(/gone|edge/i.test(msg(rm(part), exv.id)), 'mesh: a vertex whose edge is gone says so');
+      part.features.splice(part.features.indexOf(exv), 1);
+    } else ok(false, 'mesh: the post top edge was not found for the vertex test');
+    // the flat face of an extrude as the target: a Ø6 rod from z 130 down to the post's top face
+    const rod = sketchOn(part, { kind: 'fixed', o: [0, 0, 130], n: [0, 0, 1] }, (sk) => S.addCircle(sk, [10, 10], 3));
+    const exf = P.addFeature(part, 'extrude', { sketch: rod.id, end: 'upto', reverse: true, upto: { kind: 'face', feature: postEx.id, face: 'end' } });
+    const rf = rm(part);
+    ok(good(rf) && near(rf.stats.bbox.max[2], 130, 1e-4), `mesh: up to the end face of an earlier extrude (z 70) from z 130: ${rf.stats.bbox.max[2]}`);
+    // second direction and taper stay refused, with a reason
+    ex.two = true; ex.depth2 = 5;
+    ok(/one direction/.test(msg(rm(part), ex.id)), 'mesh: up-to with a second direction says it has one direction');
+  }
   {
     // two directions, taper, regions
     const part = P.newPart();
@@ -409,7 +500,9 @@ export async function runDesignFeatureTests({ ok, section, oc, skip = (m) => con
       const k = (64 / 2) * Math.sin(2 * PI / 64);
       ok(rel(rm.stats.volume, k * 400 * 50, 1e-6), 'mesh kernel: one contour too (the inscribed 64-gon)');
       ex.regions = null; ex.end = 'upto';
-      ok(/exact kernel/.test(K.regenerate(part, M).results.get(ex.id).message || ''), 'mesh kernel: up to a face says it needs the exact kernel');
+      ok(/Pick the flat face/.test(K.regenerate(part, M).results.get(ex.id).message || ''), 'mesh kernel: up to a face with no face picked says to pick one (MW.1: no longer "needs the exact kernel")');
+      ex.end = 'blind'; ex.taper = 3;
+      ok(/taper/i.test(K.regenerate(part, M).results.get(ex.id).message || ''), 'mesh kernel: a taper is still refused, saying so');
     }
   }
 
@@ -562,6 +655,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   let pass = 0, fail = 0;
   const ok = (c, m) => { if (c) { pass++; if (VERBOSE) console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } };
   const section = (t) => console.log('\n== ' + t);
+  const I18N = await import(DEV + 'i18n.js');
+  I18N.init({ locale: 'en', strings: JSON.parse(fs.readFileSync(path.join(DEV, 'lang/en.json'), 'utf8')) });   // the messages asserted below are English
   const { default: occtInit } = await import(path.join(REPO, 'public_html/assets/vendor/replicad-opencascadejs/current/replicad_single.js'));
   const oc = await occtInit({ print: () => {}, printErr: () => {} });
   const { default: Module } = await import(path.join(REPO, 'public_html/assets/vendor/manifold-3d/current/manifold.js'));

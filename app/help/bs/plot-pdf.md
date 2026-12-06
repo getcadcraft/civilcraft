@@ -2,7 +2,7 @@
 title: Iscrtavanje plana u PDF
 summary: Iscrtajte sve ili trenutni prikaz u vektorski PDF na standardnom listu, u inženjerskoj ili metričkoj razmjeri, u bojama slojeva ili crno.
 keywords: iscrtavanje, štampanje, pdf, list, razmjera, veličina papira, list plana, objavljivanje, naslovni blok, strelica sjevera, skala
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} iscrtava plan u vektorski PDF na jednom listu, s naslovnom trakom, strelicom sjevera i skalom. PDF se pravi u pregledniku i preuzima se; ne ide kroz dijalog za štampanje preglednika.

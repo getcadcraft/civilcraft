@@ -2,7 +2,7 @@
 title: Listy krajiny
 summary: Výsadbové, úpravové a zavlažovací plány s jejich legendami a list detailů zdí, dlažeb a schodů jako jedno PDF z vlastních listů CivilCraftu.
 keywords: listy krajiny, výsadbový plán, plán úprav terénu, plán zavlažování, legenda, rozpis rostlin, detaily, řez zdí, detail dlažby, schody, pdf, vykreslení, tisk, sada výkresů
-from: 985bade6
+from: 7cba668c
 ---
 
 Krajina › Více › {{ui:Listy krajiny…}} vytvoří jedno PDF s listy, které zaškrtnete:

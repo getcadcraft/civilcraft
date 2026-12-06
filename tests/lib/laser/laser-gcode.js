@@ -7,6 +7,9 @@
  *   per operation (a comment line names the layer and mode), `passes` times:
  *     G0 X Y                       a rapid to the start of a path (GRBL turns the laser off for G0 in laser mode)
  *     G1 X Y S<n> F<speed>         a move that burns at S n (S and F only when they change); G1 … S0 is a move with the laser off
+ *   MW.50: a move with `note` writes only a comment line (`; depth step k of n`); a dwell with s 0 is a pause with the laser off.
+ *   MW.34 pierce delay: `M3 S<n>`, `G4 P<seconds>`, then M4 (or M3) S0 again: in dynamic mode a standing head would burn at zero power. Moves
+ *   tagged `pass: 'first'` (leads, the dwell) are written on the first pass only.
  *   M4 (dynamic power: GRBL scales S with the speed through corners) or M3 (constant power) is set once, with S0, before the
  *   first move; M5 · optional M9 · G0 X0 Y0 at the end. Lines are short (GRBL's input line is 80 characters).
  * Coordinates are mm with three decimals; arcs were flattened by the plan, so only G0 and G1 are used.
@@ -15,13 +18,17 @@
  *   gcodeLines(job, plan, opts) → [line]          the same, one string per line (what the serial sender streams)
  *   frameLines(job, plan, { speed }) → [line]     "frame the job": the head traces the box of everything that burns, once, with
  *       the laser off (M5) — or at machine.framePower percent (M4 S<n>) for a machine with a visible pointer at low power
+ *   MW.103: with machine.rotary every X / Y goes through rotaryMove (the turning axis × k, the feed corrected per move; rapids and the frame too); off, the output is the old one byte for byte
  *   fmt(v) → the number as written
  */
-import { sValue } from './laser-model.js';
+import { sValue, rotaryScale } from './laser-model.js';
+import { rotaryMove } from './laser-rotary.js';                              // MW.103: a rotary attachment scales the turning axis
+import { plasmaLines, plasmaFrameLines } from './laser-plasma.js';          // MW.99: kind 'plasma' hands over
 
 export const fmt = (v) => { const s = (Math.abs(v) < 5e-4 ? 0 : v).toFixed(3); return s.replace(/\.?0+$/, '') || '0'; };
 
 export function gcodeLines(job, plan, { comments = true, returnToOrigin = true, header = true } = {}) {
+  if (job.machine.kind === 'plasma') return plasmaLines(job, plan, { comments, returnToOrigin, header });
   const m = job.machine, L = [];
   const c = (t) => { if (comments) L.push('; ' + String(t).replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, '?').slice(0, 70)); };
   if (header) {
@@ -36,18 +43,48 @@ export function gcodeLines(job, plan, { comments = true, returnToOrigin = true, 
     L.push('M5');
     if (m.air) L.push('M8');
   }
-  let started = false, S = -1, F = -1;
+  let started = false, S = -1, F = -1, Z = 0;
+  const rot = m.rotary ? m.rotary : null;
+  if (header && rot) {
+    /* i18n-ignore-start: comment lines inside the G-code file, always English */
+    c('rotary ' + rot.kind + ' on axis ' + rot.axis.toUpperCase() + ': ' + fmt(rot.mmPerTurn) + ' mm per turn, ' + (rot.kind === 'chuck' ? 'workpiece' : 'roller') + ' diameter ' + fmt(rot.kind === 'chuck' ? rot.objectDia : rot.rollerDia) + ' mm');
+    c('scale on axis ' + rot.axis.toUpperCase() + ' is ' + (Math.round(rotaryScale(m) * 1e6) / 1e6) + ' (sizes below are on the surface)');
+    /* i18n-ignore-end */
+  }
+  let pos = { x: 0, y: 0 };                               // where the head is on the surface (drawing mm, job corner = 0), for the feed correction
+  /* ONE place where X and Y are written: out(mv, speed) → ' X.. Y..' and the feed the move runs at (the surface speed with rotary off) */
+  const out = (mv, speed) => {
+    const r = rot ? rotaryMove(m, pos, mv, speed) : { x: mv.x, y: mv.y, feed: speed };
+    pos = { x: mv.x, y: mv.y };
+    return { xy: ' X' + fmt(r.x) + ' Y' + fmt(r.y), feed: rot ? Number(fmt(r.feed)) : r.feed };
+  };
+  const zOn = m.zAxis === true;
+  /* MW.98: laser off, then the head to z at the Z feed; the S and F caches are reset so the next burn writes both again (never a Z move with power on) */
+  const goZ = (z) => {
+    if (Math.abs(z - Z) < 5e-4) return;
+    L.push('M5', 'G1 Z' + fmt(z) + ' F' + fmt(m.zFeed)); Z = z; started = false; S = -1; F = -1;
+  };
   for (const op of plan.ops) {
-    c('layer ' + op.layer + ': ' + op.mode + ' power ' + fmt(op.power) + '% speed ' + fmt(op.speed) + ' x' + op.passes);
+    c('layer ' + op.layer + (op.opNo ? ', operation ' + op.opNo + ' of ' + op.opCount : '') + ': ' + op.mode + ' power ' + fmt(op.power) + '% speed ' + fmt(op.speed) + ' x' + op.passes);
+    if (op.pause) { L.push('M5'); c('pause: move the head by hand, then press resume'); L.push('M0'); started = false; S = -1; F = -1; }   // i18n-ignore: comment text written into the G-code file
     for (let pass = 0; pass < op.passes; pass++) {
-      if (op.passes > 1) c('pass ' + (pass + 1));
+      if (zOn && op.zs) { c('pass ' + (pass + 1) + ' of ' + op.passes + ' at Z ' + fmt(op.zs[pass])); goZ(op.zs[pass]); }
+      else if (op.passes > 1) c('pass ' + (pass + 1));
       for (const mv of op.moves) {
+        if (mv.pass === 'first' && pass > 0) continue;
+        if (mv.pass === 'rest' && pass === 0) continue;
+        if (zOn && mv.z !== undefined && mv.note) { c(mv.note + ' at Z ' + fmt(mv.z)); goZ(mv.z); continue; }
         if (!started) { L.push((m.dynamic ? 'M4' : 'M3') + ' S0'); started = true; S = 0; }
+        if (mv.note) { c(mv.note); continue; }
+        if (mv.dwell) {                                  // MW.34 pierce: M3 holds the laser on while standing (M4 would burn at zero power), then the mode again
+          L.push('M3 S' + mv.s, 'G4 P' + fmt(mv.dwell), (m.dynamic ? 'M4' : 'M3') + ' S0'); S = 0; continue;
+        }
         const rapid = (mv.start && !mv.link) || mv.rapid;
-        if (rapid) { L.push('G0 X' + fmt(mv.x) + ' Y' + fmt(mv.y)); continue; }
-        let line = 'G1 X' + fmt(mv.x) + ' Y' + fmt(mv.y);
+        if (rapid) { L.push('G0' + out(mv, op.speed).xy); continue; }
+        const o = out(mv, op.speed);
+        let line = 'G1' + o.xy;
         if (mv.s !== S) { line += ' S' + mv.s; S = mv.s; }
-        if (op.speed !== F) { line += ' F' + fmt(op.speed); F = op.speed; }
+        if (o.feed !== F) { line += ' F' + fmt(o.feed); F = o.feed; }
         L.push(line);
       }
     }
@@ -55,6 +92,7 @@ export function gcodeLines(job, plan, { comments = true, returnToOrigin = true, 
   if (header) {
     L.push('M5');
     if (m.air) L.push('M9');
+    if (zOn) L.push('G0 Z0');
     if (returnToOrigin) L.push('G0 X0 Y0');
   }
   return L;
@@ -65,13 +103,19 @@ export const gcode = (job, plan, opts) => gcodeLines(job, plan, opts).join('\n')
 export function frameLines(job, plan, { speed = 3000 } = {}) {
   const b = plan.bounds, m = job.machine;
   if (!b) return [];
-  const f = fmt(speed);
+  if (m.kind === 'plasma') return plasmaFrameLines(job, plan, { speed });
   const L = ['G21', 'G90', 'G17', 'M5'];
   const lit = m.framePower > 0;
   const pts = [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1], [b.x0, b.y0]];
-  L.push('G0 X' + fmt(pts[0][0]) + ' Y' + fmt(pts[0][1]));
+  let pos = { x: pts[0][0], y: pts[0][1] }, F = -1;
+  const at = (p) => { const r = m.rotary ? rotaryMove(m, pos, { x: p[0], y: p[1] }, speed) : { x: p[0], y: p[1], feed: speed }; pos = { x: p[0], y: p[1] }; return r; };
+  const first = at(pts[0]);
+  L.push('G0 X' + fmt(first.x) + ' Y' + fmt(first.y));
   if (lit) L.push((m.dynamic ? 'M4' : 'M3') + ' S' + sValue(m, m.framePower));
-  for (let i = 1; i < pts.length; i++) L.push('G1 X' + fmt(pts[i][0]) + ' Y' + fmt(pts[i][1]) + (i === 1 ? ' F' + f : ''));
+  for (let i = 1; i < pts.length; i++) {
+    const r = at(pts[i]), fv = Number(fmt(r.feed));
+    L.push('G1 X' + fmt(r.x) + ' Y' + fmt(r.y) + (fv !== F ? ' F' + fmt(fv) : '')); F = fv;
+  }
   L.push('M5', 'G0 X0 Y0');
   return L;
 }

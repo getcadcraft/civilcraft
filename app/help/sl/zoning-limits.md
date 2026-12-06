@@ -2,7 +2,7 @@
 title: Preverite mase glede na omejitve prostorske ureditve, ki jih vpišete
 summary: Vpišite odmike parcele po vrsticah, omejitev višine, ravnino odprtosti neba, faktor izrabe in zazidanost, poglejte gradbeno ovojnico na tlorisu ter preberite, katera masa krši katero omejitev.
 keywords: prostorska ureditev, zoning, odmik, odmiki, sprednji, stranski, zadnji, ovojnica, gradbena površina, omejitev višine, ravnina odprtosti neba, faktor izrabe, FAR, zazidanost, parcela, lot, odlok, preverjanje predpisov
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft nima vgrajenih prostorskih predpisov.** Ne pozna pravil nobenega mesta in ne ponuja knjižnice takih pravil. Vsako število na tej strani vpišete sami iz svojega odloka, vsak rezultat pa pove, da je merjen glede na vpisane omejitve. Gre za način, kako videti, kako omejitve parcele oblikujejo stavbo, ne za odločitev, ali je načrt dovoljen.

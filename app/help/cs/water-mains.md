@@ -2,7 +2,7 @@
 title: Vodovodní řady: tlaky, průtoky a požární průtok
 summary: Nakreslete tlakovou síť uzlů, nádrží, vodojemů, potrubí, čerpadel a redukčních ventilů na plán; CivilCraft spočítá výšky, tlaky a průtoky (Hazen–Williams, smyčkové sítě), průtok dostupný pro požár a denní spotřebu. Laboratorní funkce; každý výsledek vyžaduje kontrolu inženýrem.
 keywords: voda, vodovodní řad, rozvod vody, tlaková síť, tlakové potrubí, smyčková síť, hazen-williams, součinitel C, ztráta výšky, zbytkový tlak, požární průtok, hydrant, odběr, uzel, nádrž, vodojem, čerpadlo, křivka čerpadla, redukční ventil, prv, zpětný ventil, prodloužené období, epanet, inp, rychlost
-from: df46bf6d
+from: e698139e
 ---
 
 Vodovodní řady jsou tlakovou stranou lokality: potrubí, které je vždy plné, s vodou tlačenou nádrží, vodojemem nebo čerpadlem. CivilCraft počítá výšku a tlak na každém uzlu a průtok v každém potrubí, včetně smyčkových sítí, kde má voda víc cest. Je v laboratoři, dokud se kontroluje.

@@ -2,7 +2,7 @@
 title: Tazama tovuti kwa 3D
 summary: Fungua mwonekano wa 3D, zunguka, sogeza na kuza, weka ukuzaji wima na rangi, chagua kinachoonekana, na bofya mistari ya usawa, pedi, mistari ya vipengele, mistari ya kuvunja, mabomba, miundo na nukta ili kuzichagua.
 keywords: lebo, lebo za 3d, bilboard, lebo zinazoelekea kamera, lebo za vituo, lebo za kontua, lebo za nukta, dondosha, angani, tabaka za ramani juu ya uso, 3d, tatu d, mwonekano wa 3d, kibanzi cha mchemraba, dira, zungusha, mtazamo, sambamba, isometriki, iso, ukuzaji wima, ardhi, modeli, modeli ya tovuti, ruka kuzunguka, onyesha, toa picha, mabomba kwenye 3d, miundo, manhole, njia ya ukanda kwenye 3d, barabara kwenye 3d, uso wa barabara, njia, kingo, vijia, mimea kwenye 3d, miti kwenye 3d, vichaka, ua, mandhari kwenye 3d, njia panda kwenye 3d, ngazi, kuta, lami, lami ngumu kwenye 3d
-from: a16bafe1
+from: 3183d248
 ---
 
 Mwonekano wa 3D unaonyesha tovuti kama modeli moja: ardhi iliyopo na uso uliopangwa, kontua zilizodondoshwa juu yao, mistari ya kuvunja na ukingo wa uso, kila mstari wa usawa kwenye wasifu wake wa usanifu pamoja na alama za vituo, mistari ya vipengele vya ukanda, na barabara yenyewe (njia, mabega, mifereji, kingo, ukanda na vijia kila kimoja kwa rangi yake), pedi zenye mistari yake ya mwanga wa mchana, mtandao wa mabomba pamoja na mabomba na miundo katika miinuko yake halisi, na kutoka workspace ya Mandhari, mimea, lami, njia, kuta, kingo, njia panda na ngazi. Inasoma mradi uleule kama mpango, kwa hiyo kila hariri huonekana kwenye zote mbili.

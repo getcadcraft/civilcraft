@@ -2,7 +2,7 @@
 title: Objekter fra stregtegning, bevaret koblet
 summary: Lav belægning, et beplantet område, et bed, en hæk, en sti, en mur, en kantsten, trin, en rampe, et plateau, en grøft eller en feature-linje ud fra en linje; det følger med, når linjen flyttes, indtil du bryder koblingen.
 keywords: fra en linje, stregtegning, DWG, DXF, kobling, koblet, følg, genberegn, bryd kobling, feature-linje, feature-linje fra stregtegning, importeret lag, kontur, tegnelinje, supercad studio
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Fra en linje}} (Landskab › {{ui:Mere}}): klik på en feature-linje, eller på en linje eller kontur i et importeret DWG/DXF-lag. En lukket linje kan give belægning, et græsareal, et beplantet bed, en eng, jorddække, et bed eller et plateau; en åben linje en sti, en mur, en kantsten, trin (dens første og sidste punkt), en rampe, en hæk eller en grøft. Begge slags kan lave en **feature-linje**, undtagen en feature-linje selv.

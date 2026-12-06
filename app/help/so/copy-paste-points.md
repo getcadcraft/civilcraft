@@ -2,7 +2,7 @@
 title: Dooro, koobiyee iyo dhaji barahaaga sahanka
 summary: Dooro barood sahan oo guji, Shift iyo sanduuq, ama dhammaantood hal mar; koobiyee, goo, dhaji, ku dhaji meeshii, samee nuqul iyo tirtir iyagoo leh lambar cusub oo aan isku dhicin; dhaji safafka barta spreadsheet-ka iyo ka soo.
 keywords: koobiyee, dhaji, goo, samee nuqul, tirtir barood, dooro barood, dooro dhammaan, sanduuq dooro, daaqad, clipboard, spreadsheet, csv, lambarada barta, ku dhaji meeshii, clone, calaamadaynta goobta
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Barahaaga sahanka waa la koobiyeyn karaa oo dhajin karaa mashruuca gudihiisa, mashruucyada ka dhexeeya laba tab oo browser ah, iyo spreadsheet-ka labada dhinac. Isbeddel kasta waa hal tallaabo oo ka noqo, dusha ayaa isla markiiba dib u dhisma barahaaga cusub.

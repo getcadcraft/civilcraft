@@ -2,7 +2,7 @@
 title: Soubory studie pro jiný program vedení (.DON)
 summary: Uložte jedno nadzemní vedení jako studijní soubor .DON, nebo načtěte podpěry jiného vedení do nového. Nezkoušeno s programem, který je čte.
 keywords: don, .don, soubor studie, xml, export, import, program nadzemního vedení, napínání, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Některé programy pro nadzemní vedení ukládají studii do souboru `.DON` (textové XML). CivilCraft umí jedno vedení zapsat do takového souboru a načíst podpěry z něj.

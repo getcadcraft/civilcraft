@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file: text written into the OpenFOAM case files (dictionaries, Allrun, README): solver-file text, not panel words */
 /**
  * os-foam.js — writes a complete flow case folder for the OpenFOAM programs from a model's surface (lib/opensolvers; suggestion 1309).
  * DOM-free. OpenFOAM is a separate program the person adds to their own computer and runs themselves (GPL; nothing of it is in here: we
@@ -364,7 +365,7 @@ function readme(fl, flow, info, name) {
     name + ' - a flow case written by CadCraft (Open solver cases add-on)', '',
     'Written for ' + VERSIONS[fl] + '. OpenFOAM is a separate program: it is not part of CadCraft, and you add it to your own computer yourself.',
     'No case from this add-on has yet been run in the real solver by CadCraft. Check the mesh and the settings before you rely on a result.', '',
-    'UNITS', '  SI: metres, kilograms, seconds. The model was in millimetres and every coordinate is written x 0.001.',
+    'UNITS', '  SI: meters, kilograms, seconds. The model was in millimeters and every coordinate is written x 0.001.',
     '  Pressure in the files is kinematic (p / rho, m2/s2). Multiply by the density (' + sig(flow.rho) + ' kg/m3) for pascals.',
     '  The forces file is in newtons (the forces function is given rhoInf = ' + sig(flow.rho) + ' kg/m3).',
     '  Axes are the model\'s own (in PartCraft Y is up).', '',

@@ -14,21 +14,29 @@
  */
 import { newId } from '../elecx/exchange.js';
 import { cleanRoutes } from './trayfill.js';
+import { msg } from './words.js';
 
 export const REQUIREMENTS = {
+  // i18n-ignore: citation, as written
   cMax: { value: 1.05, unit: '', cite: 'IEC 60909-0, Table 1 (voltage factor for the highest short-circuit current, low voltage)', read: 'none' },
+  // i18n-ignore: citation, as written
   cMin: { value: 0.95, unit: '', cite: 'IEC 60909-0, Table 1 (voltage factor for the lowest short-circuit current, low voltage)', read: 'none' },
+  // i18n-ignore: citation, as written
   maxDropPct: { value: 5, unit: '%', cite: 'IEC 60364-5-52, Annex G (informative): 3 % for lighting, 5 % for other uses', read: 'none' },
   tFinalS: { value: 0.4, unit: 's', cite: 'IEC 60364-4-41, Table 41.1 (TN system, 120 V < U0 ≤ 230 V, final circuits)', read: 'none' },
   tDistS: { value: 5, unit: 's', cite: 'IEC 60364-4-41, 411.3.2.3 (TN system, distribution circuits)', read: 'none' },
   ttFinalS: { value: 0.2, unit: 's', cite: 'IEC 60364-4-41, Table 41.1 (TT system, 120 V < U0 ≤ 230 V, final circuits)', read: 'none' },
   ttDistS: { value: 1, unit: 's', cite: 'IEC 60364-4-41, 411.3.2.4 (TT system, distribution circuits)', read: 'none' },
   finalMaxA: { value: 32, unit: 'A', cite: 'IEC 60364-4-41, 411.3.2.2 (which final circuits the table applies to)', read: 'none' },
+  // i18n-ignore: citation, as written
   evFactor: { value: 1, unit: '', cite: 'IEC 60364-7-722, 722.311 (each charging point at its rated current unless load control is used)', read: 'none' },
+  // i18n-ignore: citation, as written
   arcDistanceMm: { value: 455, unit: 'mm', cite: 'Inshaw and Wilson (2004), section VI: 18 inches for low-voltage locations', read: 'secondary' },
+  // i18n-ignore: citation, as written
   arcMaxS: { value: 2, unit: 's', cite: 'IEEE Std 1584 (a person moves away from an arc within about two seconds)', read: 'none' },
   // 0.12 EC.12.2
   loadFactor: { value: 1, unit: '', cite: 'A multiplier on the design current for the device and cable (1 = none). A rules pack may set it, for example 1.25 for continuous loads where the rules in force ask for it; no standard was read for the default', read: 'none' },
+  // i18n-ignore: citation, as written
   thdVLimitPct: { value: 8, unit: '%', cite: 'EN 50160 (voltage characteristics of public supply: total harmonic distortion of the supply voltage up to the 40th harmonic, 8 %) and IEC 61000-2-2 compatibility level', read: 'none' },
 };
 export const DEFAULT_SETTINGS = { cMax: 1.05, cMin: 0.95, maxDropPct: 5, tableRefC: 30, ambientC: 30, tFinalS: 0.4, tDistS: 5, finalMaxA: 32, marginS: 0, rcdS: 0.3, ttFinalS: 0.2, ttDistS: 1,
@@ -70,18 +78,18 @@ export function cleanProject(raw) {
   const circuits = (Array.isArray(r.circuits) ? r.circuits : []).map((c) => ({ id: str(c.id) || newId('lv'), board: str(c.board), number: str(c.number, 20), name: str(c.name), poles: [1, 2, 3].includes(Number(c.poles)) ? Number(c.poles) : 1, phase: str(c.phase, 3).toUpperCase(),
     feeds: c.feeds ? String(c.feeds) : null, final: c.final === true || c.final === false ? c.final : null, maxDropPct: pos(c.maxDropPct, null), rcdMa: pos(c.rcdMa, null), device: cleanDevice(c.device), cable: cleanCable(c.cable), loads: (Array.isArray(c.loads) ? c.loads : []).map(cleanLoad) }));
   for (const c of circuits) if (!c.cable.id) c.cable.id = c.id + ':cable';
-  return { name: str(r.name) || 'Low-voltage calculation', settings, source, tables, boards, circuits, routes: cleanRoutes(r.routes) };
+  return { name: str(r.name) || msg('lowvolt.lib.project'), settings, source, tables, boards, circuits, routes: cleanRoutes(r.routes) };
 }
 
 /** A small plant to start from: a transformer, a main board, a sub-board, a motor, sockets, lighting and four vehicle charging points. Sizes are typed; no capacity table is included. */
 export function sampleProject() {
-  return cleanProject({ name: 'Workshop', source: { id: 'lv-source', name: 'Transformer T1', kind: 'transformer', volts: 400, phases: 3, kva: 630, ukPct: 4, pkW: 6.5, upstreamMVA: 500, earthing: 'TN', device: { kind: 'relay', ratingA: 1000, curve: 'NI', tms: 0.3, instX: 8, instS: 0.1 } },
-    boards: [{ id: 'lv-main', name: 'Main board', tag: 'MDB', fedFrom: 'lv-source', equipment: 'switchgear' }, { id: 'lv-sub1', name: 'Workshop board', tag: 'DB1', fedFrom: 'lv-c1', equipment: 'panel' }],
+  return cleanProject({ name: msg('lowvolt.sample.project'), source: { id: 'lv-source', name: msg('lowvolt.sample.source'), kind: 'transformer', volts: 400, phases: 3, kva: 630, ukPct: 4, pkW: 6.5, upstreamMVA: 500, earthing: 'TN', device: { kind: 'relay', ratingA: 1000, curve: 'NI', tms: 0.3, instX: 8, instS: 0.1 } },
+    boards: [{ id: 'lv-main', name: msg('lowvolt.sample.main'), tag: 'MDB', fedFrom: 'lv-source', equipment: 'switchgear' }, { id: 'lv-sub1', name: msg('lowvolt.sample.workshop'), tag: 'DB1', fedFrom: 'lv-c1', equipment: 'panel' }],
     circuits: [
-      { id: 'lv-c1', board: 'lv-main', number: '1', name: 'Feeder to workshop board', poles: 3, phase: 'ABC', feeds: 'lv-sub1', device: { kind: 'relay', ratingA: 160, curve: 'VI', tms: 0.2, instX: 10, instS: 0.05 }, cable: { material: 'cu', insulation: 'xlpe', sizeMm2: 70, peMm2: 35, lengthM: 60 } },
-      { id: 'lv-c2', board: 'lv-main', number: '2', name: 'Vehicle charging', poles: 3, phase: 'ABC', device: { kind: 'mcb', ratingA: 63, curve: 'C' }, cable: { material: 'cu', insulation: 'xlpe', sizeMm2: 16, peMm2: 16, lengthM: 40 }, loads: [{ id: 'lv-l1', name: 'Charging points', kind: 'ev', watts: 11000, pf: 0.99, qty: 4, factor: 1, managedW: 33000 }] },
-      { id: 'lv-c3', board: 'lv-sub1', number: '1', name: 'Compressor', poles: 3, phase: 'ABC', device: { kind: 'mcb', ratingA: 32, curve: 'C' }, cable: { material: 'cu', insulation: 'pvc', sizeMm2: 6, peMm2: 6, lengthM: 25 }, loads: [{ id: 'lv-l2', name: 'Compressor motor', kind: 'motor', watts: 11000, pf: 0.85 }] },
-      { id: 'lv-c4', board: 'lv-sub1', number: '2', name: 'Sockets', poles: 1, phase: 'A', rcdMa: 30, device: { kind: 'mcb', ratingA: 16, curve: 'B' }, cable: { material: 'cu', insulation: 'pvc', sizeMm2: 2.5, peMm2: 2.5, lengthM: 30 }, loads: [{ id: 'lv-l3', name: 'Socket outlets', kind: 'socket', watts: 2300, pf: 1 }] },
-      { id: 'lv-c5', board: 'lv-sub1', number: '3', name: 'Lighting', poles: 1, phase: 'B', maxDropPct: 3, device: { kind: 'mcb', ratingA: 10, curve: 'B' }, cable: { material: 'cu', insulation: 'pvc', sizeMm2: 1.5, peMm2: 1.5, lengthM: 45 }, loads: [{ id: 'lv-l4', name: 'Luminaires', kind: 'lighting', watts: 60, pf: 0.95, qty: 20 }] },
+      { id: 'lv-c1', board: 'lv-main', number: '1', name: msg('lowvolt.sample.feeder'), poles: 3, phase: 'ABC', feeds: 'lv-sub1', device: { kind: 'relay', ratingA: 160, curve: 'VI', tms: 0.2, instX: 10, instS: 0.05 }, cable: { material: 'cu', insulation: 'xlpe', sizeMm2: 70, peMm2: 35, lengthM: 60 } },
+      { id: 'lv-c2', board: 'lv-main', number: '2', name: msg('lowvolt.sample.charging'), poles: 3, phase: 'ABC', device: { kind: 'mcb', ratingA: 63, curve: 'C' }, cable: { material: 'cu', insulation: 'xlpe', sizeMm2: 16, peMm2: 16, lengthM: 40 }, loads: [{ id: 'lv-l1', name: msg('lowvolt.sample.chargepoints'), kind: 'ev', watts: 11000, pf: 0.99, qty: 4, factor: 1, managedW: 33000 }] },
+      { id: 'lv-c3', board: 'lv-sub1', number: '1', name: msg('lowvolt.sample.compressor'), poles: 3, phase: 'ABC', device: { kind: 'mcb', ratingA: 32, curve: 'C' }, cable: { material: 'cu', insulation: 'pvc', sizeMm2: 6, peMm2: 6, lengthM: 25 }, loads: [{ id: 'lv-l2', name: msg('lowvolt.sample.compmotor'), kind: 'motor', watts: 11000, pf: 0.85 }] },
+      { id: 'lv-c4', board: 'lv-sub1', number: '2', name: msg('lowvolt.sample.sockets'), poles: 1, phase: 'A', rcdMa: 30, device: { kind: 'mcb', ratingA: 16, curve: 'B' }, cable: { material: 'cu', insulation: 'pvc', sizeMm2: 2.5, peMm2: 2.5, lengthM: 30 }, loads: [{ id: 'lv-l3', name: msg('lowvolt.sample.outlets'), kind: 'socket', watts: 2300, pf: 1 }] },
+      { id: 'lv-c5', board: 'lv-sub1', number: '3', name: msg('lowvolt.sample.lighting'), poles: 1, phase: 'B', maxDropPct: 3, device: { kind: 'mcb', ratingA: 10, curve: 'B' }, cable: { material: 'cu', insulation: 'pvc', sizeMm2: 1.5, peMm2: 1.5, lengthM: 45 }, loads: [{ id: 'lv-l4', name: msg('lowvolt.sample.luminaires'), kind: 'lighting', watts: 60, pf: 0.95, qty: 20 }] },
     ] });
 }

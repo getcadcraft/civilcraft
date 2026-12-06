@@ -2,7 +2,7 @@
 title: Planering för landskap
 summary: Plattformar, vallar, svackor och fri planering med punkthöjder och höjdkurvor som du drar, schakt och fyllning live, lutningsanalys, flödespilar och vattensamling, allt i CivilCraft:s planerade yta.
 keywords: stödmur, stödmurar, lodrät sida, mur i stället för slänt, slänt per sida, bank, planering, landskapsplanering, plattform, terrass, byggplatta, vall, kulle, svacka, punkthöjd, höjdkurvor, redigera höjdkurvor, schakt och fyllning, jordarbete, lutningsanalys, tillgänglighet, branta slänter, flödespilar, dränering, vattensamling, pölar
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Allt här planeras in i den **planerade ytan** med samma planering som byggplattor och korridorer. Den **befintliga marken** ändras aldrig, och jordarbetet räknar in allt. Menyn Planera finns i gruppen Landskap.

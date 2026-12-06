@@ -2,7 +2,7 @@
 title: GIS向けに出来形データを書き出す
 summary: 測量点、等高線、線形、造成面、管路、構造物を、プロジェクトの座標系のグリッド座標で、シェープファイル、GeoPackage、GeoJSON、KML として市や郡のGIS部門へ書き出します。
 keywords: gis, 書き出し, kml, kmz, google earth, 出来形, asbuilt, シェープファイル, shp, zip, geopackage, gpkg, geojson, 管路, 構造物, 公共設備, 市, 郡, グリッド, 地表面, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 多くの市や郡は、プロジェクトの完了時に出来形データをGIS形式で求めます。管路と構造物の位置、最終的な勾配、道路の中心線などです。**GIS › 書き出し** は、CivilCraft が保持している内容を、種類ごとに1つのGISレイヤーとして書き出します。

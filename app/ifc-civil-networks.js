@@ -24,7 +24,7 @@ export function writeIfcNetworks(ctx) {
       put(site, el); members.push(el); counts.pipes++;
       qto([el], 'Qto_PipeSegmentBaseQuantities', [['Length', 'len', p.len]], ptag);
       // i18n-ignore: IFC file data
-      pset([el], 'CadCraft_Pipe', [['InvertUpstream', p.a.z, 'len'], ['InvertDownstream', p.b.z, 'len'], ['InsideDiameter', p.dia, 'pos'], ['Diameter', p.diaText, 'label'], ['Slope', p.slope, 'ratio'], ['MinimumCover', p.cover, 'len'], ['From', p.from, 'label'], ['To', p.to, 'label'], ['Note', 'Body = the inside diameter (wall thickness is not modelled)', 'text']], ptag);
+      pset([el], 'CadCraft_Pipe', [['InvertUpstream', p.a.z, 'len'], ['InvertDownstream', p.b.z, 'len'], ['InsideDiameter', p.dia, 'pos'], ['Diameter', p.diaText, 'label'], ['Slope', p.slope, 'ratio'], ['MinimumCover', p.cover, 'len'], ['From', p.from, 'label'], ['To', p.to, 'label'], ['Note', 'Body = the inside diameter (wall thickness is not modeled)', 'text']], ptag);
     }
     for (const s of net.structures) {
       const stag = 'struct|' + s.id, at = w.ent('IfcAxis2Placement3D', { Location: w.pt([lx(s.x), ly(s.y), lz(s.bottom)]) });

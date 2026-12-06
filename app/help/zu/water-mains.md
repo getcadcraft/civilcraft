@@ -2,7 +2,7 @@
 title: Imigudu yamanzi: uxinzelelo, ukugeleza nokugeleza komlilo
 summary: Dweba inethiwekhi yoxinzelelo yamaxhumanisi, izitobhi, amathangi, amapayipi, amaphampu namavalvu okwehlisa uxinzelelo epulanini; i-CivilCraft ibala ikhanda, uxinzelelo nokugeleza (i-Hazen–Williams, amanethiwekhi amalophu), ukugeleza okutholakalayo komlilo, nosuku lokudingeka. Isici selabhorethri; kudingeka ukuhlolwa yinjiniyela kuyo yonke imiphumela.
 keywords: amanzi, imigudu yamanzi, ukusabalalisa amanzi, inethiwekhi yoxinzelelo, ipayipi loxinzelelo, inethiwekhi yelophu, hazen-williams, i-C factor, ukulahleka kwekhanda, uxinzelelo olusele, ukugeleza komlilo, hydrant, ukudingeka, ixhumanisi, isitobhi, ithangi, iphampu, ijika lephampu, ivalvu yokwehlisa uxinzelelo, prv, ivalvu yokuhlola, isikhathi esandisiwe, epanet, inp, ijubane
-from: df46bf6d
+from: e698139e
 ---
 
 Imigudu yamanzi iyinxa yoxinzelelo yesayithi: amapayipi agcwele njalo, amanzi ashayelwa phambili yisitobhi, ithangi noma iphampu. I-CivilCraft ibala ikhanda nocindezelo kuwo wonke amaxhumanisi nokugeleza kuwo wonke amapayipi, kuhlanganise nama-network amalophu lapho amanzi enendlela ngaphezu kweyodwa. Isesilabhorethri ngenkathi ihlolwa.

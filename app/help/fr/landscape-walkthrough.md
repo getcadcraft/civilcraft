@@ -2,7 +2,7 @@
 title: Concevoir un jardin, de bout en bout
 summary: Les dix étapes de l'architecte paysagiste, du relevé au jeu publié, avec ce que fait aujourd'hui l'espace de travail Paysage pour chacune et ce qu'il ne fait pas encore.
 keywords: tutoriel, pas à pas, comment faire, conception paysagère, conception de jardin, prise en main, exemple, échantillon, étape par étape, relevé, traits, terrain, plantation, nomenclature, feuilles, publier, un seul projet
-from: 87900bf5
+from: 505abd96
 ---
 
 Une conception paysagère tourne en boucle : relevé, esquisse, traits, terrain, zones, niveaux, plantation, nomenclatures, feuilles, puis retour au début. Voici les dix étapes, avec ce qui existe pour chacune. Lorsqu'une étape présente un manque, celui-ci est signalé sous **Pas encore disponible**, à la fin, et non masqué dans l'étape.

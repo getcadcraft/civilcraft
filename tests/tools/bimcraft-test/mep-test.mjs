@@ -251,6 +251,111 @@ export async function mepMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   const loss = M.ductLoss({ kind: 'duct', flow: 1000, shape: 'round', w: df.w }, 'in');
   ok(loss && loss.rate <= 0.08 + 1e-9 && loss.V > 0, 'that duct as drawn: friction at or under the target, its velocity ' + Math.round(loss?.V || 0) + ' fpm');
 
+  // ============================================================================================ sg-2460 / sg-2461: flexible duct, wall-hung boiler, manifold, Build 3D from a 2D drawing
+  console.log('== flexible duct, wall-hung boiler, manifold, Build 3D from a CadCraft MEP drawing (sg-2460 / sg-2461)');
+  {
+    const EQ = await import(path.join(APP, 'mep/equipment.js'));
+    await import(path.join(APP, 'mep/equip-more.js'));
+    const SZ = await import(path.join(APP, 'mep/sizing.js'));
+    const F2 = await import(path.join(APP, 'mep/from2d.js'));
+    ok(M.DUCT_TYPES.includes('flex') && M.ductTypeFields('flex').shape === 'round' && M.ductTypeFields('flex').flex === true && M.ductTypeOf({ shape: 'round', flex: true }) === 'flex' && M.ductTypeOf({ shape: 'round' }) === 'round', 'the draw-time duct choice has Flexible: it is a round duct with flex on');
+    const sf = M.sectionOf({ kind: 'duct', shape: 'round', flex: true, w: 160, h: 160 });
+    ok(sf && sf.round && sf.flex && /flex/.test(sf.label) && !M.sectionOf({ kind: 'duct', shape: 'round', w: 160, h: 160 }).flex && !M.sectionOf({ kind: 'duct', shape: 'rect', flex: true, w: 160, h: 100 }).flex, 'sectionOf: flexible only for a round duct');
+    const rf = M.ductLoss({ kind: 'duct', flow: 100, shape: 'round', flex: true, w: 160 }, 'mm'), rr = M.ductLoss({ kind: 'duct', flow: 100, shape: 'round', w: 160 }, 'mm');
+    ok(rf && rr && rf.rate > rr.rate && near(rf.rate, SZ.sectionLoss({ q: 100, shape: 'round', w: 160, h: 160, u: 'mm', mat: 'flex' }).rate, 1e-9), 'flexible duct loses more pressure: roughness 3 mm (sizing.js), ' + (rf?.rate.toFixed(2)) + ' vs ' + (rr?.rate.toFixed(2)) + ' Pa/m');
+    const Bf = await building(), g = Bf.levels[0].guid, w = Bf.w;
+    // a diffuser, a flexible duct from its neck, a wall-hung boiler and a manifold with a pipe each
+    const place = (spec) => { Bf.ed.modelChange(EQ.placeEquipment({ storey: g, ...spec }), { label: 'x' }); return EQ.readEquipment(w()).find((e) => e.kind === spec.kind); };
+    const dif = place({ kind: 'diffuser', values: { face: 600, neck: 160 }, x: 2000, y: 2000, z: 2700 });
+    const neck = EQ.portsAt(dif).find((p) => p.name === 'neck');
+    const nUndo = Bf.ed.changes.length;
+    Bf.ed.modelChange(M.placeRun({ storey: g, kind: 'duct', system: 'supply', shape: 'round', flex: true, w: 160, h: 160, flow: 40, points: [neck.at.slice(), [2000, 2000, 3100], [2900, 2000, 3100], [2900, 3000, 3100]], ends: [{ eq: dif.guid, port: 'neck' }, null] }), { label: 'Duct run' });
+    let runs = M.readRuns(w());
+    const fr = runs.find((r) => r.flex);
+    ok(Bf.ed.changes.length === nUndo + 1 && fr && fr.shape === 'round' && fr.ends[0]?.eq === dif.guid, 'a flexible duct drawn from the diffuser neck: one undo step, the run keeps flex and is fixed to the port');
+    let txt = dec(Bf.ed.save());
+    ok(count(txt, /IFCDUCTSEGMENT\(/g) >= 3 && count(txt, /\.FLEXIBLESEGMENT\./g) >= 4 && !/IFCDUCTFITTING\(/.test(txt), 'IFC4: its straight and curved pieces are IfcDuctSegment, PredefinedType FLEXIBLESEGMENT (type and occurrence), no rigid fitting', count(txt, /\.FLEXIBLESEGMENT\./g));
+    ok(/'CadCraft_Duct'/.test(txt) && /'Flexible'/.test(txt) && /IFCSURFACESTYLE\('CadCraft MEP duct supply flex'/.test(txt) && count(txt, /IFCRELCONNECTSPORTS\(/g) >= 1, 'the sets say Flexible, the body has its own lighter style, its end port is connected to the diffuser neck');
+    const sch = M.runSchedules(w());
+    ok(sch.ducts.length === 1 && sch.ducts[0].flex && sch.ducts[0].length > 1500, 'the duct schedule lists it as Flexible with its length (' + Math.round(sch.ducts[0]?.length || 0) + ' mm)');
+    const SP = await import(path.join(APP, 'mep/spools.js'));
+    const cut = SP.ductCutListOf(w(), 1500);
+    ok(cut.length >= 1 && cut.every((x) => x.flex), 'the duct cut list marks it flexible and does not cut it into 1.5 m pieces', JSON.stringify(cut));
+    // undo, then the file has no run
+    Bf.ed.undo();
+    ok(M.readRuns(w()).length === 0, 'undo takes the flexible run out');
+    // an older run (no Flex property) reads as not flexible
+    ok(M.readRuns(w()).every((r) => !r.flex), 'a run with no Flex property is not flexible');
+
+    // ---- the two families
+    const bw = EQ.buildEquipment('boiler_wall', {}).built;
+    ok(EQ.EQUIPMENT.boiler_wall.z === 1200 && bw.ports.map((p) => p.name).join() === 'flow,return,gas,dhw-cold,dhw-hot,flue' && bw.ports.find((p) => p.name === 'flue').kind === 'duct' && bw.ports.find((p) => p.name === 'gas').system === 'gas', 'boiler_wall: 1200 mm up by default; ports flow, return, gas, DHW cold, DHW hot, flue');
+    const mf = (n) => EQ.buildEquipment('manifold', { outlets: String(n) }).built;
+    ok([2, 4, 12].every((n) => mf(n).ports.length === 2 * n + 2) && (() => { try { EQ.buildEquipment('manifold', { outlets: '13' }); return false; } catch (e) { return !!e.key; } })() && (() => { try { EQ.buildEquipment('manifold', { outlets: '1' }); return false; } catch (e) { return !!e.key; } })(), 'manifold: N flow + N return outlets plus an inlet pair (2, 4, 12 checked); 1 and 13 refused');
+    const wb = place({ kind: 'boiler_wall', x: 6000, y: 1000, rot: 0 }), mn = place({ kind: 'manifold', values: { outlets: '3' }, x: 8000, y: 1000, z: 300 });
+    txt = dec(Bf.ed.save());
+    if (process.env.DBG) console.log(txt.split('\n').filter((l) => /IFCBOILER|IFCPIPEFITTING\(|IFCPIPEFITTINGTYPE/.test(l) && /Wall|Manifold/.test(l)).join('\n'));
+    ok(/IFCBOILER\('[^']*',#\d+,'[^']*',\$,'Wall-hung boiler'/.test(txt) && /IFCBOILERTYPE\(.*\.WATER\.\)/.test(txt), 'IFC4: the wall-hung boiler is an IfcBoiler WATER (ObjectType Wall-hung boiler)');
+    ok(/IFCPIPEFITTING\('[^']*',#\d+,'[^']*',\$,'Manifold'/.test(txt) && /IFCPIPEFITTINGTYPE\(.*\.JUNCTION\.\)/.test(txt), 'IFC4: the manifold is an IfcPipeFitting JUNCTION (ObjectType Manifold), the class the refnet joint uses');
+    const eqs = EQ.equipmentSchedule(w());
+    ok(eqs.some((r) => r.kind === 'boiler_wall' && r.n === 1) && eqs.some((r) => r.kind === 'manifold' && r.values.outlets === '3' && r.ports === 8), 'the equipment schedule lists the boiler and the manifold (8 ports)');
+    // a pipe on a boiler port and one on a manifold port connect
+    const bport = EQ.portsAt(wb).find((p) => p.name === 'flow'), mport = EQ.portsAt(mn).find((p) => p.name === 'flow-1');
+    Bf.ed.modelChange(M.placeRun({ storey: g, ...M.runDefaults('pipe', 'hhw'), points: [bport.at.slice(), [bport.at[0], bport.at[1], 400], [mport.at[0], bport.at[1], 400], mport.at.slice()], ends: [{ eq: wb.guid, port: 'flow' }, { eq: mn.guid, port: 'flow-1' }] }), { label: 'Pipe run' });
+    txt = dec(Bf.ed.save());
+    ok(count(txt, /IFCRELCONNECTSPORTS\(/g) >= 2 && !danglingRefs(txt).length, 'a pipe between the boiler flow port and a manifold outlet is connected at both ends; no dangling references');
+    // IFC2X3 occurrence classes
+    ok(EQ.EQUIPMENT.boiler_wall.cls[3] === 'IFCENERGYCONVERSIONDEVICE' && EQ.EQUIPMENT.boiler_wall.cls[5] === 'WATER' && EQ.EQUIPMENT.manifold.cls[3] === 'IFCFLOWFITTING' && EQ.EQUIPMENT.manifold.cls[5] === 'JUNCTION', 'IFC2X3: IfcEnergyConversionDevice + IfcBoilerType WATER; IfcFlowFitting + IfcPipeFittingType JUNCTION');
+    for (const f of ['schema-ifc2x3.js', 'schema-ifc4.js', 'schema-ifc4x3.js']) ok(/FLEXIBLESEGMENT/.test(fs.readFileSync(path.join(APP, 'ifc', f), 'utf8')), f + ' has FLEXIBLESEGMENT');
+
+    // ---- Build 3D from a drawing's records
+    const ds = { type: 'insert', x: 3000, y: 3000, rot: 0, mep: { role: 'equip', eq: 'diffuser', p: { a: 600, b: 0 }, svc: 'SA', size: '600', uid: 'D1' } };
+    const ents = [
+      { type: 'insert', x: 0, y: 0, rot: 0, mep: { role: 'equip', eq: 'radiator', p: { a: 1000, b: 100 }, svc: 'HF', size: '1000x100', uid: 'R1' } },
+      { type: 'insert', x: 5000, y: 0, rot: 0, mep: { role: 'equip', eq: 'boiler_wall', p: { a: 400, b: 300 }, svc: 'HF', size: '400x300', uid: 'B1' } },
+      { type: 'insert', x: 8000, y: 0, rot: 0, mep: { role: 'equip', eq: 'manifold', p: { a: 4, b: 0 }, svc: 'HF', size: '4', uid: 'M1' } },
+      { type: 'insert', x: 0, y: 4000, rot: 0, mep: { role: 'equip', eq: 'exchanger', p: { a: 600, b: 300 }, svc: 'HF', size: '600x300' } },
+      ds,
+      { type: 'insert', x: 0, y: 9000, rot: Math.PI / 2, mep: { role: 'equip', eq: 'nothing', p: { a: 1, b: 1 } } },
+      // a double-line heating pipe from the radiator's right end to the boiler: two edges, drawn along the run (the 2D engine's lines)
+      { type: 'line', x1: 600, y1: 20, x2: 4800, y2: 20, mep: { role: 'edge', o: 1, w: 11, r: 'p1', k: 'pipe', mode: 'double', svc: 'HF', size: '3/4"', ends: [{ eq: 'R1', port: 'return' }, { eq: 'B1', port: 'flow' }] } },
+      { type: 'line', x1: 600, y1: -2, x2: 4800, y2: -2, mep: { role: 'edge', o: -1, w: 11, r: 'p1', k: 'pipe', mode: 'double', svc: 'HF', size: '3/4"' } },
+      { type: 'poly', pts: [{ x: 3000, y: 3000, b: 0 }, { x: 3000, y: 3500, b: 1 }, { x: 3400, y: 3500, b: -1 }, { x: 3800, y: 3500, b: 0 }], mep: { role: 'cl', r: 'd1', k: 'duct', mode: 'flex', svc: 'SA', size: 'Ø160', kind: 'flex', z: 2800, ends: [{ eq: 'D1', port: 'neck' }, null] } },
+      { type: 'poly', pts: [[0, 6000], [2000, 6000]], mep: { role: 'cl', r: 'd2', k: 'duct', mode: 'single', svc: 'RA', size: '300x200' } },
+      { type: 'poly', pts: [[0, 7000], [2000, 7000]], mep: { role: 'cl', r: 'x1', k: 'pipe', mode: 'single', svc: 'REF', size: '3/4"' } },
+      { type: 'poly', pts: [[0, 8000], [2000, 8000]], mep: { role: 'cl', r: 'x2', k: 'pipe', mode: 'single', svc: 'ZZ', size: '3/4"' } },
+      { type: 'insert', x: 1, y: 1, rot: 0, mep: { role: 'sym', sym: 'ball', svc: 'HF', size: '3/4"', r: 'p1' } },
+    ];
+    const plan = F2.planFrom2d(ents);
+    if (process.env.DBG) console.log(JSON.stringify(plan.runs.map((r) => ({ k: r.kind, s: r.system, sz: r.size, pts: r.points, ends: r.ends, j: r.joined }))), JSON.stringify(plan.skipped));
+    const kinds = plan.equipment.map((e) => e.kind).sort().join();
+    ok(kinds === 'boiler_wall,diffuser,manifold,radiator', 'converter: radiator, boiler_wall, manifold and diffuser become BimCraft equipment', kinds);
+    const bwp = plan.equipment.find((e) => e.kind === 'boiler_wall'), rdp = plan.equipment.find((e) => e.kind === 'radiator'), mfp = plan.equipment.find((e) => e.kind === 'manifold');
+    ok(bwp.z === 1200 && rdp.z === 150 && near(bwp.rot, 180, 1e-9) && near(bwp.y, 150, 1e-6) && mfp.values.outlets === '4' && mfp.values.pitch === 100 && rdp.values.length === 1000, 'default heights (boiler 1200, radiator 150), the boiler turned 180 with its back on the wall edge, manifold of 4 outlets at the 2D pitch');
+    const flexP = plan.runs.find((r) => r.flex), rigid = plan.runs.find((r) => r.kind === 'duct' && !r.flex), pipeP = plan.runs.find((r) => r.kind === 'pipe');
+    ok(flexP && flexP.shape === 'round' && flexP.w === 160 && flexP.points.slice(1).every((q) => q[2] === 2800) && flexP.points.length === 3, 'the flexible duct: round 160, its stored z 2800 (the first point is the diffuser neck), the sampled corners kept (3 points)', flexP && flexP.points.length);
+    ok(rigid && rigid.shape === 'rect' && rigid.w === 300 && rigid.h === 200 && rigid.points[0][2] === 2700 && pipeP && pipeP.points.some((q) => q[2] === 300) && pipeP.system === 'hhw' && pipeP.size === '3/4', 'a duct with no z goes at 2700, a pipe at 300; HF is heating (hhw), "3/4\"" is NPS 3/4');
+    ok(pipeP.points.length >= 2 && near(pipeP.points[pipeP.points.length - 1][0], 4790, 100) || pipeP.joined.some(Boolean), 'the double-line pipe is rebuilt from its +1 edge (centre line 11 below it)');
+    ok(plan.runs.some((r) => r.kind === 'pipe' && r.ends[0]?.eq === rdp.guid && r.ends[1]?.eq === bwp.guid) && plan.summary.joined >= 3, 'runs are joined to the ports they ended on (radiator return, boiler flow, diffuser neck): ' + plan.summary.joined + ' ends');
+    const why = (w) => plan.skipped.filter((x) => x.why === w).map((x) => x.what).join(' / ');
+    ok(why('mep.f2d.why.nokind').includes('exchanger') && why('mep.f2d.why.nokind').includes('nothing') && why('mep.f2d.why.service').includes('REF') && why('mep.f2d.why.service').includes('ZZ') && why('mep.f2d.why.sym').includes('ball'), 'skipped with a reason: heat exchanger and an unknown key (no kind), refrigerant and a user service (no system), the valve symbol', JSON.stringify(plan.skipped));
+    const C = await building(), gc = C.levels[0].guid, wc = C.w, n1 = C.ed.changes.length;
+    C.ed.modelChange(F2.buildFrom2d(plan, gc), { label: 'Build 3D' });
+    const eqC = EQ.readEquipment(wc()), rsC = M.readRuns(wc());
+    ok(C.ed.changes.length === n1 + 1 && eqC.length === 4 && rsC.length === plan.runs.length && rsC.some((r) => r.flex), 'placed in ONE undo step: 4 pieces of equipment and ' + rsC.length + ' runs, the flexible one flexible');
+    ok(rsC.filter((r) => r.ends.some(Boolean)).length >= 2 && rsC.every((r) => r.parts.length >= 1), 'the runs carry their equipment ends and their parts');
+    txt = dec(C.ed.save());
+    ok(!danglingRefs(txt).length && count(txt, /IFCRELCONNECTSPORTS\(/g) >= 2, 'the file is whole: no dangling references; ports connected', count(txt, /IFCRELCONNECTSPORTS\(/g));
+    C.ed.undo();
+    ok(EQ.readEquipment(wc()).length === 0 && M.readRuns(wc()).length === 0, 'one undo takes all of it away');
+    ok(F2.entitiesFromJson(JSON.stringify({ entities: ents })).length === ents.length && F2.entitiesFromJson('nope') === null, 'a JSON list of the records reads back; anything else is refused');
+    const js = JSON.stringify({ role: 'equip', eq: 'radiator', p: { a: 800, b: 100 }, uid: 'u1' });
+    const viaX = F2.recordOf({ type: 'INSERT', xdata: { CC_MEPDRAFT: [[1000, 'CCDATA'], [1070, 1], [1070, 151], [1000, js.slice(0, 20)], [1000, js.slice(20)]] } });
+    ok(viaX && viaX.eq === 'radiator' && viaX.p.a === 800 && viaX.uid === 'u1', 'a record as CadCraft writes it into DXF (CC_MEPDRAFT: CCDATA, two integers, the JSON in 1000 strings) is read');
+    const rd = plan.equipment.find((e) => e.kind === 'diffuser');
+    ok(F2.MAP_EQ.diffuser_round.kind === 'diffuser_round' && EQ.buildEquipment('diffuser_round', {}).built.ports[0].shape === 'round' && EQ.EQUIPMENT.diffuser_round.cls[2] === 'DIFFUSER', 'a round diffuser is a round kind of its own (IfcAirTerminal DIFFUSER, round neck)');
+  }
+
   // ============================================================================================ outside readers
   const py = [path.join(ROOT, 'tools/detailcraft-test/venv/bin/python'), path.join(ROOT, 'tools/bimcraft-test/venv/bin/python')].find((p) => fs.existsSync(p));
   if (!py) console.log('  --   no venv with ifcopenshell: IfcOpenShell checks skipped');

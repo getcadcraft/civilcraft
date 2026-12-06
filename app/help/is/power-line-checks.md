@@ -2,7 +2,7 @@
 title: Athuganir á raflínum
 summary: Það sem CivilCraft athugar á hverri línu og kapli, alltaf uppfært: lágmarksfjarlægðir, bil milli leiðara, sveiflu, lyftikraft, álag á möstur og stærðir, tengihluti, strekkivíra, undirstöður, vantandi gögn, tengingar, ofálag og spennufall.
 keywords: athuganir, lágmarksfjarlægð, fjarlægð yfir jörðu, hindrun, þverun, fasabil, sveifla einangrara, lyftikraftur, álag á mastur, nafnálag, stærðir, undirstaða, strengur, strekkivír, stag, tengihlutur, þverslá, spennufall, ofálag, vantandi gögn, aftengt
-from: e6a0da47
+from: 414c878e
 ---
 
 **Athuganir** í kaflanum Raflínur sýnir hvert vandamál, rautt fyrir það sem stenst ekki og gult fyrir viðvaranir. Smelltu á eitt þeirra til að velja línuna, mastrið, kapalinn eða búnaðinn sem það varðar; mistakandi möstur og bil eru auðkennd með rauðum hring á grunnmyndinni meðan vinnusvæðið er opið.

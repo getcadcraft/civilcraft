@@ -2,7 +2,7 @@
 title: Styliser une couche par un attribut
 summary: Colorer les entités d'une couche SIG selon les valeurs d'un champ (une couleur par valeur, ou par plages de nombres), dimensionner les points selon un nombre, teinter les polygones et afficher une légende sur le plan.
 keywords: symbologie, style, couleur, par catégories, gradué, valeurs uniques, intervalle égal, quantile, ruptures naturelles, jenks, rampe, daltonisme, légende, taille, points, choroplèthe, classes, sig
-from: a3a69add
+from: 258e935b
 ---
 
 Ouvrez le menu à **trois points** de la couche dans la liste des couches SIG, et choisissez {{ui:Style by attribute…}}.

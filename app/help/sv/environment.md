@@ -2,7 +2,7 @@
 title: Skugga, solenergi och utomhuskomfort
 summary: Studera skuggan dina volymer kastar över en dag eller en säsong, se en animation av den, räkna ut hur mycket el solpaneler på taken och väggarna skulle ge under ett typiskt år, se hur bekväm gatan bredvid en byggnad är (UTCI) och få en översiktlig avläsning av vindkomforten för fotgängare.
 keywords: skuggstudie, skugga, soltimmar, animation, solenergi, PV, solcell, paneler, avkastning, kWh, EPW, väderfil, UTCI, termisk komfort, utomhuskomfort, värmestress, vind
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Avsnittet **Miljö** ligger under **Soltimmar** i en volyms **Egenskaper**. Det använder de volymer du har ritat som byggnader.

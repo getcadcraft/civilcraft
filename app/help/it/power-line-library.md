@@ -2,7 +2,7 @@
 title: La libreria delle linee elettriche
 summary: Creare propri conduttori, cavi interrati, sostegni, apparecchiature e tipi di trincea, in categorie che si scelgono, e condividerli come file.
 keywords: libreria, conduttore, cavo, palo, sostegno, mensola, isolatore, accessorio, tirante, strallo, trasformatore, armadio, giunto, trincea, categoria, csv, importa, esporta
-from: 88733744
+from: 9e2c8f92
 ---
 
 La sezione **Libreria** dell'area di lavoro Linee elettriche contiene ogni elemento che una linea o un cavo può usare. Nulla al suo interno è legato a un paese o a un produttore: si creano gli elementi con cui si lavora.

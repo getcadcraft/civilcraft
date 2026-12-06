@@ -197,6 +197,6 @@ export function hammer(spec) {
     T.push(t); Hval.push(Hh[N]); Qval.push(Q[N]); Hmid.push(Hh[N >> 1]);
     if (Hh[N] > Hmax) { Hmax = Hh[N]; tMax = t; } for (const hv of Hh) if (hv < Hmin) Hmin = hv;
   }
-  if (Hv != null && Hmin < Hv) problems.push(prob('hammer.cavitation', 'error', `The head falls to ${Hmin.toFixed(1)} m, below the vapour head ${Hv.toFixed(1)} m: the liquid column can separate and this model (no column separation) is not valid after that moment.`, 'hammer'));
+  if (Hv != null && Hmin < Hv) problems.push(prob('hammer.cavitation', 'error', `The head falls to ${Hmin.toFixed(1)} m, below the vapor head ${Hv.toFixed(1)} m: the liquid column can separate and this model (no column separation) is not valid after that moment.`, 'hammer'));
   return { t: T, Hvalve: Hval, Qvalve: Qval, Hmid, Hmax, Hmin, tMax, period: 4 * L / a, steady: Hv0, dtStep: dt, pressureMax: rho * G * Hmax, problems };
 }

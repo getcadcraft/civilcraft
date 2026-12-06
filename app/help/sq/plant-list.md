@@ -2,7 +2,7 @@
 title: Lista e bimëve
 summary: Rreth 420 bimë të zakonshme të klimës së butë dhe mesdhetare me madhësitë, qëndrueshmërinë, dritën dhe ujin e tyre, të kërkueshme në çdo gjuhë, plus lista juaj e vetme e ruajtur me projektin.
 keywords: lista e bimëve, baza e bimëve, specie, emri botanik, emri i zakonshëm, paleta e bimëve, listë fidanishtesh, zona e qëndrueshmërisë, csv, importo bimët, eksporto bimët, bimët e mia, listë pemësh, listë shkurresh, bibliotekë bimësh
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Seksioni **Bimët** i panelit të majtë liston çdo bimë që mund të vendosni. Klikoni një për të parë madhësitë e saj dhe për ta bërë bimën që përdorin **Bimë**, **Shtrat** dhe **Gardh gjelbër**.

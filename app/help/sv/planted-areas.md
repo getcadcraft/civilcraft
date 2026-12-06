@@ -2,7 +2,7 @@
 title: Planterade ytor: gräsmattor, bäddar, ängar, marktäckare
 summary: Planterade ytor som objekt med uppbyggnad (matjord, täckmaterial, membran, kantning), växtblandning och valfri färdig nivå; de klipper sig själva runt beläggningar, murar och trappor, och ger nettoarea, volymer, kantlängd och växtantal.
 keywords: planterad yta, gräsmatta, gräs, bädd, kant, äng, marktäckare, matjord, täckmaterial, membran, ogräsduk, kantning, färdig nivå, mängder, nettoarea, klipp
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Ytor}} i gruppen Landskap ritar en **gräsmatta**, **planterad bädd**, **äng** eller **marktäckare**: klicka på dess hörn och tryck på {{key:Enter}}. En bädd eller marktäckare startar fylld med växten som valts i avsnittet Växter; en gräsmatta har inga växter.

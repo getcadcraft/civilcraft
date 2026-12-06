@@ -2,7 +2,7 @@
 title: Záznamy rastlín, kultivary a dodané veľkosti
 summary: Zoznam rastlín vášho projektu ako tabuľka: kultivary, dodané veľkosti (kontajner, koreňový bal, obvod, čistý kmeň), hustota, poznámky k špecifikácii, CSV dovnútra a von; každá umiestnená rastlina uvádza veľkosť; značky rastlín podľa mierky a vaše vlastné značky a 3D modely.
 keywords: tabuľka rastlín, databáza rastlín, kultivar, odroda, dodaná veľkosť, kontajner, koreňový bal, holý koreň, obvod kmeňa, čistý kmeň, hustota, rastliny na meter štvorcový, špecifikácia, poznámky k špecifikácii, značka rastliny, blok, vlastná značka, 3D rastlina, úroveň detailu, mierka
-from: 12251beb
+from: 45a1647d
 ---
 
 Otvorte {{ui:Plant table}} z ponuky {{ui:More}} v skupine Krajina alebo z časti Rastliny. Každý riadok je záznam rastliny v zozname tohto projektu (záznam zo zoznamu rastlín sa skopíruje, keď ho pridáte). Každá úprava sa kontroluje rovnako ako importovaný súbor a je jedným krokom späť.

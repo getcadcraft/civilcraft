@@ -2,7 +2,7 @@
 title: Výpočet splaškových prietokov a kontrola kanalizácie
 summary: Zadajte ľudí a plochu, ktoré vstupujú do každej šachty splaškovej siete; CivilCraft ich zosčíta po sieti nadol, vypočíta špičkový prietok so špičkovým súčiniteľom a infiltráciou a skontroluje kapacitu a rýchlosť každého potrubia.
 keywords: splašková, kanalizácia, splašková kanalizácia, odpadová voda, výpočtový prietok, špičkový prietok, špičkový súčiniteľ, Harmon, Babbitt, infiltrácia, počet obyvateľov, na obyvateľa, stupeň naplnenia, samočistenie, rýchlosť, dimenzovanie potrubia, výpočtový list
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Splaškové výpočtové prietoky fungujú na [sieti potrubí](topic:pipe-network), keď jej {{ui:Typ}} je {{ui:Splašková}}. Keď nič nie je vybrané, pravý panel potom zobrazuje **Splaškové výpočtové prietoky**, kde dažďová sieť zobrazuje odvodnenie dažďovej kanalizácie.

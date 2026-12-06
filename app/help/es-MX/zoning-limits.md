@@ -2,7 +2,7 @@
 title: Comparar volúmenes con los límites de zonificación que usted escribe
 summary: Escriba los retiros de un predio lindero por lindero, una altura máxima, un plano de cielo, un coeficiente de edificabilidad y una ocupación, vea la envolvente construible en el plano y lea qué volúmenes incumplen qué límite.
 keywords: zonificación, retiro, retiros, frontal, lateral, posterior, envolvente, área construible, altura máxima, plano de cielo, coeficiente de edificabilidad, ocupación, predio, lote, reglamento
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft no trae ningún código de zonificación.** No conoce las reglas de ninguna ciudad ni incluye una biblioteca de ellas. Cada número de esta página es uno que usted escribe, tomado de su propio reglamento, y cada resultado dice que se mide contra los límites que usted escribió. Es una forma de ver cómo los límites de un predio dan forma a un edificio, no un dictamen sobre si un diseño está permitido.

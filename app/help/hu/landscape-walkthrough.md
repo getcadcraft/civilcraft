@@ -2,7 +2,7 @@
 title: Kert tervezése az elejétől a végéig
 summary: A tájépítész tíz lépése a felméréstől a közzétételi készletig, azzal, amit a Tájépítészeti munkaterület az egyes lépésekhez ma tesz, és amit még nem tesz.
 keywords: oktatóanyag, bemutató, hogyan, kerttervezés, tájtervezés, első lépések, példa, minta, lépésről lépésre, felmérés, vonalrajz, terep, ültetés, kimutatás, lapok, közzététel, egy projekt
-from: 87900bf5
+from: 505abd96
 ---
 
 A tájtervezés körbe jár: felmérés, vázlat, vonalrajz, terep, területek, szintek, ültetés, kimutatások, lapok, aztán vissza. Ez a tíz lépés, és az, ami az egyes lépésekhez létezik. Ahol egy lépésnél hiány van, az a végén a **Még nincs elkészítve** részben van megnevezve, nem elrejtve a lépésben.

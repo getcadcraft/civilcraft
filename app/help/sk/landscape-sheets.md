@@ -2,7 +2,7 @@
 title: Listy krajiny
 summary: Plány výsadby, úprav terénu a zavlažovania s ich legendami a detailný list rezov múrmi, skladbami dlažieb a schodiskami ako jedno PDF z vlastných listov CivilCraft.
 keywords: listy krajiny, plán výsadby, plán úprav terénu, plán zavlažovania, legenda, zoznam rastlín, detaily, rez múrom, detail dlažby, schodiská, pdf, vykreslenie, tlač, súbor výkresov
-from: 985bade6
+from: 7cba668c
 ---
 
 Krajina › Viac › {{ui:Listy krajiny…}} vytvorí jedno PDF s listami, ktoré označíte:

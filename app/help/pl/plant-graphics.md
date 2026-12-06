@@ -2,7 +2,7 @@
 title: Grafika roślin wg skali, własne symbole i rośliny 3D
 summary: Jak rośliny są rysowane w planie przy każdej skali rysunku i poziomie szczegółowości oraz jak rekord rośliny dostaje własny symbol (SVG albo blok DXF/DWG) i własny model 3D (OBJ, STL lub GLB).
 keywords: grafika roślin, symbol rośliny, symbol wg skali, poziom szczegółowości, szczegółowość, prosty okrąg, zarys, szczegółowy symbol, własny symbol, blok, svg, dxf, dwg, roślina 3D, własny model 3D, obj, stl, glb, gltf, model drzewa, rośliny w 3D
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Symbole w planie wg skali

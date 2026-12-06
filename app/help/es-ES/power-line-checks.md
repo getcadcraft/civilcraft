@@ -2,7 +2,7 @@
 title: Comprobaciones de líneas eléctricas
 summary: Lo que CivilCraft comprueba en cada línea y cable, siempre actualizado: distancias libres, separaciones, oscilación, arranque, cargas en apoyos y dimensionado, herrajes, tirantes, cimentaciones, datos que faltan, conexiones, sobrecargas y caída de tensión.
 keywords: comprobaciones, distancia libre, obstáculo, cruce, separación entre fases, oscilación, arranque, carga en apoyo, carga nominal, dimensionado, cimentación, tirante, herraje, cruceta, caída de tensión, sobrecarga, datos que faltan, desconectado
-from: e6a0da47
+from: 414c878e
 ---
 
 **Comprobaciones** en la sección Líneas eléctricas enumera todos los problemas: en rojo lo que falla y en ámbar las advertencias. Pulse uno para seleccionar la línea, el apoyo, el cable o el equipo al que se refiere; los apoyos y vanos que fallan se marcan con un círculo rojo en el plano mientras el espacio de trabajo está abierto.

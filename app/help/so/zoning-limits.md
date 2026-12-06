@@ -2,7 +2,7 @@
 title: Hubi tirooyinka marka loo eego xadadka aad qorto
 summary: Qor xadadka dhinaca loo dhowra ee lot-ka xariiq xariiq, xadka dhererka, qorshaha hooska-saamaynta, nisbada aagga dabaqa iyo daboolka; arag qaabka dhismaha ee la dhisi karo qorshaha, oo akhri tirooyinka jebiya xad kasta.
 keywords: qaabeyn, dhinaca loo dhowro, hore, dhinac, dhabar, qaabka, qaabka dhismaha, aagga la dhisi karo, xadka dhererka, qorshaha hooska, nisbada aagga dabaqa, FAR, daboolka, lot, parcel, xeer, hubinta xeerka
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft ma leh xeer qaabeyn oo gudaha ah.** Ma aqoonto xeerarka magaalo kasta ma-na keydiyo maktabad ah. Tirooyinka bogan kasta waa kuwa aad qortid, oo laga soo qaaday xeerkaaga, natiijo kasta wuxuu sheegaa in laga cabbiray xadadka aad qortay. Waa hab aad ku aragto sida xadadka lot-ka u qaabeeyaan dhismaha, ma aha go'aan ah in naqshadda la oggol yahay ama maya.

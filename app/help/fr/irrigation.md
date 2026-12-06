@@ -2,7 +2,7 @@
 title: Conception de l'irrigation
 summary: Un outil de calcul, non un plan certifié : arroseurs, canalisations latérales, conduite principale, vannes et lignes goutte-à-goutte sur le site ; zones déduites des canalisations ; perte de charge par Hazen–Williams, arroseur le plus défavorable, débit et pression par rapport à l'alimentation, débits de précipitation, durées d'arrosage, couverture et nomenclature.
 keywords: irrigation, arrosage, arroseur, aspersion, rotor, buse rotative, bulleur, goutte-à-goutte, ligne goutte-à-goutte, goutteur, vanne, zone, station, programmateur, conduite principale, canalisation latérale, point de raccordement, alimentation en eau, pression, psi, kpa, débit, gpm, perte par frottement, hazen williams, débit de précipitation, durée d'arrosage, couverture, tête à tête, nomenclature
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

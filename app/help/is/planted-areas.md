@@ -2,7 +2,7 @@
 title: Gróðursvæði: grasflatir, beð, engi, þekjugróður
 summary: Gróðursvæði sem hlutir með uppbyggingu (yfirborðsjarðvegur, mulningur, himna, kantfrágangur), plöntublöndu og valfrjálsu lokakóta; þau klippa sig sjálf í kringum hellulögn, veggi og þrep, og gefa nettóflatarmál, rúmmál, lengd kantfrágangs og plöntutalningu.
 keywords: gróðursvæði, grasflöt, torf, beð, jaðar, engi, þekjugróður, yfirborðsjarðvegur, mulningur, himna, illgresisdúkur, kantfrágangur, lokakóti, magn, nettóflatarmál, klipping
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Svæði}} í Landslags-hópnum teiknar **grasflöt**, **gróðursett beð**, **engi** eða **þekjugróður**: smelltu á hornin og ýttu á {{key:Enter}}. Beð eða þekjugróður byrjar fyllt með plöntunni sem valin er í hlutanum **Plöntur**; grasflöt hefur engar plöntur.

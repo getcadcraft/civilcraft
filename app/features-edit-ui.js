@@ -265,9 +265,9 @@ export function createFeatureExtras(ctx, { find, edit }) {
     });
     return ids;
   }
-  function editBlock(f) {
-    const id = f.id, u = unitOf(U());
-    const btn = (attr, icon, label, fn) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', [attr]: '', onclick: fn }, el('i', { className: 'bi ' + icon, 'aria-hidden': 'true' }), ' ', label);
+  /** FX.802: the five edits as functions of one line's id (the Feature lines commands run them after the line is picked; editBlock's buttons too). */
+  function editActions(id) {
+    const u = unitOf(U());
     const need = () => { if (others(id).length) return true; ctx.say(t('fl.ed.need.other')); return false; };
     const trim = () => { if (!need()) return; ctx.armPick(t('fl.ed.pick.cutter'), (pt) => {
       const g = nearestOther(id, pt);
@@ -309,11 +309,17 @@ export function createFeatureExtras(ctx, { find, edit }) {
       ctx.say(r.gap > 1e-3 ? t('fl.ed.join.gap', { name: g.name, d: fixed(r.gap, 2), dz: fixed(r.dz, 2), u: u.short }) : t('fl.ed.join.done', { name: g.name }) + (Math.abs(r.dz) > 0.005 ? ' ' + t('fl.ed.join.step', { dz: fixed(r.dz, 2), u: u.short }) : ''));
     }); };
     const reverse = () => { if (edit(id, t('fl.undo.reverse'), (x) => reverseFeature(x))) ctx.say(t('fl.ed.reverse.done')); };
+    return { trim, extend, brk, join, reverse };
+  }
+  function editBlock(f) {
+    const id = f.id, a = editActions(id);
+    const btn = (attr, icon, label, fn) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', [attr]: '', onclick: fn }, el('i', { className: 'bi ' + icon, 'aria-hidden': 'true' }), ' ', label);
     return [el('h3', { className: 'cv-h3' }, t('fl.ed.head')),
-      el('div', { className: 'cv-actions', 'data-fl-edit': '' }, btn('data-fl-trim', 'bi-scissors', t('fl.ed.trim'), trim), btn('data-fl-extend', 'bi-arrow-bar-right', t('fl.ed.extend'), extend),
-        btn('data-fl-break', 'bi-slash-lg', t('fl.ed.break'), brk), btn('data-fl-join', 'bi-link-45deg', t('fl.ed.join'), join), btn('data-fl-reverse', 'bi-arrow-left-right', t('fl.ed.reverse'), reverse)),
+      el('div', { className: 'cv-actions', 'data-fl-edit': '' }, btn('data-fl-trim', 'bi-scissors', t('fl.ed.trim'), a.trim), btn('data-fl-extend', 'bi-arrow-bar-right', t('fl.ed.extend'), a.extend),
+        btn('data-fl-break', 'bi-slash-lg', t('fl.ed.break'), a.brk), btn('data-fl-join', 'bi-link-45deg', t('fl.ed.join'), a.join), btn('data-fl-reverse', 'bi-arrow-left-right', t('fl.ed.reverse'), a.reverse)),
       el('p', { className: 'cv-note' }, t('fl.ed.note'))];
   }
 
-  return { curveBar, syncCurveBar, armRadiusPoint, radiusPoint, resolve, draftOverlay, grip, overlayMarks, arcCell, radiusAt, removePi, curvesBlock, editBlock, radius, replaceWith };
+
+  return { curveBar, syncCurveBar, armRadiusPoint, radiusPoint, resolve, draftOverlay, grip, overlayMarks, arcCell, radiusAt, removePi, curvesBlock, editBlock, editActions, radius, replaceWith };
 }

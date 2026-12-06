@@ -2,7 +2,7 @@
 title: Velg, kopier og lim inn målepunkter
 summary: Velg målepunkter med klikk, Shift og en boks, eller alle samtidig; kopier, klipp ut, lim inn, lim inn på samme sted, dupliser og slett dem med nye punktnumre som aldri kolliderer; lim inn punktrader til og fra et regneark.
 keywords: kopier, lim inn, klipp ut, dupliser, slett punkter, velg punkter, velg alle, boksvalg, vindu, utklippstavle, regneark, csv, nummerer på nytt, punktnumre, lim inn på samme sted, klon, utsetting
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Målepunkter kan kopieres og limes inn i et prosjekt, mellom prosjekter i to nettleserfaner, og til og fra et regneark. Hver endring er én angrehandling, og terrengmodellen bygges om fra de nye punktene med én gang.

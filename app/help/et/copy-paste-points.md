@@ -2,7 +2,7 @@
 title: Mõõdistuspunktide valimine, kopeerimine ja kleepimine
 summary: Vali mõõdistuspunkte klõpsu, Shifti ja kastiga või kõik korraga; kopeeri, lõika, kleebi, kleebi samasse kohta, dubleeri ja kustuta neid uute, kunagi kattumata punktinumbritega; kleebi punktiridu tabelarvutusest ja tabelarvutusse.
 keywords: kopeeri, kleebi, lõika, dubleeri, kustuta punktid, vali punktid, vali kõik, kastvalik, aken, lõikelaud, tabelarvutus, csv, nummerda uuesti, punktinumbrid, kleebi samasse kohta, kloon, väljamärkimine
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Mõõdistuspunkte saab kopeerida ja kleepida projekti sees, kahe CivilCrafti brauseri vahekaardi vahel ning tabelarvutusse ja sealt. Iga muudatus on üks võtmistagasi samm ning pind koostatakse uutest punktidest kohe uuesti.

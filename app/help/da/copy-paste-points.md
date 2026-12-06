@@ -2,7 +2,7 @@
 title: Vælg, kopiér og sæt målepunkter ind
 summary: Vælg målepunkter ved klik, med Shift og et felt, eller alle på én gang; kopiér, klip, sæt ind, sæt ind på samme sted, duplikér og slet dem med nye punktnumre, der aldrig kolliderer; sæt punktrækker ind fra og ud til et regneark.
 keywords: kopiér, sæt ind, klip, duplikér, slet punkter, vælg punkter, vælg alle, boksvalg, vindue, udklipsholder, regneark, csv, nummerér om, punktnumre, sæt ind på samme sted, klon, udsætning
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Målepunkter kan kopieres og indsættes i et projekt, mellem projekter i to browserfaner og til og fra et regneark. Hver ændring er ét fortrydelsestrin, og overfladen bygges straks om fra de nye punkter.

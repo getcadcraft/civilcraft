@@ -2,7 +2,7 @@
 title: Kontroller för kraftledningar
 summary: Vad CivilCraft kontrollerar på varje lina och kabel, alltid uppdaterat: fri höjd, avstånd, utsving, uppåtlyft, last på stöd och dimensionering, beslag, stag, grunder, saknade data, anslutningar, överlast och spänningsfall.
 keywords: kontroller, fri höjd, hinder, korsning, fasavstånd, isolatorutsving, uppåtlyft, last på stöd, nominell last, dimensionering, grund, stag, barduner, beslag, tvärarm, spänningsfall, överlast, saknade data, frånkopplad
-from: e6a0da47
+from: 414c878e
 ---
 
 **Kontroller** i avsnittet Kraftledningar listar varje problem, rött för det som inte klarar kravet och gult för varningar. Klicka på ett för att markera linan, stödet, kabeln eller utrustningen det gäller; stöd och spann som inte klarar kraven ringas in i rött i planen medan arbetsytan är öppen.

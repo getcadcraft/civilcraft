@@ -2,7 +2,7 @@
 title: Rautatieradan suunnittelu
 summary: Tee linjauksesta rautatie: siirtymäkaaret (klotoidi, kuutioparabeli, Bloss, Helmert, siniaallon puolijakso, sini), kunkin kaaren ylikorotus tasapainoylikorotuksineen, ylikorotusvaje ja -ylitys, ylikorotuksen ja radan geometrian rajat varoituksina, vaihteet ja ristikytkennät paalun mukaan, linjaa pitkin pyyhkäistävä vapaatilan rajaus sekä rata kiskoineen, pölkkyineen ja ballastikerroksineen käytävänä pohjakuvassa, leikkauksissa, pituusleikkauksessa, 3D-näkymässä ja määrissä.
 keywords: rautatie, rata, raide, juna, metro, raitiotie, ylikorotus, ylikorotusvaje, ylikorotusylitys, tasapainoylikorotus, siirtymä, siirtymäkaari, klotoidi, kuutioparabeli, Bloss, Helmert, siniaallon puolijakso, kosini, raideleveys, normaaliraideleveys, leveä raideleveys, metriraide, kapearaide, ratapölkky, pölkky, ballasti, alaballasti, ratapohja, reunaosa, raiteiden keskiväli, 60E1, 54E1, UIC60, 115RE, 136RE, ylikorotuksen kaltevuus, ylikorotuksen muutosnopeus, vaihde, kielekkeet, ristikytkentä, sydän, sydänluku, johtoväli, sulkukaari, haaran nopeus, vapaatila, vapaatilan rajaus, rakennusrajoite, kinemaattinen rajaus, laituri, laiturivälys, kaltevuus, pystykaari, vähimmäissäde, LandXML-ylikorotus
-from: 99de9745
+from: f67a6f13
 ---
 
 Mikä tahansa linjaus voi olla rautatieraide. Sen kaarteet saavat silloin siirtymät ja ylikorotuksen (kiskojen ylikorotus), ja sen käytävä rakennetaan radaksi: kiskot pölkyillä ballastikerroksen päällä, tasattuna maahan kuten tie. Vaihteet ja ristikytkennät sijoitetaan paalun mukaan, ja vapaatilan rajaus voidaan pyyhkäistä pitkin linjaa ja tarkistaa radan vieressä olevia kohteita vastaan.

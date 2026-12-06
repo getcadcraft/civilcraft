@@ -69,7 +69,7 @@ const STD = [{ from: 0, L: { uses: [{ tpl: 'tp1' }], end: { tpl: 'tp4' } }, R: {
 
 section('templates: examples, untrusted input, problems, files');
 {
-  ok(EX.length === 8 && EX.every((x) => x.check === true && x.source === 'example'), 'eight examples, every one marked for checking by an engineer');
+  ok(EX.length === 9 && EX.every((x) => x.check === true && x.source === 'example'), 'nine examples (0.13: + gravel), every one marked for checking by an engineer');
   ok(['ex-curb', 'ex-walk', 'ex-wall', 'ex-ditch'].every((id) => EX.some((x) => x.id === id)), 'the asked examples: curb and gutter, sidewalk, retaining wall, ditch');
   ok(EX.every((x) => TP.templateProblems(x).length === 0), 'no example has a problem');
   ok(TP.endKind(EX.find((x) => x.id === 'ex-wall')) === 'wall' && TP.endKind(EX.find((x) => x.id === 'ex-ditch')) === 'daylight' && TP.endKind(EX.find((x) => x.id === 'ex-curb')) === null, 'end kinds: wall, daylight (ditch), none (curb)');
@@ -90,7 +90,7 @@ section('templates: examples, untrusted input, problems, files');
   ok(TP.templateProblems(TP.cleanTemplate({ name: 'n', points: [{ code: 'A', from: '0', kind: 'slope', dx: 1, slope: 0 }] })).some((p) => p.code === 'notop'), 'no top point is a problem');
   ok(TP.templateProblems(TP.cleanTemplate({ name: 'n', kind: 'pavement', points: [{ code: 'A', from: '0', kind: 'daylight', top: true }] })).some((p) => p.code === 'pavementends'), 'a pavement template that ends on the ground is a problem');
   const f = TP.templatesFile(EX), back = TP.readTemplatesFile(JSON.parse(JSON.stringify(f)), 'ft');
-  ok(f.format === 'cadcraft-corridor-templates' && f.version === 1 && back.templates.length === 8 && back.templates.every((x) => x.source === 'file'), 'the .cctemplates.json file round-trips the examples');
+  ok(f.format === 'cadcraft-corridor-templates' && f.version === 1 && back.templates.length === 9 && back.templates.every((x) => x.source === 'file'), 'the .cctemplates.json file round-trips the examples');
   ok(JSON.stringify(back.templates.map(({ source, ...x }) => x)) === JSON.stringify(EX.map(({ source, ...x }) => x)), 'byte for byte the same templates after the trip');
   ok(TP.readTemplatesFile({ format: 'x' }).notes[0].code === 'notfile' && TP.readTemplatesFile({ format: TP.TPL_FORMAT, version: 2 }).notes[0].code === 'newer', 'not a template file / a newer version: said, nothing read');
   ok(TP.readTemplatesFile({ format: TP.TPL_FORMAT, version: 1, templates: [EX[0], null, 'x'] }).notes[0]?.vars?.n === 2, 'unreadable templates in a file are counted');

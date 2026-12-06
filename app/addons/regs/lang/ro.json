@@ -106,6 +106,8 @@
   "regs.auth.community": "Comunitate",
   "regs.where.egress": "Ușă de evacuare",
   "regs.where.guard": "Gardă",
+  "regs.where.door": "Ușă",
+  "regs.where.ramp": "Rampă",
   "regs.sheet.button": "Fișă rezumat a reglementărilor",
   "regs.sheet.title": "Rezumatul reglementărilor",
   "regs.sheet.file": "rezumat reglementari",

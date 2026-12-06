@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file: the limits table. `standard` and the two `where` documents are citations, as written; the notes on unchecked limits and the unit words are read by key in panel.js (plcprog.limit.where.<key>, plcprog.limit.unit.<unit>), the text here is their English source. */
 /**
  * ba.js — a building automation planner (0.12 EC.18): group addresses, bus lines with their device limits, and object lists, with checks.
  * A planning aid: it counts, adds and compares with limits. It does not commission anything and replaces no vendor tool.

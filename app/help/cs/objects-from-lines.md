@@ -2,7 +2,7 @@
 title: Objekty z čar, zůstávají propojené
 summary: Vytvořte z čáry dlažbu, osázenou plochu, záhon, živý plot, cestu, zeď, obrubník, schody, rampu, plošinu, příkop nebo hranovou čáru; objekt sleduje pohyb čáry, dokud propojení nezrušíte.
 keywords: z čáry, čáry, DWG, DXF, propojení, propojený, sledovat, obnovit, zrušit propojení, hranová čára, hranová čára z čáry, importovaná vrstva, obrys, supercad studio, kreslicí čára
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Z čáry}} (Krajina › {{ui:Více}}): klikněte na čáru, nebo na čáru či obrys importované vrstvy DWG/DXF. Uzavřená čára může vytvořit dlažbu, trávník, osázený záhon, louku, půdní pokryv, záhon nebo plošinu; otevřená čára cestu, zeď, obrubník, schody (jejich první a poslední bod), rampu, živý plot nebo příkop. Oba druhy mohou vytvořit **hranovou čáru**, kromě samotné hranové čáry.

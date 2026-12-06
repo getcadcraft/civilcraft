@@ -16,13 +16,14 @@ import { dockedCommandLine } from './app-cmdline.js';
 import { el, store, words, clampInt, bool, oneOf, mark } from './app-block-core.js';
 
 export const MODES = ['docked', 'float', 'window', 'hidden'];
+export const SPANS = ['drawing', 'window'];   // 0.13 LY.1: the layout says how far a docked line reaches
 export const WIDTH = { min: 20, max: 60, def: 34 };
 /** Keep a float position inside the box (fractions 0..1 of the drawing area, the field never leaves it). */
 export const clampPos = (p) => ({ x: Math.min(1, Math.max(0, Number.isFinite(p?.x) ? p.x : 0.5)), y: Math.min(1, Math.max(0, Number.isFinite(p?.y) ? p.y : 0.9)) });
 
 export const block = {
   kind: 'commandline', family: 'overlays', places: ['stage-bottom', 'bottom', 'float'], needs: [],
-  opts: { history: bool, log: bool, width: (v) => (Number.isInteger(v) && v >= WIDTH.min && v <= WIDTH.max ? v : undefined), mode: oneOf(MODES) },
+  opts: { history: bool, log: bool, width: (v) => (Number.isInteger(v) && v >= WIDTH.min && v <= WIDTH.max ? v : undefined), mode: oneOf(MODES), span: oneOf(SPANS) },
   mount(host, region, o = {}) {
     const T = words(host), app = host.app || '', st = store(app);
     // 0.10 UI.17: ONE command line. An app that has its own (CadCraft's bar with its history, size and float) keeps it; this block then adds no second field.
@@ -36,7 +37,7 @@ export const block = {
     const log = o.log ? el('button', { type: 'button', className: 'blk-cmd-log', 'aria-label': T('shell.cmd.log'), title: T('shell.cmd.log'), 'aria-expanded': 'false' }, '▴') : null;
     const input = form.querySelector('input') || null;
     wrap.style.setProperty('--blk-cmd-w', clampInt(o.width, WIDTH.min, WIDTH.max, WIDTH.def) + 'rem');
-    wrap.append(grip, form, log);
+    wrap.append(grip, form, ...(log ? [log] : []));   // 0.13: append(null) prints the word "null" (it showed beside the line when `log` was not asked for)
     let win = null, popout = null;
     import('./app-windows.js').then((m) => { popout = m.popout; }).catch(() => { /* no window service: the window mode stays docked */ });   // loaded at mount, so a click can open the window at once; a DOM-free test never pulls the icon module in
     const parentFor = (m) => (m === 'float' ? (host.stage || region) : region);

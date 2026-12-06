@@ -2,7 +2,7 @@
 title: Valori de pornire și marcaje
 summary: Fiecare valoare cu care pornește CivilCraft, pentru proiecte noi, afișare, axul traseului, platforme, coridoare, rețele de conducte, volume și trasare, și care dintre ele sunt marcaje de înlocuit.
 keywords: valori implicite, setări, valori de pornire, marcaje, criterii de proiectare, standarde, reguli, ipoteze
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft nu are o casetă de setări sau un șablon. Acestea sunt valorile cu care pornesc lucrurile. Valorile marcate **marcaj** nu sunt luate dintr-un standard: înlocuiți-le cu criteriile proiectului dumneavoastră înainte de a vă baza pe o verificare sau pe o cantitate.

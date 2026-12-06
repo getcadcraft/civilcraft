@@ -2,7 +2,7 @@
 title: Exporter le site 3D en USD
 summary: Écrire la vue 3D du site (surfaces, lignes, tracés, canalisations et points topographiques) en USD, à l'échelle réelle et aux coordonnées réelles.
 keywords: usd, usda, usdc, usdz, openusd, exportation, 3d, site, surface, tracé, points topographiques, coordonnées, assemblage de scène
-from: e7be08ec
+from: 4dc192f0
 ---
 
 Dans la vue 3D, {{ui:USD}} à côté de {{ui:GLB}} et {{ui:OBJ}} écrit ce que la vue affiche en USD.

@@ -2,7 +2,7 @@
 title: Sahədə günəş saatlarını hesablayın
 summary: Gün (və ya mövsüm) və saat qurşağı seçin, hər kütlənin hər divarında və onların ətrafındakı torpaqda birbaşa günəş saatlarını görün; torpaq planda çəkilir, rəqəmlər CSV kimi.
 keywords: günəş, günəş saatları, kölgə, günəş əlçatanlığı, gündüz saatları, fasad, divar, mövsüm, gündönümü, bərabərgecəlik, saat qurşağı, yay saat rejimi, enlik, uzunluq, CSV, rastr
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Günəş saatları** seçdiyiniz gündə, ya da mövsüm üzrə orta hesabla, hər bina kütləsinin hər divarına və onların ətrafındakı torpağa çatan birbaşa günəş saatlarını sayır. Kütlələr və torpağın özü kölgə salır; başqa heç nə salmır (ağaclar, çəkmədiyiniz qonşular yoxdur). Birbaşa günəş olmayan səma işığı sayılmır.

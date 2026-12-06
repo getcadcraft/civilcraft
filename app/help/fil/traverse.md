@@ -2,7 +2,7 @@
 title: Maglagay ng traverse at i-adjust ito gamit ang compass rule
 summary: I-type ang field angles o bearings at distances, tingnan ang angular at linear closure at ang precision, i-adjust gamit ang compass rule, at idagdag ang mga station bilang survey points o ang loop bilang parcel.
 keywords: traverse, closed traverse, loop, anggulo pakanan, backsight, bearings, distansya, closure, misclosure, precision, compass rule, bowditch, adjustment, survey
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Ang traverse ay serye ng mga sinukat na leg: sa bawat station, may anggulo (o bearing) at distansya papunta sa susunod. I-click ang **Maglagay ng traverse** sa ilalim ng **Traverse** sa kanang panel kapag walang napiling object.

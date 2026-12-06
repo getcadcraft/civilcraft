@@ -2,7 +2,7 @@
 title: Een hulpmiddel of instelling zoeken
 summary: Druk op Ctrl+K en typ een paar letters om een hulpmiddel uit te voeren, een instelling te wijzigen of een Help-onderwerp te openen.
 keywords: zoeken, opdrachtenpalet, snel openen, opdracht uitvoeren, ctrl k, cmd k, hulpmiddel, instelling, sneltoets
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Elke app heeft een zoekvak voor zijn hulpmiddelen, zijn instellingen en deze Help. U hoeft niet te weten waar een hulpmiddel in de werkbalk staat.

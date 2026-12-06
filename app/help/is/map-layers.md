@@ -2,7 +2,7 @@
 title: Birta kortalög undir grunnmyndinni
 summary: Settu landtilvísaða mynd, kortflísar, WMS- eða WMTS-þjón eða kortaþjónustu undir grunnmyndina sem staðarsamhengi, með internetstillingunni, ógegnsæi, röð og heimildartilvísun.
 keywords: kortalög, grunnkort, bakgrunnur, loftmynd, loftljósmynd, gervihnattamynd, raster, heimsskrá, pgw, jgw, tfw, wld, geotiff, landtilvísuð mynd, xyz, flísar, kortaflísar, wms, wmts, getcapabilities, kortaþjónusta, rest, mapserver, imageserver, usgs, national map, heimildartilvísun, ógegnsæi
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Kortalög eru myndir sem teiknast undir hönnuninni þinni: loftmynd með heimsskrá sinni, eða kort frá þjónum á internetinu. Þau eru staðarsamhengi á skjánum eingöngu: þau eru **ekki** í PDF-prentun, DXF- eða DWG-útflutningi, né í 3D-sýninni.

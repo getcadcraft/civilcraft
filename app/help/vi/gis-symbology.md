@@ -2,7 +2,7 @@
 title: Tô kiểu lớp theo thuộc tính
 summary: Tô màu các đối tượng của một lớp GIS theo giá trị của một trường (một màu cho mỗi giá trị, hoặc theo khoảng số), đổi kích thước điểm theo một số, tô nền đa giác và hiển thị chú giải trên mặt bằng.
 keywords: ký hiệu, kiểu, màu, phân loại, phân cấp, giá trị duy nhất, khoảng bằng nhau, phân vị, ngắt tự nhiên, jenks, dải màu, mù màu, chú giải, kích thước, điểm, choropleth, lớp, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Mở menu **ba chấm** của một lớp trong danh sách Lớp GIS và chọn {{ui:Tô màu theo thuộc tính…}}.

@@ -33,11 +33,11 @@ export function metricsOf(result, metrics, { prices = null, factors = null, th =
 }
 
 export function makeStudy(spec) {
-  if (!Array.isArray(spec.variables) || !spec.variables.length) throw new Error('an optimisation needs at least one variable');
-  if (!Array.isArray(spec.objectives) || !spec.objectives.length) throw new Error('an optimisation needs at least one objective');
+  if (!Array.isArray(spec.variables) || !spec.variables.length) throw new Error('an optimization needs at least one variable');
+  if (!Array.isArray(spec.objectives) || !spec.objectives.length) throw new Error('an optimization needs at least one objective');
   for (const o of spec.objectives) for (const need of typeof o.metric === 'string' ? NEED[o.metric] || [] : []) if (!spec[need]) throw new Error(`metric ${o.metric} needs ${need}, which the person has to give (nothing is defaulted)`);
   return {
-    v: 1, title: String(spec.title || 'Optimisation').slice(0, 120),
+    v: 1, title: String(spec.title || 'Optimization').slice(0, 120),
     source: { kind: 'parameters', mode: spec.mode || 'grid', ...(spec.count ? { count: spec.count } : {}), params: spec.variables.map((v) => ({ name: v.unit + '.' + v.param, from: v.from, to: v.to, steps: v.steps || 5 })) },
     metrics: spec.objectives.map((o) => ({ key: o.key, label: o.label || o.key, goal: o.goal || 'none', ...(o.limit !== undefined ? { limit: o.limit } : {}) })),
   };
@@ -88,7 +88,7 @@ export function remoteEvaluator(nodes, model, spec, { onRemote = () => {}, onLoc
 }
 
 export async function optimise(model, spec, { studyLib, concurrency = 4, evaluate = null, onProgress = null, cancelled = () => false } = {}) {
-  if (!studyLib) throw new Error('optimise needs the study library (lib/study)');
+  if (!studyLib) throw new Error('optimize needs the study library (lib/study)');
   const study = studyLib.readStudy(makeStudy(spec)), ev = evaluate || evaluator(model, spec);
   const res = await studyLib.runStudy(study, ev, { concurrency, onProgress, cancelled });
   const front = studyLib.paretoFront(study, res.rows), ranked = studyLib.rankRows(study, res.rows, spec.weights || {});

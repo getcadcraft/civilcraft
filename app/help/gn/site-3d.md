@@ -2,7 +2,7 @@
 title: Ver el sitio en 3D
 summary: Abrir la vista 3D, orbitar, desplazar y hacer zoom, fijar la exageración vertical y el color, elegir qué se muestra, y hacer clic en trazados, plataformas, líneas de elementos, líneas de quiebre, caños, estructuras y puntos para seleccionarlos.
 keywords: etiquetas, etiquetas 3d, billboard, etiquetas de cara a la cámara, etiquetas de estación, etiquetas de curvas de nivel, etiquetas de puntos, drape, aéreo, capas de mapa sobre la superficie, 3d, tres d, vista 3d, cubo de vista, brújula, orbitar, perspectiva, paralela, isométrica, iso, exageración vertical, terreno, modelo, modelo del sitio, volar alrededor, visualizar, render, caños en 3d, estructuras, cámaras, corredor 3d, camino en 3d, superficie del camino, carriles, cordones, veredas, plantas en 3d, árboles en 3d, arbustos, setos, paisaje 3d, rampas en 3d, escalones, muros, pavimento, duro 3d
-from: a16bafe1
+from: 3183d248
 ---
 
 La vista 3D muestra el sitio como un solo modelo: el terreno existente y la superficie graduada, las curvas de nivel proyectadas sobre ellos, las líneas de quiebre y el borde de la superficie, cada trazado sobre su perfil de diseño con marcas de estación, las líneas de elementos del corredor y el camino en sí (carriles, bermas, cunetas, cordones, franjas y veredas en sus propios colores), las plataformas con sus líneas de terreno, la red de caños con caños y estructuras a sus cotas reales, y desde el espacio de trabajo de Paisajismo, las plantas, el pavimento, los senderos, los muros, los cordones, las rampas y los escalones. Lee el mismo proyecto que el plano, así que cada edición se ve en ambos.

@@ -2,7 +2,7 @@
 title: Kohteen tarkastelu 3D:ssä
 summary: Avaa 3D-näkymä, kierrä, panoroi ja zoomaa, aseta pystysuuntainen liioittelu ja värit, valitse mitä näytetään ja valitse linjauksia, alustoja, ominaisuusviivoja, taitelinjoja, putkia, rakenteita ja pisteitä napsauttamalla niitä.
 keywords: tunnisteet, 3D-tunnisteet, näyttötunnisteet, tunnisteet kameraa kohti, paaluntunnisteet, korkeuskäyrätunnisteet, pistetunnisteet, pudotus, ilmakuva, karttatasot pinnalla, 3D, kolmiulotteinen, 3D-näkymä, näkymäkuutio, kompassi, kierto, perspektiivi, yhdensuuntainen, isometrinen, iso, pystysuuntainen liioittelu, maasto, malli, kohdemalli, lentää ympäri, visualisoi, renderöi, putket 3D:ssä, rakenteet, kaivot, käytävä 3D:ssä, tie 3D:ssä, tiekaistat, reunakivet, jalkakäytävät, kasvit 3D:ssä, puut 3D:ssä, pensaat, pensasaidat, maisema 3D:ssä, rampit 3D:ssä, portaat, muurit, kovat pinnat 3D:ssä
-from: a16bafe1
+from: 3183d248
 ---
 
 3D-näkymä näyttää kohteen yhtenä mallina: nykyisen maanpinnan ja tasatun pinnan, niiden päälle pudotetut korkeuskäyrät, taitelinjat ja pinnan reunan, kunkin linjauksen suunnitelmaprofiilillaan paalumerkkeineen, käytävän ominaisuusviivat ja tien itsensä (kaistat, olkapäät, ojat, reunakivet, kaistat ja jalkakäytävät omissa väreissään), alustat reunaviivoineen, putkiverkon putket ja rakenteet todellisissa korkeuksissaan sekä Maisema-työtilasta kasvit, päällysteet, polut, muurit, reunakivet, rampit ja portaat. Se lukee saman projektin kuin pohjakuva, joten jokainen muutos näkyy molemmissa.

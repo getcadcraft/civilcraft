@@ -2,7 +2,7 @@
 title: Trabalhar no layout de faixa de opções e navegador do projeto
 summary: Mude o aplicativo para uma faixa de opções em guias sobre o desenho, com Propriedades e um navegador do projeto à esquerda e uma guia para cada vista aberta, e volte ao layout clássico quando quiser.
 keywords: estilo de interface, layout, área de trabalho, faixa de opções, guias da faixa, navegador do projeto, navegador, paletas, paleta de propriedades, guias de vista, barra de status, acesso rápido, recolher faixa de opções, minimizar faixa de opções, janela da faixa de opções, layout clássico, mudar layout, trocar layout, acoplado
-from: e3aa2963
+from: b2410f4c
 ---
 
 **Faixa de opções e navegador do projeto** é um dos estilos de interface do aplicativo. Uma faixa de opções em guias percorre o topo, Propriedades e um navegador do projeto dividem o painel da esquerda, cada vista aberta ganha uma guia sobre o desenho, e uma barra de status fica embaixo. As ferramentas são as do próprio aplicativo: tudo o que você faz no layout clássico funciona aqui também, e seu desenho, seu estilo de menu e suas teclas continuam os mesmos.

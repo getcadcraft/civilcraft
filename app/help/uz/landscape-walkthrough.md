@@ -2,7 +2,7 @@
 title: Bogʻni boshidan oxirigacha loyihalash
 summary: Landshaft meʼmorining oʻn bosqichi, geodezik oʻlchashdan nashr toʻplamigacha, har bir bosqich uchun Landshaft ish maydoni hozir nima qila olishi va hali nima qila olmasligi bilan.
 keywords: qoʻllanma, yoʻriqnoma, qanday qilish, landshaft loyihalash, bogʻ loyihalash, boshlash, misol, namuna, bosqichma-bosqich, geodezik oʻlchash, chiziqlar, relyef, ekish, jadval, varaqlar, nashr qilish, bitta loyiha
-from: 87900bf5
+from: 505abd96
 ---
 
 Landshaft loyihasi aylanma jarayon: geodezik oʻlchash, eskiz, chiziqlar, relyef, maydonlar, sathlar, ekish, jadvallar, varaqlar va yana qaytadan. Mana oʻn bosqich va har biri uchun mavjud imkoniyatlar. Bosqichda boʻshliq boʻlsa, u oxirida **Hali qurilmagan** qismida nomlanadi, bosqich ichida yashirilmaydi.

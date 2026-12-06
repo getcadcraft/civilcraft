@@ -2,7 +2,7 @@
 title: Verificare un disegno di rilievo all'importazione
 summary: Leggere le quote scritte come testo o negli attributi di blocco come punti di rilievo, e verificare un DWG o DXF per unità errate, assenza di sistema di coordinate, origine lontana, curve di livello piatte, quote anomale e punti doppi prima di costruire il terreno.
 keywords: verifica del rilievo, verifica all'importazione, quote di rilievo, quote puntuali, quote come testo, attributi, unità, sistema di coordinate, lontano dall'origine, curve a zero, valori anomali, punti doppi, problemi, architetto paesaggista, disegno di rilievo
-from: d46acd24
+from: 32563ff1
 ---
 
 Un disegno di rilievo può sembrare corretto ed essere sbagliato per un terreno: le sue unità possono essere state indovinate, le sue curve di livello possono trovarsi piatte a quota 0, oppure le sue quote possono essere scritte come testo che non è affatto geometria. La sezione **Quote di rilievo e verifica** della finestra di dialogo {{ui:Linee}} (vedere [Aprire un DWG o DXF come linee](topic:open-dwg-dxf)) legge quelle quote e indica cosa sembra errato prima che qualsiasi cosa venga aggiunta.

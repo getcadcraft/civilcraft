@@ -2,7 +2,7 @@
 title: "Əkilmiş sahələr: çəmənlər, yataqlar, çəmənliklər, yerüstü örtük"
 summary: Əkilmiş sahələr qurulma quruluşu (üst torpaq, mulça, membran, kənar), bitki qarışığı və isteğe bağlı bitmiş səviyyə ilə obyekt kimi; daş döşəmə, divar və pilləkən ətrafında özlərini kəsir və xalis sahə, həcmlər, kənar uzunluğu və bitki saylarını verir.
 keywords: əkilmiş sahə, çəmən, torf çəmən, yataq, sərhəd, çəmənlik, yerüstü örtük, üst torpaq, mulça, membran, alaq örtüyü, kənar, bitmiş səviyyə, miqdarlar, xalis sahə, kəsmə
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Sahələr}} Abadlaşdırma qrupunda **çəmən**, **əkilmiş yataq**, **çəmənlik** və ya **yerüstü örtük** çəkir: künclərini klikləyin və {{key:Enter}} basın. Yataq və ya yerüstü örtük Bitkilər bölməsində seçilmiş bitki ilə başlayır; çəmənin bitkisi yoxdur.

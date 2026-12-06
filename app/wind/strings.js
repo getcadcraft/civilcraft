@@ -32,6 +32,6 @@ export const EN = {
   'env.wind.csv': 'Save classes (CSV)',
   'env.wind.valid': 'Validation: {why}',
   'env.wind.sitting': 'Sitting', 'env.wind.standing': 'Standing', 'env.wind.strolling': 'Strolling', 'env.wind.walking': 'Walking', 'env.wind.uncomfortable': 'Uncomfortable',
-  'env.wind.open': 'open country', 'env.wind.suburb': 'suburb', 'env.wind.city': 'city centre',
+  'env.wind.open': 'open country', 'env.wind.suburb': 'suburb', 'env.wind.city': 'city center',
   'env.wind.calm': 'Calm hours (under 0.5 m/s) count as no wind: {pct} % of the year.',
 };

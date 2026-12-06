@@ -2,7 +2,7 @@
 title: Einen Layer nach einem Attribut gestalten
 summary: Die Objekte eines GIS-Layers nach den Werten eines Feldes einfärben (eine Farbe je Wert oder nach Zahlenbereichen), Punkte nach einer Zahl in der Größe abstufen, Polygone tönen und eine Legende im Plan anzeigen.
 keywords: symbolik, gestalten, farbe, kategorisiert, abgestuft, eindeutige werte, gleiches intervall, quantil, natürliche unterbrechungen, jenks, farbverlauf, farbenblind, legende, größe, punkte, choroplethen, klassen, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Öffnen Sie das Menü mit den **drei Punkten** in der Liste der GIS-Layer und wählen Sie {{ui:Nach Attribut gestalten…}}.

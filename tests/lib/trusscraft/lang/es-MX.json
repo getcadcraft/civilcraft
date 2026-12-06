@@ -160,5 +160,28 @@
   "cad.col.force": "Mayor fuerza kN",
   "cad.col.plate": "Placa",
   "cad.col.source": "Tabla de placas",
-  "cad.beyond": "fuera de la tabla"
+  "cad.beyond": "fuera de la tabla",
+  "plates.label": "Tu tabla de placas",
+  "truss.mouth": {
+    "one": "Juego de limahoyas: {n} extremo de armadura principal en la boca del ala. Necesita una armadura de trabe o un muro de carga a lo largo de la boca: las fuerzas de la trabe y un primer tamaño de viga van con el juego (sus apoyos y los muros o postes debajo NO se diseñan aquí).",
+    "other": "Juego de limahoyas: {n} extremos de armaduras principales en la boca del ala. Necesitan una armadura de trabe o un muro de carga a lo largo de la boca: las fuerzas de la trabe y un primer tamaño de viga van con el juego (sus apoyos y los muros o postes debajo NO se diseñan aquí)."
+  },
+  "truss.valleyload.main": "Juego de limahoyas: {n} armaduras de limahoya cargan el techo principal (la cumbrera del ala está {ridge} mm sobre la placa). Sus reacciones en los extremos cargan los cordones superiores de las armaduras principales, y esas armaduras se diseñan con ellas.",
+  "truss.mouthgirder.note": {
+    "one": "Trabe de la boca (armadura de trabe o muro de carga a lo largo de la boca del ala), claro {span} mm, que carga {n} extremo de armadura principal: la combinación que rige \"{name}\" da M {M} kN·m, V {V} kN, reacciones de apoyo {RA} kN y {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN).",
+    "other": "Trabe de la boca (armadura de trabe o muro de carga a lo largo de la boca del ala), claro {span} mm, que carga {n} extremos de armaduras principales: la combinación que rige \"{name}\" da M {M} kN·m, V {V} kN, reacciones de apoyo {RA} kN y {RB} kN (D {dRA} / {dRB}, S {sRA} / {sRB} kN)."
+  },
+  "truss.mouthsize.nofb": "Tamaño de la trabe de la boca: la tabla de especies no tiene Fb (flexión) para esta especie, así que la trabe no se dimensiona. Introduce un Fb para obtener un primer tamaño (se necesita un módulo de sección de {M} kN·m ÷ Fb).",
+  "truss.mouthsize.toobig": "Tamaño de la trabe de la boca: incluso una viga {id} ({b} × {d} mm) queda excedida (flexión {pct} % de Fb{defl}). Usa una armadura de trabe, madera laminada (glulam o LVL) o un muro de carga: el diseñador de armaduras la dimensiona.",
+  "truss.mouthsize.toobig.defl": ", deflexión {max} mm contra {limit} mm",
+  "truss.mouthsize.first": "Primer tamaño de la trabe de la boca, si es una viga: {id} ({b} × {d} mm), flexión {pct} % de Fb {Fb} MPa × CD{defl}{bearing}. El cortante, el arriostramiento lateral, el clavado de las piezas y los postes o muros debajo no se revisan aquí: los revisa el diseñador de armaduras.",
+  "truss.mouthsize.first.defl": ", deflexión muerta + nieve {max} mm{limit}",
+  "truss.mouthsize.first.limit": " (límite {max} mm, claro / {span})",
+  "truss.mouthsize.first.nolimit": " (no se introdujo límite, no se revisa)",
+  "truss.mouthsize.first.bearing": ", apoyo de al menos {len} mm en cada extremo para {R} kN (Fcp {Fcp} MPa)",
+  "truss.valleyload.onmain": {
+    "one": "Armaduras de limahoya en el techo principal: {n} armadura principal toma sus reacciones de extremo como cargas puntuales en el cordón superior (la mayor en {id}: D {D} kN, S {S} kN a unos {x} mm de su inicio). Esa armadura se diseña con ellas, en un punto de panel propio.",
+    "other": "Armaduras de limahoya en el techo principal: {n} armaduras principales toman sus reacciones de extremo como cargas puntuales en el cordón superior (la mayor en {id}: D {D} kN, S {S} kN a unos {x} mm de su inicio). Esas armaduras se diseñan con ellas, cada una en un punto de panel propio."
+  },
+  "truss.valleyload.lost": "Armaduras de limahoya en el techo principal: en {ids} un extremo de limahoya cae donde el cordón superior no tiene nudo (en el voladizo o más allá del talón), así que esa carga NO está en el diseño: revisa esas armaduras por ella."
 }

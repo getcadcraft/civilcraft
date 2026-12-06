@@ -2,7 +2,7 @@
 title: Maisema-arkit
 summary: Istutus-, tasaus- ja kastelusuunnitelmat selitteineen sekä detaljiarkki seinäleikkauksineen, päällysterakenteineen ja portaineen yhtenä PDF-tiedostona CivilCraftin omista arkeista.
 keywords: maisema-arkit, istutussuunnitelma, tasaussuunnitelma, kastelusuunnitelma, selite, kasviluettelo, detaljit, seinäleikkaus, päällystedetalji, portaat, PDF, plottaa, tulosta, piirustussarja
-from: 985bade6
+from: 7cba668c
 ---
 
 Maisema › Lisää › {{ui:Maisema-arkit…}} tekee yhden PDF-tiedoston valitsemistasi arkeista:

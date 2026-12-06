@@ -2,7 +2,7 @@
 title: Unità, progressive e formati dei numeri
 summary: Progetti in piedi e in metri, come vengono scritti e digitati progressive, pendenze, scarpate, direzioni, aree, volumi e diametri delle tubazioni, e cosa comporta cambiare le unità.
 keywords: digitare una lunghezza, aritmetica, calcolatrice, somma, frazione, piedi e pollici, 4+7/16, unità, piedi, US survey feet, metri, metrico, imperiale, formato progressiva, progressive, pendenza, percento, scarpata, h:v, direzione, yard cubi, diametro
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Unità del progetto

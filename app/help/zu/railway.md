@@ -2,7 +2,7 @@
 title: Yakha umgqa wesitimela
 summary: Yenza umzila ube ngumgqa wesitimela: izinguquko zemigqa (i-clothoid, iparabola ye-cubic, i-Bloss, i-Helmert, i-sine half-wave, i-sine), ukuphendeka kwegobolondo ngalinye elinokulingana kwalo, ukweqisa nokweqa, imikhawulo yokuphendeka nojometshi womgqa njengezexwayiso, amapointi nokuwela ngesiteshi, imvilophu yesikhala esiqhubeka emgqeni, kanye nomgqa onamarele, izilala nombhede webhalasti owakhiwa njengekhoridoro, ku-plan, ezigabeni, ephrofayilini, ku-3D nasezinanini.
 keywords: isitimela, umgqa wesitimela, rail, railroad, track, train, metro, tram, ukuphendeka, cant, superelevation, ukweqisa, ukweqa, ukuphendeka okulinganayo, isiguquko, transition, transition curve, clothoid, cubic parabola, bloss, helmert, sine half-wave, cosine, igeji, standard gauge, broad gauge, metre gauge, narrow gauge, isilala, tie, crosstie, ibhalasti, sub-ballast, ifomethini, cess, track centres, 60E1, 54E1, UIC60, 115RE, 136RE, cant gradient, rate of change of cant, ukushintsha komgqa, switch, points, crossover, frog, frog number, lead, closure curve, diverging speed, clearance, clearance envelope, structure gauge, loading gauge, kinematic envelope, iplatifomu, platform gap, track spacing, gradient, vertical curve, minimum radius, LandXML cant
-from: 99de9745
+from: f67a6f13
 ---
 
 Noma yiliphi umzila lingaba ngumgqa wesitimela. Amajika alo angathola izinguquko zemigqa nokuphendeka (ukuphakama kwamarele emgqeni), ikhoridoro lawo lakhiwe njengomgqa: amarele emisebenzini phezu kwezilala, phezu kombhede webhalasti, egxilwe emhlabathini njengomgwaqo. Ukushintsha komgqa nokuwela kufakwa kuwo ngesiteshi, futhi imvilophu yesikhala ingadlulisa emgqeni iqhathaniswe nento ezungeze umgqa.

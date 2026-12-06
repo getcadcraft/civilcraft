@@ -2,7 +2,7 @@
 title: Comprovar l'exportació IFC amb l'IDS d'un client
 summary: Carregar el fitxer .ids que us ha donat un client o una autoritat viària i veure a Problemes cada element exportat que no el compleix.
 keywords: ids, especificació de lliurament d'informació, buildingsmart, requisits, lliurament, comprovació, validació, qa, exportació ifc, ifc 4.3, traçat, carretera, contractació
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## Què cal fer

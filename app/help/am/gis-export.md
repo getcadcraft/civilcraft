@@ -2,7 +2,7 @@
 title: ለGIS እንደተሠራ ውሂብ ላክ
 summary: የቅየሳ ነጥቦችን፣ ኮንቱሮችን፣ አሰላለፎችን፣ ፓዶችን፣ ቧንቧዎችን እና መዋቅሮችን ለከተማ ወይም ካውንቲ GIS መምሪያ በ shapefile፣ GeoPackage፣ GeoJSON ወይም KML አስረክብ፤ በፕሮጀክቱ የመጋጠሚያ ስርዓት የፍርግርግ መጋጠሚያዎች።
 keywords: gis, ላክ, kml, kmz, ጉግል ምድር, እንደተሠራ, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, ቧንቧዎች, መዋቅሮች, መገልገያዎች, ከተማ, ካውንቲ, ፍርግርግ, መሬት, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 ብዙ ከተሞችና ካውንቲዎች ፕሮጀክት ሲዘጋ እንደተሠራ ውሂብ በGIS ቅርጸት ይጠይቃሉ፦ ቧንቧዎቹና መዋቅሮቹ የት እንደገቡ፣ የመጨረሻ ቁልቁለቶች፣ የመንገዱ መሀል መስመር። **GIS › ላክ** CivilCraft የያዘውን እንደ GIS ንብርብሮች ይጽፋል፤ ለእያንዳንዱ የነገር ዓይነት አንድ።

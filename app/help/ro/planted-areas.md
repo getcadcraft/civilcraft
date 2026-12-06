@@ -2,7 +2,7 @@
 title: Suprafețe plantate: gazon, straturi, pajiști, acoperitoare de sol
 summary: Suprafețe plantate ca obiecte cu o alcătuire (sol vegetal, mulci, membrană, delimitare), un amestec de plante și un nivel finit opțional; se decupează singure în jurul pavajelor, zidurilor și treptelor și dau suprafața netă, volumele, lungimea delimitării și numărul de plante.
 keywords: suprafață plantată, gazon, iarbă, strat, bordură, pajiște, acoperitor de sol, sol vegetal, mulci, membrană, țesătură anti-buruieni, delimitare, nivel finit, cantități, suprafață netă, decupare
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Suprafețe}} din grupul Peisaj desenează un **gazon**, un **strat plantat**, o **pajiște** sau un **acoperitor de sol**: faceți clic pe colțurile sale și apăsați {{key:Enter}}. Un strat sau un acoperitor de sol începe umplut cu planta aleasă în secțiunea Plante; un gazon nu are plante.

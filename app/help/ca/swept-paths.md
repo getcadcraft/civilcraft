@@ -2,7 +2,7 @@
 title: Recorreguts de gir de vehicles
 summary: Feu conduir un vehicle amb fins a tres remolcs per una línia característica o un traçat, endavant o enrere, i vegeu l'àrea que escombra, les trajectòries de les rodes, la direcció i on es doblega.
 keywords: recorregut de gir, trajectòria de gir, seguiment de vehicles, plantilla de gir, vehicle de disseny, camió, autobús, remolc, semiremolc, marxa enrere, retrocés, doblegament, articulació, límit de direcció, desviament, trajectòria de les rodes, moll de càrrega, radi de gir
-from: 8caafb8a
+from: b5632960
 ---
 
 Un recorregut de gir fa avançar un vehicle per una línia i mostra el terreny que el cos del vehicle sobrevola. Useu-lo per comprovar que un camió pot fer una cantonada, arribar a un moll de càrrega o fer marxa enrere amb un remolc sense sortir del paviment.

@@ -2,7 +2,7 @@
 title: Nivelación para paisajismo
 summary: Plataformas, bermas, cunetas vegetadas y nivelación libre con cotas puntuales y curvas de nivel que se arrastran, corte y relleno en vivo, análisis de pendientes, flechas de flujo y encharcamiento, todo dentro de la superficie propuesta de CivilCraft.
 keywords: muro de contención, muros de contención, lado vertical, muro en lugar de talud, talud por lado, pendiente por lado, terraplén, nivelación, nivelación para paisajismo, plataforma, terraza, berma, montículo, cuneta vegetada, cota puntual, curvas de nivel, editar curvas de nivel, corte y relleno, movimiento de tierras, análisis de pendientes, accesibilidad, pendientes pronunciadas, flechas de flujo, drenaje, encharcamiento, charcos
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Todo aquí se nivela en la **superficie propuesta** con la misma nivelación que las plataformas y las obras lineales. El **terreno existente** nunca se modifica, y {{ui:Movimiento de tierras}} lo cuenta todo. El menú {{ui:Nivelar}} está en el grupo Paisajismo.

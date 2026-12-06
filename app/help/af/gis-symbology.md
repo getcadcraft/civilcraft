@@ -2,7 +2,7 @@
 title: Styl 'n laag volgens 'n eienskap
 summary: Kleur die kenmerke van 'n GIS-laag volgens die waardes van 'n veld (een kleur per waarde, of volgens getalreekse), maak punte groter volgens 'n getal, tint poligone en wys 'n verklaring op die plan.
 keywords: simbologie, styl, kleur, colour, gekategoriseer, gegradeer, unieke waardes, gelyke interval, kwantiel, natuurlike breuke, jenks, reeks, kleurblind, verklaring, grootte, punte, koroplet, klasse, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Maak 'n laag se **drie kolletjies**-kieslys in die GIS-lae-lys oop en kies {{ui:Styl volgens eienskap…}}.

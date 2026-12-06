@@ -2,7 +2,7 @@
 title: Ombre, production solaire et confort extérieur
 summary: Étudier l'ombre que portent vos masses sur une journée ou une saison, voir son animation, estimer l'électricité que produiraient en une année type les panneaux solaires des toitures et des murs, voir le confort de la rue à côté d'un bâtiment (UTCI), et obtenir une évaluation préliminaire du confort au vent pour les piétons.
 keywords: étude d'ombre, ombre, heures d'ensoleillement, animation, solaire, PV, photovoltaïque, panneaux, production, kWh, EPW, fichier météo, UTCI, confort thermique, confort extérieur, stress thermique, vent
-from: 96e7af4d
+from: b7480f1d
 ---
 
 La section **Environnement** se trouve sous **Heures d'ensoleillement** dans les **Propriétés** d'une masse. Elle utilise les masses que vous avez dessinées comme bâtiments.

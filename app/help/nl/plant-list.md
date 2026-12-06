@@ -2,7 +2,7 @@
 title: De plantenlijst
 summary: Ongeveer 420 gangbare planten van gematigde en mediterrane streken met hun maten, winterhardheid, licht en water, doorzoekbaar in elke taal, plus uw eigen lijst die met het project wordt opgeslagen.
 keywords: plantenlijst, plantendatabase, soort, botanische naam, Nederlandse naam, plantenpalet, kwekerslijst, winterhardheidszone, csv, planten importeren, planten exporteren, mijn planten, boomlijst, struiklijst, plantenbibliotheek
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 De sectie **Planten** van het linkerpaneel toont elke plant die u kunt plaatsen. Klik op een plant om zijn maten te zien en om hem de plant te maken die **Plant**, **Vak** en **Haag** gebruiken.

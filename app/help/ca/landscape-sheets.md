@@ -2,7 +2,7 @@
 title: Fulls de paisatgisme
 summary: Plànols de plantació, d'explanació i de reg amb les seves llegendes, i un full de detalls amb seccions de murs, composicions de paviment i escales, en un sol PDF fet amb els fulls propis de CivilCraft.
 keywords: fulls de paisatgisme, plànol de plantació, plànol d'explanació, plànol de reg, llegenda, quadre de plantes, detalls, secció de mur, detall de paviment, escales, PDF, traçar, imprimir, joc de dibuixos
-from: 985bade6
+from: 7cba668c
 ---
 
 Paisatgisme › Més › {{ui:Fulls de paisatge…}} crea un PDF amb els fulls que marqueu:

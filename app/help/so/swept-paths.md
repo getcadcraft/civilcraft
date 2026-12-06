@@ -2,7 +2,7 @@
 title: Jidadka wareegga gaadiga
 summary: Gaari leh ilaa saddex gaari-dambe ah ku wad khad dhul ama alignment, hore ama dib, oo arag aagga uu mari doono, jidadka giraabta, u-jeedinta, iyo meesha uu ku jackknife-ayo.
 keywords: jidka wareegga, jidka leexashada, socodsiinta gaariga, wareegga, gaariga naqshadda, baabuur, bas, gaari-dambe, semitrailer, dib u socodka, dib u riixida, jackknife, isku-xirka, xakamaynta u-jeedinta, offtracking, jidka giraabta, albaabka dhoofinta, radiyaha wareegga
-from: 8caafb8a
+from: b5632960
 ---
 
 Jidka wareegga wuxuu gaari ku wadaa khad, wuxuuna muujinayaa dhulka uu jirkiisu mari doono. Isticmaal si aad u hubiso in baabuurku geesta wareegi karo, albaabka dhoofinta gaadhi karo, ama gaari-dambe dib u riixi karo oo ku dhigi karo meesha sax ah iyada oo aanu waddada ka bixin.

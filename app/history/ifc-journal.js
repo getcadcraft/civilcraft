@@ -90,14 +90,14 @@ export function ifcJournal({ file, whole, forceWhole = () => false, meta = null 
 export function recoverIfc(rec, IfcFile, { timeStamp } = {}) {
   let bytes = null, edits = new Map(), gone = new Set();
   const start = (d) => {
-    if (!d || (d.kind !== IFC_BASE && d.kind !== IFC_WHOLE)) throw new Error('Not an IFC copy.');
+    if (!d || (d.kind !== IFC_BASE && d.kind !== IFC_WHOLE)) throw new Error('Not an IFC copy.'); // i18n-ignore: developer assertion
     bytes = d.bytes instanceof Uint8Array ? d.bytes : new Uint8Array(d.bytes); edits = new Map(); gone = new Set();
     if (d.kind === IFC_BASE) { for (const [id, type, params] of d.edits) edits.set(id, [type, params]); for (const id of d.gone) gone.add(id); }
   };
   start(rec.data);
   for (const s of rec.segments || []) {
     if (s && s.kind === IFC_WHOLE) { start(s); continue; }
-    if (!s || s.kind !== IFC_DELTA) throw new Error('Not an IFC change.');
+    if (!s || s.kind !== IFC_DELTA) throw new Error('Not an IFC change.'); // i18n-ignore: developer assertion
     for (const [id, type, params] of s.set) edits.set(id, [type, params]);
     for (const id of s.unset) edits.delete(id);
     for (const id of s.goneAdd) gone.add(id);

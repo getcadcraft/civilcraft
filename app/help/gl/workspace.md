@@ -2,7 +2,7 @@
 title: A pantalla, parte por parte
 summary: Un percorrido por cada barra e panel de CivilCraft polo seu nome na pantalla, desde a barra de ferramentas ata a barra de estado.
 keywords: interface, pantalla, barra de ferramentas, paneis, propiedades, barra de estado, vista de perfil, disposición, percorrido, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft ten unha única pantalla. Non hai lapelas nin disposicións. Os paneis laterais poden moverse, flotar ou pasar a unha xanela propia: vexa [Organizar os paneis e usar un segundo monitor](common:arrange-panels). De arriba abaixo e de esquerda a dereita:

@@ -2,7 +2,7 @@
 title: Eksporter området i 3D
 summary: Lagre det 3D-visningen viser som en GLB- eller OBJ-fil for andre 3D-programmer, i meter med Y opp, rundt et lokalt origo som filen registrerer.
 keywords: glb, gltf, obj, 3d-eksport, eksporter 3d, modelleksport, spillmotor, visualisering, 3d-visning, meter, y opp, origo, lokalt origo, state plane
-from: 07d23992
+from: 34696380
 ---
 
 3D-visningen eksporterer det den viser som en 3D-modell som et annet program kan åpne: en 3D-viser, et modelleringsprogram, en spillmotor eller et visualiseringsverktøy.

@@ -2,7 +2,7 @@
 title: Tuo GIS-tiedot
 summary: Tuo shapefile-, GeoJSON- ja GeoPackage-tiedostot projektiin GIS-tasoina, sijoita ne oikean koordinaattijärjestelmän kautta, tarkastele niiden attribuutteja ja käytä niitä maastomallissa.
 keywords: gis, nimiöt, nimiö kohteille, attribuutit suunnitelmassa, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, tuonti, tasot, attribuutit, koordinaattijärjestelmä, epsg, leveysaste, pituusaste, korkeuskäyrät, tontit, taitelinjat, raja
-from: f6b235cc
+from: 075a80cb
 ---
 
 Kaupunkien ja kuntien GIS-osastot luovuttavat paikkatietoa GIS-tiedostoina: tontteja, servituutteja, korkeuskäyriä, verkostoja ja mittausverkkoja. CivilCraft avaa niistä kolmea tyyppiä **GIS-tasoina**, jotka sijaitsevat suunnitelmassa suunnittelusi alla.

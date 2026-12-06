@@ -2,7 +2,7 @@
 title: Zobrazenie lokality v 3D
 summary: Otvorte 3D zobrazenie, otáčajte, posúvajte a približujte, nastavte zvislé zväčšenie a farby, vyberte, čo sa zobrazí, a kliknutím vyberte osi trasy, plošiny, charakteristické čiary, hrany zlomu, potrubia, objekty a body.
 keywords: popisky, 3D popisky, billboard, popisky otočené ku kamere, popisky staníc, popisky vrstevníc, popisky bodov, obalenie, letecký pohľad, mapové vrstvy na povrchu, 3D, trojrozmerné, 3D zobrazenie, kocka pohľadu, kompas, otáčanie, perspektíva, paralelné, izometria, izo, zvislé zväčšenie, terén, model, model lokality, preletieť okolo, vizualizácia, vykreslenie, potrubia v 3D, objekty, šachty, 3D koridor, cesta v 3D, povrch vozovky, pruhy, obrubníky, chodníky, rastliny v 3D, stromy v 3D, kríky, živé ploty, krajina v 3D, rampy v 3D, schody, múry, dlažba, spevnené plochy 3D
-from: a16bafe1
+from: 3183d248
 ---
 
 3D zobrazenie ukazuje lokalitu ako jeden model: jestvujúci terén a zarovnaný povrch, vrstevnice na nich obalené, hrany zlomu a okraj povrchu, každú os trasy na jej návrhovom profile s značkami staníc, charakteristické čiary koridoru a samotnú cestu (jazdné pruhy, krajnice, odvodňovacie žľaby, obrubníky, pásy a chodníky, každý vo vlastnej farbe), plošiny s ich napojeniami na terén, sieť potrubí s potrubiami a objektmi na ich skutočných výškach a z pracovného priestoru Krajinná úprava rastliny, dlažbu, chodníky, múry, obrubníky, rampy a schody. Číta ten istý projekt ako pôdorys, takže každá úprava sa zobrazí v oboch.

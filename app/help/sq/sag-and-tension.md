@@ -2,7 +2,7 @@
 title: Shtrirja dhe tensioni
 summary: Rastet tuaja të ngarkesës (temperatura, era, akulli) dhe kufijtë e tensionit, si llogarit CivilCraft tensionin e çdo seksioni, dhe tabelat e shtrirjes.
 keywords: shtrirje, tension, rast ngarkese, temperaturë, erë, akull, akull asimetrik, shtrirje mbizotëruese, shtrirje ekuivalente, ndryshim gjendjeje, katenari, tabelë shtrirjeje, forcë thyerjeje, stres i përditshëm
-from: f8876c35
+from: 4552e705
 ---
 
 ## Rastet e ngarkesës dhe kufijtë

@@ -2,7 +2,7 @@
 title: Kontrollo masat sipas kufijve të zonizimit që shkruan
 summary: Shkruaj prapavijat e një parcele rresht për rresht, një kufi lartësie, një plan ekspozimi ndaj qiellit, një raport sipërfaqe kati dhe një mbulim, shiko mbështjellësin e ndërtueshëm në plan dhe lexo cila masë thyen cilin kufi.
 keywords: zonizim, prapavijë, prapavijat, para, anësore, pas, mbështjellës, sipërfaqe e ndërtueshme, kufi lartësie, plan ekspozimi ndaj qiellit, raport sipërfaqe kati, FAR, mbulim, parcelë, lot, rregullore, kontroll kodi
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft nuk ka brenda asnjë kod zonizimi.** Nuk njeh rregullat e asnjë qyteti dhe nuk ka me vete një bibliotekë të tyre. Çdo numër në këtë faqe është një që shkruan ti, marrë nga rregullorja jote, dhe çdo rezultat thotë se është matur kundrejt kufijve që ke shkruar. Është një mënyrë për të parë si kufijtë e një parcele formojnë një ndërtesë, jo një vendim nëse një projekt lejohet.

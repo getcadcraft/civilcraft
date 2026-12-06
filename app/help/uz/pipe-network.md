@@ -2,7 +2,7 @@
 title: Gravitatsion quvur tarmogʻini loyihalash
 summary: Yomgʻir suvi yoki maishiy quvur yoʻllarini inshoot-inshoot boʻyicha chizing, qiyalik, qoplama va tushish qoidalaringizni belgilang, CivilCraft tub balandliklarni oʻrnatsin va u koʻrsatgan muammolarni tuzating.
 keywords: inshoot quruvchisi, inshoot turi, toʻrtburchak inshoot, quduq, rama, qoplama, devor qalinligi, kutubxona elementi, quvur tarmogʻi, yomgʻir suvi, maishiy, kanalizatsiya, inshootlar, quduqlar, kirish inshootlari, tub balandliklar, qoplama, qiyalik, tushish, yuqori chekka, choʻkma, gravitatsion quvurlar
-from: 10a3c14d
+from: eec523bf
 ---
 
 Loyihada bitta gravitatsion quvur tarmogʻi boʻladi: yomgʻir suvi yoki maishiy. U inshootlardan (quduqlar, kirish inshootlari) va ular orasidagi toʻgʻri quvurlardan tashkil topadi. Oqim chizgan yoʻnalishingiz boʻylab ketadi. CivilCraft har bir quvur va inshootni siz belgilagan uchta qoida bilan tekshiradi va barcha tub balandliklarni shu qoidalardan oʻrnatishi mumkin.

@@ -2,7 +2,7 @@
 title: Referência da barra de ferramentas
 summary: Cada botão da barra de ferramentas do CivilCraft, o que faz, a sua tecla, e quando ele fica cinza ou recusa.
 keywords: barra de ferramentas, botões, comandos, ferramentas, arquivo, exportar, superfície, projeto, editar, exibir, menu
-from: d47c49bf
+from: 5f38e52c
 ---
 
 A barra de ferramentas percorre o topo do aplicativo em sete grupos: {{ui:Arquivo}}, {{ui:Editar}} e {{ui:Exibir}} primeiro, depois {{ui:Exportar}}, {{ui:Superfície}}, {{ui:Projeto}} e {{ui:GIS}}. Cada botão mostra sua dica e sua tecla quando você passa o ponteiro sobre ele. Em um layout com linhas de ferramentas, caixa de ferramentas ou conjuntos de ferramentas, Arquivo, Editar, Exibir e um grupo {{ui:Área de trabalho}} (Civil, Paisagismo, Linhas de transmissão) vêm primeiro, e só as ferramentas da área de trabalho em que você está aparecem depois deles.

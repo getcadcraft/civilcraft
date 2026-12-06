@@ -39,14 +39,14 @@ The dialog also holds the elevation grid export ({{ui:Surface as a GeoTIFF eleva
 | Structures | Points at the rim | `NAME`, `RIM`, `INVERT` (the lowest pipe invert there), `SUMP`, `DIA`, `DIA_UNIT` |
 | Each GIS layer | As imported | Its own fields |
 
-Lengths, stations and elevations are in the project's units (US survey feet or metres). Pipe and structure diameters are in inches for feet projects and millimetres for metre projects; `DIA_UNIT` says which.
+Lengths, stations and elevations are in the project's units (US survey feet or meters). Pipe and structure diameters are in inches for feet projects and millimeters for meter projects; `DIA_UNIT` says which.
 
 ## The formats
 
 - **Shapefile**: one `.zip` with a shapefile per kind (`.shp`, `.shx`, `.dbf`), a `.cpg` saying the text is UTF-8, and a `.prj` naming the coordinate system. Shapes with elevations are written as the shapefile's Z types. Field names longer than 10 characters are shortened, as the format requires, and the status line lists them.
 - **GeoPackage**: one `.gpkg` file with a table per kind, the coordinate system stored with its EPSG code. One file instead of many, long field names kept.
 - **KML** or **KMZ** (KML zipped): one file of latitude and longitude for Google Earth and web maps, a folder per kind, each feature a placemark named from its NAME field with every field as extended data; heights in meters (altitude mode absolute). Like GeoJSON, it needs the project's coordinate system.
-- **GeoJSON**: one file of latitude and longitude (the GeoJSON standard allows nothing else) with every feature carrying a `kind` property (`pipes`, `structures`, …) so the receiver can split them. Heights are converted to metres, as the standard asks; they stay on your project's vertical datum (CivilCraft has no geoid model). A project without a coordinate system cannot export GeoJSON, and the dialog says why.
+- **GeoJSON**: one file of latitude and longitude (the GeoJSON standard allows nothing else) with every feature carrying a `kind` property (`pipes`, `structures`, …) so the receiver can split them. Heights are converted to meters, as the standard asks; they stay on your project's vertical datum (CivilCraft has no geoid model). A project without a coordinate system cannot export GeoJSON, and the dialog says why.
 
 ## Grid, not ground
 

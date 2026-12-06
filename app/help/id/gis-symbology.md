@@ -2,7 +2,7 @@
 title: Beri gaya lapisan menurut atribut
 summary: Warnai fitur lapisan GIS menurut nilai sebuah kolom (satu warna per nilai, atau menurut rentang angka), ukur titik menurut angka, beri warna pada poligon, dan tampilkan legenda di denah.
 keywords: simbologi, gaya, warna, berkategori, bertingkat, nilai unik, interval sama, kuantil, natural breaks, jenks, ramp, buta warna, legenda, ukuran, titik, choropleth, kelas, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Buka menu **tiga titik** lapisan di daftar Lapisan GIS dan pilih {{ui:Gaya menurut atribut…}}.

@@ -3,7 +3,7 @@ title: CabinetCraft: materials and cost
 summary: Picking boards and edge banding, your own materials, the construction numbers, and the cost estimate with its placeholder rates.
 section: tasks
 order: 3
-keywords: materials, edge banding, sheet size, cost, estimate, rates, placeholder, hardware, labour
+keywords: materials, edge banding, sheet size, cost, estimate, rates, placeholder, hardware, labour, labor
 ---
 
 ## Materials
@@ -18,7 +18,7 @@ Plinth height, how far the plinth sits back, the gap between fronts, the height 
 
 ## Cost estimate
 
-{{ui:Cost}} adds up sheets, edge banding, face-frame hardwood, hardware, countertop, shop labour by kind of cabinet and machine time, then a markup and tax.
+{{ui:Cost}} adds up sheets, edge banding, face-frame hardwood, hardware, countertop, shop labor by kind of cabinet and machine time, then a markup and tax.
 
 **Every rate starts as a placeholder.** The numbers shipped with the add-on are round figures in one currency so the arithmetic works; they are not a price list and not anyone's prices. A placeholder is marked with a star in the table, the page says so in capitals while any are left, and the CSV has a column and a closing note that say so. When you put in your own rate for a line it stops being a placeholder. Until your shop has set its own, treat the total as an example of how the estimate works, not as a quote.
 
@@ -28,6 +28,6 @@ To replace the placeholders, type your rate for a line under {{ui:Rates}}, or im
 
 ## The first run, and the final quote
 
-The first time you open {{ui:Cost}} on a job whose rates you have not touched, it asks **Type your shop's rates**: type them under {{ui:Rates}}, or download the rate sheet, fill it in and import it. The estimate carries a label. It says **DRAFT** while any rate in use is a placeholder, and the lint under it lists the categories that still are (sheet materials, banding, hardware, labour, machine time, countertop, made-to-order cabinets, markup and tax). It says **FINAL QUOTE** only when every rate the job uses is yours, and the estimate CSV ends with the same label. A rate counts as yours when you typed or imported it, even if it happens to equal the placeholder (a tax of 0, say). The label is a check on the rates, not on the arithmetic or the quantities: have the numbers looked at before a quote goes out. The real rates are your shop's to supply; CabinetCraft supplies none.
+The first time you open {{ui:Cost}} on a job whose rates you have not touched, it asks **Type your shop's rates**: type them under {{ui:Rates}}, or download the rate sheet, fill it in and import it. The estimate carries a label. It says **DRAFT** while any rate in use is a placeholder, and the lint under it lists the categories that still are (sheet materials, banding, hardware, labor, machine time, countertop, made-to-order cabinets, markup and tax). It says **FINAL QUOTE** only when every rate the job uses is yours, and the estimate CSV ends with the same label. A rate counts as yours when you typed or imported it, even if it happens to equal the placeholder (a tax of 0, say). The label is a check on the rates, not on the arithmetic or the quantities: have the numbers looked at before a quote goes out. The real rates are your shop's to supply; CabinetCraft supplies none.
 
 Sheets are counted from the nest when you have nested the job, else estimated from the area of the parts with 15 % for the saw kerf and waste.

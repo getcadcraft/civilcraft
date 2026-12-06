@@ -2,7 +2,7 @@
 title: Vysadené plochy: trávniky, záhony, lúky, pôdopokryvné rastliny
 summary: Vysadené plochy ako objekty so skladbou vrstiev (ornica, mulč, membrána, obrubník), zmesou rastlín a voliteľnou upravenou úrovňou; samy sa orezávajú okolo dlažby, múrov a schodov a udávajú čistú plochu, objemy, dĺžku obrubníka a počty rastlín.
 keywords: vysadená plocha, trávnik, trávnikový koberec, záhon, lem, lúka, pôdopokryvná rastlina, ornica, mulč, membrána, textília proti burinám, obrubník, upravená úroveň, množstvá, čistá plocha, orezanie
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Areas}} v skupine Krajina kreslí **trávnik**, **vysadený záhon**, **lúku** alebo **pôdopokryvnú** plochu: kliknite na jej rohy a stlačte {{key:Enter}}. Záhon alebo pôdopokryvná plocha sa na začiatku vyplní rastlinou vybranou v časti Rastliny; trávnik nemá rastliny.

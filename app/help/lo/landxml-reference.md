@@ -2,7 +2,7 @@
 title: LandXML: ສິ່ງທີ່ຖືກອ່ານ ແລະ ຂຽນ
 summary: ອົງປະກອບ ແລະ ແອັດທຣິບິວ LandXML 1.2 ທີ່ CivilCraft ອ່ານ ແລະ ຂຽນ, ເທື່ອລະອົງປະກອບ, ແລະ ທຸກຢ່າງທີ່ມັນຂ້າມໄປ.
 keywords: landxml, xml, cgpoints, surface, tin, breaklines, boundary, alignment, coordgeom, profile, profalign, pvi, paracurve, pipenetworks, struct, pipe, planfeatures, planfeature, ເສັ້ນລັກສະນະ, ສະກີມາ
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft ຂຽນ LandXML 1.2 ດ້ວຍ namespace ແລະ ທີ່ຢູ່ schema ທາງການ. ມັນອ່ານໄຟລ໌ທີ່ອົງປະກອບຮາກເປັນ `LandXML` ໃດກໍໄດ້ ແລະ ເອົາອົງປະກອບຂ້າງລຸ່ມຕາມຊື່ (ຄຳນຳໜ້າ namespace ຖືກລະເລີຍ; ເວີຊັນບໍ່ຖືກກວດ). ຕົວອ່ານ XML ຂອງມັນຮັບພຽງ entity ມາດຕະຖານ 5 ອັນ ແລະ ການອ້າງອີງຕົວອັກສອນເປັນຕົວເລກເທົ່ານັ້ນ; ມັນບໍ່ເຄີຍໂຫຼດ DTD ຫຼື ໄຟລ໌ພາຍນອກ. ສຳລັບຂັ້ນຕອນ, ເບິ່ງ [ແລກປ່ຽນ LandXML](topic:landxml).

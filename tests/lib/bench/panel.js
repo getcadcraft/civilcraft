@@ -10,7 +10,7 @@
  */
 import { el, css, tabs, fold, table, plot, field, select, button, tip, pickFile, statusLine, fmt } from '../buslab/ui.js';
 import { createBench, simTransport, studioTransport, waveformOf } from './scpi.js';
-import { runSequence, checkSequence, reportHtml, reportCsv, SAMPLE_SEQUENCE, KINDS } from './sequence.js';
+import { runSequence, checkSequence, reportHtml, reportCsv, sampleSequence, KINDS } from './sequence.js';
 import { readTdms, writeTdms, waveformTiming } from './tdms.js';
 import { readMdf4, writeMdf4 } from './mdf4.js';
 import * as an from './analysis.js';
@@ -23,7 +23,7 @@ const QUICK = { psu: ['*IDN?', 'VOLT 5;CURR 1;:OUTP ON', 'MEAS:VOLT?', 'MEAS:CUR
 export function mountPanel(root, host) {
   const T = (k, v) => host.t('testbench.' + k, v), style = css('cc-buslab-css');
   const bench = createBench({ loadOhms: 10 });
-  const state = { bench, net: { host: '192.168.0.10', port: 5025 }, sequence: JSON.parse(JSON.stringify(SAMPLE_SEQUENCE)), result: null, channels: {}, channel: '', file: null, last: {}, picture: null };
+  const state = { bench, net: { host: '192.168.0.10', port: 5025 }, sequence: sampleSequence(), result: null, channels: {}, channel: '', file: null, last: {}, picture: null };
   try { const s = host.storage && host.storage.get('sequence'); if (s && Array.isArray(s.steps) && s.steps.length <= 200) state.sequence = s; } catch { /* nothing kept */ }
   const status = statusLine('bench'), say = (text, bad = false) => { status.textContent = text; status.className = 'bl-note' + (bad ? ' bl-bad' : ''); };
   const panel = el('div', { className: 'bl-panel' }, el('p', { className: 'bl-note', text: T('notice') }), ...(host.notes || []).map((n) => el('p', { className: 'bl-note', text: n })), status);
@@ -148,7 +148,7 @@ export function mountPanel(root, host) {
         });
         const kids = [el('p', { className: 'bl-note', text: T('seq.intro') }), el('div', { className: 'bl-grid bl-grid3' }, field(T('report.sequence'), name), field(T('report.unit'), uut), field(T('seq.onfail'), onFail)),
           el('div', { className: 'bl-scroll', style: 'max-height:22rem' }, table([T('seq.col.step'), T('seq.col.name'), T('seq.col.kind'), T('seq.col.instrument'), T('seq.col.command'), T('seq.col.id'), T('seq.col.low'), T('seq.col.high'), T('seq.col.unit'), ''], rows, { attrs: { 'data-bench-table': 'steps' } })),
-          el('div', { className: 'bl-row' }, button(T('seq.add'), 'plus', () => { s.steps.push({ kind: 'measure', instrument: 'dmm', name: '', command: 'READ?', id: 'M' + (s.steps.length + 1), low: null, high: null, unit: '' }); redo.seq(); }, { 'data-bench-act': 'seq-add' }), button(T('seq.sample'), 'arrow-counterclockwise', () => { state.sequence = JSON.parse(JSON.stringify(SAMPLE_SEQUENCE)); state.result = null; redo.seq(); }, { 'data-bench-act': 'seq-sample' }), button(T('seq.run'), 'play-fill', run, { primary: true, 'data-bench-act': 'seq-run' }))];
+          el('div', { className: 'bl-row' }, button(T('seq.add'), 'plus', () => { s.steps.push({ kind: 'measure', instrument: 'dmm', name: '', command: 'READ?', id: 'M' + (s.steps.length + 1), low: null, high: null, unit: '' }); redo.seq(); }, { 'data-bench-act': 'seq-add' }), button(T('seq.sample'), 'arrow-counterclockwise', () => { state.sequence = sampleSequence(); state.result = null; redo.seq(); }, { 'data-bench-act': 'seq-sample' }), button(T('seq.run'), 'play-fill', run, { primary: true, 'data-bench-act': 'seq-run' }))];
         if (state.last.problems && state.last.problems.length) kids.push(table([T('seq.col.step'), T('seq.col.problem')], state.last.problems.map((p) => [p.step || '', T('seq.problem.' + p.code)]), { attrs: { 'data-bench-table': 'problems' } }));
         if (res) {
           const W = words();

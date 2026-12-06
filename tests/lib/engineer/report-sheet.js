@@ -8,6 +8,7 @@
  *     → { ok, report, markdown, html, errors }
  */
 import { FORMAT, VERSION, validate, toMarkdown, toHtml } from '../report/calc.js';
+import { t } from './host.js';
 
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
 const label = (k) => clean(String(k).replace(/_/g, ' '), 120);
@@ -18,7 +19,7 @@ export function reportFromSheet(o) {
   const eqs = [], eqId = new Map();
   const equationFor = (clause) => {
     const c = clean(clause, 190) || own;
-    if (!eqId.has(c)) { const id = 'EQ-' + (eqs.length + 1); eqId.set(c, id); eqs.push({ id, text: 'Computed by ' + clean(who, 100) + ': ' + c, clause: c }); }
+    if (!eqId.has(c)) { const id = 'EQ-' + (eqs.length + 1); eqId.set(c, id); eqs.push({ id, text: t('eng.report.computed_by', { who: clean(who, 100), clause: c }), clause: c }); }
     return eqId.get(c);
   };
   const inputs = Object.entries(o.inputs || {}).map(([k, v]) => ({
@@ -30,7 +31,7 @@ export function reportFromSheet(o) {
     format: FORMAT, version: VERSION, id: clean(o.id, 60) || undefined, title: clean(o.title, 160) || label(who),
     engine: { id: clean(gen.id || who, 80), version: clean(o.engineVersion || '0.8', 40) },
     inputs, equations: eqs, results,
-    revisions: [{ rev: 'A', date: clean(o.date, 10), by: clean(o.by, 120) || 'CadCraft Engineer', change: 'Issued from the data sheet' }],
+    revisions: [{ rev: 'A', date: clean(o.date, 10), by: clean(o.by, 120) || 'CadCraft Engineer', change: t('eng.report.issued') }],
   };
   const v = validate(report);
   if (!v.ok) return { ok: false, errors: v.errors, report };

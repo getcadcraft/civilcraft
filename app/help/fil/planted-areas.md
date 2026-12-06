@@ -2,7 +2,7 @@
 title: Mga planted area: damuhan, bed, parang, groundcover
 summary: Mga planted area bilang object na may build-up (topsoil, mulch, membrane, edging), plant mix at opsyonal na finished level; awtomatiko silang pumuputol sa paligid ng paving, pader at hagdan, at nagbibigay ng net area, dami, haba ng edging at bilang ng halaman.
 keywords: planted area, lawn, turf, bed, border, parang, groundcover, topsoil, mulch, membrane, weed fabric, edging, finished level, dami, net area, clip
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Areas}} sa grupong Landscape ay gumuguhit ng **lawn**, **planted bed**, **meadow** o **groundcover**: i-click ang mga sulok nito at pindutin ang {{key:Enter}}. Nagsisimulang mapuno ang bed o groundcover ng halamang pinili sa seksyong Plants; walang halaman ang lawn.

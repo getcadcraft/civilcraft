@@ -2,7 +2,7 @@
 title: Nastavení souřadnicového systému projektu
 summary: Určete, v jakém souřadnicovém systému je zaměření, aby CivilCraft zobrazil zeměpisnou šířku a délku, umístil soubory GIS a mapové vrstvy a zapisoval soubory .prj. Vyberte podle kódu, podle názvu, podle samotných souřadnic nebo ze souboru .prj.
 keywords: souřadnicový systém, crs, epsg, srid, státní rovinná soustava, spcs, utm, nad83, wgs 84, zobrazení, prj, wkt, datum, zeměpisná šířka, zeměpisná délka, lat long, zeměpisný, mřížka, georeference, georeferencing, přiřadit souřadnicový systém
-from: 964250e2
+from: 59e0938e
 ---
 
 Souřadnice projektu jsou jen čísla, dokud neřeknete, co znamenají. Nastavení souřadnicového systému **nic nepřesouvá**: CivilCraft jen ví, že například E 6 150 000 N 2 080 000 jsou souřadnice státní rovinné soustavy zóny 6 Kalifornie v US survey feet. Jakmile to ví:

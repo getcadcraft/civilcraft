@@ -2,7 +2,7 @@
 title: Vendos sistemin e koordinatave të projektit
 summary: Thuaj në cilin sistem koordinatash është rilevimi, që CivilCraft të shfaqë gjerësinë dhe gjatësinë, të vendosë skedarët GIS dhe shtresat e hartës, dhe të shkruajë skedarë .prj. Zgjidh sipas kodit, emrit, vetë koordinatave ose nga një skedar .prj.
 keywords: sistem koordinatash, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, projeksion, prj, wkt, datum, gjerësi, gjatësi, gjerësi gjatësi, gjeografik, rrjet, georeferencim, cakto sistemin e koordinatave
-from: 964250e2
+from: 59e0938e
 ---
 
 Koordinatat e një projekti janë thjesht numra derisa të thoni çfarë do të thonë. Vendosja e sistemit të koordinatave **nuk zhvendos asgjë kurrë**: i thotë CivilCraft-it që, për shembull, E 6,150,000 N 2,080,000 janë koordinata state plane të zonës 6 të Kalifornisë në US survey feet. Pasi ta dijë:

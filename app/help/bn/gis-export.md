@@ -2,7 +2,7 @@
 title: GIS-এর জন্য as-built ডেটা রপ্তানি করুন
 summary: জরিপের বিন্দু, কনট্যুর, অ্যালাইনমেন্ট, প্যাড, পাইপ ও স্ট্রাকচার একটি শহর বা কাউন্টির GIS বিভাগে shapefile, GeoPackage, GeoJSON বা KML হিসেবে পাঠান, প্রকল্পের স্থানাঙ্ক সিস্টেমের গ্রিড স্থানাঙ্কে।
 keywords: gis, রপ্তানি, export, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, পাইপ, pipes, স্ট্রাকচার, structures, utilities, শহর, city, কাউন্টি, county, গ্রিড, grid, ভূমি, ground, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 অনেক শহর ও কাউন্টি প্রকল্প শেষ হলে GIS ফরম্যাটে as-built ডেটা চায়: পাইপ ও স্ট্রাকচার কোথায় গেছে, চূড়ান্ত গ্রেড, সড়কের কেন্দ্ররেখা। **GIS › Export** CivilCraft যা রাখে তা GIS স্তর হিসেবে লেখে, প্রতি ধরনের বস্তুর জন্য একটি করে।

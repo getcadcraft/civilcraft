@@ -2,7 +2,7 @@
 title: Picha za mimea kwa skeli, alama zako mwenyewe na mimea ya 3D
 summary: Jinsi mimea inavyochorwa kwenye mpango kwa kila skeli ya mchoro na kiwango cha maelezo, na jinsi rekodi ya mmea inavyopata alama yako (SVG, au bloku ya DXF/DWG) na modeli yako ya 3D (OBJ, STL au GLB).
 keywords: picha za mimea, alama ya mmea, alama kwa skeli, kiwango cha maelezo, ngazi ya maelezo, duara rahisi, mstari wa nje, alama ya kina, alama yangu, bloku, svg, dxf, dwg, mmea wa 3D, modeli yangu ya 3D, obj, stl, glb, gltf, modeli ya mti, mimea katika 3D
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Alama za mpango kwa skeli

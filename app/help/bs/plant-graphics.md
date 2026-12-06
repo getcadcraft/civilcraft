@@ -2,7 +2,7 @@
 title: Grafika biljaka po razmjeri, vlastiti simboli i 3D biljke
 summary: Kako se biljke crtaju u planu pri svakoj razmjeri crtanja i stupnju detalja, te kako zapis biljke dobija vlastiti simbol (SVG, ili blok DXF/DWG) i vlastiti 3D model (OBJ, STL ili GLB).
 keywords: grafika biljaka, simbol biljke, simbol po razmjeri, stupanj detalja, nivo detalja, jednostavan krug, obris, detaljan simbol, vlastiti simbol, blok, svg, dxf, dwg, 3D biljka, vlastiti 3D model, obj, stl, glb, gltf, model drveta, biljke u 3D
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Simboli u planu po razmjeri

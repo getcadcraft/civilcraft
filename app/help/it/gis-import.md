@@ -2,7 +2,7 @@
 title: Importa dati GIS
 summary: Portare shapefile, GeoJSON e GeoPackage in un progetto come layer GIS, collocarli tramite il sistema di coordinate corretto, consultarne gli attributi e usarli per la superficie.
 keywords: gis, etichette, etichettare elementi, attributi sulla pianta, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, importa, layer, attributi, sistema di coordinate, epsg, latitudine, longitudine, curve di livello, particelle, linee di discontinuità, confine
-from: f6b235cc
+from: 075a80cb
 ---
 
 Gli uffici GIS di comuni e province forniscono il contesto del sito come file GIS: particelle, servitù, curve di livello, utenze, punti di controllo. CivilCraft apre tre tipi di questi come **layer GIS** che si collocano sotto il progetto sulla pianta.

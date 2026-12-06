@@ -2,7 +2,7 @@
 title: Exportar dados como construídos para SIG
 summary: Entregue pontos de levantamento, curvas de nível, traçados, plataformas, coletores e órgãos a um departamento de SIG municipal ou de condado como shapefiles, GeoPackage, GeoJSON ou KML, em coordenadas de grelha do sistema de coordenadas do projeto.
 keywords: sig, exportar, kml, kmz, google earth, como construído, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, coletores, órgãos, redes, município, condado, grelha, solo, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Muitos municípios e condados pedem dados como construídos em formato SIG quando um projeto é encerrado: onde foram os coletores e os órgãos, as cotas finais, o eixo da estrada. **SIG › Exportar** escreve o que o CivilCraft tem como camadas SIG, uma por tipo de objeto.

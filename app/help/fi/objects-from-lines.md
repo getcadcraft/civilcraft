@@ -2,7 +2,7 @@
 title: Kohteet viivoista, linkitettyinä
 summary: Tee päällyste, istutettu alue, kasvualue, pensasaita, polku, seinä, reunakivi, portaat, luiska, alusta, painanne tai muotoviiva viivasta; se seuraa viivan siirtymistä, kunnes katkaiset linkin.
 keywords: viivasta, viivageometria, DWG, DXF, linkki, linkitetty, seuraa, uudelleenluonti, katkaise linkki, muotoviiva, tuotu taso, ääriviiva, supercad studio, piirustusviiva
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Viivasta}} (Maisema › {{ui:Lisää}}): napsauta muotoviivaa tai tuodun DWG/DXF-tason viivaa tai ääriviivaa. Suljettu viiva voi tehdä päällysteen, nurmikon, istutetun alueen, niityn, maanpeitekasvit, kasvualueen tai alustan; avoin viiva polun, seinän, reunakiven, portaat (sen ensimmäinen ja viimeinen piste), luiskan, pensasaidan tai painanteen. Kumpikin voi tehdä **muotoviivan**, paitsi muotoviiva itse.

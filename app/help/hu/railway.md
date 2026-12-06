@@ -2,7 +2,7 @@
 title: Vasúti pálya tervezése
 summary: Nyomvonal vasúttá alakítása: átmeneti ívek (klotoid, köbös parabola, Bloss, Helmert, szinuszos félhullám, szinusz), minden ívhez egyensúlyi túlemelés szerinti túlemelés, túlemelési hiány és többlet, a túlemelési és pályageometriai határértékek figyelmeztetésként, váltók és átkötő vágányok állomásonként, a vonal mentén végighúzott szabadhatár-burkoló, valamint sínekkel, talpfákkal és zúzottkő-ágyazattal épített pálya, mint folyosó: alaprajzon, metszeteken, hossz-szelvényben, 3D-ben és mennyiségekben.
 keywords: vasút, sín, vasútvonal, pálya, vonat, metró, villamos, túlemelés, túlemelési hiány, túlemelési többlet, egyensúlyi túlemelés, átmenet, átmeneti ív, klotoid, köbös parabola, Bloss, Helmert, szinuszos félhullám, koszinusz, nyomtáv, normál nyomtáv, széles nyomtáv, méternyomtáv, keskeny nyomtáv, talpfa, aljfa, zúzottkő, alágyazás, pályatest, szegélysáv, vágánytengelytávolság, 60E1, 54E1, UIC60, 115RE, 136RE, túlemelés-meredekség, túlemelés-változási sebesség, váltó, váltónyelv, sínváltó, átkötő vágány, keresztezés, keresztezési szám, bevezetés, zárógörbe, kitérési sebesség, szabadhatár, szabadhatár-burkoló, szabadsági szelvény, terhelési szelvény, mozgási burkoló, peron, peronrés, vágányköz, lejtés, magassági ív, legkisebb sugár, LandXML túlemelés
-from: 99de9745
+from: f67a6f13
 ---
 
 Bármely nyomvonal lehet vasúti pálya. Ezután az ívei átmeneti íveket és túlemelést (a sínek keresztlejtését) kapnak, a folyosója pedig pályaként épül meg: sínek talpfákon, zúzottkő-ágyazaton, a terepbe a közúthoz hasonlóan illesztve. Váltók és átkötő vágányok állomásonként kerülnek rá, a szabadhatár-burkoló végighúzható a nyomvonal mentén, és ellenőrizhető vele a pálya mellett álló dolgokkal szemben.

@@ -2,7 +2,7 @@
 title: Skrini, sehemu kwa sehemu
 summary: Ziara ya kila upau na paneli ya CivilCraft kwa jina lake kwenye skrini, kuanzia upau wa zana hadi upau wa hali.
 keywords: kiolesura, skrini, upau wa zana, paneli, sifa, upau wa hali, mwonekano wa wasifu, mpangilio, ziara, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft ina skrini moja tu. Hakuna vichupo wala mipangilio mingi. Paneli za kando zinaweza kuhamishwa, kuelea au kwenda dirishani lao: tazama [Panga paneli na tumia kifuatilizi cha pili](common:arrange-panels). Kuanzia juu hadi chini na kushoto kwenda kulia:

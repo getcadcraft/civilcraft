@@ -2,7 +2,7 @@
 title: Rasti įrankį ar parametrą
 summary: Paspauskite Ctrl+K ir įveskite kelias raides, kad paleistumėte bet kurį įrankį, pakeistumėte parametrą ar atidarytumėte žinyno temą.
 keywords: rasti, ieškoti, komandų paletė, greitas atidarymas, paleisti komandą, ctrl k, cmd k, įrankis, parametras, spartusis klavišas
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Kiekviena programa turi paieškos laukelį savo įrankiams, parametrams ir šiam žinynui. Nereikia žinoti, kur įrankių juostoje yra įrankis.

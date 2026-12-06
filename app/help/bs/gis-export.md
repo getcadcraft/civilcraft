@@ -2,7 +2,7 @@
 title: Izvezi podatke o izvedenom stanju za GIS
 summary: Pošalji tačke premjera, izohipse, osovine trasa, platoe, cijevi i građevine gradskoj ili općinskoj GIS službi kao shapefile, GeoPackage, GeoJSON ili KML, u mrežnim koordinatama koordinatnog sistema projekta.
 keywords: gis, izvoz, kml, kmz, google earth, izvedeno stanje, as-built, shapefile, shp, zip, geopackage, gpkg, geojson, cijevi, građevine, komunalne instalacije, grad, općina, mreža, teren, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Mnogi gradovi i općine traže podatke o izvedenom stanju u GIS formatu kad se projekt zatvara: gdje su cijevi i građevine, konačne kote terena, osovina puta. **GIS › Izvoz** upisuje ono što CivilCraft čuva kao GIS slojeve, po jedan za svaku vrstu objekta.

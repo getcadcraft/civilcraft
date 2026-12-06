@@ -2,7 +2,7 @@
 title: นำเข้าข้อมูล GIS
 summary: นำ shapefile, GeoJSON และ GeoPackage เข้าโปรเจกต์เป็นเลเยอร์ GIS วางตำแหน่งผ่านระบบพิกัดที่ถูกต้อง ดูแอตทริบิวต์ และใช้สำหรับพื้นผิว
 keywords: gis, ป้ายชื่อ, label, ติดป้ายฟีเจอร์, label features, แอตทริบิวต์บนผัง, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, นำเข้า, import, เลเยอร์, layers, แอตทริบิวต์, attributes, ระบบพิกัด, coordinate system, epsg, ละติจูด, latitude, ลองจิจูด, longitude, เส้นชั้นความสูง, contours, แปลงที่ดิน, parcels, เส้นแบ่งระดับ, breaklines, ขอบเขต, boundary
-from: f6b235cc
+from: 075a80cb
 ---
 
 หน่วยงาน GIS ของเมืองและเคาน์ตีแจกข้อมูลบริบทของพื้นที่เป็นไฟล์ GIS เช่น แปลงที่ดิน สิทธิ์ผ่านทาง (easement) เส้นชั้นความสูง สาธารณูปโภค และหมุดควบคุมการสำรวจ CivilCraft เปิดไฟล์สามประเภทเป็น **เลเยอร์ GIS** ที่วางอยู่ใต้งานออกแบบของคุณบนผัง

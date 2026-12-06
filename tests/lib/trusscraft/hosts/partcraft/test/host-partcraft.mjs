@@ -57,7 +57,7 @@ ok(problemsSeen.at(-1)[0].source.name === 'partcraft.addon.trusscraft', 'Problem
 started.runCommand('trusscraft:place'); await settle();
 const g = part.addonBodies && part.addonBodies.trusscraft && part.addonBodies.trusscraft.trusses;
 ok(g && g.bodies.length > 100, 'the set was placed as display bodies', String(g && g.bodies.length) + ' ' + status);
-ok(g && g.bodies.every((b) => b.mesh && b.mesh.positions.length % 3 === 0 && /^#[0-9a-f]{6}$/i.test(b.color)), 'every body is a closed mesh with a species colour');
+ok(g && g.bodies.every((b) => b.mesh && b.mesh.positions.length % 3 === 0 && /^#[0-9a-f]{6}$/i.test(b.color)), 'every body is a closed mesh with a species color');
 ok(history.filter((h) => h === 'Place trusses').length === 1, 'one undo step for the group', history.join('|'));
 // Y up: the ridge is the highest point; plan y becomes -z
 const ys = g.bodies.flatMap((b) => b.mesh.positions.filter((_, i) => i % 3 === 1));

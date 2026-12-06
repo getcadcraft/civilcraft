@@ -2,7 +2,7 @@
 title: Ver o local em 3D
 summary: Abrir a vista 3D, orbitar, deslocar a vista e aplicar zoom, definir o exagero vertical e a coloração, escolher o que se mostra, e clicar em diretrizes, plataformas, linhas características, linhas de quebra, coletores, órgãos e pontos para os selecionar.
 keywords: etiquetas, etiquetas 3D, etiquetas voltadas para a câmara, etiquetas de PK, etiquetas de curvas de nível, etiquetas de pontos, aplicar, aérea, camadas de mapa na superfície, 3d, três dimensões, vista 3D, cubo de vistas, rosa dos ventos, orbitar, perspetiva, paralela, isométrica, iso, exagero vertical, terreno, modelo, modelo do local, sobrevoar, visualizar, renderizar, coletores em 3D, órgãos, caixas de visita, corredor em 3D, estrada em 3D, superfície da estrada, faixas, lancis, passeios, plantas em 3D, árvores em 3D, arbustos, sebes, paisagismo em 3D, rampas em 3D, degraus, muros, pavimentação, elementos construídos em 3D
-from: a16bafe1
+from: 3183d248
 ---
 
 A vista 3D mostra o local como um só modelo: o terreno natural e a superfície modelada, as curvas de nível aplicadas sobre eles, as linhas de quebra e o limite da superfície, cada diretriz no seu perfil de projeto com as marcas de PK, as linhas características do corredor e a própria estrada (faixas, berma, valetas, lancis, faixas laterais e passeios, cada um na sua cor), as plataformas com as suas linhas de intersecção do talude, a rede de coletores com os coletores e os órgãos às suas cotas reais, e, a partir do espaço de trabalho Paisagismo, as plantas, a pavimentação, os caminhos, os muros, os lancis, as rampas e os degraus. Lê o mesmo projeto que a planta, por isso cada alteração aparece nas duas.

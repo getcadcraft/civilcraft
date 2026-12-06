@@ -128,7 +128,7 @@ export const ES = {
 
 /** Per-app words (the input registry's command labels for the USD entries), written only into that app's files. */
 export const APP_EN = {
-  modelcraft: { 'input.cmd.file.saveas': 'Save as (.modelcraft or USD)', 'input.cmd.export.usd': 'Export USD', 'input.cmd.export.ply': 'Export PLY with colours (.ply)' },
+  modelcraft: { 'input.cmd.file.saveas': 'Save as (.modelcraft or USD)', 'input.cmd.export.usd': 'Export USD', 'input.cmd.export.ply': 'Export PLY with colors (.ply)' },
   bimcraft: { 'input.cmd.file.usd': 'Export USD' },
   detailcraft: { 'input.cmd.output.usd': 'Export USD' },
   partcraft: { 'input.cmd.export.usd': 'Export a USD package (.usdz)' },

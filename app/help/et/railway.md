@@ -2,7 +2,7 @@
 title: Raudteerajat projekteerimine
 summary: Muuda joondus raudteeks: rööbaste üleminekud (klotoid, kuupparabool, Bloss, Helmert, siinus-poollaine, siinus), iga kõvera ülekallutus koos tasakaalu ülekallutusega, ülekallutuse puudujääk ja liig, ülekallutuse ja rajageomeetria piirangud hoiatustena, vahetused ja ristvahetused jaamade kaupa, mööda joont läbi viidud vabaruumi ümbris ning rada rööbaste, talade ja ballastipeenraga, mis ehitatakse koridorina plaanil, lõigetel, profiilil, 3D-vaates ja kogustes.
 keywords: raudtee, rööbas, raudteerada, rada, rong, metroo, tramm, ülekallutus, ülekallutuse puudujääk, ülekallutuse liig, tasakaalu ülekallutus, üleminek, üleminekukõver, klotoid, kuupparabool, bloss, helmert, siinus poollaine, koossinus, rööpavahe, normaalrööpavahe, lairööpavahe, meetrirööpavahe, kitsas rööpavahe, tala, talad, ballast, alusballast, aluspinnas, kõrvalriba, rajatelgede vahe, 60E1, 54E1, UIC60, 115RE, 136RE, ülekallutuse kalle, ülekallutuse muutumise kiirus, vahetus, lüliti, väljasõit, ristvahetus, südamik, südamiku number, eelpikkus, kõverdumiskõver, suunamiskiirus, vabaruum, vabaruumi ümbris, vabaprofiil, veeremi vabaprofiil, perrong, perrooni vahe, rajavahe, kalle, vertikaalkõver, miinimumraadius, LandXML ülekallutus
-from: 99de9745
+from: f67a6f13
 ---
 
 Iga joondus võib olla raudteerada. Selle kõverad saavad siis rööbaste üleminekud ja ülekallutuse (rööbaste ülekallutuse), ning selle koridor ehitatakse rajana: rööpad talade peal ja ballastipeenral, maapinna sisse planeeritud nagu tee. Vahetused ja ristvahetused lisatakse jaamade kaupa ning vabaruumi ümbrist saab viia mööda joont ja kontrollida seda rajast kõrvale jäävate objektide suhtes.

@@ -2,7 +2,7 @@
 title: Comprobacións das liñas eléctricas
 summary: O que CivilCraft comproba en cada liña e cable, sempre ao día: franquías, separacións, oscilación, elevación, cargas e dimensionamento dos apoios, accesorios, tirantes, cimentacións, datos que faltan, conexións, sobrecargas e caída de tensión.
 keywords: comprobacións, franquía, franquía sobre o terreo, obstáculo, cruzamento, separación de fases, oscilación do illador, elevación, carga do apoio, carga nominal, dimensionamento, cimentación, tirante, tensor, accesorio, cruceta, caída de tensión, sobrecarga, datos que faltan, desconectado
-from: e6a0da47
+from: 414c878e
 ---
 
 **Comprobacións** na sección Liñas eléctricas enumera cada problema: en vermello o que falla e en ámbar os avisos. Prema un deles para seleccionar a liña, o apoio, o cable ou o equipo ao que se refire; os apoios e vanos que fallan márcanse con círculo vermello no plano mentres o espazo de traballo está aberto.

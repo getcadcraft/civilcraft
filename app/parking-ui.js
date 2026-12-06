@@ -12,6 +12,7 @@ import { LAYERS } from './scene.js';
 import * as K from './parking.js';
 import { buildLot, removeLot, computeLot } from './parking-apply.js';
 import { fixed } from './units.js';
+import { REGIONS, forUnits, citedFor } from './landscape/parking-regions.js';
 /** A field name (`stallW`) as the lower-case words of its language key (`stall-w`). */
 const kb = (k) => k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
 
@@ -65,6 +66,16 @@ export function createParking(ctx) {
     });
     body.replaceChildren(rows.length ? el('div', {}, ...rows) : el('p', { className: 'cv-note' }, t('pk.none')));
   }
+  /** 0.13 FX.720: for a region other than the US, each size says where it was read ("Cited: <source>") or that it was not ("Not read against the printed source"). */
+  function citedList() {
+    const R = REGIONS[form.region];
+    if (!R) return '';
+    const F = forUnits(form.region, U()), u = U();
+    const rows = [['stall.w', t('pk.cite.stall-w'), F.stall.w], ['stall.l', t('pk.cite.stall-l'), F.stall.l], ['stall.parallelW', t('pk.cite.par-w'), F.stall.parallelW], ['stall.parallelL', t('pk.cite.par-l'), F.stall.parallelL],
+      ['accessibleStall.w', t('pk.cite.acc-w'), F.accessibleStall.w], ['accessibleStall.l', t('pk.cite.acc-l'), F.accessibleStall.l], ['accessibleStall.aisleW', t('pk.cite.acc-aisle'), F.accessibleStall.aisleW]];
+    return el('ul', { className: 'cv-note', 'data-pk-cited': form.region },
+      ...rows.map(([f, label, v]) => { const c = citedFor(form.region, f); return el('li', { 'data-pk-cite': f, 'data-pk-cite-read': c ? '1' : '0' }, label + ' ' + fixed(v, 2) + ' ' + u + ': ', c ? t('pk.cite.cited', { source: c.source }) + (c.note ? ' (' + c.note + ')' : '') : t('pk.cite.notread')); }));
+  }
   function open() {
     if (dlg) { dlg.remove(); dlg = null; }
     const id = 'cv-pk', D = K.defaults(U(), { region: form.region, angle: Number(form.angle) });
@@ -80,7 +91,8 @@ export function createParking(ctx) {
         el('div', { className: 'cv-row' }, region, angle, traffic),
         el('div', { className: 'cv-row' }, fld('stallW', D.stallW), fld('stallL', D.stallL), fld('aisleW', D.aisleW), fld('islandW', D.islandW), fld('maxRun', D.maxRun), fld('accessible', t('pk.o.auto')), fld('orientation', t('pk.o.auto'))),
         el('div', { className: 'cv-row' }, fld('fallPct', D.fallPct), fld('drainSpacing', D.drainSpacing), chk('endIslands', true), chk('grade', true), chk('paving', true), chk('planting', true)),
-        el('p', { className: 'cv-note', 'data-pk-tables': '' }, t(form.region === 'custom' ? 'pk.tables.custom' : form.region === 'us' ? 'pk.tables.us' : 'pk.tables.unread', { source: K.regionOf(form.region).source })),
+        el('p', { className: 'cv-note', 'data-pk-tables': '' }, t(form.region === 'custom' ? 'pk.tables.custom' : form.region === 'us' ? 'pk.tables.us' : REGIONS[form.region]?.cited?.length ? 'pk.tables.partly' : 'pk.tables.unread', { source: K.regionOf(form.region).source })),
+        citedList(),
         el('div', { className: 'cv-row' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-pk-build': '', onclick: () => make(null) }, t('pk.build'))),
         el('div', { 'data-pk-body': '' }))));
     close.onclick = () => dlg.close();

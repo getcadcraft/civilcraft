@@ -2,7 +2,7 @@
 title: Faylalka daraasadda barnaamij kale oo xariiqyada (.DON)
 summary: Kaydi hal xariiq oo overhead ah sida fayl daraasad .DON, ama akhri tiirarka mid ka mid ah xariiq cusub. Barnaamijka akhrisa lagama tijaabin.
 keywords: don, .don, faylka daraasadda, xml, dhoofi, soo dhoofi, barnaamijka xariiqyada sare, isku-xirka, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Barnaamijyada xariiqyada sare qaarkood daraasadda waxay ku kaydiyaan fayl `.DON` (qoraal XML ah). CivilCraft wuxuu hal xariiq ku qori karaa sida faylkaas, wuxuuna akhrin karaa tiirarka mid ka mid ah.

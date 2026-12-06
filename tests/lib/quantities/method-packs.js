@@ -37,7 +37,7 @@ export const PACKS = [
     source: {
       title: 'NRM 2: Detailed measurement for building works', publisher: 'Royal Institution of Chartered Surveyors (RICS)', edition: '2nd edition, October 2021',
       url: 'https://www.rics.org/content/dam/ricsglobal/documents/standards/october_2021_nrm_2.pdf', read: '2026-11-11',
-      note: 'Work section 14 gives the masonry size twice: note 5 of its opening notes says voids "less than" 0.50 m2, note 6 of items 1 to 3 says "equal to or less than" 0.50 m2. The second is used here (an opening of exactly 0.50 m2 is not deducted). The standard speaks of voids by cross-sectional area; it has no separate wording for doors and windows. Paragraph 3.2.1 says openings at the boundary of a measured area are always deducted whatever their size: that is not encoded. No rule on adding or deducting at wall corners and intersections was found beyond the centre line. Work section 28 item 7 splits wall finishes at 600 mm wide (metres up to 600 mm, square metres above); whether the reveals of openings are measured under it was not confirmed, so reveals are not measured. No waste percentage: 3.2.1 says the net quantity is taken to include waste.',
+      note: 'Work section 14 gives the masonry size twice: note 5 of its opening notes says voids "less than" 0.50 m2, note 6 of items 1 to 3 says "equal to or less than" 0.50 m2. The second is used here (an opening of exactly 0.50 m2 is not deducted). The standard speaks of voids by cross-sectional area; it has no separate wording for doors and windows. Paragraph 3.2.1 says openings at the boundary of a measured area are always deducted whatever their size: that is not encoded. No rule on adding or deducting at wall corners and intersections was found beyond the center line. Work section 28 item 7 splits wall finishes at 600 mm wide (meters up to 600 mm, square meters above); whether the reveals of openings are measured under it was not confirmed, so reveals are not measured. No waste percentage: 3.2.1 says the net quantity is taken to include waste.',
     },
     review: { state: 'unchecked' },
     quantities: {
@@ -49,7 +49,7 @@ export const PACKS = [
       'finish.wall': {
         openings: { state: 'stated', clause: 'NRM 2, Work section 28 Floor, wall, ceiling and roof finishings, note 3', minArea: 1, unit: 'm2', inclusive: true },
         junctions: { state: 'not-confirmed', clause: '' },
-        reveals: { state: 'not-confirmed', clause: 'Work section 28 item 7 and note 2 (widths up to 600 mm in metres) may apply; not confirmed for reveals.' },
+        reveals: { state: 'not-confirmed', clause: 'Work section 28 item 7 and note 2 (widths up to 600 mm in meters) may apply; not confirmed for reveals.' },
       },
       'finish.ceiling': { openings: { state: 'stated', clause: 'NRM 2, Work section 28 Floor, wall, ceiling and roof finishings, note 3', minArea: 1, unit: 'm2', inclusive: true } },
     },

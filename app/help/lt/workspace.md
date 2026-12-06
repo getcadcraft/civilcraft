@@ -2,7 +2,7 @@
 title: Ekranas dalis po dalies
 summary: Ekskursija po kiekvieną CivilCraft juostą ir skydelį pagal jų ekrane matomus pavadinimus – nuo įrankių juostos iki būsenos juostos.
 keywords: sąsaja, ekranas, įrankių juosta, skydeliai, savybės, būsenos juosta, profilio vaizdas, išdėstymas, ekskursija, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft turi vieną ekraną. Skirtukų ir išdėstymų nėra. Šoniniai skydeliai gali būti perkeliami, plaukti arba atsidaryti savo lange: žr. [Išdėstykite skydelius ir naudokite antrą monitorių](common:arrange-panels). Iš viršaus į apačią ir iš kairės į dešinę:

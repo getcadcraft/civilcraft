@@ -2,7 +2,7 @@
 title: Bağ layihələndirilməsi: başlanğıcdan sona
 summary: Landşaft memarının on addımı — planalmadan dərc edilmiş dəstə qədər — hər addım üçün Abadlaşdırma iş sahəsinin bu gün nə etdiyi və hələ nə etmədiyi ilə.
 keywords: təlimat, keçid, necə etmək, landşaft layihələndirilməsi, bağ layihələndirilməsi, başlanğıc, nümunə, addım-addım, planalma, xətt, relyef, əkin, cədvəl, vərəqlər, nəşr, bir layihə
-from: 87900bf5
+from: 505abd96
 ---
 
 Landşaft layihəsi dövrə gedir: planalma, eskiz, xətlər, relyef, sahələr, səviyyələr, əkin, cədvəllər, vərəqlər və yenidən geri. Bunlar on addımdır və hər biri üçün mövcud olanı göstərir. Addımda boşluq varsa, o, sonda **Hələ qurulmayıb** bölməsində adlanır, addımın içində gizlədilmir.

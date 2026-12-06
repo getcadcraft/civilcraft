@@ -2,7 +2,7 @@
 title: Unidades, PK e formatos de número
 summary: Projetos em pés e em metros, como se escrevem e digitam os PK, declives, rumos, áreas, volumes e diâmetros de coletores, e o que muda ao alterar as unidades.
 keywords: digitar um comprimento, aritmética, calculadora, soma, fração, pés e polegadas, 4+7/16, unidades, pés, pés dos EUA, pés de agrimensor dos EUA, metros, métrico, imperial, formato de PK, quilometragem, declive, percentagem, talude, h:v, rumo, jardas cúbicas, diâmetro
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Unidades do projeto

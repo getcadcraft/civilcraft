@@ -2,7 +2,7 @@
 title: Lintasan sapuan kendaraan
 summary: Kendarai kendaraan dengan hingga tiga trailer di sepanjang garis fitur atau alinyemen, maju atau mundur, dan lihat area yang disapunya, lintasan rodanya, kemudinya, dan tempat ia terlipat (jackknife).
 keywords: lintasan sapuan, lintasan belok, pelacakan kendaraan, template belok, kendaraan desain, truk, bus, trailer, semitrailer, mundur, jackknife, artikulasi, batas kemudi, offtracking, lintasan roda, dok bongkar muat, radius belok
-from: 8caafb8a
+from: b5632960
 ---
 
 Lintasan sapuan mengendarai kendaraan sepanjang garis dan menampilkan tanah yang dilewati badannya. Gunakan untuk memeriksa apakah truk dapat berbelok, mencapai dok bongkar muat, atau memundurkan trailer ke posisinya tanpa keluar dari perkerasan.

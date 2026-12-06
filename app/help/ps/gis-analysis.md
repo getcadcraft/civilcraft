@@ -2,7 +2,7 @@
 title: د GIS لایو تحلیل
 summary: بفر، اورلی (تقاطع، یوځای کول، لرې کول، حل کول)، ځایي یوځای کول، د ځانګړتیا له مخې ټاکل او د پروژې GIS لایې اندازه کول، هر یو د نوې لایې په توګه چې بېرته کېدای شي.
 keywords: gis, تحلیل, analysis, بفر, buffer, اورلی, overlay, تقاطع, intersect, یوځای کول, union, لرې کول, erase, پرې کول, clip, حل کول, dissolve, ځایي یوځای کول, spatial join, یوځای کول, join, د ځانګړتیا له مخې ټاکل, select by attribute, پوښتنه, query, چېرته, where, څرګندونه, expression, احصایې, statistics, مساحت, area, اوږدوالی, length, محیط, perimeter, اندازه کول, measure, د ځمکې ټوټې, parcels, د تېرېدو حق, easement, شاته فاصله, setback, shapefile, geopackage, د ځانګړتیاوو جدول, attribute table
-from: a6b2d3f9
+from: b6b76562
 ---
 
 یوځل چې پروژه GIS لایې ولري (وګورئ [د GIS معلومات واردول](topic:gis-import))، د GIS ګروپ **تحلیل** تڼۍ (ټایپ شوې `GISANALYSIS`، `ANALYZE` یا `BUFFER`) یو پینل پرانیزي چې پنځه ټبونه لري. دا د پلان په غاړه پرانیستل پاتې کیږي، نو هغه څه چې تاسو یې ټاکئ، ستاسو د کار پر مهال په پلان کې ښودل کیږي.

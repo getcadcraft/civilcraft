@@ -2,7 +2,7 @@
 title: Plan altında xəritə qatlarının göstərilməsi
 summary: Georeferenced şəkli, xəritə kafellərini, WMS və ya WMTS serverini və ya xəritə xidmətini sayt konteksti kimi plan altına qoyun; internet parametri, şəffaflıq, sıra və atribusiya ilə.
 keywords: xəritə qatları, bazis xəritəsi, fon, aerofotoşəkil, ortofoto, təsvir, peyk, raster, dünya faylı, pgw, jgw, tfw, wld, geotiff, georeferenced şəkil, xyz, kafellər, slippy xəritə, wms, wmts, getcapabilities, xəritə xidməti, rest, mapserver, imageserver, usgs, national map, atribusiya, şəffaflıq
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Xəritə qatları dizaynınızın altında çəkilən şəkillərdir: dünya faylı olan aerofotoşəkil və ya internetdəki serverlərdən xəritələr. Onlar yalnız ekranda sayt konteksti kimidir: PDF çaplarında, DXF və ya DWG ixraclarında və ya 3D görünüşündə **yoxdur**.

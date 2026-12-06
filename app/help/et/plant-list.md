@@ -2,7 +2,7 @@
 title: Taimenimekiri
 summary: Umbes 420 tavalist parasvöötme ja Vahemere piirkonna taime koos suuruste, külmakindluse, valguse ja veevajadusega, otsitavad igas keeles, ning sinu projektiga salvestatud oma nimekiri.
 keywords: taimenimekiri, taimede andmebaas, liik, botaaniline nimi, tavanimi, taimepalett, istikute nimekiri, külmakindluse tsoon, csv, taimede import, taimede eksport, minu taimed, puude nimekiri, põõsaste nimekiri, taimeloend, taimeteek
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Vasakpoolse paneeli jaotis **Taimed** loetleb kõik taimed, mida saad paigutada. Klõpsa ühele, et näha selle suurusi ja määrata see taimeks, mida kasutavad **Taim**, **Istutusala** ja **Hekk**.

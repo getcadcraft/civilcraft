@@ -2,7 +2,7 @@
 title: Početne i okvirne vrijednosti
 summary: Svaka vrijednost s kojom CivilCraft počinje, za nove projekte, prikaz, osi i profile, platoe, koridore, mreže cijevi, volumene i ispis, te koje su okvirne i treba ih zamijeniti.
 keywords: zadane vrijednosti, postavke, početne vrijednosti, okvirne vrijednosti, projektni kriteriji, standardi, pravila, pretpostavke
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft nema dijaloški okvir postavki ni predložak. Ovo su vrijednosti s kojima stvari počinju. Vrijednosti označene kao **okvirne** nisu preuzete iz nijednog standarda: zamijenite ih kriterijima svog projekta prije nego se oslonite na provjeru ili količinu.

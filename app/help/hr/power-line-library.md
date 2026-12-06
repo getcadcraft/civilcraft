@@ -2,7 +2,7 @@
 title: Vaša knjižnica dalekovoda
 summary: Izradite vlastite vodiče, podzemne kabele, stupove, opremu i vrste rovova u kategorijama koje sami imenujete te ih dijelite kao datoteke.
 keywords: knjižnica, vodič, kabel, stup, traverza, izolator, pribor, zatega, transformator, ormarić, spoj, rov, kategorija, csv, uvoz, izvoz
-from: 88733744
+from: 9e2c8f92
 ---
 
 Odjeljak **Knjižnica** radnog prostora Dalekovodi sadrži svaku stavku koju vod ili kabel može koristiti. Ništa u njoj nije vezano uz državu ni proizvođača: izrađujete stavke s kojima radite.

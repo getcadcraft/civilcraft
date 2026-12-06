@@ -2,7 +2,7 @@
 title: Elektrik xətti yoxlamaları
 summary: CivilCraft-ın hər xətt və kabel üzrə yoxladığı şeylər, həmişə yenilənmiş: təmizlik məsafələri, aralıqlar, sallanma, qaldırılma, dayaq yükləri və ölçüləri, armaturlar, ştaqalar, bünövrələr, çatışmayan məlumatlar, birləşmələr, həddən artıq yüklənmə və gərginlik itkisi.
 keywords: yoxlamalar, təmizlik, yerdən təmizlik, maneə, kəsişmə, fazalar arası məsafə, izolyator sallanması, qaldırılma, dayaq yükü, nominal yük, ölçülənmə, bünövrə, ştaqa, guy, armatur, köndələn qol, gərginlik itkisi, həddən artıq yüklənmə, çatışmayan məlumat, ayrılmış
-from: e6a0da47
+from: 414c878e
 ---
 
 **Yoxlamalar** Elektrik xətləri bölməsində hər problemi göstərir: nasaz olanlar qırmızı, xəbərdarlıqlar isə narıncı. Birinə klikləyin, o, aid olduğu xətti, dayağı, kabeli və ya avadanlığı seçir; iş sahəsi açıq olduqda nasaz dayaqlar və açıqlıqlar planda qırmızı çərçivəyə alınır.

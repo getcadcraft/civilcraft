@@ -2,7 +2,7 @@
 title: Ekran, parça parça
 summary: CivilCraft'taki her çubuğun ve panelin ekrandaki adıyla, araç çubuğundan durum çubuğuna gezintisi.
 keywords: arayüz, ekran, araç çubuğu, paneller, özellikler, durum çubuğu, boy kesiti görünümü, yerleşim, gezinti, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft'ın tek bir ekranı vardır. Sekme ve düzen yoktur. Yan paneller taşınabilir, yüzdürülebilir veya kendi pencerelerine alınabilir: bkz. [Panelleri düzenleme ve ikinci bir monitör kullanma](common:arrange-panels). Yukarıdan aşağıya ve soldan sağa:

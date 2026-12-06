@@ -197,7 +197,43 @@ test('issue #10 identifies a disconnected line join and preserves the connected 
   const before = h.ctx.project;
   await h.files.openFile(new File([disconnected], 'join-test.landxml'));
   assert.equal(h.ctx.project, before, 'the conflicting alignment leaves the current project open');
-  assert.match(h.status.at(-1), /Join test.*skipped.*elements 1 and 2.*coordinate precision/i);
+  assert.match(h.status.at(-1), /Join test.*was not imported: its element 2 starts 0\.200 m away.*east, north 100\.000, 0\.000/i);
+});
+
+test('a compatible mixed-precision line join persists through Open, Save and Export', async () => {
+  const h = harness(), before = h.ctx.project;
+  const xml = readFixture('issue-10-disconnected-join').replace('0.20 100.00', '0.004 100.00');
+  await h.open(xml);
+  assert.notEqual(h.ctx.project, before, h.status.at(-1));
+  const points = [{ x: 0, y: 0 }, { x: 100, y: 0.004 }, { x: 200, y: 0 }];
+  assert.deepEqual(h.alignment().pis.map(xy), points);
+  assert.match(h.ctx.lastReport.join(' '), /was adjusted.*kept its supplied endpoints/i);
+  assert.equal(await h.files.saveProject(), true);
+  assert.equal(await h.native.openFiles([...h.downloads.values()]), true);
+  assert.deepEqual(h.alignment().pis.map(xy), points);
+  h.files.exportLandXml();
+  const exported = [...h.downloads.values()].find(f => f.name.endsWith('.xml'));
+  const prior = h.ctx.project;
+  await h.files.openFile(exported);
+  assert.notEqual(h.ctx.project, prior, h.status.at(-1));
+  assert.deepEqual(h.alignment().pis.map(xy), points);
+});
+
+test('a rejected join reports physical distance even in kilometres or at submillimetre scale', async () => {
+  const h = harness(), source = readFixture('issue-10-disconnected-join');
+  for (const [xml, warning] of [
+    [source.replace('linearUnit="meter"', 'linearUnit="kilometer"')
+      .replace(/\blength="([^"]+)"/g, (_, n) => 'length="' + (Number(n) / 1000).toFixed(5) + '"')
+      .replace(/(<(?:Start|End)>)([^<]*)/g, (_, tag, coords) => tag + coords.split(' ').map((n) => (Number(n) / 1000).toFixed(5)).join(' ')),
+    /element 2 starts 0\.200 m away.*east, north 0\.100, 0\.000/i],
+    [source.replace('<End>0.00 100.00</End>', '<End>0.00000 100.00000</End>')
+      .replace('0.20 100.00', '0.00020 100.00000'), /element 2 starts 0\.0002 m away.*east, north 100\.000, 0\.000/i],
+  ]) {
+    const before = h.ctx.project;
+    await h.open(xml);
+    assert.equal(h.ctx.project, before);
+    assert.match(h.status.at(-1), warning);
+  }
 });
 
 test('a displacement present on both copies of a shared join refuses just that alignment', async () => {
@@ -263,7 +299,7 @@ test('an isolated coarser coordinate does not overrule finer usable precision', 
     .replace('<End>4876110 500310</End>', '<End>4876110.001 500310</End>');
   await h.open(source);
   assert(h.ctx.project === before, 'the refused file leaves the current project open');
-  assert.match(h.status.at(-1), /Right-angle corner.*skipped.*coordinate precision/i);
+  assert.match(h.status.at(-1), /Right-angle corner.*element 2 starts 0\.015 m away.*east, north 500310\.000, 4876100\.000/i);
 });
 
 test('tenths explicitly supplied at distinct points allow a source-relative bound', async () => {
@@ -434,7 +470,7 @@ test('scalar rounding cannot widen the XY guard', async () => {
     .replace('<Start>4876100 500310</Start>', '<Start>4876100.000000200 500310.000000000</Start>');
   await h.open(source);
   assert(h.ctx.project === before, 'a 200 nm XY gap exceeds the 101 nm position limit');
-  assert.match(h.status.at(-1), /Right-angle corner.*skipped.*coordinate precision/i);
+  assert.match(h.status.at(-1), /Right-angle corner.*element 2 starts 0\.0000002[0-9]* m away.*east, north 500310\.000, 4876100\.000/i);
 });
 
 test('a short entry and two clothoids remain readable after the six-decimal writer', async () => {
@@ -763,8 +799,8 @@ for (const [unit, metresPerUnit] of [['meter', 1], ['foot', 0.3048], ['USSurveyF
       const report = h.ctx.lastReport;
       for (const [name] of faults) {
         const note = report.find((line) => line.includes('"' + name + '"'));
-        assert.match(note, /skipped.*coordinate precision/i);
-        if (name.endsWith('disconnected join')) assert.match(note, /source elements 2 and 3/);
+        if (name.endsWith('disconnected join')) assert.match(note, /was not imported: its element 3 starts \d+\.\d+ (?:m|ft) away.*east, north/i);
+        else assert.match(note, /skipped.*coordinate precision/i);
       }
       assert(!report.some((note) => note.includes('"Connected control"')));
       const spiralNote = report.find((note) => note.includes('"Rounded spiral"'));
@@ -1117,7 +1153,7 @@ for (const [shift, opens] of [['.1', true], ['.2', false]]) {
     assert.deepEqual(h.ctx.project.state.alignments.map((a) => a.name),
       opens ? ['Right-angle corner', 'Connected control'] : ['Connected control']);
     if (opens) assert.match(h.ctx.lastReport.join(' '), /Right-angle corner.*adjusted.*supplied endpoints/i);
-    else assert.match(h.ctx.lastReport.join(' '), /Right-angle corner.*skipped.*join.*coordinate precision/i);
+    else assert.match(h.ctx.lastReport.join(' '), /Right-angle corner.*was not imported: its element 2 starts 0\.200 m away.*east, north 500310\.000, 4876100\.000/i);
   });
 }
 
@@ -1364,7 +1400,7 @@ test('the no-PHP dev shell shows current English LandXML notices', { skip: !proc
     assert.equal(catalog.locale, 'en');
     assert.equal(catalog.strings['shell.about.app'], 'Application');
     assert(!Object.hasOwn(catalog.strings, '@locale'), 'source metadata is outside the runtime strings');
-    for (const key of ['lx.al.adjusted', 'lx.al.join', 'lx.al.rounded', 'lx.al.precision']) {
+    for (const key of ['lx.al.adjusted', 'lx.al.gap', 'lx.al.rounded', 'lx.al.precision']) {
       assert.equal(catalog.strings[key], english[key], key);
     }
     i18n.init(catalog);
@@ -1373,7 +1409,7 @@ test('the no-PHP dev shell shows current English LandXML notices', { skip: !proc
     await h.open(roundedSpiral);
     assert.match(h.ctx.lastReport.join(' '), /adjusted.*kept its supplied endpoints/i);
     await h.open(withCorner(readFixture('issue-10-disconnected-join')));
-    assert.match(h.ctx.lastReport.join(' '), /join between source elements.*coordinate precision/i);
+    assert.match(h.ctx.lastReport.join(' '), /Join test.*element 2 starts 0\.200 m away.*east, north 100\.000, 0\.000/i);
     await h.open(coherentCorner('10.25'));
     assert.match(h.status.at(-1), /check the source coordinates, lengths, stations, curve radii, sweep angles and angular units/i);
   } finally {

@@ -2,7 +2,7 @@
 title: Kasvien grafiikka mittakaavan mukaan, omat symbolit ja 3D-kasvit
 summary: Miten kasvit piirretään pohjakuvassa kullakin piirrosmittakaavalla ja yksityiskohtatasolla, ja miten kasvitietueeseen saa oman symbolin (SVG tai DXF/DWG-lohko) ja oman 3D-mallin (OBJ, STL tai GLB).
 keywords: kasvien grafiikka, kasvisymboli, symboli mittakaavan mukaan, yksityiskohtataso, taso, yksinkertainen ympyrä, ääriviiva, yksityiskohtainen symboli, oma symboli, lohko, svg, dxf, dwg, 3D-kasvi, oma 3D-malli, obj, stl, glb, gltf, puumalli, kasvit 3D:nä
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Pohjakuvan symbolit mittakaavan mukaan

@@ -48,7 +48,11 @@ export function mountExtra(E, kind, o) {
   import('./app-block-index.js').then((m) => {
     if (holder.gone) return;
     css();
-    const place = o.place, region = CORNER_KINDS.has(kind) ? E.stage : E.region(place);
+    // 0.13 LY.1: `span: 'drawing' | 'window'` on the command line block: under the drawing only, the line goes in the drawing's own bottom strip (view-bottom) so the side panels
+    // run down beside it to the status bar; body[data-ws-cmd-span] says it to an app whose own command bar (CadCraft) places itself. Left out = the whole window, as before.
+    const under = kind === 'commandline' && o.span === 'drawing' && o.place !== 'float';
+    if (kind === 'commandline') { if (under) document.body.dataset.wsCmdSpan = 'drawing'; else delete document.body.dataset.wsCmdSpan; window.dispatchEvent(new Event('cc-ws-cmdspan')); }
+    const place = under ? 'view-bottom' : o.place, region = CORNER_KINDS.has(kind) ? E.stage : E.region(place);
     if (region?.dataset && !region.dataset.wsPlace) region.dataset.wsPlace = place;
     holder.part = m.mountBlock(kind, blockHost(E), region, { ...o, ...(CORNER_KINDS.has(kind) ? { corner: o.corner || place } : {}) });
     E.soon();
@@ -56,7 +60,7 @@ export function mountExtra(E, kind, o) {
   return holder;
 }
 export function refreshExtras(holders, state) { for (const h of holders) { try { h.part?.refresh?.(state); } catch (e) { /* a block never throws into the engine */ } } }
-export function destroyExtras(holders) { for (const h of holders) { h.gone = true; try { h.part?.destroy?.(); } catch (e) { /* gone anyway */ } h.part = null; } }
+export function destroyExtras(holders) { for (const h of holders) { if (h.kind === 'commandline' && document.body.dataset.wsCmdSpan) { delete document.body.dataset.wsCmdSpan; window.dispatchEvent(new Event('cc-ws-cmdspan')); } h.gone = true; try { h.part?.destroy?.(); } catch (e) { /* gone anyway */ } h.part = null; } }
 
 // ---------------------------------------------------------------- the title bar block (0.11 UI.8, UI.24, UI.20) ----------------------------------------------------------------
 /**

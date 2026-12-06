@@ -2,7 +2,7 @@
 title: Ingiza data ya GIS
 summary: Leta shapefiles, GeoJSON na GeoPackages katika mradi kama tabaka za GIS, ziweke kupitia mfumo sahihi wa kuratibu, tazama sifa zake, na uzitumie kwa uso.
 keywords: gis, lebo, lebo za vipengele, sifa kwenye mpango, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, ingiza, tabaka, sifa, mfumo wa kuratibu, epsg, latitudo, longitudo, kontua, viwanja, mistari ya kuvunja, mpaka
-from: f6b235cc
+from: 075a80cb
 ---
 
 Idara za GIS za miji na kaunti hutoa muktadha wa eneo kama faili za GIS: viwanja, haki za kupita, kontua, huduma, na alama za udhibiti wa upimaji. CivilCraft inafungua aina tatu kati yake kama **tabaka za GIS** zinazokaa chini ya muundo wako kwenye mpango.

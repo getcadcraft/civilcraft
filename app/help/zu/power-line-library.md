@@ -2,7 +2,7 @@
 title: Umtapo wakho wemigudu kagesi
 summary: Yenza izinto zakho zocingo, amakhebula angaphansi komhlaba, amasekelo, impahla nezinhlobo zomsele, ngezigaba oziqamba, futhi uzabelane ngazo njengamafayela.
 keywords: umtapo, umqhubi, ikhebula, ipoli, isekelo, i-crossarm, i-insulator, ixhumi, intambo yokubamba, guy, isiguquli, ikhabhinethi, ukuxhuma, umsele, isigaba, csv, ngenisa, thumela
-from: 88733744
+from: 9e2c8f92
 ---
 
 Ingxenye ethi **Umtapo** yendawo yokusebenza yemigudu kagesi iphethe zonke izinto umugudu noma ikhebula okungazisebenzisa. Akukho lutho kuyo oluxhunywe ezweni noma kumkhiqizi; wena wenza izinto osebenza nazo.

@@ -50,7 +50,7 @@ export const UNITS = {
   splitter(th, [s], p) {
     const fr = p.fractions; if (!fr) throw new Error('splitter needs fractions');
     const tot = sum(fr), outs = fr.map((f) => (isZero(s) ? emptyStream(th) : { ...s, F: s.F * f / tot, z: s.z.slice(), phases: s.phases.map((q) => ({ ...q, x: q.x.slice() })) }));
-    return { outs, Q: 0, W: 0, notes: Math.abs(tot - 1) > 1e-9 ? ['split fractions summed to ' + tot + ' and were normalised'] : [] };
+    return { outs, Q: 0, W: 0, notes: Math.abs(tot - 1) > 1e-9 ? ['split fractions summed to ' + tot + ' and were normalized'] : [] };
   },
   heater(th, [s], p) {
     if (isZero(s)) return { outs: [emptyStream(th)], Q: 0, W: 0, notes: [] };
@@ -65,7 +65,7 @@ export const UNITS = {
   pump(th, [s], p) {
     if (isZero(s)) return { outs: [emptyStream(th)], Q: 0, W: 0, notes: [] };
     const eff = p.eff || 0.75, notes = [];
-    if (s.vf > 0) notes.push('pump inlet has vapour (vapour fraction ' + s.vf.toFixed(3) + ')');
+    if (s.vf > 0) notes.push('pump inlet has vapor (vapor fraction ' + s.vf.toFixed(3) + ')');
     let v = 0; for (const q of s.phases) v += q.frac * th.phase(s.T, s.P, q.x, 'L').V;
     const w = v * (p.Pout - s.P) / eff;                                     // J/mol
     const out = atEnthalpy(th, s.F, s.z, p.Pout, s.F * (s.H + w), s.T);

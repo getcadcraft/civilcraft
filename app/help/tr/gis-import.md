@@ -2,7 +2,7 @@
 title: GIS verilerini içe aktarma
 summary: Shapefile, GeoJSON ve GeoPackage dosyalarını GIS katmanları olarak projeye alın, doğru koordinat sistemi üzerinden yerleştirin, özniteliklerine bakın ve yüzey için kullanın.
 keywords: gis, cbs, etiketler, özellik etiketleri, plan üzerinde öznitelikler, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, içe aktar, katmanlar, öznitelikler, koordinat sistemi, epsg, enlem, boylam, konturlar, parseller, kırılma çizgileri, sınır
-from: f6b235cc
+from: 075a80cb
 ---
 
 Belediye ve ilçe GIS birimleri saha bağlamını GIS dosyaları olarak verir: parseller, geçit hakkı alanları, konturlar, altyapı, ölçü kontrol noktaları. CivilCraft bunların üç türünü, plan üzerinde tasarımınızın altında duran **GIS katmanları** olarak açar.

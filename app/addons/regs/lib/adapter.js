@@ -40,7 +40,7 @@ export async function startRegs(api, opts = {}) {
   const host = opts.host || {};
   const lenText = host.lenText || ((mm) => (Math.round(mm * 10) / 10) + ' mm');
   const areaText = host.areaText || ((m2) => (Math.round(m2 * 100) / 100) + ' m²');
-  const fmt = (v, unit) => (unit === 'pct' ? pct(v) : unit === 'm2' ? areaText(v) : unit === 'count' ? String(Math.round(v)) : unit === 'ratio' ? String(Math.round(v * 100) / 100)
+  const fmt = (v, unit) => (unit === 'pct' ? pct(v) : unit === 'm2' ? areaText(v) : unit === 'count' ? String(Math.round(v)) : unit === 'deg' ? (Math.round(v * 10) / 10) + '°' : unit === 'ratio' ? String(Math.round(v * 100) / 100)
     : unit === 'r' ? 'R-' + (Math.round(v * 10) / 10) : unit === 'u' ? 'U-' + (Math.round(v * 100) / 100) : lenText(v));
 
   const rowsOf = (prof) => { try { return opts.rows(prof) || []; } catch (e) { api.log('regs rows failed', e); return []; } };

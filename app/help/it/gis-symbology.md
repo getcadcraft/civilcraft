@@ -2,7 +2,7 @@
 title: Assegna lo stile a un layer in base a un attributo
 summary: Colorare gli elementi di un layer GIS in base ai valori di un campo (un colore per valore, oppure per intervalli numerici), dimensionare i punti con un numero, tinteggiare i poligoni e mostrare una legenda sulla pianta.
 keywords: simbologia, stile, colore, categorizzato, graduato, valori unici, intervallo uguale, quantile, interruzioni naturali, jenks, rampa, daltonismo, legenda, dimensione, punti, coropleti, classi, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Aprire il menu a **tre puntini** del layer nell'elenco dei layer GIS e scegliere {{ui:Stile per attributo…}}.

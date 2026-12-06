@@ -558,6 +558,78 @@ export async function run({ ok, close, section, APP }) {
     { let lo = 1e9, hi = -1e9; for (let v = 0; v < r.mesh.nv; v++) { lo = Math.min(lo, r.mesh.P[v * 3 + 2]); hi = Math.max(hi, r.mesh.P[v * 3 + 2]); } ok(hi - lo > 0.05 && hi <= 0.2 + 1e-9 && lo >= -0.2 - 1e-9, `displace 0.2 m by noise: bumps within ±0.2 m (${lo.toFixed(3)}…${hi.toFixed(3)})`); }
     const a1 = run(PR.makePrimitive('grid', { size: 2, x: 20 }), 'displace', { strength: 0.2, scale: 0.5, dir: 'z', seed: 3 }).mesh, a2 = run(PR.makePrimitive('grid', { size: 2, x: 20 }), 'displace', { strength: 0.2, scale: 0.5, dir: 'z', seed: 3 }).mesh;
     ok(a1.P.slice(0, a1.nv * 3).every((x, i) => x === a2.P[i]), 'displace is the same every time for the same seed');
+
+    // ---- MW.26 deform: twist, bend, taper, stretch ----
+    {
+      const { Mesh: MeshC } = await import(path.join(APP, 'mesh.js'));
+      // a box w × d along the axis `ax` (0 red, 1 green, 2 blue), length len from 0, n segments, centred across
+      const bar = (ax, len, w, n) => {
+        const i1 = (ax + 1) % 3, i2 = (ax + 2) % 3, pts = [], faces = [], c = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+        for (let r = 0; r <= n; r++) for (const [a, b] of c) { const q = [0, 0, 0]; q[ax] = (len * r) / n; q[i1] = (a * w) / 2; q[i2] = (b * w) / 2; pts.push(q); }
+        for (let r = 0; r < n; r++) for (let k = 0; k < 4; k++) faces.push([r * 4 + k, r * 4 + (k + 1) % 4, (r + 1) * 4 + (k + 1) % 4, (r + 1) * 4 + k]);
+        faces.push([3, 2, 1, 0], [n * 4, n * 4 + 1, n * 4 + 2, n * 4 + 3]);
+        const p = new Float64Array(pts.length * 3); pts.forEach((q, i) => p.set(q, i * 3));
+        return MeshC.fromArrays({ p, nv: pts.length, nf: faces.length, fc: new Int32Array(faces.map((f) => f.length)), fi: new Int32Array(faces.flat()) });
+      };
+      const pos = (m, v) => [m.P[v * 3], m.P[v * 3 + 1], m.P[v * 3 + 2]];
+      const vclose = (a, b, e = 1e-9) => a.every((x, i) => Math.abs(x - b[i]) < e);
+      const D = (kind, axis, extra = {}) => ({ kind, axis, ...extra });
+      const box = () => bar(2, 3, 1, 20);
+      let top = 20 * 4;   // the first vertex of the top ring: (-0.5, -0.5, 3)
+      // twist 90° about blue: the top corner (-0.5,-0.5) goes to (0.5,-0.5); bottom stays; height unchanged
+      r = run(box(), 'deform', D('twist', 'z', { angle: 90 })).mesh;
+      ok(vclose(pos(r, top), [0.5, -0.5, 3]) && vclose(pos(r, 0), [-0.5, -0.5, 0]) && close(r.bounds().max[2], 3, 1e-12), 'twist 90° about blue: the top corner is turned a quarter against the bottom, height 3 m unchanged');
+      { const q = pos(r, 10 * 4), s = Math.sin(Math.PI / 4), c = Math.cos(Math.PI / 4); ok(vclose(q, [-0.5 * c + 0.5 * s, -0.5 * s - 0.5 * c, 1.5]), 'twist: halfway up it is turned 45° (closed form)'); }
+      // limits 0.5…1: the lower half is straight, the upper carries the whole turn
+      r = run(box(), 'deform', D('twist', 'z', { angle: 90, lo: 0.5, hi: 1 })).mesh;
+      ok(vclose(pos(r, 10 * 4), [-0.5, -0.5, 1.5]) && vclose(pos(r, 5 * 4), [-0.5, -0.5, 0.75]) && vclose(pos(r, top), [0.5, -0.5, 3]), 'twist limits 0.5…1: the lower half is straight, the top is turned the full 90°');
+      // a twist about red and a locked axis
+      r = run(bar(0, 3, 1, 12), 'deform', D('twist', 'x', { angle: -90 })).mesh;
+      ok(vclose(pos(r, 12 * 4), [3, -0.5, 0.5]), 'twist about red: green and blue turn (−90°)');
+      r = run(box(), 'deform', D('twist', 'z', { angle: 45, lockA: true })).mesh;
+      { const q = pos(r, 10 * 4), c = Math.cos(Math.PI / 8), sn = Math.sin(Math.PI / 8); ok(vclose(q, [-0.5, -0.5 * sn - 0.5 * c, 1.5]), 'twist with red locked: red stays, only green turns (closed form)'); }
+      // identities
+      for (const [kind, ex] of [['twist', { angle: 0 }], ['bend', { angle: 0 }], ['taper', { factor: 1 }], ['stretch', { factor: 0 }]]) {
+        const src = box(); r = run(src, 'deform', D(kind, 'z', ex)).mesh;
+        ok(src.P.slice(0, src.nv * 3).every((x, i) => x === r.P[i]), `${kind} with ${Object.keys(ex)[0]} ${Object.values(ex)[0]} gives the mesh back unchanged`);
+      }
+      // taper
+      r = run(box(), 'deform', D('taper', 'z', { factor: 0.5 })).mesh;
+      ok(vclose(pos(r, top), [-0.25, -0.25, 3]) && vclose(pos(r, 0), [-0.5, -0.5, 0]) && vclose(pos(r, 10 * 4), [-0.375, -0.375, 1.5]), 'taper 0.5 along blue: the top is half as wide and deep, the middle 0.75');
+      r = run(box(), 'deform', D('taper', 'z', { factor: 3 })).mesh;
+      ok(vclose(pos(r, top), [-1.5, -1.5, 3]), 'taper 3: the top is three times wider');
+      // stretch 0.5: 1.5× long, volume kept
+      { const src = box(), v0 = src.info().volume; r = run(src, 'deform', D('stretch', 'z', { factor: 0.5 })).mesh;
+        ok(close(r.bounds().max[2], 4.5, 1e-12) && Math.abs(r.info().volume / v0 - 1) < 1e-9 && r.info().closed, `stretch 0.5: 1.5 times as tall (4.5 m), volume ${(r.info().volume / v0).toFixed(6)} of before`); }
+      r = run(box(), 'deform', D('stretch', 'z', { factor: 1, lo: 0.5, hi: 1 })).mesh;
+      ok(close(r.bounds().max[2], 4.5, 1e-12) && close(pos(r, 10 * 4)[2], 1.5, 1e-12) && close(pos(r, 15 * 4)[2], 3, 1e-12), 'stretch with limits 0.5…1: only the upper half doubles (3 → 4.5 m), the lower half stays');
+      // bend 180° about red on a bar 6 long: ends face each other, centre line keeps its length
+      { const N = 60; const src = bar(0, 6, 0.2, N); r = run(src, 'deform', D('bend', 'x', { angle: 180 })).mesh;
+        const R = 6 / Math.PI;
+        // centre-line points (the mean of each ring) lie on a circle of radius R about (0, R); arc length = 6
+        let len = 0, prev = null, onCircle = true;
+        for (let k = 0; k <= N; k++) { let c = [0, 0, 0]; for (let j = 0; j < 4; j++) { const q = pos(r, k * 4 + j); c = [c[0] + q[0] / 4, c[1] + q[1] / 4, c[2] + q[2] / 4]; } if (Math.abs(Math.hypot(c[0], c[1] - R) - R) > 1e-9) onCircle = false; if (prev) len += Math.hypot(c[0] - prev[0], c[1] - prev[1]); prev = c; }
+        ok(onCircle && Math.abs(len / 6 - 1) < 0.01, `bend 180: the centre line is a circle of radius ${R.toFixed(4)} and its length is ${(len / 6).toFixed(5)} of the bar's`);
+        const a = [0, 1, 2, 3].map((j) => pos(r, j)), b = [0, 1, 2, 3].map((j) => pos(r, N * 4 + j));
+        ok(Math.abs(a[0][0]) < 1e-9 && Math.abs(b[0][0]) < 1e-9 && Math.abs(b[0][1] - 2 * R) < 0.11, 'bend 180: the end face is upright over the start face, the ends face each other 2R apart (±the bar width)'); }
+      // bend with limits: the part before lo stays straight, the part after is carried rigidly (a 90° bend: the far end points along green)
+      { r = run(bar(0, 4, 0.2, 8), 'deform', D('bend', 'x', { angle: 90, lo: 0.25, hi: 0.5 })).mesh;
+        const ring = (k) => { let c = [0, 0, 0]; for (let j = 0; j < 4; j++) { const q = pos(r, k * 4 + j); c = c.map((x, i) => x + q[i] / 4); } return c; };
+        const Rb = 2 / Math.PI;
+        ok(vclose(ring(0), [0, 0, 0]) && vclose(ring(2), [1, 0, 0]) && vclose(ring(8), [1 + Rb, Rb + 2, 0], 1e-9), 'bend limits 0.25…0.5, 90°: the first quarter is straight, after the bend the bar runs straight along green (closed form)'); }
+      // a flat mesh along the axis is a note, not an error
+      r = run(PR.makePrimitive('plane', { size: 2 }), 'deform', D('twist', 'z', { angle: 45 }));
+      ok(r.notes.includes('deform_flat') && r.mesh.faceCount === 1, 'a flat mesh along the axis: a note, the mesh as it is');
+      r = MD.evaluate(new MeshC(), [Object.assign(MD.newMod('deform'), { params: D('bend', 'x', { angle: 30 }) })]);
+      ok(r.notes.includes('deform_flat'), 'an empty mesh: a note, not an error');
+      // clean on bad input
+      { const c = MD.cleanMods([{ type: 'deform', params: { kind: 'wobble', axis: 'q', angle: NaN, factor: 'x', lo: 0.8, hi: 0.2, lockA: 1 } },
+          { type: 'deform', params: { kind: 'stretch', factor: -5, angle: 1e9 } }, { type: 'deform', params: { kind: 'taper', factor: 500 } }, { type: 'deform' }]);
+        const p0 = c[0].params, p1 = c[1].params;
+        ok(p0.kind === 'twist' && p0.axis === 'z' && p0.angle === 90 && p0.factor === 1 && p0.lo === 0.2 && p0.hi === 0.8 && p0.lockA === false, 'deform: a wrong kind, axis, NaN, text and a swapped range are brought back');
+        ok(p1.factor === -0.95 && p1.angle === 3600 && c[2].params.factor === 100 && c.length === 4 && c[3].params.kind === 'twist', 'deform: stretch −0.95…100, angle ±3600, taper 0…100, empty params give the defaults'); }
+      ok(MD.MOD_TYPES.includes('deform'), 'deform is in the list of types');
+    }
     r = run(PR.makePrimitive('uvsphere', { r: 1 }), 'decimate', { ratio: 0.25 });
     ok(r.mesh.info().closed && r.mesh.info().tris <= 260 && r.mesh.info().volume > 3.7, `decimate a sphere to a quarter: closed, ${r.mesh.info().tris} triangles, ${r.mesh.info().volume.toFixed(3)} m³ of 4.12`);
     r = run(cubeM(), 'weld', { dist: 0.001 });

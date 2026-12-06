@@ -2,7 +2,7 @@
 title: Projetar um jardim, do início ao fim
 summary: Os dez passos do arquiteto paisagista, do levantamento ao conjunto publicado, com o que a área de trabalho de paisagismo faz em cada um hoje e o que ainda não faz.
 keywords: tutorial, passo a passo, como fazer, projeto de paisagismo, projeto de jardim, primeiros passos, exemplo, amostra, levantamento, linhas, terreno, plantio, tabela, folhas, publicar, um projeto
-from: 87900bf5
+from: 505abd96
 ---
 
 Um projeto de paisagismo dá voltas: levantamento, croqui, linhas, terreno, áreas, níveis, plantio, tabelas, folhas, e depois volta de novo. Estes são os dez passos, com o que existe para cada um. Quando um passo tem uma lacuna, ela é indicada em **Ainda não implementado**, no final, e não escondida dentro do passo.

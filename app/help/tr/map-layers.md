@@ -2,7 +2,7 @@
 title: Plan altında harita katmanlarını gösterme
 summary: Coğrafi referanslı bir resmi, harita karolarını, bir WMS ya da WMTS sunucusunu ya da bir harita hizmetini saha bağlamı olarak planın altına koyun; internet ayarı, opaklık, sıra ve atıfla birlikte.
 keywords: harita katmanları, temel harita, arka plan, havadan görüntü, ortofoto, görüntü, uydu, raster, dünya dosyası, pgw, jgw, tfw, wld, geotiff, coğrafi referanslı görüntü, xyz, karolar, kayan harita, wms, wmts, getcapabilities, harita hizmeti, rest, mapserver, imageserver, usgs, national map, atıf, opaklık
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Harita katmanları tasarımınızın altına çizilen resimlerdir: dünya dosyasıyla birlikte bir havadan fotoğraf ya da internetteki sunuculardan haritalar. Yalnızca ekranda saha bağlamıdırlar: PDF çıktılarında, DXF ya da DWG dışa aktarımlarında ya da 3B görünümde **bulunmazlar**.

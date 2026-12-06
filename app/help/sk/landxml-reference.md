@@ -2,7 +2,7 @@
 title: LandXML: čo sa číta a zapisuje
 summary: Prvky a atribúty LandXML 1.2, ktoré CivilCraft číta a zapisuje, prvok po prvku, a všetko, čo preskočí.
 keywords: landxml, xml, cgpoints, povrch, tin, zlomové čiary, hranica, trasa, coordgeom, profil, profalign, pvi, paracurve, pipenetworks, struct, potrubie, planfeatures, planfeature, čiara tvaru, schéma
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft zapisuje LandXML 1.2 s oficiálnym menným priestorom a umiestnením schémy. Číta ľubovoľný súbor, ktorého koreňový prvok je `LandXML`, a berie nižšie uvedené prvky podľa názvu (prefixy menných priestorov sa ignorujú; verzia sa nekontroluje). Jeho čítač XML prijíma iba päť štandardných entít a číselné odkazy na znaky; nikdy nenačíta DTD ani externý súbor. Kroky nájdete v [Výmena LandXML](topic:landxml).

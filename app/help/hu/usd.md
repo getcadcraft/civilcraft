@@ -2,7 +2,7 @@
 title: A 3D-s terület exportálása USD-ben
 summary: A 3D-s terület nézetének kiírása (felületek, vonalak, tengelyek, csövek és felmérési pontok) USD-ben, valódi léptékben és valódi koordinátákon.
 keywords: usd, usda, usdc, usdz, openusd, exportálás, 3d, terület, felület, tengely, felmérési pontok, koordináták, jelenetösszeállítás
-from: e7be08ec
+from: 4dc192f0
 ---
 
 A 3D-nézetben a {{ui:GLB}} és a {{ui:OBJ}} mellett lévő {{ui:USD}} gomb a nézet tartalmát USD-formátumban írja ki.

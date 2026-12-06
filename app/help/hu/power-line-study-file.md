@@ -2,7 +2,7 @@
 title: Vizsgálati fájlok más légvezeték-programhoz (.DON)
 summary: Egy légvezeték mentése .DON vizsgálati fájlként, vagy egy ilyen fájl tartóinak beolvasása egy új vezetékbe. Az azt olvasó programmal nincs tesztelve.
 keywords: don, .don, vizsgálati fájl, xml, exportálás, importálás, légvezeték-program, huzalfeszítés, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Egyes légvezeték-programok egy vizsgálatot `.DON` fájlban tartanak (XML szöveg). A CivilCraft egy vezetéket ilyen fájlként ki tud írni, és egy ilyen fájl tartóit be tudja olvasni.

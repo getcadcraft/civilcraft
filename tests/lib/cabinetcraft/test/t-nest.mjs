@@ -85,7 +85,7 @@ section('Cost: a shop\'s own rates');
   ok(m.applied.length === 3 && m.project.rates.labour.perHour === 60 && m.project.rates.markup === 0.3, 'merged into the job\'s rates, saved with the job', JSON.stringify(m.project.rates));
   ok(after.total !== before.total && after.placeholders < before.placeholders && !after.allPlaceholder, 'the estimate moves and counts fewer placeholders (' + before.placeholders + ' → ' + after.placeholders + ' of ' + after.rows.length + ')');
   ok(after.rows.find((x) => x.path === 'labour.perHour').placeholder === false && after.rows.find((x) => x.path === 'hardware.hinge').placeholder === true, 'rows on the shop\'s rate are not placeholders; the rest still are');
-  ok(Es.DEFAULT_RATES.hardware.carousel > 0 && An.analyze(P.cleanProject({ unit: 'mm', runs: [{ id: 'A', wall: 'N', base: [{ kind: 'cab', tpl: 'base-corner-lazy', w: 900 }] }] }), {}).est.rows.some((x) => x.path === 'hardware.carousel' && x.placeholder), 'the carousel set is a labelled placeholder like every rate');
+  ok(Es.DEFAULT_RATES.hardware.carousel > 0 && An.analyze(P.cleanProject({ unit: 'mm', runs: [{ id: 'A', wall: 'N', base: [{ kind: 'cab', tpl: 'base-corner-lazy', w: 900 }] }] }), {}).est.rows.some((x) => x.path === 'hardware.carousel' && x.placeholder), 'the carousel set is a labeled placeholder like every rate');
   const again = E.mergeRates(m.project, 'labour.perHour,65');
   ok(again.project.rates.labour.perHour === 65 && again.project.rates.markup === 0.3, 'a later import changes only what it names');
   ok(JSON.stringify(P.cleanProject(JSON.parse(JSON.stringify(m.project))).rates) === JSON.stringify(m.project.rates), 'saved and read back unchanged');

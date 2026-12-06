@@ -10,7 +10,10 @@
  *                                                   lower edge, 'top' = a tile starts at its upper edge
  *   point   { s, v }                                a tile's lower-left corner is exactly there
  * DIRECTION: 'horizontal' = the tile's LENGTH runs along s (the wall); 'vertical' = along v. PATTERN: 'grid' (joints line up) or 'brick' (every second
- * row, or column for a vertical tile, shifted by `shift` of a tile, default a half).
+ * row, or column for a vertical tile, shifted by `shift` of a tile, default a half) or 'diagonal' (0.13 BK.28: the straight grid turned 45 degrees about the start
+ * point; the tile's length runs along the turned axis whatever the direction says; tiles are laid to the zone's edges, the openings and the zones over it, and
+ * what lies past that line is cut away: a tile with a piece left is one cut tile, `piece` its bounding size, and each tile of the list carries `poly` (its whole
+ * corners, [s, v] each) and `parts` (the polygons that stay)).
  *
  * A tile that lies wholly inside the zone and touches no opening is WHOLE. A tile that is partly outside the zone, or has an opening or a zone laid on top
  * of it taking part of it away, is CUT (what remains is one or more pieces, counted as ONE cut tile). A tile with nothing left is not counted.
@@ -57,7 +60,66 @@ export function startOrigin(zone, size, setout = null, openings = {}) {
   return { s: c[1] === 'r' ? zone.s1 - W : zone.s0, v: c[0] === 't' ? zone.v1 - H : zone.v0 };
 }
 
+/** A convex polygon clipped to a rectangle (Sutherland-Hodgman); [] when nothing is left. */
+export function clipPoly(poly, r) {
+  let out = poly;
+  const edges = [[(p) => p[0] - r.s0, 0], [(p) => r.s1 - p[0], 1], [(p) => p[1] - r.v0, 2], [(p) => r.v1 - p[1], 3]];
+  for (const [d] of edges) {
+    const inp = out; out = [];
+    for (let i = 0; i < inp.length; i++) {
+      const a = inp[i], b = inp[(i + 1) % inp.length], da = d(a), db = d(b);
+      if (da >= 0) out.push(a);
+      if ((da >= 0) !== (db >= 0)) { const k = da / (da - db); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
+    }
+    if (!out.length) return [];
+  }
+  return out;
+}
+export const polyArea = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(a) / 2; };
+
+/** The diagonal set-out: the grid of tile size + joint turned 45 degrees about the start point (see the header). */
+function setOutDiagonal({ region, zone, holes, tile, setout, openings, list }) {
+  const size = tileSize(tile, setout?.direction), joint = tile.joint || 0, waste = tile.waste || 0;
+  const pS = size.w + joint, pV = size.h + joint, tileArea = size.w * size.h;
+  const origin = startOrigin(zone, size, setout, openings);
+  const rects = region?.length ? region : [zone];
+  const pieces = rects.flatMap((r) => subtract(r, holes));
+  const net = areaOf(pieces);
+  const c = Math.SQRT1_2, e1 = [c, c], e2 = [-c, c];
+  const bb = { s0: Math.min(...rects.map((r) => r.s0)), s1: Math.max(...rects.map((r) => r.s1)), v0: Math.min(...rects.map((r) => r.v0)), v1: Math.max(...rects.map((r) => r.v1)) };
+  const corners = [[bb.s0, bb.v0], [bb.s1, bb.v0], [bb.s1, bb.v1], [bb.s0, bb.v1]].map((q) => [q[0] - origin.s, q[1] - origin.v]);
+  const u = corners.map((q) => q[0] * e1[0] + q[1] * e1[1]), w = corners.map((q) => q[0] * e2[0] + q[1] * e2[1]);
+  const i0 = Math.floor((Math.min(...u) - size.w) / pS) - 1, i1 = Math.ceil(Math.max(...u) / pS) + 1, j0 = Math.floor((Math.min(...w) - size.h) / pV) - 1, j1 = Math.ceil(Math.max(...w) / pV) + 1;
+  if ((i1 - i0 + 1) * (j1 - j0 + 1) > LIMIT * 4) return estimated(net, tileArea, waste, origin, size);
+  const out = [], sizes = new Map();
+  let whole = 0, cut = 0, count = 0;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const ou = i * pS, ov = j * pV;
+    const poly = [[0, 0], [size.w, 0], [size.w, size.h], [0, size.h]].map(([a, b]) => [origin.s + (ou + a) * e1[0] + (ov + b) * e2[0], origin.v + (ou + a) * e1[1] + (ov + b) * e2[1]]);
+    const parts = [];
+    let left = 0;
+    for (const pc of pieces) { const q = clipPoly(poly, pc); if (q.length >= 3) { const a = polyArea(q); if (a > EPS) { parts.push(q); left += a; } } }
+    if (left <= 1e-3) continue;
+    count++;
+    const isWhole = Math.abs(left - tileArea) <= 1e-6 * Math.max(1, tileArea);
+    let bbox = null;
+    if (isWhole) whole++;
+    else {
+      cut++;
+      const pts = parts.flat(), x0 = Math.min(...pts.map((q) => q[0])), x1 = Math.max(...pts.map((q) => q[0])), y0 = Math.min(...pts.map((q) => q[1])), y1 = Math.max(...pts.map((q) => q[1]));
+      bbox = { w: x1 - x0, h: y1 - y0 };
+      const key = Math.round(bbox.w) + 'x' + Math.round(bbox.h);
+      sizes.set(key, { w: Math.round(bbox.w), h: Math.round(bbox.h), count: (sizes.get(key)?.count || 0) + 1 });
+    }
+    if (count > LIMIT) return estimated(net, tileArea, waste, origin, size);
+    if (list) { const xs = poly.map((q) => q[0]), ys = poly.map((q) => q[1]); out.push({ rect: { s0: Math.min(...xs), s1: Math.max(...xs), v0: Math.min(...ys), v1: Math.max(...ys) }, poly, parts, cut: !isWhole, ...(bbox ? { piece: bbox } : {}) }); }
+  }
+  return { whole, cut, order: tilesToOrder(whole, cut, waste), estimated: false, area: net, tileArea, rows: j1 - j0 + 1, cols: i1 - i0 + 1, origin, ...(list ? { tiles: out } : {}),
+    cutSizes: [...sizes.values()].sort((x, y) => y.count - x.count || y.w * y.h - x.w * x.h) };
+}
+
 export function setOut({ region, zone, holes = [], tile, setout = null, openings = {}, list = true }) {
+  if (setout?.pattern === 'diagonal') return setOutDiagonal({ region, zone, holes, tile, setout, openings, list });
   const dir = setout?.direction === 'vertical' ? 'vertical' : 'horizontal';
   const size = tileSize(tile, dir), joint = tile.joint || 0, waste = tile.waste || 0;
   const pS = size.w + joint, pV = size.h + joint, tileArea = size.w * size.h;

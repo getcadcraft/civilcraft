@@ -2,7 +2,7 @@
 title: Eine Vermessungszeichnung beim Import prüfen
 summary: Höhen als Text oder in Blockattributen als Vermessungspunkte einlesen und eine DWG oder DXF auf falsche Einheiten, fehlendes Koordinatensystem, einen weit entfernten Ursprung, flache Höhenlinien, auffällige Höhen und doppelte Punkte prüfen, bevor Sie daraus ein Gelände erstellen.
 keywords: Vermessungsprüfung, Importprüfung, Vermessungshöhen, Höhenpunkte, Texthöhen, Höhen als Text, Attribute, Einheiten, Koordinatensystem, weit vom Ursprung, Höhenlinien bei null, Ausreißer, doppelte Punkte, Probleme, Landschaftsarchitekt, Vermessungszeichnung
-from: d46acd24
+from: 32563ff1
 ---
 
 Eine Vermessungszeichnung kann richtig aussehen und dennoch für ein Gelände falsch sein: Ihre Einheiten sind möglicherweise geraten, ihre Höhenlinien liegen flach auf der Höhe 0, oder ihre Höhen stehen als Text, der überhaupt keine Geometrie ist. Der Abschnitt **Vermessungshöhen und Prüfung** im Dialogfeld {{ui:Linien}} (siehe [DWG oder DXF als Linien öffnen](topic:open-dwg-dxf)) liest diese Höhen ein und zeigt, was falsch aussieht, bevor etwas hinzugefügt wird.

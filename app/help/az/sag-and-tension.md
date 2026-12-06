@@ -2,7 +2,7 @@
 title: Sallanma və gərginlik
 summary: Yük hallarınız (temperatur, külək, buz) və gərginlik həddləri, CivilCraft hər kəsiyin gərginliyini necə hesablayır və naqil çəkmə cədvəlləri.
 keywords: sallanma, gərginlik, yük halı, temperatur, külək, buz, asimmetrik buz, əsas aralıq, ekvivalent aralıq, hal dəyişikliyi, katenar, naqil çəkmə cədvəli, qırılma möhkəmliyi, gündəlik gərginlik
-from: f8876c35
+from: 4552e705
 ---
 
 ## Yük halları və həddlər

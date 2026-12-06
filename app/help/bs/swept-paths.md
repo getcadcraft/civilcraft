@@ -2,7 +2,7 @@
 title: Putanje vozila
 summary: Vozi vozilo s do tri prikolice duž linije karakteristike ili osi trase, naprijed ili unazad, i vidi površinu koju prelazi, tragove točkova, upravljanje i mjesto gdje se prikolica savija.
 keywords: putanja vozila, putanja skretanja, praćenje vozila, šablon skretanja, projektno vozilo, kamion, autobus, prikolica, poluprikolica, vožnja unazad, unazad, savijanje prikolice, zglob, ograničenje upravljanja, odstupanje traga, trag točka, utovarna rampa, radijus skretanja
-from: 8caafb8a
+from: b5632960
 ---
 
 Putanja vozila vozi vozilo duž linije i pokazuje tlo preko kojeg prolazi njegovo tijelo. Koristite je da provjerite može li kamion skrenuti za ugao, doći do utovarne rampe ili unazad uvući prikolicu na mjesto bez izlaska s kolovoza.

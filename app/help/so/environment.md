@@ -2,7 +2,7 @@
 title: Hoosaha, wax-soo-saarka qorraxda iyo raaxada dibedda
 summary: Daraasi hoosta dhismayaasha ay tuuraan maalin ama xilli, eeg farshaxan ee taas, xisaabi inta koronto ee panelada qorraxda ee saqafyada iyo darbiyada ay soo saari karaan sannad caadi ah, eeg sida raaxada waddada ku xigta dhismaha u leedahay (UTCI), oo hel akhris baaritaan oo dabaysha dadka dhulka ku socda.
 keywords: daraasadda hoosta, hoos, saacadaha qorraxda, farshaxan, qorrax, PV, photovoltaic, panelada, wax-soo-saarka, kWh, EPW, faylka cimilada, UTCI, raaxada kulaylka, raaxada dibedda, cadaadiska kulaylka, dabayl
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Qaybta **Hoosta** waxay ku jirtaa **Sifooyinka** ee mass kasta, hoos **Saacadaha qorraxda**. Waxay isticmaashaa masaskii aad sawirtay inay yihiin dhismayaasha.

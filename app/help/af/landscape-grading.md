@@ -2,7 +2,7 @@
 title: Gelykmaking vir landskap
 summary: Plataforms, wale, grasgreppels en vrye gelykmaking met puntelevasies en kontoere wat jy sleep, sny en vul lewendig, hellingsanalise, vloeipyltjies en plasvorming, alles in CivilCraft se voorgestelde oppervlak.
 keywords: keermuur, keermure, vertikale kant, muur in plaas van helling, helling per kant, grondwal, gelykmaking, landskapgelykmaking, platform, terras, plataform, wal, heuweltjie, grasgreppel, puntelevasie, puntpeil, kontoere, kontoer wysig, sny en vul, grondwerk, hellingsanalise, toeganklikheid, steil hellings, vloeipyltjies, dreinering, plasvorming, plasse
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Alles hier word in die **voorgestelde oppervlak** gelykgemaak met dieselfde gelykmaking as plataforms en korridors. Die **bestaande grond** word nooit verander nie, en Grondwerk tel alles. Die {{ui:Grondbewerking}}-kieslys is in die Landskap-groep.

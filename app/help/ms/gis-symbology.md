@@ -2,7 +2,7 @@
 title: Gayakan lapisan mengikut atribut
 summary: Warnakan ciri lapisan GIS mengikut nilai medan (satu warna bagi setiap nilai, atau mengikut julat nombor), saiz titik mengikut nombor, isi poligon dengan warna dan tunjuk petunjuk pada pelan.
 keywords: simbologi, gaya, warna, dikategorikan, bergred, nilai unik, sela sama, kuantil, pemecahan semula jadi, jenks, julat, buta warna, petunjuk, saiz, titik, koroplet, kelas, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Buka menu **tiga titik** lapisan dalam senarai Lapisan GIS dan pilih {{ui:Gaya mengikut atribut…}}.

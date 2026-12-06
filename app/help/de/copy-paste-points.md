@@ -2,7 +2,7 @@
 title: Vermessungspunkte auswählen, kopieren und einfügen
 summary: Vermessungspunkte per Klick, mit Shift und Rechteck oder alle auf einmal auswählen; kopieren, ausschneiden, einfügen, an gleicher Position einfügen, duplizieren und löschen, mit neuen Punktnummern, die nie kollidieren; Punktzeilen in eine Tabellenkalkulation und aus ihr einfügen.
 keywords: kopieren, einfügen, ausschneiden, duplizieren, Punkte löschen, Punkte auswählen, alle auswählen, Rechteckauswahl, Fenster, Zwischenablage, Tabellenkalkulation, CSV, umnummerieren, Punktnummern, an gleicher Position einfügen, klonen, Absteckung
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Vermessungspunkte lassen sich innerhalb eines Projekts kopieren und einfügen, zwischen Projekten in zwei Browser-Registerkarten sowie in eine Tabellenkalkulation und aus ihr. Jede Änderung ist ein Schritt für Rückgängig, und das Geländemodell wird sofort aus den neuen Punkten neu aufgebaut.

@@ -2,7 +2,7 @@
 title: GIS স্তর বিশ্লেষণ করুন
 summary: প্রকল্পের GIS স্তরগুলো বাফার, ওভারলে (ইন্টারসেক্ট, ইউনিয়ন, ইরেজ, ডিজলভ), স্পেশিয়াল জয়েন, অ্যাট্রিবিউট অনুযায়ী নির্বাচন ও পরিমাপ করুন। প্রতিটি ফলাফল একটি নতুন স্তর হিসেবে আসে, যা আপনি পূর্বাবস্থায় ফেরাতে পারবেন।
 keywords: gis, বিশ্লেষণ, analysis, বাফার, buffer, ওভারলে, overlay, ইন্টারসেক্ট, intersect, ইউনিয়ন, union, ইরেজ, erase, clip, ডিজলভ, dissolve, স্পেশিয়াল জয়েন, spatial join, join, অ্যাট্রিবিউট অনুযায়ী নির্বাচন, select by attribute, query, where, expression, পরিসংখ্যান, statistics, ক্ষেত্রফল, area, দৈর্ঘ্য, length, পরিধি, perimeter, পরিমাপ, measure, প্লট, parcels, ইজমেন্ট, easement, সেটব্যাক, setback, shapefile, geopackage, অ্যাট্রিবিউট টেবিল, attribute table
-from: a6b2d3f9
+from: b6b76562
 ---
 
 প্রকল্পে GIS স্তর থাকলে (দেখুন [GIS ডেটা আমদানি করুন](topic:gis-import)), GIS গ্রুপের **বিশ্লেষণ** বোতামটি (টাইপ করুন `GISANALYSIS`, `ANALYZE` বা `BUFFER`) পাঁচটি ট্যাবসহ একটি প্যানেল খোলে। প্যানেলটি প্ল্যানের পাশে খোলা থাকে, তাই আপনি যা নির্বাচন করেন তা কাজের সময় প্ল্যানে আঁকা হয়।

@@ -238,6 +238,8 @@ for (const it of parts) {
   let out = null;
   try { out = SE.stepExact(r, it.part.name, { segments: it.part.resolution || 64 }); } catch (e) { ok(false, `${it.key}: stepExact threw ${e.message}`); continue; }
   it.ms = performance.now() - t0; it.out = out;
+  ok(out.check && out.check.bodies >= 1 && out.check.demoted === 0 && out.check.unresolved === 0 && out.check.notMeasured === 0 && out.check.measuredFaces === out.counts.faces && out.check.worstMovedVolume < 1e-3 && out.check.worstMovedArea < 1e-3 && out.check.allowanceUsed < 1 && out.check.pleats >= 0,
+    `${it.key}: the writer's check of its own output passes untouched: every face measured (${out.check?.measuredFaces}), exact against mesh within ${(out.check?.worstVolume ?? 0).toExponential(1)} (volume) and ${(out.check?.worstArea ?? 0).toExponential(1)} (area), the mesh's own facets allowed for (${((out.check?.allowanceUsed ?? 0) * 100).toFixed(0)}% of the allowance used), corners moved ${(out.check?.worstMovedVolume ?? 0).toExponential(1)}, ${out.check?.pleats} pleats (folds in the mesh; reported, not demoted)`);
   const c = out.counts;
   ok(/^ISO-10303-21;/.test(out.text) && /ADVANCED_BREP_SHAPE_REPRESENTATION\(/.test(out.text) && !/FACETED_BREP|POLY_LOOP/.test(out.text) && /SI_UNIT\(\.MILLI\.,\.METRE\.\)/.test(out.text), `${it.key}: an advanced B-rep in millimetres, no faceted B-rep (${c.faces} faces, ${c.edges} edges, ${it.ms.toFixed(0)} ms)`);
   if (it.want.allExact) ok(c.faceted === 0 && !out.demoted.length, `${it.key}: every face on its exact surface (${c.exact} exact, ${c.faceted} faceted${out.demoted.length ? ', demoted ' + out.demoted.join(',') : ''})`);
@@ -321,6 +323,161 @@ else for (const it of files) {
   const r = occt2.ReadStepFile(new Uint8Array(fs.readFileSync(it.file)), null);
   const nfaces = (r.meshes || []).reduce((n, m) => n + m.brep_faces.length, 0);
   ok(r.success && r.meshes.length === (it.want.solids || 1) && (it.want.anyFaces || nfaces === it.out.counts.faces), `${it.key}: ${r.meshes?.length} solid(s), ${nfaces} B-rep faces`);
+}
+
+// ---- a corner on two almost coincident exact planes (the pattern behind 24 of 156 real files written more than 1% off in volume, 2026-12-02)
+// A 100 x 40 x 10 slab whose top is two faces: x < 50 on the plane z = 10, x > 50 on a second plane that is 1.5e-5 mm above the first at x = 50 and turned 1e-5 rad away from
+// it, so the two planes cross 1.5 mm from where the mesh has its ridge. (Real files do this: a top face split in two, each half on a plane of its own, a tolerance apart.)
+// The far end face is flat facets with no surface. The ridge's end corners lie on both planes within the file's tolerance and beside the facets. A writer that moves such a
+// corner to the nearest point where the two planes cross moves it 1.5 mm along the ridge, far more than any rounding; it must stay where the mesh has it.
+section('exact STEP: a corner on two almost coincident planes stays where the mesh has it');
+{
+  const OFF = [17000.37, 4000.21, 0.13], EPS = 1.5e-5, BETA = 1e-5;
+  const V0 = [[0, 0, 0], [100, 0, 0], [100, 40, 0], [0, 40, 0], [0, 0, 10], [50, 0, 10], [100, 0, 10], [0, 40, 10], [50, 40, 10], [100, 40, 10]];
+  const polys = [   // corners counter-clockwise seen from outside; f = the exact plane it lies on (index into faces), null = no surface
+    { v: [0, 3, 2, 1], f: 0 }, { v: [0, 1, 6, 5, 4], f: null }, { v: [3, 7, 8, 9, 2], f: null }, { v: [0, 4, 7, 3], f: 1 }, { v: [1, 2, 9, 6], f: 2 }, { v: [4, 5, 8, 7], f: 3 }, { v: [5, 6, 9, 8], f: 4 }];
+  const pos = Float32Array.from(V0.flatMap((p) => p.map((x, k) => x + OFF[k])));   // 32 bits, as the mesh kernel holds it
+  const tri = [], triFace = [];
+  for (const { v, f } of polys) for (let i = 1; i + 1 < v.length; i++) { tri.push(v[0], v[i], v[i + 1]); triFace.push(f === null ? -1 : f); }
+  let vol = 0; for (let t = 0; t < tri.length; t += 3) { const [a, b, c] = [0, 1, 2].map((k) => V0[tri[t + k]]); vol += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6; }
+  const at = (p) => p.map((x, k) => x + OFF[k]);
+  const n2 = [-BETA, 0, 1], l2 = Math.hypot(...n2);
+  const faces = [
+    { type: 'plane', name: 'bottom', n: [0, 0, -1], o: at([0, 0, 0]) }, { type: 'plane', name: 'left', n: [-1, 0, 0], o: at([0, 0, 0]) }, { type: 'plane', name: 'right', n: [1, 0, 0], o: at([100, 0, 0]) },
+    { type: 'plane', name: 'top1', n: [0, 0, 1], o: at([50, 0, 10]) },
+    { type: 'plane', name: 'top2', n: n2.map((x) => x / l2), o: at([50, 0, 10 + EPS]) }];
+  const regen = { mesh: { positions: pos, indices: Uint32Array.from(tri), triFace: Int32Array.from(triFace) }, faces };
+  let out = null;
+  try { out = SE.stepExact(regen, 'ridge', {}); } catch (e) { ok(false, 'ridge: stepExact threw ' + e.message); }
+  if (out) {
+    const cps = (id) => new RegExp('#' + id + "=CARTESIAN_POINT\\('',\\(([^)]*)\\)\\)").exec(out.text)[1].split(',').map(Number);
+    const verts = [...out.text.matchAll(/VERTEX_POINT\('',#(\d+)\)/g)].map((m) => cps(m[1]));
+    const meshPts = V0.map((p) => { const q = p.map((x, k) => Math.fround(x + OFF[k])); return [q[0], -q[2], q[1]]; });   // the file is Z up: (x, y, z) → (x, −z, y)
+    const far = Math.max(...verts.map((p) => Math.min(...meshPts.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])))));
+    ok(verts.length >= 8 && far < 0.05, `ridge: every written corner is within ${far.toExponential(2)} mm of a corner of the mesh (limit 0.05; the unfixed writer put the ridge's end corners 1.5 mm along the ridge)`);
+    fs.writeFileSync(path.join(TMP, 'ridge.step'), out.text);
+    if (HAVE_OCP) {
+      const o = ocpRead([path.join(TMP, 'ridge.step')])[0];
+      ok(o.read && o.valid && Math.abs(o.volume - vol) <= 1e-4 * vol, `ridge: OpenCascade reads a valid solid of volume ${o.volume.toFixed(3)} against the mesh's ${vol.toFixed(3)} (rel ${(Math.abs(o.volume - vol) / vol).toExponential(1)})`);
+    } else skip('ridge: cadquery-ocp missing, volume not checked');
+  }
+}
+
+// ---- the writer's check of its own output (2026-12-02): a body written more than CHECK_MAX off its mesh in volume or area is demoted, never written as it is
+// A 100 x 40 x 10 slab whose plan has a bump on the left (corner E sticks out). The top is two exact planes split along the ridge E-F: the second plane is 1e-4 mm above the
+// first at the ridge and turned 1e-5 rad, so they cross 10 mm from the ridge, and the ridge's end corner E, which lies on both within rounding, would be put 10 mm away along
+// the left side. The sides are flat facets without a surface. With the default limit on a corner's move the corner stays where the mesh has it and the check passes untouched;
+// with the limit lifted (moveMax) the corner is moved 10 mm, the part is 0.3% off in volume, the check sees it, the top planes go to facets and the file matches the mesh.
+section('exact STEP: the writer checks its own output against its mesh, and demotes a body that is off');
+{
+  const OFF = [17000.37, 4000.21, 0.13], EPS = 1e-4, BETA = 1e-5;
+  const plan = [[-3, 0], [100, 0], [100, 40], [0, 40], [-8, 20]];   // A B C D E, counter-clockwise from above
+  const F = [100, 20];
+  const V0 = [...plan.map((p) => [p[0], p[1], 0]), ...plan.map((p) => [p[0], p[1], 10]), [F[0], F[1], 10]];   // 0-4 bottom, 5-9 top, 10 = F on the top edge BC
+  const polys = [
+    { v: [0, 4, 3, 2, 1], f: 0 },                       // bottom
+    { v: [5, 6, 10, 9], f: 1 }, { v: [9, 10, 7, 8], f: 2 },   // top, y < 20 and y > 20 (A B F E / E F C D)
+    { v: [0, 1, 6, 5], f: null }, { v: [1, 2, 7, 10, 6], f: null }, { v: [2, 3, 8, 7], f: null }, { v: [3, 4, 9, 8], f: null }, { v: [4, 0, 5, 9], f: null }];
+  // the polygons of the top, in plan order, counter-clockwise seen from outside (above)
+  polys[1].v = [5, 6, 10, 9]; polys[2].v = [9, 10, 7, 8];
+  const pos = Float32Array.from(V0.flatMap((p) => p.map((x, k) => x + OFF[k])));
+  const tri = [], triFace = [];
+  for (const { v, f } of polys) for (let i = 1; i + 1 < v.length; i++) { tri.push(v[0], v[i], v[i + 1]); triFace.push(f === null ? -1 : f); }
+  let vol = 0; for (let t = 0; t < tri.length; t += 3) { const [a, b, c] = [0, 1, 2].map((k) => V0[tri[t + k]]); vol += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6; }
+  const at = (p) => p.map((x, k) => x + OFF[k]);
+  const n2 = [0, -BETA, 1], l2 = Math.hypot(...n2);
+  const faces = [{ type: 'plane', name: 'bottom', n: [0, 0, -1], o: at([0, 0, 0]) }, { type: 'plane', name: 'top1', n: [0, 0, 1], o: at([0, 0, 10]) },
+    { type: 'plane', name: 'top2', n: n2.map((x) => x / l2), o: at([0, 20, 10 + EPS]) }];
+  const regen = { mesh: { positions: pos, indices: Uint32Array.from(tri), triFace: Int32Array.from(triFace) }, faces };
+  const meshPts = V0.map((p) => { const q = p.map((x, k) => Math.fround(x + OFF[k])); return [q[0], -q[2], q[1]]; });
+  const cornersOf = (text) => [...text.matchAll(/VERTEX_POINT\('',#(\d+)\)/g)].map((m) => new RegExp('#' + m[1] + "=CARTESIAN_POINT\\('',\\(([^)]*)\\)\\)").exec(text)[1].split(',').map(Number));
+  const farOf = (text) => Math.max(...cornersOf(text).map((p) => Math.min(...meshPts.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])))));
+  // 1. as shipped: the corner stays, the check passes untouched
+  const plain = SE.stepExact(regen, 'bump', {});
+  ok(plain.check.demoted === 0 && plain.check.unresolved === 0 && plain.check.worstVolume < SE.CHECK_MAX && plain.check.worstArea < SE.CHECK_MAX && farOf(plain.text) < 0.05 && plain.counts.exact >= 3,
+    `bump slab, as shipped: the corner stays on the mesh (${farOf(plain.text).toExponential(1)} mm), check passes untouched (worst ${plain.check.worstVolume.toExponential(1)} / ${plain.check.worstArea.toExponential(1)}), the three exact planes stay exact`);
+  // 2. the corner's move limit lifted: it is moved far; the check demotes the body's top planes; what is written matches the mesh
+  const forced = SE.stepExact(regen, 'bump', { moveMax: 0.5 });
+  ok(forced.check.bodies === 1 && forced.check.demoted === 1 && forced.check.unresolved === 0 && forced.check.worstVolume < SE.CHECK_MAX && forced.check.worstArea < SE.CHECK_MAX, `bump slab, corner move limit lifted: the check demoted ${forced.check.demoted} body, the written body is within ${forced.check.worstVolume.toExponential(1)} (volume) and ${forced.check.worstArea.toExponential(1)} (area) of the mesh`);
+  ok(forced.why.some((w) => /differs from its mesh/.test(w)) && forced.counts.faceted > 0 && farOf(forced.text) < 0.05, `bump slab, demoted: ${forced.counts.faceted} faces written as facets, every corner back on the mesh (${farOf(forced.text).toExponential(1)} mm)`);
+  fs.writeFileSync(path.join(TMP, 'bump-forced.step'), forced.text);
+  fs.writeFileSync(path.join(TMP, 'bump.step'), plain.text);
+  if (HAVE_OCP) {
+    const [o1, o2] = ocpRead([path.join(TMP, 'bump.step'), path.join(TMP, 'bump-forced.step')]);
+    ok(o1.read && o1.valid && Math.abs(o1.volume - vol) <= 1e-4 * vol && o2.read && o2.valid && Math.abs(o2.volume - vol) <= 1e-4 * vol, `bump slab: OpenCascade reads both files as valid solids with the mesh's volume ${vol.toFixed(2)} (${o1.volume.toFixed(2)} as shipped, ${o2.volume.toFixed(2)} demoted)`);
+  } else skip('bump slab: cadquery-ocp missing, volume not checked');
+}
+
+// ---- blocks with a closed internal void, through the writer's check of its own output (2026-12-02): a sphere void and a box void, each passing untouched; and a void whose
+// ridge corner is forced to move, which the check demotes (the void shell is checked like the outer one, and the file matches the mesh)
+section('exact STEP: a block with a closed void, through the writer\'s check');
+{
+  const polyMesh = (V0, polys, flip = false) => {
+    const tri = [], tf = [];
+    for (const { v, f } of polys) for (let i = 1; i + 1 < v.length; i++) { tri.push(...(flip ? [v[0], v[i + 1], v[i]] : [v[0], v[i], v[i + 1]])); tf.push(f); }
+    return { tri, tf };
+  };
+  const merge = (parts) => {   // [{ V0, tri, tf, faceBase }] → one mesh
+    const pos = [], tri = [], tf = [];
+    for (const m of parts) { const o = pos.length / 3; for (const p of m.V0) pos.push(...p); for (const t of m.tri) tri.push(t + o); for (const f of m.tf) tf.push(f); }
+    return { positions: Float32Array.from(pos), indices: Uint32Array.from(tri), triFace: Int32Array.from(tf) };
+  };
+  const box = (x0, y0, z0, x1, y1, z1, f0, flip) => {   // an axis-parallel box, faces f0..f0+5 (-x +x -y +y -z +z); flip = a void (triangles turned in)
+    const V0 = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
+    const polys = [{ v: [0, 4, 7, 3], f: f0 }, { v: [1, 2, 6, 5], f: f0 + 1 }, { v: [0, 1, 5, 4], f: f0 + 2 }, { v: [3, 7, 6, 2], f: f0 + 3 }, { v: [0, 3, 2, 1], f: f0 + 4 }, { v: [4, 5, 6, 7], f: f0 + 5 }];
+    return { V0, ...polyMesh(V0, polys, flip) };
+  };
+  const boxFaces = (x0, y0, z0, x1, y1, z1, tag, inward = false) => [
+    { type: 'plane', name: tag + '-x0', n: [-1, 0, 0], o: [x0, y0, z0] }, { type: 'plane', name: tag + '-x1', n: [1, 0, 0], o: [x1, y0, z0] }, { type: 'plane', name: tag + '-y0', n: [0, -1, 0], o: [x0, y0, z0] },
+    { type: 'plane', name: tag + '-y1', n: [0, 1, 0], o: [x0, y1, z0] }, { type: 'plane', name: tag + '-z0', n: [0, 0, -1], o: [x0, y0, z0] }, { type: 'plane', name: tag + '-z1', n: [0, 0, 1], o: [x0, y0, z1] }].map((f) => (inward ? { ...f, n: f.n.map((x) => -x) } : f));   // a void's faces face into the void (out of the material, as the mesh's triangles do)
+  const sphere = (c, r, f, flip, nu = 24, nv = 12) => {   // a ball of nu x nv facets on its exact sphere (face f); the poles on the Y axis of the file (the writer's sphere axis)
+    const V0 = [[c[0], c[1] + r, c[2]]], tri = [], tf = [];
+    for (let j = 1; j < nv; j++) for (let i = 0; i < nu; i++) { const a = 2 * Math.PI * i / nu, b = Math.PI * j / nv; V0.push([c[0] + r * Math.sin(b) * Math.cos(a), c[1] + r * Math.cos(b), c[2] + r * Math.sin(b) * Math.sin(a)]); }
+    V0.push([c[0], c[1] - r, c[2]]);
+    const at = (j, i) => 1 + (j - 1) * nu + (i % nu), last = V0.length - 1;
+    const add = (a, b, c2) => { tri.push(...(flip ? [a, c2, b] : [a, b, c2])); tf.push(f); };
+    for (let i = 0; i < nu; i++) add(0, at(1, i + 1), at(1, i));
+    for (let j = 1; j + 1 < nv; j++) for (let i = 0; i < nu; i++) { add(at(j, i), at(j, i + 1), at(j + 1, i)); add(at(j, i + 1), at(j + 1, i + 1), at(j + 1, i)); }
+    for (let i = 0; i < nu; i++) add(last, at(nv - 1, i), at(nv - 1, i + 1));
+    return { V0, tri, tf };
+  };
+  const meshVolume = (m) => { let v = 0; const P = m.positions; for (let t = 0; t < m.indices.length; t += 3) { const [a, b, c] = [0, 1, 2].map((k) => [P[m.indices[t + k] * 3], P[m.indices[t + k] * 3 + 1], P[m.indices[t + k] * 3 + 2]]); v += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6; } return v; };
+  const results = [];
+  const run = (key, regen, opts, want) => {
+    let out = null;
+    try { out = SE.stepExact(regen, key, opts); } catch (e) { ok(false, `${key}: stepExact threw ${e.message}`); return; }
+    const c = out.check, mv = meshVolume(regen.mesh);
+    ok(c.bodies === 1 && c.unresolved === 0 && c.demoted === want.demoted && c.notMeasured === 0 && c.measuredFaces === out.counts.faces, `${key}: the check saw ${c.bodies} body with its void: demoted ${c.demoted} (want ${want.demoted}), ${c.measuredFaces} of ${out.counts.faces} faces measured, none unmeasured, worst ${c.worstVolume.toExponential(1)} (volume) / ${c.worstArea.toExponential(1)} (area)`);
+    ok(out.counts.voids === 1 && /BREP_WITH_VOIDS\(/.test(out.text), `${key}: written as a solid with one void`);
+    fs.writeFileSync(path.join(TMP, key + '.step'), out.text);
+    results.push({ key, mv, want, out });
+  };
+  // 1. a block with a ball-shaped void, as it should be
+  { const o = box(0, 0, 0, 60, 50, 40, 0, false), b = sphere([30, 25, 20], 8, 6, true);
+    const regen = { mesh: merge([o, b]), faces: [...boxFaces(0, 0, 0, 60, 50, 40, 'o'), { type: 'sphere', name: 'ball', surf: { c: [30, 25, 20], r: 8 } }] };
+    run('block-ball-void', regen, {}, { demoted: 0, exact: 7 }); }
+  // 2. a block with a box-shaped void
+  { const o = box(0, 0, 0, 60, 50, 40, 0, false), v = box(20, 15, 10, 40, 35, 30, 6, true);
+    const regen = { mesh: merge([o, v]), faces: [...boxFaces(0, 0, 0, 60, 50, 40, 'o'), ...boxFaces(20, 15, 10, 40, 35, 30, 'v', true)] };
+    run('block-box-void', regen, {}, { demoted: 0, exact: 12 }); }
+  // 3. a block whose void has a bumped plan and a top of two almost coincident planes (the slab of the section above, turned inside out and put in the block): its ridge corner is forced to move
+  { const OFF = [10, 10, 10], EPS = 1e-4, BETA = 1e-5;
+    const plan = [[-3, 0], [100, 0], [100, 40], [0, 40], [-8, 20]], F = [100, 20];
+    const V0 = [...plan.map((p) => [p[0] * 0.3, p[1] * 0.3, 0]), ...plan.map((p) => [p[0] * 0.3, p[1] * 0.3, 3]), [F[0] * 0.3, F[1] * 0.3, 3]];   // 0.3 x the slab: 30 x 12 x 3
+    const polys = [{ v: [0, 4, 3, 2, 1], f: 6 }, { v: [5, 6, 10, 9], f: 7 }, { v: [9, 10, 7, 8], f: 8 }, { v: [0, 1, 6, 5], f: null }, { v: [1, 2, 7, 10, 6], f: null }, { v: [2, 3, 8, 7], f: null }, { v: [3, 4, 9, 8], f: null }, { v: [4, 0, 5, 9], f: null }]
+      .map((q) => ({ ...q, f: q.f === null ? -1 : q.f }));
+    const V1 = V0.map((p) => p.map((x, k) => x + OFF[k] + (k === 0 ? 10 : 0)));
+    const o = box(0, 0, 0, 60, 50, 40, 0, false), vd = { V0: V1, ...polyMesh(V1, polys, true) };
+    const sc = 0.3, n2 = [0, -BETA, 1], l2 = Math.hypot(...n2), z1 = 3 + OFF[2];
+    const regen = { mesh: merge([o, vd]), faces: [...boxFaces(0, 0, 0, 60, 50, 40, 'o'), { type: 'plane', name: 'void-bottom', n: [0, 0, 1], o: [10, 10, OFF[2]] }, { type: 'plane', name: 'void-top1', n: [0, 0, -1], o: [10, 10, z1] },
+      { type: 'plane', name: 'void-top2', n: n2.map((x) => -x / l2), o: [10, 10 + 20 * sc, z1 + EPS] }] };
+    void sc;
+    run('block-bump-void-as-shipped', regen, {}, { demoted: 0 });
+    run('block-bump-void-forced', regen, { moveMax: 0.5 }, { demoted: 1 }); }
+  if (HAVE_OCP) {
+    const res = ocpRead(results.map((r) => path.join(TMP, r.key + '.step')));
+    results.forEach((r, i) => { const o = res[i]; ok(o.read && o.valid && o.solids === 1, `${r.key}: OpenCascade reads a valid solid`); ok(Math.abs(o.volume - r.mv) <= (r.key.includes('ball') ? 3e-3 : 2e-4) * r.mv, `${r.key}: OpenCascade's volume ${o.volume.toFixed(3)} against the mesh's ${r.mv.toFixed(3)} (a ball's facets are inside it)`); });
+  } else skip('block voids: cadquery-ocp missing, volume not checked');
 }
 
 if (!KEEP) fs.rmSync(TMP, { recursive: true, force: true });

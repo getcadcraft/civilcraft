@@ -32,7 +32,7 @@ export const WHY = Object.freeze({
   person: "a person's name",
   contact: 'contact details',
   account: 'account or company details',
-  licence: 'a licence, key or password',
+  licence: 'a license, key or password',
   computer: "the computer's identity",
   email: 'an email address',
   folder: "a folder with a user's name",

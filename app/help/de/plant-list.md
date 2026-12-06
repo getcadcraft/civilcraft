@@ -2,7 +2,7 @@
 title: Die Pflanzenliste
 summary: Rund 420 häufige gemäßigte und mediterrane Pflanzen mit ihren Größen, Winterhärte, Licht- und Wasseransprüchen, durchsuchbar in jeder Sprache, dazu Ihre eigene Liste, die mit dem Projekt gespeichert wird.
 keywords: Pflanzenliste, Pflanzendatenbank, Art, botanischer Name, deutscher Name, Pflanzenpalette, Baumschulliste, Winterhärtezone, CSV, Pflanzen importieren, Pflanzen exportieren, meine Pflanzen, Baumliste, Strauchliste, Pflanzenverzeichnis
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Der Bereich **Pflanzen** im linken Bereich listet jede Pflanze auf, die Sie setzen können. Klicken Sie auf eine, um ihre Größen zu sehen und sie zur Pflanze zu machen, die **Pflanze**, **Beet** und **Hecke** verwenden.

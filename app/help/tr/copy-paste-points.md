@@ -2,7 +2,7 @@
 title: Ölçü noktalarını seçin, kopyalayın ve yapıştırın
 summary: Noktaları tıklayarak, Shift ve bir kutuyla veya hepsini birden seçin; asla çakışmayan yeni nokta numaralarıyla kopyalayın, kesin, yapıştırın, olduğu yere yapıştırın, çoğaltın ve silin; nokta satırlarını bir elektronik tabloya yapıştırıp bir elektronik tablodan alın.
 keywords: kopyala, yapıştır, kes, çoğalt, noktaları sil, noktaları seç, kutu seçimi, tümünü seç, pencere, pano, elektronik tablo, csv, yeniden numaralandır, nokta numaraları, olduğu yere yapıştır, klon, kazık çakma
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Ölçü noktaları bir proje içinde, iki tarayıcı sekmesindeki projeler arasında ve bir elektronik tabloya ve elektronik tablodan kopyalanıp yapıştırılabilir. Her değişiklik tek bir geri alma adımıdır ve yüzey yeni noktalardan hemen yeniden oluşur.

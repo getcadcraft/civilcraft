@@ -151,7 +151,8 @@ export class SectionView {
       if (!Number.isFinite(m.z)) continue;
       const p = this.toScreen(m.o, m.z);
       ctx.fillStyle = C.bg; ctx.strokeStyle = C.ochre; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (m.ctl) { ctx.fillStyle = C.ochre; ctx.beginPath(); ctx.moveTo(p.x, p.y - 5.5); ctx.lineTo(p.x + 5.5, p.y); ctx.lineTo(p.x, p.y + 5.5); ctx.lineTo(p.x - 5.5, p.y); ctx.closePath(); ctx.fill(); ctx.stroke(); }   // 0.13 WB.10: a diamond = a point under a control
+      else { ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
       // labels that would touch the one before go a line higher (two lines, then alternate)
       const text = m.code.replace(/_[LR]$/, ''), w = ctx.measureText(text).width;
       row = p.x - lastX < w + 6 ? (row + 1) % 2 : 0;

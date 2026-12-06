@@ -3,13 +3,13 @@ title: WaterWorks: water hammer and surge
 summary: See what a valve closing, a pump tripping or starting, or a demand cut does to the pressure along every main, and what a surge tank, an air chamber, an air valve or a relief valve does about it.
 section: tasks
 order: 103
-keywords: waterworks, water hammer, surge, transient, pump trip, valve closure, surge tank, air chamber, air valve, relief valve, check valve, wave speed, vapour pressure, column separation, joukowsky, method of characteristics
+keywords: waterworks, water hammer, surge, transient, pump trip, valve closure, surge tank, air chamber, air valve, relief valve, check valve, wave speed, vapour pressure, column separation, joukowsky, method of characteristics, vapor pressure
 ---
 
 Add the add-on first. Draw or open a water network with the Water mains tools; the run starts from the steady state the water solver finds for it.
 
 :::warning
-A calculation aid only. It was checked against closed forms (Joukowsky, the Thoma surge-tank rise and period), against an exact travelling-wave solution and against a rigid-column integration, not against a measured transient in a real pipeline. A water engineer must check every result, and a real design needs the pipe's own wave speed, the pump's own inertia and curve, and a check of the vapour-pressure result by someone who knows column separation.
+A calculation aid only. It was checked against closed forms (Joukowsky, the Thoma surge-tank rise and period), against an exact traveling-wave solution and against a rigid-column integration, not against a measured transient in a real pipeline. A water engineer must check every result, and a real design needs the pipe's own wave speed, the pump's own inertia and curve, and a check of the vapor-pressure result by someone who knows column separation.
 :::
 
 ## Run a transient
@@ -26,11 +26,11 @@ A calculation aid only. It was checked against closed forms (Joukowsky, the Thom
 ## Read the answer
 
 - A line says how many time steps and cells the run needed, and by how much the wave speeds were adjusted so every pipe holds a whole number of cells.
-- Findings in red: a node whose head falls to vapour pressure, a node below atmospheric pressure, a pipe with a vapour cavity along it, and anything over the pressure rating you typed.
+- Findings in red: a node whose head falls to vapor pressure, a node below atmospheric pressure, a pipe with a vapor cavity along it, and anything over the pressure rating you typed.
 - The node table gives the highest and lowest head and pressure at each junction and when the highest came.
 - Pick a pipe to see the highest (red) and lowest (blue) head along its length, and a node to see its head over time.
 - {{ui:Save as CSV}} writes the node table, the envelope along every pipe and the time series.
 
 ## What it assumes
 
-Friction is the steady-flow friction of the starting run. Pipes are straight between nodes. Tanks and reservoirs hold their level. A pump works in its normal zone with a check valve at a constant efficiency. A check valve closes at zero flow; slam is not modelled. Where the head reaches vapour pressure the water is allowed to separate (discrete vapour cavities), which overstates the spikes after a cavity collapses. At nodes with a pump, valve or device the head is only flagged. The list is printed under every result.
+Friction is the steady-flow friction of the starting run. Pipes are straight between nodes. Tanks and reservoirs hold their level. A pump works in its normal zone with a check valve at a constant efficiency. A check valve closes at zero flow; slam is not modeled. Where the head reaches vapor pressure the water is allowed to separate (discrete vapor cavities), which overstates the spikes after a cavity collapses. At nodes with a pump, valve or device the head is only flagged. The list is printed under every result.

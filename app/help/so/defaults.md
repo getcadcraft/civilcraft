@@ -2,7 +2,7 @@
 title: Qiimayaasha bilowga ah iyo meelo-hayeenka
 summary: Qiime kasta oo CivilCraft ku bilaabo, mashruucyada cusub, bandhigga, jidadka iyo profiles-ka, padyada, kooridorka, shabakadda biibaanka, mugga iyo qorshaha, iyo kuwa ah meelo-hayeen la bedeli karo.
 keywords: defaults, settings, qiimayaasha bilowga ah, meelo-hayeen, placeholders, heerarka naqshadda, shuruudaha, standards, rules, assumptions
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft ma leh sanduuq dejin ama qaab. Kuwani waa qiimayaasha wax kasta ku bilaabmaan. Qiimayaasha lagu calaamadiyay **meelo-hayeen** laguma soo qaadanin heer; ku beddel shuruudahaaga mashruuca ka hor inta aadan ku tiirsanaan hubinta ama tirada.

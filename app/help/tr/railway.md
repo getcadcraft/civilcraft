@@ -2,7 +2,7 @@
 title: Demiryolu hattı tasarlayın
 summary: Bir ekseni demiryoluna dönüştürün: ray geçişleri (klotoid, kübik parabol, Bloss, Helmert, sinüs yarım dalga, sinüs), her eğride denge dış yüksekliği ile dış yükseklik, eksiklik ve fazlalık, uyarı olarak dış yükseklik ve hat geometrisi sınırları, istasyona göre makaslar ve çapraz geçişler, hat boyunca süpürülen bir serbest geçiş zarfı ve koridor olarak inşa edilen raylar, traversler ve balast yataklı bir hat; plan, kesit, boy kesiti, 3B ve miktarlarda.
 keywords: demiryolu, ray, hat, tren, metro, tramvay, dış yükseklik, süperelevasyon, dış yükseklik eksikliği, dış yükseklik fazlalığı, denge dış yüksekliği, geçiş, geçiş eğrisi, klotoid, kübik parabol, bloss, helmert, sinüs yarım dalga, kosinüs, ray aralığı, standart ray aralığı, geniş hat, metre hat, dar hat, travers, balast, alt balast, yol zemini, bankuet, hat merkezleri, 60E1, 54E1, UIC60, 115RE, 136RE, dış yükseklik eğimi, dış yükseklik değişim oranı, makas, makas dili, çapraz geçiş, kalp, kalp numarası, kapanma eğrisi, ayrılan hız, serbest geçiş, serbest geçiş zarfı, yapı ölçüsü, yükleme ölçüsü, kinematik zarf, peron, peron aralığı, hat aralığı, eğim, düşey eğri, minimum yarıçap, LandXML dış yükseklik
-from: 99de9745
+from: f67a6f13
 ---
 
 Her eksen bir demiryolu hattı olabilir. Bu durumda eğrilerine ray geçişleri ve bir dış yükseklik (rayların süperelevasyonu) verilir; koridoru bir hat olarak inşa edilir: traversler üzerinde raylar, balast yatağı üzerinde, bir yol gibi arazinin içine eğimli olarak. Makaslar ve çapraz geçişler istasyona göre yerleştirilir; bu hat boyunca bir serbest geçiş zarfı süpürülebilir ve yanındaki nesnelere karşı kontrol edilebilir.

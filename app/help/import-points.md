@@ -30,6 +30,10 @@ A point file is a text file with one point per line: point number, northing, eas
 
 If the project had no name yet, it takes the file's name.
 
+## Give points a second reading
+
+If the file has a column after the point columns that holds another number measured at each point (a depth, a thickness, a level), the dialog shows **Second reading (for cokriging)** under **Columns**. It starts on {{ui:None}}: nothing is guessed. Choose the column (named by the file's first line when it has one) and the summary adds how many points carry a reading and how many had none that is a number (an empty cell or a word). The reading is kept with each point and used only by the **Cokriging** contouring method ([Contours](topic:contours)). Put the column after the description, separated by commas, tabs or semicolons; with spaces between columns the description must be one word.
+
 ## Check the groups
 
 Every point belongs to a group named by the **first word of its description**, in capitals: "GRD", "FL 12" and "fl" are groups GRD, FL and FL. Points with no description go in "(no description)".

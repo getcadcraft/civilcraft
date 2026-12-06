@@ -1,6 +1,6 @@
 ---
 title: Paving, walls and steps
-summary: Paving with falls to a drain or a cross-fall, a pattern and its build-up; paths that follow the ground; retaining and freestanding walls with stepped footings; kerbs; ramps and steps checked against their limits; IFC out.
+summary: Paving with falls to a drain or a cross-fall, a pattern and its build-up; paths that follow the ground; retaining and freestanding walls with stepped footings; curbs; ramps and steps checked against their limits; IFC out.
 section: tasks
 order: 154
 keywords: hardscape, paving, pavers, patio, terrace, falls, drain, crossfall, herringbone, stretcher bond, path, walkway, retaining wall, garden wall, footing, coping, kerb, curb, edging, ramp, accessibility, steps, stairs, risers, treads, landing
@@ -14,7 +14,7 @@ Click the corners and press {{key:Enter}}. In Properties:
 
 - **Level**: empty = the ground's mean under it.
 - **Falls**: level, a **cross-fall** (a % towards a direction) or **to a drain**: CivilCraft asks you to click where the drain goes, then every corner rises from the drain at the fall. Arrows on the plan show the falls.
-- **Pattern** (grid, stretcher bond, herringbone) with the unit size, joint and angle; **Edging** width. On a sheet, joints closer than a millimetre are left out.
+- **Pattern** (grid, stretcher bond, herringbone, running bond with a third offset, basketweave, coursed ashlar with random lengths, irregular flagstone, setts or cobbles, hexagonal pavers) with the unit size, joint and angle. The irregular ones are the same every time you draw them. In basketweave the unit length sets the square block; in hexagonal pavers it is the width across the corners; flagstone and setts draw about one unit across; **Edging** width. On a sheet, joints closer than a millimeter are left out.
 - The paving is part of the proposed surface. Its layers (pavers, bedding, base) go into the IFC and the quantities.
 
 ## Paths
@@ -31,9 +31,9 @@ Click along the wall and press {{key:Enter}}. A wall is **retaining** or **frees
 A retaining wall higher than 1.2 m (4 ft) is flagged: an engineer designs it.
 :::
 
-## Kerbs
+## Curbs
 
-Click along the kerb and press {{key:Enter}}; set its width and upstand.
+Click along the curb and press {{key:Enter}}; set its width and upstand.
 
 ## Ramps
 
@@ -44,11 +44,11 @@ Click from the bottom to the top and press {{key:Enter}}. The levels come from t
 Click the bottom step's front edge, then where the steps reach the top, and press {{key:Enter}}. The number of risers comes from the height and the **Largest riser**; the going from the comfort rule 2R + G ≈ 630 mm, never under the **Smallest going**; a landing every **Risers per flight at most**. Properties say whether they fit between the two points or how much longer they need.
 
 :::note
-The limits for ramps and steps are labelled defaults. Set the ones your building code requires.
+The limits for ramps and steps are labeled defaults. Set the ones your building code requires.
 :::
 
 ## Out of CivilCraft
 
-- More › {{ui:Export landscape IFC}}: paving and paths as `IfcPavement`, walls as `IfcWall` (retaining walls as RETAININGWALL) with their layers, kerbs as `IfcKerb`, ramps as `IfcRamp`, steps as `IfcStair` with their risers and treads.
-- The plant schedule's **Send to TakeoffCraft** carries the paving areas and layer volumes, wall face areas and lengths, kerb lengths and step counts.
+- More › {{ui:Export landscape IFC}}: paving and paths as `IfcPavement`, walls as `IfcWall` (retaining walls as RETAININGWALL) with their layers, curbs as `IfcKerb`, ramps as `IfcRamp`, steps as `IfcStair` with their risers and treads.
+- The plant schedule's **Send to TakeoffCraft** carries the paving areas and layer volumes, wall face areas and lengths, curb lengths and step counts.
 - The details sheet draws each wall's section, each paving's build-up and each flight of steps. See [Landscape sheets](topic:landscape-sheets).

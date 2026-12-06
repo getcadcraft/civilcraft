@@ -2,7 +2,7 @@
 title: A tela, parte por parte
 summary: Um passeio por cada barra e painel do CivilCraft pelo nome que aparece na tela, da barra de ferramentas à barra de status.
 keywords: interface, tela, barra de ferramentas, painéis, propriedades, barra de status, vista de perfil, layout, passeio, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 O CivilCraft tem uma única tela. Não há guias nem layouts. Os painéis laterais podem ser movidos, flutuar ou ir para uma janela própria: veja [Organize os painéis e use um segundo monitor](common:arrange-panels). De cima para baixo e da esquerda para a direita:

@@ -106,6 +106,8 @@
   "regs.auth.community": "ማኅበረሰብ",
   "regs.where.egress": "የማምለጫ በር",
   "regs.where.guard": "መከላከያ",
+  "regs.where.door": "በር",
+  "regs.where.ramp": "ራምፕ",
   "regs.sheet.button": "የኮድ ማጠቃለያ ሉህ",
   "regs.sheet.title": "የኮድ ማጠቃለያ",
   "regs.sheet.file": "የኮድ ማጠቃለያ",

@@ -2,7 +2,7 @@
 title: Mostrar capas de mapa debajo del plano
 summary: Poné una imagen georreferenciada, teselas de mapa, un servidor WMS o WMTS o un servicio de mapas debajo del plano como contexto del sitio, con la configuración de internet, opacidad, orden y atribución.
 keywords: capas de mapa, mapa base, fondo, aérea, ortofoto, imágenes, satélite, ráster, archivo mundial, pgw, jgw, tfw, wld, geotiff, imagen georreferenciada, xyz, teselas, mapa slippy, wms, wmts, getcapabilities, servicio de mapas, rest, mapserver, imageserver, usgs, national map, atribución, opacidad
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Las capas de mapa son imágenes dibujadas debajo de tu diseño: una foto aérea con su archivo mundial, o mapas de servidores en internet. Son solo contexto del sitio en pantalla: **no** están en las impresiones PDF, las exportaciones DXF o DWG, ni en la vista 3D.

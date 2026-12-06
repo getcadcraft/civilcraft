@@ -2,7 +2,7 @@
 title: Épures de giration des véhicules
 summary: Faites rouler un véhicule avec jusqu'à trois remorques le long d'une ligne caractéristique ou d'un tracé en plan, en marche avant ou arrière, et voyez la surface balayée, les trajectoires des roues, le braquage et l'endroit où il se met en portefeuille.
 keywords: épure de giration, trajectoire de braquage, simulation de giration, gabarit de braquage, véhicule de référence, camion, bus, remorque, semi-remorque, marche arrière, recul, mise en portefeuille, articulation, butée de braquage, débattement, trajectoire de roue, quai de chargement, rayon de braquage
-from: 8caafb8a
+from: b5632960
 ---
 
 Une épure de giration fait rouler un véhicule le long d'une ligne et montre le sol que traverse sa carrosserie. Utilisez-la pour vérifier qu'un camion peut prendre un virage, atteindre un quai de chargement ou reculer une remorque en place sans sortir de la chaussée.

@@ -2,7 +2,7 @@
 title: Kütlələri daxil etdiyiniz zoninq limitləri ilə yoxlayın
 summary: Torpaq sahəsinin geri çəkilmələrini sətir-sətir, hündürlük limitini, səma açıqlığı müstəvisini, mərtəbə sahəsi nisbətini və örtülməni daxil edin, planda tikilə bilən zərfə baxın və hansı kütlənin hansı limiti pozduğunu oxuyun.
 keywords: zoninq, geri çəkilmə, geri çəkilmələr, ön, yan, arxa, zərf, tikilə bilən sahə, hündürlük limiti, səma açıqlığı müstəvisi, mərtəbə sahəsi nisbəti, MSN, örtülmə, sahə, parsel, normativ, əsasnamə, məcəllə yoxlanışı
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft-ın içində heç bir zoninq məcəlləsi yoxdur.** O, heç bir şəhərin qaydalarını bilmir və onların kitabxanasını təqdim etmir. Bu səhifədəki hər rəqəm sizin daxil etdiyiniz, öz normativinizdən götürdüyünüz rəqəmdir və hər nəticə daxil etdiyiniz limitlərə görə ölçüldüyünü deyir. Bu, sahənin limitlərinin binanı necə formalaşdırdığını görmək üçün bir yoldur, dizaynın icazə verilib-verilmədiyinə dair qərar deyil.

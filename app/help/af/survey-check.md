@@ -2,7 +2,7 @@
 title: Kontroleer 'n opmetingstekening by invoer
 summary: Lees hoogtes wat as teks of in blokkenmerke geskryf is as opmetingspunte, en kontroleer 'n DWG of DXF vir verkeerde eenhede, geen koördinaatstelsel nie, 'n ver oorsprong, plat kontoerlyne, vreemde hoogtes en dubbele punte voordat jy grond daaruit bou.
 keywords: opmetingskontrole, invoerkontrole, opmetingshoogtes, puntehoogtes, teksthoogtes, hoogtes as teks, kenmerke, eenhede, koördinaatstelsel, ver van oorsprong, kontoerlyne op nul, uitskieters, dubbele punte, probleme, landskapargitek, opmetingstekening
-from: d46acd24
+from: 32563ff1
 ---
 
 'n Opmetingstekening kan reg lyk en tog verkeerd wees vir 'n grond: sy eenhede mag geraai wees, sy kontoerlyne mag plat by hoogte 0 lê, of sy hoogtes mag as teks geskryf wees wat glad nie geometrie is nie. Die **Opmetingshoogtes en kontrole**-afdeling van die {{ui:Lynwerk}}-dialoog (sien [Maak 'n DWG of DXF oop as lynwerk](topic:open-dwg-dxf)) lees daardie hoogtes en vertel jou wat verkeerd lyk voordat iets bygevoeg word.

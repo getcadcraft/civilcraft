@@ -2,7 +2,7 @@
 title: Tingnan ang site sa 3D
 summary: Buksan ang 3D view, umikot, mag-pan at mag-zoom, itakda ang vertical exaggeration at kulay, piliin kung ano ang ipapakita, at i-click ang mga alignment, pad, feature line, breakline, pipe, structure at point para piliin ang mga ito.
 keywords: labels, 3d labels, billboard, labels facing the camera, station labels, contour labels, point labels, drape, aerial, map layers on the surface, 3d, three d, 3d view, view cube, compass, orbit, perspective, parallel, isometric, iso, vertical exaggeration, terrain, model, site model, fly around, visualize, render, pipes in 3d, structures, manholes, corridor 3d, road in 3d, road surface, lanes, curbs, sidewalks, plants in 3d, trees in 3d, shrubs, hedges, landscape 3d, ramps in 3d, steps, walls, paving, hardscape 3d
-from: a16bafe1
+from: 3183d248
 ---
 
 Ipinapakita ng 3D view ang site bilang iisang model: ang kasalukuyang lupa at ang naka-grade na surface, ang contour na naka-drape sa mga ito, mga breakline at ang gilid ng surface, bawat alignment sa design profile nito kasama ang station tick, ang mga feature line ng corridor at ang mismong kalsada (mga lane, shoulder, gutter, curb, strip at sidewalk, bawat isa sa sariling kulay), mga pad kasama ang kanilang daylight line, ang network ng pipe na may pipe at structure sa tunay nilang elevation, at mula sa Landscape workspace, ang mga halaman, paving, path, pader, kerb, ramp at hagdan. Binabasa nito ang parehong proyektong binabasa ng plan, kaya lumilitaw sa pareho ang bawat pagbabago.

@@ -106,6 +106,8 @@
   "regs.auth.community": "Közösség",
   "regs.where.egress": "Menekülési ajtó",
   "regs.where.guard": "Korlát",
+  "regs.where.door": "Ajtó",
+  "regs.where.ramp": "Rámpa",
   "regs.sheet.button": "Előírás-összesítő lap",
   "regs.sheet.title": "Előírás-összesítő",
   "regs.sheet.file": "előírás-összesítő",

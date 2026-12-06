@@ -106,6 +106,8 @@
   "regs.auth.community": "Сообщество",
   "regs.where.egress": "Эвакуационная дверь",
   "regs.where.guard": "Ограждение",
+  "regs.where.door": "Дверь",
+  "regs.where.ramp": "Пандус",
   "regs.sheet.button": "Лист сводки по нормам",
   "regs.sheet.title": "Сводка по нормам",
   "regs.sheet.file": "сводка по нормам",

@@ -2,7 +2,7 @@
 title: Unitats, estacions i formats de nombres
 summary: Projectes en peus i en metres, com s'escriuen i s'introdueixen les estacions, els pendents, els talussos laterals, els rumbs, les àrees, els volums i els diàmetres de canonada, i què provoca canviar les unitats.
 keywords: escriure una longitud, aritmètica, calculadora, suma, fracció, peus i polzades, 4+7/16, unitats, peus, peus d'agrimensura (US), metres, mètric, imperial, format d'estació, numeració d'estacions, pendent, percentatge, talús lateral, h:v, rumb, iardes cúbiques, diàmetre
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Unitats del projecte

@@ -2,7 +2,7 @@
 title: Chambua tabaka za GIS
 summary: Kuzunguka eneo (buffer), kuweka juu (intersect, union, erase, dissolve), kuunganisha kwa nafasi (spatial join), kuchagua kwa sifa na kupima tabaka za GIS katika mradi; kila moja inaunda tabaka jipya unaloweza kulitendua.
 keywords: gis, uchambuzi, buffer, overlay, intersect, union, erase, clip, dissolve, spatial join, join, chagua kwa sifa, hoji, where, usemi, takwimu, eneo, urefu, mzingo, pima, viwanja, haki ya kupita, nafasi ya kurudi nyuma, shapefile, geopackage, jedwali la sifa
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Mara tu mradi unapokuwa na tabaka za GIS (tazama [Ingiza data ya GIS](topic:gis-import)), kitufe cha **Chambua** katika kikundi cha GIS (kinachoandikwa `GISANALYSIS`, `ANALYZE` au `BUFFER`) hufungua paneli yenye vichupo vitano. Paneli hubaki wazi kando ya mpango, hivyo unachokichagua kinachorwa kwenye mpango wakati unafanya kazi.

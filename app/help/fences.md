@@ -11,7 +11,7 @@ Make a fence along a feature line, an alignment, a parcel or a pad, with its pos
 ## Make a fence
 
 1. Select a line, a parcel or a pad.
-2. Open **Surface, More, Fences...**
+2. Open **Surface, More, Fences...** (on a ribbon: the {{ui:Site}} tab, {{ui:Site design}} group).
 3. Choose the style (panels, rails or pickets), raked or stepped, the height, the post spacing and the gate width, then **Fence along selection**, or **With a gate** to put a gate in the middle of the longest straight run.
 
 **Fence type** takes a fence type from the Library (Types, Barriers, with the sub-type fence): its style, height, post spacing, rails and picket sizes become the new fence's, and the fence keeps the type's name for the schedule and the IFC. Choose a type the Library lists, or **From a Library item file...** to read one you saved. A height or post spacing you type in the window wins over the type's. **No Library type** goes back to the window's own choices.

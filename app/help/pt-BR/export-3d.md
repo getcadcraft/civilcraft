@@ -2,7 +2,7 @@
 title: Exportar o terreno em 3D
 summary: Salve o que a vista 3D mostra como um arquivo GLB ou OBJ para outros programas 3D, em metros com Y para cima, em torno de uma origem local que o arquivo registra.
 keywords: glb, gltf, obj, exportação 3D, exportar 3D, exportação de modelo, motor de jogo, visualização, visualizador 3D, metros, y para cima, origem, origem local, state plane
-from: 07d23992
+from: 34696380
 ---
 
 A vista 3D exporta o que mostra como um modelo 3D que outro programa pode abrir: um visualizador 3D, um programa de modelagem, um motor de jogo ou uma ferramenta de visualização.

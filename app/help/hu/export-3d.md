@@ -2,7 +2,7 @@
 title: A terület exportálása 3D-ben
 summary: A 3D-nézet tartalmát GLB vagy OBJ fájlként mentheti más 3D-programok számára, méterben, Y tengellyel felfelé, egy helyi kezdőpont körül, amelyet a fájl rögzít.
 keywords: glb, gltf, obj, 3D exportálás, modellexportálás, játékmotor, vizualizáció, 3D-nézegető, méter, y felfelé, kezdőpont, helyi kezdőpont, síkkoordináta
-from: 07d23992
+from: 34696380
 ---
 
 A 3D-nézet azt exportálja, amit mutat, egy olyan 3D-s modellként, amelyet más program meg tud nyitni: egy 3D-nézegető, egy modellező, egy játékmotor vagy egy vizualizációs eszköz.

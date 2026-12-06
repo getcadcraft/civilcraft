@@ -2,7 +2,7 @@
 title: Jedinice, stacionaže i prikaz brojeva
 summary: Projekti u US ft i metrima, kako se pišu i upisuju stacionaže, nagibi, bočni pokosi, smjerni kutovi, površine, volumeni i promjeri cijevi te što promjena jedinica radi.
 keywords: upisivanje duljine, aritmetika, kalkulator, zbroj, razlomak, stope i palci, 4+7/16, jedinice, stope, američke stope, metri, metrički, imperijalni, format stacionaže, stacioniranje, nagib, postotak, bočni pokos, h:v, smjerni kut, kubični jardi, promjer
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Jedinice projekta

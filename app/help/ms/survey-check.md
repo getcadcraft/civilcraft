@@ -2,7 +2,7 @@
 title: Semak lukisan ukur semasa import
 summary: Baca aras yang ditulis sebagai teks atau dalam atribut blok sebagai titik ukur, dan semak DWG atau DXF untuk unit yang salah, tiada sistem koordinat, asalan yang jauh, kontur rata, aras yang ganjil dan titik berganda sebelum anda membina tanah daripadanya.
 keywords: semakan ukur, semakan import, aras ukur, aras titik, aras teks, aras sebagai teks, atribut, unit, sistem koordinat, jauh dari asalan, kontur pada sifar, titik terpencil, titik berganda, masalah, arkitek landskap, lukisan ukur
-from: d46acd24
+from: 32563ff1
 ---
 
 Lukisan ukur boleh kelihatan betul tetapi salah untuk sebuah tanah: unitnya mungkin ditebak, konturnya mungkin rata pada ketinggian 0, atau arasnya mungkin ditulis sebagai teks yang bukan geometri sama sekali. Bahagian **Aras ukur dan semakan** dalam dialog {{ui:Garisan}} (lihat [Buka DWG atau DXF sebagai garisan](topic:open-dwg-dxf)) membaca aras tersebut dan memberitahu anda apa yang kelihatan salah sebelum apa-apa ditambah.

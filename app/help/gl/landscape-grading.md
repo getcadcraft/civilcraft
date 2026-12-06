@@ -2,7 +2,7 @@
 title: Movemento de terras para paisaxismo
 summary: Plataformas, bermas, cunetas e movemento libre de terras con cotas puntuais e curvas de nivel que arrastra, con desmonte e terraplén en tempo real, análise de pendentes, frechas de fluxo e encharcamentos, todo no terreo proposto de CivilCraft.
 keywords: muro de contención, muros de contención, lado vertical, muro en vez de pendente, pendente por lado, terraplén, movemento de terras, plataforma, terraza, plataforma de vivenda, berma, montículo, cuneta, cota puntual, nivel puntual, curvas de nivel, editar curvas de nivel, desmonte e terraplén, análise de pendentes, accesibilidade, pendentes pronunciadas, frechas de fluxo, drenaxe, encharcamento, poza
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Todo isto se modela no **terreo proposto** co mesmo movemento de terras que as plataformas e os corredores. O **terreo existente** nunca cambia, e o cálculo de movemento de terras conta todo. O menú {{ui:Grade}} está no grupo Paisaxismo.

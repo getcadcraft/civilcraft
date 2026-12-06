@@ -106,6 +106,8 @@
   "regs.auth.community": "Yhteisö",
   "regs.where.egress": "Poistumistie, ovi",
   "regs.where.guard": "Kaide",
+  "regs.where.door": "Ovi",
+  "regs.where.ramp": "Luiska",
   "regs.sheet.button": "Määräysyhteenvetoarkki",
   "regs.sheet.title": "Määräysyhteenveto",
   "regs.sheet.file": "määräysyhteenveto",

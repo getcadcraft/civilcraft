@@ -2,7 +2,7 @@
 title: Skjárinn, hluti fyrir hluta
 summary: Ferð um hverja stiku og hvert spjald í CivilCraft eftir nafni þess á skjánum, frá tækjastikunni til stöðustikunnar.
 keywords: viðmót, skjár, tækjastika, spjöld, eiginleikar, stöðustika, langsniðssýn, skipulag, ferð, notendaviðmót
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft er með einn skjá. Engir flipar og engin skipulög. Hliðarspjöldin geta færst til, svifið eða farið í sinn eigin glugga: sjá [Raðaðu spjöldunum og notaðu annan skjá](common:arrange-panels). Að ofan og niður, og frá vinstri til hægri:

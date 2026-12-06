@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { spawnSync } from 'node:child_process';
-import { CLIENTS, byId, detect, plan, apply, remove, card, TEST_PROMPT } from './clients.mjs';
+import { CLIENTS, byId, detect, plan, apply, remove, card, entryIn, TEST_PROMPT } from './clients.mjs';
 
 export function nodeEnv(env = process.env) {
   const home = os.homedir();
@@ -65,7 +65,7 @@ export async function main(argv, { env = nodeEnv(), io = nodeIo(), out = (s) => 
     try { p = await plan(c, env, io); } catch (e) { out(c.name + ': left alone — ' + e.message); code = 1; continue; }
     out('\n' + c.name + (d.configured ? ' (CadCraft is already there; it will be replaced with this)' : ''));
     if (d.otherEntry) out('  note: there is already an entry named "cadcraft" that is not CadCraft\'s (another product). ' + (c.format === 'cli' && !c.dirs ? 'Claude Code will not add a second one with that name: rename or remove that entry first.' : 'Saying yes replaces it; a backup of the file is kept.'));
-    if (p.cli) out('  will run: ' + p.command); else { out('  file: ' + p.path); out('  adds: ' + (c.format === 'toml' ? p.after.slice(p.before.length).trim() : '"cadcraft": ' + JSON.stringify(JSON.parse(p.after)[c.key].cadcraft))); if (p.backup) out('  backup: ' + p.backup); }
+    if (p.cli) out('  will run: ' + p.command); else { out('  file: ' + p.path); out('  adds: ' + (c.format === 'toml' ? p.after.slice(p.before.length).trim() : '"cadcraft": ' + JSON.stringify(entryIn(c, p.after)))); if (p.backup) out('  backup: ' + p.backup); }
     if (o.dry) continue;
     if (!o.yes && !(await confirm('Connect CadCraft to ' + c.name + '? [y/N] '))) { out('  skipped.'); continue; }
     try { const r = await apply(c, env, io); out('  done.' + (c.restart ? ' Restart ' + c.name + ' completely.' : '')); did++; } catch (e) { out('  failed: ' + e.message); code = 1; }

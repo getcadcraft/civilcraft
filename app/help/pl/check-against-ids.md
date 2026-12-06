@@ -2,7 +2,7 @@
 title: Sprawdź eksport IFC względem IDS klienta
 summary: Wczytaj plik .ids, który dał Ci klient lub zarząd drogi, i zobacz w Problemach każdy wyeksportowany element, który go nie spełnia.
 keywords: ids, specyfikacja dostarczania informacji, buildingsmart, wymagania, dostarczenie, sprawdzanie, walidacja, qa, eksport ifc, ifc 4.3, trasa, droga, zamówienia publiczne
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## Co zrobisz

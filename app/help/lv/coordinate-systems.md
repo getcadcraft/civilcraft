@@ -2,7 +2,7 @@
 title: Projekta koordinātu sistēmas iestatīšana
 summary: Norādiet, kādā koordinātu sistēmā ir uzmērījums, lai CivilCraft rādītu platuma un garuma grādus, izvietotu GIS failus un kartes slāņus un rakstītu .prj failus. Izvēlieties pēc koda, nosaukuma, pašām koordinātēm vai no .prj faila.
 keywords: koordinātu sistēma, crs, epsg, srid, valsts plakne, spcs, utm, nad83, wgs 84, projekcija, prj, wkt, datums, platums, garums, lat long, ģeogrāfiska, režģis, georeferencēšana, koordinātu sistēmas piešķiršana
-from: 964250e2
+from: 59e0938e
 ---
 
 Projekta koordinātes ir vienkārši skaitļi, kamēr nenorādāt, ko tie nozīmē. Koordinātu sistēmas iestatīšana **nekad nepārvieto neko**: tā tikai norāda CivilCraft, ka, piemēram, E 6,150,000 N 2,080,000 ir Kalifornijas 6. zonas valsts plaknes koordinātes ASV uzmērījuma pēdās. Kad sistēma ir zināma:

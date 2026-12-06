@@ -2,7 +2,7 @@
 title: Hel qalab ama dejin
 summary: Riix Ctrl+K oo qor xarfo yar si aad u wada fuliso qalab kasta, u beddesho dejin ama furto mawduuc caawin.
 keywords: raadi, baadh, palet amarka, furid degdeg, fuli amar, qalab, dejin, gaadh, ctrl k, cmd k
-from: 0399bdbd
+from: 3a632e54
 ---
 
 App kasta wuxuu leeyahay sanduuq baadhis oo qalabkiisa, dejimihiisa iyo caawintan ku jira. Ma u baahnid inaad ogaato qalabku meeshuu ku yaal qalabka.

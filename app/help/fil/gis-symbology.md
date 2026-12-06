@@ -2,7 +2,7 @@
 title: I-style ang layer ayon sa attribute
 summary: Kulayan ang mga feature ng GIS layer ayon sa value ng isang field (isang kulay bawat value, o ayon sa saklaw ng numero), laki ng mga punto ayon sa numero, kulayan ang loob ng mga polygon, at magpakita ng legend sa plano.
 keywords: symbology, style, kulay, color, categorized, graduated, natatanging value, equal interval, quantile, natural breaks, jenks, ramp, bulag sa kulay, legend, laki, punto, choropleth, klase, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Buksan ang menu na **tatlong tuldok** ng layer sa listahan ng GIS layers at piliin ang {{ui:Style by attribute…}}.

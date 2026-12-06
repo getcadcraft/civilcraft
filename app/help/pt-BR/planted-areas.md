@@ -2,7 +2,7 @@
 title: "Áreas plantadas: gramados, canteiros, prados, forração"
 summary: Áreas plantadas como objetos com composição de camadas (terra vegetal, cobertura morta, manta, bordadura), uma mistura de plantas e um nível final opcional; elas se recortam ao redor de pavimentação, muros e degraus e fornecem área líquida, volumes, comprimento de bordadura e contagens de plantas.
 keywords: área plantada, gramado, grama, canteiro, borda de canteiro, prado, forração, terra vegetal, cobertura morta, manta, manta antiervas, bordadura, nível final, quantitativos, área líquida, recorte
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Áreas}} no grupo Paisagismo desenha um **gramado**, um **canteiro plantado**, um **prado** ou uma **forração**: clique nos cantos e pressione {{key:Enter}}. Um canteiro ou forração começa preenchido com a planta escolhida na seção Plantas; um gramado não tem plantas.

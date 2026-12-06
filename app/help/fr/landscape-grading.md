@@ -2,7 +2,7 @@
 title: Terrassement pour le paysage
 summary: Plateformes, merlons, noues et terrassement libre avec cotes de niveau et courbes de niveau que vous faites glisser, déblai et remblai en direct, analyse des pentes, flèches d'écoulement et stagnation d'eau, le tout dans la surface projetée de CivilCraft.
 keywords: mur de soutènement, murs de soutènement, côté vertical, mur au lieu d'une pente, pente par côté, talus, terrassement, terrassement paysager, plateforme, terrasse, merlon, butte, noue, cote de niveau, courbes de niveau, modifier les courbes de niveau, déblai et remblai, analyse des pentes, accessibilité, pentes raides, flèches d'écoulement, drainage, stagnation, flaques
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Tout est terrassé dans la **surface projetée**, avec le même terrassement que les plateformes et les corridors. Le **terrain naturel** n'est jamais modifié, et l'outil Terrassements compte tout. Le menu Terrassement se trouve dans le groupe Paysage.

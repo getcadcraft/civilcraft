@@ -1,7 +1,7 @@
 ---
 title: Lo schermo, parte per parte
 summary: Un giro di ogni barra e pannello di CivilCraft con il nome che ha sullo schermo, dalla barra degli strumenti alla barra di stato.
-from: 76272010
+from: c9c7adb2
 keywords: interfaccia, schermo, barra degli strumenti, pannelli, proprietà, barra di stato, vista del profilo, disposizione, giro, ui
 ---
 

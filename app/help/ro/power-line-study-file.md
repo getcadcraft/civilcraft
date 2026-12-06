@@ -2,7 +2,7 @@
 title: Fișiere de studiu pentru alt program de linii (.DON)
 summary: Salvați o linie aeriană ca fișier de studiu .DON sau citiți suporturile unuia într-o linie nouă. Netestat cu programul care le citește.
 keywords: don, .don, fișier de studiu, xml, export, import, program de linii aeriene, întindere, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Unele programe de linii aeriene păstrează un studiu într-un fișier `.DON` (text XML). CivilCraft poate scrie o linie ca un astfel de fișier și poate citi suporturile unuia.

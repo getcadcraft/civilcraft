@@ -2,7 +2,7 @@
 title: Athugaðu massa á móti skipulagsmörkum sem þú slærð inn
 summary: Sláðu inn fjarlægðir lóðar línu fyrir línu, hæðarmörk, himinflöt, nýtingarhlutfall og þekju, sjáðu byggingarsvæðið á uppdrættinum og lestu hvaða massar brjóta hvaða mörk.
 keywords: skipulag, byggingarfjarlægð, byggingarfjarlægðir, framhlið, hlið, bak, umslag, byggingarsvæði, hæðarmörk, himinflötur, nýtingarhlutfall, FAR, þekja, lóð, samþykkt, athugun á reglum
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft hefur enga skipulagsreglugerð innbyggða.** Það þekkir ekki reglur neinnar borgar og fylgir ekki safni af þeim. Hver tala á þessari síðu er sú sem þú slærð inn úr þinni eigin samþykkt, og sérhver niðurstaða segir að hún sé mæld á móti þeim mörkum sem þú slóst inn. Þetta er leið til að sjá hvernig mörk lóðar móta byggingu, ekki úrskurður um hvort hönnun sé leyfð.

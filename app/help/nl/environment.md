@@ -2,7 +2,7 @@
 title: Schaduw, zonneopbrengst en comfort buitenshuis
 summary: Bestudeer de schaduw die uw bouwmassa's over een dag of een seizoen werpen, bekijk een animatie ervan, bereken hoeveel elektriciteit zonnepanelen op de daken en wanden in een typisch jaar zouden maken, zie hoe comfortabel de straat naast een gebouw is (UTCI), en krijg een screeningmeting van het windcomfort voor voetgangers.
 keywords: schaduwstudie, schaduw, zonuren, animatie, zon, PV, fotovoltaïsch, panelen, opbrengst, kWh, EPW, weerbestand, UTCI, thermisch comfort, comfort buitenshuis, hittestress, wind
-from: 96e7af4d
+from: b7480f1d
 ---
 
 De sectie **Omgeving** staat onder **Zonuren** in de **Eigenschappen** van een massa. Hij gebruikt de massa's die u hebt getekend als de gebouwen.

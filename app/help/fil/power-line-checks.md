@@ -2,7 +2,7 @@
 title: Mga check ng power line
 summary: Ano ang tinitingnan ng CivilCraft sa bawat linya at kable, laging up to date: clearance, spacing, swing, uplift, support load at sizing, fitting, stay, foundation, nawawalang data, koneksyon, overload at voltage drop.
 keywords: checks, clearance, ground clearance, obstacle, crossing, phase spacing, insulator swing, uplift, support load, nominal load, sizing, foundation, stay, guy, fitting, crossarm, voltage drop, overload, missing data, disconnected
-from: e6a0da47
+from: 414c878e
 ---
 
 Inililista ng **Checks** sa seksyong Power lines ang bawat problema, pula para sa mga bumabagsak at amber para sa mga babala. I-click ang isa para piliin ang linya, support, kable o kagamitang tinutukoy nito; ang mga support at span na bumabagsak ay binibilogan ng pula sa plan habang bukas ang workspace.

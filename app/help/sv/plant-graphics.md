@@ -2,7 +2,7 @@
 title: Växtgrafik efter skala, egna symboler och 3D-växter
 summary: Hur växter ritas i plan i varje ritningsskala och detaljnivå, och hur en växtpost får en egen symbol (SVG, eller ett DXF/DWG-block) och en egen 3D-modell (OBJ, STL eller GLB).
 keywords: växtgrafik, växtsymbol, symbol efter skala, detaljnivå, detaljgrad, enkel cirkel, kontur, detaljerad symbol, egen symbol, block, svg, dxf, dwg, 3D-växt, egen 3D-modell, obj, stl, glb, gltf, trädmodell, växter i 3D
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Planssymboler efter skala

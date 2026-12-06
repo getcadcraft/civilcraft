@@ -42,7 +42,8 @@ export function mountKeys(ctx) {
       if (took) { e.preventDefault(); view.invalidate(); return; }
     }
     if (k === 'Escape') {
-      if (ST.pickJob) { endPick(); say(t('cv.pick.cancelled')); return; }   // 0.9 WB.15
+      if (ST.pickJob) { const j = ST.pickJob; endPick(); j.cancel?.(); say(t('cv.pick.cancelled')); return; }   // 0.9 WB.15 (FX.802: a multi-pick's own cancel)
+      if (ST.ptMode) { ST.ptMode = null; refresh(); say(t('cv.pts.mode.off')); return; }   // FX.801: the Add / Remove / Box select buttons are on: Esc turns them off first
       if (ST.drag?.kind === 'point') { ST.drag.cancelled = true; view.invalidate(); say(t('pt.drag.cancel')); return; }   // 0.4 V2
       if (root.querySelector('details.cv-menu[open]')) { closeMenus(); return; }
       if (ST.tool === 'paste') { setTool('select'); say(t('cv.paste.cancelled')); return; }
@@ -50,13 +51,15 @@ export function mountKeys(ctx) {
       if (ST.draft.length) { ST.draft = []; ST.flMid = null; view.invalidate(); say(t('cv.cancelled')); } else { setTool('select'); if (ST.sel || ST.picked.size || ST.selPvi >= 0) { ST.sel = null; ST.selPvi = -1; ST.picked.clear(); refresh(); } }
       return;
     }
+    if (k === 'Enter' && ST.pickJob?.enter) { e.preventDefault(); ST.pickJob.enter(); return; }   // FX.802: Enter ends the picking of several feature lines
     if (k === 'Enter' && ST.tool === 'paste' && ST.pasteJob) { e.preventDefault(); const j = ST.pasteJob; commitPaste(j.pts, 0, 0, j.label === 'Paste' ? 'Paste in place' : j.label, j.from, j.note); return; }   // i18n-ignore: internal labels
     if (k === 'Enter' && ST.draft.length) { e.preventDefault(); finishDraft(); return; }
     if (k === 'Backspace' && ST.flMid) { e.preventDefault(); ST.flMid = null; view.invalidate(); return; }   // 0.6 WL.24: the curve point first
     if (k === 'Backspace' && ST.draft.length) { e.preventDefault(); ST.draft.pop(); if (ST.draft.length) delete ST.draft[ST.draft.length - 1].b; view.invalidate(); return; }
     if (k.toLowerCase() === 'c' && ST.tool === 'feature' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); toggleFlArc(); return; }   // 0.6 WL.24
     if (k.toLowerCase() === 'r' && ST.tool === 'feature' && ST.flArc && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); ctx.flRadiusPick(); return; }   // 0.12 SU.2168: the radius from a point on the curve
-    if (k === 'Delete' || (k === 'Backspace' && e.target === ui.prof)) { e.preventDefault(); command('delete'); return; }
+    // FX.801: the Mac's Delete key sends Backspace: on the plan it deletes the selected points too
+    if (k === 'Delete' || (k === 'Backspace' && (e.target === ui.prof || (e.target === ui.over && ST.picked.size && !ST.draft.length)))) { e.preventDefault(); command('delete'); return; }
     const keyCmd = { m: 'measure', v: 'select', a: 'alignment', g: 'pad', p: 'pipe', b: 'breakline', o: 'boundary', r: 'profile', f: 'fit', d: 'view3d', x: 'sections', l: 'feature', e: 'grades' }[k.toLowerCase()];
     if (keyCmd && !e.shiftKey) { e.preventDefault(); command(keyCmd); return; }
     if (k.toLowerCase() === 'i') { if (ui.profPanel.hidden) showProfile(true); setPviAdd(ui.pviAdd.getAttribute('aria-pressed') !== 'true'); return; }
