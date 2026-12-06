@@ -18,7 +18,9 @@ registerHooks({
   },
 });
 const load = (file) => import(pathToFileURL(path.join(app, file)).href);
-(await load('i18n.js')).init({ strings: JSON.parse(fs.readFileSync(path.join(app, 'lang/en.json'), 'utf8')) });
+const i18n = await load('i18n.js');
+const english = JSON.parse(fs.readFileSync(path.join(app, 'lang/en.json'), 'utf8'));
+i18n.init({ strings: english });
 const { Project } = await load('project.js');
 const { mountFiles } = await load('files-ui.js');
 const { createNative } = await load('ifc-native-ui.js');
@@ -1256,3 +1258,38 @@ for (const sweep of [' delta="1.57079633"', '']) {
     assert.match(h.ctx.lastReport.join(' '), /Disjoint radii.*skipped.*coordinate precision/i);
   });
 }
+
+test('the no-PHP dev shell shows current English LandXML notices', { skip: !process.env.CC_DEVSHELL }, async () => {
+  const { start } = await import('../../devshell/serve.mjs');
+  const server = await start({ port: 0, offline: true });
+  const previousPath = process.env.PATH, previousCatalog = i18n.catalog();
+  try {
+    process.env.PATH = ''; // Exercise the route that uses the pre-rendered page.
+    const response = await fetch('http://127.0.0.1:' + server.address().port + '/');
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    const embedded = html.match(/<script type="application\/json" id="cc-lang">([\s\S]*?)<\/script>/);
+    assert(embedded, 'the no-PHP response keeps the language boot tag');
+    const catalog = JSON.parse(embedded[1]);
+    assert.equal(catalog.locale, 'en');
+    assert.equal(catalog.strings['shell.about.app'], 'Application');
+    assert(!Object.hasOwn(catalog.strings, '@locale'), 'source metadata is outside the runtime strings');
+    for (const key of ['lx.al.adjusted', 'lx.al.join', 'lx.al.rounded', 'lx.al.precision']) {
+      assert.equal(catalog.strings[key], english[key], key);
+    }
+    i18n.init(catalog);
+
+    const h = harness();
+    await h.open(roundedSpiral);
+    assert.match(h.ctx.lastReport.join(' '), /adjusted.*kept its supplied endpoints/i);
+    await h.open(withCorner(readFixture('issue-10-disconnected-join')));
+    assert.match(h.ctx.lastReport.join(' '), /join between source elements.*coordinate precision/i);
+    await h.open(coherentCorner('10.25'));
+    assert.match(h.status.at(-1), /check the source coordinates, lengths, stations, curve radii, sweep angles and angular units/i);
+  } finally {
+    if (previousPath === undefined) delete process.env.PATH;
+    else process.env.PATH = previousPath;
+    i18n.init(previousCatalog);
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
