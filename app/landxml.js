@@ -445,9 +445,14 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
       const result = refineCoordGeom(pis, alternatives, assess, bound);
       if (result.residual <= bound) ({ pis, geo, residual } = result);
     }
+    const rounded = !(residual <= bound) && bound <= refinementLimit && alternatives.size <= 4 && Number.isFinite(metresPerSourceUnit)
+      ? fitRoundedCoordGeom(els, a.attrs, { pis, start, alternatives, pt, bound, metresPerSourceUnit, standalone })
+      : null;
+    if (rounded) ({ pis, geo } = rounded);
     if (!geo.ok) { note(t('lx.al.unread', { name })); continue; }
-    if (!(residual <= bound)) { note(t('lx.al.precision', { name })); continue; }
-    if (residual > ALIGNMENT_FIT_FLOOR) note(t('lx.al.adjusted', { name }));
+    if (rounded) note(t('lx.al.rounded', { name }));
+    else if (!(residual <= bound)) { note(t('lx.al.precision', { name })); continue; }
+    else if (residual > ALIGNMENT_FIT_FLOOR) note(t('lx.al.adjusted', { name }));
     const rec = { name, start, pis, profiles: [], surfProfiles: [] };
     // CV.1 2026-11-12: a railway's <Cant>: the gauge (→ mm), the pivot, the speed, and each curve's applied cant (the largest CantStation on it) on its PI
     const cantEl = kid(a, 'Cant');
@@ -593,10 +598,13 @@ function roundedCoordGeomMeasure(token) {
   return value === undefined ? null : { value, rounding: Number.isFinite(step) ? Math.min(step, 1e-6) / 2 : 0 };
 }
 
-function badCoordGeomMeasure({ attrs }) {
-  const length = coordGeomMeasure(attrs.length);
+function badCoordGeomMeasure({ name, attrs }) {
+  // Optional measurements may be absent. A supplied malformed value is a conflict, even if the rest fits.
+  const badRadius = (v) => v !== undefined && !(coordGeomMeasure(v) >= 0) && !(name === 'Spiral' && /^inf$/i.test(v.trim()));
   return (attrs.staStart !== undefined && coordGeomMeasure(attrs.staStart) === undefined)
-    || (attrs.length !== undefined && !(length >= 0));
+    || (attrs.length !== undefined && !(coordGeomMeasure(attrs.length) >= 0))
+    || (name === 'Curve' && badRadius(attrs.radius))
+    || (name === 'Spiral' && (badRadius(attrs.radiusStart) || badRadius(attrs.radiusEnd)));
 }
 
 /** LandXML has no precision attribute here. Read the finest lexical step of the centreline's horizontal coordinates.
@@ -638,10 +646,11 @@ function standaloneCurveIndex(els, pt) {
   return i;
 }
 
+const COORD_GEOM_KINDS = { Line: 'line', Curve: 'arc', Spiral: 'spiral' };
+
 /** Compare rebuilt boundaries, curve centres and rotation, and lengths on measured (internal) stationing. */
-function coordGeomResidual(els, geo, pt, declaredLength, bound, standalone, observations) {
-  if (!geo.ok) return Infinity;
-  const kinds = { Line: 'line', Curve: 'arc', Spiral: 'spiral' };
+function coordGeomResidual(els, geo, pt, declaredLength, bound, standalone, observations, measure = roundedCoordGeomMeasure) {
+  if (!geo.ok || !Number.isFinite(geo.end)) return Infinity;
   const distance = (a, b) => {
     if (!a || !b) return 0;
     const dx = a.x - b.x, dy = a.y - b.y;
@@ -666,18 +675,18 @@ function coordGeomResidual(els, geo, pt, declaredLength, bound, standalone, obse
   const first = builtElements.length > checked.length && smallTangent(builtElements[0], checked[0]) ? 1 : 0;
   const last = builtElements.length - (builtElements.length - first > checked.length && smallTangent(builtElements.at(-1), checked.at(-1)) ? 1 : 0);
   if (last - first !== checked.length) return Infinity;
-  let residual = measured(roundedCoordGeomMeasure(declaredLength), geo.length);
+  let residual = measured(measure(declaredLength), geo.length);
   // A lone arc's microscopic source lines can disappear in the model, but still constrain the endpoints and stationing.
   if (standalone === 1) residual = Math.max(residual, distance(pt(els[0], 'Start'), builtElements[0].p0),
-    measured(roundedCoordGeomMeasure(els[0].attrs.staStart), geo.start));
+    measured(measure(els[0].attrs.staStart), geo.start));
   if (standalone >= 0 && standalone + 1 < els.length) {
     const end = els.at(-1);
-    residual = Math.max(residual, distance(pt(end, 'End'), builtElements.at(-1).p1), measured(roundedCoordGeomMeasure(end.attrs.staStart), geo.end));
+    residual = Math.max(residual, distance(pt(end, 'End'), builtElements.at(-1).p1), measured(measure(end.attrs.staStart), geo.end));
   }
   let priorEnd = null, nextStation = { value: geo.start, rounding: 0 };
   for (const [i, e] of checked.entries()) {
     const built = builtElements[i + first], start = pt(e, 'Start'), end = pt(e, 'End');
-    if (kinds[e.name] !== built.type) return Infinity;
+    if (COORD_GEOM_KINDS[e.name] !== built.type) return Infinity;
     if (built.type !== 'line') {
       const rot = e.attrs.rot?.trim().toLowerCase();
       if ((rot === 'cw' && built.ccw) || (rot === 'ccw' && !built.ccw)) return Infinity;
@@ -689,12 +698,12 @@ function coordGeomResidual(els, geo, pt, declaredLength, bound, standalone, obse
       if (pi) residual = Math.max(residual, tangentDistance(pi, built.p0, built.dirIn), tangentDistance(pi, built.p1, built.dirOut));
     }
     if (built.type === 'spiral') {
-      const radius = roundedCoordGeomMeasure(e.attrs[built.io === 'in' ? 'radiusEnd' : 'radiusStart']);
+      const radius = measure(e.attrs[built.io === 'in' ? 'radiusEnd' : 'radiusStart']);
       residual = Math.max(residual, measured(radius, built.r));
     }
     residual = Math.max(residual, distance(start, built.p0), distance(end, built.p1), distance(priorEnd, start));
-    const station = roundedCoordGeomMeasure(e.attrs.staStart) ?? nextStation;
-    const length = roundedCoordGeomMeasure(e.attrs.length);
+    const station = measure(e.attrs.staStart) ?? nextStation;
+    const length = measure(e.attrs.length);
     residual = Math.max(residual, measured(station, built.sta), measured(length, built.len));
     nextStation = station && length ? { value: station.value + length.value, rounding: station.rounding + length.rounding } : null;
     // Where the next element carries a station, it is compared directly. Otherwise the sum gives a station interval.
@@ -731,18 +740,7 @@ function refineCoordGeom(pis, alternatives, assess, bound) {
     const weights = observations.map((v) => Math.max(0.01, (Math.abs(v) / (best.residual + 0.0000005)) ** power));
     const dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i] * weights[i], 0);
     const system = derivatives.map((col) => [...derivatives.map((other) => dot(col, other)), -dot(col, observations)]);
-    for (let i = 0; i < system.length; i++) {
-      let pivot = i;
-      for (let j = i + 1; j < system.length; j++) if (Math.abs(system[j][i]) > Math.abs(system[pivot][i])) pivot = j;
-      [system[i], system[pivot]] = [system[pivot], system[i]];
-      const row = system[i], scale = row[i];
-      if (!(Math.abs(scale) > 1e-12)) return best;
-      for (let k = i; k < row.length; k++) row[k] /= scale;
-      for (const [j, target] of system.entries()) if (j !== i) {
-        const factor = target[i];
-        for (let k = i; k < target.length; k++) target[k] -= factor * row[k];
-      }
-    }
+    if (!solveCoordGeomFit(system)) return best;
     for (const fraction of [1, .5, .25]) {
       const trial = pis.map((p) => ({ ...p }));
       variables.forEach(([i, axis], j) => { trial[i][axis] += fraction * system[j].at(-1); });
@@ -752,6 +750,167 @@ function refineCoordGeom(pis, alternatives, assess, bound) {
     }
   }
   return best;
+}
+
+// Find a single model that fits the independently printed positions and dimensions. The outer
+// anchors may vary within their written rounding during this check only. This catches the
+// amplified error that fixing rounded endpoints can introduce on shallow curves.
+function fitRoundedCoordGeom(els, { staStart, length }, { pis, start, alternatives, pt, bound, metresPerSourceUnit, standalone }) {
+  const maxStep = 0.01 / Math.max(1, metresPerSourceUnit);
+  const measure = (token) => {
+    const value = coordGeomMeasure(token);
+    if (value === undefined) return null;
+    const step = coordGeomStep(token);
+    const rounding = (step > 0 && step <= maxStep * (1 + ALIGNMENT_FIT_EPSILON) ? step : Math.min(step, 1e-6)) / 2;
+    return { value, rounding: rounding + ALIGNMENT_FIT_FLOOR };
+  };
+  const point = (el, tag) => {
+    const text = textOf(kid(el, tag));
+    if (!text) return null;
+    const [north, east] = text.split(/[\s,]+/);
+    return { x: measure(east), y: measure(north) };
+  };
+  const source = els.map((el) => ({
+    kind: COORD_GEOM_KINDS[el.name], rot: el.attrs.rot?.trim().toLowerCase(),
+    start: point(el, 'Start'), end: point(el, 'End'), center: point(el, 'Center'), pi: point(el, 'PI'),
+    length: measure(el.attrs.length), station: measure(el.attrs.staStart),
+    radii: [el.attrs.radius, el.attrs.radiusStart, el.attrs.radiusEnd].map(measure).filter((m) => m && m.value > 0),
+  }));
+  if (source.some((e) => !e.start || !e.end || [e.start, e.end, e.center, e.pi].some((p) => p && (!p.x || !p.y)))) return null;
+  const origin = measure(staStart), total = measure(length);
+  // Check exact, redundant constraints before trying the numerical fit.
+  const disagrees = (sum, a, b) => sum && a && b && Math.abs(sum.value - (a.value + b.value)) > sum.rounding + a.rounding + b.rounding;
+  let prefix = { value: 0, rounding: 0 };
+  for (const [i, e] of source.entries()) {
+    if (disagrees(source[i + 1]?.station, e.station, e.length)) return null;
+    prefix = prefix && e.length && { value: prefix.value + e.length.value, rounding: prefix.rounding + e.length.rounding };
+  }
+  if (disagrees(total, prefix, { value: 0, rounding: 0 })) return null;
+
+  const variables = [...alternatives.keys()].flatMap((i) =>
+    ['x', 'y', 'r', 'ls1', 'ls2'].filter((key) => key === 'x' || key === 'y' || pis[i][key] > 0).map((key) => [i, key]));
+  if (variables.length) variables.push([0, 'x'], [0, 'y'], [pis.length - 1, 'x'], [pis.length - 1, 'y']);
+  const stationIndex = variables.length;
+  const build = (offsets, fixedEnds = false) => {
+    const trial = pis.map((p) => ({ ...p }));
+    variables.forEach(([i, key], k) => {
+      if (!fixedEnds || (i > 0 && i < pis.length - 1)) trial[i][key] += offsets[k];
+    });
+    const station = start + (offsets[stationIndex] ?? 0);
+    return { pis: trial, geo: buildAlignment({ pis: trial, start: station }) };
+  };
+  const assessSource = (offsets) => {
+    const { geo } = build(offsets);
+    if (!geo.ok || !Number.isFinite(geo.end) || geo.elements.length !== source.length) return { score: Infinity, offsets };
+    const deltas = [];
+    const record = (m, v) => { if (m) deltas.push((v - m.value) / m.rounding); };
+    const xy = (p, q) => { if (p) { record(p.x, q?.x); record(p.y, q?.y); } };
+    record(origin, geo.start);
+    record(total, geo.length);
+    for (const [i, e] of source.entries()) {
+      const g = geo.elements[i];
+      if (e.kind !== g.type || (g.type !== 'line' && e.rot && e.rot !== (g.ccw ? 'ccw' : 'cw'))) return { score: Infinity, offsets };
+      xy(e.start, g.p0); xy(e.end, g.p1); xy(e.center, g.c); xy(e.pi, g.pi);
+      record(e.station, g.sta); record(e.length, g.len);
+      for (const radius of e.radii) record(radius, g.r);
+    }
+    const score = deltas.reduce((worst, error) => Math.max(worst, Math.abs(error)), 0);
+    return { score: Number.isFinite(score) ? score : Infinity, deltas, offsets };
+  };
+  const seeds = [-1, 0, 1, 2].map((kind) => {
+    const offsets = variables.map(([i, key]) => {
+      const guide = (key === 'x' || key === 'y') && alternatives.get(i)?.[kind];
+      return guide ? guide[key] - pis[i][key] : 0;
+    });
+    if (origin) offsets.push(0);
+    return assessSource(offsets);
+  });
+  const sourceFit = refineSourceCells(assessSource, seeds.reduce((a, b) => a.score < b.score ? a : b));
+  if (!(sourceFit.score <= 1)) return null;
+
+  // Restore the printed anchors and minimize the resulting residual with the validated radii
+  // and spiral lengths. Bound the resulting change in the PI representation separately.
+  const anchored = build(sourceFit.offsets, true);
+  const guides = new Map([...alternatives].map(([i, fits]) => [i, fits.map((p) => p && { ...anchored.pis[i], x: p.x, y: p.y })]));
+  const assessAnchors = (trial) => {
+    const geo = buildAlignment({ pis: trial, start: anchored.geo.start });
+    const observations = [];
+    const residual = coordGeomResidual(els, geo, pt, length, bound, standalone, observations, measure);
+    return { pis: trial, geo, residual, observations };
+  };
+  const result = guides.size ? refineCoordGeom(anchored.pis, guides, assessAnchors, bound) : assessAnchors(anchored.pis);
+  if (!(result.residual <= Math.min(8 * bound, 0.025 / metresPerSourceUnit))) return null;
+  const geo = buildAlignment({ pis: result.pis, start });
+  return geo.ok && Number.isFinite(geo.end) ? { pis: result.pis, geo } : null;
+}
+
+// Linearize the normalized field errors, then project onto the most violated rounding-cell
+// constraint. Only a subsequent rebuild with every observed field inside its cell can succeed.
+function refineSourceCells(assess, best) {
+  if (!Number.isFinite(best.score) || !best.offsets.length) return best;
+  const dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0);
+  const step = 1e-4;
+  for (let pass = 0; pass < 4 && best.score > 1; pass++) {
+    const { offsets, deltas } = best;
+    const columns = offsets.map((_, i) => {
+      const plus = offsets.slice(), minus = offsets.slice();
+      plus[i] += step; minus[i] -= step;
+      const a = assess(plus).deltas, b = assess(minus).deltas;
+      return a && b ? a.map((v, j) => (v - b[j]) / (2 * step)) : [];
+    });
+    if (columns.some((col) => col.length !== deltas.length || col.some((v) => !Number.isFinite(v)))) break;
+    const size = columns.length;
+    const system = columns.map((col, i) => [...columns.map((other) => dot(col, other)),
+      ...columns.map((_, j) => Number(i === j)), -dot(col, deltas)]);
+    if (!solveCoordGeomFit(system)) break;
+    if (pass === 0) {
+      for (const fraction of [1, .5, .25, .125]) {
+        const trial = assess(offsets.map((v, i) => v + fraction * system[i].at(-1)));
+        if (trial.score < best.score) best = trial;
+      }
+      continue;
+    }
+
+    // Scale projection directions with the least-squares metric so that constraints
+    // on near-parallel tangents and radii can make progress together.
+    const inverse = system.map((row) => row.slice(size, 2 * size));
+    const rows = deltas.map((_, i) => columns.map((col) => col[i]));
+    const directions = rows.map((row) => {
+      const vector = inverse.map((col) => dot(col, row));
+      const scale = dot(row, vector);
+      return scale > 0 ? vector.map((v) => v / scale) : null;
+    });
+    const change = offsets.map(() => 0), linear = deltas.slice();
+    for (let sweep = 0; sweep < 450; sweep++) {
+      const index = linear.reduce((worst, v, i) => Math.abs(v) > Math.abs(linear[worst]) ? i : worst, 0);
+      const error = linear[index], direction = directions[index];
+      if (Math.abs(error) <= .997 || !direction) break;
+      // Over-relax the projection to converge on shallow curves, then check the real model.
+      const amount = 1.6 * (Math.sign(error) * .996 - error);
+      direction.forEach((v, i) => { change[i] += amount * v; });
+      rows.forEach((row, i) => { linear[i] += amount * dot(row, direction); });
+    }
+    const trial = assess(offsets.map((v, i) => v + change[i]));
+    if (!(trial.score < best.score)) break;
+    best = trial;
+  }
+  return best;
+}
+
+function solveCoordGeomFit(system) {
+  for (let i = 0; i < system.length; i++) {
+    let pivot = i;
+    for (let j = i + 1; j < system.length; j++) if (Math.abs(system[j][i]) > Math.abs(system[pivot][i])) pivot = j;
+    [system[i], system[pivot]] = [system[pivot], system[i]];
+    const row = system[i], scale = row[i];
+    if (!(Math.abs(scale) > 1e-12)) return false;
+    for (let k = i; k < row.length; k++) row[k] /= scale;
+    for (const [j, target] of system.entries()) if (j !== i) {
+      const factor = target[i];
+      for (let k = i; k < target.length; k++) target[k] -= factor * row[k];
+    }
+  }
+  return true;
 }
 
 /** Derive alternative PIs for a supported arc flanked by straight lines. The outer source endpoints stay fixed. */

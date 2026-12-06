@@ -535,10 +535,12 @@ for (const ls of [0, 10]) {
     const h = harness();
     const { output, built } = exportSingleCurve(h, { r: 500, ls1: ls, ls2: ls, heading: 0.71, turn: 0.05, first: 30, last: 30 });
     await verifyWriterReopen(h, output, built, 10);
-    const accepted = h.ctx.project;
-    await h.files.openFile(await roundedWriterOutput(output));
-    assert(h.ctx.project === accepted, 'the inconsistent old quantization remains outside the geometric guard');
-    assert.match(h.status.at(-1), /Writer control.*skipped.*coordinate precision/i);
+    const older = await roundedWriterOutput(output);
+    const before = h.ctx.project;
+    await h.files.openFile(older);
+    assert.notEqual(h.ctx.project, before);
+    const rebuilt = verifySourceEndpoints(h, await older.text(), built.elements.map((e) => e.type));
+    assert(Math.abs(rebuilt.length - built.length) < 0.00002);
   });
 }
 
@@ -581,9 +583,9 @@ function sourcePoint(text) {
 const refinementReference = readFixture('spiral-refinement-reference');
 const metresPerSurveyFoot = 1200 / 3937;
 
-function roundedRefinementFile(unit, metresPerUnit, digits) {
+function roundedRefinementFile(unit, metresPerUnit, digits, reference = refinementReference) {
   const round = (value) => Number.isFinite(Number(value)) ? (Number(value) / metresPerUnit).toFixed(digits) : value;
-  const xml = refinementReference
+  const xml = reference
     .replace(/(<(?:Start|End|PI|Center)>)([^<]+)/g, (_, tag, values) => tag + values.trim().split(/\s+/).map(round).join(' '))
     .replace(/\b(length|staStart|radius|radiusStart|radiusEnd|chord|tangent|external|midOrd|totalX|totalY|tanLong|tanShort|constant)="([^"]+)"/g,
       (_, key, value) => key + '="' + round(value) + '"');
@@ -732,4 +734,184 @@ test('five-decimal kilometres qualify at the physical refinement ceiling', async
   await h.open(xml);
   verifyRefinedSpiral(h.alignment(), alignmentBlock(xml), 0.000025);
   assert.match(h.ctx.lastReport.join(' '), /adjusted.*supplied endpoints/i);
+});
+
+function verifySourceEndpoints(h, xml, kinds) {
+  const ends = [...alignmentBlock(xml).matchAll(/<(Start|End)>([^<]+)<\/\1>/g)].map(([, , text]) => sourcePoint(text));
+  const geo = h.alignment();
+  assert.deepEqual(geo.elements.map((element) => element.type), kinds);
+  assert.deepEqual(xy(geo.elements[0].p0), ends[0]);
+  assert.deepEqual(xy(geo.elements.at(-1).p1), ends.at(-1));
+  assert.match(h.ctx.lastReport.join(' '), /adjusted.*supplied endpoints/i);
+  return geo;
+}
+
+const shallowR = 11000.2345678, shallowTurn = -0.04;
+const shallowTangent = shallowR * (Math.tan(-shallowTurn / 2) - shallowTurn * 0.45);
+const shallowShapes = [
+  ['arc', 0, 0, undefined, ['line', 'arc', 'line']],
+  ['entry spiral', 0.36, 0, undefined, ['line', 'spiral', 'arc', 'line']],
+  ['spiral pair', 0.25, 0.37, undefined, ['line', 'spiral', 'arc', 'spiral', 'line']],
+  ['cubic pair', 0.17, 0.23, 'cubic', ['line', 'spiral', 'arc', 'spiral', 'line']],
+];
+
+for (const [unit, metresPerUnit, digits] of [
+  ['foot', 0.3048, 2], ['USSurveyFoot', metresPerSurveyFoot, 2], ['USSurveyFoot', metresPerSurveyFoot, 4],
+]) for (const [shape, entry, exit, tr, kinds] of shallowShapes) {
+  test(`a ${digits}-place ${unit} file keeps the shallow ${shape} and a valid sibling`, async () => {
+    const h = harness();
+    const { output, built } = exportSingleCurve(h, {
+      r: shallowR, turn: shallowTurn, heading: 0.18 + 5 / 17, first: shallowTangent + 90, last: shallowTangent + 400,
+      ls1: -entry * shallowR * shallowTurn, ls2: -exit * shallowR * shallowTurn, tr, start: 1000.1234567,
+      origin: { x: 501751.73956789, y: 4876000.43212345 },
+    });
+    const input = roundedRefinementFile(unit, metresPerUnit, digits, await output.text());
+    const source = alignmentBlock(input);
+    const conflicting = source.replace('name="Writer control"', 'name="Contradictory length"')
+      .replace(/(<Curve\b[^>]*\blength=")([^"]+)/, (_, head, value) => head + (Number(value) + 0.25 / metresPerUnit).toFixed(9));
+    await h.open(input.replace(source, source + conflicting + connectedAlignment(metresPerUnit, digits)));
+    assert.deepEqual(h.ctx.project.state.alignments.map((item) => item.name), ['Writer control', 'Connected control']);
+    const back = verifySourceEndpoints(h, source, kinds);
+    const limit = 16 * 10 ** -digits * metresPerUnit;
+    assert(Math.abs(back.length * metresPerUnit - built.length) <= limit);
+    for (const [i, element] of back.elements.entries()) {
+      const expected = built.elements[i];
+      assert(Math.abs(element.sta * metresPerUnit - expected.sta) <= limit);
+      assert(Math.hypot(element.p0.x * metresPerUnit - expected.p0.x, element.p0.y * metresPerUnit - expected.p0.y) <= limit);
+    }
+    assert.match(h.ctx.lastReport.join(' '), /Contradictory length.*skipped.*coordinate precision/i);
+  });
+}
+
+const olderAlignment = readFixture('legacy-six-decimal-r7000');
+for (const [unit, metresPerUnit] of [['meter', 1], ['foot', 0.3048], ['USSurveyFoot', metresPerSurveyFoot]]) {
+  test(`earlier six-place ${unit} export opens without a writer-stamp exception`, async () => {
+    const h = harness();
+    // Round the feet controls directly in the source unit, avoiding a second rounding of already-quantized metres.
+    let legacy = olderAlignment, expectedLength = 391.577348;
+    if (unit !== 'meter') {
+      const heading = Math.atan2(34.859644, 52.334850), turn = -1.17484263 * Math.PI / 180;
+      const { output, built } = exportSingleCurve(h, {
+        r: 7006.521512 / metresPerUnit, start: 3671.38 / metresPerUnit, heading, turn,
+        first: 134.718315 / metresPerUnit, last: 256.864068 / metresPerUnit,
+        origin: { x: 648173.955968 / metresPerUnit, y: 4950625.125784 / metresPerUnit },
+      });
+      expectedLength = built.length * metresPerUnit;
+      legacy = roundedRefinementFile(unit, 1, 6, await output.text()).replace('name="Writer control"', 'name="Older six-decimal export"');
+    }
+    const input = legacy.replace(/<Application\b[^>]*\/>/, '');
+    const kinds = ['line', 'arc', 'line'];
+    const before = h.ctx.project;
+    await h.open(input);
+    assert.notEqual(h.ctx.project, before);
+    const geo = verifySourceEndpoints(h, input, kinds);
+    assert(Math.abs(geo.length * metresPerUnit - expectedLength) <= 0.00005);
+    if (unit === 'meter') {
+      const saved = h.ctx.project.state.alignments[0];
+      assert.equal(await h.files.saveProject(), true);
+      assert.equal(await h.native.openFiles([...h.downloads.values()]), true);
+      assert.deepEqual(h.ctx.project.state.alignments[0].pis, saved.pis);
+      h.files.exportLandXml();
+      const output = [...h.downloads.values()].find((file) => file.name.endsWith('.xml'));
+      assert(output);
+      const prior = h.ctx.project;
+      await h.files.openFile(output);
+      assert.notEqual(h.ctx.project, prior);
+      assert.deepEqual(h.alignment().elements.map((element) => element.type), kinds);
+      assert.deepEqual(xy(h.alignment().elements[0].p0), xy(geo.elements[0].p0));
+      assert.deepEqual(xy(h.alignment().elements.at(-1).p1), xy(geo.elements.at(-1).p1));
+      assert.equal(h.alignment().start, geo.start);
+    }
+    const sibling = connectedAlignment(metresPerUnit, 6);
+    for (const mm of [1, 3, 6]) {
+      const contradict = (fragment) => fragment.replace(/(<Alignment\b[^>]*\blength=")([^"]+)/, (_, head, amount) =>
+        head + (Number(amount) + mm / 1000 / metresPerUnit).toFixed(6));
+      const a = alignmentBlock(legacy), bad = contradict(a) + contradict(sibling);
+      const other = sibling.replace('Connected control', 'Unchanged sibling');
+      await h.open(legacy.replace(a, bad + other));
+      assert.deepEqual(h.ctx.project.state.alignments.map((item) => item.name), ['Unchanged sibling']);
+      for (const name of ['Older six-decimal export', 'Connected control']) {
+        assert.match(h.ctx.lastReport.find((line) => line.includes(name)), /skipped.*coordinate precision/i);
+      }
+    }
+  });
+}
+
+for (const [name, fields] of [
+  ['length', /\blength="([^"]+)"/g],
+  ['station', /\bstaStart="([^"]+)"/g],
+  ['radius', /\bradius(?:Start|End)?="([^"]+)"/g],
+  ['length, station and radius', /\b(?:length|staStart|radius(?:Start|End)?)="([^"]+)"/g],
+]) {
+  test(`six-place coordinates open with independently rounded four-place ${name} fields`, async () => {
+    const h = harness();
+    const { output, built } = exportSingleCurve(h, {
+      r: 500.9876543, ls1: 16.123483, ls2: 19.432317, start: 1000.1234567, heading: 0.43, turn: 0.19, tr: 'cubic',
+    });
+    const precise = roundedRefinementFile('meter', 1, 6, await output.text());
+    const input = precise.replace(fields, (attribute, amount) =>
+      Number.isFinite(Number(amount)) ? attribute.replace(amount, Number(amount).toFixed(4)) : attribute);
+    await h.open(input);
+    const geo = verifySourceEndpoints(h, input, built.elements.map((e) => e.type));
+    assert.equal(geo.start, Number(input.match(/<Alignment\b[^>]*\bstaStart="([^"]+)"/)[1]));
+    assert(Math.abs(geo.length - built.length) <= 0.00015);
+    const actual = geo.elements.find((e) => e.type === 'arc');
+    assert(Math.abs(actual.r - built.elements.find((e) => e.type === 'arc').r) <= 0.000051);
+    const a = alignmentBlock(input);
+    const contradiction = a.replace(/(<Curve\b[^>]*\bradius=")([^"]+)/, (_, head, amount) =>
+      head + (Number(amount) + 0.0004).toFixed(4));
+    await h.open(input.replace(a, contradiction + connectedAlignment(1, 6)));
+    assert.deepEqual(h.ctx.project.state.alignments.map((item) => item.name), ['Connected control']);
+    assert.match(h.ctx.lastReport.join(' '), /Writer control.*skipped.*coordinate precision/i);
+  });
+}
+
+for (const [length, opens] of [[10.000049, true], [10.000055, false]]) {
+  test(`a four-place line length checks the six-place endpoints at ${length} m`, async () => {
+    const h = harness();
+    const { output } = exportAlignment(h, [{ x: 0.123456, y: 0.654321 }, { x: 0.123456 + length, y: 0.654321 }]);
+    const precise = roundedRefinementFile('meter', 1, 6, await output.text());
+    const input = precise.replace(/\blength="[^"]+"/g, 'length="10.0000"');
+    await h.open(input.replace('</Alignments>', connectedAlignment(1, 6) + '</Alignments>'));
+    assert.deepEqual(h.ctx.project.state.alignments.map((item) => item.name),
+      opens ? ['Writer control', 'Connected control'] : ['Connected control']);
+    if (opens) {
+      const geo = verifySourceEndpoints(h, input, ['line']);
+      assert(Math.abs(geo.length - length) < 1e-12);
+    } else {
+      assert.match(h.ctx.lastReport.join(' '), /Writer control.*skipped.*coordinate precision/i);
+    }
+  });
+}
+
+test('different written precisions on adjoining curve fields must overlap', async () => {
+  const h = harness();
+  const { output, built } = exportSingleCurve(h, {
+    r: 500.9876543, ls1: 16.123483, ls2: 19.432317, start: 1000.1234567, heading: 0.43, turn: 0.19,
+  });
+  const precise = roundedRefinementFile('meter', 1, 6, await output.text());
+  const round = (tag, attr, digits) => (xml) => xml.replace(new RegExp(`(<${tag}\\b[^>]*\\b${attr}=")([^"]+)`),
+    (_, head, n) => head + Number(n).toFixed(digits));
+  const input = [
+    round('Alignment', 'staStart', 2), round('Curve', 'radius', 2), round('Curve', 'length', 4), round('Spiral', 'length', 2),
+    round('Spiral', 'staStart', 4), round('Line', 'length', 4),
+  ].reduce((xml, change) => change(xml), precise);
+  await h.open(input);
+  const geo = verifySourceEndpoints(h, input, built.elements.map((e) => e.type));
+  assert.equal(geo.start, 1000.12);
+  assert(Math.abs(geo.elements.find((e) => e.type === 'arc').r - built.elements.find((e) => e.type === 'arc').r) <= 0.000001);
+  assert(Math.abs(geo.length - built.length) <= 0.00002);
+
+  const a = alignmentBlock(input);
+  for (const [label, bad] of [
+    ['nonoverlapping radius', a.replace('radius="500.99"', 'radius="501.00"')],
+    ['hexadecimal radius', a.replace('radius="500.99"', 'radius="0x1f5"')],
+    ['malformed tangent radius', a.replace('radiusStart="INF"', 'radiusStart="100 m"')],
+    ['independently contradictory station', a.replace(/(<Curve\b[^>]*\bstaStart=")([^"]+)/, (_, head, n) => head + (Number(n) + 0.001).toFixed(6))],
+  ]) {
+    assert.notEqual(bad, a, label);
+    await h.open(input.replace(a, bad + connectedAlignment(1, 6)));
+    assert.deepEqual(h.ctx.project.state.alignments.map((item) => item.name), ['Connected control'], label);
+    assert.match(h.ctx.lastReport.join(' '), /Writer control.*skipped.*coordinate precision/i);
+  }
 });
