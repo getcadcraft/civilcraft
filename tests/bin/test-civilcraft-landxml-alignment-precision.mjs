@@ -98,6 +98,7 @@ const cornerAlignment = alignmentBlock(corner);
 
 const withCorner = (xml) => xml.replace('</Alignments>', cornerAlignment + '\n</Alignments>');
 const cornerWithLength = (length) => corner.replace('staStart="1010" length="10"', 'staStart="1010" length="' + length + '"');
+const coherentCorner = (length) => cornerWithLength(length).replace('length="20"', 'length="' + (10 + Number(length)).toFixed(6) + '"');
 
 function verifyShape(al, source, positionLimit, stationLimit, exported = false) {
   assert.deepEqual(al.elements.map((e) => e.type), ['line', 'spiral', 'arc', 'spiral', 'line']);
@@ -247,7 +248,7 @@ test('non-finite reconstructed station residuals refuse the alignment', async ()
 test('integer coordinates at a large origin yield no broad tolerance', async () => {
   const h = harness();
   const before = h.ctx.project;
-  await h.open(cornerWithLength('10.25'));
+  await h.open(coherentCorner('10.25'));
   assert(h.ctx.project === before, 'the refused file leaves the current project open');
   assert.match(h.status.at(-1), /Right-angle corner.*skipped.*coordinate precision/i);
 });
@@ -264,7 +265,7 @@ test('an isolated coarser coordinate does not overrule finer usable precision', 
 
 test('tenths explicitly supplied at distinct points allow a source-relative bound', async () => {
   const h = harness();
-  const source = cornerWithLength('10.07')
+  const source = coherentCorner('10.07')
     .replaceAll('4876100 500300', '4876100.0 500300.0')
     .replaceAll('4876100 500310', '4876100.0 500310.0')
     .replaceAll('4876110 500310', '4876110.0 500310.0');
@@ -276,7 +277,7 @@ test('tenths explicitly supplied at distinct points allow a source-relative boun
 test('two copies of one coarsely written join do not widen the bound', async () => {
   const h = harness();
   const before = h.ctx.project;
-  const source = cornerWithLength('10.07').replaceAll('4876100 500310', '4876100.0 500310.0');
+  const source = coherentCorner('10.07').replaceAll('4876100 500310', '4876100.0 500310.0');
   await h.open(source);
   assert(h.ctx.project === before, 'the refused file leaves the current project open');
   assert.match(h.status.at(-1), /Right-angle corner.*skipped.*coordinate precision/i);
@@ -381,7 +382,7 @@ for (const [attribute, value, place] of [
 for (const [length, accept] of [['10.025', true], ['10.025001', false]]) {
   test(`centimetre coordinates ${accept ? 'accept' : 'refuse'} explicit length ${length} at the 25 mm boundary`, async () => {
     const h = harness(), before = h.ctx.project;
-    const source = cornerWithLength(length).replace(/(\d+) (\d+)/g, '$1.00 $2.00');
+    const source = coherentCorner(length).replace(/(\d+) (\d+)/g, '$1.00 $2.00');
     await h.open(source);
     assert.equal(h.ctx.project !== before, accept);
     assert.match(accept ? h.ctx.lastReport.join(' ') : h.status.at(-1), /Right-angle corner.*coordinate precision/i);
@@ -594,12 +595,13 @@ function roundedRefinementFile(unit, metresPerUnit, digits, reference = refineme
     + '" volumeUnit="cubicYard" temperatureUnit="fahrenheit" pressureUnit="inHG" diameterUnit="inch" angularUnit="decimal degrees" directionUnit="decimal degrees"/>');
 }
 
-function connectedAlignment(metresPerUnit, digits) {
+function connectedAlignment(metresPerUnit, digits, { lastDelta = 0, totalDelta = lastDelta } = {}) {
   const leg = (10 / metresPerUnit).toFixed(digits), zero = (0).toFixed(digits);
-  const total = (2 * Number(leg)).toFixed(digits);
+  const last = lastDelta ? (Number(leg) + lastDelta).toFixed(6) : leg;
+  const total = (2 * Number(leg) + totalDelta).toFixed(totalDelta ? 6 : digits);
   return '<Alignment name="Connected control" staStart="0" length="' + total + '"><CoordGeom>'
     + '<Line staStart="0" length="' + leg + '"><Start>' + zero + ' ' + zero + '</Start><End>' + zero + ' ' + leg + '</End></Line>'
-    + '<Line staStart="' + leg + '" length="' + leg + '"><Start>' + zero + ' ' + leg + '</Start><End>' + leg + ' ' + leg + '</End></Line>'
+    + '<Line staStart="' + leg + '" length="' + last + '"><Start>' + zero + ' ' + leg + '</Start><End>' + leg + ' ' + leg + '</End></Line>'
     + '</CoordGeom></Alignment>';
 }
 
@@ -686,20 +688,22 @@ for (const [unit, metresPerUnit] of [['meter', 1], ['foot', 0.3048], ['USSurveyF
     test(unit + ' at ' + digits + ' decimals checks the length boundary in source units', async () => {
       const h = harness();
       const roundedLength = Number(connected.match(/\blength="([^"]+)"/)[1]);
-      const connectedFile = (delta) => xml.replace(spiral,
-        connected.replace(/(<Alignment\b[^>]*\blength=")[^"]+/, (_, prefix) => prefix + (roundedLength + delta).toFixed(6)));
+      const fitBoundary = Math.min(bound, Math.hypot(0.1, 0.1) / metresPerUnit);
+      const connectedFile = (options) => xml.replace(spiral, connectedAlignment(metresPerUnit, digits, options));
       const first = h.ctx.project;
-      await h.open(connectedFile(0));
+      await h.open(connectedFile());
       const control = h.ctx.project;
       assert.notEqual(control, first);
       assert.equal(h.alignment().length, roundedLength);
       assert(!h.ctx.lastReport?.some((note) => /adjusted/.test(note)));
-      await h.open(connectedFile(bound));
+      await h.open(connectedFile({ totalDelta: fitBoundary }));
+      assert.equal(h.ctx.project, control, 'the total conflicts with the individual lengths');
+      await h.open(connectedFile({ lastDelta: fitBoundary }));
       const accepted = h.ctx.project;
       assert.notEqual(accepted, control);
       assert.equal(h.alignment().length, roundedLength);
       assert.match(h.ctx.lastReport.join(' '), /adjusted.*supplied endpoints/i);
-      await h.open(connectedFile(bound + 0.000001));
+      await h.open(connectedFile({ lastDelta: fitBoundary + 0.000001 }));
       assert.equal(h.ctx.project, accepted);
       assert.match(h.status.at(-1), /skipped.*coordinate precision/i);
     });
@@ -965,4 +969,130 @@ test('a line with differently rounded axes keeps its endpoints and derives its m
   await h.open(input);
   assert.notEqual(h.ctx.project, before);
   assert.equal(verifySourceEndpoints(h, input, ['line']).length, 10);
+});
+
+test('an earlier shallow arc with short tangents remains readable at its printed outer anchors', async () => {
+  const h = harness();
+  const input = readFixture('legacy-shallow-short-tangents');
+  const before = h.ctx.project;
+  await h.open(input);
+  assert.notEqual(h.ctx.project, before);
+  const geo = verifySourceEndpoints(h, input, ['line', 'arc', 'line']);
+  assert.equal(geo.start, 1000.123457);
+  const center = sourcePoint(input.match(/<Center>([^<]+)<\/Center>/)[1]);
+  assert(distance(geo.elements[1].c, center) < 0.00025);
+  assert(Math.abs(geo.length - 24.999999) < 0.00025);
+
+  const source = alignmentBlock(input);
+  for (const mm of [1, 3, 6]) {
+    const bad = source.replace(/(<Alignment\b[^>]*\blength=")([^"]+)/, (_, head, n) =>
+      head + (Number(n) + mm / 1000).toFixed(6));
+    await h.open(input.replace(source, bad + connectedAlignment(1, 6)));
+    assert.deepEqual(h.ctx.project.state.alignments.map((a) => a.name), ['Connected control']);
+    assert.match(h.ctx.lastReport.join(' '), /Legacy shallow short tangents.*skipped.*coordinate precision/i);
+  }
+});
+
+for (const [unit, factor] of [['meter', 1], ['foot', 0.3048], ['USSurveyFoot', metresPerSurveyFoot]]) {
+  for (const constraint of ['outer length', 'explicit stations']) {
+    test(`independent ${unit} ${constraint} refuse fifty 6 mm segment errors`, async () => {
+      const h = harness();
+      const input = roundedRefinementFile(unit, factor, 2);
+      const source = alignmentBlock(input);
+      const total = constraint === 'outer length' ? ' length="50.000000"' : '';
+      const lines = (drift) => Array.from({ length: 50 }, (_, i) => {
+        const station = ` staStart="${i}.000000"`;
+        return `<Line${station} length="${(1 + drift / factor).toFixed(6)}"><Start>100.00 ${i}.00</Start><End>100.00 ${i + 1}.00</End></Line>`;
+      }).join('');
+      const block = (name, drift) => `<Alignment name="${name}" staStart="0.000000"${total}><CoordGeom>${lines(drift)}</CoordGeom></Alignment>`;
+      await h.open(input.replace(source, block('Consistent chain', 0) + block('Contradictory chain', 0.006)));
+      assert.deepEqual(h.ctx.project.state.alignments.map((a) => a.name), ['Consistent chain']);
+      assert.equal(h.alignment().length, 50);
+      assert.match(h.ctx.lastReport.join(' '), /Contradictory chain.*skipped.*coordinate precision/i);
+    });
+  }
+}
+
+const decimetreCorner = corner.replace(/(\d+) (\d+)/g, '$1.0 $2.0');
+for (const [shift, opens] of [['.1', true], ['.2', false]]) {
+  test(`an axial ${shift} m join in decimetre coordinates checks the rounded positions`, async () => {
+    const h = harness();
+    const changed = decimetreCorner.replace('<Start>4876100.0 500310.0</Start>', `<Start>4876100${shift} 500310.0</Start>`);
+    assert.notEqual(changed, decimetreCorner);
+    await h.open(changed.replace('</Alignments>', connectedAlignment(1, 1) + '</Alignments>'));
+    assert.deepEqual(h.ctx.project.state.alignments.map((a) => a.name),
+      opens ? ['Right-angle corner', 'Connected control'] : ['Connected control']);
+    if (opens) assert.match(h.ctx.lastReport.join(' '), /Right-angle corner.*adjusted.*supplied endpoints/i);
+    else assert.match(h.ctx.lastReport.join(' '), /Right-angle corner.*skipped.*join.*coordinate precision/i);
+  });
+}
+
+for (const reportLengths of [true, false]) {
+  test(`a 250 mm total-length error in decimetre coordinates is refused ${reportLengths ? 'with' : 'without'} segment lengths`, async () => {
+    const h = harness();
+    const source = alignmentBlock(decimetreCorner);
+    const input = (reportLengths ? source : source.replace(/(<Line\b[^>]*?) length="[^"]+"/g, '$1'))
+      .replace('length="20"', 'length="20.250000"');
+    await h.open(decimetreCorner.replace(source, input + connectedAlignment(1, 1)));
+    assert.deepEqual(h.ctx.project.state.alignments.map((a) => a.name), ['Connected control']);
+    assert.match(h.ctx.lastReport.join(' '), /Right-angle corner.*skipped.*coordinate precision/i);
+  });
+}
+
+for (const [total, opens] of [['20.000001', true], ['20.000002', false]]) {
+  test(`a six-place declared total ${total} uses the scalar rounding intervals with centimetre coordinates`, async () => {
+    const h = harness();
+    const source = alignmentBlock(decimetreCorner).replace(/(<(?:Start|End)>)([^<]+)/g,
+      (_, prefix, coords) => prefix + coords.split(' ').map((n) => Number(n).toFixed(2)).join(' '));
+    const input = source.replaceAll('length="10"', 'length="10.000000"').replace('length="20"', `length="${total}"`);
+    await h.open(decimetreCorner.replace(alignmentBlock(decimetreCorner), input + connectedAlignment(1, 2)));
+    assert.deepEqual(h.ctx.project.state.alignments.map((a) => a.name),
+      opens ? ['Right-angle corner', 'Connected control'] : ['Connected control']);
+  });
+}
+
+for (const [r, turn, radiusIndex, angleIndex, cubic] of [
+  [32.1234567, 0.04, 0, 0, false], [125.8765432, -0.61, 1, 2, true],
+]) {
+  test(`a decimetre curve checks independently declared geometry at radius ${r}`, async () => {
+    const h = harness();
+    const angle = Math.abs(turn), run = r * (Math.tan(angle / 2) + angle * 0.45);
+    const { output } = exportSingleCurve(h, {
+      r, turn, first: run + 90 + angleIndex * 45, last: run + 125 + radiusIndex * 55,
+      heading: [0.18, -0.37, 0.71][angleIndex] + radiusIndex / 17, start: 1000.1234567,
+      origin: { x: 500000.33456789 + radiusIndex * 350.281, y: 4876000.43212345 + angleIndex * 330.409 },
+      ...(cubic ? { tr: 'cubic', ls1: r * angle * 0.17, ls2: r * angle * 0.23 } : {}),
+    });
+    const xml = roundedRefinementFile('meter', 1, 1, await output.text());
+    const source = alignmentBlock(xml);
+    let bad = source.replace('name="Writer control"', 'name="Decimetre conflict"');
+    if (cubic) {
+      const [, start] = source.match(/<Curve\b[^>]*>\s*<Start>([^<]+)<\/Start>/);
+      const [north, east] = start.split(' ');
+      const moved = north + ' ' + (Number(east) + 0.2).toFixed(1);
+      bad = bad.replaceAll('>' + start + '<', '>' + moved + '<');
+    } else {
+      bad = bad.replace(/(<Alignment\b[^>]*\blength=")([^"]+)/, (_, head, n) => head + (Number(n) + 0.25).toFixed(9));
+    }
+    await h.open(xml.replace(source, source + bad + connectedAlignment(1, 1)));
+    assert.deepEqual(h.ctx.project.state.alignments.map((a) => a.name), ['Writer control', 'Connected control']);
+    const kinds = cubic ? ['line', 'spiral', 'arc', 'spiral', 'line'] : ['line', 'arc', 'line'];
+    verifySourceEndpoints(h, source, kinds);
+    assert.match(h.ctx.lastReport.join(' '), /Decimetre conflict.*skipped.*coordinate precision/i);
+  });
+}
+
+test('a clean decimetre alignment can have more than four curves', async () => {
+  const h = harness(), pis = [{ x: 500050.414, y: 4876100.332 }];
+  for (let i = 0; i < 6; i++) {
+    const from = pis.at(-1), angle = i % 2 ? 0.39 : 0.11;
+    pis.push({ x: from.x + 81 * Math.cos(angle), y: from.y + 81 * Math.sin(angle), r: i < 5 ? 18.1 : 0 });
+  }
+  const { output, built } = exportAlignment(h, pis, 1000.1234567);
+  const xml = roundedRefinementFile('meter', 1, 1, await output.text());
+  const before = h.ctx.project;
+  await h.open(xml);
+  assert.notEqual(h.ctx.project, before);
+  const geo = verifySourceEndpoints(h, xml, built.elements.map((el) => el.type));
+  assert.equal(geo.curves.length, 5);
 });

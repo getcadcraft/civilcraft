@@ -403,6 +403,9 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
   const metresPerSourceUnit = Object.hasOwn(METRES_PER, out.linearUnit) ? METRES_PER[out.linearUnit] : Infinity;
   // Extend refinement through a written hundredth of a source unit, capped at 25 mm on the ground.
   const refinementLimit = Math.max(3e-6, 0.025 / Math.max(1, metresPerSourceUnit) + ALIGNMENT_FIT_EPSILON);
+  const declarationStep = 0.1 / (Number.isFinite(metresPerSourceUnit) ? Math.max(1, metresPerSourceUnit) : 1);
+  // At most the diagonal of a decimetre cell on the ground, independent of the PI fitting tolerance.
+  const materialLimit = Number.isFinite(metresPerSourceUnit) ? Math.hypot(0.1, 0.1) / metresPerSourceUnit : Infinity;
   for (const as of kids(root, 'Alignments')) for (const a of kids(as, 'Alignment')) {
     const name = a.attrs.name || t('scene.al.default');
     const cg = kid(a, 'CoordGeom');
@@ -416,13 +419,12 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
       const v = nums(textOf(kid(el, tag)));
       return Number.isFinite(v[0]) && Number.isFinite(v[1]) ? { x: v[1], y: v[0] } : null;
     };
-    const bound = coordGeomBound(els) + ALIGNMENT_FIT_EPSILON;
-    const join = els.findIndex((el, i) => {
-      if (i === 0) return false;
-      const end = pt(els[i - 1], 'End'), start = pt(el, 'Start');
-      return end && start && Math.hypot(end.x - start.x, end.y - start.y) > bound;
-    });
+    const sourceBound = coordGeomBound(els);
+    const bound = Math.min(sourceBound, materialLimit) + ALIGNMENT_FIT_EPSILON;
+    const decimetre = sourceBound > materialLimit && sourceBound <= 2.5 * declarationStep + ALIGNMENT_FIT_EPSILON;
+    const join = els.findIndex((el, i) => i > 0 && disagreeingCoordGeomJoin(els[i - 1], el, pt, bound, declarationStep));
     if (join >= 0) { note(t('lx.al.join', { name, before: join, after: join + 1 })); continue; }
+    if (!coordGeomDeclarationsAgree(a.attrs, els, declarationStep)) { note(t('lx.al.precision', { name })); continue; }
     const alternatives = new Map(), standalone = standaloneCurveIndex(els, pt);
     let pis = readCoordGeom(els, pt, alternatives, standalone);
     if (!pis || pis.length < 2) { note(t('lx.al.unread', { name })); continue; }
@@ -449,13 +451,20 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
       const result = refineCoordGeom(pis, alternatives, assess, bound);
       if (result.residual <= bound) ({ pis, geo, residual } = result);
     }
-    const rounded = !(residual <= bound) && bound <= refinementLimit && alternatives.size <= 4 && Number.isFinite(metresPerSourceUnit)
-      ? fitRoundedCoordGeom(els, a.attrs, { pis, start, alternatives, pt, bound, metresPerSourceUnit, standalone })
+    const canFit = alternatives.size <= 4 && Number.isFinite(metresPerSourceUnit);
+    // Check a common source fit for decimetre curves within the bounded solver's scope.
+    const needsSourceFit = canFit && decimetre && alternatives.size > 0 && residual > ALIGNMENT_FIT_FLOOR;
+    const rounded = canFit && (needsSourceFit || (!(residual <= bound) && bound <= refinementLimit))
+      ? fitRoundedCoordGeom(els, a.attrs, {
+        pis, start, alternatives, pt, bound, standalone,
+        maxStep: decimetre ? declarationStep : declarationStep / 10,
+        physicalLimit: decimetre ? materialLimit : 0.025 / metresPerSourceUnit,
+      })
       : null;
     if (rounded) ({ pis, geo } = rounded);
     if (!geo.ok) { note(t('lx.al.unread', { name })); continue; }
     if (rounded) note(t('lx.al.rounded', { name }));
-    else if (!(residual <= bound)) { note(t('lx.al.precision', { name })); continue; }
+    else if (needsSourceFit || !(residual <= bound)) { note(t('lx.al.precision', { name })); continue; }
     else if (residual > ALIGNMENT_FIT_FLOOR) note(t('lx.al.adjusted', { name }));
     const rec = { name, start, pis, profiles: [], surfProfiles: [] };
     // CV.1 2026-11-12: a railway's <Cant>: the gauge (→ mm), the pivot, the speed, and each curve's applied cant (the largest CantStation on it) on its PI
@@ -602,6 +611,63 @@ function roundedCoordGeomMeasure(token) {
   return value === undefined ? null : { value, rounding: Number.isFinite(step) ? Math.min(step, 1e-6) / 2 : 0 };
 }
 
+// Use the precision written for each field, including coarser decimal steps. Whole units can
+// be trimmed writer output, so keep the six-place allowance when a usable step is unavailable.
+function writtenCoordGeomMeasure(token, maxStep) {
+  const value = coordGeomMeasure(token);
+  if (value === undefined) return null;
+  const step = coordGeomStep(token);
+  const rounding = (step > 0 && step <= maxStep * (1 + ALIGNMENT_FIT_EPSILON) ? step : Math.min(step, 1e-6)) / 2;
+  return { value, rounding: rounding + ALIGNMENT_FIT_FLOOR };
+}
+
+// Two printed positions can share a join only where their E and N rounding intervals overlap.
+function disagreeingCoordGeomJoin(previous, next, pt, bound, maxStep) {
+  const end = pt(previous, 'End'), start = pt(next, 'Start');
+  if (!end || !start) return false;
+  const dx = end.x - start.x, dy = end.y - start.y;
+  if (!dx && !dy) return false;
+  if (Math.hypot(dx, dy) > bound) return true;
+  const a = textOf(kid(previous, 'End')).split(/[\s,]+/);
+  const b = textOf(kid(next, 'Start')).split(/[\s,]+/);
+  return [dy, dx].some((delta, i) => {
+    const x = writtenCoordGeomMeasure(a[i], maxStep), y = writtenCoordGeomMeasure(b[i], maxStep);
+    return Math.abs(delta) > (x?.rounding ?? 0) + (y?.rounding ?? 0) + ALIGNMENT_FIT_EPSILON;
+  });
+}
+
+// Track the possible starting and current stations through explicit station and length intervals.
+// The total length must also overlap the range allowed by all redundant declarations.
+function coordGeomDeclarationsAgree(attrs, els, maxStep) {
+  const origin = writtenCoordGeomMeasure(attrs.staStart, maxStep);
+  let startMin = origin ? origin.value - origin.rounding : -Infinity;
+  let startMax = origin ? origin.value + origin.rounding : Infinity;
+  let stationMin = startMin, stationMax = startMax;
+  let lengthMin = 0, lengthMax = 0;
+  for (const el of els) {
+    const station = writtenCoordGeomMeasure(el.attrs.staStart, maxStep);
+    if (station) {
+      const low = station.value - station.rounding, high = station.value + station.rounding;
+      stationMin = Math.max(stationMin, low);
+      stationMax = Math.min(stationMax, high);
+      startMin = Math.max(startMin, low - lengthMax);
+      startMax = Math.min(startMax, high - lengthMin);
+      if (stationMin - stationMax > ALIGNMENT_FIT_EPSILON || startMin - startMax > ALIGNMENT_FIT_EPSILON) return false;
+    }
+    const length = writtenCoordGeomMeasure(el.attrs.length, maxStep);
+    const low = length ? Math.max(0, length.value - length.rounding) : 0;
+    const high = length ? length.value + length.rounding : Infinity;
+    lengthMin += low;
+    lengthMax += high;
+    stationMin += low;
+    stationMax += high;
+  }
+  const total = writtenCoordGeomMeasure(attrs.length, maxStep);
+  if (!total) return true;
+  return total.value + total.rounding + ALIGNMENT_FIT_EPSILON >= Math.max(lengthMin, stationMin - startMax)
+    && total.value - total.rounding - ALIGNMENT_FIT_EPSILON <= Math.min(lengthMax, stationMax - startMin);
+}
+
 function badCoordGeomMeasure({ name, attrs }) {
   // Optional measurements may be absent. A supplied malformed value is a conflict, even if the rest fits.
   const badRadius = (v) => v !== undefined && !(coordGeomMeasure(v) >= 0) && !(name === 'Spiral' && /^inf$/i.test(v.trim()));
@@ -721,14 +787,14 @@ function coordGeomResidual(els, geo, pt, declaredLength, bound, standalone, obse
 
 // Linearize the existing residuals around the nearest analytic fit. Only the interior curve PIs move,
 // and only at the scale of coordinate rounding. The complete, original acceptance checks still decide.
-function refineCoordGeom(pis, alternatives, assess, bound) {
+function refineCoordGeom(pis, alternatives, assess, bound, searchScale = bound) {
   let best = assess(pis);
   for (let kind = 0; kind < 3; kind++) {
     const trial = pis.map((p, i) => alternatives.get(i)?.[kind] || p);
     const fit = assess(trial);
     if (fit.residual < best.residual) best = fit;
   }
-  if (!(best.residual <= 24 * bound)) return best;
+  if (!(best.residual <= 24 * searchScale)) return best;
   const step = 1e-4; // Sample the derivative above coordinate arithmetic noise.
   const seed = best.pis;
   const variables = [...alternatives.keys()].flatMap((i) => ['x', 'y'].map((axis) => [i, axis]));
@@ -748,7 +814,7 @@ function refineCoordGeom(pis, alternatives, assess, bound) {
     for (const fraction of [1, .5, .25]) {
       const trial = pis.map((p) => ({ ...p }));
       variables.forEach(([i, axis], j) => { trial[i][axis] += fraction * system[j].at(-1); });
-      if (trial.some((p, i) => Math.hypot(p.x - seed[i].x, p.y - seed[i].y) > 32 * bound)) continue;
+      if (trial.some((p, i) => Math.hypot(p.x - seed[i].x, p.y - seed[i].y) > 32 * searchScale)) continue;
       const fit = assess(trial);
       if (fit.residual < best.residual) best = fit;
     }
@@ -759,22 +825,19 @@ function refineCoordGeom(pis, alternatives, assess, bound) {
 // Find a single model that fits the independently printed positions and dimensions. The outer
 // anchors may vary within their written rounding during this check only. This catches the
 // amplified error that fixing rounded endpoints can introduce on shallow curves.
-function fitRoundedCoordGeom(els, { staStart, length }, { pis, start, alternatives, pt, bound, metresPerSourceUnit, standalone }) {
-  // Use written hundredths and finer, up to a 10 mm step. Coarser tokens can be
-  // trimmed zeros, so keep the original six-place rounding allowance for them.
-  const maxStep = 0.01 / Math.max(1, metresPerSourceUnit);
-  const measure = (token) => {
-    const value = coordGeomMeasure(token);
-    if (value === undefined) return null;
-    const step = coordGeomStep(token);
-    const rounding = (step > 0 && step <= maxStep * (1 + ALIGNMENT_FIT_EPSILON) ? step : Math.min(step, 1e-6)) / 2;
-    return { value, rounding: rounding + ALIGNMENT_FIT_FLOOR };
-  };
+function fitRoundedCoordGeom(els, { staStart, length }, { pis, start, alternatives, pt, bound, standalone, maxStep, physicalLimit }) {
+  const measure = (token) => writtenCoordGeomMeasure(token, maxStep);
+  // Keep the small adjustments resolvable even when the source has large projected coordinates.
+  const anchor = pis[0];
+  const localPis = pis.map((p) => ({ ...p, x: p.x - anchor.x, y: p.y - anchor.y }));
   const point = (el, tag) => {
     const text = textOf(kid(el, tag));
     if (!text) return null;
     const [north, east] = text.split(/[\s,]+/);
-    return { x: measure(east), y: measure(north) };
+    const x = measure(east), y = measure(north);
+    if (x) x.value -= anchor.x;
+    if (y) y.value -= anchor.y;
+    return { x, y };
   };
   const source = els.map((el) => ({
     kind: COORD_GEOM_KINDS[el.name], rot: el.attrs.rot?.trim().toLowerCase(),
@@ -784,22 +847,13 @@ function fitRoundedCoordGeom(els, { staStart, length }, { pis, start, alternativ
   }));
   if (source.some((e) => !e.start || !e.end || [e.start, e.end, e.center, e.pi].some((p) => p && (!p.x || !p.y)))) return null;
   const origin = measure(staStart), total = measure(length);
-  // Check exact, redundant constraints before trying the numerical fit.
-  const disagrees = (sum, a, b) => sum && a && b && Math.abs(sum.value - (a.value + b.value)) > sum.rounding + a.rounding + b.rounding;
-  let prefix = { value: 0, rounding: 0 };
-  for (const [i, e] of source.entries()) {
-    if (disagrees(source[i + 1]?.station, e.station, e.length)) return null;
-    prefix = prefix && e.length && { value: prefix.value + e.length.value, rounding: prefix.rounding + e.length.rounding };
-  }
-  if (disagrees(total, prefix, { value: 0, rounding: 0 })) return null;
-
   const variables = [...alternatives.keys()].flatMap((i) =>
     ['x', 'y', 'r', 'ls1', 'ls2'].filter((key) => key === 'x' || key === 'y' || pis[i][key] > 0).map((key) => [i, key]));
   const last = pis.length - 1;
   variables.push([0, 'x'], [0, 'y'], [last, 'x'], [last, 'y']);
   const stationIndex = variables.length;
   const build = (offsets) => {
-    const trial = pis.map((p) => ({ ...p }));
+    const trial = localPis.map((p) => ({ ...p }));
     variables.forEach(([i, key], k) => { trial[i][key] += offsets[k]; });
     const station = start + (offsets[stationIndex] ?? 0);
     return { pis: trial, geo: buildAlignment({ pis: trial, start: station }) };
@@ -834,11 +888,12 @@ function fitRoundedCoordGeom(els, { staStart, length }, { pis, start, alternativ
   if (!(sourceFit.score <= 1)) return null;
 
   // Restore the printed anchors while retaining the validated radii and spiral lengths.
-  // Use the proven rounding and anchor movement to size the fit when E and N have different precisions.
   const witness = build(sourceFit.offsets);
-  const anchored = [pis[0], ...witness.pis.slice(1, last), pis[last]];
-  const endpointShift = Math.max(...[0, last].map((i) => Math.hypot(witness.pis[i].x - pis[i].x, witness.pis[i].y - pis[i].y)));
-  const sourceError = coordGeomResidual(els, witness.geo, pt, length, bound, standalone, undefined, measure);
+  const fittedPis = witness.pis.map((p) => ({ ...p, x: p.x + anchor.x, y: p.y + anchor.y }));
+  const anchored = [pis[0], ...fittedPis.slice(1, last), pis[last]];
+  const endpointShift = Math.max(...[0, last].map((i) => Math.hypot(fittedPis[i].x - pis[i].x, fittedPis[i].y - pis[i].y)));
+  const fittedGeo = buildAlignment({ pis: fittedPis, start: witness.geo.start });
+  const sourceError = coordGeomResidual(els, fittedGeo, pt, length, bound, standalone, undefined, measure);
   if (!Number.isFinite(sourceError)) return null;
   const fitScale = Math.max(bound, sourceError, endpointShift);
   const guides = new Map([...alternatives].map(([i, fits]) => [i, fits.map((p) => p && { ...anchored[i], x: p.x, y: p.y })]));
@@ -848,8 +903,13 @@ function fitRoundedCoordGeom(els, { staStart, length }, { pis, start, alternativ
     const residual = coordGeomResidual(els, geo, pt, length, bound, standalone, observations, measure);
     return { pis: trial, geo, residual, observations };
   };
-  const result = guides.size ? refineCoordGeom(anchored, guides, assessAnchors, fitScale) : assessAnchors(anchored);
-  if (!(result.residual <= Math.min(8 * fitScale, 0.025 / metresPerSourceUnit))) return null;
+  // A shallow curve can amplify the anchor shift. Rebuild the proven shape with just the
+  // anchors replaced to measure that effect, then minimize it within the physical ceiling.
+  const direct = assessAnchors(anchored);
+  const anchorEffect = Number.isFinite(direct.residual) ? direct.residual : 0;
+  const searchScale = Math.max(fitScale, Math.min(anchorEffect, physicalLimit));
+  const result = guides.size ? refineCoordGeom(anchored, guides, assessAnchors, fitScale, searchScale) : direct;
+  if (!(result.residual <= Math.min(Math.max(8 * fitScale, anchorEffect), physicalLimit))) return null;
   const geo = buildAlignment({ pis: result.pis, start });
   return geo.ok && Number.isFinite(geo.end) ? { pis: result.pis, geo } : null;
 }
