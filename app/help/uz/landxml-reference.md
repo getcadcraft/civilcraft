@@ -2,7 +2,7 @@
 title: LandXML: oʻqiladigan va yoziladigan narsalar
 summary: CivilCraft oʻqiydigan va yozadigan LandXML 1.2 elementlari va atributlari, element boʻyicha, hamda u oʻtkazib yuboradigan hamma narsa.
 keywords: landxml, xml, cgpoints, sirt, tin, chiziqlar, chegara, trassa, coordgeom, profil, profalign, pvi, paracurve, pipenetworks, struct, quvur, planfeatures, planfeature, xarakterli chiziq, sxema
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft LandXML 1.2 ni rasmiy nom fazosi va sxema joylashuvi bilan yozadi. U ildiz elementi `LandXML` boʻlgan har qanday faylni oʻqiydi va quyidagi elementlarni nomi boʻyicha oladi (nom fazosi prefikslari eʼtiborga olinmaydi; versiya tekshirilmaydi). Uning XML oʻqigichi faqat beshta standart yozuvni va raqamli belgilar havolalarini qabul qiladi; u hech qachon DTD yoki tashqi faylni yuklamaydi. Qadamlar uchun qarang: [LandXML almashinuvi](topic:landxml).

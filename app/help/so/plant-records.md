@@ -2,7 +2,7 @@
 title: Rekoodyada geedka, noocyada iyo cabbirrada la bixiyo
 summary: Liiska geedka mashruucaaga sida miis: cultivars, cabbirrada la bixiyo (weel, rootball, girth, clear stem), kacaan, qoraallada qeexidda, CSV gelinta iyo dhoofinta; geed kasta oo la dhigay wuxuu magacaabaa cabbir; calaamadaha geedka miisaan ahaan iyo calaamadahaaga iyo moodelada 3D.
 keywords: miiska geedka, database-ka geedka, cultivar, kala-duwanaanshaha, cabbirka la bixiyo, weel, rootball, root ball, bare root, girth, clear stem, kacaan, geed halkii m², qeexid, qoraallada qeexidda, calaamadda geedka, bloog, calaamad u gaar ah, geed 3d, heerka faahfaahinta, miisaan
-from: 12251beb
+from: 45a1647d
 ---
 
 Fur {{ui:Plant table}} oo ka yimid menu-ga {{ui:More}} ee kooxda Beerta, ama qaybta Geedaha. Safafka kasta waa rekoord geed oo ku jira liiska mashruucan (rekoord ka liiska geedka ayaa la koobiyeeyaa marka aad ku darto). Wax kasta oo aad wax ka beddeshid waa la hubiyaa siduu faylka la soo dhoofiyay, waana hal tallaabo oo Ka noqo ah.

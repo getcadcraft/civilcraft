@@ -2,7 +2,7 @@
 title: Växtlistan
 summary: Cirka 420 vanliga tempererade och medelhavsväxter med deras storlekar, härdighet, ljus och vatten, sökbara på vilket språk som helst, plus din egen lista som sparas med projektet.
 keywords: växtlista, växtdatabas, art, botaniskt namn, vanligt namn, växtpalett, plantskolelista, härdighetszon, csv, importera växter, exportera växter, mina växter, trädlista, buskelista, växtförteckning, växtbibliotek
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Avsnittet **Växter** i den vänstra panelen listar varje växt du kan placera. Klicka på en för att se dess storlekar och göra den till den växt som verktygen **Växt**, **Bädd** och **Häck** använder.

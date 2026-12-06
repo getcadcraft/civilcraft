@@ -2,7 +2,7 @@
 title: Birliklar, piketlar va raqam formatlari
 summary: Fut va metrli loyihalar, piketlar, nishablar, yon qiyaliklar, rumblar, maydonlar, hajmlar va quvur oʻlchamlari qanday yozilishi va kiritilishi hamda birliklarni oʻzgartirish nimani anglatishi.
 keywords: uzunlikni kiritish, arifmetika, kalkulyator, yigʻindi, kasr, fut va dyuym, 4+7/16, birliklar, fut, AQSH geodezik futi, metr, metrik, imperial, piket formati, piketlash, nishab, foiz, yon qiyalik, h:v, rumb, kub yard, diametr
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Loyiha birliklari

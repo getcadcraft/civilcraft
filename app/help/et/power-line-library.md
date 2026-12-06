@@ -2,7 +2,7 @@
 title: Sinu elektriliinide teek
 summary: Tee oma juhtmed, maa-alused kaablid, toed, seadmed ja kaevikutüübid kategooriates, mille nimetad, ning jaga neid failidena.
 keywords: teek, juht, kaabel, post, toetus, traavers, isolaator, detail, tõmbetross, trafo, kapp, muff, kaevik, kategooria, csv, import, eksport
-from: 88733744
+from: 9e2c8f92
 ---
 
 Elektriliinide tööruumi jaotis **Teek** sisaldab kõiki kirjeid, mida liin või kaabel võib kasutada. Miski selles ei ole seotud riigi ega tootjaga: sa teed kirjed, millega töötad.

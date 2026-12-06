@@ -2,7 +2,7 @@
 title: Eksport i import IFC
 summary: Zapisz cały projekt jako jeden plik IFC w wersji IFC 4.3, IFC4 lub IFC2x3 (osie tras, drogi, roboty ziemne, powierzchnie, mury, rurociągi) oraz otwieraj pliki IFC, aby odczytać ich osie tras i powierzchnie.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, oś trasy, ifcalignment, droga, ifcroad, roboty ziemne, TIN, dokumentacja do przekazania, zamówienie publiczne, eksport ifc, import ifc
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC to otwarty format wymiany, o który wielu publicznych zamawiających prosi jako o dokumentację do przekazania. CivilCraft zapisuje cały projekt w jednym pliku IFC i odczytuje osie tras oraz powierzchnie z plików IFC.

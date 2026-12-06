@@ -2,7 +2,7 @@
 title: Provjerite geodetski nacrt pri uvozu
 summary: Pročitajte kote zapisane kao tekst ili u atributima blokova kao točke snimanja i provjerite DWG ili DXF zbog pogrešnih jedinica, nedostatka koordinatnog sustava, udaljenog ishodišta, ravnih izohipsa, neobičnih kota i udvojenih točaka prije nego što iz njega izgradite teren.
 keywords: provjera snimke, provjera uvoza, kote snimanja, kote na točkama, tekstualne kote, kote kao tekst, atributi, jedinice, koordinatni sustav, daleko od ishodišta, izohipse na nuli, odstupanja, udvojene točke, problemi, krajobrazni arhitekt, geodetski nacrt
-from: d46acd24
+from: 32563ff1
 ---
 
 Geodetski nacrt može izgledati ispravno, a ipak biti neispravan za teren: njegove jedinice mogu biti pogođene, izohipse mogu ležati ravno na visini 0, ili kote mogu biti zapisane kao tekst koji uopće nije geometrija. Odjeljak **Kote snimanja i provjera** u dijaloškom okviru {{ui:Linije}} (vidi [Otvaranje DWG ili DXF datoteke kao linija](topic:open-dwg-dxf)) čita te kote i kaže što izgleda neispravno prije nego što se bilo što doda.

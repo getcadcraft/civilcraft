@@ -106,6 +106,8 @@
   "regs.auth.community": "Համայնք",
   "regs.where.egress": "Ելքի դուռ",
   "regs.where.guard": "Պաշտպանիչ ճաղապատ",
+  "regs.where.door": "Դուռ",
+  "regs.where.ramp": "Թեքահարթակ",
   "regs.sheet.button": "Նորմերի ամփոփ թերթիկ",
   "regs.sheet.title": "Նորմերի ամփոփում",
   "regs.sheet.file": "նորմերի ամփոփում",

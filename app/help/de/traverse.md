@@ -2,7 +2,7 @@
 title: Polygonzug eingeben und nach der Kompassregel ausgleichen
 summary: Winkel oder Richtungswinkel und Strecken eingeben, den Winkel- und Linienabschluss sowie die Genauigkeit prüfen, nach der Kompassregel ausgleichen und die Stationen als Punkte oder die Schleife als Flurstück hinzufügen.
 keywords: Polygonzug, geschlossener Polygonzug, Schleife, Winkel rechts, Rückblick, Richtungswinkel, Strecken, Abschluss, Schlussfehler, Genauigkeit, Kompassregel, Bowditch, Ausgleich, Vermessung
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Ein Polygonzug ist eine Folge gemessener Strecken: An jeder Station ein Winkel (oder ein Richtungswinkel) und eine Strecke bis zur nächsten. Klicken Sie im rechten Bereich unter **Polygonzug** auf **Polygonzug eingeben**, wenn nichts ausgewählt ist.

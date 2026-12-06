@@ -2,7 +2,7 @@
 title: Kontrollér en opmålingstegning ved import
 summary: Læs koter skrevet som tekst eller i blokattributter som opmålingspunkter, og kontrollér en DWG eller DXF for forkerte enheder, manglende koordinatsystem, et fjerntliggende origo, flade højdekurver, mærkelige koter og dobbelte punkter, før du bygger terræn ud fra den.
 keywords: opmålingskontrol, importkontrol, opmålingskoter, punktkoter, tekstkoter, koter som tekst, attributter, enheder, koordinatsystem, langt fra origo, højdekurver ved nul, udliggere, dublerede punkter, problemer, landskabsarkitekt, opmålingstegning
-from: d46acd24
+from: 32563ff1
 ---
 
 En opmålingstegning kan se rigtig ud og stadig være forkert for et terræn: dens enheder kan være gættet, dens højdekurver kan ligge flade i højde 0, eller dens koter kan være skrevet som tekst, der slet ikke er geometri. Afsnittet **Opmålingskoter og kontrol** i dialogen {{ui:Stregtegning}} (se [Åbn en DWG eller DXF som stregtegning](topic:open-dwg-dxf)) læser disse koter og fortæller dig, hvad der ser forkert ud, før noget tilføjes.

@@ -2,7 +2,7 @@
 title: Stila piešķiršana slānim pēc atribūta
 summary: Krāsot GIS slāņa objektus pēc lauka vērtībām (viena krāsa katrai vērtībai vai pēc skaitļu diapazoniem), punktus izmērā pēc skaitļa, aizpildīt poligonus un rādīt leģendu plānā.
 keywords: simbolika, stils, krāsa, kategorizēts, gradēts, unikālas vērtības, vienāds intervāls, kvantīle, dabiskie pārtraukumi, jenks, krāsu skala, krāsu aklums, leģenda, izmērs, punkti, horoplēta, klases, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Atveriet slāņa **trīs punktu** izvēlni GIS slāņu sarakstā un izvēlieties {{ui:Stils pēc atribūta…}}.

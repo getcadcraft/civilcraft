@@ -2,7 +2,7 @@
 title: Reikna hönnunarrennsli skolps og yfirfara skolplögnina
 summary: Skráðu fólkið og flatarmálið sem kemur inn við hvern brunn í skolpneti; CivilCraft leggur það saman niður netið, reiknar hámarksrennslið með álagsstuðli og síun, og athugar afkastagetu og hraða hverrar pípu.
 keywords: skolp, skolplögn, skolpvatn, hönnunarrennsli, hámarksrennsli, álagsstuðull, harmon, babbitt, síun, íbúafjöldi, á mann, hundraðshluti fullur, sjálfhreinsandi, hraði, stærð lagna, hönnunarblað
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Hönnunarrennsli skolps vinnur á [lagnanetinu](topic:pipe-network) þegar {{ui:Gerð}} þess er {{ui:Skolp}}. Þegar ekkert er valið sýnir hægri spjaldið þá **Hönnunarrennsli skolps** þar sem regnvatnsnet sýnir regnvatnsrennsli.

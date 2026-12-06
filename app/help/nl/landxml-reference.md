@@ -2,7 +2,7 @@
 title: LandXML: wat wordt gelezen en geschreven
 summary: De LandXML 1.2-elementen en -attributen die CivilCraft leest en schrijft, element voor element, en alles wat het overslaat.
 keywords: landxml, xml, cgpoints, terrein, tin, breeklijnen, begrenzing, tracé, coordgeom, profiel, profalign, pvi, paracurve, pipenetworks, struct, leiding, planfeatures, planfeature, elementlijn, schema
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft schrijft LandXML 1.2 met de officiële namespace en schemalocatie. Het leest elk bestand waarvan het hoofdelement `LandXML` is, en neemt de onderstaande elementen op naam over (namespace-prefixen worden genegeerd; de versie wordt niet gecontroleerd). De XML-lezer accepteert alleen de vijf standaardentiteiten en numerieke tekenverwijzingen; hij laadt nooit een DTD of extern bestand. Voor de stappen, zie [LandXML uitwisselen](topic:landxml).

@@ -2,7 +2,7 @@
 title: Istutetut alueet: nurmikot, istutusalueet, niityt, maanpeitekasvit
 summary: Istutetut alueet objekteina, joilla on rakennekerros (pintamaa, kate, kalvo, reunus), kasviseos ja valinnainen valmis taso. Ne leikkautuvat itsestään pinnoitteiden, seinien ja portaiden ympärille ja antavat nettopinta-alan, tilavuudet, reunuksen pituuden ja kasvilukumäärät.
 keywords: istutettu alue, nurmikko, nurmi, istutusalue, reunus, niitty, maanpeitekasvi, pintamaa, kate, kalvo, rikkakasvikangas, reunustus, valmis taso, määrät, nettopinta-ala, leikkaus
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Alueet}} Maisema-ryhmässä piirtää **nurmikon**, **istutusalueen**, **niityn** tai **maanpeitekasvialueen**: klikkaa sen kulmat ja paina {{key:Enter}}. Istutusalue tai maanpeitekasvialue alkaa täytettynä Kasvit-osiossa valitulla kasvilla. Nurmikossa ei ole kasveja.

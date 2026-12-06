@@ -2,7 +2,7 @@
 title: Augalų įrašai, veislės ir tiekiami dydžiai
 summary: Projekto augalų sąrašas lentelės pavidalu: veislės, tiekiami dydžiai (talpa, šaknų kamuolys, apimtis, švarus kamienas), tankis, specifikacijos pastabos, CSV įkėlimas ir eksportas; kiekvienas įdėtas augalas nurodo dydį; augalų simboliai pagal mastelį ir jūsų savi simboliai bei 3D modeliai.
 keywords: augalų lentelė, augalų duomenų bazė, veislė, įvairovė, tiekiamas dydis, talpa, šaknų kamuolys, nuoga šaknis, apimtis, švarus kamienas, tankis, augalų kiekis kvadratiniame metre, specifikacija, specifikacijos pastabos, augalo simbolis, blokas, savas simbolis, 3D augalas, detalumo lygis, mastelis
-from: 12251beb
+from: 45a1647d
 ---
 
 Atidarykite {{ui:Augalų lentelė}} iš Kraštovaizdžio grupės meniu {{ui:Daugiau}} arba iš skilties Augalai. Kiekviena eilutė yra augalo įrašas šio projekto sąraše (įrašas iš augalų sąrašo nukopijuojamas, kai jį pridedate). Kiekvienas pakeitimas tikrinamas taip, kaip tikrinamas importuotas failas, ir yra vienas anuliavimo žingsnis.

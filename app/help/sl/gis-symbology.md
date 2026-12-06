@@ -2,7 +2,7 @@
 title: Obarvanje sloja glede na atribut
 summary: Pobarvajte značilnice sloja GIS glede na vrednosti polja (ena barva za vrednost ali po številskih razponih), velikost točk po številu, obarvajte notranjost poligonov in pokažite legendo na načrtu.
 keywords: simbologija, slog, barva, kategorizirano, stopnjevano, edinstvene vrednosti, enaki intervali, kvantil, naravni prelomi, jenks, barvna lestvica, barvna slepota, legenda, velikost, točke, kartogram, razredi, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Odprite meni **tri pike** sloja v seznamu GIS-slojev in izberite {{ui:Slog po atributu…}}.

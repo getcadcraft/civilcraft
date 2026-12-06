@@ -21,6 +21,19 @@ Besides the three built-in layouts you can arrange one of your own, and save you
 
 Only what this app has is offered. Your layout is listed under {{ui:From add-ons and files}}; {{ui:Export this layout}} saves it as a file you can give a colleague, and the remove button takes it away. The panels it fills still dock, float and move to their own windows, as in [Arrange the panels](common:arrange-panels).
 
+## The command line under the drawing only
+
+A docked command line normally runs the full width of the window. A layout file (`.ccworkspace.json`) can set how far it reaches with `span` on the command line block:
+
+```json
+{ "block": "commandline", "place": "bottom", "span": "drawing" }
+```
+
+- `"drawing"` puts the docked line (input and history) in a strip under the drawing only. The side panels, such as Layers and Properties, run down beside it to the status bar.
+- `"window"` is the default: the line runs the whole width of the window.
+
+The value belongs to the layout, so it stays when you restart the app, open another file or update, and it follows panels you resize, hide or group. A floating or hidden command line is not affected. In CadCraft, a command line width you choose in Settings wins over the width the layout gives. The layout file's other command line values (`history`, `log`, `width`, `mode`) are in the layout file guide.
+
 ## Save your setup as a work environment
 
 A work environment is your whole setup for every app in this browser: the layout, the menu style and your keys, the toolbar style, the panels and their sizes, and {{ui:My tools}}. The theme and the language are not part of it.

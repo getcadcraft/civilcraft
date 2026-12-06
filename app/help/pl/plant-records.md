@@ -2,7 +2,7 @@
 title: Rekordy roślin, odmiany i rozmiary dostawy
 summary: Własna lista roślin projektu jako tabela: odmiany, rozmiary dostawy (pojemnik, bryła korzeniowa, obwód, wolny pień), zagęszczenie, notatki specyfikacji, CSV na wejściu i wyjściu; każda umieszczona roślina podaje rozmiar; symbole roślin wg skali oraz własne symbole i modele 3D.
 keywords: tabela roślin, baza roślin, odmiana, deklarowany rozmiar, pojemnik, bryła korzeniowa, goły korzeń, obwód pnia, wolny pień, zagęszczenie, rośliny na metr kwadratowy, specyfikacja, notatki specyfikacji, symbol rośliny, blok, własny symbol, roślina 3D, szczegółowość, skala
-from: 12251beb
+from: 45a1647d
 ---
 
 Otwórz {{ui:Tabela roślin}} z menu {{ui:Więcej}} grupy Krajobraz albo z sekcji Rośliny. Każdy wiersz to rekord rośliny we własnej liście projektu (rekord z listy roślin jest kopiowany po jego dodaniu). Każda edycja jest sprawdzana tak jak zaimportowany plik i stanowi jeden krok cofnięcia.

@@ -1,37 +1,37 @@
 ---
-title: Dispor painéis solares no terreno
-summary: Posicione mesas solares fixadas no solo dentro de um lote ou plataforma, com as fileiras espaçadas conforme o terreno em que cada uma realmente se apoia, o terreno íngreme deixado vazio, a energia do ano calculada e as mesas mostradas na planta e em 3D.
-keywords: solar, fotovoltaico, PV, arranjo, montagem no solo, mesas, fileiras, espaçamento entre fileiras, sombra, terreno, declive, estacas, produção, kWp, energia, horizonte
-from: 95593fd6
+title: "Instalar painéis solares no solo"
+summary: "Posicione mesas solares montadas no solo dentro de um lote ou de uma plataforma, com as fileiras espaçadas para o terreno que cada uma realmente ocupa, deixe vazio o terreno íngreme, calcule a energia do ano e mostre as mesas na planta e em 3D."
+keywords: "solar, fv, fotovoltaico, painel, montagem no solo, mesas, fileiras, espaçamento entre fileiras, sombra, terreno, declividade, estacas, produção, kWp, energia, horizonte"
+from: 922eaa20
 ---
 
 ## O que você vai aprender
 
-Como dispor um campo de mesas solares em um terreno que não é plano, e o que significam os números. Abra pelo caminho Superfície › Mais › Painéis solares.
+Como montar um campo de mesas solares em um sítio que não é plano, e o que os números significam. Abra-o em Superfície › Mais › Painéis solares (na faixa de opções: a guia {{ui:Implantação}}, sob a seta do grupo {{ui:Projeto do terreno}}).
 
-## Dispor as mesas
+## Montar as mesas
 
-1. Escolha **Onde**: um lote ou uma plataforma do projeto, ou digite os vértices de uma área. Marque os lotes ou plataformas que devem ficar **vazios** (uma edificação, um lago).
-2. Digite a **latitude e a longitude** do terreno. O sol depende delas; nada é estimado. Se o projeto tiver um sistema de coordenadas, **Posicionar a partir do sistema de coordenadas** preenche esses campos.
-3. Defina a inclinação, a orientação (em branco é em direção ao equador), quantos módulos formam uma mesa e a potência e o tamanho do módulo. Os valores iniciais do módulo são genéricos e estão identificados como tal; digite os seus.
-4. Pressione **Dispor mesas**. A janela mostra o número de mesas e de módulos, o tamanho em kWp e a distância entre fileiras.
+1. Escolha **Onde**: um lote ou uma plataforma do projeto, ou digite os cantos de uma área. Marque quaisquer plataformas ou lotes que devem ficar **vazios** (um edifício, uma lagoa).
+2. Digite a **latitude e a longitude** do local. O sol depende delas; nada é adivinhado. Se o projeto tem um sistema de coordenadas, **Posicionar a partir do sistema de coordenadas** as preenche.
+3. Defina a inclinação, a orientação (em branco é em direção ao equador), quantos módulos formam uma mesa, e a potência e o tamanho do módulo. Os números do módulo começam como valores genéricos e são rotulados assim; digite os seus.
+4. Pressione **Montar as mesas**. A janela informa o número de mesas e de módulos, o tamanho em kWp e a distância de fileira a fileira.
 
-Cada mesa é uma coluna na área, posicionada a partir da frente e recuada em seguida. Uma mesa só é posicionada onde o terreno sob ela estiver dentro do limite de declive, dentro da área e do recuo, e onde as estacas de que ela precisa não forem mais altas que o limite definido. Os locais que não atendem ficam vazios, e a janela informa quantos são e por quê.
+Cada mesa é uma coluna na área, posicionada pela frente e recuada. Uma mesa só é posicionada onde o terreno sob ela está dentro do limite de declividade, dentro da área e do recuo, e onde as estacas de que ela precisa não são mais altas que o limite que você definiu. Os lugares que falham ficam vazios, e a janela diz quantos e por quê.
 
-## Fileiras espaçadas conforme o terreno
+## As fileiras são espaçadas para o terreno
 
-Em terreno plano, as fileiras ficam separadas pela regra usual de não sombreamento: a sombra de uma fileira ao meio-dia do solstício de inverno não pode alcançar a borda inferior da fileira seguinte. Em um declive, o CivilCraft aplica a mesma regra ao terreno em que a próxima fileira realmente se apoia. Onde o terreno sobe atrás de uma mesa, as fileiras podem ficar mais próximas; onde ele desce, ficam mais afastadas. A janela mostra o espaçamento mínimo, o máximo e o médio, ao lado do espaçamento em terreno plano, para que você veja o efeito do relevo.
+Em terreno plano, as fileiras ficam afastadas pela regra usual de não sombreamento: a sombra de uma fileira ao meio-dia do solstício de inverno não pode alcançar a borda inferior da fileira seguinte. Em uma encosta, o CivilCraft aplica a mesma regra ao terreno em que a próxima fileira realmente fica. Onde o terreno sobe atrás de uma mesa, as fileiras podem ficar mais juntas; onde ele desce, ficam mais afastadas. A janela mostra o espaçamento mais próximo, o mais distante e a média ao lado do espaçamento em terreno plano, para que você veja o que o relevo fez.
 
-O plano de uma mesa é elevado sobre estacas até que cada amostra sob ela fique livre do terreno pela folga definida. A estaca mais alta aparece no resultado.
+O plano de uma mesa é elevado sobre estacas até que cada amostra sob ele fique livre do terreno pela folga que você definiu. A estaca mais alta aparece no resultado.
 
 ## A energia do ano
 
-**Energia do ano** calcula a luz sobre o plano inclinado para um dia representativo de cada mês, a temperatura da célula, as perdas informadas, o sombreamento mútuo das mesas e o bloqueio do sol pelas colinas no horizonte. O céu é limpo, portanto o resultado é um limite superior; o clima real produz menos. É uma estimativa de projeto preliminar, não um relatório de produção.
+**Energia do ano** calcula a luz sobre o plano inclinado para um dia representativo de cada mês, a temperatura da célula, as perdas digitadas, o sombreamento das mesas entre si e as colinas no horizonte que tomam o sol que escondem. O céu é um céu limpo, então a resposta é um limite superior; o tempo real rende menos. É uma estimativa de projeto preliminar, não um relatório de produção.
 
-## Salvar
+## Guardar
 
-**Salvar no projeto** guarda as entradas e os números no arquivo do projeto; as mesas são recalculadas a partir do terreno quando o arquivo é aberto, então uma superfície alterada as desloca. Elas aparecem na planta e em 3D (Mostrar › Painéis solares). A lista de mesas é baixada em CSV. Um passo de desfazer remove ou restaura um arranjo.
+**Salvar no projeto** mantém as entradas e os números no arquivo do projeto; as mesas são recalculadas a partir do terreno quando o arquivo abre, então uma superfície alterada as move. Elas aparecem na planta e em 3D (Mostrar › Painéis solares). A lista de mesas baixa como CSV. Um passo de desfazer remove ou restaura uma instalação.
 
-## Ainda não implementado
+## Não construído ainda
 
-Dados meteorológicos no lugar do céu limpo, mesas que acompanham o terreno no sentido leste–oeste, rastreadores e o projeto elétrico (strings, fiação, inversores) no CivilCraft. O painel Solar PV do BimCraft tem strings e o diagrama unifilar para telhados.
+Dados meteorológicos no lugar do céu limpo, mesas que acompanham o terreno na direção leste-oeste, rastreadores, e o projeto elétrico (strings, fiação, inversores) no CivilCraft. O painel Solar PV do BimCraft tem strings e o unifilar para telhados.

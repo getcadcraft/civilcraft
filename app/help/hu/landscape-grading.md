@@ -2,7 +2,7 @@
 title: Tereprendezés tájépítészethez
 summary: Emelvények, földtöltések, vápák és szabad tereprendezés pontszintekkel és szintvonalakkal, amelyeket húzhat, élőben számolt bevágással és feltöltéssel, lejtőelemzéssel, lefolyónyilakkal és pangóvíz-jelzéssel — mindez a CivilCraft tervezett felületén.
 keywords: támfal, támfalak, függőleges oldal, fal lejtő helyett, oldalankénti lejtő, töltés, tereprendezés, tájépítészeti tereprendezés, emelvény, terasz, tereplépcső, földtöltés, halom, vápa, pontszint, pontmagasság, szintvonalak, szintvonal szerkesztése, bevágás és feltöltés, földmunka, lejtőelemzés, akadálymentesség, meredek lejtők, lefolyónyilak, lefolyás, pangóvíz, pocsolyák
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Minden itt a **tervezett felületre** van tereprendezve, ugyanazzal a tereprendezéssel, mint a tereplépcsők és a folyosók. A **meglévő terep** soha nem változik, és a földmunka mindent számol. A tereprendezés menü a Tájépítészet csoportban van.

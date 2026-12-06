@@ -2,7 +2,7 @@
 title: IFC の書き出しとインポート
 summary: プロジェクト全体を 1 つの IFC ファイルとして IFC 4.3、IFC4、IFC2x3 のいずれかで保存し（線形、道路、土工、サーフェス、擁壁、配管を含む）、IFC ファイルを開いて線形とサーフェスを読み込みます。
 keywords: IFC, IFC 4.3, IFC4x3, IFC4, IFC2x3, openBIM, BIM, 線形, IfcAlignment, 道路, IfcRoad, 土工, TIN, 成果物, 調達, IFC を書き出し, IFC をインポート
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC は、多くの公共発注者が成果物として求めるオープンな交換形式です。CivilCraft はプロジェクト全体を 1 つの IFC ファイルに書き出し、IFC ファイルから線形とサーフェスを読み戻します。

@@ -46,7 +46,7 @@ export function checkPackage(pkg) {
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export class SoftTarget {
-  constructor({ name = 'Soft PLC' } = {}) { this.name = name; this.state = 'empty'; this.pkg = null; this.model = null; this.ctl = null; this.log = []; this.downloads = 0; }
+  constructor({ name = say('plcprog.m.soft.name') } = {}) { this.name = name; this.state = 'empty'; this.pkg = null; this.model = null; this.ctl = null; this.log = []; this.downloads = 0; }
   _say(s) { this.log.push(s); }
   connect() { this._say('connected'); return { name: this.name, state: this.state, loaded: this.pkg ? this.pkg.name : null }; }
   _values() { const out = new Map(); if (!this.ctl) return out; for (const t of this.ctl.tags()) out.set(t.path, { type: t.type, value: this.ctl.read(t.path) }); return out; }

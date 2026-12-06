@@ -2,7 +2,7 @@
 title: Tafuta zana au mpangilio
 summary: Bonyeza Ctrl+K na uandike herufi chache ili kuendesha zana yoyote, kubadilisha mpangilio au kufungua mada ya msaada.
 keywords: tafuta, utafutaji, amri, orodha ya amri, fungua haraka, endesha amri, ctrl k, cmd k, zana, mpangilio, njia ya mkato
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Kila programu ina kisanduku cha kutafuta kwa zana zake, mipangilio yake na msaada huu. Huhitaji kujua zana iko wapi kwenye upau wa zana.

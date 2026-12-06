@@ -2,7 +2,7 @@
 title: Exportar o terreo en 3D
 summary: Gardar o que mostra a vista 3D como ficheiro GLB ou OBJ para outros programas 3D, en metros con Y cara arriba, arredor dunha orixe local que o ficheiro rexistra.
 keywords: glb, gltf, obj, exportación 3D, exportar 3d, exportación de modelos, motor de xogos, visualización, visor 3D, metros, y cara arriba, orixe, orixe local, state plane
-from: 07d23992
+from: 34696380
 ---
 
 A vista 3D exporta o que mostra como modelo 3D que outro programa pode abrir: un visor 3D, un modelador, un motor de xogos ou unha ferramenta de visualización.

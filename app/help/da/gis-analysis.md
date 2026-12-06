@@ -2,7 +2,7 @@
 title: Analysér GIS-lag
 summary: Buffer, overlay (skæring, forening, slet, opløs), rumlig join, vælg efter attribut og mål GIS-lagene i et projekt, hvert som et nyt lag du kan fortryde.
 keywords: gis, analyse, buffer, overlay, skæring, forening, slet, udklip, opløs, rumlig join, join, vælg efter attribut, forespørgsel, where, udtryk, statistik, areal, længde, omkreds, mål, matrikler, servitut, byggelinje, shapefile, geopackage, attributtabel
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Når et projekt har GIS-lag (se [Importér GIS-data](topic:gis-import)), åbner knappen **Analysér** i GIS-gruppen (skrevet `GISANALYSIS`, `ANALYZE` eller `BUFFER`) et panel med fem faner. Det bliver åbent ved siden af planen, så det du vælger tegnes på planen, mens du arbejder.

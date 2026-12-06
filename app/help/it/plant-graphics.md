@@ -2,7 +2,7 @@
 title: Grafica delle piante per scala, simboli propri e piante 3D
 summary: Come le piante sono disegnate in planimetria a ogni scala di disegno e livello di dettaglio, e come un record di pianta riceve il proprio simbolo (SVG, oppure blocco DXF/DWG) e il proprio modello 3D (OBJ, STL o GLB).
 keywords: grafica delle piante, simbolo della pianta, simbolo per scala, livello di dettaglio, dettaglio, cerchio semplice, contorno, simbolo dettagliato, simbolo proprio, blocco, svg, dxf, dwg, pianta 3D, modello 3D proprio, obj, stl, glb, gltf, modello di albero, piante in 3D
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Simboli in planimetria per scala

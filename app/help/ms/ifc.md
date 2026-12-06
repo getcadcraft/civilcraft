@@ -2,7 +2,7 @@
 title: Eksport dan import IFC
 summary: Simpan keseluruhan projek sebagai satu fail IFC dalam IFC 4.3, IFC4 atau IFC2x3 (penjajaran, jalan, kerja tanah, permukaan, dinding, paip), dan buka fail IFC untuk penjajaran serta permukaannya.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, penjajaran, ifcalignment, jalan, ifcroad, kerja tanah, tin, hasil serahan, perolehan, eksport ifc, import ifc
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC ialah format pertukaran terbuka yang diminta oleh ramai pelanggan awam sebagai hasil serahan. CivilCraft menulis keseluruhan projek ke dalam satu fail IFC dan membaca penjajaran serta permukaan semula daripada fail IFC.

@@ -64,9 +64,9 @@ try {
   let A = 0; for (let k = 1; k < c.length; k++) { const wd = c[k][0] - c[k - 1][0], a = c[k - 1][1], b = c[k][1]; A += Math.PI * wd * (a * a + a * b + b * b) / 3; }
   const want = 20 * (0.5 * 64 * 25 * Math.sin(2 * Math.PI / 64) - A / 1.5);
   ok(r.st === 'ok' && r.faces.length === 1 && Math.abs(r.faces[0][1] - 4.9) < 1e-9 && Math.abs(removed1 - want) < 0.01 * want && s.bodies === 1, `Modelled: the helical thread is cut (${removed1.toFixed(2)} mm³ removed = ${want.toFixed(2)} to 1 %, crest Ø9.8 at clearance 0.1), one body`);
-  ok(r.callout === 'M10×1.5 - 6g, thread 20 long (modelled)', 'the callout says modelled');
+  ok(r.callout === 'M10×1.5 - 6g, thread 20 long (modeled)', 'the callout says modeled');
   await page.waitForTimeout(200);
-  await shot('th-2-modelled');
+  await shot('th-2-modeled');
   const cl = page.locator('.pc-right label:has-text("Clearance (mm)") + input');
   await cl.fill('0.2'); await cl.press('Enter');
   s = await stats();
@@ -86,7 +86,7 @@ try {
   await h.tool('drawing');
   await page.waitForTimeout(400);
   const sheetText = await page.locator('.pc-stage, [data-sheet], svg').allTextContents().then((a) => a.join(' ')).catch(() => '');
-  ok(/M10×1\.5 - 6g, thread 20 long \(modelled\)/.test(sheetText), 'the drawing sheet carries the callout');
+  ok(/M10×1\.5 - 6g, thread 20 long \(modeled\)/.test(sheetText), 'the drawing sheet carries the callout');
   await shot('th-3-drawing');
   await h.tool('dr-back');
   ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ': ' + h.problems.join('; ') : ''));

@@ -2,7 +2,7 @@
 title: Qaab lakab sifo ku salaysan
 summary: Midabee goobaha lakab GIS qiyamka goob (hal midab qiime kasta, ama dhexdhexaad tirooyinka), dhibcaha cabbir tiro ahaan, midabka poligonada, iyo calaamad qorshaha ku muuji.
 keywords: symbology, qaab, midab, color, qaybo, heer-heer, qiimo gaar ah, dhexdhexaad isku mid ah, quantile, jeexjeexyada dabiiciga ah, jenks, jeex, indha-cadaanta midabka, calaamad, cabbir, dhibcaha, choropleth, fasallada, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Fur **saddex dhibic** liiska lakabyada GIS oo dooro {{ui:Qaab sifada ku salaysan…}}.

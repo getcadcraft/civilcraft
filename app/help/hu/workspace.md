@@ -2,7 +2,7 @@
 title: A képernyő részenként
 summary: Körséta a CivilCraft minden sávján és paneljén a képernyőn látható nevükkel, az eszköztártól az állapotsorig.
 keywords: felület, képernyő, eszköztár, panelek, tulajdonságok, állapotsor, hossz-szelvény nézet, elrendezés, körséta, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 A CivilCraftnak egyetlen képernyője van. Nincsenek lapok és nincsenek elrendezések. Az oldalpanelek mozgathatók, lebegtethetők vagy külön ablakba vihetők: lásd [A panelek elrendezése és második monitor használata](common:arrange-panels). Fentről lefelé és balról jobbra:

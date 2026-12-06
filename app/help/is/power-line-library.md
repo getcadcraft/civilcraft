@@ -2,7 +2,7 @@
 title: Safnið þitt af raflínuhlutum
 summary: Búðu til eigin leiðara, jarðkapla, möstur, búnað og skurðargerðir, í flokkum sem þú nefnir, og deildu þeim sem skrám.
 keywords: safn, leiðari, kapall, staur, mastur, þverslá, einangrari, tengihlutur, strekkivír, stag, spennir, skápur, samskeyti, skurður, flokkur, csv, flytja inn, flytja út
-from: 88733744
+from: 9e2c8f92
 ---
 
 Hlutinn **Safn** í vinnusvæði raflínanna geymir alla hluti sem lína eða kapall getur notað. Ekkert í honum er bundið við land eða framleiðanda: þú býrð til þá hluti sem þú vinnur með.

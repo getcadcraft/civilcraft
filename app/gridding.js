@@ -25,6 +25,10 @@
  *   mincurv    minimum curvature (Briggs): the smoothest surface through the data; the grid is limited to 40000 nodes
  *   kriging    ordinary kriging, spherical variogram fitted to the points, nearest 16; also returns sigma (the kriging error)
  *   krigerr    the kriging error itself as the surface (how little the points say about each place; 0 at a point)
+ *   cokriging  ordinary cokriging (0.13 D9.6): kriging of the height helped by a second reading that some points carry (`v` on a point; a point
+ *              may carry it with no height at all). One spherical structure for the heights, the second reading and their cross-variogram (linear
+ *              model of coregionalization: the cross-correlation is limited to +-0.95, so the system is always solvable), nearest 16 of each; also
+ *              returns sigma. Needs 8 or more points with a second reading and 8 or more carrying both; else it is kriging, and says so (a note).
  *   abos       ABOS, approximation based on smoothing (Dressler): nearest-point fill, tensioning, smoothing, repeated on what is
  *              left over until the points are met to `abosAccuracy` % of the height range (default 1); `abosQ` is the smoothness
  *              (default 0.5; lower = smoother), `abosLes` true limits smoothing near points; the grid is limited to 90000 nodes
@@ -40,7 +44,7 @@ export const METHODS = [
   { key: 'idw', exact: true, local: true }, { key: 'nearest', exact: true, local: true }, { key: 'movavg', exact: false, local: true },
   { key: 'shepard', exact: true, local: true }, { key: 'natural', exact: true, local: true }, { key: 'polyreg', exact: false, local: false },
   { key: 'localpoly', exact: false, local: true }, { key: 'rbf', exact: true, local: false }, { key: 'mincurv', exact: true, local: false },
-  { key: 'kriging', exact: true, local: true }, { key: 'krigerr', exact: false, local: true },
+  { key: 'kriging', exact: true, local: true }, { key: 'krigerr', exact: false, local: true }, { key: 'cokriging', exact: true, local: true },
   { key: 'abos', exact: false, local: false },
   // data metrics (what the points are like, not a height): each is a surface of its own
   ...['count', 'mean', 'min', 'max', 'range', 'std'].map((m) => ({ key: 'metric-' + m, exact: false, local: true, metric: m })),
@@ -48,7 +52,7 @@ export const METHODS = [
 
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 const MAX_NODES = 250000;
-const NODE_CAP = { mincurv: 40000, kriging: 40000, rbf: 90000, abos: 90000 };
+const NODE_CAP = { mincurv: 40000, kriging: 40000, cokriging: 40000, rbf: 90000, abos: 90000 };
 
 /** Solve A x = b (n×n, row arrays) by Gaussian elimination with partial pivoting; null when singular. */
 function solve(A, b) {
@@ -75,7 +79,7 @@ function solve(A, b) {
 }
 
 /** Uniform hash for nearest-k queries. */
-function makeIndex(P, bounds) {
+export function makeIndex(P, bounds) {
   const w = Math.max(bounds.maxX - bounds.minX, 1e-9), h = Math.max(bounds.maxY - bounds.minY, 1e-9);
   const cell = Math.max(Math.sqrt((w * h) / Math.max(P.length, 1)) * 1.5, Math.max(w, h) / 2000, 1e-9);
   const cols = Math.floor(w / cell) + 1, rows = Math.floor(h / cell) + 1;
@@ -256,6 +260,79 @@ function est_kriging(P, ix, o, spacing, notes) {
   };
 }
 
+/** The least-squares sill of a spherical shape of `range` through binned semivariances (pairs [distance, half the product of the two differences]); also the pairs' count. */
+function sillOf(pairs, range, lim) {
+  const nb = 15, sum = new Array(nb).fill(0), cnt = new Array(nb).fill(0), dm = new Array(nb).fill(0);
+  for (const [d, g] of pairs) { if (d > lim) continue; const b = Math.min(nb - 1, Math.floor(d / lim * nb)); sum[b] += g; cnt[b]++; dm[b] += d; }
+  let num = 0, den = 0, n = 0;
+  for (let b = 0; b < nb; b++) {
+    if (!cnt[b]) continue;
+    const h = dm[b] / cnt[b], sh = h >= range ? 1 : 1.5 * h / range - 0.5 * (h / range) ** 3;
+    num += cnt[b] * (sum[b] / cnt[b]) * sh; den += cnt[b] * sh * sh; n += cnt[b];
+  }
+  return { sill: den ? num / den : 0, n };
+}
+const evenly = (A, m) => (A.length > m ? Array.from({ length: m }, (_, i) => A[Math.floor(i * A.length / m)]) : A);
+
+/**
+ * 0.13 D9.6: ordinary cokriging of the primary variable (z) with a second reading (v) carried by some points. Linear model of coregionalization with ONE
+ * spherical structure (the range fitted to the heights): covariance C_kl(h) = b_kl (1 - sph(h / range)), so the matrix of sills B = [[b11, b12], [b12, b22]] is
+ * positive semidefinite when |b12| <= sqrt(b11 b22); the cross-correlation is clamped to +-0.95. The estimate is sum(l_i z_i) + sum(m_j v_j) with sum(l) = 1 and
+ * sum(m) = 0; the variance is b11 - sum(l_i C11(i,0)) - sum(m_j C12(j,0)) - mu1. o.second = [{x, y, v}] (every point with a second reading, centred as P is),
+ * o.both = [{x, y, z, v}] (those that also have a height: the cross-variogram comes from them).
+ */
+export function est_cokriging(P, ix, o, spacing, notes, bounds) {   // exported for the hand-worked test (o.model = { range, b11, b22, rho } skips the fit)
+  const S2 = o.second || [], B = o.both || [];
+  if (!o.model && (S2.length < 8 || B.length < 8)) { notes.push({ code: 'cokriging.none', n: S2.length, both: B.length }); return est_kriging(P, ix, o, spacing, notes); }
+  const fixed = o.model || null;
+  const v1 = fixed ? { range: fixed.range, sill: fixed.b11 } : fitVariogram(P), range = v1.range, b11 = v1.sill;
+  // the range of the structure is the heights'; the sill of the second reading and the cross sill are fitted to it
+  let b22, rho, b12;
+  if (fixed) { b22 = fixed.b22; rho = fixed.rho; b12 = rho * Math.sqrt(b11 * b22); }
+  else {
+    const sample = evenly(S2, 400), cross = evenly(B, 400);
+    let maxD = 0;
+    const pv = [], pc = [];
+    for (let i = 0; i < sample.length; i++) for (let j = i + 1; j < sample.length; j++) { const d = Math.hypot(sample[i].x - sample[j].x, sample[i].y - sample[j].y); maxD = Math.max(maxD, d); pv.push([d, 0.5 * (sample[i].v - sample[j].v) ** 2]); }
+    for (let i = 0; i < cross.length; i++) for (let j = i + 1; j < cross.length; j++) { const d = Math.hypot(cross[i].x - cross[j].x, cross[i].y - cross[j].y); maxD = Math.max(maxD, d); pc.push([d, 0.5 * (cross[i].z - cross[j].z) * (cross[i].v - cross[j].v)]); }
+    const lim = Math.max(maxD / 2, range / 2);
+    b22 = Math.max(sillOf(pv, range, lim).sill, 1e-12);
+    const b12raw = sillOf(pc, range, lim).sill;
+    rho = Math.max(-0.95, Math.min(0.95, b12raw / Math.sqrt(b11 * b22))); b12 = rho * Math.sqrt(b11 * b22);
+  }
+  notes.push({ code: 'cokriging.model', range, rho, n2: S2.length, both: B.length });
+  const shape = (h) => (h >= range ? 0 : 1 - (1.5 * h / range - 0.5 * (h / range) ** 3));   // 1 at 0, 0 from the range on
+  const k1 = Math.min(P.length, o.neighbours || 16), k2 = Math.min(S2.length, o.neighbours || 16);
+  let minX = bounds.minX, minY = bounds.minY, maxX = bounds.maxX, maxY = bounds.maxY;
+  for (const q of S2) { minX = Math.min(minX, q.x); minY = Math.min(minY, q.y); maxX = Math.max(maxX, q.x); maxY = Math.max(maxY, q.y); }
+  const ix2 = makeIndex(S2, { minX, minY, maxX, maxY });
+  return (x, y) => {
+    const n1 = ix.nearest(x, y, k1);
+    if (n1[0].d < 1e-12) return { z: P[n1[0].q].z, sigma: 0 };
+    const n2 = ix2.nearest(x, y, k2), a = n1.length, b = n2.length, N = a + b + 2;
+    const A = Array.from({ length: N }, () => new Array(N).fill(0)), r = new Array(N).fill(0);
+    const px = (i) => P[n1[i].q], sx = (j) => S2[n2[j].q];
+    for (let i = 0; i < a; i++) {
+      for (let j = 0; j < a; j++) A[i][j] = b11 * shape(Math.hypot(px(i).x - px(j).x, px(i).y - px(j).y));
+      for (let j = 0; j < b; j++) { const c = b12 * shape(Math.hypot(px(i).x - sx(j).x, px(i).y - sx(j).y)); A[i][a + j] = c; A[a + j][i] = c; }
+      A[i][a + b] = 1; A[a + b][i] = 1;
+      r[i] = b11 * shape(n1[i].d);
+    }
+    for (let i = 0; i < b; i++) {
+      for (let j = 0; j < b; j++) A[a + i][a + j] = b22 * shape(Math.hypot(sx(i).x - sx(j).x, sx(i).y - sx(j).y));
+      A[a + i][a + b + 1] = 1; A[a + b + 1][a + i] = 1;
+      r[a + i] = b12 * shape(n2[i].d);
+    }
+    r[a + b] = 1;   // sum of the heights' weights = 1; sum of the second reading's weights = 0 (r[a + b + 1] stays 0)
+    const rhs = r.slice(), w = solve(A, r);
+    if (!w) return { z: P[n1[0].q].z, sigma: NaN };
+    let z = 0, s2 = b11 - w[a + b];
+    for (let i = 0; i < a; i++) { z += w[i] * px(i).z; s2 -= w[i] * rhs[i]; }
+    for (let j = 0; j < b; j++) { z += w[a + j] * sx(j).v; s2 -= w[a + j] * rhs[a + j]; }
+    return { z, sigma: Math.sqrt(Math.max(s2, 0)) };
+  };
+}
+
 /** Data metrics: a statistic of the points near each node (a count of 0 is a real answer, so nothing is filled in). */
 function est_metric(P, ix, o, spacing) {
   const R = o.radius > 0 ? o.radius : 2.5 * spacing, metric = o.metric;
@@ -340,7 +417,12 @@ function est_natural(P, ix, o, spacing, notes) {
 
 export function gridSurface(points, opts = {}) {
   const notes = [];
-  const method = opts.method;
+  // 0.13 D9.6: areas with a method of their own (opts.areas [{ name, poly, method, power, q, acc }]); over a triangulated whole (method 'tin') the
+  // base is opts.baseSurface sampled on the same grid, and the grid itself is made with the cheap 'nearest'
+  const areas = (Array.isArray(opts.areas) ? opts.areas : []).filter((a) => a && Array.isArray(a.poly) && a.poly.length >= 3 && METHODS.some((m) => m.key === a.method && !m.metric && m.key !== 'krigerr'));
+  const tinBase = opts.method === 'tin' && areas.length && opts.baseSurface;
+  const method = tinBase ? 'nearest' : opts.method;
+  const useAreas = !!areas.length && (!!tinBase || (!!opts.method && !/^(metric-|krigerr)/.test(opts.method)));
   const def = METHODS.find((m) => m.key === method);
   if (!def) return { error: 'method', notes };
   const P = (points || []).filter((p) => p && finite(p.x) && finite(p.y) && finite(p.z));
@@ -354,6 +436,19 @@ export function gridSurface(points, opts = {}) {
   for (const e of byXY.values()) { cx += e.x; cy += e.y; }
   cx /= byXY.size; cy /= byXY.size;
   const C = [...byXY.values()].map((e) => ({ x: e.x - cx, y: e.y - cy, z: e.s / e.n }));   // centred, so polynomial and RBF sums stay accurate
+  // 0.13 D9.6: cokriging's second reading: every point that carries one (a height or not), a place once (the mean there), centred like the rest; `both` = those that also have a height
+  let second = null, both = null;
+  if (method === 'cokriging') {
+    const sv = new Map();
+    for (const p of points || []) if (p && finite(p.x) && finite(p.y) && finite(p.v)) { const k = p.x + ',' + p.y, e = sv.get(k); if (e) { e.s += p.v; e.n++; } else sv.set(k, { x: p.x, y: p.y, s: p.v, n: 1 }); }
+    second = []; both = [];
+    for (const [k, e] of sv) {
+      const q = { x: e.x - cx, y: e.y - cy, v: e.s / e.n };
+      second.push(q);
+      const z = byXY.get(k);
+      if (z) both.push({ ...q, z: z.s / z.n });
+    }
+  }
   if (C.length < 3) return { error: 'few', notes };
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const p of C) { minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); }
@@ -387,33 +482,77 @@ export function gridSurface(points, opts = {}) {
   const hull2 = lineAdded ? convexHull(C.map((p) => ({ x: p.x, y: p.y }))) : hull;
 
   // grid spacing: the caller's, else about 2 nodes per mean point spacing, limited so there are at most maxNodes nodes
-  const cap = Math.min(opts.maxNodes || MAX_NODES, NODE_CAP[method] || MAX_NODES);
+  const cap = Math.min(opts.maxNodes || MAX_NODES, NODE_CAP[method] || MAX_NODES, ...(useAreas ? areas.map((a) => NODE_CAP[a.method] || MAX_NODES) : []));
   let step = opts.step > 0 ? opts.step : spacing / (method === 'abos' ? 8 : 2);   // ABOS needs nodes near the points to meet them (its paper sizes the grid from the closest pair of points)
   const nodes = (s) => (Math.floor(w2 / s) + 2) * (Math.floor(h2 / s) + 2);
   if (nodes(step) > cap) { const was = step; while (nodes(step) > cap) step *= 1.05; notes.push({ code: 'step.raised', from: was, to: step, nodes: nodes(step) }); }
-  const nx = Math.floor(w2 / step) + 2, ny = Math.floor(h2 / step) + 2;
-  const x0 = minX - (nx * step - w2) / 2, y0 = minY - (ny * step - h2) / 2;
+  let nx = Math.floor(w2 / step) + 2, ny = Math.floor(h2 / step) + 2;
+  let x0 = minX - (nx * step - w2) / 2, y0 = minY - (ny * step - h2) / 2;
+  if (opts.fixedGrid) { const g = opts.fixedGrid; ({ nx, ny } = g); step = g.step; x0 = g.x0 - cx; y0 = g.y0 - cy; }   // an area's pass computes on the whole surface's own nodes
 
   const ix = makeIndex(C, bounds);
-  const make = def.metric ? est_metric : method === 'krigerr' ? est_kriging : { idw: est_idw, nearest: est_nearest, movavg: est_movavg, shepard: est_shepard, natural: est_natural, polyreg: est_polyreg, localpoly: est_localpoly, rbf: est_rbf, mincurv: null, abos: null, kriging: est_kriging }[method];
+  const make = def.metric ? est_metric : method === 'krigerr' ? est_kriging : method === 'cokriging' ? (...a) => est_cokriging(...a, bounds) : { idw: est_idw, nearest: est_nearest, movavg: est_movavg, shepard: est_shepard, natural: est_natural, polyreg: est_polyreg, localpoly: est_localpoly, rbf: est_rbf, mincurv: null, abos: null, kriging: est_kriging }[method];
   const z = new Float64Array(nx * ny).fill(NaN);
   const inside = new Uint8Array(nx * ny);
   const bnd = Array.isArray(opts.boundary) && opts.boundary.length >= 3 ? opts.boundary.filter((q) => q && finite(q.x) && finite(q.y)).map((q) => ({ x: q.x - cx, y: q.y - cy })) : null;
   if (bnd && bnd.length >= 3) notes.push({ code: 'boundary', n: bnd.length });
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) inside[j * nx + i] = pointInPoly(x0 + i * step, y0 + j * step, hull2) && (!bnd || pointInPoly(x0 + i * step, y0 + j * step, bnd)) ? 1 : 0;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) inside[j * nx + i] = pointInPoly(x0 + i * step, y0 + j * step, hull2) && (!bnd || pointInPoly(x0 + i * step, y0 + j * step, bnd)) && (!opts.mask || opts.mask(x0 + i * step + cx, y0 + j * step + cy)) ? 1 : 0;
   let sigma = null;
   if (method === 'mincurv') minCurv(C, { nx, ny, x0, y0, step, inside, z }, notes);
   else if (method === 'abos') abos(C, { nx, ny, x0, y0, step, inside, z }, opts, notes);
   else {
-    const f0 = make(C, ix, def.metric ? { ...opts, metric: def.metric } : opts, spacing, notes);
+    const f0 = make(C, ix, def.metric ? { ...opts, metric: def.metric } : method === 'cokriging' ? { ...opts, second, both } : opts, spacing, notes);
     if (!f0) return { error: 'fit', notes };
     const f = method === 'krigerr' ? (x, y) => { const r = f0(x, y); return r.sigma; } : f0;
-    if (method === 'kriging') sigma = new Float64Array(nx * ny).fill(NaN);
+    if (method === 'kriging' || method === 'cokriging') sigma = new Float64Array(nx * ny).fill(NaN);
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
       if (!inside[j * nx + i]) continue;
       const r = f(x0 + i * step, y0 + j * step);
       if (r && typeof r === 'object') { z[j * nx + i] = r.z; sigma[j * nx + i] = r.sigma; } else z[j * nx + i] = r;
     }
+  }
+  if (opts.rawOnly) return { grid: { nx, ny, x0: x0 + cx, y0: y0 + cy, step, z }, sigma, notes, method, step };
+  if (tinBase) {   // the triangulated whole, read at the grid's nodes (the nodes the hull and the boundary leave out stay out)
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (inside[j * nx + i]) { const v = opts.baseSurface.elevationAt(x0 + i * step + cx, y0 + j * step + cy, 1e-6); z[j * nx + i] = Number.isFinite(v) ? v : NaN; }
+    notes.push({ code: 'areas.tin' });
+    sigma = null;
+  }
+  if (useAreas) {
+    const BAND = 2;   // nodes: the area's method takes over over this width inside its edge
+    const band = BAND * step;
+    for (const a of areas) {
+      const poly = a.poly.filter((q) => q && finite(q.x) && finite(q.y)), rel = poly.map((q) => ({ x: q.x - cx, y: q.y - cy }));
+      let mnx = Infinity, mny = Infinity, mxx = -Infinity, mxy = -Infinity;
+      for (const q of rel) { mnx = Math.min(mnx, q.x); mny = Math.min(mny, q.y); mxx = Math.max(mxx, q.x); mxy = Math.max(mxy, q.y); }
+      const mine = new Uint8Array(nx * ny); let count = 0;
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i, x = x0 + i * step, y = y0 + j * step; if (inside[k] && x >= mnx && x <= mxx && y >= mny && y <= mxy && pointInPoly(x, y, rel)) { mine[k] = 1; count++; } }
+      if (!count) { notes.push({ code: 'area.empty', name: a.name || '', method: a.method }); continue; }
+      const adef = METHODS.find((m) => m.key === a.method);
+      const sub = gridSurface(points, { method: a.method, power: a.power, order: a.power, abosQ: a.q, abosAccuracy: a.acc, lines: opts.lines, boundary: opts.boundary, fixedGrid: { nx, ny, x0: x0 + cx, y0: y0 + cy, step }, rawOnly: true,
+        mask: adef.local ? (x, y) => { const k = Math.round((x - cx - x0) / step) + nx * Math.round((y - cy - y0) / step); return !!mine[k]; } : null });
+      if (sub.error) { notes.push({ code: 'area.failed', name: a.name || '', method: a.method, error: sub.error }); continue; }
+      let used = 0, blended = 0;
+      const nE = rel.length;
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+        const k = j * nx + i; if (!mine[k]) continue;
+        const za = sub.grid.z[k]; if (!Number.isFinite(za)) continue;
+        // distance from the node to the area's edge, then smooth 0..1 (0 at the edge: the whole surface's own value there, so there is no step at the seam)
+        const x = x0 + i * step, y = y0 + j * step;
+        let d = Infinity;
+        for (let e = 0; e < nE; e++) {
+          const p = rel[e], q = rel[(e + 1) % nE], dx = q.x - p.x, dy = q.y - p.y, L2 = dx * dx + dy * dy;
+          const u = L2 > 0 ? Math.max(0, Math.min(1, ((x - p.x) * dx + (y - p.y) * dy) / L2)) : 0;
+          const ex = x - (p.x + u * dx), ey = y - (p.y + u * dy), dd = ex * ex + ey * ey;
+          if (dd < d) d = dd;
+        }
+        const f = Math.min(1, Math.sqrt(d) / band), t = f * f * (3 - 2 * f);
+        const zb = z[k];
+        z[k] = Number.isFinite(zb) ? zb * (1 - t) + za * t : za;
+        used++; if (t < 1) blended++;
+      }
+      notes.push({ code: 'area', name: a.name || '', method: a.method, nodes: used, blended, band, sub: sub.notes });
+    }
+    sigma = null;
   }
   // points and triangles (two per cell, split along the diagonal that is flatter in z); nodes outside the hull are left out
   const idx = new Int32Array(nx * ny).fill(-1), pts = [];
@@ -434,7 +573,7 @@ export function gridSurface(points, opts = {}) {
   };
   let ss = 0, mx = 0, n = 0;
   for (const p of C) { const g = at(p.x, p.y); if (!Number.isFinite(g)) continue; const r = g - p.z; ss += r * r; mx = Math.max(mx, Math.abs(r)); n++; }
-  return { pts, faces, grid: { nx, ny, x0: x0 + cx, y0: y0 + cy, step, z }, sigma, residuals: { rms: n ? Math.sqrt(ss / n) : NaN, max: mx, n }, notes, method, step };
+  return { pts, faces, grid: { nx, ny, x0: x0 + cx, y0: y0 + cy, step, z }, sigma, residuals: { rms: n ? Math.sqrt(ss / n) : NaN, max: mx, n }, notes, method: opts.method, step };
 }
 
 function polyArea2(h) { let a = 0; for (let i = 0; i < h.length; i++) { const p = h[i], q = h[(i + 1) % h.length]; a += p.x * q.y - q.x * p.y; } return Math.abs(a) / 2; }

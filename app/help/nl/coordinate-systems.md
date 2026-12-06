@@ -2,7 +2,7 @@
 title: Het coördinatenstelsel van het project instellen
 summary: Geef aan in welk coördinatenstelsel de opmeting ligt, zodat CivilCraft breedte- en lengtegraad toont, GIS-bestanden en kaartlagen plaatst en .prj-bestanden schrijft. Kies op code, op naam, op de coördinaten zelf of uit een .prj-bestand.
 keywords: coördinatenstelsel, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, projectie, prj, wkt, datum, breedtegraad, lengtegraad, lat long, geografisch, raster, georeferentie, georefereren, coördinatenstelsel toekennen
-from: 964250e2
+from: 59e0938e
 ---
 
 De coördinaten van een project zijn gewone getallen totdat u zegt wat ze betekenen. Het instellen van het coördinatenstelsel **verplaatst nooit iets**: het vertelt CivilCraft bijvoorbeeld dat E 6,150,000 N 2,080,000 state plane-coördinaten zijn van Californië, zone 6, in US survey feet. Zodra het dat weet:

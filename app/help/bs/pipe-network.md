@@ -2,7 +2,7 @@
 title: Izrada gravitacione mreže cijevi
 summary: Crtajte dionice oborinskih ili sanitarnih cijevi objekat po objekat, postavite svoja pravila nagiba, pokrova i pada, pustite CivilCraft da postavi dna, i ispravite probleme koje navodi.
 keywords: graditelj objekata, tip objekta, pravougaoni objekat, kvadratni objekat, slivnik, okvir, pokrov, debljina zida, stavka biblioteke, mreža cijevi, oborinska, sanitarna, kanalizacija, objekti, šahtovi, slivnici, dna, nagib, pad, gornji rub, sabirnik, gravitacione cijevi
-from: 10a3c14d
+from: eec523bf
 ---
 
 Projekat sadrži jednu gravitacionu mrežu cijevi, oborinsku ili sanitarnu. Sastoji se od objekata (šahtova, slivnika) i pravih cijevi između njih. Tok ide u smjeru u kojem crtate. CivilCraft provjerava svaku cijev i objekat prema tri pravila koja postavite, i može postaviti sva dna iz tih pravila.

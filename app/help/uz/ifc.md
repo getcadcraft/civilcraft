@@ -2,7 +2,7 @@
 title: IFC eksport va import
 summary: Butun loyihani IFC 4.3, IFC4 yoki IFC2x3 formatida bitta IFC fayl sifatida saqlash (trassalar, yoʻllar, yer ishlari, yuzalar, devorlar, quvurlar), hamda IFC fayllarni ularning trassalari va yuzalari uchun ochish.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, trassa, ifcalignment, yoʻl, ifcroad, yer ishlari, tin, yetkazib berish, xarid, eksport ifc, import ifc
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC — koʻp davlat mijozlari topshiriq sifatida talab qiladigan ochiq almashinuv formati. CivilCraft butun loyihani bitta IFC faylga yozadi va IFC fayllardan trassalar hamda yuzalarni qayta oʻqiydi.

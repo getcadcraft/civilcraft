@@ -2,7 +2,7 @@
 title: Bitki siyahısı
 summary: Təxminən 420 ümumi mülayim və Aralıq dənizi bitkisi, onların ölçüləri, dözümlülüyü, işıq və su tələbləri, istənilən dildə axtarıla bilən, habelə layihə ilə saxlanılan öz siyahınız.
 keywords: bitki siyahısı, bitki bazası, növ, botaniki ad, adi ad, bitki palitrası, fidanlıq siyahısı, dözümlülük zonası, csv, bitkiləri idxal et, bitkiləri ixrac et, mənim bitkilərim, ağac siyahısı, kol siyahısı, bitki kitabxanası
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Sol panelin **Bitkilər** bölməsi yerləşdirə biləcəyiniz hər bitkini sadalayır. Birinə klikləyin, onun ölçülərini görmək və onu **Bitki**, **Yataq** və **Hasar** alətlərinin istifadə etdiyi bitki etmək üçün.

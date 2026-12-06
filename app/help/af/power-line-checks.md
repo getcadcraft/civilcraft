@@ -2,7 +2,7 @@
 title: Kraglyn-kontroles
 summary: Wat CivilCraft op elke lyn en kabel nagaan, altyd op datum: afstande, spasiëring, swaai, optrek, steunladings en dimensionering, toebehore, stutte, fondamente, ontbrekende data, verbindings, oorbelastings en spanningsverlies.
 keywords: kontroles, afstand, grondafstand, hindernis, kruising, fasespasiëring, isolatorswaai, optrek, steunlading, nominale lading, dimensionering, fondasie, stut, tou, toebehore, dwarsarm, spanningsverlies, oorbelasting, ontbrekende data, ontkoppel
-from: e6a0da47
+from: 414c878e
 ---
 
 **Kontroles** in die Kraglyne-afdeling lys elke probleem: rooi vir wat faal en amber vir waarskuwings. Klik op een om die lyn, steun, kabel of toerusting te kies waarna dit verwys; steune en spanne wat faal, word rooi omlyn op die plan terwyl die werkruimte oop is.

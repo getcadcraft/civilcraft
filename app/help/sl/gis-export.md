@@ -2,7 +2,7 @@
 title: Izvoz podatkov o stanju po izvedbi za GIS
 summary: Predajte točke terena, plastnice, trase, ploščadi, cevi in objekte oddelku GIS mesta ali okraja v shapefile, GeoPackage, GeoJSON ali KML, v mrežnih koordinatah koordinatnega sistema projekta.
 keywords: gis, izvoz, kml, kmz, google earth, po izvedbi, shapefile, shp, zip, geopackage, gpkg, geojson, cevi, objekti, komunalna omrežja, mesto, okraj, mreža, tla, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Mnoga mesta in okraji ob zaključku projekta zahtevajo podatke o stanju po izvedbi v GIS-formatu: kje so šle cevi in objekti, končni nakloni, osrednja črta ceste. **GIS › Izvoz** zapiše, kar ima CivilCraft, kot GIS-sloje, po enega za vsako vrsto objekta.

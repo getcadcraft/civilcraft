@@ -2,7 +2,7 @@
 title: Beplante gebieden: gazons, plantvakken, weides, bodembedekkers
 summary: Beplante gebieden als objecten met een opbouw (teelaarde, mulch, folie, kantopsluiting), een plantenmengsel en een optioneel eindpeil; ze snijden zichzelf bij rond bestrating, muren en trappen af en geven nettooppervlakte, volumes, lengte van de kantopsluiting en aantallen planten.
 keywords: beplant gebied, gazon, graszode, plantvak, rabat, weide, bodembedekker, teelaarde, mulch, folie, onkruiddoek, kantopsluiting, eindpeil, hoeveelheden, nettooppervlakte, bijsnijden
-from: 2617ec0e
+from: 6899a453
 ---
 
 Met {{ui:Areas}} in de groep Landschap tekent u een **gazon**, een **plantvak**, een **weide** of een **bodembedekker**: klik op de hoekpunten en druk op {{key:Enter}}. Een plantvak of bodembedekker begint gevuld met de plant die in de sectie Planten is gekozen; een gazon heeft geen planten.

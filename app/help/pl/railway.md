@@ -2,7 +2,7 @@
 title: Projektowanie toru kolejowego
 summary: Zamień trasę w tor kolejowy: przejścia (klotoida, parabola sześcienna, Bloss, Helmert, półfala sinusoidy, sinus), przechyłka na każdym łuku z przechyłką równowagową, niedobór i nadmiar, ograniczenia przechyłki i geometrii toru jako ostrzeżenia, rozjazdy i łącznice według kilometrażu, obrys prześwitu przeciągany wzdłuż linii oraz tor z szynami, podkładami i podsypką, zbudowany jako korytarz: w planie, przekrojach, profilu, 3D i ilościach.
 keywords: kolej, szyna, tor, metro, tramwaj, przechyłka, nadmiar przechyłki, niedobór przechyłki, przechyłka równowagowa, przejście, łuk przejściowy, klotoida, parabola sześcienna, Bloss, Helmert, półfala sinusoidy, cosinus, rozstaw szyn, rozstaw normalny, rozstaw szeroki, rozstaw metrowy, rozstaw wąski, podkład, podsypka, podbudowa, korona, pobocze, osie torów, 60E1, 54E1, UIC60, 115RE, 136RE, gradient przechyłki, szybkość zmiany przechyłki, rozjazd, zwrotnica, krzyżownica, liczba krzyżownicy, łącznica, lead, łuk zamykający, prędkość na odgałęzieniu, prześwit, obrys prześwitu, gabaryt budowli, gabaryt ładunkowy, obrys kinematyczny, peron, przerwa peronowa, odstęp torów, pochylenie, łuk pionowy, minimalny promień, przechyłka LandXML
-from: 99de9745
+from: f67a6f13
 ---
 
 Każda trasa może być torem kolejowym. Jej łuki otrzymują wtedy przejścia i przechyłkę (pochylenie szyn w łuku), a jej korytarz jest budowany jako tor: szyny na podkładach, na podsypce, wkopane w grunt jak droga. Rozjazdy i łącznice dodaje się według kilometrażu, a obrys prześwitu można przeciągnąć wzdłuż trasy i sprawdzić względem obiektów stojących przy torze.

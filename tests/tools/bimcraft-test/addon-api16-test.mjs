@@ -64,7 +64,7 @@ export async function addonApi16Mode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
 
   console.log('== #1997 the fixture add-on (api 1.6, no host: imports) loads');
   const pg = await page();
-  ok(BA.BIMCRAFT_API_VERSION === '1.6', 'BimCraft\'s add-on API is 1.6');
+  ok(['1.6', '1.7'].includes(BA.BIMCRAFT_API_VERSION), 'BimCraft\'s add-on API is 1.6 or later (1.7 adds analysis, 0.13 FX.746)');
   ok(pg.started.list().find((a) => a.id === 'zz-test.mepmaker')?.state === 'active', 'an add-on asking for api 1.6 activates', JSON.stringify(pg.started.list().map((a) => [a.id, a.state, a.reason])));
   const api = pg.api;
   const src = fs.readFileSync(path.join(FIX, 'mepmaker/main.js'), 'utf8');

@@ -2,7 +2,7 @@
 title: Zoznam rastlín
 summary: Asi 420 bežných rastlín mierneho a stredomorského pásma s ich veľkosťami, odolnosťou, svetlom a vodou, prehľadávateľných v ľubovoľnom jazyku, plus váš vlastný zoznam uložený s projektom.
 keywords: zoznam rastlín, databáza rastlín, druh, botanický názov, bežný názov, paleta rastlín, zoznam škôlky, pásmo odolnosti, csv, import rastlín, export rastlín, moje rastliny, zoznam stromov, zoznam kríkov, knižnica rastlín
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Časť **Rastliny** v ľavom paneli zobrazuje každú rastlinu, ktorú môžete umiestniť. Kliknutím na rastlinu zobrazíte jej veľkosti a nastavíte ju ako rastlinu, ktorú používajú {{ui:Plant}}, {{ui:Bed}} a {{ui:Hedge}}.

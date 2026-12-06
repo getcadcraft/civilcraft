@@ -65,7 +65,7 @@ export function parseSurge(text) {
 /** The result as CSV: a node table, the envelope along every pipe, then the time series of the chosen nodes. */
 export function surgeCsv(res) {
   const hu = res.headUnit, pu = res.pressureUnit;
-  const nodes = toCsv(['Node', 'Kind', `Steady head (${hu})`, `Maximum head (${hu})`, `Minimum head (${hu})`, `Steady pressure (${pu})`, `Maximum pressure (${pu})`, `Minimum pressure (${pu})`, 'Time of maximum (s)', 'Time of minimum (s)', 'At vapour pressure (s)', 'Vapour cavity, largest volume'],
+  const nodes = toCsv(['Node', 'Kind', `Steady head (${hu})`, `Maximum head (${hu})`, `Minimum head (${hu})`, `Steady pressure (${pu})`, `Maximum pressure (${pu})`, `Minimum pressure (${pu})`, 'Time of maximum (s)', 'Time of minimum (s)', 'At vapor pressure (s)', 'Vapor cavity, largest volume'],
     Object.values(res.nodes).map((n) => [n.id, n.kind, n.steadyHead, n.maxHead, n.minHead, n.steadyPressure, n.maxPressure, n.minPressure, n.tMax, n.tMin, n.vapourTime, n.cavityVolume]));
   const pipeRows = [];
   for (const p of Object.values(res.pipes)) p.x.forEach((x, i) => pipeRows.push([p.id, x, p.maxHead[i], p.minHead[i], p.maxPressure[i], p.minPressure[i]]));

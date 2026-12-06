@@ -18,7 +18,7 @@
  *             Activity list is filled by civilcraft.js; [data-assistants-folders] = host.js's Folders list (0.7 MCP-PATHS, Studio)
  */
 ?>
-<fieldset class="shell-set" data-cv-settings>
+<fieldset data-sec-group="points" data-sec-group-label="<?= Lang::e('set.group.points') ?>" class="shell-set" data-cv-settings>
   <legend><?= Lang::e('set.order') ?></legend>
   <div class="shell-seg cv-set-seg2" role="radiogroup" aria-label="<?= Lang::e('set.order') ?>">
     <label><input type="radio" name="cvOrder" value="PNEZD"> P, N, E, Z, D</label>
@@ -26,7 +26,7 @@
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.order.hint') ?></p>
 </fieldset>
-<fieldset class="shell-set">
+<fieldset data-sec-group="points" class="shell-set">
   <legend><?= Lang::e('set.renum') ?></legend>
   <div class="shell-seg cv-set-seg2" role="radiogroup" aria-label="<?= Lang::e('set.renum') ?>">
     <label><input type="radio" name="cvRenumber" value="clash"> <?= Lang::e('set.renum.clash') ?></label>
@@ -38,7 +38,7 @@
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.renum.hint') ?></p>
 </fieldset>
-<fieldset class="shell-set">
+<fieldset data-sec-group="points" class="shell-set">
   <legend><?= Lang::e('set.labels') ?></legend>
   <div class="shell-seg" role="radiogroup" aria-label="<?= Lang::e('set.labels') ?>">
     <label><input type="radio" name="cvLabels" value="n"> <?= Lang::e('set.labels.n') ?></label>
@@ -47,7 +47,7 @@
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.labels.hint') ?></p>
 </fieldset>
-<fieldset class="shell-set">
+<fieldset data-sec-group="view" data-sec-group-label="<?= Lang::e('set.group.view') ?>" class="shell-set">
   <legend><?= Lang::e('set.corner') ?></legend>
   <div class="shell-seg" role="radiogroup" aria-label="<?= Lang::e('set.corner') ?>">
     <label><input type="radio" name="cvCorner" value="cube"> <i class="bi bi-box" aria-hidden="true"></i> <?= Lang::e('set.corner.cube') ?></label>
@@ -56,7 +56,7 @@
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.corner.hint') ?></p>
 </fieldset>
-<fieldset class="shell-set">
+<fieldset data-sec-group="view" class="shell-set">
   <legend><?= Lang::e('set.exag') ?></legend>
   <div class="shell-seg cv-set-seg5" role="radiogroup" aria-label="<?= Lang::e('set.exag') ?>">
     <label><input type="radio" name="cvExag" value="1"> 1×</label>
@@ -68,7 +68,7 @@
   <p class="shell-hint-text"><?= Lang::e('set.exag.hint') ?></p>
 </fieldset>
 <?php /* GIS (builder C): status bar latitude/longitude and map layers from the internet */ ?>
-<fieldset class="shell-set">
+<fieldset data-sec-group="maps" data-sec-group-label="<?= Lang::e('set.group.maps') ?>" class="shell-set">
   <legend><?= Lang::e('set.latlon') ?></legend>
   <div class="shell-seg cv-set-seg2" role="radiogroup" aria-label="<?= Lang::e('set.latlon') ?>">
     <label><input type="radio" name="cvLatlon" value="dms"> 30°18′00.00″ N</label>
@@ -76,7 +76,7 @@
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.latlon.hint') ?></p>
 </fieldset>
-<fieldset class="shell-set">
+<fieldset data-sec-group="maps" class="shell-set">
   <legend><?= Lang::e('set.internet') ?></legend>
   <div class="shell-seg cv-set-seg2" role="radiogroup" aria-label="<?= Lang::e('set.internet') ?>">
     <label><input type="radio" name="cvInternet" value="off"> <?= Lang::e('set.internet.off') ?></label>
@@ -84,7 +84,7 @@
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.internet.hint') ?></p>
 </fieldset>
-<fieldset class="shell-set" data-cv-assist-set>
+<fieldset data-sec-group="help" data-sec-group-label="<?= Lang::e('set.group.help') ?>" class="shell-set" data-cv-assist-set>
   <legend><?= Lang::e('set.assist.legend') ?></legend>
   <label class="shell-check"><input type="checkbox" name="cvAssist"> <?= Lang::e('set.assist.on') ?></label>
   <p class="shell-hint-text"><?= Lang::e('set.assist.hint') ?></p>

@@ -2,7 +2,7 @@
 title: Exportera platsen i 3D
 summary: Spara det 3D-vyn visar som en GLB- eller OBJ-fil för andra 3D-program, i meter med Y uppåt, runt ett lokalt origo som filen registrerar.
 keywords: glb, gltf, obj, 3d-export, exportera 3d, modellexport, spelmotor, visualisering, 3d-visare, meter, y uppåt, origo, lokalt origo, state plane
-from: 07d23992
+from: 34696380
 ---
 
 3D-vyn exporterar det den visar som en 3D-modell som ett annat program kan öppna: en 3D-visare, ett modelleringsprogram, en spelmotor eller ett visualiseringsverktyg.

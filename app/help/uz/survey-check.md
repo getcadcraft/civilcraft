@@ -2,7 +2,7 @@
 title: Import qilishda geodezik chizmani tekshirish
 summary: Matn yoki blok atributlari sifatida yozilgan balandliklarni geodezik nuqtalar sifatida oʻqing va DWG yoki DXF ni notoʻgʻri birliklar, koordinatalar tizimi yoʻqligi, uzoq boshlangʻich nuqta, tekis konturlar, gʻayritabiiy balandliklar va takrorlangan nuqtalar uchun tekshiring, undan yer qurishdan oldin.
 keywords: geodezik tekshiruv, import tekshiruvi, geodezik balandliklar, nuqtaviy balandliklar, matn balandliklari, balandliklar matnda, atributlar, birliklar, koordinatalar tizimi, boshlangʻichdan uzoq, konturlar nolda, chetga chiqqanlar, takroriy nuqtalar, muammolar, landshaft arxitektori, geodezik chizma
-from: d46acd24
+from: 32563ff1
 ---
 
 Geodezik chizma toʻgʻri koʻrinishi mumkin, lekin yer uchun notoʻgʻri boʻlishi mumkin: birliklari taxmin qilingan boʻlishi, konturlari 0 balandlikda yotgan boʻlishi yoki balandliklari geometriya boʻlmagan matn sifatida yozilgan boʻlishi mumkin. {{ui:Chiziqlar}} dialogining **Geodezik balandliklar va tekshiruv** boʻlimi (qarang [Ochiq DWG yoki DXF ni chiziqlar sifatida](topic:open-dwg-dxf)) bu balandliklarni oʻqiydi va hech narsa qoʻshilishidan oldin nima notoʻgʻri koʻrinishini aytadi.

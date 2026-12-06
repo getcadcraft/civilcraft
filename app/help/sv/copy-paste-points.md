@@ -2,7 +2,7 @@
 title: Markera, kopiera och klistra in mätpunkter
 summary: Markera punkter med klick, Shift och en ruta eller alla på en gång; kopiera, klipp ut, klistra in, klistra in på plats, duplicera och ta bort dem med nya punktnummer som aldrig krockar; klistra in punktrader till och från ett kalkylblad.
 keywords: kopiera, klistra in, klipp ut, duplicera, ta bort punkter, markera punkter, markera alla, rutmarkering, fönster, urklipp, kalkylblad, CSV, numrera om, punktnummer, klistra in på plats, klona, utsättning
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Punkter kan kopieras och klistras in inom ett projekt, mellan projekt i två webbläsarflikar och till och från ett kalkylblad. Varje ändring är ett ångra-steg, och terrängmodellen byggs om direkt från de nya punkterna.

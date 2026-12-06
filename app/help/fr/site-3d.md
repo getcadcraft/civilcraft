@@ -2,7 +2,7 @@
 title: Voir le site en 3D
 summary: Ouvrir la vue 3D, orbiter, faire un panoramique et un zoom, régler l'exagération verticale et les couleurs, choisir ce qui s'affiche, et cliquer sur les tracés, plateformes, lignes caractéristiques, lignes de rupture, canalisations, ouvrages et points pour les sélectionner.
 keywords: étiquettes, étiquettes 3d, étiquettes orientées vers la caméra, étiquettes de PK, étiquettes de courbes de niveau, libellés de points, projeter, aérien, couches cartographiques sur la surface, 3d, trois dimensions, vue 3d, viewcube, boussole, orbite, perspective, parallèle, isométrique, iso, exagération verticale, terrain, modèle, modèle de site, survol, visualiser, rendu, canalisations en 3d, ouvrages, regards, corridor en 3d, route en 3d, surface de chaussée, voies, bordures, trottoirs, végétaux en 3d, arbres en 3d, arbustes, haies, paysage en 3d, rampes en 3d, marches, murs, revêtements, aménagements en 3d
-from: a16bafe1
+from: 3183d248
 ---
 
 La vue 3D montre le site comme un seul modèle : le terrain existant et la surface terrassée, les courbes de niveau projetées sur eux, les lignes de rupture et le bord de surface, chaque tracé sur son profil projet avec des repères de PK, les lignes caractéristiques du corridor et la route elle-même (voies, accotements, caniveaux, bordures, bandes et trottoirs, chacun dans sa couleur), les plateformes avec leurs lignes de raccordement au terrain, le réseau de canalisations avec leurs canalisations et ouvrages à leurs altitudes réelles, et, depuis l'espace Paysage, les végétaux, revêtements, chemins, murs, bordures, rampes et marches. Elle lit le même projet que le plan : chaque modification apparaît dans les deux.

@@ -54,6 +54,7 @@ export function createOpenSolvers(host) {
   const guard = (fn) => { try { return fn(); } catch (e) { tell(String((e && e.message) || e)); return null; } };
   const tick = () => new Promise((r) => setTimeout(r, 20));
   const wording = (p) => t('p.' + p.code, p);
+  const why = (e) => (e && e.key ? t(e.key, e.fills) : String((e && e.message) || e));   // a reader's error in the page's language (os-msg.js keys)
   const caseName = () => safeName(String(host.name() || 'part').replace(/\.partcraft(\.json)?$|\.json$/i, ''), 'part', 24);
   /** Roles the current target (and study kind) reads. */
   const rolesNow = (s = get()) => (s.target === 'structure' ? STRUCTURE_ROLES[s.structure.kind] : s.target === 'flow' && s.flow.kind === 'external' ? ['wall'] : ROLES[s.target]);
@@ -193,7 +194,7 @@ export function createOpenSolvers(host) {
               if (!S.mesh) { const m = await host.mesh({ h: get().h }); S.mesh = m.mesh; S.meshInfo = m.info; }
               for (const fr of asterFrames(parseAsterResult(f.text), S.mesh)) frames.push({ name: f.name + ' ' + fr.label, vtk: fr.vtk, surface: surfaceOf(fr.vtk), kind: 'aster', freq: fr.freq });
             } else forces = { name: f.name, ...parseForces(f.text) };
-          } catch (e) { bad.push(f.name + ': ' + String((e && e.message) || e)); }
+          } catch (e) { bad.push(f.name + ': ' + why(e)); }
         }
         if (frames.length) {
           frames.sort(natural);

@@ -56,6 +56,8 @@ export function arcOf(points, q) {
 /** The rise over the first `s` mm from the outlet; pieces = [{ a (arc start), len, slope }] in order from the outlet. */
 export function slopeRise(pieces, s) { return pieces.reduce((n, k) => n + k.slope * Math.max(0, Math.min(k.len, s - k.a)), 0); }
 
+/** Length of a polyline whose legs may lean (a wye's arm): straight-line distances, unlike route.js lengthOf, which reads orthogonal legs. */
+const plen = (pts) => { let n = 0; for (let i = 1; i < pts.length; i++) n += dist(pts[i - 1], pts[i]); return n; };
 const dirOut = (from, to) => { const dx = to[0] - from[0], dy = to[1] - from[1]; return Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx) || 1, 0, 0] : [0, Math.sign(dy) || 1, 0]; };
 const horizontal = (d) => d && Math.abs(d[2] || 0) < 0.1 && (Math.abs(d[0]) > 0.9 || Math.abs(d[1]) > 0.9);
 
@@ -99,10 +101,43 @@ export function gravityTree(opt) {
     P.slope = R.slopeOf(P.size.nominal) ?? 0.01;
     if (!pick(P.run.flow, floor, 'main')) failed.push({ id: P.run.terminal, error: 'too-big' });
   }
+  // 0.13 MEP.2: a branch never meets a drain square. Where the main runs straight for a little past the branch, the last stretch of the branch
+  // leans downstream at 45 degrees (a wye): the tee moves `h` mm towards the outlet and the branch keeps its own way in. Where the room is
+  // not there (a bend, a piece break or another branch close by, an obstacle) the square tee stays and the junction is not marked as a wye.
+  if (opt.wye !== false) {
+    const room = 150, taken = [];
+    const legStarts = []; { let a = 0; for (let i = 1; i < main.points.length; i++) { legStarts.push(a); a += dist(main.points[i - 1], main.points[i]); } }
+    for (const x of tees.slice().sort((p, q) => p.s - q.s)) {
+      const P = x.run.points, p0 = P[0], p1 = P[1];
+      if (!p1) continue;
+      const L0 = dist(p0, p1), od = x.t.size.od || 50;
+      let li = -1, bd = Infinity;
+      for (let i = 1; i < main.points.length; i++) {   // the leg of the main the branch ends on
+        const a = main.points[i - 1], b = main.points[i], L = dist(a, b), t = L ? Math.max(0, Math.min(1, ((p0[0] - a[0]) * (b[0] - a[0]) + (p0[1] - a[1]) * (b[1] - a[1])) / (L * L))) : 0;
+        const q = dist([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 0], [p0[0], p0[1], 0]);
+        if (q < bd) { bd = q; li = i - 1; }
+      }
+      if (li < 0 || bd > 1e-3) continue;
+      const a = main.points[li], b = main.points[li + 1], Lm = dist(a, b);
+      if (!(Lm > 0)) continue;
+      const dm = [(b[0] - a[0]) / Lm, (b[1] - a[1]) / Lm], u = [-dm[0], -dm[1]];   // main's direction runs from the outlet; flow is the other way
+      const v = [(p1[0] - p0[0]) / L0, (p1[1] - p0[1]) / L0];
+      if (Math.abs(v[0] * dm[0] + v[1] * dm[1]) > 1e-6 || L0 < 100) continue;      // the branch has to come in square, with 100 mm of room
+      const h = Math.min(L0, Math.max(150, 2 * od));
+      const toA = x.s - legStarts[li];                                               // room on the main towards the outlet, in this leg
+      if (toA < h + room) continue;
+      if (pieces.some((k) => k.a > 1e-6 && k.a > x.s - h - room && k.a < x.s + room)) continue;   // a size change nearby
+      if (tees.some((y) => y !== x && y.s > x.s - h - 2 * room && y.s < x.s + room) || taken.some((s) => s > x.s - h - 2 * room && s < x.s + room)) continue;
+      const Pp = [p0[0] + u[0] * h, p0[1] + u[1] * h, p0[2] || 0], A = [p0[0] + v[0] * h, p0[1] + v[1] * h, p0[2] || 0];
+      const np = [Pp, A, ...(h < L0 - 1e-6 ? [p1] : []), ...P.slice(2)].filter((q, i, arr) => !i || dist(q, arr[i - 1]) > 1e-6);
+      if (hitsObstacle(np, opt.obstacles || [], od / 2 + (opt.clearance ?? 25) - 1) && !hitsObstacle(P, opt.obstacles || [], od / 2 + (opt.clearance ?? 25) - 1)) continue;
+      x.run = { ...x.run, points: np }; x.s -= h; x.wye = true; taken.push(x.s);
+    }
+  }
   const rise = (s) => slopeRise(pieces, s);
   const endT = byId.get(main.terminal);
   const attach = [{ t: endT, rise: rise(mainLen), run: mainRuns[mainRuns.length - 1], kind: 'end' }];
-  for (const x of tees) { const sl = R.slopeOf(x.t.size.nominal) ?? 0.01; attach.push({ t: x.t, rise: rise(x.s) + sl * lengthOf(x.run.points), run: x.run, kind: 'branch', s: x.s, slope: sl }); }
+  for (const x of tees) { const sl = R.slopeOf(x.t.size.nominal) ?? 0.01; attach.push({ t: x.t, rise: rise(x.s) + sl * plen(x.run.points), run: x.run, kind: 'branch', s: x.s, slope: sl }); }
   const given = Number.isFinite(opt.outlet.z);
   const zOut = given ? opt.outlet.z : Math.floor(Math.min(...attach.map((a) => a.t.p[2] - minTail - a.rise)));
   const drops = {};
@@ -125,10 +160,10 @@ export function gravityTree(opt) {
       from: last ? (endT.stack ? 'stack' : 'fixture') : 'joint', inverts: [zStart, zStart - P.slope * P.len] });
   });
   for (const x of tees) {
-    const sl = R.slopeOf(x.t.size.nominal) ?? 0.01, Lb = lengthOf(x.run.points), zStart = zOut + rise(x.s) + sl * Lb;
+    const sl = R.slopeOf(x.t.size.nominal) ?? 0.01, Lb = plen(x.run.points), zStart = zOut + rise(x.s) + sl * Lb;
     const flat = x.run.points.slice().reverse();   // terminal → the main
     runs.push({ role: 'branch', points: tail(x.t, zStart, flat), size: x.t.size.key, nominal: x.t.size.nominal, od: x.t.size.od, slope: sl, units: x.t.units, terminal: x.t.id,
-      from: x.t.stack ? 'stack' : 'fixture', inverts: [zStart, zStart - sl * Lb] });
+      from: x.t.stack ? 'stack' : 'fixture', wye: !!x.wye, inverts: [zStart, zStart - sl * Lb] });
     ventAt(x.t, flat, zStart, sl);
   }
   if (tees.length) notes.push('junction-wye');
@@ -136,9 +171,9 @@ export function gravityTree(opt) {
   // through the stack alone, this is its trap-to-vent distance
   const toOutlet = {};
   toOutlet[endT.id] = Math.round((Math.max(0, drops[endT.id]) + mainLen) * 10) / 10;
-  for (const x of tees) toOutlet[x.t.id] = Math.round((Math.max(0, drops[x.t.id]) + lengthOf(x.run.points) + x.s) * 10) / 10;
+  for (const x of tees) toOutlet[x.t.id] = Math.round((Math.max(0, drops[x.t.id]) + plen(x.run.points) + x.s) * 10) / 10;
   // a 45-degree wye where a drain meets a drain (a drain never takes a square tee): the run model draws what it can, the kind is named here
-  const junctions = tees.map((x) => ({ kind: 'wye', angle: 45, at: x.run.points[0].slice(), branch: x.t.id, size: x.t.size.key, nominal: x.t.size.nominal }));
+  const junctions = tees.map((x) => ({ kind: 'wye', angle: 45, leaned: !!x.wye, at: x.run.points[0].slice(), branch: x.t.id, size: x.t.size.key, nominal: x.t.size.nominal }));
   // the promise, checked on the real (sloped) centre lines
   const real = runs.map((r) => { const p = r.points.map(pt), out = [];
     let z = null; for (let i = 0; i < p.length; i++) { if (z === null) z = p[i][2]; else if (Math.abs(p[i][0] - p[i - 1][0]) + Math.abs(p[i][1] - p[i - 1][1]) > EPS) z -= r.slope * dist([p[i][0], p[i][1], 0], [p[i - 1][0], p[i - 1][1], 0]); else z = p[i][2]; out.push([p[i][0], p[i][1], z]); }
@@ -175,7 +210,7 @@ export function planDrainage(opt) {
   const fixtures = (opt.fixtures || []).filter((f) => f && f.p && f.units >= 0);
   const stacks = opt.stacks || [];
   if (!fixtures.length) return { ok: false, runs: [], vents: [], stacks: [], failed: [{ id: null, error: 'no-fixtures' }], notes: [], drops: {}, zOut: null };
-  const base = { rules: R, minTail, clearance: opt.clearance, obstacles: opt.obstacles || [], ventLength: opt.ventLength };
+  const base = { rules: R, minTail, clearance: opt.clearance, obstacles: opt.obstacles || [], ventLength: opt.ventLength, wye: opt.wye };
   if (!stacks.length) {
     const r = gravityTree({ ...base, outlet: opt.outlet, terminals: fixtures });
     const vc = ventChecks(opt, fixtures, r.vents, r.toOutlet, r.runs, r.failed);

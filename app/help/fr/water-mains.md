@@ -2,7 +2,7 @@
 title: Réseaux d'eau potable : pressions, débits et débit incendie
 summary: Dessinez sur le plan un réseau sous pression de nœuds, réservoirs, cuves, canalisations, pompes et réducteurs de pression ; CivilCraft calcule les charges, les pressions et les débits (Hazen–Williams, réseaux maillés), le débit disponible pour un incendie et une journée de consommation. Fonction expérimentale ; chaque résultat doit être vérifié par un ingénieur.
 keywords: eau, réseau d'eau potable, distribution d'eau, réseau sous pression, canalisation sous pression, réseau maillé, hazen-williams, coefficient C, perte de charge, pression résiduelle, débit incendie, bouche d'incendie, consommation, nœud, réservoir, cuve, pompe, courbe de pompe, réducteur de pression, prv, clapet anti-retour, période étendue, epanet, inp, vitesse
-from: df46bf6d
+from: e698139e
 ---
 
 Les réseaux d'eau potable forment la partie sous pression d'un site : des canalisations toujours pleines, dans lesquelles l'eau est poussée par un réservoir, une cuve ou une pompe. CivilCraft calcule la charge et la pression à chaque nœud et le débit dans chaque canalisation, y compris dans les réseaux maillés où l'eau peut emprunter plusieurs chemins. Cette fonction reste en laboratoire pendant sa vérification.

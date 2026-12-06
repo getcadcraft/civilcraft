@@ -2,7 +2,7 @@
 title: Wasserleitungen: Drücke, Durchflüsse und Löschwasser
 summary: Ein Drucknetz aus Knoten, Behältern, Tanks, Rohren, Pumpen und Druckminderventilen im Plan zeichnen; CivilCraft berechnet die Druckhöhen, Drücke und Durchflüsse (Hazen–Williams, vermaschte Netze), den für einen Brand verfügbaren Durchfluss und einen Bedarfstag. Ein Labor-Feature; jedes Ergebnis braucht die Prüfung durch einen Ingenieur.
 keywords: Wasser, Wasserleitung, Wasserverteilung, Druckrohr, Druckleitung, vermaschtes Netz, hazen-williams, C-Faktor, Druckhöhenverlust, Restdruck, Löschwasser, Hydrant, Bedarf, Knoten, Behälter, Tank, Pumpe, Pumpenkennlinie, Druckminderventil, Rückschlagventil, erweiterte Zeitperiode, EPANET, inp, Geschwindigkeit
-from: df46bf6d
+from: e698139e
 ---
 
 Wasserleitungen sind die Druckseite eines Geländes: Rohre, die immer voll sind und durch einen Behälter, einen Tank oder eine Pumpe angetrieben werden. CivilCraft berechnet die Druckhöhe und den Druck an jedem Knoten sowie den Durchfluss in jedem Rohr, auch in vermaschten Netzen, in denen das Wasser mehr als einen Weg hat. Das Feature ist im Labor, während es geprüft wird.

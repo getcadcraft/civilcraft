@@ -2,7 +2,7 @@
 title: Kontrollo eksportin IFC sipas IDS të klientit
 summary: Ngarko skedarin .ids që të dha një klient ose autoritet rrugor dhe shiko çdo element të eksportuar që nuk e plotëson atë te Problemet.
 keywords: ids, specifikimi i dorëzimit të informacionit, buildingsmart, kërkesa, dorëzim, kontroll, validim, qa, eksporti ifc, ifc 4.3, aks, rrugë, prokurim
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## Çfarë do të bësh

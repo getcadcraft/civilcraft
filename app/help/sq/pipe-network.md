@@ -2,7 +2,7 @@
 title: Hartëzo një rrjet tubash gravitacional
 summary: Vizato vrapime tubash strukturë për strukturë, vendos rregullat e pjerrësisë, mbulesës dhe rënies, lër CivilCraft të vendosë kotat e fundit, dhe rregullo problemet që liston.
 keywords: ndërtuesi i strukturës, lloj strukture, strukturë drejtkëndëshe, pusetë, kapak, trashësi muri, artikull biblioteke, rrjet tubash, ujë shiu, fekale, kanalizim, struktura, pusete, hyrje, kotë fundi, mbulesë, pjerrësi, rënie, buzë, sump, tuba gravitacionalë
-from: 10a3c14d
+from: eec523bf
 ---
 
 Një projekt mban një rrjet tubash gravitacional, ujë shiu ose fekal. Ai përbëhet nga struktura (pusetë, hyrje) dhe tuba të drejtë midis tyre. Rrjedha shkon në drejtimin që vizaton. CivilCraft kontrollon çdo tub dhe strukturë sipas tre rregullave që cakton, dhe mund të vendosë çdo kotë fundi nga ato rregulla.

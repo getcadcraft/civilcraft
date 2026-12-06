@@ -15,7 +15,7 @@
  * come from help.<locale>.js beside help.js for the page's locale, then its language (es-MX, es), else help.js. A topic
  * still in English in a translated help says so (shell.help.untranslated).
  */
-import { detect, apply, describe, search, excerpt, LABELS, label } from './help-core.js';
+import { detect, apply, describe, search, excerpt, LABELS, label, wnOs, wnEdition, wnVersion, wnFetch, wnLoad, wnSave, wnFresh, renderMarkdown, WN_TOKEN_RE, WN_PERSONAL_FRESH } from './help-core.js';
 
 const T = (k, v) => (window.ccShellT ? window.ccShellT(k, v) : k);
 const LOCALE = (window.ccShellT && window.ccShellT.locale()) || document.documentElement.lang || 'en';
@@ -89,16 +89,63 @@ function localeUrls() {
   return out;
 }
 
+/** The URL a help file is asked for: the one "Save for offline" kept (with its own ?v=) when the page lists it, else this one. */
+function listedUrl(u) {
+  let listed = null;
+  try { listed = JSON.parse(document.getElementById('cc-offline').textContent).urls || null; } catch (_) { listed = null; }
+  const hit = listed && listed.find((x) => x.split('?')[0] === u.pathname);
+  return hit ? new URL(hit, location.href).href : u.href;
+}
+
+let helpUrl = null;        // the file the index came from (the chunks and the search text sit beside it)
+let helpLoc = 'en';
+const detail = new Map();  // PERF.60: name ('c3', 'search') → Promise of the file's default export
+let searchReady = false;
+
 async function ensureLoaded() {
   if (help || loadError) return;
   for (const url of localeUrls()) {
-    try { help = (await import(url)).default; return; } catch (_) { /* not translated: next, then English */ }
+    try { help = (await import(url)).default; helpUrl = url; break; } catch (_) { /* not translated: next, then English */ }
   }
-  try {
-    help = (await import('app-help')).default;
-  } catch (e) {
-    loadError = e;
+  if (!help) {
+    // 0.13 PERF.60: a build with the lean English index maps it as app-help-en (help.en.js: titles and search words; the topics' text comes by chunk)
+    try { const u = import.meta.resolve('app-help-en'); help = (await import(u)).default; helpUrl = u; } catch (_) { /* an older build: the whole module below */ }
   }
+  if (!help) {
+    try {
+      help = (await import('app-help')).default;
+    } catch (e) {
+      loadError = e;
+    }
+  }
+  if (help && help.lean) {
+    const m = /help\.(.+)\.js(?:\?|$)/.exec(new URL(helpUrl, location.href).pathname + '?');
+    helpLoc = m ? m[1] : 'en';
+    for (const t of help.topics) t.text = '';   // the search text comes in with the first search
+  }
+}
+
+/** A lean index's file beside it: help.<locale>.<name>.js (name c3 = the topics' text in chunk 3, search = every topic's plain text). */
+function detailOf(name) {
+  if (!detail.has(name)) {
+    const u = new URL(helpUrl, location.href);
+    u.pathname = u.pathname.replace(/help\.[^/]+\.js$/, 'help.' + helpLoc + '.' + name + '.js');
+    u.search = '';
+    detail.set(name, import(listedUrl(u)).then((m) => m.default, () => null));
+  }
+  return detail.get(name);
+}
+const needsHtml = (t) => !!help && help.lean === 1 && t.html === undefined && t.c !== undefined;
+async function ensureHtml(t) {
+  const d = await detailOf('c' + t.c);
+  const h = d && d[t.scope + '/' + t.slug];
+  t.html = typeof h === 'string' ? h : '';
+}
+async function ensureSearch() {
+  if (searchReady || !help || help.lean !== 1) return;
+  const d = await detailOf('search');
+  if (d) for (const t of help.topics) { const x = d[t.scope + '/' + t.slug]; if (typeof x === 'string') t.text = x; }
+  searchReady = true;
 }
 
 /** A section's heading: shell.help.section.<key> when translated, else the compiled (English) name. */
@@ -138,6 +185,12 @@ function build() {
     ui.ctxLine,
     ui.body,
   );
+  ui.wn = el('button', { type: 'button', class: 'help-link', 'data-whatsnew-open': '', onclick: openWhatsNew }, el('i', { class: 'bi bi-stars', 'aria-hidden': 'true' }), ' ' + T('shell.help.whatsnew'));
+  // owner 2026-12-06: the shared script also runs in the released 0.12.1 and older pages; the What's new entry belongs to dev builds and to 0.13 and newer only
+  if (!wnOn()) { wnEmpty = true; ui.wn.hidden = true; }
+  const kept = wnLoad(wnEnv().app);
+  if (kept && kept.data.releases.length === 0 && wnFresh(kept, wnEnv())) { wnEmpty = true; ui.wn.hidden = true; }
+  root.querySelector('.help-about').prepend(ui.wn, ' ');
   root.setAttribute('aria-labelledby', 'help-title');
   renderCtx(false);
 }
@@ -212,15 +265,25 @@ function render() {
   ui.back.disabled = history.length < 2;
   ui.home.disabled = st.view === 'index' && !ui.search.value.trim();   // 0.12: "All topics" on the index only re-drew the index (it looked dead); greyed there, live on a topic or a search
   ui.body.replaceChildren();
+  if (st.view === 'whatsnew') { renderWhatsNew(st); return; }
   if (loadError || !help) {
     ui.body.append(el('div', { class: 'help-empty' },
       el('p', { text: T('shell.help.none') }),
       el('p', {}, T('shell.help.none.tutorials') + ' ', el('a', { href: siteHref('/tutorials'), target: '_blank', rel: 'noopener' }, 'getcadcraft.com/tutorials'))));
     return;
   }
-  if (st.view === 'topic') renderTopic(st);
-  else if (st.view === 'search') renderSearch(st.q);
-  else renderIndex();
+  if (st.view === 'topic') {
+    const t = find(st.scope, st.slug);
+    if (t && needsHtml(t)) {   // PERF.60: the topic's text is in a chunk of the lean help; read it, then draw this view again
+      ui.body.append(el('p', { class: 'help-hint', 'aria-busy': 'true', text: '…' }));
+      ensureHtml(t).then(() => { if (history[history.length - 1] === st) render(); });
+      return;
+    }
+    renderTopic(st);
+  } else if (st.view === 'search') {
+    if (help.lean === 1 && !searchReady) ensureSearch().then(() => { if (history[history.length - 1] === st) render(); });   // titles and keywords answer now, the text a moment later
+    renderSearch(st.q);
+  } else renderIndex();
   refresh();
   ui.body.scrollTop = 0;
   if (st.hash) {
@@ -237,6 +300,8 @@ function topicLink(t, extra) {
 
 function renderIndex() {
   ui.body.append(el('h2', { class: 'help-h', text: help.name }));
+  if (!wnEmpty) ui.body.append(el('ul', { class: 'help-list' }, el('li', {}, el('a', { href: '#', class: 'help-topic-link', 'data-whatsnew-link': '', onclick: (e) => { e.preventDefault(); openWhatsNew(); } },
+    el('span', { class: 'help-topic-title', text: T('shell.help.whatsnew') }), el('span', { class: 'help-topic-sum', text: T('shell.help.whatsnew.sum') })))));
   const own = topicsOf(help.app);
   for (const key of Object.keys(help.sections)) {
     const list = own.filter((t) => t.section === key);
@@ -304,6 +369,72 @@ function wireLinks(scopeEl) {
 function openTopic(scope, slug, hash) {
   show({ view: 'topic', scope, slug, hash: hash || null });
   ui.body.focus({ preventScroll: true });
+}
+
+// ---------------------------------------------------------------- What's new (FX.470)
+// Not a topic of the build: the notes are asked of the site (GET /api/v1/whats-new) when the person opens this view, kept in localStorage for 18 hours (3 hours for the signed-in list, in memory)
+// and for offline use. Only app, version, system and edition are sent; a signed-in app also sends its account token in the Authorization header.
+
+const wnShell = () => { try { return JSON.parse(document.getElementById('cc-edition')?.textContent || 'null') || {}; } catch (_) { return {}; } };
+function wnEnv() {
+  const ed = wnShell();
+  const about = document.querySelector('[data-about]');
+  const app = root.dataset.app || ed.app || (about && about.dataset.app) || (help && help.app) || '';
+  const v = wnVersion(root.dataset.version || ed.version || document.querySelector('[data-about-version]')?.textContent || '');
+  return { app, version: v, os: wnOs(navigator, window.cadcraftDesktop), edition: app === 'supercadcraft' ? 'supercad' : wnEdition(window.ccEdition, ed.edition), locale: LOCALE, site: SITE };
+}
+function wnOn() { const v = wnEnv().version; if (v === 'dev') return true; const m = /^(\d+)\.(\d+)/.exec(v || ''); return !!m && (+m[1] > 0 || +m[2] >= 13); }
+const wnToken = () => { const a = window.ccAddonsAccount; const t = a && typeof a.signedIn === 'function' && a.signedIn() ? a.token : ''; return WN_TOKEN_RE.test(String(t || '')) ? t : ''; };
+const wnFlight = {};
+let wnEmpty = false;   // the last answer for this app had nothing to show
+const wnMem = {};   // this page only: { app: {data, personal} } (the person's own list is never written to storage)
+
+function openWhatsNew() {
+  if (!root.childElementCount) build();
+  show({ view: 'whatsnew', again: false });
+}
+async function wnGet(env, again) {
+  const token = wnToken();
+  const saved = wnLoad(env.app);
+  const mem = wnMem[env.app];
+  const needPersonal = !!token && !(mem && mem.asked && Date.now() - mem.at < WN_PERSONAL_FRESH);
+  if (!again && wnFresh(saved, env) && !needPersonal) return { data: saved.data, personal: (mem && mem.personal) || [], saved: false };
+  if (navigator.onLine === false || !env.app) return saved ? { data: saved.data, personal: [], saved: true } : null;
+  const flight = wnFlight[env.app] || (wnFlight[env.app] = wnFetch(env, token).finally(() => { delete wnFlight[env.app]; }));   // a re-draw while the answer is on its way (add-ons adding topics) must not ask twice
+  const r = await flight;
+  if (!r.ok) return saved ? { data: saved.data, personal: [], saved: true } : null;
+  const { personal, ...pub } = r.data;
+  wnSave(env.app, { at: Date.now(), version: env.version, locale: env.locale, data: pub });
+  wnMem[env.app] = { asked: true, at: Date.now(), personal: Array.isArray(personal) ? personal : [] };
+  return { data: pub, personal: wnMem[env.app].personal, saved: false };
+}
+function renderWhatsNew(st) {
+  ui.back.disabled = history.length < 2;
+  ui.home.disabled = false;
+  const env = wnEnv();
+  ui.body.append(el('h2', { class: 'help-h', text: T('shell.help.whatsnew') }), el('p', { class: 'help-hint', 'aria-busy': 'true', text: T('shell.help.whatsnew.loading') }));
+  wnGet(env, st.again).then((res) => {
+    if (history[history.length - 1] !== st) return;
+    ui.body.replaceChildren(el('h2', { class: 'help-h', text: T('shell.help.whatsnew') }));
+    if (res && !res.data.releases.length) {   // the site has nothing for this app and edition: say so, and take the entries away (nothing to show = nothing offered)
+      ui.wn.hidden = true; wnEmpty = true;
+      ui.body.append(el('p', { class: 'help-hint', 'data-whatsnew-state': 'empty', text: T('shell.help.whatsnew.empty') })); return;
+    }
+    if (!res) { ui.body.append(el('p', { class: 'help-hint', 'data-whatsnew-state': 'none', text: T('shell.help.whatsnew.offline') })); return; }
+    if (res.saved) ui.body.append(el('p', { class: 'help-hint', 'data-whatsnew-state': 'saved', text: T('shell.help.whatsnew.saved') }));
+    if (res.personal.length) {
+      ui.body.append(el('h3', { class: 'help-sec', text: T('shell.help.whatsnew.personal') }), el('ul', { class: 'help-list', 'data-whatsnew-personal': '' },
+        res.personal.map((p) => el('li', {}, /^https:\/\/getcadcraft\.com\//.test(String(p.url)) ? el('a', { href: p.url, target: '_blank', rel: 'noopener', text: String(p.text) }) : String(p.text)))));
+    }
+    for (const rel of res.data.releases) {
+      const body = renderMarkdown(rel.markdown, { app: help ? help.app : '', common: help ? help.common : '', site: SITE || 'https://getcadcraft.com' });
+      if (help) wireLinks(body);
+      ui.body.append(el('h3', { class: 'help-sec', text: rel.title }), rel.published ? el('p', { class: 'help-crumb', text: T('shell.help.whatsnew.published', { date: rel.published }) }) : null, body);
+    }
+    ui.body.append(el('p', { class: 'help-web' }, el('button', { type: 'button', class: 'help-link', onclick: () => show({ view: 'whatsnew', again: true }, true) }, T('shell.help.whatsnew.again'))),
+      el('p', { class: 'help-hint', text: T('shell.help.whatsnew.privacy') }));
+    refresh();
+  });
 }
 
 // ---------------------------------------------------------------- open / close
@@ -384,5 +515,5 @@ if (root) {
   window.addEventListener('resize', () => { if (!root.hidden) placeUnderBar(); });
   // topics() / load(): the command palette (app-palette.js) searches the topics; load() fetches them without opening.
   const topics = () => (help ? allTopics().map((t) => ({ scope: t.scope, slug: t.slug, title: t.title, summary: t.summary, keywords: t.keywords })) : []);
-  window.cadcraftHelp = { open, close, toggle, addTopics, load: ensureLoaded, topics };
+  window.cadcraftHelp = { open, close, toggle, addTopics, load: ensureLoaded, topics, whatsNew: async () => { await open(); openWhatsNew(); } };
 }

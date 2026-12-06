@@ -2,7 +2,7 @@
 title: Layihənin koordinat sistemini təyin edin
 summary: Geodeziyanın hansı koordinat sistemində olduğunu bildirin ki, CivilCraft enlik və uzunluğu göstərsin, GIS fayllarını və xəritə qatlarını yerləşdirsin və .prj faylları yazsın. Kodla, adla, koordinatların özü ilə və ya .prj faylından seçin.
 keywords: koordinat sistemi, crs, epsg, srid, ştat müstəvisi, spcs, utm, nad83, wgs 84, proyeksiya, prj, wkt, datum, enlik, uzunluq, lat long, coğrafi, şəbəkə, georeferens, koordinat sistemini təyin et
-from: 964250e2
+from: 59e0938e
 ---
 
 Layihənin koordinatları siz onların nəyi bildirdiyini deyənə qədər sadəcə ədədlərdir. Koordinat sistemini təyin etmək **heç nəni köçürmür**: CivilCraft-a deyir ki, məsələn, E 6,150,000 N 2,080,000 US survey feet-də California zona 6 ştat müstəvi koordinatlarıdır. Bunu bildikdən sonra:

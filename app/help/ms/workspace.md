@@ -2,7 +2,7 @@
 title: Skrin, bahagian demi bahagian
 summary: Lawatan setiap bar dan panel dalam CivilCraft mengikut nama pada skrin, dari bar alat hingga bar status.
 keywords: antara muka, skrin, bar alat, panel, sifat, bar status, paparan profil, reka letak, lawatan, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft mempunyai satu skrin. Tiada tab dan tiada reka letak. Panel sisi boleh dialihkan, dilekapkan atau dipindahkan ke tetingkap sendiri: lihat [Susun panel dan guna monitor kedua](common:arrange-panels). Dari atas ke bawah dan kiri ke kanan:

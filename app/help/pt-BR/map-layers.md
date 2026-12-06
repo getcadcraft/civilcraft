@@ -2,7 +2,7 @@
 title: Mostrar camadas de mapa sob a planta
 summary: Coloque uma imagem georreferenciada, ladrilhos de mapa, um servidor WMS ou WMTS ou um serviço de mapas sob a planta como contexto do local, com a configuração de internet, opacidade, ordem e atribuição.
 keywords: camadas de mapa, mapa base, plano de fundo, aérea, ortofoto, imagem, satélite, raster, world file, pgw, jgw, tfw, wld, geotiff, imagem georreferenciada, xyz, ladrilhos, mosaico, wms, wmts, getcapabilities, serviço de mapas, rest, mapserver, imageserver, usgs, national map, atribuição, opacidade
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Camadas de mapa são imagens desenhadas sob o seu projeto: uma foto aérea com o seu world file, ou mapas de servidores da internet. São apenas contexto do local na tela: elas **não** entram nas plotagens em PDF, nas exportações DXF ou DWG, nem na vista 3D.

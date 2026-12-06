@@ -44,7 +44,7 @@ export const PAR = Object.freeze({
 export const P_IN_MEP = 30.974 / (55.845 + 30.974 + 4 * 15.999);
 export const SOURCES = {
   model: 'Henze et al., Activated Sludge Model No. 2d, Water Sci. Technol. 39(1) 165-182 (1999); IWA STR 9 (2000). Not read: matrix and values from QSDsan, which cites it.', // i18n-ignore: literature citation
-  values: 'QSDsan (University of Illinois/NCSA licence) _asm2d.tsv, _asm2d.py class ASM2d defaults and rhos_asm2d, _components.tsv; read 2026-11-21. -3.45 g Fe(OH)3 per g P precipitated is the tsv value.', // i18n-ignore: literature citation
+  values: 'QSDsan (University of Illinois/NCSA license) _asm2d.tsv, _asm2d.py class ASM2d defaults and rhos_asm2d, _components.tsv; read 2026-11-21. -3.45 g Fe(OH)3 per g P precipitated is the tsv value.', // i18n-ignore: literature citation
   continuity: 'The "?" entries solved from continuity of COD (O2 -1, N2 -24/14, NO3 -64/14 g COD/g N), N, P (FePO4 30.974/150.815 g P/g) and charge (SA -1/64 per g COD, NH4 +1/14 and NO3 -1/14 per g N, PO4 -1.5/30.974 per g P (50 % H2PO4-, 50 % HPO4 2-), XPP -1/30.974 per g P, HCO3 -1 per mol).',
 };
 export const REVIEW = { state: 'not confirmed against the primary paper', note: 'ASM2d values come from QSDsan, which cites Henze et al. (1999/2000), not from the report itself. A person with the IWA report should compare the matrix and the parameter table before design use.' };

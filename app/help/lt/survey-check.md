@@ -2,7 +2,7 @@
 title: Patikrinti geodezinį brėžinį importuojant
 summary: Skaityti aukščius, užrašytus tekstu arba blokų atributais, kaip geodezinius taškus ir patikrinti DWG ar DXF dėl klaidingų vienetų, nesančios koordinačių sistemos, vietos toli nuo pradžios taško, plokščių horizontalių, keistų aukščių ir dvigubų taškų prieš kuriant žemę.
 keywords: geodezinė patikra, importo patikra, geodeziniai aukščiai, taškiniai aukščiai, aukščiai tekstu, atributai, vienetai, koordinačių sistema, toli nuo pradžios taško, horizontalės ties nuliu, nukrypę taškai, dublikatai, problemos, kraštovaizdžio architektas, geodezinis brėžinys
-from: d46acd24
+from: 32563ff1
 ---
 
 Geodezinis brėžinys gali atrodyti teisingai ir vis tiek būti neteisingas žemei: jo vienetai gali būti spėjami, horizontalės gali gulėti plokščios ties 0 aukščiu, o aukščiai gali būti užrašyti tekstu, kuris visai nėra geometrija. **Geodeziniai aukščiai ir patikra** skyrius {{ui:Linework}} dialoge (žr. [Atidaryti DWG ar DXF kaip linijinę grafiką](topic:open-dwg-dxf)) nuskaito tuos aukščius ir pasako, kas atrodo neteisinga, prieš ką nors pridedant.

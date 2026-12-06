@@ -2,7 +2,7 @@
 title: Export údajov o skutočnom vyhotovení pre GIS
 summary: Odovzdajte body merania, vrstevnice, trasy, plošiny, potrubia a objekty mestskému alebo okresnému oddeleniu GIS ako shapefile, GeoPackage, GeoJSON alebo KML, v mriežkových súradniciach súradnicového systému projektu.
 keywords: gis, export, kml, kmz, google earth, skutočné vyhotovenie, as-built, shapefile, shp, zip, geopackage, gpkg, geojson, potrubia, objekty, inžinierske siete, mesto, okres, mriežka, terén, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Mnohé mestá a okresy pri uzavretí projektu žiadajú údaje o skutočnom vyhotovení vo formáte GIS: kde boli potrubia a objekty uložené, konečné sklony, os cesty. **GIS › Export** zapíše to, čo CivilCraft drží, ako hladiny GIS, jednu pre každý druh objektu.

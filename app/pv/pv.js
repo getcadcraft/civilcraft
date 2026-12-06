@@ -38,14 +38,14 @@ const unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / 
 // ------------------------------------------------------------------------------------------------ modules and inverters
 /** A generic module. The numbers are typical of a ~400 Wp silicon module and are NOT from any maker's datasheet: type yours. */
 export const STARTER_MODULE = Object.freeze({
-  id: 'starter-400', name: 'Generic 400 Wp (starter values, not a maker\'s datasheet)', starter: true,
+  id: 'starter-400', name: 'Generic 400 Wp (starter values, not a maker\'s datasheet)', starter: true, // i18n-ignore: stored starter name; the page shows pv.module.starter
   wp: 400, voc: 49.5, vmp: 41.0, isc: 10.3, imp: 9.76,
   betaVoc: -0.0028, betaVmp: -0.003, gammaPmax: -0.0035, alphaIsc: 0.0005,   // per kelvin, as fractions (−0.28 %/K …)
   noct: 45, lengthMm: 1722, widthMm: 1134, thicknessMm: 30, iamB0: 0.05,
 });
 /** A generic string inverter. Starter values, not a maker's datasheet. */
 export const STARTER_INVERTER = Object.freeze({
-  id: 'starter-5k', name: 'Generic 5 kW inverter (starter values, not a maker\'s datasheet)', starter: true,
+  id: 'starter-5k', name: 'Generic 5 kW inverter (starter values, not a maker\'s datasheet)', starter: true, // i18n-ignore: stored starter name; the page shows pv.inverter.starter
   pacKw: 5, vdcMax: 600, mpptMin: 120, mpptMax: 500, mppts: 2, idcMax: 13, iscMax: 18, eta: 0.97, vac: 240, phases: 1,
 });
 

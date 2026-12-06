@@ -2,7 +2,7 @@
 title: Východiskové hodnoty a zástupné hodnoty
 summary: Všetky hodnoty, s ktorými CivilCraft začína, pre nové projekty, zobrazenie, osi trasy a profily, plošiny, koridory, potrubné siete, zemné práce a vykreslenie, a ktoré z nich sú zástupné a treba ich nahradiť.
 keywords: východiskové hodnoty, nastavenia, počiatočné hodnoty, zástupné hodnoty, návrhové kritériá, normy, pravidlá, predpoklady
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft nemá dialógové okno nastavení ani šablónu. Toto sú hodnoty, s ktorými veci začínajú. Hodnoty označené **zástupná hodnota** nie sú prevzaté z nijakej normy: nahraďte ich kritériami svojho projektu, skôr než sa spoľahnete na kontrolu alebo množstvo.

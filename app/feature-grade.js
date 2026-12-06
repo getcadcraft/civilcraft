@@ -46,7 +46,9 @@ export function planLength(f) {
   return L;
 }
 
-export function samples(f, { from = 0, to = Infinity, spacing = 0 } = {}) {
+export function samples(f, { from = 0, to = Infinity, spacing = 0, fan = 0 } = {}) {
+  // fan = +1 / -1 (the side the work goes to, as `side`): at an OUTSIDE corner on that side the work line is not one mitre but a fan of
+  // rays on an arc about the vertex, so a slope swept round a sharp corner leaves a rounded daylight line (FX.776, his Figure 4a).
   const P0 = flatten(f), P = [];
   for (const p of P0) if (!P.length || Math.hypot(p.x - P[P.length - 1].x, p.y - P[P.length - 1].y) > 1e-12) P.push(p);
   if (P.length < 2) return [];
@@ -69,8 +71,15 @@ export function samples(f, { from = 0, to = Infinity, spacing = 0 } = {}) {
     else {   // a vertex inside the stretch: the bisector of the two pieces' normals
       const n0 = segN(k), n1 = segN(k + 1), bx = n0.x + n1.x, by = n0.y + n1.y, bl = Math.hypot(bx, by);
       const c = bl > 1e-9 ? (bx * n1.x + by * n1.y) / bl : 0;
-      if (c < 0.1) out.push({ d: D[k + 1], x: P[k + 1].x, y: P[k + 1].y, z: P[k + 1].z, nx: n0.x, ny: n0.y, m: 1, sharp: true });
-      else out.push({ d: D[k + 1], x: P[k + 1].x, y: P[k + 1].y, z: P[k + 1].z, nx: bx / bl, ny: by / bl, m: 1 / c });
+      const turn = Math.atan2(n0.x * n1.y - n0.y * n1.x, n0.x * n1.x + n0.y * n1.y);   // the angle the normal turns through (+ = counter-clockwise)
+      // right-hand normals turn counter-clockwise when the line turns left, and the right side is then the outside of the corner
+      const outside = fan && fan * turn > 0.02;
+      if (outside) {
+        const nf = Math.max(2, Math.ceil(Math.abs(turn) / (Math.PI / 18)));   // a ray about every 10 degrees
+        const a0 = Math.atan2(n0.y, n0.x);
+        for (let j = 0; j <= nf; j++) { const an = a0 + (turn * j) / nf; out.push({ d: D[k + 1], x: P[k + 1].x, y: P[k + 1].y, z: P[k + 1].z, nx: Math.cos(an), ny: Math.sin(an), m: 1, fan: true }); }
+      } else if (c < 0.1) out.push({ d: D[k + 1], x: P[k + 1].x, y: P[k + 1].y, z: P[k + 1].z, nx: n0.x, ny: n0.y, m: 1, sharp: true });
+      else out.push({ d: D[k + 1], x: P[k + 1].x, y: P[k + 1].y, z: P[k + 1].z, nx: bx / bl, ny: by / bl, m: 1 / c, corner: Math.acos(Math.min(1, c)) });
     }
   }
   return out;
@@ -81,13 +90,32 @@ export function slopeToSurface(f, surface, { side = 1, from = 0, to = Infinity, 
   if (!(slope0 > 0) || !(slope1 > 0) || !fin(slope0) || !fin(slope1)) { out.problem = 'slope'; return out; }
   if (!surface) { out.problem = 'surface'; return out; }
   const L = planLength(f), a = Math.max(0, fin(from) ? from : 0), b = Math.min(L, fin(to) ? to : L);
-  const S = samples(f, { from: a, to: b, spacing: spacing > 0 ? spacing : Math.max((b - a) / 40, 1e-6) });
-  if (S.length < 2) { out.problem = 'range'; return out; }
   const sgn = side < 0 ? -1 : 1;
-  for (const s of S) {
+  const S = samples(f, { from: a, to: b, spacing: spacing > 0 ? spacing : Math.max((b - a) / 40, 1e-6), fan: sgn });
+  if (S.length < 2) { out.problem = 'range'; return out; }
+  // FX.776: an INSIDE corner (the work side is the inside of the turn): the slopes of the two legs cut each other at the mitre ray, so the
+  // rays of either leg that would run on past the other leg's daylight line (closer to the corner than reach x tan(half the turn)) are left
+  // out, and the daylight line meets itself cleanly at the corner instead of doubling back.
+  const skip = new Set();
+  const rayOf = new Map();
+  S.forEach((s, i) => {
+    const H = slope0 + ((slope1 - slope0) * (s.d - a)) / (b - a);
+    rayOf.set(i, castSlope(surface, { x: s.x, y: s.y }, sgn * s.nx, sgn * s.ny, s.z, H, H, { rate: 1 / s.m, step: Math.max(H * 0.05, 0.05) }));
+  });
+  S.forEach((c, ci) => {
+    if (!c.corner || c.m <= 1.0000001) return;
+    const r = rayOf.get(ci);
+    if (!r || r.kind === 'off' || r.kind === 'flat') return;
+    // the mitre ray is on the inside only when the work side is the inside of the turn: the outside has a fan instead, so here m > 1 and no fan
+    const w = (r.d / c.m) * Math.tan(c.corner);
+    S.forEach((o, oi) => { if (oi !== ci && !o.corner && !o.fan && !o.sharp && Math.abs(o.d - c.d) < w - 1e-9) skip.add(oi); });
+  });
+  for (let si = 0; si < S.length; si++) {
+    if (skip.has(si)) continue;
+    const s = S[si];
     const H = slope0 + ((slope1 - slope0) * (s.d - a)) / (b - a);
     // along a mitre the slope climbs more slowly per unit travelled (rate = 1 / m), so it stays H:1 square to the segments
-    const r = castSlope(surface, { x: s.x, y: s.y }, sgn * s.nx, sgn * s.ny, s.z, H, H, { rate: 1 / s.m, step: Math.max(H * 0.05, 0.05) });
+    const r = rayOf.get(si);
     out.rays.push({ d: s.d, kind: r.kind, len: r.d, H });
     if (r.kind === 'off') { out.missed++; continue; }
     out.base.push({ x: s.x, y: s.y, z: s.z });

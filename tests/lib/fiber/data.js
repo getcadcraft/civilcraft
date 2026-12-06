@@ -8,6 +8,7 @@
  * No transceiver figures are in here: a link is checked against the figures on YOUR transceiver's data sheet (or a PON loss class below).
  */
 const cite = (id, std, clause, readIn, what, checked) => ({ id, std, clause, readIn, what, checked });
+// i18n-ignore-start: citation, as written (standard, clause, where it was read, what the figure is); shown as the source line of a figure
 export const CITES = {
   method: cite('fb.method', 'ITU-T G.652 (08/2024)', 'Appendix I.1, equation (I-1)', 'the Recommendation itself', 'Link attenuation = fiber + splices + connectors, with a margin for later changes', true),
   g652: cite('fb.g652', 'ITU-T G.652 (08/2024)', 'Table 2 (G.652.D), cable attributes', 'the Recommendation itself', 'Highest cabled attenuation: 0.40 dB/km from 1310 to 1625 nm, 0.30 dB/km from 1530 to 1565 nm (not for indoor, drop or jumper cable)', true),
@@ -17,9 +18,10 @@ export const CITES = {
   g984: cite('fb.g984', 'ITU-T G.984.2 (08/2019)', 'Table 2a (classes A, B, C), Table A.2 (B+), Table V.3 (C+)', 'the Recommendation itself', 'GPON optical path loss classes: lowest and highest loss', true),
   g987: cite('fb.g987', 'ITU-T G.987.2 (02/2023)', 'Table 6-1', 'the Recommendation itself', 'XG-PON optical path loss classes: lowest and highest loss', true),
   tia: cite('fb.tia', 'ANSI/TIA-568.3-D', '', 'a Fluke Networks reference poster that says its figures are taken from the standard, and The Fiber Optic Association\'s pages', 'Highest cabled attenuation by fiber type, 0.75 dB a connector pair, 0.3 dB a splice', false),
-  tia598: cite('fb.tia598', 'ANSI/TIA-598-C', '', 'The Fiber Optic Association, colour code cross-reference', 'The twelve fiber and tube colours in order; 13 to 24 carry a black tracer', false),
-  din: cite('fb.din', 'IEC 60304 / DIN VDE 0888', '', 'The Fiber Optic Association, colour code cross-reference (another public source says IEC 60304 fixes the colours, not their order)', 'The twelve colours in the order used with DIN VDE 0888', false),
+  tia598: cite('fb.tia598', 'ANSI/TIA-598-C', '', 'The Fiber Optic Association, color code cross-reference', 'The twelve fiber and tube colors in order; 13 to 24 carry a black tracer', false),
+  din: cite('fb.din', 'IEC 60304 / DIN VDE 0888', '', 'The Fiber Optic Association, color code cross-reference (another public source says IEC 60304 fixes the colors, not their order)', 'The twelve colors in the order used with DIN VDE 0888', false),
 };
+// i18n-ignore-end
 
 /** Sets of figures to fill a link with. att dB/km, splice dB, connector dB (a mated pair). cites = ids above. */
 export const PRESETS = {

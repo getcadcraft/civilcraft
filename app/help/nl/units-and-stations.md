@@ -2,7 +2,7 @@
 title: Eenheden, stationeringen en getalnotaties
 summary: Feet- en meterprojecten, hoe stationeringen, hellingen, taluds, richtingen, oppervlakten, volumes en leidingdiameters worden geschreven en getypt, en wat het wijzigen van eenheden doet.
 keywords: lengte typen, rekenen, rekenmachine, som, breuk, feet en inches, 4+7/16, eenheden, feet, US survey feet, meter, metrisch, imperiaal, stationsnotatie, stationering, helling, procent, talud, h:v, richting, kubieke yard, diameter
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Projecteenheden

@@ -2,7 +2,7 @@
 title: Đơn vị, cọc và định dạng số
 summary: Dự án theo feet và mét, cách ghi và nhập cọc, độ dốc, phương vị, diện tích, thể tích và kích thước ống, cùng ảnh hưởng của việc đổi đơn vị.
 keywords: nhập chiều dài, phép tính, máy tính, tổng, phân số, feet và inch, 4+7/16, đơn vị, feet, US survey feet, mét, hệ mét, hệ Anh, định dạng cọc, đánh cọc, độ dốc, phần trăm, mái dốc, h:v, phương vị, yard khối, đường kính
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Đơn vị dự án

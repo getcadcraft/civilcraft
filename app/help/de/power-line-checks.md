@@ -2,7 +2,7 @@
 title: Prüfungen für Freileitungen
 summary: Was CivilCraft bei jeder Leitung und jedem Kabel prüft, immer aktuell: Abstände, Phasenabstand, Ausschwenkung, Abhebung, Mastlasten und Dimensionierung, Armaturen, Abspannungen, Fundamente, fehlende Daten, Verbindungen, Überlast und Spannungsabfall.
 keywords: Prüfungen, Abstand, Bodenabstand, Hindernis, Kreuzung, Phasenabstand, Isolatorausschwenkung, Abhebung, Mastlast, Nennlast, Dimensionierung, Fundament, Abspannung, Armatur, Traverse, Spannungsabfall, Überlast, fehlende Daten, nicht verbunden
-from: e6a0da47
+from: 414c878e
 ---
 
 **Prüfungen** im Bereich Freileitungen listet jedes Problem auf: rot für Fehler, gelb für Warnungen. Klicken Sie auf eine Prüfung, um die Leitung, den Mast, das Kabel oder das Betriebsmittel auszuwählen, um die es geht. Versagende Maste und Felder werden im Plan rot eingekreist, solange der Arbeitsbereich geöffnet ist.

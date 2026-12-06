@@ -2,7 +2,7 @@
 title: Ipakita ang map layer sa ilalim ng plano
 summary: Ilagay ang georeferenced na larawan, map tile, WMS o WMTS server o map service sa ilalim ng plano bilang site context, kasama ang internet setting, opacity, pagkakasunod-sunod at attribution.
 keywords: map layers, basemap, base map, background, aerial, orthophoto, imagery, satellite, raster, world file, pgw, jgw, tfw, wld, geotiff, georeferenced na larawan, xyz, tiles, slippy map, wms, wmts, getcapabilities, map service, rest, mapserver, imageserver, usgs, national map, attribution, opacity
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Ang map layer ay mga larawang iginuguhit sa ilalim ng disenyo mo: aerial photo kasama ang world file nito, o mga mapa mula sa server sa internet. Site context lamang ang mga ito sa screen: **hindi** ang mga ito nasa PDF plot, DXF o DWG export, o sa 3D view.

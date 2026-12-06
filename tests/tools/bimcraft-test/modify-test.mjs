@@ -6,7 +6,7 @@
  */
 import path from 'node:path';
 
-export async function modifyMode({ APP, WebIFC, IfcModel, quiet }) {
+export async function modifyMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   let bad = 0;
   const ok = (cond, label, detail = '') => { if (!cond) bad++; console.log((cond ? '  ok   ' : '  FAIL ') + label + (!cond && detail ? ' (' + detail + ')' : '')); };
   const near = (a, b, e = 0.01) => Math.abs(a - b) <= e;
@@ -125,6 +125,7 @@ export async function modifyMode({ APP, WebIFC, IfcModel, quiet }) {
   let err = null;
   try { ed.modelChange(MM.moveElements([{ guid: 'nope', dx: 1, dy: 1 }])); } catch (e) { err = e; }
   ok(err && err.key === 'model.move.err.kind', 'an unknown element is refused');
+  bad += await (await import('./xform-test.mjs')).xformMode({ APP, ROOT, WebIFC, IfcModel, quiet });   // 0.12.2 FX.716: Rotate, Mirror, Pin, Array, copies
   console.log(bad ? `\n${bad} FAILED` : '\nall ok');
   return bad ? 1 : 0;
 }

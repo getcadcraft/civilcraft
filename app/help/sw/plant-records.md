@@ -2,7 +2,7 @@
 title: Rekodi za mimea, aina za kilimo na ukubwa uliotolewa
 summary: Orodha ya mimea ya mradi wako kama jedwali: aina za kilimo, ukubwa uliotolewa (chombo, mzizi wa mpira, mzingo, shina safi), msongamano, maelezo ya vipimo, CSV ndani na nje; kila mmea uliowekwa unataja ukubwa; alama za mimea kwa skeli, na alama zako mwenyewe na modeli zako za 3D.
 keywords: jedwali la mimea, hifadhidata ya mimea, aina ya kilimo, aina mbalimbali, ukubwa uliotolewa, chombo, mzizi wa mpira, mzizi mtupu, mzingo, shina safi, msongamano, mimea kwa kila mita ya mraba, vipimo, maelezo ya vipimo, alama ya mmea, bloku, alama yangu, mmea wa 3D, ngazi ya maelezo, skeli
-from: 12251beb
+from: 45a1647d
 ---
 
 Fungua {{ui:Jedwali la mimea}} kutoka menyu ya {{ui:Zaidi}} ya kikundi cha Mandhari, au kutoka sehemu ya Mimea. Kila safu ni rekodi ya mmea katika orodha ya mradi huu (rekodi kutoka orodha ya mimea hunakiliwa unapoiongeza). Kila mabadiliko hukaguliwa kama faili iliyoingizwa, na ni hatua moja ya Tendua.

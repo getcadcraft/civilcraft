@@ -2,7 +2,7 @@
 title: Načrtovanje vrta od začetka do konca
 summary: Deset korakov krajinskega arhitekta, od geodetskega posnetka do objavljenega kompleta, z navedbo, kaj delovno okolje krajinske ureditve za vsakega danes naredi in česa še ne naredi.
 keywords: vadnica, navodila, kako, načrtovanje krajinske ureditve, načrtovanje vrta, začetek, primer, vzorec, postopno, geodetski posnetek, črte, teren, sajenje, razpredelnica, listi, objava, en projekt
-from: 87900bf5
+from: 505abd96
 ---
 
 Krajinska ureditev se vrti v krogu: posnetek, skica, črte, teren, površine, kote, sajenje, razpredelnice, listi in spet nazaj. Tu je deset korakov, z navedbo, kaj za vsakega obstaja. Kjer ima korak vrzel, je ta navedena v razdelku **Še ni izdelano** na koncu in ni skrita v koraku.

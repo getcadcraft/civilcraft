@@ -2,7 +2,7 @@
 title: Ein Freispiegel-Rohrnetz anlegen
 summary: Regenwasser- oder Schmutzwasserleitungen Bauwerk für Bauwerk zeichnen, Ihr Gefälle, Ihre Überdeckung und Absturzregeln festlegen, CivilCraft die Sohlen setzen lassen und die gemeldeten Probleme beheben.
 keywords: Bauwerkserstellung, Bauwerkstyp, rechteckiges Bauwerk, Straßenablauf, Rahmen, Überdeckung, Wandstärke, Bibliothekselement, Rohrnetz, Regenwasser, Schmutzwasser, Kanal, Bauwerke, Schächte, Einläufe, Sohlen, Gefälle, Absturz, Deckelhöhe, Sumpf, Freispiegelrohre
-from: 10a3c14d
+from: eec523bf
 ---
 
 Ein Projekt enthält ein Freispiegel-Rohrnetz, Regenwasser oder Schmutzwasser. Es besteht aus Bauwerken (Schächte, Einläufe) und geraden Rohren zwischen ihnen. Der Abfluss läuft in die Richtung, in der Sie zeichnen. CivilCraft prüft jedes Rohr und jedes Bauwerk anhand von drei Regeln, die Sie festlegen, und kann alle Sohlen aus diesen Regeln setzen.

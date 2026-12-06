@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file: text written into the code_aster command and README files: solver-file text (the one message the panel shows is os-msg.js) */
 /**
  * os-aster.js — writes a structural or thermal study for code_aster as text files, and reads its text result listing back
  * (lib/opensolvers; suggestion 1309). DOM-free. code_aster is a separate program the person adds to their own computer and runs themselves
@@ -33,6 +34,7 @@
  *   asterFrames(parsed, mesh) → [{ label, freq, vtk }]   one frame an order number, in the shape os-vtk.js fieldList / surfaceOf read
  */
 import { safeName } from './os-geom.js';
+import { oserror } from './os-msg.js';
 import { DIRS, STRUCTURE_ROLES } from './os-setup.js';
 
 export const ASTER_VERSION = 'code_aster 17';
@@ -219,7 +221,7 @@ export function asterFrames(parsed, mesh) {
     const pointData = {}; let freq = null;
     for (const r of parsed.records.filter((x) => x.order === o)) {
       let top = -1; for (const k of r.values.keys()) if (k > top) top = k;
-      if (top >= n) throw new Error('The result has node ' + (top + 1) + ' but the mesh here has ' + n + ' nodes. Mesh with the element size the case was written with, then import again.');
+      if (top >= n) throw oserror('osaster.node_mismatch', { top: top + 1, n });
       if (r.freq !== null) freq = r.freq;
       const comps = r.comps || [], ix = (c) => comps.indexOf(c);
       if (ix('DX') >= 0 && ix('DY') >= 0 && ix('DZ') >= 0) {

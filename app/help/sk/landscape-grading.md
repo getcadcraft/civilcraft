@@ -2,7 +2,7 @@
 title: Úprava terénu pre krajinu
 summary: Plošiny, valy, vsakovacie priekopy a voľné úpravy terénu s bodovými výškami a vrstevnicami, ktoré ťaháte, s výkopom a násypom počítaným naživo, analýzou sklonov, šípkami toku a zátopami, to všetko v navrhovanom povrchu CivilCraft.
 keywords: oporný múr, oporné múry, zvislá strana, múr namiesto svahu, sklon strany, násyp, úprava terénu, úprava terénu pre krajinu, plošina, terasa, val, vsakovacia priekopa, bodová výška, bodová úroveň, vrstevnice, upraviť vrstevnice, výkop a násyp, zemné práce, analýza sklonov, prístupnosť, strmé svahy, šípky toku, odvodnenie, zátopy, mláky
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Všetko tu sa upraví do **navrhovaného povrchu** rovnakou úpravou, akou sa upravujú plošiny a koridory. **Jestvujúci terén** sa nikdy nemení a zemné práce ho počítajú celý. Ponuka {{ui:Úpravy terénu}} je v skupine Krajina.

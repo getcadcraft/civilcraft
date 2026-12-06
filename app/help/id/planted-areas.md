@@ -2,7 +2,7 @@
 title: Area tanam: hamparan rumput, bedengan, padang rumput, penutup tanah
 summary: Area tanam sebagai objek dengan susunan lapisan (tanah atas, mulsa, membran, tepi pembatas), campuran tanaman, dan elevasi akhir opsional; area ini memotong sendiri di sekitar perkerasan, dinding, dan anak tangga, serta memberikan luas bersih, volume, panjang tepi pembatas, dan jumlah tanaman.
 keywords: area tanam, hamparan rumput, rumput, bedengan, tepi, padang rumput, penutup tanah, tanah atas, mulsa, membran, kain gulma, tepi pembatas, elevasi akhir, kuantitas, luas bersih, potong
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Area}} di grup Lanskap menggambar **hamparan rumput**, **bedengan tanaman**, **padang rumput**, atau **penutup tanah**: klik sudutnya lalu tekan {{key:Enter}}. Bedengan atau penutup tanah dimulai terisi dengan tanaman yang dipilih di bagian Tanaman; hamparan rumput tidak memiliki tanaman.

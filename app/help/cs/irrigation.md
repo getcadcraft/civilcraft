@@ -2,7 +2,7 @@
 title: Návrh zavlažování
 summary: Pomůcka pro výpočty, ne autorizovaný návrh: hlavice, rozvodné potrubí, hlavní řad, ventily a kapkové linky na lokalitě; zóny nalezené z potrubí; tlaková ztráta podle Hazen–Williamse, nejnepříznivější hlavice, průtok a tlak oproti přívodu, intenzita srážek, doby zavlažování, pokrytí a kusovník.
 keywords: zavlažování, postřikovač, postřik, rotor, rotační tryska, bublátor, kapková závlaha, kapková linka, vypouštěč, ventil, zóna, stanice, řídicí jednotka, hlavní řad, rozvodné potrubí, místo napojení, přívod vody, tlak, psi, kpa, průtok, gpm, tlaková ztráta, hazen williams, intenzita srážek, doba zavlažování, pokrytí, tryska k trysce, kusovník
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

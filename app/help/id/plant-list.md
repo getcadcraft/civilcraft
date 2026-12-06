@@ -2,7 +2,7 @@
 title: Daftar tanaman
 summary: Sekitar 420 tanaman umum beriklim sedang dan Mediterania dengan ukuran, ketahanan, cahaya, dan air, dapat dicari dalam bahasa apa pun, ditambah daftar Anda sendiri yang disimpan bersama proyek.
 keywords: daftar tanaman, basis data tanaman, spesies, nama botani, nama umum, palet tanaman, daftar pembibitan, zona ketahanan, csv, impor tanaman, ekspor tanaman, tanaman saya, daftar pohon, daftar semak, tumbuhan, pustaka tanaman
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Bagian **Tanaman** di panel kiri mencantumkan setiap tanaman yang dapat Anda tempatkan. Klik satu untuk melihat ukurannya dan menjadikannya tanaman yang digunakan oleh **Tanaman**, **Bedengan**, dan **Pagar tanaman**.

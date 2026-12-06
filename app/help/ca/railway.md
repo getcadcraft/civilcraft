@@ -2,7 +2,7 @@
 title: Dissenya una via fèrria
 summary: Converteix un traçat en una via fèrria: transicions (clotoide, paràbola cúbica, Bloss, Helmert, sinus de mig període, sinus), peralt a cada corba amb el seu peralt d'equilibri, insuficiència i excés, límits de peralt i de geometria de la via com a avisos, aparells de via i encreuaments per punt quilomètric, una envolupant de gàlib recorreguda al llarg de la línia i una via amb carrils, travesses i un llit de balast construïda com a corredor, en planta, seccions, perfil, 3D i amidaments.
 keywords: ferrocarril, carril, via fèrria, via, tren, metro, tramvia, peralt, insuficiència de peralt, excés de peralt, peralt d'equilibri, transició, corba de transició, clotoide, paràbola cúbica, bloss, helmert, sinus de mig període, cosinus, ample, ample estàndard, ample ampli, ample mètric, ample estret, travessa, balast, sub-balast, plataforma de la via, berma, entreeixos de via, 60E1, 54E1, UIC60, 115RE, 136RE, pendent del peralt, variació del peralt, aparell de via, agulla, agulles, encreuament de vies, cor, número de cor, avanç, corba de tancament, velocitat en desviament, gàlib, envolupant de gàlib, gàlib d'obra, gàlib cinemàtic, andana, buit d'andana, entreeixos, pendent, acord vertical, radi mínim, peralt LandXML
-from: 99de9745
+from: f67a6f13
 ---
 
 Qualsevol traçat pot ser una via fèrria. Les seves corbes passen a tenir transicions de carril i un peralt (el peralt dels carrils), i el seu corredor es construeix com a via: carrils sobre travesses en un llit de balast, amb el terreny perfilat com una carretera. Els aparells de via i els encreuaments es col·loquen per punt quilomètric, i es pot recórrer una envolupant de gàlib al llarg de la línia i comprovar-la amb el que hi ha al costat de la via.

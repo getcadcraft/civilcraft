@@ -24,7 +24,7 @@ export const TOOLS = Object.freeze({
   klayout: { id: 'klayout', ranByUs: true, label: 'KLayout', programs: ['klayout'], version: ['-v'], licence: 'GPL-2.0-or-later', kinds: ['drc'] },
   sta: { id: 'sta', ranByUs: true, label: 'OpenSTA', programs: ['sta'], version: ['-version'], get licence() { return msg('chip.say.run.tools.licence_opensta'); }, kinds: ['synth'] },
   magic: { id: 'magic', ranByUs: true, label: 'Magic', programs: ['magic'], version: ['--version'], get licence() { return msg('chip.say.run.tools.licence_magic'); }, kinds: ['lvs'] },
-  netgen: { id: 'netgen', ranByUs: true, label: 'Netgen', programs: ['netgen', 'netgen-lvs'], version: ['-batch', 'quit'], licence: 'GPL (see its own licence file)', kinds: ['lvs'] },
+  netgen: { id: 'netgen', ranByUs: true, label: 'Netgen', programs: ['netgen', 'netgen-lvs'], version: ['-batch', 'quit'], licence: 'GPL (see its own license file)', kinds: ['lvs'] },
 });
 
 /** Program names the run script starts (plus `obj_dir/V<top>`, a program a Verilator step built inside the job folder). */

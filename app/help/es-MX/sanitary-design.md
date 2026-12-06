@@ -2,7 +2,7 @@
 title: Calcular los gastos de diseño sanitarios y revisar el colector
 summary: Introduzca los habitantes y el área que entran en cada pozo de visita de una red sanitaria; CivilCraft los suma aguas abajo en la red, calcula el gasto máximo con un factor pico e infiltración, y revisa la capacidad y la velocidad de cada tubería.
 keywords: sanitario, alcantarillado, alcantarillado sanitario, aguas residuales, gasto de diseño, gasto máximo, factor pico, harmon, babbitt, infiltración, población, por habitante, porcentaje de llenado, autolimpieza, velocidad, dimensionamiento de tuberías, hoja de diseño
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Los gastos de diseño sanitarios funcionan sobre la [red de tuberías](topic:pipe-network) cuando su {{ui:Tipo}} es {{ui:Sanitario}}. Sin nada seleccionado, el panel derecho muestra entonces **Gastos de diseño sanitarios**, donde una red pluvial muestra el drenaje pluvial.

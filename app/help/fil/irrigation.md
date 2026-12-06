@@ -2,7 +2,7 @@
 title: Disenyo ng irrigation
 summary: Calculation aid, hindi stamped na disenyo: heads, laterals, mainline, valves at drip lines sa site; mga zone na nahanap mula sa mga tubo; pressure loss sa pamamagitan ng Hazen–Williams, ang worst-case head, flow at pressure laban sa supply, precipitation rate, run time, coverage at bill of materials.
 keywords: irrigation, sprinkler, sprinklers, spray, rotor, rotary nozzle, bubbler, drip, dripline, emitter, valve, zone, station, controller, mainline, lateral, point of connection, water supply, pressure, psi, kpa, flow, gpm, friction loss, hazen williams, precipitation rate, run time, coverage, head to head, bill of materials
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

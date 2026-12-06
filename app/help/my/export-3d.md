@@ -2,7 +2,7 @@
 title: ဆိုက်ကို 3D ဖြင့် ထုတ်ရန်
 summary: 3D view က ပြနေသည်များကို အခြား 3D ပရိုဂရမ်များအတွက် GLB သို့မဟုတ် OBJ ဖိုင်အဖြစ် သိမ်းပါ၊ မီတာဖြင့်၊ Y up ဖြင့်၊ ဖိုင်က မှတ်ထားသော local origin ပတ်လည်တွင်။
 keywords: glb, gltf, obj, 3D ထုတ်ရန်, မော်ဒယ် ထုတ်ရန်, game engine, ကြည့်ရှုမှု, 3D ကြည့်စနစ်, မီတာ, y up, origin, local origin, state plane
-from: 07d23992
+from: 34696380
 ---
 
 3D view သည် ၎င်းပြသသည်ကို အခြား program တစ်ခုက ဖွင့်နိုင်သော 3D မော်ဒယ်အဖြစ် ထုတ်သည်: 3D viewer, modeler, game engine သို့မဟုတ် ကြည့်ရှုပုံဖော်ရေး tool။

@@ -2,7 +2,7 @@
 title: IFC ላክና አስመጣ
 summary: መላውን ፕሮጀክት በIFC 4.3፣ IFC4 ወይም IFC2x3 እንደ አንድ IFC ፋይል አስቀምጥ (አሰላለፎች፣ መንገዶች፣ የመሬት ስራዎች፣ ወለሎች፣ ግድግዳዎች፣ ቧንቧዎች)፣ እና IFC ፋይሎችን ለአሰላለፎቻቸውና ለወለሎቻቸው ክፈት።
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, አሰላለፍ, ifcalignment, መንገድ, ifcroad, የመሬት ስራዎች, tin, ርክክብ ሰነድ, ግዥ, export ifc, import ifc
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC ብዙ ሕዝባዊ ደንበኞች እንደ ርክክብ ሰነድ የሚጠይቁት ክፍት የመለወጫ ፎርማት ነው። CivilCraft መላውን ፕሮጀክት ወደ አንድ IFC ፋይል ይጽፋል፤ አሰላለፎችንና ወለሎችን ከIFC ፋይሎች መልሶ ያነባል።

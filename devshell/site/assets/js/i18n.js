@@ -18,6 +18,12 @@
  * {name} fills, or a plural object {"=0": …, "one": …, "other": …} chosen by the number in the fill `n`
  * (exact "=n" first, then the locale's CLDR category, then "other"). "{{" and "}}" are literal braces.
  * A key no file has comes back as the key itself and is remembered in missing() (tests fail on it).
+ *
+ * Deferred namespaces (0.13 PERF.55): the server may ship only the shell's keys and the keys a page reads at start, and list the rest
+ * in the catalog's `deferred` map ({"<first key segment>": "<url of a .json file with that group's keys>"}). The first t() or has()
+ * that asks for a key of such a group loads its file (a synchronous request for a small static file, so t() stays synchronous),
+ * lays it into the catalog and answers as if it had been there; preload() fetches groups ahead without blocking, and catalog()
+ * (what a Worker is handed) loads every group first. A page with no `deferred` map behaves exactly as before.
  */
 
 const KEY_RE = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
@@ -28,13 +34,13 @@ export const DEFAULT_LOCALE = 'en';
 export const RTL = new Set(['ar', 'arc', 'ckb', 'dv', 'fa', 'ha', 'he', 'khw', 'ks', 'ku', 'ps', 'sd', 'ug', 'ur', 'yi']);
 export const isRtl = (loc = locale()) => RTL.has(String(loc).split('-')[0]);
 
-let state = null;            // {locale, chain, strings}
+let state = null;            // {locale, chain, strings, deferred, loaded, loader}
 const missingKeys = new Set();
 const pluralCache = new Map();
 
 /** Use this catalog (tests, the dev shell, or a page without the embedded tag). */
-export function init({ locale = DEFAULT_LOCALE, chain = null, strings = {} } = {}) {
-  state = { locale, chain: chain || [locale], strings: strings || {} };
+export function init({ locale = DEFAULT_LOCALE, chain = null, strings = {}, deferred = null, loader = null } = {}) {
+  state = { locale, chain: chain || [locale], strings: strings || {}, deferred: deferred && typeof deferred === 'object' && Object.keys(deferred).length ? { ...deferred } : null, loaded: new Set(), loader, syncLoads: 0 };
   missingKeys.clear();
   if (typeof document !== 'undefined' && document.documentElement) {
     if (document.documentElement.lang !== locale) document.documentElement.lang = locale;
@@ -56,15 +62,85 @@ function boot() {
   return init(data);
 }
 
+/** The group a key belongs to: its first segment ("cmd.line.name" → "cmd"); null for a key with no dot. */
+const groupOf = (key) => { const i = String(key).indexOf('.'); return i > 0 ? key.slice(0, i) : null; };
+
+/** Lay a loaded group's keys into the catalog (never over a key already there: an add-on or pack may have set it). */
+function lay(s, group, data) {
+  s.loaded.add(group);
+  if (!data || typeof data !== 'object') return;
+  for (const k of Object.keys(data)) if (!Object.prototype.hasOwnProperty.call(s.strings, k)) s.strings[k] = data[k];
+}
+
+/** Lay a file's keys in and mark every group that points at the same file as read (several small groups share one file). */
+function layFile(s, url, group, data) {
+  lay(s, group, data);
+  for (const g of Object.keys(s.deferred)) if (s.deferred[g] === url) s.loaded.add(g);
+}
+
+/** Read one deferred group now (synchronously). A file that cannot be read leaves its keys missing, as a key no file has. */
+function loadGroup(s, group) {
+  if (s.loaded.has(group)) return;
+  const url = s.deferred[group];
+  let data = null;
+  try {
+    if (s.loader) data = s.loader(url, group);
+    else if (typeof XMLHttpRequest !== 'undefined') {
+      const x = new XMLHttpRequest();
+      x.open('GET', url, false);
+      x.send(null);
+      if (x.status === 200) data = JSON.parse(x.responseText);
+    }
+  } catch { data = null; }
+  s.syncLoads++;
+  layFile(s, url, group, data);
+}
+
+/** Make sure the group of this key is in the catalog (a no-op for a page with no deferred groups, a key already there, or a group already read). */
+function need(s, key) {
+  if (!s.deferred || Object.prototype.hasOwnProperty.call(s.strings, key)) return;
+  const g = groupOf(key);
+  if (g !== null && s.deferred[g] !== undefined && !s.loaded.has(g)) loadGroup(s, g);
+}
+
+/** Groups not read yet (empty for a page with no deferred groups). */
+export function pending() { const s = boot(); return s.deferred ? Object.keys(s.deferred).filter((g) => !s.loaded.has(g)) : []; }
+
+/** {groups, loaded, syncLoads}: how the deferred groups went on this page (tests and tools/perf read it). */
+export function loadStats() { const s = boot(); return { groups: s.deferred ? Object.keys(s.deferred).length : 0, loaded: s.loaded.size, syncLoads: s.syncLoads }; }
+
+/** Fetch groups ahead of their first use without blocking (a module that knows what it will read next calls this). Resolves when they are in. */
+export function preload(groups) {
+  const s = boot();
+  const want = (Array.isArray(groups) ? groups : [groups]).filter((g) => s.deferred && s.deferred[g] !== undefined && !s.loaded.has(g));
+  return Promise.all(want.map(async (g) => {
+    try {
+      const r = s.loader ? await s.loader(s.deferred[g], g) : await fetch(s.deferred[g], { credentials: 'same-origin' }).then((x) => (x.ok ? x.json() : null));
+      layFile(s, s.deferred[g], g, r);
+    } catch { layFile(s, s.deferred[g], g, null); }
+  })).then(() => undefined);
+}
+
 /** The locale the page runs in ("en", "es-MX", "en-XA" for the pseudo-locale). */
 export function locale() { return boot().locale; }
 
 /** Is there a string for this key (in any file of the chain)? */
-export function has(key) { return Object.prototype.hasOwnProperty.call(boot().strings, key); }
+export function has(key) { const s = boot(); need(s, key); return Object.prototype.hasOwnProperty.call(s.strings, key); }
 
 /** The catalog in use, {locale, chain, strings}, plain data to post to a Worker: a worker has no page and no #cc-lang tag,
  * so it calls init(catalog()) with what the page sends it (docs/LANG.md § Workers). */
-export function catalog() { const s = boot(); return { locale: s.locale, chain: [...s.chain], strings: s.strings }; }
+export function catalog() { const s = boot(); if (s.deferred) for (const g of Object.keys(s.deferred)) loadGroup(s, g); return { locale: s.locale, chain: [...s.chain], strings: s.strings }; }
+
+/** The catalog's strings as an object that reads a group when a key of it is looked at (for code that takes a whole table, as DetailCraft's problem checks do);
+ *  not for postMessage (a Worker gets catalog()). A page with no deferred groups gets the plain strings. */
+export function lazyStrings() {
+  const s = boot();
+  if (!s.deferred) return s.strings;
+  return new Proxy(s.strings, {
+    get(t, k) { if (typeof k === 'string') need(s, k); return t[k]; },
+    has(t, k) { if (typeof k === 'string') need(s, k); return k in t; },
+  });
+}
 
 /** Keys asked for that no file has (since init). */
 export function missing() { return [...missingKeys]; }
@@ -99,7 +175,8 @@ export function fill(text, vars = {}) {
 /** The string for key in the page's language, with fills. */
 export function t(key, vars = {}) {
   const s = boot();
-  const v = s.strings[key];
+  let v = s.strings[key];
+  if (v === undefined && s.deferred) { need(s, key); v = s.strings[key]; }
   if (v === undefined) { missingKeys.add(key); return key; }
   const text = typeof v === 'string' ? v : choosePlural(v, vars.n, s.locale);
   return fill(text ?? key, vars);
@@ -125,6 +202,6 @@ export function setLocale(loc) {
 
 // globalThis.ccI18n: how shared libraries (lib/dwg, lib/skp, libitem.js — docs/LANG.md § Shared libraries) reach the
 // page's language without importing this file; catalog() lets one hand it to its worker.
-const api = { t, has, locale, missing, init, setLocale, fill, choosePlural, pluralCategory, catalog, isRtl };
+const api = { t, has, locale, missing, init, setLocale, fill, choosePlural, pluralCategory, catalog, isRtl, preload, pending, loadStats, lazyStrings };
 if (typeof globalThis !== 'undefined' && !globalThis.ccI18n) globalThis.ccI18n = api;
 export default api;

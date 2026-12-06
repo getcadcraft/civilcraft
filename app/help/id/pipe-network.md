@@ -2,7 +2,7 @@
 title: Susun jaringan pipa gravitasi
 summary: Gambar ruas pipa drainase atau air limbah struktur demi struktur, atur aturan kemiringan, penutup, dan penurunan, biarkan CivilCraft menetapkan invert, dan perbaiki masalah yang didaftarnya.
 keywords: pembuat struktur, tipe struktur, struktur persegi, catch basin, bingkai, penutup, tebal dinding, item pustaka, jaringan pipa, drainase, air limbah, saluran, struktur, manhole, inlet, invert, kemiringan, penurunan, rim, sump, pipa gravitasi
-from: 10a3c14d
+from: eec523bf
 ---
 
 Proyek menampung satu jaringan pipa gravitasi, drainase atau air limbah. Jaringan itu terdiri dari struktur (manhole, inlet) dan pipa lurus di antaranya. Aliran mengikuti arah Anda menggambar. CivilCraft memeriksa tiap pipa dan struktur terhadap tiga aturan yang Anda atur, dan dapat mengatur setiap invert dari aturan tersebut.

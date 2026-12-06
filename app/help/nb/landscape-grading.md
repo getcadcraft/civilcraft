@@ -2,7 +2,7 @@
 title: Terrengforming for landskap
 summary: Plattformer, voller, grøfter og fri terrengforming med kotehøyder og høydekurver du drar, skjæring og fylling live, fallanalyse, avrenningspiler og vannansamling — alt i CivilCraft sin ferdige overflate.
 keywords: støttemur, støttemurer, vertikal side, mur i stedet for skråning, skråning per side, fyllingsskråning, terrengforming, landskapsterrengforming, plattform, terrasse, byggeplate, voll, haug, grøft, kotehøyde, høydekurver, rediger høydekurver, skjæring og fylling, jordarbeider, fallanalyse, tilgjengelighet, bratte skråninger, avrenningspiler, drenering, vannansamling, pytter
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Alt her planeres inn i **ferdig terreng** med samme planering som byggeplater og korridorer. **Eksisterende terreng** endres aldri, og Jordarbeider teller alt. Terrengforming-menyen ligger i gruppen Landskap.

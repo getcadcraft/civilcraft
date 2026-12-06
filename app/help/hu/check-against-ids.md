@@ -2,7 +2,7 @@
 title: Az IFC-export ellenőrzése az ügyfél IDS-ével
 summary: Töltse be az ügyféltől vagy a közútkezelőtől kapott .ids fájlt, és a Problémák panelen lássa az összes exportált elemet, amely nem felel meg neki.
 keywords: ids, information delivery specification, buildingsmart, követelmények, átadás, ellenőrzés, validálás, minőségbiztosítás, qa, ifc-export, ifc 4.3, nyomvonal, út, közbeszerzés
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## Mit fog csinálni

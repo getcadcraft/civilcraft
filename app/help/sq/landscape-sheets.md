@@ -2,7 +2,7 @@
 title: Fletët e peizazhit
 summary: Planet e mbjelljes, nivelimit dhe ujitjes me legjendat e tyre, dhe një fletë detajesh me prerje muresh, ndërtime shtresimesh dhe shkallë, si një PDF nga fletët e vetë CivilCraft.
 keywords: fletë peizazhi, plan mbjelljeje, plan nivelimi, plan ujitjeje, legjendë, tabela e bimëve, detaje, prerje muri, detaj shtresimi, shkallë, pdf, printim, grup vizatimesh
-from: 985bade6
+from: 7cba668c
 ---
 
 Peizazh › Më shumë › {{ui:Fletë peizazhi…}} krijon një PDF me fletët që zgjidhni:

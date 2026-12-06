@@ -106,6 +106,8 @@
   "regs.auth.community": "សហគមន៍",
   "regs.where.egress": "ទ្វារចេញ",
   "regs.where.guard": "របងការពារ",
+  "regs.where.door": "ទ្វារ",
+  "regs.where.ramp": "ជម្រាល",
   "regs.sheet.button": "សន្លឹកសង្ខេបក្រម",
   "regs.sheet.title": "សង្ខេបក្រម",
   "regs.sheet.file": "សង្ខេបក្រម",

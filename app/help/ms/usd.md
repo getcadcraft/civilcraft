@@ -2,7 +2,7 @@
 title: Eksport tapak 3D sebagai USD
 summary: Tulis paparan tapak 3D (permukaan, garisan, penjajaran, paip dan titik ukur) sebagai USD pada skala sebenar dan koordinat sebenar.
 keywords: usd, usda, usdc, usdz, openusd, eksport, 3d, tapak, permukaan, penjajaran, titik ukur, koordinat, pemasangan adegan
-from: e7be08ec
+from: 4dc192f0
 ---
 
 Dalam paparan 3D, {{ui:USD}} di sebelah {{ui:GLB}} dan {{ui:OBJ}} menulis apa yang dipaparkan oleh paparan itu sebagai USD.

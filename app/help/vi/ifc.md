@@ -2,7 +2,7 @@
 title: Xuất và nhập IFC
 summary: Lưu toàn bộ dự án thành một tệp IFC duy nhất theo IFC 4.3, IFC4 hoặc IFC2x3 (tuyến, đường, công tác đất, bề mặt, tường, đường ống), và mở tệp IFC để lấy tuyến và bề mặt.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, tuyến, ifcalignment, đường, ifcroad, công tác đất, tin, sản phẩm bàn giao, mua sắm, xuất ifc, nhập ifc
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC là định dạng trao đổi mở mà nhiều chủ đầu tư công yêu cầu như một sản phẩm bàn giao. CivilCraft ghi toàn bộ dự án vào một tệp IFC và đọc lại tuyến và bề mặt từ các tệp IFC.

@@ -2,7 +2,7 @@
 title: Dissenyar un jardí, de principi a fi
 summary: Els deu passos de l'arquitecte paisatgista, des de la topografia fins al joc publicat, amb el que fa avui l'espai de treball de Paisatgisme per a cadascun i el que encara no fa.
 keywords: tutorial, pas a pas, com es fa, disseny de paisatgisme, disseny de jardins, primers passos, exemple, mostra, pas per pas, topografia, línies, terreny, plantació, quadre, fulls, publicar, un sol projecte
-from: 87900bf5
+from: 505abd96
 ---
 
 Un projecte de paisatgisme va en cercle: topografia, esbós, línies, terreny, àrees, cotes, plantació, quadres, fulls, i tornar a començar. Aquests són els deu passos, amb el que hi ha per a cadascun. Quan un pas té un buit, es indica a **Encara no implementat** al final, i no s'amaga dins del pas.

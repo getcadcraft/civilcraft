@@ -2,7 +2,7 @@
 title: Sistemazione del terreno per il paesaggio
 summary: Piattaforme, terrapieni, fossette drenanti e sistemazione libera con quote puntuali e curve di livello che si trascinano, con sterro e riporto in tempo reale, analisi delle pendenze, frecce di deflusso e ristagni — tutto nella superficie di progetto di CivilCraft.
 keywords: muro di sostegno, muri di sostegno, lato verticale, muro invece di scarpata, scarpata per lato, rilevato, sistemazione, sistemazione del paesaggio, piattaforma, terrazza, piazzale, terrapieno, dosso, fossetta drenante, quota puntuale, quota, curve di livello, modifica curve di livello, sterro e riporto, movimenti di terra, analisi delle pendenze, pendenze elevate, frecce di deflusso, drenaggio, ristagno, pozzanghere
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Tutto ciò che è qui viene sistemato nella **superficie di progetto** con la stessa sistemazione di piazzali e corridoi. Il **terreno esistente** non viene mai modificato, e i movimenti di terra lo contano tutto. Il menu Sistemazione si trova nel gruppo Paesaggio.

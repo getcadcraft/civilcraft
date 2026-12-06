@@ -2,7 +2,7 @@
 title: Exportul sitului în 3D
 summary: Salvați ce arată vizualizarea 3D ca fișier GLB sau OBJ pentru alte programe 3D, în metri, cu Y în sus, în jurul unei origini locale pe care fișierul o înregistrează.
 keywords: glb, gltf, obj, export 3d, export model, motor de joc, vizualizare, vizualizator 3D, metri, Y în sus, origine, origine locală, state plane
-from: 07d23992
+from: 34696380
 ---
 
 Vizualizarea 3D exportă ce afișează ca model 3D pe care îl poate deschide un alt program: un vizualizator 3D, un program de modelare, un motor de joc sau un instrument de vizualizare.

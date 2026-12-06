@@ -2,7 +2,7 @@
 title: Hamisha data ya as-built kwa GIS
 summary: Tuma pointi za upimaji, kontua, mpangilio wa njia, majukwaa, mabomba na miundo kwa idara ya GIS ya jiji au kaunti kama shapefiles, GeoPackage, GeoJSON au KML, katika kuratibu za gridi za mfumo wa kuratibu wa mradi.
 keywords: gis, hamisha, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, mabomba, miundo, huduma, jiji, kaunti, gridi, ardhi, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Miji na kaunti nyingi huomba data ya as-built katika muundo wa GIS mradi unapofungwa: mahali mabomba na miundo vilipowekwa, miinuko ya mwisho ya ardhi, na mstari wa kati wa barabara. **GIS › Hamisha** inaandika kile CivilCraft inachoshikilia kama tabaka za GIS, moja kwa kila aina ya kitu.

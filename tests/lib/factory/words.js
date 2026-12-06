@@ -36,7 +36,7 @@ export const WORDS = {
   'factory.jobs.h.job': 'Job', 'factory.jobs.h.machine': 'Machine', 'factory.jobs.h.state': 'State', 'factory.jobs.pick': 'Pick a machine', 'factory.jobs.post': 'Posted for {post}', 'factory.jobs.from': 'From {app} {part}',
   'factory.jobs.send': 'Send…', 'factory.jobs.sendHint': 'Opens CadCraft Studio\'s Send to a machine. The file is uploaded, not started.', 'factory.jobs.done': 'Mark done', 'factory.jobs.cancel': 'Cancel', 'factory.jobs.retry': 'Queue again', 'factory.jobs.save': 'Save job file',
   'factory.jobs.sent': '{name} was sent to {machine}. Start it at the machine.',
-  'factory.jobs.s.queued': 'Queued', 'factory.jobs.s.sent': 'Sent', 'factory.jobs.s.failed': 'Failed', 'factory.jobs.s.done': 'Done', 'factory.jobs.s.cancelled': 'Cancelled',
+  'factory.jobs.s.queued': 'Queued', 'factory.jobs.s.sent': 'Sent', 'factory.jobs.s.failed': 'Failed', 'factory.jobs.s.done': 'Done', 'factory.jobs.s.cancelled': 'Canceled',
   'factory.jobs.p.no-machine': 'Pick a machine.', 'factory.jobs.p.file-name': 'The machine does not take this file.', 'factory.jobs.p.too-big': 'The program is too big.', 'factory.jobs.p.empty': 'The program is empty.',
   'factory.jobs.p.post-differs': 'Posted for another control than this machine\'s.', 'factory.jobs.p.machine-down': 'The machine is down.', 'factory.jobs.p.machine-offline': 'The machine is not seen.',
   'factory.jobs.r.no-machine': 'Pick a machine first.', 'factory.jobs.r.file-name': 'The machine does not take this file.', 'factory.jobs.r.too-big': 'The program is too big.', 'factory.jobs.r.empty': 'The program is empty.',

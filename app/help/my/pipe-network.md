@@ -2,7 +2,7 @@
 title: Gravity pipe network ကို အပြင်အဆင်ချခြင်း
 summary: Storm သို့မဟုတ် sanitary pipe လမ်းကြောင်းများကို ဖွဲ့စည်းပုံတစ်ခုစီဖြင့် ဆွဲပါ၊ slope၊ cover နှင့် drop စည်းမျဉ်းများ သတ်မှတ်ပါ၊ invert များကို CivilCraft က သတ်မှတ်စေပါ၊ ၎င်းစာရင်းပြသော ပြဿနာများကို ပြင်ပါ။
 keywords: structure builder, structure type, rectangular structure, catch basin, frame, cover, wall thickness, library item, pipe network, storm, sanitary, sewer, structures, manholes, inlets, inverts, cover, slope, drop, rim, sump, gravity pipes
-from: 10a3c14d
+from: eec523bf
 ---
 
 Project တစ်ခုတွင် gravity pipe network တစ်ခု (storm သို့မဟုတ် sanitary) ရှိသည်။ ၎င်းသည် ဖွဲ့စည်းပုံများ (manhole၊ inlet) နှင့် ၎င်းတို့ကြား ဖြောင့်သော ပိုက်များဖြင့် ဖွဲ့ထားသည်။ စီးဆင်းမှုသည် သင်ဆွဲသော ဦးတည်ချက်အတိုင်း သွားသည်။ CivilCraft က ပိုက်နှင့် ဖွဲ့စည်းပုံတိုင်းကို သင်သတ်မှတ်ထားသော စည်းမျဉ်း သုံးခုဖြင့် စစ်ဆေးပြီး invert အားလုံးကို ထိုစည်းမျဉ်းများမှ သတ်မှတ်ပေးနိုင်သည်။

@@ -29,7 +29,7 @@ const EN = {
   'audit.lod.below': '{label} is at LOD {found}; the {stage} stage asks for LOD {required}.',
   'audit.lod.untagged': '{n} elements have no LOD tag, so they cannot be checked against LOD {required} for the {stage} stage.',
   'audit.clash': '{a} ({da}) runs into {b} ({db}).',
-  'audit.unverified': '{label} was recognised from a {source} and has not been checked by a person.',
+  'audit.unverified': '{label} was recognized from a {source} and has not been checked by a person.',
 };
 export function words(key, vars = {}) { return String(EN[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : m)); }
 

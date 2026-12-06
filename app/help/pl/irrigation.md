@@ -2,7 +2,7 @@
 title: Projektowanie nawadniania
 summary: Pomoc obliczeniowa, a nie zatwierdzony projekt: zraszacze, przewody rozdzielcze, przewód główny, zawory i linie kroplujące na działce; strefy wyznaczone z rur; spadek ciśnienia wg Hazena–Williamsa, zraszacz w najgorszym przypadku, przepływ i ciśnienie względem zasilania, intensywność opadu, czasy pracy, pokrycie i zestawienie materiałów.
 keywords: nawadnianie, system nawadniania, zraszacz, zraszacze, rozpylacz, zraszacz obrotowy, dysza obrotowa, bąbelkowy, kroplowanie, linia kroplująca, kroplownik, zawór, strefa, sekcja, sterownik, przewód główny, przewód rozdzielczy, punkt przyłączenia, zasilanie wodą, ciśnienie, psi, kPa, przepływ, gpm, straty tarcia, Hazen Williams, intensywność opadu, czas pracy, pokrycie, zraszacz do zraszacza, zestawienie materiałów
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

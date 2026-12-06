@@ -2,7 +2,7 @@
 title: Zjistit počet hodin slunce na lokalitě
 summary: Vyberte den (nebo období) a časové pásmo a zjistěte hodiny přímého slunce na každé stěně každého objemu budovy a na terénu kolem nich, s terénem vykresleným v půdorysu a čísly jako CSV.
 keywords: slunce, hodiny slunce, stín, zastínění, solární přístup, hodiny denního světla, fasáda, stěna, období, slunovrat, rovnodennost, časové pásmo, letní čas, zeměpisná šířka, zeměpisná délka, CSV, rastr
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Hodiny slunce** počítají hodiny přímého slunce, které dosáhnou na každou stěnu každého objemu budovy a na terén kolem nich, v den, který vyberete, nebo průměrem za období. Objemy a samotný terén vrhají stín; nic jiného ne (žádné stromy, žádní sousedé, které jste nenakreslili). Oblohové světlo, které není přímým sluncem, se nepočítá.

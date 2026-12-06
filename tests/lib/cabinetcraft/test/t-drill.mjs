@@ -60,7 +60,7 @@ section('Corner drilling: diagonal and lazy susan');
   const right = corner('base-corner-diag'); void right;
   const lz = corner('base-corner-lazy', {}).c;
   const sh = plan(lz, 'shelf');
-  ok(sh && sh.qty === 2 && sh.holes.length === 1 && sh.holes[0].x === 362 && sh.holes[0].y === 362 && sh.holes[0].d === '' && !holes(plan(lz, 'side'), 'shelf-pin').length, 'lazy susan: a centre hole in each 724 round shelf, no shelf pins; the shaft size is blank');
+  ok(sh && sh.qty === 2 && sh.holes.length === 1 && sh.holes[0].x === 362 && sh.holes[0].y === 362 && sh.holes[0].d === '' && !holes(plan(lz, 'side'), 'shelf-pin').length, 'lazy susan: a center hole in each 724 round shelf, no shelf pins; the shaft size is blank');
   const pivot = holes(plan(lz, 'bottom', 'part.corner-bottom-a'), 'pivot'), shaft = holes(plan(lz, 'top', 'part.corner-top-a'), 'shaft');
   ok(pivot.length === 1 && shaft.length === 1 && pivot[0].d === '' && pivot[0].depth === '', 'a pivot hole in the bottom board and a shaft hole in the top board, sizes blank');
   const sz = corner('base-corner-lazy', { hw: { pivotDia: 8, pivotDepth: 10, shaftDia: 12, shaftDepth: 15, fastenDia: 8, fastenDepth: 28 } });
@@ -72,13 +72,13 @@ section('Corner drilling: diagonal and lazy susan');
   ok(A.analyze(w, {}).problems.some((x) => x.code === 'corner.drillsize' && /dowel/.test(x.text) === false || x.code === 'corner.drillsize'), 'a note says which sizes are blank');
 }
 
-section('Corner drilling: the angled diagonal (45 degree turn: mitred arms, true front)');
+section('Corner drilling: the angled diagonal (45 degree turn: mitered arms, true front)');
 {
   const p = P.cleanProject({ unit: 'mm', room: { shape: 'free', pts: BAY, h: 2400 }, runs: [{ id: 'A', wall: 'P4', base: [cab('base-door', 600), cab('base-corner-diag', 900)] }, { id: 'B', wall: 'P5', base: [cab('base-door', 400)] }] });
   const b = B.buildJob(p), c = b.cells.find((x) => x.corner);
   const ba = plan(c, 'bottom', 'part.corner-bottom-a'), bb = plan(c, 'bottom', 'part.corner-bottom-b');
   const mitre = holes(ba, 'dowel').filter((h) => h.edge === '2');
-  ok(mitre.length === 2 && near(mitre[0].x, 857.508, 1e-3) && near(mitre[0].y, 59.128, 1e-3) && near(mitre[1].x, 674.532, 1e-3) && near(mitre[1].y, 500.872, 1e-3), 'mitre joint: 64 and 606.14 - 64 along the 606.14 long mitre (45 turn: 560 / cos 22.5): holes (857.508, 59.128) and (674.532, 500.872) on board A', JSON.stringify(mitre));
+  ok(mitre.length === 2 && near(mitre[0].x, 857.508, 1e-3) && near(mitre[0].y, 59.128, 1e-3) && near(mitre[1].x, 674.532, 1e-3) && near(mitre[1].y, 500.872, 1e-3), 'miter joint: 64 and 606.14 - 64 along the 606.14 long miter (45 turn: 560 / cos 22.5): holes (857.508, 59.128) and (674.532, 500.872) on board A', JSON.stringify(mitre));
   const tj = holes(ba, 'dowel').filter((h) => h.edge === '3');
   ok(tj.map((h) => h.x.toFixed(2)).sort().join() === '586.04,64.00' && tj.every((h) => h.y === 560), 'the triangle joint on A\'s front edge: x = 64 and 586.04 (the 650.04 joint less 64)');
   const mb = holes(bb, 'dowel').filter((h) => h.edge === '4');
@@ -152,7 +152,7 @@ section('The two printable sheets');
   ok(/Maker(.|&#39;)s review sheet/.test(html) && html.includes('Maker confirms') && html.includes('Corrects to'), 'the maker\'s review sheet has its title and the blank columns');
   ok(html.includes('Bay &amp; &quot;kitchen&quot;'), 'a typed job name is escaped');
   const rows = RV.reviewRows(b, { t });
-  ok(rows.some((r) => /Corner angle/.test(r.what) && r.value === '45°') && rows.some((r) => /Mitre/.test(r.what) && r.value === '67.5°') && rows.some((r) => /closing panel/.test(r.group)) && rows.some((r) => /Fixing hole diameter/.test(r.what) && /blank/.test(r.value)), 'it lists the corner angle (45), the mitre (67.5), the closing panel and the blank fixing size', rows.map((r) => r.what).join('|'));
+  ok(rows.some((r) => /Corner angle/.test(r.what) && r.value === '45°') && rows.some((r) => /Mitre/.test(r.what) && r.value === '67.5°') && rows.some((r) => /closing panel/.test(r.group)) && rows.some((r) => /Fixing hole diameter/.test(r.what) && /blank/.test(r.value)), 'it lists the corner angle (45), the miter (67.5), the closing panel and the blank fixing size', rows.map((r) => r.what).join('|'));
   ok((html.match(/class="box"/g) || []).length >= rows.length, 'one empty box per row');
   ok(!/checked=|type="checkbox"/.test(html), 'nothing is pre-ticked');
   const lay = RV.makerReview(B.buildJob(P.sampleProject('mm')), { t });
@@ -168,7 +168,7 @@ section('Rates: the first-run prompt and the final-quote gate');
   const p = P.sampleProject('mm');
   const est0 = A.analyze(p, {}).est;
   ok(est0.lint && !est0.lint.final && est0.lint.open.length >= 6, 'with placeholder rates the quote is a draft and many categories are open: ' + est0.lint.open.join());
-  ok(['sheet', 'hardware', 'labour', 'machine', 'markup', 'tax'].every((k) => est0.lint.open.includes(k)), 'sheet, hardware, labour, machine, markup and tax are all listed');
+  ok(['sheet', 'hardware', 'labour', 'machine', 'markup', 'tax'].every((k) => est0.lint.open.includes(k)), 'sheet, hardware, labor, machine, markup and tax are all listed');
   // type some
   const q1 = E.setRate(E.setRate(p, 'labour.perHour', 60), 'markup', 0.3);
   const l1 = A.analyze(q1, {}).est.lint;

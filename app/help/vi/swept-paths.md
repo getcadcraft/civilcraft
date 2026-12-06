@@ -2,7 +2,7 @@
 title: Quỹ đạo xe
 summary: Cho một phương tiện có tối đa ba rơ-moóc chạy dọc theo một đường đặc trưng hoặc một tuyến, tiến hoặc lùi, và xem diện tích nó quét qua, các vệt bánh xe, góc lái và nơi nó bị gập (jackknife).
 keywords: quỹ đạo quay vòng, đường quay vòng, theo dõi phương tiện, mẫu quay vòng, xe thiết kế, xe tải, xe buýt, rơ-moóc, bán rơ-moóc, lùi, gập xe, khớp nối, khóa lái, lệch vệt bánh sau, vệt bánh xe, cửa bốc dỡ hàng, bán kính quay vòng
-from: 8caafb8a
+from: b5632960
 ---
 
 Quỹ đạo xe cho phương tiện chạy dọc một đường và cho thấy phần mặt đất mà thân xe đi qua. Dùng nó để kiểm tra xe tải có thể quay góc, đến được bến bốc dỡ hay lùi rơ-moóc vào đúng vị trí mà không ra khỏi lớp mặt đường.

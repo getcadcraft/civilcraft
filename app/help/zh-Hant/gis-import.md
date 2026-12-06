@@ -2,7 +2,7 @@
 title: 匯入 GIS 資料
 summary: 將 shapefile、GeoJSON 與 GeoPackage 匯入專案成為 GIS 圖層，透過正確的座標系統進行定位，檢視其屬性，並用於曲面。
 keywords: gis, 標示, 地物標籤, 平面圖上的屬性, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, 匯入, 圖層, 屬性, 座標系統, epsg, 緯度, 經度, 等高線, 地籍, 斷線, 邊界
-from: f6b235cc
+from: 075a80cb
 ---
 
 市政府與縣政府的 GIS 部門會以 GIS 檔案提供場地背景資料：地籍、地役權、等高線、公用設施、測量控制點。CivilCraft 會將其中三種檔案開啟為 **GIS 圖層**，位於平面圖上你的設計之下。

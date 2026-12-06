@@ -2,7 +2,7 @@
 title: Formatera ett lager efter ett attribut
 summary: Färgsätt objekten i ett GIS-lager efter värdena i ett fält (en färg per värde, eller efter talintervall), storleksanpassa punkter efter ett tal, tona polygoner och visa en teckenförklaring på planen.
 keywords: symbologi, format, formatera, färg, kategoriserad, graderad, unika värden, lika intervall, kvantil, naturliga brytpunkter, jenks, skala, färgblind, teckenförklaring, storlek, punkter, koropleth, klasser, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Öppna ett lagers **tre prickar**-meny i listan GIS-lager och välj {{ui:Style by attribute…}}.

@@ -2,7 +2,7 @@
 title: Traseele de giraj ale vehiculelor
 summary: Conduceți un vehicul cu până la trei remorci de-a lungul unei linii de caracteristică sau al unui ax de traseu, înainte sau în marșarier, și vedeți suprafața măturată, traseele roților, virajul și unde se blochează în unghi.
 keywords: traseu de giraj, traseu de viraj, urmărirea vehiculului, șablon de viraj, vehicul de proiectare, camion, autobuz, remorcă, semiremorcă, marșarier, cuplare înapoi, jackknife, articulație, blocaj de direcție, decalare la viraj, traseu al roții, rampă de încărcare, rază de viraj
-from: 8caafb8a
+from: b5632960
 ---
 
 Un traseu de giraj conduce un vehicul de-a lungul unei linii și arată terenul peste care trece caroseria sa. Folosiți-l ca să verificați că un camion poate face un colț, ajunge la o rampă de încărcare sau poate introduce o remorcă în marșarier fără să iasă de pe pavaj.

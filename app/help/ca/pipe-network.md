@@ -2,7 +2,7 @@
 title: Traça una xarxa de canonades per gravetat
 summary: Dibuixeu trams de canonades pluvials o residuals estructura per estructura, definiu les regles de pendent, recobriment i caiguda, deixeu que CivilCraft fixi les cotes de solera, i corregiu els problemes que enumera.
 keywords: constructor d'estructures, tipus d'estructura, estructura rectangular, pou de registre, marc, recobriment, gruix de paret, element de biblioteca, xarxa de canonades, pluvial, residual, clavegueram, estructures, pous de registre, embornals, cotes de solera, recobriment, pendent, caiguda, brocal, pou de decantació, canonades per gravetat
-from: 10a3c14d
+from: eec523bf
 ---
 
 Un projecte conté una xarxa de canonades per gravetat, pluvial o residual. Es compon d'estructures (pous de registre, embornals) i de canonades rectes entre elles. El flux va en la direcció en què les dibuixeu. CivilCraft comprova cada canonada i cada estructura amb tres regles que definiu, i pot fixar totes les cotes de solera a partir d'aquestes regles.

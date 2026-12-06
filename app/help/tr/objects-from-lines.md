@@ -2,7 +2,7 @@
 title: Çizgi işinden bağlantılı nesneler
 summary: Bir çizgiden döşeme, ekili bir alan, bir yatak, bir çit, bir patika, bir duvar, bir bordür, basamaklar, bir rampa, bir platform, bir drenaj hendeği ya da bir özellik çizgisi oluşturun; çizgi hareket ettiğinde nesne de takip eder, bağlantıyı kırana kadar.
 keywords: bir çizgiden, çizgi işi, DWG, DXF, bağlantı, bağlı, takip, yeniden oluştur, bağlantıyı kır, özellik çizgisi, çizgiden özellik çizgisi, içe aktarılmış katman, ana hat, supercad studio, çizim çizgisi
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Bir çizgiden}} (Peyzaj › {{ui:Daha fazla}}): bir özellik çizgisine ya da içe aktarılmış bir DWG/DXF katmanının bir çizgisine ya da ana hattına tıklayın. Kapalı bir çizgi döşeme, çim, ekili bir yatak, bir çayır, yer örtüsü, bir yatak ya da bir platform yapabilir; açık bir çizgi ise bir patika, bir duvar, bir bordür, basamaklar (ilk ve son noktası), bir rampa, bir çit ya da bir drenaj hendeği. İki türün de **özellik çizgisi** olabilmesi, bir özellik çizgisinin kendisi dışında.

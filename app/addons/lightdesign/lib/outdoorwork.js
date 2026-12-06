@@ -40,6 +40,7 @@ export const OUTDOOR_SOURCES = {
   lw13: { id: 'lw13', title: 'licht.wissen 13, Outdoor workplaces', by: 'Fördergemeinschaft Gutes Licht (licht.de)', year: 2007, pages: '22 to 25', // i18n-ignore: bibliographic citation (title and publisher as published)
     quotes: 'tables 5.1 to 5.15 of the draft DIN EN 12464-2', url: 'https://www.licht.de/fileadmin/Publications/licht-wissen/0712_lw13_E_Outdoor_Workplaces_web.pdf' },
   gn01: { id: 'gn01', title: 'Guidance notes for the reduction of obtrusive light GN01:2011', by: 'Institution of Lighting Professionals', year: 2011, pages: 'Table 2', // i18n-ignore: bibliographic citation (title and publisher as published)
+    // i18n-ignore: citation: what the source quotes, as written
     quotes: 'its own limits by environmental zone (a guidance note, not EN 12464-2)', url: 'https://www.folkestone-hythe.gov.uk/downloads/file/2222/9-11-guidance-notes-for-the-reduction-of-obtrusive-light' },
   doe16: { id: 'doe16', title: 'Comparison of discomfort glare metrics for small, high-luminance light sources in outdoor nighttime environments', by: 'Y. Tyukhova, U.S. Department of Energy SSL Technology Development Workshop', year: 2016, pages: 'slide 6', // i18n-ignore: bibliographic citation (title and publisher as published)
     quotes: 'the glare rating of CIE 112-1994', url: 'https://www.energy.gov/sites/prod/files/2016/11/f34/tyukhova_glare_denver2016.pdf' },

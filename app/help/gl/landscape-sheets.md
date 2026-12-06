@@ -2,7 +2,7 @@
 title: Follas de paisaxismo
 summary: Planos de plantación, de movemento de terras e de rego coas súas lendas, e unha folla de detalles de seccións de muros, capas de pavimento e escaleiras, como un único PDF a partir das follas propias de CivilCraft.
 keywords: follas de paisaxismo, plano de plantación, plano de movemento de terras, plano de rego, lenda, cadro de plantas, detalles, sección de muro, detalle de pavimento, escaleiras, pdf, trazar, imprimir, conxunto de debuxos
-from: 985bade6
+from: 7cba668c
 ---
 
 Paisaxismo › Máis › {{ui:Landscape sheets…}} fai un PDF coas follas que marque:

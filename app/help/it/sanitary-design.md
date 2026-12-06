@@ -2,7 +2,7 @@
 title: Calcolare le portate di progetto delle acque nere e verificare la fognatura
 summary: Inserire le persone e la superficie che entrano in ogni pozzetto di una rete di acque nere; CivilCraft le somma lungo la rete, calcola la portata di punta con un coefficiente di punta e le infiltrazioni, e verifica la capacità e la velocità di ogni tubazione.
 keywords: acque nere, fognatura, fognatura nera, acque reflue, portata di progetto, portata di punta, coefficiente di punta, harmon, babbitt, infiltrazioni, popolazione, per abitante, percentuale di riempimento, autopulente, velocità, dimensionamento delle tubazioni, foglio di progetto
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Le portate di progetto delle acque nere lavorano sulla [rete di tubazioni](topic:pipe-network) quando il suo {{ui:Tipo}} è {{ui:Acque nere}}. Senza nulla selezionato, il pannello destro mostra allora **Portate di progetto delle acque nere**, dove una rete meteorica mostra lo smaltimento delle acque meteoriche.

@@ -26,11 +26,15 @@ export function emptyModel(name = 'Project') { return { format: FORMAT, version:
 
 /** A small plant that uses every part: a conveyor start/stop latch in ladder, a filling timer as a block diagram, an axis in structured text. */
 export function sampleModel() {
-  const m = emptyModel('Filling line');
+  const w = (k) => say('plcprog.m.sample.' + k);   // the example's names people read; the English is in messages.js
+  const hall = w('hall'), hallLighting = w('hall_lighting'), hallTemp = w('hall_temperature'), hallLights = w('hall_lights'), roomController = w('room_controller'), lightingGateway = w('lighting_gateway');
+  const m = emptyModel(w('project'));
   m.globals = 'VAR_GLOBAL\n  Count : INT;\n  Speed : REAL := 0.5;\nEND_VAR';
   m.units = [
+    // i18n-ignore: PLC source text (declarations and bodies) of the example programs
     { name: 'Conveyor', type: 'program', lang: 'LD', ret: '', decl: 'VAR\n  Start AT %IX0.0 : BOOL;\n  Stop AT %IX0.1 : BOOL;\n  Bottle AT %IX0.2 : BOOL;\n  Motor AT %QX0.0 : BOOL;\n  Full : BOOL;\nEND_VAR',
       body: '// Start and stop with a seal-in contact\nMotor := (Start OR Motor) AND NOT Stop AND NOT Full\n// Six bottles make a full case\nFull := P(Bottle) AND CTU(Cases, PV := 6, R := Stop)' },
+    // i18n-ignore: PLC source text of the example program
     { name: 'Filler', type: 'program', lang: 'FBD', ret: '', decl: 'VAR\n  Bottle AT %IX0.2 : BOOL;\n  Valve AT %QX0.1 : BOOL;\n  Level : REAL;\n  High : BOOL;\nEND_VAR',
       body: 'Fill : TP(IN := Bottle, PT := T#400ms)\nEdge : R_TRIG(CLK := Bottle)\nValve := Fill.Q\nHigh := GT(Level, 80.0)\nCount := ADD(Count, SEL(Edge.Q, 0, 1))' },
     { name: 'Lift', type: 'program', lang: 'ST', ret: '', decl: 'VAR\n  Go : BOOL;\n  Target : LREAL := 250.0;\n  Height : LREAL;\n  Power : MC_Power;\n  Home : MC_Home;\n  Move : MC_MoveAbsolute;\n  Pos : MC_ReadActualPosition;\n  Step : INT;\nEND_VAR',
@@ -39,16 +43,16 @@ export function sampleModel() {
   m.tasks = [{ name: 'Fast', interval: 10, priority: 0, program: 'Conveyor' }, { name: 'Process', interval: 20, priority: 1, program: 'Filler' }, { name: 'Motion', interval: 10, priority: 2, program: 'Lift' }];
   m.axes = [{ name: 'Lift', vmax: 150, softMin: -5, softMax: 400, homeAt: -20, homeVelocity: 40, start: 30 }];
   m.screen.elements = [
-    { kind: 'button', label: 'Start', tag: 'Conveyor.Start' }, { kind: 'button', label: 'Stop', tag: 'Conveyor.Stop' }, { kind: 'switch', label: 'Bottle at filler', tag: 'Conveyor.Bottle' },
-    { kind: 'lamp', label: 'Motor', tag: 'Conveyor.Motor' }, { kind: 'lamp', label: 'Valve', tag: 'Filler.Valve' }, { kind: 'value', label: 'Bottles filled', tag: 'Count', unit: '' },
-    { kind: 'switch', label: 'Raise the lift', tag: 'Lift.Go' }, { kind: 'input', label: 'Lift target', tag: 'Lift.Target', unit: 'mm' }, { kind: 'bar', label: 'Lift height', tag: 'Lift.Height', min: 0, max: 400, unit: 'mm' },
+    { kind: 'button', label: w('screen_start'), tag: 'Conveyor.Start' }, { kind: 'button', label: w('screen_stop'), tag: 'Conveyor.Stop' }, { kind: 'switch', label: w('screen_bottle'), tag: 'Conveyor.Bottle' },
+    { kind: 'lamp', label: w('screen_motor'), tag: 'Conveyor.Motor' }, { kind: 'lamp', label: w('screen_valve'), tag: 'Filler.Valve' }, { kind: 'value', label: w('screen_filled'), tag: 'Count', unit: '' },
+    { kind: 'switch', label: w('screen_raise'), tag: 'Lift.Go' }, { kind: 'input', label: w('screen_target'), tag: 'Lift.Target', unit: 'mm' }, { kind: 'bar', label: w('screen_height'), tag: 'Lift.Height', min: 0, max: 400, unit: 'mm' },
   ];
   m.ba = { gaStyle: '3',
-    groups: [{ address: '1/0/1', name: 'Hall lights, switch', dpt: '1.001' }, { address: '1/0/2', name: 'Hall lights, dim value', dpt: '5.001' }, { address: '1/1/1', name: 'Hall temperature', dpt: '9.001' }],
-    lines: [{ name: 'Hall', kind: 'knx', area: 1, line: 1, segments: 1, psu_mA: 320, cable_m: 180, psuDevice_m: 60, deviceDevice_m: 120, mm2: '' }, { name: 'Hall lighting', kind: 'dali', area: '', line: '', segments: '', psu_mA: 200, cable_m: 120, psuDevice_m: '', deviceDevice_m: '', mm2: 1.5 }],
-    devices: [{ line: 'Hall', name: 'Push button', address: '1.1.1', role: '', mA: '', links: '1/0/1:1.001, 1/0/2:5.001' }, { line: 'Hall', name: 'Lighting gateway', address: '1.1.2', role: '', mA: 12, links: '1/0/1:1.001, 1/0/2:5.001' }, { line: 'Hall', name: 'Room sensor', address: '1.1.3', role: '', mA: '', links: '1/1/1:9.001' }, { line: 'Hall', name: 'Room controller', address: '1.1.4', role: '', mA: '', links: '1/1/1:9.001' },
-      { line: 'Hall lighting', name: 'Driver 1', address: 0, role: 'gear', mA: '', links: '0' }, { line: 'Hall lighting', name: 'Driver 2', address: 1, role: 'gear', mA: '', links: '0' }, { line: 'Hall lighting', name: 'Presence sensor', address: 0, role: 'input', mA: '', links: '' }],
-    objects: [{ device: 'Room controller', type: 'AI', instance: 1, name: 'Hall temperature' }, { device: 'Room controller', type: 'AV', instance: 1, name: 'Hall setpoint' }, { device: 'Lighting gateway', type: 'BO', instance: 1, name: 'Hall lights' }] };
+    groups: [{ address: '1/0/1', name: w('group_switch'), dpt: '1.001' }, { address: '1/0/2', name: w('group_dim'), dpt: '5.001' }, { address: '1/1/1', name: hallTemp, dpt: '9.001' }],
+    lines: [{ name: hall, kind: 'knx', area: 1, line: 1, segments: 1, psu_mA: 320, cable_m: 180, psuDevice_m: 60, deviceDevice_m: 120, mm2: '' }, { name: hallLighting, kind: 'dali', area: '', line: '', segments: '', psu_mA: 200, cable_m: 120, psuDevice_m: '', deviceDevice_m: '', mm2: 1.5 }],
+    devices: [{ line: hall, name: w('device_button'), address: '1.1.1', role: '', mA: '', links: '1/0/1:1.001, 1/0/2:5.001' }, { line: hall, name: lightingGateway, address: '1.1.2', role: '', mA: 12, links: '1/0/1:1.001, 1/0/2:5.001' }, { line: hall, name: w('device_sensor'), address: '1.1.3', role: '', mA: '', links: '1/1/1:9.001' }, { line: hall, name: roomController, address: '1.1.4', role: '', mA: '', links: '1/1/1:9.001' },
+      { line: hallLighting, name: w('device_driver1'), address: 0, role: 'gear', mA: '', links: '0' }, { line: hallLighting, name: w('device_driver2'), address: 1, role: 'gear', mA: '', links: '0' }, { line: hallLighting, name: w('device_presence'), address: 0, role: 'input', mA: '', links: '' }],
+    objects: [{ device: roomController, type: 'AI', instance: 1, name: hallTemp }, { device: roomController, type: 'AV', instance: 1, name: w('object_setpoint') }, { device: lightingGateway, type: 'BO', instance: 1, name: hallLights }] };
   m.messages = [{ topic: 'plant/filling/line1/state', qos: 1, retain: true, every_ms: 1000, fields: 'motor=Conveyor.Motor, valve=Filler.Valve, bottles=Count' }, { topic: 'plant/filling/line1/lift', qos: 0, retain: false, every_ms: 200, fields: 'height=Lift.Height [mm], target=Lift.Target [mm]' }];
   return m;
 }

@@ -2,7 +2,7 @@
 title: Kalkulahin ang oras ng sikat ng araw sa isang site
 summary: Pumili ng araw (o season) at time zone, at tingnan ang oras ng direktang sikat ng araw sa bawat pader ng bawat mass at sa lupa sa paligid nila, kasama ang lupang iginuhit sa plan at ang mga numero bilang CSV.
 keywords: sun, sun hours, shadow, shade, solar access, oras ng liwanag ng araw, facade, wall, season, solstice, equinox, time zone, daylight saving, latitude, longitude, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Sun hours** ay binibilang ang oras ng direktang sikat ng araw na umaabot sa bawat pader ng bawat building mass at sa lupa sa paligid nila, sa araw na pipiliin mo o karaniwan sa isang season. Ang mga mass at ang lupa mismo ang nagbibigay ng anino; wala nang iba (walang puno, walang kapitbahay na hindi mo iginuhit). Hindi binibilang ang liwanag ng langit na hindi direktang sikat ng araw.

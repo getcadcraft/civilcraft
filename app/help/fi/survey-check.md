@@ -2,7 +2,7 @@
 title: Tarkista mittauspiirros tuonnin yhteydessä
 summary: Lue tekstinä tai lohkoattribuutteina kirjoitetut korkeudet pisteinä ja tarkista DWG tai DXF ennen maaston rakentamista: väärät yksiköt, puuttuva koordinaattijärjestelmä, kaukainen origo, tasaiset korkeuskäyrät, poikkeavat korkeudet ja kaksinkertaiset pisteet.
 keywords: mittauksen tarkistus, tuontitarkistus, mittauskorkeudet, tekstikorkeudet, korkeudet tekstinä, attribuutit, yksiköt, koordinaattijärjestelmä, kaukana origosta, korkeuskäyrät nollassa, poikkeavat arvot, kaksoispisteet, ongelmat, maisema-arkkitehti, mittauspiirros
-from: d46acd24
+from: 32563ff1
 ---
 
 Mittauspiirros voi näyttää oikealta ja olla silti väärä maastolle: sen yksiköt voivat olla arvattuja, sen korkeuskäyrät voivat olla tasaisia korkeudella 0, tai sen korkeudet voivat olla tekstinä kirjoitettuina, eivätkä ne silloin ole lainkaan geometriaa. Osio **Mittauskorkeudet ja tarkistus** ikkunassa {{ui:Viivageometria}} (katso [Avaa DWG- tai DXF-tiedosto viivageometriana](topic:open-dwg-dxf)) lukee nämä korkeudet ja kertoo, mikä näyttää vialliselta ennen kuin mitään lisätään.

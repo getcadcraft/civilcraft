@@ -2,7 +2,7 @@
 title: Felmérési rajz ellenőrzése importáláskor
 summary: Olvassa a szintek szövegként vagy blokkattribútumokban írt értékeit felmérési pontként, és ellenőrizze a DWG- vagy DXF-fájlt hibás mértékegységek, hiányzó koordináta-rendszer, távoli origó, lapos szintvonalak, furcsa szintek és dupla pontok szempontjából, mielőtt terepet építene belőle.
 keywords: felmérési ellenőrzés, importellenőrzés, felmérési szintek, magassági pontok, szöveges szintek, szintek szövegként, attribútumok, mértékegységek, koordináta-rendszer, távol az origótól, szintvonalak nullán, kiugró értékek, duplikált pontok, problémák, tájépítész, felmérési rajz
-from: d46acd24
+from: 32563ff1
 ---
 
 Egy felmérési rajz jónak tűnhet, és mégis hibás lehet egy terephez: mértékegységei lehetnek találgatásból adódók, szintvonalai 0 magasságon laposan állhatnak, vagy szintjei szövegként vannak írva, ami egyáltalán nem geometria. A {{ui:Vonalrajz}} párbeszédpanel Felmérési szintek és ellenőrzés része (lásd [DWG vagy DXF megnyitása vonalrajzként](topic:open-dwg-dxf)) beolvassa ezeket a szinteket, és megmondja, mi tűnik hibásnak, mielőtt bármi hozzáadódik.

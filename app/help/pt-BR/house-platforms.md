@@ -2,7 +2,7 @@
 title: Plataformas de casa em terreno inclinado
 summary: Terraplene uma plataforma em uma encosta: muros de arrimo como bordas da plataforma, o mapa de corte e aterro sombreado pela profundidade com cotas pontuais (planta e 3D), uma seção desenhada em qualquer lugar pelo terreno e pelo projeto, e rampas ou plataformas inclinadas para entradas de garagem.
 keywords: plataforma, plataforma de casa, terreno inclinado, muro de arrimo, corte e aterro, mapa de corte e aterro, cotas pontuais, seção livre, linha de seção, desenhos da prefeitura, entrada de garagem, rampa, plataforma inclinada, greide, fator de empolamento, terraplenagem
-from: dc717f35
+from: cb7e5060
 ---
 
 Uma plataforma de casa é uma **plataforma** (**Projeto** › {{ui:Plataforma}}): um polígono plano em um nível, terraplenado no terreno. Quatro coisas ajudam em uma encosta.

@@ -36,7 +36,7 @@ For each section between dead-ends:
 2. Each limit is turned into a horizontal tension in the reference case through the **change-of-state equation** on the ruling span: H₂²·(H₂ − H₁ + EA·w₁²L²/(24H₁²) + EA·α·(t₂ − t₁)) = EA·w₂²L²/24. The most restrictive one sets the tension.
 3. Every load case's tension follows from that one, and each span's shape is the exact **catenary** through its two attachment points (spans on a slope included): sag from the chord, length, and the tension at each end.
 
-The load per metre in a case: weight plus ice (ice area × density × g) vertically; wind pressure × the iced diameter horizontally.
+The load per meter in a case: weight plus ice (ice area × density × g) vertically; wind pressure × the iced diameter horizontally.
 
 ## Stringing tables
 

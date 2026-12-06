@@ -2,7 +2,7 @@
 title: 尚未实现
 summary: 本版 CivilCraft 尚未实现的功能，以及目前可以用什么替代。
 keywords: 缺失, 限制, 路线图, 不可用, 缓和曲线, 加宽, dwg, dxf, 雨水口, 调蓄, 横断面, 即将推出, 限制
-from: 3c9fc4ef
+from: cebb4395
 ---
 
 CivilCraft 仍处于早期阶段。本页列出当前版本不做的事，以免你去找它。这里的任何内容都没有承诺的日期。

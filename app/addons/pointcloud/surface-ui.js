@@ -23,6 +23,9 @@ export function mountSurface(ctx) {
   const maxEdge = numInput(0, { min: 0, step: 5, 'data-pc-s-maxedge': '' });
   const build = el('button', { type: 'button', className: 'btn-plot', disabled: true, 'data-pc-build-ground': '' }, t('pc.s.build'));
   const report = el('div', { className: 'pc-note', 'data-pc-s-report': '', role: 'status' });
+  // 0.13 FX.719: after a build, the project's ground goes to BimCraft through the Site link (window.ccSiteLink.send(): starts the link and opens BimCraft when there is none, else sends the newest package)
+  const sendBim = el('button', { type: 'button', className: 'btn-line', hidden: true, 'data-pc-send-bim': '' }, t('pcx.sl.send'));
+  sendBim.addEventListener('click', () => { if (!globalThis.ccSiteLink) { report.append(el('div', {}, t('pcx.sl.none'))); return; } globalThis.ccSiteLink.send(); });
   const resBox = el('div', { 'data-pc-resid': '' });
   let ctl = null;
   const prog = progressRow(t('pc.cancel'), () => ctl && ctl.abort());
@@ -44,6 +47,7 @@ export function mountSurface(ctx) {
       ctx.resid = r;
       prog.hide();
       const n = addToProject(g.surface);
+      sendBim.hidden = !globalThis.ccSiteLink;   // 0.13 FX.719: the Site link (lane site-link) carries the ground on
       report.append(el('div', { 'data-pc-s-done': n }, t('pc.s.done', { kept: fmtN(g.report.kept), seen: fmtN(g.report.seen), points: fmtN(n), tris: fmtN((g.surface.tris || []).length / 3) })));
       if (g.report.capped) report.append(el('div', {}, t('pc.s.capped')));
       showResiduals(r, tol);
@@ -322,7 +326,7 @@ export function mountSurface(ctx) {
   return el('details', { open: true, 'data-pc-sec': 'surface' }, el('summary', {}, t('pc.sec.surface')),
     el('p', { className: 'pc-note' }, t('pc.s.what')),
     field(t('pc.s.spacing'), spacing, t('pc.s.spacing.hint')), field(t('pc.s.mode'), mode), field(t('pc.s.maxedge'), maxEdge, t('pc.s.maxedge.hint')),
-    el('div', { className: 'pc-row' }, build), prog.row, report, resBox,
+    el('div', { className: 'pc-row' }, build, sendBim), prog.row, report, resBox,
     el('div', { className: 'pc-note' }, t('pc.bl.title')), el('div', { className: 'pc-row' }, blBtn, blPlan, blDone), blUl,
     field(t('pc.c.interval'), interval), el('div', { className: 'pc-row' }, contourBtn), contourOut, preview,
     el('div', { className: 'pc-row' }, stockBtn, flightBtn, exportBtn));

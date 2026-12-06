@@ -2,7 +2,7 @@
 title: Exportar el sitio en 3D
 summary: Oñeguarda 3D vista ohechaukáva GLB térã OBJ archivo ambue 3D programa-kuéra-pe, metro-pe Y arriba, origen local-pe archivo oñemboguejy.
 keywords: glb, gltf, obj, exportación 3D, exportar 3D, exportación de modelo, motor de juego, visualización, visor 3D, metros, y arriba, origen, origen local, state plane
-from: 07d23992
+from: 34696380
 ---
 
 3D vista exporta ohechaukáva modelo 3D ambue programa-kuéra oikuaa: 3D visor, modelador, juego motor térã visualización herramienta.

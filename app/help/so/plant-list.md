@@ -2,7 +2,7 @@
 title: Liiska geedka
 summary: Ku saabsan ilaa 420 geed oo caadi ah oo kulaylka dhexe iyo Mediterranean ah, oo leh cabbirradooda, adkaysiga, iftiinka iyo biyaha, lagu raadin karo luqad kasta, iyo liiskaaga geedka oo lagu kaydiyo mashruuca.
 keywords: liiska geedka, database-ka geedka, noocyada, magaca botanical, magaca caadiga ah, palette-ka geedka, liiska beerta, aagga adkaysiga, csv, soo dhoof geedka, soo dhoofi geedka, geedkayga, liiska geedka, geedo, maktabadda geedka
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Qaybta **Geedaha** ee panel-ka bidix waxa ku liistaa geed kasta oo aad dhigi karto. Riix mid si aad u aragto cabbirradiisa oo aad uga dhigto geedka ay **Geed**, **Beer** iyo **Xaleen** isticmaalaan.

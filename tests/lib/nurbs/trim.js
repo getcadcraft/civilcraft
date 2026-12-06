@@ -437,3 +437,96 @@ export function area(s, trim, opts = {}) {
   }
   return a;
 }
+
+// ------------------------------------------------------------------------------------------------ 0.13 MW.41: a flat face from closed flat curves
+/**
+ * planarFill(curves, { tol, names, samples }) → { surfaces: [{ surface, trim, outer: index, holes: [index] }], report }
+ * One plane is fitted to all picked curves (least squares over samples; eigenvector of the smallest spread). Every curve must be closed
+ * and within tol of the plane, and no curve may cross itself or another. Curves are then sorted by containment: an outermost curve starts
+ * a face, the curves directly inside it are its holes, a curve inside a hole starts another face. Each face is a degree 1 × 1 patch in the
+ * plane (the outer curve's box plus a margin), trimmed by the picked curves sampled and projected to (u, v) as trimCurve does. The normal
+ * follows the outer curve (right-hand rule). Errors: nurbs.err.planar_open / planar_off / planar_cross / planar_degenerate (params say which).
+ */
+function eigenSym3(M) {   // Jacobi rotations on a symmetric 3×3: { values, vectors (columns) }
+  const A = M.map((r) => r.slice()), Vv = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (let sweep = 0; sweep < 60; sweep++) {
+    const off = Math.abs(A[0][1]) + Math.abs(A[0][2]) + Math.abs(A[1][2]);
+    if (off < 1e-300) break;
+    for (const [p, q] of [[0, 1], [0, 2], [1, 2]]) {
+      if (Math.abs(A[p][q]) < 1e-300) continue;
+      const th = (A[q][q] - A[p][p]) / (2 * A[p][q]);
+      const t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+      for (let k = 0; k < 3; k++) { const x = A[k][p], y = A[k][q]; A[k][p] = c * x - s * y; A[k][q] = s * x + c * y; }
+      for (let k = 0; k < 3; k++) { const x = A[p][k], y = A[q][k]; A[p][k] = c * x - s * y; A[q][k] = s * x + c * y; }
+      for (let k = 0; k < 3; k++) { const x = Vv[k][p], y = Vv[k][q]; Vv[k][p] = c * x - s * y; Vv[k][q] = s * x + c * y; }
+    }
+  }
+  return { values: [A[0][0], A[1][1], A[2][2]], vectors: Vv };
+}
+
+export function planarFill(curves, { tol = 0.01, names = [], samples = 256 } = {}) {
+  if (!curves.length) fail('nurbs.err.need', { kind: 'curve', n: 1 });
+  const nm = (i) => names[i] || String(i + 1);
+  const pts = curves.map((c, i) => {
+    const [a, b] = C.domain(c), e = C.endsOf(c);
+    const size = Math.max(1, ...e.start.map(Math.abs));
+    if (V.dist(e.start, e.end) > Math.max(tol, 1e-9 * size)) fail('nurbs.err.planar_open', { name: nm(i), gap: Math.round(V.dist(e.start, e.end) * 1e3) / 1e3 });
+    const P = [];
+    for (let k = 0; k < samples; k++) P.push(C.point(c, a + (b - a) * k / samples));
+    return P;
+  });
+  // least-squares plane
+  const all = pts.flat(), n0 = all.length;
+  const cen = [0, 1, 2].map((k) => all.reduce((s, p) => s + p[k], 0) / n0);
+  const M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  for (const p of all) for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) M[r][q] += (p[r] - cen[r]) * (p[q] - cen[q]);
+  const { values, vectors } = eigenSym3(M);
+  let lo = 0; for (let k = 1; k < 3; k++) if (values[k] < values[lo]) lo = k;
+  const nF = V.norm([vectors[0][lo], vectors[1][lo], vectors[2][lo]]);
+  if (!(V.len(nF) > 0.5)) fail('nurbs.err.planar_degenerate');
+  let worst = 0, worstCurve = 0;
+  pts.forEach((P, i) => { for (const p of P) { const d = Math.abs(V.dot(V.sub(p, cen), nF)); if (d > worst) { worst = d; worstCurve = i; } } });
+  if (worst > tol) fail('nurbs.err.planar_off', { name: nm(worstCurve), mm: Math.round(worst * 1e3) / 1e3, tol });
+  // in-plane frame (right-handed with nF); polygons in plane coordinates
+  const ax = Math.abs(nF[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+  const e1 = V.norm(V.sub(ax, V.mul(nF, V.dot(ax, nF)))), e2 = V.cross(nF, e1);
+  const poly = pts.map((P) => P.map((p) => { const d = V.sub(p, cen); return [V.dot(d, e1), V.dot(d, e2)]; }));
+  let span = 0; for (const L of poly) for (const p of L) span = Math.max(span, Math.abs(p[0]), Math.abs(p[1]));
+  if (!(span > 0)) fail('nurbs.err.planar_degenerate');
+  const area0 = poly.map((L) => Math.abs(shoelace(L)));
+  // crossings, by name
+  for (let a = 0; a < poly.length; a++) for (let b = a; b < poly.length; b++) {
+    const A = poly[a], B = poly[b];
+    let hit = false;
+    for (let i = 0; i < A.length && !hit; i++) for (let j = 0; j < B.length; j++) {
+      if (a === b && (Math.abs(i - j) <= 1 || Math.abs(i - j) === A.length - 1)) continue;
+      if (segCross(A[i], A[(i + 1) % A.length], B[j], B[(j + 1) % B.length])) { hit = true; break; }
+    }
+    if (hit) fail('nurbs.err.planar_cross', { name: nm(a), other: nm(b) });
+  }
+  if (area0.some((a) => a < 1e-12 * span * span)) fail('nurbs.err.planar_degenerate');
+  // containment: depth = how many other curves hold its first point; parent = the smallest of those
+  const holders = poly.map((L, i) => poly.map((_, j) => j).filter((j) => j !== i && inPoly(poly[j], L[0][0], L[0][1])));
+  const depth = holders.map((h) => h.length);
+  const parent = holders.map((h, i) => (depth[i] % 2 === 1 ? h.reduce((best, j) => (depth[j] === depth[i] - 1 && (best < 0 || area0[j] < area0[best]) ? j : best), -1) : -1));
+  const faces = [];
+  poly.forEach((L, i) => {
+    if (depth[i] % 2 !== 0) return;
+    const holes = poly.map((_, j) => j).filter((j) => parent[j] === i);
+    // the normal follows this outer curve (right-hand rule): turn the frame when it runs clockwise about nF
+    const flip = shoelace(L) < 0, nS = flip ? V.mul(nF, -1) : nF, u = e1, v = flip ? V.mul(e2, -1) : e2;   // (u, v, nS) right-handed
+    const uv = (p) => [V.dot(p, e1), flip ? -V.dot(p, e2) : V.dot(p, e2)];
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (const p of L) { const q = [p[0], flip ? -p[1] : p[1]]; u0 = Math.min(u0, q[0]); u1 = Math.max(u1, q[0]); v0 = Math.min(v0, q[1]); v1 = Math.max(v1, q[1]); }
+    const m = 0.05 * Math.max(u1 - u0, v1 - v0), W = u1 - u0 + 2 * m, H = v1 - v0 + 2 * m;
+    const at = (a, b) => V.add(cen, V.add(V.mul(u, u0 - m + a * W), V.mul(v, v0 - m + b * H)));
+    const grid = [[0, 0], [0, 1]].map((r, ri) => [0, 1].map((cj) => { const q = at(ri, cj); return [q[0], q[1], q[2], 1]; }));
+    const surface = S.fromHGrid(1, 1, [0, 0, 1, 1], [0, 0, 1, 1], grid);
+    const toUV = (P) => P.map((p) => { const q = uv(V.sub(p, cen)); return [(q[0] - (u0 - m)) / W, (q[1] - (v0 - m)) / H]; });
+    const loopOf = (k) => toUV(pts[k]);
+    let trim = addLoop(surface, null, loopOf(i), { hole: false });
+    for (const h of holes) trim = addLoop(surface, trim, loopOf(h), { hole: true });
+    faces.push({ surface, trim, outer: i, holes, normal: nS });
+  });
+  return { surfaces: faces, report: { plane: { origin: cen, normal: nF }, flatness: worst, faces: faces.length, curves: curves.length } };
+}

@@ -106,6 +106,8 @@
   "regs.auth.community": "Komunidad",
   "regs.where.egress": "Pinto ng paglabas",
   "regs.where.guard": "Guard",
+  "regs.where.door": "Pinto",
+  "regs.where.ramp": "Ramp",
   "regs.sheet.button": "Code summary sheet",
   "regs.sheet.title": "Buod ng code",
   "regs.sheet.file": "buod ng code",
@@ -185,5 +187,5 @@
   "regs.conn.type.splice": "Splice",
   "regs.conn.type.gusset": "Gusset",
   "regs.conn.type.baseplate": "Base plate",
-  "regs.conn.type.mitre": "Mitre"
+  "regs.conn.type.mitre": "Miter"
 }

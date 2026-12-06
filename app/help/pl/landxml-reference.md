@@ -2,7 +2,7 @@
 title: LandXML: co jest odczytywane i zapisywane
 summary: Elementy i atrybuty LandXML 1.2, które CivilCraft odczytuje i zapisuje, element po elemencie, oraz wszystko, co pomija.
 keywords: landxml, xml, cgpoints, powierzchnia, tin, linie wymuszające, granica, trasa, coordgeom, profil, profalign, pvi, paracurve, pipenetworks, struct, pipe, planfeatures, planfeature, linia charakterystyczna, schemat
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft zapisuje LandXML 1.2 z oficjalną przestrzenią nazw i lokalizacją schematu. Odczytuje każdy plik, którego element główny to `LandXML`, i pobiera poniższe elementy po nazwie (prefiksy przestrzeni nazw są ignorowane; wersja nie jest sprawdzana). Jego czytnik XML akceptuje tylko pięć standardowych encji i numeryczne referencje znaków; nigdy nie wczytuje DTD ani pliku zewnętrznego. Kroki znajdziesz w [Wymiana LandXML](topic:landxml).

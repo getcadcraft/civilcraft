@@ -2,7 +2,7 @@
 title: Flytja inn GIS-gögn
 summary: Færðu shapefile, GeoJSON og GeoPackage inn í verkefni sem GIS-lög, staðsettu þau í gegnum rétt hnitakerfi, skoðaðu eigindi þeirra og notaðu þau fyrir yfirborðið.
 keywords: gis, merkimiðar, merkja hluti, eigindi á grunnmynd, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, innflutningur, lög, eigindi, hnitakerfi, epsg, breiddargráða, lengdargráða, hæðarlínur, lóðir, brotlínur, mörk
-from: f6b235cc
+from: 075a80cb
 ---
 
 GIS-deildir borga og sýslna dreifa samhengi lóðar sem GIS-skrám: lóðum, kvöðum, hæðarlínum, veitum, mælistýringu. CivilCraft opnar þrjár tegundir þeirra sem **GIS-lög** sem liggja undir hönnun þinni á grunnmyndinni.

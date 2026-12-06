@@ -2,7 +2,7 @@
 title: ส่งออกข้อมูลตามที่สร้างจริงสำหรับ GIS
 summary: ส่งจุดสำรวจ เส้นชั้นความสูง แนวสายทาง แท่นฐาน ท่อ และโครงสร้างให้หน่วยงาน GIS ของเมืองหรือเคาน์ตี เป็น shapefile, GeoPackage, GeoJSON หรือ KML ด้วยพิกัดกริดของระบบพิกัดของโปรเจกต์
 keywords: gis, ส่งออก, export, kml, kmz, google earth, as-built, asbuilt, ตามที่สร้างจริง, shapefile, shp, zip, geopackage, gpkg, geojson, ท่อ, pipes, โครงสร้าง, structures, สาธารณูปโภค, utilities, เมือง, city, เคาน์ตี, county, กริด, grid, พื้นดิน, ground, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 หลายเมืองและเคาน์ตีขอข้อมูลตามที่สร้างจริงในรูปแบบ GIS เมื่อโปรเจกต์ปิด เช่น ท่อและโครงสร้างอยู่ตรงไหน ระดับสุดท้าย และเส้นกึ่งกลางถนน **GIS › ส่งออก** เขียนสิ่งที่ CivilCraft เก็บไว้เป็นเลเยอร์ GIS โดยแต่ละประเภทของวัตถุได้หนึ่งเลเยอร์

@@ -2,7 +2,7 @@
 title: Tờ cảnh quan
 summary: Mặt bằng trồng cây, san nền và tưới tiêu cùng chú giải, và một tờ chi tiết gồm mặt cắt tường, cấu tạo lớp lát nền và bậc thang, thành một PDF từ các tờ riêng của CivilCraft.
 keywords: tờ cảnh quan, mặt bằng trồng cây, mặt bằng san nền, mặt bằng tưới tiêu, chú giải, bảng thống kê cây, chi tiết, mặt cắt tường, chi tiết lát nền, bậc thang, pdf, in, bộ bản vẽ
-from: 985bade6
+from: 7cba668c
 ---
 
 Cảnh quan › Thêm › {{ui:Landscape sheets…}} tạo một PDF với các tờ bạn đánh dấu:

@@ -2,7 +2,7 @@
 title: Bản ghi cây, giống và kích thước cung cấp
 summary: Danh sách cây riêng của dự án dưới dạng bảng: giống, kích thước cung cấp (chậu, bầu rễ, chu vi thân, thân trống), mật độ, ghi chú quy cách, CSV vào và ra; mỗi cây được đặt nêu kích thước; ký hiệu cây theo tỷ lệ và ký hiệu cùng mô hình 3D riêng.
 keywords: bảng cây, cơ sở dữ liệu cây, giống, biến chủng, kích thước cung cấp, chậu, bầu rễ, rễ trần, chu vi thân, thân trống, mật độ, số cây trên mét vuông, quy cách, ghi chú quy cách, ký hiệu cây, khối, ký hiệu riêng, cây 3d, mức chi tiết, tỷ lệ
-from: 12251beb
+from: 45a1647d
 ---
 
 Mở {{ui:Plant table}} từ menu {{ui:More}} của nhóm Cảnh quan, hoặc từ mục Cây trồng. Mỗi hàng là một bản ghi cây trong danh sách riêng của dự án này (bản ghi từ danh sách cây được sao chép vào khi bạn thêm). Mọi chỉnh sửa đều được kiểm tra như một tệp nhập vào, và là một bước hoàn tác.

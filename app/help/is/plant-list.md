@@ -2,7 +2,7 @@
 title: Plöntulistinn
 summary: Um 420 algengar plöntur úr tempruðu og Miðjarðarhafsloftslagi með stærðum, harðgerði, birtu og vatni, leitanlegar á hvaða tungumáli sem er, auk þíns eigin lista sem er vistaður með verkefninu.
 keywords: plöntulisti, plöntugagnagrunnur, tegund, grasafræðiheiti, algengt heiti, plöntuval, lista leikskóla, harðgerðarsvæði, csv, flytja inn plöntur, flytja út plöntur, mínar plöntur, trjálisti, runnalisti, plöntusafn
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Hlutinn **Plöntur** í vinstra spjaldinu listar allar plöntur sem þú getur sett inn. Smelltu á eina til að sjá stærðir hennar og gera hana að plöntunni sem **Planta**, **Beð** og **Limgerði** nota.

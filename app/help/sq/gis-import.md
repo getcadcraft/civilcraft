@@ -2,7 +2,7 @@
 title: Importo të dhënat GIS
 summary: Sill shapefile, GeoJSON dhe GeoPackage në një projekt si shtresa GIS, vendosi përmes sistemit të duhur koordinativ, shiko atributet e tyre dhe përdori ato për sipërfaqen.
 keywords: gis, etiketa, etiketo elementët, atribute në planimetri, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, importo, shtresa, atribute, sistem koordinativ, epsg, gjerësi gjeografike, gjatësi gjeografike, kontura, parcela, vijat e thyerjes, kufi
-from: f6b235cc
+from: 075a80cb
 ---
 
 Departamentet GIS të qyteteve dhe qarqeve japin kontekstin e vendit si skedarë GIS: parcela, servitute, kontura, shërbime, pika kontrolli topografik. CivilCraft hap tre lloje të tyre si **shtresa GIS** që qëndrojnë nën projektimin tuaj në planimetri.

@@ -2,7 +2,7 @@
 title: Masshtab boʻyicha oʻsimlik grafikasi, oʻz belgilaringiz va 3D oʻsimliklar
 summary: Oʻsimliklar rejada har bir chizma masshtabi va tafsilot darajasida qanday chizilishi hamda oʻsimlikka oʻz belgingiz (SVG yoki DXF/DWG bloki) va oʻz 3D modelingiz (OBJ, STL yoki GLB) qanday biriktirilishi.
 keywords: oʻsimlik grafikasi, oʻsimlik belgisi, masshtab boʻyicha belgi, tafsilot darajasi, oddiy doira, kontur, batafsil belgi, oʻz belgisi, blok, svg, dxf, dwg, 3D oʻsimlik, oʻz 3D modeli, obj, stl, glb, gltf, daraxt modeli, 3D da oʻsimliklar
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Masshtab boʻyicha reja belgilari

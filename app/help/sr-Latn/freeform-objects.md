@@ -2,7 +2,7 @@
 title: Slobodni objekti
 summary: Unesite oblik napravljen u drugoj aplikaciji (STL, OBJ ili stavka biblioteke) na lokaciju; stoji na terenu ili je useca u njega, a njegova zapremina, površina i otisak se računaju kao i ostalo.
 keywords: slobodni oblik, prilagođeni objekat, skulptura, saksija, klupa, mreža, stl, obj, stavka biblioteke, prati teren, useca u teren, količine, zapremina, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Jednokratni element (saksija, zid za sedenje, skulptura, brežuljak za igru) može se napraviti u ModelCraft-u ili PartCraft-u i postaviti ovde, da stoji u istom modelu i specifikacijama kao sve ostalo.

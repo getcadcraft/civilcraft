@@ -2,7 +2,7 @@
 title: Plantgrafika volgens skaal, jou eie simbole en 3D-plante
 summary: Hoe plante in plan by elke tekenskaal en detailvlak geteken word, en hoe 'n plantrekord jou eie simbool (SVG, of 'n DXF/DWG-blok) en jou eie 3D-model (OBJ, STL of GLB) kry.
 keywords: plantgrafika, plantsimbool, simbool volgens skaal, detailvlak, eenvoudige sirkel, omtrek, gedetailleerde simbool, eie simbool, blok, svg, dxf, dwg, 3D-plant, eie 3D-model, obj, stl, glb, gltf, boommodel, plante in 3D
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Plansimbole volgens skaal

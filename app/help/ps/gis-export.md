@@ -2,7 +2,7 @@
 title: د GIS لپاره as-built معلومات صادرول
 summary: د ښار یا ولسوالۍ GIS ادارې ته د ساتنې ټکي، کنټورونه، لارې، پیډونه، نلونه او جوړښتونه د shapefile، GeoPackage، GeoJSON یا KML په بڼه ورکول، د پروژې د همغږې سیستم د ګرډ همغږو په توګه.
 keywords: gis, صادرول, export, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, نلونه, pipes, جوړښتونه, structures, افادې, utilities, ښار, city, ولسوالۍ, county, ګرډ, grid, ځمکه, ground, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 ډیری ښارونه او ولسوالۍ د پروژې د بندېدو پر مهال د GIS بڼه کې as-built معلومات غواړي: چیرې نلونه او جوړښتونه ځای پر ځای شوي، وروستي ځوړتیاوې، د سړک مرکزي کرښه. **GIS › Export** هغه څه لیکي چې CivilCraft یې د GIS لایو په توګه ساتي، د هر ډول شي لپاره یوه.

@@ -2,7 +2,7 @@
 title: File kajian untuk program saluran lain (.DON)
 summary: Simpan satu saluran udara sebagai file kajian .DON, atau baca tiang dari satu file ke saluran baru. Belum diuji dengan program yang membacanya.
 keywords: don, .don, file kajian, xml, ekspor, impor, program saluran udara, penarikan, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Beberapa program saluran udara menyimpan kajian dalam file `.DON` (teks XML). CivilCraft dapat menulis satu saluran sebagai file seperti itu dan membaca tiang dari satu file.

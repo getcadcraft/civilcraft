@@ -2,7 +2,7 @@
 title: Zasađene površine: travnjaci, gredice, livade, pokrovnice
 summary: Zasađene površine kao objekti sa slojevima konstrukcije (humus, malč, geotekstil, obrub), mješavinom biljaka i opcionalnom projektiranom razinom; same se obrežu oko popločenja, zidova i stuba te daju neto površinu, volumene, duljinu obruba i broj biljaka.
 keywords: zasađena površina, travnjak, busen, gredica, rub, livada, pokrovnica, humus, malč, membrana, geotekstil, obrub, projektirana razina, količine, neto površina, obrezivanje
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Površine}} u grupi Krajobraz crta **travnjak**, **zasađenu gredicu**, **livadu** ili **pokrovnicu**: kliknite njezine kutove i pritisnite {{key:Enter}}. Gredica ili pokrovnica počinje ispunjena biljkom odabranom u odjeljku Biljke; travnjak nema biljaka.

@@ -29,7 +29,7 @@ export function clashTools(session, { ToolError = Error } = {}) {
   return [
     {
       name: 'clashes_list', group: 'read', title: 'List clashes to settle', untrusted: true,
-      description: 'Lists the clashes in the open review list with both elements (kind, discipline, box or centre line in mm, z up), the fixes already proposed and how they scored. With discipline: only the clashes that discipline owns a side of, its tools and their limits. Use clash_fix_add to propose a fix.',
+      description: 'Lists the clashes in the open review list with both elements (kind, discipline, box or center line in mm, z up), the fixes already proposed and how they scored. With discipline: only the clashes that discipline owns a side of, its tools and their limits. Use clash_fix_add to propose a fix.',
       inputSchema: {
         type: 'object', additionalProperties: false,
         properties: {
@@ -73,7 +73,7 @@ export function clashTools(session, { ToolError = Error } = {}) {
                 element: { type: 'string', maxLength: 200, description: 'The element id.' },
                 through: { type: 'string', maxLength: 200, description: 'opening: the run that passes.' },
                 segment: { type: 'integer', minimum: 0, maximum: 1000, description: 'crossover: the leg, 0 = from the first point.' },
-                from: mm('crossover: millimetres along the leg (plan) where the detour starts.'), to: mm('crossover: where it ends.'),
+                from: mm('crossover: millimeters along the leg (plan) where the detour starts.'), to: mm('crossover: where it ends.'),
                 dx: mm('Millimetres east.'), dy: mm('Millimetres north.'), dz: mm('Millimetres up (negative: down).'),
                 w: { type: 'number', minimum: 10, maximum: 10000, description: 'resize or opening: width in millimetres.' },
                 h: { type: 'number', minimum: 10, maximum: 10000, description: 'resize or opening: height in millimetres.' },

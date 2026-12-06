@@ -2,7 +2,7 @@
 title: Modellierung für die Landschaft
 summary: Plattformen, Erdwälle, Mulden und freie Modellierung mit Höhenkoten und Höhenlinien, die Sie ziehen; Abtrag und Auftrag live; Gefälleanalyse, Fließpfeile und Staunässe – alles im Planungsgelände von CivilCraft.
 keywords: Stützmauer, Stützmauern, senkrechte Seite, Mauer statt Böschung, Böschung je Seite, Damm, Modellierung, Landschaftsmodellierung, Plateau, Terrasse, Erdwall, Hügel, Mulde, Höhenkote, Höhenpunkt, Höhenlinien, Höhenlinien bearbeiten, Abtrag und Auftrag, Erdarbeiten, Gefälleanalyse, Barrierefreiheit, steile Böschungen, Fließpfeile, Entwässerung, Staunässe, Pfützen
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Alles hier wird mit derselben Modellierung wie Plateaus und Korridore in das **Planungsgelände** modelliert. Das **Bestandsgelände** wird nie verändert, und die Erdarbeiten zählen alles. Das Menü {{ui:Grade}} ist in der Gruppe Landschaft.

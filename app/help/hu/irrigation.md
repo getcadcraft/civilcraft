@@ -2,7 +2,7 @@
 title: Öntözéstervezés
 summary: Számítási segédeszköz, nem hitelesített terv: fejek, oldalvezetékek, főág, szelepek és csepegtető vezetékek a telken; a csöveken megtalált zónák; nyomásveszteség Hazen–Williams szerint, a legrosszabb fej, az átfolyás és a nyomás az ellátással szemben, csapadékintenzitás, futási idők, lefedettség és anyagjegyzék.
 keywords: öntözés, szóró fej, permetező, forgófej, forgó fúvóka, bubbler, csepegtetés, csepegtető vezeték, adagoló, szelep, zóna, állomás, vezérlő, főág, oldalvezeték, csatlakozási pont, vízellátás, nyomás, psi, kpa, átfolyás, gpm, súrlódási veszteség, Hazen–Williams, csapadékintenzitás, futási idő, lefedettség, fejtől fejig, anyagjegyzék
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

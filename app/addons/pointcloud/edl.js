@@ -27,7 +27,7 @@ export function createEdl(THREE, renderer) {
       for (int i = 0; i < 4; i++) {
         float dn = texture2D(tDepth, vUv + o[i] * px * radius).r;
         float zn = dn >= 1.0 ? z : log2(max(lin(dn), 1e-6));
-        r += max(0.0, z - zn);          // neighbour nearer to the eye than this point
+        r += max(0.0, z - zn);          // neighbor nearer to the eye than this point
       }
       float shade = exp(-r * 300.0 * strength);
       gl_FragColor = linearToOutputTexel(vec4(c.rgb * shade, c.a));

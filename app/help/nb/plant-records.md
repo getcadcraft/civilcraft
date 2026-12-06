@@ -2,7 +2,7 @@
 title: Plantepost, sorter og oppgitte størrelser
 summary: Prosjektets egen planteliste som tabell med sorter, oppgitte størrelser (beholder, rotklump, stammeomkrets, fri stamme), tetthet og spesifikasjonsnotater, CSV inn og ut. Hver plassert plante oppgir en størrelse. Plantesymboler etter målestokk, egne symboler og egne 3D-modeller.
 keywords: planteliste, plantedatabase, sort, variant, oppgitt størrelse, beholder, rotklump, bar rot, stammeomkrets, fri stamme, tetthet, planter per kvadratmeter, spesifikasjon, spesifikasjonsnotater, plantesymbol, blokk, eget symbol, 3D-plante, detaljnivå, målestokk
-from: 12251beb
+from: 45a1647d
 ---
 
 Åpne {{ui:Planteliste}} fra {{ui:Mer}}-menyen i Landskap-gruppen, eller fra delen Planter. Hver rad er en plantepost i prosjektets egen liste (en post fra planlisten kopieres inn når den legges til). Hver redigering kontrolleres på samme måte som en importert fil, og er ett angre-steg.

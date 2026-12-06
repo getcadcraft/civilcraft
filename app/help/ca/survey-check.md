@@ -2,7 +2,7 @@
 title: Comprova un plànol topogràfic en importar-lo
 summary: Llegiu les cotes escrites com a text o en atributs de blocs com a punts topogràfics, i comproveu un DWG o DXF per trobar unitats errònies, cap sistema de coordenades, un origen llunyà, corbes planes, cotes estranyes i punts duplicats abans de construir el terreny a partir d'ell.
 keywords: comprovació topogràfica, comprovació en importar, cotes topogràfiques, cotes com a text, atributs, unitats, sistema de coordenades, lluny de l'origen, corbes a zero, valors atípics, punts duplicats, problemes, arquitecte paisatgista, plànol topogràfic
-from: d46acd24
+from: 32563ff1
 ---
 
 Un plànol topogràfic pot semblar correcte i no servir per a un terreny: les seves unitats poden ser suposades, les seves corbes poden estar planes a l'alçada 0, o les seves cotes poden estar escrites com a text que no és geometria. La secció **Cotes topogràfiques i revisió** del diàleg {{ui:Línies}} (vegeu [Obre un DWG o DXF com a línies](topic:open-dwg-dxf)) llegeix aquestes cotes i us indica què sembla malament abans d'afegir res.

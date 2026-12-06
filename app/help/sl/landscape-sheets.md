@@ -2,7 +2,7 @@
 title: Listi krajinske ureditve
 summary: Načrti sajenja, oblikovanja terena in namakanja z legendami ter list podrobnosti z vzdolžnimi prerezi zidov, sestavami tlakovanja in stopnicami, kot en PDF iz lastnih listov CivilCraft.
 keywords: listi krajinske ureditve, načrt sajenja, načrt oblikovanja terena, načrt namakanja, legenda, razpredelnica rastlin, podrobnosti, prerez zidu, podrobnost tlakovanja, stopnice, PDF, izris, tiskanje, komplet risb
-from: 985bade6
+from: 7cba668c
 ---
 
 Krajinska ureditev › Več › {{ui:Listi krajinske ureditve …}} ustvari en PDF z izbranimi listi:

@@ -2,7 +2,7 @@
 title: Izradi gravitacionu mrežu cevi
 summary: Crtaj kišne ili fekalne deonice cevi objekat po objekat, postavi pravila za pad, nadsloj i pad u objektu, pusti CivilCraft da postavi dna cevi, i reši probleme koje navede.
 keywords: graditelj objekata, tip objekta, pravougaoni objekat, slivnik, okvir, nadsloj, debljina zida, stavka iz biblioteke, mreža cevi, kišna, fekalna, kanalizacija, objekti, šahtovi, slivnici, dna cevi, pad, pad u objektu, gornja kota, taložnik, gravitacione cevi
-from: 10a3c14d
+from: eec523bf
 ---
 
 Projekat sadrži jednu gravitacionu mrežu cevi, kišnu ili fekalnu. Sastoji se od objekata (šahtova, slivnika) i pravih cevi između njih. Tok ide u smeru u kom crtaš. CivilCraft proverava svaku cev i objekat prema tri pravila koja postaviš, i može postaviti sva dna iz tih pravila.

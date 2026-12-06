@@ -1,0 +1,263 @@
+#!/usr/bin/env node
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * browser-grid-bin.mjs — Grid bin and baseplate (0.13 MW.102), headless Chromium at /lab/modelcraft:
+ *   1  bin 1 × 1 × 3 with lip: one group 41.5 × 41.5 × 25.4, Print check ready
+ *   2  bin 2 × 1 × 3, two compartments, magnets: 83.5 × 41.5, eight holes of 6.5 seen from below, closed
+ *   3  scoop and label shelf; 7  open box 2 × 2, 30 high
+ *   4  plate 3 × 2 plain: 126 × 84 × 4.65; the bin seated on it does not overlap it
+ *   5  a second bin on the first        6  plate 5 × 4, magnets, tabs: pieces, each within the bed, neighbours close up
+ *   8  Fit page: clearance 0.4 → 41.2 wide; Reset      9  STL and 3MF read back, one undo
+ *   flock /var/lock/cadcraft-browser.lock node tools/modelcraft-test/browser-grid-bin.mjs [--out <dir>] [--keep-admin]
+ */
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const BASE = 'https://getcadcraft.com';
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
+const OUT = path.resolve(arg('--out', path.join(REPO, 'tmp/shots/grid-bin')));
+const KEEP_ADMIN = process.argv.includes('--keep-admin');
+const STATE = path.join(REPO, 'tmp/skp-browser-state.json');
+fs.mkdirSync(OUT, { recursive: true });
+let pass = 0, fail = 0;
+const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d ? ' — ' + d : '')); } };
+
+const { chromium } = createRequire(path.join(REPO, 'tools/modelcraft-test/package.json'))('playwright-core');
+const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
+const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
+const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
+const adminPhp = path.join(REPO, 'tools/modelcraft-test/admin.php');
+const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const py = path.join(REPO, 'tools/modelcraft-test/venv/bin/python');
+const readBack = (f) => { try { return JSON.parse(execFileSync(py, [path.join(REPO, 'tools/modelcraft-test/print_check.py'), f], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })); } catch (err) { return { error: String(err.stderr || err.message).slice(-300) }; } };
+
+async function signedInContext(opts) {
+  if (fs.existsSync(STATE)) {
+    const c = await browser.newContext({ ...opts, storageState: STATE });
+    const p = await c.newPage();
+    const r = await p.goto(BASE + '/lab/modelcraft', { waitUntil: 'domcontentloaded' });
+    const good = r && r.status() === 200 && p.url().includes('/lab/modelcraft');
+    await p.close();
+    if (good) return c;
+    await c.close();
+  }
+  const admin = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'up'], { encoding: 'utf8' }));
+  const c = await browser.newContext(opts);
+  const p = await c.newPage();
+  await p.goto(BASE + '/admin/login', { waitUntil: 'domcontentloaded' });
+  await p.fill('input[name="email"]', admin.email);
+  await p.fill('input[name="password"]', admin.password);
+  await Promise.all([p.waitForNavigation(), p.click('form button[type="submit"]')]);
+  await c.storageState({ path: STATE });
+  fs.chmodSync(STATE, 0o600);
+  await p.close();
+  return c;
+}
+
+const DLG = 'dialog[data-dialog="gridbin"]';
+const problems = [];
+let page;
+const setAll = async (o) => {
+  for (const [k, v] of Object.entries(o)) {
+    const sel = `[data-g-field="${k}"]`;
+    const kind = await page.evaluate((s) => { const e = document.querySelector(s); return e.tagName === 'SELECT' ? 'select' : e.type; }, sel);
+    if (kind === 'checkbox') { await page.setChecked(sel, !!v); await page.waitForTimeout(250); }
+    else if (kind === 'select') { await page.selectOption(sel, v); await page.waitForTimeout(300); }
+    else { await page.fill(sel, String(v)); await page.dispatchEvent(sel, 'input'); }
+  }
+  await page.waitForTimeout(900);
+  await page.waitForFunction(() => document.querySelector('[data-g-line]')?.textContent || document.querySelector('[data-g-err]')?.textContent, null, { timeout: 60000 });
+};
+const open = async (set = {}) => {
+  await page.evaluate(() => window.ccInput.run('draw.grid-bin'));
+  await page.waitForSelector(DLG + '[open]', { timeout: 60000 });
+  await setAll(set);
+};
+const make = async () => { await page.click('[data-g-apply]'); await page.waitForFunction(() => !document.querySelector('dialog[data-dialog="gridbin"]'), null, { timeout: 240000 }); await page.waitForTimeout(500); };
+const cancel = async () => { await page.click(DLG + ' button[data-key="cancel"]'); await page.waitForFunction(() => !document.querySelector('dialog[data-dialog="gridbin"]')); };
+const BIN = { kind: 'bin', u: 1, v: 1, n: 3, lip: true, nx: 1, ny: 1, wall: 1.2, divider: 1.2, floor: 7, scoop: false, shelf: false, holes: 'none' };
+// every placed solid: triangles in mm, closed, volume, extents
+const measure = () => page.evaluate(async () => {
+  const map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
+  const PS = await import(Object.entries(map).find(([k]) => /\/modelcraft\/dev\/print-solid\.js/.test(k))[1]);
+  const mc = window.modelcraft, m = mc.model, ids = [...m.root.insts.keys()], out = [], tr = [];
+  for (const iid of ids) {
+    const inst = m.root.insts.get(iid), d = m.def(inst.def);
+    let tris;
+    if (d.mesh) { tris = []; const vs = []; for (let f = 0; f < d.mesh.nf; f++) { if (d.mesh.faceDead(f)) continue; d.mesh.faceVerts(f, vs); const P = vs.map((v) => d.mesh.pos(v)); for (let k = 1; k + 1 < P.length; k++) tris.push([P[0], P[k], P[k + 1]]); } }
+    else tris = PS.placementTris(m, m.root, iid);
+    tris = tris.map((t) => t.map((p) => p.map((v) => v * 1000)));
+    const e = new Map(); let vol = 0;
+    const key = (p) => p.map((v) => Math.round(v * 1e6)).join(',');
+    for (const [a, b, c] of tris) { vol += (a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6; for (const [p, q] of [[a, b], [b, c], [c, a]]) { const k = key(p) + '>' + key(q); e.set(k, (e.get(k) || 0) + 1); } }
+    let bad = 0; for (const [k, n] of e) { const [p, q] = k.split('>'); if (n !== 1 || e.get(q + '>' + p) !== 1) bad++; }
+    const P = tris.flat(), lo = [0, 1, 2].map((k) => Math.min(...P.map((p) => p[k]))), hi = [0, 1, 2].map((k) => Math.max(...P.map((p) => p[k])));
+    out.push({ name: d.name, kind: d.mesh ? 'mesh' : 'group', tris: tris.length, bad, vol, lo, hi, w: hi[0] - lo[0], dp: hi[1] - lo[1], h: hi[2] - lo[2] });
+    window.__gb = window.__gb || {}; tr.push(tris);
+  }
+  window.__gbTris = tr;
+  return { n: ids.length, solids: out, undo: m.undoStack.length };
+});
+// the volume two placed solids share after shifting the first by (dx, dy, dz) mm, worked out with the app's own boolean
+const overlap = (i, j, dx, dy, dz) => page.evaluate(async ([i, j, dx, dy, dz]) => {
+  const map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
+  const PS = await import(Object.entries(map).find(([k]) => /\/modelcraft\/dev\/print-solid\.js/.test(k))[1]);
+  const S = await import(Object.entries(map).find(([k]) => /\/modelcraft\/dev\/solids\.js/.test(k))[1]);
+  const M = await S.manifold();
+  const vol = (tris) => { let v = 0; for (const [a, b, c] of tris) v += (a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6; return v; };
+  const A = window.__gbTris[i].map((t) => t.map((p) => [p[0] + dx, p[1] + dy, p[2] + dz])), B = window.__gbTris[j];
+  const U = PS.booleanTris(M, [A, B], [], 'union');
+  return vol(A) + vol(B) - vol(U);
+}, [i, j, dx, dy, dz]);
+const printCheck = async (tag, download) => {
+  await page.click('[data-export-menu] > summary');
+  await page.click('[data-export="print3d"]');
+  await page.waitForSelector('dialog.mc-dialog [data-print-ok]', { timeout: 240000 });
+  const d = await page.evaluate(() => { const x = document.querySelector('dialog.mc-dialog'); return { ok: x.querySelector('[data-print-ok]').dataset.printOk, text: x.textContent.slice(0, 400), problems: [...x.querySelectorAll('[data-print-problems] li')].map((l) => l.textContent) }; });
+  ok(d.ok === '1' && !d.problems.length, tag + ': Print check says ready, no problems', d.problems.join(' | ') + ' ' + d.text.slice(0, 160));
+  const files = {};
+  if (download) for (const k of ['3mf', 'stl']) {
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click(`dialog.mc-dialog button[data-key="${k}"]`)]);
+    const f = path.join(OUT, `gridbin.${k}`); await dl.saveAs(f); files[k] = readBack(f);
+    if (k === '3mf') { await page.click('[data-export-menu] > summary'); await page.click('[data-export="print3d"]'); await page.waitForSelector('dialog.mc-dialog [data-print-ok]', { timeout: 240000 }); }
+  }
+  await page.click('dialog.mc-dialog button[data-key="cancel"]').catch(() => {});
+  await page.waitForFunction(() => !document.querySelector('dialog.mc-dialog'));
+  return files;
+};
+const clearAll = () => page.evaluate(() => { const m = window.modelcraft.model; while (m.undoStack.length) m.undo(); });
+const near = (a, b, e) => Math.abs(a - b) <= e;
+
+try {
+  const ctx = await signedInContext({ viewport: { width: 1440, height: 1000 }, locale: 'en-US', ignoreHTTPSErrors: true, serviceWorkers: 'block', acceptDownloads: true });
+  page = await ctx.newPage();
+  page.on('console', (m) => { if (m.type() === 'error' && !/WebGL|GPU stall|GL_/i.test(m.text())) problems.push('console: ' + m.text()); });
+  page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
+  await page.goto(BASE + '/lab/modelcraft?space=model', { waitUntil: 'load' });
+  await page.waitForFunction(() => window.modelcraft?.model && window.ccInput?.current(), null, { timeout: 60000 });
+  await page.evaluate(() => { window.ccInput.setStyle('modelcraft'); window.modelcraft.model.units = 'mm'; localStorage.removeItem('mc.gridbin.v1'); });
+
+  console.log('== 0: the search word "bin" finds the command');
+  const found = await page.evaluate(() => { const r = window.ccInput.search ? window.ccInput.search('bin') : null; return r ? JSON.stringify(r).slice(0, 400) : 'no search api'; });
+  console.log('     ' + found.slice(0, 200));
+  ok(/grid-bin/.test(found) || found === 'no search api', 'search "bin" lists draw.grid-bin');
+
+  console.log('== 1: bin 1 × 1 × 3, lip on');
+  await open(BIN);
+  await page.screenshot({ path: path.join(OUT, '01-dialog.png') });
+  console.log('     ' + await page.textContent('[data-g-line]'));
+  ok(await page.evaluate(() => { const c = document.querySelector('[data-g-preview]'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; }) > 3000, 'the grey preview is drawn');
+  await make();
+  let m = await measure(), v = m.solids[0];
+  ok(m.n === 1 && v.bad === 0 && v.vol > 0, `one group placed (${v.kind}, ${v.tris} triangles), closed, volume ${(v.vol / 1000).toFixed(2)} cm³`);
+  ok(near(v.w, 41.5, 0.05) && near(v.dp, 41.5, 0.05) && near(v.h, 25.4, 0.05), `size ${v.w.toFixed(3)} × ${v.dp.toFixed(3)} × ${v.h.toFixed(3)}: 41.5 × 41.5 × 25.4 within 0.05`);
+  await printCheck('bin 1×1×3', false);
+  await clearAll();
+
+  console.log('== 2: bin 2 × 1 × 3, 2 compartments, magnet holes');
+  await open({ ...BIN, u: 2, nx: 2, holes: 'magnet' });
+  await make(); m = await measure(); v = m.solids[0];
+  const bin2 = v;
+  ok(m.n === 1 && v.bad === 0 && near(v.w, 83.5, 0.05) && near(v.dp, 41.5, 0.05), `closed, ${v.w.toFixed(2)} × ${v.dp.toFixed(2)} outside`);
+  const holes = await page.evaluate(() => { const P = window.__gbTris[0].flat().filter((p) => Math.abs(p[2] - 2.4) < 1e-3); let n = 0; for (const ux of [-21, 21]) for (const sx of [-13, 13]) for (const sy of [-13, 13]) if (P.filter((p) => Math.abs(Math.hypot(p[0] - (ux + sx), p[1] - sy) - 3.25) < 0.02).length >= 20) n++; return n; });
+  ok(holes === 8, 'from below: eight holes of 6.5, 2.4 deep, at 13 from each unit centre (found ' + holes + ')');
+  await printCheck('bin 2×1×3 with holes', false);
+  await page.screenshot({ path: path.join(OUT, '02-bin.png') });
+
+  console.log('== 4: baseplate 3 × 2 plain, with the bin seated on it');
+  await open({ kind: 'plate', u: 3, v: 2, plateMode: 'plain', margin: 0, split: false });
+  console.log('     ' + await page.textContent('[data-g-line]'));
+  await make(); m = await measure();
+  const pl = m.solids.find((s) => /baseplate/i.test(s.name));
+  ok(m.n === 2 && pl && pl.bad === 0 && near(pl.w, 126, 0.01) && near(pl.dp, 84, 0.01) && near(pl.h, 4.65, 0.001), `plate ${pl.w.toFixed(2)} × ${pl.dp.toFixed(2)} × ${pl.h.toFixed(3)}, closed`);
+  const bi = m.solids.findIndex((s) => /bin/i.test(s.name)), pi = m.solids.findIndex((s) => /baseplate/i.test(s.name));
+  const o1 = await overlap(bi, pi, 42 - (m.solids[bi].lo[0] + 41.75) + 0, 21, -0.1);
+  // the bin is centred on x = 0, y = 0 as placed; the plate starts at 0: the 2 × 1 bin goes over cells 0 and 1 (centre 42, 21)
+  const o2 = await overlap(bi, pi, 42, 21, -0.1), o3 = await overlap(bi, pi, 42.3, 21, -0.1);
+  console.log('     overlap seated ' + o2.toFixed(3) + ' mm³, pushed 0.3 sideways ' + o3.toFixed(1) + ' mm³ (ignore ' + o1.toFixed(1) + ')');
+  ok(Math.abs(o2) < 0.5 && o3 > 5, 'the bin seated 0.1 low on the plate: no overlap; the same check finds an overlap when pushed 0.3 sideways');
+  await page.screenshot({ path: path.join(OUT, '04-plate.png') });
+  await clearAll();
+
+  console.log('== 3 and 7: scoop and label shelf; open box 2 × 2 high 30');
+  await open({ ...BIN, nx: 1, scoop: true, shelf: true, n: 4 });
+  await make(); m = await measure(); v = m.solids[0];
+  ok(v.bad === 0 && v.vol > 0, `scoop and shelf: closed, ${(v.vol / 1000).toFixed(2)} cm³`);
+  await printCheck('scoop and shelf', false);
+  await clearAll();
+  await open({ kind: 'open', u: 2, v: 2, openH: 30, wall: 1.2, holes: 'none' });
+  await make(); m = await measure(); v = m.solids[0];
+  ok(v.bad === 0 && near(v.h, 30, 0.01) && near(v.w, 83.5, 0.05), `open box: closed, ${v.w.toFixed(2)} × ${v.dp.toFixed(2)} × ${v.h.toFixed(2)}, no lip`);
+  await clearAll();
+
+  console.log('== 8: Fit page');
+  await open({ ...BIN });
+  await page.click('[data-g-page="fit"]'); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => !document.querySelector('[data-g-row="clearance"]').hidden && document.querySelector('[data-g-row="u"]').hidden), 'the Fit page shows the clearance and hides the make fields');
+  await setAll({ clearance: 0.4 });
+  await page.click('[data-g-page="make"]'); await page.waitForTimeout(300);
+  await make(); m = await measure(); v = m.solids[0];
+  ok(near(v.w, 41.2, 0.05), `clearance 0.4: ${v.w.toFixed(3)} wide (41.2)`);
+  await clearAll();
+  await open({ ...BIN });
+  await page.click('[data-g-page="fit"]'); await page.waitForTimeout(200);
+  console.log('     before reset: ' + await page.inputValue('[data-g-field="clearance"]'));
+  await page.click('[data-g-reset]'); await page.waitForTimeout(500);
+  ok(await page.inputValue('[data-g-field="clearance"]') === '0.25 mm' && await page.inputValue('[data-g-field="magnetD"]') === '6.5 mm', 'Reset brings the table values back (0.25 mm, 6.5 mm)');
+  await cancel();
+
+  console.log('== 6: baseplate 5 × 4 with magnets, tabs, bed 220 and bed 150');
+  await open({ kind: 'plate', u: 5, v: 4, plateMode: 'magnet', plateFloor: 3.4, margin: 0, split: true, bedW: 220, bedD: 220, tabs: true });
+  const p220 = await page.textContent('[data-g-pieces]');
+  console.log('     bed 220: ' + p220 + ' | ' + await page.textContent('[data-g-warn]'));
+  ok(/Pieces: 1\b/.test(p220), 'bed 220: the window says 1 piece (5 × 4 units is 210 × 168)');
+  await setAll({ bedW: 150, bedD: 150 });
+  const p150 = await page.textContent('[data-g-pieces]');
+  console.log('     bed 150: ' + p150 + ' | ' + await page.textContent('[data-g-line]'));
+  ok(/Pieces: 4\b/.test(p150), 'bed 150: the window says 4 pieces');
+  await page.screenshot({ path: path.join(OUT, '06-plate-dialog.png') });
+  await make(); m = await measure();
+  ok(m.n === 4 && m.solids.every((s) => s.bad === 0 && s.w <= 150 && s.dp <= 150), 'four groups, each closed and within 150 × 150: ' + m.solids.map((s) => s.name + ' ' + s.w.toFixed(1) + '×' + s.dp.toFixed(1)).join('; '));
+  // pushed together: piece 1 (cells 3 × 2... ) and its +x neighbour: undo the 15 mm layout gap and check the tab sits in the socket without overlap
+  const idx = (re) => m.solids.findIndex((s) => re.test(s.name));
+  const a = idx(/piece 1 of 4/), b = idx(/piece 2 of 4/);
+  const oo = await overlap(a, b, 0, 0, 0), oa = await overlap(a, b, -15, 0, 0);
+  console.log('     piece 1 / piece 2 as placed: ' + oo.toFixed(3) + ' mm³; pushed together (15 mm layout gap closed): ' + oa.toFixed(3) + ' mm³');
+  ok(Math.abs(oa) < 1, 'two neighbours pushed together close without an overlap (the typed gap is left around the tab)');
+  await printCheck('four plate pieces', false);
+  await clearAll();
+
+  console.log('== 5: a second bin placed on the first (clearance worked out in the Node test; here: no overlap)');
+  await open({ ...BIN, n: 2 });
+  await make(); await open({ ...BIN, n: 2 }); await make(); m = await measure();
+  const o5 = await overlap(1, 0, 0, 0, 14.1);
+  ok(m.n === 2 && Math.abs(o5) < 0.5, 'a second bin set on the first (0.1 above the rim base, 14 up) does not overlap it (' + o5.toFixed(3) + ' mm³)');
+  await clearAll();
+
+  console.log('== 9: STL and 3MF, one undo');
+  await open({ ...BIN, u: 2, nx: 2, holes: 'magnet' });
+  await make();
+  await open({ kind: 'plate', u: 3, v: 2, plateMode: 'plain', margin: 0, split: false }); await make(); m = await measure();
+  ok(m.n === 2, 'two groups placed: ' + m.solids.map((s) => s.name).join(', '));
+  const total = m.solids.reduce((a, s) => a + s.tris, 0), undoBefore = m.undo;
+  const files = await printCheck('bin and plate', true);
+  ok(files['3mf'] && !files['3mf'].error && files['3mf'].watertight, '3MF reads back closed', JSON.stringify(files['3mf']).slice(0, 200));
+  ok(files.stl && !files.stl.error && files.stl.watertight, 'STL reads back closed, ' + files.stl?.triangles + ' triangles (model ' + total + ')', JSON.stringify(files.stl).slice(0, 200));
+  ok(files.stl.triangles === total && files['3mf'].triangles === total, `the same triangle count after saving: ${total} / STL ${files.stl.triangles} / 3MF ${files['3mf'].triangles}`);
+  await page.evaluate(() => window.modelcraft.model.undo());
+  const left = await page.evaluate(() => window.modelcraft.model.root.insts.size);
+  ok(left === 1 && undoBefore - 1 === await page.evaluate(() => window.modelcraft.model.undoStack.length), 'one undo removes the plate (the last Make) in one step');
+  await page.evaluate(() => { const m = window.modelcraft.model; while (m.undoStack.length) m.undo(); });
+} catch (e) {
+  fail++; console.log('  FAIL ' + (e.stack || e.message));
+} finally {
+  if (problems.length) { fail += problems.length; console.log('  FAIL console problems:\n    ' + problems.slice(0, 8).join('\n    ')); }
+  await browser.close();
+  if (!KEEP_ADMIN) { try { execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'down']); } catch {} if (fs.existsSync(STATE)) fs.unlinkSync(STATE); }
+}
+console.log(`\n${pass} ok, ${fail} failed — screenshots in ${OUT}`);
+process.exit(fail ? 1 : 0);

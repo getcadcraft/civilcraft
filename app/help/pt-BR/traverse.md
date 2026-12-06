@@ -2,7 +2,7 @@
 title: Inserir uma poligonal e ajustá-la pela regra da bússola
 summary: Digite os ângulos ou rumos e as distâncias, verifique o erro angular e linear de fechamento e a precisão, ajuste pela regra da bússola e adicione as estações como pontos de levantamento ou o laço como lote.
 keywords: poligonal, poligonal fechada, laço, ângulos à direita, visada à ré, rumos, distâncias, fechamento, erro de fechamento, precisão, regra da bússola, bowditch, ajuste, levantamento
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Uma poligonal é uma sequência de lados medidos: em cada estação, um ângulo (ou um rumo) e uma distância até a próxima. Clique em **Inserir uma poligonal** em **Poligonal** no painel direito quando nada estiver selecionado.

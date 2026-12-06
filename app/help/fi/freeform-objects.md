@@ -2,7 +2,7 @@
 title: Vapaamuotoiset kohteet
 summary: Tuo muussa sovelluksessa tehty muoto (STL, OBJ tai kirjastokohde) työmaalle; se seisoo maanpinnalla tai leikataan siihen, ja sen tilavuus, pinta-ala ja pohjapiirros lasketaan kuten muut kohteet.
 keywords: vapaamuotoinen, mukautettu kohde, veistos, istutusastia, penkki, verkko, stl, obj, kirjastokohde, maastoon sopiva, seuraa maanpintaa, leikkautuu maanpintaan, määrät, tilavuus, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Kertaluonteinen kohde (istutusastia, istuinmuuri, veistos, leikkikumpu) voidaan tehdä ModelCraftissa tai PartCraftissa ja asettaa tähän, jotta se on samassa mallissa ja luetteloissa kuin kaikki muu.

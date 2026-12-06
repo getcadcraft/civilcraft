@@ -2,7 +2,7 @@
 title: Simaynta dhulka beerta
 summary: Madallo, buuro, dhuunooyin iyo simayn xor ah oo leh heerarka meel-gaar iyo konturro aad jiidi karto, jarista iyo buuxinta firfircoon, falanqaynta janjeerka, fallaadaha socodka iyo biyo-ururka, dhammaan dusha la soo jeediyay ee CivilCraft.
 keywords: derbi taageeraya, derbiyada taageeraya, cidhifka toosan, derbi halkii janjeer, janjeerka dhinacyada, buur-dhul, simayn, simaynta beerta, madal, teras, pad, buur, tuulo, dhuun, heerka meel-gaar, konturro, tafatir konturro, jarista iyo buuxinta, shaqada dhulka, falanqaynta janjeerka, marin-habaabin, janjeer adag, fallaadaha socodka, biyo-mareen, biyo-ururka
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Wax kasta oo halkan ah waxa lagu simaa **dusha la soo jeediyay** isla simaynta padyada iyo corridor-yada. **Dhulka jira** weligiis ma bedelmo, Shaqada Dhulka ayaa tirinaysa dhammaan. Menu-ga Simaynta waxa uu ku jiraa kooxda Beerta.

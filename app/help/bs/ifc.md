@@ -2,7 +2,7 @@
 title: IFC izvoz i uvoz
 summary: Snimite cijeli projekt kao jednu IFC datoteku u IFC 4.3, IFC4 ili IFC2x3 (trase, putevi, zemljani radovi, površine, zidovi, cjevovodi), te otvorite IFC datoteke za njihove trase i površine.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, trasa, ifcalignment, put, ifcroad, zemljani radovi, tin, isporučevina, nabavka, izvezi ifc, uvezi ifc
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC je otvoreni format za razmjenu koji mnogi javni naručioci traže kao isporučevinu. CivilCraft upisuje cijeli projekt u jednu IFC datoteku i čita trase i površine nazad iz IFC datoteka.

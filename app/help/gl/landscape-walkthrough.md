@@ -2,7 +2,7 @@
 title: Deseñar un xardín, de principio a fin
 summary: Os dez pasos do arquitecto paisaxista, desde o levantamento ata o conxunto publicado, con que fai hoxe o espazo de traballo de Paisaxismo en cada un e o que aínda non fai.
 keywords: titorial, percorrido, como facer, deseño de paisaxismo, deseño de xardíns, primeiros pasos, exemplo, mostra, paso a paso, levantamento, liñas, terreo, plantación, cadro, follas, publicar, un proxecto
-from: 87900bf5
+from: 505abd96
 ---
 
 Un deseño de paisaxismo dá voltas: levantamento, esbozo, liñas, terreo, áreas, niveis, plantación, cadros, follas, e de novo. Estes son os dez pasos, con indicación do que existe para cada un. Onde un paso ten un oco, se indica en **Aínda sen construír** ao final, e non se oculta dentro do paso.

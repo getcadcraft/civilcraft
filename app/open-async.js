@@ -359,7 +359,7 @@ const contourKey = (project) => { const d = project.state.display; return projec
  */
 export async function primeSurface(project, { onStage = null, minPoints = ASYNC_FROM, beforeAdopt = null } = {}) {
   const s = project.state.surface;
-  if ((s.method && s.method !== 'tin') || s.flatFix > 0) return false;
+  if ((s.method && s.method !== 'tin') || s.flatFix > 0 || project.groundAreas?.().length) return false;   // 0.13 D9.6: areas with a method of their own are built on the page
   const deps = project.surfaceDeps(), ex = extrasFor(project), cKey = contourKey(project);
   let r;
   if (s.tin) {

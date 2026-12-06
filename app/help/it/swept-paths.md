@@ -2,7 +2,7 @@
 title: Percorsi di manovra dei veicoli
 summary: Far guidare un veicolo con fino a tre rimorchi lungo una linea caratteristica o un tracciato, in avanti o in retromarcia, e vedere l'area che spazza, le tracce delle ruote, lo sterzo e il punto in cui si piega a coltello.
 keywords: percorso di manovra, percorso di svolta, tracciamento del veicolo, sagoma di manovra, veicolo di progetto, camion, autobus, rimorchio, semirimorchio, retromarcia, piega a coltello, articolazione, blocco dello sterzo, fuori traccia, traccia della ruota, rampa di carico, raggio di svolta
-from: 8caafb8a
+from: b5632960
 ---
 
 Un percorso di manovra fa guidare un veicolo lungo una linea e mostra il terreno che il suo corpo attraversa. Usarlo per verificare che un camion possa fare una curva, raggiungere una rampa di carico o fare retromarcia con un rimorchio fino alla posizione giusta senza uscire dalla pavimentazione.

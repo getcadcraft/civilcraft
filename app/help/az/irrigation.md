@@ -2,7 +2,7 @@
 title: Suvarma layihəsi
 summary: Hesablama köməkçisi, möhürlənmiş layihə deyil: sahədə səpicilər, yan borular, əsas xətt, klapanlar və damcı xətləri; borulardan tapılmış zonalar; Hazen–Williams ilə təzyiq itkisi, ən pis hal səpici, təchizata qarşı axın və təzyiq, yağıntı sürətləri, iş vaxtları, əhatə və material siyahısı.
 keywords: suvarma, yağışlandırıcı, səpici, sprey, rotor, fırlanan nasadka, köpük başlığı, damcı, damcı xətti, emitter, klapan, zona, stansiya, nəzarətçi, əsas xətt, yan xətt, birləşmə nöqtəsi, su təchizatı, təzyiq, psi, kpa, axın, gpm, sürtünmə itkisi, hazen williams, yağıntı sürəti, iş vaxtı, əhatə, başdan-başa, material siyahısı
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

@@ -16,8 +16,8 @@ const feq = (k, r, ux, uy) => { const cu = CX[k] * ux + CY[k] * uy; return W[k] 
 const geq = (k, c, ux, uy) => W[k] * c * (1 + 3 * (CX[k] * ux + CY[k] * uy));
 
 export function createThermal(o) {
-  const nx = o.nx | 0, ny = o.ny | 0; if (!(nx >= 4 && ny >= 4 && nx * ny <= 4e6)) throw new Error('grid 4 x 4 up to four million cells');
-  const tau = 0.5 + 3 * o.nu, tauT = 0.5 + 3 * o.alpha; if (!(tau > 0.5 && tauT > 0.5)) throw new Error('nu and alpha must be positive');
+  const nx = o.nx | 0, ny = o.ny | 0; if (!(nx >= 4 && ny >= 4 && nx * ny <= 4e6)) throw new Error('grid 4 x 4 up to four million cells');   // i18n-ignore: developer assertion on bad solver options, never shown
+  const tau = 0.5 + 3 * o.nu, tauT = 0.5 + 3 * o.alpha; if (!(tau > 0.5 && tauT > 0.5)) throw new Error('nu and alpha must be positive');   // i18n-ignore: developer assertion on bad solver options, never shown
   const N = nx * ny, Tl = o.Tleft ?? 1, Tr = o.Tright ?? 0, T0 = o.T0 ?? (Tl + Tr) / 2, uRef = o.uRef ?? 0.1;
   const gb = Math.abs(Tl - Tr) > 0 ? uRef * uRef / (ny * Math.abs(Tl - Tr)) : 0;
   const hum = o.humidity ? { tau: 0.5 + 3 * o.humidity.D, c0: o.humidity.c0 ?? 0 } : null;

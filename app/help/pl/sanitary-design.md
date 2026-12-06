@@ -2,7 +2,7 @@
 title: Obliczanie przepływów projektowych kanalizacji sanitarnej i sprawdzanie kanału
 summary: Wpisz ludzi i powierzchnię wpływającą w każdej studzience sieci kanalizacji sanitarnej; CivilCraft sumuje je w dół sieci, wylicza przepływ szczytowy ze współczynnikiem szczytu i infiltracją oraz sprawdza przepustowość i prędkość każdej rury.
 keywords: sanitarna, kanał, kanalizacja sanitarna, ścieki, przepływ projektowy, przepływ szczytowy, współczynnik szczytu, harmon, babbitt, infiltracja, ludność, na mieszkańca, procent napełnienia, samooczyszczanie, prędkość, dobór rur, arkusz obliczeniowy
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Przepływy projektowe kanalizacji sanitarnej działają na [sieci rur](topic:pipe-network), gdy jej {{ui:Type}} to {{ui:Sanitary}}. Gdy nic nie jest zaznaczone, prawy panel pokazuje wtedy **Przepływy projektowe sanitarne** w miejscu, w którym sieć deszczowa pokazuje odwodnienie deszczowe.

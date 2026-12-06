@@ -1,0 +1,34 @@
+{
+  "id": "python",
+  "name": "Python scripting",
+  "version": "0.2.1",
+  "apps": [
+    "cadcraft",
+    "bimcraft",
+    "modelcraft",
+    "markupcraft",
+    "takeoffcraft",
+    "civilcraft",
+    "detailcraft",
+    "partcraft"
+  ],
+  "api": "1.0",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "panel",
+    "files",
+    "storage",
+    "network",
+    "tools",
+    "worker",
+    "commands",
+    "toolbar"
+  ],
+  "description": "A Python console in the app: write a script, press Run, and it works the app through the same tools the app offers to assistants. Save a script as a button in the toolbar with a form for its inputs, or pick a folder of Python files that add buttons and commands. Standard library only, no files, no network. One run is one undo step, and a script never starts by itself.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off",
+  "honesty": "Python is CPython's own WebAssembly build for WASI, unmodified, run in a sealed worker: a fresh interpreter for every run that sees only an in-memory file tree (the standard library and /tmp) and one channel to the app. No network, no files on your computer, no JavaScript reachable from Python, no packages beyond the standard library. Through that channel a script can call every tool the app offers (read, edit, save and export), so it can change or save the open file; it can reach nothing else. A script runs only when you press Run, press its toolbar button or type its command, never when a file opens, when the add-on starts or when you pick a plug-in folder, and it stops at once with Stop or when it runs too long. A plug-in folder is only Python files read as text: they get the same sealed sandbox as any script and the same one channel to the app, no more. Scripts you save are kept in this browser, not in the file. The runtime (about 7 MB over the network) is fetched the first time you run a script; Studio carries it, and Keep Python on this device or Save for offline keeps it for use with no connection."
+}

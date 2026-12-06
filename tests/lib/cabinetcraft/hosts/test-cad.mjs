@@ -43,7 +43,7 @@ if (!/cadcraft/.test(APP)) { ok(true, 'not CadCraft: skipped'); } else {
   const mk = (api, t, nestIt = false) => ({ api, t, project, analysis: an, build: an.build, list: an.list, est: an.est, nest: nestIt ? nest : null, say2() {}, fmt: String, base: () => 'job', download() {}, site: null });
   const act = (host, c, secId, actId) => host.sections(c).find((x) => x.id === secId).actions.find((x) => x.id === actId).run(c);
 
-  section('CadCraft: a millimetre drawing');
+  section('CadCraft: a millimeter drawing');
   {
     const doc = new Doc();
     const { started, api, host, eng } = await start(doc);
@@ -100,7 +100,7 @@ if (!/cadcraft/.test(APP)) { ok(true, 'not CadCraft: skipped'); } else {
     await started.loader.setEnabled('cabinetcraft', false);
     ok(!Cmd.lookup('CCDRAW') && !Cmd.lookup('CCNEST'), 'switched off: its commands are gone');
   }
-  section('CadCraft: a metre drawing, the room from a polyline');
+  section('CadCraft: a meter drawing, the room from a polyline');
   {
     const doc = new Doc();
     const { api, host } = await start(doc, 'meters');
@@ -109,9 +109,9 @@ if (!/cadcraft/.test(APP)) { ok(true, 'not CadCraft: skipped'); } else {
     await act(host, c, 'cad-draw', 'cad-draw');
     const lines = [...doc.model.values()].filter((e) => e.type === 'line' || e.type === 'poly');
     const big = Math.max(...lines.flatMap((e) => (e.type === 'line' ? [Math.abs(e.x1), Math.abs(e.x2)] : e.pts.map((p) => Math.abs(p.x)))));
-    ok(big < 200 && big > 1, 'in a metre drawing the plan is metres, not millimetres (largest x ' + big.toFixed(1) + ')');
+    ok(big < 200 && big > 1, 'in a meter drawing the plan is meters, not millimeters (largest x ' + big.toFixed(1) + ')');
     const th = [...doc.model.values()].find((e) => e.type === 'text');
-    ok(th.h < 1, 'text heights are metres too (' + th.h + ')');
+    ok(th.h < 1, 'text heights are meters too (' + th.h + ')');
     // a closed polyline with a bulge as the room, a door block near its edge
     doc.change('room', () => {
       doc.add({ type: 'poly', layer: 'ROOM', closed: true, pts: [{ x: 10, y: 10 }, { x: 14, y: 10 }, { x: 14, y: 13, b: 0.4 }, { x: 10, y: 13 }] });

@@ -38,6 +38,16 @@ export function lateral0(points) {
   const l = Math.abs(d[2]) > 0.9 ? [1, 0, 0] : norm(cross(d, [0, 0, 1]));
   return l;
 }
+/** 0.13 MEP.4: the side vector a pair needs to meet two ports that stand one above the other (the liquid port higher: up; lower: down) when its first leg is level;
+ *  null when the ports are side by side (or unknown) and the usual side vector does. */
+export function stackedLateral(points, ports) {
+  if (!ports?.gas || !ports?.liquid) return null;
+  const v = sub(ports.liquid, ports.gas), h = Math.hypot(v[0], v[1]);
+  if (!(Math.abs(v[2]) > 1 && Math.abs(v[2]) > 2 * h)) return null;
+  const d = dirs(points)[0];
+  if (!d || Math.abs(d[2]) > 0.1) return null;
+  return [0, 0, v[2] > 0 ? 1 : -1];
+}
 /** The side vector on every leg: carried round each corner by the same turn the path makes (so a pair stays a pair). */
 function laterals(points, L0) {
   const d = dirs(points), out = [L0];
@@ -82,7 +92,7 @@ export function planRefrigerant(opt) {
   });
   if (!net.ok) return { ok: false, runs: [], kits: [], checks: [], failed: net.failed, notes, lengths: null, heights: {} };
   for (const f of net.failed) failed.push(f);
-  const main = net.paths[0], L0 = lateral0(main.points);
+  const main = net.paths[0], L0 = stackedLateral(main.points, opt.outdoor?.ports) || lateral0(main.points);   // MEP.4: ports one above the other turn the pair upright
   const runs = [], kits = [];
   let s0 = 0;
   const emit = (role, pts, Lat, sec, cap, terminal) => {
@@ -99,7 +109,7 @@ export function planRefrigerant(opt) {
     const br = net.runs.find((x) => x.role === 'branch' && x.path === t.branch);
     if (!br) continue;
     const s = arcOf(main.points, t.at);
-    emit('branch', br.points, lateral0(br.points), br.section, br.flow, br.terminal);
+    emit('branch', br.points, stackedLateral(br.points, units.find((x) => x.id === br.terminal)?.ports) || lateral0(br.points), br.section, br.flow, br.terminal);
     kits.push({ at: t.at, branch: br.terminal, capacity: br.flow });
   }
   // the real ports: carry each line's end to its own port

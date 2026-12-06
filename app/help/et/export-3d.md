@@ -2,7 +2,7 @@
 title: Eksport 3D-s
 summary: Salvesta, mida 3D-vaade näitab, GLB- või OBJ-failina teistele 3D-programmidele, meetrites, Y-suunaga üles ja kohaliku alguspunkti ümber, mille fail salvestab.
 keywords: glb, gltf, obj, 3D-eksport, eksport 3d, mudeli eksport, mängumootor, visualiseerimine, 3D-vaataja, meetrid, y üles, alguspunkt, kohalik alguspunkt, riigi koordinaatsüsteem
-from: 07d23992
+from: 34696380
 ---
 
 3D-vaade eksportib selle, mida ta näitab, 3D-mudelina, mida saab avada teine programm: 3D-vaataja, modelleerija, mängumootor või visualiseerimistööriist.

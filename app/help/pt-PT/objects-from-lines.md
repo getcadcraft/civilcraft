@@ -2,7 +2,7 @@
 title: Objetos a partir de linhas, mantidos ligados
 summary: Crie um pavimento, uma área plantada, um canteiro, uma sebe, um caminho, um muro, um lancil, degraus, uma rampa, uma plataforma, uma vala ou uma linha característica a partir de uma linha; o objeto segue a linha quando esta se move, até quebrar a ligação.
 keywords: a partir de uma linha, traçado, DWG, DXF, ligação, ligado, seguir, regenerar, quebrar ligação, linha característica, linha característica a partir de traçado, camada importada, contorno, supercad studio, linha de desenho
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:A partir de uma linha}} (Paisagismo › {{ui:Mais}}): clique numa linha característica, ou numa linha ou contorno de uma camada DWG/DXF importada. Uma linha fechada pode criar pavimento, um relvado, um canteiro plantado, um prado, uma cobertura do solo, um canteiro ou uma plataforma; uma linha aberta, um caminho, um muro, um lancil, degraus (o primeiro e o último ponto), uma rampa, uma sebe ou uma vala. Qualquer um dos tipos pode criar uma **linha característica**, exceto uma linha característica em si.

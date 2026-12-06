@@ -2,7 +2,7 @@
 title: Eksport tapak dalam 3D
 summary: Simpan apa yang dipaparkan oleh paparan 3D sebagai fail GLB atau OBJ untuk program 3D lain, dalam meter dengan Y ke atas, di sekitar asal setempat yang dicatat oleh fail.
 keywords: glb, gltf, obj, eksport 3d, eksport model, enjin permainan, visualisasi, pemapar 3d, meter, y ke atas, asal, asal setempat, satah negeri
-from: 07d23992
+from: 34696380
 ---
 
 Paparan 3D mengeksport apa yang dipaparkannya sebagai model 3D yang boleh dibuka oleh program lain: pemapar 3D, pemodel, enjin permainan atau alat visualisasi.

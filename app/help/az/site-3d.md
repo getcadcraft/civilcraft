@@ -2,7 +2,7 @@
 title: Sahəyə 3D-də baxın
 summary: 3D görünüşü açın, fırladın, sürüşdürün və miqyaslandırın, şaquli şişirtməni və rənglənməni təyin edin, nələrin göstərildiyini seçin və trassaları, platformaları, xətləri, qırılma xətlərini, boruları, qurğuları və nöqtələri klikləyərək seçin.
 keywords: yazılar, 3d yazılar, həmişə üzünüzə baxan yazılar, pikit yazıları, horizontal yazıları, nöqtə yazıları, sürüşmə, havadan görüntü, xəritə təbəqələri səthdə, 3d, üç ölçü, 3d görünüş, baxış kubu, kompas, orbit, perspektiv, paralel, izometrik, iz, relyef, model, sahə modeli, ətrafında uçuş, vizuallaşdırma, render, 3D-də borular, qurğular, dəhliz 3D, yol 3D, yol səthi, zolaqlar, bordürlər, səkilər, 3D-də bitkilər, 3D-də ağaclar, kolalar, hasarlar, landşaft 3D, 3D-də rampalar, pillələr, divarlar, döşəmə örtüyü, hardscape 3D
-from: a16bafe1
+from: 3183d248
 ---
 
 3D görünüş sahəni bir model kimi göstərir: mövcud yer və layihə səthi, səthdə çəkilmiş horizontallar, qırılma xətləri və səth kənarı, hər trassa öz layihə profilində pikit işarələri ilə, dəhliz xətləri və yolun özü (zolaqlar, çiyinlər, lotoklar, bordürlər, zolaqlar və səkilər öz rənglərində), platformalar təmas xətləri ilə, boru şəbəkəsi borular və qurğular həqiqi yüksəkliklərində, və Landşaft iş sahəsindən bitkilər, döşəmə, yollar, divarlar, bordürlər, rampalar və pillələr. Planla eyni layihəni oxuyur, buna görə hər redaktə hər ikisində görünür.

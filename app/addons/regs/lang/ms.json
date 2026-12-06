@@ -106,6 +106,8 @@
   "regs.auth.community": "Komuniti",
   "regs.where.egress": "Pintu keluar",
   "regs.where.guard": "Penghadang",
+  "regs.where.door": "Pintu",
+  "regs.where.ramp": "Ramp",
   "regs.sheet.button": "Helaian ringkasan kod",
   "regs.sheet.title": "Ringkasan kod",
   "regs.sheet.file": "ringkasan kod",

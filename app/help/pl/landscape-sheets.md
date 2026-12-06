@@ -2,7 +2,7 @@
 title: Arkusze krajobrazowe
 summary: Plany nasadzeń, niwelacji i nawadniania wraz z legendami oraz arkusz detali z przekrojami ścian, zabudowami nawierzchni i schodami, jako jeden PDF z arkuszy CivilCraft.
 keywords: arkusze krajobrazowe, plan nasadzeń, plan niwelacji, plan nawadniania, legenda, zestawienie roślin, detale, przekrój ściany, detal nawierzchni, schody, pdf, wydruk, drukuj, zestaw rysunków
-from: 985bade6
+from: 7cba668c
 ---
 
 Krajobraz › Więcej › {{ui:Arkusze krajobrazowe…}} tworzy jeden PDF z zaznaczonych arkuszy:

@@ -2,7 +2,7 @@
 title: Rozvrhnutie gravitačnej potrubnej siete
 summary: Kreslite úseky dažďovej alebo splaškovej kanalizácie objekt po objekte, nastavte pravidlá sklonu, krytia a poklesu, nechajte CivilCraft určiť dná a opravte problémy, ktoré vypíše.
 keywords: tvorca objektov, typ objektu, obdĺžnikový objekt, uličný vpust, rám, krytie, hrúbka steny, položka knižnice, potrubná sieť, dažďová, splašková, kanalizácia, objekty, šachty, vtoky, dná, sklon, pokles, poklop, kalová jama, gravitačné potrubia
-from: 10a3c14d
+from: eec523bf
 ---
 
 Projekt obsahuje jednu gravitačnú potrubnú sieť, dažďovú alebo splaškovú. Skladá sa z objektov (šácht a vtokov) a priamych potrubí medzi nimi. Tok ide smerom, ktorým kreslite. CivilCraft skontroluje každé potrubie a objekt podľa troch pravidiel, ktoré nastavíte, a môže z týchto pravidiel nastaviť všetky dná.

@@ -83,14 +83,14 @@ export function writeBcf({ topics, file = '' }) {
     m += `    <CreationDate>${iso(t.created)}</CreationDate>\n    <CreationAuthor>${esc(clip(t.author || 'SuperCad', 120))}</CreationAuthor>\n    <Description>${esc(clip(t.description, BCF_LIMITS.text))}</Description>\n  </Topic>\n`;
     for (const c of (t.comments || []).slice(0, BCF_LIMITS.comments)) m += `  <Comment Guid="${isUuid(c.guid) ? c.guid : newUuid()}"><Date>${iso(c.date)}</Date><Author>${esc(clip(c.author || 'SuperCad', 120))}</Author><Comment>${esc(clip(c.text, BCF_LIMITS.text))}</Comment></Comment>\n`;
     if (vp) m += `  <Viewpoints Guid="${vpGuid}"><Viewpoint>viewpoint.bcfv</Viewpoint></Viewpoints>\n`;
-    entries.push({ name: `${t.guid}/markup.bcf`, bytes: m + '</Markup>\n' });
+    entries.push({ name: `${t.guid}/markup.bcf`, bytes: m + '</Markup>\n' });   // i18n-ignore: file path inside the BCF zip, as the format names it
     if (vp) {
       let v = `<?xml version="1.0" encoding="UTF-8"?>\n<VisualizationInfo Guid="${vpGuid}">\n`;
       if (vp.selection && vp.selection.length) v += '  <Components><Selection>' + vp.selection.slice(0, BCF_LIMITS.selection).map(g => `<Component IfcGuid="${esc(g)}"/>`).join('') + '</Selection></Components>\n';
       const c = vp.camera;
       if (c) v += `  <${c.kind === 'orthogonal' ? 'OrthogonalCamera' : 'PerspectiveCamera'}>${V('CameraViewPoint', c.pos)}${V('CameraDirection', c.dir)}${V('CameraUpVector', c.up || [0, 0, 1])}${c.kind === 'orthogonal' ? `<ViewToWorldScale>${F(c.scale ?? 1)}</ViewToWorldScale>` : `<FieldOfView>${F(c.fov ?? 60)}</FieldOfView>`}</${c.kind === 'orthogonal' ? 'OrthogonalCamera' : 'PerspectiveCamera'}>\n`;
       if (vp.line) v += `  <Lines><Line>${V('StartPoint', vp.line)}${V('EndPoint', vp.line)}</Line></Lines>\n`;
-      entries.push({ name: `${t.guid}/viewpoint.bcfv`, bytes: v + '</VisualizationInfo>\n' });
+      entries.push({ name: `${t.guid}/viewpoint.bcfv`, bytes: v + '</VisualizationInfo>\n' });   // i18n-ignore: file path inside the BCF zip, as the format names it
     }
   }
   return zipStore(entries);

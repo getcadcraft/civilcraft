@@ -2,7 +2,7 @@
 title: Jūsų elektros linijų biblioteka
 summary: Kurkite savo laidininkus, požeminius kabelius, atramas, įrangą ir tranšėjų tipus kategorijose, kurias pavadinate, ir dalykitės jais kaip failais.
 keywords: biblioteka, laidininkas, kabelis, stulpas, atrama, skersinis, izoliatorius, tvirtinimo detalė, laikiklis, transformatorius, spintelė, jungė, tranšėja, kategorija, csv, importas, eksportas
-from: 88733744
+from: 9e2c8f92
 ---
 
 Elektros linijų darbo srities skiltyje **Biblioteka** laikomi visi elementai, kuriuos gali naudoti linija ar kabelis. Niekas joje nėra susieta su šalimi ar gamintoju: elementus kuriate patys, su kuriais dirbate.

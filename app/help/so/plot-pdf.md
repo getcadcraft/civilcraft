@@ -2,7 +2,7 @@
 title: Qorshaha PDF-ka ku soo saar
 summary: Qorshaha oo dhan ama muuqaalka hadda u soo saar PDF vector ah oo ku jira warqad caadi ah oo miisaan injineer ama metric ah, midabka lakabka ama madow.
 keywords: soo saar, daabac, pdf, warqad, miisaan, cabbirka warqadda, qorshaha warqadda, xarriiqda cinwaanka, fallaadha waqooyiga, xarriiqda miisaanka
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} wuxuu soo saaraa qorshaha PDF vector ah oo ku jira hal xaashi, oo leh xarriiqda cinwaanka, fallaadha waqooyiga iyo xarriiqda miisaanka. PDF-ka waxa lagu sameeyaa browser-ka oo la soo dejiyaa; ma mari karo wada-hadalka daabacaadda ee browser-ka.

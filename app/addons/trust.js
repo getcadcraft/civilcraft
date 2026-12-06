@@ -116,6 +116,41 @@ export function readPackageJson(obj) {
 }
 
 /**
+ * The binary form of a package (2026-12-05, PERF.58): what /addons/package/<id>/<version>?format=bin sends (core/classes/AddonPackages.php binaryFromJson).
+ *   "CCAP" + 0x02 + u32 big-endian header length + header JSON + the files' bytes back to back in the header's order.
+ *   header {format, version: 2, jsonSha256, manifest, signature?, files: [{path, size}]}; jsonSha256 = the sha256 the account list carries for the package
+ *   (the hash of the JSON form), so the list's check can still be made. Everything else is checked as for the JSON form: same limits, same path rules, and the
+ *   signature covers the same files (verifyPackage is unchanged). Files are COPIED out of the response buffer (a view would make IndexedDB keep the whole buffer
+ *   for every file). → { ok, pkg: { manifest, files: { path: Uint8Array }, signature }, jsonSha256, reason }
+ */
+export const PACKAGE_BIN_TYPE = 'application/vnd.cadcraft.addon';
+export function readPackageBinary(bytes) {
+  const bad = (reason) => ({ ok: false, reason });
+  if (!(bytes instanceof Uint8Array) || bytes.length < 9 || bytes[0] !== 0x43 || bytes[1] !== 0x43 || bytes[2] !== 0x41 || bytes[3] !== 0x50 || bytes[4] !== 2) return bad('format');
+  const n = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(5);
+  if (n > 1024 * 1024 || 9 + n > bytes.length) return bad('format');
+  let h;
+  try { h = JSON.parse(new TextDecoder().decode(bytes.subarray(9, 9 + n))); } catch { return bad('format'); }
+  if (!h || h.format !== PACKAGE_FORMAT || h.version !== 2 || !h.manifest || typeof h.manifest !== 'object' || !Array.isArray(h.files) || !/^[0-9a-f]{64}$/.test(String(h.jsonSha256 || ''))) return bad('format');
+  if (!h.files.length || h.files.length > LIMITS.files) return bad('files');
+  const files = {};
+  let at = 9 + n, total = 0;
+  for (const f of h.files) {
+    const p = f && f.path, size = f && f.size;
+    if (typeof p !== 'string' || !PATH_RE.test(p) || p.split('/').some((x) => x === '..' || x === '.' || x === '') || Object.prototype.hasOwnProperty.call(files, p)) return bad('files');
+    if (!Number.isInteger(size) || size < 0 || at + size > bytes.length) return bad('files');
+    total += size;
+    if (total > LIMITS.bytes) return bad('files');
+    files[p] = bytes.slice(at, at + size);
+    at += size;
+  }
+  if (at !== bytes.length) return bad('files');
+  const sg = h.signature;
+  const signature = sg && typeof sg === 'object' ? { alg: String(sg.alg || ''), key: String(sg.key || ''), sig: String(sg.sig || '') } : null;
+  return { ok: true, pkg: { manifest: h.manifest, files, signature }, jsonSha256: h.jsonSha256 };
+}
+
+/**
  * Store builds (A.11; docs/ADDONS-SPEC.md §8): the page's #cc-edition JSON says "addons": "bundled" → the apps take only the
  * add-ons shipped inside the build (no installed packages, no developer mode, no directory), as Apple 2.5.2 and Google Play
  * require. `doc` for tests.

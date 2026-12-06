@@ -2,7 +2,7 @@
 title: Plot planen til PDF
 summary: Plot alt eller den aktuelle visning til en vektor-PDF på et standardark i en teknisk eller metrisk målestok, i lagfarver eller sort.
 keywords: plot, udskriv, pdf, ark, målestok, papirstørrelse, planark, udgiv, tegningshoved, nordpil, skalabjælke
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} plotter planen til en vektor-PDF på ét ark, med en titelstrimmel, en nordpil og en skalabjælke. PDF'en laves i browseren og downloades; den går ikke gennem browserens udskriftsdialog.

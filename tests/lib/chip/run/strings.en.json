@@ -183,7 +183,7 @@
  "chip.say.run.flow.lef_files_same_name": "LEF files: {a} and {b} have the same name before the dot; OpenROAD names a library after it and would drop the second file's cells. Rename one",
  "chip.say.run.fst.wave_data_packed_with": "wave data packed with \"{pack}\" (FastLZ) is not read",
  "chip.say.run.tools.licence_opensta": "GPL-3.0 (OpenSTA; run as a separate program)",
- "chip.say.run.tools.licence_magic": "Magic VLSI licence (BSD-style; see its own licence file)",
+ "chip.say.run.tools.licence_magic": "Magic VLSI license (BSD-style; see its own license file)",
  "chip.say.run.zip.not_a_zip_file": "not a zip file",
  "chip.say.run.zip.cut_off": "the zip file is cut off",
  "chip.say.run.zip.compressed_entry": "compressed entry {name}"

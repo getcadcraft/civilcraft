@@ -114,7 +114,7 @@ export const WORDS = {
   'twin.m.err.point-missing': '{value} is not an item in the layout (use an item id, or id.out for leaving it).',
   'twin.m.noLayout': 'There is no layout to run yet.',
   // behaviours on imported CAD (TW.13)
-  'twin.bh.title': 'Behaviours on imported parts',
+  'twin.bh.title': 'Behaviors on imported parts',
   'twin.bh.intro': 'Give a face of an imported part a job: a conveyor surface, a joint, or a sensor. The part is not changed; the job is saved with the file and the run reads it. The conveyor test uses the load size and friction of Will the load ride?',
   'twin.bh.noParts': 'There is no imported part in the model yet. Import a STEP file, then come back.',
   'twin.bh.kind': 'Job', 'twin.bh.kind.conveyor': 'Conveyor surface', 'twin.bh.kind.joint': 'Joint', 'twin.bh.kind.sensor': 'Sensor',

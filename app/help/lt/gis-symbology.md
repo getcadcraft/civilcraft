@@ -2,7 +2,7 @@
 title: Sluoksnio stilius pagal atributą
 summary: Nuspalvinkite GIS sluoksnio objektus pagal lauko reikšmes (viena spalva kiekvienai reikšmei arba pagal skaičių intervalus), taškų dydį pagal skaičių, poligonų atspalvį ir legendą plane.
 keywords: simbolika, stilius, spalva, kategorizuota, gradacinė, unikalios reikšmės, lygūs intervalai, kvantilis, natūralūs lūžiai, jenks, gradientas, legenda, dydis, taškai, choropletas, klasės, spalvų aklumas, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Atidarykite GIS sluoksnių sąraše sluoksnio **tris taškus** ir pasirinkite {{ui:Stilius pagal atributą…}}.

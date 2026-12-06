@@ -2,7 +2,7 @@
 title: Export lokality do 3D
 summary: Uložte to, čo zobrazuje 3D pohľad, ako súbor GLB alebo OBJ pre iné 3D programy, v metroch s osou Y nahor, okolo lokálneho počiatku, ktorý súbor zapíše.
 keywords: glb, gltf, obj, export 3d, export modelu, herný engine, vizualizácia, 3D prehliadač, metre, y nahor, počiatok, lokálny počiatok, štátna rovinná sústava
-from: 07d23992
+from: 34696380
 ---
 
 3D pohľad exportuje to, čo zobrazuje, ako 3D model, ktorý môže otvoriť iný program: 3D prehliadač, modelovací program, herný engine alebo vizualizačný nástroj.

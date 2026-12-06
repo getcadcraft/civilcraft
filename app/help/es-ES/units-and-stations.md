@@ -2,7 +2,7 @@
 title: Unidades, P.K. y formatos numéricos
 summary: Proyectos en pies y en metros, cómo se escriben e introducen los P.K., pendientes, taludes, rumbos, áreas, volúmenes y diámetros de tubería, y qué hace cambiar las unidades.
 keywords: introducir una longitud, aritmética, calculadora, suma, fracción, pies y pulgadas, 4+7/16, unidades, pies, pies US de agrimensura, metros, métrico, imperial, formato de P.K., P.K., pendiente, porcentaje, talud, h:v, rumbo, yardas cúbicas, diámetro
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Unidades del proyecto

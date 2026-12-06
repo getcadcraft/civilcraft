@@ -2,7 +2,7 @@
 title: Tetapkan sistem koordinat projek
 summary: Nyatakan sistem koordinat ukur itu, supaya CivilCraft menunjukkan latitud dan longitud, meletakkan fail GIS dan lapisan peta, serta menulis fail .prj. Pilih mengikut kod, mengikut nama, mengikut koordinat itu sendiri atau daripada fail .prj.
 keywords: sistem koordinat, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, unjuran, prj, wkt, datum, latitud, longitud, lat long, geografi, grid, georujukan, georeferencing, tetapkan sistem koordinat
-from: 964250e2
+from: 59e0938e
 ---
 
 Koordinat projek hanyalah nombor biasa sehinggalah anda menyatakan maksudnya. Menetapkan sistem koordinat **tidak pernah mengalihkan apa-apa**: ia memberitahu CivilCraft bahawa, sebagai contoh, E 6,150,000 N 2,080,000 ialah koordinat state plane zon 6 California dalam kaki ukur AS. Setelah ia tahu:

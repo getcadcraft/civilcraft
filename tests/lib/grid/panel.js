@@ -105,7 +105,7 @@ export function mountPanel(root, host) {
   if (!document.getElementById('gs-panel-css')) document.head.append(el('style', { id: 'gs-panel-css' }, CSS));
   const get = (k, d) => { try { const v = host.storage.get(k); return v === undefined || v === null ? d : v; } catch { return d; } };
   const put = (k, v) => { try { host.storage.set(k, v); } catch { /* storage is a convenience */ } };
-  let net = M.cleanNet(get('net', null) || M.EXAMPLES.ieee14());
+  let net = M.cleanNet(get('net', null) || M.EXAMPLES.ieee14((k) => t(k)));
   let exampleId = get('example', 'ieee14');
   let devices = get('devices', DEV_DEFAULT), plant = { ...PLANT_DEFAULT, ...get('plant', {}) }, study = { which: 'max', types: ['3ph'], Tk: 1, faultBus: '', at: 0.1, clear: 0.1, trip: '', tEnd: 3, currents: '1000, 3000', cti: 0.3, refKV: '', ...get('study', {}) };
   const results = { lf: null, faults: null, stab: null, grade: null, plant: null, size: null, scl: null };
@@ -193,7 +193,7 @@ export function mountPanel(root, host) {
   const picker = (id, label, accept) => { const inp = el('input', { type: 'file', accept, hidden: true, 'data-gs-file': id, onchange: async () => { const f = inp.files && inp.files[0]; if (!f) return; if (f.size > 40e6) { say(t('gridstudy.file.big'), 'gs-err'); return; } openText(f.name, await f.text()); inp.value = ''; } }); return el('span', {}, inp, button('open-' + id, label, 'folder2-open', () => inp.click())); };
   function showOpen(id) { const b = bodies[id]; if (!b) return; if (b.body.hidden) { b.body.hidden = false; heads[id].setAttribute('aria-expanded', 'true'); heads[id].querySelector('i').className = 'bi bi-chevron-down'; put('open', [...open]); } b.build(b.body); }
   function setNet(raw) { net = M.cleanNet(raw); exampleId = ''; save(); stale(); for (const id of ['net', 'sld', 'lf', 'sc', 'stab']) redraw(id); push(); return net; }
-  function loadExample(id) { if (!M.EXAMPLES[id]) return null; net = M.cleanNet(M.EXAMPLES[id]()); exampleId = id; save(); stale(); for (const k of ['net', 'sld', 'lf', 'sc', 'stab']) redraw(k); push(); say(t('gridstudy.example.loaded', { name: t('gridstudy.example.' + id) })); return net; }
+  function loadExample(id) { if (!M.EXAMPLES[id]) return null; net = M.cleanNet(M.EXAMPLES[id]((k) => t(k))); exampleId = id; save(); stale(); for (const k of ['net', 'sld', 'lf', 'sc', 'stab']) redraw(k); push(); say(t('gridstudy.example.loaded', { name: t('gridstudy.example.' + id) })); return net; }
 
   // ------------------------------------------------------------------ sections
   const sections = {

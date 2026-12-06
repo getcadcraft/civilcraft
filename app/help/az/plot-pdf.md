@@ -2,7 +2,7 @@
 title: Planı PDF-ə çap et
 summary: Hamısını və ya cari görünüşü standart vərəqdə mühəndis və ya metrik miqyasda vektor PDF-ə çap edin; qat rəngləri və ya qara ilə.
 keywords: çap, çıxarış, pdf, vərəq, miqyas, kağız ölçüsü, plan vərəqi, nəşr, başlıq bloku, şimal oxu, miqyas çubuğu
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} planı bir vərəqdə başlıq zolağı, şimal oxu və miqyas çubuğu ilə vektor PDF-ə çıxarır. PDF brauzerdə yaradılır və yüklənir; brauzerin çap pəncərəsindən keçmir.

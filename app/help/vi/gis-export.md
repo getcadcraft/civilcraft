@@ -2,7 +2,7 @@
 title: Xuất dữ liệu hoàn công cho GIS
 summary: Gửi điểm khảo sát, đường đồng mức, tuyến, nền san, ống và công trình sang phòng GIS của thành phố hoặc quận dưới dạng shapefile, GeoPackage, GeoJSON hoặc KML, theo tọa độ lưới của hệ tọa độ dự án.
 keywords: gis, xuất, kml, kmz, google earth, hoàn công, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, ống, công trình, tiện ích, thành phố, quận, lưới, mặt đất, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Nhiều thành phố và quận yêu cầu dữ liệu hoàn công theo định dạng GIS khi dự án kết thúc: ống và công trình đặt ở đâu, cao độ san nền cuối cùng, đường tim. **GIS › Xuất** ghi những gì CivilCraft lưu thành các lớp GIS, mỗi loại đối tượng một lớp.

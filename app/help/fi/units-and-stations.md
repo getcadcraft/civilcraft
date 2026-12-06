@@ -2,7 +2,7 @@
 title: Yksiköt, paalut ja lukumuodot
 summary: Jalka- ja metriprojektit sekä se, miten paalut, kaltevuudet, luiskat, suuntakulmat, pinta-alat, tilavuudet ja putkikoot kirjoitetaan ja syötetään, sekä mitä yksikön vaihtaminen tekee.
 keywords: pituuden kirjoittaminen, laskenta, laskin, summa, murtoluku, jalat ja tuumat, 4+7/16, yksiköt, jalat, US survey -jalat, metrit, metrinen, imperiaalinen, paalumuoto, paalutus, kaltevuus, prosentti, luiska, h:v, suuntakulma, kuutiojardit, halkaisija
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Projektin yksiköt

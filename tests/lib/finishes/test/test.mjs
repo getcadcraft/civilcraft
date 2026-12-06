@@ -6,7 +6,7 @@
  */
 import { faceFrame, planPoint, viewerU, extent, rect, area, inter, subtract, areaOf, openingRect } from '../face.js';
 import { withType, withoutType, withZone, withoutZone, withZoneChanged, withZoneMoved, forgetWalls, emptyDoc, cleanDoc, typeById, typeThickness, buildUp, substrates, tileOf, finishedWall, zoneFullHeight, zoneSplashBack, zoneShower, zoneFromCorners, resolveZone, newId } from '../model.js';
-import { setOut, tileSize, tilesToOrder, startOrigin } from '../tiles.js';
+import { setOut, tileSize, tilesToOrder, startOrigin, clipPoly, polyArea } from '../tiles.js';
 import { surfaces, byFinish, byRoom, byWall, thicknessOn } from '../schedule.js';
 import { coveringSpec, stableGuid, profileX } from '../covering.js';
 
@@ -177,6 +177,25 @@ console.log('== IfcCovering description');
   const cb = coveringSpec(base, WALL, DOC);
   ok(cb.profiles.length >= 3 && near(cb.profiles.reduce((s, p) => s + (p[1][0] - p[0][0]) * (p[2][1] - p[1][1]), 0), base.net), 'the paint is described as rectangles that leave out the shower wall and the door: their area is the net area', cb.profiles.length);
   ok(profileX('right', 500) === 500 && stableGuid('a') !== stableGuid('b') && stableGuid('a').length === 22, 'the right face X runs with s; a GlobalId depends on its key');
+}
+console.log('== Diagonal tiles to the cut line (0.13 BK.28)');
+{
+  const zone = rect(0, 3000, 0, 2000), T = { length: 300, width: 300, joint: 0, waste: 10 }, so = { start: { kind: 'corner', corner: 'bl' }, direction: 'horizontal', pattern: 'diagonal', shift: 0.5 };
+  const d = setOut({ region: [zone], zone, holes: [], tile: T, setout: so });
+  const sum = (r) => r.tiles.reduce((a, t) => a + t.parts.reduce((b, p) => b + polyArea(p), 0), 0);
+  ok(near(sum(d), 6000000, 1e-3), 'the pieces that stay cover the zone exactly (6 000 000 mm2, no joint)', sum(d));
+  ok(d.whole > 0 && d.cut > 0 && d.whole + d.cut === d.tiles.length, 'whole and cut counted: ' + d.whole + ' whole, ' + d.cut + ' cut', [d.whole, d.cut, d.tiles.length]);
+  const g = setOut({ region: [zone], zone, holes: [], tile: T, setout: { ...so, pattern: 'grid' } });
+  ok(d.cut > g.cut, 'a turned grid cuts more tiles along the edges than the straight one (' + d.cut + ' against ' + g.cut + ')');
+  const hole = rect(1000, 1600, 600, 1400), dh = setOut({ region: [zone], zone, holes: [hole], tile: T, setout: so });
+  ok(near(sum(dh), 6000000 - 600 * 800, 1e-3) && dh.area === 6000000 - 480000, 'an opening takes its area out of the diagonal tiles, which are cut to its edge', [sum(dh), dh.area]);
+  ok(d.tiles.every((t) => t.poly.length === 4 && t.parts.length >= 1) && d.cutSizes.length > 0 && d.order === tilesToOrder(d.whole, d.cut, 10), 'each tile carries its four corners and the pieces that stay; the order counts every cut tile with the waste');
+  const j = setOut({ region: [zone], zone, holes: [], tile: { ...T, joint: 3 }, setout: so });
+  ok(j.whole + j.cut > 0 && sum(j) < 6000000 && sum(j) > 5000000, 'with a 3 mm joint the tiles cover a little less than the zone', sum(j));
+  ok(clipPoly([[0, 0], [10, 0], [10, 10], [0, 10]], rect(5, 20, 5, 20)).length === 4 && clipPoly([[0, 0], [1, 0], [1, 1]], rect(5, 6, 5, 6)).length === 0, 'the clip keeps the overlap and drops what is outside');
+  const cl = cleanDoc({ format: 'cadcraft-wall-finishes', version: 1, types: [{ id: 't', name: 'T', kind: 'tile', tile: T, layers: [{ role: 'finish', material: 'x', thickness: 8 }] }],
+    faces: [{ wall: 'w1', face: 'left', zones: [{ id: 'z1', kind: 'full', type: 't', anchor: 'fill', d0: 0, d1: 0, v0: 0, v1: 0, top: true, setout: { pattern: 'diagonal' } }] }] });
+  ok(!cl.errors.length && cl.doc.faces[0].zones[0].setout.pattern === 'diagonal', 'the document keeps the diagonal pattern', cl.errors);
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -2,7 +2,7 @@
 title: GIS məlumatlarını idxal et
 summary: Shapefile, GeoJSON və GeoPackage fayllarını GIS qatları kimi layihəyə gətirin, onları düzgün koordinat sistemi ilə yerləşdirin, atributlarına baxın və səth üçün istifadə edin.
 keywords: gis, etiketlər, obyektləri etiketlə, atributlar planda, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, idxal, qatlar, atributlar, koordinat sistemi, epsg, enlik, uzunluq, horizontallar, parsellər, qırılma xətləri, sərhəd
-from: f6b235cc
+from: 075a80cb
 ---
 
 Şəhər və rayon GIS şöbələri sayt kontekstini GIS faylları kimi verir: parsellər, servitutlar, horizontallar, kommunal xidmətlər, geodezik nəzarət. CivilCraft bunların üç növünü planda dizaynınızın altında oturan **GIS qatları** kimi açır.

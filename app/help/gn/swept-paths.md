@@ -2,7 +2,7 @@
 title: Vehículo recorrido de giro
 summary: Oñemboguata vehículo mbohapy remolque peve, línea de rasgo térã trazado rehe, adelante térã atrás, ha ohechauka área oguata, rueda rape, dirección ha mba'épa jackknife oñemo.
 keywords: recorrido de giro, trayectoria de giro, seguimiento de vehículo, plantilla de giro, vehículo de diseño, camión, ómnibus, remolque, semirremolque, marcha atrás, retroceso, jackknife, articulación, bloqueo de dirección, desplazamiento lateral, rastro de rueda, muelle de carga, radio de giro
-from: 8caafb8a
+from: b5632960
 ---
 
 Recorrido de giro oñeʼẽ vehículo línea rehe ha ohechauka terreno cuerpo oguahẽva. Ojeporeka ohechakuaa camión ikatu ohexa esquina, muelle de carga-pe oguahẽ, térã remolque oñemboty pavimento ndaiporiva.

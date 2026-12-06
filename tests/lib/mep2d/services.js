@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file: the stored service names (the saved fallback and the key of a user's own services); the add-on shows built-in services by tag through svc.<tag> keys (svcName in main.js). */
 /**
  * services.js — the table of building services a 2D MEP drawing is drawn in (lib/mep2d). DOM-free.
  *

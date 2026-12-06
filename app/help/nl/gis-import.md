@@ -2,7 +2,7 @@
 title: GIS-gegevens importeren
 summary: Shapefiles, GeoJSON en GeoPackages in een project importeren als GIS-lagen, ze plaatsen via het juiste coördinatenstelsel, hun attributen bekijken en ze gebruiken voor het oppervlak.
 keywords: gis, labels, objecten labelen, attributen op het plan, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, importeren, lagen, attributen, coördinatenstelsel, epsg, breedtegraad, lengtegraad, hoogtelijnen, percelen, breeklijnen, grens
-from: f6b235cc
+from: 075a80cb
 ---
 
 Gemeenten en waterschappen leveren locatiecontext als GIS-bestanden: percelen, erfdienstbaarheden, hoogtelijnen, nutsvoorzieningen, meetpunten. CivilCraft opent drie soorten daarvan als **GIS-lagen** die onder uw ontwerp op het plan liggen.

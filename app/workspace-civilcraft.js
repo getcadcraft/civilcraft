@@ -22,6 +22,7 @@
 import { mountWorkspaces } from 'cc-workspace';
 import { inputReady } from '/assets/js/app-workspace-input.js';
 import { COMMANDS, STYLES } from './input-civilcraft.js';
+import { itemIds } from '/assets/js/app-input.js';
 import { t } from './i18n.js';
 
 const WS = { 'ws.civil': 'civil', 'ws.landscape': 'landscape', 'ws.powerlines': 'powerlines' };
@@ -29,11 +30,28 @@ const WS_ICON = { 'ws.civil': 'bi-signpost-split', 'ws.landscape': 'bi-tree', 'w
 // the Civil ribbon's groups, large first then small stacks of up to three (RIBBON-COMPACT); ids are input-civilcraft.js commands
 const LAYOUT = {
   ground: { large: ['file.open'], small: ['surface.cad-open', 'gis.import'] },
-  create: { large: ['design.alignment'], small: ['design.pad', 'design.pipe', 'surface.feature', 'surface.mass'] },
-  views: { large: ['design.profile'], small: ['surface.sections', 'design.pvi-add'] },
+  create: { large: ['surface.geo-mine'], small: ['surface.geo-link'] },   // FX.805: what fits no discipline tab; the rest moved
+  // FX.805 (s-2467): the discipline tabs (input-civilcraft.js DISCIPLINES)
+  editsurface: { large: ['surface.breakline'], small: ['surface.boundary'] },
+  terrains: { large: ['surface.terrains'], small: ['surface.terrain-templates', 'surface.surface-merge', 'surface.ground-contours'] },
+  analyze: { large: ['surface.grades'], small: ['surface.measure', 'surface.eg-earthwork', 'surface.eg-progress'] },
+  sitedesign: { large: ['design.pad'], small: ['surface.parking', 'surface.fences', 'surface.ramp'] },
+  features: { large: ['surface.feature'], small: ['surface.feature-groups'] },
+  corridors: { large: ['surface.corridors'], small: ['surface.corridor-templates', 'surface.offset-alignment'] },
+  roadrail: { large: ['surface.geo-road'], small: ['surface.geo-rail', 'surface.eg-route'] },
+  drainagegrp: { large: ['design.pipe'], small: ['surface.eg-rain', 'surface.eg-pond', 'surface.river'] },
+  utilitiesgrp: { large: ['surface.utilities'], small: ['surface.util-run', 'surface.water'] },
+  review: { large: ['surface.issues'], small: [] },
+  // FX.801 (s-2347): the Geometry tab's groups (input-civilcraft.js GEOMETRY_RIBBON)
+  points: { large: ['surface.design-point'], small: ['surface.point-groups'] },
+  alignments: { large: ['design.alignment'], small: [] },
+  profiles: { large: ['design.profile'], small: ['design.pvi-add'] },
+  sections: { large: ['surface.sections'], small: ['surface.free-section', 'surface.section-lines', 'surface.sample-lines'] },
+  exchange: { large: ['export.landxml'], small: ['gis.import', 'gis.export'] },
+  featurelines: { large: ['surface.fl-terrain'], small: ['surface.fl-group', 'surface.fl-offset', 'surface.fl-slope'] },   // FX.802 (s-2459): the rest under the group's arrow
   clipboard: { large: ['edit.paste'], small: ['edit.cut', 'edit.copy', 'edit.paste-in-place', 'edit.duplicate', 'edit.delete'] },
   selection: { large: ['view.select'], small: ['edit.select-all', 'edit.select-none'] },
-  export: { large: ['export.landxml'], small: ['export.dxf', 'export.dwg', 'export.ifc'] },
+  export: { large: ['export.dxf'], small: ['export.dwg', 'export.ifc'] },   // FX.801: LandXML moved to Geometry
   measure: { large: ['surface.measure'], small: ['measure.two-point', 'measure.station', 'measure.labels', 'measure.label-soe', 'measure.label-point', 'measure.label-slope'] },   // 0.12 SU.2032
 };
 const SKIP = new Set(['surface.landscape', 'surface.powerlines']);   // the Workspace group switches workspaces on the ribbon
@@ -48,6 +66,8 @@ const TOOLBOX = [   // [label key, [ids]] — the drawing tools; workspaces foll
 // them: Surface in Civil and Power lines, Design in Civil; View and the measure tools everywhere; each workspace's own groups in it alone.
 const FIRST = [['tb-file', 'input.grp.file', ['file.new', 'file.open', 'file.save', 'file.save-older']],
   ['tb-edit', 'input.grp.edit', ['edit.undo', 'edit.redo', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.delete']]];
+// FX.750: the registry groups whose commands the toolbox group lists under its More button (the group keeps every command of its kind)
+const MORE_OF = { 'tb-file': ['file', 'export'], 'tb-edit': ['edit'], tb0: ['surface', 'gis'], tb1: ['design'], tb2: ['view'], tb3: ['measure'], 'tb-workspace': ['-'] };
 const ONLY_IN = { tb0: ['civil', 'powerlines'], tb1: ['civil'] };
 const ROW1_SHOWN = { 'tb-file': 4, 'tb-edit': 4, tb2: 4, 'tb-workspace': 3 };   // tool rows: how many of a common group show (the rest under ▾)
 /** The Simple layout's own ids for Civil's drawing groups (assets/workspaces/simple-civilcraft…): where each of them shows. */
@@ -109,11 +129,18 @@ export function mountCivilWorkspace({ root }) {
     // 0.7.1: the style's Landscape and Power lines tabs are left out: workspaceTab() below makes them context tabs
     return style.tabs.filter((tab) => !WS_TAB_LABELS.has(tab.label)).map((tab, ti) => {
       const groups = tab.panels.map((pn, pi) => {
-        const key = pn.label.replace('input.m.', ''), ids = pn.items.filter((id) => byId.has(id) && !SKIP.has(id));
+        // FX.724 (m-1738, s-2347, s-2348): a panel's items are ids, { id, size } or { split: [ids] } since the 0.8 compact ribbon, and the rest of the group sits in
+        // its `more` list. Reading them as plain ids left Home with the Workspace group alone: Alignment, Pad, Pipes, Feature line and the whole More list had
+        // no button in any ribbon layout. Every command of the panel is shown now: LAYOUT's picks large and small, everything else under the group's arrow.
+        const key = pn.label.replace('input.m.', ''), ok = (id) => byId.has(id) && !SKIP.has(id);
+        const ids = [...new Set(pn.items.flatMap(itemIds))].filter(ok), rest = [...new Set(pn.more || [])].filter(ok);
+        const all = [...ids, ...rest.filter((id) => !ids.includes(id))];
         const lay = LAYOUT[key] || { large: ids, small: [] };
-        return { id: 'g' + ti + '-' + pi, label: t(pn.label), large: lay.large.filter((id) => ids.includes(id)), stacks: stack(lay.small.filter((id) => ids.includes(id))) };
-      }).filter((g) => g.large.length || g.stacks.length);
-      if (ti === 0) groups.unshift({ id: 'workspace', label: t('cv.ws.switcher'), large: Object.keys(WS), stacks: [] });   // owner 2026-11-28: the three workspaces as large buttons side by side, not a small stack
+        const large = lay.large.filter((id) => all.includes(id)), small = lay.small.filter((id) => all.includes(id) && !large.includes(id));
+        const more = all.filter((id) => !large.includes(id) && !small.includes(id));
+        return { id: 'g' + ti + '-' + pi, label: t(pn.label), large, stacks: stack(small), ...(more.length ? { more } : {}) };
+      }).filter((g) => g.large.length || g.stacks.length || g.more?.length);
+      if (ti === 0) groups.unshift({ id: 'workspace', label: t('cv.ws.switcher'), large: Object.keys(WS), stacks: [], more: [...SKIP].filter((id) => byId.has(id)) });   // FX.750: the Surface menu's two workspace switches (surface.landscape / surface.powerlines) under its arrow   // owner 2026-11-28: the three workspaces as large buttons side by side, not a small stack
       return { tab: 't' + ti, label: t(tab.label), groups };
     });
   }
@@ -146,7 +173,15 @@ export function mountCivilWorkspace({ root }) {
     for (const g of draw) out.push({ ...g, row: 2,...(ONLY_IN[g.id] && !ONLY_IN[g.id].includes(now) ? { away: true } : {}) });
     for (const w of ['landscape', 'powerlines']) for (const g of workspaceTab(w)?.groups || []) out.push({ id: g.id, label: w === 'landscape' && g.id === 'landscape-tools' ? wsName(w) : g.label, tools: [...g.large, ...g.stacks.flat()], row: 2, ...(w !== now ? { away: true } : {}), ...(simple ? { follow: true } : {}) });
     if (simple) for (const [id, where] of Object.entries(SIMPLE_IN)) if (!where.includes(now)) out.push({ id, label: '', tools: ['view.fit'], away: true });
-    return out.filter((g) => g.tools.length);
+    // FX.750 (owner 2026-12-01: every command has a button): the registry's other commands of a group are that group's More list, so a toolbox or tool-row
+    // layout (no ribbon arrows) loses none. Landscape and Power lines tools stay in their own workspace's groups (they are on screen once it is on).
+    const listed = new Set(out.flatMap((g) => g.tools)), keyed = (id) => id === 'view.problems' || id.startsWith('app.');
+    for (const g of out) {
+      const regs = MORE_OF[g.id]; if (!regs) continue;
+      g.more = g.id === 'tb-workspace' ? [...SKIP].filter((id) => byId.has(id))   // the two switches the Surface menu holds sit with the switcher
+        : COMMANDS.filter((c) => regs.includes(c.group) && !listed.has(c.id) && !keyed(c.id) && !SKIP.has(c.id)).map((c) => c.id);
+    }
+    return out.filter((g) => g.tools.length || g.more?.length);
   }
 
   // ---- slots: copies of the app's own controls (the originals keep their place and their labels) ----
@@ -175,6 +210,29 @@ export function mountCivilWorkspace({ root }) {
   };
 
   // ---- the project browser ----
+  /** A small menu at (x, y), kept inside the window: items [{ label, icon, run }]; arrows move, Enter runs, Esc closes. */
+  let pbPop = null;
+  function pbMenu(x, y, name, items) {
+    pbPop?.remove(); pbPop = null;
+    if (!items.length) return;
+    const pop = el('div', { className: 'cv-pb-menu', role: 'menu', 'aria-label': t('cv.ws.pb.menu', { name }), 'data-cv-pb-menu': '' },
+      ...items.map((it) => el('button', { type: 'button', role: 'menuitem', className: 'cv-pb-item', onclick: () => { close(); it.run(); } }, el('i', { className: 'bi ' + it.icon, 'aria-hidden': 'true' }), el('span', {}, it.label))));
+    const close = () => { pop.remove(); if (pbPop === pop) pbPop = null; document.removeEventListener('pointerdown', away, true); };
+    const away = (e) => { if (!pop.contains(e.target)) close(); };
+    document.body.append(pop); pbPop = pop;
+    const w = pop.offsetWidth, h = pop.offsetHeight;
+    pop.style.left = Math.max(4, Math.min(x, window.innerWidth - w - 4)) + 'px';
+    pop.style.top = Math.max(4, Math.min(y, window.innerHeight - h - 4)) + 'px';
+    const btns = [...pop.querySelectorAll('button')];
+    btns[0]?.focus();
+    pop.addEventListener('keydown', (e) => {
+      const i = btns.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); btns[(i + 1) % btns.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); btns[(i - 1 + btns.length) % btns.length].focus(); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    });
+    setTimeout(() => document.addEventListener('pointerdown', away, true), 0);
+  }
   const browser = el('div', { className: 'cv-ws-browser', 'data-cv-ws-browser': '' });
   let browserSig = '';
   function renderBrowser() {
@@ -183,7 +241,10 @@ export function mountCivilWorkspace({ root }) {
     const hasEg = p.points.length >= 3 || !!st.surface?.tin, hasFg = (st.pads || []).length > 0;
     const als = (st.alignments || []).map((a) => [a.id, a.name]);
     const ls = root.querySelector('[data-cmd="ls-sheets"]'), pl = root.querySelector('[data-cmd="pl-sheets"]');
-    const sig = JSON.stringify([shown, hasEg, hasFg, als, c.sel?.kind === 'alignment' ? c.sel.id : null, !!ls, why(pl)]);
+    const tns = (st.terrains || []).map((x) => [x.id, x.name]), fgs = (st.featureGroups || []).map((x) => [x.id, x.name]);   // 0.13 FX.777: terrains, corridors and feature groups
+    const cors = (c.corridors?.list?.() || p.corridorEntries().map((e) => ({ key: e.key, alignment: e.a.id, alignmentName: e.a.name, name: e.main ? e.a.name : (e.c.name || e.key), on: true }))).map((e) => [e.key, e.alignment, e.name, e.alignmentName, e.on, e.ref ? e.ref.file : '']);   // 0.13 FX.780: every corridor, under its alignment
+    const ofs = (c.offsetAlignments?.list?.() || []).map((x) => [x.rec.id, x.rec.parent, x.rec.name, x.parent?.name || '', x.rec.on !== false]);   // 0.13 WB.11: offset alignments, under their parent
+    const sig = JSON.stringify([shown, hasEg, hasFg, als, c.sel?.kind === 'alignment' || c.sel?.kind === 'offalign' ? c.sel.id : null, !!ls, why(pl), tns, fgs, cors, ofs, c.terrains?.current?.(), c.featureGroups?.current?.()]);
     if (sig === browserSig || browser.contains(document.activeElement) && document.activeElement.matches('select, input')) return;
     browserSig = sig;
     const item = (text, attrs, onClick, current) => {
@@ -191,7 +252,7 @@ export function mountCivilWorkspace({ root }) {
       if (onClick) b.addEventListener('click', onClick);
       return el('li', {}, b);
     };
-    const group = (title, items, none) => el('details', { className: 'cv-ws-pb-group', open: true }, el('summary', {}, title + ' (' + items.length + ')'),
+    const group = (title, items, none, n = items.length) => el('details', { className: 'cv-ws-pb-group', open: true }, el('summary', {}, title + ' (' + n + ')'),
       items.length ? el('ul', {}, items) : el('p', { className: 'cv-note' }, none));
     const setSurface = (v) => { const s = root.querySelector('[data-show-surface]'); if (!s) return; s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); browserSig = ''; soon(); };
     const surfaces = [hasEg ? item(t('surface.eg'), { 'data-cv-pb-surface': 'eg' }, () => setSurface('eg'), shown === 'eg') : null,
@@ -200,7 +261,30 @@ export function mountCivilWorkspace({ root }) {
     const sheets = [...als.map(([id, name]) => item(t('cv.ws.pb.pp', { name }), { 'data-cv-pb-pp': id }, () => c.sheets.open(id))),
       ls ? item(textOf(ls), { 'data-cv-pb-sheets': 'ls-sheets' }, () => c.command('ls-sheets')) : null,
       pl ? item(textOf(pl), { 'data-cv-pb-sheets': 'pl-sheets', 'aria-disabled': why(pl) ? 'true' : null, title: why(pl) || null }, () => { const w = why(pl); if (w) c.say(w); else c.command('pl-sheets'); }) : null].filter(Boolean);
-    browser.replaceChildren(group(t('cv.ws.pb.surfaces'), surfaces, t('cv.ws.pb.surfaces.none')), group(t('cv.ws.pb.alignments'), alignments, t('cv.ws.pb.alignments.none')),
+    // 0.13 FX.777 (s-2408 recommendation 3): Terrains, Corridors and Feature groups. A click selects or zooms; a right-click (or Shift+F10 / the menu key) opens the
+    // same actions the dialogs have.
+    const zoomBox = (b) => { if (b) C()?.view?.fit?.(b); };
+    const boundsOf = (pts) => { const xs = pts.map((q) => q.x), ys = pts.map((q) => q.y), pad = Math.max(1, (Math.max(...xs) - Math.min(...xs)) * 0.1); return { minX: Math.min(...xs) - pad, minY: Math.min(...ys) - pad, maxX: Math.max(...xs) + pad, maxY: Math.max(...ys) + pad }; };
+    const rich = (name, kind, id, actions, onClick, current) => {
+      const li = item(name, { [kind]: id }, onClick, current);
+      const b = li.firstChild, show = (x, y) => pbMenu(x, y, name, actions());
+      b.addEventListener('contextmenu', (e) => { e.preventDefault(); show(e.clientX, e.clientY); });
+      b.addEventListener('keydown', (e) => { if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); const r = b.getBoundingClientRect(); show(r.left, r.bottom); } });
+      b.setAttribute('aria-haspopup', 'menu');
+      return li;
+    };
+    const offLi = ([id, , name, , on]) => rich(on ? name : name + ' (' + t('co.pb.off') + ')', 'data-cv-pb-offalign', id, () => c.offsetAlignments?.browserActions?.(id) || [], () => c.select({ kind: 'offalign', id }), c.sel?.kind === 'offalign' && c.sel.id === id);   // WB.11
+    const terrains = tns.map(([id, name]) => rich(name, 'data-cv-pb-terrain', id, () => c.terrains?.browserActions?.(id) || [], () => { const x = (c.project.state.terrains || []).find((q) => q.id === id); if (!x) return; const B = c.project.terrainBuilt(x); if (B.outer?.length) zoomBox(boundsOf(B.outer)); else c.say(t('tn.err.empty')); }, c.terrains?.current?.() === id));
+    const corridorLi = ([key, aid, name, , on]) => rich(on ? name : name + ' (' + t('co.pb.off') + ')', 'data-cv-pb-corridor', key, () => [
+      { label: t('cv.ws.pb.select'), icon: 'bi-cursor', run: () => c.select({ kind: 'alignment', id: aid }) },
+      { label: t('cv.ws.pb.zoom'), icon: 'bi-zoom-in', run: () => { const a = c.project.state.alignments.find((x) => x.id === aid), al = a && c.project.alignment(a); const ps = al?.ok ? al.pieces() : []; if (ps.length) zoomBox(boundsOf(ps.flatMap((e) => [e.p0, e.p1]))); } },
+      { label: t('cv.ws.pb.order'), icon: 'bi-intersect', run: () => c.command('surface-merge') },
+      { label: t('co.pb.open'), icon: 'bi-signpost-split', run: () => c.corridors?.open?.() },
+    ], () => { if (!window.ccState?.select([{ kind: 'alignment', id: aid }])) c.select({ kind: 'alignment', id: aid }); }, c.sel?.kind === 'alignment' && c.sel.id === aid);
+    const corridors = [...new Set([...cors.map((q) => q[1]), ...ofs.map((q) => q[1])])].map((aid) => { const mine = cors.filter((q) => q[1] === aid), a0 = mine[0] || [0, aid, 0, (ofs.find((q) => q[1] === aid) || [])[3]], mo = ofs.filter((q) => q[1] === aid); return el('li', { className: 'cv-ws-pb-sub', 'data-cv-pb-corridors-of': aid }, el('span', { className: 'cv-ws-pb-sublabel' }, a0[3] + (a0[5] ? ' (' + t('co.badge') + ')' : '')), el('ul', {}, [...mine.map(corridorLi), ...mo.map(offLi)])); });   // WB.11: the offset alignments are listed here too
+    for (const li of alignments) { const id = li.firstChild.getAttribute('data-cv-pb-alignment'), mine = ofs.filter((q) => q[1] === id); if (mine.length) li.append(el('ul', { 'data-cv-pb-offsets-of': id }, mine.map(offLi))); }
+    const groups = fgs.map(([id, name]) => rich(name, 'data-cv-pb-group', id, () => c.featureGroups?.browserActions?.(id) || [], () => { c.featureGroups?.focus?.(id, { zoom: true }); }, c.featureGroups?.current?.() === id));
+    browser.replaceChildren(group(t('cv.ws.pb.surfaces'), surfaces, t('cv.ws.pb.surfaces.none')), group(t('cv.ws.pb.terrains'), terrains, t('cv.ws.pb.terrains.none')), group(t('cv.ws.pb.corridors'), corridors, t('cv.ws.pb.corridors.none'), cors.length + ofs.length), group(t('cv.ws.pb.groups'), groups, t('cv.ws.pb.groups.none')), group(t('cv.ws.pb.alignments'), alignments, t('cv.ws.pb.alignments.none')),
       group(t('cv.ws.pb.sheets'), sheets, t('cv.ws.pb.sheets.none')));
   }
 
@@ -241,7 +325,7 @@ export function mountCivilWorkspace({ root }) {
     // ({ kind: 'point', id: <number> }, any number of them). Anything else is not taken (false): a Problems line then uses CivilCraft's own adapter.
     select: (ids) => pickRefs(ids), reveal: (ids) => pickRefs(ids), highlight: (ids) => pickRefs(ids),
     endTool() { if (C() && C().tool !== 'select') C().setTool('select'); },
-    ribbon, contextTab: () => (wsNow() === 'civil' ? null : wsNow()), toolbox,
+    ribbon, contextTab: () => (wsNow() === 'civil' ? null : wsNow()), toolbox, rowsMore: true,   // FX.750
     tool(id) {
       const a = { open: 'file.open', save: 'file.save', undo: 'edit.undo', redo: 'edit.redo', select: 'view.select', clear: 'edit.select-none', fit: 'view.fit' }[id];
       if (a) id = a;

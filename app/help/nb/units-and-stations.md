@@ -2,7 +2,7 @@
 title: Enheter, profilnummer og tallformat
 summary: Prosjekter i fot og meter, hvordan profilnummer, stigninger, sideskråninger, retninger, arealer, volumer og rørdimensjoner skrives og tastes inn, og hva endring av enheter gjør.
 keywords: skriv inn en lengde, aritmetikk, kalkulator, sum, brøk, fot og tommer, 4+7/16, enheter, fot, US survey feet, meter, metrisk, imperisk, profilnummerering, stigning, prosent, sideskråning, h:v, retning, kubikkyard, diameter
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Prosjektets enheter

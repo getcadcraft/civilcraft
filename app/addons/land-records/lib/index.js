@@ -10,3 +10,5 @@ export * from './site.js';
 export * from './rules.js';
 export * from './ifcfoot.js';
 export * from './plansheet.js';
+export * from './lineage.js';
+export * from './fieldlink.js';

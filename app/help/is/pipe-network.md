@@ -2,7 +2,7 @@
 title: Skipuleggja þyngdarlagnanet
 summary: Teiknaðu regnvatns- eða skolplagnir mannvirki fyrir mannvirki, settu reglur þínar um halla, yfirdekkingu og fall, láttu CivilCraft setja botnkóta og lagaðu vandamálin sem það listar.
 keywords: smíði mannvirkis, gerð mannvirkis, rétthyrnt mannvirki, niðurfallsbrunnur, rammi, yfirdekking, veggþykkt, safnatriði, lagnanet, regnvatn, skolp, holræsi, mannvirki, brunnar, niðurföll, botnkótar, halli, fall, brún, sökkull, þyngdarlagnir
-from: 10a3c14d
+from: eec523bf
 ---
 
 Verkefni geymir eitt þyngdarlagnanet, regnvatn eða skolp. Það er samsett úr mannvirkjum (brunnum, niðurföllum) og beinum lögnum á milli þeirra. Flæðið fer í þá átt sem þú teiknar. CivilCraft athugar hverja lögn og mannvirki gegn þremur reglum sem þú setur, og getur sett alla botnkóta eftir þeim reglum.

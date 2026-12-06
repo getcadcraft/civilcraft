@@ -2,7 +2,7 @@
 title: Massa's controleren aan de bouwgrenzen die u intypt
 summary: Typ de bouwafstanden van een perceel regel voor regel, een hoogtegrens, een hemelvlak, een vloeroppervlakteratio en een bebouwingsgraad, zie de bouwbare envelop op het plan, en lees welke massa's welke grens overschrijden.
 keywords: zonering, bouwafstand, bouwafstanden, voor, zij, achter, envelop, bouwbaar oppervlak, hoogtegrens, hemelvlak, vloeroppervlakteratio, FAR, bebouwingsgraad, perceel, erf, verordening, bouwtoets
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft bevat geen bouwverordening.** Het kent de regels van geen enkele gemeente en bevat geen bibliotheek met die regels. Elk getal op deze pagina is een getal dat u intypt, overgenomen uit uw eigen verordening, en elk resultaat zegt dat het is gemeten aan de grenzen die u hebt ingetypt. Het is een manier om te zien hoe de grenzen van een perceel een gebouw vormgeven, geen uitspraak over de vraag of een ontwerp is toegestaan.

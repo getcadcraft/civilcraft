@@ -190,9 +190,12 @@ export function checkManifest(raw, { app, apiVersion }) {
 /** {list(), get(id), put(pkg), del(id)} over IndexedDB "cadcraft-addons" (memory without IndexedDB). */
 export function packageStore(factory = g.indexedDB) {
   if (!factory) {
-    const mem = new Map();
-    return { kind: 'memory', list: async () => [...mem.values()], get: async (id) => mem.get(id) || null, put: async (p) => { mem.set(p.id, p); }, del: async (id) => { mem.delete(id); } };
+    const mem = new Map(), watchers = [];
+    const told = () => { for (const fn of watchers) { try { fn(); } catch { /* a watcher */ } } };
+    return { kind: 'memory', list: async () => [...mem.values()], get: async (id) => mem.get(id) || null, put: async (p) => { mem.set(p.id, p); told(); }, del: async (id) => { mem.delete(id); told(); }, watch: (fn) => { watchers.push(fn); } };
   }
+  const watchers = [];   // PERF.58: told after every put / del, so the loader can drop the stable-URL caches of a package that is gone (cleanPackageCaches)
+  const told = () => { for (const fn of watchers) { try { fn(); } catch { /* a watcher */ } } };
   let dbp = null;
   const open = () => dbp || (dbp = new Promise((resolve, reject) => {
     const req = factory.open('cadcraft-addons', 1);
@@ -215,8 +218,9 @@ export function packageStore(factory = g.indexedDB) {
     kind: 'idb',
     list: () => run('readonly', (s) => s.getAll()),
     get: async (id) => (await run('readonly', (s) => s.get(id))) || null,
-    put: (p) => run('readwrite', (s) => { s.put(p); }),
-    del: (id) => run('readwrite', (s) => { s.delete(id); }),
+    put: (p) => run('readwrite', (s) => { s.put(p); }).then((r) => { told(); return r; }),
+    del: (id) => run('readwrite', (s) => { s.delete(id); }).then((r) => { told(); return r; }),
+    watch: (fn) => { watchers.push(fn); },
   };
 }
 
@@ -239,15 +243,132 @@ export function joinPath(fromFile, rel) {
   return parts.join('/');
 }
 
+// ------------------------------------------------------------------ stable package URLs (PERF.58, part 2, 2026-12-05)
+/*
+ * An installed package's modules used to be blob: URLs, new every session: no HTTP cache, no V8 code cache, the same import cost on every start. When a
+ * service worker controls the page (public_html/sw.js, scope /) the verified package is written to Cache Storage "cc-addon-pkg:<key>" and its files are
+ * read from the same-origin URLs /addons/pkg/<key>/<path>; the worker answers those from that cache ONLY (a miss is a 404, never the network, and the server
+ * has no such route). Rules, in this order:
+ *   - the package has already passed the Ed25519 + sha256 check on THIS start (AddonLoader.discover); an unsigned developer-mode package never takes this path;
+ *   - <key> = (loader, a verified package) sha-256 over the package's signature and the resolved external URLs (signatureKey: the signature covers every file's hash and was just checked
+ *     against these files, so it names the content, and hashing it costs nothing); without a signature handed over, sha-256 over the sorted (path, bytes) list of what is going to be SERVED (format tag first). Relative imports are left alone (real URLs resolve
+ *     them), engine: / host: specifiers are rewritten to their resolved URL first, so the key also covers those URLs: a module that points at an external
+ *     URL can never be served for a key that was made with another one. An engine taken from a downloaded package resolves to a per-session blob: URL, so an
+ *     add-on that needs one stays on the blob path;
+
+ *   - the first start that finds no cache for its key links through blob: URLs (no extra cost) and the files are written AFTER the add-on is active, in idle time,
+ *     and the marker "/addons/pkg-marker/<key>" LAST, so a half-written cache is never used (the worker checks it too). A later
+ *     start whose own key matches a marker that names that key and that file count uses the stable URLs and writes nothing. A marker is never trusted for a key the loader did not
+ *     just compute from the verified package;
+ *   - the same-origin cache is as trusted as IndexedDB, which holds the package anyway; nothing is ever served under /addons/pkg/ that the loader did not put there;
+ *   - one fetch of the entry through the worker must answer 200 with the worker's own nosniff header before any URL is handed out (an older worker without the
+ *     rule, or a failed write, falls back);
+ *   - any throw, a missing controller / caches / crypto: the blob path, exactly as before. Circular imports stay refused (same as the blob path).
+ */
+export const PKG_CACHE_PREFIX = 'cc-addon-pkg:';
+export const PKG_PATH = '/addons/pkg/';
+export const PKG_MARKER_PATH = '/addons/pkg-marker/';
+export const PKG_RETIRED_PATH = '/addons/pkg-retired/';
+export const PKG_GRACE_MS = 30 * 60 * 1000;   // an unused cache is deleted this long after it was first seen unused
+const PKG_CLEAN_MAX = 25;
+export const PKG_KEY_RE = /^[0-9a-f]{64}$/;
+const PKG_FORMAT_TAG = 'cadcraft-addon-pkg-url 1\n';
+const PKG_TYPES = { js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', json: 'application/json', svg: 'image/svg+xml', wasm: 'application/wasm', css: 'text/css; charset=utf-8',
+  txt: 'text/plain; charset=utf-8', md: 'text/plain; charset=utf-8', csv: 'text/csv; charset=utf-8', html: 'text/plain; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', woff2: 'font/woff2', bin: 'application/octet-stream' };
+export const pkgContentType = (p) => PKG_TYPES[(/\.([A-Za-z0-9]+)$/.exec(p) || [])[1]?.toLowerCase()] || 'application/octet-stream';
+const U8 = (typeof Uint8Array === 'function') ? Uint8Array : null;
+const enc = typeof TextEncoder === 'function' ? new TextEncoder() : null;
+async function bytesOfFile(v) {
+  if (v instanceof U8) return v;
+  if (typeof v === 'string') return enc.encode(v);
+  if (v instanceof ArrayBuffer) return new U8(v);
+  if (ArrayBuffer.isView(v)) return new U8(v.buffer, v.byteOffset, v.byteLength);
+  if (v && typeof v.arrayBuffer === 'function') return new U8(await v.arrayBuffer());
+  throw new Error('not a file');
+}
+/** The key of a set of files about to be served: sha-256 hex over the format tag and, sorted by path, path NUL length NUL bytes LF. */
+export async function packageKey(finals, subtle = g.crypto && g.crypto.subtle) {
+  if (!subtle || !enc) return null;
+  const paths = Object.keys(finals).sort();
+  const parts = [enc.encode(PKG_FORMAT_TAG)];
+  for (const p of paths) { parts.push(enc.encode(p + '\u0000' + finals[p].length + '\u0000'), finals[p], enc.encode('\n')); }
+  let n = 0; for (const x of parts) n += x.length;
+  const all = new U8(n); let at = 0; for (const x of parts) { all.set(x, at); at += x.length; }
+  return [...new U8(await subtle.digest('SHA-256', all))].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+/**
+ * The key of a package that has just been verified, from its signature (round 2, 2026-12-05): sha-256 over a format tag, the signature's algorithm, key id and value, and the
+ * resolved engine:/host: URLs (sorted). The Ed25519 signature covers the manifest, the id, the version and every file's sha-256, and verifyPackage has just checked it
+ * against exactly the files in hand, so these bytes name this content; the URLs are what the served modules were rewritten with. A few hundred bytes to hash instead of the
+ * whole package (about 5 ms for hvac), which is what makes a start that finds a cache cost no more than a blob start.
+ */
+export async function signatureKey(signature, ext, subtle = g.crypto && g.crypto.subtle) {
+  if (!subtle || !enc || !signature || typeof signature.sig !== 'string' || !signature.sig || typeof signature.key !== 'string') return null;
+  const lines = [...ext.entries()].map(([k, v]) => k + '=' + v).sort();
+  const bytes = enc.encode('cadcraft-addon-pkg-url 2 signature\n' + String(signature.alg) + '\n' + signature.key + '\n' + signature.sig + '\n' + lines.join('\n') + '\n');
+  return [...new U8(await subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+const pkgHeaders = (p) => ({ 'Content-Type': pkgContentType(p), 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+async function readMarker(cache, origin, key) {
+  try { const r = await cache.match(origin + PKG_MARKER_PATH + key); const j = r ? await r.json() : null; return j && typeof j === 'object' ? j : null; } catch { return null; }
+}
+
+/** The stable-URL half of linkPackage. → {urls, revoke, key} (marker found, probe passed), {miss, key, write} (no cache yet: blob now, write later) or null (blob path). `stable` = {origin, caches, controller, fetch, meta: {id, version, installedAt}, probe}. */
+async function linkStable(files, text, ext, stable, isJs) {
+  const { origin, caches: cs } = stable;
+  if (!cs || !stable.controller || !origin || ![...ext.values()].every((u) => typeof u === 'string' && !/^blob:/.test(u))) return null;
+  let finals = null;
+  const makeFinals = async () => {   // what is going to be served: modules with engine:/host: rewritten, every other file as it is
+    const f = {};
+    for (const [p, v] of Object.entries(files)) {
+      if (isJs(p)) {
+        const out = text[p].replace(IMPORT_RE, (all, head, q, rel) => (EXTERNAL_RE.test(rel) ? head + q + ext.get(rel) + q : all));
+        f[p] = out === text[p] && v instanceof U8 ? v : enc.encode(out);
+      } else f[p] = await bytesOfFile(v);
+    }
+    return f;
+  };
+  // the key: from the verified signature when the loader hands it over (cheap), else from the bytes about to be served
+  let key = stable.signature ? await signatureKey(stable.signature, ext, stable.subtle) : null;
+  if (!key) { finals = await makeFinals(); key = await packageKey(finals, stable.subtle); }
+  if (!key) return null;
+  const paths = Object.keys(files);
+  const base = origin + PKG_PATH + key + '/';
+  const cache = await cs.open(PKG_CACHE_PREFIX + key);
+  const marker = await readMarker(cache, origin, key);
+  if (!(marker && marker.key === key && marker.files === paths.length)) {
+    // No (valid) marker: this start links through blob: URLs, as before, and costs nothing extra. The cache is written AFTER the add-on is active (the loader
+    // calls writeCache in idle time), files first and the marker last; the next start finds the marker and uses the stable URLs. A tab closed halfway leaves no marker.
+    const write = async () => {
+      if (!finals) finals = await makeFinals();
+      for (let i = 0; i < paths.length; i += 16) await Promise.all(paths.slice(i, i + 16).map((p) => cache.put(base + p, new Response(finals[p], { status: 200, headers: pkgHeaders(p) }))));
+      const meta = stable.meta || {};
+      await cache.put(origin + PKG_MARKER_PATH + key, new Response(JSON.stringify({ key, id: meta.id || '', version: meta.version || '', installedAt: meta.installedAt || 0, files: paths.length, at: Date.now() }), { status: 200, headers: { 'Content-Type': 'application/json' } }));   // LAST
+      return true;
+    };
+    return { miss: true, key, write };
+  }
+  if (await cache.match(origin + PKG_RETIRED_PATH + key)) await cache.delete(origin + PKG_RETIRED_PATH + key);   // in use again: not on its way out
+  const probe = stable.probe && stable.probe in files ? stable.probe : paths.find(isJs) || paths[0];
+  const r = await stable.fetch(base + probe);
+  if (!r || r.status !== 200 || r.headers.get('x-content-type-options') !== 'nosniff' || r.headers.get('cache-control') !== pkgHeaders(probe)['Cache-Control']) return null;   // answered by something else (an older worker, the network)
+  try { if (r.body && r.body.cancel) r.body.cancel().catch(() => {}); } catch { /* read enough */ }   // not awaited: the status and headers are all that is checked
+  const urls = {};
+  for (const p of paths) urls[p] = base + p;
+  return { urls, revoke() { /* nothing per page: the caches outlive it, cleanPackageCaches drops the unused ones */ }, key };
+}
+
 /**
  * Turn a package's files into URLs: every JS module's relative imports point at the other modules' blob: URLs. Modules
  * must form a tree or DAG (a circle cannot be linked through blob: URLs) → {urls: {path: url}, revoke()} or throws.
  * @param {Object<string, Blob|string|ArrayBuffer|Uint8Array>} files  path inside the package → contents
+ * stable (PERF.58 part 2, see above): only passed for a package that has just been verified; with a cache for its key: {urls, revoke, key} with /addons/pkg/ URLs; without one: the blob result plus {pendingKey, writeCache()} (the loader calls it after activation).
  */
-export async function linkPackage(files, { createURL = (b) => URL.createObjectURL(b), revokeURL = (u) => URL.revokeObjectURL(u), external = null } = {}) {
+export async function linkPackage(files, { createURL = (b) => URL.createObjectURL(b), revokeURL = (u) => URL.revokeObjectURL(u), external = null, stable = null } = {}) {
   const isJs = (p) => /\.m?js$/.test(p);
   const text = {};
-  for (const [p, v] of Object.entries(files)) if (isJs(p)) text[p] = typeof v === 'string' ? v : await new Blob([v]).text();
+  const dec = typeof TextDecoder === 'function' ? new TextDecoder() : null;   // PERF.58: a sync decode of the bytes already in memory; Blob.text() per file was ~20 ms of hvac's start
+  for (const [p, v] of Object.entries(files)) if (isJs(p)) text[p] = typeof v === 'string' ? v : dec && (v instanceof Uint8Array || v instanceof ArrayBuffer) ? dec.decode(v) : await new Blob([v]).text();
   const deps = {};
   const ext = new Map();   // engine:/host: specifiers found → URL (resolved by `external`, which also enforces what the manifest declared)
   for (const [p, src] of Object.entries(text)) {
@@ -265,27 +386,43 @@ export async function linkPackage(files, { createURL = (b) => URL.createObjectUR
     if (!u) throw Object.assign(new Error('imports ' + spec + ', which is not available'), { code: 'link' });
     ext.set(spec, u);
   }
-  const urls = {}, state = {};
-  const made = [];
+  const order = [], state = {};   // modules, each after the ones it imports
   const visit = (p, stack) => {
     if (state[p] === 2) return;
     if (state[p] === 1) throw Object.assign(new Error('modules import each other in a circle: ' + [...stack, p].join(' → ')), { code: 'link' });
     state[p] = 1;
     for (const d of deps[p] || []) if (isJs(d)) visit(d, [...stack, p]);
-    let src = text[p];
-    src = src.replace(IMPORT_RE, (all, head, q, rel) => head + q + (EXTERNAL_RE.test(rel) ? ext.get(rel) : urls[joinPath(p, rel)]) + q);
-    urls[p] = createURL(new Blob([src], { type: 'text/javascript' }));
-    made.push(urls[p]);
+    order.push(p);
     state[p] = 2;
   };
+  for (const p of Object.keys(text)) visit(p, []);
+  // PERF.58 part 2: stable same-origin URLs from the service worker's cache; anything that goes wrong there leaves the blob path below untouched
+  if (stable) {
+    let r = null;
+    try { r = await linkStable(files, text, ext, stable, isJs); } catch (e) { r = null; if (typeof stable.onFallback === 'function') { try { stable.onFallback(e); } catch { /* a listener */ } } }
+    if (r && !r.miss) return r;
+    var pending = r && r.miss ? r : null;
+  }
+  const urls = {};
+  const made = [];
   for (const [p, v] of Object.entries(files)) {
     if (isJs(p)) continue;
     const type = /\.json$/.test(p) ? 'application/json' : /\.svg$/.test(p) ? 'image/svg+xml' : /\.wasm$/.test(p) ? 'application/wasm' : /\.css$/.test(p) ? 'text/css' : '';
-    urls[p] = createURL(v instanceof Blob ? v : new Blob([v], { type }));
+    // PERF.58 (2026-12-03): a data file's blob and URL are made the first time something asks for it (hvac: 172 of 193 files are lang and help files; copying
+    // 1.2 MB into blobs and minting 172 URLs cost ~75 of ~95 ms per start). The key is still listed (Object.keys), the value is the same URL, minted once.
+    Object.defineProperty(urls, p, {
+      enumerable: true, configurable: true,
+      get() { const u = createURL(v instanceof Blob ? v : new Blob([v], { type })); made.push(u); Object.defineProperty(urls, p, { value: u, enumerable: true, configurable: true, writable: true }); return u; },
+    });
+  }
+  for (const p of order) {
+    const src = text[p].replace(IMPORT_RE, (all, head, q, rel) => head + q + (EXTERNAL_RE.test(rel) ? ext.get(rel) : urls[joinPath(p, rel)]) + q);
+    urls[p] = createURL(new Blob([src], { type: 'text/javascript' }));
     made.push(urls[p]);
   }
-  for (const p of Object.keys(text)) visit(p, []);
-  return { urls, revoke: () => made.forEach((u) => { try { revokeURL(u); } catch { /* gone */ } }) };
+  const out = { urls, revoke: () => made.forEach((u) => { try { revokeURL(u); } catch { /* gone */ } }) };
+  if (typeof pending !== 'undefined' && pending) { out.pendingKey = pending.key; out.writeCache = pending.write; }   // PERF.58: the loader writes the cache once the add-on is active
+  return out;
 }
 
 // ------------------------------------------------------------------ the add-on's own strings
@@ -512,6 +649,12 @@ export class AddonLoader {
     this.jobWorkerUrl = o.jobWorkerUrl !== undefined ? o.jobWorkerUrl : (() => { try { return new URL('./addon-job-worker.js', import.meta.url).href; } catch { return null; } })();
     this.engineResolver = typeof o.engineResolver === 'function' ? o.engineResolver : null;   // (name, range) → {version, files} | null: a downloaded engine package (AL.5); null = use the app's own copy
     this.engineLinks = new Map();   // 'name@version' → linked engine files, one copy per page however many add-ons use it
+    // PERF.58 part 2: stable /addons/pkg/ URLs need a service worker controlling the page and Cache Storage. o.pkgCache = false turns it off, an object
+    // {caches, controller, origin, fetch, subtle} stands in for the page's own (tests); otherwise they are read from the page when a package is linked.
+    this.pkgCacheOpt = o.pkgCache === undefined ? null : o.pkgCache;
+    this.pkgIdle = typeof o.pkgIdle === 'function' ? o.pkgIdle : (fn) => { try { if (typeof g.requestIdleCallback === 'function') g.requestIdleCallback(fn, { timeout: 5000 }); else setTimeout(fn, 300); } catch { setTimeout(fn, 300); } };
+    this.pkgWrites = [];   // promises of the idle cache writes (tests wait for them)
+    this.pkgGraceMs = typeof o.pkgGraceMs === 'number' ? o.pkgGraceMs : PKG_GRACE_MS;
     this.importer = o.importer || ((u) => import(/* @vite-ignore */ u));
     this.fetchJson = o.fetchJson || (async (u) => { try { const r = await fetch(u, { cache: 'no-cache' }); return r.ok ? await r.json() : null; } catch { return null; } });
     this.locale = o.locale || (typeof window !== 'undefined' && window.ccShellT && window.ccShellT.locale && window.ccShellT.locale()) || 'en';
@@ -520,6 +663,64 @@ export class AddonLoader {
     this.entries = new Map();   // id → entry
     this.listeners = new Set();
     this.said = new Set();
+    // a package put or removed (install, update, roll back, Remove): the caches nothing uses any more start their way out (cleanPackageCaches)
+    if (typeof this.packages.watch === 'function') this.packages.watch(() => { this.cleanPackageCaches().catch(() => {}); });
+  }
+
+  /** PERF.58: an add-on linked through blob: URLs because its cache was not there yet gets the cache written now that it is active (idle time; never blocks, never throws). */
+  scheduleCacheWrite(e) {
+    const l = e.linked;
+    if (!l || typeof l.writeCache !== 'function') return;
+    const write = l.writeCache;
+    l.writeCache = null;
+    this.pkgWrites.push(new Promise((resolve) => {
+      this.pkgIdle(() => { Promise.resolve().then(write).then(() => resolve(true), (err) => { try { console.info('[add-ons] ' + e.id + ': stable URL cache not written (' + ((err && err.message) || err) + ')'); } catch { /* no console */ } resolve(false); }); });
+    }));
+  }
+
+  /** The page's stable-URL ingredients, or null when this page cannot use them (no worker in control, no Cache Storage: Studio, a first visit, a blocked worker). */
+  pkgEnv() {
+    const o = this.pkgCacheOpt;
+    if (o === false) return null;
+    const env = o || { caches: g.caches, controller: g.navigator && g.navigator.serviceWorker && g.navigator.serviceWorker.controller, origin: g.location && g.location.origin, fetch: typeof g.fetch === 'function' ? g.fetch.bind(g) : null };
+    return env.caches && env.controller && typeof env.origin === 'string' && /^https?:\/\//.test(env.origin) && typeof env.fetch === 'function' ? env : null;
+  }
+
+  /**
+   * Delete the "cc-addon-pkg:<key>" caches no installed package uses (removed, updated, rolled back), bounded to PKG_CLEAN_MAX caches a call. A cache whose
+   * marker matches an installed record (id, version, installedAt), or that this page has linked, is kept. The others are first stamped retired and deleted on
+   * a later call once `pkgGraceMs` has passed, so a second tab still running the old version can finish its lazy loads (help, data, jobs); a cache with
+   * no marker (half-written, or being written right now) goes the same way. {onlyId, grace: 0} (Remove) drops that add-on's caches at once.
+   */
+  async cleanPackageCaches({ onlyId = null, grace = this.pkgGraceMs, now = Date.now() } = {}) {
+    const o = this.pkgCacheOpt;
+    const cs = o === false ? null : (o && o.caches) || g.caches;
+    const origin = (o && o.origin) || (g.location && g.location.origin);
+    const out = { deleted: [], retired: [], kept: [] };
+    if (!cs || typeof cs.keys !== 'function' || typeof origin !== 'string') return out;
+    const names = (await cs.keys()).filter((k) => k.startsWith(PKG_CACHE_PREFIX) && PKG_KEY_RE.test(k.slice(PKG_CACHE_PREFIX.length))).slice(0, 200);
+    if (!names.length) return out;
+    let pkgs = [];
+    try { pkgs = await this.packages.list(); } catch { return out; }
+    const wanted = new Set(pkgs.filter((p) => p && p.manifest).map((p) => p.manifest.id + '@' + p.manifest.version + '@' + (p.installedAt || 0)));
+    const live = new Set([...this.entries.values()].map((e) => e.linked && (e.linked.key || e.linked.pendingKey)).filter(Boolean));
+    let work = 0;
+    for (const name of names) {
+      const key = name.slice(PKG_CACHE_PREFIX.length);
+      if (live.has(key)) { out.kept.push(key); continue; }
+      const c = await cs.open(name);
+      const mk = await readMarker(c, origin, key);
+      if (mk && mk.key === key && wanted.has(mk.id + '@' + mk.version + '@' + (mk.installedAt || 0))) { out.kept.push(key); continue; }
+      if (onlyId && !(mk && mk.id === onlyId)) { out.kept.push(key); continue; }
+      if (work >= PKG_CLEAN_MAX) break;
+      work++;
+      let at = 0;
+      try { const r = await c.match(origin + PKG_RETIRED_PATH + key); const j = r ? await r.json() : null; at = j && +j.at || 0; } catch { at = 0; }
+      if (onlyId || (at && now - at >= grace)) { await cs.delete(name); out.deleted.push(key); }
+      else if (!at) { await c.put(origin + PKG_RETIRED_PATH + key, new Response(JSON.stringify({ at: now }), { status: 200, headers: { 'Content-Type': 'application/json' } })); out.retired.push(key); }
+      else out.kept.push(key);
+    }
+    return out;
   }
 
   static verify = async () => false;   // A.8 replaces this with the signature check
@@ -567,6 +768,7 @@ export class AddonLoader {
     this.changed();
     this.mountSettings();
     } finally { done(); }
+    this.pkgCleanup = this.cleanPackageCaches().catch(() => null);   // PERF.58 part 2: not awaited; bounded
     return this.list();
   }
 
@@ -591,6 +793,7 @@ export class AddonLoader {
         try { trusted = await AddonLoader.verify(pkg); } catch { trusted = false; }
         if (!trusted && !this.devMode) { e.state = 'refused'; e.reason = 'unsigned'; }
         else if (!trusted) e.unsigned = true;
+        e.verified = trusted;   // PERF.58 part 2: only a package that passed the check on this start may take the stable-URL path
       }
       add(e);
     }
@@ -741,10 +944,15 @@ export class AddonLoader {
       return false;
     };
     try {
-      if (e.source === 'installed' && !e.linked) e.linked = await linkPackage(e.pkg.files || {}, { external: this.externalFor(e.manifest) });
+      if (e.source === 'installed' && !e.linked) {
+        const env = e.verified ? this.pkgEnv() : null;
+        e.linked = await linkPackage(e.pkg.files || {}, { external: this.externalFor(e.manifest),
+          stable: env ? { ...env, meta: { id: e.id, version: e.manifest.version, installedAt: e.pkg.installedAt || 0 }, probe: e.manifest.entry, signature: e.pkg.signature || null, onFallback: (err) => { try { console.info('[add-ons] ' + e.id + ': stable URLs not used (' + ((err && err.message) || err) + ')'); } catch { /* no console */ } } } : null });
+      }
       if (typeof g.ccAddonLicenseGate === 'function') { const why = await g.ccAddonLicenseGate(e.id); if (why) return fail('license', new Error(why)); }   // a paid item's code does not load without a live entitlement (AL.15)
       if (e.manifest.kind === 'lang') {   // nothing to run: its files are read by loadStrings() of the add-ons it names
         e.state = 'active'; e.reason = e.unsigned ? 'unsigned-dev' : ''; e.detail = '';
+        this.scheduleCacheWrite(e);
         if ([...this.entries.values()].some((t) => t.state === 'active' && e.manifest.langFor.some((x) => x.addon === t.id))) e.reloadNeeded = true;
         this.changed();
         return true;
@@ -771,6 +979,7 @@ export class AddonLoader {
       e.state = 'active';
       e.reason = e.unsigned ? 'unsigned-dev' : '';
       e.detail = '';
+      this.scheduleCacheWrite(e);
       this.changed();
       return true;
     } catch (error) {
@@ -841,6 +1050,7 @@ export class AddonLoader {
     const e = this.entries.get(id);
     if (!e || e.state === 'refused') return false;
     if (on) {
+      if (e.state === 'active') return true;   // already running: activating it again made it add its tools twice and fail ("devices_list is already added")
       this.setOff(id, null);
       e.state = 'ready';
       e.reason = '';
@@ -878,6 +1088,7 @@ export class AddonLoader {
     if (e && e.state === 'active') await this.setEnabled(id, false);
     await this.packages.del(id);
     if (e && e.source === 'installed') { if (e.linked) e.linked.revoke(); this.entries.delete(id); }
+    try { await this.cleanPackageCaches({ onlyId: id, grace: 0 }); } catch { /* Cache Storage said no: the next start tries again */ }
     this.changed();
   }
 

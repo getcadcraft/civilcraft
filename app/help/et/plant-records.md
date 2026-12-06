@@ -2,7 +2,7 @@
 title: Taimekirjed, sordid ja tarnitavad suurused
 summary: Sinu projekti enda taimenimekiri tabelina: sordid, tarnitavad suurused (konteiner, juurepall, vart, puhas tüvi), tihedus, spetsifikatsioonimärkmed, CSV sisse ja välja; iga paigutatud taim nimetab suuruse; taimesümbolid mõõtkava järgi ning oma sümbolid ja 3D-mudelid.
 keywords: taimetabel, taimede andmebaas, sort, tarnitav suurus, konteiner, juurepall, paljasjuur, vart, puhas tüvi, tihedus, taimed ruutmeetril, spetsifikatsioon, spetsifikatsiooni märkused, taimesümbol, plokk, oma sümbol, 3D-taim, detailsusaste, mõõtkava
-from: 12251beb
+from: 45a1647d
 ---
 
 Ava {{ui:Plant table}} haljastuse grupi menüüst {{ui:More}} või jaotisest Taimed. Iga rida on taimekirje sinu projekti enda nimekirjas (taimenimekirjast olev kirje kopeeritakse sisse, kui selle lisad). Iga muudatus kontrollitakse nagu imporditud fail ja on üks tagasivõtu samm.

@@ -38,7 +38,7 @@ Not written: pads and corridors as objects (their result is the "Proposed" surfa
 
 | Element | What CivilCraft takes |
 |---|---|
-| `Units` | `Imperial` or `Metric` and its `linearUnit` decide feet or metres. An unknown unit is noted. |
+| `Units` | `Imperial` or `Metric` and its `linearUnit` decide feet or meters. An unknown unit is noted. |
 | `Project` | `name` becomes the project name. |
 | `CgPoints` / `CgPoint` (nested too) | name (or `oID`), "N E" or "N E Z", `desc` (or `code`) as the description |
 | `Surface` with `Definition surfType="TIN"` | `Pnts` and `Faces` as the existing ground (first surface only); invisible faces (`i="1"`) are left out |

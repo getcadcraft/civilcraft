@@ -2,7 +2,7 @@
 title: Eszköz vagy beállítás keresése
 summary: Nyomja meg a Ctrl+K billentyűt, és írjon be néhány betűt bármely eszköz futtatásához, beállítás módosításához vagy súgótémakör megnyitásához.
 keywords: keresés, kereső, parancspaletta, gyorsmegnyitás, parancs futtatása, ctrl k, cmd k, eszköz, beállítás, billentyűparancs
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Minden alkalmazásban van egy keresőmező az eszközeihez, a beállításaihoz és ehhez a súgóhoz. Nem kell tudnia, hol található egy eszköz az eszköztáron.

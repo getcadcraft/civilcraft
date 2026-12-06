@@ -1,0 +1,1 @@
+{ "id": "zz-test.refs", "name": "zz Test references", "version": "1.0.0", "apps": ["partcraft"], "api": "1.5", "license": "Apache-2.0", "entry": "./main.js", "permissions": ["commands", "part.features"], "lang": "./lang/" }

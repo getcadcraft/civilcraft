@@ -2,7 +2,7 @@
 title: Trocar LandXML
 summary: Abra LandXML de outros softwares civis como um novo projeto, exporte pontos, superfícies, alinhamentos, perfis e a rede de tubos como LandXML 1.2, e saiba o que não faz a viagem.
 keywords: landxml, xml, importar, exportar, troca, tin, superfície, alinhamento, perfil, rede de tubos, interoperabilidade, troca de dados
-from: 710fce45
+from: 234ae59b
 ---
 
 LandXML é o formato aberto de troca que a maioria dos programas civis lê e grava. O CivilCraft lê e grava LandXML 1.2. Se você já usou o Civil 3D, as caixas de importação e exportação LandXML dele são a correspondência mais próxima; aqui não há escolhas a fazer, e as notas dizem o que ficou de fora.

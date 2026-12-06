@@ -2,7 +2,7 @@
 title: Shayada laga sameeyo khadadka, oo xiriirka la haayo
 summary: Sameeyo dhagax-saarka, goob dhir lagu beeray, jiko, geed-xidh, jid, derbi, kurbad, tallaabooyin, jid-kor, meel-sare, wadi-biyo ama khad muuqaal laga sameeyo khad; wuu raacaa marka khadku dhaqaajiyo, ilaa aad jebiso xiriirka.
 keywords: ka khad, khadad, xiriir, xiriirka, raac, dib u soo saar, jebi xiriirka, khad muuqaal, khad muuqaal oo khadad ka mid ah, layer la soo geliyey, xuduud, SuperCad Studio, khadka naqshadda
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Xariiq ka}} (Beerta › {{ui:Wax dheeraad ah}}): guji khad muuqaal, ama xariiq ama xuduud layer DWG/DXF ah oo la soo geliyey. Khad xidhan wuxuu samayn karaa dhagax-saar, dhir-cagaar, goob dhir lagu beeray, buuro, dhulka-daboolka, jiko, ama meel-sare; khad furan wuxuu samayn karaa jid yar, derbi, kurbad, tallaabooyin (barta koowaad iyo tan ugu dambeysa), jid-kor, geed-xidh ama wadi-biyo. Labada nooc mid kasta wuxuu samayn karaa **khad muuqaal**, marka laga reebo khad muuqaal laftiisa.

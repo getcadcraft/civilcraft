@@ -290,6 +290,131 @@ export async function runCamTests({ ok, section, near, oc = null, skip = (m) => 
   }
 
   // ===================================================================================
+  section('CAM: corner reliefs (MW.19): dogbone and T-bone in the toolpath');
+  {
+    const RL = await import(DEV + 'cam-relief.js');
+    const R3 = 3, wallsR = rect(32, 20, 72, 44);
+    const path0 = O.offsetRegion([wallsR], R3)[0];
+    const optsD = { style: 'dogbone', side: 'long', R: R3, d: R3, outline: [wallsR] };
+    const rd = RL.relieveLoop(path0, optsD);
+    ok(rd.count === 4, `dogbone on the rectangular pocket path: ${rd.count} corners relieved (4)`);
+    const outs = rd.loop.filter((p) => p.rl && p.s !== undefined).filter((_, i) => i % 2 === 0);
+    ok(outs.length === 4 && outs.every((p) => near(O.dist(p.s, p.e), R3 * (Math.SQRT2 - 1), 1e-9)), `each relief move is r (sqrt 2 - 1) = ${(R3 * (Math.SQRT2 - 1)).toFixed(6)} mm at 90 degrees`);
+    const corners = [[32, 20], [72, 20], [72, 44], [32, 44]];
+    ok(outs.every((p) => corners.some((c) => near(O.dist(p.e, c), R3, 1e-9))), 'the tool centre ends r from the wall corner, so its edge passes through the corner point');
+    ok(near(O.loopLength(rd.loop), O.loopLength(path0) + 8 * R3 * (Math.SQRT2 - 1), 1e-9), 'the loop is longer by exactly 4 out-and-back moves');
+    ok(rd.loop.every((p, i, a) => O.dist(p.e, a[(i + 1) % a.length].s) < 1e-9), 'the loop stays closed and continuous');
+    const tb = RL.relieveLoop(path0, { ...optsD, style: 'tbone', side: 'long' });
+    const tq = tb.loop.filter((p) => p.rl).filter((_, i) => i % 2 === 0).map((p) => p.e);
+    ok(tb.count === 4 && tq.every((q) => near(q[1], 20, 1e-9) || near(q[1], 44, 1e-9)), `T-bone, longer side: centres on the long walls (y = 20 / 44): ${tq.map((q) => q.map((v) => +v.toFixed(3)).join(',')).join(' | ')}`);
+    ok(tq.every((q) => corners.some((c) => near(Math.abs(q[0] - c[0]), R3, 1e-9) && near(q[1], c[1], 1e-9))), 'each r along the wall from its corner');
+    const ts = RL.relieveLoop(path0, { ...optsD, style: 'tbone', side: 'short' }).loop.filter((p) => p.rl).filter((_, i) => i % 2 === 0).map((p) => p.e);
+    ok(ts.every((q) => near(q[0], 32, 1e-9) || near(q[0], 72, 1e-9)), 'T-bone, shorter side: centres on the short walls (x = 32 / 72)');
+    ok(RL.relieveLoop(path0, { ...optsD, style: 'none' }).loop === path0, 'style none returns the very same loop');
+    // an outline that is not the walls' (the path's corner does not land on it) is left alone
+    ok(RL.relieveLoop(path0, { ...optsD, outline: [rect(0, 0, 10, 10)] }).count === 0, 'a sharp turn whose wall corner is not on the outline gets nothing');
+    // acute (60) and obtuse (120): the circle passes through the wall corner, on the bisector, at the general-angle distance
+    for (const [name, pts, deg] of [['equilateral triangle', [[0, 0], [60, 0], [30, 60 * Math.sin(Math.PI / 3)]], 60], ['regular hexagon', Array.from({ length: 6 }, (_, i) => [40 + 30 * Math.cos(i * Math.PI / 3), 40 + 30 * Math.sin(i * Math.PI / 3)]), 120]]) {
+      const poly = pts.map((p, i) => O.line(p, pts[(i + 1) % pts.length]));
+      const pth = O.offsetRegion([poly], R3)[0];
+      const r1 = RL.relieveLoop(pth, { style: 'dogbone', side: 'long', R: R3, d: R3, outline: [poly] });
+      const qs = r1.loop.filter((p) => p.rl).filter((_, i) => i % 2 === 0);
+      ok(r1.count === pts.length, `${name} (${deg} degree corners): ${r1.count} of ${pts.length} corners relieved`);
+      ok(qs.every((p) => pts.some((c) => near(O.dist(p.e, c), R3, 1e-9))), `${name}: the tool centre ends exactly r from the wall corner`);
+      const half = deg * Math.PI / 360;
+      ok(qs.every((p) => near(O.dist(p.s, p.e), R3 * (1 / Math.sin(half) - 1), 1e-9)), `${name}: the relief move is r (1 / sin(wedge / 2) - 1) = ${(R3 * (1 / Math.sin(half) - 1)).toFixed(6)} mm`);
+    }
+    // a corner whose walls are arcs gets nothing (line to line only)
+    const circ = O.offsetRegion([[O.circle([0, 0], 20, true)]], R3)[0];
+    ok(RL.relieveLoop(circ, { ...optsD, outline: [[O.circle([0, 0], 20, true)]] }).count === 0, 'a round pocket path: no relief');
+  }
+  {
+    // the Manufacture option on the real block: pocket (floor z -9), inside contour of the pocket, outside contour of the plate
+    const rect1 = B.faceRef(rectFace);
+    const topFace = B.faceRef(rg.faces.find((f) => f.type === 'plane' && f.n[1] > 0.9 && Math.abs(f.o[1] - 20) < 1e-6));
+    const run = (ops) => {
+      const st = JSON.parse(JSON.stringify(study)); st.ops = ops;
+      const sm = new CS.Sim(model, { cell: 0.1 });
+      return { prog: CP.generateProgram(st, rg, { sim: sm, model }), sm };
+    };
+    const mk = (type, id, geo, params) => C.newOp(type, { id, tool: 'em6', geo, params });
+    const cornerC = [[32, 20], [72, 20], [72, 44], [32, 44]];
+    const near1 = (q, c, d) => Math.abs(Math.hypot(q[0] - c[0], q[1] - c[1]) - d) < 1e-6;
+    // default and none are the same path, byte for byte, and say nothing about reliefs
+    const base = run([mk('pocket', 'p0', { faces: [rect1] }, { stepdown: 3 })]), none = run([mk('pocket', 'p0', { faces: [rect1] }, { stepdown: 3, reliefs: 'none' })]);
+    ok(JSON.stringify(base.prog.paths[0].moves) === JSON.stringify(none.prog.paths[0].moves) && base.prog.paths[0].info.reliefs === undefined, 'reliefs none (the default): the pocket path is identical and has no reliefs note');
+    ok(C.defaultParams('pocket').reliefs === 'none' && C.defaultParams('contour').reliefs === 'none' && C.defaultParams('pocket').tside === 'long', 'defaults: none, longer side');
+    ok(JSON.stringify(C.readParams('pocket', {})) === JSON.stringify(C.defaultParams('pocket')), 'an old stored study (no reliefs keys) reads as the defaults');
+    let msg = ''; try { C.readParams('pocket', { reliefs: 'round' }); } catch (e) { msg = e.message; }
+    ok(/reliefs/.test(msg) && /none, dogbone, tbone/.test(msg), 'an unknown value is refused in words: ' + msg);
+    // dogbone pocket
+    const dog = run([mk('pocket', 'pd', { faces: [rect1] }, { stepdown: 3, reliefs: 'dogbone' })]);
+    ok(!dog.prog.paths[0].error && dog.prog.paths[0].info.reliefs === 4, `dogbone pocket builds; 4 corners relieved (${dog.prog.paths[0].error || dog.prog.paths[0].info.reliefs})`);
+    const segs = CP.segments([dog.prog.paths[0]]).filter((s) => s.k !== 'rapid');
+    const reach = (z) => cornerC.filter((c) => segs.some((s) => near(s.b[2], z, 1e-9) && near1(s.b, c, 3)));
+    const zlev = [...new Set(segs.filter((s) => cornerC.some((c) => near1(s.b, c, 3))).map((s) => +s.b[2].toFixed(6)))].sort((a, b) => b - a);
+    const passes = [...new Set(base.prog.paths[0].moves.filter((m) => m.k === 'feed' && Math.abs(m.p[0] - 35) < 1e-6).map((m) => +m.p[2].toFixed(6)))];
+    ok(zlev.length === 3 && zlev.every((z) => reach(z).length === 4), `the extra moves are on every depth pass: levels ${zlev.join(', ')}, 4 corners each (the wall passes of the plain program: ${passes.join(', ')})`);
+    const nb = base.prog.paths[0].moves.length, nd = dog.prog.paths[0].moves.length;
+    ok(nd === nb + 8 * zlev.length, `${nd} moves = ${nb} + 8 x ${zlev.length} levels (out and back at 4 corners)`);
+    ok(dog.prog.paths[0].moves.every((m) => m.k !== 'feed' || m.f > 0), 'the extra moves are G1 feeds with a feed rate');
+    // simulation: stock left at the corner point
+    const cornerStock = (sm, x, y) => Math.max(0, sm.at(x, y) - (-9));
+    const c = 0.1;
+    const pts = [[32 + c / 2, 20 + c / 2], [72 - c / 2, 20 + c / 2], [72 - c / 2, 44 - c / 2], [32 + c / 2, 44 - c / 2]];
+    const left0 = pts.map((p) => cornerStock(base.sm, p[0], p[1])), leftD = pts.map((p) => cornerStock(dog.sm, p[0], p[1]));
+    ok(left0.every((v) => v > 1), `without the relief the corner cells keep their stock (${left0.map((v) => v.toFixed(2)).join(', ')} mm above the floor)`);
+    ok(leftD.every((v) => v < 1e-6), `with the dogbone the simulation removes material to the corner point: ${leftD.map((v) => v.toExponential(1)).join(', ')} mm left at the corner cells`);
+    // posts: the new moves are plain G1 and every built-in post still writes
+    for (const post of ['fanuc', 'grbl', 'linuxcnc']) {
+      const st = JSON.parse(JSON.stringify(study)); st.ops = [mk('pocket', 'pd', { faces: [rect1] }, { stepdown: 3, reliefs: 'dogbone' })];
+      const sm = new CS.Sim(model, { cell: 0.2 });
+      const pg = CP.generateProgram(st, rg, { sim: sm, model });
+      const txt = PO.post(pg, { post, name: 'Relief' }).text;
+      ok(/G1/.test(txt) && !/NaN|undefined/.test(txt), `${post} post writes the relieved program (${txt.split('\n').length} lines)`);
+    }
+    // a pocket that already has the relief in the model: the path finds no sharp line-to-line corner left
+    // (a pocket with relief cylinders is built in test-corner-relief.mjs; here the equivalent: a region with the four relief circles added)
+    // inside contour of the same pocket, and the outside contour of the plate
+    const ins = run([mk('contour', 'ci', { faces: [rect1] }, { side: 'inside', stepdown: 4, reliefs: 'dogbone' })]);
+    const ins0 = run([mk('contour', 'ci', { faces: [rect1] }, { side: 'inside', stepdown: 4 })]);
+    ok(!ins.prog.paths[0].error && ins.prog.paths[0].info.reliefs === 4 && ins.prog.paths[0].moves.length > ins0.prog.paths[0].moves.length, `inside contour on the pocket: ${ins.prog.paths[0].info.reliefs} corners relieved, ${ins.prog.paths[0].moves.length - ins0.prog.paths[0].moves.length} extra moves`);
+    const out0 = run([mk('contour', 'co', { faces: [topFace] }, { stepdown: 7, tabs: 4, tabHeight: 2, tabWidth: 5 })]);
+    const outR = run([mk('contour', 'co', { faces: [topFace] }, { stepdown: 7, tabs: 4, tabHeight: 2, tabWidth: 5, reliefs: 'dogbone' })]);
+    ok(JSON.stringify(out0.prog.paths[0].moves) === JSON.stringify(outR.prog.paths[0].moves) && !outR.prog.paths[0].info.reliefs, 'outside contour of the plate with tabs: no reliefs added (outside corners need none); the path is identical');
+    // the tabs of a contour are never cut by a relief: relieve a path with the L-shape's inside corner, tab pieces keep tab height
+  }
+
+
+  {
+    // an L-shaped plate (one inside corner on its outline), outside contour with tabs: a relief in a tab piece never cuts below the tab
+    const lp = P.newPart('L');
+    const sl = S.newSketch(); const lpts = [[0, 0], [60, 0], [60, 30], [30, 30], [30, 60], [0, 60]];
+    for (let i = 0; i < lpts.length; i++) S.addLine(sl, lpts[i], lpts[(i + 1) % lpts.length]);
+    const fl1 = P.addFeature(lp, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: sl });
+    P.addFeature(lp, 'extrude', { sketch: fl1.id, op: 'add', end: 'blind', depth: 10 });
+    const rl = B.regenerateBrep(lp, oc);
+    const stl = C.newStudy(); stl.setup.stock = { ...stl.setup.stock, side: 5, top: 1, bottom: 0 };
+    const ml = C.machineModel(rl, stl.setup);
+    const topL = B.faceRef(rl.faces.find((f) => f.type === 'plane' && f.n[1] > 0.9 && Math.abs(f.o[1] - 10) < 1e-6));
+    const runL = (params) => { const st = JSON.parse(JSON.stringify(stl)); st.ops = [C.newOp('contour', { id: 'cl', tool: 'em6', geo: { faces: [topL] }, params: { stepdown: 4, tabs: 2, tabHeight: 2, tabWidth: 8, ...params } })]; return CP.generateProgram(st, rl, { sim: new CS.Sim(ml, { cell: 0.4 }), model: ml }); };
+    const a0 = runL({}), a1 = runL({ reliefs: 'dogbone' });
+    ok(!a1.paths[0].error && a1.paths[0].info.reliefs === 1, `L plate, outside contour with tabs: the one inside corner is relieved (${a1.paths[0].error || a1.paths[0].info.reliefs})`);
+    ok(a1.paths[0].moves.length > a0.paths[0].moves.length, 'extra moves on the deeper passes');
+    const zb = Math.min(...a0.paths[0].moves.filter((m) => m.k === 'feed').map((m) => m.p[2]));
+    const tabTop = zb + 2;
+    const spans = CP.segments([a0.paths[0]]).filter((sg) => sg.k !== 'rapid' && near(sg.a[2], tabTop, 1e-9) && near(sg.b[2], tabTop, 1e-9));
+    const lows = CP.segments([a1.paths[0]]).filter((sg) => sg.k !== 'rapid' && sg.a[2] < tabTop - 1e-6 && sg.b[2] < tabTop - 1e-6 && near(sg.a[2], sg.b[2], 1e-9));
+    let through = 0;
+    for (const sg of lows) for (const q of CP.segPoints(sg, 0.05)) for (const tsg of spans) {
+      for (const tq of CP.segPoints(tsg, 0.05)) { /* sampled tab span */ if (Math.hypot(q[0] - tq[0], q[1] - tq[1]) < 1e-4 && Math.hypot(q[0] - tsg.a[0], q[1] - tsg.a[1]) > 0.2 && Math.hypot(q[0] - tsg.b[0], q[1] - tsg.b[1]) > 0.2) through++; }
+    }
+    ok(spans.length >= 2 && through === 0, `no cut below the tab height lies on a tab span (${spans.length} tab segments at z ${tabTop}; ${through} points through a tab)`);
+    const tabs1 = runL({ tabs: 1, tabWidth: 40, reliefs: 'tbone' });
+    ok(!tabs1.paths[0].error, 'T-bone with a wide tab builds');
+  }
+
+  // ===================================================================================
   section('CAM: flange (face, pocket, drill, contour, bore)');
   const fl = F.flange();
   const rf = B.regenerateBrep(fl.part, oc);

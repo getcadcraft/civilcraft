@@ -2,7 +2,7 @@
 title: Ombre, resa solare e comfort all'aperto
 summary: Studiare l'ombra proiettata dalle masse degli edifici nell'arco di un giorno o di una stagione, vederne un'animazione, calcolare quanta elettricità produrrebbero in un anno tipo i pannelli solari su tetti e pareti, vedere quanto è confortevole la strada accanto a un edificio (UTCI) e ottenere una valutazione preliminare del comfort del vento per i pedoni.
 keywords: studio ombre, ombra, ore di sole, animazione, solare, PV, fotovoltaico, pannelli, resa, kWh, EPW, file meteo, UTCI, comfort termico, comfort all'aperto, stress termico, vento
-from: 96e7af4d
+from: b7480f1d
 ---
 
 La sezione **Ambiente** si trova sotto **Ore di sole** nelle **Proprietà** di una massa. Usa le masse disegnate come edifici.

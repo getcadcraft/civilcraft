@@ -13,7 +13,7 @@ const wfs = (typeName, count, p) => 'https://data.geopf.fr/wfs/ows?SERVICE=WFS&V
 const collection = (text) => { const j = JSON.parse(text); if (!j || j.type !== 'FeatureCollection' || !Array.isArray(j.features)) throw new Error('not geojson'); };
 
 export const SOURCE = {
-  id: 'fr-plu', name: 'PLU zoning (Géoportail de l\'Urbanisme)', licence: 'Géoportail de l\'Urbanisme (IGN et autorités compétentes) – Licence Ouverte – geoportail-urbanisme.gouv.fr', where: 'https://www.geoportail-urbanisme.gouv.fr', kinds: ['zoning'], needs: 'point',
+  id: 'fr-plu', name: 'PLU zoning (Géoportail de l\'Urbanisme)', licence: 'Géoportail de l\'Urbanisme (IGN et autorités compétentes) – License Ouverte – geoportail-urbanisme.gouv.fr', where: 'https://www.geoportail-urbanisme.gouv.fr', kinds: ['zoning'], needs: 'point',
   request: (p) => ({ url: wfs('wfs_du:zone_urba', 60, p) }),
   parse(text) { collection(text); return { geojson: text, kind: 'zoning', name: 'PLU zoning' }; },
 };

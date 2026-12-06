@@ -2,7 +2,7 @@
 title: Oggetti a forma libera
 summary: Portare sul sito una forma creata in un'altra app (STL, OBJ o un elemento della libreria); poggia sul terreno oppure viene inserita in esso, e il suo volume, la sua area e la sua impronta sono conteggiati come il resto.
 keywords: forma libera, oggetto personalizzato, scultura, fioriera, panchina, mesh, stl, obj, elemento della libreria, consapevole del terreno, segue il terreno, scavo nel terreno, quantità, volume, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Un elemento unico (una fioriera, un muretto con panchina, una scultura, una collinetta da gioco) può essere creato in ModelCraft o PartCraft e posizionato qui, così si trova nello stesso modello e negli stessi abachi di tutto il resto.

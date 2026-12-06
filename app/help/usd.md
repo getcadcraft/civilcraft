@@ -11,4 +11,4 @@ In the 3D view, {{ui:USD}} beside {{ui:GLB}} and {{ui:OBJ}} writes what the view
 1. Open the 3D view and choose what to show.
 2. Open {{ui:USD}} and pick {{ui:Text (.usda)}}, {{ui:Binary (.usdc)}} or {{ui:Package (.usdz)}}.
 
-The file is at true scale (the vertical exaggeration is taken back out), in metres with Z up. The site sits at its project eastings, northings and elevations, and names its coordinate system when the project has one. Surfaces, pipes and structures are meshes with their colours; contours, breaklines and corridor lines are lines; each alignment is its own line under its name; survey points keep their numbers.
+The file is at true scale (the vertical exaggeration is taken back out), in meters with Z up. The site sits at its project eastings, northings and elevations, and names its coordinate system when the project has one. Surfaces, pipes and structures are meshes with their colors; contours, breaklines and corridor lines are lines; each alignment is its own line under its name; survey points keep their numbers.

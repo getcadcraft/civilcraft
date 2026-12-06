@@ -2,7 +2,7 @@
 title: ယာဉ် swept path များ
 summary: trailer အများဆုံး သုံးခုပါသော ယာဉ်ကို feature line သို့မဟုတ် alignment တစ်လျှောက် ရှေ့ သို့မဟုတ် နောက်ပြန် မောင်းပြီး၊ ၎င်း လွှမ်းခြုံသော ဧရိယာ၊ ဘီးလမ်းကြောင်းများ၊ ကွေ့ချိန် (steering) နှင့် jackknife ဖြစ်သည့်နေရာကို ကြည့်ပါ။
 keywords: swept path, turning path, vehicle tracking, turning template, design vehicle, truck, bus, trailer, semitrailer, reversing, backing, jackknife, articulation, steering lock, offtracking, wheel path, loading dock, turning radius
-from: 8caafb8a
+from: b5632960
 ---
 
 swept path သည် ယာဉ်ကို မျဉ်းတစ်လျှောက် မောင်းပြီး ၎င်း၏ ကိုယ်ထည် ဖြတ်သွားသော မြေပြင်ကို ပြပါသည်။ ကွေ့ခွင့်ရှိမရှိ၊ loading dock သို့ ရောက်နိုင်မရှိ၊ သို့မဟုတ် trailer ကို ကတ်တိုင်မှ မထွက်ဘဲ နောက်ပြန် ထိုးနိုင်မရှိကို စစ်ဆေးရန် အသုံးပြုပါ။

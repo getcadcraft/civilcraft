@@ -2,7 +2,7 @@
 title: Folhas de paisagismo
 summary: Plantas de plantação, de modelação do terreno e de rega com as respetivas legendas, e uma folha de pormenores com cortes de muros, camadas de pavimentos e degraus, num único PDF a partir das folhas próprias do CivilCraft.
 keywords: folhas de paisagismo, planta de plantação, planta de modelação, planta de rega, legenda, mapa de plantação, pormenores, corte de muro, pormenor de pavimento, degraus, pdf, imprimir, plotter
-from: 985bade6
+from: 7cba668c
 ---
 
 Paisagismo › {{ui:Mais}} › {{ui:Folhas de paisagismo…}} cria um PDF com as folhas que marcar:

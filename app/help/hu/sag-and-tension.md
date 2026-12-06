@@ -2,7 +2,7 @@
 title: Ernyedés és húzóerő
 summary: A terhelési esetek (hőmérséklet, szél, jég) és a húzóerő-határértékek, ahogyan a CivilCraft minden szakasz húzóerejét kiszámítja, valamint a feszítési táblázatok.
 keywords: ernyedés, húzóerő, terhelési eset, hőmérséklet, szél, jég, aszimmetrikus jegesedés, irányadó mező, egyenértékű mező, állapotváltozás, láncgörbe, feszítési táblázat, szakítószilárdság, mindennapi feszültség
-from: f8876c35
+from: 4552e705
 ---
 
 ## Terhelési esetek és határértékek

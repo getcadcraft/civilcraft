@@ -2,7 +2,7 @@
 title: İdxal zamanı planalma çertyojunu yoxlayın
 summary: Mətn və ya blok atributlarında yazılmış hündürlükləri planalma nöqtələri kimi oxuyun, DWG və ya DXF-i səhv vahidlər, koordinat sistemi olmaması, başlanğıcdan uzaqlıq, düz horizontallar, qəribə hündürlüklər və ikiqat nöqtələr üçün yoxlayın, sonra ondan relyef qurmazdan əvvəl.
 keywords: planalma yoxlaması, idxal yoxlaması, planalma hündürlükləri, nöqtə hündürlükləri, mətn hündürlükləri, hündürlüklər mətn kimi, atributlar, vahidlər, koordinat sistemi, başlanğıcdan uzaq, sıfırda horizontallar, kənar qiymətlər, təkrar nöqtələr, problemlər, landşaft memarı, planalma çertyoju
-from: d46acd24
+from: 32563ff1
 ---
 
 Planalma çertyoju düzgün görünə bilər, amma relyef üçün səhv ola bilər: vahidləri təxmin olunmuş ola bilər, horizontalları 0 hündürlükdə düz ola bilər, ya da hündürlükləri heç bir həndəsə olmayan mətn kimi yazılmış ola bilər. {{ui:Linework}} dialoqunun **Planalma hündürlükləri və yoxlama** bölməsi (bax [DWG və ya DXF-i xətt kimi açmaq](topic:open-dwg-dxf)) həmin hündürlükləri oxuyur və heç nə əlavə edilməzdən əvvəl nəyin səhv göründüyünü deyir.

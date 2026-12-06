@@ -2,7 +2,7 @@
 title: Flecha e tração
 summary: Suas hipóteses de carga (temperatura, vento, gelo) e limites de tração, como o CivilCraft calcula a tração de cada seção, e as tabelas de lançamento.
 keywords: flecha, tração, hipótese de carga, temperatura, vento, gelo, gelo assimétrico, vão de regulagem, vão equivalente, mudança de estado, catenária, tabela de lançamento, carga de ruptura, tensão de serviço
-from: f8876c35
+from: 4552e705
 ---
 
 ## Hipóteses de carga e limites

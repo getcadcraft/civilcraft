@@ -2,7 +2,7 @@
 title: Niveliranje za krajinsko ureditev
 summary: Ploščadi, nasipi, jarki in prosto niveliranje s točkovnimi kotami in plastnicami, ki jih povlečete, izkop in nasip sproti, analiza naklona, puščice toka in zajezitve — vse v predvidenem površju CivilCraft.
 keywords: podporni zid, podporni zidovi, navpična stran, zid namesto brežine, nakloni po straneh, nasip, niveliranje, krajinsko niveliranje, ploščad, terasa, gomila, zatravljen jarek, višinska kota, točkovna kota, plastnice, uredi plastnice, izkop in nasip, zemeljska dela, analiza naklona, dostopnost, strmi nakloni, puščice toka, odvodnjavanje, zajezitev, luže
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Vse tukaj je nivelirano v **predvideno površje** z istim niveliranjem kot ploščadi in koridorji. **Obstoječi teren** se nikoli ne spremeni, orodje Zemeljska dela pa vse to šteje. Meni Niveliranje je v skupini Landscape.

@@ -2,7 +2,7 @@
 title: Registros de plantas, cultivares y tamaños suministrados
 summary: La lista de plantas de su proyecto como tabla: cultivares, tamaños suministrados (contenedor, cepellón, perímetro del tronco, tallo libre), densidad, notas de especificación, CSV de entrada y salida; cada planta colocada indica un tamaño; símbolos de plantas por escala y sus propios símbolos y modelos 3D.
 keywords: tabla de plantas, base de datos de plantas, cultivar, variedad, tamaño suministrado, contenedor, cepellón, raíz desnuda, perímetro del tronco, tallo libre, densidad, plantas por metro cuadrado, especificación, notas de especificación, símbolo de planta, bloque, símbolo propio, planta en 3D, nivel de detalle, escala
-from: 12251beb
+from: 45a1647d
 ---
 
 Abra {{ui:Tabla de plantas}} desde el menú {{ui:Más}} del grupo Paisajismo, o desde la sección Plantas. Cada fila es un registro de planta de la lista propia de este proyecto (un registro de la lista de plantas se copia al agregarlo). Cada edición se revisa como un archivo importado y es un paso de deshacer.

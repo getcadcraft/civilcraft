@@ -2,7 +2,7 @@
 title: Kezdőértékek és helyőrzők
 summary: Minden érték, amellyel a CivilCraft indul: új projektekhez, megjelenítéshez, nyomvonalakhoz, tereplépcsőkhöz, sávokhoz, csőhálózatokhoz, térfogatokhoz és ábrákhoz, valamint az, hogy melyek a cserélendő helyőrzők.
 keywords: alapértelmezések, beállítások, kezdőértékek, helyőrzők, tervezési kritériumok, szabványok, szabályok, feltételezések
-from: fbfc7432
+from: efcc520b
 ---
 
 A CivilCraftnak nincs beállítási párbeszédpanele és sablonja. Ezek azok az értékek, amelyekkel a dolgok indulnak. A **helyőrző** jelöléssel ellátott értékek nem szabványból származnak: cserélje őket a projekt kritériumaira, mielőtt egy ellenőrzésre vagy mennyiségre támaszkodna.

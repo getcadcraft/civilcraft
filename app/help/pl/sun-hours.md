@@ -2,7 +2,7 @@
 title: Oblicz godziny nasłonecznienia na terenie
 summary: Wybierz dzień (albo porę roku) i strefę czasową, a zobaczysz godziny bezpośredniego słońca na każdej ścianie każdej bryły oraz na terenie wokół nich, z terenem narysowanym na planie i liczbami jako CSV.
 keywords: słońce, godziny słońca, cień, zacienienie, dostęp do słońca, godziny dzienne, elewacja, ściana, pora roku, przesilenie, równonoc, strefa czasowa, czas letni, szerokość, długość, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Godziny nasłonecznienia** liczą godziny bezpośredniego słońca docierającego do każdej ściany każdej bryły budynku oraz do terenu wokół nich, w wybrany dzień albo uśrednione dla pory roku. Bryły i sam teren rzucają cień; nic innego nie (brak drzew i sąsiednich budynków, których nie narysowano). Światło nieba niebędące bezpośrednim słońcem nie jest liczone.

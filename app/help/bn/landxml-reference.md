@@ -2,7 +2,7 @@
 title: LandXML: কী পড়া ও লেখা হয়
 summary: CivilCraft যে LandXML 1.2 এলিমেন্ট ও অ্যাট্রিবিউট পড়ে ও লেখে, এলিমেন্ট ধরে ধরে, এবং যা এড়িয়ে যায়।
 keywords: landxml, xml, cgpoints, surface, tin, breaklines, boundary, alignment, coordgeom, profile, profalign, pvi, paracurve, pipenetworks, struct, pipe, planfeatures, planfeature, ফিচার লাইন, schema
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft LandXML 1.2 লেখে, অফিসিয়াল নেমস্পেস ও স্কিমা লোকেশনসহ। এটি যে কোনো ফাইল পড়ে যার রুট এলিমেন্ট `LandXML`, এবং নিচের এলিমেন্টগুলো নাম ধরে নেয় (নেমস্পেস প্রিফিক্স উপেক্ষা করা হয়; ভার্সন যাচাই করা হয় না)। এর XML রিডার শুধু পাঁচটি স্ট্যান্ডার্ড এনটিটি ও সংখ্যাসূচক ক্যারেক্টার রেফারেন্স গ্রহণ করে; এটি কখনো DTD বা বাইরের কোনো ফাইল লোড করে না। ধাপের জন্য দেখুন [LandXML বিনিময়](topic:landxml)।

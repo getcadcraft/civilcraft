@@ -2,7 +2,7 @@
 title: Beplante oppervlaktes: grasperke, plantbedde, weivelde, grondbedekkers
 summary: Beplante oppervlaktes as voorwerpe met 'n opbou (bogrond, moulsel, membraan, randafwerking), 'n plantmengsel en 'n opsionele afgewerkte peil; hulle sny hulself rondom plaveisel, mure en trappe, en gee netto oppervlakte, volumes, randlengte en plantetellings.
 keywords: beplante oppervlakte, grasperk, sooi, plantbed, rand, weiveld, grondbedekker, bogrond, moulsel, membraan, onkruiddoek, randafwerking, afgewerkte peil, hoeveelhede, netto oppervlakte, afsny
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Gebiede}} in die Landskap-groep teken 'n **grasperk**, **beplante bed**, **weiveld** of **grondbedekker**: klik die hoeke en druk {{key:Enter}}. 'n Plantbed of grondbedekker begin gevul met die plant wat in die Plante-afdeling gekies is; 'n grasperk het geen plante nie.

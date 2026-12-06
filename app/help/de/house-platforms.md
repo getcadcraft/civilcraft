@@ -1,28 +1,28 @@
 ---
 title: Hausplateaus an Hanglagen
-summary: Ein Plateau an einem Hang modellieren: Stützmauern als Plateaukanten, die Abtrag-Auftrag-Karte, schattiert nach Tiefe, mit Höhenpunkten (Plan und 3D), ein Schnitt, der überall durch das Gelände und den Entwurf gezeichnet wird, sowie Rampen oder geneigte Plateaus für Zufahrten.
-keywords: Plateau, Hausplateau, Baufläche, Hanglage, Hang, Stützmauer, Abtrag und Auftrag, Abtrag-Auftrag-Karte, Höhenpunkte, freier Schnitt, Schnittlinie, Bauamtszeichnungen, Zufahrt, Rampe, geneigtes Plateau, modellieren, Auflockerungsfaktor, Erdarbeiten
-from: daa08a3f
+summary: Modellieren Sie ein Plateau an einem Hang – Stützmauern als Plateaurand, die Abtrag-Auftrag-Karte nach Tiefe schattiert mit Geländehöhen (Plan und 3D), ein Schnitt überall durch Gelände und Entwurf sowie Rampen oder geneigte Plateaus für Zufahrten.
+keywords: Plateau, Hausplateau, Hanglage, Hang, Stützmauer, Abtrag und Auftrag, Abtrag-Auftrag-Karte, Geländehöhen, freier Schnitt, Schnittlinie, Gemeindezeichnungen, Zufahrt, Rampe, geneigtes Plateau, Gefälle, Schwellfaktor, Erdarbeiten
+from: cb7e5060
 ---
 
-Ein Hausplateau ist ein **Plateau** (**Entwurf** › {{ui:Pad}}): ein ebenes Polygon auf einer Höhe, ins Gelände modelliert. Vier Dinge helfen am Hang.
+Ein Hausplateau ist ein **Plateau** (**Planung** › {{ui:Plateau}}): ein ebenes Polygon auf einer Höhe, in das Gelände modelliert. An einem Hang helfen vier Dinge.
 
-## Stützmauern als Plateaukanten
+## Stützmauern als Plateaurand
 
-Wählen Sie das Plateau und stellen Sie eine Seite statt auf eine Böschung auf {{ui:Vertical (retaining wall)}} (**Eigenschaften** › {{ui:Sides and retaining walls}}, oder {{ui:Vertical: retaining walls}} für alle Seiten zugleich). Die Höhe der Mauer wird vom Gelände entlang ihr abgelesen: oben am Gelände, unten am Plateau. Sie wird an beiden Enden und an ihrem höchsten Punkt im Plan angezeigt, mit einer Warnung, wenn sie höher ist als die von Ihnen festgelegte Grenze. Mauern und Böschungen lassen sich nebeneinander mischen.
+Wählen Sie das Plateau und stellen Sie eine Seite auf {{ui:Senkrecht (Stützmauer)}} statt einer Böschung (**Eigenschaften** › {{ui:Seiten und Stützmauern}}, oder {{ui:Senkrecht: Stützmauern}} für alle Seiten zugleich). Die Höhe der Mauer wird aus dem Gelände entlang ihr abgelesen: oben auf dem Gelände, unten auf dem Plateau, an beiden Enden und an ihrem höchsten Punkt im Plan angezeigt, mit einer Warnung, wenn sie höher ist als die Grenze, die Sie festgelegt haben. Mauern und Böschungen können nebeneinander gemischt werden.
 
 ## Die Abtrag-Auftrag-Karte
 
-Aktivieren Sie {{ui:Cut and fill map}} unter **Anzeigen**. Der Plan wird nach der Tiefe von Abtrag oder Auftrag in gleichen Stufen schattiert (Abtrag warm, Auftrag blau, nahezu eben blass), mit einer Legende. **Höhenpunkte** werden auf das Plateau gedruckt: die Höhenänderung an Punkten eines Rasters sowie der tiefste Abtrag und der höchste Auftrag, mit ▲ markiert. Die Zellen sind dieselben, die die Erdarbeitsmengen verwenden, sodass Karte und Zahlen immer übereinstimmen.
+Setzen Sie unter **Anzeige** den Haken bei {{ui:Abtrag-Auftrag-Karte}}. Der Plan wird nach der Tiefe des Abtrags oder Auftrags in gleichen Stufen schattiert (Abtrag warm, Auftrag blau, fast eben blassgrau) mit einer Legende, und **Höhenpunkte** werden auf dem Plateau gedruckt: die Höhenänderung an Punkten eines Rasters sowie der tiefste Abtrag und der höchste Auftrag, mit ▲ markiert. Die Zellen sind dieselben, die die Erdarbeitsvolumen verwenden, sodass Karte und Zahlen immer übereinstimmen.
 
-In der 3D-Ansicht wählen Sie in der Farbliste **Abtrag und Auftrag**, um dieselben Farben über Gelände und Entwurf zu legen.
+In der 3D-Ansicht wählen Sie **Abtrag und Auftrag** aus der Farbliste, um dieselben Farben über das Gelände und den Entwurf zu legen.
 
-Ein Auflockerungs- oder Schrumpfungsfaktor wird in der Massenlinie festgelegt (**Entwurf** › {{ui:Mass haul}}); er wird nicht auf die Volumen eines Plateaus angewendet.
+Ein Schwell- oder Schrumpffaktor steht im Massenausgleichswerkzeug (**Planung** › {{ui:Massenlinie}}); er wird nicht auf die Volumen eines Plateaus angewendet.
 
 ## Ein freier Schnitt
 
-Wählen Sie unter **Geländemodell** › {{ui:More}} die Option {{ui:Free section}}, klicken Sie beliebig die Punkte der Schnittlinie (sie darf knicken) und drücken Sie {{key:Enter}}. Ein Dialog zeichnet den Schnitt: das Bestandsgelände, den modellierten Entwurf (gestrichelt) und den Abtrag und Auftrag dazwischen, schattiert, mit ihren Flächen (der Entwurf zählt nur innerhalb der Plateaus und Straßen). {{ui:Vertical exaggeration}} ist standardmäßig so eingestellt, dass die Zeichnung passt; {{ui:Save as SVG}} und {{ui:Save as CSV}} liefern Ihnen eine Zeichnung für die Behörde und die Zahlen.
+Wählen Sie unter **Geländemodell** › {{ui:Mehr}} die Option {{ui:Freier Schnitt}}, klicken Sie die Punkte der Schnittlinie irgendwo an (sie darf sich biegen) und drücken Sie {{key:Enter}}. Ein Dialog zeichnet den Schnitt: das Bestandsgelände, den geplanten Entwurf (gestrichelt) und den Abtrag und Auftrag dazwischen, schattiert, mit ihren Flächen (der Entwurf zählt nur innerhalb der Plateaus und Straßen). {{ui:Überhöhung}} ist standardmäßig so eingestellt, dass die Zeichnung passt; {{ui:Als SVG speichern}} und {{ui:Als CSV speichern}} liefern eine Zeichnung für die Gemeinde und die Zahlen. Der Schnitt zeigt außerdem, was die Linie durchschneidet: Schichten von Geländevorlagen, Rohre, Bauwerke, kreuzende Linien und Baukörper ([Einen Schnitt durch das Modell legen](topic:model-cut)).
 
 ## Rampen und geneigte Plateaus
 
-Wählen Sie unter **Geländemodell** › {{ui:More}} die Option {{ui:Ramp or sloped pad}}, klicken Sie das tiefe Ende und dann das hohe Ende, drücken Sie {{key:Enter}} und geben Sie die Breite, die Höhe am tiefen Ende und das Gefälle an. Das Plateau ist ein Streifen, dessen Ecken diese Höhen tragen (die Kante zwischen zwei Ecken verläuft mit gleichbleibendem Gefälle), und es wird wie jedes Plateau ins Gelände modelliert. Auch die Ecken eines beliebigen Plateaus können eigene Höhen tragen; eine Zufahrt, eine Rampe oder eine geneigte Terrasse ist daher ein Plateau mit einer Höhe an jeder Ecke.
+Wählen Sie unter **Geländemodell** › {{ui:Mehr}} die Option {{ui:Rampe oder geneigtes Plateau}}, klicken Sie das niedrige Ende und dann das hohe Ende an, drücken Sie {{key:Enter}} und geben Sie die Breite, die Höhe am niedrigen Ende und das Gefälle an. Das Plateau ist ein Streifen, dessen Ecken diese Höhen tragen (die Kante zwischen zwei Ecken verläuft mit gleichbleibendem Gefälle), und es wird wie jedes Plateau in das Gelände modelliert. Auch die Ecken jedes Plateaus können eigene Höhen tragen, sodass eine Zufahrt, eine Rampe oder eine geneigte Terrasse ein Plateau mit einer Höhe an jeder Ecke ist.

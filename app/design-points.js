@@ -126,7 +126,7 @@ export function setSource(project, names, source, { label } = {}) {
       if (sourceOf(p) === source) continue;
       const q = { ...p };
       if (source === 'design') q.blk = designBlk();
-      else if (p.blk && p.blk.name !== undefined) { /* a block point keeps its block */ } else delete q.blk;
+      else if (p.blk && (p.blk.name !== undefined || p.blk.v !== undefined)) { /* a block point keeps its block, a point with a second reading keeps it */ } else delete q.blk;
       ed.set(i, q); n++;
     }
     if (!n) return false;

@@ -151,7 +151,7 @@ export function reasonTools({ reasons, step = null } = {}) {
   const guard = (fn) => { try { return fn(); } catch (e) { if (e instanceof ReasonError) throw tool(e); throw e; } };
   const PAGE = { limit: { type: 'integer', minimum: 1, maximum: 200, description: 'How many to return; default 50.' }, offset: { type: 'integer', minimum: 0, maximum: 100000, description: 'How many to skip, from the total in the last answer.' } };
   const OUT = { type: 'object', description: 'What was changed and the undo label.', properties: { undo: { type: 'string', description: 'The undo step\'s label.' } } };
-  const elem = { kind: S('The element\'s kind as the app names it, for example beam, wall, pipe.', 40), id: S('The element\'s id.', 80), label: S('A name people recognise, for example "Beam B3".', 120) };
+  const elem = { kind: S('The element\'s kind as the app names it, for example beam, wall, pipe.', 40), id: S('The element\'s id.', 80), label: S('A name people recognize, for example "Beam B3".', 120) };
   return [
     { name: 'reasons_get', group: 'read', title: 'Get an element\'s design reasons', untrusted: true,
       description: 'Returns why an element is what it is: the requirement, load, calc row (with today\'s answer), rule and decision note. Say "none" is the answer when no reason was written.',

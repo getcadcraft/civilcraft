@@ -195,10 +195,11 @@ function checkEN(S, d, R, design, hasPoint) {
     const sg = segment(d, S.bounds[s], S.bounds[s + 1], ['My', 'Mz', 'N']);
     const Lb = S.bounds[s + 1] - S.bounds[s];
     const C1 = AISCCb(sg);
-    const lt = EN.ltb(p, S.fy, E, G, Lb, C1, cl.bending, na);
+    const rolled = na.ltbMethod === 'rolled';
+    const lt = rolled ? EN.ltbRolled(p, S.fy, E, G, Lb, C1, cl.bending, na, EN.kc(sg.x, sg.My, hasPoint)) : EN.ltb(p, S.fy, E, G, Lb, C1, cl.bending, na);
     const My = maxAbs(sg.My);
     add('bending-section', 'EN 1993-1-1 §6.2.5' + (bv.rho ? ', 6.2.8' : ''), My, bv.McRd, 'N·mm', sg.x[0]);
-    add('bending-y', 'EN 1993-1-1 §6.3.2.2', My, lt.MbRd, 'N·mm', sg.x[0]);
+    add('bending-y', 'EN 1993-1-1 §6.3.2.' + (rolled ? '3' : '2'), My, lt.MbRd, 'N·mm', sg.x[0]);
     const cmY = EN.cm(sg.x, sg.My, hasPoint), cmZ = EN.cm(sg.x, sg.Mz, hasPoint);
     let wCS = { ratio: -1 }, wI = { r: -1 };
     sg.x.forEach((x, k) => {
@@ -394,7 +395,7 @@ export function designTables(res, t) {
     [t('frame.des.lengths'), t('frame.des.lengths-text', { ky: D.ky, kz: D.kz, lb: D.lbRatio })],
     ...(res.modulus ? [[t('frame.des.modulus'), t('frame.des.modulus-text', res.modulus)]] : []),
     [t('frame.des.not-built'), t('frame.des.not-built-text')],
-    ...(D.code === 'en' ? [[t('frame.des.na'), 'γM0 ' + D.na.steel.gammaM0 + ', γM1 ' + D.na.steel.gammaM1 + ', γM2 ' + D.na.steel.gammaM2 + ', η ' + D.na.steel.eta + ' · γG ' + D.na.combos.gammaG + ', γQ ' + D.na.combos.gammaQ]] : []),
+    ...(D.code === 'en' ? [[t('frame.des.na'), 'γM0 ' + D.na.steel.gammaM0 + ', γM1 ' + D.na.steel.gammaM1 + ', γM2 ' + D.na.steel.gammaM2 + ', η ' + D.na.steel.eta + (D.na.steel.ltbMethod === 'rolled' ? ', ' + t('frame.des.ltb-rolled') + ' (λ̄LT,0 ' + D.na.steel.lamLT0 + ', β ' + D.na.steel.beta + ')' : '') + ' · γG ' + D.na.combos.gammaG + ', γQ ' + D.na.combos.gammaQ]] : []),
     [t('frame.des.counts'), t('frame.des.counts-text', { n: res.counts.checked, partial: res.counts.partial, bad: res.counts.failed, skip: res.counts.notChecked, combos: res.combos })],
   ] });
   T.push({ title: t('frame.des.summary'), head: [t('frame.rep.member'), t('frame.rep.part'), t('frame.rep.section'), t('frame.des.util'), t('frame.des.state'), t('frame.des.governs'), t('frame.des.set')], numeric: [3],

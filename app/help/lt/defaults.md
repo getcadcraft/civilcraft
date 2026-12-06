@@ -2,7 +2,7 @@
 title: Pradinės reikšmės ir vietos rezervuotojai
 summary: Kiekviena reikšmė, su kuria CivilCraft pradeda: naujiems projektams, rodymui, trasoms, aikštelėms, koridoriams, vamzdynų tinklams, tūriams ir brėžiniams, ir kurios iš jų yra vietos rezervuotojai, kuriuos reikia pakeisti.
 keywords: numatytosios reikšmės, nustatymai, pradinės reikšmės, vietos rezervuotojai, projektavimo kriterijai, standartai, taisyklės, prielaidos
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft neturi nustatymų dialogo ar šablono. Tai reikšmės, su kuriomis daiktai pradeda. Reikšmės, pažymėtos **vietos rezervuotojas**, nepaimtos iš jokio standarto: pakeiskite jas savo projekto kriterijais, prieš pasikliaudami patikrinimu ar kiekiu.

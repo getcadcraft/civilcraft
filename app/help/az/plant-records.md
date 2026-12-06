@@ -2,7 +2,7 @@
 title: Bitki qeydləri, sortlar və təmin olunan ölçülər
 summary: Layihənin öz bitki siyahısı cədvəl kimi: sortlar, təmin olunan ölçülər (qab, kök kürəsi, gövdə ətrafı, təmiz gövdə), sıxlıq, spesifikasiya qeydləri, CSV girişi və çıxışı; hər yerləşdirilmiş bitki ölçü seçir; miqyasa görə bitki simvolları və öz simvollarınız və 3D modelləriniz.
 keywords: bitki cədvəli, bitki bazası, sort, müxtəliflik, təmin olunan ölçü, qab, kök kürəsi, çılpaq kök, gövdə ətrafı, təmiz gövdə, sıxlıq, kvadrat metrə bitki, spesifikasiya, spesifikasiya qeydləri, bitki simvolu, blok, öz simvolu, 3D bitki, təfərrüat səviyyəsi, miqyas
-from: 12251beb
+from: 45a1647d
 ---
 
 Landscape qrupunun {{ui:Daha çox}} menyusundan və ya Bitkilər bölməsindən {{ui:Bitki cədvəli}} pəncərəsini açın. Hər sətir bu layihənin öz siyahısındakı bitki qeydidir (siyahıdan qeyd əlavə etdiyiniz zaman kopyalanır). Hər redaktə fayl idxal olunan kimi yoxlanılır və bir geri qaytarma addımıdır.

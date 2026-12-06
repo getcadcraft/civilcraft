@@ -2,7 +2,7 @@
 title: Freccia e tiro
 summary: Le ipotesi di carico (temperatura, vento, ghiaccio) e i limiti di tiro, come CivilCraft calcola il tiro di ogni sezione, e le tabelle di tesatura.
 keywords: freccia, tiro, ipotesi di carico, temperatura, vento, ghiaccio, ghiaccio asimmetrico, campata equivalente, campata di regolazione, cambiamento di stato, catenaria, tabella di tesatura, carico di rottura, tensione di esercizio
-from: f8876c35
+from: 4552e705
 ---
 
 ## Ipotesi di carico e limiti

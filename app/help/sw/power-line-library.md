@@ -2,7 +2,7 @@
 title: Maktaba yako ya njia za umeme
 summary: Tengeneza kondakta zako, kebo za chini ya ardhi, nguzo, vifaa na aina za mitaro, katika kategoria unazozitaja, kisha uzishiriki kama faili.
 keywords: maktaba, kondakta, kebo, nguzo, mkono wa msalaba, kihami, kiunganishi, kamba, kamba ya kushikilia, transfoma, kabati, kiungo, mtaro, kategoria, csv, ingiza, hamisha
-from: 88733744
+from: 9e2c8f92
 ---
 
 Sehemu ya **Maktaba** ya eneo la kazi la Njia za umeme inashikilia kila kipengele ambacho njia au kebo inaweza kutumia. Hakuna chochote humo kilichofungamanishwa na nchi au mtengenezaji: wewe ndiye unatengeneza vipengele unavyofanyia kazi.

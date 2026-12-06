@@ -27,7 +27,7 @@ The layout changes at once. The choice is one for every app in this browser: eac
 - **Quick bar:** under the drawing, the view settings and everyday options the app has, such as the scale, the detail level, the view range, fit, plan, split or 3D, snaps and units.
 - **Edit palette:** click something in the drawing and a small palette comes by the pointer with the app's edit commands for it, such as move, copy, rotate, mirror, duplicate or delete, and {{ui:Properties}}. {{key:Esc}}, the mouse wheel, another click or its close button put it away.
 
-A tool that can't run right now is greyed, and its tooltip says why. Click it, or press {{key:Enter}} on it, to read the reason in a box.
+A tool that can't run right now is grayed, and its tooltip says why. Click it, or press {{key:Enter}} on it, to read the reason in a box.
 
 {{key:Esc}} ends the running tool first, as in the classic layout, and every shortcut and {{key:Ctrl+Shift+F}} (screen modes) work as before.
 

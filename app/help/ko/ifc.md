@@ -2,7 +2,7 @@
 title: IFC 내보내기와 가져오기
 summary: 프로젝트 전체를 IFC 4.3, IFC4 또는 IFC2x3 파일 하나로 저장하고(선형, 도로, 토공, 지표면, 벽, 관망 포함), 선형과 지표면을 얻기 위해 IFC 파일을 엽니다.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, 선형, ifcalignment, 도로, ifcroad, 토공, tin, 납품물, 조달, IFC 내보내기, IFC 가져오기
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC는 많은 공공 발주처가 납품물로 요구하는 공개 교환 형식입니다. CivilCraft는 프로젝트 전체를 IFC 파일 하나에 쓰고, IFC 파일에서 선형과 지표면을 다시 읽어 들입니다.

@@ -2,7 +2,7 @@
 title: Bala izinga lokugeleza kwemfucuza futhi uhlole umsele
 summary: Faka abantu nendawo engena ku-manhole ngayinye yenethiwekhi yemfucuza; i-CivilCraft iyenezela phansi kwenethiwekhi, ibale izinga eliphezulu lokugeleza ngefektha yokuphezulu nokungena kwamanzi, futhi ihlole ukukwazi nejubane lephayipi ngalinye.
 keywords: ukudonsa kwemfucuza, umsele, umsele wemfucuza, amanzi okuchitha, izinga lokuklama, izinga eliphezulu, ifektha yokuphezulu, harmon, babbitt, ukungena kwamanzi, inani labantu, ngomuntu ngamunye, iphesenti eligcwele, ukuzihlanza, ijubane, ukulinganisa amapayipi, ishidi lokuklama
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Izinga lokugeleza kwemfucuza lisebenza ku-[inethiwekhi yamapayipi](topic:pipe-network) uma i-{{ui:Type}} yayo iyi-{{ui:Sanitary}}. Lapho ungakakhethi lutho, ipaneli esekhohlo ibonisa **Izinga lokugeleza kwemfucuza** lapho inethiwekhi yesiphepho ibonisa ukukhishwa kwesiphepho.

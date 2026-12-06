@@ -9,3 +9,6 @@ export { flattenBulge, chaikin, polyDist, minRadius } from './geom.js';
 export { chaikin as chaikinPath } from './geom.js';
 export { sweptEnvelope } from './envelope.js';
 export { LAYERS, layerPlan, vehicleToFile, vehicleFromFile } from './exchange.js';
+export { fit, plan, plans, legsOf, walk, turningRadius } from './fit.js';
+export { stoppingSightDistance, speedForRadius, maxEntryRadius, leftTurnRadius, pathRadii, entryChecks, sightAlong, ENTRY_SPEEDS, EXHIBIT_6_13, EXHIBIT_6_28, SOURCE as STANDARD_SOURCE } from './standards.js';
+export { tdgOf, taxiwayStandard, edgeMargins, widthCheck, addTug, platformGap, TABLE_1_4, TABLE_4_2, SOURCE as AIRFIELD_SOURCE } from './ground.js';

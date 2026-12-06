@@ -2,7 +2,7 @@
 title: Ecranul, pe părți
 summary: Un tur al fiecărei bare și al fiecărui panou din CivilCraft, după numele lor de pe ecran, de la bara de instrumente la bara de stare.
 keywords: interfață, ecran, bară de instrumente, panouri, proprietăți, bară de stare, vizualizarea profilului, aspect, tur, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft are un singur ecran. Nu există file și nu există aspecte alternative. Panourile laterale se pot muta, detașa sau trece într-o fereastră proprie: vedeți [Aranjarea panourilor și folosirea unui al doilea monitor](common:arrange-panels). De sus în jos și de la stânga la dreapta:

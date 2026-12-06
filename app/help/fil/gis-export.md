@@ -2,7 +2,7 @@
 title: I-export ang as-built data para sa GIS
 summary: Ibigay ang mga survey point, contour, alignment, pad, tubo at structure sa GIS department ng lungsod o county bilang shapefile, GeoPackage, GeoJSON o KML, sa grid coordinates ng coordinate system ng project.
 keywords: gis, export, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, tubo, structures, utilities, lungsod, county, grid, ground, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Maraming lungsod at county ang humihingi ng as-built data sa GIS format kapag natapos ang project: kung saan napunta ang mga tubo at structure, ang huling grade, ang road centerline. **GIS › Export** ay nagsusulat ng kung ano ang hawak ng CivilCraft bilang GIS layer, isa para sa bawat uri ng bagay.

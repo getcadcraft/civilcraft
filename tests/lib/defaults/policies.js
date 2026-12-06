@@ -178,8 +178,10 @@ export function valueOf(doc, id, { system = null } = {}) {
 /** A new document with one policy set (or, with `value` undefined, no longer set). Throws on a value the policy refuses. */
 export function setValue(doc, id, value, { system = null, optionsOf = null } = {}) {
   const p = BY_ID.get(id);
+  // i18n-ignore-start: developer assertions; the page reads .why
   if (!p) throw Object.assign(new Error('unknown policy ' + id), { why: 'unknown' });
   if (p.perSystem && !SYSTEMS.includes(system)) throw Object.assign(new Error(id + ' needs a unit system'), { why: 'system' });
+  // i18n-ignore-end
   const next = { ...emptyDoc(), office: String(doc?.office || ''), policies: { ...(plain(doc?.policies) ? doc.policies : {}) } };
   let clean;
   if (value !== undefined && value !== null && value !== '') {

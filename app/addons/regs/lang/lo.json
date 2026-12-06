@@ -106,6 +106,8 @@
   "regs.auth.community": "ຊຸມຊົນ",
   "regs.where.egress": "ປະຕູໜີໄພ",
   "regs.where.guard": "ລາວກັນຕົກ",
+  "regs.where.door": "ປະຕູ",
+  "regs.where.ramp": "ທາງລາດ",
   "regs.sheet.button": "ແຜ່ນສະຫຼຸບມາດຕະຖານ",
   "regs.sheet.title": "ບົດສະຫຼຸບມາດຕະຖານ",
   "regs.sheet.file": "ບົດສະຫຼຸບມາດຕະຖານ",

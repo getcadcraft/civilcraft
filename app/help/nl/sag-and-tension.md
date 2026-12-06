@@ -2,7 +2,7 @@
 title: Doorhang en spanning
 summary: Uw belastinggevallen (temperatuur, wind, ijs) en spanningsgrenzen, hoe CivilCraft de spanning van elk stuk berekent, en de montagetabellen.
 keywords: doorhang, spanning, belastinggeval, temperatuur, wind, ijs, asymmetrisch ijs, bepalende overspanning, equivalente overspanning, toestandsverandering, kettinglijn, montagetabel, breeksterkte, dagelijkse spanning
-from: f8876c35
+from: 4552e705
 ---
 
 ## Belastinggevallen en grenzen

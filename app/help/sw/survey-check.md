@@ -2,7 +2,7 @@
 title: Kagua mchoro wa upimaji unapoingizwa
 summary: Soma viwango vilivyoandikwa kama maandishi au kwenye sifa za block kama nukta za upimaji, na kagua DWG au DXF kwa vipimo visivyo sahihi, kukosekana kwa mfumo wa kuratibu, asili iliyo mbali, kontua tambarare, viwango vya ajabu na nukta zilizorudiwa kabla ya kujenga ardhi kutoka kwake.
 keywords: ukaguzi wa upimaji, ukaguzi wa uingizaji, viwango vya upimaji, viwango vya nukta, viwango kama maandishi, sifa, vipimo, mfumo wa kuratibu, mbali na asili, kontua kwa sifuri, thamani zilizo mbali, matatizo, mbunifu wa mandhari, mchoro wa upimaji
-from: d46acd24
+from: 32563ff1
 ---
 
 Mchoro wa upimaji unaweza kuonekana sahihi na bado ukawa si sahihi kwa ardhi: vipimo vyake vinaweza kuwa vimekisiwa, kontua zake zinaweza kuwa tambarare kwenye urefu 0, au viwango vyake vinaweza kuandikwa kama maandishi ambayo si jiometri hata kidogo. Sehemu ya **Viwango vya upimaji na ukaguzi** kwenye kisanduku cha {{ui:Mistari}} (angalia [Fungua DWG au DXF kama mistari](topic:open-dwg-dxf)) inasoma viwango hivyo na kukuambia kile kinachoonekana kuwa kibaya kabla ya chochote kuongezwa.

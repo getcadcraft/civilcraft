@@ -2,7 +2,7 @@
 title: Disseny de reg
 summary: Eina de càlcul, no un disseny visat: aspersors, derivacions, canonada principal, vàlvules i línies de degoteig al lloc; zones trobades a partir de les canonades; pèrdua de pressió per Hazen–Williams, l'aspersor del pitjor cas, cabal i pressió contra el subministrament, intensitats de precipitació, temps de reg, cobertura i llista de materials.
 keywords: reg, aspersor, aspersors, aspersió, rotor, broquet rotatiu, degotador, degoteig, línia de degoteig, emissor, vàlvula, zona, estació, programador, canonada principal, derivació, punt de connexió, subministrament d'aigua, pressió, psi, kpa, cabal, gpm, pèrdua per fricció, hazen williams, intensitat de precipitació, temps de reg, cobertura, cap a cap, llista de materials
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

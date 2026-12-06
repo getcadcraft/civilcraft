@@ -2,7 +2,7 @@
 title: Periksa massa terhadap batas zonasi yang Anda ketik
 summary: Ketik sempadan sebuah lot baris demi baris, batas tinggi, bidang paparan langit, koefisien lantai bangunan, dan koefisien dasar bangunan, lihat amplop yang dapat dibangun di denah, dan baca massa mana yang melanggar batas mana.
 keywords: zonasi, sempadan, sempadan depan, sempadan samping, sempadan belakang, amplop, area dapat dibangun, batas tinggi, bidang paparan langit, FAR, KDB, lot, persil, peraturan, pemeriksaan kode
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft tidak memuat kode zonasi.** Aplikasi ini tidak mengenal aturan kota mana pun dan tidak menyediakan pustakanya. Setiap angka di halaman ini adalah angka yang Anda ketik dari peraturan daerah Anda sendiri, dan setiap hasil menyatakan bahwa hasil itu diukur terhadap batas yang Anda ketik. Ini adalah cara melihat bagaimana batas-batas lot membentuk bangunan, bukan keputusan apakah suatu desain diizinkan.

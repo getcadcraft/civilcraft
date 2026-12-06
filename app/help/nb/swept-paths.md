@@ -2,7 +2,7 @@
 title: Kjøretøyets svepebaner
 summary: Kjør et kjøretøy med opptil tre tilhengere langs en formlinje eller en veglinje, forlengs eller bakover, og se området det sveiper over, hjulbanene, styringen og hvor det knekker.
 keywords: svepebane, svingbane, kjøretøysporing, svingmal, dimensjonerende kjøretøy, lastebil, buss, tilhenger, semitrailer, rygging, bakking, knekking, ledd, styrebegrensning, hjulbane, lasteplass, svingradius, utsving
-from: 8caafb8a
+from: b5632960
 ---
 
 En svepebane kjører et kjøretøy langs en linje og viser grunnen kjøretøyets kropp passerer over. Bruk den til å kontrollere at en lastebil kan ta et hjørne, nå en lasteplass eller rygge en tilhenger på plass uten å forlate belegget.

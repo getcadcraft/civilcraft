@@ -2,7 +2,7 @@
 title: Kontroller for elledninger
 summary: Hvad CivilCraft kontrollerer på hver linje og hvert kabel, altid opdateret: frihøjder, afstande, udsving, optrækning, understøtningsbelastninger og dimensionering, beslag, stag, fundamenter, manglende data, forbindelser, overbelastninger og spændingsfald.
 keywords: kontroller, frihøjde, jordfrihøjde, forhindring, krydsning, fasetafstand, isolatorudsving, optrækning, understøtningslast, nominel last, dimensionering, fundament, stag, barduner, beslag, tværbjælke, spændingsfald, overbelastning, manglende data, ikke forbundet
-from: e6a0da47
+from: 414c878e
 ---
 
 **Kontroller** i afsnittet Elledninger viser alle problemer: rødt for det, der fejler, og gult for advarsler. Klik på en kontrol for at vælge den linje, understøtning, det spænd, kabel eller udstyr, den handler om; fejlende understøtninger og spænd ringes ind med rødt på planen, mens arbejdsområdet er åbent.

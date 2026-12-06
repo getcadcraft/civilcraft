@@ -2,7 +2,7 @@
 title: GIS-Layer analysieren
 summary: GIS-Layer eines Projekts puffern, überlagern (Schnittmenge, Vereinigung, Löschen, Auflösen), räumlich verknüpfen, nach Attribut auswählen und messen, jeweils als neuer Layer, den Sie rückgängig machen können.
 keywords: gis, analyse, puffer, überlagerung, schnittmenge, vereinigung, löschen, zuschneiden, auflösen, räumliche verknüpfung, verknüpfen, nach attribut auswählen, abfrage, where, ausdruck, statistik, fläche, länge, umfang, messen, flurstücke, grunddienstbarkeit, abstandsfläche, shapefile, geopackage, attributtabelle
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Sobald ein Projekt GIS-Layer hat (siehe [GIS-Daten importieren](topic:gis-import)), öffnet die Schaltfläche **Analysieren** in der Gruppe GIS (Befehl `GISANALYSIS`, `ANALYZE` oder `BUFFER`) ein Panel mit fünf Registerkarten. Es bleibt neben dem Plan geöffnet, sodass das, was Sie auswählen, im Plan angezeigt wird, während Sie arbeiten.

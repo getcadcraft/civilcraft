@@ -2,7 +2,7 @@
 title: Árnyék, napenergia-hozam és szabadtéri komfort
 summary: Vizsgálja meg, milyen árnyékot vetnek a tömegei egy napon vagy egy szezonon át, nézze meg az árnyékmozgás animációját, számolja ki, mennyi áramot termelnének a tetőkön és falakon lévő napelemek egy tipikus évben, nézze meg, mennyire kellemes az épület melletti utca (UTCI), és kapjon becslést a gyalogosok szélkomfortjáról.
 keywords: árnyékvizsgálat, árnyék, napórák, animáció, nap, PV, fotovoltaikus, panelek, hozam, kWh, EPW, időjárási fájl, UTCI, hőérzeti komfort, szabadtéri komfort, hőstressz, szél
-from: 96e7af4d
+from: b7480f1d
 ---
 
 A **Környezet** szakasz a tömeg **Tulajdonságok** paneljén a **Napórák** alatt található. Az Ön által rajzolt tömegeket használja épületként.

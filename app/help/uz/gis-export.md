@@ -2,7 +2,7 @@
 title: GIS uchun as-built maʼlumotlarini eksport qilish
 summary: Nuqtalar, gorizontallar, trassalar, maydonchalar, quvurlar va inshootlarni shahar yoki tuman GIS boʻlimiga shapefile, GeoPackage, GeoJSON yoki KML sifatida topshiring — loyiha koordinatalar tizimining setka koordinatalarida.
 keywords: gis, eksport, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, quvurlar, inshootlar, kommunal tarmoqlar, shahar, tuman, setka, yer, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Koʻp shaharlar va tumanlar loyiha yopilganda as-built maʼlumotlarini GIS formatida soʻraydi: quvurlar va inshootlar qayerga joylashtirilgani, yakuniy qiyaliklar, yoʻl oʻq chizigʻi. **GIS › Eksport** CivilCraft saqlaydigan narsalarni har bir obyekt turi uchun bitta GIS qatlami sifatida yozadi.

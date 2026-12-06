@@ -2,7 +2,7 @@
 title: A biblioteca de linhas elétricas
 summary: Crie condutores, cabos subterrâneos, apoios, equipamentos e tipos de vala próprios, em categorias com nomes à escolha, e partilhe-os como ficheiros.
 keywords: biblioteca, condutor, cabo, poste, apoio, cruzeta, isolador, acessório, retenida, cabo de retenção, transformador, armário, junta, vala, categoria, csv, importar, exportar
-from: 88733744
+from: 9e2c8f92
 ---
 
 A secção **Biblioteca** da área de trabalho Linhas elétricas guarda todos os itens que uma linha ou um cabo pode usar. Nada nela está ligado a um país ou a um fabricante: crie os itens com que trabalha.

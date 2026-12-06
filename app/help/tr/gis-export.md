@@ -2,7 +2,7 @@
 title: GIS için as-built verilerini dışa aktarma
 summary: Ölçü noktalarını, konturları, eksenleri, platformları, boruları ve yapıları bir belediye veya ilçe GIS birimine shapefile, GeoPackage, GeoJSON veya KML olarak, projenin koordinat sistemindeki ızgara koordinatlarında aktarın.
 keywords: gis, dışa aktar, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, borular, yapılar, altyapı, belediye, ilçe, ızgara, zemin, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Birçok belediye ve ilçe, proje kapandığında GIS biçiminde as-built verileri ister: boruların ve yapıların nereye yerleştirildiği, nihai tesviye kotları, yol ekseni. **GIS › Dışa aktar** CivilCraft'ın tuttuğu her şeyi, nesne türü başına bir tane olmak üzere GIS katmanları olarak yazar.

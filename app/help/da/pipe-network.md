@@ -2,7 +2,7 @@
 title: Læg et tyngdekraftdrevet rørnetværk ud
 summary: Tegn regn- eller spildevandsledninger konstruktion for konstruktion, angiv dit fald, din dækning og dine regler for kote, lad CivilCraft sætte bundkoterne, og ret de problemer, den lister.
 keywords: konstruktionsbygger, konstruktionstype, rektangulær konstruktion, brønd, ramme, dæksel, vægtykkelse, biblioteksemne, rørnetværk, regnvand, spildevand, kloak, konstruktioner, brønde, indløb, bundkoter, dæksel, dækning, fald, kant, sump, tyngdekraftsrør
-from: 10a3c14d
+from: eec523bf
 ---
 
 Et projekt har ét tyngdekraftdrevet rørnetværk, regnvand eller spildevand. Det består af konstruktioner (brønde, indløb) og lige rør mellem dem. Strømningen løber i den retning, du tegner. CivilCraft kontrollerer hvert rør og hver konstruktion mod tre regler, du angiver, og kan sætte alle bundkoter ud fra reglerne.

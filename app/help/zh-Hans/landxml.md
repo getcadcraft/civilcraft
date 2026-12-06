@@ -2,7 +2,7 @@
 title: 交换 LandXML
 summary: 将其他土木软件的 LandXML 打开为新项目，将测量点、曲面、路线、纵断面和管网导出为 LandXML 1.2，并了解哪些内容不会随之转移。
 keywords: landxml, xml, 导入, 导出, 交换, tin, 曲面, 路线, 纵断面, 管网, 互操作, 数据交换
-from: 710fce45
+from: 234ae59b
 ---
 
 LandXML 是大多数土木程序读写的开放交换格式。CivilCraft 读写 LandXML 1.2。如果你用过 Civil 3D，它的 LandXML 导入和导出对话框与此最接近；这里没有需要做出的选择，而提示会告诉你哪些内容被省略了。

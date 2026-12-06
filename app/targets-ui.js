@@ -17,7 +17,7 @@ const keyOf = (f) => (f.kind === 'feature' ? 'feature:' + f.id : 'corridor:' + f
 
 export function targetSources(P, a) {
   const out = [];
-  for (const f of P.state.features || []) out.push({ value: keyOf({ kind: 'feature', id: f.id }), label: t('corr.tg.src.feature', { name: f.name }), from: { kind: 'feature', id: f.id } });
+  for (const f of P.state.features || []) out.push({ value: keyOf({ kind: 'feature', id: f.id }), label: t('corr.tg.src.feature', { name: f.name }) + (f.construction ? t('fl.cons.suffix') : ''), from: { kind: 'feature', id: f.id } });
   for (const b of P.state.alignments) {
     if (b.id === a.id || !b.corridor?.on) continue;
     for (const line of CORRIDOR_LINES) out.push({ value: keyOf({ kind: 'corridor', id: b.id, line }), label: t('corr.tg.of', { name: b.name, line: t('corr.line.' + line.toLowerCase()) }), from: { kind: 'corridor', id: b.id, line } });

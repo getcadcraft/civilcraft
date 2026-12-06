@@ -2,7 +2,7 @@
 title: Flèche et tension
 summary: Vos cas de charge (température, vent, givre) et vos limites de tension, la manière dont CivilCraft calcule la tension de chaque portée, et les tableaux de pose.
 keywords: flèche, tension, cas de charge, température, vent, givre, givre dissymétrique, portée de référence, portée équivalente, changement d'état, caténaire, tableau de pose, charge de rupture, contrainte d'exploitation
-from: f8876c35
+from: 4552e705
 ---
 
 ## Cas de charge et limites

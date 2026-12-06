@@ -2,7 +2,7 @@
 title: Stel die projek se koördinaatstelsel
 summary: Sê in watter koördinaatstelsel die opmeting is, sodat CivilCraft breedte- en lengtegraad wys, GIS-lêers en kaartlae plaas, en .prj-lêers skryf. Kies volgens kode, naam, die koördinate self of uit 'n .prj-lêer.
 keywords: koördinaatstelsel, crs, epsg, srid, staatsvlak, spcs, utm, nad83, wgs 84, projeksie, prj, wkt, datum, breedtegraad, lengtegraad, lat long, geografies, rooster, georefereer, georeferensie, koördinaatstelsel toewys
-from: 964250e2
+from: 59e0938e
 ---
 
 'n Projek se koördinate is gewone getalle totdat jy sê wat hulle beteken. Die koördinaatstelsel in te stel **skuif nooit iets nie**: dit vertel CivilCraft byvoorbeeld dat E 6,150,000 N 2,080,000 Kalifornië-sone 6 staatsvlakkoördinate in US survey feet is. Sodra dit dit weet:

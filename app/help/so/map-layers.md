@@ -2,7 +2,7 @@
 title: Muuji lakabyada khariidadda hoosta qorshaha
 summary: Dhig sawir juqraafi ahaan lagu xidhay, dhajinta khariidadda, server WMS ama WMTS, ama adeeg khariidad sida xaaladda goobta, iyadoo la dejinayo internetka, iftiinka, kala horreynta iyo tixraaca ilaha.
 keywords: lakabyada khariidadda, basemap, saldhigga khariidadda, background, sawirka dayax-gacmeedka, orthophoto, sawir, satellite, raster, world file, pgw, jgw, tfw, wld, geotiff, sawir juqraafi ahaan lagu xidhay, xyz, tiles, slippy map, wms, wmts, getcapabilities, adeeg khariidad, rest, mapserver, imageserver, usgs, national map, tixraac, iftiin
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Lakabyada khariidadda waa sawirro laga sawiro hoosta naqshaddaada: sawir dayax-gacmeed oo leh world file-kiisa, ama khariidado ka timid server-yada internetka. Waa **aan** ku jirin PDF plots, DXF ama DWG exports, ama muuqaalka 3D; waa macluumaad goobeed oo kaliya shaashadda lagu arko.

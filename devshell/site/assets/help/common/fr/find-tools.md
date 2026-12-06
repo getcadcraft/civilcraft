@@ -2,7 +2,7 @@
 title: Trouver un outil ou un paramètre
 summary: Appuyez sur Ctrl+K et saisissez quelques lettres pour lancer un outil, changer un paramètre ou ouvrir une rubrique d'aide.
 keywords: rechercher, recherche, palette de commandes, ouverture rapide, lancer une commande, ctrl k, cmd k, outil, paramètre, raccourci
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Chaque application a une zone de recherche pour ses outils, ses paramètres et cette aide. Inutile de savoir où se trouve un outil dans la barre d'outils.

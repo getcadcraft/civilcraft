@@ -223,7 +223,7 @@ export function mountRegsUi(api, host) {
         say(t('regs.up.ok', { name: r.pack.name }));
       });
 
-      const fmt = (v, unit) => (unit === 'pct' ? pct(v) : unit === 'm2' ? host.areaText(v) : unit === 'count' ? String(Math.round(v)) : unit === 'ratio' ? String(Math.round(v * 100) / 100) : unit === 'r' ? 'R-' + (Math.round(v * 10) / 10) : unit === 'u' ? 'U-' + (Math.round(v * 100) / 100) : host.lenText(v));
+      const fmt = (v, unit) => (unit === 'pct' ? pct(v) : unit === 'm2' ? host.areaText(v) : unit === 'count' ? String(Math.round(v)) : unit === 'deg' ? (Math.round(v * 10) / 10) + '°' : unit === 'ratio' ? String(Math.round(v * 100) / 100) : unit === 'r' ? 'R-' + (Math.round(v * 10) / 10) : unit === 'u' ? 'U-' + (Math.round(v * 100) / 100) : host.lenText(v));
       const limit = (r) => {
         const b = ruleBounds(r);
         if (r.op === 'between') return t('regs.op.between', { a: fmt(b.min, r.unit), b: fmt(b.max, r.unit) });
@@ -493,7 +493,7 @@ export function mountRegsUi(api, host) {
   const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   function sheetHtml() {
     const list = profiles(), ctx = host.ctx();
-    const fmtV = (v, unit) => (v === null || v === undefined ? '–' : unit === 'pct' ? pct(v) : unit === 'm2' ? host.areaText(v) : unit === 'count' ? String(Math.round(v)) : unit === 'ratio' ? String(Math.round(v * 100) / 100) : unit === 'r' ? 'R-' + (Math.round(v * 10) / 10) : unit === 'u' ? 'U-' + (Math.round(v * 100) / 100) : host.lenText(v));
+    const fmtV = (v, unit) => (v === null || v === undefined ? '–' : unit === 'pct' ? pct(v) : unit === 'm2' ? host.areaText(v) : unit === 'count' ? String(Math.round(v)) : unit === 'deg' ? (Math.round(v * 10) / 10) + '°' : unit === 'ratio' ? String(Math.round(v * 100) / 100) : unit === 'r' ? 'R-' + (Math.round(v * 10) / 10) : unit === 'u' ? 'U-' + (Math.round(v * 100) / 100) : host.lenText(v));
     const limitTxt = (r) => (r.op === 'between' ? t('regs.op.between', { a: fmtV(r.req[0], r.unit), b: fmtV(r.req[1], r.unit) }) : t(r.op === '<=' ? 'regs.op.max' : 'regs.op.min', { v: fmtV(r.req, r.unit) }));
     const file = host.modelName() || '';
     const codes = list.flatMap((p) => (p.parts || [p])).map((p) => '<tr><td>' + p.chain.map((c) => esc(c.name)).join('<br>↳ ') + '</td><td>' + esc(p.chain.map((c) => c.edition).filter(Boolean).join(' / '))
@@ -660,7 +660,7 @@ export function mountRegsUi(api, host) {
       paint();
     },
   });
-  const fmtAny = (v, unit) => (unit === 'pct' ? pct(v) : unit === 'm2' ? host.areaText(v) : unit === 'count' ? String(Math.round(v)) : unit === 'ratio' ? String(Math.round(v * 100) / 100) : unit === 'r' ? 'R-' + (Math.round(v * 10) / 10) : unit === 'u' ? 'U-' + (Math.round(v * 100) / 100) : host.lenText(v));
+  const fmtAny = (v, unit) => (unit === 'pct' ? pct(v) : unit === 'm2' ? host.areaText(v) : unit === 'count' ? String(Math.round(v)) : unit === 'deg' ? (Math.round(v * 10) / 10) + '°' : unit === 'ratio' ? String(Math.round(v * 100) / 100) : unit === 'r' ? 'R-' + (Math.round(v * 10) / 10) : unit === 'u' ? 'U-' + (Math.round(v * 100) / 100) : host.lenText(v));
   const limitOf = (r) => { const b = ruleBounds(r); return r.op === 'between' ? t('regs.op.between', { a: fmtAny(b.min, r.unit), b: fmtAny(b.max, r.unit) }) : t(r.op === '<=' ? 'regs.op.max' : 'regs.op.min', { v: fmtAny(r.value, r.unit) }); };
   const stopPanel = onRegsChange(() => panePaint && panePaint());
   api.onDeactivate(stopPanel);

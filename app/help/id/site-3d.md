@@ -2,7 +2,7 @@
 title: Lihat lokasi dalam 3D
 summary: Buka tampilan 3D, orbit, geser, dan zoom, atur pembesaran vertikal dan pewarnaan, pilih apa yang ditampilkan, dan klik alinyemen, pad, garis fitur, breakline, pipa, bangunan, dan titik untuk memilihnya.
 keywords: label, label 3d, papan reklame, label menghadap kamera, label stasiun, label kontur, label titik, drape, udara, layer peta pada permukaan, 3d, tiga dimensi, tampilan 3d, kubus tampilan, kompas, orbit, perspektif, paralel, isometrik, iso, pembesaran vertikal, medan, model, model lokasi, terbang mengelilingi, visualisasi, render, pipa dalam 3d, bangunan, manhole, koridor 3d, jalan dalam 3d, permukaan jalan, lajur, kerb, trotoar, tanaman dalam 3d, pohon dalam 3d, semak, pagar tanaman, lanskap 3d, rampa dalam 3d, tangga, dinding, perkerasan, hardscape 3d
-from: a16bafe1
+from: 3183d248
 ---
 
 Tampilan 3D menampilkan lokasi sebagai satu model: tanah yang ada dan permukaan yang diratakan, kontur yang didrape di atasnya, breakline dan tepi permukaan, setiap alinyemen pada profil desainnya dengan tanda stasiun, garis fitur koridor, dan jalan itu sendiri (lajur, bahu, selokan, kerb, jalur, dan trotoar dalam warnanya sendiri), pad dengan garis daylight-nya, jaringan pipa dengan pipa dan bangunan pada elevasi sebenarnya, serta dari ruang kerja Lanskap berupa tanaman, perkerasan, jalur, dinding, kerb, rampa, dan tangga. Tampilan ini membaca proyek yang sama dengan denah, jadi setiap suntingan muncul di keduanya.

@@ -2,7 +2,7 @@
 title: Verificare i volumi rispetto ai limiti urbanistici che si digitano
 summary: Digitare gli arretramenti di un lotto riga per riga, un limite di altezza, un piano di esposizione del cielo, un indice di utilizzazione fondiaria e una copertura, vedere l'inviluppo edificabile sul piano e leggere quali volumi superano quali limiti.
 keywords: zonizzazione, arretramento, arretramenti, fronte, lato, retro, inviluppo, area edificabile, limite di altezza, piano di esposizione del cielo, indice di utilizzazione fondiaria, IUF, copertura, lotto, particella, regolamento, verifica normativa
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft non contiene alcun regolamento edilizio.** Non conosce le regole di nessuna città e non ne include una raccolta. Ogni numero di questa pagina è uno che si digita dal proprio regolamento urbanistico, e ogni risultato indica che è misurato rispetto ai limiti digitati. È un modo per vedere come i limiti di un lotto condizionano un edificio, non una decisione su se un progetto sia consentito.

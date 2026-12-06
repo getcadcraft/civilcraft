@@ -20,7 +20,7 @@ import { setTranslator as setRiskWords } from '../risk/messages.js';
 import { newReview, makeDecision, addDecision, reviewStatus, currentSignoff, exportRecord, readRecord, signRecord, mergeRecord, DECISIONS } from './review.js';
 import { FRS, ASSET_KINDS, zoneAnalysis, zoneLayout, zonesCsv } from './zones.js';
 import { drawTree, extent } from './ftdraw.js';
-import { EXAMPLE_TREES, sampleProject } from './examples.js';
+import { EXAMPLE_TREES, sampleProject, localizeTree } from './examples.js';
 import { fmeaCsv, cutSetsCsv, fmedaCsv, partsCsv, taraCsv, historyCsv, reportMd, mil217Csv } from './report.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -276,7 +276,7 @@ export function mountPanel(root, host) {
     const T = curTree(), head = el('div', { className: 'sf-row' },
       P.trees.length ? field(t('safety.f.tree'), select('tree|pick', T ? T.id : '', P.trees.map((x) => [x.id, x.id + (x.name ? ' ' + x.name : '')]), (v) => { treeId = v; store.set('tree', v); render(); })) : null,
       btn(t('safety.add.tree'), 'plus', () => { let id = ''; edit(t('safety.h.tree.add'), '', (p) => { id = nextId(p.trees.map((x) => x.id), 'FT-'); p.trees.push({ id, name: '', nodes: [{ id: 'G1', parent: null, type: 'or', k: null, event: '', text: t('safety.tree.top') }], events: [] }); }); if (id) { treeId = id; store.set('tree', id); } }, { 'data-sf-add': 'tree' }),
-      ...EXAMPLE_TREES.map((ex) => btn(t('safety.add.example', { name: ex.short }), 'journal-text', () => { let id = ''; edit(t('safety.h.tree.example'), ex.short, (p) => { id = nextId(p.trees.map((x) => x.id), 'FT-'); p.trees.push({ id, name: ex.name, nodes: JSON.parse(JSON.stringify(ex.nodes)), events: JSON.parse(JSON.stringify(ex.events)) }); }); if (id) { treeId = id; store.set('tree', id); } }, { 'data-sf-example': ex.id })));
+      ...EXAMPLE_TREES.map((ex) => { const L = localizeTree(ex, t); return btn(t('safety.add.example', { name: L.short }), 'journal-text', () => { let id = ''; edit(t('safety.h.tree.example'), L.short, (p) => { id = nextId(p.trees.map((x) => x.id), 'FT-'); p.trees.push({ id, name: L.name, nodes: L.nodes, events: L.events }); }); if (id) { treeId = id; store.set('tree', id); } }, { 'data-sf-example': ex.id }); }));
     if (!T) return [head, el('p', { className: 'sf-note' }, t('safety.tree.none'))];
     const { logic, res } = solveTree(T); last.tree = res; last.treeLogic = logic;
     const gates = T.nodes.filter((n) => n.type !== 'event').map((n) => n.id), evs = T.events.map((e) => e.id);

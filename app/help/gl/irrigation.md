@@ -2,7 +2,7 @@
 title: Deseño de rego
 summary: Unha axuda de cálculo, non un deseño selado: aspersores, ramais, tubaxe principal, válvulas e liñas de goteo no sitio; zonas atopadas a partir das tubaxes; perda de presión por Hazen–Williams, a presión no peor caso, caudal e presión fronte ao subministro, intensidades de precipitación, tempos de rega, cobertura e unha lista de materiais.
 keywords: rego, aspersor, aspersores, pulverizador, rotor, boquilla rotativa, borbulleador, goteo, liña de goteo, emisor, válvula, zona, estación, programador, tubaxe principal, ramal, punto de conexión, subministro de auga, presión, psi, kpa, caudal, gpm, perda por fricción, hazen williams, intensidade de precipitación, tempo de rega, cobertura, cabeza a cabeza, lista de materiais
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

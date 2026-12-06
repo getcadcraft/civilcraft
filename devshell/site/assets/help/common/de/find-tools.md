@@ -2,7 +2,7 @@
 title: Ein Werkzeug oder eine Einstellung finden
 summary: Ctrl+K drücken und ein paar Buchstaben tippen, um ein Werkzeug auszuführen, eine Einstellung zu ändern oder ein Hilfethema zu öffnen.
 keywords: finden, suchen, Befehlspalette, Schnellöffnen, Befehl ausführen, ctrl k, cmd k, Werkzeug, Einstellung, Tastenkürzel
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Jede App hat ein Suchfeld für ihre Werkzeuge, ihre Einstellungen und diese Hilfe. Sie müssen nicht wissen, wo ein Werkzeug in der Symbolleiste sitzt.

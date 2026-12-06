@@ -20,7 +20,7 @@
  *   A field that is not there is not stated: the office standard fills it, else the table's own (no grouping, its own total).
  *
  * THE OFFICE STANDARD (BK.149; a plain record a host reads from wherever the office keeps its defaults):
- *   { group: 'none' | 'level' | 'type' | 'room'?, totals: 'none' | 'grand' | 'groups'?, title: pattern with {schedule} {project}?,
+ *   { group: 'none' | 'level' | 'type' | 'room'?, totals: 'none' | 'grand' | 'groups'?, title: pattern with {schedule} {project} {@group.field} (a project information field, 0.13 MW.83)?,
  *     headings: 'asis' | 'upper' | 'title'? }
  *
  *   cleanLayout(raw) → layout (unknown fields dropped; never throws) · cleanStandard(raw) → standard
@@ -93,7 +93,7 @@ export function withStandard(layout, standard, table) {
 
 const titleCase = (s) => String(s).replace(/(^|[\s(/-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
 export const headingCase = (s, mode) => (mode === 'upper' ? String(s).toUpperCase() : mode === 'title' ? titleCase(s) : String(s));
-export const fillTitle = (pattern, vars = {}) => String(pattern).replace(/\{([a-zA-Z][a-zA-Z0-9]*)\}/g, (m, k) => (has(vars, k) ? String(vars[k]) : m)).replace(/\s+/g, ' ').trim();
+export const fillTitle = (pattern, vars = {}) => String(pattern).replace(/\{(@?[a-zA-Z][a-zA-Z0-9.]*)\}/g, (m, k) => (has(vars, k) ? String(vars[k]) : m)).replace(/\s+/g, ' ').trim();
 const natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
 const uniq = (lists) => { const s = new Set(); for (const l of lists) for (const id of l || []) s.add(id); return [...s]; };
 

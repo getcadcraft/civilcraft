@@ -2,7 +2,7 @@
 title: Riippuma ja jännitys
 summary: Kuormitustapauksesi (lämpötila, tuuli, jää) ja jännitysrajat, miten CivilCraft laskee kunkin osuuden jännityksen sekä vetotaulukot.
 keywords: riippuma, jännitys, kuormitustapaus, lämpötila, tuuli, jää, epäsymmetrinen jää, ohjaava jänneväli, vastaava jänneväli, tilanmuutos, ketjukäyrä, vetotaulukko, murtolujuus, käyttöjännitys
-from: f8876c35
+from: 4552e705
 ---
 
 ## Kuormitustapaukset ja rajat

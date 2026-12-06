@@ -2,7 +2,7 @@
 title: Valores iniciais e marcadores de posición
 summary: Cada valor con que CivilCraft comeza, para proxectos novos, visualización, trazados, plataformas, corredores, redes de tubaxes, volumes e impresión, e cales son marcadores de posición que hai que substituír.
 keywords: predeterminados, configuración, valores iniciais, marcadores de posición, criterios de deseño, normas, regras, supostos
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft non ten un diálogo de configuración nin unha plantilla. Estes son os valores cos que comezan as cousas. Os valores marcados como **marcador de posición** non proveñen de ningunha norma: substitúaos polos criterios do seu proxecto antes de confiar nunha comprobación ou nunha cantidade.

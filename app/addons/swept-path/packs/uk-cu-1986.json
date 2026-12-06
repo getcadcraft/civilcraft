@@ -1,0 +1,176 @@
+{
+ "format": "cadcraft-vehicle-pack",
+ "version": 1,
+ "id": "uk-cu-1986",
+ "name": "UK maximum vehicle sizes (Construction and Use Regulations 1986)",
+ "source": {
+  "title": "The Road Vehicles (Construction and Use) Regulations 1986, SI 1986/1078, regulations 7 and 8 (UK Statutory Instrument; Open Government Licence), read on legislation.gov.uk on 2026-12-03",
+  "note": "Only the maximum overall length and width listed under each vehicle are read from the regulations (as revised, the text on that date; the Welsh and Northern Irish rules and later amendments are not checked). Every other dimension (overhangs, wheelbase, track, steering lock, hitch limit) is a PLACEHOLDER chosen so the overall length equals the limit; the panel lists each as uncited. A limit is a legal maximum, not a typical vehicle. Each figure shows not checked until a person ticks it."
+ },
+ "vehicles": [
+  {
+   "key": "uk-rigid-lorry-max",
+   "name": "UK rigid lorry at the length limit",
+   "kind": "road",
+   "verified": false,
+   "source": "SI 1986/1078 regs 7 and 8; other dimensions placeholders",
+   "width": 2.55,
+   "front": 1.5,
+   "wheelbase": 7.0,
+   "rear": 3.5,
+   "track": 2.1,
+   "maxSteer": 35,
+   "trailers": [],
+   "figures": {
+    "width": {
+     "value": 2.55,
+     "unit": "m",
+     "source": {
+      "document": "The Road Vehicles (Construction and Use) Regulations 1986, SI 1986/1078 (UK; as revised, legislation.gov.uk)",
+      "section": "regulation 8(1) Table, item 3 (any other motor vehicle), maximum width 2.55 m",
+      "url": "https://www.legislation.gov.uk/uksi/1986/1078/regulation/8",
+      "read_on": "2026-12-03"
+     }
+    },
+    "overallLength": {
+     "value": 12,
+     "unit": "m",
+     "source": {
+      "document": "The Road Vehicles (Construction and Use) Regulations 1986, SI 1986/1078 (UK; as revised, legislation.gov.uk)",
+      "section": "regulation 7(1) Table, item 4 (a wheeled motor vehicle other than a bus), maximum length 12 m",
+      "url": "https://www.legislation.gov.uk/uksi/1986/1078/regulation/7",
+      "read_on": "2026-12-03"
+     }
+    }
+   }
+  },
+  {
+   "key": "uk-artic-max",
+   "name": "UK articulated lorry at the length limit",
+   "kind": "road",
+   "verified": false,
+   "source": "SI 1986/1078 regs 7 and 8; other dimensions placeholders",
+   "width": 2.55,
+   "front": 1.2,
+   "wheelbase": 3.8,
+   "rear": 0.6,
+   "track": 2.1,
+   "maxSteer": 30,
+   "trailers": [
+    {
+     "hitch": 0,
+     "wheelbase": 10.6,
+     "front": 0.4,
+     "rear": 0.9,
+     "width": 2.55,
+     "track": 2.1,
+     "maxArticulation": 70
+    }
+   ],
+   "figures": {
+    "width": {
+     "value": 2.55,
+     "unit": "m",
+     "source": {
+      "document": "The Road Vehicles (Construction and Use) Regulations 1986, SI 1986/1078 (UK; as revised, legislation.gov.uk)",
+      "section": "regulation 8(1) Table, item 3 (any other motor vehicle), maximum width 2.55 m",
+      "url": "https://www.legislation.gov.uk/uksi/1986/1078/regulation/8",
+      "read_on": "2026-12-03"
+     }
+    },
+    "trailerWidth": {
+     "value": 2.55,
+     "unit": "m",
+     "source": {
+      "document": "The Road Vehicles (Construction and Use) Regulations 1986, SI 1986/1078 (UK; as revised, legislation.gov.uk)",
+      "section": "regulation 8(1) Table, item 4 (a trailer drawn by a motor vehicle other than a motor cycle), maximum width 2.55 m",
+      "url": "https://www.legislation.gov.uk/uksi/1986/1078/regulation/8",
+      "read_on": "2026-12-03"
+     }
+    },
+    "overallLength": {
+     "value": 16.5,
+     "unit": "m",
+     "source": {
+      "document": "The Road Vehicles (Construction and Use) Regulations 1986, SI 1986/1078 (UK; as revised, legislation.gov.uk)",
+      "section": "regulation 7(1) Table, item 3A (an articulated vehicle whose semi-trailer meets paragraph (6)), maximum length 16.5 m",
+      "url": "https://www.legislation.gov.uk/uksi/1986/1078/regulation/7",
+      "read_on": "2026-12-03"
+     }
+    }
+   }
+  },
+  {
+   "key": "uk-bus-2axle-max",
+   "name": "UK two-axle bus at the length limit",
+   "kind": "road",
+   "verified": false,
+   "source": "SI 1986/1078 regs 7 and 8; other dimensions placeholders",
+   "width": 2.55,
+   "front": 2.8,
+   "wheelbase": 6.9,
+   "rear": 3.8,
+   "track": 2.1,
+   "maxSteer": 42,
+   "trailers": [],
+   "figures": {
+    "width": {
+     "value": 2.55,
+     "unit": "m",
+     "source": {
+      "document": "The Road Vehicles (Construction and Use) Regulations 1986, SI 1986/1078 (UK; as revised, legislation.gov.uk)",
+      "section": "regulation 8(1) Table, item 3 (any other motor vehicle), maximum width 2.55 m",
+      "url": "https://www.legislation.gov.uk/uksi/1986/1078/regulation/8",
+      "read_on": "2026-12-03"
+     }
+    },
+    "overallLength": {
+     "value": 13.5,
+     "unit": "m",
+     "source": {
+      "document": "The Road Vehicles (Construction and Use) Regulations 1986, SI 1986/1078 (UK; as revised, legislation.gov.uk)",
+      "section": "regulation 7(1) Table, item 4A (a bus with two axles), maximum length 13.5 m",
+      "url": "https://www.legislation.gov.uk/uksi/1986/1078/regulation/7",
+      "read_on": "2026-12-03"
+     }
+    }
+   }
+  },
+  {
+   "key": "uk-bus-3axle-max",
+   "name": "UK bus with more than two axles at the length limit",
+   "kind": "road",
+   "verified": false,
+   "source": "SI 1986/1078 regs 7 and 8; other dimensions placeholders",
+   "width": 2.55,
+   "front": 2.8,
+   "wheelbase": 8.0,
+   "rear": 4.2,
+   "track": 2.1,
+   "maxSteer": 42,
+   "trailers": [],
+   "figures": {
+    "width": {
+     "value": 2.55,
+     "unit": "m",
+     "source": {
+      "document": "The Road Vehicles (Construction and Use) Regulations 1986, SI 1986/1078 (UK; as revised, legislation.gov.uk)",
+      "section": "regulation 8(1) Table, item 3 (any other motor vehicle), maximum width 2.55 m",
+      "url": "https://www.legislation.gov.uk/uksi/1986/1078/regulation/8",
+      "read_on": "2026-12-03"
+     }
+    },
+    "overallLength": {
+     "value": 15,
+     "unit": "m",
+     "source": {
+      "document": "The Road Vehicles (Construction and Use) Regulations 1986, SI 1986/1078 (UK; as revised, legislation.gov.uk)",
+      "section": "regulation 7(1) Table, item 4B (a bus with more than two axles), maximum length 15 m",
+      "url": "https://www.legislation.gov.uk/uksi/1986/1078/regulation/7",
+      "read_on": "2026-12-03"
+     }
+    }
+   }
+  }
+ ]
+}

@@ -2,7 +2,7 @@
 title: Phân tích lớp GIS
 summary: Vùng đệm, chồng lớp (giao, hợp, xóa, hòa tan), nối không gian, chọn theo thuộc tính và đo các lớp GIS trong dự án, mỗi kết quả thành một lớp mới mà bạn có thể hoàn tác.
 keywords: gis, phân tích, vùng đệm, buffer, chồng lớp, giao, hợp, xóa, cắt, hòa tan, nối không gian, nối, chọn theo thuộc tính, truy vấn, where, biểu thức, thống kê, diện tích, chiều dài, chu vi, đo, thửa đất, quyền địa dịch, khoảng lùi, shapefile, geopackage, bảng thuộc tính
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Khi dự án đã có lớp GIS (xem [Nhập dữ liệu GIS](topic:gis-import)), nút **Phân tích** trong nhóm GIS (gõ `GISANALYSIS`, `ANALYZE` hoặc `BUFFER`) mở một bảng có năm thẻ. Bảng này nằm cạnh mặt bằng và vẫn mở khi bạn làm việc, nên vùng bạn chọn được vẽ ngay trên mặt bằng.

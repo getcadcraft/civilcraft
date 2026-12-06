@@ -2,7 +2,7 @@
 title: Visa kartlager under planen
 summary: Lägg en georefererad bild, kartrutor, en WMS- eller WMTS-server eller en kartstjänst under planen som tomtkontext, med internetinställningen, opacitet, ordning och källangivelse.
 keywords: kartlager, bakgrundskarta, basemap, bakgrund, flygfoto, ortofoto, bildmaterial, satellit, raster, världsfil, pgw, jgw, tfw, wld, geotiff, georefererad bild, xyz, rutor, rutkarta, wms, wmts, getcapabilities, kartstjänst, rest, mapserver, imageserver, usgs, national map, källangivelse, opacitet
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Kartlager är bilder som ritas under din design: ett flygfoto med sin världsfil, eller kartor från servrar på internet. De är tomtkontext endast på skärmen: de finns **inte** i PDF-utskrifter, DXF- eller DWG-exporter eller 3D-vyn.

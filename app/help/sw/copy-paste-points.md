@@ -2,7 +2,7 @@
 title: Chagua, nakili na bandika nukta za upimaji
 summary: Chagua nukta za upimaji kwa kubofya, Shift na kisanduku, au zote kwa mara moja; nakili, kata, bandika, bandika mahali pale, rudufu na ufute, huku nambari mpya za nukta zisigongane kamwe; bandika safu za nukta kutoka na kwenda kwenye lahajedwali.
 keywords: nakili, bandika, kata, rudufu, futa nukta, chagua nukta, chagua zote, uteuzi wa kisanduku, dirisha, ubao wa kunakili, lahajedwali, csv, hesabu upya nambari, nambari za nukta, bandika mahali pale, kloni, stakeout
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Nukta za upimaji zinaweza kunakiliwa na kubandikwa ndani ya mradi, kati ya miradi kwenye vichupo viwili vya kivinjari, na kwenda na kutoka lahajedwali. Kila mabadiliko ni hatua moja ya kutendua, na uso hujengwa upya mara moja kutoka kwenye nukta mpya.

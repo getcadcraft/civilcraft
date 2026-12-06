@@ -2,7 +2,7 @@
 title: Tarkista IFC-vienti asiakkaan IDS:ää vasten
 summary: Lataa asiakkaan tai tieviranomaisen antama .ids-tiedosto ja näe jokainen viety kohde, joka ei täytä sitä, Ongelmat-listassa.
 keywords: ids, tietojen toimitusmääritys, buildingsmart, vaatimukset, toimitus, tarkistus, laadunvarmistus, ifc-vienti, ifc 4.3, linjaus, tie, hankinta
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## Mitä teet

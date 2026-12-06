@@ -2,7 +2,7 @@
 title: Tegn en hage, fra start til slutt
 summary: Landskapsarkitektens ti steg, fra oppmålingen til det publiserte settet, med hva arbeidsområdet Landskap gjør for hvert steg i dag, og hva det ikke gjør ennå.
 keywords: veiledning, gjennomgang, hvordan, landskapsdesign, hagedesign, komme i gang, eksempel, steg for steg, oppmåling, linjetegning, terreng, planting, liste, ark, publisere, ett prosjekt
-from: 87900bf5
+from: 505abd96
 ---
 
 En landskapstegning går i ring: oppmåling, skisse, linjer, terreng, områder, nivåer, planting, lister, ark, og tilbake igjen. Dette er de ti stegene, med det som finnes for hvert av dem. Der et steg har et hull, er det nevnt under **Ikke bygget ennå** til slutt, og ikke skjult i steget.

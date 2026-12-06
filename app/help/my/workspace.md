@@ -2,7 +2,7 @@
 title: စခရင်၊ အပိုင်းလိုက်
 summary: CivilCraft ရှိ ဘား နှင့် panel တိုင်းကို ၎င်းတို့၏ စခရင်ပေါ် နာမည်ဖြင့် ခရီးစဉ်၊ toolbar မှ status bar အထိ။
 keywords: interface, စခရင်, toolbar, panels, properties, status bar, profile view, layout, tour, ui, အင်တာဖေ့စ်, ကိရိယာဘား, ဘယ်ဘက် panel, ညာဘက် panel
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft တွင် စခရင် တစ်ခုတည်း ရှိသည်။ tab များ မရှိ၊ layout များ မရှိ။ ဘေးဘက် panel များကို ရွှေ့နိုင်၊ မျောနိုင် သို့မဟုတ် ကိုယ်ပိုင်ဝင်းဒိုးသို့ ထွက်နိုင်သည်: [panels များကို စီစဉ်ခြင်းနှင့် ဒုတိယမော်နီတာ သုံးခြင်း](common:arrange-panels) ကို ကြည့်ပါ။ အပေါ်မှ အောက်၊ ဘယ်မှ ညာသို့:

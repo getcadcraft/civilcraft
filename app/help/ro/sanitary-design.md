@@ -2,7 +2,7 @@
 title: Calculul debitelor menajere de proiectare și verificarea canalizării
 summary: Introduceți persoanele și suprafața care intră la fiecare cămin al unei rețele de canalizare menajeră; CivilCraft le adună în aval prin rețea, calculează debitul de vârf cu un factor de vârf și infiltrații și verifică capacitatea și viteza fiecărei conducte.
 keywords: menajer, canalizare menajeră, canalizare, ape uzate, debit de proiectare, debit de vârf, factor de vârf, harmon, babbitt, infiltrații, populație, pe locuitor, grad de umplere, autocurățare, viteză, dimensionarea conductelor, fișă de calcul
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Debitele menajere de proiectare lucrează pe [rețeaua de conducte](topic:pipe-network) când {{ui:Type}} ei este {{ui:Sanitary}}. Fără nimic selectat, panoul din dreapta arată atunci **Debitele menajere de proiectare**, unde o rețea pluvială arată drenajul pluvial.

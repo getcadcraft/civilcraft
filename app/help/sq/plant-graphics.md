@@ -2,7 +2,7 @@
 title: Grafika e bimëve sipas shkallës, simbolet e tua dhe bimët 3D
 summary: Si vizatohen bimët në plan sipas çdo shkalle vizatimi dhe nivelit të detajit, dhe si një regjistrim bime merr simbolin tuaj (SVG, ose një bllok DXF/DWG) dhe modelin tuaj 3D (OBJ, STL ose GLB).
 keywords: grafika e bimëve, simboli i bimës, simbol sipas shkallës, nivel detaji, nivel i detajit, rreth i thjeshtë, kontur, simbol i detajuar, simboli im, bllok, svg, dxf, dwg, bimë 3d, modeli im 3d, obj, stl, glb, gltf, model peme, bimë në 3d
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Simbolet në plan sipas shkallës

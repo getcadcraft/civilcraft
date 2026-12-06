@@ -2,7 +2,7 @@
 title: Tampilkan layer peta di bawah denah
 summary: Tempatkan gambar yang memiliki georeferensi, ubin peta, server WMS atau WMTS, atau layanan peta di bawah denah sebagai konteks tapak, dengan pengaturan internet, opasitas, urutan, dan atribusi.
 keywords: layer peta, peta dasar, latar belakang, udara, ortofoto, citra, satelit, raster, world file, pgw, jgw, tfw, wld, geotiff, gambar georeferensi, xyz, ubin, peta slippy, wms, wmts, getcapabilities, layanan peta, rest, mapserver, imageserver, usgs, national map, atribusi, opasitas
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Layer peta adalah gambar yang digambar di bawah desain Anda: foto udara dengan world file-nya, atau peta dari server di internet. Layer ini hanya konteks tapak di layar: layer ini **tidak** termasuk dalam cetakan PDF, ekspor DXF atau DWG, atau tampilan 3D.

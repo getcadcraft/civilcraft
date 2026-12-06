@@ -11,7 +11,7 @@ import { edges, offset, longestAtY } from './plan.js';
 
 export const LAYERS = {
   'POOL-SHELL': { color: 8 }, 'POOL-WATER': { color: 5 }, 'POOL-FINISH': { color: 4 }, 'POOL-SURROUND': { color: 9 }, 'POOL-ROOM': { color: 8 }, 'POOL-EQUIP': { color: 6 },
-  'POOL-PIPE-SUCTION': { color: 3 }, 'POOL-PIPE-RETURN': { color: 5 }, 'POOL-TEXT': { color: 7 }, 'POOL-DIMS': { color: 2 },
+  'POOL-PIPE-SUCTION': { color: 3 }, 'POOL-PIPE-RETURN': { color: 5 }, 'POOL-TEXT': { color: 7 }, 'POOL-DIMS': { color: 2 }, 'POOL-TABLE': { color: 7 },
 };
 const PIPE_LAYER = { surface: 'POOL-PIPE-SUCTION', drain: 'POOL-PIPE-SUCTION', overflow: 'POOL-PIPE-SUCTION', ret: 'POOL-PIPE-RETURN', jet: 'POOL-PIPE-RETURN' };
 const rectPts = (r) => [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]];
@@ -60,7 +60,7 @@ export function planEnts(result, words = {}, fmt = null) {
   if (result.net) {
     for (const sg of result.net.segments) if (Math.hypot(sg.b[0] - sg.a[0], sg.b[1] - sg.a[1]) > 1) poly(PIPE_LAYER[sg.system] || PL[sg.side] || 'POOL-PIPE-RETURN', [[sg.a[0], sg.a[1]], [sg.b[0], sg.b[1]]], false);
   } else for (const p of layout.pipes) poly(PIPE_LAYER[p.system], p.pts.map((q) => [q[0], q[1]]), false);
-  for (const p of layout.pipes) if (p.pts.length >= 2 && Math.hypot(p.pts[1][0] - p.pts[0][0], p.pts[1][1] - p.pts[0][1]) > 1500) text([(p.pts[0][0] + p.pts[1][0]) / 2, (p.pts[0][1] + p.pts[1][1]) / 2 + 120], 'DN' + p.dn, 100);
+  for (const p of layout.pipes) if (p.pts.length >= 2 && Math.hypot(p.pts[1][0] - p.pts[0][0], p.pts[1][1] - p.pts[0][1]) > 600) text([(p.pts[0][0] + p.pts[1][0]) / 2, (p.pts[0][1] + p.pts[1][1]) / 2 + 120], 'DN' + p.dn, 100);
   text([L / 2, B / 2 + 250], d.name, 250);
   text([L / 2, B / 2 - 150], F(L) + ' x ' + F(B) + (fmt ? '' : ' m'), 180);
   text([Math.min(600, L / 6), B / 2], W.depth + ' ' + F(d.depthShallow), 120, 'left');
@@ -98,12 +98,42 @@ export function sectionEnts(result, { drop = 0, words = {} } = {}) {
   return out;
 }
 
-/** Plan and section together, the section under the plan. */
+/**
+ * FX.815: the pipe sizes and the equipment as two tables on the sheet (lines on POOL-TABLE, text on POOL-TEXT), top left at `at`.
+ * Pipes: line, size (DN), flow, speed. Equipment: what, how many, and the size where there is one. Same figures as the Result panel and the CSV.
+ */
+export function tableEnts(result, at = [0, 0], words = {}) {
+  const c = result.circ, lay = result.built.layout, out = [];
+  const W = { pipes: msg('pool.draw.pipes'), equip: msg('pool.draw.equip'), size: msg('pool.draw.size'), flow: msg('pool.draw.flow'), speed: msg('pool.draw.speed'), count: msg('pool.draw.count'),
+    skim: msg('pool.draw.eq.skimmers'), inlet: msg('pool.draw.eq.inlets'), drain: msg('pool.draw.eq.drains'), jet: msg('pool.draw.eq.jets'), filter: msg('pool.draw.filter'), pump: msg('pool.draw.pump'), ...words };
+  const lineName = { surface: msg('pool.draw.line.surface'), drain: msg('pool.draw.line.drain'), ret: msg('pool.draw.line.ret'), jet: msg('pool.draw.line.jet'), overflow: msg('pool.draw.line.overflow') };
+  const f = (v, dp = 1) => String(Number(Number(v).toFixed(dp)));
+  const pipes = [[W.pipes, W.size, W.flow, W.speed], ...Object.entries(c.lines).filter(([, l]) => l.flow > 0).map(([k, l]) => [lineName[k] || k, 'DN' + l.dn, f(l.flow) + ' m3/h', f(l.velocity, 2) + ' m/s'])];
+  const eq = [[W.equip, W.count, W.size]];
+  if (c.filter) eq.push([W.filter, String(c.filter.count), c.filter.diameter + ' mm']);
+  if (c.pump) eq.push([W.pump, String(c.pump.count), f(c.pump.flowEach) + ' m3/h, ' + c.pump.motorKw + ' kW']);
+  for (const [w, n] of [[W.skim, lay.skimmers.length], [W.inlet, lay.inlets.length], [W.drain, lay.drains.length], [W.jet, lay.jets.length]]) if (n > 0) eq.push([w, String(n), '']);
+  const RH = 300, TH = 130, line = (a, b) => out.push({ type: 'line', layer: 'POOL-TABLE', a, b });
+  let y = at[1];
+  for (const [rows, cols] of [[pipes, [2800, 900, 1700, 1500]], [eq, [2800, 900, 2900]]]) {
+    const w = cols.reduce((a, b) => a + b, 0), x0 = at[0];
+    for (let r = 0; r <= rows.length; r++) line([x0, y - r * RH], [x0 + w, y - r * RH]);
+    let x = x0;
+    for (let k = 0; k <= cols.length; k++) { line([x, y], [x, y - rows.length * RH]); x += cols[k] || 0; }
+    rows.forEach((row, r) => { let cx = x0; row.forEach((cell, k) => { if (cell) out.push({ type: 'text', layer: 'POOL-TEXT', at: [cx + 80, y - r * RH - RH / 2], h: TH, s: String(cell), ha: 'left' }); cx += cols[k]; }); });
+    y -= (rows.length + 1) * RH;
+  }
+  return out;
+}
+
+/** Plan and section together, the section under the plan, the pipe and equipment tables to the right of the plan. */
 export function sheetEnts(result, words = {}, fmt = null) {
   const plan = planEnts(result, words, fmt);
   let lowest = Infinity;
   for (const e of plan) for (const p of e.pts || [e.a, e.b, e.at, e.loc].filter(Boolean)) lowest = Math.min(lowest, p[1]);
-  return [...plan, ...sectionEnts(result, { drop: 1750 - lowest, words })];
+  const sec = sectionEnts(result, { drop: 1750 - lowest, words });
+  const box = extent(plan);
+  return [...plan, ...sec, ...tableEnts(result, [box[2] + 1200, box[3]], words)];
 }
 
 /** [x0, y0, x1, y1] of an entity list. */

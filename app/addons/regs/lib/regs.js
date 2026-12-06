@@ -28,7 +28,7 @@ export const FORMAT = 'cadcraft-regulation-pack';
 export const FORMAT_VERSION = 1;
 export const LEVELS = ['country', 'state', 'county', 'city'];
 export const REVIEW_STATES = ['unchecked', 'draft', 'reviewed'];   // weakest first
-export const UNITS = ['mm', 'pct', 'm2', 'count', 'r', 'u', 'ratio'];        // pct = percent of the room's floor area; m2 = square metres; count = how many; r = R-value (h·ft²·°F/Btu); u = U-factor (Btu/h·ft²·°F); ratio = a plain multiple (a bolt edge distance in hole diameters, a road's K value)
+export const UNITS = ['mm', 'pct', 'm2', 'count', 'r', 'u', 'ratio', 'deg'];        // pct = percent of the room's floor area; m2 = square metres; count = how many; r = R-value (h·ft²·°F/Btu); u = U-factor (Btu/h·ft²·°F); ratio = a plain multiple (a bolt edge distance in hole diameters, a road's K value)
 export const OPS = ['<=', '>=', 'between'];
 /** How authoritative a pack is (owner 2026-10-26: every level allowed, each tracked; people choose which levels apply), highest first. */
 export const AUTHORITIES = ['adopted-law', 'government', 'model-code', 'professional', 'community'];
@@ -98,6 +98,14 @@ export const RULES = {
   'draw.scale.listed':       { applies: 'drawing', op: '<=', unit: 'count' },   // viewports at a scale outside the pack's list
   'draw.titleblock.fields':  { applies: 'drawing', op: '>=', unit: 'count' },   // title block fields found on each sheet
   'draw.hatch.metric':       { applies: 'drawing', op: '<=', unit: 'count' },   // hatches whose pattern is drawn in inches
+  // 0.13 FX.722 — UK packs: stair steepness (check.js stairRows), escape travel distance (travel.js) and accessible access (check.js accessRows)
+  'stair.pitch.max':         { applies: 'stair', op: '<=', unit: 'deg' },       // steepest pitch of a flight: the angle of its rise over its going
+  'stair.rise2going.range':  { applies: 'stair', op: 'between', unit: 'mm' },   // twice the rise plus the going (2R + G)
+  'fire.travel.direct.max':  { applies: 'room',  op: '<=', unit: 'mm' },       // straight-line distance from the farthest point of a room to the nearest exit
+  'fire.travel.route.max':   { applies: 'room',  op: '<=', unit: 'mm' },       // distance along the way out (through doors and rooms) from the farthest point of a room to an exit
+  'access.door.width.min':   { applies: 'door',  op: '>=', unit: 'mm' },       // clear width of every door
+  'access.threshold.max':    { applies: 'door',  op: '<=', unit: 'mm' },       // height of a door's threshold above the floor it opens to
+  'access.ramp.gradient.max': { applies: 'ramp', op: '<=', unit: 'pct' },      // steepest ramp gradient, in percent (1 in 12 = 8.33 %)
   // zoning (CivilCraft, check.js zoneRows: setbacks, height, floor area ratio, coverage — against the building masses on a lot)
   'zone.setback.front.min':  { applies: 'zone', op: '>=', unit: 'mm' },
   'zone.setback.side.min':   { applies: 'zone', op: '>=', unit: 'mm' },

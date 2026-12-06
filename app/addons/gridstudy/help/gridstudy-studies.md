@@ -29,7 +29,7 @@ List the devices from the load towards the source: relays with an IEC or IEEE in
 
 ## Solar and battery plant
 
-One year, hour by hour: the array's yield against a load, with a battery that stores the surplus. Open a weather file (.epw) to use real light; without one the year is only a clear-sky shape scaled to the yearly yield you type, and the result says so. **Fill the sizing table** tries the array and battery sizes you list and picks the smallest (or, with your own costs, the cheapest) that covers the share of the load you ask for. It is energy bookkeeping: no ageing, tariffs or grid charging.
+One year, hour by hour: the array's yield against a load, with a battery that stores the surplus. Open a weather file (.epw) to use real light; without one the year is only a clear-sky shape scaled to the yearly yield you type, and the result says so. **Fill the sizing table** tries the array and battery sizes you list and picks the smallest (or, with your own costs, the cheapest) that covers the share of the load you ask for. It is energy bookkeeping: no aging, tariffs or grid charging.
 
 ## IEC 61850 file
 

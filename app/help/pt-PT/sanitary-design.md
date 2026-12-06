@@ -2,7 +2,7 @@
 title: Calcular os caudais de dimensionamento doméstico e verificar o coletor
 summary: Introduza as pessoas e a área que entram em cada caixa de visita de uma rede doméstica; o CivilCraft soma-as rede abaixo, calcula o caudal de ponta com um fator de ponta e a infiltração, e verifica a capacidade e a velocidade de cada coletor.
 keywords: doméstico, coletor, coletor doméstico, águas residuais, caudal de dimensionamento, caudal de ponta, fator de ponta, harmon, babbitt, infiltração, população, capitação, percentagem de enchimento, autolimpeza, velocidade, dimensionamento de coletores, folha de cálculo
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Os caudais de dimensionamento doméstico funcionam na [rede de coletores](topic:pipe-network) quando o seu {{ui:Tipo}} é {{ui:Doméstica}}. Sem nada selecionado, o painel da direita mostra então **Caudais de dimensionamento doméstico**, onde uma rede pluvial mostra a drenagem pluvial.

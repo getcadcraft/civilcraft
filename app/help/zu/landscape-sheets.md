@@ -2,7 +2,7 @@
 title: Amashidi wesikhala esiluhlaza
 summary: Amapulani okutshala, okulinganisa umhlaba nokunisela ngezimpawu zawo, neshidi lemininingwane yezindonga zesigaba, izakhiwo zokufaka ipavumenti nezinyathelo, njenge-PDF eyodwa evela emashidini e-CivilCraft.
 keywords: amashidi wesikhala esiluhlaza, ipulani yokutshala, ipulani yokulinganisa umhlaba, ipulani yokunisela, isimpawu, uhlu lwezitshalo, imininingwane, isigaba sendonga, imininingwane yokufaka ipavumenti, izinyathelo, pdf, ukuphrinta, isethi yomdwebo
-from: 985bade6
+from: 7cba668c
 ---
 
 Isikhala sangaphandle › Okuningi › {{ui:Amashidi wesikhala esiluhlaza…}} senza i-PDF eyodwa ngamashidi okhethile:

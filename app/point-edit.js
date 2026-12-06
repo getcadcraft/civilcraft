@@ -3,7 +3,7 @@
  * point-edit.js — edit one survey point at a time (0.4 V2). No DOM; the Node test drives it (bin/test-civilcraft-points.mjs).
  *
  *   checkPointEdit(points, n, patch) → { ok, point, errors: { field: message }, message }
- *       patch: any of { n, x, y, z, d } as numbers or as typed text ('' elevation = none). Untrusted: the number must be
+ *       patch: any of { n, x, y, z, d, v (a second reading for Cokriging; '' takes it away) } as numbers or as typed text ('' elevation = none). Untrusted: the number must be
  *       1–40 characters and not taken by another point, coordinates finite and |v| < 1e9, an elevation finite and
  *       |z| < 1e6 (or empty), a description ≤ 200 characters (control characters become spaces). `point` is the new
  *       object (never the old one changed). ok false with no errors = nothing changed.
@@ -57,8 +57,18 @@ export function checkPointEdit(points, n, patch = {}) {
     if (v.length > 200) errors.d = t('pt.edit.d.long');
     else next.d = v;
   }
+  if ('v' in patch) {   // 0.13 D9.6: the point's second reading (Cokriging); empty takes it away
+    const raw = patch.v;
+    if (raw === null || (typeof raw === 'string' && raw.trim() === '')) {
+      if (next.blk && next.blk.v !== undefined) { const { v: _gone, ...rest } = next.blk; if (Object.keys(rest).length) next.blk = rest; else delete next.blk; }
+    } else {
+      const v = numberOf(raw);
+      if (!Number.isFinite(v) || Math.abs(v) >= 1e12) errors.v = t('pt.edit.v');
+      else next.blk = { ...(next.blk || {}), v };
+    }
+  }
   if (Object.keys(errors).length) return { ok: false, errors, message: Object.values(errors)[0] };
-  if (next.n === old.n && next.x === old.x && next.y === old.y && next.z === old.z && (next.d || '') === (old.d || '')) return { ok: false, errors: {}, message: '' };
+  if (next.n === old.n && next.x === old.x && next.y === old.y && next.z === old.z && (next.d || '') === (old.d || '') && next.blk?.v === old.blk?.v) return { ok: false, errors: {}, message: '' };
   return { ok: true, index: i, old, point: next, errors: {}, message: '' };
 }
 

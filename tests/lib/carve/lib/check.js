@@ -16,7 +16,7 @@ export function checkProgram(text, limits = {}) {
   let spindle = false, feedSeen = false, px = null, py = null, pz = null, minZ = 0, maxX = -Infinity, minX = Infinity, maxY = -Infinity, minY = Infinity, cuts = 0;
   // perf-finish-11 (PERF.26): `text` may be the program's parts (gcode() → parts, or TextParts), read a line at a time, so a program past one string is
   // checked too; the moves are walked in step with the lines (they come in line order), where a moves.find per line made the check quadratic.
-  let unit = null, mi = 0, i = -1, ended = false, spans = false;
+  let probeAt = null, unit = null, mi = 0, i = -1, ended = false, spans = false;
   for (const raw of gcodeLines(text)) {
     i++;
     const code = raw.replace(/\([^)]*\)/g, '').replace(/;.*$/, '');
@@ -24,6 +24,10 @@ export function checkProgram(text, limits = {}) {
     if (/\bM0?[34]\b/i.test(code)) spindle = true;
     if (/\bM0?5\b/i.test(code)) spindle = false;
     if (/\bF\d/i.test(code)) feedSeen = true;
+    // MW.109: a probe wants a Z-zero line (G10 L20 / G92 with a Z) before the next probe and before the end; a pause with the spindle on is a hazard
+    if (/\bG(?:38\.[2-5]|31)(?!\d)/i.test(code)) { if (probeAt !== null) add('probe-no-plate', probeAt, ''); probeAt = i + 1; }
+    else if (probeAt !== null && (/\bG10\b/i.test(code) && /\bL20\b/i.test(code) && /\bZ/i.test(code) || /\bG92(?![.\d])/i.test(code) && /\bZ/i.test(code))) probeAt = null;
+    if (/\bM0?0(?!\d)/i.test(code) && spindle) add('change-spindle-on', i + 1, raw.trim());
     // the program end, as the old test on the whole text (comments taken out) found it: per line, unless a "(" is left open on its line (then that
     // comment ran into the next lines and the whole text is tested at the end, as before)
     const bare = raw.replace(/\([^)]*\)/g, '');
@@ -46,6 +50,7 @@ export function checkProgram(text, limits = {}) {
     if (z !== null) minZ = Math.min(minZ, z);
     px = x; py = y; pz = z;
   }
+  if (probeAt !== null) add('probe-no-plate', probeAt, '');
   if (!unit) add('nounit', 0, '');
   if (spans) ended = /\bM0?[2]\b|\bM30\b/i.test([...gcodeLines(text)].join('\n').replace(/\([^)]*\)/g, ''));
   if (!ended) add('noend', 0, '');

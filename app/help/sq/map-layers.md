@@ -2,7 +2,7 @@
 title: Shfaq shtresat e hartës nën planimetri
 summary: Vendosni një imazh të gjeoreferencuar, pllaka hartash, një server WMS ose WMTS ose një shërbim harte nën planimetri si kontekst vendi, me cilësimin e internetit, opacitetin, renditjen dhe atribucionin.
 keywords: shtresa harte, sfond harte, hartë bazë, sfond, ajror, ortofoto, imazh, satelit, raster, world file, pgw, jgw, tfw, wld, geotiff, imazh i gjeoreferencuar, xyz, pllaka, hartë slippy, wms, wmts, getcapabilities, shërbim harte, rest, mapserver, imageserver, usgs, national map, atribucion, opacitet
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Shtresat e hartës janë imazhe që vizatohen nën projektin tuaj: një foto ajrore me world file-in e saj, ose harta nga servera në internet. Janë kontekst vendi vetëm në ekran; **nuk** janë në printimet PDF, eksportet DXF ose DWG, ose pamjen 3D.

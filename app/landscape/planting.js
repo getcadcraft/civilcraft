@@ -35,6 +35,7 @@
 
 import { symbolPlan, sizeOf, spacingOf, displayName, mergeLists, symbolOf, cultivarOf, supplyOf, supplyLabel } from './plants.js';
 import { t } from '../i18n.js';
+import { LABEL_STYLES, styleOf, styleLines, placeLabels, labelBox } from './plant-labels.js';   // 0.13 FX.721: label styles and placement
 import { cleanGrading } from './grade.js';
 import { cleanHardscape } from './hardscape.js';
 import { cleanIrrigation } from './irrigation.js';
@@ -61,6 +62,8 @@ const KEY = /^[a-z0-9-]{1,64}$/;
 const SUBKEY = /^[a-z0-9-]{1,40}$/;
 /** LA.6: a placement's cultivar and supplied size, kept only when they look like keys (untrusted). */
 const cvSup = (o) => ({ ...(SUBKEY.test(o?.cv || '') ? { cv: o.cv } : {}), ...(SUBKEY.test(o?.sup || '') ? { sup: o.sup } : {}) });
+/** 0.13 FX.721: a plant's, bed's or hedge's own label style, kept only when it is one of ours. */
+const lblStyle = (o) => (LABEL_STYLES.includes(o?.labelStyle) ? { labelStyle: o.labelStyle } : {});
 
 export function emptyLandscape() { return { palette: [], plants: [], beds: [], hedges: [], grading: [], hardscape: [], show: 'mature', label: '{name}', labels: true }; }
 
@@ -86,7 +89,7 @@ export function cleanLandscape(obj, units, cleanPalette = null) {
   for (const p of list(obj.plants, MAX_PLANTS)) {
     const q = xy(p);
     if (!q || !KEY.test(p.key) || !id(p.id, 'l')) continue;
-    s.plants.push({ id: p.id, key: p.key, ...cvSup(p), ...q, z: fin(p.z) && Math.abs(p.z) < 1e6 ? p.z : null, ...(p.label ? { label: str(p.label, 200) } : {}) });
+    s.plants.push({ id: p.id, key: p.key, ...cvSup(p), ...q, z: fin(p.z) && Math.abs(p.z) < 1e6 ? p.z : null, ...(p.label ? { label: str(p.label, 200) } : {}), ...lblStyle(p) });
   }
   for (const b of list(obj.beds, MAX_BEDS)) {
     const pts = list(b?.pts, 5000).map(xy).filter(Boolean);
@@ -94,13 +97,13 @@ export function cleanLandscape(obj, units, cleanPalette = null) {
     const mix = list(b.mix, 20).filter((m) => m && KEY.test(m.key) && fin(m.pct) && m.pct > 0 && m.pct <= 100).map((m) => ({ key: m.key, pct: m.pct, ...cvSup(m) }));
     if (!mix.length) continue;
     s.beds.push({ id: b.id, name: str(b.name) || t('ls.bed.default'), pts, mix, spacing: fin(b.spacing) && b.spacing >= 0.05 && b.spacing <= 50 ? b.spacing : null,
-      pattern: b.pattern === 'square' ? 'square' : 'triangular', angle: fin(b.angle) ? ((b.angle % 360) + 360) % 360 : 0, seed: Number.isInteger(b.seed) ? b.seed >>> 0 : 1, ...kept(b, { mix }), ...(cleanLink(b.link) ? { link: cleanLink(b.link) } : {}) });
+      pattern: b.pattern === 'square' ? 'square' : 'triangular', angle: fin(b.angle) ? ((b.angle % 360) + 360) % 360 : 0, seed: Number.isInteger(b.seed) ? b.seed >>> 0 : 1, ...lblStyle(b), ...kept(b, { mix }), ...(cleanLink(b.link) ? { link: cleanLink(b.link) } : {}) });
   }
   for (const h of list(obj.hedges, MAX_BEDS)) {
     const pts = list(h?.pts, 5000).map(xy).filter(Boolean);
     if (pts.length < 2 || !id(h.id, 'l') || !KEY.test(h.key)) continue;
     s.hedges.push({ id: h.id, name: str(h.name) || t('ls.hedge.default'), pts, key: h.key, ...cvSup(h), spacing: fin(h.spacing) && h.spacing >= 0.05 && h.spacing <= 50 ? h.spacing : null,
-      rows: h.rows === 2 ? 2 : 1, rowGap: fin(h.rowGap) && h.rowGap > 0 && h.rowGap <= 10 ? h.rowGap : 0.4, ...kept(h, { key: h.key }), ...(cleanLink(h.link) ? { link: cleanLink(h.link) } : {}) });
+      rows: h.rows === 2 ? 2 : 1, rowGap: fin(h.rowGap) && h.rowGap > 0 && h.rowGap <= 10 ? h.rowGap : 0.4, ...lblStyle(h), ...kept(h, { key: h.key }), ...(cleanLink(h.link) ? { link: cleanLink(h.link) } : {}) });
   }
   s.grading = cleanGrading(obj.grading, units);   // LD.3 (grade.js)
   s.hardscape = cleanHardscape(obj.hardscape, units);   // LD.4 (hardscape.js)
@@ -118,6 +121,7 @@ export function cleanLandscape(obj, units, cleanPalette = null) {
   if (obj.show === 'plant') s.show = 'plant';
   if (typeof obj.label === 'string') s.label = str(obj.label, 200) || '{name}';
   if (obj.labels === false) s.labels = false;
+  if (LABEL_STYLES.includes(obj.labelStyle) && obj.labelStyle !== 'text') s.labelStyle = obj.labelStyle;   // 0.13 FX.721: the project's default label style
   return s;
 }
 
@@ -354,11 +358,22 @@ export function sceneItems(ls, index, units, { unitPerMm: upm = null, lang = 'en
     }
   };
   const labelMm = 2.2;
+  // 0.13 FX.721: label styles. Plant labels are collected and placed together at the end, so dense planting does not overlap;
+  // bed, area and hedge labels stay where they are and the plant labels keep clear of them.
+  const hU = labelMm * unitPerMm, reqs = [], fixed = [];
+  let counts = null;
+  const countOf = (key) => { if (!counts) { counts = new Map(); for (const q of placed(ls, index, units)) counts.set(q.key, (counts.get(q.key) || 0) + 1); } return counts.get(key) || 0; };
+  const linesFor = (style, template, sp, qty, o = {}) => (style === 'text' ? [labelText(template, sp, { qty, lang, ...o })] : styleLines(style, { key: sp.key, name: displayName(sp, lang), botanical: sp.botanical, qty, text: '' }));
+  const fixedBox = (lines, cx, cy, middle = true) => { const b = labelBox(lines, hU, cx, cy, 'left'), w = b.x1 - b.x0, n = lines.length; fixed.push(middle ? { x0: cx - w / 2, x1: cx + w / 2, y1: cy + hU * 0.7, y0: cy - (n - 1) * 1.5 * hU - hU * 0.7 } : { x0: cx - w / 2, x1: cx + w / 2, y1: cy + hU * 1.1, y0: cy - hU * 0.3 }); };
   for (const p of ls.plants) {
     const sp = index.get(p.key);
     if (!sp) { items.push({ layer: 'L-PLNT-TEXT', kind: 'text', x: p.x, y: p.y, mm: labelMm, rot: 0, text: '?' + p.key, align: 'center', middle: true }); continue; }
     put(sp, p.x, p.y);
-    if (ls.labels) items.push({ layer: 'L-PLNT-TEXT', kind: 'text', x: p.x + (sizeOf(sp, show).s / 2) * sc * 0.75, y: p.y + (sizeOf(sp, show).s / 2) * sc * 0.75, mm: labelMm, rot: 0, text: p.label || labelText(ls.label, sp, { which: show, lang, cv: p.cv, sup: p.sup }), align: 'left' });
+    if (ls.labels) {
+      const style = styleOf(p, ls);
+      const lines = p.label ? [p.label] : style === 'text' ? [labelText(ls.label, sp, { which: show, lang, cv: p.cv, sup: p.sup })] : linesFor(style, ls.label, sp, style === 'keycount' ? countOf(p.key) : 1);
+      reqs.push({ id: p.id, ax: p.x, ay: p.y, r: (sizeOf(sp, show).s / 2) * sc, lines, leader: style === 'keyleader' });
+    }
   }
   for (const b of ls.beds) {
     items.push({ layer: 'L-PLNT-BEDS', kind: 'poly', pts: b.pts, closed: true });
@@ -368,7 +383,9 @@ export function sceneItems(ls, index, units, { unitPerMm: upm = null, lang = 'en
     if (!tiny) for (const q of f.pts) { const sp = index.get(q.key); if (sp) put(sp, q.x, q.y, small); }
     if (ls.labels) {
       const cx = b.pts.reduce((v, p) => v + p.x, 0) / b.pts.length, cy = b.pts.reduce((v, p) => v + p.y, 0) / b.pts.length;
-      const lines = b.mix.map((m, i) => { const sp = index.get(m.key); return sp ? labelText(m.cv ? '{qty} {name} {cultivar}' : '{qty} {name}', sp, { qty: f.mixCounts?.[i] ?? f.counts[m.key] ?? 0, lang, cv: m.cv, sup: m.sup }) : '?' + m.key; });
+      const bs = styleOf(b, ls);
+      const lines = b.mix.flatMap((m, i) => { const sp = index.get(m.key); return sp ? linesFor(bs, m.cv ? '{qty} {name} {cultivar}' : '{qty} {name}', sp, f.mixCounts?.[i] ?? f.counts[m.key] ?? 0, { cv: m.cv, sup: m.sup }) : ['?' + m.key]; });
+      fixedBox(lines, cx, cy);
       lines.forEach((text, i) => items.push({ layer: 'L-PLNT-TEXT', kind: 'text', x: cx, y: cy - i * labelMm * 1.5 * unitPerMm, mm: labelMm, rot: 0, text, align: 'center', middle: true }));
     }
   }
@@ -379,7 +396,8 @@ export function sceneItems(ls, index, units, { unitPerMm: upm = null, lang = 'en
     if (ls.labels) {
       const cx = a.pts.reduce((v, p) => v + p.x, 0) / a.pts.length, cy = a.pts.reduce((v, p) => v + p.y, 0) / a.pts.length;
       const lines = [a.name + ' ' + (units === 'm' ? t('ls.area.m', { a: region.area.toFixed(1) }) : t('ls.area.ft', { a: region.area.toFixed(0) })),
-        ...a.mix.map((m, i) => { const sp = index.get(m.key); return sp ? labelText(m.cv ? '{qty} {name} {cultivar}' : '{qty} {name}', sp, { qty: fill.mixCounts?.[i] ?? 0, lang, cv: m.cv, sup: m.sup }) : '?' + m.key; })];
+        ...a.mix.flatMap((m, i) => { const sp = index.get(m.key); return sp ? linesFor(styleOf(a, ls), m.cv ? '{qty} {name} {cultivar}' : '{qty} {name}', sp, fill.mixCounts?.[i] ?? 0, { cv: m.cv, sup: m.sup }) : ['?' + m.key]; })];
+      fixedBox(lines, cx, cy);
       lines.forEach((text, i) => items.push({ layer: 'L-PLNT-TEXT', kind: 'text', x: cx, y: cy - i * labelMm * 1.5 * unitPerMm, mm: labelMm, rot: 0, text, align: 'center', middle: true }));
     }
   }
@@ -389,7 +407,17 @@ export function sceneItems(ls, index, units, { unitPerMm: upm = null, lang = 'en
     if (!sp) continue;
     const f = hedgeFill(h, index, units), w = (sizeOf(sp, show).s / 2) * sc;
     for (const side of [-1, 1]) items.push({ layer: 'L-PLNT-HDGE', kind: 'poly', pts: offsetLine(h.pts, side * (w + (h.rows === 2 ? h.rowGap / um / 2 : 0))) });
-    if (ls.labels) { const m = h.pts[Math.floor((h.pts.length - 1) / 2)]; items.push({ layer: 'L-PLNT-TEXT', kind: 'text', x: m.x, y: m.y + w * 1.6, mm: labelMm, rot: 0, text: labelText('{qty} {name}', sp, { qty: f.pts.length, lang }), align: 'center' }); }
+    if (ls.labels) {
+      const m = h.pts[Math.floor((h.pts.length - 1) / 2)], lines = linesFor(styleOf(h, ls), '{qty} {name}', sp, f.pts.length);
+      fixedBox(lines, m.x, m.y + w * 1.6, false);
+      lines.forEach((text, i) => items.push({ layer: 'L-PLNT-TEXT', kind: 'text', x: m.x, y: m.y + w * 1.6 - i * 1.25 * hU, mm: labelMm, rot: 0, text, align: 'center' }));
+    }
+  }
+  if (reqs.length) {
+    for (const r of placeLabels(reqs, { h: hU, fixed })) {
+      r.lines.forEach((text, i) => items.push({ layer: 'L-PLNT-TEXT', kind: 'text', x: r.x, y: r.y - i * 1.25 * hU, mm: labelMm, rot: 0, text, align: r.align }));
+      if (r.leader) items.push({ layer: 'L-PLNT-TEXT', kind: 'poly', pts: [r.leader.from, r.leader.to] });
+    }
   }
   return items;
 }

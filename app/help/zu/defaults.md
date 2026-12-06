@@ -2,7 +2,7 @@
 title: Amanani okuqala nezibambi
 summary: Wonke amanani i-CivilCraft eqala ngawo, ezeprojekthi entsha, ukubonisa, imizila, amapedi, amakhoridoro, amanethiwekhi amapayipi, imithamo namapulothi, nokuthi yiziphi izibambi okufanele uzishintshe.
 keywords: amanani okuqala, izilungiselelo, okuzenzakalelayo, izibambi, amazinga edizayini, izindinganiso, imithetho, izimfuneko
-from: fbfc7432
+from: efcc520b
 ---
 
 I-CivilCraft ayinangxoxo yezilungiselelo noma isifanekiso. Lawa yimanani izinto eziqala ngawo. Amanani amakwe ngokuthi **ibambi** awathathwanga kunoma yisiphi isitandade: uwashintshe ngezindinganiso zeprojekthi yakho ngaphambi kokuthembela kusheki noma kunani.

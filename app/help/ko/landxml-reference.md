@@ -2,7 +2,7 @@
 title: LandXML: 읽고 쓰는 내용
 summary: CivilCraft가 읽고 쓰는 LandXML 1.2 요소와 속성을 요소별로 나열하고, 건너뛰는 모든 것을 설명합니다.
 keywords: landxml, xml, cgpoints, 지표면, tin, 단절선, 경계, 선형, coordgeom, 종단면도, profalign, pvi, paracurve, pipenetworks, struct, 관, planfeatures, planfeature, 피처 선, 스키마
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft는 공식 네임스페이스와 스키마 위치를 사용해 LandXML 1.2를 씁니다. 루트 요소가 `LandXML`인 모든 파일을 읽으며, 아래 요소를 이름으로 가져옵니다(네임스페이스 접두사는 무시하며, 버전은 확인하지 않습니다). XML 읽기 도구는 표준 엔터티 다섯 개와 숫자 문자 참조만 받아들이며, DTD나 외부 파일을 결코 불러오지 않습니다. 단계는 [LandXML 교환](topic:landxml)을 참고하십시오.

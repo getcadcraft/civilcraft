@@ -2,7 +2,7 @@
 title: Schatten, Solarertrag und Außenkomfort
 summary: Untersuchen Sie den Schatten Ihrer Baukörper über einen Tag oder eine Jahreszeit, sehen Sie eine Animation davon, berechnen Sie, wie viel Strom Solarmodule auf Dächern und Wänden in einem typischen Jahr erzeugen würden, sehen Sie, wie angenehm die Straße neben einem Gebäude ist (UTCI), und erhalten Sie eine orientierende Angabe zum Windkomfort für Fußgänger.
 keywords: Schattenstudie, Schatten, Sonnenstunden, Animation, solar, PV, Photovoltaik, Module, Ertrag, kWh, EPW, Wetterdatei, UTCI, thermischer Komfort, Außenkomfort, Hitzestress, Wind
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Der Bereich **Umgebung** steht unter **Sonnenstunden** in den **Eigenschaften** eines Baukörpers. Er verwendet die Baukörper, die Sie gezeichnet haben, als Gebäude.

@@ -2,7 +2,7 @@
 title: Veetorustikud: rõhud, vooluhulgad ja tuletõrje vooluhulk
 summary: Joonista plaanile survevõrk sõlmedest, veehoidlatest, paakidest, torudest, pumpadest ja rõhku alandavatest ventiilidest; CivilCraft arvutab rõhukõrgused, rõhud ja vooluhulgad (Hazen–Williams, silmustatud võrgud), tuletõrjeks saadaoleva vooluhulga ning päevase tarbimise. Katsefunktsioon; iga tulemus vajab inseneri kontrolli.
 keywords: vesi, veetorustik, veevarustus, survevõrk, survetoru, silmustatud võrk, hazen-williams, C-tegur, rõhukadu, jääkrõhk, tuletõrje vooluhulk, tuletõrjehüdrant, tarbimine, sõlm, veehoidla, paak, pump, pumba kõver, rõhku alandav ventiil, PRV, tagasilöögiklapp, pikaajaline periood, EPANET, inp, kiirus
-from: df46bf6d
+from: e698139e
 ---
 
 Veetorustikud on ala survepool: torud, mis on alati täis, ning vett surutakse läbi veehoidla, paagi või pumba abil. CivilCraft arvutab igas sõlmes rõhukõrgused ja rõhud ning igas torus vooluhulga, sealhulgas silmustatud võrkudes, kus veel on rohkem kui üks tee. Funktsioon on laboris, kuni seda kontrollitakse.

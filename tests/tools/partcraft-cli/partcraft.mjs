@@ -18,7 +18,7 @@
  *   partcraft to-script <part> -o <x.pcscript>         part → script (STEP of imports written beside it) [--exact]
  *   partcraft rollback  <part> [<feature> | --steps n] move the rollback bar back (default one feature)
  *   partcraft forward   <part> [--steps n | --end]     move it forward
- *   partcraft check     <part> [--strict]              the operator-discipline lint
+ *   partcraft check     <part> [--strict]              the operator-discipline lint; a failed `expect` line of the part is an error (exit 1)
  *   partcraft run       <script.craft|.lua>            run a CraftScript (or Lua) script in Node (docs/apps/craftscript.md)
  *                       [--part file] [--load name=file …] [--save-ws out.h5|.json] [--budget steps] [--lib dir]
  *
@@ -43,6 +43,7 @@ const P = await import(DEV + 'part.js');
 const PR = await import(DEV + 'params.js');
 const PP = await import(DEV + 'params-part.js');
 const SC = await import(DEV + 'script.js');
+const EX = await import(DEV + 'expect.js');   // 0.13 MW.52
 const S = await import(DEV + 'sketch.js');
 const { solveSketch } = await import(DEV + 'solver.js');
 const { literal, formatNumber } = await import(DEV + 'expr.js');
@@ -214,6 +215,12 @@ const commands = {
     });
     say(`Parameters: ${rep.vars.length}, equations: ${rep.links.length}. ${data.rollback}`);
     if (data.solid) { const s = data.solid; const size = s.bbox ? s.bbox.max.map((v, i) => fmt(+(v - s.bbox.min[i]).toFixed(6))).join(' × ') : '—'; say(`Solid (${data.kernel} kernel): volume ${s.volume.toFixed(6)} mm³, area ${s.area.toFixed(4)} mm², size ${size} mm, ${s.bodies} bod${s.bodies === 1 ? 'y' : 'ies'}.`); }
+    if (part.expects && part.expects.length) {   // 0.13 MW.52
+      const res = built ? EX.evaluateExpects(part, built) : [];
+      data.expects = part.expects.map((e, i) => ({ id: e.id, what: EX.describe(e, PR.evaluateVars(part.params || PR.emptyParams()).values), ok: res[i] ? res[i].ok : null, value: res[i] ? res[i].value : null, text: res[i] ? res[i].text : null }));
+      say(`Expectations: ${data.expects.length}${built ? '' : ' (not built: --no-build)'}`);
+      for (const x of data.expects) say(`  ${x.ok === true ? 'met       ' : x.ok === false ? 'NOT MET   ' : 'not measured'.padEnd(10)} ${x.text || x.what}`);
+    }
     if (note) say(note);
     for (const w of L.warnings) say('warning: ' + w);
     finish(fails.length ? 1 : 0, data);
@@ -589,6 +596,7 @@ async function lint(part, opt) {
     const { k, r } = await regen(pt, opt);
     kernelKind = k.kind; note = k.note;
     for (const x of failing(pt, r)) add('error', 'build', x.feature, `does not build: ${x.message}`);
+    if (pt.expects && pt.expects.length && r.stats) for (const x of EX.failed(EX.evaluateExpects(pt, r))) add('error', 'expect', 'expect ' + x.expect.id, x.text);   // 0.13 MW.52
   } else if (opt['no-build']) note = 'Not built (--no-build): features that fail to build are not reported.';
   return { findings, kernel: kernelKind, note };
 }

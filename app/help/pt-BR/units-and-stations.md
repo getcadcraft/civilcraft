@@ -2,7 +2,7 @@
 title: Unidades, estacas e formatos de número
 summary: Projetos em pés e em metros, como estacas, greides, taludes, rumos, áreas, volumes e diâmetros de tubo são escritos e digitados, e o que mudar de unidades faz.
 keywords: digitar um comprimento, aritmética, calculadora, soma, fração, pés e polegadas, 4+7/16, unidades, pés, pés de agrimensura dos EUA, metros, métrico, imperial, formato de estaca, estaqueamento, greide, porcentagem, talude, h:v, rumo, jardas cúbicas, diâmetro
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Unidades do projeto

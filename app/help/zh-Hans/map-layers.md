@@ -2,7 +2,7 @@
 title: 在平面图下显示地图图层
 summary: 将带地理参照的图片、地图瓦片、WMS 或 WMTS 服务器或地图服务放在平面图下作为场地背景，并设置互联网选项、不透明度、顺序和署名。
 keywords: 地图图层, 底图, 背景, 航拍, 正射影像, 影像, 卫星, 栅格, 世界文件, pgw, jgw, tfw, wld, geotiff, 地理参照图像, xyz, 瓦片, wms, wmts, getcapabilities, 地图服务, rest, mapserver, imageserver, usgs, 国家地图, 署名, 不透明度
-from: 32d7718e
+from: 78d2f37f
 ---
 
 地图图层是绘制在设计下方的图片：带世界文件的航拍照片，或来自互联网服务器的地图。它们仅作为屏幕上的场地背景：**不会**出现在 PDF 打印、DXF 或 DWG 导出或三维视图中。

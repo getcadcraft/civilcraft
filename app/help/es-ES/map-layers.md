@@ -2,7 +2,7 @@
 title: Mostrar capas de mapa bajo la planta
 summary: Coloque una imagen georreferenciada, teselas de mapa, un servidor WMS o WMTS o un servicio de mapas bajo la planta como contexto del emplazamiento, con el ajuste de internet, la opacidad, el orden y la atribución.
 keywords: capas de mapa, mapa base, fondo, aérea, ortofoto, imágenes, satélite, ráster, archivo de georreferenciación, pgw, jgw, tfw, wld, geotiff, imagen georreferenciada, xyz, teselas, mapa en mosaico, wms, wmts, getcapabilities, servicio de mapas, rest, mapserver, imageserver, usgs, national map, atribución, opacidad
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Las capas de mapa son imágenes que se dibujan bajo su diseño: una foto aérea con su archivo de georreferenciación, o mapas de servidores de internet. Son solo contexto del emplazamiento en pantalla: **no** aparecen en las impresiones PDF, en las exportaciones DXF o DWG, ni en la vista 3D.

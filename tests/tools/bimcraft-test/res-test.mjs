@@ -834,6 +834,195 @@ export async function resMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, arg
       const id = a2.OpenModel(saved.terrain);
       ok(a2.GetLineIDsWithType(id, Wi.IFCGEOGRAPHICELEMENT).size() === 2 && a2.GetLineIDsWithType(id, Wi.IFCTRIANGULATEDFACESET).size() >= 2, 'web-ifc (oracle): the ground, the pad, their triangulated bodies');
     } catch (e) { console.log('  --   web-ifc not installed: oracle check skipped'); }
+
+    // ---- 0.13 FX.719 P1: thickness body, base mode, ground detail, thinReport ----
+    console.log('== FX.719 P1 terrain: constant thickness, ground detail, thinning report');
+    {
+      const { ed: e5 } = await building({ loops: [B] });
+      const w5 = () => new ModelWriter(e5.W, e5.api, e5.mid);
+      ok(TR.TERRAIN_LIMITS.points === 100000 && TR.TERRAIN_LIMITS.max === 200000 && TR.TERRAIN_LIMITS.choices.join() === '20000,50000,100000,200000', 'FX.719 the ground detail choices 20k / 50k / 100k (default) / 200k');
+      ok(TR.clampDetail(5e6) === 200000 && TR.clampDetail(10) === 1000 && TR.clampDetail(undefined) === 100000 && TR.clampDetail(50000) === 50000, 'FX.719 the detail is clamped to 1,000 .. 200,000');
+      // a sloping ground: z = x / 10, 40 x 30 m, 1 m grid (41 x 31 points)
+      const flat = [];
+      for (let x = -20000; x <= 20000; x += 1000) for (let y = -15000; y <= 15000; y += 1000) flat.push({ x, y, z: x / 10 });
+      e5.modelChange(TR.placeTerrain({ points: flat, source: 'points', interval: 500 }));
+      let t5 = TR.readTerrain(w5());
+      ok(t5.baseMode === 'below' && near(t5.baseDepth, 1000, 1e-6) && t5.read === flat.length && t5.kept === flat.length && t5.thinRms === 0 && t5.detail === 100000, 'FX.719 defaults: Body "below" 1000 under the lowest point, read = kept, detail 100000');
+      const bodyZ = async () => {
+        const eng = await quiet(IfcModel.create)(WebIFC, null), m = await quiet((b) => eng.load(b))(e5.save());
+        const C5 = eng.api.GetCoordinationMatrix(m.modelID);
+        let lo = Infinity, hi = -Infinity;
+        for (const b of m.batches) for (let i = 0; i < b.elems.ids.length; i++) if (b.elems.ids[i] === t5.id) for (let v = b.elems.v0[i]; v < b.elems.v0[i] + b.elems.vn[i]; v++) { const z = b.positions[v * 3 + 1] * 1000 - C5[13] * 1000; lo = Math.min(lo, z); hi = Math.max(hi, z); }
+        return { lo, hi };
+      };
+      let bz = await bodyZ();
+      ok(near(bz.lo, -2000 - 1000, 2) && near(bz.hi, 2000, 2), 'FX.719 below mode: body from 1000 under the lowest ground point (' + bz.lo.toFixed(0) + ') up to the ground (' + bz.hi.toFixed(0) + ')');
+      // constant thickness 300
+      e5.modelChange(TR.changeTerrain(t5.guid, { baseMode: 'thickness', thickness: 300 }));
+      t5 = TR.readTerrain(w5());
+      ok(t5.baseMode === 'thickness' && near(t5.thickness, 300, 1e-6), 'FX.719 Body = constant thickness 300 stored in CadCraft_Terrain (BaseMode, Thickness)');
+      bz = await bodyZ();
+      ok(near(bz.lo, -2000 - 300, 2) && near(bz.hi, 2000, 2), 'FX.719 thickness mode: the body follows the ground, a constant 300 under it (z ' + bz.lo.toFixed(0) + ' .. ' + bz.hi.toFixed(0) + ')');
+      const q5 = txtOf(e5), area = 40000 * 30000;
+      const qv = (nm) => Number((q5.match(new RegExp("IFCQUANTITYVOLUME\\('" + nm + "',\\$,\\$,([0-9.eE+-]+)")) || [])[1]);
+      const qa = (nm) => Number((q5.match(new RegExp("IFCQUANTITYAREA\\('" + nm + "',\\$,\\$,([0-9.eE+-]+)")) || [])[1]);
+      ok(near(qa('GrossArea'), area / 1e6, 0.01) && qa('SurfaceArea') > qa('GrossArea') && near(qv('Volume'), area * 300 / 1e9, 0.05), 'FX.719 Qto_TerrainBaseQuantities: plan area ' + qa('GrossArea') + ' m2, surface area, volume = area x 300 mm = ' + qv('Volume') + ' m3');
+      // a pad still works in thickness mode (the thickness is kept)
+      // save and reopen: base mode and thickness come back
+      const saved5 = e5.save();
+      const e7 = await quiet(IfcModel.create)(WebIFC, null); await quiet((b) => e7.load(b))(saved5);
+      const ed7 = new (await import(path.join(APP, 'ifc-edit.js'))).IfcEditor(WebIFC, e7);
+      const t7 = TR.readTerrain(new ModelWriter(ed7.W, ed7.api, ed7.mid));
+      ok(t7 && t7.baseMode === 'thickness' && near(t7.thickness, 300, 1e-6) && t7.kept === flat.length, 'FX.719 save and reopen: BaseMode thickness / 300 / Kept all come back');
+      let kt = ''; try { e5.modelChange(TR.changeTerrain(t5.guid, { baseMode: 'below', baseDepth: 2500 })); } catch (e) { kt = e.key; }
+      t5 = TR.readTerrain(w5()); bz = await bodyZ();
+      ok(kt === '' && t5.baseMode === 'below' && near(bz.lo, -2000 - 2500, 2), 'FX.719 back to below mode with 2500: the body goes down to ' + bz.lo.toFixed(0));
+      e5.undo(); e5.undo();
+      // detail clamp and thinReport: 30,000 random points over 100 x 100 m, detail 20,000
+      let seed5 = 7; const rnd5 = () => (seed5 = (seed5 * 16807) % 2147483647) / 2147483647;
+      const many = []; for (let i = 0; i < 30000; i++) { const x = (rnd5() - 0.5) * 100000, y = (rnd5() - 0.5) * 100000; many.push({ x, y, z: 2000 * Math.sin(x / 9000) + 1500 * Math.cos(y / 7000) }); }
+      const { ed: e8 } = await building({ loops: [B] });
+      const r8 = e8.modelChange(TR.placeTerrain({ points: many, source: 'points', detail: 20000 }));
+      void r8;
+      const t8 = TR.readTerrain(new ModelWriter(e8.W, e8.api, e8.mid));
+      ok(t8.detail === 20000 && t8.read === 30000 && t8.kept <= 20000 && t8.kept > 8000 && t8.thinRms > 0 && t8.thinMax >= t8.thinRms, 'FX.719 thinReport: read 30000, kept ' + t8.kept + ' (cap 20000), RMS ' + t8.thinRms.toFixed(0) + ' mm, largest ' + t8.thinMax.toFixed(0) + ' mm');
+      const rr = TR.thinReport(many, TR.buildGround({ points: TR.thinToGrid(many, 1000) }).surface);
+      ok(rr.read === 30000 && rr.kept < 30000 && rr.rms > 0 && rr.max >= rr.rms, 'FX.719 thinReport(all, surface) returns { read, kept, rms, max }');
+      const { ed: e9 } = await building({ loops: [B] });
+      e9.modelChange(TR.placeTerrain({ points: many, source: 'points', detail: 50000 }));
+      const t9 = TR.readTerrain(new ModelWriter(e9.W, e9.api, e9.mid));
+      ok(t9.kept === 30000 && t9.thinRms === 0, 'FX.719 detail 50,000 keeps all 30,000 points (nothing thinned)');
+      const { ed: e10 } = await building({ loops: [B] });
+      e10.modelChange(TR.placeTerrain({ points: many, source: 'points', detail: 9e9 }));
+      ok(TR.readTerrain(new ModelWriter(e10.W, e10.api, e10.mid)).detail === 200000, 'FX.719 an absurd detail is clamped to 200,000');
+      // a TIN with its own faces: kept up to the detail, rebuilt above it
+      const g2 = TR.buildGround({ points: flat }).surface.toFaces();
+      const { ed: e11 } = await building({ loops: [B] });
+      e11.modelChange(TR.placeTerrain({ points: g2.pts, faces: g2.faces, source: 'landxml', detail: 100000 }));
+      ok(TR.readTerrain(new ModelWriter(e11.W, e11.api, e11.mid)).faces.length === g2.faces.length, 'FX.719 a LandXML TIN under the detail keeps its own faces');
+      const { ed: e12 } = await building({ loops: [B] });
+      e12.modelChange(TR.placeTerrain({ points: g2.pts, faces: g2.faces, source: 'landxml', detail: 1000 }));
+      const t12 = TR.readTerrain(new ModelWriter(e12.W, e12.api, e12.mid));
+      ok(t12.read === flat.length && t12.kept <= 1000 && t12.kept > 100, 'FX.719 a TIN over the detail is rebuilt from thinned points and reported (read ' + t12.read + ', kept ' + t12.kept + ')');
+    }
+
+    // ---- 0.13 FX.719: the file route's thinning cell follows the Ground detail ----
+    {
+      let sd = 99; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      const dense = []; for (let i = 0; i < 400000; i++) dense.push({ x: rn() * 30, y: rn() * 20, z: rn() });   // a 30 x 20 m scan, metres
+      const gcD = TR.groundCell(dense, 100000, 1000), kD = TR.thinToGrid(dense, gcD.cell).length;
+      ok(near(gcD.m, Math.sqrt(600 / 100000), 2e-3) && kD > 50000 && kD <= 110000, 'FX.719 a dense 30 x 20 m scan at detail 100,000: cell ' + gcD.m.toFixed(3) + ' m, ' + kD + ' points kept (a fixed 1 m cell gave ' + TR.thinToGrid(dense, 1).length + ')');
+      const sparse = []; for (let i = 0; i < 60000; i++) sparse.push({ x: rn() * 700, y: rn() * 700, z: rn() });
+      const gcS = TR.groundCell(sparse, 100000, 1000);
+      ok(gcS.m === 1 && gcS.cell === 1 && TR.thinToGrid(sparse, gcS.cell).length === TR.thinToGrid(sparse, 1).length, 'FX.719 a big 700 x 700 m site: the cell stays 1 m, exactly as before');
+      ok(TR.groundCell([{ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 0 }], 200000, 1000).m === 0.05, 'FX.719 the cell never goes under 0.05 m');
+      const gcF = TR.groundCell([{ x: 0, y: 0, z: 0 }, { x: 98.4252, y: 65.6168, z: 0 }], 100000, 304.8);   // feet: 30 x 20 m
+      ok(near(gcF.m, Math.sqrt(600 / 100000), 2e-4) && near(gcF.cell, gcF.m * 1000 / 304.8, 1e-9), 'FX.719 a file in feet: the cell comes back in feet');
+    }
+
+    // ---- 0.13 FX.719 P2: terrain sub-regions ----
+    console.log('== FX.719 P2 terrain regions');
+    {
+      const RG = await import(path.join(APP, 'res-terrain-regions.js'));
+      const { ed: e6, levels: lv6 } = await building({ loops: [B] });
+      const w6 = () => new ModelWriter(e6.W, e6.api, e6.mid);
+      const sv6 = []; for (let x = -20000; x <= 20000; x += 2500) for (let y = -15000; y <= 15000; y += 2500) sv6.push({ x, y, z: x / 10 - 200 });
+      let kr = ''; try { e6.modelChange(RG.placeRegion({ points: [[10000, -1500], [14000, -1500], [14000, 1500], [10000, 1500]], kind: 'lawn' })); } catch (e) { kr = e.key; }
+      ok(kr === 'res.err.noterrain', 'FX.719 a region with no ground: refused');
+      e6.modelChange(TR.placeTerrain({ points: sv6, source: 'points', interval: 500 }));
+      e6.modelChange(TR.placePad({ level: lv6[0].guid, seed: [0, 0] }));
+      const lawn = [[10000, -1500], [14000, -1500], [14000, 1500], [10000, 1500]], gravel = [[4200, -1000], [5200, -1000], [5200, 1000], [4200, 1000]];
+      e6.modelChange(RG.placeRegion({ points: lawn, kind: 'lawn', name: 'Front lawn' }));
+      e6.modelChange(RG.placeRegion({ points: gravel, kind: 'gravel' }));
+      let rg = RG.readRegions(w6());
+      let tx = txtOf(e6);
+      ok(rg.length === 2 && rg.map((x) => x.kind).sort().join() === 'gravel,lawn' && rg.every((x) => near(x.depth, 150, 1e-6)) && /IFCGEOGRAPHICELEMENT\([^;]*'Terrain region'[^;]*\.USERDEFINED\.\)/.test(tx), 'FX.719 two regions: IfcGeographicElement .USERDEFINED. ObjectType "Terrain region", CadCraft_TerrainRegion kind / depth 150 / points read back');
+      const lw = rg.find((x) => x.kind === 'lawn');
+      ok(lw.name === 'Front lawn' && lw.points.length === 4 && near(lw.points[0][0], 10000, 1e-3) && lw.source === 'bim', 'FX.719 the lawn: its name and its corners (world mm) come back');
+      const qty = (nm, which) => { const m = [...tx.matchAll(new RegExp("IFCQUANTITY" + which + "\\('" + nm + "',\\$,\\$,([0-9.eE+-]+)", 'g'))].map((x) => Number(x[1])); return m; };
+      const slopeArea = 12 * Math.sqrt(1 + 0.01);
+      ok(qty('GrossArea', 'AREA').some((a) => near(a, 12, 0.01)) && qty('SurfaceArea', 'AREA').some((a) => near(a, slopeArea, 0.02)) && qty('Volume', 'VOLUME').some((v) => near(v, 12 * 0.15, 0.005)), 'FX.719 the lawn on the 1:10 slope: 12 m2 plan, ' + slopeArea.toFixed(3) + ' m2 on the slope, 1.8 m3 at 150 mm (hand numbers)');
+      const regionTop = async (guid) => {
+        const id = RG.readRegions(w6()).find((x) => x.guid === guid).id;
+        const eng = await quiet(IfcModel.create)(WebIFC, null), m = await quiet((b) => eng.load(b))(e6.save());
+        const C6 = eng.api.GetCoordinationMatrix(m.modelID);
+        let hi = -Infinity, lo = Infinity;
+        for (const b of m.batches) for (let i = 0; i < b.elems.ids.length; i++) if (b.elems.ids[i] === id) for (let v = b.elems.v0[i]; v < b.elems.v0[i] + b.elems.vn[i]; v++) { const z = b.positions[v * 3 + 1] * 1000 - C6[13] * 1000; hi = Math.max(hi, z); lo = Math.min(lo, z); }
+        return { hi, lo };
+      };
+      const gv = rg.find((x) => x.kind === 'gravel');
+      let top = await regionTop(gv.guid);
+      ok(near(top.hi, -8 * IN + 3, 2) && near(top.hi - top.lo, 150 + 0, 6), 'FX.719 the gravel on the building pad: its top is 3 mm over the pad (' + top.hi.toFixed(1) + '), 150 mm thick');
+      const lt = await regionTop(lw.guid);
+      ok(lt.hi - lt.lo > 150 + 300, 'FX.719 the lawn follows the slope (its body rises ' + (lt.hi - lt.lo - 150).toFixed(0) + ' mm along its 4 m)');
+      // raise the pad: the regions follow
+      const pd6 = TR.readPads(w6())[0];
+      e6.modelChange(TR.changePad(pd6.guid, { depth: 24 * IN }));
+      top = await regionTop(gv.guid);
+      ok(near(top.hi, -24 * IN + 3, 2), 'FX.719 the pad set 24" under the floor: the gravel follows (top ' + top.hi.toFixed(1) + ', wanted ' + (-24 * IN + 3).toFixed(1) + ')');
+      e6.modelChange(RG.changeRegion(gv.guid, { kind: 'planting', depth: 300 }));
+      const gv2 = RG.readRegions(w6()).find((x) => x.guid === gv.guid);
+      ok(gv2.kind === 'planting' && near(gv2.depth, 300, 1e-6) && gv2.colour === RG.REGION_COLOURS.planting, 'FX.719 changeRegion: kind and depth');
+      let kd = ''; try { e6.modelChange(RG.changeRegion(gv.guid, { depth: 0 })); } catch (e) { kd = e.key; }
+      ok(kd === 'res.err.regiondepth', 'FX.719 a region with no depth: refused');
+      const saved6 = e6.save();
+      const e13 = await quiet(IfcModel.create)(WebIFC, null); await quiet((b) => e13.load(b))(saved6);
+      const ed13 = new (await import(path.join(APP, 'ifc-edit.js'))).IfcEditor(WebIFC, e13);
+      ok(RG.readRegions(new ModelWriter(ed13.W, ed13.api, ed13.mid)).length === 2, 'FX.719 save and reopen: both regions are still there');
+      e6.modelChange(RG.removeRegions([lw.guid]));
+      ok(RG.readRegions(w6()).length === 1 && TR.readTerrain(w6()), 'FX.719 removeRegions: one region left, the ground stays');
+      e6.undo();
+      ok(RG.readRegions(w6()).length === 2, 'FX.719 undo brings the region back');
+      e6.modelChange(TR.removeTerrain(TR.readTerrain(w6()).guid));
+      ok(!RG.readRegions(w6()).length && !danglingRefs(txtOf(e6)).length, 'FX.719 the ground deleted: its regions go with it, no dangling references');
+    }
+
+    // ---- 0.13 FX.720 (lane A): the ground out of an IFC file, and replaceTerrainSurface ----
+    console.log('== FX.720 terrain from IFC (res-terrain-ifc.js) and replaceTerrainSurface');
+    {
+      const TI = await import(path.join(APP, 'res-terrain-ifc.js')), RG = await import(path.join(APP, 'res-terrain-regions.js'));
+      const { ed: e14, levels: lv14 } = await building({ loops: [B] });
+      const w14 = () => new ModelWriter(e14.W, e14.api, e14.mid);
+      const civil = fs.readFileSync(path.join(ROOT, 'tools/civilcraft-test/fixtures/ifc/demo-4x3.ifc'));
+      const rc = TI.readIfcSurfaces(e14.api, new Uint8Array(civil));
+      ok(rc.surfaces.length === 3 && rc.surfaces.slice(0, 2).map((x) => x.name).join('|') === 'Existing ground|Proposed (graded) surface' && rc.surfaces[2].pts.length === 4 && rc.surfaces.slice(0, 2).every((x) => x.pts.length > 200 && x.faces.length > 300), 'FX.720 CivilCraft\'s IFC4X3 demo: its three IfcGeographicElement .TERRAIN. surfaces (existing, proposed, a pad) read from IfcTriangulatedIrregularNetwork: ' + rc.surfaces.map((x) => x.name + ' ' + x.pts.length + ' pts / ' + x.faces.length + ' faces').join(', '));
+      const eg = rc.surfaces[0], zs = eg.pts.map((p) => p.z);
+      ok(Math.min(...zs) > 90000 && Math.max(...zs) < 130000 && eg.pts.every((p) => Math.abs(p.x) < 1e6), 'FX.720 in millimetres from the file\'s metres (ground 97.8 .. ~124 m = ' + Math.min(...zs).toFixed(0) + ' .. ' + Math.max(...zs).toFixed(0) + ' mm)');
+      let nf = 0; for (const f of eg.faces) { const [a, b, c] = f.map((i) => eg.pts[i]); if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) > 0) nf++; }
+      ok(nf === eg.faces.length, 'FX.720 every face wound upward');
+      // the reading closed its second model: the editor's own model is still the one open
+      ok(TR.readTerrain(w14()) === null && w14().mid === e14.mid, 'FX.720 the second model is closed again; the page\'s model is untouched');
+      // a BimCraft terrain read back: the top of the closed body only
+      const rb = TI.readIfcSurfaces(e14.api, saved.terrain);
+      ok(rb.surfaces.length === 1 && rb.surfaces[0].pts.length > 200 && rb.surfaces[0].faces.length > 400, 'FX.720 a BimCraft terrain file: its ground surface (' + rb.surfaces[0]?.pts.length + ' pts), the sides and bottom of the body left out');
+      // placeTerrain with the IFC surface: its own faces kept
+      e14.modelChange(TR.placeTerrain({ ...TI.ifcTerrainSpec(eg), datum: 0, unit: 'mm' }));
+      let t14 = TR.readTerrain(w14());
+      ok(t14.source === 'ifc' && t14.faces.length === eg.faces.length && t14.pts.length === eg.pts.length, 'FX.720 placeTerrain({ points, faces, source: \'ifc\' }) keeps the file\'s triangles');
+      // replaceTerrainSurface keeps the pad, the paving and the regions
+      const sv14 = []; for (let x = -20000; x <= 20000; x += 2500) for (let y = -15000; y <= 15000; y += 2500) sv14.push({ x, y, z: x / 10 - 200 });
+      e14.modelChange(TR.removeTerrain(t14.guid));
+      e14.modelChange(TR.placeTerrain({ points: sv14, source: 'points', interval: 500 }));
+      e14.modelChange(TR.placePad({ level: lv14[0].guid, seed: [0, 0] }));
+      e14.modelChange(TR.placeHardscape({ level: lv14[0].guid, points: [[6500, -1500], [15000, -1500], [15000, 1500], [6500, 1500]], kind: 'driveway' }));
+      e14.modelChange(RG.placeRegion({ points: [[10000, -4500], [14000, -4500], [14000, -2500], [10000, -2500]], kind: 'gravel' }));
+      e14.modelChange(TR.changeTerrain(TR.readTerrain(w14()).guid, { baseMode: 'thickness', thickness: 400 }));
+      const before = TR.readTerrain(w14());
+      // the new ground: the same 1:10 slope, 3 m higher
+      const hi = sv14.map((p) => ({ x: p.x, y: p.y, z: p.z + 3000 }));
+      let r14 = null; e14.modelChange(TR.replaceTerrainSurface(before.guid, { points: hi, source: 'ifc', detail: 50000 }));
+      void r14;
+      const after = TR.readTerrain(w14());
+      ok(after.guid === before.guid && after.source === 'ifc' && after.pts.length === hi.length && near(after.pts[0].z, sv14[0].z + 3000, 1), 'FX.720 replaceTerrainSurface: the same terrain element, its existing ground replaced (' + after.pts.length + ' points, source ifc)');
+      ok(after.baseMode === 'thickness' && near(after.thickness, 400, 1e-6) && after.detail === 50000 && after.read === hi.length, 'FX.720 BaseMode and Thickness kept; Detail / Read / Kept written');
+      ok(TR.readPads(w14()).length === 1 && TR.readHardscape(w14()).length === 1 && RG.readRegions(w14()).length === 1 && TR.readTerrain(w14()) && txtOf(e14).match(/IFCGEOGRAPHICELEMENT\([^;]*\.TERRAIN\.\)/g).length === 1, 'FX.720 the pad, the paving and the region are kept, still one terrain');
+      // the pad is flat 8" under the floor at the new, higher ground; the driveway and region follow the new grade
+      ok(near(TR.groundAt(w14(), 0, 0), -8 * IN, 1) && TR.groundAt(w14(), 15000, 0) > 1000, 'FX.720 the pad still grades the new ground (flat at -8" under the floor; the ground beyond is 3 m higher: ' + TR.groundAt(w14(), 15000, 0).toFixed(0) + ' mm)');
+      e14.undo();
+      ok(TR.readTerrain(w14()).pts.length === sv14.length && near(TR.readTerrain(w14()).pts[0].z, sv14[0].z, 1), 'FX.720 undo: the old ground back in one step');
+      let kg = ''; try { e14.modelChange(TR.replaceTerrainSurface('no-such-guid', { points: hi })); } catch (e) { kg = e.key; }
+      ok(kg === 'model.err.gone', 'FX.720 replaceTerrainSurface on a ground that is not there: refused');
+    }
   }
 
   // ================================================================================ RC.5 elevations, sections, sheets

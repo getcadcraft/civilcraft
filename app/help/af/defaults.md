@@ -2,7 +2,7 @@
 title: Beginwaardes en plekhouers
 summary: Elke waarde waarmee CivilCraft begin, vir nuwe projekte, vertoning, belynings, plataforms, koridors, pypnetwerke, volumes en plotte, en watter daarvan plekhouers is wat vervang moet word.
 keywords: standaardwaardes, instellings, beginwaardes, plekhouers, ontwerpkriteria, standaarde, reëls, aannames
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft het geen instellingsdialoog of sjabloon nie. Dit is die waardes waarmee dinge begin. Waardes wat met **plekhouer** gemerk is, is nie uit 'n standaard geneem nie: vervang hulle met jou projek se kriteria voordat jy op 'n kontrole of 'n hoeveelheid staatmaak.

@@ -2,7 +2,7 @@
 title: Acquedotti: pressioni, portate e portata antincendio
 summary: Disegnare sul piano una rete in pressione di nodi, serbatoi di carico, vasche, tubazioni, pompe e valvole riduttrici di pressione; CivilCraft calcola carichi, pressioni e portate (Hazen–Williams, reti magliate), la portata disponibile per un incendio e una giornata di domanda. Funzione sperimentale; ogni risultato richiede la verifica di un ingegnere.
 keywords: acqua, acquedotto, distribuzione idrica, rete in pressione, tubazione in pressione, rete magliata, hazen-williams, fattore C, perdita di carico, pressione residua, portata antincendio, idrante, domanda, nodo, serbatoio di carico, vasca, pompa, curva della pompa, valvola riduttrice di pressione, prv, valvola di ritegno, periodo esteso, epanet, inp, velocità
-from: df46bf6d
+from: e698139e
 ---
 
 Gli acquedotti sono la parte in pressione di un sito: tubazioni sempre piene, con l'acqua spinta da un serbatoio di carico, una vasca o una pompa. CivilCraft calcola il carico e la pressione in ogni nodo e la portata in ogni tubazione, incluse le reti magliate in cui l'acqua ha più di un percorso. È in fase di verifica e per ora è disponibile in forma sperimentale.

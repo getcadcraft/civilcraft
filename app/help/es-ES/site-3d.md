@@ -2,7 +2,7 @@
 title: Ver el emplazamiento en 3D
 summary: Abra la vista 3D, oriente, desplace y amplíe, establezca la exageración vertical y el coloreado, elija lo que se muestra, y haga clic en alineaciones, plataformas, líneas de elementos, líneas de rotura, tuberías, estructuras y puntos para seleccionarlos.
 keywords: etiquetas, etiquetas 3D, etiquetas que miran a la cámara, etiquetas de estación, etiquetas de curvas de nivel, etiquetas de puntos, proyección, aérea, capas de mapa sobre la superficie, 3d, tres d, vista 3D, cubo de vista, brújula, orbitar, perspectiva, paralela, isométrica, iso, exageración vertical, terreno, modelo, modelo del emplazamiento, recorrer, visualizar, renderizar, tuberías en 3D, estructuras, pozos de registro, corredor en 3D, carretera en 3D, superficie de la carretera, carriles, bordillos, aceras, plantas en 3D, árboles en 3D, arbustos, setos, paisajismo 3D, rampas en 3D, escalones, muros, pavimentos, urbanización dura 3D
-from: a16bafe1
+from: 3183d248
 ---
 
 La vista 3D muestra el emplazamiento como un único modelo: el terreno existente y la superficie proyectada, las curvas de nivel proyectadas sobre ellos, las líneas de rotura y el borde de la superficie, cada alineación sobre su perfil de proyecto con marcas de estación, las líneas de elementos del corredor y la propia carretera (carriles, arcenes, cunetas, bordillos, franjas y aceras en sus propios colores), las plataformas con sus líneas de talud, la red de tuberías con tuberías y estructuras a sus cotas reales y, desde el espacio de trabajo Paisajismo, las plantas, los pavimentos, los senderos, los muros, los bordillos, las rampas y los escalones. Lee el mismo proyecto que la planta, así que cada cambio aparece en ambas.

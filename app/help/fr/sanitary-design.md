@@ -2,7 +2,7 @@
 title: Calculer les débits de dimensionnement des eaux usées et vérifier le collecteur
 summary: Saisissez les habitants et la surface qui se raccordent à chaque regard d'un réseau d'eaux usées ; CivilCraft les cumule en aval du réseau, calcule le débit de pointe avec un coefficient de pointe et l'infiltration, et vérifie la capacité et la vitesse de chaque canalisation.
 keywords: eaux usées, assainissement, collecteur, collecteur d'eaux usées, eaux résiduaires, débit de dimensionnement, débit de pointe, coefficient de pointe, harmon, babbitt, infiltration, population, par habitant, taux de remplissage, autocurage, vitesse, dimensionnement des canalisations, feuille de calcul
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Les débits de dimensionnement des eaux usées s'appliquent au [réseau de canalisations](topic:pipe-network) lorsque son {{ui:Type}} est {{ui:Eaux usées}}. Sans sélection, le panneau de droite affiche alors **Débits de dimensionnement eaux usées** là où un réseau pluvial affiche l'évacuation des eaux pluviales.

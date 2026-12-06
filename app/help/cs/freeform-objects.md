@@ -2,7 +2,7 @@
 title: Volné objekty
 summary: Přeneste na pozemek tvar vytvořený v jiné aplikaci (STL, OBJ nebo položku knihovny); stojí na terénu nebo je do něj zapuštěn a jeho objem, plocha a půdorys se počítají jako u ostatních prvků.
 keywords: volný tvar, vlastní objekt, socha, truhlík, sedátko, síť, stl, obj, položka knihovny, reaguje na terén, držet se terénu, zapuštění do terénu, množství, objem, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Jednorázový prvek (truhlík, zídka lavičky, socha, hrací násep) lze vytvořit v ModelCraft nebo PartCraft a umístit sem, aby byl ve stejném modelu a výkazech jako všechno ostatní.

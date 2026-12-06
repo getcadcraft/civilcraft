@@ -2,7 +2,7 @@
 title: LandXML: מה נקרא ומה נכתב
 summary: האלמנטים והתכונות של LandXML 1.2 ש-CivilCraft קוראת וכותבת, אלמנט אחר אלמנט, וכל מה שהיא מדלגת עליו.
 keywords: landxml, xml, cgpoints, surface, tin, breaklines, boundary, alignment, coordgeom, profile, profalign, pvi, paracurve, pipenetworks, struct, pipe, planfeatures, planfeature, קו מאפיין, סכמה
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft כותבת LandXML 1.2 עם מרחב השמות הרשמי ועם מיקום הסכמה הרשמי. היא קוראת כל קובץ ששורש האלמנטים שלו הוא `LandXML`, ולוקחת את האלמנטים שלהלן לפי שמם (קידומות של מרחב שמות מתעלמים מהן; הגרסה לא נבדקת). קורא ה-XML שלה מקבל רק את חמש הישויות הסטנדרטיות ואת התייחסויות התווים המספריות; היא לעולם לא טוענת DTD או קובץ חיצוני. לשלבים, ראו [ייצוא LandXML](topic:landxml).

@@ -2,7 +2,7 @@
 title: Felmérési pontok kijelölése, másolása és beillesztése
 summary: Jelöljön ki felmérési pontokat kattintással, Shift-tel és kerettel, vagy egyszerre mindet; másolja, vágja, illessze be, illessze helyben, kettőzze és törölje őket, mindig új, soha nem ütköző pontszámokkal; illessze be a pontsorokat táblázatból és táblázatba.
 keywords: másolás, beillesztés, kivágás, kettőzés, pontok törlése, pontok kijelölése, összes kijelölése, keretes kijelölés, ablak, vágólap, táblázat, csv, újraszámozás, pontszámok, beillesztés helyben, klónozás, kitűzés
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Felmérési pontok másolhatók és illeszthetők be egy projekten belül, két böngészőlapon lévő projektek között, valamint táblázatból és táblázatba. Minden változtatás egy visszavonási lépés, a felület pedig azonnal újraépül az új pontokból.

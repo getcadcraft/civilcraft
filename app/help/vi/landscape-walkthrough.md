@@ -2,7 +2,7 @@
 title: Thiết kế một khu vườn, từ đầu đến cuối
 summary: Mười bước của kiến trúc sư cảnh quan, từ khảo sát đến bộ xuất bản đã phát hành, với những gì Không gian làm việc Cảnh quan làm được cho mỗi bước hiện nay và những gì nó chưa làm.
 keywords: hướng dẫn, chỉ dẫn từng bước, cách làm, thiết kế cảnh quan, thiết kế vườn, bắt đầu, ví dụ, mẫu, từng bước, khảo sát, đường nét, địa hình, trồng cây, bảng thống kê, tờ, xuất bản, một dự án
-from: 87900bf5
+from: 505abd96
 ---
 
 Một thiết kế cảnh quan đi vòng tròn: khảo sát, phác thảo, đường nét, mặt đất, khu vực, cao độ, trồng cây, bảng thống kê, tờ, rồi quay lại. Đây là mười bước, với những gì có sẵn cho mỗi bước. Khi một bước còn thiếu, nó được ghi tên trong **Chưa xây dựng** ở cuối, chứ không bị giấu trong bước đó.

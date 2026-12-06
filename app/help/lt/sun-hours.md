@@ -2,7 +2,7 @@
 title: Apskaičiuoti saulės valandas vietoje
 summary: Pasirinkti dieną (ar sezoną) ir laiko juostą bei matyti tiesioginės saulės valandas ant kiekvienos pastato masės sienos ir aplink jas esančios žemės, žemė nubraižyta plane, o skaičiai – CSV formatu.
 keywords: saulė, saulės valandos, šešėlis, pavėsis, saulės prieinamumas, dienos šviesos valandos, fasadas, siena, sezonas, saulėgrįža, lygiadienis, laiko juosta, vasaros laikas, platuma, ilguma, CSV, rastras
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Saulės valandos** skaičiuoja tiesioginės saulės valandas, pasiekiančias kiekvieną pastato masės sieną ir aplink jas esančią žemę, dieną, kurią pasirenkate, arba vidurkintas per sezoną. Masės ir pati žemė meta šešėlį; nieko kito – ne (jokių medžių, jokių kaimynų, kurių nenubrėžėte). Dangaus šviesa, kuri nėra tiesioginė saulė, neskaičiuojama.

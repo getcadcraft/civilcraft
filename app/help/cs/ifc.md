@@ -2,7 +2,7 @@
 title: Export a import IFC
 summary: Uložte celý projekt jako jeden soubor IFC ve verzi IFC 4.3, IFC4 nebo IFC2x3 (osy, silnice, zemní práce, povrchy, zdi, potrubí) a otevřete soubory IFC pro jejich osy a povrchy.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, osa trasy, ifcalignment, silnice, ifcroad, zemní práce, tin, dodávka, export ifc, import ifc
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC je otevřený výměnný formát, který mnoho veřejných zadavatelů požaduje jako výstup. CivilCraft zapisuje celý projekt do jednoho souboru IFC a osy a povrchy z souborů IFC čte zpět.

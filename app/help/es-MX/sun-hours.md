@@ -2,7 +2,7 @@
 title: Calcular las horas de sol de un sitio
 summary: Elija un día (o una temporada) y una zona horaria, y vea las horas de sol directo en cada muro de cada volumen y en el terreno que los rodea, con el terreno dibujado en el plano y las cifras en CSV.
 keywords: sol, horas de sol, sombra, asoleamiento, fachada, muro, temporada, solsticio, equinoccio, zona horaria, horario de verano, latitud, longitud, CSV
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Horas de sol** cuenta las horas de sol directo que llegan a cada muro de cada volumen de edificio y al terreno que los rodea, en un día que usted elige o promediadas en una temporada. Dan sombra los volúmenes y el propio terreno; nada más (ni árboles, ni vecinos que no haya dibujado). La luz del cielo que no es sol directo no se cuenta.

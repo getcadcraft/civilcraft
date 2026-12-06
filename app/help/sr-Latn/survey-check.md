@@ -2,7 +2,7 @@
 title: Proveri geodetski crtež pri uvozu
 summary: Čitaj kote napisane tekstom ili u atributima blokova kao geodetske tačke i proveri DWG ili DXF za pogrešne jedinice, nedostatak koordinatnog sistema, udaljen početak, ravne izohipse, neobične kote i dupla mesta pre nego što iz njega izgradite teren.
 keywords: provera geodetskog crteža, provera pri uvozu, geodetske kote, kote tekstom, atributi, jedinice, koordinatni sistem, daleko od početka, izohipse na nuli, odstupanja, dupli tačke, problemi, pejzažni arhitekta, geodetski crtež
-from: d46acd24
+from: 32563ff1
 ---
 
 Geodetski crtež može izgledati ispravno, a biti pogrešan za teren: njegove jedinice mogu biti pogođene, njegove izohipse mogu ležati ravno na visini 0, ili su kote napisane kao tekst koji uopšte nije geometrija. Odeljak **Geodetske kote i provera** u dijalogu {{ui:Linework}} (videti [Otvori DWG ili DXF kao linije](topic:open-dwg-dxf)) čita te kote i kaže šta izgleda pogrešno pre nego što bilo šta bude dodato.

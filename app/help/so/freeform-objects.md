@@ -2,7 +2,7 @@
 title: Shayada xor ah
 summary: Keen qaab laga sameeyay app kale (STL, OBJ ama shay maktabad) dhulka; wuxuu fadhiyaa dhulka dushiisa ama wuxuu gooyaa dhulka gudihiisa, mugga, bannaanka iyo meesha uu ku qabsado waa la tiriyaa sida kuwa kale.
 keywords: xor-ah, shay gaar ah, farshaxan, beer-dhir, fadhi, mesh, stl, obj, shay maktabad, dhulka ogaanaya, raac dhulka, gal dhulka, tiro, mugga, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Hal mar ah oo gaar ah (beer-dhir, derbi fadhi, farshaxan, buur ciyaar) waxa lagu sameyn karaa ModelCraft ama PartCraft, lagana dhigi karaa halkan si ay ugu jirto isla moodelka iyo jadwalka wax kasta oo kale.

@@ -19,15 +19,15 @@ Narrow the list with **Type**, **Light**, **Water** and **Hardiness zone** (the 
 | Field | Meaning |
 |---|---|
 | Type | Tree, shrub, hedge, grass (lawns included), perennial, groundcover or climber |
-| At maturity | Height and spread of the plant grown in a garden or a street, in metres |
+| At maturity | Height and spread of the plant grown in a garden or a street, in meters |
 | At planting | The size it goes in at, and its container |
-| Spacing | Centre to centre in a bed or along a hedge |
+| Spacing | Center to center in a bed or along a hedge |
 | Hardiness zone | The USDA zones it is usually hardy in |
 | Light, water, soil | What it needs |
 | Notes | Uses and cautions, such as toxic parts or a plant that spreads |
 
 :::note
-The built-in list was written for CadCraft from general horticultural knowledge: typical sizes, rounded. It is not any nursery's catalogue. Check sizes and hardiness with a local nursery. The best-known invasive plants of Iberia and much of the temperate world are left out on purpose, and a few that are invasive somewhere carry a note.
+The built-in list was written for CadCraft from general horticultural knowledge: typical sizes, rounded. It is not any nursery's catalog. Check sizes and hardiness with a local nursery. The best-known invasive plants of Iberia and much of the temperate world are left out on purpose, and a few that are invasive somewhere carry a note.
 :::
 
 ## Your own plants

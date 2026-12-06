@@ -2,7 +2,7 @@
 title: Ogled lokacije v 3D
 summary: Odprite pogled 3D, kroženje, pomik in povečavo, nastavite navpično povečavo in barvanje, izberite, kaj se prikaže, ter kliknite trase, ploščadi, karakteristične črte, prelomnice, cevi, objekte in točke za izbiro.
 keywords: oznake, 3d oznake, oznake, obrnjene proti kameri, oznake postaj, oznake plastnic, oznake točk, drapiranje, pogled iz zraka, kartni sloji na površju, 3d, tri d, pogled 3D, kocka pogleda, kompas, kroženje, perspektiva, vzporedna projekcija, izometrija, iso, navpična povečava, teren, model, model lokacije, vožnja, vizualizacija, upodobitev, cevi v 3D, objekti, jaški, koridor v 3D, cesta v 3D, vozna površina, vozni pasovi, robniki, pločniki, rastline v 3D, drevesa v 3D, grmi, žive meje, krajinsko 3D, rampe v 3D, stopnice, zidovi, tlakovanje, trdo tlakovanje 3D
-from: a16bafe1
+from: 3183d248
 ---
 
 Pogled 3D prikaže lokacijo kot en model: obstoječi teren in izravnano površje, plastnice, položene nanju, prelomnice in rob površja, vsako trasa na njenem projektnem profilu z oznakami stacionaž, karakteristične črte koridorja in samo cesto (vozne pasove, bankine, jarke, robnike, pasove in pločnike, vsak v svoji barvi), ploščadi s svojimi črtami preseka, omrežje cevi s cevmi in objekti na njihovih pravih kotah ter iz delovnega okolja Landscape rastline, tlakovanje, poti, zidove, robnike, rampe in stopnice. Bere isti projekt kot tloris, zato se vsaka sprememba pokaže v obeh.

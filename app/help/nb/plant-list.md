@@ -2,7 +2,7 @@
 title: Planteliste
 summary: Om 420 vanlige tempererte og middelhavsplanter med størrelser, hardførhet, lys og vann, søkbare på alle språk, pluss din egen liste lagret med prosjektet.
 keywords: planteliste, plantedatabase, art, botanisk navn, vanlig navn, plantepalett, plantelist, hardførhetssone, csv, importer planter, eksporter planter, mine planter, trélist, buskliste, plantebibliotek
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Delen **Planter** i venstre panel lister alle planter som kan plasseres. Klikk på en for å se størrelsene, og for å gjøre den til planten som **Plante**, **Bed** og **Hekk** bruker.

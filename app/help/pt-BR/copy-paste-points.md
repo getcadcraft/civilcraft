@@ -2,7 +2,7 @@
 title: Selecionar, copiar e colar pontos de levantamento
 summary: Selecione pontos de levantamento por clique, Shift e uma caixa, ou todos de uma vez; copie, recorte, cole, cole no mesmo local, duplique e exclua-os com novos números de ponto que nunca se repetem; cole linhas de pontos de e para uma planilha.
 keywords: copiar, colar, recortar, duplicar, excluir pontos, selecionar pontos, selecionar tudo, seleção por caixa, janela, área de transferência, planilha, csv, renumerar, números de ponto, colar no mesmo local, clonar, locação
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Pontos de levantamento podem ser copiados e colados dentro de um projeto, entre projetos em duas abas do navegador e de e para uma planilha. Cada alteração é uma etapa de desfazer, e a superfície é refeita a partir dos novos pontos imediatamente.

@@ -12,7 +12,7 @@ The surface is shown with contours as soon as it exists. Everything in this topi
 
 1. Under **Display**, choose a value in **Contours every**.
    - In feet: 0.25, 0.5, 1, 2, 5, 10 or 20 ft.
-   - In metres: 0.1, 0.25, 0.5, 1, 2, 5 or 10 m.
+   - In meters: 0.1, 0.25, 0.5, 1, 2, 5 or 10 m.
 2. Choose **Major every**: the 2nd, 4th, 5th or 10th contour.
    Major contours are drawn heavier and labeled with their elevation. They fall on whole multiples of the major spacing (with 1 ft contours and every 5th major: 245, 250, 255 …).
 3. Turn {{ui:Contour labels}} off if the labels crowd a small plot.
@@ -40,6 +40,14 @@ Smoothing changes only the drawn lines. Elevations, volumes, profiles and sectio
 Contours follow the surface, and the surface follows the **Contouring method** under **Surface** in the left panel. The default, **Triangulation with linear interpolation**, joins your points into triangles and keeps every point and breakline exactly. The other methods fit a regular grid to the points first (kriging, minimum curvature, natural neighbor, inverse distance and others), which gives rounder contours between points but does not pass exactly through every point; the surface report under **Surface** says how far off the result is at your points.
 
 **ABOS (approximation based on smoothing)** is one of the gridded methods. It has two settings of its own: **Smoothness** (0.5 to start; lower is smoother) and **Accuracy** (1 to start: the surface is brought to within 1% of the site's height range at your points; type a smaller number for a closer fit). If it cannot reach the accuracy on the grid it has, the surface report says so: type a smaller **Grid spacing**.
+
+**Cokriging (the height helped by a second reading)** is also a gridded method. It is for ground with a second number measured on some of the points (a depth, a thickness, a level) that follows the height: when you add points from a drawing's blocks you can keep a block attribute as the point's **Second reading** (see [Open a DWG or DXF drawing](topic:open-dwg-dxf)). A point may carry a second reading with no height at all; such a point only helps the estimate and is never a ground point. The method uses one spherical structure for the heights, the second reading and the way the two move together, and gives the surface report's cross-correlation and the number of points that carry a second reading. It needs a second reading on at least 8 points and at least 8 of those with a height; with fewer, or none, it is kriging and the surface report says so. A point gets a second reading from a block attribute (see above), from a column of the file you import ([Import a point list](topic:import-points#give-points-a-second-reading)), or typed in its **Second reading** box under **Properties** ([Edit points](topic:edit-points#change-a-points-values)); points from a survey file with no such column, from a cloud or made by a design tool carry none. If the second reading does not follow the height, cokriging is no better than kriging and can be slightly worse: compare the RMS in the surface report.
+
+## Build one area with its own method
+
+One method for the whole site is the start. To build part of the ground a different way (kriging in a pond, inverse distance on a hillside), draw or pick a closed outline, then in **Properties** with nothing selected open **Merge and clip** and click {{ui:Add a ground area}}. Choose the **Shape**, then under **Ground method inside** the method for that area and its own **Power** or **Smoothness** and **Accuracy** where the method has them (see [Merge and clip](topic:merge-and-clip#build-the-ground-inside-a-shape-a-different-way)).
+
+The surface is built with the whole-site method everywhere and again with the area's method; inside the area's edge the two blend over two grid steps, so there is no step in the surface at the edge. The grid spacing is the whole surface's. The surface report has a line for each area, naming the method it used. The start, {{ui:The same as the whole surface}}, builds the area like the rest.
 
 ## Read an elevation anywhere
 

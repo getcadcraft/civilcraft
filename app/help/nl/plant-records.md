@@ -2,7 +2,7 @@
 title: Plantrecords, cultivars en geleverde maten
 summary: De eigen plantenlijst van uw project als tabel: cultivars, geleverde maten (container, kluit, stamomtrek, vrije stamhoogte), dichtheid, specificatie-opmerkingen, CSV in en uit; elke geplaatste plant noemt een maat; plantsymbolen per schaal en uw eigen symbolen en 3D-modellen.
 keywords: plantentabel, plantendatabase, cultivar, variëteit, geleverde maat, container, kluit, wortelkluit, wortelnaakt, stamomtrek, vrije stamhoogte, dichtheid, planten per m², specificatie, specificatie-opmerkingen, plantsymbool, blok, eigen symbool, 3D-plant, detailniveau, schaal
-from: 12251beb
+from: 45a1647d
 ---
 
 Open {{ui:Plant table}} via het menu {{ui:More}} van de groep Landschap, of via de sectie Planten. Elke rij is een plantrecord in de eigen lijst van dit project (een record uit de plantenlijst wordt gekopieerd wanneer u het toevoegt). Elke wijziging wordt gecontroleerd zoals een geïmporteerd bestand, en is één stap die u ongedaan kunt maken.

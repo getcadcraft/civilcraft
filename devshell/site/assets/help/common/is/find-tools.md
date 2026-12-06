@@ -2,7 +2,7 @@
 title: Finndu verkfæri eða stillingu
 summary: Ýttu á Ctrl+K og skrifaðu nokkra stafi til að keyra hvaða verkfæri sem er, breyta stillingu eða opna hjálparefni.
 keywords: finna, leita, skipanaborð, hraðopnun, keyra skipun, ctrl k, cmd k, verkfæri, stilling, flýtilykill
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Sérhvert forrit hefur leitarreit fyrir verkfæri sín, stillingar og þessa hjálp. Þú þarft ekki að vita hvar verkfæri er á tækjastikunni.

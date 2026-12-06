@@ -2,7 +2,7 @@
 title: GIS အလွှာများကို ခွဲခြမ်းစိတ်ဖြာခြင်း
 summary: buffer၊ overlay (intersect၊ union၊ erase၊ dissolve)၊ spatial join၊ attribute ဖြင့် ရွေးခြင်းနှင့် ပရောဂျက်ရှိ GIS အလွှာများကို တိုင်းတာခြင်း။ အလွှာတစ်ခုစီကို ပြန်ဖျက်နိုင်သော အလွှာအသစ်အဖြစ် ထုတ်ပေးသည်။
 keywords: gis, ခွဲခြမ်းစိတ်ဖြာမှု, buffer, overlay, intersect, union, erase, clip, dissolve, spatial join, join, attribute ဖြင့် ရွေးခြင်း, မေးမြန်းချက်, expression, စာရင်းအင်း, ဧရိယာ, အလျား, perimeter, တိုင်းတာခြင်း, မြေကွက်များ, easement, setback, shapefile, geopackage, attribute table
-from: a6b2d3f9
+from: b6b76562
 ---
 
 ပရောဂျက်တွင် GIS အလွှာများ ရှိပြီးသည်နှင့် (see [GIS ဒေတာ သွင်းခြင်း](topic:gis-import)), GIS အုပ်စုရှိ **Analyze** ခလုတ် (`GISANALYSIS`, `ANALYZE` သို့မဟုတ် `BUFFER` ဟု ရိုက်ပါ) က တဘ ငါးခုပါသော panel ကို ဖွင့်ပေးသည်။ ၎င်းသည် plan ဘေးတွင် ဖွင့်ထားနိုင်ပြီး သင်ရွေးသည်များကို လုပ်ဆောင်နေစဉ် plan ပေါ်တွင် ဆွဲပြသည်။

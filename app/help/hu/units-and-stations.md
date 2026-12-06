@@ -2,7 +2,7 @@
 title: Mértékegységek, szelvényszámok és számformátumok
 summary: Láb- és méteres projektek, hogyan íródnak és hogyan írhatók be a szelvényszámok, a lejtések, az oldalsó lejtések, az irányszögek, a területek, a térfogatok és a csőméretek, valamint mit tesz a mértékegységek módosítása.
 keywords: hosszúság beírása, számtan, számológép, összeg, tört, láb és hüvelyk, 4+7/16, mértékegységek, láb, US survey láb, méter, metrikus, angolszász, szelvényformátum, szelvényezés, lejtés, százalék, oldalsó lejtés, h:v, irányszög, köbyard, átmérő
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Projektmértékegységek

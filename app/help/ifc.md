@@ -32,7 +32,7 @@ Every file also carries parcels (footprints), the Landscape workspace's plants a
 
 ## Units and coordinates
 
-The file is in the project's length unit (metres, or US survey feet); areas and volumes are in square and cubic metres. With a coordinate system (GIS › Coordinates) the file is placed on the map: its origin's easting and northing, and a ground (local) system's rotation and scale, are in the map conversion. Without one the file records its local origin in a property set and is not placed on a map.
+The file is in the project's length unit (meters, or US survey feet); areas and volumes are in square and cubic meters. With a coordinate system (GIS › Coordinates) the file is placed on the map: its origin's easting and northing, and a ground (local) system's rotation and scale, are in the map conversion. Without one the file records its local origin in a property set and is not placed on a map.
 
 ## Import
 

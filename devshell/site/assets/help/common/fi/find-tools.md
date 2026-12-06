@@ -2,7 +2,7 @@
 title: Etsi työkalu tai asetus
 summary: Paina Ctrl+K ja kirjoita muutama kirjain ajaaksesi minkä tahansa työkalun, muuttaaksesi asetusta tai avataksesi ohjeaiheen.
 keywords: etsi, haku, hae, komentopaletti, pikahaku, suorita komento, ctrl k, cmd k, työkalu, asetus, pikanäppäin
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Jokaisessa sovelluksessa on hakuruutu sen työkaluille, asetuksille ja tälle ohjeelle. Sinun ei tarvitse tietää, missä työkalu sijaitsee työkalurivillä.

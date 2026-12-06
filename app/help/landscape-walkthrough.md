@@ -28,7 +28,7 @@ Open {{ui:Surface}} › {{ui:More}} › {{ui:Landscape workspace}}. Build the pr
 
 ## 5. Paving and planted areas
 
-{{ui:Hardscape}} › {{ui:Paving}}, {{ui:Path}}, {{ui:Wall}}, {{ui:Kerb}}, {{ui:Ramp}} and {{ui:Steps}}. {{ui:Areas}} draws a lawn, bed, meadow or groundcover with its build-up; it clips itself around paving, walls and steps. {{ui:Bed}} fills an area at the plants' spacing, from a mix of plants. See [Hardscape](topic:hardscape), [Planted areas](topic:planted-areas) and [Planting](topic:planting).
+{{ui:Hardscape}} › {{ui:Paving}}, {{ui:Path}}, {{ui:Wall}}, {{ui:Curb}}, {{ui:Ramp}} and {{ui:Steps}}. {{ui:Areas}} draws a lawn, bed, meadow or groundcover with its build-up; it clips itself around paving, walls and steps. {{ui:Bed}} fills an area at the plants' spacing, from a mix of plants. See [Hardscape](topic:hardscape), [Planted areas](topic:planted-areas) and [Planting](topic:planting).
 
 ## 6. Levels, slopes and junctions
 
@@ -68,6 +68,6 @@ These are asked for and are not in this build:
 
 - Walls that shape the ground (they report where they meet it and their top can follow it).
 - Editing your own Library plant list in the app (edit the project's list and save it as a plants file).
-- Textures and colours of your own GLB plant models (the shape is read; the plant's colour is used).
+- Textures and colors of your own GLB plant models (the shape is read; the plant's color is used).
 
 See [The Landscape workspace](topic:landscape) for every tool.

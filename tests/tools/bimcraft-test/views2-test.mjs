@@ -280,6 +280,111 @@ export async function views2Mode({ APP, ROOT, WebIFC, IfcModel, quiet, args = []
   }
 
   // ============================================================================================ (d) drafting in a view
+  // MW.73: open a view placed on a sheet, and the sheets a view is on (views-model.js, no DOM)
+  // ===================================================================================== (f) MW.75 folders of your own for views
+  if (want('f')) {
+    console.log('== MW.75 (f) view folders (view-folders.js)');
+    const F = await import(path.join(APP, 'view-folders.js'));
+    const C = await import(path.join(APP, 'view-copies.js'));
+    const V = await import(path.join(APP, 'views-model.js'));
+    const B = await building();
+    const { ed, levels, w } = B;
+    const [L1, L2] = levels, p1 = 'plan:' + L1.guid, p2 = 'plan:' + L2.guid, el = 'elevation:north';
+    const refusal = (o) => { try { ed.modelChange(o); return ''; } catch (e) { return e.key || e.message; } };
+    ok(F.readFolders(w()).length === 0, 'a file with no folders opens with none');
+    // bad input
+    const junk = F.cleanFolders([{ id: 'folder-1', name: '  Permit\n set ', parent: 'folder-2', views: [p1, p1, 'nope', 'plan:short', el] }, { id: 'folder-2', name: 'B', parent: 'folder-1', views: [p1, p2] }, { id: 'x', name: 'bad id' }, { id: 'folder-3', name: '' }, null, { id: 'folder-4', name: 'x'.repeat(100), parent: 'folder-9' }]);
+    ok(junk.length === 3 && junk[0].name === 'Permit set' && junk[0].parent === null && junk[1].parent === 'folder-1' && junk[2].parent === null && junk[0].views.join() === p1 + ',' + el && junk[1].views.join() === p2, 'untrusted file: names cleaned, a loop is broken and a missing parent goes to the top, unknown keys and a second folder for a view dropped', JSON.stringify(junk));
+    ok(junk[2].name.length === 60, 'a name is cut at 60 characters');
+    ok(F.cleanFolders(Array.from({ length: 260 }, (_, i) => ({ id: 'folder-' + (i + 1), name: 'f' + i }))).length === 200, 'at most 200 folders read');
+    const deep = F.cleanFolders([{ id: 'folder-1', name: 'a' }, { id: 'folder-2', name: 'b', parent: 'folder-1' }, { id: 'folder-3', name: 'c', parent: 'folder-2' }, { id: 'folder-4', name: 'd', parent: 'folder-3' }]);
+    ok(deep.find((f) => f.id === 'folder-4').parent === null, 'a fourth level in a file goes to the top');
+    // add / depth
+    let n0 = ed.changes.length;
+    const r1 = ed.modelChange(F.addFolder({ name: ' Permit set ' }));
+    const f1 = r1.folder;
+    ok(ed.changes.length === n0 + 1 && F.readFolders(w()).length === 1 && F.readFolders(w())[0].name === 'Permit set' && F.readFolders(w())[0].views.length === 0, 'New folder: one undo step, empty, name trimmed', JSON.stringify(r1));
+    ok(refusal(F.addFolder({ name: '   ' })) === 'model.err.vf.name' && refusal(F.addFolder({ name: 'x', parent: 'folder-99' })) === 'model.err.vf.gone', 'refused: no name, a folder that is not there');
+    const f2 = ed.modelChange(F.addFolder({ name: 'Level 1', parent: f1 })).folder, f3 = ed.modelChange(F.addFolder({ name: 'Doors', parent: f2 })).folder;
+    ok(refusal(F.addFolder({ name: 'Too deep', parent: f3 })) === 'model.err.vf.depth', 'a fourth level is refused');
+    // one folder rule
+    ed.modelChange(F.moveView(p1, f1)); ed.modelChange(F.moveView(el, f1)); ed.modelChange(F.moveView(p1, f2));
+    let fs_ = F.readFolders(w());
+    ok(fs_.find((f) => f.id === f2).views.join() === p1 && fs_.find((f) => f.id === f1).views.join() === el, 'a view sits in one folder: moving it takes it out of the first');
+    ok(refusal(F.moveView('bogus', f1)) === 'model.err.vf.view' && refusal(F.moveView(p2, 'folder-77')) === 'model.err.vf.gone', 'refused: not a view key, a folder not there');
+    ed.modelChange(F.moveView(p2, f1, 0));
+    ok(F.readFolders(w()).find((f) => f.id === f1).views.join() === p2 + ',' + el, 'a view can go in at a place (reorder)');
+    // tree: existing keys only
+    const tree = F.folderTree(F.readFolders(w()), new Set([p1, p2]));
+    ok(tree.roots.length === 1 && tree.roots[0].views.join() === p2 && tree.roots[0].children[0].views.join() === p1 && tree.roots[0].children[0].children[0].depth === 3, 'folderTree: three levels, a view that is gone drops out', JSON.stringify(tree.roots[0].views));
+    ok(tree.unfiled([p1, p2, el, 'plan:' + 'z'.repeat(22)]).join() === 'plan:' + 'z'.repeat(22), 'unfiled(): the views in no folder');
+    // move a folder
+    ok(refusal(F.moveFolder(f1, f3)) === 'model.err.vf.depth', 'a folder cannot go inside itself');
+    const f4 = ed.modelChange(F.addFolder({ name: 'Phase 2' })).folder;
+    ok(refusal(F.moveFolder(f1, f4)) === 'model.err.vf.depth', 'a folder with two levels under it cannot go one level down (a fourth level)');
+    ed.modelChange(F.moveFolder(f4, null, 0));
+    ok(F.folderTree(F.readFolders(w()), new Set()).roots.map((x) => x.name).join() === 'Phase 2,Permit set', 'reorder folders: Phase 2 first');
+    ed.modelChange(F.renameFolder(f4, 'Phase two'));
+    ok(F.readFolders(w()).find((f) => f.id === f4).name === 'Phase two' && refusal(F.renameFolder(f4, '')) === 'model.err.vf.name', 'rename; an empty name is refused');
+    // save + reopen
+    const bytes = ed.save();
+    const w2 = await reopen(bytes);
+    const back = F.readFolders(w2);
+    ok(back.length === 4 && back.find((f) => f.id === f2).parent === f1 && back.find((f) => f.id === f1).views.join() === p2 + ',' + el && back.find((f) => f.id === f4).order === 0, 'saved and opened again: folders, order and contents are back');
+    ok(latin(bytes).includes("'CadCraft_ViewFolders'"), 'written as the project\'s CadCraft_ViewFolders');
+    // delete keeps views, undo restores
+    n0 = ed.changes.length;
+    const del = ed.modelChange(F.deleteFolder(f1));
+    ok(ed.changes.length === n0 + 1 && F.readFolders(w()).length === 1 && del.freed.length === 3, 'Delete: the folder and its sub-folders go, one step; its three views are freed', JSON.stringify(del));
+    ok(F.folderTree(F.readFolders(w()), new Set([p1, p2, el])).unfiled([p1, p2, el]).length === 3, '…and all three views are back in no folder');
+    ed.undo?.() ?? ed.modelUndo?.();
+    ok(F.readFolders(w()).length === 4 && F.readFolders(w()).find((f) => f.id === f2).views.join() === p1, 'Ctrl+Z restores the folders and what was in them');
+    // duplicate lands beside its source
+    const dup = ed.modelChange(C.duplicateView({ of: p1, mode: 'own', name: 'Level 1 copy' }));
+    ok(F.readFolders(w()).find((f) => f.id === f2).views.join() === p1 + ',callout:' + dup.copy, 'a duplicated view lands in its source\'s folder, after it', JSON.stringify(F.readFolders(w()).map((f) => f.views)));
+    const dup2 = ed.modelChange(C.duplicateView({ of: p2, mode: 'linked', name: 'L2 linked' }));
+    ok(F.readFolders(w()).find((f) => f.id === f1).views.includes('callout:' + dup2.copy), 'the copy of a view in another folder lands there');
+    const dup3 = ed.modelChange(C.duplicateView({ of: 'callout:' + dup.copy, mode: 'own', name: 'copy of copy' }));
+    ok(F.readFolders(w()).find((f) => f.id === f2).views.includes('callout:' + dup3.copy), 'a copy of a copy lands beside it');
+    // a deleted view leaves its folder
+    ed.modelChange(C.deleteCopy(dup.copy));
+    ok(!F.readFolders(w()).some((f) => f.views.includes('callout:' + dup.copy)), 'a deleted copy leaves its folder (a new view with the same number does not land in it)');
+    ed.modelChange(V.saveCallout({ name: 'Stair', parent: p1, crop: [0, 0, 2000, 2000], scale: 20 }));
+    const co = V.readCallouts(w())[0];
+    ed.modelChange(F.moveView('callout:' + co.id, f3));
+    ed.modelChange(V.deleteCallout(co.id));
+    ok(!F.readFolders(w()).some((f) => f.views.includes('callout:' + co.id)), 'a deleted callout leaves its folder');
+    // an older file: no folder property set
+    ok(F.readFolders(B.w()).length === 4, 'reading again changes nothing');
+  }
+
+  if (want('e')) {
+    console.log('e  placed views: target and sheets');
+    const { placedViewTarget, sheetsOfView } = await import(path.join(APP, 'views-model.js'));
+    const G = 'abcdefghijklmnopqrstuv';
+    const A101 = { id: 'sheet-1', number: 'A-101', title: 'Plans', views: [{ kind: 'plan', ref: G }, { kind: 'rcp', ref: G }, { kind: 'section', ref: 'sec1' }, { kind: 'elevation', ref: 'north' }, { kind: 'elevation', ref: 'mark1' }, { kind: 'callout', ref: 'callout-2' }, { kind: 'schedule', ref: 'doors' }, { kind: 'section', ref: 'callout-3' }] };
+    const A102 = { id: 'sheet-2', number: '', title: 'Sections', views: [{ kind: 'section', ref: 'sec1' }, { kind: 'plan', ref: G }] };
+    const tg = (i) => placedViewTarget(A101, i);
+    ok(tg(0).kind === 'plan' && tg(0).key === 'plan:' + G, 'plan target', JSON.stringify(tg(0)));
+    ok(tg(1).kind === 'rcp' && tg(1).key === 'rcp:' + G, 'ceiling plan target');
+    ok(tg(2).kind === 'section' && tg(2).key === 'section:sec1', 'section target');
+    ok(tg(3).kind === 'elevation' && tg(3).key === 'elevation:north', 'side elevation target');
+    ok(tg(4).kind === 'elevation' && tg(4).key === 'section:mark1', 'placed elevation marker opens as its section key');
+    ok(tg(5).kind === 'callout' && tg(5).key === 'callout:callout-2', 'callout target');
+    ok(tg(6).kind === 'schedule' && tg(6).key === 'doors', 'schedule target');
+    ok(tg(7).kind === null && tg(7).why === 'copy', 'a duplicated view placed as a section: no target, why copy');
+    ok(placedViewTarget(A101, 'titleblock').kind === null && placedViewTarget(A101, 'titleblock').why === 'titleblock', 'title block opens nothing');
+    ok(placedViewTarget(A101, 'note').why === 'note' && placedViewTarget(A101, 'picture').why === 'picture', 'note and picture open nothing');
+    ok(placedViewTarget(A101, 99).kind === null && placedViewTarget(A101, -1).kind === null && placedViewTarget(null, 0).kind === null, 'out of range and no sheet: null');
+    ok(placedViewTarget({ views: [{ kind: '3d', ref: 'default' }] }, '0').kind === '3d', '3d target (index as text)');
+    const model = { sheets: [A101, A102] };
+    ok(sheetsOfView(model, 'section:none').length === 0, 'a view on no sheet: []');
+    const one = sheetsOfView(model, 'callout:callout-2');
+    ok(one.length === 1 && one[0].sheetId === 'sheet-1' && one[0].number === 'A-101' && one[0].placedId === 5, 'a view on one sheet', JSON.stringify(one));
+    const two = sheetsOfView(model, 'section:sec1');
+    ok(two.length === 2 && two[0].number === 'A-101' && two[1].sheetId === 'sheet-2' && two[1].name === 'Sections' && two[1].placedId === 0, 'a view on two sheets, in order', JSON.stringify(two));
+    ok(sheetsOfView([A101, A102], 'plan:' + G).length === 2 && sheetsOfView(null, 'x').length === 0 && sheetsOfView(model, null).length === 0, 'plain list, no model, no key');
+  }
   if (want('d')) {
     console.log('== DC.117 (d) drafting lines and hatch regions');
     const DR = await import(path.join(APP, 'drafting.js'));
@@ -395,6 +500,140 @@ export async function views2Mode({ APP, ROOT, WebIFC, IfcModel, quiet, args = []
       ok(res.length === files.length && res.every((r) => r.errors === 0), 'IfcOpenShell finds no schema errors in ' + res.map((r) => path.basename(r.file) + ' (' + r.errors + ')').join(', ') + (res.some((r) => r.errors) ? ': ' + res.flatMap((r) => r.first).slice(0, 3).join(' | ') : ''));
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  }
+
+  // MW.77 (e): Annotations only, the state helper (anno-only.js): kinds covered, off restores, never written by a save
+  if (want('e')) {
+    console.log('\n== e: Annotations only (anno-only.js)');
+    const AO = await import(path.join(APP, 'anno-only.js'));
+    const scene = {
+      walls: [{ key: 1, guid: 'w', poly: [[0, 0], [1, 0], [1, 1]], pieces: [[[0, 0], [1, 0], [1, 1]]], layers: [1], pen: { w: 3 }, phase: 'new' }], through: [{ key: 2 }],
+      symbols: [{ key: 3, color: 'x', lines: [[0, 0, 1, 1]] }, { key: 4, mark: true, lines: [] }, { key: null, callout: 'c1', lines: [] }],
+      cut: [{ key: 5, segs: [0, 0, 1, 1], loops: [], pen: { w: 2 } }], below: [{ key: 6, segs: [] }], above: [], wallEdges: [[[0, 0]]],
+      rooms: [{ key: 7, poly: [[0, 0]], at: [0, 0], label: ['Hall'] }, { key: 8, at: [0, 0], label: ['A'] }, { key: null, callout: 'c1', at: [0, 0], label: ['C'] }],
+      dims: [{ key: 9, a: [0, 0], b: [1, 0] }], grids: [{ tag: 'A' }],
+      annos: [{ key: 10, kind: 'dim', prims: [] }, { key: 11, kind: 'text', prims: [] }, { key: 12, kind: 'spot', prims: [] }],
+      drafting: [{ key: 13, kind: 'hatch' }, { key: 14, kind: 'lines' }],
+    };
+    const frozen = JSON.stringify(scene);
+    ok(AO.applyAnnoOnly(scene, { mode: 'off', kind: 'all' }) === scene, 'off returns the very scene (gives back exactly what was there)');
+    const hide = AO.applyAnnoOnly(scene, { mode: 'hide', kind: 'all' });
+    ok(JSON.stringify(scene) === frozen, 'the scene given is not changed');
+    ok(!hide.walls.length && !hide.cut.length && !hide.below.length && !hide.through.length && !hide.wallEdges && !hide.drafting.length, 'hide: the model pass is out');
+    ok(hide.symbols.length === 2 && hide.symbols.every((x) => x.mark || x.callout), 'hide: marks and callout marks stay, door symbols go');
+    ok(hide.rooms.length === 3 && hide.rooms.every((r) => !r.poly), 'hide: room tags stay, their fills go');
+    ok(hide.dims.length === 1 && hide.annos.length === 3 && hide.grids.length === 1, 'hide: dimensions, notes, spot levels and grid heads stay');
+    ok(hide.annoOnly === 'hide', 'hide: the scene says so (the pick and the banner read it)');
+    const fade = AO.applyAnnoOnly(scene, { mode: 'fade', kind: 'all' });
+    ok(fade.walls.length === 1 && !('layers' in fade.walls[0]) && !('pen' in fade.walls[0]) && !('phase' in fade.walls[0]), 'fade: walls stay with no layers, pens or phase');
+    ok(fade.cut.length === 1 && !('pen' in fade.cut[0]), 'fade: cut elements lose their pens');
+    ok(fade.drafting.length === 1 && fade.drafting[0].kind === 'lines', 'fade: hatches drop, detail lines stay');
+    ok(fade.symbols.length === 3 && !('color' in fade.symbols.find((x) => x.key === 3)), 'fade: door symbols lose their colour token');
+    const kinds = { dims: AO.applyAnnoOnly(scene, { mode: 'hide', kind: 'dims' }), text: AO.applyAnnoOnly(scene, { mode: 'hide', kind: 'text' }), tags: AO.applyAnnoOnly(scene, { mode: 'hide', kind: 'tags' }), marks: AO.applyAnnoOnly(scene, { mode: 'hide', kind: 'marks' }) };
+    ok(kinds.dims.annos.map((a) => a.key).join() === '10,12' && kinds.dims.dims.length === 1 && !kinds.dims.rooms.length && !kinds.dims.symbols.length && !kinds.dims.grids.length, 'kind dims: dimensions and spot levels only; tags, notes and marks go');
+    ok(kinds.text.annos.map((a) => a.key).join() === '11' && !kinds.text.dims.length && !kinds.text.rooms.length, 'kind text: the note only');
+    ok(kinds.tags.rooms.map((r) => r.key).join() === '7' && !kinds.tags.annos.length && !kinds.tags.symbols.length, 'kind tags: room tags only');
+    ok(kinds.marks.symbols.length === 2 && kinds.marks.grids.length === 1 && kinds.marks.rooms.length === 2 && !kinds.marks.dims.length, 'kind marks: marks, callout marks and grid heads only');
+    const pk = AO.pickScene(hide);
+    ok(!pk.walls.length && pk.symbols.every((x) => x.mark || x.callout) && AO.pickScene(scene) === scene, 'picking: model out while on; the plain scene is picked as before');
+    const pf = AO.pickScene(fade);
+    ok(!pf.walls.length && !pf.cut.length && !pf.drafting.length && pf.annos.length === 3, 'picking while faded: the grey model is not picked, annotations are');
+    // state: per view, session only
+    AO.setAnnoState('plan:a', { mode: 'fade', kind: 'dims' });
+    ok(AO.annoState('plan:a').mode === 'fade' && AO.annoState('plan:a').kind === 'dims' && AO.annoState('plan:b').mode === 'off', 'state is per view');
+    AO.setAnnoState('plan:a', { mode: 'bogus', kind: 'bogus' });
+    ok(AO.annoState('plan:a').mode === 'fade' && AO.annoState('plan:a').kind === 'dims', 'an unknown mode or kind is refused');
+    AO.setAnnoState('plan:a', { mode: 'off' });
+    ok(AO.annoState('plan:a').mode === 'off' && AO.annoState('plan:a').kind === 'all' && AO.annoState('plan:a').leftOut === false, 'off clears the whole state');
+    // a save writes nothing of it
+    const B = await building({ n: 1 });
+    const before = latin(B.ed.save());
+    AO.setAnnoState('plan:x', { mode: 'hide', kind: 'tags' });
+    const after = latin(B.ed.save());
+    ok(before === after && !/annoOnly|AnnoOnly|anno_only/i.test(after), 'a save with the switch on writes nothing of it');
+    AO.clearAnnoState('plan:x');
+  }
+
+  // ===================================================================================== (f) MW.81 stairs drawn per view
+  if (want('f')) {
+    console.log('== MW.81 (f) stair detail per view');
+    const SG = await import(path.join(APP, 'stair-plan-graphics.js'));
+    const RST = await import(path.join(APP, 'res-stair.js'));
+    const V = await import(path.join(APP, 'views-model.js'));
+    const VC = await import(path.join(APP, 'view-copies.js'));
+    // thresholds in one place
+    const dec = (stairs, scale) => SG.stairDetailFor({ stairs, scale });
+    ok(dec({ detail: 'scale' }, 200) === 'outline' && dec({ detail: 'scale' }, 500) === 'outline', 'by scale: 1:200 and smaller scale are outline');
+    ok(dec({ detail: 'scale' }, 100) === 'simple' && dec({ detail: 'scale' }, 75) === 'simple', 'by scale: 1:100 and 1:75 are simple');
+    ok(dec({ detail: 'scale' }, 20) === 'full' && dec({ detail: 'scale' }, 50) === 'full', 'by scale: 1:50 and 1:20 are full');
+    ok(dec({ detail: 'scale' }, 0) === 'scale-now' && dec(undefined, 0) === 'scale-now', 'no scale of its own: the model drawing as now');
+    ok(dec({ detail: 'outline' }, 20) === 'outline' && dec({ detail: 'full' }, 200) === 'full', 'a chosen detail wins over the scale');
+    // old records read as by scale
+    const old = SG.cleanStairSettings(undefined);
+    ok(old.detail === 'scale' && old.numbers === 'none' && old.breakLine === true && old.above === true && old.text === false, 'an old record reads as the start value');
+    ok(SG.cleanStairSettings({ detail: 'bogus', numbers: 'x' }).detail === 'scale', 'unknown values fall back');
+    // a straight stair, 3000 high, risers 7.75" max → 16 risers, 15 treads
+    const spec = { kind: 'straight', start: [1000, 1000], angle: 0, width: 900, height: 3000, riserMax: 190, tread: 250, railings: 'both', railHeight: 900 };
+    const layout = RST.stairLayout(spec);
+    ok(!layout.error && layout.treads === 15, 'sample stair: 15 treads', String(layout.treads));
+    const kinds = (g) => g.rows.map((r) => r.kind);
+    const segCount = (g, k) => g.rows.filter((r) => r.kind === k).reduce((n, r) => n + r.segs.length / 4, 0);
+    const cutZ = 1200;
+    const O = SG.stairPlanGraphics({ layout }, { detail: 'outline', cutZ });
+    ok(O.rows.length === 2 && kinds(O).join() === 'cut,below' && !O.labels.length, 'outline: footprint and arrow only');
+    const Sm = SG.stairPlanGraphics({ layout }, { detail: 'simple', cutZ });
+    ok(segCount(Sm, 'cut') > segCount(O, 'cut') && segCount(Sm, 'above') > 0 && segCount(Sm, 'below') > segCount(O, 'below'), 'simple: treads (cut, below, dashed above), arrow, break line');
+    const Sm0 = SG.stairPlanGraphics({ layout }, { detail: 'simple', cutZ, show: { breakLine: false } });
+    ok(segCount(Sm0, 'cut') === segCount(Sm, 'cut') - 5, 'break line off: five segments fewer');
+    const Sm1 = SG.stairPlanGraphics({ layout }, { detail: 'simple', cutZ, show: { above: false } });
+    ok(segCount(Sm1, 'above') === 0, 'part above off: nothing dashed');
+    const F = SG.stairPlanGraphics({ layout }, { detail: 'full', cutZ });
+    ok(segCount(F, 'below') > segCount(Sm, 'below') && segCount(F, 'above') > segCount(Sm, 'above'), 'full: nosings, stringers, railing lines add to the simple lines');
+    // numbers
+    const nums = (numbers) => SG.stairPlanGraphics({ layout }, { detail: 'simple', cutZ, show: { numbers } }).labels.map((l) => l.text).join();
+    ok(nums('none') === '' && nums('all') === Array.from({ length: 15 }, (_, i) => i + 1).join(), 'numbers: none and all');
+    ok(nums('fifth') === '5,10,15' && nums('ends') === '1,15', 'numbers: every fifth 5,10,15; first and last 1,15');
+    ok(SG.stairPlanGraphics({ layout }, { detail: 'simple', cutZ, show: { text: true }, upText: 'UP' }).labels.some((l) => l.text === 'UP'), 'text: UP beside the arrow');
+    // the cut tread: heights below / above
+    const low = SG.stairPlanGraphics({ layout }, { detail: 'full', cutZ: 10000 });
+    ok(segCount(low, 'above') === 0, 'a cut above the whole stair: no dashed part, no break line');
+    // L stair keeps landings
+    const lay = RST.stairLayout({ ...spec, kind: 'l' });
+    ok(!lay.error && SG.stairPlanGraphics({ layout: lay }, { detail: 'full', cutZ }).rows.length > 3, 'an L stair draws in full');
+    // no tread data
+    const nd = SG.stairPlanGraphics({ layout: null, outline: [[[0, 0], [1000, 0], [1000, 2000], [0, 2000]]] }, { detail: 'full' });
+    ok(nd.noTreadData && nd.detail === 'outline' && nd.rows.length === 1 && nd.rows[0].kind === 'cut', 'no tread data: outline and a flag, whatever was asked');
+    ok(SG.stairPlanGraphics({}, { detail: 'full' }).noTreadData, 'nothing at all: flag, no rows');
+    // the view record: kept, template, copies, old file
+    const B = await building({ n: 2 });
+    const [L1, L2] = B.levels;
+    const { ed } = B;
+    ok(V.RANGE_DEFAULTS.stairs.detail === 'scale', 'the start value of a view is by scale');
+    const eff = V.effectiveView({ detail: 'coarse', cut: 1200, stairs: { detail: 'outline' } }, [], 3000, 'plan');
+    ok(eff.stairs.detail === 'outline', 'effectiveView carries the setting');
+    const effT = V.effectiveView({ template: 'T', stairs: { detail: 'full' } }, [{ name: 'T', cut: 1200, top: 0, bottom: 0, depth: 50, hidden: [], scale: 0, detail: 'coarse', stairs: { detail: 'outline' } }], 3000, 'plan');
+    ok(effT.stairs.detail === 'outline', 'a view with a template takes the template\'s stairs');
+    // saved with the view, in a template, in a copy, and an old file
+    ed.modelChange(V.setPlanView(L1.guid, { stairs: { detail: 'full', numbers: 'fifth', text: true, breakLine: false, above: false } }));
+    const back = V.readPlanViews(await reopen(ed.save())).get(L1.id);
+    ok(back.stairs.detail === 'full' && back.stairs.numbers === 'fifth' && back.stairs.text === true && back.stairs.breakLine === false && back.stairs.above === false, 'saved and opened again: the settings are back');
+    ed.modelChange(V.setPlanView(L1.guid, { cut: 1300 }));
+    ok(V.readPlanViews(B.w()).get(L1.id).stairs.detail === 'full', 'changing something else keeps the stairs setting');
+    ed.modelChange(V.saveTemplate({ name: 'Plain', cut: 1200, top: 0, bottom: 0, depth: 50, hidden: [], scale: 0, stairs: { detail: 'outline' } }));
+    ed.modelChange(V.setPlanView(L2.guid, { template: 'Plain' }));
+    const tv = V.readTemplates(B.w()).find((x) => x.name === 'Plain'), v2 = V.readPlanViews(B.w()).get(L2.id);
+    ok(tv.stairs.detail === 'outline' && V.effectiveView(v2, V.readTemplates(B.w()), 3000, 'plan').stairs.detail === 'outline', 'a template with Stairs = Outline: the upper plan takes it');
+    ed.modelChange(VC.duplicateView({ of: 'plan:' + L1.guid, mode: 'own', name: 'Copy A' }));
+    const cp = VC.readCopies(B.w()).find((c) => c.mode === 'own');
+    ok(cp?.range.stairs.detail === 'full', 'a copy starts with its source\'s stairs');
+    ed.modelChange(VC.saveCopy(cp.id, { range: { stairs: { detail: 'outline' } } }));
+    ok(VC.readCopies(B.w()).find((c) => c.id === cp.id).range.stairs.detail === 'outline' && V.readPlanViews(B.w()).get(L1.id).stairs.detail === 'full', 'the copy set to another way: the source stays');
+    // a file from before the build: no stairs properties at all
+    const Bo = await building({ n: 1 });
+    ok(V.readPlanViews(Bo.w()).size === 0, 'a project with no plan settings reads as the start value');
+    Bo.ed.modelChange(V.setPlanView(Bo.levels[0].guid, { cut: 1300 }));
+    ok(V.readPlanViews(Bo.w()).get(Bo.levels[0].id).stairs.detail === 'scale', 'a view saved with no stairs setting reads as by scale');
+    ok(eff.stairs.numbers === 'none' && V.effectiveView(null, [], 3000, 'plan').stairs.detail === 'scale', 'a view with nothing set is by scale');
   }
 
   console.log(`\n${good} passed, ${bad} failed`);

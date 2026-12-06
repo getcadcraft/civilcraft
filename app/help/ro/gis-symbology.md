@@ -2,7 +2,7 @@
 title: Stilizarea unui strat după un atribut
 summary: Colorați elementele unui strat GIS după valorile unui câmp (o culoare pentru fiecare valoare sau pe intervale de numere), dimensionați punctele după un număr, nuanțați poligoanele și afișați o legendă pe plan.
 keywords: simbolizare, stil, style, culoare, categorizat, gradat, valori unice, interval egal, cuantilă, pauze naturale, jenks, rampă, daltonism, legendă, dimensiune, puncte, cloropletă, clase, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Deschideți meniul cu **trei puncte** al unui strat din lista straturilor GIS și alegeți {{ui:Stil după atribut…}}.

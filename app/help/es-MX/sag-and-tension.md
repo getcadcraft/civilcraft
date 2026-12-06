@@ -2,7 +2,7 @@
 title: Flecha y tensión
 summary: Sus casos de carga (temperatura, viento, hielo) y límites de tensión, cómo CivilCraft calcula la tensión de cada sección, y las tablas de tendido.
 keywords: flecha, tensión, caso de carga, temperatura, viento, hielo, hielo asimétrico, vano regulador, vano equivalente, cambio de estado, catenaria, tabla de tendido, resistencia a la rotura, esfuerzo de uso diario
-from: f8876c35
+from: 4552e705
 ---
 
 ## Casos de carga y límites

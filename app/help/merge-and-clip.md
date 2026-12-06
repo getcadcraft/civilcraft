@@ -40,15 +40,31 @@ To clip just one object, select it (a pad, a corridor or a closed design feature
 
 Under each clip a line says what it did, for example "Pad 1: 572.5 sq ft clipped away, 1,717.5 sq ft left."
 
-Along a clip edge the surface steps straight from the design down (or up) to the ground, like a wall 0.02 wide in plan. Slope lines and daylight lines are drawn only round what is left.
+Along a clip edge the surface steps straight from the design down (or up) to the ground, like a wall 0.02 wide in plan. The edge is cut exactly on the shape's outline and carries a vertex only where the design or the ground changes direction along it, so it does not fan long thin triangles across the cut; with **Triangles** on, the step itself is not drawn, only the design on one side and the ground on the other. In the plan, everything that belongs to a clipped object is cut at the clip edge: its outline, its slope lines and daylight line, a clipped closed design line, and a corridor's lines and curb returns. Contours inside a cut-out follow the ground that is there.
 
 If the shape is deleted or is no longer closed, the clip stops cutting and says so in red; choose another shape or remove the clip.
+
+## Build the ground inside a shape a different way
+
+A clip can also set how the **existing ground** inside its shape is built (see [Contours](topic:contours#build-one-area-with-its-own-method)). Click {{ui:Add a ground area}} for a clip that only does that, or choose a method under **Ground method inside** on any clip. The start, {{ui:The same as the whole surface}}, changes nothing. Only the methods that give a height are offered (not the counts, the error surface or the triangulation).
+
+- {{ui:Only sets how the ground inside is built (cuts nothing)}} in **Does** makes the clip a ground area: it never cuts a pad or a corridor.
+- Under **Ground method inside** pick the method, and where it has one the **Power or degree**, or **Smoothness** and **Accuracy**.
+- The whole surface is built with its own method everywhere, the area again with its own, and inside the shape's edge the two blend over two grid steps. At the edge the surface is exactly the whole surface's, so there is no seam. The grid spacing is the whole surface's. Where areas overlap, the later one wins.
+- When the whole surface is the triangulation, the rest of it is the triangulation read at the grid's nodes, so the area can join it; the report says so.
+- The ground read from a LandXML file's triangulation has no points to rebuild, so an area is not used there.
+
+The surface report under **Surface** says, for each area, which method it used and on how many grid nodes. Choosing or changing the method is one undo step.
 
 ## Volumes
 
 - The total counts each piece of ground once, between the existing ground and the merged, clipped surface.
 - Each object's row counts only the ground that object owns in the result: where two overlap, the ground is in the row of the one on top. The rows add up to the total.
 - Ground cut away by a clip boundary is in no row and not in the total.
+
+## Feature groups
+
+A [feature group](topic:feature-groups) is ordered and clipped like a pad or a corridor: it is in the order table, a clip boundary can apply to it, and its outline can be the shape of a clip boundary.
 
 ## Things to know
 

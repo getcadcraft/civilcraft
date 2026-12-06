@@ -29,7 +29,7 @@ An IDS (Information Delivery Specification, a buildingSMART standard) is the lis
 - The IDS is saved in the project file, so it is checked again when you open the project. Loading or forgetting it is one step you can undo.
 - Each change is checked again a moment later. Large surfaces take longer to write, so the check then waits a little longer between runs.
 - The check uses the same file the {{ui:IFC}} export writes, in the version last picked there (IFC 4.3 when you have not picked one).
-- Numbers are compared in SI units: a project in feet is converted to metres first.
+- Numbers are compared in SI units: a project in feet is converted to meters first.
 
 - Patterns in the IDS are read as the whole value. A `^` at the start and a `$` at the end are taken as "the whole value" too, as most IDS files mean them.
 

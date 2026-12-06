@@ -23,8 +23,8 @@ The vehicles to start from are placeholders, not a standard. Set the sizes from 
 
 | Driving | What follows the line | What CivilCraft works out |
 |---|---|---|
-| **Forward** | The front axle's centre | Where the rear axle and every trailer go, the steering angle and the articulation |
-| **Reversing** | The last axle's centre (the back of the trailer) | Where each unit ahead goes, and the steering the cab needs to put the trailer there |
+| **Forward** | The front axle's center | Where the rear axle and every trailer go, the steering angle and the articulation |
+| **Reversing** | The last axle's center (the back of the trailer) | Where each unit ahead goes, and the steering the cab needs to put the trailer there |
 
 Reversing is how a backing move is checked: say where the trailer should go, and CivilCraft says whether the cab can make it.
 
@@ -42,4 +42,4 @@ The outline and the wheel paths go to the PDF, DXF and DWG on layer C-ROAD-SWPT.
 
 ## How it is worked out
 
-Each unit turns about its rear axle's line and is dragged by the point ahead of it (the front axle, or the hitch), the low-speed, no-slip model swept path checks use. The swept area is every position's body outline put together. It does not model speed, tyre slip, the time the steering takes to turn, steering trailers or the clearance under the body.
+Each unit turns about its rear axle's line and is dragged by the point ahead of it (the front axle, or the hitch), the low-speed, no-slip model swept path checks use. The swept area is every position's body outline put together. It does not model speed, tire slip, the time the steering takes to turn, steering trailers or the clearance under the body.

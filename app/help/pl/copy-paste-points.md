@@ -2,7 +2,7 @@
 title: Zaznaczaj, kopiuj i wklejaj punkty pomiarowe
 summary: Zaznaczaj punkty pomiarowe kliknięciem, Shift i prostokątem albo wszystkie naraz; kopiuj, wycinaj, wklejaj, wklejaj w miejscu, duplikuj i usuwaj je z nowymi numerami, które nigdy się nie zderzają; wklejaj wiersze punktów do i z arkusza kalkulacyjnego.
 keywords: kopiuj, wklej, wytnij, duplikuj, usuń punkty, zaznacz punkty, zaznacz wszystko, zaznaczenie prostokątem, okno, schowek, arkusz kalkulacyjny, csv, przenumeruj, numery punktów, wklej w miejscu, klon, tyczenie
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Punkty pomiarowe można kopiować i wklejać w obrębie projektu, między projektami w dwóch kartach przeglądarki oraz do i z arkusza kalkulacyjnego. Każda zmiana to jeden krok cofania, a powierzchnia od razu przebudowuje się z nowych punktów.

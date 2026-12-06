@@ -2,7 +2,7 @@
 title: Calcular os caudais de deseño de saneamento e comprobar o colector
 summary: Introduza as persoas e a superficie que entran en cada pozo de rexistro dunha rede de saneamento; CivilCraft as suma augas abaixo na rede, calcula o caudal punta cun factor de punta e infiltración, e comproba a capacidade e a velocidade de cada tubaxe.
 keywords: saneamento, colector, colector de saneamento, augas residuais, caudal de deseño, caudal punta, factor de punta, harmon, babbitt, infiltración, poboación, per cápita, porcentaxe de enchemento, autolimpeza, velocidade, dimensionamento de tubaxes, folla de deseño
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Os caudais de deseño de saneamento traballan sobre a [rede de tubaxes](topic:pipe-network) cando o seu {{ui:Tipo}} é {{ui:Saneamento}}. Sen nada seleccionado, o panel dereito mostra entón **Caudais de deseño de saneamento**, onde unha rede pluvial mostra a drenaxe pluvial.

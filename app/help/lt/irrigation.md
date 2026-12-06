@@ -2,7 +2,7 @@
 title: Laistymo projektavimas
 summary: Skaičiavimo priemonė, o ne patvirtintas projektas: purkštukai, šoniniai vamzdžiai, magistralė, vožtuvai ir lašinimo linijos vietovėje; zonos, rastos pagal vamzdžius; slėgio nuostoliai pagal Hazen–Williams, blogiausias purkštukas, debitas ir slėgis, palyginti su tiekimu, kritulių intensyvumas, veikimo trukmė, aprėptis ir medžiagų sąrašas.
 keywords: laistymas, laistytuvas, purkštukas, purškimas, sukamasis purkštukas, rotorius, sukamasis antgalis, burbuliuotuvas, lašinimas, lašinimo linija, lašintuvas, vožtuvas, zona, stotis, valdiklis, magistralė, šoninis vamzdis, prijungimo taškas, vandens tiekimas, slėgis, psi, kpa, debitas, gpm, trinties nuostoliai, hazen williams, kritulių intensyvumas, veikimo trukmė, aprėptis, galva prie galvos, medžiagų sąrašas
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

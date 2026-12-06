@@ -2,7 +2,7 @@
 title: Contrôler un plan de levé à l'import
 summary: Lisez les altitudes écrites en texte ou dans les attributs de bloc comme points topographiques, et contrôlez un DWG ou un DXF (unités incorrectes, pas de système de coordonnées, origine lointaine, courbes plates, altitudes aberrantes, points en double) avant de construire un terrain à partir de lui.
 keywords: contrôle du levé, contrôle à l'import, altitudes du levé, altitudes ponctuelles, altitudes en texte, attributs, unités, système de coordonnées, loin de l'origine, courbes à zéro, valeurs aberrantes, points en double, problèmes, architecte paysagiste, plan de levé
-from: d46acd24
+from: 32563ff1
 ---
 
 Un plan de levé peut paraître juste et pourtant être faux pour un terrain : ses unités peuvent être devinées, ses courbes peuvent être plates à l'altitude 0, ou ses altitudes peuvent être écrites en texte qui n'est pas du tout de la géométrie. La section **Altitudes du levé et contrôle** de la boîte de dialogue {{ui:Linéaires}} (voir [Ouvrir un DWG ou un DXF en linéaires](topic:open-dwg-dxf)) lit ces altitudes et vous signale ce qui semble faux avant que quoi que ce soit ne soit ajouté.

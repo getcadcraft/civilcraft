@@ -15,9 +15,11 @@ import { cleanJob } from './ps-profiles.js';
 let MF = null;
 export async function handle(msg, post, load = (u) => import(u)) {
   try {
+    // i18n-ignore: developer assertion on a worker message
     if (!msg || msg.cmd !== 'slice') throw new Error('unknown command');
     if (!MF) { const mod = await load(msg.manifoldUrl); MF = await mod.default(); MF.setup(); }
     const f = msg.tris, tris = [];
+    // i18n-ignore: developer assertion on a worker message
     if (!(f instanceof Float64Array) || f.length % 9) throw new Error('bad triangles');
     for (let i = 0; i < f.length; i += 9) tris.push([[f[i], f[i + 1], f[i + 2]], [f[i + 3], f[i + 4], f[i + 5]], [f[i + 6], f[i + 7], f[i + 8]]]);
     const result = await slice(MF, tris, cleanJob(msg.job), { onProgress: (p) => post({ type: 'progress', p }) });

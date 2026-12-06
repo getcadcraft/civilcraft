@@ -2,7 +2,7 @@
 title: Vertikalus planavimas kraštovaizdžiui
 summary: Aikštelės, pylimėliai, grioveliai ir laisvo planavimo zonos su taškiniais aukščiais ir horizontalėmis, kurias tempiate; iškasa ir pylimas atnaujinami iš karto; nuolydžių analizė, tėkmės rodyklės ir stovintis vanduo – viskas įtraukta į CivilCraft projektinį paviršių.
 keywords: atraminė siena, atraminės sienos, vertikalus šonas, siena vietoj nuolydžio, šono nuolydis, nuolydis kiekvienam šonui, pylimas, planavimas, kraštovaizdžio planavimas, terasa, pylimėlis, kauburys, griovelis, taškinis aukštis, taškinis lygis, horizontalės, redaguoti horizontales, iškasa ir pylimas, žemės darbai, nuolydžių analizė, prieinamumas, statūs nuolydžiai, tėkmės rodyklės, drenažas, stovintis vanduo, balos
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Viskas čia suplanuota į **projektinį paviršių** tuo pačiu planavimu, kaip aikštelės ir koridoriai. **Esamas gruntas** niekada nekeičiamas, o Žemės darbai jį visą įskaito. Planavimo meniu yra grupėje Kraštovaizdis.

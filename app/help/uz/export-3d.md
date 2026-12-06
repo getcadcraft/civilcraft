@@ -2,7 +2,7 @@
 title: Saytni 3D da eksport qilish
 summary: 3D koʻrinish koʻrsatganini GLB yoki OBJ fayl sifatida boshqa 3D dasturlar uchun saqlang: metrda, Y yuqoriga, fayl yozib qoʻygan mahalliy boshlangʻich nuqta atrofida.
 keywords: glb, gltf, obj, 3d eksport, eksport 3d, model eksporti, oʻyin dvigateli, vizualizatsiya, 3d koʻruvchi, metr, y yuqoriga, boshlangʻich nuqta, mahalliy boshlangʻich nuqta, davlat tekisligi
-from: 07d23992
+from: 34696380
 ---
 
 3D koʻrinish uning koʻrsatganini boshqa dastur ocha oladigan 3D model sifatida eksport qiladi: 3D koʻruvchi, modelyor, oʻyin dvigateli yoki vizualizatsiya vositasi.

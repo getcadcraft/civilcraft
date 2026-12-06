@@ -12,7 +12,7 @@ On the {{ui:Room}} tab, {{ui:Find rooms}} lists the rooms the walls of the open 
 
 ## The cabinets become elements
 
-{{ui:Drawings}} › {{ui:Place in the model}} makes every cabinet, filler and end panel a piece of furniture (an IfcFurniture; in an IFC2X3 model an IfcFurnishingElement) and every countertop piece a building element proxy. They stand on the level the room came from, in the room's place. Each has a solid made of one prism per panel, coloured by the material pick, and a property set called CabinetCraft with its number, template, run, row, size, height above the floor, material and the job. It is one undo step; {{ui:Replace in the model}} replaces this job's elements and nothing else; {{ui:Remove from the model}} takes them out.
+{{ui:Drawings}} › {{ui:Place in the model}} makes every cabinet, filler and end panel a piece of furniture (an IfcFurniture; in an IFC2X3 model an IfcFurnishingElement) and every countertop piece a building element proxy. They stand on the level the room came from, in the room's place. Each has a solid made of one prism per panel, colored by the material pick, and a property set called CabinetCraft with its number, template, run, row, size, height above the floor, material and the job. It is one undo step; {{ui:Replace in the model}} replaces this job's elements and nothing else; {{ui:Remove from the model}} takes them out.
 
 ## Schedule and check, tied to the model
 

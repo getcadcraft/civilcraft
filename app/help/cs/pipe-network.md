@@ -2,7 +2,7 @@
 title: Návrh gravitační sítě potrubí
 summary: Kreslete úseky dešťového nebo splaškového potrubí objekt po objektu, nastavte pravidla sklonu, krytí a spádu, nechte CivilCraft nastavit dna a opravte problémy, které vypíše.
 keywords: tvorba objektů, typ objektu, obdélníkový objekt, uliční vpusť, rám, krytí, tloušťka stěny, položka knihovny, síť potrubí, dešťová, splašková, kanalizace, objekty, šachty, vtoky, dna, sklon, spád, horní hrana, kalová jímka, gravitační potrubí
-from: 10a3c14d
+from: eec523bf
 ---
 
 Projekt drží jednu gravitační síť potrubí, dešťovou nebo splaškovou. Skládá se z objektů (šachet, vtoků) a přímých potrubí mezi nimi. Tok běží ve směru, ve kterém kreslíte. CivilCraft kontroluje každé potrubí a objekt proti třem pravidlům, která nastavíte, a může z nich nastavit každé dno.

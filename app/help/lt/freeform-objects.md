@@ -2,7 +2,7 @@
 title: Laisvos formos objektai
 summary: Perkelkite į vietovę formą, sukurtą kitoje programoje (STL, OBJ arba bibliotekos elementą); ji stovi ant žemės arba įpjaunama į ją, o jos tūris, plotas ir pėdsakas skaičiuojami kaip ir visa kita.
 keywords: laisva forma, pasirinktinis objektas, skulptūra, vazonas, suolas, tinklas, stl, obj, bibliotekos elementas, reljefą atitinkantis, sekti žemę, įpjauti į žemę, kiekiai, tūris, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Vienkartinį elementą (vazoną, suoliuko sieną, skulptūrą, žaidimo kauburį) galima sukurti ModelCraft ar PartCraft ir čia patalpinti, kad jis būtų tame pačiame modelyje ir žiniaraščiuose kaip visa kita.

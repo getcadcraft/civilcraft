@@ -2,7 +2,7 @@
 title: Eksportér projektet i 3D
 summary: Gem det, 3D-visningen viser, som en GLB- eller OBJ-fil til andre 3D-programmer, i meter med Y op, omkring et lokalt udgangspunkt, som filen registrerer.
 keywords: glb, gltf, obj, 3D-eksport, eksportér 3D, modeleksport, spilmotor, visualisering, 3D-viser, meter, y op, udgangspunkt, lokalt udgangspunkt, state plane
-from: 07d23992
+from: 34696380
 ---
 
 3D-visningen eksporterer det, den viser, som en 3D-model, et andet program kan åbne: en 3D-viser, et modelleringsprogram, en spilmotor eller et visualiseringsværktøj.

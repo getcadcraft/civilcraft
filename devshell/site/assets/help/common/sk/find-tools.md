@@ -2,7 +2,7 @@
 title: Nájdenie nástroja alebo nastavenia
 summary: Stlačte Ctrl+K a napíšte pár písmen, aby ste spustili ľubovoľný nástroj, zmenili nastavenie alebo otvorili tému pomocníka.
 keywords: nájsť, hľadať, paleta príkazov, rýchle otvorenie, spustiť príkaz, ctrl k, cmd k, nástroj, nastavenie, skratka
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Každá aplikácia má vyhľadávacie pole pre svoje nástroje, nastavenia a tohto pomocníka. Nemusíte vedieť, kde sa nástroj nachádza na paneli nástrojov.

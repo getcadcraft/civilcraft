@@ -2,7 +2,7 @@
 title: Eksportēt teritoriju 3D
 summary: Saglabāt to, ko rāda 3D skats, kā GLB vai OBJ failu citām 3D programmām, metros, ar Y uz augšu, ap lokālu sākumpunktu, ko fails ieraksta.
 keywords: glb, gltf, obj, 3D eksports, eksportēt 3D, modeļa eksports, spēļu dzinējs, vizualizācija, 3D skatītājs, metri, Y uz augšu, sākumpunkts, lokālais sākumpunkts, valsts plakne
-from: 07d23992
+from: 34696380
 ---
 
 3D skats eksportē to, ko rāda, kā 3D modeli, ko var atvērt cita programma: 3D skatītājs, modelētājs, spēļu dzinējs vai vizualizācijas rīks.

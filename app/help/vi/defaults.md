@@ -2,7 +2,7 @@
 title: Giá trị khởi đầu và chỗ giữ chỗ
 summary: Mọi giá trị CivilCraft khởi đầu, cho dự án mới, hiển thị, tuyến, nền, hành lang, mạng ống, khối lượng và bản in, và giá trị nào là chỗ giữ chỗ cần thay thế.
 keywords: mặc định, cài đặt, giá trị khởi đầu, chỗ giữ chỗ, tiêu chí thiết kế, tiêu chuẩn, quy tắc, giả định
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft không có hộp thoại cài đặt hay mẫu. Đây là các giá trị mà mọi thứ khởi đầu. Các giá trị đánh dấu **chỗ giữ chỗ** không lấy từ tiêu chuẩn nào: hãy thay chúng bằng tiêu chí của dự án trước khi bạn dựa vào một kiểm tra hay một khối lượng.

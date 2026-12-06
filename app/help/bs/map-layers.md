@@ -2,7 +2,7 @@
 title: Prikaz karata ispod plana
 summary: Stavite georeferencirani snimak, pločice karte, WMS ili WMTS server ili servis karte ispod plana kao kontekst lokacije, sa postavkom interneta, neprozirnošću, redoslijedom i atribucijom.
 keywords: slojevi karte, osnovna karta, pozadina, aerofoto, ortofoto, snimak, satelit, raster, world file, pgw, jgw, tfw, wld, geotiff, georeferencirana slika, xyz, pločice, slippy map, wms, wmts, getcapabilities, servis karte, rest, mapserver, imageserver, usgs, national map, atribucija, neprozirnost
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Slojevi karte su slike iscrtane ispod vašeg projekta: aerofoto sa svojom world datotekom, ili karte sa servera na internetu. Oni su kontekst lokacije samo na ekranu: **nisu** u PDF crtežima, DXF ili DWG izvozima, ili 3D prikazu.

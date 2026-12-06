@@ -2,7 +2,11 @@
 /**
  * tess.js — the faces of decoded ACIS bodies → triangles for display (cc-acis, docs/ACIS-READER.md § 5–6). No DOM.
  *
- *   tessellate(dec, { maxTriangles, step }) → { bodies: [Mesh], notDrawn: Map('reason|what' → n), faces, drawn }
+ *   tessellate(dec, { maxTriangles, step, quality }) → { bodies: [Mesh], notDrawn: Map('reason|what' → n), faces, drawn,
+ *                                                       triangles, limited, used }
+ *   estimate(dec, quality) → triangles, without meshing (a dry run: edges sampled, faces counted, no triangulation)
+ *   quality: 'coarse' | 'normal' | 'fine' | { angle (degrees between neighbouring facets), sag (largest distance from
+ *            the true face, file units) or sagRel (share of the body's size), maxEdge (0 = none) }  (MW.88)
  *   Mesh { positions: Float64Array (x y z …), triangles: Uint32Array, faceOf: Uint32Array (per triangle), faces:
  *          [{ surface, planar, loops? (3D rings, outer first; planar faces) }], closed, sheet, volume, area, box }
  *
@@ -15,12 +19,78 @@ import { cdt } from './cdt.js';
 import { surfaceOf, bsEval, bsTransposed, TAU, sub, add, mul, dot, cross, len, dist, unit } from './geom.js';
 
 const STEP = Math.PI / 24;          // 7.5°, the apps' own circles (48 a turn)
+const DEG = Math.PI / 180;
+/** the three ready choices; Normal is exactly the mesh this reader always made */
+export const QUALITY = { coarse: { angle: 15 }, normal: { angle: 7.5 }, fine: { angle: 3.75 } };
+
+/**
+ * A quality as the mesher uses it: { step (radians), sag, sagRel, maxEdge, legacy, name }. `legacy` is Normal with no
+ * other limit: every code path then runs exactly as before MW.88 (same triangles on every body).
+ */
+export function resolveQuality(q, stepOpt) {
+  if (q === undefined || q === null) return { step: stepOpt ?? STEP, sag: 0, sagRel: 0, maxEdge: 0, legacy: true, name: 'normal' };
+  let name = '';
+  if (typeof q === 'string') { name = QUALITY[q] ? q : 'normal'; q = QUALITY[name]; }
+  const num = (x) => (Number.isFinite(+x) && +x > 0 ? +x : 0);
+  const angle = num(q.angle);
+  const o = { sag: num(q.sag), sagRel: num(q.sagRel), maxEdge: num(q.maxEdge), name };
+  // no angle given: no angle limit (at most 90° between neighbouring facets, four to a turn)
+  o.step = Math.min(Math.PI / 2, angle ? angle * DEG : Math.PI / 2);
+  o.legacy = !o.sag && !o.sagRel && !o.maxEdge && Math.abs(o.step - (stepOpt ?? STEP)) < 1e-12;
+  if (name === 'normal' && stepOpt !== undefined) { o.step = stepOpt; o.legacy = true; }
+  return o;
+}
+
+/** the quality as plain numbers for a report / a setting: { name, angle (degrees), sag, sagRel, maxEdge } */
+export function describeQuality(Q) {
+  return { name: Q.name || 'custom', angle: +(Q.step / DEG).toFixed(4), sag: Q.sag, sagRel: Q.sagRel, maxEdge: Q.maxEdge };
+}
+
+/** one step coarser, for the triangle limit: Fine → Normal → Coarse, then every limit 1.5 times looser */
+function coarser(Q) {
+  if (Q.name === 'fine') return resolveQuality('normal');
+  if (Q.name === 'normal') return resolveQuality('coarse');
+  const k = 1.5;
+  return { step: Math.min(Math.PI / 2, Q.step * k), sag: Q.sag * k, sagRel: Q.sagRel * k, maxEdge: Q.maxEdge * k, legacy: false, name: '' };
+}
 const MAX_LOOP = 100000;            // coedges in one loop
 const MAX_CHAIN = 1000000;          // faces / loops / lumps followed along their next pointers
 
 export function tessellate(dec, opts = {}) {
   const maxTris = opts.maxTriangles ?? 2000000;
-  const step = opts.step ?? STEP;
+  let Q = resolveQuality(opts.quality, opts.step);
+  if (opts.quality === undefined || opts.quality === null) return tessellateOnce(dec, opts, Q);
+  // a quality was asked for: mesh it; only when the triangle limit cut faces off, step the quality down (by the quick count)
+  // until the whole thing fits, and mesh again: nothing is dropped
+  const asked = describeQuality(Q);
+  let res = tessellateOnce(dec, opts, Q);
+  let limited = false;
+  if (res.notDrawn.has('too_many|')) {
+    let stepped = false;
+    for (let i = 0; i < 16 && estimate(dec, Q) > maxTris; i++) {
+      const c = coarser(Q);
+      if (c.step === Q.step && c.sag === Q.sag && c.sagRel === Q.sagRel && c.maxEdge === Q.maxEdge) break;
+      Q = c; stepped = true;
+    }
+    limited = true;
+    if (stepped) res = tessellateOnce(dec, opts, Q);
+  }
+  res.limited = limited;
+  res.used = describeQuality(Q);
+  res.asked = asked;
+  return res;
+}
+
+/** a quick triangle count for a quality, without meshing (edges are sampled, faces counted; no triangulation) */
+export function estimate(dec, quality) {
+  const Q = quality && quality.step && 'legacy' in quality ? quality : resolveQuality(quality);
+  const r = tessellateOnce(dec, { maxTriangles: Infinity }, Q, true);
+  return r.triangles;
+}
+
+function tessellateOnce(dec, opts, Q, dry = false) {
+  const maxTris = opts.maxTriangles ?? 2000000;
+  const step = Q.step;
   const get = dec.get;
   const res = { bodies: [], notDrawn: new Map(), faces: 0, drawn: 0, triangles: 0 };
   const miss = (reason, what = '', n = 1) => { const k = reason + '|' + what; res.notDrawn.set(k, (res.notDrawn.get(k) || 0) + n); };
@@ -44,6 +114,21 @@ export function tessellate(dec, opts = {}) {
   size = Math.max(size, 2 * rad, 1e-9);
   const tol = Math.max((dec.resabs || 1e-6) * 10, size * 1e-5);
   const qWeld = size * 1e-9;
+  const sagAbs = Q.sag || (Q.sagRel ? Q.sagRel * size : 0);
+  /** the angular step (radians) a circle of radius r needs: the angle, the sag (2·acos(1 − s/r)), the longest edge */
+  // ks: the facets of a face are not only the neighbours on a circle but also the diagonals across a grid, so a face's
+  // sag step is divided by ks (cylinder / cone 1.3, sphere 1.8, torus 2.4) and its longest-edge step by 2; a plain
+  // circle (an edge) uses 1 / 1
+  const radStep = (r, ks = 1, ke = 1) => {
+    let st = Q.step;
+    if (r > 0) {
+      if (sagAbs > 0) st = Math.min(st, 2 * Math.acos(Math.max(-1, 1 - Math.min(2, sagAbs / (ks * ks * r)))));
+      if (Q.maxEdge > 0) st = Math.min(st, Q.maxEdge / (ke * r));
+    }
+    return Math.max(st, 1e-3);
+  };
+  const qual = { Q, step, sagAbs, radStep, dry, size };
+  const edgeHint = new Map();   // edge → the finest step of the curved faces it bounds: a shared edge takes the finer
 
   const pointOf = (vi) => { const v = get(vi, ['vertex']); const p = v && get(v.point, ['point']); return p ? p.p : null; };
 
@@ -66,6 +151,11 @@ export function tessellate(dec, opts = {}) {
     if (!c) return { why: 'cut_off', what: 'curve' };
     if (c.type === 'straight') {
       if (same) return { pts: [p0] };
+      if (!Q.legacy && Q.maxEdge > 0 && edgeHint.has(ei)) {
+        // a seam or boundary of a curved face: no longer than the longest edge asked for
+        const m = Math.min(4096, Math.ceil(dist(p0, p1) / Q.maxEdge));
+        if (m > 1) { const pts = [p0]; for (let k = 1; k < m; k++) pts.push(add(p0, mul(sub(p1, p0), k / m))); pts.push(p1); return { pts }; }
+      }
       return { pts: [p0, p1] };
     }
     if (c.type === 'ellipse') {
@@ -81,7 +171,8 @@ export function tessellate(dec, opts = {}) {
       else if (dir > 0) { while (t1 <= t0) t1 += TAU; while (t1 - t0 > TAU) t1 -= TAU; }
       else { while (t1 >= t0) t1 -= TAU; while (t0 - t1 > TAU) t1 += TAU; }
       if (dist(at(t0), p0) > tol || dist(at(t1), p1) > tol) return { why: 'off_curve', what: 'ellipse-curve' };
-      const st = Math.min(step, R > 0 ? 2 * Math.acos(Math.max(-1, 1 - Math.min(1, size * 2e-4 / Math.max(R, Math.abs(Rm))))) : step);
+      let st = Math.min(step, R > 0 ? 2 * Math.acos(Math.max(-1, 1 - Math.min(1, size * 2e-4 / Math.max(R, Math.abs(Rm))))) : step);
+      if (!Q.legacy) st = Math.min(radStep(Math.max(R, Math.abs(Rm))), edgeHint.get(ei) ?? Infinity);
       const n = Math.min(4096, Math.max(same ? 3 : 1, Math.ceil(Math.abs(t1 - t0) / Math.max(st, 1e-3))));
       const pts = [p0];
       for (let k = 1; k < n; k++) pts.push(at(t0 + ((t1 - t0) * k) / n));
@@ -112,7 +203,25 @@ export function tessellate(dec, opts = {}) {
       if (A.d > tol || B.d > tol) return { why: 'off_curve', what: 'intcurve-curve' };
       let t0 = A.t, t1 = B.t;
       if (same) { t0 = a; t1 = b; }
-      const n = Math.max(2, Math.min(4096, Math.ceil((Math.abs(t1 - t0) / (b - a)) * N / 4)));
+      let n = Math.max(2, Math.min(4096, Math.ceil((Math.abs(t1 - t0) / (b - a)) * N / 4)));
+      if (!Q.legacy) {
+        // free-form edge: the local radius of curvature is estimated from the samples (the circle through three
+        // neighbours, the smallest one taken); the count is the normal count times 7.5° / the step that radius needs
+        const lo3 = Math.min(t0, t1), hi3 = Math.max(t0, t1);
+        let arc = 0, rmin = Infinity, prev = null, prev2 = null;
+        for (let k = 0; k <= N; k++) {
+          const t = a + ((b - a) * k) / N;
+          if (t < lo3 - 1e-12 || t > hi3 + 1e-12) continue;
+          if (prev) arc += dist(prev, ps[k]);
+          if (prev && prev2) { const r3 = circumR(prev2, prev, ps[k]); if (r3 < rmin) rmin = r3; }
+          prev2 = prev; prev = ps[k];
+        }
+        let st = Number.isFinite(rmin) ? radStep(rmin) : Q.step;
+        st = Math.min(st, edgeHint.get(ei) ?? Infinity);
+        let f = STEP / st;
+        n = Math.max(2, Math.min(4096, Math.ceil(n * f)));
+        if (Q.maxEdge > 0) n = Math.max(n, Math.min(4096, Math.ceil(arc / Q.maxEdge)));
+      }
       const pts = [p0];
       for (let k = 1; k < n; k++) pts.push(bsEval(bs, t0 + ((t1 - t0) * k) / n));
       if (!same) pts.push(p1);
@@ -151,14 +260,43 @@ export function tessellate(dec, opts = {}) {
       return id;
     };
     let sheet = false;
+    if (!Q.legacy) {
+      // a shared edge is sampled once, with the finer step of the curved faces on its two sides
+      for (const fi of faces) {
+        const f = get(fi, ['face']);
+        const sf = f && get(f.surface, ['surface']);
+        if (!sf || (sf.type !== 'cone' && sf.type !== 'sphere' && sf.type !== 'torus')) continue;
+        let surfF = null;
+        try { surfF = surfaceOf(sf, sf.type === 'cone' ? 1 : undefined); } catch { surfF = null; }
+        if (!surfF) continue;
+        const fs = faceSteps(surfF, qual);
+        const h = sf.type === 'cone' ? fs.stepU : Math.min(fs.stepU, fs.stepV);
+        const seenH = new Set();
+        for (let li = f.loop, n = 0; li >= 0 && n < MAX_CHAIN && !seenH.has(li); n++) {
+          seenH.add(li);
+          const L = get(li, ['loop']);
+          if (!L) break;
+          let ci = L.coedge, k = 0;
+          do {
+            const ce = get(ci, ['coedge']);
+            if (!ce) break;
+            if (!(edgeHint.get(ce.edge) <= h)) edgeHint.set(ce.edge, h);
+            ci = ce.next;
+          } while (ci !== L.coedge && ci >= 0 && ++k < MAX_LOOP);
+          li = L.next;
+        }
+      }
+    }
+    let dryCount = 0;
     for (const fi of faces) {
       res.faces++;
       const f = get(fi, ['face']);
       if (!f) { miss('cut_off', 'face'); continue; }
       if (f.double) sheet = true;
       if (triBudget <= 0) { miss('too_many', ''); continue; }
-      const r = faceTriangles(get, f, { sampleEdge, step, tol, size, miss });
+      const r = faceTriangles(get, f, { sampleEdge, step, tol, size, miss, qual });
       if (!r) continue;
+      if (dry) { dryCount += r.count; res.drawn++; continue; }
       if (r.tris.length > triBudget) { miss('too_many', ''); continue; }
       triBudget -= r.tris.length;
       const fIndex = mesh.faces.length;
@@ -171,6 +309,7 @@ export function tessellate(dec, opts = {}) {
       }
       res.drawn++;
     }
+    if (dry) { res.triangles += dryCount; continue; }
     if (!mesh.tris.length) continue;
     const tr = body.transform >= 0 ? get(body.transform, ['transform']) : null;
     res.bodies.push(finish(mesh, tr, sheet));
@@ -247,7 +386,8 @@ function faceTriangles(get, f, ctx) {
   const fsign = f.reversed ? -1 : 1;
   let r;
   try { r = surf.curved ? curvedFace(surf, loops, fsign, ctx) : planarFace(surf, loops, ctx); } catch { r = null; }
-  if (!r || !r.tris.length) { miss('layout', sname); return null; }
+  if (!r || (!r.tris.length && !r.count)) { miss('layout', sname); return null; }
+  if (ctx.qual.dry) return { count: r.count ?? r.tris.length };
   // turn every triangle the way the face's outward normal points (the face's own side, flipped when reversed)
   let agree = 0, against = 0;
   for (const t of r.tris) {
@@ -365,7 +505,7 @@ function loopUV(surf, pts, tol) {
 }
 
 function curvedFace(surf, loops, fsign, ctx) {
-  const { tol, step } = ctx;
+  const { tol } = ctx;
   const Pu = surf.periodicU, Pv = surf.periodicV;
   // the side of (u, v): +1 when u × v points along the face's outward normal
   const orient = (() => {
@@ -389,8 +529,21 @@ function curvedFace(surf, loops, fsign, ctx) {
   }
   // scaled coordinates for shapes and distances
   const su = surf.scaleU || 1, sv = surf.scaleV || 1;
-  const stepU = surf.type === 'spline' ? (surf.domain[1] - surf.domain[0]) / 16 : step;
-  const stepV = surf.type === 'spline' ? (surf.domain[3] - surf.domain[2]) / 16 : surf.type === 'cone' ? Math.max(step * su * 3, 1e-12) : step;
+  let stepU, stepV;
+  if (surf.type === 'spline') {
+    let du = 16, dv = 16;
+    if (!ctx.qual.Q.legacy) {
+      // free-form face: the smallest local radius of curvature, found on a 9 × 9 sample (the circle through three
+      // neighbouring samples along each row and column); the divisions are 16 times 7.5° / the step that radius needs
+      const rmin = splineRadius(surf);
+      const st = Number.isFinite(rmin) ? ctx.qual.radStep(rmin) : ctx.qual.Q.step;
+      du = dv = Math.max(3, Math.min(96, Math.ceil(16 * STEP / st)));
+      const me = ctx.qual.Q.maxEdge;
+      if (me > 0) { du = Math.min(256, Math.max(du, Math.ceil(su / me))); dv = Math.min(256, Math.max(dv, Math.ceil(sv / me))); }
+    }
+    stepU = (surf.domain[1] - surf.domain[0]) / du;
+    stepV = (surf.domain[3] - surf.domain[2]) / dv;
+  } else ({ stepU, stepV } = faceSteps(surf, ctx.qual));
   const segV = (a, b) => Math.max(1, Math.ceil(Math.abs(b - a) / stepV));
   const segU = (a, b) => Math.max(1, Math.ceil(Math.abs(b - a) / stepU));
   const synth = (u, v) => ({ u, v, p: surf.eval(u, v) });
@@ -526,6 +679,7 @@ function curvedFace(surf, loops, fsign, ctx) {
   // lines by a fixed pseudo-random amount, so no four are on one circle); the boundary keeps only its edge points, so
   // neighbouring faces still meet exactly
   const tris = [];
+  let count = 0;
   for (const g of regions) {
     const sx = g.axisV ? sv : su, sy = g.axisV ? su : sv;
     const back = g.axisV ? (u, v) => surf.eval(v, u) : (u, v) => surf.eval(u, v);
@@ -564,16 +718,53 @@ function curvedFace(surf, loops, fsign, ctx) {
         P3.push(back(u, v));
       }
     }
+    if (ctx.qual.dry) { count += P3.length + (P3.length - spans.reduce((a, x) => a + x[1], 0)) + 2 * (rings.length - 1) - 2; continue; }
     const idx = cdt(flat, spans);
     for (let i = 0; i < idx.length; i += 3) tris.push([P3[idx[i]], P3[idx[i + 1]], P3[idx[i + 2]]]);
   }
-  return { tris, loops: null };
+  return { tris, count: ctx.qual.dry ? count : undefined, loops: null };
 
   function freeV(holes) {
     if (!holes.length) return -Math.PI;
     const [, cv] = centre(holes[0]);
     return cv + Math.PI;
   }
+}
+
+/** the steps (u, v) a curved face is laid out with: Normal is the one angular step; other qualities per radius */
+function faceSteps(surf, qual) {
+  const { Q, radStep } = qual;
+  const su = surf.scaleU || 1, sv = surf.scaleV || 1;
+  if (Q.legacy) return { stepU: Q.step, stepV: surf.type === 'cone' ? Math.max(Q.step * su * 3, 1e-12) : Q.step };
+  if (surf.type === 'cone') {
+    // v is a length: a grid of one arc step when a distance or an edge is asked for (so no facet leaps over rim points)
+    const stepU = radStep(su, 1.3, 2);
+    // (with the angle alone, three arc steps as before: nothing is promised about the distance then)
+    let v = Math.max(stepU * su * (qual.sagAbs > 0 || Q.maxEdge > 0 ? 1 : 3), 1e-12);
+    if (Q.maxEdge > 0) v = Math.min(v, Q.maxEdge / 2);
+    return { stepU, stepV: v };
+  }
+  const ks = surf.type === 'torus' ? 2.4 : 1.8;
+  return { stepU: radStep(su, ks, 2), stepV: radStep(sv, ks, 2) };
+}
+
+/** radius of the circle through three points (Infinity when they are in line) */
+function circumR(a, b, c) {
+  const ab = dist(a, b), bc = dist(b, c), ca = dist(c, a);
+  const cr = len(cross(sub(b, a), sub(c, a)));
+  return cr < 1e-300 ? Infinity : (ab * bc * ca) / (2 * cr);
+}
+
+/** the smallest radius of curvature of a spline face, estimated on a 9 × 9 grid of its domain (rows and columns) */
+function splineRadius(surf) {
+  const [u0, u1, v0, v1] = surf.domain, N = 9;
+  const g = [];
+  for (let i = 0; i < N; i++) { g.push([]); for (let j = 0; j < N; j++) g[i].push(surf.eval(u0 + ((u1 - u0) * i) / (N - 1), v0 + ((v1 - v0) * j) / (N - 1))); }
+  let r = Infinity;
+  for (let i = 0; i < N; i++) for (let j = 1; j < N - 1; j++) {
+    r = Math.min(r, circumR(g[i][j - 1], g[i][j], g[i][j + 1]), circumR(g[j - 1][i], g[j][i], g[j + 1][i]));
+  }
+  return r;
 }
 
 /** a fixed pseudo-random number in [-0.5, 0.5) for grid cell (i, j): the same every time, so a face always comes out the same */

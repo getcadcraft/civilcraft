@@ -2,7 +2,7 @@
 title: Introducere drumuire și compensare prin regula busolei
 summary: Introduceți unghiurile de teren sau orientările și distanțele, verificați închiderea unghiulară și liniară și precizia, compensați prin regula busolei și adăugați pichetele ca puncte topografice sau bucla ca parcelă.
 keywords: drumuire, drumuire închisă, buclă, unghiuri la dreapta, vizare înapoi, orientări, distanțe, închidere, eroare de închidere, precizie, regula busolei, bowditch, compensare, topografie
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 O drumuire este un șir de laturi măsurate: în fiecare pichet, un unghi (sau o orientare) și o distanță până la următorul. Faceți clic pe **Introducere drumuire** sub **Drumuire** în panoul din dreapta, când nu este selectat nimic.

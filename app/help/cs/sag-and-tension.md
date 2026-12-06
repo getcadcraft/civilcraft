@@ -2,7 +2,7 @@
 title: Průvěs a tah
 summary: Vaše zatěžovací stavy (teplota, vítr, námraza) a limity tahu, jak CivilCraft počítá tah každého úseku, a montážní tabulky.
 keywords: průvěs, tah, zatěžovací stav, teplota, vítr, námraza, nesymetrická námraza, rozhodující rozpětí, ekvivalentní rozpětí, změna stavu, řetězovka, montážní tabulka, pevnost v tahu, běžné napětí
-from: f8876c35
+from: 4552e705
 ---
 
 ## Zatěžovací stavy a limity

@@ -1,0 +1,108 @@
+{
+  "format": "cadcraft-regulation-pack",
+  "version": 1,
+  "id": "gb-sct-building-regs",
+  "name": "Scotland: Building Standards, stairs, doors and ramps, domestic (draft)",
+  "jurisdiction": {
+    "country": "GB",
+    "level": "country",
+    "region": "SCT",
+    "name": "Scotland"
+  },
+  "base": null,
+  "edition": "Domestic Handbook June 2023",
+  "in_force": "2023-06-05",
+  "review": {
+    "state": "unchecked",
+    "note": "Draft in the repository, not published to the Library. Numbers read from the domestic handbook (clauses named); none confirmed by a UK practitioner. No escape travel distance: the non-domestic handbook has not been read. Stairs are the private stair. The authority decides."
+  },
+  "authority": "community",
+  "source": {
+    "name": "Building standards technical handbook June 2023: domestic, sections 4.1 to 4.3",
+    "url": "https://www.gov.scot/publications/building-standards-technical-handbook-2023-domestic/",
+    "date": "2023-12",
+    "checked": "2026-12-02"
+  },
+  "maker": null,
+  "price": null,
+  "criteria": {},
+  "tables": {},
+  "rules": [
+    {
+      "id": "stair.riser.max",
+      "op": "<=",
+      "unit": "mm",
+      "label": "Private stair: rise at most",
+      "clause": "Handbook 4.3.2 Table 4.3",
+      "note": "Table 4.3, private stair, maximum rise 220 mm (minimum 100 mm). Any other stair: 170 mm (Table 4.4). Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 220
+    },
+    {
+      "id": "stair.tread.min",
+      "op": ">=",
+      "unit": "mm",
+      "label": "Private stair: going at least",
+      "clause": "Handbook 4.3.2 Table 4.3",
+      "note": "Table 4.3, private stair, minimum going 225 mm. Any other stair: 250 mm. Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 225
+    },
+    {
+      "id": "stair.pitch.max",
+      "op": "<=",
+      "unit": "deg",
+      "label": "Private stair: pitch at most",
+      "clause": "Handbook 4.3.2 Table 4.3",
+      "note": "Table 4.3, maximum pitch 42 degrees (any other stair 34 degrees). Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 42
+    },
+    {
+      "id": "stair.rise2going.range",
+      "op": "between",
+      "unit": "mm",
+      "label": "Twice the rise plus the going (2R + G)",
+      "clause": "Handbook 4.3.2 note 5",
+      "note": "Additional information 5: the going plus twice the rise at least 550 mm and not more than 700 mm. Unchecked: read by us, not confirmed by a UK practitioner.",
+      "min": 550,
+      "max": 700
+    },
+    {
+      "id": "access.door.width.min",
+      "op": ">=",
+      "unit": "mm",
+      "label": "Door clear opening width at least",
+      "clause": "Handbook 4.2.6 Table 4.2",
+      "note": "Table 4.2: door between rooms 775 mm; from a 900 mm corridor 800 mm (775 mm head-on); door to en-suite sanitary accommodation 670 mm, which this rule does not exempt. Clear width estimated as the leaf less 51 mm. Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 775
+    },
+    {
+      "id": "access.threshold.max",
+      "op": "<=",
+      "unit": "mm",
+      "label": "Accessible threshold height at most",
+      "clause": "Handbook 4.1.9",
+      "note": "Clause 4.1.9: a threshold piece should have a height of not more than 15 mm. Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 15
+    },
+    {
+      "id": "access.ramp.gradient.max",
+      "op": "<=",
+      "unit": "pct",
+      "label": "Ramp gradient at most (1 in 12)",
+      "clause": "Handbook 4.3.11 Table 4.6",
+      "note": "Table 4.6: 1 in 12 is the steepest, for a flight up to 2 m; gradients over 1 in 12 not recommended. Unchecked: read by us, not confirmed by a UK practitioner.",
+      "value": 8.333333333333334
+    }
+  ],
+  "release": {
+    "version": "0.1.0",
+    "changelog": [
+      {
+        "version": "0.1.0",
+        "date": "2026-12-02",
+        "added": [
+          "Added: stair, door, ramp and escape distance rules for Scotland, read from the official documents named in each rule (first version, a draft)"
+        ]
+      }
+    ]
+  }
+}

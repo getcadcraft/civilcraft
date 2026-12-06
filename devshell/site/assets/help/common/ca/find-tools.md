@@ -2,7 +2,7 @@
 title: Trobar una eina o una configuració
 summary: Amb Ctrl+K, escriure unes quantes lletres per executar qualsevol eina, canviar una configuració o obrir un tema de l'ajuda.
 keywords: troba, cerca, paleta d'ordres, obertura ràpida, executa ordre, ctrl k, cmd k, eina, configuració, drecera
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Cada aplicació té un quadre de cerca per a les seves eines, les seves configuracions i aquesta ajuda. No cal que sapigueu on és una eina a la barra d'eines.

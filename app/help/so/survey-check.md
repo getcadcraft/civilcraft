@@ -2,7 +2,7 @@
 title: Hubi sawirka sahanka markaad soo dhoofinayso
 summary: Akhri heerarka qoraal ahaan ama sifooyinka jarxadaha sida barrooyin sahan, oo hubi DWG ama DXF oo ay ka mid yihiin cabbir aan la sheegin, nidaam isku-xiriye aan lahayn, asal fog, konturo siman, heer xun iyo barro isku dhafan ka hor intaadan dhul ka dhisin.
 keywords: hubinta sahanka, hubinta soo dhoofinta, heerarka sahanka, heerarka qoraalka, sifooyinka, cabbirka, nidaamka isku-xirka, fog asalka, konturada eber, dhibaatooyin, naqshadeeyaha dhulka, sawirka sahanka
-from: d46acd24
+from: 32563ff1
 ---
 
 Sawirka sahanka wuxuu u muuqan karaa mid sax ah, laakiin wuxuu noqon karaa mid khaldan dhulka: cabbirkiisa waa la qiyaasay, konturadiisu waxay ku taagan yihiin heerka 0, ama heerarkiisa waxaa lagu qoray qoraal aan xarriiq ahayn. Qaybta **Heerarka sahanka iyo hubinta** ee daaqadda {{ui:Linework}} (eeg [Fur DWG ama DXF sida xarriiqyo](topic:open-dwg-dxf)) waxay akhrisaa heerarkaas, oo waxay kuu sheegaysaa waxa khaldan ka hor intaan wax lagu daro.

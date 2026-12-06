@@ -2,7 +2,7 @@
 title: Oʻsimliklar roʻyxati
 summary: Taxminan 420 ta odatiy moʻtadil va Oʻrta yer dengizi oʻsimligi, ularning oʻlchamlari, qishga chidamliligi, yorugʻlik va suv talablari; istalgan tilda qidiriladi, shuningdek loyiha bilan saqlangan oʻz roʻyxatingiz.
 keywords: oʻsimliklar roʻyxati, oʻsimliklar bazasi, tur, botanik nomi, umumiy nom, oʻsimliklar palitrasi, pitomnik roʻyxati, qishga chidamlilik zonasi, csv, oʻsimliklarni import qilish, oʻsimliklarni eksport qilish, mening oʻsimliklarim, daraxtlar roʻyxati, buta roʻyxati, oʻsimliklar kutubxonasi
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Chap paneldagi **Oʻsimliklar** boʻlimi joylashtirish mumkin boʻlgan hamma oʻsimliklarni koʻrsatadi. Oʻsimlikni bossangiz, uning oʻlchamlari koʻrinadi va u **Oʻsimlik**, **Yotoq** va **Jonli devor** foydalanadigan oʻsimlik boʻladi.

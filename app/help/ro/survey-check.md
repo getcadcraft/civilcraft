@@ -2,7 +2,7 @@
 title: Verificarea unui desen topografic la import
 summary: Citiți cotele scrise ca text sau în atribute de bloc ca puncte topografice și verificați un DWG sau DXF pentru unități greșite, lipsa unui sistem de coordonate, o origine îndepărtată, curbe de nivel plate, cote ciudate și puncte duplicate, înainte de a construi terenul din el.
 keywords: verificare topografie, verificare import, cote topografice, cote punctuale, cote ca text, atribute, unități, sistem de coordonate, departe de origine, curbe de nivel la zero, valori aberante, puncte duplicate, probleme, arhitect peisagist, desen topografic
-from: d46acd24
+from: 32563ff1
 ---
 
 Un desen topografic poate arăta corect și totuși să fie greșit pentru un teren: unitățile lui pot fi ghicite, curbele de nivel pot sta plate la cota 0 sau cotele pot fi scrise ca text care nu este deloc geometrie. Secțiunea **Niveluri topografice și verificare** din caseta de dialog {{ui:Linii}} (vezi [Deschiderea unui DWG sau DXF ca linii](topic:open-dwg-dxf)) citește aceste cote și vă spune ce pare greșit înainte ca ceva să fie adăugat.

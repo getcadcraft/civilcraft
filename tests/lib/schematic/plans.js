@@ -77,4 +77,4 @@ export function cablePlan(sch, built = buildNets(sch)) {
   for (const c of cables.values()) c.cores.sort((a, b) => (parseFloat(a.core) || 1e9) - (parseFloat(b.core) || 1e9) || (a.core < b.core ? -1 : 1));
   return { cables: [...cables.values()].sort((a, b) => a.cable < b.cable ? -1 : 1), problems };
 }
-export const cablePlanCsv = (cp) => toCsv([['Cable', 'Core', 'Colour', 'From', 'To', 'Net', 'Wire no.', 'Length'], ...cp.cables.flatMap((c) => c.cores.map((k) => [c.cable, k.core, k.color, k.from, k.to, k.net, k.number, k.length ?? '']))]);
+export const cablePlanCsv = (cp) => toCsv([['Cable', 'Core', 'Color', 'From', 'To', 'Net', 'Wire no.', 'Length'], ...cp.cables.flatMap((c) => c.cores.map((k) => [c.cable, k.core, k.color, k.from, k.to, k.net, k.number, k.length ?? '']))]);

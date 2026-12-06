@@ -2,7 +2,7 @@
 title: Tööriista või sätte leidmine
 summary: Vajuta Ctrl+K ja kirjuta paar tähte, et käivitada mis tahes tööriist, muuta sätet või avada abiteema.
 keywords: otsi, leia, käsupalett, kiire avamine, käivita käsk, ctrl k, cmd k, tööriist, säte, kiirklahv
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Igal rakendusel on tööriistade, sätete ja selle abi jaoks otsinguväli. Sul ei pea teadma, kus tööriist tööriistaribal asub.

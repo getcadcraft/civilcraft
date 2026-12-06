@@ -20,21 +20,21 @@ export const SDS_SECTIONS = [
   'Exposure controls and personal protection', 'Physical and chemical properties', 'Stability and reactivity', 'Toxicological information', 'Ecological information', 'Disposal considerations',
   'Transport information', 'Regulatory information', 'Other information',
 ];
-export const SOURCES = { sds: 'The 16 section headings of the GHS safety data sheet, in order (vocabulary only)', starter: 'Starter reactivity pairs: widely taught hazards (acid + base heat, oxidiser + fuel, cyanide + acid, hypochlorite + ammonia or acid, water-reactive + water), not the NOAA matrix' };
+export const SOURCES = { sds: 'The 16 section headings of the GHS safety data sheet, in order (vocabulary only)', starter: 'Starter reactivity pairs: widely taught hazards (acid + base heat, oxidizer + fuel, cyanide + acid, hypochlorite + ammonia or acid, water-reactive + water), not the NOAA matrix' };
 export const REVIEW = { state: 'not confirmed', note: 'The starter reactivity pairs are a short list of well-known hazards. They are not complete and not a regulatory matrix; a pair that is missing is NOT compatible by default.' };
 const KINDS = ['tank', 'room', 'area', 'tankfarm', 'cabinet', 'site'];
 
 export const STARTER_REACTIVITY = Object.freeze({
   format: 'cadcraft-reactivity-pack', version: 1, id: 'starter', name: 'Starter reactive pairs (incomplete)', review: { state: 'not confirmed' },
-  groups: [{ id: 'acid', name: 'Acids' }, { id: 'base', name: 'Bases' }, { id: 'oxidiser', name: 'Oxidisers' }, { id: 'flammable', name: 'Flammable or combustible' }, { id: 'cyanide', name: 'Cyanides and sulfides' }, { id: 'hypochlorite', name: 'Hypochlorites' }, { id: 'ammonia', name: 'Ammonia and amines' }, { id: 'water-reactive', name: 'Water-reactive' }, { id: 'water', name: 'Water or aqueous' }],
+  groups: [{ id: 'acid', name: 'Acids' }, { id: 'base', name: 'Bases' }, { id: 'oxidiser', name: 'Oxidizers' }, { id: 'flammable', name: 'Flammable or combustible' }, { id: 'cyanide', name: 'Cyanides and sulfides' }, { id: 'hypochlorite', name: 'Hypochlorites' }, { id: 'ammonia', name: 'Ammonia and amines' }, { id: 'water-reactive', name: 'Water-reactive' }, { id: 'water', name: 'Water or aqueous' }],
   pairs: [
-    { a: 'acid', b: 'base', effect: 'heat', note: 'Neutralisation releases heat; violent when concentrated.' },
-    { a: 'oxidiser', b: 'flammable', effect: 'fire or explosion', note: 'An oxidiser with a fuel can ignite or explode.' },
+    { a: 'acid', b: 'base', effect: 'heat', note: 'Neutralization releases heat; violent when concentrated.' },
+    { a: 'oxidiser', b: 'flammable', effect: 'fire or explosion', note: 'An oxidizer with a fuel can ignite or explode.' },
     { a: 'cyanide', b: 'acid', effect: 'toxic gas', note: 'Releases hydrogen cyanide or hydrogen sulfide.' },
     { a: 'hypochlorite', b: 'acid', effect: 'toxic gas', note: 'Releases chlorine.' },
     { a: 'hypochlorite', b: 'ammonia', effect: 'toxic gas', note: 'Releases chloramines.' },
     { a: 'water-reactive', b: 'water', effect: 'heat, gas or fire', note: 'Reacts with water.' },
-    { a: 'oxidiser', b: 'acid', effect: 'toxic gas or heat', note: 'Some oxidising salts release toxic gases with acid.' },
+    { a: 'oxidiser', b: 'acid', effect: 'toxic gas or heat', note: 'Some oxidizing salts release toxic gases with acid.' },
   ],
 });
 /** A made-up pack for tests and for showing the format. It is not a regulation; its name says so. */

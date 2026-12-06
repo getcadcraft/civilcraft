@@ -2,7 +2,7 @@
 title: LandXML: ކިޔާއި ލިޔެވޭ އެއްޗެހި
 summary: CivilCraft ކިޔާ އަދި ލިޔާ LandXML 1.2 އެލިމަންޓް އަދި އެޓްރިބިއުޓު، އެލިމަންޓް އިން އެލިމަންޓަށް، އަދި އެ ނުކިޔާ ހުރިހާ އެއްޗެއް.
 keywords: landxml, xml, cgpoints, surface, tin, breaklines, boundary, alignment, coordgeom, profile, profalign, pvi, paracurve, pipenetworks, struct, pipe, planfeatures, planfeature, feature line, schema
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft ލިޔެވޭ LandXML 1.2 އެ ނަމް ސްޕޭސް އަދި ސްކީމާ ލޮކޭޝަނާއެކު. ރޫޓް އެލިމަންޓް `LandXML` ވާ ކޮންމެ ފައިލެއް ކިޔަވައެވެ، އަދި ތިރީގައިވާ އެލިމަންޓްތައް ނަމުން ނަގައެވެ (ނަމް ސްޕޭސް ޕްރެފިކްސް ނޭނގޭ؛ ވާރޝަން ބަލާ ނުލާ). އޭގެ XML ރީޑަރ ހަމައެކަނި ހަތަރު ސްޓޭންޑަރޑް އެންޓިޓީ އަދި އަދަދު ކެރެކްޓަރ ރެފަރެންސް ޤަބޫލް ކުރާ؛ އެ DTD ނުވަތަ ބޭރު ފައިލް ލޯޑް ނުކުރޭ. ކަންތައްތައް ފެންނާ ގޮތަށް [LandXML އެކްސްޗޭންޖް](topic:landxml) ބަލާ.

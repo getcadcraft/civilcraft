@@ -2,7 +2,7 @@
 title: Objek daripada garisan, kekal dipautkan
 summary: Buat turapan, kawasan tanaman, bidang tanaman, pagar hidup, laluan, dinding, kerb, anak tangga, tanjakan, platform, parit landai atau garis ciri daripada garisan; ia mengikut apabila garisan bergerak, sehingga anda memutuskan pautan.
 keywords: daripada garisan, garisan, DWG, DXF, pautan, dipautkan, ikut, jana semula, putuskan pautan, garis ciri, garis ciri daripada garisan, lapisan diimport, garis besar, supercad studio, garisan lukisan
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Daripada garisan}} (Landskap › {{ui:Lagi}}): klik garis ciri, atau garisan atau garis besar bagi lapisan DWG/DXF yang diimport. Garisan tertutup boleh menghasilkan turapan, kawasan rumput, bidang tanaman, padang, penutup tanah, bidang atau platform; garisan terbuka menghasilkan laluan, dinding, kerb, anak tangga (titik pertama dan terakhirnya), tanjakan, pagar hidup atau parit landai. Mana-mana jenis boleh menghasilkan **garis ciri**, kecuali garis ciri itu sendiri.

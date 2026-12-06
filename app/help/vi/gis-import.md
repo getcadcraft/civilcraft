@@ -2,7 +2,7 @@
 title: Nhập dữ liệu GIS
 summary: Đưa shapefile, GeoJSON và GeoPackage vào dự án dưới dạng lớp GIS, đặt chúng qua đúng hệ tọa độ, xem thuộc tính và dùng chúng cho bề mặt.
 keywords: gis, nhãn, gắn nhãn đối tượng, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, nhập, lớp, thuộc tính, hệ tọa độ, epsg, vĩ độ, kinh độ, đường đồng mức, thửa đất, đường ngắt, ranh giới
-from: f6b235cc
+from: 075a80cb
 ---
 
 Phòng GIS của thành phố và quận cung cấp bối cảnh khu đất dưới dạng tệp GIS: thửa đất, quyền địa dịch, đường đồng mức, tiện ích, mốc khảo sát. CivilCraft mở ba loại trong số đó thành **lớp GIS** nằm dưới thiết kế của bạn trên mặt bằng.

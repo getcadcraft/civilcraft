@@ -2,7 +2,7 @@
 title: Itakda ang coordinate system ng project
 summary: Sabihin kung nasaang coordinate system ang survey, para maipakita ng CivilCraft ang latitude at longitude, mailagay ang GIS files at map layers, at makasulat ng .prj files. Pumili ayon sa code, pangalan, mismong coordinates, o mula sa .prj file.
 keywords: coordinate system, sistema ng coordinates, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, projection, prj, wkt, datum, latitude, longitude, lat long, geographic, grid, georeference, georeferencing, magtakda ng coordinate system
-from: 964250e2
+from: 59e0938e
 ---
 
 Simpleng numero lamang ang coordinates ng project hangga't hindi mo sinasabi kung ano ang ibig sabihin ng mga ito. Hindi kailanman gumagalaw ng anuman ang pagtatakda ng coordinate system: sinasabi nito sa CivilCraft na, halimbawa, ang E 6,150,000 N 2,080,000 ay California zone 6 state plane coordinates sa US survey feet. Kapag alam na nito:

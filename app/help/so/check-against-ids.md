@@ -2,7 +2,7 @@
 title: Hubi dhoofinta IFC marka loo eego IDS-ka macmiilka
 summary: Rar faylka .ids ee macmiilka ama hay'adda waddada ku siiyay oo ka arag unsur kasta oo la dhoofiyay oo aan ku dhicin ee Problems.
 keywords: ids, information delivery specification, buildingsmart, shuruudaha, gaarsiinta, hubinta, xaqiijinta, qa, dhoofinta ifc, ifc 4.3, jid-hagaha, waddada, iibsiga dadweynaha
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## Waxa aad samaynaysaa

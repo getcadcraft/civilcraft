@@ -11,7 +11,10 @@
  *     notDrawn: [{ reason, what, n }]      — reasons: surface curve off_surface off_curve layout loop_open cut_off too_many wire_body
  *   }
  *   `acis` = lib/dwg's entity value { format: 'sat' | 'sab', data } (SAT text, SAB base64), or SAT text, or SAB / SAT bytes.
- *   opts: { maxTriangles (2 000 000), step (radians, 7.5°) }. Never throws on bad data.
+ *   opts: { maxTriangles (2 000 000), step (radians, 7.5°), quality: 'coarse' | 'normal' | 'fine' | { angle (degrees), sag,
+ *         sagRel, maxEdge } }. With a quality, the result also has `limited` (the triangle limit made it step down) and
+ *         `used` ({ name, angle, sag, sagRel, maxEdge } actually used). Normal = the mesh made before quality existed.
+ *   estimateAcis(acis, quality) → triangles a body would come to, without meshing (0 when unreadable)
  *
  *   notDrawnText(list) → "2 faces on torus-surface, a surface not drawn yet; …" (msg() words, the page's language)
  *   addNotDrawn(into, list) → `into` (a Map 'reason|what' → n) with list added: one report for many solids
@@ -21,11 +24,11 @@
 
 import { tokenize, LIMITS } from './tokens.js';
 import { decode } from './model.js';
-import { tessellate } from './tess.js';
+import { tessellate, estimate, QUALITY, resolveQuality, describeQuality } from './tess.js';
 import { msg, MESSAGES } from './messages.js';
 import { b64ToBytes } from './dxf.js';
 
-export { msg, MESSAGES, LIMITS };
+export { msg, MESSAGES, LIMITS, QUALITY, resolveQuality, describeQuality };
 export { acisFromDxf, acisFromDxfDataStorage, b64ToBytes, bytesToB64 } from './dxf.js';
 
 export function readAcis(acis, opts = {}) {
@@ -54,6 +57,7 @@ export function readAcis(acis, opts = {}) {
     return { ...res, why: 'ccacis.why.unknown_data', notDrawn: [{ reason: 'solid', what: 'ccacis.why.unknown_data', n: 1 }] };
   }
   res.bodies = t.bodies; res.faces = t.faces; res.drawn = t.drawn; res.triangles = t.triangles;
+  if (t.used) { res.limited = !!t.limited; res.used = t.used; res.asked = t.asked; }
   for (const [k, n] of t.notDrawn) { const [reason, what] = splitKey(k); res.notDrawn.push({ reason, what, n }); }
   // a damaged / cut-off file with nothing drawn is said as such
   if (!tok.ok || tok.cut) {
@@ -63,6 +67,24 @@ export function readAcis(acis, opts = {}) {
   if (!dec.bodies.length && !res.notDrawn.length) res.notDrawn.push({ reason: 'wire_body', what: 'empty', n: 1 });
   res.ok = res.bodies.length > 0;
   return res;
+}
+
+/** the triangles `acis` would come to at `quality`, without meshing (a quick count for a dialog); 0 when unreadable */
+export function estimateAcis(acis, quality = 'normal') {
+  try {
+    let input = null;
+    if (typeof acis === 'string' || acis instanceof Uint8Array) input = acis;
+    else if (acis && typeof acis === 'object') {
+      if (acis.format === 'sab') input = typeof acis.data === 'string' ? b64ToBytes(acis.data) : acis.data instanceof Uint8Array ? acis.data : null;
+      else input = typeof acis.data === 'string' ? acis.data : acis.data instanceof Uint8Array ? acis.data : null;
+    }
+    if (input === null || (typeof input === 'string' ? !input.trim() : !input.length)) return 0;
+    const tok = tokenize(input);
+    if (!tok.records || !tok.records.length) return 0;
+    const dec = decode(tok);
+    dec.resabs = tok.resabs;
+    return Math.round(estimate(dec, quality));
+  } catch { return 0; }
 }
 
 function splitKey(k) { const i = k.indexOf('|'); return [k.slice(0, i), k.slice(i + 1)]; }

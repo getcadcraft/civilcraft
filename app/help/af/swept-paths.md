@@ -2,7 +2,7 @@
 title: Voertuig-swaaipaaie
 summary: Ry 'n voertuig met tot drie aanhangers langs 'n kenlyn of 'n belyning, vorentoe of agteruit, en sien die oppervlak wat dit swaai, sy wielpaaie, sy stuur en waar dit knak.
 keywords: swaaipad, draaipad, voertuigspoor, draaisjabloon, ontwerpvoertuig, vragmotor, bus, aanhanger, oplegger, agteruit, agteruitry, knak, geleding, stuurslot, buitespoor, wielpad, laaidok, draairadius
-from: 8caafb8a
+from: b5632960
 ---
 
 'n Swaaipad ry 'n voertuig langs 'n lyn en wys die grond wat sy liggaam oor gaan. Gebruik dit om te kontroleer dat 'n vragmotor 'n hoek kan neem, 'n laaidok kan bereik of 'n aanhanger op sy plek kan agteruit ry sonder om van die plaveisel af te gaan.

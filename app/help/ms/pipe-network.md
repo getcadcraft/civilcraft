@@ -2,7 +2,7 @@
 title: Atur rangkaian paip graviti
 summary: Lukis laluan paip saliran ribut atau kumbahan struktur demi struktur, tetapkan peraturan kecerunan, penutup dan turunan anda, biarkan CivilCraft menetapkan aras inver, dan betulkan masalah yang disenaraikannya.
 keywords: pembina struktur, jenis struktur, struktur segi empat tepat, takungan kemasukan, bingkai, penutup, ketebalan dinding, item pustaka, rangkaian paip, saliran ribut, kumbahan, pembetung, struktur, lubang periksa, lubang masuk, aras inver, kecerunan, turunan, bibir, sump, paip graviti
-from: 10a3c14d
+from: eec523bf
 ---
 
 Sesuatu projek mengandungi satu rangkaian paip graviti, saliran ribut atau kumbahan. Ia terdiri daripada struktur (lubang periksa, lubang masuk) dan paip lurus di antaranya. Aliran berjalan mengikut arah yang anda lukis. CivilCraft menyemak setiap paip dan struktur berdasarkan tiga peraturan yang anda tetapkan, dan boleh menetapkan setiap aras inver daripada peraturan itu.

@@ -2,7 +2,7 @@
 title: Anlæg en have, fra start til slut
 summary: Landskabsarkitektens ti trin fra opmålingen til det udgivne sæt, med hvad Landskabsarbejdsområdet gør for hvert trin i dag, og hvad det ikke gør endnu.
 keywords: vejledning, gennemgang, trin-for-trin-guide, sådan gør du, havedesign, landskabsdesign, kom i gang, eksempel, prøveeksempel, trin for trin, opmåling, stregtegning, terræn, beplantning, liste, ark, udgivelse, ét projekt
-from: 87900bf5
+from: 505abd96
 ---
 
 Et landskabsprojekt går i ring: opmåling, skitse, stregtegning, terræn, områder, koter, beplantning, lister, ark og tilbage igen. Her er de ti trin med det, der findes for hvert af dem. Hvor et trin har et hul, er det nævnt under **Ikke lavet endnu** til sidst og ikke skjult i trinnet.

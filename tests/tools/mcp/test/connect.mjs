@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
-import { CLIENTS, byId, detect, plan, apply, remove, card, withEntry, withoutEntry, ENTRY, TEST_PROMPT } from '../clients.mjs';
+import { CLIENTS, byId, detect, plan, apply, remove, card, withEntry, withoutEntry, ENTRY, TEST_PROMPT, configPath, stripJsonc } from '../clients.mjs';
 import { main as setupMain, nodeIo } from '../setup.mjs';
 import { runBridge, connectFile, readConnect } from '../bridge.mjs';
 import { createLiveServer } from '../live-server.mjs';
@@ -99,6 +99,92 @@ ok((await detect(cc, env, fakeIo)).configured, 'Claude Code: configured is read 
 await apply(cc, env, fakeIo);
 ok(calls.includes('claude mcp add cadcraft --scope user -- npx -y @getcadcraft/mcp connect'), 'Claude Code: `claude mcp add … -- npx -y @getcadcraft/mcp connect`', calls);
 ok((await remove(cc, env, fakeIo)).removed && calls.includes('claude mcp remove cadcraft --scope user'), 'Claude Code: remove');
+
+// ---- OpenCode (GH.20): its own shape (mcp.<name> = {type:'local', command:[...], enabled}), JSON or JSONC, comments never lost
+const oc = byId('opencode');
+const ocDir = path.join(home, '.config/opencode'), ocJson = path.join(ocDir, 'opencode.json'), ocJsonc = path.join(ocDir, 'opencode.jsonc');
+ok(oc && oc.name === 'OpenCode' && oc.cmd === 'opencode' && CLIENTS.length === 9, 'OpenCode is in the table');
+ok(!(await detect(oc, env, io)).found, 'OpenCode: nothing there, not found');
+fs.mkdirSync(ocDir, { recursive: true });
+d = await detect(oc, env, io);
+ok(d.found && !d.configured && d.path === ocJson, 'OpenCode: found by its folder, file to be made', d);
+await apply(oc, env, io);
+let o1 = JSON.parse(get(ocJson));
+ok(JSON.stringify(o1.mcp.cadcraft) === JSON.stringify({ type: 'local', command: ['npx', '-y', '@getcadcraft/mcp', 'connect'], enabled: true }) && o1.mcpServers === undefined, 'OpenCode: new file gets the OpenCode shape', o1);
+ok((await detect(oc, env, io)).configured, 'OpenCode: now configured');
+// a plain file: other keys and other servers kept, indent kept
+put(ocJson, JSON.stringify({ $schema: 'https://opencode.ai/config.json', theme: 'x', mcp: { other: { type: 'remote', url: 'https://x/mcp', enabled: true } } }, null, 4) + '\n');
+d = await detect(oc, env, io);
+ok(d.found && !d.configured && !d.otherEntry, 'OpenCode: a server of another name is not ours');
+let pl2 = await plan(oc, env, io);
+ok(pl2.backup && pl2.after.includes('\n    "theme"') && JSON.parse(pl2.after).mcp.other.url === 'https://x/mcp' && JSON.parse(pl2.after).theme === 'x' && JSON.parse(pl2.after).mcp.cadcraft.type === 'local', 'OpenCode plan keeps keys, servers and indent');
+await apply(oc, env, io);
+o1 = JSON.parse(get(ocJson));
+ok(o1.mcp.cadcraft.enabled === true && o1.mcp.other.type === 'remote' && o1.$schema && fs.readdirSync(ocDir).some((f) => f.startsWith('opencode.json.cadcraft-backup-')) && !fs.readdirSync(ocDir).some((f) => f.endsWith('.cadcraft-tmp')), 'OpenCode: written, backup made, no temp file left');
+await remove(oc, env, io);
+o1 = JSON.parse(get(ocJson));
+ok(!o1.mcp.cadcraft && o1.mcp.other && o1.theme === 'x', 'OpenCode: undo removes only cadcraft');
+// another product's "cadcraft" server (studio#8): matched on the command, not the name
+put(ocJson, JSON.stringify({ mcp: { cadcraft: { type: 'local', command: ['node', '/opt/other-product/server.js'], enabled: true } } }));
+d = await detect(oc, env, io);
+ok(d.found && !d.configured && d.otherEntry, 'OpenCode: a "cadcraft" entry with another command is another product, not connected', d);
+ok(!(await remove(oc, env, io)).removed && JSON.parse(get(ocJson)).mcp.cadcraft.command[0] === 'node', 'OpenCode: Disconnect leaves another product alone');
+put(ocJson, JSON.stringify({ mcp: { cadcraft: { type: 'local', command: ['npx', '-y', '@getcadcraft/mcp', 'connect'], enabled: false } } }));
+ok((await detect(oc, env, io)).configured, 'OpenCode: ours by its command');
+// OpenCode 2 form: mcp.servers.<name>, no enabled
+put(ocJson, JSON.stringify({ mcp: { servers: { other: { type: 'local', command: ['x'] } } } }, null, 2));
+await apply(oc, env, io);
+o1 = JSON.parse(get(ocJson));
+ok(o1.mcp.servers.cadcraft.command[2] === '@getcadcraft/mcp' && o1.mcp.servers.cadcraft.enabled === undefined && o1.mcp.servers.other && o1.mcp.cadcraft === undefined, 'OpenCode 2 form: entry goes in mcp.servers, no enabled', o1);
+ok((await detect(oc, env, io)).configured, 'OpenCode 2 form: detected');
+await remove(oc, env, io);
+o1 = JSON.parse(get(ocJson));
+ok(!o1.mcp.servers.cadcraft && o1.mcp.servers.other, 'OpenCode 2 form: undo');
+// JSONC with comments: read for detection, NEVER rewritten
+fs.rmSync(ocJson);
+const commented = '{\n  // my settings\n  "theme": "x", /* keep */\n  "mcp": {\n    "other": { "type": "local", "command": ["x", "// not a comment"], },\n  },\n}\n';
+put(ocJsonc, commented);
+d = await detect(oc, env, io);
+ok(d.found && d.path === ocJsonc && !d.configured, 'OpenCode: only opencode.jsonc there, it is the file used', d);
+let refused = null;
+try { await plan(oc, env, io); } catch (e) { refused = e.message; }
+ok(refused && /comments/.test(refused) && /by hand/.test(refused), 'OpenCode: a commented file is refused with a message', refused);
+let refusedApply = null;
+try { await apply(oc, env, io); } catch (e) { refusedApply = e.message; }
+ok(refusedApply && get(ocJsonc) === commented && fs.readdirSync(ocDir).filter((f) => f.includes('jsonc')).length === 1, 'OpenCode: apply on a commented file changes nothing, no backup or temp left');
+put(ocJsonc, commented.replace('"other"', '"cadcraft": { "type": "local", "command": ["npx", "-y", "@getcadcraft/mcp", "connect"], "enabled": true },\n    "other"'));
+ok((await detect(oc, env, io)).configured, 'OpenCode: a commented file is still READ for "connected"');
+const before2 = get(ocJsonc);
+let refusedRm = null;
+try { await remove(oc, env, io); } catch (e) { refusedRm = e.message; }
+ok(refusedRm && /comments/.test(refusedRm) && get(ocJsonc) === before2 && fs.readdirSync(ocDir).filter((f) => f.includes('jsonc')).length === 1, 'OpenCode: Disconnect on a commented file is refused, nothing touched, no stray backup', refusedRm);
+// a .jsonc with no comments at all loses nothing when rewritten
+put(ocJsonc, '{"theme":"x"}\n');
+await apply(oc, env, io);
+ok(JSON.parse(get(ocJsonc)).mcp.cadcraft.type === 'local' && JSON.parse(get(ocJsonc)).theme === 'x' && !fs.existsSync(ocJson), 'OpenCode: plain JSON inside opencode.jsonc is updated in place; opencode.json is not made');
+// both files: opencode.json wins
+put(ocJson, '{"a":1}\n');
+ok((await plan(oc, env, io)).path === ocJson, 'OpenCode: when both exist the .json one is used');
+fs.rmSync(ocJson); fs.rmSync(ocJsonc);
+// the file is not valid at all: refused as for every client
+put(ocJson, '{"mcp": ');
+let bad = null; try { await plan(oc, env, io); } catch (e) { bad = e.message; }
+ok(bad && !/comments/.test(bad), 'OpenCode: a broken file is refused (its own parse error)', bad);
+fs.rmSync(ocJson);
+// the binary alone is enough (no config folder yet)
+fs.rmSync(ocDir, { recursive: true });
+fs.mkdirSync(path.join(root, 'bin'), { recursive: true });
+fs.writeFileSync(path.join(root, 'bin/opencode'), '#!/bin/sh\n', { mode: 0o755 });
+d = await detect(oc, env, io);
+ok(d.found && d.path === ocJson && !d.configured, 'OpenCode: found by the opencode program on PATH', d);
+fs.rmSync(path.join(root, 'bin/opencode'));
+// paths per platform; the card shows the OpenCode shape
+ok(configPath(oc, { platform: 'win32', home: 'C:\\Users\\me', appdata: 'x', xdgConfig: 'C:\\Users\\me\\.config' }) === 'C:\\Users\\me\\.config\\opencode\\opencode.json', 'OpenCode: Windows path');
+const occ = card(oc);
+ok(JSON.parse(occ.paste).mcp.cadcraft.type === 'local' && Array.isArray(JSON.parse(occ.paste).mcp.cadcraft.command) && occ.paste.includes('"mcp"') && !occ.paste.includes('mcpServers') && occ.file === '~/.config/opencode/opencode.json', 'OpenCode: the paste-by-hand card has the OpenCode shape', occ);
+ok(!/\bsk-|token|password/i.test(occ.paste), 'OpenCode: no secret in the entry');
+// comment stripping keeps strings
+ok(JSON.stringify(JSON.parse(stripJsonc('{"a":"// x /* y */","b":[1,2,],// c\n}'))) === '{"a":"// x /* y */","b":[1,2]}', 'stripJsonc keeps comment-like text inside strings and drops trailing commas');
 
 // ---- another product's server that is also called "cadcraft" (studio#8): not ours, so not "connected", and Disconnect leaves it alone
 const theirIo = { ...fakeIo, run: async (cmd, args) => ({ code: 0, out: args[1] === 'list' ? 'cadcraft: node /opt/other-cad/server.js - connected\nfiles: npx -y @getcadcraft/mcp-lookalike\n' : '' }) };
@@ -256,6 +342,42 @@ await srv.close();
   ok(got[3] && got[3].id === 10 && /still starting, or busy/.test(got[3].error.message) && got[3].error.data.retry === 'soon', 'bridge #1985: still busy after the last try: a plain error with the request id (Studio sent id null)', got[3]);
   input.end(); await done;
 }
+// ---- FX.835: the hub-less entry (file server on one folder), preview, backup, undo
+{
+  const { rootEntry, checkRoot, undo } = await import('../clients.mjs');
+  const jobs = path.join(root, 'Jobs folder');
+  const ent = rootEntry(jobs + '/');
+  ok(ent.command === 'npx' && ent.args.join('|') === '-y|@getcadcraft/mcp|--root|' + jobs, 'rootEntry: npx file server, trailing slash dropped', ent);
+  for (const bad of ['', 'relative/dir', '/a/../b', '/a&b', '/a"b', '/a%b', '/a;b', '/a`b', '/a$b', '/a\nb', '/']) { let t = false; try { checkRoot(bad); } catch { t = true; } ok(t, 'checkRoot refuses ' + JSON.stringify(bad)); }
+  let tw = false; try { checkRoot('/home/x', 'win32'); } catch { tw = true; } ok(tw, 'checkRoot: a Unix path is not a Windows path');
+  ok(checkRoot('C:\\Users\\me\\Jobs\\', 'win32') === 'C:\\Users\\me\\Jobs', 'checkRoot: Windows path, trailing backslash dropped');
+  const hFile = path.join(home, '.config/Claude/claude_desktop_config.json');
+  put(hFile, JSON.stringify({ theme: 'dark', mcpServers: { other: { command: 'node', args: ['x.js'] } } }, null, 2) + '\n');
+  const orig = get(hFile);
+  const hp = await plan(cd, env, io, ent);
+  ok(JSON.parse(hp.after).mcpServers.cadcraft.args.at(-1) === jobs && JSON.parse(hp.after).mcpServers.other.command === 'node' && get(hFile) === orig, 'plan with --root: shows the entry, keeps the rest, writes nothing');
+  ok(!JSON.parse(hp.after).mcpServers.cadcraft.args.includes('connect'),'the hub-less entry does not name the hub bridge');
+  const ha = await apply(cd, env, io, ent);
+  ok((await detect(cd, env, io)).configured && fs.existsSync(ha.backup) && get(ha.backup) === orig, 'apply with --root: connected, backup is the old file byte for byte');
+  const hu = await undo(cd, env, io, ha);
+  ok(hu.mode === 'restored' && get(hFile) === orig, 'undo: the file is back exactly as it was', hu);
+  const ha2 = await apply(cd, env, io, ent);
+  const w = JSON.parse(get(hFile)); w.later = 1; fs.writeFileSync(hFile, JSON.stringify(w, null, 2) + '\n');
+  const hu2 = await undo(cd, env, io, ha2);
+  ok(hu2.mode === 'removed' && JSON.parse(get(hFile)).later === 1 && !JSON.parse(get(hFile)).mcpServers.cadcraft, 'undo after another program wrote: only our entry goes, their change stays', hu2);
+  fs.rmSync(hFile);
+  const ha3 = await apply(cd, env, io, ent);
+  ok(ha3.backup === null && (await undo(cd, env, io, ha3)).mode === 'removed', 'undo of a file that did not exist: our entry is removed');
+  const calls2 = [];
+  const cio = { ...io, which: async () => '/usr/bin/claude', run: async (cmd, args) => { calls2.push([cmd, ...args].join(' ')); return { code: 0, out: '' }; } };
+  ok((await plan(cc, env, cio, ent)).command === 'claude mcp add cadcraft --scope user -- npx -y @getcadcraft/mcp --root ' + jobs, 'Claude Code plan: the command with --root');
+  await apply(cc, env, cio, ent);
+  ok(calls2.includes('claude mcp add cadcraft --scope user -- npx -y @getcadcraft/mcp --root ' + jobs), 'Claude Code apply: `--root <folder>`', calls2);
+  ok((await undo(cc, env, cio, { path: null })).mode === 'cli' && calls2.includes('claude mcp remove cadcraft --scope user'), 'Claude Code undo: mcp remove');
+  const cx = byId('codex'); put(path.join(home, '.codex/config.toml'), '[model]\nname = "x"\n');
+  const cxa = await apply(cx, env, io, rootEntry('/tmp/a b')); ok(/args = \["-y","@getcadcraft\/mcp","--root","\/tmp\/a b"\]/.test(get(path.join(home, '.codex/config.toml'))), 'Codex TOML: the folder in args');
+  await undo(cx, env, io, cxa);
+}
 fs.rmSync(root, { recursive: true, force: true });
-console.log(`\nconnect: ${pass} passed, ${fail} failed`);
+console.log(`\nconnect:${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

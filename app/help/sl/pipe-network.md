@@ -2,7 +2,7 @@
 title: Zasnujte mrežo gravitacijskih cevi
 summary: Narišite padavinske ali fekalne cevne odseke objekt za objektom, nastavite pravila za naklon, zasutje in padec, naj CivilCraft nastavi dna cevi, ter odpravite težave, ki jih navede.
 keywords: gradnik objektov, vrsta objekta, pravokoten objekt, lovilnik, okvir, pokrov, debelina stene, element knjižnice, mreža cevi, padavinsko, fekalno, kanalizacija, objekti, jaški, vtoki, dna cevi, zasutje, naklon, padec, rob, usedalnik, gravitacijske cevi
-from: 10a3c14d
+from: eec523bf
 ---
 
 Projekt ima eno mrežo gravitacijskih cevi, padavinsko ali fekalno. Sestavljajo jo objekti (jaški, vtoki) in ravne cevi med njimi. Tok teče v smeri, v kateri rišete. CivilCraft preveri vsako cev in objekt glede na tri pravila, ki jih nastavite, in lahko nastavi vsa dna cevi iz teh pravil.

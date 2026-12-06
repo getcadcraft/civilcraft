@@ -2,7 +2,7 @@
 title: Zaprojektuj ogród od początku do końca
 summary: Dziesięć kroków pracy architekta krajobrazu, od pomiaru do opublikowanego zestawu, z tym, co obszar roboczy Krajobraz robi dziś dla każdego z nich i czego jeszcze nie robi.
 keywords: samouczek, instrukcja, jak zrobić, projektowanie krajobrazu, projektowanie ogrodu, pierwsze kroki, przykład, próbka, krok po kroku, pomiar, linie, teren, nasadzenia, zestawienie, arkusze, publikacja, jeden projekt
-from: 87900bf5
+from: 505abd96
 ---
 
 Projekt krajobrazu zatacza koło: pomiar, szkic, linie, teren, obszary, rzędne, nasadzenia, zestawienia, arkusze i znów od początku. Oto dziesięć kroków i to, co istnieje dla każdego z nich. Tam, gdzie krok ma lukę, jest ona wskazana w **Jeszcze nie zbudowano** na końcu, a nie ukryta w kroku.

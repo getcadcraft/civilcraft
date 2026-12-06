@@ -90,6 +90,6 @@ section('G-code through PartCraft\'s nested-sheets path');
   const gi = X.gcodeFiles(ni, CS.sheetsGcode, { unit: 'in', name: 'Inch', post: 'grbl', tool: { d: 6 } }).filter((f) => !f.notesOnly);
   ok(gi.length === ni.sheets && gi[0].text.length > 200, 'an inch job makes programs too (scaled 25.4)', gi.length + ' of ' + ni.sheets);
   const tw = gi.map((f) => Math.max(...[...f.text.matchAll(/X(-?\d+\.?\d*)/g)].map((m) => Number(m[1])))).filter(Number.isFinite);
-  ok(tw.length && Math.max(...tw) > 500 && Math.max(...tw) < 2500, 'inch job moves are in millimetres (X up to ' + Math.max(...tw).toFixed(0) + ')');
+  ok(tw.length && Math.max(...tw) > 500 && Math.max(...tw) < 2500, 'inch job moves are in millimeters (X up to ' + Math.max(...tw).toFixed(0) + ')');
 }
 console.log('  (sheets: nest of the example kitchen took ' + ms + ' ms on this machine, ' + nest.sheets + ' sheets)');

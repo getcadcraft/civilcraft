@@ -2,7 +2,7 @@
 title: Trasarea planului în PDF
 summary: Trasați totul sau vederea curentă într-un PDF vectorial pe o foaie standard, la o scară inginerească sau metrică, în culorile straturilor sau în negru.
 keywords: trasare, imprimare, pdf, foaie, scară, dimensiune hârtie, foaie de plan, publicare, cartuș, săgeată nord, bară de scară
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} trasează planul într-un PDF vectorial pe o singură foaie, cu un cartuș, o săgeată a nordului și o bară de scară. PDF-ul este realizat în browser și descărcat; nu trece prin caseta de dialog de imprimare a browserului.

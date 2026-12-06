@@ -2,7 +2,7 @@
 title: Patikrinkite mases pagal jūsų įvestas zonavimo ribas
 summary: Įveskite sklypo atstumus nuo ribų eilutė po eilutės, aukščio ribą, dangaus ekspozicijos plokštumą, grindų ploto koeficientą ir padengimą, pamatykite plane leidžiamą apvalkalą ir perskaitykite, kurios masės pažeidžia kurias ribas.
 keywords: zonavimas, atstumas nuo ribos, atstumai, priekis, šonas, galas, apvalkalas, leidžiamas plotas, aukščio riba, dangaus ekspozicijos plokštuma, grindų ploto koeficientas, FAR, padengimas, sklypas, parcelis, potvarkis, kodo patikra
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft jame nėra zonavimo kodekso.** Jis nežino jokių miesto taisyklių ir jų bibliotekos neturi. Kiekvienas šio puslapio skaičius yra jūsų įvestas iš jūsų potvarkio, ir kiekvienas rezultatas nurodo, kad matuojama pagal jūsų įvestas ribas. Tai būdas pamatyti, kaip sklypo ribos formuoja pastatą, o ne sprendimas, ar projektas leidžiamas.

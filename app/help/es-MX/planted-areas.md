@@ -2,7 +2,7 @@
 title: Áreas plantadas: céspedes, arriates, praderas, cubresuelos
 summary: Áreas plantadas como objetos con una composición de capas (tierra vegetal, mantillo, membrana, bordillo), una mezcla de plantas y un nivel terminado opcional; se recortan solas alrededor de pavimentos, muros y escalones, y dan área neta, volúmenes, longitud de bordillo y conteos de plantas.
 keywords: área plantada, césped, tepe, arriate, borde, pradera, cubresuelo, tierra vegetal, mantillo, membrana, tela antimaleza, bordillo, nivel terminado, cuantificaciones, área neta, recorte
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Áreas}} en el grupo Paisajismo dibuja un **césped**, un **arriate plantado**, una **pradera** o un **cubresuelo**: haga clic en sus esquinas y pulse {{key:Enter}}. Un arriate o cubresuelo empieza lleno con la planta elegida en la sección Plantas; un césped no tiene plantas.

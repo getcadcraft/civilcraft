@@ -2,7 +2,7 @@
 title: Ekspor situs 3D sebagai USD
 summary: Tulis tampilan situs 3D (permukaan, garis, alinyemen, pipa, dan titik survei) sebagai USD dalam skala sebenarnya dan koordinat sebenarnya.
 keywords: usd, usda, usdc, usdz, openusd, ekspor, 3d, situs, permukaan, alinyemen, titik survei, koordinat, perakitan adegan
-from: e7be08ec
+from: 4dc192f0
 ---
 
 Di tampilan 3D, {{ui:USD}} di samping {{ui:GLB}} dan {{ui:OBJ}} menulis apa yang ditampilkan tampilan sebagai USD.

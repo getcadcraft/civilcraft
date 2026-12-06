@@ -2,7 +2,7 @@
 title: Unesite poligonski vlak i izjednačite ga Bowditchovim pravilom
 summary: Upišite kutove ili smjerne kutove i duljine, provjerite kutno i linearno zatvaranje te točnost, izjednačite pravilom kompasa i dodajte stajališta kao geodetske točke ili petlju kao katastarsku česticu.
 keywords: poligonski vlak, zatvoreni poligonski vlak, petlja, kutovi desno, unazadno viziranje, smjerni kutovi, duljine, zatvaranje, pogreška zatvaranja, točnost, pravilo kompasa, bowditch, izjednačenje, geodezija
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Poligonski vlak je niz izmjerenih dionica: na svakom stajalištu zadaju se kut (ili smjerni kut) i duljina do sljedećeg. Kad ništa nije odabrano, kliknite **Unesi poligonski vlak** pod **Poligonski vlak** na desnoj ploči.

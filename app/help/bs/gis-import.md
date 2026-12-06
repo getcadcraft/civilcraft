@@ -2,7 +2,7 @@
 title: Uvezi GIS podatke
 summary: Uvezi shapefile, GeoJSON i GeoPackage u projekt kao GIS slojeve, postavi ih kroz pravi koordinatni sistem, pogledaj njihove atribute i koristi ih za površ.
 keywords: gis, oznake, označi objekte, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, uvoz, slojevi, atributi, koordinatni sistem, epsg, geografska širina, geografska dužina, izohipse, parcele, prijelomne linije, granica
-from: f6b235cc
+from: 075a80cb
 ---
 
 Službe za GIS gradova i općina daju kontekst lokacije kao GIS datoteke: parcele, služnosti, izohipse, komunalne instalacije, premjerne tačke. CivilCraft otvara tri vrste kao **GIS slojeve** koji stoje ispod tvog projekta na planu.

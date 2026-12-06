@@ -2,7 +2,7 @@
 title: Popis biljaka
 summary: Oko 420 uobičajenih biljaka umjerenog i mediteranskog pojasa s veličinama, otpornošću, svjetlošću i vodom, pretraživih na bilo kojem jeziku, uz vlastiti popis spremljen s projektom.
 keywords: popis biljaka, baza biljaka, vrsta, botanički naziv, uobičajeni naziv, paleta biljaka, popis rasadnika, zona otpornosti, csv, uvoz biljaka, izvoz biljaka, moje biljke, popis stabala, popis grmova, knjižnica biljaka
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Odjeljak **Biljke** na lijevoj ploči prikazuje svaku biljku koju možete postaviti. Kliknite biljku da vidite njezine veličine i da je postavite kao biljku koju koriste **Biljka**, **Gredica** i **Živica**.

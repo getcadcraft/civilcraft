@@ -2,7 +2,7 @@
 title: Importul datelor GIS
 summary: Aduceți shapefile, GeoJSON și GeoPackage într-un proiect ca straturi GIS, plasați-le prin sistemul de coordonate potrivit, consultați-le atributele și folosiți-le pentru modelul de teren.
 keywords: gis, etichete, etichetarea elementelor, atribute pe plan, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, import, straturi, atribute, sistem de coordonate, epsg, latitudine, longitudine, curbe de nivel, parcele, linii de rupere, limită
-from: f6b235cc
+from: 075a80cb
 ---
 
 Departamentele GIS ale orașelor și județelor oferă contextul amplasamentului sub formă de fișiere GIS: parcele, servituți, curbe de nivel, utilități, puncte de sprijin ale măsurătorilor. CivilCraft deschide trei tipuri ca **straturi GIS**, care stau sub proiectare pe plan.

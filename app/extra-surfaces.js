@@ -55,6 +55,15 @@ export function compactTin({ pts, faces }) {
   return { pts: out, faces: fs };
 }
 
+/** 0.13 FX.803: a surface that came from another project file along with a referenced alignment: { file, name, at, role: 'ground' | 'extra' } (untrusted). */
+export function cleanSurfaceRef(r) {
+  if (!r || typeof r !== 'object') return null;
+  const s = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').slice(0, n) : '');
+  const file = s(r.file, 200), name = s(r.name, 120);
+  if (!file && !name) return null;
+  return { file, name, at: s(r.at, 40), role: r.role === 'extra' ? 'extra' : 'ground' };
+}
+
 /** The project file's `surfaces` → the list and the Map's entries. `nextId()` hands out an id when one is missing or repeated. */
 export function cleanExtraList(list, nextId) {
   const items = [], seen = new Set();
@@ -70,7 +79,8 @@ export function cleanExtraList(list, nextId) {
     if (!id || seen.has(id)) { do id = nextId(); while (seen.has(id)); }
     seen.add(id);
     const name = cleanText(x.name, 120).trim() || t('xs.name.default');
-    items.push({ meta: { id, name, ...(FROMS.includes(x.from) ? { from: x.from } : {}), show: x.show !== false, nPts: tin.pts.length, nTris: tin.faces.length }, tin });
+    const ref = cleanSurfaceRef(x.ref);
+    items.push({ meta: { id, name, ...(FROMS.includes(x.from) ? { from: x.from } : {}), ...(ref ? { ref } : {}), show: x.show !== false, nPts: tin.pts.length, nTris: tin.faces.length }, tin });
   }
   return { items, dropped };
 }
@@ -102,7 +112,8 @@ export function installExtraSurfaces(Project) {
       if (!tin || pts + tin.pts.length > MAX_TOTAL_POINTS) continue;
       pts += tin.pts.length;
       const id = this.nextId('sf');
-      list.push({ id, name: cleanText(it.name, 120).trim() || t('xs.name.default'), ...(FROMS.includes(it.from) ? { from: it.from } : {}), show: true, nPts: tin.pts.length, nTris: tin.faces.length });
+      const ref = cleanSurfaceRef(it.ref);
+      list.push({ id, name: cleanText(it.name, 120).trim() || t('xs.name.default'), ...(FROMS.includes(it.from) ? { from: it.from } : {}), ...(ref ? { ref } : {}), show: true, nPts: tin.pts.length, nTris: tin.faces.length });
       map.set(id, tin); ids.push(id); taken.push(it);
     }
     if (!list.length) delete st.surfaces;
@@ -117,6 +128,22 @@ export function installExtraSurfaces(Project) {
     const ids = r.ids; ids.taken = r.taken;
     return ids;
   };
+
+  /** 0.13 FX.803: the surfaces brought along from a source file (`ref.file` = `file`) are replaced by `items` (each with a `ref`), in ONE undo step
+   *  with whatever `fn(state)` changes (the alignment copy). Returns the ids added. */
+  P.replaceRefSurfaces = function (label, file, items, fn = null) {
+    let r = { ids: [], taken: [] };
+    step(this, label, (st) => {
+      if (fn) fn(st);
+      const drop = new Set((st.surfaces || []).filter((m) => m.ref && m.ref.file === file).map((m) => m.id));
+      if (drop.size) { st.surfaces = st.surfaces.filter((m) => !drop.has(m.id)); const map = new Map(this.xtins); for (const id of drop) map.delete(id); this.setExtraTins(map); }
+      r = this.stageExtras(st, items);
+    });
+    return r.ids;
+  };
+  /** 0.13 FX.803: the id of the surface that stands in for this file's own ground (a referenced ground), or null. */
+  P.refGroundId = function () { return (this.state.surfaces || []).find((m) => m.ref?.role === 'ground' && this.xtins.has(m.id))?.id || null; };
+  P.refSurfaces = function () { return (this.state.surfaces || []).filter((m) => m.ref); };
 
   P.removeExtraSurface = function (id) {
     if (!this.xtins.has(id)) return false;
@@ -175,6 +202,6 @@ export function installExtraSurfaces(Project) {
     return this.extraList().map((m) => ({ id: m.id, name: m.name, from: m.from, surface: this.extraBuilt(m.id).surface })).filter((x) => x.surface).map((x) => ({ ...x, ...x.surface.toFaces() }));
   };
   P.extraJSON = function () {
-    return this.extraList().filter((m) => this.xtins.has(m.id)).map((m) => ({ id: m.id, name: m.name, ...(m.from ? { from: m.from } : {}), ...(m.show === false ? { show: false } : {}), tin: this.xtins.get(m.id) }));
+    return this.extraList().filter((m) => this.xtins.has(m.id)).map((m) => ({ id: m.id, name: m.name, ...(m.from ? { from: m.from } : {}), ...(m.ref ? { ref: m.ref } : {}), ...(m.show === false ? { show: false } : {}), tin: this.xtins.get(m.id) }));
   };
 }

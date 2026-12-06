@@ -2,7 +2,7 @@
 title: Shade, solar yield at outdoor comfort
 summary: Pag-aralan ang anino na inihahagis ng mga mass ng gusali sa isang araw o isang season, tingnan ang animation nito, kalkulahin kung gaano karaming kuryente ang magagawa ng solar panel sa bubong at dingding sa karaniwang taon, tingnan kung gaano kaginhawa ang kalsadang katabi ng gusali (UTCI), at kumuha ng screening reading ng pedestrian wind comfort.
 keywords: shade study, anino, sun hours, animation, solar, PV, photovoltaic, panels, yield, kWh, EPW, weather file, UTCI, thermal comfort, outdoor comfort, heat stress, wind
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Nasa ilalim ng **Sun hours** sa **Properties** ng isang mass ang seksyong **Environment**. Ginagamit nito ang mass na iginuhit mo bilang mga gusali.

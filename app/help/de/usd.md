@@ -2,7 +2,7 @@
 title: 3D-Gelände als USD exportieren
 summary: Die 3D-Geländeansicht (Oberflächen, Linien, Trassen, Rohrleitungen und Punkte) im wahren Maßstab und mit den echten Koordinaten als USD schreiben.
 keywords: usd, usda, usdc, usdz, OpenUSD, Export, 3D, Gelände, Oberfläche, Trasse, Punkte, Koordinaten, Szenenaufbau
-from: e7be08ec
+from: 4dc192f0
 ---
 
 In der 3D-Ansicht schreibt {{ui:USD}} neben {{ui:GLB}} und {{ui:OBJ}} das, was die Ansicht zeigt, als USD.

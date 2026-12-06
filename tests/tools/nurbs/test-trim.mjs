@@ -101,5 +101,65 @@ ok(plain.items[0].trim === undefined, 'untrimmed stays untrimmed through STEP');
 try { T.cleanTrim({ outer: [[0, 0], [1, 1]] }, plate); ok(false, 'two points refused'); } catch (e) { ok(e.code === 'nurbs.err.trim_loop', 'bad loop refused'); }
 const clamp = T.cleanTrim({ outer: [[-5, -5], [5, -5], [5, 5], [-5, 5]] }, plate);
 ok(clamp.outer.every((p) => p[0] >= 0 && p[0] <= 1), 'clamped to the patch');
+
+// ---- 0.13 MW.41: planarFill / surface.planar
+import * as TL from '../../lib/nurbs/tools.js';
+{
+  const R = 40, circ = (c, n, r) => C.circle(c, n, r);
+  const A = (r) => Math.PI * r * r;
+  const poly = (P) => C.polyline([...P, P[0]]);
+  const area = (f) => T.area(f.surface, f.trim, { tol: 0.01 });
+  let r = T.planarFill([circ([0, 0, 0], [0, 0, 1], R)]);
+  ok(r.surfaces.length === 1 && near(area(r.surfaces[0]), A(R), 2e-3), 'planar: circle area', String(area(r.surfaces[0])));
+  const n = S.normal(r.surfaces[0].surface, 0.5, 0.5);
+  ok(n[2] > 0.999, 'planar: ccw circle normal +z', String(n));
+  r = T.planarFill([circ([0, 0, 0], [0, 0, -1], R)]);
+  ok(S.normal(r.surfaces[0].surface, 0.5, 0.5)[2] < -0.999, 'planar: curve running the other way, normal -z');
+  const sq = poly([[-100, -60, 0], [100, -60, 0], [100, 60, 0], [-100, 60, 0]]);
+  r = T.planarFill([sq, circ([-50, 0, 0], [0, 0, 1], 15), circ([50, 0, 0], [0, 0, 1], 20)]);
+  ok(r.surfaces.length === 1 && r.surfaces[0].holes.length === 2 && near(area(r.surfaces[0]), 200 * 120 - A(15) - A(20), 2e-3), 'planar: rectangle with two holes', String(area(r.surfaces[0])));
+  r = T.planarFill([sq, circ([0, 0, 0], [0, 0, 1], 40), circ([0, 0, 0], [0, 0, 1], 15)]);
+  ok(r.surfaces.length === 2, 'planar: island in a hole gives two faces');
+  if (r.surfaces.length === 2) { const a = r.surfaces.map(area).sort((x, y) => y - x); ok(near(a[0], 200 * 120 - A(40), 2e-3) && near(a[1], A(15), 2e-3), 'planar: island areas', a.join(',')); }
+  r = T.planarFill([circ([-50, 0, 0], [0, 0, 1], 20), circ([50, 0, 0], [0, 0, 1], 20)]);
+  ok(r.surfaces.length === 2, 'planar: two side by side');
+  const nT = V3(1, 2, 3); const tc = circ([5, 6, 7], nT, 30);
+  r = T.planarFill([tc]);
+  { const f = r.surfaces[0], nn = S.normal(f.surface, 0.5, 0.5), want = nT.map((x) => x / Math.hypot(...nT));
+    ok(near(area(f), A(30), 2e-3) && Math.abs(nn[0] * want[0] + nn[1] * want[1] + nn[2] * want[2]) > 0.9999, 'planar: tilted plane', String(nn)); }
+  const ex = (f) => (e) => { try { f(); return null; } catch (x) { return x; } };
+  let e = ex(() => T.planarFill([C.line([0, 0, 0], [10, 10, 0])], { names: ['c9'] }))();
+  ok(e && e.code === 'nurbs.err.planar_open' && JSON.stringify(e.params || e).includes('c9'), 'planar: open curve refused by name', e && e.code);
+  const lifted = poly([[0, 0, 0], [50, 0, 0], [50, 50, 5], [0, 50, 0]]);
+  e = ex(() => T.planarFill([lifted], { names: ['c3'], tol: 0.01 }))();
+  ok(e && e.code === 'nurbs.err.planar_off', 'planar: lifted point refused', e && e.code);
+  e = ex(() => T.planarFill([circ([0, 0, 0], [0, 0, 1], 20), circ([25, 0, 0], [0, 0, 1], 20)]))();
+  ok(e && e.code === 'nurbs.err.planar_cross', 'planar: crossing curves refused', e && e.code);
+  const bow = poly([[0, 0, 0], [20, 20, 0], [20, 0, 0], [0, 20, 0]]);
+  e = ex(() => T.planarFill([bow]))();
+  ok(e && e.code === 'nurbs.err.planar_cross', 'planar: self crossing refused', e && e.code);
+  // watertight cut mesh along the loops
+  r = T.planarFill([sq, circ([0, 0, 0], [0, 0, 1], 30)]);
+  { const m = T.tessellate(r.surfaces[0].surface, r.surfaces[0].trim, { tol: 0.05 }); const E = new Map();
+    const key = (i) => [0, 1, 2].map((k) => m.positions[i * 3 + k].toFixed(5)).join(',');
+    for (let t = 0; t < m.indices.length; t += 3) for (let k = 0; k < 3; k++) { const a = key(m.indices[t + k]), b = key(m.indices[t + (k + 1) % 3]); const kk = a < b ? a + '|' + b : b + '|' + a; E.set(kk, (E.get(kk) || 0) + 1); }
+    const open = [...E.values()].filter((c) => c === 1).length, bad = [...E.values()].filter((c) => c > 2).length;
+    ok(bad === 0 && open > 0, 'planar: tessellation has only boundary edges once', open + '/' + bad); }
+  // command, then STEP round trip
+  let d = D.newDoc(); const ids = [];
+  for (const c of [sq, circ([-50, 0, 0], [0, 0, 1], 15)]) { const x = D.add(d, 'curve', c, {}); d = x.doc; ids.push(x.id); }
+  const run = TL.run(d, 'surface.planar', { curves: ids });
+  ok(run.ids.length === 1 && TL.COMMANDS['surface.planar'], 'planar: command adds one surface');
+  const it = D.item(run.doc, run.ids[0]);
+  ok(it.trim && it.trim.holes.length === 1, 'planar: command keeps the hole as a trim');
+  const back = ST.readStep(ST.writeStep(run.doc));
+  const bs = back.items.find((i) => i.kind === 'surface');
+  ok(bs && bs.trim && near(T.area(bs.surface, bs.trim, { tol: 0.05 }), 200 * 120 - A(15), 3e-3), 'planar: STEP round trip same area');
+  const off = TL.run(run.doc, 'surface.offset', { surface: run.ids[0], distance: 2 });
+  ok(off.ids.length === 1, 'planar: offset takes it');
+  const th = TL.run(run.doc, 'solid.thicken', { surface: run.ids[0], thickness: 2 });
+  ok(th.ids.length > 0, 'planar: thicken takes it');
+}
+function V3(...a) { return a; }
 console.log(`trim: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

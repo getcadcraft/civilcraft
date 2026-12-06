@@ -2,7 +2,7 @@
 title: Pokaż warstwy mapy pod planem
 summary: Umieść zgeoreferencjonowany obraz, kafelki map, serwer WMS lub WMTS albo usługę map pod planem jako kontekst terenu, z ustawieniem internetu, kryciem, kolejnością i atrybucją.
 keywords: warstwy mapy, podkład mapowy, tło, zdjęcie lotnicze, ortofotomapa, zdjęcia satelitarne, raster, plik świata, pgw, jgw, tfw, wld, geotiff, obraz zgeoreferencjonowany, xyz, kafelki, mapa kafelkowa, wms, wmts, getcapabilities, usługa map, rest, mapserver, imageserver, usgs, national map, atrybucja, krycie
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Warstwy mapy to obrazy rysowane pod projektem: zdjęcie lotnicze z plikiem świata albo mapy z serwerów w internecie. Są kontekstem terenu tylko na ekranie: **nie** trafiają do wydruków PDF, eksportów DXF ani DWG ani do widoku 3D.

@@ -16,6 +16,9 @@ import { stats, cleanWalk, readGpx, walkFromGpx, writeGpx, walkCsv, walkGeoJSON,
 import { AREA_UNITS, STATUSES, TENURES, KINDS, recordOf, addRecord, setRecord, removeRecord, recordsCsv, parseRecordsCsv, recordsFromFeatures, landUse, fromM2, toM2 } from './book.js';
 import { reconcile, checkLots, toProblems, reconcileCsv } from './reconcile.js';
 import { subdivide, consolidate, moveBoundary, designate, schedule, onLine } from './proposal.js';
+import { lineage, descendants, lineageRows, lineageText } from './lineage.js';
+import { snapRing } from './geo.js';
+import { makeFieldLink, pointNote } from './fieldlink.js';
 import { cleanPack, fill, toMarkdown, toHtml, dataFor, BUILT_IN, UNIT_WORDS } from './documents.js';
 import { area as ringArea, centroid, pointInRing } from './geo.js';
 import { buildingsByParcel, takeoff, quantitiesFile, takeoffCsv } from './site.js';
@@ -108,7 +111,7 @@ export function mountPanel(root, ctx) {
   function openWalkView(given = null) {
     if (view) return view;
     const b = book();
-    view = openWalk(document.body, { t, env, settings: b.settings, name: t('lr.walk.default', { n: b.walks.length + 1 }), walk: given, onDone: (w) => { view = null; if (w) saveWalk(w); refresh(); } });
+    view = openWalk(document.body, { t, env, settings: b.settings, link: fieldLink, name: t('lr.walk.default', { n: b.walks.length + 1 }), walk: given, onDone: (w) => { view = null; if (w) saveWalk(w); refresh(); } });
     return view;
   }
   function openWalkFile(text, name) {
@@ -124,24 +127,31 @@ export function mountPanel(root, ctx) {
     }
     saveWalk(walk); refresh();
   }
-  async function walkToDrawing(id, { points = true, parcel = true } = {}) {
+  async function walkToDrawing(id, { points = true, parcel = true, snap = snapChk.checked } = {}) {
     const w = book().walks.find((x) => x.id === id); if (!w) return false;
     const first = w.points.find(isCorner) || w.points[0];
-    const pl = await host.placer(first, host.anchor());
+    const pl = w.place ? await host.placer(w.place.first, w.place.anchor) : await host.placer(first, host.anchor());   // 0.13 LR.8: points sent as they were taken used this plane
     const corners = w.points.filter(isCorner), st = stats(w);
-    const made = { points: 0, parcel: null };
+    const made = { points: 0, parcel: null, snapped: 0 };
+    let ring = corners.map((p) => pl.toXY(p.lat, p.lon));
+    if (snap && parcel && corners.length >= 3) {   // 0.13 LR.14: corners within the person's gap tolerance of a neighbour's corner or side land on it
+      const r = snapRing(ring, parcels().map((q) => q.ring), Math.max(0, book().settings.gapTol) / host.unitM()); ring = r.ring; made.snapped = r.moved.length;
+    }
     const ok = host.change(t('lr.undo.todrawing'), (tools) => {
-      if (points) made.points = tools.addPoints(w.points.map((p) => ({ ...pl.toXY(p.lat, p.lon), z: pl.zOf(p.alt), d: 'WALK ' + p.code + (p.acc !== null ? ' +/-' + fx(p.acc, 1) + 'm' : '') }))).length;
+      if (points) made.points = tools.addPoints(w.points.filter((p) => !p.sent).map((p) => ({ ...pl.toXY(p.lat, p.lon), z: pl.zOf(p.alt), d: pointNote(p) }))).length;   // a point already sent to the plan is not added twice
       if (parcel && corners.length >= 3) {
-        made.parcel = tools.addParcel(w.name, corners.map((p) => pl.toXY(p.lat, p.lon)));
+        made.parcel = tools.addParcel(w.name, ring);
         addRecord(tools.book, { parcel: made.parcel, status: 'walked', source: t('lr.walk.source', { date: w.started ? new Date(w.started).toISOString().slice(0, 10) : '', acc: st.worst === null ? t('lr.unknown') : fx(st.worst, 1) + ' m' }) });
       }
     }, { points });
     if (!ok) { say(t('lr.err.change'), true); return false; }
-    say(t(pl.kind === 'crs' ? 'lr.walk.placed.crs' : 'lr.walk.placed.local', { n: made.points, crs: pl.name }) + (made.parcel ? ' ' + t('lr.walk.parcel', { name: w.name }) : ''));
+    if (points) made.points += w.points.filter((p) => p.sent).length;
+    say(t(pl.kind === 'crs' ? 'lr.walk.placed.crs' : 'lr.walk.placed.local', { n: made.points, crs: pl.name }) + (made.parcel ? ' ' + t('lr.walk.parcel', { name: w.name }) : '') + (made.snapped ? ' ' + t('lr.walk.snapped', { n: made.snapped }) : ''));
     if (made.parcel) { selParcel = made.parcel; host.select(made.parcel); }
     return made;
   }
+  const snapChk = el('input', { type: 'checkbox', 'data-lr-snap': '' });
+  const fieldLink = makeFieldLink({ host, live: host.live || null, words: t });   // 0.13 LR.8: points straight to the office while the drawing is in a Live session
   const walkOf = () => book().walks.find((x) => x.id === selWalk) || null;
   const withWalk = (fn) => () => { const w = walkOf(); if (!w) return say(t('lr.walk.pick'), true); return fn(w); };
   function drawWalks() {
@@ -158,6 +168,7 @@ export function mountPanel(root, ctx) {
     el('p', { className: 'lr-note' }, t('lr.walk.help')), walkPlace,
     el('div', { className: 'lr-row' }, btn(t('lr.walk.start'), () => openWalkView(), { 'data-lr-start': '' }), btn(t('lr.walk.open'), () => pickFile('.json,.gpx,.xml,application/json,application/gpx+xml', openWalkFile))),
     field(t('lr.walk.tol'), trackTol), walkBox,
+    el('label', { className: 'lr-row' }, snapChk, el('span', {}, t('lr.walk.snap'))),
     el('div', { className: 'lr-row' },
       btn(t('lr.walk.todrawing'), withWalk((w) => walkToDrawing(w.id, { points: true, parcel: true }).then(refresh))),
       btn(t('lr.walk.pointsonly'), withWalk((w) => walkToDrawing(w.id, { points: true, parcel: false }).then(refresh))),
@@ -254,7 +265,7 @@ export function mountPanel(root, ctx) {
   // ================================================================ Check
   const tolPct = el('input', { type: 'number', min: '0', max: '100', step: '0.1', 'data-lr-tolpct': '' }), tolGap = el('input', { type: 'number', min: '0', max: '1000', step: '0.01', 'data-lr-tolgap': '' }), checkBox = el('div');
   const nameOf = (id) => parcels().find((p) => p.id === id)?.name || id || '';
-  const issueWords = (code, x) => t('lr.issue.' + code, { a: nameOf(x.parcel), b: nameOf(x.other), ref: x.ref || '', area: x.value !== undefined ? A(Math.abs(x.value)) : '', pct: x.pct !== undefined && x.pct !== null ? fx(Math.abs(x.pct) * 100, 2) : '', m: x.value !== undefined ? fx(x.value, 2) : '', n: x.count || '', more: x.value > 0 ? t('lr.more') : t('lr.less') });
+  const issueWords = (code, x) => t('lr.issue.' + (code === 'near' && x.gapM2 > 0 ? 'neargap' : code), { gap: x.gapM2 > 0 ? A(x.gapM2) : '', a: nameOf(x.parcel), b: nameOf(x.other), ref: x.ref || '', area: x.value !== undefined ? A(Math.abs(x.value)) : '', pct: x.pct !== undefined && x.pct !== null ? fx(Math.abs(x.pct) * 100, 2) : '', m: x.value !== undefined ? fx(x.value, 2) : '', n: x.count || '', more: x.value > 0 ? t('lr.more') : t('lr.less') });
   const sigNow = () => { const b = book(); return JSON.stringify([parcels().map((p) => [p.id, p.name, p.area, p.ring.length]), b.records, b.settings]); };
   function runCheck() {
     const b = book(), want = { areaTolPct: Number(tolPct.value), gapTol: Number(tolGap.value) };
@@ -289,12 +300,12 @@ export function mountPanel(root, ctx) {
     return { site, tk };
   }
   // buildings straight from an IFC model (LR.16): read with the host's own IFC reader, kept as outlines with the drawing
-  const I = { e: el('input', { type: 'number', step: 'any', value: '0', 'data-lr-ifc-e': '' }), n: el('input', { type: 'number', step: 'any', value: '0', 'data-lr-ifc-n': '' }), turn: el('input', { type: 'number', step: 'any', min: '-360', max: '360', value: '0' }) };
+  const I = { e: el('input', { type: 'number', step: 'any', value: '0', 'data-lr-ifc-e': '' }), n: el('input', { type: 'number', step: 'any', value: '0', 'data-lr-ifc-n': '' }), turn: el('input', { type: 'number', step: 'any', min: '-360', max: '360', value: '0' }), ground: el('input', { type: 'number', step: 'any', placeholder: t('lr.ifc.ground.ph'), 'data-lr-ifc-ground': '' }) };
   const modelBox = el('div');
   async function readIfc(bytes, name, { shift = null, turn = null } = {}) {
     if (!host.ifcDeps) { say(t('lr.ifc.err.read'), true); return null; }
     say(t('lr.ifc.reading'));
-    let r; try { r = buildingsFromIfc(bytes, await host.ifcDeps(), { unitM: host.unitM(), shift: shift || { x: Number(I.e.value) || 0, y: Number(I.n.value) || 0 }, turn: turn === null ? Number(I.turn.value) || 0 : turn }); } catch { r = { ok: false, why: 'read' }; }
+    let r; try { r = buildingsFromIfc(bytes, await host.ifcDeps(), { unitM: host.unitM(), shift: shift || { x: Number(I.e.value) || 0, y: Number(I.n.value) || 0 }, turn: turn === null ? Number(I.turn.value) || 0 : turn, groundM: I.ground.value !== '' && Number.isFinite(Number(I.ground.value)) ? Number(I.ground.value) : null }); } catch { r = { ok: false, why: 'read' }; }
     if (!r.ok) { say(t('lr.ifc.err.' + r.why), true); return null; }
     let id = null;
     const done = host.change(t('lr.undo.ifc'), ({ book: b }) => { id = 'lm' + b.seq++; b.models.push({ id, name: String(name || 'model.ifc').slice(0, 160), cell: r.cell * host.unitM(), georef: r.georef, added: Date.now(), buildings: r.buildings.map((x) => ({ name: x.name, pts: x.ring, floors: x.floors, height: x.height, gfa: x.gfa, gfaFrom: x.gfaFrom })) }); });
@@ -334,6 +345,7 @@ export function mountPanel(root, ctx) {
   const siteFold = fold('site', t('lr.sec.site'), el('p', { className: 'lr-note' }, t('lr.site.help')), siteBox,
     el('h4', {}, t('lr.ifc.title')), el('p', { className: 'lr-note' }, t('lr.ifc.help')), modelBox,
     el('div', { className: 'lr-two' }, field(t('lr.ifc.e'), I.e), field(t('lr.ifc.n'), I.n), field(t('lr.ifc.turn'), I.turn)),
+    field(t('lr.ifc.ground'), I.ground),
     btn(t('lr.ifc.open'), () => pickBytes('.ifc,application/x-step', (bytes, name) => readIfc(bytes, name)), { 'data-lr-ifc': '' }));
 
   // ================================================================ Notes on the plan (LR.11: markup; a note is one of the host's own issues)
@@ -431,7 +443,7 @@ export function mountPanel(root, ctx) {
     return p.children.map((c) => ({ name: c.name, zone: c.zone, areaM2: ringArea(c.pts) * kk, widthM: fronts.length ? fronts.reduce((m, f) => m + onLine(c.pts, f[0], f[1], 1e-6), 0) * um : null, depthM: fronts.length === 1 ? depthFrom(c.pts, fronts[0][0], fronts[0][1]) * um : null })); };
   function placeCheck() {
     const pack = placeNow(); if (!pack) { say(t('lr.place.pick'), true); return null; }
-    lastPlace = checkPlace(placeLots(), pack); drawPlace(); return lastPlace;
+    lastPlace = checkPlace(placeLots(), pack, { yardM: book().settings.yardM }); drawPlace(); return lastPlace;
   }
   const asPrinted = (f) => fx(f.value / (f.rule.si / f.rule.value), 2) + ' ' + f.rule.unit;
   const placeLines = (r, pack) => [
@@ -442,6 +454,7 @@ export function mountPanel(root, ctx) {
     const packs = placePacks(), b = book(), pack = placeNow();
     placeSel.replaceChildren(el('option', { value: '' }, t('lr.place.nonechosen')), ...packs.map((x) => el('option', { value: x.id }, x.name)));
     placeSel.value = pack ? pack.id : '';
+    yardIn.value = book().settings.yardM === null ? '' : String(book().settings.yardM);
     const missing = b.place && !pack;
     const src = (key) => pack.sources.find((x) => x.key === key);
     placeBox.replaceChildren(
@@ -459,15 +472,18 @@ export function mountPanel(root, ctx) {
         btn(t('lr.place.check'), () => placeCheck(), { 'data-lr-placecheck': '' })) : '',
       pack && lastPlace ? el('div', { 'data-lr-placeout': '' }, el('p', { className: lastPlace.findings.length ? 'lr-warn' : 'lr-ok' }, t('lr.place.summary', { judged: lastPlace.judged, below: lastPlace.findings.length, un: lastPlace.unjudged.length })), el('ul', {}, ...placeLines(lastPlace, pack))) : '');
   }
+  const yardIn = el('input', { type: 'number', min: '0', step: 'any', 'data-lr-yard': '', placeholder: t('lr.place.yard.ph') });
+  yardIn.onchange = () => { const v = yardIn.value === '' ? null : Number(yardIn.value); if (v !== null && !(v >= 0)) return; host.change(t('lr.undo.settings'), ({ book: bk }) => { bk.settings.yardM = v; }); lastPlace = null; refresh(); };
   placeSel.onchange = () => { setPlace(placeSel.value); refresh(); };
   const placeFold = fold('place', t('lr.sec.place'), el('p', { className: 'lr-note' }, t('lr.place.help')), field(t('lr.place.choose'), placeSel),
-    btn(t('lr.place.open'), () => pickFile('.json,application/json', (text) => openRules(text))), placeBox);
+    btn(t('lr.place.open'), () => pickFile('.json,application/json', (text) => openRules(text))), field(t('lr.place.yard'), yardIn), placeBox);
 
   // ================================================================ Change parcels
-  const kindSel = sel([['equal', t('lr.ch.equal')], ['areas', t('lr.ch.areas')], ['line', t('lr.ch.line')], ['consolidate', t('lr.ch.consolidate')], ['boundary', t('lr.ch.boundary')], ['designate', t('lr.ch.designate')]], 'equal', { 'data-lr-kind': '' });
+  const kindSel = sel([['equal', t('lr.ch.equal')], ['areas', t('lr.ch.areas')], ['line', t('lr.ch.line')], ['path', t('lr.ch.path')], ['arc', t('lr.ch.arc')], ['arcarea', t('lr.ch.arcarea')], ['consolidate', t('lr.ch.consolidate')], ['boundary', t('lr.ch.boundary')], ['designate', t('lr.ch.designate')]], 'equal', { 'data-lr-kind': '' });
   const pickBox = el('div', { className: 'lr-scroll' }), paramBox = el('div'), outBox = el('div'), rulesBox = el('div'), propBox = el('div');
   const X = { n: el('input', { type: 'number', min: '2', max: '200', step: '1', value: '2' }), az: el('input', { type: 'number', min: '0', max: '360', step: 'any', value: '0' }), areas: el('input', { type: 'text', placeholder: '500, 700' }),
     x1: el('input', { type: 'number', step: 'any' }), y1: el('input', { type: 'number', step: 'any' }), x2: el('input', { type: 'number', step: 'any' }), y2: el('input', { type: 'number', step: 'any' }),
+    path: el('textarea', { rows: '3', placeholder: '0,50; 40,50,0.3; 90,80', 'data-lr-path': '' }), bulge: el('input', { type: 'number', step: 'any', value: '0.5' }), tarea: el('input', { type: 'number', min: '0', step: 'any' }), fill: el('input', { type: 'checkbox', 'data-lr-fill': '' }),
     use: el('input', { type: 'text', maxlength: '80' }), zone: el('input', { type: 'text', maxlength: '80' }), reason: el('textarea', { rows: '2', maxlength: '4000' }), title: el('input', { type: 'text', maxlength: '160' }) };
   const picked = new Set();
   const lotOf = (p, b) => { const r = recordOf(b, p.id); return { id: p.id, name: p.name, ring: p.ring, area: p.area, use: r?.use || '', zone: r?.zone || '', ref: r?.ref || '' }; };
@@ -476,6 +492,9 @@ export function mountPanel(root, ctx) {
     paramBox.replaceChildren(
       k === 'equal' ? field(t('lr.ch.n'), X.n) : '', k === 'areas' ? field(t('lr.ch.areas.list', { unit: UNIT_WORDS[unit] }), X.areas) : '',
       k === 'equal' || k === 'areas' ? field(t('lr.ch.az'), X.az) : '', k === 'line' || k === 'boundary' ? el('div', {}, el('p', { className: 'lr-note' }, t('lr.ch.line.help')), line) : '',
+      k === 'path' ? el('div', {}, el('p', { className: 'lr-note' }, t('lr.ch.path.help')), field(t('lr.ch.path.points'), X.path)) : '',
+      k === 'arc' || k === 'arcarea' ? el('div', {}, el('p', { className: 'lr-note' }, t(k === 'arc' ? 'lr.ch.arc.help' : 'lr.ch.arcarea.help')), line, k === 'arc' ? field(t('lr.ch.bulge'), X.bulge) : field(t('lr.ch.leftarea', { unit: UNIT_WORDS[unit] }), X.tarea)) : '',
+      k === 'consolidate' ? el('label', { className: 'lr-row' }, X.fill, el('span', {}, t('lr.ch.fill'))) : '',
       k === 'designate' ? el('div', { className: 'lr-two' }, field(t('lr.ch.touse'), X.use), field(t('lr.ch.tozone'), X.zone)) : '',
       field(t('lr.ch.title'), X.title), field(t('lr.ch.reason'), X.reason));
   }
@@ -484,17 +503,23 @@ export function mountPanel(root, ctx) {
   function propose(spec) {
     const b = book(), all = parcels(), lots = spec.parcels.map((id) => all.find((p) => p.id === id)).filter(Boolean).map((p) => lotOf(p, b));
     const need = spec.kind === 'consolidate' ? 2 : spec.kind === 'boundary' ? 2 : 1;
-    if (lots.length < need || ((spec.kind === 'boundary') && lots.length !== 2) || (['equal', 'areas', 'line'].includes(spec.kind) && lots.length !== 1)) { say(t('lr.ch.err.pick.' + spec.kind), true); return null; }
+    if (lots.length < need || ((spec.kind === 'boundary') && lots.length !== 2) || (['equal', 'areas', 'line', 'path', 'arc', 'arcarea'].includes(spec.kind) && lots.length !== 1)) { say(t('lr.ch.err.pick.' + spec.kind), true); return null; }
     const dir = (90 - (Number(spec.az) || 0)) * Math.PI / 180, tol = Math.max(1e-6, b.settings.gapTol / host.unitM() / 100);
     let r;
     if (spec.kind === 'equal') r = subdivide(lots[0], { mode: 'equal', dir, n: spec.n });
     else if (spec.kind === 'areas') r = subdivide(lots[0], { mode: 'areas', dir, areas: (spec.areas || []).map((a) => a / k2()) });
     else if (spec.kind === 'line') r = subdivide(lots[0], { mode: 'line', p: spec.p, q: spec.q });
-    else if (spec.kind === 'consolidate') r = consolidate(lots, tol);
+    else if (['path', 'arc', 'arcarea'].includes(spec.kind)) {   // 0.13 LR.14: curved and bent cuts; the chords follow an arc within a millimetre
+      const ctol = 0.001 / host.unitM();
+      if (spec.kind === 'path') r = spec.path ? subdivide(lots[0], { mode: 'path', path: spec.path, tol: ctol }) : { ok: false, why: 'path' };
+      else if (spec.kind === 'arc') r = subdivide(lots[0], { mode: 'arc', p: spec.p, q: spec.q, bulge: spec.bulge, tol: ctol });
+      else r = subdivide(lots[0], { mode: 'arcarea', p: spec.p, q: spec.q, area: spec.area / k2(), tol: ctol });
+    }
+    else if (spec.kind === 'consolidate') r = consolidate(lots, tol, { fill: !!spec.fill });
     else if (spec.kind === 'boundary') r = moveBoundary(lots[0], lots[1], spec.p, spec.q, tol);
     else r = designate(lots, { use: spec.use, zone: spec.zone });
-    if (!r.ok) { draft = null; say(t('lr.ch.err.' + r.why), true); drawDraft(); return null; }
-    draft = r.proposal; draft.made = Date.now(); draft.reason = String(spec.reason || ''); if (spec.title) draft.title = String(spec.title).slice(0, 160);
+    if (!r.ok) { draft = null; say(r.holes ? t('lr.ch.err.holegap', { area: A(r.holes.reduce((m, h) => m + h.area, 0) * k2()) }) : t('lr.ch.err.' + r.why, { n: r.n ?? r.pieces ?? '' }), true); drawDraft(); return null; }
+    draft = r.proposal; if (r.filled) draft._filled = r.filled * k2(); if (r.pinched) draft._pinched = r.pinched.length; draft.made = Date.now(); draft.reason = String(spec.reason || ''); if (spec.title) draft.title = String(spec.title).slice(0, 160);
     draft._lots = lots; say(t('lr.ch.worked', { n: draft.children.length })); drawDraft(); return draft;
   }
   const lotChecksOf = (p) => {
@@ -525,31 +550,36 @@ export function mountPanel(root, ctx) {
       table([t('lr.col.after'), t('lr.col.area'), t('lr.f.use'), t('lr.f.zone')], s.after.map((r) => ({ cells: [r.name, A(r.areaM2), r.use, r.zone] })), { 'data-lr-after': '' }),
       el('p', { className: bal ? 'lr-ok' : 'lr-warn', 'data-lr-balance': '' }, bal ? t('lr.ch.balanced', { area: A(s.afterM2) }) : t('lr.ch.unbalanced', { area: A(s.balanceM2) })),
       ck.length ? el('ul', { 'data-lr-lotchecks': '' }, ...ck.map((c) => el('li', { className: 'lr-warn' }, t('lr.rulemsg.' + c.code, { lot: c.lot, value: fx(c.value, 1), limit: fx(c.limit, 1) })))) : (book().rules.length ? el('p', { className: 'lr-ok' }, t('lr.rule.pass')) : ''),
-      placeNow() ? (() => { const pk = placeNow(), r = checkPlace(placeDraftLots(draft), pk); return el('div', { 'data-lr-draftplace': '' }, el('p', { className: r.findings.length ? 'lr-warn' : 'lr-ok' }, t('lr.place.summary', { judged: r.judged, below: r.findings.length, un: r.unjudged.length }) + ' ' + pk.name), el('ul', {}, ...placeLines(r, pk))); })() : '',
+      placeNow() ? (() => { const pk = placeNow(), r = checkPlace(placeDraftLots(draft), pk, { yardM: book().settings.yardM }); return el('div', { 'data-lr-draftplace': '' }, el('p', { className: r.findings.length ? 'lr-warn' : 'lr-ok' }, t('lr.place.summary', { judged: r.judged, below: r.findings.length, un: r.unjudged.length }) + ' ' + pk.name), el('ul', {}, ...placeLines(r, pk))); })() : '',
+      draft._filled ? el('p', { className: 'lr-warn', 'data-lr-filled': '' }, t('lr.ch.filled', { area: A(draft._filled) })) : '',
+      draft._pinched ? el('p', { className: 'lr-warn', 'data-lr-pinched': '' }, t('lr.ch.pinched', { n: draft._pinched })) : '',
       el('div', { className: 'lr-row' }, btn(t('lr.ch.keep'), () => keep(), { 'data-lr-keep': '' }), btn(t('lr.ch.apply'), () => apply(), { 'data-lr-apply': '' })));
   }
   function keep() {
     if (!draft) return null;
-    const { _lots, ...p } = draft; let id = null;
+    const { _lots, _filled, _pinched, ...p } = draft; let id = null;
     host.change(t('lr.undo.proposal'), ({ book: b }) => { p.id = 'lp' + b.seq++; id = p.id; b.proposals.push(p); });
     draft.id = id; selProposal = id; say(t('lr.ch.kept', { title: p.title })); drawProposals(); drawDocs(); return id;
   }
   /** The proposal put into the drawing: the old parcels and their records go, the new ones come with records that name what they were made from. */
   function apply() {
     if (!draft) return false;
-    const { _lots, ...p } = draft;
+    const { _lots, _filled, _pinched, ...p } = draft;
     const ok = host.change(t('lr.undo.apply'), (tools) => {
       const b = tools.book, old = p.parents.map((id) => recordOf(b, id)).filter(Boolean);
       const same = (k) => (old.length && old.every((r) => r[k] === old[0][k]) ? old[0][k] : '');
-      const parentRefs = p.parents.map((id, i) => recordOf(b, id)?.ref || (p.parentNames || [])[i] || id);
+      const made = [], parentRefs = p.parents.map((id, i) => recordOf(b, id)?.ref || (p.parentNames || [])[i] || id);
       if (p.kind === 'designation') {
         p.parents.forEach((id, i) => { const c = p.children[i], r = recordOf(b, id); if (r) setRecord(b, r.id, { use: c.use, zone: c.zone }); else addRecord(b, { parcel: id, use: c.use, zone: c.zone, source: t('lr.ch.source', { title: p.title }) }); });
       } else {
         for (const id of p.parents) { const r = recordOf(b, id); if (r) removeRecord(b, r.id); tools.removeParcel(id); }
-        for (const c of p.children) { const id = tools.addParcel(c.name, c.pts); addRecord(b, { parcel: id, use: c.use, zone: c.zone, holder: same('holder'), tenure: same('tenure'), status: 'draft', parent: parentRefs, source: t('lr.ch.source', { title: p.title }) }); }
+        for (const c of p.children) { const id = tools.addParcel(c.name, c.pts); made.push(id); addRecord(b, { parcel: id, use: c.use, zone: c.zone, holder: same('holder'), tenure: same('tenure'), status: 'draft', parent: parentRefs, source: t('lr.ch.source', { title: p.title }) }); }
       }
       const kept = p.id ? b.proposals.find((x) => x.id === p.id) : null;
       if (kept) kept.status = 'applied'; else { p.id = 'lp' + b.seq++; p.status = 'applied'; b.proposals.push(p); }
+      // 0.13 LR.14: the lineage: which parcels this made, and on each new record which proposal made it
+      const done = kept || p; done.result = p.kind === 'designation' ? p.parents.slice() : made;
+      if (p.kind !== 'designation') for (const id of made) { const r = recordOf(b, id); if (r) r.by = done.id; }
       selProposal = p.id;
     });
     if (!ok) { say(t('lr.err.change'), true); return false; }
@@ -572,10 +602,36 @@ export function mountPanel(root, ctx) {
     const ps = parcels(); for (const id of [...picked]) if (!ps.some((p) => p.id === id)) picked.delete(id);
     pickBox.replaceChildren(ps.length ? el('div', {}, ...ps.map((p) => { const c = el('input', { type: 'checkbox', 'data-lr-pick': p.id }); c.checked = picked.has(p.id); c.onchange = () => { if (c.checked) picked.add(p.id); else picked.delete(p.id); }; return el('label', { className: 'lr-row' }, c, el('span', {}, p.name + ' — ' + A(p.area * k2()))); })) : el('p', { className: 'lr-note' }, t('lr.rec.noparcels')));
   }
+  /** "x,y; x,y,b; x,y" → [{ x, y, b? }] | null: each point an easting and northing; a bulge after them bends the piece that starts there. */
+  const parsePath = (text) => { const out = String(text || '').split(/[;\n]+/).map((l) => l.trim()).filter(Boolean).map((l) => l.split(/[,\s]+/).map(Number)); return out.length >= 2 && out.every((v) => v.length >= 2 && v.every(Number.isFinite)) ? out.slice(0, 200).map(([x, y, b]) => (b ? { x, y, b } : { x, y })) : null; };
   const specFromForm = () => ({ kind: kindSel.value, parcels: [...picked], n: Number(X.n.value), az: Number(X.az.value), areas: X.areas.value.split(/[,;\s]+/).map(Number).filter((v) => v > 0).map((v) => toM2(v, unit)),
-    p: { x: Number(X.x1.value), y: Number(X.y1.value) }, q: { x: Number(X.x2.value), y: Number(X.y2.value) }, use: X.use.value, zone: X.zone.value, title: X.title.value, reason: X.reason.value });
+    p: { x: Number(X.x1.value), y: Number(X.y1.value) }, q: { x: Number(X.x2.value), y: Number(X.y2.value) }, path: parsePath(X.path.value), bulge: Number(X.bulge.value), area: toM2(Number(X.tarea.value), unit), fill: X.fill.checked, use: X.use.value, zone: X.zone.value, title: X.title.value, reason: X.reason.value });
   const changeFold = fold('change', t('lr.sec.change'), el('p', { className: 'lr-note' }, t('lr.ch.help')), field(t('lr.ch.kind'), kindSel), pickBox, paramBox,
     btn(t('lr.ch.work'), () => propose(specFromForm()), { 'data-lr-work': '' }), outBox, el('h4', {}, t('lr.rule.title')), rulesBox, el('h4', {}, t('lr.ch.kepttitle')), propBox);
+
+  // ================================================================ Lineage (0.13 LR.14: what a parcel was made from, and what it became)
+  const lineBox = el('div', { 'data-lr-lineage': '' });
+  const lineParcel = () => (selParcel && parcels().some((p) => p.id === selParcel) ? selParcel : [...picked][0] || null);
+  const lineLine = (r) => el('li', { style: 'margin-left:' + (r.depth * 1.1) + 'em;list-style:none' }, (r.name || r.ref || r.id || '?') + (r.ref && r.name && r.ref !== r.name ? ' (' + r.ref + ')' : '') + (r.kind ? ' — ' + t('lr.kind.' + r.kind) + (r.title ? ': ' + r.title : '') + (r.made ? ', ' + new Date(r.made).toISOString().slice(0, 10) : '') : ''));
+  const lineWords = (k) => t('lr.kind.' + k);
+  function lineageOf(id = lineParcel()) {
+    if (!id) return null;
+    const b = book(), back = lineage(b, id), fwd = descendants(b, id);
+    return { id, back, fwd, backRows: lineageRows(back, 'parents'), fwdRows: lineageRows(fwd, 'children'), text: t('lr.lin.madefrom') + '\n' + lineageText(back, 'parents', lineWords) + '\n\n' + t('lr.lin.became') + '\n' + lineageText(fwd, 'children', lineWords) };
+  }
+  function drawLineage() {
+    const L = lineageOf();
+    if (!L) { lineBox.replaceChildren(el('p', { className: 'lr-note' }, t('lr.lin.pick'))); return; }
+    const events = []; (function walk(n) { events.push(...(n.events || []).map((e) => ({ at: n.name || n.id, ...e }))); n.parents.forEach(walk); })(L.back);
+    lineBox.replaceChildren(
+      el('h4', {}, t('lr.lin.madefrom')),
+      L.back.parents.length || L.back.refs.length ? el('ul', { 'data-lr-lineback': '' }, ...L.backRows.slice(1).map(lineLine)) : el('p', { className: 'lr-note' }, L.back.via ? t('lr.lin.onlyone') : t('lr.lin.original')),
+      el('h4', {}, t('lr.lin.became')),
+      L.fwd.children.length ? el('ul', { 'data-lr-linefwd': '' }, ...L.fwdRows.slice(1).map((r) => lineLine(r))) : el('p', { className: 'lr-note' }, t('lr.lin.nothing')),
+      events.length ? el('ul', { 'data-lr-lineevents': '' }, ...events.map((e) => el('li', {}, t('lr.lin.designated', { name: e.at, title: e.title, use: e.to.use || '–', zone: e.to.zone || '–' })))) : '',
+      btn(t('lr.lin.save'), () => ctx.download((nameOf(L.id) || L.id) + '.lineage.txt', L.text), { 'data-lr-linesave': '' }));
+  }
+  const lineFold = fold('lineage', t('lr.sec.lineage'), el('p', { className: 'lr-note' }, t('lr.lin.help')), lineBox);
 
   // ================================================================ Documents
   const docSel = el('select', { 'data-lr-doc': '' }), packSel = el('select', { 'data-lr-pack': '' }), docForm = el('div'), docOut = el('div');
@@ -626,7 +682,7 @@ export function mountPanel(root, ctx) {
       extra.rules = { head: [t('lr.f.zone'), t('lr.place.rulecol'), t('lr.place.figure'), t('lr.place.source'), t('lr.place.read')], rows: place.rules.filter((r) => want.has(zoneKey(r.zone))).map((r) => [r.zone, t('lr.place.rule.' + { 'area.min': 'minarea', 'width.min': 'minwidth', 'depth.min': 'mindepth' }[r.rule]), printed(r), citeOf(place, r), readWord(r.read)]) };
       extra.thresholds = { head: [t('lr.place.figurecol'), t('lr.place.source'), t('lr.place.read')], rows: place.thresholds.map((x) => [x.what, citeOf(place, x), readWord(x.read)]) };
     }
-    const data = dataFor(p, sched, { book: b, project: host.name(), date: new Date().toISOString().slice(0, 10), unit, lotChecks: lotChecksOf(p), landuse: lu, extra, words });
+    const data = dataFor(p, sched, { book: b, project: host.name(), date: new Date().toISOString().slice(0, 10), unit, lotChecks: lotChecksOf(p), landuse: lu, extra, words, notStated: (label) => t('lr.doc.not_stated', { label }) });
     filled = fill(doc, data);
     const md = toMarkdown(filled), html = toHtml(filled, { lang: document.documentElement.lang || 'en' });
     docOut.replaceChildren(
@@ -647,9 +703,11 @@ export function mountPanel(root, ctx) {
   function refresh() {
     if (!host.ready()) return;
     if (!chosen) { unit = host.units() === 'm' ? 'm2' : 'ft2'; unitSel.value = unit; }
-    drawWalks(); drawRecords(); drawCheck(); drawSite(); drawModels(); drawNotes(); drawPlace(); drawPick(); drawParams(); drawDraft(); drawRules(); drawProposals(); drawDocs();
+    drawWalks(); drawRecords(); drawCheck(); drawSite(); drawModels(); drawNotes(); drawPlace(); drawPick(); drawParams(); drawDraft(); drawRules(); drawProposals(); drawLineage(); drawDocs();
   }
-  root.replaceChildren(el('p', { className: 'lr-note', 'data-lr-notice': '' }, t('lr.notice')), status, walkFold, recFold, checkFold, siteFold, noteFold, placeFold, changeFold, docFold);
+  // a host with no undo of its own (SuperCad Studio with no app mounted: hosts/supercadcraft.js) gives the panel one
+  const undoRow = host.undo ? el('div', { className: 'lr-row', 'data-lr-undorow': '' }, btn(t('lr.undo.btn'), () => { const l = host.undo(); say(l ? t('lr.undo.done', { label: l }) : t('lr.undo.none'), !l); refresh(); }, { 'data-lr-undo': '' }), btn(t('lr.redo.btn'), () => { const l = host.redo(); say(l ? t('lr.redo.done', { label: l }) : t('lr.undo.none'), !l); refresh(); }, { 'data-lr-redo': '' })) : '';
+  root.replaceChildren(el('p', { className: 'lr-note', 'data-lr-notice': '' }, t('lr.notice')), status, undoRow, walkFold, recFold, checkFold, siteFold, noteFold, placeFold, changeFold, lineFold, docFold);
   walkFold.open = true;
   let busy = false;
   const stop = host.watch(() => { if (busy || !root.isConnected) return; busy = true; queueMicrotask(() => { busy = false; try { refresh(); } catch (err) { say(String(err && err.message || err), true); } }); });
@@ -659,7 +717,8 @@ export function mountPanel(root, ctx) {
   return {
     refresh, unmount() { stop(); if (env.removeEventListener) env.removeEventListener('cc-land-rules', onRules); if (view) view.cancel(); root.replaceChildren(); },
     saveWalk, walkToDrawing, openWalkView, openWalkFile, importCsv, reconcile: runCheck, propose, keep, apply, fillDocument, site: siteNow, readIfc, modelToMasses, removeModel, markupSet, readBack, addNote, notesFromCheck, setNote, notes: notesNow, setPlace, placeCheck, openRules, place: placeNow,
-    pick: (ids) => { picked.clear(); ids.forEach((i) => picked.add(i)); drawPick(); }, selectProposal: (id) => { selProposal = id; drawProposals(); drawDocs(); }, selectParcel: (id) => { selParcel = id; drawRecords(); },
+    lineage: (id) => lineageOf(id),
+    pick: (ids) => { picked.clear(); ids.forEach((i) => picked.add(i)); drawPick(); }, selectProposal: (id) => { selProposal = id; drawProposals(); drawDocs(); }, selectParcel: (id) => { selParcel = id; drawRecords(); drawLineage(); },
     state: () => ({ unit, selWalk, selParcel, selProposal, draft, lastCheck, lastPlace, view, filled, status: status.textContent }),
   };
 }

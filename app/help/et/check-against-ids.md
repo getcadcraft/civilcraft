@@ -2,7 +2,7 @@
 title: IFC-ekspordi kontrollimine kliendi IDS-i vastu
 summary: Laadi fail .ids, mille klient või teeamet sulle andis, ja vaata Probleemides iga eksporditud elementi, mis sellele ei vasta.
 keywords: ids, teabe edastamise spetsifikatsioon, buildingsmart, nõuded, üleandmine, kontroll, valideerimine, qa, ifc eksport, ifc 4.3, trass, tee, hanked
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## Mida teed

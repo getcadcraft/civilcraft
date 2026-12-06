@@ -2,7 +2,7 @@
 title: Twoja biblioteka linii energetycznych
 summary: Twórz własne przewody, kable podziemne, podpory, urządzenia i typy wykopów w kategoriach, które nazwiesz, i udostępniaj je jako pliki.
 keywords: biblioteka, przewód, kabel, słup, podpora, traversa, izolator, osprzęt, odciąg, transformator, szafka, złącze, wykop, kategoria, csv, import, eksport
-from: 88733744
+from: 9e2c8f92
 ---
 
 Sekcja **Biblioteka** obszaru roboczego Linie energetyczne zawiera każdy element, którego może użyć linia lub kabel. Nic w niej nie jest powiązane z krajem ani producentem: tworzysz elementy, z którymi pracujesz.

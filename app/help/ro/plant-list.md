@@ -2,7 +2,7 @@
 title: Lista de plante
 summary: Aproximativ 420 de plante temperate și mediteraneene obișnuite, cu dimensiunile, rezistența la îngheț, lumina și apa lor, căutabile în orice limbă, plus propria listă salvată cu proiectul.
 keywords: lista de plante, baza de date de plante, specii, nume botanic, nume comun, paletă de plante, listă de pepinieră, zonă de rezistență, csv, import plante, export plante, plantele mele, listă de arbori, listă de arbuști, bibliotecă de plante
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Secțiunea **Plante** din panoul din stânga listează fiecare plantă pe care o puteți plasa. Faceți clic pe una pentru a vedea dimensiunile sale și pentru a o face planta folosită de **{{ui:Plantă}}**, **{{ui:Strat}}** și **{{ui:Gard viu}}**.

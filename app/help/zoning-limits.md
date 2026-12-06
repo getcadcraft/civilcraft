@@ -19,7 +19,7 @@ In **Properties**, under **Building masses**, choose a **Parcel** (or select a m
 
 ## The envelope
 
-Tick **Show the envelope on the plan** to draw it on the layer `A-MASS-ENVL`. The envelope is the lot taken in from each lot line by that line's own setback, the offset lines meeting at mitred corners. A lot line made of a curve is taken as short chords within 0.01 of the curve. Convex and concave lots both work. If the setbacks fold over themselves (a deep setback on a narrow or very concave lot) there is no envelope, and Properties says so; try smaller distances.
+Tick **Show the envelope on the plan** to draw it on the layer `A-MASS-ENVL`. The envelope is the lot taken in from each lot line by that line's own setback, the offset lines meeting at mitered corners. A lot line made of a curve is taken as short chords within 0.01 of the curve. Convex and concave lots both work. If the setbacks fold over themselves (a deep setback on a narrow or very concave lot) there is no envelope, and Properties says so; try smaller distances.
 
 ## The result
 

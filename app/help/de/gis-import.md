@@ -2,7 +2,7 @@
 title: GIS-Daten importieren
 summary: Shapefiles, GeoJSON und GeoPackages als GIS-Layer in ein Projekt holen, über das richtige Koordinatensystem platzieren, ihre Attribute ansehen und sie für das Geländemodell verwenden.
 keywords: gis, beschriftungen, objekte beschriften, attribute im plan, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, importieren, layer, attribute, koordinatensystem, epsg, breite, länge, höhenlinien, flurstücke, bruchkanten, grenze
-from: f6b235cc
+from: 075a80cb
 ---
 
 Stadt- und Kreis-GIS-Stellen geben Standortkontext als GIS-Dateien heraus: Flurstücke, Dienstbarkeiten, Höhenlinien, Leitungen, Vermessungspunkte. CivilCraft öffnet drei Arten davon als **GIS-Layer**, die unter Ihrem Entwurf im Plan liegen.

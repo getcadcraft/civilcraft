@@ -2,7 +2,7 @@
 title: Landschapsbladen
 summary: Beplantings-, grading- en beregeningsplannen met hun legenda's, en een detailblad met muurdoorsneden, opbouw van bestrating en trappen, als één PDF uit de eigen bladen van CivilCraft.
 keywords: landschapsbladen, beplantingsplan, grading-plan, beregeningsplan, legenda, plantenstaat, details, muurdoorsnede, bestratingdetail, trappen, pdf, plotten, afdrukken, tekenset
-from: 985bade6
+from: 7cba668c
 ---
 
 Landschap › Meer › {{ui:Landschapsbladen…}} maakt één PDF met de bladen die u aanvinkt:

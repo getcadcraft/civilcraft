@@ -2,7 +2,7 @@
 title: Objektid joontest, jäävad seotuks
 summary: Tee joonest kivisillutis, istutusala, peenar, hekk, rada, sein, äärekivi, astmed, kalle, platvorm, kraav või tunnusjoon; see järgib joont, kuni katkestad seose.
 keywords: joonest, joonestik, DWG, DXF, seos, seotud, järgib, uuesti genereeri, katkesta seos, tunnusjoon, tunnusjoon joonestikust, imporditud kiht, kontuur, supercad studio, joonistusjoon
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:From a line}} (Maastik › {{ui:More}}): klõpsa tunnusjoonel või imporditud DWG/DXF kihi joonel või kontuuril. Suletud joon võib teha kivisillutise, muru, istutatud peenra, niidu, katteistanda, peenra või platvormi; avatud joon raja, seina, äärekivi, astmed (esimene ja viimane punkt), kalde, hekki või kraavi. Kumbki liik võib teha **tunnusjoone**, välja arvatud tunnusjoon ise.

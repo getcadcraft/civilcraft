@@ -1,31 +1,31 @@
 ---
 title: Reti di servizi e OpenStreetMap
-summary: Tracciati di acqua, fognatura, acque meteoriche, gas, energia e telecomunicazioni con materiale, diametro, copertura e proprietario; dati OpenStreetMap da un file JSON di Overpass; attraversamenti, sezioni di scavo e volumi; layer dei servizi in DWG, DXF e PDF; segmenti IFC di tubazioni e cavi.
-keywords: rete, reti, servizio, osm, openstreetmap, overpass, tubazione, cavo, gas, fognatura, acque meteoriche, telecomunicazioni, energia, acqua, idrante, pozzetto, scavo, attraversamento, distanza libera, copertura, profondità, dwg, ifc, georeferenziato, layer
-from: 8a85dace
+summary: Tratte di acqua, fognatura, acque meteoriche, gas, energia e telecomunicazioni con materiale, dimensione, copertura e proprietario; dati OpenStreetMap da un file JSON Overpass; attraversamenti, sezioni di scavo e volumi; layer di servizio in DWG, DXF e PDF; segmenti IFC di tubi e cavi.
+keywords: servizi, utilità, rete, osm, openstreetmap, overpass, tubo, cavo, gas, fognatura, acque meteoriche, telecomunicazioni, energia, acqua, idrante, pozzetto, scavo, attraversamento, distanza libera, copertura, profondità, dwg, ifc, georeferenziato, layer
+from: 037b88b8
 ---
 
-Disegna i servizi interrati di un'area come una rete per ogni servizio, verifica dove si incrociano e inviali come layer di disegno e come IFC.
+Disegnare i servizi interrati di un sito come una rete per servizio, controllare dove si incrociano, e inviarli come layer di disegno e come IFC.
 
-## Crea i tracciati
+## Creare tratte
 
-Apri **Superficie, Altro, Reti di servizi...**
+Aprire **Superficie, Altro, Reti di servizi...** (in una barra multifunzione: la scheda {{ui:Drenaggio e servizi}}, gruppo {{ui:Servizi}}).
 
-- **Crea un tracciato dalla selezione** trasforma l'allineamento, la linea caratteristica o la tubazione selezionati in un tracciato del servizio scelto. Poi compila nella tabella materiale, diametro (mm), copertura (la profondità fino alla sommità della tubazione o del cavo) e proprietario.
-- **Leggi dati OpenStreetMap** legge un file JSON di Overpass salvato (una query con `out geom;`). Il progetto richiede prima un sistema di coordinate, perché le posizioni di OpenStreetMap sono in latitudine e longitudine. Vengono letti: condotte (per sostanza), cavi interrati di energia e di telecomunicazione, idranti, pozzetti e caditoie. Tutto il resto viene conteggiato come escluso e segnalato nel messaggio. Le linee aeree sono escluse.
-- **Aggiungi la mappa OpenStreetMap** aggiunge la mappa OpenStreetMap sotto la planimetria. Viene disegnata solo se i layer cartografici da internet sono attivi nelle Impostazioni.
+- **Crea una tratta dalla selezione** trasforma il tracciato, la linea caratteristica o la tubazione selezionati in una tratta del servizio scelto. Poi compilare materiale, dimensione (mm), copertura (la profondità fino alla sommità del tubo o del cavo) e proprietario nella tabella.
+- **Leggi i dati di OpenStreetMap** legge un file JSON Overpass salvato (una query con `out geom;`). Il progetto ha bisogno prima di un sistema di coordinate, perché le posizioni di OpenStreetMap sono latitudine e longitudine. Si leggono condotte (per sostanza), cavi interrati di energia e telecomunicazioni, idranti, pozzetti e caditoie; tutto il resto è conteggiato come lasciato fuori e lo dice il messaggio. Le linee aeree sono lasciate fuori.
+- **Aggiungi la mappa di OpenStreetMap** aggiunge la mappa di OpenStreetMap sotto la pianta. Viene disegnata solo quando i layer di mappa da internet sono attivi nelle Impostazioni.
 
-## Verifiche e risultati
+## Verifiche ed output
 
-- **Attraversamenti**: i tracciati di servizi diversi che si incrociano in pianta sono elencati con la distanza libera in altezza tra loro, dove esiste una superficie del terreno; il minimo è un valore segnaposto da impostare, non il valore di una norma.
-- **Scavo**: ogni tracciato ottiene uno scavo (diametro della tubazione più distanza libera per lato, scarpata laterale, letto di posa) con un volume. Il totale è mostrato nella finestra e nel CSV.
-- **Disegno**: tracciati e punti sono nei layer dei servizi (per esempio U-WATR-RUN, U-POWR-RUN), quindi passano in PDF, DXF e DWG.
-- **IFC**: i tracciati entrano nell'esportazione IFC come segmenti di tubazione e segmenti di cavo, con idranti, valvole e camere, un sistema per servizio, nel sistema di coordinate del progetto.
+- **Attraversamenti**: le tratte di servizi diversi che si incrociano in pianta sono elencate con l'altezza libera tra di esse dove c'è una superficie del terreno; il minimo è un segnaposto impostato dall'utente, non un numero di norma.
+- **Scavo**: ogni tratta ha uno scavo (dimensione del tubo più la distanza libera per lato, la scarpata laterale, il letto di posa) con un volume. Il totale compare nella finestra e nel CSV.
+- **Disegno**: tratte e punti sono sui layer di servizio (per esempio U-WATR-RUN, U-POWR-RUN), quindi raggiungono PDF, DXF e DWG.
+- **IFC**: le tratte entrano nell'esportazione IFC come segmenti di tubo e segmenti di cavo, con idranti, valvole e camere, un sistema per servizio, nel sistema di coordinate del progetto.
 
-## Dati OpenStreetMap
+## Dati di OpenStreetMap
 
-I dati OpenStreetMap sono protetti da copyright dei contributori di OpenStreetMap e concessi in licenza ODbL. L'attribuzione è aggiunta al disegno, al CSV e all'IFC. Se si condivide un file che contiene dati OpenStreetMap, mantenere l'attribuzione e rispettare le condizioni di condivisione con la stessa licenza previste dalla licenza.
+I dati di OpenStreetMap sono copyright dei collaboratori di OpenStreetMap e sono distribuiti con licenza ODbL. L'attribuzione è aggiunta al disegno, al CSV e all'IFC. Se si condivide un file che contiene dati di OpenStreetMap, mantenere l'attribuzione e leggere i termini di condivisione con la stessa licenza.
 
-## Cosa non è ancora implementato
+## Cosa non è fatto
 
-I tracciati non vengono ancora disegnati punto per punto in pianta con uno strumento, e gli attraversamenti non sono ancora disegnati nella vista del profilo (il calcolo è pronto). Profondità, diametri e distanze libere sono inizialmente segnaposto: usare i valori della propria norma.
+Le tratte non si disegnano ancora punto per punto sulla pianta con uno strumento, e gli attraversamenti non si disegnano ancora nella vista del profilo (il calcolo è costruito). Profondità, dimensioni e distanze libere partono come segnaposto: usare i numeri del proprio standard.

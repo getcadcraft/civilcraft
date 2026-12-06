@@ -94,7 +94,7 @@ export function classify(sources, pack = SCREENING_PACK) {
     else { const d = dilution(s, pack); if (d && d.radius > 0) { r = d.radius; from = 'dilution volume (' + d.Vz.toPrecision(3) + ' m³)'; } else problems.push(problem('area.extent', 'warning', `Source ${s.id}: no extent. Give the release rate (or a hole), the lower flammable limit and the air changes per second, or enter the distance from the standard's chart.`, about)); }
     if (!r) continue;
     if (!s.ventilation.indoor && !s.extent?.manual) problems.push(problem('area.outdoor', 'note', `Source ${s.id} is outdoors: the dilution volume method is for ventilated spaces; take the distance from the standard's outdoor chart and enter it as the extent.`, about));
-    if (s.substance.heavy) problems.push(problem('area.heavy', 'warning', `Source ${s.id} releases a vapour heavier than air: the zone extends low, into pits and trenches. The shape below is a ground-to-release-height bounding cylinder.`, about));
+    if (s.substance.heavy) problems.push(problem('area.heavy', 'warning', `Source ${s.id} releases a vapor heavier than air: the zone extends low, into pits and trenches. The shape below is a ground-to-release-height bounding cylinder.`, about));
     const shape = s.substance.heavy ? { type: 'cylinder', cx: s.at.x, cy: s.at.y, r, z0: 0, z1: s.at.z + r } : { type: 'sphere', cx: s.at.x, cy: s.at.y, cz: s.at.z, r };
     zones.push({ id: s.id, source: s.id, tag: s.tag, zone: z, grade: s.grade, extent: r, extentFrom: from, shape, gasGroup: s.gasGroup, tempClass: s.tempClass });
   }

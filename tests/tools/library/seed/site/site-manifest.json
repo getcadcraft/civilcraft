@@ -1,0 +1,51 @@
+[
+  {
+    "key": "wheel-stop-concrete-1800",
+    "name": "Generic wheel stop, concrete, 1800 mm",
+    "file": "wheel-stop-concrete-1800.item.json",
+    "sha256": "0a170d628d238cff2a1787de2a2d53fa1320f60eb23ac001d7ef4125b6396271",
+    "changelog": "First drawn version: plan with fixing holes and a low block body."
+  },
+  {
+    "key": "wheel-stop-rubber-900",
+    "name": "Generic wheel stop, rubber, 900 mm",
+    "file": "wheel-stop-rubber-900.item.json",
+    "sha256": "b02caa0f313f00fa61f829dce99f3799ee4ca2486c729659c7cd881585578b68",
+    "changelog": "First drawn version: plan with fixing holes and a low block body."
+  },
+  {
+    "key": "cycle-stand-sheffield-750",
+    "name": "Generic cycle stand, Sheffield type, 750 mm",
+    "file": "cycle-stand-sheffield-750.item.json",
+    "sha256": "3884091ad91685c79f1f32f469a4228445bff4b648de0d4fc56cc14021888fe5",
+    "changelog": "First drawn version: plan footprint and an inverted-U body."
+  },
+  {
+    "key": "parking-bay-sign-600x450",
+    "name": "Generic parking bay sign on post, 600 x 450 mm",
+    "file": "parking-bay-sign-600x450.item.json",
+    "sha256": "2562202c9c42ba9e7b32a4258261e722f1d7aa95df24562ca3b785ace10914ad",
+    "changelog": "First drawn version: plate on a post."
+  },
+  {
+    "key": "curb-profile-vertical-150",
+    "name": "Generic curb profile, vertical, 150 mm face (UK kerb)",
+    "file": "curb-profile-vertical-150.item.json",
+    "sha256": "0edc6f448c736b8495c69298025929644a30a0b46d3e6b36ca3182974039a55b",
+    "changelog": "First drawn version: kerb profile in section."
+  },
+  {
+    "key": "curb-profile-mountable-rolled",
+    "name": "Generic curb profile, mountable (UK dropped kerb)",
+    "file": "curb-profile-mountable-rolled.item.json",
+    "sha256": "ab6f702b73b68e941da9ec639150365b9c72dd2863220133afa81b7f174843a4",
+    "changelog": "First drawn version: kerb profile in section."
+  },
+  {
+    "key": "curb-and-gutter-profile-600",
+    "name": "Generic curb and gutter profile, 600 mm (UK kerb and channel)",
+    "file": "curb-and-gutter-profile-600.item.json",
+    "sha256": "810cee93e0c9947b4ee5bd6da9ebf478b89b5c83ef3b3e26cfeffe9cc4d3781e",
+    "changelog": "First drawn version: kerb profile in section."
+  }
+]

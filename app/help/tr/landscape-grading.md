@@ -2,7 +2,7 @@
 title: Peyzaj için tesviye
 summary: Sürüklediğiniz nokta kotları ve kot eğrileriyle platformlar, bermler, çukur hendekler ve serbest tesviye; canlı kazı ve dolgu, yamaç analizi, akış okları ve su birikimi; hepsi CivilCraft'ın önerilen yüzeyinde.
 keywords: istinat duvarı, istinat duvarları, düşey kenar, yamaç yerine duvar, kenar başına yamaç, dolgu, peyzaj tesviyesi, platform, teras, ev platformu, berm, höyük, çukur hendek, nokta kotu, kot eğrileri, kot eğrilerini düzenle, kazı ve dolgu, toprak işleri, yamaç analizi, erişilebilirlik, dik yamaçlar, akış okları, drenaj, su birikintisi, birikinti
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Her şey, platformlarla ve kanallarla aynı tesviye ile **önerilen yüzeye** tesviye edilir. **Mevcut zemin** hiçbir zaman değiştirilmez ve Toprak işleri hepsini sayar. Tesviye menüsü Peyzaj grubundadır.

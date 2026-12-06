@@ -2,7 +2,7 @@
 title: Arvuta päikesetunnid alal
 summary: Vali päev (või hooaeg) ja ajavöönd ning vaata otsese päikese tunde iga hoonemahu iga seina ja nende ümber oleval maapinnal. Maapind on joonistatud plaanile ja numbrid laetakse alla CSV-na.
 keywords: päike, päikesetunnid, vari, varjutus, päikese kättesaadavus, päevavalguse tunnid, fassaad, sein, hooaeg, pööripäev, võrdpäevsus, ajavöönd, suveaeg, laiuskraad, pikkuskraad, CSV, rastrandmed
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Päikesetunnid** loeb otsese päikese tunde, mis jõuavad iga hoonemahu igale seinale ning nende ümber olevale maapinnale, valitud päeval või hooaja keskmisena. Mahud ja maapind ise heidavad varju; midagi muud ei heida (puid ega naabrihooneid, mida sa pole joonistanud). Taevavalgust, mis ei ole otsene päike, ei arvestata.

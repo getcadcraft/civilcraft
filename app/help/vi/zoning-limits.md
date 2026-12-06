@@ -2,7 +2,7 @@
 title: Kiểm tra khối theo các giới hạn quy hoạch bạn nhập
 summary: Nhập các khoảng lùi của lô đất theo từng dòng, giới hạn chiều cao, mặt phẳng phơi sáng bầu trời, hệ số sử dụng đất và mật độ xây dựng; xem vùng được phép xây dựng trên mặt bằng và đọc khối nào vi phạm giới hạn nào.
 keywords: quy hoạch, lùi đường, lùi, trước, bên, sau, đường bao, vùng xây dựng, giới hạn chiều cao, mặt phẳng phơi sáng bầu trời, hệ số sử dụng đất, FAR, mật độ xây dựng, lô đất, thửa đất, quy định, kiểm tra quy chuẩn
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft không có quy chuẩn quy hoạch nào trong đó.** Nó không biết quy định của bất kỳ thành phố nào và không kèm thư viện các quy định đó. Mọi con số trên trang này do bạn nhập, lấy từ quy định địa phương của bạn, và mọi kết quả đều ghi rõ là được đo theo các giới hạn bạn đã nhập. Đây là cách để xem các giới hạn của lô đất định hình công trình như thế nào, không phải là phán quyết về việc thiết kế có được phép hay không.

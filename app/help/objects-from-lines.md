@@ -1,12 +1,12 @@
 ---
 title: Objects from linework, kept linked
-summary: Make paving, a planted area, a bed, a hedge, a path, a wall, a kerb, steps, a ramp, a platform, a swale or a feature line from a line; it follows when the line moves, until you break the link.
+summary: Make paving, a planted area, a bed, a hedge, a path, a wall, a curb, steps, a ramp, a platform, a swale or a feature line from a line; it follows when the line moves, until you break the link.
 section: tasks
 order: 163
 keywords: from a line, linework, DWG, DXF, link, linked, follow, regenerate, break link, feature line, feature line from linework, imported layer, outline, supercad studio, drawing line
 ---
 
-{{ui:From a line}} (Landscape › {{ui:More}}): click a feature line, or a line or outline of an imported DWG/DXF layer. A closed line can make paving, a lawn, a planted bed, a meadow, groundcover, a bed or a platform; an open line a path, a wall, a kerb, steps (its first and last point), a ramp, a hedge or a swale. Either kind can make a **feature line**, except a feature line itself.
+{{ui:From a line}} (Landscape › {{ui:More}}): click a feature line, or a line or outline of an imported DWG/DXF layer. A closed line can make paving, a lawn, a planted bed, a meadow, groundcover, a bed or a platform; an open line a path, a wall, a curb, steps (its first and last point), a ramp, a hedge or a swale. Either kind can make a **feature line**, except a feature line itself.
 
 ## A feature line from a line
 

@@ -2,7 +2,7 @@
 title: Visualitza el lloc en 3D
 summary: Obriu la vista 3D, orbiteu-la, desplaceu-la i feu zoom, definiu l'exageració vertical i el color, trieu què es mostra i feu clic als traçats, plataformes, línies característiques, línies de ruptura, tubs, estructures i punts per seleccionar-los.
 keywords: etiquetes, etiquetes 3d, etiquetes que sempre miren la càmera, etiquetes de punts quilomètrics, etiquetes de corbes de nivell, etiquetes de punts, projecció, aeri, capes de mapa sobre la superfície, 3d, tres dimensions, vista 3d, cub de vista, brúixola, òrbita, perspectiva, paral·lela, isomètrica, iso, exageració vertical, terreny, model, model del lloc, sobrevolar, visualitzar, renderitzat, tubs en 3d, estructures, pous de registre, corredor en 3d, carretera en 3d, superfície de la carretera, carrils, vorades, voreres, plantes en 3d, arbres en 3d, arbustos, setos, paisatgisme en 3d, rampes en 3d, graons, murs, paviments, elements construïts en 3d
-from: a16bafe1
+from: 3183d248
 ---
 
 La vista 3D mostra el lloc com un sol model: el terreny existent i la superfície projectada, les corbes de nivell projectades sobre elles, les línies de ruptura i la vora de la superfície, cada traçat sobre el seu perfil de projecte amb marques de punts quilomètrics, les línies característiques del corredor i la carretera mateixa (carrils, espatlles, cunetes, vorades, franges i voreres en els seus propis colors), les plataformes amb les seves línies d'intersecció amb el terreny, la xarxa de tubs amb tubs i estructures a les seves cotes reals, i des de l'espai de treball de paisatgisme, les plantes, els paviments, els camins, els murs, les vorades, les rampes i els graons. Llegeix el mateix projecte que el plànol, de manera que cada edició es veu en tots dos.

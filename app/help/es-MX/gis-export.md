@@ -2,7 +2,7 @@
 title: Exportar datos según lo construido para SIG
 summary: Entregue puntos de levantamiento, curvas de nivel, alineaciones, plataformas, tuberías y estructuras a un departamento municipal o de condado de SIG como shapefiles, GeoPackage, GeoJSON o KML, en coordenadas de rejilla del sistema de coordenadas del proyecto.
 keywords: sig, exportar, kml, kmz, google earth, según lo construido, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, tuberías, estructuras, servicios, municipio, condado, rejilla, terreno, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Muchas ciudades y condados piden datos según lo construido en un formato SIG al cerrar un proyecto: dónde quedaron las tuberías y las estructuras, las rasantes finales, el eje de la vialidad. **SIG › Exportar** escribe lo que CivilCraft tiene como capas SIG, una por cada tipo de objeto.

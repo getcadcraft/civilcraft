@@ -2,7 +2,7 @@
 title: Mtindo wa tabaka kwa sifa
 summary: Paka rangi vipengele vya tabaka la GIS kwa thamani za sehemu (rangi moja kwa kila thamani, au kwa safu za namba), kipe nukta ukubwa kwa namba, paka poligoni rangi na onyesha hadithi kwenye mpango.
 keywords: mtindo, rangi, kwa makundi, kwa daraja, thamani za kipekee, muda sawa, robo, mapumziko ya asili, jenks, ramani ya rangi, upofu wa rangi, hadithi, ukubwa, nukta, choropleth, madarasa, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Fungua menyu ya **vitone vitatu** vya tabaka katika orodha ya Tabaka za GIS, kisha chagua {{ui:Mtindo kwa sifa…}}.

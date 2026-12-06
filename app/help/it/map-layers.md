@@ -2,7 +2,7 @@
 title: Mostrare layer di mappa sotto la pianta
 summary: Mettere un'immagine georeferenziata, riquadri di mappa, un server WMS o WMTS o un servizio di mappa sotto la pianta come contesto del sito, con l'impostazione internet, opacità, ordine e attribuzione.
 keywords: layer di mappa, mappa di base, sfondo, aerea, ortofoto, immagini, satellite, raster, world file, pgw, jgw, tfw, wld, geotiff, immagine georeferenziata, xyz, riquadri, mappa a riquadri, wms, wmts, getcapabilities, servizio di mappa, rest, mapserver, imageserver, usgs, national map, attribuzione, opacità
-from: 32d7718e
+from: 78d2f37f
 ---
 
 I layer di mappa sono immagini disegnate sotto il progetto: una foto aerea con il suo world file, oppure mappe da server su internet. Sono contesto del sito solo a schermo: **non** sono presenti nelle stampe PDF, nelle esportazioni DXF o DWG, né nella vista 3D.

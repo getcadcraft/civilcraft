@@ -2,7 +2,7 @@
 title: Başka bir hat programı için etüt dosyaları (.DON)
 summary: Bir havai hattı .DON etüt dosyası olarak kaydedin ya da bir dosyadan direkleri yeni bir hatta okuyun. Dosyayı okuyan programla henüz sınanmadı.
 keywords: don, .don, etüt dosyası, xml, dışa aktar, içe aktar, havai hat programı, çekme, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Bazı havai hat programları bir etüdü `.DON` dosyasında (XML metni) tutar. CivilCraft bir hattı böyle bir dosya olarak yazabilir ve bir dosyadaki direkleri okuyabilir.

@@ -2,7 +2,7 @@
 title: Dhoofi xogta dhismaha dhabta ah ee GIS
 summary: Dhoofi barta sahanka, konturada, khadadka, padka, tuubooyinka iyo qaab-dhismaha xafiiska magaalada ama degmada shapefile, GeoPackage, GeoJSON ama KML, oo ku jira shabakad koordinates-ka nidaamka mashruuca.
 keywords: gis, dhoofin, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, tuubooyin, qaab-dhismo, adeegyada, magaalo, degmo, shabakad, dhul, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Magaalooyin badan iyo degmooyin waxay weydiiyaan xogta dhismaha dhabta ah ee qaabka GIS markii mashruucu xirmo: meesha ay tuubooyinka iyo qaab-dhismaha ku aadeen, heerarka ugu dambeeya, xariiqda dhulka waddada. **GIS › Dhoofi** wuxuu qoraa waxa CivilCraft hayo sida lakabyada GIS, hal lakab oo ah nooc kasta oo shay.

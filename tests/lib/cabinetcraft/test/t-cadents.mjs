@@ -37,7 +37,7 @@ section('CAD sheets');
   ok(nsh.entities.filter((e) => e.type === 'poly').length > a.list.pieces / 2, 'the nest sheet draws the sheets and the placed parts');
   // scaling
   const m = C.scaleSheets(res, 0.001);
-  ok(near(m.sheets[0].w, res.sheets[0].w * 0.001, 1e-6) && m.blocks[0].entities.length === res.blocks[0].entities.length, 'scaleSheets: a metre drawing gets the sheets 1000 times smaller');
+  ok(near(m.sheets[0].w, res.sheets[0].w * 0.001, 1e-6) && m.blocks[0].entities.length === res.blocks[0].entities.length, 'scaleSheets: a meter drawing gets the sheets 1000 times smaller');
   const t1 = res.sheets[0].entities.find((e) => e.type === 'text'), t2 = m.sheets[0].entities.find((e) => e.type === 'text');
   ok(near(t2.h, t1.h * 0.001, 1e-4), 'text heights scale with it');
   const d1 = dims[0], d2 = C.scaleEnts([d1], 0.001)[0];

@@ -2,7 +2,7 @@
 title: Semak eksport IFC terhadap IDS pelanggan
 summary: Muatkan fail .ids yang diberikan oleh pelanggan atau pihak berkuasa jalan kepada anda dan lihat setiap elemen yang dieksport yang tidak memenuhinya dalam Masalah.
 keywords: ids, spesifikasi penyampaian maklumat, buildingsmart, keperluan, penyerahan, semakan, pengesahan, qa, eksport ifc, ifc 4.3, penjajaran, jalan, perolehan
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## Apa yang akan anda lakukan

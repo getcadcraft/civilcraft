@@ -33,11 +33,11 @@ export const SYSTEMS = Object.freeze([
   }),
   Object.freeze({
     id: 'omniclass', name: 'OmniClass', ifcName: 'OmniClass', publisher: 'Construction Specifications Institute (CSI)', url: 'https://www.csiresources.org/standards/omniclass', bundled: false,
-    licence: 'All rights reserved; a licence from the publisher is needed to pass the tables on', pattern: '^\\d{2}-\\d{2}( \\d{2}){1,5}$', example: '21-02 20 10',
+    licence: 'All rights reserved; a license from the publisher is needed to pass the tables on', pattern: '^\\d{2}-\\d{2}( \\d{2}){1,5}$', example: '21-02 20 10',
   }),
   Object.freeze({
     id: 'uniformat', name: 'UniFormat', ifcName: 'UniFormat', publisher: 'Construction Specifications Institute (CSI) and Construction Specifications Canada (CSC)', url: 'https://www.csiresources.org/standards/uniformat', bundled: false,
-    licence: 'All rights reserved; a licence from the publisher is needed to pass the table on', pattern: '^[A-Z](\\d{2}|\\d{4}|\\d{4}[.\\d]{0,6})?$', example: 'B2010',
+    licence: 'All rights reserved; a license from the publisher is needed to pass the table on', pattern: '^[A-Z](\\d{2}|\\d{4}|\\d{4}[.\\d]{0,6})?$', example: 'B2010',
   }),
 ]);
 /* i18n-ignore-end */
@@ -158,7 +158,7 @@ export function packFromCsv(text, { system, name = '', edition = '', source = ''
   /* i18n-ignore-start: fall-back words stored in the pack when the host gives no name or source (BimCraft always gives both) */
   const r = readPack({
     format: PACK_FORMAT, version: 1, system, id: 'own-' + system + '-' + (slug(name) || 'table'), name: strip(name, 160) || sys.name + ' (your table)', edition, publisher: sys.publisher,
-    source: { name: strip(source, 200) || 'Your own file', licence: strip(licence, 200) || 'Your own licence from the publisher' }, redistributable: false, verified: false, rows,
+    source: { name: strip(source, 200) || 'Your own file', licence: strip(licence, 200) || 'Your own license from the publisher' }, redistributable: false, verified: false, rows,
   });
   /* i18n-ignore-end */
   return r.ok ? { ok: true, pack: r.pack, columns: { code: ci, title: ti, header: head >= 0 }, skipped } : r;

@@ -2,7 +2,7 @@
 title: LandXML: څه لوستل کیږي او لیکل کیږي
 summary: هغه LandXML 1.2 عناصر او ځانګړتیاوې چې CivilCraft یې لولي او لیکي، عنصر په عنصر، او هر هغه څه چې پریږدي.
 keywords: landxml، xml، cgpoints، سطحه، tin، breaklines، حد، لاره، coordgeom، پروفایل، profalign، pvi، paracurve، pipenetworks، struct، نل، planfeatures، planfeature، ځانګړتیا کرښه، schema
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft د LandXML 1.2 په رسمي نوم‌ځای او د schema ځای سره لیکي. هر هغه فایل لولي چې ریښتینی عنصر یې `LandXML` وي، او لاندې عناصر د نوم له مخې اخلي (د نوم‌ځای مختاړي له پامه غورځول کیږي؛ نسخه نه ازمول کیږي). د XML لوستونکی یوازې پنځه معیاري entity او شمېرې کرکټر حوالې مني؛ هیڅکله DTD یا بهرنی فایل نه پورته کوي. د ګامونو لپاره وګورئ [LandXML تبادله](topic:landxml).

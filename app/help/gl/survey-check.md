@@ -2,7 +2,7 @@
 title: Revisar un debuxo de levantamento na importación
 summary: Ler as cotas escritas como texto ou en atributos de bloque como puntos de levantamento, e revisar un DWG ou DXF por unidades incorrectas, sen sistema de coordenadas, unha orixe moi afastada, curvas planas, cotas estrañas e puntos duplicados antes de construír o terreo a partir del.
 keywords: revisión de levantamento, revisión de importación, cotas de levantamento, cotas puntuais, cotas en texto, atributos, unidades, sistema de coordenadas, lonxe da orixe, curvas a cero, valores atípicos, puntos duplicados, problemas, arquitectura paisaxística, debuxo de levantamento
-from: d46acd24
+from: 32563ff1
 ---
 
 Un debuxo de levantamento pode parecer correcto e aínda así estar mal para un terreo: as súas unidades poderían estar adiviñadas, as súas curvas de nivel poderían estar planas á altura 0, ou as súas cotas poderían estar escritas como texto que non é xeometría en absoluto. A sección **Cotas de levantamento e revisión** do diálogo {{ui:Linework}} (vexa [Abrir un DWG ou DXF como liñas de debuxo](topic:open-dwg-dxf)) le esas cotas e indica o que parece mal antes de engadir nada.

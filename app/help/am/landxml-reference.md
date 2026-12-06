@@ -2,7 +2,7 @@
 title: LandXML: የሚነበበውና የሚጻፈው
 summary: CivilCraft የሚያነበውና የሚጽፈው የLandXML 1.2 ኤለመንቶችና ባህሪያት፣ ኤለመንት በኤለመንት፣ እና የሚዘለለውን ሁሉ።
 keywords: landxml, xml, cgpoints, surface, tin, breaklines, boundary, alignment, coordgeom, profile, profalign, pvi, paracurve, pipenetworks, struct, pipe, planfeatures, planfeature, የባህሪ መስመር, ስኪማ
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft LandXML 1.2 ን በይፋዊው ስምና የስኪማ ቦታ ይጽፋል። ሥር ኤለመንቱ `LandXML` የሆነን ማንኛውንም ፋይል ያነባል፣ እና ከዚህ በታች ያሉትን ኤለመንቶች በስማቸው ይወስዳል (የስም ቦታ ቅድመ-ቅጥያዎች ይታለፋሉ፤ ስሪቱ አይፈተሽም)። የXML አንባቢው አምስቱን መደበኛ አካላትና የቁጥር ቁምፊ ማጣቀሻዎችን ብቻ ይቀበላል፤ DTD ወይም ውጫዊ ፋይል በፍጹም አይጭንም። ደረጃዎቹን ለማየት [LandXML ማስገባትና ማውጣት](topic:landxml) ይመልከቱ።

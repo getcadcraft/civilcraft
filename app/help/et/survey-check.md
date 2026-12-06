@@ -2,7 +2,7 @@
 title: Kontrolli mõõdistusjoonist importimisel
 summary: Loe tekstina või ploki atribuutidena kirjutatud kõrgusmärgid mõõdistuspunktidena ning kontrolli DWG- või DXF-faili vigaseid ühikuid, puuduvat koordinaatsüsteemi, nullpunktist kaugel asuvat joonist, lamedaid kontuure, veidraid kõrgusmärke ja topelt punkte enne maapinna ehitamist.
 keywords: mõõdistuse kontroll, importimise kontroll, mõõdistuskõrgused, punktkõrgused, tekstkõrgused, kõrgused tekstina, atribuudid, ühikud, koordinaatsüsteem, nullpunktist kaugel, kontuurid nullil, kõrvalekalded, topelt punktid, probleemid, maastikuarhitekt, mõõdistusjoonis
-from: d46acd24
+from: 32563ff1
 ---
 
 Mõõdistusjoonis võib välja näha õige, aga olla maapinna jaoks vale: selle ühikud võivad olla oletatud, kontuurid võivad lamedalt asuda kõrgusel 0 või kõrgusmärgid võivad olla kirjutatud tekstina, mis ei ole üldse geomeetria. Dialoogi {{ui:Joonestik}} jaotis **Mõõdistuskõrgused ja kontroll** (vt [Ava DWG või DXF joonestikuna](topic:open-dwg-dxf)) loeb need kõrgusmärgid ja ütleb, mis näib vale, enne kui midagi lisatakse.

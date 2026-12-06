@@ -202,7 +202,7 @@ export function streamTable(model, result, { hyd = null, maxComps = 6 } = {}) {
   const tot = ids.map((_, i) => st.streams.reduce((a, s) => a + (result.streams[s] ? result.streams[s].F * result.streams[s].z[i] : 0), 0));
   const top = ids.map((c, i) => i).sort((a, b) => tot[b] - tot[a]).slice(0, maxComps);
   const keys = ['stream', 'line', 'from', 'to', 'T', 'P', 'vf', 'F', 'mass', 'v', 'dp', ...top.map((i) => 'x:' + ids[i])];
-  const columns = ['Stream', 'Line', 'From', 'To', 'T (°C)', 'P (bar)', 'Vapour fraction', 'Flow (mol/s)', 'Mass flow (kg/h)', 'Velocity (m/s)', 'Line drop (bar)', ...top.map((i) => ids[i] + ' (mol fraction)')];
+  const columns = ['Stream', 'Line', 'From', 'To', 'T (°C)', 'P (bar)', 'Vapor fraction', 'Flow (mol/s)', 'Mass flow (kg/h)', 'Velocity (m/s)', 'Line drop (bar)', ...top.map((i) => ids[i] + ' (mol fraction)')];
   const rows = [], round = (v, d) => (Number.isFinite(v) ? String(Number(v.toPrecision(d))) : '');
   const hmap = new Map((hyd || []).map((h) => [h.id, h]));
   for (const id of st.streams) {

@@ -8,14 +8,17 @@
  *
  *   const d = new NurbsDisplay(THREE, N, parent, { scale })   parent = a THREE.Object3D in the host's scene; scale = host units per mm
  *     (ModelCraft: 0.001, its model is in metres; PartCraft: 1)
- *   d.draw(doc, { mode: 'shaded' | 'zebra' | 'curvature', cvs, picks: [{ id, sub }], tol })   rebuilds what changed (per item, by identity)
+ *   d.draw(doc, { mode: 'shaded' | 'zebra' | 'curvature', cvs, comb, iso, picks: [{ id, sub }], tol })   rebuilds what changed (per item, by identity)
+ *     comb: a curvature comb on every shown curve and on the four edges of every shown surface (0.13 ORS4.37: teeth along the normal, scaled
+ *     so the longest is a tenth of the item; d.combReport() gives the numbers); iso: n lines each way on every shown surface (0 = off)
  *   d.view(eye)            zebra follows the eye (host units); cheap when the eye barely moved
  *   d.pick(raycaster) → { id, kind, sub } | null      sub = the nearest edge of a surface (u0|u1|v0|v1) or end of a curve (start|end)
  *   d.range() → { min, max } | null   the Gaussian curvature range shown (1/mm²), for the host's legend
+ *   d.combReport() → { items, kMax, rMin } | null   what the comb shows: the largest curvature (1/mm) over every comb drawn and the radius it is (mm)
  *   d.setCloud(map, tol)   the deviation map of a scan fit as coloured points (map = Float32Array x, y, z, distance); null clears it
  *   d.dispose()
  */
-const COL = { curve: 0x1f5fa8, picked: 0xd17a22, surface: 0xb8c4cf, cvs: 0x8a5a9c, edge: 0xd17a22 };
+const COL = { comb: 0xc2185b, iso: 0x2a7f62, curve: 0x1f5fa8, picked: 0xd17a22, surface: 0xb8c4cf, cvs: 0x8a5a9c, edge: 0xd17a22 };
 
 export class NurbsDisplay {
   constructor(THREE, N, parent, { scale = 1 } = {}) {
@@ -95,7 +98,7 @@ export class NurbsDisplay {
     }
   }
   surfaces() { const out = []; for (const c of this.cache.values()) if (c.obj?.isMesh) out.push(c.obj); return out; }
-  draw(doc, { mode = 'shaded', cvs = false, picks = [], tol = 0.05 } = {}) {
+  draw(doc, { mode = 'shaded', cvs = false, comb = false, iso = 0, picks = [], tol = 0.05 } = {}) {
     this.doc = doc; this.mode = mode;
     const seen = new Set();
     for (const it of doc ? doc.items : []) {
@@ -133,9 +136,59 @@ export class NurbsDisplay {
         for (let j = 0; j < net[0].length; j++) this.extra.add(this.line(net.map((r) => r[j]), COL.cvs));
       }
     }
+    this.combInfo = null;
+    if (doc && (comb || iso > 0)) this.drawChecks(doc, { comb, iso: Math.max(0, Math.min(64, Math.round(iso))), tol });
     if (mode === 'curvature') this.paintCurvature(); else this.kRange = null;
     if (mode === 'zebra') this.paintZebra();
   }
+  /** 0.13 ORS4.37: the curvature comb and the isocurves, into `extra` (rebuilt with every draw: a few hundred segments). */
+  drawChecks(doc, { comb, iso, tol }) {
+    const N = this.N, T = this.T, s = this.scale;
+    const segs = (list, color, opacity = 1) => {   // list of [p, q] pairs (mm) as one LineSegments
+      if (!list.length) return;
+      const a = new Float32Array(list.length * 6);
+      list.forEach(([p, q], i) => { for (let k = 0; k < 3; k++) { a[i * 6 + k] = (p[k] || 0) * s; a[i * 6 + 3 + k] = (q[k] || 0) * s; } });
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(a, 3));
+      const o = new T.LineSegments(g, this.mat('line', color, opacity < 1 ? { transparent: true, opacity } : {}));
+      this.extra.add(o); return o;
+    };
+    const teethOf = (c, samples = 64) => {
+      const r = N.analysis.comb(c, { samples, scale: 1 });
+      let len = 0;   // the length of the polyline through the sampled points
+      for (let i = 0; i + 1 < r.teeth.length; i++) { const a = r.teeth[i].p, b = r.teeth[i + 1].p; len += Math.hypot(b[0] - a[0], b[1] - a[1], (b[2] || 0) - (a[2] || 0)); }
+      return { r, len };
+    };
+    const combs = [];
+    if (comb) {
+      for (const it of doc.items) {
+        if (it.hidden) continue;
+        if (it.kind === 'curve') combs.push({ id: it.id, c: it.curve });
+        else for (const e of N.surface.EDGES) combs.push({ id: it.id + '.' + e, c: N.surface.edgeCurve(it.surface, e) });
+      }
+      // one scale for every comb of an item set: the longest tooth = a tenth of the biggest item, so teeth compare between curves
+      let kMax = 0, size = 0;
+      const made = combs.map((x) => { const t = teethOf(x.c); kMax = Math.max(kMax, t.r.max); size = Math.max(size, t.len); return { ...x, ...t }; });
+      const scale = kMax > 0 ? (0.1 * size) / kMax : 0;
+      const teeth = [], env = [];
+      for (const m of made) {
+        // q of the library is p minus one unit of curvature along the normal; here it is scaled so every tooth is k x scale long
+        const pts = m.r.teeth.map((t) => ({ p: t.p, q: [0, 1, 2].map((k) => t.p[k] + ((t.q[k] || 0) - t.p[k]) * scale) }));
+        for (const t of pts) teeth.push([t.p, t.q]);
+        for (let i = 0; i + 1 < pts.length; i++) env.push([pts[i].q, pts[i + 1].q]);
+      }
+      segs(teeth, COL.comb, 0.8); segs(env, COL.comb);
+      this.combInfo = { items: made.length, kMax, rMin: kMax > 0 ? 1 / kMax : Infinity, scale };
+    }
+    if (iso > 0) {
+      for (const it of doc.items) {
+        if (it.hidden || it.kind !== 'surface') continue;
+        const L = N.analysis.isoLines(it.surface, { u: iso, v: iso }), list = [];
+        for (const c of [...L.u, ...L.v]) { const pts = N.curve.tessellate(c, { tol }).points; for (let i = 0; i + 1 < pts.length; i++) list.push([pts[i], pts[i + 1]]); }
+        segs(list, COL.iso, 0.9);
+      }
+    }
+  }
+  combReport() { return this.combInfo || null; }
   view(eye) {
     if (this.mode !== 'zebra' || !eye) { this.eye = eye ? eye.slice() : null; return false; }
     if (this.eye && Math.hypot(eye[0] - this.eye[0], eye[1] - this.eye[1], eye[2] - this.eye[2]) < 1e-3 * (Math.hypot(...eye) || 1)) return false;

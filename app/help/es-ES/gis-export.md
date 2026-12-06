@@ -2,7 +2,7 @@
 title: Exportar datos as-built para SIG
 summary: Enviar puntos de topografía, curvas de nivel, alineaciones, plataformas, líneas de empalme, tuberías y estructuras a un departamento de SIG de un ayuntamiento o de una diputación, como shapefiles, GeoPackage, GeoJSON o KML, en coordenadas de cuadrícula del sistema de coordenadas del proyecto.
 keywords: sig, exportar, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, tuberías, estructuras, servicios, ayuntamiento, municipio, cuadrícula, terreno, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Muchos ayuntamientos piden datos as-built en un formato SIG al cerrar un proyecto: dónde fueron las tuberías y las estructuras, las rasantes finales, el eje de la vía. **SIG › Exportar** escribe lo que CivilCraft tiene como capas SIG, una por cada tipo de objeto.

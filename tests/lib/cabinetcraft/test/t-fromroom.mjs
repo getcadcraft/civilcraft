@@ -17,7 +17,7 @@ section('A room from the host');
   ok(p.site && p.site.host === 'bim' && p.site.storey === 'abc' && near(p.site.ox, 1000) && near(p.site.oy, 1000), 'the move is kept in project.site');
   ok(r.placed.join() === 'D1,W1' && r.skipped.length === 1, 'two openings placed on walls, one further than 600 mm left out');
   const d = p.openings.find((o) => o.id === 'D1'), w = p.openings.find((o) => o.id === 'W1');
-  ok(d.wall === 'P1' && near(d.at, 550) && near(d.w, 900), 'the door is centred on its wall (550 from the wall start)');
+  ok(d.wall === 'P1' && near(d.at, 550) && near(d.w, 900), 'the door is centered on its wall (550 from the wall start)');
   ok(w.wall === 'P6' && near(w.sill, 900) && w.kind === 'window', 'the window is on the west wall with its sill');
   ok(R.walls(p.room).length === 6, 'the job reads the walls back');
   const back = F.toModel(p, 100, 200);

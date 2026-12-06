@@ -2,7 +2,7 @@
 title: Thiết kế tưới tiêu
 summary: Công cụ tính toán, không phải bản thiết kế có dấu: đầu tưới, ống nhánh, ống chính, van và đường tưới nhỏ giọt trên khu đất; khu tưới tìm từ các ống; tổn thất áp suất theo Hazen–Williams, đầu tưới bất lợi nhất, lưu lượng và áp suất so với nguồn cấp, cường độ tưới, thời gian tưới, vùng phủ và bảng vật tư.
 keywords: tưới tiêu, vòi phun, phun mưa, vòi xoay, vòi phun xoay, vòi sủi, nhỏ giọt, đường nhỏ giọt, đầu nhỏ giọt, van, khu tưới, trạm, bộ điều khiển, ống chính, ống nhánh, điểm đấu nối, nguồn nước, áp suất, psi, kpa, lưu lượng, gpm, tổn thất ma sát, hazen williams, cường độ tưới, thời gian tưới, vùng phủ, đầu nối đầu, bảng vật tư
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

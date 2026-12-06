@@ -24,15 +24,15 @@ Your clearance rules are your own: open them with **Rules…** beside any **Clea
 
 - **Phase spacing** needed: k·√(sag + insulator length) + U/150, with the hot case's sag and the voltage U in kV (a common form; k is your rule set's). Compared with the crossarm's phase spacing.
 - **Insulator swing** on suspension supports, under the wind case: atan(transverse load ÷ vertical load), against the rule set's largest swing.
-- **Uplift**: a suspension support lower than its neighbours can be pulled up in the cold; it is flagged.
+- **Uplift**: a suspension support lower than its neighbors can be pulled up in the cold; it is flagged.
 
 ## Support loads and sizing
 
 For each support and load case, with every conductor of the line:
 
-- **Transverse**: wind per metre × the wind span (half of the two spans), plus 2·H·sin(turn ÷ 2) at a turn.
+- **Transverse**: wind per meter × the wind span (half of the two spans), plus 2·H·sin(turn ÷ 2) at a turn.
 - **Along the line**: the difference of the two sides' tensions at a dead-end or angle; at a suspension support only under ice on one side (each span worked on its own, which errs on the safe side).
-- **Vertical**: the vertical load per metre × the weight span (between the lowest points either side) plus the equipment.
+- **Vertical**: the vertical load per meter × the weight span (between the lowest points either side) plus the equipment.
 
 The horizontal load is taken to the support's nominal point (equivalent load = load × attachment height ÷ height of the nominal point) and compared with its **nominal load** × the rule set's factor. When it is too weak, the smallest support of the same material in your library that carries it is suggested. A support with a **stay** passes the horizontal load to the stay, which carries load ÷ sin(stay angle) and is checked against its own rating.
 

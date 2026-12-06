@@ -2,7 +2,7 @@
 title: Niwelacja pod krajobraz
 summary: Platformy, wały ziemne, rowy chłonne i niwelacja swobodna z rzędnymi punktowymi i warstwicami, które można przeciągać, a wykop i nasyp zmieniają się na żywo; analiza pochyleń, strzałki przepływu i zastoiska – wszystko w projektowanej powierzchni CivilCraft.
 keywords: mur oporowy, mury oporowe, pionowy bok, mur zamiast skarpy, pochylenie każdego boku, nasyp, niwelacja, niwelacja pod krajobraz, platforma, taras, plac, wał ziemny, kopiec, rów chłonny, rzędna punktowa, rzędna, warstwice, edycja warstwic, wykop i nasyp, roboty ziemne, analiza pochyleń, dostępność, strome zbocza, strzałki przepływu, odwodnienie, zastoisko, kałuże
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Wszystko to jest niwelowane do **powierzchni projektowanej** tą samą niwelacją co place i korytarze. **Teren istniejący** nigdy nie jest zmieniany, a Roboty ziemne uwzględniają go w całości. Menu {{ui:Niwelacja}} znajduje się w grupie Krajobraz.

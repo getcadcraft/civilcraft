@@ -2,7 +2,7 @@
 title: Export 3D lokality do USD
 summary: Zapište 3D pohled na lokalitu (povrchy, čáry, osy, potrubí a body zaměření) jako USD ve skutečném měřítku a se skutečnými souřadnicemi.
 keywords: usd, usda, usdc, usdz, openusd, export, 3D, lokalita, povrch, osa, body zaměření, souřadnice, sestavení scény
-from: e7be08ec
+from: 4dc192f0
 ---
 
 Ve 3D pohledu zapíše {{ui:USD}} vedle {{ui:GLB}} a {{ui:OBJ}} to, co pohled ukazuje, jako USD.

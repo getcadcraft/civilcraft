@@ -2,7 +2,7 @@
 title: Einingar, stöðvar og talnasnið
 summary: Fet- og metraverkefni, hvernig stöðvar, hallar, hliðarhallar, stefnur, flatarmál, rúmmál og lagnastærðir eru skrifaðar og slegnar inn, og hvað breyting á einingum gerir.
 keywords: slá inn lengd, reikningur, reiknivél, summa, brot, fet og tommur, 4+7/16, einingar, fet, US survey feet, metrar, metrakerfi, enskt kerfi, stöðvasnið, stöðvasetning, halli, prósenta, hliðarhalli, h:v, stefna, rúmyardar, rúmmetrar, þvermál
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Einingar verkefnis

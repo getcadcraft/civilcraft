@@ -50,28 +50,43 @@ export function roundabout({ centre, radius, width, apron = 0, legs, far = null,
     apron: apron > 0 ? arcPts(C.x, C.y, island + apron, 0, 2 * Math.PI, 90) : null, legs: legsOut.map((l) => ({ angle: l.angle, index: l.i, edges: l.edges })), movements, lane: { centreRadius: rc } };
 }
 
-export function parking({ boundary, angle = 0, bay, aisle, loaded = 2 }) {
+export function parking({ boundary, angle = 0, bay, aisle, loaded = 2, bayAngle = 90 }) {
   if (!Array.isArray(boundary) || boundary.length < 3) return { ok: false, error: msg('sp.lib.junc.boundary') };
   if (!bay || !(bay.width > 0) || !(bay.length > 0) || !(aisle > 0)) return { ok: false, error: msg('sp.lib.junc.bay') };
+  // SW.6 (0.13): stalls at an angle to the aisle. bayAngle = the angle between a stall's axis and the aisle, 30 to 90 degrees (90 = square on, as before).
+  // bay.width is the distance ACROSS the stall (between its two lines), bay.length is along its axis; a stall is a parallelogram: along the aisle it takes
+  // width / sin(a), and it reaches length x sin(a) away from the aisle. Both rows lean the same way (one-way aisle): nose into the stall in the travel direction (+x).
+  const ba = Number(bayAngle);
+  if (!(ba >= 30 && ba <= 90)) return { ok: false, error: msg('sp.lib.junc.bay_angle') };
+  const sa = Math.sin(ba * D2R), ca = Math.cos(ba * D2R), pitch = bay.width / sa, depth = bay.length * sa, lean = bay.length * ca;
   const th = angle * D2R, c = Math.cos(th), s = Math.sin(th);
   const to = (p) => ({ x: p.x * c + p.y * s, y: -p.x * s + p.y * c }), back = (p) => ({ x: p.x * c - p.y * s, y: p.x * s + p.y * c });
   const Q = boundary.map(to), bb = bbox(Q);
-  const module = (loaded === 1 ? bay.length + aisle : 2 * bay.length + aisle);
+  const module = (loaded === 1 ? depth + aisle : 2 * depth + aisle);
   const bays = [], aisles = [];
   let rows = 0;
-  for (let y = bb.minY; y + (loaded === 1 ? bay.length : 2 * bay.length) <= bb.maxY + 1e-9; y += module) {
+  for (let y = bb.minY; y + (loaded === 1 ? depth : 2 * depth) <= bb.maxY + 1e-9; y += module) {
     rows++;
-    const lanes = loaded === 1 ? [[y, y + bay.length]] : [[y, y + bay.length], [y + bay.length + aisle, y + 2 * bay.length + aisle]];
-    for (const [y0, y1] of lanes) for (let x = bb.minX; x + bay.width <= bb.maxX + 1e-9; x += bay.width) {
-      const R = [{ x, y: y0 }, { x: x + bay.width, y: y0 }, { x: x + bay.width, y: y1 }, { x, y: y1 }];
-      const e = 1e-7 * Math.max(bay.width, bay.length), mx = x + bay.width / 2, my = (y0 + y1) / 2;   // a bay whose edge lies ON the boundary is inside
-      const inner = R.map((p) => ({ x: p.x + Math.sign(mx - p.x) * e, y: p.y + Math.sign(my - p.y) * e }));
-      if (inner.every((p) => inPoly(p, Q))) bays.push({ poly: R.map(back), row: rows - 1, side: y0 === y ? 'near' : 'far', centre: back({ x: x + bay.width / 2, y: (y0 + y1) / 2 }), aisleY: y0 === y ? y1 : y0 });
+    const lanes = loaded === 1 ? [[y, y + depth]] : [[y, y + depth], [y + depth + aisle, y + 2 * depth + aisle]];
+    for (const [y0, y1] of lanes) {
+      const near = y0 === y, sh = near ? -lean : lean;   // the top edge slides back (near row, aisle above) or forward (far row, aisle below) by the lean
+      // x runs from where the lot starts; the slanted side must also stay inside the lot's extent
+      const x0 = bb.minX + Math.max(0, -sh);
+      for (let x = x0; x + pitch + Math.max(0, sh) <= bb.maxX + 1e-9; x += pitch) {
+        const R = [{ x, y: y0 }, { x: x + pitch, y: y0 }, { x: x + pitch + sh, y: y1 }, { x: x + sh, y: y1 }];
+        const cx = x + pitch / 2 + sh / 2, cy = (y0 + y1) / 2, e = 1e-7 * Math.max(bay.width, bay.length);   // a bay whose edge lies ON the boundary is inside
+        const inner = R.map((p) => ({ x: p.x + Math.sign(cx - p.x) * e, y: p.y + Math.sign(cy - p.y) * e }));
+        if (!inner.every((p) => inPoly(p, Q))) continue;
+        const open = near ? 1 : 0, mouthA = R[near ? 3 : 0], mouthB = R[near ? 2 : 1];   // the edge on the aisle
+        const axis = near ? { x: (R[0].x - R[3].x) / bay.length, y: -depth / bay.length } : { x: (R[3].x - R[0].x) / bay.length, y: depth / bay.length };
+        bays.push({ poly: R.map(back), row: rows - 1, side: near ? 'near' : 'far', centre: back({ x: cx, y: cy }), aisleY: near ? y1 : y0, angle: ba, open,
+          mouth: back({ x: (mouthA.x + mouthB.x) / 2, y: (mouthA.y + mouthB.y) / 2 }), axis: { x: axis.x * c - axis.y * s, y: axis.x * s + axis.y * c } });
+      }
     }
-    const ay = loaded === 1 ? y + bay.length + aisle / 2 : y + bay.length + aisle / 2;
+    const ay = loaded === 1 ? y + depth + aisle / 2 : y + depth + aisle / 2;
     aisles.push([back({ x: bb.minX, y: ay }), back({ x: bb.maxX, y: ay })]);
   }
-  return { ok: true, bays, count: bays.length, rows, aisles, area: Math.abs(polyArea(boundary)), angle };
+  return { ok: true, bays, count: bays.length, rows, aisles, area: Math.abs(polyArea(boundary)), angle, bayAngle: ba, depth, pitch };
 }
 /** The bay that is hardest to pull into: the one furthest from the aisle's end where a vehicle comes in, or the end bay of the last row. */
 export function worstBay(p) { if (!p?.ok || !p.bays.length) return null; return p.bays.reduce((w, b) => (b.row > w.row || (b.row === w.row && b.centre.x < w.centre.x) ? b : w), p.bays[0]); }

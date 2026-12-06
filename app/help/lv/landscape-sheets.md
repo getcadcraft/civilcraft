@@ -2,7 +2,7 @@
 title: Ainavu lapas
 summary: Stādīšanas, reljefa un laistīšanas plāni ar to apzīmējumiem un detaļu lapa ar sienu griezumiem, bruģējuma konstrukcijām un kāpnēm — viens PDF no CivilCraft pašu lapām.
 keywords: ainavu lapas, stādīšanas plāns, reljefa plāns, laistīšanas plāns, apzīmējumi, augu specifikācija, detaļas, sienas griezums, bruģējuma detaļa, kāpnes, pdf, drukāšana, rasējumu komplekts
-from: 985bade6
+from: 7cba668c
 ---
 
 Ainava › Vairāk › {{ui:Landscape sheets…}} izveido vienu PDF ar atzīmētajām lapām:

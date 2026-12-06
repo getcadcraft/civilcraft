@@ -2,7 +2,7 @@
 title: Objetos libres
 summary: Eguahẽ forma ambue aplicación-pe ojapo (STL, OBJ térã biblioteca ítem) sitio-pe; tierra ári oñemoĩ térã tierra-pe ojeheja, ha volumen, superficie ha huella ambue haguéicha ojeporeka.
 keywords: libre, objeto personalizado, escultura, macetero, asiento, malla, stl, obj, ítem de biblioteca, consciente del terreno, seguir el terreno, cortar en el terreno, cantidades, volumen, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Peteĩ ojapo ojeporúva (macetero, muro asiento, escultura, montículo de juego) ModelCraft térã PartCraft-pe ojapo ha ko-pe oñemoĩ, ambue modelo ha planilla ndive oikóva.

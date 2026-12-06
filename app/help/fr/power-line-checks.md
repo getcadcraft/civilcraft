@@ -2,7 +2,7 @@
 title: Contrôles des lignes électriques
 summary: Ce que CivilCraft contrôle sur chaque ligne et chaque câble, toujours à jour : dégagements, espacements, débattement, soulèvement, charges sur les appuis et dimensionnement, accessoires, haubans, fondations, données manquantes, raccordements, surcharges et chute de tension.
 keywords: contrôles, dégagement, dégagement au sol, obstacle, croisement, espacement des phases, débattement d'isolateur, soulèvement, charge sur appui, charge nominale, dimensionnement, fondation, hauban, haubanage, accessoire, traverse, chute de tension, surcharge, données manquantes, déconnecté
-from: e6a0da47
+from: 414c878e
 ---
 
 **Contrôles** dans la section Lignes électriques liste chaque problème, en rouge pour ce qui échoue et en ambre pour les avertissements. Cliquez sur l'un d'eux pour sélectionner la ligne, l'appui, le câble ou l'équipement concerné ; les appuis et portées en échec sont entourés de rouge sur le plan tant que l'espace de travail est ouvert.

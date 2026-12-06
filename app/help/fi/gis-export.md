@@ -2,7 +2,7 @@
 title: Vie as-built-tiedot GIS-käyttöön
 summary: Luovuta mittauspisteet, korkeuskäyrät, linjaukset, alustat, putket ja rakenteet kaupungin tai kunnan GIS-osastolle shapefile-, GeoPackage-, GeoJSON- tai KML-muodossa projektin koordinaattijärjestelmän ruudukkokoordinaateissa.
 keywords: gis, vienti, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, putket, rakenteet, verkostot, kaupunki, kunta, ruudukko, maanpinta, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Monet kaupungit ja kunnat pyytävät as-built-tietoja GIS-muodossa projektin päättyessä: missä putket ja rakenteet sijaitsevat, lopulliset tasaukset ja tien keskilinja. **GIS › Vie** kirjoittaa CivilCraftin tiedot GIS-tasoina, yksi kutakin kohdetyyppiä kohden.

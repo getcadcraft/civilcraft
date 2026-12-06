@@ -2,7 +2,7 @@
 title: Importer des données SIG
 summary: Importer des shapefiles, GeoJSON et GeoPackages dans un projet sous forme de couches SIG, les placer via le bon système de coordonnées, consulter leurs attributs et les utiliser pour la surface.
 keywords: sig, étiquettes, étiqueter des entités, attributs sur le plan, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, importer, couches, attributs, système de coordonnées, epsg, latitude, longitude, courbes de niveau, parcelles, lignes de rupture, limite
-from: f6b235cc
+from: 075a80cb
 ---
 
 Les services SIG des villes et des comtés fournissent le contexte du site sous forme de fichiers SIG : parcelles, servitudes, courbes de niveau, réseaux, canevas topographique. CivilCraft ouvre trois types de fichiers comme **couches SIG** qui se placent sous votre projet, sur le plan.

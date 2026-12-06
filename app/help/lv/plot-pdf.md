@@ -2,7 +2,7 @@
 title: Plāna izdrukāšana PDF formātā
 summary: Izdrukāt visu vai pašreizējo skatu vektoru PDF formātā standarta lapā inženierijas vai metriskā mērogā, slāņu krāsās vai melnā.
 keywords: izdruka, drukāšana, pdf, lapa, mērogs, papīra izmērs, plāna lapa, publicēšana, virsraksta josla, ziemeļbultiņa, mēroga josla
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} izdrukā plānu vektoru PDF failā uz vienas lapas ar virsraksta joslu, ziemeļbultiņu un mēroga joslu. PDF tiek izveidots pārlūkprogrammā un lejupielādēts; tas neiet caur pārlūka drukāšanas dialogu.

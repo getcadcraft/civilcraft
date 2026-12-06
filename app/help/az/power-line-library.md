@@ -2,7 +2,7 @@
 title: Elektrik xətti kitabxananız
 summary: Öz naqillərinizi, yeraltı kabellərinizi, dayaqlarınızı, avadanlığınızı və xəndək növlərinizi adlandırdığınız kateqoriyalarda yaradın və onları fayl kimi paylaşın.
 keywords: kitabxana, naqil, kabel, dirək, dayaq, köndələn qol, izolyator, armatur, ştaqa, guy, transformator, şkaf, birləşmə, xəndək, kateqoriya, csv, idxal, ixrac
-from: 88733744
+from: 9e2c8f92
 ---
 
 **Kitabxana** bölməsi Elektrik xətləri iş sahəsində xətt və kabelin istifadə edə biləcəyi hər elementi saxlayır. Bunların heç biri ölkə və ya istehsalçı ilə bağlı deyil: işlədiyiniz elementləri siz yaradırsınız.

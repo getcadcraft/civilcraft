@@ -2,7 +2,7 @@
 title: Kira jam matahari di tapak
 summary: Pilih hari (atau musim) dan zon masa, dan lihat jam matahari langsung pada setiap dinding setiap jisim dan pada tanah di sekelilingnya, dengan tanah dilukis pada pelan dan nombor sebagai CSV.
 keywords: matahari, jam matahari, bayang, teduhan, akses solar, jam siang, fasad, dinding, musim, solstis, ekuinoks, zon masa, penjimatan siang hari, latitud, longitud, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Jam matahari** mengira jam matahari langsung yang sampai ke setiap dinding setiap jisim bangunan dan tanah di sekelilingnya, pada hari yang anda pilih atau purata sepanjang musim. Jisim dan tanah itu sendiri menghasilkan bayang; tiada yang lain (tiada pokok, tiada jiran yang belum anda lukis). Cahaya langit yang bukan matahari langsung tidak dikira.

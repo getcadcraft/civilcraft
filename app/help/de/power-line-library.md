@@ -2,7 +2,7 @@
 title: Ihre Freileitungsbibliothek
 summary: Erstellen Sie eigene Leiter, Erdkabel, Maste, Betriebsmittel und Grabentypen in Kategorien, die Sie benennen, und teilen Sie sie als Dateien.
 keywords: Bibliothek, Leiter, Erdkabel, Mast, Traverse, Isolator, Armatur, Abspannung, Abspannseil, Transformator, Schrank, Muffe, Graben, Kategorie, csv, importieren, exportieren
-from: 88733744
+from: 9e2c8f92
 ---
 
 Der Bereich **Bibliothek** im Arbeitsbereich Freileitungen enthält jedes Element, das eine Leitung oder ein Kabel verwenden kann. Nichts darin ist an ein Land oder einen Hersteller gebunden: Sie erstellen die Elemente, mit denen Sie arbeiten.

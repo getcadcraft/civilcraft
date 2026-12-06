@@ -2,7 +2,7 @@
 title: Miqyasa görə bitki qrafikası, öz simvollarınız və 3D bitkilər
 summary: Bitkilərin hər çəkilmə miqyasında və təfərrüat səviyyəsində planda necə çəkildiyi və bitki qeydinin öz simvolunu (SVG və ya DXF/DWG bloku) və öz 3D modelini (OBJ, STL və ya GLB) necə aldığı.
 keywords: bitki qrafikası, bitki simvolu, miqyasa görə simvol, təfərrüat səviyyəsi, sadə dairə, kontur, ətraflı simvol, öz simvolu, blok, svg, dxf, dwg, 3D bitki, öz 3D modeli, obj, stl, glb, gltf, ağac modeli, bitkilər 3D-də
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Miqyasa görə plan simvolları

@@ -2,7 +2,7 @@
 title: Tarkista massat kirjoittamiesi kaavamääräysten mukaan
 summary: Kirjoita tontin rakennusetäisyydet riveittäin, korkeusrajoitus, taivasvalotaso, tehokkuusluku ja rakennusprosentti, näe rakennusala suunnitelmassa ja lue, mitkä massat rikkovat mitäkin rajaa.
 keywords: kaavoitus, rakennusetäisyys, rakennusetäisyydet, etu, sivu, takana, rakennusala, rakennettava ala, korkeusrajoitus, taivasvalotaso, tehokkuusluku, FAR, rakennusprosentti, tontti, kiinteistö, kaavamääräys, määräystarkistus
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraftiin ei ole sisäänrakennettu kaavoitusmääräyksiä.** Se ei tunne minkään kaupungin sääntöjä eikä toimita niiden kirjastoa. Jokainen tällä sivulla oleva luku on sinun kirjoittamasi, omasta kaavamääräyksestäsi otettu, ja jokainen tulos kertoo, että se on mitattu kirjoittamiasi rajoja vastaan. Se on tapa nähdä, miten tontin rajat muokkaavat rakennusta, eikä päätös siitä, onko suunnitelma sallittu.

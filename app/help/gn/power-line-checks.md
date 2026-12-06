@@ -2,7 +2,7 @@
 title: Verificaciones de líneas eléctricas
 summary: Lo que CivilCraft verifica en cada línea y cable, siempre al día: despejes, separaciones, balanceo, levantamiento, cargas de soporte y dimensionado, accesorios, vientos, cimientos, datos faltantes, conexiones, sobrecargas y caída de tensión.
 keywords: verificaciones, despeje, despeje sobre el terreno, obstáculo, cruce, separación de fases, balanceo de aislador, levantamiento, carga de soporte, carga nominal, dimensionado, cimiento, viento, tensor, accesorio, cruceta, caída de tensión, sobrecarga, datos faltantes, desconectado
-from: e6a0da47
+from: 414c878e
 ---
 
 **Verificaciones** en la sección Líneas eléctricas lista cada problema: rojo lo que falla y ámbar las advertencias. Haz click en uno para seleccionar la línea, soporte, cable o equipo al que se refiere; soportes y tramos que fallan se marcan con rojo en el plano mientras el espacio de trabajo esté abierto.

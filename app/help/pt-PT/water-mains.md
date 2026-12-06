@@ -2,7 +2,7 @@
 title: Condutas de água: pressões, caudais e caudal de incêndio
 summary: Desenhe na planta uma rede de pressão com nós de consumo, reservatórios, depósitos, coletores, bombas e válvulas redutoras de pressão; o CivilCraft calcula as cargas, pressões e caudais (Hazen–Williams, redes em malha), o caudal disponível para um incêndio e um dia de consumo. Uma funcionalidade em laboratório; todos os resultados precisam da verificação de um engenheiro.
 keywords: água, conduta de água, rede de distribuição, rede de pressão, coletor de pressão, rede em malha, hazen-williams, fator C, perda de carga, pressão residual, caudal de incêndio, hidrante, consumo, nó de consumo, reservatório, depósito, bomba, curva da bomba, válvula redutora de pressão, prv, válvula de retenção, período estendido, epanet, inp, velocidade
-from: df46bf6d
+from: e698139e
 ---
 
 As condutas de água são o lado de pressão de um local: tubos sempre cheios, com a água empurrada por um reservatório, um depósito ou uma bomba. O CivilCraft calcula a carga e a pressão em cada nó e o caudal em cada coletor, incluindo redes em malha em que a água tem mais do que um caminho. Está em laboratório enquanto é verificado.

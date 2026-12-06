@@ -2,7 +2,7 @@
 title: I-export ang 3D site bilang USD
 summary: Isulat ang 3D site view (surfaces, lines, alignments, pipes, at survey points) bilang USD sa tunay na sukat at tunay na coordinates.
 keywords: usd, usda, usdc, usdz, openusd, i-export, 3d, site, surface, alignment, survey points, coordinates, pagtitipon ng scene
-from: e7be08ec
+from: 4dc192f0
 ---
 
 Sa 3D view, ang {{ui:USD}} sa tabi ng {{ui:GLB}} at {{ui:OBJ}} ay isinusulat ang ipinapakita ng view bilang USD.

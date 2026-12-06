@@ -2,7 +2,7 @@
 title: Transport vositasining aylanish yoʻllari
 summary: Transport vositasini chiziq yoki trassa boʻylab uchtagacha treyler bilan oldinga yoki orqaga haydang va u qamrab oladigan maydonni, gʻildirak yoʻllarini, rul burilishini hamda qayerda burchakka oʻralib qolishini koʻring.
 keywords: aylanish yoʻli, burilish yoʻli, transport vositasini kuzatish, burilish shabloni, loyiha transport vositasi, yuk mashinasi, avtobus, treyler, yarim treyler, orqaga yurish, burchakka oʻralish, boʻgʻinlanish, rul chegarasi, chetga surilish, gʻildirak yoʻli, yuklash doki, burilish radiusi
-from: 8caafb8a
+from: b5632960
 ---
 
 Aylanish yoʻli transport vositasini chiziq boʻylab haydaydi va uning bosib oʻtadigan yer yuzasini koʻrsatadi. Transport vositasi burchakdan burila olishini, yuklash dokiga yetib borishini yoki treylerni yoʻlakdan chiqmasdan orqaga joylashtirishini tekshirish uchun ishlating.

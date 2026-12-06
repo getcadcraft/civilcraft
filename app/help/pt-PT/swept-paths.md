@@ -2,7 +2,7 @@
 title: Trajetórias de viragem de veículos
 summary: Conduzir um veículo com até três reboques ao longo de uma linha característica ou de uma diretriz, em frente ou em marcha-atrás, e ver a área que varre, as trajetórias das rodas, a direção e onde se dobra (jackknife).
 keywords: trajetória de viragem, trajetória, rastreio de veículos, gabarito de viragem, veículo de projeto, camião, autocarro, reboque, semirreboque, marcha-atrás, recuo, jackknife, articulação, bloqueio da direção, desvio de trajetória, trajetória das rodas, cais de carga, raio de viragem
-from: 8caafb8a
+from: b5632960
 ---
 
 Uma trajetória de viragem conduz um veículo ao longo de uma linha e mostra o terreno sobre o qual passa o seu corpo. Use-a para verificar se um camião consegue fazer uma curva, chegar a um cais de carga ou recuar um reboque até à posição sem sair do pavimento.

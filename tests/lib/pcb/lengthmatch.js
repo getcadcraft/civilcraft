@@ -113,15 +113,20 @@ export function templateGroups(board, kind, tol = {}) {
     for (let lane = 0; lane * 8 < (dq.length ? dq[dq.length - 1].i + 1 : 0); lane++) {
       const nets = dq.filter((x) => Math.floor(x.i / 8) === lane).map((x) => x.n), strobe = [[`DQS${lane}_P`, `DQS${lane}_N`], [`DQS${lane}P`, `DQS${lane}N`], ['DQS_P', 'DQS_N']].find(([p, n]) => have(p) && have(n)); // i18n-ignore: net names the rule looks for, not words
       if (strobe) nets.push(...strobe);
+      // i18n-ignore: group names are stored in the board's constraint list (written into the saved board), shown as stored
       if (nets.length) groups.push({ name: 'Byte lane ' + lane, nets, match: { tolerance: t('lane') }, pairs: strobe ? [strobe] : [], pairSkew: { mm: t('pair') }, example: !(own('lane') && own('pair')) });
     }
+    // i18n-ignore: stored group name (see above)
     const addr = names.filter((n) => /^(A\d+|BA\d+|BG\d+|RAS|CAS|WE|CS\d*|CKE\d*|ODT\d*|ACT|CMD\d*)$/i.test(n)); if (addr.length) groups.push({ name: 'Address and command', nets: addr, match: { tolerance: t('address') }, example: !own('address') });
+    // i18n-ignore: stored group name (see above)
     const ck = [['CK_P', 'CK_N'], ['CLK_P', 'CLK_N'], ['CK', 'CK_B']].find(([p, n]) => have(p) && have(n)); if (ck) groups.push({ name: 'Clock pair', nets: [...ck], match: { tolerance: t('clock') }, pairs: [ck], pairSkew: { mm: t('pair') }, example: !(own('clock') && own('pair')) });
   } else if (kind === 'serial') {
     const lanes = new Map();
     for (const n of names) { const m = /^((?:TX|RX)\d*)[_]?(P|N|\+|-)$/i.exec(n); if (!m) continue; const key = m[1].toUpperCase(), side = /^(P|\+)$/i.test(m[2]) ? 'p' : 'n'; if (!lanes.has(key)) lanes.set(key, {}); lanes.get(key)[side] = n; }
     const dirs = new Map();
+    // i18n-ignore: stored group name (see above)
     for (const [key, v] of [...lanes.entries()].sort()) { if (!v.p || !v.n) continue; groups.push({ name: 'Lane ' + key, nets: [v.p, v.n], pairs: [[v.p, v.n]], pairSkew: { mm: t('pair') }, example: !own('pair') }); const dir = key.slice(0, 2); if (!dirs.has(dir)) dirs.set(dir, []); dirs.get(dir).push(v.p, v.n); }
+    // i18n-ignore: stored group name (see above)
     for (const [dir, nets] of dirs) if (nets.length > 2) groups.push({ name: (dir === 'TX' ? 'Transmit' : 'Receive') + ' lanes together', nets, match: { tolerance: t('lanes') }, example: !own('lanes') });
   }
   return groups;

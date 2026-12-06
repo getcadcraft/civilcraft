@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "nz.name": "Ruído exterior",
   "nz.noproject": "Abra ou inicie primeiro un proxecto.",
   "nz.intro": "Prever o ruído de estradas, ferrocarrís e industrias nos puntos deste proxecto segundo CNOSSOS-EU, o método común da UE. O terreo procede da superficie do terreo existente do proxecto, as barreiras e os edificios das súas liñas de elementos, e as estradas e vías férreas dos seus trazados.",

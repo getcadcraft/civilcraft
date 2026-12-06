@@ -2,7 +2,7 @@
 title: Hamisha tovuti ya 3D kama USD
 summary: Andika mwonekano wa tovuti wa 3D (nyuso, mistari, mipangilio ya njia, mabomba na nukta za upimaji) kama USD kwa ukubwa halisi na kuratibu halisi.
 keywords: usd, usda, usdc, usdz, openusd, hamisha, 3d, tovuti, uso, mpangilio wa njia, nukta za upimaji, kuratibu, mkusanyiko wa eneo
-from: e7be08ec
+from: 4dc192f0
 ---
 
 Kwenye mwonekano wa 3D, {{ui:USD}} kando ya {{ui:GLB}} na {{ui:OBJ}} inaandika kile mwonekano unachoonyesha kama USD.

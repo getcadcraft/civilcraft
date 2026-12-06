@@ -260,7 +260,7 @@ final class HelpLocales
      * files whose locale has no folder any more. Nothing is written for a locale with errors.
      * @return array<string, array{errors, warnings, translated, total, file, written}>
      */
-    public static function buildAll(string $slug, string $helpDir, bool $write = true, ?string $commonDir = null): array
+    public static function buildAll(string $slug, string $helpDir, bool $write = true, ?string $commonDir = null, bool $lean = true): array
     {
         $out = [];
         $locales = self::locales($helpDir, $commonDir);
@@ -268,7 +268,10 @@ final class HelpLocales
             $r = self::compile($slug, $helpDir, $loc, $commonDir);
             $file = "$helpDir/help.$loc.js";
             $written = false;
-            if ($write && !$r['errors']) {
+            if ($write && !$r['errors'] && $lean) {
+                // PERF.60: the index (help.<loc>.js) + the topics' chunks + the search text, each read when it is needed
+                try { $written = Help::writeLean($helpDir, $r['data'], $loc) > 0; } catch (Throwable $e) { $r['errors'][] = $e->getMessage(); }
+            } elseif ($write && !$r['errors']) {
                 $text = Help::moduleText($r['data']);
                 if (@file_get_contents($file) !== $text) {
                     $tmp = "$file.tmp";
@@ -282,7 +285,8 @@ final class HelpLocales
         if ($write) {
             foreach (glob("$helpDir/help.*.js") ?: [] as $f) {
                 $loc = substr(basename($f, '.js'), 5);
-                if (preg_match(self::LOCALE_RE, $loc) && !in_array($loc, $locales, true)) @unlink($f);
+                $loc = preg_replace('/\.(c\d+|search)$/', '', $loc);   // a lean locale's chunk and search files go with it (PERF.60)
+                if ($loc !== 'en' && preg_match(self::LOCALE_RE, $loc) && !in_array($loc, $locales, true)) @unlink($f);
             }
         }
         return $out;

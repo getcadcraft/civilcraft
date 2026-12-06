@@ -106,6 +106,8 @@
   "regs.auth.community": "Коомчулук",
   "regs.where.egress": "Чыгуу эшиги",
   "regs.where.guard": "Коргоо",
+  "regs.where.door": "Эшик",
+  "regs.where.ramp": "Пандус",
   "regs.sheet.button": "Кодекстин жыйынтык барагы",
   "regs.sheet.title": "Кодекстин жыйынтыгы",
   "regs.sheet.file": "кодекстин жыйынтыгы",

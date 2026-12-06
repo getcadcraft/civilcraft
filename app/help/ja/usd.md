@@ -2,7 +2,7 @@
 title: 3D の現場を USD として書き出す
 summary: 3D ビューの表示内容（サーフェス、線、線形、管、測量点）を、実寸と実座標で USD として書き出します。
 keywords: usd, usda, usdc, usdz, OpenUSD, 書き出し, 3D, 現場, サーフェス, 線形, 測量点, 座標, シーンの組み立て
-from: e7be08ec
+from: 4dc192f0
 ---
 
 3D ビューで、{{ui:GLB}} と {{ui:OBJ}} の横にある {{ui:USD}} は、表示内容を USD として書き出します。

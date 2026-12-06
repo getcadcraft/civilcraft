@@ -2,7 +2,7 @@
 title: Pis su tasarım debilerini hesaplayın ve kanalizasyonu denetleyin
 summary: Pis su ağının her rögarına giren kişileri ve alanı girin; CivilCraft bunları ağ boyunca toplar, tepe faktörü ve sızmayla tepe debisini hesaplar ve her borunun kapasitesini ve hızını denetler.
 keywords: pis su, kanalizasyon, pis su kanalizasyonu, atık su, tasarım debisi, tepe debisi, tepe faktörü, harmon, babbitt, sızma, nüfus, kişi başına, yüzde dolu, kendi kendini temizleme, hız, boru boyutlandırma, tasarım çizelgesi
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Pis su tasarım debileri, {{ui:Type}} değeri {{ui:Sanitary}} olduğunda [boru ağında](topic:pipe-network) çalışır. Hiçbir şey seçili değilken sağ panel, yağmur suyu ağında yağmur suyu drenajının gösterildiği yerde **Pis su tasarım debilerini** gösterir.

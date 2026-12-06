@@ -2,7 +2,7 @@
 title: ဖောက်သည်၏ IDS ဖြင့် IFC export ကို စစ်ဆေးခြင်း
 summary: ဖောက်သည် သို့မဟုတ် လမ်းအာဏာပိုင်က ပေးသော .ids ဖိုင်ကို တင်ပြီး ၎င်းနှင့် မကိုက်ညီသော export လုပ်ထားသော element တိုင်းကို Problems တွင် ကြည့်ပါ။
 keywords: ids, information delivery specification, buildingsmart, requirements, delivery, check, validation, qa, ifc export, ifc 4.3, alignment, road, procurement
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## သင် ဘာလုပ်မည်နည်း

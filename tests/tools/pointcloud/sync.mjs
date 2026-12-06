@@ -25,6 +25,8 @@ const NAMES = { bimcraft: 'BimCraft', cadcraft: 'CadCraft', civilcraft: 'CivilCr
 const COPIES = [
   { from: 'civilcraft', files: ['las.js', 'terrain.js', 'crs.js', 'crs-db.json'], to: ['bimcraft', 'cadcraft'] },
   { from: 'bimcraft', files: ['pointcloud.js', 'pointcloud-three.js', 'cloud-types.js', 'e57.js', 'register.js', 'scan-export.js', 'register-ui.js'], to: ['cadcraft'] },
+  // 0.13 FX.719 (site-pointcloud): CivilCraft's Point clouds add-on opens E57 / PLY / PCD / XYZ / PTS through the same readers (wrapPC in the add-on's common.js)
+  { from: 'bimcraft', files: ['pointcloud.js', 'cloud-types.js', 'e57.js'], to: ['civilcraft'] },
 ];
 const KEY_SOURCES = ['civilcraft', 'bimcraft'];
 const check = process.argv.includes('--check');
@@ -52,7 +54,7 @@ const LOCALES = ['en', 'es-MX'];
 const readLang = (app, loc) => { try { return JSON.parse(fs.readFileSync(dev(app, 'lang/' + loc + '.json'), 'utf8')); } catch { return {}; } };
 const langs = Object.fromEntries(LOCALES.map((loc) => [loc, Object.fromEntries(KEY_SOURCES.map((a) => [a, readLang(a, loc)]))]));
 
-for (const loc of LOCALES) for (const app of ['bimcraft', 'cadcraft']) {
+for (const loc of LOCALES) for (const app of ['bimcraft', 'cadcraft', 'civilcraft']) {
   const file = dev(app, 'lang/' + loc + '.json');
   if (!fs.existsSync(file)) continue;
   let text = fs.readFileSync(file, 'utf8');

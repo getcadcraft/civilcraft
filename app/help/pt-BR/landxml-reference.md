@@ -2,7 +2,7 @@
 title: LandXML: o que é lido e gravado
 summary: Os elementos e atributos do LandXML 1.2 que o CivilCraft lê e grava, elemento por elemento, e tudo o que ele ignora.
 keywords: landxml, xml, cgpoints, superfície, tin, linhas de quebra, contorno, alinhamento, coordgeom, perfil, profalign, pvi, paracurve, pipenetworks, struct, tubo, planfeatures, planfeature, linha de feição, esquema
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft grava LandXML 1.2 com o namespace oficial e a localização do esquema. Ele lê qualquer arquivo cujo elemento raiz seja `LandXML` e pega os elementos abaixo pelo nome (os prefixos de namespace são ignorados; a versão não é verificada). O leitor de XML aceita apenas as cinco entidades padrão e as referências numéricas de caractere; nunca carrega um DTD nem um arquivo externo. Para os passos, veja [Trocar LandXML](topic:landxml).

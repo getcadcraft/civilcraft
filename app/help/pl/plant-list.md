@@ -2,7 +2,7 @@
 title: Lista roślin
 summary: Około 420 popularnych roślin strefy umiarkowanej i śródziemnomorskiej z ich rozmiarami, mrozoodpornością, światłem i wodą, przeszukiwanych w dowolnym języku, plus własna lista zapisana razem z projektem.
 keywords: lista roślin, baza roślin, gatunek, nazwa botaniczna, nazwa zwyczajowa, paleta roślin, lista szkółki, strefa mrozoodporności, csv, import roślin, eksport roślin, moje rośliny, lista drzew, lista krzewów, biblioteka roślin
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Sekcja **Rośliny** lewego panelu zawiera wszystkie rośliny, które możesz umieścić. Kliknij roślinę, aby zobaczyć jej rozmiary i ustawić ją jako roślinę, której używają **Roślina**, **Rabata** i **Żywopłot**.

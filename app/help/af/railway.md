@@ -2,7 +2,7 @@
 title: Ontwerp 'n spoorbaan
 summary: Maak 'n belyning 'n spoorweg: spoorooorgange (klotoïde, kubiese parabool, Bloss, Helmert, sinus-halfgolf, sinus), verhoging by elke kurwe met sy ewewigsverhoging, verhogingstekort en -oorskot, verhoging- en spoorgeometrie-perke as waarskuwings, wissels en kruisverbindings volgens stasie, 'n vryruimte-omhulsel wat langs die lyn gevee word, en 'n spoorbaan met rels, dwarslêers en 'n ballasbed wat as die koridor gebou word, in plan, snitte, profiel, 3D en hoeveelhede.
 keywords: spoorweg, spoor, spoorlyn, spoorbaan, trein, metro, tram, verhoging, superverhoging, verhogingstekort, verhogingsoorskot, ewewigsverhoging, oorgang, oorgangskurwe, klotoïde, kubiese parabool, bloss, helmert, sinus-halfgolf, kosinus, spoorwydte, standaard spoorwydte, breë spoorwydte, meterspoor, smalspoor, dwarslêer, dwarsbalk, ballas, onderballas, formasie, kant, spoorhartafstand, 60E1, 54E1, UIC60, 115RE, 136RE, verhogingshelling, verandering van verhoging, wissel, wissels, kruisverbinding, hartstuk, hartstuknommer, lei, sluitkurwe, afbuigspoed, speling, vryruimte-omhulsel, struktuurwydte, laaiwydte, kinematiese omhulsel, perron, perronspleet, spoorafstand, helling, vertikale kurwe, minimum radius, LandXML-verhoging
-from: 99de9745
+from: f67a6f13
 ---
 
 Enige belyning kan 'n spoorbaan wees. Die kurwes daarvan kry dan spoorooorgange en 'n verhoging (die rels se superverhoging), en die koridor word as 'n spoorbaan gebou: rels op dwarslêers op 'n ballasbed, gegradeer in die grond soos 'n pad. Wissels en kruisverbindings word volgens stasie daarop geplaas, en 'n vryruimte-omhulsel kan langs die lyn gevee word en teen wat langs die spoor staan, nagegaan word.

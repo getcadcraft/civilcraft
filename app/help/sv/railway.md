@@ -2,7 +2,7 @@
 title: Projektera ett järnvägsspår
 summary: Gör en linjeföring till en järnväg: spårövergångar (klotoid, kubisk parabel, Bloss, Helmert, sinus halvvåg, sinus), överhöjning i varje kurva med dess jämviktsöverhöjning, överhöjningsbrist och överskott, gränser för överhöjning och spårgeometri som varningar, växlar och spårförbindelser per station, en fri profil som sveps längs linjen och ett spår med räler, sliprar och en ballastbädd byggt som korridor, i plan, sektioner, längdprofil, 3D och mängder.
 keywords: järnväg, räl, järnvägsspår, spår, tåg, tunnelbana, spårvagn, överhöjning, överhöjningsbrist, överhöjningsöverskott, jämviktsöverhöjning, övergång, övergångskurva, klotoid, kubisk parabel, Bloss, Helmert, sinus halvvåg, cosinus, spårvidd, normalspår, bredspår, meterspår, smalspår, sliper, ballast, underballast, banvall, bankett, spåravstånd, 60E1, 54E1, UIC60, 115RE, 136RE, överhöjningens lutning, förändringshastighet för överhöjning, växel, tungspets, hjärtstycke, hjärtstyckesnummer, spårförbindelse, ledlängd, avslutningskurva, hastighet genom växeln, fri profil, konstruktionsprofil, perrong, perrongkant, spåravstånd, lutning, vertikalkurva, minsta radie, LandXML-överhöjning
-from: 99de9745
+from: f67a6f13
 ---
 
 Vilken linjeföring som helst kan bli ett järnvägsspår. Dess kurvor får då spårövergångar och en överhöjning (rälernas överhöjning), och dess korridor byggs som ett spår: räler på sliprar på en ballastbädd, planerat in i marken som en väg. Växlar och spårförbindelser läggs på den per station, och en fri profil kan sveps längs den och kontrolleras mot det som står bredvid spåret.

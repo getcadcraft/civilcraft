@@ -2,7 +2,7 @@
 title: Istutatud alad: murud, istutusalad, heinamaad, maakate
 summary: Istutatud alad objektidena, millel on kihtide ülesehitus (pealmine muld, multš, membraan, servis), taimesegu ja valikuline lõplik kõrgusmärk; need lõikuvad ise kivisillutise, müüride ja trepiastmete ümber ning annavad netopindala, mahud, servise pikkuse ja taimede arvu.
 keywords: istutatud ala, muru, mururull, istutusala, piiripeenar, heinamaa, maakate, pealmine muld, multš, membraan, umbrohutõke, servis, lõplik kõrgusmärk, kogused, netopindala, lõikamine
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Areas}} haljastuse grupis joonistab **murul**, **istutusala**, **heinamaa** või **maakatte**: klõpsa selle nurki ja vajuta {{key:Enter}}. Istutusala või maakate algab taimega, mis on valitud jaotises Taimed; murul taimi ei ole.

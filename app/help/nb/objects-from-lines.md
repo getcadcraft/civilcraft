@@ -2,7 +2,7 @@
 title: Objekter fra linjer, med koblingen beholdt
 summary: Lag belegning, et plantet område, en bed, en hekk, en sti, en mur, en kantstein, trapper, en rampe, en plattform, en grøft eller en formlinje fra en linje; den følger når linjen flyttes, til du bryter koblingen.
 keywords: fra en linje, tegningslinjer, DWG, DXF, kobling, koblet, følg, regenerer, bryt koblingen, formlinje, formlinje fra tegningslinjer, importert lag, kontur, supercad studio, tegningslinje
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Fra en linje}} (Landskap › {{ui:Mer}}): klikk en formlinje, eller en linje eller kontur fra et importert DWG/DXF-lag. En lukket linje kan lage belegning, en plen, en plantet bed, en eng, bakkedekke, en bed eller en plattform; en åpen linje en sti, en mur, en kantstein, trapper (dens første og siste punkt), en rampe, en hekk eller en grøft. Begge typer kan lage en **formlinje**, unntatt en formlinje selv.

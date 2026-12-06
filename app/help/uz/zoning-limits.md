@@ -2,7 +2,7 @@
 title: Massalarni siz kiritgan zonalash chegaralari bilan tekshirish
 summary: Uchastkaning chekinishlarini qator-qator, balandlik chegarasini, osmon tekisligini, qavat maydoni nisbati va qoplashni kiriting, planda qurilish mumkin boʻlgan qobiqni koʻring va qaysi massa qaysi chegarani buzayotganini oʻqing.
 keywords: zonalash, chekinish, chekinishlar, old, yon, orqa, qobiq, qurilish mumkin boʻlgan maydon, balandlik chegarasi, osmon tekisligi, qavat maydoni nisbati, FAR, qoplash, uchastka, parcel, nizom, kod tekshiruvi
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft ichida zonalash kodi yoʻq.** U hech qanday shaharning qoidalarini bilmaydi va ularning kutubxonasini taqdim etmaydi. Bu sahifadagi har bir raqam siz kiritadigan raqam boʻlib, uni oʻz nizomingizdan olasiz, va har bir natija oʻlchov siz kiritgan chegaralarga nisbatan bajarilganini aytadi. Bu uchastka chegaralari binoni qanday shakllantirishini koʻrish usuli, loyihaning ruxsat etilgan yoki etilmaganligi haqida hukm emas.

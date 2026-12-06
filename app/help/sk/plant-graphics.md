@@ -2,7 +2,7 @@
 title: Grafika rastlín podľa mierky, vlastné značky a 3D rastliny
 summary: Ako sa rastliny kreslia v pôdoryse pri každej mierke výkresu a úrovni detailu a ako záznam rastliny dostane vlastnú značku (SVG alebo blok DXF/DWG) a vlastný 3D model (OBJ, STL alebo GLB).
 keywords: grafika rastlín, značka rastliny, značka podľa mierky, úroveň detailu, podrobnosť, jednoduchý kruh, obrys, podrobná značka, vlastná značka, blok, svg, dxf, dwg, 3D rastlina, vlastný 3D model, obj, stl, glb, gltf, model stromu, rastliny v 3D
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Značky v pôdoryse podľa mierky

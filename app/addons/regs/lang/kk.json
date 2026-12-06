@@ -106,6 +106,8 @@
   "regs.auth.community": "Қауымдастық",
   "regs.where.egress": "Эвакуация есігі",
   "regs.where.guard": "Қоршау",
+  "regs.where.door": "Есік",
+  "regs.where.ramp": "Пандус",
   "regs.sheet.button": "Код қорытындысы парағы",
   "regs.sheet.title": "Код қорытындысы",
   "regs.sheet.file": "код қорытындысы",

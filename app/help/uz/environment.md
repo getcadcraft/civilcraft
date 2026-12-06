@@ -2,7 +2,7 @@
 title: Soya, quyosh hosildorligi va tashqi qulaylik
 summary: Bino massalari bir kun yoki mavsum davomida tashlagan soyani tekshiring va uni animatsiyada koʻring. Tomlar va devorlardagi quyosh panellari tipik yilda qancha elektr berishini hisoblang, bino yonidagi koʻchaning qulayligini koʻring (UTCI) va piyodalar uchun shamol qulayligining dastlabki bahosini oling.
 keywords: soya tadqiqi, soya, quyosh soatlari, animatsiya, quyosh, PV, fotoelektrik, panellar, hosildorlik, kWh, EPW, ob-havo fayli, UTCI, issiqlik qulayligi, tashqi qulaylik, issiqlik stressi, shamol
-from: 96e7af4d
+from: b7480f1d
 ---
 
 **Atrof-muhit** boʻlimi massaning **Xususiyatlari** ichida **Quyosh soatlari** ostida joylashgan. U chizgan massalaringizni binolar sifatida ishlatadi.

@@ -2,7 +2,7 @@
 title: LandXML: okufundwayo nokubhalwayo
 summary: Izakhi nezici ze-LandXML 1.2 ezifundwa futhi ezibhalwa yi-CivilCraft, ngesakhi ngesakhi, nakho konke okudlulayo.
 keywords: landxml, xml, cgpoints, surface, tin, breaklines, boundary, alignment, coordgeom, profile, profalign, pvi, paracurve, pipenetworks, struct, pipe, planfeatures, planfeature, umugqa wesici, isikimu
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft ibhala i-LandXML 1.2 ngesikhala esisemthethweni negama lesakhiwo sokuqinisekisa. Ifunda noma yiliphi ifayela eliyi-root element yalo ingu-`LandXML` futhi ithatha izakhi ezingezansi ngamagama awo (izinhlobo zamagama esikhala zincezwa; inguqulo ayihlolwa). Umfundi wayo we-XML wamukela izinhlobo ezinhlanu ezijwayelekile zama-entity nezinkomba zezinhlamvu ezinezinombolo; ayikaze ilayishe DTD noma ifayela langaphandle. Ngezinyathelo, bona [Hlanganisa nge-LandXML](topic:landxml).

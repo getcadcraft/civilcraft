@@ -2,7 +2,7 @@
 title: Zadání polygonového pořadu a jeho vyrovnání pravidlem kompasu
 summary: Zadejte úhly nebo směrníky a délky, zkontrolujte úhlový a délkový uzávěr a přesnost, vyrovnejte pravidlem kompasu a přidejte stanoviště jako body zaměření nebo smyčku jako parcelu.
 keywords: polygonový pořad, uzavřený pořad, smyčka, úhly vpravo, zpětná záměra, směrníky, délky, uzávěr, odchylka uzávěru, přesnost, pravidlo kompasu, bowditch, vyrovnání, zaměření
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Polygonový pořad je řada měřených úseků: na každém stanovišti úhel (nebo směrník) a délka k dalšímu. Klikněte na **Zadat polygonový pořad** v části **Polygonový pořad** v pravém panelu, když nic není vybráno.

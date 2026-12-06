@@ -10,7 +10,7 @@ Sanitary design flows work on the [pipe network](topic:pipe-network) when its {{
 
 ## Enter what comes in
 
-1. Select a manhole. Under **Sanitary design flows**, type the {{ui:People entering here}} and the {{ui:Area entering here}} (hectares in a metre project, acres in a feet project).
+1. Select a manhole. Under **Sanitary design flows**, type the {{ui:People entering here}} and the {{ui:Area entering here}} (hectares in a meter project, acres in a feet project).
 2. For shops, offices or industry, type equivalent people: the area times the people per hectare (or acre) your agency uses. The area counts for infiltration either way.
 3. Repeat for each manhole where a street or a lot connects. A manhole where nothing connects keeps both at 0.
 
@@ -20,8 +20,8 @@ Each pipe carries everything that enters at its upper manhole and above it. Sele
 
 | Setting | What it means |
 |---|---|
-| {{ui:Flow per person}} | the average flow of one person a day: litres (metre project) or US gallons (feet project) |
-| {{ui:Infiltration}} | groundwater that leaks in: litres per second per hectare, or gallons a day per acre |
+| {{ui:Flow per person}} | the average flow of one person a day: liters (meter project) or US gallons (feet project) |
+| {{ui:Infiltration}} | groundwater that leaks in: liters per second per hectare, or gallons a day per acre |
 | {{ui:Peaking factor}} | Harmon, 1 + 14 / (4 + √P), or Babbitt, 5 / P^0.2, with P the population in thousands |
 | {{ui:Peaking factor at least}} / {{ui:Peaking factor at most}} | the factor is held between these two |
 | {{ui:Manning n}} | for capacity and velocity |

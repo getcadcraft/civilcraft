@@ -2,7 +2,7 @@
 title: Rekod tumbuhan, kultivar dan saiz bekalan
 summary: Senarai tumbuhan projek anda sendiri sebagai jadual: kultivar, saiz bekalan (bekas, bebola akar, lilitan, batang bebas), ketumpatan, nota spesifikasi, CSV masuk dan keluar; setiap tumbuhan yang diletakkan menamakan saiz; simbol tumbuhan mengikut skala dan simbol serta model 3D sendiri anda.
 keywords: jadual tumbuhan, pangkalan data tumbuhan, kultivar, varieti, saiz bekalan, bekas, bebola akar, akar bebola, akar terdedah, lilitan, batang bebas, ketumpatan, tumbuhan per meter persegi, spesifikasi, nota spesifikasi, simbol tumbuhan, blok, simbol sendiri, tumbuhan 3D, tahap perincian, skala
-from: 12251beb
+from: 45a1647d
 ---
 
 Buka {{ui:Plant table}} daripada menu {{ui:More}} kumpulan Landskap, atau daripada bahagian Tumbuhan. Setiap baris ialah rekod tumbuhan dalam senarai projek ini sendiri (rekod daripada senarai tumbuhan disalin apabila anda menambahnya). Setiap suntingan diperiksa seperti fail yang diimport, dan ia merupakan satu langkah buat asal.

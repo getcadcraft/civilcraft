@@ -2,7 +2,7 @@
 title: IFC eksportas ir importas
 summary: Išsaugokite visą projektą kaip vieną IFC failą IFC 4.3, IFC4 ar IFC2x3 (trasos, keliai, žemės darbai, paviršiai, sienos, vamzdžiai), ir atidarykite IFC failus jų trasoms ir paviršiams.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, trasa, ifcalignment, kelias, ifcroad, žemės darbai, tin, pristatomas rezultatas, viešieji pirkimai, eksportuoti ifc, importuoti ifc
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC yra atvirasis keitimosi formatas, kurio daugelis viešųjų klientų reikalauja kaip pristatomo rezultato. CivilCraft įrašo visą projektą į vieną IFC failą ir nuskaito trasas bei paviršius iš IFC failų.

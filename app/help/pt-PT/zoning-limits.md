@@ -2,7 +2,7 @@
 title: Verificar volumes contra os limites de zonamento que escreve
 summary: Escreva os recuos de um lote linha a linha, um limite de altura, um plano de exposição ao céu, um coeficiente de utilização e uma ocupação, veja a envolvente edificável no plano e leia que volumes ultrapassam que limites.
 keywords: zonamento, recuo, recuos, frente, lateral, fundo, envolvente, área edificável, limite de altura, plano de exposição ao céu, coeficiente de utilização, FAR, ocupação, lote, parcela, regulamento municipal, verificação de código
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **O CivilCraft não tem nenhum código de zonamento.** Não conhece as regras de nenhuma cidade e não inclui uma biblioteca delas. Cada número desta página é um que escreve, tirado do seu próprio regulamento municipal, e cada resultado indica que foi medido contra os limites que escreveu. É uma forma de ver como os limites de um lote moldam um edifício, não uma decisão sobre se um projeto é permitido.

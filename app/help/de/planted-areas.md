@@ -2,7 +2,7 @@
 title: Bepflanzte Flächen: Rasen, Beete, Wiesen, Bodendecker
 summary: Bepflanzte Flächen als Objekte mit Aufbau (Oberboden, Mulch, Vlies, Randeinfassung), einer Pflanzenmischung und optional einer fertigen Höhe; sie schneiden sich selbst um Pflaster, Mauern und Stufen aus und liefern Nettofläche, Volumen, Länge der Randeinfassung und Pflanzenzahlen.
 keywords: bepflanzte Fläche, Rasen, Beet, Rabatte, Wiese, Bodendecker, Oberboden, Mulch, Vlies, Unkrautvlies, Randeinfassung, fertige Höhe, Mengen, Nettofläche, ausschneiden
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Flächen}} in der Gruppe Landschaft zeichnet einen **Rasen**, ein **bepflanztes Beet**, eine **Wiese** oder einen **Bodendecker**: Klicken Sie auf die Ecken und drücken Sie {{key:Enter}}. Ein Beet oder ein Bodendecker beginnt mit der Pflanze, die im Bereich Pflanzen gewählt ist; ein Rasen hat keine Pflanzen.

@@ -8,8 +8,9 @@
  *   { format: 'cadcraft-finishes', version: 1,
  *     finishes: [{ id, name, kind: 'tile' | 'sheet' | 'coat' | 'board', thickness, code?,
  *                  tile?: { length, width, joint, waste (percent) },            only for kind 'tile'
+ *                  rolls?: { width, length, repeat, match, trim },                only for kind 'sheet' sold in rolls (rolls.js)
  *                  substrate?: { name, thickness } }…],                           what goes under it (screed, backing board, plaster)
- *     rooms: { <room key>: { floor?: finish id, walls?: finish id, ceiling?: finish id, skirting?: { name, height } } },
+ *     rooms: { <room key>: { floor?: finish id, walls?: finish id, ceiling?: finish id, skirting?: { name, height }, start?: edge number the paper starts on (0 = the first) } },
  *     zones: [{ id, name, room: <room key>, surface: 'wall' | 'floor' | 'ceiling', finish: finish id,
  *               from, to,            wall zone: a band between two heights above the floor, on …
  *               walls?: [wall key…], … these walls of the room (none = every wall of the room)
@@ -41,6 +42,7 @@
  *                  from, to, length, gross, deductions, net, tiles, substrate, volume, openings: [id…] }…]
  *       totals = [{ finish, name, kind, net, tiles: { whole, cut, order, estimated } | null, substrate: { name, volume } | null, volume, rows }…]
  */
+import { cleanRolls } from './rolls.js';
 import { measure, wallSide, outlineArea, addMeasures, deducts } from './rules.js';
 
 export const FINISH_FORMAT = 'cadcraft-finishes';
@@ -80,6 +82,11 @@ export function cleanFinishes(raw) {
       if (!plain(t) || !pos(t.length, 1e5) || !pos(t.width, 1e5) || !zeroPos(t.joint ?? 0, 1e3) || !zeroPos(t.waste ?? 0, 100)) { bad('finish_tile', at); continue; }
       out.tile = { length: t.length, width: t.width, joint: t.joint ?? 0, waste: t.waste ?? 0 };
     }
+    if (f.rolls !== undefined && f.rolls !== null) {
+      const ro = f.kind === 'sheet' ? cleanRolls(f.rolls) : null;
+      if (!ro) { bad('finish_rolls', at); continue; }
+      out.rolls = ro;   // written only when set: a project saved before reads as it did
+    }
     if (f.substrate !== undefined && f.substrate !== null) {
       const s = f.substrate;
       if (!plain(s) || !tidy(s.name, LIMITS.name) || !pos(s.thickness, 1e4)) { bad('finish_substrate', at); continue; }
@@ -101,6 +108,9 @@ export function cleanFinishes(raw) {
     if (r.skirting !== undefined && r.skirting !== null) {
       if (plain(r.skirting) && tidy(r.skirting.name, LIMITS.name) && pos(r.skirting.height, 1e4)) out.skirting = { name: tidy(r.skirting.name, LIMITS.name), height: r.skirting.height };
       else bad('room_skirting', at);
+    }
+    if (r.start !== undefined && r.start !== null && r.start !== 0) {
+      if (Number.isInteger(r.start) && r.start > 0 && r.start < 1e4) out.start = r.start; else bad('room_start', at);   // the edge the paper starts on
     }
     if (Object.keys(out).length) doc.rooms[k] = out;
   }

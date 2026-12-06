@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** node lib/mep-route/test/refrigerant.mjs — MEP.4 refrigerant pairs (refrigerant.js): geometry, kits, limits. No product data. */
-import { planRefrigerant, offsetPath, lateral0 } from '../refrigerant.js';
+import { planRefrigerant, offsetPath, lateral0, stackedLateral } from '../refrigerant.js';
 import { legsOf } from '../route.js';
 let good = 0, bad = 0;
 const ok = (c, label, detail = '') => { if (c) good++; else bad++; console.log((c ? '  ok   ' : '  FAIL ') + label + (!c && detail ? ' (' + detail + ')' : '')); };
@@ -58,5 +58,12 @@ const ur = e4.runs.filter((x) => x.terminal === 'u1');
 ok(ur.length === 2 && ur.some((r) => hit(r, [6000, 1020, 2400])) && ur.some((r) => hit(r, [6000, 980, 2400])), 'unit u1: both its lines end on its two ports');
 const tooClose = planRefrigerant({ ...O, outdoor: { ...O.outdoor, ports: P0 }, rules: { ...rules, minLeg: 64 } });
 ok(tooClose.notes.includes('port-offset') && !tooClose.runs.filter((x) => x.role === 'trunk').slice(0, 2).some((r) => hit(r, P0.liquid)), 'a port only 20 mm off the pair is left centred when the host\'s minLeg is 64 (note port-offset)');
+// 0.13 MEP.4: ports one above the other turn the pair upright, so both lines end on their ports with no stub
+const stackP = { liquid: [0, 0, 2480], gas: [0, 0, 2400] };
+const e5 = planRefrigerant({ ...O, outdoor: { ...O.outdoor, ports: { liquid: [O.outdoor.p[0], O.outdoor.p[1], O.outdoor.p[2] + 80], gas: [O.outdoor.p[0], O.outdoor.p[1], O.outdoor.p[2]] } }, rules });
+const st = e5.runs.filter((x) => x.role === 'trunk').slice(0, 2), gz = st.find((r) => r.line === 'gas'), lz = st.find((r) => r.line === 'liquid');
+ok(gz && lz && Math.abs(lz.points[0][2] - gz.points[0][2]) > 20 && Math.abs(lz.points[0][0] - gz.points[0][0]) < 1e-6 && Math.abs(lz.points[0][1] - gz.points[0][1]) < 1e-6, 'ports one above the other: the pair starts upright (liquid over gas, same plan point)', [lz?.points[0], gz?.points[0]]);
+ok(!e5.notes.includes('port-stub') && !e5.notes.includes('port-lines-crossed'), 'and the lines reach those ports without a stub or crossing', e5.notes);
+ok(stackedLateral([[0, 0, 0], [1000, 0, 0]], stackP)?.[2] === 1 && stackedLateral([[0, 0, 0], [0, 0, 1000]], stackP) === null && stackedLateral([[0, 0, 0], [1000, 0, 0]], { liquid: [0, 40, 0], gas: [0, 0, 0] }) === null, 'stackedLateral: upright for stacked ports on a level leg, null for a rising leg or side-by-side ports');
 console.log((bad ? 'FAILED ' : 'passed ') + good + ' / ' + (good + bad));
 process.exit(bad ? 1 : 0);

@@ -2,7 +2,7 @@
 title: Esporta il sito in 3D
 summary: Salvare ciò che mostra la vista 3D come file GLB o OBJ per altri programmi 3D, in metri con Y verso l'alto, attorno a un'origine locale registrata nel file.
 keywords: glb, gltf, obj, esportazione 3d, esporta 3d, esportazione modello, motore di gioco, visualizzazione, visualizzatore 3d, metri, y verso l'alto, origine, origine locale, state plane
-from: 07d23992
+from: 34696380
 ---
 
 La vista 3D esporta ciò che mostra come modello 3D che un altro programma può aprire: un visualizzatore 3D, un programma di modellazione, un motore di gioco o uno strumento di visualizzazione.

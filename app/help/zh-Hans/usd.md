@@ -2,7 +2,7 @@
 title: 将三维场地导出为 USD
 summary: 以真实比例和真实坐标，将三维场地视图（曲面、线、路线、管道和测量点）写出为 USD。
 keywords: usd, usda, usdc, usdz, OpenUSD, 导出, 三维, 场地, 曲面, 路线, 测量点, 坐标, 场景组装
-from: e7be08ec
+from: 4dc192f0
 ---
 
 在三维视图中，{{ui:USD}}位于{{ui:GLB}}和{{ui:OBJ}}旁边，它会将视图中显示的内容写为 USD。

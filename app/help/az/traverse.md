@@ -2,7 +2,7 @@
 title: Poliqon daxil et və kompas qaydası ilə tənzimlə
 summary: Sahə bucaqlarını və ya istiqamətləri və məsafələri yazın, bucaq və xətti bağlanmanı və dəqiqliyi yoxlayın, kompas qaydası ilə tənzimləyin və stansiyaları planalma nöqtələri kimi, döngəni isə parsel kimi əlavə edin.
 keywords: poliqon, qapalı poliqon, döngə, sağ bucaqlar, arxa baxış, istiqamətlər, məsafələr, bağlanma, bağlanma xətası, dəqiqlik, kompas qaydası, bowditch, tənzimləmə, planalma
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Poliqon ölçülmüş xətlər silsiləsidir: hər stansiyada bir bucaq (və ya istiqamət) və növbəti stansiyaya bir məsafə. Heç nə seçilmədikdə sağ paneldə **Poliqon** altında **Poliqon daxil et** düyməsini basın.

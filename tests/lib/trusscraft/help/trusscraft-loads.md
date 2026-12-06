@@ -29,4 +29,4 @@ Each **combination** row multiplies the cases by factors you type, with its own 
 
 ## Your own tables
 
-Load a **species table** (CSV or JSON: id, label, Ft, Fc, E, Emin and optionally Fb and Fcp, in MPa) to replace the typical values. Load a **connector plate table** (CSV or JSON: id, w, h, kN, optionally a label line `# label: name`) and the joint schedule uses it, marked as yours; until then every plate is labelled "Placeholder, not a manufacturer value". TrussCraft never invents a capacity: a joint larger than the biggest plate in the table says so.
+Load a **species table** (CSV or JSON: id, label, Ft, Fc, E, Emin and optionally Fb and Fcp, in MPa) to replace the typical values. Load a **connector plate table** (CSV or JSON: id, w, h, kN, optionally a label line `# label: name`) and the joint schedule uses it, marked as yours; until then every plate is labeled "Placeholder, not a manufacturer value". TrussCraft never invents a capacity: a joint larger than the biggest plate in the table says so.

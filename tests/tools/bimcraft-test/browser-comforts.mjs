@@ -11,6 +11,7 @@
  *   4   a gable dormer put on a roof face with the Dormer tool
  *   5   a spiral stair with the Stair tool
  *   6, 7  interior elevations, dimensions and tags (when built)
+ *   8   door and window tag shapes and second lines (MW.47): box / circle / hexagon / pill, size, type, a property; saved and reopened
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -40,9 +41,9 @@ const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', adminPh
 const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const problems = [];
 let ctx = null, page = null;
-async function fresh() {
+async function fresh(viewport = { width: 1440, height: 900 }) {
   if (ctx) await ctx.close();
-  ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  ctx = await browser.newContext({ viewport, acceptDownloads: true });
   await ctx.addCookies([{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
   page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
@@ -334,6 +335,132 @@ try {
     ok(await page.$eval('[data-sh-stage]', (x) => />W1</.test(x.innerHTML)), 'New sheet › Interior elevations: a room\'s north wall placed, with the window\'s tag W1');
     await shot('6-02-own-sheet');
     await page.click('[data-sh-dialog] button[value="cancel"]');
+  }
+
+  if (want(8)) {
+    console.log('== 8: door and window tag shapes and second lines (MW.47)');
+    await fresh({ width: 1900, height: 1500 });
+    await newBuilding('TagShapes', 2);
+    // the room and its openings put in through the app's own operations (a click-drawn room depends on the panel layout)
+    const made = await page.evaluate(async () => {
+      const base = [...document.scripts].map((s) => s.src).find((u) => /bimcraft\.js/.test(u)).replace(/bimcraft\.js.*$/, '');
+      const OPS = await import(base + 'model-ops.js'), OD = await import(base + 'model-openings.js');
+      const A = window.bimcraftComforts.api, S = window.bimcraftPlan.state, lv = S.data.levels;
+      const P = [[0, 0], [4000, 0], [4000, 3000], [0, 3000]];
+      A.commit(OPS.drawWalls({ storey: lv[0].guid, segs: P.map((p, i) => ({ a: p, b: P[(i + 1) % 4] })), typeKey: 'ext-2x6', topLevel: lv[1].guid }), { label: 'Room', verb: 'added' });
+      return { win: Object.keys(OD.WINDOW_TYPES || {}), door: Object.keys(OD.DOOR_TYPES || {}) };
+    });
+    await settled();
+    const wallAt = (y) => page.evaluate((y) => window.bimcraftPlan.state.data.walls.find((w) => Math.abs(w.a[1] - y) < 1 && Math.abs(w.b[1] - y) < 1).guid, y);
+    const put = async (wall, kind, offset, width) => {
+      await page.evaluate(async ([wall, kind, offset, width]) => {
+        const base = [...document.scripts].map((s) => s.src).find((u) => /bimcraft\.js/.test(u)).replace(/bimcraft\.js.*$/, '');
+        const OPS = await import(base + 'model-ops.js'), OD = await import(base + 'model-openings.js');
+        const list = kind === 'door' ? OD.DOOR_TYPES : OD.WINDOW_TYPES;
+        const key = Array.isArray(list) ? (list[0].key || list[0]) : Object.keys(list)[0];
+        window.bimcraftComforts.api.commit(OPS.placeOpening({ wall, typeKey: key, offset, width, height: kind === 'door' ? 2100 : 1500, sill: kind === 'door' ? 0 : 900 }), { label: kind, verb: 'added' });
+      }, [wall, kind, offset, width]);
+      await settled();
+    };
+    await put(await wallAt(0), 'door', 1300, 900);
+    const north = await wallAt(3000);
+    await put(north, 'window', 800, 1200);
+    await put(north, 'window', 2400, 1200);
+    const k8 = await page.evaluate(() => window.bimcraftComforts.api.kb());
+    const sp8 = await page.evaluate(() => window.bimcraftPlan.state.data.derived.spaces[0]?.id);
+    await page.click('[data-mtool="select"]');
+    await shot('8-00-placed');
+    console.log('  openings placed: ' + (await page.evaluate(() => window.bimcraftPlan.state.data.openings.map((o) => o.kind + ':' + o.mark).join(', '))));
+    // the interior elevations' svg, read and closed
+    const ie = async () => {
+      await pick(k8 + sp8);
+      await page.waitForSelector('[data-mp-intel]');
+      await page.click('[data-mp-intel]');
+      await page.waitForSelector('dialog[data-cf-ie][open]');
+      const svg = await page.$eval('[data-cf-iestage]', (x) => x.innerHTML);
+      return svg;
+    };
+    const closeIe = async () => { await page.click('[data-cf-ieclose]'); };
+    // vertices of the shape drawn behind a mark, the texts after it (up to the next mark's fill)
+    const tagOf = (svg, mark) => {
+      const re = /<path[^>]*d="([^"]*)"><\/path><polyline[^>]*stroke-width="0.2"[^>]*><\/polyline>(<polyline[^>]*stroke-width="0.1"[^>]*><\/polyline>)?((?:<text[^>]*>[^<]*<\/text>){1,2})/g;
+      for (const m of svg.matchAll(re)) { const texts = [...m[3].matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((x) => x[1]); if (texts[0] === mark) return { verts: (m[1].match(/L/g) || []).length, texts: m[2] ? texts.slice(0, 2) : [texts[0]], rules: m[2] ? 1 : 0 }; }
+      return null;
+    };
+    const openAnno = async () => {
+      if (!(await page.isVisible('[data-pb-anno]'))) { await page.click('section.bc-sec:has([data-pb-anno]) [data-af="closed"]'); await page.waitForSelector('[data-pb-anno]', { state: 'visible', timeout: 10000 }); }
+      await page.click('[data-pb-anno]');
+      await page.waitForSelector('dialog[data-anno-dialog][open]');
+    };
+    const setStyle = async (door, win) => {
+      await openAnno();
+      await page.selectOption('[data-tag-shape="door"]', door[0]); await page.selectOption('[data-tag-second="door"]', door[1]);
+      await page.selectOption('[data-tag-shape="window"]', win[0]); await page.selectOption('[data-tag-second="window"]', win[1]);
+      await page.click('[data-anno-ok]');
+      await settled();
+      await page.waitForFunction(() => !document.querySelector('dialog[data-anno-dialog][open]'));
+    };
+    // 1: as before
+    let svg = await ie();
+    let d1 = tagOf(svg, 'D1'), w1 = tagOf(svg, 'W1');
+    await shot('8-01-before');
+    ok(d1 && d1.verts === 4 && w1 && w1.verts === 6 && d1.texts.length === 1, '1. before any change: door mark in a box, window mark in a hexagon, one line each', JSON.stringify([d1, w1]) + ' ' + svg.slice(Math.max(0, svg.indexOf('>D1<') - 700), svg.indexOf('>D1<') + 20));
+    ok(!/CadCraft_TagStyle/.test(await saveText()), '1. nothing is written to the file until the style is set');
+    await closeIe();
+    // 2: door circle
+    await setStyle(['circle', ''], ['hex', '']);
+    svg = await ie(); d1 = tagOf(svg, 'D1'); await shot('8-02-door-circle');
+    ok(d1 && d1.verts === 24, '2. Door tags = Circle: the door mark is in a circle on the sheet', JSON.stringify(d1));
+    const [dl8] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('[data-cf-iepdf]')]);
+    ok(fs.readFileSync(await dl8.path()).slice(0, 5).toString() === '%PDF-', '2. PDF of the sheet is made with the new style');
+    await closeIe();
+    // 3: window pill, size
+    await setStyle(['circle', ''], ['pill', 'size']);
+    svg = await ie(); const wp = tagOf(svg, 'W1'), wq = tagOf(svg, 'W2'); await shot('8-03-window-pill-size');
+    ok(wp && wq && wp.verts === 26 && wp.rules === 1 && /^\d+ × \d+$/.test(wp.texts[1] || ''), '3. window tags are pills in two tiers: mark above, size below', JSON.stringify([wp, wq]));
+    ok(!!wp && !!wq && wq.verts === 26, '3. both windows are pills');
+    await closeIe();
+    // 4: type name (cut when long)
+    await setStyle(['circle', 'type'], ['pill', 'type']);
+    svg = await ie(); const wt = tagOf(svg, 'W1'); await shot('8-04-type');
+    ok(wt && wt.texts.length === 2 && wt.texts[1].length > 0, '4. second line = Type name shows the type', JSON.stringify(wt));
+    await closeIe();
+    // 5: a property defined as a tag; one window has it, the other not
+    const prop = await page.evaluate(async () => {
+      const src = [...document.scripts].map((s) => s.src).find((u) => /bimcraft\.js/.test(u)) || '';
+      const base = src.replace(/bimcraft\.js.*$/, '');
+      const T = await import(base + 'tags.js');
+      const A = window.bimcraftComforts.api, e = A.ed();
+      const guids = A.S.data.openings.filter((o) => o.kind === 'window').map((o) => o.guid);
+      const defs = [{ name: 'Fire rating', kind: 'text', values: [], classes: [], note: '' }];
+      A.commit(T.saveDefsOp(defs, {}), { label: 'defs', verb: 'changed' });
+      A.commit(T.tagOp([guids[0]], { 'Fire rating': '60 min' }), { label: 'tag', verb: 'changed' });
+      return guids.length;
+    });
+    await settled();
+    await setStyle(['circle', ''], ['pill', 'p:CadCraft_Tags.Fire rating']);
+    svg = await ie(); const f1 = tagOf(svg, 'W1'), f2 = tagOf(svg, 'W2'); await shot('8-05-property');
+    const withIt = [f1, f2].filter((x) => x && x.texts.length === 2 && x.texts[1] === '60 min'), without = [f1, f2].filter((x) => x && x.texts.length === 1);
+    ok(prop === 2 && withIt.length === 1 && without.length === 1, '5. second line = Fire rating: the tagged window shows its value, the other the mark only', JSON.stringify([f1, f2]));
+    await closeIe();
+    // 6: save, reopen
+    await setStyle(['circle', 'size'], ['pill', 'p:CadCraft_Tags.Fire rating']);
+    const txt8 = await saveText();
+    ok(/CadCraft_TagStyle/.test(txt8), '6. the choice is written in the file (CadCraft_TagStyle)');
+    fs.writeFileSync('/tmp/mw47-tagshapes.ifc', txt8);
+    await page.setInputFiles('[data-file]', '/tmp/mw47-tagshapes.ifc');
+    await page.waitForSelector('dialog[aria-labelledby="bc-unsaved-h"]', { timeout: 8000 }).then(() => page.click('dialog[aria-labelledby="bc-unsaved-h"] button[value="discard"]')).catch(() => {});
+    await waitStatus(/pened/).catch(async () => { console.log('  note: status after open: ' + (await page.textContent('[data-status]'))); });
+    await page.waitForTimeout(2500);
+    if (!(await page.evaluate(() => !!window.bimcraftPlan?.state?.on))) await page.click('[data-model-toggle]');
+    await page.waitForFunction(() => window.bimcraftPlan?.state?.data?.walls?.length === 4, null, { timeout: 90000 });
+    await settled();
+    await openAnno();
+    const got = await page.evaluate(() => ['door', 'window'].map((n) => [document.querySelector(`[data-tag-shape="${n}"]`).value, document.querySelector(`[data-tag-second="${n}"]`).value]));
+    ok(JSON.stringify(got) === JSON.stringify([['circle', 'size'], ['pill', 'p:CadCraft_Tags.Fire rating']]), '6. reopened: the choices are kept', JSON.stringify(got));
+    await page.click('[data-anno-ok]', { trial: true }).catch(() => {});
+    await page.keyboard.press('Escape');
+    fs.rmSync('/tmp/mw47-tagshapes.ifc', { force: true });
   }
 
   const real = problems.filter((p) => !/favicon|ERR_ABORTED/.test(p));

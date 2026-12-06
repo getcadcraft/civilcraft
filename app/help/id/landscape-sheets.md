@@ -2,7 +2,7 @@
 title: Lembar lanskap
 summary: Denah penanaman, grading, dan irigasi beserta legendanya, serta lembar detail berisi potongan dinding, susunan perkerasan, dan anak tangga, sebagai satu PDF dari lembar CivilCraft sendiri.
 keywords: lembar lanskap, denah penanaman, denah grading, denah irigasi, legenda, daftar tanaman, detail, potongan dinding, detail perkerasan, anak tangga, pdf, plot, cetak, set gambar
-from: 985bade6
+from: 7cba668c
 ---
 
 Lanskap › Lainnya › {{ui:Landscape sheets…}} membuat satu PDF dengan lembar yang Anda centang:

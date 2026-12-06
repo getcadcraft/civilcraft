@@ -2,7 +2,7 @@
 title: Obiekty dowolne
 summary: Przenieś kształt wykonany w innej aplikacji (STL, OBJ lub element biblioteki) na teren; stoi na gruncie albo zostaje w niego wcięty, a jego objętość, powierzchnia i powierzchnia zabudowy są liczone jak reszta.
 keywords: dowolny kształt, obiekt niestandardowy, rzeźba, donica, ława, siatka, stl, obj, element biblioteki, uwzględnia teren, podąża za terenem, wcina się w grunt, zestawienia, objętość, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Pojedynczy element (donicę, murek-ławę, rzeźbę, kopiec do zabawy) można wykonać w ModelCraft lub PartCraft i umieścić tutaj, aby znalazł się w tym samym modelu i zestawieniach co wszystko inne.

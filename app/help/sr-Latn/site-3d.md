@@ -2,7 +2,7 @@
 title: Prikaz lokacije u 3D
 summary: Otvorite 3D prikaz, orbitirajte, pomerajte i uvećavajte, podesite vertikalno uveličanje i bojenje, izaberite šta se prikazuje, i kliknite osovine trase, platoe, linije objekata, linije loma, cevi, konstrukcije i tačke da ih izaberete.
 keywords: oznake, 3d oznake, bilbord, oznake okrenute ka kameri, oznake stacionaža, oznake izohipsi, oznake tačaka, prevlačenje, iz vazduha, slojevi mape na površini, 3d, tri d, 3D prikaz, kocka prikaza, kompas, orbitiranje, perspektiva, paralelno, izometrijski, iso, vertikalno uveličanje, teren, model, model lokacije, obilazak, vizuelizacija, renderovanje, cevi u 3D, konstrukcije, revizioni šahtovi, koridor u 3D, put u 3D, površina puta, trake, ivičnjaci, trotoari, biljke u 3D, drveće u 3D, žbunje, živice, pejzaž 3D, rampe u 3D, stepenice, zidovi, popločavanje, tvrdi pejzaž 3D
-from: a16bafe1
+from: 3183d248
 ---
 
 3D prikaz prikazuje lokaciju kao jedan model: postojeći teren i izravnatu površinu, izohipse prevučene preko njih, linije loma i ivicu površine, svaku osovinu trase na njenom projektnom profilu sa oznakama stacionaža, linije objekata koridora i sam put (trake, rame, slivnike, ivičnjake, pojaseve i trotoare u sopstvenim bojama), platoe sa njihovim linijama preseka sa terenom, mrežu cevi sa cevima i konstrukcijama na njihovim stvarnim kotama, i iz radnog prostora Pejzaž biljke, popločavanje, staze, zidove, ivičnjake, rampe i stepenice. Čita isti projekat kao plan, pa se svaka izmena vidi u oba.

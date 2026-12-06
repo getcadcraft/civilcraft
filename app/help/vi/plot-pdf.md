@@ -2,7 +2,7 @@
 title: In mặt bằng ra PDF
 summary: In toàn bộ hoặc khung nhìn hiện tại ra PDF vector trên khổ giấy tiêu chuẩn ở tỷ lệ kỹ thuật hoặc mét, theo màu lớp hoặc màu đen.
 keywords: in, pdf, khổ giấy, tỷ lệ, kích thước giấy, bản vẽ mặt bằng, xuất bản, khung tên, mũi tên bắc, thanh tỷ lệ
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} in mặt bằng ra PDF vector trên một tờ, với khung tên, mũi tên bắc và thanh tỷ lệ. PDF được tạo trong trình duyệt và tải xuống; nó không đi qua hộp thoại in của trình duyệt.

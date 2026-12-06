@@ -33,6 +33,8 @@
 
 import { intersect, difference, area as multiArea } from './gis-poly.js';
 import { buildSurface, pointInPoly, polyArea } from './tin.js';
+import { METHODS as GRID_METHODS } from './gridding.js';
+import { surfaceSection } from './sections.js';   // FX.776: where a clip edge crosses a surface's triangle edges (exact)
 
 export const STEP = 0.02;   // plan width of the step at a clip edge
 export const GAP = 0.05;    // how far the old ground's points and breaklines stay back from a clipped outline (as grading.js)
@@ -40,6 +42,21 @@ const MAX_CLIPS = 200;
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const okId = (v) => typeof v === 'string' && /^[A-Za-z][A-Za-z0-9_.:-]{0,39}$/.test(v);
+
+/**
+ * 0.13 D9.6: a clip (an area) may carry its own way of building the EXISTING GROUND inside its shape: clip.grid = { method, power?, q?, acc? }.
+ * Only the methods that give a height (not a count or an error), never the triangulation (that is "no grid": the whole surface's own choice).
+ * The area's mode may be 'ground': it then clips no design object, it only carries the ground method.
+ */
+export const AREA_METHODS = GRID_METHODS.filter((m) => !m.metric && m.key !== 'krigerr').map((m) => m.key);
+export function cleanAreaGrid(g) {
+  if (!g || typeof g !== 'object' || !AREA_METHODS.includes(g.method)) return null;
+  const out = { method: g.method };
+  if (fin(g.power) && g.power > 0) out.power = Math.min(g.power, 10);
+  if (fin(g.q) && g.q > 0) out.q = Math.min(g.q, 100);
+  if (fin(g.acc) && g.acc >= 0) out.acc = Math.min(g.acc, 100);
+  return out;
+}
 
 export function cleanMerge(obj) {
   if (!obj || typeof obj !== 'object') return null;
@@ -49,10 +66,10 @@ export function cleanMerge(obj) {
   const seen = new Set();
   for (const c of Array.isArray(obj.clips) ? obj.clips.slice(0, MAX_CLIPS) : []) {
     if (!c || typeof c !== 'object' || !/^cl\d+$/.test(String(c.id)) || seen.has(c.id)) continue;
-    if (!c.shape || !['feature', 'parcel', 'pad'].includes(c.shape.kind) || !okId(c.shape.id)) continue;
+    if (!c.shape || !['feature', 'parcel', 'pad', 'group'].includes(c.shape.kind) || !okId(c.shape.id)) continue;
     seen.add(c.id);
     const targets = Array.isArray(c.targets) ? [...new Set(c.targets.filter(okId))].slice(0, 200) : null;
-    clips.push({ id: c.id, name: String(c.name ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80) || c.id, shape: { kind: c.shape.kind, id: c.shape.id }, mode: c.mode === 'in' ? 'in' : 'out', targets: targets && targets.length ? targets : null });
+    clips.push({ id: c.id, name: String(c.name ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80) || c.id, shape: { kind: c.shape.kind, id: c.shape.id }, mode: c.mode === 'in' ? 'in' : c.mode === 'ground' ? 'ground' : 'out', targets: targets && targets.length ? targets : null, ...(cleanAreaGrid(c.grid) ? { grid: cleanAreaGrid(c.grid) } : {}) });
   }
   return Object.keys(order).length || clips.length ? { order, clips } : null;
 }
@@ -70,6 +87,7 @@ export function sortItems(items, merge) {
 export function clipsFor(merge, id, shapeOf) {
   const keep = [], out = [], ids = [];
   for (const c of merge?.clips || []) {
+    if (c.mode === 'ground') continue;   // 0.13 D9.6: only a ground method, no cut
     if (c.targets && !c.targets.includes(id)) continue;
     if (c.shape.kind !== 'parcel' && c.shape.id === id) continue;   // never by its own outline
     const s = dedupe(shapeOf(c.shape) || []);
@@ -193,9 +211,6 @@ export function clipPatch(surf, pt, clip) {
   const local = buildSurface({ points: pt.points || [], breaklines: pt.breaklines || [] }).surface;
   const zD = (x, y) => { const z = local ? local.elevationAt(x, y, 1e-6) : null; return fin(z) ? z : null; };
   const zG = (x, y) => { const z = surf.elevationAt(x, y, 1e-6); return fin(z) ? z : null; };
-  let size = 0;
-  { const b = bboxOf([region]); size = Math.hypot(b.maxX - b.minX, b.maxY - b.minY); }
-  const dens = Math.max(size / 120, 0.25);
 
   const pieces = polys.map((rings) => {
     const outer = rings[0], holes = rings.slice(1), box = bboxOf([outer]);
@@ -230,9 +245,21 @@ export function clipPatch(surf, pt, clip) {
           if (!(L > 0)) continue;
           const nx = (b.y - a.y) / L, ny = -(b.x - a.x) / L;   // outer rings run counter-clockwise, holes clockwise: the part is on the left, so out is to the right
           const vs = new Map([[0, null], [1, null]]);
-          for (let j = 1, m = Math.ceil(L / dens); j < m; j++) vs.set(j / m, null);
+          // FX.776 (his Figures 5a and 6a): the edge gets a vertex only where the design or the ground changes direction along it, i.e. where it
+          // crosses a triangle edge of the item's own surface or of the ground, and at its ends. It used to get one every size/120, which made a
+          // fan of long thin triangles from every ground point to the clip edge. The surface along the edge is the same, vertex for vertex.
+          for (const sf of [local, surf]) {
+            if (!sf) continue;
+            for (const run of surfaceSection(sf, a, b, 0, 1)) for (const q of run) if (q.o > 1e-9 && q.o < 1 - 1e-9) vs.set(q.o, null);
+          }
           for (const h of hits[r][e]) { let dup = false; for (const v of vs.keys()) if (Math.abs(v - h.v) * L < 1e-4) { if (vs.get(v) === null) vs.set(v, h); dup = true; break; } if (!dup) vs.set(h.v, h); }
+          const kept = [];   // vertices closer than 1 mm to the one before are folded into it (an end or a cut end wins over a plain one)
           for (const v of [...vs.keys()].sort((p, q) => p - q)) {
+            const prev = kept[kept.length - 1], firm = (x) => x === 0 || x === 1 || vs.get(x) !== null;
+            if (prev !== undefined && (v - prev) * L < 1e-3) { if (firm(v) && !firm(prev)) kept[kept.length - 1] = v; continue; }
+            kept.push(v);
+          }
+          for (const v of kept) {
             if (v === 0 && line.length && !(k === 0)) { line[line.length - 1].n2 = { nx, ny }; continue; }   // the shared corner: keep one vertex, remember both normals
             const h = vs.get(v), x = h ? h.x : a.x + (b.x - a.x) * v, y = h ? h.y : a.y + (b.y - a.y) * v;
             line.push({ x, y, z: h ? h.z : null, nx, ny });
@@ -269,6 +296,27 @@ export function clipPatch(surf, pt, clip) {
   });
   const [first, ...rest] = pieces;
   return { ...pt, ...first, more: rest, info: { ...info, clip: { before, after, parts: pieces.length, holes: polys.reduce((s, p) => s + p.length - 1, 0), by: clip.ids } } };
+}
+
+// ----------------------------------------------------------------------------------- the cut edge, drawn as a cut
+/**
+ * FX.776 (his Figures 5a and 6a): the triangle edges of a surface WITHOUT the step at a clip edge. The step (STEP = 0.02 wide in plan,
+ * a near-vertical face) keeps the surface whole for volumes, contours and sections, but drawn as triangles it is a row of long thin
+ * slivers across the cut. An edge is dropped when every triangle on it is a step triangle (its shortest height is under `wall`);
+ * the clip edge itself, a real edge of the design on one side and of the ground on the other, stays. Pairs of vertex numbers.
+ */
+export function edgesNoWalls(s, wall = 0.03) {
+  const { X, Y, tris } = s, N = X.length, real = new Map();
+  for (let k = 0; k < tris.length; k += 3) {
+    const a = tris[k], b = tris[k + 1], c = tris[k + 2];
+    const l = [Math.hypot(X[a] - X[b], Y[a] - Y[b]), Math.hypot(X[b] - X[c], Y[b] - Y[c]), Math.hypot(X[c] - X[a], Y[c] - Y[a])];
+    const A2 = Math.abs((X[b] - X[a]) * (Y[c] - Y[a]) - (X[c] - X[a]) * (Y[b] - Y[a])), L = Math.max(...l);
+    const solid = !(L > 0) || A2 / L >= wall;   // 2A / longest side = the shortest height
+    for (const [u, v] of [[a, b], [b, c], [c, a]]) { const key = u < v ? u * N + v : v * N + u; if (solid || !real.has(key)) real.set(key, real.get(key) || solid); }
+  }
+  const out = [];
+  for (const [key, ok] of real) if (ok) out.push(Math.floor(key / N), key % N);
+  return out;
 }
 
 // ------------------------------------------------------------------------------------------------- who owns what

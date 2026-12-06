@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "ww.name": "Tratamiento de agua",
   "ww.lede": "Dimensioná una planta de lodos activados (el modelo ASM1 publicado) o trabajá las ecuaciones de diseño, y después ubicá cada tanque en el sitio según su volumen y su profundidad de agua. Es una ayuda de estudio, no una aprobación de ingeniería: las constantes de ASM1 están cargadas y todavía no fueron verificadas por un ingeniero.",
   "ww.place": "Ubicar los tanques en el sitio",

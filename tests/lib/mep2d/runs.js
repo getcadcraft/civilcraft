@@ -5,6 +5,7 @@
  * A run is drawn once and then IS its geometry: lines, arcs and polylines that every drafting tool can edit. Each piece
  * carries a small record (`mep`) so the engine knows what it is:
  *   { r (run id), k ('pipe' | 'duct'), svc (service tag), size (label), mode ('single' | 'double' | 'flex'),
+ *     [kind, z, ends: see below]
  *     role ('cl' centreline · 'edge' · 'elbow' · 'joint' · 'end'), o (+1 left edge, −1 right edge), w (half width) }
  * The record holds no coordinates, so moving, copying, rotating or stretching the pieces never makes it stale.
  *
@@ -37,6 +38,11 @@ export function buildRun(def) {
   const pts = cleanPath(def.pts);
   if (pts.length < 2) return [];
   const base = { r: String(def.id), k: def.k === 'duct' ? 'duct' : 'pipe', svc: String(def.svc || ''), size: String(def.size || ''), mode: def.mode };
+  // 0.9.3, all optional (older records have none): kind ('rect' | 'round' | 'flex', ducts), z (height of the run's centre above the floor, mm),
+  // ends ([start, end]: { eq: <equipment uid>, port: <port name> } | { run: <run id> } | null, what the run was snapped to when it was drawn)
+  if (def.kind) base.kind = String(def.kind);
+  if (Number.isFinite(Number(def.z)) && def.z !== '' && def.z !== null && def.z !== undefined) base.z = Number(def.z);
+  if (Array.isArray(def.ends)) base.ends = def.ends.map((e) => (e ? { ...e } : null));
   const tag = (e, role, extra = {}) => ({ ...e, mep: { ...base, role, ...extra } });
   const w = Math.max(0, Number(def.w) || 0);
   if (def.mode === 'single' || !(w > 0)) return [tag(poly(pts), 'cl', { mode: 'single' })];

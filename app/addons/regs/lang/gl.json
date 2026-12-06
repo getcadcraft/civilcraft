@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "regs.name": "Normativa de edificación",
   "regs.legend": "Normativa de edificación",
   "regs.hint": "Marque os paquetes que se listarán no panel de Normativa; os debuxos que non teñan marcas propias compróbanse con eles. Os paquetes proceden das rexións que escolleu en Configuración › Global › Normativa de edificación, agrupados por lugar. Un paquete contén números e números de cláusula, nunca o texto da norma. Só é unha guía: decídeno o técnico habilitado e a administración local.",
@@ -104,6 +106,8 @@
   "regs.auth.community": "Comunidade",
   "regs.where.egress": "Porta de saída",
   "regs.where.guard": "Guarda",
+  "regs.where.door": "Porta",
+  "regs.where.ramp": "Rampa",
   "regs.sheet.button": "Folla resumo do código",
   "regs.sheet.title": "Resumo do código",
   "regs.sheet.file": "resumo do código",

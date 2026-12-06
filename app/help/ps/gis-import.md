@@ -2,7 +2,7 @@
 title: د GIS معلومات واردول
 summary: shapefile، GeoJSON او GeoPackage فایلونه د GIS لایو په توګه پروژې ته راوړل، د سم همغږې سیستم له لارې یې ځای پرځای کول، ځانګړتیاوې کتل، او د سطحې لپاره یې کارول.
 keywords: gis, لیبلونه, labels, د عنصر لیبلونه, label features, ځانګړتیاوې په پلان کې, attributes on the plan, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, واردول, import, لایې, layers, ځانګړتیاوې, attributes, د همغږې سیستم, coordinate system, epsg, عرض البلد, latitude, طول البلد, longitude, کنټورونه, contours, پارسلونه, parcels, breaklines, کنډ, boundary
-from: f6b235cc
+from: 075a80cb
 ---
 
 د ښارونو او ولسوالیو GIS ادارې د ځای شاوخوا معلومات د GIS فایلونو په توګه ورکوي: پارسلونه، د تېرېدو حقونه، کنټورونه، افادې، د سروې کنټرول. CivilCraft یې درې ډوله د **GIS لایو** په توګه پرانیزي چې ستاسو ډیزاین لاندې په پلان کې ناست وي.

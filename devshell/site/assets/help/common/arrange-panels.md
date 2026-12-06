@@ -81,7 +81,7 @@ The ribbon, the toolbox, the tool rows and the status bar leave for a window of 
 
 ## Move a dialog
 
-Every dialog can be moved out of the way of the drawing: press and drag its title bar. The dialog remembers where you left it, each dialog on its own, and comes back to that place the next time it opens. Double-click the title bar to centre it again.
+Every dialog can be moved out of the way of the drawing: press and drag its title bar. The dialog remembers where you left it, each dialog on its own, and comes back to that place the next time it opens. Double-click the title bar to center it again.
 
 From the keyboard, press {{key:Alt}}+{{key:Shift}}+an arrow key with the focus inside the dialog to move it 16 pixels at a time; add {{key:Ctrl}} for 64. A dialog that ends up off the screen (after a smaller window or screen) is brought back.
 

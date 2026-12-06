@@ -3,7 +3,7 @@ title: CivilCraft settings
 summary: Choose the column order for copied and pasted point rows and for guessing a file's columns, how pasted points are numbered, what point labels show, the corner indicator, the 3D vertical exaggeration, how latitude and longitude show, and whether map layers come from the internet.
 section: reference
 order: 25
-keywords: settings, preferences, pnezd, penzd, column order, point rows, renumber, point numbers, start number, point labels, labels, description, elevation, view cube, axis icon, corner indicator, compass, vertical exaggeration, 3d, latitude, longitude, dms, decimal degrees, map layers, internet, privacy
+keywords: settings, preferences, pnezd, penzd, column order, point rows, renumber, point numbers, start number, point labels, labels, description, elevation, view cube, axis icon, corner indicator, compass, vertical exaggeration, 3d, latitude, longitude, dms, decimal degrees, map layers, internet, privacy, search settings, find a setting
 ---
 
 Open {{ui:Settings}} with the gear in the app bar or {{key:Mod+,}}. The first tab, {{ui:CivilCraft}}, holds the settings that belong to this app; {{ui:General}} holds the ones every CadCraft app shares (theme, toolbar, panels). CivilCraft's settings exist only in the app: you change them here, and this browser remembers them. {{ui:Reset CivilCraft settings}} puts every setting back to its start.
@@ -53,3 +53,7 @@ How the status bar shows the pointer's latitude and longitude when the project h
 ## Assistants
 
 **Let AI assistants and scripts use CivilCraft** (off at the start) lets an assistant on your computer reach the open site through CadCraft Studio: **Read** describes the site and gives points, surface elevations, stations, profiles, volumes and parcels; **Edit** lets it select and add survey points; **Save** and **Export** let it save the project and write LandXML or DWG. **Folders it may use** (in Studio) are where it may save and export. **Activity** lists its calls. See [Let an AI assistant work with your site](topic:assistants).
+
+## Search the settings
+
+Type in the **Search settings** box at the top of {{ui:Settings}} (or press {{key:Ctrl+F}} while Settings is open) to find a setting without knowing which tab or section it is in. The search looks at the setting's name, its help text and the name of the section it sits in, on both tabs. Each word you type narrows the list; a section whose own name matches shows everything in it. While you search, the list of sections steps aside and every match is shown one after the other, with folded parts that hold a match opened. If nothing matches, Settings says "No settings match". Press {{key:Esc}} to clear the box (press it again to close Settings), or pick a tab to go back to the normal view.

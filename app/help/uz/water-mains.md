@@ -2,7 +2,7 @@
 title: Suv quvurlari: bosimlar, oqimlar va yongʻin oqimi
 summary: Rejada bosim tarmogʻini chizing: tugunlar, rezervuarlar, baklar, quvurlar, nasoslar va bosim kamaytiruvchi klapanlar; CivilCraft boshlarni, bosimlarni va oqimlarni hisoblaydi (Hazen–Williams, halqali tarmoqlar), yongʻin uchun mavjud oqimni va kunlik sarfni. Laboratoriya funksiyasi; har bir natija muhandis tekshiruvidan oʻtishi kerak.
 keywords: suv, suv quvuri, suv taqsimoti, bosim tarmogʻi, bosim quvuri, halqali tarmoq, hazen-williams, C koeffitsiyenti, bosh yoʻqotish, qoldiq bosim, yongʻin oqimi, gidrant, sarf, tugun, rezervuar, bak, nasos, nasos egri chizigʻi, bosim kamaytiruvchi klapan, prv, qaytish klapani, kengaytirilgan davr, epanet, inp, tezlik
-from: df46bf6d
+from: e698139e
 ---
 
 Suv quvurlari saytning bosim tomoni: doim toʻla quvurlar, suv rezervuar, bak yoki nasos bilan itarilgan. CivilCraft har bir tugundagi bosh va bosimni hamda har bir quvurdagi oqimni hisoblaydi, shu jumladan suv bir necha yoʻlga ega boʻladigan halqali tarmoqlarni. Tekshirish davomida u laboratoriyada turadi.

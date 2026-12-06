@@ -2,7 +2,7 @@
 title: Hamisha na ingiza IFC
 summary: Hifadhi mradi mzima kama faili moja la IFC katika IFC 4.3, IFC4 au IFC2x3 (mipangilio ya njia, barabara, kazi za ardhi, nyuso, kuta, mabomba), na fungua faili za IFC kwa mipangilio ya njia na nyuso zake.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, mpangilio wa njia, ifcalignment, barabara, ifcroad, kazi za ardhi, tin, matokeo ya mwisho, ununuzi, hamisha ifc, ingiza ifc
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC ni umbizo huria la kubadilishana ambalo wateja wengi wa umma huliomba kama matokeo ya mwisho. CivilCraft huandika mradi mzima kwenye faili moja la IFC na husoma mipangilio ya njia na nyuso kutoka kwenye faili za IFC.

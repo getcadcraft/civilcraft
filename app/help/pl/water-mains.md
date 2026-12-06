@@ -2,7 +2,7 @@
 title: Sieci wodociągowe: ciśnienia, przepływy i przepływ pożarowy
 summary: Narysuj sieć ciśnieniową z węzłów, zbiorników zasilających, zbiorników, rurociągów, pomp i zaworów redukcyjnych ciśnienia na planie; CivilCraft oblicza wysokości piezometryczne, ciśnienia i przepływy (Hazen–Williams, sieci oczkowe), przepływ dostępny do gaszenia pożaru i dobowe zapotrzebowanie. Funkcja w laboratorium; każdy wynik wymaga sprawdzenia przez inżyniera.
 keywords: woda, sieć wodociągowa, dystrybucja wody, sieć ciśnieniowa, rurociąg ciśnieniowy, sieć oczkowa, hazen-williams, współczynnik C, strata wysokości, ciśnienie resztkowe, przepływ pożarowy, hydrant, zapotrzebowanie, węzeł, zbiornik zasilający, zbiornik, pompa, krzywa pompy, zawór redukcyjny ciśnienia, prv, zawór zwrotny, okres rozszerzony, epanet, inp, prędkość
-from: df46bf6d
+from: e698139e
 ---
 
 Sieci wodociągowe to ciśnieniowa część terenu: rury zawsze pełne, przez które woda jest tłoczona ze zbiornika zasilającego, zbiornika albo pompy. CivilCraft oblicza wysokość piezometryczną i ciśnienie w każdym węźle oraz przepływ w każdej rurze, także w sieciach oczkowych, gdzie woda ma więcej niż jedną drogę. Funkcja jest w laboratorium, dopóki jest sprawdzana.

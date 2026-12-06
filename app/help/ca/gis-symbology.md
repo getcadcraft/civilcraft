@@ -2,7 +2,7 @@
 title: Dona estil a una capa segons un atribut
 summary: Acoloreix els elements d'una capa SIG segons els valors d'un camp (un color per valor, o per intervals numèrics), mida dels punts segons un número, tint dels polígons i una llegenda al plànol.
 keywords: simbologia, estil, color, categoritzat, graduat, valors únics, interval igual, quantil, talls naturals, jenks, rampa, daltonisme, llegenda, mida, punts, coroplètic, classes, sig
-from: a3a69add
+from: 258e935b
 ---
 
 Obriu el menú de **tres punts** de la llista de capes SIG i trieu {{ui:Estil per atribut…}}.

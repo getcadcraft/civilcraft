@@ -2,7 +2,7 @@
 title: Enote, postaje in zapis številk
 summary: Projekti v US ft in metrih, kako se postaje, nakloni, bočni nakloni, smeri, površine, prostornine in premeri cevi zapisujejo in vpisujejo ter kaj naredi sprememba enot.
 keywords: vpis dolžine, računanje, kalkulator, vsota, ulomek, čevlji in palci, 4+7/16, enote, US ft, metri, metrični, imperialni, zapis postaj, postaje, nakloni, odstotek, bočni nakloni, h:v, smer, kubični yardi, premer
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Enote projekta

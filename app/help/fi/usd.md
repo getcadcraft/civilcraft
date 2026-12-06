@@ -2,7 +2,7 @@
 title: Vie 3D-kohde USD-muodossa
 summary: Kirjoita 3D-kohdenäkymä (pinnat, viivat, linjaukset, putket ja pisteet) USD-muodossa oikeassa mittakaavassa ja oikeilla koordinaateilla.
 keywords: usd, usda, usdc, usdz, openusd, vienti, 3d, kohde, pinta, linjaus, pisteet, koordinaatit, kohtauksen kokoaminen
-from: e7be08ec
+from: 4dc192f0
 ---
 
 3D-näkymässä {{ui:USD}} on {{ui:GLB}}- ja {{ui:OBJ}}-painikkeiden vieressä, ja se kirjoittaa näkymän sisällön USD-muodossa.

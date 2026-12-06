@@ -2,7 +2,7 @@
 title: Izvozi 3D mesto kot USD
 summary: Zapišite 3D pogled na mesto (površja, črte, trase, cevi in točke izmere) kot USD v pravem merilu in pravih koordinatah.
 keywords: usd, usda, usdc, usdz, openusd, izvoz, 3d, mesto, površje, trasa, točke izmere, koordinate, sestavljanje scene
-from: e7be08ec
+from: 4dc192f0
 ---
 
 V 3D pogledu {{ui:USD}} poleg {{ui:GLB}} in {{ui:OBJ}} zapiše to, kar pogled prikazuje, kot USD.

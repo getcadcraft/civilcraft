@@ -2,7 +2,7 @@
 title: Calcula els cabals de disseny residuals i revisa el clavegueram
 summary: Introduïu les persones i l'àrea que entren a cada pou de registre d'una xarxa residual; CivilCraft les suma xarxa avall, calcula el cabal punta amb un factor de punta i la infiltració, i revisa la capacitat i la velocitat de cada tub.
 keywords: residual, clavegueram, clavegueram residual, aigües residuals, cabal de disseny, cabal punta, factor de punta, harmon, babbitt, infiltració, població, per càpita, percentatge d'ompliment, autonetejant, velocitat, dimensionament de tubs, full de càlcul de disseny
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Els cabals de disseny residual funcionen sobre la [xarxa de tubs](topic:pipe-network) quan el seu {{ui:Tipus}} és {{ui:Residual}}. Sense res seleccionat, el panell de la dreta mostra aleshores **Cabals de disseny residual** on una xarxa pluvial mostra drenatge pluvial.

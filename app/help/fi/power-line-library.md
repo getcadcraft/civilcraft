@@ -2,7 +2,7 @@
 title: Oma voimalinjakirjasto
 summary: Tee omat johtimet, maakaapelit, tuet, laitteet ja kaivantotyypit nimeämissäsi kategorioissa ja jaa ne tiedostoina.
 keywords: kirjasto, johdin, kaapeli, pylväs, tuki, poikkipalkki, eriste, kiinnike, ankkuri, vetoköysi, muuntaja, kaappi, liitos, kaivanto, kategoria, csv, tuo, vie
-from: 88733744
+from: 9e2c8f92
 ---
 
 Voimalinjatyötilan **Kirjasto**-osio sisältää kaikki kohteet, joita linja tai kaapeli voi käyttää. Mikään siinä ei ole sidottu maahan tai valmistajaan: tee itse ne kohteet, joita käytät.

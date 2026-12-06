@@ -2,7 +2,7 @@
 title: Besproeiingsontwerp
 summary: 'n Berekeningshulpmiddel, nie 'n gestempelde ontwerp nie: koppe, syleidings, hoofleiding, kleppe en druppellyne op die terrein; sones wat uit die pype gevind word; drukverlies volgens Hazen–Williams, die slegste-geval-kop, vloei en druk teen die toevoer, neerslagkoerse, looptye, dekking en 'n materiaallys.
 keywords: besproeiing, sproeier, sproeiers, spuit, rotor, roterende spuitkop, borrelaar, druppel, druppellyn, druppelaar, klep, sone, stasie, beheerder, hoofleiding, syleiding, aansluitpunt, watertoevoer, druk, psi, kpa, vloei, gpm, wrywingsverlies, hazen williams, neerslagkoers, looptyd, dekking, kop-tot-kop, materiaallys
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

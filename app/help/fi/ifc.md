@@ -2,7 +2,7 @@
 title: IFC-vienti ja -tuonti
 summary: Tallenna koko projekti yhdeksi IFC-tiedostoksi IFC 4.3-, IFC4- tai IFC2x3-muodossa (linjaukset, tiet, maanrakennus, pinnat, seinät, putket) ja avaa IFC-tiedostoja niiden linjauksia ja pintoja varten.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, linjaus, ifcalignment, tie, ifcroad, maanrakennus, TIN, toimitettava, hankinta, vie ifc, tuo ifc
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC on avoin vaihtomuoto, jota monet julkiset tilaajat pyytävät toimitettavaksi. CivilCraft kirjoittaa koko projektin yhteen IFC-tiedostoon ja lukee linjaukset ja pinnat takaisin IFC-tiedostoista.

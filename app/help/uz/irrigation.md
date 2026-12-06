@@ -2,7 +2,7 @@
 title: Sugʻorish tizimini loyihalash
 summary: Hisoblash vositasi, muhrlangan loyiha emas: saytdagi sepkichlar, yon quvurlar, asosiy liniya, klapanlar va tomchilatish liniyalari; quvurlardan topilgan zonalar; Hazen–Williams boʻyicha bosim yoʻqotishi, eng yomon holat sepkichi, taʼminotga nisbatan oqim va bosim, yogʻin tezligi, ishlash vaqtlari, qamrov va materiallar roʻyxati.
 keywords: sugʻorish, purkagich, sepkich, sepkichlar, aylanuvchi soplo, pufakcha sepkich, tomchilatish, tomchilatish liniyasi, emitter, klapan, zona, stansiya, boshqaruvchi, asosiy liniya, yon quvur, ulanish nuqtasi, suv taʼminoti, bosim, psi, kpa, oqim, gpm, ishqalanish yoʻqotishi, hazen williams, yogʻin tezligi, ishlash vaqti, qamrov, sepkichdan sepkichgacha, materiallar roʻyxati
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

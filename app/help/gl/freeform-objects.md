@@ -2,7 +2,7 @@
 title: Obxectos de forma libre
 summary: Traia unha forma feita noutra aplicación (STL, OBJ ou un elemento da biblioteca) ao lugar; queda sobre o chan ou cortada nel, e o seu volume, superficie e pegada contanse como o resto.
 keywords: forma libre, obxecto personalizado, escultura, xardinera, asento, malla, stl, obj, elemento de biblioteca, consciente do terreo, seguir o terreo, cortar o terreo, cantidades, volume, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Un elemento único (unha xardinera, un muro de asento, unha escultura, un outeiro de xogo) pódese facer en ModelCraft ou PartCraft e colocar aquí para que estea no mesmo modelo e nos mesmos cuadros que o resto.

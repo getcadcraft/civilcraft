@@ -2,7 +2,7 @@
 title: Die Baustelle in 3D betrachten
 summary: Die 3D-Ansicht öffnen, drehen, verschieben und zoomen, die Höhenüberhöhung und die Einfärbung einstellen, wählen, was angezeigt wird, und Trassen, Plateaus, Feature-Linien, Bruchkanten, Rohre, Bauwerke und Punkte anklicken, um sie auszuwählen.
 keywords: Beschriftungen, 3D-Beschriftungen, Schild, zur Kamera ausgerichtete Beschriftungen, Stationsbeschriftungen, Höhenlinienbeschriftungen, Punktbeschriftungen, Überlagerung, Luftbild, Kartenlayer auf der Oberfläche, 3D, dreidimensional, 3D-Ansicht, ViewCube, Kompass, Kreisen, Perspektive, Parallelprojektion, isometrisch, Iso, Höhenüberhöhung, Gelände, Modell, Baustellenmodell, herumfliegen, visualisieren, rendern, Rohre in 3D, Bauwerke, Schächte, Korridor in 3D, Straße in 3D, Fahrbahnoberfläche, Fahrstreifen, Bordsteine, Gehwege, Pflanzen in 3D, Bäume in 3D, Sträucher, Hecken, Landschaft 3D, Rampen in 3D, Stufen, Mauern, Pflasterung, Hartflächen 3D
-from: a16bafe1
+from: 3183d248
 ---
 
 Die 3D-Ansicht zeigt die Baustelle als ein Modell: das bestehende Gelände und die geplante Oberfläche, Höhenlinien darüber gelegt, Bruchkanten und der Rand der Oberfläche, jede Trasse auf ihrem Entwurfsprofil mit Stationsmarken, die Korridor-Feature-Linien und die Straße selbst (Fahrstreifen, Bankette, Rinnen, Bordsteine, Streifen und Gehwege, jeweils in eigenen Farben), Plateaus mit ihren Böschungslinien, das Rohrnetz mit Rohren und Bauwerken auf ihren echten Höhen und, aus dem Arbeitsbereich Landschaft, die Pflanzen, Pflaster, Wege, Mauern, Bordsteine, Rampen und Stufen. Sie liest dasselbe Projekt wie der Plan, daher erscheint jede Änderung in beiden.

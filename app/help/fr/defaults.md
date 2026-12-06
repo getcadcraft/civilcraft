@@ -2,7 +2,7 @@
 title: Valeurs de départ et valeurs provisoires
 summary: Chaque valeur avec laquelle CivilCraft démarre (nouveaux projets, affichage, tracés, plateformes, corridors, réseaux de canalisations, volumes et tracés), et lesquelles sont provisoires et à remplacer.
 keywords: valeurs par défaut, réglages, valeurs de départ, valeurs provisoires, critères de conception, normes, règles, hypothèses
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft n'a ni boîte de paramètres ni gabarit. Voici les valeurs avec lesquelles les éléments démarrent. Les valeurs marquées **provisoire** ne sont tirées d'aucune norme : remplacez-les par les critères de votre projet avant de vous fier à une vérification ou à une quantité.

@@ -2,7 +2,7 @@
 title: Návrh zavlažovania
 summary: Pomocný výpočet, nie overený projekt: hlavice, bočné rady, hlavný rad, ventily a kvapkové hadice na pozemku; zóny nájdené z potrubí; strata tlaku podľa Hazen–Williamsa, najhoršia hlavica, prietok a tlak voči prívodu, intenzity zrážok, časy behu, pokrytie a kusovník.
 keywords: zavlažovanie, hlavica, hlavice, postrekovač, rotor, rotačná dýza, bublinkovač, kvapková hadica, kvapkač, ventil, zóna, stanica, riadiaca jednotka, hlavný rad, bočný rad, miesto pripojenia, prívod vody, tlak, psi, kpa, prietok, gpm, strata trením, hazen williams, intenzita zrážok, čas behu, pokrytie, hlavica k hlavici, kusovník
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

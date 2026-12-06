@@ -239,7 +239,7 @@ function person(slug, name, { H = 1750, walk = 0, top = '#3e5c7a', legs = '#3a3d
   head.loft([{ z: 1470 * k, r: 45 * k }, { z: 1540 * k, r: 50 * k }], 8);
   head.blob([0, -10 * k, 1630 * k], 95 * k, 105 * k, 120 * k, 2, 0.01, R);
   hairP.blob([0, 15 * k, 1690 * k], 98 * k, 100 * k, 75 * k, 1, 0.02, R);
-  return { slug, name, cat: 'people/entourage', description: `A person ${H} mm tall${walk ? ', walking' : ''}, stylised, for scale in pictures and sections.`, parts: [lower, body, head, hairP],
+  return { slug, name, cat: 'people/entourage', description: `A person ${H} mm tall${walk ? ', walking' : ''}, stylized, for scale in pictures and sections.`, parts: [lower, body, head, hairP],
     plan: { layers: [{ name: 'ENTOURAGE', color: 8 }], entities: [{ type: 'ellipse', layer: 'ENTOURAGE', color: null, cx: 0, cy: 0, mx: 250 * k, my: 0, ratio: 0.5, t0: 0, t1: 360 }, circ(0, 0, 100 * k, 'ENTOURAGE')] },
     size: [520 * k, 300 * k + step * 2, H] };
 }

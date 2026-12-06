@@ -2,7 +2,7 @@
 title: De IFC-export toetsen aan de IDS van een opdrachtgever
 summary: Laad het .ids-bestand dat een opdrachtgever of wegbeheerder u gaf en zie in Problemen elk geëxporteerd element dat er niet aan voldoet.
 keywords: ids, information delivery specification, buildingsmart, eisen, oplevering, controle, validatie, kwaliteitsborging, ifc-export, ifc 4.3, tracé, weg, aanbesteding
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## Wat u gaat doen

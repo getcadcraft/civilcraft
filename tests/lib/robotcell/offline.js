@@ -62,7 +62,7 @@ export function exportProgram(id, cell, analysis, { name = 'program' } = {}) {
   const vJ = Math.max(...robot.dofJoints.map((j) => (j.limit && j.limit.velocity) || 1)), L = [
     '# ' + GENERATED_BY,
     '# Format: URScript (statements as in flow\'s source record; see the notes in the add-on). Joint values in movej are radians of THIS model\'s joint order; they are right for your robot only if its joint zero positions match.',
-    '# Poses in movel are the tool point in the robot\'s base frame (metres, rotation vector in radians). Set the tool centre point on the controller to x ' + n15(cell.toolOffset[0]) + ', y ' + n15(cell.toolOffset[1]) + ', z ' + n15(cell.toolOffset[2]) + ' m of the tool link; this program does not set a TCP. Moves stop at every point (no blending).', // i18n-ignore: comment lines written into the URScript file
+    '# Poses in movel are the tool point in the robot\'s base frame (meters, rotation vector in radians). Set the tool center point on the controller to x ' + n15(cell.toolOffset[0]) + ', y ' + n15(cell.toolOffset[1]) + ', z ' + n15(cell.toolOffset[2]) + ' m of the tool link; this program does not set a TCP. Moves stop at every point (no blending).', // i18n-ignore: comment lines written into the URScript file
     'def cadcraft_cell():'];
   for (const s of moves(analysis)) {
     const k = Math.min(1, Math.max(0.01, (s.pct || 100) / 100));

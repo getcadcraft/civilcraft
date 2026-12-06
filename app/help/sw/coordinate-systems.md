@@ -2,7 +2,7 @@
 title: Weka mfumo wa kuratibu wa mradi
 summary: Sema mfumo wa kuratibu wa upimaji, ili CivilCraft ionyeshe latitudo na longitudo, iweke faili za GIS na tabaka za ramani, na kuandika faili za .prj. Chagua kwa msimbo, kwa jina, kwa kuratibu zenyewe au kutoka faili la .prj.
 keywords: mfumo wa kuratibu, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, makadirio, prj, wkt, datum, latitudo, longitudo, lat long, kijiografia, gridi, georeference, georeferencing, weka mfumo wa kuratibu
-from: 964250e2
+from: 59e0938e
 ---
 
 Kuratibu za mradi ni namba tupu hadi useme zinamaanisha nini. Kuweka mfumo wa kuratibu **haihamishi chochote kamwe**: inaiambia CivilCraft kwamba, kwa mfano, E 6,150,000 N 2,080,000 ni kuratibu za state plane za eneo la 6 la California kwa futi za US survey. Ikishajua:

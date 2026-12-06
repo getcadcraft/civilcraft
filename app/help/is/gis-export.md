@@ -2,7 +2,7 @@
 title: Flytja út gögn eins og byggt fyrir GIS
 summary: Flyttu út mælipunkta, hæðarlínur, veglínur, palla, lagnir og mannvirki til GIS-deildar borgar eða sýslu sem shapefile, GeoPackage, GeoJSON eða KML, í netahnitum hnitakerfis verkefnisins.
 keywords: gis, útflutningur, eins og byggt, kml, kmz, google earth, shapefile, shp, zip, geopackage, gpkg, geojson, lagnir, mannvirki, veitur, borg, sýsla, net, jörð, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Margar borgir og sýslur biðja um gögn eins og byggt í GIS-sniði þegar verkefni lýkur: hvar lagnirnar og mannvirkin lágu, lokamótun, miðlína vegarins. **GIS › Flytja út** skrifar það sem CivilCraft geymir sem GIS-lög, eitt fyrir hverja tegund hlutar.

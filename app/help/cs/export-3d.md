@@ -2,7 +2,7 @@
 title: Export území do 3D
 summary: Uložte to, co ukazuje 3D pohled, jako soubor GLB nebo OBJ pro jiné 3D programy, v metrech s osou Y nahoru, kolem místního počátku, který soubor zaznamenává.
 keywords: glb, gltf, obj, export 3D, export modelu, herní engine, vizualizace, 3D prohlížeč, metry, osa Y nahoru, počátek, místní počátek, státní rovina
-from: 07d23992
+from: 34696380
 ---
 
 3D pohled exportuje to, co zobrazuje, jako 3D model, který jiný program dokáže otevřít: 3D prohlížeč, modelář, herní engine nebo vizualizační nástroj.

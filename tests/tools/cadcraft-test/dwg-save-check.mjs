@@ -94,7 +94,8 @@ export async function runDwgSaveChecks({ ok, root = path.resolve(HERE, '../..'),
       // model space: every object the writer wrote at top level, as the same kind
       const want = {};
       const top = j.report.top || {};
-      for (const [k, n] of Object.entries(top)) want[KIND[k] || k] = n;
+      // a polyface / mesh / 2D polyline is a POLYLINE entity to ezdxf (the writer counts its sub-kind)
+      for (const [k, n] of Object.entries(top)) { const kk = /^POLYLINE_(PFACE|MESH|2D|3D)$/.test(k) ? 'POLYLINE' : (KIND[k] || k); want[kk] = (want[kk] || 0) + n; }
       // libdxfrw reads 3DFACE, but its dwg2dxf tool never writes one out (dx_iface::writeEntity has no case for it)
       if (reader.name.startsWith('libdxfrw')) delete want['3DFACE'];
       // libdxfrw's dwg2dxf writes a dimension as what its block draws (lines, text), never as a DIMENSION: the same for
@@ -247,9 +248,9 @@ export async function runDwgSaveChecks({ ok, root = path.resolve(HERE, '../..'),
 
   // ---- the report and the time it took
   const r2000 = jobs.find((j) => j.version === '2000').report, r2018 = jobs.find((j) => j.version === '2018').report;
-  ok(r2000.notes.some((n) => /nearest standard colour/.test(n)) && !r2000.notes.some((n) => /sheet|dimension|outline|multileader/.test(n)),
+  ok(r2000.notes.some((n) => /nearest standard colou?r/.test(n)) && !r2000.notes.some((n) => /sheet|dimension|outline|multileader/.test(n)),
     'fixture 2000: the save report says what changed (true colour) and nothing about sheets, dimensions, hatches or multileaders', r2000.notes.join(' | '));
-  ok(!r2018.notes.some((n) => /colour/.test(n)) && r2018.version === '2018', 'fixture 2018: true colours kept, no note', r2018.notes.join(' | '));
+  ok(!r2018.notes.some((n) => /colou?r/.test(n)) && r2018.version === '2018', 'fixture 2018: true colours kept, no note', r2018.notes.join(' | '));
   const slow = jobs.filter((j) => j.ms > 2000);
   ok(!slow.length, 'every sample saves in under 2 s (slowest ' + Math.round(Math.max(0, ...jobs.map((j) => j.ms || 0))) + ' ms)', slow.map((j) => j.name).join(', '));
   if (keep) console.log('  kept in ' + tmp); else fs.rmSync(tmp, { recursive: true, force: true });

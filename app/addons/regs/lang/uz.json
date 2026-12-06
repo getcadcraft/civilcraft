@@ -106,6 +106,8 @@
   "regs.auth.community": "Jamoa",
   "regs.where.egress": "Chiqish eshigi",
   "regs.where.guard": "Himoya",
+  "regs.where.door": "Eshik",
+  "regs.where.ramp": "Pandus",
   "regs.sheet.button": "Kodeks xulosa varaqi",
   "regs.sheet.title": "Kodeks xulosasi",
   "regs.sheet.file": "kodeks xulosasi",

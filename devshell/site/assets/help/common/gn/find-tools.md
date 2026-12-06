@@ -2,7 +2,7 @@
 title: Buscar herramienta térã ajuste
 summary: Eapreta Ctrl+K ha emboheʼa peteĩ letras ojeporu herramienta, ajuste jepuru térã ayuda tema ojehecha hag̃ua.
 keywords: buscar, search, paleta de comandos, apertura rápida, ejecutar comando, ctrl k, cmd k, herramienta, ajuste, atajo
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Opaite aplicación oguereko cuadro de búsqueda herramientakuéra, ajustekuéra ha ko ayuda-pe. Ndeikotevẽi oikuaa mbaʼépa herramienta oĩ barra-pe.

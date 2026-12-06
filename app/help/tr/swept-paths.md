@@ -2,7 +2,7 @@
 title: Araç süpürülen yolları
 summary: Bir aracı, en fazla üç römorkla, bir özellik çizgisi veya eksen boyunca ileri ya da geri sürün; süpürdüğü alanı, tekerlek izlerini, direksiyonunu ve katlanma noktasını görün.
 keywords: süpürülen yol, dönüş yolu, araç izleme, dönüş şablonu, tasarım aracı, kamyon, otobüs, römork, yarı römork, geri gitme, geriye manevra, katlanma, eklem açısı, direksiyon kilidi, sapma, tekerlek izi, yükleme rampası, dönüş yarıçapı
-from: 8caafb8a
+from: b5632960
 ---
 
 Süpürülen yol, bir aracı bir çizgi boyunca sürer ve gövdesinin geçtiği zemini gösterir. Bir kamyonun bir köşeyi dönebildiğini, bir yükleme rampasına ulaşabildiğini veya bir römorku kaplamanın dışına çıkmadan yerine geri manevrayla getirebildiğini denetlemek için kullanın.

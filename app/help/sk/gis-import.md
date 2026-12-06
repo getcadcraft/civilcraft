@@ -2,7 +2,7 @@
 title: Import údajov GIS
 summary: Prineste shapefile, GeoJSON a GeoPackage do projektu ako hladiny GIS, umiestnite ich cez správny súradnicový systém, pozrite si ich atribúty a použite ich pre povrch.
 keywords: gis, popisky, označenie prvkov, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, import, hladiny, atribúty, súradnicový systém, epsg, zemepisná šírka, zemepisná dĺžka, vrstevnice, parcely, zlomové čiary, hranica
-from: f6b235cc
+from: 075a80cb
 ---
 
 Mestá a okresy poskytujú kontext lokality vo formáte GIS: parcely, vecné bremená, vrstevnice, inžinierske siete, geodetické body. CivilCraft otvorí tri druhy z nich ako **hladiny GIS**, ktoré ležia pod vaším návrhom v pôdoryse.

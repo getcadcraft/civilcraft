@@ -2,7 +2,7 @@
 title: Een tuin ontwerpen, van begin tot eind
 summary: De tien stappen van de landschapsarchitect, van de opmeting tot de gepubliceerde publicatieset, met wat de werkomgeving Landschap voor elke stap nu doet en wat ze nog niet doet.
 keywords: zelfstudie, stap-voor-stap-gids, hoe, landschapsontwerp, tuinontwerp, aan de slag, voorbeeld, voorbeeldterrein, stap voor stap, opmeting, lijnwerk, terrein, beplanting, staat, bladen, publiceren, één project
-from: 87900bf5
+from: 505abd96
 ---
 
 Een landschapsontwerp gaat in een kring: opmeting, schets, lijnwerk, maaiveld, gebieden, niveaus, beplanting, staten, bladen, en weer terug. Dit zijn de tien stappen, met wat er voor elke stap is. Waar een stap een gat heeft, wordt dat onder **Nog niet beschikbaar** aan het eind genoemd en niet verborgen in de stap.

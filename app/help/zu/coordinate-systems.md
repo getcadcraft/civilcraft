@@ -2,7 +2,7 @@
 title: Setha uhlelo lwamakhoordinethi lweprojekthi
 summary: Tshela ukuthi uhlelo lwamakhoordinethi lwesivivinyo luphi, ukuze i-CivilCraft ibonise ububanzi bomhlaba nobude bomhlaba, ibeke amafayela e-GIS namalungiselelo emephu, futhi ibhale amafayela .prj. Khetha ngekhodi, ngegama, ngamakhoordinethi uqobo noma ngefayela .prj.
 keywords: uhlelo lwamakhoordinethi, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, iphrojekshini, prj, wkt, datum, ububanzi, ubude, ububanzi nobude, lat long, ejografi, igridi, georeference, georeferencing, faka uhlelo lwamakhoordinethi
-from: 964250e2
+from: 59e0938e
 ---
 
 Amakhoordinethi eprojekthi ngamanani avamile uze utshele ukuthi asho ni. Ukusetha uhlelo lwamakhoordinethi **akuhambisi lutho**: kutshela i-CivilCraft ukuthi, ngokwesibonelo, E 6,150,000 N 2,080,000 ngamakhoordinethi e-state plane e-California zone 6 ngamafidi wesivivinyo sase-US. Kanti uma isikwazi:

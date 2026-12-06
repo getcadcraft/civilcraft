@@ -19,6 +19,7 @@
 export const FORMAT = 'cadcraft-calc-report';
 export const VERSION = 1;
 
+/* i18n-ignore-start: the report's own fixed English (the file header: "words here are English and fixed"): the legal disclaimer and signature line as written, validator messages naming report fields, and the Markdown report text; translating the report is an owner decision */
 export const ENGINEER_LINE = 'Engineer of record: ______________________________   Licence or registration no.: ____________________   Date: ____________';
 
 export const DISCLAIMER = 'This calculation was made with a general-purpose design tool built from published textbook engineering. It is not a '
@@ -158,3 +159,4 @@ export function toHtml(r) {
     + '<h2>Revisions</h2>' + rows(['Rev', 'Date', 'By', 'Change'], r.revisions.map((x) => [x.rev, x.date, x.by, x.change]))
     + '<hr><p>' + esc(ENGINEER_LINE) + '</p><p>' + esc(DISCLAIMER) + '</p></body></html>\n';
 }
+/* i18n-ignore-end */

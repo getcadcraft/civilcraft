@@ -27,7 +27,7 @@ export const MESSAGES = {
   'ccproc.adm1.feed_must_be_a_number': 'Feed {k} must be a number at or above 0 (it is {v}).',
   'ccproc.adm1.feed_component_is_not_an': 'Feed component {k} is not an ADM1 state and is ignored.',
   'ccproc.adm1.hydraulic_retention_d_is_short': 'Hydraulic retention {hrt} d is short for a digester without solids retention: check that the methanogens do not wash out (results below).',
-  'ccproc.adm1.flow_at_atmospheric_pressure_and': 'Flow at atmospheric pressure and the operating temperature (BSM2, p. 11 and p. 20), composition by partial pressure, water vapour included.',
+  'ccproc.adm1.flow_at_atmospheric_pressure_and': 'Flow at atmospheric pressure and the operating temperature (BSM2, p. 11 and p. 20), composition by partial pressure, water vapor included.',
   'ccproc.adm1.biochemical_rates_are_the_35': 'Biochemical rates are the 35 C values whatever the temperature; physico-chemical constants follow it.',
   'ccproc.adm1.the_digester_had_not_settled': 'The digester had not settled after {it} steps (largest relative rate {r0}); the numbers are the last state.',
   'ccproc.adm1.balance_does_not_close': '{name} balance does not close ({v} %).',

@@ -2,7 +2,7 @@
 title: Legg ut et tyngdedrevet rørnett
 summary: Tegn overvanns- eller spillvannsrør kum for kum, sett regler for fall, dekning og senk, la CivilCraft sette bunnkotene, og rett problemene den lister.
 keywords: kumbygger, konstruksjonstype, rektangulær konstruksjon, sluk, ramme, dekning, veggtykkelse, bibliotekselement, rørnett, overvann, spillvann, kloakk, konstruksjoner, kummer, innløp, bunnkoter, fall, senk, overkant, sandfang, tyngdedrevne rør
-from: 10a3c14d
+from: eec523bf
 ---
 
 Et prosjekt har ett tyngdedrevet rørnett, overvann eller spillvann. Det består av konstruksjoner (kummer, innløp) og rette rør mellom dem. Strømmen går i retningen du tegner. CivilCraft kontrollerer hvert rør og hver konstruksjon mot tre regler du setter, og kan sette hver bunnkote fra disse reglene.

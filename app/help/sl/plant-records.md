@@ -2,7 +2,7 @@
 title: Zapisi rastlin, sorte in dobavljene velikosti
 summary: Lastni seznam rastlin projekta kot tabela: sorte, dobavljene velikosti (posoda, koreninska gruda, obseg, prosto deblo), gostota, opombe specifikacije, uvoz in izvoz CSV; vsaka postavljena rastlina navede velikost; simboli rastlin glede na merilo ter lastni simboli in 3D modeli.
 keywords: tabela rastlin, zbirka rastlin, sorta, sorta, dobavljena velikost, posoda, koreninska gruda, koreninska gruda, gola korenina, obseg debla, prosto deblo, gostota, rastlin na kvadratni meter, specifikacija, opombe specifikacije, simbol rastline, blok, lasten simbol, 3D rastlina, stopnja podrobnosti, merilo
-from: 12251beb
+from: 45a1647d
 ---
 
 Odprite {{ui:Plant table}} iz skupine Krajinska ureditev, iz menija {{ui:More}} ali iz razdelka Rastline. Vsaka vrstica je zapis rastline v lastnem seznamu tega projekta (zapis s seznama rastlin se ob dodajanju kopira). Vsaka sprememba se preveri tako kot uvožena datoteka in je en korak razveljavitve.

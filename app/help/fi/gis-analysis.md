@@ -2,7 +2,7 @@
 title: Analysoi GIS-tasot
 summary: Puskuri, päällekkäisyys (leikkaus, yhdiste, poisto, sulatus), paikkaliitos, valinta attribuutin mukaan ja GIS-tasojen mittaus projektissa, jokainen tulos uutena tasona, jonka voi kumota.
 keywords: gis, analyysi, puskuri, päällekkäisyys, leikkaus, yhdiste, poisto, rajaus, sulatus, paikkaliitos, liitos, valinta attribuutin mukaan, kysely, missä, lauseke, tilastot, pinta-ala, pituus, piiri, mittaus, tontit, servituutti, rakennusraja, shapefile, geopackage, attribuuttitaulukko
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Kun projektissa on GIS-tasoja (ks. [Tuo GIS-tiedot](topic:gis-import)), GIS-ryhmän painike **Analysoi** (kirjoitettuna `GISANALYSIS`, `ANALYZE` tai `BUFFER`) avaa paneelin, jossa on viisi välilehteä. Se pysyy auki piirustuksen vieressä, joten valinnat piirtyvät suunnitelmaan työn aikana.

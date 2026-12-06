@@ -2,7 +2,7 @@
 title: Kaardikihtide näitamine plaani all
 summary: Pane georefereeritud pilt, kaardiruudud, WMS- või WMTS-server või kaarditeenus plaani alla objekti kontekstina, koos interneti-seadete, läbipaistmatuse, järjekorra ja autoriõigustega.
 keywords: kaardikihid, taustkaart, taust, õhufoto, ortofoto, satelliit, rasterpilt, maailmafail, pgw, jgw, tfw, wld, geotiff, georefereeritud pilt, xyz, ruudud, slippy map, wms, wmts, getcapabilities, kaarditeenus, rest, mapserver, imageserver, usgs, national map, autoriõigus, läbipaistmatus
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Kaardikihid on pildid, mis joonistatakse sinu kavandi alla: õhufoto oma maailmafailiga või kaardid internetis asuvatelt serveritelt. Need on objekti kontekst ainult ekraanil: nad **ei** ole PDF-plotides, DXF- ega DWG-eksportides ega 3D-vaates.

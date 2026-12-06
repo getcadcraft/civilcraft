@@ -2,7 +2,7 @@
 title: 3B sahayı USD olarak dışa aktarın
 summary: 3B saha görünümünü (yüzeyler, çizgiler, eksenler, borular ve ölçüm noktaları) gerçek ölçekte ve gerçek koordinatlarda USD olarak yazın.
 keywords: usd, usda, usdc, usdz, openusd, dışa aktarma, 3b, saha, yüzey, eksen, ölçüm noktaları, koordinatlar, sahne birleştirme
-from: e7be08ec
+from: 4dc192f0
 ---
 
 3B görünümde, {{ui:GLB}} ve {{ui:OBJ}} yanındaki {{ui:USD}}, görünümün gösterdiklerini USD olarak yazar.

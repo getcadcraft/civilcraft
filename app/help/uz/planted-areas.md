@@ -2,7 +2,7 @@
 title: Ekilgan maydonlar: maysazorlar, yotoqlar, oʻtloqlar, yer qoplamasi
 summary: Ekilgan maydonlar obyekt sifatida: qatlamlar (unumdor tuproq, mulcha, membrana, chegara), oʻsimliklar aralashmasi va ixtiyoriy tayyor sath; ular oʻzini yoʻlka qoplamasi, devorlar va pogʻonalar atrofida kesadi va sof maydon, hajmlar, chegara uzunligi va oʻsimliklar sonini beradi.
 keywords: ekilgan maydon, maysazor, gazon, yotoq, chegara, oʻtloq, yer qoplamasi, unumdor tuproq, mulcha, membrana, begona oʻt toʻsigʻi, chegara, tayyor sath, miqdorlar, sof maydon, kesish
-from: 2617ec0e
+from: 6899a453
 ---
 
 Landshaft guruhidagi {{ui:Maydonlar}} **maysazor**, **ekilgan yotoq**, **oʻtloq** yoki **yer qoplamasi** chizadi: burchaklarini bosing va {{key:Enter}} ni bosing. Yotoq yoki yer qoplamasi **Oʻsimliklar** boʻlimida tanlangan oʻsimlik bilan toʻldirilgan holda boshlanadi; maysazorda oʻsimlik yoʻq.

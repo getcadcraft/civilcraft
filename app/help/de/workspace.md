@@ -1,7 +1,7 @@
 ---
 title: Der Bildschirm, Teil für Teil
 summary: Ein Rundgang durch jede Leiste und jeden Bereich in CivilCraft, mit dem Namen, der auf dem Bildschirm steht, von der Symbolleiste bis zur Statusleiste.
-from: 76272010
+from: c9c7adb2
 keywords: Oberfläche, Bildschirm, Symbolleiste, Bereiche, Eigenschaften, Statusleiste, Längsschnittansicht, Layout, Rundgang, UI
 ---
 

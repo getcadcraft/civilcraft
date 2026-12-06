@@ -2,7 +2,7 @@
 title: Mga panimulang value at placeholders
 summary: Bawat value na sinisimulan ng CivilCraft, para sa mga bagong project, display, alignments, pads, corridors, pipe networks, volumes at plots, at kung alin ang mga placeholder na dapat palitan.
 keywords: defaults, mga default, settings, mga setting, panimulang value, placeholders, design criteria, standards, mga pamantayan, rules, assumptions
-from: fbfc7432
+from: efcc520b
 ---
 
 Walang settings dialog o template ang CivilCraft. Ito ang mga value na sinisimulan ng mga bagay. Ang mga value na minarkahang **placeholder** ay hindi galing sa anumang pamantayan: palitan ang mga ito ng criteria ng iyong project bago ka umasa sa isang check o quantity.

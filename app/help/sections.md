@@ -10,7 +10,7 @@ A cross section shows the road the way it will be built: across the alignment at
 
 ## Add sample lines
 
-1. Select an alignment. In **Properties**, under **Sample lines**, click {{ui:Add sample lines}}.
+1. Choose **Geometry > Sections > Sample lines...** (or type SAMPLELINES). With an alignment selected the panel opens on it; otherwise click an alignment on the plan (Esc cancels). In the panel click {{ui:Add sample lines}}. The alignment's Properties shows the spacing in one line with an **Open Sample lines** button.
 2. Set **Every** (the spacing: 50 ft or 20 m to start), **Left width** and **Right width** (how far each section reaches from the centerline).
 3. To cut a section at a particular station, type it in **Add a station** (for example `2+35`) and press {{key:Enter}}.
 
@@ -70,3 +70,6 @@ Cut and fill are counted only inside the graded areas (a corridor's or a pad's d
 
 **CSV** saves the mass ordinate at every section, the stretches and the factor.
 
+
+## Cross sections in a file of their own
+Sample lines belong to the file you are in, also on an alignment referenced from another file (see Corridors). A file made for cross sections gets its ground and corridor by referencing the alignment with **Also bring the source file's ground** and **Also bring the corridors on that alignment** ticked (see Corridors): the panel then says that its sections cut the brought ground and corridors, and the areas equal the source file's. Without them the file needs its own ground (open or import the survey points or a surface) and a corridor on the alignment; the Sample lines panel says when the ground is missing.

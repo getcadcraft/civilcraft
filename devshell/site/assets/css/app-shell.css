@@ -1248,7 +1248,9 @@ html:is([data-cc-splash-p="0"],[data-cc-splash-p="1"]) .ws-prepaint{visibility:h
 
 /* ?embed=1 (lab): the app inside a frame of SuperCad Studio, which has its own bar */
 body.app-embedded > .app-bar { display: none; }
-body.app-embedded .staff-panel, body.app-embedded [data-staff-panel] { display: none; }
+body.app-embedded .staff-panel, body.app-embedded [data-staff-panel], body.app-embedded #staff-panel { display: none; }   /* #staff-panel (details.sp): the real id; the first two never matched it (2026-12-06, a second "Staff" tab inside SuperCad's 3D model view) */
+/* the host window offers the tour once; a frame never pops up its own "New to <app>?" offer or tour step (2026-12-06) */
+body.app-embedded .tour-toast, body.app-embedded .nh-offer { display: none !important; }
 
 /* ---------------------------------------------------------------------------------------------------------------------
    Toolbar rows (0.8 CP.1(d), session shell-08): Settings › General › Toolbar rows. body[data-shell-tb-rows] is "2" or "1" (Wrap = no
@@ -1372,6 +1374,28 @@ body.shell-lab :is(.shell-x, main .mc-x, main .bc-forget) .bi, body.shell-lab :i
 .about-see pre { margin: .25rem 0 0; padding: .375rem .5rem; max-height: 9rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--paper-2, rgba(127,127,127,.08)); font-size: .75rem; }
 .about-foot { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; font-size: .875rem; }
 .about-foot .btn-plot { font-size: .875rem; font-weight: 600; padding: .375rem .875rem; min-height: 0; line-height: 1.25; }
+/* ABT.2 (lab builds): the picture with a report, captured in About and drawn on (app-about-capture.js) */
+.about-dialog--wide { width: min(64rem, calc(100vw - 2rem)); }
+.about-cap { margin: 0; padding: .5rem .625rem .625rem; border: 1px dashed var(--rule, #888); border-radius: var(--radius, 2px); display: grid; gap: .4rem; min-width: 0; }
+.about-cap.over { background: var(--ws-soft, rgba(0, 0, 0, .06)); }
+.about-cap legend { padding: 0 .25rem; font-size: .8125rem; font-weight: 600; }
+.about-cap-sources { display: flex; flex-wrap: wrap; gap: .4rem; }
+.about-cap :is(.btn-line, .btn-sm-cc) { font-size: .8125rem; font-weight: 600; line-height: 1.4; min-height: 0; padding: .25rem .6rem; }
+.about-cap-choose { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: .35rem; cursor: pointer; margin: 0; }
+.about-cap-editor { display: grid; gap: .4rem; min-width: 0; }
+.about-cap-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
+.about-cap-tool { display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .5rem; font: inherit; font-size: .75rem; line-height: 1.3; border: 1px solid var(--rule, #888); border-radius: var(--radius, 2px); background: var(--sheet, #fff); color: var(--ink, #111); cursor: pointer; }
+.about-cap-tool[aria-pressed="true"] { background: var(--ink, #111); color: var(--sheet, #fff); border-color: var(--ink, #111); }
+.about-cap-tool:disabled { opacity: .45; cursor: default; }
+.about-cap-gap { flex: 1 1 auto; }
+.about-cap-colours { display: inline-flex; gap: .25rem; margin-left: .25rem; }
+.about-cap-swatch { width: 1.25rem; height: 1.25rem; padding: 0; border: 2px solid transparent; border-radius: 50%; cursor: pointer; box-shadow: 0 0 0 1px var(--rule, #888); }
+.about-cap-swatch[aria-pressed="true"] { border-color: var(--sheet, #fff); box-shadow: 0 0 0 2px var(--ink, #111); }
+.about-cap-stage { position: relative; max-height: min(60vh, 40rem); overflow: auto; border: 1px solid var(--rule, #888); background: repeating-conic-gradient(rgba(127, 127, 127, .12) 0 25%, transparent 0 50%) 0 0 / 1rem 1rem; }
+.about-cap-stage canvas { display: block; width: 100%; height: auto; cursor: crosshair; touch-action: none; }
+.about-cap-stage canvas[data-tool="text"] { cursor: text; }
+.about-cap-text { position: absolute; z-index: 2; min-width: 8rem; padding: .1rem .3rem; font: 600 1rem system-ui, sans-serif; background: rgba(255, 255, 255, .92); border: 1px solid var(--ink, #111); }
+@media (max-width: 40rem) { .about-cap-tool span { display: none; } }
 .help-about { padding: .25rem .75rem; font-size: .8125rem; }
 
 /* FX.84 (owner 2026-11-06): a titled frame groups related settings so a long pane reads as a few blocks, not one run of controls */
@@ -1559,3 +1583,49 @@ body.shell-lab .shell-addon-section-grip { order: -1; }
 .shell-busy-stop[hidden], .shell-busy-stage[hidden], .shell-busy-count[hidden] { display: none; }
 @keyframes shell-busy-slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
 @media (prefers-reduced-motion: reduce) { .shell-busy-spin { animation-duration: 2.4s; } .shell-busy-bar[data-indeterminate] .shell-busy-fill { animation: none; width: 100%; opacity: .5; } }
+/* MW.11 (lab): search in Settings (assets/js/app-settings-search.js). The box sits under the tab row; while it holds text the dialog is
+   .shell-searching: the section list steps aside, every tab's sections run one after another, and what does not match is .shell-find-off. */
+.shell-search { position: relative; display: flex; align-items: center; gap: .5rem; padding: .5rem 1rem; border-bottom: var(--pen-1) solid var(--line); background: var(--sheet); }
+.shell-search-ic { position: absolute; left: 1.7rem; color: var(--ink-3, var(--ink-2)); pointer-events: none; }
+.shell-search-in { flex: 1 1 auto; min-width: 0; font: inherit; font-size: var(--fs-sm); padding: .4rem 2rem .4rem 2.1rem; color: var(--ink); background: var(--sheet-2, var(--sheet)); border: var(--pen-1) solid var(--line); border-radius: .35rem; }
+.shell-search-in:focus-visible { outline: var(--pen-2) solid var(--layer, var(--action)); outline-offset: 1px; }
+.shell-search-x { position: absolute; right: 1.35rem; background: transparent; border: 0; color: var(--ink-2); padding: .2rem .35rem; cursor: pointer; line-height: 1; }
+.shell-search-x[hidden] { display: none; }
+.shell-search-msg { flex: 0 0 auto; margin: 0; max-width: 14rem; }
+.shell-search-msg:empty { display: none; }
+@media (max-width: 560px) { .shell-search-msg { display: none; } }
+.shell-search-none { margin: 0; padding: 1rem 1.1rem; color: var(--ink-2); }
+.shell-search-none[hidden] { display: none; }
+.shell-find-off { display: none !important; }
+.shell-settings.shell-searching .shell-sec-nav { display: none; }
+.shell-settings.shell-searching .shell-pane-lede, .shell-settings.shell-searching .shell-pane.shell-find-none { display: none; }
+.shell-settings-secs.shell-searching .shell-dlg-body { display: block; overflow: auto; padding: .9rem 1.1rem; }
+.shell-settings-secs.shell-searching .shell-pane { overflow: visible; padding: 0; margin-bottom: 1.25rem; }
+.shell-settings-secs.shell-searching .shell-sec-off:not([hidden]):not(.shell-find-off) { display: grid !important; }
+
+/* ---- Dialogs, one size (owner 2026-12-03: "whatever the font sizing you did on civilcraft app modals -- carry it through - it needs to be
+   universal"; owner 2026-12-04: "Match the app -- allow it to be affected by the sizing/zooming setting"). EVERY <dialog> in every app, the
+   shell's own and add-ons', reads at the app's own control size: text, labels, fields and buttons .75rem (12 px at 100 %); the title .875rem
+   bold; section headings .75rem bold; buttons and fields 1.5rem high on a mouse, regular weight (the main action, .btn-plot, semi-bold);
+   touch keeps finger-sized ones; the title-bar close x a 1.25rem square. All in rem, so Settings › Interface size scales them with the bars
+   and panels, times --shell-dlg-d = Layout density's factor (Compact .92, the panels' --shell-density-zoom). dialog[open] outweighs an app's
+   two-class rules (e.g. BimCraft's .bc-dialog .bc-pv-h), so every dialog reads the same.
+   Only on body.shell-dlg-compact (lab builds, releases from 0.13: app-shell.inc), because this file is shared with the frozen releases. */
+body.shell-dlg-compact dialog[open] { --shell-dlg-d: 1; --shell-dlg-fs: calc(.75rem * var(--shell-dlg-d)); --shell-dlg-ctl: calc(1.5rem * var(--shell-dlg-d)); font-size: var(--shell-dlg-fs); line-height: 1.4; }
+@media (pointer: fine), (pointer: none) { html[data-cc-density="compact"]:not(.cc-phone) body.shell-dlg-compact dialog[open] { --shell-dlg-d: var(--shell-density-zoom, .92); } }
+body.shell-dlg-compact dialog[open] :is(p, li, dt, dd, td, th, label, summary, small, span, div, input, select, textarea, output, button, .btn-plot, .btn-line, .btn-sm-cc, a):not(:is(h1, h2, h3, h4, h5, h6, legend) *) { font-size: var(--shell-dlg-fs); }
+body.shell-dlg-compact dialog[open] :is(h1, h2) { font-size: calc(.875rem * var(--shell-dlg-d)); font-weight: 700; font-stretch: 112%; line-height: 1.3; }
+body.shell-dlg-compact dialog[open] :is(h3, h4, h5, h6, legend) { font-size: var(--shell-dlg-fs); font-weight: 700; line-height: 1.3; margin-top: .55rem; margin-bottom: .3rem; }
+body.shell-dlg-compact dialog[open] :is(h3, h4, h5, h6):first-child { margin-top: 0; }
+body.shell-dlg-compact dialog[open] :is(kbd, code, .bi) { font-size: inherit; }
+body.shell-dlg-compact dialog[open] :is(.btn-line, .btn-sm-cc):not(.btn-plot) { font-weight: 400; font-stretch: 100%; }
+body.shell-dlg-compact dialog[open] .btn-plot { font-weight: 600; font-stretch: 100%; }
+/* 2026-12-04 (owner, BimCraft Family dialog): a button in a row beside a labelled field is never stretched to the field's height (the
+   64 px "Make the size"): it keeps its own height and sits on the field's line */
+body.shell-dlg-compact dialog[open] :has(> label) > :is(.btn-plot, .btn-line, .btn-sm-cc) { align-self: flex-end; }
+@media (pointer: fine) {
+  body.shell-dlg-compact dialog[open] :is(.btn-plot, .btn-line, .btn-sm-cc) { min-height: var(--shell-dlg-ctl); padding: .15rem .6rem; line-height: 1.2; border-width: var(--pen-1, 1px); }
+  body.shell-dlg-compact dialog[open] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select) { min-height: var(--shell-dlg-ctl); padding-top: .1rem; padding-bottom: .1rem; }
+}
+body.shell-dlg-compact dialog[open] [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.25rem; height: 1.25rem; min-width: 1.25rem; min-height: 1.25rem; padding: 0; font-size: var(--shell-dlg-fs); line-height: 1; }
+@media (pointer: coarse) { body.shell-dlg-compact dialog[open] [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) { width: 2.25rem; height: 2.25rem; min-width: 2.25rem; min-height: 2.25rem; } }

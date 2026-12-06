@@ -2,7 +2,7 @@
 title: Dəmir yolu yolunun layihələndirilməsi
 summary: Trassanı dəmir yoluna çevirin: relsin keçid növləri (klotoid, kub parabola, Bloss, Helmert, sinus yarımdalğası, sinus), hər əyridə tarazlıq yan əyilməsi ilə yan əyilmə, çatışmazlıq və artıqlıq, yan əyilmə və yol həndəsəsi həddləri xəbərdarlıq kimi, stansiya üzrə stəllər və çarpaz keçidlər, boyunca çəkilən gabarit zərfi və dəhliz kimi qurulan, relslər, şpallar və balast yatağı olan yol: planda, kəsiklərdə, profilində, 3D-də və miqdarlarda.
 keywords: dəmir yolu, rels, dəmir yol, yol, qatar, metro, tramvay, yan əyilmə, yan əyilmə çatışmazlığı, yan əyilmə artıqlığı, tarazlıq yan əyilməsi, keçid, keçid əyrisi, klotoid, kub parabola, bloss, helmert, sinus yarımdalğası, kosinus, yol eni, standart yol eni, geniş yol eni, metrlik yol eni, dar yol eni, şpal, balast, alt balast, əsas yataq, yol kənarı, yol mərkəzləri arası məsafə, 60E1, 54E1, UIC60, 115RE, 136RE, yan əyilmənin meyli, yan əyilmənin dəyişmə sürəti, stəll, stəll nömrəsi, çarpaz keçid, krestovina, ötürmə uzunluğu, bağlayıcı əyri, ayrılma sürəti, gabarit, gabarit zərfi, konstruktiv gabarit, platforma, platforma boşluğu, yol aralığı, meyl, şaquli əyri, minimal radius, LandXML yan əyilməsi
-from: 99de9745
+from: f67a6f13
 ---
 
 Istənilən trassa dəmir yolu yolu ola bilər. Onun əyriləri bu halda relsin keçidlərini və yan əyilməsini (relsin üst səviyyəsinin fərqi) alır, dəhliz isə yol kimi qurulur: relslər şpallar üzərində, balast yatağında, avtomobil yolu kimi zəmin üzərinə planlaşdırılmış halda. Stəllər və çarpaz keçidlər stansiya üzrə ona əlavə olunur, gabarit zərfi isə boyunca çəkilə və yolun yanındakı obyektlərlə yoxlana bilər.

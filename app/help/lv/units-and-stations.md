@@ -2,7 +2,7 @@
 title: Mērvienības, stacijas un skaitļu formāti
 summary: Pēdu un metru projekti, kā stacijas, slīpumi, sānu nogāzes, rumbi, laukumi, tilpumi un cauruļu izmēri tiek rakstīti un ievadīti, un ko dara mērvienību maiņa.
 keywords: garuma ievade, aritmētika, kalkulators, summa, daļa, pēdas un collas, 4+7/16, mērvienības, pēdas, ASV mērījumu pēdas, metri, metriskā sistēma, collu sistēma, stacijas formāts, stacionēšana, slīpums, procenti, sānu nogāze, h:v, rumbs, kubikjardi, diametrs
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Projekta mērvienības

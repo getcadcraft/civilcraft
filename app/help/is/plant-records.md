@@ -2,7 +2,7 @@
 title: Plöntufærslur, yrki og afhentar stærðir
 summary: Plöntulisti verkefnisins þíns sem tafla: yrki, afhentar stærðir (ílát, rótarhnaus, stofnummál, hreinn stofn), þéttleiki, forskriftarathugasemdir, CSV inn og út; hver sett planta tilgreinir stærð; plöntutákn eftir mælikvarða og þín eigin tákn og 3D-líkön.
 keywords: plöntutafla, plöntugagnagrunnur, yrki, afbrigði, afhent stærð, ílát, rótarhnaus, rótarklumpur, beræturnar, stofnummál, hreinn stofn, þéttleiki, plöntur á fermetra, forskrift, forskriftarathugasemdir, plöntutákn, blokk, eigið tákn, 3D-planta, ítarleikastig, mælikvarði
-from: 12251beb
+from: 45a1647d
 ---
 
 Opnaðu {{ui:Plöntutafla}} úr valmyndinni {{ui:Meira}} í Landslags-hópnum, eða úr hlutanum **Plöntur**. Hver röð er plöntufærsla á þessum lista verkefnisins (færsla af plöntulistanum er afrituð inn þegar þú bætir henni við). Sérhver breyting er athuguð eins og innflutt skrá og er eitt afturköllunarskref.

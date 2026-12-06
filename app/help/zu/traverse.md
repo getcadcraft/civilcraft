@@ -2,7 +2,7 @@
 title: Faka i-traverse bese uyilungisa ngomthetho wekhampasi
 summary: Thayipha ama-engle noma ama-bearing nezinkukhula, hlola ukuvalwa kwe-engle nowomugqa nokunemba, ulungise ngomthetho wekhampasi, bese wengeza iziteshi njengamaphoyinti okuhlola umhlaba noma ilophu njengepaseli.
 keywords: traverse, i-traverse evaliwe, ilophu, ama-engle akwesokudla, ukubheka emuva, ama-bearing, izinkukhula, ukuvalwa, ukungavali, ukunemba, umthetho wekhampasi, bowditch, ukulungisa, ukuhlola umhlaba
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 I-traverse iwuchungechunge lwemilenze elinganisiwe: esiteshini ngasinye kukhona i-engle (noma i-bearing) nebanga elilandelayo. Chofoza **Faka i-traverse** ngaphansi kwe-**Traverse** ngakwesokudla uma kungekho okukhethiwe.

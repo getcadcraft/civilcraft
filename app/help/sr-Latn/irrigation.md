@@ -2,7 +2,7 @@
 title: Projektovanje navodnjavanja
 summary: Pomoćni proračun, a ne overeni projekat: raspršivači, bočne cevi, glavni vod, ventili i linije kap po kap na lokaciji; zone pronađene iz cevi; gubitak pritiska po Hazen–Williams, raspršivač u najnepovoljnijem slučaju, protok i pritisak prema vodovodu, intenzitet padavina, trajanja rada, pokrivenost i spisak materijala.
 keywords: navodnjavanje, prskalica, prskalice, sprej, rotor, rotacioni mlaznik, bubler, kap po kap, linija kap po kap, emiter, ventil, zona, stanica, kontroler, glavni vod, bočna cev, tačka priključka, vodovod, pritisak, psi, kpa, protok, gpm, gubitak trenjem, hazen williams, intenzitet padavina, trajanje rada, pokrivenost, glava do glave, spisak materijala
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

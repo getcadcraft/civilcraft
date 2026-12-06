@@ -2,7 +2,7 @@
 title: Zkontrolovat zaměřovací výkres při importu
 summary: Načtěte výšky zapsané jako text nebo v atributech bloků jako zaměřené body a zkontrolujte DWG nebo DXF na chybné jednotky, chybějící souřadnicový systém, počátek daleko od dat, ploché vrstevnice, podivné výšky a zdvojené body, než z něj vytvoříte terén.
 keywords: kontrola zaměření, kontrola importu, zaměřené výšky, bodové výšky, výšky jako text, atributy, jednotky, souřadnicový systém, daleko od počátku, vrstevnice na nule, odlehlé hodnoty, duplicitní body, problémy, krajinný architekt, zaměřovací výkres
-from: d46acd24
+from: 32563ff1
 ---
 
 Zaměřovací výkres může vypadat správně a přitom být pro terén špatný: jeho jednotky mohou být odhadnuty, vrstevnice mohou ležet placatě ve výšce 0, nebo jeho výšky mohou být zapsány jako text, který vůbec není geometrie. Sekce **Zaměřené výšky a kontrola** v dialogu {{ui:Čáry}} (viz [Otevřít DWG nebo DXF jako čáry](topic:open-dwg-dxf)) načte tyto výšky a řekne, co vypadá špatně, dříve než se cokoli přidá.

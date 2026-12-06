@@ -2,7 +2,7 @@
 title: Zasajene površine: travniki, gredice, livade, pokrovnice
 summary: Zasajene površine kot predmeti s sestavo plasti (rodovitna zemlja, zastirka, membrana, robnik), mešanico rastlin in neobveznim končnim nivojem; samodejno se prirežejo okoli tlakovanja, zidov in stopnic ter dajo neto površino, prostornine, dolžino robnika in števila rastlin.
 keywords: zasajena površina, travnik, travnata ruša, gredica, obroba, livada, pokrovnica, rodovitna zemlja, zastirka, membrana, tkanina proti plevelu, robnik, končna kota, količine, neto površina, odrez
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Areas}} v skupini Krajinska ureditev riše **travnik**, **zasajeno gredico**, **livado** ali **pokrovnico**: kliknite njene vogale in pritisnite {{key:Enter}}. Gredica ali pokrovnica se na začetku napolni z rastlino, izbrano v razdelku Rastline; travnik nima rastlin.

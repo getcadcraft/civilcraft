@@ -2,7 +2,7 @@
 title: Definir o estilo de uma camada por um atributo
 summary: Colorir as feições de uma camada GIS pelos valores de um campo (uma cor por valor, ou por faixas numéricas), dimensionar pontos por um número, tingir polígonos e mostrar uma legenda na planta.
 keywords: simbologia, estilo, cor, colorir, categorizado, graduado, valores únicos, intervalo igual, quantil, quebras naturais, jenks, rampa, daltonismo, legenda, tamanho, pontos, coropleta, classes, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Abra o menu de **três pontos** de uma camada na lista de camadas GIS e escolha {{ui:Estilo por atributo…}}.

@@ -106,6 +106,8 @@
   "regs.auth.community": "Społeczność",
   "regs.where.egress": "Drzwi ewakuacyjne",
   "regs.where.guard": "Zabezpieczenie",
+  "regs.where.door": "Drzwi",
+  "regs.where.ramp": "Rampa",
   "regs.sheet.button": "Arkusz podsumowania przepisów",
   "regs.sheet.title": "Podsumowanie przepisów",
   "regs.sheet.file": "podsumowanie przepisów",

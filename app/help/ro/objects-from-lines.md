@@ -2,7 +2,7 @@
 title: Obiecte din linii, păstrate legate
 summary: Creați pavaj, o zonă plantată, o rabată, un gard viu, o alee, un zid, o bordură, trepte, o rampă, o platformă, un șanț vegetal sau o linie caracteristică dintr-o linie; urmează linia când aceasta se mută, până rupeți legătura.
 keywords: dintr-o linie, linii de desen, DWG, DXF, legătură, legat, urmărire, regenerare, rupere legătură, linie caracteristică, linie caracteristică din linii de desen, strat importat, contur, supercad studio, linie de desen
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Dintr-o linie}} (Peisaj › {{ui:Mai multe}}): faceți clic pe o linie caracteristică, sau pe o linie ori un contur al unui strat DWG/DXF importat. O linie închisă poate face pavaj, un gazon, o rabată plantată, o pajiște, un acoperământ vegetal, o rabată sau o platformă; o linie deschisă, o alee, un zid, o bordură, trepte (primul și ultimul punct), o rampă, un gard viu sau un șanț vegetal. Oricare dintre tipuri poate face o **linie caracteristică**, cu excepția unei linii caracteristice în sine.

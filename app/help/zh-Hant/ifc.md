@@ -2,7 +2,7 @@
 title: IFC 匯出與匯入
 summary: 將整個專案儲存為一個 IFC 檔案，格式可為 IFC 4.3、IFC4 或 IFC2x3（路線、道路、土方、曲面、牆、管線），並可開啟 IFC 檔案以取得其路線與曲面。
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, 路線, ifcalignment, 道路, ifcroad, 土方, tin, 交付成果, 採購, 匯出 IFC, 匯入 IFC
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC 是許多公共業主要求的開放交換格式，作為交付成果。CivilCraft 會將整個專案寫入一個 IFC 檔案，並可從 IFC 檔案讀回路線與曲面。

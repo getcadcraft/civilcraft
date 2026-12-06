@@ -2,7 +2,7 @@
 title: Startwerte und Platzhalter
 summary: Alle Werte, mit denen CivilCraft beginnt: für neue Projekte, Anzeige, Trassen, Plateaus, Korridore, Rohrnetze, Volumen und Plots, und welche davon Platzhalter sind, die Sie ersetzen sollten.
 keywords: Standardwerte, Einstellungen, Startwerte, Platzhalter, Entwurfskriterien, Normen, Regeln, Annahmen
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft hat keinen Einstellungsdialog und keine Vorlage. Dies sind die Werte, mit denen Dinge beginnen. Werte, die als **Platzhalter** markiert sind, stammen aus keiner Norm: Ersetzen Sie sie durch die Kriterien Ihres Projekts, bevor Sie sich auf eine Prüfung oder eine Menge verlassen.

@@ -2,7 +2,7 @@
 title: Hlobisa isingqimba ngesici
 summary: Nika izici zesingqimba se-GIS umbala ngamanani ensimu (umbala owodwa ngamunye noma ngamazinga ezinombolo), linganisa amaphoyinti ngenombolo, shaya amapholigoni nobonise ilejenda ephlanini.
 keywords: impawu, isitayela, umbala, color, categorized, graduated, unique values, equal interval, quantile, natural breaks, jenks, ramp, colour blind, ilejenda, usayizi, amaphoyinti, choropleth, izigaba, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Vula imenyu **yamachashaza amathathu** kuhlu lwezingqimba ze-GIS bese ukhetha {{ui:Hlobisa ngokwesici…}}.

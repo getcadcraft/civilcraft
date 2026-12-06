@@ -2,7 +2,7 @@
 title: Kivuli, mavuno ya jua na starehe ya nje
 summary: Chunguza kivuli ambacho misa zako za majengo zinatupa mchana mzima au msimu, tazama uhuishaji wake, kadiria umeme ambao paneli za jua kwenye paa na kuta zingetengeneza katika mwaka wa kawaida, tazama jinsi barabara iliyo kando ya jengo ilivyo starehe (UTCI), na upate kipimo cha uchunguzi wa starehe ya upepo kwa watembea kwa miguu.
 keywords: utafiti wa kivuli, kivuli, saa za jua, uhuishaji, jua, solar, PV, photovoltaic, paneli, mavuno, kWh, EPW, faili la hali ya hewa, UTCI, starehe ya joto, starehe ya nje, msongo wa joto, upepo
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Sehemu ya **Mazingira** inakaa chini ya **Saa za jua** kwenye **Sifa** ya misa. Inatumia misa ulizochora kama majengo.

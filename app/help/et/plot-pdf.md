@@ -2,7 +2,7 @@
 title: Plaani väljastamine PDF-iks
 summary: Kõige või praeguse vaate väljastamine vektor-PDF-ina standardsel lehel insener- või meetermõõtkavas, kihivärvides või mustana.
 keywords: väljastamine, printimine, pdf, leht, mõõtkava, paberi suurus, plaanileht, avaldamine, tiitliplokk, põhjanool, mõõtkavariba
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} väljastab plaani vektor-PDF-ina ühele lehele, koos tiitliribaga, põhjanoole ja mõõtkavaribaga. PDF tehakse brauseris ja laaditakse alla; see ei käi läbi brauseri printimisdialoogi.

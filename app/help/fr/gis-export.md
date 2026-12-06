@@ -2,7 +2,7 @@
 title: Exporter les données de récolement pour le SIG
 summary: Remettre les points topographiques, courbes de niveau, tracés, plateformes, canalisations et regards à un service SIG de ville ou de comté sous forme de shapefiles, GeoPackage, GeoJSON ou KML, dans les coordonnées grille du système de coordonnées du projet.
 keywords: sig, export, kml, kmz, google earth, récolement, shapefile, shp, zip, geopackage, gpkg, geojson, canalisations, regards, réseaux, ville, comté, grille, terrain, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Beaucoup de villes et de comtés demandent des données de récolement dans un format SIG à la clôture d'un projet : où sont passées les canalisations et les regards, les profils finaux, l'axe de la route. **SIG › Exporter** écrit ce que CivilCraft contient sous forme de couches SIG, une par type d'objet.

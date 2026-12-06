@@ -1,0 +1,17 @@
+{"format":"cadcraft-fluidpower","version":1,"medium":{"kind":"oil","airFraction":0},
+ "parts":[
+  {"id":"TK","type":"tank","params":{},"ports":["T"]},
+  {"id":"PM","type":"primemover","params":{"speed":157.08},"ports":["M"]},
+  {"id":"PU","type":"pump","params":{"displacement":3.18e-6},"ports":["P","S","M"]},
+  {"id":"RV","type":"relief","params":{"pSet":1e7},"ports":["P","T"]},
+  {"id":"V1","type":"valve42","params":{"area":1e-4},"ports":["P","T","A","B"]},
+  {"id":"C1","type":"cylinder2","params":{"bore":0.05,"rod":0.028,"stroke":0.3},"ports":["A","B"]}],
+ "nets":[
+  {"id":"N_shaft","ports":["PM.M","PU.M"]},
+  {"id":"N_tank","ports":["TK.T","PU.S","RV.T","V1.T"]},
+  {"id":"N_press","ports":["PU.P","RV.P","V1.P"]},
+  {"id":"N_cap","ports":["V1.A","C1.A"]},
+  {"id":"N_rod","ports":["V1.B","C1.B"]}],
+ "inputs":[{"part":"V1","signal":"position","points":[[0,0],[0.5,0],[0.52,1]]}],
+ "loads":[{"part":"C1","mass":20,"force":[[0,5000]]}],
+ "run":{"tEnd":3,"maxStep":0.005}}

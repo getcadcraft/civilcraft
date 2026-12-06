@@ -2,7 +2,7 @@
 title: Chiziqlardan obyektlar, bogʻlanish saqlanadi
 summary: Chiziqdan yoʻlka, ekilgan maydon, gʻarch, toʻsiq, yoʻlka, devor, bordyur, pogʻonalar, pandus, platforma, botiq ariq yoki xususiyat chizigʻini yarating; chiziq harakatlansa, u ham harakatlanadi, bogʻlanishni uzguningizcha.
 keywords: chiziqdan, chiziqlar, DWG, DXF, bogʻlanish, bogʻlangan, kuzatish, qayta yaratish, bogʻlanishni uzish, xususiyat chizigʻi, chiziqlardan xususiyat chizigʻi, import qilingan qatlam, kontur, supercad studio, chizma chizigʻi
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Chiziqdan}} (Landshaft › {{ui:Yana}}): xususiyat chizigʻini yoki import qilingan DWG/DXF qatlamining chizigʻi yoki konturini bosing. Yopiq chiziq yoʻlka, maysazor, ekilgan gʻarch, past oʻsimliklar, gul yotogʻi yoki platforma yaratishi mumkin; ochiq chiziq yoʻlka, devor, bordyur, pogʻonalar (birinchi va oxirgi nuqta), pandus, toʻsiq yoki botiq ariq yaratadi. Ikkala tur ham **xususiyat chizigʻi** yaratishi mumkin, xususiyat chizigʻining oʻzidan tashqari.

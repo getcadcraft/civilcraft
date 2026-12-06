@@ -2,7 +2,7 @@
 title: GIS qatlarını təhlil et
 summary: Bufer, üst-üstə düşmə (kəsişmə, birləşmə, silmə, birləşdirmə), məkan birləşdirməsi, atributa görə seçmə və layihədəki GIS qatlarını ölçmə; hər nəticə geri qaytarıla bilən yeni qat kimi yaranır.
 keywords: gis, təhlil, bufer, üst-üstə düşmə, kəsişmə, birləşmə, silmə, kəsmə, birləşdirmə, məkan birləşdirməsi, birləşdir, atributa görə seç, sorğu, şərt, ifadə, statistika, sahə, uzunluq, perimetr, ölçmə, parsellər, servitut, geri çəkilmə, shapefile, geopackage, atribut cədvəli
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Layihədə GIS qatları olduqdan sonra (bax: [GIS məlumatlarını idxal et](topic:gis-import)), GIS qrupundakı **Təhlil** düyməsi (yazılır: `GISANALYSIS`, `ANALYZE` və ya `BUFFER`) beş sekmeli panel açır. Panel plan yanında açıq qalır, buna görə işlədiyiniz zaman seçdiyiniz şey planda çəkilir.

@@ -2,7 +2,7 @@
 title: ייצוא נתוני as-built ל-GIS
 summary: העברת נקודות מדידה, קווי גובה, צירים, משטחי בנייה, צינורות ומבנים למחלקת GIS של עירייה או מחוז כ-shapefile, GeoPackage, GeoJSON או KML, בקואורדינטות רשת של מערכת הקואורדינטות של הפרויקט.
 keywords: gis, ייצוא, export, kml, kmz, Google Earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, צינורות, pipes, מבנים, structures, תשתיות, utilities, עירייה, city, מחוז, county, רשת, grid, קרקע, ground, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 עיריות ומחוזות רבים מבקשים נתוני as-built בפורמט GIS כשפרויקט נסגר: היכן הונחו הצינורות והמבנים, הפיתוח הסופי, ציר המרכז של הכביש. **GIS › ייצוא** כותב את מה ש-CivilCraft מחזיקה כשכבות GIS, שכבה אחת לכל סוג אובייקט.

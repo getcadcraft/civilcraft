@@ -2,7 +2,7 @@
 title: Obszary nasadzeń: trawniki, rabaty, łąki, rośliny okrywowe
 summary: Obszary nasadzeń jako obiekty z konstrukcją warstw (humus, ściółka, membrana, obrzeże), mieszanką roślin i opcjonalnym poziomem wykończenia; same przycinają się wokół nawierzchni, murków i schodów oraz podają powierzchnię netto, objętości, długość obrzeża i liczby roślin.
 keywords: obszar nasadzeń, trawnik, darń, rabata, obwódka, łąka, rośliny okrywowe, humus, ściółka, membrana, agrowłóknina, obrzeże, poziom wykończenia, ilości, powierzchnia netto, przycinanie
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Obszary}} w grupie Krajobraz rysuje **trawnik**, **rabatę**, **łąkę** albo **rośliny okrywowe**: kliknij jego narożniki i naciśnij {{key:Enter}}. Rabata lub rośliny okrywowe zaczynają się wypełnione rośliną wybraną w sekcji Rośliny; trawnik nie ma roślin.

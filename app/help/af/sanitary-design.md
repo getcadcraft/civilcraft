@@ -2,7 +2,7 @@
 title: Werk sanitêre ontwerpvloeie uit en kontroleer die riool
 summary: Gee die mense en oppervlakte in wat by elke putgat van 'n sanitêre netwerk invloei; CivilCraft tel dit af deur die netwerk, werk die piekvloei uit met 'n piekfaktor en infiltrasie, en kontroleer elke pyp se kapasiteit en snelheid.
 keywords: sanitêr, riool, sanitêre riool, afvalwater, ontwerpvloei, piekvloei, piekfaktor, harmon, babbitt, infiltrasie, bevolking, per capita, persentasie vol, selfreinigend, snelheid, pypdimensionering, ontwerpblad
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Sanitêre ontwerpvloeie werk op die [pypnetwerk](topic:pipe-network) wanneer sy {{ui:Tipe}} {{ui:Sanitêr}} is. Met niks gekies nie, wys die regterpaneel dan **Sanitêre ontwerpvloeie** waar 'n stormnetwerk stormdreinering wys.

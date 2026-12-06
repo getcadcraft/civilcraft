@@ -2,7 +2,7 @@
 title: Ekran, qismlar boʻyicha
 summary: CivilCraft ning har bir panelini va asbobini ekrandagi nomi boʻyicha koʻrib chiqish, asboblar panelidan holat paneligacha.
 keywords: interfeys, ekran, asboblar paneli, panellar, xususiyatlar, holat paneli, profil koʻrinishi, tartib, tur, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft da bitta ekran bor. Yorliqlar va tartib yoʻq. Yon panellarni koʻchirish, suzish yoki oʻz oynasiga chiqarish mumkin: qarang [Panellarni joylashtirish va ikkinchi monitordan foydalanish](common:arrange-panels). Yuqoridan pastga va chapdan oʻngga:

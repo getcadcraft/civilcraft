@@ -106,7 +106,7 @@ if (!/modelcraft/.test(APP)) { ok(true, 'not ModelCraft: skipped'); } else {
   const colored = new Set(); let faces = 0;
   const walk = (d) => { for (const f of d.faces.values()) { faces++; colored.add(f.color); } for (const i of d.insts.values()) walk(model.defs.get(i.def)); };
   walk(top);
-  ok(faces > 300 && colored.size >= 3, 'real faces coloured by material: ' + faces + ' faces, ' + colored.size + ' colours');
+  ok(faces > 300 && colored.size >= 3, 'real faces colored by material: ' + faces + ' faces, ' + colored.size + ' colours');
   ok(api.model.bodies().some((g) => g.group === 'cabinets' && g.count > 20), 'api.model.bodies() lists the group');
   // replace
   await run('model-place');

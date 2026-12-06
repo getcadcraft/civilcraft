@@ -169,6 +169,71 @@ export async function runDrawNoteTests({ ok, section, M = null }) {
     ok(I.alignMoves(boxes.slice(0, 2), 'vspace').length === 0, 'spacing needs three');
   }
 
+  section('MW.79 alignment lines');
+  {
+    const d = base();
+    const g = I.addItem(d, { kind: 'guide', sheet: 's1', a: [100, 200], b: [300, 200], spacing: 'free' });
+    const n1 = I.addItem(d, { kind: 'note', sheet: 's1', at: [120, 230], s: 'One', h: 3.5 });
+    const n2 = I.addItem(d, { kind: 'note', sheet: 's1', at: [200, 150], s: 'Two', h: 3.5 });
+    const L = I.addItem(d, { kind: 'leader', view: 'front', at: [100, 20], off: [20, 12], s: 'Deburr', h: 3.5, head: 'arrow' });
+    d.notes.push({ id: 'g1', kind: 'datum', view: 'front', at: [50, 25], off: [10, 15], letter: 'A' });
+    const sh0 = compose(d);
+    const ent = (sh) => [...sh.items, ...sh.notes];
+    ok(sh0.guides.length === 1 && sh0.guides[0].id === g && !sh0.strokes.some((s) => s.segs.some((q) => q[1] === 200 && q[3] === 200)), 'a guide is listed for the screen and adds no stroke (nothing printed or exported)');
+    ok(ent(sh0).find((q) => q.id === 'g1')?.box, 'a symbol of gdt.js has a box');
+    ok(I.attach(d, n1, g, I.refPoint('note', sh0.items.find((q) => q.id === n1).box)) && I.itemById(d, n1).on === g, 'a note attaches');
+    ok(near(I.itemById(d, n1).t, 0.1, 0.02), 'its t is where its reference point projects (left middle of the note)');
+    I.attach(d, n2, g, [250, 150]); I.attach(d, L, g, [200, 100]); I.attach(d, 'g1', g, [180, 100]);
+    ok(d.notes[0].on === g && I.attach(d, 'zz', g, [0, 0]) === false && I.attach(d, n1, 'a999', [0, 0]) === false, 'a symbol attaches; unknown ids do not');
+    const moves = I.guideMoves(d, g, ent(sh0));
+    ok(moves.length === 4 && moves.every((m) => m.t >= 0 && m.t <= 1), 'four items are attached');
+    const m1 = moves.find((m) => m.id === n2), box2 = sh0.items.find((q) => q.id === n2).box;
+    ok(near(box2[0] + m1.dx, I.itemById(d, n2).t * 200 + 100) && near((box2[1] + box2[3]) / 2 + m1.dy, 200), 'free: a note\'s left middle goes to its t on the line');
+    const apply = (dd, ms) => { for (const m of ms) { const q = I.itemById(dd, m.id) || dd.notes.find((x) => x.id === m.id); if (q.kind === 'datum') q.off = [q.off[0] + m.dx, q.off[1] + m.dy]; else I.moveItem(q, m.dx, m.dy, q.view ? compose(dd).maps[q.view] : null); } I.setPlaces(dd, ms); };
+    apply(d, moves);
+    const sh1 = compose(d), again = I.allGuideMoves(d, ent(sh1));
+    ok(again.length === 0, 'after moving, nothing is left to move (' + again.map((m) => m.id + ':' + m.dx.toFixed(3) + ',' + m.dy.toFixed(3)).join(' ') + ')');
+    const rp = (id, sh) => { const e = ent(sh).find((q) => q.id === id); return e.place || I.refPoint(e.kind, e.box); };
+    ok(near(rp(L, sh1)[1], 200, 0.01) && near(rp('g1', sh1)[1], 200, 0.01), 'a leader note and a symbol on a view sit on the line');
+    // even spacing
+    I.setSpacing(d, g, 'even');
+    const ev = I.guideMoves(d, g, ent(sh1));
+    const order = [...ev].sort((p, q) => p.t - q.t).map((m) => m.id), was = [n1, n2, L, 'g1'].sort((p, q) => (I.itemById(d, p) || d.notes[0]).t - (I.itemById(d, q) || d.notes[0]).t);
+    ok(ev.map((m) => m.t).sort().join() === [0.2, 0.4, 0.6, 0.8].join() && order.join() === was.join(), 'even: four items at 1/5 … 4/5 in the order they had');
+    apply(d, ev);
+    ok(I.allGuideMoves(d, ent(compose(d))).length === 0, 'and that is stable');
+    // the view moves: the leader and symbol follow, the line stays
+    DM.setLayout(d, 'front', { at: [120, 90] });
+    const moved = compose(d), mv = I.allGuideMoves(d, ent(moved));
+    ok(mv.some((m) => m.id === L) && mv.some((m) => m.id === 'g1') && !mv.some((m) => m.id === n1), 'moving the view: only what sits on a view needs moving back to the line');
+    ok(I.letGoIfFar(d, n1, [120, 260], 3) && I.itemById(d, n1).on === undefined && I.letGoIfFar(d, n2, [200, 200.5], 3) === false, 'dragged farther than 3 mm it is free; near it stays');
+    // delete keeps items
+    const at0 = JSON.stringify(I.itemById(d, n2).at);
+    I.removeItem(d, g);
+    ok(!I.itemById(d, g) && I.itemById(d, n2).on === undefined && d.notes[0].on === undefined && JSON.stringify(I.itemById(d, n2).at) === at0, 'deleting a guide clears on and leaves items where they are');
+    // reader
+    const rd = (items, notes = []) => P.readDrawing({ notes, items });
+    const gd = { id: 'a1', kind: 'guide', sheet: 's1', a: [0, 0], b: [10, 0], spacing: 'even', hidden: true };
+    const nb = { id: 'a2', kind: 'balloon', view: 'front', inst: 'i1', p: [0, 0, 0], at: [0, 0], off: [5, 5], on: 'a1', t: 0.5 };
+    const r1 = rd([gd, nb]);
+    ok(r1.items[0].spacing === 'even' && r1.items[0].hidden && r1.items[1].on === 'a1' && r1.items[1].t === 0.5, 'the reader keeps a guide and an item\'s on and t');
+    const throws = (items, notes) => { try { rd(items, notes); return false; } catch { return true; } };
+    ok(throws([{ ...gd, b: [0.5, 0] }]) && throws([{ ...gd, a: [NaN, 0] }]) && throws([{ ...gd, spacing: 'wide' }]) && throws([{ ...gd, sheet: 'x' }]), 'a guide shorter than 1 mm, with a bad number, spacing or sheet is refused');
+    ok(throws(Array.from({ length: 101 }, (_, i) => ({ ...gd, id: 'a' + (i + 1) }))), 'more than 100 guides on a sheet is refused');
+    ok(rd([{ ...nb }]).items[0].on === undefined, 'an on whose guide is not there is dropped');
+    ok(rd([gd], [{ id: 'g1', kind: 'datum', view: 'front', at: [1, 1], off: [2, 2], letter: 'A', on: 'a1', t: 0.25 }]).notes[0].t === 0.25, 'a symbol keeps on and t through its own reader');
+    ok(throws([gd], [{ id: 'g1', kind: 'datum', view: 'front', at: [1, 1], off: [2, 2], letter: 'A', on: 'a1', t: 2 }]), 'a symbol with t outside 0 to 1 is refused');
+    const old = rd([{ id: 'a2', kind: 'balloon', view: 'front', inst: 'i1', p: [0, 0, 0], at: [0, 0], off: [5, 5] }], [{ id: 'g1', kind: 'datum', view: 'front', at: [1, 1], off: [2, 2], letter: 'A' }]);
+    ok(old.items[0].on === undefined && old.notes[0].on === undefined, 'an older file reads unchanged');
+    // copy / paste
+    const d2 = base(); const gg = I.addItem(d2, { kind: 'guide', sheet: 's1', a: [0, 0], b: [50, 0] }), nn = I.addItem(d2, { kind: 'note', sheet: 's1', at: [5, 5], s: 'x', h: 3.5 });
+    I.attach(d2, nn, gg, [5, 0]);
+    const made = I.pasteObjects(d2, I.copyObjects(d2, [gg, nn]), { sheetId: 's1', maps: {} });
+    ok(made.length === 2 && I.itemById(d2, made[1]).on === undefined && I.itemById(d2, made[0]).kind === 'guide', 'a pasted copy is not on the line; a guide copies');
+    const hid = base(); hid.hideGuides = true; I.addItem(hid, { kind: 'guide', sheet: 's1', a: [10, 10], b: [60, 10] });
+    ok(compose(hid).items.find((q) => q.kind === 'guide').box === null && compose(hid).guides[0].hidden, 'the sheet switch hides lines on screen');
+  }
+
   section('ORS4.13 the file');
   {
     const d = { section: null, detail: null, notes: [], items: [{ id: 'a1', kind: 'note', sheet: 's1', at: [1, 2], s: 'x', h: 3.5 }] };

@@ -2,7 +2,7 @@
 title: Ekspor data as-built untuk GIS
 summary: Serahkan titik survei, kontur, alinyemen, pad, pipa, dan bangunan ke dinas GIS kota atau kabupaten sebagai shapefile, GeoPackage, GeoJSON, atau KML, dalam koordinat grid dari sistem koordinat proyek.
 keywords: gis, ekspor, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, pipa, bangunan, utilitas, kota, kabupaten, grid, tanah, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Banyak kota dan kabupaten meminta data as-built dalam format GIS saat proyek ditutup: di mana pipa dan bangunan dipasang, elevasi akhir, dan as jalan. **GIS › Ekspor** menulis apa yang dimiliki CivilCraft sebagai lapisan GIS, satu untuk setiap jenis objek.

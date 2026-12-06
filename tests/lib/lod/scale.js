@@ -36,7 +36,7 @@ import { LOD_SCALE, isLod, parseLod, lodLabel, lodBand, lodOf, lodChange } from 
 export { LOD_SCALE, isLod, parseLod, lodLabel, lodBand, lodOf, lodChange };
 
 export const SCALE_ID = 'cadcraft-lod-scale 1';
-export const SCALE_SOURCE = 'Levels 100 to 500 and "each level includes the ones below": BIMForum Level of Development (LOD) Specification, 2025, Part I, as summarised in the architects\' booklet 0.4.1 (chapter 03, rows BK.87 to BK.92). The sentences are CadCraft\'s own plain-words summary, not the specification\'s text. Geometry, information and documentation as separate parts: ISO 7817-1 (level of information need).';
+export const SCALE_SOURCE = 'Levels 100 to 500 and "each level includes the ones below": BIMForum Level of Development (LOD) Specification, 2025, Part I, as summarized in the architects\' booklet 0.4.1 (chapter 03, rows BK.87 to BK.92). The sentences are CadCraft\'s own plain-words summary, not the specification\'s text. Geometry, information and documentation as separate parts: ISO 7817-1 (level of information need).';
 
 const deep = (o) => { if (o && typeof o === 'object') { for (const v of Object.values(o)) deep(v); Object.freeze(o); } return o; };
 
@@ -46,7 +46,7 @@ export const LOD_LEVELS = deep([
     example: 'A room before its walls, a switch on a layout, a space with a target area.',
     drawn: 'a symbol, a hatched band or a bare shape', reliable: 'that the thing exists and roughly where', home: 'BimCraft' },
   { lod: 200, key: 'placeholder', name: 'Generic placeholder',
-    means: 'A generic element with approximate quantity, size, shape, location and orientation. It is in 3D and recognisable.',
+    means: 'A generic element with approximate quantity, size, shape, location and orientation. It is in 3D and recognizable.',
     example: 'A generic 230 mm wall, a door of approximate width.',
     drawn: 'a simple solid or a hatched band', reliable: 'roughly how big, what shape and where', home: 'BimCraft' },
   { lod: 300, key: 'specific', name: 'Specific and measurable',

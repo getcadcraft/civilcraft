@@ -2,7 +2,7 @@
 title: Lendut dan tegangan
 summary: Kes beban anda (suhu, angin, ais) dan had tegangan, cara CivilCraft mengira tegangan setiap bahagian, serta jadual penarikan.
 keywords: lendut, tegangan, kes beban, suhu, angin, ais, ais tidak simetri, span pemerintah, span setara, perubahan keadaan, katenari, jadual penarikan, kekuatan putus, tegasan harian
-from: f8876c35
+from: 4552e705
 ---
 
 ## Kes beban dan had

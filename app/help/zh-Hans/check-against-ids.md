@@ -2,7 +2,7 @@
 title: 对照客户的 IDS 检查 IFC 导出
 summary: 加载客户或道路管理部门提供的 .ids 文件，并在问题面板中查看导出的每个不符合要求的构件。
 keywords: ids, 信息交付规范, buildingsmart, 要求, 交付, 检查, 验证, qa, ifc 导出, ifc 4.3, 路线, 道路, 公共采购
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## 你将完成的操作

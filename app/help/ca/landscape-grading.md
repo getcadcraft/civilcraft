@@ -2,7 +2,7 @@
 title: Anivellament per al paisatgisme
 summary: Plataformes, bermes, rases i anivellament lliure amb cotes puntuals i corbes de nivell que arrossegueu, desmunt i terraplè en directe, anàlisi de pendents, fletxes de flux i embassaments, tot dins la superfície projectada de CivilCraft.
 keywords: mur de contenció, murs de contenció, costat vertical, mur en lloc de pendent, pendent per costat, terraplè, anivellament, plataforma, terrassa, berma, pujol, rasa de drenatge, cota puntual, corbes de nivell, editar corbes de nivell, desmunt i terraplè, moviment de terres, anàlisi de pendents, accessibilitat, pendents pronunciats, fletxes de flux, drenatge, embassament
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Tot aquí s'anivella dins la **superfície projectada** amb el mateix anivellament que les plataformes i els corredors. El **terreny actual** mai no es canvia, i el Moviment de terres el compta tot. El menú {{ui:Explanació}} és al grup Paisatgisme.

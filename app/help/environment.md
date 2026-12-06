@@ -20,7 +20,7 @@ The ground is taken as flat at the level of the lowest mass. For shade on slopin
 
 ## Solar yield
 
-Set the panel efficiency, how much of each roof and wall is covered and the system losses, then **Run solar yield**. For every roof and wall you get the electricity a square metre of panel would make in a typical year, how much of it the neighbouring masses take away, and a total for each mass. The model is written out in plain words next to the button: it is a planning estimate from a typical year, not a guarantee.
+Set the panel efficiency, how much of each roof and wall is covered and the system losses, then **Run solar yield**. For every roof and wall you get the electricity a square meter of panel would make in a typical year, how much of it the neighboring masses take away, and a total for each mass. The model is written out in plain words next to the button: it is a planning estimate from a typical year, not a guarantee.
 
 ## Outdoor comfort
 
@@ -28,11 +28,11 @@ Set the panel efficiency, how much of each roof and wall is covered and the syst
 
 ## Wind (screening)
 
-**Run wind study** solves the air flow round your masses once for each wind direction that blows in your weather file (4, 8, 12 or 16 directions), over the surroundings you pick (open country, suburb or city centre), and then adds up the whole year's hourly wind. The map colours the ground by comfort class, from green (**sitting**) through **standing**, **strolling** and **walking** to red (**uncomfortable**): the activity whose limit speed (4, 6, 8 and 10 m/s) is exceeded for no more than 5 % of the hours. A second table gives the NEN 8100 grade (A to E) from the share of hours the wind passes 5 m/s. The gust factor multiplies the hourly mean to give an effective gust.
+**Run wind study** solves the air flow round your masses once for each wind direction that blows in your weather file (4, 8, 12 or 16 directions), over the surroundings you pick (open country, suburb or city center), and then adds up the whole year's hourly wind. The map colors the ground by comfort class, from green (**sitting**) through **standing**, **strolling** and **walking** to red (**uncomfortable**): the activity whose limit speed (4, 6, 8 and 10 m/s) is exceeded for no more than 5 % of the hours. A second table gives the NEN 8100 grade (A to E) from the share of hours the wind passes 5 m/s. The gust factor multiplies the hourly mean to give an effective gust.
 
 How it works, in plain words: a lattice-Boltzmann large-eddy flow solver (our own, in the library `lib/wind`) in a box round the buildings, a wind-speed profile that rises with height over the chosen roughness, and the speed about 1.5 m above the ground compared with the speed upstream at 10 m. **Screening** is fast and coarse; **Standard** uses more cells and runs for much longer. If the panel says the grid is coarse (under 10 cells over the tallest building), or the flow was still changing, believe the map less.
 
-**What this is not.** The solver has been checked on textbook flows (a channel, a lid-driven cavity) and run on a cube to see that the wake and the speed-up at the corners look right. It has **not** been validated against wind-tunnel measurements of buildings, so every result is labelled as unvalidated. Do not use it for a design value, a wind load or a planning certificate: a wind engineer must run and confirm a proper study. The flat ground, smooth building walls, the weather-station roughness shortcut and the threshold table are simplifications; the thresholds can differ in the criteria your authority uses.
+**What this is not.** The solver has been checked on textbook flows (a channel, a lid-driven cavity) and run on a cube to see that the wake and the speed-up at the corners look right. It has **not** been validated against wind-tunnel measurements of buildings, so every result is labeled as unvalidated. Do not use it for a design value, a wind load or a planning certificate: a wind engineer must run and confirm a proper study. The flat ground, smooth building walls, the weather-station roughness shortcut and the threshold table are simplifications; the thresholds can differ in the criteria your authority uses.
 
 ## Wind with OpenFOAM (add-on)
 

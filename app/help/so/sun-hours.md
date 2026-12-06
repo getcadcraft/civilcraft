@@ -2,7 +2,7 @@
 title: Xisaabi saacadaha qorraxda goobta
 summary: Dooro maalin (ama xilli) iyo waqti-aag, oo arag saacadaha qorraxda toosa ah ee gidaar kasta oo jirar kasta iyo dhulka ku wareegsan, dhulka oo lagu muujiyo khariidadda, tirooyinkana CSV.
 keywords: qorrax, saacadaha qorraxda, hooska, helitaanka qorraxda, saacadaha iftiinka, wajiga, gidaarka, xilli, soo-jeedinta qorraxda (solstice), isku-dheerka (equinox), waqti-aag, iftiinka-maalmaha, ballaca, dhererka, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Saacadaha qorraxda** wuxuu tiriyaa saacadaha qorraxda toosa ah ee gaadha gidaar kasta oo jir dhismeed kasta iyo dhulka ku wareegsan, maalin aad doorato ama celceliska xilli. Jirarka iyo dhulku ayaa hooska keena; waxba kale ma keento (ma jiro geedo, ma jiro deriska aanad sawirin). Iftiinka samada ee aan qorraxda toosa ahayn lama tirinayo.

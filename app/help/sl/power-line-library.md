@@ -2,7 +2,7 @@
 title: Vaša knjižnica daljnovodov
 summary: Izdelajte lastne vodnike, podzemne kable, podpore, opremo in tipe jarkov v kategorijah, ki jih poimenujete, in jih delite kot datoteke.
 keywords: knjižnica, vodnik, kabel, drog, podpora, prečka, izolator, okov, zatega, vlečna vrv, transformator, omara, spoj, jarek, kategorija, csv, uvoz, izvoz
-from: 88733744
+from: 9e2c8f92
 ---
 
 Razdelek **Knjižnica** delovnega okolja Daljnovodi hrani vse elemente, ki jih lahko uporabi linija ali kabel. Nič v njej ni vezano na državo ali proizvajalca: elemente, s katerimi delate, izdelate sami.

@@ -2,7 +2,7 @@
 title: Săgeata și întinderea
 summary: Ipotezele de încărcare (temperatură, vânt, chiciură) și limitele de întindere, cum calculează CivilCraft întinderea fiecărei secțiuni și tabelele de întindere.
 keywords: săgeată, întindere, caz de încărcare, temperatură, vânt, chiciură, chiciură asimetrică, deschidere de referință, deschidere echivalentă, schimbare de stare, catenară, tabel de întindere, rezistență la rupere, efort de exploatare
-from: f8876c35
+from: 4552e705
 ---
 
 ## Ipoteze de încărcare și limite

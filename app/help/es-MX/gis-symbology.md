@@ -2,7 +2,7 @@
 title: Dar estilo a una capa por un atributo
 summary: Coloree las entidades de una capa SIG según los valores de un campo (un color por valor, o por rangos numéricos), dimensione los puntos según un número, tiña los polígonos y muestre una leyenda en la planta.
 keywords: simbología, estilo, color, por categorías, graduado, valores únicos, intervalo igual, cuantil, cortes naturales, jenks, rampa, daltonismo, leyenda, tamaño, puntos, coropleta, clases, sig
-from: a3a69add
+from: 258e935b
 ---
 
 Abra el menú de **tres puntos** de una capa en la lista de capas SIG y elija {{ui:Estilo por atributo…}}.

@@ -2,7 +2,7 @@
 title: Ekrani, pjesë pas pjese
 summary: Një turne i çdo shiriti dhe paneli në CivilCraft sipas emrit të tyre në ekran, nga shiriti i veglave deri te shiriti i gjendjes.
 keywords: ndërfaqe, ekran, shirit veglash, panele, vetitë, shiriti i gjendjes, pamja e profilit, paraqitje, turne, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft ka një ekran të vetëm. Nuk ka skeda dhe nuk ka paraqitje. Panelet anësore mund të lëvizin, të notojnë ose të shkojnë në një dritare të tyre: shih [Rregullo panelet dhe përdor një monitor të dytë](common:arrange-panels). Nga lart poshtë dhe nga e majta në të djathtë:

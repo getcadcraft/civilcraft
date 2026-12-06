@@ -3,7 +3,7 @@ title: Feature lines
 summary: Draw 3D lines you grade vertex by vertex, make stepped offsets of them, and use them as breaklines of the ground or as sloped pads in the design.
 section: tasks
 order: 65
-keywords: tangent curve, PI, point of intersection, broken back curve, non tangent, fillet, trim, extend, break, join, reverse, arc, curve, radius, 3d arc, helix, curved curb, grade overlay, elevation overlay, grade arrows, feature line, grade, slope, elevation, stepped offset, offset, breakline, curb, ditch, berm, sloped pad, daylight, grading, 3d polyline
+keywords: feature lines commands, run then pick, ribbon, add to terrain, add to feature group, slope to surface, longitudinal feature, team lines, FLTRIM, FLEXTEND, FLBREAK, FLJOIN, FLREVERSE, FLTERRAIN, FLGROUP, FLOFFSET, FLSLOPE, FLLONG, FLTEAM, construction element, construction line, control line, hidden line, ditch control line, right of way, widening, target, tangent curve, PI, point of intersection, broken back curve, non tangent, fillet, trim, extend, break, join, reverse, arc, curve, radius, 3d arc, helix, curved curb, grade overlay, elevation overlay, grade arrows, feature line, grade, slope, elevation, stepped offset, offset, breakline, curb, ditch, berm, sloped pad, daylight, grading, 3d polyline
 ---
 
 A feature line is a line with an elevation at every vertex: a curb, a ditch flow line, the top of a berm, the edge of a sloped pad. You set its elevations by number or by grade, copy it sideways with a step up or down, and choose what the surfaces do with it.
@@ -28,7 +28,7 @@ A curve in a feature line is a **tangent curve**: an arc that leaves the line be
 4. To take the radius from the drawing instead, place the vertex after the PI, press {{key:R}} (or {{ui:Radius from a point}}), and click a point the curve should pass through. You can snap to it.
 5. Press {{key:C}} again to go back to straight tangents. The curves already placed stay, and the vertices you click next are plain corners. You can turn curves on and off as often as you like in one line.
 
-If a curve does not fit (its tangent length is longer than the line beside it, or it would run into the next curve), the line is shown dashed in the warning colour and {{key:Enter}} tells you which vertex. Use a smaller radius or move on further before the next vertex.
+If a curve does not fit (its tangent length is longer than the line beside it, or it would run into the next curve), the line is shown dashed in the warning color and {{key:Enter}} tells you which vertex. Use a smaller radius or move on further before the next vertex.
 
 **Afterwards**, select the line. **Properties** has a table **Curves (by PI)** with a row for every corner and every curve:
 
@@ -46,21 +46,43 @@ A curve that is **not** tangent (a broken-back curve) can still come in from a f
 
 Spirals are not built: a feature line's curves are circular arcs.
 
-The selected line shows each arc's radius next to its grade. **Length** is along the arcs in plan; **3D length** also counts the rise and fall. Stepped offsets keep the arcs: an arc on the outside of a bend grows, one on the inside shrinks, and an offset past an arc's centre is refused.
+The selected line shows each arc's radius next to its grade. **Length** is along the arcs in plan; **3D length** also counts the rise and fall. Stepped offsets keep the arcs: an arc on the outside of a bend grows, one on the inside shrinks, and an offset past an arc's center is refused.
 
 The surfaces, the 3D view and DXF and DWG take each arc as short straight pieces that stay within 0.01 of the curve. LandXML keeps them as arcs (see **Arcs in other files** below).
 
+## The feature line commands
+
+The tools that work on a feature line are commands you run first and then point at a line, the way other civil design programs do it. They are in the **Feature lines** group on the {{ui:Site}} tab of the Civil ribbon (next to {{ui:Pad}}, {{ui:Feature line}} and {{ui:Feature groups}}; the large button is {{ui:Add to terrain}}, the rest are under the group's arrow), in **Surface** › {{ui:More}} in the toolbar, on the {{ui:Site}} tab in Drafting classic too, and typed in the command line:
+
+| Command | Typed | Picks | Then |
+|---|---|---|---|
+| {{ui:Trim line}} | FLTRIM | one line | the line to trim against, then the part to take away |
+| {{ui:Extend line}} | FLEXTEND | one line | the line to extend it to |
+| {{ui:Break line}} | FLBREAK | one line | the place to break it |
+| {{ui:Join lines}} | FLJOIN | one line | the line to join to it |
+| {{ui:Reverse line}} | FLREVERSE | one line | nothing: it is turned round |
+| {{ui:Add to terrain}} | FLTERRAIN, ADDTOTERRAIN | one or several lines | a small panel: a terrain to add them to, or a new terrain |
+| {{ui:Add to feature group}} | FLGROUP, ADDTOGROUP | one or several lines | a small panel: a group, or a new group |
+| {{ui:Stepped offset}} | FLOFFSET, STEPOFFSET | one or several lines | a small panel: distance, rise or slope |
+| {{ui:Slope to surface}} | FLSLOPE, SLOPETOSURFACE | one or several lines | a small panel: side, slope, surface; each line over its whole length when several are picked |
+| {{ui:Longitudinal feature}} | FLLONG, LONGITUDINAL | one line | a small panel: an offset that changes along the line |
+| {{ui:Team lines}} | FLTEAM, TEAMLINES | one line | a small panel: share, send, get the team's version, stop |
+
+**Run it, then pick.** Start the command; the status line says what to click. If a feature line is already selected, it is used and nothing more is asked. For the commands that take several lines, click each line (it is ringed on the plan; click it again to take it out), then press {{key:Enter}}; {{key:Esc}} cancels. Each run is one step for {{key:Mod+Z}}, however many lines it took.
+
+**In Properties** a selected line has one compact **Tools** row of buttons that start the same commands with that line already picked, and a line saying which terrains and feature groups it is in.
+
 ## Trim, extend, break and join
 
-Select a feature line. Under **Trim, extend, break, join** in **Properties**:
+Run {{ui:Trim line}}, {{ui:Extend line}}, {{ui:Break line}}, {{ui:Join lines}} or {{ui:Reverse line}} (or select a line and use the **Tools** row):
 
 | Button | What it does |
 |---|---|
-| {{ui:Trim}} | Click the line to cut against, then the part of the selected line to take away. The line ends at the crossing, at its own elevation there. A part taken out of the middle leaves two lines. |
-| {{ui:Extend}} | Click the line to reach. The nearer end of the selected line is carried on until it meets that line: a straight end straight on, an arc round its own circle. The elevation carries on at the end's own grade. |
-| {{ui:Break}} | Click where to cut the line in two. A closed line is opened there instead. |
-| {{ui:Join}} | Click the line to add to this one. The nearest ends are joined. If they do not meet, a straight segment bridges the gap, and the message says how wide the gap was and how far the elevations were apart. |
-| {{ui:Reverse}} | The line runs the other way: stations start from the other end and grades change sign. |
+| {{ui:Trim line}} | Click the line to cut against, then the part of the selected line to take away. The line ends at the crossing, at its own elevation there. A part taken out of the middle leaves two lines. |
+| {{ui:Extend line}} | Click the line to reach. The nearer end of the selected line is carried on until it meets that line: a straight end straight on, an arc round its own circle. The elevation carries on at the end's own grade. |
+| {{ui:Break line}} | Click where to cut the line in two. A closed line is opened there instead. |
+| {{ui:Join lines}} | Click the line to add to this one. The nearest ends are joined. If they do not meet, a straight segment bridges the gap, and the message says how wide the gap was and how far the elevations were apart. |
+| {{ui:Reverse line}} | The line runs the other way: stations start from the other end and grades change sign. |
 
 Lines and arcs are met exactly, not on the short pieces an arc is drawn with. Each of these is one step for {{key:Mod+Z}}. A piece cut off a line stays in the terrains its line was in (see [Terrains from feature lines](topic:terrains)).
 
@@ -83,15 +105,37 @@ The selected line shows its elevations at the vertices and its grades along the 
 
 ## Stepped offsets
 
-Under **Stepped offset**, type a **Distance** (positive to the right of the line's direction, negative to the left), then a height (up or down by) or a slope in percent, and click {{ui:Make the offset line}}. The copy is a new feature line: for example the back of a curb 0.5 ft to the side and 0.5 ft higher, or a ditch edge 6 ft out at 2 %. A distance that would fold the copy over itself at a tight bend is refused.
+Run {{ui:Stepped offset}} and pick one or several lines. In its panel, type a **Distance** (positive to the right of the line's direction, negative to the left), then a height (up or down by) or a slope in percent, and click {{ui:Make the offset line}}. The copy is a new feature line: for example the back of a curb 0.5 ft to the side and 0.5 ft higher, or a ditch edge 6 ft out at 2 %. A distance that would fold the copy over itself at a tight bend is refused.
+
+## Slope to a surface
+
+Run {{ui:Slope to surface}} and pick one or several lines. In its panel, choose the **Side**, the stretch of the line and the slope (for example 3:1), and make either the daylight line or the closed outline of the slope. A slope runs square to the line, up where the surface is higher and down where it is lower, until it meets the surface.
+
+At a corner on the **outside** of a bend, where the line turns away from the side you chose, the slope is swept round the corner: a fan of slope lines about the corner point, so the daylight line is a rounded curve and leaves no sharp point or gap. On the **inside** of a bend the two slopes cut each other at the corner and the daylight line meets itself cleanly. A bend that already has a radius is followed along its curve as before.
 
 ## Grades and elevations on the screen
 
-Press {{key:E}}, or tick **Grades and elevations on feature lines** under Display, to see every feature line's grade along each segment (with a small arrow pointing downhill) and its elevation at the vertices. They show on the screen only: nothing is added to the drawing, and the PDF, DXF and DWG stay as they are. Short segments and crowded vertices are left unlabelled until you zoom in. The selected line always shows its own grades and elevations.
+Press {{key:E}}, or tick **Grades and elevations on feature lines** under Display, to see every feature line's grade along each segment (with a small arrow pointing downhill) and its elevation at the vertices. They show on the screen only: nothing is added to the drawing, and the PDF, DXF and DWG stay as they are. Short segments and crowded vertices are left unlabeled until you zoom in. The selected line always shows its own grades and elevations.
 
 ## In the profile view
 
 A feature line that crosses an alignment shows in that alignment's profile view, with its name and elevation at the crossing; lines running beside it can be shown as well. See [Design a vertical profile](topic:profile).
+
+## Construction elements
+
+A **construction element** is a line used only for design: a control line for a ditch bottom, the toe or top of a slope, a right-of-way limit that grading must stay inside, a line that widens a pavement, or a shape you clip with. Tick **Construction element** in the line's Properties.
+
+- It is drawn **dashed in its own color** (violet) on its own layer, C-GRAD-CONS.
+- It **grades nothing**: it is not part of the proposed surface and is never a breakline of a terrain, a feature group or a terrain filter (a filter does not pick it, and adding it to a terrain adds nothing). Its volumes and areas are zero.
+- It **still works** as a clip boundary shape, as a terrain template shape, and as a target for a corridor or a feature template, wherever a feature line can be picked. The pick lists mark it "(construction element)".
+- You can hide it. Under **Show**, untick {{ui:Construction elements}} to clear the clutter. A hidden line still controls every template, target and clip exactly as before; only the screen changes (and it cannot be clicked while hidden, so turn it back on to select it).
+- It is **left out of printed sheets, PDF, DXF and DWG and LandXML** by default. The DXF/DWG and PDF dialogs have {{ui:Include construction elements}}, off until you tick it. LandXML never carries construction elements.
+- Un-tick the box and the line is an ordinary line again, with the use it had before.
+- An **alignment** can be a construction element too: tick **Construction element** in its Properties. It is drawn as a dashed center line only, and corridors and targets still use it.
+
+Older builds open the file and show a construction line as a line that is only drawn.
+
+A corridor of the type **Corridor - offset feature assemblies** (see [Corridors as objects](topic:corridors#the-two-ways-to-build-a-corridor)) makes its lane, shoulder and slope edges as offset feature lines from the alignment; a corridor **by templates** takes its points from templates and can use a feature line as a target.
 
 ## What the surfaces do with it
 
@@ -105,6 +149,14 @@ Choose **Use**:
 
 Volumes, sections and the 3D view include feature lines graded into the design, like pads. Each change is one step: {{key:Mod+Z}} undoes it.
 
+## Feature groups
+
+A feature line can be in any number of [feature groups](topic:feature-groups). Run {{ui:Add to feature group}} and pick one or several lines to put them in a group, or to make a new group from them. A line's Properties say which groups it is in. The same goes for [terrains](topic:terrains): {{ui:Add to terrain}}.
+
+## Longitudinal feature
+
+Run {{ui:Longitudinal feature}} and pick a line. In its panel, choose the **Side**, the stretch of the line, the offset at each end and how the elevations change (by slope, to elevations, by grade from an elevation, or by slope up to a target elevation). The result is a new feature line whose distance from the picked line and whose elevations change along it.
+
 ## Stroking interval and tags
 
 In a feature line's Properties:
@@ -114,7 +166,7 @@ In a feature line's Properties:
 
 ## Sharing lines with your team
 
-In a drawing opened from your cloud files in CadCraft Studio, on a team plan, the project's Properties (nothing selected) has a **Team** section with {{ui:Team lines…}}: the lines your team has shared, each with its revision, without selecting a feature line first. Select a line to share it, push a new revision, pull the team's, or stop sharing. Outside that setting the section says what it needs.
+In a drawing opened from your cloud files in CadCraft Studio, on a team plan, the project's Properties (nothing selected) has a **Team** section with {{ui:Team lines…}}: the lines your team has shared, each with its revision, without selecting a feature line first. To share a line, run {{ui:Team lines}} (FLTEAM) and pick it; its panel shares, pushes a new revision, pulls the team's, or stops sharing. Outside that setting the panel says what it needs.
 
 ## Arcs in other files
 

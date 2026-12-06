@@ -97,7 +97,55 @@ function valueOf(v) {
   if (typeof v === 'object' && 'enum' in v) return '.' + v.enum + '.';
   return num(v);
 }
-export function productHashes(f) {
+/** 0.13 PERF.79: an entity of this many bytes or more (a surface of many thousand points: its coordinate list and its index list) is summed straight off the file's bytes. */
+export const BIG_BYTES = 1 << 20;
+const POW10 = [1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22];
+/**
+ * The [sum, count] of every number an entity's parameters reach, read from the bytes b[s..e) without making a parsed list: the same value as the walk below gets from the
+ * parsed parameters, in the same order (numbers as they come, a reference as the [sum, count] of the entity it names, added where it stands). A number of up to 15 digits and a
+ * point is its digits over a power of ten: both are exact doubles, so the one division is the correctly rounded value, the same as Number() of the text; anything else
+ * (an exponent, more digits) goes through Number(), as the reader does (step.js number()).
+ */
+export function entityNumbers(b, s, e, refSub) {
+  let sum = 0, n = 0, i = s;
+  while (i < e) {
+    const c = b[i];
+    if (c === 35) {   // #id
+      let j = i + 1, id = 0;
+      while (j < e && b[j] >= 48 && b[j] <= 57) { id = id * 10 + (b[j] - 48); j++; }
+      const [a, k] = refSub(id); sum += a; n += k; i = j; continue;
+    }
+    if (c === 39) { i++; while (i < e) { if (b[i] === 39) { if (b[i + 1] === 39) { i += 2; continue; } i++; break; } i++; } continue; }   // 'string'
+    if (c === 34) { i++; while (i < e && b[i] !== 34) i++; i++; continue; }   // "binary"
+    if (c === 46) { i++; while (i < e && b[i] !== 46) i++; i++; continue; }   // .ENUM.
+    if (c === 45 || c === 43 || (c >= 48 && c <= 57)) {
+      let j = i, neg = false, m = 0, digits = 0, dec = -1, fast = true;
+      if (c === 45) { neg = true; j++; } else if (c === 43) j++;
+      for (; j < e; j++) {
+        const d = b[j];
+        if (d >= 48 && d <= 57) { if (digits < 15) { m = m * 10 + (d - 48); digits++; } else fast = false; if (dec >= 0) dec++; }
+        else if (d === 46 && dec < 0) dec = 0;
+        else break;
+      }
+      if (j < e && (b[j] === 69 || b[j] === 101 || b[j] === 43 || b[j] === 45)) fast = false;
+      let v;
+      if (fast && (dec < 0 ? 0 : dec) <= 22) v = m / POW10[dec < 0 ? 0 : dec];
+      else {
+        let k = i, t = '';
+        while (k < e && ((b[k] >= 48 && b[k] <= 57) || b[k] === 45 || b[k] === 43 || b[k] === 46 || b[k] === 69 || b[k] === 101)) { t += String.fromCharCode(b[k]); k++; }
+        j = k;
+        v = Number(t.endsWith('.') ? t + '0' : t.replace(/\.(?=[eE])/, '.0'));
+        if (!Number.isFinite(v)) throw new Error('Bad number ' + t);   // i18n-ignore: a damaged file; the caller says the file could not be read
+      }
+      sum += neg && fast ? -v : v; n++; i = j; continue;
+    }
+    if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95) { i++; while (i < e && ((b[i] >= 48 && b[i] <= 57) || (b[i] >= 65 && b[i] <= 90) || (b[i] >= 97 && b[i] <= 122) || b[i] === 95)) i++; continue; }   // IFCLENGTHMEASURE( … )
+    i++;
+  }
+  return [sum, n];
+}
+
+export function productHashes(f, { bigBytes = BIG_BYTES } = {}) {
   const s = f.schema, ref = (v) => (v && typeof v === 'object' && 'ref' in v ? v.ref : null);
   // property sets and quantities by object
   const props = new Map();
@@ -116,6 +164,12 @@ export function productHashes(f) {
     if (id === null || depth > 40) return [0, 0];
     if (memo.has(id)) return memo.get(id);
     memo.set(id, [0, 0]);
+    const rec = f.rec(id);
+    if (rec >= 0 && !f.edits.has(id) && !f.gone.has(id) && f.ix.types[rec] !== 0 && f.ix.ends[rec] - f.ix.starts[rec] >= bigBytes) {   // 0.13 PERF.79: read off the bytes, not parsed into lists
+      const r = entityNumbers(f.bytes, f.ix.starts[rec], f.ix.ends[rec], (rid) => walk(rid, depth + 1));
+      memo.set(id, r);
+      return r;
+    }
     let sum = 0, n = 0;
     const visit = (v) => {
       if (typeof v === 'number') { sum += v; n++; } else if (Array.isArray(v)) v.forEach(visit);
@@ -145,11 +199,21 @@ export async function writePair(project, { stem = 'site', now = new Date(), spec
   const jsonName = stem + '.civilcraft', ifcName = stem + '.ifc', seed = project.state.name || 'site';   // DC.130: jsonName was .civilcraft.json (the same JSON inside)
   const model = civilIfcModel(project, { species, lat, lon }), origin = fileOrigin(model);
   // 1. the IFC alone (no native set): its elements' fingerprints and where each came from
-  const first = writeCivilIfc(model, { schema: NATIVE_SCHEMA, now, seed, origin });
-  const fp = productHashes(IfcFile.open(new TextEncoder().encode(first.text)));
+  const parts = (project.pointTable?.length || 0) >= (writePair.partsFrom ?? PARTS_FROM);   // 0.11: millions of points: the file in parts (0.13 PERF.79: the IFC too)
+  const bigFrom = writePair.bigFrom;   // (a test sets it low) the size of a surface from which the IFC writes it in parts; the writer's own default when unset
+  let fp, first;
+  if (!parts) {
+    first = writeCivilIfc(model, { schema: NATIVE_SCHEMA, now, seed, origin });
+    fp = productHashes(IfcFile.open(new TextEncoder().encode(first.text)));
+  } else {
+    // 0.13 PERF.79: the file as parts (no string of the whole file), its bytes made once from the parts for the fingerprint, then let go; a surface's lists are summed off the bytes
+    first = writeCivilIfc(model, { schema: NATIVE_SCHEMA, now, seed, origin, parts: true, ...(bigFrom ? { bigFrom } : {}) });
+    const bytes = new Uint8Array(await new Blob(first.chunks.parts).arrayBuffer());
+    first.chunks = null;
+    fp = productHashes(IfcFile.open(bytes));
+  }
   // 2. the JSON, naming its IFC and that fingerprint
   const savedAt = now.toISOString();
-  const parts = (project.pointTable?.length || 0) >= (writePair.partsFrom ?? PARTS_FROM);   // 0.11: millions of points: the file in parts
   const obj = parts ? project.toJSON({ pointsAs: null }) : project.toJSON();
   obj.saved = savedAt;
   obj.pair = { ifc: ifcName, schema: NATIVE_SCHEMA, entityHash: fp.all, savedAt };
@@ -172,8 +236,9 @@ export async function writePair(project, { stem = 'site', now = new Date(), spec
   // i18n-ignore: IFC file data
   const native = [['Format', NATIVE_FORMAT, 'label'], ['Version', NATIVE_VERSION, 'int'], ['JsonName', jsonName, 'label'], ['JsonHash', jsonHash, 'label'], ['EntityHash', fp.all, 'label'], ['SavedAt', savedAt, 'label'],
     ...(blob ? [['Embedded', 'gzip+base64:' + b64.enc(blob), 'text']] : [])];
-  const r = writeCivilIfc(model, { schema: NATIVE_SCHEMA, now, seed, origin, projectPsets: [['CadCraft_Native', native]] });
-  return { jsonName, ifcName, jsonText, ifcText: r.text, entityHash: fp.all, jsonHash, embeddedBytes: blob ? blob.length : 0, counts: r.counts };
+  const r = writeCivilIfc(model, { schema: NATIVE_SCHEMA, now, seed, origin, projectPsets: [['CadCraft_Native', native]], ...(parts ? { parts: true, ...(bigFrom ? { bigFrom } : {}) } : {}) });
+  // a string while the file fits one (as before), a Blob of its parts past 300 M characters (host.js takes either)
+  return { jsonName, ifcName, jsonText, ifcText: parts ? r.chunks.output('application/x-step') : r.text, entityHash: fp.all, jsonHash, embeddedBytes: blob ? blob.length : 0, counts: r.counts };
 }
 
 // ---------------------------------------------------------------------------- reading

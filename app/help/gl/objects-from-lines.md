@@ -2,7 +2,7 @@
 title: Obxectos a partir de liñas, mantidos ligados
 summary: Faga pavimento, unha zona plantada, un canteiro, un seto, un camiño, un muro, un bordo, escaleiras, unha rampa, unha plataforma, unha valgadura ou unha liña de elemento a partir dunha liña; sigue a liña cando esta se move, ata que rompa a ligazón.
 keywords: a partir dunha liña, liñas, DWG, DXF, ligazón, ligado, seguir, rexenerar, romper ligazón, liña de elemento, liña de elemento a partir de liñas, capa importada, contorno, supercad studio, liña de debuxo
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:From a line}} (Paisaxismo › {{ui:More}}): prema nunha liña de elemento, ou nunha liña ou contorno dunha capa DWG/DXF importada. Unha liña pechada pode facer pavimento, un céspede, un canteiro plantado, un prado, cuberta do chan, un canteiro ou unha plataforma; unha liña aberta, un camiño, un muro, un bordo, escaleiras (o seu primeiro e último punto), unha rampa, un seto ou unha valgadura. Calquera dos dous tipos pode facer unha **liña de elemento**, salvo unha liña de elemento en si.

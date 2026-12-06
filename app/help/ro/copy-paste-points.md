@@ -2,7 +2,7 @@
 title: Selectarea, copierea și lipirea punctelor de măsurare
 summary: Selectați puncte de măsurare prin clic, Shift și o casetă, sau pe toate deodată; copiați, decupați, lipiți, lipiți în aceeași poziție, duplicați și ștergeți-le cu numere noi de punct care nu se ciocnesc niciodată; lipiți rânduri de puncte din și în foaia de calcul.
 keywords: copiere, lipire, decupare, duplicare, ștergere puncte, selectare puncte, selectare totală, selectare prin casetă, fereastră, clipboard, foaie de calcul, csv, renumerotare, numere de punct, lipire în aceeași poziție, clonare, trasare pe teren
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Punctele de măsurare pot fi copiate și lipite într-un proiect, între proiecte din două file de browser și din și în foaia de calcul. Fiecare modificare este un singur pas de anulare, iar modelul de teren se reconstruiește imediat din noile puncte.

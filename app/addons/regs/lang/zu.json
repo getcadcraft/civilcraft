@@ -106,6 +106,8 @@
   "regs.auth.community": "Umphakathi",
   "regs.where.egress": "Umnyango wokuphuma",
   "regs.where.guard": "Isivikelo",
+  "regs.where.door": "Umnyango",
+  "regs.where.ramp": "Irempu",
   "regs.sheet.button": "Ishidi lesifinyezo sekhodi",
   "regs.sheet.title": "Isifinyezo sekhodi",
   "regs.sheet.file": "isifinyezo sekhodi",

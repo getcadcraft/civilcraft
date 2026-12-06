@@ -2,7 +2,7 @@
 title: Landmótun fyrir landslag
 summary: Pallar, jarðhryggir, grunnskurðir og frjáls landmótun með punktkótum og hæðarlínum sem þú dregur, gröftur og fylling í rauntíma, hallagreining, flæðisörvar og vatnspollar — allt í fyrirhuguðu yfirborði CivilCraft.
 keywords: stoðveggur, stoðveggir, lóðrétt hlið, veggur í stað halla, hliðarhalli hverrar hliðar, uppfylling, landmótun, landslagsmótun, stallur, verönd, pallur, jarðhryggur, haugur, grunnskurður, punktkóti, punktakóti, hæðarlínur, breyta hæðarlínum, gröftur og fylling, jarðvinna, hallagreining, aðgengi, bratt land, flæðisörvar, frárennsli, vatnspollar, pollar
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Allt hér er mótað inn í **fyrirhugað yfirborð** með sömu landmótun og pallar og vegstokkar. **Núverandi land** breytist aldrei, og Jarðvinna telur það allt. Landmótunarvalmyndin er í hópnum Landslag.

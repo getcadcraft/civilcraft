@@ -2,7 +2,7 @@
 title: Pemeriksaan saluran listrik
 summary: Apa yang diperiksa CivilCraft pada setiap saluran dan kabel, selalu mutakhir: jarak bebas, jarak, ayunan, uplift, beban tiang dan penentuan ukuran, perlengkapan, kabel penahan, pondasi, data yang hilang, sambungan, kelebihan beban, dan jatuh tegangan.
 keywords: pemeriksaan, jarak bebas, jarak bebas tanah, penghalang, persilangan, jarak fasa, ayunan isolator, uplift, beban tiang, beban nominal, penentuan ukuran, pondasi, kabel penahan, stay, guy, perlengkapan, travers, jatuh tegangan, kelebihan beban, data hilang, tidak tersambung
-from: e6a0da47
+from: 414c878e
 ---
 
 **Pemeriksaan** di bagian Saluran listrik mencantumkan setiap masalah, merah untuk yang gagal dan kuning untuk peringatan. Klik satu untuk memilih saluran, tiang, kabel, atau peralatan yang dimaksud; tiang dan bentang yang gagal diberi lingkaran merah di denah selama ruang kerja terbuka.

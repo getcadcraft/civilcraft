@@ -2,7 +2,7 @@
 title: Het scherm, onderdeel voor onderdeel
 summary: Een rondleiding langs elke balk en elk paneel in CivilCraft met de naam zoals die op het scherm staat, van de werkbalk tot de statusbalk.
 keywords: interface, scherm, werkbalk, panelen, eigenschappen, statusbalk, profielweergave, indeling, rondleiding, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft heeft één scherm. Er zijn geen tabbladen en geen indelingen. De zijpanelen kunnen worden verplaatst, zwevend gemaakt of naar een eigen venster gebracht: zie [De panelen indelen en een tweede monitor gebruiken](common:arrange-panels). Van boven naar beneden en van links naar rechts:

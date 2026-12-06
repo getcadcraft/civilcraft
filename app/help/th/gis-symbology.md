@@ -2,7 +2,7 @@
 title: กำหนดสไตล์เลเยอร์ตามแอตทริบิวต์
 summary: ระบายสีฟีเจอร์ของเลเยอร์ GIS ตามค่าของฟิลด์ (หนึ่งสีต่อค่า หรือตามช่วงตัวเลข) กำหนดขนาดจุดตามตัวเลข ย้อมสีโพลีกอน และแสดงคำอธิบายสัญลักษณ์บนผัง
 keywords: สัญลักษณ์, symbology, สไตล์, style, สี, colour, color, แยกประเภท, categorized, แบ่งช่วง, graduated, unique values, equal interval, quantile, natural breaks, jenks, ramp, ตาบอดสี, colour blind, คำอธิบายสัญลักษณ์, legend, ขนาด, size, จุด, points, choropleth, คลาส, classes, gis
-from: a3a69add
+from: 258e935b
 ---
 
 เปิดเมนู **จุดสามจุด** ของเลเยอร์ในรายการเลเยอร์ GIS แล้วเลือก {{ui:กำหนดสไตล์ตามแอตทริบิวต์…}}

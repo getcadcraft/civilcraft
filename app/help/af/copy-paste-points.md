@@ -2,7 +2,7 @@
 title: Kies, kopieer en plak opmetingspunte
 summary: Kies opmetingspunte met 'n klik, Shift en 'n boks, of almal tegelyk; kopieer, sny, plak, plak op dieselfde plek, dupliseer en skrap hulle met nuwe puntnommers wat nooit bots nie; plak puntrye na en van 'n sigblad.
 keywords: kopieer, plak, sny, dupliseer, skrap punte, kies punte, kies alles, boksseleksie, venster, klembord, sigblad, csv, hernommer, puntnommers, plak op dieselfde plek, kloon, afpen
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Opmetingspunte kan binne 'n projek gekopieer en geplak word, tussen projekte in twee blaaiertabs, en na en van 'n sigblad. Elke verandering is een ontdoenstap, en die oppervlak word dadelik uit die nuwe punte herbou.

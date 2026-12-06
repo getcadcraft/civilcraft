@@ -2,7 +2,7 @@
 title: Buka isayithi nge-3D
 summary: Vula umbono we-3D, zungeza, shelelisa futhi usondeze, setha ukukhuliswa okuthikameziwe kanye nokudweba, khetha okubonakalayo, bese uchofoza izindlela, amapadi, imigqa yesici, imigqa yokuhlukanisa, amapayipi, izakhiwo namaphoyinti ukuze uwakhethe.
 keywords: amalebula, amalebula e-3d, billboard, amalebula abhekene nekhamera, amalebula esiteshi, amalebula ezinkomba, amalebula amaphoyinti, drape, aerial, amamephu phezu kobuso, 3d, three d, umbono we-3d, ikhyubu yokubuka, ikhampasi, orbit, ukubuka ngokujula, parallel, isometric, iso, ukukhuliswa okuthikameziwe, umhlaba, imodeli, imodeli yesayithi, fly around, bonisa, render, amapayipi nge-3d, izakhiwo, manholes, ikhoridoro nge-3d, umgwaqo nge-3d, indawo yomgwaqo, imigwaqo, izindlela, amaphethelo, izinkuni, izinkomba ku-3d, izitshalo nge-3d, izihlahla nge-3d, izinhlanzi, amahedge, landscape 3d, izindawo zokugijima nge-3d, izinyathelo, izindonga, ukugcwala, hardscape 3d
-from: a16bafe1
+from: 3183d248
 ---
 
 Umbono we-3D ubonisa isayithi njengemodeli eyodwa: umhlabathi okhona nobuso okuklanywe, izinkomba ezidonswa phezu kwabo, imigqa yokuhlukanisa nomphetho wobuso, umzila ngamunye phezu kwephrofayili yawo yokuklama nezimpawu zesiteshi, imigqa yesici yekhoridoro nomgwaqo ngokwawo (imigwaqo, amahlombe, amagutters, amakhabe, amabhande nezindlela zabahambi ngemibala yazo), amapadi namagumbi okukhanya, inethiwekhi yamapayipi namapayipi nezakhiwo ezinomkhawulo wangempela, futhi ku-workspace yezitshalo kukhona izitshalo, ukugcwala, izindlela, izindonga, amakhabe nezinyathelo. Ifunda iphrojekthi efanayo nakwi-plan, ngakho konke ukuhlela kubonakala kokubili.

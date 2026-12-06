@@ -106,6 +106,8 @@
   "regs.auth.community": "Нийгэмлэг",
   "regs.where.egress": "Гарцын хаалга",
   "regs.where.guard": "Хамгаалалт",
+  "regs.where.door": "Хаалга",
+  "regs.where.ramp": "Рамп",
   "regs.sheet.button": "Нормын товч хуудас",
   "regs.sheet.title": "Нормын товч",
   "regs.sheet.file": "нормын товч",

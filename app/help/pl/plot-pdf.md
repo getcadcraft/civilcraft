@@ -2,7 +2,7 @@
 title: Wydruk planu do PDF
 summary: Wydrukuj wszystko albo bieżący widok do wektorowego PDF na standardowym arkuszu w skali inżynierskiej lub metrycznej, w kolorach warstw lub na czarno.
 keywords: wydruk, drukowanie, pdf, arkusz, skala, rozmiar papieru, arkusz planu, publikacja, tabliczka rysunkowa, strzałka północy, pasek skali
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} tworzy wydruk planu do wektorowego PDF na jednym arkuszu, z paskiem tytułowym, strzałką północy i paskiem skali. PDF jest tworzony w przeglądarce i pobierany; nie przechodzi przez okno drukowania przeglądarki.

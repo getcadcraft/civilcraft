@@ -14,3 +14,9 @@
 .lp-progress { width: 100%; max-width: 40rem; }
 .lp-log { margin: .4rem 0 0; padding: .4rem .6rem; max-height: 8rem; overflow: auto; font-size: .75rem; border: var(--pen-1, 1px) solid var(--grid); background: var(--sheet); color: var(--ink-2); }
 .lp-machine > summary { cursor: pointer; font-weight: 600; }
+.lp-ends strong { font-size: .8125rem; align-self: center; }
+.lp-menu { position: fixed; z-index: 1000; display: flex; flex-direction: column; gap: .15rem; padding: .3rem; background: var(--paper, var(--sheet)); border: var(--pen-1, 1px) solid var(--grid); box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .25); }
+.lp-menuitem { text-align: left; white-space: nowrap; }
+.lp-opname { padding-left: 1.25rem; color: var(--ink-2); font-size: .8125rem; }
+.lp-opmore td, .lp-opadd td { padding-left: 1.25rem; }
+.lp-canvas.lp-sketch { max-width: 16.25rem; aspect-ratio: 2 / 1; }

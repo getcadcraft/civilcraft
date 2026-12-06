@@ -21,6 +21,16 @@ export const engineDeps = () => ({ las, thin, groundClassify, groundSurface });
 export const readers = () => import('../../pointcloud.js');
 export const e57 = () => import('../../e57.js');   // 0.10 PERF.25: its e57Detail reads the XML section for the page-by-page reader
 
+/**
+ * 0.13 FX.719: "Make terrain" (terrain-ui.js) hands the cleaned ground to the page's Terrain tool, window.ccBimTerrain.fromPoints (set by rsu-terrain.js), so the unit, system,
+ * datum and "Replace the terrain?" steps stay in one place. spec = { points [{x,y,z}] (file coordinates, metres), unit, detail, baseMode, thickness, source }.
+ */
+export const makeTerrain = (spec) => {
+  const hook = window.ccBimTerrain;
+  if (!hook || typeof hook.fromPoints !== 'function') return Promise.reject(Object.assign(new Error('res.err.notyet'), { code: 'no_terrain_tool' }));
+  return hook.fromPoints(spec);
+};
+
 const YUP = [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1];   // Z up → Y up: (x, y, z) → (x, z, −y)
 const toZ = (v) => [v.x, -v.z, v.y];
 const fromZ = (p) => new THREE.Vector3(p[0], p[2], -p[1]);

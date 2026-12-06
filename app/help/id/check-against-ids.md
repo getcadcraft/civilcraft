@@ -2,7 +2,7 @@
 title: Periksa ekspor IFC terhadap IDS klien
 summary: Muat file .ids yang diberikan klien atau otoritas jalan kepada Anda dan lihat setiap elemen yang diekspor yang tidak memenuhinya di Masalah.
 keywords: ids, information delivery specification, buildingsmart, persyaratan, serah terima, periksa, validasi, qa, ekspor ifc, ifc 4.3, alinyemen, jalan, pengadaan
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## Yang akan Anda lakukan

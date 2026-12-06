@@ -2,7 +2,7 @@
 title: Transporto priemonių važiavimo trajektorijos
 summary: Vairuoti transporto priemonę su iki trijų priekabų išilgai charakteristinės linijos ar trasos, pirmyn arba atbulomis, ir matyti plotą, kurį ji nubraukia, jos ratų kelius, vairo kampą ir vietas, kur ji išsilanksto.
 keywords: važiavimo trajektorija, posūkio trajektorija, transporto priemonės sekimas, posūkio šablonas, projektinė transporto priemonė, sunkvežimis, autobusas, priekaba, puspriekabė, atbulinis važiavimas, atbulinis manevravimas, išsilankstymas, lankstumas, vairo užraktas, nuokrypis, ratų kelias, pakrovimo rampa, posūkio spindulys
-from: 8caafb8a
+from: b5632960
 ---
 
 Važiavimo trajektorija vairuoja transporto priemonę išilgai linijos ir rodo žemės plotą, per kurį praeina jos kėbulas. Naudokite ją patikrinti, ar sunkvežimis gali įsukti į posūkį, pasiekti pakrovimo rampą ar atbulomis įvažiuoti priekaba į vietą nepalikdamas dangos.

@@ -248,10 +248,11 @@ section('Slope from a feature line to a surface (Grading 2)');
   r = FG.slopeToSurface(F3([[20, 100, 98], [180, 100, 98]]), eg, { side: 1, slope0: 2 });
   ok(r.rays.every((q) => q.kind === 'cut') && near(r.pts[0].y, 96, 1e-5), 'a line 2 below the ground: cut slopes 4 out at 2:1', r.pts[0]);
   // a corner: (20,60) → (100,60) → (100,140), right side (outside of the left turn), line at 102, 2:1 → 4 out square to each leg;
-  // at the corner the ray runs along the bisector and lands at (104, 56): 4 from both legs
+  // FX.776 (his Figure 4a): at an OUTSIDE corner the slope is swept round the vertex, so the daylight is an arc of radius 4 about (100,60)
+  // from (100,56) (square to the first leg) to (104,60) (square to the second); the sharp mitre point (104,56) is gone.
   r = FG.slopeToSurface(F3([[20, 60, 102], [100, 60, 102], [100, 140, 102]]), eg, { side: 1, slope0: 2 });
-  const corner = r.pts[r.rays.findIndex((q) => near(q.d, 80, 1e-9))];
-  ok(corner && near(corner.x, 104, 1e-4) && near(corner.y, 56, 1e-4), 'at a corner the daylight point is 4 from both legs: (104, 56)', corner);
+  const fanI = r.rays.map((q, i) => (near(q.d, 80, 1e-9) ? i : -1)).filter((i) => i >= 0), fa = r.pts[fanI[0]], fz = r.pts[fanI[fanI.length - 1]];
+  ok(fanI.length >= 10 && near(fa.x, 100, 1e-4) && near(fa.y, 56, 1e-4) && near(fz.x, 104, 1e-4) && near(fz.y, 60, 1e-4) && fanI.every((i) => near(Math.hypot(r.pts[i].x - 100, r.pts[i].y - 60), 4, 1e-4)), 'at an outside corner the daylight is an arc of radius 4 from (100, 56) to (104, 60)', [fa, fz]);
   // the slope as a closed outline: source stretch, then the daylight line backwards
   r = FG.slopeToSurface(src, eg, { side: 1, slope0: 2, slope1: 2 });
   const poly = FG.slopePolygon(r);

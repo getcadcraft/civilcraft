@@ -26,8 +26,9 @@
  *
  * AC.24 (cancel): notifications/cancelled for a request the bridge is still waiting on ends that wait at once, the request is not answered (the protocol: the
  * AI app stopped waiting), and the notice is passed on to Studio, whose hub stops waiting for the app window and tells the window to stop the call (a window
- * built before this change finishes the call, nobody waits for it). notifications/progress cannot come back over Studio's HTTP answer: tools of the app
- * windows send no progress through the bridge (the headless server does, server.mjs).
+ * built before this change finishes the call, nobody waits for it). notifications/progress: Studio 0.13 answers a tools/call that carries a progressToken
+ * as a stream (text/event-stream) once the app window reports progress; the bridge writes each note to the AI app as it arrives, then the answer.
+ * An older Studio answers with JSON only, as before (no notes).
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -110,12 +111,29 @@ export function runBridge({ input, output, log = () => {}, read = () => readConn
       if (re && re.result) { await post(c, { jsonrpc: '2.0', method: 'notifications/initialized' }, false, signal); return post(c, m, true, signal); }
     }
     const type = String(res.headers.get('content-type') || '');
-    const text = await res.text();
-    if (/text\/event-stream/.test(type)) {   // never expected from Studio, but valid: the last JSON message with an id is the answer
-      let last = null;
-      for (const line of text.split(/\r?\n/)) if (line.startsWith('data:')) { try { const j = JSON.parse(line.slice(5)); if (j && (j.result !== undefined || j.error)) last = j; } catch { /* a comment */ } }
+    if (/text\/event-stream/.test(type)) {   // AC.24: Studio 0.13 streams a call that reports progress: each note goes to the AI app as it comes; the last JSON message with an id is the answer
+      let last = null, buf = '';
+      const take = (line) => {
+        if (!line.startsWith('data:')) return;
+        try {
+          const j = JSON.parse(line.slice(5));
+          if (j && j.method === 'notifications/progress' && j.id === undefined) { if (!(signal && signal.aborted)) write(j); } else if (j && (j.result !== undefined || j.error)) last = j;
+        } catch { /* a comment */ }
+      };
+      if (res.body && typeof res.body.getReader === 'function') {
+        const rd = res.body.getReader(), dec = new TextDecoder();
+        for (;;) {
+          const { value, done } = await rd.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let i;
+          while ((i = buf.indexOf('\n')) >= 0) { take(buf.slice(0, i).replace(/\r$/, '')); buf = buf.slice(i + 1); }
+        }
+        take(buf.replace(/\r$/, ''));
+      } else for (const line of (await res.text()).split(/\r?\n/)) take(line);
       return last;
     }
+    const text = await res.text();
     try { return JSON.parse(text); } catch { return m.id === undefined ? null : err(m.id, -32603, 'Studio answered with something that is not JSON (HTTP ' + res.status + ').'); }
   }
 

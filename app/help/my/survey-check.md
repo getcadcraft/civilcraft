@@ -2,7 +2,7 @@
 title: import လုပ်သည့်အခါ survey drawing ကို စစ်ဆေးခြင်း
 summary: စာသားအဖြစ် ရေးထားသော သို့မဟုတ် block attributes ထဲရှိ အမြင့်များကို survey points အဖြစ် ဖတ်ပါ၊ နောက်ပိုင်း မြေပြင် တည်ဆောက်ခင် DWG သို့မဟုတ် DXF ကို မှားယွင်းသော ယူနစ်၊ coordinate system မရှိခြင်း၊ ဝေးကွာသော origin၊ ပြားသော contours၊ ထူးခြားသော အမြင့်များနှင့် ထပ်နေသော points များအတွက် စစ်ဆေးပါ။
 keywords: survey check, import check, survey levels, spot levels, text levels, levels as text, attributes, units, coordinate system, far from origin, contours at zero, outliers, duplicate points, problems, landscape architect, survey drawing
-from: d46acd24
+from: 32563ff1
 ---
 
 survey drawing သည် မှန်ကန်ပုံပေါက်နိုင်သော်လည်း မြေပြင်အတွက် မှားနေနိုင်ပါသည်: ၎င်း၏ ယူနစ်များကို ခန့်မှန်းထားနိုင်သည်၊ contours များသည် အမြင့် 0 တွင် ပြားနေနိုင်သည်၊ သို့မဟုတ် အမြင့်များကို ဂျီသြမေတြီ မဟုတ်သော စာသားအဖြစ် ရေးထားနိုင်ပါသည်။ {{ui:Linework}} ဒိုင်ယာလော့ခ်ရှိ **Survey levels and check** အပိုင်း (အောက်ပါ [DWG သို့မဟုတ် DXF ကို linework အဖြစ် ဖွင့်ခြင်း](topic:open-dwg-dxf) ကို ကြည့်ပါ) က ထိုအမြင့်များကို ဖတ်ပြီး မည်သို့ မှားနေသည်ကို မထည့်မီ ပြောပြပါသည်။

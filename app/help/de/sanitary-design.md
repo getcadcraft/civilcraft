@@ -2,7 +2,7 @@
 title: Schmutzwasser-Bemessungsabflüsse berechnen und den Kanal prüfen
 summary: Geben Sie die Einwohner und die Fläche ein, die an jedem Schacht eines Schmutzwassernetzes zufließen. CivilCraft summiert sie das Netz hinab, berechnet den Spitzenabfluss mit einem Spitzenfaktor und Fremdwasser und prüft die Kapazität und Geschwindigkeit jedes Rohrs.
 keywords: Schmutzwasser, Kanal, Schmutzwasserkanal, Abwasser, Bemessungsabfluss, Spitzenabfluss, Spitzenfaktor, Harmon, Babbitt, Fremdwasser, Einwohner, je Einwohner, Füllungsgrad, Selbstreinigung, Geschwindigkeit, Rohrdimensionierung, Bemessungsblatt
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Schmutzwasser-Bemessungsabflüsse arbeiten auf dem [Rohrnetz](topic:pipe-network), wenn dessen {{ui:Type}} {{ui:Sanitary}} ist. Ohne Auswahl zeigt das rechte Panel dann **Schmutzwasser-Bemessungsabflüsse**, wo ein Regenwassernetz die Regenwasserentwässerung zeigt.

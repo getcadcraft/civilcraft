@@ -2,7 +2,7 @@
 title: Représentation des plantes selon l'échelle, vos propres symboles et plantes en 3D
 summary: Comment les plantes sont dessinées en plan à chaque échelle de dessin et niveau de détail, et comment une fiche de plante reçoit votre propre symbole (SVG, ou bloc DXF/DWG) et votre propre modèle 3D (OBJ, STL ou GLB).
 keywords: représentation des plantes, symbole de plante, symbole selon l'échelle, niveau de détail, cercle simple, contour, symbole détaillé, symbole propre, bloc, svg, dxf, dwg, plante 3D, modèle 3D propre, obj, stl, glb, gltf, modèle d'arbre, plantes en 3D
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Symboles en plan selon l'échelle

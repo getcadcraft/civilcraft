@@ -2,7 +2,7 @@
 title: Objekte nga vijat e vizatimit, të mbajtura të lidhura
 summary: Bëj shtrim, zonë të mbjellë, shtrat, gardh, shteg, mur, bordurë, shkallë, rampë, platformë, kanal ujëmbledhës ose vijë karakteristike nga një vijë; ndjek vijën kur ajo lëviz, deri sa ta këputësh lidhjen.
 keywords: nga një vijë, vijat e vizatimit, DWG, DXF, lidhje, i lidhur, ndjek, rigjenero, këput lidhjen, vijë karakteristike, vijë karakteristike nga vija e vizatimit, shtresë e importuar, kontur, vijë vizatimi
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Nga një vijë}} (Peizazh › {{ui:Më shumë}}): kliko një vijë karakteristike, ose një vijë ose kontur të një shtrese DWG/DXF të importuar. Një vijë e mbyllur mund të bëjë shtrim, lëndinë, zonë të mbjellë, livadh, mbulesë toke, shtrat ose platformë; një vijë e hapur një shteg, mur, bordurë, shkallë (pika e parë dhe e fundit), rampë, gardh ose kanal ujëmbledhës. Të dy llojet mund të bëjnë një **vijë karakteristike**, përveç vetë një vije karakteristike.

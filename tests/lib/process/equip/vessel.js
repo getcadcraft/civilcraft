@@ -75,7 +75,7 @@ export function nozzleReinforcement({ vessel: v, nozzle: n }) {
   if (n.pad && n.pad.Dp > 2 * lim.alongWall) notes.push('the pad is wider than the UG-40 limit of ' + (2 * lim.alongWall).toFixed(0) + ' mm: only that width is counted');
   const A41 = (n.leg41 ?? 0) ** 2 * fr2, A5 = n.pad ? (padW - d - 2 * n.tn) * n.pad.te * (n.pad.fr4 ?? fr2) : 0;
   const avail = Math.max(A1, 0) + Math.max(A2, 0) + A41 + Math.max(A5, 0);
-  notes.push('limits of reinforcement (UG-40): along the wall ' + lim.alongWall.toFixed(0) + ' mm each side of the centreline, normal to it ' + lim.normal.toFixed(1) + ' mm; the areas above use them (A1 and A2 as UG-37 prints them, the pad cut to the limit)');
+  notes.push('limits of reinforcement (UG-40): along the wall ' + lim.alongWall.toFixed(0) + ' mm each side of the centerline, normal to it ' + lim.normal.toFixed(1) + ' mm; the areas above use them (A1 and A2 as UG-37 prints them, the pad cut to the limit)');
   return { A, A1: Math.max(A1, 0), A2: Math.max(A2, 0), A41, A5: Math.max(A5, 0), available: avail, ok: avail >= A, margin: avail / A - 1, limits: lim, source: SOURCES.nozzle, notes };
 }
 

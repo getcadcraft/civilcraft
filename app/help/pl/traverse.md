@@ -2,7 +2,7 @@
 title: Wprowadź ciąg poligonowy i wyrównaj go regułą kompasową
 summary: Wpisz kąty lub kierunki oraz odległości, sprawdź domknięcie kątowe i liniowe oraz dokładność, wyrównaj regułą kompasową i dodaj stanowiska jako punkty pomiarowe albo pętlę jako działkę.
 keywords: ciąg poligonowy, ciąg zamknięty, pętla, kąty w prawo, wsteczne nawiązanie, kierunki, azymuty, odległości, domknięcie, błąd domknięcia, dokładność, reguła kompasowa, bowditch, wyrównanie, geodezja
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Ciąg poligonowy to ciąg zmierzonych odcinków: na każdym stanowisku kąt (lub kierunek) i odległość do następnego. Kliknij **Wprowadź ciąg poligonowy** w obszarze **Ciąg poligonowy** w prawym panelu, gdy nic nie jest zaznaczone.

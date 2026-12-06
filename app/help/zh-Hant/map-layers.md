@@ -2,7 +2,7 @@
 title: 在平面下顯示地圖圖層
 summary: 將已地理參考的影像、地圖圖磚、WMS 或 WMTS 伺服器或地圖服務作為基地背景放在平面下，並可設定網路設定、不透明度、順序與來源標示。
 keywords: 地圖圖層, 底圖, 背景, 航照, 正射影像, 影像, 衛星, 點陣圖, 世界檔, pgw, jgw, tfw, wld, geotiff, 已地理參考影像, xyz, 圖磚, wms, wmts, getcapabilities, 地圖服務, rest, mapserver, imageserver, usgs, national map, 來源標示, 不透明度
-from: 32d7718e
+from: 78d2f37f
 ---
 
 地圖圖層是繪製在設計之下的影像：附有世界檔的航照，或來自網路伺服器的地圖。它們僅作為螢幕上的基地背景：**不會**出現在 PDF 列印、DXF 或 DWG 匯出，或 3D 檢視中。

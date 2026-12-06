@@ -2,7 +2,7 @@
 title: Semak jisim terhadap had zonasi yang anda taip
 summary: Taip jarak sisihan lot baris demi baris, had ketinggian, satah pendedahan langit, nisbah luas lantai dan liputan, lihat sampul yang boleh dibina pada pelan, dan baca jisim mana yang melanggar had mana.
 keywords: zonasi, jarak sisihan, sisihan, depan, sisi, belakang, sampul, kawasan boleh dibina, had ketinggian, satah pendedahan langit, nisbah luas lantai, FAR, liputan, lot, undang-undang kecil, semakan kod
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft tidak mempunyai kod zonasi di dalamnya.** Ia tidak mengetahui peraturan mana-mana bandar dan tidak menyediakan pustaka peraturan tersebut. Setiap nombor dalam halaman ini ialah satu yang anda taip, diambil daripada undang-undang kecil anda sendiri, dan setiap keputusan menyatakan bahawa ia diukur terhadap had yang anda taip. Ia ialah cara untuk melihat bagaimana had lot membentuk bangunan, bukan keputusan sama ada reka bentuk dibenarkan.

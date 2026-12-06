@@ -2,7 +2,7 @@
 title: Kontrolli mahte sisestatud tsoneerimispiirangute vastu
 summary: Sisesta krundi tagasiastmed joonte kaupa, kõrgusepiirang, taevavalguse tasapind, hoonestusintensiivsus ja katvus, vaata plaanil ehitatavat ala ning loe, millised mahud millist piirangut rikuvad.
 keywords: tsoneerimine, tagasiaste, tagasiastmed, esi, külg, tagumine, ümbrik, ehitatav ala, kõrgusepiirang, taevavalguse tasapind, hoonestusintensiivsus, FAR, katvus, krunt, parcel, kohalik määrus, normikontroll
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft-is pole tsoneerimisnorme.** See ei tunne ühegi linna reegleid ega sisalda nende kogumikku. Iga number sellel lehel on see, mille sina sisestad oma kohalikust määrusest, ja iga tulemus ütleb, et seda võrreldakse sinu sisestatud piirangutega. See on viis näha, kuidas krundi piirangud kujundavad hoone, mitte otsus selle kohta, kas projekt on lubatud.

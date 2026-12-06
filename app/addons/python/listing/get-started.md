@@ -1,0 +1,3 @@
+- Switch the add-on on in Settings, Add-ons. A Python panel appears in the right panel.
+- Press Run on the sample script: it prints the app's name and the first read functions.
+- Press Tools, search for a function, click it to insert a call, fill in the arguments and press Run again.

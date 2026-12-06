@@ -2,7 +2,7 @@
 title: Masukkan terabas dan laraskannya mengikut peraturan kompas
 summary: Taip sudut medan atau bearing dan jarak, semak penutupan sudut dan linear serta kejituan, laraskan mengikut peraturan kompas, dan tambah stesen sebagai titik ukur atau gelung sebagai lot.
 keywords: terabas, terabas tertutup, gelung, sudut kanan, bidikan belakang, bearing, jarak, penutupan, ralat penutupan, kejituan, peraturan kompas, bowditch, pelarasan, ukur
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Terabas ialah satu siri sisi yang diukur: pada setiap stesen ada satu sudut (atau bearing) dan satu jarak ke stesen seterusnya. Klik **Masukkan terabas** di bawah **Terabas** dalam panel kanan apabila tiada apa-apa dipilih.

@@ -106,7 +106,7 @@ export function proposeStream(sample, results, map, th, { maxAgeDays = null, now
   if (anyMass && anyMole) problems.push(problem('mixed', 'warning', 'Some analytes are on a mass basis and some on a mole basis; the proposal mixes them as moles per kilogram and per mole, which is not meaningful. Use one basis.', about));
   if (anyMass && used > 1.005) problems.push(problem('over', 'error', `The mass fractions add up to ${(used * 100).toFixed(1)} %.`, about));
   if (map.balance && anyMass) { const i = th.ids.indexOf(map.balance); if (i >= 0 && mass[i] == null) n[i] = Math.max(0, 1 - used) / th.c[i].MW; else problems.push(problem('balance', 'warning', 'The balance component is missing or already measured.', about)); }
-  else if (anyMass && used < 0.995) problems.push(problem('under', 'warning', `The mass fractions add up to only ${(used * 100).toFixed(1)} % and no balance component is named; they were normalised.`, about));
+  else if (anyMass && used < 0.995) problems.push(problem('under', 'warning', `The mass fractions add up to only ${(used * 100).toFixed(1)} % and no balance component is named; they were normalized.`, about));
   const tot = n.reduce((a, b) => a + b, 0); let z = null;
   if (tot > 0) z = n.map((v) => v / tot); else problems.push(problem('empty', 'error', 'No usable result: the proposal has no composition.', about));
   if (maxAgeDays != null && sample.collected) { const t = Date.parse(sample.collected); if (Number.isFinite(t) && (now - t) / 864e5 > maxAgeDays) problems.push(problem('stale', 'warning', `The sample was collected ${Math.round((now - t) / 864e5)} days ago (limit ${maxAgeDays}).`, about)); }

@@ -18,7 +18,7 @@ In the **browser edition**, nothing can start a program: **Save run package** gi
 
 ## What comes back
 
-- Messages, errors, timing and rule violations go to **Problems**, one source per stage. A design rule violation carries its cell and its place on the layout, in micrometres.
+- Messages, errors, timing and rule violations go to **Problems**, one source per stage. A design rule violation carries its cell and its place on the layout, in micrometers.
 - **Waves** shows a VCD from the simulation (FST files are not read: ask for VCD).
 - **Floorplan** shows the DEF from place and route: floorplan, placement and routing.
 - Every run keeps the SHA-256 of its inputs and outputs and the tool's version in the project, and the Flow tab says when the inputs changed since the last run.

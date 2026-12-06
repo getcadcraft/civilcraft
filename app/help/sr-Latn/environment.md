@@ -2,7 +2,7 @@
 title: Senka, solarni prinos i udobnost na otvorenom
 summary: Proučite senku koju vaše mase bacaju tokom dana ili sezone, pogledajte njenu animaciju, izračunajte koliko struje bi solarni paneli na krovovima i zidovima proizveli u tipičnoj godini, pogledajte koliko je udoban ulica pored zgrade (UTCI) i dobijte orijentacionu procenu udobnosti vetra za pešake.
 keywords: studija senke, senka, sunčani sati, animacija, solar, PV, fotonaponski, paneli, prinos, kWh, EPW, datoteka vremena, UTCI, toplotna udobnost, udobnost na otvorenom, toplotni stres, vetar
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Odeljak **Okruženje** nalazi se ispod **Sunčani sati** u **Svojstvima** mase. Koristi mase koje ste nacrtali kao zgrade.

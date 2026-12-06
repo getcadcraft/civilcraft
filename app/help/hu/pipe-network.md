@@ -2,7 +2,7 @@
 title: Gravitációs csőhálózat kialakítása
 summary: Csapadékvíz- vagy szennyvízvezetékek rajzolása műtárgyanként, a lejtés, takarás és esés szabályainak beállítása, a fenékmagasságok beállítása a CivilCraft által, valamint a listázott problémák javítása.
 keywords: műtárgyszerkesztő, műtárgytípus, téglalap alakú műtárgy, víznyelő, keret, takarás, falvastagság, könyvtári elem, csőhálózat, csapadékvíz, szennyvíz, csatorna, műtárgyak, aknák, víznyelők, fenékmagasságok, takarás, lejtés, esés, peremszint, iszapzsák, gravitációs csövek
-from: 10a3c14d
+from: eec523bf
 ---
 
 Egy projektben egy gravitációs csőhálózat van, csapadékvíz vagy szennyvíz. Műtárgyakból (aknákból, víznyelőkből) és a közöttük futó egyenes csövekből áll. Az áramlás abba az irányba halad, amerre rajzolja. A CivilCraft minden csövet és műtárgyat három szabályhoz hasonlít, amelyeket Ön állít be, és ezek alapján be tudja állítani az összes fenékmagasságot.

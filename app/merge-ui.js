@@ -16,7 +16,7 @@
 
 import { t } from './i18n.js';
 import { fixed } from './units.js';
-import { orderOf } from './surface-merge.js';
+import { orderOf, AREA_METHODS } from './surface-merge.js';
 import { pointInPolygon } from './geom2d.js';
 
 export function createMerge(ctx) {
@@ -32,6 +32,7 @@ export function createMerge(ctx) {
     for (const e of P().corridorEntries()) out.push({ id: e.key, kind: 'corridor', name: e.main ? e.a.name : e.a.name + ' · ' + (e.c.name || e.key), sel: { kind: 'alignment', id: e.a.id } });
     for (const f of s.features || []) if (f.closed && f.use === 'design') out.push({ id: f.id, kind: 'feature', name: f.name, sel: { kind: 'feature', id: f.id } });
     for (const p of s.pads) if (p.pts.length >= 3) out.push({ id: p.id, kind: 'pad', name: p.name, sel: { kind: 'pad', id: p.id } });
+    for (const g of s.featureGroups || []) out.push({ id: g.id, kind: 'group', name: g.name, sel: { kind: 'group', id: g.id } });   // 0.13 FX.777: a feature group is ordered and clipped like a pad
     const at = new Map(out.map((x, i) => [x.id, i]));
     return out.sort((a, b) => orderOf(s.merge, a.id) - orderOf(s.merge, b.id) || at.get(a.id) - at.get(b.id));
   }
@@ -40,7 +41,8 @@ export function createMerge(ctx) {
     const s = P().state;
     return [...(s.features || []).filter((f) => f.closed).map((f) => ({ v: 'feature:' + f.id, label: t('mg.shape.feature', { name: f.name }) })),
       ...(s.parcels || []).map((x) => ({ v: 'parcel:' + x.id, label: t('mg.shape.parcel', { name: x.name }) })),
-      ...s.pads.map((x) => ({ v: 'pad:' + x.id, label: t('mg.shape.pad', { name: x.name }) }))];
+      ...s.pads.map((x) => ({ v: 'pad:' + x.id, label: t('mg.shape.pad', { name: x.name }) })),
+      ...(s.featureGroups || []).map((x) => ({ v: 'group:' + x.id, label: t('mg.shape.group', { name: x.name }) }))];   // 0.13 FX.777
   }
   /** Pass 163 (#2167): do two outlines share any ground? (a vertex of one inside the other, or edges that cross) */
   function ringsTouch(a, b) {
@@ -54,11 +56,11 @@ export function createMerge(ctx) {
     return false;
   }
   /** The outline of a pad or closed design feature line (a corridor has none: null). */
-  const ringOfObject = (o) => (o.kind === 'corridor' ? null : P().mergeShape({ kind: o.kind === 'pad' ? 'pad' : 'feature', id: o.id }));
+  const ringOfObject = (o) => (o.kind === 'corridor' ? null : P().mergeShape({ kind: o.kind === 'pad' ? 'pad' : o.kind === 'group' ? 'group' : 'feature', id: o.id }));
   /** The shapes a clip for this one object can use (never the object itself), the ones that touch it first. */
   function shapesFor(o) {
     const ring = ringOfObject(o);
-    return shapes().filter((x) => x.v !== 'pad:' + o.id && x.v !== 'feature:' + o.id)
+    return shapes().filter((x) => x.v !== 'pad:' + o.id && x.v !== 'feature:' + o.id && x.v !== 'group:' + o.id)
       .map((x) => { const [k, i] = x.v.split(':'); const touch = ring ? ringsTouch(ring, P().mergeShape({ kind: k, id: i })) : null; return { ...x, touch }; })
       .sort((a, b) => (b.touch === true) - (a.touch === true));
   }
@@ -74,11 +76,11 @@ export function createMerge(ctx) {
     return inp;
   }
   function addClip(target, pick = null) {
-    const sh = shapes().filter((x) => !target || x.v !== 'pad:' + target && x.v !== 'feature:' + target);
+    const sh = shapes().filter((x) => !target || x.v !== 'pad:' + target && x.v !== 'feature:' + target && x.v !== 'group:' + target);
     if (!sh.length) { ctx.say(t('mg.clip.noshape')); return; }
     const id = P().nextId('cl'), [kind, sid] = (pick?.shape || sh[0].v).split(':');
     chooser = null;
-    edit(t('mg.undo.clip.add'), (m) => { m.clips.push({ id, name: t('mg.clip.default', { n: m.clips.length + 1 }), shape: { kind, id: sid }, mode: pick?.mode === 'in' ? 'in' : 'out', targets: target ? [target] : null }); });
+    edit(t('mg.undo.clip.add'), (m) => { m.clips.push({ id, name: t('mg.clip.default', { n: m.clips.length + 1 }), shape: { kind, id: sid }, mode: pick?.mode === 'in' ? 'in' : pick?.mode === 'ground' ? 'ground' : 'out', targets: target ? [target] : null, ...(pick?.mode === 'ground' ? { grid: { method: 'idw' } } : {}) }); });
     const it = target ? (P().graded().items || []).find((x) => x.id === target) : null;
     ctx.say(target && it && !it.clip?.by?.includes(id) ? t('mg.own.miss') : t('mg.clip.added'));
   }
@@ -111,8 +113,15 @@ export function createMerge(ctx) {
       ...(gone ? [el('option', { value: cur, selected: true }, t('mg.clip.gone'))] : []), ...sh.map((x) => el('option', { value: x.v, selected: x.v === cur }, x.label)));
     shape.addEventListener('change', () => upd(t('mg.undo.clip'), (x) => { const [k, id] = shape.value.split(':'); x.shape = { kind: k, id }; }));
     const mode = el('select', { className: 'cv-select', 'aria-label': t('mg.clip.mode.of', { name: c.name }), 'data-mg-mode': c.id },
-      el('option', { value: 'out', selected: c.mode !== 'in' }, t('mg.mode.out')), el('option', { value: 'in', selected: c.mode === 'in' }, t('mg.mode.in')));
-    mode.addEventListener('change', () => upd(t('mg.undo.clip'), (x) => { x.mode = mode.value === 'in' ? 'in' : 'out'; }));
+      el('option', { value: 'out', selected: c.mode !== 'in' && c.mode !== 'ground' }, t('mg.mode.out')), el('option', { value: 'in', selected: c.mode === 'in' }, t('mg.mode.in')),
+      el('option', { value: 'ground', selected: c.mode === 'ground' }, t('mg.mode.ground')));
+    mode.addEventListener('change', () => upd(t('mg.undo.clip'), (x) => { x.mode = mode.value === 'in' ? 'in' : mode.value === 'ground' ? 'ground' : 'out'; }));
+    // 0.13 D9.6: the ground inside this shape built by a method of its own
+    const g = c.grid || null, gm = g?.method || '';
+    const gsel = el('select', { className: 'cv-select', 'aria-label': t('mg.grid.of', { name: c.name }), 'data-mg-grid': c.id },
+      el('option', { value: '', selected: !gm }, t('mg.grid.same')), ...AREA_METHODS.map((k) => el('option', { value: k, selected: k === gm }, t('cv.grid.m.' + k))));
+    gsel.addEventListener('change', () => upd(t('mg.undo.grid'), (x) => { if (!gsel.value) delete x.grid; else x.grid = { method: gsel.value }; }));
+    const gnum = (key, label, lo, hi, attr) => ctx.numInput(g && Number.isFinite(g[key]) ? String(g[key]) : '', (v) => { const n = Number(v); if (String(v).trim() === '') { upd(t('mg.undo.grid'), (x) => { if (x.grid) delete x.grid[key]; }); return; } if (!Number.isFinite(n) || n < lo || n > hi) return false; upd(t('mg.undo.grid'), (x) => { if (x.grid) x.grid[key] = n; }); }, { label, width: '4.5rem', id: 'cv-mg-' + attr + '-' + c.id });
     const tcur = c.targets?.length === 1 ? c.targets[0] : c.targets ? '*' : '';
     const target = el('select', { className: 'cv-select', 'aria-label': t('mg.clip.target.of', { name: c.name }), 'data-mg-target': c.id },
       el('option', { value: '', selected: tcur === '' }, t('mg.target.all')), ...(tcur === '*' ? [el('option', { value: '*', selected: true }, t('mg.target.some', { n: c.targets.length }))] : []),
@@ -120,9 +129,14 @@ export function createMerge(ctx) {
     target.addEventListener('change', () => { if (target.value === '*') return; upd(t('mg.undo.clip'), (x) => { x.targets = target.value ? [target.value] : null; }); });
     const box = el('div', { className: 'cv-tpl-region', 'data-mg-clip': c.id },
       el('div', { className: 'cv-row' }, nm, icon('bi-trash3', t('mg.clip.remove', { name: c.name }), () => edit(t('mg.undo.clip.remove'), (m) => { m.clips = m.clips.filter((y) => y.id !== c.id); }), { 'mg-remove': c.id })),
-      el('div', { className: 'cv-props' }, el('span', { className: 'k' }, t('mg.clip.l.shape')), shape, el('span', { className: 'k' }, t('mg.clip.l.mode')), mode, el('span', { className: 'k' }, t('mg.clip.l.target')), target));
+      el('div', { className: 'cv-props' }, el('span', { className: 'k' }, t('mg.clip.l.shape')), shape, el('span', { className: 'k' }, t('mg.clip.l.mode')), mode, el('span', { className: 'k' }, t('mg.clip.l.target')), target,
+        el('span', { className: 'k' }, t('mg.clip.l.grid')), gsel,
+        ...(gm === 'idw' || gm === 'polyreg' ? [el('span', { className: 'k' }, t('ui.grid.power')), (() => { const i = gnum('power', t('ui.grid.power'), 1, 10, 'power'); i.dataset.mgGridPower = c.id; return i; })()] : []),
+        ...(gm === 'abos' ? [el('span', { className: 'k' }, t('ui.grid.q')), (() => { const i = gnum('q', t('ui.grid.q'), 0.01, 100, 'q'); i.dataset.mgGridQ = c.id; return i; })(), el('span', { className: 'k' }, t('ui.grid.acc')), (() => { const i = gnum('acc', t('ui.grid.acc'), 0, 100, 'acc'); i.dataset.mgGridAcc = c.id; return i; })()] : [])));
+    if (gm) box.append(el('p', { className: 'cv-note', 'data-mg-grid-note': c.id }, t(P().state.surface.tin ? 'mg.grid.notin' : 'mg.grid.note')));
     if (gone || !P().mergeShape(c.shape)) box.append(el('p', { className: 'cv-report is-error', 'data-mg-problem': 'noshape' }, t('mg.clip.prob.noshape')));
     else {
+      if (c.mode === 'ground') { box.append(el('p', { className: 'cv-note', 'data-mg-result': c.id }, t('mg.mode.ground.note'))); return box; }
       const hit = (P().graded().items || []).filter((it) => it.clip?.by?.includes(c.id));
       const txt = hit.length ? hit.map((it) => (it.clip.after > 0 ? t('mg.clip.res.item', { name: it.name, a: fixed(it.clip.before - it.clip.after, 1), left: fixed(it.clip.after, 1), u: areaU() }) : t('mg.clip.res.all', { name: it.name }))).join(' ') : t('mg.clip.res.none');
       box.append(el('p', { className: 'cv-note', 'data-mg-result': c.id }, txt));
@@ -133,7 +147,7 @@ export function createMerge(ctx) {
   /** The project's Properties: every object's order and every clip boundary. */
   function block() {
     const s = P().state, objs = objects(), clips = s.merge?.clips || [];
-    if (!objs.length && !clips.length) return [];
+    if (!objs.length && !clips.length && !shapes().length) return [];   // 0.13 D9.6: a ground area needs only a shape
     const out = [el('h3', { className: 'cv-h3', id: 'cv-mg-head', tabIndex: -1, 'data-mg-block': '' }, t('mg.head')), el('p', { className: 'cv-note' }, t('mg.lede'))];
     if (objs.length) {
       const hi = Math.max(0, ...objs.map((o) => orderOf(s.merge, o.id))), lo = Math.min(0, ...objs.map((o) => orderOf(s.merge, o.id)));
@@ -151,7 +165,7 @@ export function createMerge(ctx) {
     if (!clips.length) out.push(el('p', { className: 'cv-note', 'data-mg-none': '' }, t('mg.clips.none')));
     const sh = shapes();
     clips.forEach((c, i) => out.push(clipBox(c, i, objs, sh)));
-    out.push(el('div', { className: 'cv-actions' }, btn(t('mg.clip.add'), () => addClip(null), { 'mg-add': '' })));
+    out.push(el('div', { className: 'cv-actions' }, btn(t('mg.clip.add'), () => addClip(null), { 'mg-add': '' }), btn(t('mg.area.add'), () => addClip(null, { mode: 'ground' }), { 'mg-add-area': '' })));
     return out;
   }
 
@@ -166,7 +180,9 @@ export function createMerge(ctx) {
     if (it?.shown && !it.clip) out.push(el('p', { className: 'cv-note', 'data-mg-under': '' }, t('mg.own.under')));
     if (mine.length) out.push(el('p', { className: 'cv-note', 'data-mg-own-clips': '' }, t('mg.own.clips', { names: mine.map((c) => c.name).join(', ') }) + (it?.clip ? ' ' + (it.clip.after > 0 ? t('mg.own.left', { a: fixed(it.clip.before - it.clip.after, 1), left: fixed(it.clip.after, 1), u: areaU() }) : t('mg.own.gone')) : '')));
     if (chooser?.id === id) out.push(chooserBox(o));
+    const tb = ctx.terrainBlock?.(o.kind, o.id) || [];   // 0.13 FX.778: make a terrain from this object / its terrain
     out.push(el('div', { className: 'cv-actions' }, btn(t('mg.own.add'), () => { if (chooser?.id === id) chooser = null; else chooser = { id, shape: null, mode: 'out' }; ctx.refresh(); }, { 'mg-add-for': id }, { 'aria-expanded': String(chooser?.id === id) }), btn(t('mg.own.all'), () => command('surface-merge'), { 'mg-open': '' })));
+    out.push(...tb);
     return out;
   }
 

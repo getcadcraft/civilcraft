@@ -2,7 +2,7 @@
 title: Export și import IFC
 summary: Salvați întregul proiect într-un singur fișier IFC în IFC 4.3, IFC4 sau IFC2x3 (aliniamente, drumuri, terasamente, suprafețe, ziduri, conducte) și deschideți fișiere IFC pentru aliniamentele și suprafețele lor.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, aliniament, ifcalignment, drum, ifcroad, terasamente, tin, livrabil, achiziții, export ifc, import ifc
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC este formatul deschis de schimb pe care mulți clienți publici îl cer ca livrabil. CivilCraft scrie întregul proiect într-un singur fișier IFC și citește înapoi aliniamentele și suprafețele din fișiere IFC.

@@ -2,7 +2,7 @@
 title: Hesabu saa za jua kwenye tovuti
 summary: Chagua siku (au msimu) na eneo la saa, kisha uone saa za jua moja kwa moja kwenye kila ukuta wa kila misa ya jengo na kwenye ardhi inayoizunguka, pamoja na ardhi ikichorwa kwenye mpango na namba kama CSV.
 keywords: jua, saa za jua, kivuli, ufikiaji wa jua, saa za mchana, uso wa jengo, ukuta, msimu, msimu wa jua (solstice), usawa wa mchana na usiku (equinox), eneo la saa, muda wa mchana, latitudo, longitudo, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Saa za jua** inahesabu saa za jua moja kwa moja zinazofikia kila ukuta wa kila misa ya jengo na ardhi inayoizunguka, kwa siku unayochagua au kwa wastani wa msimu. Misa za majengo na ardhi yenyewe ndizo zinazotoa kivuli; hakuna kingine (hakuna miti, wala majirani ambao hujachora). Mwanga wa anga usio jua la moja kwa moja hauhesabiwi.

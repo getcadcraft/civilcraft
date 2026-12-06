@@ -2,7 +2,7 @@
 title: Modelação do terreno para paisagismo
 summary: Plataformas, taludes de terra, valas e modelação livre, com cotas pontuais e curvas de nível que arrasta, escavação e aterro em tempo real, análise de declives, setas de escoamento e zonas de acumulação de água — tudo na superfície proposta do CivilCraft.
 keywords: muro de suporte, muros de suporte, lado vertical, muro em vez de talude, talude por lado, aterro, modelação, modelação paisagística, plataforma, terraço, plataforma de implantação, talude de terra, montículo, vala, cota pontual, curvas de nível, editar curvas de nível, escavação e aterro, movimento de terras, análise de declives, acessibilidade, declives acentuados, setas de escoamento, drenagem, acumulação de água, poças
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Tudo isto é modelado na **superfície proposta** com a mesma modelação das plataformas e dos corredores. O **terreno natural** nunca é alterado, e o Earthwork contabiliza tudo. O menu {{ui:Modelação}} está no grupo Paisagismo.

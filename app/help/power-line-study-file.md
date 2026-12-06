@@ -18,7 +18,7 @@ Some overhead-line programs keep a study in a `.DON` file (XML text). CivilCraft
 2. {{ui:More}} › {{ui:Save a study file (.DON)…}}, pick the line, add a description and a job number.
 3. {{ui:Save the study file}}.
 
-The file holds the line's supports (coordinates, ground, heights, roles, crossarm, the support kept or suggested, loads per load case, foundation), one section per stretch between dead-ends (conductor, voltage, ruling span, spans, tension and catenary parameter, the largest tension per load case) and the stringing tables. Lengths are in metres and forces in daN; text is written in Latin-1, so a character outside it becomes `?`.
+The file holds the line's supports (coordinates, ground, heights, roles, crossarm, the support kept or suggested, loads per load case, foundation), one section per stretch between dead-ends (conductor, voltage, ruling span, spans, tension and catenary parameter, the largest tension per load case) and the stringing tables. Lengths are in meters and forces in daN; text is written in Latin-1, so a character outside it becomes `?`.
 
 ## Read a study file
 

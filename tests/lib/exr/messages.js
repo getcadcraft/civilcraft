@@ -47,7 +47,7 @@ export const MESSAGES = {
   'ccexr.hdr.too_big': 'This HDR image is larger than CadCraft reads ({n} million pixels).',
 
   // .cube LUTs (cube.js)
-  'ccexr.cube.damaged': 'This .cube colour table is damaged: {reason}.',
+  'ccexr.cube.damaged': 'This .cube color table is damaged: {reason}.',
   'ccexr.cube.no_size': 'it names no table size (LUT_1D_SIZE or LUT_3D_SIZE)',
   'ccexr.cube.size': 'its table size {n} is outside what the format allows',
   'ccexr.cube.count': 'it has {have} rows where its size needs {want}',

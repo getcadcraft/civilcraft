@@ -2,7 +2,7 @@
 title: A lista de plantas
 summary: Cerca de 420 plantas comuns de clima temperado e mediterrâneo, com seus tamanhos, rusticidade, luz e água, pesquisáveis em qualquer idioma, além de sua própria lista salva com o projeto.
 keywords: lista de plantas, banco de dados de plantas, espécie, nome botânico, nome comum, paleta de plantas, lista de viveiro, zona de rusticidade, csv, importar plantas, exportar plantas, minhas plantas, lista de árvores, lista de arbustos, plantas, biblioteca de plantas
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 A seção **Plantas**, no painel da esquerda, lista todas as plantas que você pode posicionar. Clique em uma para ver seus tamanhos e torná-la a planta usada por **Planta**, **Canteiro** e **Cerca viva**.

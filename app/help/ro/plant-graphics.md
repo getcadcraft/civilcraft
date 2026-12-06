@@ -2,7 +2,7 @@
 title: Grafica plantelor după scară, simboluri proprii și plante 3D
 summary: Cum sunt desenate plantele în plan la fiecare scară de desen și nivel de detaliu și cum primește o înregistrare de plantă propriul simbol (SVG sau bloc DXF/DWG) și propriul model 3D (OBJ, STL sau GLB).
 keywords: grafica plantelor, simbol de plantă, simbol după scară, nivel de detaliu, cerc simplu, contur, simbol detaliat, simbol propriu, bloc, svg, dxf, dwg, plantă 3D, model 3D propriu, obj, stl, glb, gltf, model de arbore, plante în 3D
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Simboluri în plan după scară

@@ -2,7 +2,7 @@
 title: Hiển thị lớp bản đồ bên dưới mặt bằng
 summary: Đặt ảnh có tọa độ địa lý, ô bản đồ, máy chủ WMS hoặc WMTS, hoặc dịch vụ bản đồ bên dưới mặt bằng làm bối cảnh công trường, với cài đặt internet, độ mờ, thứ tự và ghi công.
 keywords: lớp bản đồ, bản đồ nền, nền, nền bối cảnh, ảnh trên không, ortho, ảnh vệ tinh, raster, world file, pgw, jgw, tfw, wld, geotiff, ảnh có tọa độ, xyz, ô bản đồ, slippy map, wms, wmts, getcapabilities, dịch vụ bản đồ, rest, mapserver, imageserver, usgs, national map, ghi công, độ mờ
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Lớp bản đồ là các ảnh vẽ bên dưới thiết kế của bạn: ảnh chụp trên không với world file của nó, hoặc bản đồ từ máy chủ trên internet. Chúng chỉ là bối cảnh công trường trên màn hình: chúng **không** có trong bản in PDF, xuất DXF hoặc DWG, hay chế độ xem 3D.

@@ -2,7 +2,7 @@
 title: IFC-uitvoer en -invoer
 summary: Stoor die hele projek as een IFC-lêer in IFC 4.3, IFC4 of IFC2x3 (belynings, paaie, grondwerk, oppervlaktes, mure, pype), en maak IFC-lêers oop vir hul belynings en oppervlaktes.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, belyning, ifcalignment, pad, ifcroad, grondwerk, tin, oplewering, aanskaffing, voer ifc uit, voer ifc in
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC is die oop uitruilformaat wat baie openbare kliënte as 'n oplewering vra. CivilCraft skryf die hele projek in een IFC-lêer en lees belynings en oppervlaktes terug uit IFC-lêers.

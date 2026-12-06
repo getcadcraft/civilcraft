@@ -2,7 +2,7 @@
 title: Áreas plantadas: céspedes, canteiros, prados, cuberta vexetal
 summary: Áreas plantadas como obxectos cunha composición en capas (terra vexetal, acolchado, membrana, bordo), unha mestura de plantas e un nivel acabado opcional; recórtanse sos arredor de pavimento, muros e escaleiras, e dan superficie líquida, volumes, lonxitude de bordo e contas de plantas.
 keywords: área plantada, céspede, relva, canteiro, bordadura, prado, cuberta vexetal, terra vexetal, acolchado, membrana, tea antimalas, bordo, nivel acabado, cantidades, superficie líquida, recorte
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Areas}} no grupo Paisaxismo debuxa un **céspede**, un **canteiro plantado**, un **prado** ou unha **cuberta vexetal**: prema as súas esquinas e prema {{key:Enter}}. Un canteiro ou unha cuberta comeza cheo coa planta escollida na sección Plantas; un céspede non ten plantas.

@@ -2,7 +2,7 @@
 title: IFC 내보내기를 IDS로 검사하기
 summary: "발주처나 도로 관리 기관이 제공한 .ids 파일을 불러와, 기준을 충족하지 않는 내보낸 요소를 모두 문제 목록에서 확인합니다."
 keywords: ids, 정보 전달 사양, buildingsmart, 요구 사항, 전달, 검사, 검증, qa, ifc 내보내기, ifc 4.3, 선형, 도로, 조달
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## 할 일

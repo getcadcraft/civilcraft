@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const APPS = path.join(ROOT, 'public_html/assets/apps');
-export const FILES = ['print-split.js', 'print-geom.js', 'bvh.js', 'strokefont.js', 'scale-factors.js'];
+export const FILES = ['print-split.js', 'print-geom.js', 'print-walls.js', 'bvh.js', 'strokefont.js', 'scale-factors.js'];
 const check = process.argv.includes('--check');
 const apps = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 let bad = 0;

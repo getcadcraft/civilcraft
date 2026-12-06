@@ -2,7 +2,7 @@
 title: Koosta gravitatsioonitoru võrk
 summary: Joonista sademevee- või reoveetorud rajatis-rajatise kaupa, sea oma kalde-, katte- ja languseeskirjad, lase CivilCraft'il määrata sisepõhjad ning paranda nimekirjas olevad probleemid.
 keywords: rajatise koostaja, rajatise tüüp, ristkülikukujuline rajatis, sademeveekaev, raam, kate, seina paksus, teegiüksus, torustik, sademevesi, reovesi, kanalisatsioon, rajatised, kaevud, sisepõhjad, kate, kalle, langus, kaane kõrgus, settekaev, gravitatsioonitorud
-from: 10a3c14d
+from: eec523bf
 ---
 
 Projektis on üks gravitatsioonitoru võrk, sademevee või reovee oma. See koosneb rajatistest (kaevud, sissevoolud) ja sirgetest torudest nende vahel. Vool kulgeb suunas, kuhu joonistad. CivilCraft kontrollib iga toru ja rajatist kolme reegli vastu, mille sina seadistad, ja suudab kõik sisepõhjad nende reeglite järgi määrata.

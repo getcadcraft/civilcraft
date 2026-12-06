@@ -2,7 +2,7 @@
 title: Skærmen, del for del
 summary: En rundvisning i hver linje og hvert panel i CivilCraft ved deres navn på skærmen, fra værktøjslinjen til statuslinjen.
 keywords: brugerflade, skærm, værktøjslinje, paneler, egenskaber, statuslinje, profilvisning, layout, rundvisning, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft har én skærm. Der er ingen faner og ingen layouts. Sidepanelerne kan flyttes, frigøres eller lægges i et vindue for sig: se [Ordn panelerne, og brug en anden skærm](common:arrange-panels). Oppefra og ned og fra venstre mod højre:

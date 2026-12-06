@@ -2,7 +2,7 @@
 title: Boshlangʻich qiymatlar va joy egallovchilar
 summary: CivilCraft boshlaydigan har bir qiymat: yangi loyihalar, koʻrsatish, trassalar, maydonchalar, koridorlar, quvur tarmoqlari, hajmlar va chizmalar uchun hamda qaysilari almashtirilishi kerak boʻlgan joy egallovchilar.
 keywords: standart qiymatlar, sozlamalar, boshlangʻich qiymatlar, joy egallovchilar, loyiha mezonlari, standartlar, qoidalar, taxminlar
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft da sozlamalar oynasi yoki shablon yoʻq. Bular narsalar boshlanadigan qiymatlar. **joy egallovchi** deb belgilangan qiymatlar hech bir standartdan olinmagan: tekshiruv yoki miqdorga tayanishdan oldin ularni loyihangizning mezonlari bilan almashtiring.

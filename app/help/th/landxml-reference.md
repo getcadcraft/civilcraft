@@ -2,7 +2,7 @@
 title: LandXML: สิ่งที่อ่านและเขียน
 summary: องค์ประกอบและแอตทริบิวต์ของ LandXML 1.2 ที่ CivilCraft อ่านและเขียน ทีละองค์ประกอบ และทุกอย่างที่ข้ามไป
 keywords: landxml, xml, cgpoints, พื้นผิว, tin, breaklines, ขอบเขต, แนวสายทาง, coordgeom, โปรไฟล์, profalign, pvi, paracurve, pipenetworks, struct, ท่อ, planfeatures, planfeature, เส้นลักษณะภูมิประเทศ, สคีมา
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft เขียน LandXML 1.2 พร้อม namespace และตำแหน่ง schema อย่างเป็นทางการ โปรแกรมอ่านไฟล์ใดก็ได้ที่องค์ประกอบรากเป็น `LandXML` และรับองค์ประกอบด้านล่างตามชื่อ (คำนำหน้า namespace จะถูกละไว้ และไม่ตรวจเวอร์ชัน) ตัวอ่าน XML รับเฉพาะเอนทิตีมาตรฐานห้าตัวและการอ้างอิงอักขระเชิงตัวเลข ไม่โหลด DTD หรือไฟล์ภายนอกเลย สำหรับขั้นตอน ดูที่[แลกเปลี่ยน LandXML](topic:landxml)

@@ -68,6 +68,7 @@ export function buildTool(spec, body, ctx) {
   const save = () => ctx.put('d.' + spec.id, values);
   const draw = () => {
     const fields = spec.fields.filter((f) => !f.show || f.show(values)).map((f) => {
+      // i18n-ignore: key names built from the spec id, read with t()
       const label = t(`${k0}.f.${f.k}`), hint = ctx.hasKey(`${k0}.f.${f.k}.tip`) ? t(`${k0}.f.${f.k}.tip`) : null;
       let c;
       if (Array.isArray(f.kind)) { c = el('select', { className: 'form-select form-select-sm', 'data-dp': `${spec.id}.${f.k}`, onchange: (e) => { values[f.k] = e.target.value; save(); draw(); } }, f.kind.map((o) => el('option', { value: o }, t(`${k0}.opt.${f.k}.${o}`)))); c.value = String(values[f.k] ?? f.kind[0]); }

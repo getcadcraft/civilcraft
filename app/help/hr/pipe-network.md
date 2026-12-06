@@ -2,7 +2,7 @@
 title: Izradite gravitacijsku mrežu cijevi
 summary: Nacrtajte oborinske ili fekalne dionice cijevi objekt po objekt, postavite pravila nagiba, nadsloja i pada, pustite CivilCraft da postavi dna cijevi i ispravite probleme koje navede.
 keywords: graditelj objekata, vrsta objekta, pravokutni objekt, slivnik, okvir, nadsloj, debljina zida, stavka knjižnice, mreža cijevi, oborinska, fekalna, kanalizacija, objekti, revizijska okna, slivnici, dna cijevi, nadsloj, nagib, pad, rub, taložnik, gravitacijske cijevi
-from: 10a3c14d
+from: eec523bf
 ---
 
 Projekt sadrži jednu gravitacijsku mrežu cijevi, oborinsku ili fekalnu. Sastoji se od objekata (revizijskih okana, slivnika) i ravnih cijevi između njih. Tok ide u smjeru u kojem crtate. CivilCraft provjerava svaku cijev i objekt prema tri pravila koja postavite i može postaviti sva dna cijevi prema tim pravilima.

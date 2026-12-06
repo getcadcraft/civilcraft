@@ -2,7 +2,7 @@
 title: Biblioteca proprie de linii electrice
 summary: Creați propriii conductori, cabluri subterane, suporturi, echipamente și tipuri de șanț, în categorii pe care le denumiți, și împărtășiți-le ca fișiere.
 keywords: bibliotecă, conductor, cablu, stâlp, suport, traversă, izolator, accesoriu, fixare, odgon, tirant, transformator, dulap, mufă, șanț, categorie, csv, import, export
-from: 88733744
+from: 9e2c8f92
 ---
 
 Secțiunea **Bibliotecă** din spațiul de lucru Linii electrice conține fiecare element pe care o linie sau un cablu îl poate folosi. Nimic din ea nu este legat de o țară sau de un producător: creați elementele cu care lucrați.

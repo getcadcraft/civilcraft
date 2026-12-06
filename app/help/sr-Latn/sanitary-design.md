@@ -2,7 +2,7 @@
 title: Proračun fekalnih protoka i provera kanalizacije
 summary: Unesite ljude i površinu koji ulaze u svakom šahtu fekalne mreže; CivilCraft ih sabira nizvodno kroz mrežu, računa vršni protok sa faktorom vršnog opterećenja i infiltracijom i proverava kapacitet i brzinu svake cevi.
 keywords: fekalna, kanalizacija, fekalna kanalizacija, otpadna voda, proračunski protok, vršni protok, faktor vršnog opterećenja, Harmon, Babbitt, infiltracija, stanovništvo, po stanovniku, procenat popunjenosti, samočišćenje, brzina, dimenzionisanje cevi, proračunski list
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Proračun fekalnih protoka radi na [mreži cevi](topic:pipe-network) kad je njen {{ui:Tip}} {{ui:Fekalna}}. Kad ništa nije izabrano, desni panel tada prikazuje **Proračun fekalnih protoka** tamo gde atmosferska mreža prikazuje atmosfersku drenažu.

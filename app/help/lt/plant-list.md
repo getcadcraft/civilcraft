@@ -2,7 +2,7 @@
 title: Augalų sąrašas
 summary: Apie 420 dažnų vidutinio klimato ir Viduržemio jūros regiono augalų su dydžiais, atsparumu, šviesos ir vandens poreikiais, ieškoma bet kuria kalba, bei jūsų sąrašas, įrašytas kartu su projektu.
 keywords: augalų sąrašas, augalų duomenų bazė, rūšis, botaninis pavadinimas, bendras pavadinimas, augalų paletė, daigyno sąrašas, atsparumo zona, csv, augalų importas, augalų eksportas, mano augalai, medžių sąrašas, krūmų sąrašas, augalų biblioteka
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Kairiojo skydelio skiltyje **Augalai** pateikiami visi augalai, kuriuos galite įdėti. Spustelėkite vieną, kad pamatytumėte jo dydžius ir padarytumėte jį augalu, kurį naudoja **Augalas**, **Lysvė** ir **Gyvatvorė**.

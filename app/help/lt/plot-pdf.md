@@ -2,7 +2,7 @@
 title: Plano spausdinimas į PDF
 summary: Spausdinkite viską ar dabartinį vaizdą į vektorinį PDF standartiniame lape inžineriniu ar metriniu mastelių, sluoksnių spalvomis ar juoda.
 keywords: spausdinimas, braižymas, pdf, lapas, mastelis, popieriaus dydis, plano lapas, publikavimas, antraštės blokas, šiaurės rodyklė, mastelio juosta
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} atspausdina planą į vektorinį PDF vienu lapu su antraštės juosta, šiaurės rodykle ir mastelio juosta. PDF sukuriamas naršyklėje ir atsisiunčiamas; jis neperduodamas per naršyklės spausdinimo langą.

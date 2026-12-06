@@ -2,7 +2,7 @@
 title: Xətlərdən obyektlər, bağlantı saxlanılır
 summary: Xəttdən döşəmə, bitkiləndirilmiş sahə, yataq, hasar, cığır, divar, künc daşı, pillə, pandus, platforma, arx və ya xarakterik xətt yaradın; xətt hərəkət etdikdə o da hərəkət edir, bağlantını qırana qədər.
 keywords: xəttdən, xətt, DWG, DXF, bağlantı, bağlı, izləmə, yenidən yaratma, bağlantını qır, xarakterik xətt, çertyoj xətti, idxal olunmuş qat, kontur, supercad studio, çəkilmiş xətt
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Xəttdən}} (Landşaft › {{ui:More}}): xarakterik xəttə və ya idxal olunmuş DWG/DXF qatının xəttinə və ya konturuna klikləyin. Qapalı xətt döşəmə, çəmən, bitkiləndirilmiş yataq, çəmənlik, örtük bitkisi, yataq və ya platforma yarada bilər; açıq xətt cığır, divar, künc daşı, pillələr (ilk və son nöqtəsi), pandus, hasar və ya arx. Hər iki növ **xarakterik xətt** yarada bilər, xarakterik xəttin özü istisna olmaqla.

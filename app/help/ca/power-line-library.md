@@ -2,7 +2,7 @@
 title: La vostra biblioteca de línies elèctriques
 summary: Creeu els vostres conductors, cables subterranis, suports, equips i tipus de rasa, en categories que decidiu, i compartiu-los com a fitxers.
 keywords: biblioteca, conductor, cable, pal, suport, braç transversal, aïllador, accessori, tirant, transformador, armari, unió, rasa, categoria, csv, importa, exporta
-from: 88733744
+from: 9e2c8f92
 ---
 
 La secció **Biblioteca** de l'espai de treball de línies elèctriques conté tots els elements que pot fer servir una línia o un cable. Cap element d'aquesta biblioteca no depèn d'un país ni d'un fabricant: creeu els elements amb què treballeu.

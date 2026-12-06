@@ -2,7 +2,7 @@
 title: Augu grafika pēc mēroga, jūsu simboli un 3D augi
 summary: Kā augi tiek zīmēti plānā katrā zīmējuma mērogā un detalizācijas līmenī un kā augu ierakstam var piešķirt jūsu simbolu (SVG vai DXF/DWG bloku) un jūsu 3D modeli (OBJ, STL vai GLB).
 keywords: augu grafika, augu simbols, simbols pēc mēroga, detalizācijas līmenis, vienkāršs riņķis, kontūra, detalizēts simbols, savs simbols, bloks, svg, dxf, dwg, 3d augs, savs 3d modelis, obj, stl, glb, gltf, koka modelis, augi 3D
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Plāna simboli pēc mēroga

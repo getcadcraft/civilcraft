@@ -2,7 +2,7 @@
 title: Rejani PDF ga chiqarish
 summary: Hammasini yoki joriy koʻrinishni standart varaqda, muhandislik yoki metrik masshtabda, qatlam ranglarida yoki qora rangda vektor PDF ga chiqarish.
 keywords: chiqarish, chop etish, pdf, varaq, masshtab, qogʻoz oʻlchami, reja varagʻi, nashr etish, sarlavha bloki, shimol strelkasi, masshtab chizigʻi
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} rejani bitta varaqda vektor PDF ga chiqaradi, sarlavha qatori, shimol strelkasi va masshtab chizigʻi bilan. PDF brauzerda tayyorlanadi va yuklab olinadi; u brauzerning chop etish oynasidan oʻtmaydi.

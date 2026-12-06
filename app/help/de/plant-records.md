@@ -2,7 +2,7 @@
 title: Pflanzendatensätze, Sorten und Liefergrößen
 summary: Die eigene Pflanzenliste Ihres Projekts als Tabelle: Sorten, Liefergrößen (Behälter, Wurzelballen, Stammumfang, Stammhöhe), Dichte, Spezifikationshinweise, CSV ein und aus; jede gesetzte Pflanze gibt eine Größe an; Pflanzenzeichen nach Maßstab sowie eigene Zeichen und 3D-Modelle.
 keywords: Pflanzentabelle, Pflanzendatenbank, Sorte, Varietät, Liefergröße, Behälter, Ballen, Wurzelballen, wurzelnackt, Stammumfang, Stammhöhe, Dichte, Pflanzen pro Quadratmeter, Spezifikation, Spezifikationshinweise, Pflanzenzeichen, Block, eigenes Zeichen, 3D-Pflanze, Detailstufe, Maßstab
-from: 12251beb
+from: 45a1647d
 ---
 
 Öffnen Sie {{ui:Pflanzentabelle}} aus dem Menü {{ui:Mehr}} der Gruppe Landschaft oder aus dem Bereich Pflanzen. Jede Zeile ist ein Pflanzendatensatz in der eigenen Liste dieses Projekts (ein Datensatz aus der Pflanzenliste wird beim Hinzufügen kopiert). Jede Bearbeitung wird wie eine importierte Datei geprüft und ist ein Schritt für Rückgängig.

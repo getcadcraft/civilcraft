@@ -182,9 +182,11 @@ export const MESSAGES = {
   'eng.notice.title': 'Export controls',
   'eng.notice.text': EXPORT_NOTICE,
   'eng.notice.short': 'Export-control notice: see QuantScope help',
+  'eng.report.computed_by': 'Computed by {who}: {clause}',
+  'eng.report.issued': 'Issued from the data sheet',
   // one-line help (script.doc.<name>, lower case)
   'script.doc.field_sphere': 'a ball: centre c, radius r',
-  'script.doc.field_box': 'a block: centre c, half sizes, optional edge rounding radius',
+  'script.doc.field_box': 'a block: center c, half sizes, optional edge rounding radius',
   'script.doc.field_capsule': 'a rod with round ends from a to b; r1 makes it a cone',
   'script.doc.field_cylinder': 'a flat-ended cylinder from a to b',
   'script.doc.field_torus': 'a ring about the z axis: ring radius R, tube radius r',

@@ -2,7 +2,7 @@
 title: Analisar camadas GIS
 summary: Buffer (área de influência), sobreposição (interseção, união, apagar, dissolver), junção espacial, seleção por atributo e medição das camadas GIS de um projeto, cada uma como uma nova camada que pode ser desfeita.
 keywords: gis, análise, buffer, área de influência, sobreposição, interseção, união, apagar, recortar, dissolver, junção espacial, junção, selecionar por atributo, consulta, where, expressão, estatísticas, área, comprimento, perímetro, medir, lotes, servidão, recuo, shapefile, geopackage, tabela de atributos
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Quando um projeto tem camadas GIS (veja [Importar dados GIS](topic:gis-import)), o botão **Analisar** no grupo GIS (digite `GISANALYSIS`, `ANALYZE` ou `BUFFER`) abre um painel com cinco guias. Ele fica aberto ao lado da planta, então o que você seleciona é desenhado na planta enquanto você trabalha.

@@ -2,7 +2,7 @@
 title: Izračun ur sonca na lokaciji
 summary: Izberite dan (ali letni čas) in časovni pas ter poglejte ure neposrednega sonca na vsaki steni vsake mase in na tleh okoli njih, s tlemi, narisanimi v tlorisu, in številkami kot CSV.
 keywords: sonce, ure sonca, senca, zasenčenje, sončni dostop, dnevna svetloba, fasada, stena, letni čas, solsticij, enakonočje, časovni pas, poletni čas, zemljepisna širina, zemljepisna dolžina, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Ure sonca** šteje ure neposrednega sonca, ki dosežejo vsako steno vsake mase stavbe in tla okoli njih, na dan, ki ga izberete, ali povprečno čez letni čas. Mase in tla same mečejo senco; nič drugega ne (ni dreves, ni sosedov, ki jih niste narisali). Sončna svetloba, ki ni neposredno sonce, se ne šteje.

@@ -2,7 +2,7 @@
 title: Sig og spenna
 summary: Álagstilvik þín (hitastig, vindur, ís) og spennumörk, hvernig CivilCraft reiknar spennu hvers þversniðs, og strengingartöflurnar.
 keywords: sig, spenna, álagstilvik, hitastig, vindur, ís, ósamhverfur ís, ráðandi spann, jafngildisspann, ástandsbreyting, keðjulína, strengingartafla, brotstyrkur, daglegt álag
-from: f8876c35
+from: 4552e705
 ---
 
 ## Álagstilvik og mörk

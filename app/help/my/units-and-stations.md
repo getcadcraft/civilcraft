@@ -2,7 +2,7 @@
 title: ယူနစ်များ၊ station များနှင့် ဂဏန်းပုံစံများ
 summary: feet နှင့် metre project များ၊ station၊ grade၊ side slope၊ bearing၊ ဧရိယာ၊ ထုထည်နှင့် ပိုက်အရွယ်အစားများကို မည်သို့ ရေးပြီး ရိုက်ထည့်သလဲ၊ ယူနစ် ပြောင်းခြင်း၏ ဆိုလိုရင်းကို။
 keywords: အရှည် ရိုက်ထည့်ခြင်း, arithmetic, calculator, ပေါင်း, အပိုင်းကိန်း, feet and inches, 4+7/16, ယူနစ်များ, feet, US survey feet, metres, meters, metric, imperial, station format, stationing, grade, ရာခိုင်နှုန်း, side slope, h:v, bearing, cubic yards, အချင်း
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Project ယူနစ်များ

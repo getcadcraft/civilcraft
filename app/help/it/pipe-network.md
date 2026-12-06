@@ -2,7 +2,7 @@
 title: Disegnare una rete di tubazioni a gravità
 summary: Disegnare tratti di tubazione di acque meteoriche o nere manufatto per manufatto, impostare le regole di pendenza, copertura e salto, far impostare le quote di fondo a CivilCraft e correggere i problemi che elenca.
 keywords: costruttore di manufatti, tipo di manufatto, manufatto rettangolare, pozzetto stradale, telaio, copertura, spessore della parete, elemento di libreria, rete di tubazioni, acque meteoriche, acque nere, fognatura, manufatti, pozzetti, caditoie, quote di fondo, copertura, pendenza, salto, chiusino, pozzetto di raccolta, tubazioni a gravità
-from: 10a3c14d
+from: eec523bf
 ---
 
 Un progetto contiene una sola rete di tubazioni a gravità, di acque meteoriche o nere. È composta da manufatti (pozzetti, caditoie) e da tubi rettilinei tra di essi. Il flusso va nel verso in cui si disegna. CivilCraft verifica ogni tubo e ogni manufatto rispetto a tre regole che si impostano, e può impostare tutte le quote di fondo a partire da quelle regole.

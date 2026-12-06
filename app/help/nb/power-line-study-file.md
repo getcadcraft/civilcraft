@@ -2,7 +2,7 @@
 title: Studiefiler for et annet linjeprogram (.DON)
 summary: Lagre én luftlinje som en .DON-studiefil, eller les mastene i en til en ny linje. Ikke testet med programmet som leser dem.
 keywords: don, .don, studiefil, xml, eksport, import, luftlinjeprogram, strekk, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Noen luftlinjeprogrammer lagrer en studie i en `.DON`-fil (XML-tekst). CivilCraft kan skrive én linje som en slik fil og lese mastene i en.

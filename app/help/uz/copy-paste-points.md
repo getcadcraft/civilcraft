@@ -2,7 +2,7 @@
 title: Geodezik nuqtalarni tanlash, nusxalash va qoʻyish
 summary: Nuqtalarni bosish, Shift va oyna bilan yoki hammasini bir vaqtda tanlang; ularni yangi, hech qachon toʻqnashmaydigan nuqta raqamlari bilan nusxalang, kesing, qoʻying, joyida qoʻying, takrorlang va oʻchiring; nuqta qatorlarini elektron jadvalga va undan qoʻying.
 keywords: nusxalash, qoʻyish, kesish, takrorlash, nuqtalarni oʻchirish, nuqtalarni tanlash, hammasini tanlash, oyna tanlash, window, bufer, elektron jadval, csv, raqamlarni qayta belgilash, nuqta raqamlari, joyida qoʻyish, klon, stakeout
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Geodezik nuqtalarni loyiha ichida, ikki brauzer yorligʻi orasida va elektron jadvalga hamda undan nusxalash va qoʻyish mumkin. Har bir oʻzgarish bitta ortga qaytarish qadami, va yuza yangi nuqtalardan darhol qayta quriladi.

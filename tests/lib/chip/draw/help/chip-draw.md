@@ -16,7 +16,7 @@ Pick a layer from the layer buttons, then a tool: **Select**, **Rectangle**, **P
 
 A layout is made of **cells**. Add a cell with the name box and the plus button, switch between cells with the Cell list. **Place** puts another cell into the one you are drawing, turned by 0, 90, 180 or 270 degrees, optionally flipped, and as an **array** of columns and rows at a pitch you type.
 
-Save keeps the drawing in the project as `<name>.cclay.json`. **GDSII** and **OASIS** write the layout with the add-on's own writers, with a layer map file beside it. A GDSII or OASIS file in the project can be opened from the file list; it opens as shapes and cells, but its devices are not recognised.
+Save keeps the drawing in the project as `<name>.cclay.json`. **GDSII** and **OASIS** write the layout with the add-on's own writers, with a layer map file beside it. A GDSII or OASIS file in the project can be opened from the file list; it opens as shapes and cells, but its devices are not recognized.
 
 ## The technology file
 
@@ -34,7 +34,7 @@ The generators make a transistor (width, length, fingers), a resistor (width, le
 
 ## Netlist
 
-**Write the netlist** writes the generated devices of the cell and the nets that join their terminals, as a plain SPICE netlist, to `<cell>.spice` in the project. Nets take their names from labels you draw on them. A transistor's body is a net name in the device data, not a drawn contact. Devices drawn by hand are not recognised, no parasitic resistance or capacitance is written, and this is not a layout-versus-schematic check.
+**Write the netlist** writes the generated devices of the cell and the nets that join their terminals, as a plain SPICE netlist, to `<cell>.spice` in the project. Nets take their names from labels you draw on them. A transistor's body is a net name in the device data, not a drawn contact. Devices drawn by hand are not recognized, no parasitic resistance or capacitance is written, and this is not a layout-versus-schematic check.
 
 ## Parasitics
 
@@ -44,7 +44,7 @@ Each wire piece becomes a strip with a node wherever something attaches to it (a
 
 **Extract resistance and capacitance** lists each net with its total capacitance and the resistance from its first terminal to the others, and writes three files into the project: `<cell>.rc.spice` (the resistors and capacitors), `<cell>.post.spice` (the device netlist with each terminal on its own wire node, so it can be simulated) and `<cell>.spef` (the same data in SPEF, which the Timing tab and the Layout tab read).
 
-What it does not do: capacitance to the substrate, coupling between neighbours on one layer, sheet resistance that changes with width, diffusion and well resistance, anything inside a device. It is an aid, not a sign-off extraction; the kit's own extraction decides.
+What it does not do: capacitance to the substrate, coupling between neighbors on one layer, sheet resistance that changes with width, diffusion and well resistance, anything inside a device. It is an aid, not a sign-off extraction; the kit's own extraction decides.
 
 ## RF devices
 

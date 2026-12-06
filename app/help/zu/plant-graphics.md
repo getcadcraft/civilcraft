@@ -2,7 +2,7 @@
 title: Izithombe zezitshalo ngesikali, upawu wakho nezitshalo ze-3D
 summary: Ukuthi izitshalo zidwetshwa kanjani eplanini ngesikali ngasinye sokudweba nezinga lobunjalo, nokuthi irekhodi lesitshalo lithola kanjani upawu wakho (i-SVG, noma ibhulokhi ye-DXF/DWG) kanye nemodeli yakho ye-3D (i-OBJ, i-STL noma i-GLB).
 keywords: izithombe zezitshalo, upawu wesitshalo, upawu ngesikali, izinga lobunjalo, izinga lokubonisa, isiyingi esilula, umphetho, upawu oneminingi, upawu wakho, ibhulokhi, svg, dxf, dwg, isitshalo se-3d, imodeli yakho ye-3d, imodeli yesihlahla, izitshalo ku-3d
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Izimpawu zeplani ngesikali

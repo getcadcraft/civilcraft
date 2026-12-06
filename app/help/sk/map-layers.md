@@ -2,7 +2,7 @@
 title: Zobrazenie mapových vrstiev pod pôdorysom
 summary: Georeferencovaný obrázok, mapové dlaždice, server WMS alebo WMTS či mapová služba pod pôdorysom ako kontext lokality, s nastavením internetu, nepriehľadnosťou, poradím a uvedením autora.
 keywords: mapové vrstvy, podkladová mapa, podklad, letecký snímok, ortofotomapa, snímky, satelit, raster, svetový súbor, pgw, jgw, tfw, wld, geotiff, georeferencovaný obrázok, xyz, dlaždice, interaktívna mapa, wms, wmts, getcapabilities, mapová služba, rest, mapserver, imageserver, usgs, national map, uvedenie autora, nepriehľadnosť
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Mapové vrstvy sú obrázky kreslené pod vaším návrhom: letecká fotografia so svojím svetovým súborom alebo mapy zo serverov na internete. Sú to kontext lokality len na obrazovke: **nie sú** v exportoch PDF, DXF ani DWG ani v 3D zobrazení.

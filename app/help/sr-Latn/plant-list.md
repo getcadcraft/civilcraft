@@ -2,7 +2,7 @@
 title: Spisak biljaka
 summary: Oko 420 uobičajenih umerenih i mediteranskih biljaka sa njihovim veličinama, otpornošću, svetlom i vodom, pretraživih na bilo kom jeziku, plus vaš sopstveni spisak sačuvan uz projekat.
 keywords: spisak biljaka, baza biljaka, vrste, botanički naziv, uobičajen naziv, paleta biljaka, rasadnički spisak, zona otpornosti, csv, uvoz biljaka, izvoz biljaka, moje biljke, spisak drveća, spisak žbunja, biblioteka biljaka
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Odeljak **Biljke** u levom panelu navodi svaku biljku koju možete postaviti. Kliknite na jednu da vidite njene veličine i da je učinite biljkom koju koriste **Biljka**, **Gredica** i **Živica**.

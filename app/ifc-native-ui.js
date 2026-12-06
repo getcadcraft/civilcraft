@@ -70,7 +70,7 @@ export function createNative(ctx) {
       }
     } catch (err) { ctx.say(t('ifc.pair.failed', { why: err.message })); return false; } finally { ctx.busy(null); }
     p.saved = p.version;
-    lastIfc = { name: w.ifcName, bytes: new TextEncoder().encode(w.ifcText) };
+    lastIfc = typeof w.ifcText === 'string' ? { name: w.ifcName, bytes: new TextEncoder().encode(w.ifcText) } : { name: w.ifcName, file: w.ifcText };   // 0.13 PERF.79: a very large file is a Blob: kept as it is, read when asked
     setWarnings([]);
     ctx.saved?.();
     ctx.say(t('ifc.pair.saved', { json: w.jsonName, ifc: w.ifcName, how }) + note);
@@ -133,6 +133,7 @@ export function createNative(ctx) {
     if (jsonText !== null) { try { jsonObj = JSON.parse(jsonText); } catch { jsonObj = null; } }
     if (!ifcF && !jsonObj?.pair) return false;   // a file that has the word but not as the project's key
     let ifcBytes = ifcF ? new Uint8Array(await ifcF.arrayBuffer()) : null, ifcName = ifcF?.name || null;
+    let pfFile = null;   // the partner IFC found beside a project file (a File, kept instead of its bytes when it is large)
     ctx.busy(t('cad.ui.reading', { file: (jsonF || ifcF).name }));
     let r = null;
     try {
@@ -146,7 +147,7 @@ export function createNative(ctx) {
       } else if (!ifcF && jsonObj?.pair?.ifc) {
         ctx.busy(null);
         const pf = await partnerOf(jsonF, hostFiles.find((h) => h.name === jsonF.name), jsonObj.pair.ifc);
-        if (pf) { ifcBytes = new Uint8Array(await pf.file.arrayBuffer()); ifcName = pf.name; r = await readNative(ifcBytes); }
+        if (pf) { ifcBytes = new Uint8Array(await pf.file.arrayBuffer()); ifcName = pf.name; pfFile = pf.file; r = await readNative(ifcBytes); }
       }
     } catch (err) { ctx.busy(null); ctx.say(t('ifc.in.failed', { file: (ifcF || jsonF).name, why: err.message })); return true; }
     ctx.busy(null);
@@ -172,7 +173,7 @@ export function createNative(ctx) {
       const dir = hf ? ctx.host.folderOf(hf) : null;
       if (dir && hf.path) ctx.setTarget({ name: stemOf(ifcName) + '.civilcraft', path: hf.path.replace(/[^\\/]+$/, stemOf(ifcName) + '.civilcraft') });   // DC.130
     }
-    lastIfc = ifcBytes ? { name: ifcName, bytes: ifcBytes } : null;
+    lastIfc = ifcBytes ? (ifcBytes.length > 64 * 1048576 && (pfFile || ifcF) ? { name: ifcName, file: pfFile || ifcF } : { name: ifcName, bytes: ifcBytes }) : null;   // 0.13 PERF.79: over 64 MB the file stays on disk (read again when asked)
     setWarnings(d.warnings.map((w) => ({ ...w, text: t(w.msg.key, w.msg.vars) })));
     if (d.warnings.length || extra) ctx.say(t(d.warnings[0]?.msg.key || 'ifc.pair.opened', d.warnings[0]?.msg.vars || { json: jsonName, ifc: ifcName }) + extra);
     else ctx.say(t('ifc.pair.opened', { json: jsonName, ifc: ifcName }));
@@ -187,7 +188,7 @@ export function createNative(ctx) {
     if (action === 'ifcSave') return save();
     if (action === 'ifcTake' && lastIfc) {
       const { readCivilIfc, applyIfcImport } = await import('./ifc-civil-read.js');
-      const p = P(), r = readCivilIfc(lastIfc.bytes, { units: p.state.units });
+      const p = P(), r = readCivilIfc(lastIfc.bytes || new Uint8Array(await lastIfc.file.arrayBuffer()), { units: p.state.units });
       const res = applyIfcImport(p, { ...r, alignments: [] }, { eg: -1, refs: true, file: lastIfc.name });
       ctx.say(t('ifc.native.taken', { ifc: lastIfc.name, n: res.refs }));
       return true;

@@ -2,7 +2,7 @@
 title: Mga object mula sa linework, nananatiling naka-link
 summary: Gumawa ng paving, lugar na may halaman, kama, bakod, path, pader, kerb, hagdan, ramp, platform, swale o feature line mula sa isang linya; sumusunod ito kapag gumalaw ang linya, hanggang i-break mo ang link.
 keywords: mula sa linya, linework, DWG, DXF, link, naka-link, sumunod, i-regenerate, break link, feature line, feature line mula sa linework, na-import na layer, outline, supercad studio, linya ng drawing
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Mula sa linya}} (Landscape › {{ui:Higit pa}}): i-click ang feature line, o ang linya o outline ng isang na-import na DWG/DXF layer. Ang saradong linya ay maaaring gumawa ng paving, lawn, planted bed, meadow, groundcover, bed o platform; ang bukas na linya ay gumagawa ng path, pader, kerb, hagdan (ang una at huling punto nito), ramp, bakod o swale. Maaaring gumawa ng **feature line** ang alinmang uri, maliban sa feature line mismo.

@@ -2,7 +2,7 @@
 title: Analyser GIS-layere
 summary: Buffer, overlapp (skjæring, union, slett, oppløs), romlig sammenføyning, velg etter egenskap og mål GIS-layerne i et prosjekt, hver som et nytt layer du kan angre.
 keywords: gis, analyse, buffer, overlapp, skjæring, union, slett, klipp, oppløs, romlig sammenføyning, sammenføy, velg etter egenskap, spørring, hvor, uttrykk, statistikk, areal, lengde, omkrets, mål, eiendommer, servitutt, byggegrense, shapefile, geopackage, attributttabell
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Når et prosjekt har GIS-layere (se [Importer GIS-data](topic:gis-import)), åpner knappen **Analyser** i GIS-gruppen (skrevet `GISANALYSIS`, `ANALYZE` eller `BUFFER`) et panel med fem faner. Det blir åpent ved siden av planen, så det du velger tegnes på planen mens du arbeider.

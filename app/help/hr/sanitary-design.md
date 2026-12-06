@@ -2,7 +2,7 @@
 title: Izračunajte projektne protoke fekalne odvodnje i provjerite kanalizaciju
 summary: Upišite stanovnike i površinu koji ulaze u svako revizijsko okno fekalne mreže; CivilCraft ih zbraja niz mrežu, računa vršni protok s faktorom vršnog opterećenja i infiltracijom te provjerava kapacitet i brzinu svake cijevi.
 keywords: fekalna, kanalizacija, fekalna kanalizacija, otpadne vode, projektni protok, vršni protok, faktor vršnog opterećenja, harmon, babbitt, infiltracija, stanovništvo, po stanovniku, postotak punjenja, samočišćenje, brzina, dimenzioniranje cijevi, proračunski list
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Projektni protoci fekalne odvodnje rade na [mreži cijevi](topic:pipe-network) kad je njezina {{ui:Vrsta}} {{ui:Fekalna}}. Kad ništa nije odabrano, desna ploča tada prikazuje **Projektne protoke fekalne odvodnje**, dok oborinska mreža prikazuje oborinsku odvodnju.

@@ -2,7 +2,7 @@
 title: Skärmen, del för del
 summary: En rundtur bland alla fält och paneler i CivilCraft med deras namn på skärmen, från verktygsfältet till statusfältet.
 keywords: gränssnitt, skärm, verktygsfält, paneler, egenskaper, statusfält, profilvy, layout, rundtur, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft har en enda skärm. Det finns inga flikar och inga layouter. Sidopanelerna kan flyttas, frigöras eller läggas i ett eget fönster: se [Ordna panelerna och använd en andra skärm](common:arrange-panels). Uppifrån och ned och från vänster till höger:

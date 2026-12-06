@@ -2,7 +2,7 @@
 title: Baukörper gegen die von Ihnen eingegebenen Baurechtswerte prüfen
 summary: Geben Sie die Grenzabstände eines Grundstücks Zeile für Zeile, eine Höhenbegrenzung, eine Schrägebene, eine Geschossflächenzahl und eine Grundflächenzahl ein, sehen Sie die bebaubare Hülle im Plan und lesen Sie ab, welche Baukörper welchen Wert verletzen.
 keywords: baurecht, grenzabstand, grenzabstände, vorne, seitlich, hinten, hülle, bebaubare fläche, höhenbegrenzung, schrägebene, himmelsebene, geschossflächenzahl, GFZ, grundflächenzahl, GRZ, grundstück, flurstück, satzung, bebauungsplan, prüfung
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft enthält kein Baurecht.** Es kennt die Regeln keiner Stadt und liefert keine Bibliothek davon mit. Jede Zahl auf dieser Seite ist eine, die Sie eingeben, aus Ihrer eigenen Satzung, und jedes Ergebnis sagt, dass es gegen die von Ihnen eingegebenen Werte gemessen wurde. Es zeigt, wie die Grenzen eines Grundstücks ein Gebäude formen, und ist keine Entscheidung darüber, ob ein Entwurf zulässig ist.

@@ -2,7 +2,7 @@
 title: Ekspor lokasi dalam 3D
 summary: Simpan apa yang ditampilkan tampilan 3D sebagai file GLB atau OBJ untuk program 3D lain, dalam meter dengan Y ke atas, di sekitar titik asal lokal yang dicatat file.
 keywords: glb, gltf, obj, ekspor 3d, ekspor model, mesin game, visualisasi, penampil 3d, meter, y ke atas, titik asal, titik asal lokal, state plane
-from: 07d23992
+from: 34696380
 ---
 
 Tampilan 3D mengekspor apa yang ditampilkannya sebagai model 3D yang dapat dibuka program lain: penampil 3D, pemodel, mesin game, atau alat visualisasi.

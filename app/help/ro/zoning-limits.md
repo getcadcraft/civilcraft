@@ -2,7 +2,7 @@
 title: Verificați volumele față de limitele de zonare pe care le introduceți
 summary: Introduceți retragerile unui lot rând cu rând, o limită de înălțime, un plan de expunere la cer, un coeficient de utilizare a terenului și o acoperire, vedeți anvelopa construibilă pe plan și citiți ce volume încalcă ce limită.
 keywords: zonare, retragere, retrageri, față, lateral, spate, anvelopă, suprafață construibilă, limită de înălțime, plan de expunere la cer, coeficient de utilizare a terenului, cut, acoperire, lot, parcelă, reglementare, verificare de cod
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft nu are niciun cod de urbanism în el.** Nu cunoaște regulile niciunui oraș și nu livrează o bibliotecă de astfel de reguli. Fiecare cifră de pe această pagină este una pe care o introduceți, luată din propria reglementare, iar fiecare rezultat spune că este măsurat față de limitele introduse. Este o modalitate de a vedea cum limitele unui lot modelează o clădire, nu o decizie privind dacă un proiect este permis.

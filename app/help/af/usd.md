@@ -2,7 +2,7 @@
 title: Voer die 3D-terrein as USD uit
 summary: Skryf die 3D-terreinaansig (oppervlaktes, lyne, belynings, pype en opmetingspunte) as USD op ware skaal en ware koördinate.
 keywords: usd, usda, usdc, usdz, openusd, uitvoer, 3d, terrein, oppervlak, belyning, opmetingspunte, koördinate, tonelsamestelling
-from: e7be08ec
+from: 4dc192f0
 ---
 
 In die 3D-aansig skryf {{ui:USD}} langs {{ui:GLB}} en {{ui:OBJ}} wat die aansig wys as USD.

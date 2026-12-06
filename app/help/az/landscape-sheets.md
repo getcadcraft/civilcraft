@@ -2,7 +2,7 @@
 title: Landşaft vərəqləri
 summary: Əkin, şaquli planlaşdırma və suvarma planları, onların legendləri ilə, və divar kəsikləri, döşənmə qat quruluşları və pilləkənləri olan detallar vərəqi — CivilCraft-ın öz vərəqlərindən bir PDF kimi.
 keywords: landşaft vərəqləri, əkin planı, şaquli planlaşdırma planı, suvarma planı, legend, bitki cədvəli, detallar, divar kəsiyi, döşənmə detalı, pilləkənlər, pdf, plotlama, çap, çertyoj dəsti
-from: 985bade6
+from: 7cba668c
 ---
 
 Abadlaşdırma › {{ui:Daha çox}} › {{ui:Landşaft vərəqləri…}} seçdiyiniz vərəqlərdən bir PDF yaradır:

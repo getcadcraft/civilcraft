@@ -2,7 +2,7 @@
 title: Projekto një kopsht, nga fillimi në fund
 summary: Dhjetë hapat e arkitektit të peizazhit, nga rilevimi te grupi i publikuar, me atë që bën sot hapësira e peizazhit për secilin hap dhe atë që nuk bën ende.
 keywords: udhëzues, hap pas hapi, si të, projektim peizazhi, projektim kopshti, si të fillosh, shembull, mostër, hap pas hapi, rilevim, vija, terren, mbjellje, tabelë, fletë, publikim, një projekt
-from: 87900bf5
+from: 505abd96
 ---
 
 Një projektim peizazhi bën një rreth: rilevim, skicë, vija, toka, zona, kota, mbjellje, tabela, fletë, dhe kthehet sërish. Këta janë dhjetë hapat, me atë që ekziston për secilin. Ku një hap ka një boshllëk, ai emërtohet te **Nuk është ndërtuar ende** në fund, dhe nuk fshihet brenda hapit.

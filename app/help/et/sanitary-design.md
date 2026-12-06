@@ -2,7 +2,7 @@
 title: Reovee projektvoolude arvutamine ja kanalisatsiooni kontroll
 summary: Sisesta inimesed ja pindala, mis siseneb reovee võrgu igasse kaevu; CivilCraft liidab need allavoolu kokku, arvutab tippvoolu tipufaktori ja infiltratsiooniga ning kontrollib iga toru läbilaskevõimet ja kiirust.
 keywords: reovesi, reoveekanalisatsioon, kanalisatsioon, projektvool, tippvool, tipufaktor, Harmon, Babbitt, infiltratsioon, elanikkond, inimese kohta, täituvusprotsent, isepuhastuv, kiirus, toru mõõtmine, projektileht
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Reovee projektvoolud töötavad [torustikul](topic:pipe-network), kui selle {{ui:Type}} on {{ui:Sanitary}}. Kui midagi pole valitud, näitab parem paneel siis **Reovee projektvoolud**, kus sademevee võrgu puhul näidatakse sademevee äravoolu.

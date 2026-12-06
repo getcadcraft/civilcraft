@@ -2,7 +2,7 @@
 title: Áreas plantadas: céspedes, canteros, prados, cubresuelos
 summary: Áreas plantadas como objetos con una composición por capas (tierra vegetal, mulch, membrana, borde), una mezcla de plantas y un nivel terminado opcional; se recortan solas alrededor de pavimentos, muros y escalones, y dan superficie neta, volúmenes, longitud de borde y conteo de plantas.
 keywords: área plantada, césped, pasto, cantero, borde, prado, cubresuelos, tierra vegetal, mulch, membrana, tela antimaleza, borde, nivel terminado, cómputos, superficie neta, recorte
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Areas}} en el grupo Paisajismo dibuja un **césped**, un **cantero plantado**, un **prado** o un **cubresuelos**: haga clic en sus esquinas y presione {{key:Enter}}. Un cantero o cubresuelos empieza lleno con la planta elegida en la sección Plantas; un césped no tiene plantas.

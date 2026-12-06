@@ -2,7 +2,7 @@
 title: Sombra, rendimiento solar y confort exterior
 summary: Estudie la sombra que proyectan los volúmenes de sus edificios a lo largo de un día o de una temporada, vea una animación de ella, calcule cuánta electricidad producirían en un año típico los paneles solares de cubiertas y fachadas, vea cuán confortable es la calle junto a un edificio (UTCI) y obtenga una lectura de cribado del confort del viento peatonal.
 keywords: estudio de sombra, sombra, horas de sol, animación, solar, PV, fotovoltaico, paneles, rendimiento, kWh, EPW, archivo meteorológico, UTCI, confort térmico, confort exterior, estrés por calor, viento
-from: 96e7af4d
+from: b7480f1d
 ---
 
 La sección **Entorno** está bajo **Horas de sol** en las **Propiedades** de un volumen. Usa los volúmenes que ha dibujado como edificios.

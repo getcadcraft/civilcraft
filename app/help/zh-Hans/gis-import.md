@@ -2,7 +2,7 @@
 title: 导入 GIS 数据
 summary: 将 shapefile、GeoJSON 和 GeoPackage 导入项目并作为 GIS 图层，通过正确的坐标系放置，查看其属性，并用于曲面。
 keywords: gis, 标注, 标注要素, 属性, 平面图上的属性, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, 导入, 图层, 属性, 坐标系, epsg, 纬度, 经度, 等高线, 地块, 断裂线, 边界
-from: f6b235cc
+from: 075a80cb
 ---
 
 市和县的 GIS 部门以 GIS 文件的形式提供场地背景资料：地块、地役权、等高线、管线、测量控制点等。CivilCraft 可将其中三类文件打开为**GIS 图层**，这些图层位于平面图中设计内容之下。

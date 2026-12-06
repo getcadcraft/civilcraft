@@ -2,7 +2,7 @@
 title: Stabilirea sistemului de coordonate al proiectului
 summary: Spuneți în ce sistem de coordonate este măsurătoarea, ca CivilCraft să afișeze latitudinea și longitudinea, să plaseze fișierele GIS și straturile de hartă și să scrie fișiere .prj. Alegeți după cod, după nume, după coordonatele în sine sau dintr-un fișier .prj.
 keywords: sistem de coordonate, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, proiecție, prj, wkt, datum, latitudine, longitudine, lat long, geografic, grilă, georeferențiere, georeferencing, atribuirea sistemului de coordonate
-from: 964250e2
+from: 59e0938e
 ---
 
 Coordonatele unui proiect sunt simple numere până când spuneți ce înseamnă. Stabilirea sistemului de coordonate **nu mută niciodată nimic**: îi spune CivilCraft că, de exemplu, E 6,150,000 N 2,080,000 sunt coordonate state plane din zona 6 California, în US survey feet. Odată ce o știe:

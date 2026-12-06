@@ -2,7 +2,7 @@
 title: Calcular los caudales de diseño de saneamiento y comprobar el colector
 summary: Introduzca las personas y el área que entran en cada pozo de registro de una red de saneamiento; CivilCraft las suma aguas abajo por la red, calcula el caudal punta con un factor punta y la infiltración, y comprueba la capacidad y la velocidad de cada tubería.
 keywords: saneamiento, alcantarillado, colector de saneamiento, aguas residuales, caudal de diseño, caudal punta, factor punta, Harmon, Babbitt, infiltración, población, por habitante, porcentaje de llenado, autolimpieza, velocidad, dimensionado de tuberías, hoja de cálculo de diseño
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Los caudales de diseño de saneamiento trabajan sobre la [red de tuberías](topic:pipe-network) cuando su {{ui:Type}} es {{ui:Sanitary}}. Sin nada seleccionado, el panel derecho muestra entonces **Caudales de diseño de saneamiento**, donde una red pluvial muestra el drenaje de aguas pluviales.

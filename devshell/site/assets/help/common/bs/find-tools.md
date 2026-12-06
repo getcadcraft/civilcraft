@@ -2,7 +2,7 @@
 title: Nađi alat ili postavku
 summary: Pritisni Ctrl+K i ukucaj nekoliko slova da pokreneš bilo koji alat, promijeniš postavku ili otvoriš temu pomoći.
 keywords: nađi, traži, paleta komandi, brzo otvaranje, pokreni komandu, ctrl k, cmd k, alat, postavka, prečica
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Svaka aplikacija ima polje za pretragu svojih alata, postavki i ove pomoći. Ne moraš znati gdje se alat nalazi na alatnoj traci.

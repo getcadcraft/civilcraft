@@ -2,7 +2,7 @@
 title: Senca, sončni donos in udobje na prostem
 summary: Preučite senco, ki jo vaše mase metajo čez dan ali sezono, si oglejte njeno animacijo, izračunajte, koliko električne energije bi sončne plošče na strehah in stenah naredile v tipičnem letu, preverite, kako udobna je ulica ob stavbi (UTCI), in dobite orientacijsko oceno udobja vetra za pešce.
 keywords: študija sence, senca, sončne ure, animacija, sončna energija, PV, fotonapetostni, plošče, donos, kWh, EPW, vremenska datoteka, UTCI, toplotno udobje, udobje na prostem, toplotna obremenitev, veter
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Razdelek **Okolje** je pod **Sončne ure** v **Lastnostih** mase. Kot stavbe uporablja mase, ki ste jih narisali.

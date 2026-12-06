@@ -2,7 +2,7 @@
 title: Abastecemento de auga: presións, caudais e caudal de incendio
 summary: Debuxe no plano unha rede de presión de nós, embalses, tanques, tubaxes, bombas e válvulas reductoras de presión; CivilCraft calcula as alturas, as presións e os caudais (Hazen–Williams, redes malladas), o caudal dispoñible para un incendio e un día de demanda. Función de laboratorio; cada resultado precisa a comprobación dun enxeñeiro.
 keywords: auga, abastecemento, rede de abastecemento, rede de presión, tubaxe a presión, rede mallada, hazen-williams, coeficiente C, perda de carga, presión residual, caudal de incendio, boca de incendio, demanda, nó, embalse, tanque, bomba, curva da bomba, válvula reductora de presión, prv, válvula de retención, período estendido, epanet, inp, velocidade
-from: df46bf6d
+from: e698139e
 ---
 
 O abastecemento de auga é o lado de presión dun sitio: tubaxes sempre cheas, coa auga empuxada por un embalse, un tanque ou unha bomba. CivilCraft calcula a altura e a presión en cada nó e o caudal en cada tubaxe, incluídas as redes malladas, nas que a auga ten máis dun camiño. Está no laboratorio mentres se comproba.

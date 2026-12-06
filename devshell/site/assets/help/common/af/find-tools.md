@@ -2,7 +2,7 @@
 title: Vind 'n gereedskap of instelling
 summary: Druk Ctrl+K en tik 'n paar letters om enige gereedskap te laat loop, 'n instelling te verander of 'n hulponderwerp oop te maak.
 keywords: soek, vind, opdragpalet, vinnige oopmaak, opdrag laat loop, ctrl k, cmd k, gereedskap, instelling, sneltoets
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Elke program het 'n soekkassie vir sy gereedskap, sy instellings en hierdie hulp. Jy hoef nie te weet waar 'n gereedskap op die nutsbalk sit nie.

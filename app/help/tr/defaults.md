@@ -2,7 +2,7 @@
 title: Başlangıç değerleri ve yer tutucular
 summary: CivilCraft'ın başladığı her değer: yeni projeler, görüntü, eksenler, platformlar, koridorlar, boru ağları, hacimler ve çıktı için; ve yerine konulması gereken yer tutucuların hangileri olduğu.
 keywords: varsayılanlar, ayarlar, başlangıç değerleri, yer tutucular, tasarım kriterleri, standartlar, kurallar, varsayımlar
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft'ın bir ayarlar iletişim kutusu veya şablonu yoktur. Bunlar, şeylerin başladığı değerlerdir. **Yer tutucu** olarak işaretlenen değerler herhangi bir standarttan alınmamıştır: bir kontrole veya bir miktara güvenmeden önce bunları projenizin kriterleriyle değiştirin.

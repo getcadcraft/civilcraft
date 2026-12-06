@@ -2,7 +2,7 @@
 title: Papar lapisan peta di bawah pelan
 summary: Letakkan gambar bergeoreferens, jubin peta, pelayan WMS atau WMTS atau perkhidmatan peta di bawah pelan sebagai konteks tapak, dengan tetapan internet, kelegapan, susunan dan atribusi.
 keywords: lapisan peta, peta asas, latar belakang, udara, ortofoto, imej, satelit, raster, fail dunia, pgw, jgw, tfw, wld, geotiff, imej bergeoreferens, xyz, jubin, peta slippy, wms, wmts, getcapabilities, perkhidmatan peta, rest, mapserver, imageserver, usgs, national map, atribusi, kelegapan
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Lapisan peta ialah gambar yang dilukis di bawah reka bentuk anda: foto udara dengan fail dunianya, atau peta daripada pelayan di internet. Ia konteks tapak pada skrin sahaja: ia **tidak** ada dalam plot PDF, eksport DXF atau DWG, atau paparan 3D.

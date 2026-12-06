@@ -27,7 +27,7 @@ The check runs on what you are about to bring in and lists what it finds, one li
 |---|---|
 | **Units not stated** | The drawing does not say what its units are, so its numbers are read as the project's units. Check one distance you know. |
 | **Units converted** | The drawing's units differ from the project's and are scaled (a note, not a fault). |
-| **The data spans … km** or **… m** | The extent is larger than 200 km or smaller than half a metre, which usually means the wrong unit (millimetres read as metres, or the other way round). |
+| **The data spans … km** or **… m** | The extent is larger than 200 km or smaller than half a meter, which usually means the wrong unit (millimeters read as meters, or the other way round). |
 | **No coordinate system** | The project has none. It is a warning when the data lies far from zero, as state plane or national grid coordinates do. See [Coordinate systems](topic:coordinate-systems). |
 | **Far from the origin** | The data lies more than 100 km from zero. Far from zero, 3D views and exports lose precision and shake. |
 | **Contour layer … has no height** | A layer named like contours (TOPO, CONT, CNTR, CONTOUR) holds lines at height 0, so a ground built from them would be flat. |

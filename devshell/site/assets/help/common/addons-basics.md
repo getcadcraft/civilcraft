@@ -3,7 +3,7 @@ title: Add-ons and your account list
 summary: How add-ons work in every app and edition. Add one once in the Library and it follows your account, loads the first time an app needs it, and updates inside its major version. Sign in on a computer, pin a version, add a package from a file, or keep working offline.
 section: start
 order: 40
-keywords: add-ons, library, add, remove, update, pin, lab channel, your add-ons, sign in, offline, offline on this device, use offline, add from a file, download as a file, drag and drop, ccaddon, package, paid, licence, entitlement, this file uses, engine, needs, orphan, team add-ons
+keywords: add-ons, library, add, remove, update, pin, lab channel, your add-ons, sign in, offline, offline on this device, use offline, add from a file, download as a file, drag and drop, ccaddon, package, paid, licence, entitlement, this file uses, engine, needs, orphan, team add-ons, license
 ---
 
 ## What an add-on is
@@ -12,7 +12,7 @@ An add-on adds features (a new tool or panel) or data (regulation packs, materia
 
 ## Your list
 
-Open {{ui:Settings}} › {{ui:Add-ons}} › {{ui:Your add-ons}}.
+Open {{ui:Settings}} › {{ui:Add-ons}} › {{ui:Your add-ons}}. In Settings, the list of sections on the app's own tab also ends with an {{ui:Add-ons}} entry that opens the same section, so you do not have to look for it on another tab.
 
 - **Sign in** connects this app to your account. Signed out, the app keeps a list for this device only, and offers to merge it into your account when you sign in. In Studio the sign-in shows a short code to approve in your browser.
 - **Remove** takes an add-on off the list. It is refused while another add-on you keep needs it, and the screen names that add-on. When you remove something, anything that was brought in only for it is taken off too, and the screen says which.
@@ -48,7 +48,7 @@ On an add-on's page, **Download as a file** saves its signed package (a `.ccaddo
 
 ## Paid add-ons offline
 
-A paid add-on keeps working offline through its licence on the device: a signed entitlement that lasts up to 30 days from the last time the app (or the Your add-ons page) was online, and never past the end of what you bought. Going online again renews it. A paid package file only installs on a device that holds a licence for it.
+A paid add-on keeps working offline through its license on the device: a signed entitlement that lasts up to 30 days from the last time the app (or the Your add-ons page) was online, and never past the end of what you bought. Going online again renews it. A paid package file only installs on a device that holds a license for it.
 
 ## iPad and iPhone
 

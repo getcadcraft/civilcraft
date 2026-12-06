@@ -2,7 +2,7 @@
 title: Aia kavandamine algusest lõpuni
 summary: Maastikuarhitekti kümme sammu mõõdistusest väljastatud komplektini, koos sellega, mida haljastuse tööruum iga sammu jaoks praegu teeb ja mida ta veel ei tee.
 keywords: õpetus, läbikäik, kuidas, haljastuse kavandamine, aia kavandamine, alustamine, näide, näidis, samm-sammult, mõõdistus, jooned, maapind, alad, istutus, loend, lehed, väljastamine, üks projekt
-from: 87900bf5
+from: 505abd96
 ---
 
 Haljastuse kavandamine käib ringi: mõõdistus, visand, jooned, maapind, alad, kõrgused, istutus, loendid, lehed ja jälle tagasi. Need on kümme sammu koos sellega, mis iga sammu jaoks olemas on. Kus sammul on lünk, on see nimetatud lõpus jaotises **Pole veel valmis** ega ole peidetud sammu sisse.

@@ -95,7 +95,7 @@ export function buildFrame(input, shapes, { tol = 0.5 } = {}) {
   if (!sup.length) warn('no-supports');
   const used = new Set(members.flatMap((m) => [m.i, m.j]));
   for (const e of equipment) for (const p of e.mounts) if (!used.has(nodes[nodeAt(p)].id)) warn('mount-off-frame', { equipment: e.id, at: p });
-  const cases = [{ id: 'dead', name: 'Dead (steel + equipment)', kind: 'dead', selfWeight: Number.isFinite(input.selfWeight) ? input.selfWeight : 1, loads: [] }];
+  const cases = [{ id: 'dead', name: 'Dead (steel + equipment)', kind: 'dead', selfWeight: Number.isFinite(input.selfWeight) ? input.selfWeight : 1, loads: [] }]; // i18n-ignore: load case name stored in the analysis model
   const caseOf = (id) => { id = id || 'dead'; let c = cases.find((x) => x.id === id); if (!c) { c = { id, name: id, kind: id === 'dead' ? 'dead' : 'other', selfWeight: 0, loads: [] }; cases.push(c); } return c; };
   const eqOut = [];
   for (const e of equipment) {

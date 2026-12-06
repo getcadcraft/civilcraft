@@ -108,6 +108,12 @@ export function mountWorkspaces(A0) {
   // A guest: an app mounted inside another app's page (SuperCad Studio's panels) finds that page's #cc-workspace, made for the host app.
   // The host's engine lays out the page; a guest's engine always keeps its app classic and never registers with the page's Settings
   // (owner 2026-10-24: a second ribbon and title bar inside Super's Site design panel after a recovery re-checked the layout choice).
+  // 2026-12-06 (owner: SuperCad Studio showed a full ModelCraft ribbon, title bar and command line inside its 3D model view, then "it isn't honoring
+  // the layout setting"): an app in a FRAME of SuperCad Studio (?embed=1 / body.app-embedded) keeps the person's layout (the frame's page has its own
+  // #cc-workspace and the choice is the origin's, localStorage) but lays out only what belongs to the view: its panels and view bar, never the
+  // chrome the host window already has (title bar, ribbon, options line, status bar with the command line, tool columns, view tabs).
+  const framed = !!document.body?.classList.contains('app-embedded');
+  const FRAME_DROP = ['titlebar', 'ribbon', 'options', 'menubar', 'toolrows', 'toolbox', 'toolpalette', 'statusbar', 'viewtabs'];
   const guest = !!(cfg.app && A.app && cfg.app !== A.app);
   const appName = cfg.appName || document.querySelector('[data-app-settings]')?.dataset.appName || A.app;
   // the shell's own keys from the shell's words, the rest from the app; a pattern, never the bare shell prefix as a quoted string:
@@ -122,13 +128,15 @@ export function mountWorkspaces(A0) {
   let frame = 0, retry = 0, told = '', notice = '';   // notice: the last fallback message (Settings shows it too)
   let waiting = null;   // the layout asked for while the app is busy ('standard' = classic): it changes once the app is done
   const caps = () => ({
+    app: A.app,   // 2026-12-03: a layout may carry a tool list per app (tools.byApp); the format picks this app's
     ribbon: !!A.ribbon, toolbox: !!A.toolbox, views: !!A.views, viewports: !!A.viewports, view3d: !!A.viewports && !A.viewports.flat, toolbar: !!(A.toolbar && A.toolbar()),
     slots: Object.keys(A.slots || {}), palettes: Object.keys(A.palettes || {}), actions: A.actions || F.ACTIONS,
     tools: (() => { try { return toolIds(A.ribbon ? A.ribbon() : [], A.toolbox ? A.toolbox() : []); } catch (e) { return null; } })(), commands: (window.ccInput?.commands || []).map((c) => c.id),   // v2: tool and command ids a layout may name
   });
   const state = () => ({ document: null, name: '', dirty: false, busy: false, selection: [], tool: null, ...(A.state ? A.state() : {}) });
   const ctx = {
-    get layout() { return cur ? cur.key : null; }, has: (b) => !!cur?.blocks.has(b), block: (b) => cur?.blocks.get(b) || null,
+    // Simple is one layout for every app since 2026-12-03; adapters (the released 0.12 ones too) still ask for it by its old per-app name "simple-<app>"
+    get layout() { return cur ? (cur.key === 'simple' ? 'simple-' + A.app : cur.key) : null; }, has: (b) => !!cur?.blocks.has(b), block: (b) => cur?.blocks.get(b) || null,
     state: ccState, select: (ids) => ccState.select(ids), view: () => openView(), open: (id) => goView(id), palette: (n) => showLower(n), refresh: soon, say, T, el, tool: (id, block, compact) => tool(id, block, compact),
   };
 
@@ -148,6 +156,7 @@ export function mountWorkspaces(A0) {
     let v = q === 'live' ? 'docked' : q === 'established' ? 'standard' : q;
     // FX.678: before app-settings.js is up (BimCraft starts the engine first) read the pick the way it does: this app's own entry in cc-workspace-app (0.9 FX.82) wins over the global
     if (!v) v = window.ccShellWorkspace ? window.ccShellWorkspace.get() : (() => { try { const m = JSON.parse(localStorage.getItem('cc-workspace-app') || '{}'); const own = m && typeof m === 'object' && typeof m[A.app] === 'string' ? m[A.app] : null; return own || localStorage.getItem('cc-workspace'); } catch (e) { try { return localStorage.getItem('cc-workspace'); } catch (e2) { return null; } } })();
+    if (typeof v === 'string' && /^simple-[a-z0-9-]+$/.test(v)) v = 'simple';   // a choice saved when Simple was one layout per app (0.12): the one Simple layout
     if (!v && !navigator.webdriver && typeof cfg.default === 'string') v = cfg.default;   // owner 2026-11-28: nothing stored = the default layout (app-shell.inc)
     return F.layoutRef(v).kind === 'standard' ? null : v;
   }
@@ -166,9 +175,10 @@ export function mountWorkspaces(A0) {
     const found = availableLayouts(cfg).find((x) => x.key === want);
     if (!found) { if (F.layoutRef(want).kind === 'file' || F.layoutRef(want).kind === 'addon') tell(want, 'shell.ws.why.unknown'); return use(null, asked); }
     if (!found.ok) { tell(want, 'shell.ws.why.' + found.error); return use(null, asked); }
-    const r = F.resolveLayout(found.layout, caps());
+    const lay = framed && Array.isArray(found.layout.blocks) ? { ...found.layout, blocks: found.layout.blocks.filter((b) => !FRAME_DROP.includes(b.block)) } : found.layout;
+    const r = F.resolveLayout(lay, caps());
     if (!r.ok) { tell(layoutName(found.layout), 'shell.ws.why.nothing'); return use(null, asked); }
-    return use({ key: want, layout: proSkin(found), blocks: new Map(r.blocks.map((b) => [b.block, b])), list: r.blocks, notes: r.notes }, asked);
+    return use({ key: want, layout: proSkin(framed ? { ...found, layout: lay } : found), blocks: new Map(r.blocks.map((b) => [b.block, b])), list: r.blocks, notes: r.notes }, asked);
   }
   function tell(name, why) {
     const s = T('shell.ws.fallback', { name, why: T(why), app: appName });
@@ -186,13 +196,13 @@ export function mountWorkspaces(A0) {
     }
     waiting = null;
     A.endTool?.();
-    if (asked && next?.key.startsWith('simple-') && !cur?.key.startsWith('simple-')) { try { localStorage.setItem('cc-simple-prev:' + A.app, cur ? cur.key : 'standard'); } catch (e) { /* this page only */ } }   // DC.128: the way back from Simple
+    if (asked && next?.key === 'simple' && cur?.key !== 'simple') { try { localStorage.setItem('cc-simple-prev:' + A.app, cur ? cur.key : 'standard'); } catch (e) { /* this page only */ } }   // DC.128: the way back from Simple
     if (cur) leave();
     if (next) enter(next);
     done();
     soon();
   }
-  function done() { if (!guest) document.documentElement.removeAttribute('data-cc-ws-boot'); }   // the page's mark is the host's to drop
+  function done() { if (!guest || framed) document.documentElement.removeAttribute('data-cc-ws-boot'); }   // the page's mark is the host's to drop; a frame's own page is its own host (it hides #main until this runs)
 
   // ---- regions: around <main>, inside the drawing area ----
   let top = null, bottom = null;
@@ -799,7 +809,8 @@ export function mountWorkspaces(A0) {
       return b;
     };
     const grp = (g) => {
-      const n = Number.isInteger(g.visible) ? g.visible : visible, shown = g.tools.slice(0, n), more = g.tools.slice(n);
+      // FX.750: with the adapter's `rowsMore`, a group's own More list (the tools its toolbar menu holds) follows under the same arrow, so the rows lose no command
+      const n = Number.isInteger(g.visible) ? g.visible : visible, shown = g.tools.slice(0, n), more = [...g.tools.slice(n), ...(A.rowsMore ? (g.more || []).filter((id) => !g.tools.includes(id) && built(id, 'toolrows')) : [])];
       return el('div', { className: 'tr-group', role: 'group', 'data-tr-group': g.id, 'aria-label': g.label },
         shown.map((id) => mk(id)),
         more.length ? el('details', { className: 'tr-more' }, el('summary', { 'aria-label': T('shell.ws.toolrows.more', { group: g.label }), title: g.label }, '▾'), el('div', { className: 'tr-more-list' }, more.map((id) => mk(id, true)))) : null);
@@ -1042,6 +1053,29 @@ export function mountWorkspaces(A0) {
     if (active === id) { active = opened[Math.min(i, opened.length - 1)] || null; if (active) A.views.go(active, 'open', ctx); }
     soon();
   }
+  /** 0.13 BV.2: the open view tabs reorder: drag a tab onto another, or Alt+Left / Alt+Right on a tab; the order is kept while the document is open. */
+  let dragTab = null;
+  function moveView(id, to) {
+    const i = opened.indexOf(id); if (i < 0 || to < 0 || to >= opened.length || to === i) return;
+    opened.splice(i, 1); opened.splice(to, 0, id);
+    if (P.viewtabs) P.viewtabs.sig = null;
+    soon();
+    setTimeout(() => P.viewtabs?.el.querySelector('[data-ws-drawing="' + CSS.escape(id) + '"]')?.focus(), 60);
+  }
+  function tabEvent(type, e) {
+    const V = P.viewtabs; if (!V || V.o.mode !== 'open' || !V.el.contains(e.target)) return false;
+    const idOf = (n) => n?.closest?.('.ws-drawing-tab')?.querySelector('[data-ws-drawing]')?.dataset.wsDrawing || null;
+    if (type === 'keydown') {
+      const id = e.altKey && !e.ctrlKey && !e.metaKey ? e.target.dataset?.wsDrawing : null;
+      if (!id || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return false;
+      e.preventDefault(); moveView(id, opened.indexOf(id) + (e.key === 'ArrowRight' ? 1 : -1)); return true;
+    }
+    if (type === 'dragstart') { dragTab = idOf(e.target); if (dragTab && e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragTab); } return !!dragTab; }
+    if (!dragTab) return false;
+    if (type === 'dragover') { e.preventDefault(); return true; }
+    if (type === 'drop') { e.preventDefault(); const to = idOf(e.target), id = dragTab; dragTab = null; if (to && to !== id) moveView(id, opened.indexOf(to)); return true; }
+    return false;
+  }
   function refreshViewtabs(s) {
     const V = P.viewtabs; if (!V) return;
     const list = views();
@@ -1052,7 +1086,7 @@ export function mountWorkspaces(A0) {
       const sig = JSON.stringify([opened.map((id) => [id, list.find((v) => v.id === id)?.name]), active]);
       if (sig !== V.sig) {
         V.sig = sig;
-        V.el.replaceChildren(...opened.map((id) => { const v = list.find((x) => x.id === id); return el('div', { className: 'ws-drawing-tab', role: 'presentation' },
+        V.el.replaceChildren(...opened.map((id) => { const v = list.find((x) => x.id === id); return el('div', { className: 'ws-drawing-tab', role: 'presentation', draggable: 'true' },
           btn([blockIcon({ bi: v.icon || 'bi-square', key: !v.icon || v.icon === 'bi-square' ? 'viewport' : '', block: 'views' }), ' ' + v.name], { role: 'tab', 'data-ws-drawing': id, 'aria-selected': String(active === id) }),
           btn('×', { 'aria-label': T('shell.ws.close.view', { name: v.name }), 'data-ws-close': id })); }));   // i18n-ignore: a close glyph
       }
@@ -1246,7 +1280,7 @@ export function mountWorkspaces(A0) {
     chrome = {};
     Promise.all([import('./app-block-density.js'), import('./app-block-labels.js')]).then(([d, l]) => { chrome.density = d.createDensity({ app: A.app }); chrome.labels = l.createLabels({ app: A.app, T }); }).catch((e) => console.error('chrome', e));
   }
-  const bodyCls = () => ['ws-on', 'ws-layout-' + cur.layout.id, 'ws-look-' + cur.layout.look.outline, cur.layout.look.names === 'above' ? 'ws-names-above' : null, 'ws-tabs-' + cur.layout.look.tabs, cur.layout.look.density === 'compact' ? 'ws-dense' : null, cur.layout.look.skin ? 'ws-skin-' + cur.layout.look.skin : null,
+  const bodyCls = () => ['ws-on', 'ws-layout-' + cur.layout.id, cur.key === 'simple' ? 'ws-layout-simple-' + A.app : null /* a cached app-simple.css from before 2026-12-03 styles by this name */, 'ws-look-' + cur.layout.look.outline, cur.layout.look.names === 'above' ? 'ws-names-above' : null, 'ws-tabs-' + cur.layout.look.tabs, cur.layout.look.density === 'compact' ? 'ws-dense' : null, cur.layout.look.skin ? 'ws-skin-' + cur.layout.look.skin : null,
     ...[...cur.blocks.keys()].map((b) => 'ws-b-' + b), cur.blocks.has('titlebar') || cur.blocks.has('menubar') ? 'has-live-workspace' : null, cur.blocks.has('toolbox') ? 'has-toolbox' : null,
     top || bottom ? 'ws-chrome-on' : null].filter(Boolean);
   // look (v2): names above / below, a zone's own choice, tone, and what a bar does when it is too narrow
@@ -1294,7 +1328,7 @@ export function mountWorkspaces(A0) {
     cur.cls = bodyCls(); document.body.classList.add(...cur.cls); applyLook(); stackHome();
     stageObs.observe(stage, { childList: true }); markFill();
     A.entered?.(ctx);
-    if (next.key.startsWith('simple-')) import('./app-simple.js').then((m) => { if (cur === next && !next.simpleOff) next.simpleOff = m.simpleMode({ app: A.app, T, say, setLayout: (k) => { if (window.ccShellWorkspace) window.ccShellWorkspace.set(k); else { try { localStorage.setItem('cc-workspace', k); } catch (e) { /* this page only */ } decide(true); } } }); }).catch((e) => console.error('simple', e));   // DC.128: Show all tools + the Simple stylesheet
+    if (next.key === 'simple') import('./app-simple.js').then((m) => { if (cur === next && !next.simpleOff) next.simpleOff = m.simpleMode({ app: A.app, T, say, setLayout: (k) => { if (window.ccShellWorkspace) window.ccShellWorkspace.set(k); else { try { localStorage.setItem('cc-workspace', k); } catch (e) { /* this page only */ } decide(true); } } }); }).catch((e) => console.error('simple', e));   // DC.128: Show all tools + the Simple stylesheet
     resized(); measure();
     startDock();   // UI.21 / UI.26 / UI.3: nothing unless html[data-cc-ws-edit="1"]
   }
@@ -1433,7 +1467,8 @@ export function mountWorkspaces(A0) {
   });
   wireMore();
   // My tools: right-click a tool to add it, drag one onto a slot (the toolbox's own window too: these go through listen())
-  for (const type of ['contextmenu', 'dragstart', 'dragover', 'drop']) listen(type, (e) => { if (type === 'contextmenu' && cur && !guest && editOn() && editor.contextmenu(e)) return; if (P.toolbox?.o.mine && P.toolbox.el.contains(e.target)) mine.on[type](e); });
+  listen('keydown', (e) => { tabEvent('keydown', e); });   // 0.13 BV.2: Alt+Left / Alt+Right moves an open view tab
+  for (const type of ['contextmenu', 'dragstart', 'dragover', 'drop']) listen(type, (e) => { if (tabEvent(type, e)) return; if (type === 'contextmenu' && cur && !guest && editOn() && editor.contextmenu(e)) return; if (P.toolbox?.o.mine && P.toolbox.el.contains(e.target)) mine.on[type](e); });
   // the pet palette: a click in the drawing (no drag) with something picked brings it by the pointer; the wheel or another click puts it away
   for (const type of ['pointerdown', 'pointerup']) stage.addEventListener(type, (e) => { if (cur && P.petpalette) pet.on[type](e); }, true);
   stage.addEventListener('wheel', () => { if (cur && P.petpalette) pet.on.wheel(); }, { capture: true, passive: true });
@@ -1579,7 +1614,7 @@ export function mountWorkspaces(A0) {
     /** Every layout this page offers (Settings lists them): [{key, name, hint, source, ok, error, notes}] */
     layouts() {
       return availableLayouts(cfg).map((x) => ({ key: x.key, source: x.source, ok: x.ok, error: x.error || '', name: x.layout ? layoutName(x.layout) : x.key,
-        hint: x.layout ? (x.layout.hintKey && HAS(x.layout.hintKey) ? ST(x.layout.hintKey) : x.layout.description || '') : '',
+        hint: x.layout ? (x.layout.hintKey && HAS(x.layout.hintKey) ? ST(x.layout.hintKey, { app: cfg.appName || A.app }) : x.layout.description || '') : '',
         notes: x.ok ? F.resolveLayout(x.layout, caps()).notes : [] }));
     },
     /** 0.11 FX.309 / FX.304: the interface styles Settings lists, each with what it leaves out in THIS app: [{ key, name, hint, source, ok, error, notes, cannot: [{key, vars?}], builtin }].

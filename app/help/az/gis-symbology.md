@@ -2,7 +2,7 @@
 title: Qatı atributa görə üslublaşdır
 summary: GIS qatının obyektlərini sahənin dəyərlərinə görə rənglədin (hər dəyər üçün bir rəng və ya rəqəm intervalları ilə), nöqtələri rəqəmlə ölçüləndirin, poliqonları rənglə doldurun və planda legenda göstərin.
 keywords: simvolologiya, üslub, rəng, rəngləmə, kateqoriyalı, dərəcəli, unikal dəyərlər, bərabər interval, kvantil, təbii fasilələr, jenks, rampa, rəng korluğu, legenda, ölçü, nöqtələr, xoroplet, siniflər, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Qatın **üç nöqtə** menyusunu GIS qatları siyahısında açın və {{ui:Style by attribute…}} seçin.

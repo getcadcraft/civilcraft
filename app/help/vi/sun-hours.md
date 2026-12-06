@@ -2,7 +2,7 @@
 title: Tính số giờ nắng trên công trường
 summary: Chọn một ngày (hoặc một mùa) và múi giờ, rồi xem số giờ nắng trực tiếp trên mọi tường của mọi khối công trình và trên mặt đất xung quanh chúng, với mặt đất được vẽ trên mặt bằng và số liệu dạng CSV.
 keywords: nắng, giờ nắng, bóng đổ, bóng râm, tiếp cận ánh sáng mặt trời, giờ ban ngày, mặt đứng, tường, mùa, hạ chí, đông chí, xuân phân, thu phân, múi giờ, giờ tiết kiệm ánh sáng ban ngày, vĩ độ, kinh độ, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Giờ nắng** đếm số giờ nắng trực tiếp chiếu tới mỗi tường của mỗi khối công trình và trên mặt đất quanh chúng, vào một ngày bạn chọn hoặc trung bình trong một mùa. Các khối và chính mặt đất đổ bóng; không có gì khác đổ bóng (không cây cối, không nhà láng giềng mà bạn chưa vẽ). Ánh sáng bầu trời không phải nắng trực tiếp thì không được tính.

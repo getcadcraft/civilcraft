@@ -2,7 +2,7 @@
 title: A növénylista
 summary: Körülbelül 420 gyakori mérsékelt övi és mediterrán növény mérete, télállósága, fény- és vízigénye, bármilyen nyelven kereshető, valamint a projekttel együtt mentett saját lista.
 keywords: növénylista, növényadatbázis, faj, latin név, köznév, növénypaletta, faiskolai lista, télállósági zóna, csv, növények importálása, növények exportálása, saját növények, fák listája, cserjék listája, plantas, növénykönyvtár
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 A bal oldali panel **Növények** szakasza minden növényt felsorol, amelyet elhelyezhet. Kattintson egyre, hogy lássa a méreteit, és hogy az legyen az a növény, amelyet a **Növény**, az **Ágy** és a **Sövény** használ.

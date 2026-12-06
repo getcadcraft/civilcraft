@@ -2,7 +2,7 @@
 title: Ispis tlocrta u PDF
 summary: Ispis svega ili trenutnog prikaza u vektorski PDF na standardnom listu u inženjerskom ili metričkom mjerilu, u bojama slojeva ili crno.
 keywords: plotanje, ispis, pdf, list, mjerilo, veličina papira, list tlocrta, objava, zaglavlje, strelica sjevera, traka mjerila
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} plotira tlocrt u vektorski PDF na jednom listu, sa zaglavljem, strelicom sjevera i trakom mjerila. PDF se izrađuje u pregledniku i preuzima; ne prolazi kroz dijaloški okvir ispisa preglednika.

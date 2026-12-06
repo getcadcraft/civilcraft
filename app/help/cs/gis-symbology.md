@@ -2,7 +2,7 @@
 title: Stylování vrstvy podle atributu
 summary: Obarvěte prvky vrstvy GIS podle hodnot pole (jedna barva na hodnotu, nebo podle číselných rozsahů), zvětšete body podle čísla, vybarvěte mnohoúhelníky a zobrazte na půdorysu legendu.
 keywords: symbologie, styl, barva, color, kategorizovaně, stupňovitě, jedinečné hodnoty, stejný interval, kvantil, přirozené přestávky, jenks, přechod, barvoslepost, legenda, velikost, body, choropleth, třídy, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Otevřete nabídku **tři tečky** vrstvy v seznamu vrstev GIS a zvolte {{ui:Style by attribute…}}.

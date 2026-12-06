@@ -2,7 +2,7 @@
 title: Naungan, hasil surya, dan kenyamanan luar ruang
 summary: Pelajari naungan yang dijatuhkan massa bangunan Anda sepanjang hari atau musim, lihat animasinya, hitung berapa listrik yang dihasilkan panel surya di atap dan dinding dalam tahun tipikal, lihat seberapa nyaman jalan di samping bangunan (UTCI), dan dapatkan pembacaan saring kenyamanan angin pejalan kaki.
 keywords: studi naungan, bayangan, jam matahari, animasi, surya, PV, fotovoltaik, panel, hasil, kWh, EPW, file cuaca, UTCI, kenyamanan termal, kenyamanan luar ruang, stres panas, angin
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Bagian **Lingkungan** berada di bawah **Jam matahari** di **Properti** sebuah massa. Bagian ini memakai massa yang Anda gambar sebagai bangunan.

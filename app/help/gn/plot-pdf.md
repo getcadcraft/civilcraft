@@ -2,7 +2,7 @@
 title: Trazar el plano a PDF
 summary: Trazar todo o la vista actual a un PDF vectorial en una hoja estándar a escala de ingeniería o métrica, con colores de capa o en negro.
 keywords: trazar, imprimir, pdf, hoja, escala, tamaño de papel, hoja de plano, publicar, cajetín, flecha norte, barra de escala
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} traza el plano a un PDF vectorial en una hoja, con cajetín, flecha norte y barra de escala. El PDF se genera en el navegador y se descarga; no pasa por el diálogo de impresión del navegador.

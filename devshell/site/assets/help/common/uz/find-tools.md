@@ -2,7 +2,7 @@
 title: Asbob yoki sozlamani topish
 summary: Istalgan asbobni ishga tushirish, sozlamani oʻzgartirish yoki yordam mavzusini ochish uchun Ctrl+K ni bosing va bir necha harf yozing.
 keywords: topish, qidirish, buyruqlar paneli, tez ochish, buyruqni ishga tushirish, ctrl k, cmd k, asbob, sozlama, tezkor tugma
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Har bir ilovada uning asboblari, sozlamalari va bu yordam uchun qidiruv maydoni bor. Asbob asboblar panelida qayerda turganini bilishingiz shart emas.

@@ -2,7 +2,7 @@
 title: Frecha e tensión
 summary: As súas hipóteses de carga (temperatura, vento, xeo) e os límites de tensión, como calcula CivilCraft a tensión de cada sección, e as táboas de tendido.
 keywords: frecha, tensión, hipótese de carga, temperatura, vento, xeo, xeo asimétrico, vano de cálculo, vano equivalente, cambio de estado, catenaria, táboa de tendido, resistencia á rotura, tensión habitual
-from: f8876c35
+from: 4552e705
 ---
 
 ## Hipóteses de carga e límites

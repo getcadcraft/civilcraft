@@ -2,7 +2,7 @@
 title: Merancang jalur kereta api
 summary: Jadikan alinyemen sebagai jalur kereta api: transisi rel (klotoid, parabola kubik, Bloss, Helmert, setengah gelombang sinus, sinus), cant di setiap lengkung dengan cant keseimbangannya, kekurangan dan kelebihan cant, batas cant dan geometri jalur sebagai peringatan, wesel dan crossover per stasiun, amplop ruang bebas yang disapu sepanjang jalur, serta jalur dengan rel, bantalan, dan balas yang dibangun sebagai koridor, dalam denah, potongan, profil, 3D, dan kuantitas.
 keywords: kereta api, rel, rel kereta, jalur, jalur kereta api, kereta, metro, trem, cant, superelevasi, kekurangan cant, kelebihan cant, cant keseimbangan, transisi, kurva transisi, klotoid, parabola kubik, bloss, helmert, setengah gelombang sinus, kosinus, lebar sepur, sepur standar, sepur lebar, sepur meter, sepur sempit, bantalan, bantalan rel, balas, sub-balas, formasi, bahu (cess), jarak sumbu jalur, 60E1, 54E1, UIC60, 115RE, 136RE, gradien cant, laju perubahan cant, wesel, lidah wesel, persilangan wesel, crossover, jantung wesel, nomor jantung, lead, kurva penutup, kecepatan belok, ruang bebas, amplop ruang bebas, gauge struktur, gauge pemuatan, amplop kinematik, peron, celah peron, jarak jalur, gradien, lengkung vertikal, radius minimum, cant LandXML
-from: 99de9745
+from: f67a6f13
 ---
 
 Alinyemen mana pun dapat menjadi jalur kereta api. Lengkungnya kemudian mendapatkan transisi rel dan cant (superelevasi rel), dan koridornya dibangun sebagai jalur: rel di atas bantalan pada lapisan balas, diberi kemiringan ke dalam tanah seperti jalan. Wesel dan crossover dipasang padanya per stasiun, dan amplop ruang bebas dapat disapu sepanjang jalur serta diperiksa terhadap apa pun yang berdiri di sisi jalur.

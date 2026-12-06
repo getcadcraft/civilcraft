@@ -2,7 +2,7 @@
 title: Deurhang en spanning
 summary: Jou lasgevalle (temperatuur, wind, ys) en spanningsperke, hoe CivilCraft elke snit se spanning uitwerk, en die spantabelle.
 keywords: deurhang, spanning, lasgeval, temperatuur, wind, ys, asimmetriese ys, bepalende spanwydte, ekwivalente spanwydte, toestandsverandering, kettinglyn, spantabel, breeksterkte, alledaagse spanning
-from: f8876c35
+from: 4552e705
 ---
 
 ## Lasgevalle en perke

@@ -2,7 +2,7 @@
 title: Studijske datoteke za drugi program za vodove (.DON)
 summary: Sačuvaj jedan nadzemni vod kao studijsku datoteku .DON, ili pročitaj stubove jednog u novi vod. Nije testirano sa programom koji ih čita.
 keywords: don, .don, studijska datoteka, xml, izvoz, uvoz, program za nadzemne vodove, zatezanje, kanton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Neki programi za nadzemne vodove čuvaju studiju u datoteci `.DON` (XML tekst). CivilCraft može da upiše jedan vod u takvu datoteku i da pročita stubove iz jedne.

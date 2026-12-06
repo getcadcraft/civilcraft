@@ -2,7 +2,7 @@
 title: Mag-design ng railway track
 summary: Gawing railway ang alignment: rail transitions (clothoid, cubic parabola, Bloss, Helmert, sine half-wave, sine), cant sa bawat kurba kasama ang equilibrium cant nito, deficiency at excess, mga limitasyon ng cant at track geometry bilang babala, turnout at crossover ayon sa station, clearance envelope na dinadaan sa linya, at track na may riles, sleepers at ballast bed na itinayo bilang corridor, sa plan, sections, profile, 3D at quantities.
 keywords: railway, riles, railroad, track, tren, metro, tram, cant, superelevation, cant deficiency, cant excess, equilibrium cant, transition, transition curve, clothoid, cubic parabola, bloss, helmert, sine half-wave, cosine, gauge, standard gauge, broad gauge, metre gauge, narrow gauge, sleeper, tie, crosstie, ballast, sub-ballast, formation, cess, sentro ng track, 60E1, 54E1, UIC60, 115RE, 136RE, cant gradient, rate ng pagbabago ng cant, turnout, switch, points, crossover, frog, frog number, lead, closure curve, diverging speed, clearance, clearance envelope, structure gauge, loading gauge, kinematic envelope, platform, platform gap, espasyo ng track, gradient, vertical curve, pinakamaliit na radius, LandXML cant
-from: 99de9745
+from: f67a6f13
 ---
 
 Anumang alignment ay puwedeng maging railway track. Ang mga kurba nito ay magkakaroon ng rail transitions at cant (ang superelevation ng mga riles), at ang corridor nito ay itatayo bilang track: mga riles na nakapatong sa sleepers sa ibabaw ng ballast bed, at ihahanay sa lupa na parang kalsada. Maaaring ilagay ang mga turnout at crossover sa track ayon sa station, at maaaring dagdagan ng clearance envelope ang linya at suriin laban sa mga bagay na nasa tabi ng track.

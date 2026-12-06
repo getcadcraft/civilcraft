@@ -2,7 +2,7 @@
 title: Vaša knižnica elektrických vedení
 summary: Vytvorte si vlastné vodiče, podzemné káble, podpery, zariadenia a typy ryhy v kategóriách, ktoré pomenujete, a zdieľajte ich ako súbory.
 keywords: knižnica, vodič, kábel, stĺp, podpera, traverza, izolátor, armatúra, kotevné lano, lano, transformátor, skriňa, spojka, ryha, kategória, csv, import, export
-from: 88733744
+from: 9e2c8f92
 ---
 
 Časť **Knižnica** pracovného priestoru Elektrické vedenia obsahuje všetky položky, ktoré môže vedenie alebo kábel použiť. Nič v nej nie je viazané na krajinu ani výrobcu: položky si vytvárate sami.

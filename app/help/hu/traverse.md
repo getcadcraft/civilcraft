@@ -2,7 +2,7 @@
 title: Sokszögvonal megadása és kiigazítása iránytű-szabállyal
 summary: Írja be a mezőszögeket vagy irányszögeket és a távolságokat, ellenőrizze a szögzárást, a vonalzárást és a pontosságot, végezze el a kiigazítást iránytű-szabállyal, és adja hozzá az állomásokat felmérési pontként, a hurkot pedig telekként.
 keywords: sokszögvonal, zárt sokszögvonal, hurok, jobbra mért szögek, visszatekintés, irányszögek, távolságok, zárás, zárási hiba, pontosság, iránytű-szabály, bowditch, kiigazítás, felmérés
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 A sokszögvonal mért szakaszok sora: minden állomáson egy szög (vagy irányszög) és egy távolság a következő pontig. Ha semmi nincs kijelölve, kattintson a jobb oldali panelen, a **Sokszögvonal** alatt a **Sokszögvonal megadása** gombra.

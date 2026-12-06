@@ -2,7 +2,7 @@
 title: Exportera 3D-platsen som USD
 summary: Skriv 3D-platsvyn (ytor, linjer, linjeföringar, ledningar och mätpunkter) som USD i sann skala och med sanna koordinater.
 keywords: usd, usda, usdc, usdz, openusd, export, 3d, plats, yta, linjeföring, punkter, koordinater, scensammansättning
-from: e7be08ec
+from: 4dc192f0
 ---
 
 I 3D-vyn skriver {{ui:USD}}, bredvid {{ui:GLB}} och {{ui:OBJ}}, ut det vyn visar som USD.

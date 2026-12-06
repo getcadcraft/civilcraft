@@ -2,7 +2,7 @@
 title: Sipërfaqet e mbjella: lëndina, shtretër, livadhe, mbulesë tokësore
 summary: Sipërfaqet e mbjella si objekte me një ndërtim (tokë pjellore, mulç, membranë, kufizues), një përzierje bimësh dhe një nivel të përfunduar opsional; ato pritën vetë rreth shtruarit, mureve dhe shkallëve, dhe japin sipërfaqen neto, vëllimet, gjatësinë e kufizuesit dhe numrin e bimëve.
 keywords: sipërfaqe e mbjellë, lëndinë, bar, shtrat, kufi, livadh, mbulesë tokësore, tokë pjellore, mulç, membranë, pëlhurë kundër barërave, kufizues, nivel i përfunduar, sasi, sipërfaqe neto, pritje
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Sipërfaqet}} te grupi Peizazh vizaton një **lëndinë**, **shtrat të mbjellë**, **livadh** ose **mbulesë tokësore**: klikoni cepat e saj dhe shtypni {{key:Enter}}. Një shtrat ose mbulesë fillon i mbushur me bimën e zgjedhur te seksioni Bimët; një lëndinë nuk ka bimë.

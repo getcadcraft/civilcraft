@@ -2,7 +2,7 @@
 title: Tu biblioteca de líneas eléctricas
 summary: Crea tus propios conductores, cables subterráneos, soportes, equipos y tipos de zanja, en categorías que nombras, y compártelos como archivos.
 keywords: biblioteca, conductor, cable, poste, soporte, cruceta, aislador, accesorio, tensor, vientos, transformador, gabinete, empalme, zanja, categoría, csv, importar, exportar
-from: 88733744
+from: 9e2c8f92
 ---
 
 La sección **Biblioteca** del espacio de trabajo Líneas eléctricas contiene cada elemento que una línea o un cable puede usar. Nada en ella está atado a un país o a un fabricante: tú creas los elementos con los que trabajas.

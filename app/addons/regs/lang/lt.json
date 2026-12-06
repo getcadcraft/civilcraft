@@ -106,6 +106,8 @@
   "regs.auth.community": "Bendruomenė",
   "regs.where.egress": "Evakuacijos durys",
   "regs.where.guard": "Apsauga",
+  "regs.where.door": "Durys",
+  "regs.where.ramp": "Pandusas",
   "regs.sheet.button": "Kodekso santraukos lapas",
   "regs.sheet.title": "Kodekso santrauka",
   "regs.sheet.file": "kodekso santrauka",

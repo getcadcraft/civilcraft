@@ -2,7 +2,7 @@
 title: Vodovod - tlaki, pretoki in pretok za gašenje
 summary: Narišite tlačno omrežje vozlišč, zbiralnikov, rezervoarjev, cevi, črpalk in reducirnih ventilov na načrtu; CivilCraft izračuna višine, tlake in pretoke (Hazen–Williams, zankasta omrežja), pretok, ki je na voljo za gašenje, in dan porabe. Laboratorijska funkcija; vsak rezultat potrebuje preverjanje inženirja.
 keywords: voda, vodovod, razvod vode, tlačno omrežje, tlačna cev, zankasto omrežje, hazen-williams, faktor C, izguba višine, preostali tlak, pretok za gašenje, hidrant, poraba, vozlišče, zbiralnik, rezervoar, črpalka, krivulja črpalke, reducirni ventil, prv, nepovratni ventil, podaljšano obdobje, epanet, inp, hitrost
-from: df46bf6d
+from: e698139e
 ---
 
 Vodovod je tlačna stran mesta: cevi, ki so vedno polne, vodo potiska zbiralnik, rezervoar ali črpalka. CivilCraft izračuna višino in tlak v vsakem vozlišču ter pretok v vsaki cevi, tudi pri zankastih omrežjih, kjer ima voda več poti. Funkcija je v laboratoriju, dokler se preverja.

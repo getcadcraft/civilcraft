@@ -2,7 +2,7 @@
 title: GIS maʼlumotlarini import qilish
 summary: Shapefile, GeoJSON va GeoPackage fayllarini loyihaga GIS qatlamlari sifatida kiriting, ularni toʻgʻri koordinatalar tizimi orqali joylashtiring, atributlarini koʻring va sirt uchun ishlating.
 keywords: gis, yorliqlar, obyektlarni yorliqlash, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, import, qatlamlar, atributlar, koordinatalar tizimi, epsg, kenglik, uzunlik, gorizontallar, uchastkalar, chegara chiziqlari, chegara
-from: f6b235cc
+from: 075a80cb
 ---
 
 Shahar va tuman GIS boʻlimlari saytga oid kontekstni GIS fayllari sifatida tarqatadi: uchastkalar, servitutlar, gorizontallar, kommunal tarmoqlar, geodezik tayanch nuqtalar. CivilCraft ulardan uch turini loyiha chizmangiz ostida rejada yotadigan **GIS qatlamlari** sifatida ochadi.

@@ -2,7 +2,7 @@
 title: Calcolare le ore di sole su un sito
 summary: Scegliere un giorno (o una stagione) e un fuso orario, e vedere le ore di sole diretto su ogni parete di ogni massa e sul terreno intorno, con il terreno disegnato in pianta e i valori in CSV.
 keywords: sole, ore di sole, ombra, ombreggiatura, accesso al sole, ore di luce diurna, facciata, parete, stagione, solstizio, equinozio, fuso orario, ora legale, latitudine, longitudine, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Ore di sole** conta le ore di sole diretto che raggiungono ogni parete di ogni massa edilizia e il terreno intorno, in un giorno scelto o mediato su una stagione. Le masse e il terreno stesso proiettano ombra; nient'altro lo fa (né alberi né vicini non disegnati). La luce del cielo che non è sole diretto non viene conteggiata.

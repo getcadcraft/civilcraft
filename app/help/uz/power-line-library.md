@@ -2,7 +2,7 @@
 title: Elektr liniyasi kutubxonangiz
 summary: Oʻzingiz nomlagan kategoriyalarda oʻz simlaringiz, yer osti kabellaringiz, tayanchlaringiz, jihozlaringiz va xandaq turlaringizni yarating hamda ularni fayl sifatida ulashing.
 keywords: kutubxona, sim, kabel, ustun, tayanch, travers, izolyator, armatura, ushlagich, transformator, shkaf, birikma, xandaq, kategoriya, csv, import, eksport
-from: 88733744
+from: 9e2c8f92
 ---
 
 Elektr liniyalari ish maydonining **Kutubxona** boʻlimi liniya yoki kabel ishlata oladigan barcha elementlarni saqlaydi. Ularning hech biri mamlakat yoki ishlab chiqaruvchiga bogʻlanmagan: siz bilan ishlaydigan elementlarni oʻzingiz yaratasiz.

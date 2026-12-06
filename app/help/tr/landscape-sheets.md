@@ -2,7 +2,7 @@
 title: Peyzaj sayfaları
 summary: Lejantlarıyla dikim, tesviye ve sulama planları ile duvar kesitleri, kaplama katmanları ve basamakların yer aldığı bir detay sayfası; CivilCraft'ın kendi sayfalarından tek bir PDF.
 keywords: peyzaj sayfaları, dikim planı, tesviye planı, sulama planı, lejant, bitki listesi, detaylar, duvar kesiti, kaplama detayı, basamaklar, pdf, çıktı al, yazdır, çizim takımı
-from: 985bade6
+from: 7cba668c
 ---
 
 Peyzaj › Daha fazla › {{ui:Peyzaj sayfaları…}}, işaretlediğiniz sayfalardan tek bir PDF oluşturur:

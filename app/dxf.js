@@ -7,6 +7,7 @@
  *   entities: { type:'poly', layer, pts:[{x,y}], closed, elev }      2D POLYLINE at an elevation (contours)
  *             { type:'poly3d', layer, pts:[{x,y,z}], closed }       3D POLYLINE (breaklines, daylight lines)
  *                 + xdata { APP: [[code, value]…] } (0.6 WL.24: CivilCraft's feature lines; codes 1000 text, 1040 numbers)
+ *             { type:'face3d', layer, pts:[{x,y,z} × 3 or 4] }       3DFACE (0.13 FX.778: a terrain's triangles)
  *             { type:'line', layer, a:{x,y}, b:{x,y} }
  *             { type:'arc', layer, c:{x,y}, r, a0, a1 }             counter-clockwise, radians
  *             { type:'text', layer, x, y, h, rot, text, align:'left'|'center'|'right' }
@@ -94,6 +95,13 @@ export function writeDxf({ units = 'ft', layers = [], entities = [] }) {
         for (const p of pts) { w(0, 'VERTEX'); w(8, L); w(10, f(p.x)); w(20, f(p.y)); w(30, three ? f(p.z || 0) : f(e.elev || 0)); if (three) w(70, 32); }
         w(0, 'SEQEND'); w(8, L);
         count(e.type); break;
+      }
+      case 'face3d': {   // 0.13 FX.778: a 3DFACE (a terrain's triangles; the fourth corner repeats the third)
+        const q = e.pts; if (q.length < 3) break;
+        const c4 = q[3] || q[2];
+        w(0, '3DFACE'); w(8, L);
+        [q[0], q[1], q[2], c4].forEach((p, i) => { w(10 + i, f(p.x)); w(20 + i, f(p.y)); w(30 + i, f(p.z || 0)); });
+        count('face3d'); break;
       }
       case 'line': w(0, 'LINE'); w(8, L); w(10, f(e.a.x)); w(20, f(e.a.y)); w(30, '0.0'); w(11, f(e.b.x)); w(21, f(e.b.y)); w(31, '0.0'); count('line'); break;
       case 'arc': w(0, 'ARC'); w(8, L); w(10, f(e.c.x)); w(20, f(e.c.y)); w(30, '0.0'); w(40, f(e.r)); w(50, f(deg(e.a0))); w(51, f(deg(e.a1))); count('arc'); break;

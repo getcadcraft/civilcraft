@@ -1,0 +1,133 @@
+#!/usr/bin/env node
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * scatter-copies.mjs — known answers for Scatter copies (0.13 MW.116; scatter-copies.js).
+ *   node tools/modelcraft-test/scatter-copies.mjs      on its own
+ *   run({ok, close, section, APP})                     from bin/test-modelcraft.mjs
+ */
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+
+export async function run({ ok, close, section, APP }) {
+  const S = await import(pathToFileURL(path.join(APP, 'scatter-copies.js')));
+  section('Scatter copies (0.13 MW.116)');
+  const sq = (s, z = 0) => [[[0, 0, z], [s, 0, z], [s, s, z]], [[0, 0, z], [s, s, z], [0, s, z]]];
+  const area = S.areaOfFaces(sq(2000));
+  ok(close(area.total, 4e6, 1e-3) && JSON.stringify(area.normal.map((x) => Math.round(x))) === '[0,0,1]' && close(area.centre[0], 1000, 1e-6), 'area of a 2 m square: 4 m², normal up, centre in the middle');
+  const a = S.scatterRandom(area, { count: 50, minDist: 100, seed: 7 }), b = S.scatterRandom(area, { count: 50, minDist: 100, seed: 7 }), c = S.scatterRandom(area, { count: 50, minDist: 100, seed: 8 });
+  ok(JSON.stringify(a) === JSON.stringify(b), 'same seed, same points in the same order');
+  ok(JSON.stringify(a.points) !== JSON.stringify(c.points), 'another seed, other points');
+  ok(a.points.length === 50 && a.unplaced === 0 && a.points.every((q) => q.p[0] >= 0 && q.p[0] <= 2000 && q.p[1] >= 0 && q.p[1] <= 2000 && q.p[2] === 0), '50 points, all inside the square, on its plane');
+  let dmin = Infinity;
+  for (let i = 0; i < 50; i++) for (let j = i + 1; j < 50; j++) dmin = Math.min(dmin, Math.hypot(a.points[i].p[0] - a.points[j].p[0], a.points[i].p[1] - a.points[j].p[1]));
+  ok(dmin >= 100, 'least distance held: ' + dmin.toFixed(1));
+  const full = S.scatterRandom(S.areaOfFaces(sq(100)), { count: 200, minDist: 40, seed: 1 });
+  ok(full.unplaced > 0 && full.points.length + full.unplaced === 200, 'a crowded square: some points could not be placed, and the number is told (' + full.unplaced + ')');
+  // area weighting: triangles of area 3:1
+  const two = S.areaOfFaces([[[0, 0, 0], [6, 0, 0], [0, 1, 0]], [[10, 0, 0], [12, 0, 0], [10, 1, 0]]]);
+  const w = S.scatterRandom(two, { count: 4000, seed: 3 });
+  const inA = w.points.filter((q) => q.p[0] < 6).length;
+  ok(Math.abs(inA / 4000 - 0.75) < 0.03, 'area weighting 3:1: ' + (inA / 4000).toFixed(3));
+  // every point inside a triangle (tilted plane)
+  const tilt = S.areaOfFaces([[[0, 0, 0], [1000, 0, 0], [1000, 1000, 500]], [[0, 0, 0], [1000, 1000, 500], [0, 1000, 500]]]);
+  const tp = S.scatterRandom(tilt, { count: 300, seed: 5 }).points;
+  ok(tp.every((q) => close(q.p[2], q.p[1] / 2, 1e-6) && q.p[0] >= -1e-9 && q.p[0] <= 1000 + 1e-9), 'points on a tilted plane lie on it and inside');
+  ok(tp.every((q) => close(q.n[1], -0.4472135955, 1e-6) && close(q.n[2], 0.894427191, 1e-6)), 'their normals are the plane\'s');
+  // sunflower
+  const sf = S.scatterSunflower(area, { count: 200, spacing: 60 });
+  const k = 37, pk = sf.points.find((q) => q.k === k), ang = (k * 137.50776405003785 * Math.PI) / 180, rr = 60 * Math.sqrt(k);
+  const ex = 1000 + rr * Math.cos(ang), ey = 1000 + rr * Math.sin(ang);
+  ok(pk && close(pk.p[0], ex, 1e-6) && close(pk.p[1], ey, 1e-6), 'sunflower: point 37 at its angle and radius');
+  ok(sf.points.length === 200 && sf.unplaced === 0, 'sunflower 200 × 60 reaches r = 848: all fit in the 2 m square');
+  const sf2 = S.scatterSunflower(S.areaOfFaces(sq(1400)), { count: 200, spacing: 60 });
+  ok(sf2.points.length + sf2.unplaced === 200 && sf2.unplaced > 0 && sf2.points.every((q) => q.p[0] >= 0 && q.p[0] <= 1400 && q.p[1] >= 0 && q.p[1] <= 1400), 'sunflower cut at the edge of a 1.4 m square: ' + sf2.unplaced + ' outside, counted');
+  const tsf = S.scatterSunflower(tilt, { count: 100, spacing: 20 });
+  ok(tsf.points.length > 20 && tsf.points.every((q) => close(q.p[2], q.p[1] / 2, 1e-6)), 'sunflower dropped onto a tilted plane lies on it');
+  // spiral
+  const sp = S.scatterSpiral(area, { turns: 5, r0: 100, r1: 800, step: 80, rise: 0 }), pts = sp.points;
+  let worst = 0;
+  for (let i = 1; i < pts.length; i++) worst = Math.max(worst, Math.abs(Math.hypot(pts[i].p[0] - pts[i - 1].p[0], pts[i].p[1] - pts[i - 1].p[1]) - 80) / 80);
+  ok(sp.points.length > 100 && worst < 0.02, 'spiral: ' + pts.length + ' points, spacing within ' + (worst * 100).toFixed(2) + ' % of the step');
+  ok(Math.abs(Math.hypot(pts[0].p[0] - 1000, pts[0].p[1] - 1000) - 100) < 1e-6, 'spiral starts at r0');
+  const big = S.areaOfShape({ kind: 'rect', w: 4000, h: 4000 });
+  const sr = S.scatterSpiral(big, { turns: 5, r0: 100, r1: 800, step: 80, rise: 200 });
+  const zs = sr.points.map((q) => q.p[2]);
+  ok(sr.unplaced === 0 && zs[0] === 0 && zs.every((z, i) => !i || z > zs[i - 1]) && zs[zs.length - 1] > 950 && zs[zs.length - 1] <= 1000 + 1e-6, 'spiral with rise 200: climbs to ' + zs[zs.length - 1].toFixed(0) + ' over 5 turns');
+  // ground shape
+  const circ = S.areaOfShape({ kind: 'circle', r: 1000 });
+  const cp = S.scatterRandom(circ, { count: 30, seed: 2 }).points;
+  ok(cp.length === 30 && cp.every((q) => Math.hypot(q.p[0], q.p[1]) <= 1000 + 1e-9 && q.p[2] === 0), 'circle on the ground: 30 points inside');
+  const csf = S.scatterSunflower(circ, { count: 300, spacing: 100 });
+  ok(csf.unplaced > 0 && csf.points.every((q) => Math.hypot(q.p[0], q.p[1]) <= 1000 + 1e-9), 'sunflower on a circle: outside points left out');
+  // matrices
+  const V = S.vary(a.points, { sizeMin: 0.5, sizeMax: 1.5, turnMax: 180, tiltMax: 15, seed: 7 });
+  const col = (m, i) => [m[i * 4], m[i * 4 + 1], m[i * 4 + 2]], dt = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2], ln = (x) => Math.hypot(...x);
+  ok(V.length === 50 && V.every((m) => close(dt(col(m, 0), col(m, 1)), 0, 1e-9) && close(dt(col(m, 0), col(m, 2)), 0, 1e-9) && close(dt(col(m, 1), col(m, 2)), 0, 1e-9) && close(ln(col(m, 0)), ln(col(m, 2)), 1e-9)), 'matrices: axes at right angles, same scale on each');
+  ok(V.every((m) => ln(col(m, 0)) >= 0.5 - 1e-9 && ln(col(m, 0)) <= 1.5 + 1e-9) && new Set(V.map((m) => m[0].toFixed(6))).size > 30, 'scale inside the range, copies differ');
+  ok(V.every((m, i) => close(m[12], a.points[i].p[0]) && close(m[14], a.points[i].p[2])), 'each matrix stands at its point');
+  const tiltMax = Math.max(...V.map((m) => Math.acos(Math.min(1, col(m, 2)[2] / ln(col(m, 2))))));
+  ok(tiltMax <= (15 * Math.PI) / 180 + 1e-9 && tiltMax > 0.05, 'tilt stays within 15°: max ' + ((tiltMax * 180) / Math.PI).toFixed(1));
+  const V0 = S.vary(a.points, { sizeMin: 1, sizeMax: 1, turnMax: 0, tiltMax: 0, seed: 7 });
+  ok(V0.every((m) => close(m[10], 1) && close(m[0] * m[0] + m[1] * m[1], 1)), 'no variation: Z on the normal, size 1');
+  const V1 = S.vary(a.points, { sizeMin: 0.5, sizeMax: 1.5, turnMax: 180, tiltMax: 15, seed: 7 }), V2 = S.vary(a.points, { sizeMin: 0.5, sizeMax: 1.5, turnMax: 90, tiltMax: 15, seed: 7 });
+  ok(JSON.stringify(V) === JSON.stringify(V1) && V.every((m, i) => close(m[0] * m[0] + m[1] * m[1] + m[2] * m[2], V2[i][0] ** 2 + V2[i][1] ** 2 + V2[i][2] ** 2, 1e-9)), 'same seed same matrices; changing the turn leaves the sizes alone');
+  const roofV = S.vary(tp.slice(0, 20), { sizeMin: 1, sizeMax: 1, seed: 1 }), upV = S.vary(tp.slice(0, 20), { sizeMin: 1, sizeMax: 1, seed: 1, upright: true });
+  ok(roofV.every((m) => close(m[9], -0.4472135955, 1e-6) && close(m[10], 0.894427191, 1e-6)), 'on a roof plane copies stand square to it');
+  ok(upV.every((m) => close(m[8], 0, 1e-9) && close(m[9], 0, 1e-9) && close(m[10], 1, 1e-9)), 'upright: Z is world up');
+  const rampUp = S.vary(sf.points, { sizeMin: 0.5, sizeMax: 1.5, ramp: 1, seed: 1 }), ctr = [1000, 1000];
+  const sz = (m) => Math.hypot(m[0], m[1], m[2]);
+  ok(sz(rampUp[1]) < sz(rampUp[rampUp.length - 1]) && Math.hypot(sf.points[1].p[0] - ctr[0], sf.points[1].p[1] - ctr[1]) < 100, 'ramp +1: bigger away from the middle');
+  // weights
+  const pk2 = S.pickWeighted(200, [3, 1], 4), n0 = pk2.filter((i) => i === 0).length;
+  ok(n0 > 130 && n0 < 170 && JSON.stringify(pk2) === JSON.stringify(S.pickWeighted(200, [3, 1], 4)), 'weights 3:1 over 200: ' + n0 + ' and ' + (200 - n0) + ', repeatable');
+  // limits
+  let code = '', cnt = 0;
+  try { S.scatterRandom(area, { perArea: 0.01, seed: 1 }); } catch (e) { code = e.code; cnt = e.count; }
+  ok(code === 'too-many' && cnt === 40000, 'count per area giving 40000 is refused, with the number');
+  ok(S.countFor(area, { perArea: 0.00001 }) === 40, 'countFor: per area 1e-5 of 4 m² = 40');
+  code = '';
+  try { S.scatterSunflower(area, { count: 20001, spacing: 1 }); } catch (e) { code = e.code; }
+  ok(code === 'too-many', 'more than 20000 refused (sunflower)');
+  code = '';
+  try { S.scatterSpiral(big, { turns: 1000, r0: 0, r1: 100000, step: 1, rise: 1 }); } catch (e) { code = e.code; }
+  ok(code === 'too-many', 'a spiral of too many points is refused');
+  code = '';
+  try { S.pickWeighted(5, [0, 0], 1); } catch (e) { code = e.code; }
+  ok(code === 'bad-weights', 'weights that are all 0 are refused');
+  // the build on a model (dialog glue): one group of instances, one undo step, again replaces
+  {
+    const M = await import(pathToFileURL(path.join(APP, 'model.js'))), B = await import(pathToFileURL(path.join(APP, 'scatter-copies-dialog.js')));
+    const m = new M.Model();
+    m.change('floor', (mm) => M.addPolygon(mm.root, [[0, 0, 0], [2, 0, 0], [2, 2, 0], [0, 2, 0]], [0, 0, 1]));
+    const floorSel = [...m.root.faces.keys()].map((id) => ({ t: 'f', id }));
+    m.change('cone', (mm) => { M.addPolygon(mm.root, [[5, 5, 0], [5.2, 5, 0], [5.2, 5.2, 0], [5, 5.2, 0]], [0, 0, 1]); });
+    const conef = [...m.root.faces.keys()].filter((id) => !floorSel.some((f) => f.id === id));
+    const gid = m.change('group', (mm) => mm.makeGroup(mm.root, conef.map((id) => ({ t: 'f', id })), 'group'));
+    const area2 = B.areaFromSel(m, [], floorSel);
+    ok(area2 && close(area2.total, 4, 1e-9), 'areaFromSel: the selected face, 4 m²');
+    ok(B.thingsOf(m, []).length === 1, 'thingsOf lists the group');
+    const cfg = { layout: 'random', by: 'count', count: 50, minDist: 0.1, seed: 7, sizeMin: 1, sizeMax: 1, turn: 0, tilt: 0, ramp: 0, upright: false, weights: [1] };
+    const n0 = m.undoStack.length, things = B.thingsOf(m, []);
+    const plan = B.planScatter(area2, cfg);
+    const iid = B.buildScatter(m, [], plan, things, 'Scatter', 'Scatter copies');
+    const g = m.def(m.root.insts.get(iid).def);
+    ok(m.undoStack.length === n0 + 1 && g.insts.size === 50, 'one undo step, 50 instances in one new group');
+    const bb = m.bbox(g, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    ok(bb.min[0] > -0.2 && bb.max[0] < 2.2 && close(bb.min[2], 0, 1e-9), 'copies stand on the face (bounds ' + bb.min.map((x) => x.toFixed(2)) + ' to ' + bb.max.map((x) => x.toFixed(2)) + ')');
+    ok(new Set([...g.insts.values()].map((i) => i.def)).size === 1 && m.def(m.root.insts.get(gid).def).kind === 'component', 'all copies are instances of one definition, now a component');
+    const iid2 = B.buildScatter(m, [], B.planScatter(area2, { ...cfg, seed: 8 }), things, 'Scatter', 'Scatter copies', iid);
+    ok(!m.root.insts.has(iid) && m.root.insts.has(iid2) && m.root.insts.size === 2 && m.undoStack.length === n0 + 2, 'Scatter again replaces the group, one more step');
+    m.undo(); m.undo();
+    ok(m.root.insts.size === 1 && m.def(m.root.insts.get(gid).def).kind === 'group', 'two undos remove the copies and give the group its kind back');
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  let pass = 0, fail = 0;
+  const ok = (c, msg) => { if (c) pass++; else { fail++; console.log("  FAIL " + msg); } };
+  await run({ ok, close: (x, y, t = 1e-6) => Math.abs(x - y) <= t, section: (s) => console.log('\n== ' + s), APP: path.join(ROOT, 'public_html/assets/apps/modelcraft/dev') });
+  console.log(`${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+}

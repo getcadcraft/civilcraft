@@ -2,7 +2,7 @@
 title: Vis kartlayere under planen
 summary: Legg et georeferert bilde, kartfliser, en WMS- eller WMTS-server eller en karttjeneste under planen som stedskontekst, med internettinnstilling, gjennomsiktighet, rekkefølge og kildehenvisning.
 keywords: kartlayer, bakgrunnskart, basiskart, bakgrunn, flyfoto, ortofoto, bilde, satellitt, raster, verdensfil, pgw, jgw, tfw, wld, geotiff, georeferert bilde, xyz, fliser, flisekart, wms, wmts, getcapabilities, karttjeneste, rest, mapserver, imageserver, usgs, national map, kildehenvisning, gjennomsiktighet
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Kartlayere er bilder som tegnes under designet ditt: et flyfoto med sin verdensfil, eller kart fra servere på internett. De er stedskontekst bare på skjermen: de er **ikke** med i PDF-utskrifter, DXF- eller DWG-eksporter, eller 3D-visningen.

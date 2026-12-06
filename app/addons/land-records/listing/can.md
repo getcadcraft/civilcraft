@@ -6,8 +6,11 @@
 - Keep a record for each parcel and read records from a CSV file or the fields of a GIS polygon layer.
 - Compare each parcel's drawn area with the area its record states, against your own tolerance.
 - Find parcels that share ground, corners that nearly meet a neighbor's line, outlines that cross themselves and numbers used twice.
-- Cut a parcel into equal lots, into lots of given areas, or by a line.
-- Make adjoining parcels one, or move the line between two.
+- Cut a parcel into equal lots, into lots of given areas, by a line, along a bent line, along an arc, or along the arc that leaves a given area. {#lr-curved}
+- Make adjoining parcels one (a gap they would enclose is shown and added only if you say so), or move the line between two.
+- Measure the ground between two neighbours' facing sides, not only the corners that nearly meet. {#lr-gap}
+- See what each parcel was made from and what became of it, through every proposal applied. {#lr-lineage}
+- Snap a walked outline to the corners and sides of its neighbours within your gap tolerance.
 - Change a land use or zone as a proposal and see the land by designation.
 - Check new lots against the smallest lot and shortest frontage you typed.
 - Fill an application, an amendment draft, a statement of parcel change, a schedule and a notice from a proposal.
@@ -20,3 +23,5 @@
 - Read the buildings of an IFC model from any BIM program: each building's outline is traced from its elements and laid over the parcels, with its storeys, height and floor area. {#lr-ifc}
 - Turn a model's buildings into building masses of the drawing with one press.
 - Send the parcel plan and its notes to MarkupCraft as a PDF and a BCF file, and read the marked-up notes back: changed ones are updated, new ones are pinned where they were drawn. {#lr-markup}
+- Work in SuperCad Studio too: on CivilCraft's drawing when it is open there, or on its own file of the project when no app is open, kept in the .supercad. {#lr-super}
+- Walk with the office watching: when the drawing is in a Studio Live session, each corner you mark is on the office's plan at once, and the walk grows in the land book as you go. {#lr-office}

@@ -2,7 +2,7 @@
 title: Tömegek ellenőrzése a megadott övezeti korlátokkal
 summary: Írja be egy telek építési távolságait soronként, egy magassági korlátot, égboltkitekintési síkot, szintterületi mutatót és beépítettséget, nézze meg az építhető területet a terven, és olvassa le, mely tömegek sértik mely korlátot.
 keywords: övezet, építési távolság, távolságok, elülső, oldalsó, hátsó, burkolat, építhető terület, magassági korlát, égboltkitekintési sík, szintterületi mutató, FAR, beépítettség, telek, parcella, rendelet, előírás-ellenőrzés
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **A CivilCraftban nincs beépített övezeti szabályozás.** Nem ismer egyetlen város szabályait sem, és nem tartalmaz ilyen könyvtárat. Ezen az oldalon minden számot Ön ír be a saját helyi rendeletéből, és minden eredmény megjelöli, hogy a megadott korlátokhoz mérték. Ez arra szolgál, hogy lássa, a telek korlátai hogyan alakítják az épületet, nem pedig arra, hogy eldöntse, engedélyezett-e egy terv.

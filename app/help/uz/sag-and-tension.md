@@ -2,7 +2,7 @@
 title: Osilish va tortish
 summary: Yuklama holatlari (harorat, shamol, muz) va tortish chegaralari, CivilCraft har bir kesimdagi tortishni qanday hisoblashi hamda tortish jadvallari.
 keywords: osilish, tortish, yuklama holati, harorat, shamol, muz, assimetrik muz, hisobiy oraliq, ekvivalent oraliq, holat oʻzgarishi, katenariya, tortish jadvali, uzilish kuchi, kundalik kuchlanish
-from: f8876c35
+from: 4552e705
 ---
 
 ## Yuklama holatlari va chegaralar

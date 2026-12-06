@@ -15,10 +15,10 @@ keywords: plot, print, pdf, sheet, scale, paper size, plan sheet, publish, title
 3. Click {{ui:PDF}} in the **Export** group, or press {{key:Mod+P}}.
    The **Plot the plan to PDF** dialog opens.
 4. Choose the **Area**: {{ui:Everything}} or {{ui:What is on screen}}.
-5. Choose the **Paper**: Letter, Tabloid, ANSI D, ARCH D, ISO A4, A3 or A1. A feet project starts on Tabloid, a metre project on A3. Sheets are always landscape.
+5. Choose the **Paper**: Letter, Tabloid, ANSI D, ARCH D, ISO A4, A3 or A1. A feet project starts on Tabloid, a meter project on A3. Sheets are always landscape.
 6. Choose the **Scale**. The list marks the largest scale that fits with "(fits)" and selects it.
    - Feet: 1" = 5', 10', 20', 30', 40', 50', 60', 100', 200', 300', 400', 500', 1000'.
-   - Metres: 1:50, 1:100, 1:200, 1:250, 1:500, 1:1000, 1:2000, 1:2500, 1:5000, 1:10000.
+   - Meters: 1:50, 1:100, 1:200, 1:250, 1:500, 1:1000, 1:2000, 1:2500, 1:5000, 1:10000.
 7. Choose the **Ink**: {{ui:Layer colors}} or {{ui:Black}}.
 8. Read the line under the choices. It gives the size of the area on paper and the sheet size, for example "The area is 297 × 222 mm at 1" = 40' on a 432 × 279 mm sheet (landscape)."
 9. Click {{ui:Download PDF}}.

@@ -2,7 +2,7 @@
 title: Dar estilo a unha capa segundo un atributo
 summary: Colorear os elementos dunha capa GIS segundo os valores dun campo (unha cor por valor ou por intervalos numéricos), dimensionar os puntos segundo un número, tinguir polígonos e amosar unha lenda na planta.
 keywords: simboloxía, estilo, cor, categorizada, graduada, valores únicos, intervalo igual, cuantil, quebras naturais, jenks, rampa, daltonismo, lenda, tamaño, puntos, coropleta, clases, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Abra o menú de **tres puntos** dunha capa na lista de capas GIS e escolla {{ui:Estilo por atributo…}}.

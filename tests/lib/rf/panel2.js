@@ -203,7 +203,7 @@ export function mountDepth(k) {
   // ================================================================================================ 5 bus masks
   const mkOut = out('masks');
   const maskIds = R.masks.NAMED.map((m) => m.id).concat('typed');
-  const mf = { mask: field('mk', 'mask', R.masks.NAMED[0].id, { choices: maskIds }), typed: field('mk', 'typed', R.masks.writeMask({ name: 'My bus', bit: 1e9, swing: 0.5, source: 'my copy of the specification', checked: false, polygons: [{ kind: 'keepout', pts: R.masks.hexagon(0.5, 0.2) }] }), { area: true }),
+  const mf = { mask: field('mk', 'mask', R.masks.NAMED[0].id, { choices: maskIds }), typed: field('mk', 'typed', R.masks.writeMask({ name: t('rf.mk.typed.name'), bit: 1e9, swing: 0.5, source: t('rf.mk.typed.source'), checked: false, polygons: [{ kind: 'keepout', pts: R.masks.hexagon(0.5, 0.2) }] }), { area: true }),
     bit: field('mk', 'bit', '', { unit: t('rf.u.bps') }), swing: field('mk', 'swing', '', { unit: t('rf.u.v') }), a: field('mk', 'a', '0.1'), b: field('mk', 'b', '0.1'), len: field('mk', 'len', '6', { unit: t('rf.u.inch') }), dly: field('mk', 'dly', '1n', { unit: t('rf.u.s') }), tr: field('mk', 'tr', '0.15', { unit: t('rf.u.ui') }) };
   // Your own data (0.12 EC.23): kept masks sit in the picker beside the named ones, labelled as the person's own, `checked` as their file says
   const ownMasks = new Map();

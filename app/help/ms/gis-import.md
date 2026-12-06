@@ -2,7 +2,7 @@
 title: Import data GIS
 summary: Bawa shapefile, GeoJSON dan GeoPackage ke dalam projek sebagai lapisan GIS, letakkannya melalui sistem koordinat yang betul, lihat atributnya, dan gunakannya untuk permukaan.
 keywords: gis, label, label ciri, atribut pada pelan, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, import, lapisan, atribut, sistem koordinat, epsg, latitud, longitud, kontur, lot, garis putus, sempadan
-from: f6b235cc
+from: 075a80cb
 ---
 
 Bandaraya dan jabatan GIS daerah menyerahkan konteks tapak sebagai fail GIS: lot, hak laluan, kontur, utiliti, kawalan ukur. CivilCraft membuka tiga jenis daripadanya sebagai **lapisan GIS** yang terletak di bawah reka bentuk anda pada pelan.

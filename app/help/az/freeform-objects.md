@@ -2,7 +2,7 @@
 title: Sərbəst obyektlər
 summary: Başqa proqramda hazırlanmış formanı (STL, OBJ və ya kitabxana elementi) sahəyə gətirin; o, relyefin üstündə durur və ya ona kəsilir, həcmi, sahəsi və əsası digərləri kimi hesablanır.
 keywords: sərbəst, xüsusi obyekt, heykəl, əkin qutusu, oturacaq, şəbəkə, stl, obj, kitabxana elementi, relyefə uyğun, relyefi izləyir, relyefə kəsilir, kəmiyyətlər, həcm, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Bir dəfəlik element (əkin qutusu, oturacaq divarı, heykəl, oyun təpəsi) ModelCraft və ya PartCraft-da hazırlana və burada yerləşdirilə bilər ki, digər hər şeylə eyni modeldə və cədvəllərdə olsun.

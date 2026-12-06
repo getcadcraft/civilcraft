@@ -2,7 +2,7 @@
 title: Analizēt GIS slāņus
 summary: Bufers, pārklāšana (krustošana, apvienošana, izgriešana, izšķīdināšana), telpiskā savienošana, atlase pēc atribūta un GIS slāņu mērīšana projektā; katrs rezultāts ir jauns slānis, ko var atsaukt.
 keywords: gis, analīze, bufers, pārklāšana, krustošana, apvienošana, izgriešana, apgriešana, izšķīdināšana, telpiskā savienošana, savienošana, atlase pēc atribūta, vaicājums, kur, izteiksme, statistika, laukums, garums, perimetrs, mērīšana, zemesgabali, servitūts, atkāpe, shapefile, geopackage, atribūtu tabula
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Kad projektam ir GIS slāņi (skatiet [Importēt GIS datus](topic:gis-import)), poga **Analīzēt** grupā GIS (ierakstot `GISANALYSIS`, `ANALYZE` vai `BUFFER`) atver paneli ar pieciem cilnēm. Tas paliek atvērts blakus plānam, tāpēc to, ko atlasāt, plānā zīmē, kamēr strādājat.

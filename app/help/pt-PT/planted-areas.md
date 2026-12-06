@@ -2,7 +2,7 @@
 title: Áreas plantadas: relvados, canteiros, prados, cobertura do solo
 summary: Áreas plantadas como objetos com uma composição (terra vegetal, cobertura morta, membrana, rebordo), uma mistura de plantas e um nível acabado opcional; recortam-se automaticamente à volta de pavimentos, muros e escadas, e dão área líquida, volumes, comprimento de rebordo e contagens de plantas.
 keywords: área plantada, relvado, relva, canteiro, bordadura, prado, cobertura do solo, terra vegetal, cobertura morta, membrana, manta antiervas, rebordo, nível acabado, quantidades, área líquida, recorte
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Areas}} no grupo Paisagismo desenha um **relvado**, um **canteiro plantado**, um **prado** ou uma **cobertura do solo**: clique nos seus cantos e prima {{key:Enter}}. Um canteiro ou uma cobertura começa preenchido com a planta escolhida na secção Plantas; um relvado não tem plantas.

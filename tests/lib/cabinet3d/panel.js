@@ -19,20 +19,25 @@ import { el, css, fold, field, grid, rowsTable, table, note, button, tips, untip
 const f1 = (v) => (Number.isFinite(v) ? String(Math.round(v * 10) / 10) : '–');
 const KIND_INK = { rail: '#8a94a0', duct: '#b8c0c8', device: '#4c8bd8', door: '#d98c2b' };
 
-export function exampleState() {
-  const cab = Ly.cleanCabinet({ name: 'Motor control cabinet', enclosure: { w: 600, h: 800, d: 250 }, plate: { x: 20, y: 20, w: 560, h: 760, offset: 0 }, wireGap: 15, doorGap: 20,
+/* i18n-ignore-start: the English source of the example's names; the page reads them from the add-on's lang (panelbuild.ex.*) when the example is loaded */
+const EX = { cabinet: 'Motor control cabinet', strip: 'Field terminals', pebar: 'PE bar', motorpe: 'motor PE' };
+/* i18n-ignore-end */
+/** `tr(key)` (optional) gives the page's word for an example name ('ex.cabinet' …); without it, or for a key it lacks, the English above is used. */
+export function exampleState(tr) {
+  const w = (k) => { const v = typeof tr === 'function' ? tr('ex.' + k) : ''; return v && !/^panelbuild\.ex\./.test(v) ? v : EX[k]; };
+  const cab = Ly.cleanCabinet({ name: w('cabinet'), enclosure: { w: 600, h: 800, d: 250 }, plate: { x: 20, y: 20, w: 560, h: 760, offset: 0 }, wireGap: 15, doorGap: 20,
     rails: [{ id: 'R1', x: 40, y: 660, len: 520 }, { id: 'R2', x: 40, y: 440, len: 520 }], ducts: [{ id: 'D1', x: 40, y: 540, len: 520, w: 40, d: 60 }, { id: 'D2', x: 40, y: 300, len: 520, w: 40, d: 60 }],
     items: [{ id: 'I1', tag: '-Q1', device: 'mcb-3p', rail: 'R1', s: 40, desc: '@main' }, { id: 'I2', tag: '-K1', device: 'contactor-m', rail: 'R1', s: 110, desc: '@motor' }, { id: 'I3', tag: '-F1', device: 'overload', rail: 'R1', s: 165, desc: '@overload' },
       { id: 'I4', tag: '-G1', device: 'psu-24v-5a', rail: 'R2', s: 60, desc: '@supply' }, { id: 'I5', tag: '-A1', device: 'plc-cpu', rail: 'R2', s: 175, desc: '@plc' }, { id: 'I6', tag: '-U1', device: 'drive-0.75kw', x: 420, y: 160, desc: '@drive' },
       { id: 'I7', tag: '-S1', device: 'estop', x: 300, y: 700, desc: '@estop' }] });
-  const strips = T.cleanStrips({ strips: [{ id: '-X1', name: 'Field terminals', endStops: true, terminals: [
+  const strips = T.cleanStrips({ strips: [{ id: '-X1', name: w('strip'), endStops: true, terminals: [
     { num: '1', label: '@l1', type: 'feedthrough-4', potential: 'L1', wires: [{ side: 'a', wire: 'W1', to: '-K1:2', mm2: 2.5 }, { side: 'b', wire: 'W4', to: 'motor U', mm2: 2.5 }] },
     { num: '2', label: '@l2', type: 'feedthrough-4', potential: 'L2', wires: [{ side: 'a', wire: 'W2', to: '-K1:4', mm2: 2.5 }, { side: 'b', wire: 'W5', to: 'motor V', mm2: 2.5 }] },
     { num: '3', label: '@l3', type: 'feedthrough-4', potential: 'L3', wires: [{ side: 'a', wire: 'W3', to: '-K1:6', mm2: 2.5 }, { side: 'b', wire: 'W6', to: 'motor W', mm2: 2.5 }] },
-    { num: '4', label: '@pe', type: 'ground-4', potential: 'PE', wires: [{ side: 'a', wire: 'W7', to: 'PE bar', mm2: 4 }, { side: 'b', wire: 'W8', to: 'motor PE', mm2: 4 }] }] }] });
+    { num: '4', label: '@pe', type: 'ground-4', potential: 'PE', wires: [{ side: 'a', wire: 'W7', to: w('pebar'), mm2: 4 }, { side: 'b', wire: 'W8', to: w('motorpe'), mm2: 4 }] }] }] });
   const rows = (o) => Object.entries(o).map(([key, v]) => ({ key, ...v }));
   return { cabinet: cab, user: [], strips, view: { mode: 'iso', az: -35, el: 25 }, lang: 'de', maxPerSide: 1,
-    docs: { name: 'Motor control cabinet', number: 'MC-100', revision: 'A', languages: ['en', 'de', 'fr'],
+    docs: { name: w('cabinet'), number: 'MC-100', revision: 'A', languages: ['en', 'de', 'fr'],
       // i18n-ignore: the example's text rows are written out in English, German and French on purpose (it shows a document set)
       texts: rows({ main: { en: 'Main switch', de: 'Hauptschalter', fr: 'Interrupteur principal' }, motor: { en: 'Motor contactor', de: 'Motorschütz', fr: 'Contacteur moteur' }, overload: { en: 'Overload relay', de: 'Motorschutzrelais', fr: 'Relais thermique' },
         // i18n-ignore: the example's text rows are written out in English, German and French on purpose (it shows a document set)
@@ -73,7 +78,10 @@ export function mountPanel(root, host) {
     for (const s of stripsOf().strips) { const d = C.cleanDevice(T.stripDevice(s)); if (d) by.set(d.id, d); }
     return { devices: [...by.values()] };
   };
-  const devOpts = () => catalog().devices.map((d) => [d.id, d.name + ' (' + d.id + ')']);
+  // a starter device's name by its id (panelbuild.dev.<id>), else the name the catalog holds; a device the person typed keeps what they typed
+  const devName = (d) => { if (!d || !d.generic) return d ? d.name : ''; const v = t('dev.' + d.id); return v === 'panelbuild.dev.' + d.id ? d.name : v; };
+  const nameById = (id, name) => devName(catalog().devices.find((d) => d.id === id)) || name;
+  const devOpts = () => catalog().devices.map((d) => [d.id, devName(d) + ' (' + d.id + ')']);
   const railOpts = () => [['', t('item.plate')], ...cabinet().rails.map((r) => [r.id, r.id])];
 
   function project() {
@@ -120,7 +128,7 @@ export function mountPanel(root, host) {
       note(t('out.depth', { used: f1(checked.depthUsed), have: f1(Ly.usableDepth(K)), gap: f1(K.doorGap) })),
       checked.issues.length ? null : el('p', { className: 'ecp-note ecp-ok', 'data-ecp-verdict': 'pass' }, icon('check-circle'), ' ', t('out.noissues')),
       ...checked.issues.map(issue),
-      table(Ly.partsList(K, cat).map((p) => [p.device, p.name, String(p.qty), f1(p.weight), f1(p.loss)]), [t('col.device'), t('col.name'), t('col.qty'), t('col.weight'), t('col.loss')]));
+      table(Ly.partsList(K, cat).map((p) => [p.device, nameById(p.device, p.name), String(p.qty), f1(p.weight), f1(p.loss)]), [t('col.device'), t('col.name'), t('col.qty'), t('col.weight'), t('col.loss')]));
     out.cab.setAttribute('data-ecp-issues', String(checked.issues.length));
     out.cab.setAttribute('data-ecp-bodies', String(checked.bodies.length));
   }
@@ -173,7 +181,7 @@ export function mountPanel(root, host) {
       el('div', { className: 'ecp-row' },
         button(t('act.stl'), () => { host.download(base() + '.stl', Ly.toStl(checked.bodies, c.name || 'cabinet'), 'model/stl'); say(t('done.stl', { n: checked.bodies.length })); }, { icon: 'box', data: 'stl' }),
         button(t('act.obj'), () => { host.download(base() + '.obj', Ly.toObj(checked.bodies), 'text/plain'); say(t('done.obj', { n: checked.bodies.length })); }, { icon: 'box', data: 'obj' }),
-        button(t('act.parts'), () => { host.download(base() + ' parts.csv', '﻿' + T.toCsv({ columns: [t('col.device'), t('col.name'), t('col.qty'), t('col.weight'), t('col.loss')], rows: Ly.partsList(cabinet(), catalog()).map((p) => [p.device, p.name, p.qty, p.weight, p.loss]) }), 'text/csv'); say(t('done.parts')); }, { icon: 'table', data: 'parts' }),
+        button(t('act.parts'), () => { host.download(base() + ' parts.csv', '﻿' + T.toCsv({ columns: [t('col.device'), t('col.name'), t('col.qty'), t('col.weight'), t('col.loss')], rows: Ly.partsList(cabinet(), catalog()).map((p) => [p.device, nameById(p.device, p.name), p.qty, p.weight, p.loss]) }), 'text/csv'); say(t('done.parts')); }, { icon: 'table', data: 'parts' }),
         button(t('act.savecab'), () => { host.download(base() + '.cabinet.json', Ly.cabinetToText(cabinet()), 'application/json'); say(t('done.savecab')); }, { icon: 'download', data: 'savecab' }),
         button(t('act.opencab'), () => openFile('.json,application/json', (text) => { const r = Ly.readCabinet(text); if (!r.ok) { say(t('err.file.' + r.error), true); return; } state.cabinet = r.cabinet; draw(); say(t('done.opencab')); }), { icon: 'folder2-open', data: 'opencab' }),
         host.drawFront ? button(t('act.drawfront'), async () => { try { say(await host.drawFront(Ly.frontEnts(cabinet(), catalog()), c.name || t('f.name'))); } catch (err) { say(String((err && err.message) || err), true); } }, { icon: 'pencil', data: 'drawfront' }) : null));
@@ -183,7 +191,7 @@ export function mountPanel(root, host) {
   function refreshCatalog() {
     const cat = catalog(), mine = new Set(state.user.map((d) => d.id));
     out.cat.replaceChildren(note(t('catalog.count', { n: cat.devices.length, own: state.user.length })),
-      table(cat.devices.map((d) => [d.id, d.name, d.kind, t('mount.' + d.mount), f1(d.w) + ' × ' + f1(d.h) + ' × ' + f1(d.d), d.generic ? t('catalog.generic') : mine.has(d.id) ? t('catalog.own') : ''].map(String)), [t('col.id'), t('col.name'), t('col.kind'), t('col.mount'), t('col.size'), t('col.source')]));
+      table(cat.devices.map((d) => [d.id, devName(d), d.kind, t('mount.' + d.mount), f1(d.w) + ' × ' + f1(d.h) + ' × ' + f1(d.d), d.generic ? t('catalog.generic') : mine.has(d.id) ? t('catalog.own') : ''].map(String)), [t('col.id'), t('col.name'), t('col.kind'), t('col.mount'), t('col.size'), t('col.source')]));
   }
   function catalogFold(open) {
     const add = { id: '', name: '', kind: 'generic', mount: 'rail', w: 45, h: 90, d: 70, loss: 0, weight: 0, mfr: '', part: '' };
@@ -341,7 +349,7 @@ export function mountPanel(root, host) {
       note(t('notice'), 'warn'), ...(host.notes || []).map((n) => note(n)),
       cabinetFold(isOpen('cabinet', true)), catalogFold(isOpen('catalog', false)), stripsFold(isOpen('strips', false)), docsFold(isOpen('docs', false)),
       el('div', { className: 'ecp-row' },
-        button(t('act.example'), () => { state = clean(exampleState()); cur = 0; draw(); say(t('done.example')); }, { icon: 'lightbulb', data: 'example' }),
+        button(t('act.example'), () => { state = clean(exampleState(t)); cur = 0; draw(); say(t('done.example')); }, { icon: 'lightbulb', data: 'example' }),
         button(t('act.clear'), () => { state = clean({}); cur = 0; draw(); say(t('done.clear')); }, { icon: 'eraser', data: 'clear' })),
       status));
     refreshCabinet(); refreshStrips(); refreshDocs(); refreshCatalog(); save();
@@ -351,7 +359,7 @@ export function mountPanel(root, host) {
   return {
     state: () => clean(state), checked: () => checked, docSets: () => D.allSets(project(), { catalog: catalog() }),
     set(next) { state = clean(next); cur = 0; draw(); return checked; },
-    example() { state = clean(exampleState()); cur = 0; draw(); return checked; },
+    example() { state = clean(exampleState(t)); cur = 0; draw(); return checked; },
     unmount() { untips(root); root.replaceChildren(); },
   };
 }

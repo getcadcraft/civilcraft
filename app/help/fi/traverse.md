@@ -2,7 +2,7 @@
 title: Syötä jonomittaus ja tasoita se kompassisäännöllä
 summary: Kirjoita kenttäkulmat tai suuntakulmat ja etäisyydet, tarkista kulmien ja pituuden umpeutumisvirhe sekä tarkkuus, tasoita kompassisäännöllä ja lisää asemapisteet pisteiksi tai silmukka tontiksi.
 keywords: jonomittaus, suljettu jonomittaus, silmukka, kulmat oikealle, takatähtäys, suuntakulmat, etäisyydet, umpeutuminen, umpeutumisvirhe, tarkkuus, kompassisääntö, bowditch, tasoitus, mittaus
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Jonomittaus on sarja mitattuja osuuksia: jokaisella asemapisteellä on kulma (tai suuntakulma) ja etäisyys seuraavaan. Napsauta **Syötä jonomittaus** kohdassa **Jonomittaus** oikeassa paneelissa, kun mitään ei ole valittu.

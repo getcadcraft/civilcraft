@@ -2,7 +2,7 @@
 title: Exportera as-built-data för GIS
 summary: Lämna över mätpunkter, höjdkurvor, linjeföringar, byggplattor, ledningar och konstruktioner till en kommuns eller myndighets GIS-avdelning som shapefiler, GeoPackage, GeoJSON eller KML, i rutnätskoordinater för projektets koordinatsystem.
 keywords: gis, export, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, ledningar, konstruktioner, ledningsnät, kommun, län, rutnät, mark, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Många kommuner och län begär as-built-data i ett GIS-format när ett projekt avslutas: var ledningar och brunnar lades, slutliga planeringar, vägens mittlinje. **GIS › Exportera** skriver det CivilCraft har som GIS-lager, ett per typ av objekt.

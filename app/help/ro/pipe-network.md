@@ -2,7 +2,7 @@
 title: Proiectarea unei rețele de conducte gravitaționale
 summary: Desenați tronsoane de conducte pluviale sau menajere structură cu structură, stabiliți regulile de pantă, acoperire și cădere, lăsați CivilCraft să stabilească radierele și rezolvați problemele pe care le listează.
 keywords: generator de structuri, tip de structură, structură dreptunghiulară, cămin de captare, ramă, acoperire, grosimea peretelui, element de bibliotecă, rețea de conducte, pluvial, menajer, canalizare, structuri, cămine de vizitare, guri de scurgere, radiere, pantă, cădere, margine, groapă de decantare, conducte gravitaționale
-from: 10a3c14d
+from: eec523bf
 ---
 
 Un proiect deține o rețea de conducte gravitaționale, pluvială sau menajeră. Este formată din structuri (cămine de vizitare, guri de scurgere) și din conducte drepte între ele. Curgerea merge în direcția în care desenați. CivilCraft verifică fiecare conductă și structură față de trei reguli pe care le stabiliți și poate stabili fiecare radier din aceste reguli.

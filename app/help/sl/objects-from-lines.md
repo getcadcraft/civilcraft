@@ -2,7 +2,7 @@
 title: Objekti iz črt, ki ostanejo povezani
 summary: Naredite tlakovanje, zasajeno površino, gredo, živo mejo, pot, zid, robnik, stopnice, rampo, ploščad, jarek ali karakteristično črto iz črte; sledi, ko se črta premakne, dokler povezave ne prekinete.
 keywords: iz črte, črtovje, DWG, DXF, povezava, povezan, sledenje, ponovno ustvari, prekini povezavo, karakteristična črta, karakteristična črta iz črtovja, uvožen sloj, obris, supercad studio, risalna črta
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Iz črte}} (Krajinsko oblikovanje › {{ui:Več}}): kliknite karakteristično črto ali črto oziroma obris uvoženega sloja DWG/DXF. Zaprta črta lahko naredi tlakovanje, travnik, zasajeno gredo, travišče, zemeljsko rastje, gredo ali ploščad; odprta črta pa pot, zid, robnik, stopnice (njihova prva in zadnja točka), rampo, živo mejo ali jarek. Vsaka vrsta lahko naredi **karakteristično črto**, razen same karakteristične črte.

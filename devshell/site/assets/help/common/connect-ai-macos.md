@@ -3,16 +3,33 @@ title: Connect your AI on a Mac
 summary: Let your own AI app work with the CadCraft apps: one click in CadCraft Studio, or a short paste for each AI app. Includes the one-line test that proves it works.
 section: start
 order: 64
-keywords: ai, assistant, connect, mcp, claude, cursor, vs code, windsurf, codex, gemini, set up, test, macos
+keywords: ai, assistant, connect, mcp, claude, cursor, vs code, windsurf, codex, gemini, opencode, set up, test, macos
 ---
 
 ## What you will learn
 
-How to let the AI app you already use (Claude, Cursor, Visual Studio Code, Windsurf, Codex, Gemini…) reach your CadCraft apps, how to check that it works in under a minute, and how to take it out again. The apps contain no AI; your AI app asks them to do things, and you decide what it may do. (For those who search for it: this uses the Model Context Protocol, "MCP".)
+How to let the AI app you already use (Claude, Cursor, Visual Studio Code, Windsurf, Codex, Gemini, OpenCode…) reach your CadCraft apps, how to check that it works in under a minute, and how to take it out again. The apps contain no AI; your AI app asks them to do things, and you decide what it may do. (For those who search for it: this uses the Model Context Protocol, "MCP".)
 
 ## The easy way
 
-Open **CadCraft Studio › Settings › Studio › AI in Studio › Connect your AI**. Studio looks for the AI apps on this computer, shows you in plain words what it would add to each one's settings, and writes it only after you press **Yes**. **Disconnect** takes it out again. Nothing secret is written into the AI app's settings.
+Switch to the CadCraft Studio window itself (the hub with the tiles for the apps, not one of the apps), choose **Settings** (the gear), pick the **Studio** tab, then **AI in Studio › Connect your AI**. From inside an app, **Settings › Studio › Open in Studio** brings that window forward; if it does not, switch to it yourself. Studio looks for the AI apps on this computer, shows you in plain words what it would add to each one's settings, and writes it only after you press **Yes**. **Disconnect** takes it out again. Nothing secret is written into the AI app's settings.
+
+## Without a Studio window
+
+A copy with no Studio window, such as SuperCad Studio, connects your AI app in one step. Open **Settings**, then the **Studio** tab, then **AI in Studio**. Choose the folder your AI app may use, then press **Connect your AI**. It lists the AI apps it finds on this computer. For the one you choose it shows exactly what it will write and where a copy of the file is saved first, writes it only after you press **Yes, write it**, says which app to restart, and offers **Undo**. It needs no Studio window. An app opened outside Studio cannot reach it. Your AI app works on the files in that folder (not on a window you have open). To do the same by hand, add this file server to its settings (the same file the cards below name), and put the folder that holds your jobs where it says `/Users/you/Documents/Jobs`:
+
+```json
+{
+  "mcpServers": {
+    "cadcraft": {
+      "command": "npx",
+      "args": ["-y", "@getcadcraft/mcp", "--root", "/Users/you/Documents/Jobs"]
+    }
+  }
+}
+```
+
+It needs Node.js 20.19 or newer, and it can read the files in that folder and nothing else. To let it change, save or export, add `"--allow", "read,edit,save,export"` after the folder. Ask it for a takeoff (`.takeoff.json` files) or a marked-up PDF from that folder and it reads them. Tools that act on a window you have open, such as MarkupCraft's pins and redlines, need CadCraft Studio.
 
 ## Prove it works
 
@@ -212,6 +229,35 @@ This path comes from the AI app's public guides. If it does not match your insta
 ```
 
 **Undo:** Delete the "cadcraft" entry from ~/.gemini/settings.json.
+
+:::tip
+This path comes from the AI app's public guides. If it does not match your install, use Studio's Connect, which looks first.
+:::
+
+### OpenCode
+
+1. Open ~/.config/opencode/opencode.json (it is made if it does not exist; keep anything already in it; if you use opencode.jsonc instead, open that one).
+2. Add the CadCraft entry below (inside "mcp" if the file has one).
+3. Start OpenCode and ask it the test prompt.
+
+```json
+{
+  "mcp": {
+    "cadcraft": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "@getcadcraft/mcp",
+        "connect"
+      ],
+      "enabled": true
+    }
+  }
+}
+```
+
+**Undo:** Delete the "cadcraft" entry from ~/.config/opencode/opencode.json.
 
 :::tip
 This path comes from the AI app's public guides. If it does not match your install, use Studio's Connect, which looks first.

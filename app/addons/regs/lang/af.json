@@ -106,6 +106,8 @@
   "regs.auth.community": "Gemeenskap",
   "regs.where.egress": "Uitgangsdeur",
   "regs.where.guard": "Veiligheidsreling",
+  "regs.where.door": "Deur",
+  "regs.where.ramp": "Hellings",
   "regs.sheet.button": "Kodeopsommingsblad",
   "regs.sheet.title": "Kodeopsomming",
   "regs.sheet.file": "kodeopsomming",

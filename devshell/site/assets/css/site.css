@@ -195,7 +195,7 @@ sup.tm { font-size: .5em; font-weight: 500; font-stretch: 100%; letter-spacing: 
 .nav-mobile-panel .sub a { font-weight: 500; }
 .nav-mobile-panel .btn-plot { margin-top: 1rem; width: 100%; }
 
-/* Account menu (signed in) and the "Sign in" link (ACCOUNTS_PUBLIC=1) — desktop; the mobile panel mirrors them. */
+/* Account menu (signed in) and the "Sign in" link — desktop; the mobile panel mirrors them. */
 .nav-acct, .nav-signin { display: none; }
 .nav-acct > summary { border: var(--pen-1) solid var(--line); }
 /* Profile picture or initials (account/avatar.inc). */
@@ -214,6 +214,31 @@ sup.tm { font-size: .5em; font-weight: 500; font-stretch: 100%; letter-spacing: 
 .nav-dd-menu .menu-head.is-supercad { background: color-mix(in srgb, var(--layer-violet) 10%, transparent); }
 .nav-dd-menu .menu-head.is-supercad::before { background: linear-gradient(to right, var(--layer-red) 0 12.5%, var(--layer-orange) 0 25%, var(--layer-ochre) 0 37.5%, var(--layer-green) 0 50%, var(--layer-cyan) 0 62.5%, var(--layer-blue) 0 75%, var(--layer-violet) 0 87.5%, var(--layer-magenta) 0); }
 .nav-products .nav-dd-menu a { padding-left: 1.5rem; }
+.nav-products .nav-dd-menu { overflow: visible; }   /* the apps fly-out sits outside the menu */
+.nav-products .nav-dd-menu > .menu-head:first-child { border-radius: var(--radius) var(--radius) 0 0; }
+.nav-products .nav-dd-menu > .menu-head:first-child::before { border-radius: var(--radius) var(--radius) 0 0; }
+/* The apps submenu (owner 2026-12-03): "Use it in the browser" opens a fly-out of each app on hover or keyboard focus; caret on the right. */
+.nav-sub { position: relative; }
+.nav-sub > a { display: flex !important; align-items: center; gap: .5rem; }
+.nav-sub > a .sub-caret { margin-left: auto; font-size: .625rem; line-height: 1; }
+.nav-sub-menu {
+  display: none; position: absolute; top: -.4rem; left: 100%; min-width: 19rem; z-index: 61; list-style: none; margin: 0 0 0 -.25rem; padding: .4rem 0;
+  background: var(--sheet-2); border: var(--pen-2) solid var(--ink); border-radius: var(--radius); box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .14);
+}
+.nav-sub:hover > .nav-sub-menu, .nav-sub:focus-within > .nav-sub-menu { display: block; }
+.nav-sub:hover > a, .nav-sub:focus-within > a { background: color-mix(in srgb, var(--action) 10%, transparent); }
+.nav-products .nav-sub-menu a { display: grid; grid-template-columns: auto 1fr; column-gap: .6rem; align-items: center; padding: .45rem 1rem; }
+.sub-dot { width: .7rem; height: .7rem; border-radius: 2px; background: var(--dot, var(--action)); flex: none; }
+.nav-sub-menu .sub-name { font-weight: 600; }
+.nav-sub-menu .sub-role { grid-column: 2; color: var(--ink-2); font-size: var(--fs-sm); font-weight: 400; line-height: 1.25; }
+.nav-sub-menu a[aria-current="page"] .sub-name { text-decoration: underline; text-underline-offset: .25em; }
+/* Touch screens (no hover): the apps are listed open under "Use it in the browser", caret pointing down. */
+@media (hover: none) {
+  .nav-sub > a .sub-caret { transform: rotate(90deg); }
+  .nav-sub-menu { display: block; position: static; min-width: 0; margin: 0; padding: 0 0 .3rem .75rem; border: 0; box-shadow: none; background: none; }
+}
+.nav-mobile-panel .sub-apps { margin: 0 0 .25rem 1rem; }
+.nav-mobile-panel .sub-apps a { display: flex; align-items: center; gap: .6rem; padding: .55rem 0; font-weight: 500; }
 /* Product icons: the CadCraft mark in a ring. CadCraft Studio = a blue ring; SuperCad Studio = its eight-colour ring (as on /apps, .app-wide-mark). */
 .prod-mark { position: relative; flex: none; display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; color: var(--ink); background: var(--action); }
 .prod-mark::before { content: ''; position: absolute; inset: 2.5px; border-radius: 50%; background: var(--sheet-2); }
@@ -244,6 +269,11 @@ sup.tm { font-size: .5em; font-weight: 500; font-stretch: 100%; letter-spacing: 
   .nav-acct { display: block; }
   .nav-signin { display: inline-flex; }
   .nav-mobile { display: none; }
+}
+/* Phones: the Paper / Model switch shows its two icons only (the words stay as each button's title), so the top bar fits the screen and no page scrolls sideways. */
+@media (max-width: 480px) {
+  .space-toggle button:has(> .bi) { font-size: 0; gap: 0; padding-inline: .55rem; }
+  .space-toggle button > .bi { font-size: 1rem; }
 }
 @media (max-width: 420px) {
   .site-nav .nav-inner { gap: .5rem; }
@@ -690,7 +720,7 @@ body:not(.app-shell) > main { flex: 1 0 auto; }
 .tb-community .tb-lang { margin-top: auto; }
 .tb-community > ul, .tb-community > p { margin-bottom: 1rem; }
 /* From 1100px Product's short links need the least room; the spare width goes to Community (owner 2026-11-07). Below that the four columns stay equal. */
-@media (min-width: 1100px) { .tb-links { grid-template-columns: minmax(0, .75fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, .8fr); } }
+@media (min-width: 1100px) { .tb-links { grid-template-columns: minmax(0, .7fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); } }
 
 /* ---------- Generic list of meta items (never middle-dot strings) ---------- */
 .meta-items { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: 0; padding: 0; list-style: none; color: var(--ink-2); font-size: var(--fs-sm); }
@@ -765,7 +795,7 @@ body:not(.app-shell) > main { flex: 1 0 auto; }
 .tb-resources .tb-status { margin-top: auto; padding-top: .45rem; }
 .tb-status .tb-status-ok { color: var(--layer-green); font-size: .85rem; line-height: 1; }   /* shown only while StatusMonitor::allOperational() */
 @media (min-width: 1400px) {
-  .tb-links { grid-template-columns: minmax(0, .75fr) minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, .7fr); }   /* Resources takes the wide share, for its two columns; Community is three short links */
+  .tb-links { grid-template-columns: minmax(0, .7fr) minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, .95fr); }   /* Resources takes the wide share, for its two columns; Community got more room with its fourth link (owner 2026-12-01) */
   .tb-resources ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, auto) 1fr; grid-auto-flow: column; column-gap: 1.75rem; }
   .tb-resources .tb-status { grid-column: 1 / -1; grid-row: 5; align-self: end; }
 }
@@ -853,3 +883,19 @@ body:not(.app-shell) > main { flex: 1 0 auto; }
 .bm-in-menu { display: block; }
 .bm-text { display: inline-flex; align-items: center; gap: .45em; }
 .bm-text[aria-pressed="true"] .bi { color: var(--action); }
+
+/* Header right (owner 2026-12-04): Paper/Model as icons only, a translate icon that jumps to the footer language picker. */
+.space-toggle button:has(> .bi) { width: 2rem; height: 2rem; justify-content: center; padding: 0; }
+.space-toggle button:has(> .bi) > .bi { font-size: 1rem; }
+.nav-lang { display: inline-grid; place-items: center; width: 2rem; height: 2rem; align-self: center; border: var(--pen-1) solid var(--ink); border-radius: var(--radius); color: var(--ink); text-decoration: none; font-size: 1.05rem; }
+.nav-lang:hover { background: var(--ink); color: var(--sheet); }
+.nav-lang:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+#site-lang { scroll-margin-top: 6rem; }
+/* Arriving from the header translate icon: the picker flashes blue and fades back to the page (site.js adds .is-flash each time). */
+#site-lang { border-radius: var(--radius); }
+#site-lang.is-flash { animation: site-lang-flash 2s ease-out; }
+/* A colour fade, no movement, so it plays with reduced motion too (owner 2026-12-04: the outline fallback read as "not doing it"). */
+@keyframes site-lang-flash {
+  0%, 30% { background-color: color-mix(in srgb, var(--action) 28%, var(--sheet)); box-shadow: 0 0 0 .5rem color-mix(in srgb, var(--action) 28%, var(--sheet)); }
+  100% { background-color: transparent; box-shadow: 0 0 0 .5rem transparent; }
+}

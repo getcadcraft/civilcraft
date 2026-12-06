@@ -2,7 +2,7 @@
 title: 3D sahəni USD kimi ixrac et
 summary: 3D görünüşü (səthlər, xətlər, trassalar, borular və planalma nöqtələri) həqiqi miqyasda və həqiqi koordinatlarda USD kimi yazın.
 keywords: usd, usda, usdc, usdz, openusd, ixrac, 3d, sahə, səth, trassa, planalma nöqtələri, koordinatlar, səhnə yığımı
-from: e7be08ec
+from: 4dc192f0
 ---
 
 3D görünüşdə {{ui:GLB}} və {{ui:OBJ}} yanında olan {{ui:USD}} görünüşün göstərdiyini USD kimi yazır.

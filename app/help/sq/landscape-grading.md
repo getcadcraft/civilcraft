@@ -2,7 +2,7 @@
 title: Nivelimi për peizazh
 summary: Platforma, bermë, kanale drenazhimi dhe nivelim i lirë me kota pikësore dhe izoipsa që tërhiq, prerje dhe mbushje në kohë reale, analizë e pjerrësisë, shigjeta rrjedhjeje dhe grumbullim uji, të gjitha në sipërfaqen e propozuar të CivilCraft.
 keywords: mur mbajtës, mure mbajtëse, anë vertikale, mur në vend të pjerrësisë, pjerrësi për anë, nivelim, nivelim peizazhi, platformë, teracë, bermë, tumë, kanal drenazhimi, kotë pikësore, kotë pike, izoipsa, redakto izoipsat, prerje dhe mbushje, punë dheu, analizë pjerrësie, qasshmëri, pjerrësi e thellë, shigjeta rrjedhjeje, drenazh, grumbullim, pellgje
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Gjithçka këtu niveleohet në **sipërfaqen e propozuar** me të njëjtin nivelim si platformat dhe korridoret. **Terreni ekzistues** nuk ndryshohet kurrë, dhe Punë dheu i llogarit të gjitha. Menuja Nivelimi është te grupi Peizazh.

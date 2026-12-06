@@ -2,7 +2,7 @@
 title: Een spoorbaan ontwerpen
 summary: Maak van een tracé een spoorbaan: overgangen (klothoïde, kubische parabool, Bloss, Helmert, halve sinusgolf, sinus), overhoging in elke boog met de evenwichtsoverhoging, overhoogtetekort en overhoogteoverschot, grenzen voor overhoging en spoorgeometrie als waarschuwingen, wissels en kruisverbindingen per stationering, een vrijruimteprofiel dat langs het spoor wordt geveegd, en een spoor met rails, dwarsliggers en een ballastbed, gebouwd als corridor, in plan, doorsneden, lengteprofiel, 3D en hoeveelheden.
 keywords: spoorweg, rail, spoorlijn, spoor, trein, metro, tram, overhoging, superelevatie, overhoogtetekort, overhoogteoverschot, evenwichtsoverhoging, overgang, overgangsboog, klothoïde, kubische parabool, bloss, helmert, halve sinusgolf, cosinus, spoorwijdte, normaalspoor, breedspoor, meterspoor, smalspoor, dwarsligger, ballast, onderballast, onderbouw, berm, hartafstand sporen, 60E1, 54E1, UIC60, 115RE, 136RE, helling van overhoging, verandering van overhoging, wissel, kruisverbinding, hartstuk, hartstuknummer, wisselkop, sluitboog, afbuigsnelheid, vrijruimte, vrijhoudprofiel, vrijruimteprofiel, kinematische omhullende, perron, perronhiaat, spoorafstand, helling, verticale boog, minimale straal, LandXML-overhoging
-from: 99de9745
+from: f67a6f13
 ---
 
 Elk tracé kan een spoorbaan zijn. De bogen krijgen dan overgangen en een overhoging (de superelevatie van de rails), en de corridor wordt gebouwd als spoor: rails op dwarsliggers op een ballastbed, en net als een weg in het terrein gegraveerd. Wissels en kruisverbindingen worden per stationering geplaatst, en een vrijruimteprofiel kan langs het spoor worden geveegd en worden gecontroleerd op wat er naast het spoor staat.

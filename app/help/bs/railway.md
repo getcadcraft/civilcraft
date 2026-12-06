@@ -2,7 +2,7 @@
 title: Projektovanje željezničkog kolosijeka
 summary: Pretvorite osovinu u željezničku prugu: prijelazi šina (klotoida, kubna parabola, Bloss, Helmert, sinusni poluval, sinus), nadvišenje na svakoj krivini s njenim ravnotežnim nadvišenjem, manjak i višak, granice nadvišenja i geometrije kolosijeka kao upozorenja, skretnice i ukrsnice po stanici, gabaritni omotač koji se provlači duž linije, te kolosijek sa šinama, pragovima i slojem tucanika izgrađen kao koridor, u tlocrtu, presjecima, uzdužnom profilu, 3D prikazu i količinama.
 keywords: železnica, šina, željeznički kolosijek, pruga, voz, metro, tramvaj, nadvišenje, nadvišenje šina, manjak nadvišenja, višak nadvišenja, ravnotežno nadvišenje, prijelaz, prijelazna krivina, klotoida, kubna parabola, Bloss, Helmert, sinusni poluval, kosinus, širina kolosijeka, standardna širina kolosijeka, široki kolosijek, metarski kolosijek, uski kolosijek, prag, tucanik, podtucanik, posteljica, berma, osni razmak kolosijeka, 60E1, 54E1, UIC60, 115RE, 136RE, nagib nadvišenja, brzina promjene nadvišenja, skretnica, ukrsnica, srce, broj srca, dužina skretnice, krivina zatvaranja, brzina skretanja, gabarit, gabaritni omotač, gabarit konstrukcije, kinematički omotač, peron, razmak perona, nagib, vertikalna krivina, najmanji radijus, LandXML nadvišenje
-from: 99de9745
+from: f67a6f13
 ---
 
 Bilo koja osovina može biti željeznički kolosijek. Njene krivine tada dobijaju prijelaze šina i nadvišenje (nadvišenje šina), a njen koridor se gradi kao kolosijek: šine na pragovima, na sloju tucanika, nivelisan u teren kao cesta. Skretnice i ukrsnice se postavljaju po stanici, a gabaritni omotač može se provući duž linije i provjeriti u odnosu na ono što stoji pored kolosijeka.

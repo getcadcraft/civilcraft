@@ -2,7 +2,7 @@
 title: Analisis lapisan GIS
 summary: Buffer, overlay (irisan, gabungan, hapus, lebur), spatial join, pilih menurut atribut, dan ukur lapisan GIS dalam proyek, masing-masing sebagai lapisan baru yang dapat Anda urungkan.
 keywords: gis, analisis, buffer, overlay, intersect, union, erase, clip, dissolve, spatial join, join, pilih menurut atribut, kueri, where, ekspresi, statistik, area, length, perimeter, ukur, persil, easement, sempadan, shapefile, geopackage, tabel atribut
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Setelah proyek memiliki lapisan GIS (lihat [Impor data GIS](topic:gis-import)), tombol **Analisis** di grup GIS (diketik `GISANALYSIS`, `ANALYZE` atau `BUFFER`) membuka panel dengan lima tab. Panel tetap terbuka di samping denah, sehingga apa pun yang Anda pilih digambar di denah selama Anda bekerja.

@@ -2,7 +2,7 @@
 title: Tájépítészeti lapok
 summary: Ültetési, tereprendezési és öntözési tervek a jelmagyarázatukkal, valamint egy részletlap a falmetszetekről, a burkolatok rétegrendjéről és a lépcsőkről, egyetlen PDF-ben, a CivilCraft saját lapjaiból.
 keywords: tájépítészeti lapok, ültetési terv, tereprendezési terv, öntözési terv, jelmagyarázat, növénykimutatás, részletek, falmetszet, burkolati részlet, lépcsők, pdf, plottolás, nyomtatás, rajzkészlet
-from: 985bade6
+from: 7cba668c
 ---
 
 Tájépítészet › {{ui:Továbbiak}} › {{ui:Tájépítészeti lapok…}}: egy PDF-et készít a kipipált lapokkal:

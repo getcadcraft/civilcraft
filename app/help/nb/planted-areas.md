@@ -2,7 +2,7 @@
 title: Beplantede områder, plener, bed, enger og dekkevekster
 summary: Beplantede områder som objekter med oppbygging (matjord, mulch, duk, kantavslutning), en plantemiks og en valgfri ferdig kote. De klipper seg selv rundt belegg, murer og trapper, og gir nettoareal, volumer, kantlengde og plantetall.
 keywords: beplantet område, plen, torv, bed, kant, eng, dekkevekst, matjord, mulch, duk, ugrasduk, kantavslutning, ferdig kote, mengder, nettoareal, klipp
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Områder}} i Landskap-gruppen tegner en **plen**, et **beplantet bed**, en **eng** eller en **dekkevekst**: klikk hjørnene og trykk {{key:Enter}}. Et bed eller en dekkevekst starter fylt med planten som er valgt i delen Planter; en plen har ingen planter.

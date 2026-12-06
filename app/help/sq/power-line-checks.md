@@ -2,7 +2,7 @@
 title: Kontrollet e linjave elektrike
 summary: Çfarë kontrollon CivilCraft në çdo linjë dhe kabllo, gjithmonë i përditësuar: distancat e lira, hapësirat, lëkundjen, ngritjen, ngarkesat e mbajtëseve dhe përmasimin, pajisjet lidhëse, tirantët, themelet, të dhënat që mungojnë, lidhjet, mbingarkesat dhe rënien e tensionit.
 keywords: kontrolle, distancë e lirë, distancë, pengesë, kalim, hapësirë fazash, lëkundje izolatori, ngritje, ngarkesë mbajtëse, ngarkesë nominale, përmasim, themel, tirant, guy, pajisje lidhëse, traversë, rënie tensioni, mbingarkesë, të dhëna që mungojnë, e shkëputur
-from: e6a0da47
+from: 414c878e
 ---
 
 **Kontrollet** te seksioni Linjat elektrike liston çdo problem: të kuq për ato që dështojnë dhe portokalli për paralajmërimet. Kliko një të tillë për të përzgjedhur linjën, mbajtësen, kabllon ose pajisjen që ka të bëjë me të; mbajtëset dhe shtrirjet që dështojnë rrethohen me të kuq në planimetri ndërsa hapësira punuese është e hapur.

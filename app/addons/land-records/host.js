@@ -23,6 +23,10 @@ export function makeHost(api) {
   const units = () => (st()?.units === 'm' ? 'm' : 'ft');
   const unitM = () => { const c = st()?.crs; return (c && METRES_PER[c.unit]) || (units() === 'm' ? 1 : 0.3048); };
   const source = api.problems.source({ id: 'reconcile', label: api.t('lr.name') });
+  // 0.13 LR.8: the app's file host (shell host.js, one per page) carries the Live session; its client is read when asked, never kept
+  let fileHost = null;
+  import('../../host.js').then((m) => { fileHost = m.getHost({ app: 'civilcraft' }); }).catch(() => { /* a build with no file host: no live session to send to */ });
+  const liveClient = () => { try { const h = (window.civilcraft && window.civilcraft.fileHost) || fileHost; return (h && h.live && h.live.client) || null; } catch { return null; } };
   return {
     id: 'civilcraft',
     ready: () => !!P(),
@@ -62,7 +66,7 @@ export function makeHost(api) {
      *  `points: true` when the step may add survey points (they live outside the state's snapshots, so the step goes through editPoints). */
     change(label, fn, { points = false } = {}) {
       const p = P(); if (!p) return false;
-      const newPts = [];
+      const newPts = [], gone = new Set();
       const run = (s) => {
         const book = cleanBook(s.land);
         fn({
@@ -83,6 +87,12 @@ export function makeHost(api) {
             const fl = Math.max(1, Math.round(floors) || 1), m = cleanMass({ name, pts: ring, floors: fl, floorHeight: height > 0 ? height / fl : undefined, base: 'stepped', ground: 'eg' }, s.units);
             if (!m) return null; m.id = 'm' + s.seq++; (s.masses = s.masses || []).push(m); return m.id;
           },
+          /** 0.13 LR.8: survey points taken back by their numbers (a corner the walker undid after it had gone to the office). */
+          removePoints(nums) {
+            if (!points) throw new Error('this step was not opened for points');   // i18n-ignore: developer error and log line, never shown
+            for (const n of nums) gone.add(String(n));
+            return nums.length;
+          },
           removeParcel(id) { s.parcels = (s.parcels || []).filter((q) => q.id !== id); if (s.zoning) s.zoning = s.zoning.filter((z) => z.parcel !== id); },
           addPoints(list) {
             if (!points) throw new Error('this step was not opened for points');   // i18n-ignore: developer error and log line, never shown
@@ -98,7 +108,7 @@ export function makeHost(api) {
       try {
         if (!points) { p.change(label, run); return true; }
         let failed = null;
-        p.editPointTable(label, (ed, s) => { try { run(s); } catch (err) { failed = err; return null; } if (newPts.length) ed.add(newPts); });   // 0.11: the step keeps the added rows only
+        p.editPointTable(label, (ed, s) => { try { run(s); } catch (err) { failed = err; return null; } if (gone.size) ed.removeWhereName((n) => gone.has(String(n))); if (newPts.length) ed.add(newPts); });   // 0.11: the step keeps the added rows only
         if (failed) throw failed;
         return true;
       } catch (err) { api.log('change failed', err); return false; }   // i18n-ignore: developer error and log line, never shown
@@ -136,6 +146,8 @@ export function makeHost(api) {
       const i = Math.min(Math.max(0, z.frontCourse | 0), p.pts.length - 1), a = p.pts[i], b = p.pts[(i + 1) % p.pts.length];
       return a.b ? null : [{ x: a.x, y: a.y }, { x: b.x, y: b.y }];   // a curved street line is not measured
     },
+    /** 0.13 LR.8: the drawing's Studio Live session, if this window is in one: points marked on a walk may go to it as they are taken. A viewer cannot change the drawing, so for a viewer it is not active. */
+    live: { active() { const c = liveClient(); return !!c && c.status === 'live' && !c.final && c.role !== 'viewer'; } },
     select(parcelId) { try { window.civilcraft.select({ kind: 'parcel', id: parcelId }); } catch { /* not on the plan */ } },
     problems: source,
     /** fn() whenever the project changes or another project is opened → stop(). */

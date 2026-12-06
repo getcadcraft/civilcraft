@@ -2,7 +2,7 @@
 title: Beräkna dimensionerande spillvattenflöden och kontrollera avloppsledningen
 summary: Ange de personer och det område som tillförs vid varje brunn i ett spillvattennät; CivilCraft summerar nedströms i nätet, beräknar toppflödet med en toppfaktor och tillskottsvatten och kontrollerar varje ledningsdels kapacitet och hastighet.
 keywords: spillvatten, avlopp, spillvattenledning, avloppsvatten, dimensionerande flöde, toppflöde, toppfaktor, Harmon, Babbitt, tillskottsvatten, befolkning, per person, fyllnadsgrad, självrensande, hastighet, ledningsdimensionering, dimensioneringsblad
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Dimensionerande spillvattenflöden arbetar på [rörnätet](topic:pipe-network) när dess {{ui:Typ}} är {{ui:Spillvatten}}. Utan något markerat visar den högra panelen då **Dimensionerande spillvattenflöden** där ett dagvattennät visar dagvattendränering.

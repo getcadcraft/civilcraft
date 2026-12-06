@@ -2,7 +2,7 @@
 title: Explanación para paisajismo
 summary: Plataformas, caballones, cunetas vegetales y explanación libre con cotas puntuales y curvas de nivel que se arrastran, con desmonte y terraplén en vivo, análisis de pendientes, flechas de flujo y encharcamiento, todo dentro de la superficie proyectada de CivilCraft.
 keywords: muro de contención, muros de contención, lado vertical, muro en lugar de pendiente, pendiente por lado, terraplén, explanación, explanación para paisajismo, plataforma, terraza, plataforma de edificación, caballón, montículo, cuneta vegetal, cota puntual, curvas de nivel, editar curvas de nivel, desmonte y terraplén, movimiento de tierras, análisis de pendientes, accesibilidad, pendientes pronunciadas, flechas de flujo, drenaje, encharcamiento, charcos
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Todo esto se explana en la **superficie proyectada** con la misma explanación que las plataformas y los corredores. El **terreno existente** nunca se modifica, y Movimiento de tierras lo cuenta todo. El menú Explanación está en el grupo Paisajismo.

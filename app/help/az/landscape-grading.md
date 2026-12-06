@@ -2,7 +2,7 @@
 title: Abadlaşdırma üçün planlaşdırma
 summary: Platformalar, torpaq sipərlər, drenaj çökəklikləri və sərbəst planlaşdırma, sürüklədiyiniz nöqtə hündürlükləri və horizontallar ilə, canlı kəsim və doldurma, meyl analizi, axın oxları və su yığılması — hamısı CivilCraft-ın layihəli səthində.
 keywords: dayaq divarı, dayaq divarları, şaquli tərəf, divar meyl əvəzinə, tərəf üzrə yamac, yan yamac, dik yamac, planlaşdırma, abadlaşdırma planlaşdırması, platforma, teras, torpaq sipər, təpə, drenaj çökəkliyi, nöqtə hündürlüyü, nöqtə səviyyəsi, horizontallar, horizontalları redaktə et, kəsim və doldurma, torpaq işləri, meyl analizi, əlçatanlıq, dik meyllər, axın oxları, drenaj, su yığılması, gölməçələr
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Hər şey **layihəli səth**ə platformalar və yollar ilə eyni planlaşdırma ilə qurulur. **Mövcud yer** heç vaxt dəyişmir və Torpaq işləri onun hamısını hesablayır. Planlaşdırma menyusu Abadlaşdırma qrupundadır.

@@ -2,7 +2,7 @@
 title: Analisar camadas SIG
 summary: Zona-tampão, sobreposição (interseção, união, apagar, dissolver), junção espacial, seleção por atributo e medição das camadas SIG de um projeto, cada uma como nova camada que pode anular.
 keywords: sig, análise, zona-tampão, buffer, sobreposição, interseção, união, apagar, recortar, dissolver, junção espacial, junção, selecionar por atributo, consulta, onde, expressão, estatísticas, área, comprimento, perímetro, medir, lotes, servidão, recuo, shapefile, geopackage, tabela de atributos
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Assim que um projeto tenha camadas SIG (ver [Importar dados SIG](topic:gis-import)), o botão **Analisar** do grupo SIG (escrito `GISANALYSIS`, `ANALYZE` ou `BUFFER`) abre um painel com cinco separadores. Mantém-se aberto ao lado da planta, pelo que o que selecionar é desenhado na planta enquanto trabalha.

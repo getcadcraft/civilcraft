@@ -16,8 +16,8 @@ try {
   await L.tool('elevation'); await L.frame(-4000, -5000, 10000, 9000);
   await planClick(3000, -3000); await planClick(3000, 0);
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
-  const row = await inPage(() => { const r = document.querySelector('[data-pb-elevmarker]'); if (!r) return null; const b = r.getBoundingClientRect(); return { text: r.textContent.trim().slice(0, 40), visible: b.width > 0 && b.height > 0, edit: !!(r.closest('li') || r.parentElement).querySelector('[data-pb-elevedit]') }; });
-  ok(row && /Elevation 1/.test(row.text) && row.edit, 'classic layout: the project browser lists Elevation 1 with its Edit button', JSON.stringify(row));
+  const row = await inPage(() => { const r = document.querySelector('[data-pb-elevmarker]'); if (!r) return null; const b = r.getBoundingClientRect(); return { text: r.textContent.trim().slice(0, 40), visible: b.width > 0 && b.height > 0, edit: !!(r.closest('li') || r.parentElement).querySelector('[data-pb-plot]') }; });
+  ok(row && /Elevation 1/.test(row.text) && row.edit, 'classic layout: the project browser lists Elevation 1 with its Plot button', JSON.stringify(row));
   if (process.argv[2]) await page.screenshot({ path: process.argv[2] + '/classic-marker.png' });
   // pick the marker and read Properties, then Delete
   await L.tool('select'); await inPage(() => document.querySelector('[data-model-layout="plan"]').click()); await page.waitForTimeout(600); await L.frame(-4000, -9000, 10000, 9000); await page.waitForTimeout(300); await L.mouseClick(3000, -3000); await page.waitForTimeout(700);

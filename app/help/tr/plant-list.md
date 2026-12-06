@@ -2,7 +2,7 @@
 title: Bitki listesi
 summary: Olgun boyutları, dayanıklılığı, ışık ve su gereksinimleri olan yaklaşık 420 yaygın ılıman ve Akdeniz bitkisi; her dilde aranabilir. Ayrıca projeyle birlikte kaydedilen kendi listeniz.
 keywords: bitki listesi, bitki veritabanı, tür, botanik adı, yaygın ad, bitki paleti, fidanlık listesi, dayanıklılık bölgesi, csv, bitki içe aktar, bitki dışa aktar, bitkilerim, ağaç listesi, çalı listesi, bitkiler, bitki kütüphanesi
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Sol paneldeki **Bitkiler** bölümü, yerleştirebileceğiniz her bitkiyi listeler. Bir bitkiye tıklayarak boyutlarını görün ve onu **Bitki**, **Yatak** ve **Çit** tarafından kullanılacak bitki yapın.

@@ -48,8 +48,8 @@ export function clashTopics(rows, { author = 'SuperCad', itemName = () => '' } =
   return rows.map(c => {
     const g = isUuid(c.guid) ? c.guid : null; if (!g) return null;
     const names = [itemName(c.item1), itemName(c.item2)].filter(Boolean).join(' / ');
-    const desc = [c.test + (c.group ? ' / ' + c.group : '') + ': ' + c.name, c.description, names ? 'Items: ' + names : '', c.item2 ? 'Clashes with ' + c.item2 : ''].filter(Boolean).join('\n');
-    return { guid: g, title: 'Clash: ' + c.name, type: 'Clash', status: bcfStatus(c.state), author, created: c.created, description: desc, labels: ['cc-kind:' + (c.item1 ? 'element' : 'view')],
+    const desc = [c.test + (c.group ? ' / ' + c.group : '') + ': ' + c.name, c.description, names ? 'Items: ' + names : '', c.item2 ? 'Clashes with ' + c.item2 : ''].filter(Boolean).join('\n');   // i18n-ignore: BCF issue text written into the exchange file for the other tool to read, not shown in the app
+    return { guid: g, title: 'Clash: ' + c.name, type: 'Clash', status: bcfStatus(c.state), author, created: c.created, description: desc, labels: ['cc-kind:' + (c.item1 ? 'element' : 'view')],   // i18n-ignore: BCF issue text written into the exchange file for the other tool to read, not shown in the app
       comments: c.note ? [{ author, date: c.decided || new Date().toISOString(), text: c.note }] : [],
       viewpoints: [{ guid: newUuid(), camera: null, selection: [c.item1].filter(Boolean), line: c.center }] };
   }).filter(Boolean);

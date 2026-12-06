@@ -101,7 +101,7 @@ export function makeCalcs4({ flatten, prob, fromEngine, strip, trendSvg }) {
       } },
     { id: 'npsh', group: 'equipment', rows: ['CH.10'], title: 'Pump head from its curve and NPSH margin',
       input: { curve: [[0, 40], [0.02, 36], [0.04, 24]], Q: 0.02, rho: 998, P: 101325, Pv: 2339, z: 2, hLoss: 0.5, npshr: [[0, 2], [0.02, 3], [0.04, 5]], eta: 0.7,
-        _help: 'curve: pump points [flow m3/s, head m] (3 points = quadratic, 2 points = H0 - kQ2). P suction surface pressure and Pv vapour pressure, absolute Pa; z the liquid level above the pump centreline (m); hLoss the suction line loss (m). npshr: the maker\'s required NPSH points [flow, m]. The example numbers are placeholders, not a pump.' },
+        _help: 'curve: pump points [flow m3/s, head m] (3 points = quadratic, 2 points = H0 - kQ2). P suction surface pressure and Pv vapor pressure, absolute Pa; z the liquid level above the pump centerline (m); hLoss the suction line loss (m). npshr: the maker\'s required NPSH points [flow, m]. The example numbers are placeholders, not a pump.' },
       async run(i) {
         const N = await import('./equip/network.js'), problems = [], c = N.fitPumpCurve(i.curve), head = N.pumpHead(c, i.Q), a = N.npsha({ P: i.P, Pv: i.Pv, rho: i.rho, z: i.z, hLoss: i.hLoss }), out = { head_m: head, npsha_m: a };
         if (i.eta > 0) out.hydraulicPower_W = i.rho * N.G * i.Q * head / i.eta;
@@ -116,7 +116,7 @@ export function makeCalcs4({ flatten, prob, fromEngine, strip, trendSvg }) {
       } },
     { id: 'pipestress2', group: 'equipment', rows: ['CH.11'], title: 'Pipe stress extras: pressure thrust, spring hanger, stop gaps',
       input: { thrust: { P: 2, Di: 100 }, spring: { hotLoad: 5000, travel: 20, maxVariation: 0.25, table: [] }, gaps: { displacements: { N1: { x: 12 } }, gaps: [{ node: 'N1', axis: 'x', plus: 10, minus: 10 }] },
-        _help: 'spring.table: the maker\'s load table rows { size, rate, loadMin, loadMax, travelMax }, typed from the catalogue.' },
+        _help: 'spring.table: the maker\'s load table rows { size, rate, loadMin, loadMax, travelMax }, typed from the catalog.' },
       async run(i) {
         const S = await import('./equip/pipestress2.js'), out = {}, problems = [];
         if (i.thrust) out.thrust = S.pressureThrust(i.thrust);

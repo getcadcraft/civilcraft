@@ -68,9 +68,9 @@ export function detect(api, { t }) {
     },
     start(app) {
       const say = (s) => { try { api.print(s); } catch { /* no history */ } };
-      api.commands.add('CARVE', [], async () => { const r = app.run(); say(r.ok ? t('cmd.carve.done', r.summary) : r.message); }, { help: () => t('cmd.carve.help') });
+      api.commands.add('CARVE', [], async () => { const r = app.run(); say(r.ok ? t(r.summary.tiles ? 'cmd.carve.tiles' : 'cmd.carve.done', r.summary) : r.message); }, { help: () => t('cmd.carve.help') });
       api.commands.add('CARVEDRAW', [], async () => { const r = app.run(); if (!r.ok) { say(r.message); return; } const dr = app.draw(); say(t('cad.draw.done', { n: dr.n })); }, { help: () => t('cmd.carvedraw.help') });
-      api.commands.add('CARVEGCODE', [], async () => { const r = app.run(); if (!r.ok) { say(r.message); return; } app.download(); say(t('cmd.gcode.done', r.summary)); }, { help: () => t('cmd.carvegcode.help') });
+      api.commands.add('CARVEGCODE', [], async () => { const r = app.run(); if (!r.ok) { say(r.message); return; } app.download(); say(t(r.summary.tiles ? 'cmd.gcode.tiles' : 'cmd.gcode.done', r.summary)); }, { help: () => t('cmd.carvegcode.help') });
     },
   };
   return host;

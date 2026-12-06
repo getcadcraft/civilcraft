@@ -8,7 +8,7 @@ keywords: high-risk task area, anti-panic, open area, central band, daylight, da
 
 ## Windows and daylight
 
-Under *Windows and daylight* type one window per line: `wall, from, width, sill, head, transmittance` in millimetres. The wall is counted from the outline: 0 is the wall from corner 0 to corner 1, 1 the next, and so on. *From* is the distance along that wall to the window's left edge, *sill* and *head* are the heights of its bottom and top. The transmittance (how much light the glass lets through, 0.7 if you leave it out) is the real figure from the glass maker. In BimCraft, picking a room fills the list from the model's windows; the model does not give a window's height, so **1.2 m is assumed**: correct it.
+Under *Windows and daylight* type one window per line: `wall, from, width, sill, head, transmittance` in millimeters. The wall is counted from the outline: 0 is the wall from corner 0 to corner 1, 1 the next, and so on. *From* is the distance along that wall to the window's left edge, *sill* and *head* are the heights of its bottom and top. The transmittance (how much light the glass lets through, 0.7 if you leave it out) is the real figure from the glass maker. In BimCraft, picking a room fills the list from the model's windows; the model does not give a window's height, so **1.2 m is assumed**: correct it.
 
 The result is the **daylight factor** on the workplane: the light inside as a percentage of the light outside, under the standard overcast sky (the CIE sky, brightest at the zenith). It gives the mean, the lowest and highest, the uniformity, the glass area and, for the light outside you choose, the lux. Type a daylight factor and the panel says how much of the room reaches it. No required value is built in: use the one your rules ask for.
 
@@ -18,11 +18,11 @@ How it was checked: with the sky law worked by hand, a window that sees the whol
 
 ## Furniture and partitions
 
-List boxes that block the direct light, one per line: `x0, y0, x1, y1, z0, z1` in millimetres (a partition is a thin tall box). A luminaire reaches a point only if the straight line between them crosses no box. Light that has bounced off the walls, floor or ceiling is **not** blocked, so behind a big box the result is a little too bright, never too dark. Points inside a box (a column) are left out of the figures.
+List boxes that block the direct light, one per line: `x0, y0, x1, y1, z0, z1` in millimeters (a partition is a thin tall box). A luminaire reaches a point only if the straight line between them crosses no box. Light that has bounced off the walls, floor or ceiling is **not** blocked, so behind a big box the result is a little too bright, never too dark. Points inside a box (a column) are left out of the figures.
 
 ## Emergency lighting
 
-Tick *Check emergency lighting*, say which luminaires are on the emergency circuit (every n-th one), what share of their rated light they give in an emergency, and draw the escape route as points. You get the lowest and highest lux on the route's centre line and the lowest lux over the open area, and ticks against three limits.
+Tick *Check emergency lighting*, say which luminaires are on the emergency circuit (every n-th one), what share of their rated light they give in an emergency, and draw the escape route as points. You get the lowest and highest lux on the route's center line and the lowest lux over the open area, and ticks against three limits.
 
 The limits (1 lx on the route, highest to lowest at most 40 to 1, 0.5 lx over the open area) are as a luminaire maker's public summary of EN 1838 gives them (January 2020, no edition named). **They were not checked against the standard and wait for a lighting engineer to confirm them.** Type your own. Only the direct light on the floor is counted. Signs, how long the batteries last and the switch-over time are not checked.
 
@@ -39,7 +39,7 @@ How it was checked: a point source of 1000 cd 3 m above the floor gives 111.1 lx
 ## Not built yet
 
 - Isolines and a 3D picture of the result.
-- Choosing luminaires from a maker's catalogue.
+- Choosing luminaires from a maker's catalog.
 - Daylight from the sun, from clear skies, or with buildings outside; glare from windows.
 - Emergency lighting signs, duration and light bounced off the room.
 

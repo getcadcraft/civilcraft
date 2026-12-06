@@ -67,10 +67,10 @@ export function followJournal(get) {
 
 /** A base and its deltas (oldest first) folded into one chunk table (Map key → string). */
 export function foldChunks(base, deltas = []) {
-  if (!base || base.kind !== BASE) throw new Error('Not a chunk copy.');
+  if (!base || base.kind !== BASE) throw new Error('Not a chunk copy.'); // i18n-ignore: developer assertion
   const m = new Map(base.chunks);
   for (const d of deltas) {
-    if (!d || d.kind !== DELTA) throw new Error('Not a chunk change.');
+    if (!d || d.kind !== DELTA) throw new Error('Not a chunk change.'); // i18n-ignore: developer assertion
     for (const [k, s] of d.set) m.set(k, s);
     for (const k of d.del) m.delete(k);
   }

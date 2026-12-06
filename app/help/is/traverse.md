@@ -2,7 +2,7 @@
 title: Slá inn hringmælingu og jafna hana með áttavitareglunni
 summary: Sláðu inn hornin í gráðum eða stefnur og vegalengdir, athugaðu hornalokun, línulokun og nákvæmni, jafnaðu með áttavitareglunni og bættu stöðvunum við sem mælipunktum eða hringnum sem lóð.
 keywords: hringmæling, lokuð hringmæling, hringur, hægri horn, baksýn, stefnur, vegalengdir, lokun, skekkja, nákvæmni, áttavitaregla, bowditch, jöfnun, mæling
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Hringmæling er röð mældra hliða: á hverri stöð er horn (eða stefna) og vegalengd að þeirri næstu. Smelltu á **Slá inn hringmælingu** undir **Hringmæling** í hægra spjaldinu þegar ekkert er valið.

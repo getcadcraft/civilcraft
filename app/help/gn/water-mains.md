@@ -2,7 +2,7 @@
 title: Redes de agua: presiones, caudales y caudal de incendio
 summary: Dibujar en el plano una red de presión con nudos, depósitos, tanques, caños, bombas y válvulas reductoras de presión; CivilCraft calcula las cargas, presiones y caudales (Hazen–Williams, redes malladas), el caudal disponible para un incendio y un día de demanda. Función de laboratorio; cada resultado necesita la verificación de un ingeniero.
 keywords: agua, red de agua, distribución de agua, red de presión, caño a presión, red mallada, hazen-williams, factor C, pérdida de carga, presión residual, caudal de incendio, hidrante, demanda, nudo, depósito, tanque, bomba, curva de bomba, válvula reductora de presión, prv, válvula de retención, período extendido, epanet, inp, velocidad
-from: df46bf6d
+from: e698139e
 ---
 
 Las redes de agua son el lado de presión de un sitio: caños que siempre están llenos, con el agua impulsada por un depósito, un tanque o una bomba. CivilCraft calcula la carga y la presión en cada nudo y el caudal en cada caño, incluidas las redes malladas donde el agua tiene más de un camino. Está en laboratorio mientras se verifica.

@@ -2,7 +2,7 @@
 title: Desain irigasi
 summary: Alat bantu hitung, bukan desain bersertifikat: sprinkler, lateral, mainline, katup, dan jalur tetes di tapak; zona yang ditemukan dari pipa; kehilangan tekanan dengan Hazen–Williams, sprinkler terburuk, debit dan tekanan terhadap pasokan, laju presipitasi, waktu operasi, cakupan, dan daftar material.
 keywords: irigasi, irrigation, sprinkler, semprotan, spray, rotor, nozel putar, rotary nozzle, bubbler, tetes, drip, dripline, emitter, katup, valve, zona, zone, stasiun, station, kontroler, controller, mainline, lateral, titik sambungan, point of connection, pasokan air, water supply, tekanan, pressure, psi, kpa, debit, flow, gpm, kehilangan gesek, friction loss, hazen williams, laju presipitasi, precipitation rate, waktu operasi, run time, cakupan, coverage, kepala ke kepala, head to head, daftar material, bill of materials
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

@@ -2,7 +2,7 @@
 title: Voimalinjojen tarkistukset
 summary: Mitä CivilCraft tarkistaa jokaisesta linjasta ja kaapelista aina ajan tasalla: selvitykset, välit, heilahdus, nosto, tukikuormat ja mitoitus, kiinnikkeet, ankkurit, perustukset, puuttuvat tiedot, liitännät, ylikuormat ja jännitehäviö.
 keywords: tarkistukset, selvitys, maavara, este, risteys, vaihevälit, eristimen heilahdus, nosto, tukikuorma, nimelliskuorma, mitoitus, perustus, ankkuri, kiinnike, poikkipalkki, jännitehäviö, ylikuorma, puuttuvat tiedot, irti
-from: e6a0da47
+from: 414c878e
 ---
 
 **Tarkistukset** kohdassa Voimalinjat-osio luettelee jokaisen ongelman: punaisella ne, jotka epäonnistuvat, ja keltaisella varoitukset. Napsauta yhtä, jolloin valitaan linja, tuki, kaapeli tai laite, jota se koskee. Epäonnistuneet tuet ja välit ympyröidään punaisella pohjakuvassa, kun työtila on auki.

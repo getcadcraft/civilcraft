@@ -2,7 +2,7 @@
 title: Vykreslení půdorysu do PDF
 summary: Vykreslete vše nebo aktuální zobrazení do vektorového PDF na standardním listu v inženýrském nebo metrickém měřítku, v barvách vrstev nebo černě.
 keywords: vykreslení, tisk, pdf, list, měřítko, formát papíru, list půdorysu, publikování, razítko, šipka severu, měřítková lišta
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} vykreslí půdorys do vektorového PDF na jeden list, s razítkem, šipkou severu a měřítkovou lištou. PDF se vytvoří v prohlížeči a stáhne; neprochází dialogem tisku prohlížeče.

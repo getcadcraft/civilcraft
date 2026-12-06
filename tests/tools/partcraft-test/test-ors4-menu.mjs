@@ -43,10 +43,13 @@ for (const a of ['bimcraft', 'takeoffcraft', 'detailcraft']) {
 // ---- the Simple layouts: File first
 const F = await import(pathToFileURL(path.join(REPO, 'public_html/assets/js/app-workspace-format.js')).href);
 const T = await import(pathToFileURL(path.join(REPO, 'public_html/assets/js/app-workspace-tools.js')).href);
-for (const a of fs.readdirSync(APPS).filter((x) => fs.existsSync(path.join(REPO, `public_html/assets/workspaces/simple-${x}.ccworkspace.json`)))) {
-  const L = F.importLayout(read(`public_html/assets/workspaces/simple-${a}.ccworkspace.json`)).layout;
-  const g = L.blocks.find((b) => b.block === 'toolbox').tools.groups[0];
-  ok(g.id === 'file' && g.tools[0] === 'file.new' && g.tools.includes('file.save') && g.tools.some((t) => /^file\.open/.test(t)), `simple-${a}: File (New, Open, Save) is first`);
+// Simple is one file for every app since 2026-12-03: a tool list per app under toolbox.tools.byApp
+{ const byApp = F.importLayout(read('public_html/assets/workspaces/simple.ccworkspace.json')).layout.blocks.find((b) => b.block === 'toolbox').tools.byApp;
+  ok(Object.keys(byApp).length === 8, 'simple: a tool list for each of the eight apps');
+  for (const [a, list] of Object.entries(byApp)) {
+    const g = list.groups[0];
+    ok(g.id === 'file' && g.tools[0] === 'file.new' && g.tools.includes('file.save') && g.tools.some((t) => /^file\.open/.test(t)), `simple (${a}): File (New, Open, Save) is first`);
+  }
 }
 
 // ---- the engine's opt-in fields

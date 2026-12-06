@@ -2,7 +2,7 @@
 title: Khu vực trồng: bãi cỏ, luống, đồng cỏ, cây phủ đất
 summary: Khu vực trồng là đối tượng có cấu tạo lớp (đất mặt, lớp phủ, màng chống cỏ, viền), hỗn hợp cây và cao độ hoàn thiện tùy chọn; chúng tự cắt quanh lát nền, tường và bậc thang, và cho diện tích thực, khối lượng, chiều dài viền và số lượng cây.
 keywords: khu vực trồng, bãi cỏ, cỏ, luống, bồn, đồng cỏ, cây phủ đất, đất mặt, lớp phủ, màng, vải chống cỏ, viền, cao độ hoàn thiện, khối lượng, diện tích thực, cắt
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Areas}} trong nhóm Cảnh quan vẽ một **bãi cỏ**, **luống trồng**, **đồng cỏ** hoặc **cây phủ đất**: nhấn các góc của nó rồi nhấn {{key:Enter}}. Luống hoặc cây phủ đất ban đầu được lấp đầy bằng cây đã chọn trong mục Cây trồng; bãi cỏ không có cây.

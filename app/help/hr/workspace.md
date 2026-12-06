@@ -2,7 +2,7 @@
 title: Zaslon, dio po dio
 summary: Obilazak svake trake i ploče u CivilCraftu po nazivu na zaslonu, od alatne trake do statusne trake.
 keywords: sučelje, zaslon, alatna traka, ploče, svojstva, statusna traka, prikaz profila, raspored, obilazak, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft ima jedan zaslon. Nema kartica ni layouta. Bočne ploče se mogu pomicati, odvajati ili staviti u vlastiti prozor: vidi [Raspored ploča i drugi monitor](common:arrange-panels). Odozgo prema dolje i slijeva nadesno:

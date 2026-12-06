@@ -2,7 +2,7 @@
 title: Preletne poti vozil
 summary: Vozite vozilo s tremi prikolicami največ po karakteristični črti ali trasi, naprej ali vzvratno, ter poglejte površino, ki jo preleti, poti koles, krmiljenje in mesto, kjer se prikolica zaloma.
 keywords: preletna pot, pot zavijanja, sledenje vozila, predloga zavijanja, projektno vozilo, tovornjak, avtobus, prikolica, polprikolica, vzvratna vožnja, zalomitev, členitev, zaklep krmiljenja, odmik zadnjih koles, pot koles, nakladalna rampa, polmer zavijanja
-from: 8caafb8a
+from: b5632960
 ---
 
 Preletna pot pelje vozilo po črti in prikaže tla, čez katera se premika njegovo telo. Uporabite jo za preverjanje, ali tovornjak lahko zavije v ovinku, doseže nakladalno rampo ali vzvratno postavi prikolico na mesto, ne da bi zapustil tlakovano površino.

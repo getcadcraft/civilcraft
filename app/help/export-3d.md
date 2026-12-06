@@ -18,9 +18,9 @@ The 3D view exports what it shows as a 3D model another program can open: a 3D v
 
 | | GLB | OBJ |
 |---|---|---|
-| Surfaces | Meshes with normals and the band or surface colours | Meshes with normals (no colours) |
+| Surfaces | Meshes with normals and the band or surface colors | Meshes with normals (no colors) |
 | Pipes and structures | Round meshes, problem ones in red | Round meshes |
-| Contours, breaklines, alignments, ticks, corridor and pad lines | Lines, each set in its colour | Line records (`l`) |
+| Contours, breaklines, alignments, ticks, corridor and pad lines | Lines, each set in its color | Line records (`l`) |
 | Survey points | Points | Point records (`p`) |
 
 Each set keeps its name ("Existing ground", "Pipes", "Major contours" and so on), so you can hide or style it in the other program.

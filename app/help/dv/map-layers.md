@@ -2,7 +2,7 @@
 title: ޕްލޭނުގެ ދަށުން މެޕް ލޭޔަރތައް ފެންނަން ދިނުން
 summary: ޖިއޮރެފަރެންސް ކުރެވުނު ފޮޓޯއެއް، މެޕް ޓައިލްސް، WMS ނުވަތަ WMTS ސާވަރ ނުވަތަ މެޕް ސަރވިސް ޕްލޭނުގެ ދަށުން ސައިޓް ކޮންޓެކްސްޓަކަށް ބާއްވާ، އިންޓަނެޓް ސެޓިންގާއި އޯޕަސިޓީ، ޢަމަލު ކުރުން އަދި އެޓްރިބިއުޝަން ހިމެނޭގޮތުން.
 keywords: map layers, basemap, base map, background, aerial, orthophoto, imagery, satellite, raster, world file, pgw, jgw, tfw, wld, geotiff, georeferenced image, xyz, tiles, slippy map, wms, wmts, getcapabilities, map service, rest, mapserver, imageserver, usgs, national map, attribution, opacity
-from: 32d7718e
+from: 78d2f37f
 ---
 
 މެޕް ލޭޔަރތައް ތިބާގެ ޑިޒައިނުގެ ދަށުން ފެންނަ ފޮޓޯތަކެވެ: ވޯލްޑް ފައިލާއެކު އެރިއަލް ފޮޓޯއެއް، ނުވަތަ އިންޓަނެޓުގެ ސާވަރތަކުން މެޕްތައް. އެއީ ސައިޓް ކޮންޓެކްސްޓަށް ސްކްރީނުގައި ފެންނަ ފަދަ ފެންނާކަމަށް **ނޫން**: PDF ޕްލޮޓްތަކާއި، DXF ނުވަތަ DWG އެކްސްޕޯޓުތަކާއި، ނުވަތަ 3D ވިއުގައި ނޫން.

@@ -10,7 +10,11 @@ keywords: not built, limits, 5 axis, lathe, tool library, simulation, nesting, t
 
 - **Letters from text.** Router carving carves outlines, and CadCraft has no command to turn text into outlines yet, so text in a drawing is not carved. Bring letters in as outlines (for example a DXF or SVG where the text was converted to curves in the program that made it) or draw them.
 - **Picture to outline.** It does not trace a picture into vector shapes; for a picture use a relief.
+- **Inlays with an end mill, and inlays over a curved surface.** Inlay works with a V-bit on a flat board: straight-sided inlays cut with an end mill and inlays on a curved surface are not built.
+- **Tiles for an inlay, and a tile edge that goes round the shapes.** Inlays are not tiled, and a tile is cut straight at its edge.
 - **A tool library.** You type the bit each time; the settings are kept.
+- **Running or jogging the machine from the panel.** The bit-change lines are written into the file; the panel does not move the machine, so you jog and press resume on your controller.
+- **A fixed tool setter, and probing X and Y.** Only a touch plate for Z, set again at each bit change; stored bit lengths and finding an edge or a corner are not built.
 - **Real machine limits.** The preview and the check model the cutter's shape and the program's text, not your machine's acceleration, spindle power or the tip radius of a real V-bit.
 - **Two-sided work, 4 and 5 axis, lathe.** Not built.
 - **Tabs and holding down, lead-in and lead-out arcs, ramping.** Cuts plunge at the plunge feed.

@@ -134,7 +134,7 @@ export async function runMeshFacesTests({ ok, section, near, oc = null, M = null
     ok(x.res.status === 'ok' && near(x.r.stats.volume, 125000 - 0.5 * 5 * 5 * Math.tan(Math.PI / 6) * 50, 1e-6), 'distance 5 at 30°: the other leg 5·tan 30°, exactly');
     x = run('fillet', top, { r: 5 });
     const mitre = 125000 - 4 * q(5) * 50 + 4 * 125 * (5 / 3 - Math.PI / 2);
-    ok(x.res.status === 'ok' && /mitred/.test(x.res.warning || '') && Math.abs(x.r.stats.volume - mitre) / (125000 - mitre) < 0.01, `all four top edges: mitred where they meet (the note says so), ${(125000 - x.r.stats.volume).toFixed(3)} removed vs ${(125000 - mitre).toFixed(3)}`);
+    ok(x.res.status === 'ok' && /mitered/.test(x.res.warning || '') && Math.abs(x.r.stats.volume - mitre) / (125000 - mitre) < 0.01, `all four top edges: mitred where they meet (the note says so), ${(125000 - x.r.stats.volume).toFixed(3)} removed vs ${(125000 - mitre).toFixed(3)}`);
     ok(run('fillet', top.slice(0, 1), { r: 5, r2: 8 }).res.status === 'error' && /changes along the edge/.test(run('fillet', top.slice(0, 1), { r: 5, r2: 8 }).res.message), 'a variable radius is refused in words (exact kernel only)');
     // a concave edge: the inside corner of an L adds material
     const L = P.newPart('L'); const sk = S.newSketch();

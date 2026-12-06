@@ -2,7 +2,7 @@
 title: GIS 데이터 가져오기
 summary: 셰이프파일, GeoJSON, GeoPackage를 GIS 레이어로 프로젝트에 가져오고, 올바른 좌표계를 통해 배치하며, 속성을 확인하고, 지표면에 사용합니다.
 keywords: gis, 레이블, 피처 레이블, 평면 속성, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, 가져오기, 레이어, 속성, 좌표계, epsg, 위도, 경도, 등고선, 필지, 단절선, 경계
-from: f6b235cc
+from: 075a80cb
 ---
 
 시·군청 GIS 부서는 현장 맥락 정보를 GIS 파일로 제공합니다. 필지, 통행권, 등고선, 유틸리티, 측량 기준점이 그 예입니다. CivilCraft는 이 중 세 종류를 **GIS 레이어**로 열며, 이 레이어는 평면에서 디자인 아래에 놓입니다.

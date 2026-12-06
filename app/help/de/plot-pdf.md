@@ -2,7 +2,7 @@
 title: Den Plan als PDF plotten
 summary: Alles oder die aktuelle Ansicht als Vektor-PDF auf einem Standardblatt im technischen oder metrischen Maßstab plotten, in Layerfarben oder Schwarz.
 keywords: plotten, drucken, PDF, Blatt, Maßstab, Papierformat, Planblatt, veröffentlichen, Schriftfeld, Nordpfeil, Maßstabsleiste
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} plottet den Plan als Vektor-PDF auf ein Blatt, mit einem Schriftfeld, einem Nordpfeil und einer Maßstabsleiste. Die PDF wird im Browser erstellt und heruntergeladen; sie läuft nicht über den Druckdialog des Browsers.

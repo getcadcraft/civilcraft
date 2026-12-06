@@ -22,6 +22,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import crypto from 'node:crypto';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BASE = 'https://getcadcraft.com';
@@ -33,6 +34,15 @@ const SHOTS = opt('--shots', path.join(ROOT, 'tmp/shots/addons-loader'));
 fs.mkdirSync(SHOTS, { recursive: true });
 const idx = JSON.parse(fs.readFileSync(path.join(DIR, 'index.json'), 'utf8'));
 let pass = 0, fail = 0;
+// PERF.58 (2026-12-05): the package route answers ?format=bin with the binary form (made here from the signed JSON file the same way core/classes/AddonPackages.php
+// binaryFromJson does) while binMode is 'bin', and with the plain JSON (what an old server does) while it is 'json'; pkgReqs is the request log.
+const mkBin = (raw) => {
+  const j = JSON.parse(raw.toString('utf8'));
+  const files = Object.entries(j.files).map(([path, b64]) => [path, Buffer.from(b64, 'base64')]);
+  const head = Buffer.from(JSON.stringify({ format: j.format, version: 2, jsonSha256: crypto.createHash('sha256').update(raw).digest('hex'), manifest: j.manifest, ...(j.signature ? { signature: j.signature } : {}), files: files.map(([path, b]) => ({ path, size: b.length })) }));
+  const len = Buffer.alloc(4); len.writeUInt32BE(head.length);
+  return Buffer.concat([Buffer.from([0x43, 0x43, 0x41, 0x50, 2]), len, head, ...files.map(([, b]) => b)]);
+};
 const ok = (c, m, extra = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (extra ? ' — ' + extra : '')); } };
 const admin = (cmd) => JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', 'tools/addons-test/admin.php', cmd], { cwd: ROOT }).toString().trim().split('\n').pop());
 
@@ -54,6 +64,8 @@ async function runApp(app) {
   const ids = [...mine.map((i) => i.id), ...(withDemo ? ['engine-demo'] : [])];
   let version = 1;            // which signed version the "server" lists
   let corrupt = null;         // id whose download is damaged
+  let binMode = 'bin';        // what /pkg/… answers to ?format=bin: 'bin' (the new server) or 'json' (an old one)
+  const pkgReqs = [];
   const itemFor = (i) => { const v = version === 2 && i.v2 ? i.v2 : i.v1; return { id: i.id, kind: 'addon', class: 'code', name: i.name, needs: [], source: 'account', pin: 'none', size_bytes: v.size, available: true, how: 'download', why: '', firstParty: true, channel: 'stable',
     package: { url: `/pkg/${i.id}-${v.version}.json`, version: v.version, sha256: v.sha256, size: v.size, permissions: v.permissions } }; };
   const items = () => [
@@ -91,6 +103,8 @@ async function runApp(app) {
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: '' });
       let body = fs.readFileSync(f);
       if (corrupt && m[1].startsWith(corrupt + '-')) { body = Buffer.from(body); body[body.length - 20] ^= 1; }
+      pkgReqs.push(p + u.search + ' → ' + (u.searchParams.get('format') === 'bin' && binMode === 'bin' && !(corrupt && m[1].startsWith(corrupt + '-')) ? 'bin' : 'json'));
+      if (u.searchParams.get('format') === 'bin' && binMode === 'bin' && !(corrupt && m[1].startsWith(corrupt + '-'))) return route.fulfill({ status: 200, contentType: 'application/vnd.cadcraft.addon', body: mkBin(body) });
       return route.fulfill({ status: 200, contentType: 'application/json', body });
     }
     return route.continue();
@@ -124,6 +138,8 @@ async function runApp(app) {
 
   // the whole set at once
   const got = await page.evaluate(async (ids) => { const r = await window.ccAddonsAccount.ensureMany(ids); return { ok: r.ok, reason: r.reason, installed: r.installed }; }, ids);
+  const binAsked = pkgReqs.filter((x) => x.endsWith('→ bin')).length;
+  ok(got.ok && binAsked >= ids.length && !pkgReqs.slice(-ids.length * 2).some((x) => !x.includes('format=bin')), app + ': every package was asked for with ?format=bin and answered in the binary form (' + binAsked + ' binary answers; request log: ' + pkgReqs.slice(-3).join(' | ') + ')');
   ok(got.ok && got.installed.length >= ids.length, app + ': ' + ids.length + ' signed packages (+ engine) fetched, hash and signature checked, installed together', JSON.stringify(got).slice(0, 300));
   const stored = await page.evaluate(async () => (await window.ccAddons.loader.packages.list()).map((p) => ({ id: p.id, v: p.manifest.version, imports: p.manifest.imports || null })));
   ok(mine.every((i) => stored.some((s) => s.id === i.id && s.v === i.v1.version)), app + ': every package is in the loader’s store at the first version', JSON.stringify(stored.map((s) => s.id + '@' + s.v)));
@@ -155,6 +171,8 @@ async function runApp(app) {
 
   // an update with a second signed version
   version = 2;
+  binMode = 'json';           // the update goes through the forced fallback: the server ignores ?format=bin and answers JSON
+  pkgReqs.length = 0;
   await page.evaluate(() => window.ccAddonsAccount.sync());
   await page.click(set + ' button:has-text("Check for updates")');
   await page.waitForFunction((s) => /Update all together/.test(document.querySelector(s).textContent), set, { timeout: 20000 }).catch(() => {});
@@ -166,6 +184,8 @@ async function runApp(app) {
   ok(/Updated \d+ together/.test(await page.textContent(set)), app + ': "Update all together" installs the second versions as one set', (await page.textContent(set)).slice(-120));
   const v2stored = await page.evaluate(async () => Object.fromEntries((await window.ccAddons.loader.packages.list()).map((p) => [p.id, p.manifest.version])));
   ok(mine.every((i) => v2stored[i.id] === i.v2.version), app + ': the store now holds the second versions', JSON.stringify(v2stored));
+  ok(pkgReqs.length >= mine.length && pkgReqs.every((x) => x.includes('format=bin') && x.endsWith('→ json')), app + ': forced fallback: ?format=bin was asked, the server answered JSON, and the update installed from it (' + pkgReqs.slice(0, 2).join(' | ') + ')');
+  binMode = 'bin';
   await boot();
   const run2 = await states(mine.map((i) => i.id));
   ok(mine.every((i) => run2[i.id] && run2[i.id].state === 'active' && run2[i.id].version === i.v2.version), app + ': after a reload the loader runs the second versions', JSON.stringify(run2));

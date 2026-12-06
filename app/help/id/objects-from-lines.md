@@ -2,7 +2,7 @@
 title: Objek dari garis, tetap tertaut
 summary: Buat perkerasan, area tanaman, bedengan, pagar hidup, jalur, dinding, kerb, tangga, rampa, platform, parit, atau garis fitur dari sebuah garis; objek ikut bergerak saat garis berpindah, sampai Anda memutus tautannya.
 keywords: dari garis, garis, DWG, DXF, tautan, tertaut, ikuti, regenerasi, putuskan tautan, garis fitur, garis fitur dari garis, lapisan impor, garis besar, supercad studio, garis gambar
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Dari garis}} (Lanskap › {{ui:Lainnya}}): klik garis fitur, atau garis atau garis besar dari lapisan DWG/DXF yang diimpor. Garis tertutup dapat membuat perkerasan, rumput, bedengan tanaman, padang rumput, penutup tanah, bedengan, atau platform; garis terbuka membuat jalur, dinding, kerb, tangga (titik pertama dan terakhirnya), rampa, pagar hidup, atau parit. Keduanya dapat membuat **garis fitur**, kecuali garis fitur itu sendiri.

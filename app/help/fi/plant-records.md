@@ -2,7 +2,7 @@
 title: Kasvitietueet, lajikkeet ja toimitettavat koot
 summary: Projektisi oma kasviluettelo taulukkona: lajikkeet, toimitettavat koot (astia, juuripaakku, rungon ympärysmitta, vapaa runko), tiheys, eritelmämuistiinpanot, CSV sisään ja ulos. Jokainen sijoitettu kasvi nimeää kokonsa. Kasvisymbolit mittakaavan mukaan sekä omat symbolit ja 3D-mallit.
 keywords: kasvitaulukko, kasvitietokanta, lajike, muunnos, toimitettava koko, astia, juuripaakku, paljasjuurinen, rungon ympärysmitta, vapaa runko, tiheys, neliömetriä kohden, eritelmä, eritelmämuistiinpanot, kasvisymboli, lohko, oma symboli, 3D-kasvi, yksityiskohtataso, mittakaava
-from: 12251beb
+from: 45a1647d
 ---
 
 Avaa {{ui:Kasvitaulukko}} Maisema-ryhmän {{ui:Lisää}}-valikosta tai Kasvit-osiosta. Jokainen rivi on tietue tämän projektin omassa luettelossa (kasviluettelon tietue kopioituu, kun lisäät sen). Jokainen muokkaus tarkistetaan kuten tuotu tiedosto, ja se on yksi kumoamisvaihe.

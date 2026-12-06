@@ -2,7 +2,7 @@
 title: Kuwentahin ang sanitary design flow at suriin ang sewer
 summary: Ilagay ang mga tao at lugar na pumapasok sa bawat manhole ng sanitary network; idinadagdag ito ng CivilCraft pababa ng network, kinukuwenta ang peak flow gamit ang peaking factor at infiltration, at sinusuri ang kapasidad at bilis ng bawat pipe.
 keywords: sanitary, sewer, sanitary sewer, wastewater, design flow, peak flow, peaking factor, harmon, babbitt, infiltration, population, per capita, percent full, self-cleansing, velocity, pipe sizing, design sheet
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Gumagana ang sanitary design flow sa [pipe network](topic:pipe-network) kapag ang {{ui:Type}} nito ay {{ui:Sanitary}}. Kapag walang napili, ang kanang panel ay nagpapakita ng **Sanitary design flows** kung saan ang storm network ay nagpapakita ng storm drainage.

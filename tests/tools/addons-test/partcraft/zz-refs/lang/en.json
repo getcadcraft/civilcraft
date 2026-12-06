@@ -1,0 +1,17 @@
+{
+  "group": "zz refs",
+  "rod": "Edge rod",
+  "rod.edge": "Edge",
+  "rod.radius": "Radius (mm)",
+  "rod.missing": "The edge is gone: pick it again.",
+  "rod.none": "Pick an edge first.",
+  "pad": "Face pad",
+  "pad.face": "Face",
+  "pad.height": "Height (mm)",
+  "pad.none": "Pick a face first.",
+  "pad.missing": "The face is gone: pick it again.",
+  "dot": "Corner peg",
+  "dot.corner": "Corner",
+  "dot.none": "Pick a corner first.",
+  "dot.missing": "The corner is gone: pick it again."
+}

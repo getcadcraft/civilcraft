@@ -39,6 +39,7 @@ export const LAYERS = [
   { name: 'C-GRAD-DAYL', token: 'magenta', aci: 6, get label() { return t('scene.layer.dayl'); } },
   { name: 'C-GRAD-SLOP', token: 'magenta', aci: 6, get label() { return t('scene.layer.gradslop'); } },
   { name: 'C-GRAD-FEAT', token: 'green', aci: 3, get label() { return t('scene.layer.feat'); } },
+  { name: 'C-GRAD-CONS', token: '#7b3fb8', aci: 200, get label() { return t('scene.layer.cons'); } },   // 0.13 FX.800 construction elements (features-ui.js adds them, dashed; left out of sheets and exports unless asked)
   { name: 'C-ROAD-SWPT', token: 'orange', aci: 30, get label() { return t('scene.layer.swpt'); } },   // 0.6 WL.28 swept paths (swept-ui.js adds them)   // 0.4 V14 feature lines (features-ui.js adds them)
   { name: 'V-PROP', token: 'ink2', aci: 7, get label() { return t('scene.layer.prop'); } },   // 0.4 V21 parcels (parcels-ui.js adds them)
   { name: 'V-PROP-TEXT', token: 'ink2', aci: 7, get label() { return t('scene.layer.proptext'); } },
@@ -50,6 +51,19 @@ export const LAYERS = [
   { name: 'C-STRM-TEXT', token: 'blue', aci: 5, get label() { return t('scene.layer.strmtext'); } },
   { name: 'C-STRM-PROB', token: 'red', aci: 1, get label() { return t('scene.layer.prob'); } },
 ];
+
+/** 0.13 FX.800: the plan's view attributes. The layer of construction elements and the layer of dimension-type labels (measure-tools.js LAYER,
+ *  C-ANNO-LABL: spot, station and slope labels). Kept as strings here so scene.js stays free of the label module. */
+export const CONSTRUCTION_LAYER = 'C-GRAD-CONS';
+export const DIMENSION_LAYER = 'C-ANNO-LABL';
+/** The scene with what the view attributes switch off taken out: { construction, text, dimensions } (false = off; absent = on).
+ *  `construction` = construction elements; `text` = every text item except the dimension labels; `dimensions` = the layer of dimension labels
+ *  (text and their lines). Returns the same scene object, its items filtered (screen, PDF, DXF and DWG draw from it). */
+export function applyViewAttributes(scene, { construction = true, text = true, dimensions = true } = {}) {
+  if (construction && text && dimensions) return scene;
+  scene.items = scene.items.filter((it) => !(it.layer === CONSTRUCTION_LAYER && !construction) && !(it.layer === DIMENSION_LAYER && !dimensions) && !(it.kind === 'text' && it.layer !== DIMENSION_LAYER && !text));
+  return scene;
+}
 
 /** 0.11 (the cap lifted): from this many survey points the plan scene holds them as one 'points' item (below it, one 'point' item each, as before). */
 export const POINTS_ITEM_FROM = 2e6;
@@ -72,7 +86,7 @@ export function planScene(state, { mmPerUnit = 1, show = {} } = {}) {
   const sf = state.surface;
 
   if (sf && S.triangles) {
-    const E = sf.edges(), { X, Y, ox, oy } = sf;
+    const E = state.edgesOf ? state.edgesOf(sf) : sf.edges(), { X, Y, ox, oy } = sf;   // edgesOf: FX.776, a clip boundary's step left out
     for (let i = 0; i < E.length; i += 2) items.push({ layer: 'C-TOPO-TINN', kind: 'poly', pts: [{ x: X[E[i]] + ox, y: Y[E[i]] + oy }, { x: X[E[i + 1]] + ox, y: Y[E[i + 1]] + oy }] });
   }
   if (sf && S.outline) for (const loop of sf.outline()) items.push({ layer: 'C-TOPO-BNDY', kind: 'poly', pts: loop, closed: true });
@@ -106,7 +120,8 @@ export function planScene(state, { mmPerUnit = 1, show = {} } = {}) {
     if (S.pointLabels) items.push({ layer: 'V-NODE-TEXT', kind: 'text', x: p.x + 1.2 * unitPerMm, y: p.y + 0.4 * unitPerMm, rot: 0, mm: 1.5, align: 'left', text: p.n + (S.pointLabelText !== 'n' && p.z !== null ? '  ' + fixed(p.z, 2) : '') + (S.pointLabelText === 'nzd' && p.d ? '  ' + p.d : '') });
   }
   if (S.pads) for (const pd of state.pads || []) {
-    items.push({ layer: 'C-GRAD-PADS', kind: 'poly', pts: pd.pts, closed: true, elev: pd.z });
+    if (pd.outlineRuns) { for (const run of pd.outlineRuns) items.push({ layer: 'C-GRAD-PADS', kind: 'poly', pts: run, elev: pd.z }); }   // FX.776: a clipped pad's outline, cut at the clip edge
+    else items.push({ layer: 'C-GRAD-PADS', kind: 'poly', pts: pd.pts, closed: true, elev: pd.z });
     if (pd.daylight?.length) {
       if (pd.daylightRuns) for (const run of pd.daylightRuns) items.push({ layer: 'C-GRAD-DAYL', kind: 'poly', pts: run, z: true });   // 0.12 #2167: the parts not under another object
       else items.push({ layer: 'C-GRAD-DAYL', kind: 'poly', pts: pd.daylight, closed: true, z: true });
@@ -126,9 +141,30 @@ export function planScene(state, { mmPerUnit = 1, show = {} } = {}) {
     }
     for (const sec of c.sections || []) for (const side of ['L', 'R']) { const q = sec[side]; if (q && Math.hypot(q[3].x - q[2].x, q[3].y - q[2].y) > 1e-6) items.push({ layer: 'C-GRAD-SLOP', kind: 'poly', pts: [q[2], q[3]] }); }
     for (const line of c.returns || []) items.push({ layer: 'C-ROAD-CORR', kind: 'poly', pts: line, z: true });   // 0.12 SU.1937c: the curb returns of a junction
+    // 0.13 WB.10: a template point under a control is noted where its first controlled section stands (a small cross and its name)
+    for (const k of c.controls || []) {
+      for (const sec of c.sections || []) {
+        const q = sec.det?.[k.side]?.find((x) => x.code === k.code && x.ctl);
+        if (!q) continue;
+        const m = 1.2 * unitPerMm;
+        items.push({ layer: 'C-ROAD-CORR', kind: 'poly', pts: [{ x: q.x - m, y: q.y - m }, { x: q.x + m, y: q.y + m }] });
+        items.push({ layer: 'C-ROAD-CORR', kind: 'poly', pts: [{ x: q.x - m, y: q.y + m }, { x: q.x + m, y: q.y - m }] });
+        items.push({ layer: 'C-ROAD-CORR', kind: 'text', x: q.x + 2 * m, y: q.y, rot: 0, mm: 1.8, align: 'left', middle: true, text: t(k.type === 'a' ? 'pc.plan.a' : 'pc.plan.s', { code: k.code }) });
+        break;
+      }
+    }
   }
   if (S.alignments) for (const a of state.alignments || []) {
     const al = a.alignment;
+    if (a.offset && al?.ok) {   // 0.13 WB.11: an offset alignment: its line and its name; its stationing is the parent's, drawn on the parent
+      for (const e of al.elements) {
+        if (e.type === 'line') items.push({ layer: 'C-ROAD-CNTR', kind: 'poly', pts: [e.p0, e.p1] });
+        else { const a1 = e.a0 + (e.ccw ? e.delta : -e.delta); items.push({ layer: 'C-ROAD-CNTR', kind: 'arc', c: e.c, r: e.r, a0: e.ccw ? e.a0 : a1, a1: e.ccw ? a1 : e.a0 }); }
+      }
+      const q0 = al.pointAt(al.start);
+      items.push({ layer: 'C-ROAD-CNTR', kind: 'text', x: q0.x - Math.cos(q0.dir) * 3 * unitPerMm, y: q0.y - Math.sin(q0.dir) * 3 * unitPerMm, rot: 0, mm: 1.8, align: 'right', middle: true, text: a.name });
+      continue;
+    }
     if (!al?.ok) {
       if (a.pis?.length >= 2) items.push({ layer: 'C-ROAD-CNTR', kind: 'poly', pts: a.pis, dashed: true });
       continue;

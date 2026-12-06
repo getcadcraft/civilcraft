@@ -9,7 +9,7 @@
 /** Vehicle categories, Table [2.2.a] (OJ L 168/6). Category 5 (open) has no coefficients in Appendix F. */
 export const CATEGORIES = {
   1: { name: 'Light motor vehicles', description: 'Passenger cars, delivery vans ≤ 3,5 tons, SUVs, MPVs including trailers and caravans', approval: 'M1 and N1' },
-  2: { name: 'Medium heavy vehicles', description: 'Medium heavy vehicles, delivery vans > 3,5 tons, buses, motorhomes, etc. with two axles and twin tyre mounting on rear axle', approval: 'M2, M3 and N2, N3' },
+  2: { name: 'Medium heavy vehicles', description: 'Medium heavy vehicles, delivery vans > 3,5 tons, buses, motorhomes, etc. with two axles and twin tire mounting on rear axle', approval: 'M2, M3 and N2, N3' },
   3: { name: 'Heavy vehicles', description: 'Heavy duty vehicles, touring cars, buses, with three or more axles', approval: 'M2 and N2 with trailer, M3 and N3' },
   '4a': { name: 'Powered two-wheelers: mopeds', description: 'Two-, Three- and Four-wheel Mopeds', approval: 'L1, L2, L6' },
   '4b': { name: 'Powered two-wheelers: motorcycles', description: 'Motorcycles with and without sidecars, Tricycles and Quadricycles', approval: 'L3, L4, L5, L7' },
@@ -62,7 +62,7 @@ export const F4 = {
   'sma-nl8': S('SMA-NL8', 40, 80, [6.0, 0.3, 0.3, 0.0, -0.6, -1.2, -0.7, -0.7], -1.4, Z, 0, Z, 0),
   'brushed-concrete': S('Brushed down concrete', 70, 120,
     [8.2, -0.4, 2.8, 2.7, 2.5, 0.8, -0.3, -0.1], 1.4, [0.3, 4.5, 2.5, -0.2, -0.1, -0.5, -0.9, -0.8], 5.0, [0.2, 5.3, 2.5, -0.2, -0.1, -0.6, -1.0, -0.9], 5.5),
-  'brushed-concrete-optimised': S('Optimised brushed down concrete', 70, 80,
+  'brushed-concrete-optimised': S('Optimized brushed down concrete', 70, 80,
     [-0.2, -0.7, 1.4, 1.2, 1.1, -1.6, -2.0, -1.8], 1.0, [-0.7, 3.0, -2.0, -1.4, -1.8, -2.7, -2.0, -1.9], -6.6, [-0.5, 4.2, -1.9, -1.3, -1.7, -2.5, -1.8, -1.8], -6.6),
   'broomed-concrete': S('Fine broomed concrete', 70, 120,
     [8.0, -0.7, 4.8, 2.2, 1.2, 2.6, 1.5, -0.6], 7.6, [0.2, 8.6, 7.1, 3.2, 3.6, 3.1, 0.7, 0.1], 3.2, [0.1, 9.8, 7.4, 3.2, 3.1, 2.4, 0.4, 0.0], 2.0),

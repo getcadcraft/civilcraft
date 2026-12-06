@@ -2,7 +2,7 @@
 title: Unit, stesen dan format nombor
 summary: Projek kaki dan meter, cara stesen, kecerunan, cerun sisi, bearing, luas, isipadu dan saiz paip ditulis dan ditaip, serta apa yang berlaku apabila unit ditukar.
 keywords: taip panjang, aritmetik, kalkulator, hasil tambah, pecahan, kaki dan inci, 4+7/16, unit, kaki, US survey feet, meter, metrik, imperial, format stesen, stesen, kecerunan, peratus, cerun sisi, h:v, bearing, yard padu, diameter
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Unit projek

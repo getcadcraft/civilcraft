@@ -2,7 +2,7 @@
 title: Ievadīt poligonu un izlīdzināt to ar kompasa likumu
 summary: Ievadiet lauka leņķus vai rumbus un attālumus, pārbaudiet leņķisko un lineāro slēgumu un precizitāti, izlīdziniet ar kompasa likumu un pievienojiet punktus kā uzmērījuma punktus vai cilpu kā zemesgabalu.
 keywords: poligons, slēgts poligons, cilpa, leņķi pa labi, atpakaļskats, rumbi, attālumi, slēgums, neslēgums, precizitāte, kompasa likums, Bauditča, izlīdzināšana, uzmērīšana
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Poligons ir izmērītu posmu virkne: katrā punktā leņķis (vai rumbs) un attālums līdz nākamajam. Noklikšķiniet uz **Ievadīt poligonu** zem **Poligons** labajā panelī, kad nekas nav atlasīts.

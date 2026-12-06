@@ -2,7 +2,7 @@
 title: Vattenledningar: tryck, flöden och brandflöde
 summary: Rita ett tryckledningsnät med noder, reservoarer, tankar, ledningar, pumpar och tryckreducerventiler i planen; CivilCraft beräknar tryckhöjderna, trycken och flödena (Hazen–Williams, maskade nät), flödet som finns tillgängligt för en brand och ett dygns förbrukning. En labbfunktion; varje resultat behöver en ingenjörs kontroll.
 keywords: vatten, vattenledning, vattenfördelning, tryckledningsnät, tryckledning, maskat nät, hazen-williams, C-faktor, tryckförlust, restryck, brandflöde, brandpost, förbrukning, nod, reservoar, tank, pump, pumpkurva, tryckreducerventil, prv, backventil, utökad period, epanet, inp, hastighet
-from: df46bf6d
+from: e698139e
 ---
 
 Vattenledningar är tryckdelen av en plats: rör som alltid är fulla, med vatten som pressas fram av en reservoar, en tank eller en pump. CivilCraft beräknar tryckhöjden och trycket i varje nod och flödet i varje ledning, även i maskade nät där vattnet har fler än en väg att gå. Den finns i labbet medan den kontrolleras.

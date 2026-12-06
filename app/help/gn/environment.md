@@ -2,7 +2,7 @@
 title: Sombra, rendimiento solar y confort al aire libre
 summary: Estudiá sombra edificio masas oguerékova día térã estación-pe, eicha animación, kuánto electricidad paneles solares techo ha pared-pe typical año-pe oguahẽta, mba'éichapa confortable calle edificio-pe (UTCI), ha peteĩ viento peatonal confort ojehechakuaáva.
 keywords: estudio de sombra, sombra, horas de sol, animación, solar, PV, fotovoltaico, paneles, rendimiento, kWh, EPW, archivo de clima, UTCI, confort térmico, confort al aire libre, estrés por calor, viento
-from: 96e7af4d
+from: b7480f1d
 ---
 
 **Environment** sección oĩ **Horas de sol** ruguére masa **Propiedades**-pe. Oipuru masas edificio-kuéra ojapo haguéicha.

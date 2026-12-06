@@ -134,6 +134,25 @@ ok(rn.ok && rn.problems.some((q) => q.code === 'noground'), 'without ground it l
   const en = JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8'));
   ok(['pk.r.uk', 'pk.r.au', 'pk.r.eu', 'pk.tables.unread', 'pk.p.region.unread', 'pk.p.nostreet'].every((k) => en[k]), 'the words are in en.json');
 }
+// ---- 0.13 FX.720 P7: UK bays from the cited sizes (Surrey County Council, Healthy Streets for Surrey 10.4; Buckinghamshire Council Blue Badge Table 13)
+{
+  const LR = await import(pathToFileURL(path.join(REPO, 'lib/landscape/parking-regions.js')).href);
+  const S = LR.REGIONS['uk-surrey'], B = LR.REGIONS['uk-bucks'], cite = (id, f) => LR.citedFor(id, f);
+  ok(S.stall.w === 2.4 && S.stall.l === 4.8 && S.stall.parallelW === 2.0 && S.stall.parallelL === 6.0 && S.accessibleStall.w === 2.8 && S.accessibleStall.l === 4.8 && S.accessibleStall.aisleW === 1.2, 'uk-surrey holds the cited sizes: 2.4 x 4.8, parallel 2.0 x 6.0, disabled 2.8 x 4.8 with 1.2 m shared');
+  ok(S.extra.echelon.accessible.w === 3.6 && S.extra.echelon.accessible.l === 5.0 && S.extra.parallelAccessible.w === 2.7 && S.extra.parallelAccessible.l === 6.6 && S.extra.curtilage.w === 2.6 && S.extra.nextToObstruction === 0.5, 'uk-surrey keeps the echelon, parallel, curtilage and +0.5 m figures');
+  ok(B.accessibleStall.w === 3.8 && B.accessibleStall.l === 5.1 && B.extra.offStreetParallel.l === 6.6 && B.extra.onStreetAngled.w === 3.3 && B.extra.onStreetParallel.w === 3.0, 'uk-bucks holds the cited accessible bays (3.8 x 5.1, parallel 3.8 x 6.6, on-street 3.3 x 5.1 and 3.0 x 6.6)');
+  ok(cite('uk-surrey', 'stall.w')?.read === '2026-12-02' && /Healthy Streets for Surrey/.test(cite('uk-surrey', 'stall.w').source) && /^https:\/\/www\.surreycc\.gov\.uk\//.test(cite('uk-surrey', 'stall.w').url), 'uk-surrey: a size says where and when it was read');
+  ok(cite('uk-bucks', 'stall.w') === null && cite('uk-bucks', 'accessibleStall.w') && cite('uk-surrey', 'aisle.one') === null && S.accessibleCount === null && B.accessibleCount === null, 'not cited stays not cited: the Buckinghamshire standard bay, every aisle width and the accessible count');
+  ok(LR.REGIONS.uk.accessibleStall.l === 5.0 && LR.REGIONS.uk.read === false && LR.forUnits('uk-surrey', 'ft').cited.length === S.cited.length, 'uk keeps read:false and its accessible length is 5.0 m; forUnits carries cited');
+  const poly = (l) => l.stalls.find((s) => s.kind === 'standard').poly, len = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+  for (const [angle, pitch, depth] of [[90, 2.4, 4.8], [60, 2.4 / Math.sin(Math.PI / 3), 4.8 * Math.sin(Math.PI / 3) + 2.4 * Math.cos(Math.PI / 3)]]) {
+    const l = K.layout(rect(60, 30), { region: 'uk-surrey', units: 'm', orientation: 0, angle }), q = poly(l), e = len(q[0], q[1]), nx = -(q[1].y - q[0].y) / e, ny = (q[1].x - q[0].x) / e, D = Math.abs((q[3].x - q[0].x) * nx + (q[3].y - q[0].y) * ny);
+    ok(l.region === 'uk-surrey' && l.counts.total > 20 && Math.abs(e - pitch) < 0.051 && Math.abs(D - depth) < 0.051, 'uk-surrey at ' + angle + ' degrees: pitch ' + e.toFixed(3) + ' m (' + pitch.toFixed(3) + ') and depth ' + D.toFixed(3) + ' m (' + depth.toFixed(3) + ') from the cited bay', l.counts);
+  }
+  ok(K.REGION_IDS.includes('uk-surrey') && K.REGION_IDS.includes('uk-bucks') && PA.cleanOpts({ region: 'uk-surrey' }, 'm').region === 'uk-surrey', 'the new regions are accepted by the layout and by the record cleaner');
+  const en = JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8'));
+  ok(['pk.r.uk-surrey', 'pk.r.uk-bucks', 'pk.tables.partly', 'pk.cite.cited', 'pk.cite.notread', 'pk.cite.acc-aisle'].every((k) => en[k]), 'the UK words are in en.json');
+}
 // ---- assistant tools
 let changed = 0; const pt = mk();
 const tools = Object.fromEntries(AG.siteGenTools({ project: () => pt, seed: () => PS, zAt: (x, y) => { const z = pt.eg().surface?.elevationAt(x, y); return Number.isFinite(z) ? z : null; }, changed: () => changed++ }).map((d) => [d.name, d]));

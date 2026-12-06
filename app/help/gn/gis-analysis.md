@@ -2,7 +2,7 @@
 title: Analizar capas GIS
 summary: Buffer, superposición (intersección, unión, borrar, disolver), unión espacial, selección por atributo y medición de las capas GIS de un proyecto, cada una como capa nueva que se puede deshacer.
 keywords: gis, análisis, buffer, superposición, intersección, unión, borrar, recortar, disolver, unión espacial, unir, seleccionar por atributo, consulta, donde, expresión, estadística, superficie, longitud, perímetro, medir, parcelas, servidumbre, retiro, shapefile, geopackage, tabla de atributos
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Proyecto-pe capa GIS oguereko rire (ver [Importar datos GIS](topic:gis-import)), GIS grupo-pe **Analizar** botón (`GISANALYSIS`, `ANALYZE` térã `BUFFER` reñeñoíva) omoĩ panel 5 pestaña-nguéra. Oñemoĩ plano apytépe, upévare ejeseleccionáva omoĩ plano-pe ejapo mboyve.

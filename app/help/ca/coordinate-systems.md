@@ -2,7 +2,7 @@
 title: Defineix el sistema de coordenades del projecte
 summary: Indiqueu en quin sistema de coordenades és l'aixecament perquè CivilCraft mostri la latitud i la longitud, situï fitxers GIS i capes de mapa, i escrigui fitxers .prj. Trieu-lo per codi, per nom, per les pròpies coordenades o des d'un fitxer .prj.
 keywords: sistema de coordenades, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, projecció, prj, wkt, datum, latitud, longitud, lat long, geogràfic, graella, georeferència, georeferenciar, assignar sistema de coordenades
-from: 964250e2
+from: 59e0938e
 ---
 
 Les coordenades d'un projecte són només números fins que indiqueu què signifiquen. Definir el sistema de coordenades **mai no mou res**: només indica a CivilCraft que, per exemple, E 6,150,000 N 2,080,000 són coordenades state plane de la zona 6 de Califòrnia en peus de topografia dels EUA. Un cop ho sap:

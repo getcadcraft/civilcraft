@@ -2,7 +2,7 @@
 title: 3D ဆိုဒ်ကို USD အဖြစ် ထုတ်ရန်
 summary: 3D view ကို (မျက်နှာပြင်များ၊ မျဉ်းများ၊ alignment များ၊ ပိုက်များနှင့် survey point များ) အမှန်တကယ် စကေးနှင့် အမှန်တကယ် coordinate များဖြင့် USD အဖြစ် ရေးရန်။
 keywords: usd, usda, usdc, usdz, openusd, export, 3d, site, surface, alignment, survey points, coordinates, scene assembly
-from: e7be08ec
+from: 4dc192f0
 ---
 
 3D view တွင် {{ui:USD}} သည် {{ui:GLB}} နှင့် {{ui:OBJ}} ၏ ဘေးတွင် ရှိပြီး view က ပြသသည်ကို USD အဖြစ် ရေးသည်။

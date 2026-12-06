@@ -2,7 +2,7 @@
 title: Pētījumu faili citai līniju programmai (.DON)
 summary: Saglabājiet vienu gaisvadu līniju kā .DON pētījuma failu vai nolasiet tās balstus jaunā līnijā. Nav pārbaudīts ar programmu, kas tos lasa.
 keywords: don, .don, pētījuma fails, xml, eksportēt, importēt, gaisvadu līniju programma, vilkšana, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Dažas gaisvadu līniju programmas glabā pētījumu `.DON` failā (XML teksts). CivilCraft var ierakstīt vienu līniju kā šādu failu un nolasīt cita faila balstus.

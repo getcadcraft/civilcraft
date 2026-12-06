@@ -2,7 +2,7 @@
 title: Kontroleer volumes teen die soneringsperke wat jy tik
 summary: Tik 'n erf se terugsprings lyn vir lyn, 'n hoogtebeperking, 'n hemelblootstellingsvlak, 'n vloeroppervlakverhouding en 'n dekking, sien die bebouwbare omhulsel op die plan, en lees watter volumes watter perk oortree.
 keywords: sonering, terugspring, terugsprings, voor, sy, agter, omhulsel, bebouwbare gebied, hoogtebeperking, hemelblootstellingsvlak, vloeroppervlakverhouding, VOV, dekking, erf, perseel, verordening, kodetoets
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft het geen soneringskode in nie.** Dit ken geen stad se reëls nie en lewer geen biblioteek daarvan nie. Elke getal op hierdie bladsy is een wat jy tik, uit jou eie verordening, en elke resultaat sê dat dit teen die perke wat jy getik het gemeet is. Dit is 'n manier om te sien hoe 'n erf se perke 'n gebou vorm, nie 'n uitspraak oor of 'n ontwerp toegelaat is nie.

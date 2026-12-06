@@ -2,7 +2,7 @@
 title: Listovi krajobraza
 summary: Planovi sadnje, uređenja terena i navodnjavanja s legendama te list detalja s presjecima zidova, slojevima popločenja i stubama, kao jedan PDF iz vlastitih listova programa CivilCraft.
 keywords: listovi krajobraza, plan sadnje, plan uređenja terena, plan navodnjavanja, legenda, popis biljaka, detalji, presjek zida, detalj popločenja, stube, pdf, plotanje, ispis, skup crteža
-from: 985bade6
+from: 7cba668c
 ---
 
 Krajobraz › {{ui:Više}} › {{ui:Listovi krajobraza…}} izrađuje jedan PDF s listovima koje označite:

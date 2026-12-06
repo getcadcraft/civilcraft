@@ -2,7 +2,7 @@
 title: Draaibanen van voertuigen
 summary: Rijd een voertuig met maximaal drie aanhangers langs een elementlijn of een tracé, vooruit of achteruit, en zie het gebied dat het doorkruist, zijn wielbanen, zijn stuurbeweging en waar het inklapt.
 keywords: draaibaan, draaipad, voertuigtracking, draaisjabloon, ontwerpvoertuig, vrachtwagen, bus, aanhanger, oplegger, achteruitrijden, inklappen, articulatie, stuuranslag, uitzwaaien, wielbaan, laaddok, draairadius
-from: 8caafb8a
+from: b5632960
 ---
 
 Een draaibaan laat een voertuig langs een lijn rijden en toont de grond die het voertuig doorkruist. Gebruik het om te controleren of een vrachtwagen een hoek kan nemen, een laaddok kan bereiken of een aanhanger op zijn plaats kan achteruitrijden zonder de verharding te verlaten.

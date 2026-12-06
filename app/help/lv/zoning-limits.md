@@ -2,7 +2,7 @@
 title: Pārbaudiet masas pret jūsu ierakstītajām zonējuma robežām
 summary: Ierakstiet zemesgabala atkāpes rindu pa rindai, augstuma ierobežojumu, debesu iedarbības plakni, stāvu platības koeficientu un apbūvi, redziet iespējamo aploksni plānā un nolasiet, kuras masas pārkāpj kuru robežu.
 keywords: zonējums, atkāpe, atkāpes, priekšā, sānos, aizmugurē, aploksne, iespējamā platība, augstuma ierobežojums, debesu iedarbības plakne, stāvu platības koeficients, koeficients, apbūve, zemesgabals, parcela, noteikumi, kodu pārbaude
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft nesatur nekādu zonējuma kodu.** Tas nepazīst nevienas pilsētas noteikumus un nesatur to bibliotēku. Katrs šīs lapas skaitlis ir tāds, ko jūs ierakstāt, ņemts no jūsu pašu noteikuma, un katrs rezultāts saka, ka tas mērīts pret ierakstītajām robežām. Tas ir veids, kā redzēt, kā zemesgabala robežas veido ēku, nevis lēmums par to, vai projekts ir atļauts.

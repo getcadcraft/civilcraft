@@ -2,7 +2,7 @@
 title: Objets issus de linéaires, avec lien conservé
 summary: Créez un pavage, une zone plantée, un massif, une haie, un chemin, un mur, une bordure, des marches, une rampe, une plateforme, une noue ou une ligne caractéristique à partir d'une ligne ; l'objet suit la ligne lorsqu'elle bouge, jusqu'à ce que vous rompiez le lien.
 keywords: à partir d'une ligne, linéaires, DWG, DXF, lien, lié, suivre, régénérer, rompre le lien, ligne caractéristique, ligne caractéristique issue des linéaires, calque importé, contour, supercad studio, ligne de dessin
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Depuis une ligne}} (Aménagement paysager › {{ui:Plus}}) : cliquez une ligne caractéristique, ou une ligne ou un contour d'un calque DWG/DXF importé. Une ligne fermée peut créer un pavage, une pelouse, un massif planté, une prairie, un couvre-sol, un massif ou une plateforme ; une ligne ouverte peut créer un chemin, un mur, une bordure, des marches (son premier et son dernier point), une rampe, une haie ou une noue. L'un ou l'autre type peut aussi créer une **ligne caractéristique**, sauf une ligne caractéristique elle-même.

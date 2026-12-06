@@ -2,7 +2,7 @@
 title: Oblikuj sloj po atributu
 summary: Boji objekte GIS sloja po vrijednostima polja (jedna boja po vrijednosti ili po rasponima brojeva), veličinom tačaka po broju, bojenjem poligona i legendom na planu.
 keywords: simbologija, stil, boja, kategorizovano, stepenovano, jedinstvene vrijednosti, jednaki interval, kvantil, prirodni prekidi, jenks, paleta, daltonizam, legenda, veličina, tačke, horopleta, klase, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Otvori meni **tri tačke** sloja u listi GIS slojeva i odaberi {{ui:Oblikuj po atributu…}}.

@@ -2,7 +2,7 @@
 title: Ingiza njia ya upimaji na uirekebishe kwa kanuni ya dira
 summary: Andika pembe za uelekeo au mielekeo pamoja na umbali, kagua kufunga kwa pembe na kwa mstari pamoja na usahihi, rekebisha kwa kanuni ya dira, kisha ongeza vituo kama nukta za upimaji au kitanzi kama kiwanja.
 keywords: njia ya upimaji, njia iliyofungwa, kitanzi, pembe za kulia, rejeo la nyuma, mielekeo, umbali, kufunga, kosa la kufunga, usahihi, kanuni ya dira, bowditch, marekebisho, upimaji
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Njia ya upimaji ni mfululizo wa mistari iliyopimwa: kwenye kila kituo kuna pembe (au mwelekeo) na umbali hadi kituo kinachofuata. Bofya **Ingiza njia ya upimaji** chini ya **Njia ya upimaji** kwenye paneli ya kulia wakati hakuna kitu kilichochaguliwa.

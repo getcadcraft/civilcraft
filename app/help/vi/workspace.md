@@ -2,7 +2,7 @@
 title: Màn hình, từng phần một
 summary: Một vòng tham quan mọi thanh và bảng trong CivilCraft theo tên hiển thị trên màn hình, từ thanh công cụ đến thanh trạng thái.
 keywords: giao diện, màn hình, thanh công cụ, bảng, thuộc tính, thanh trạng thái, khung nhìn trắc dọc, bố cục, tham quan, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft có một màn hình. Không có thẻ và không có bố cục. Các bảng bên có thể di chuyển, nổi hoặc ra cửa sổ riêng: xem [Sắp xếp các bảng và dùng màn hình thứ hai](common:arrange-panels). Từ trên xuống dưới và từ trái sang phải:

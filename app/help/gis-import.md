@@ -35,20 +35,20 @@ GIS files say where they are through a coordinate system (a shapefile's `.prj`, 
 - **The project has none, and the file is in latitude and longitude** (every GeoJSON) **or in other units**: {{ui:Import}} stays grayed out until you choose the project's coordinate system. The picker starts near the data.
 - **Neither the project nor the files name a system**: the numbers are loaded as they are, and the dialog says so.
 
-Elevations are converted too: GeoJSON heights are metres (the GeoJSON standard says so); other files' heights are taken in the unit of their own system.
+Elevations are converted too: GeoJSON heights are meters (the GeoJSON standard says so); other files' heights are taken in the unit of their own system.
 
 :::warning
 Positions in a GeoJSON file outside ±180° longitude or ±90° latitude are not latitude and longitude. Those features are left out and the dialog says how many. Such a file is usually a projected file saved without its system; ask for it again, or for the shapefile with its `.prj`.
 :::
 
-NAD83 is treated as the same as WGS 84 (the system GeoJSON uses); the two differ by a few metres in North America, so GeoJSON data can be off by that much. Where the best shift needs a grid file (NADCON for NAD27, for example), CivilCraft uses a rougher published shift and the coordinate system dialog shows how rough (for NAD27, about 20 m), until you add the grid: see [Grid shift files](topic:coordinate-systems).
+NAD83 is treated as the same as WGS 84 (the system GeoJSON uses); the two differ by a few meters in North America, so GeoJSON data can be off by that much. Where the best shift needs a grid file (NADCON for NAD27, for example), CivilCraft uses a rougher published shift and the coordinate system dialog shows how rough (for NAD27, about 20 m), until you add the grid: see [Grid shift files](topic:coordinate-systems).
 
 ## GIS layers
 
 Each row under **GIS layers** has:
 
 - a checkbox to show or hide the layer (hidden layers are not picked either);
-- its colour, chosen from the list;
+- its color, chosen from the list;
 - a menu (the three dots) with {{ui:Zoom to}}, {{ui:Use for the surface…}}, {{ui:Rename…}} and {{ui:Remove}}.
 
 Showing, hiding, recolouring, renaming and removing are undo steps. GIS layers are saved in the project file and come back when you open it. They also go out with the plan's PDF plot and its DXF and DWG exports, each on a layer named `GIS-` and its number.

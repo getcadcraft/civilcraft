@@ -28,9 +28,9 @@ export const VERSION = 1;
  * mean the designer is expected to replace with the case that matters (`range` is the swing to check against).
  */
 export const PRESETS = {
-  earth: { g: 9.80665, pressure: 101325, temperature: 20, range: [-89, 57], source: 'standard gravity (CGPM 1901), standard atmosphere (exact), 20 °C reference temperature (ISO 1)' },
-  moon: { g: 1.62, pressure: 0, temperature: -23, range: [-173, 123], source: 'NASA lunar fact sheet: surface gravity 1.62 m/s², mean surface temperature about 250 K, 100–396 K between night and day' },
-  mars: { g: 3.71, pressure: 636, temperature: -63, range: [-143, 27], source: 'NASA Mars fact sheet: surface gravity 3.71 m/s², mean surface pressure about 636 Pa, mean temperature about 210 K' },
+  earth: { g: 9.80665, pressure: 101325, temperature: 20, range: [-89, 57], source: 'standard gravity (CGPM 1901), standard atmosphere (exact), 20 °C reference temperature (ISO 1)' }, // i18n-ignore: source citation, as written
+  moon: { g: 1.62, pressure: 0, temperature: -23, range: [-173, 123], source: 'NASA lunar fact sheet: surface gravity 1.62 m/s², mean surface temperature about 250 K, 100–396 K between night and day' }, // i18n-ignore: source citation, as written
+  mars: { g: 3.71, pressure: 636, temperature: -63, range: [-143, 27], source: 'NASA Mars fact sheet: surface gravity 3.71 m/s², mean surface pressure about 636 Pa, mean temperature about 210 K' }, // i18n-ignore: source citation, as written
   orbit: { g: 0, pressure: 0, temperature: 20, range: [-65, 125], source: 'free fall (no apparent weight; tidal terms ignored); no ambient pressure; 20 °C is an assumed interior temperature, not a figure' },
 };
 export const PRESET_IDS = Object.keys(PRESETS).concat('custom');

@@ -2,7 +2,7 @@
 title: Hubinta xariiqyada korontada
 summary: Waxa CivilCraft hubiyo xariiq kasta iyo kable kasta, had iyo jeer cusub: fogaanshaha, masaafada u dhexeysa, dhaqdhaqaaqa, kor-u-kac, culeyska tiirarka iyo cabbirka, xidhiidhyada, culeyska xad-dhaafka ah, xogta maqan, iyo hoos-u-dhaca korontada.
 keywords: hubin, fogaan, fogaanshaha dhulka, caqabad, isgoyn, masaafada u dhexeysa safafka, dhaqdhaqaaqa xadhigga, kor-u-kac, culeyska tiirka, culeyska caadiga ah, cabbir, aasaas, xidh, guy, qalab xidhid, jir-kaabbe, hoos-u-dhac korontada, xad-dhaaf, xog maqan, kala-go'
-from: e6a0da47
+from: 414c878e
 ---
 
 **Hubin** oo ku jira qaybta Xariiqyada korontada wuxuu liistaa dhammaan dhibcaha, oo casaan u ah wixii fashilmaya iyo cagaar-caseri u ah digniinta. Riix mid kasta si aad u doorato xariiqda, tiirka, kaabalka ama qalabka ay khuseyso; tiirarka iyo masaafooyinka fashilmaya waxay ku wareegan yihiin casaan qorshaha inta workspace-ku furan yahay.

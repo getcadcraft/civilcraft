@@ -2,7 +2,7 @@
 title: Landskapsblad
 summary: Plantering-, planerings- och bevattningsplaner med sina teckenförklaringar, och ett detaljblad med murssektioner, beläggningsuppbyggnader och trappsteg, som en PDF från CivilCrafts egna blad.
 keywords: landskapsblad, planteringsplan, planeringsplan, bevattningsplan, teckenförklaring, växtförteckning, detaljer, mursektion, beläggningsdetalj, trappsteg, pdf, utskrift, skriv ut, ritningsuppsättning
-from: 985bade6
+from: 7cba668c
 ---
 
 Landskap › Mer › {{ui:Landskapsblad…}} skapar en PDF med de blad du bockar för:

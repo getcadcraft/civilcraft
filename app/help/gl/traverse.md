@@ -2,7 +2,7 @@
 title: Introducir unha poligonal e compensala pola regra da brúxula
 summary: Escriba os ángulos ou os rumbos e as distancias, comprobe o peche angular e lineal e a precisión, compense pola regra da brúxula e engada as estacións como puntos de levantamento ou o circuíto como parcela.
 keywords: poligonal, poligonal pechada, circuíto, ángulos á dereita, visada atrás, rumbos, distancias, peche, erro de peche, precisión, regra da brúxula, bowditch, compensación, levantamento
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Unha poligonal é unha serie de tramos medidos: en cada estación, un ángulo (ou un rumbo) e unha distancia até a seguinte. Prema **Introducir unha poligonal** en **Poligonal** no panel dereito cando non haxa nada seleccionado.

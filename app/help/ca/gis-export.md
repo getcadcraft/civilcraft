@@ -2,7 +2,7 @@
 title: Exporta les dades as-built per al SIG
 summary: Lliura punts topogràfics, corbes de nivell, traçats, plataformes, canonades i estructures a un departament de SIG municipal o comarcal com a shapefiles, GeoPackage, GeoJSON o KML, en coordenades de quadrícula del sistema de coordenades del projecte.
 keywords: sig, exporta, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, canonades, estructures, serveis, municipi, comarca, quadrícula, terreny, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Molts municipis i comarques demanen dades as-built en un format SIG quan es tanca un projecte: on han anat les canonades i les estructures, les rasants finals, l'eix de la carretera. **SIG › Exporta** escriu el que CivilCraft té com a capes SIG, una per cada tipus d'objecte.

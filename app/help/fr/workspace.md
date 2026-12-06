@@ -2,7 +2,7 @@
 title: L'écran, partie par partie
 summary: Visite de chaque barre et de chaque panneau de CivilCraft par son nom à l'écran, de la barre d'outils à la barre d'état.
 keywords: interface, écran, barre d'outils, panneaux, propriétés, barre d'état, vue en profil, disposition, visite, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft n'a qu'un seul écran. Pas d'onglets, pas de dispositions. Les panneaux latéraux peuvent être déplacés, flottants ou placés dans une fenêtre à part : voir [Organiser les panneaux et utiliser un second moniteur](common:arrange-panels). De haut en bas et de gauche à droite :

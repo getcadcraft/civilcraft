@@ -2,7 +2,7 @@
 title: Başlanğıc qiymətlər və yer tutucular
 summary: CivilCraft-ın başladığı hər qiymət — yeni layihələr, göstərmə, trassalar, platformalar, korridorlar, boru şəbəkələri, həcmlər və çertyojlar üçün — və hansının yer tutucu olduğu və dəyişdirilməli olduğu.
 keywords: standart qiymətlər, parametrlər, başlanğıc qiymətlər, yer tutucular, layihə meyarları, standartlar, qaydalar, fərziyyələr
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft-ın parametrlər dialoqu və ya şablonu yoxdur. Bunlar şeylərin başladığı qiymətlərdir. **yer tutucu** kimi işarələnmiş qiymətlər heç bir standartdan alınmayıb: yoxlamaya və ya kəmiyyətə etibar etməzdən əvvəl onları öz layihə meyarlarınızla əvəz edin.

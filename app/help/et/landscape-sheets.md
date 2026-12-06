@@ -2,7 +2,7 @@
 title: Haljastuslehed
 summary: Istutus-, vertikaalplaneerimis- ja niisutusplaanid koos legendidega ning detailileht seinalõigete, sillutiskonstruktsioonide ja astmetega, ühe PDF-ina CivilCrafti enda lehtedelt.
 keywords: haljastuslehed, istutusplaan, vertikaalplaneerimisplaan, niisutusplaan, legend, taimeloend, detailid, seinalõige, sillutisdetail, astmed, pdf, plott, printimine, joonistekomplekt
-from: 985bade6
+from: 7cba668c
 ---
 
 Haljastus › Veel › {{ui:Haljastuslehed…}} teeb ühe PDF-i märgitud lehtedest:

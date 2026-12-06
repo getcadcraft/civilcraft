@@ -2,7 +2,7 @@
 title: Pembentukan untuk landskap
 summary: Pelantar, benteng tanah, parit resapan dan pembentukan bebas dengan aras titik dan kontur yang anda seret, korek dan timbus secara langsung, analisis cerun, anak panah aliran dan air bertakung — semua dalam permukaan yang dicadangkan CivilCraft.
 keywords: dinding penahan, sisi menegak, dinding dan bukannya cerun, cerun setiap sisi, tambakan, pembentukan, pembentukan landskap, pelantar, teres, pad, benteng tanah, busut, parit resapan, aras titik, kontur, sunting kontur, korek dan timbus, kerja tanah, analisis cerun, kebolehcapaian, cerun curam, anak panah aliran, saliran, air bertakung, lopak
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Semua di sini dibentuk ke dalam **permukaan yang dicadangkan** dengan pembentukan yang sama seperti pad dan koridor. **Tanah sedia ada** tidak pernah diubah, dan Kerja tanah mengira semuanya. Menu {{ui:Pembentukan}} berada dalam kumpulan Landskap.

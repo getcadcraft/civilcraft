@@ -2,7 +2,7 @@
 title: Fichiers d'étude pour un autre logiciel de lignes (.DON)
 summary: Enregistrez une ligne aérienne dans un fichier d'étude .DON, ou lisez les appuis d'un tel fichier pour créer une nouvelle ligne. Non testé avec le logiciel qui les lit.
 keywords: don, .don, fichier d'étude, xml, exporter, importer, logiciel de lignes aériennes, pose, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Certains logiciels de lignes aériennes conservent une étude dans un fichier `.DON` (texte XML). CivilCraft peut écrire une ligne dans un tel fichier et lire les appuis d'un tel fichier.

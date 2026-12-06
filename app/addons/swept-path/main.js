@@ -12,7 +12,7 @@ import { planOverlay } from './drive.js';
 import { junctionReport } from './junction-turn.js';
 import { ensureStyle, removeStyle, el } from './ui.js';
 
-const PACKS = ['road-classes', 'aircraft-classes', 'rail-classes'];
+const PACKS = ['road-classes', 'aircraft-classes', 'rail-classes', 'uk-cu-1986'];
 
 export async function activate(api) {
   SP.configure({ simulate: core.simulate, envelope: core.envelope, bodyOutline: core.bodyOutline });

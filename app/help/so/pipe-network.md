@@ -2,7 +2,7 @@
 title: Habee shabakadda tuubooyinka xoog-dhaca
 summary: Sawir xariiqyada tuubooyinka storm ama sanitary dhisme-dhisme, deji xeerarkaaga janjeerka, daboolka iyo hoos u dhaca, ka dhig CivilCraft inuu dejiyo hoos u dhacyada, oo hagaaji dhibaatooyinka uu liistaa.
 keywords: naqshadda dhismaha, nooca dhismaha, dhisme afar-geesood, godka ururinta, feeme, daboolka, dhumucda darbiga, shayga maktabadda, shabakadda tuubooyinka, storm, sanitary, sewer, dhismayaasha, godaha, afka galinta, hoos u dhaca, daboolka, janjeerka, hoos u dhac, gees, sump, tuubooyinka xoog-dhaca
-from: 10a3c14d
+from: eec523bf
 ---
 
 Mashruuc kasta wuxuu leeyahay hal shabakad tuubooyinka xoog-dhaca, storm ama sanitary. Waxay ka kooban tahay dhismayaal (godaha, afka galinta) iyo tuubooyin toosan oo u dhexeeya. Qulqulku wuxuu socdaa jihada aad sawirto. CivilCraft wuxuu hubiyaa tuubo kasta iyo dhisme kasta saddex xeerar aad dejiso, wuxuuna dejin karaa hoos u dhacyada oo dhan xeerarkaas.

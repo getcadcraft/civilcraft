@@ -2,7 +2,7 @@
 title: Laske auringonpaistetunnit kohteessa
 summary: Valitse päivä (tai vuodenaika) ja aikavyöhyke ja katso suoran auringon tunnit jokaisen rakennusmassan jokaisella seinällä ja niiden ympärillä olevassa maassa. Maa piirtyy suunnitelmaan ja luvut CSV-tiedostoina.
 keywords: aurinko, auringonpaisteen tunnit, varjo, varjostus, aurinkoisuus, päivänvalotunnit, julkisivu, seinä, vuodenaika, kesäpäivän seisaus, päiväntasaus, aikavyöhyke, kesäaika, leveyspiiri, pituuspiiri, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Auringonpaistetunnit** laskee suoran auringon tunnit, jotka osuvat kunkin rakennusmassan jokaiseen seinään ja niiden ympärillä olevaan maahan, valitsemanasi päivänä tai vuodenajan keskiarvona. Massat ja maa itse heittävät varjoa, mikään muu ei (ei puita eikä naapureita, joita et ole piirtänyt). Taivaan valoa, joka ei ole suoraa aurinkoa, ei lasketa.

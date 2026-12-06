@@ -32,6 +32,7 @@ import { material } from './element.js';
 
 export const LAYER_START = {
   foamE: 5, foamRho: 32, membraneE: 500, membraneWeight: 1.05, soilK: 0.02,
+  // i18n-ignore: citation, as written: the source and material names behind the starting values
   from: { foamE: 'ours', foamRho: 'Owens Corning ULTRA-PURE closed cell spray foam sheet, nominal 2.0 PCF', membraneE: 'ours, from the Mehler VALMEX FR 1000 sheet (6000 N / 50 mm at 24 %)', membraneWeight: 'Mehler VALMEX FR 1000 MEHATOP N Type III sheet, 1050 g/m2', soilK: 'ours' },
 };
 

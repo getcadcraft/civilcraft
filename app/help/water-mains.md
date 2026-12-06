@@ -16,7 +16,7 @@ Water mains are the pressure side of a site: pipes that are always full, with wa
 2. Pick {{ui:Reservoir}} and click the plan where the supply is. Its head starts 100 ft (30 m) above the ground; change it in Properties.
 3. Pick {{ui:Junction}} and click each place where water is drawn or pipes meet. A junction takes its elevation from the ground; type a different one in Properties to override it.
 4. Pick {{ui:Pipe}}, click a node, then the node it joins. The tool stays on for the next pipe. A {{ui:Pump}} and a {{ui:Pressure reducing valve}} are drawn the same way, from the suction (or upstream) node to the delivery (or downstream) node. A {{ui:Tank}} is placed like a junction.
-5. Select a junction and type its {{ui:Demand}} (gpm, or L/s in a metre project). Select a pipe and set its {{ui:Diameter}} (in, or mm) and, if you know it, its Hazen–Williams C.
+5. Select a junction and type its {{ui:Demand}} (gpm, or L/s in a meter project). Select a pipe and set its {{ui:Diameter}} (in, or mm) and, if you know it, its Hazen–Williams C.
 
 Every change is one undo step. Delete removes the node and the pipes that end at it.
 
@@ -30,9 +30,9 @@ Every change is one undo step. Delete removes the node and the pipes that end at
 
 ## Read the results
 
-The window shows every node's head and pressure and every link's flow, velocity and head loss per 1,000 ft (or per km), with the junctions coloured on the plan: green is between your lowest and highest pressure, red below, amber above. Flow arrows show the direction. Select a node or pipe to read its numbers in Properties.
+The window shows every node's head and pressure and every link's flow, velocity and head loss per 1,000 ft (or per km), with the junctions colored on the plan: green is between your lowest and highest pressure, red below, amber above. Flow arrows show the direction. Select a node or pipe to read its numbers in Properties.
 
-Under the tables is a list of what to look at: low or high pressure, a pipe faster than your limit, a junction cut off from every source, or a solver that did not settle. The same findings are in the Problems panel. Set the limits in the window (20 psi, 100 psi and 10 ft/s to start; 140 kPa, 700 kPa and 3 m/s in a metre project).
+Under the tables is a list of what to look at: low or high pressure, a pipe faster than your limit, a junction cut off from every source, or a solver that did not settle. The same findings are in the Problems panel. Set the limits in the window (20 psi, 100 psi and 10 ft/s to start; 140 kPa, 700 kPa and 3 m/s in a meter project).
 
 ## Fire flow
 
@@ -52,7 +52,7 @@ Select a junction and tick **Hydrant** to put one there; select a main and press
 
 The layout also implies fittings, and CivilCraft lists them without being asked: a **tee** where three mains meet, a **cross** where four do, a **bend** (with its angle) where two mains turn by 5° or more, a **reducer** where two sizes meet, and a **cap** at a dead end. {{ui:Fittings schedule (CSV)}} counts them and the mains by size. This is what the layout implies, a take-off to check against your own details, not a list to order from.
 
-Mains are laid at the ground less a cover (4 ft or 1.2 m) so they can be drawn and modelled in 3D; the pressures above never depend on it.
+Mains are laid at the ground less a cover (4 ft or 1.2 m) so they can be drawn and modeled in 3D; the pressures above never depend on it.
 
 ## On the plan and in files
 

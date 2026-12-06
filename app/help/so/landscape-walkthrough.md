@@ -2,7 +2,7 @@
 title: Beer naqshadee, bilow ilaa dhammaad
 summary: Tallaabooyinka tobanka ah ee naqshadeeyaha beerta, ka bilaabma sahanka ilaa kooxda la daabacay, iyo waxa shaqada beerta u samayso tallaabo kasta hadda iyo waxa aanay weli sameynin.
 keywords: casharka, tilmaamo, sida loo sameeyo, naqshadda beerta, naqshadda beerta, tusaale, tallaabo tallaabo, sahan, khadad, dhulka, beerdhigga, jadwal, xaashiyo, daabac, hal mashruuc
-from: 87900bf5
+from: 505abd96
 ---
 
 Naqshadda beerta way wareegtaa: sahan, sawir, khadad, dhul, aagag, heerar, beerdhig, jadwallo, xaashiyo, kadibna mar kale. Kuwani waa tobanka tallaabo, iyo waxa loo helo tallaabo kasta. Meel tallaabo ka mid ah ay ku liidato, waa la magacaabaa **Weli lama dhisin** dhamaadka, ma aha in lagu qariyo tallaabada.

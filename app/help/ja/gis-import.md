@@ -2,7 +2,7 @@
 title: GISデータをインポートする
 summary: シェープファイル、GeoJSON、GeoPackage をプロジェクトにGISレイヤーとして取り込み、正しい座標系で配置し、属性を確認し、地表面に使用します。
 keywords: gis, ラベル, フィーチャーにラベル, kml, kmz, google earth, シェープファイル, shp, dbf, prj, zip, geojson, geopackage, gpkg, インポート, レイヤー, 属性, 座標系, epsg, 緯度, 経度, 等高線, 区画, 地性線, 境界
-from: f6b235cc
+from: 075a80cb
 ---
 
 市や郡のGIS部門は、敷地の情報をGISファイルで提供します。区画、地役権、等高線、公共設備、測量の基準点などです。CivilCraft は、そのうち3種類のファイルを、平面図上で設計の下に置かれる **GISレイヤー** として開きます。

@@ -2,7 +2,7 @@
 title: Startwaarden en tijdelijke invullingen
 summary: Elke waarde waarmee CivilCraft start, voor nieuwe projecten, weergave, tracés, platen, corridors, leidingnetwerken, volumes en plots, en welke daarvan tijdelijke invullingen zijn die u moet vervangen.
 keywords: standaardwaarden, instellingen, startwaarden, tijdelijke invullingen, ontwerpcriteria, normen, regels, aannames
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft heeft geen instellingendialoogvenster en geen sjabloon. Dit zijn de waarden waarmee dingen beginnen. Waarden die als **tijdelijke invulling** zijn gemarkeerd, komen niet uit een norm: vervang ze door de criteria van uw project voordat u op een controle of hoeveelheid vertrouwt.

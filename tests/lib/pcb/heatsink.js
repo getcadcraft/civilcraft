@@ -107,8 +107,10 @@ export const sinkTop = (partHeight, geom) => partHeight + geom.tb + geom.H;
 export function sinkPrisms(part, geom, partHeight) {
   const cx = part.x, cy = part.y, x0 = cx - geom.W / 2, y0 = cy - geom.L / 2, z0 = partHeight, z1 = z0 + geom.tb, out = [];
   const rect = (a, b, c, d) => [[a, b], [c, b], [c, d], [a, d]];
+  // i18n-ignore: names of the 3-D bodies written into the exported enclosure model (stored geometry names, not panel text)
   out.push({ name: part.ref + ' sink base', kind: 'sink', outer: rect(x0, y0, x0 + geom.W, y0 + geom.L), z0, z1 });
   const pitch = geom.n > 1 ? (geom.W - geom.tf) / (geom.n - 1) : 0;
+  // i18n-ignore: name of a 3-D body written into the exported enclosure model (stored geometry name)
   for (let i = 0; i < geom.n; i++) { const fx = geom.n > 1 ? x0 + i * pitch : cx - geom.tf / 2; out.push({ name: part.ref + ' sink fin ' + (i + 1), kind: 'sink', outer: rect(fx, y0, fx + geom.tf, y0 + geom.L), z0: z1, z1: z1 + geom.H }); }
   return out;
 }

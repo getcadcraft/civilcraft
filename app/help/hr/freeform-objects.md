@@ -2,7 +2,7 @@
 title: Objekti slobodnog oblika
 summary: Unesite oblik izrađen u drugoj aplikaciji (STL, OBJ ili stavka knjižnice) na lokaciju; stoji na terenu ili se u njega urezuje, a njegov volumen, površina i tlocrtna površina broje se kao i ostalo.
 keywords: slobodni oblik, prilagođeni objekt, skulptura, korito za sadnju, klupa, mreža, stl, obj, stavka knjižnice, prati teren, urezan u teren, količine, volumen, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Jednokratna značajka (korito za sadnju, zid za sjedenje, skulptura, humak za igru) može se izraditi u programu ModelCraft ili PartCraft i ovdje postaviti tako da bude u istom modelu i specifikacijama kao sve ostalo.

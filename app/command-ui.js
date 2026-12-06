@@ -43,6 +43,7 @@ export function mountCommand(ctx) {
       case 'duplicate': duplicatePoints(); break;
       case 'select-all': selectAll(); break;
       case 'select-none': selectNone(); break;
+      case 'my-objects': ctx.myObjects().open(); break;   // 0.13 PO.3
       case 'fit': if (is3D()) ctx.view3d.view.fit(); else ctx.fitAll(); break;
       case 'view3d': await show3D(!is3D()); break;
       default:
@@ -59,6 +60,11 @@ export function mountCommand(ctx) {
         if (ctx.pfUi.command(c)) { refresh(); break; }   // 0.8 SU.914: free-section, ramp
         if (ctx.gdUi.command(c)) break;   // 0.8 SU.911: ground-contours
         if (ctx.tpUi.command(c)) break;
+        if (ctx.coUi.command(c)) break;   // 0.13 FX.780: corridors (the Corridors panel, corridors-ui.js)
+        if (ctx.oaUi.command(c)) break;   // 0.13 WB.11: offset-alignment (the Offset alignment panel, offset-alignment-ui.js)
+        if (ctx.slUi.command(c)) break;   // 0.13 FX.803: sample-lines (the Sample lines panel, samples-ui.js)
+        if (ctx.fltUi.command(c)) break;   // 0.13 FX.802: fl-trim, fl-extend, fl-break, fl-join, fl-reverse, fl-terrain, fl-group, fl-offset, fl-slope, fl-long, fl-team
+        if (ctx.fgUi.command(c)) break;   // 0.13 FX.777: feature-groups (the Feature groups dialog, feature-groups-ui.js)
         if (ctx.tnUi.command(c)) break;   // 0.12 SU.2115: terrains (the Terrains explorer, terrains-ui.js)
         if (ctx.mgUi.command(c)) break;   // 0.12 #2167: surface-merge   // 0.9 SU.1110 + WB.6: corridor-templates, terrain-templates
         if (ctx.msUi.command(c)) break;   // 0.7 LC.1: mass

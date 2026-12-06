@@ -2,7 +2,7 @@
 title: Ekran, część po części
 summary: Przegląd każdego paska i panelu w CivilCraft według nazw na ekranie, od paska narzędzi po pasek stanu.
 keywords: interfejs, ekran, pasek narzędzi, panele, właściwości, pasek stanu, widok profilu, układ, przegląd, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft ma jeden ekran. Nie ma kart ani układów. Panele boczne można przenosić, pływające lub w osobnym oknie: zobacz [Rozmieść panele i użyj drugiego monitora](common:arrange-panels). Od góry do dołu i od lewej do prawej:

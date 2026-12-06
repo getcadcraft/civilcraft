@@ -2,7 +2,7 @@
 title: La llista de plantes
 summary: Unes 420 plantes comunes de clima temperat i mediterrani amb les seves mides, rusticitat, llum i aigua, cercables en qualsevol idioma, més la vostra llista desada amb el projecte.
 keywords: llista de plantes, base de dades de plantes, espècies, nom botànic, nom comú, paleta de plantes, llista de vivers, zona de rusticitat, csv, importa plantes, exporta plantes, les meves plantes, llista d'arbres, llista d'arbustos, biblioteca de plantes
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 La secció **Plantes** del panell esquerre llista totes les plantes que podeu col·locar. Feu clic a una per veure'n les mides i per fer-la la planta que usen {{ui:Planta}}, {{ui:Bancal}} i {{ui:Seto}}.

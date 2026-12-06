@@ -2,7 +2,7 @@
 title: Lägg ut ett självfallsledningsnät
 summary: Rita dagvatten- eller spillvattenledningar konstruktion för konstruktion, ange dina regler för lutning, täckning och fall, låt CivilCraft sätta bottennivåerna, och åtgärda de problem det listar.
 keywords: konstruktionsbyggare, konstruktionstyp, rektangulär konstruktion, brunn, ram, täckning, väggtjocklek, biblioteksobjekt, ledningsnät, dagvatten, spillvatten, avlopp, konstruktioner, brunnar, inlopp, bottennivåer, täckning, lutning, fall, kant, sump, självfallsrör
-from: 10a3c14d
+from: eec523bf
 ---
 
 Ett projekt innehåller ett självfallsledningsnät, dagvatten eller spillvatten. Det består av konstruktioner (brunnar, inlopp) och raka rör mellan dem. Flödet går i den riktning du ritar. CivilCraft kontrollerar varje rör och konstruktion mot tre regler som du anger, och kan sätta alla bottennivåer utifrån dem.

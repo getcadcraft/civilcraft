@@ -2,7 +2,7 @@
 title: LandXML: ko nolasa un ko raksta
 summary: LandXML 1.2 elementi un atribūti, ko CivilCraft nolasa un raksta, pa elementam, un viss, ko tas izlaiž.
 keywords: landxml, xml, cgpoints, virsma, tin, lūzumlīnijas, robeža, trase, coordgeom, profils, profalign, pvi, paracurve, pipenetworks, struct, caurule, planfeatures, planfeature, elementa līnija, shēma
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft raksta LandXML 1.2 ar oficiālo vārdtelpu un shēmas atrašanās vietu. Tas nolasa jebkuru failu, kura saknes elements ir `LandXML`, un ņem zemāk uzskaitītos elementus pēc nosaukuma (vārdtelpu prefiksi tiek ignorēti; versija netiek pārbaudīta). Tā XML lasītājs pieņem tikai piecas standarta entītijas un skaitliskās rakstzīmju atsauces; tas nekad neielādē DTD vai ārēju failu. Soļiem skatiet [Apmaiņa ar LandXML](topic:landxml).

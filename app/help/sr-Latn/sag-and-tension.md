@@ -2,7 +2,7 @@
 title: Ugib i zatezanje
 summary: Vaši slučajevi opterećenja (temperatura, vetar, led) i granice zatezanja, kako CivilCraft računa zatezanje svakog preseka i tabele zatezanja.
 keywords: ugib, zatezanje, slučaj opterećenja, temperatura, vetar, led, asimetrični led, merodavni raspon, ekvivalentni raspon, promena stanja, lančanica, tabela zatezanja, prekidna čvrstoća, svakodnevno naprezanje
-from: f8876c35
+from: 4552e705
 ---
 
 ## Slučajevi opterećenja i granice

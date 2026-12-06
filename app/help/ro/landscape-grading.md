@@ -2,7 +2,7 @@
 title: Sistematizarea pentru peisagistică
 summary: Platforme, berme, șanțuri înierbate și sistematizare liberă, cu cote de punct și curbe de nivel pe care le trageți, debleu și rambleu în timp real, analiza pantelor, săgeți de scurgere și băltire, totul în suprafața proiectată a CivilCraft.
 keywords: zid de sprijin, ziduri de sprijin, latură verticală, zid în loc de pantă, pantă pe latură, rambleu, sistematizare, sistematizare peisagistică, platformă, terasă, platformă pentru casă, bermă, movilă, șanț înierbat, cotă de nivel, cotă de punct, curbe de nivel, editare curbe de nivel, debleu și rambleu, terasamente, analiza pantelor, accesibilitate, pante abrupte, săgeți de curgere, drenaj, băltire, bălți
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Totul aici este sistematizat în **suprafața proiectată**, cu aceeași sistematizare ca pentru platforme și coridoare. **Terenul natural** nu se modifică niciodată, iar Terasamentele le includ pe toate. Meniul Sistematizare este în grupul Peisagistică.

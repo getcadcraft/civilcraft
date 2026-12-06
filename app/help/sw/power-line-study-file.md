@@ -2,7 +2,7 @@
 title: Faili za utafiti kwa programu nyingine ya njia (.DON)
 summary: Hifadhi njia moja ya juu kama faili ya utafiti ya .DON, au soma nguzo za moja hadi njia mpya. Haijajaribiwa na programu inayozisoma.
 keywords: don, .don, faili ya utafiti, xml, hamisha, ingiza, programu ya njia ya juu, kuvuta waya, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Baadhi ya programu za njia za juu huhifadhi utafiti kwenye faili ya `.DON` (maandishi ya XML). CivilCraft inaweza kuandika njia moja kama faili hiyo na kusoma nguzo za moja.

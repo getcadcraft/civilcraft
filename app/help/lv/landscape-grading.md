@@ -2,7 +2,7 @@
 title: Reljefa veidošana ainavai
 summary: Platformas, uzbērtnes, zemesgrāvji un brīvs reljefs ar punktveida augstumiem un horizontālēm, ko velciet; izrakums un uzbērums tiešā laikā, nogāzes analīze, plūsmas bultiņas un ūdens uzkrāšanās — viss CivilCraft projektētajā virsmā.
 keywords: atbalstsiena, atbalstsienas, vertikāla mala, siena nogāzes vietā, nogāzes katrai malai, uzbērums, reljefs, ainavas reljefs, platforma, terase, kupenis, uzbērtne, zemesgrāvis, punktveida augstums, punktveida līmenis, horizontāles, horizontāļu rediģēšana, izrakums un uzbērums, zemes darbi, nogāzes analīze, pieejamība, stāvas nogāzes, plūsmas bultiņas, drenāža, ūdens uzkrāšanās, peļķes
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Viss šeit tiek veidots **projektētajā virsmā** ar tādu pašu reljefu kā platformas un koridori. **Esošā zeme** nekad netiek mainīta, un Zemes darbi to visu skaita. Reljefa izvēlne atrodas grupā Ainava.

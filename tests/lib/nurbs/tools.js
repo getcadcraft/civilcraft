@@ -66,6 +66,12 @@ export const COMMANDS = Object.freeze({
   'surface.trimCurve': { label: 'nurbs.cmd.trim_curve', needs: [{ kind: 'surface', n: 1 }, { kind: 'curve', n: 1 }], options: { hole: false, tol: 0.1 } },
   'surface.trimRect': { label: 'nurbs.cmd.trim_rect', needs: [{ kind: 'surface', n: 1 }], options: { u0: 0.25, u1: 0.75, v0: 0.25, v1: 0.75, hole: false } },
   'surface.trimCircle': { label: 'nurbs.cmd.trim_circle', needs: [{ kind: 'surface', n: 1 }], options: { u: 0.5, v: 0.5, r: 0.25, hole: true } },
+  // 0.13 ORS4.37: turn the surface's normal round (the parametrisation runs the other way along u: the same shape, the other side is the front)
+  'surface.reverseNormal': { label: 'nurbs.cmd.reverse_normal', needs: [{ kind: 'surface', n: 1 }], options: {} },
+  // 0.13 MW.41: a flat face from closed flat curves (outer curves start faces, curves inside are holes), trim.js planarFill
+  'surface.planar': { label: 'nurbs.cmd.planar', needs: [{ kind: 'curve', n: 1 }], more: 'curve', options: { tol: 0.01 } },
+  // 0.13 MW.118: keep the curve of a surface at a typed place as a curve of its own (dir 'u' = a curve that RUNS along u, i.e. v is fixed)
+  'surface.isocurve': { label: 'nurbs.cmd.isocurve', needs: [{ kind: 'surface', n: 1 }], options: { dir: 'u', at: 0.5, count: 1, ends: false } },
   'surface.untrim': { label: 'nurbs.cmd.untrim', needs: [{ kind: 'surface', n: 1 }], options: {} },
   // solids bounded by the surfaces, and Booleans on them (0.9 DC.54, solid.js): primitives, a solid from closing faces, union / subtract / intersect
   'solid.box': { label: 'nurbs.cmd.solid_box', needs: [], options: { corner: [0, 0, 0], size: [100, 60, 40] } },
@@ -167,6 +173,42 @@ export function run(doc, id, args = {}, env = {}) {
           : TR.circleLoop(s, o.u, o.v, o.r, 96);
       out = D.setTrim(doc, o.surface, TR.addLoop(s, it.trim || null, loop, { hole: !!o.hole }));
       report = { area: TR.area(s, D.item(out, o.surface).trim, { tol: 0.05 }) }; break;
+    }
+    case 'surface.planar': {
+      const names = (o.curves || []).map((c) => c);
+      const r = TR.planarFill(curves(1), { tol: o.tol, names });
+      out = doc; ids = [];
+      r.surfaces.forEach((f, i) => { const x = D.add(out, 'surface', f.surface, { name: (o.name || 'Flat surface') + (r.surfaces.length > 1 ? ' ' + (i + 1) : '') }); out = D.setTrim(x.doc, x.id, f.trim); ids.push(x.id); });
+      report = { planar: { faces: r.surfaces.length, flatness: r.report.flatness, normal: r.report.plane.normal, areas: ids.map((id) => TR.area(D.item(out, id).surface, D.item(out, id).trim, { tol: 0.05 })) } }; break;
+    }
+    case 'surface.reverseNormal': {
+      const s = geo(doc, o.surface, 'surface'), it = D.item(doc, o.surface), hit = B.solidOf(doc, o.surface);
+      if (hit) fail('nurbs.err.reverse_solid', { id: o.surface, solid: hit.id });   // a face of a solid keeps pointing out of it
+      const [ua, ub] = S.domainU(s), flip = ([u, v]) => [ua + ub - u, v];
+      out = replaced(doc, o.surface, S.reverse(s, 'u'));
+      if (it.trim) out = D.setTrim(out, o.surface, { outer: it.trim.outer ? it.trim.outer.map(flip) : null, holes: (it.trim.holes || []).map((h) => h.map(flip)) });
+      report = { flipped: true };
+      break;
+    }
+    case 'surface.isocurve': {
+      const s = geo(doc, o.surface, 'surface'), it = D.item(doc, o.surface);
+      if (!['u', 'v', 'both'].includes(o.dir)) fail('nurbs.err.iso_dir');
+      if (!Number.isInteger(o.count) || o.count < 1 || o.count > 64) fail('nurbs.err.iso_count');
+      if (o.count === 1 && !(typeof o.at === 'number' && o.at >= 0 && o.at <= 1)) fail('nurbs.err.iso_at');
+      const shares = o.count === 1 ? [o.at]
+        : Array.from({ length: o.count }, (_, i) => (o.ends ? i / (o.count - 1) : (i + 1) / (o.count + 1)));
+      const along = o.dir === 'both' ? ['u', 'v'] : [o.dir];
+      out = doc; ids = [];
+      for (const d of along) {
+        // a curve that runs along u has v fixed: isoCurve(s, 'v', t) (surface.js: isoCurve(s, 'u', t) is the curve at u = t, running in v)
+        const [a, b] = d === 'u' ? S.domainV(s) : S.domainU(s);
+        shares.forEach((sh, i) => {
+          const t = sh >= 1 ? b : a + (b - a) * sh;
+          const nm = (o.name || 'Isocurve ' + d) + (shares.length > 1 ? ' ' + (i + 1) : '');
+          const x = D.add(out, 'curve', S.isoCurve(s, d === 'u' ? 'v' : 'u', t), { name: nm }); out = x.doc; ids.push(x.id);
+        });
+      }
+      report = { isocurve: { count: ids.length, trimmed: !!it.trim } }; break;
     }
     case 'surface.untrim': { geo(doc, o.surface, 'surface'); out = D.setTrim(doc, o.surface, null); break; }
     case 'solid.box': { const r = B.box(doc, { corner: o.corner, size: o.size, name: o.name }); out = r.doc; report = r.report; ids = B.solid(out, r.id).faces; break; }

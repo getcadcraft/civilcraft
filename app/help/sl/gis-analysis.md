@@ -2,7 +2,7 @@
 title: Analiziranje GIS-slojev
 summary: Pas okoli, prekrivanje (presek, unija, izbris, raztopitev), prostorsko združevanje, izbor po atributu in merjenje GIS-slojev v projektu, vsak kot nov sloj, ki ga lahko razveljavite.
 keywords: gis, analiza, pas okoli, buffer, prekrivanje, presek, unija, izbris, odrez, raztopitev, prostorsko združevanje, združevanje, izbor po atributu, poizvedba, pogoj, izraz, statistika, površina, dolžina, obseg, merjenje, parcele, služnost, zamik od meje, shapefile, geopackage, tabela atributov
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Ko ima projekt GIS-sloje (glejte [Uvoz podatkov GIS](topic:gis-import)), gumb **Analiziraj** v skupini GIS (vpisan kot `GISANALYSIS`, `ANALYZE` ali `BUFFER`) odpre podokno s petimi zavihki. Ostane odprto ob načrtu, zato je vse, kar izberete, izrisano na načrtu med delom.

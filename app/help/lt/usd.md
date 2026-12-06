@@ -2,7 +2,7 @@
 title: "Eksportuoti 3D vietovę kaip USD"
 summary: "Įrašyti 3D vietovės vaizdą (paviršius, linijas, trasas, vamzdžius ir geodezinius taškus) kaip USD tikru masteliu ir tikromis koordinatėmis."
 keywords: "usd, usda, usdc, usdz, openusd, eksportas, 3d, vietovė, paviršius, trasa, geodeziniai taškai, koordinatės, scenos sudarymas"
-from: e7be08ec
+from: 4dc192f0
 ---
 
 3D rodinyje {{ui:USD}} šalia {{ui:GLB}} ir {{ui:OBJ}} įrašo tai, ką rodo rodinys, kaip USD.

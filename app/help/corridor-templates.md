@@ -14,7 +14,7 @@ The example templates are placeholders to start from. Their numbers are not take
 
 ## Open the templates
 
-Open {{ui:Surface}} › {{ui:More}} › {{ui:Corridor templates…}} (or type {{cmd:TEMPLATES}}). The window has three lists:
+Open {{ui:Surface}} › {{ui:More}} › {{ui:Corridor templates…}} (on a ribbon: the {{ui:Corridors}} tab; or type {{cmd:TEMPLATES}}). The window has three lists:
 
 - **In this project**: the templates this project's corridors and terrain templates use. They are saved in the project file.
 - **My library**: templates kept in this browser and offered in every project. Use {{ui:Save to My library}} on a project template to keep it.
@@ -46,7 +46,7 @@ The drawing follows every change to true scale, and the list under it says what 
 
 ## Build a corridor from templates
 
-Select an alignment with a corridor and, in its Properties, turn on {{ui:Build from templates by station}}. The corridor starts with the two-lanes and daylight examples on both sides.
+Select an alignment with a corridor and, in its Properties, find the block **Corridor - by templates** and turn on {{ui:Build from templates by station}}. The corridor starts with the two-lanes and daylight examples on both sides.
 
 - **Regions.** Each region starts at a station and runs to the next region's. {{ui:Add a region}} adds one; change its start station in its box.
 - **Left and right apart.** Each side of each region has its own **Pavement** list, from the centerline outward, and its own **End condition**: daylight, a ditch, a wall, or any template that meets the ground. With no end condition the side daylights at the corridor's cut and fill slopes. {{ui:Copy left to right}} copies a side.
@@ -63,7 +63,7 @@ Under **Corridors on this alignment**, {{ui:Add a corridor}} adds a corridor on 
 
 A terrain template drapes a template's layers on a terrain from its 0,0 point: a layer below the 0,0 point goes into the ground (topsoil to strip), a layer above it sits on the ground (base and pavement on a parking lot). Widths and slopes do not matter, only each component's depth above or below the 0,0 point.
 
-Open {{ui:Surface}} › {{ui:More}} › {{ui:Terrain templates…}} (or type {{cmd:TERRAINTEMPLATES}}); the block is also in the project's Properties. {{ui:Add a terrain template}} adds one with the topsoil example. For each one pick:
+Open {{ui:Surface}} › {{ui:More}} › {{ui:Terrain templates…}} (on a ribbon: the {{ui:Surfaces}} tab, {{ui:Terrains}} group; or type {{cmd:TERRAINTEMPLATES}}); the block is also in the project's Properties. {{ui:Add a terrain template}} adds one with the topsoil example. For each one pick:
 
 - the **template** (its values can be changed for this one),
 - the **terrain**: the existing ground or the proposed surface,
@@ -73,7 +73,7 @@ Each layer lists its thickness, plan area and volume. Volume is the plan area ti
 
 ## Materials and quantities
 
-The project's Earthwork block lists **Materials from templates**: every corridor component and terrain template layer with its volume. {{ui:Send to TakeoffCraft}} writes them into the quantities file after the cut and fill, one item each, in cubic yards (feet projects) or cubic metres.
+The project's Earthwork block lists **Materials from templates**: every corridor component and terrain template layer with its volume. {{ui:Send to TakeoffCraft}} writes them into the quantities file after the cut and fill, one item each, in cubic yards (feet projects) or cubic meters.
 
 ## Files
 

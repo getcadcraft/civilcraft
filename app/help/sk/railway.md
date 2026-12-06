@@ -2,7 +2,7 @@
 title: Návrh železničnej trate
 summary: Premeňte os trasy na železnicu: prechodnice (klotoida, kubická parabola, Bloss, Helmert, sínusová polvlna, sínus), prevýšenie v každom oblúku s rovnovážnym prevýšením, nedostatkom a prebytkom, limity prevýšenia a geometrie trate ako upozornenia, výhybky a spojky podľa staničenia, priejazdný obrys pozdĺž trate a trať s koľajnicami, podvalmi a štrkovým lôžkom vytvorenú ako koridor v pôdoryse, rezoch, pozdĺžnom profile, 3D a množstvách.
 keywords: železnica, koľajnica, železničná trať, trať, metro, električka, prevýšenie, nedostatok prevýšenia, prebytok prevýšenia, rovnovážne prevýšenie, prechodnica, prechodový oblúk, klotoida, kubická parabola, Bloss, Helmert, sínusová polvlna, kosínus, rozchod, normálny rozchod, širokorozchodný, metrový rozchod, úzkorozchodný, podvaly, priečne podvaly, štrkové lôžko, podkladová vrstva, pláň, bočný pás, osová vzdialenosť koľají, 60E1, 54E1, UIC60, 115RE, 136RE, sklon prevýšenia, rýchlosť zmeny prevýšenia, výhybka, výhybkový jazyk, hrot jazyka, spojka, srdcovka, číslo srdcovky, dĺžka výhybky, uzatvárací oblúk, rýchlosť v odbočke, priejazdnosť, priejazdný obrys, priejazdný profil, nakladací profil, kinematický obrys, nástupište, medzera nástupišťa, vzdialenosť koľají, sklon, zvislý oblúk, minimálny polomer, LandXML prevýšenie
-from: 99de9745
+from: f67a6f13
 ---
 
 Akákoľvek os trasy môže byť železničnou traťou. Jej oblúky potom dostanú prechodnice a prevýšenie (nadvýšenie koľajníc) a jej koridor sa vytvorí ako trať: koľajnice na podvaloch na štrkovom lôžku, zarovnané do terénu ako cesta. Výhybky a spojky sa na ňu umiestnia podľa staničenia a obrys priejazdnosti sa môže previesť pozdĺž nej a skontrolovať voči tomu, čo stojí vedľa trate.

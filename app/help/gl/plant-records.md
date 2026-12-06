@@ -2,7 +2,7 @@
 title: Rexistros de plantas, cultivares e tamaños subministrados
 summary: A lista propia de plantas do proxecto como táboa: cultivares, tamaños subministrados (recipiente, cepellón, perímetro, tronco libre), densidade, notas de especificación, CSV de entrada e saída; cada planta colocada indica un tamaño; símbolos de plantas por escala e os seus propios símbolos e modelos 3D.
 keywords: táboa de plantas, base de datos de plantas, cultivar, variedade, tamaño subministrado, recipiente, cepellón, raíz espida, perímetro, tronco libre, densidade, plantas por metro cadrado, especificación, notas de especificación, símbolo de planta, bloque, símbolo propio, planta en 3D, nivel de detalle, escala
-from: 12251beb
+from: 45a1647d
 ---
 
 Abra {{ui:Plant table}} desde o menú {{ui:More}} do grupo Paisaxismo, ou desde a sección Plantas. Cada fila é un rexistro de planta na lista propia deste proxecto (un rexistro da lista de plantas cópiase ao engadilo). Cada edición se comproba igual que un ficheiro importado, e é un paso de desfacer.

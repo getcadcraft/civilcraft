@@ -106,6 +106,8 @@
   "regs.auth.community": "ټولنه",
   "regs.where.egress": "د وتلو دروازه",
   "regs.where.guard": "ساتونکی",
+  "regs.where.door": "دروازه",
+  "regs.where.ramp": "رامپ",
   "regs.sheet.button": "د کوډ لنډیز پاڼه",
   "regs.sheet.title": "د کوډ لنډیز",
   "regs.sheet.file": "د کوډ لنډیز",

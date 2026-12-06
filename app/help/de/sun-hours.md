@@ -2,7 +2,7 @@
 title: Sonnenstunden auf einem Grundstück berechnen
 summary: Einen Tag (oder eine Jahreszeit) und eine Zeitzone wählen und die Stunden direkter Sonne an jeder Wand jedes Baukörpers und auf dem Gelände um sie herum sehen, mit dem Gelände im Plan und den Zahlen als CSV.
 keywords: Sonne, Sonnenstunden, Schatten, Verschattung, Besonnung, Tageslichtstunden, Fassade, Wand, Jahreszeit, Sonnenwende, Tagundnachtgleiche, Zeitzone, Sommerzeit, Breitengrad, Längengrad, CSV, Raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Sonnenstunden** zählt die Stunden direkter Sonne, die auf jede Wand jedes Baukörpers und auf das Gelände um sie herum treffen, an einem Tag, den Sie wählen, oder gemittelt über eine Jahreszeit. Die Baukörper und das Gelände selbst werfen Schatten; sonst nichts (keine Bäume, keine Nachbargebäude, die Sie nicht gezeichnet haben). Himmelslicht, das nicht direkte Sonne ist, wird nicht gezählt.

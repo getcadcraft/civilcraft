@@ -2,7 +2,7 @@
 title: Eksportēt 3D vietu kā USD
 summary: Ierakstīt 3D vietas skatu (virsmas, līnijas, trases, caurules un uzmērījuma punktus) kā USD patiesā mērogā un patiesās koordinātās.
 keywords: usd, usda, usdc, usdz, openusd, eksports, 3d, vieta, virsma, trase, uzmērījuma punkti, koordinātas, ainas salikšana
-from: e7be08ec
+from: 4dc192f0
 ---
 
 3D skatā {{ui:USD}} blakus {{ui:GLB}} un {{ui:OBJ}} ieraksta to, ko skats rāda, kā USD.

@@ -2,7 +2,7 @@
 title: Mag-lay out ng gravity pipe network
 summary: Iguhit ang mga storm o sanitary pipe run, structure bawat structure, itakda ang iyong slope, cover at drop na patakaran, hayaang itakda ng CivilCraft ang mga invert, at ayusin ang mga problemang nililista nito.
 keywords: structure builder, structure type, rectangular structure, catch basin, frame, cover, kapal ng pader, library item, pipe network, storm, sanitary, sewer, structures, manholes, inlets, inverts, cover, slope, drop, rim, sump, gravity pipes
-from: 10a3c14d
+from: eec523bf
 ---
 
 Isang gravity pipe network lang ang hawak ng project, storm o sanitary. Binubuo ito ng mga structure (manhole, inlet) at tuwid na pipe sa pagitan ng mga ito. Tumatakbo ang daloy sa direksyong iginuhit mo. Sinusuri ng CivilCraft ang bawat pipe at structure laban sa tatlong patakarang itinakda mo, at maaaring itakda ang lahat ng invert mula sa mga patakarang iyon.

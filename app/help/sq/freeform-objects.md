@@ -2,7 +2,7 @@
 title: Objekte me formë të lirë
 summary: Sillni në vend një formë të bërë në një aplikacion tjetër (STL, OBJ ose një element biblioteke); qëndron mbi tokë ose pritet në të, dhe vëllimi, sipërfaqja dhe gjurma e saj numërohen si gjithçka tjetër.
 keywords: formë e lirë, objekt me porosi, skulpturë, vazo bimësh, ulëse, rrjetë, stl, obj, element biblioteke, ndjek terrenin, pritet në terren, sasi, vëllim, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Një veçori e vetme (një vazo bimësh, një mur ulëse, një skulpturë, një kodër lojërash) mund të bëhet në ModelCraft ose PartCraft dhe të vendoset këtu, që të jetë në të njëjtin model dhe tabela si gjithçka tjetër.

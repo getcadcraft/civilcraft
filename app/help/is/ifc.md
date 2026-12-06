@@ -2,7 +2,7 @@
 title: IFC útflutningur og innflutningur
 summary: Vistaðu allt verkefnið sem eina IFC-skrá í IFC 4.3, IFC4 eða IFC2x3 (veglínur, vegir, jarðvinna, yfirborð, veggir, lagnir), og opnaðu IFC-skrár fyrir veglínur þeirra og yfirborð.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, veglína, ifcalignment, vegur, ifcroad, jarðvinna, tin, skil, innkaup, flytja út ifc, flytja inn ifc
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC er opið skiptasnið sem margir opinberir verkkaupar biðja um sem skil. CivilCraft skrifar allt verkefnið í eina IFC-skrá og les veglínur og yfirborð til baka úr IFC-skrám.

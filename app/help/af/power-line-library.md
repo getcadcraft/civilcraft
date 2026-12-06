@@ -2,7 +2,7 @@
 title: Jou kraglynbiblioteek
 summary: Maak jou eie geleiers, ondergrondse kabels, steune, toerusting en slootipes, in kategorieë wat jy benoem, en deel dit as lêers.
 keywords: biblioteek, geleier, kabel, paal, steun, dwarsarm, isolator, toebehoor, stut, tou, transformator, kas, verbinding, sloot, kategorie, csv, invoer, uitvoer
-from: 88733744
+from: 9e2c8f92
 ---
 
 Die **Biblioteek**-afdeling van die Kraglynewerkruimte bevat elke item wat 'n lyn of kabel kan gebruik. Niks daarin is aan 'n land of 'n vervaardiger gebind nie: jy maak die items waarmee jy werk.

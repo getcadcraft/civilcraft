@@ -122,6 +122,11 @@ export function mountProps(ctx) {
         ...designRows(a),   // 0.7.1 71.24: design speed and class
         ...(al.ok ? [...row(t('fl.props.length'), fixed(al.length, 2) + ' ' + U.short), ...row(t('cv.al.end'), formatStation(al.end, units()))] : [])));
     }
+    {   // 0.13 FX.800: an alignment as a construction element (a control line): dashed, in its own colour, left out of sheets and exports; corridors and targets still use it
+      const consBox = el('input', { type: 'checkbox', id: 'cv-al-cons', 'data-al-cons': '', checked: a.construction === true });
+      consBox.addEventListener('change', () => { const on = consBox.checked; ctx.project.change(t(on ? 'fl.undo.cons.on' : 'fl.undo.cons.off'), () => { const x = findAl(a.id); if (on) x.construction = true; else delete x.construction; }, { keys: ctx.project.keysOf('alignments', a.id) }); say(t(on ? 'fl.cons.said.on' : 'fl.cons.said.off', { name: a.name })); });
+      out.push(el('label', { className: 'cv-check', for: 'cv-al-cons', title: t('fl.cons.tip') }, consBox, ' ', t('fl.cons.label')));
+    }
     const why = curveWhy(a.pis, { minR: a.minR || 0 });
     if (why.length) out.push(whyBlock(a, why));
     else if (al.errors.length) out.push(el('div', { className: 'cv-report is-error' }, el('ul', {}, ...al.errors.map((e) => el('li', {}, e)))));
@@ -174,9 +179,8 @@ export function mountProps(ctx) {
     // folded away with it, so Swept path... was hidden until that block was opened.
     out.push(el('h3', { className: 'cv-h3' }, t('cv.prof.head')));
     if (al.ok) out.push(...profileProps(a, al));
-    if (al.ok) out.push(...corridorProps(a));
-    if (al.ok && !a.rail?.on) out.push(...tpUi.moreCorridors(a, eg().surface ? graded() : { items: ctx.project.standInCorridors() }));   // 0.9 SU.1110: more corridors on this alignment
-    if (al.ok) out.push(...secUi.props(a));   // 0.4 V13 sample lines
+    // 0.13 FX.803 (s-2466): the corridor settings and the sample lines moved out to their own panels (Corridors, Sample lines): a short line and Open here
+    if (al.ok) out.push(...corridorsLine(a), ...samplesLine(a));
     const firstH3 = out.findIndex((n) => n && n.tagName === 'H3');   // the folds start at the first h3; before it nothing folds
     out.splice(firstH3 < 0 ? out.length : firstH3, 0, el('div', { className: 'cv-actions', 'data-al-actions': '' },
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => showProfile(true, a.id) }, el('i', { className: 'bi bi-graph-up', 'aria-hidden': 'true' }), ' ', t('cv.prof.view')),
@@ -267,8 +271,31 @@ export function mountProps(ctx) {
     return out;
   }
 
+  /** 0.13 FX.803: everything the alignment's Properties held about its corridors, for the Corridors panel (corridors-ui.js): the same builders, not a copy. */
+  function corridorSettings(a) {
+    const al = ctx.project.alignment(a), out = [];
+    if (!al.ok) return out;
+    out.push(...corridorProps(a));
+    if (!a.rail?.on) out.push(...tpUi.moreCorridors(a, eg().surface ? graded() : { items: ctx.project.standInCorridors() }));   // 0.9 SU.1110: more corridors on this alignment
+    return out;
+  }
+  /** Properties: "2 corridors" and an Open button (the Corridors panel on this alignment). */
+  function corridorsLine(a) {
+    const n = (ctx.coUi?.list?.() || []).filter((c) => c.alignment === a.id).length;
+    return [el('h3', { className: 'cv-h3' }, t('co.props.head')),
+      el('p', { className: 'cv-note', 'data-co-line': '' }, t('co.props.line', { n })),
+      el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-co-open': a.id, onclick: () => ctx.coUi.start(a.id) }, el('i', { className: 'bi bi-signpost-split', 'aria-hidden': 'true' }), ' ', t('co.props.open')))];
+  }
+  /** Properties: the sample-line spacing in one line and an Open button (the Sample lines panel on this alignment). */
+  function samplesLine(a) {
+    const smp = a.sampling, U0 = units() === 'm' ? 'm' : 'ft';
+    return [el('h3', { className: 'cv-h3' }, t('sec.props.head')),
+      el('p', { className: 'cv-note', 'data-sl-line': '' }, smp ? t('sl.props.line', { step: +Number(smp.step).toFixed(2), left: +Number(smp.left).toFixed(2), right: +Number(smp.right).toFixed(2), unit: U0 }) : t('sl.props.none')),
+      el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sl-open': a.id, onclick: () => ctx.slUi.start(a.id) }, el('i', { className: 'bi bi-distribute-vertical', 'aria-hidden': 'true' }), ' ', t('sl.props.open')))];
+  }
+
   function corridorProps(a) {
-    const out = [el('h3', { className: 'cv-h3' }, t('cv.co.head'))], U = u();
+    const out = [el('h3', { className: 'cv-h3', 'data-co-type': 'offset' }, t('co.type.offset')), el('p', { className: 'cv-note', 'data-co-type-note': 'offset' }, t('co.type.offset.note'))], U = u();   // 0.13 WB.9: named for what it is
     const c = { ...defaultAssembly(units()), ...(a.corridor || {}) };
     const on = el('input', { type: 'checkbox', id: 'cv-co-on', checked: !!a.corridor?.on });
     on.addEventListener('change', () => ctx.project.change(on.checked ? t('cv.undo.co.on') : t('cv.undo.co.off'), () => { const x = findAl(a.id); x.corridor = { ...defaultAssembly(units()), ...(x.corridor || {}), on: on.checked }; }, { keys: ctx.project.keysOf('alignments', a.id) }));
@@ -624,6 +651,41 @@ export function mountProps(ctx) {
     ui.props.replaceChildren(...out);
   }
 
+  /** FX.801 (s-2347): the buttons that do what the point shortcuts do (add / remove points, box select, copy, duplicate, delete, select none).
+   *  The three selection buttons are modes of the Select tool: while one is on, a click (or a box drag) on the plan adds or removes points with no key held. */
+  function pointTools() {
+    const btn = (icon, label, run, extra = {}) => el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-pt-tool' + (extra.danger ? ' cv-danger' : ''), 'data-pt-tool': extra.id, title: label, 'aria-label': label,
+      ...(extra.mode ? { 'aria-pressed': String(ctx.ptMode === extra.mode) } : {}), onclick: run }, el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' }));   // i18n-ignore: CSS class and selector parts
+    const mode = (m) => () => { const on = ctx.ptMode !== m; command('select'); ctx.ptMode = on ? m : null; say(t(on ? 'cv.pts.mode.' + m : 'cv.pts.mode.off')); refresh(); };
+    return el('div', { className: 'cv-pt-tools', role: 'group', 'aria-label': t('cv.pts.tools') },
+      btn('plus-square', t('cv.pts.tool.add'), mode('add'), { id: 'add', mode: 'add' }), btn('dash-square', t('cv.pts.tool.remove'), mode('remove'), { id: 'remove', mode: 'remove' }),
+      btn('bounding-box', t('cv.pts.tool.box'), mode('box'), { id: 'box', mode: 'box' }),
+      btn('copy', t('cv.pts.tool.copy'), () => command('copy'), { id: 'copy' }), btn('files', t('cv.pts.tool.duplicate'), () => command('duplicate'), { id: 'duplicate' }),
+      btn('trash3', t('cv.pts.tool.delete'), () => command('delete'), { id: 'delete', danger: true }), btn('x-square', t('cv.pts.tool.none'), () => command('select-none'), { id: 'none' }));
+  }
+  /** FX.801: a Pick button for a survey point's position (Easting and Northing both: one snapped place) or its elevation. One undo step each. */
+  function pointPick(p, what) {
+    const n = p.n;
+    if (what === 'z') {
+      return ctx.pickBtn(t('pt.pick.z', { n }), (pt) => {
+        let z = Number.isFinite(pt.z) ? pt.z : null, from = pt.kind === 'point' ? 'point' : pt.kind === 'near' || pt.kind === 'mid' || pt.kind === 'cross' || pt.kind === 'perp' ? 'line' : 'vertex';
+        if (z === null) { const sf = graded().surface || eg().surface, g = sf ? sf.elevationAt(pt.x, pt.y) : null; if (Number.isFinite(g)) { z = g; from = 'surface'; } }
+        if (z === null) { say(t('pt.pick.z.none')); return; }
+        const r = editPoint(ctx.project, n, { z }, { label: t('pt.pick.undo.z', { n }) });
+        say(r.message ? r.message + ' ' + t('pt.pick.z.' + from, { z: fixed(z, 3), label: pt.label || '' }) : t('pt.pick.z.' + from, { z: fixed(z, 3), label: pt.label || '' }));
+      }, { 'data-pt-pick': 'z' });
+    }
+    return ctx.pickBtn(t('pt.pick.xy', { n }), (pt) => {
+      const r = editPoint(ctx.project, n, { x: pt.x, y: pt.y }, { label: t('pt.pick.undo.xy', { n }) });
+      say(r.message || t('pt.pick.same'));
+    }, { 'data-pt-pick': what });
+  }
+  /** FX.801: put the Pick buttons beside the Easting, Northing and Elevation boxes of the shared property grid (it has no button of its own; redrawn rows get theirs again). */
+  function pickBeside(host, p) {
+    const put = () => { for (const id of ['x', 'y', 'z']) { const v = host.querySelector('[data-pg-id="' + id + '"] .pg-value'); if (v && !v.querySelector('[data-cv-pick]')) v.append(pointPick(p, id)); } };   // i18n-ignore: CSS class and selector parts
+    put(); new MutationObserver(put).observe(host, { childList: true, subtree: true });
+  }
+
   /** 0.4 V2: one point, every field editable (point-edit.js); each change is one undo step. */
   function pointProps(p) {
     ui.propsH.textContent = t('cv.pt.head', { n: p.n });
@@ -636,29 +698,32 @@ export function mountProps(ctx) {
     };
     if (window.ccPropGrid) {   // 0.8 PANEL-COMPACT: the same fields in the shared grid; each box still goes through editPoint (one undo step)
       const C = t('cv.pt.head', { n: p.n }), calc = { calc: true };
-      const hs = { n: { fn: commit('n') }, x: { fn: commit('x'), ...calc }, y: { fn: commit('y'), ...calc }, z: { fn: commit('z'), ...calc }, d: { fn: commit('d') } };
+      const hs = { n: { fn: commit('n') }, x: { fn: commit('x'), ...calc }, y: { fn: commit('y'), ...calc }, z: { fn: commit('z'), ...calc }, d: { fn: commit('d') }, v: { fn: commit('v') } };
       const rows = [gridRow('n', C, t('pt.props.number'), p.n), gridRow('x', C, t('pt.props.easting'), fixed(p.x, 3).replace(/,/g, '')), gridRow('y', C, t('pt.props.northing'), fixed(p.y, 3).replace(/,/g, '')),
         gridRow('z', C, t('pt.props.elev'), p.z === null ? '' : fixed(p.z, 3).replace(/,/g, ''), { hint: t('pt.props.elev.none') }), gridRow('d', C, t('pt.props.desc'), p.d || ''),
+        gridRow('v', C, t('pt.props.second'), Number.isFinite(p.blk?.v) ? String(p.blk.v) : '', { hint: t('pt.props.second.none') }),
         roRow('group', C, t('pt.props.group'), ctx.project.keyOf()(p))];
       if (codesUi.keyFor(p)?.label) rows.push(roRow('key', C, t('pt.props.key'), codesUi.keyFor(p).label));
       if (p.blk && p.blk.name !== undefined) rows.push(roRow('block', C, t('pt.props.block'), t('pt.props.block.v', { block: p.blk.name, layer: p.blk.layer, handle: p.blk.handle })));
       const host = propGrid('point', C, rows, hs, { 'data-point-edit': '' });
       if (p.blk && p.blk.name !== undefined) host.setAttribute('data-has-block', '');
-      ui.props.replaceChildren(host, el('p', { className: 'cv-note' }, t('pt.props.note')), ctx.pickNote());
+      pickBeside(host, p);   // FX.801
+      ui.props.replaceChildren(host, pointTools(), el('p', { className: 'cv-note' }, t('pt.props.note2')), ctx.pickNote());
       return;
     }
     const f = (field, value, opts) => numInput(value, commit(field), { ...opts, id: 'cv-pt-' + field, label: t('pt.props.' + opts.key), text: true, calc: ['x', 'y', 'z'].includes(field) });   // 0.6 DF.3: the number and description are words
     const grid = el('div', { className: 'cv-props', 'data-point-edit': '' },
       ...row(t('pt.props.number'), f('n', p.n, { key: 'number', width: '8rem' }), 'cv-pt-n'),
-      ...row(t('pt.props.easting'), f('x', fixed(p.x, 3).replace(/,/g, ''), { key: 'easting' }), 'cv-pt-x'),
-      ...row(t('pt.props.northing'), f('y', fixed(p.y, 3).replace(/,/g, ''), { key: 'northing' }), 'cv-pt-y'),
-      ...row(t('pt.props.elev'), f('z', p.z === null ? '' : fixed(p.z, 3).replace(/,/g, ''), { key: 'elev' }), 'cv-pt-z'),
+      ...row(t('pt.props.easting'), el('span', { className: 'cv-pt-pickrow' }, f('x', fixed(p.x, 3).replace(/,/g, ''), { key: 'easting' }), pointPick(p, 'x')), 'cv-pt-x'),   // FX.801: a Pick beside each
+      ...row(t('pt.props.northing'), el('span', { className: 'cv-pt-pickrow' }, f('y', fixed(p.y, 3).replace(/,/g, ''), { key: 'northing' }), pointPick(p, 'y')), 'cv-pt-y'),
+      ...row(t('pt.props.elev'), el('span', { className: 'cv-pt-pickrow' }, f('z', p.z === null ? '' : fixed(p.z, 3).replace(/,/g, ''), { key: 'elev' }), pointPick(p, 'z')), 'cv-pt-z'),
       ...row(t('pt.props.desc'), f('d', p.d || '', { key: 'desc' }), 'cv-pt-d'),
+      ...row(t('pt.props.second'), f('v', Number.isFinite(p.blk?.v) ? String(p.blk.v) : '', { key: 'second' }), 'cv-pt-v'),
       ...row(t('pt.props.group'), ctx.project.keyOf()(p)), ...(codesUi.keyFor(p)?.label ? row(t('pt.props.key'), codesUi.keyFor(p).label) : []),
       // 0.5 WL.19: a point made from a block reference remembers it
       ...(p.blk && p.blk.name !== undefined ? row(t('pt.props.block'), el('span', { 'data-pt-block': '' }, t('pt.props.block.v', { block: p.blk.name, layer: p.blk.layer, handle: p.blk.handle }))) : []));
     for (const inp of grid.querySelectorAll('#cv-pt-z')) inp.placeholder = t('pt.props.elev.none');
-    ui.props.replaceChildren(grid, el('p', { className: 'cv-note' }, t('pt.props.note')), ctx.pickNote());
+    ui.props.replaceChildren(grid, pointTools(), el('p', { className: 'cv-note' }, t('pt.props.note2')), ctx.pickNote());
   }
   function pickedProps() {
     const pts = ctx.pickedPoints(), zs = pts.filter((p) => p.z !== null).map((p) => p.z);
@@ -667,8 +732,8 @@ export function mountProps(ctx) {
     const keyOf = ctx.project.keyOf(), groups = [...new Set(pts.map(keyOf))];   // 0.4 V16: through the description keys
     fillDl(dl, [[t('cv.pk.selected'), num(pts.length)], [t('cv.pk.numbers'), numberSpan(pts)], [t('cv.sf.elevations'), zs.length ? t('cv.range', { a: fixed(Math.min(...zs), 2), b: fixed(Math.max(...zs), 2) }) : t('pt.props.elev.none')],
       [t('cv.pk.groups'), groups.slice(0, 6).join(', ') + (groups.length > 6 ? ' …' : '')]]);
-    ui.props.replaceChildren(dl, ctx.pickNote());
+    ui.props.replaceChildren(dl, pointTools(), ctx.pickNote());
   }
 
-  return { projectProps, alignmentProps, cornersBlock, transformBlock, padProps, structureProps, pipeProps, pointProps, pickedProps };
+  return { corridorSettings, projectProps, alignmentProps, cornersBlock, transformBlock, padProps, structureProps, pipeProps, pointProps, pickedProps };
 }

@@ -2,7 +2,7 @@
 title: Voer 'n deurloop in en vereffen dit volgens die kompasreël
 summary: Tik veldhoeke of rigtings en afstande in, kontroleer die hoek- en lineêre sluiting en die presisie, vereffen volgens die kompasreël, en voeg die stasies as opmetingspunte of die lus as 'n erf by.
 keywords: deurloop, geslote deurloop, lus, regshoeke, terugkyk, rigtings, afstande, sluiting, sluitfout, presisie, kompasreël, bowditch, vereffening, opmeting
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 'n Deurloop is 'n reeks gemete lyne: by elke stasie 'n hoek (of 'n rigting) en 'n afstand na die volgende. Klik **Voer 'n deurloop in** onder **Deurloop** in die regterpaneel wanneer niks gekies is nie.

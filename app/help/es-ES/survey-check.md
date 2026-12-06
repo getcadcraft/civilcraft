@@ -2,7 +2,7 @@
 title: Revisar un plano de levantamiento al importarlo
 summary: Leer las cotas escritas como texto o en atributos de bloque como puntos de levantamiento, y revisar un DWG o DXF por unidades erróneas, falta de sistema de coordenadas, origen lejano, curvas planas, cotas extrañas y puntos duplicados antes de construir el terreno a partir de él.
 keywords: revisión de levantamiento, comprobación de importación, cotas de levantamiento, cotas puntuales, cotas como texto, atributos, unidades, sistema de coordenadas, lejos del origen, curvas a cero, valores atípicos, puntos duplicados, problemas, arquitecto paisajista, plano de levantamiento
-from: d46acd24
+from: 32563ff1
 ---
 
 Un plano de levantamiento puede parecer correcto y, sin embargo, no servir para un terreno: sus unidades pueden ser supuestas, sus curvas de nivel pueden quedar planas a altura 0, o sus cotas pueden estar escritas como texto que no es geometría. La sección **Cotas de levantamiento y comprobación** del cuadro {{ui:Geometría lineal}} (véase [Abrir un DWG o DXF como geometría lineal](topic:open-dwg-dxf)) lee esas cotas e indica qué parece incorrecto antes de añadir nada.

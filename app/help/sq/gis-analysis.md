@@ -2,7 +2,7 @@
 title: Analizo shtresat GIS
 summary: Buffer, mbivendosje (kryqëzim, bashkim, fshirje, shkrirje), lidhje hapësinore, përzgjedhje sipas atributit dhe matja e shtresave GIS në një projekt, secila si shtresë e re që mund ta zhbësh.
 keywords: gis, analizë, analiza, buffer, mbivendosje, kryqëzim, bashkim, fshirje, prerje, shkrirje, lidhje hapësinore, lidhje, përzgjidh sipas atributit, pyetje, ku, shprehje, statistika, sipërfaqe, gjatësi, perimetër, matje, parcela, servitut, kufi ndërtimi, shapefile, geopackage, tabela e atributeve
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Kur një projekt ka shtresa GIS (shih [Importo të dhënat GIS](topic:gis-import)), butoni **Analizo** në grupin GIS (shkruhet `GISANALYSIS`, `ANALYZE` ose `BUFFER`) hap një panel me pesë skeda. Ai mbetet i hapur pranë planimetrisë, kështu që ajo që përzgjidhni vizatohet në planimetri ndërsa punoni.

@@ -10,7 +10,7 @@
  */
 import { ruleBounds } from './regs.js';
 
-export const EPS = { mm: 1e-6, pct: 1e-9, m2: 1e-9, r: 1e-6, u: 1e-9, ratio: 1e-9 };
+export const EPS = { mm: 1e-6, pct: 1e-9, m2: 1e-9, r: 1e-6, u: 1e-9, ratio: 1e-9, deg: 1e-6 };
 
 export function judge(rule, found) {
   if (found === null || !Number.isFinite(found)) return null;

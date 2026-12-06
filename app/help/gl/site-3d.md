@@ -2,7 +2,7 @@
 title: Ver o emprazamento en 3D
 summary: Abrir a vista 3D, orbitar, desprazar e ampliar, definir a exaxeración vertical e a cor, escoller o que se mostra, e facer clic en trazados, plataformas, liñas de elementos, liñas de rotura, tubaxes, estruturas e puntos para seleccionalos.
 keywords: etiquetas, etiquetas 3d, etiqueta orientada, etiquetas de cara á cámara, etiquetas de estacas, etiquetas de curvas de nivel, etiquetas de puntos, caer, aérea, capas de mapa sobre a superficie, 3d, tres d, vista 3d, cubo de vista, brúxula, orbitar, perspectiva, paralela, isométrica, iso, exaxeración vertical, terreo, modelo, modelo do emprazamento, voar arredor, visualizar, render, tubaxes en 3d, estruturas, pozos de rexistro, corredor 3d, estrada en 3d, superficie da estrada, carrís, bordos, beirarrúas, plantas en 3d, árbores en 3d, arbustos, sebes, paisaxismo 3d, rampas en 3d, escaleiras, muros, pavimento, elementos duros 3d
-from: a16bafe1
+from: 3183d248
 ---
 
 A vista 3D mostra o emprazamento como un único modelo: o terreo existente e a superficie niveladas, as curvas de nivel caídas sobre eles, as liñas de rotura e o bordo da superficie, cada trazado sobre o seu perfil de proxecto con marcas de estacas, as liñas de elementos do corredor e a propia estrada (carrís, espaldóns, cunetas, bordos, franxas e beirarrúas nas súas cores), as plataformas coas súas liñas de intersección, a rede de tubaxes con tubaxes e estruturas á súa cota real, e desde o espazo de traballo Paisaxismo as plantas, o pavimento, os camiños, os muros, os bordos, as rampas e as escaleiras. Le o mesmo proxecto que a planta, así que cada cambio se ve nas dúas.

@@ -2,7 +2,7 @@
 title: Projektovanje bašte, od početka do kraja
 summary: Deset koraka pejzažnog arhitekte, od geodetskog snimanja do objavljenog skupa, sa tim šta radni prostor Pejzažno uređenje radi za svaki korak danas i šta još ne radi.
 keywords: uputstvo, vodič, kako da, projektovanje pejzaža, projektovanje bašte, početak rada, primer, uzorak, korak po korak, geodetsko snimanje, linije crteža, teren, sadnja, spisak, listovi, objavljivanje, jedan projekat
-from: 87900bf5
+from: 505abd96
 ---
 
 Pejzažni projekat ide u krug: geodetsko snimanje, skica, linije crteža, teren, površine, kote, sadnja, spiskovi, listovi, pa opet nazad. Ovo je deset koraka, sa onim što postoji za svaki. Gde korak ima prazninu, ona je navedena pod **Još nije izgrađeno** na kraju, a ne sakrivena u koraku.

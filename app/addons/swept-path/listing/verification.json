@@ -69,6 +69,31 @@
    "id": "sp-junction",
    "name": "Junction turns and heights from the profile in the real page",
    "result": "On a T junction with 9 m returns, Check turns with the swept path says per corner what a semi-trailer needs (more than a lane out of the centre) and that a car stays clear, puts the worst turn on the plan and the curb as its obstacle; a run along an alignment takes the design profile (13 to 12.5, 0.625% steepest) and Stamp draws at those heights; turning the add-on off removes the button (tools/sweptpath-engine/browser-sw4.mjs, 35 checks pass and none fail; bin/test-sweptpath-junction.mjs 31 pass, run 2026-11-28)"
+  },
+  {
+   "id": "sp-vert",
+   "name": "A run takes its heights from the profile or the line",
+   "result": "A run along an alignment carries the design profile's heights (13 m at the start, 12.5 m at the end, a steepest grade of 0.5 / 80) and the Run table says the start and end elevation and the steepest grade; Draw stamps the lines at those heights; a run along a line takes the line's own heights (20 to 28 m over 80 m: 10 %) (tools/sweptpath-engine/browser-sw4.mjs, real CivilCraft page, 35 checks pass, run 2026-12-03)"
+  },
+  {
+   "id": "sp-fit",
+   "name": "Fit mode: cases worked by hand, replayed through the solver",
+   "result": "Straight ahead 10 m is one forward leg of 10; 10 m behind is one reverse leg; (rho, rho, 90 degrees) is one arc of pi rho / 2 with rho = wheelbase / tan(lock); an S bend of two arcs is never beaten; a half turn on the spot needs at least two gear changes and at least pi rho of path; every candidate sequence is walked from the start and lands on the goal; the solver then ends within 1 to 5 cm and a degree of the end pose, at 95 % of the lock never passes the steering limit; a vehicle with a trailer is refused (bin/test-sweptpath-fit.mjs 51/0; the same in a real CivilCraft page by tools/sweptpath-engine/browser-fit.mjs 7/0)"
+  },
+  {
+   "id": "sp-std",
+   "name": "Roundabout sight distance and entry radii against the FHWA guide, and angled stalls",
+   "result": "Equation 6-2a reproduces all ten metric rows of Exhibit 6-28 (page 159) within 0.06 m; Exhibit 6-4, the largest entry radius of Exhibit 6-13 and its radius and speed pairs are checked against the printed text, and no speed is estimated across the gap from 28 m to 54 m; a sight line along a 30 m circle with a planted island at radius 27 is blocked and the clear length is 2 R acos(27/30) = 27.06 m; a 60 degree stall takes 2.5 / sin 60 along the aisle, is 12.5 m2, and a 40 x 20 m lot holds 24 (bin/test-sweptpath-standards.mjs 71/0; the same in a real CivilCraft page by tools/sweptpath-engine/browser-fit.mjs)"
+  },
+  {
+   "id": "sp-ground",
+   "name": "Taxiway groups, edge margins, tug and platform gap",
+   "result": "Table 1-4 (page 1-15) puts each pair of cockpit to main gear and main gear width, on and either side of every edge, in the right group, and no pair in two; Table 4-2 (page 4-10) gives the printed feet and metres for all eight groups; a main gear 4 m from the centre line is 3.6 m from an edge at 7.6 m and 2.5 m from one at 6.5 m; on a 60 m circle the inner end of the main gear sits at sqrt(R^2 - L^2) - mgw/2; the tow bar end lies sqrt(R^2 + bar^2) from the centre; a 2.65 m car 0.7 m from a platform line has a 0.7 m gap (bin/test-sweptpath-ground.mjs 54/0)"
+  },
+  {
+   "id": "sp-uk",
+   "name": "The UK pack against the Regulations",
+   "result": "Each cited length and width carries its regulation, table item, link and date; the placeholder dimensions of each vehicle add up to the cited overall length; none is checked and none is verified (bin/test-sweptpath-figures.mjs 41/0)"
   }
  ]
 }

@@ -25,7 +25,7 @@ if (($_GET['embed'] ?? '') === '1' || shot_mode()) return;
 
 /* the app's layer colour, as it reads on the dark stage */
 $__splColors = ['red' => '#b8242f', 'blue' => '#2f5fe0', 'orange' => '#d9691a', 'magenta' => '#b936a4', 'ochre' => '#c4901a', 'green' => '#1f9a52', 'violet' => '#7354e0', 'cyan' => '#12a0b0'];
-$__splC = $__splColors[$app['layer'] ?? ''] ?? '#b9c2cd';
+$__splC = ($app['slug'] ?? '') === 'supercadcraft' ? '#b9c2cd' : ($__splColors[$app['layer'] ?? ''] ?? '#b9c2cd');   // 0.13 (FX.598): SuperCad Studio has no colour of its own (its page carries PartCraft's cyan layer): a warm grey, as the row says
 $__splName = (string)$app['name'];
 $__splChars = preg_split('//u', $__splName, -1, PREG_SPLIT_NO_EMPTY) ?: [];
 $__splFs = round(min(3.2, 27 / max(1, count($__splChars))), 2);

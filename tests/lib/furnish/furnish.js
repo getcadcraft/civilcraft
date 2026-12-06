@@ -19,6 +19,20 @@
  *
  * Frame of a piece: x across (centred), y from the front (0) to the back (d); a wall piece stands with its back to the wall, so rot turns +y to face the wall.
  */
+/* i18n-ignore-start: the English source of the keys below (docs/LANG.md, Shared libraries); a page in another language reads its own translation through globalThis.ccI18n */
+export const MESSAGES = {
+  'furnish.why.desk': 'in front of the desk',
+  'furnish.why.wall': 'against the wall {mm} mm long',
+  'furnish.why.middle': 'in the middle of the room',
+};
+/* i18n-ignore-end */
+export function msg(key, fills = {}) {
+  const i18n = globalThis.ccI18n;
+  if (i18n && typeof i18n.has === 'function' && i18n.has(key)) return i18n.t(key, fills);
+  const s = MESSAGES[key];
+  if (s === undefined) return key;
+  return s.replace(/\{(\w+)\}/g, (m, k) => (fills[k] !== undefined && fills[k] !== null ? String(fills[k]) : m));
+}
 export const KINDS = ['bedroom', 'living', 'dining', 'kitchen', 'bath', 'office'];
 export const DEFAULTS_NOTE = 'furnish.defaults';
 
@@ -97,27 +111,44 @@ export function footprint(p) {
 }
 export const boxesOverlap = overlaps;
 
+/** The room's walls (inner faces, anticlockwise poly) longest first, each with its unit direction and inward normal (0.13 MW.64: shared with fit-check.js). */
+export function roomEdges(poly) {
+  return poly.map((a, i) => { const b = poly[(i + 1) % poly.length], l = len(sub(b, a)); const dir = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; return { a, b, l, dir, n: [-dir[1], dir[0]] }; })
+    .filter((e) => e.l > 300).sort((p, q) => q.l - p.l);
+}
+/** Door swing zones: the opening's width + a margin each side, a door's width deep on both sides of the wall. → one rectangle (four corners) per door. */
+export function doorZones(edges, doors) {
+  return doors.map((d) => {
+    const e = edges.find((x) => distToSeg([d.x, d.y], x.a, x.b) < 400) || edges[0];
+    const ang = (Math.atan2(e.dir[1], e.dir[0]) * 180) / Math.PI;
+    return corners(d.x, d.y, d.w + 300, d.w, ang, { front: d.w });
+  });
+}
+/** The 400 mm in front of each window and the sill: a tall piece (taller than the sill) may not stand in it. → [{ rect, sill }] */
+export function windowZones(edges, windows) {
+  return windows.map((wd) => {
+    const e = edges.find((x) => distToSeg([wd.x, wd.y], x.a, x.b) < 400) || edges[0];
+    const ang = (Math.atan2(e.dir[1], e.dir[0]) * 180) / Math.PI;
+    return { rect: corners(wd.x, wd.y, wd.w, 400, ang, { front: 400 }), sill: wd.sill ?? 900 };
+  });
+}
+/** Does the rectangle sit inside the room (the planner's own test)? */
+export const rectInRoom = fits;
+export const rectsCorners = corners;
+export const polyArea = area;
+export const pointInPoly = inside;
+export const distToSegment = distToSeg;
+export const planFrameStep = 100;
+
 export function planFurnish(room, { kind = 'living', doors = [], windows = [], pieces = null } = {}) {
   if (!room?.poly || room.poly.length < 3) return { placements: [], skipped: [], reason: 'noroom' };
   let poly = room.poly;
   if (area(poly) < 0) poly = [...poly].reverse();   // anticlockwise: the inside is on the left of each edge
   const r = { ...room, poly };
   const list = pieces || PRESETS[kind] || [];
-  // walls longest first; each with its unit direction and inward normal
-  const edges = poly.map((a, i) => { const b = poly[(i + 1) % poly.length], l = len(sub(b, a)); const dir = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; return { a, b, l, dir, n: [-dir[1], dir[0]] }; })
-    .filter((e) => e.l > 300).sort((p, q) => q.l - p.l);
-  // door swing zones: the opening's width + a margin each side, a door's width deep on both sides of the wall
-  const doorRects = doors.map((d) => {
-    const e = edges.find((x) => distToSeg([d.x, d.y], x.a, x.b) < 400) || edges[0];
-    const ang = (Math.atan2(e.dir[1], e.dir[0]) * 180) / Math.PI;
-    // box centred on the door, aligned with the wall: v from -(w) to +(w)
-    return corners(d.x, d.y, d.w + 300, d.w, ang, { front: d.w });
-  });
-  const winRects = windows.map((wd) => {
-    const e = edges.find((x) => distToSeg([wd.x, wd.y], x.a, x.b) < 400) || edges[0];
-    const ang = (Math.atan2(e.dir[1], e.dir[0]) * 180) / Math.PI;
-    return { rect: corners(wd.x, wd.y, wd.w, 400, ang, { front: 400 }), sill: wd.sill ?? 900 };
-  });
+  const edges = roomEdges(poly);
+  const doorRects = doorZones(edges, doors);
+  const winRects = windowZones(edges, windows);
   const placed = [], placements = [], skipped = [];
   const free = (rect, p, zoneRect) => {
     if (!fits(r, rect)) return false;
@@ -141,7 +172,7 @@ export function planFurnish(room, { kind = 'living', doors = [], windows = [], p
           const x = desk.x + fx * gap, y = desk.y + fy * gap;
           const rect = corners(x, y, p.w, p.d, rot);
           if (fits(r, rect) && !doorRects.some((dr) => overlaps(rect, dr)) && !placed.some((q) => q !== desk && (overlaps(rect, q.rect) || overlaps(rect, q.zone))) && !placed.some((q) => q === desk && overlaps(rect, q.rect))) {
-            done = { family, x: Math.round(x), y: Math.round(y), rot: Math.round(rot * 1000) / 1000, w: p.w, d: p.d, rect, zone: rect, why: 'in front of the desk' }; break;
+            done = { family, x: Math.round(x), y: Math.round(y), rot: Math.round(rot * 1000) / 1000, w: p.w, d: p.d, rect, zone: rect, why: msg('furnish.why.desk') }; break;
           }
         }
       }
@@ -156,7 +187,7 @@ export function planFurnish(room, { kind = 'living', doors = [], windows = [], p
           const x = wx + e.n[0] * p.d, y = wy + e.n[1] * p.d;   // origin = the front of the piece; the back stands on the wall
           const rect = corners(x, y, p.w, p.d, rot);
           const zr = corners(x, y, p.w, p.d, rot, { front: p.clear, side: p.side || 0 });
-          if (free(rect, p, zr)) { done = { family, x: Math.round(x), y: Math.round(y), rot: Math.round(rot * 1000) / 1000, w: p.w, d: p.d, rect, zone: zr, why: 'against the wall ' + Math.round(e.l) + ' mm long' }; break; }
+          if (free(rect, p, zr)) { done = { family, x: Math.round(x), y: Math.round(y), rot: Math.round(rot * 1000) / 1000, w: p.w, d: p.d, rect, zone: zr, why: msg('furnish.why.wall', { mm: Math.round(e.l) }) }; break; }
         }
         if (done) break;
       }
@@ -173,7 +204,7 @@ export function planFurnish(room, { kind = 'living', doors = [], windows = [], p
           const ox = cx + Math.sin(rad(rot)) * (p.d / 2), oy = cy - Math.cos(rad(rot)) * (p.d / 2);   // the front-centre of the box
           const rect = corners(ox, oy, p.w, p.d, rot);
           const zr = corners(ox, oy, p.w, p.d, rot, { front: p.clear / 2, side: p.clear / 2 });
-          if (free(rect, p, zr)) { done = { family, x: Math.round(cx), y: Math.round(cy), rot: Math.round(rot * 1000) / 1000, w: p.w, d: p.d, rect, zone: zr, why: 'in the middle of the room' }; break; }
+          if (free(rect, p, zr)) { done = { family, x: Math.round(cx), y: Math.round(cy), rot: Math.round(rot * 1000) / 1000, w: p.w, d: p.d, rect, zone: zr, why: msg('furnish.why.middle') }; break; }
         }
         if (done) break;
       }

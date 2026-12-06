@@ -2,7 +2,7 @@
 title: Exportar o site 3D como USD
 summary: Grave a vista 3D do site (superfícies, linhas, alinhamentos, tubos e pontos de levantamento) como USD, em escala real e nas coordenadas reais.
 keywords: usd, usda, usdc, usdz, openusd, exportar, 3d, site, superfície, alinhamento, pontos de levantamento, coordenadas, montagem de cena
-from: e7be08ec
+from: 4dc192f0
 ---
 
 Na vista 3D, {{ui:USD}} ao lado de {{ui:GLB}} e {{ui:OBJ}} grava o que a vista mostra como USD.

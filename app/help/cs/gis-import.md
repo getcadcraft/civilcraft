@@ -2,7 +2,7 @@
 title: Import dat GIS
 summary: Přineste shapefile, GeoJSON a GeoPackage do projektu jako vrstvy GIS, umístěte je přes správný souřadnicový systém, prohlédněte si jejich atributy a použijte je pro povrch.
 keywords: gis, popisky, popisky prvků, atributy v půdorysu, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, import, vrstvy, atributy, souřadnicový systém, epsg, zeměpisná šířka, zeměpisná délka, vrstevnice, parcely, lomové hrany, hranice
-from: f6b235cc
+from: 075a80cb
 ---
 
 Městská a krajská oddělení GIS předávají kontext lokality jako soubory GIS: parcely, věcná břemena, vrstevnice, inženýrské sítě, body zaměření. CivilCraft otevře tři druhy z nich jako **vrstvy GIS**, které leží pod vaším návrhem v půdorysu.

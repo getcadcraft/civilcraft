@@ -2,7 +2,7 @@
 title: De zonuren op een locatie berekenen
 summary: Kies een dag (of een seizoen) en een tijdzone, en zie de uren directe zon op elke wand van elke bouwmassa en op de grond eromheen, met de grond getekend op het plan en de getallen als CSV.
 keywords: zon, zonuren, schaduw, zonlicht, zontoegang, daglichturen, gevel, wand, seizoen, zonnewende, equinox, tijdzone, zomertijd, breedtegraad, lengtegraad, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Zonuren** telt de uren directe zon die elke wand van elke bouwmassa bereiken en de grond eromheen, op een dag die u kiest of gemiddeld over een seizoen. De bouwmassa's en de grond zelf werpen schaduw; niets anders doet dat (geen bomen, geen buren die u niet heeft getekend). Hemellicht dat geen directe zon is, wordt niet meegeteld.

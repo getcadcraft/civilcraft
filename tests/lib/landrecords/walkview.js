@@ -4,7 +4,8 @@
  * One very large button marks a corner; the accuracy the device reports is always in sight; a sketch shows the outline so far. A DOM file
  * of the library (with panel.js); the device is capture.js, the numbers are walk.js.
  *
- *   openWalk(parent, { t, settings: { maxAcc, averageS }, env, name, walk? (carry on with one), onDone(walk | null) }) → view
+ *   openWalk(parent, { t, settings: { maxAcc, averageS }, env, name, walk? (carry on with one), onDone(walk | null), link? }) → view
+ *     link (0.13 LR.8, fieldlink.js): when the drawing is in a Live session each corner is also put on the plan as it is marked (a tick box, on by default, turns it off)
  *   view = { el, walk, capture, mark(code?) → result, undo(), finish(), cancel(), leave() (the × button: asks once when points would be lost), push(fix), state() }      the tests and the panel reach it here
  *   Every word comes through t('lr.w.…'); nothing is written as HTML.
  */
@@ -21,19 +22,24 @@ const h = (tag, props = {}, ...kids) => {
 const m1 = (v) => (Number.isFinite(v) ? v.toLocaleString('en-US', { maximumFractionDigits: 1 }) : '–');
 export const grade = (acc, maxAcc) => (acc === null || acc === undefined ? 'none' : acc <= maxAcc / 3 ? 'good' : acc <= maxAcc ? 'fair' : 'poor');
 
-export function openWalk(parent, { t, settings = {}, env = globalThis, name = '', walk: given = null, onDone = () => {} } = {}) {
+export function openWalk(parent, { t, settings = {}, env = globalThis, name = '', walk: given = null, onDone = () => {}, link = null } = {}) {
   const maxAcc = settings.maxAcc > 0 ? settings.maxAcc : 15, averageS = settings.averageS > 0 ? settings.averageS : 5;
   const walk = given || newWalk({ name, t: Date.now(), device: String(env.navigator?.userAgent || '').slice(0, 80) });
   let track = false, done = false, armed = { media: false, keys: false };
+  const fresh = !walk.id;   // a walk the link makes in the land book is thrown away with the walk; one that was already there stays
+  const sentNow = new Set();   // the points this screen sent
+  let queue = Promise.resolve(), sending = true;   // 0.13 LR.8: points go to the office one at a time, in the order they were marked
   const acc = h('div', { className: 'lr-w-acc', 'data-lr-acc': '', role: 'status' }), pos = h('div', { className: 'lr-w-pos' });
   const count = h('div', { className: 'lr-w-count', 'data-lr-count': '' }), msg = h('div', { className: 'lr-w-msg', role: 'status', 'aria-live': 'polite', 'data-lr-msg': '' });
   const sketch = document.createElementNS(NS, 'svg'); sketch.setAttribute('class', 'lr-w-sketch'); sketch.setAttribute('role', 'img'); sketch.setAttribute('aria-label', t('lr.w.sketch'));
   const code = h('input', { type: 'text', maxlength: '24', placeholder: t('lr.w.code.ph'), 'aria-label': t('lr.w.code'), 'data-lr-code': '', autocapitalize: 'characters' });
   const big = h('button', { type: 'button', className: 'lr-w-big', 'data-lr-mark': '', disabled: true, onclick: () => mark() }, t('lr.w.mark'));
   const say = (text) => { msg.textContent = text || ''; };
+  const sentLine = h('div', { className: 'lr-w-sent', 'data-lr-sent': '', role: 'status' });
+  const drawSent = () => { const n = walk.points.filter((p) => p.sent).length; sentLine.textContent = link && link.active() && sending ? t('lr.w.sent', { n, total: walk.points.length }) : ''; };
 
   const cap = makeCapture({
-    env, keepS: Math.max(60, averageS * 4),
+    env, keepS: Math.max(60, averageS * 4), album: t('lr.w.name'),
     onFix: (f) => { if (track) addTrack(walk, f); draw(); },
     onError: (c) => { say(t('lr.w.err.' + c)); draw(); },
     onButton: (what) => (what === 'undo' ? undo() : mark()),
@@ -71,20 +77,28 @@ export function openWalk(parent, { t, settings = {}, env = globalThis, name = ''
       const p = res.point;
       say(p.acc === null ? t('lr.w.took.unknown', { n: p.n }) : t('lr.w.took', { n: p.n, m: m1(p.acc), k: p.fixes }));
       cap.answer('mark', t('lr.w.spoken', { n: p.n }));
+      if (link && link.active() && sending) queue = queue.then(() => link.send(p, walk)).then((n) => { if (n) { sentNow.add(p); say(t('lr.w.sent.one', { n: p.n })); } drawSent(); }).catch(() => { say(t('lr.w.sent.fail', { n: p.n })); });
     } else {
       const f = cap.last();
       say(res.why === 'poor' ? t('lr.w.refuse.poor', { m: f && f.acc !== null ? m1(f.acc) : '?', max: m1(maxAcc) }) : t('lr.w.refuse.' + res.why));
       cap.answer('refuse', t('lr.w.spoken.refuse'));
     }
-    draw(); return res;
+    draw(); drawSent(); return res;
   }
   function undo() {
     if (done) return null;
     const p = undoPoint(walk);
     say(p ? t('lr.w.undone', { n: p.n }) : t('lr.w.undo.none'));
+    if (p && p.sent && link) queue = queue.then(() => link.unsend(p, walk)).then(() => drawSent()).catch(() => {});
     cap.answer('undo', p ? t('lr.w.spoken.undo') : ''); draw(); return p;
   }
-  function close(result) { if (done) return; done = true; cap.end(); try { root.close(); } catch { /* not shown as a dialog */ } root.remove(); onDone(result); }
+  function close(result) { if (done) return; done = true; cap.end(); try { root.close(); } catch { /* not shown as a dialog */ } root.remove();
+    if (!result && link) {   // a walk thrown away takes its points back off the plan, and (if the link made it) out of the land book
+      const pts = walk.points.slice();
+      for (let i = pts.length - 1; i >= 0; i--) if (sentNow.has(pts[i])) { const p = pts[i], rest = pts.slice(0, i); queue = queue.then(() => link.unsend(p, { ...walk, points: rest })).catch(() => {}); }
+      if (fresh) queue = queue.then(() => link.discard(walk)).catch(() => {});
+    }
+    if (link && link.active()) queue.then(() => onDone(result)); else onDone(result); }   // the walk is handed over once what is on its way has arrived
   // closing without keeping takes two presses once there is something to lose
   let sure = 0;
   function leave() { if (walk.points.length && Date.now() - sure > 6000) { sure = Date.now(); say(t('lr.w.cancel.sure', { n: walk.points.length })); return false; } close(null); return true; }
@@ -101,10 +115,10 @@ export function openWalk(parent, { t, settings = {}, env = globalThis, name = ''
   });
   const root = h('dialog', { className: 'lr-walk', 'data-lr-walk': '', 'aria-label': t('lr.w.name') },
     h('div', { className: 'lr-w-top' }, h('strong', {}, t('lr.w.name')), h('button', { type: 'button', className: 'lr-w-x', 'data-lr-cancel': '', 'aria-label': t('lr.w.cancel'), onclick: () => leave() }, '×')),
-    acc, pos, sketch, count, big,
+    acc, pos, sketch, count, sentLine, big,
     h('div', { className: 'lr-w-row' }, code, h('button', { type: 'button', 'data-lr-undo': '', onclick: () => undo() }, t('lr.w.undo')), h('button', { type: 'button', className: 'lr-w-finish', 'data-lr-finish': '', onclick: () => finish() }, t('lr.w.finish'))),
     msg,
-    h('div', { className: 'lr-w-opts' }, remote,
+    h('div', { className: 'lr-w-opts' }, link && link.active() ? chk(t('lr.w.sendlive'), 'data-lr-sendlive', (on) => { sending = on; drawSent(); }, true) : null, remote,
       chk(t('lr.w.awake'), 'data-lr-awake', async (on, i) => { const got = await cap.awake(on); if (on && !got) { i.checked = false; say(t('lr.w.awake.no')); } }),
       chk(t('lr.w.track'), 'data-lr-track', (on) => { track = on; })),
     h('p', { className: 'lr-w-note' }, t('lr.w.notice', { max: m1(maxAcc), s: averageS })));
@@ -114,7 +128,7 @@ export function openWalk(parent, { t, settings = {}, env = globalThis, name = ''
   if (!cap.start()) big.disabled = true;
   cap.arm({ media: false, keys: true });   // keys always; the watch only when asked, because it starts (silent) sound
   draw();
-  return { el: root, walk, capture: cap, mark, undo, finish, cancel: () => close(null), leave, push: (f) => cap.push(f), state: () => ({ ...stats(walk), last: cap.last(), armed, track, done }) };
+  return { el: root, walk, capture: cap, mark, undo, finish, cancel: () => close(null), leave, push: (f) => cap.push(f), state: () => ({ ...stats(walk), last: cap.last(), armed, track, done, sent: walk.points.filter((p) => p.sent).length }), settled: () => queue };
 }
 
 export const WALK_CSS = `
@@ -134,6 +148,7 @@ export const WALK_CSS = `
 .lr-w-row button{min-height:3rem;padding:0 1rem;font-size:1.05rem;border-radius:.4rem;border:1px solid var(--line,#7a8796);background:transparent;color:inherit}
 .lr-w-row .lr-w-finish{background:#1b7f3b;color:#fff;border-color:#1b7f3b;font-weight:700}
 .lr-w-msg{min-height:2.6em}
+.lr-w-sent{min-height:1.2em;font-size:.95rem;color:#1b7f3b}
 .lr-w-opts{display:grid;gap:.35rem}
 .lr-w-chk{display:flex;gap:.6rem;align-items:center;min-height:2.4rem}
 .lr-w-chk input{width:1.4rem;height:1.4rem}

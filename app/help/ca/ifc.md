@@ -2,7 +2,7 @@
 title: Exportació i importació IFC
 summary: Deseu tot el projecte en un sol fitxer IFC en IFC 4.3, IFC4 o IFC2x3 (traçats, carreteres, moviments de terres, superfícies, murs, canonades), i obriu fitxers IFC per als seus traçats i superfícies.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, traçat, ifcalignment, carretera, ifcroad, moviments de terres, tin, lliurable, licitació, exporta ifc, importa ifc
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC és el format obert d'intercanvi que molts clients públics demanen com a lliurable. CivilCraft escriu tot el projecte en un sol fitxer IFC i llegeix traçats i superfícies de fitxers IFC.

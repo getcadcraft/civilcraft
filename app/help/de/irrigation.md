@@ -2,7 +2,7 @@
 title: Bewässerungsplanung
 summary: Eine Berechnungshilfe, kein beglaubigter Entwurf: Köpfe, Verteilleitungen, Hauptleitung, Ventile und Tropfleitungen auf dem Grundstück; Zonen aus den Rohren ermittelt; Druckverlust nach Hazen–Williams, ungünstigster Kopf, Durchfluss und Druck gegen die Versorgung, Niederschlagsraten, Laufzeiten, Abdeckung und eine Stückliste.
 keywords: Bewässerung, Regner, Sprinkler, Sprühdüse, Rotor, Rotordüse, Sprudler, Tropf, Tropfleitung, Tropfer, Ventil, Zone, Station, Steuergerät, Hauptleitung, Verteilleitung, Anschlusspunkt, Wasserversorgung, Druck, psi, kPa, Durchfluss, gpm, Reibungsverlust, Hazen–Williams, Niederschlagsrate, Laufzeit, Abdeckung, Kopf an Kopf, Stückliste
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

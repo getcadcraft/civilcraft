@@ -2,7 +2,7 @@
 title: Vypočítať hodiny slnka na lokalite
 summary: Vyberte deň (alebo ročné obdobie) a časové pásmo a zobrazte hodiny priameho slnka na každej stene každej hmoty a na teréne okolo nich, s terénom nakresleným v pôdoryse a číslami ako CSV.
 keywords: slnko, hodiny slnka, tieň, tieňovanie, solárny prístup, denné hodiny, fasáda, stena, ročné obdobie, slnovrat, rovnodennosť, časové pásmo, letný čas, zemepisná šírka, zemepisná dĺžka, CSV, rastrový
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Hodiny slnka** počíta hodiny priameho slnka, ktoré dopadajú na každú stenu každej hmoty budovy a na terén okolo nich, v deň, ktorý vyberiete, alebo spriemerované za ročné obdobie. Hmoty a terén sami vrhajú tieň; nič iné nie (žiadne stromy, žiadni susedia, ktorých ste nenakreslili). Rozptýlené svetlo oblohy, ktoré nie je priame slnko, sa nepočíta.

@@ -2,7 +2,7 @@
 title: Su hatları: basınçlar, debiler ve yangın debisi
 summary: Plana bağlantı noktaları, rezervuarlar, depolar, borular, pompalar ve basınç düşürücü vanalardan oluşan bir basınç ağı çizin; CivilCraft yük, basınç ve debileri (Hazen–Williams, halkalı ağlar), bir yangın için kullanılabilir debiyi ve bir günlük talebi hesaplar. Bir laboratuvar özelliğidir; her sonuç bir mühendisin kontrolünü gerektirir.
 keywords: su, su hattı, su dağıtımı, basınç ağı, basınçlı boru, halkalı ağ, hazen-williams, C katsayısı, yük kaybı, kalıntı basıncı, yangın debisi, hidrant, talep, bağlantı noktası, rezervuar, depo, pompa, pompa eğrisi, basınç düşürücü vana, prv, çek valf, uzatılmış dönem, epanet, inp, hız
-from: df46bf6d
+from: e698139e
 ---
 
 Su hatları, bir sahanın basınçlı tarafıdır: her zaman dolu borular, bir rezervuar, bir depo ya da bir pompa ile itilen su. CivilCraft her bağlantı noktasındaki yük ve basıncı ile her borudaki debiyi hesaplar; suyun birden fazla yolu olduğu halkalı ağlar dahil. Doğrulanana kadar laboratuvar aşamasındadır.

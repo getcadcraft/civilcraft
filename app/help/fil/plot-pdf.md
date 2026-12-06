@@ -2,7 +2,7 @@
 title: I-plot ang plano sa PDF
 summary: I-plot ang lahat o ang kasalukuyang view sa vector PDF sa karaniwang sheet, sa engineering o metric scale, sa kulay ng layer o sa itim.
 keywords: plot, print, pdf, sheet, scale, laki ng papel, plan sheet, publish, title block, north arrow, scale bar
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} ay nag-plot ng plano sa vector PDF sa isang sheet, na may title strip, north arrow at scale bar. Ginagawa ang PDF sa browser at dina-download; hindi ito dumadaan sa print dialog ng browser.

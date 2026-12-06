@@ -27,7 +27,7 @@ CivilCraft is early. This page lists what the current build does not do, so you 
 | Editing a surface read from LandXML (breaklines, boundary) | {{ui:Rebuild the surface from the points}} |
 | Editing a surface made from an elevation grid | Import the grid again with other choices |
 | Converting a surface read from LandXML when the coordinate system changes | {{ui:Rebuild the surface from the points}} first |
-| Labeled spot elevations and slope values | Read them in the status bar, or colour the surface by slope with **Slope analysis** in the Landscape workspace ([Grading for landscape](topic:landscape-grading#grading-checks)) |
+| Labeled spot elevations and slope values | Read them in the status bar, or color the surface by slope with **Slope analysis** in the Landscape workspace ([Grading for landscape](topic:landscape-grading#grading-checks)) |
 
 ## Alignments and profiles
 
@@ -54,7 +54,7 @@ CivilCraft is early. This page lists what the current build does not do, so you 
 | Curb returns, turning lanes and islands graded into a junction; a side road's end cut to the main road's edge on a skew; a path joined to a road in the plan, in its length and area | Roads that meet are joined square, with the main road's edge opened and the side road eased to it ([Where roads meet](topic:corridor#where-roads-meet-roads-pads-and-paths)); a path stops at the road's edge in the proposed surface and in 3D |
 | Corridors exported as LandXML roadways; a second corridor on an alignment in the IFC export | The proposed surface is exported |
 | Terrain templates that change the proposed surface | They give areas and volumes of each layer and are drawn in sections and in 3D ([Terrain templates](topic:corridor-templates#terrain-templates), [Cut a section through the model](topic:model-cut)) |
-| Swept paths with speed, tyre slip, steering time, steering trailers or body clearance; a library of standard design vehicles; a swept path drawn by dragging the vehicle | Low-speed swept paths along a feature line or an alignment, with your own vehicle sizes ([Vehicle swept paths](topic:swept-paths)) |
+| Swept paths with speed, tire slip, steering time, steering trailers or body clearance; a library of standard design vehicles; a swept path drawn by dragging the vehicle | Low-speed swept paths along a feature line or an alignment, with your own vehicle sizes ([Vehicle swept paths](topic:swept-paths)) |
 
 ## Grading and volumes
 
@@ -74,7 +74,7 @@ CivilCraft is early. This page lists what the current build does not do, so you 
 | Not built yet | Instead, today |
 |---|---|
 | More than one network per project | Separate projects for storm and sanitary |
-| Water mains: water quality and age, rule-based controls, other valve types (flow control, throttle, sustaining), pumps given by power, demand that depends on pressure, a Darcy–Weisbach option, a pipe catalogue with wall thicknesses and pressure classes. The rest of pressure networks is in the lab: [Water mains](topic:water-mains) | Check those in water distribution software; sanitary design flows are in [Sanitary design flows](topic:sanitary-design) |
+| Water mains: water quality and age, rule-based controls, other valve types (flow control, throttle, sustaining), pumps given by power, demand that depends on pressure, a Darcy–Weisbach option, a pipe catalog with wall thicknesses and pressure classes. The rest of pressure networks is in the lab: [Water mains](topic:water-mains) | Check those in water distribution software; sanitary design flows are in [Sanitary design flows](topic:sanitary-design) |
 | Sewer flows over time (hydrographs, dynamic routing, storage, pumps, overflows) | [Sanitary design flows](topic:sanitary-design) gives the steady peak flow a design sheet uses |
 | Inlet capacity, gutter spread, detention routing, hydrographs, energy losses other than one junction coefficient | Check them in other software; flows, sizes and the grade lines are in [Storm drainage](topic:storm-drainage) |
 | Catchments in the PDF plot, DWG, DXF or LandXML; catchments from the surface (watersheds) | Draw catchments by hand; they are saved in the project file |
@@ -128,7 +128,7 @@ CivilCraft is early. This page lists what the current build does not do, so you 
 | Plants in BimCraft's and ModelCraft's own Place from library | Export landscape IFC and open it in BimCraft beside the building |
 | Detailed plant models (leaves, branches, seasons) in the 3D view; freeform objects and irrigation in the 3D view | Plants show in 3D as simple forms sized from the plant list ([View the site in 3D](topic:site-3d)); ModelCraft's scatter makes planting pictures |
 | Hardscape walls that retain a graded level behind them on the surface | Give a platform or pad vertical sides: they are retaining walls on the surface ([Grading](topic:grading)) |
-| SVG transforms in your own symbols; textures and colours of your own GLB plant models; compressed GLB geometry | Flatten transforms in your drawing program first; models are drawn in the plant's colour; export the GLB without compression ([Plant graphics](topic:plant-graphics)) |
+| SVG transforms in your own symbols; textures and colors of your own GLB plant models; compressed GLB geometry | Flatten transforms in your drawing program first; models are drawn in the plant's color; export the GLB without compression ([Plant graphics](topic:plant-graphics)) |
 | Your own plant list kept in your Library account (edited in the app) | Edit the project's own list in the Plant table and save it as a plants file |
 | The landscape tools for assistants without the window (the file server and the command line) | They work with the CivilCraft window open ([Let an AI assistant work with your site](topic:assistants)) |
 
@@ -152,7 +152,7 @@ CivilCraft is early. This page lists what the current build does not do, so you 
 |---|---|
 | A library of zoning codes or any city's rules | Type the limits from your own ordinance ([Zoning limits](topic:zoning-limits)) |
 | Sky light on the walls (facade daylight), wind | [Sun hours](topic:sun-hours) counts direct sun only |
-| Shade from trees, plants or anything not drawn as a mass | Draw neighbouring buildings as masses |
+| Shade from trees, plants or anything not drawn as a mass | Draw neighboring buildings as masses |
 | Roof shapes on masses | Flat-topped masses |
 | Openings, roofs and wall types when a mass is developed in BimCraft | BimCraft builds plain exterior walls on every level and a floor; add the rest there |
 
@@ -162,7 +162,7 @@ CivilCraft is early. This page lists what the current build does not do, so you 
 |---|---|
 | File Geodatabase; KML styles, icons, ground overlays and network links | Convert to GeoPackage, shapefile or GeoJSON first; KML placemarks are read without their styles |
 | Editing GIS features or their attributes | Edit them in a GIS program and import again. The Analyze panel makes new layers (buffer, overlay, join, selection) and adds area and length fields, but it does not edit a feature in place |
-| Network and raster analysis, buffers with flat or square ends and one-sided buffers, adding or deleting rows and changing a field's type in the attribute table, manual class colours, a style legend in plots | Use Select to pick features and make a layer from them; flat ends are not offered. Colouring by attribute and the attribute table are built: see [Style a layer by an attribute](topic:gis-symbology) and [Work with a layer's attribute table](topic:gis-table) |
+| Network and raster analysis, buffers with flat or square ends and one-sided buffers, adding or deleting rows and changing a field's type in the attribute table, manual class colors, a style legend in plots | Use Select to pick features and make a layer from them; flat ends are not offered. Coloring by attribute and the attribute table are built: see [Style a layer by an attribute](topic:gis-symbology) and [Work with a layer's attribute table](topic:gis-table) |
 | Label styles (size, placement) and labels that avoid each other | Labels are one size and may overlap where features are dense |
 | Vertical datums and geoid models | Elevations are used as the file gives them; check the vertical datum yourself |
 | Grid shifts other than to NAD83 from NAD27 suggested by area (OSTN15, NTv2 for other datums work when you add the file), several grids at once, vertical grids | Add the grid file for your datum yourself; one grid a project |

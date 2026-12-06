@@ -11,7 +11,7 @@
 export const GUIDES = [
   {
     id: 'process-simulator', tool: 'a process simulator or a datasheet that lists stream conditions', formats: ['csv', 'xlsx'], kind: 'stream-table',
-    reads: ['stream names', 'temperature, pressure, vapour fraction', 'mass, mole and volume flow', 'composition (mole or mass fractions)', 'density, molecular weight, enthalpy where given'],
+    reads: ['stream names', 'temperature, pressure, vapor fraction', 'mass, mole and volume flow', 'composition (mole or mass fractions)', 'density, molecular weight, enthalpy where given'],
     leaves: ['the flowsheet itself (units and connections): a table has no topology', 'thermodynamic package and the simulator\'s own settings', 'anything calculated by a formula that was not saved as a value'],
     steps: [
       'In the other tool, export the stream (heat and material balance) table to CSV or Excel. One sheet, streams across or down; keep the unit in the label ("Temperature (°C)") or in a Units column.',
@@ -24,7 +24,7 @@ export const GUIDES = [
   {
     id: 'pid-tool', tool: 'a P&ID or plant-design program that exports DEXPI', formats: ['xml'], kind: 'dexpi',
     reads: ['equipment with tags, class and nozzles', 'piping network systems and their segments, valves, reducers and other in-line components', 'instrumentation functions and loops', 'line data in the generic attributes (size, service, spec)', 'connections between items', 'positions where the file gives them'],
-    leaves: ['the drawing graphics: symbols are drawn again by this tool\'s own library', 'shape catalogues and presentation (colours, line weights)', 'classes this tool has no symbol for are kept as items with their class and listed in the report'],
+    leaves: ['the drawing graphics: symbols are drawn again by this tool\'s own library', 'shape catalogs and presentation (colors, line weights)', 'classes this tool has no symbol for are kept as items with their class and listed in the report'],
     steps: [
       'In the other tool, export the P&ID as DEXPI (ProteusXML). Export one drawing at a time.',
       'Open Bring a job over and pick the .xml file. The report counts equipment, lines, valves and instruments, and lists classes that had no symbol.',
@@ -35,15 +35,15 @@ export const GUIDES = [
   },
   {
     id: 'pipe-stress', tool: 'a pipe-stress program that reads and writes PCF', formats: ['pcf'], kind: 'pcf',
-    reads: ['pipelines and their reference', 'straight pipe, elbows and bends, tees, reducers, valves, flanges and other components', 'end points with bore', 'centre and branch points', 'the component keys (SKEY) and the attributes that follow'],
+    reads: ['pipelines and their reference', 'straight pipe, elbows and bends, tees, reducers, valves, flanges and other components', 'end points with bore', 'center and branch points', 'the component keys (SKEY) and the attributes that follow'],
     leaves: ['loads, restraints and the stress analysis itself: PCF holds geometry and components, not the analysis', 'supports are read as points but not designed'],
     steps: [
-      'Export the piping model as PCF from the other tool (millimetres is simplest; other units are converted).',
+      'Export the piping model as PCF from the other tool (millimeters is simplest; other units are converted).',
       'Open Bring a job over and pick the .pcf file. The report lists each pipeline with its length and component counts.',
       'Choose Build as runs: straight pipe becomes runs in the model, fittings are laid by the model\'s own rules.',
       'To send work back, export PCF from the model\'s piping runs.',
     ],
-    check: ['The report flags an elbow whose centre point is not the same distance from both ends, and pipe with no length.', 'Total pipe length per pipeline should match the source.'],
+    check: ['The report flags an elbow whose center point is not the same distance from both ends, and pipe with no length.', 'Total pipe length per pipeline should match the source.'],
   },
   {
     id: 'isometrics', tool: 'an isometric-drawing program that reads PCF', formats: ['pcf'], kind: 'pcf',

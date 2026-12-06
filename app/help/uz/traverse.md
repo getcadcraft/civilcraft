@@ -2,7 +2,7 @@
 title: Poligon yoʻlini kiriting va uni kompas qoidasi boʻyicha tuzating
 summary: Yoʻnalish burchaklari yoki rumblarni va masofalarni kiriting, burchak va chiziqli yopilmaslikni hamda aniqlikni tekshiring, kompas qoidasi boʻyicha tuzating va nuqtalarni geodezik nuqta sifatida yoki halqani uchastka sifatida qoʻshing.
 keywords: poligon, yopiq poligon, halqa, oʻngga burchaklar, orqa koʻrish, rumblar, masofalar, yopilish, yopilmaslik, aniqlik, kompas qoidasi, bowditch, tuzatish, geodezik
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Poligon yoʻli — oʻlchangan chiziqlar qatori: har bir nuqtada burchak (yoki rumb) va keyingi nuqtagacha masofa. Hech narsa tanlanmagan boʻlsa, oʻng paneldagi **Poligon** ostida **Poligon yoʻlini kiriting** tugmasini bosing.

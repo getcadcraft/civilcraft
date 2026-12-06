@@ -2,7 +2,7 @@
 title: Provjera IFC izvoza prema IDS-u klijenta
 summary: Učitaj .ids datoteku koju ti je dao klijent ili putna uprava i vidi svaki izvezeni element koji je ne ispunjava, u Problemima.
 keywords: ids, information delivery specification, buildingsmart, zahtjevi, isporuka, provjera, validacija, qa, ifc izvoz, ifc 4.3, trasa, put, nabavka
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## Šta ćeš uraditi

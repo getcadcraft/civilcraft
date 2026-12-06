@@ -25,7 +25,8 @@
 import { t } from './i18n.js';
 import { fixed, unitOf, areaText, volumeText } from './units.js';
 import { nearestOnFeature } from './featureline.js';
-import { terrainContourItems, terrainLandXml, terrainVolume } from './terrain-own.js';   // 0.12 CV.10: a terrain on its own
+import { terrainContourItems, terrainLandXml, terrainVolume, terrainDxf } from './terrain-own.js';
+import { cleanMatch } from './terrain-filters.js';   // 0.13 FX.778: the filter 'object is ...' a made terrain keeps   // 0.12 CV.10: a terrain on its own
 import { createFilters } from './terrain-filters-ui.js';   // 0.12 CV.6: tags and filters
 import { floatPanel } from './float-panel.js';   // 0.12 pass 163: dragged by its header, remembered, docks right or left
 
@@ -48,11 +49,12 @@ export function createTerrains(ctx) {
   const edit = (id, label, fn) => P().change(label, (s) => { const tn = (s.terrains || []).find((x) => x.id === id); if (tn) fn(tn, s); });
   const selFeature = () => { const s = ctx.selection?.(); return s?.kind === 'feature' ? feat(s.id) : null; };
 
-  function create(withLine = null) {
+  function create(withLine = null) {   // FX.802: one line or several (the Add to terrain command), still one undo step
+    const lines = withLine ? [].concat(withLine) : [];
     const p = P(), id = p.nextId('tn'), name = t('tn.name', { n: list().length + 1 });
     p.change(t('tn.undo.new'), (s) => {
-      (s.terrains ||= []).push({ id, name, on: true, features: withLine ? [withLine.id] : [], points: [], boundary: null, holes: [] });
-      if (withLine) { const f = s.features.find((x) => x.id === withLine.id); if (f && f.use === 'eg') f.use = 'off'; }
+      (s.terrains ||= []).push({ id, name, on: true, features: lines.map((l) => l.id), points: [], boundary: null, holes: [] });
+      for (const l of lines) { const f = s.features.find((x) => x.id === l.id); if (f && f.use === 'eg') f.use = 'off'; }
     });
     openIds.add(id); curId = id;
     ctx.say(t('tn.made', { name }));
@@ -75,6 +77,31 @@ export function createTerrains(ctx) {
       }
     });
     return { n, changed };
+  }
+  /** The design object selected on the plan, as the terrains know it: { kind, id, name } or null. */
+  function selObject() {
+    const sel = ctx.selection?.();
+    if (!sel) return null;
+    const kind = sel.kind === 'alignment' ? 'corridor' : sel.kind;
+    return P().designObjects().find((o) => o.kind === kind && o.id === sel.id) || null;
+  }
+  /** 0.13 FX.778: a terrain named after a design object, fed by the filter "object is <name>"; its surface IS the object's graded surface and follows every edit of it. One undo step. */
+  function makeFromObject(kind, id) {
+    const o = P().designObjects().find((x) => x.kind === kind && x.id === id);
+    if (!o) { ctx.say(t('tn.obj.gone', { id })); return null; }
+    const had = P().terrainsOfObject(kind, id)[0];
+    if (had) { curId = had.id; openIds.add(had.id); open(); render(); ctx.say(t('tn.ob.exists', { name: had.name })); return had.id; }
+    const p = P(), tid = p.nextId('tn'), fid = p.nextId('tf');
+    const name = list().some((x) => x.name.toLowerCase() === o.name.toLowerCase()) ? t('tn.ob.name2', { name: o.name }) : o.name;
+    const fname = (p.state.terrainFilters || []).some((x) => x.name === t('tf.obj.name', { name: o.name })) ? t('tf.obj.name', { name: o.name }) + ' ' + fid : t('tf.obj.name', { name: o.name });
+    p.change(t('tn.undo.fromobj'), (s) => {
+      (s.terrains ||= []).push({ id: tid, name, on: true, features: [], points: [], boundary: null, holes: [], objects: [{ kind, id }], filters: [fid] });
+      (s.terrainFilters ||= []).push({ id: fid, name: fname, match: cleanMatch({ object: { kind, name: o.name, exact: true, id } }) });
+    });
+    curId = tid; openIds.add(tid);
+    ctx.say(t('tn.ob.made', { name }));
+    if (dlg) render();
+    return tid;
   }
   let flash = null;   // a plain sentence inside the explorer (the status line may be out of sight): { id, text, ok }
   function notice(text, id, kind) { flash = { id, text, ok: kind === 'ok', v: P().version }; render(); }
@@ -132,11 +159,24 @@ export function createTerrains(ctx) {
       ctx.download?.((ctx.fileStem?.() || 'terrain') + ' - ' + tn.name.replace(/[^\p{L}\p{N} _.-]+/gu, '_') + '.xml', xml.output('application/xml'));
       const w = t('tn.exported', { name: tn.name }); ctx.say(w); notice(w, tn.id, 'ok');
     },
+    'export-dxf': (tn) => {   // 0.13 FX.778: the terrain as 3D faces in a DXF
+      const r = terrainDxf(P(), tn);
+      if (!r) { ctx.say(t('tn.err.nosurface', { name: tn.name })); notice(t('tn.err.nosurface', { name: tn.name }), tn.id); return; }
+      ctx.download?.((ctx.fileStem?.() || 'terrain') + ' - ' + tn.name.replace(/[^\p{L}\p{N} _.-]+/gu, '_') + '.dxf', new Blob([r.text], { type: 'application/dxf' }));
+      const w = t('tn.exported.dxf', { name: tn.name }); ctx.say(w); notice(w, tn.id, 'ok');
+    },
+    'add-object': (tn) => {   // 0.13 FX.778: the selected pad, corridor, closed design line or feature group joins this terrain
+      const o = selObject();
+      if (!o) { ctx.say(t('tn.need.object')); return; }
+      if ((tn.objects || []).some((x) => x.kind === o.kind && x.id === o.id)) { ctx.say(t('tn.obj.already', { name: o.name, terrain: tn.name })); return; }
+      edit(tn.id, t('tn.undo.addobj'), (x) => { (x.objects ||= []).push({ kind: o.kind, id: o.id }); });
+      ctx.say(t('tn.obj.added', { name: o.name, terrain: tn.name }));
+    },
     'filter-add': (tn) => { flt.open(tn.id); },
     'filter-update': (tn) => { const w = flt.update(tn); ctx.say(w); notice(w, tn.id, 'ok'); },
     filters: (tn) => { flt.open(tn.id); },
     rename: (tn) => { renaming = tn.id; openIds.add(tn.id); render(); dlg?.querySelector('[data-tn-name-box]')?.select(); },
-    empty: (tn) => { edit(tn.id, t('tn.undo.empty'), (x) => { x.features = []; x.points = []; x.boundary = null; x.holes = []; }); ctx.say(t('tn.emptied', { name: tn.name })); },
+    empty: (tn) => { edit(tn.id, t('tn.undo.empty'), (x) => { x.features = []; x.points = []; x.boundary = null; x.holes = []; delete x.objects; }); ctx.say(t('tn.emptied', { name: tn.name })); },
     delete: (tn) => { P().change(t('tn.undo.delete'), (s) => { s.terrains = (s.terrains || []).filter((x) => x.id !== tn.id); if (!s.terrains.length) delete s.terrains; }); if (activeId === tn.id) activeId = null; if (curId === tn.id) curId = null; ctx.say(t('tn.deleted', { name: tn.name })); },
   };
   /** 0.12 CV.10: cut and fill going from this terrain to another (the menu's "Cut and fill to ..."). */
@@ -177,7 +217,7 @@ export function createTerrains(ctx) {
     });
   }
   function terrainMenu(tn, x, y, back) {
-    const f = selFeature(), np = ctx.picked?.()?.size || 0, i = list().findIndex((q) => q.id === tn.id), n = list().length;
+    const f = selFeature(), so = selObject(), np = ctx.picked?.()?.size || 0, i = list().findIndex((q) => q.id === tn.id), n = list().length;
     const it = (act, icon, label, offWhy = null) => ({ act, icon, label, off: !!offWhy, why: offWhy, run: () => { const cur = find(tn.id); if (cur) ACT[act](cur); } });
     curId = tn.id; flash = null;
     showPopup(x, y, [
@@ -185,6 +225,7 @@ export function createTerrains(ctx) {
       it('add-pick', 'bi-crosshair', t('tn.m.add.pick')),
       it('draw', 'bi-bezier', t(activeId === tn.id ? 'tn.m.draw.off' : 'tn.m.draw')),
       it('add-points', 'bi-geo', t('tn.m.add.points', { n: np }), np ? null : t('tn.need.points')),
+      it('add-object', 'bi-box-seam', so ? t('tn.m.add.object', { name: so.name }) : t('tn.m.add.object.none'), so ? null : t('tn.need.object')),
       '-',
       it('boundary-sel', 'bi-bounding-box', t('tn.m.boundary'), f ? null : t('tn.need.line')),
       it('hole-sel', 'bi-record-circle', t('tn.m.hole'), f ? null : t('tn.need.line')),
@@ -196,12 +237,13 @@ export function createTerrains(ctx) {
       it('filter-update', 'bi-arrow-repeat', (tn.filters || []).length ? t('tn.m.filter.update.n', { n: tn.filters.length }) : t('tn.m.filter.update'), (tn.filters || []).length ? null : t('tf.update.nofilters', { terrain: tn.name })),
       it('filters', 'bi-sliders', t('tn.m.filters')),
       '-',
-      it('export', 'bi-filetype-xml', t('tn.m.export'), tn.features.length || tn.points.length ? null : t('tn.err.empty')),
+      it('export', 'bi-filetype-xml', t('tn.m.export'), P().terrainBuilt(tn).surface ? null : t('tn.err.empty')),
+      it('export-dxf', 'bi-box', t('tn.m.export.dxf'), P().terrainBuilt(tn).surface ? null : t('tn.err.empty')),
       ...list().filter((q) => q.id !== tn.id).map((q) => ({ act: 'volume:' + q.id, icon: 'bi-arrows-collapse-vertical', label: t('tn.m.volume', { name: q.name }), run: () => { const a = find(tn.id), b = find(q.id); if (a && b) volumeTo(a, b); } })),
       '-',
       it('rename', 'bi-pencil', t('tn.m.rename')),
       tn.points.length ? it('clear-points', 'bi-geo-alt', t('tn.m.clear.points', { n: tn.points.length })) : null,
-      it('empty', 'bi-eraser', t('tn.m.empty'), tn.features.length || tn.points.length || tn.boundary || tn.holes.length ? null : t('tn.m.empty.already')),
+      it('empty', 'bi-eraser', t('tn.m.empty'), tn.features.length || tn.points.length || tn.boundary || tn.holes.length || (tn.objects || []).length ? null : t('tn.m.empty.already')),
       it('delete', 'bi-trash3', t('tn.m.delete')),
     ], back);
   }
@@ -232,6 +274,15 @@ export function createTerrains(ctx) {
     li.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); memberMenu(tn, kind, fid, e.clientX, e.clientY, b); });
     return li;
   }
+  /** 0.13 FX.778: a design object the terrain is made of (click = select it on the plan; x takes it out). */
+  function objectRow(tn, o) {
+    const cur = P().designObjects().find((x) => x.kind === o.kind && x.id === o.id), key = tn.id + ':' + o.kind + ':' + o.id;
+    const icon = { pad: 'bi-bounding-box-circles', corridor: 'bi-signpost-split', feature: 'bi-bezier', group: 'bi-collection' }[o.kind] || 'bi-box';
+    const b = el('button', { type: 'button', className: 'cv-tn-member', 'data-tn-object': key, title: t('tn.member.title'), onclick: () => { if (cur) ctx.select(o.kind === 'corridor' ? { kind: 'alignment', id: cur.alignment } : { kind: o.kind, id: o.id }); } },
+      el('i', { className: 'bi ' + icon, 'aria-hidden': 'true' }), el('span', {}, cur ? cur.name + ' · ' + t('tf.obj.kind.' + o.kind) : t('tn.member.gone', { id: o.id })));
+    const x = el('button', { type: 'button', className: 'cv-x', 'data-tn-object-remove': key, 'aria-label': t('tn.m.remove'), title: t('tn.m.remove'), onclick: () => { edit(tn.id, t('tn.undo.remove'), (y) => { y.objects = (y.objects || []).filter((q) => !(q.kind === o.kind && q.id === o.id)); if (!y.objects.length) delete y.objects; }); ctx.say(t('tn.removed', { name: cur?.name || o.id, terrain: tn.name })); } }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
+    return el('li', { className: 'cv-tn-li' }, b, x);
+  }
   function group(label, rows, none) {
     return el('div', { className: 'cv-tn-group' }, el('div', { className: 'cv-tn-glabel' }, label), rows.length ? el('ul', { className: 'cv-tn-ul' }, ...rows) : el('p', { className: 'cv-note' }, none));
   }
@@ -261,7 +312,7 @@ export function createTerrains(ctx) {
       nameEl.addEventListener('blur', () => done(true));
     } else nameEl = el('span', { className: 'cv-tn-name', 'data-tn-name': tn.id }, tn.name);
     const menu = el('button', { type: 'button', className: 'cv-x', 'data-tn-menu': tn.id, 'aria-haspopup': 'menu', 'aria-label': t('tn.menu', { name: tn.name }), title: t('tn.menu', { name: tn.name }), onclick: (e) => { e.preventDefault(); e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); terrainMenu(tn, r.left, r.bottom, e.currentTarget); } }, el('i', { className: 'bi bi-three-dots', 'aria-hidden': 'true' }));
-    const sum = el('summary', { className: 'cv-tn-sum' }, on, nameEl, activeId === tn.id ? el('span', { className: 'cv-tn-tag', 'data-tn-active': tn.id }, t('tn.tag.draw')) : null, statsLine(tn, B), menu);
+    const sum = el('summary', { className: 'cv-tn-sum' }, on, nameEl, activeId === tn.id ? el('span', { className: 'cv-tn-tag', 'data-tn-active': tn.id }, t('tn.tag.draw')) : null, menu, statsLine(tn, B));   // FX.776: the figures sit on their own line under the name
     sum.addEventListener('contextmenu', (e) => { e.preventDefault(); terrainMenu(tn, e.clientX, e.clientY, menu); });
     const lines = tn.features.filter((id) => id !== tn.boundary && !tn.holes.includes(id));
     const SHOW = 200;
@@ -269,6 +320,8 @@ export function createTerrains(ctx) {
       flash && flash.id === tn.id ? el('p', { className: 'cv-report ' + (flash.ok ? 'is-ok' : 'is-error'), role: 'status', 'data-tn-flash': flash.ok ? 'ok' : 'error' }, flash.text) : null,
       group(t('tn.g.boundary'), tn.boundary ? [memberRow(tn, 'boundary', tn.boundary)] : [], t('tn.g.boundary.none')),
       group(t('tn.g.holes', { n: tn.holes.length }), tn.holes.map((id) => memberRow(tn, 'hole', id)), t('tn.g.holes.none')),
+      (tn.objects || []).length ? group(t('tn.g.objects', { n: tn.objects.length }), tn.objects.map((o) => objectRow(tn, o)), '') : null,
+      (tn.objects || []).length && !P().proposedFromTerrains() && !tn.features.length && !tn.points.length && !tn.boundary ? el('p', { className: 'cv-note', 'data-tn-redundant': tn.id }, t('tn.obj.redundant')) : null,
       group(t('tn.g.lines', { n: lines.length }), lines.slice(0, SHOW).map((id) => memberRow(tn, 'feature', id)), t('tn.g.lines.none')),
       lines.length > SHOW ? el('p', { className: 'cv-note' }, t('tn.g.more', { n: lines.length - SHOW })) : null,
       (tn.filters || []).length ? el('p', { className: 'cv-note', 'data-tn-filters': tn.id }, t('tn.filters.line', { list: tn.filters.map((id) => (P().state.terrainFilters || []).find((f) => f.id === id)?.name).filter(Boolean).join(', ') || '—' })) : null,
@@ -281,6 +334,41 @@ export function createTerrains(ctx) {
     d.addEventListener('pointerdown', () => { if (curId !== tn.id) { curId = tn.id; dlg?.querySelectorAll('details.cv-tn').forEach((x) => x.classList.toggle('is-current', x === d)); ctx.redraw?.(); } });
     return d;
   }
+  /** 0.13 FX.778: what the project's proposed surface is made from. */
+  function fromControl() {
+    const own = P().proposedFromTerrains();
+    const sel = el('select', { className: 'cv-select', id: 'cv-tn-from', 'data-tn-from': '' }, el('option', { value: 'objects' }, t('tn.from.objects')), el('option', { value: 'terrains' }, t('tn.from.terrains')));
+    sel.value = own ? 'terrains' : 'objects';
+    sel.addEventListener('change', () => {
+      const v = sel.value;
+      P().change(t('tn.undo.from'), (s) => { if (v === 'terrains') s.proposedFrom = 'terrains'; else delete s.proposedFrom; });
+      ctx.say(t(v === 'terrains' ? 'tn.from.say.terrains' : 'tn.from.say.objects'));
+    });
+    const out = P().objectsOutsideTerrains();
+    return el('div', { className: 'cv-tn-from', 'data-tn-from-box': '' },
+      el('label', { className: 'cv-tf-f', for: 'cv-tn-from' }, el('span', {}, t('tn.from.label')), sel),
+      el('p', { className: 'cv-note' }, t(own ? 'tn.from.note.terrains' : 'tn.from.note.objects')),
+      own && out.length ? el('p', { className: 'cv-note is-warn', 'data-tn-outside': '' }, t('tn.from.outside', { n: out.length, list: out.slice(0, 8).map((o) => o.name).join(', ') + (out.length > 8 ? '…' : '') })) : null);
+  }
+  /** 0.13 FX.778: the Properties block of a pad, corridor, closed design line or feature group: make its terrain, or open / export the one it has. */
+  function objectBlock(kind, id) {
+    const o = P().designObjects().find((x) => x.kind === kind && x.id === id);
+    if (!o) return [];
+    const mine = P().terrainsOfObject(kind, id), out = [el('h3', { className: 'cv-h3', 'data-tn-ob': id }, t('tn.ob.head'))];
+    if (!mine.length) {
+      out.push(el('p', { className: 'cv-note' }, t('tn.ob.none')));
+      out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-obj-terrain': id, onclick: () => makeFromObject(kind, id) }, el('i', { className: 'bi bi-layers', 'aria-hidden': 'true' }), ' ', t('tn.ob.make'))));
+      return out;
+    }
+    for (const tn of mine) {
+      const B = P().terrainBuilt(tn);
+      out.push(el('p', { className: 'cv-note', 'data-obj-tn': tn.id }, B.surface ? t('tn.ob.has', { name: tn.name, n: B.stats.triangles }) : t('tn.ob.broken', { name: tn.name, why: B.problems[0] || '' })));
+      out.push(el('div', { className: 'cv-actions' },
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-obj-tn-open': tn.id, onclick: () => { curId = tn.id; openIds.add(tn.id); open(); render(); } }, t('tn.ob.open')),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-obj-tn-export': tn.id, disabled: !B.surface, onclick: () => ACT.export(tn) }, t('tn.ob.export'))));
+    }
+    return out;
+  }
   function render() {
     if (!dlg) return;
     closePopup();
@@ -291,6 +379,7 @@ export function createTerrains(ctx) {
       el('div', { className: 'cv-actions' },
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tn-new': '', onclick: () => create() }, el('i', { className: 'bi bi-plus-lg', 'aria-hidden': 'true' }), ' ', t('tn.new')),
         f ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tn-new-sel': '', onclick: () => { const cur = selFeature(); if (cur) create(cur); else ctx.say(t('tn.need.line')); } }, t('tn.new.sel', { name: f.name })) : null),
+      fromControl(),
       T.length ? el('div', { className: 'cv-tn-tree', 'data-tn-tree': '' }, ...T.map(terrainNode)) : el('p', { className: 'cv-note', 'data-tn-empty': '' }, t('tn.none')),
       el('p', { className: 'cv-note' }, t('tn.lede')));
     dlg.scrollTop = keep;
@@ -331,20 +420,22 @@ export function createTerrains(ctx) {
   }
 
   /** A feature line's Properties: the terrains it is in, and a quick way into one. */
-  function featureBlock(f) {
+  function featureBlock(lines) {   // FX.802: a line, or several (the Add to terrain command: the add box only)
+    const fs = [].concat(lines), f = fs[0], one = fs.length === 1, ids = fs.map((x) => x.id);
     const T = list(), mine = T.filter((tn) => tn.features.includes(f.id) || tn.boundary === f.id || tn.holes.includes(f.id));
     const out = [el('h3', { className: 'cv-h3' }, t('tn.fb.head'))];
     const role = (tn) => (tn.boundary === f.id ? t('tn.fb.boundary') : tn.holes.includes(f.id) ? t('tn.fb.hole') : t('tn.fb.line'));
-    out.push(mine.length ? el('ul', { className: 'cv-tn-ul', 'data-fl-terrains': '' }, ...mine.map((tn) => el('li', { className: 'cv-tn-li' }, el('span', { className: 'cv-grow' }, tn.name + ' · ' + role(tn)),
+    if (one) out.push(mine.length ? el('ul', { className: 'cv-tn-ul', 'data-fl-terrains': '' }, ...mine.map((tn) => el('li', { className: 'cv-tn-li' }, el('span', { className: 'cv-grow' }, tn.name + ' · ' + role(tn)),
       el('button', { type: 'button', className: 'cv-x', 'data-fl-tn-remove': tn.id, title: t('tn.fb.remove', { name: tn.name }), 'aria-label': t('tn.fb.remove', { name: tn.name }), onclick: () => { edit(tn.id, t('tn.undo.remove'), (x) => { x.features = x.features.filter((h) => h !== f.id); if (x.boundary === f.id) x.boundary = null; x.holes = x.holes.filter((h) => h !== f.id); }); ctx.say(t('tn.removed', { name: f.name, terrain: tn.name })); } }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' })))))
       : el('p', { className: 'cv-note', 'data-fl-terrains-none': '' }, t('tn.fb.none')));
-    const sel = el('select', { className: 'cv-select', id: 'cv-fl-tn', 'data-fl-tn-add': '', 'aria-label': t('tn.fb.add') }, el('option', { value: '' }, t('tn.fb.add')), ...T.filter((tn) => !tn.features.includes(f.id)).map((tn) => el('option', { value: tn.id }, tn.name)), el('option', { value: '+' }, t('tn.fb.new')));
+    if (!one) out.push(el('p', { className: 'cv-note', 'data-flt-many': '' }, t('flt.many', { n: fs.length })));
+    const sel = el('select', { className: 'cv-select', id: 'cv-fl-tn', 'data-fl-tn-add': '', 'aria-label': t('tn.fb.add') }, el('option', { value: '' }, t('tn.fb.add')), ...T.filter((tn) => !ids.every((i) => tn.features.includes(i))).map((tn) => el('option', { value: tn.id }, tn.name)), el('option', { value: '+' }, t('tn.fb.new')));
     sel.addEventListener('change', () => {
       const v = sel.value;
       if (!v) return;
-      if (v === '+') { create(f); return; }
-      const tn = find(v), r = addLines(v, [f.id]);
-      ctx.say(t('tn.added', { name: f.name, terrain: tn.name }) + (r.changed ? ' ' + t('tn.use.changed') : ''));
+      if (v === '+') { create(one ? f : fs); return; }
+      const tn = find(v), r = addLines(v, ids);
+      ctx.say(t('tn.added', { name: one ? f.name : t('flt.n.lines', { n: fs.length }), terrain: tn.name }) + (r.changed ? ' ' + t('tn.use.changed') : ''));
     });
     out.push(el('div', { className: 'cv-row' }, sel, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fl-tn-open': '', onclick: () => open() }, t('tn.fb.open'))));
     return out;
@@ -390,5 +481,17 @@ export function createTerrains(ctx) {
     for (const tn of list()) if (tn.contours) { try { out.push(...terrainContourItems(P(), tn, mm)); } catch { /* a terrain that cannot be built has no contours */ } }
     return out;
   }
-  return { sceneItems, volumeTo, filters: flt, lastVolume: () => lastVolume, command, open, close: () => shut(), featureBlock, drawInto, terrainsOf: (s) => s.terrains || [], overlay, active: () => activeId, current: () => curId, create, addLines };
+  /** 0.13 FX.777: the Project browser's right-click actions for one terrain (the same actions as its menu in the explorer). */
+  function browserActions(id) {
+    const tn = find(id);
+    if (!tn) return [];
+    return [
+      { label: t('tn.m.zoom'), icon: 'bi-zoom-in', run: () => { const x = find(id); if (x) ACT.zoom(x); } },
+      { label: t('fg.pb.open.terrain'), icon: 'bi-list-nested', run: () => { openIds.add(id); curId = id; open(); render(); } },
+      { label: t('tn.m.rename'), icon: 'bi-pencil', run: () => { openIds.add(id); curId = id; open(); const x = find(id); if (x) ACT.rename(x); } },
+      { label: t('tn.m.export'), icon: 'bi-filetype-xml', run: () => { const x = find(id); if (x) ACT.export(x); } },
+      { label: t('tn.m.delete'), icon: 'bi-trash3', run: () => { const x = find(id); if (x) ACT.delete(x); } },
+    ];
+  }
+  return { objectBlock, makeFromObject, sceneItems, volumeTo, filters: flt, lastVolume: () => lastVolume, command, open, close: () => shut(), featureBlock, drawInto, terrainsOf: (s) => s.terrains || [], browserActions, overlay, active: () => activeId, current: () => curId, create, addLines };
 }

@@ -106,6 +106,8 @@
   "regs.auth.community": "Заједница",
   "regs.where.egress": "Излазна врата",
   "regs.where.guard": "Заштита",
+  "regs.where.door": "Врата",
+  "regs.where.ramp": "Рампа",
   "regs.sheet.button": "Лист са резимеом прописа",
   "regs.sheet.title": "Резиме прописа",
   "regs.sheet.file": "резиме прописа",

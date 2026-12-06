@@ -2,7 +2,7 @@
 title: Projeto de irrigação
 summary: Um auxílio de cálculo, não um projeto com responsabilidade técnica: aspersores, linhas laterais, linha principal, válvulas e linhas de gotejamento no local; zonas encontradas a partir das tubulações; perda de carga por Hazen–Williams, o aspersor de pior caso, vazão e pressão em relação ao abastecimento, taxas de precipitação, tempos de funcionamento, cobertura e uma lista de materiais.
 keywords: irrigação, aspersor, aspersores, aspersão, rotor, bocal rotativo, borbulhador, gotejamento, linha de gotejamento, emissor, válvula, zona, estação, controlador, linha principal, lateral, ponto de conexão, abastecimento de água, pressão, psi, kpa, vazão, gpm, perda de carga, hazen williams, taxa de precipitação, tempo de funcionamento, cobertura, espaçamento aspersor a aspersor, lista de materiais
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

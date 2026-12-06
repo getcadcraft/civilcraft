@@ -2,7 +2,7 @@
 title: Vipimo, vituo na mpangilio wa namba
 summary: Miradi ya futi na mita, jinsi vituo, miteremko, mielekeo, maeneo, ujazo na ukubwa wa bomba vinavyoandikwa na kuandikwa, na kinachotokea unapobadilisha vipimo.
 keywords: andika urefu, hesabu, kikokotoo, jumla, sehemu, futi na inchi, 4+7/16, vipimo, futi, futi za US, mita, metri, metric, imperial, muundo wa kituo, kuweka vituo, mteremko, asilimia, mteremko wa pembeni, h:v, mielekeo, yadi za ujazo, kipenyo
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Vipimo vya mradi

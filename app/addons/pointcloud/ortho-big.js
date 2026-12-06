@@ -19,14 +19,14 @@
 const err = (code, msg) => Object.assign(new Error(msg || code), { code });
 
 export async function readBigGeoTiff(file, { geotiff, maxPixels = 16 * 1024 * 1024, bandRows = 2048, signal = null, progress = null } = {}) {
-  if (!geotiff || typeof geotiff.fromBlob !== 'function') throw err('ortho_unsupported', 'no geotiff reader');
+  if (!geotiff || typeof geotiff.fromBlob !== 'function') throw err('ortho_unsupported', 'no geotiff reader');   // i18n-ignore: developer message of an error that carries a code; the caller words it from the code
   let tiff, base;
   try { tiff = await geotiff.fromBlob(file); base = await tiff.getImage(0); } catch (e) { throw err('ortho_not_tiff', String(e && e.message || e)); }
   const W0 = base.getWidth(), H0 = base.getHeight(), fd = base.fileDirectory;
   // georeference of the full image: origin + resolution (ModelTiepoint + ModelPixelScale, or a ModelTransformation), as geotiff.js reads them
   let ox, oy, rx, ry;
-  try { const o = base.getOrigin(), r = base.getResolution(); [ox, oy] = o; [rx, ry] = r; } catch { throw err('ortho_no_georef', 'no georeference'); }
-  if (![ox, oy, rx, ry].every(Number.isFinite) || !rx || !ry) throw err('ortho_no_georef', 'no georeference');
+  try { const o = base.getOrigin(), r = base.getResolution(); [ox, oy] = o; [rx, ry] = r; } catch { throw err('ortho_no_georef', 'no georeference'); }   // i18n-ignore: developer message of an error that carries a code; the caller words it from the code
+  if (![ox, oy, rx, ry].every(Number.isFinite) || !rx || !ry) throw err('ortho_no_georef', 'no georeference');   // i18n-ignore: developer message of an error that carries a code; the caller words it from the code
   // pixel-is-point files: the tie point is a cell centre, so the area's corner is half a cell back
   let gk = null; try { gk = base.getGeoKeys(); } catch { gk = null; }
   const pixelIsPoint = !!gk && gk.GTRasterTypeGeoKey === 2;

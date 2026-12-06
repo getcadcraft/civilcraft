@@ -2,7 +2,7 @@
 title: Ukuthumela isayithi le-3D njenge-USD
 summary: Bhala ukubuka kwesayithi le-3D (izindawo, imigqa, imizila, amapayipi namaphoyinti okuhlola umhlaba) njenge-USD ngesikali sangempela nama-coordinate angempela.
 keywords: usd, usda, usdc, usdz, openusd, export, 3d, isayithi, indawo, umzila, amaphoyinti okuhlola umhlaba, ama-coordinate, ukuhlanganiswa kwesimo
-from: e7be08ec
+from: 4dc192f0
 ---
 
 Ku-3D view, {{ui:USD}} eduze kwe-{{ui:GLB}} ne-{{ui:OBJ}} ibhala okubonwa yi-view njenge-USD.

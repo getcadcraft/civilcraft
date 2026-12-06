@@ -2,7 +2,7 @@
 title: Šešėliai, saulės derlius ir lauko komfortas
 summary: Ištirkite, kokį šešėlį jūsų pastatų masės meta per dieną ar sezoną, pažiūrėkite jo animaciją, įvertinkite, kiek elektros per tipinius metus pagamintų saulės baterijos ant stogų ir sienų, pamatykite, kiek komfortiška gatvė šalia pastato (UTCI), ir gaukite orientacinį pėsčiųjų vėjo komforto įvertinimą.
 keywords: šešėlio tyrimas, šešėlis, saulės valandos, animacija, saulė, PV, fotovoltinis, baterijos, derlius, kWh, EPW, orų failas, UTCI, šiluminis komfortas, lauko komfortas, karščio stresas, vėjas
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Skiltis **Aplinka** yra po **Saulės valandos** masės **Ypatybėse**. Joje pastatais laikomos masės, kurias nubrėžėte.

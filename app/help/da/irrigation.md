@@ -2,7 +2,7 @@
 title: Vandingsdesign
 summary: Et beregningshjælpemiddel, ikke en certificeret projektering: sprinklerhoveder, sidegrene, hovedledning, ventiler og dryplinjer på grunden; zoner fundet ud fra rørene; trykfald efter Hazen–Williams, det ugunstigste hoved, flow og tryk over for forsyningen, nedbørshastigheder, køretider, dækning og en stykliste.
 keywords: vanding, sprinkler, sprinklere, sprøjte, roterende, rotordyse, boblerdyse, drip, dryplinje, dryper, ventil, zone, station, styreenhed, hovedledning, sidegren, tilslutningspunkt, vandforsyning, tryk, psi, kpa, flow, gpm, friktionstab, hazen williams, nedbørshastighed, køretid, dækning, hoved mod hoved, stykliste
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

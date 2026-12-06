@@ -2,7 +2,7 @@
 title: La pantalla, part per part
 summary: Un recorregut per cada barra i tauler de CivilCraft pel seu nom a la pantalla, des de la barra d'eines fins a la barra d'estat.
 keywords: interfície, pantalla, barra d'eines, taulers, propietats, barra d'estat, vista de perfil, disposició, recorregut, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft té una sola pantalla. No hi ha pestanyes ni disposicions. Els taulers laterals es poden moure, deixar flotants o portar a una finestra pròpia: vegeu [Organitzeu els taulers i useu un segon monitor](common:arrange-panels). De dalt a baix i d'esquerra a dreta:

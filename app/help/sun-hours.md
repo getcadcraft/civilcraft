@@ -6,7 +6,7 @@ order: 98
 keywords: sun, sun hours, shadow, shade, solar access, daylight hours, facade, wall, season, solstice, equinox, time zone, daylight saving, latitude, longitude, CSV, raster
 ---
 
-**Sun hours** counts the hours of direct sun that reach each wall of each building mass and the ground round them, on a day you pick or averaged over a season. The masses and the ground itself cast shade; nothing else does (no trees, no neighbours you have not drawn). Sky light that is not direct sun is not counted.
+**Sun hours** counts the hours of direct sun that reach each wall of each building mass and the ground round them, on a day you pick or averaged over a season. The masses and the ground itself cast shade; nothing else does (no trees, no neighbors you have not drawn). Sky light that is not direct sun is not counted.
 
 ## Before you start
 

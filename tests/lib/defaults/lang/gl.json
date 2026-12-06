@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "dp.name": "Políticas predeterminadas",
   "dp.title": "Políticas predeterminadas",
   "dp.from": "desde as túas políticas predeterminadas",

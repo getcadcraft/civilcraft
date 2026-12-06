@@ -2,7 +2,7 @@
 title: Magdisenyo ng hardin, mula simula hanggang dulo
 summary: Ang sampung hakbang ng landscape architect, mula sa survey hanggang sa na-publish na set, kasama kung ano ang ginagawa ng Landscape workspace para sa bawat isa ngayon at kung ano ang hindi pa nito ginagawa.
 keywords: tutorial, walkthrough, paano, landscape design, garden design, pagsisimula, halimbawa, sample, hakbang-hakbang, survey, linework, terrain, planting, schedule, sheets, publish, isang project
-from: 87900bf5
+from: 505abd96
 ---
 
 Umiikot ang landscape design: survey, sketch, linework, ground, {{ui:Mga lugar}}, {{ui:Mga level}}, planting, schedule, sheets, at pabalik muli. Ito ang sampung hakbang, kasama kung ano ang meron para sa bawat isa. Kung may puwang ang isang hakbang, tinutukoy ito sa **Not built yet** sa dulo, at hindi nakatago sa loob ng hakbang.

@@ -25,8 +25,8 @@ import { fromFlash } from './stream.js';
 export const PERMISSIVE = ['MIT', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', 'ISC', 'Zlib', 'Unlicense', 'CC0-1.0', 'LicenseRef-US-Gov-PD'];
 export function checkLicense(spdx) {
   const s = String(spdx || '').trim();
-  if (!s) return { ok: false, reason: 'no licence is given' };
-  if (/\b(A|L)?GPL\b|GPL-|AGPL|LGPL/i.test(s)) return { ok: false, reason: s + ' is a GPL-family licence (rule 43: not linked, bundled or launched)' };
+  if (!s) return { ok: false, reason: 'no license is given' };
+  if (/\b(A|L)?GPL\b|GPL-|AGPL|LGPL/i.test(s)) return { ok: false, reason: s + ' is a GPL-family license (rule 43: not linked, bundled or launched)' };
   const ok = s.split(/\s+AND\s+/i).every((part) => part.replace(/[()]/g, '').split(/\s+OR\s+/i).some((t) => PERMISSIVE.includes(t.trim())));
   return ok ? { ok: true, reason: '' } : { ok: false, reason: s + ' is not on the permissive list (' + PERMISSIVE.join(', ') + ')' };
 }
@@ -34,7 +34,7 @@ export function checkLicense(spdx) {
 export const BUILTIN = [
   { id: 'ours', name: 'CadCraft process engine', license: 'Apache-2.0', kind: 'builtin', caps: ['flowsheet', 'equilibrium'], solve: (def) => solve(def) },
   { id: 'cantera', name: 'Cantera', license: 'BSD-3-Clause', kind: 'program', program: { exe: 'python', script: 'cc_cantera_equilibrate.py', requires: ['cantera'] }, caps: ['equilibrium'], note: 'Reads a mechanism file the person loads; only single-stream equilibrium is asked of it.' },
-  { id: 'idaes', name: 'IDAES with Pyomo', license: 'IDAES-PSE (BSD-style terms, not yet confirmed)', kind: 'program', program: { exe: 'python', script: 'cc_idaes_flowsheet.py', requires: ['idaes', 'pyomo'] }, caps: ['flowsheet'], note: 'Held back until the licence text is confirmed to be permissive.' },
+  { id: 'idaes', name: 'IDAES with Pyomo', license: 'IDAES-PSE (BSD-style terms, not yet confirmed)', kind: 'program', program: { exe: 'python', script: 'cc_idaes_flowsheet.py', requires: ['idaes', 'pyomo'] }, caps: ['flowsheet'], note: 'Held back until the license text is confirmed to be permissive.' },
 ];
 
 export function createRegistry(extra = []) {

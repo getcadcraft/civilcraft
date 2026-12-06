@@ -2,7 +2,7 @@
 title: Proračun sanitarnih proticaja i provjera kanalizacije
 summary: Unesite stanovnike i površinu koji ulaze u svaki šaht sanitarne mreže; CivilCraft ih zbraja niz mrežu, računa vršni protok s faktorom vršnosti i infiltracijom, te provjerava kapacitet i brzinu svake cijevi.
 keywords: sanitarna, kanalizacija, sanitarna kanalizacija, otpadne vode, proračunski protok, vršni protok, faktor vršnosti, harmon, babbitt, infiltracija, stanovništvo, po stanovniku, procenat punjenja, samočistivost, brzina, dimenzionisanje cijevi, projektni list
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Sanitarni proticaji projektovanja rade na [mreži cijevi](topic:pipe-network) kada je njen {{ui:Tip}} {{ui:Sanitarna}}. Kada ništa nije odabrano, desni panel tada prikazuje **Sanitarni proticaji projektovanja** tamo gdje olujna mreža prikazuje odvodnju oborinskih voda.

@@ -2,7 +2,7 @@
 title: Temukan alat atau pengaturan
 summary: Tekan Ctrl+K dan ketik beberapa huruf untuk menjalankan alat apa pun, mengubah pengaturan, atau membuka topik bantuan.
 keywords: cari, pencarian, palet perintah, buka cepat, jalankan perintah, ctrl k, cmd k, alat, pengaturan, pintasan
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Setiap app punya kotak pencarian untuk alat, pengaturan, dan bantuannya. Anda tidak perlu tahu letak sebuah alat di bilah alat.

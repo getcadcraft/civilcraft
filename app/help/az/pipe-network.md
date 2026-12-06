@@ -2,7 +2,7 @@
 title: Qravitasiya boru şəbəkəsini yerləşdirin
 summary: Yağış və ya məişət boru xətlərini strukturla struktur çəkin, yamacınızı, örtük və enmə qaydalarınızı təyin edin, CivilCraft-ın invertləri təyin etməsinə icazə verin və siyahıya alınmış problemləri düzəldin.
 keywords: struktur qurucu, struktur növü, düzbucaqlı struktur, tutma quyusu, çərçivə, örtük, divar qalınlığı, kitabxana elementi, boru şəbəkəsi, yağış, məişət, kanalizasiya, strukturlar, lyuklar, daxilolmalar, invertlər, meyl, düşmə, kənar, çökək, qravitasiya boruları
-from: 10a3c14d
+from: eec523bf
 ---
 
 Layihədə bir qravitasiya boru şəbəkəsi var, yağış və ya məişət. O, strukturlardan (lyuklar, daxilolmalar) və onlar arasında düz borulardan ibarətdir. Axın çəkdiyiniz istiqamətdə gedir. CivilCraft hər boru və strukturu sizin təyin etdiyiniz üç qaydaya görə yoxlayır və invertləri həmin qaydalardan təyin edə bilər.

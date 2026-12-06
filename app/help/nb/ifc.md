@@ -2,7 +2,7 @@
 title: Eksport og import av IFC
 summary: Lagre hele prosjektet som én IFC-fil i IFC 4.3, IFC4 eller IFC2x3 (linjeføringer, veier, jordarbeider, overflater, murer, rør), og åpne IFC-filer for linjeføringene og overflatene deres.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, linjeføring, ifcalignment, vei, ifcroad, jordarbeider, TIN, leveranse, anskaffelse, eksporter ifc, importer ifc
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC er det åpne utvekslingsformatet mange offentlige oppdragsgivere ber om som leveranse. CivilCraft skriver hele prosjektet til én IFC-fil og leser linjeføringer og overflater tilbake fra IFC-filer.

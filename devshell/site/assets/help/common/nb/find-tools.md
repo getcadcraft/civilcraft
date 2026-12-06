@@ -2,7 +2,7 @@
 title: Finn et verktøy eller en innstilling
 summary: Trykk Ctrl+K og skriv noen bokstaver for å kjøre et verktøy, endre en innstilling eller åpne et hjelpeemne.
 keywords: finn, søk, kommandopalett, hurtigåpne, kjøre kommando, ctrl k, cmd k, verktøy, innstilling, hurtigtast
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Hver app har et søkefelt for verktøyene sine, innstillingene sine og denne hjelpen. Du trenger ikke vite hvor et verktøy står i verktøylinjen.

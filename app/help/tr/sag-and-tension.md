@@ -2,7 +2,7 @@
 title: Sehim ve çekme
 summary: Yük durumlarınız (sıcaklık, rüzgar, buz) ve çekme sınırları, CivilCraft'ın her kesitin çekmesini nasıl hesapladığı ve çekme tabloları.
 keywords: sehim, çekme, yük durumu, sıcaklık, rüzgar, buz, asimetrik buz, belirleyici açıklık, eşdeğer açıklık, hal değişimi, katener, çekme tablosu, kırılma dayanımı, günlük gerilme
-from: f8876c35
+from: 4552e705
 ---
 
 ## Yük durumları ve sınırlar

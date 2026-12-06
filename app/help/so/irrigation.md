@@ -2,7 +2,7 @@
 title: Naqshadda biyo-qulqulka
 summary: Qalab xisaabin, maaha naqshad la sahansay: madaxyada, tuubooyinka dhinaca, tuubada weyn, faalfoyada iyo xariiqyada dhibicda goobta; aagagga oo laga helay tuubooyinka; lumista cadaadiska ee Hazen–Williams, madaxa ugu xun, socodka iyo cadaadiska ee la barbardhigo bixinta, xawaaraha saridda, heerka roobka, waqtiyada socodka, dabool iyo liiska alaabta.
 keywords: biyo-qulqulka, sprinkler, sprinklers, spray, rotor, nozzle wareega, bubbler, dhibic, dripline, emitter, faalfo, aag, saldhig, kontarool, tuubada weyn, tuubada dhinaca, barta xiriirka, bixinta biyaha, cadaadis, psi, kpa, socod, gpm, lumis xoog, Hazen–Williams, heerka roobka, waqtiga socodka, dabool, madax ilaa madax, liiska alaabta
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

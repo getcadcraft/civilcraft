@@ -2,7 +2,7 @@
 title: Grading para sa landscape
 summary: Mga platform, berm, swale at free grading na may spot elevation at contour na idini-drag, cut at fill na live, slope analysis, flow arrow at ponding, lahat sa proposed surface ng CivilCraft.
 keywords: retaining wall, retaining walls, vertical side, pader sa halip na slope, slope bawat gilid, embankment, grading, landscape grading, platform, terrace, pad, berm, tambak, swale, spot elevation, spot level, contours, edit contours, cut and fill, earthwork, slope analysis, accessibility, matarik na slope, flow arrows, drainage, ponding, puddles
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Lahat ng narito ay ginrade sa **proposed surface** gamit ang parehong grading gaya ng pad at corridor. Hindi kailanman binabago ang **existing ground**, at binibilang ng Earthwork ang lahat ng ito. Nasa Landscape group ang Grade menu.

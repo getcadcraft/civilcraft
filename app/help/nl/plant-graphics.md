@@ -2,7 +2,7 @@
 title: Plantsymbolen per schaal, eigen symbolen en 3D-planten
 summary: Hoe planten in plan per tekenschaal en detailniveau worden getekend, en hoe een plantrecord een eigen symbool (SVG, of een DXF/DWG-blok) en een eigen 3D-model (OBJ, STL of GLB) krijgt.
 keywords: plantsymbolen, plantsymbool, symbool per schaal, detailniveau, eenvoudige cirkel, omtrek, gedetailleerd symbool, eigen symbool, blok, svg, dxf, dwg, 3D-plant, eigen 3D-model, obj, stl, glb, gltf, boommodel, planten in 3D
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Plansymbolen per schaal

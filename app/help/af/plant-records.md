@@ -2,7 +2,7 @@
 title: Plantrekords, kultivars en verskafde groottes
 summary: Jou projek se eie plantlys as 'n tabel: kultivars, verskafde groottes (houer, wortelbal, omtrek, vrye stam), digtheid, spesifikasienotas, CSV in en uit; elke geplaaste plant noem 'n grootte; plantsimbole volgens skaal en jou eie simbole en 3D-modelle.
 keywords: plantlys, plantdatabasis, kultivar, variëteit, verskafde grootte, houer, wortelbal, kaalwortel, omtrek, vrye stam, digtheid, plante per vierkante meter, spesifikasie, spesifikasienotas, plantsimbool, blok, eie simbool, 3D-plant, detailvlak, skaal
-from: 12251beb
+from: 45a1647d
 ---
 
 Maak {{ui:Plantlys}} oop uit die {{ui:Meer}}-kieslys van die Landskap-groep, of uit die Plante-afdeling. Elke ry is 'n plantrekord in hierdie projek se eie lys ('n rekord uit die plantlys word ingekopieer wanneer jy dit voeg). Elke wysiging word nagegaan soos 'n ingevoerde lêer, en is een ontdoen-stap.

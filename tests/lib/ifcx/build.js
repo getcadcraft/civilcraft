@@ -15,7 +15,7 @@
 import { A, PROPS, IMPORT_URI, KNOWN_CLASS_SYSTEMS, IFC_CLASS_URI } from './names.js';
 import { isIdent, uuidFromText, clone, mulRow, invRow, IDENT } from './util.js';
 
-const NOTE = 'IFC5 alpha (IFCX): written by CadCraft BimCraft while the format is still changing. Read it back with the same version first; do not treat it as an exchange standard yet.';
+const NOTE = 'IFC5 alpha (IFCX): written by CadCraft BimCraft while the format is still changing. Read it back with the same version first; do not treat it as an exchange standard yet.'; // i18n-ignore: text written into the IFCX file
 const typeOf = (v) => (typeof v === 'boolean' ? 'Boolean' : typeof v === 'number' ? 'Real' : 'String');
 
 export function fromModel(model, { id = '', author = 'CadCraft', timestamp = '', dataVersion = '1.0.0' } = {}) {

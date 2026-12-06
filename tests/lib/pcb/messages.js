@@ -169,7 +169,7 @@ export const MESSAGES = {
   'boardlink.m.netlist.names_no_footprint_was_taken': '{ref} names no footprint; {g} was taken as a start.',
   // odb
   'boardlink.m.odb.the_board_has_no_outline': 'The board has no outline; the profile is empty.',
-  'boardlink.m.odb.units_are_millimetres_this_reader': 'units are millimetres; this reader takes inch files only',
+  'boardlink.m.odb.units_are_millimetres_this_reader': 'units are millimeters; this reader takes inch files only',
   'boardlink.m.odb.unreadable_line': 'unreadable line: {line}',
   'boardlink.m.odb.no_matrix_matrix_file': 'No matrix/matrix file.',
   'boardlink.m.odb.layer_has_no_components_file': 'Layer {name} has no components file.',

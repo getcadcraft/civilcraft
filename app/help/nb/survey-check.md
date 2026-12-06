@@ -2,7 +2,7 @@
 title: Kontroller en oppmålingstegning ved import
 summary: Les høyder skrevet som tekst eller i blokkattributter som oppmålingspunkter, og kontroller en DWG eller DXF for feil enheter, manglende koordinatsystem, et fjernt origo, flate høydekurver, avvikende høyder og doble punkter før du bygger terreng fra den.
 keywords: oppmålingskontroll, importkontroll, oppmålingshøyder, kotehøyder, høyder som tekst, attributter, enheter, koordinatsystem, langt fra origo, høydekurver på null, avvikere, dupliserte punkter, problemer, landskapsarkitekt, oppmålingstegning
-from: d46acd24
+from: 32563ff1
 ---
 
 En oppmålingstegning kan se riktig ut og likevel være feil for et terreng: enhetene kan være gjettet, høydekurvene kan ligge flate på høyde 0, eller høydene kan være skrevet som tekst som ikke er geometri i det hele tatt. Delen **Oppmålingshøyder og kontroll** i dialogboksen {{ui:Tegningslinjer}} (se [Åpne en DWG eller DXF som tegningslinjer](topic:open-dwg-dxf)) leser disse høydene og forteller deg hva som ser feil ut før noe legges til.

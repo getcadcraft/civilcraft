@@ -2,7 +2,7 @@
 title: Landscape sheets
 summary: Mga planting, grading at irrigation plan kasama ang kanilang legend, at isang details sheet ng mga section ng pader, build-up ng paving at mga hakbang, bilang isang PDF mula sa sariling sheet ng CivilCraft.
 keywords: landscape sheets, planting plan, grading plan, irrigation plan, legend, iskedyul ng halaman, details, wall section, paving detail, steps, pdf, plot, print, set ng drawing
-from: 985bade6
+from: 7cba668c
 ---
 
 Landscape › {{ui:Higit pa}} › {{ui:Landscape sheets…}} ay gumagawa ng isang PDF na may mga sheet na tsinek mo:

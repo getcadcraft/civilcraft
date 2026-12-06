@@ -2,7 +2,7 @@
 title: Freeform objects
 summary: Dalhin sa site ang hugis na ginawa sa ibang app (STL, OBJ o library item); nakapatong ito sa lupa o nakaukit dito, at binibilang ang volume, lawak at footprint nito gaya ng iba.
 keywords: freeform, custom object, sculpture, planter, seat, mesh, stl, obj, library item, terrain aware, sumunod sa lupa, ukit sa lupa, dami, volume, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Ang isang natatanging feature (isang planter, seat wall, sculpture, play mound) ay maaaring gawin sa ModelCraft o PartCraft at ilagay dito, para nasa iisang model at iskedyul kasama ng lahat ng iba.

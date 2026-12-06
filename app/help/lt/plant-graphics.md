@@ -2,7 +2,7 @@
 title: Augalų grafika pagal mastelį, savi simboliai ir 3D augalai
 summary: Kaip augalai braižomi plane kiekviename braižymo mastelyje ir detalumo lygyje, o kaip augalo įrašas gauna savo simbolį (SVG arba DXF/DWG bloką) ir savo 3D modelį (OBJ, STL arba GLB).
 keywords: augalų grafika, augalo simbolis, simbolis pagal mastelį, detalumo lygis, paprastas apskritimas, kontūras, detalus simbolis, savas simbolis, blokas, svg, dxf, dwg, 3D augalas, savas 3D modelis, obj, stl, glb, gltf, medžio modelis, augalai 3D
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Simboliai plane pagal mastelį

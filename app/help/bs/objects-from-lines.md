@@ -2,7 +2,7 @@
 title: Objekti iz linija, ostaju povezani
 summary: Napravite popločanje, zasađenu površinu, gredicu, živicu, stazu, zid, ivičnjak, stepenice, rampu, platformu, jarak ili karakterističnu liniju iz linije; prati je kad se linija pomjeri, dok ne prekinete vezu.
 keywords: iz linije, linije, DWG, DXF, veza, povezano, prati, ponovo generiši, prekini vezu, karakteristična linija, linija crteža, uvezeni sloj, obris, supercad studio
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Iz linije}} (Pejzaž › {{ui:Više}}): kliknite karakterističnu liniju, ili liniju ili obris uvezenog DWG/DXF sloja. Zatvorena linija može napraviti popločanje, travnjak, zasađenu gredicu, livadu, zemljni pokrivač, gredicu ili platformu; otvorena linija stazu, zid, ivičnjak, stepenice (njena prva i posljednja tačka), rampu, živicu ili jarak. Svaka vrsta može napraviti **karakterističnu liniju**, osim same karakteristične linije.

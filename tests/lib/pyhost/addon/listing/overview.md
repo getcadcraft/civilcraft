@@ -1,0 +1,9 @@
+Python scripting puts a Python console in the app. You write a short script, press Run, and the script works the app through the same functions the app already offers to assistants: read the model, change it, save it, export it. One line, `import cadcraft as cc`, gives the script one function per tool of the app you are in, with the tool's own description as help, and the answers come back as ordinary Python data (dictionaries, lists, numbers and text) you can loop over, filter and calculate with.
+
+A script is a way to do the same thing many times, or to do it from a list: draw a row of walls from a table, rename every element that matches a pattern, read every parameter of a part and try three values, count objects by type. The panel has an editor with line numbers, a console that shows output and errors with the line, Run, Run selection, Stop, a searchable list of the app's functions (a click inserts a call), and open and save of `.py` files.
+
+Everything a run changes is one undo step in CadCraft, BimCraft and PartCraft. In the other apps each change the script makes is its own undo step. A script runs only when you press Run: never when a file opens and never when the add-on starts.
+
+The Python is CPython's own WebAssembly build, run in a sealed worker with the standard library only, no files, no network and no way into the page. The runtime is fetched the first time you run a script (about 7 MB over the network, once); Studio carries it, and one button keeps it on the device for use with no connection.
+
+A script you save can be a button in the toolbar, with a small form for the inputs it declares in its first comment lines, and a folder of Python files can add buttons and commands, in the same sandbox. The add-on also hands you one file, `cadcraft.py`, for a Python program outside the app: the same functions, through CadCraft's own program that assistants use, to a running Studio or to a folder of files.

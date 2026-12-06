@@ -42,9 +42,14 @@
     }
     return typeof forms[c] === 'string' ? forms[c] : forms.other;
   }
+  // 0.13 PERF.55: a lab page may ship only the keys it reads at start and load the other groups on first use (the app's i18n.js,
+  // globalThis.ccI18n). The shell's own copy of the catalog never loads them, so a key it lacks is asked of the app's (2026-12-04: the
+  // ribbon layouts showed "tool.select" for every MarkupCraft tool).
+  function app() { var I = window.ccI18n; return I && typeof I.has === 'function' && typeof I.t === 'function' ? I : null; }
   window.ccShellT = function (key, vars) {
     var c = catalog(), v = c.strings[key];
     vars = vars || {};
+    if ((v === undefined || v === null) && app() && app().has(key)) return app().t(key, vars);
     if (v === undefined || v === null) return key;
     var text = typeof v === 'string' ? v : plural(v, vars.n, c.locale);
     return String(text === undefined ? key : text).replace(/\{\{|\}\}|\{([A-Za-z_][A-Za-z0-9_]*)\}/g, function (m, k) {
@@ -56,7 +61,7 @@
   window.ccShellT.locale = function () { return catalog().locale; };
   // header.inc writes lang="en"; the page's text is in the catalog's language.
   if (document.getElementById('cc-lang') && document.documentElement.lang !== catalog().locale) document.documentElement.lang = catalog().locale;
-  window.ccShellT.has = function (key) { var c = catalog(); return Object.prototype.hasOwnProperty.call(c.strings, key); };
+  window.ccShellT.has = function (key) { var c = catalog(); return Object.prototype.hasOwnProperty.call(c.strings, key) || !!(app() && app().has(key)); };
 })();
 
 /* The desktop app (window.cadcraftDesktop, set by the desktop shell before the page loads) runs the browser edition

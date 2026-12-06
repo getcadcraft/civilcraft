@@ -2,7 +2,7 @@
 title: Proiectarea unei grădini, de la început la sfârșit
 summary: Cei zece pași ai arhitectului peisagist, de la ridicarea topografică până la setul publicat, cu ce face azi spațiul de lucru Amenajări peisagistice la fiecare pas și ce nu face încă.
 keywords: tutorial, ghid pas cu pas, cum se face, proiectare peisagistică, proiectarea grădinii, primii pași, exemplu, probă, pas cu pas, ridicare topografică, linii, teren, plantare, tabel, planșe, publicare, un singur proiect
-from: 87900bf5
+from: 505abd96
 ---
 
 Un proiect peisagistic merge în cerc: ridicare topografică, schiță, linii, teren, suprafețe, niveluri, plantare, tabele, planșe și înapoi din nou. Iată cei zece pași, cu ce există pentru fiecare. Acolo unde un pas are un gol, acesta este numit la **Încă nerealizat** de la final și nu este ascuns în pas.

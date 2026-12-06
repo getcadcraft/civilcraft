@@ -11,7 +11,7 @@ keywords: plant graphics, plant symbol, symbol by scale, level of detail, detail
 Landscape › {{ui:More}} › {{ui:Plant graphics}} sets how plants are drawn in plan. **Automatic, by scale** picks one of three levels from the drawing scale:
 
 - **Simple circle** (coarser than 1:500): a circle at the plant's spread.
-- **Outline with centre** (from 1:500 to 1:200): the circle and a small centre cross.
+- **Outline with center** (from 1:500 to 1:200): the circle and a small center cross.
 - **Detailed symbol** (finer than 1:200): the record's own symbol if it has one, else the built-in symbol.
 
 Change the two scales with **Simple from 1:** and **Outline from 1:**, or choose one level for every scale. Each sheet set in the Sheets dialog has its own **Plant detail in plan**, so a 1:500 site plan and a 1:100 planting plan can differ. The settings are saved with the project.
@@ -31,7 +31,7 @@ A GLB is read for its shape only:
 
 - Everything the model needs must be inside the .glb file. A model that points at other files (a separate .bin, or images by address) is refused: nothing is downloaded.
 - Compressed or packed geometry (Draco, meshopt, quantized positions) is not read. Export without compression.
-- Textures and colours in the file are not used: the model is drawn in the plant's own colour. Textures are still checked, and a texture over 4096 pixels a side is refused.
+- Textures and colors in the file are not used: the model is drawn in the plant's own color. Textures are still checked, and a texture over 4096 pixels a side is refused.
 - Limits: a 32 MB file, 50 000 triangles (counting every copy of a part placed more than once), 64 images and 16 MB of images.
 
 Each limit refuses the file with the reason; nothing half-read is kept. One undo step gives the record its symbol or model, and {{ui:Remove own symbol}} or {{ui:Remove own 3D model}} takes it away again.

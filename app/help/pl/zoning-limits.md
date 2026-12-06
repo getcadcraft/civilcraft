@@ -2,7 +2,7 @@
 title: Sprawdź bryły względem limitów zagospodarowania, które wpisujesz
 summary: Wpisz odsunięcia działki linia po linii, limit wysokości, płaszczyznę ekspozycji na niebo, wskaźnik intensywności zabudowy i udział zabudowy, zobacz dopuszczalny obrys na planie i odczytaj, które bryły łamią które limity.
 keywords: zagospodarowanie, odsunięcie, odsunięcia, przednie, boczne, tylne, obrys, dopuszczalna powierzchnia, limit wysokości, płaszczyzna ekspozycji na niebo, wskaźnik intensywności zabudowy, udział zabudowy, działka, parcela, przepis, sprawdzenie zgodności
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft nie zawiera żadnego kodeksu zagospodarowania.** Nie zna przepisów żadnego miasta i nie dostarcza ich biblioteki. Każda liczba na tej stronie to ta, którą wpisujesz z własnego przepisu lokalnego, a każdy wynik mówi, że został zmierzony względem limitów, które wpisałeś. To sposób, by zobaczyć, jak limity działki kształtują budynek, a nie orzeczenie, czy projekt jest dozwolony.

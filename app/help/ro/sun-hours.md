@@ -2,7 +2,7 @@
 title: Calcularea orelor de soare pe un amplasament
 summary: Alegeți o zi (sau un sezon) și un fus orar și vedeți orele de soare direct pe fiecare perete al fiecărui volum și pe terenul din jurul lor, cu terenul desenat pe plan și cifrele ca CSV.
 keywords: soare, ore de soare, umbră, umbrire, acces la soare, ore de lumină, fațadă, perete, sezon, solstițiu, echinocțiu, fus orar, ora de vară, latitudine, longitudine, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Ore de soare** numără orele de soare direct care ajung la fiecare perete al fiecărui volum de clădire și la terenul din jurul lor, într-o zi pe care o alegeți sau medie pe un sezon. Volumele și terenul însuși aruncă umbră; nimic altceva nu (fără copaci, fără vecini pe care nu i-ați desenat). Lumina cerului care nu este soare direct nu se numără.

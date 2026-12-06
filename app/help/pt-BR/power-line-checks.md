@@ -2,7 +2,7 @@
 title: Verificações de linhas de energia
 summary: O que o CivilCraft verifica em cada linha e cabo, sempre atualizado: folgas, espaçamentos, balanço, levantamento, cargas nas estruturas e dimensionamento, acessórios, estais, fundações, dados faltantes, conexões, sobrecargas e queda de tensão.
 keywords: verificações, folga, folga sobre o terreno, obstáculo, cruzamento, espaçamento entre fases, balanço do isolador, levantamento, carga na estrutura, carga nominal, dimensionamento, fundação, estai, acessório, travessa, queda de tensão, sobrecarga, dados faltantes, desconectado
-from: e6a0da47
+from: 414c878e
 ---
 
 **Verificações** na seção Linhas de energia lista todos os problemas, em vermelho o que falha e em âmbar os avisos. Clique em um deles para selecionar a linha, estrutura, cabo ou equipamento a que se refere; estruturas e vãos que falham são circulados em vermelho na planta enquanto a área de trabalho está aberta.

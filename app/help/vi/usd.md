@@ -2,7 +2,7 @@
 title: Xuất mặt bằng công trường 3D sang USD
 summary: Ghi khung nhìn công trường 3D (bề mặt, đường, tuyến, ống và điểm đo) dưới dạng USD ở đúng tỷ lệ và đúng tọa độ.
 keywords: usd, usda, usdc, usdz, openusd, xuất, 3d, công trường, bề mặt, tuyến, điểm đo, tọa độ, lắp ghép cảnh
-from: e7be08ec
+from: 4dc192f0
 ---
 
 Trong khung nhìn 3D, {{ui:USD}} nằm cạnh {{ui:GLB}} và {{ui:OBJ}} ghi những gì khung nhìn hiển thị dưới dạng USD.

@@ -2,7 +2,7 @@
 title: Importar datos GIS
 summary: Traer shapefiles, GeoJSON y GeoPackage a un proyecto como capas GIS, ubicarlos con el sistema de coordenadas correcto, ver sus atributos y usarlos para la superficie.
 keywords: gis, etiquetas, etiquetar elementos, atributos en el plano, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, importar, capas, atributos, sistema de coordenadas, epsg, latitud, longitud, curvas de nivel, parcelas, líneas de quiebre, límite
-from: f6b235cc
+from: 075a80cb
 ---
 
 Los departamentos y municipios GIS entregan el contexto del sitio como archivos GIS: parcelas, servidumbres, curvas de nivel, servicios, control topográfico. CivilCraft abre tres tipos como **capas GIS** que quedan debajo de tu diseño en el plano.

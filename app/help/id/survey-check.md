@@ -2,7 +2,7 @@
 title: Periksa gambar survei saat impor
 summary: Baca elevasi yang ditulis sebagai teks atau dalam atribut blok sebagai titik survei, dan periksa DWG atau DXF untuk satuan yang salah, tidak ada sistem koordinat, titik asal yang jauh, kontur yang datar, elevasi yang janggal, dan titik ganda sebelum membangun tanah darinya.
 keywords: pemeriksaan survei, pemeriksaan impor, elevasi survei, elevasi titik, elevasi teks, elevasi sebagai teks, atribut, satuan, sistem koordinat, jauh dari titik asal, kontur di nol, pencilan, titik ganda, masalah, arsitek lanskap, gambar survei
-from: d46acd24
+from: 32563ff1
 ---
 
 Gambar survei bisa terlihat benar dan tetap salah untuk sebuah tanah: satuannya mungkin ditebak, konturnya mungkin datar di ketinggian 0, atau elevasinya mungkin ditulis sebagai teks yang sama sekali bukan geometri. Bagian **Elevasi survei dan pemeriksaan** pada dialog {{ui:Garis}} (lihat [Buka DWG atau DXF sebagai garis](topic:open-dwg-dxf)) membaca elevasi tersebut dan memberi tahu apa yang tampak salah sebelum apa pun ditambahkan.

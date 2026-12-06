@@ -2,7 +2,7 @@
 title: Selecionar, copiar e colar pontos topográficos
 summary: Selecione pontos topográficos por clique, com Shift e uma caixa, ou todos de uma vez; copie, corte, cole, cole no mesmo sítio, duplique e elimine-os com novos números de ponto que nunca colidem; cole linhas de pontos para e de uma folha de cálculo.
 keywords: copiar, colar, cortar, duplicar, eliminar pontos, selecionar pontos, selecionar tudo, seleção por caixa, janela, área de transferência, folha de cálculo, csv, renumerar, números de ponto, colar no mesmo sítio, clonar, implantação
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Os pontos topográficos podem ser copiados e colados dentro de um projeto, entre projetos em dois separadores do navegador, e para e de uma folha de cálculo. Cada alteração é um único passo de anulação, e a superfície reconstrói-se logo a partir dos novos pontos.

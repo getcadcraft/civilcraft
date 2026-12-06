@@ -2,7 +2,7 @@
 title: IFC eksportini mijozning IDS bilan tekshirish
 summary: Mijoz yoki yoʻl boshqarmasi bergan .ids faylini yuklang va Muammolar ichida talabga javob bermaydigan har bir eksport qilingan elementni koʻring.
 keywords: ids, axborot yetkazish spetsifikatsiyasi, buildingsmart, talablar, yetkazib berish, tekshirish, validatsiya, qa, ifc eksport, ifc 4.3, trassa, yoʻl, xarid
-from: 183d9a0e
+from: 7a4ea041
 ---
 
 ## Nima qilasiz

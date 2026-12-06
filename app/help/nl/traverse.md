@@ -2,7 +2,7 @@
 title: Een polygoon invoeren en vereffenen met de kompasregel
 summary: Typ veldhoeken of richtingshoeken en afstanden, controleer de hoek- en lineaire sluitfout en de precisie, vereffen met de kompasregel en voeg de punten toe als punten of de lus als perceel.
 keywords: polygoon, gesloten polygoon, lus, rechtse hoeken, achteruitkijkpunt, richtingshoeken, afstanden, sluitfout, afwijking, precisie, kompasregel, bowditch, vereffening, meting
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Een polygoon is een reeks gemeten trajecten: op elk punt een hoek (of een richtingshoek) en een afstand naar het volgende. Klik op **Een polygoon invoeren** onder **Polygoon** in het rechterpaneel wanneer niets is geselecteerd.

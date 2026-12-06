@@ -136,7 +136,7 @@ export const EN_DYN = {
   'frame.dyn.ps.stopped.strength-lost': 'The run stopped here: the base shear fell below a fifth of its largest value.',
   'frame.dyn.ps.stopped.plateau': 'The run stopped on a plateau.',
   'frame.dyn.ps.method': 'Lumped plastic hinges at member ends, yield stress {fy} MPa, hardening {r} % of the end stiffness, P-delta {pd}; displacement control of the roof; fully plastic moments from the drawn I shape (fillets ignored).',
-  'frame.dyn.ps.limits': 'Hinges at member ends only (put a node where one should form inside a span). Members without an I shape stay elastic. Axial yielding and buckling of braces are not modelled. Slabs and walls stay elastic. No acceptance criteria are given. ' + NOTE,
+  'frame.dyn.ps.limits': 'Hinges at member ends only (put a node where one should form inside a span). Members without an I shape stay elastic. Axial yielding and buckling of braces are not modeled. Slabs and walls stay elastic. No acceptance criteria are given. ' + NOTE,
   'frame.dyn.f-pdir': 'Push along',
   'frame.dyn.f-pattern': 'Load pattern',
   'frame.dyn.pt-mode': 'Like the first mode',
@@ -187,7 +187,7 @@ export const EN_DYN = {
   'frame.dyn.warn.step-coarse': 'The time step is larger than the record\'s: peaks between samples are missed.',
   'frame.dyn.warn.direct-rayleigh': 'Direct integration used Rayleigh damping fitted to the first and last mode used.',
   'frame.dyn.warn.no-shape': '{n} member(s) have no I shape: they stay elastic.',
-  'frame.dyn.warn.braces': '{n} member(s) are released at both ends or cannot form a hinge: yielding and buckling of such members are not modelled.',
+  'frame.dyn.warn.braces': '{n} member(s) are released at both ends or cannot form a hinge: yielding and buckling of such members are not modeled.',
   'frame.dyn.warn.gravity-yield': 'Hinges had already yielded under the gravity load before the push began.',
 };
 export const ES_DYN = {

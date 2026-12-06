@@ -24,7 +24,7 @@ keywords: chip design, asic, hdl, verilog, vhdl, rtl, synthesis, place and route
 
 CadCraft ships none of these tools and no process design kit (PDK). You install them; CadCraft Studio runs them from the folder you set, each as a separate program that reads and writes files. That is how GPL tools are used too: they are never part of CadCraft and never linked into it.
 
-| Tool | What for | Licence (as its project publishes it) | Status |
+| Tool | What for | License (as its project publishes it) | Status |
 |---|---|---|---|
 | Icarus Verilog | simulation, gate-level simulation | GPL-2.0-or-later | run by us on the sample design |
 | Verilator | fast simulation (VCD or FST waves) | LGPL-3.0 or Artistic-2.0 | run by us on the sample design |
@@ -32,8 +32,8 @@ CadCraft ships none of these tools and no process design kit (PDK). You install 
 | OpenSTA | timing after synthesis | GPL-3.0 | run by us on the sample design |
 | OpenROAD | place and route, power grid, clock tree, parasitics, SDF | BSD-3-Clause | run by us on the sample design |
 | KLayout | GDSII from the routed DEF, design rule check | GPL-2.0-or-later | run by us on the sample design |
-| Magic | layout netlist for LVS | Magic VLSI licence (BSD-style) | run by us on the sample design |
-| Netgen | layout versus schematic | GPL (see its own licence file) | run by us on the sample design |
+| Magic | layout netlist for LVS | Magic VLSI license (BSD-style) | run by us on the sample design |
+| Netgen | layout versus schematic | GPL (see its own license file) | run by us on the sample design |
 
 "Run by us" means: the sample chip went through that stage with that tool, through this add-on's own run script, on SkyWater 130 (sky130_fd_sc_hd) for place and route and the checks. The tool versions were Icarus Verilog 13, Verilator 5.054, Yosys 0.71, OpenROAD 2.0 (2024 build), KLayout 0.28.16, Magic 8.3 and Netgen 1.5.272. Other versions print their reports a little differently; tell us when something is not read.
 

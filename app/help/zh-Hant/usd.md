@@ -2,7 +2,7 @@
 title: 將 3D 場地匯出為 USD
 summary: 以真實比例與真實座標，將 3D 場地檢視（曲面、線、路線、管線與測量點）寫出為 USD。
 keywords: usd, usda, usdc, usdz, OpenUSD, 匯出, 3D, 場地, 曲面, 路線, 測量點, 座標, 場景組合
-from: e7be08ec
+from: 4dc192f0
 ---
 
 在 3D 檢視中，{{ui:USD}} 位於 {{ui:GLB}} 與 {{ui:OBJ}} 旁，可將檢視所顯示的內容寫出為 USD。

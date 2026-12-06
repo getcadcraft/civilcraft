@@ -2,7 +2,7 @@
 title: GIS-adatok importálása
 summary: Shapefile, GeoJSON és GeoPackage fájlok betöltése a projektbe GIS-rétegként, elhelyezésük a megfelelő koordináta-rendszeren keresztül, attribútumaik megtekintése és felhasználásuk a felületen.
 keywords: gis, elemek címkézése, attribútumok a terven, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, importálás, rétegek, attribútumok, koordináta-rendszer, epsg, szélességi fok, hosszúsági fok, szintvonalak, telkek, törésvonalak, határ
-from: f6b235cc
+from: 075a80cb
 ---
 
 A városi és megyei GIS-osztályok a helyszíni környezeti adatokat GIS-fájlokként adják ki: telkeket, szolgalmi jogokat, szintvonalakat, közműveket, felmérési alappontokat. A CivilCraft ezek közül háromféle fájlt megnyit **GIS-rétegként**, amelyek a terv alatt helyezkednek el.

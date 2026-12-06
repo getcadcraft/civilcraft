@@ -2,7 +2,7 @@
 title: Taimede graafika mõõtkava järgi, oma sümbolid ja 3D-taimed
 summary: Kuidas taimi joonistatakse plaanil igal joonistusmõõtkaval ja detailsusastmel ning kuidas taimekirjel võib olla oma sümbol (SVG või DXF/DWG plokk) ja oma 3D-mudel (OBJ, STL või GLB).
 keywords: taimede graafika, taimesümbol, sümbol mõõtkava järgi, detailsusaste, lihtne ring, kontuur, detailne sümbol, oma sümbol, plokk, svg, dxf, dwg, 3D-taim, oma 3D-mudel, obj, stl, glb, gltf, puumudel, taimed 3D-s
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Plaani sümbolid mõõtkava järgi

@@ -2,7 +2,7 @@
 title: Wys kaartlae onder die plan
 summary: Plaas 'n georefereerde prent, kaarttegels, 'n WMS- of WMTS-bediener of 'n kaartdiens onder die plan as terreinkonteks, met die internetinstelling, deursigtigheid, orde en erkenning.
 keywords: kaartlae, basiskaart, basis kaart, agtergrond, lugfoto, ortofoto, beelde, satelliet, raster, wêreldlêer, pgw, jgw, tfw, wld, geotiff, georefereerde prent, xyz, tegels, slippy map, wms, wmts, getcapabilities, kaartdiens, rest, mapserver, imageserver, usgs, national map, erkenning, deursigtigheid
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Kaartlae is prente wat onder jou ontwerp geteken word: 'n lugfoto met sy wêreldlêer, of kaarte van bedieners op die internet. Hulle is terreinkonteks op die skerm alleen: hulle is **nie** in PDF-plotte, DXF- of DWG-uitvoere, of die 3D-aansig nie.

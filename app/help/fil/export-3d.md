@@ -2,7 +2,7 @@
 title: I-export ang site sa 3D
 summary: I-save ang ipinapakita ng 3D view bilang GLB o OBJ file para sa ibang 3D program, sa meters na may Y up, sa paligid ng local origin na itinatala ng file.
 keywords: glb, gltf, obj, 3d export, i-export 3d, model export, game engine, visualization, 3d viewer, meters, y up, origin, local origin, state plane
-from: 07d23992
+from: 34696380
 ---
 
 Ini-export ng 3D view ang ipinapakita nito bilang 3D model na mabubuksan ng ibang program: isang 3D viewer, modeler, game engine o visualization tool.

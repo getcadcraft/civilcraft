@@ -16,15 +16,18 @@ const INK = { backbone: '#1f6fd0', feeder: '#2e9a48', distribution: '#c2410c', d
 const KIND_R = { co: 7, hub: 6, cabinet: 5, splitter: 5, closure: 4, handhole: 3, pole: 3, home: 2.5 };
 
 /** A small town: an office, a hub, two splitter cabinets, closures and eight homes, on the meridian-and-parallel grid around (47.000 N, 8.000 E). */
-export function exampleInventory() {
-  const nodes = [{ id: 'CO', name: 'Central office', kind: 'co', lat: 47.0, lon: 8.0 }, { id: 'HUB', name: 'North hub', kind: 'hub', lat: 47.02, lon: 8.005 },
-    { id: 'CAB1', name: 'Cabinet 1', kind: 'splitter', lat: 47.03, lon: 8.0, ways: 32 }, { id: 'CAB2', name: 'Cabinet 2', kind: 'splitter', lat: 47.03, lon: 8.02, ways: 32 },
-    { id: 'CL1', name: 'Closure 1', kind: 'closure', lat: 47.033, lon: 7.998 }, { id: 'CL2', name: 'Closure 2', kind: 'closure', lat: 47.033, lon: 8.022 }];
-  const cables = [{ id: 'B1', name: 'Backbone', from: 'CO', to: 'HUB', layer: 'backbone', fibers: 144, path: [[47.01, 8.002]] }, { id: 'F1', name: 'Feeder 1', from: 'HUB', to: 'CAB1', layer: 'feeder', fibers: 48, path: [[47.025, 8.003]] },
-    { id: 'F2', name: 'Feeder 2', from: 'HUB', to: 'CAB2', layer: 'feeder', fibers: 48 }, { id: 'D1', name: 'Distribution 1', from: 'CAB1', to: 'CL1', layer: 'distribution', fibers: 24 }, { id: 'D2', name: 'Distribution 2', from: 'CAB2', to: 'CL2', layer: 'distribution', fibers: 24 }];
+/** `tr(key, English, fills)` words the example's names (the page passes t); the default keeps the English, so Node reads it unchanged. */
+export function exampleInventory(tr = (key, d, fills) => (fills ? d.replace('{n}', fills.n) : d)) {
+  // i18n-ignore-start: the English argument of tr() is the fallback of the key before it
+  const nodes = [{ id: 'CO', name: tr('inv.example.co', 'Central office'), kind: 'co', lat: 47.0, lon: 8.0 }, { id: 'HUB', name: tr('inv.example.hub', 'North hub'), kind: 'hub', lat: 47.02, lon: 8.005 },
+    { id: 'CAB1', name: tr('inv.example.cabinet', 'Cabinet {n}', { n: 1 }), kind: 'splitter', lat: 47.03, lon: 8.0, ways: 32 }, { id: 'CAB2', name: tr('inv.example.cabinet', 'Cabinet {n}', { n: 2 }), kind: 'splitter', lat: 47.03, lon: 8.02, ways: 32 },
+    { id: 'CL1', name: tr('inv.example.closure', 'Closure {n}', { n: 1 }), kind: 'closure', lat: 47.033, lon: 7.998 }, { id: 'CL2', name: tr('inv.example.closure', 'Closure {n}', { n: 2 }), kind: 'closure', lat: 47.033, lon: 8.022 }];
+  const cables = [{ id: 'B1', name: tr('inv.example.backbone', 'Backbone'), from: 'CO', to: 'HUB', layer: 'backbone', fibers: 144, path: [[47.01, 8.002]] }, { id: 'F1', name: tr('inv.example.feeder', 'Feeder {n}', { n: 1 }), from: 'HUB', to: 'CAB1', layer: 'feeder', fibers: 48, path: [[47.025, 8.003]] },
+    { id: 'F2', name: tr('inv.example.feeder', 'Feeder {n}', { n: 2 }), from: 'HUB', to: 'CAB2', layer: 'feeder', fibers: 48 }, { id: 'D1', name: tr('inv.example.distribution', 'Distribution {n}', { n: 1 }), from: 'CAB1', to: 'CL1', layer: 'distribution', fibers: 24 }, { id: 'D2', name: tr('inv.example.distribution', 'Distribution {n}', { n: 2 }), from: 'CAB2', to: 'CL2', layer: 'distribution', fibers: 24 }];
   const homes = [['H1', 'CL1', 47.0335, 7.996], ['H2', 'CL1', 47.034, 7.999], ['H3', 'CL1', 47.0325, 7.9975], ['H4', 'CL1', 47.0345, 7.9965], ['H5', 'CL2', 47.0335, 8.024], ['H6', 'CL2', 47.034, 8.021], ['H7', 'CL2', 47.0325, 8.0225], ['H8', 'CL2', 47.0345, 8.0235]];
-  homes.forEach(([id, cl, lat, lon], i) => { nodes.push({ id, name: 'House ' + (i + 1), kind: 'home', lat, lon }); cables.push({ id: 'T' + (i + 1), from: cl, to: id, layer: 'drop', fibers: 2 }); });
-  return Inv.clean({ name: 'Example town', nodes, cables, use: [{ cable: 'B1', fiber: 1, circuit: 'PON 1' }, { cable: 'B1', fiber: 2, circuit: 'PON 2' }, { cable: 'F1', fiber: 1, circuit: 'PON 1' }, { cable: 'F2', fiber: 1, circuit: 'PON 2' }] });
+  homes.forEach(([id, cl, lat, lon], i) => { nodes.push({ id, name: tr('inv.example.house', 'House {n}', { n: i + 1 }), kind: 'home', lat, lon }); cables.push({ id: 'T' + (i + 1), from: cl, to: id, layer: 'drop', fibers: 2 }); });
+  return Inv.clean({ name: tr('inv.example.name', 'Example town'), nodes, cables, use: [{ cable: 'B1', fiber: 1, circuit: 'PON 1' }, { cable: 'B1', fiber: 2, circuit: 'PON 2' }, { cable: 'F1', fiber: 1, circuit: 'PON 1' }, { cable: 'F2', fiber: 1, circuit: 'PON 2' }] });
+  // i18n-ignore-end
 }
 
 export function inventoryUi(host, t, say) {
@@ -90,7 +93,7 @@ export function inventoryUi(host, t, say) {
         field({ label: t('inv.f.margin'), unit: 'dB', value: opts.margin, data: 'inv.margin', min: 0, onchange: (v) => { opts.margin = v === '' ? 0 : v; refresh(); } }), field({ label: t('inv.f.conn'), value: opts.connectorsPerEnd, data: 'inv.conn', tip: t('inv.tip.conn'), min: 0, onchange: (v) => { opts.connectorsPerEnd = v === '' ? 0 : v; refresh(); } })),
       out.problems, out.sum, out.map, out.homes,
       el('div', { className: 'ecp-row' },
-        button(t('inv.act.example'), () => { inv = exampleInventory(); build.redraw(); say(t('inv.done.example')); }, { icon: 'lightbulb', data: 'inv:example' }),
+        button(t('inv.act.example'), () => { inv = exampleInventory((key, d, fills) => t(key, fills)); build.redraw(); say(t('inv.done.example')); }, { icon: 'lightbulb', data: 'inv:example' }),
         button(t('inv.act.geojson.save'), () => { host.download(base() + '.geojson', Inv.toGeoJson(inv), 'application/geo+json'); say(t('inv.done.geojson.save')); }, { icon: 'download', data: 'inv:geojson-save' }),
         button(t('inv.act.geojson.open'), () => openFile('.geojson,.json,application/geo+json,application/json', (text) => { const r = Inv.fromGeoJson(text); if (!r.ok) { say(t('inv.err.' + r.error), true); return; } inv = r.inventory; build.redraw(); say(t('inv.done.geojson.open', { nodes: inv.nodes.length, cables: inv.cables.length })); }), { icon: 'geo-alt', data: 'inv:geojson-open' }),
         button(t('inv.act.background'), () => openFile('.geojson,.json,application/geo+json,application/json', (text) => { try { JSON.parse(text); } catch { say(t('inv.err.json'), true); return; } bgText = text; refresh(); say(t('inv.done.background')); }), { icon: 'layers', data: 'inv:background' }),

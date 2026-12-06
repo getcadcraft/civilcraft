@@ -2,7 +2,7 @@
 title: Representación de plantas por escala, símbolos propios y plantas en 3D
 summary: Cómo se dibujan las plantas en planta a cada escala de dibujo y nivel de detalle, y cómo un registro de planta recibe su propio símbolo (SVG, o un bloque DXF/DWG) y su propio modelo 3D (OBJ, STL o GLB).
 keywords: representación de plantas, símbolo de planta, símbolo por escala, nivel de detalle, círculo simple, contorno, símbolo detallado, símbolo propio, bloque, svg, dxf, dwg, planta 3D, modelo 3D propio, obj, stl, glb, gltf, modelo de árbol, plantas en 3D
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Símbolos en planta por escala

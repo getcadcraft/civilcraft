@@ -5,7 +5,7 @@
  * `node tools/tables/sync.mjs`. It is TakeoffCraft's writer (0.4 K6) and BimCraft's COBie writer (0.7 LC.12) made one:
  * takeoffcraft/dev/xlsx.js and bimcraft/dev/assets-bim-xlsx.js now only hand their app's name and currency to this file.
  *
- *   const bytes = await writeXlsx([{ name, cols: [widths], rows: [[cell, …], …], freeze: 1 }], { title, creator, currency, created, stamp })
+ *   const bytes = await writeXlsx([{ name, cols: [widths], rows: [[cell, …], …], freeze: 1, filter: true }], { title, creator, currency, created, stamp })
  *   cell = null | 'text' | 12.5 | { v, f (formula, no "="), s (style key) }
  *   creator   the program named in the file ('CadCraft' when none is given)
  *   currency  the symbol of the two money formats ('$' when none is given)
@@ -142,15 +142,25 @@ function cellXml(v, r, c) {
   return '<c r="' + ref(r, c) + '"' + (s ? ' s="' + s + '"' : '') + ' t="inlineStr"><is><t xml:space="preserve">' + xmlText(text) + '</t></is></c>';
 }
 
+/** `filter: true` puts a filter on the header row (the row above the frozen split, else row 1) over every column and row: 'A1:F12'. */
+function filterRange(sh) {
+  if (!sh.filter) return '';
+  const width = Math.max(0, ...sh.rows.map((row) => (row || []).length));
+  if (!width) return '';
+  const head = Math.max(1, Number(sh.freeze) || 1);
+  return ref(head - 1, 0) + ':' + ref(Math.max(head, sh.rows.length) - 1, width - 1);
+}
+
 function sheetXml(sh) {
   const cols = (sh.cols || []).map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join('');
   const rows = sh.rows.map((row, r) => '<row r="' + (r + 1) + '">' + (row || []).map((v, c) => cellXml(v, r, c)).join('') + '</row>').join('');
   const freeze = sh.freeze ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="' + sh.freeze + '" topLeftCell="A' + (sh.freeze + 1) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : '';
+  const range = filterRange(sh);
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-    + freeze + (cols ? '<cols>' + cols + '</cols>' : '') + '<sheetData>' + rows + '</sheetData></worksheet>';
+    + freeze + (cols ? '<cols>' + cols + '</cols>' : '') + '<sheetData>' + rows + '</sheetData>' + (range ? '<autoFilter ref="' + range + '"/>' : '') + '</worksheet>';
 }
 
-/** sheets: [{ name, rows, cols?, freeze? }] → .xlsx bytes. */
+/** sheets: [{ name, rows, cols?, freeze?, filter? }] → .xlsx bytes. */
 export async function writeXlsx(sheets, { title = '', creator = 'CadCraft', currency = '$', created = new Date(), stamp = null, compress = true } = {}) {
   const used = new Set();
   const named = sheets.map((s) => ({ ...s, name: sheetName(s.name, used) }));
@@ -176,6 +186,7 @@ export async function writeXlsx(sheets, { title = '', creator = 'CadCraft', curr
     { name: 'docProps/app.xml', data: X + '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>' + xmlText(creator) + '</Application></Properties>' },
     { name: 'xl/workbook.xml', data: X + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
       + '<bookViews><workbookView/></bookViews><sheets>' + named.map((s, i) => '<sheet name="' + xmlText(s.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets>'
+      + (named.some(filterRange) ? '<definedNames>' + named.map((s, i) => { const r = filterRange(s); return r ? '<definedName name="_xlnm._FilterDatabase" localSheetId="' + i + '" hidden="1">' + xmlText("'" + s.name.replace(/'/g, "''") + "'!") + r.replace(/([A-Z]+)(\d+)/g, '$$$1$$$2') + '</definedName>' : ''; }).join('') + '</definedNames>' : '')
       + (formulas ? '<calcPr calcId="191029" fullCalcOnLoad="1"/>' : '') + '</workbook>' },
     { name: 'xl/_rels/workbook.xml.rels', data: X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
       + named.map((s, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('')

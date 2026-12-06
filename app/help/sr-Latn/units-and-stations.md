@@ -2,7 +2,7 @@
 title: Jedinice, stacionaže i formati brojeva
 summary: Projekti u stopama i metrima, kako se pišu i unose stacionaže, nagibi, bočni nagibi, pravci, površine, zapremine i prečnici cevi, i šta menjanje jedinica radi.
 keywords: unos dužine, aritmetika, kalkulator, zbir, razlomak, stope i inči, 4+7/16, jedinice, stope, US survey stope, metri, metrički, imperijalni, format stacionaže, stacionaža, nagib, procenat, bočni nagib, h:v, pravac, kubni jardi, prečnik
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Jedinice projekta

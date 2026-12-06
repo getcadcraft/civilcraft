@@ -2,7 +2,7 @@
 title: Jūsu elektrolīniju bibliotēka
 summary: Veidojiet savus vadītājus, pazemes kabeļus, balstus, iekārtas un tranšeju tipus kategorijās, ko nosaucat, un kopīgojiet tos kā failus.
 keywords: bibliotēka, vadītājs, kabelis, stabs, balsts, šķērssija, izolators, armatūra, stiepe, vanta, transformators, skapis, savienojums, tranšeja, kategorija, csv, imports, eksports
-from: 88733744
+from: 9e2c8f92
 ---
 
 Sadaļa **Bibliotēka** elektrolīniju darbvietā satur katru vienumu, ko var izmantot līnija vai kabelis. Nekas tajā nav piesaistīts valstij vai ražotājam: jūs veidojat vienumus, ar kuriem strādājat.

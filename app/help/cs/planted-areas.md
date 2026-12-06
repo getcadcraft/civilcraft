@@ -2,7 +2,7 @@
 title: Osázené plochy: trávníky, záhony, louky, půdopokryv
 summary: Osázené plochy jako objekty se skladbou vrstev (ornice, mulč, textilie, lemování), směsí rostlin a volitelnou konečnou úrovní; samy se ořezávají kolem dlažby, zdí a schodů a udávají čistou plochu, objemy, délku lemování a počty rostlin.
 keywords: osázená plocha, trávník, drn, záhon, lem, louka, půdopokryv, ornice, mulč, textilie, textilie proti plevelu, lemování, konečná úroveň, výměry, čistá plocha, oříznutí
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Plochy}} ve skupině Krajina kreslí **trávník**, **osázený záhon**, **louku** nebo **půdopokryv**: klikněte na rohy a stiskněte {{key:Enter}}. Záhon nebo půdopokryv se na začátku vyplní rostlinou vybranou v sekci Rostliny; trávník nemá rostliny.

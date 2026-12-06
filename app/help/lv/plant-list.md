@@ -2,7 +2,7 @@
 title: Augu saraksts
 summary: Apmēram 420 parastu mērenās un Vidusjūras joslas augu ar to izmēriem, izturību, gaismu un ūdeni, meklējami jebkurā valodā, kā arī jūsu pašu saraksts, kas tiek saglabāts kopā ar projektu.
 keywords: augu saraksts, augu datubāze, suga, botāniskais nosaukums, parastais nosaukums, augu paletre, stādaudzētavas saraksts, izturības zona, csv, augu importēšana, augu eksportēšana, mani augi, koku saraksts, krūmu saraksts, augu bibliotēka
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Sadaļa **Augi** kreisajā panelī uzskaita katru augu, ko varat ievietot. Noklikšķiniet uz augu, lai redzētu tā izmērus un padarītu to par augu, ko izmanto **Augs**, **Dobe** un **Dzīvžogs**.

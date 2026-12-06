@@ -6,7 +6,7 @@ export const EN = {
   'crs.pick.long': 'That definition is too long to be a projection.',
   'crs.pick.noproj': 'A projection definition starts with +proj=, for example +proj=tmerc +lat_0=0 +lon_0=9 +k=0.9996 +x_0=500000 +y_0=0 +ellps=WGS84 +units=m.',
   'crs.pick.bad': 'A projection could not be built from that definition. Check the +proj= name and its parameters.',
-  'crs.pick.unit': 'The unit must be metres, feet or US survey feet (+units=m, ft or us-ft, or +to_meter=).',
+  'crs.pick.unit': 'The unit must be meters, feet or US survey feet (+units=m, ft or us-ft, or +to_meter=).',
   'crs.pick.use': 'That definition builds, but it does not turn longitude and latitude into map coordinates and back, so it cannot be used.',
   'crs.pick.matched': 'This gives the same coordinates as EPSG:{code}, {name}: that code is used.',
   'crs.pick.same': 'Other systems give the same coordinates: {list}.',
@@ -101,7 +101,7 @@ export const ES = {
 };
 const NOTE = {
   'crs.pick.matched': '{code} = EPSG number, {name} = the catalog system\'s name.',
-  'crs.pick.same': '{list} = EPSG numbers of systems with the same projection maths, comma-separated.',
+  'crs.pick.same': '{list} = EPSG numbers of systems with the same projection math, comma-separated.',
   'crs.pick.nocode': '{code} = the EPSG number typed.',
   'crs.pick.none': '{text} = what the person typed.',
   'geo.pick.hit': 'One result row: {code} = EPSG number, {name} = system name, {unit} = m, ft or ftUS.',

@@ -2,7 +2,7 @@
 title: Chora mpango kuwa PDF
 summary: Chora kila kitu au mwonekano wa sasa kuwa PDF ya vekta kwenye karatasi ya kawaida kwa skeli ya kihandisi au ya metriki, kwa rangi za tabaka au nyeusi.
 keywords: chora, chapisha, pdf, karatasi, skeli, ukubwa wa karatasi, karatasi ya mpango, kuchapisha, kizuizi cha kichwa, mshale wa kaskazini, upau wa skeli
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} huchora mpango kuwa PDF ya vekta kwenye karatasi moja, pamoja na ukanda wa kichwa, mshale wa kaskazini na upau wa skeli. PDF hutengenezwa kwenye kivinjari na kupakuliwa; haipiti kwenye kisanduku cha uchapishaji cha kivinjari.

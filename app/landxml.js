@@ -402,6 +402,11 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
     const odd = els.find((e) => e.name === 'Spiral' && !SPI_READ[String(e.attrs.spiType || 'clothoid').toLowerCase()]);   // 0.7.1 71.26: rail kinds read too
     if (odd) { note(t('lx.al.spitype', { name, type: odd.attrs.spiType })); continue; }
     const pt = (el, tag) => { const v = nums(textOf(kid(el, tag))); return v.length >= 2 ? { x: v[1], y: v[0] } : null; };
+    // 0.13 GH.26: an element must start where the one before it ends. The PI list below is built from the end points, so a gap would be closed
+    // silently and the alignment would change shape. A gap over 0.02 m (twice what a file written to the centimetre can disagree by) refuses the alignment, says where,
+    // and the other alignments of the file still come in.
+    const gap = coordGeomGap(els, pt, 0.02 / (METRES_PER[out.linearUnit] > 0 ? METRES_PER[out.linearUnit] : (out.units === 'ft' ? 0.3048 : 1)));
+    if (gap) { note(t('lx.al.gap', { name, n: gap.n, at: gap.at.x.toFixed(3) + ', ' + gap.at.y.toFixed(3), gap: gap.d.toFixed(3), unit: out.units === 'm' ? 'm' : 'ft' })); continue; }
     const pis = readCoordGeom(els, pt);
     if (!pis || pis.length < 2) { note(t('lx.al.unread', { name })); continue; }
     const start = Number(a.attrs.staStart) || 0;
@@ -600,6 +605,16 @@ function readCoordGeom(els, pt) {
   if (!last) return null;
   pis.push({ x: last.x, y: last.y, r: 0 });
   return pis;
+}
+/** GH.26: the first element whose Start is further than `tol` (file units) from the End of the element before it: { n (1-based), d (the gap), at (the earlier End: x east, y north) } | null. */
+function coordGeomGap(els, pt, tol) {
+  for (let k = 1; k < els.length; k++) {
+    const e = pt(els[k - 1], 'End'), s = pt(els[k], 'Start');
+    if (!e || !s) continue;
+    const d = Math.hypot(s.x - e.x, s.y - e.y);
+    if (d > tol) return { n: k + 1, d, at: e };
+  }
+  return null;
 }
 /** A LandXML Curve (Start, Center, End, rot cw|ccw) → the bulge of the segment from start to end (0 = not an arc). */
 function curveBulge(s, c, e, rot) {

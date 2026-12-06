@@ -2,7 +2,7 @@
 title: Ombra, producció solar i confort exterior
 summary: Estudieu l'ombra que projecten les masses de l'edifici al llarg d'un dia o d'una temporada, veieu-ne una animació, calculeu quanta electricitat produirien en un any típic els panells solars de les cobertes i les parets, veieu com de confortable és el carrer al costat d'un edifici (UTCI), i obteniu una lectura de cribratge del confort del vent per als vianants.
 keywords: estudi d'ombra, ombra, hores de sol, animació, solar, PV, fotovoltaica, panells, producció, kWh, EPW, fitxer meteorològic, UTCI, confort tèrmic, confort exterior, estrès per calor, vent
-from: 96e7af4d
+from: b7480f1d
 ---
 
 La secció **Entorn** és sota **Hores de sol** a les **Propietats** d'una massa. Fa servir les masses que heu dibuixat com a edificis.

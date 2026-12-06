@@ -2,7 +2,7 @@
 title: Thư viện đường dây điện của bạn
 summary: Tạo dây dẫn, cáp ngầm, trụ, thiết bị và loại rãnh của riêng bạn, trong các danh mục bạn đặt tên, rồi chia sẻ chúng dưới dạng tệp.
 keywords: thư viện, dây dẫn, cáp, cột, trụ, xà ngang, sứ, phụ kiện, dây néo, máy biến áp, tủ, mối nối, rãnh, danh mục, csv, nhập, xuất
-from: 88733744
+from: 9e2c8f92
 ---
 
 Mục **Thư viện** của không gian làm việc Đường dây điện chứa mọi mục mà một đường dây hoặc cáp có thể dùng. Không có gì trong đó gắn với một quốc gia hay một nhà sản xuất: bạn tạo ra những mục bạn làm việc cùng.

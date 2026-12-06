@@ -20,7 +20,7 @@ Under **Sides and retaining walls** in the Properties of a pad, a platform or a 
 - Per side: **Slopes above**, **Its own slopes** (type a cut and a fill slope for that side) or **Vertical (retaining wall)**.
 - Type a slope as `3` or `3:1` (horizontal to 1 vertical), `33%` or `18.4°`; it is shown as H:1. The pad's own **Cut slope** and **Fill slope** take the same.
 - A vertical side has no embankment: a retaining wall runs along the edge, from the pad down to the existing ground (in fill) or from the ground down to the pad (in cut). **Wall thickness** (0.3 m or 1 ft to start with) is how far the ground steps from the pad edge to the existing ground. Cut and fill volumes leave out the embankment that side no longer has.
-- Where a wall meets a sloped side, the slope wraps round the end of the wall; two walls meet in a mitre.
+- Where a wall meets a sloped side, the slope wraps round the end of the wall; two walls meet in a miter.
 - Under the fields: the walls' length, exposed face (height × length), tallest and average height.
 
 The plan draws each wall's outer face with short ticks across it and its height at both ends and at its tallest (on the retaining walls layer, which also goes into DXF and DWG). The 3D view shows the walls as solids (Show › Retaining walls), and GLB, OBJ and USD exports include them. Sections across the edge show the step.
@@ -51,7 +51,7 @@ Every grading object's Properties show its **Cut** and **Fill** and the whole si
 
 In the **Grading checks** section on the left:
 
-- **Slope analysis** colours the surface by gradient: up to the gentle limit, between, and steeper than the steep limit (5 % and 33.3 % to start: the usual 1:20 for accessible routes and 1:3 for mowing). The legend says how much of the area falls in each. The steep areas print on sheets too.
+- **Slope analysis** colors the surface by gradient: up to the gentle limit, between, and steeper than the steep limit (5 % and 33.3 % to start: the usual 1:20 for accessible routes and 1:3 for mowing). The legend says how much of the area falls in each. The steep areas print on sheets too.
 - **Flow arrows and ponding** draws which way water runs and rings every place it would pond, with its depth; the section says how many places, the deepest and how much water they hold.
 
 The checks read the proposed surface when anything is graded, else the existing ground.

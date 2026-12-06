@@ -502,6 +502,183 @@ print(json.dumps({'valid': BRepCheck_Analyzer(s).IsValid(), 'volume': g.Mass()})
     BD.setBodiesHidden(part, [Bx.id], false);
     ok(BD.hiddenGeometry(part, r) === null && Object.keys(part.bodyInfo).join() === A.id, 'Show all: nothing hidden, the name stays');
   }
+
+  // ======================================================================================
+  section('bodies: Split (0.13 MW.16, exact kernel only)');
+  {
+    const I18N = await import(DEV + 'i18n.js');
+    I18N.init({ locale: 'en', strings: JSON.parse(fs.readFileSync(path.join(DEV, 'lang/en.json'), 'utf8')) });
+    // box [0,100]×[0,60]×[0,20] = 120000; the right plane (normal +x) moved 50 along its normal is the mid plane x = 50
+    const box = () => {
+      const part = P.newPart('Split');
+      const sk = sketchOn(part, front, (s) => S.addRect(s, [0, 0], [100, 60]));
+      const A = P.addFeature(part, 'extrude', { sketch: sk.id, depth: 20 });
+      return { part, sk, A };
+    };
+    const midPlane = (part) => P.addFeature(part, 'plane', { mode: 'offset', planes: [right], d: 50 });
+    const { part, sk, A } = box();
+    const mid = midPlane(part);
+    const sp = P.addFeature(part, 'split', { body: A.id, tool: { kind: 'ref', feature: mid.id }, keep: 'both' });
+    let r = xb(part);
+    const p1 = `${A.id}@${sp.id}#1`, p2 = `${A.id}@${sp.id}#2`;
+    ok(allOk(r) && r.bodies.length === 2 && body(r, p1) && body(r, p2), `Split with the mid plane: two bodies ${p1} and ${p2} (${why(r) || 'all built'})`);
+    const v1 = body(r, p1).volume, v2 = body(r, p2).volume;
+    ok(rel(v1, 60000, 1e-9) && rel(v2, 60000, 1e-9) && rel(v1 + v2, 120000, 1e-12) && rel(r.stats.volume, 120000, 1e-12), `volumes 60000 and 60000, sum 120000 (${v1.toFixed(6)} + ${v2.toFixed(6)})`);
+    ok(body(r, p1).bbox.min[0] >= 50 - 1e-9 && body(r, p2).bbox.max[0] <= 50 + 1e-9, 'piece 1 is on the side the plane normal points to (x ≥ 50), piece 2 on the other (x ≤ 50)');
+    ok(r.faceBody.length === r.faces.length && r.faces.every((f, i) => !/^f\d+\.cut:1$/.test(f.name) || r.faceBody[i] === p1) && r.faces.some((f) => f.name === `${sp.id}.cut:1`) && r.faces.some((f) => f.name === `${sp.id}.cut:2`), 'each piece has its cut face named after the split (…cut:1, …cut:2) and every face knows its body');
+    ok(BD.bodyLabel(part, p1) === 'Extrude1, positive side of Split1' && BD.bodyLabel(part, p2) === 'Extrude1, negative side of Split1', `piece names in words: "${BD.bodyLabel(part, p1)}", "${BD.bodyLabel(part, p2)}"`);
+    ok(P.fileVersion(part) === 8 && JSON.parse(P.toJSON(part)).version === 8, 'a part with a Split saves as file version 8 (the released reader is 7)');
+    const back = P.readPart(P.toJSON(part));
+    ok(JSON.stringify(back.features.find((f) => f.type === 'split')) === JSON.stringify(part.features.find((f) => f.type === 'split')) && allOk(xb(back)) && xb(back).bodies.length === 2, 'saved and read back unchanged: still two bodies');
+    ok(P.dependsOn(sp).includes(mid.id) && P.dependsOn(sp).includes(A.id), 'the split depends on its plane and its body');
+    // keep one side
+    sp.keep = 'positive'; r = xb(part);
+    ok(allOk(r) && r.bodies.length === 1 && body(r, p1) && rel(r.stats.volume, 60000), 'keep positive side: one body, 60000, same id as before');
+    sp.keep = 'negative'; r = xb(part);
+    ok(allOk(r) && r.bodies.length === 1 && body(r, p2) && rel(r.stats.volume, 60000), 'keep negative side: one body, 60000');
+    sp.keep = 'both'; sp.body = null; r = xb(part);
+    ok(allOk(r) && r.bodies.length === 2, 'body = every body the plane crosses: the same two pieces');
+    sp.suppressed = true; r = xb(part);
+    ok(r.results.get(sp.id).status === 'suppressed' && r.bodies.length === 1 && rel(r.stats.volume, 120000), 'suppressed: one body again, 120000');
+    delete sp.suppressed; sp.body = A.id;
+    // a plane at an angle (fixed tool): x + z = 50 → the side x + z > 50 is ∫₀²⁰ (50 + z) dz · 60 = 1200 · 60 = 72000, the rest 48000
+    const ang = { kind: 'fixed', o: [40, 30, 10], n: [1, 0, 1] };
+    sp.tool = ang; sp.keep = 'positive'; r = xb(part);
+    ok(allOk(r) && r.bodies.length === 1 && rel(body(r, p1).volume, 72000, 1e-9), `angled plane, keep positive side: 72000 (${body(r, p1)?.volume.toFixed(6)})`);
+    sp.keep = 'both'; r = xb(part);
+    ok(allOk(r) && rel(body(r, p1).volume, 72000, 1e-9) && rel(body(r, p2).volume, 48000, 1e-9) && rel(r.stats.volume, 120000, 1e-12), `angled plane, both: 72000 + 48000 = 120000 (${body(r, p2)?.volume.toFixed(6)})`);
+    // a flat face of another feature: Extrude2 (a second body, z 0 → 10) has its end face at z = 10, normal +z
+    {
+      const f2 = box();
+      const s2 = sketchOn(f2.part, front, (q) => S.addRect(q, [200, 0], [220, 10]));
+      const Bx = P.addFeature(f2.part, 'extrude', { sketch: s2.id, depth: 10, op: 'new' });
+      const sf2 = P.addFeature(f2.part, 'split', { body: f2.A.id, tool: { kind: 'face', feature: Bx.id, face: 'end' }, keep: 'both' });
+      const rf = xb(f2.part);
+      const q1 = `${f2.A.id}@${sf2.id}#1`, q2 = `${f2.A.id}@${sf2.id}#2`;
+      ok(allOk(rf) && body(rf, q1) && body(rf, q2) && rel(body(rf, q1).volume, 60000, 1e-9) && rel(body(rf, q2).volume, 60000, 1e-9) && rel(body(rf, Bx.id).volume, 2000), `split by the end face of another feature (z = 10): 60000 + 60000, the other body untouched 2000 (${why(rf) || 'built'})`);
+      ok(P.dependsOn(sf2).includes(Bx.id), 'a flat face as the tool: the split depends on its feature');
+    }
+    // a hollowed body keeps its cavity on both sides: a tray (shelled, top open) 120000 − 96·56·18 = 23232, the halves 11616
+    const t = box();
+    const tr = xb(t.part);
+    const top = tr.faces.find((q) => q.name === t.A.id + '.end');
+    P.addFeature(t.part, 'shell', { faces: [{ name: top.name, at: top.at }], t: 2, outward: false });
+    const tm = midPlane(t.part);
+    const ts = P.addFeature(t.part, 'split', { body: t.A.id, tool: { kind: 'ref', feature: tm.id }, keep: 'both' });
+    const tray = xb(t.part);
+    const tv = 120000 - 96 * 56 * 18;
+    ok(allOk(tray) && tray.bodies.length === 2 && rel(tray.bodies[0].volume, tv / 2, 1e-9) && rel(tray.bodies[1].volume, tv / 2, 1e-9) && rel(tray.bodies[0].volume + tray.bodies[1].volume, tv, 1e-12), `a shelled box split in two: halves ${tray.bodies.map((b) => b.volume.toFixed(4)).join(' + ')} = ${tv} (cavity kept, open at the cut)`);
+    // ids survive an upstream size change; a fillet on one piece stays on that piece
+    sp.tool = { kind: 'ref', feature: mid.id }; sp.keep = 'both'; sp.body = A.id;
+    r = xb(part);
+    const e1 = r.edges.find((x) => x.type === 'line' && x.faces.length === 2 && x.faces.every((n) => n.endsWith(`@${sp.id}#1`)) && Math.abs(x.a[1] - x.b[1]) < 1e-9 && Math.abs(x.a[2] - 20) < 1e-9 && Math.abs(x.b[2] - 20) < 1e-9 && Math.abs(x.len - 50) < 1e-9);
+    const fil = P.addFeature(part, 'fillet', { edges: [B.edgeRef(e1)], r: 2 });
+    r = xb(part);
+    const lost = (1 - PI / 4) * 4 * 50;
+    ok(allOk(r) && rel(body(r, p1).volume, 60000 - lost, 1e-9) && rel(body(r, p2).volume, 60000, 1e-9), `a fillet r 2 on an edge of piece 1 only: 60000 − (1 − π/4)·4·50 = ${(60000 - lost).toFixed(6)}; piece 2 stays 60000 (${body(r, p1)?.volume.toFixed(6)}, ${body(r, p2)?.volume.toFixed(6)})`);
+    sk.sketch.entities.filter((q) => q.type === 'point' && Math.abs(q.x - 100) < 1e-9).forEach((q) => { q.x = 140; });   // the box 100 → 140 long; the plane stays at x = 50
+    r = xb(part);
+    const lost2 = (1 - PI / 4) * 4 * 90;   // the filleted edge runs from the plane to the far end: 50 long, 90 after the change
+    ok(allOk(r) && r.bodies.map((b) => b.id).sort().join() === [p1, p2].sort().join() && r.results.get(fil.id).status === 'ok', `box lengthened to 140: the same two body ids, the fillet still built (${why(r) || 'all built'})`);
+    ok(rel(body(r, p2).volume, 50 * 60 * 20, 1e-9) && rel(body(r, p1).volume, 90 * 60 * 20 - lost2, 1e-9), `piece 2 = 50·60·20 = 60000, piece 1 = 90·60·20 − (1 − π/4)·4·90 = ${(108000 - lost2).toFixed(6)} (${body(r, p1)?.volume.toFixed(6)})`);
+    // export one piece alone (the body list's Export menu): STL from its triangles, STEP from the exact kernel's solids of that body
+    {
+      const X = await import(DEV + 'export.js');
+      const e = box();
+      const em = midPlane(e.part);
+      const es = P.addFeature(e.part, 'split', { body: e.A.id, tool: { kind: 'ref', feature: em.id }, keep: 'both' });
+      const q1 = `${e.A.id}@${es.id}#1`, q2 = `${e.A.id}@${es.id}#2`;
+      const re = xb(e.part);
+      // signed volume of a binary STL (Z up, mm): Σ v0 · (v1 × v2) / 6 over the triangles
+      const stlVolume = (bytes) => {
+        const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const n = dv.getUint32(80, true); let vol = 0;
+        for (let t = 0; t < n; t++) { const o = 84 + t * 50 + 12; const v = [0, 1, 2].map((k) => [0, 1, 2].map((c) => dv.getFloat32(o + k * 12 + c * 4, true))); vol += V.dot(v[0], V.cross(v[1], v[2])) / 6; }
+        return { n, vol };
+      };
+      const m1 = BD.bodyMesh(re, q1), m2 = BD.bodyMesh(re, q2);
+      const s1 = stlVolume(X.stlBinary(m1)), s2 = stlVolume(X.stlBinary(m2)), all = stlVolume(X.stlBinary(re.mesh));
+      ok(m1 && m2 && s1.n + s2.n === all.n && rel(s1.vol, 60000, 1e-5) && rel(s2.vol, 60000, 1e-5) && rel(all.vol, 120000, 1e-5), `STL of one piece alone read back: ${s1.vol.toFixed(4)} (${s1.n} triangles), the other ${s2.vol.toFixed(4)}, the whole part ${all.vol.toFixed(4)} (${all.n})`);
+      ok(BD.bodyMesh(re, 'f9@f9#9') === null, 'a body that is not there has no mesh');
+      const step1 = B.exportStep(e.part, oc, { schema: 'AP242', body: q1 }).text;
+      const stepAll = B.exportStep(e.part, oc, { schema: 'AP242' }).text;
+      const i1 = B.stepInfo(oc, step1), iAll = B.stepInfo(oc, stepAll);
+      ok(i1.solids === 1 && rel(i1.volume, 60000, 1e-9) && iAll.solids === 2 && rel(iAll.volume, 120000, 1e-9), `exact STEP of one piece alone, read back: ${i1.solids} solid, volume ${i1.volume.toFixed(6)}; the whole part ${iAll.solids} solids, ${iAll.volume.toFixed(6)}`);
+      ok(throws(() => B.exportStep(e.part, oc, { schema: 'AP242', body: 'f2@f99#1' }), /./), 'exact STEP of a body that is not there is refused');
+    }
+    // not crossed: refused in words
+    const far = { kind: 'fixed', o: [500, 0, 0], n: [1, 0, 0] };
+    const sf = P.addFeature(part, 'split', { body: p1, tool: far, keep: 'both' });
+    r = xb(part);
+    ok(r.results.get(sf.id).status === 'error' && /does not cut/.test(r.results.get(sf.id).message), `a plane that misses the body: "${r.results.get(sf.id).message}"`);
+    P.deleteFeatures(part, [sf.id]);
+    // ---- a sketch as the cutter (box [0,100]×[0,60]×[0,20]; the sketch is on the front plane, carried along its normal z)
+    {
+      const cut = (draw, keep = 'both') => {
+        const c = box();
+        const cs = sketchOn(c.part, front, draw);
+        const csp = P.addFeature(c.part, 'split', { body: c.A.id, tool: { kind: 'sketch', sketch: cs.id }, keep });
+        const rc = xb(c.part);
+        return { ...c, cs, csp, rc, vols: rc.bodies.map((b) => b.volume), ids: rc.bodies.map((b) => b.id) };
+      };
+      // one straight line = the plane through it: x = 50, normal cross(d, z) = +x, so piece 1 is x ≥ 50
+      let c = cut((q) => S.addLine(q, [50, -10], [50, 70]));
+      ok(allOk(c.rc) && c.rc.bodies.length === 2 && rel(body(c.rc, `${c.A.id}@${c.csp.id}#1`).volume, 60000, 1e-9) && body(c.rc, `${c.A.id}@${c.csp.id}#1`).bbox.min[0] >= 50 - 1e-9, `one straight line as the cutter = the plane through it: 60000 + 60000, piece 1 at x ≥ 50 (${why(c.rc) || 'built'})`);
+      ok(P.dependsOn(c.csp).includes(c.cs.id), 'a sketch as the tool: the split depends on the sketch');
+      // two parallel lines: three pieces, numbered by position in the sketch (x, then y): 30·60·20 = 36000, 40·60·20 = 48000, 36000
+      c = cut((q) => { S.addLine(q, [30, -10], [30, 70]); S.addLine(q, [70, -10], [70, 70]); });
+      const r3 = c.rc;
+      ok(allOk(r3) && r3.bodies.length === 3 && [1, 2, 3].every((i) => body(r3, `${c.A.id}@${c.csp.id}#${i}`)) && rel(body(r3, `${c.A.id}@${c.csp.id}#1`).volume, 36000, 1e-9) && rel(body(r3, `${c.A.id}@${c.csp.id}#2`).volume, 48000, 1e-9) && rel(body(r3, `${c.A.id}@${c.csp.id}#3`).volume, 36000, 1e-9) && rel(r3.stats.volume, 120000, 1e-9), `two parallel lines: three pieces #1 36000 (x 0-30), #2 48000, #3 36000, sum ${r3.stats.volume.toFixed(6)} (${why(r3) || 'built'})`);
+      ok(BD.bodyLabel(c.part, `${c.A.id}@${c.csp.id}#2`) === 'Extrude1, piece 2 of Split1' && r3.faces.some((q) => q.name.startsWith(`${c.csp.id}.cut:2-`)) && r3.faceBody.length === r3.faces.length, 'pieces of a sketch cut are named "piece n of Split1", their cut faces after the split and the piece (…cut:2-1)');
+      // a polyline with a corner: (50,-10) → (50,20) → (70,20) → (70,70): two pieces whose volumes are the areas left and right × 20
+      c = cut((q) => { S.addLine(q, [50, -10], [50, 20]); S.addLine(q, [50, 20], [70, 20]); S.addLine(q, [70, 20], [70, 70]); });
+      // left piece: x<50 for y<20 (50·20), x<70 for 20<y<60 (70·40) → 1000 + 2800 = 3800 → ·20 = 76000; right = 44000
+      ok(allOk(c.rc) && c.rc.bodies.length === 2 && rel(body(c.rc, `${c.A.id}@${c.csp.id}#1`).volume, 76000, 1e-9) && rel(body(c.rc, `${c.A.id}@${c.csp.id}#2`).volume, 44000, 1e-9), `a polyline of three segments: 76000 + 44000 (${c.vols.map((v) => v.toFixed(4)).join(' + ')}) ${why(c.rc)}`);
+      // an arc: the circle x² … centred (50, -40) radius 60 crosses y from 20 up: use a three-quarter-free arc across the box
+      c = cut((q) => S.addArc(q, [50, -40], [110, -40], [-10, -40]));
+      // the disc of radius 60 about (50,-40) reaches y = 20: the part of it above y = 0 is the cap r²·acos(d/r) − d·√(r² − d²), d = 40, times 20
+      const cap = (3600 * Math.acos(40 / 60) - 40 * Math.sqrt(3600 - 1600)) * 20;
+      ok(allOk(c.rc) && c.rc.bodies.length === 2 && rel(Math.min(...c.vols), cap, 1e-6) && rel(c.vols[0] + c.vols[1], 120000, 1e-9), `an arc across a corner of the part: the cap ${cap.toFixed(6)} and the rest (${c.vols.map((v) => v.toFixed(6)).join(' + ')}) ${why(c.rc)}`);
+      // a circle inside the body: a core of π·10²·20 and the rest
+      c = cut((q) => S.addCircle(q, [50, 30], 10));
+      const core = Math.PI * 100 * 20;
+      ok(allOk(c.rc) && c.rc.bodies.length === 2 && rel(Math.min(...c.vols), core, 1e-9) && rel(c.vols[0] + c.vols[1], 120000, 1e-9), `a circle inside the part: the core π·10²·20 = ${core.toFixed(6)} and the rest (${c.vols.map((v) => v.toFixed(6)).join(' + ')}) ${why(c.rc)}`);
+      // an S-curve (a spline through points symmetric about the box centre (50, 30)): two pieces, equal by the half turn, sum = original
+      c = cut((q) => S.addSpline(q, [[50, -10], [30, 15], [70, 45], [50, 70]]));
+      ok(allOk(c.rc) && c.rc.bodies.length === 2 && rel(c.vols[0] + c.vols[1], 120000, 1e-4) && rel(c.vols[0], 60000, 1e-4), `an S-curve (spline) across the whole part: ${c.vols.map((v) => v.toFixed(4)).join(' + ')} = ${(c.vols[0] + c.vols[1]).toFixed(6)} (within 0.01 %; ${why(c.rc) || 'built'})`);
+      // ids over an upstream change: the box 100 → 140 long, the two pieces keep their ids
+      const idsBefore = c.ids.slice().sort().join();
+      c.sk.sketch.entities.filter((q) => q.type === 'point' && Math.abs(q.x - 100) < 1e-9).forEach((q) => { q.x = 140; });
+      const rl = xb(c.part);
+      ok(allOk(rl) && rl.bodies.map((b) => b.id).sort().join() === idsBefore, `the box lengthened: the same piece ids (${rl.bodies.map((b) => b.id).join(', ')}) ${why(rl)}`);
+      // refused in words, not half cut: a line that stops inside the part (two segments so it is not the plane case)
+      c = cut((q) => { S.addLine(q, [50, -10], [50, 20]); S.addLine(q, [50, 20], [50, 40]); });
+      ok(c.rc.results.get(c.csp.id).status === 'error' && /does not cut .* in two/.test(c.rc.results.get(c.csp.id).message) && c.rc.bodies.length === 1 && rel(c.rc.stats.volume, 120000), `a curve that stops inside the part is refused: "${c.rc.results.get(c.csp.id).message}"`);
+      c = cut((q) => { S.addLine(q, [30, -10], [30, 70]); S.addLine(q, [70, -10], [70, 70]); }, 'positive');
+      ok(c.rc.results.get(c.csp.id).status === 'error' && /Both pieces/.test(c.rc.results.get(c.csp.id).message), `Keep one side with a curve is refused: "${c.rc.results.get(c.csp.id).message}"`);
+      const em = P.readPart(P.toJSON(c.part));
+      ok(JSON.stringify(em.features.at(-1).tool) === JSON.stringify({ kind: 'sketch', sketch: c.cs.id }), 'a sketch tool saves and reads back');
+    }
+    // the file reader: bad data is refused, never dropped
+    const j = P.toJSON(part);
+    const tamper = (fn, what) => { const q = JSON.parse(j); fn(q); ok(throws(() => P.readPart(JSON.stringify(q)), /bad|unknown|missing|plane|bod/), `a tampered Split is refused (${what})`); };
+    const sf1 = (q) => q.features.find((f) => f.type === 'split');
+    tamper((q) => { sf1(q).keep = 'middle'; }, 'keep');
+    tamper((q) => { sf1(q).body = 'f99'; }, 'a body of a feature the file lacks');
+    tamper((q) => { sf1(q).body = 'x1'; }, 'a malformed body id');
+    tamper((q) => { sf1(q).tool = { kind: 'sketch', sketch: A.id }; }, 'a sketch tool that is an extrude');
+    tamper((q) => { sf1(q).tool = { kind: 'sketch', sketch: 'f99' }; }, 'a sketch tool of a feature the file lacks');
+    tamper((q) => { sf1(q).tool = { kind: 'ref', feature: A.id }; }, 'a reference that is not a plane');
+    tamper((q) => { sf1(q).tool = null; }, 'no tool');
+    tamper((q) => { sf1(q).tool = { kind: 'fixed', o: [0, 0, 0], n: [0, 0, 0] }; }, 'a plane with no normal');
+    // the default kernel: the feature is skipped saying Exact Solids, the rest builds
+    if (M) {
+      const km = K.regenerate(part, M);
+      const rs = km.results.get(sp.id);
+      ok(rs.status === 'skipped' && /Split needs Exact Solids/.test(rs.message), `the mesh kernel skips the Split ("${rs.message}")`);
+      ok(rel(km.stats.volume, 140 * 60 * 20, 1e-6), `and still builds the part (volume ${km.stats.volume})`);
+    } else skip('manifold missing: mesh-kernel check of Split');
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

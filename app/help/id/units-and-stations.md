@@ -2,7 +2,7 @@
 title: Satuan, stasiun, dan format angka
 summary: Proyek dalam kaki dan meter, cara stasiun, kelandaian, lereng sisi, bearing, luas, volume, dan ukuran pipa ditulis dan diketik, serta apa yang terjadi saat satuan diubah.
 keywords: ketik panjang, aritmetika, kalkulator, jumlah, pecahan, kaki dan inci, 4+7/16, satuan, kaki, kaki survei AS, meter, metrik, imperial, format stasiun, stasiunisasi, kelandaian, persen, lereng sisi, h:v, bearing, yard kubik, diameter
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Satuan proyek

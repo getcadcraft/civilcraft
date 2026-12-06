@@ -2,7 +2,7 @@
 title: Hesabu mtiririko wa usanifu wa maji taka na kagua mfereji
 summary: Ingiza watu na eneo vinavyoingia kwenye kila shimo la kukagua la mtandao wa maji taka; CivilCraft huvijumlisha chini ya mtandao, huhesabu mtiririko wa kilele kwa kipengele cha kilele na uingiaji wa maji ya ardhini, kisha hukagua uwezo na kasi ya kila bomba.
 keywords: maji taka, mfereji wa maji taka, maji machafu, mtiririko wa usanifu, mtiririko wa kilele, kipengele cha kilele, harmon, babbitt, uingiaji, idadi ya watu, kwa kila mtu, asilimia ya kujaa, kujisafisha, kasi, ukubwa wa bomba, karatasi ya usanifu
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Mtiririko wa usanifu wa maji taka hufanya kazi kwenye [mtandao wa mabomba](topic:pipe-network) unapokuwa {{ui:Aina}} yake ni {{ui:Maji taka}}. Bila chochote kilichochaguliwa, paneli ya kulia kisha huonyesha **Mtiririko wa usanifu wa maji taka** mahali mtandao wa mvua unaonyesha mifereji ya maji ya mvua.

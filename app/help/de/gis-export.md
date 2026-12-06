@@ -2,7 +2,7 @@
 title: Ist-Daten für GIS exportieren
 summary: Vermessungspunkte, Höhenlinien, Trassen, Plateaus, Rohre und Bauwerke als Shapefiles, GeoPackage, GeoJSON oder KML an eine Stadt- oder Kreis-GIS-Stelle exportieren, in Gitterkoordinaten des Koordinatensystems des Projekts.
 keywords: gis, export, kml, kmz, google earth, ist-daten, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, rohre, bauwerke, leitungen, stadt, kreis, gitter, boden, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Viele Städte und Kreise verlangen bei Projektabschluss Ist-Daten in einem GIS-Format: wo die Rohre und Bauwerke liegen, die endgültigen Höhen, die Straßenachse. **GIS › Exportieren** schreibt, was CivilCraft enthält, als GIS-Layer, je einen pro Objektart.

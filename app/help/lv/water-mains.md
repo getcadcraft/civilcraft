@@ -2,7 +2,7 @@
 title: Ūdensvadi: spiedieni, plūsmas un ugunsdzēsības plūsma
 summary: Zīmējiet spiediena tīklu no mezglu, rezervuāru, tvertņu, cauruļu, sūkņu un spiediena reducēšanas vārstu plānā; CivilCraft aprēķina augstumus, spiedienus un plūsmas (Hazen–Williams, cilpveida tīkli), ugunsdzēsībai pieejamo plūsmu un dienas patēriņu. Laboratorijas funkcija; katrs rezultāts prasa inženiera pārbaudi.
 keywords: ūdens, ūdensvads, ūdens sadale, spiediena tīkls, spiediena caurule, cilpveida tīkls, hazen-williams, C koeficients, galvas zudums, atlikušais spiediens, ugunsdzēsības plūsma, hidrants, patēriņš, mezgls, rezervuārs, tvertne, sūknis, sūkņa līkne, spiediena reducēšanas vārsts, prv, pretvārsts, pagarinātais periods, epanet, inp, ātrums
-from: df46bf6d
+from: e698139e
 ---
 
 Ūdensvadi ir tās vietnes spiediena puse: caurules, kas vienmēr ir pilnas, un ūdens tiek virzīts ar rezervuāra, tvertnes vai sūkņa palīdzību. CivilCraft aprēķina augstumu un spiedienu katrā mezglā un plūsmu katrā caurulē, arī cilpveida tīkliem, kur ūdenim ir vairāk nekā viens ceļš. Tas ir laboratorijā, kamēr to pārbauda.

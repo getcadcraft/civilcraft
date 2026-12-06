@@ -2,7 +2,7 @@
 title: Projektimi i një binari hekurudhor
 summary: Bëni një aks rrugor hekurudhë: kalimet e shinave (klotoidë, parabolë kubike, Bloss, Helmert, gjysmëvalë sinusoidal, sinusoidë), ngritja e skajit në çdo kurbë me ngritjen e ekuilibrit të saj, mungesa dhe teprica, kufijtë e ngritjes dhe të gjeometrisë së binarit si paralajmërime, devijimet dhe kryqëzimet sipas stacionit, një zonë lirie e tërhequr përgjatë linjës, dhe një binar me shina, traversa dhe shtrat balasti i ndërtuar si koridor, në plan, prerje, profil, 3D dhe sasi.
 keywords: hekurudhë, shinë, binar, tren, metro, tramvaj, ngritje e skajit, mungesë ngritjeje, tepricë ngritjeje, ngritje ekuilibri, kalim, kurbë kalimi, klotoidë, parabolë kubike, bloss, helmert, gjysmëvalë sinusoidal, kosinus, gjurmë, gjurmë standarde, gjurmë e gjerë, gjurmë metrike, gjurmë e ngushtë, traversë, balast, nënbalast, shtrat, banketë, largësi binarësh, 60E1, 54E1, UIC60, 115RE, 136RE, gradient i ngritjes, shpejtësia e ndryshimit të ngritjes, devijim, gjilpërë, kryq, kryqëzim, hyrje, numër kryqi, kurbë mbylljeje, shpejtësi divergjente, lirim, zonë lirie, kalibër i strukturës, kalibër kinematik, platformë, hapësirë peroni, largësi binarësh, gradient, kurbë vertikale, rreze minimale, ngritje LandXML
-from: 99de9745
+from: f67a6f13
 ---
 
 Çdo aks rrugor mund të jetë një binar hekurudhor. Kurbat e tij marrin atëherë kalime shinash dhe një ngritje (ngritjen e tërthortë të shinave), dhe korridori i tij ndërtohet si binar: shina mbi traversa mbi një shtrat balasti, të niveluara në tokë si një rrugë. Devijimet dhe kryqëzimet vendosen mbi të sipas stacionit, dhe mund të tërhiqet mbi të një zonë lirie, e cila kontrollohet me atë që ndodhet pranë binarit.

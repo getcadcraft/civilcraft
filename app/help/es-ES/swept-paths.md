@@ -2,7 +2,7 @@
 title: Trayectorias de giro de vehículos
 summary: Conduzca un vehículo con hasta tres remolques por una línea característica o una alineación, hacia delante o marcha atrás, y vea la superficie que barre, las huellas de sus ruedas, su dirección y dónde se acodan los remolques (jackknife).
 keywords: trayectoria de giro, seguimiento de vehículos, plantilla de giro, vehículo de diseño, camión, autobús, remolque, semirremolque, marcha atrás, retroceso, acodamiento, articulación, bloqueo de dirección, offtracking, huella de rueda, muelle de carga, radio de giro
-from: 8caafb8a
+from: b5632960
 ---
 
 Una trayectoria de giro conduce un vehículo por una línea y muestra el terreno que recorre su carrocería. Úsela para comprobar que un camión puede tomar una esquina, llegar a un muelle de carga o retroceder un remolque hasta su sitio sin salirse del pavimento.

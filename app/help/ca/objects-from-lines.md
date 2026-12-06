@@ -2,7 +2,7 @@
 title: Objectes a partir de línies, vinculats
 summary: Feu un paviment, una zona plantada, un parterre, un seto, un camí, un mur, una vorada, graons, una rampa, una plataforma, una rigola o una línia característica a partir d'una línia; segueix la línia quan es mou, fins que trenqueu l'enllaç.
 keywords: a partir d'una línia, línies de dibuix, DWG, DXF, enllaç, enllaçat, seguir, regenerar, trencar enllaç, línia característica, línia característica des de línies de dibuix, capa importada, contorn, SuperCad Studio, línia de dibuix
-from: eb67a0c6
+from: 9f740097
 ---
 
 {{ui:Des d'una línia}} (Paisatge › {{ui:Més}}): feu clic a una línia característica, o a una línia o contorn d'una capa DWG/DXF importada. Una línia tancada pot fer un paviment, una gespa, un parterre plantat, un prat, una cobertura vegetal, un parterre o una plataforma; una línia oberta, un camí, un mur, una vorada, graons (el seu primer i darrer punt), una rampa, un seto o una rigola. Qualsevol dels dos tipus pot fer una **línia característica**, excepte una línia característica en si mateixa.

@@ -69,7 +69,7 @@ export function guyan(k, m, rel) {
   for (const c of keep) {
     T[c * n + c] = 1;
     const x = solveDense(kbb, Float64Array.from({ length: r }, (_, a) => -k[rel[a] * n + c]), r);
-    if (!x) throw new Error('release: a member is freed at both ends in the same way');
+    if (!x) throw new Error('release: a member is freed at both ends in the same way'); // i18n-ignore: developer assertion of the solver
     for (let a = 0; a < r; a++) T[rel[a] * n + c] = x[a];
   }
   return { k: congruent(k, T, n), m: m ? congruent(m, T, n) : null };
@@ -120,7 +120,7 @@ export function build(model, { mass = true } = {}) {
   const slave = new Map();
   for (const r of model.rigid || []) for (const s of r.slaves) {
     const a = P[r.master], b = P[s], rv = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    for (let d = 0; d < 6; d++) if (held[6 * s + d]) throw new Error('rigid: slave node ' + s + ' has a held dof');
+    for (let d = 0; d < 6; d++) if (held[6 * s + d]) throw new Error('rigid: slave node ' + s + ' has a held dof'); // i18n-ignore: developer assertion of the solver
     // u_s = u_m + θ_m × r  → ux: +θy rz − θz ry ; uy: +θz rx − θx rz ; uz: +θx ry − θy rx
     const c = [[[6 * r.master, 1], [6 * r.master + 4, rv[2]], [6 * r.master + 5, -rv[1]]],
       [[6 * r.master + 1, 1], [6 * r.master + 5, rv[0]], [6 * r.master + 3, -rv[2]]],

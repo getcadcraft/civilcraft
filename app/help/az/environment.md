@@ -2,7 +2,7 @@
 title: Kölgə, günəş enerjisi və açıq hava rahatlığı
 summary: Kütlələrin bir gün və ya mövsüm ərzində saldığı kölgəni öyrənin, onun animasiyasını görün, damlardakı və divarlardakı panellərin tipik ildə nə qədər elektrik verəcəyini hesablayın, binanın yanındakı küçənin nə qədər rahat olduğunu görün (UTCI) və ilkin piyada küləyi rahatlığı qiymətləndirməsini alın.
 keywords: kölgə tədqiqi, kölgə, günəş saatları, animasiya, günəş, PV, fotovoltaik, panellər, məhsuldarlıq, kWh, EPW, hava faylı, UTCI, istilik rahatlığı, açıq hava rahatlığı, istilik stressi, külək
-from: 96e7af4d
+from: b7480f1d
 ---
 
 **Ətraf mühit** bölməsi kütlənin **Xassələr**ində **Günəş saatları**nın altındadır. O, binalar kimi çəkdiyiniz kütlələrdən istifadə edir.

@@ -2,7 +2,7 @@
 title: Úprava terénu pro krajinu
 summary: Plošiny, valy, průlehy a volné úpravy s bodovými výškami a vrstevnicemi, které přetahujete; výkop a násyp živě; analýza sklonů, šipky toku a zátopy, to vše v navrhovaném povrchu CivilCraftu.
 keywords: opěrná zeď, opěrné zdi, svislá strana, zeď místo svahu, sklon na straně, náspy, úprava terénu, plošina, terasa, val, mohyla, průleh, bodová výška, vrstevnice, upravit vrstevnice, výkop a násyp, zemní práce, analýza sklonů, přístupnost, strmé svahy, šipky toku, odvodnění, zátopy, louže
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Vše zde se upraví do **navrhovaného povrchu** stejnou úpravou jako plošiny a koridory. **Stávající terén** se nikdy nemění a Zemní práce to všechno počítají. Nabídka Úpravy terénu je ve skupině Krajina.

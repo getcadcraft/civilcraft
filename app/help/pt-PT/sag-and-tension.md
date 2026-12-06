@@ -2,7 +2,7 @@
 title: Flecha e tensão
 summary: As suas hipóteses de carga (temperatura, vento, gelo) e os limites de tensão, como o CivilCraft calcula a tensão de cada troço e as tabelas de regulação.
 keywords: flecha, tensão, hipótese de carga, temperatura, vento, gelo, gelo assimétrico, vão de regulação, vão equivalente, mudança de estado, catenária, tabela de regulação, carga de rutura, tensão corrente
-from: f8876c35
+from: 4552e705
 ---
 
 ## Hipóteses de carga e limites

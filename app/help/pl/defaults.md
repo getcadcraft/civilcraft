@@ -2,7 +2,7 @@
 title: Wartości początkowe i symbole zastępcze
 summary: Każda wartość, z którą startuje CivilCraft: dla nowych projektów, wyświetlania, osi, placów, korytarzy, sieci rurociągów, objętości i wydruków, oraz te, które są symbolami zastępczymi do wymiany.
 keywords: wartości domyślne, ustawienia, wartości początkowe, symbole zastępcze, kryteria projektowe, normy, zasady, założenia
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft nie ma okna ustawień ani szablonu. Oto wartości, z którymi startują elementy. Wartości oznaczone **symbol zastępczy** nie pochodzą z żadnej normy: zamień je na kryteria swojego projektu, zanim polegasz na sprawdzeniu lub ilości.

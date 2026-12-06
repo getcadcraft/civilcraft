@@ -2,7 +2,7 @@
 title: Studiendateien für ein anderes Freileitungsprogramm (.DON)
 summary: Speichern Sie eine Freileitung als .DON-Studiendatei oder lesen Sie die Masten einer solchen Datei in eine neue Leitung ein. Mit dem Programm, das sie liest, nicht getestet.
 keywords: don, .don, Studiendatei, xml, exportieren, importieren, Freileitungsprogramm, Seilzug, Kanton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Einige Freileitungsprogramme speichern eine Studie in einer `.DON`-Datei (XML-Text). CivilCraft kann eine Leitung als solche Datei schreiben und die Maste einer solchen Datei lesen.

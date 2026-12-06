@@ -2,7 +2,7 @@
 title: IFC-Export und -Import
 summary: Das ganze Projekt als eine IFC-Datei in IFC 4.3, IFC4 oder IFC2x3 speichern (Trassen, Straßen, Erdarbeiten, Oberflächen, Mauern, Rohre) und IFC-Dateien für ihre Trassen und Oberflächen öffnen.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openBIM, BIM, Trasse, IfcAlignment, Straße, IfcRoad, Erdarbeiten, TIN, Lieferung, Vergabe, IFC exportieren, IFC importieren
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC ist das offene Austauschformat, das viele öffentliche Auftraggeber als Lieferung verlangen. CivilCraft schreibt das ganze Projekt in eine IFC-Datei und liest Trassen und Oberflächen aus IFC-Dateien zurück.

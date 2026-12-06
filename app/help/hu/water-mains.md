@@ -2,7 +2,7 @@
 title: Vízvezetékek: nyomások, hozamok és tűzivíz-hozam
 summary: Nyomáshálózat rajzolása az alaprajzra csomópontokból, tározókból, tartályokból, csövekből, szivattyúkból és nyomáscsökkentő szelepekből; a CivilCraft kiszámítja a nyomómagasságokat, a nyomásokat és a hozamokat (Hazen–Williams, hurkolt hálózatok), a tűz számára rendelkezésre álló hozamot és egy napi fogyasztást. Laboratóriumi funkció; minden eredményt mérnöki ellenőrzéssel kell igazolni.
 keywords: víz, vízvezeték, vízelosztó hálózat, nyomáshálózat, nyomócső, hurkolt hálózat, hazen-williams, C-tényező, fejveszteség, maradék nyomás, tűzivíz-hozam, tűzcsap, fogyasztás, csomópont, tározó, tartály, szivattyú, szivattyúgörbe, nyomáscsökkentő szelep, prv, visszacsapó szelep, kiterjesztett idő, epanet, inp, sebesség
-from: df46bf6d
+from: e698139e
 ---
 
 A vízvezetékek a terület nyomásoldalát alkotják: mindig tele csövek, amelyekben a vizet tározó, tartály vagy szivattyú hajtja. A CivilCraft minden csomópontban kiszámítja a nyomómagasságot és a nyomást, minden csőben pedig a hozamot, a hurkolt hálózatokat is beleértve, ahol a víz több úton juthat el. Amíg ellenőrzés alatt áll, a laboratóriumban van.

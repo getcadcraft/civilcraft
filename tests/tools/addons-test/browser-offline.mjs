@@ -10,7 +10,7 @@
  *    prepared today" and names what comes inside an app; once that app's offline copy exists it is ready; offline, Check again still answers;
  *    CadCraft's lab build then finds the stored package and its own trust code accepts it; Remove takes it all away.
  * 2. In CadCraft (lab): Settings › Your add-ons › Add from a file, a package dropped onto the window (installed, said on screen), a changed file refused.
- * 3. No account (a child `php -S` with ADDON_LIBRARY_PUBLIC=1, the live .env untouched): Use offline on a listing adds it to this browser's list and
+ * 3. No account (a child `php -S`, the live .env untouched): Use offline on a listing adds it to this browser's list and
  *    fetches it; the Library's "Your add-ons in this browser" shows it with the same check.
  */
 import { execFileSync, spawn } from 'node:child_process';
@@ -150,7 +150,7 @@ try {
   console.log('— no account: Use offline, Your add-ons in this browser');
   const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
   harness = path.join(ROOT, 'tmp/offline-browser-harness-' + process.pid + '.php');
-  fs.writeFileSync(harness, "<?php\nrequire " + JSON.stringify(path.join(ROOT, 'public_html/core/bootstrap.php')) + ";\n$_ENV['ADDON_LIBRARY_PUBLIC'] = '1';\n");
+  fs.writeFileSync(harness, "<?php\nrequire " + JSON.stringify(path.join(ROOT, 'public_html/core/bootstrap.php')) + ";\n");
   fs.chmodSync(harness, 0o644);
   child = spawn('sudo', ['-u', 'www-data', 'php', '-S', '127.0.0.1:' + port, '-t', path.join(ROOT, 'public_html'), '-d', 'auto_prepend_file=' + harness, path.join(ROOT, 'tools/addons-test/offline-router.php')], { stdio: 'ignore' });
   for (let i = 0; i < 50; i++) { const up = await new Promise((r) => { const c = net.connect(port, '127.0.0.1', () => { c.end(); r(true); }); c.on('error', () => r(false)); }); if (up) break; await new Promise((r) => setTimeout(r, 150)); }

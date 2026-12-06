@@ -2,7 +2,7 @@
 title: Plantegrafikk etter målestokk, egne symboler og 3D-planter
 summary: Hvordan planter tegnes i plan ved hver tegningsmålestokk og detaljnivå, og hvordan en plantepost får eget symbol (SVG, eller en DXF/DWG-blokk) og egen 3D-modell (OBJ, STL eller GLB).
 keywords: plantegrafikk, plantesymbol, symbol etter målestokk, detaljnivå, nivå av detaljer, enkel sirkel, kontur, detaljert symbol, eget symbol, blokk, svg, dxf, dwg, 3D-plante, egen 3D-modell, obj, stl, glb, gltf, trémodell, planter i 3D
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Plansymboler etter målestokk

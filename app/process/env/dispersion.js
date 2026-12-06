@@ -170,9 +170,9 @@ export const SPIKE = {
   result: 'NOT built. The source is not in the repository and the tests may not use the network; this machine has no Fortran compiler (checked); Studio may not download native code (rule 44) and the GPL gfortran compiler may not be launched by us (rule 43).',
   routes: ['(a) vendor the public-domain source and compile it to WebAssembly with a permissive Fortran compiler (LFortran is BSD-3, LLVM Flang is Apache-2.0 with exceptions) — untried, the largest job;',
     '(b) build the AERMOD boundary-layer scaling and the plume-in-convective-boundary-layer model ourselves from the published formulation (clean room) — large;',
-    '(c) stay with the stability-class model here, labelled as such (what ships now).'],
+    '(c) stay with the stability-class model here, labeled as such (what ships now).'],
   recommendation: 'Ship (c) now, say so in the help, decide (a) vs (b) with the owner after an engineer has checked (c).',
 };
 /** Engine record for lib/process/engines.js `createRegistry([…])`. Licence LicenseRef-US-Gov-PD (US-government work, public domain), on engines.js' permissive list since
  *  2026-11-21 (owner approval 2026-10-29, rec05). Still no engine: no source vendored and no build (see SPIKE), so nothing runs until route (a) or (b) is built. */
-export const AERMOD_ENGINE = { id: 'aermod', name: 'AERMOD (US EPA)', license: 'LicenseRef-US-Gov-PD', kind: 'program', available: false, caps: ['air'], note: 'Licence allowed (US-government public domain). No engine yet: no source vendored, no wasm build (see SPIKE); the stability-class model is what runs.' };
+export const AERMOD_ENGINE = { id: 'aermod', name: 'AERMOD (US EPA)', license: 'LicenseRef-US-Gov-PD', kind: 'program', available: false, caps: ['air'], note: 'License allowed (US-government public domain). No engine yet: no source vendored, no wasm build (see SPIKE); the stability-class model is what runs.' };

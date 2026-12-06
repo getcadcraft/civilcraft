@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "regs.name": "Reglamentos de construcción",
   "regs.legend": "Reglamentos de construcción",
   "regs.hint": "Marcá los paquetes para listarlos en el panel Reglamentos; los planos que no tienen marcas propias se verifican con ellos. Los paquetes vienen de las regiones que elegiste en Configuración › Global › Reglamentos de construcción, agrupados por lugar. Un paquete contiene números y números de cláusula, nunca el texto de la norma. Solo es una guía: deciden el profesional matriculado y la autoridad local.",
@@ -104,6 +106,8 @@
   "regs.auth.community": "Comunidad",
   "regs.where.egress": "Puerta de salida",
   "regs.where.guard": "Baranda",
+  "regs.where.door": "Puerta",
+  "regs.where.ramp": "Rampa",
   "regs.sheet.button": "Hoja de resumen del código",
   "regs.sheet.title": "Resumen del código",
   "regs.sheet.file": "resumen del código",

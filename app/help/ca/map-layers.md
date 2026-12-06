@@ -2,7 +2,7 @@
 title: Mostrar capes de mapa sota el plànol
 summary: Col·loqueu una imatge georeferenciada, mosaics de mapa, un servidor WMS o WMTS o un servei de mapes sota el plànol com a context del lloc, amb el paràmetre d'internet, l'opacitat, l'ordre i l'atribució.
 keywords: capes de mapa, mapa de base, fons, aeri, ortofoto, imatges, satèl·lit, ràster, fitxer de món, pgw, jgw, tfw, wld, geotiff, imatge georeferenciada, xyz, mosaics, mapa lliscant, wms, wmts, getcapabilities, servei de mapes, rest, mapserver, imageserver, usgs, national map, atribució, opacitat
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Les capes de mapa són imatges dibuixades sota el vostre disseny: una fotografia aèria amb el seu fitxer de món, o mapes de servidors d'internet. Són només context del lloc a la pantalla: **no** són a les exportacions PDF, DXF ni DWG, ni a la vista 3D.

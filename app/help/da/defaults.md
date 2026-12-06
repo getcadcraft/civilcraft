@@ -2,7 +2,7 @@
 title: Startværdier og pladsholdere
 summary: Alle værdier, CivilCraft starter med, til nye projekter, visning, tracéer, byggeplateauer, korridorer, rørnetværk, mængder og plot, og hvilke der er pladsholdere, du skal erstatte.
 keywords: standardindstillinger, indstillinger, startværdier, pladsholdere, designkriterier, standarder, regler, antagelser
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft har ingen indstillingsdialog og ingen skabelon. Dette er de værdier, ting starter med. Værdier markeret **pladsholder** er ikke hentet fra en standard: erstat dem med dine projekters kriterier, før du stoler på et tjek eller en mængde.

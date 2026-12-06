@@ -13,7 +13,7 @@ keywords: planted area, lawn, turf, bed, border, meadow, groundcover, topsoil, m
 - **Build-up**: topsoil depth, mulch depth, a weed membrane, and an edging (steel, timber, brick, concrete, plastic or none). Typical depths are filled in; set your own.
 - **Mix**: species (with cultivar and size) and shares, filled like a bed at the spacing or density.
 - **Finished level**: leave it empty and the area follows the ground; give it a level and the area becomes a ground modifier (see [Ground modifiers and levels](topic:ground-modifiers)).
-- **Clip around paving, walls and steps** (on by default): where paving, a path, a wall, a kerb, a ramp or steps overlap the area, that part is left out. No plant is placed under them or within half a spacing of their edge.
+- **Clip around paving, walls and steps** (on by default): where paving, a path, a wall, a curb, a ramp or steps overlap the area, that part is left out. No plant is placed under them or within half a spacing of their edge.
 
 ## Quantities
 

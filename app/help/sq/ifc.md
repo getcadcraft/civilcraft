@@ -2,7 +2,7 @@
 title: Eksporti dhe importi IFC
 summary: Ruaj të gjithë projektin si një skedar IFC të vetëm në IFC 4.3, IFC4 ose IFC2x3 (aks rrugor, rrugë, punë dheu, sipërfaqe, mure, tuba), dhe hap skedarë IFC për aksin rrugor dhe sipërfaqet e tyre.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, aks rrugor, ifcalignment, rrugë, ifcroad, punë dheu, tin, dorëzim, prokurim, eksporto ifc, importo ifc
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC është formati i hapur i shkëmbimit që shumë klientë publikë kërkojnë si dorëzim. CivilCraft e shkruan të gjithë projektin në një skedar IFC të vetëm dhe lexon aksin rrugor dhe sipërfaqet nga skedarët IFC.

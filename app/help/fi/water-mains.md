@@ -2,7 +2,7 @@
 title: Vesijohdot: paineet, virtaamat ja palovirtaama
 summary: Piirrä paineverkko liitoskohdista, vesisäiliöistä, altaista, putkista, pumpuista ja paineenalennusventtiileistä suunnitelmalle; CivilCraft laskee paineenkorkeudet, paineet ja virtaamat (Hazen–Williams, silmukoidut verkot), palolle käytettävissä olevan virtaaman ja vuorokauden kulutuksen. Kokeellinen ominaisuus; jokainen tulos vaatii insinöörin tarkistuksen.
 keywords: vesi, vesijohto, vesijakelu, paineverkko, paineputki, silmukoitu verkko, hazen-williams, C-kerroin, painehäviö, jäännöspaine, palovirtaama, paloposti, kulutus, liitoskohta, vesisäiliö, allas, pumppu, pumppukäyrä, paineenalennusventtiili, prv, takaiskuventtiili, jaksoittainen tarkastelu, epanet, inp, nopeus
-from: df46bf6d
+from: e698139e
 ---
 
 Vesijohdot ovat kohteen paineellinen puoli: aina täynnä olevat putket, joissa vesi työnnetään eteenpäin vesisäiliöllä, altaalla tai pumpulla. CivilCraft laskee paineenkorkeuden ja paineen jokaisessa liitoskohdassa ja virtauksen jokaisessa putkessa, myös silmukoiduissa verkoissa, joissa vedellä on useampi reitti. Ominaisuus on kokeellisessa vaiheessa, kunnes sen toimivuus on tarkistettu.

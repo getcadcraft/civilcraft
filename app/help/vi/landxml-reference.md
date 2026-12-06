@@ -2,7 +2,7 @@
 title: LandXML: những gì được đọc và ghi
 summary: Các phần tử và thuộc tính LandXML 1.2 mà CivilCraft đọc và ghi, từng phần tử một, và mọi thứ nó bỏ qua.
 keywords: landxml, xml, cgpoints, surface, tin, breaklines, boundary, alignment, coordgeom, profile, profalign, pvi, paracurve, pipenetworks, struct, pipe, planfeatures, planfeature, đường đặc trưng, lược đồ
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft ghi LandXML 1.2 với không gian tên và vị trí lược đồ chính thức. Nó đọc mọi tệp có phần tử gốc `LandXML` và lấy các phần tử dưới đây theo tên (tiền tố không gian tên bị bỏ qua; phiên bản không được kiểm tra). Bộ đọc XML của nó chỉ chấp nhận năm thực thể chuẩn và tham chiếu ký tự số; nó không bao giờ tải DTD hay tệp bên ngoài. Về các bước, xem [Trao đổi LandXML](topic:landxml).

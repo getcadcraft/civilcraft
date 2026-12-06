@@ -2,7 +2,7 @@
 title: Teduhan, hasil solar dan keselesaan luar
 summary: Kaji teduhan yang dicampakkan oleh jisim bangunan anda sepanjang hari atau musim, lihat animasinya, kira berapa elektrik yang akan dihasilkan oleh panel solar pada bumbung dan dinding dalam tahun tipikal, lihat keselesaan jalan di sebelah bangunan (UTCI), dan dapatkan bacaan saringan keselesaan angin pejalan kaki.
 keywords: kajian teduhan, bayang, jam matahari, animasi, solar, PV, photovoltaic, panel, hasil, kWh, EPW, fail cuaca, UTCI, keselesaan terma, keselesaan luar, tekanan haba, angin
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Bahagian **Persekitaran** terletak di bawah **Jam matahari** dalam **Sifat** jisim. Ia menggunakan jisim yang telah anda lukis sebagai bangunan.

@@ -2,7 +2,7 @@
 title: Projektiranje željezničke pruge
 summary: Pretvorite trasu u prugu: prijelazne krivulje (klotoida, kubna parabola, Bloss, Helmert, poluval sinusa, sinus), nadvišenje u svakom luku s ravnotežnim nadvišenjem, manjkom i viškom, ograničenja nadvišenja i geometrije kolosijeka kao upozorenja, skretnice i ukrsne veze po stacionaži, omotnica slobodnog profila provučena uz trasu te kolosijek s tračnicama, pragovima i tucaničkom posteljicom izgrađen kao koridor, u tlocrtu, presjecima, uzdužnom profilu, 3D prikazu i količinama.
 keywords: željeznica, pruga, željeznička pruga, kolosijek, vlak, metro, tramvaj, nadvišenje, superelevacija, manjak nadvišenja, višak nadvišenja, ravnotežno nadvišenje, prijelazna krivulja, prijelaz, klotoida, kubna parabola, bloss, helmert, poluval sinusa, kosinus, razmak tračnica, normalni kolosijek, široki kolosijek, metarski kolosijek, uski kolosijek, prag, pragovi, tucanik, podtucanik, posteljica, planum, banket, osni razmak kolosijeka, 60E1, 54E1, UIC60, 115RE, 136RE, gradijent nadvišenja, brzina promjene nadvišenja, skretnica, skretnica, jezičnica, ukrsna veza, srce, broj srca, dužina skretnice, zaokretni luk, brzina u skretanju, slobodni profil, omotnica slobodnog profila, gabarit, peron, razmak peron, osni razmak, nagib, vertikalno zaobljenje, najmanji polumjer, LandXML nadvišenje
-from: 99de9745
+from: f67a6f13
 ---
 
 Svaka trasa može biti željeznički kolosijek. Njezinim lukovima tada se dodaju prijelazne krivulje i nadvišenje (nadvišenje tračnica), a njezin koridor izgrađuje se kao pruga: tračnice na pragovima na tucaničkoj posteljici, uklopljene u teren kao cesta. Skretnice i ukrsne veze postavljaju se po stacionaži, a omotnica slobodnog profila može se provući uz trasu i provjeriti u odnosu na ono što stoji uz prugu.

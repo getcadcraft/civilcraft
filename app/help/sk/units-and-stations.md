@@ -2,7 +2,7 @@
 title: Jednotky, staničenie a formáty čísel
 summary: Projekty v stopách a metroch, ako sa zapisujú a zadávajú staničenia, sklony, bočné sklony, smery, plochy, objemy a veľkosti potrubí a čo zmena jednotiek robí.
 keywords: zadanie dĺžky, aritmetika, kalkulačka, súčet, zlomok, stopy a palce, 4+7/16, jednotky, stopy, US survey feet, metre, metrický, imperiálny, formát staničenia, staničenie, sklon, percento, bočný sklon, h:v, smer, kubické yardy, priemer
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Jednotky projektu

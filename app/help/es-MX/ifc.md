@@ -2,7 +2,7 @@
 title: Exportar e importar IFC
 summary: Guarde todo el proyecto como un solo archivo IFC en IFC 4.3, IFC4 o IFC2x3 (alineaciones, carreteras, movimientos de tierra, superficies, muros, tuberías), y abra archivos IFC para sus alineaciones y superficies.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, alineación, ifcalignment, carretera, ifcroad, movimientos de tierra, tin, entregable, adquisiciones, exportar ifc, importar ifc
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC es el formato de intercambio abierto que muchos clientes públicos piden como entregable. CivilCraft escribe todo el proyecto en un solo archivo IFC y lee alineaciones y superficies de vuelta desde archivos IFC.

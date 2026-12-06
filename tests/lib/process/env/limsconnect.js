@@ -19,7 +19,7 @@ export const SCREEN = Object.freeze([
   { key: 'secretRef', label: 'Which saved key to use', type: 'secret', when: { kind: 'rest' }, help: 'The key stays in this computer\'s credential store; it is never put in the drawing.' },
   { key: 'paths', label: 'Paths (if your system differs)', type: 'map', when: { kind: 'rest' }, keys: ['test', 'samples', 'sample', 'results', 'put'], help: 'Use {id} for the sample id.' },
   { key: 'fields', label: 'Field names (if your system differs)', type: 'map', keys: ['id', 'name', 'project', 'collected', 'status', 'temperature', 'pressure', 'sample', 'analyte', 'value', 'unit', 'flag', 'method', 'reported'] },
-  { key: 'writeBack', label: 'Send calculated values back', type: 'bool', default: false, help: 'Off by default. Values sent back are labelled calculated.' },
+  { key: 'writeBack', label: 'Send calculated values back', type: 'bool', default: false, help: 'Off by default. Values sent back are labeled calculated.' },
 ]);
 export function validate(raw) {
   const p = raw && typeof raw === 'object' ? raw : {}, errors = {}, out = { kind: p.kind === 'csv' ? 'csv' : p.kind === 'rest' ? 'rest' : '', name: str(p.name, 60), fields: {}, paths: {}, writeBack: p.writeBack === true };

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file: citations as written (standards, clauses, tables, public sources) and the English source of each value's description; the panel reads the descriptions by cite id from the add-on's lang (panelcheck.cite.*) */
 /**
  * data.js — every value the Control panel checks take from a standard (0.12 EC.2). DOM-free, data only.
  *

@@ -18,7 +18,7 @@ From the centerline outward, on each side:
 
 The starting values are placeholders, not a design standard:
 
-| Value | US feet | Metres |
+| Value | US feet | Meters |
 |---|---|---|
 | Lane width | 12 ft | 3.6 m |
 | Lane slope | 2% | 2% |
@@ -35,7 +35,7 @@ Slopes for side slopes are horizontal to vertical (H:V): 3 : 1 means 3 across fo
 You need an alignment without errors and a design profile with at least two PVIs and no errors.
 
 1. Select the alignment.
-2. In the right panel, under **Corridor**, tick **Sweep an assembly along the design profile**.
+2. In the right panel, under **Corridor - offset feature assemblies**, tick **Sweep an assembly along the design profile**.
    The fields appear and the corridor is built at once. The plan shows the edges of lane and shoulder and the daylight lines; with {{ui:Proposed (graded)}} chosen under **Display**, the contours show the new ground.
 3. Change any value: **Lane width**, **Lane slope**, **Shoulder width**, **Shoulder slope**, **Cut slope**, **Fill slope**, **Section every**. Press {{key:Enter}} after each. Cut, fill and section spacing must be more than 0.
 4. Read the line under the fields, for example "39 sections from 0+00.00 to 3+86.36; cut 240.2 cu yd, fill 556.0 cu yd."
@@ -124,7 +124,7 @@ A **turn lane** widens a road's pavement as it nears a junction. For each approa
 
 Roads that meet at an angle other than 90° are joined along the other road's edge at that angle. Under **45°** a curb return cannot be laid: Properties says so, the corners stay square and the roads are still joined.
 
-What a junction does not do yet: no islands, the curb and gutter are not drawn round a return, a turn lane is only the widening (no markings), and a corridor built from templates opens its edge in the plain way (a ditch or wall in its end condition is levelled across the mouth, with no culvert). For plan curb returns, sight triangles and striping see [Soils, roads, survey, mines and links](topic:soils-roads-survey-mines-links).
+What a junction does not do yet: no islands, the curb and gutter are not drawn round a return, a turn lane is only the widening (no markings), and a corridor built from templates opens its edge in the plain way (a ditch or wall in its end condition is leveled across the mouth, with no culvert). For plan curb returns, sight triangles and striping see [Soils, roads, survey, mines and links](topic:soils-roads-survey-mines-links).
 
 ## What is not built yet
 

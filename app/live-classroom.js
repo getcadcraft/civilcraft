@@ -106,7 +106,7 @@ export async function loadCrypto() {
   N = { x25519: c.x25519, xchacha: ci.xchacha20poly1305, hkdf: hk.hkdf, sha256: sh.sha256 };
   return N;
 }
-const need = () => { if (!N) throw new Error('class room: crypto not loaded'); return N; };
+const need = () => { if (!N) throw new Error('class room: crypto not loaded'); return N; }; // i18n-ignore: developer assertion (thrown error)
 const te = new TextEncoder();
 const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 const unhex = (s) => { if (typeof s !== 'string' || s.length !== 64 || /[^0-9a-f]/.test(s)) return null; const o = new Uint8Array(32); for (let i = 0; i < 32; i++) o[i] = parseInt(s.substr(i * 2, 2), 16); return o; };
@@ -148,7 +148,7 @@ export function checkWireOps(ops) {
   for (const o of ops) {
     if (!isClsOp(o) || typeof o.r !== 'string' || !/^s\d{1,9}$/.test(o.r) || (o.d !== 's' && o.d !== 't') || typeof o.k !== 'string' || o.k.length > 2) return 'malformed';
     const b = o.b; if (!(b instanceof Uint8Array) && !(b && typeof b === 'object' && 'length' in b)) return 'malformed';
-    if (b.length > 900 * 1024) return 'too big';
+    if (b.length > 900 * 1024) return 'too big'; // i18n-ignore: protocol code of a refused message
   }
   return null;
 }

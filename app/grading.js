@@ -155,6 +155,8 @@ export function gradedSurface(base, basePoints, baseBreaklines, items, build) {
   let surf = base, points = basePoints.slice(), breaklines = baseBreaklines.slice(), any = false;
   for (const item of items) {
     let pt = item.patch ? item.patch(surf) : padPatch(surf, item);
+    // 0.13 FX.778: with the proposed surface made from terrains only, a design object is worked out (its sections, daylight, quantities) but not laid in: its terrain lays it in
+    if (item.infoOnly) { report.items.push({ name: item.name, problems: pt.problems }); infos.push(pt.info); regions.push(null); continue; }
     // 0.12 #2167: a clip boundary cuts the item to a shape (surface-merge.js clipPatch, handed in by the project)
     if (item.clipPatch && !pt.overlay && !pt.problems.length && pt.region && pt.region.length >= 3 && !(pt.more || []).length) pt = item.clipPatch(surf, pt);
     report.items.push({ name: item.name, problems: pt.problems });
@@ -240,7 +242,7 @@ function outsideRuns(b, inside, region) {
   return out;
 }
 
-function padPatch(surf, pad) {
+export function padPatch(surf, pad) {
   const dl = daylightPad(surf, pad, pad.options || {});
   if (dl.problems.length || !dl.rays.length) return { problems: dl.problems.length ? dl.problems : [t('grade.none')], region: null, points: [], breaklines: [], info: dl };
   const region = dl.daylight, padZ = Number(pad.z), bl = [], zv = (p) => (Number.isFinite(p.z) ? p.z : padZ);

@@ -2,7 +2,7 @@
 title: Sawirrada geedka miisaan ahaan, calaamadahaaga iyo geedka 3D
 summary: Sida geedka qorshaha loo sawiro miisaan kasta iyo heer faahfaahin kasta, iyo sida rekoodka geed u helo calaamaddaaga (SVG, ama bloog DXF/DWG) iyo moodelkaaga 3D (OBJ, STL ama GLB).
 keywords: sawirrada geedka, calaamadda geedka, calaamad miisaan ahaan, heerka faahfaahinta, faahfaahin, wareeg fudud, qaab-hareer, calaamad faahfaahsan, calaamad u gaar ah, bloog, svg, dxf, dwg, geed 3d, moodel 3d u gaar ah, obj, stl, glb, gltf, moodelka geedka, geedka 3d
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Calaamadaha qorshaha miisaan ahaan

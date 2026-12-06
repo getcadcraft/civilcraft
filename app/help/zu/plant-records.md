@@ -2,7 +2,7 @@
 title: Amarekhodi ezitshalo, izinhlobo ezilinywayo nosayizi onikezwayo
 summary: Uhlu lwezitshalo lweprojekthi yakho njengethebula: izinhlobo ezilinywayo, usayizi onikezwayo (isitsha, ibhola lezimpande, ukugoqwa, isiqu esicacile), ukuminyana, amanothi okucaciswa, i-CSV ngaphakathi nangaphandle; isitshalo ngasinye esibekiwe sitshela usayizi; izimpawu zezitshalo ngesikali kanye nezimpawu zakho kanye namamodeli akho e-3D.
 keywords: ithebula lezitshalo, inkomba yezitshalo, uhlobo oluthile, ukuhlukahluka, usayizi onikezwayo, isitsha, ibhola lezimpande, izimpande ezivezwe, ukugoqwa, isiqu esicacile, ukuminyana, izitshalo ngemitha yesikwele, ukucaciswa, amanothi okucaciswa, upawu wezitshalo, ibhulokhi, upawu wakho, isitshalo se-3d, izinga lobunjalo, ngesikali
-from: 12251beb
+from: 45a1647d
 ---
 
 Vula i-{{ui:Plant table}} kwiqembu le-Landscape kumenyu ye-{{ui:More}}, noma kwisigaba se-Izitshalo. Umugqa ngamunye ungurekhodi lesitshalo kuhlu lwalo projekthi (irekhodi elisuka kuhlu lwezitshalo likopishwa lapho ulingeza). Yonke ukuhlela kuhlolwa njengefayela elingeniswe, futhi kuyisinyathelo esisodwa sokuhlehlisa.

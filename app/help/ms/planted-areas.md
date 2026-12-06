@@ -2,7 +2,7 @@
 title: Kawasan tanaman: padang rumput, katil, padang, penutup tanah
 summary: Kawasan tanaman sebagai objek dengan susunan lapisan (tanah atas, mulsa, membran, pembatas tepi), campuran tumbuhan dan aras siap pilihan; ia memangkas sendiri di sekeliling turapan, dinding dan tangga, serta memberikan luas bersih, isipadu, panjang pembatas dan kiraan tumbuhan.
 keywords: kawasan tanaman, padang rumput, rumput, katil, sempadan, padang, penutup tanah, tanah atas, mulsa, membran, fabrik rumpai, pembatas tepi, aras siap, kuantiti, luas bersih, pangkas
-from: 2617ec0e
+from: 6899a453
 ---
 
 {{ui:Areas}} dalam kumpulan Landskap melukis **padang rumput**, **katil tanaman**, **padang** atau **penutup tanah**: klik sudutnya dan tekan {{key:Enter}}. Katil atau penutup tanah bermula dipenuhi dengan tumbuhan yang dipilih dalam bahagian Tumbuhan; padang rumput tidak mempunyai tumbuhan.

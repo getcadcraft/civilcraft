@@ -66,11 +66,11 @@ if (grpInst) {
   const gdef = model.defs.get(grpInst[1].def);
   ok(gdef.insts.size >= 5, 'one placement per truss', String(gdef.insts.size));
   const first = [...gdef.insts.values()][0];
-  ok(/^#[0-9a-f]{6}$/i.test(first.color), 'painted in the species colour', String(first.color));
+  ok(/^#[0-9a-f]{6}$/i.test(first.color), 'painted in the species color', String(first.color));
   const md = model.defs.get(first.def);
   ok(md.mesh && md.mesh.faceCount >= 12, 'each truss is a mesh object', md.mesh && String(md.mesh.faceCount));
   const bb = model.bbox();
-  ok(bb && bb.max[2] > 1.0 && bb.max[0] > 10 && bb.max[0] < 20, 'metres, z up: the 12 m span and the ridge height', JSON.stringify(bb));
+  ok(bb && bb.max[2] > 1.0 && bb.max[0] > 10 && bb.max[0] < 20, 'meters, z up: the 12 m span and the ridge height', JSON.stringify(bb));
 }
 ok(text().length > 0 && /\d+/.test(text()), 'the status line counts what was placed', text());
 // Undo takes it away in one step

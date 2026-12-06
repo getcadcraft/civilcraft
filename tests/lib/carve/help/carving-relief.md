@@ -1,14 +1,14 @@
 ---
 title: Carving a relief from a picture, and engraving
-summary: Turn a grey picture into a 3D relief with a ball, flat or V cutter and a roughing pass, or follow lines at a depth.
+summary: Turn a gray picture into a 3D relief with a ball, flat or V cutter and a roughing pass, or follow lines at a depth.
 section: tasks
 order: 3
-keywords: relief, depth map, heightmap, grey picture, 3d carving, ball nose, roughing, stepover, scallop, engraving, engrave
+keywords: relief, depth map, heightmap, grey picture, 3d carving, ball nose, roughing, stepover, scallop, engraving, engrave, gray picture
 ---
 
 ## A relief from a picture
 
-1. Under {{ui:What to cut}} choose {{ui:Relief}} and pick a picture. A grey picture works best: white stays at the top of the material and black is cut to the full depth (tick {{ui:Black is the top}} to turn that round).
+1. Under {{ui:What to cut}} choose {{ui:Relief}} and pick a picture. A gray picture works best: white stays at the top of the material and black is cut to the full depth (tick {{ui:Black is the top}} to turn that round).
 2. Set the **width** of the relief (the height follows from the picture) and the **depth**, and where its lower left corner goes.
 3. Choose the cutter: ball nose (the usual finishing bit), flat end mill, or V-bit. A ball nose leaves a small ridge between lines; the result panel tells you how high.
 4. Leave **Rough first** ticked to clear most of the material with a flat mill in layers first, leaving a little (default 0.3 mm) for the finishing pass.

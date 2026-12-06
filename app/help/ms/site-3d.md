@@ -2,7 +2,7 @@
 title: Lihat tapak dalam 3D
 summary: Buka paparan 3D, orbit, pan dan zum, tetapkan pembesaran menegak dan pewarnaan, pilih apa yang ditunjukkan, dan klik penjajaran, pelantar, garisan ciri, garis pecah, paip, struktur serta titik untuk memilihnya.
 keywords: label, label 3d, papan iklan, label menghadap kamera, label stesen, label kontur, label titik, salutan, udara, lapisan peta pada permukaan, 3d, tiga dimensi, paparan 3d, ViewCube, kompas, orbit, perspektif, selari, isometrik, iso, pembesaran menegak, rupa bumi, model, model tapak, terbang sekeliling, visualisasi, render, paip dalam 3d, struktur, lubang periksa, koridor 3d, jalan dalam 3d, permukaan jalan, lorong, kerb, kaki lima, tumbuhan dalam 3d, pokok dalam 3d, semak, pagar hidup, landskap 3d, ramp dalam 3d, tangga, dinding, turapan, hardscape 3d
-from: a16bafe1
+from: 3183d248
 ---
 
 Paparan 3D menunjukkan tapak sebagai satu model: tanah sedia ada dan permukaan yang dikerjakan, kontur dilekatkan padanya, garis pecah dan tepi permukaan, setiap penjajaran pada profil reka bentuknya dengan tanda stesen, garisan ciri koridor dan jalan itu sendiri (lorong, bahu, parit, kerb, jalur dan kaki lima dalam warnanya sendiri), pelantar dengan garisan cahaya siangnya, rangkaian paip dengan paip dan struktur pada ketinggian sebenarnya, dan dari ruang kerja Landskap, tumbuhan, turapan, laluan, dinding, kerb, ramp dan tangga. Ia membaca projek yang sama seperti pelan, jadi setiap suntingan kelihatan dalam kedua-duanya.

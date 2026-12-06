@@ -12,7 +12,7 @@ import { movePoint } from './point-edit.js';
 import { PadDetector } from './wheel-pad.js';
 
 export function mountPointer(ctx) {
-  const { ST, ui, SNAP_TOOLS, view, nearestPoint, gripAt, snapHere, lassoTrack, boxSelect, lassoPick, click, refresh, finishDraft, pointers, LONG_MS, slack, gripR, local, syncDraftBar, updateStatus, say } = ctx;
+  const { ST, ui, SNAP_TOOLS, snapsTool, view, nearestPoint, gripAt, snapHere, lassoTrack, boxSelect, lassoPick, click, refresh, finishDraft, pointers, LONG_MS, slack, gripR, local, syncDraftBar, updateStatus, say } = ctx;
 
   ui.over.addEventListener('pointerdown', (e) => {
     ui.over.focus({ preventScroll: true });
@@ -45,7 +45,7 @@ export function mountPointer(ctx) {
       const g = gripAt(s);
       if (g) { ST.drag = { kind: 'grip', g, s, last: s, moved: false, orig: JSON.stringify(g.list[g.i]) }; return; }
       // 0.4 V2: the one selected survey point is a grip too — drag it to move it (one undo step on release)
-      if (ST.picked.size === 1 && !e.shiftKey && e.button === 0) {
+      if (ST.picked.size === 1 && !e.shiftKey && !ST.ptMode && e.button === 0) {
         const pt = ST.project.points.find((q) => ST.picked.has(q.n));
         const q = pt && view.toScreen(pt.x, pt.y);
         if (q && Math.abs(q.x - s.x) <= gripR() && Math.abs(q.y - s.y) <= gripR()) { ST.drag = { kind: 'point', pt, s, last: s, moved: false, at: { x: pt.x, y: pt.y } }; return; }
@@ -53,7 +53,7 @@ export function mountPointer(ctx) {
     }
     // Shift+drag in Select draws a box that adds the survey points inside it (a Shift+click still clicks); 0.4 W2.7: a drag
     // that bends away from a straight line becomes a lasso (lasso-core.js), Space while dragging: window → crossing → fence
-    ST.drag = { kind: ST.tool === 'select' && e.shiftKey && e.button === 0 ? 'maybe-box' : 'maybe', s, last: s, moved: false, w, shift: e.shiftKey, alt: e.altKey, path: [s] };
+    ST.drag = { kind: ST.tool === 'select' && (e.shiftKey || ST.ptMode === 'box') && e.button === 0 ? 'maybe-box' : 'maybe', s, last: s, moved: false, w, shift: e.shiftKey, alt: e.altKey, path: [s] };
   });
   ui.over.addEventListener('pointermove', (e) => {
     const s = local(e);
@@ -67,7 +67,9 @@ export function mountPointer(ctx) {
     }
     ST.cursor = view.toWorld(s.x, s.y);
     // 0.9 WB.10: drawing tools, a grip being dragged and a waiting Pick button snap to survey points and to the vertices of what is drawn (Alt = free)
-    ST.snapHit = !e.altKey && (ST.pickJob || (ST.drag?.kind === 'grip' && ST.drag.moved) || SNAP_TOOLS.includes(ST.tool)) ? snapHere(s, ST.drag?.kind === 'grip' ? ST.drag.g.list[ST.drag.g.i] : null) : null;
+    // FX.801 (s-2347): a survey point being dragged snaps too (not to itself), and so does every tool that places or moves something: snapsTool() in civilcraft.js
+    const dragPt = ST.drag?.kind === 'point' && ST.drag.moved;
+    ST.snapHit = !e.altKey && (ST.pickJob || (ST.drag?.kind === 'grip' && ST.drag.moved) || dragPt || ST.mounts.job || snapsTool(ST.tool)) ? snapHere(s, ST.drag?.kind === 'grip' ? ST.drag.g.list[ST.drag.g.i] : null, dragPt ? ST.drag.pt.n : null) : null;
     if (ST.snapHit) ST.cursor = { x: ST.snapHit.x, y: ST.snapHit.y };
     if (ST.drag) {
       if (!ST.drag.moved && Math.hypot(s.x - ST.drag.s.x, s.y - ST.drag.s.y) > slack(e)) { clearTimeout(ST.longTimer); ST.drag.moved = true; if (ST.drag.kind === 'maybe') { ST.drag.kind = 'pan'; ui.over.classList.add('is-panning'); } else if (ST.drag.kind === 'maybe-box') ST.drag.kind = 'box'; }

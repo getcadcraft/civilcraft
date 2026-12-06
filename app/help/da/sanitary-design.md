@@ -2,7 +2,7 @@
 title: Beregn dimensionerende spildevandsflow og kontrollér kloakken
 summary: Indtast de personer og det areal, der kommer ind ved hver brønd i et spildevandsnet; CivilCraft lægger dem sammen nedstrøms i nettet, beregner spidsflowet med en spidsfaktor og indsivning og kontrollerer hvert rørs kapacitet og hastighed.
 keywords: spildevand, kloak, spildevandskloak, dimensionerende flow, spidsflow, spidsfaktor, harmon, babbitt, indsivning, befolkning, pr. person, procent fuld, selvrensende, hastighed, rørdimensionering, dimensioneringsark
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Dimensionerende spildevandsflow arbejder på [rørnettet](topic:pipe-network), når dets {{ui:Type}} er {{ui:Spildevand}}. Uden noget valgt viser højre panel så **Dimensionerende spildevandsflow**, hvor et regnvandsnet viser regnvandsafløb.

@@ -2,7 +2,7 @@
 title: Sombra, produção solar e conforto exterior
 summary: Estudar a sombra que os volumes desenhados lançam ao longo de um dia ou de uma estação, ver uma animação dessa sombra, calcular quanta eletricidade os painéis solares nos telhados e nas paredes produziriam num ano típico, ver o conforto da rua junto a um edifício (UTCI) e obter uma leitura preliminar do conforto do vento para peões.
 keywords: estudo de sombra, sombra, horas de sol, animação, solar, PV, fotovoltaico, painéis, produção, kWh, EPW, ficheiro meteorológico, UTCI, conforto térmico, conforto exterior, stress térmico, vento
-from: 96e7af4d
+from: b7480f1d
 ---
 
 A secção **Ambiente** fica por baixo de **Horas de sol** nas **Propriedades** de um volume. Usa os volumes desenhados como edifícios.

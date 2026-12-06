@@ -23,6 +23,20 @@ export const MESSAGES = {
   'lowvolt.lib.own.label.table': 'Cable capacity table',
   'lowvolt.lib.own.cite': 'Your own data',
   'lowvolt.lib.own.nolonger': 'the kept pack no longer reads',
+  'lowvolt.sample.project': 'Workshop',
+  'lowvolt.sample.source': 'Transformer T1',
+  'lowvolt.sample.main': 'Main board',
+  'lowvolt.sample.workshop': 'Workshop board',
+  'lowvolt.sample.feeder': 'Feeder to workshop board',
+  'lowvolt.sample.charging': 'Vehicle charging',
+  'lowvolt.sample.chargepoints': 'Charging points',
+  'lowvolt.sample.compressor': 'Compressor',
+  'lowvolt.sample.compmotor': 'Compressor motor',
+  'lowvolt.sample.sockets': 'Sockets',
+  'lowvolt.sample.outlets': 'Socket outlets',
+  'lowvolt.sample.lighting': 'Lighting',
+  'lowvolt.sample.luminaires': 'Luminaires',
+  'lowvolt.lib.project': 'Low-voltage calculation',
   'lowvolt.lib.rules.fromproject': 'Made from the settings of a project; no value was read in a standard.'
 };
 

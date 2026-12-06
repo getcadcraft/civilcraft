@@ -24,7 +24,7 @@ The cabinets themselves are the ones CadCraft's Cabinets add-on builds: frameles
 
 ## Units
 
-A job is in millimetres or inches, chosen in {{ui:Job}}. Changing the unit converts every size (inches to a sixteenth) and puts the construction numbers back to that unit's own set.
+A job is in millimeters or inches, chosen in {{ui:Job}}. Changing the unit converts every size (inches to a sixteenth) and puts the construction numbers back to that unit's own set.
 
 ## Your work is kept
 

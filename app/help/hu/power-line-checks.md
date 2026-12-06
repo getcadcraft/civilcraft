@@ -2,7 +2,7 @@
 title: Távvezetéki ellenőrzések
 summary: Amit a CivilCraft minden vezetéken és kábelen ellenőriz, mindig naprakészen: szabad magasság, fázistávolság, lengés, felemelkedés, tartóterhelés és méretezés, szerelvények, feszítőkötelek, alapozás, hiányzó adatok, csatlakozások, túlterhelések és feszültségesés.
 keywords: ellenőrzések, szabad magasság, földfelszíni szabad magasság, akadály, keresztezés, fázistávolság, szigetelőlengés, felemelkedés, tartóterhelés, névleges terhelés, méretezés, alapozás, feszítőkötél, szerelvény, keresztkar, feszültségesés, túlterhelés, hiányzó adat, nincs csatlakoztatva
-from: e6a0da47
+from: 414c878e
 ---
 
 A Távvezetékek szakaszban az **Ellenőrzések** felsorolja az összes problémát: a piros a hibát, a borostyán a figyelmeztetést jelöli. Kattintson egy elemre, és a kijelölés a vezetéket, tartót, kábelt vagy berendezést választja ki, amelyre vonatkozik; a hibás tartók és fesztávok pirossal vannak bekarikázva a tervrajzon, amíg a munkaterület nyitva van.

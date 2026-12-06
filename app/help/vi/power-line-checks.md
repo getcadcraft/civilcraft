@@ -2,7 +2,7 @@
 title: Kiểm tra đường dây điện
 summary: CivilCraft kiểm tra gì trên mọi đường dây và cáp, luôn được cập nhật: khoảng hở, khoảng cách pha, độ lệch, nhấc lên, tải trụ và kích thước, phụ kiện, dây néo, móng, dữ liệu thiếu, kết nối, quá tải và sụt áp.
 keywords: kiểm tra, khoảng hở, khoảng hở mặt đất, chướng ngại, giao cắt, khoảng cách pha, độ lệch chuỗi sứ, nhấc lên, tải trụ, tải danh định, kích thước, móng, dây néo, phụ kiện, xà ngang, sụt áp, quá tải, thiếu dữ liệu, ngắt kết nối
-from: e6a0da47
+from: 414c878e
 ---
 
 **Kiểm tra** trong mục Đường dây điện liệt kê mọi vấn đề: màu đỏ cho những gì không đạt và màu hổ phách cho cảnh báo. Nhấn vào một mục để chọn đường dây, trụ, cáp hoặc thiết bị mà nó nói tới; các trụ và nhịp không đạt được khoanh đỏ trên mặt bằng khi không gian làm việc đang mở.

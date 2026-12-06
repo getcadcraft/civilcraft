@@ -2,7 +2,7 @@
 title: Kagua wingi dhidi ya mipaka ya ukandaji unayoandika
 summary: Andika umbali wa kurudi nyuma wa kiwanja mstari kwa mstari, kikomo cha urefu, ndege ya mwonekano wa anga, uwiano wa eneo la sakafu na ufunikaji, uone bahasha ya ujenzi inayoweza kutumika kwenye mpango, na usome wingi gani unavunja kikomo gani.
 keywords: ukandaji, umbali wa kurudi nyuma, umbali wa kurudi nyuma, mbele, pembeni, nyuma, bahasha, eneo linaloweza kujengwa, kikomo cha urefu, ndege ya mwonekano wa anga, uwiano wa eneo la sakafu, FAR, ufunikaji, kiwanja, parcel, kanuni za mtaa, ukaguzi wa kanuni
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft haina kanuni ya ukandaji ndani yake.** Haijui kanuni za jiji lolote wala haisafirishi maktaba yake. Kila namba kwenye ukurasa huu ni ile unayoiandika, kutoka kwenye kanuni zako za mtaa, na kila matokeo yanasema kwamba yanapimwa dhidi ya mipaka uliyoandika. Ni njia ya kuona jinsi mipaka ya kiwanja inavyounda jengo, si uamuzi wa kama muundo unaruhusiwa.

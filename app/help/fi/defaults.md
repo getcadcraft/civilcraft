@@ -2,7 +2,7 @@
 title: Lähtöarvot ja paikkamerkit
 summary: Jokainen arvo, jolla CivilCraft aloittaa uusille projekteille, näytöille, linjauksille, alustoille, käytäville, putkiverkoille, tilavuuksille ja piirroksille, ja mitkä niistä ovat paikkamerkkejä, jotka täytyy korvata.
 keywords: oletukset, asetukset, lähtöarvot, paikkamerkit, suunnitteluperusteet, standardit, säännöt, olettamukset
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft ei sisällä asetusikkunaa eikä mallipohjaa. Nämä ovat arvoja, joista asiat lähtevät liikkeelle. Arvot, jotka on merkitty **paikkamerkiksi**, eivät ole peräisin mistään standardista: korvaa ne projektisi perusteilla, ennen kuin luotat tarkistukseen tai määrään.

@@ -2,7 +2,7 @@
 title: Karatasi za mandhari
 summary: Mipango ya upandaji, usawazishaji na umwagiliaji pamoja na hadithi zake, na karatasi ya maelezo ya sehemu za kuta, ujenzi wa lami na ngazi, kama PDF moja kutoka karatasi za CivilCraft zenyewe.
 keywords: karatasi za mandhari, mpango wa upandaji, mpango wa usawazishaji, mpango wa umwagiliaji, hadithi, jedwali la mimea, maelezo, sehemu ya ukuta, maelezo ya lami, ngazi, pdf, kiwanja, chapisha, seti ya michoro
-from: 985bade6
+from: 7cba668c
 ---
 
 Mandhari › Zaidi › {{ui:Karatasi za mandhari…}} hutengeneza PDF moja yenye karatasi ulizoteua:

@@ -2,7 +2,7 @@
 title: A projekt koordináta-rendszerének beállítása
 summary: Adja meg, melyik koordináta-rendszerben van a felmérés, hogy a CivilCraft megjelenítse a szélességi és hosszúsági fokot, elhelyezze a GIS-fájlokat és a térképrétegeket, és .prj fájlokat írjon. Kiválasztás kód, név, maguk a koordináták vagy egy .prj fájl alapján történhet.
 keywords: koordináta-rendszer, crs, epsg, srid, állami vetület, spcs, utm, nad83, wgs 84, vetület, prj, wkt, alapfelület, szélesség, hosszúság, lat long, földrajzi, rács, georeferencia, georeferálás, koordináta-rendszer hozzárendelése
-from: 964250e2
+from: 59e0938e
 ---
 
 A projekt koordinátái egyszerű számok, amíg meg nem adja, mit jelentenek. A koordináta-rendszer beállítása **soha nem mozgat semmit**: azt mondja meg a CivilCraftnak, hogy például az E 6 150 000 N 2 080 000 koordináták a kaliforniai 6. zóna állami síkkoordinátái US survey feet mértékegységben. Ha ez megvan:

@@ -2,7 +2,7 @@
 title: Kastelusuunnittelu
 summary: Laskenta-apu, ei leimattua suunnitelmaa: suuttimet, haaraputket, runkolinja, venttiilit ja tippukastelulinjat kohteella; vyöhykkeet putkista; painehäviö Hazen–Williams-kaavalla, pahimman tapauksen suutin, virtaus ja paine syötön suhteen, sadantanopeudet, käyttöajat, kattavuus ja osaluettelo.
 keywords: kastelu, sprinkleri, sprinklerit, suihku, roottori, pyörivä suutin, kuplakastelu, tippukastelu, tippukastelulinja, tiputin, venttiili, vyöhyke, asema, ohjain, runkolinja, haaraputki, liityntäpiste, vesisyöttö, paine, psi, kpa, virtaus, gpm, kitkahäviö, Hazen Williams, sadantanopeus, käyttöaika, kattavuus, suutin suuttimeen, osaluettelo
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

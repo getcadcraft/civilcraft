@@ -41,6 +41,9 @@ const defs = [
   ['control', 'pipe', 'CV', 1, false, 'inline', () => [...bow(), L(0, 0, 0, 0.4), rect(-0.2, 0.4, 0.2, 0.8), L(-0.1, 0.5, -0.1, 0.7), L(-0.1, 0.7, 0, 0.58), L(0, 0.58, 0.1, 0.7), L(0.1, 0.7, 0.1, 0.5)]],
   ['safety', 'pipe', 'SV', 1, true, 'inline', () => [...bow(), zig(0, 0, 0, 0.6, 5, 0.1), L(-0.14, 0.6, 0.14, 0.6)]],
   ['prv', 'pipe', 'PRV', 1, true, 'inline', () => [...bow(), L(0, 0, 0, 0.35), arc(0, 0.35, 0.22, 0, Math.PI), L(-0.22, 0.35, 0.22, 0.35), L(0.22, 0.35, 0.4, 0.35), L(0.4, 0.35, 0.4, 0.05)]],
+  // ---- radiator valves (0.9.3): the thermostatic valve carries a sensor head, the lockshield a plain cap
+  ['trv', 'pipe', 'TRV', 1, false, 'inline', () => [...bow(), L(0, 0, 0, 0.3), rect(-0.2, 0.3, 0.2, 0.7), text(0, 0.5, 0.26, 'T')]],
+  ['lockshield', 'pipe', 'LS', 1, false, 'inline', () => [...bow(), L(0, 0, 0, 0.3), L(-0.2, 0.3, 0.2, 0.3), L(-0.2, 0.3, -0.2, 0.45), L(0.2, 0.3, 0.2, 0.45)]],
   // ---- pipeline accessories
   ['strainer', 'pipe', 'STR', 1, false, 'inline', () => [rect(-0.5, -0.25, 0.5, 0.25), L(-0.42, -0.21, -0.22, -0.11), L(-0.1, -0.05, 0.1, 0.05), L(0.22, 0.11, 0.42, 0.21)]],
   ['pump', 'pipe', 'P', 1, true, 'inline', () => [circle(0, 0, 0.5), poly([[-0.25, 0.433], [0.5, 0], [-0.25, -0.433]])]],

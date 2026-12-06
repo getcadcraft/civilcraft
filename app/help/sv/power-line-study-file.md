@@ -2,7 +2,7 @@
 title: Studiefiler för ett annat linjeprogram (.DON)
 summary: Spara en luftledning som en studiefil i .DON, eller läs in stöden från en sådan i en ny linje. Ej testad med programmet som läser dem.
 keywords: don, .don, studiefil, xml, export, import, luftledningsprogram, uppspänning, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Vissa luftledningsprogram sparar en studie i en `.DON`-fil (XML-text). CivilCraft kan skriva en linje som en sådan fil och läsa in stöden från en.

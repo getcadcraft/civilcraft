@@ -2,7 +2,7 @@
 title: Waterleidingen: drukken, debieten en brandweerdebiet
 summary: Teken een drukleidingnetwerk van knooppunten, reservoirs, tanks, leidingen, pompen en drukreduceerventielen op het plan; CivilCraft berekent de opvoerhoogten, drukken en debieten (Hazen–Williams, lusnetwerken), het beschikbare debiet voor een brand en een dag verbruik. Een labfunctie; elk resultaat vereist een controle door een ingenieur.
 keywords: water, waterleiding, waterverdeling, druknetwerk, drukleiding, lusnetwerk, hazen-williams, C-factor, drukverlies, restdruk, brandweerdebiet, brandkraan, verbruik, knooppunt, reservoir, tank, pomp, pompcurve, drukreduceerventiel, prv, terugslagklep, uitgebreide periode, epanet, inp, snelheid
-from: df46bf6d
+from: e698139e
 ---
 
 Waterleidingen vormen de drukkant van een terrein: leidingen die altijd vol staan, met water dat wordt voortgestuwd door een reservoir, een tank of een pomp. CivilCraft berekent de opvoerhoogte en druk bij elk knooppunt en het debiet in elke leiding, ook voor lusnetwerken waarin het water meer dan één weg kan nemen. Het zit in het lab terwijl het wordt gecontroleerd.

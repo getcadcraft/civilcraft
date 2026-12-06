@@ -675,7 +675,12 @@
           }
           var h = headOf(secs[i], c.heading); if (!h) continue;
           var id2 = secs[i].getAttribute('data-af-id') || secKey(secs[i], i);
-          noteDefault(c, id2, secs[i]); out.push({ id: id2, head: h, members: Array.prototype.filter.call(secs[i].children, function (x) { return x !== h; }) });
+          // FX.727 (s-2340): a section marked data-af-free shows what is selected (TakeoffCraft's Item, Mark, Note). It starts open, only its own heading
+          // folds it, and opening another section never shuts it: the properties of what you just clicked must not come up folded. Its state has its own
+          // key (".free"), so a "closed" the one-open rule saved for it before does not count.
+          var free = secs[i].hasAttribute('data-af-free');
+          if (free) { id2 += '.free'; c.defOpen = c.defOpen || {}; c.defOpen[id2] = true; }
+          noteDefault(c, id2, secs[i]); out.push({ id: id2, head: h, free: free, members: Array.prototype.filter.call(secs[i].children, function (x) { return x !== h; }) });
         }
       }
       return out;
@@ -717,12 +722,12 @@
       // (a host that sets window.ccAutoFocusAllowNone, SuperCad Studio, lets every section be folded: nothing opens by itself)
       // 2026-11-09: on the first pass only the classic folds count (a sub-section that starts open must not leave the panel's own first section closed, as /use shows it); afterwards any open fold does (opening a sub-section closes the first one, and it must stay closed)
       var firstPass = !c.passed; c.passed = true;
-      if (!window.ccAutoFocusAllowNone && !c.manual && seen.length && !seen.some(function (u) { return (!firstPass || !u.ext) && isOpen(c, u.id); })) setOpen(c, (seen.filter(function (u) { return u.id === c.defaultId; })[0] || seen.filter(function (u) { return !u.ext; })[0] || seen[0]).id, true);
+      if (!window.ccAutoFocusAllowNone && !c.manual && seen.length && !seen.some(function (u) { return !u.free && (!firstPass || !u.ext) && isOpen(c, u.id); }) && seen.some(function (u) { return !u.free; })) setOpen(c, (seen.filter(function (u) { return u.id === c.defaultId; })[0] || seen.filter(function (u) { return !u.ext && !u.free; })[0] || seen.filter(function (u) { return !u.free; })[0]).id, true);
       paint(c, us);
     }
     function open(c, id, on, silent) {
-      var us = units(c);
-      if (on) us.forEach(function (u) { if (u.id !== id && isOpen(c, u.id) && !isLocked(c, u.id)) setOpen(c, u.id, false); });
+      var us = units(c), self = us.filter(function (u) { return u.id === id; })[0];
+      if (on && !(self && self.free)) us.forEach(function (u) { if (u.id !== id && !u.free && isOpen(c, u.id) && !isLocked(c, u.id)) setOpen(c, u.id, false); });
       setOpen(c, id, on);
       paint(c, us);
       if (on && !silent && c.onOpen) c.onOpen(id);   // a linked panel follows (the toolbox shows the group of the section in focus, and the other way round)
@@ -919,11 +924,13 @@
   var WSA_KEY = 'cc-workspace-app';
   function wsAppSlug() { try { var f = window.ccWorkspaceAppSlug && window.ccWorkspaceAppSlug(); if (f) return String(f); } catch (e) {} return dlg.getAttribute('data-app') || ''; }
   function wsAppMap() { try { var o = JSON.parse(localStorage.getItem(WSA_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
-  function wsAppOwn() { var v = wsAppMap()[wsAppSlug()]; return typeof v === 'string' && WS_RE.test(v) ? v : null; }
+  /* 2026-12-03: Simple is one layout for every app; a choice saved as simple-<app> (0.12, one per app) reads as it */
+  function wsOne(v) { return typeof v === 'string' && /^simple-[a-z0-9-]+$/.test(v) ? 'simple' : v; }
+  function wsAppOwn() { var v = wsOne(wsAppMap()[wsAppSlug()]); return typeof v === 'string' && WS_RE.test(v) ? v : null; }
   /* Owner 2026-11-28: the layout for someone with nothing stored (#cc-workspace "default", app-shell.inc; '' = classic as before). With a default, picking
    * the classic layout is stored as 'standard' (it used to be "no entry"), so the pick is kept. Not under automation: page tests start on classic. */
   var WS_DEFAULT = (function () { try { if (navigator.webdriver) return ''; var d = (JSON.parse((document.getElementById('cc-workspace') || {}).textContent || 'null') || {})['default']; return typeof d === 'string' && WS_RE.test(d) ? d : ''; } catch (e) { return ''; } })();
-  function wsGlobal() { try { var v = localStorage.getItem(WS_KEY); return v && WS_RE.test(v) ? v : (WS_DEFAULT || 'standard'); } catch (e) { return WS_DEFAULT || 'standard'; } }
+  function wsGlobal() { try { var v = wsOne(localStorage.getItem(WS_KEY)); return v && WS_RE.test(v) ? v : (WS_DEFAULT || 'standard'); } catch (e) { return WS_DEFAULT || 'standard'; } }
   function wsChoice() { return wsAppOwn() || wsGlobal(); }
   function wsAppSave(v) {
     var m = wsAppMap(), k = wsAppSlug(); if (!k) return;
@@ -1339,7 +1346,28 @@
     pane.className = 'shell-pane'; pane.id = 'shell-pane-studio'; pane.setAttribute('role', 'tabpanel'); pane.setAttribute('aria-labelledby', 'shell-tab-studio');
     pane.setAttribute('data-settings-pane', 'studio'); pane.hidden = true;
     var note = document.createElement('p'); note.className = 'shell-hint-text'; note.setAttribute('data-studio-say', ''); note.hidden = true;
-    [['account', 'person-circle'], ['ai', 'stars'], ['machines', 'printer'], ['standards', 'journal-check']].forEach(function (d) {
+    // FX.835 (m-1898): the hub is the Studio window. A copy with no hub (a one-app edition such as SuperCad Studio, whose shell is not the suite) has no
+    // window to open, so the buttons below would point at nothing. There the pane holds the one thing that works without a hub: the file server for AI apps.
+    var hubExpected = (function () {
+      try {
+        if (window.cadcraftStudio || (window.opener && window.opener.cadcraftStudio)) return true;
+        if (window.__ccShellFlags && window.__ccShellFlags.suite === true) return true;
+        var j = JSON.parse((document.getElementById('cc-edition') || {}).textContent || 'null');
+        return !!(j && j.suite === 'studio');
+      } catch (e) { return false; }
+    })();
+    // The Studio window's channel: this window's own, or the window that opened it (a pop-out never gets the page script of its own).
+    var studioApi = function () {
+      var c = null;
+      try { c = window.cadcraftStudio || (window.opener && window.opener.cadcraftStudio) || null; } catch (e) { c = null; }
+      return c && typeof c.post === 'function' ? c : null;
+    };
+    var helpTopic = function () {
+      var p = ''; try { p = String(navigator.platform || '') + ' ' + String(navigator.userAgent || ''); } catch (e) { p = ''; }
+      return '/tutorials/basics/connect-ai-' + (/Mac|iPhone|iPad/i.test(p) ? 'macos' : /Linux|X11/i.test(p) && !/Android/i.test(p) ? 'linux' : 'windows');
+    };
+    var pathFor = function (sec) { return T(sec === 'ai' ? 'shell.settings.studio.ai.path' : 'shell.settings.studio.' + sec); };
+    (hubExpected ? [['account', 'person-circle'], ['ai', 'stars'], ['machines', 'printer'], ['standards', 'journal-check']] : []).forEach(function (d) {
       var fs = document.createElement('fieldset'), lg = document.createElement('legend'), hint = document.createElement('p'), b = document.createElement('button');
       fs.className = 'shell-set'; fs.setAttribute('data-studio-sec', d[0]);
       lg.textContent = T('shell.settings.studio.' + d[0]);
@@ -1348,14 +1376,65 @@
       b.innerHTML = '<i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> ';
       b.appendChild(document.createTextNode(T('shell.settings.studio.open')));
       b.addEventListener('click', function () {
-        var st = window.cadcraftStudio;
-        if (!st || typeof st.post !== 'function') { note.textContent = T('shell.settings.studio.gone'); note.hidden = false; return; }
+        var st = studioApi(), say = function (key) { note.textContent = T(key, { section: T('shell.settings.studio.' + d[0]), path: pathFor(d[0]) }); note.hidden = false; };
+        // never "go to Settings in Studio" from Settings in Studio without saying which steps: a window that cannot reach the hub says them
+        if (!st) { say('shell.settings.studio.nowindow'); return; }
         note.hidden = true;
-        try { st.post('settings.open', { section: d[0] }); } catch (e) { note.textContent = T('shell.settings.studio.gone'); note.hidden = false; return; }
+        var shown = false, off = null;
+        if (typeof st.on === 'function') { try { off = st.on('settings.shown', function () { shown = true; note.hidden = true; }); } catch (e) { off = null; } }
+        try { st.post('settings.open', { section: d[0] }); } catch (e) { say('shell.settings.studio.nowindow'); return; }
         if (typeof st.hub === 'function') { try { var r = st.hub(); if (r && r.catch) r.catch(function () {}); } catch (e) { /* the hub is brought forward where the platform allows */ } }
+        // The hub answers 'settings.shown' (0.13 and later). A hub that does not, or a window that stayed behind, gets the steps in words.
+        setTimeout(function () { if (typeof off === 'function') { try { off(); } catch (e) { /* closed */ } } if (!shown) say('shell.settings.studio.steps'); }, 2000);
       });
       fs.appendChild(lg); fs.appendChild(hint); fs.appendChild(b); pane.appendChild(fs);
     });
+    if (!hubExpected) {
+      var nf = document.createElement('fieldset'), nl = document.createElement('legend'), nh = document.createElement('p');
+      nf.className = 'shell-set'; nf.setAttribute('data-studio-sec', 'ai'); nf.setAttribute('data-studio-nohub', '');
+      nl.textContent = T('shell.settings.studio.ai');
+      nh.className = 'shell-hint-text'; nh.textContent = T('shell.settings.studio.nohub');
+      var lab = document.createElement('label'); lab.className = 'shell-hint-text'; lab.textContent = T('shell.settings.studio.nohub.folder');
+      var inp = document.createElement('input'); inp.type = 'text'; inp.className = 'form-control form-control-sm'; inp.setAttribute('data-studio-folder', '');
+      inp.placeholder = T('shell.settings.studio.nohub.folder.ph'); inp.autocomplete = 'off'; inp.spellcheck = false;
+      lab.appendChild(inp);
+      var pre = document.createElement('pre'), code = document.createElement('code'); pre.appendChild(code); pre.setAttribute('data-studio-config', '');
+      var cfg = function () {
+        var root = inp.value.trim() || '<folder>';
+        return JSON.stringify({ mcpServers: { cadcraft: { command: 'npx', args: ['-y', '@getcadcraft/mcp', '--root', root] } } }, null, 2);
+      };
+      var paint = function () { code.textContent = cfg(); };
+      inp.addEventListener('input', paint); paint();
+      var cp = document.createElement('button'); cp.type = 'button'; cp.className = 'btn-line btn-sm-cc'; cp.setAttribute('data-studio-copy', ''); cp.textContent = T('shell.settings.studio.nohub.copy');
+      cp.addEventListener('click', function () {
+        var done = function (ok) { note.textContent = T(ok ? 'shell.settings.studio.nohub.copied' : 'shell.settings.studio.nohub.copyfail'); note.hidden = false; };
+        try { navigator.clipboard.writeText(cfg()).then(function () { done(true); }, function () { done(false); }); } catch (e) { done(false); }
+      });
+      var nn = document.createElement('p'); nn.className = 'shell-hint-text'; nn.textContent = T('shell.settings.studio.nohub.needs');
+      var nw = document.createElement('p'); nw.className = 'shell-hint-text'; nw.textContent = T('shell.settings.studio.nohub.window');
+      var hl = document.createElement('a'); hl.href = helpTopic(); hl.target = '_blank'; hl.rel = 'noopener'; hl.setAttribute('data-studio-help', ''); hl.textContent = T('shell.settings.studio.nohub.help');
+      // FX.835 (SuperCad Studio): the shell can write the AI apps' settings files itself (desktop-shell connect.rs, window.cadcraftDesktop.connect), so the
+      // pane offers the one button, Connect your AI, with no hub. app-connect-ai.js (and mcp-clients.js = tools/mcp/clients.mjs) load when this pane is built;
+      // if they are missing the pane stays as it was: the settings to copy.
+      var desk = null; try { desk = window.cadcraftDesktop || null; } catch (e) { desk = null; }
+      var cbox = document.createElement('div'), crow = document.createElement('div'), pasteLbl = document.createElement('p');
+      cbox.setAttribute('data-studio-connect', ''); crow.setAttribute('data-studio-connect-row', ''); crow.hidden = true; crow.className = 'd-flex gap-2 flex-wrap my-2';
+      pasteLbl.className = 'shell-hint-text'; pasteLbl.textContent = T('shell.settings.studio.connect.paste'); pasteLbl.hidden = true;
+      if (desk && desk.connect && typeof desk.connect.env === 'function') {
+        var selfSrc = ''; try { selfSrc = (document.currentScript && document.currentScript.src) || (document.querySelector('script[src*="app-settings.js"]') || {}).src || ''; } catch (e) { selfSrc = ''; }
+        if (selfSrc) import(new URL('app-connect-ai.js', selfSrc).href).then(function (m) {
+          var ctl = m.mountConnectAi(cbox, { desk: desk, T: T, getFolder: function () { return inp.value; },
+            setFolder: function (v) { inp.value = String(v); paint(); },
+            say: function (t) { note.textContent = t; note.hidden = !t; } });
+          crow.appendChild(ctl.goBtn); if (ctl.pickBtn) crow.appendChild(ctl.pickBtn);
+          crow.hidden = false; pasteLbl.hidden = false;
+          nh.textContent = T('shell.settings.studio.connect.lead');
+        }).catch(function () { /* the settings to copy stay */ });
+      }
+      nf.appendChild(nl); nf.appendChild(nh); nf.appendChild(lab); nf.appendChild(crow); nf.appendChild(cbox); nf.appendChild(pasteLbl); nf.appendChild(pre); nf.appendChild(cp); nf.appendChild(nn); nf.appendChild(nw);
+      var hp = document.createElement('p'); hp.appendChild(hl); nf.appendChild(hp);
+      pane.appendChild(nf);
+    }
     pane.appendChild(note);
     gen.parentNode.insertBefore(pane, gen.nextSibling);
     var list = dlg.querySelector('[data-settings-tabs]');
@@ -1491,6 +1570,21 @@
         ulAdd.setAttribute('aria-label', T('shell.addons'));
         nav.replaceChildren.apply(nav, blocks.concat([eb, ulAdd]));
       } else nav.replaceChildren.apply(nav, blocks);
+      // FX.814 (DEV builds only: #cc-whatcan is printed for a dev manifest with "whatcan", never in a frozen release): the app's own tab has no
+      // add-ons section, so its list ends with an "Add-ons" entry that opens the one on the Global tab (where a person adds and removes add-ons).
+      var addonsFs = dlg.querySelector('[data-addons-set]');
+      if (document.getElementById('cc-whatcan') && addonsFs && secsOf(pane).indexOf(addonsFs) === -1 && secsOf(addonsFs.parentElement).indexOf(addonsFs) !== -1 && secShown(addonsFs)) {
+        var ulA = document.createElement('ul'), ebA = document.createElement('p');
+        ebA.className = 'shell-sec-eyebrow';
+        ebA.setAttribute('aria-hidden', 'true');
+        ebA.innerHTML = '<i class="bi bi-puzzle" aria-hidden="true"></i> ';
+        ebA.appendChild(document.createTextNode(T('shell.addons')));
+        ulA.setAttribute('aria-label', T('shell.addons'));
+        ulA.setAttribute('data-sec-addons-link', '');
+        mk(addonsFs, ulA);
+        nav.appendChild(ebA);
+        nav.appendChild(ulA);
+      }
       var n = s.secs && s.secs[paneName(pane)], all = secsOf(pane);
       if (!pick || list.indexOf(pick) === -1) pick = list.indexOf(all[n]) !== -1 ? all[n] : list[0];
       showSec(pick);

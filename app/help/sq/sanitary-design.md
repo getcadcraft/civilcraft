@@ -2,7 +2,7 @@
 title: Llogaritni rrjedhjet e projektimit fekal dhe kontrolloni kanalizimin
 summary: Shkruani njerëzit dhe sipërfaqen që hyjnë te çdo pusetë e një rrjeti fekal; CivilCraft i mbledh ato përgjatë rrjetit, llogarit rrjedhjen maksimale me një faktor pike dhe infiltrimin, dhe kontrollon kapacitetin dhe shpejtësinë e çdo tubi.
 keywords: fekale, kanalizim, kanalizim fekal, ujëra të ndotura, rrjedhje projektimi, rrjedhje maksimale, faktor pike, harmon, babbitt, infiltrim, popullsi, për kokë, përqind e mbushur, vetëpastrues, shpejtësi, dimensionim tubash, fletë projektimi
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Rrjedhjet e projektimit fekal punojnë mbi [rrjetin e tubave](topic:pipe-network) kur {{ui:Type}} e tij është {{ui:Sanitary}}. Kur nuk është përzgjedhur asgjë, paneli i djathtë tregon atëherë **Rrjedhjet e projektimit fekal**, aty ku një rrjet stuhish tregon drenazhimin e stuhive.

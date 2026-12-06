@@ -2,7 +2,7 @@
 title: Haljastuse tasandamine
 summary: Platvormid, vallid, kraavid ja vaba tasandamine, mille kõrgusmärke ja samakõrgusjooni sa lohistad, kaevand ja täide reaalajas, nõlvade analüüs, voolunooled ja vee kogunemine, kõik CivilCraftis projekteeritud pinnal.
 keywords: tugisein, tugiseinad, vertikaalne külg, sein nõlva asemel, nõlva kalle küljeti, nõlv, tasandamine, haljastuse tasandamine, platvorm, terrass, plats, vall, kraav, kõrgusmärk, punktkõrgus, samakõrgusjooned, muuda samakõrgusjooni, kaevand ja täide, pinnatööd, nõlvade analüüs, ligipääsetavus, järsud nõlvad, voolunooled, drenaaž, vee kogunemine, lombid
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Kõik siin tasandatakse **projekteeritud pinnale** samade tasandamisreeglitega nagu platsid ja koridorid. **Olemasolevat maapinda** ei muudeta kunagi ja pinnatööd arvestavad seda kõike. Tasandamise menüü on haljastuse grupis.

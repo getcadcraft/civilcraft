@@ -2,7 +2,7 @@
 title: Shaashadda, qayb qayb
 summary: Safar ah dhammaan xariiqyada iyo panelada CivilCraft magacyadooda shaashadda, laga bilaabo qalabka ilaa xariiqa xaaladda.
 keywords: isku-xidhka, shaashad, qalab, panelo, sifooyin, xariiqa xaaladda, muuqaalka dherer, habayn, safar, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft wuxuu leeyahay hal shaashad. Ma jiro tabs iyo ma jiro habayn kale. Panelada dhinacyada way dhaqaaqi karaan, way ka kala go'i karaan ama daaqad u gaar ah ayey gelaan: eeg [Habee panelada oo isticmaal shaashad labaad](common:arrange-panels). Sare ilaa hoose iyo bidix ilaa midig:

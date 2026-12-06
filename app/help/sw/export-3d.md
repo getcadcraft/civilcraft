@@ -2,7 +2,7 @@
 title: Hamisha eneo kwa 3D
 summary: Hifadhi kile mwonekano wa 3D unachoonyesha kama faili la GLB au OBJ kwa programu nyingine za 3D, kwa mita na Y juu, kuzunguka asili ya ndani ambayo faili inaihifadhi.
 keywords: glb, gltf, obj, hamisha 3d, hamisha modeli, injini ya mchezo, taswira, kitazamaji 3d, mita, y juu, asili, asili ya ndani, state plane
-from: 07d23992
+from: 34696380
 ---
 
 Mwonekano wa 3D unahamisha kile unachoonyesha kama modeli ya 3D ambayo programu nyingine inaweza kuifungua: kitazamaji cha 3D, kifaa cha kumodeli, injini ya mchezo au zana ya taswira.

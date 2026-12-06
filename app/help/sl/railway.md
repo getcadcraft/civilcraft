@@ -2,7 +2,7 @@
 title: Oblikovanje železniškega tira
 summary: Trasa kot železniški tir: prehodnice (klotoida, kubična parabola, Bloss, Helmert, sinusna polovična valovnica, sinus), nadvišanje na vsaki krivini z ravnotežnim nadvišanjem, primanjkljajem in presežkom, omejitve nadvišanja in geometrije tira kot opozorila, kretnice in prečne zveze po postajah, prosti profil, speljan vzdolž proge, ter tir s tirnicami, pragovi in tamponsko posteljico, zgrajen kot koridor, v tlorisu, prerezih, profilu, 3D in količinah.
 keywords: železnica, tir, železniška proga, proga, tirnica, vlak, metro, tramvaj, nadvišanje, superelevacija, primanjkljaj nadvišanja, presežek nadvišanja, ravnotežno nadvišanje, prehodnica, prehodna krivina, klotoida, kubična parabola, bloss, helmert, sinusna polovična valovnica, kosinus, tirna širina, normalna tirna širina, široka tirna širina, metrska tirna širina, ozka tirna širina, prag, pragovi, tamponska plast, podtampon, posteljica, bankina, osni razmik tirov, 60E1, 54E1, UIC60, 115RE, 136RE, naklon nadvišanja, hitrost spremembe nadvišanja, kretnica, stikalo, jezik kretnice, prečna zveza, srčnik, število srčnika, vodilo, zaključna krivina, hitrost v odklonu, prosti profil, ovojnica prostora, profil prostih višin, peron, razmik na peronu, naklon, vertikalna krivina, najmanjši polmer, nadvišanje LandXML
-from: 99de9745
+from: f67a6f13
 ---
 
 Vsaka trasa je lahko železniški tir. Njene krivine dobijo prehodnice in nadvišanje (nagib tirnic), njen koridor pa je zgrajen kot tir: tirnice na pragovih na tamponski posteljici, izravnan v teren kot cesta. Kretnice in prečne zveze se postavijo na tir po postajah, vzdolž njega pa lahko speljete ovojnico prostega profila in jo preverite glede na to, kar stoji ob tiru.

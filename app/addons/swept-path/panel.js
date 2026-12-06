@@ -185,6 +185,29 @@ export function mountPanel(ctx, root) {
       el('button', { type: 'button', className: 'btn-line', dataset: { spDriveEnd: '' }, onclick: () => drv.finish() }, t('sp.drive.finish'))),
     el('label', { className: 'sp-row' }, onPlan, ' ' + t('sp.onplan')));
 
+
+  // ---------------- fit between two poses (0.13 SW.3): a forward / reverse sequence from the start pose to the end pose, through the one solver
+  const fitIn = (dx, dy, dh) => ({ x: numInput(dx), y: numInput(dy), h: numInput(dh) });
+  const fa = fitIn(0, 0, 0), fb = fitIn(30, 10, 0), fitOut = el('div');
+  const doFit = () => {
+    const v = vehicle(); if (!v) return say(t('sp.err.nopath'));
+    if (v.kind === 'rail') return say(t('sp.fit.roadonly'));
+    const num = (i) => ({ x: Number(i.x.value), y: Number(i.y.value), heading: Number(i.h.value) });
+    const res = SP.fit(v, num(fa), num(fb), { units: U() });
+    if (!res.ok) { fitOut.replaceChildren(el('p', { className: 'sp-warn' }, res.error || t('sp.err.other'))); return say(res.error || t('sp.err.other')); }
+    ctx.last = { v, res, path: res.path.length >= 2 ? res.path : [num(fa), num(fb)], units: U(), mode: 'forward', obstacles: null, clear: null, srcId: null, fit: true };
+    range.max = String(res.frames.length - 1); range.value = '0'; range.hidden = false;
+    renderRun();
+    const rows = res.legs.map((l, i) => ({ cells: [String(i + 1), l.gear > 0 ? t('sp.fit.fwd') : t('sp.fit.rev'), `${fx(l.length)} ${u()}`] }));
+    fitOut.replaceChildren(el('p', { className: res.error.position < 0.05 * res.rho ? '' : 'sp-warn', dataset: { spFitDone: '' } }, res.legs.length ? t('sp.fit.done', { n: res.legs.length, cusps: res.cusps, len: fx(res.length), u: u(), pos: fx(res.error.position, 3), head: fx(res.error.heading, 2) }) : t('sp.fit.same')),
+      rows.length ? table([t('sp.fit.leg'), t('sp.fit.gear'), t('sp.fit.length')], rows) : '', el('p', { className: 'sp-note' }, t('sp.fit.nolimits')));
+    say(t('sp.run.done', { n: res.frames.length }));
+  };
+  const fitFold = fold(t('sp.sec.fit'), el('p', { className: 'sp-note' }, t('sp.fit.help')),
+    el('p', {}, el('b', {}, t('sp.fit.from'))), el('div', { className: 'sp-row' }, field(t('sp.fit.x'), fa.x), field(t('sp.fit.y'), fa.y), field(t('sp.fit.heading'), fa.h)),
+    el('p', {}, el('b', {}, t('sp.fit.to'))), el('div', { className: 'sp-row' }, field(t('sp.fit.x'), fb.x), field(t('sp.fit.y'), fb.y), field(t('sp.fit.heading'), fb.h)),
+    el('button', { type: 'button', className: 'btn-line', dataset: { spFit: '' }, onclick: doFit }, t('sp.fit.go')), fitOut);
+
   // ---------------- clearance → Problems
   const margin = numInput(0.3, { min: 0 }), obsBox = el('div'), clrOut = el('div');
   let obsList = [];
@@ -204,6 +227,41 @@ export function mountPanel(ctx, root) {
   };
   const clearance = fold(t('sp.sec.clearance'), el('p', { className: 'sp-note' }, t('sp.clr.help')), obsBox, field(t('sp.margin', { u: u() }), margin),
     el('button', { type: 'button', className: 'btn-line', onclick: () => { syncUnits(); refreshObs(); } }, t('sp.refresh')), ' ', el('button', { type: 'button', className: 'btn-line', onclick: doClear }, t('sp.check')), clrOut);
+
+  // ---------------- taxiway edges, tug, platform (0.13 SW.7): lib/ground.js
+  const gr = { tesm: numInput('', { min: 0 }), bar: numInput(U() === 'm' ? 4 : 13, { min: 0.1 }), tl: numInput(U() === 'm' ? 3 : 10, { min: 0.1 }), tw: numInput(U() === 'm' ? 2 : 6.5, { min: 0.1 }), lim: numInput('', { min: 1, max: 90 }) };
+  const grOut = el('div');
+  const ticked = () => [...obsBox.querySelectorAll('input:checked')].map((i) => obsList[Number(i.value)]).filter(Boolean);
+  const grEdges = () => {
+    const l = ctx.last; if (!l || l.res.kind !== 'aircraft') return grOut.replaceChildren(el('p', { className: 'sp-warn' }, t('sp.gr.noaircraft')));
+    if (!obsList.length) refreshObs();
+    const edges = ticked().filter((o) => o.id !== l.srcId); if (!edges.length) return grOut.replaceChildren(el('p', { className: 'sp-warn' }, t('sp.gr.noedges')));
+    const m = SP.edgeMargins(l.res, l.v, edges, { units: U(), tesm: gr.tesm.value === '' ? null : Number(gr.tesm.value) });
+    const un = u(), std = m.standard;
+    grOut.replaceChildren(
+      el('p', { className: 'sp-note', dataset: { spGround: '' } }, std ? t('sp.gr.tdg', { tdg: std.tdg, w: fx(U() === 'ft' ? std.width : std.width, 1), t: fx(std.tesm, 1), sh: fx(std.shoulder, 1), u: un }) : t('sp.gr.notdg')),
+      el('p', { className: m.tesm == null ? 'sp-note' : m.ok ? '' : 'sp-warn' }, m.tesm == null ? t('sp.gr.tesm.none') : m.ok ? t('sp.gr.tesm.ok', { t: fx(m.tesm, 1), u: un }) : t('sp.gr.tesm.bad', { t: fx(m.tesm, 1), u: un, n: m.edges.filter((e) => e.short != null).length })),
+      table([t('sp.gr.edge'), t('sp.gr.closest'), t('sp.gr.at'), t('sp.gr.short')], m.edges.map((e) => ({ cls: e.short != null ? 'bad' : '', cells: [e.name, `${fx(e.closest, 2)} ${un}`, `${fx(e.s)} ${un}`, e.short == null ? '–' : `${fx(e.short)} ${un}`] }))),
+      std ? el('p', { className: 'sp-note' }, t('sp.gr.source', { doc: std.source.document, url: std.source.url })) : '');
+  };
+  const grTug = () => {
+    const l = ctx.last; if (!l || l.res.kind !== 'aircraft') return grOut.replaceChildren(el('p', { className: 'sp-warn' }, t('sp.gr.noaircraft')));
+    const r = SP.addTug(l.res, l.v, { bar: Number(gr.bar.value), length: Number(gr.tl.value), width: Number(gr.tw.value), limit: gr.lim.value === '' ? null : Number(gr.lim.value), units: U() });
+    if (!r.ok) return say(r.error);
+    ctx.last = { ...l, res: r.result }; renderRun();
+    grOut.replaceChildren(el('p', { className: r.over == null ? '' : 'sp-warn', dataset: { spTug: '' } }, t('sp.gr.tug.done', { a: fx(r.maxAngle, 1) }) + (r.over == null ? '' : t('sp.gr.tug.over', { l: fx(Number(gr.lim.value), 0), s: fx(r.over), u: u() }))), el('p', { className: 'sp-note' }, t('sp.gr.tug.note')));
+  };
+  const grPlatform = () => {
+    const l = ctx.last; if (!l || l.res.kind !== 'rail') return grOut.replaceChildren(el('p', { className: 'sp-warn' }, t('sp.gr.norail')));
+    if (!obsList.length) refreshObs();
+    const pl = ticked().filter((o) => o.id !== l.srcId)[0]; if (!pl) return grOut.replaceChildren(el('p', { className: 'sp-warn' }, t('sp.gr.noedges')));
+    const g = SP.platformGap(l.res, pl.pts); if (!g.ok) return say(g.error);
+    grOut.replaceChildren(el('p', { dataset: { spGap: '' } }, t('sp.gr.gap', { name: pl.name, min: fx(g.min, 2), max: fx(g.max, 2), smin: fx(g.at.min), smax: fx(g.at.max), u: u() })));
+  };
+  const groundFold = fold(t('sp.sec.ground'), el('p', { className: 'sp-note' }, t('sp.gr.help')), field(t('sp.gr.tesm', { u: u() }), gr.tesm),
+    el('div', { className: 'sp-row' }, el('button', { type: 'button', className: 'btn-line', dataset: { spGroundGo: '' }, onclick: grEdges }, t('sp.gr.edges')), el('button', { type: 'button', className: 'btn-line', dataset: { spPlatformGo: '' }, onclick: grPlatform }, t('sp.gr.platform'))),
+    el('h4', {}, t('sp.gr.tug')), el('div', { className: 'sp-row' }, field(t('sp.gr.bar', { u: u() }), gr.bar), field(t('sp.gr.tuglen', { u: u() }), gr.tl), field(t('sp.gr.tugw', { u: u() }), gr.tw)), field(t('sp.gr.limit'), gr.lim),
+    el('button', { type: 'button', className: 'btn-line', dataset: { spTugGo: '' }, onclick: grTug }, t('sp.gr.addtug')), grOut);
 
   // ---------------- roundabout
   const rb = { x: numInput(0), y: numInput(0), r: numInput(U() === 'm' ? 25 : 80, { min: 1 }), w: numInput(U() === 'm' ? 7 : 22, { min: 0.1 }), ap: numInput(U() === 'm' ? 1.5 : 5, { min: 0 }),
@@ -228,20 +286,45 @@ export function mountPanel(ctx, root) {
     }
     rbOut.replaceChildren(el('p', { className: 'sp-note' }, t('sp.rb.note')), table([t('sp.movement'), t('sp.r.steer'), t('sp.problems'), t('sp.island'), t('sp.rb.tight')], rows));
   };
+  // SW.6 (0.13): radii and sight distance of the through movements against the FHWA guide (lib/standards.js: every figure with its page)
+  const sd = { lanes: select([['single', t('sp.std.single')], ['double', t('sp.std.double')]], 'single'), cat: select([['', t('sp.std.none')], ...['mini', 'urban-compact', 'urban-single', 'urban-double', 'rural-single', 'rural-double'].map((k) => [k, t('sp.std.cat.' + k)])], ''), speed: numInput(30, { min: 5 }) };
+  const sdOut = el('div');
+  const stdRun = () => {
+    const r = lastRb || rbMake(); if (!r) return;
+    const a = rbArgs(), un = u(), toM = un === 'ft' ? 0.3048 : 1;
+    const through = r.legs.map((l) => { const mv = r.movements.filter((m) => m.from === l.index && !m.uturn).map((m) => ({ m, swing: Math.abs((((r.legs.find((x) => x.index === m.to).angle - l.angle) % 360) + 360) % 360 - 180) })).sort((x, y) => x.swing - y.swing)[0]; return mv && mv.m; }).filter(Boolean);
+    if (!through.length) { sdOut.replaceChildren(el('p', { className: 'sp-warn' }, t('sp.std.nothrough'))); return; }
+    const islandR = Math.hypot(r.island[0].x - a.centre.x, r.island[0].y - a.centre.y), ssdM = SP.stoppingSightDistance(Number(sd.speed.value) || 30).distance, ssd = ssdM / toM;
+    const island = [{ id: 'island', name: t('sp.island'), pts: r.island, closed: true }];
+    const lvl = { ok: 0, note: 1, unknown: 2, warn: 3 };
+    const rows = through.map((mv) => {
+      const R = SP.pathRadii(mv.path, a.centre, a.radius), fmt = (v) => (v == null ? '–' : Number.isFinite(v) ? fx(v, 1) + ' ' + un : '∞');
+      const chk = SP.entryChecks({ r1: Number.isFinite(R.r1) ? R.r1 : null, r2: Number.isFinite(R.r2) ? R.r2 : null, r3: Number.isFinite(R.r3) ? R.r3 : null, islandRadius: islandR, diameter: 2 * a.radius, lanes: sd.lanes.value, category: sd.cat.value || null, units: un });
+      const sight = SP.sightAlong(mv.path, ssd, island);
+      const worst = Math.max(0, ...chk.findings.map((f) => lvl[f.level]), sight.ok ? 0 : 3);
+      const lines = chk.findings.filter((f) => f.level !== 'ok').map((f) => `${t('sp.std.f.' + f.code)}: ${t('sp.std.level.' + f.level)} (${t('sp.std.page', { section: f.source.section, page: f.source.page })})`);
+      lines.push(sight.ok ? t('sp.std.sight.ok') : t('sp.std.sight.blocked', { s: fx(sight.shortest.s), d: fx(sight.shortest.distance), u: un }));
+      return { cls: worst >= 3 ? 'bad' : '', cells: [`${mv.from + 1} → ${mv.to + 1}`, fmt(R.r1), fmt(R.r2), fmt(R.r3), el('span', {}, ...lines.flatMap((x, i) => (i ? [el('br'), x] : [x])))] };
+    });
+    sdOut.replaceChildren(el('p', { className: 'sp-note', dataset: { spStd: '' } }, t('sp.std.ssd', { speed: fx(Number(sd.speed.value) || 30, 0), d: fx(ssd, 1), u: un })), table([t('sp.std.movement'), t('sp.std.r1'), t('sp.std.r2'), t('sp.std.r3'), t('sp.std.result')], rows),
+      el('p', { className: 'sp-note' }, `${SP.STANDARD_SOURCE.document}, ${SP.STANDARD_SOURCE.url}`));
+  };
+  const stdFold = el('div', {}, el('h4', {}, t('sp.std.heading')), el('p', { className: 'sp-note' }, t('sp.std.help')), el('div', { className: 'sp-row' }, field(t('sp.std.lanes'), sd.lanes), field(t('sp.std.category'), sd.cat), field(t('sp.std.speed'), sd.speed)),
+    el('button', { type: 'button', className: 'btn-line', dataset: { spStdGo: '' }, onclick: stdRun }, t('sp.std.go')), sdOut);
   const roundabout = fold(t('sp.sec.roundabout'), el('p', { className: 'sp-note' }, t('sp.rb.help')),
     el('div', { className: 'sp-row' }, field('x', rb.x), field('y', rb.y)), field(t('sp.rb.radius', { u: u() }), rb.r), field(t('sp.rb.lane', { u: u() }), rb.w), field(t('sp.rb.apron', { u: u() }), rb.ap),
     field(t('sp.rb.legs'), rb.legs), field(t('sp.rb.legw', { u: u() }), rb.lw), field(t('sp.rb.drive'), rb.drive),
-    el('div', { className: 'sp-row' }, el('button', { type: 'button', className: 'btn-line', onclick: rbDraw }, t('sp.draw')), el('button', { type: 'button', className: 'btn-line', onclick: rbRun }, t('sp.rb.run'))), rbOut);
+    el('div', { className: 'sp-row' }, el('button', { type: 'button', className: 'btn-line', onclick: rbDraw }, t('sp.draw')), el('button', { type: 'button', className: 'btn-line', onclick: rbRun }, t('sp.rb.run'))), rbOut, stdFold);
 
   // ---------------- parking
-  const pk = { src: el('select', {}), ang: numInput(0), bw: numInput(U() === 'm' ? 2.5 : 9, { min: 0.1 }), bl: numInput(U() === 'm' ? 5 : 18, { min: 0.1 }), aisle: numInput(U() === 'm' ? 6 : 24, { min: 0.1 }), loaded: select([['2', t('sp.pk.double')], ['1', t('sp.pk.single')]], '2') };
+  const pk = { src: el('select', {}), ang: numInput(0), bw: numInput(U() === 'm' ? 2.5 : 9, { min: 0.1 }), bl: numInput(U() === 'm' ? 5 : 18, { min: 0.1 }), aisle: numInput(U() === 'm' ? 6 : 24, { min: 0.1 }), loaded: select([['2', t('sp.pk.double')], ['1', t('sp.pk.single')]], '2'), ba: numInput(90, { min: 30, max: 90 }) };
   const pkOut = el('div'); let lastPk = null;
   const closedLines = () => (P()?.state?.features || []).filter((f) => f.closed && !/^Swept path/.test(f.name || ''));
   const refreshPk = () => pk.src.replaceChildren(...closedLines().map((f) => el('option', { value: f.id }, f.name || f.id)));
   const pkMake = () => {
     syncUnits();
     const f = closedLines().find((x) => x.id === pk.src.value); if (!f) { say(t('sp.err.noboundary')); return null; }
-    const r = SP.parking({ boundary: flatLine(f.pts, true), angle: Number(pk.ang.value) || 0, bay: { width: Number(pk.bw.value), length: Number(pk.bl.value) }, aisle: Number(pk.aisle.value), loaded: Number(pk.loaded.value) });
+    const r = SP.parking({ boundary: flatLine(f.pts, true), angle: Number(pk.ang.value) || 0, bay: { width: Number(pk.bw.value), length: Number(pk.bl.value) }, aisle: Number(pk.aisle.value), loaded: Number(pk.loaded.value), bayAngle: Number(pk.ba.value) || 90 });
     if (!r.ok) { say(r.error); return null; } lastPk = r; return r;
   };
   const pkDraw = () => { const r = pkMake(); if (!r) return; const lines = r.bays.slice(0, MAX_STAMP).map((b, i) => ({ name: 'bay ' + (i + 1), pts: b.poly, closed: true }));
@@ -250,9 +333,10 @@ export function mountPanel(ctx, root) {
     const v = vehicle(); const r = lastPk || pkMake(); if (!r || !v) return; if (v.kind !== 'road') return say(t('sp.err.roadonly'));
     const w = SP.worstBay(r); if (!w) return say(t('sp.pk.nobays'));
     const th = (r.angle || 0) * Math.PI / 180, c = Math.cos(th), s = Math.sin(th), to = (p) => ({ x: p.x * c + p.y * s, y: -p.x * s + p.y * c }), back = (p) => ({ x: p.x * c - p.y * s, y: p.x * s + p.y * c });
-    const ctr = to(w.centre), bl = Number(pk.bl.value), aisleDir = ctr.y < w.aisleY ? 1 : -1, ay = w.aisleY + aisleDir * Number(pk.aisle.value) / 2;
-    // in the lot's own frame: along the aisle, then into the bay (the front axle ends two thirds of the way in); smoothed, then turned back
-    const path = SP.chaikinPath([{ x: ctr.x - 3 * bl, y: ay }, { x: ctr.x, y: ay }, { x: ctr.x, y: w.aisleY - aisleDir * bl * 0.65 }], 4).map(back);
+    const bl = Number(pk.bl.value), M = to(w.mouth), A = to(w.axis);
+    // in the lot's own frame: along the aisle's middle, then in along the stall's own axis (the front axle ends two thirds of the way in; 0.12 square stalls are the 90 degree case); smoothed, then turned back
+    const ayMid = M.y + (w.side === 'near' ? 1 : -1) * Number(pk.aisle.value) / 2, tt = (M.y - ayMid) / A.y, P2 = { x: M.x - A.x * tt, y: ayMid };
+    const path = SP.chaikinPath([{ x: P2.x - 3 * bl, y: ayMid }, P2, { x: M.x + A.x * bl * 0.65, y: M.y + A.y * bl * 0.65 }], 4).map(back);
     const near = r.bays.filter((b) => b !== w && Math.hypot(b.centre.x - w.centre.x, b.centre.y - w.centre.y) < 4 * Math.max(Number(pk.bw.value), bl)).map((b, i) => ({ id: 'bay' + i, name: 'bay', pts: b.poly, closed: true }));
     const res = SP.run(v, path, { units: U(), envelope: false });
     if (!res.ok) return say(res.error);
@@ -262,15 +346,15 @@ export function mountPanel(ctx, root) {
     pkOut.replaceChildren(el('p', { className: cl.ok && !res.problems.length ? '' : 'sp-warn' }, cl.ok && !res.problems.length ? t('sp.pk.fine') : t('sp.pk.trouble', { n: cl.conflicts.length, p: res.problems.length })), el('p', { className: 'sp-note' }, t('sp.pk.note')));
   };
   const parking = fold(t('sp.sec.parking'), el('p', { className: 'sp-note' }, t('sp.pk.help')), field(t('sp.pk.boundary'), pk.src), field(t('sp.pk.angle'), pk.ang),
-    field(t('sp.pk.bw', { u: u() }), pk.bw), field(t('sp.pk.bl', { u: u() }), pk.bl), field(t('sp.pk.aisle', { u: u() }), pk.aisle), field(t('sp.pk.loaded'), pk.loaded),
+    field(t('sp.pk.bw', { u: u() }), pk.bw), field(t('sp.pk.bl', { u: u() }), pk.bl), field(t('sp.pk.aisle', { u: u() }), pk.aisle), field(t('sp.pk.loaded'), pk.loaded), field(t('sp.pk.bayangle'), pk.ba),
     el('div', { className: 'sp-row' }, el('button', { type: 'button', className: 'btn-line', onclick: () => { syncUnits(); refreshPk(); } }, t('sp.refresh')), el('button', { type: 'button', className: 'btn-line', onclick: pkDraw }, t('sp.pk.lay')),
       el('button', { type: 'button', className: 'btn-line', onclick: pkCheck }, t('sp.pk.check'))), pkOut);
 
   // ---------------- notes
   const notes = fold(t('sp.sec.notes'), el('p', { className: 'sp-note' }, t('sp.numbers')), el('p', { className: 'sp-note' }, t('sp.privacy')), ctx.packProblems.length ? el('p', { className: 'sp-warn' }, ctx.packProblems.join('; ')) : '');
 
-  root.append(status, vehicles, run, driveFold, clearance, roundabout, parking, notes);
+  root.append(status, vehicles, run, driveFold, fitFold, groundFold, clearance, roundabout, parking, notes);
   fillVeh(); refreshSources(); refreshObs(); refreshPk();
   // the tests and the lab pass drive the panel through this
-  ctx.ui = { drive: drv, syncUnits, run: doRun, clear: doClear, stamp: stampRun, rbDraw, rbRun, pkDraw, pkCheck, vehSel, pathSel, modeSel, margin, rb, pk, status, range, refresh: () => { syncUnits(); refreshSources(); refreshObs(); refreshPk(); }, fillVeh };
+  ctx.ui = { drive: drv, fit: doFit, fa, fb, fitOut, syncUnits, run: doRun, clear: doClear, stamp: stampRun, rbDraw, rbRun, pkDraw, pkCheck, vehSel, pathSel, modeSel, margin, rb, pk, status, range, refresh: () => { syncUnits(); refreshSources(); refreshObs(); refreshPk(); }, fillVeh };
 }

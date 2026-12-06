@@ -38,7 +38,7 @@ export const SOURCE = {
    "sha256": "35cf8197da812c85e40d57891b35c94187569ed474a2dac813ce5090dafcd35c"
   }
  ],
- "licence": "ISO Customer Licence Agreement, https://www.iso.org/terms-conditions-licence-agreement.html#Customer-Licence ; the XSD files are not redistributed here",
+ "licence": "ISO Customer License Agreement, https://www.iso.org/terms-conditions-licence-agreement.html#Customer-Licence ; the XSD files are not redistributed here",
  "builtBy": "tools/buslab/build-v2g-grammar.mjs"
 };
 export const SETS = {"iso20_ac":["urn:iso:std:iso:15118:-20:CommonMessages","urn:iso:std:iso:15118:-20:CommonTypes","urn:iso:std:iso:15118:-20:AC","http://www.w3.org/2000/09/xmldsig#"],"iso20_dc":["urn:iso:std:iso:15118:-20:CommonMessages","urn:iso:std:iso:15118:-20:CommonTypes","urn:iso:std:iso:15118:-20:DC","http://www.w3.org/2000/09/xmldsig#"],"iso20_acdp":["urn:iso:std:iso:15118:-20:CommonMessages","urn:iso:std:iso:15118:-20:CommonTypes","urn:iso:std:iso:15118:-20:ACDP","http://www.w3.org/2000/09/xmldsig#"],"iso20_wpt":["urn:iso:std:iso:15118:-20:CommonMessages","urn:iso:std:iso:15118:-20:CommonTypes","urn:iso:std:iso:15118:-20:WPT","http://www.w3.org/2000/09/xmldsig#"]};

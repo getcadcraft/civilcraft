@@ -2,7 +2,7 @@
 title: Stín, solární výnos a venkovní komfort
 summary: Studujte stín, který vaše hmoty budov vrhají během dne nebo roční doby, sledujte jeho animaci, spočítejte, kolik elektřiny by solární panely na střechách a stěnách vyrobily za typický rok, zjistěte, jak komfortní je ulice vedle budovy (UTCI), a získejte orientační údaj o komfortu pěšího větru.
 keywords: studie stínu, stín, hodiny slunce, animace, solární, PV, fotovoltaika, panely, výnos, kWh, EPW, soubor počasí, UTCI, tepelný komfort, venkovní komfort, tepelná zátěž, vítr
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Sekce **Prostředí** sídlí pod **Hodiny slunce** ve **Vlastnostech** hmoty. Používá hmoty, které jste nakreslili, jako budovy.

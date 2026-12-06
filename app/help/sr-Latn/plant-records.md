@@ -2,7 +2,7 @@
 title: Zapisi biljaka, sorte i navedene veličine
 summary: Spisak biljaka vašeg projekta kao tabela: sorte, navedene veličine (kontejner, korenov balon, obim, čisto stablo), gustina, napomene o specifikaciji, CSV ulaz i izlaz; svaka postavljena biljka navodi veličinu; simboli biljaka po razmeri i vaši sopstveni simboli i 3D modeli.
 keywords: tabela biljaka, baza biljaka, sorta, varijetet, navedena veličina, kontejner, korenov balon, koren bez zemlje, obim, čisto stablo, gustina, biljke po kvadratnom metru, specifikacija, napomene specifikacije, simbol biljke, blok, sopstveni simbol, 3D biljka, nivo detalja, razmera
-from: 12251beb
+from: 45a1647d
 ---
 
 Otvorite {{ui:Tabela biljaka}} iz menija {{ui:Više}} grupe Uređenje ili iz odeljka Biljke. Svaki red je zapis biljke u sopstvenom spisku ovog projekta (zapis iz spiska biljaka se kopira kada ga dodate). Svaka izmena se proverava kao uvezena datoteka i jedan je korak {{ui:Opozovi}}.

@@ -2,7 +2,7 @@
 title: Landskabsark
 summary: Beplantnings-, planerings- og vandingsplaner med deres forklaringer og et detaljeark med murssnit, opbygninger af belægning og trin, som én PDF fra CivilCraft's egne ark.
 keywords: landskabsark, beplantningsplan, planeringsplan, vandingsplan, forklaring, planteliste, detaljer, murssnit, belægningsdetalje, trin, pdf, plot, udskriv, tegningssæt
-from: 985bade6
+from: 7cba668c
 ---
 
 Landskab › Mere › {{ui:Landskabsark…}} laver én PDF med de ark, du sætter kryds ved:

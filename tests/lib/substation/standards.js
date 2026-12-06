@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file: citations as written (standards, public sources, tables and pages) and the English source of the engine's notes; the panel reads the notes by id from the add-on's lang (substation.unread.*) */
 /**
  * standards.js — every number this engine takes from a standard, with the standard, the clause or table, and WHERE IT WAS READ (0.12 EC.13).
  * DOM-free. Nothing here was read in the standard itself: each value was read in a named public source that quotes it, so every entry says

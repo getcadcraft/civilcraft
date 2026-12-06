@@ -76,6 +76,17 @@ $__more = [
         ['gis-table', Lang::t('gist.tb'), Lang::t('gist.tb.title'), '', 'menuitem'],   // 0.9 SU.1080 round 2: attribute table (gis-table-ui.js)
         ['scan-start', Lang::t('scanin.cmd'), Lang::t('scanin.cmd.title'), '', 'menuitem'],   // Super 0.1: Start from a scan (scan-start-ui.js)
         ['feature', Lang::t('toolbar.feature'), Lang::t('toolbar.feature.title'), 'L', 'menuitemcheckbox'],
+        ['fl-trim', Lang::t('flt.cmd.fl-trim'), Lang::t('flt.tip.fl-trim'), '', 'menuitem'],   // 0.13 FX.802: Feature lines command (feature-tools-ui.js)
+        ['fl-extend', Lang::t('flt.cmd.fl-extend'), Lang::t('flt.tip.fl-extend'), '', 'menuitem'],   // 0.13 FX.802: Feature lines command (feature-tools-ui.js)
+        ['fl-break', Lang::t('flt.cmd.fl-break'), Lang::t('flt.tip.fl-break'), '', 'menuitem'],   // 0.13 FX.802: Feature lines command (feature-tools-ui.js)
+        ['fl-join', Lang::t('flt.cmd.fl-join'), Lang::t('flt.tip.fl-join'), '', 'menuitem'],   // 0.13 FX.802: Feature lines command (feature-tools-ui.js)
+        ['fl-reverse', Lang::t('flt.cmd.fl-reverse'), Lang::t('flt.tip.fl-reverse'), '', 'menuitem'],   // 0.13 FX.802: Feature lines command (feature-tools-ui.js)
+        ['fl-terrain', Lang::t('flt.cmd.fl-terrain'), Lang::t('flt.tip.fl-terrain'), '', 'menuitem'],   // 0.13 FX.802: Feature lines command (feature-tools-ui.js)
+        ['fl-group', Lang::t('flt.cmd.fl-group'), Lang::t('flt.tip.fl-group'), '', 'menuitem'],   // 0.13 FX.802: Feature lines command (feature-tools-ui.js)
+        ['fl-offset', Lang::t('flt.cmd.fl-offset'), Lang::t('flt.tip.fl-offset'), '', 'menuitem'],   // 0.13 FX.802: Feature lines command (feature-tools-ui.js)
+        ['fl-slope', Lang::t('flt.cmd.fl-slope'), Lang::t('flt.tip.fl-slope'), '', 'menuitem'],   // 0.13 FX.802: Feature lines command (feature-tools-ui.js)
+        ['fl-long', Lang::t('flt.cmd.fl-long'), Lang::t('flt.tip.fl-long'), '', 'menuitem'],   // 0.13 FX.802: Feature lines command (feature-tools-ui.js)
+        ['fl-team', Lang::t('flt.cmd.fl-team'), Lang::t('flt.tip.fl-team'), '', 'menuitem'],   // 0.13 FX.802: Feature lines command (feature-tools-ui.js)
         ['design-point', Lang::t('dp.tb'), Lang::t('dp.tb.title'), '', 'menuitemcheckbox'],   // 0.12 CV.7: the Design point tool (design-points-ui.js)
         ['point-groups', Lang::t('pg.tb'), Lang::t('pg.tb.title'), '', 'menuitem'],   // 0.12 CV.8: the Point groups dialog (point-groups-ui.js)
         ['sections', Lang::t('toolbar.sections'), Lang::t('toolbar.sections.title'), 'X', 'menuitemcheckbox'],
@@ -87,6 +98,9 @@ $__more = [
         ['corridor-templates', Lang::t('tpl.tb'), Lang::t('tpl.tb.title'), '', 'menuitem'],   // 0.9 SU.1110: corridor templates (templates-ui.js)
         ['terrain-templates', Lang::t('tpl.tb.tt'), Lang::t('tpl.tb.tt.title'), '', 'menuitem'],   // 0.9 WB.6: terrain templates (templates-ui.js)
         ['terrains', Lang::t('tn.tb'), Lang::t('tn.tb.title'), '', 'menuitem'],   // 0.12 SU.2115: terrains built from feature lines, the Terrains explorer (terrains-ui.js)
+        ['feature-groups', Lang::t('fg.tb'), Lang::t('fg.tb.title'), '', 'menuitem'],   // 0.13 FX.777: feature groups (feature-groups-ui.js)
+        ['corridors', Lang::t('co.tb'), Lang::t('co.tb.title'), '', 'menuitem'],   // 0.13 FX.780: corridors as objects (corridors-ui.js)
+        ['offset-alignment', Lang::t('oa.tb'), Lang::t('oa.tb.title'), '', 'menuitem'],   // 0.13 WB.11: offset alignments (offset-alignment-ui.js)
         ['surface-merge', Lang::t('mg.tb'), Lang::t('mg.tb.title'), '', 'menuitem'],   // 0.12 #2167: merge order and clip boundaries (merge-ui.js)
         ['water', Lang::t('wm.tb'), Lang::t('wm.tb.title'), '', 'menuitem'],   // 0.8 LC.16: water mains (water-ui.js)
         ['issues', Lang::t('iss.tb'), Lang::t('iss.tb.title'), '', 'menuitem'],   // 0.10 CV.1: issues and BCF (issues-ui.js)
@@ -98,6 +112,7 @@ $__more = [
         ['eg-earthwork', Lang::t('eg.tb.earthwork'), Lang::t('eg.tb.earthwork.title'), '', 'menuitem'],   // 0.8 round 2 (EG.70 earthwork balancer; eg-ui.js)
         ['eg-route', Lang::t('eg.tb.route'), Lang::t('eg.tb.route.title'), '', 'menuitem'],   // 0.8 round 2 (EG.71 best route; eg-ui.js)
         ['section-lines', Lang::t('sx.su914.line.tb'), Lang::t('sx.su914.line.tb.title'), '', 'menuitem'],   // 0.8 SU.914 rest (round 3): the saved free-section lines (platform-ui.js)
+        ['sample-lines', Lang::t('sl.tb'), Lang::t('sl.tb.title'), '', 'menuitem'],   // 0.13 FX.803: the Sample lines panel (samples-ui.js)
         ['mass-options', Lang::t('mo.tb'), Lang::t('mo.tb.title'), '', 'menuitem'],   // 0.8 EG.58 (round 3): BimCraft's massing options on a parcel (massing-options-ui.js)
         ['solar', Lang::t('solar.tb'), Lang::t('solar.tb.title'), '', 'menuitem'],   // 0.8 EG.15 (round 3): ground solar arrays on terrain (solar-ui.js)
         ['eg-pond', Lang::t('eg.tb.pond'), Lang::t('eg.tb.pond.title'), '', 'menuitem'],   // 0.8 round 2 (EG.12 detention ponds; eg-ui.js)
@@ -160,6 +175,7 @@ $__more = [
                 <hr>
                 <button type="button" role="menuitem" data-cmd="select-all"><?= Lang::e('ui.edit.select_all') ?> <kbd>Ctrl+A</kbd></button>
                 <button type="button" role="menuitem" data-cmd="select-none"><?= Lang::e('ui.edit.select_none') ?> <kbd>Esc</kbd></button>
+                <button type="button" role="menuitem" data-cmd="my-objects"><?= Lang::e('myobj.title') ?></button>
               </div>
             </details>
           <?php endif; ?>
@@ -274,6 +290,10 @@ $__more = [
         <label title="<?= Lang::e('ui.show.grades.title') ?>"><input type="checkbox" data-show="gradeOverlay"> <?= Lang::e('ui.show.grades') ?></label>
         <label><input type="checkbox" data-show="outline"> <?= Lang::e('ui.show.outline') ?></label>
         <label><input type="checkbox" data-show="pipes"> <?= Lang::e('ui.show.pipes') ?></label>
+        <?php /* 0.13 FX.800: the plan's view attributes, saved with the project */ ?>
+        <label title="<?= Lang::e('ui.show.construction.title') ?>"><input type="checkbox" data-show="construction"> <?= Lang::e('ui.show.construction') ?></label>
+        <label title="<?= Lang::e('ui.show.text.title') ?>"><input type="checkbox" data-show="textLabels"> <?= Lang::e('ui.show.text') ?></label>
+        <label title="<?= Lang::e('ui.show.dimensions.title') ?>"><input type="checkbox" data-show="dimensions"> <?= Lang::e('ui.show.dimensions') ?></label>
       </fieldset>
       <div class="cv-legend" data-legend hidden></div>
     </section>
@@ -400,7 +420,10 @@ $__more = [
             <?php /* i18n-ignore: a column-order code */ ?><option value="NEZ">NEZ</option>
             <?php /* i18n-ignore: a column-order code */ ?><option value="ENZ">ENZ</option>
           </select>
+          <label for="cv-imp-second" data-imp-second-label hidden><?= Lang::e('ui.imp.second') ?></label>
+          <select id="cv-imp-second" class="cv-select" data-imp-second hidden aria-describedby="cv-imp-second-note"></select>
         </div>
+        <p class="cv-note" id="cv-imp-second-note" data-imp-second-note hidden><?= Lang::e('ui.imp.second.note') ?></p>
         <p class="cv-note" data-imp-summary></p>
         <div class="cv-imp-preview" data-imp-preview></div>
         <div data-imp-bad></div>
@@ -433,6 +456,7 @@ $__more = [
         </div>
         <p class="cv-note"><?= Lang::e('ui.dwg.note2') ?></p>
         <label class="cv-check" data-dwg-map-row hidden><input type="checkbox" data-dwg-map checked> <?= Lang::e('map.out.dwg') ?></label>
+        <label class="cv-check" title="<?= Lang::e('ui.out.cons.title') ?>"><input type="checkbox" data-include-cons> <?= Lang::e('ui.out.cons') ?></label>
       </div>
       <div class="cv-dlg-foot">
         <button type="button" class="btn-line btn-sm-cc" data-close><?= Lang::e('ui.cancel') ?></button>
@@ -521,6 +545,7 @@ $__more = [
           </select>
         </div>
         <label class="cv-check" data-plot-map-row hidden><input type="checkbox" data-plot-map checked> <?= Lang::e('map.out.pdf') ?></label>
+        <label class="cv-check" title="<?= Lang::e('ui.out.cons.title') ?>"><input type="checkbox" data-include-cons> <?= Lang::e('ui.out.cons') ?></label>
         <p class="cv-note" data-plot-info></p>
       </div>
       <div class="cv-dlg-foot">

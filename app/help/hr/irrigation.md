@@ -2,7 +2,7 @@
 title: Projektiranje navodnjavanja
 summary: Pomoćno sredstvo za izračun, a ne ovjereni projekt: mlaznice, sekundarne cijevi, glavni vod, ventili i kapajuće cijevi na lokaciji; zone pronađene iz cijevi; gubitak tlaka po Hazen–Williamsu, najnepovoljnija mlaznica, protok i tlak prema dovodu, intenzitet oborina, vremena rada, pokrivenost i popis materijala.
 keywords: navodnjavanje, prskalice, sprinkler, raspršivač, rotor, rotacijska mlaznica, pojilica, kapanje, kapajuća cijev, kapaljka, ventil, zona, stanica, upravljačka jedinica, glavni vod, sekundarna cijev, točka priključka, opskrba vodom, tlak, psi, kpa, protok, gpm, gubitak trenja, hazen williams, intenzitet oborina, vrijeme rada, pokrivenost, razmak glava do glave, popis materijala
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

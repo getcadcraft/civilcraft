@@ -25,7 +25,7 @@ const inch = (series, rows, source) => rows.map(([n, w, h]) => ({ name: series +
 
 export const SOURCES = {
   A: 'ISO 216:2007, table 1', B: 'ISO 216:2007, table 2', C: 'ISO 269:1985',
-  ANSI: 'ANSI/ASME Y14.1-2020 (decimal inch sheets)', ARCH: 'architectural sheet sizes (US National CAD Standard, ASME Y14.1 list)',
+  ANSI: 'ANSI/ASME Y14.1-2020 (decimal inch sheets)', ARCH: 'architectural sheet sizes (US National CAD Standard, ASME Y14.1 list)',   // i18n-ignore: citation, as written
 };
 
 export const SIZES = [

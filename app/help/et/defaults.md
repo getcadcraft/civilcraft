@@ -2,7 +2,7 @@
 title: Algväärtused ja kohatäitjad
 summary: Iga väärtus, millega CivilCraft alustab uutes projektides, kuvas, trassides, platsides, koridorides, torustikes, mahtudes ja väljatrükis, ning millised neist on kohatäitjad, mida tuleb asendada.
 keywords: vaikeväärtused, seaded, algväärtused, kohatäitjad, projekteerimiskriteeriumid, standardid, reeglid, eeldused
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraftil ei ole seadete dialoogi ega malli. Need on väärtused, millega asjad alustavad. Väärtused, mis on märgitud **kohatäitjaks**, ei ole võetud ühestki standardist: asenda need oma projekti kriteeriumidega, enne kui tugineda kontrollile või kogusele.

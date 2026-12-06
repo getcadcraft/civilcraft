@@ -2,7 +2,7 @@
 title: Eksport terenu w 3D
 summary: Zapisz to, co pokazuje widok 3D, jako plik GLB lub OBJ dla innych programów 3D, w metrach z osią Y w górę, względem lokalnego punktu początkowego zapisanego w pliku.
 keywords: glb, gltf, obj, eksport 3d, eksport modelu, silnik gry, wizualizacja, przeglądarka 3d, metry, oś y w górę, początek, lokalny początek, układ płaski
-from: 07d23992
+from: 34696380
 ---
 
 Widok 3D eksportuje to, co pokazuje, jako model 3D, który może otworzyć inny program: przeglądarka 3D, modeler, silnik gry lub narzędzie wizualizacji.

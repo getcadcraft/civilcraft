@@ -2,7 +2,7 @@
 title: Provera masa prema zonskim granicama koje unosite
 summary: Unesite povlačenja parcele red po red, ograničenje visine, ravan izloženosti nebu, koeficijent iskorišćenosti i zauzetost, pogledajte dozvoljeni građevinski prostor na planu i pročitajte koje mase krše koje granice.
 keywords: zoniranje, povlačenje, povlačenja, prednje, bočno, zadnje, dozvoljeni prostor, građevinski prostor, ograničenje visine, ravan izloženosti nebu, koeficijent iskorišćenosti, zauzetost, parcela, propis, provera propisa
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft nema zonski propis ugrađen.** Ne poznaje pravila nijednog grada i ne isporučuje njihovu biblioteku. Svaki broj na ovoj stranici unosite vi, iz sopstvenog propisa, i svaki rezultat kaže da je meren prema granicama koje ste uneli. Ovo je način da vidite kako granice parcele oblikuju zgradu, a ne odluka o tome da li je projekat dozvoljen.

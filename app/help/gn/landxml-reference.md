@@ -2,7 +2,7 @@
 title: LandXML: qué se lee y qué se escribe
 summary: Los elementos y atributos de LandXML 1.2 que CivilCraft lee y escribe, elemento por elemento, y todo lo que omite.
 keywords: landxml, xml, cgpoints, superficie, tin, líneas de quiebre, límite, alineación, coordgeom, perfil, profalign, pvi, paracurve, pipenetworks, struct, caño, planfeatures, planfeature, línea de elemento, esquema
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft escribe LandXML 1.2 con el espacio de nombres oficial y la ubicación del esquema. Lee cualquier archivo cuyo elemento raíz sea `LandXML` y toma los elementos de abajo por su nombre (los prefijos de espacio de nombres se ignoran; no se revisa la versión). Su lector XML acepta solo las cinco entidades estándar y las referencias numéricas de caracteres; nunca carga un DTD ni un archivo externo. Para los pasos, ver [Intercambiar LandXML](topic:landxml).

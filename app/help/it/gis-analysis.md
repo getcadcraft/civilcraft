@@ -2,7 +2,7 @@
 title: Analizza i layer GIS
 summary: Buffer, sovrapposizione (interseca, unione, cancella, dissolvi), join spaziale, selezione per attributo e misura dei layer GIS di un progetto, ciascuno come nuovo layer annullabile.
 keywords: gis, analisi, buffer, sovrapposizione, interseca, unione, cancella, ritaglia, dissolvi, join spaziale, join, seleziona per attributo, interrogazione, where, espressione, statistiche, area, lunghezza, perimetro, misura, particelle, servitù, arretramento, shapefile, geopackage, tabella degli attributi
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Una volta che un progetto ha dei layer GIS (vedi [Importa dati GIS](topic:gis-import)), il pulsante **Analizza** nel gruppo GIS (digitare `GISANALYSIS`, `ANALYZE` o `BUFFER`) apre un pannello con cinque schede. Il pannello resta aperto accanto alla pianta, quindi ciò che si seleziona viene disegnato sulla pianta mentre si lavora.

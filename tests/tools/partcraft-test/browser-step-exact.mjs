@@ -63,8 +63,40 @@ export async function run(h) {
       `${schema}: ${d.name} downloaded, a true B-rep (14 advanced faces, 10 cylinders, 1 cone, 22 circles, no facets)`);
     const st = await h.statusText();
     ok(/exact solid/.test(st) && /14 faces/.test(st) && st.includes(schema), `status: ${st}`);
+    ok(!/flat facets|did not match/.test(st), `${schema}: nothing demoted, so the status does not name a problem`);
     if (haveOcp()) { const o = ocp(d.file); ok(o.read && o.valid && o.solids === 1 && o.faces === 14 && Math.abs(o.volume - V) <= 1e-9 * V && Math.abs(o.bbox[5] - 80) < 1e-3, `${schema}: OpenCascade reads a valid solid, 14 faces, volume ${o.volume.toFixed(4)} = 302160π, 80 mm along Z`); }
     else console.log('  skip cadquery-ocp missing: the download is not read back');
+  }
+  // The writer's own demotions are tested in test-step-exact.mjs (a forced bad corner, a void). Here only that the page shows the outcome, in plain words and only when something
+  // was demoted: a second page (service workers blocked, or the route would not see the module) is served step-exact.js with one change, so that it can be told that the
+  // check demoted bodies (window.__pcFakeDemoted).
+  {
+    const { quietInit } = await import('./browser-harness.mjs');
+    const ctx2 = await h.browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true, serviceWorkers: 'block', storageState: await h.ctx.storageState() });
+    await quietInit(ctx2);
+    const p2 = await ctx2.newPage();
+    await p2.route('**/step-exact.js*', async (route) => {
+      const r = await route.fetch();
+      await route.fulfill({ response: r, body: (await r.text()).replace('demoted: demotedNames, check: chk', 'demoted: demotedNames, check: { ...chk, demoted: globalThis.__pcFakeDemoted || chk.demoted }') });
+    });
+    await p2.goto(h.BASE + '/lab/partcraft', { waitUntil: 'networkidle' });
+    await p2.waitForFunction(() => window.partcraft && window.partcraft.regen, null, { timeout: 30000 });
+    await p2.evaluate((t) => window.partcraft.openText(t, 'Flange.partcraft.json'), JSON.stringify(F.flange().part));
+    await p2.evaluate(() => window.partcraft.built());
+    const exportP2 = async () => {
+      await p2.evaluate(() => { const b = document.querySelector('[data-cmd="export-step"]'); b.closest('[role=menu]')?.removeAttribute('hidden'); });
+      await Promise.all([p2.waitForEvent('download', { timeout: 60000 }), p2.evaluate(() => document.querySelector('[data-cmd="export-step"]').click())]);
+      await p2.waitForTimeout(300);
+      return p2.textContent('[data-status]');
+    };
+    for (const [n, want] of [[1, /1 body was written as flat facets: the exact version did not match the part closely enough\./], [2, /2 bodies were written as flat facets: the exact versions did not match the part closely enough\./]]) {
+      await p2.evaluate((k) => { globalThis.__pcFakeDemoted = k; }, n);
+      const st = await exportP2();
+      ok(want.test(st) && /faces on their true surfaces/.test(st), `${n} demoted: the status says so after the face counts: ${st.slice(-170)}`);
+    }
+    await p2.evaluate(() => { globalThis.__pcFakeDemoted = 0; });
+    ok(!/flat facets|did not match/.test(await exportP2()), 'back to nothing demoted: the status is plain again');
+    await ctx2.close();
   }
   const fac = await menuItem('export-step-faceted');
   ok(!fac.disabled, 'STEP (faceted) is still there');

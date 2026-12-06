@@ -2,7 +2,7 @@
 title: LandXML: کیا پڑھا اور لکھا جاتا ہے
 summary: LandXML 1.2 کے ایلیمنٹس اور attributes جو CivilCraft پڑھتا اور لکھتا ہے، ایلیمنٹ کے لحاظ سے، اور وہ سب جو چھوڑ دیا جاتا ہے۔
 keywords: landxml، xml، cgpoints، surface، tin، breaklines، boundary، alignment، coordgeom، profile، profalign، pvi، paracurve، pipenetworks، struct، pipe، planfeatures، planfeature، فیچر لائن، schema
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft LandXML 1.2 لکھتا ہے، سرکاری namespace اور schema location کے ساتھ۔ یہ ہر وہ فائل پڑھتا ہے جس کا روٹ ایلیمنٹ `LandXML` ہو، اور نیچے دیے گئے ایلیمنٹس نام سے لیتا ہے (namespace prefixes نظر انداز ہوتے ہیں؛ ورژن کی جانچ نہیں ہوتی)۔ اس کا XML reader صرف پانچ معیاری entities اور numeric character references قبول کرتا ہے؛ یہ کبھی DTD یا بیرونی فائل لوڈ نہیں کرتا۔ مراحل کے لیے [LandXML کا تبادلہ](topic:landxml) دیکھیں۔

@@ -2,7 +2,7 @@
 title: Məişət axınlarının layihələndirilməsi və kanalizasiyanın yoxlanılması
 summary: Məişət kanalizasiya şəbəkəsinin hər lyukunda daxil olan adamları və sahəni daxil edin; CivilCraft onları şəbəkə üzrə toplayır, zirvə əmsalı və sızma ilə zirvə axını hesablayır və hər borunun tutumunu və sürətini yoxlayır.
 keywords: məişət, kanalizasiya, məişət kanalizasiyası, çirkab su, layihə axını, zirvə axını, zirvə əmsalı, harmon, babbitt, sızma, əhali, adambaşına, dolma faizi, özütəmizləmə, sürət, boru ölçüsünün seçilməsi, layihə vərəqi
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Məişət layihə axınları [boru şəbəkəsi](topic:pipe-network) üzərində işləyir, onun {{ui:Type}} {{ui:Sanitary}} olduqda. Heç nə seçilmədikdə sağ panel **Məişət layihə axınları**nı göstərir, yağış şəbəkəsi isə yağış drenajını göstərir.

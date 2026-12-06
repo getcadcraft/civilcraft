@@ -18,14 +18,21 @@ import { el, css, fold, field, grid, rowsTable, table, badge, note, button, tips
 const fx = (v, dp = 1) => (Number.isFinite(v) ? Number(v).toFixed(dp) : '–');
 
 /** Three published cases to start from (the same ones bin/test-panelcheck.mjs checks). */
-export function exampleState() {
-  const sw = (ch) => [{ name: 'Limit switch', channel: ch, b10d: 50000000, dc: 99 }, { name: 'Safety relay', channel: ch, mttfd: 154.5, dc: 99 }, { name: 'Contactor', channel: ch, b10d: 1369863, dc: 0 }];
-  return clean({ name: 'Example panel',
-    temp: { h: 2000, w: 1440, d: 840, install: 'wall', partitions: 0, ambient: 35, limit: 70, losses: [{ name: 'Circuit breakers', qty: 1, loss: 234 }, { name: 'Busbars', qty: 1, loss: 149 }, { name: 'Bare connections', qty: 1, loss: 68 }, { name: 'Cables', qty: 1, loss: 332 }] },
-    safety: { name: 'Guard door stops the drive', method: 'iso13849', required: 'd', dop: 220, hop: 8, tcycle: 120, subsystems: [{ name: 'Guard switch, relay and contactors', category: '3', ccf: 65, parts: [...sw(1), ...sw(2)],
-      arch: 'D', ccfScore: 20, t1: 87600, t2: 0.125, sff: 99, elements: [{ name: 'Limit switch 1', b10: 10000000, dangerous: 20, dc: 99 }, { name: 'Limit switch 2', b10: 10000000, dangerous: 20, dc: 99 }] }] },
-    sccr: { table: '2018', available: 42, feeder: [{ name: 'Feeder breaker', kind: 'breaker', sccr: 100 }, { name: 'Control circuit protection', kind: 'breaker', sccr: 50 }],
-      branches: [{ name: 'Motor 1', ocpd: 65, limiter: { type: 'fuse', cls: 'CC', amps: 20, ir: 100, available: 100 }, parts: [{ name: 'Contactor', kind: 'controller', sccr: 5 }, { name: 'Overload relay', kind: 'overload', sccr: 5 }] }, { name: 'Motor 2', ocpd: 65, limiter: null, parts: [{ name: 'Starter', kind: 'controller', sccr: 65 }] }] } });
+/* i18n-ignore-start: the English source of the example's names; the page reads them from the add-on's lang (panelcheck.ex.*) when the example is loaded */
+const EX = { panel: 'Example panel', limit: 'Limit switch', relay: 'Safety relay', contactor: 'Contactor', breakers: 'Circuit breakers', busbars: 'Busbars', bare: 'Bare connections', cables: 'Cables',
+  guard: 'Guard door stops the drive', subsystem: 'Guard switch, relay and contactors', limit1: 'Limit switch 1', limit2: 'Limit switch 2', feeder: 'Feeder breaker', control: 'Control circuit protection',
+  motor1: 'Motor 1', motor2: 'Motor 2', overload: 'Overload relay', starter: 'Starter' };
+/* i18n-ignore-end */
+/** `tr(key)` (optional) gives the page's word for an example name ('ex.panel' …); without it, or for a key it lacks, the English above is used. */
+export function exampleState(tr) {
+  const w = (k) => { const v = typeof tr === 'function' ? tr('ex.' + k) : ''; return v && !/^panelcheck\.ex\./.test(v) ? v : EX[k]; };
+  const sw = (ch) => [{ name: w('limit'), channel: ch, b10d: 50000000, dc: 99 }, { name: w('relay'), channel: ch, mttfd: 154.5, dc: 99 }, { name: w('contactor'), channel: ch, b10d: 1369863, dc: 0 }];
+  return clean({ name: w('panel'),
+    temp: { h: 2000, w: 1440, d: 840, install: 'wall', partitions: 0, ambient: 35, limit: 70, losses: [{ name: w('breakers'), qty: 1, loss: 234 }, { name: w('busbars'), qty: 1, loss: 149 }, { name: w('bare'), qty: 1, loss: 68 }, { name: w('cables'), qty: 1, loss: 332 }] },
+    safety: { name: w('guard'), method: 'iso13849', required: 'd', dop: 220, hop: 8, tcycle: 120, subsystems: [{ name: w('subsystem'), category: '3', ccf: 65, parts: [...sw(1), ...sw(2)],
+      arch: 'D', ccfScore: 20, t1: 87600, t2: 0.125, sff: 99, elements: [{ name: w('limit1'), b10: 10000000, dangerous: 20, dc: 99 }, { name: w('limit2'), b10: 10000000, dangerous: 20, dc: 99 }] }] },
+    sccr: { table: '2018', available: 42, feeder: [{ name: w('feeder'), kind: 'breaker', sccr: 100 }, { name: w('control'), kind: 'breaker', sccr: 50 }],
+      branches: [{ name: w('motor1'), ocpd: 65, limiter: { type: 'fuse', cls: 'CC', amps: 20, ir: 100, available: 100 }, parts: [{ name: w('contactor'), kind: 'controller', sccr: 5 }, { name: w('overload'), kind: 'overload', sccr: 5 }] }, { name: w('motor2'), ocpd: 65, limiter: null, parts: [{ name: w('starter'), kind: 'controller', sccr: 65 }] }] } });
 }
 
 export function mountPanel(root, host) {
@@ -38,6 +45,7 @@ export function mountPanel(root, host) {
   const say = (text, bad = false) => { status.textContent = text || ''; status.className = 'ecp-note' + (bad ? ' ecp-err' : ''); };
   const outTemp = el('div', { 'data-ecp-out': 'temp' }), outSafety = el('div', { 'data-ecp-out': 'safety' }), outSccr = el('div', { 'data-ecp-out': 'sccr' }), outCites = el('div', { 'data-ecp-out': 'cites' });
   const srcName = (c) => SOURCES[c.src] + ', ' + c.at;
+  const citeWhat = (c) => { const v = t('cite.' + c.id); return v === 'panelcheck.cite.' + c.id ? c.what : v; };   // what a value is: the page's words by cite id, else the English of data.js
 
   function compute() {
     const T = state.temp;
@@ -124,7 +132,7 @@ export function mountPanel(root, host) {
     for (const r of [res.temp, res.safety, res.sccr]) for (const c of (r && r.cites) || []) seen.set(c.id, c);
     outCites.replaceChildren(
       note(t('rep.sources.note'), 'warn'),
-      seen.size ? table([...seen.values()].map((c) => ({ cells: [c.what, c.std + (c.clause ? ', ' + c.clause : ''), srcName(c), badge(t('rep.unchecked'), 'warn')] })), [t('rep.what'), t('rep.std'), t('rep.readin'), t('rep.mark')]) : note(t('cites.none')));
+      seen.size ? table([...seen.values()].map((c) => ({ cells: [citeWhat(c), c.std + (c.clause ? ', ' + c.clause : ''), srcName(c), badge(t('rep.unchecked'), 'warn')] })), [t('rep.what'), t('rep.std'), t('rep.readin'), t('rep.mark')]) : note(t('cites.none')));
     outCites.setAttribute('data-ecp-cites', String(seen.size));
   }
   function refresh() { compute(); showTemp(); showSafety(); showSccr(); showCites(); save(); return res; }
@@ -243,7 +251,7 @@ export function mountPanel(root, host) {
       ...top,
       fold('cites', t('rep.sources'), isOpen('cites', true), outCites),
       el('div', { className: 'ecp-row' },
-        button(t('act.example'), () => { state = exampleState(); draw(); say(t('done.example')); }, { icon: 'lightbulb', data: 'example' }),
+        button(t('act.example'), () => { state = exampleState(t); draw(); say(t('done.example')); }, { icon: 'lightbulb', data: 'example' }),
         button(t('act.md'), () => { host.download(base() + ' checks.md', reportMd(compute(), host.t), 'text/markdown'); say(t('done.md')); }, { icon: 'file-earmark-text', data: 'md' }),
         button(t('act.csv'), () => { host.download(base() + ' checks.csv', '﻿' + reportCsv(compute(), host.t), 'text/csv'); say(t('done.csv')); }, { icon: 'table', data: 'csv' }),
         button(t('act.save'), () => { host.download(base() + '.panelcheck.json', toText(state), 'application/json'); say(t('done.save')); }, { icon: 'download', data: 'save' }),
@@ -257,7 +265,7 @@ export function mountPanel(root, host) {
   return {
     state: () => clean(state), results: () => res,
     set(next) { state = clean(next); draw(); return res; },
-    example() { state = exampleState(); draw(); return res; },
+    example() { state = exampleState(t); draw(); return res; },
     unmount() { untips(root); root.replaceChildren(); },
   };
 }

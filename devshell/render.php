@@ -71,6 +71,7 @@ if ($edition !== null) Lang::record();   // app-lang-boot.js swaps the English b
 $imports = [];
 foreach ($__manifest['imports'] ?? [] as $spec => $path) $imports[$spec] = $path;
 if (is_file("$__appDir/help/help.js")) $imports['app-help'] = $__build['url'] . 'help/help.js';
+if (is_file("$__appDir/help/help.en.js")) $imports['app-help-en'] = $__build['url'] . 'help/help.en.js';   // 0.13 PERF.60: the lean English index (assets/js/help-panel.js reads it first)
 $__panels = AppBuilds::panels($__build);
 // workspace layouts (0.7 WS.6): the engine is imported as 'cc-workspace'; its modules import each other relatively
 $__wsCfg = AppBuilds::hasWorkspaces($__build) ? AppBuilds::workspaceConfig($__build, $app) : null;
@@ -216,7 +217,7 @@ ob_start();
 </header>
 <?php require "$__appDir/ui.inc"; ?>
 <?php require __DIR__ . '/site/core/components/app-settings.inc'; ?>
-<aside class="help-panel" data-help-panel role="complementary" aria-label="Help" data-os-default="windows"<?= $edition !== null ? ' data-site="' . e($__site) . '"' : '' ?> hidden></aside>
+<aside class="help-panel" data-help-panel role="complementary" aria-label="Help" data-os-default="windows" data-app="<?= e($app['slug']) ?>" data-version="<?= e((string)$__ver) ?>"<?= $edition !== null ? ' data-site="' . e($__site) . '"' : '' ?> hidden></aside>
 <?= Lang::bootTag() ?>
 <?php if ($__editionData !== null): ?>
 <script type="application/json" id="cc-edition"><?= json_embed($__editionData) ?></script>

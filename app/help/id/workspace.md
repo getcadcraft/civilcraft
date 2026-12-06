@@ -2,7 +2,7 @@
 title: Layar, bagian demi bagian
 summary: Tur setiap bilah dan panel di CivilCraft menurut namanya di layar, dari bilah alat sampai bilah status.
 keywords: antarmuka, layar, bilah alat, panel, properti, bilah status, tampilan profil, tata letak, tur, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft memiliki satu layar. Tidak ada tab dan tidak ada layout. Panel samping dapat dipindahkan, diambangkan, atau dijadikan jendela tersendiri: lihat [Menata panel dan memakai monitor kedua](common:arrange-panels). Dari atas ke bawah dan kiri ke kanan:

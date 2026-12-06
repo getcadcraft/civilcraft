@@ -2,7 +2,7 @@
 title: Înregistrări de plante, soiuri și dimensiuni livrate
 summary: Lista proprie de plante a proiectului, ca tabel: soiuri, dimensiuni livrate (recipient, bal de rădăcini, circumferință, trunchi liber), densitate, note de specificație, CSV la intrare și la ieșire; fiecare plantă plasată indică o dimensiune; simboluri de plante după scară și propriile simboluri și modele 3D.
 keywords: tabel de plante, baza de date de plante, soi, varietate, dimensiune livrată, recipient, bal de rădăcini, rădăcină goală, circumferință, trunchi liber, densitate, plante pe metru pătrat, specificație, note de specificație, simbol de plantă, bloc, simbol propriu, plantă 3D, nivel de detaliu, scară
-from: 12251beb
+from: 45a1647d
 ---
 
 Deschideți {{ui:Tabel plante}} din meniul {{ui:Mai multe}} al grupului Peisaj sau din secțiunea Plante. Fiecare rând este o înregistrare de plantă din lista proprie a acestui proiect (o înregistrare din lista de plante este copiată atunci când o adăugați). Fiecare modificare este verificată ca un fișier importat și constituie un singur pas de anulare.

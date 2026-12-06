@@ -2,7 +2,7 @@
 title: Analiza straturilor GIS
 summary: Zonă tampon, suprapunere (intersectare, reuniune, ștergere, dizolvare), îmbinare spațială, selectare după atribut și măsurarea straturilor GIS dintr-un proiect, fiecare ca strat nou pe care îl puteți anula.
 keywords: gis, analiză, analysis, zonă tampon, buffer, suprapunere, overlay, intersectare, reuniune, ștergere, decupare, dizolvare, îmbinare spațială, join, selectare după atribut, interogare, where, expresie, statistici, arie, lungime, perimetru, măsurare, parcele, servitute, retragere, shapefile, geopackage, tabel de atribute
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Odată ce un proiect are straturi GIS (vezi [Importul datelor GIS](topic:gis-import)), butonul **Analiză** din grupul GIS (tastat `GISANALYSIS`, `ANALYZE` sau `BUFFER`) deschide un panou cu cinci file. Panoul rămâne deschis lângă plan, astfel încât ce selectați este desenat pe plan în timp ce lucrați.

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file: example data kept in English as stored (textbook trees, citations as written, the sample's English fallbacks); a person reads them through the key lookups below: localizeTree() and w() in sampleProject() */
 /**
  * examples.js — published fault trees to start from and to check the solver against (0.12 EC.22), and a small sample safety file.
  *
@@ -39,6 +40,16 @@ export const TEST_TREE_MONOPROPELLANT = {
   events: { E1: { p: 2e-4 }, E2: { p: 2e-4 }, E3: { p: 3e-3 }, E4: { p: 3e-3 }, E5: { p: 3e-3 }, E6: { p: 2e-2 }, E7: { p: 1e-2 }, E8: { p: 5e-5 } },
   published: { cutSetP: { 'E6,E7': 2.0e-4, 'E5,E7': 3.0e-5, 'E6,E8': 1.0e-6, 'E1,E3': 6.0e-7, 'E1,E4': 6.0e-7, 'E5,E8': 1.5e-7, 'E1,E2': 4.0e-8 }, topPrinted: 2.3e-4, topKind: 'rare-event sum, printed to two digits' },
 };
+
+/** A textbook tree worded for the page's language: `t` looks up safety.example.<id>.<name|short|node.ID|event.ID>; a missing key keeps the stored English. */
+export function localizeTree(ex, t = (k) => k) {
+  const w = (k, d) => { const key = 'safety.example.' + ex.id + '.' + k; const s = t(key); return s === key ? d : s; };
+  return {
+    short: w('short', ex.short), name: w('name', ex.name),
+    nodes: ex.nodes.map((n) => (n.text ? { ...n, text: w('node.' + n.id.toLowerCase(), n.text) } : { ...n })),
+    events: ex.events.map((e) => ({ ...e, text: w('event.' + e.id.toLowerCase(), e.text) })),
+  };
+}
 
 /** A small safety file of our own to look around in. `t` words the texts (panel: the add-on's language file). */
 export function sampleProject(t = (k) => k) {

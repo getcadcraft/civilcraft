@@ -18,7 +18,7 @@
 import { t } from './i18n.js';
 import { fixed } from './units.js';
 import { floatPanel } from './float-panel.js';
-import { cleanFilter, cleanMatch, hasConditions, matchingIds, newMembers, describeMatch, addByFilters, updateTerrain, exportFilters, importFilters, MAX_FILTERS } from './terrain-filters.js';
+import { cleanFilter, cleanMatch, hasConditions, matchingIds, matchingObjects, newMembers, describeMatch, addByFilters, updateTerrain, exportFilters, importFilters, MAX_FILTERS } from './terrain-filters.js';
 
 const LIB = 'cc-civil-tn-filters';
 const libGet = () => { try { const a = JSON.parse(localStorage.getItem(LIB) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
@@ -30,6 +30,7 @@ export function createFilters(ctx) {
   const filters = () => P().state.terrainFilters || [];
   const feats = () => P().state.features || [];
   const terrains = () => P().state.terrains || [];
+  const objs = () => (P().designObjects ? P().designObjects() : []);   // 0.13 FX.778: the design objects a filter can pick
   let dlg = null, fp = null, off = null, target = null, draft = null, flash = null, heard = null;
   const used = new Set();   // filters ticked for "Add"
 
@@ -42,6 +43,8 @@ export function createFilters(ctx) {
     const f = feats(), all = new Map(filters().map((x) => [x.id, x]));
     const got = new Set(), fresh = new Set();
     for (const id of ids) { const x = all.get(id); if (!x) continue; const m = matchingIds(x.match, f); m.forEach((l) => got.add(l)); newMembers(tn, m).forEach((l) => fresh.add(l)); }
+    const haveO = new Set((tn.objects || []).map((o) => o.kind + ':' + o.id));
+    for (const id of ids) { const x = all.get(id); if (!x) continue; for (const o of matchingObjects(x.match, objs())) { got.add(o.kind + ':' + o.id); if (!haveO.has(o.kind + ':' + o.id)) fresh.add(o.kind + ':' + o.id); } }
     return { matched: got.size, added: fresh.size };
   }
 
@@ -53,7 +56,7 @@ export function createFilters(ctx) {
     const pv = preview(tn, ids), remembered = ids.every((id) => (tn.filters || []).includes(id));
     if (!pv.added && remembered) return pv.matched ? t('tf.add.nothing', { terrain: tn.name, n: pv.matched }) : t('tf.add.none', { terrain: tn.name });
     let r = null;
-    P().change(t('tf.undo.add'), (s) => { r = addByFilters(s, tnId, ids); });
+    P().change(t('tf.undo.add'), (s) => { r = addByFilters(s, tnId, ids, objs()); });
     ctx.changed?.();
     return pv.matched ? t('tf.add.done', { n: r.added.length, terrain: tn.name, m: r.matched }) : t('tf.add.none', { terrain: tn.name });
   }
@@ -64,7 +67,7 @@ export function createFilters(ctx) {
     const pv = preview(tn, ids);
     if (!pv.added) return t('tf.update.nothing', { terrain: tn.name, n: pv.matched });
     let r = null;
-    P().change(t('tf.undo.update'), (s) => { r = updateTerrain(s, tn.id); });
+    P().change(t('tf.undo.update'), (s) => { r = updateTerrain(s, tn.id, objs()); });
     ctx.changed?.();
     return t('tf.update.done', { n: r.added.length, terrain: tn.name });
   }
@@ -133,12 +136,12 @@ export function createFilters(ctx) {
   // ------------------------------------------------------------------ the panel
   function row(f) {
     const tn = terrains().find((x) => x.id === target);
-    const n = matchingIds(f.match, feats()).length, pv = tn ? preview(tn, [f.id]) : null;
+    const n = matchingIds(f.match, feats()).length + matchingObjects(f.match, objs()).length, pv = tn ? preview(tn, [f.id]) : null;
     const cb = el('input', { type: 'checkbox', checked: used.has(f.id), 'data-tf-use': f.id, 'aria-label': t('tf.use', { name: f.name }) });
     cb.addEventListener('change', () => { if (cb.checked) used.add(f.id); else used.delete(f.id); render(); });
     return el('li', { className: 'cv-tf-row', 'data-tf-row': f.id },
       cb,
-      el('div', { className: 'cv-grow' }, el('div', { className: 'cv-tn-name' }, f.name), el('div', { className: 'cv-note', 'data-tf-desc': f.id }, describeMatch(f.match, t, fmt)),
+      el('div', { className: 'cv-grow' }, el('div', { className: 'cv-tn-name' }, f.name), el('div', { className: 'cv-note', 'data-tf-desc': f.id }, describeMatch(f.match, t, fmt, objs())),
         el('div', { className: 'cv-note', 'data-tf-count': f.id }, t('tf.count', { n, count: n }) + (pv ? ' · ' + t('tf.count.new', { n: pv.added, terrain: tn.name }) : ''))),
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tf-edit': f.id, onclick: () => { draft = { id: f.id, name: f.name, match: JSON.parse(JSON.stringify(f.match)) }; render(); } }, t('tf.edit')),
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tf-delete': f.id, 'aria-label': t('tf.delete.of', { name: f.name }), onclick: () => remove(f) }, t('tf.delete')));
@@ -169,15 +172,62 @@ export function createFilters(ctx) {
     return el('div', { className: 'cv-tf-editor', 'data-tf-editor': '' },
       el('div', { className: 'cv-tn-glabel' }, t(d.id ? 'tf.editor.edit' : 'tf.editor.new')),
       text('data-tf-name', d.name, t('tf.f.name'), (v) => { d.name = v; }),
+      objectsBox(m),
       text('data-tf-tag', m.tag, t('tf.f.tag'), (v) => { m.tag = v; }), check('data-tf-tag-exact', m.tagExact, t('tf.f.exact'), (v) => { m.tagExact = v; }),
       text('data-tf-text', m.text, t('tf.f.text'), (v) => { m.text = v; }), check('data-tf-text-exact', m.textExact, t('tf.f.exact'), (v) => { m.textExact = v; }),
       el('div', { className: 'cv-tf-z' },
         text('data-tf-zmin', m.zMin ?? '', t('tf.f.zmin'), (v) => { m.zMin = v.trim() === '' ? null : Number(v); }), text('data-tf-zmax', m.zMax ?? '', t('tf.f.zmax'), (v) => { m.zMax = v.trim() === '' ? null : Number(v); })),
+      objectFields(m),
       el('label', { className: 'cv-tf-f' }, el('span', {}, t('tf.f.area')), sel), ...parts.filter(Boolean),
       el('p', { className: 'cv-note' }, t('tf.editor.note')),
       el('div', { className: 'cv-actions' },
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tf-save': '', onclick: save }, t('tf.save')),
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tf-cancel': '', onclick: () => { draft = null; render(); } }, t('tf.cancel'))));
+  }
+  /** 0.13 FX.799: the "Objects" box: every pad, feature group, corridor and closed design line in the drawing, a tick each. The ticks are kept by id
+   *  (a renamed object follows; a deleted one just stops matching). */
+  function objectsBox(m) {
+    const all = objs(), key = (o) => o.kind + ':' + o.id;
+    const ticked = new Set(m.object?.ids || []);
+    const store = () => { const ids = [...ticked]; const o = m.object || { kind: '', name: '', exact: false, id: null }; if (ids.length) o.ids = ids; else delete o.ids; m.object = o.kind || o.name || o.id || ids.length ? o : null; };
+    const count = el('span', { className: 'cv-note', 'data-tf-objs-count': '' });
+    const upd = () => { const gone = [...ticked].filter((k) => !all.some((o) => key(o) === k)).length; count.textContent = t('tf.objs.ticked', { n: ticked.size, count: ticked.size }) + (gone ? ' · ' + t('tf.objs.gone', { n: gone, count: gone }) : ''); };
+    const none = el('p', { className: 'cv-note', hidden: true, 'data-tf-objs-nomatch': '' }, t('tf.objs.nomatch'));
+    const items = all.map((o) => {
+      const c = el('input', { type: 'checkbox', checked: ticked.has(key(o)), 'data-tf-obj-pick': key(o), 'aria-label': o.name });
+      c.addEventListener('change', () => { if (c.checked) ticked.add(key(o)); else ticked.delete(key(o)); store(); upd(); });
+      const li = el('li', { className: 'cv-tf-objrow', 'data-tf-obj-row': key(o), 'data-q': (t('tf.obj.kind.' + o.kind) + ' ' + o.name).toLowerCase() }, el('label', { className: 'cv-check' }, c, ' ', el('span', { className: 'cv-note' }, t('tf.obj.kind.' + o.kind)), ' ', o.name));
+      return { li, c, o };
+    });
+    const vis = () => items.filter((x) => !x.li.hidden);
+    const find = el('input', { type: 'search', className: 'cv-input', placeholder: t('tf.objs.search'), 'aria-label': t('tf.objs.search'), 'data-tf-objs-search': '' });
+    find.addEventListener('keydown', (e) => e.stopPropagation());
+    find.addEventListener('input', () => { const q = find.value.trim().toLowerCase(); for (const x of items) x.li.hidden = !!q && !x.li.dataset.q.includes(q); none.hidden = !q || !!vis().length; });
+    const setAll = (on) => { for (const x of vis()) { x.c.checked = on; if (on) ticked.add(key(x.o)); else ticked.delete(key(x.o)); } store(); upd(); };
+    upd();
+    return el('div', { className: 'cv-tf-objs', 'data-tf-objs': '' },
+      el('div', { className: 'cv-tn-glabel' }, t('tf.f.objects')),
+      all.length ? el('div', {}, find,
+        el('div', { className: 'cv-actions' },
+          el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tf-objs-all': '', onclick: () => setAll(true) }, t('tf.objs.all')),
+          el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tf-objs-none': '', onclick: () => setAll(false) }, t('tf.objs.none')), count),
+        el('ul', { className: 'cv-tn-ul cv-tf-objlist', 'data-tf-objs-list': '' }, ...items.map((x) => x.li)), none)
+        : el('p', { className: 'cv-note', 'data-tf-objs-empty': '' }, t('tf.objs.empty')));
+  }
+  /** 0.13 FX.778: "object is ..." picks design objects by kind and name (a pad, a corridor, a feature group, a closed design line). */
+  function objectFields(m) {
+    const kindSel = el('select', { className: 'cv-select', 'data-tf-obj-kind': '', 'aria-label': t('tf.f.objkind') }, el('option', { value: '' }, t('tf.obj.kind.any')), ...['pad', 'corridor', 'group', 'feature'].map((k) => el('option', { value: k }, t('tf.obj.kind.' + k))));
+    kindSel.value = m.object?.kind || '';
+    const name = el('input', { type: 'text', className: 'cv-input', value: m.object?.name || '', maxLength: 120, 'data-tf-obj-name': '' });
+    const exact = el('input', { type: 'checkbox', checked: !!m.object?.exact, 'data-tf-obj-exact': '' });
+    const sync = () => { const ids = m.object?.ids; m.object = kindSel.value || name.value.trim() || ids?.length ? { kind: kindSel.value, name: name.value.trim(), exact: exact.checked, id: null, ...(ids?.length ? { ids } : {}) } : null; };
+    kindSel.addEventListener('change', sync); name.addEventListener('input', sync); exact.addEventListener('change', sync);
+    name.addEventListener('keydown', (e) => e.stopPropagation());
+    return el('div', { className: 'cv-tf-obj', 'data-tf-obj': '' },
+      el('div', { className: 'cv-note' }, t('tf.f.objmore')),
+      el('label', { className: 'cv-tf-f' }, el('span', {}, t('tf.f.objkind')), kindSel),
+      el('label', { className: 'cv-tf-f' }, el('span', {}, t('tf.f.objname')), name),
+      el('label', { className: 'cv-check' }, exact, ' ', t('tf.f.exact')));
   }
   /** Two clicks on the plan make the box. */
   function pickBox() {
@@ -210,8 +260,8 @@ export function createFilters(ctx) {
       tn ? el('p', { className: 'cv-note', 'data-tf-fed': '' }, mine.length ? t('tf.fed', { terrain: tn.name, list: mine.join(', ') }) : t('tf.fed.none', { terrain: tn.name })) : null,
       el('div', { className: 'cv-actions' },
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tf-new': '', onclick: () => { draft = { id: null, name: '', match: cleanMatch({}) }; flash = null; render(); dlg.querySelector('[data-tf-name]')?.focus(); } }, el('i', { className: 'bi bi-plus-lg', 'aria-hidden': 'true' }), ' ', t('tf.new')),
-        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tf-add': '', disabled: !tn || !ticked.length, title: !tn ? t('tf.need.terrain') : !ticked.length ? t('tf.need.filter') : null, onclick: () => say(addTo(target, ticked)) }, t('tf.add', { terrain: tn?.name || '…' })),
-        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tf-update': '', disabled: !tn || !mine.length, title: !tn ? t('tf.need.terrain') : !mine.length ? t('tf.update.nofilters', { terrain: tn.name }) : null, onclick: () => say(update(tn)) }, t('tf.update', { terrain: tn?.name || '…' }))),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tf-add': '', disabled: !tn || !ticked.length, title: !tn ? t('tf.need.terrain') : !ticked.length ? t('tf.need.filter') : null, onclick: () => say(addTo(target, ticked)) }, t('tf.add.btn')),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tf-update': '', disabled: !tn || !mine.length, title: !tn ? t('tf.need.terrain') : !mine.length ? t('tf.update.nofilters', { terrain: tn.name }) : null, onclick: () => say(update(tn)) }, t('tf.update.btn'))),
       filters().length ? el('ul', { className: 'cv-tn-ul cv-tf-list', 'data-tf-list': '' }, ...filters().map(row)) : el('p', { className: 'cv-note', 'data-tf-empty': '' }, t('tf.none')),
       draft ? editor() : null,
       el('div', { className: 'cv-tn-glabel' }, t('tf.g.share')),

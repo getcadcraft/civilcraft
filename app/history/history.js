@@ -82,7 +82,7 @@ export class ChunkHistory {
     const { set, del } = this.diff(state, opts.keys || null);
     if (opts.verify && opts.keys) {   // tests: a hint that missed a change is a bug in the app's adapter
       const all = this.diff(state), miss = [...all.set.keys(), ...all.del].filter((k) => !set.has(k) && !del.has(k));
-      if (miss.length) throw new Error('history hint missed ' + miss.slice(0, 5).join(', ') + (miss.length > 5 ? ' …' : '') + ' (' + label + ')');
+      if (miss.length) throw new Error('history hint missed ' + miss.slice(0, 5).join(', ') + (miss.length > 5 ? ' …' : '') + ' (' + label + ')'); // i18n-ignore: developer assertion
     }
     if (!set.size && !del.size) return null;
     const step = { label, undo: new Map(), redo: new Map(), bytes: 0 };
@@ -191,7 +191,7 @@ export class ChunkHistory {
    * into autosave copies with the rest, and never into undo steps. `str` null drops it. Returns true when it changed.
    */
   setExtra(key, str) {
-    if (!key.startsWith('x:')) throw new Error('An extra chunk key starts with "x:".');
+    if (!key.startsWith('x:')) throw new Error('An extra chunk key starts with "x:".'); // i18n-ignore: developer assertion
     const was = this.cur.get(key);
     if (str === ABSENT ? was === undefined : was === str) return false;
     this.extras += (str === ABSENT ? -1 : 0) + (was === undefined && str !== ABSENT ? 1 : 0);

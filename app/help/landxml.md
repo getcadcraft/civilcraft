@@ -22,7 +22,7 @@ What becomes what:
 
 | In the file | In CivilCraft |
 |---|---|
-| Units (Imperial or Metric) | The project's **Units** (feet or metres) |
+| Units (Imperial or Metric) | The project's **Units** (feet or meters) |
 | Project name | The project **Name** |
 | CgPoints | The project's points; the description (or code) gives the group |
 | The first TIN surface | The existing ground, used as it is ("Surface (from LandXML)") |
@@ -44,7 +44,7 @@ A surface read from LandXML is not rebuilt when you change point groups or draw 
 
 The file holds:
 
-- **Units**: US survey feet or metres.
+- **Units**: US survey feet or meters.
 - **CgPoints**: every point with its number as the name, its description and its group as the code.
 - **Surfaces**: the existing ground as a TIN, with its breaklines and outer boundary as source data; and, when pads or corridors grade, a second TIN surface named "Proposed".
 - **Alignments**: lines, arcs and clothoid spirals with their stations, each with a profile holding the existing ground sampled along it and the design profile (PVIs and parabolic curves) when it has at least two PVIs.

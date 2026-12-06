@@ -2,7 +2,7 @@
 title: វិភាគស្រទាប់ GIS
 summary: ផ្ទៃព័ទ្ធជុំវិញ (buffer), ការត្រួតគ្នា (intersect, union, erase, dissolve), ការភ្ជាប់តាមទីតាំង, ការជ្រើសរើសតាមគុណលក្ខណៈ និងការវាស់ស្រទាប់ GIS ក្នុងគម្រោង ម្ដងមួយៗជាស្រទាប់ថ្មី ដែលអាចធ្វើវិញបាន។
 keywords: gis, វិភាគ, buffer, overlay, intersect, union, erase, clip, dissolve, spatial join, join, ជ្រើសរើសតាមគុណលក្ខណៈ, query, where, expression, ស្ថិតិ, ផ្ទៃក្រឡា, ប្រវែង, បរិមាត្រ, measure, ដីឡូត៍, easement, setback, shapefile, geopackage, តារាងគុណលក្ខណៈ
-from: a6b2d3f9
+from: b6b76562
 ---
 
 នៅពេលគម្រោងមានស្រទាប់ GIS (សូមមើល [នាំចូលទិន្នន័យ GIS](topic:gis-import)) ប៊ូតុង **វិភាគ** ក្នុងក្រុម GIS (វាយ `GISANALYSIS`, `ANALYZE` ឬ `BUFFER`) បើកផ្ទាំងមួយដែលមានផ្ទាំងរងប្រាំ។ ផ្ទាំងនេះនៅបើកក្បែរប្លង់ ដូច្នេះអ្វីដែលអ្នកជ្រើសរើសត្រូវបានគូរលើប្លង់ខណៈពេលអ្នកធ្វើការ។

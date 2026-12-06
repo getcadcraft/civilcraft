@@ -31,12 +31,13 @@
 
 export const RULE_VERSION = 1;
 
+/* i18n-ignore-start: the English source of the qty.rule.* keys (a translated page reads those; the default method's text is these words) */
 const R = (id, gross, deductions, net) => Object.freeze({ id, gross, deductions, net, text: 'Gross: ' + gross + ' Deductions: ' + deductions + ' Net: ' + net });
 const NET = 'gross less deductions, never below zero.';
 
 export const RULES = Object.freeze({
   'wall.side': R('wall.side',
-    'the area of one face of the wall, its length along the centre line times its height (the real face for a wall with a shaped top or base).',
+    'the area of one face of the wall, its length along the center line times its height (the real face for a wall with a shaped top or base).',
     'every door, window and other opening in the wall, its width times its height, each opening once.',
     NET),
   'floor': R('floor',
@@ -52,6 +53,7 @@ export const RULES = Object.freeze({
     'every cut-out inside that outline, each once.',
     NET),
 });
+/* i18n-ignore-end */
 
 export function ruleText(id) { return RULES[id]?.text || ''; }
 

@@ -2,7 +2,7 @@
 title: Erkin shakldagi obyektlar
 summary: Boshqa ilovada yaratilgan shaklni (STL, OBJ yoki kutubxona elementi) saytga olib keling; u yerga qoʻyiladi yoki unga kesib kiritiladi, uning hajmi, maydoni va asosi xuddi qolgan narsalar kabi hisoblanadi.
 keywords: erkin shakl, maxsus obyekt, haykal, gulli idish, oʻrindiq, mesh, stl, obj, kutubxona elementi, relyefga moslashuvchan, yer boʻylab ergashish, yerga kesish, miqdorlar, hajm, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Bir martalik xususiyat (gulli idish, oʻrindiq devori, haykal, oʻynoq tepalik) ModelCraft yoki PartCraft da yaratilib, shu yerga joylanishi mumkin, shunda u xuddi hamma narsa kabi bir modelda va jadvallarda boʻladi.

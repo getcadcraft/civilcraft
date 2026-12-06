@@ -2,7 +2,7 @@
 title: Seznam rastlin
 summary: Približno 420 pogostih rastlin zmernega in sredozemskega pasu z velikostmi, odpornostjo, svetlobo in vodo, iskanje v poljubnem jeziku ter lasten seznam, shranjen s projektom.
 keywords: seznam rastlin, zbirka rastlin, vrste, botanično ime, splošno ime, paleta rastlin, seznam drevesnice, pas odpornosti, csv, uvoz rastlin, izvoz rastlin, moje rastline, seznam dreves, seznam grmovnic, knjižnica rastlin
-from: 7ed09e7e
+from: 5c604cab
 ---
 
 Razdelek **Rastline** na levi plošči navaja vsako rastlino, ki jo lahko postavite. Kliknite eno, da vidite njene velikosti in da postane rastlina, ki jo uporabljata {{ui:Plant}}, {{ui:Bed}} in {{ui:Hedge}}.

@@ -2,7 +2,7 @@
 title: Biyo-mareenada: cadaadisyo, socodyo iyo socodka dabka
 summary: Ku sawir shabakad cadaadis oo ah isku-xirka, tangiyada, tuubooyinka, bamba iyo faalfaha hoos u dhigga cadaadiska ee sawirka; CivilCraft wuxuu xisaabinayaa madaxa, cadaadisyada iyo socodyada (Hazen–Williams, shabakado wareegan), socodka la heli karo dab, iyo maalin baahi. Shaqo shaybaar ah; natiijo kasta waxay u baahan tahay hubin injineer.
 keywords: biyo, biyo-mareen, shabakadda biyaha, shabakad cadaadis, tuubo cadaadis, shabakad wareegan, hazen-williams, c factor, head loss, cadaadis hadhay, socodka dabka, hidrant, baahi, isku-xir, tanki, bamb, qaabka bambka, faalfo hoos u dhige cadaadiska, prv, faalfo hoos u dhac, muddada kala duwan, epanet, inp, xawaare
-from: df46bf6d
+from: e698139e
 ---
 
 Biyo-mareenadu waa dhinaca cadaadiska ee goobta: tuubooyin mar walba buuxsamay, oo biyaha lagu riixayo kaydka, tanki ama bamb. CivilCraft wuxuu xisaabinayaa madaxa iyo cadaadiska isku-xirka kasta, iyo socodka tuubo kasta, oo ay ku jiraan shabakadaha wareegan halkaas oo biyuhu ku leeyihiin wadooyin ka badan. Waxay ku jirtaa shaybaarka inta la hubinayo.

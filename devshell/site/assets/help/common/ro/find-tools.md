@@ -2,7 +2,7 @@
 title: Găsirea unui instrument sau a unei setări
 summary: Apăsați Ctrl+K și scrieți câteva litere pentru a rula orice instrument, a schimba o setare sau a deschide un subiect de ajutor.
 keywords: găsire, căutare, paletă de comenzi, deschidere rapidă, rulare comandă, ctrl k, cmd k, instrument, setare, scurtătură
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Fiecare aplicație are o casetă de căutare pentru instrumentele, setările și acest ajutor. Nu trebuie să știți unde se află un instrument în bara de instrumente.

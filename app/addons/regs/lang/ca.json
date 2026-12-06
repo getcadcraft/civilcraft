@@ -106,6 +106,8 @@
   "regs.auth.community": "Comunitat",
   "regs.where.egress": "Porta d'evacuació",
   "regs.where.guard": "Protecció",
+  "regs.where.door": "Porta",
+  "regs.where.ramp": "Rampa",
   "regs.sheet.button": "Full de resum del codi",
   "regs.sheet.title": "Resum del codi",
   "regs.sheet.file": "resum del codi",

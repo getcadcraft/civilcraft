@@ -2,7 +2,7 @@
 title: Plantposter, kultivarer og leverede størrelser
 summary: Projektets egen plantesliste som en tabel: kultivarer, leverede størrelser (beholder, rodklump, stammeomkreds, frit stammeparti), tæthed, specifikationsnoter, CSV ind og ud; hver placeret plante angiver en størrelse; plantesymboler efter målestok og dine egne symboler og 3D-modeller.
 keywords: planteliste, plantedatabase, kultivar, sort, leveret størrelse, beholder, rodklump, rodbar, stammeomkreds, frit stammeparti, tæthed, planter pr. kvadratmeter, specifikation, specifikationsnoter, plantesymbol, blok, eget symbol, 3D-plante, detaljeniveau, målestok
-from: 12251beb
+from: 45a1647d
 ---
 
 Åbn {{ui:Planteliste}} fra menuen {{ui:Mere}} i gruppen Landskab, eller fra afsnittet Planter. Hver række er en plantepost i dette projekts egen liste (en post fra plantelisten kopieres ind, når du tilføjer den). Hver redigering kontrolleres på samme måde som en importeret fil, og er ét fortryd-trin.

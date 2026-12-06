@@ -2,7 +2,7 @@
 title: Ēna, saules ražība un komforts ārā
 summary: Pētīt ēnu, ko jūsu ēku masas met dienas vai sezonas laikā, redzēt tās animāciju, aprēķināt, cik elektroenerģijas saules paneļi uz jumtiem un sienām saražotu tipiskā gadā, redzēt, cik komfortabela ir ēkai blakus esošā iela (UTCI), un iegūt orientējošu gājēju vēja komforta novērtējumu.
 keywords: ēnu pētījums, ēna, saules stundas, animācija, saule, PV, fotoelektriskie, paneļi, raža, kWh, EPW, laika fails, UTCI, termiskais komforts, komforts ārā, karstuma slodze, vējš
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Sadaļa **Vide** atrodas zem **Saules stundas** masas **Rekvizītos**. Tā par ēkām izmanto jūsu uzzīmētās masas.

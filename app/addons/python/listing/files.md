@@ -1,0 +1,1 @@
+Reads and saves plain `.py` text files. Writes nothing into drawings or models itself: a script changes the open file only through the app's own tools, so the result saves, plots and exports with the file as if you had done it by hand. The script itself is not kept inside the file yet.

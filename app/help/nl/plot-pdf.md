@@ -2,7 +2,7 @@
 title: Het plan naar PDF plotten
 summary: Alles of het huidige beeld plotten naar een vector-PDF op een standaardblad, op een technische of metrische schaal, in laagkleuren of zwart.
 keywords: plotten, afdrukken, pdf, blad, schaal, papierformaat, plan-blad, publiceren, titelblok, noordpijl, schaalbalk
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} plot het plan naar een vector-PDF op één blad, met een titelstrook, een noordpijl en een schaalbalk. De PDF wordt in de browser gemaakt en gedownload; het gaat niet via het afdrukvenster van de browser.

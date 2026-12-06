@@ -2,7 +2,7 @@
 title: Diseñar una vía férrea
 summary: Hacer de un trazado una vía férrea: transiciones de vía (clotoide, parábola cúbica, Bloss, Helmert, media onda senoidal, senoidal), peralte en cada curva con su peralte de equilibrio, déficit y exceso, límites de peralte y de geometría de vía como avisos, desvíos y cruces de vías por estación, un gálibo barrido a lo largo de la línea, y una vía con rieles, durmientes y un lecho de balasto construida como corredor, en planta, cortes, perfil, 3D y cantidades.
 keywords: vía férrea, riel, ferrocarril, vía, tren, metro, tranvía, peralte, sobreelevación, déficit de peralte, exceso de peralte, peralte de equilibrio, transición, curva de transición, clotoide, parábola cúbica, bloss, helmert, media onda senoidal, coseno, trocha, trocha estándar, trocha ancha, trocha métrica, trocha angosta, durmiente, traviesa, balasto, subbalasto, plataforma, berma, separación de vías, 60E1, 54E1, UIC60, 115RE, 136RE, pendiente del peralte, tasa de variación del peralte, desvío, aguja, cambio, cruce de vías, corazón, número de corazón, talón, curva de cierre, velocidad en desvío, gálibo, gálibo de obra, gálibo cinemático, andén, separación del andén, separación de vías, pendiente, curva vertical, radio mínimo, peralte LandXML
-from: 99de9745
+from: f67a6f13
 ---
 
 Cualquier trazado puede ser una vía férrea. Sus curvas reciben entonces transiciones de vía y un peralte (la sobreelevación de los rieles), y su corredor se construye como vía: rieles sobre durmientes en un lecho de balasto, nivelado en el terreno como una ruta. Se pueden poner desvíos y cruces de vías por estación, y se puede barrer un gálibo a lo largo de la línea y verificarlo contra lo que está al costado de la vía.

@@ -2,7 +2,7 @@
 title: 3D-ala eksportimine USD-na
 summary: Kirjuta 3D-vaate ala (pinnad, jooned, trassid, torud ja mõõdistuspunktid) USD-na tõelises mõõtkavas ja tõeliste koordinaatidega.
 keywords: usd, usda, usdc, usdz, openusd, eksport, 3D, ala, pind, trass, mõõdistuspunktid, koordinaadid, stseeni koost
-from: e7be08ec
+from: 4dc192f0
 ---
 
 3D-vaates kirjutab {{ui:USD}}, mis asub {{ui:GLB}} ja {{ui:OBJ}} kõrval, vaates nähtava USD-vormingus.

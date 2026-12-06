@@ -2,7 +2,7 @@
 title: Izvoz 3D lokacije kao USD
 summary: Zapiši 3D prikaz lokacije (površine, linije, ose trase, cijevi i geodetske tačke) kao USD u stvarnoj razmjeri i stvarnim koordinatama.
 keywords: usd, usda, usdc, usdz, openusd, izvoz, 3d, lokacija, površina, osa trase, geodetske tačke, koordinate, sastavljanje scene
-from: e7be08ec
+from: 4dc192f0
 ---
 
 U 3D prikazu, {{ui:USD}} pored {{ui:GLB}} i {{ui:OBJ}} zapisuje ono što prikaz pokazuje kao USD.

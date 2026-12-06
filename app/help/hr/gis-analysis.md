@@ -2,7 +2,7 @@
 title: Analiziraj GIS slojeve
 summary: Puferiranje, preklapanje (presjek, unija, oduzimanje, stapanje), prostorno spajanje, odabir prema atributu i mjerenje GIS slojeva u projektu, svaki kao novi sloj koji možete poništiti.
 keywords: gis, analiza, puferiranje, preklapanje, presjek, unija, oduzimanje, odsijecanje, stapanje, prostorno spajanje, spajanje, odabir prema atributu, upit, where, izraz, statistika, površina, duljina, opseg, mjerenje, parcele, služnost, udaljenost od građevinske linije, shapefile, geopackage, tablica atributa
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Kad projekt ima GIS slojeve (vidi [Uvoz GIS podataka](topic:gis-import)), gumb **Analiziraj** u grupi GIS (upisuje se `GISANALYSIS`, `ANALYZE` ili `BUFFER`) otvara ploču s pet kartica. Ona ostaje otvorena uz tlocrt, pa se ono što odaberete crta na tlocrtu dok radite.

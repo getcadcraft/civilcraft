@@ -2,7 +2,7 @@
 title: Thumela idatha ye-as-built ye-GIS
 summary: Nikeza izinkomba zokuhlola, ama-contour, ama-alignment, amaphedi, amapayipi nezakhiwo emnyangweni wedolobha noma wesifunda ngama-shapefile, GeoPackage, GeoJSON noma KML, ngamakhoordinethi egridi yohlelo lwephrojekthi.
 keywords: gis, thumela, kml, kmz, google earth, as-built, asbuilt, shapefile, shp, zip, geopackage, gpkg, geojson, amapayipi, izakhiwo, izinsiza, idolobha, isifunda, igridi, umhlaba, epsg, prj
-from: bba4fea5
+from: 4eb97783
 ---
 
 Amadolobha amaningi namazwe acela idatha ye-as-built ngefomethi ye-GIS lapho iphrojekthi iphela: ukuthi amapayipi nezakhiwo zihamba kuphi, amazinga okugcina, umugqa womgwaqo ophakathi. **GIS › Thumela** ibhala okuphethwe yi-CivilCraft njengezingqimba ze-GIS, eyodwa ngohlobo ngalunye lwento.

@@ -2,7 +2,7 @@
 title: Ověřte hmoty proti limitům územního plánu, které zadáte
 summary: Zadejte ústupy pozemku řádek po řádku, limit výšky, rovinu volného výhledu na oblohu, koeficient podlažních ploch a zastavěnost, na plánu si prohlédněte stavební obálku a přečtěte si, které hmoty který limit porušují.
 keywords: územní plán, zoning, ústup, ústupy, přední, boční, zadní, obálka, stavební pole, limit výšky, rovina volného výhledu na oblohu, koeficient podlažních ploch, FAR, zastavěnost, parcela, předpis, kontrola předpisů
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft nemá v sobě žádný stavební předpis.** Nezná pravidla žádného města a nedodává jejich knihovnu. Každé číslo na této stránce zadáváte vy, převzaté z vaší vlastní vyhlášky, a každý výsledek říká, že je měřen proti limitům, které jste zadali. Je to způsob, jak vidět, jak limity pozemku tvarují budovu, a ne rozhodnutí o tom, zda je návrh přípustný.

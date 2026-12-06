@@ -2,7 +2,7 @@
 title: LandXML: kinachosomwa na kuandikwa
 summary: Elementi na sifa za LandXML 1.2 ambazo CivilCraft inasoma na kuandika, kipengele kwa kipengele, pamoja na kila kitu inachokiruka.
 keywords: landxml, xml, cgpoints, uso, tin, mistari ya kuvunja, mpaka, mpangilio wa njia, coordgeom, wasifu, profalign, pvi, paracurve, pipenetworks, struct, bomba, planfeatures, planfeature, mstari wa kipengele, skimu
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft inaandika LandXML 1.2 pamoja na nafasi ya majina rasmi na mahali pa skimu. Inasoma faili lolote ambalo elementi yake ya mzizi ni `LandXML`, na kuchukua elementi zilizo hapa chini kwa jina lao (viambishi vya nafasi za majina vinapuuzwa; toleo halikaguliwi). Kisomaji chake cha XML kinakubali vitambulisho vitano vya kawaida vya herufi na marejeo ya namba za herufi pekee; hakipakii DTD wala faili la nje kamwe. Kwa hatua, ona [Badilishana LandXML](topic:landxml).

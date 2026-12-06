@@ -2,7 +2,7 @@
 title: Prievis a napätie
 summary: Vaše zaťažovacie stavy (teplota, vietor, námraza) a limity napätia, ako CivilCraft vypočíta napätie každého úseku, a tabuľky vešania.
 keywords: prievis, napätie, zaťažovací stav, teplota, vietor, námraza, asymetrická námraza, rozhodujúce pole, ekvivalentné pole, zmena stavu, reťazovka, tabuľka vešania, pevnosť v pretrhnutí, bežné namáhanie
-from: f8876c35
+from: 4552e705
 ---
 
 ## Zaťažovacie stavy a limity

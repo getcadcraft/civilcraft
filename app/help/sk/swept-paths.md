@@ -2,7 +2,7 @@
 title: Vlečné krivky vozidiel
 summary: Prejdite vozidlo s až tromi prívesmi pozdĺž prvkovej čiary alebo osi trasy, dopredu alebo cúvaním, a zistite plochu, ktorú zametá, jeho stopy kolies, riadenie a miesto, kde sa zlomí do uhla.
 keywords: vlečná krivka, odbočovacia trasa, sledovanie vozidla, šablóna odbočenia, návrhové vozidlo, nákladné auto, autobus, príves, náves, cúvanie, zlomenie do uhla, kĺbovanie, uzamknutie riadenia, vybočenie, stopa kolesa, nakladacia rampa, polomer odbočenia
-from: 8caafb8a
+from: b5632960
 ---
 
 Vlečná krivka prejde vozidlom pozdĺž čiary a ukáže plochu, ktorú jeho karoséria prejde. Použite ju na overenie, že nákladné auto zvládne roh, dosiahne nakladaciu rampu alebo zacúva prívesom na miesto bez opustenia dlažby.

@@ -2,7 +2,7 @@
 title: Maghanap ng tool o setting
 summary: Pindutin ang Ctrl+K at mag-type ng ilang letra para patakbuhin ang anumang tool, baguhin ang setting o buksan ang help topic.
 keywords: hanapin, search, command palette, quick open, run command, ctrl k, cmd k, tool, setting, shortcut
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Bawat app ay may search box para sa mga tool nito, mga setting nito at sa help na ito. Hindi mo kailangang malaman kung saan nakalagay ang tool sa toolbar.

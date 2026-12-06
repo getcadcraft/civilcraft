@@ -137,7 +137,7 @@ export function powerlineTools(app) {
     },
     {
       name: 'powerline_results', group: 'read', title: 'An overhead line\'s results',
-      description: 'One line\'s sections (ruling span, governing load case, horizontal tension per case in N), supports (role, loads per case in N, largest equivalent load, strong enough, suggested item, foundation) and spans (length, sag per case, lowest clearance and what it needs), all in metres and N.',
+      description: 'One line\'s sections (ruling span, governing load case, horizontal tension per case in N), supports (role, loads per case in N, largest equivalent load, strong enough, suggested item, foundation) and spans (length, sag per case, lowest clearance and what it needs), all in meters and N.',
       inputSchema: { type: 'object', properties: { line: { type: 'string' } }, required: ['line'], additionalProperties: false },
       run: (a) => {
         const l = findLine(a.line), r = analyse(l), um = unitM(units());
@@ -152,7 +152,7 @@ export function powerlineTools(app) {
     },
     {
       name: 'powerline_checks', group: 'read', title: 'Power-line checks',
-      description: 'Every problem in the project\'s power lines, cables and equipment: missing library data, items not in the library, disconnected cable ends, overloads, voltage drop, tension, clearance, spacing, swing, uplift and strength failures. Values in N, metres, A, %.',
+      description: 'Every problem in the project\'s power lines, cables and equipment: missing library data, items not in the library, disconnected cable ends, overloads, voltage drop, tension, clearance, spacing, swing, uplift and strength failures. Values in N, meters, A, %.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       run: () => {
         const analyses = new Map(S().lines.map((l) => [l.id, analyse(l)]));
@@ -162,7 +162,7 @@ export function powerlineTools(app) {
     },
     {
       name: 'powerline_stringing', group: 'read', title: 'Stringing tables',
-      description: 'One line\'s stringing tables: horizontal tension and sag of every span at each temperature, per section, in still air (project lengths; daN for a metres project, lbf for feet).',
+      description: 'One line\'s stringing tables: horizontal tension and sag of every span at each temperature, per section, in still air (project lengths; daN for a meters project, lbf for feet).',
       inputSchema: { type: 'object', properties: { line: { type: 'string' } }, required: ['line'], additionalProperties: false },
       run: (a) => ({ rows: stringingRows(analyse(findLine(a.line)), { units: units() }), note: AID }),
     },

@@ -2,7 +2,7 @@
 title: Karttatasot suunnitelman alla
 summary: Georeferoitu kuva, karttalaatat, WMS- tai WMTS-palvelin tai karttapalvelu suunnitelman alle kohdealueen taustaksi, internet-asetus, läpinäkyvyys, järjestys ja lähdemerkintä.
 keywords: karttatasot, taustakartta, pohjakartta, taustakuva, ilmakuva, ortokuva, kuvamateriaali, satelliitti, rasteri, maailmatiedosto, pgw, jgw, tfw, wld, geotiff, georeferoitu kuva, xyz, laatat, wms, wmts, getcapabilities, karttapalvelu, rest, mapserver, imageserver, usgs, national map, lähdemerkintä, läpinäkyvyys
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Karttatasot ovat kuvia, jotka piirretään suunnittelun alle: ilmakuva maailmatiedostoineen tai internetin palvelimien karttoja. Ne ovat kohdealueen taustaa vain näytöllä. Ne eivät kuulu PDF-tulosteisiin, DXF- tai DWG-vientiin eikä 3D-näkymään.

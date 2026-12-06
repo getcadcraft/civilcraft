@@ -2,7 +2,7 @@
 title: Frie objekter
 summary: Ta en form laget i et annet program (STL, OBJ eller et bibliotekselement) inn på området; den står på terrenget eller er skåret inn i det, og volumet, arealet og fotavtrykket telles som resten.
 keywords: fritt objekt, egendefinert objekt, skulptur, plantekasse, benk, mesh, stl, obj, bibliotekselement, terrengbevisst, følg terrenget, skjær inn i terrenget, mengder, volum, ifc
-from: ec835f33
+from: a2170692
 ---
 
 En engangsfunksjon (en plantekasse, en sittevegg, en skulptur, en lekehaug) kan lages i ModelCraft eller PartCraft og plasseres her, slik at den står i samme modell og i samme tabeller som alt annet.

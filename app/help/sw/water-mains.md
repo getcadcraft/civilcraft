@@ -2,7 +2,7 @@
 title: Mabomba ya maji: shinikizo, mitiririko na mtiririko wa moto
 summary: Chora mtandao wa shinikizo wa makutano, hifadhi, matangi, mabomba, pampu na vali za kupunguza shinikizo kwenye mpango; CivilCraft inahesabu vichwa, shinikizo na mitiririko (Hazen–Williams, mitandao iliyozunguka), mtiririko unaopatikana kwa moto, na siku moja ya mahitaji. Kipengele cha maabara; kila matokeo yanahitaji ukaguzi wa mhandisi.
 keywords: maji, bomba kuu la maji, usambazaji wa maji, mtandao wa shinikizo, bomba la shinikizo, mtandao uliozunguka, hazen-williams, kipengele cha C, upotevu wa kichwa, shinikizo lililobaki, mtiririko wa moto, hidranti, mahitaji, makutano, hifadhi, tanki, pampu, curve ya pampu, vali ya kupunguza shinikizo, prv, vali ya kukagua, kipindi kilichopanuliwa, epanet, inp, kasi
-from: df46bf6d
+from: e698139e
 ---
 
 Mabomba ya maji ni upande wa shinikizo wa eneo: mabomba yanayojaa kila wakati, maji yakisukumwa na hifadhi, tanki au pampu. CivilCraft inahesabu kichwa na shinikizo kwenye kila makutano na mtiririko kwenye kila bomba, ikiwa ni pamoja na mitandao iliyozunguka ambako maji yana njia zaidi ya moja. Iko kwenye maabara wakati inakaguliwa.

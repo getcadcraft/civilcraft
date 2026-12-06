@@ -98,7 +98,7 @@ export async function bringOver(input, name = '') {
       out.data = d; out.ok = d.entities > 0;
     } else {
       out.summary.push('The file type is not one this step reads (DEXPI .xml, PCF, IFC, CSV or Excel stream tables).');
-      out.problems = tag(name, [{ code: 'bring.unknown', severity: 'error', vars: {}, text: 'The file type was not recognised.' }]);
+      out.problems = tag(name, [{ code: 'bring.unknown', severity: 'error', vars: {}, text: 'The file type was not recognized.' }]);
     }
   } catch (e) {
     const code = e instanceof XmlError || e.code ? 'bring.' + (e.code || 'read') : 'bring.read';

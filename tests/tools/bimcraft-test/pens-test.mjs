@@ -34,6 +34,42 @@ export async function pensMode({ APP }) {
   const sym = text({ walls: [], symbols: [dsym], cut: [], below: [] });
   const sym0 = text({ walls: [], symbols: [{ lines: [[0, 0, 900, 0]] }], cut: [], below: [] });
   ok(sym.includes('0.118 0.282 0.784 RG') && !sym0.includes('0.118 0.282 0.784 RG') && sym.includes('0 G'), 'a door or window keeps its pen weight and colour on paper; the next one is black again');
+  // MW.69: hand-drawn line styles (hand-lines.js) and the per-view store
+  const HL = await import(path.join(APP, 'hand-lines.js'));
+  const seg = [1000, 2000, 6000, 2400], ro = { key: 'plan:G', paper: 1 / 50 };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  for (const h of HL.HAND_KEYS) {
+    ok(same(HL.handPath(seg, h, 1, ro), HL.handPath(seg, h, 1, ro)), h + ': the same line gives the same path');
+    ok(!same(HL.handPath(seg, h, 1, ro), HL.handPath([1000, 2001, 6000, 2400], h, 1, ro)), h + ': a moved line gets another path');
+    ok(!same(HL.handPath(seg, h, 1, ro), HL.handPath(seg, h, 1, { ...ro, key: 'plan:H' })), h + ': another view, another path');
+    ok(same(HL.handPath(seg, h, 0, ro), [[[1000, 2000], [6000, 2400]]]), h + ': strength 0 is the true line');
+    const len = Math.hypot(5000, 400), ux = 5000 / len, uy = 400 / len, H = HL.HANDS[h];
+    const bound = HL.maxDev(h, 1, len / 50) * 50 + 1e-6;
+    let worst = 0, along = 0;
+    for (const pl of HL.handPath(seg, h, 1, ro)) for (const [x, y] of pl) { worst = Math.max(worst, Math.abs((x - 1000) * -uy + (y - 2000) * ux)); const t = (x - 1000) * ux + (y - 2000) * uy; along = Math.max(along, -t, t - len); }
+    ok(worst <= bound && worst > 0, h + ': stays within ' + bound.toFixed(1) + ' mm of the true line (worst ' + worst.toFixed(1) + ')');
+    ok(along <= H.over * 50 + 1e-6, h + ': overshoot at most ' + H.over + ' paper mm');
+    ok(HL.handPath(seg, h, 1, ro).length === (H.second ? 2 : 1), h + ': second pass ' + (H.second ? 'yes' : 'no'));
+  }
+  ok(!same(HL.handPath(seg, 'loose', 1, ro), HL.handPath(seg, 'ink', 1, ro)) && !same(HL.handPath(seg, 'steady', 1, ro), HL.handPath(seg, 'loose', 1, ro)), 'the hands differ from each other');
+  const worstMm = (pl, sg, p) => { const L = Math.hypot(sg[2] - sg[0], sg[3] - sg[1]), ux = (sg[2] - sg[0]) / L, uy = (sg[3] - sg[1]) / L; return Math.max(...pl.flat().map(([x, y]) => Math.abs((x - sg[0]) * -uy + (y - sg[1]) * ux))) * p; };
+  const seg4 = seg.map((v) => v * 4), a50 = worstMm(HL.handPath(seg, 'loose', 1, ro)[0] ? HL.handPath(seg, 'loose', 1, ro) : [], seg, 1 / 50), a200 = worstMm(HL.handPath(seg4, 'loose', 1, { key: 'plan:G', paper: 1 / 200 }), seg4, 1 / 200);
+  ok(a50 > 0.2 && a50 <= 1.8001 && a200 > 0.2 && a200 <= 1.8001, 'waver is sized in paper mm: 1:50 worst ' + a50.toFixed(2) + ' mm, 1:200 worst ' + a200.toFixed(2) + ' mm, both under the 1.8 mm cap');
+  ok(HL.handPath([0, 0, 100, 0], 'loose', 1, { key: 'k', paper: 1 / 50 }).length === 1 && HL.handPath([0, 0, 100, 0], 'loose', 1, { key: 'k', paper: 1 / 50 })[0].length === 2, 'a short line (2 paper mm) stays straight');
+  const circ = HL.handArc(0, 0, 3000, 0, Math.PI * 2, 'loose', 1, ro);
+  ok(circ[0].length > 12 && same(circ[0][0], circ[0][circ[0].length - 1]), 'a circle stays closed');
+  ok(HL.handArc(0, 0, 3000, 0, Math.PI / 2, 'loose', 0, ro)[0].every(([x, y]) => Math.abs(Math.hypot(x, y) - 3000) < 1e-6), 'arc, strength 0: on the true arc');
+  ok(HL.handPoly([[0, 0], [4000, 0], [4000, 3000]], true, 'steady', 1, ro).length === 3, 'a closed triangle is three edges');
+  // the store: pens and hand in one text; an older reader sees format + pens only
+  const store = {};
+  const fakeW = { api: { GetLineIDsWithType: () => ({ size: () => 1, get: () => 1 }), GetTypeCodeFromName: () => 1 }, mid: 0, readPset: () => store, upsertPset: (id, n, rows) => { for (const [k, , v] of rows) store[k] = v; } };
+  const vk = 'plan:' + 'A'.repeat(22), vk2 = 'plan:' + 'B'.repeat(22);
+  store[vk] = JSON.stringify({ format: 'cadcraft-viewpens', version: 1, pens: [], hand: { hand: 'pencil', strength: 0.6 } });
+  ok(P.readViewHands(fakeW).get(vk)?.hand === 'pencil' && P.readViewHands(fakeW).get(vk).strength === 0.6, 'the view\'s hand reads back');
+  ok(P.readViewPens(fakeW).size === 0, 'a hand-only view has no pens (an older build ignores the key)');
+  ok(P.copyViewPensIn(fakeW, vk, vk2) > 0 && P.readViewHands(fakeW).get(vk2)?.hand === 'pencil', 'a copied view keeps the hand');
+  store[vk] = JSON.stringify({ format: 'cadcraft-viewpens', version: 1, pens: [], hand: { hand: 'bogus', strength: 1 } });
+  ok(!P.readViewHands(fakeW).has(vk), 'an unknown hand reads as ruled');
   console.log(bad ? `\n${bad} failed` : '\nall ok');
   return bad ? 1 : 0;
 }

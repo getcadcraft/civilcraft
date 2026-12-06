@@ -2,7 +2,7 @@
 title: Flexa i tensió
 summary: Els vostres casos de càrrega (temperatura, vent, glaçada) i els límits de tensió, com CivilCraft calcula la tensió de cada secció, i les taules de tesat.
 keywords: flexa, tensió, cas de càrrega, temperatura, vent, glaçada, glaçada asimètrica, vany de referència, vany equivalent, canvi d'estat, catenària, taula de tesat, resistència a la ruptura, tensió quotidiana
-from: f8876c35
+from: 4552e705
 ---
 
 ## Casos de càrrega i límits

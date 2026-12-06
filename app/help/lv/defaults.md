@@ -2,7 +2,7 @@
 title: Sākuma vērtības un vietturi
 summary: Katra vērtība, ar ko CivilCraft sākas jauniem projektiem, attēlojumam, trasēm, platformām, koridoriem, cauruļu tīkliem, tilpumiem un plotiem, un kuras no tām ir vietturi, kas jāaizstāj.
 keywords: noklusējumi, iestatījumi, sākuma vērtības, vietturi, projektēšanas kritēriji, standarti, noteikumi, pieņēmumi
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft nav iestatījumu dialoglodziņa vai veidnes. Šīs ir vērtības, ar kurām lietas sākas. Vērtības, kas atzīmētas kā **vietturis**, nav ņemtas no kāda standarta: pirms paļaujaties uz pārbaudi vai daudzumu, aizstājiet tās ar sava projekta kritērijiem.

@@ -2,7 +2,7 @@
 title: Unidades, estacións e formatos numéricos
 summary: Proxectos en pés e en metros, como se escriben e se escriben as estacións, as pendentes, os taludes, os rumbos, as áreas, os volumes e os tamaños de tubaxe, e o que fai cambiar as unidades.
 keywords: escribir unha lonxitude, aritmética, calculadora, suma, fracción, pés e polgadas, 4+7/16, unidades, pés, pés US, metros, métrico, imperial, formato de estacións, estacionamento, pendente, percentaxe, talude, h:v, rumbo, iardas cúbicas, diámetro
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Unidades do proxecto

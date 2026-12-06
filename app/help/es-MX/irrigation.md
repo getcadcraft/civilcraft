@@ -2,7 +2,7 @@
 title: Diseño de riego
 summary: Herramienta de cálculo, no un diseño sellado: aspersores, ramales, línea principal, válvulas y líneas de goteo en el sitio; zonas detectadas a partir de las tuberías; pérdida de presión por Hazen–Williams, el aspersor de peor caso, caudal y presión frente al suministro, tasas de precipitación, tiempos de riego, cobertura y lista de materiales.
 keywords: riego, aspersor, aspersores, rociador, rotor, boquilla rotatoria, burbujeador, goteo, línea de goteo, emisor, válvula, zona, estación, controlador, línea principal, ramal, punto de conexión, suministro de agua, presión, psi, kpa, caudal, gpm, pérdida por fricción, hazen williams, tasa de precipitación, tiempo de riego, cobertura, aspersor a aspersor, lista de materiales
-from: 7d6342c1
+from: 4392d787
 ---
 
 :::warning

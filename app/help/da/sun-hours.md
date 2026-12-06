@@ -2,7 +2,7 @@
 title: Beregn solens timer på en grund
 summary: Vælg en dag (eller en årstid) og en tidszone, og se timerne med direkte sol på hver væg på hver masse og på jorden rundt om dem, med jorden tegnet på planen og tallene som CSV.
 keywords: sol, soltimer, skygge, solforhold, dagslystimer, facade, væg, årstid, solhverv, jævndøgn, tidszone, sommertid, breddegrad, længdegrad, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Soltimer** tæller de timer med direkte sol, der rammer hver væg på hver bygningsmasse og jorden rundt om dem, på en dag du vælger, eller som et gennemsnit over en årstid. Massene og selve jorden kaster skygge; intet andet gør (ingen træer, ingen naboer du ikke har tegnet). Himmellys, der ikke er direkte sol, tælles ikke med.

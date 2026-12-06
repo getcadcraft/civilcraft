@@ -2,7 +2,7 @@
 title: Zwis i naprężenie
 summary: Twoje przypadki obciążeń (temperatura, wiatr, oblodzenie) i granice naprężeń, sposób, w jaki CivilCraft wylicza naprężenie każdego odcinka, oraz tabele naciągu.
 keywords: zwis, naprężenie, przypadek obciążenia, temperatura, wiatr, oblodzenie, asymetryczne oblodzenie, przęsło miarodajne, przęsło zastępcze, zmiana stanu, łańcznica, tabela naciągu, wytrzymałość na zerwanie, codzienne naprężenie
-from: f8876c35
+from: 4552e705
 ---
 
 ## Przypadki obciążeń i ograniczenia

@@ -2,7 +2,7 @@
 title: Zaslon, del za delom
 summary: Ogled vsake vrstice in podokna aplikacije CivilCraft po njihovih imenih na zaslonu, od orodne vrstice do vrstice stanja.
 keywords: vmesnik, zaslon, orodna vrstica, podokna, lastnosti, vrstica stanja, pogled profila, postavitev, ogled, ui
-from: 76272010
+from: c9c7adb2
 ---
 
 CivilCraft ima en sam zaslon. Zavihkov in postavitev ni. Stranska podokna se lahko premikajo, plavajo ali odprejo v lastnem oknu: glejte [Razporeditev podoknov in uporaba drugega monitorja](common:arrange-panels). Od zgoraj navzdol in z leve proti desni:

@@ -2,7 +2,7 @@
 title: Enerji hattı denetimleri
 summary: CivilCraft'ın her hat ve kablo üzerinde, her zaman güncel olarak yaptığı denetimler: yer açıklıkları, aralıklar, salınım, yukarı kalkma, direk yükleri ve boyutlandırma, armatürler, gergiler, temeller, eksik veriler, bağlantılar, aşırı yükler ve gerilim düşümü.
 keywords: denetimler, açıklık, yer açıklığı, engel, kesişme, faz aralığı, izolatör salınımı, yukarı kalkma, direk yükü, nominal yük, boyutlandırma, temel, gergi, çekme teli, armatür, traversi, gerilim düşümü, aşırı yük, eksik veri, bağlantısız
-from: e6a0da47
+from: 414c878e
 ---
 
 Enerji hatları bölümündeki **Denetimler**, her sorunu listeler: başarısız olanlar kırmızı, uyarılar kehribar renginde. Birine tıklayarak ilgili hattı, direği, kabloyu ya da ekipmanı seçin; çalışma alanı açıkken başarısız direkler ve aralıklar planda kırmızıyla çevrelenir.

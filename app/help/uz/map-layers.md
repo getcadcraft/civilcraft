@@ -2,7 +2,7 @@
 title: Reja ostida xarita qatlamlarini koʻrsatish
 summary: Georeferensli rasm, xarita plitkalari, WMS yoki WMTS server yoki xarita xizmatini maydon konteksti sifatida reja ostiga qoʻying: internet sozlamasi, shaffoflik, tartib va manba belgisi bilan.
 keywords: xarita qatlamlari, asos xaritasi, fon, aerofoto, ortofoto, tasvir, sputnik, rastr, dunyo fayli, pgw, jgw, tfw, wld, geotiff, georeferensli rasm, xyz, plitkalar, slippy map, wms, wmts, getcapabilities, xarita xizmati, rest, mapserver, imageserver, usgs, milliy xarita, manba belgisi, shaffoflik
-from: 32d7718e
+from: 78d2f37f
 ---
 
 Xarita qatlamlari sizning loyihangiz ostida chizilgan rasmlar: dunyo fayli bilan aerofoto yoki internetdagi serverlardan olingan xaritalar. Ular faqat ekrandagi maydon konteksti: PDF chop etishlarda, DXF yoki DWG eksportlarida yoki 3D koʻrinishda **kirmaydi**.

@@ -2,7 +2,7 @@
 title: Ontwerp 'n tuin, van begin tot einde
 summary: Die landskapargitek se tien stappe, van die opmeting tot die gepubliseerde stel, met wat die Landskapwerkruimte vir elk vandag doen en wat dit nog nie doen nie.
 keywords: tutoriaal, deurloop, hoe om, landskapontwerp, tuinontwerp, begin, voorbeeld, monster, stap-vir-stap, opmeting, lynwerk, terrein, beplanting, skedule, blaaie, publiseer, een projek
-from: 87900bf5
+from: 505abd96
 ---
 
 'n Landskapontwerp gaan rond: opmeting, skets, lynwerk, grond, gebiede, peile, beplanting, skedules, blaaie, en weer terug. Dit is die tien stappe, met wat vir elk bestaan. Waar 'n stap 'n gaping het, word dit onder **Nog nie gebou nie** aan die einde genoem, en nie in die stap versteek nie.

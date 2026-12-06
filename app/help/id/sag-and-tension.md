@@ -2,7 +2,7 @@
 title: Lendutan dan tegangan
 summary: Kasus beban Anda (suhu, angin, es) dan batas tegangan, cara CivilCraft menghitung tegangan tiap penampang, serta tabel penarikan.
 keywords: lendutan, tegangan, kasus beban, suhu, angin, es, es asimetris, bentang penentu, bentang ekuivalen, perubahan keadaan, katenari, tabel penarikan, kekuatan putus, tegangan sehari-hari
-from: f8876c35
+from: 4552e705
 ---
 
 ## Kasus beban dan batas

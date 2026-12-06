@@ -17,9 +17,9 @@ import { symbolSvg } from './symbol-sets.js';
 // i18n-ignore-start: English defaults; the same keys live in lang/en.json (words-11)
 const EN = {
   'sym.palette.title': 'Symbols', 'sym.palette.search': 'Search symbols', 'sym.palette.placeholder': 'Search by name or abbreviation', 'sym.palette.close': 'Close the symbol palette',
-  'sym.palette.all': 'All sets', 'sym.palette.favs': 'Favourites', 'sym.palette.favsonly': 'Only favourites', 'sym.palette.none': 'No symbols match.', 'sym.palette.nofavs': 'No favourites yet: press the star on a symbol, or F on the focused one.',
-  'sym.palette.fav.add': 'Add {name} to favourites', 'sym.palette.fav.remove': 'Remove {name} from favourites', 'sym.palette.sets': 'Symbol sets', 'sym.palette.picked': '{name} picked. Click the plan to place it; Esc stops.',
-  'sym.palette.count': '{n} symbols', 'sym.palette.item': '{name}, {category}', 'sym.palette.faved': '{name} added to favourites', 'sym.palette.unfaved': '{name} removed from favourites',
+  'sym.palette.all': 'All sets', 'sym.palette.favs': 'Favorites', 'sym.palette.favsonly': 'Only favorites', 'sym.palette.none': 'No symbols match.', 'sym.palette.nofavs': 'No favorites yet: press the star on a symbol, or F on the focused one.',
+  'sym.palette.fav.add': 'Add {name} to favorites', 'sym.palette.fav.remove': 'Remove {name} from favorites', 'sym.palette.sets': 'Symbol sets', 'sym.palette.picked': '{name} picked. Click the plan to place it; Esc stops.',
+  'sym.palette.count': '{n} symbols', 'sym.palette.item': '{name}, {category}', 'sym.palette.faved': '{name} added to favorites', 'sym.palette.unfaved': '{name} removed from favorites',
 };
 // i18n-ignore-end
 let styled = false;

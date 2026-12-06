@@ -2,7 +2,7 @@
 title: Importér GIS-data
 summary: Hent shapefiles, GeoJSON og GeoPackages ind i et projekt som GIS-lag, placér dem gennem det rigtige koordinatsystem, se deres attributter og brug dem til overfladen.
 keywords: gis, etiketter, mærk objekter, attributter på planen, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, importér, lag, attributter, koordinatsystem, epsg, breddegrad, længdegrad, koter, matrikler, brudlinjer, grænse
-from: f6b235cc
+from: 075a80cb
 ---
 
 Kommuners og amters GIS-afdelinger udleverer stedets kontekst som GIS-filer: matrikler, servitutter, højdekurver, forsyningsledninger, opmålingspunkter. CivilCraft åbner tre slags af dem som **GIS-lag**, der ligger under dit design på planen.

@@ -2,7 +2,7 @@
 title: Record delle piante, cultivar e misure fornite
 summary: L'elenco di piante proprio del progetto come tabella: cultivar, misure fornite (contenitore, zolla, circonferenza, fusto libero), densità, note di specifica, CSV in entrata e in uscita; ogni pianta collocata indica una misura; simboli per scala e propri simboli e modelli 3D.
 keywords: tabella piante, banca dati piante, cultivar, varietà, misura fornita, contenitore, zolla, zolla radicale, a radice nuda, circonferenza, fusto libero, densità, piante per metro quadro, specifica, note di specifica, simbolo della pianta, blocco, simbolo proprio, pianta 3D, livello di dettaglio, scala
-from: 12251beb
+from: 45a1647d
 ---
 
 Aprire {{ui:Tabella piante}} dal menu {{ui:Altro}} del gruppo Paesaggio, oppure dalla sezione Piante. Ogni riga è un record di pianta nell'elenco proprio di questo progetto (un record dell'elenco piante viene copiato quando lo si aggiunge). Ogni modifica viene verificata come un file importato, e costituisce un unico passo di annulla.

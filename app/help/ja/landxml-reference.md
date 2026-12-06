@@ -2,7 +2,7 @@
 title: LandXML: 読み書きする内容
 summary: CivilCraft が読み書きする LandXML 1.2 の要素と属性を要素ごとに示し、読み飛ばすものもすべて示します。
 keywords: landxml, xml, cgpoints, surface, tin, breaklines, boundary, alignment, coordgeom, profile, profalign, pvi, paracurve, pipenetworks, struct, pipe, planfeatures, planfeature, フィーチャーライン, スキーマ
-from: ca3cf359
+from: 57ab1281
 ---
 
 CivilCraft は、公式の名前空間とスキーマの場所を付けて LandXML 1.2 を書き出します。ルート要素が `LandXML` であるファイルは、どれでも読み込めます。下記の要素を名前で読み取ります（名前空間の接頭辞は無視され、バージョンは確認されません）。XML リーダーは、5つの標準エンティティと数値文字参照のみを受け付け、DTD や外部ファイルは決して読み込みません。手順は [LandXML のやり取り](topic:landxml) を参照してください。

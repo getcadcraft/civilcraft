@@ -2,7 +2,7 @@
 title: Progib i zatezanje
 summary: Vaši slučajevi opterećenja (temperatura, vjetar, led) i granice zatezanja, kako CivilCraft računa zatezanje svakog presjeka, i tablice zatezanja.
 keywords: progib, zatezanje, slučaj opterećenja, temperatura, vjetar, led, asimetrično opterećenje ledom, mjerodavni raspon, ekvivalentni raspon, promjena stanja, lančanica, tablica zatezanja, prekidna čvrstoća, svakodnevno naprezanje
-from: f8876c35
+from: 4552e705
 ---
 
 ## Slučajevi opterećenja i granice

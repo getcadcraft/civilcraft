@@ -2,7 +2,7 @@
 title: Maishiy loyiha oqimlarini hisoblash va kanalizatsiyani tekshirish
 summary: Maishiy tarmoqning har bir quduqqa kiradigan odamlar va maydonni kiriting; CivilCraft ularni tarmoq boʻylab yigʻadi, choʻqqi oqimini choʻqqilik koeffitsiyenti va infiltratsiya bilan hisoblaydi hamda har bir quvurning sigʻimi va tezligini tekshiradi.
 keywords: maishiy, kanalizatsiya, maishiy kanalizatsiya, chiqindi suv, loyiha oqimi, choʻqqi oqimi, choʻqqilik koeffitsiyenti, harmon, babbitt, infiltratsiya, aholi, odam boshiga, toʻlish foizi, oʻzini tozalash, tezlik, quvur oʻlchami, loyiha varaqi
-from: 73ba197a
+from: 97b04aa7
 ---
 
 Maishiy loyiha oqimlari [quvur tarmogʻi](topic:pipe-network) ustida ishlaydi, uning {{ui:Turi}} si {{ui:Maishiy}} boʻlganda. Hech narsa tanlanmagan boʻlsa, oʻng panel yomgʻir suvi tarmogʻida yomgʻir suvi oqimini koʻrsatgandek, **Maishiy loyiha oqimlari** ni koʻrsatadi.

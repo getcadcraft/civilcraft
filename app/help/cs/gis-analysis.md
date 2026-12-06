@@ -2,7 +2,7 @@
 title: Analýza vrstev GIS
 summary: Zóna okolí (buffer), překryv (průnik, sjednocení, vymazání, rozpuštění), prostorové spojení, výběr podle atributu a měření vrstev GIS v projektu, každé jako nová vrstva, kterou lze vrátit zpět.
 keywords: gis, analýza, buffer, zóna okolí, překryv, průnik, sjednocení, vymazání, oříznutí, rozpuštění, prostorové spojení, spojení, výběr podle atributu, dotaz, where, výraz, statistika, plocha, délka, obvod, měření, parcely, věcné břemeno, odstup od hranice, shapefile, geopackage, tabulka atributů
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Jakmile projekt obsahuje vrstvy GIS (viz [Import dat GIS](topic:gis-import)), otevře tlačítko **Analyzovat** ve skupině GIS (zadané jako `GISANALYSIS`, `ANALYZE` nebo `BUFFER`) panel s pěti kartami. Zůstává otevřený vedle půdorysu, takže to, co vyberete, se kreslí do půdorysu během práce.

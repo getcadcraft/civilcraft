@@ -2,7 +2,7 @@
 title: Legg inn et polygontog og juster det med kompassregelen
 summary: Skriv inn feltvinkler eller retninger og avstander, kontroller vinkel- og lineær lukkefeil og presisjonen, juster med kompassregelen, og legg til punktene som oppmålingspunkter eller sløyfen som en eiendom.
 keywords: polygontog, lukket polygontog, sløyfe, vinkler til høyre, bakkikt, retninger, avstander, lukkefeil, presisjon, kompassregelen, Bowditch, justering, oppmåling
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Et polygontog er en rekke målte strekninger: i hvert punkt en vinkel (eller en retning) og en avstand til neste. Klikk **Legg inn et polygontog** under **Polygontog** i høyre panel når ingenting er valgt.

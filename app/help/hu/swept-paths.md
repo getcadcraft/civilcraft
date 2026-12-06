@@ -2,7 +2,7 @@
 title: Járművek áthaladási pályái
 summary: Hajtson végig egy járművet legfeljebb három pótkocsival egy vonal vagy egy nyomvonal mentén, előre vagy hátramenetben, és lássa a lesöpört területet, a kerékpályákat, a kormányzást, és azt, hol csuklik össze.
 keywords: áthaladási pálya, fordulópálya, járműkövetés, fordulósablon, tervezési jármű, teherautó, busz, pótkocsi, félpótkocsi, tolatás, hátramenet, összecsuklás, csuklóhatár, kormányzárás, kanyarodási eltolódás, kerékpálya, rakodórámpa, fordulósugár
-from: 8caafb8a
+from: b5632960
 ---
 
 Az áthaladási pálya egy vonal mentén hajtja a járművet, és megmutatja azt a területet, amelyet a karosszéria átfed. Arra használja, hogy ellenőrizze: egy teherautó be tud-e fordulni, el tud-e érni egy rakodórámpát, vagy hátrafelé be tud-e állni egy pótkocsival úgy, hogy közben nem hagyja el a burkolatot.

@@ -2,7 +2,7 @@
 title: Introduir un itinerari i ajustar-lo per la regla de la brúixola
 summary: Escriviu els angles de camp o els rumbs i les distàncies, comproveu el tancament angular i lineal i la precisió, ajusteu per la regla de la brúixola, i afegiu les estacions com a punts topogràfics o el bucle com a parcel·la.
 keywords: itinerari, itinerari tancat, bucle, angles a la dreta, visual enrere, rumbs, distàncies, tancament, error de tancament, precisió, regla de la brúixola, Bowditch, ajust, topografia
-from: 56ce5a8c
+from: 46ac39fa
 ---
 
 Un itinerari és una sèrie de trams mesurats: a cada estació hi ha un angle (o un rumb) i una distància fins a la següent. Feu clic a **Introdueix un itinerari** sota **Itinerari** al tauler de la dreta quan no hi hagi res seleccionat.

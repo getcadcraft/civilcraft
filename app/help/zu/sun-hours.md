@@ -2,7 +2,7 @@
 title: Bala amahora elanga esayithini
 summary: Khetha usuku (noma isizini) nesikhathi sendawo, bese ubona amahora elanga eqondile kuyo yonke udonga lwezingqikithi zokwakha ngayinye nasemhlabathini ozungezile, nomhlaba udwetshwe epulanini nezinombolo njenge-CSV.
 keywords: ilanga, amahora elanga, umthunzi, isithunzi, ukufinyelela kwelanga, amahora emini, ubuso, udonga, isizini, ukuguqulwa kwelanga, ukulingana kwamahora, isikhathi sendawo, ububanzi nobude, CSV, raster
-from: 4e32a314
+from: 76c230c3
 ---
 
 **Amahora elanga** abala amahora elanga eqondile afinyelela udonga ngalunye lwengqikithi ngayinye yokwakha nomhlaba ozungezile, ngosuku okukhethile noma abalwe ngesizini. Izingqikithi nomhlaba uqobo zikhiqiza umthunzi; akukho okunye okwenza njalo (hhayi izihlahla, hhayi izimbangi ongazidwebanga). Ukukhanya kwesibhakabhaka okungeqondile akubalwa.

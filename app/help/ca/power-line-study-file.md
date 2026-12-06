@@ -2,7 +2,7 @@
 title: Fitxers d'estudi per a un altre programa de línies (.DON)
 summary: Deseu una línia aèria com a fitxer d'estudi .DON, o llegiu-hi els suports d'una per crear una línia nova. Sense provar amb el programa que els llegeix.
 keywords: don, .don, fitxer d'estudi, xml, exporta, importa, programa de línies aèries, tesat, cantó
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Alguns programes de línies aèries guarden un estudi en un fitxer `.DON` (text XML). CivilCraft pot escriure una línia com a fitxer d'aquest tipus i llegir-ne els suports d'un d'aquests fitxers.

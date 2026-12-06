@@ -188,9 +188,25 @@ export function routeNetwork(opt) {
     const cut = x.s + x.m + Lr + 50;
     const leg = mainLegs[x.leg], legEnd = legStart[x.leg] + leg.len - (x.leg === mainLegs.length - 1 ? 0 : R(cur));
     const next = left[0];
-    if (cut + 50 > legEnd || (next && cut + 50 + next.m > next.s)) { notes.push('reducer-skipped'); continue; }
-    runs.push({ role: 'main', path: 0, points: sliceLine(main.points, pieceStart, cut), section: cur, flow: 0, start: startKind, end: 'joint', terminal: null });
-    pieceStart = cut; cur = want; startKind = 'joint';
+    let at = cut;
+    if (cut + 50 > legEnd || (next && cut + 50 + next.m > next.s)) {
+      // FX.813: no room on the straight past the tee. The LAST change must still happen (the main ends on the terminal's own size, else
+      // the Connections check calls the join an error): cut at a later corner instead, where the host makes the elbow at the old size and
+      // the transition on the new size's line. A change in the middle may still be skipped (the bigger size carries on, which is safe).
+      at = null;
+      if (!left.length) {
+        let acc = 0;
+        for (let li = 0; li < mainLegs.length; li++) {
+          acc += mainLegs[li].len;
+          if (li < x.leg || acc < x.s + x.m + 50) continue;
+          const nl = mainLegs[li + 1];
+          if (nl && nl.len >= Lr + 50 + (li + 1 === mainLegs.length - 1 ? 0 : R(want))) { at = acc; break; }
+        }
+      }
+      if (at === null) { notes.push('reducer-skipped'); continue; }
+    }
+    runs.push({ role: 'main', path: 0, points: sliceLine(main.points, pieceStart, at), section: cur, flow: 0, start: startKind, end: 'joint', terminal: null });
+    pieceStart = at; cur = want; startKind = 'joint';
   }
   runs.push({ role: 'main', path: 0, points: sliceLine(main.points, pieceStart, mainLen), section: cur, flow: 0, start: startKind, end: 'terminal', terminal: main.terminal });
   // the flows of the pieces: what passes each piece's start

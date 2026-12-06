@@ -2,7 +2,7 @@
 title: IFC-export en -import
 summary: Sla het hele project op als één IFC-bestand in IFC 4.3, IFC4 of IFC2x3 (tracés, wegen, grondwerken, terreinen, muren, leidingen), en open IFC-bestanden voor hun tracés en terreinen.
 keywords: ifc, ifc 4.3, ifc4x3, ifc4, ifc2x3, openbim, bim, tracé, ifcalignment, weg, ifcroad, grondwerken, tin, oplevering, aanbesteding, ifc exporteren, ifc importeren
-from: 6b998bcf
+from: e4abf582
 ---
 
 IFC is het open uitwisselingsformaat dat veel publieke opdrachtgevers als oplevering vragen. CivilCraft schrijft het hele project in één IFC-bestand en leest tracés en terreinen weer terug uit IFC-bestanden.

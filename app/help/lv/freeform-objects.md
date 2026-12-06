@@ -2,7 +2,7 @@
 title: Brīvas formas objekti
 summary: Ievietot šajā vietā formu, kas izveidota citā lietotnē (STL, OBJ vai bibliotēkas vienums); tā stāv uz zemes vai tiek iegriezta tajā, un tās tilpums, laukums un aizņemtā platība tiek skaitīti kā pārējie.
 keywords: brīvā forma, pielāgots objekts, skulptūra, puķu kaste, sols, tīkls, stl, obj, bibliotēkas vienums, reljefu ievērojošs, seko zemei, iegriezts zemē, daudzumi, tilpums, ifc
-from: ec835f33
+from: a2170692
 ---
 
 Vienreizēju elementu (puķu kasti, sēdvietas sienu, skulptūru, spēļu uzkalnu) var izveidot ModelCraft vai PartCraft un ievietot šeit, lai tas atrastos tajā pašā modelī un sarakstos kā pārējie.

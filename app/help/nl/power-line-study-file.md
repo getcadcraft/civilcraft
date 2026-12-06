@@ -2,7 +2,7 @@
 title: Studiebestanden voor een ander lijnprogramma (.DON)
 summary: Sla één bovenleiding op als .DON-studiebestand, of lees de masten van één in een nieuwe lijn. Niet getest met het programma dat ze leest.
 keywords: don, .don, studiebestand, xml, exporteren, importeren, bovenleidingprogramma, montage, canton
-from: 1abc4d07
+from: 512c7d9b
 ---
 
 Sommige bovenleidingprogramma's bewaren een studie in een `.DON`-bestand (XML-tekst). CivilCraft kan één lijn als zo'n bestand schrijven en de masten van één lezen.

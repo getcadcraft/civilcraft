@@ -13,7 +13,7 @@ export const WORDS = {
   lede: 'Connect your own lab system so its samples and results can become proposed streams. You accept or reject each proposal; nothing is applied by itself.',
   check: 'Check the settings', test: 'Test the connection', save: 'Save',
   ok: 'The settings are complete.', needStudio: 'Testing the connection needs CadCraft Studio, which adds your key and pins the address. A browser tab cannot; nothing was sent. The settings check works anywhere.',
-  saved: 'Saved. Only the name of the key is kept, never the key.', note: 'Read only unless you tick "Send calculated values back". Values sent back are labelled calculated. A drafting and study aid, not an engineering approval.',
+  saved: 'Saved. Only the name of the key is kept, never the key.', note: 'Read only unless you tick "Send calculated values back". Values sent back are labeled calculated. A drafting and study aid, not an engineering approval.',
   mapHelp: 'One per line, name=value',
 };
 const mapToText = (m) => Object.entries(m || {}).map(([k, v]) => k + '=' + v).join('\n');

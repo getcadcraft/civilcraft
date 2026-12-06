@@ -28,11 +28,14 @@ Everything on the plan belongs to a layer. The names follow the common civil lay
 | C-GRAD-DAYL | Daylight lines | Magenta (6) | Always |
 | C-GRAD-SLOP | Grading slope lines | Magenta (6) | Always |
 | C-GRAD-FEAT | Feature lines (3D) | Green (3) | Always |
+| C-GRAD-CONS | Construction elements (dashed, violet); left out of sheets and exports unless asked | Violet (200) | {{ui:Construction elements}} |
 | C-ROAD-SWPT | Swept paths: outline, outermost wheel paths, name | Orange (30) | Always |
 | C-STRM-PIPE | Pipes | Blue (5) | {{ui:Pipes}} |
 | C-STRM-STRC | Structures | Blue (5) | {{ui:Pipes}} |
 | C-STRM-TEXT | Pipe and structure labels | Blue (5) | {{ui:Pipes}} |
 | C-STRM-PROB | Pipes and structures with problems | Red (1) | {{ui:Pipes}} |
+
+Three more switches under **Show** hide what the plan draws, saved with the project: {{ui:Construction elements}}, {{ui:Text and labels}} (every name and label except the measured ones) and {{ui:Dimensions}} (the measured labels: spot levels, stations, slopes, layer C-ANNO-LABL). They change the screen and the sheets and exports made from it. Hidden construction elements still control templates, targets and clips.
 
 Breaklines are drawn only while **Surface** under **Display** is {{ui:Existing ground}}; the boundary is drawn with either surface.
 

@@ -2,7 +2,7 @@
 title: Valori iniziali e segnaposto
 summary: Ogni valore con cui CivilCraft parte, per nuovi progetti, visualizzazione, tracciati, piazzali, corridoi, reti di tubazioni, volumi e stampe, e quali sono segnaposto da sostituire.
 keywords: valori predefiniti, impostazioni, valori iniziali, segnaposto, criteri di progetto, norme, regole, ipotesi
-from: fbfc7432
+from: efcc520b
 ---
 
 CivilCraft non ha una finestra di impostazioni né un modello. Questi sono i valori con cui le cose partono. I valori contrassegnati come **segnaposto** non sono presi da alcuna norma: sostituirli con i criteri del proprio progetto prima di affidarsi a una verifica o a una quantità.

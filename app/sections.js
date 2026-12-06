@@ -231,7 +231,7 @@ export function featureMarks(lines, line) {
       if (tt === null) continue;
       const u = segCross(p.x, p.y, q.x - p.x, q.y - p.y, a.x, a.y, dx, dy);
       const z = Number.isFinite(p.z) && Number.isFinite(q.z) && u !== null ? p.z + (q.z - p.z) * u : null;
-      out.push({ code, o: -left + (left + right) * tt, z });
+      out.push({ code, o: -left + (left + right) * tt, z, ...(p.ctl || q.ctl ? { ctl: p.ctl || q.ctl } : {}) });   // 0.13 WB.10: ctl = a point under a control
       break;
     }
   }

@@ -2,7 +2,7 @@
 title: Výběr, kopírování a vkládání průzkumných bodů
 summary: Vybírejte průzkumné body kliknutím, klávesou Shift a rámečkem nebo všechny najednou; kopírujte, vyjměte, vložte, vložte na stejné místo, duplikujte a smažte je s novými čísly bodů, která se nikdy nekříží; vkládejte řádky bodů do tabulky a z ní.
 keywords: kopírovat, vložit, vyjmout, duplikovat, smazat body, vybrat body, vybrat vše, výběr rámečkem, okno, schránka, tabulka, csv, přečíslovat, čísla bodů, vložit na stejné místo, klon, vytyčení
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Průzkumné body lze kopírovat a vkládat uvnitř projektu, mezi projekty ve dvou záložkách prohlížeče a do tabulky a z ní. Každá změna je jeden krok zpět a povrch se hned přestaví z nových bodů.

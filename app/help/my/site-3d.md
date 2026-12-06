@@ -2,7 +2,7 @@
 title: ဆိုဒ်ကို 3D တွင် ကြည့်ခြင်း
 summary: 3D view ကို ဖွင့်ခြင်း၊ orbit၊ pan နှင့် zoom၊ ဒေါင်လိုက် exaggeration နှင့် အရောင်ခြယ်ခြင်းကို သတ်မှတ်ခြင်း၊ ပြသမည့်အရာများကို ရွေးခြင်း၊ နှင့် alignments၊ pads၊ feature lines၊ breaklines၊ pipes၊ structures နှင့် points များကို နှိပ်၍ ရွေးခြင်း။
 keywords: labels, 3d labels, billboard, labels facing the camera, station labels, contour labels, point labels, drape, aerial, map layers on the surface, 3d, three d, 3d view, view cube, compass, orbit, perspective, parallel, isometric, iso, vertical exaggeration, terrain, model, site model, fly around, visualize, render, pipes in 3d, structures, manholes, corridor 3d, road in 3d, road surface, lanes, curbs, sidewalks, plants in 3d, trees in 3d, shrubs, hedges, landscape 3d, ramps in 3d, steps, walls, paving, hardscape 3d, 3D, ဆိုဒ်
-from: a16bafe1
+from: 3183d248
 ---
 
 3D view သည် ဆိုဒ်ကို မော်ဒယ်တစ်ခုအဖြစ် ပြသည်: ရှိပြီးသား မြေပြင်နှင့် ဂရိတ်ပေးထားသော မျက်နှာပြင်၊ ၎င်းပေါ် ဆွဲချထားသော contours၊ breaklines နှင့် မျက်နှာပြင်အစွန်း၊ alignment တစ်ခုစီကို station အမှတ်အသားများနှင့်အတူ ၎င်း၏ ဒီဇိုင်း profile ပေါ်တွင်၊ corridor feature lines နှင့် လမ်းကိုယ်တိုင် (lanes၊ shoulders၊ gutters၊ curbs၊ strips နှင့် sidewalks ကို ၎င်းတို့၏ကိုယ်ပိုင်အရောင်များဖြင့်)၊ daylight လိုင်းပါသော pads၊ pipes နှင့် structures ပါသော pipe network ကို ၎င်းတို့၏ အမှန် elevations တွင်၊ နှင့် Landscape workspace မှ အပင်များ၊ paving၊ လမ်းကြောင်းများ၊ နံရံများ၊ ကတ်ဘလော့များ၊ ramps နှင့် steps။ ၎င်းသည် plan နှင့် တူညီသော project ကို ဖတ်သည်၊ ထို့ကြောင့် တည်းဖြတ်မှုတိုင်း နှစ်ခုလုံးတွင် ပေါ်သည်။

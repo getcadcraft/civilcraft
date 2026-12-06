@@ -2,7 +2,7 @@
 title: GIS katmanlarını çözümleme
 summary: Bir projedeki GIS katmanları için tampon bölge, bindirme (kesişim, birleşim, silme, eritme), uzamsal birleştirme, özniteliğe göre seçme ve ölçme; her sonuç geri alınabilen yeni bir katman olarak eklenir.
 keywords: gis, cbs, çözümleme, analiz, tampon, buffer, kesişim, birleşim, silme, kırpma, eritme, dissolve, uzamsal birleştirme, birleştirme, join, özniteliğe göre seç, sorgu, where, ifade, expression, istatistik, alan, uzunluk, çevre, ölçme, parsel, geçit hakkı, çekme mesafesi, shapefile, geopackage, öznitelik tablosu
-from: a6b2d3f9
+from: b6b76562
 ---
 
 Bir projede GIS katmanları olduğunda (bkz. [GIS verilerini içe aktarma](topic:gis-import)), CBS grubundaki **Çözümle** düğmesi (`GISANALYSIS`, `ANALYZE` veya `BUFFER` yazılarak da açılır) beş sekmeli bir panel açar. Panel plan yanında açık kalır; seçtiğiniz şey, siz çalışırken plan üzerinde çizilir.

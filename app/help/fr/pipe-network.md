@@ -2,7 +2,7 @@
 title: Tracer un réseau de canalisations gravitaire
 summary: Dessinez des tronçons d'eaux pluviales ou d'eaux usées regard par regard, réglez vos règles de pente, de recouvrement et de chute, laissez CivilCraft fixer les fils d'eau, et corrigez les problèmes qu'il liste.
 keywords: constructeur de regard, type de regard, regard rectangulaire, avaloir, cadre, recouvrement, épaisseur de paroi, élément de bibliothèque, réseau de canalisations, eaux pluviales, eaux usées, égout, regards, avaloirs, fils d'eau, pente, chute, tampon, puisard, canalisations gravitaires
-from: 10a3c14d
+from: eec523bf
 ---
 
 Un projet contient un seul réseau de canalisations gravitaire, eaux pluviales ou eaux usées. Il est formé de regards (regards de visite, avaloirs) et de canalisations droites entre eux. L'écoulement suit le sens dans lequel vous dessinez. CivilCraft vérifie chaque canalisation et chaque regard selon trois règles que vous définissez, et peut fixer tous les fils d'eau à partir de ces règles.

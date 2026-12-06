@@ -2,7 +2,7 @@
 title: Velja, afrita og líma mælipunkta
 summary: Veldu mælipunkta með smelli, Shift og reit eða alla í einu; afritaðu, klipptu, límdu, límdu á sama stað, tvöfaldaðu og eyddu þeim með nýjum punktanúmerum sem rekast aldrei á; límdu punktaraðir til og frá töflureikni.
 keywords: afrita, líma, klippa, tvöfalda, eyða punktum, velja punkta, velja allt, reitval, gluggi, klippiborð, töflureikni, csv, endurnúmera, punktanúmer, líma á sama stað, klóna, stikun
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Mælipunkta má afrita og líma innan verkefnis, á milli verkefna í tveimur vafraflipum og til og frá töflureikni. Sérhver breyting er eitt afturköllunarskref og yfirborðið byggist upp aftur úr nýju punktunum strax.

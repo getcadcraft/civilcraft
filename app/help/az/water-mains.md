@@ -2,7 +2,7 @@
 title: Su magistralları: təzyiqlər, axınlar və yanğın axını
 summary: Planda qovşaqlar, su anbarları, çənlər, borular, nasoslar və təzyiq azaldan klapanlardan ibarət təzyiq şəbəkəsi çəkin; CivilCraft başlıqları, təzyiqləri və axınları hesablayır (Hazen–Williams, halqalı şəbəkələr), yanğın üçün mövcud axını və bir günlük tələbatı. Laboratoriya funksiyasıdır; hər nəticə mühəndisin yoxlamasını tələb edir.
 keywords: su, su magistralı, su paylanması, təzyiq şəbəkəsi, təzyiq borusu, halqalı şəbəkə, hazen-williams, C əmsalı, başlıq itkisi, qalıq təzyiq, yanğın axını, hidrant, tələbat, qovşaq, su anbarı, çən, nasos, nasos əyrisi, təzyiqi azaldan klapan, prv, yoxlama klapanı, uzadılmış dövr, epanet, inp, sürət
-from: df46bf6d
+from: e698139e
 ---
 
 Su magistralları sahənin təzyiq tərəfidir: həmişə dolu olan borular, su anbarı, çən və ya nasos ilə itələnən. CivilCraft hər qovşaqda başlığı və təzyiqi, hər borudakı axını hesablayır, o cümlədən suyun birdən çox yolu olan halqalı şəbəkələr üçün. Yoxlanılana qədər laboratoriya funksiyasıdır.

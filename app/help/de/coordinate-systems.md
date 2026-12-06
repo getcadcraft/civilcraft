@@ -2,7 +2,7 @@
 title: Koordinatensystem des Projekts festlegen
 summary: Festlegen, in welchem Koordinatensystem die Vermessung liegt, damit CivilCraft Breiten- und Längengrad anzeigt, GIS-Dateien und Kartenebenen einordnet und .prj-Dateien schreibt. Auswahl über Code, Name, die Koordinaten selbst oder eine .prj-Datei.
 keywords: Koordinatensystem, CRS, EPSG, SRID, State Plane, SPCS, UTM, NAD83, WGS 84, Projektion, PRJ, WKT, Datum, Breitengrad, Längengrad, Lat Long, geografisch, Raster, Georeferenzierung, Koordinatensystem zuweisen
-from: 964250e2
+from: 59e0938e
 ---
 
 Die Koordinaten eines Projekts sind reine Zahlen, bis Sie festlegen, was sie bedeuten. Das Festlegen des Koordinatensystems **verschiebt nie etwas**: Es teilt CivilCraft mit, dass zum Beispiel E 6,150,000 N 2,080,000 Koordinaten im State Plane der Zone 6 Kalifornien in US survey feet sind. Sobald CivilCraft das weiß:

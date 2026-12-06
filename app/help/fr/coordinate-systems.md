@@ -2,7 +2,7 @@
 title: Définir le système de coordonnées du projet
 summary: Indiquez dans quel système de coordonnées se trouve le levé, pour que CivilCraft affiche la latitude et la longitude, place les fichiers SIG et les couches cartographiques, et écrive les fichiers .prj. Choisissez par code, par nom, d'après les coordonnées elles-mêmes ou à partir d'un fichier .prj.
 keywords: système de coordonnées, crs, epsg, srid, state plane, spcs, utm, nad83, wgs 84, projection, prj, wkt, datum, latitude, longitude, lat long, géographique, grille, géoréférencement, géoréférencer, attribuer un système de coordonnées
-from: 964250e2
+from: 59e0938e
 ---
 
 Les coordonnées d'un projet ne sont que des nombres tant que vous n'indiquez pas ce qu'ils représentent. Définir le système de coordonnées **ne déplace jamais rien** : il indique à CivilCraft que, par exemple, E 6,150,000 N 2,080,000 sont des coordonnées state plane de la zone 6 de Californie, en pieds US survey. Une fois ce point connu :

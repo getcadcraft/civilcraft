@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 import { problem, method, solve, msg } from './common.js';
 
-export const M_MARKOV = method({ key: 'ccrisk.markov.m.name' }, 'Jensen 1953 uniformisation; Trivedi 2001 ch. 7-8',
+export const M_MARKOV = method({ key: 'ccrisk.markov.m.name' }, 'Jensen 1953 uniformization; Trivedi 2001 ch. 7-8',
   [{ key: 'ccrisk.markov.m.l1' }, { key: 'ccrisk.markov.m.l2' }, { key: 'ccrisk.markov.m.l3' }]);
 
 /** Build the generator Q from states and transitions [{from, to, rate}] (names or indices). */

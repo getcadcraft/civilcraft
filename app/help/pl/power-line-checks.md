@@ -2,7 +2,7 @@
 title: Kontrole linii energetycznych
 summary: Co CivilCraft sprawdza przy każdej linii i kablu, zawsze aktualne: prześwity, odstępy, wychylenie, wyciąganie, obciążenia podpór i dobór, osprzęt, odciągi, fundamenty, brakujące dane, połączenia, przeciążenia i spadek napięcia.
 keywords: kontrole, prześwit, prześwit nad ziemią, przeszkoda, skrzyżowanie, odstęp faz, wychylenie izolatora, wyciąganie, obciążenie podpory, obciążenie nominalne, dobór, fundament, odciąg, osprzęt, traversa, spadek napięcia, przeciążenie, brakujące dane, rozłączony
-from: e6a0da47
+from: 414c878e
 ---
 
 **Kontrole** w sekcji Linie energetyczne wymieniają każdy problem: na czerwono to, co nie spełnia wymagań, a na bursztynowo ostrzeżenia. Kliknij jeden, aby zaznaczyć linię, podporę, kabel lub urządzenie, którego dotyczy; niespełniające wymagań podpory i przęsła są zakreślone na czerwono w planie, gdy obszar roboczy jest otwarty.

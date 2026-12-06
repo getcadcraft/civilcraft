@@ -2,7 +2,7 @@
 title: Pronađi alat ili podešavanje
 summary: Pritisnite Ctrl+K i ukucajte nekoliko slova da pokrenete bilo koji alat, promenite podešavanje ili otvorite temu pomoći.
 keywords: pronađi, traži, paleta komandi, brzo otvaranje, pokreni komandu, ctrl k, cmd k, alat, podešavanje, prečica
-from: 0399bdbd
+from: 3a632e54
 ---
 
 Svaka aplikacija ima polje za pretragu za svoje alate, svoja podešavanja i ovu pomoć. Ne morate da znate gde se alat nalazi na traci sa alatima.

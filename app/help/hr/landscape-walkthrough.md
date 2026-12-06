@@ -2,7 +2,7 @@
 title: Oblikovanje vrta, od početka do kraja
 summary: Deset koraka arhitekta krajobraza, od snimke do objavljenog skupa, s onim što radni prostor Krajobraz danas čini za svaki korak i što još ne čini.
 keywords: vodič, vodič korak po korak, kako, oblikovanje krajobraza, dizajn vrta, početak rada, primjer, uzorak, korak po korak, snimka, linije, teren, sadnja, popis, listovi, objava, jedan projekt
-from: 87900bf5
+from: 505abd96
 ---
 
 Projekt krajobraza kruži: snimka, skica, linije, teren, površine, kote, sadnja, popisi, listovi, pa natrag. Evo deset koraka s onim što za svaki postoji. Gdje korak ima nedostatak, on je naveden u **Još nije izrađeno** na kraju, a ne skriven unutar koraka.

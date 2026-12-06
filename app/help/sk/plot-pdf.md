@@ -2,7 +2,7 @@
 title: Vykreslenie pôdorysu do PDF
 summary: Vykreslite všetko alebo aktuálny pohľad do vektorového PDF na štandardnom liste v inžinierskej alebo metrickej mierke, vo farbách hladín alebo v čiernej farbe.
 keywords: vykreslenie, tlač, pdf, list, mierka, formát papiera, list pôdorysu, publikovanie, popisové pole, severka, mierkový pás
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} vykreslí pôdorys do vektorového PDF na jednom liste s popisovým poľom, severkou a mierkovým pásom. PDF sa vytvorí v prehliadači a stiahne sa; neprechádza cez dialóg tlače prehliadača.

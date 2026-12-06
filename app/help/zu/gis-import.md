@@ -2,7 +2,7 @@
 title: Ngenisa idatha ye-GIS
 summary: Letha ama-shapefile, GeoJSON ne-GeoPackage kuphrojekthi njengezingqimba ze-GIS, zibeke ngohlelo lokuxhumanisa olufanele, bheke izici zazo, bese uzisebenzisela umphezulu.
 keywords: gis, izinkomba, bhala izici, izici ephlanini, kml, kmz, google earth, shapefile, shp, dbf, prj, zip, geojson, geopackage, gpkg, ngenisa, izingqimba, izici, uhlelo lokuxhumanisa, epsg, ububanzi, ubude, ama-contour, izigaxa, imigqa yokwephula, umngcele
-from: f6b235cc
+from: 075a80cb
 ---
 
 Imiphakathi kanye nezifunda zinikeza umongo wesayithi njengamafayela e-GIS: izigaxa, amalungelo okudlula, ama-contour, izinsiza, ukulawula kokuhlola. I-CivilCraft ivula izinhlobo ezintathu zawo njengezingqimba ze-**GIS** ezihlala ngaphansi kwedizayini yakho ephlanini.

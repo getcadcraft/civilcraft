@@ -2,7 +2,7 @@
 title: Varjo, aurinkotuotto ja ulkoilman mukavuus
 summary: Tutki rakennusmassojesi heittämää varjoa päivän tai kauden yli, katso sen animaatio, laske kuinka paljon sähköä talojen katoille ja seinille asennetut aurinkopaneelit tuottaisivat tyypillisenä vuotena, katso kuinka mukava rakennuksen vieressä oleva katu on (UTCI) ja saa karkea arvio jalankulkijoiden tuulimukavuudesta.
 keywords: varjotutkimus, varjo, auringon tunnit, animaatio, aurinko, PV, aurinkosähkö, paneelit, tuotto, kWh, EPW, säätiedosto, UTCI, lämpömukavuus, ulkomukavuus, lämpörasitus, tuuli
-from: 96e7af4d
+from: b7480f1d
 ---
 
 **Ympäristö**-osio on massan **Ominaisuudet**-paneelissa kohdan **Auringon tunnit** alla. Se käyttää piirtämiäsi massoja rakennuksina.

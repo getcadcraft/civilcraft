@@ -24,13 +24,13 @@ While drawing: {{key:Backspace}} removes the last PI, {{key:Esc}} cancels, and d
 Finish with {{key:Enter}}. Double-clicking also finishes, but in this build it drops the PI you double-clicked. Click the last PI once, then press {{key:Enter}}.
 :::
 
-Every interior PI gets a curve of 100 ft (30 m in a metre project), or the largest whole radius that fits in half of each tangent if 100 ft does not fit. Very sharp or straight-through PIs get no curve.
+Every interior PI gets a curve of 100 ft (30 m in a meter project), or the largest whole radius that fits in half of each tangent if 100 ft does not fit. Very sharp or straight-through PIs get no curve.
 
 ## Set radii and coordinates
 
 With the alignment selected, the right panel shows **Alignment**:
 
-1. **Name** and **Start station**. Type a station as `10+00` (feet) or `0+500` (metres), or as a plain number. See [Units, stations and number formats](topic:units-and-stations).
+1. **Name** and **Start station**. Type a station as `10+00` (feet) or `0+500` (meters), or as a plain number. See [Units, stations and number formats](topic:units-and-stations).
 2. **Length** and **End station** are worked out for you.
 3. The **PIs** table lists each PI's **Easting** and **Northing**, and a **Radius** for each interior PI. Type a new value and press {{key:Enter}}.
    - A radius of 0 makes an angle point with no curve.

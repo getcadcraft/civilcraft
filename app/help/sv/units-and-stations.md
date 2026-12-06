@@ -2,7 +2,7 @@
 title: Enheter, stationer och talformat
 summary: Fot- och meterprojekt, hur stationer, lutningar, sidoslänter, riktningsvinklar, areor, volymer och ledningsdimensioner skrivs och anges, och vad ändring av enheter gör.
 keywords: ange en längd, aritmetik, räknare, summa, bråk, fot och tum, 4+7/16, enheter, fot, US survey feet, meter, metrisk, imperial, stationsformat, stationering, lutning, procent, sidoslänt, h:v, riktningsvinkel, kubikyard, diameter
-from: 0b9b5b6b
+from: 6fce7184
 ---
 
 ## Projektets enheter

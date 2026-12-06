@@ -2,7 +2,7 @@
 title: Grafika biljaka po razmeri, sopstveni simboli i 3D biljke
 summary: Kako se biljke crtaju u planu pri svakoj razmeri crteža i nivou detalja, i kako zapis biljke dobija sopstveni simbol (SVG ili DXF/DWG blok) i sopstveni 3D model (OBJ, STL ili GLB).
 keywords: grafika biljaka, simbol biljke, simbol po razmeri, nivo detalja, stepen detalja, jednostavan krug, obris, detaljan simbol, sopstveni simbol, blok, svg, dxf, dwg, 3D biljka, sopstveni 3D model, obj, stl, glb, gltf, model drveta, biljke u 3D
-from: 875837d9
+from: ec2f3000
 ---
 
 ## Simboli u planu po razmeri

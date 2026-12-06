@@ -307,6 +307,69 @@ export async function run(h) {
     const again = await download(() => page.click('[data-props] [data-asm-drawing]'));
     ok(/assembly drawing\.pdf$/.test(again) && fs.statSync(again).size > 2000, 'the Drawing (PDF) button of the assembly works on the mesh kernel');
   }
+  if (!ROW || ROW === 'MW.78') {
+    console.log('\n== MW.78 text and symbols in a feature control frame');
+    const json = await pc(() => {
+      const { P, S } = window.partcraft; const part = P.newPart('Plate78');
+      const a = S.newSketch(); S.addRect(a, [0, 0], [100, 50]);
+      const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: a }); P.addFeature(part, 'extrude', { sketch: s1.id, depth: 20 });
+      return P.toJSON(part);
+    });
+    await pc((t) => window.partcraft.openText(t, 'Plate78.partcraft.json'), json); await built();
+    await tool('drawing'); await page.waitForFunction(() => window.partcraft.mode === 'drawing' && window.partcraft.drawing?.sheet, null, { timeout: 20000 }); await settled();
+    await page.selectOption('[data-props] [data-draw="sheet-size"]', 'a2'); await settled(); await page.selectOption('[data-props] [data-draw="sheet-scale"]', '1'); await settled();
+    const frames = async () => (await drawing()).notes.filter((q) => q.kind === 'fcf');
+    const txt = (k) => page.locator(`[data-props] [data-fcf-text="${k}"]`);
+    const setTxt = async (k, v) => { await txt(k).fill(v); await txt(k).blur(); await settled(); };
+    // a flatness frame on the front view
+    await page.click('[data-cmd="dr-fcf"]'); await wait(200);
+    await at('front', 50, 20); await settled();
+    await page.locator('[data-props] select').first().selectOption('flatness'); await settled();
+    let f = (await frames())[0];
+    ok(f && f.char === 'flatness', 'a flatness frame is on the sheet');
+    const w0 = (await notesOn()).find((q) => q.id === f.id).box;
+    await setTxt('above', '2X'); await setTxt('post', '/ 25');
+    f = (await frames())[0];
+    const box1 = (await notesOn()).find((q) => q.id === f.id).box;
+    ok(f.above === '2X' && f.post === '/ 25' && box1[2] - box1[0] > w0[2] - w0[0] + 5 && box1[3] - box1[1] > w0[3] - w0[1] + 3, 'Line above 2X and After "/ 25": both show; the box is wider and taller');
+    const w = await words();
+    ok(w.includes('2X') && w.includes('/ 25') && w.includes('0.1'), 'the sheet shows 2X, 0.1 and / 25');
+    // the symbol picker: a projected zone after the tolerance
+    await txt('post').focus(); await txt('post').evaluate((e) => { e.setSelectionRange(e.value.length, e.value.length); });
+    await page.locator('[data-props] [data-fcf-symbol]').selectOption('proj'); await settled();
+    f = (await frames())[0];
+    ok(f.post === '/ 25{proj}', 'the picker inserted the projected zone code: ' + f.post);
+    ok(!(await words()).some((t) => /^proj$|[{}]/.test(t)), 'the symbol is drawn as lines, not as text: ' + (await words()).filter((t) => /proj|[{}]/i.test(t)).join('|'));
+    ok(/projected tolerance zone/.test(await page.locator('[data-props] dl').first().innerText()), 'the panel reads the symbol in words');
+    await shot('mw78-frame');
+    // a character the font cannot draw
+    const keep = JSON.stringify(f);
+    await setTxt('pre', '☃');
+    ok(/cannot draw/.test(await status()) && JSON.stringify((await frames())[0]) === keep, 'a character the font cannot draw: a plain sentence, the frame is unchanged: ' + await status());
+    // drag moves the lines along (the leader stretches, so the frame and its lines are compared by their lettering)
+    const pos = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-sheet] svg text')].filter((t) => ['2X', '0.1', '/ 25'].includes(t.textContent)).map((t) => { const b = t.getBoundingClientRect(); return [t.textContent, [b.x, b.y]]; })));
+    const before = await pos();
+    const c = mid((await notesOn()).find((q) => q.id === f.id).box);
+    const offBefore = (await frames())[0].off;
+    await dragSheet([c[0], c[1]], 30, -20);
+    const after = await pos(), offAfter = (await frames())[0].off;
+    const d = (k) => [after[k][0] - before[k][0], after[k][1] - before[k][1]];
+    ok(Math.abs(offAfter[0] - offBefore[0]) > 20 && Math.abs(d('2X')[0] - d('0.1')[0]) < 0.5 && Math.abs(d('2X')[1] - d('0.1')[1]) < 0.5 && Math.abs(d('/ 25')[1] - d('0.1')[1]) < 0.5, 'drag: the line above and the cell text moved together: off ' + offBefore + ' → ' + offAfter + ', 2X moved ' + d('2X').map((v) => v.toFixed(1)) + ', 0.1 moved ' + d('0.1').map((v) => v.toFixed(1)));
+    // save and reload
+    const saved = await pc(() => window.partcraft.P.toJSON(window.partcraft.part));
+    await pc(() => window.partcraft.leaveDrawing()); await wait(300);
+    h.page.once('dialog', (dlg) => dlg.accept());
+    await pc((t) => window.partcraft.openText(t, 'Plate78.partcraft.json'), saved); await wait(500);
+    if (await page.isVisible('dialog[open] button[data-key="discard"]')) await page.click('dialog[open] button[data-key="discard"]');
+    await built();
+    const back = (await drawing()).notes.find((q) => q.kind === 'fcf');
+    ok(back && back.above === '2X' && back.post === '/ 25{proj}', 'saved and reopened: the text is back');
+    await tool('drawing'); await settled();
+    const pdf = await download(() => tool('dr-pdf'));
+    const out = spawnSync('pdftotext', ['-layout', pdf, '-'], { encoding: 'utf8' }).stdout || '';
+    ok(/2X/.test(out) && /\/ 25/.test(out), 'the PDF carries the text');
+    await shot('mw78-pdf-sheet');
+  }
   ok(appProblems().length === 0, 'no console errors' + (appProblems().length ? ': ' + appProblems().join(' | ') : ''));
 }
 

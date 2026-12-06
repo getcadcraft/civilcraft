@@ -2,7 +2,7 @@
 title: Varjud, päikeseenergia saagis ja välismugavus
 summary: Uuri, milline vari su hoonemahud heidavad päeva või hooaja jooksul, vaata selle animatsiooni, arvuta, kui palju elektrit päikesepaneelid katustel ja seintel tüüpilisel aastal teeksid, vaata, kui mugav on hoone kõrval olev tänav (UTCI), ning saa tuule mugavuse orienteeruv hinnang jalakäijatele.
 keywords: varjustuudium, vari, päikesetunnid, animatsioon, päike, PV, fotogalvaanika, paneelid, saagis, kWh, EPW, ilmafail, UTCI, soojusmugavus, välismugavus, kuumastress, tuul
-from: 96e7af4d
+from: b7480f1d
 ---
 
 Jaotis **Keskkond** asub mahu **Omaduste** all, **Päikesetundide** all. See kasutab hoonetena sinu joonistatud mahte.

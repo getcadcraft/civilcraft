@@ -2,7 +2,7 @@
 title: Izbira, kopiranje in lepljenje geodetskih točk
 summary: Izberite geodetske točke s klikom, s tipko Shift in okvirjem ali vse naenkrat; kopirajte, izrežite, prilepite, prilepite na isto mesto, podvojite in izbrišite jih z novimi številkami točk, ki se nikoli ne ujemajo; prilepite vrstice točk v preglednico in iz nje.
 keywords: kopiraj, prilepi, izreži, podvoji, izbriši točke, izberi točke, izberi vse, izbira z okvirjem, okno, odložišče, preglednica, csv, preštevilči, številke točk, prilepi na isto mesto, kloniraj, zakoličba
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Geodetske točke je mogoče kopirati in prilepiti znotraj projekta, med projekti v dveh zavihkih brskalnika ter v preglednico in iz nje. Vsaka sprememba je en korak razveljavitve, površje pa se takoj znova izdela iz novih točk.

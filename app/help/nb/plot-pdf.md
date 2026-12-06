@@ -2,7 +2,7 @@
 title: Plott planen til PDF
 summary: Plott alt eller gjeldende visning til en vektor-PDF på et standardark i ingeniør- eller metrisk målestokk, i layerfarger eller svart.
 keywords: plott, utskrift, pdf, ark, målestokk, papirstørrelse, planark, publisering, tegningshode, nordpil, målestokklinje
-from: 9af396ca
+from: 1819f0e5
 ---
 
 {{ui:PDF}} plotter planen til en vektor-PDF på ett ark, med tegningshode, nordpil og målestokklinje. PDF-en lages i nettleseren og lastes ned; den går ikke via nettleserens utskriftsdialog.

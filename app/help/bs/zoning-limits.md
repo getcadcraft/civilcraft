@@ -2,7 +2,7 @@
 title: Provjerite mase prema ograničenjima zoniranja koja unosite
 summary: Upišite odmake parcele red po red, ograničenje visine, ravan izlaganja nebu, koeficijent iskorištenosti i zauzetost, pogledajte dozvoljeni omotač na planu i pročitajte koje mase krše koje ograničenje.
 keywords: zoniranje, odmak, odmaci, prednji, bočni, zadnji, omotač, dozvoljena površina, ograničenje visine, ravan izlaganja nebu, FAR, koeficijent iskorištenosti, zauzetost, pokrivenost, parcela, pravilnik, provjera pravilnika
-from: 3e267b31
+from: 6a8c0efb
 ---
 
 **CivilCraft nema pravilnik o zoniranju u sebi.** Ne poznaje pravila nijednog grada i ne isporučuje njihovu biblioteku. Svaki broj na ovoj stranici unosite vi iz vlastitog pravilnika, a svaki rezultat kaže da je mjeren prema ograničenjima koja ste upisali. To je način da vidite kako ograničenja parcele oblikuju zgradu, a ne odluka o tome da li je projekat dozvoljen.

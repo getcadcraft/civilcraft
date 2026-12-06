@@ -2,7 +2,7 @@
 title: Landshaft varaqlari
 summary: Oʻsimlik ekish, vertikal rejalashtirish va sugʻorish rejalari ularning legendalari bilan, hamda devor kesimlari, qoplama tuzilmalari va pogʻonalarning batafsil varagi, CivilCraft oʻzining varaqlaridan bitta PDF sifatida.
 keywords: landshaft varaqlari, oʻsimlik ekish rejasi, vertikal rejalashtirish rejasi, sugʻorish rejasi, legenda, oʻsimliklar jadvali, batafsil, devor kesimi, qoplama detali, pogʻonalar, pdf, chop etish, chizmalar toʻplami
-from: 985bade6
+from: 7cba668c
 ---
 
 Landshaft › Yana › {{ui:Landshaft varaqlari…}} tanlagan varaqlaringizdan bitta PDF yaratadi:

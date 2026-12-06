@@ -2,7 +2,7 @@
 title: Tavole del paesaggio
 summary: Planimetrie di impianto, sistemazione e irrigazione con le rispettive legende, e una tavola di dettagli con sezioni di muri, stratigrafie delle pavimentazioni e gradini, come un unico PDF dalle tavole proprie di CivilCraft.
 keywords: tavole del paesaggio, planimetria di impianto, planimetria di sistemazione, planimetria di irrigazione, legenda, abaco delle piante, dettagli, sezione di muro, dettaglio pavimentazione, gradini, pdf, stampa, set di disegni
-from: 985bade6
+from: 7cba668c
 ---
 
 Paesaggio › Altro › {{ui:Tavole del paesaggio…}} crea un PDF con le tavole selezionate:

@@ -2,7 +2,7 @@
 title: Stilo një shtresë sipas një atributi
 summary: Ngjyros elementët e një shtrese GIS sipas vlerave të një fushe (një ngjyrë për çdo vlerë, ose sipas intervaleve numerike), madhëso pikat sipas një numri, lyej poligonet dhe shfaq një legjendë në planimetri.
 keywords: simbologji, stil, ngjyrë, kategorike, graduale, vlera unike, interval i barabartë, kuantil, prerje natyrore, jenks, gradient, ngjyra për daltonistë, legjendë, madhësi, pika, koroplet, klasa, gis
-from: a3a69add
+from: 258e935b
 ---
 
 Hap menunë me **tre pikat** të një shtrese te lista e **Shtresave GIS** dhe zgjidh {{ui:Stilo sipas atributit…}}.

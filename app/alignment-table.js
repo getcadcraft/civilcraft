@@ -40,10 +40,10 @@ export function elementRows(al) {
   });
 }
 
-const KINDS_FR = { line: 'Droite', arc: 'Arc', spiral: 'Clothoïde', cspiral: 'Clothoïde de raccordement' };
-const KINDS_EN = { line: 'Straight', arc: 'Arc', spiral: 'Spiral', cspiral: 'Compound spiral' };
-const HEAD_FR = ['N°', 'Type', 'PK début', 'PK fin', 'Longueur', 'R', 'R fin', 'A', 'Gisement (gon)', 'X début', 'Y début'];
-const HEAD_EN = ['No.', 'Type', 'Start station', 'End station', 'Length', 'R', 'R end', 'A', 'Gisement (gon)', 'Start X', 'Start Y'];
+const KINDS_FR = { line: 'Droite', arc: 'Arc', spiral: 'Clothoïde', cspiral: 'Clothoïde de raccordement' };   // i18n-ignore: explicit French export table of the named locale; the English table sits beside it
+const KINDS_EN = { line: 'Straight', arc: 'Arc', spiral: 'Spiral', cspiral: 'Compound spiral' };   // i18n-ignore: explicit English export table of the named locale, chosen with the French one
+const HEAD_FR = ['N°', 'Type', 'PK début', 'PK fin', 'Longueur', 'R', 'R fin', 'A', 'Gisement (gon)', 'X début', 'Y début'];   // i18n-ignore: explicit French export table of the named locale; the English table sits beside it
+const HEAD_EN = ['No.', 'Type', 'Start station', 'End station', 'Length', 'R', 'R end', 'A', 'Gisement (gon)', 'Start X', 'Start Y'];   // i18n-ignore: explicit English export table of the named locale, chosen with the French one
 
 export function elementsCsv(rows, { locale = 'fr', head, kinds, digits = 3 } = {}) {
   const fr = locale === 'fr', sep = fr ? ';' : ',', nl = fr ? '\r\n' : '\n';

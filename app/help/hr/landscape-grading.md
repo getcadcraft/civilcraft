@@ -2,7 +2,7 @@
 title: Planiranje terena za krajobraz
 summary: Platoi, nasipići, zaravnjeni jarci (swale) i slobodno planiranje s visinskim kotama i izohipsama koje povlačite, iskop i nasip uživo, analiza nagiba, strelice tečenja i lokve, sve u projektiranoj površini CivilCraft-a.
 keywords: potporni zid, potporni zidovi, okomita strana, zid umjesto nagiba, nagib po strani, nasip, planiranje, planiranje za krajobraz, plato, terasa, nasipić, humak, swale, visinska kota, kota točke, izohipse, uređivanje izohipsi, iskop i nasip, zemljani radovi, analiza nagiba, pristupačnost, strmi nagibi, strelice tečenja, odvodnja, lokve
-from: e1559eb9
+from: 28df6e4a
 ---
 
 Sve se ovdje planira u **projektiranu površinu** istim planiranjem kao platoi i koridori. **Postojeći teren** se nikad ne mijenja, a Zemljani radovi ga sve računaju. Izbornik Planiranje nalazi se u grupi Krajobraz.

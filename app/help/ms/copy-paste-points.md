@@ -2,7 +2,7 @@
 title: Pilih, salin dan tampal titik ukur
 summary: Pilih titik ukur dengan klik, Shift dan kotak, atau sekaligus; salin, potong, tampal, tampal di tempat yang sama, pendua dan padam dengan nombor titik baharu yang tidak pernah bertembung; tampal baris titik ke dan dari hamparan.
 keywords: salin, tampal, potong, pendua, padam titik, pilih titik, pilih semua, pilihan kotak, tetingkap, papan keratan, hamparan, csv, nombor semula, nombor titik, tampal di tempat yang sama, klon, pancang
-from: 78a6aea7
+from: 7a59a713
 ---
 
 Titik ukur boleh disalin dan ditampal dalam projek, antara projek dalam dua tab pelayar, dan ke serta dari hamparan. Setiap perubahan ialah satu langkah buat asal, dan permukaan dibina semula daripada titik baharu serta-merta.
