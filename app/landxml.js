@@ -444,8 +444,12 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
     let pis = readCoordGeom(els, pt, alternatives, standalone, lineJoinPIs);
     if (!pis || pis.length < 2) { note(t('lx.al.unread', { name })); continue; }
     if (!coordGeomDeclarationsAgree(a.attrs, els, declarationStep, angularUnit)) { note(t('lx.al.precision', { name })); continue; }
-    const start = coordGeomMeasure(a.attrs.staStart) ?? 0;
     const length = a.attrs.length;
+    if (!coordGeomTotalReachesEndpoints(length, els, declarationStep)) {
+      note(t(sharedLineRepair ? 'lx.al.joinFit' : 'lx.al.precision', { name }));
+      continue;
+    }
+    const start = coordGeomMeasure(a.attrs.staStart) ?? 0;
     let geo = buildAlignment({ pis, start }), residual = coordGeomResidual(els, geo, pt, length, bound, standalone);
     if (residual > ALIGNMENT_FIT_FLOOR && alternatives.size) {
       for (const kind of [0, 1, 2]) {
@@ -702,6 +706,16 @@ function coordGeomDistanceRange(start, end) {
   };
   const [nearX, farX] = axis(start.x, end.x), [nearY, farY] = axis(start.y, end.y);
   return [Math.hypot(nearX, nearY), Math.hypot(farX, farY)];
+}
+
+// An alignment's total cannot be shorter than the straight distance between its outer points.
+function coordGeomTotalReachesEndpoints(length, els, maxStep) {
+  const measure = (token) => writtenCoordGeomMeasure(token, maxStep);
+  const total = measure(length);
+  if (!total) return true;
+  const start = coordGeomPointCells(els[0], 'Start', measure), end = coordGeomPointCells(els.at(-1), 'End', measure);
+  const minChord = coordGeomDistanceRange(start, end)?.[0] ?? 0;
+  return total.value + total.rounding + ALIGNMENT_FIT_EPSILON >= minChord;
 }
 
 const RADIANS_PER_LANDXML_ANGLE = {

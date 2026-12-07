@@ -263,6 +263,48 @@ test('a rounded total that permits the chord still cannot reconcile incompatible
   assert.match(h.ctx.lastReport.join(' '), /Incompatible line pair.*straight-line join could not be reconciled/i);
 });
 
+const exactJoinShortTotal = readFixture('exact-join-short-total');
+test('exact joins cannot make an alignment shorter than the distance between its outer cells', async () => {
+  const h = harness();
+  // The written segment lengths sum to 19.860 m, but the outer easting cells are at least 19.900 m apart.
+  await h.open(withCorner(exactJoinShortTotal));
+  assert.deepEqual(h.ctx.project.state.alignments.map((a) => a.name), ['Right-angle corner']);
+  assert.match(h.ctx.lastReport.join(' '), /Exact join total.*skipped.*coordinate precision/i);
+});
+
+for (const [total, leg, adjusted] of [
+  ['19.900000', '9.9500', true],
+  ['19.910000', '9.9550', true],
+  ['20.000000', '10.0000', false],
+]) {
+  test('an exact join with feasible total ' + total + ' retains the printed endpoints', async () => {
+    const h = harness();
+    await h.open(exactJoinShortTotal.replace('19.860000', total).replaceAll('9.9300', leg));
+    const geo = h.alignment();
+    assert.deepEqual(geo.pis.map(xy), [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }]);
+    assert.equal(geo.length, 20);
+    assert.equal(h.ctx.lastReport.some((note) => note.includes('Exact join total')), adjusted);
+  });
+}
+
+test('the outer chord check includes the rounding of the declared total', async () => {
+  const h = harness();
+  // A diagonal chord of about 19.923 m lies inside the 19.9 m length's rounding cell.
+  const source = exactJoinShortTotal.replace('19.860000', '19.9').replaceAll(' length="9.9300"', '')
+    .replaceAll('0 10.0', '0.5 10.0').replace('0 20.0', '1.0 20.0');
+  await h.open(source);
+  assert.equal(verifySourceEndpoints(h, source, ['line', 'line']).length, Math.hypot(20, 1));
+});
+
+test('a closed alignment can have a positive total with coincident outer cells', async () => {
+  const h = harness();
+  const { output, built } = exportAlignment(h, [
+    { x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }, { x: 0, y: 0 },
+  ]);
+  await verifyWriterReopen(h, output, built, 10);
+  assert.equal(h.alignment().length, 40);
+});
+
 const inBoundJoin = readFixture('in-bound-join-length-conflict');
 for (const [gap, source, firstLength, secondLength] of [
   [10, inBoundJoin, '10.0100', '9.9900'],
