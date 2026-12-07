@@ -224,28 +224,93 @@ test('shared join length constraints keep a compatible measured alignment', asyn
   assert.match(h.ctx.lastReport.join(' '), /Shared join.*adjusted.*kept its supplied endpoints/i);
 });
 
-function capJoinSource(north, east, coarse, feet) {
+for (const [fixture, name, feasible] of [
+  // The endpoint chord is at least 29.9990 m. The 29.9991 m control fits with both source ends shifted 0.45 mm.
+  ['shared-join-total-conflict', 'Total below chord', (s) => s.replace('29.9988', '29.9991')],
+  // The two lengths require northings above 0.00424 m and below 0.00376 m respectively.
+  // The control fits at northings -20.0004, 0.0044 and 10.0004 m with one common easting.
+  ['shared-join-pair-conflict', 'Incompatible line pair', (s) => s.replace('30.0016', '30.0008').replace('9.9968', '9.9960')],
+]) {
+  const source = readFixture(fixture);
+  test('one shared position must fit all written values: ' + name, async () => {
+    const h = harness();
+    await h.open(withCorner(source));
+    assert.deepEqual(h.ctx.project.state.alignments.map((a) => a.name), ['Right-angle corner']);
+    const warning = h.ctx.lastReport.find((note) => note.includes(name));
+    assert.match(warning, /skipped.*straight-line join could not be reconciled.*coordinate and measurement precision/i);
+  });
+
+  test('the nearby feasible control keeps its exact printed endpoints: ' + name, async () => {
+    const h = harness(), xml = feasible(source);
+    await h.open(xml);
+    const al = verifySourceEndpoints(h, xml, ['line', 'line']);
+    assert.deepEqual(xy(al.elements[0].p1), xy(al.elements[1].p0));
+    assert(al.elements[0].p1.y >= 0.0035 && al.elements[0].p1.y <= 0.0045);
+    assert.equal(al.start, 0);
+    assert.equal(await h.files.saveProject(), true);
+    assert.equal(await h.native.openFiles([...h.downloads.values()]), true);
+    assert.deepEqual(h.alignment().pis.map(xy), al.pis.map(xy));
+    h.files.exportLandXml();
+    const exported = [...h.downloads.values()].find((f) => f.name.endsWith('.xml'));
+    await verifyWriterReopen(h, exported, al, 10);
+  });
+}
+
+test('a rounded total that permits the chord still cannot reconcile incompatible line lengths', async () => {
+  const h = harness(), source = readFixture('shared-join-pair-conflict').replace('length="30.0016"', 'length="30.00"');
+  await h.open(withCorner(source));
+  assert.deepEqual(h.ctx.project.state.alignments.map((a) => a.name), ['Right-angle corner']);
+  assert.match(h.ctx.lastReport.join(' '), /Incompatible line pair.*straight-line join could not be reconciled/i);
+});
+
+test('a longer straight-line run accepts a direct witness for the repaired join', async () => {
+  const h = harness();
+  const source = readFixture('shared-join-total-conflict').replace('29.9988', '35.0000')
+    .replace('</CoordGeom>', '<Line><Start>10.000 100.000</Start><End>15.000 100.000</End></Line></CoordGeom>');
+  await h.open(source);
+  const al = verifySourceEndpoints(h, source, ['line', 'line', 'line']);
+  assert.deepEqual(xy(al.elements[0].p1), { x: 100, y: 0.004 });
+  assert.equal(al.length, 35);
+});
+
+test('a source-fit witness does not extend the output repair beyond the admitted 20 mm snap', async () => {
+  const h = harness();
+  const source = readFixture('shared-join-pair-conflict').replace('30.0016', '30.0008')
+    .replaceAll('20.0048', '20.0208').replace('9.9968', '9.9800')
+    .replace('0.00 100.000', '0.0 100.000').replace('0.004 100.000', '0.020 100.000');
+  // A feasible witness has northings -20.0004, 0.0204 and 10.0004, with the same easting.
+  await h.open(source);
+  const al = verifySourceEndpoints(h, source, ['line', 'line']);
+  assert.deepEqual(xy(al.elements[0].p1), { x: 100, y: 0.020 });
+});
+
+function capJoinSource(north, east, coarse, footUnit) {
   const x = Number(east), y = Number(north);
   const length = Math.hypot(x - 100, 20 + y) + Math.hypot(130 - x, y);
   const xml = sharedJoinSource.replace('50.0016003', length.toFixed(10))
     .replace(/<Line [^>]+>/g, '<Line>')
     .replace('<End>0.00 100.000</End>', '<End>' + coarse + '</End>')
     .replace('<Start>0.004 100.000</Start>', '<Start>' + north + ' ' + east + '</Start>');
-  return feet ? xml.replace(/<Metric[^>]+\/>/, '<Imperial linearUnit="foot" areaUnit="squareFoot" volumeUnit="cubicFoot"/>') : xml;
+  return footUnit ? xml.replace(/<Metric[^>]+\/>/, '<Imperial linearUnit="' + footUnit
+    + '" areaUnit="squareFoot" volumeUnit="cubicFoot" temperatureUnit="fahrenheit" pressureUnit="inHG" diameterUnit="inch"/>') : xml;
 }
 
-for (const [label, north, east, coarse, feet, accepted] of [
-  ['just below 20 mm', '0.019999', '100.000000', '0.0 100.0', false, true],
-  ['exactly 20 mm',    '0.020000', '100.000000', '0.0 100.0', false, true],
-  ['just above 20 mm', '0.020001', '100.000000', '0.0 100.0', false, false],
-  ['40 mm',           '0.040000', '100.000000', '0.0 100.0', false, false],
-  ['disjoint cells',   '0.006000', '100.000000', '0.00 100.0', false, false],
-  ['0.04 ft',          '0.040000', '100.000000', '0.0 100.0', true, true],
-  ['more than 20 mm in a foot file', '0.050000', '100.050000', '0.0 100.0', true, false],
+for (const [label, north, east, coarse, footUnit, accepted] of [
+  ['just below 20 mm', '0.019999', '100.000000', '0.0 100.0', '', true],
+  ['exactly 20 mm',    '0.020000', '100.000000', '0.0 100.0', '', true],
+  ['just above 20 mm', '0.020001', '100.000000', '0.0 100.0', '', false],
+  ['40 mm',           '0.040000', '100.000000', '0.0 100.0', '', false],
+  ['disjoint cells',   '0.006000', '100.000000', '0.00 100.0', '', false],
+  ['0.04 ft',          '0.040000', '100.000000', '0.0 100.0', 'foot', true],
+  ['0.04 US survey ft', '0.040000', '100.000000', '0.0 100.0', 'USSurveyFoot', true],
+  // This diagonal is 19.999964 mm in international feet and 20.000004 mm in US survey feet.
+  ['just below 20 mm in feet', '0.046398', '100.046398', '0.0 100.0', 'foot', true],
+  ['just above 20 mm in survey feet', '0.046398', '100.046398', '0.0 100.0', 'USSurveyFoot', false],
+  ['more than 20 mm in a foot file', '0.050000', '100.050000', '0.0 100.0', 'foot', false],
 ]) {
   test('a mixed-precision line repair checks the physical limit and interval overlap: ' + label, async () => {
     const h = harness(), before = h.ctx.project;
-    await h.open(capJoinSource(north, east, coarse, feet));
+    await h.open(capJoinSource(north, east, coarse, footUnit));
     if (accepted) {
       assert.notEqual(h.ctx.project, before, h.status.at(-1));
       assert.deepEqual(h.alignment().pis.map(xy), [{ x: 100, y: -20 }, { x: Number(east), y: Number(north) }, { x: 130, y: 0 }]);
@@ -1457,7 +1522,7 @@ test('the no-PHP dev shell shows current English LandXML notices', { skip: !proc
     assert.equal(catalog.locale, 'en');
     assert.equal(catalog.strings['shell.about.app'], 'Application');
     assert(!Object.hasOwn(catalog.strings, '@locale'), 'source metadata is outside the runtime strings');
-    for (const key of ['lx.al.adjusted', 'lx.al.gap', 'lx.al.rounded', 'lx.al.precision']) {
+    for (const key of ['lx.al.adjusted', 'lx.al.gap', 'lx.al.rounded', 'lx.al.precision', 'lx.al.joinFit']) {
       assert.equal(catalog.strings[key], english[key], key);
     }
     i18n.init(catalog);
@@ -1469,6 +1534,8 @@ test('the no-PHP dev shell shows current English LandXML notices', { skip: !proc
     assert.match(h.ctx.lastReport.join(' '), /Join test.*element 2 starts 0\.200 m away.*east, north 100\.000, 0\.000/i);
     await h.open(coherentCorner('10.25'));
     assert.match(h.status.at(-1), /check the source coordinates, lengths, stations, curve radii, sweep angles and angular units/i);
+    await h.open(readFixture('shared-join-pair-conflict'));
+    assert.match(h.status.at(-1), /straight-line join could not be reconciled/i);
   } finally {
     if (previousPath === undefined) delete process.env.PATH;
     else process.env.PATH = previousPath;

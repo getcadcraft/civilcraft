@@ -1,0 +1,11 @@
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2" date="2026-12-07" time="00:00:00">
+  <Units><Metric linearUnit="meter" areaUnit="squareMeter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars" diameterUnit="millimeter" angularUnit="decimal degrees" directionUnit="decimal degrees"/></Units>
+  <Alignments>
+    <Alignment name="Incompatible line pair" length="30.0016" staStart="0">
+      <CoordGeom>
+        <Line staStart="0" length="20.0048"><Start>-20.000 100.000</Start><End>0.00 100.000</End></Line>
+        <Line staStart="20.0048" length="9.9968"><Start>0.004 100.000</Start><End>10.000 100.000</End></Line>
+      </CoordGeom>
+    </Alignment>
+  </Alignments>
+</LandXML>

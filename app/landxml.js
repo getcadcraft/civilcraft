@@ -469,18 +469,21 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
     const canFit = alternatives.size <= 4 && Number.isFinite(metresPerSourceUnit);
     // Check a common source fit for decimetre curves within the bounded solver's scope.
     const needsSourceFit = canFit && decimetre && alternatives.size > 0 && residual > ALIGNMENT_FIT_FLOOR;
-    const rounded = canFit && (needsSourceFit || (!(residual <= bound) && bound <= refinementLimit))
+    const sharedLineRepair = joined.size > 0;
+    const tryRoundedFit = canFit && (needsSourceFit || (!(residual <= bound) && bound <= refinementLimit));
+    const rounded = (sharedLineRepair || tryRoundedFit)
       ? fitRoundedCoordGeom(els, a.attrs, {
-        pis, start, alternatives, pt, bound, standalone,
-        maxStep: decimetre ? declarationStep : declarationStep / 10,
+        pis, start, alternatives, pt, bound, standalone, sharedLineRepair,
+        maxStep: sharedLineRepair || decimetre ? declarationStep : declarationStep / 10,
         physicalLimit: decimetre ? materialLimit : 0.025 / metresPerSourceUnit,
       })
       : null;
     if (rounded) ({ pis, geo } = rounded);
+    if (sharedLineRepair && !rounded) { note(t('lx.al.joinFit', { name })); continue; }
     if (!geo.ok) { note(t('lx.al.unread', { name })); continue; }
-    if (rounded) note(t('lx.al.rounded', { name }));
+    if (rounded) note(t(sharedLineRepair ? 'lx.al.adjusted' : 'lx.al.rounded', { name }));
     else if (needsSourceFit || !(residual <= bound)) { note(t('lx.al.precision', { name })); continue; }
-    else if (joined.size || residual > ALIGNMENT_FIT_FLOOR) note(t('lx.al.adjusted', { name }));
+    else if (residual > ALIGNMENT_FIT_FLOOR) note(t('lx.al.adjusted', { name }));
     const rec = { name, start, pis, profiles: [], surfProfiles: [] };
     // CV.1 2026-11-12: a railway's <Cant>: the gauge (→ mm), the pivot, the speed, and each curve's applied cant (the largest CantStation on it) on its PI
     const cantEl = kid(a, 'Cant');
@@ -948,7 +951,8 @@ function refineCoordGeom(pis, alternatives, assess, bound, searchScale = bound) 
 // Find a single model that fits the independently printed positions and dimensions. The outer
 // anchors may vary within their written rounding during this check only. This catches the
 // amplified error that fixing rounded endpoints can introduce on shallow curves.
-function fitRoundedCoordGeom(els, { staStart, length }, { pis, start, alternatives, pt, bound, standalone, maxStep, physicalLimit }) {
+function fitRoundedCoordGeom(els, { staStart, length }, { pis, start, alternatives, pt, bound, standalone,
+  sharedLineRepair, maxStep, physicalLimit }) {
   const measure = (token) => writtenCoordGeomMeasure(token, maxStep);
   // Keep the small adjustments resolvable even when the source has large projected coordinates.
   const anchor = pis[0];
@@ -969,8 +973,12 @@ function fitRoundedCoordGeom(els, { staStart, length }, { pis, start, alternativ
   }));
   if (source.some((e) => !e.start || !e.end || [e.start, e.end, e.center, e.pi].some((p) => p && (!p.x || !p.y)))) return null;
   const origin = measure(staStart), total = measure(length);
-  const variables = [...alternatives.keys()].flatMap((i) =>
+  const variables = sharedLineRepair ? [] : [...alternatives.keys()].flatMap((i) =>
     ['x', 'y', 'r', 'ls1', 'ls2'].filter((key) => key === 'x' || key === 'y' || pis[i][key] > 0).map((key) => [i, key]));
+  // A repaired pair may need to move its common point for the proof. For longer or mixed
+  // alignments, require a direct witness rather than search across more joins and curves.
+  const searchJoin = sharedLineRepair && els.length === 2;
+  if (searchJoin) variables.push([1, 'x'], [1, 'y']);
   const last = pis.length - 1;
   variables.push([0, 'x'], [0, 'y'], [last, 'x'], [last, 'y']);
   const stationIndex = variables.length;
@@ -998,7 +1006,7 @@ function fitRoundedCoordGeom(els, { staStart, length }, { pis, start, alternativ
     const score = deltas.reduce((worst, error) => Math.max(worst, Math.abs(error)), 0);
     return { score: Number.isFinite(score) ? score : Infinity, deltas, offsets };
   };
-  const seeds = [-1, 0, 1, 2].map((kind) => {
+  const seeds = (sharedLineRepair ? [-1] : [-1, 0, 1, 2]).map((kind) => {
     const offsets = variables.map(([i, key]) => {
       const guide = (key === 'x' || key === 'y') && alternatives.get(i)?.[kind];
       return guide ? guide[key] - pis[i][key] : 0;
@@ -1006,8 +1014,15 @@ function fitRoundedCoordGeom(els, { staStart, length }, { pis, start, alternativ
     if (origin) offsets.push(0);
     return assessSource(offsets);
   });
-  const sourceFit = refineSourceCells(assessSource, seeds.reduce((a, b) => a.score < b.score ? a : b));
+  const seed = seeds.reduce((a, b) => a.score < b.score ? a : b);
+  const sourceFit = sharedLineRepair && !searchJoin ? seed : refineSourceCells(assessSource, seed);
   if (!(sourceFit.score <= 1)) return null;
+
+  if (sharedLineRepair) {
+    // The witness validates the declarations. Save the original bounded snap and printed anchors.
+    const geo = buildAlignment({ pis, start });
+    return coordGeomResidual(els, geo, pt, length, bound, standalone) <= bound ? { pis, geo } : null;
+  }
 
   // Restore the printed anchors while retaining the validated radii and spiral lengths.
   const witness = build(sourceFit.offsets);
