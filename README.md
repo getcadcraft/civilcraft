@@ -20,6 +20,8 @@ Nothing to install: it runs in the browser, and your files stay on your computer
 2. Click **Open the sample site** in the box on the plan, then click **Import**: the plan fills with 276 survey points, contours and a surface.
 3. Press `A`, click three points across the site, and press Enter to lay out a road alignment with stationing.
 
+Want something to run? [EXAMPLES.md](EXAMPLES.md) has 3 examples with the file, the steps and what you should see ([an alignment from typed points](examples/civil-alignment-length/) is a good first one).
+
 ## Get it
 
 CadCraft Studio carries all eight apps on the desktop. The browser edition is the same app as plain files for your own server.
