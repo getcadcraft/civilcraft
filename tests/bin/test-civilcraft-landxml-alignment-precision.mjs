@@ -263,6 +263,34 @@ test('a rounded total that permits the chord still cannot reconcile incompatible
   assert.match(h.ctx.lastReport.join(' '), /Incompatible line pair.*straight-line join could not be reconciled/i);
 });
 
+const inBoundJoin = readFixture('in-bound-join-length-conflict');
+for (const [gap, source, firstLength, secondLength] of [
+  [10, inBoundJoin, '10.0100', '9.9900'],
+  [20, inBoundJoin.replace('0.00 10.01', '0.00 10.02').replaceAll('10.0010', '10.0110').replace('9.9860', '9.9760'),
+    '10.0200', '9.9800'],
+]) {
+  test('a ' + gap + ' mm snap inside the general fit bound still needs a feasible total', async () => {
+    const h = harness();
+    // Each length fits its own chord range. The 19.987 m total is shorter than the 19.990 m outer chord minimum.
+    await h.open(withCorner(source));
+    assert.deepEqual(h.ctx.project.state.alignments.map((a) => a.name), ['Right-angle corner']);
+    assert.match(h.ctx.lastReport.join(' '), /In-bound join conflict.*straight-line join could not be reconciled/i);
+  });
+
+  test('the written cell centroid gives a feasible control for the ' + gap + ' mm snap', async () => {
+    const h = harness();
+    // The center of the shared cell gives both printed lengths with the exact printed outer endpoints.
+    const clean = source.replace('19.987000', '20.000000')
+      .replaceAll(gap === 10 ? '10.0010' : '10.0110', firstLength)
+      .replace(gap === 10 ? '9.9860' : '9.9760', secondLength);
+    await h.open(clean);
+    const al = verifySourceEndpoints(h, clean, ['line', 'line']);
+    assert.deepEqual(al.pis.map(xy), [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }]);
+    assert.equal(al.length, 20);
+    assert.equal(al.start, 0);
+  });
+}
+
 test('a longer straight-line run accepts a direct witness for the repaired join', async () => {
   const h = harness();
   const source = readFixture('shared-join-total-conflict').replace('29.9988', '35.0000')
@@ -271,6 +299,31 @@ test('a longer straight-line run accepts a direct witness for the repaired join'
   const al = verifySourceEndpoints(h, source, ['line', 'line', 'line']);
   assert.deepEqual(xy(al.elements[0].p1), { x: 100, y: 0.004 });
   assert.equal(al.length, 35);
+});
+
+test('a longer in-bound repair can use the shared cell center as a direct witness', async () => {
+  const h = harness();
+  const source = inBoundJoin.replace('19.987000', '25.000000').replaceAll('10.0010', '10.0100').replace('9.9860', '9.9900')
+    .replace('</CoordGeom>', '<Line staStart="20.0000" length="5.0000"><Start>0.00 20.00</Start><End>5.00 20.00</End></Line></CoordGeom>');
+  await h.open(source);
+  const al = verifySourceEndpoints(h, source, ['line', 'line', 'line']);
+  assert.deepEqual(al.pis.map(xy), [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 5 }]);
+  assert.equal(al.length, 25);
+});
+
+test('an in-bound line join can be proved after an arc without moving the saved join', async () => {
+  const h = harness();
+  const { output, built } = exportAlignment(h, [
+    { x: 0, y: 0 }, { x: 100, y: 0, r: 10 }, { x: 100, y: 100 }, { x: 150.01, y: 100 }, { x: 180, y: 100 },
+  ]);
+  const rounded = roundAxes(await output.text(), 2, 2);
+  const source = rounded.replace('<End>100.00 150.01</End>', '<End>100.00 150.0</End>');
+  assert.notEqual(source, rounded);
+  await h.open(source);
+  const al = verifySourceEndpoints(h, source, ['line', 'arc', 'line', 'line', 'line']);
+  assert.deepEqual(xy(al.pis.at(-2)), { x: 150, y: 100 });
+  assert.equal(al.start, built.start);
+  assert(Math.abs(al.length - built.length) < 1e-9);
 });
 
 test('a source-fit witness does not extend the output repair beyond the admitted 20 mm snap', async () => {

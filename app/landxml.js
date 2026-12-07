@@ -429,7 +429,7 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
     const decimetre = sourceBound > materialLimit && sourceBound <= 2.5 * declarationStep + ALIGNMENT_FIT_EPSILON;
     // Limit the additional straight-line join repair to 20 mm on the ground.
     const repairLimit = Number.isFinite(metresPerSourceUnit) ? 0.02 / metresPerSourceUnit + ALIGNMENT_FIT_EPSILON : bound;
-    const { gap, joined } = coordGeomJoins(els, printedPoint, bound, declarationStep, repairLimit);
+    const { gap, joined, sharedLineRepair } = coordGeomJoins(els, printedPoint, bound, declarationStep, repairLimit);
     if (gap) {
       const knownUnit = Number.isFinite(metresPerSourceUnit);
       const unit = knownUnit ? out.units : out.linearUnit;
@@ -440,7 +440,8 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
     }
     const pt = (el, tag) => joined.get(el)?.[tag] ?? printedPoint(el, tag);
     const alternatives = new Map(), standalone = standaloneCurveIndex(els, pt);
-    let pis = readCoordGeom(els, pt, alternatives, standalone);
+    const lineJoinPIs = sharedLineRepair ? new Map() : null;
+    let pis = readCoordGeom(els, pt, alternatives, standalone, lineJoinPIs);
     if (!pis || pis.length < 2) { note(t('lx.al.unread', { name })); continue; }
     if (!coordGeomDeclarationsAgree(a.attrs, els, declarationStep, angularUnit)) { note(t('lx.al.precision', { name })); continue; }
     const start = coordGeomMeasure(a.attrs.staStart) ?? 0;
@@ -469,11 +470,10 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
     const canFit = alternatives.size <= 4 && Number.isFinite(metresPerSourceUnit);
     // Check a common source fit for decimetre curves within the bounded solver's scope.
     const needsSourceFit = canFit && decimetre && alternatives.size > 0 && residual > ALIGNMENT_FIT_FLOOR;
-    const sharedLineRepair = joined.size > 0;
     const tryRoundedFit = canFit && (needsSourceFit || (!(residual <= bound) && bound <= refinementLimit));
     const rounded = (sharedLineRepair || tryRoundedFit)
       ? fitRoundedCoordGeom(els, a.attrs, {
-        pis, start, alternatives, pt, bound, standalone, sharedLineRepair,
+        pis, start, alternatives, pt, bound, standalone, lineJoinPIs,
         maxStep: sharedLineRepair || decimetre ? declarationStep : declarationStep / 10,
         physicalLimit: decimetre ? materialLimit : 0.025 / metresPerSourceUnit,
       })
@@ -642,6 +642,7 @@ function writtenCoordGeomMeasure(token, maxStep) {
 // Check the printed join on each axis. A straight-to-straight join whose cells overlap can retain the finer coordinate.
 function coordGeomJoins(els, pt, bound, maxStep, repairLimit) {
   const joined = new Map();
+  let sharedLineRepair = false;
   const measure = (token) => writtenCoordGeomMeasure(token, maxStep);
   const disjoint = (a, b, delta) => Math.abs(delta) > (a?.rounding ?? 0) + (b?.rounding ?? 0) + ALIGNMENT_FIT_EPSILON;
   const shared = (a, b, delta) => {
@@ -660,9 +661,12 @@ function coordGeomJoins(els, pt, bound, maxStep, repairLimit) {
     const dx = end.x - start.x, dy = end.y - start.y, d = Math.hypot(dx, dy);
     if (!d) continue;
     const conflict = { gap: { n: i + 1, d, at: end }, joined };
-    if (d > bound && (d > repairLimit || previous.name !== 'Line' || next.name !== 'Line')) return conflict;
+    const lineJoin = previous.name === 'Line' && next.name === 'Line';
+    if (d > bound && (d > repairLimit || !lineJoin)) return conflict;
     const a = coordGeomPointCells(previous, 'End', measure), b = coordGeomPointCells(next, 'Start', measure);
     if (disjoint(a?.x, b?.x, dx) || disjoint(a?.y, b?.y, dy)) return conflict;
+    // The general fit also snaps a straight join to one point, even without a coordinate override.
+    if (lineJoin) sharedLineRepair = true;
     if (d <= bound) continue;
     const x = shared(a?.x, b?.x, dx), y = shared(a?.y, b?.y, dy);
     if (x === null || y === null) return conflict;
@@ -671,7 +675,7 @@ function coordGeomJoins(els, pt, bound, maxStep, repairLimit) {
     joined.set(previous, { ...joined.get(previous), End: point });
     joined.set(next, { ...joined.get(next), Start: point });
   }
-  return { gap: null, joined };
+  return { gap: null, joined, sharedLineRepair };
 }
 
 function coordGeomPointCells(el, tag, measure) {
@@ -952,8 +956,9 @@ function refineCoordGeom(pis, alternatives, assess, bound, searchScale = bound) 
 // anchors may vary within their written rounding during this check only. This catches the
 // amplified error that fixing rounded endpoints can introduce on shallow curves.
 function fitRoundedCoordGeom(els, { staStart, length }, { pis, start, alternatives, pt, bound, standalone,
-  sharedLineRepair, maxStep, physicalLimit }) {
+  lineJoinPIs, maxStep, physicalLimit }) {
   const measure = (token) => writtenCoordGeomMeasure(token, maxStep);
+  const sharedLineRepair = Boolean(lineJoinPIs);
   // Keep the small adjustments resolvable even when the source has large projected coordinates.
   const anchor = pis[0];
   const localPis = pis.map((p) => ({ ...p, x: p.x - anchor.x, y: p.y - anchor.y }));
@@ -973,12 +978,19 @@ function fitRoundedCoordGeom(els, { staStart, length }, { pis, start, alternativ
   }));
   if (source.some((e) => !e.start || !e.end || [e.start, e.end, e.center, e.pi].some((p) => p && (!p.x || !p.y)))) return null;
   const origin = measure(staStart), total = measure(length);
-  const variables = sharedLineRepair ? [] : [...alternatives.keys()].flatMap((i) =>
-    ['x', 'y', 'r', 'ls1', 'ls2'].filter((key) => key === 'x' || key === 'y' || pis[i][key] > 0).map((key) => [i, key]));
+  const shifts = new Map();
+  for (const [piIndex, sourceIndex] of lineJoinPIs ?? []) {
+    const a = source[sourceIndex].end, b = source[sourceIndex + 1].start;
+    if (a.x.value === b.x.value && a.y.value === b.y.value) continue;
+    const x = intersectCoordGeomAxis(a.x, b.x), y = intersectCoordGeomAxis(a.y, b.y);
+    if (x && y) shifts.set(piIndex, { x: x.value - localPis[piIndex].x, y: y.value - localPis[piIndex].y });
+  }
+  const variables = sharedLineRepair ? [...shifts.keys()].flatMap((i) => [[i, 'x'], [i, 'y']])
+    : [...alternatives.keys()].flatMap((i) =>
+      ['x', 'y', 'r', 'ls1', 'ls2'].filter((key) => key === 'x' || key === 'y' || pis[i][key] > 0).map((key) => [i, key]));
   // A repaired pair may need to move its common point for the proof. For longer or mixed
-  // alignments, require a direct witness rather than search across more joins and curves.
+  // alignments, check the original reconstruction and the shared cell centers directly.
   const searchJoin = sharedLineRepair && els.length === 2;
-  if (searchJoin) variables.push([1, 'x'], [1, 'y']);
   const last = pis.length - 1;
   variables.push([0, 'x'], [0, 'y'], [last, 'x'], [last, 'y']);
   const stationIndex = variables.length;
@@ -1006,14 +1018,21 @@ function fitRoundedCoordGeom(els, { staStart, length }, { pis, start, alternativ
     const score = deltas.reduce((worst, error) => Math.max(worst, Math.abs(error)), 0);
     return { score: Number.isFinite(score) ? score : Infinity, deltas, offsets };
   };
+  const assessSeed = (offsets) => {
+    if (origin) offsets.push(0);
+    return assessSource(offsets);
+  };
   const seeds = (sharedLineRepair ? [-1] : [-1, 0, 1, 2]).map((kind) => {
     const offsets = variables.map(([i, key]) => {
       const guide = (key === 'x' || key === 'y') && alternatives.get(i)?.[kind];
       return guide ? guide[key] - pis[i][key] : 0;
     });
-    if (origin) offsets.push(0);
-    return assessSource(offsets);
+    return assessSeed(offsets);
   });
+  if (shifts.size) seeds.push(assessSeed(variables.map(([i, axis]) => shifts.get(i)?.[axis] ?? 0)));
+  // Translation preserves both lengths when the cells touch at their rounding limits.
+  const translation = searchJoin && shifts.get(1);
+  if (translation) seeds.push(assessSeed(variables.map(([, axis]) => translation[axis])));
   const seed = seeds.reduce((a, b) => a.score < b.score ? a : b);
   const sourceFit = sharedLineRepair && !searchJoin ? seed : refineSourceCells(assessSource, seed);
   if (!(sourceFit.score <= 1)) return null;
@@ -1163,7 +1182,7 @@ function coordGeomFits(cv, rec, left, right, pt, meet) {
  * PI with a radius and ls1 / ls2: tangent - spiral - curve - spiral - tangent, the PI being where the first and last tangents meet.
  * null for what is not that shape (a spiral between two curves, a spiral that does not start or end in a straight).
  */
-function readCoordGeom(els, pt, alternatives, standalone) {
+function readCoordGeom(els, pt, alternatives, standalone, lineJoinPIs) {
   const inf = (v) => String(v).trim().toUpperCase() === 'INF' || !Number.isFinite(Number(v)) || Number(v) === 0;
   const isIn = (e) => e.name === 'Spiral' && inf(e.attrs.radiusStart) && !inf(e.attrs.radiusEnd);
   const isOut = (e) => e.name === 'Spiral' && !inf(e.attrs.radiusStart) && inf(e.attrs.radiusEnd);
@@ -1184,7 +1203,10 @@ function readCoordGeom(els, pt, alternatives, standalone) {
     if (e.name === 'Line') {
       const en = pt(e, 'End');
       if (!en) return null;
-      if (els[i + 1]?.name === 'Line') pis.push({ x: en.x, y: en.y, r: 0 });
+      if (els[i + 1]?.name === 'Line') {
+        lineJoinPIs?.set(pis.length, i);
+        pis.push({ x: en.x, y: en.y, r: 0 });
+      }
       i++; continue;
     }
     let j = i, sIn = null, cv = null, sOut = null;
