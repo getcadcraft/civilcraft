@@ -200,6 +200,63 @@ test('issue #10 identifies a disconnected line join and preserves the connected 
   assert.match(h.status.at(-1), /Join test.*was not imported: its element 2 starts 0\.200 m away.*east, north 100\.000, 0\.000/i);
 });
 
+const sharedJoinSource = readFixture('shared-join-length-conflict');
+for (const [name, source] of [
+  ['a line repair', sharedJoinSource],
+  ['a line repair with the first length omitted', sharedJoinSource.replace(' length="20.0016"', '')],
+  ['a coincident join with differently printed coordinates', sharedJoinSource.replace('0.004 100.000', '0.000 100.000')],
+]) {
+  test('shared join length constraints reject an impossible alignment after ' + name, async () => {
+    const h = harness();
+    await h.open(withCorner(source));
+    assert.deepEqual(h.ctx.project.state.alignments.map((a) => a.name), ['Right-angle corner']);
+    assert.match(h.ctx.lastReport.join(' '), /Shared join.*skipped.*coordinate precision/i);
+  });
+}
+
+test('shared join length constraints keep a compatible measured alignment', async () => {
+  const h = harness();
+  await h.open(sharedJoinSource.replaceAll('20.0016', '20.0040').replace('50.0016003', '50.0040003'));
+  const a = h.alignment();
+  assert.deepEqual(a.pis.map(xy), [{ x: 100, y: -20 }, { x: 100, y: 0.004 }, { x: 130, y: 0 }]);
+  assert(Math.abs(a.elements[0].len - 20.004) < 1e-9);
+  assert(Math.abs(a.elements[1].sta - 20.004) < 1e-9);
+  assert.match(h.ctx.lastReport.join(' '), /Shared join.*adjusted.*kept its supplied endpoints/i);
+});
+
+function capJoinSource(north, east, coarse, feet) {
+  const x = Number(east), y = Number(north);
+  const length = Math.hypot(x - 100, 20 + y) + Math.hypot(130 - x, y);
+  const xml = sharedJoinSource.replace('50.0016003', length.toFixed(10))
+    .replace(/<Line [^>]+>/g, '<Line>')
+    .replace('<End>0.00 100.000</End>', '<End>' + coarse + '</End>')
+    .replace('<Start>0.004 100.000</Start>', '<Start>' + north + ' ' + east + '</Start>');
+  return feet ? xml.replace(/<Metric[^>]+\/>/, '<Imperial linearUnit="foot" areaUnit="squareFoot" volumeUnit="cubicFoot"/>') : xml;
+}
+
+for (const [label, north, east, coarse, feet, accepted] of [
+  ['just below 20 mm', '0.019999', '100.000000', '0.0 100.0', false, true],
+  ['exactly 20 mm',    '0.020000', '100.000000', '0.0 100.0', false, true],
+  ['just above 20 mm', '0.020001', '100.000000', '0.0 100.0', false, false],
+  ['40 mm',           '0.040000', '100.000000', '0.0 100.0', false, false],
+  ['disjoint cells',   '0.006000', '100.000000', '0.00 100.0', false, false],
+  ['0.04 ft',          '0.040000', '100.000000', '0.0 100.0', true, true],
+  ['more than 20 mm in a foot file', '0.050000', '100.050000', '0.0 100.0', true, false],
+]) {
+  test('a mixed-precision line repair checks the physical limit and interval overlap: ' + label, async () => {
+    const h = harness(), before = h.ctx.project;
+    await h.open(capJoinSource(north, east, coarse, feet));
+    if (accepted) {
+      assert.notEqual(h.ctx.project, before, h.status.at(-1));
+      assert.deepEqual(h.alignment().pis.map(xy), [{ x: 100, y: -20 }, { x: Number(east), y: Number(north) }, { x: 130, y: 0 }]);
+      assert.match(h.ctx.lastReport.join(' '), /Shared join.*adjusted.*kept its supplied endpoints/i);
+    } else {
+      assert.equal(h.ctx.project === before, true, 'the inconsistent alignment must leave the current project open');
+      assert.match(h.status.at(-1), /Shared join.*was not imported: its element 2 starts/i);
+    }
+  });
+}
+
 test('a compatible mixed-precision line join persists through Open, Save and Export', async () => {
   const h = harness(), before = h.ctx.project;
   const xml = readFixture('issue-10-disconnected-join').replace('0.20 100.00', '0.004 100.00');

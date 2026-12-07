@@ -427,7 +427,8 @@ export function readLandXml(text, { fast = true, cut: given = null } = {}) {
     const sourceBound = coordGeomBound(els);
     const bound = Math.min(sourceBound, materialLimit) + ALIGNMENT_FIT_EPSILON;
     const decimetre = sourceBound > materialLimit && sourceBound <= 2.5 * declarationStep + ALIGNMENT_FIT_EPSILON;
-    const repairLimit = Number.isFinite(materialLimit) ? materialLimit + ALIGNMENT_FIT_EPSILON : bound;
+    // Limit the additional straight-line join repair to 20 mm on the ground.
+    const repairLimit = Number.isFinite(metresPerSourceUnit) ? 0.02 / metresPerSourceUnit + ALIGNMENT_FIT_EPSILON : bound;
     const { gap, joined } = coordGeomJoins(els, printedPoint, bound, declarationStep, repairLimit);
     if (gap) {
       const knownUnit = Number.isFinite(metresPerSourceUnit);
@@ -677,6 +678,14 @@ function coordGeomPointCells(el, tag, measure) {
   return { x: measure(east), y: measure(north) };
 }
 
+// Intersect the cells relative to one coordinate to avoid subtracting large projected bounds.
+function intersectCoordGeomAxis(a, b) {
+  const delta = b.value - a.value;
+  const low = Math.max(-a.rounding, delta - b.rounding), high = Math.min(a.rounding, delta + b.rounding);
+  if (low - high > ALIGNMENT_FIT_EPSILON) return null;
+  return { value: a.value + (low + high) / 2, rounding: Math.max(0, (high - low) / 2) };
+}
+
 // Near and far separations on each axis bound the distance between the two printed points.
 function coordGeomDistanceRange(start, end) {
   if (!start?.x || !start.y || !end?.x || !end.y) return null;
@@ -715,9 +724,8 @@ function arcSweepRange(token, angularUnit) {
   return low <= high ? [low, high] : null;
 }
 
-function sourceLengthRange(el, measure, angularUnit) {
-  const point = (tag) => coordGeomPointCells(el, tag, measure);
-  if (el.name === 'Line') return coordGeomDistanceRange(point('Start'), point('End'));
+function sourceLengthRange(el, start, end, measure, angularUnit) {
+  if (el.name === 'Line') return coordGeomDistanceRange(start, end);
   const { crvType, radius, delta } = el.attrs;
   if (el.name !== 'Curve' || (crvType !== undefined && crvType.trim().toLowerCase() !== 'arc')) return null;
   const sweep = delta === undefined ? null : arcSweepRange(delta, angularUnit);
@@ -726,8 +734,8 @@ function sourceLengthRange(el, measure, angularUnit) {
   if (r?.value > 0) return sweep ? [Math.max(0, r.value - r.rounding) * sweep[0], (r.value + r.rounding) * sweep[1]] : null;
 
   // An omitted radius (or the reader's zero sentinel) must fit both endpoint-to-center distances.
-  const center = point('Center');
-  const startRadius = coordGeomDistanceRange(point('Start'), center), endRadius = coordGeomDistanceRange(point('End'), center);
+  const center = coordGeomPointCells(el, 'Center', measure);
+  const startRadius = coordGeomDistanceRange(start, center), endRadius = coordGeomDistanceRange(end, center);
   if (!startRadius || !endRadius) return null;
   const low = Math.max(startRadius[0], endRadius[0]), high = Math.min(startRadius[1], endRadius[1]);
   if (low - high > ALIGNMENT_FIT_EPSILON) return false;
@@ -743,7 +751,8 @@ function coordGeomDeclarationsAgree(attrs, els, maxStep, angularUnit) {
   let startMax = origin ? origin.value + origin.rounding : Infinity;
   let stationMin = startMin, stationMax = startMax;
   let lengthMin = 0, lengthMax = 0;
-  for (const el of els) {
+  let start = coordGeomPointCells(els[0], 'Start', measure);
+  for (const [i, el] of els.entries()) {
     const station = measure(el.attrs.staStart);
     if (station) {
       const low = station.value - station.rounding, high = station.value + station.rounding;
@@ -754,7 +763,15 @@ function coordGeomDeclarationsAgree(attrs, els, maxStep, angularUnit) {
       if (stationMin - stationMax > ALIGNMENT_FIT_EPSILON || startMin - startMax > ALIGNMENT_FIT_EPSILON) return false;
     }
     const length = measure(el.attrs.length);
-    const geometry = sourceLengthRange(el, measure, angularUnit);
+    let end = coordGeomPointCells(el, 'End', measure), next = coordGeomPointCells(els[i + 1], 'Start', measure);
+    // Both segments must use the same position at their join, even when the printed values coincide.
+    if (end?.x && end.y && next?.x && next.y) {
+      const x = intersectCoordGeomAxis(end.x, next.x), y = intersectCoordGeomAxis(end.y, next.y);
+      if (!x || !y) return false;
+      end = next = { x, y };
+    }
+    const geometry = sourceLengthRange(el, start, end, measure, angularUnit);
+    start = next;
     if (geometry === false) return false;
     const low = Math.max(length ? length.value - length.rounding : 0, geometry?.[0] ?? 0);
     const high = Math.min(length ? length.value + length.rounding : Infinity, geometry?.[1] ?? Infinity);
