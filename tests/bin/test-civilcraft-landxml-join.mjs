@@ -2,8 +2,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * test-civilcraft-landxml-join.mjs: GH.26 (civilcraft#10). A LandXML alignment whose second element starts away from where the first ends used to be
- * rebuilt as one continuous alignment, the start silently replaced. Now: a gap over 0.02 m (in the file's unit) refuses that alignment with a note that names it
- * and says where; a gap inside the rounding of a centimetre file reads as before; the other alignments of the file come in; files our own writer makes still read.
+ * rebuilt as one continuous alignment, the start silently replaced. A line join consistent with its printed coordinate intervals can be adjusted with a note.
+ * A conflict refuses that alignment and reports its source location. Valid siblings and files our own writer makes still read.
  * Coordinates in the file are northing, easting. Worked by hand in the comments.
  *   node bin/test-civilcraft-landxml-join.mjs [--build dev|x.y]
  */
@@ -44,20 +44,32 @@ ok(note && /element 2/.test(note) && /0\.200 m/.test(note) && /100\.000, 0\.000/
 // the other alignments of the file still come in
 r = run(file('m', conflict + control));
 ok(r.alignments.length === 1 && r.alignments[0].name === 'Join control', 'in a file of both, the control still imports and the conflict does not', r.alignments.map((a) => a.name));
-// rounding: 4 mm is inside the 0.02 m limit and reads as before, no note; 25 mm is over it
-r = run(file('m', al('Rounded', line('0.00 0.00', '0.00 100.00'), line('0.004 100.00', '0.00 200.00'))));
-ok(r.alignments.length === 1 && !r.notes.length, '4 mm gap reads (rounding of a centimetre file)', r.notes);
+// 0.00 and 0.004 share a possible position. The finer northing fits both intervals and the outer endpoints stay exact.
+const roundedLines = [line('0.00 0.00', '0.00 100.00'), line('0.004 100.00', '0.00 200.00')];
+for (const unit of ['m', 'ft']) {
+  r = run(file(unit, al('Rounded ' + unit, ...roundedLines)));
+  const pis = r.alignments[0]?.pis;
+  ok(r.alignments.length === 1 && pis?.length === 3 && pis[0].x === 0 && pis[0].y === 0 && pis[1].x === 100 && pis[1].y === 0.004
+    && pis[2].x === 200 && pis[2].y === 0, unit + ': the 0.004 gap fits both written cells with exact outer endpoints', r.notes);
+  ok(r.notes.length === 1 && /was adjusted.*kept its supplied endpoints/.test(r.notes[0]), unit + ': an adjustment is reported', r.notes);
+}
+r = run(file('m', al('Adjusted join, bad length', ...roundedLines).replace('length="200"', 'length="200.250000"')));
+ok(r.alignments.length === 0 && /skipped.*coordinate precision/.test(r.notes.join(' ')), 'a compatible rounded join cannot excuse a 250 mm total contradiction', r.notes);
 r = run(file('m', al('Over', line('0.00 0.00', '0.00 100.00'), line('0.025 100.00', '0.00 200.00'))));
-ok(r.alignments.length === 0 && r.notes.length === 1, '25 mm gap is refused', r.notes);
-// a file in feet: the limit is 0.02 m = 0.0656 ft: 0.05 ft reads, 0.10 ft is refused (the note counts in feet)
+ok(r.alignments.length === 0 && r.notes.length === 1 && /0\.025 m/.test(r.notes[0]), '25 mm gap is refused and reported', r.notes);
+// 0.00 and 0.05 ft have disjoint hundredth-foot intervals, even though the gap is smaller than 20 mm.
 r = run(file('ft', al('Feet near', line('0.00 0.00', '0.00 100.00'), line('0.05 100.00', '0.00 200.00'))));
-ok(r.alignments.length === 1 && !r.notes.length, 'feet: 0.05 ft gap reads', r.notes);
+ok(r.alignments.length === 0 && /0\.050 ft/.test(r.notes.join(' ')), 'feet: a disjoint 0.05 ft join is refused and reported in feet', r.notes);
 r = run(file('ft', al('Feet far', line('0.00 0.00', '0.00 100.00'), line('0.10 100.00', '0.00 200.00'))));
 ok(r.alignments.length === 0 && /0\.100 ft/.test(r.notes.join(' ')), 'feet: 0.10 ft gap is refused and the note counts in feet', r.notes);
 // a gap at a curve: line, arc, line (R 50 m, a quarter turn left from the east axis at N 0, centre (E 100, N 50)): the arc starts at E 100, N 0 and ends at E 150, N 50
 const arc = (s, c, e) => `<Curve rot="ccw" radius="50" crvType="arc"><Start>${s}</Start><Center>${c}</Center><End>${e}</End><PI>0.00 150.00</PI></Curve>`;
-r = run(file('m', al('Arc ok', line('0.00 0.00', '0.00 100.00'), arc('0.00 100.00', '50.00 100.00', '50.00 150.00'), line('50.00 150.00', '150.00 150.00'))));
+const arcRun = [line('0.00 0.00', '0.00 100.00'), arc('0.00 100.00', '50.00 100.00', '50.00 150.00'), line('50.00 150.00', '150.00 150.00')];
+const arcLength = (200 + 25 * Math.PI).toFixed(10);
+r = run(file('m', al('Arc ok', ...arcRun).replace('length="200"', 'length="' + arcLength + '"')));
 ok(r.alignments.length === 1 && r.alignments[0].pis.length === 3 && r.alignments[0].pis[1].r === 50, 'a line - arc - line that joins reads (R 50)', r.alignments[0]?.pis);
+r = run(file('m', al('Arc wrong total', ...arcRun)));
+ok(r.alignments.length === 0 && /Arc wrong total.*skipped.*coordinate precision/.test(r.notes.join(' ')), 'the former 200 m arc total conflicts with the supplied geometry', r.notes);
 r = run(file('m', al('Arc gap', line('0.00 0.00', '0.00 100.00'), arc('0.30 100.00', '50.00 100.00', '50.00 150.00'), line('50.00 150.00', '150.00 150.00'))));
 ok(r.alignments.length === 0 && /element 2/.test(r.notes.join(' ')) && /0\.300 m/.test(r.notes.join(' ')), 'a 0.30 m gap before the arc is refused (element 2)', r.notes);
 r = run(file('m', al('Arc exit', line('0.00 0.00', '0.00 100.00'), arc('0.00 100.00', '50.00 100.00', '50.00 150.00'), line('50.50 150.00', '150.00 150.00'))));

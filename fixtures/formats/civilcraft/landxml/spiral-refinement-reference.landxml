@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.landxml.org/schema/LandXML-1.2 http://www.landxml.org/schema/LandXML-1.2/LandXML-1.2.xsd" version="1.2" date="2026-12-04" time="11:53:45">
+  <Units>
+    <Metric areaUnit="squareMeter" linearUnit="meter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars" diameterUnit="millimeter" angularUnit="decimal degrees" directionUnit="decimal degrees"/>
+  </Units>
+  <Project name="CivilCraft project"/>
+  <Alignments name="CivilCraft project">
+    <Alignment name="Rounded spiral" length="532.034219" staStart="1000.1234567">
+      <CoordGeom>
+        <Line staStart="1000.123457" length="115.757658"><Start>4876000.4321234496 501051.17756789</Start><End>4876040.8279437236 501159.6580409591</End></Line>
+        <Spiral rot="cw" spiType="clothoid" length="20.004567891" radiusStart="INF" radiusEnd="2000.4567891" staStart="1115.881114" theta="0.2864789" totalX="20.004518" totalY="0.033341" tanLong="13.336396" tanShort="6.668205" constant="200.045679"><Start>4876040.8279437236 501159.6580409591</Start><PI>4876045.4819309302 501172.1560353146</PI><End>4876047.7776530497 501178.4165960074</End></Spiral>
+        <Curve rot="cw" crvType="arc" radius="2000.4567891" length="55.212607" staStart="1135.885682" chord="55.210855" delta="1.58136351" tangent="27.608056" external="0.190499" midOrd="0.19048"><Start>4876047.7776530497 501178.4165960074</Start><Center>4874169.6139170583 501867.1315921143</Center><End>4876066.0684641153 501230.5096352185</End><PI>4876057.2825233722 501204.3369010044</PI></Curve>
+        <Spiral rot="cw" spiType="clothoid" length="29.6067604787" radiusStart="2000.4567891" radiusEnd="INF" staStart="1191.09829" theta="0.42398877" totalX="29.606598" totalY="0.07303" tanLong="19.737897" tanShort="9.868972" constant="243.366072"><Start>4876066.0684641153 501230.5096352186</Start><PI>4876069.2091488158 501239.865526444</PI><End>4876075.3518658904 501258.623234256</End></Spiral>
+        <Line staStart="1220.70505" length="311.452626"><Start>4876075.3518658904 501258.623234256</Start><End>4876172.280397296 501554.6090412979</End></Line>
+      </CoordGeom>
+    </Alignment>
+  </Alignments>
+</LandXML>

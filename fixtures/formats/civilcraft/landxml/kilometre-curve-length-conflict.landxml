@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.landxml.org/schema/LandXML-1.2 http://www.landxml.org/schema/LandXML-1.2/LandXML-1.2.xsd" version="1.2" date="2026-12-04" time="11:55:17">
+  <Units>
+    <Metric areaUnit="squareMeter" linearUnit="kilometer" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars" diameterUnit="millimeter" angularUnit="decimal degrees" directionUnit="decimal degrees"/>
+  </Units>
+  <Project name="CivilCraft project"/>
+  <Alignments name="CivilCraft project">
+    <Alignment name="Kilometre contradiction" length="0.2174" staStart="1.0001">
+      <CoordGeom>
+        <Line staStart="1.0001" length="0.0906"><Start>4876.0004 500.0003</Start><End>4876.0166 500.0894</End></Line>
+        <Curve rot="ccw" crvType="arc" radius="0.0321" length="0.001550000" staStart="1.0907" chord="0.0013" delta="2.29183118" tangent="0.0006" external="0.0000" midOrd="0.0000"><Start>4876.0166 500.0894</Start><Center>4876.0483 500.0837</Center><End>4876.0169 500.0907</End><PI>4876.0168 500.0901</PI></Curve>
+        <Line staStart="1.0920" length="0.1256"><Start>4876.0169 500.0907</Start><End>4876.0443 500.2133</End></Line>
+      </CoordGeom>
+    </Alignment>
+  </Alignments>
+</LandXML>

@@ -1,0 +1,16 @@
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2" date="2026-12-01" time="00:00:00">
+  <Units><Metric areaUnit="squareMeter" linearUnit="meter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars"/></Units>
+  <CoordinateSystem name="NAD83 / UTM zone 15N" epsgCode="26915"/>
+  <Project name="Synthetic alignment acceptance"/>
+  <Alignments name="Synthetic">
+    <Alignment name="Synthetic S-A-S" staStart="1000" length="372">
+      <CoordGeom>
+        <Line staStart="1000" length="100"><Start>4876123.875000000 500321.250000000</Start><End>4876154.380863644 500416.483356989</End></Line>
+        <Spiral staStart="1100" length="48" rot="cw" spiType="clothoid" radiusStart="INF" radiusEnd="120"><Start>4876154.380863644 500416.483356989</Start><PI>4876164.163272101 500447.022128408</PI><End>4876165.926443852 500462.986260669</End></Spiral>
+        <Curve staStart="1148" length="72" rot="cw" crvType="arc" radius="120"><Start>4876165.926443852 500462.986260669</Start><Center>4876046.651712097 500476.159656770</Center><End>4876152.531655131 500532.634763350</End><PI>4876170.001452797 500499.882258863</PI></Curve>
+        <Spiral staStart="1220" length="32" rot="cw" spiType="clothoid" radiusStart="120" radiusEnd="INF"><Start>4876152.531655131 500532.634763350</Start><PI>4876147.503130573 500542.062277984</PI><End>4876135.038290561 500559.399761364</End></Spiral>
+        <Line staStart="1252" length="120"><Start>4876135.038290561 500559.399761364</Start><End>4876064.988907874 500656.832219945</End></Line>
+      </CoordGeom>
+    </Alignment>
+  </Alignments>
+</LandXML>

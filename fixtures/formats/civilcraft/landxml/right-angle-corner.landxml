@@ -1,0 +1,13 @@
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2" date="2026-12-01" time="00:00:00">
+  <Units><Metric areaUnit="squareMeter" linearUnit="meter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars"/></Units>
+  <CoordinateSystem name="NAD83 / UTM zone 15N" epsgCode="26915"/>
+  <Project name="Synthetic alignment acceptance"/>
+  <Alignments name="Synthetic">
+    <Alignment name="Right-angle corner" staStart="1000" length="20">
+      <CoordGeom>
+        <Line staStart="1000" length="10"><Start>4876100 500300</Start><End>4876100 500310</End></Line>
+        <Line staStart="1010" length="10"><Start>4876100 500310</Start><End>4876110 500310</End></Line>
+      </CoordGeom>
+    </Alignment>
+  </Alignments>
+</LandXML>

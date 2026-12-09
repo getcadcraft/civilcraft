@@ -94,6 +94,20 @@ function renderPage(query) {
   });
 }
 
+// Refresh the English app strings in the pre-rendered page's existing language tag.
+function fallbackPage() {
+  const html = fs.readFileSync(path.join(HERE, 'index.html'), 'utf8');
+  return html.replace(/(<script type="application\/json" id="cc-lang">)([\s\S]*?)(<\/script>)/, (tag, open, data, close) => {
+    try {
+      const catalog = JSON.parse(data);
+      const english = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'lang/en.json'), 'utf8'));
+      const strings = Object.fromEntries(Object.entries(english).filter(([key]) => !key.startsWith('@')));
+      catalog.strings = { ...catalog.strings, ...strings };
+      return open + JSON.stringify(catalog).replaceAll('<', '\\u003c') + close;
+    } catch { return tag; }
+  });
+}
+
 export function start(opts = {}) {
   const o = { ...parseArgs([]), ...opts };
   const isolate = (() => {
@@ -113,7 +127,7 @@ export function start(opts = {}) {
         res.writeHead(500, { ...head, 'Content-Type': 'text/plain; charset=utf-8' });
         return res.end('render.php failed:\n' + r.error);
       }
-      const html = r ? r.html : fs.readFileSync(path.join(HERE, 'index.html'), 'utf8');
+      const html = r ? r.html : fallbackPage();
       res.writeHead(200, { ...head, 'Content-Type': MIME['.html'] });
       return res.end(req.method === 'HEAD' ? undefined : html);
     }

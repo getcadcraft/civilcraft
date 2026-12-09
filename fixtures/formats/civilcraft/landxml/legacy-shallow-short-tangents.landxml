@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.landxml.org/schema/LandXML-1.2 http://www.landxml.org/schema/LandXML-1.2/LandXML-1.2.xsd" version="1.2" date="2026-12-05" time="17:00:00">
+  <Units>
+    <Metric areaUnit="squareMeter" linearUnit="meter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars" diameterUnit="millimeter" angularUnit="decimal degrees" directionUnit="decimal degrees"/>
+  </Units>
+  <Project name="CivilCraft project"/>
+  <Application name="CivilCraft" manufacturer="CadCraft" version="lab" manufacturerURL="https://getcadcraft.com"/>
+  <Alignments name="CivilCraft project">
+    <Alignment name="Legacy shallow short tangents" length="24.999999" staStart="1000.123457">
+      <CoordGeom>
+        <Line staStart="1000.123457" length="6.496739"><Start>4876000.4321 500000.3345</Start><End>4876001.659067 500006.714325</End></Line>
+        <Curve rot="ccw" crvType="arc" radius="7006.521512" length="7.006521" staStart="1006.620196" chord="7.006521" delta="0.05729578" tangent="3.503261" external="0.000876" midOrd="0.000876"><Start>4876001.659067 500006.714325</Start><Center>4882882.092865 498683.470415</Center><End>4876002.985751 500013.594096</End><PI>4876002.320689 500010.154542</PI></Curve>
+        <Line staStart="1013.626717" length="11.496739"><Start>4876002.985751 500013.594096</Start><End>4876005.168301 500024.881766</End></Line>
+      </CoordGeom>
+    </Alignment>
+  </Alignments>
+</LandXML>
