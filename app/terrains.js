@@ -34,6 +34,8 @@ import { t } from './i18n.js';
 import { flatten, stroked, strokeOf } from './featureline.js';
 import { buildSurface, surfaceFromFaces, pointInPoly } from './tin.js';
 import { cleanObjects } from './terrain-objects.js';   // 0.13 FX.778
+import { bboxOf, boxesMeet, STEP } from './surface-merge.js';
+import { surfaceSection } from './sections.js';
 
 export const MAX_TERRAINS = 200;
 const MAX_MEMBERS = 5000, MAX_POINTS = 200000, GAP = 0.05;
@@ -170,8 +172,8 @@ function pull(r, d, end) {
   return null;
 }
 
-/** A closed ring moved `d` toward its inside (mitred corners; a corner sharper than about 12° is left out). */
-function insetRing(R, d) {
+/** A closed ring offset by d toward its inside. Bevel sharp exterior offsets and limit sharp inward mitres to the adjoining edges. */
+function offsetRing(R, d) {
   let A = 0;
   for (let i = 0; i < R.length; i++) { const p = R[i], q = R[(i + 1) % R.length]; A += p.x * q.y - q.x * p.y; }
   const sg = A >= 0 ? 1 : -1, n = R.length, out = [];
@@ -181,46 +183,97 @@ function insetRing(R, d) {
     if (!(l1 > 1e-12) || !(l2 > 1e-12)) continue;
     const n1 = { x: (-(p.y - a.y) / l1) * sg, y: ((p.x - a.x) / l1) * sg }, n2 = { x: (-(b.y - p.y) / l2) * sg, y: ((b.x - p.x) / l2) * sg };   // inward normals
     const bx = n1.x + n2.x, by = n1.y + n2.y, bl = Math.hypot(bx, by);
-    if (bl < 0.2) continue;
-    const c = (bx * n1.x + by * n1.y) / bl;
-    out.push({ x: p.x + (bx / bl) * (d / c), y: p.y + (by / bl) * (d / c) });
+    if (bl < 1e-12) continue;
+    if (d < 0 && bl < 0.2) {
+      out.push({ x: p.x + n1.x * d, y: p.y + n1.y * d }, { x: p.x + n2.x * d, y: p.y + n2.y * d });
+      continue;
+    }
+    const mitre = d / (bl / 2);
+    const reach = bl < 0.2 ? Math.min(mitre, l1 / 2, l2 / 2) : mitre;
+    out.push({ x: p.x + (bx / bl) * reach, y: p.y + (by / bl) * reach });
   }
   return out;
 }
 
+/** Preserve the planes of the terrain's triangles without constraining coplanar diagonals. */
+function faceCreases(surface, { pts, faces }, name) {
+  const firstFace = new Map(), lines = [];
+  for (let i = 0; i < faces.length; i++) {
+    const face = faces[i], grade = surface.slopeOf(i);
+    for (let e = 0; e < 3; e++) {
+      const a = face[e], b = face[(e + 1) % 3], key = Math.min(a, b) * pts.length + Math.max(a, b);
+      const other = firstFace.get(key);
+      if (other === undefined) {
+        firstFace.set(key, grade);
+      } else {
+        firstFace.delete(key);
+        if (Math.abs(grade.gx - other.gx) > 1e-9 || Math.abs(grade.gy - other.gy) > 1e-9) lines.push({ name, pts: [pts[a], pts[b]], terrainSupport: true });
+      }
+    }
+  }
+  return lines;
+}
+
+/** Hold the elevations on the old side of the join, including any holes in the part being laid in. */
+function preservedTerrainEdges(surf, { rings: [outer, ...holes], sourceSurface }, hasEarlier) {
+  const edgeDiffers = (a, b) => surfaceSection(surf, a, b, 0, 1).some((section) => section.some(({ o, z }) => {
+    const x = a.x + (b.x - a.x) * o, y = a.y + (b.y - a.y) * o;
+    const design = sourceSurface.elevationAt(x, y, 1e-6);
+    return design !== null && Math.abs(z - design) > 1e-6;
+  }));
+  const lines = [];
+  const hold = (ring, inside) => {
+    const offset = offsetRing(ring, inside ? GAP : -STEP);
+    const keep = (x, y) => pointInPoly(x, y, ring) === inside && surf.elevationAt(x, y, 1e-6) !== null;
+    for (let i = 0; i < offset.length; i++) {
+      const a = offset[i], b = offset[(i + 1) % offset.length];
+      for (const section of surfaceSection(surf, a, b, 0, 1)) {
+        const line = section.map(({ o, z }) => ({ x: a.x + (b.x - a.x) * o, y: a.y + (b.y - a.y) * o, z }));
+        for (const pts of clipRuns(line, [ring], keep)) lines.push({ name: 'terrain edge', pts, terrainSupport: true });
+      }
+    }
+  };
+  if (hasEarlier && outer.some((a, i) => edgeDiffers(a, outer[(i + 1) % outer.length]))) hold(outer, false);
+  for (const hole of holes) hold(hole, true);
+  return lines;
+}
+
 /** One part of a terrain laid in: the piece of the proposed surface it replaces (0.13 FX.778: a terrain of objects has one part each). */
-function piecePatch(tn, B, surf) {
+function piecePatch(tn, B) {
   if (!B.surface || !B.outer || B.outer.length < 3) return null;
-  const outer = B.outer, holes = B.holes, rings = [outer, ...holes];
+  const outer = B.outer, holes = B.holes, rings = [outer, ...holes], box = bboxOf(rings);
   const inOuter = (x, y) => pointInPoly(x, y, outer), inHole = (x, y) => holes.some((h) => pointInPoly(x, y, h));
   // old ground goes: inside the outer edge (and on it), except strictly inside an interior boundary
   const inside = (p) => {
-    if (holes.some((h) => nearRing(p, h, GAP * 1.5))) return true;   // on the edge, or in the strip the inner ring takes
+    const margin = GAP * 1.5;
+    if (p.x < box.minX - margin || p.x > box.maxX + margin || p.y < box.minY - margin || p.y > box.maxY + margin) return false;
+    if (holes.some((h) => nearRing(p, h, margin))) return true;   // on the edge, or in the strip the inner ring takes
     if (inHole(p.x, p.y)) return false;
     return inOuter(p.x, p.y) || nearRing(p, outer, 1e-6);
   };
   const keepT = (x, y) => inOuter(x, y) && !inHole(x, y);
   const F = B.surface.toFaces();
   const points = F.pts.filter((p) => (inOuter(p.x, p.y) || nearRing(p, outer, 1e-6)) && (!inHole(p.x, p.y) || holes.some((h) => nearRing(p, h, 1e-6))));
-  const breaklines = [{ name: tn.name, pts: [...outer, outer[0]] }, ...holes.map((h) => ({ name: tn.name, pts: [...h, h[0]] }))];
+  const breaklines = faceCreases(B.surface, F, tn.name);
+  breaklines.push({ name: tn.name, pts: [...outer, outer[0]] }, ...holes.map((h) => ({ name: tn.name, pts: [...h, h[0]] })));
   for (const b of B.data.breaklines) {
     if (b.feature && (b.feature === tn.boundary || (tn.holes || []).includes(b.feature))) continue;
     for (const r of clipRuns(b.pts, rings, keepT)) breaklines.push({ name: b.name, feature: b.feature, pts: r });
   }
-  // inside an interior boundary the surface that was there stays: a ring just inside it (0.05) at that surface's elevations,
-  // so the step from the terrain's edge to the old ground is at the boundary and not smeared across the opening
-  for (const h of holes) { const r = insetRing(h, GAP).map((q) => ({ ...q, z: surf?.elevationAt(q.x, q.y, 1e-6) ?? null })).filter((q) => q.z !== null && pointInPoly(q.x, q.y, h)); if (r.length >= 3) breaklines.push({ name: tn.name, pts: [...r, r[0]] }); else points.push(...r); }
-  return { region: outer.map((p) => ({ x: p.x, y: p.y })), points, breaklines, inside,
-    baseRuns: (b) => clipRuns(b.pts, rings, (x, y) => !inOuter(x, y) || inHole(x, y), GAP).map((pts) => ({ ...b, pts })) };
+  return { region: outer.map((p) => ({ x: p.x, y: p.y })), rings, sourceSurface: B.surface, points, breaklines, inside,
+    baseRuns: (b) => boxesMeet(bboxOf([b.pts]), box, GAP)
+      ? clipRuns(b.pts, rings, (x, y) => !inOuter(x, y) || inHole(x, y), GAP).map((pts) => ({ ...b, pts }))
+      : [b] };
 }
 
 /** The terrain as a grading item: laid into the proposed surface inside its outer edge. */
 export function terrainItem(tn, getBuilt) {
   return {
     id: tn.id, kind: 'terrain', name: tn.name, about: { kind: 'terrain', id: tn.id },
-    patch: (surf) => {
+    priorBreaklines: preservedTerrainEdges,
+    patch: () => {
       const B = getBuilt();
-      const pieces = (B.parts && B.parts.length ? B.parts : [B]).map((P) => piecePatch(tn, P, surf)).filter(Boolean);
+      const pieces = (B.parts && B.parts.length ? B.parts : [B]).map((P) => piecePatch(tn, P)).filter(Boolean);
       if (!pieces.length) return { problems: B.problems.length ? B.problems : [t('tn.err.empty')], region: null, points: [], breaklines: [], info: { terrain: true } };
       const [main, ...rest] = pieces;
       return { problems: [], ...main, ...(rest.length ? { more: rest } : {}),

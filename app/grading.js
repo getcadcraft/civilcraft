@@ -144,7 +144,8 @@ export function castSlope(surface, p0, ux, uy, z, cut, fill, { rate = 1, step = 
  * `patch(surface) → { problems, region, points, breaklines, info }` (a corridor). The item's region
  * (its daylight polygon) replaces the base there: base points inside it and the parts of base breaklines inside it
  * are dropped (0.10.1 #1977: only those parts; the rest of each line stays), the item's own points and breaklines go in, and the lot is triangulated again by
- * `build(input)` (buildSurface, passed in so this module stays independent).
+ * `build(input)` (buildSurface, passed in so this module stays independent). A terrain can supply
+ * `priorBreaklines(surface, piece, hasEarlier)` to preserve elevations on the old side of each piece's boundary.
  * 0.10.1 #1970: a patch may instead return `overlay: true` with breaklines only (an open design feature line): they are laid
  * into the surface as it stands (after everything before it), the item's region is the triangles they touch (starRegion).
  * → { surface (null when nothing could be graded), report: { notes, errors, items: [{name, problems}] },
@@ -164,7 +165,9 @@ export function gradedSurface(base, basePoints, baseBreaklines, items, build) {
     if (pt.overlay) {   // 0.10.1 #1970: breaklines laid INTO the surface as it stands (a design feature line): nothing is cut out
       if (pt.problems.length || !pt.breaklines.length) { regions.push(null); continue; }
       const on = (p) => pt.breaklines.some((b) => nearLine(p, b.pts, 1e-3));   // a ground point on the line would pin it to the old ground
-      const pts2 = points.filter((p) => !on(p)), bl2 = [...breaklines, ...pt.breaklines];
+      const pts2 = points.filter((p) => !on(p));
+      const kept = breaklines.flatMap((b) => b.terrainSupport ? keepTerrainSupport(b, pt.breaklines, on) : [b]);
+      const bl2 = [...kept, ...pt.breaklines];
       const built = build({ points: pts2, breaklines: bl2, boundary: null });
       if (!built.surface) { pt.problems.push(...(built.report.errors.length ? built.report.errors : [t('grade.none')])); regions.push(null); continue; }   // this line is left out; the rest stands
       points = pts2; breaklines = bl2; surf = built.surface; any = true;
@@ -186,8 +189,9 @@ export function gradedSurface(base, basePoints, baseBreaklines, items, build) {
       const inside = piece.inside || ((p) => pointInPoly(p.x, p.y, region) || nearPoly(p, region, 1e-6));   // piece.inside / baseRuns: 0.12 #2167, a clipped piece (it may have holes)
       points = points.filter((p) => !inside(p));
       breaklines = breaklines.flatMap((b) => (piece.baseRuns ? piece.baseRuns(b) : outsideRuns(b, inside, region)));   // 0.10.1 #1977: the parts outside stay (the whole line used to go)
-      points.push(...(piece.points || []));
-      breaklines.push(...(piece.breaklines || []));
+      for (const point of piece.points || []) points.push(point);
+      for (const line of item.priorBreaklines?.(surf, piece, any) || []) breaklines.push(line);
+      for (const line of piece.breaklines || []) breaklines.push(line);
       const built = build({ points, breaklines, boundary: null });
       if (!built.surface) { report.errors.push(...built.report.errors); failed = true; break; }
       surf = built.surface; any = true;
@@ -197,6 +201,18 @@ export function gradedSurface(base, basePoints, baseBreaklines, items, build) {
   }
   // owners (0.12 #2167): which item each outline in `regions` belongs to (an item's further pieces come after every item's first)
   return { surface: any ? surf : null, report, regions: [...regions, ...extra], owners: [...regions.map((_, i) => i), ...extraOwner], items: infos };
+}
+
+/** An authored overlay can replace the elevations carried by generated terrain edges it touches. */
+function keepTerrainSupport(line, overlays, on) {
+  const kept = [];
+  for (let i = 1; i < line.pts.length; i++) {
+    const a = line.pts[i - 1], b = line.pts[i], segment = [a, b];
+    if (on(a) || on(b) || overlays.some(({ pts }) => pts.some((p, j) =>
+      nearLine(p, segment, 1e-3) || (j > 0 && properCross(a, b, pts[j - 1], p))))) continue;
+    kept.push(segment);
+  }
+  return kept.length === line.pts.length - 1 ? [line] : kept.map((pts) => ({ ...line, pts }));
 }
 
 /** 0.10.1 #1977: what is left of a breakline when a region replaces the surface there: its runs of two or more points outside
