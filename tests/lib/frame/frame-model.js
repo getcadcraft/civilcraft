@@ -25,6 +25,11 @@
  *                       { type: 'udl', member, dir, w, w2?, a?, b? }   N/mm per length of member, from a to b (mm from the i
  *                                                                      end; default the whole member), w → w2 linearly
  *                       { type: 'point', member, dir, P, a }           N at a mm from the i end
+ *                       { type: 'total', members: [id…], dir, F, share }   one total force F (N) shared over members: dir is
+ *                          global only ('X' 'Y' 'Z'), share 'length' (one line load F/ΣL on all of them) or 'equal' (F/n each,
+ *                          spread over that member's own length). cleanFrame hands it on as ordinary line loads (expandTotals),
+ *                          so the solver and everything after it never sees it. An older reader of version 1 drops it with
+ *                          `bad-load` (the version is not raised).
  *                dir: 'X' 'Y' 'Z' global, 'x' 'y' 'z' the member's local axes
  *     combos:    [{ id, name, factors: [{ case, f }] }] }    results add up linearly (no second-order effects)
  *     plates?, diaphragms?                                     0.8 SU.1056: shells (slabs, walls) and rigid floors — see
@@ -38,6 +43,9 @@
  *   cleanFrame(obj) → { model, warnings }  (untrusted: every field checked, bad entries dropped with a warning code,
  *                                           ids made unique; throws { code } when it is not a frame model at all)
  *   memberAxes(model, member) → { L, ex, ey, ez } · nodeIndex(model) → Map id → index
+ *   totalRows(load, lengthOf) → [{ member, L, F, w }] the shares of a total load over the members that have a length
+ *   totalLines(loads, lengthOf) → loads with each total replaced by its line loads · expandTotals(model) → the same for a model
+ *   totalsOf(cases, lengthOf, labelOf) → what a report or panel says about each total load; totalNotes(totals) → its notes
  *   polySection(loops) → { A, cy, cz, Iyy, Izz, Iyz, I1, I2, angle } of polygons in (u, v) — first loop outer, the
  *                         rest holes; I1/I2 principal, angle (deg) from u to the axis of I1 (Green's theorem, exact)
  *   torsionJ(p) → J (mm⁴) of a catalogue-style section record (kind I C L RHS CHS PL; see the formulas below)
@@ -66,6 +74,8 @@ export const RELEASES = Object.freeze({
 export const LOAD_DIRS = ['X', 'Y', 'Z', 'x', 'y', 'z'];
 export const CASE_KINDS = ['dead', 'live', 'roof', 'wind', 'snow', 'seismic', 'other'];
 export const LIMITS = Object.freeze({ nodes: 50000, members: 50000, cases: 100, combos: 200, loads: 100000, text: 80 });
+export const SHARES = ['length', 'equal'];
+export const TOTAL_DIRS = ['X', 'Y', 'Z'];
 
 const num = (v) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
 const fin = (v, lo = -1e12, hi = 1e12) => { const n = num(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
@@ -153,7 +163,9 @@ export function cleanFrame(obj) {
     const loads = [];
     for (const l of arr(c.loads, LIMITS.loads)) {
       const L = cleanLoad(l, nodeIds, memIds) || cleanAreaLoad(l, plateIds);
-      if (L) loads.push(L); else warn('bad-load', { case: id(c.id) });
+      if (L) loads.push(L);
+      // a total load that lost some of its members is kept, over the rest, and said
+      if (!L || (L.type === 'total' && L.members.length < new Set(l.members.map(id)).size)) warn('bad-load', { case: id(c.id) });
     }
     return { id: id(c.id), name: text(c.name) || id(c.id), kind: CASE_KINDS.includes(c.kind) ? c.kind : 'other', selfWeight: fin(c.selfWeight ?? 0, -100, 100) ?? 0, loads };
   }).filter(Boolean), 'case');
@@ -170,7 +182,7 @@ export function cleanFrame(obj) {
   const model = { format: FORMAT, version: VERSION, name: text(j.name) || '', nodes, materials, sections, members, supports, cases, combos };
   if (plates.length) model.plates = plates;
   if (diaphragms.length) model.diaphragms = diaphragms;
-  return { model, warnings };
+  return { model: expandTotals(model), warnings };
 }
 
 /** The drawn shape a design check reads (0.7 SU.878): an I-shape's d, bf, tw, tf, r in mm; 0.10 SU.1811: a rectangular { kind 'RHS', h, b, t, ro } or round { kind 'CHS', D, t } hollow section; or null. */
@@ -203,6 +215,12 @@ function cleanLoad(l, nodeIds, memIds) {
     if (!nodeIds.has(node) || !F || F.includes(null)) return null;
     return { type: 'node', node, F };
   }
+  if (l.type === 'total') {
+    const F = fin(l.F);
+    const members = Array.isArray(l.members) ? [...new Set(l.members.slice(0, LIMITS.members).map((m) => text(m, 40)))].filter((m) => memIds.has(m)) : [];
+    if (F === null || !TOTAL_DIRS.includes(l.dir) || !SHARES.includes(l.share) || !members.length) return null;
+    return { type: 'total', members, dir: l.dir, F, share: l.share };
+  }
   const member = text(l.member, 40);
   if (!memIds.has(member) || !LOAD_DIRS.includes(l.dir)) return null;
   if (l.type === 'udl') {
@@ -225,6 +243,46 @@ function cleanLoad(l, nodeIds, memIds) {
 }
 
 export function nodeIndex(model) { return new Map(model.nodes.map((n, k) => [n.id, k])); }
+
+/**
+ * The shares of one total load (statics by a simple rule, not by stiffness): over the members of load.members that have a
+ * length (lengthOf(id) > 0, mm). By 'length': w = F / ΣL on every member, so each carries F·Lᵢ/ΣL. By 'equal': each carries
+ * F/n, as wᵢ = F / (n·Lᵢ). Shares are worked each time from the lengths of the moment; they are never stored.
+ */
+export function totalRows(load, lengthOf) {
+  const list = load.members.map((member) => ({ member, L: lengthOf(member) })).filter((x) => x.L > 0);
+  const n = list.length, sum = list.reduce((s, x) => s + x.L, 0);
+  return list.map(({ member, L }) => (load.share === 'equal'
+    ? { member, L, F: load.F / n, w: load.F / (n * L) }
+    : { member, L, F: load.F * (L / sum), w: load.F / sum }));
+}
+
+export function totalLines(loads, lengthOf) {
+  return loads.flatMap((l) => (l.type === 'total' ? totalRows(l, lengthOf).map((r) => ({ type: 'udl', member: r.member, dir: l.dir, w: r.w })) : [l]));
+}
+
+export function expandTotals(model) {
+  if (!model.cases.some((c) => c.loads.some((l) => l.type === 'total'))) return model;
+  const at = new Map(model.nodes.map((n) => [n.id, n]));
+  const len = new Map(model.members.map((m) => [m.id, memberAxes(model, m, at).L]));
+  return { ...model, cases: model.cases.map((c) => ({ ...c, loads: totalLines(c.loads, (id) => len.get(id) ?? 0) })) };
+}
+
+/** Every total load of the cases with its shares; `missing` = members it names that are not in the analysis. */
+export function totalsOf(cases, lengthOf, labelOf = (id) => id) {
+  const out = [];
+  for (const c of cases) for (const l of c.loads) {
+    if (l.type !== 'total') continue;
+    const rows = totalRows(l, lengthOf).map((r) => ({ ...r, label: labelOf(r.member) }));
+    out.push({ case: c.id, name: c.name, dir: l.dir, F: l.F, share: l.share, rows, missing: l.members.length - rows.length });
+  }
+  return out;
+}
+
+export function totalNotes(totals) {
+  const lost = totals.reduce((s, x) => s + (x.rows.length ? x.missing : 0), 0), none = totals.filter((x) => !x.rows.length).length;
+  return [...(lost ? [{ key: 'frame.note.total-missing', n: lost }] : []), ...(none ? [{ key: 'frame.note.total-none', n: none }] : [])];
+}
 
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]); return [a[0] / l, a[1] / l, a[2] / l]; };

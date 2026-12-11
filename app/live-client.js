@@ -807,6 +807,23 @@ export class LiveClient {
     for (const k of keys || []) { const e = this.lastEdits.get(k); if (e && (!best || e.q > best.q)) best = e; }
     return best;
   }
+  /** Who changed what last, grouped by person (MW.567): [{ c, name, n, keys[] }] biggest group first, from the newest entry of
+   *  each key. `keep(key)` leaves out keys (another layer, a deleted object); `cap` bounds the keys listed in all (the count `total`
+   *  and `capped` still say the truth). Pure: reads the log, changes nothing, sends nothing. */
+  changedBy({ keep = null, cap = 5000 } = {}) {
+    const by = new Map();
+    let total = 0, capped = false;
+    for (const [k, e] of this.lastEdits) {
+      if (!e || !e.c || (keep && !keep(k))) continue;
+      total++;
+      let g = by.get(e.c);
+      if (!g) by.set(e.c, g = { c: e.c, name: e.name || '', n: 0, keys: [] });
+      g.n++;
+      if (total <= cap) g.keys.push(k); else capped = true;
+    }
+    return { groups: [...by.values()].sort((x, y) => y.n - x.n || x.c - y.c), total, capped };
+  }
+
   /** Whether the session had edits this window's log doesn't hold (it joined from a snapshot or a saved file later on, or
    *  missed some while it was away). */
   editsBefore() { return this.logBase === null ? this.q > 0 : this.logBase > 0 || !!this.logGaps; }
@@ -1212,3 +1229,38 @@ async function pipeThrough(bytes, stream) {
 }
 function deflate(bytes) { return pipeThrough(bytes, new CompressionStream('deflate')); }
 function inflate(bytes) { return pipeThrough(bytes, new DecompressionStream('deflate')); }
+
+// ---------------------------------------------------------------------------
+// Joining from a page (each app's live.js joinFromPage)
+// ---------------------------------------------------------------------------
+
+/**
+ * How this page was opened to join: a LAN code (#live=<code>, read by live.pageCode()) or an invite link
+ * (?live=<ROOM>#<secret>), whose key then leaves the address bar. → { code, link, url } for live.join, or null.
+ */
+export function pageInvite(live, w) {
+  let code = null, link = null, url;
+  try { code = live.pageCode(); } catch { code = null; }
+  if (!code && w.location) {
+    const q = new URLSearchParams(w.location.search), room = (q.get('live') || '').toUpperCase(), secret = (w.location.hash || '').slice(1);
+    if (/^[0-9A-Z]{8}$/.test(room) && /^[A-Za-z0-9_-]{22,43}$/.test(secret)) {
+      link = { room, secret };
+      url = (w.location.protocol === 'https:' ? 'wss://' : 'ws://') + w.location.host + '/live/relay/join/' + room;
+      q.delete('live');
+      try { w.history.replaceState(w.history.state, '', w.location.pathname + (q.toString() ? '?' + q : '')); } catch { /* no history */ }   // the key leaves the address bar
+    }
+  }
+  return code || link ? { code: code || undefined, link: link || undefined, url } : null;
+}
+
+/** Join from this page under guestName(), with the app's createLiveAdapter. False when the page has no join. */
+export async function joinPageInvite(app, fileHost, w, createLiveAdapter, guestName) {
+  const lv = fileHost && fileHost.live;
+  if (!lv || !app) return false;
+  const invite = pageInvite(lv, w);
+  if (!invite) return false;
+  const adapter = createLiveAdapter({ host: fileHost });
+  if (!adapter) return false;
+  await lv.join({ adapter, name: guestName(), ...invite });
+  return true;
+}

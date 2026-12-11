@@ -7,7 +7,7 @@
 import { t } from './i18n.js';
 import { DIA_UNIT } from './pipes.js';
 import { structGeom } from './structs.js';
-import { massMesh, centroid as massCentroid, massHeight } from './massing.js';
+import { massMesh, shapedMesh, centroid as massCentroid, massHeight } from './massing.js';
 import { surfaceSection } from './sections.js';
 import { plantInstances, MAX_PLANTS_3D } from './site3d-landscape.js';
 import { sleeperInstances } from './site3d-rail.js';
@@ -82,7 +82,8 @@ export function buildObjects3D(ctx) {
     const mb = meshBuilder(), lb = [], lo = [], so = [];
     const col = rgb(C.mass);
     for (const ms of input.masses) {
-      const m = ms.mass, mesh = massMesh(m, ms.z0, ms.zBottom), P = mesh.positions;
+      const shaped = ms.shape ? shapedMesh(ms.shape, ms.mass, ms.z0) : null;   // the building's own shape where a host gave one, else the plain volume
+      const m = ms.mass, mesh = shaped || massMesh(m, ms.z0, ms.zBottom), P = mesh.positions;
       mb.owner({ kind: 'mass', id: ms.id, name: ms.name });
       const base = mb.pos.length / 3;
       for (let i = 0; i < P.length; i += 3) {
@@ -92,7 +93,7 @@ export function buildObjects3D(ctx) {
       }
       for (let i = 0; i < mesh.indices.length; i += 3) mb.tri(base + mesh.indices[i], base + mesh.indices[i + 1], base + mesh.indices[i + 2]);
       const owner = lo.push({ kind: 'mass', id: ms.id, name: ms.name }) - 1;
-      for (let k = 0; k <= m.floors; k++) {
+      for (let k = 0; k <= (shaped ? 0 : m.floors); k++) {   // a shaped mass keeps its outline on the ground only: floor lines round a box would cut through a roof
         const z = ms.z0 + k * m.floorHeight;
         for (let i = 0; i < m.pts.length; i++) {
           const a = m.pts[i], b = m.pts[(i + 1) % m.pts.length];

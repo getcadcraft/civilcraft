@@ -152,14 +152,14 @@ export function createVaultPanel({ el: baseEl, t, print, focusCommandLine, fileH
   }
 
   // ---- views
-  const btn = (label, onclick, cls = 'btn-line', data = {}) => el('button', { type: 'button', className: cls === 'cc-linkbtn' ? 'cc-vlink' : 'cc-vbtn' + (cls === 'btn-plot' ? ' is-primary' : ''), disabled: st.busy, onclick, dataset: data }, label);
+  const btn = (label, onclick, cls = 'btn-line', data = {}) => el('button', { type: 'button', className: cls === 'cc-linkbtn' ? 'cc-vlink btn-link-cc' : 'cc-vbtn btn-xs-cc ' + (cls === 'btn-plot' ? 'btn-plot' : 'btn-line') + (cls === 'btn-danger' ? ' btn-danger' : ''), disabled: st.busy, onclick, dataset: data }, label);
 
   function promptView() {
     const p = st.prompt;
     if (!p) return null;
-    const input = el('input', { type: 'text', className: 'cc-vinput', value: p.kind === 'who' ? st.who.user : p.value || '', maxLength: p.kind === 'who' ? 80 : 500,
+    const input = el('input', { type: 'text', className: 'cc-vinput field-cc', value: p.kind === 'who' ? st.who.user : p.value || '', maxLength: p.kind === 'who' ? 80 : 500,
       'aria-label': t(p.kind === 'who' ? 'sx.vault.ask.who' : p.kind === 'init' ? 'sx.vault.ask.name' : ASKS[p.kind]) });
-    const machine = p.kind === 'who' ? el('input', { type: 'text', className: 'cc-vinput', value: st.who.machine, maxLength: 80, 'aria-label': t('sx.vault.ask.machine') }) : null;
+    const machine = p.kind === 'who' ? el('input', { type: 'text', className: 'cc-vinput field-cc', value: st.who.machine, maxLength: 80, 'aria-label': t('sx.vault.ask.machine') }) : null;
     const ok = async () => {
       const val = input.value.trim();
       const rec = recOf(p.id);
@@ -171,7 +171,7 @@ export function createVaultPanel({ el: baseEl, t, print, focusCommandLine, fileH
     const form = el('form', { className: 'cc-vault-prompt', dataset: { vaultPrompt: p.kind }, onsubmit: (e) => { e.preventDefault(); ok(); } },
       el('label', {}, t(p.kind === 'who' ? 'sx.vault.ask.who' : p.kind === 'init' ? 'sx.vault.ask.name' : ASKS[p.kind]), ' ', input),
       machine ? el('label', {}, t('sx.vault.ask.machine'), ' ', machine) : null,
-      el('div', { className: 'cc-vault-acts' }, el('button', { type: 'submit', className: 'cc-vbtn is-primary' }, t('sx.vault.ok')), btn(t('sx.vault.cancel'), () => { st.prompt = null; render(); })));
+      el('div', { className: 'cc-vault-acts' }, el('button', { type: 'submit', className: 'cc-vbtn btn-plot btn-xs-cc' }, t('sx.vault.ok')), btn(t('sx.vault.cancel'), () => { st.prompt = null; render(); })));
     return form;
   }
 
@@ -182,8 +182,8 @@ export function createVaultPanel({ el: baseEl, t, print, focusCommandLine, fileH
   function settingsView() {
     const cur = settingsForm(st.settings);
     const field = (key, area) => (area
-      ? el('textarea', { className: 'cc-vinput', rows: 3, name: key, value: cur[key], 'aria-label': t(SET_LABEL[key]) })
-      : el('input', { className: 'cc-vinput', type: key === 'staleLockDays' ? 'number' : 'text', name: key, value: cur[key], 'aria-label': t(SET_LABEL[key]), ...(key === 'staleLockDays' ? { min: 1, max: 3650 } : {}) }));
+      ? el('textarea', { className: 'cc-vinput field-cc', rows: 3, name: key, value: cur[key], 'aria-label': t(SET_LABEL[key]) })
+      : el('input', { className: 'cc-vinput field-cc', type: key === 'staleLockDays' ? 'number' : 'text', name: key, value: cur[key], 'aria-label': t(SET_LABEL[key]), ...(key === 'staleLockDays' ? { min: 1, max: 3650 } : {}) }));
     const approvers = field('approvers', true), admins = field('admins', true), revSkip = field('revSkip'), stale = field('staleLockDays');
     const four = el('input', { type: 'checkbox', name: 'approverNotAuthor', checked: cur.approverNotAuthor });
     const asme = el('input', { type: 'checkbox', name: 'asme', checked: cur.revSkip === ASME_SKIP, onchange: () => { revSkip.value = asme.checked ? ASME_SKIP : ''; } });
@@ -196,7 +196,7 @@ export function createVaultPanel({ el: baseEl, t, print, focusCommandLine, fileH
         el('label', { className: 'cc-vault-check' }, asme, ' ', t('sx.vault.set.asme')),
         el('label', {}, t('sx.vault.set.revskip'), revSkip), el('label', {}, t('sx.vault.set.stale'), stale),
         el('p', { className: 'cc-note' }, t('sx.vault.set.note')),
-        el('div', { className: 'cc-vault-acts' }, el('button', { type: 'submit', className: 'cc-vbtn is-primary', disabled: st.busy }, t('sx.vault.set.save')))));
+        el('div', { className: 'cc-vault-acts' }, el('button', { type: 'submit', className: 'cc-vbtn btn-plot btn-xs-cc', disabled: st.busy }, t('sx.vault.set.save')))));
   }
 
   function detailView(rec) {
@@ -233,7 +233,7 @@ export function createVaultPanel({ el: baseEl, t, print, focusCommandLine, fileH
       lock ? el('span', { className: 'cc-note cc-vault-lock' + (lock.mine ? ' is-mine' : '') }, lockText) : null,
       modified ? el('span', { className: 'cc-note cc-vault-mod' }, t(lock?.mine ? 'sx.vault.modified' : 'sx.vault.modified.unlocked')) : null,
       missing ? el('span', { className: 'cc-note cc-vault-mod' }, t('sx.vault.missing')) : null,
-      el('div', { className: 'cc-vault-acts' }, ...acts.map((a) => btn(t('sx.vault.act.' + a), () => start(a, rec), a === 'checkin' || a === 'approve' ? 'btn-plot' : 'btn-line', { vaultAct: a }))),
+      el('div', { className: 'cc-vault-acts' }, ...acts.map((a) => btn(t('sx.vault.act.' + a), () => start(a, rec), a === 'checkin' || a === 'approve' ? 'btn-plot' : a === 'undo' ? 'btn-danger' : 'btn-line', { vaultAct: a }))),
       sel ? detailView(rec) : null);
   }
 
@@ -276,11 +276,11 @@ export function createVaultPanel({ el: baseEl, t, print, focusCommandLine, fileH
   function build() {
     const close = el('button', { type: 'button', className: 'cc-vault-x', 'aria-label': t('sx.vault.close'), title: t('sx.vault.close'), onclick: () => api.close() },
       el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
-    body = el('div', { className: 'cc-vault-body' });
+    body = el('div', { className: 'cc-vault-body dlg-body-cc' });
     // a modal <dialog> (owner 2026-11-06: the box pinned to the stage's corner was easy to miss, worse the larger the screen): centred on the window whatever the
     // layout, the page dimmed behind it. In <body>, as a layout may hide or move the stage.
     node = el('dialog', { className: 'cc-vaultpanel', tabIndex: -1, 'aria-label': t('sx.vault.title'), dataset: { vaultPanel: '' } },
-      el('div', { className: 'cc-vault-head' }, el('h2', { className: 'cc-vault-h' }, t('sx.vault.title')), close), body);
+      el('div', { className: 'cc-vault-head dlg-head-cc' }, el('h2', { className: 'cc-vault-h' }, t('sx.vault.title')), close), body);
     node.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { if (st.prompt) { st.prompt = null; render(); } else api.close(); } });
     node.setAttribute('aria-label', t('sx.vault.title'));
     node.addEventListener('cancel', (e) => e.preventDefault());   // Esc is the keydown above: it backs out of a prompt first

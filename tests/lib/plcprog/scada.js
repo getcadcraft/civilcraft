@@ -123,6 +123,6 @@ export class Scada {
   }
 }
 export function alarmsCsv(events, head = ['Time (ms)', 'Tag', 'Level', 'Event', 'Value']) {
-  const q = (v) => { const s = String(v ?? ''); return /^[=+\-@]/.test(s) ? "'" + s : s; };
-  return [head.join(','), ...events.map((e) => [e.t, q(e.tag), e.level || '', e.type, q(e.value)].map((x) => (/[",\n]/.test(String(x)) ? '"' + String(x).replace(/"/g, '""') + '"' : x)).join(','))].join('\n') + '\n';
+  const q = (v) => { const s = String(v ?? ''); return /^[=+\-@\t\r]/.test(s) ? "'" + s : s; };
+  return [head.join(','), ...events.map((e) => [e.t, q(e.tag), e.level || '', e.type, q(e.value)].map((x) => (/[",\r\n]/.test(String(x)) ? '"' + String(x).replace(/"/g, '""') + '"' : x)).join(','))].join('\n') + '\n';
 }

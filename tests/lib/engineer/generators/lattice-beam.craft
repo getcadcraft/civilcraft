@@ -1,7 +1,7 @@
-% Graded lattice beam: a gyroid whose wall thickens where a topology optimisation says material is needed.
+% Graded lattice beam: a gyroid whose wall thickens where a topology optimization says material is needed.
 %
 % What it makes: the half of the classic MBB beam (the left edge is the symmetry plane, the load is at the top-left corner, the support
-% under the bottom-right corner) as a gyroid sheet lattice. Its wall is the thinnest wall you allow where the optimised design is empty
+% under the bottom-right corner) as a gyroid sheet lattice. Its wall is the thinnest wall you allow where the optimized design is empty
 % and the thickest where it is solid, so the stiff paths are heavy lattice and the rest is light lattice.
 % Method: top88 (the 88-line SIMP code of Andreassen et al., in craftlib) finds the density of each element of a thin plate of the same
 % outline at the material fraction you ask; field_density turns that image into a wall thickness that varies over the box; tpms makes the
@@ -40,7 +40,7 @@ problems = chk.problems;
 sheet = struct();
 sheet.design_compliance = q(c, '-', 'top88: unit load, unit modulus, plane stress (Andreassen et al. 2011)');
 sheet.design_iterations = q(iters, '-', 'top88');
-sheet.design_volume_fraction = q(mean(xPhys(:)), '-', 'mean density of the optimised image');
+sheet.design_volume_fraction = q(mean(xPhys(:)), '-', 'mean density of the optimized image');
 sheet.wall_thinnest = q(wmin, 'mm', 'given');
 sheet.wall_thickest = q(wmax, 'mm', 'given');
 sheet.lattice_volume = q(info.volume, 'mm3', 'of the mesh');

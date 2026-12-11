@@ -6,7 +6,7 @@
  * (never in the drawing; applying copies the numbers into the layer, so a drawing does not depend on the list).
  *
  *   preset = { name (≤ 80 characters), note (≤ 200), mode, power, speed, passes, + fill/image: interval, angle, overscan,
- *              bidirectional, + fill: crosshatch }
+ *              bidirectional, + fill: crosshatch; offset fill: interval; cut: kerf, kerfSide (MW.186) }
  *
  *   FORMAT, MAX_PRESETS, cleanPresets(untrusted) → list · presetOf(layer, name, note) → preset | null (mode off)
  *   applyPreset(layer, preset) → a new layer (its own name kept) · toFile(list) → text · fromFile(text) → { ok, list } | { ok:false, error }
@@ -35,6 +35,9 @@ function build(name, note, values) {
   const out = { name, note, mode: values.mode, power: values.power, speed: values.speed, passes: values.passes };
   if (values.zOffset) out.zOffset = values.zOffset;           // MW.98
   if (values.zStep) out.zStep = values.zStep;
+  if (values.mode === 'offsetfill') out.interval = values.interval;       // MW.186
+  if (values.kerf) out.kerf = values.kerf;
+  if (values.kerfSide) out.kerfSide = values.kerfSide;
   if (values.mode === 'fill' || values.mode === 'image') for (const k of LINE_KEYS) if (k in values) out[k] = values[k];
   return out;
 }

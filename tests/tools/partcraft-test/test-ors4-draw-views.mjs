@@ -308,6 +308,161 @@ export async function runDrawViewTests({ ok, section, M = null, oc = null }) {
     ok(!none.maps[id] && none.omitted.includes(id), 'without a flat pattern (no exact kernel) the view is reported, not faked');
   }
 
+  // ---------------------------------------------------------------- 0.14 MW.193
+  const SH = await import(DEV + 'drawing-shapes2d.js');
+  // a 100 x 60 x 10 plate (top view u = x, v = -z; y 0…10): Ø8 through holes at (20, 15) and (80, 45), a pocket x 40…60,
+  // v 20…40, 6 deep (floor at y 4)
+  const plate = (hole = [20, 15]) => {
+    const part = P.newPart('Plate'), sk = S.newSketch(); S.addRect(sk, [0, 0], [100, 60]);
+    const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: sk });
+    const e1 = P.addFeature(part, 'extrude', { sketch: s1.id, depth: 10 });
+    const h = S.newSketch(); S.addPoint(h, ...hole); S.addPoint(h, 80, 45);
+    const s2 = P.addFeature(part, 'sketch', { plane: { kind: 'face', feature: e1.id, face: 'end' }, sketch: h });
+    P.addFeature(part, 'hole', { sketch: s2.id, d: 8, through: true });
+    const q = S.newSketch(); S.addRect(q, [40, 20], [60, 40]);
+    const s3 = P.addFeature(part, 'sketch', { plane: { kind: 'face', feature: e1.id, face: 'end' }, sketch: q });
+    P.addFeature(part, 'extrude', { sketch: s3.id, depth: 6, op: 'cut', end: 'blind' });
+    return part;
+  };
+  const pm = K.regenerate(plate(), M).mesh;
+  const hatched = (cut) => D.hatch(cut, 0.01).reduce((s, g) => s + len(g), 0) * 0.01;
+  const onStep = (segs, u) => segs.filter((g) => Math.abs(g[0] - u) < 1e-3 && Math.abs(g[2] - u) < 1e-3);
+  const through = [[-5, 15], [50, 15], [50, 45], [105, 45]];
+
+  section('MW.193 drawings: stepped section');
+  {
+    const d = fresh();
+    const a = DM.addView(d, { type: 'section', of: 'top', line: through });
+    const straight = DM.addView(d, { type: 'section', of: 'top', line: [[-5, 30], [105, 30]] });
+    const inPocket = DM.addView(d, { type: 'section', of: 'top', line: [[-5, 25], [50, 25], [50, 35], [105, 35]] });
+    const half = DM.addView(d, { type: 'section', of: 'top', line: [[-5, 30], [50, 30], [50, 45], [105, 45]] });
+    const data = dataFor(pm, d), v = data.views[a];
+    ok(v && rel(area(v.cut), 840, 1e-6) && rel(hatched(v.cut), 840, 2e-3), `through both holes: 2 x (50 x 10 - 8 x 10) = 840 mm² cut and hatched (got ${v && area(v.cut).toFixed(3)}, ${v && hatched(v.cut).toFixed(1)})`);
+    ok(v && near(v.box.u1 - v.box.u0, 100, 1e-4) && near(v.box.v1 - v.box.v0, 10, 1e-4), `the two pieces lie side by side, 100 wide and 10 high (${v && (v.box.u1 - v.box.u0).toFixed(4)})`);
+    const gaps = (u) => v.cut.some((g) => near(g[0], u, 1e-4) && near(g[2], u, 1e-4));
+    ok(v && [16, 24, 76, 84].every(gaps), 'both holes are cut (their walls at u 16, 24, 76, 84)');
+    ok(v && !onStep(v.visible, 50).length && !onStep(v.cut, 50).length, 'no line is drawn at the step');
+    ok(rel(area(data.views[straight].cut), 880, 1e-6) && rel(hatched(data.views[straight].cut), 880, 2e-3), `a straight section through the pocket hatches only material: 1000 - 20 x 6 = 880 mm² (got ${hatched(data.views[straight].cut).toFixed(1)})`);
+    const w = data.views[inPocket];
+    ok(w && rel(area(w.cut), 880, 1e-6) && !onStep(w.visible, 50).length && !onStep(w.cut, 50).length, `a step inside the pocket: 880 mm², and no line across the pocket where the pieces meet (${w && area(w.cut).toFixed(3)}, ${w && onStep(w.visible, 50).length + onStep(w.cut, 50).length})`);
+    const h = data.views[half];
+    ok(h && rel(area(h.cut), 860, 1e-6) && onStep(h.cut, 50).length > 0, `a step where one leg is open and the next solid keeps the edge of the material: 440 + 420 = 860 mm² (${h && area(h.cut).toFixed(3)})`);
+    d.sheet = 'a1'; d.scale = 1;
+    const sh = compose(data, d);
+    ok(sh.maps[a]?.lined && !sh.maps[a].unfold, 'the view is in projection with the top view and is not an unfolded one');
+    const only = fresh(); only.sheet = 'a1'; only.scale = 1;
+    const one = DM.addView(only, { type: 'section', of: 'top', line: through });
+    const s2 = compose(dataFor(pm, only), only), thick = s2.strokes.filter((x) => x.width === 0.7 && x.segs.length === 1);
+    ok(thick.length === 6 && s2.texts.filter((q) => q.text === DM.addedView(only, one).letter).length === 2 && s2.fills.length >= 2, `the cutting line: thick strokes at both ends and both corners (${thick.length}), the letter at both ends`);
+
+    // a slanted stepped line through solid only: 15 degrees
+    const e = [Math.cos(Math.PI / 12), Math.sin(Math.PI / 12)], n = [-e[1], e[0]];
+    const p0 = [-5, 44], p1 = [p0[0] + e[0] * 40 / e[0], p0[1] + e[1] * 40 / e[0]], p2 = [p1[0] - n[0] * 15, p1[1] - n[1] * 15], t = (105 - p2[0]) / e[0], p3 = [p2[0] + e[0] * t, p2[1] + e[1] * t];
+    const slant = [p0, p1, p2, p3].map((q) => q.map((x) => Math.round(x * 1000) / 1000));
+    const ds = fresh(), sid = DM.addView(ds, { type: 'section', of: 'top', line: slant });
+    const sv = dataFor(pm, ds).views[sid], want = 10 * (p1[0] + (100 - p2[0])) / e[0];
+    ok(SH.steppedOk(slant) && sv && rel(area(sv.cut), want, 2e-4), `a slanted stepped line (points to 0.001 mm): ${want.toFixed(2)} mm² (got ${sv && area(sv.cut).toFixed(2)})`);
+
+    // the hole moves in the part: the section follows
+    const d2 = fresh(), id2 = DM.addView(d2, { type: 'section', of: 'top', line: through });
+    const moved = dataFor(K.regenerate(plate([30, 15]), M).mesh, d2).views[id2];
+    ok(moved && [26, 34].every((u) => moved.cut.some((g) => near(g[0], u, 1e-4) && near(g[2], u, 1e-4))) && rel(area(moved.cut), 840, 1e-6), 'the first hole moved to x 30: the section follows (walls at 26 and 34)');
+
+    ok(!SH.steppedOk([[0, 0], [10, 0], [12, 5], [20, 5]]) && !SH.steppedOk([[0, 0], [10, 0], [10, 5], [5, 5]]) && !SH.steppedOk([[0, 0], [10, 0], [10, 5]]), 'a step not square, a leg running back and an odd number of points are not a stepped line');
+    // steps at places a mouse click gives, where the solid union can leave the two touching faces apart
+    for (const x of [49.995, 33.337, 12.0007, 71.4287]) {
+      const dm = fresh(), mid = DM.addView(dm, { type: 'section', of: 'top', line: [[-2.502, 14.993], [x, 14.993], [x, 44.991], [102.492, 44.991]] });
+      const mv = dataFor(pm, dm).views[mid], on = [...mv.visible, ...mv.cut].filter((g) => Math.abs(g[0] - x) < 2e-3 && Math.abs(g[2] - x) < 2e-3);
+      ok(!on.length, `step at x ${x}: no line there (${on.length})`);
+    }
+    const j = SH.joinAtSteps([[5, 0, 5, 10], [5, 6, 5, 0]], { axis: [1, 0], at: [5] }, 1e-4);
+    ok(j.length === 1 && near(Math.abs(j[0][3] - j[0][1]), 4) && near(j[0][1], 6) && near(j[0][3], 10), 'where one side is taller, only what has material on one side is left');
+    const q = SH.snapStep([[0, 0], [10, 0]], [12, 5]), r = SH.snapStep([[0, 0], [10, 0], [10, 5]], [20, 6]);
+    ok(near(q.p[0], 10) && near(q.p[1], 5) && near(q.moved, 2) && near(r.p[0], 20) && near(r.p[1], 5) && SH.snapStep([[0, 0], [10, 0], [10, 5]], [8, 5]).back, 'clicks are moved square or parallel; a click back is told apart');
+  }
+
+  section('MW.193 drawings: broken-out rectangle and outline');
+  {
+    const d = fresh();
+    const rk = DM.addBreakout(d, { of: 'top', at: [0, 0], r: 1, shape: 'rect', pts: [[65, 45], [35, 15]], depth: 5 });
+    const g = dataFor(pm, d).breakouts[rk];
+    ok(g && rel(area(g.cut), 30 * 30 - 20 * 20, 1e-6), `a 30 x 30 window down to 5 mm over the 20 x 20 pocket: 500 mm² of cut face (got ${g && area(g.cut).toFixed(3)})`);
+    ok(g && g.visible.some((s) => near(len(s), 20, 1e-4)), 'the pocket shows inside the window');
+    const b = d.breakouts[0];
+    ok(near(b.at[0], 50) && near(b.at[1], 30) && near(b.r, Math.hypot(30, 30) / 2, 1e-3), 'the round that older readers use lies round the rectangle');
+    const sh = compose(dataFor(pm, d), d), m = sh.maps.top;
+    const edge = (u0, v0, u1, v1) => { const p = m.toSheet(u0, v0), q = m.toSheet(u1, v1); return sh.strokes[2].segs.some((s) => near(s[0], p[0]) && near(s[1], p[1]) && near(s[2], q[0]) && near(s[3], q[1])); };
+    ok(edge(35, 15, 65, 15) && edge(65, 15, 65, 45), 'the boundary drawn is the rectangle itself, thin, with no ripple');
+
+    const pts = [[30, 30], [45, 12], [66, 18], [70, 42], [48, 50]];
+    for (const smooth of [false, true]) {
+      const dd = fresh(), k = DM.addBreakout(dd, { of: 'top', shape: 'outline', pts, smooth, depth: 5 });
+      const poly = SH.outlinePoly(dd.breakouts[0]), want = SH.polyArea(poly) - 400, got = dataFor(pm, dd).breakouts[k];
+      ok(poly.length === (smooth ? 5 * SH.SMOOTH_STEPS : 5) && got && rel(area(got.cut), want, 1e-4), `${smooth ? 'a smooth' : 'a five-corner'} window: its area less the pocket = ${want.toFixed(2)} mm² (got ${got && area(got.cut).toFixed(2)})`);
+      ok(pts.every((p) => poly.some((q) => near(q[0], p[0]) && near(q[1], p[1]))), 'the boundary runs through every clicked corner');
+    }
+    const clip = SH.clipToPoly([[0, 5, 20, 5]], [[5, 0], [15, 0], [15, 10], [5, 10]], true), out = SH.clipToPoly([[0, 5, 20, 5]], [[5, 0], [15, 0], [15, 10], [5, 10]], false);
+    ok(clip.length === 1 && near(clip[0][0], 5) && near(clip[0][2], 15) && out.length === 2 && near(out[0][2], 5) && near(out[1][0], 15), 'lines are clipped to the window and outside it');
+    let refused = 0;
+    for (const bad of [{ shape: 'outline', pts: [[0, 0], [10, 10], [10, 0], [0, 10]] }, { shape: 'rect', pts: [[0, 0], [0, 10]] }]) { try { DM.addBreakout(fresh(), { of: 'top', ...bad }); } catch { refused++; } }
+    ok(refused === 2, 'an outline that crosses itself and an empty rectangle are refused');
+  }
+
+  section('MW.193 drawings: auxiliary view on a face');
+  {
+    // a wedge with a face sloped at 30 degrees: 40 along x, 40·tan30 high, 20 deep
+    const wedge = (high) => {
+      const part = P.newPart('Wedge'), sk = S.newSketch();
+      const p0 = S.addPoint(sk, 0, 0), p1 = S.addPoint(sk, 40, 0), p2 = S.addPoint(sk, 0, high);
+      const id = (x) => (typeof x === 'object' ? x.id : x);
+      S.addLine(sk, id(p0), id(p1)); S.addLine(sk, id(p1), id(p2)); S.addLine(sk, id(p2), id(p0));
+      const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: sk });
+      P.addFeature(part, 'extrude', { sketch: s1.id, depth: 20 });
+      return K.regenerate(part, M);
+    };
+    const high = 40 * Math.tan(Math.PI / 6), r = wedge(high), slope = Math.hypot(40, high);
+    const f = r.faces.find((q) => q.type === 'plane' && q.n[0] > 0.1 && q.n[1] > 0.1);
+    const d = fresh(), a = DM.addView(d, { type: 'aux', face: { name: f.name, at: [...f.at] } });
+    ok(DM.alignOf(d, a) === null && DV.foldSide(d, a) === null, 'it has no parent view and is not lined up');
+    const data = D.meshViews(r.mesh, { M, drawing: d, faces: r.faces }), v = data.views[a];
+    const dir = v?.basis.dir, up = v?.basis.up;
+    ok(v && near(dir[0], Math.sin(Math.PI / 6), 1e-6) && near(dir[1], Math.cos(Math.PI / 6), 1e-6) && up[1] > 0 && V.len(V.sub(V.cross(v.basis.right, up), dir)) < 1e-9, `looks square to the face, up kept up (${dir && dir.map((x) => x.toFixed(4)).join(', ')})`);
+    const lens = (q) => q.visible.map(len);
+    ok(v && lens(v).some((l) => near(l, slope, 1e-4)) && lens(v).some((l) => near(l, 20, 1e-4)), `the face shows true shape: ${slope.toFixed(4)} x 20 (${v && [...new Set(lens(v).map((l) => l.toFixed(3)))].join(', ')})`);
+    const r2 = wedge(40), v2 = D.meshViews(r2.mesh, { M, drawing: d, faces: r2.faces }).views[a];
+    ok(v2 && lens(v2).some((l) => near(l, 40 * Math.SQRT2, 1e-4)), 'the part changes: the view follows the face');
+    const gone = D.meshViews(r.mesh, { M, drawing: d, faces: r.faces.filter((q) => q.name !== f.name) });
+    ok(!gone.views[a] && gone.missing.includes(a), 'the face is gone: the view is listed as not made');
+    const sh = compose(data, d);
+    const fm = sh.maps.front, m = sh.maps[a];
+    ok(m && !m.lined && sh.texts.some((q) => q.text.startsWith('View on face C')) && !apart(sh.maps), `on the sheet by itself, named View on face C (${m && Math.hypot(m.x - fm.x, m.y - fm.y).toFixed(0)} mm from the front view)`);
+  }
+
+  section('MW.193 drawings: the part file');
+  {
+    const part = plate();
+    part.drawing = { section: null, detail: null, notes: [] };
+    const d = part.drawing;
+    DM.addView(d, { type: 'section', of: 'top', line: [[0, 20], [50, 20], [80, 40]] });
+    DM.addBreakout(d, { of: 'top', at: [70, 25], r: 9 });
+    ok(P.fileVersion(part) === 3 && P.readPart(P.toJSON(part)).drawing.breakouts[0].shape === undefined, 'a drawing with the older views keeps its file version, and a round window has no shape');
+    DM.addView(d, { type: 'section', of: 'top', line: through });
+    const f = DM.addView(d, { type: 'aux', face: { name: 'f2.end', at: [50, 10, -30] } });
+    DM.addBreakout(d, { of: 'top', shape: 'rect', pts: [[35, 15], [65, 45]], depth: 5 });
+    DM.addBreakout(d, { of: 'front', shape: 'outline', pts: [[10, 1], [30, 2], [20, 8]], smooth: true });
+    DM.copyView(d, 'top');
+    const text = P.toJSON(part), back = P.readPart(text).drawing;
+    const key = (o) => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
+    ok(JSON.parse(text).version === 26 && key(back.views) === key(d.views) && key(back.breakouts) === key(d.breakouts), `stepped section, view on a face and both windows save and read back (version ${JSON.parse(text).version})`);
+    const refusedFile = (fn) => { const j = JSON.parse(text); fn(j.drawing); try { P.readPart(JSON.stringify(j)); return false; } catch { return true; } };
+    const bad = [
+      (x) => { x.views[1].line[2][0] += 3; }, (x) => { x.views[1].line.pop(); x.views[1].line.push([1, 1], [2, 2]); }, (x) => { x.views.find((q) => q.id === f).face = { name: '<x>', at: [0, 0, 0] }; },
+      (x) => { x.breakouts[1].shape = 'star'; }, (x) => { x.breakouts[2].pts = [[0, 0], [10, 10], [10, 0], [0, 10]]; }, (x) => { delete x.breakouts[1].pts; },
+    ];
+    const n = bad.filter(refusedFile).length;
+    ok(n === bad.length, `${n} of ${bad.length} damaged drawings are refused`);
+  }
+
   if (!oc) { console.log('  skip exact kernel checks (no OpenCascade given)'); return; }
   section('ORS4.12 drawings: the same views on the exact kernel (test-only OpenCascade)');
   {
@@ -324,6 +479,9 @@ export async function runDrawViewTests({ ok, section, M = null, oc = null }) {
     ok(data.views[a] && rel(segArea(data.views[a]), 1880, 2e-3), `exact section: 1880 mm² (hatch estimate ${data.views[a] && segArea(data.views[a]).toFixed(1)})`);
     ok(data.views[b] && rel(segArea(data.views[b]), area(mesh.views[b].cut), 3e-3) && near(data.views[b].box.u1 - data.views[b].box.u0, mesh.views[b].box.u1 - mesh.views[b].box.u0, 1e-2), `exact aligned section matches the mesh one in area and width (${data.views[b] && segArea(data.views[b]).toFixed(1)} against ${area(mesh.views[b].cut).toFixed(1)})`);
     ok(data.views[c] && data.views[c].visible.length >= 4, 'exact back view drawn');
+    const dx = fresh(), st = DM.addView(dx, { type: 'section', of: 'top', line: [[-5, 20], [50, 20], [50, 40], [105, 40]] }), wk = DM.addBreakout(dx, { of: 'front', shape: 'rect', pts: [[20, 2], [40, 18]] });
+    const x = BD.drawingViews(bp, oc, dx);
+    ok(x.missing.includes(st) && x.missing.includes(wk) && !x.views[st], 'a stepped section and a rectangle window are reported as not made on the exact kernel, not drawn wrong');   // MW.193
     ok(data.breakouts[k] && rel(segArea(data.breakouts[k]), area(mesh.breakouts[k].cut), 5e-3), 'exact broken-out section matches the mesh one');
     // a real flat pattern through the existing sheet metal interface
     try {

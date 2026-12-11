@@ -6,7 +6,8 @@
 #
 #   --session  your session name (the run folder and the results folder are named after it)
 #   --lab      mint a signed-in /lab session here (shell test admin) and pass it in CC_LAB_COOKIE (env only, never a file)
-#   --with     another repo path the test reads (fixtures, a scenes file); the test's own folder and tools/gpu-remote always go
+#   --with     another repo path the test reads (fixtures, a scenes file); the test's own folder and tools/gpu-remote always go.
+#              A test can name its own in a header line `// gpu-with: <path> <path>` (read here, so nobody has to remember them: 2026-12-10, ui-styles-test).
 #   --wsl      run with the workstation's Linux Node instead (CPU-heavy work: field grids, NURBS sweeps, benchmarks); no browser GPU there
 #   --timeout  seconds (default 1800)
 #
@@ -49,6 +50,7 @@ COOKIE=''
 if [ $LAB = 1 ]; then COOKIE=$(sudo -u www-data php "$REPO/tools/shell-test/admin.php" session | sed -E 's/.*"cookie": ?"([^"]+)".*/\1/'); fi
 
 # the files: the test's folder (no node_modules, no outputs), this folder, and --with paths, at their repo-relative places
+while IFS= read -r w; do [ -n "$w" ] && WITH+=("$w"); done < <(sed -n 's#^// gpu-with: *##p' "$REPO/$TEST" | tr ' ' '\n')
 PATHS=("$(dirname "$TEST")" tools/gpu-remote "${WITH[@]+"${WITH[@]}"}")
 ssh -o BatchMode=yes "$HOST" "mkdir -p $R/repo && rm -rf $R/repo/tmp && mkdir -p $R/repo/tmp"
 T_COPY0=$(date +%s)

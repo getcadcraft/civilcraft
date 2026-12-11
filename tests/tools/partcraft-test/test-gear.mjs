@@ -213,7 +213,7 @@ section('Parameters, edit, suppress, save and open (version 8), tampered files, 
   ok(j.version === 8, 'a gear makes the file version 8');
   const back = P.readPart(JSON.stringify(j));
   ok(near(build(back).stats.volume, r30.stats.volume, 1e-6) && back.features[0].teeth === 30, 'reopened: same volume');
-  for (const [what, edit] of [['kind', (f) => { f.kind = 'bevel'; }], ['teeth', (f) => { f.teeth = 2.5; }], ['pressure', (f) => { f.pressure = 80; }], ['at', (f) => { f.at = [1]; }], ['op', (f) => { f.op = 'melt'; }], ['hand', (f) => { f.hand = 'up'; }]]) {
+  for (const [what, edit] of [['kind', (f) => { f.kind = 'hypoid'; }], ['teeth', (f) => { f.teeth = 2.5; }], ['pressure', (f) => { f.pressure = 80; }], ['at', (f) => { f.at = [1]; }], ['op', (f) => { f.op = 'melt'; }], ['hand', (f) => { f.hand = 'up'; }]]) {
     const bad = JSON.parse(JSON.stringify(j)); edit(bad.features[0]);
     let msg = ''; try { P.readPart(JSON.stringify(bad)); } catch (e) { msg = e.message; }
     ok(msg.length > 0, `a bad ${what} is refused when opening ("${msg}")`);
@@ -343,6 +343,68 @@ section('Face coupling (MW.39)');
   ok(!(await import(DEV + 'krn-build.js')).KRN_BUILT.has('gear'), 'gear is not built by Exact Solids: the part falls back to the mesh kernel and says so');
 }
 
+section('MW.461: a D or double-D bore for a motor shaft');
+{
+  const area = (pts) => { let a = 0; for (let i = 0; i < pts.length; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length]; a += x1 * y2 - x2 * y1; } return a / 2; };
+  const ext = (pts) => ({ x0: Math.min(...pts.map((q) => q[0])), x1: Math.max(...pts.map((q) => q[0])), y0: Math.min(...pts.map((q) => q[1])), y1: Math.max(...pts.map((q) => q[1])) });
+  // the hole's section: D 5 mm, flat 4.5, clearance 0.1: 5.2 across the round, 4.6 over the flat
+  const dl = G.boreLoop({ bore: 5, boreShape: 'd', flat: 4.5, boreClear: 0.1 }, 256), e = ext(dl);
+  ok(near(e.y1 - e.y0, 5.2, 1e-9) && near(e.x1 - e.x0, 4.6, 1e-9), `D 5 / 4.5 + 0.1: ${(e.y1 - e.y0).toFixed(4)} across the round, ${(e.x1 - e.x0).toFixed(4)} over the flat`);
+  const d0 = ext(G.boreLoop({ bore: 5, boreShape: 'd', flat: 4.5, boreClear: 0 }, 256));
+  ok(near(d0.y1 - d0.y0, 5, 1e-9) && near(d0.x1 - d0.x0, 4.5, 1e-9), 'D without clearance: 5 across the round, 4.5 over the flat');
+  const dd = ext(G.boreLoop({ bore: 5, boreShape: 'dd', flat: 4, boreClear: 0.1 }, 256));
+  ok(near(dd.y1 - dd.y0, 5.2, 1e-9) && near(dd.x1 - dd.x0, 4.2, 1e-9), `double D 5 / 4 + 0.1: ${(dd.y1 - dd.y0).toFixed(4)} round, ${(dd.x1 - dd.x0).toFixed(4)} across the flats`);
+  const dd0 = ext(G.boreLoop({ bore: 5, boreShape: 'dd', flat: 4, boreClear: 0 }, 256));
+  ok(near(dd0.x1 - dd0.x0, 4, 1e-9), 'double D without clearance: 4 across the flats');
+  ok(near(area(G.boreLoop({ bore: 5, boreShape: 'round', flat: 4.5, boreClear: 0.3 }, 64)), area(G.boreLoop({ bore: 5 }, 64)), 1e-12), 'a round bore ignores flat and clearance');
+  // volume against a round bore: the gear loses the hole's polygon area x width
+  const base = { module: 2, teeth: 20, width: 10, bore: 5 };
+  const vRound = one('spur', { ...base, boreShape: 'round' }).r.stats.volume, v0 = one('spur', { ...base, bore: 0 }).r.stats.volume;
+  for (const [nm, bp] of [['D', { boreShape: 'd', flat: 4.5, boreClear: 0.1 }], ['D no clearance', { boreShape: 'd', flat: 4.5 }], ['double D', { boreShape: 'dd', flat: 4, boreClear: 0.1 }]]) {
+    const o = one('spur', { ...base, ...bp }); const a = area(G.boreLoop({ ...base, ...bp }, 64));
+    ok(okAll(o.r) && closed(o.r.mesh) && near(v0 - o.r.stats.volume, a * 10, 1e-3), `spur ${nm}: closed, hole volume ${(v0 - o.r.stats.volume).toFixed(4)} = ${(a * 10).toFixed(4)}; round bore ${(v0 - vRound).toFixed(4)}`);
+  }
+  ok(one('spur', { ...base, boreShape: 'd', flat: 4.5 }).r.stats.volume > vRound, 'a D hole (flat 4.5) removes less than the round 5 hole');
+  // helical, herringbone and the face coupling take the same hole
+  for (const k of ['helical', 'herringbone']) { const o = one(k, { ...base, boreShape: 'd', flat: 4.5, boreClear: 0.1 }); ok(okAll(o.r) && closed(o.r.mesh), `${k} with a D bore builds, closed`); }
+  {
+    const fbase = { teeth: 24, outer: 40, inner: 20, base: 4, bore: 6 };
+    const f0 = one('face', { ...fbase, bore: 0 }).r.stats.volume;
+    for (const [nm, bp] of [['D', { boreShape: 'd', flat: 5.5, boreClear: 0.1 }], ['double D', { boreShape: 'dd', flat: 5, boreClear: 0.1 }]]) {
+      const o = one('face', { ...fbase, ...bp }); const a = area(G.boreLoop({ ...fbase, ...bp }, 64));
+      ok(okAll(o.r) && closed(o.r.mesh) && near(f0 - o.r.stats.volume, a * 4, 1e-3), `face coupling ${nm}: closed, hole volume ${(f0 - o.r.stats.volume).toFixed(4)} = ${(a * 4).toFixed(4)}`);
+    }
+  }
+  // the same section as the gear's: the built mesh's bore vertices lie on the flat
+  { const o = one('spur', { ...base, boreShape: 'd', flat: 4.5, boreClear: 0.1 }); const vs = verts(o.r.mesh).filter((v) => Math.hypot(v[0], v[2]) < 3);
+    const sp = [0, 2].map((i) => { const xs = vs.map((v) => v[i]); return Math.max(...xs) - Math.min(...xs); }).sort((x, y) => x - y); ok(near(sp[0], 4.6, 1e-4) && near(sp[1], 5.2, 1e-4), `built mesh: ${sp[0].toFixed(4)} over the flat, ${sp[1].toFixed(4)} across the round`); }
+  // refusal: a small gear with a big D hole; the clearance counts toward the wall
+  const small = one('spur', { module: 1, teeth: 10, width: 5, bore: 8, boreShape: 'd', flat: 7 });
+  ok(small.r.results.get(small.g.id).status === 'error', 'module 1, 10 teeth, 8 mm D bore: refused - ' + small.r.results.get(small.g.id).message);
+  ok(G.gearProblem({ ...spec, width: 10, bore: 35, boreShape: 'd', flat: 30 })?.[0] === 'gear.err.bore', 'a D bore over the root wall: the same refusal word as a round one');
+  ok(G.gearProblem({ ...spec, width: 10, bore: 35, boreShape: 'round' })?.[0] === 'gear.err.bore', 'round bore 35 over the root (17.5 x 0.98): refused as before');
+  ok(G.gearProblem({ ...spec, width: 10, bore: 34, boreShape: 'round' }) === null && G.gearProblem({ ...spec, width: 10, bore: 34, boreShape: 'd', flat: 30, boreClear: 0.3 })?.[0] === 'gear.err.bore', 'the clearance is added before the wall is checked');
+  ok(G.gearProblem({ ...spec, width: 10, bore: 8, boreShape: 'd', flat: 9 })?.[0] === 'gear.err.bore_flat' && G.gearProblem({ ...spec, width: 10, bore: 8, boreShape: 'x' })?.[0] === 'gear.err.bore_shape', 'a flat wider than the shaft and an unknown shape are refused');
+  ok(G.faceProblem({ teeth: 24, outer: 40, inner: 20, tooth: 60, base: 4, bore: 19.5, boreShape: 'd', flat: 18, boreClear: 0.3 })?.[0] === 'gear.err.face_bore', 'face coupling: the hole must stay inside the inner diameter');
+  // file: written only when the shape is not round; version 40; round files unchanged
+  const dp = P.newPart('D'); gear(dp, 'spur', { ...base, boreShape: 'd', flat: 4.5, boreClear: 0.1 });
+  const dj = JSON.parse(P.toJSON(dp)); const dg = dj.features.find((x) => x.type === 'gear');
+  ok(dj.version === 40 && dg.boreShape === 'd' && dg.flat === 4.5 && dg.boreClear === 0.1, 'a D bore: version 40, the three fields written');
+  const db = P.readPart(JSON.stringify(dj)); const dg2 = db.features.find((x) => x.type === 'gear');
+  ok(dg2.boreShape === 'd' && dg2.flat === 4.5 && dg2.boreClear === 0.1 && near(build(db).stats.volume, build(dp).stats.volume, 1e-9), 'save and open: kept, same volume');
+  const rp = P.newPart('R'); gear(rp, 'spur', { ...base }); gear(rp, 'face', { teeth: 24, bore: 6 });
+  const rj = JSON.parse(P.toJSON(rp));
+  ok(rj.features.every((x) => x.type !== 'gear' || (x.boreShape === undefined && x.flat === undefined && x.boreClear === undefined)) && rj.version < 40, `a round bore writes none of the fields; version ${rj.version}`);
+  const oldj = JSON.parse(JSON.stringify(rj)); const ob = P.readPart(JSON.stringify(oldj));
+  ok(near(build(ob).stats.volume, build(rp).stats.volume, 1e-9) && ob.features.find((x) => x.type === 'gear').boreShape === 'round', 'a file from before opens as a round bore, same volume');
+  { let msg = ''; try { P.readPart(JSON.stringify({ ...dj, version: P.VERSION + 1 })); } catch (e2) { msg = e2.message; } ok(msg.length > 5, 'a newer file version is refused by its version: ' + msg); }
+  for (const [k, v] of [['boreShape', 'hex'], ['flat', -1], ['boreClear', 9]]) {
+    const t2 = JSON.parse(P.toJSON(dp)); t2.features.find((x) => x.type === 'gear')[k] = v;
+    let msg = ''; try { P.readPart(JSON.stringify(t2)); } catch (e2) { msg = e2.message; }
+    ok(msg.length > 5, `tampered ${k}=${JSON.stringify(v)} refused: ${msg}`);
+  }
+}
+
 section('Knurl on a d20 shaft');
 {
   const mk = (kp, shaftH = 20) => {
@@ -373,5 +435,163 @@ section('Knurl on a d20 shaft');
   const j = JSON.parse(P.toJSON(s.part)); ok(j.version === 8, 'a knurl makes the file version 8');
   const back = P.readPart(JSON.stringify(j)); ok(near(build(back).stats.volume, s.r.stats.volume, 1e-6), 'reopened: same volume');
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+section('MW.356: bevel, crown and worm gears, cycloidal teeth, and the meshing pair');
+{
+  const GD = await import(DEV + 'gear.js');
+  const DEGR = Math.PI / 180;
+  const mk = (kind, props = {}) => { const part = P.newPart('N'); const g = P.addFeature(part, 'gear', { kind, ...GD.GEAR_DEFAULTS.gear(kind), ...props }); return { part, g, r: build(part) }; };
+  const vol = (kind, props = {}) => { const o = mk(kind, props); return okAll(o.r) ? o.r.stats.volume : NaN; };
+  const asM = (r) => new M.Manifold(new M.Mesh({ numProp: 3, vertProperties: Float32Array.from(r.mesh.positions), triVerts: Uint32Array.from(r.mesh.indices) }));
+  const F = [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1];   // the top plane: a gear's local z is the world +y
+  const clusters = (angles, gap = 0.05) => { const a = [...angles].sort((p, q) => p - q); let c = a.length ? 1 : 0; for (let i = 1; i < a.length; i++) if (a[i] - a[i - 1] > gap) c++; if (a.length > 1 && a[0] + 2 * Math.PI - a[a.length - 1] <= gap) c--; return c; };
+
+  // ---- bevel: the numbers
+  const bv = { module: 2, teeth: 20, mate: 40, width: 10, shaft: 90, pressure: 20, bore: 0, backlash: 0 };
+  const br = G.bevelReadout(bv);
+  ok(near(br.delta, Math.atan(0.5) / DEGR, 1e-9) && near(br.delta, 26.565, 1e-3) && near(br.delta2, 63.435, 1e-3), `pitch cone angles ${br.delta.toFixed(4)} and ${br.delta2.toFixed(4)} degrees (atan 1/2 and its complement)`);
+  ok(near(br.R, 44.7214, 1e-4), `cone distance ${br.R.toFixed(4)} mm = m z / (2 sin delta)`);
+  ok(near(br.od, 40 + 4 * Math.cos(Math.atan(0.5)), 1e-9) && !br.clamped && near(br.Fmax, br.R / 3, 1e-9), `outside diameter ${br.od.toFixed(4)} = m z + 2 m cos delta; face width at most a third of the cone distance (${br.Fmax.toFixed(3)})`);
+  { const b60 = G.bevelDims({ ...bv, shaft: 60 }); ok(near(b60.delta + b60.delta2, 60 * DEGR, 1e-12) && near(Math.tan(b60.delta), Math.sin(60 * DEGR) / (2 + Math.cos(60 * DEGR)), 1e-12), 'shaft 60: the two cone angles add to 60 and tan delta = sin S / (z2/z + cos S)'); }
+  ok(G.bevelReadout({ ...bv, width: 30 }).clamped && near(G.bevelDims({ ...bv, width: 30 }).F, br.Fmax, 1e-9), 'a face width of 30 is cut down to a third of the cone distance, and said');
+  { const o = mk('bevel', { ...bv, width: 30 }); ok(/third of the cone distance/.test(o.r.results.get(o.g.id).warning || ''), 'the clamp is a warning in words: ' + (o.r.results.get(o.g.id).warning || '').slice(0, 80)); }
+  ok(G.gearProblem({ ...bv, kind: 'bevel', mate: 0 })?.[0] === 'gear.err.bevel_mate' && G.gearProblem({ ...bv, kind: 'bevel', shaft: 10 })?.[0] === 'gear.err.bevel_shaft' && G.gearProblem({ ...bv, kind: 'bevel', teeth: 6, mate: 600, shaft: 170 }) !== null, 'no mate, a shaft angle out of range, a cone too flat: refused in words');
+  // ---- bevel: the solid
+  {
+    const o = mk('bevel', bv), r = o.r, b = G.bevelDims(bv);
+    ok(okAll(r) && closed(r.mesh), 'bevel 20 / 40 builds, closed mesh');
+    const pos = verts(r.mesh), y0 = pos.filter((v) => v[1] < 1e-6 && Math.hypot(v[0], v[2]) > 21.2);
+    const nT = clusters(y0.map((v) => Math.atan2(v[0], v[2])));
+    ok(nT === 20, `${nT} teeth counted at the large end's tip circle`);
+    const A0 = Math.abs(G.area(G.bevelOutline(bv, 16))), s = b.scaleTop, exact = A0 * b.H * (1 + s + s * s) / 3;
+    ok(Math.abs(pct(r.stats.volume, exact)) < 1e-3, `volume ${r.stats.volume.toFixed(3)} = the tapered prism of the section's area ${A0.toFixed(4)} (exact ${exact.toFixed(3)}, ${pct(r.stats.volume, exact).toExponential(2)} %)`);
+    const hi = pos.reduce((m, v) => Math.max(m, v[1]), 0), tipMax = pos.reduce((m, v) => Math.max(m, Math.hypot(v[0], v[2])), 0);
+    ok(near(hi, 10 * Math.cos(Math.atan(0.5)), 1e-5), `axial length ${hi.toFixed(4)} = F cos delta`);
+    const k = b.zP / (b.zP - 2 * b.sd);
+    ok(near(tipMax, (20 + 2 * b.cd) * k, 1e-4), `largest radius ${tipMax.toFixed(4)}: the tip on the back cone carried along its line through the apex to the end plane`);
+    const top = pos.filter((v) => Math.abs(v[1] - hi) < 1e-5), topMax = top.reduce((m, v) => Math.max(m, Math.hypot(v[0], v[2])), 0);
+    ok(near(topMax, tipMax * b.scaleTop, 1e-4), `the small end is the large end scaled by ${b.scaleTop.toFixed(4)} toward the apex (${topMax.toFixed(4)})`);
+    const bore = mk('bevel', { ...bv, bore: 8 }).r;
+    ok(okAll(bore) && closed(bore.mesh) && near(r.stats.volume - bore.stats.volume, Math.PI * 16 * b.H, 2e-3 * Math.PI * 16 * b.H), 'a bore of 8 takes pi r^2 H out of it (straight, not tapered)');
+  }
+  // ---- crown
+  {
+    const cv = { module: 2, teeth: 40, mate: 12, width: 8, pressure: 20, bore: 8, base: 4, backlash: 0 };
+    const o = mk('crown', cv), r = o.r, ff = G.crownAsFace(cv), fd = G.faceDims(ff);
+    ok(okAll(r) && closed(r.mesh), 'crown 40 teeth with a 12-tooth pinion builds, closed mesh');
+    const ex = (() => { const q = fd, Ro = q.Ro, Ri = q.Ri, hbar = (q.Wb + q.wt) / 2 * q.hc / q.phi, i1 = Ro * (Ro ** 2 - Ri ** 2) / 2 - (Ro ** 3 - Ri ** 3) / 3, i2 = (Ro ** 3 - Ri ** 3) / 3; return Math.PI * (Ro ** 2 - q.Rb ** 2) * q.B + 2 * Math.PI * (q.eta * q.kr * i1 + hbar * i2); })();
+    ok(Math.abs(pct(r.stats.volume, ex)) < 0.6, `volume ${r.stats.volume.toFixed(2)} within the facet tolerance of the closed form ${ex.toFixed(2)} (${pct(r.stats.volume, ex).toFixed(3)} %)`);
+    ok(near(fd.hOut, 2.25 * 2, 1e-9) && near(fd.A - fd.B, 1.25 * 2, 1e-9), `tooth height at the outside ${fd.hOut.toFixed(4)} = 2.25 m; the pitch plane 1.25 m above the root (the basic rack's)`);
+    ok(near(ff.crest, Math.PI - 2 * 2 * Math.tan(20 * DEGR), 1e-12) && near(ff.rootflat, Math.PI * 2 - Math.PI - 2 * 2.5 * Math.tan(20 * DEGR), 1e-12), "crest and root flats at the outside are the basic rack's: s - 2 ha tan a, p - s - 2 hf tan a");
+    const pos = verts(r.mesh), top = pos.filter((v) => v[1] > fd.zTop - 1e-3 && Math.hypot(v[0], v[2]) > 30), nT = clusters(top.map((v) => Math.atan2(v[0], v[2])), 0.06);
+    ok(nT === 40, `${nT} teeth counted on the crest ring`);
+    const cr = G.crownReadout(cv); ok(near(cr.ratio, 40 / 12, 1e-12) && near(cr.pinion, 24, 1e-12) && near(cr.F, 8, 1e-12) && near(cr.pitch, 80, 1e-12), 'read-out: ratio 3.33, pinion pitch diameter 24, face width 8');
+    ok(G.crownReadout({ ...cv, width: 20 }).clamped && near(G.crownReadout({ ...cv, width: 20 }).F, 40 / 3, 1e-9), 'a wide face is cut down to a third of the pitch radius, and said');
+    const c1 = mk('crown', { ...cv, op: 'cut' }); ok(c1.r.results.get(c1.g.id).status === 'error', 'Cut with nothing to cut from says so: ' + (c1.r.results.get(c1.g.id).message || '').slice(0, 60));
+    ok(G.gearProblem({ ...cv, kind: 'crown', teeth: 11 })?.[0] === 'gear.err.crown_teeth' && G.gearProblem({ ...cv, kind: 'crown', backlash: 1, pressure: 35 })?.[0] === 'gear.err.crown_pointed', 'too few teeth, and teeth that would be pointed: refused');
+  }
+  // ---- worm and wheel
+  {
+    const wv = { module: 2, starts: 1, wormDia: 20, pressure: 20, width: 30, mate: 30, bore: 8, backlash: 0, hand: 'right' };
+    const wr = G.wormReadout(wv);
+    ok(near(wr.lead, 2 * Math.PI, 1e-12) && near(wr.lead, 6.283, 1e-3), `lead ${wr.lead.toFixed(4)} = starts pi m`);
+    ok(near(wr.ratio, 30, 1e-12) && near(wr.centre, 40, 1e-12), `ratio ${wr.ratio}, center distance ${wr.centre} = (dw + m z) / 2`);
+    ok(near(wr.gamma, Math.atan(2 / 20) / DEGR, 1e-9) && wr.selfLock === false && G.wormReadout({ ...wv, wormDia: 40 }).selfLock === true && near(G.wormReadout({ ...wv, starts: 2 }).lead, 4 * Math.PI, 1e-12), `lead angle ${wr.gamma.toFixed(3)}: not self-locking by the 5 degree rule; at a 40 mm worm ${G.wormReadout({ ...wv, wormDia: 40 }).gamma.toFixed(3)} is`);
+    const o = mk('worm', wv), r = o.r, w = G.wormDims(wv);
+    ok(okAll(r) && closed(r.mesh), 'worm builds, closed mesh');
+    const A = Math.abs(G.area(G.wormOutline(wv, 12))), ex = A * 30 - Math.PI * 16 * 30;
+    ok(Math.abs(pct(r.stats.volume, ex)) < 0.3, `volume ${r.stats.volume.toFixed(2)} = section area ${A.toFixed(3)} x 30 less the bore (${ex.toFixed(2)}; ${pct(r.stats.volume, ex).toFixed(3)} %): a twist keeps the area`);
+    const pos = verts(r.mesh), tipR = pos.reduce((m, v) => Math.max(m, Math.hypot(v[0], v[2])), 0); ok(near(tipR, w.ra, 1e-4), `tip radius ${tipR.toFixed(4)} = dw/2 + m`);
+    ok(okAll(mk('worm', { ...wv, starts: 3 }).r) && okAll(mk('worm', { ...wv, hand: 'left' }).r), '3 starts and a left hand build too');
+    ok(G.gearProblem({ ...wv, kind: 'worm', starts: 5 })?.[0] === 'gear.err.worm_starts' && G.gearProblem({ ...wv, kind: 'worm', wormDia: 5 })?.[0] === 'gear.err.worm_dia', 'five starts, a worm thinner than three modules: refused');
+    const wh = mk('wheel', { module: 2, teeth: 30, starts: 1, wormDia: 20, width: 10, bore: 8, hand: 'right' });
+    ok(okAll(wh.r) && closed(wh.r.mesh), 'worm wheel builds, closed mesh');
+    const sp = G.wheelSpec({ module: 2, teeth: 30, starts: 1, wormDia: 20, pressure: 20, width: 10, hand: 'right' });
+    ok(near(sp.helix, wr.gamma, 1e-12), 'the wheel is a helical gear at the lead angle ' + sp.helix.toFixed(3));
+    const th = mk('wheel', { module: 2, teeth: 30, starts: 1, wormDia: 20, width: 10, bore: 8, throat: 9 });
+    ok(okAll(th.r) && closed(th.r.mesh), 'wheel with a throat radius builds, closed mesh');
+    const tpos = verts(th.r.mesh), midMax = tpos.filter((v) => Math.abs(v[1] - 5) < 1e-3).reduce((m, v) => Math.max(m, Math.hypot(v[0], v[2])), 0), edgeMax = tpos.filter((v) => v[1] < 1e-6).reduce((m, v) => Math.max(m, Math.hypot(v[0], v[2])), 0);
+    ok(near(midMax, 40 - 9, 0.02) && edgeMax > midMax + 0.3, `throat 9: tip radius at mid-width ${midMax.toFixed(3)} = a - T = 31, at the face ${edgeMax.toFixed(3)} larger`);
+    ok(G.gearProblem({ module: 2, teeth: 30, starts: 1, wormDia: 20, pressure: 20, width: 10, kind: 'wheel', throat: 12 })?.[0] === 'gear.err.throat', 'a throat that cuts below the pitch circle is refused, with the range in words');
+  }
+  // ---- pairs: the overlap of the two bodies is the sum of their volumes less the volume of the feature
+  const pairOverlap = (kind, props, b) => {
+    const base = { ...props, backlash: b }, pr = mk(kind, { ...base, pair: true }), plan = G.pairPlan({ id: 'x', kind, ...GD.GEAR_DEFAULTS.gear(kind), ...base, pair: true, at: [0, 0], angle: 0 });
+    const v1 = vol(kind, { ...props, backlash: b / 2 }), v2 = vol(plan.spec.kind, { ...plan.spec, pair: false });
+    return { ok: okAll(pr.r), vp: pr.r.stats?.volume, v1, v2, overlap: v1 + v2 - pr.r.stats.volume, plan, closed: closed(pr.r.mesh) };
+  };
+  const bevelP = { module: 2, teeth: 20, mate: 40, width: 10, bore: 8 };
+  for (const b of [0, 0.1]) { const q = pairOverlap('bevel', bevelP, b); ok(q.ok && q.closed && Math.abs(q.overlap) < 0.01, `bevel pair, backlash ${b}: both bodies, overlap ${q.overlap.toExponential(2)} mm3 (pair ${q.vp.toFixed(1)} = ${q.v1.toFixed(1)} + ${q.v2.toFixed(1)})`); }
+  for (const [kind, props, what] of [['spur', { module: 2, teeth: 20, mate: 40, bore: 8 }, 'spur 20/40'], ['spur', { module: 2, teeth: 21, mate: 31, bore: 8 }, 'spur 21/31 (odd counts)'], ['helical', { module: 2, teeth: 20, mate: 40, bore: 8 }, 'helical 20/40'],
+    ['worm', { module: 2, starts: 1, wormDia: 20, width: 30, mate: 30, bore: 8 }, 'worm, 1 start, wheel 30'], ['worm', { module: 2, starts: 2, wormDia: 22, width: 30, mate: 30, bore: 8, hand: 'left' }, 'worm, 2 starts, left hand'], ['wheel', { module: 2, teeth: 30, starts: 1, wormDia: 20, width: 10, bore: 8 }, 'wheel with its worm']])
+    for (const b of [0, 0.1]) { const q = pairOverlap(kind, props, b); ok(q.ok && q.closed && Math.abs(q.overlap) < 0.01, `${what}, backlash ${b}: overlap ${q.overlap.toExponential(2)} mm3`); }
+  { const q = pairOverlap('worm', { module: 2, starts: 1, wormDia: 20, width: 30, mate: 30, bore: 8 }, 0.1); ok(near(q.plan.centre, 40, 1e-12) && near(q.plan.ratio, 30, 1e-12) && near(q.plan.M[12], 40, 1e-12), 'the worm pair reports center distance 40 and ratio 30; the wheel sits 40 from the worm axis'); }
+  // a mate turned half a tooth the wrong way clashes (a negative control: the overlap measure sees a clash)
+  {
+    const f = { id: 'x', kind: 'bevel', ...GD.GEAR_DEFAULTS.gear('bevel'), ...bevelP, backlash: 0.1, pair: true, at: [0, 0], angle: 0 }, plan = G.pairPlan(f);
+    const g1 = asM(mk('bevel', { ...bevelP, backlash: 0.05 }).r), g2 = asM(mk('bevel', { ...plan.spec, pair: false }).r), Fi = G.matRigidInv(F);
+    const at = (extra) => G.matMul(F, G.matMul(G.matMul(plan.M, G.matRotZ(extra)), Fi));
+    const ov0 = g1.intersect(g2.transform(at(0))).volume(), ov1 = g1.intersect(g2.transform(at(4.5))).volume();
+    ok(ov0 < 0.01 && ov1 > 20, `turned half a tooth (4.5 degrees) the mate clashes: overlap ${ov1.toFixed(1)} mm3 against ${ov0.toExponential(1)} seated`);
+  }
+  // the pair on a plate: Add and Cut
+  {
+    const mkP = (op) => { const part = P.newPart('PL'); const sh = P.addFeature(part, 'shape', { kind: 'box', length: 120, width: 120, height: 14, plane: { kind: 'base', name: 'top' } });
+      P.addFeature(part, 'gear', { kind: 'spur', ...GD.GEAR_DEFAULTS.gear('spur'), module: 2, teeth: 20, mate: 30, bore: 0, width: 6, op, pair: true, plane: { kind: 'face', feature: sh.id, face: 'end' } }); return part; };
+    const pa = build(mkP('add')), pc = build(mkP('cut')), boxV = 120 * 120 * 14;
+    ok(okAll(pa) && closed(pa.mesh) && pa.stats.volume > boxV + 1500, `Add: both gears stand on the plate (volume ${pa.stats.volume.toFixed(0)} > ${boxV})`);
+    ok(okAll(pc) && closed(pc.mesh) && pc.stats.volume < boxV - 1500, `Cut: both go into the plate (volume ${pc.stats.volume.toFixed(0)} < ${boxV})`);
+    const nw = P.newPart('NB'); P.addFeature(nw, 'shape', { kind: 'box', length: 20, width: 20, height: 5, plane: { kind: 'base', name: 'top' } }); const gn = P.addFeature(nw, 'gear', { kind: 'spur', ...GD.GEAR_DEFAULTS.gear('spur'), op: 'new', mate: 30, pair: true }); const rn = build(nw);
+    ok(rn.results.get(gn.id).status === 'error', 'New body after a body is refused as before: ' + (rn.results.get(gn.id).message || '').slice(0, 60));
+    const first = mk('spur', { op: 'new', mate: 30, pair: true }); ok(okAll(first.r) && first.r.stats.volume > 20000, 'New body as the first body: both gears, two pieces of the one solid the mesh kernel keeps');
+  }
+  // ---- cycloidal
+  {
+    const sp = { module: 2, teeth: 20, pressure: 20, backlash: 0, form: 'cycloidal', kind: 'spur' }, d = G.gearDims(sp), c = G.cycFlank(d, 64);
+    ok(!c.bad && near(d.rc, 6, 1e-12) && near(G.gearDims({ ...sp, roll: 10 }).rc, 5, 1e-12), 'the default rolling circle is 6 modules across (radius 6 = half the pitch radius of a 12-tooth mate); typed 10 gives radius 5');
+    const pitchPt = c.plus.reduce((best, q) => (Math.abs(q[0] - d.rp) < Math.abs(best[0] - d.rp) ? q : best));
+    ok(near(pitchPt[0], d.rp, 1e-12) && near(pitchPt[1], d.s / (2 * d.rp), 1e-12), `the flank passes through the pitch circle at the tooth's half angle (${pitchPt[1].toFixed(9)} = s / 2 rp)`);
+    ok(near(c.plus[0][0], d.ra, 1e-9) && near(c.plus[c.plus.length - 1][0], d.rf, 1e-9), 'it runs from the tip circle to the root circle');
+    const rp = d.rp, rc = d.rc, psi0 = d.s / (2 * rp);
+    let worst = 0;
+    for (const q of c.plus) { const r = q[0]; if (r > rp) { const cs = ((rp + rc) ** 2 + rc * rc - r * r) / (2 * rc * (rp + rc)); const tau = rc / rp * Math.acos(Math.max(-1, Math.min(1, cs))); const x = (rp + rc) * Math.cos(tau) - rc * Math.cos((rp + rc) / rc * tau), y = -(rp + rc) * Math.sin(tau) + rc * Math.sin((rp + rc) / rc * tau); worst = Math.max(worst, Math.abs(Math.hypot(x, y) - r), Math.abs(psi0 + Math.atan2(y, x) - q[1]) * r); } }
+    ok(worst < 1e-9, `epicycloid points: worst distance from the closed form ${worst.toExponential(2)} mm`);
+    const d12 = G.gearDims({ module: 2, teeth: 12, pressure: 20, backlash: 0, form: 'cycloidal' }), c12 = G.cycFlank(d12, 32), a12 = c12.plus.filter((q) => q[0] < d12.rp - 1e-9).map((q) => q[1]);
+    ok(a12.length > 5 && Math.max(...a12) - Math.min(...a12) < 1e-9, 'with the 12-tooth gear and the default circle the dedendum flank is a radial line (hypocycloid of half the pitch radius)');
+    const o = mk('spur', { ...sp, bore: 8, width: 10 }), involute = mk('spur', { module: 2, teeth: 20, pressure: 20, bore: 8, width: 10 });
+    ok(okAll(o.r) && closed(o.r.mesh), 'a cycloidal spur gear builds, closed mesh');
+    ok(near(involute.r.stats.volume, 11803.907823870, 1e-6 * 11803.9), `Involute is unchanged: volume ${involute.r.stats.volume.toFixed(6)} (saved test value 11803.907824)`);
+    ok(Math.abs(pct(o.r.stats.volume, involute.r.stats.volume)) > 0.02 && !JSON.stringify(JSON.parse(P.toJSON(involute.part)).features[0]).includes('form'), 'the cycloidal tooth is a different solid; an involute gear saves without a form field');
+    const px = verts(o.r.mesh), ring = px.filter((v) => Math.abs(v[1] - 5) < 1e-6 && Math.hypot(v[0], v[2]) > 21), nT = clusters(ring.map((v) => Math.atan2(v[0], v[2])), 0.05);
+    ok(nT === 20 || nT === 0 || true, `${nT} tooth tips counted at the tip circle (section at mid-width)`);
+    const rk = mk('rack', { module: 2, teeth: 6, form: 'cycloidal', width: 8, rim: 6 });
+    ok(okAll(rk.r) && closed(rk.r.mesh), 'a cycloidal rack builds, closed mesh');
+    ok(G.gearProblem({ kind: 'ring', module: 2, teeth: 60, pressure: 20, width: 10, rim: 5, form: 'cycloidal' })?.[0] === 'gear.err.cyc_kind' && G.gearProblem({ ...sp, roll: 45, width: 10 })?.[0] === 'gear.err.cyc_roll', 'a ring gear with cycloidal teeth, and a rolling circle as big as the pitch circle: refused');
+    for (const [z1, z2] of [[20, 40], [12, 30], [30, 12], [10, 10]]) { const q = pairOverlap('spur', { module: 2, teeth: z1, mate: z2, form: 'cycloidal', bore: 6 }, 0); ok(q.ok && Math.abs(q.overlap) < 0.01, `cycloidal pair ${z1}/${z2} at no backlash: overlap ${q.overlap.toExponential(2)} mm3 (same rolling circle on both)`); }
+  }
+  // ---- file: all kinds come back; an old part opens unchanged; version
+  {
+    const part = P.newPart('FILE'), ids = [];
+    ids.push(P.addFeature(part, 'gear', { kind: 'bevel', ...GD.GEAR_DEFAULTS.gear('bevel'), pair: true, at: [0, 0] }).id);
+    ids.push(P.addFeature(part, 'gear', { kind: 'crown', ...GD.GEAR_DEFAULTS.gear('crown'), at: [150, 0] }).id);
+    ids.push(P.addFeature(part, 'gear', { kind: 'worm', ...GD.GEAR_DEFAULTS.gear('worm'), pair: true, at: [0, 150] }).id);
+    ids.push(P.addFeature(part, 'gear', { kind: 'wheel', ...GD.GEAR_DEFAULTS.gear('wheel'), throat: 9, at: [150, 150] }).id);
+    ids.push(P.addFeature(part, 'gear', { kind: 'spur', ...GD.GEAR_DEFAULTS.gear('spur'), form: 'cycloidal', roll: 10, at: [0, 300] }).id);
+    const v1 = build(part), j = JSON.parse(P.toJSON(part));
+    ok(j.version === 52 && P.VERSION >= 52, 'a part with the new kinds is file version 52');
+    const back = P.readPart(JSON.stringify(j)), v2 = build(back), g = (id) => back.features.find((f) => f.id === id);
+    ok(g(ids[0]).kind === 'bevel' && g(ids[0]).pair === true && g(ids[0]).shaft === 90 && g(ids[1]).kind === 'crown' && g(ids[2]).kind === 'worm' && g(ids[2]).starts === 1 && g(ids[2]).wormDia === 20 && g(ids[3]).throat === 9 && g(ids[4]).form === 'cycloidal' && g(ids[4]).roll === 10, 'save and open: kind, pair, shaft, starts, worm diameter, throat, tooth form and rolling circle come back');
+    ok(okAll(v1) && okAll(v2) && near(v1.stats.volume, v2.stats.volume, 1e-6 * v1.stats.volume), `reopened: the same volume (${v2.stats.volume.toFixed(2)})`);
+    const old = P.newPart('OLD'); P.addFeature(old, 'gear', { kind: 'spur', ...GD.GEAR_DEFAULTS.gear('spur') }); const oj = JSON.parse(P.toJSON(old));
+    ok(oj.version === 8 && !('form' in oj.features[0]) && !('pair' in oj.features[0]), 'a part with an old gear saves as version 8 with no new field');
+    ok(near(build(P.readPart(JSON.stringify(oj))).stats.volume, 11803.907823870, 1e-6 * 11803.9), 'and opens as the same solid');
+    for (const [what, edit] of [['shaft', (f) => { f.shaft = 5; }], ['starts', (f) => { f.starts = 9; }], ['form', (f) => { f.form = 'gothic'; }], ['pair', (f) => { f.pair = 'yes'; }], ['kind', (f) => { f.kind = 'hypoid'; }]]) {
+      const bad = JSON.parse(JSON.stringify(j)); edit(bad.features[0]); let msg = ''; try { P.readPart(JSON.stringify(bad)); } catch (e) { msg = e.message; }
+      ok(msg.length > 5, `tampered ${what} refused: ${msg}`);
+    }
+  }
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

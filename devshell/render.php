@@ -92,6 +92,7 @@ $__site = 'https://getcadcraft.com';
 $__editionData = $edition === null ? null : [
     'edition' => 'browser', 'app' => $app['slug'], 'version' => $edition, 'site' => $__site,
     'library' => false, 'cloud' => false, 'accounts' => false, 'handoff' => false,
+    'lang' => is_file("$__appDir/lang/locales.json") ? 'fetch' : 'bundled',   // 0.14: English only, the language is fetched once (app-lang-boot.js); older: the build's own files
 ];
 $__offlineData = $edition === null ? null : [
     'key' => 'edition/' . $app['slug'], 'page' => './', 'sw' => 'sw.js', 'scope' => './',
@@ -105,9 +106,14 @@ function devshell_shell_css(): array
     $v = devshell_app()['shell'] ?? [];
     return $edition === null
         ? ['/assets/js/bootstrap/current/bootstrap.min.css', '/assets/vendor/bootstrap-icons/current/bootstrap-icons.min.css',
-           '/assets/css/tokens.css', '/assets/css/site.css', '/assets/css/app-shell.css', '/assets/css/help.css']
+           '/assets/css/tokens.css', '/assets/css/site.css', '/assets/css/app-shell.css']
         : ['./assets/vendor/bootstrap/' . $v['bootstrap'] . '/bootstrap.min.css', './assets/vendor/bootstrap-icons/' . $v['bootstrap-icons'] . '/bootstrap-icons.min.css',
-           './assets/css/tokens.css', './assets/css/site.css', './assets/css/app-shell.css', './assets/css/help.css'];
+           './assets/css/tokens.css', './assets/css/site.css', './assets/css/app-shell.css'];   // help.css comes last, after the app's own (as on the site)
+}
+/** app-shell.inc's version gates: a dev build, or a release from $min on. The page here must carry the same ones as the site's. */
+function devshell_from(string $ver, string $min): bool
+{
+    return $ver === 'dev' || version_compare($ver, $min, '>=');
 }
 /** The shell's classic scripts, in order. */
 function devshell_shell_js(array $panels, bool $offline): array
@@ -116,12 +122,16 @@ function devshell_shell_js(array $panels, bool $offline): array
     $v = devshell_app()['shell'] ?? [];
     $out = [$edition === null ? '/assets/js/bootstrap/current/bootstrap.bundle.min.js' : './assets/vendor/bootstrap/' . $v['bootstrap'] . '/bootstrap.bundle.min.js',
         $R . 'assets/js/site.js', $R . 'assets/js/app-shell.js', $R . 'assets/js/app-settings.js'];
+    // The Settings search box, as app-shell.inc loads it (dev, and releases from 0.13).
+    if (devshell_from($edition ?? 'dev', '0.13')) $out[] = $R . 'assets/js/app-settings-search.js';
     if ($panels) $out[] = $R . ltrim(AppBuilds::PANELS_SCRIPT, '/');
     if ($offline) $out[] = $R . 'assets/js/app-offline.js';
     $out[] = $R . 'assets/js/app-palette.js';   // FX.43: the command palette, in every build of the site's page
     // 0.12: the site's app-shell.inc loads these in every build (not dev-only); the desktop and browser editions rendered here missed them, so the app had
     // no Bootstrap tooltips, no About (its Help link did nothing), no tour, and its start card had no small buttons, no close x and no "Don't show this again". Same order as app-shell.inc.
     foreach (['app-about', 'app-newhere', 'app-popfit', 'app-tooltips', 'app-start-tip', 'app-tabs-scroll', 'app-doc-title'] as $__j) $out[] = $R . 'assets/js/' . $__j . '.js';
+    // About's picture with a report, as app-shell.inc (dev, and releases from 0.13).
+    if (devshell_from($edition ?? 'dev', '0.13')) $out[] = $R . 'assets/js/app-about-capture.js';
     return $out;
 }
 
@@ -132,6 +142,11 @@ ob_start();
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+<?php if ($__editionData !== null && ($__editionData['lang'] ?? '') === 'fetch'): ?>
+  <script>/* 0.14: a language kept on this device holds the first paint until app-lang-boot.js has read it (never longer than 2.5 s) */
+    try { var __m = JSON.parse(localStorage.getItem('cc-lang-kept:<?= e($app['slug']) ?>') || 'null'); if (__m && __m.ver === <?= json_embed((string)$edition) ?>) { document.documentElement.setAttribute('data-lang-hold', ''); document.documentElement.style.visibility = 'hidden'; setTimeout(function () { document.documentElement.style.visibility = ''; }, 2500); } } catch (e) { /* no storage: no hold */ }
+  </script>
+<?php endif; ?>
   <script>
     (function () {
       var d = document.documentElement, s = null;
@@ -159,6 +174,10 @@ ob_start();
 <?php if (AppBuilds::input($__build)): /* menus, keys and mouse (0.5 track IP) */ ?>
   <link rel="stylesheet" href="<?= $R ?>assets/css/app-input.css">
 <?php endif; ?>
+<?php if ($__wsCfg): /* workspace layouts (0.7 WS.6) */ ?>
+  <link rel="stylesheet" href="<?= $R ?>assets/css/app-workspace.css">
+  <script>(function(){try{if(window.matchMedia&&matchMedia('(max-width: 760px)').matches)return;var w=new URLSearchParams(location.search).get('workspace')||localStorage.getItem('cc-workspace')<?= $__wsDefault !== '' ? '||(navigator.webdriver?null:' . json_encode($__wsDefault) . ')' : '' ?>;if(w==='live')w='docked';var ok=<?= json_encode($__wsCfg['layouts']) ?>.indexOf(w)>=0||/^addon:/.test(w||'');if(!ok&&/^file:[a-z][a-z0-9-]{1,39}$/.test(w||'')){var f=JSON.parse(localStorage.getItem('cc-workspace-files')||'{}');ok=!!f&&typeof f[w.slice(5)]==='string';}if(ok)document.documentElement.setAttribute('data-cc-ws-boot',w)}catch(e){}})()</script>
+<?php endif; ?>
 <?php if (AppBuilds::propgrid($__build)): /* shared property grid (0.7 PANEL-COMPACT item 4) */ ?>
   <link rel="stylesheet" href="<?= $R ?>assets/css/app-propgrid.css">
 <?php endif; ?>
@@ -167,19 +186,16 @@ ob_start();
 <?php endif; ?>
 <?php if (AppBuilds::extras($__build)): ?>  <link rel="stylesheet" href="<?= $R ?>assets/css/app-tools.css">
 <?php endif; ?>
-<?php if ($__wsCfg): /* workspace layouts (0.7 WS.6) */ ?>
-  <link rel="stylesheet" href="<?= $R ?>assets/css/app-workspace.css">
-  <script>(function(){try{if(window.matchMedia&&matchMedia('(max-width: 760px)').matches)return;var w=new URLSearchParams(location.search).get('workspace')||localStorage.getItem('cc-workspace')<?= $__wsDefault !== '' ? '||(navigator.webdriver?null:' . json_encode($__wsDefault) . ')' : '' ?>;if(w==='live')w='docked';var ok=<?= json_encode($__wsCfg['layouts']) ?>.indexOf(w)>=0||/^addon:/.test(w||'');if(!ok&&/^file:[a-z][a-z0-9-]{1,39}$/.test(w||'')){var f=JSON.parse(localStorage.getItem('cc-workspace-files')||'{}');ok=!!f&&typeof f[w.slice(5)]==='string';}if(ok)document.documentElement.setAttribute('data-cc-ws-boot',w)}catch(e){}})()</script>
-<?php endif; ?>
 <?php foreach ($__manifest['css'] ?? [] as $c): ?>
   <link rel="stylesheet" href="<?= e($__build['url'] . $c) ?>">
 <?php endforeach; ?>
+  <link rel="stylesheet" href="<?= $R ?>assets/css/help.css">
   <script type="importmap"><?= json_embed(['imports' => (object)$imports]) ?></script>
 <?php if (!empty($__manifest['module'])): ?>
   <script type="module" src="<?= e($__build['url'] . $__manifest['module']) ?>"></script>
 <?php endif; ?>
 </head>
-<body class="app-shell layer-<?= e($app['layer'] ?? 'red') ?><?= ($__build['is_dev'] || version_compare((string)$__ver, '0.12.1', '>=')) ? ' shell-lab' : '' /* FX.692: as app-shell.inc, releases from 0.12.1 carry what was built under this class */ ?>">
+<body class="app-shell layer-<?= e($app['layer'] ?? 'red') ?><?= devshell_from((string)$__ver, '0.12.1') ? ' shell-lab' : '' /* FX.692 */ ?><?= devshell_from((string)$__ver, '0.10.1') ? ' shell-bar-next' : '' ?><?= devshell_from((string)$__ver, '0.13.12') ? ' shell-icons-final' : '' ?><?= devshell_from((string)$__ver, '0.13') ? ' shell-dlg-compact' : '' /* as app-shell.inc: without it every dialog in the desktop app keeps the old, large type */ ?>">
 <?php if ($__relDefaults && is_file(__DIR__ . '/site/core/components/app-splash.inc')) {   /* the start-up splash (owner 2026-11-27 / 2026-11-29), first in <body> as on the site */
     if (!function_exists('env')) { function env(string $k, mixed $d = null): mixed { return $k === 'APP_SPLASH' ? '1' : $d; } }
     require __DIR__ . '/site/core/components/app-splash.inc';
@@ -210,10 +226,12 @@ ob_start();
 <?php endif; ?>
   <button type="button" class="app-bar-btn app-bar-settings" data-settings-open aria-haspopup="dialog" aria-expanded="false" title="Settings (Ctrl+,)" hidden><i class="bi bi-gear" aria-hidden="true"></i><span class="app-bar-btn-label">Settings</span></button>
   <button type="button" class="app-bar-fs" data-fs-cycle aria-pressed="false" hidden><i class="bi bi-fullscreen" aria-hidden="true"></i><span class="app-bar-fs-label">Full screen</span></button>
+<?php if (!devshell_from((string)$__ver, '0.10.1')): /* as app-bar.inc: from 0.10.1 the theme is in Settings only */ ?>
   <form class="space-toggle" method="get" action="<?= $edition === null ? '/' : '' ?>" role="group" aria-label="<?= Lang::e('shell.bar.space') ?>">
     <button type="submit" name="space" value="paper" aria-pressed="false" title="<?= Lang::e('shell.bar.paper.title') ?>"><?= Lang::e('shell.bar.paper') ?></button>
     <button type="submit" name="space" value="model" aria-pressed="false" title="<?= Lang::e('shell.bar.model.title') ?>"><?= Lang::e('shell.bar.model') ?></button>
   </form>
+<?php endif; ?>
 </header>
 <?php require "$__appDir/ui.inc"; ?>
 <?php require __DIR__ . '/site/core/components/app-settings.inc'; ?>

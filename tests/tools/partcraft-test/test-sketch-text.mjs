@@ -134,7 +134,7 @@ section('editing the text');
 section('save and open');
 {
   const { part, rec } = textPart({ text: 'Hi', size: 9, x: 2, y: 3, angle: 10, align: 'center', bold: true }, 4);
-  ok(JSON.parse(P.toJSON(part)).version === 8, 'a part with text is file version 8');
+  ok(JSON.parse(P.toJSON(part)).version === 44, 'a part with new text (kerned by default, 0.14 MW.550) is file version 44');
   const j = P.toJSON(part);
   const back = P.readPart(j);
   const sk2 = back.features.find((f) => f.type === 'sketch').sketch;
@@ -181,7 +181,7 @@ section('text as an Emboss pattern (ORS4.26)');
   em.mode = 'cut'; em.depth = 0.5;
   const r2 = rm(part);
   ok(good(r2) && near(r0.stats.volume - r2.stats.volume, total(rec.loops) * 0.5, 1e-3), `cut 0.5 removes ${(r0.stats.volume - r2.stats.volume).toFixed(4)} = half the area`);
-  ok(JSON.parse(P.toJSON(part)).version === 8, 'a part with an Emboss is file version 8');
+  ok(JSON.parse(P.toJSON(part)).version === 44, 'a part with an Emboss of new text is file version 44 (kerned by default)');
 }
 
 // ---------------------------------------------------------------- MW.37: stencil bridges
@@ -275,6 +275,66 @@ section('stencil bridges (MW.37)');
   ok(dx.counts.polyline === nLoops && (dx.text.match(/POLYLINE/g) || []).length === nLoops && d2.counts.polyline === nLoops && (d2.text.match(/LWPOLYLINE/g) || []).length === nLoops, `sketch DXF (R12 and R2000) carries the ${nLoops} bridged outlines (plain letters would be ${TX.textLoops(pl.r).length})`);
   const old = JSON.parse(P.toJSON(pl.part));
   ok(!old.features.find((x) => x.type === 'sketch' && x.sketch.texts)?.sketch.texts[0].stencil, 'text without a stencil is written without the field');
+}
+
+section('MW.550: kerning, letter spacing, equal-width figures');
+{
+  const f = font('serif'), W = (text, o = {}) => { const b = box(TF.layoutText(f, { text, size: 20, ...o })); return b.x1 - b.x0; };
+  ok(f.kernPairs > 800 && f.kern(65, 86) === -264, `Liberation Serif has ${f.kernPairs} kerning pairs, AV = ${f.kern(65, 86)} units`);
+  ok(font('mono').kernPairs === 0, 'Liberation Mono has none (said in the panel)');
+  const w0 = W('AVATAR To.'), w1 = W('AVATAR To.', { kern: true });
+  ok(w1 < w0, `kerned word is narrower: ${w1.toFixed(3)} < ${w0.toFixed(3)}`);
+  const k = 20 / f.capHeight, pairs = f.kern(65, 86) + f.kern(86, 65) + f.kern(65, 84) + f.kern(84, 65) + f.kern(65, 82) + f.kern(32, 84) + f.kern(84, 111) + f.kern(111, 46);
+  ok(near(w0 - w1, -pairs * k, 1e-3), `the narrowing is exactly the sum of the pairs: ${(w0 - w1).toFixed(4)} vs ${(-pairs * k).toFixed(4)}`);
+  ok(near(W('AV', { kern: true }) , W('AV') + f.kern(65, 86) * k, 1e-3), 'AV alone closes by its pair value');
+  // spacing: percent of the size, between letters only
+  const Ws = (text, o = {}) => { const b = box(TF.layoutText(font('sans'), { text, size: 20, ...o })); return b.x1 - b.x0; };
+  const t0 = Ws('HHH'), t50 = Ws('HHH', { tracking: 50 }), tm = Ws('HHH', { tracking: -10 });
+  ok(near(t50 - t0, 2 * 0.5 * 20, 1e-3) && near(tm - t0, -2 * 0.1 * 20, 1e-3), `spacing 50% adds 2 x 10 mm over three letters (${(t50 - t0).toFixed(3)}), -10% takes 2 x 2 (${(tm - t0).toFixed(3)})`);
+  ok(TF.layoutText(f, { text: 'HH', size: 20, tracking: 0 }).join() === TF.layoutText(f, { text: 'HH', size: 20 }).join(), 'no settings = the old layout, byte for byte');
+  let cross = null; try { TF.layoutText(font('sans'), { text: 'OO', size: 20, tracking: -20 }); } catch (e) { cross = e.message; }
+  ok(cross !== null && /cross/.test(cross), `OO at -20% overlaps, so it is refused: ${cross}`);
+  cross = null; try { TF.layoutText(font('sans'), { text: 'HH', size: 20, tracking: -3 }); } catch (e) { cross = e.message; }
+  ok(cross === null, 'HH at -3% only comes closer: accepted');
+  // a font with digits of unequal width: tabular makes "1111" and "8888" equal
+  const fake = { unitsPerEm: 1000, capHeight: 700, digitWidth: 600, kern: () => 0,
+    has: true, outline: (cp) => { const w = cp === 0x31 ? 300 : 600, g = { advance: w, has: true, loops: [[[50, 0], [w - 50, 0], [w - 50, 700], [50, 700]]] }; return cp >= 0x30 && cp <= 0x39 || cp === 0x20 ? g : { advance: 500, has: true, loops: g.loops }; } };
+  const fw = (text, o) => { const b = box(TF.layoutText(fake, { text, size: 7, ...o })); return b.x1 - b.x0; };
+  ok(fw('8118') < fw('8888') && near(fw('8118', { tabular: true }), fw('8888', { tabular: true }), 1e-9), `equal-width figures: "8118" ${fw('8118').toFixed(2)} vs "8888" ${fw('8888').toFixed(2)} become ${fw('8118', { tabular: true }).toFixed(2)} = ${fw('8888', { tabular: true }).toFixed(2)}`);
+  const one = box(TF.layoutText(fake, { text: '1', size: 7, tabular: true })), eight = box(TF.layoutText(fake, { text: '8', size: 7, tabular: true }));
+  ok(near((one.x0 + one.x1) / 2, (eight.x0 + eight.x1) / 2, 1e-9), 'the narrow 1 is centered in the cell of the widest digit');
+  // records: new text kerned; settings kept, undo-able as one edit, legacy untouched
+  const sk = S.newSketch(), fo = font('serif');
+  const a = TF.addText(sk, { text: 'AVATAR', font: 'serif', size: 20 }, fo);
+  ok(a.kern === true && a.tracking === undefined && a.tabular === undefined, 'new text is kerned, writes no empty fields');
+  const before = a.loops.join();
+  TF.changeText(sk, a.id, { kern: false }, fo);
+  ok(a.kern === undefined && a.loops.join() !== before, 'Kerning off re-sets the letters and drops the key');
+  TF.changeText(sk, a.id, { tracking: 25, tabular: true, kern: true }, fo);
+  ok(a.tracking === 25 && a.tabular === true && a.kern === true, 'all three kept on the record');
+  const loopsOk = a.loops.join();
+  let err = ''; try { TF.changeText(sk, a.id, { tracking: 500 }, fo); } catch (e) { err = e.message; }
+  ok(/200/.test(err) && a.tracking === 25 && a.loops.join() === loopsOk, `spacing out of range is refused (${err})`);
+  const hh = TF.addText(sk, { text: 'MW', font: 'sans', size: 20 }, font('sans'));
+  err = ''; const hb = hh.loops.join(); try { TF.changeText(sk, hh.id, { tracking: -20 }, font('sans')); } catch (e) { err = e.message; }
+  ok(err === '' || (hh.loops.join() === hb && hh.tracking === undefined), 'a refused crossing leaves the text as it was');
+  const ws = S.newSketch(), old = TF.addText(ws, { text: 'AVATAR', font: 'serif', size: 20, kern: false }, fo);
+  ok(old.kern === undefined, 'text made without Kerning has no key (the way text before this build is read)');
+  const part = P.newPart('K'); P.addFeature(part, 'sketch', { plane: front, sketch: sk });
+  ok(P.fileVersion(part) === 44 && P.VERSION >= 44, 'a part with these settings says version 44');
+  const re = P.readPart(P.toJSON(part)), rr = TX.textById(P.featureById(re, part.features[0].id).sketch, a.id);
+  ok(rr.kern === true && rr.tracking === 25 && rr.tabular === true && rr.loops.join() === a.loops.join(), 'save and reopen keeps the three settings and the letters');
+  const part2 = P.newPart('K2'); P.addFeature(part2, 'sketch', { plane: front, sketch: ws });
+  ok(P.fileVersion(part2) === 8, `a part whose text has none of them stays version ${P.fileVersion(part2)}`);
+  const bad = JSON.parse(P.toJSON(part)); P.featureById(bad, part.features[0].id).sketch.texts[0].tracking = 900;
+  let rej = false; try { P.readPart(JSON.stringify(bad)); } catch { rej = true; }
+  ok(rej, 'a file with spacing out of range is refused');
+  // extrude and stencil with spacing
+  const t = textPart({ text: 'ABC', font: 'sans', size: 12, tracking: 30, kern: true }, 4), r = rm(t.part);
+  ok(good(r) && near(r.stats.volume, total(t.rec.loops) * 4, 1e-3), `Extrude of spaced text builds: volume ${r.stats.volume.toFixed(3)}`);
+  const sk3 = S.newSketch(), st = TF.addText(sk3, { text: 'OB8', font: 'sans', size: 20, tracking: 20 }, font());
+  TF.changeText(sk3, st.id, { stencil: { width: 1.5, count: 1, angle: 0 } }, font());
+  ok(TX.stencilOf(st).bridged > 0, `stencil bridges with spacing: ${TX.stencilOf(st).bridged} bridged`);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

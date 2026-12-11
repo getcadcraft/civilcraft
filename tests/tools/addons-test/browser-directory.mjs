@@ -36,7 +36,7 @@ const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
 const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
 const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((x) => path.join(cacheDir, build, x)).find((x) => fs.existsSync(x));
 const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1'] });
-const TRUST = fs.readFileSync(path.join(ROOT, 'public_html/assets/js/addons-trust.js'), 'utf8');
+const TRUST = fs.readFileSync(path.join(ROOT, 'public_html/assets/scripts/addons-trust.js'), 'utf8');
 const withTestKey = TRUST.replace("export const TRUSTED_KEYS = {", "export const TRUSTED_KEYS = {\n  '" + fixture.key + "': '" + fixture.public + "',");
 const problems = [];
 try {

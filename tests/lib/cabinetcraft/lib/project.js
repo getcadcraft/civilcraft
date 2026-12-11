@@ -30,6 +30,7 @@ import { cleanRoom, cleanOpenings, walls as roomWalls } from './room.js';
 import { hwOf } from './cornerdrill.js';
 import { stepArc, cornerBlock, wedgeCorner, diagAt } from './angled.js';
 import { overlap, toWorld } from './footprint.js';
+import { cleanCutouts, applyCutouts } from './cutouts.js';
 
 export const WALLS = ['S', 'E', 'N', 'W'];
 const MAX = { runs: 12, items: 60, name: 60, note: 160, islands: 6 };
@@ -96,6 +97,7 @@ export function cleanProject(raw) {
   p.sheet = { w: clamp(num(sh.w, base.sheet.w), 1, 1e5), h: clamp(num(sh.h, base.sheet.h), 1, 1e5), margin: clamp(num(sh.margin, base.sheet.margin), 0, 1e4), spacing: clamp(num(sh.spacing, base.sheet.spacing), 0, 1e4) };
   const c = raw.counter || {};
   p.counter = { t: clamp(num(c.t, base.counter.t), 0, 1e3), front: clamp(num(c.front, base.counter.front), 0, 1e3), end: clamp(num(c.end, base.counter.end), 0, 1e3) };
+  if (c.cutMin !== undefined && num(c.cutMin, NaN) >= 0 && num(c.cutMin, NaN) <= 500) p.counter.cutMin = num(c.cutMin, 0);   // the nearest a cutout may come to an edge, a joint or another cutout
   p.rates = readRates(raw.rates);
   { const known = new Set(leafPaths()); p.ratesOk = (Array.isArray(raw.ratesOk) ? raw.ratesOk : []).filter((x) => typeof x === 'string' && known.has(x)).slice(0, 400); }   // rates the shop confirmed as its own even though they equal the placeholder
   p.hw = Object.fromEntries(Object.entries(hwOf(raw.hw)).filter(([, v]) => v !== ''));   // the person's own fixing, shaft and pivot sizes: only what was typed
@@ -115,6 +117,7 @@ export function cleanProject(raw) {
     return { id, name: txt(r.name, MAX.name), wall, from, to, autoFiller: r.autoFiller !== false, endPanels: { start: tri(ep.start), end: tri(ep.end) }, base: items(r.base).filter((x) => x.kind !== 'cab' || rowOf(x) === 'base'), upper: items(r.upper).filter((x) => x.kind !== 'cab' || rowOf(x) === 'upper') };
   }).filter(Boolean);
   p.openings = cleanOpenings(raw.openings, p.room, unit);
+  { const cu = cleanCutouts(raw.cutouts, unit); if (cu.length) p.cutouts = cu; }   // sink, cooktop and tap openings (cutouts.js); absent when there are none
   { const site = cleanSite(raw.site); if (site) p.site = site; }   // where the room sits in the host's model (BimCraft storey, ModelCraft floor, CadCraft drawing): see fromroom.js
   p.islands = cleanIslands(raw.islands, p.room, unit, seen, (a) => (Array.isArray(a) ? a.slice(0, MAX.items) : []).map((x) => cleanItem(x, unit)).filter(Boolean));
   return p;
@@ -463,7 +466,9 @@ export function layoutProject(project, { depthOf = null } = {}) {
     } else c.ext = [c.x, r6(c.x + c.w)];
   }
   const counterList = cs.map((s, i) => ({ no: 'C' + String(i + 1).padStart(2, '0'), ...s }));
-  return { runs, counters: counterList, numbers: counters, rules: R, walls: W, corners, wedges };
+  const layout = { runs, counters: counterList, numbers: counters, rules: R, walls: W, corners, wedges };
+  applyCutouts(p, layout);
+  return layout;
 }
 
 function panelHeight(cell, R) {

@@ -70,6 +70,37 @@ export async function pensMode({ APP }) {
   ok(P.copyViewPensIn(fakeW, vk, vk2) > 0 && P.readViewHands(fakeW).get(vk2)?.hand === 'pencil', 'a copied view keeps the hand');
   store[vk] = JSON.stringify({ format: 'cadcraft-viewpens', version: 1, pens: [], hand: { hand: 'bogus', strength: 1 } });
   ok(!P.readViewHands(fakeW).has(vk), 'an unknown hand reads as ruled');
+  // MW.69 lane 2: sections and elevations keep a style; callouts follow their parent; a template's wins over the view's own
+  ok(P.isPenViewKey('elevation:north') && P.isPenViewKey('section:' + 'C'.repeat(22)) && !P.isPenViewKey('elevation:up'), 'elevation and section views can keep a line style');
+  ok(HL.normHand({ hand: 'ruled' })?.hand === 'ruled' && HL.drawnHand({ hand: 'ruled', strength: 0 }) === null && HL.drawnHand({ hand: 'ink', strength: 0 }) === null, '"ruled" and strength 0 draw ruled');
+  const pl = 'plan:' + 'A'.repeat(22), ectx = { hands: new Map([[pl, { hand: 'loose', strength: 0.8 }]]), callouts: [{ id: 'callout-1', parent: pl }, { id: 'callout-2', parent: 'callout:callout-1' }], templates: [{ name: 'T', hand: { hand: 'ink', strength: 1 } }, { name: 'U' }], templateOf: () => '' };
+  const eff = (k) => P.effectiveHand(k, ectx);
+  ok(eff('callout:callout-2')?.hand === 'loose' && eff('callout:callout-2').from === 'parent' && eff('callout:callout-2').key === pl, 'a callout inside a callout follows the plan, with the plan\'s waver');
+  ectx.hands.set('callout:callout-1', { hand: 'ruled', strength: 0 });
+  ok(eff('callout:callout-2').hand === 'ruled' && HL.drawnHand(eff('callout:callout-1')) === null, 'a callout set Ruled stays ruled, and so does the one inside it');
+  ectx.templateOf = (k) => (k === pl ? 'T' : '');
+  ok(eff(pl).hand === 'ink' && eff(pl).from === 'template', 'a view template that sets a style wins over the view\'s own');
+  ectx.templateOf = () => 'U';
+  ok(eff(pl).hand === 'loose', 'a template that sets none leaves the view its own');
+  // paper: the strokes the sheet and the PDF draw are the screen's, sized by the drawing's own ratio
+  const MP = await import(path.join(APP, 'model-pdf.js')), RS = await import(path.join(APP, 'res-sheets.js'));
+  const scene = { walls: [{ poly: [[0, 0], [6000, 0], [6000, 200], [0, 200]] }], symbols: [{ lines: [[1000, 0, 1900, 0]], arcs: [{ c: [1000, 0], r: 900, a0: 0, a1: Math.PI / 2 }] }], cut: [], below: [], rooms: [{ at: [3000, 1000], label: ['Room'] }], dims: [{ a: [0, 0], b: [6000, 0], off: 800, text: '6000' }] };
+  const bytes = (sc) => Buffer.from(MP.planPdf(sc, { title: 'T', units: 'mm', paper: 'a4', scale: 50 }).bytes).toString('latin1');
+  const ruledPdf = bytes(scene), handPdf = bytes({ ...scene, hand: { hand: 'loose', strength: 1, key: pl } });
+  ok(bytes({ ...scene, hand: null }) === ruledPdf && handPdf !== ruledPdf && handPdf.length > ruledPdf.length, 'plan PDF: ruled is unchanged, by hand is drawn with more points');
+  const texts = (x) => (x.match(/BT .*? ET/g) || []).join('|');
+  ok(texts(handPdf) === texts(ruledPdf) && texts(ruledPdf).includes('(6000)'), 'plan PDF: names and dimension figures are where they were');
+  const sheetOf = (sc, view) => RS.composeSheet({ number: '1', title: 'S', views: [{ kind: 'plan', ref: 'p', x: 150, y: 150, ratio: 50 }, { kind: 'section', ref: 's', x: 300, y: 150, ratio: 50 }] }, { plans: [{ ref: 'p', title: 'P', scene: sc }], sections: [{ ref: 's', title: 'S1', view }] }, { paper: 'a3', units: 'mm' });
+  const view = { bounds: { x0: 0, y0: 0, x1: 4000, y1: 3000 }, lines: [[0, 0, 4000, 0], [0, 3000, 4000, 3000]], cuts: [{ cls: 'IfcWall', loops: [[[0, 0], [200, 0], [200, 3000], [0, 3000]]] }] };
+  const lineCount = (s) => s.items.filter((i) => i.t === 'line' && i.pts.length > 4).length;
+  const a = sheetOf(scene, view), b = sheetOf({ ...scene, hand: { hand: 'loose', strength: 1, key: pl } }, view), c = sheetOf(scene, { ...view, hand: { hand: 'pencil', strength: 1, key: 'section:x' } });
+  ok(lineCount(b) > lineCount(a) && lineCount(c) > lineCount(a), 'sheet: the plan and the section each get uneven paths');
+  ok(same(a.items.filter((i) => i.t === 'text' || i.t === 'fill'), c.items.filter((i) => i.t === 'text' || i.t === 'fill')), 'sheet: fills and text stay as ruled');
+  ok(c.items.some((i) => i.t === 'line' && i.g > 0.2 && i.g < 1 && i.pts.length > 4), 'sheet: pencil\'s passes print lighter');
+  const P50 = HL.handSegStrokes([0, 0, 4000, 0], { hand: 'loose', strength: 1, key: 'section:x', paper: 1 / 50 })[0].pts;
+  const printed = sheetOf(scene, { ...view, hand: { hand: 'loose', strength: 1, key: 'section:x' } }).items.find((i) => i.t === 'line' && i.pts.length === P50.length && Math.abs((i.pts.at(-1)[0] - i.pts[0][0]) - (P50.at(-1)[0] - P50[0][0]) / 50) < 1e-9);
+  ok(!!printed && P50.every((q, j) => Math.abs((printed.pts[j][1] - printed.pts[0][1]) - (q[1] - P50[0][1]) / 50) < 1e-9), 'sheet: the same path as the screen\'s, at the sheet\'s scale');
+  ok(RS.planSheet('Q-1', 'Takeoff', { ...scene, hand: { hand: 'loose', strength: 1, key: pl } }, { paper: 'a3', units: 'mm' }).items.length === RS.planSheet('Q-1', 'Takeoff', scene, { paper: 'a3', units: 'mm' }).items.length, 'a takeoff sheet stays ruled');
   console.log(bad ? `\n${bad} failed` : '\nall ok');
   return bad ? 1 : 0;
 }

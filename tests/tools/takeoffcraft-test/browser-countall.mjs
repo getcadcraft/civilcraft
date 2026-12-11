@@ -90,7 +90,8 @@ try {
   const at = (x, y) => T(([x, y]) => window.takeoffcraft.toScreen({ x, y }), [x, y]);
   const a = await at(50, 735), b = await at(300, 540);
   if (process.env.DEBUG) console.log('  drag', JSON.stringify([a, b, await T(() => [window.takeoffcraft.tool(), window.innerWidth])]));
-  await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2); await page.mouse.move(b.x, b.y); await page.mouse.up();
+  // the sheet bar floats over the top of the sheet (two rows at this width) and covers the legend's top corner: press at the free (bottom) corner and drag up to the top one
+  await page.mouse.move(b.x, b.y); await page.mouse.down(); await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2); await page.mouse.move(a.x, a.y); await page.mouse.up();
   if (process.env.DEBUG) { await page.waitForTimeout(2500); console.log('  after drag:', await status()); await page.screenshot({ path: path.join(OUT, 'debug.png') }); }
   await page.waitForFunction(() => window.takeoffcraft.countall()?.phase === 'review', null, { timeout: 30000 }).catch(async (e) => { console.log('  status:', await status()); throw e; });
   let st = await T(() => window.takeoffcraft.countall());

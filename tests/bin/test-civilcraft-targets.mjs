@@ -141,7 +141,7 @@ head('another corridor\'s edge, followed as it changes');
   ok([...g1.targets, ...g2.targets].filter((g) => g.loop).length === 1, 'one target is marked as the loop; the other works');
   // the target UI lists the other road's lines and the feature lines, not its own
   const src = TU.targetSources(p, p.state.alignments[0]);
-  ok(src.length === 7 && src.every((s) => s.from.id === 'a2'), 'targetSources: the other corridor\'s seven lines', src.map((s) => s.value));
+  ok(src.length === 8 && src.every((s) => s.from.id === 'a2') && src[0].from.kind === 'alignment' && src.slice(1).every((s) => s.from.kind === 'corridor'), 'targetSources: the other alignment itself (0.13.2 #2598), then the other corridor\'s seven lines', src.map((s) => s.value));
 }
 
 head('a line that goes away');

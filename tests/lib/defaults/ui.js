@@ -94,7 +94,7 @@ export function mountDefaultsUi(api, host) {
       node.addEventListener('change', () => { const raw = node.value; const v = raw === '' ? undefined : (node._values || []).find((x) => String(x) === raw); if (!put(v)) show(); });
     } else {
       const numeric = p.kind === 'int' || p.kind === 'number';
-      node = h('input', { ...attrs, type: numeric ? 'number' : 'text', ...(numeric ? { min: p.min, max: p.max, step: p.kind === 'int' ? 1 : 'any' } : { maxlength: p.max || 120 }), autocomplete: 'off', spellcheck: 'false' });
+      node = h('input', { class: 'field-cc',  ...attrs, type: numeric ? 'number' : 'text', ...(numeric ? { min: p.min, max: p.max, step: p.kind === 'int' ? 1 : 'any' } : { maxlength: p.max || 120 }), autocomplete: 'off', spellcheck: 'false' });
       show = () => {
         const v = cur();
         node.placeholder = own();
@@ -192,7 +192,7 @@ export function mountDefaultsUi(api, host) {
     render(fs) {
       fs.setAttribute('data-dp-global', '');
       const msg = h('p', { class: 'dp-msg', role: 'status', 'data-dp-msg': true }), say = sayer(msg);
-      const office = h('input', { type: 'text', maxlength: 120, 'data-dp-office': true, autocomplete: 'off', placeholder: t('dp.office.placeholder'), 'aria-label': t('dp.office') });
+      const office = h('input', { class: 'field-cc',  type: 'text', maxlength: 120, 'data-dp-office': true, autocomplete: 'off', placeholder: t('dp.office.placeholder'), 'aria-label': t('dp.office') });
       office.addEventListener('change', () => { const d = load(); save({ ...d, office: office.value }); say(t('dp.saved')); changed(); });
       const r = rows(policyList('*'), say);
       const count = h('p', { class: 'dp-hint', 'data-dp-count': true });

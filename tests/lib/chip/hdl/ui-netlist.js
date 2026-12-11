@@ -35,8 +35,8 @@ export function netlistView(modules, name, opts = {}) {
 function mountNetlist(el, ctx) {
   const doc = el.ownerDocument, ses = sessionFor(ctx), T = (k, v) => tr(ctx, k, v);
   ensureCss(doc);
-  const modSel = h(doc, 'select', { 'aria-label': T('chip.net.module') });
-  const btn = (k, fn) => h(doc, 'button', { type: 'button', text: T(k), onclick: fn });
+  const modSel = h(doc, 'select', { class: 'field-cc',  'aria-label': T('chip.net.module') });
+  const btn = (k, fn) => h(doc, 'button', { type: 'button', class: 'btn-line btn-xs-cc', text: T(k), onclick: fn });
   const info = h(doc, 'div', { class: 'chip-sum', role: 'status' });
   const view = h(doc, 'div', { class: 'chip-net-view', style: 'flex:1 1 auto;min-height:240px;overflow:hidden;border:1px solid var(--ws-line,#bbb);cursor:grab;touch-action:none;background:var(--chip-bg,#fff)' });
   const list = h(doc, 'ul', { class: 'chip-list' });

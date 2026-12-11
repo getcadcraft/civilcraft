@@ -202,7 +202,7 @@ export function colorize(report) {
 /** The keys of the elements that are within tolerance with enough of their points inside it (BK.49 marks them field-verified, method scan). */
 export const fieldVerifiable = (report, { minShare = 0.8 } = {}) => report.elements.filter((e) => e.state === 'within' && e.withinShare >= minShare).map((e) => e.key);
 
-const q = (s) => { s = String(s ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const q = (s) => { s = String(s ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 export function reportCsv(report) {
   const f = (v) => (Number.isFinite(v) ? (v * 1000).toFixed(1) : '');
   const rows = [['key', 'guid', 'name', 'state', 'points', 'coverage', 'mean_mm', 'signed_mean_mm', 'rms_mm', 'p95_mm', 'max_mm', 'within_tol_share']];

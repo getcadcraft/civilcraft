@@ -15,7 +15,7 @@
  *   bundleOd(ods, packing) · applyLengths(rows, result) → rows with mm and how: '3d' · lengthsFile(result, name) · readLengths(text) · wireListRows(rows) · tubeMesh(points, radius, sides)
  *   OD_BY_MM2 (a starter table of insulated diameters for planning; the person's own wire's value wins)
  */
-import { route, bends } from './route.js';
+import { route, routeVia, bends, CLIP_SIZES } from './route.js';
 import { pathLength } from './geom.js';
 
 export const FORMAT = 'cadcraft-harness-lengths';
@@ -24,8 +24,10 @@ export const bundleOd = (ods, packing = 0.7) => { const a = ods.reduce((s, d) =>
 // planning figures for single-core wire with ordinary insulation, mm: typical, not a standard's table and not any maker's
 export const OD_BY_MM2 = { 0.25: 1.4, 0.5: 1.8, 0.75: 2.1, 1: 2.3, 1.5: 2.8, 2.5: 3.5, 4: 4.2, 6: 5.0, 10: 6.5, 16: 8.0, 25: 10.0 };
 
-export function routeHarness({ obstacles = [], connectors = [], wires = [], options = {} }) {
+export function routeHarness({ obstacles = [], connectors = [], wires = [], bundles = [], options = {} }) {
   const o = { clearance: 2, cell: 0, allow: 15, loop: 0, slack: 3, bendFactor: 4, packing: 0.7, ...options };
+  const viaOf = new Map(); // bundles: [{ from, to, via: [{ id, at, clip? }] }] — the points run from `from` to `to`; the key is the same for either order
+  for (const bu of bundles) if (bu && Array.isArray(bu.via) && bu.via.length) viaOf.set([bu.from, bu.to].sort().join('|'), bu);
   const conn = new Map(connectors.map((c) => [c.id, c]));
   const problems = [], groups = new Map(), out = [];
   for (const w of wires) {
@@ -41,11 +43,21 @@ export function routeHarness({ obstacles = [], connectors = [], wires = [], opti
   for (const g of groups.values()) {
     if (g.from === g.to) { done.set(g.key, { key: g.key, from: g.from, to: g.to, od: 0, points: [g.a], length: 0, bends: [], ok: true }); continue; }
     const od = bundleOd(g.ods.filter((d) => d > 0), o.packing);
-    const r = route(obstacles, g.a, g.b, { radius: od / 2, clearance: o.clearance, cell: o.cell });
+    const bu = viaOf.get(g.key), via = bu ? (bu.from === g.from ? bu.via : bu.via.slice().reverse()) : [];
+    const r = via.length ? routeVia(obstacles, g.a, g.b, via, { radius: od / 2, clearance: o.clearance, cell: o.cell, clipBase: o.clipBase }) : route(obstacles, g.a, g.b, { radius: od / 2, clearance: o.clearance, cell: o.cell });
+    if (via.length) {
+      for (const m of r.moved || []) problems.push({ code: 'viamoved', from: g.from, to: g.to, via: m.id, by: Math.round(m.by * 100) / 100 });
+      const sizes = o.clipSizes || CLIP_SIZES;
+      for (const v of via) if (v.clip) {
+        const size = Number(v.clip.size);
+        if (!sizes.includes(size)) problems.push({ code: 'clipsize', from: g.from, to: g.to, clip: v.id, size });
+        else if (od > size + 1e-9) problems.push({ code: 'clip', from: g.from, to: g.to, clip: v.id, size, od: Math.round(od * 100) / 100 });
+      }
+    }
     const bd = r.ok ? bends(r.points, o.bendFactor * od) : [];
     if (!r.ok) problems.push({ code: 'noroute', from: g.from, to: g.to, wires: g.wires });
     for (const b of bd) if (!b.ok) problems.push({ code: 'bend', from: g.from, to: g.to, angle: Math.round(b.angle * 10) / 10, need: Math.round(b.need * 10) / 10, od: Math.round(od * 100) / 100 });
-    done.set(g.key, { key: g.key, from: g.from, to: g.to, od, points: r.points, length: r.length, bends: bd, ok: r.ok, wires: g.wires });
+    done.set(g.key, { key: g.key, from: g.from, to: g.to, od, points: r.points, length: r.length, bends: bd, ok: r.ok, wires: g.wires, via: via.map((v) => v.id) });
   }
   const byId = new Map();
   for (const g of groups.values()) { const r = done.get(g.key); for (const id of g.wires) byId.set(id, { id, mm: r.ok ? r.length * (1 + o.slack / 100) + 2 * o.allow + o.loop : null, base: r.ok ? r.length : null, group: g.key, od: g.ods[g.wires.indexOf(id)] || 0 }); }
@@ -85,3 +97,11 @@ export function tubeMesh(points, radius, sides = 8) {
   return { positions, indices };
 }
 export { pathLength };
+
+/** The clips of a result's bundles by size, for the parts list: [{ size, count }] ascending. `bundles` is the same list the routing was given. */
+export function clipCounts(bundles = []) {
+  const m = new Map();
+  for (const bu of bundles) for (const v of bu?.via || []) if (v.clip && Number(v.clip.size) > 0) m.set(Number(v.clip.size), (m.get(Number(v.clip.size)) || 0) + 1);
+  return [...m].sort((a, b) => a[0] - b[0]).map(([size, count]) => ({ size, count }));
+}
+export { CLIP_SIZES };

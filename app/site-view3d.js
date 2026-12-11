@@ -42,6 +42,7 @@ const SHOW_LABELS = [   // [what, language key]: looked up when the bar is built
   ['pipes', 'v3d.show.pipes'], ['points', 'scene.layer.node'], ['gis', 'v3d.show.gis'],   // gis: 0.4 V4
   ['labels', 'v3d.show.labels'],   // 0.5 WL.22
   ['masses', 'ms.show'],   // 0.7 LC.1
+  ['cbodies', 'v3d.show.cbodies'],   // 0.14 FX.1020
   ['roads', 'v3d.show.roads'], ['plants', 'v3d.show.plants'], ['hardscape', 'v3d.show.hardscape'],   // 0.7.1 71.19
   ['walls', 'v3d.show.walls'],   // 0.7.1 71.22
   ['templates', 'tpl.tb.tt'],   // 0.12 #2116: terrain templates
@@ -373,20 +374,20 @@ export function mountSite3D(host, { project, onPick = () => false, say = () => {
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ exag: state.exag, color: state.color, persp: state.persp, render: state.render, show: state.show })); } catch { /* storage blocked: this visit only */ } };
   const opt = (v, label, cur) => el('option', { value: String(v), selected: String(v) === String(cur) }, label);
   const viewSel = el('select', { className: 'cv-select cv3-sel', 'data-3d-view': '', 'aria-label': t('v3d.view'), title: t('v3d.view') }, ...Object.keys(VIEWS).map((k) => opt(k, VIEW_KEYS[k] ? t(VIEW_KEYS[k]) : VIEW_LABELS[k], state.view)));
-  const persp = el('button', { type: 'button', className: 'cv-toggle', 'data-3d-persp': '', 'aria-pressed': String(state.persp), title: t('v3d.persp.title') }, t('v3d.persp'));
-  const renderBtn = el('button', { type: 'button', className: 'cv-toggle', 'data-3d-render': '', 'aria-pressed': String(!!state.render), title: t('v3d.render.title') }, t('v3d.render'));
-  const extents = el('button', { type: 'button', className: 'cv-toggle', 'data-3d-extents': '', title: t('v3d.extents.title') }, t('v3d.extents'));
+  const persp = el('button', { type: 'button', className: 'btn-line btn-xs-cc cv-toggle', 'data-3d-persp': '', 'aria-pressed': String(state.persp), title: t('v3d.persp.title') }, t('v3d.persp'));
+  const renderBtn = el('button', { type: 'button', className: 'btn-line btn-xs-cc cv-toggle', 'data-3d-render': '', 'aria-pressed': String(!!state.render), title: t('v3d.render.title') }, t('v3d.render'));
+  const extents = el('button', { type: 'button', className: 'btn-line btn-xs-cc cv-toggle', 'data-3d-extents': '', title: t('v3d.extents.title') }, t('v3d.extents'));
   const exag = el('select', { className: 'cv-select cv3-sel', 'data-3d-exag': '', 'aria-label': t('v3d.exag'), title: t('v3d.exag.title') }, ...EXAGGERATIONS.map((x) => opt(x, t('v3d.exag.opt', { x }), state.exag)));
   const color = el('select', { className: 'cv-select cv3-sel', 'data-3d-color': '', 'aria-label': t('v3d.color'), title: t('v3d.color.title') }, opt('bands', t('v3d.color.bands'), state.color), opt('single', t('v3d.color.single'), state.color), opt('map', t('v3d.color.map'), state.color), opt('cutfill', t('sx.su914.color3d'), state.color));
   const checks = SHOW_LABELS.map(([k, label]) => el('label', {}, el('input', { type: 'checkbox', 'data-3d-show': k, checked: !!state.show[k] }), ' ', t(label)));
   const showMenu = el('details', { className: 'cv-menu cv3-menu', 'data-3d-show-menu': '' },
-    el('summary', { className: 'cv-toggle', title: t('v3d.show.title') }, t('v3d.show')),
+    el('summary', { className: 'btn-line btn-xs-cc cv-toggle', title: t('v3d.show.title') }, t('v3d.show')),
     el('div', { className: 'cv-menu-list cv3-checks' }, ...checks));
-  const glb = el('button', { type: 'button', className: 'cv-toggle', 'data-3d-glb': '', title: t('v3d.glb.title') }, 'GLB');   // i18n-ignore: file format name
-  const obj = el('button', { type: 'button', className: 'cv-toggle', 'data-3d-obj': '', title: t('v3d.obj.title') }, 'OBJ');   // i18n-ignore: file format name
+  const glb = el('button', { type: 'button', className: 'btn-line btn-xs-cc cv-toggle', 'data-3d-glb': '', title: t('v3d.glb.title') }, 'GLB');   // i18n-ignore: file format name
+  const obj = el('button', { type: 'button', className: 'btn-line btn-xs-cc cv-toggle', 'data-3d-obj': '', title: t('v3d.obj.title') }, 'OBJ');   // i18n-ignore: file format name
   // 0.7 XF.8 (session usd): Export › USD — usd-civilcraft.js on cc-usd (./usd/, lib/usd synced), the format picked from a menu
   const usdMenu = el('details', { className: 'cv-menu cv3-menu', 'data-3d-usd-menu': '' },
-    el('summary', { className: 'cv-toggle', title: t('usd.export.title') }, t('usd.export.button')),
+    el('summary', { className: 'btn-line btn-xs-cc cv-toggle', title: t('usd.export.title') }, t('usd.export.button')),
     el('div', { className: 'cv-menu-list' }, ...['usda', 'usdc', 'usdz'].map((f) => el('button', { type: 'button', className: 'cv-toggle', 'data-3d-usd': f }, t('usd.dialog.format.' + f)))));
   const bar = el('div', { className: 'cv3-bar', 'data-3d-bar': '' }, viewSel, persp, renderBtn, extents, exag, color, showMenu, el('span', { className: 'cv3-sep' }, t('v3d.export')), glb, obj, usdMenu);
   const canvas = el('canvas', { className: 'cv-canvas cv3-canvas', 'data-3d-canvas': '', tabindex: '0', 'aria-label': t('v3d.canvas') });   // 0.4 V5: more can be clicked now

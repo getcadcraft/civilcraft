@@ -3,7 +3,7 @@
 /**
  * test-history-folders.mjs — 0.13 MW.20: history folders (history-folders.js) and the parts of part.js that keep them: group / rename /
  * ungroup / take in / take out, a move or delete inside or at the edge of a folder, file round trip (no version change), broken files,
- * the filter predicate on a part with parameters, and that the assembly list takes no part in it. No kernel, no browser.
+ * the filter predicate on a part with parameters, and that the assembly list takes no part in it; and (0.14 MW.257) the mesh kernel's read-only, time-limited build behind the step preview. No browser.
  *   node tools/partcraft-test/test-history-folders.mjs [--verbose]
  */
 import fs from 'node:fs';
@@ -149,5 +149,31 @@ console.log('== the assembly list');
 const ui = fs.readFileSync(DEV + 'assembly-ui.js', 'utf8'), ts = fs.readFileSync(DEV + 'tree-search.js', 'utf8');
 ok(/search\.filters\(false\)/.test(ui), 'the assembly list turns the Filter menu off');
 ok(!/history-folders|HF\./.test(ui), 'assembly-ui.js does not use folders');
+console.log('== 0.14 MW.257: the build behind the step preview (kept states read and never changed; a time limit)');
+{
+  const K = await import(DEV + 'kernel.js');
+  const M = await (await import(path.join(HERE, '../../public_html/assets/vendor/manifold-3d/current/manifold.js'))).default();
+  M.setup();
+  const part = P.newPart('K');
+  for (let i = 0; i < 12; i++) part.features.push({ id: 'f' + (i + 1), type: 'shape', kind: 'box', name: 'B' + (i + 1), plane: { kind: 'base', name: 'top' }, at: [i * 50, 0], op: 'add', length: 10, width: 10, height: 10, centred: false });
+  const json = JSON.stringify(part);
+  K.__setCheckpointInterval(0);
+  K.clearCheckpoints();
+  const full = K.regenerate(part, M);
+  const a = K.regenerate(part, M, { upTo: 5, checkpoints: 'read' });
+  ok(a.resumed === 5 && Math.abs(a.stats.volume - 5000) < 1e-6, `a preview of step 5 starts from the state kept there (resumed ${a.resumed}, volume ${a.stats.volume})`);
+  const edited = structuredClone(part); edited.features[2].height = 20;
+  const b = K.regenerate(edited, M, { upTo: 5, checkpoints: 'read' });
+  ok(b.resumed === 2 && Math.abs(b.stats.volume - 6000) < 1e-6, `a changed step: only the states before it are used (resumed ${b.resumed})`);
+  const c = K.regenerate(part, M);
+  ok(c.resumed === full.features?.length || c.resumed === 12, `no state was dropped or replaced by a preview (resumed ${c.resumed})`);
+  ok(JSON.stringify(part) === json, 'the part is unchanged');
+  K.clearCheckpoints();
+  const late = K.regenerate(part, M, { upTo: 12, checkpoints: 'read', deadline: performance.now() - 1 });
+  ok(late.late === true && !late.mesh, 'past its time limit it gives up: { late: true }');
+  ok(K.regenerate(part, M, { upTo: 3, checkpoints: 'read' }).resumed === 0, 'a preview keeps no state of its own');
+  K.__setCheckpointInterval(null);
+  K.clearCheckpoints();
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

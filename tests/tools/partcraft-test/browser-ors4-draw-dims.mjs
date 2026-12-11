@@ -5,11 +5,12 @@
  * Chromium, the shipped mesh kernel, no OpenCascade). Dimensions are made with the mouse and the toolbar's Dimension menu,
  * edited in the panel, brought from the part, tidied, saved, printed; then the part is edited and the drawing follows it:
  * changed views are named, a lost dimension is flagged and attached again, Check drawing lists the problems, and the model is
- * replaced by a variant.   [--row ORS4.11 | ORS4.15] [--out dir]
+ * replaced by a variant.   [--row ORS4.11 | ORS4.15 | MW.165 | MW.188] [--out dir]
  * Run ONLY as:  flock /var/lock/cmp-browser.lock nice -n 10 node tools/partcraft-test/browser-ors4-draw-dims.mjs
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -22,7 +23,7 @@ const ROW = process.argv.includes('--row') ? process.argv[process.argv.indexOf('
 export async function run(h) {
   const { page, ok, pc, built, shot, tool } = h;
   // the site's own rate limit on the page's start-up sign-in call (/api/library/connect-auto; many test loads) is not the app
-  const appProblems = () => h.problems.filter((p) => !/status of 429 \(Too Many Requests\)/.test(p));
+  const appProblems = () => h.problems.filter((p) => !/status of 429 \((Too Many Requests)?\)/.test(p));
   const wait = (ms = 200) => page.waitForTimeout(ms);
   const download = async (fn) => { const [d] = await Promise.all([page.waitForEvent('download'), fn()]); const f = path.join(TMP, d.suggestedFilename()); await d.saveAs(f); return f; };
   const dr = () => pc(() => window.partcraft.part.drawing || {});
@@ -265,6 +266,241 @@ export async function run(h) {
     await page.focus('[data-sheet] svg'); await page.keyboard.press('Control+z'); await wait(600); await settled();
     ok(await pc(() => window.partcraft.part.name === 'Plate') && (await items()).map((x) => x.text).includes('100'), 'Undo brings the first part back');
   }
+  if (!ROW || ROW === 'MW.165') {
+    console.log('\n== MW.165 bolt circles and the sizes of center lines');
+    /** A Ø90 disk on the front plane: a Ø20 hole in the middle, six Ø8 holes on a Ø(2R) circle. */
+    const flange = (name) => pc((name) => {
+      const { P, S } = window.partcraft; const part = P.newPart(name);
+      const a = S.newSketch(); S.addCircle(a, [0, 0], 45);
+      const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: a }); const e1 = P.addFeature(part, 'extrude', { sketch: s1.id, depth: 10 });
+      const hole = (x, d) => { const sk = S.newSketch(); const p = S.addPoint(sk, x, 0); if (x) { S.addConstraint(sk, 'hdistance', ['O', typeof p === 'object' ? p.id : p]); S.addConstraint(sk, 'vdistance', ['O', typeof p === 'object' ? p.id : p]); } const s = P.addFeature(part, 'sketch', { plane: { kind: 'face', feature: e1.id, face: 'end' }, sketch: sk }); return P.addFeature(part, 'hole', { sketch: s.id, kind: 'simple', d, through: true }); };
+      hole(0, 20);
+      const h = hole(30, 8);
+      P.addFeature(part, 'cpattern', { seeds: [h.id], axis: { kind: 'world', axis: 'z' }, count: 6, angle: 360 });
+      return P.toJSON(part);
+    }, name);
+    const marks = async () => (await dr()).marks || [];
+    const sheetMarks = () => pc(() => window.partcraft.drawing.sheet.marks.map((m) => ({ id: m.id, view: m.view, lost: m.lost, n: m.segs.length, lens: m.segs.slice(-8).map((g) => Math.hypot(g[2] - g[0], g[3] - g[1])) })));
+    const rad = (deg, R) => [R * Math.cos(deg * Math.PI / 180), R * Math.sin(deg * Math.PI / 180)];
+    const fresh = async (name) => { if (await pc(() => window.partcraft.mode === 'drawing')) await pc(() => window.partcraft.leaveDrawing()); await openPart(await flange(name)); await enter(); await setSheet(); };
+    const pdfOps = async () => {
+      const f = await download(() => tool('dr-pdf'));
+      const bytes = fs.readFileSync(f), text = bytes.toString('latin1');
+      let out = '';
+      for (let i = text.indexOf('stream\n'); i >= 0; i = text.indexOf('stream\n', i + 7)) {
+        if (text.slice(i - 3, i) === 'end') continue;
+        const end = text.indexOf('\nendstream', i);
+        try { out += zlib.inflateSync(bytes.subarray(i + 7, end)).toString('latin1'); } catch { out += text.slice(i + 7, end); }
+      }
+      return { file: f, ops: out };
+    };
+
+    await fresh('Flange');
+    await menu('boltcircle');
+    ok(/click one hole of a ring/i.test(await status()), 'Bolt circle: the status says what to click: ' + await status());
+    await at('front', 34, 0); await settled();
+    let m = await marks();
+    ok(m.length === 1 && m[0].kind === 'boltCircle' && m[0].refs[0].holes.length === 6, '1. click one of the six: one bolt circle through six holes; ' + await status());
+    ok((await sheetMarks())[0].n >= 72 + 6 + 2, '1. the circle, six radial marks and the cross are drawn');
+    await at('front', 10, 0); await settled();
+    ok(/This hole is not on a circle with two or more holes of the same size/.test(await status()), '8. the middle hole is alone: ' + await status());
+    await page.keyboard.press('Escape'); await wait();
+    await menu('dimdiameter'); await at('front', ...rad(30, 30)); await off('front', ...rad(30, 30), 24, 24); await settled();
+    const dia = await last();
+    ok(dia?.text === 'Ø60', '2. Diameter on the bolt circle reads ' + dia?.text);
+    await shot('mw165-ring-60');
+    // 3: the holes go out to a 70 circle
+    await pc(() => window.partcraft.leaveDrawing());
+    await pc(() => window.partcraft.commit('Circle 70', () => {
+      const f = window.partcraft.part.features.filter((q) => q.type === 'sketch').at(-1);
+      for (const e of f.sketch.entities) if (e.type === 'point' && e.id !== 'O') e.x = 35;
+      for (const c of f.sketch.constraints) if (c.type === 'hdistance') c.value = 35;
+    }));
+    await built(); await enter();
+    ok((await items()).find((x) => x.id === dia.id).text === 'Ø70' && !(await sheetMarks())[0].lost, '3. holes on a 70 circle: the dimension reads ' + (await items()).find((x) => x.id === dia.id).text);
+    await shot('mw165-ring-70');
+    await press('update');   // the size as it is now is what a figure keeps, should a hole go
+    // 4: one hole of the pattern skipped
+    await pc(() => window.partcraft.leaveDrawing());
+    await pc(() => window.partcraft.commit('Skip one', () => { window.partcraft.part.features.at(-1).skip = [2]; }));
+    await built(); await enter();
+    ok((await sheetMarks())[0].lost && (await items()).find((x) => x.id === dia.id).text === 'Ø70 (?)' && (await page.locator('[data-sheet] .pc-sheet-mark.is-lost').count()) === 1, '4. one hole gone: the mark is kept and flagged, the figure reads ' + (await items()).find((x) => x.id === dia.id).text);
+    await shot('mw165-lost');
+
+    // 5: a new drawing, All center marks and lines
+    await fresh('Flange two');
+    ok((await dr()).rings === true, '5. a new drawing has Bolt circles for rings of holes on');
+    await press('automarks');
+    m = await marks();
+    const front = m.filter((x) => x.view === 'front');
+    ok(front.filter((x) => x.kind === 'boltCircle').length === 1 && front.filter((x) => x.kind === 'center').length === 1, '5. front view: one bolt circle and one center mark in the middle (' + front.map((x) => x.kind).join(', ') + ')');
+    await shot('mw165-all-marks');
+    // 6: Past the edge 5
+    const before = await sheetMarks(), pdf1 = await pdfOps();
+    await page.click('[data-props] [data-draw-centers] summary'); await wait(200);
+    await typeIn('center-past', 5);
+    const after = await sheetMarks();
+    const ring = (l) => l.find((x) => x.n > 72);
+    ok((await dr()).centers?.past === 5 && Math.abs(ring(after).lens[0] - ring(before).lens[0] - 6) < 1e-6 && after.filter((x) => x.n === 1).every((x) => Math.abs(x.lens[0] - before.find((y) => y.id === x.id).lens[0] - 4) < 1e-6), '6. Past the edge 5: radial marks and center lines run further');
+    const pdf2 = await pdfOps();
+    const seg = await pc(() => { const q = window.partcraft.drawing.sheet.marks.find((x) => x.n === 1 || x.segs.length === 1); return q.segs[0]; });
+    const num = (v) => v.toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+    const wanted = num(seg[0]) + ' ' + num(seg[1]) + ' m ' + num(seg[2]) + ' ' + num(seg[3]) + ' l';
+    ok(pdf2.ops.includes(wanted) && !pdf1.ops.includes(wanted) && pdf2.ops.includes('[8 1.5 1.5 1.5] 0 d'), '6. the PDF has the longer line (' + wanted + ')');
+    fs.copyFileSync(pdf2.file, path.join(TMP, 'mw165-past5.pdf'));
+    await typeIn('center-dash-0', 12);
+    ok((await dr()).centers.pattern?.[0] === 12 && (await pdfOps()).ops.includes('[12 1.5 1.5 1.5] 0 d'), 'the long dash 12 is in the PDF');
+    await typeIn('center-dash-0', 8); await typeIn('center-past', '');
+    ok(!('centers' in (await dr())), 'back to the usual sizes nothing is kept in the drawing');
+    await shot('mw165-settings');
+    // the selected mark's own reach
+    const list = page.locator('[data-props] [data-draw-dims] details');
+    if (!(await list.evaluate((x) => x.open))) await list.locator('summary').click();
+    await page.locator('[data-props] [data-dim-row]').first().locator('button').click(); await settled();
+    await typeIn('mark-past', 7);
+    ok((await marks()).some((x) => x.past === 7), 'a single mark overrides Past the edge in its panel');
+    await deselect();
+
+    // 7: a drawing saved before: no setting in the file
+    await pc(() => window.partcraft.leaveDrawing());
+    const old = JSON.parse(await flange('Flange old'));
+    old.drawing = { section: null, detail: null, notes: [], sheet: 'a2' };
+    old.version = Math.max(old.version, 3);
+    await openPart(JSON.stringify(old)); await enter();
+    ok(!(await dr()).rings && !(await dr()).centers, '7. a drawing saved before opens with the setting off and nothing new in it');
+    await press('automarks');
+    const sep = (await marks()).filter((x) => x.view === 'front');
+    ok(sep.every((x) => x.kind === 'center') && sep.length === 7, '7. All center marks there gives separate marks: ' + sep.length);
+    await pc(() => window.partcraft.commit('Clear marks', () => { delete window.partcraft.part.drawing.marks; })); await settled();
+    await page.click('[data-props] [data-draw-centers] summary').catch(() => {}); await wait(200);
+    if (!(await panel('rings').isVisible())) { await page.click('[data-props] [data-draw-centers] summary'); await wait(200); }
+    await panel('rings').click(); await settled();
+    await press('automarks');
+    ok((await marks()).some((x) => x.kind === 'boltCircle'), '7. with the setting switched on it makes the bolt circle');
+  }
+
+  if (!ROW || ROW === 'MW.188') {
+    console.log('\n== MW.188 ordinate dimensions placed by clicking');
+    /** A 120 × 80 × 10 plate with Ø4 holes at X 15, 40, 40.8 and 100. */
+    const json = await pc(() => {
+      const { P, S } = window.partcraft; const part = P.newPart('Ordinate plate');
+      const a = S.newSketch(); S.addRect(a, [0, 0], [120, 80]);
+      const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: a }); const e1 = P.addFeature(part, 'extrude', { sketch: s1.id, depth: 10 });
+      const b = S.newSketch(); for (const [x, y] of [[15, 20], [40, 30], [40.8, 55], [100, 40]]) S.addPoint(b, x, y);
+      const s2 = P.addFeature(part, 'sketch', { plane: { kind: 'face', feature: e1.id, face: 'end' }, sketch: b });
+      P.addFeature(part, 'hole', { sketch: s2.id, kind: 'simple', d: 4, through: true });
+      return P.toJSON(part);
+    });
+    if (await pc(() => window.partcraft.mode === 'drawing')) await pc(() => window.partcraft.leaveDrawing());
+    await openPart(json); await enter(); await setSheet();
+    const series = () => pc(() => window.partcraft.drawing.sheet.ordinates.map((q) => ({ id: q.id, axis: q.axis, lost: q.lost, text: q.numbers.map((n) => n.text).join(' '), boxes: q.numbers.map((n) => n.box), shifts: q.numbers.map((n) => n.shift) })));
+    const hover = async (u, v, dx = 0, dy = 0) => { const s = await sheetOf('top', u, v); const p = await toScreen(s[0] + dx, s[1] + dy); await page.mouse.move(p[0], p[1], { steps: 3 }); await wait(150); };
+    const axisLine = () => page.evaluate(() => { const l = document.querySelector('[data-sheet] .pc-sheet-axis'); return l ? (l.getAttribute('y1') === l.getAttribute('y2') ? 'x' : 'y') : null; });
+    const mid = (b) => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+    const clickNumber = async (k, n) => { const p = await toScreen(...mid((await series())[k].boxes[n])); await page.mouse.click(p[0], p[1]); await wait(300); };
+    const key = async (name) => { await page.keyboard.press(name); await wait(200); await settled(); };
+
+    await menu('dimordinate');
+    ok(/click the origin/i.test(await status()), '1. Ordinate: the status asks for the origin: ' + await status());
+    await at('top', 0, 0);
+    await hover(70, 0, 0, 3);
+    ok(await axisLine() === 'x', '1. moving right shows the level axis line through the origin');
+    await shot('mw188-axis');
+    await off('top', 60, 0, 0, -16); await settled();
+    ok((await series())[0]?.text === '0' && await axisLine() === null, '1. a click below the view places the row; it reads ' + (await series())[0]?.text);
+    for (const [u, v] of [[15, 20], [40, 30], [40.8, 55], [100, 40], [120, 65]]) { await at('top', u, v); await settled(); }
+    let q = (await series())[0];
+    ok(q.text === '0 15 40 40.8 100 120', '1. origin, four hole centers and the right edge read ' + q.text);
+    ok(q.boxes.every((a, i) => q.boxes.slice(i + 1).every((b) => a[2] <= b[0] + 1e-6 || b[2] <= a[0] + 1e-6)) && q.shifts[2] < 0 && q.shifts[3] > 0 && new Set(q.boxes.map((b) => b[3].toFixed(0))).size <= 3, `1. one row; 40 and 40.8 are moved apart (${q.shifts[2].toFixed(2)}, ${q.shifts[3].toFixed(2)})`);
+    await key('Enter');
+    ok(await pc(() => window.partcraft.mode === 'drawing' && !window.partcraft.drawing.tool), '1. Enter ends the series');
+    await shot('mw188-across');
+
+    await menu('dimordinate'); await at('top', 0, 0); await hover(70, 0, 0, 3);
+    await page.keyboard.press('Tab'); await wait(200);
+    ok(await axisLine() === 'y' && /up/.test(await status()), '2. Tab gives the other axis: ' + await status());
+    await off('top', 0, 40, -16, 0); await settled();
+    for (const [u, v] of [[15, 20], [40.8, 55], [0, 80], [100, 40]]) { await at('top', u, v); await settled(); }
+    ok((await series())[1]?.text === '0 20 55 80 40', '2. a second series up the left side reads ' + (await series())[1]?.text);
+    await key('Backspace');
+    ok((await series())[1].text === '0 20 55 80', '2. Backspace takes the last point away: ' + (await series())[1].text);
+    await at('top', 100, 40); await settled();
+    await key('Control+z'); await wait(300);
+    ok((await series())[1].text === '0 20 55 80' && await pc(() => window.partcraft.drawing.tool === 'dimordinate'), '2. Undo while placing takes one point and the tool stays: ' + (await series())[1].text);
+    await at('top', 100, 40); await settled();
+    ok((await series())[1].text === '0 20 55 80 40', '2. and the next click adds again');
+    await key('Backspace');
+    await key('Escape');
+    ok(await pc(() => window.partcraft.mode === 'drawing' && !window.partcraft.drawing.tool), '2. Escape ends it and stays on the sheet');
+    await shot('mw188-both');
+    ok(JSON.stringify((await dr()).ordinates.map((o) => [o.axis, o.side, o.points.length])) === '[["x",-1,5],["y",-1,3]]', '2. saved: ' + JSON.stringify((await dr()).ordinates.map((o) => [o.axis, o.side, o.points.length])));
+
+    await pc(() => window.partcraft.leaveDrawing());
+    await pc(() => window.partcraft.commit('Move hole', () => { const f = window.partcraft.part.features.filter((x) => x.type === 'sketch').at(-1); f.sketch.entities.find((e) => e.type === 'point' && e.x === 15).x = 20; }));
+    await built(); await enter();
+    ok((await series())[0].text === '0 20 40 40.8 100 120' && !(await series())[0].lost, '3. the hole at 15 moved to 20: ' + (await series())[0].text);
+    await press('update');
+    ok((await series())[0].text === '0 20 40 40.8 100 120', '3. after Update drawing: ' + (await series())[0].text);
+
+    const originWas = JSON.stringify((await dr()).ordinates[0].origin);
+    await clickNumber(0, 1);
+    ok(await page.isVisible('[data-props] [data-dim="ord-add"]'), '4. clicking a number selects the series');
+    await press('ord-add');
+    await at('top', 60, 80); await settled();
+    ok((await series())[0].text === '0 20 40 40.8 100 120 60' && JSON.stringify((await dr()).ordinates[0].origin) === originWas && (await dr()).ordinates.length === 2, '4. Add points joins one more with the same origin: ' + (await series())[0].text);
+    await key('Escape');
+
+    const was = (await series())[0];
+    const grab = await toScreen(...mid(was.boxes[4]));
+    const k = await pc(() => document.querySelector('[data-sheet] svg g').getScreenCTM().a);
+    await page.mouse.move(grab[0], grab[1]); await page.mouse.down(); await page.mouse.move(grab[0] + 8 * k, grab[1] + 5 * k, { steps: 5 }); await page.mouse.up(); await settled();
+    q = (await series())[0];
+    ok(Math.abs(q.boxes[4][0] - was.boxes[4][0] - 8) < 0.3 && Math.abs(q.boxes[4][1] - was.boxes[4][1]) < 1e-6, `5. a dragged number slides along the row (${(q.boxes[4][0] - was.boxes[4][0]).toFixed(2)} mm)`);
+    await shot('mw188-dragged');
+    await clickNumber(0, 2);
+    ok(await page.isVisible('[data-props] [data-dim="ord-del-number"]'), '5. the panel offers Delete number');
+    await page.focus('[data-sheet] svg'); await key('Delete');
+    ok((await series())[0].text === '0 20 40.8 100 120 60', '5. Delete takes that number alone: ' + (await series())[0].text);
+    await key('Control+z'); await wait(300);
+    ok((await series())[0].text === '0 20 40 40.8 100 120 60' && Math.abs((await series())[0].shifts[4] - q.shifts[4]) < 1e-6, '5. Undo brings it back, the drag still there');
+    await key('Control+z'); await wait(300);
+    ok(Math.abs((await series())[0].shifts[4] - was.shifts[4]) < 1e-6, '5. a second Undo puts the dragged number back');
+    await key('Control+z'); await wait(300);
+    ok((await series())[0].text === '0 20 40 40.8 100 120', '5. a third takes the added point away: ' + (await series())[0].text);
+    await clickNumber(0, 0);
+    await page.focus('[data-sheet] svg'); await page.keyboard.press('Delete');
+    await page.waitForSelector('dialog[open]', { timeout: 10000 });
+    ok(/Deleting it deletes the whole series/.test(await page.locator('dialog[open]').innerText()), '5. deleting the 0 asks first');
+    await page.locator('dialog[open] button', { hasText: 'Delete series' }).click(); await wait(300); await settled();
+    ok((await series()).length === 1 && (await series())[0].axis === 'y', '5. and then deletes the series');
+    await page.focus('[data-sheet] svg'); await key('Control+z'); await wait(300);
+    ok((await series()).length === 2, '5. Undo brings the series back');
+
+    const texts = (await series()).map((x) => x.text);
+    const pdf = await download(() => tool('dr-pdf'));
+    const txt = spawnSync('pdftotext', ['-raw', pdf, '-'], { encoding: 'utf8' }).stdout || '';
+    ok(['40.8', '120', '55', '80'].every((w) => txt.split(/\s+/).includes(w)), '6. the PDF carries the numbers');
+    fs.copyFileSync(pdf, path.join(TMP, 'mw188.pdf'));
+    const saved = await pc(() => window.partcraft.P.toJSON(window.partcraft.part));
+    const boxes = JSON.stringify((await series()).map((x) => x.boxes));
+    await pc(() => window.partcraft.leaveDrawing());
+    await openPart(saved); await enter();
+    ok(JSON.stringify((await series()).map((x) => x.text)) === JSON.stringify(texts) && JSON.stringify((await series()).map((x) => x.boxes)) === boxes, '6. saved and opened again: the same');
+
+    await page.locator('[data-props] [data-hole-dims] input, [data-props] input[data-hole-dims]').first().check().catch(async () => page.locator('[data-props] [data-hole-dims]').first().click()); await settled();
+    const hd = await pc(() => window.partcraft.drawing.sheet.holeDims);
+    ok(hd && hd.holes === 4 && hd.xs.map((v) => Math.round(v * 10) / 10).join() === '20,40,40.8,100' && (await series()).length === 2, '7. Dimension the holes still works as before: ' + JSON.stringify(hd?.xs));
+    await shot('mw188-holedims');
+
+    await pc(() => window.partcraft.leaveDrawing());
+    await pc(() => window.partcraft.commit('No holes', () => { window.partcraft.part.features.at(-1).suppressed = true; }));
+    await built(); await enter();
+    ok((await series()).every((x) => x.lost && x.text.includes('(?)')) && (await page.locator('[data-sheet] rect[data-lost]').count()) >= 4, 'holes gone: their numbers are flagged: ' + (await series()).map((x) => x.text).join(' | '));
+    await press('check');
+    ok((await page.locator('[data-props] [data-draw-check] li[data-problem="ord_lost"]').count()) === 2 && /ordinate dimension on .* is not attached/i.test(await page.locator('[data-props] [data-draw-check]').innerText()), 'Check drawing lists both series');
+    await shot('mw188-lost');
+  }
+
   ok(appProblems().length === 0, 'no console errors' + (appProblems().length ? ': ' + appProblems().join(' | ') : ''));
 }
 

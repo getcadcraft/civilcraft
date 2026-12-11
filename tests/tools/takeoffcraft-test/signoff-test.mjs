@@ -93,5 +93,61 @@ ok(!/signed|No rate|no rate/i.test(X.estimateCsv(t3.state)) && M.baseEstimate(t3
 // no tool signs
 ok(!/signOff|sign_off|signoff_set/.test(fs.readFileSync(path.join(TC, 'agents.js'), 'utf8').replace(/signoffHolds|signoffNote|signoff:|state\.signoff|te\.signoff/g, '')), 'no assistant tool signs an estimate off');
 
+console.log('== MW.446 hand over: a sealed copy that opens read only');
+{
+  const h = new M.Takeoff(); h.load(project());
+  ok(h.handoverJSON().error === 'signoff', 'hand over before sign-off: refused, "sign off first"');
+  // the page has 9 marks on one page; the person looks at 4 (m1..m4), then signs off
+  for (const id of ['m1', 'm2', 'm3', 'm4']) ok(h.markSeen(id) === true, 'seen ' + id);
+  ok(h.markSeen('m1') === false, 'seen again: no change');
+  const v0 = h.reviewCounts();
+  ok(v0.marks === 9 && v0.seen === 4 && v0.noRate === 2 && v0.pages === 1 && v0.emptyPages === 0, 'review: 4 of 9 marks seen, 2 lines with no rate, no empty page', v0);
+  h.signOff({ by: 'Ana Ruiz', role: 'Estimator', at: '2026-12-09T09:00:00Z' });
+  ok(h.signoff() && h.reviewCounts().seen === 4, 'marking marks seen did not clear the sign-off, and signing did not forget them');
+  h.updateMark('m1', { pts: [{ x: 11, y: 10 }] });
+  const r1 = h.handoverJSON({ at: '2026-12-09T09:30:00Z' });
+  ok(r1.ok && r1.json.handover.by === 'Ana Ruiz' && r1.json.handover.seal === h.signoff().print && r1.json.handover.review.seen === 3 && r1.json.handover.review.marks === 9, 'the handover member: who, seal = the sign-off print, review counts', r1.json?.handover);
+  ok(!h.readOnly && h.signoff(), 'the working takeoff stays editable and signed');
+  // opening it
+  const file = JSON.parse(JSON.stringify(r1.json));
+  const o = new M.Takeoff(), lr = o.load(file);
+  ok(lr.ok && o.readOnly && o.state.handover.sealOk === true && o.signoff()?.by === 'Ana Ruiz' && o.reviewCounts().seen === 3, 'opened: read only, seal intact, still signed, seen marks kept (the one moved after looking is unseen)');
+  // every changing command is refused, once each, with the refused event
+  let refused = 0; o.on((w) => { if (w === 'refused') refused++; });
+  const tries = { addMark: () => o.addMark({ item: 'i1', sheet: S, pts: [{ x: 99, y: 99 }] }), removeMarks: () => o.removeMarks(['m1']), updateItem: () => o.updateItem('i1', { mat: 1 }), addItem: () => o.addItem({ name: 'X', type: 'count' }), setScale: () => o.setScale(S, { px: 1 }), clearSignoff: () => o.clearSignoff(), signOff: () => o.signOff({ by: 'x' }) };
+  const stateBefore = JSON.stringify(o.toJSON('2026-12-09T10:00:00Z'));
+  let n = 0;
+  for (const [k, fn] of Object.entries(tries)) { let r; try { r = fn(); } catch (e) { r = 'threw ' + e.message; } n++; ok(!r || r.ok === false, 'refused: ' + k, r); }
+  ok(refused >= n - 1 && JSON.stringify(o.toJSON('2026-12-09T10:00:00Z')) === stateBefore, 'each refusal said so (event) and the takeoff did not change', { refused, n });
+  ok(o.markSeen('m5') === false, 'read only: marks are not recorded as seen');
+  const csv2 = X.estimateCsv(o.state);
+  ok(/Signed off by Ana Ruiz/.test(csv2), 'export works on the read-only takeoff');
+  ok(AG.takeoffEstimate(o.state).handover.handedOver === true && AG.takeoffEstimate(o.state).handover.sealIntact === true && AG.takeoffEstimate(h.state).handover.handedOver === false, 'the assistant reads the handover state');
+  ok(o.handoverJSON().error === 'already', 'a handed-over takeoff is not handed over again');
+  // tampered
+  const tp = JSON.parse(JSON.stringify(file)); tp.items[0].mat = 2600000;
+  const t4 = new M.Takeoff(), l4 = t4.load(tp);
+  ok(l4.ok && t4.readOnly && t4.state.handover.sealOk === false, 'a figure changed in a text editor: still opens read only, seal broken ("changed outside")');
+  // a bad member is an ordinary takeoff
+  const bad = JSON.parse(JSON.stringify(file)); bad.handover.seal = 'zz';
+  const t5 = new M.Takeoff(); t5.load(bad);
+  ok(!t5.readOnly, 'a handover member that is not valid: the file opens as an ordinary takeoff');
+  // an older build ignores the member: the rest of the file is a normal takeoff
+  const old = JSON.parse(JSON.stringify(file)); delete old.handover; delete old.reviewed;
+  const t6 = new M.Takeoff(); t6.load(old);
+  ok(!t6.readOnly && t6.signoff()?.by === 'Ana Ruiz', 'without the member (what an older build reads) it is an ordinary signed-off takeoff');
+  // working copy
+  ok(o.makeWorkingCopy() === true && !o.readOnly && o.signoff() === null && o.state.copyOf.by === 'Ana Ruiz', 'working copy: editable, no sign-off, says where it came from');
+  ok(o.updateItem('i1', { mat: 2600000 }) !== false && M.baseEstimate(o.state).total !== 168000, 'the working copy can be changed');
+  const wc = JSON.parse(JSON.stringify(o.toJSON()));
+  const t7 = new M.Takeoff(); t7.load(wc);
+  ok(t7.state.copyOf?.by === 'Ana Ruiz' && !t7.readOnly && !('handover' in wc), 'the copy keeps "from the handover of Ana Ruiz" in its file');
+  // a seen flag goes when the mark's figures change
+  const k = new M.Takeoff(); k.load(project()); k.markSeen('m1');
+  ok(k.isSeen(k.mark('m1')), 'seen');
+  k.updateMark('m1', { pts: [{ x: 15, y: 10 }] });
+  ok(!k.isSeen(k.mark('m1')), 'moved: unseen again');
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

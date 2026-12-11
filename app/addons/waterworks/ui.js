@@ -9,6 +9,7 @@ const nativeReplace = typeof Element !== 'undefined' ? Element.prototype.replace
 export function el(tag, attrs, ...kids) {
   const n = baseEl(tag, attrs, ...real(kids));
   if (nativeReplace && n) n.replaceChildren = (...k) => nativeReplace.apply(n, real(k));
+  if (n && (n.tagName === 'SELECT' || n.tagName === 'TEXTAREA' || (n.tagName === 'INPUT' && !/^(checkbox|radio|range|file|color|hidden|button|submit)$/.test(n.type)))) n.classList.add('field-cc');
   return n;
 }
 
@@ -25,7 +26,7 @@ export function download(name, text, type = 'text/csv') {
 }
 const CSS = `
 .wn-panel{display:grid;gap:.6rem;font-size:.9em}
-.wn-panel details{border:1px solid var(--line,#7a8796);border-radius:4px;padding:.3rem .5rem}
+.wn-panel details{padding:.3rem 0}
 .wn-panel summary{cursor:pointer;font-weight:600}
 .wn-field{display:grid;gap:.15rem;margin:.3rem 0}
 .wn-field input,.wn-field select,.wn-field textarea{width:100%;box-sizing:border-box}

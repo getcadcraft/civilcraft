@@ -21,7 +21,7 @@ const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } el
 const en = JSON.parse(fs.readFileSync(path.join(REPO, 'public_html/assets/lang/shell/en.json'), 'utf8'));
 const KEYS = Object.keys(en).filter((k) => k.startsWith('shell.settings.studio.connect.'));
 ok(KEYS.length >= 30 && KEYS.every((k) => k === k.toLowerCase() && en[k]), 'the connect keys are in en.json, lower-case (' + KEYS.length + ')');
-const src = fs.readFileSync(path.join(REPO, 'public_html/assets/js/app-connect-ai.js'), 'utf8');
+const src = fs.readFileSync(path.join(REPO, 'public_html/assets/scripts/app-connect-ai.js'), 'utf8');
 const used = [...new Set([...src.matchAll(/shell\.settings\.studio\.connect\.[a-z.]*[a-z]/g)].map((m) => m[0]))];
 ok(used.filter((k) => !k.endsWith('.')).every((k) => en[k]), 'every key the module asks for exists', used.filter((k) => !en[k] && !k.endsWith('.')).join(' '));
 

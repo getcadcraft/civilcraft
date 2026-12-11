@@ -34,6 +34,7 @@ export async function runOrs4SheetTests({ ok, section, M }) {
   const EX = await import(DEV + 'export.js');
   const X2 = await import(DEV + 'dxf2000-export.js');
   const I18N = await import(DEV + 'i18n.js');
+  const PROB = await import(DEV + 'problems-partcraft.js'), SUI = await import(DEV + 'sheet-ui.js');   // MW.277
   I18N.init({ locale: 'en', strings: JSON.parse(fs.readFileSync(DEV + 'lang/en.json', 'utf8')) });
   const near = (a, b, t = 1e-9) => Math.abs(a - b) <= t;
   const front = { kind: 'base', name: 'front' };
@@ -306,6 +307,132 @@ export async function runOrs4SheetTests({ ok, section, M }) {
     const bad = (type, mut) => { const j = JSON.parse(P.toJSON(part)); mut(j.features.find((f) => f.type === type)); try { P.readPart(JSON.stringify(j)); return false; } catch { return true; } };
     ok(bad('sheethem', (f) => { f.hem = 'x'; }) && bad('sheetjog', (f) => { f.offset = -1; }) && bad('sheetbase', (f) => { f.table.rows[0][3] = -2; }) && bad('sheetcorner', (f) => { f.flanges = ['f999', 'f998']; }) && bad('sheetmiter', (f) => { f.edges = 'all'; }), 'tampered values are refused');
     const plain = plate(); ok(P.fileVersion(plain.part) === 3 && !P.EXACT_ONLY.has('sheetbase'), 'base and edge flange alone stay file version 3; the mesh kernel builds them');
+  });
+
+  section('MW.277: rip');
+  /** A 60 mm cube shelled 1 mm, open on top; the four upright outside edges and the outside floor face. */
+  const box = () => {
+    const part = P.newPart('Box');
+    const sk = sketchOn(part, (s) => S.addRect(s, [0, 0], [60, 60]));
+    const ex = P.addFeature(part, 'extrude', { sketch: sk.id, depth: 60 });
+    P.addFeature(part, 'shell', { faces: [{ name: `${ex.id}.end`, at: [30, 30, 60] }], t: 1 });
+    const r = build(part);
+    const upright = (x, y) => edgeNear(r, [x, y, 30]);
+    const floor = r.faces.find((f) => f.type === 'plane' && f.n[2] < -0.99);
+    return { part, corners: [upright(0, 0), upright(60, 0), upright(60, 60), upright(0, 60)], inner: upright(1, 1), face: { name: floor.name, at: [30, 30, 0] } };
+  };
+  test('edge rip', () => {
+    const { part, corners, inner, face } = box();
+    const vol0 = build(part).stats.volume;
+    const conv = P.addFeature(part, 'sheetconvert', { face, r: 0, k: 0.44 });
+    let r = build(part);
+    ok(r.results.get(conv.id).status === 'error' && /closes on itself/.test(r.results.get(conv.id).message) && /choose Rip/.test(r.results.get(conv.id).message), 'a shelled box does not convert, and the message names Rip');
+    part.features.pop();
+    const rips = corners.map((edge) => P.addFeature(part, 'sheetrip', { edge }));
+    r = build(part);
+    ok(allOk(r) && r.stats.bodies === 1 && r.stats.volume < vol0, `four rips: one body ${why(r)}`);
+    ok(near(r.results.get(rips[0].id).info.gap, 0.02, 1e-12), 'the gap left empty is the smallest: 2 % of the 1 mm wall');
+    const c3 = P.addFeature(part, 'sheetconvert', { face, r: 2, k: 0.44 });
+    for (const x of rips) x.gap = 0.2;
+    let got = flat(part);
+    // a converted sharp corner, r 2, t 1: setback 3, so floor 54 × 54, four strips BA90_21 × 54, four walls 57 tall and 60 − 0.2·√2 wide
+    const wide = 60 - 0.2 * Math.SQRT2, area = 54 * 54 + 4 * 54 * BA90_21 + 4 * 57 * wide;
+    ok(near(W(got.fl), 54 + 2 * (BA90_21 + 57), 1e-6) && near(H(got.fl), W(got.fl), 1e-6) && got.fl.bends.length === 4, `the flat is a cross ${W(got.fl)} × ${H(got.fl)}, four bends`);
+    ok(near(got.fl.area, area, 1e-3) && !got.fl.notes.some((n) => /over each other/.test(n)), `area = floor + strips + walls ${got.fl.area} (${area}), nothing overlaps`);
+    ok(got.r.results.get(c3.id).status === 'ok', 'Convert is happy after the four rips');
+    rips[0].gap = 0.001; got = flat(part);
+    ok(got.r.results.get(rips[0].id).info.gapUnder?.min === 0.02 && /under the smallest/.test(got.r.results.get(rips[0].id).warning), 'a gap under the smallest is built at the smallest and said');
+    // the inside corner edge opens the same corner
+    rips[0].edge = inner; rips[0].gap = 0.2; got = flat(part);
+    ok(near(got.fl.area, area, 1e-3), `the inside edge of a corner rips it too (${got.fl.area})`);
+    part.features = part.features.filter((f) => f !== rips[1]); r = build(part);
+    ok(r.results.get(c3.id).status === 'error', 'with one rip deleted the box closes on itself again');
+    const { pcProblems } = PROB, UI = SUI;
+    rips[0].gap = 0.001; const found = pcProblems(part, build(part)).filter((x) => x.code === 'sheet.gap');
+    ok(found.length === 1 && found[0].msg.vars.min === 0.02, 'the checks list a gap under the smallest');
+    // a Rip added after the failed Convert is put before it
+    const late = P.addFeature(part, 'sheetrip', { edge: corners[1] });
+    UI.placeRip(part, late, build(part));
+    ok(part.features.indexOf(late) === part.features.indexOf(c3) - 1 && allOk(build(part)), 'a Rip chosen after Convert failed lands before it, and Convert builds');
+    const p2 = plate(); const f2 = P.addFeature(p2.part, 'sheetrip', { edge: p2.edge(0) });
+    ok(/hangs from one bend/.test(build(p2.part).results.get(f2.id).message), 'an edge rip inside sheet metal is refused in words');
+  });
+  /** The 100 × 60 plate with four 20 mm flanges and no closure. */
+  const tray = () => {
+    const p = plate();
+    const fl = [0, 1, 2, 3].map((i) => P.addFeature(p.part, 'sheetflange', { edge: p.edge(i), angle: 90, length: 20 }));
+    return { ...p, fl };
+  };
+  const onWall = (part, y, pts) => sketchOn(part, (s) => S.addLine(s, ...pts), { kind: 'fixed', o: [0, y, 0], n: [0, 1, 0] });
+  test('line rip', () => {
+    const { part } = tray();
+    const before = flat(part);
+    const sk = onWall(part, 64, [[0, 0], [0, 1]]);
+    const frame = build(part).frames.get(sk.id);
+    const to2 = (p) => [(p[0] - frame.o[0]) * frame.x[0] + (p[1] - frame.o[1]) * frame.x[1] + (p[2] - frame.o[2]) * frame.x[2], (p[0] - frame.o[0]) * frame.y[0] + (p[1] - frame.o[1]) * frame.y[1] + (p[2] - frame.o[2]) * frame.y[2]];
+    const draw = (a, b) => { const s = S.newSketch(); S.addLine(s, to2(a), to2(b)); sk.sketch = s; };
+    draw([50, 64, 6], [50, 64, 22]);
+    const rip = P.addFeature(part, 'sheetrip', { sketch: sk.id, gap: 1 });
+    let got = flat(part);
+    ok(got.r.stats.bodies === 1 && near(before.fl.area - got.fl.area, 20, 1e-2), `line rip: a 1 mm slot up the 20 mm leg (${before.fl.area - got.fl.area} mm² less), one body`);
+    ok(near(before.r.stats.volume - got.r.stats.volume, 40, 0.1), 'and 1 × 20 × 2 mm³ less metal');
+    const st = got.r.sheetmetal.get(rip.id);
+    ok(st.pieces.filter((p) => p.feat === rip.id && p.k === 'panel').length === 1, 'the wall is two panels in the sheet');
+    const xs = got.fl.segs.filter((s) => s.type === 'line' && Math.abs(s.a[0] - s.b[0]) < 1e-9 && Math.abs(Math.abs(s.a[0] - 50) - 0.5) < 1e-6).map((s) => s.a[0]).sort();
+    ok(xs.length === 2 && near(xs[1] - xs[0], 1, 1e-6), `the flat has two edges 1 mm apart (${xs})`);
+    draw([10, 64, 14], [90, 64, 14]);
+    const r = build(part);
+    ok(r.results.get(rip.id).status === 'error' && /on its own/.test(r.results.get(rip.id).message), 'a line along the wall would drop the tip: refused');
+  });
+
+  section('MW.277: corner seam');
+  test('seam', () => {
+    const { part } = tray();
+    const r0 = build(part);
+    // the corner at (100, 60): the end edge of the far wall (inner face y 62) and of the right wall (inner face x 102)
+    const edges = [edgeNear(r0, [100, 62, 14]), edgeNear(r0, [102, 60, 14])];
+    const base = U.flatFromRegen(part, r0);
+    const seam = P.addFeature(part, 'sheetseam', { edges, seam: 'half', gap: 0.2 });
+    // the far wall lives at y 62…64, the right wall at x 102…104: how far each reaches, leaving out the other's own metal
+    const xy = (r, over) => { const m = r.mesh.positions; let ax = -Infinity, by = -Infinity; for (let i = 0; i < m.length; i += 3) { const x = m[i], y = m[i + 1]; if (m[i + 2] < 10) continue;
+      if (x > 50 && y > 61.99 && (over === 'a' || x < 101.99)) ax = Math.max(ax, x); if (x > 101.99 && y > 30 && (over === 'b' || y < 61.99)) by = Math.max(by, y); } return [ax, by]; };
+    const half = 0.2 / Math.SQRT2;
+    let got = flat(part), [ax, by] = xy(got.r, '');
+    ok(got.r.stats.bodies === 1 && near(ax, 102 - half, 1e-4) && near(by, 62 - half, 1e-4), `both half: the walls end at x ${ax} and y ${by}`);
+    ok(near(Math.hypot(102 - ax, 62 - by), 0.2, 1e-4), 'the inner corners are 0.2 apart');
+    ok(near(got.fl.area - base.area, 2 * (2 - half) * 20, 1e-3), `the flat has both walls longer by 2 − 0.2/√2 (${got.fl.area - base.area})`);
+    seam.seam = 'first'; got = flat(part); [ax, by] = xy(got.r, 'a');
+    ok(near(ax, 104, 1e-4) && near(by, 61.8, 1e-4), `first over: the first runs to x 104 (past by the thickness), the second stops at y 61.8 (${ax}, ${by})`);
+    seam.seam = 'second'; got = flat(part); [ax, by] = xy(got.r, 'b');
+    ok(near(ax, 101.8, 1e-4) && near(by, 64, 1e-4), `second over: ${ax}, ${by}`);
+    for (const [relief, off] of [['round', Math.PI * 3 * 3 / 4], ['square', 9]]) {
+      seam.seam = 'half'; seam.relief = 'none'; const plain = flat(part).fl.area;
+      seam.relief = relief; seam.size = 6; const cut = flat(part);
+      ok(cut.r.stats.bodies === 1 && plain - cut.fl.area >= off - 0.05, `${relief} relief 6 mm: ${(plain - cut.fl.area).toFixed(2)} mm² off the blank`);
+    }
+    seam.relief = 'none'; seam.gap = 0; got = flat(part);
+    ok(got.r.results.get(seam.id).info.gapUnder?.min === 0.04, 'a seam gap under the smallest is said (t 2: 0.04)');
+    seam.edges = [edges[0], edges[0]];
+    ok(/same wall/.test(build(part).results.get(seam.id).message), 'two edges of one wall: said');
+    seam.edges = edges; seam.gap = 0.2; seam.relief = 'round';
+    const back = P.readPart(P.toJSON(part));
+    ok(JSON.stringify(back.features.find((f) => f.type === 'sheetseam')).includes('"relief":"round"') && allOk(build(back)), 'a seam saves and opens');
+    const j = JSON.parse(P.toJSON(part)); j.features.find((f) => f.type === 'sheetseam').seam = 'x';
+    let refused = false; try { P.readPart(JSON.stringify(j)); } catch { refused = true; }
+    ok(refused, 'a tampered seam type is refused');
+  });
+  test('seam on a base flange wall', () => {
+    const part = P.newPart('L');
+    const sk = sketchOn(part, (s) => chain(s, [[0, 30], [0, 0], [40, 0]]));
+    P.addFeature(part, 'sheetbase', { sketch: sk.id, t: 2, r: 2, k: 0.44, depth: 50 });
+    let r = build(part);
+    // the web runs in x from 4 to 40 at y 0…2, z 0…50; a flange on its end edge z = 50
+    P.addFeature(part, 'sheetflange', { edge: edgeNear(r, [22, 2, 50]), angle: 90, length: 20 });
+    r = build(part);
+    const a = edgeNear(r, [2, 18, 50]), b = edgeNear(r, [4, 15, 52]);
+    const seam = P.addFeature(part, 'sheetseam', { edges: [a, b], seam: 'first', gap: 0.2, relief: 'round', size: 3 });
+    const got = flat(part);
+    ok(got.r.results.get(seam.id).status === 'ok' && got.r.stats.bodies === 1 && near(got.r.stats.bbox.max[2], 54, 1e-4), `a base flange leg and a later wall: the leg runs to z 54 ${got.r.stats.bbox.max[2]}`);
   });
   K.clearCheckpoints();
 }

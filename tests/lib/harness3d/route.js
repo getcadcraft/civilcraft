@@ -270,3 +270,58 @@ export function bends(points, minRadius) {
   }
   return out;
 }
+
+/**
+ * Clip sizes of our own: the inner diameter (mm) a clip holds. A person can add to the list (options.clipSizes in harness.js).
+ */
+export const CLIP_SIZES = [5, 8, 10, 13, 16, 20, 25, 32];
+
+/** The box whose face carries a clip: the face plane through `at` with the given normal (an axis direction), `at` inside the face. Returns the index or -1. */
+export function clipBox(boxes, at, normal, tol = 0.5) {
+  const k = [0, 1, 2].reduce((m, i) => (Math.abs(normal[i]) > Math.abs(normal[m]) ? i : m), 0), s = normal[k] >= 0 ? 1 : -1;
+  const lo = ['x0', 'y0', 'z0'], hi = ['x1', 'y1', 'z1'];
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i];
+    if (Math.abs(at[k] - (s > 0 ? b[hi[k]] : b[lo[k]])) > tol) continue;
+    if ([0, 1, 2].every((j) => j === k || (at[j] >= b[lo[j]] - tol && at[j] <= b[hi[j]] + tol))) return i;
+  }
+  return -1;
+}
+
+/**
+ * routeVia — a bundle led through points (0.14 MW.507): leg by leg, start → via 1 → … → end, each leg with the same clearance and grid, the legs joined.
+ * via: [{ id, at: [x, y, z], clip?: { size, normal: [nx, ny, nz], base? } }]. A clip's point is its saddle: `at` (on the face) lifted along the normal by half the
+ * bundle's diameter plus the clip's base (opts.clipBase, 1.5 mm). The part that carries the clip is kept at the radius alone (no clearance) for the legs that meet
+ * the clip, so the bundle can rest on its saddle. A point inside a part, or closer than the clearance, is moved out by the shortest way and listed in `moved`.
+ * With no via it is exactly route(). → { ok, points, length, grid, reason, moved: [{ id, by }], joins: [index of each via point in points], failed: leg index }
+ */
+export function routeVia(boxes, a, b, via, opts = {}) {
+  if (!Array.isArray(via) || !via.length) return { ...route(boxes, a, b, opts), moved: [], joins: [] };
+  const radius = Math.max(0, opts.radius || 0), clearance = Math.max(0, opts.clearance || 0), base = Number.isFinite(opts.clipBase) ? opts.clipBase : 1.5;
+  const R = radius + clearance, E = boxes.map((x) => inflate(x, R));
+  const pts = [], moved = [], held = [];
+  for (const v of via) {
+    let p = (v.at || [0, 0, 0]).map(Number), hb = -1;
+    if (v.clip && Array.isArray(v.clip.normal)) {
+      const n = v.clip.normal, len = Math.hypot(...n) || 1, nb = Number.isFinite(v.clip.base) ? v.clip.base : base;
+      hb = clipBox(boxes, p, n);
+      p = p.map((c, i) => c + (n[i] / len) * (radius + nb));
+    }
+    if (hb < 0) { const l = leave(p, E); if (l.moved > 1e-12) { moved.push({ id: v.id, by: l.moved }); p = l.q; } }
+    pts.push(p); held.push(hb);
+  }
+  const nodes = [a, ...pts, b], out = [], joins = [];
+  for (let i = 0; i < nodes.length - 1; i++) {
+    const rest = [held[i - 1], held[i]].filter((x) => x !== undefined && x >= 0);
+    const bx = boxes.map((x, j) => {
+      if (!rest.includes(j)) return x;
+      const c = Math.min(clearance, (x.x1 - x.x0) / 2 - 1e-6, (x.y1 - x.y0) / 2 - 1e-6, (x.z1 - x.z0) / 2 - 1e-6);
+      return inflate(x, -Math.max(0, c));
+    });
+    const r = route(bx, nodes[i], nodes[i + 1], { ...opts, radius, clearance });
+    if (!r.ok) return { ok: false, points: [], length: Infinity, grid: r.grid, reason: r.reason, moved, joins: [], failed: i };
+    if (i > 0) joins.push(out.length - 1);
+    for (const p of r.points) if (!out.length || dist(p, out[out.length - 1]) > 1e-12) out.push(p);
+  }
+  return { ok: true, points: out, length: pathLength(out), grid: null, reason: '', moved, joins };
+}

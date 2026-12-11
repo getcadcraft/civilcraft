@@ -5,7 +5,8 @@
  *   nice node tools/bimcraft-test/browser-niche.mjs [--shots <dir>]      (run as root: Playwright Chromium + a minted session)
  * A 150 mm wall, 4 m long, one door. Steps 1 to 8 of the brief's acceptance: place (Niche tool, typed sizes, the left side clicked),
  * plan at cut 1200 and 900, the 3D body cut to the depth (rays through the engine's mesh), depth held, wall volume, move the wall,
- * grip drag stopping at the door, flip, delete, undo / redo, save IFC and reopen, the niche schedule.
+ * grip drag stopping at the door, flip, delete, undo / redo, save IFC and reopen, the niche schedule. Then 9 the section of the
+ * layered wall in the drawing set, 10 the interior elevations of the rooms either side, 11 a box recess written by IfcOpenShell.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -21,6 +22,12 @@ let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d ? ' - ' + d : '')); } };
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 const near = (a, b, e = 1) => Math.abs(a - b) <= e;
+/** The drawing alone, cropped round its cut faces (the heaviest lines) and enlarged, for a person to look at. */
+async function zoomLines(page, sel, name) {
+  if (!SHOTS) return;
+  const svg = await page.$eval(sel, (x) => x.outerHTML);
+  fs.writeFileSync(path.join(SHOTS, name + '.svg'), svg);
+}
 
 const { chromium } = await import('playwright-core');
 const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
@@ -29,9 +36,9 @@ const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.joi
 const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'session', 'bimniche'], { encoding: 'utf8' }));
 const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, acceptDownloads: true });
-const problems = [];
+const problems = [], tmpDirs = [];
 const page = await ctx.newPage();
-page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
+page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text() + ' @ ' + (m.location()?.url || '')); });
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 const waitStatus = (re, timeout = 60000) => page.waitForFunction((src) => new RegExp(src).test(document.querySelector('[data-status]')?.textContent || ''), re.source, { timeout });
 const settled = () => page.waitForFunction(() => { const s = window.bimcraftPlan?.state; return !s || (!s.busy && !s.reloading && !s.queue.length); }, null, { timeout: 90000 });
@@ -254,11 +261,137 @@ try {
   ok(list.length === 1 && near(list[0].width, 600) && near(list[0].height, 300) && near(list[0].depth, 90) && near(list[0].sill, 1200), 'reopened: the niche is back with its sizes (' + JSON.stringify(list[0]) + ')');
   fs.rmSync(file, { force: true });
   await shot(page, '09-reopened');
+
+  console.log('== 9. A section through the niche of the layered wall, in the drawing set');
+  const M = (f) => '/assets/apps/bimcraft/dev/' + f;
+  await page.evaluate(async ([uRS, uP]) => {
+    const RS = await import(uRS), PV = await import(uP);
+    const A = window.bimcraftRes.api, S = window.bimcraftPlan.state, lv = S.data.levels[0], n = S.data.niches[0], w = S.data.walls[0];
+    const x = w.a[0] + n.offset + n.width / 2;
+    A.commit(RS.placeSectionLine({ level: lv.guid, a: [x, w.a[1] - 1000], b: [x, w.a[1] + 1000], name: 'N' }), { label: 'Section', verb: 'Placed' });
+  }, [M('res-sheets.js'), M('projected-views.js')]);
+  await settled();
+  await page.evaluate(async (uP) => {
+    const PV = await import(uP), sl = window.bimcraftRes.state.secs[0];
+    window.bimcraftRes.api.commit(PV.setProjectedView('section:' + sl.guid, { detail: 'fine', scale: 20, crop: null }), { label: 'Section', verb: 'Changed' });
+  }, M('projected-views.js'));
+  await settled();
+  const sec = await page.evaluate(() => {
+    const A = window.bimcraftRes.api, n = window.bimcraftPlan.state.data.niches[0], input = A.ask('sheetInput');
+    const v = input.sections[0].view, cut = v.cuts.find((c) => c.layers);
+    if (!cut) return { cuts: v.cuts.length, warnings: v.warnings };
+    const xs = cut.loops.flat().map((q) => q[0]), x0 = Math.min(...xs), x1 = Math.max(...xs);
+    const across = (ys) => { const hit = []; for (const l of cut.loops) for (let i = 0; i < l.length; i++) { const a = l[i], b = l[(i + 1) % l.length]; if ((a[1] - ys) * (b[1] - ys) < 0) hit.push(a[0] + (b[0] - a[0]) * (ys - a[1]) / (b[1] - a[1])); } return hit.length === 2 ? Math.abs(hit[1] - hit[0]) : null; };
+    const spans = (layer) => layer.polys.map((p) => [Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[1]))].map(Math.round)).sort((a, b) => a[0] - b[0]);
+    return { face: n.face, t: x1 - x0, at: across(n.sill + n.height / 2), above: across(n.sill + n.height + 50), below: across(n.sill - 50), layers: cut.layers.map((l) => ({ mid: Math.round(((l.from + l.to) / 2 - (x0 + x1) / 2) * 10) / 10, spans: spans(l) })) };
+  });
+  ok(sec.layers?.length >= 2, 'the section draws the wall in layers (' + JSON.stringify(sec.layers || sec) + ')');
+  ok(near(sec.at, 60, 0.6) && near(sec.above, 150, 0.6) && near(sec.below, 150, 0.6), 'through the niche 60 is left; above and below the wall is 150 (' + [sec.at, sec.above, sec.below].join(', ') + ')');
+  const finishes = [...(sec.layers || [])].sort((a, b) => a.mid - b.mid);
+  ok(finishes.length >= 2 && [finishes[0], finishes[finishes.length - 1]].map((l) => l.spans.length).sort().join() === '1,2', 'the finish on the niche side stops at the recess (below and above), the far finish is whole');
+  await page.evaluate(() => document.querySelector('[data-res-sheetsopen]').click());
+  await page.waitForSelector('[data-res-sheets-dlg][open]');
+  await page.waitForFunction(() => document.querySelectorAll('[data-res-shlist] button').length > 1, null, { timeout: 60000 });
+  const labels = await page.$$eval('[data-res-shlist] button', (b) => b.map((x) => x.textContent.trim()));
+  const si9 = labels.findIndex((x) => /section/i.test(x));
+  ok(si9 >= 0, 'the drawing set has a section sheet (' + labels.join(' | ') + ')');
+  if (si9 >= 0) { await (await page.$$('[data-res-shlist] button'))[si9].click(); await shot(page, '10-section-sheet'); await zoomLines(page, '[data-res-shview] svg', '10b-section-zoom'); }
+  await page.click('[data-res-shclose]');
+
+  console.log('== 10. Interior elevations: the niche on this room\'s face, none in the room behind it');
+  const fresh = async (name) => {
+    await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'networkidle' });
+    await page.click('[data-empty] [data-new]');
+    await page.waitForSelector('dialog.bc-new');
+    await page.fill('[data-new-name]', name); await page.fill('[data-new-levels]', '1'); await page.fill('[data-new-height]', '3000 mm');
+    await page.click('[data-new-ok]');
+    await waitStatus(new RegExp('^New building ' + name));
+    await page.waitForSelector('[data-plan-wrap]:not([hidden])');
+    await settled();
+  };
+  const draw = async (segs) => {
+    await page.evaluate(async (segs) => {
+      const OPS = await import('/assets/apps/bimcraft/dev/model-ops.js'), MW = await import('/assets/apps/bimcraft/dev/model-walls.js');
+      const A = window.bimcraftPicture.ext;
+      A.commit(OPS.drawWalls({ storey: A.S.data.levels[0].guid, segs, typeKey: MW.typeAt('int-2x4', 150), height: 3000 }), { label: 'Walls', verb: 'Drew' });
+    }, segs);
+    await settled();
+  };
+  await fresh('Rooms');
+  const seg = (a, b) => ({ a, b });
+  await draw([seg([0, 0], [4000, 0]), seg([4000, 0], [4000, 3000]), seg([4000, 3000], [0, 3000]), seg([0, 3000], [0, 0])]);
+  await draw([seg([0, 3000], [0, 6000]), seg([0, 6000], [4000, 6000]), seg([4000, 6000], [4000, 3000])]);
+  await page.evaluate(async () => {
+    const OPS = await import('/assets/apps/bimcraft/dev/model-ops.js');
+    const A = window.bimcraftPicture.ext, mid = A.S.data.walls.find((w) => Math.abs(w.a[1] - 3000) < 1 && Math.abs(w.b[1] - 3000) < 1);
+    // the shared wall runs toward −x: its left face looks −y, into the first room
+    A.commit(OPS.placeNiche({ wall: mid.guid, offset: 1700, width: 600, height: 300, sill: 1200, depth: 90, face: mid.b[0] < mid.a[0] ? 'left' : 'right' }), { label: 'Niche', verb: 'Placed' });
+  });
+  await settled();
+  const rooms = await page.evaluate(() => window.bimcraftPlan.state.data.derived.spaces.map((s) => ({ id: s.id, y: s.seed[1] })).sort((a, b) => a.y - b.y));
+  ok(rooms.length === 2, 'two rooms either side of one wall (' + rooms.length + ')');
+  await page.evaluate(() => window.bimcraftPicture.ext.fitPlan());
+  const kb = await page.evaluate(() => window.bimcraftComforts.api.kb());
+  const outlines = [];
+  for (const [i, room] of rooms.entries()) {
+    await page.evaluate((key) => window.bimcraftComforts.api.host.select([key]), kb + room.id);
+    await page.waitForSelector('[data-mp-intel]');
+    await page.click('[data-mp-intel]');
+    await page.waitForSelector('dialog[data-cf-ie][open]');
+    // a niche is two closed rectangles drawn together: the outline (0.25) and the thin line inside it
+    outlines.push(await page.$eval('[data-cf-iestage]', (stage) => {
+      const rects = [];
+      for (const e of stage.querySelectorAll('polyline, path, polygon')) {
+        const nums = (e.getAttribute('points') || e.getAttribute('d') || '').match(/-?[\d.]+/g)?.map(Number) || [];
+        if (nums.length !== 10) continue;
+        const xs = nums.filter((v, i) => i % 2 === 0), ys = nums.filter((v, i) => i % 2 === 1);
+        rects.push({ w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), x: Math.min(...xs), y: Math.min(...ys) });
+      }
+      return rects.filter((a) => Math.abs(a.w / a.h - 2) < 0.02 && rects.some((b) => b !== a && a.w > b.w && Math.abs(a.x + a.w / 2 - b.x - b.w / 2) < 0.1 && Math.abs(a.y + a.h / 2 - b.y - b.h / 2) < 0.1)).length;
+    }));
+    await shot(page, '11-interior-' + i);
+    await page.click('[data-cf-ieclose]');
+  }
+  ok(outlines[0] === 1, 'the room on the niche side: one niche outline with its inner line on the interior elevations (' + outlines[0] + ')');
+  ok(outlines[1] === 0, 'the room on the other side of that wall shows none (' + outlines[1] + ')');
+
+  console.log('== 11. A box recess from another program');
+  const pyf = path.join(REPO, 'tools/detailcraft-test/venv/bin/python');
+  if (!fs.existsSync(pyf)) ok(false, 'no venv with ifcopenshell to write the other program\'s file');
+  else {
+    await fresh('Elsewhere');
+    await draw([seg([0, 0], [4000, 0])]);
+    const dir = fs.mkdtempSync('/tmp/niche-foreign-'), inF = path.join(dir, 'wall.ifc'), outF = path.join(dir, 'foreign.ifc');
+    const [d2] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.evaluate(() => document.querySelector('[data-save]').click())]);
+    await d2.saveAs(inF);
+    execFileSync(pyf, ['-I', path.join(REPO, 'tools/bimcraft-test/niche_foreign.py'), inF, outF]);
+    await page.setInputFiles('[data-file]', outF);
+    await page.waitForFunction(() => window.bimcraftPicture?.ext?.S?.data?.niches?.length === 2, null, { timeout: 60000 }).catch(() => {});
+    await settled();
+    const f = (await niches()).sort((a, b) => a.offset - b.offset);
+    ok(f.length === 2 && near(f[0].width, 500) && near(f[0].height, 250) && near(f[0].sill, 900) && near(f[0].depth, 70) && f[0].face === 'left'
+      && near(f[1].width, 400) && near(f[1].height, 600) && near(f[1].sill, 300) && near(f[1].depth, 50) && f[1].face === 'right',
+    'opened: the two box recesses are niches with their sizes; the other two shapes are left (' + JSON.stringify(f.map((n) => [n.offset, n.width, n.height, n.sill, n.depth, n.face])) + ')');
+    // a file opened from disk: Draw is pressed for the plan and the schedules
+    await page.evaluate(() => { const b = document.querySelector('[data-model-toggle]'); if (b.getAttribute('aria-pressed') !== 'true') b.click(); });
+    await page.waitForSelector('[data-plan-wrap]:not([hidden])');
+    await settled();
+    await page.evaluate(() => window.bimcraftPicture.ext.fitPlan());
+    const notNow = page.getByRole('button', { name: 'Not now' });
+    if (await notNow.isVisible().catch(() => false)) await notNow.click();
+    const hasRow = await page.evaluate(() => { const s = document.querySelector('[data-msched-kind]'); if (!s) return 0; s.value = 'niches'; s.dispatchEvent(new Event('change')); return 1; });
+    await settled();
+    const rows = hasRow ? await page.$$eval('[data-msched] tbody tr', (r) => r.length) : 0;
+    ok(rows === 2, 'the Niches schedule lists both (' + rows + ')');
+    await shot(page, '12-foreign');
+    tmpDirs.push(dir);   // removed after the browser has closed: the page still holds the opened file
+  }
 } catch (e) {
   fail++; console.log('  FAIL script: ' + (e.stack || e));
   await shot(page, 'zz-error').catch(() => {});
 }
 ok(problems.length === 0, 'no console errors' + (problems.length ? ': ' + problems.slice(0, 3).join(' | ') : ''));
 await browser.close();
+for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true });
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -28,9 +28,6 @@ const CSS = `
 .dome-place-view{display:grid;grid-template-rows:auto minmax(0,1fr);gap:.3rem;min-width:0;min-height:0}
 .dome-steps-stage .dome-place-view{height:100%;padding:.3rem;box-sizing:border-box}
 .dome-place-modes{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;font-size:.9em}
-.dome-place-modes .dome-place-switch button{border:1px solid rgba(128,128,128,.5);background:none;color:inherit;padding:.15rem .7rem;cursor:pointer;margin-right:-1px}
-.dome-place-modes .dome-place-switch button[aria-pressed=true]{background:var(--action,#1d5fd1);color:#fff}
-.dome-place-modes .dome-place-switch button:disabled{opacity:.45;cursor:default}
 .dome-place-surface{position:relative;height:20rem;min-height:0;border:1px solid rgba(128,128,128,.4);border-radius:4px;background:rgba(128,128,128,.07);overflow:hidden;cursor:crosshair;touch-action:none}
 .dome-steps-stage .dome-place-surface{height:100%}
 .dome-place-surface svg,.dome-place-surface canvas{position:absolute;inset:0;width:100%;height:100%;max-height:none;background:none}
@@ -55,7 +52,7 @@ export function mountPlaceTool(o) {
   if (!document.getElementById('dome-place-css')) document.head.append(el('style', { id: 'dome-place-css' }, CSS));
   let st = null, mode = 'drawing', link = null, said = null, askedRemove = false;
   const surface = el('div', { className: 'dome-place-surface', 'data-dome-place-surface': '' }), hud = el('div', { className: 'dome-place-hud', 'data-dome-place-hud': '' });
-  const modes = {}, modeBtn = (id) => { const b = el('button', { type: 'button', 'data-dome-place-mode': id, onclick: () => setMode(id) }, t('dome.place.on.' + id)); modes[id] = b; return b; };
+  const modes = {}, modeBtn = (id) => { const b = el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-dome-place-mode': id, onclick: () => setMode(id) }, t('dome.place.on.' + id)); modes[id] = b; return b; };
   const modeWhy = el('span', { className: 'dome-note', 'data-dome-place-modewhy': '' });
   const viewNode = el('div', { className: 'dome-panel dome-place-view', 'data-dome-place-view': '', hidden: true },
     el('div', { className: 'dome-place-modes' }, el('span', {}, t('dome.place.pickon')), el('span', { className: 'dome-place-switch', role: 'group', 'aria-label': t('dome.place.pickon') }, modeBtn('drawing'), modeBtn('3d'), o.host ? modeBtn('model') : null), modeWhy), surface);
@@ -63,7 +60,7 @@ export function mountPlaceTool(o) {
   const title = el('h4', {}), how = el('p', { className: 'dome-place-how', 'data-dome-place-how': '', 'aria-live': 'polite' }), warn = el('p', { className: 'dome-note dome-err', 'data-dome-place-warn': '', 'aria-live': 'polite' });
   const boxes = new Map(), labels = new Map(), box = el('div', { className: 'dome-place-boxes' });
   for (const k of ['az', 'width', 'out', 'height', 'sill', 'head', 'level']) {
-    const input = k === 'head' ? el('select', { 'data-dome-place': k }, OPENING_HEADS.map((c) => el('option', { value: c }, t('dome.opt.head.' + c)))) : k === 'level' ? el('select', { 'data-dome-place': k }) : el('input', { type: 'number', step: 'any', 'data-dome-place': k });
+    const input = k === 'head' ? el('select', { class: 'field-cc',  'data-dome-place': k }, OPENING_HEADS.map((c) => el('option', { value: c }, t('dome.opt.head.' + c)))) : k === 'level' ? el('select', { class: 'field-cc',  'data-dome-place': k }) : el('input', { class: 'field-cc',  type: 'number', step: 'any', 'data-dome-place': k });
     input.onchange = () => (k === 'level' ? typedLevel(Number(input.value)) : typed(k, input.value));
     input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); if (k === 'level') { typedLevel(Number(input.value)); return; } typed(k, input.value); if (st && st.edit) return; if (P.stepOf(st) === 3) add(); else focusPick(); } };
     const span = el('span', {}), lab = el('label', { className: 'dome-field' }, span, input);
@@ -74,9 +71,9 @@ export function mountPlaceTool(o) {
   const cancelBtn = el('button', { type: 'button', className: 'btn-line', 'data-dome-place-act': 'cancel', onclick: () => cancel() }, t('dome.place.cancel'));
   // FX.576: an opening picked up: Done ends the tool, Remove asks first
   const doneBtn = el('button', { type: 'button', className: 'btn-plot', 'data-dome-place-act': 'done', hidden: true, onclick: () => cancel() }, t('dome.edit.done'));
-  const removeBtn = el('button', { type: 'button', className: 'btn-line', 'data-dome-place-act': 'remove', hidden: true, onclick: () => { askedRemove = true; paint(); sureYes.focus(); } }, t('dome.edit.remove'));
+  const removeBtn = el('button', { type: 'button', className: 'btn-line btn-danger', 'data-dome-place-act': 'remove', hidden: true, onclick: () => { askedRemove = true; paint(); sureYes.focus(); } }, t('dome.edit.remove'));
   const sureText = el('span', { 'aria-live': 'polite' });
-  const sureYes = el('button', { type: 'button', className: 'btn-plot', 'data-dome-place-act': 'remove-yes', onclick: () => removeNow() }, t('dome.edit.remove.yes'));
+  const sureYes = el('button', { type: 'button', className: 'btn-plot btn-danger', 'data-dome-place-act': 'remove-yes', onclick: () => removeNow() }, t('dome.edit.remove.yes'));
   const sureNo = el('button', { type: 'button', className: 'btn-line', 'data-dome-place-act': 'remove-no', onclick: () => { askedRemove = false; paint(); } }, t('dome.edit.remove.no'));
   const sure = el('div', { className: 'dome-place-sure', 'data-dome-place-sure': '', role: 'alertdialog', hidden: true }, sureText, sureYes, sureNo);
   const heightsNote = el('p', { className: 'dome-note dome-warn' }, t('dome.place.starts'));

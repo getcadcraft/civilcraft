@@ -111,7 +111,7 @@ export function createSunHours(ctx) {
     rows.push(...ctx.row(t('sh.step'), step, 'cv-sh-step'));
     out.push(el('div', { className: 'cv-props', 'data-sh-props': '' }, ...rows),
       el('p', { className: 'cv-note', 'data-sh-zone-note': '' }, off === null ? t('sh.zone.bad') : t('sh.zone.is', { off: (off >= 0 ? '+' : '−') + Math.abs(off) }) + ' ' + t('sh.dst')),
-      el('div', { className: 'cv-actions' }, go, ...(running ? [el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => cancel?.() }, t('sh.cancel'))] : [])));
+      el('div', { className: 'cv-actions' }, go, ...(running ? [el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger', onclick: () => cancel?.() }, t('sh.cancel'))] : [])));
     if (status) out.push(el('p', { className: 'cv-note', role: 'status', 'data-sh-status': '' }, status));
     if (last) out.push(...results());
     return out;

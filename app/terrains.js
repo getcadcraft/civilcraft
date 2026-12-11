@@ -33,9 +33,14 @@
 import { t } from './i18n.js';
 import { flatten, stroked, strokeOf } from './featureline.js';
 import { buildSurface, surfaceFromFaces, pointInPoly } from './tin.js';
+import { gradedSurface } from './grading.js';
 import { cleanObjects } from './terrain-objects.js';   // 0.13 FX.778
 
 export const MAX_TERRAINS = 200;
+/** 0.13 FX.845: what a terrain is FOR. design = laid into the proposed surface (the default and every older file); existing = merged into the existing ground
+ *  (as-built areas, earlier phases); independent = in neither surface (still exported, sectioned, contoured, given a terrain template). */
+export const TERRAIN_USES = ['design', 'existing', 'independent'];
+export const useOf = (tn) => (tn && tn.use === 'existing' ? 'existing' : tn && tn.use === 'independent' ? 'independent' : 'design');
 const MAX_MEMBERS = 5000, MAX_POINTS = 200000, GAP = 0.05;
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const fid = (v) => (/^f\d{1,16}$/.test(String(v)) ? String(v) : null);
@@ -48,6 +53,7 @@ export function cleanTerrain(o) {
     id: /^tn\d{1,16}$/.test(String(o.id)) ? String(o.id) : null,
     name: String(o.name ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120) || t('tn.name.default'),
     on: o.on !== false,
+    ...(o.use === 'existing' || o.use === 'independent' ? { use: o.use } : {}),   // 0.13 FX.845: absent = graded into the design (older files, older builds)
     features: ids(o.features, MAX_MEMBERS), points: pts,
     boundary: fid(o.boundary), holes: ids(o.holes, 500),
     ...(Array.isArray(o.filters) && o.filters.length ? { filters: [...new Set(o.filters.slice(0, 100).map((x) => (/^tf\d{1,16}$/.test(String(x)) ? String(x) : null)).filter(Boolean))].slice(0, 50) } : {}),   // 0.12 CV.6: the filters that fed it (Update)
@@ -264,6 +270,44 @@ export function installTerrains(Project) {
   Project.prototype.terrainItems = function () {
     // 0.13 FX.778: in the design-objects mode a terrain made of objects only is not laid in a second time: its objects already are
     const redundant = (tn) => !this.proposedFromTerrains() && (tn.objects || []).length && !tn.features.length && !tn.points.length && !tn.boundary && !tn.holes.length;
-    return (this.state.terrains || []).filter((tn) => tn.on !== false && !redundant(tn)).map((tn) => terrainItem(tn, () => this.terrainBuilt(tn)));
+    return (this.state.terrains || []).filter((tn) => tn.on !== false && useOf(tn) === 'design' && !redundant(tn)).map((tn) => terrainItem(tn, () => this.terrainBuilt(tn)));   // 0.13 FX.845: only the terrains graded into the design
+  };
+  /** 0.13 FX.845: the triangle edges (plan items) of the terrains that are on and NOT already inside the surface the plan shows: with the existing ground shown,
+   *  the terrains graded into the design and the independent ones (those added to the existing ground are in it); with the proposed surface shown, the
+   *  independent ones. Drawn on the layer of the surface's own triangles. */
+  Project.prototype.terrainTriangleItems = function (tag) {
+    const out = [];
+    for (const tn of this.state.terrains || []) {
+      const u = useOf(tn);
+      if (tn.on === false || u === 'existing' || (tag === 'fg' && u === 'design')) continue;
+      const sf = this.terrainBuilt(tn).surface;
+      if (!sf) continue;
+      const E = sf.edges(), { X, Y, ox, oy } = sf;
+      for (let i = 0; i < E.length; i += 2) out.push({ layer: 'C-TOPO-TINN', kind: 'poly', pts: [{ x: X[E[i]] + ox, y: Y[E[i]] + oy }, { x: X[E[i + 1]] + ox, y: Y[E[i + 1]] + oy }] });
+    }
+    return out;
+  };
+  /** 0.13 FX.845: the terrains that are on with the use "Added to existing ground" and something of their own (lines or points) to add. */
+  Project.prototype.existingTerrains = function () {
+    return (this.state.terrains || []).filter((tn) => tn.on !== false && useOf(tn) === 'existing' && (tn.features.length || tn.points.length || tn.boundary));
+  };
+  /** A terrain's own surface from its lines and points only (never its design objects: they are graded against the ground this one joins). */
+  Project.prototype.terrainOwnBuilt = function (tn) {
+    return this.memo('terrainown:' + tn.id, oneDeps(tn, this.state, this.pointsVersion), () => buildTerrain({ ...tn, objects: [] }, this.state.features || [], tn.points.length ? this.points : [], this.state.units));
+  };
+  /** What the existing-ground surface depends on besides the ground's own points: the terrains added to it. */
+  Project.prototype.existingTerrainDeps = function () {
+    const T = this.existingTerrains();
+    return T.length ? '|ex:' + T.map((tn) => oneDeps(tn, this.state, this.pointsVersion)).join('') : '';
+  };
+  /** The existing ground with the "added to existing ground" terrains laid into it, each inside its outer edge (as a design terrain is laid into the proposed
+   *  surface). `base` = { surface, report }; `build` makes the triangulation. Returns the same shape plus the points and breaklines it ended with. */
+  Project.prototype.layExistingTerrains = function (base, basePts, baseBl, build) {
+    const T = this.existingTerrains();
+    if (!T.length) return base;
+    const items = T.map((tn) => terrainItem(tn, () => this.terrainOwnBuilt(tn)));
+    const r = gradedSurface(base.surface, basePts, baseBl, items, build);
+    if (!r.surface) return base;
+    return { surface: r.surface, report: { notes: [...(base.report?.notes || []), ...r.report.notes], errors: base.report?.errors || [] }, layerPts: r.final.points, layerBl: r.final.breaklines, terrainsIn: T.map((tn) => tn.id) };
   };
 }

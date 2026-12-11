@@ -130,8 +130,10 @@ export function loft(sections, { degree = 3, params = null, kind = 'chord', d0 =
   for (let k = 1; k < t.length; k++) if (!(t[k] > t[k - 1])) fail('nurbs.err.sections_order');
   // one interpolation per control-point column, all with the same matrix; homogeneous values, so rational sections stay exact
   const cols = H[0].map((_, i) => H.map((row) => row[i]));
-  const dd = (d) => (d ? d.map((x) => [x[0], x[1], x[2], 0]) : null);
-  const r = F.interpolateMany(cols, t, degree, { d0: dd(d0), d1: dd(d1) });
+  const dd = (d) => (d ? d.map((x) => [x[0], x[1], x[2], x.length > 3 ? x[3] : 0]) : null);
+  // MW.408: d0 / d1 may be a function of the made-compatible sections and their parameters (loftends.js builds the rows from those)
+  const e0 = typeof d0 === 'function' ? d0({ cs, H, t }) : d0, e1 = typeof d1 === 'function' ? d1({ cs, H, t }) : d1;
+  const r = F.interpolateMany(cols, t, degree, { d0: dd(e0), d1: dd(e1) });
   const surface = rowsToSurface(cs[0].deg, r.deg, cs[0].knots, r.knots, r.rows);
   return { surface, report: { exact: true, params: t } };
 }

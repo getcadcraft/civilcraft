@@ -257,7 +257,7 @@ export function heatCells(res) {
   const cells = res.points.map((p, i) => ({ left: ((p[0] - sp / 2 - x0) / W) * 100, top: ((y1 - (p[1] + sp / 2)) / H) * 100, w: (sp / W) * 100, h: (sp / H) * 100, lux: res.values[i], color: heatColor(res.values[i], max) }));
   return { cells, aspect: W / H, max };
 }
-const q = (v) => { let x = String(v ?? ''); if (/^[=+\-@]/.test(x)) x = "'" + x; return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+const q = (v) => { let x = String(v ?? ''); if (/^[=+\-@\t\r]/.test(x)) x = "'" + x; return /[",\r\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
 /** The lighting report as CSV: one row per area (name, luminaires, area, lumens, watts, W/m², lowest, average, highest lux, uniformity, checks) and then every grid point. Formula-looking names are quoted. */
 export function lightingReportCsv(areas) {
   const f = (x, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : '');

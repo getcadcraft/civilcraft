@@ -56,7 +56,7 @@
  *   a target on the left only ever changes left points. info.targets = [{ …target without line, found, of }].
  *   TARGET_WHAT, TARGET_PARTS, TARGET_SIDES, CORRIDOR_LINES (the lines another corridor can target), MAX_TARGETS
  *   cleanTargets(list) (untrusted: the project file) → [{ side, what, part, from: { kind 'feature', id } |
- *     { kind 'corridor', id (alignment id), line (CORRIDOR_LINES) } }]
+ *     { kind 'corridor', id (alignment id), line (CORRIDOR_LINES) } | { kind 'alignment', id } | { kind 'offset', id (oa<n>) } }]   (the last two: 0.13.2 #2598, target-lines.js)
  *   sectionHit(p, ux, uy, line) → { t (distance out along u), z } | null   the first crossing at t > 0
  *
  * Templates by station (0.9 SU.1110 + WB.6, templates.js): asm.regions = [{ from (station), L: { uses, end }, R: { uses, end } }]
@@ -191,6 +191,8 @@ export function cleanTargets(list) {
     let from = null;
     if (f?.kind === 'feature' && /^f\d{1,16}$/.test(id)) from = { kind: 'feature', id };
     else if (f?.kind === 'corridor' && /^a\d{1,16}$/.test(id) && CORRIDOR_LINES.includes(f.line)) from = { kind: 'corridor', id, line: f.line };
+    else if (f?.kind === 'alignment' && /^a\d{1,16}$/.test(id)) from = { kind: 'alignment', id };   // 0.13.2 #2598: an alignment (plan, and elevation from its profile)
+    else if (f?.kind === 'offset' && /^oa\d{1,16}$/.test(id)) from = { kind: 'offset', id };   // 0.13.2 #2598: an offset alignment
     if (!from) continue;
     const key = g.side + g.what + g.part;   // one target per side, kind and point
     if (seen.has(key)) continue;
@@ -214,6 +216,13 @@ export function sectionHit(p, ux, uy, line) {
   }
   return best;
 }
+
+/**
+ * 0.13.2 #2564 (suggestion s-2564): a side with NO END CONDITION stops at its outer edge. No side slope is cast to the ground; the section keeps its
+ * four points, the last ("daylight") one sitting a hair (`eps`) outside the edge at the same height, so the surface has no zero-width step and the
+ * sections, volumes and the plan outline read the pavement's edge. Used for intersections, ramp gores, retaining walls and matching existing work.
+ */
+function edgeEnd(last, ux, uy, eps) { return { x: last.x + ux * eps, y: last.y + uy * eps, z: last.z, kind: 'flat', code: 'DL' }; }
 
 /**
  * 0.7 D7.35: one side of one section from its parts. Returns { det, eop, sh, dl }: det = every point from the centreline out
@@ -261,8 +270,12 @@ function walkSide(parts, c) {
     if (hSE && i === lw) { z = hSE.z; pt.z = z; }
   });
   const sh = det[det.length - 1];
-  const r = castSlope(surface, sh, ux, uy, sh.z, day?.cut || A.cut, day?.fill || A.fill, { step: Math.max(0.1, step / 20), far });
-  const dl = { x: r.x, y: r.y, z: r.z, kind: r.kind, code: 'DL' };
+  let dl;
+  if (A.noEnd?.[c.side]) dl = edgeEnd(sh, ux, uy, eps);   // 0.13.2 #2564
+  else {
+    const r = castSlope(surface, sh, ux, uy, sh.z, day?.cut || A.cut, day?.fill || A.fill, { step: Math.max(0.1, step / 20), far });
+    dl = { x: r.x, y: r.y, z: r.z, kind: r.kind, code: 'DL' };
+  }
   det.push(dl);
   return { det, eop, sh, dl };
 }
@@ -287,7 +300,7 @@ function walkTemplates(sideDef, c) {
     if (dl) return;   // an end condition met the ground: nothing attaches after it
     const tpl = A.templates.get(u.tpl);
     if (!tpl) { tplMiss.add(u.tpl); return; }
-    const hit = (cd, what) => { const line = u.lines?.[cd]; if (!line || line.length < 2) return null; const h = sectionHit(p, ux, uy, line); return h ? (what === 'width' ? { o: h.t } : { z: h.z }) : null; };
+    const hit = (cd, what) => { const line = u.lines?.[cd]; if (!line || line.length < 2) return null; const h = sectionHit(p, ux, uy, line); return h ? (what === 'width' ? { o: h.t } : Number.isFinite(h.z) ? { z: h.z } : null) : null; };
     // 0.13 WB.10: this use's point controls (project.js resolves them to sources: u.ctlRes); none = exactly as before
     const control = u.ctlRes && c.ctlLog ? makeControl({ resolved: u.ctlRes, rates: A.pc?.rates, log: c.ctlLog, tplId: u.tpl, sec: { sta, px: p.x, py: p.y, dir: p.dir, rx: rx0, ry: ry0, sx: c.sx, z0, side: c.side, region: c.ri, use: end ? 'E' : k } }) : null;
     const r = evalTemplate(tpl, { params: named ? { ...(u.params || {}), ...named } : u.params || {}, origin: base, ground, cast, hit, ...(control ? { control } : {}) });
@@ -312,8 +325,11 @@ function walkTemplates(sideDef, c) {
   if (!dl) {
     // no end condition met the ground: a daylight from the last point at the corridor's own slopes
     const sh0 = det[det.length - 1];
-    const r = castSlope(surface, sh0, ux, uy, sh0.z, A.cut, A.fill, { step: Math.max(0.1, step / 20), far });
-    dl = { x: r.x, y: r.y, z: r.z, kind: r.kind, code: 'DL' };
+    if (sideDef?.noEnd) dl = edgeEnd(sh0, ux, uy, eps);   // 0.13.2 #2564: no end condition: the side stops at the outer edge of its last template
+    else {
+      const r = castSlope(surface, sh0, ux, uy, sh0.z, A.cut, A.fill, { step: Math.max(0.1, step / 20), far });
+      dl = { x: r.x, y: r.y, z: r.z, kind: r.kind, code: 'DL' };
+    }
     det.push(dl);
   }
   const sh = det.length >= 2 ? det[det.length - 2] : cl;
@@ -361,9 +377,20 @@ export function corridorPatch(surface, alignment, profile, asm, { targets = [], 
   // stations: every step, the ends, the curve ends and the vertical curve ends
   const st = new Set([from, to]);
   const step = A.step > 0 ? A.step : 10;
-  for (let s = Math.ceil(from / step) * step; s < to; s += step) st.add(Number(s.toFixed(6)));
+  const gridStep = A.stationStep > 0 ? A.stationStep : step;   // 0.13.2 #2598: a feature template's sections come at its feature line's stroking interval (the cast step below stays `step`)
+  for (let s = Math.ceil(from / gridStep) * gridStep; s < to; s += gridStep) st.add(Number(s.toFixed(6)));
   for (const k of alignment.keyStations()) if (k.sta > from && k.sta < to) st.add(k.sta);
   for (const c of profile.curves) for (const s of [c.bvc, c.evc]) if (s > from && s < to) st.add(s);
+  // 0.13.2 #2598: stations the caller names exactly (a feature line's corners and the ends of its curves). A station of the grid closer than `tol` to one of them is that one
+  // (64-bit values compared with a tolerance, so no two sections sit on top of each other).
+  if (Array.isArray(A.extraStations)) {
+    const tol = units === 'm' ? 0.003 : 0.01;
+    for (const s of A.extraStations) {
+      if (!Number.isFinite(s) || !(s > from + tol) || !(s < to - tol)) continue;
+      for (const x of [...st]) if (x !== from && x !== to && Math.abs(x - s) < tol) st.delete(x);
+      st.add(Number(s.toFixed(6)));
+    }
+  }
   // 0.9: every region starts with a section, and the region before ends just short of it (the change of template is abrupt, as built)
   if (tplOn) for (const n of A.named || []) for (const r of n.rows) for (const q of [r.sta0, r.sta1]) if (q > from && q < to) st.add(q);   // 0.11 SU.1941: a named value's row ends
   if (tplOn && A.pc) for (const s of rateStations(A.pc)) if (s > from && s < to) st.add(Number(s.toFixed(6)));   // 0.13 WB.10: a super table row
@@ -435,7 +462,7 @@ export function corridorPatch(surface, alignment, profile, asm, { targets = [], 
   // (a target whose line is gone is a note, not a problem: the corridor still builds, with the assembly's own values)
   for (const g of tgs) g.missing = !g.line || g.line.length < 2;
   const tgOf = (side, what, part) => tgs.find((g) => g.side === side && g.what === what && g.part === part && g.line?.length >= 2) || null;
-  const hitOf = (g, p, ux, uy) => { if (!g) return null; g.of++; const h = sectionHit(p, ux, uy, g.line); if (h) g.found++; return h; };
+  const hitOf = (g, p, ux, uy) => { if (!g) return null; g.of++; let h = sectionHit(p, ux, uy, g.line); if (h && g.what === 'elev' && !Number.isFinite(h.z)) { h = null; g.noz = (g.noz || 0) + 1; } if (h) g.found++; return h; };   // 0.13.2 #2598: a line with no elevation here (an alignment without a profile) gives no elevation
   let off = 0;
   const tplMiss = new Set();   // 0.9: template ids a region names that are not in the project any more
   const ctlLog = tplOn ? newLog() : null;   // 0.13 WB.10: what each point control did, per side, region, use and point
@@ -496,7 +523,7 @@ export function corridorPatch(surface, alignment, profile, asm, { targets = [], 
       const hSW = hitOf(tgOf(side, 'width', 'sh'), p, ux, uy), hSE = hitOf(tgOf(side, 'elev', 'sh'), p, ux, uy);
       const shW = hSW ? Math.max(0, hSW.t - laneW) : A.shoulder;
       const sh = { x: eop.x + ux * shW, y: eop.y + uy * shW, z: hSE ? hSE.z : eop.z - shW * ss };
-      const r = castSlope(surface, sh, ux, uy, sh.z, A.cut, A.fill, { step: Math.max(0.1, step / 20), far });
+      const r = A.noEnd?.[side] ? edgeEnd(sh, ux, uy, units === 'm' ? 0.003 : 0.01) : castSlope(surface, sh, ux, uy, sh.z, A.cut, A.fill, { step: Math.max(0.1, step / 20), far });   // 0.13.2 #2564: no end condition = the edge
       if (r.kind === 'off') off++;
       sec[side] = [cl, eop, sh, { x: r.x, y: r.y, z: r.z, kind: r.kind }];
     }
@@ -508,6 +535,8 @@ export function corridorPatch(surface, alignment, profile, asm, { targets = [], 
   const recast = (s, side) => {
     const pts = sidePts(s, side), sh = pts[pts.length - 2], dl = pts[pts.length - 1], p = alignment.pointAt(s.sta), sx = side === 'L' ? -1 : 1;
     const day = custom ? (A.parts[side] || []).find((q) => q.type === 'daylight') : null;
+    const noEnd = !!(A.noEnd?.[side] || (tplOn && A.regions[s.region ?? 0]?.[side]?.noEnd));   // 0.13.2 #2564: it stays at the edge, following the point that moved
+    if (noEnd) { const e = units === 'm' ? 0.003 : 0.01; dl.x = sh.x + Math.sin(p.dir) * sx * e; dl.y = sh.y - Math.cos(p.dir) * sx * e; dl.z = sh.z; dl.kind = 'flat'; return; }
     const r = castSlope(surface, sh, Math.sin(p.dir) * sx, -Math.cos(p.dir) * sx, sh.z, day?.cut || A.cut, day?.fill || A.fill, { step: Math.max(0.1, step / 20), far });
     dl.x = r.x; dl.y = r.y; dl.z = r.z; dl.kind = r.kind;
   };

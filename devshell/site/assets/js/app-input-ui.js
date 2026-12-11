@@ -675,8 +675,8 @@ function mount(cfg, reg) {
     let draft = IP.resolve(raw(S.style), STYLES);
     const builtin = !!draft.builtin;
     const dlg = el('dialog', { className: 'cc-in-dlg', 'aria-labelledby': 'cc-in-dlg-h' });
-    const nameIn = el('input', { type: 'text', className: 'cc-in-input', maxLength: IP.LIMITS.name, value: builtin ? T('shell.input.my', { style: nameOf(draft) }) : draft.name, 'aria-label': T('shell.input.dlg.name') });
-    const filter = el('input', { type: 'search', className: 'cc-in-input', placeholder: T('shell.input.dlg.filter'), 'aria-label': T('shell.input.dlg.filter') });
+    const nameIn = el('input', { type: 'text', className: 'cc-in-input field-cc', maxLength: IP.LIMITS.name, value: builtin ? T('shell.input.my', { style: nameOf(draft) }) : draft.name, 'aria-label': T('shell.input.dlg.name') });
+    const filter = el('input', { type: 'search', className: 'cc-in-input field-cc', placeholder: T('shell.input.dlg.filter'), 'aria-label': T('shell.input.dlg.filter') });
     const warn = el('div', { className: 'cc-in-warn', 'aria-live': 'polite' });
     const tbody = el('tbody');
     const places = () => {
@@ -715,14 +715,14 @@ function mount(cfg, reg) {
               kcell.append(x);
             });
             if (keys.length < IP.LIMITS.keysPerCommand) {
-              const add = el('button', { type: 'button', className: 'cc-in-link' }, T('shell.input.dlg.addkey'));
+              const add = el('button', { type: 'button', className: 'cc-in-link btn-link-cc' }, T('shell.input.dlg.addkey'));
               add.addEventListener('click', () => record(add, (seq) => { draft = IP.setKeys(draft, c.id, [...keys, seq]); rows(); checks(); }));
               kcell.append(add);
             }
             // 0.7.1: a key every style needs a way back to (Esc, the arrows): its style's default keys back
             const dk = (c.keep || c.essential) ? IP.defaultKeysOf(draft, STYLES, c) : [];
             if (dk.length && dk.join('|') !== keys.map(IP.normSeq).join('|')) {
-              const back = el('button', { type: 'button', className: 'cc-in-link', 'data-input-default': c.id, title: T('shell.input.dlg.default.title', { keys: dk.map(IP.showSeq).join(', ') }) }, T('shell.input.dlg.default'));
+              const back = el('button', { type: 'button', className: 'cc-in-link btn-link-cc', 'data-input-default': c.id, title: T('shell.input.dlg.default.title', { keys: dk.map(IP.showSeq).join(', ') }) }, T('shell.input.dlg.default'));
               back.addEventListener('click', () => { draft = IP.setKeys(draft, c.id, dk); rows(); checks(); });
               kcell.append(' ', back);
             }

@@ -142,6 +142,12 @@ final class Lang
         ]);
     }
 
+    /** Forget one file read by readFile() (it was just rewritten: SiteLocale::writeKey). */
+    public static function forgetFile(string $file): void
+    {
+        unset(self::$fileCache[$file]);
+    }
+
     /** Forget the current build (tests). */
     public static function reset(): void
     {
@@ -165,8 +171,28 @@ final class Lang
             $l = basename($f, '.json');
             if (self::validLocale($l)) $out[] = $l;
         }
+        foreach (array_keys(self::listed($buildDir)) as $l) $out[] = (string)$l;   // 0.14: languages a packed edition lists but does not carry
         $out = array_values(array_unique($out));
         sort($out);
+        return $out;
+    }
+
+    /**
+     * 0.14 (Studio size): a packed edition carries English only and fetches the person's language once (assets/js/app-lang-boot.js).
+     * Its picker still lists every language: lang/locales.json beside en.json, written by the packers,
+     * {"@format":"cadcraft-lang-locales","locales":{"<locale>":{"name":"Deutsch","cover":99}}} (cover = whole percent translated).
+     * → [locale => ['name' => …, 'cover' => …]]; [] for a build with no such file (the website, a release before 0.14).
+     */
+    public static function listed(string $buildDir): array
+    {
+        $f = rtrim($buildDir, '/') . '/lang/locales.json';
+        if ($buildDir === '' || !is_file($f)) return [];
+        $d = json_decode((string)file_get_contents($f), true);
+        if (!is_array($d) || ($d['@format'] ?? '') !== 'cadcraft-lang-locales' || !is_array($d['locales'] ?? null)) return [];
+        $out = [];
+        foreach ($d['locales'] as $l => $e) {
+            if (is_string($l) && self::validLocale($l) && is_array($e) && is_string($e['name'] ?? null)) $out[$l] = ['name' => $e['name'], 'cover' => (int)($e['cover'] ?? 0)];
+        }
         return $out;
     }
 

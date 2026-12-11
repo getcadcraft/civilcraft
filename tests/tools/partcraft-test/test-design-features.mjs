@@ -502,7 +502,33 @@ export async function runDesignFeatureTests({ ok, section, oc, skip = (m) => con
       ex.regions = null; ex.end = 'upto';
       ok(/Pick the flat face/.test(K.regenerate(part, M).results.get(ex.id).message || ''), 'mesh kernel: up to a face with no face picked says to pick one (MW.1: no longer "needs the exact kernel")');
       ex.end = 'blind'; ex.taper = 3;
-      ok(/taper/i.test(K.regenerate(part, M).results.get(ex.id).message || ''), 'mesh kernel: a taper is still refused, saying so');
+      const rt = K.regenerate(part, M), bt = 100 - 2 * 50 * Math.tan(3 * PI / 180);   // MW.168: the default kernel tapers too
+      const g = 50 * Math.tan(3 * PI / 180), hole = (64 / 2) * Math.sin(2 * PI / 64) * 50 / 3 * (400 + (20 + g) ** 2 + 20 * (20 + g));   // the Ø40 hole grows as the square shrinks
+      ok(rt.results.get(ex.id).status === 'ok' && rel(rt.stats.volume, 50 / 3 * (100 * 100 + bt * bt + 100 * bt) - hole, 1e-9), `mesh kernel: a taper builds, the square's frustum less the hole's cone (${rt.stats.volume.toFixed(6)})`);
+    }
+    {
+      // MW.168: Thin wall in the file: read back, refused when damaged, file version 19; a part without it saves the same text
+      const p2 = P.newPart(), s2 = sketchOn(p2, top, (sk) => S.addCircle(sk, [0, 0], 10));
+      const e2 = P.addFeature(p2, 'extrude', { sketch: s2.id, depth: 30 });
+      const before = P.toJSON(p2);
+      ok(!/"thin"/.test(before) && JSON.parse(before).version === 2 && P.toJSON(P.readPart(before)) === before, 'MW.168: a part without Thin wall saves as before (version 2, no new key)');
+      e2.thin = { t: 2, side: 'in' };
+      const text = P.toJSON(p2), back = P.readPart(text);
+      ok(JSON.parse(text).version === 19 && P.VERSION >= 19 && JSON.stringify(back.features[1].thin) === '{"t":2,"side":"in"}' && P.toJSON(back) === text, 'MW.168: Thin wall round trips and the file says version 19');
+      const refused = (w) => { try { P.readPart(text.replace(/"thin": \{[^}]*\}/, '"thin": ' + w)); return false; } catch (e) { return /thin wall/.test(e.message); } };
+      ok(refused('{ "t": 0, "side": "in" }') && refused('{ "t": 2, "side": "up" }') && refused('7'), 'MW.168: a damaged thin wall is refused, saying so');
+      const rv = P.addFeature(p2, 'revolve', { sketch: s2.id }); rv.thin = { t: 1, side: 'mid' };
+      ok(JSON.stringify(P.readPart(P.toJSON(p2)).features[2].thin) === '{"t":1,"side":"mid"}', 'MW.168: a revolve keeps its thin wall too');
+      p2.features.pop();
+      let rx = xb(p2);
+      ok(allOk(rx) && rel(rx.stats.volume, PI * 36 * 30), `MW.168: OpenCascade builds the tube Ø20 × 30, wall 2: 1080π (${rx.stats.volume.toFixed(6)}) ${why(rx)}`);
+      s2.sketch = S.newSketch(); S.addLine(s2.sketch, [0, 0], [30, 0]); S.addLine(s2.sketch, [30, 0], [30, 20]); e2.depth = 10; e2.thin = { t: 3, side: 'mid' };
+      rx = xb(p2);
+      ok(allOk(rx) && rel(rx.stats.volume, 1500), `MW.168: OpenCascade builds the open L, wall 3 both sides: 1500 (${rx.stats.volume.toFixed(6)}) ${why(rx)}`);
+      s2.sketch = S.newSketch(); S.addLine(s2.sketch, [0, -25], [0, 10], { construction: true }); S.addArc(s2.sketch, [0, 0], [0, -20], [20, 0]);
+      p2.features.pop(); const rb = P.addFeature(p2, 'revolve', { sketch: s2.id }); rb.thin = { t: 2, side: 'in' };
+      rx = xb(p2);
+      ok(allOk(rx) && rel(rx.stats.volume, 2 / 3 * PI * (8000 - 18 ** 3)), `MW.168: OpenCascade revolves an open arc into a bowl (${rx.stats.volume.toFixed(6)}) ${why(rx)}`);
     }
   }
 
@@ -542,6 +568,84 @@ export async function runDesignFeatureTests({ ok, section, oc, skip = (m) => con
     if (M) {
       const rm = K.regenerate(part, M);
       ok(rm.results.get(h.id).status === 'ok' && rm.stats.volume < 240000 - PI * 3.3 * 3.3 * 30, 'mesh kernel: the countersunk hole builds (faceted)');
+    }
+  }
+
+  // ======================================================================================
+  section('design: the far side of a through hole (0.14 MW.189)');
+  if (M) {
+    const plate = () => {
+      const part = P.newPart('Plate');
+      const s = sketchOn(part, front, (sk) => S.addRect(sk, [0, 0], [100, 60]));
+      const e = P.addFeature(part, 'extrude', { sketch: s.id, depth: 10 });
+      const hs = sketchOn(part, { kind: 'face', feature: e.id, face: 'end' }, (sk) => { S.addPoint(sk, 30, 30); S.addPoint(sk, 70, 30); });
+      const h = P.addFeature(part, 'hole', { sketch: hs.id, d: 6.6, through: true });
+      return { part, e, hs, h };
+    };
+    const { part, hs, h } = plate();
+    const n = part.resolution, A = (r) => n / 2 * r * r * Math.sin(2 * PI / n);   // the mesh kernel's circle is a polygon
+    const sink = (R, r, ang) => { const hc = (R - r) / Math.tan(ang / 2 * PI / 180); return { hc, extra: hc / 3 * (A(R) + A(r) + Math.sqrt(A(R) * A(r))) - A(r) * hc }; };
+    const reg = () => K.regenerate(part, M, { checkpoints: false });
+    const removed = (r) => 60000 - r.stats.volume;
+    const plain = 2 * A(3.3) * 10;
+    ok(rel(removed(reg()), plain, 1e-6), 'two plain holes through 10');
+    const again = (text) => P.toJSON(P.readPart(text));
+    const old = again(P.toJSON(part));   // as a saved file: the reader's own order
+    ok(again(old) === old && !/"far/.test(old) && P.fileVersion(part) < P.VERSION, 'a part with no far side reads and writes the same text, with no far fields');
+    Object.assign(h, { far: 'cbore', farD: 11, farDepth: 4 });
+    let r = reg();
+    const bore = 2 * (A(5.5) - A(3.3)) * 4;
+    ok(allOk(r) && rel(removed(r), plain + bore, 1e-6) && r.results.get(h.id).far.length === 2, `far counterbore 11 × 4 at both points: ${removed(r).toFixed(5)} vs ${(plain + bore).toFixed(5)} ${why(r)}`);
+    const floor = r.faces.filter((f) => f.name?.startsWith(`${h.id}.fcfloor:`));
+    ok(floor.length === 2 && floor.every((f) => near(f.at[2], 4, 1e-5)), 'its floor is 4 up from the underside');
+    h.far = 'csink'; h.farD = 12; h.farAngle = 90; r = reg();
+    const s90 = sink(6, 3.3, 90);
+    ok(allOk(r) && rel(removed(r), plain + 2 * s90.extra, 1e-6) && r.faces.some((f) => f.name?.startsWith(`${h.id}.fcsink:`) && f.type === 'cone'), `far countersink 12 at 90°: the cone's frustum (${removed(r).toFixed(5)}) ${why(r)}`);
+    h.farAngle = 82; r = reg();
+    ok(allOk(r) && rel(removed(r), plain + 2 * sink(6, 3.3, 82).extra, 1e-6), 'far countersink at 82°');
+    Object.assign(h, { kind: 'csink', csinkD: 12, csinkAngle: 90, size: 'M6', threadDepth: null, far: 'cbore', farD: 11, farDepth: 4 }); r = reg();
+    ok(allOk(r) && rel(removed(r), plain + 2 * s90.extra + bore, 1e-6), `near countersink and far counterbore together (${removed(r).toFixed(5)}) ${why(r)}`);
+    const kept = again(P.toJSON(part));
+    ok(P.fileVersion(part) === 24 && again(kept) === kept && JSON.parse(kept).features.at(-1).farDepth === 4, 'a far side is saved, read back, and the file says version 24');
+    { const bad = JSON.parse(kept); bad.features.at(-1).far = 'slot'; let msg = ''; try { P.readPart(JSON.stringify(bad)); } catch (e) { msg = e.message; } ok(/far side/.test(msg), `a bad far side is refused (${msg})`); }
+    Object.assign(h, { kind: 'simple', through: false, depth: 5 }); r = reg();
+    ok(allOk(r) && rel(removed(r), 2 * A(3.3) * 5, 1e-6) && r.results.get(h.id).far.length === 0, 'a blind 5 hole ignores the far side, with no error');
+    h.farD = 2; r = reg();
+    ok(allOk(r), 'and ignores a far size that would be refused');
+    h.depth = 12; h.farD = 11; r = reg();
+    ok(allOk(r) && rel(removed(r), plain + bore, 1e-6), 'a depth that leaves the part gets the far side');
+    Object.assign(h, { kind: 'tapped', size: 'M6', through: true }); r = reg();
+    ok(allOk(r) && r.results.get(h.id).far === undefined && rel(removed(r), 2 * A(2.5) * 10, 1e-6), 'a tapped hole ignores it');
+    Object.assign(h, { kind: 'cbore', cboreD: 11, cboreDepth: 4, far: 'cbore', farDepth: 9 }); r = reg();
+    ok(r.results.get(h.id).status === 'error' && /near side is 4 mm deep and the far side 9 mm/.test(r.results.get(h.id).message), `near 4 + far 9 in 10 is refused in words: ${r.results.get(h.id).message}`);
+    Object.assign(h, { kind: 'simple', farDepth: 10 }); r = reg();
+    ok(r.results.get(h.id).status === 'error' && /far side is 10 mm deep/.test(r.results.get(h.id).message), 'a far side as deep as the part is refused');
+    Object.assign(h, { farDepth: 4, farD: 6.6 }); r = reg();
+    ok(r.results.get(h.id).status === 'error' && /larger than the hole/.test(r.results.get(h.id).message), 'a far diameter no wider than the hole is refused');
+    void hs;
+    {
+      // drilled from the underside upward (Reverse): the far side is the top
+      const up = P.newPart('Up');
+      const s = sketchOn(up, front, (sk) => S.addRect(sk, [0, 0], [40, 40]));
+      P.addFeature(up, 'extrude', { sketch: s.id, depth: 10 });
+      const q = sketchOn(up, front, (sk) => S.addPoint(sk, 20, 20));
+      const uh = P.addFeature(up, 'hole', { sketch: q.id, d: 6.6, through: true, reverse: true });
+      Object.assign(uh, { far: 'cbore', farD: 11, farDepth: 4 });
+      const ru = K.regenerate(up, M, { checkpoints: false });
+      ok(allOk(ru) && rel(16000 - ru.stats.volume, A(3.3) * 10 + (A(5.5) - A(3.3)) * 4, 1e-6) && ru.faces.some((f) => f.name?.startsWith(`${uh.id}.fcfloor:`) && near(f.at[2], 6, 1e-5)), `reversed: the counterbore is at the far (top) face ${why(ru)}`);
+    }
+    {
+      // a sloped underside (y = 0.2 x), drilled from the top at x 20: the floor is 4 above the exit deepest in the part (x 25.5, y 5.1)
+      const sl = P.newPart('Slope');
+      const s = sketchOn(sl, front, (sk) => { const p = [[0, 0], [40, 8], [40, 20], [0, 20]]; p.forEach((a, i) => S.addLine(sk, a, p[(i + 1) % 4])); });
+      P.addFeature(sl, 'extrude', { sketch: s.id, depth: 20 });
+      const v0 = K.regenerate(sl, M, { checkpoints: false }).stats.volume;
+      const q = sketchOn(sl, { kind: 'fixed', o: [20, 20, 10], n: [0, 1, 0] }, (sk) => S.addPoint(sk, 20, -10));   // world x 20, z 10
+      const sh = P.addFeature(sl, 'hole', { sketch: q.id, d: 6.6, through: true });
+      Object.assign(sh, { far: 'cbore', farD: 11, farDepth: 4 });
+      const rs = K.regenerate(sl, M, { checkpoints: false });
+      const want = A(3.3) * (20 - 9.1) + A(5.5) * (9.1 - 4);
+      ok(allOk(rs) && rel(v0 - rs.stats.volume, want, 1e-5), `sloped exit: cut square from the deepest point of the rim (${(v0 - rs.stats.volume).toFixed(4)} vs ${want.toFixed(4)}) ${why(rs)}`);
     }
   }
 
@@ -647,6 +751,73 @@ print(json.dumps({'valid': BRepCheck_Analyzer(s).IsValid(), 'volume': g.Mass(), 
       const j = JSON.parse(out.trim().split('\n').pop());
       ok(j.valid && j.solids === 1 && rel(j.volume, r.stats.volume, 1e-6), `native OpenCascade (cadquery-ocp) reads the lofted STEP: one valid solid, volume ${j.volume.toFixed(4)} = ours ${r.stats.volume.toFixed(4)}`);
     }
+  }
+
+  // ======================================================================================
+  if (M) {
+    section('design: named spots (MW.270)');
+    const NS = await import(DEV + 'named-spots.js');
+    const TR = await import(DEV + 'topo-refs.js');
+    const rm = (part) => K.regenerate(part, M);
+    const { part, s, e } = block();
+    let r = rm(part);
+    const topRec = TR.tables(r).faces.find((f) => f.name === e.id + '.end');
+    const on = { kind: 'face', ref: TR.refOf('face', topRec) };
+    const spot = P.addFeature(part, 'point', { name: 'pin', mode: 'xyz', p: [30, 20, 40], spot: { on, tol: NS.SPOT_TOL } });
+    r = rm(part);
+    let st = NS.spotState(spot, r, part);
+    ok(st.state === 'on' && near(st.distance, 0, 1e-5) && st.since === null, `on: the middle of a face (${st.state}, ${st.distance})`);
+    e.depth = 55; r = rm(part); st = NS.spotState(spot, r, part);
+    ok(st.state === 'on' && near(st.pos[2], 55, 1e-9) && near(st.pos[0], 30) && near(r.refGeom.get(spot.id).p[2], 55, 1e-9), `on: it rides up with the face (z ${st.pos[2]}), and so does the point the kernel hands on`);
+    const text = P.toJSON(part), back = P.readPart(text);
+    ok(JSON.parse(text).version === 36 && JSON.stringify(back.features.at(-1)) === JSON.stringify(spot) && P.toJSON(P.readPart(P.toJSON(back))) === P.toJSON(back), 'the file says version 36 and the spot round trips');
+    const damaged = JSON.parse(text); damaged.features.at(-1).spot.on.ref.name = '<bad>';
+    ok(P.readPart(JSON.stringify(damaged)).features.at(-1).spot === undefined, 'a damaged spot is read as a plain point');
+    // a pocket takes the face away from under it
+    const ps = sketchOn(part, { kind: 'face', feature: e.id, face: 'end' }, (sk) => S.addRect(sk, [15, 5], [45, 35]));
+    const cut = P.addFeature(part, 'extrude', { sketch: ps.id, depth: 5, op: 'cut' });
+    r = rm(part); st = NS.spotState(spot, r, part);
+    ok(allOk(r) && st.state === 'moved' && near(st.distance, 5, 1e-5) && st.since === cut.id, `moved: the surface is 5 away, since the pocket (${st.state}, ${st.distance}, ${st.since === cut.id}) ${why(r)}`);
+    spot.spot.tol = 6; ok(NS.spotState(spot, r, part).state === 'on', 'a wider tolerance takes it'); spot.spot.tol = NS.SPOT_TOL;
+    // put back on the surface: the pocket floor
+    const fix = NS.putBack(spot, r);
+    ok(fix && near(fix.p[2], 50, 1e-5) && near(fix.p[0], 30, 1e-5) && fix.on.ref.name.startsWith(cut.id + '.'), `put back: the pocket floor (${fix && fix.p.join(', ')}, ${fix && fix.on.ref.name})`);
+    spot.p = fix.p; spot.spot.on = fix.on;
+    const moved = P.moveFeature(part, spot.id, Math.max(...NS.anchorFeatures(spot.spot).map((id) => P.indexOf(part, id))));
+    r = rm(part); st = NS.spotState(spot, r, part);
+    ok(moved.ok && part.features.at(-1) === spot && st.state === 'on', `put back: the spot goes after the pocket and is on again (${moved.ok}, ${st.state})`);
+    // a hole at the spot follows it
+    const hs = sketchOn(part, B.refForName(spot.spot.on.ref.name), (sk) => { const id = S.addPoint(sk, 0, 0); S.byId(sk, id).spot = spot.id; });
+    const floor = TR.tables(r).faces.find((f) => f.name === spot.spot.on.ref.name), fr = K.planeFrame(hs.plane, r, part);
+    const h = P.addFeature(part, 'hole', { sketch: hs.id, d: 6, through: true, ...(V.dot(fr.n, floor.n) < 0 ? { reverse: true } : {}) });
+    ok(fr && near(fr.o[2], 50, 1e-5), `the sketch of the hole sits on the floor it was put back on (${spot.spot.on.ref.name}, z ${fr && fr.o[2]})`);
+    r = rm(part); st = NS.spotState(spot, r, part);
+    const axis = r.holeAxes.get(h.id)?.[0];
+    ok(allOk(r) && axis && near(axis.o[0], 30, 1e-6) && near(axis.o[1], 20, 1e-6), `a hole at the spot is drilled there (${axis && axis.o.join(', ')}) ${why(r)}`);
+    ok(st.state === 'on', `and the spot is still on, in the mouth of its own hole (${st.state}, ${st.distance})`);
+    // a step that takes the face away over the hole still warns
+    const os = sketchOn(part, B.refForName(spot.spot.on.ref.name), (sk) => S.addRect(sk, [-100, -100], [100, 100]));
+    const shallow = P.addFeature(part, 'extrude', { sketch: os.id, depth: 0.4, op: 'cut', ...(V.dot(fr.n, floor.n) > 0 ? { reverse: false } : {}) });
+    const r2 = rm(part), st2 = NS.spotState(spot, r2, part);
+    ok(st2.state !== 'on', `but a 0.4 mm cut over the whole floor still warns (${st2.state}, ${st2.distance})`);
+    P.deleteFeatures(part, [os.id]);
+    spot.p = [32, 22, spot.p[2]]; r = rm(part);
+    ok(near(r.holeAxes.get(h.id)[0].o[0], 32, 1e-6) && near(r.holeAxes.get(h.id)[0].o[1], 22, 1e-6), 'the hole follows when the spot moves');
+    ok(P.dependsOn(hs).includes(spot.id) && !P.buildDeps(hs).includes(spot.id) && !P.canMove(part, spot.id, part.features.length - 1).ok, 'the hole keeps its place after the spot, and deleting the spot would not take it');
+    ok(S.readSketch(JSON.parse(JSON.stringify(hs.sketch))).entities.some((q) => q.spot === spot.id), 'the following point is read back');
+    // lost: what it was on is gone
+    cut.suppressed = true; r = rm(part); st = NS.spotState(spot, r, part);
+    ok(st.state === 'lost' && st.distance !== null, `lost: with the pocket off there is no floor (${st.state})`);
+    delete cut.suppressed;
+    // a round face: measured to the true cylinder, not to its flats
+    const q = P.newPart('Rod'), cs = sketchOn(q, front, (sk) => S.addCircle(sk, [0, 0], 100)), ce = P.addFeature(q, 'extrude', { sketch: cs.id, depth: 20 });
+    r = rm(q);
+    const wall = TR.tables(r).faces.find((f) => f.type === 'cylinder');
+    const a = Math.PI / 64;   // the middle of one flat of the 64
+    const w = P.addFeature(q, 'point', { name: 'side', mode: 'xyz', p: [100 * Math.cos(a), 100 * Math.sin(a), 10], spot: { on: { kind: 'face', ref: TR.refOf('face', wall) }, tol: NS.SPOT_TOL } });
+    r = rm(q); st = NS.spotState(w, r, q);
+    ok(st.state === 'on' && st.distance < 0.05, `round face: on, between two corners of the drawn flats (${st.state}, ${st.distance})`);
+    ok(NS.spotsText(['n', 'x', 'y', 'z', 's'], [{ name: '=a\tb', pos: [1, -2, 3], state: 'On' }]) === "n\tx\ty\tz\ts\n'=a b\t1\t-2\t3\tOn\n", 'the table text for Copy');
   }
 }
 

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file: the loader's own words are developer errors, format names and report ids; what a person reads is worded by each app. */
 /**
  * formats.js — which conversion module opens which file (CVT.1). One module per format (owner 2026-12-04).
  *
@@ -8,7 +9,7 @@
  * every module can hand its neutral model to another module, which writes its own format.
  */
 export const MODULES = {
-  step: { label: 'STEP (AP203, AP214, AP242)', ext: ['stp', 'step', 'p21'], writes: ['step'], engine: 'ccstep' },
+  step: { label: 'STEP (AP203, AP214, AP242)', ext: ['stp', 'step', 'p21', 'stpz'], writes: ['step', 'ifc'], engine: 'ccstep' },
   iges: { label: 'IGES', ext: ['igs', 'iges'], writes: ['iges'] },
   fcstd: { label: 'FreeCAD', ext: ['fcstd'], writes: ['fcstd'] },
   rhino: { label: 'Rhino', ext: ['3dm'], writes: ['rhino'] },
@@ -17,15 +18,17 @@ export const MODULES = {
   sldprt: { label: 'SolidWorks part', ext: ['sldprt'], writes: ['sldprt'] },
   inventor: { label: 'Inventor', ext: ['ipt', 'iam'], writes: [] },
   catia: { label: 'CATIA V5 part', ext: ['catpart'], writes: [] },
-  creo: { label: 'Creo part', ext: ['prt'], writes: [] },
+  creo: { label: 'Creo part', ext: ['prt', 'asm'], writes: [] },
   nx: { label: 'NX part', ext: ['prt'], writes: [] },
   solidedge: { label: 'Solid Edge', ext: ['par', 'psm', 'asm'], writes: [] },
   ironcad: { label: 'IronCAD', ext: ['ics'], writes: [] },
   sat: { label: 'ACIS / ShapeManager', ext: ['sat', 'sab', 'smt', 'smb'], writes: [] },
   pvz: { label: 'Creo View', ext: ['pvz'], writes: [] },
-  edrawings: { label: 'eDrawings', ext: ['eprt', 'easm'], writes: [] },
+  edrawings: { label: 'eDrawings', ext: ['eprt', 'easm'], writes: [], local: true },
   alibre: { label: 'Alibre part', ext: ['ad_prt'], writes: [] },
   onshape: { label: 'Onshape bundle', ext: ['onshape-bundle'], writes: [] },
+  threedxml: { label: '3D XML', ext: ['3dxml'], writes: [], local: true },
+  parasolid: { label: 'Parasolid transmit', ext: ['x_t', 'x_b', 'xmt_txt', 'xmt_bin'], writes: [] },
   core: { label: 'Neutral model (JSON)', ext: ['cadir'], writes: [] },
 };
 
@@ -40,7 +43,10 @@ const OLE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 const starts = (b, sig) => sig.every((v, i) => b[i] === v);
 const startsText = (b, s) => { for (let i = 0; i < s.length; i++) if (b[i] !== s.charCodeAt(i)) return false; return true; };
 
-/** Every module the name's extension may mean, most likely first (".prt" is both Creo and NX). */
+/**
+ * Every module the name's extension may mean, most likely first (".prt" is both Creo and NX, ".asm" both Creo and Solid Edge).
+ * With the file's bytes, an ".asm" that starts like neither gives no module at all.
+ */
 export function modulesFor(name, bytes) {
   const e = extOf(name);
   if (!e) return [];
@@ -49,6 +55,11 @@ export function modulesFor(name, bytes) {
     // NX parts are OLE compound files; Creo parts start with their text header
     if (starts(bytes, OLE)) return ['nx', 'creo'];
     if (startsText(bytes, '#UGC')) return ['creo', 'nx'];
+  }
+  if (e === 'asm' && bytes) {
+    // a Creo assembly starts with Creo's text header, a Solid Edge assembly is an OLE compound file
+    if (startsText(bytes, '#UGC')) return ['creo'];
+    return bytes.length > 8 && starts(bytes, OLE) ? ['solidedge'] : [];
   }
   return list;
 }

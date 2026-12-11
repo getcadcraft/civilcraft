@@ -34,7 +34,7 @@ export function mountRampsPanel(ctx) {
 
   /** A box: label with its unit, the value, a starting figure as the placeholder when it has one. */
   function box(prefix, attr, label, k, obj, onSet) {
-    const input = el('input', { type: 'number', step: 'any', [attr]: prefix + k });
+    const input = el('input', { class: 'field-cc',  type: 'number', step: 'any', [attr]: prefix + k });
     input.value = show(k, obj[k]);
     if (k in START && (obj[k] === undefined || obj[k] === '')) input.placeholder = show(k, START[k]);
     input.onchange = () => onSet(k, store(k, input.value));
@@ -42,7 +42,7 @@ export function mountRampsPanel(ctx) {
     return el('label', {}, el('span', {}, label + (u ? ' (' + u + ')' : '')), input, k in START && (obj[k] === undefined || obj[k] === '') ? el('small', { className: 'dome-warn' }, t('dome.rp.start')) : null);
   }
   function pick(prefix, attr, label, k, value, options, onSet, span = false) {
-    const s = el('select', { [attr]: prefix + k }, options.map(([v, text]) => el('option', { value: String(v) }, text)));
+    const s = el('select', { class: 'field-cc',  [attr]: prefix + k }, options.map(([v, text]) => el('option', { value: String(v) }, text)));
     s.value = String(value);
     s.onchange = () => onSet(k, s.value);
     return el('label', span ? { className: 'dome-span' } : {}, el('span', {}, label), s);   // a select with long words takes the whole row, so no word is cut off
@@ -62,12 +62,12 @@ export function mountRampsPanel(ctx) {
       const edit = (fn, redraw = false) => { const next = clone('platforms'); if (!next[i]) return; fn(next[i]); commit('platforms', next, redraw); };
       const set = (k, v) => edit((x) => { if (v === undefined || (typeof v === 'number' && !Number.isFinite(v))) delete x[k]; else x[k] = v; });
       const at = p.at === 'free' ? 'free' : 'opening', sunk = p.sunk === true;
-      const drop = tip(el('button', { type: 'button', className: 'dome-x', 'data-dome-plat': i + '.remove', onclick: () => { const next = clone('platforms'); next.splice(i, 1); commit('platforms', next, true); } }, '×'), t('dome.pl.remove'));
+      const drop = tip(el('button', { type: 'button', className: 'dome-x btn-icon-cc', 'data-dome-plat': i + '.remove', onclick: () => { const next = clone('platforms'); next.splice(i, 1); commit('platforms', next, true); } }, '×'), t('dome.pl.remove'));
       const downs = (Array.isArray(p.downs) ? p.downs : []).map((dn, j) => {
         const editD = (fn, redraw = false) => edit((x) => { x.downs = x.downs || []; if (x.downs[j]) fn(x.downs[j]); }, redraw);
         const setD = (k, v) => editD((x) => { if (v === undefined || (typeof v === 'number' && !Number.isFinite(v))) delete x[k]; else x[k] = v; });
         const kind = DOWN_KINDS.includes(dn.kind) ? dn.kind : 'steps', pre = i + '.d' + j + '.';
-        const dropD = tip(el('button', { type: 'button', className: 'dome-x', 'data-dome-plat': pre + 'remove', onclick: () => edit((x) => { x.downs.splice(j, 1); }, true) }, '×'), t('dome.dn.remove'));
+        const dropD = tip(el('button', { type: 'button', className: 'dome-x btn-icon-cc', 'data-dome-plat': pre + 'remove', onclick: () => edit((x) => { x.downs.splice(j, 1); }, true) }, '×'), t('dome.dn.remove'));
         const fields = kind === 'steps' ? DOWN_STEPS : kind === 'ramp' ? DOWN_RAMP : DOWN_CURVED;
         const railKinds = kind === 'curved' ? RAIL_CURVED : RAIL_STRAIGHT;
         return el('div', { className: 'dome-down' },
@@ -114,7 +114,7 @@ export function mountRampsPanel(ctx) {
     prBox.replaceChildren(...list('perimeterRamps').map((p, i) => {
       const edit = (fn, redraw = false) => { const next = clone('perimeterRamps'); if (!next[i]) return; fn(next[i]); commit('perimeterRamps', next, redraw); };
       const set = (k, v) => edit((x) => { if (v === undefined || (typeof v === 'number' && !Number.isFinite(v))) delete x[k]; else x[k] = v; });
-      const drop = tip(el('button', { type: 'button', className: 'dome-x', 'data-dome-pramp': i + '.remove', onclick: () => { const next = clone('perimeterRamps'); next.splice(i, 1); commit('perimeterRamps', next, true); } }, '×'), t('dome.pr.remove'));
+      const drop = tip(el('button', { type: 'button', className: 'dome-x btn-icon-cc', 'data-dome-pramp': i + '.remove', onclick: () => { const next = clone('perimeterRamps'); next.splice(i, 1); commit('perimeterRamps', next, true); } }, '×'), t('dome.pr.remove'));
       const from = Number(p.from) || 0, to = p.to === undefined || p.to === '' ? from + 1 : Number(p.to), fit = FITS.includes(p.fit) ? p.fit : 'gap';
       return el('div', { className: 'dome-plat' },
         el('small', { className: 'dome-plat-title' }, t('dome.pr.title') + ' ' + (i + 1)), drop,

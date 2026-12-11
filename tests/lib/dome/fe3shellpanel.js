@@ -16,12 +16,12 @@ const IN = 25.4, FT = 304.8, fx0 = (v, n) => (Math.round(v * 10 ** n) / 10 ** n)
 export function mountMorePanel({ t, el, getResult }) {
   let job = null, ctx = null, imp = null, cor = null, conv = null, impKey = '', corKey = '', convKey = '';
   const key = (r) => JSON.stringify([r.design, r.forceInput]);
-  const num = (ph, name, extra = {}) => el('input', { type: 'number', step: 'any', min: '0', placeholder: ph, 'data-dome-more': name, ...extra });
+  const num = (ph, name, extra = {}) => el('input', { class: 'field-cc',  type: 'number', step: 'any', min: '0', placeholder: ph, 'data-dome-more': name, ...extra });
   const impBox = num('', 'imperfection'), follow = el('input', { type: 'checkbox', 'data-dome-more': 'following' }), beta = num('0', 'tsBeta');
   const foamOn = el('input', { type: 'checkbox', 'data-dome-more': 'foam' }), memOn = el('input', { type: 'checkbox', 'data-dome-more': 'membrane' });
   const foamE = num(String(LAYER_START.foamE), 'foamE'), foamRho = num(String(LAYER_START.foamRho), 'foamRho'), memE = num(String(LAYER_START.membraneE), 'membraneE'), memW = num(String(LAYER_START.membraneWeight), 'membraneWeight'), soil = num('', 'soilK');
   const ground = num('', 'ground'), soilKh = num(String(GROUND_START.kh), 'soilKh'), earthK0 = num(String(GROUND_START.K0), 'earthK0'), soilGamma = num(String(GROUND_START.gamma), 'soilGamma'), settle = num('3', 'settle');
-  const caseSel = el('select', { 'data-dome-more': 'case' });
+  const caseSel = el('select', { class: 'field-cc',  'data-dome-more': 'case' });
   const prog = el('progress', { max: 1, value: 0, hidden: true, 'data-dome-more-progress': '' }), stage = el('span', { className: 'dome-note', 'data-dome-more-stage': '' }), status = el('p', { className: 'dome-note', 'data-dome-more-status': '' });
   const impBtn = el('button', { type: 'button', className: 'btn-line', 'data-dome-act': 'fe3-imperfect' }, t('dome.fe3x.imp.run')), corBtn = el('button', { type: 'button', className: 'btn-line', 'data-dome-act': 'fe3-corners' }, t('dome.fe3x.cor.run')), convBtn = el('button', { type: 'button', className: 'btn-line', 'data-dome-act': 'fe3-imperfect-conv' }, t('dome.fe3x.conv.run'));
   const cancelBtn = el('button', { type: 'button', className: 'btn-line', hidden: true, 'data-dome-act': 'fe3-more-cancel' }, t('dome.fe3.cancel'));

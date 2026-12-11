@@ -231,6 +231,150 @@ try {
     ok((await lastLines(10)).some((l) => l === 'Deleted block GAMMA.'), 'the routine says "Deleted block GAMMA."', (await lastLines(10)).join(' | '));
   } else console.log('  (Lee Mac DelBlocks skipped: not on this machine)');
 
+  console.log('\n== curve functions (MW.173)');
+  await page.keyboard.press('Escape');
+  await typeCmd('ERASE', 200); await typeCmd('ALL', 200); await typeCmd('', 300); await idle();
+  const screen = (x, y) => page.evaluate(([x, y]) => { const r = document.querySelector('[data-over]').getBoundingClientRect(); const s = window.cadcraft.view.toScreen(x, y); return { x: r.left + s.x, y: r.top + s.y }; }, [x, y]);
+  const clickAt = async (x, y) => { const q = await screen(x, y); await page.mouse.move(q.x, q.y); await page.mouse.click(q.x, q.y); await page.waitForTimeout(500); };
+  const say = async (expr, wait = 500) => { await typeCmd(expr, wait); await idle(); return (await lastLines(1))[0]; };
+  const pick = async (expr, x, y) => { await typeCmd(expr, 500); await clickAt(x, y); await idle(); return (await lastLines(1))[0]; };
+  const zoomAll = async () => { await typeCmd('ZOOM', 200); await typeCmd('E', 400); await idle(); };
+  const is = (got, want, name) => ok(got === want, name + ' → ' + want, got);
+
+  // 1: a line
+  await typeCmd('LINE', 200); await typeCmd('0,0', 200); await typeCmd('100,0', 200); await typeCmd('', 300); await idle();
+  await zoomAll();
+  is(await pick('(vlax-curve-getPointAtDist (car (entsel)) 25.0)', 60, 0), '(25.0 0.0 0.0)', 'line: point at 25');
+  is(await pick('(vlax-curve-getEndParam (car (entsel)))', 60, 0), '100.0', 'line: end param');
+  await say('(setq ln (entlast))');
+  // 4 and 5
+  is(await say("(vlax-curve-getClosestPointTo ln '(30.0 7.0 0.0))"), '(30.0 0.0 0.0)', 'closest: the foot');
+  is(await say("(vlax-curve-getClosestPointTo ln '(130.0 7.0 0.0))"), '(100.0 0.0 0.0)', 'closest beyond the end');
+  is(await say("(vlax-curve-getClosestPointTo ln '(130.0 7.0 0.0) T)"), '(130.0 0.0 0.0)', 'closest, extended');
+  is(await say('(vlax-curve-getPointAtDist ln 1e9)'), 'nil', 'far beyond the end');
+  await say('(entmake \'((0 . "TEXT") (10 0.0 -20.0 0.0) (40 . 3.0) (1 . "no curve")))');
+  is(await say("(vl-catch-all-error-p (vl-catch-all-apply 'vlax-curve-getStartPoint (list (entlast))))"), 'T', 'a text: an error vl-catch-all-apply catches');
+  is(await say('(vlax-curve-getPointAtDist (vlax-ename->vla-object ln) 40.0)'), '(40.0 0.0 0.0)', 'by VLA object');
+  // 2: a circle
+  await typeCmd('CIRCLE', 200); await typeCmd('0,0', 200); await typeCmd('10', 300); await idle();
+  await say('(setq ci (entlast))');
+  ok(/^31\.4159/.test(await say('(vlax-curve-getDistAtParam ci pi)')), 'circle: distance at π', (await lastLines(1))[0]);
+  is(await say('(vlax-curve-getFirstDeriv ci 0)'), '(0.0 10.0 0.0)', 'circle: first derivative at 0');
+  ok(/^314\.159/.test(await say('(vlax-curve-getArea ci)')), 'circle: area', (await lastLines(1))[0]);
+  // 3: a polyline with an arc
+  await typeCmd('ERASE', 200); await typeCmd('ALL', 200); await typeCmd('', 300); await idle();
+  await say('(entmake \'((0 . "LWPOLYLINE") (90 . 4) (70 . 0) (10 0.0 0.0) (10 10.0 0.0) (42 . 1.0) (10 10.0 10.0) (10 0.0 10.0)))');
+  await zoomAll();
+  await pick('(setq pl (car (entsel)))', 5, 0);
+  is(await say('(vlax-curve-getEndParam pl)'), '3.0', 'polyline: end param');
+  is(await say("(mapcar '(lambda (v) (rtos v 2 6)) (vlax-curve-getPointAtParam pl 1.5))"), '("15.000000" "5.000000" "0.000000")', 'polyline: the middle of the arc');
+  ok(Math.abs(parseFloat(await say('(vlax-curve-getDistAtParam pl 2.0)')) - (10 + 5 * Math.PI)) < 1e-4, 'polyline: distance at 2 = 10 + 5π', (await lastLines(1))[0]);
+  await shot('06-curve-polyline');
+  // 7: the sample routine
+  await openMore('View');
+  await page.click('details[data-group-menu="View"] [data-cmd="APPLOAD"]');
+  await page.waitForSelector('dialog.cc-appload[open]');
+  chooser = page.waitForEvent('filechooser');
+  await page.click('[data-al-load]');
+  await (await chooser).setFiles(path.join(CORPUS, 'number-along.lsp'));
+  await page.waitForFunction(() => document.querySelector('[data-al-loaded]')?.textContent.includes('NUMALONG'), null, { timeout: 15000 });
+  await page.click('[data-al-close]');
+  await idle();
+  await typeCmd('NUMALONG', 500); await clickAt(5, 0); await typeCmd('5', 1500); await idle();
+  const made = await all();
+  const marks = made.filter((e) => e.type === 'point'), tags = made.filter((e) => e.type === 'text').map((e) => e.s).join(',');
+  ok(marks.length === 8 && tags === '1,2,3,4,5,6,7,8', 'number-along.lsp: 8 points and numbers along the polyline', marks.length + ' / ' + tags);
+  ok(marks.filter((e) => e.x > 10.5).length === 3 && marks.filter((e) => e.x > 10.5).every((e) => Math.abs(Math.hypot(e.x - 10, e.y - 5) - 5) < 1e-9), 'on the arc too, on its radius', JSON.stringify(marks.map((e) => [+e.x.toFixed(3), +e.y.toFixed(3)])));
+  await zoomAll();
+  await shot('07-curve-numbers');
+  // 6: a spline against MEASURE
+  await typeCmd('ERASE', 200); await typeCmd('ALL', 200); await typeCmd('', 300); await idle();
+  await typeCmd('SPLINE', 300);
+  for (const q of ['0,0', '20,30', '55,10', '90,40']) await typeCmd(q, 250);
+  await typeCmd('', 400);
+  for (let i = 0; i < 3 && (await page.evaluate(() => !!window.cadcraft.engine.busy)); i++) await typeCmd('', 400);
+  await idle();
+  const spline = (await all()).find((e) => e.type === 'spline');
+  ok(!!spline, 'a spline is drawn');
+  await say('(setq sp (entlast))');
+  await say('(setq half (/ (vlax-curve-getDistAtParam sp (vlax-curve-getEndParam sp)) 2.0))');
+  const half = await say('(rtos half 2 12)');
+  const mine = (await say("(apply 'strcat (mapcar '(lambda (v) (strcat (rtos v 2 12) \" \")) (vlax-curve-getPointAtDist sp half)))")).replace(/"/g, '').trim().split(' ').map(Number);
+  await zoomAll();
+  await typeCmd('MEASURE', 300); await clickAt(spline.ctrl[0].x, spline.ctrl[0].y); await typeCmd(half.replace(/"/g, ''), 600); await idle();
+  const mark = (await all()).find((e) => e.type === 'point');
+  ok(!!mark && Math.hypot(mark.x - mine[0], mark.y - mine[1]) < 1e-6 * 90, 'spline: the point at half its length is where MEASURE puts it', JSON.stringify([mine, mark && [mark.x, mark.y]]));
+  await shot('08-curve-spline');
+
+  // ---- MW.411: grread, grdraw, grvecs — in the worker runner, then on the page ----
+  console.log('\n== a routine follows the pointer (grread, grvecs)');
+  await typeCmd('ERASE', 200); await typeCmd('ALL', 200); await typeCmd('', 300); await idle();
+  await page.evaluate(() => { const v = window.cadcraft.view; v.zoomExtents?.(); });
+  const moveTo = async (x, y) => { const q = await screen(x, y); await page.mouse.move(q.x, q.y, { steps: 4 }); await page.waitForTimeout(180); };
+  const temps = () => page.evaluate(() => window.cadcraft.lisp.cad.temp.length);
+  const previewN = () => page.evaluate(() => window.cadcraft.view.state.preview.length);
+  const dragSrc = fs.readFileSync(path.join(CORPUS, 'drag-box.lsp'), 'utf8');
+  const dragRun = async (label) => {
+    const n0 = (await all()).length;
+    await typeCmd('DRAGBOX', 400);
+    await clickAt(10, 10);                       // the first corner
+    await moveTo(30, 20); await moveTo(50, 40);
+    ok((await temps()) === 4 && (await previewN()) >= 4, label + ': a rectangle follows the pointer, 4 lines and no trails', (await temps()) + ' / ' + (await previewN()));
+    ok((await all()).length === n0, label + ': nothing is in the drawing while it drags');
+    await shot('09-dragbox-' + label.replace(/\W/g, ''));
+    await clickAt(50, 40);
+    await idle();
+    const made = (await all()).slice(n0);
+    ok(made.length === 1 && made[0].type === 'poly' && made[0].closed && made[0].pts.length === 4 && Math.abs(made[0].pts[0].x - 10) < 1e-3 && Math.abs(made[0].pts[2].x - 50) < 1e-3 && Math.abs(made[0].pts[2].y - 40) < 1e-3, label + ': the click makes one closed polyline at the two points', JSON.stringify(made.map((e) => [e.type, e.closed, e.pts])));
+    ok((await temps()) === 0 && (await previewN()) === 0, label + ': the temporary lines are gone');
+    await page.keyboard.press('Control+z'); await page.waitForTimeout(250);
+    ok((await all()).length === n0, label + ': one Undo removes the polyline');
+    await typeCmd('DRAGBOX', 400);
+    await clickAt(10, 10); await moveTo(30, 20);
+    ok((await temps()) === 4, label + ': dragging again shows the rectangle');
+    await page.keyboard.press('Escape'); await idle(); await page.waitForTimeout(200);
+    ok((await all()).length === n0 && (await temps()) === 0 && (await previewN()) === 0, label + ': Esc: nothing added, no temporary lines', (await lastLines(3)).join(' | '));
+    ok((await lastLines(4)).some((l) => /cancel/i.test(l)), label + ': Function cancelled as at any LISP prompt', (await lastLines(4)).join(' | '));
+    ok(await page.evaluate(() => !window.cadcraft.engine.busy && !window.cadcraft.engine.waiting), label + ': the command line is ready');
+  };
+  await openMore('View');
+  await page.click('details[data-group-menu="View"] [data-cmd="APPLOAD"]');
+  await page.waitForSelector('dialog.cc-appload[open]');
+  chooser = page.waitForEvent('filechooser');
+  await page.click('[data-al-load]');
+  await (await chooser).setFiles(path.join(CORPUS, 'drag-box.lsp'));
+  await page.waitForFunction(() => document.querySelector('[data-al-loaded]')?.textContent.includes('DRAGBOX'), null, { timeout: 15000 });
+  await page.click('[data-al-close]');
+  await idle();
+  await dragRun('worker');
+  // the keyboard and the pointer at the command line
+  await typeCmd('(grread)', 300);
+  await clickAt(20, 20); await idle();
+  ok(/^\(3 \(/.test((await lastLines(2)).join(' ')) || (await lastLines(3)).some((l) => /^\(3 \(/.test(l)), '(grread) then a click: (3 (x y z))', (await lastLines(3)).join(' | '));
+  await typeCmd('(grread)', 300);
+  await page.keyboard.press('a'); await idle(); await page.waitForTimeout(200);
+  ok((await lastLines(3)).includes('(2 97)'), '(grread) then the key a: (2 97)', (await lastLines(3)).join(' | '));
+  ok((await page.inputValue('[data-cmd-input]')) === '', 'the key did not land in the command line');
+  await typeCmd('(grread T)', 300);
+  await moveTo(20, 25); await moveTo(25, 30); await idle();
+  ok((await lastLines(3)).some((l) => /^\(5 \(/.test(l)), '(grread T) then a move: (5 (x y z))', (await lastLines(3)).join(' | '));
+  // grdraw: a red line that is not in the drawing, not selectable, and goes with (redraw)
+  await typeCmd("(progn (grdraw '(0 0) '(100 100) 1) (grread))", 400);
+  const red = await page.evaluate(() => window.cadcraft.view.state.preview.filter((e) => e.pcolor === '#ff0000').length);
+  ok(red === 1, "(grdraw '(0 0) '(100 100) 1) shows a red line", String(red));
+  ok((await all()).length === 0, 'the line is not in the drawing');
+  const hit = await page.evaluate(() => window.cadcraft.host.pickWindow({ minX: -5, minY: -5, maxX: 105, maxY: 105 }, true).length);
+  ok(hit === 0, 'a window selection over it selects nothing');
+  await page.keyboard.press('Enter'); await idle();
+  await typeCmd("(progn (grdraw '(0 0) '(100 100) 1) (redraw) (grread))", 400);
+  ok((await page.evaluate(() => window.cadcraft.view.state.preview.length)) === 0, '(redraw) removes it');
+  await page.keyboard.press('Escape'); await idle();
+  // the same on the page's own interpreter (no worker)
+  await page.evaluate(() => { const s = window.cadcraft.lisp; s.runner?.stop?.(); s.runnerFactory = null; s.runner = null; });
+  await typeCmd(dragSrc.split('\n').filter((l) => !/^;;/.test(l)).map((l) => l.replace(/;[^"\n]*$/, '')).join(' '), 800); await idle();
+  ok(await page.evaluate(() => window.cadcraft.lisp.runner?.worker !== true), 'LISP now runs on the page');
+  await dragRun('page');
+
   await shot('05-end');
   ok(!problems.length, 'no console errors', problems.slice(0, 5).join(' | '));
 } catch (err) {

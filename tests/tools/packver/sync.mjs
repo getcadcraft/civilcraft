@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * sync.mjs: the pack version + changelog rule (0.10 BK.153 / BK.154, session bk-r3-library-10). lib/packver/packver.js is canonical; byte-identical
- * copies live at public_html/assets/js/packver.js (shell, and the PHP parity test bin/test-packver.php), and <app>/dev/packver.js for the apps
+ * copies live at public_html/assets/scripts/packver.js (shell, and the PHP parity test bin/test-packver.php), and <app>/dev/packver.js for the apps
  * whose libitem.js imports it. The PHP twin is core/classes/PackVersioning.php.
  *
  *   node tools/packver/sync.mjs --check --to shell,bimcraft,cadcraft     compare only; exit 1 on any drift
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = process.env.PACKVER_ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = path.join(ROOT, 'lib/packver/packver.js');
-export const TARGETS = { shell: 'public_html/assets/js/packver.js', bimcraft: 'public_html/assets/apps/bimcraft/dev/packver.js', cadcraft: 'public_html/assets/apps/cadcraft/dev/packver.js' };
+export const TARGETS = { shell: 'public_html/assets/scripts/packver.js', bimcraft: 'public_html/assets/apps/bimcraft/dev/packver.js', cadcraft: 'public_html/assets/apps/cadcraft/dev/packver.js' };
 
 export function drift(names) {
   const out = [];

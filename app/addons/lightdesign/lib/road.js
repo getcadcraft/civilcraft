@@ -399,7 +399,7 @@ const round = (x) => (Number.isFinite(x) ? (Math.abs(x) >= 10 ? x.toFixed(1) : x
 
 /** The road result as CSV (one block per area: x, y, lux and, with an r-table, cd/m² of the lowest-average observer). Formula-looking text is quoted. */
 export function roadCsv(res) {
-  const q = (v) => { let x = String(v ?? ''); if (/^[=+\-@]/.test(x)) x = "'" + x; return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+  const q = (v) => { let x = String(v ?? ''); if (/^[=+\-@\t\r]/.test(x)) x = "'" + x; return /[",\r\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
   const rows = [['area', 'x_m', 'y_m', 'lux', 'cd_m2']];
   for (const c of res.carriageways) c.points.forEach((p, i) => rows.push(['carriageway ' + (c.index + 1), p[0].toFixed(3), p[1].toFixed(3), c.values[i].toFixed(2), c.luminance ? c.luminance.values[i].toFixed(3) : '']));
   for (const f of res.footways) f.points.forEach((p, i) => rows.push([f.kind + ' ' + (f.index + 1), p[0].toFixed(3), p[1].toFixed(3), f.values[i].toFixed(2), '']));

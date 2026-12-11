@@ -158,11 +158,11 @@ export function checkBa(model) {
 
 /** The object list as CSV (device, type, instance, name). Cells that look like formulas get a leading quote. */
 export function objectsCsv(model, head = ['Device', 'Type', 'Instance', 'Name']) {
-  const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   return [head, ...(model.objects || []).map((o) => [o.device, o.type, o.instance, o.name])].map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
 /** The group addresses as CSV (address, name, datapoint type). */
 export function groupsCsv(model, head = ['Group address', 'Name', 'Datapoint type']) {
-  const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   return [head, ...(model.groups || []).map((g) => [g.address, g.name, g.dpt])].map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }

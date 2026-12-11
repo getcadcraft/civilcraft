@@ -10,7 +10,7 @@
  */
 export const EXPORT_NOTE = 'A calculation aid: an engineer checks every result.';
 const f = (v, d = 4) => (Number.isFinite(v) ? +v.toFixed(d) : '');
-const q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
+const q = (s) => { let v = String(s); if (/^'*[=+\-@\t\r]/.test(v) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
 
 export function findPath(model, fromId, toId) {
   const out = new Map(); for (const l of model.links) { if (!out.has(l.from)) out.set(l.from, []); out.get(l.from).push(l); }

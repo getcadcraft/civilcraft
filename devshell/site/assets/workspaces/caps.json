@@ -1,0 +1,495 @@
+{
+ "format": "cadcraft-workspace-caps",
+ "version": 1,
+ "harvested": "2026-11-14",
+ "apps": {
+  "cadcraft": {
+   "current": {
+    "ribbon": true,
+    "toolbox": true,
+    "views": true,
+    "viewports": false,
+    "view3d": false,
+    "toolbar": true,
+    "slots": [
+     "level",
+     "document",
+     "layout",
+     "units",
+     "scale",
+     "detail",
+     "fit"
+    ],
+    "palettes": [
+     "properties",
+     "browser",
+     "panel"
+    ],
+    "actions": [
+     "open",
+     "save",
+     "undo",
+     "redo",
+     "clear",
+     "fit"
+    ]
+   },
+   "dev": {
+    "ribbon": true,
+    "toolbox": true,
+    "views": true,
+    "viewports": false,
+    "view3d": false,
+    "toolbar": true,
+    "slots": [
+     "level",
+     "document",
+     "layout",
+     "units",
+     "scale",
+     "detail",
+     "fit"
+    ],
+    "palettes": [
+     "properties",
+     "browser",
+     "panel"
+    ],
+    "actions": [
+     "open",
+     "save",
+     "undo",
+     "redo",
+     "clear",
+     "fit"
+    ]
+   }
+  },
+  "bimcraft": {
+   "current": {
+    "ribbon": true,
+    "toolbox": true,
+    "views": true,
+    "viewports": false,
+    "view3d": false,
+    "toolbar": true,
+    "slots": [
+     "level",
+     "document",
+     "layout",
+     "units",
+     "scale",
+     "detail",
+     "range",
+     "fit"
+    ],
+    "palettes": [
+     "properties",
+     "browser",
+     "panel"
+    ],
+    "actions": [
+     "open",
+     "save",
+     "undo",
+     "redo",
+     "select",
+     "clear",
+     "fit"
+    ]
+   },
+   "dev": {
+    "ribbon": true,
+    "toolbox": true,
+    "views": true,
+    "viewports": false,
+    "view3d": false,
+    "toolbar": true,
+    "slots": [
+     "level",
+     "document",
+     "layout",
+     "units",
+     "scale",
+     "detail",
+     "range",
+     "fit"
+    ],
+    "palettes": [
+     "properties",
+     "browser",
+     "panel"
+    ],
+    "actions": [
+     "open",
+     "save",
+     "undo",
+     "redo",
+     "select",
+     "clear",
+     "fit"
+    ]
+   }
+  },
+  "modelcraft": {
+   "current": {
+    "ribbon": true,
+    "toolbox": true,
+    "views": true,
+    "viewports": false,
+    "view3d": false,
+    "toolbar": true,
+    "slots": [
+     "level",
+     "detail",
+     "document",
+     "layout",
+     "units",
+     "scale",
+     "range",
+     "fit"
+    ],
+    "palettes": [
+     "properties",
+     "browser",
+     "panel"
+    ],
+    "actions": [
+     "open",
+     "save",
+     "undo",
+     "redo",
+     "select",
+     "clear",
+     "fit"
+    ]
+   },
+   "dev": {
+    "ribbon": true,
+    "toolbox": true,
+    "views": true,
+    "viewports": true,
+    "view3d": true,
+    "toolbar": true,
+    "slots": [
+     "level",
+     "detail",
+     "document",
+     "layout",
+     "units",
+     "scale",
+     "range",
+     "fit"
+    ],
+    "palettes": [
+     "properties",
+     "browser",
+     "panel"
+    ],
+    "actions": [
+     "open",
+     "save",
+     "undo",
+     "redo",
+     "select",
+     "clear",
+     "fit"
+    ]
+   }
+  },
+  "markupcraft": {
+   "current": {
+    "ribbon": true,
+    "toolbox": true,
+    "views": true,
+    "viewports": false,
+    "view3d": false,
+    "toolbar": true,
+    "slots": [
+     "scale",
+     "fit",
+     "level",
+     "document",
+     "layout"
+    ],
+    "palettes": [
+     "properties",
+     "browser",
+     "panel"
+    ],
+    "actions": [
+     "open",
+     "save",
+     "undo",
+     "redo",
+     "select",
+     "clear",
+     "fit"
+    ]
+   },
+   "dev": {
+    "ribbon": true,
+    "toolbox": true,
+    "views": true,
+    "viewports": false,
+    "view3d": false,
+    "toolbar": true,
+    "slots": [
+     "scale",
+     "fit",
+     "level",
+     "document",
+     "layout"
+    ],
+    "palettes": [
+     "properties",
+     "browser",
+     "panel"
+    ],
+    "actions": [
+     "open",
+     "save",
+     "undo",
+     "redo",
+     "select",
+     "clear",
+     "fit"
+    ]
+   }
+  },
+  "takeoffcraft": {
+   "current": {
+    "ribbon": true,
+    "toolbox": true,
+    "views": true,
+    "viewports": false,
+    "view3d": false,
+    "toolbar": true,
+    "slots": [
+     "scale",
+     "fit",
+     "level",
+     "document",
+     "layout",
+     "units"
+    ],
+    "palettes": [
+     "properties",
+     "browser",
+     "panel"
+    ],
+    "actions": [
+     "open",
+     "save",
+     "undo",
+     "redo",
+     "select",
+     "clear",
+     "fit"
+    ]
+   },
+   "dev": {
+    "ribbon": true,
+    "toolbox": true,
+    "views": true,
+    "viewports": false,
+    "view3d": false,
+    "toolbar": true,
+    "slots": [
+     "scale",
+     "fit",
+     "level",
+     "document",
+     "layout",
+     "units"
+    ],
+    "palettes": [
+     "properties",
+     "browser",
+     "panel"
+    ],
+    "actions": [
+     "open",
+     "save",
+     "undo",
+     "redo",
+     "select",
+     "clear",
+     "fit"
+    ]
+   }
+  },
+  "civilcraft": {
+   "current": {
+    "ribbon": true,
+    "toolbox": true,
+    "views": true,
+    "viewports": false,
+    "view3d": false,
+    "toolbar": true,
+    "slots": [
+     "level",
+     "document",
+     "layout",
+     "units",
+     "detail",
+     "fit"
+    ],
+    "palettes": [
+     "browser",
+     "panel"
+    ],
+    "actions": [
+     "open",
+     "save",
+     "undo",
+     "redo",
+     "select",
+     "clear",
+     "fit"
+    ]
+   },
+   "dev": {
+    "ribbon": true,
+    "toolbox": true,
+    "views": true,
+    "viewports": false,
+    "view3d": false,
+    "toolbar": true,
+    "slots": [
+     "level",
+     "document",
+     "layout",
+     "units",
+     "detail",
+     "fit"
+    ],
+    "palettes": [
+     "browser",
+     "panel"
+    ],
+    "actions": [
+     "open",
+     "save",
+     "undo",
+     "redo",
+     "select",
+     "clear",
+     "fit"
+    ]
+   }
+  },
+  "detailcraft": {
+   "current": {
+    "ribbon": true,
+    "toolbox": true,
+    "views": true,
+    "viewports": false,
+    "view3d": false,
+    "toolbar": true,
+    "slots": [
+     "level",
+     "document",
+     "layout",
+     "fit"
+    ],
+    "palettes": [
+     "properties",
+     "browser",
+     "panel"
+    ],
+    "actions": [
+     "open",
+     "save",
+     "undo",
+     "redo",
+     "select",
+     "clear",
+     "fit"
+    ]
+   },
+   "dev": {
+    "ribbon": true,
+    "toolbox": true,
+    "views": true,
+    "viewports": false,
+    "view3d": false,
+    "toolbar": true,
+    "slots": [
+     "level",
+     "document",
+     "layout",
+     "fit"
+    ],
+    "palettes": [
+     "properties",
+     "browser",
+     "panel"
+    ],
+    "actions": [
+     "open",
+     "save",
+     "undo",
+     "redo",
+     "select",
+     "clear",
+     "fit"
+    ]
+   }
+  },
+  "partcraft": {
+   "current": {
+    "ribbon": true,
+    "toolbox": true,
+    "views": true,
+    "viewports": false,
+    "view3d": false,
+    "toolbar": true,
+    "slots": [
+     "layout",
+     "fit",
+     "document"
+    ],
+    "palettes": [
+     "properties",
+     "browser",
+     "panel"
+    ],
+    "actions": [
+     "open",
+     "save",
+     "undo",
+     "redo",
+     "clear",
+     "fit"
+    ]
+   },
+   "dev": {
+    "ribbon": true,
+    "toolbox": true,
+    "views": true,
+    "viewports": false,
+    "view3d": false,
+    "toolbar": true,
+    "slots": [
+     "layout",
+     "fit",
+     "document"
+    ],
+    "palettes": [
+     "properties",
+     "browser",
+     "panel"
+    ],
+    "actions": [
+     "open",
+     "save",
+     "undo",
+     "redo",
+     "clear",
+     "fit"
+    ]
+   }
+  }
+ }
+}

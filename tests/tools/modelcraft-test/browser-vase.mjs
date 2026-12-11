@@ -78,8 +78,8 @@ const setAll = async (o) => {
 const open = async (set = {}) => {
   await page.evaluate(() => window.ccInput.run('draw.vase'));
   await page.waitForSelector(DLG + '[open]');
-  const all = { body: 'belly', height: 120, width: 90, footW: 60, mouthW: 70, section: 'round', top: 'same', twist: 0, pattern: 'none', wall: 'hollow', wallT: 2, floor: 2, holes: 0, foot: false, saucer: false, lid: false, ...set };
-  if (all.wall === 'solid') for (const k of ['wallT', 'floor', 'holes', 'lid']) delete all[k];
+  const all = { body: 'belly', height: 120, width: 90, footW: 60, mouthW: 70, section: 'round', top: 'same', twist: 0, pattern: 'none', wall: 'hollow', wallT: 2, floor: 2, holes: 0, holeMid: false, circle: '', start: 0, foot: false, saucer: false, lid: false, ...set };
+  if (all.wall === 'solid') for (const k of ['wallT', 'floor', 'holes', 'holeMid', 'circle', 'start', 'lid']) delete all[k];
   if (all.body === 'drawn') delete all.mouthW, delete all.footW;
   await setAll(all);
 };
@@ -111,12 +111,12 @@ const measure = () => page.evaluate(async () => {
   const res = out.map((o) => ({ ...o, hits: undefined }));
   // three holes: sample the floor disk of the first solid with straight-down rays, cluster the open spots
   const first = out[0]; let open = [];
-  if (window.__holeProbe) { for (let x = -30; x <= 30; x += 1.5) for (let y = -30; y <= 30; y += 1.5) if (Math.hypot(x, y) < 28 && first.hits([[x, y]])[0] === 0) open.push([x, y]); }
+  if (window.__holeProbe) { const R = typeof window.__holeProbe === 'number' ? window.__holeProbe : 28, st = R > 40 ? 1 : 1.5; for (let x = -R; x <= R; x += st) for (let y = -R; y <= R; y += st) if (Math.hypot(x, y) < R && first.hits([[x, y]])[0] === 0) open.push([x, y]); }
   const cl = []; const seen = new Set(); for (const p of open) { if (seen.has(p)) continue; const q = [p]; seen.add(p); for (let i = 0; i < q.length; i++) for (const r of open) if (!seen.has(r) && Math.hypot(q[i][0] - r[0], q[i][1] - r[1]) < 2.2) { seen.add(r); q.push(r); } cl.push([q.reduce((a, b) => a + b[0], 0) / q.length, q.reduce((a, b) => a + b[1], 0) / q.length, q.length]); }
   res[0].holeSpots = cl.length; res[0].holeAt = cl.map((c) => [+c[0].toFixed(1), +c[1].toFixed(1)]);
   return { n: ids.length, solids: res, undo: m.undoStack.length };
 });
-const probeHoles = async () => { await page.evaluate(() => { window.__holeProbe = true; }); const r = await measure(); await page.evaluate(() => { window.__holeProbe = false; }); return r; };
+const probeHoles = async (R = true) => { await page.evaluate((r) => { window.__holeProbe = r; }, R); const r = await measure(); await page.evaluate(() => { window.__holeProbe = false; }); return r; };
 const printCheck = async (tag, download) => {
   await page.click('[data-export-menu] > summary');
   await page.click('[data-export="print3d"]');
@@ -179,6 +179,32 @@ try {
   ok(v.holeSpots === 3, 'three holes seen from above through the floor: ' + JSON.stringify(v.holeAt));
   ok(v.bad === 0 && v.vol > 0, 'with holes: closed, ' + v.tris + ' triangles');
   await printCheck('holes', false);
+  await clearAll();
+
+  console.log('== 4b: middle hole 12 mm + 6 × 6 mm on a 70 mm circle (MW.471), pot 150 wide');
+  const pot = { width: 150, footW: 120, mouthW: 140, holes: 6, holeDia: 6, holeMid: true, midDia: 12, circle: 70, start: 0 };
+  await open(pot);
+  console.log('     ' + await page.textContent('[data-v-line]'));
+  await make(); m = await probeHoles(55); v = m.solids[0];
+  const rad = (c) => Math.round(Math.hypot(c[0], c[1]));
+  ok(v.holeSpots === 7 && v.holeAt.filter((c) => rad(c) === 0).length === 1 && v.holeAt.filter((c) => Math.abs(Math.hypot(c[0], c[1]) - 35) < 1.2).length === 6, 'seven holes, six at 35 mm from the centre: ' + JSON.stringify(v.holeAt));
+  const angs0 = v.holeAt.filter((c) => rad(c) > 0).map((c) => Math.round(((Math.atan2(c[1], c[0]) * 180) / Math.PI + 360) % 360 / 5) * 5 % 360).sort((a, b) => a - b);
+  ok(angs0.join() === '0,60,120,180,240,300', 'start 0: ring at 0,60,...: ' + angs0);
+  await clearAll();
+
+  console.log('== 4c: start angle 30');
+  await open({ ...pot, start: 30 });
+  await make(); m = await probeHoles(55); v = m.solids[0];
+  const angs1 = v.holeAt.filter((c) => rad(c) > 0).map((c) => Math.round(((Math.atan2(c[1], c[0]) * 180) / Math.PI + 360) % 360 / 5) * 5 % 360).sort((a, b) => a - b);
+  ok(v.holeSpots === 7 && angs1.join() === '30,90,150,210,270,330', 'start 30: ring turned by 30°: ' + angs1);
+  await clearAll();
+
+  console.log('== 4d: 25 holes of 10 mm on a 40 mm circle: fewer, and the line says why');
+  await open({ width: 150, footW: 120, mouthW: 140, holeMid: false, holes: 25, holeDia: 10, circle: 40, start: 0 });
+  const line4d = await page.textContent('[data-v-line]'); console.log('     ' + line4d);
+  ok(/holes made: \d+ left out \(.*run into/.test(line4d), 'the line names how many were left out and why');
+  await make(); m = await probeHoles(55); v = m.solids[0];
+  ok(v.bad === 0 && v.vol > 0 && v.holeSpots > 1 && v.holeSpots < 25, 'made with fewer holes (' + v.holeSpots + '), closed');
   await clearAll();
 
   console.log('== 5: foot 5 and saucer');

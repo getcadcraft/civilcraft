@@ -202,7 +202,7 @@ export function installGenUI(host) {
     const state = busy ? t('gb.ui.state.running') : err ? t('gb.ui.state.failed') : !f.mesh ? t('gb.ui.state.never') : G.isStale(f) ? t('gb.ui.state.stale') : t('gb.ui.state.fresh');
     out.push(el('p', { className: 'pc-note', dataset: { genState: busy ? 'running' : err ? 'failed' : !f.mesh ? 'never' : G.isStale(f) ? 'stale' : 'fresh' } }, state));
     if (err) out.push(el('p', { className: 'pc-msg is-error', dataset: { genError: '' } }, (err.line ? t('gb.ui.error_line', { line: err.line }) + ' ' : '') + err.message));
-    out.push(el('div', { className: 'pc-actions' }, busy ? host.btn(t('gb.ui.stop'), () => stop(f), 'pc-btn', { dataset: { genStop: '' } }) : host.btn(t('gb.ui.run'), () => run(f), 'pc-btn is-primary', { dataset: { genRun: '' } })));
+    out.push(el('div', { className: 'pc-actions' }, busy ? host.btn(t('gb.ui.stop'), () => stop(f), 'pc-btn btn-line btn-danger btn-xs-cc', { dataset: { genStop: '' } }) : host.btn(t('gb.ui.run'), () => run(f), 'pc-btn btn-plot btn-xs-cc is-primary', { dataset: { genRun: '' } })));
     if (f.mesh && f.report && !f.report.closed) out.push(el('p', { className: 'pc-msg is-warn' }, t('gb.ui.not_closed')));
     if (f.log) out.push(el('details', {}, el('summary', {}, t('gb.ui.printed')), el('pre', { className: 'pc-pre' }, f.log)));
     // what the manufacturing checks found (also in the shell's Problems panel)
@@ -220,9 +220,9 @@ export function installGenUI(host) {
     }
     // data out
     if (f.mesh) out.push(el('details', {}, el('summary', {}, t('gb.ui.export')), el('div', { className: 'pc-actions', dataset: { genExport: '' } },
-      ...[['json', 'gb.ui.export.json'], ['pdf', 'gb.ui.export.pdf'], ['report-md', 'gb.ui.export.report_md'], ['report-html', 'gb.ui.export.report_html'], ['vti', 'gb.ui.export.vti'], ['vdb', 'gb.ui.export.vdb'], ['vtu', 'gb.ui.export.vtu'], ['3mf', 'gb.ui.export.3mf']].map(([k, key]) => host.btn(t(key), () => exportTo(f, k), 'pc-btn', { dataset: { genExportKind: k } })))));
+      ...[['json', 'gb.ui.export.json'], ['pdf', 'gb.ui.export.pdf'], ['report-md', 'gb.ui.export.report_md'], ['report-html', 'gb.ui.export.report_html'], ['vti', 'gb.ui.export.vti'], ['vdb', 'gb.ui.export.vdb'], ['vtu', 'gb.ui.export.vtu'], ['3mf', 'gb.ui.export.3mf']].map(([k, key]) => host.btn(t(key), () => exportTo(f, k), 'pc-btn btn-line btn-xs-cc', { dataset: { genExportKind: k } })))));
     // the script itself
-    const ta = el('textarea', { className: 'pc-input', rows: 10, spellcheck: false, value: f.script.text, dataset: { genScript: '' }, style: 'width:100%;font-family:var(--bs-font-monospace,monospace);font-size:.8em' });
+    const ta = el('textarea', { className: 'pc-input', rows: 10, spellcheck: false, value: f.script.text, dataset: { genScript: '' }, style: 'width:100%;font-family:var(--bs-font-monospace,monospace)' });
     ta.addEventListener('change', () => { set(f, t('gb.ui.undo.script'), (g) => { g.script = { lang: g.script.lang, text: ta.value.slice(0, G.MAX_SCRIPT) }; g.gen = null; }); rerun(f); });
     out.push(el('details', {}, el('summary', {}, t('gb.ui.script')), ta, el('p', { className: 'pc-note' }, t('gb.ui.script_note'))));
   }

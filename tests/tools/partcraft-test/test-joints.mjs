@@ -112,6 +112,90 @@ export async function runJointTests({ ok, section, M }) {
     const bad = (mut) => { const j = JSON.parse(txt); mut(j); try { A.readAssembly(JSON.stringify(j)); return ''; } catch (e) { return e.message; } };
     ok(/bad value/.test(bad((j) => { j.joints[0].dx = 'far'; })) && /name a value/.test(bad((j) => { j.joints[0].limits = { tiltX: { min: 0, max: 1 } }; })) && /unknown kind/.test(bad((j) => { j.joints[0].type = 'hinge'; })) && /newer PartCraft/.test(bad((j) => { j.version = A.VERSION + 1; })), 'tampered: a value that is not a number, a limit on a value the joint lacks, an unknown type, a newer version');
   }
+  section('joints: Center joint, a part held midway between two faces (MW.395)');
+  {
+    const fx = (x, dir) => ({ kind: 'fixed', o: [x, 0, 0], n: [dir, 0, 0] });
+    const mk = (slot, tabA, tabB, type = 'planar') => {
+      const asm = A.newAssembly('Center');
+      const i1 = A.insertPart(asm, fl.part);
+      const i2 = A.insertPart(asm, fl.part, { pid: i1.part, place: V.translation([300, 0, 0]) });
+      const builds = new Map([[i1.part, { exact: true }]]);
+      const j = A.addJoint(asm, type, { inst: i1.id, plane: fx(-slot / 2, 1), plane2: fx(slot / 2, -1) }, { inst: i2.id, plane: fx(-tabA, -1), ...(tabB === null ? {} : { plane2: fx(tabB, 1) }) });
+      return { asm, builds, j, i2, run: () => A.placeAll(asm, builds) };
+    };
+    const tabFaces = (m, w) => [V.applyMat(w, [-10, 0, 0])[0], V.applyMat(w, [10, 0, 0])[0]];
+    const m = mk(24, 10, 10), r = m.run();
+    const W = r.world.get(m.i2.id), xs = tabFaces(m, W).sort((a, b) => a - b);
+    ok(r.problems.length === 0 && near(xs[0], -10, 1e-9) && near(xs[1], 10, 1e-9) && near(xs[0] - -12, 2, 1e-9), 'tab 20 in a slot 24 (opposite-way faces): sits in the middle, 2 clear on each side');
+    m.j.a.plane = fx(-15, 1); m.j.a.plane2 = fx(15, -1);
+    const W2 = m.run().world.get(m.i2.id), x2 = tabFaces(m, W2).sort((a, b) => a - b);
+    ok(near(x2[0] - -15, 5, 1e-9) && near(15 - x2[1], 5, 1e-9), 'slot changed to 30: 5 clear on each side, no number retyped');
+    m.j.dy = 7; m.j.dx = 9;
+    const W3 = m.run().world.get(m.i2.id), x3 = tabFaces(m, W3).sort((a, b) => a - b);
+    ok(near(x3[0], -10, 1e-9) && near(x3[1], 10, 1e-9) && near(V.applyMat(W3, [0, 0, 0])[1], V.applyMat(W2, [0, 0, 0])[1] + (m.j.dx * 0 + 0) + (V.applyMat(W3, [0, 0, 0])[1] - V.applyMat(W2, [0, 0, 0])[1]), 1e-9), 'sliding in the middle plane (dx 9, dy 7): the tab faces stay at ±10, still centred');
+    // same-way faces (both normals +x): the middle is still halfway
+    const same = A.mateFrame({ inst: 'i1', plane: fx(-12, 1), plane2: fx(12, 1) }, { exact: true }, fl.part);
+    ok(near(same[12], 0, 1e-9) && near(same[8], 1, 1e-9), 'same-way faces: the frame sits at the middle, z = the first face\'s direction');
+    const one = A.mateFrame({ inst: 'i1', plane: fx(4, 1) }, { exact: true }, fl.part);
+    ok(near(one[12], 4, 1e-9), 'a plain end is as before');
+    const cen = A.mateFrame({ inst: 'i1', plane: { kind: 'base', name: 'right' }, plane2: fx(10, 1) }, { exact: true }, fl.part);
+    ok(near(Math.abs(cen[12]), 5, 1e-9), 'one plain reference plane and one face: centred between them');
+    const tilted = { kind: 'fixed', o: [12, 0, 0], n: [Math.cos(0.6 * Math.PI / 180), Math.sin(0.6 * Math.PI / 180), 0] };
+    const slight = { kind: 'fixed', o: [12, 0, 0], n: [Math.cos(0.3 * Math.PI / 180), Math.sin(0.3 * Math.PI / 180), 0] };
+    ok(throws(() => A.mateFrame({ inst: 'i1', plane: fx(-12, 1), plane2: tilted }, { exact: true }, fl.part), /not parallel/) && !throws(() => A.mateFrame({ inst: 'i1', plane: fx(-12, 1), plane2: slight }, { exact: true }, fl.part), /./), 'not parallel (0.6°) is refused in words; 0.3° is accepted');
+    const bad = mk(24, 10, 10); bad.j.a.plane2 = tilted;
+    const rb = bad.run();
+    ok(rb.problems.some((p) => p.joint === bad.j.id && /not parallel/.test(p.message)) && (!rb.world.get(bad.i2.id) || near(V.applyMat(rb.world.get(bad.i2.id), [0, 0, 0])[0], 300, 1e-9)), 'the joint is in the problems list and the part stays where it was');
+    // file
+    const txt = A.toJSON(m.asm), back = A.readAssembly(txt);
+    ok(JSON.parse(txt).version === 15 && A.VERSION === 15 && JSON.stringify(back.joints[0].a.plane2) === JSON.stringify(m.j.a.plane2) && JSON.stringify(back.joints[0].b.plane2) === JSON.stringify(m.j.b.plane2), 'a file with a second face is version 15 and reads back with both faces');
+    ok(/newer PartCraft/.test((() => { const o = JSON.parse(txt); o.version = 16; try { A.readAssembly(JSON.stringify(o)); return ''; } catch (e) { return e.message; } })()), 'an earlier reader (version limit) refuses the newer file');
+    const old = setup('rigid');
+    ok(JSON.parse(A.toJSON(old.asm)).version === 2 && !A.toJSON(old.asm).includes('plane2'), 'a file with no Center joint is written with its old version number');
+    const bad2 = JSON.parse(txt); bad2.joints[0].a.plane2 = { kind: 'nope' };
+    ok(throws(() => A.readAssembly(JSON.stringify(bad2)), /./), 'a damaged second face is refused on reading');
+  }
+
+  section('joints: a rest position (assembly.js, asm-rest.js; 0.14 MW.483)');
+  {
+    const R = await import(DEV + 'asm-rest.js');
+    const r = setup('revolute');
+    r.j.limits = { min: 0, max: 90 };
+    ok(A.restOf(r.j) === null && A.awayFromRest(r.j).length === 0 && !('rest' in JSON.parse(A.toJSON(r.asm)).joints[0]), 'no rest set: not away, nothing written to the file');
+    ok(throws(() => A.readRest({ angle: 120 }, 'revolute', r.j.limits), /outside the limits 0 to 90/), 'a rest of 120 inside limits 0 to 90 is refused with the reason');
+    ok(A.readRest({ angle: 0 }, 'revolute', r.j.limits).angle === 0 && throws(() => A.readRest({ offset: 1 }, 'revolute', r.j.limits), /does not have/) && throws(() => A.readRest({ angle: 'x' }, 'revolute'), /number/), 'rest 0 accepted; a value the joint lacks and a non-number refused');
+    r.j.rest = { angle: 0 }; r.j.restReturn = true; r.j.angle = 60;
+    ok(A.awayFromRest(r.j).length === 1 && A.awayFromRest(r.j)[0].value === 60 && R.awayCount(r.asm) === 1, 'at 60 with rest 0 the joint is away from rest');
+    const before = new Map([[r.j.id, { angle: 0 }]]);
+    const dr = R.dragReturns(r.asm, before);
+    ok(dr.length === 1 && dr[0].value === 0 && dr[0].from === 60, 'a drag from 0 to 60 on a joint set to return: it goes back to 0');
+    r.j.restReturn = false;
+    ok(R.dragReturns(r.asm, before).length === 0 && R.restTargets(r.asm).length === 1, 'return unticked: a drag stays; Back to rest still has a target');
+    R.applyTargets(r.asm, R.restTargets(r.asm));
+    ok(r.j.angle === 0 && R.awayCount(r.asm) === 0, 'back to rest sets 0');
+    // a limit moved past the rest: nothing moves, the problem shows
+    r.j.limits = { min: 10, max: 90 }; r.j.angle = 30;
+    ok(A.restProblems(r.asm).length === 1 && R.restTargets(r.asm).length === 0 && r.j.angle === 30 && A.restProblems(r.asm)[0].joint === r.j.id, 'a limit moved past the rest: the problem is listed, the joint is not moved by Back to rest');
+    ok(A.placeAll(r.asm, new Map([[r.asm.instances[0].part, K.regenerate(r.asm.parts[r.asm.instances[0].part].part, M)]])).problems.some((p) => p.rest && /outside the limits/.test(p.message)), 'the problem is in the placement problems under Joints');
+    // everything back: three joints
+    const m3 = setup('revolute'); m3.asm.joints.push(...[1, 2].map((n) => ({ ...JSON.parse(JSON.stringify(m3.j)), id: 'j9' + n })));
+    for (const j of m3.asm.joints) { j.rest = { angle: 5 }; j.angle = 40; }
+    ok(R.restTargets(m3.asm).length === 3 && R.restTargets(m3.asm, { skip: (id) => id === 'j91' }).length === 2, 'three joints away: three targets; a driven value is left out');
+    // file: kept; an older file has none; an old reader's way (unknown field dropped) is the same reader here
+    const keep = A.readAssembly(A.toJSON(r.asm));
+    ok(JSON.stringify(keep.joints[0].rest) === '{"angle":0}' && keep.joints[0].restReturn === undefined, 'save and reopen: the rest value is kept (a problem rest too), return off is not written');
+    r.j.limits = { min: 0, max: 90 }; r.j.restReturn = true;
+    const back2 = A.readAssembly(A.toJSON(r.asm));
+    ok(back2.joints[0].restReturn === true && JSON.parse(A.toJSON(r.asm)).version === JSON.parse(A.toJSON(setup('revolute').asm)).version, 'return flag kept; a rest does not change the file version');
+    const o = JSON.parse(A.toJSON(setup('revolute').asm));
+    ok(A.readAssembly(JSON.stringify(o)).joints[0].rest === undefined, 'a file saved before this build opens with no rest');
+    o.joints[0].rest = { nope: 1 };
+    ok(A.readAssembly(JSON.stringify(o)).joints[0].rest === undefined, 'a damaged rest is dropped on reading, the file still opens');
+    // a saved state does not carry rest
+    const S = await import(DEV + 'asm-states.js');
+    const cap = S.captureState ? S.captureState(r.asm) : null;
+    ok(!cap || !JSON.stringify(cap).includes('rest'), 'a captured assembly state holds values only, not the rest');
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

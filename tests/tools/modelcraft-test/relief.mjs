@@ -1,0 +1,152 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * relief.mjs — known answers for the Relief modifier (MW.130), run by mesh.mjs (bin/test-modelcraft.mjs § mesh), or alone:
+ *   node tools/modelcraft-test/relief.mjs
+ */
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export async function run({ ok, section, APP }) {
+  const I = (f) => import(path.join(APP, f));
+  const R = await I('mesh/relief.js'), MD = await I('mesh/modifiers.js'), PR = await I('mesh/primitives.js'), M = await I('model.js');
+  const ME = await I('mesh/mod-eval.js'), { subdivide } = await I('mesh/subdiv.js');
+  section('relief modifier (MW.130)');
+
+  // a picture 4 × 2: top row 0, 255, 0, 255; bottom row 51 everywhere
+  const img = { w: 4, h: 2, data: Uint8Array.from([0, 255, 0, 255, 51, 51, 51, 51]) };
+  for (const pat of R.PATTERNS) {
+    const [pu, pv0] = R.PERIOD[pat], pv = pat === 'picture' ? img.h / img.w : pv0;
+    let inside = true, tiles = true, same = true, lo = 1, hi = 0;
+    for (let k = 0; k < 4000; k++) {
+      const u = (k % 80) * 0.0913 - 3.1, v = Math.floor(k / 80) * 0.1177 - 2.7;
+      for (const sharp of [0, 0.8]) {
+        const o = { sharp, seed: 7, image: img }, h = R.height(pat, u, v, o);
+        if (!(h >= 0 && h <= 1)) inside = false;
+        if (Math.abs(R.height(pat, u + pu, v, o) - h) > 1e-6 || Math.abs(R.height(pat, u, v - pv, o) - h) > 1e-6) tiles = false;
+        if (R.height(pat, u, v, o) !== h) same = false;
+        lo = Math.min(lo, h); hi = Math.max(hi, h);
+      }
+    }
+    ok(inside && tiles && same && lo < 0.1 && hi > 0.9, `${pat}: in 0…1, repeats after its period, the same twice (${lo.toFixed(2)}…${hi.toFixed(2)})`);
+  }
+  { const a = [], b = []; for (let k = 0; k < 50; k++) { a.push(R.height('cells', k * 0.37, k * 0.21, { seed: 1 })); b.push(R.height('cells', k * 0.37, k * 0.21, { seed: 2 })); }
+    ok(a.some((x, i) => Math.abs(x - b[i]) > 0.05), 'cells: another seed, another pattern'); }
+  // the picture sampler: pixel centres are exact, between them half way, white is high, the top row is at the top
+  { const s = (u, v) => R.samplePicture(img, u, v), tall = 0.5;
+    ok(Math.abs(s(0.125, tall * 0.75)) < 1e-12 && Math.abs(s(0.375, tall * 0.75) - 1) < 1e-12 && Math.abs(s(0.375, tall * 0.25) - 0.2) < 1e-12, 'picture: pixel centres give the pixel, the top row at the top');
+    ok(Math.abs(s(0.25, tall * 0.75) - 0.5) < 1e-12 && Math.abs(s(0.375, tall * 0.5) - 0.6) < 1e-12, 'picture: bilinear between pixels'); }
+
+  const mod = (params, type = 'relief') => Object.assign(MD.newMod(type), { params: MD.MODS[type].clean({ ...MD.MODS[type].defaults, ...params }) });
+  const run1 = (mesh, params, ref) => MD.evaluate(mesh, [mod(params)], { refs: new Map(ref ? [[0, ref]] : []) });
+  const maxMove = (a, b) => { let m = 0; for (let v = 0; v < a.nv; v++) m = Math.max(m, Math.hypot(b.P[v * 3] - a.P[v * 3], b.P[v * 3 + 1] - a.P[v * 3 + 1], b.P[v * 3 + 2] - a.P[v * 3 + 2])); return m; };
+  // flat subdivision keeps the shape
+  const box = PR.makePrimitive('cube', { size: 0.04 }), fine = subdivide(box, 5, { flat: true });
+  ok(fine.faceCount === 6144 && Math.abs(fine.info().volume - 0.04 ** 3) < 1e-15 && fine.info().closed, 'subdivision keeping the shape: 6,144 faces, the same box, closed');
+  // every pattern on the box, both signs, both lays: closed, repeatable, within the depth, out or in
+  for (const pat of R.PATTERNS) for (const lay of ['box', 'uv']) {
+    const p = { pattern: pat, size: 0.008, depth: 0.0005, lay }, ref = pat === 'picture' ? { image: img } : null;
+    const a = run1(fine, p, ref).mesh, b = run1(fine, p, ref).mesh, c = run1(fine, { ...p, depth: -0.0005 }, ref).mesh;
+    const va = a.info(), vc = c.info(), moved = maxMove(fine, a);
+    ok(va.closed && vc.closed && a.faceCount === fine.faceCount && moved > 0.0002 && moved <= 0.0005 + 1e-12 && va.volume > 0.04 ** 3 && vc.volume < 0.04 ** 3
+      && a.P.slice(0, a.nv * 3).every((x, i) => x === b.P[i]), `${pat}, ${lay}: closed, the same twice, out by at most 0.5 mm (${(moved * 1000).toFixed(3)}), in when the depth is negative`);
+  }
+  // a knurled cylinder 40 mm across: the side stands out in diamonds, between the radius and radius + depth
+  { const cyl = subdivide(PR.makePrimitive('cylinder', { r: 0.02, h: 0.02 }), 5, { flat: true }), k = run1(cyl, { size: 0.002, depth: 0.0005 }).mesh;
+    let lo = 1, hi = 0; for (let v = 0; v < k.nv; v++) { const z = k.P[v * 3 + 2]; if (z > 0.005 && z < 0.015) { const r = Math.hypot(k.P[v * 3], k.P[v * 3 + 1]); lo = Math.min(lo, r); hi = Math.max(hi, r); } }
+    ok(k.info().closed && lo < 0.02001 && hi > 0.02040 && hi <= 0.02050001, `knurled cylinder: side radius ${(lo * 1000).toFixed(3)}…${(hi * 1000).toFixed(3)} mm, closed`); }
+  // two on one stack both show; one off takes its own away only
+  { const one = mod({ pattern: 'grooves', size: 0.008 }), two = mod({ pattern: 'bumps', size: 0.006 });
+    const both = MD.evaluate(fine, [one, two]).mesh, first = MD.evaluate(fine, [one]).mesh, off = MD.evaluate(fine, [one, { ...two, on: false }]).mesh;
+    ok(maxMove(first, both) > 0.0002 && maxMove(first, off) === 0 && maxMove(fine, off) > 0.0002, 'two Relief modifiers: both show; turning one off leaves the other'); }
+  // coarse, and how many levels put it right
+  { const r = run1(box, { size: 0.002 });
+    const L = R.levelsFor(r.info[0].longest, 'knurl', 0.002, 24);
+    ok(r.info[0].coarse === true && Math.abs(r.info[0].edge - 0.04) < 1e-12 && L === 6, `a coarse box says so; ${L} levels asked`);
+    ok(run1(subdivide(box, L, { flat: true }), { size: 0.002 }).info[0].coarse === false, 'after those levels it is not coarse'); }
+  // nothing to do or nothing to use
+  { const r = run1(fine, { pattern: 'picture', image: 'abc' });
+    const noUV = run1((await I('mesh.js')).Mesh.fromLists([[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 1, 2]]), { lay: 'uv' });
+    ok(r.notes.includes('relief_picture') && maxMove(fine, r.mesh) === 0 && noUV.notes.includes('relief_uv') && !run1(fine, { pattern: 'picture' }, { loading: true }).notes.length, 'no picture or no UVs: the mesh as it is, with a note (no note while it is being read)');
+    ok(maxMove(fine, run1(fine, { depth: 0 }).mesh) === 0, 'depth 0 changes nothing'); }
+  // the clean function (untrusted files)
+  { const c = MD.cleanMods([{ type: 'relief', params: { pattern: 'wood', size: -1, depth: 1e9, sharp: 7, angle: NaN, lay: 'wavy', seed: 1.6, image: '../x' } }, { type: 'relief' }, { type: 'subsurf', params: { flat: 'yes' } }]);
+    const p = c[0].params;
+    ok(p.pattern === 'knurl' && p.size === 1e-6 && p.depth === 1000 && p.sharp === 1 && p.angle === 0 && p.lay === 'box' && MD.cleanMods([{ type: 'relief', params: { lay: 'ball' } }])[0].params.lay === 'ball' && p.seed === 2 && p.image === '' && c[1].params.size === 0.005 && c[2].params.flat === false, 'clean: wrong pattern, lay and picture name, out of range numbers');
+    ok(MD.refsOf([mod({ pattern: 'picture', image: 'tabc' }), mod({ pattern: 'knurl', image: 'tabc' })]).length === 1, 'only a Picture relief needs its picture'); }
+  // MW.475, Evenly on a ball: one pattern size from pole to pole
+  { const R0 = 0.02, size = 0.003, periods = Math.round((R0 * Math.PI) / 2 / size), sz = (R0 * Math.PI) / 2 / periods;
+    // the pattern's peaks per area of ball, counted on a fine grid of a patch round the direction c (steps in a plane of the face, area-weighted by solid angle)
+    const spacing = (d) => 1 / Math.sqrt(d); const density = (c, pat = 'knurl') => {
+      const k = [0, 1, 2].reduce((q, i) => (Math.abs(c[i]) > Math.abs(c[q]) ? i : q), 0), sg = Math.sign(c[k]);
+      const e1 = [0, 0, 0], e2 = [0, 0, 0]; e1[(k + 1) % 3] = 1; e2[(k + 2) % 3] = 1;
+      // tilt the patch frame towards c so c is its middle: d = c + x e1 + y e2 (c has the face's sign)
+      const n = 140, span = 0.3, step = (2 * span) / n, H = [];
+      for (let j = 0; j <= n; j++) { const row = []; for (let i = 0; i <= n; i++) {
+        const x = -span + i * step, y = -span + j * step, d = [c[0] + x * e1[0] + y * e2[0], c[1] + x * e1[1] + y * e2[1], c[2] + x * e1[2] + y * e2[2]];
+        const [X, Y] = R.ballFace(d[0], d[1], d[2], k, sg, R0);
+        row.push({ h: R.height(pat, X / sz, Y / sz, {}), w: Math.abs(d[k]) / Math.hypot(d[0], d[1], d[2]) ** 3 }); } H.push(row); }
+      let peaks = 0, area = 0;
+      for (let j = 2; j < n - 1; j++) for (let i = 2; i < n - 1; i++) {
+        const h = H[j][i].h; area += H[j][i].w * step * step * R0 * R0;
+        if (h < 0.8) continue;
+        let top = true; for (let dj = -2; dj <= 2 && top; dj++) for (let di = -2; di <= 2; di++) if ((di || dj) && H[j + dj][i + di].h > h) { top = false; break; }
+        if (top) peaks += 1;
+      }
+      return peaks / area;
+    };
+    const eq = density([1, 0, 0]), lat75 = density([Math.cos(Math.PI * 75 / 180) * Math.cos(0.4), Math.cos(Math.PI * 75 / 180) * Math.sin(0.4), Math.sin(Math.PI * 75 / 180)]), pole = density([0, 0, 1]);
+
+    ok(eq > 0 && Math.abs(spacing(lat75) / spacing(eq) - 1) < 0.15 && Math.abs(spacing(pole) / spacing(eq) - 1) < 0.15, `ball lay: peak spacing at 75° and at the pole within 15% of the equator (${(spacing(eq) * 1000).toFixed(2)}, ${(spacing(lat75) * 1000).toFixed(2)}, ${(spacing(pole) * 1000).toFixed(2)} mm)`);
+    // the same count on a UV-sphere lat/lon lay would crowd: the UV lay's pole spacing is far smaller (the old result)
+    const ball = subdivide(PR.makePrimitive('uvsphere', { r: R0, segs: 48, rings: 24 }), 2), P0 = { pattern: 'knurl', size, depth: 0.0004 };
+    const rb = run1(ball, { ...P0, lay: 'ball' }), mb = rb.mesh, mbi = mb.info(), moved = maxMove(ball, mb);
+    ok(mbi.closed && mb.faceCount === ball.faceCount && moved > 0.0002 && moved <= 0.0004 + 1e-12 && mbi.volume > ball.info().volume, `ball lay on a ball: closed, same faces, out by at most the depth (${(moved * 1000).toFixed(3)} mm)`);
+    ok(maxMove(ball, run1(ball, { ...P0, lay: 'ball' }).mesh) === maxMove(ball, mb) && rb.info[0].ball.far === false && Math.abs(rb.info[0].ball.adjust) < 0.1 && rb.info[0].ball.periods === periods,
+      `ball lay: the same twice; a ball is round; ${periods} repeats across a face, size adjusted by ${(rb.info[0].ball.adjust * 100).toFixed(1)}%`);
+    // no step across the map's edges: neighbours on either side of an edge differ no more than neighbours inside a face
+    { const Pm = ball.P, ctr = [0, 0, 0], faceOf = (v) => { const x = Pm[v * 3], y = Pm[v * 3 + 1], z = Pm[v * 3 + 2], ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z); return ax >= ay && ax >= az ? 0 : ay >= az ? 1 : 2; };
+      const disp = (v) => Math.hypot(mb.P[v * 3] - Pm[v * 3], mb.P[v * 3 + 1] - Pm[v * 3 + 1], mb.P[v * 3 + 2] - Pm[v * 3 + 2]);
+      let inside = 0, across = 0; void ctr;
+      for (let h = 0; h < ball.nh; h++) { if (ball.heDead(h) || ball.edgeOf(h) !== h) continue; const a = ball.hV[h], b = ball.head(h), dh = Math.abs(disp(a) - disp(b));
+        if (faceOf(a) === faceOf(b)) inside = Math.max(inside, dh); else across = Math.max(across, dh); }
+      ok(across > 0 && across <= inside * 1.1 + 1e-9, `ball lay: no step across the edges of the map (largest height change of an edge: ${(across * 1e6).toFixed(0)} µm across, ${(inside * 1e6).toFixed(0)} µm inside a face)`); }
+    for (const pat of ['bumps', 'honeycomb']) { const f2 = subdivide(PR.makePrimitive('uvsphere', { r: R0, segs: 48, rings: 24 }), 3), m2 = run1(f2, { pattern: pat, size, depth: 0.0004, lay: 'ball' }).mesh;
+      ok(m2.info().closed && maxMove(f2, m2) > 0.0002, `ball lay, ${pat}: closed and shaped`); }
+    // not round: a long bar and a box say so, a ball does not; a tiny size change is not reported
+    const bar = subdivide(PR.makePrimitive('cube', { size: 1 }), 1, { flat: true });
+    const infoOf = (mesh, p) => run1(mesh, { ...P0, lay: 'ball', ...p }).info[0].ball;
+    ok(infoOf(bar, {}).far === true && infoOf(ball, {}).far === false, 'ball lay: a cube-like shape is "not round", a ball is round');
+    const bars = bar.clone(); for (let v = 0; v < bars.nv; v++) { bars.P[v * 3] *= 0.2; bars.P[v * 3 + 1] *= 0.02; bars.P[v * 3 + 2] *= 0.02; }
+    ok(infoOf(bars, { size: 0.01 }).far === true, 'ball lay: a bar 200 × 20 × 20 says it suits round shapes only');
+    ok(run1(ball, { ...P0, size: 0.04, lay: 'ball' }).info[0].ball.adjust > 0.05 && run1(ball, { ...P0, size: 0.00314, lay: 'ball' }).info[0].ball.adjust < 0.05, 'ball lay: a size that has to change by over 5% is reported, a small change is not'); }
+  // the file keeps the picture; saved and opened gives the same shape
+  { const model = new M.Model(), id = model.addImage({ name: 'g.png', mime: 'image/png', data: 'AAAA' });
+    const d = model.change('add', (mm) => { const x = mm.newMeshDef(fine.clone(), 'Plaque'); mm.place(mm.root, x.id, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); return x; });
+    model.change('relief', (mm) => { mm.def(d.id).mods = [mod({ pattern: 'picture', image: id, size: 0.04, depth: 0.001 })]; }, [d.id]);
+    ok(model.imagesJSON().some((x) => x.id === id), 'the picture of a Relief is kept with the file');
+    let ready;
+    const done = new Promise((res) => { ready = res; });
+    const ev = new ME.ModEval(model, { decode: async () => img, onReady: () => ready() });
+    ok(!ev.picturesReady(model.def(d.id)), 'Apply waits while the picture is read');
+    await done;
+    const shaped = ev.now(model.def(d.id)).mesh;
+    ok(ev.picturesReady(model.def(d.id)) && maxMove(fine, shaped) > 0.0005, 'then the picture shapes the mesh');
+    M.setMeshHooks({ clean: MD.cleanMods });
+    const back = new M.Model();
+    back.load(JSON.parse(JSON.stringify(model.toJSON())));
+    const bd = [...back.defs.values()].find((x) => x.mods?.length);
+    ok(bd.mods[0].params.image === id && bd.mods[0].params.size === 0.04, 'saved and opened: the settings are in the file'); }
+  // the worker's job: the same result with the pixels passed as data
+  { const job = await I('mesh/mod-job.js'), arr = fine.toArrays(), m1 = mod({ pattern: 'picture', image: 'tabc', size: 0.04 });
+    const out = job.evaluate({ mesh: arr, mods: [m1], refs: [[0, structuredClone({ image: img })]] });
+    const here = MD.evaluate(fine, [m1], { refs: new Map([[0, { image: img }]]) }).mesh.toArrays();
+    ok(out.mesh.p.length === here.p.length && out.mesh.p.every((x, i) => x === here.p[i]) && out.info[0].coarse === false, 'in the worker: the same positions'); }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+  let pass = 0, fail = 0;
+  await run({ ok: (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } }, section: (s) => console.log(s), APP: path.join(root, 'public_html/assets/apps/modelcraft/dev') });
+  console.log(`${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+}

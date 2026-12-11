@@ -488,6 +488,33 @@ section('match', () => {
   ok(bc1.curve.deg === 3 && ['G1', 'G2'].includes(bc1.report.start.cls) && ['G1', 'G2'].includes(bc1.report.end.cls), 'blendCurve G1: cubic, G1 at both ends');
   const bc2 = M.blendCurve(ac, 'end', C.arc([10, 0, 0], [1, 0, 0], [0, 1, 0], 3, 0, 1), 'start', { continuity: 'G2' });
   ok(bc2.report.start.cls === 'G2' && bc2.report.end.cls === 'G2', 'blendCurve G2 between two arcs (curvature taken from both)', [bc2.report.start.dk, bc2.report.end.dk].map(fmt).join(' '));
+  // G3 / G4 blend curves (MW.421): measured arc-length rates of curvature on the built geometry
+  {
+    const arcA = C.arc([0, 0, 0], [1, 0, 0], [0, 1, 0], 2, 0, 1), arcB = C.arc([9, 2, 0], [1, 0, 0], [0, 1, 0], 3.5, 2.2, 3.4);
+    const cv = [[0, 0, 0], [3, 2, 0], [5, 1, 0], [7, 4, 0]];
+    const spA = { deg: 3, knots: [0, 0, 0, 0, 1, 1, 1, 1], cvs: cv, w: null };
+    const spB = { deg: 3, knots: [0, 0, 0, 0, 1, 1, 1, 1], cvs: cv.map(([x, y, z]) => [x + 12, y + 1.5, z]), w: null };
+    const La = C.line([-6, 0, 0], [0, 0, 0]), Lb = C.line([8, 3, 0], [14, 3.5, 0]);
+    const cases = [['line to arc', La, 'end', arcB, 'start'], ['arc to arc', arcA, 'end', arcB, 'start'], ['spline to spline', spA, 'end', spB, 'start']];
+    for (const [name, x, ex, y, ey] of cases) {
+      for (const want of ['G3', 'G4']) {
+        const r = M.blendCurve(x, ex, y, ey, { continuity: want });
+        const rank = { G2: 3, G3: 4, G4: 5 }, w = rank[want];
+        ok(rank[r.report.start.cls] >= w && rank[r.report.end.cls] >= w && r.report.start.gap < 1e-9 && r.report.end.gap < 1e-9 && r.curve.deg === (want === 'G3' ? 7 : 9),
+          'blendCurve ' + want + ' ' + name + ': degree ' + r.curve.deg + ', measured ' + r.report.start.cls + ' / ' + r.report.end.cls, [r.report.start.dk1, r.report.end.dk1, r.report.start.dk2, r.report.end.dk2].map(fmt).join(' '));
+      }
+    }
+    const lineG3 = M.blendCurve(La, 'end', Lb, 'start', { continuity: 'G3' });
+    ok(lineG3.report.start.cls === 'G3' && lineG3.report.end.cls === 'G3' && lineG3.curve.cvs.every((q) => q.every(Number.isFinite)), 'blendCurve G3 between two lines: zero curvature and rates, no division by curvature');
+    const mix = M.blendCurve(arcA, 'end', arcB, 'start', { continuity: ['G4', 'G1'] });
+    ok(mix.curve.deg === 6 && mix.report.start.cls === 'G4' && mix.report.end.cls === 'G1' && mix.report.wantEnds.join() === 'G4,G1', 'blendCurve G4 at one end and G1 at the other: each end reported', mix.report.start.cls + ' / ' + mix.report.end.cls);
+    const g2same = M.blendCurve(arcA, 'end', arcB, 'start', { continuity: ['G2', 'G2'] }), g2one = M.blendCurve(arcA, 'end', arcB, 'start', { continuity: 'G2' });
+    ok(JSON.stringify(g2same.curve) === JSON.stringify(g2one.curve) && g2one.curve.deg === 5, 'blendCurve G2 pair equals the single value, unchanged path');
+    const big = M.blendCurve(arcA, 'end', arcB, 'start', { continuity: 'G3', bulge: [5, 0.01] });
+    ok(big.report.bulgeClamped[0] === 1.6 && big.report.bulgeClamped[1] === 0.4, 'blendCurve G3 clamps the bulge to the stated range');
+    const rv = M.blendCurve(arcB, 'start', arcA, 'end', { continuity: 'G3' });
+    ok(rv.report.start.cls === 'G3' && rv.report.end.cls === 'G3', 'blendCurve G3 with ends given the other way round');
+  }
   // surfaces: a plane patch and a loft that starts near (but not on, nor tangent to) the plane's edge → match G0, G1, G2
   const plane = K.extrude(C.line([0, -5, 0], [0, 0, 0]), [10, 0, 0]).surface;
   const bent = K.loft([F.interpolate([[0, 0.05, 0.1], [5, 0.02, -0.05], [10, 0.0, 0.08]], 2), F.interpolate([[0, 3, 1], [5, 3.2, 1.5], [10, 3, 0.8]], 2), F.interpolate([[0, 5, 4], [5, 5.5, 4], [10, 5, 4.5]], 2)], { degree: 2 }).surface;
@@ -736,6 +763,84 @@ section('foreign-step', () => {
     for (const b of sl) { try { vs.push(NX.solid.mesh(d, b.id, { tol: 0.05 }).report.volume); } catch { /* an open one */ } }
     ok(sl.length === n && vs.length === n && (vol == null || Math.abs(vs.reduce((a, b) => a + b, 0) / n - vol) <= vol * tolF + 1e-9), 'real file ' + f + ': ' + n + ' solid(s), all closed' + (vol ? ', volume ' + vol : ''), vs.map((v) => +v.toFixed(2)).join(','));
   }
+});
+
+// ------------------------------------------------------------------------------------------------ MW.259: rebuild to a tolerance, curves from edges and borders
+section('edges', () => {
+  const far = (c, d, n = 600) => { let m = 0; const [a, b] = C.domain(c); for (let i = 0; i <= n; i++) m = Math.max(m, C.closestParam(d, C.point(c, a + (b - a) * i / n)).d); return m; };
+  const dirAt = (c, u) => V.norm(C.derivs(c, u, 1)[1]);
+  const kept = (c, d, name) => {
+    const a = C.domain(c), b = C.domain(d);
+    ok(V.dist(C.point(c, a[0]), C.point(d, b[0])) < 1e-9 && V.dist(C.point(c, a[1]), C.point(d, b[1])) < 1e-9, name + ': both ends kept');
+    ok(V.dist(dirAt(c, a[0]), dirAt(d, b[0])) < 1e-6 && V.dist(dirAt(c, a[1]), dirAt(d, b[1])) < 1e-6, name + ': both end tangents kept');
+  };
+  // a cubic Bezier refined to 10 control points is that Bezier still: 4 points, exactly
+  const bez = { deg: 3, knots: [0, 0, 0, 0, 1, 1, 1, 1], cvs: [[0, 0, 0], [10, 30, 0], [40, 30, 5], [50, 0, 0]], w: null };
+  const heavy = C.refine(bez, [0.1, 0.25, 0.5, 0.6, 0.8, 0.9]);
+  const r = F.rebuildToTolerance(heavy, 1e-6);
+  ok(heavy.cvs.length === 10 && r.points === 4 && r.maxDeviation < 1e-9, 'redundant knots: back to the 4 control points', r && r.points + ' / ' + r.maxDeviation);
+  // through 40 points of an arc of radius 100 over 1.2 rad
+  const pts = Array.from({ length: 40 }, (_, i) => { const t = 0.3 + 1.2 * i / 39; return [100 * Math.cos(t), 100 * Math.sin(t), 0]; });
+  const c40 = F.interpolate(pts, 3);
+  for (const tol of [0.5, 0.05, 0.001]) {
+    const q = F.rebuildToTolerance(c40, tol);
+    ok(q && q.points < 12 && q.maxDeviation <= tol && far(c40, q.curve) <= tol && far(q.curve, c40) <= tol, '40-point arc within ' + tol + ' mm: ' + (q && q.points) + ' points', q && String(q.maxDeviation));
+    kept(c40, q.curve, 'arc ' + tol);
+  }
+  const wave = F.interpolate(Array.from({ length: 80 }, (_, i) => [i, 10 * Math.sin(i / 8), 2 * Math.cos(i / 11)]), 3);
+  const w = F.rebuildToTolerance(wave, 0.02);
+  ok(w && w.points < 40 && far(wave, w.curve) <= 0.02, 'a space wave of 80 points within 0.02 mm', w && String(w.points));
+  const sq = C.join([C.line([0, 0, 0], [10, 0, 0]), C.refine(C.line([10, 0, 0], [10, 10, 0]), [0.3, 0.7])], 1e-9);
+  const sr = F.rebuildToTolerance(sq, 0.01);
+  ok(sr && sr.points === 3 && V.dist(sr.curve.cvs[1], [10, 0, 0]) < 1e-9 && sr.maxDeviation < 1e-9, 'a corner is kept while spare points go', sr && String(sr.points));
+  const corner = F.curveFromPolyline([[0, 0, 0], [4, 0, 0], [10, 0, 0], [10, 5, 0], [10, 10, 0]], 0.01);
+  ok(corner.curve.cvs.length === 3 && corner.maxDeviation < 1e-9, 'points round a corner: two straight runs', String(corner.maxDeviation));
+  ok(F.rebuildToTolerance(C.line([0, 0, 0], [5, 0, 0]), 0.01) === null, 'a line cannot get smaller');
+  // the exact arc of a circular edge, either way round, and a whole circle
+  const circ = { c: [1, 2, 3], n: [0, 0, 1], r: 5 };
+  const onC = (c, rr) => { const [a, b] = C.domain(c); let m = 0; for (let i = 0; i <= 50; i++) { const p = C.point(c, a + (b - a) * i / 50); m = Math.max(m, Math.abs(Math.hypot(p[0] - 1, p[1] - 2) - rr), Math.abs(p[2] - 3)); } return m; };
+  for (const [mid, len] of [[[1 + 5 / Math.SQRT2, 2 + 5 / Math.SQRT2, 3], Math.PI / 2], [[1 - 5 / Math.SQRT2, 2 - 5 / Math.SQRT2, 3], 1.5 * Math.PI]]) {
+    const a = C.arcOnCircle(circ, [6, 2, 3], mid, [1, 7, 3]);
+    ok(onC(a, 5) < 1e-12 && V.dist(C.endsOf(a).end, [1, 7, 3]) < 1e-12 && Math.abs(C.arcLength(a) - 5 * len) < 1e-8, 'exact arc, ' + (len * 180 / Math.PI) + ' degrees');
+  }
+  const full = C.arcOnCircle(circ, [6, 2, 3], [-4, 2, 3], [6, 2, 3], true);
+  ok(onC(full, 5) < 1e-12 && Math.abs(C.arcLength(full) - 10 * Math.PI) < 1e-8, 'a closed circular edge is the exact circle');
+  // curve.edges: a block's top face with a round hole (as a host hands it over)
+  const L = (a, b) => ({ type: 'line', a, b });
+  const rect = [L([0, 0, 0], [40, 0, 0]), L([40, 30, 0], [40, 0, 0]), L([0, 30, 0], [40, 30, 0]), L([0, 0, 0], [0, 30, 0])];
+  const rim = { type: 'circle', circ: { c: [20, 15, 0], n: [0, 0, 1], r: 5 }, a: [25, 15, 0], at: [15, 15, 0], b: [25, 15, 0], closed: true };
+  let g = T.run(Dc.newDoc(), 'curve.edges', {}, { edges: { edges: [rect[0], rim] } });
+  ok(g.ids.length === 2 && g.report.edges.radii[0] === 5 && Dc.item(g.doc, g.ids[0]).curve.deg === 1 && !!Dc.item(g.doc, g.ids[1]).curve.w, 'an edge and a rim: a line and an exact circle');
+  g = T.run(Dc.newDoc(), 'curve.edges', {}, { edges: { faces: [{ flat: true, edges: [...rect, rim] }] } });
+  ok(g.ids.length === 1 && g.report.edges.closed === 1 && g.report.edges.holesLeft === 1 && Math.abs(C.arcLength(Dc.item(g.doc, g.ids[0]).curve) - 140) < 1e-9, "a face's outer border: one closed curve of 140 mm");
+  g = T.run(Dc.newDoc(), 'curve.edges', { holes: true }, { edges: { faces: [{ flat: true, edges: [...rect, rim] }] } });
+  ok(g.ids.length === 2 && g.report.edges.closed === 2, 'holes too: the border and the rim');
+  const curved = C.tessellate(c40, { tol: 0.002 }).points;
+  g = T.run(Dc.newDoc(), 'curve.edges', { tol: 0.01 }, { edges: { edges: [{ type: 'curve', points: curved }] } });
+  ok(g.report.edges.fitted === 1 && g.report.edges.maxDeviation <= 0.01 && F.deviation(Dc.item(g.doc, g.ids[0]).curve, curved).max <= 0.01, 'a curved edge is fitted through its points within the tolerance');
+  // surfaces: four edges of a loft, the trim loop of a trimmed one, the two rims of a closed one
+  let d = T.run(Dc.newDoc(), 'curve.points', { points: [[0, 0, 0], [50, 10, 0], [100, 0, 0]] }).doc;
+  d = T.run(d, 'curve.points', { points: [[0, 0, 60], [50, -10, 60], [100, 0, 60]] }).doc;
+  const lf = T.run(d, 'surface.loft', { curves: d.items.map((i) => i.id) });
+  g = T.run(lf.doc, 'curve.edges', { surfaces: [lf.ids[0]] });
+  const sf = Dc.item(lf.doc, lf.ids[0]).surface;
+  ok(g.ids.length === 4 && g.ids.every((id, i) => far(Dc.item(g.doc, id).curve, S.edgeCurve(sf, S.EDGES[i]), 40) < 1e-9), 'a loft: four curves on its edges');
+  const tr = T.run(lf.doc, 'surface.trimCircle', { surface: lf.ids[0], u: 0.5, v: 0.5, r: 0.2, hole: true });
+  g = T.run(tr.doc, 'curve.edges', { surfaces: [lf.ids[0]], holes: true, tol: 0.01 });
+  ok(g.ids.length === 5 && g.report.edges.fitted === 1 && g.report.edges.closed === 1, 'a holed surface with Holes too: four edges and the closed hole');
+  const cyl = K.revolve(C.line([10, 0, 0], [10, 0, 20]), [0, 0, 0], [0, 0, 1], 2 * Math.PI).surface;
+  const cd = Dc.add(Dc.newDoc(), 'surface', cyl);
+  g = T.run(cd.doc, 'curve.edges', { surfaces: [cd.id] });
+  ok(g.ids.length === 2 && g.report.edges.closed === 2, 'a closed surface: its two rims, not its seam');
+  let code = '';
+  try { T.run(Dc.newDoc(), 'curve.edges', {}); } catch (e) { code = e.code; }
+  ok(code === 'nurbs.err.edges_none', 'nothing picked: said in words');
+  const made = T.run(Dc.newDoc(), 'curve.points', { points: pts });
+  const rb = T.run(made.doc, 'curve.rebuild', { curves: made.ids, method: 'tolerance', tol: 0.05 });
+  ok(rb.report.rebuild.points < 12 && rb.report.rebuild.was === 40 && rb.report.rebuild.deviation <= 0.05, 'Rebuild curve to a tolerance: points and distance reported', JSON.stringify(rb.report.rebuild));
+  try { code = ''; T.run(rb.doc, 'curve.rebuild', { curves: made.ids, method: 'tolerance', tol: 1e-6 }); } catch (e) { code = e.code; }
+  ok(code === 'nurbs.err.rebuild_tol', 'nothing smaller within the tolerance: refused, curve unchanged', code);
+  ok(T.run(made.doc, 'curve.rebuild', { curves: made.ids, count: 6 }).report.rebuild.points === 6, 'Rebuild curve by count as before');
 });
 
 // ------------------------------------------------------------------------------------------------ copies

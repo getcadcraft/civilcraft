@@ -138,9 +138,9 @@ try {
   await page.waitForFunction(() => window.civilcraft.project.state.alignments[0].corridor.regions?.length === 1);
   let st = await S();
   ok(await undoN() === u0 + 1 && st.templates.length === 4, 'Build from templates by station: one undo step, the two-lanes and daylight examples copied in');
-  await page.waitForSelector('[data-tpl-add-pick="R0"]');
-  await page.selectOption('[data-tpl-add-pick="R0"]', curbId);
-  await page.click('[data-tpl-add="R0"]');
+  await page.waitForSelector('[data-tpl-add="R0"]');
+  await page.click('[data-tpl-add="R0"]');   // 1209 (s-2564): Add shows the list of templates, a click on one adds it
+  await page.click(`[data-tpl-add-pick="R0"] [data-tpl-add-tpl="${curbId}"]`);
   await page.waitForFunction(() => window.civilcraft.project.state.alignments[0].corridor.regions[0].R.uses.length === 2);
   const g1 = await page.evaluate(() => { const it = window.civilcraft.project.graded().items.find((x) => x.id === 'a1'); const s = it.sections.find((q) => q.sta === 100); return { R: s.det.R.map((q) => q.code + ':' + Math.abs(q.y).toFixed(3) + ':' + q.z.toFixed(3)), L: s.det.L.map((q) => q.code) }; });
   ok(g1.R.includes('FL:14.500:102.560') && !g1.L.includes('FL'), 'the curb on the right only: flowline at 12 + 2.5 = 14.5 ft, z 102.76 − 0.20 = 102.56; the left untouched', g1);

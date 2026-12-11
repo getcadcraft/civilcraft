@@ -19,19 +19,20 @@ function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) { if (k === 'className') n.className = v; else if (k.startsWith('on')) n[k] = v; else if (v !== false && v !== null && v !== undefined) n.setAttribute(k, v === true ? '' : String(v)); }
   for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c);
+  if (tag === 'select' || tag === 'textarea' || (tag === 'input' && !/^(checkbox|radio|range|file|color|hidden|button|submit)$/.test(n.type))) n.classList.add('field-cc');
   return n;
 }
 const sv = (name, attrs = {}) => { const n = document.createElementNS(NS, name); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v)); return n; };
 const CSS = `
 .robotcell-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:.6rem;font-size:.9em;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .robotcell-panel p{white-space:normal;margin:.2rem 0}
-.robotcell-panel details{border:1px solid var(--line,#7a8796);border-radius:4px;padding:.3rem .5rem}
+.robotcell-panel details{padding:.3rem 0}
 .robotcell-panel summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:.5rem}
 .robotcell-panel summary::-webkit-details-marker{display:none}
 .robotcell-panel summary .bi{transition:transform .12s}
 .robotcell-panel details[open]>summary .bi{transform:rotate(90deg)}
-.robotcell-panel input,.robotcell-panel select,.robotcell-panel textarea{background:#fff;color:#111;border:1px solid #9aa5b1;border-radius:3px;padding:.15rem .3rem;box-sizing:border-box;max-width:100%;font-size:inherit}
-.robotcell-panel textarea{width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;resize:vertical;white-space:pre;overflow:auto}
+.robotcell-panel input,.robotcell-panel select,.robotcell-panel textarea{box-sizing:border-box;max-width:100%}
+.robotcell-panel textarea{width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;resize:vertical;white-space:pre;overflow:auto}
 .robotcell-row{display:flex;flex-wrap:wrap;gap:.35rem;margin:.3rem 0;align-items:center}
 .robotcell-note{margin:.2rem 0;font-size:.85em;opacity:.9}
 .robotcell-warn{color:#b45309}.robotcell-err{color:#b91c1c}.robotcell-ok{color:#15803d}
@@ -83,7 +84,7 @@ export function mountPanel(root, host) {
   const say = (s) => { lastStatus = s; status.textContent = s; };
   const fold = (id, open, ...kids) => el('details', { open, 'data-robotcell-sec': id }, el('summary', {}, el('span', {}, t('robotcell.sec.' + id)), el('i', { className: 'bi bi-chevron-right', 'aria-hidden': 'true' })), ...kids);
   // i18n-ignore: CSS class names of the icon font
-  const btn = (id, label, onclick, icon) => el('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary', 'data-robotcell-act': id, onclick }, icon ? el('i', { className: 'bi bi-' + icon + ' me-1', 'aria-hidden': 'true' }) : null, label);
+  const btn = (id, label, onclick, icon) => el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-robotcell-act': id, onclick }, icon ? el('i', { className: 'bi bi-' + icon + ' me-1', 'aria-hidden': 'true' }) : null, label);
 
   const cellInfo = el('div', { 'data-robotcell': 'cell' }), obstBody = el('tbody'), views = el('div', { className: 'robotcell-views', 'data-robotcell': 'views' });
   const slider = el('input', { type: 'range', min: 0, max: 1, step: 0.01, value: 0, 'aria-label': t('robotcell.scrub'), style: 'width:100%', 'data-robotcell': 'scrub' }), scrubInfo = el('p', { className: 'robotcell-note', 'data-robotcell': 'scrub-info' });
@@ -200,7 +201,7 @@ export function mountPanel(root, host) {
       el('h6', {}, t('robotcell.obst.title')), el('div', { className: 'robotcell-scroll' }, el('table', { className: 'robotcell-table' }, el('thead', {}, el('tr', {}, ...['name', 'centre', 'size'].map((k) => el('th', {}, t('robotcell.obst.col.' + k))), el('th', {}))), obstBody)),
       el('div', { className: 'robotcell-row' }, num('name', 'box1', ''), ...['x', 'y', 'z'].map((k) => num(k, 0)), ...['sx', 'sy', 'sz'].map((k) => num(k, 0.2)), btn('obst-add', t('robotcell.obst.add'), () => addBox({ name: boxIn.name.value.trim(), x: boxIn.x.value, y: boxIn.y.value, z: boxIn.z.value, sx: boxIn.sx.value, sy: boxIn.sy.value, sz: boxIn.sz.value }), 'plus-lg')),
       el('p', { className: 'robotcell-note' }, t('robotcell.obst.help')),
-      el('div', { className: 'robotcell-row' }, btn('sample', t('robotcell.sample'), loadSample, 'box'), el('label', { className: 'btn btn-sm btn-outline-secondary mb-0' }, el('i', { className: 'bi bi-folder2-open me-1', 'aria-hidden': 'true' }), t('robotcell.file.open'), el('input', { type: 'file', multiple: true, accept: '.urdf,.xml,.stl', style: 'display:none', 'data-robotcell': 'file', onchange: (e) => { readFiles([...e.target.files]); e.target.value = ''; } }))),
+      el('div', { className: 'robotcell-row' }, btn('sample', t('robotcell.sample'), loadSample, 'box'), el('label', { className: 'btn-line btn-xs-cc mb-0' }, el('i', { className: 'bi bi-folder2-open me-1', 'aria-hidden': 'true' }), t('robotcell.file.open'), el('input', { type: 'file', multiple: true, accept: '.urdf,.xml,.stl', style: 'display:none', 'data-robotcell': 'file', onchange: (e) => { readFiles([...e.target.files]); e.target.value = ''; } }))),
       el('p', { className: 'robotcell-note' }, t('robotcell.file.help'))),
     fold('program', true, el('p', { className: 'robotcell-note' }, t('robotcell.program.help')), progTa,
       el('div', { className: 'robotcell-row' }, btn('analyze', t('robotcell.analyze'), analyze, 'check2-circle'), btn('ex-ok', t('robotcell.example.ok'), () => { progTa.value = SAMPLE_PROGRAM; analysis = null; say(t('robotcell.example.loaded')); }, 'file-earmark-text'), btn('ex-bad', t('robotcell.example.hit'), () => { progTa.value = SAMPLE_COLLIDING; analysis = null; say(t('robotcell.example.loaded')); }, 'exclamation-triangle')),

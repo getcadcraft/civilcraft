@@ -12,12 +12,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export async function inputMode({ APP, ROOT }) {
-  const IP = await import(path.join(ROOT, 'public_html/assets/js/app-input.js'));   // the shell's engine (IP.2)
+  const IP = await import(path.join(ROOT, 'public_html/assets/scripts/app-input.js'));   // the shell's engine (IP.2)
   const { COMMANDS, STYLES, STYLE_ORDER, GROUPS } = await import(path.join(APP, 'input-bimcraft.js'));
   const M = await import(path.join(APP, 'input-mouse.js'));
   const en = JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8'));
   const ui = fs.readFileSync(path.join(APP, 'ui.inc'), 'utf8');
-  const bar = fs.readFileSync(path.join(ROOT, 'public_html/core/components/app-bar.inc'), 'utf8');
+  const bar = fs.readFileSync(path.join(ROOT, 'public_html/assets/layouts/elements/app-bar.inc'), 'utf8');
   let good = 0, bad = 0;
   const ok = (c, m) => { if (c) good++; else bad++; if (!c || process.argv.includes('--verbose')) console.log((c ? '  ok   ' : '  FAIL ') + m); };
   const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), m + (JSON.stringify(a) === JSON.stringify(b) ? '' : ' — got ' + JSON.stringify(a)));

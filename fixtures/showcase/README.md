@@ -282,3 +282,6 @@ without `--force`. All CC0, ours, made up to show the tools (not engineered desi
   `node tools/bimcraft-test/make-hillside-ranch.mjs` (keeps an existing file; `--force` makes it again). A copy is served at
   `/lab-files/hillside-ranch.ifc`; `/lab/bimcraft?open=hillside-ranch.ifc` opens it (lab only). Shots: viewer direction (-0.6, 0.35, -1)
   for the street side, (0.7, 0.35, 1) or (1, 0.12, 0.15) for the slope and the stepped foundation.
+- `detailcraft-erection-tower.detailcraft.json` and `detailcraft-erection-tower-movie.html` (DetailCraft, 2026-12-06, showcase loops; CC0): a made-up
+  three-storey frame, 5 × 3 bays, braced end bays, one example crane (made-up chart): 198 lifts. Made once by
+  `tools/detailcraft-test/make-erection-tower-showcase.mjs`.

@@ -155,7 +155,7 @@ export function optimizeGroups(list, opts = {}) {
   return { groups: out, bars_n: out.reduce((a, g) => a + g.bars_n, 0), pieceLength, stockLength, waste: r6(stockLength - pieceLength), wastePct: stockLength ? Math.round((1 - pieceLength / stockLength) * 10000) / 100 : 0 };
 }
 
-const cell = (v) => { const s = String(v ?? ''); return /[",\r\n]/.test(s) || /^[=+\-@]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const cell = (v) => { const s = String(v ?? ''), g = /^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s) ? "'" + s : s; return /[",\r\n]/.test(s) || /^[=+\-@\t\r]/.test(s) ? '"' + g.replace(/"/g, '""') + '"' : g; };
 export function barsCsv(result, { head = {} } = {}) {
   const cols = ['group', 'bar', 'stock', 'piece', 'length', 'cut1', 'cut2', 'position'];
   const lines = [cols.map((c) => cell(head[c] ?? c)).join(',')];

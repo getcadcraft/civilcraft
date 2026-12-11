@@ -31,6 +31,5 @@
 .cv-pl-profile .cv-profile-bar .cv-select { width: auto; min-width: 9rem; flex: 0 0 auto; }
 .cv-pl-prof-at { position: absolute; top: .25rem; right: .5rem; max-width: calc(100% - 4.5rem); padding: .1rem .4rem; font-size: .75rem; color: var(--ink); background: var(--sheet-2); border: var(--pen-1) solid var(--line); border-radius: var(--radius); pointer-events: none; }
 .cv-pl-prof-at:empty { display: none; }
-.cv-pl-profile [data-pl-prof-measure][aria-pressed="true"] { background: var(--action); border-color: var(--action); color: var(--on-action); }
 .cv-pl-clr { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .5rem; min-width: 0; }
 .cv-pl-clr .cv-select { flex: 1 1 8rem; min-width: 0; }

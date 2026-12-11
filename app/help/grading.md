@@ -77,7 +77,7 @@ A pad with a problem is left out of the proposed surface and the volumes until i
 
 ## See the result
 
-1. In the project browser, under **Surfaces**, click {{ui:Proposed (graded)}}. (In the classic layout, set **Surface** to it under **Display**.)
+1. In the project browser, under **Site surfaces**, click {{ui:Proposed (graded)}}. (In the classic layout, set **Surface** to it under **Display**.)
    The contours now run flat across the pad and follow the slopes out to the daylight line.
 2. Move the pointer over the pad: the status bar shows **Ground** and **Graded** elevations.
 3. Read cut and fill under **Earthwork**; see [Earthwork volumes](topic:volumes).

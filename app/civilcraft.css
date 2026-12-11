@@ -41,9 +41,9 @@ summary.cv-tool::-webkit-details-marker { display: none; }
   display: flex; flex-direction: column; padding: .25rem 0;
   background: var(--sheet-2); border: var(--pen-2) solid var(--ink); border-radius: var(--radius);
 }
-.cv-menu-list button { font: inherit; font-size: .875rem; font-weight: 500; text-align: left; color: var(--ink); background: none; border: 0; padding: .35rem .8rem; cursor: pointer; }
-.cv-menu-list button:hover:not(:disabled), .cv-menu-list button:focus-visible { background: var(--sheet); text-decoration: underline; outline: none; }
-.cv-menu-list button:disabled { color: var(--ink-2); opacity: .6; cursor: default; }
+.cv-menu-list button:not(.btn-line, .btn-plot) { font: inherit; font-size: .875rem; font-weight: 500; text-align: left; color: var(--ink); background: none; border: 0; padding: .35rem .8rem; cursor: pointer; }
+.cv-menu-list button:not(.btn-line, .btn-plot):hover:not(:disabled), .cv-menu-list button:not(.btn-line, .btn-plot):focus-visible { background: var(--sheet); text-decoration: underline; outline: none; }
+.cv-menu-list button:not(.btn-line, .btn-plot):disabled { color: var(--ink-2); opacity: .6; cursor: default; }
 .cv-menu-list button kbd { margin-left: 1.25rem; float: right; font: inherit; font-size: .75rem; color: var(--ink-2); background: none; border: 0; padding: 0; }
 .cv-menu-list hr { margin: .25rem 0; border: 0; border-top: var(--pen-1) solid var(--line); opacity: 1; }
 .shell-seg.cv-set-seg2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -62,21 +62,12 @@ body.app-shell .sp-tab { bottom: 2.6rem; }
 .cv-h3 { font-size: .875rem; font-weight: 700; margin: .9rem 0 .4rem; }
 .cv-note { color: var(--ink-2); font-size: .875rem; margin: .5rem 0 0; }
 .cv-mt { margin-top: .75rem; }
-.cv-linkbtn { font: inherit; font-weight: 600; color: var(--action); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-.cv-linkbtn:hover { text-decoration-thickness: 2px; }
+/* .cv-linkbtn: the site's link-button (site.css) */
 .cv-links { display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin-top: .5rem; font-size: .875rem; }
-.cv-danger { color: var(--layer-red); }
 
-.cv-input, .cv-select {
-  width: 100%; min-width: 0; font: inherit; font-size: .875rem; font-weight: 500; color: var(--ink);
-  background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); padding: .2rem .4rem;
-  font-variant-numeric: tabular-nums;
-}
 .cv-props .cv-span { grid-column: 1 / -1; }   /* 0.7.1 71.24: a note across both columns */
 .cv-courses { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; padding-left: 1rem; }   /* 0.7.1 71.24: a part's pavement courses */
 .cv-courses .cv-row { flex-wrap: wrap; gap: .25rem; }
-.cv-input:focus, .cv-select:focus { outline: var(--pen-2) solid var(--action); outline-offset: 0; border-color: var(--action); }
-.cv-input[aria-invalid="true"] { border-color: var(--layer-red); }
 .cv-props { display: grid; grid-template-columns: fit-content(48%) minmax(0, 1fr); gap: .35rem .6rem; align-items: center; font-size: .875rem; margin: 0; }
 .cv-props label, .cv-props .k { color: var(--ink-2); font-weight: 500; }
 .cv-props .v { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -100,7 +91,6 @@ body.app-shell .sp-tab { bottom: 2.6rem; }
 .cv-groups th, .cv-table th { text-align: left; font-weight: 600; color: var(--ink-2); padding: .2rem .3rem .2rem 0; border-bottom: var(--pen-1) solid var(--line); }
 .cv-groups td, .cv-table td { padding: .15rem .3rem .15rem 0; border-bottom: var(--pen-1) solid var(--grid); vertical-align: middle; }
 .cv-groups .num, .cv-table .num { text-align: right; }
-.cv-groups select { font-size: .8125rem; padding: .1rem .25rem; }
 .cv-table input { width: 100%; min-width: 2.8rem; font-size: .78rem; padding: .1rem .2rem; }
 .cv-table input[type=number] { appearance: textfield; -moz-appearance: textfield; }
 .cv-table input::-webkit-inner-spin-button, .cv-table input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
@@ -133,6 +123,7 @@ body.app-shell .sp-tab { bottom: 2.6rem; }
 .cv-plainlist { list-style: none; padding: 0; margin: .25rem 0 0; font-size: .875rem; }
 .cv-plainlist li + li { margin-top: .2rem; }
 .cv-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.cv-actions:not(:last-child) { margin-bottom: .6rem; }   /* E2: a button row keeps a gap above the block under it */
 
 /* ---- stage: plan over profile ---- */
 .cv-stage { grid-area: stage; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sheet); }
@@ -192,10 +183,10 @@ body.app-shell .sp-tab { bottom: 2.6rem; }
 .cv-prof-canvas { position: relative; flex: 1 1 auto; min-height: 0; }
 .cv-prof-canvas canvas { touch-action: none; }
 .cv-prof-canvas canvas:focus-visible { outline: var(--pen-3) solid var(--action); outline-offset: -3px; }
-.cv-toggle { font: inherit; font-size: .8125rem; font-weight: 600; padding: .1rem .55rem; color: var(--ink-2); background: transparent; border: var(--pen-1) solid var(--line); border-radius: var(--radius); cursor: pointer; }
-.cv-toggle[aria-pressed="true"] { color: var(--on-action); background: var(--action); border-color: var(--action); }
+summary.cv-toggle { list-style: none; }
+summary.cv-toggle::-webkit-details-marker { display: none; }
 .cv-x { font: inherit; background: none; border: var(--pen-1) solid transparent; border-radius: var(--radius); color: var(--ink); cursor: pointer; padding: .15rem .4rem; }
-.cv-x:hover { border-color: var(--line); }
+.cv-x:not(.btn-icon-cc):hover { border-color: var(--line); }
 
 /* ---- status bar ---- */
 .cv-status { grid-area: status; display: flex; align-items: center; gap: 1.1rem; padding: .25rem 1rem; font-size: .8125rem; background: var(--sheet-2); border-top: var(--pen-1) solid var(--line); min-width: 0; }
@@ -203,31 +194,16 @@ body.app-shell .sp-tab { bottom: 2.6rem; }
 .cv-status-msg { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 auto; text-align: right; }
 
 /* ---- dialogs ---- */
-.cv-dialog { width: min(40rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 0; color: var(--ink); background: var(--sheet-2); border: var(--pen-2) solid var(--ink); border-radius: var(--radius); }
-.cv-dialog::backdrop { background: color-mix(in srgb, var(--ink) 35%, transparent); }
+:is(.cv-dialog, .cv-pcdlg, .cv-tpl-dlg, .cv-wmdlg, .cv-swdlg, .cv-stdlg, .cv-pgdlg, .cv-mtdlg, .cv-gist-dlg, .cv-pl-dlg, .cv-ls-schdlg, .cv-ls-wsdlg, .cv-ls-ptdlg, .cv-tnx) { --btn: var(--layer); }   /* this app's own dialogs: their buttons take the app's color (site.css) */
+.cv-dialog { width: min(40rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 0; }
 .cv-dlg { display: flex; flex-direction: column; max-height: calc(100vh - 2.5rem); }
-.cv-dlg-head, .cv-dlg-foot { display: flex; align-items: center; gap: .75rem; padding: .65rem 1rem; }
-.cv-dlg-head { justify-content: space-between; border-bottom: var(--pen-1) solid var(--line); }
-.cv-dlg-head .cv-h { margin: 0; }
-.cv-dlg-foot { justify-content: flex-end; border-top: var(--pen-1) solid var(--line); flex-wrap: wrap; }
-.cv-dlg-body { padding: .9rem 1rem; overflow: auto; min-height: 0; }
-/* Compact type in every dialog, the shell's Settings size (owner 2026-12-03: "the large font looks unprofessional"): labels and buttons
-   took the page's base size (up to 125% on wide screens) while the fields were smaller. */
-.cv-dialog .cv-dlg-body, .cv-dialog .cv-dlg-foot { font-size: .8125rem; line-height: 1.4; }
+.cv-dlg-head { justify-content: space-between; }
+.cv-dlg-body { overflow: auto; min-height: 0; }
 .cv-dialog .cv-dlg-body > .cv-row { gap: .4rem .5rem; flex-wrap: wrap; margin-bottom: .45rem; }
 .cv-dialog .cv-dlg-body > .cv-row > label { font-weight: 500; white-space: nowrap; }
 .cv-dialog .cv-dlg-body > .cv-row > .cv-input { flex: 1 1 5rem; min-width: 4.5rem; }
 .cv-dialog .cv-dlg-body > .cv-row > .cv-select { flex: 1 1 12rem; width: auto; }
-.cv-dialog .cv-input, .cv-dialog .cv-select, .cv-dialog .cv-props, .cv-dialog .cv-report, .cv-dialog .cv-check, .cv-dialog .cv-dl { font-size: .8125rem; }
-.cv-dialog .cv-note { font-size: .75rem; }
 .cv-dialog .cv-block-label { display: block; margin: .25rem 0 .25rem; }
-.cv-dialog .cv-dlg-foot .btn-sm-cc { min-height: 2rem; padding: .3rem .75rem; font-size: .8125rem; }
-/* One close button size in every dialog's title bar (owner 2026-12-03: "not consistent ... the same universal size"):
-   a 1.5rem square with a .8125rem x (owner: "large and ugly", made smaller), wherever the app drew it; finger-sized on touch screens. */
-.cv-dialog [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.5rem; height: 1.5rem; min-width: 1.5rem; min-height: 1.5rem; padding: 0; margin: 0 -.25rem 0 auto; font-size: .8125rem; line-height: 1; color: var(--ink); background: transparent; border: var(--pen-1) solid transparent; border-radius: var(--radius); cursor: pointer; }
-.cv-dialog [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child):hover { border-color: var(--line); background: var(--sheet); }
-.cv-dialog [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) > .bi { font-size: .8125rem; line-height: 1; }
-@media (pointer: coarse) { .cv-dialog [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) { width: 2.25rem; height: 2.25rem; min-width: 2.25rem; min-height: 2.25rem; } }
 .cv-imp-preview { overflow-x: auto; margin-top: .6rem; }
 .cv-ask { width: min(30rem, calc(100vw - 2rem)); }
 .cv-ask-text { margin: 0; padding: 1rem; }
@@ -257,7 +233,7 @@ body.app-shell .sp-tab { bottom: 2.6rem; }
 .cv3 { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; background: var(--sheet); }
 .cv3[hidden] { display: none; }
 .cv3-bar { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; padding: .3rem .6rem; background: var(--sheet-2); border-bottom: var(--pen-1) solid var(--line); }
-.cv3-sel { width: auto; font-size: .8125rem; padding-top: .1rem; padding-bottom: .1rem; }
+.cv3-sel { width: auto; }
 .cv3-sep { margin-left: auto; font-size: .75rem; font-weight: 600; color: var(--ink-2); }
 .cv3-menu .cv-menu-list { left: 0; right: auto; }
 .cv3-checks { padding: .4rem .8rem; gap: .2rem; }
@@ -344,7 +320,7 @@ body.app-shell .sp-tab { bottom: 2.6rem; }
 .cv-gis-row > .cv-swatch { grid-area: sw; margin: 0; }
 .cv-gis-name { grid-area: name; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cv-gis-count { grid-area: count; color: var(--ink-2); font-size: .8125rem; font-variant-numeric: tabular-nums; }
-.cv-gis-color { grid-area: color; width: auto; font-size: .8125rem; padding-top: .05rem; padding-bottom: .05rem; }
+.cv-gis-color { grid-area: color; width: auto; }
 .cv-gis-menu { grid-area: more; }
 .cv-gis-menu > summary { list-style: none; }
 .cv-gis-menu > summary::-webkit-details-marker { display: none; }
@@ -428,6 +404,14 @@ html.cc-compact .cv-toolhint { left: .5rem; right: 5.75rem; transform: none; max
 /* ---- 0.7 WS.12: the workspace layouts (the shell's engine, assets/css/app-workspace.css; CivilCraft's adapter workspace-civilcraft.js).
    The drawing area is a column (plan, then the profile and section panels): it keeps clear of the blocks the layout puts over it. ---- */
 .cv-stage.ws-stage { padding: calc(var(--ws-st, 0px) + var(--ws-vt, 0px)) var(--ws-sr, 0px) calc(var(--ws-sb, 0px) + var(--ws-vb, 0px)) var(--ws-sl, 0px); }
+/* A non-modal window that has no place of its own (the ones eg-win.js opens: Address to site, ponds, earthwork, solar ...; the measure tools; class cv-inarea) opens INSIDE the drawing area under a layout: in the stage's own cell, below the tab row
+   and above the view bar, never over them, as tall as the room between them at most, its body scrolling inside. workspace-civilcraft.js hands the root the measures
+   (--cv-dlg-t / -l / -r = the bars' sizes round the stage, -h = the room left between them). Placement and size only: the dialog's look is the site's. */
+.cv:has(> .ws-stage) > dialog.cv-inarea[open]:not(:modal) {
+  grid-area: stage; inset: var(--cv-dlg-t, 0px) var(--cv-dlg-r, 0px) auto var(--cv-dlg-l, 0px); margin: .5rem auto 0;
+  max-width: calc(100% - 1rem); max-height: calc(var(--cv-dlg-h, 100vh) - 1rem);
+}
+.cv:has(> .ws-stage) > dialog.cv-inarea[open]:not(:modal) > .cv-dlg { max-height: calc(var(--cv-dlg-h, 100vh) - 1rem - 6px); }
 .ws-statusbar .cv-status { border-top: 0; background: none; padding: 0; }
 .cv-ws-slot { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; }
 .cv-ws-mirror { width: auto; min-width: 6rem; }
@@ -456,8 +440,6 @@ html.cc-compact .cv-toolhint { left: .5rem; right: 5.75rem; transform: none; max
 
 /* Super 0.1: Start from a scan (scan-start-ui.js over lib/scanstart) — the chosen way of placing the sheet reads as chosen */
 .cv-scanin .cv-seg { display: flex; flex-wrap: wrap; gap: .25rem; margin: .25rem 0 .5rem; }
-.cv-scanin [data-scanin-mode-btn][aria-checked="true"] { color: var(--on-action); background: var(--action); border-color: var(--action); }
-.cv-scanin [data-scanin-go]:disabled { opacity: .45; cursor: not-allowed; }
 .cv-scanin-srcs { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
 .cv-scanin-src { flex: 1 1 10rem; flex-direction: column; min-height: 5rem; }
 .cv-scanin-src .bi { font-size: 1.5rem; }
@@ -476,6 +458,10 @@ html.cc-compact .cv-toolhint { left: .5rem; right: 5.75rem; transform: none; max
 .cv-tpl-canvas { display: block; max-width: 100%; background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
 .cv-tpl-draw { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; margin: .5rem 0; }
 .cv-tpl-draw .cv-note { flex: 1 1 14rem; margin: 0; }
+.cv-co-fold { margin: .6rem 0 .2rem; }
+.cv-co-fold > summary.cv-co-fold-sum { margin: 0; padding-top: .3rem; padding-bottom: .3rem; }
+.cv-sta-field { display: inline-flex; align-items: center; gap: .25rem; max-width: 100%; }
+.cv-tpl-addlist { display: flex; flex-wrap: wrap; gap: .3rem; margin: .3rem 0; }
 .cv-tpl-region { border: var(--pen-1) solid var(--line); border-radius: var(--radius); padding: .5rem .6rem; margin: .5rem 0; }
 .cv-tpl-side { margin-top: .5rem; padding-top: .4rem; border-top: var(--pen-1) dashed var(--line); }
 .cv-tpl-use { flex-wrap: wrap; gap: .3rem; margin: .2rem 0; }
@@ -500,6 +486,8 @@ html.cc-compact .cv-toolhint { left: .5rem; right: 5.75rem; transform: none; max
 
 /* 0.9 SU.1080 round 2: attribute table (gis-table-ui.js) and symbology by attribute (gis-symbology-ui.js) */
 .cv-gist-dlg { position: fixed; z-index: 40; inset: auto 1rem 1rem auto; margin: 0; width: min(52rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem); max-height: calc(100vh - 7rem); overflow: auto; }
+/* Under a layout the table is one of the in-area windows (class cv-inarea, above): in the drawing area's own cell, never over the ribbon, the panels, the view bar or the status bar. Only the page without a layout keeps the corner place above. */
+.cv:has(> .ws-stage) > dialog.cv-gist-dlg.cv-inarea[open]:not(:modal) { position: absolute; }
 .cv-gist-dlg .cv-dlg-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
 .cv-gist-dlg .cv-dlg-body > *, .cv-gist-main, .cv-gist-host { min-width: 0; }
 .cv-gist-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
@@ -549,8 +537,6 @@ html.cc-compact .cv-toolhint { left: .5rem; right: 5.75rem; transform: none; max
 .cv3-sun .cv-row { align-items: flex-end; gap: .6rem; }
 .cv3-sun .cv-input, .cv3-sun .cv-select { width: 100%; box-sizing: border-box; }
 .cv3-sun-actions { justify-content: flex-end; gap: .5rem; margin-top: .5rem; }
-.cv-menu-list .cv3-sun-actions button { text-align: center; border: var(--pen-1) solid var(--line); border-radius: 4px; padding: .3rem .9rem; }
-.cv-menu-list .cv3-sun-actions .cv3-sun-apply { font-weight: 600; border-color: var(--action); color: var(--action); }
 
 
 /* split tiles (split-menu.js): the icon runs the tool, the edge with the arrow opens the menu */
@@ -569,8 +555,7 @@ summary.cv-tool { position: relative; }
 /* CV.3 (#1534): PVI table pick buttons, slope + lock, and the profile / section cursors */
 .cv-pickcell { white-space: nowrap; }
 .cv-pickcell .cv-input { width: calc(100% - 1.5rem); min-width: 4.4rem; display: inline-block; vertical-align: middle; }
-.cv-pvipick, .cv-lock { font-size: .8rem; padding: .1rem .25rem; line-height: 1; vertical-align: middle; }
-.cv-pvipick.is-on, .cv-lock.is-on { color: var(--action); background: color-mix(in srgb, var(--action) 14%, transparent); border-radius: .2rem; }
+.cv-pvipick, .cv-lock { vertical-align: middle; }
 .cv-prof-canvas canvas.is-picking, .cv-sec.is-picking, canvas.is-measuring { cursor: crosshair; }
 [data-prof], [data-sec] { touch-action: none; }
 .cv-sec-basis { max-width: 12rem; }
@@ -619,7 +604,6 @@ summary.cv-tool { position: relative; }
 /* FX.776: the shell turns every fold's summary into a one-line block that is cut with an ellipsis (app-shell.css). A terrain's row holds a rename box and buttons, so it was cut to "..." and
    the typed text vanished. More specific than that rule: the row is a wrapping flex row again (the caret is still the shell's, at the right). */
 .cv-tnx details.cv-tn > summary.cv-tn-sum { display: flex; flex-wrap: wrap; align-items: center; overflow: visible; text-overflow: clip; white-space: normal; padding-right: 1.6rem; }
-.cv-tnx details.cv-tn > summary.cv-tn-sum .cv-input { background: #fff; }   /* form fields are white */
 .cv-tn-sum .cv-x { flex: none; margin-left: auto; position: relative; z-index: 1; }
 .cv-tn-name { margin-right: .3rem; min-width: 0; overflow-wrap: anywhere; }
 .cv-tn-stats.is-error { color: var(--danger, #b3261e); }
@@ -669,7 +653,6 @@ div.cv-tnx { display: block; }   /* the explorer is a panel (role dialog), not a
 .cv-tfx .cv-tf-z, .cv-tfx .cv-tf-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
 .cv-tfx .cv-tf-boxes { grid-template-columns: repeat(4, 1fr); }
 .cv-tfx .cv-tf-objs { display: grid; gap: .3rem; }
-.cv-tfx .cv-tf-objs input[type=search] { background: #fff; }
 .cv-tfx .cv-tf-objlist { max-height: 11rem; overflow: auto; margin: 0; padding: .2rem .35rem; border: var(--pen-1) solid var(--line, #d8d8d8); border-radius: var(--radius); background: #fff; list-style: none; }
 .cv-tfx .cv-tf-objrow { padding: .1rem 0; }
 .cv-tfx .cv-tf-file { cursor: pointer; display: inline-flex; align-items: center; }
@@ -692,7 +675,7 @@ div.cv-tnx { display: block; }   /* the explorer is a panel (role dialog), not a
 .cv-ws-pb-sublabel { display: block; padding: .15rem .35rem; color: var(--ink-2); font-size: .85em; }
 .cv-co-ul { padding-left: 0; }
 .cv-co-row { padding: .35rem 0; border-top: var(--pen-1, 1px) solid var(--line); }
-.cv-co-row .cv-input { background: #fff; min-width: 0; }
+.cv-co-row .cv-input { min-width: 0; }
 .cv-co-sta { width: 7rem; background: #fff; }
 .cv-co-range { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; font-size: .9em; }
 .cv-co-range select { max-width: 100%; }
@@ -701,7 +684,71 @@ div.cv-tnx { display: block; }   /* the explorer is a panel (role dialog), not a
 
 /* FX.801 (s-2347): the point Properties' Pick buttons and the point selection / edit button row */
 .cv-pt-tools { display: flex; flex-wrap: wrap; gap: .25rem; margin: .5rem 0; }
-.cv-pt-tool[aria-pressed="true"] { background: var(--bs-primary, #0d6efd); color: #fff; border-color: var(--bs-primary, #0d6efd); }
 .cv-pt-pickrow { display: flex; align-items: center; gap: .25rem; }
 .cv-pt-pickrow > input { flex: 1 1 auto; min-width: 0; }
 .pg-value > .cv-pick { flex: 0 0 auto; }
+
+/* 0.13 FX.846 (s-2488): the alignment's PI table did not fit the Properties panel: the pick button beside Northing was a full-size button, so
+   Radius, the spiral columns and the remove button sat past the panel's edge behind a hidden scroll bar. Compact boxes and buttons, and a scroll bar you can see. */
+.cv-table .cv-pick { padding: .1rem .25rem; line-height: 1; }
+.cv-pi-table { margin-top: .25rem; }
+.cv-pi-table th, .cv-pi-table td { padding-right: .15rem; }
+.cv-pi-table input { min-width: 0; padding: .1rem .15rem; font-size: .75rem; }
+.cv-pi-table td:nth-child(2) input, .cv-pi-table td:nth-child(3) input { min-width: 2.9rem; }
+.cv-pi-table td:nth-child(4) input { min-width: 2.2rem; }
+.cv-pi-table td:nth-child(n+5) input { min-width: 1.4rem; }
+.cv-pi-table .cv-pick { padding: .05rem .2rem; font-size: .75rem; min-height: 0; height: 1.6rem; }
+.cv-pi-table td .cv-row { gap: .1rem; flex-wrap: nowrap; }
+.cv-pi-table td:first-child { width: 1rem; }
+.cv-pi-table th { font-size: .75rem; }
+.cv-table-wrap { overflow-x: auto; scrollbar-width: thin; scrollbar-gutter: stable; container: cvwrap / inline-size; }
+.cv-table-wrap::-webkit-scrollbar { height: .55rem; }
+.cv-table-wrap::-webkit-scrollbar-thumb { background: var(--line, #8a8a8a); border-radius: .3rem; }
+
+/* 0.13 FX.846 (s-2488): the Profile and Cross sections panels: a drag edge, and Make larger fills the drawing area over the plan */
+.cv-stage { position: relative; }
+.cv-profile { position: relative; }
+.cv-panel-split { position: absolute; left: 0; right: 0; top: -.3rem; height: .6rem; cursor: row-resize; z-index: 4; touch-action: none; }
+.cv-panel-split::after { content: ""; position: absolute; left: 50%; top: .2rem; width: 2.5rem; height: .2rem; margin-left: -1.25rem; border-radius: .1rem; background: var(--line, #8a8a8a); }
+.cv-panel-split:hover::after, .cv-panel-split:focus-visible::after { background: var(--action, #1a56db); }
+.cv-panel-split:focus-visible { outline: var(--pen-2, 2px) solid var(--action, #1a56db); }
+.cv-panel-split[hidden] { display: none; }
+.cv-profile.is-max {
+  position: absolute; z-index: 6; flex: none !important; min-height: 0;
+  inset: calc(var(--ws-st, 0px) + var(--ws-vt, 0px)) var(--ws-sr, 0px) calc(var(--ws-sb, 0px) + var(--ws-vb, 0px)) var(--ws-sl, 0px);
+}
+
+/* 0.13 FX.846 (s-2488): several named profiles per alignment */
+.cv-prof-list { list-style: none; margin: .25rem 0; padding: 0; display: grid; gap: .25rem; }
+.cv-prof-row { display: flex; align-items: center; gap: .25rem; min-width: 0; }
+.cv-prof-row .cv-prof-name { flex: 1 1 auto; min-width: 0; background: #fff; }
+.cv-prof-row .cv-prof-color { flex: 0 0 auto; width: 5.4rem; background-color: #fff; }
+.cv-prof-row.is-active .cv-prof-name { font-weight: 700; }
+.cv-prof-swatch { display: inline-block; width: .7rem; height: .7rem; border-radius: .15rem; vertical-align: -.05rem; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); }
+.cv-prof-chips { display: inline-flex; align-items: center; gap: .25rem; flex-wrap: wrap; }
+.cv-prof-chips[hidden] { display: none; }
+.cv-prof-chip { display: inline-flex; align-items: center; gap: .3rem; padding: .05rem .45rem; font: inherit; font-size: var(--fs-sm, .8125rem); color: var(--ink); background: var(--sheet, #fff); border: var(--pen-1, 1px) solid var(--line, #8a8a8a); border-radius: var(--radius, 3px); cursor: pointer; }
+.cv-prof-chip.is-active { font-weight: 700; border-color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
+.cv-prof-menu { position: fixed; z-index: 1000; min-width: 12rem; max-width: calc(100vw - 8px); padding: .25rem; display: grid; background: var(--sheet-2, #fff); color: var(--ink); border: var(--pen-2, 2px) solid var(--ink); border-radius: var(--radius, 3px); box-shadow: 0 .4rem 1.2rem rgb(0 0 0 / .25); }
+.cv-prof-menu-head { padding: .2rem .5rem; font-weight: 700; border-bottom: var(--pen-1, 1px) solid var(--line, #ccc); margin-bottom: .2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-prof-menu-item { display: flex; align-items: center; gap: .4rem; text-align: left; padding: .3rem .5rem; font: inherit; color: inherit; background: transparent; border: 0; cursor: pointer; }
+.cv-prof-menu-item:hover:not(:disabled), .cv-prof-menu-item:focus-visible { background: color-mix(in srgb, var(--action, #1a56db) 14%, transparent); outline: none; }
+.cv-prof-menu-item:disabled { opacity: .5; cursor: default; }
+
+@container cvwrap (max-width: 17rem) {   /* a narrow Properties panel (docked layouts): tighter boxes, so the table still shows every column */
+  .cv-pi-table input { font-size: .7rem; padding: .1rem .1rem; }
+  .cv-pi-table td:nth-child(2) input, .cv-pi-table td:nth-child(3) input { min-width: 2.4rem; }
+  .cv-pi-table td:nth-child(4) input { min-width: 1.8rem; }
+  .cv-pi-table td:nth-child(n+5) input { min-width: 1.1rem; }
+  .cv-pi-table th, .cv-pi-table td { padding-right: .1rem; font-size: .7rem; }
+  .cv-pi-table .cv-pick { padding: .05rem .1rem; }
+}
+
+/* 0.13 FX.846: Properties in the left panel's palette: the (empty) right panel steps aside (the panel manager's own sizes win once a panel moved) */
+.cv.cv-ws-noright:not(.shell-panels-managed) { grid-template-columns: 16.5rem minmax(0, 1fr) 0; }
+/* 0.13.2 #2598: a corridor target's list with its Pick button beside it */
+.cv-tg-pickrow { display: flex; align-items: center; gap: .25rem; min-width: 0; flex: 1 1 auto; }
+.cv-tg-pickrow > select { flex: 1 1 auto; min-width: 0; }
+.cv-tg-list { display: flex; gap: .25rem; align-items: center; min-width: 0; flex: 1 1 auto; }
+.cv-tg-list > .cv-tg-filter { flex: 0 1 7rem; min-width: 4rem; }
+.cv-tg-list > select { flex: 1 1 auto; min-width: 0; }

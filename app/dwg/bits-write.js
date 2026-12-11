@@ -4,7 +4,7 @@
  *
  * Written from the Open Design Alliance "Open Design Specification for .dwg files" v5.4.1, ch. 2 (bit codes:
  * B BB 3B BS BL BLL BD DD BT BE RC RS RL RD 2RD 3BD MC MS H T TU TV CMC ENC OT) and our own CivilCraft
- * R2000 writer (public_html/assets/apps/civilcraft/dev/dwg-write.js). No code from any other DWG library.
+ * R2000 writer (public_html/assets/apps/civilcraft/0.14/dwg-write.js). No code from any other DWG library.
  *
  * BitWriter writes MSB-first within each byte, as the spec's worked examples show. Every multi-byte raw
  * value inside the bit stream is little-endian. The version (an 'AC10xx' code) decides the forms that differ

@@ -480,10 +480,13 @@ final class Help
     {
         $at = $ctx['where'] . ':' . ($ctx['lineNo'] ?? $ctx['line']);
         self::lintCopy($s, $at, $errors);
+        // Each call has its own marker space (FX.1050): a link's text is inlined again inside this call and may carry this call's markers; with
+        // plain 0, 1, 2 the inner call read them as its own ("Undefined array key 0" and a dropped word in translated help).
+        static $calls = 0; $tag = ++$calls;
         $slots = [];
-        $hold = static function (string $html) use (&$slots): string {
+        $hold = static function (string $html) use (&$slots, $tag): string {
             $slots[] = $html;
-            return "\x01" . (count($slots) - 1) . "\x02";
+            return "\x01" . $tag . ':' . (count($slots) - 1) . "\x02";
         };
         // Code spans first: nothing inside them is markup.
         $s = preg_replace_callback('/`([^`]+)`/', static fn($m) => $hold('<code>' . e($m[1]) . '</code>'), $s);
@@ -500,8 +503,8 @@ final class Help
         $s = preg_replace('/\*\*(.+?)\*\*/s', '<strong>$1</strong>', $s);
         $s = preg_replace('/(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])/s', '<em>$1</em>', $s);
         // Restore held fragments (they may nest: a link's text can hold a token).
-        for ($k = 0; $k < 3 && str_contains($s, "\x01"); $k++) {
-            $s = preg_replace_callback('/\x01(\d+)\x02/', static fn($m) => $slots[(int)$m[1]], $s);
+        for ($k = 0; $k < 3 && str_contains($s, "\x01" . $tag . ':'); $k++) {
+            $s = preg_replace_callback('/\x01' . $tag . ':(\d+)\x02/', static fn($m) => $slots[(int)$m[1]] ?? '', $s);
         }
         return $s;
     }
@@ -634,6 +637,8 @@ final class Help
         $afterFirst = null;   // pictures with no `before` go one after another after the first paragraph, in listed order
         foreach ($map[$scope][$slug] ?? [] as $s) {
             if (($s['alt'] ?? '') === '') continue;
+            // `needs` (a heading id): a picture of lab work stays off a page whose text, from the released build, lacks that heading
+            if (isset($s['needs']) && !str_contains($html, ' id="' . $s['needs'] . '"')) continue;
             $dir = '/assets/help/img/' . self::imgFolder($scope) . '/';
             // "Step 3: ..." captions show the number as the same solid disc the picture carries on its control
             // "Step 3: ..." captions show the number as the same solid disc the picture carries on its control

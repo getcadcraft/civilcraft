@@ -151,6 +151,8 @@ export async function placeAgentsMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
     const names = ['columns_add', 'beams_add', 'footings_add', 'piles_add', 'stair_add', 'roof_add', 'roof_plane_add', 'foundation_add', 'curtain_wall_add', 'ramp_add', 'railing_add', 'mep_run_add', 'equipment_add', 'equipment_kinds_list', 'rooms_list', 'room_set', 'building_elements_list'];
     const win = AG.modelTools({ ed: () => null, apply: async () => null }).map((x) => x.name);
     ok(names.every((n) => win.includes(n)), 'the window\'s list (agents.js modelTools) has all ' + names.length + ' new tools', names.filter((n) => !win.includes(n)).join(','));
+    const cls = AG.modelTools({ ed: () => null, apply: async () => null }).filter((x) => /^classification_/.test(x.name));   // 0.14 MW.517
+    ok(cls.map((x) => x.name + ':' + x.group + ':' + (x.untrusted ? 'untrusted' : 'plain')).join() === 'classification_candidates:read:untrusted,classification_propose:edit:plain,classification_proposals:read:untrusted' && cls.every((x) => !/^addon_/.test(x.name)), 'the three classification tools are in the window\'s list under plain names: two readers marked untrusted, the proposer in group edit');
     const env = createEnv(), defs = headlessTools(env), hl = defs.map((x) => x.name);
     ok(names.every((n) => hl.includes(n)), 'the headless list (CLI and MCP server) has the same ' + names.length, names.filter((n) => !hl.includes(n)).join(','));
     ok(names.every((n) => defs.find((x) => x.name === n).inputSchema.required.includes('doc')), '  … each takes the model handle (doc)');

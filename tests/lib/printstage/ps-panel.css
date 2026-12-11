@@ -7,13 +7,16 @@
 .ps-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .ps-field { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; justify-content: space-between; font-size: .8125rem; }
 .ps-field select, .ps-field input[type=number], .ps-field input[type=text], .ps-field input[type=password] { max-width: 60%; }
-.ps-field textarea { width: 100%; font-family: var(--font-mono, monospace); font-size: .75rem; }
+.ps-field textarea { width: 100%; font-family: var(--font-mono, monospace); }
 .ps-note { margin: 0; color: var(--ink-2, #4c5866); font-size: .8125rem; overflow-wrap: anywhere; }
 .ps-error { margin: 0; color: var(--layer-red, #b3122e); font-size: .8125rem; }
 .ps-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow-y: auto; font-size: .8125rem; }
 .ps-list li { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
 .ps-list li > :first-child { flex: 1; min-width: 0; text-align: start; overflow-wrap: anywhere; }
 .ps-row .ps-search { flex: 1; min-width: 120px; }
+.ps-plates { display: flex; flex-direction: column; gap: 6px; }
+.ps-plate i { margin-inline-start: 4px; color: var(--layer-red, #b3122e); }
+.ps-field input.ps-gap { width: 5.5em; }
 .ps-check { display: flex; gap: 8px; align-items: center; font-size: .8125rem; }
 .ps-send { position: sticky; bottom: -12px; padding-bottom: 12px; background: var(--sheet-2, #fff); }
 .ps-card-top { display: flex; gap: 8px; align-items: center; }

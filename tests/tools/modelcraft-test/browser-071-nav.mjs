@@ -112,6 +112,66 @@ try {
   ok(ang(d2, await dirOf(page)) > 0.05, '71.17: Shift let go: orbiting again in the same drag');
   await page.mouse.up({ button: 'middle' });
 
+  // ---- MW.467: Settings › Orbit about the selection ----
+  await page.evaluate(async () => {   // a second box far to the right; the first box (x 0..4) is the one selected
+    const map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
+    const M = await import(Object.entries(map).find(([k]) => /\/modelcraft\/dev\/model\.js/.test(k))[1]);
+    const mc = window.modelcraft;
+    mc.model.change('box2', (mm) => { const had = new Set(mm.root.faces.keys()); M.addPolygon(mm.root, M.rectPts([20, 0, 0], [1, 0, 0], [0, 1, 0], 4, 3)); M.pushPull(mm.root, [...mm.root.faces.keys()].find((k) => !had.has(k)), 2.5); });
+    mc.cam.fit(mc.model.bbox(), [-0.62, -1, 0.2]); mc.afterHistory();
+  });
+  const sel467 = (left) => page.evaluate((left) => {
+    const mc = window.modelcraft, def = mc.model.root;
+    const fs = [...def.faces.entries()].filter(([, f]) => f.loops.flat().every((v) => (def.verts.get(v)[0] < 10) === left)).map(([id]) => ({ t: 'f', id }));
+    mc.host.setSel(fs); return fs.length;
+  }, left);
+  const setOpt = async (v) => page.evaluate((v) => { const m = window.modelcraft; m.host.setSel(m.host.sel); const el = document.querySelector('[data-app-settings] input[name="mcOrbitSel"]'); el.checked = v; el.dispatchEvent(new Event('change', { bubbles: true })); }, v);
+  await page.keyboard.press('Control+Comma');
+  await page.waitForSelector('[data-app-settings][open]');
+  ok(await page.$eval('[data-app-settings] input[name="mcOrbitSel"]', (n) => !n.checked), 'MW.467: "Orbit about the selection" is off by default');
+  await setOpt(true);
+  ok(await page.evaluate(() => JSON.parse(localStorage.getItem('modelcraft.settings')).orbitSel === true), 'MW.467: the setting is kept in the saved settings');
+  await page.keyboard.press('Escape');
+  ok(await sel467(true) >= 5, 'MW.467: the left box is selected');
+  const C = await page.evaluate(() => { const b = window.modelcraft.tools.selBox(); return b.min.map((x, i) => (x + b.max[i]) / 2); });
+  const drag467 = async (from, steps = 6) => {
+    await page.mouse.move(over.x + from[0], over.y + from[1]); await page.mouse.down({ button: 'middle' });
+    for (let i = 1; i <= steps; i++) await page.mouse.move(over.x + from[0] + i * 12, over.y + from[1] + i * 5);
+    await page.mouse.up({ button: 'middle' });
+  };
+  const right = await scr(page, [22, 0, 1.5]);   // the pointer is over the RIGHT box
+  const c0 = await scr(page, C), e0 = await dirOf(page);
+  await drag467(right);
+  const c1 = await scr(page, C), e1 = await dirOf(page);
+  ok(ang(e0, e1) > 0.1 && Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) < 1, 'MW.467: orbit with the selection on turns about the selected box; its middle stays on screen', `turn ${ang(e0, e1).toFixed(2)} rad, moved ${Math.hypot(c1[0] - c0[0], c1[1] - c0[1]).toFixed(3)} px`);
+  await page.evaluate(() => { const mc = window.modelcraft; mc.host.setSel([]); mc.cam.fit(mc.model.bbox(), [-0.62, -1, 0.2]); mc.view.invalidate(); });
+  const p0 = await scr(page, [22, 0, 1.5]), f0 = await dirOf(page);
+  await drag467(p0);
+  const p1 = await scr(page, [22, 0, 1.5]);
+  ok(ang(f0, await dirOf(page)) > 0.1 && Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) < 1, 'MW.467: selection cleared: orbit is about the point under the pointer again', `turn ${ang(f0, await dirOf(page)).toFixed(2)} rad, moved ${Math.hypot(p1[0] - p0[0], p1[1] - p0[1]).toFixed(3)} px`);
+  await page.keyboard.press('Control+Comma');
+  await page.waitForSelector('[data-app-settings][open]');
+  await setOpt(false);
+  await page.keyboard.press('Escape');
+  await sel467(true);
+  await page.evaluate(() => { const mc = window.modelcraft; mc.cam.fit(mc.model.bbox(), [-0.62, -1, 0.2]); mc.view.invalidate(); });
+  const q0 = await scr(page, [22, 0, 1.5]);
+  await drag467(q0);
+  const q1 = await scr(page, [22, 0, 1.5]);
+  ok(Math.hypot(q1[0] - q0[0], q1[1] - q0[1]) < 1, 'MW.467: setting off: the selection changes nothing, the pointer point stays put', `moved ${Math.hypot(q1[0] - q0[0], q1[1] - q0[1]).toFixed(3)} px`);
+  await page.evaluate(() => { window.modelcraft.host.setSel([]); });
+  await page.keyboard.press('Control+Comma');
+  await page.waitForSelector('[data-app-settings][open]');
+  await setOpt(true);
+  await page.keyboard.press('Escape');
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForFunction(() => window.modelcraft?.model);
+  await page.keyboard.press('Control+Comma');
+  await page.waitForSelector('[data-app-settings][open]');
+  ok(await page.$eval('[data-app-settings] input[name="mcOrbitSel"]', (n) => n.checked), 'MW.467: after a reload the setting is still on');
+  await page.screenshot({ path: path.join(OUT, 'settings-orbit-selection.png') });
+  await setOpt(false);
+  await page.keyboard.press('Escape');
   // ---- 71.12: Faces picked with the mouse gives the keys back to the view ----
   await page.click('[data-style-mode]');
   await page.selectOption('[data-style-mode]', 'wire');

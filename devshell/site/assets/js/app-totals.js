@@ -73,7 +73,7 @@ function boot() {
     const dlg = h('dialog', { class: 'cct-dlg', 'aria-label': T('shell.totals.menu') },
       h('h2', { text: T('shell.totals.title') }),
       ...MEASURES.filter((m) => totals.measures().includes(m)).map((m) => h('label', { class: 'cct-check' }, h('input', { type: 'checkbox', checked: !prefs.off.includes(m), onchange: (e) => { prefs.off = prefs.off.filter((x) => x !== m); if (!e.target.checked) prefs.off.push(m); save(); render(totals.last()); } }), ' ' + T('shell.totals.' + m))),
-      h('button', { type: 'button', class: 'cct-btn', onclick: () => dlg.close() }, T('shell.tools.close')));
+      h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', onclick: () => dlg.close() }, T('shell.tools.close')));
     dlg.addEventListener('close', () => dlg.remove());
     document.body.append(dlg); dlg.showModal();
   }

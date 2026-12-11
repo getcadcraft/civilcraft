@@ -6,6 +6,7 @@
  * (Group off, says why); suppress the folder (volume as by hand), unsuppress; an error inside a folded folder shows the flag; rename, drag
  * a step in and out, Ungroup, Undo each; save and reopen (folders and fold state back; the saved text opens in the released reader's
  * rules: version unchanged, key ignored); the Filter menu (Suppressed, Uses parameter wall, with text, Esc); delete a folder (asks), Undo.
+ * 0.14 MW.257: drag a step by the pointer (drop line, one undo step, refused or failing, folder joins) and the step preview under the pointer.
  *   PC_EXACT=0 node tools/partcraft-test/browser-history-folders.mjs [--state <file>] [--out <dir>]
  */
 import fs from 'node:fs';
@@ -147,6 +148,118 @@ try {
   ok((await pc(() => window.partcraft.part.features.length)) === n0 - 4 && (await folders()) === '[]', 'the four steps and the folder are gone');
   await undo();
   ok((await pc(() => window.partcraft.part.features.length)) === n0 && /"first":"f3"/.test(await folders()), 'Undo brings all back');
+
+  // 6. 0.14 MW.257: drag a step to a new place; point at a step to see the part as that step left it
+  console.log('\n== MW.257 drag to reorder, step preview');
+  const F = h.F;
+  const S = await import(path.join(REPO, 'public_html/assets/apps/partcraft/dev/sketch.js'));
+  const P = await import(path.join(REPO, 'public_html/assets/apps/partcraft/dev/part.js'));
+  const six = (holePlane) => {
+    const part = P.newPart('Six');
+    const sk = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: F.blockSketch().sk });
+    const ex = P.addFeature(part, 'extrude', { sketch: sk.id, op: 'add', end: 'blind', depth: 20 });
+    const hs = S.newSketch();
+    const pt = S.addPoint(hs, 20, 25);
+    S.addConstraint(hs, 'hdistance', ['O', pt], 20); S.addConstraint(hs, 'vdistance', ['O', pt], 25);
+    const sk2 = P.addFeature(part, 'sketch', { plane: holePlane(ex), sketch: hs });
+    const hole = P.addFeature(part, 'hole', { sketch: sk2.id, kind: 'simple', d: 8, through: true });
+    const fil = P.addFeature(part, 'fillet', { edges: [{ faces: [ex.id + '.side:l12', ex.id + '.side:l3'] }], r: 5 });
+    const pat = P.addFeature(part, 'lpattern', { seeds: [hole.id], dir: { kind: 'world', axis: 'x' }, count: 3, spacing: 25 });
+    const cha = P.addFeature(part, 'chamfer', { edges: [{ faces: [ex.id + '.side:l6', ex.id + '.side:l9'] }], d: 4 });
+    return { text: P.toJSON(part), id: { sk: sk.id, ex: ex.id, sk2: sk2.id, hole: hole.id, fil: fil.id, pat: pat.id, cha: cha.id } };
+  };
+  const A = six((ex) => ({ kind: 'face', feature: ex.id, face: 'end' })), id = A.id;
+  await pc((t) => window.partcraft.openText(t, 'Six.partcraft.json'), A.text); await settle();
+  const statuses = () => pc(() => window.partcraft.part.features.map((f) => window.partcraft.regen.results.get(f.id)?.status).join());
+  const undos = () => pc(() => window.partcraft.hist.undoStack.length);
+  const row = (k) => page.locator(`.pc-tree .pc-node[data-id="${k}"]`);
+  ok((await statuses()) === Array(7).fill('ok').join(), 'sketch, extrude, hole (with its sketch), fillet, pattern, chamfer all build: ' + await statuses());
+  /** Drag by the real pointer; `half` is where over the target row it is let go. */
+  const drag = async (from, to, half, before) => {
+    const a = await row(from).boundingBox(), b = await row(to).boundingBox();
+    await page.mouse.move(a.x + 60, a.y + a.height / 2); await page.mouse.down();
+    const y = b.y + b.height * (half === 'top' ? 0.2 : 0.8);
+    await page.mouse.move(b.x + 70, y, { steps: 6 }); await page.mouse.move(b.x + 72, y, { steps: 2 });
+    if (before) await before();
+    await page.mouse.up(); await settle();
+  };
+  const o0 = await order(), n0u = await undos(), vSix = await vol();
+  await drag(id.cha, id.pat, 'top', async () => {
+    const cls = await row(id.pat).evaluate((b) => b.parentElement.className);
+    ok(cls === 'is-drop-before', 'while dragging, a drop line above the pattern: ' + cls);
+    const line = await row(id.pat).evaluate((b) => getComputedStyle(b.parentElement, '::before').height);
+    ok(line === '3px', 'the line is drawn (' + line + ')');
+    await shot('mw257-1-drop-line');
+  });
+  const want1 = [id.sk, id.ex, id.sk2, id.hole, id.fil, id.cha, id.pat].join();
+  ok((await order()) === want1, 'chamfer dropped above the pattern: ' + await order());
+  ok((await undos()) === n0u + 1 && (await statuses()) === Array(7).fill('ok').join(), 'one undo step, everything still builds');
+  ok(/Moved .* up/i.test(await h.statusText()), 'status: ' + await h.statusText());
+  ok((await page.locator('.pc-tree li.is-drop-before, .pc-tree li.is-drop-after').count()) === 0, 'the line is gone after the drop');
+  await undo(); ok((await order()) === o0, 'Undo once puts it back');
+  await drag(id.fil, id.cha, 'bottom');
+  ok((await order()) === [id.sk, id.ex, id.sk2, id.hole, id.pat, id.cha, id.fil].join(), 'bottom half of the last row: the fillet goes to the end');
+  await undo();
+  const n1u = await undos();
+  await drag(id.hole, id.ex, 'top');
+  ok((await order()) === o0 && (await undos()) === n1u && /uses|come first/i.test(await h.statusText()), 'hole above the extrude it cuts: refused, no undo step: ' + await h.statusText());
+  await shot('mw257-2-refused');
+
+  // pointing at a step
+  const preview = () => pc(() => { const o = window.partcraft.view.overlays.get('history-preview'); return o ? o.userData : null; });
+  const away = () => page.mouse.move(900, 500);
+  const point = async (k) => { await away(); const b = await row(k).boundingBox(); await page.mouse.move(b.x + 60, b.y + b.height / 2, { steps: 3 }); };
+  const before = await pc(() => ({ rb: window.partcraft.part.rollback, u: window.partcraft.hist.undoStack.length, r: window.partcraft.hist.redoStack.length, text: window.partcraft.P.toJSON(window.partcraft.part) }));
+  await point(id.ex);
+  ok((await preview()) === null, 'nothing at once');
+  await page.waitForTimeout(900);
+  const pv = await preview();
+  ok(pv && pv.step === id.ex && h.nearRel(pv.volume, 100000, 1e-6) && pv.triangles === 12, 'after resting on the extrude: the plain block, ' + JSON.stringify(pv));
+  ok(pv && pv.volume > vSix && (await vol()) === vSix, `the model is still the finished part (${vSix})`);
+  await shot('mw257-3-preview');
+  await away(); await page.waitForTimeout(100);
+  ok((await preview()) === null, 'gone when the pointer leaves');
+  const after = await pc(() => ({ rb: window.partcraft.part.rollback, u: window.partcraft.hist.undoStack.length, r: window.partcraft.hist.redoStack.length, text: window.partcraft.P.toJSON(window.partcraft.part) }));
+  ok(JSON.stringify(after) === JSON.stringify(before), 'the part, the rollback bar and the undo and redo lists are as before');
+  await point(id.hole); await page.waitForTimeout(900);
+  const ph = await preview();
+  ok(ph && ph.step === id.hole && h.nearRel(ph.volume, 100000 - Math.PI * 16 * 20, 0.01), 'on the hole: the block with one hole, ' + JSON.stringify(ph));
+  await page.keyboard.press('Shift');
+  ok((await preview()) === null, 'a key ends it');
+  await point(id.ex); await page.waitForTimeout(900);
+  await page.mouse.down(); await page.mouse.up(); await settle();
+  ok((await preview()) === null, 'a click ends it');
+  await point(id.sk); await page.waitForTimeout(900);
+  ok((await preview()) === null, 'the first sketch has no solid yet: nothing');
+
+  // the setting
+  await away();
+  const setPreview = async (on) => pc((v) => { const i = document.querySelector('[data-app-settings] input[name="pcStepPreview"]'); i.checked = v; i.dispatchEvent(new Event('change', { bubbles: true })); }, on);
+  ok((await page.locator('[data-app-settings] input[name="pcStepPreview"]').count()) === 1 && (await pc(() => /Show a step when pointing at it/.test(document.querySelector('[data-app-settings]').textContent) && /Nothing is changed/.test(document.querySelector('[data-app-settings]').textContent))), 'Settings has the checkbox, with words that say what it does');
+  await setPreview(false); await point(id.ex); await page.waitForTimeout(900);
+  ok((await preview()) === null && /shows nothing/.test(await h.statusText()), 'switched off: pointing shows nothing');
+  await setPreview(true); await point(id.ex); await page.waitForTimeout(900);
+  ok((await preview())?.step === id.ex, 'switched on again');
+  await away();
+
+  // an allowed move that cannot build there: marked failing by the rebuild
+  const box = (n, op, at, height) => ({ id: n, type: 'shape', kind: 'box', name: op === 'cut' ? 'Pocket' : 'Base', plane: { kind: 'base', name: 'top' }, at, op, length: op === 'cut' ? 5 : 40, width: op === 'cut' ? 5 : 40, height, centred: true });
+  await open({ ...mk(), seq: 3, features: [box('f1', 'add', [0, 0], 10), box('f2', 'cut', [0, 0], 4)] }); await settle();
+  const st0 = await statuses();
+  await drag('f2', 'f1', 'top');
+  const res = await pc(() => window.partcraft.regen.results.get('f2'));
+  ok(st0 === 'ok,ok' && (await order()) === 'f2,f1' && res.status === 'error', `a cut that builds (${st0}) dragged above what it cuts, with nothing tying them: moved, and marked failing: ${res.message}`);
+  ok(await row('f2').evaluate((b) => b.classList.contains('is-error')), 'its row is marked');
+  await shot('mw257-4-failing');
+  await undo(); ok((await statuses()) === 'ok,ok' && (await order()) === 'f1,f2', 'one Undo: it builds again');
+
+  // folders: a drop between two of a folder's steps joins it (six steps, so every row is on screen)
+  await open({ ...mk(), seq: 7, features: mk().features.slice(0, 6), folders: [{ id: 'd1', name: 'Mounting holes', first: 'f2', last: 'f4', open: true }] }); await settle();
+  const inFolder = () => row('f6').evaluate((b) => !!b.closest('.pc-fgroup'));
+  await drag('f6', 'f2', 'bottom');
+  ok((await order()) === 'f1,f2,f6,f3,f4,f5' && (await inFolder()), 'Box6 dropped between Box2 and Box3 is in the folder: ' + await order());
+  await drag('f6', 'f5', 'bottom');
+  ok((await order()) === 'f1,f2,f3,f4,f5,f6' && !(await inFolder()), 'dragged out to the end: out of the folder: ' + await order());
 
   const errs = h.problems.filter((x) => !/429/.test(x));
   ok(errs.length === 0, 'no console errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));

@@ -72,7 +72,7 @@ export function runSlope(geo, slope, units, ground, { search = true, circle = nu
 }
 
 export function runSettlement(geo, s, units) {
-  const b = (geo?.borings || []).find((x) => x.id === s.boring); if (!b) return { problems: [{ code: 'geo.settle.noboring' }] };
+  const b = (geo?.borings || []).find((x) => x.id === s.boring && x.kind !== 'probe'); if (!b) return { problems: [{ code: 'geo.settle.noboring' }] };
   const k = toM(units), layers = b.layers.map((l) => ({ top: (b.z - l.from) * k, bottom: (b.z - l.to) * k, gamma: l.gamma, gammaSat: l.gammaSat, cc: l.cc, cs: l.cs, e0: l.e0, sigmaC: l.sigmaC, es: l.es, nu: l.nu, cv: l.cv }));
   const water = s.water !== null && s.water !== undefined ? (b.z - s.water) * k : b.water !== null ? (b.z - b.water) * k : null;
   const base = layers[0].top + (s.load.depth || 0) * 0;
@@ -189,7 +189,7 @@ export function runClearance(c) {
 
 
 // ------------------------------------------------------------------ the drawing: junctions, striping, signs, crossings and turnouts as plan entities (dxf.js shapes)
-const LAYERS = { 'C-ROAD-EDGE': 'white', 'C-ROAD-MARK-YELLOW': 'yellow', 'C-ROAD-MARK-WHITE': 'white', 'C-ROAD-XWALK': 'cyan', 'C-ROAD-SIGN': 'green', 'C-RAIL-TURNOUT': 'orange', 'C-RAIL-MAIN': 'gray' };
+const LAYERS = { 'C-ROAD-EDGE': 'white', 'C-ROAD-MARK-YELLOW': 'yellow', 'C-ROAD-MARK-WHITE': 'white', 'C-ROAD-XWALK': 'cyan', 'C-ROAD-SIGN': 'green', 'C-RAIL-TURNOUT': 'orange', 'C-RAIL-MAIN': 'gray', 'C-GEO-BORING': 'brown', 'C-GEO-PIT': 'red', 'C-GEO-PROBE': 'blue', 'C-GEO-TEXT': 'white' };   // MW.401: the investigation plan's own layers
 export const DRAWING_LAYERS = Object.entries(LAYERS).map(([name, color]) => ({ name, color }));
 const along = (line, d) => {   // the point and unit direction at distance d along a polyline
   let acc = 0; for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i], l = Math.hypot(b.x - a.x, b.y - a.y); if (l > 0 && (d <= acc + l || i === line.length - 1)) { const u = Math.max(0, Math.min(1, (d - acc) / l)); return { p: { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u }, d: { x: (b.x - a.x) / l, y: (b.y - a.y) / l } }; } acc += l; }
@@ -222,5 +222,22 @@ export function runDrawing(geo, units, lineOf) {
     ents.push({ type: 'poly', layer: 'C-RAIL-TURNOUT', pts: T.centre.map((q) => place(q.x, q.y)), closed: false, elev: 0, of: t.id });
     if (r.straight !== undefined && r.turnout) { /* a crossover: the second turnout is the mirror, drawn from the far track */ }
   }
+  if ((geo?.plans || []).some((p) => p.show !== 'no')) ents.push(...planEntities(geo?.borings || [], units));
   return { entities: ents, notes, layers: DRAWING_LAYERS };
+}
+
+/** The investigation plan as drawing entities (project unit): a circle with a cross, a rectangle, a triangle, each with its name and levels, on layers of their own. */
+export function planEntities(points, units) {
+  const ents = [], r = 1.2 / toM(units);
+  for (const p of points) {
+    const kind = p.kind === 'pit' || p.kind === 'probe' ? p.kind : 'boring', of = p.id, f = (v) => +Number(v).toFixed(2);
+    if (kind === 'pit') ents.push({ type: 'poly', layer: 'C-GEO-PIT', pts: [{ x: p.x - r * 1.3, y: p.y - r * 0.8 }, { x: p.x + r * 1.3, y: p.y - r * 0.8 }, { x: p.x + r * 1.3, y: p.y + r * 0.8 }, { x: p.x - r * 1.3, y: p.y + r * 0.8 }], closed: true, elev: 0, of });
+    else if (kind === 'probe') ents.push({ type: 'poly', layer: 'C-GEO-PROBE', pts: [{ x: p.x, y: p.y + r }, { x: p.x + r, y: p.y - r * 0.8 }, { x: p.x - r, y: p.y - r * 0.8 }], closed: true, elev: 0, of });
+    else {
+      ents.push({ type: 'poly', layer: 'C-GEO-BORING', pts: Array.from({ length: 16 }, (_, i) => ({ x: p.x + r * Math.cos((i * Math.PI) / 8), y: p.y + r * Math.sin((i * Math.PI) / 8) })), closed: true, elev: 0, of },
+        { type: 'poly', layer: 'C-GEO-BORING', pts: [{ x: p.x - r, y: p.y }, { x: p.x + r, y: p.y }], closed: false, elev: 0, of }, { type: 'poly', layer: 'C-GEO-BORING', pts: [{ x: p.x, y: p.y - r }, { x: p.x, y: p.y + r }], closed: false, elev: 0, of });
+    }
+    ents.push({ type: 'text', layer: 'C-GEO-TEXT', x: p.x + r * 1.6, y: p.y, h: 0.6 / toM(units), rot: 0, text: `${p.name} ${f(p.z)} / ${f(p.depth)}`, align: 'left', of });
+  }
+  return ents;
 }

@@ -152,7 +152,7 @@ export function createSwept(ctx) {
     out.push(el('label', { className: 'cv-block-label', for: 'cv-sw-at' }, t('sw.at')), slider, readout);
     show();
     out.push(el('p', { className: 'cv-note' }, t('sw.p.note')));
-    out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', onclick: () => ctx.command('delete') }, el('i', { className: 'bi bi-trash3', 'aria-hidden': 'true' }), ' ', t('fl.props.delete'))));
+    out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => ctx.command('delete') }, t('fl.props.delete'))));
     return out;
   }
 

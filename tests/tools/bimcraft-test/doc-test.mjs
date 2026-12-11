@@ -14,7 +14,7 @@ export async function docChecks({ APP, ROOT, WebIFC, IfcModel, quiet, ed, wallGu
   const { ModelWriter } = await import(path.join(APP, 'model-write.js'));
   const { IfcEditor } = await import(path.join(APP, 'ifc-edit.js'));
   const { propertyIndex } = await import(path.join(APP, 'ifc-props.js'));
-  const { createCalcs } = await import(path.join(ROOT, 'public_html/assets/js/calc.js'));   // FX.615: the calc sheet engine (EG.18), the one the Calculations panel runs
+  const { createCalcs } = await import(path.join(ROOT, 'public_html/assets/scripts/calc.js'));   // FX.615: the calc sheet engine (EG.18), the one the Calculations panel runs
   const W = () => new ModelWriter(ed.W, ed.api, ed.mid);
 
   console.log('== Markdown → blocks');

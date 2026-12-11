@@ -55,7 +55,7 @@ section('Each command on exactly one tab, none lost');
 for (const k of ['ribbon', 'drafting']) {
   const now = new Set(tabsOf(k).flatMap(idsOf));
   ok(BEFORE[k].every((id) => now.has(id)), k + ': no command lost', BEFORE[k].filter((id) => !now.has(id)));
-  const NEWER = ['edit.my-objects', 'surface.offset-alignment'];   // 0.13 PO.3 (civil-13): My objects, in the Edit group, not a discipline tool; 0.13 WB.11: Offset alignment, in the Corridors group
+  const NEWER = ['surface.erosion', 'edit.my-objects', 'surface.offset-alignment', 'surface.points', 'surface.triangles', 'design.alignment-from-line', 'surface.station-offset', 'surface.edit-boundary', 'surface.tin-tri', 'surface.tin-add', 'surface.tin-rm', 'surface.tin-flip', 'surface.tin-line', 'surface.tin-unedit', 'surface.tin-reset', 'surface.surface-volume'];   /* MW.172 */   // 0.13.1 s-2582 / s-2578: Edit boundary, the Edit surface tools and Station and offset input; 0.13 FX.845 (s-2486): Points and Triangles on the Surfaces tab; 0.13 PO.3 (civil-13): My objects, in the Edit group, not a discipline tool; 0.13 WB.11: Offset alignment, in the Corridors group
   ok([...now].every((id) => BEFORE[k].includes(id) || NEWER.includes(id)), k + ': nothing new appears', [...now].filter((id) => !BEFORE[k].includes(id) && !NEWER.includes(id)));
   const reg = new Set(IC.COMMANDS.map((c) => c.id));
   ok([...now].every((id) => reg.has(id)), k + ': every listed id is a registry command');
@@ -69,7 +69,7 @@ for (const k of ['ribbon', 'drafting']) {
 section('What each tab holds');
 const WANT = {
   surfaces: ['surface.breakline', 'surface.boundary', 'surface.terrains', 'surface.terrain-templates', 'surface.surface-merge', 'surface.ground-contours', 'surface.grades', 'surface.measure', 'surface.eg-earthwork', 'surface.eg-progress', 'surface.geo-soil'],
-  site: ['design.pad', 'surface.parking', 'surface.fences', 'surface.ramp', 'surface.feature', 'surface.feature-groups', 'surface.mass', 'surface.mass-options', 'surface.solar', 'surface.eg-site',
+  site: ['design.pad', 'surface.parking', 'surface.fences', 'surface.ramp', 'surface.feature', 'surface.feature-groups', 'surface.erosion', 'surface.mass', 'surface.mass-options', 'surface.solar', 'surface.eg-site',
     'surface.fl-terrain', 'surface.fl-group', 'surface.fl-offset', 'surface.fl-slope', 'surface.fl-long', 'surface.fl-trim', 'surface.fl-extend', 'surface.fl-break', 'surface.fl-join', 'surface.fl-reverse', 'surface.fl-team'],
   corridors: ['surface.corridors', 'surface.corridor-templates', 'surface.geo-road', 'surface.geo-rail', 'surface.eg-route'],
   drainage: ['design.pipe', 'surface.eg-rain', 'surface.eg-pond', 'surface.river', 'surface.utilities', 'surface.util-run', 'surface.water'],

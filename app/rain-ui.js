@@ -107,7 +107,7 @@ export function createRain(ctx) {
       const prog = el('progress', { max: 1, value: 0, hidden: true, 'aria-label': t('eg.rain.progress'), 'data-eg-rain-progress': '' });
       const status = el('p', { className: 'cv-note', 'aria-live': 'polite', 'data-eg-rain-status': '' });
       const runBtn = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-eg-rain-run': '', onclick: () => run() }, el('i', { className: 'bi bi-cloud-rain-heavy', 'aria-hidden': 'true' }), ' ', t('eg.rain.run'));
-      const stopBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', hidden: true, onclick: () => job?.abort() }, t('eg.rain.stop'));
+      const stopBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger', hidden: true, onclick: () => job?.abort() }, t('eg.rain.stop'));
       const out = el('div', { 'data-eg-rain-out': '' });
       kids.push(form, presets, el('div', { className: 'cv-actions' }, runBtn, stopBtn, prog), status, out);
       body.replaceChildren(...kids);
@@ -150,7 +150,7 @@ export function createRain(ctx) {
       lab.textContent = mode === 'play' ? t('eg.rain.at', { min: fixed(frameList[cur].t / 60, 0) }) : t(mode === 'max' ? 'eg.rain.maxmap' : 'eg.rain.endmap');
     };
     slider.addEventListener('input', () => { cur = Number(slider.value); mode = 'play'; viewSel.value = 'play'; draw(); });
-    const viewSel = el('select', { className: 'select-cc cv-input', 'aria-label': t('eg.rain.view') }, el('option', { value: 'play' }, t('eg.rain.v.play')), el('option', { value: 'max' }, t('eg.rain.v.max')), el('option', { value: 'end' }, t('eg.rain.v.end')));
+    const viewSel = el('select', { className: 'cv-select cv-input', 'aria-label': t('eg.rain.view') }, el('option', { value: 'play' }, t('eg.rain.v.play')), el('option', { value: 'max' }, t('eg.rain.v.max')), el('option', { value: 'end' }, t('eg.rain.v.end')));
     viewSel.value = mode; viewSel.addEventListener('change', () => { mode = viewSel.value; S.view = mode; save('eg69', S); draw(); });
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;   // i18n-ignore: media query
     const playBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-eg-rain-play': '' });

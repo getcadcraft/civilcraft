@@ -5,13 +5,14 @@
  *
  * mountPanel(root, host) → { state(), setState(s), run(what), results, unmount() }
  * host = { t(key, vars), storage: { get, set }, download(name, text, type), problems?, actions: [{ id, label, icon, where?, run(ctx) → text | Promise }],
- *          notes?: [text], structure?: () → Promise<{ positions, indices, name? } | null> }       ctx = { state, results, t }
+ *          notes?: [text], structure?: () → Promise<{ positions, indices, name? } | null>, lps? (drawing on the roof, see lps-ui.js) }       ctx = { state, results, t }
  */
 import * as M from './model.js';
 import { CLASSES, CLASS_SOURCE, SOURCES, UNREAD } from './standards.js';
 import { reportMd, reportCsv, exportState, importState, offerBinderPage } from './report.js';
 import { TOOLS as DEPTH_TOOLS, ORDER as DEPTH_ORDER } from './depth.js';
 import { buildTool } from './depth-ui.js';
+import { makeLps } from './lps-ui.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 function el(tag, attrs = {}, ...kids) {
@@ -26,7 +27,7 @@ const icon = (name) => el('i', { className: 'bi bi-' + name, 'aria-hidden': 'tru
 const CSS = `
 .ss-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:.5rem;font-size:.875rem;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .ss-panel p{white-space:normal;margin:.2rem 0}
-.ss-fold{border:1px solid var(--line,#7a8796);border-radius:.375rem;min-width:0;max-width:100%}
+.ss-fold{min-width:0;max-width:100%}
 .ss-fold>.ss-body>*{min-width:0;max-width:100%}
 .ss-fold>.ss-head{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;color:inherit;font-weight:600;padding:.35rem .55rem;text-align:left}
 .ss-fold>.ss-body{padding:.2rem .55rem .55rem;display:grid;gap:.4rem;min-width:0}
@@ -35,8 +36,6 @@ const CSS = `
 .ss-field{display:grid;gap:.1rem;min-width:0;align-content:start;margin:0}
 .ss-field>span{font-size:.8em;opacity:.85;overflow-wrap:anywhere;white-space:normal}
 .ss-check{display:flex;gap:.4rem;align-items:center;margin:0}
-.ss-panel input.form-control,.ss-panel select.form-select{background-color:#fff;color:#111;font-size:.8125rem;padding:.15rem .35rem;min-height:0}
-.ss-panel select.form-select{padding-right:1.6rem}
 .ss-scroll{overflow:auto;max-height:16rem;max-width:100%}
 .ss-table{width:100%;border-collapse:collapse;font-size:.8125rem}
 .ss-table th,.ss-table td{text-align:left;padding:.12rem .3rem;border-bottom:1px solid rgba(128,128,128,.25);vertical-align:middle;white-space:nowrap}
@@ -75,7 +74,7 @@ export function mountPanel(root, host) {
   const tips = [];
   // i18n-ignore: a CSS class prefix and a tooltip option name
   const tip = (node, text) => { node.setAttribute('data-bs-toggle', 'tooltip'); node.setAttribute('data-bs-title', text); node.setAttribute('aria-label', text); try { if (window.bootstrap && window.bootstrap.Tooltip) tips.push(new window.bootstrap.Tooltip(node, { trigger: 'hover focus', container: 'body' })); } catch { /* no tooltips */ } return node; };
-  const button = (id, label, ic, fn, cls = 'btn-outline-secondary') => el('button', { type: 'button', className: 'btn btn-sm ' + cls, 'data-ss-act': id, onclick: fn }, ic ? icon(ic) : null, ic ? ' ' : null, label);
+  const button = (id, label, ic, fn, cls = 'btn-line') => el('button', { type: 'button', className: 'btn-xs-cc ' + cls, 'data-ss-act': id, onclick: fn }, ic ? icon(ic) : null, ic ? ' ' : null, label);
   const aid = () => el('p', { className: 'ss-note ss-warn' }, t('substation.aid'));
   const mark = (key) => el('p', { className: 'ss-note ss-warn', 'data-ss-mark': key }, icon('exclamation-triangle'), ' ', t('substation.mark.' + key));
 
@@ -116,7 +115,7 @@ export function mountPanel(root, host) {
     const [x0, y0, x1, y1] = res.bounds, w = x1 - x0, h = y1 - y0, pad = Math.max(w, h) * 0.12 + 2, lw = Math.max(w, h) / 300;
     const svg = sv('svg', { viewBox: `${x0 - pad} ${-(y1 + pad)} ${w + 2 * pad} ${h + 2 * pad}`, class: 'ss-pic', role: 'img', 'aria-label': t('substation.l.plan') });
     svg.append(sv('rect', { x: x0, y: -y1, width: w, height: h, fill: 'none', stroke: 'currentColor', 'stroke-width': lw * 1.5 }));
-    for (const s of M.terminationsOf(st.lightning)) {
+    for (const s of res.termList || M.terminationsOf(st.lightning)) {
       if (s.x0 === s.x1 && s.y0 === s.y1) svg.append(sv('circle', { cx: s.x0, cy: -s.y0, r: lw * 3, fill: '#2f6fd8' }));
       else svg.append(sv('line', { x1: s.x0, y1: -s.y0, x2: s.x1, y2: -s.y1, stroke: '#2f6fd8', 'stroke-width': lw }));
     }
@@ -134,7 +133,7 @@ export function mountPanel(root, host) {
   function buildLightning(body) {
     const l = lg();
     const hint = el('p', { className: 'ss-note' }, t('substation.l.lede'));
-    const cls = tip(el('label', { className: 'ss-field' }, el('span', {}, t('substation.f.lightning.cls')), (() => { const s = el('select', { className: 'form-select form-select-sm', 'data-ss': 'lightning.cls', onchange: (e) => { l.cls = e.target.value; save(); classLine(); } }, Object.keys(CLASSES).map((c) => el('option', { value: c }, t('substation.class.' + c)))); s.value = l.cls; return s; })()), t('substation.tip.lightning.cls'));
+    const cls = tip(el('label', { className: 'ss-field' }, el('span', {}, t('substation.f.lightning.cls')), (() => { const s = el('select', { className: 'form-select form-select-sm', 'data-ss': 'lightning.cls', onchange: (e) => { l.cls = e.target.value; save(); classLine(); drawing && drawing.refresh(); } }, Object.keys(CLASSES).map((c) => el('option', { value: c }, t('substation.class.' + c)))); s.value = l.cls; return s; })()), t('substation.tip.lightning.cls'));
     const line = el('p', { className: 'ss-note', 'data-ss-classline': '' });
     const classLine = () => { const c = CLASSES[l.cls]; line.textContent = t('substation.l.classline', { r: c.r, mesh: c.mesh, down: c.down, i: c.imin }); };
     classLine();
@@ -149,7 +148,7 @@ export function mountPanel(root, host) {
       tip(el('label', { className: 'ss-field' }, el('span', {}, t('substation.f.lightning.rodLen')), rodLen), t('substation.tip.lightning.rodLen')),
       button('corner-rods', t('substation.l.cornerrods'), 'plus-lg', () => { l.rods = M.cornerRods(l.box, Number(rodLen.value) || 3); save(); buildLightning(body); }),
       button('roof-mesh', t('substation.l.roofmesh'), 'grid-3x3', () => { l.conductors = M.roofMesh(l.box, l.cls); save(); buildLightning(body); }),
-      button('clear-terms', t('substation.l.clearterms'), 'eraser', () => { l.rods = []; l.conductors = []; save(); buildLightning(body); })) : null;
+      button('clear-terms', t('substation.l.clearterms'), 'eraser', () => { l.rods = []; l.conductors = []; save(); buildLightning(body); }, 'btn-line btn-danger')) : null;
     const step = control('lightning', 'step', 'num', l);
     const sepBox = el('div', { className: 'ss-grid' }, [control('lightning.sep', 'n', 'num', l.sep, () => sepOut()), control('lightning.sep', 'material', ['air', 'solid'], l.sep, () => sepOut()), control('lightning.sep', 'l', 'num', l.sep, () => sepOut())]);
     const sepRes = el('p', { className: 'ss-note', 'data-ss-sep': '' });
@@ -158,7 +157,7 @@ export function mountPanel(root, host) {
     fill(body, hint, el('div', { className: 'ss-grid' }, cls, srcSel), line, boxFields, readBtn,
       el('h4', {}, t('substation.l.rods')), editor('rods', ['x', 'y', 'z', 'len'], l.rods, () => ({ x: 0, y: 0, z: l.box.h || 0, len: 3 }), changed),
       el('h4', {}, t('substation.l.conductors')), editor('conductors', ['x0', 'y0', 'z0', 'x1', 'y1', 'z1'], l.conductors, () => ({ x0: 0, y0: 0, z0: l.box.h || 0, x1: 1, y1: 0, z1: l.box.h || 0 }), changed),
-      helpers, el('div', { className: 'ss-grid' }, step), el('div', { className: 'ss-row' }, button('run-lightning', t('substation.l.run'), 'lightning-charge', () => run('lightning'), 'btn-primary')),
+      helpers, el('div', { className: 'ss-grid' }, step), el('div', { className: 'ss-row' }, button('run-lightning', t('substation.l.run'), 'lightning-charge', () => run('lightning'), 'btn-plot')),
       out('lightning'), el('h4', {}, t('substation.l.sepTitle')), sepBox, sepRes);
     drawLightning();
   }
@@ -168,18 +167,18 @@ export function mountPanel(root, host) {
     if (!r.ok) { o.replaceChildren(el('p', { className: 'ss-note ss-err' }, t('substation.bad.' + (r.bad && r.bad[0] || 'input')))); return; }
     const kids = [el('p', { className: 'ss-note ' + (r.protectedSphere ? 'ss-ok' : 'ss-warn'), 'data-ss-summary': 'lightning' }, icon(r.protectedSphere ? 'check-circle' : 'exclamation-triangle'), ' ',
       t(r.protectedSphere ? 'substation.l.safe' : 'substation.l.exposed', { n: r.regions.length, pct: fx(r.fraction * 100, 1), z: fx(r.zMaxExposed, 1), r: fx(r.radius, 0), cls: r.cls })),
-      el('p', { className: 'ss-note' }, t('substation.l.accuracy', { h: fx(r.h, 2) })), plan(r)];
+      el('p', { className: 'ss-note' }, t('substation.l.accuracy', { h: fx(r.h, 2) })), drawing ? el('p', { className: 'ss-note', 'data-ss-terms': r.drawn ? 'drawn' : 'typed' }, t(r.drawn ? 'substation.lps.usedDrawn' : 'substation.lps.usedTyped', { n: r.terms })) : null, plan(r)];
     if (r.regions.length) kids.push(el('h4', {}, t('substation.l.regions')), table([t('substation.col.x'), t('substation.col.y'), t('substation.col.z'), t('substation.col.points')], r.regions.slice(0, 20).map((g) => [fx(g.at[0], 1), fx(g.at[1], 1), fx(g.at[2], 1), String(g.n)])));
     if (r.rodAngles.length) kids.push(el('h4', {}, t('substation.l.angles')), table([t('substation.col.rod'), t('substation.col.height'), t('substation.col.angle')], r.rodAngles.slice(0, 20).map((a, i) => [String(i + 1), fx(a.h, 1), a.a.angle === null ? t('substation.l.noangle') : fx(a.a.angle, 0) + (a.a.interpolated ? ' ' + t('substation.l.interp') : '')])), mark('angleBetween'));
     kids.push(el('p', { className: 'ss-note', 'data-ss-mesh': '' }, t('substation.l.meshline', { a: r.mesh.alongWidth, b: r.mesh.alongLength, m: r.mesh.mesh, down: r.down, per: fx(r.perimeter, 0), dist: r.class.down })), mark('downMin'), mark('rodRadius'), aid());
-    o.replaceChildren(...kids);
+    fill(o, ...kids);
   }
 
   function buildEarthing(body) {
     const e = st.earthing;
     fill(body, el('p', { className: 'ss-note' }, t('substation.e.lede')),
       el('div', { className: 'ss-row' }, button('ex-b1', t('substation.e.exB1'), 'journal-text', () => { st.earthing = M.EXAMPLES.earthingB1(); save(); buildEarthing(body); run('earthing'); }), button('ex-2', t('substation.e.ex2'), 'journal-text', () => { st.earthing = M.EXAMPLES.earthingBaleva(); save(); buildEarthing(body); run('earthing'); })),
-      grid('earthing', F_EARTH, e), el('div', { className: 'ss-row' }, button('run-earthing', t('substation.e.run'), 'calculator', () => run('earthing'), 'btn-primary')), out('earthing'));
+      grid('earthing', F_EARTH, e), el('div', { className: 'ss-row' }, button('run-earthing', t('substation.e.run'), 'calculator', () => run('earthing'), 'btn-plot')), out('earthing'));
     drawEarthing();
   }
   function drawEarthing() {
@@ -207,7 +206,7 @@ export function mountPanel(root, host) {
     const specs = kind === 'rigid' ? F_RIGID : F_FLEX, obj = st[kind];
     fill(body, el('p', { className: 'ss-note' }, t('substation.b.lede')), sel,
       el('div', { className: 'ss-row' }, button('ex-busbar', t('substation.b.example'), 'journal-text', () => { st[kind] = kind === 'rigid' ? M.EXAMPLES.rigidAbb() : M.EXAMPLES.flexibleAbb(); save(); buildBusbar(body); run(kind); })),
-      grid(kind, specs, obj), el('div', { className: 'ss-row' }, button('run-' + kind, t('substation.b.run'), 'calculator', () => run(kind), 'btn-primary')), out('busbar'));
+      grid(kind, specs, obj), el('div', { className: 'ss-row' }, button('run-' + kind, t('substation.b.run'), 'calculator', () => run(kind), 'btn-plot')), out('busbar'));
     drawBusbar();
   }
   function drawBusbar() {
@@ -244,7 +243,10 @@ export function mountPanel(root, host) {
 
   const depthCtx = { t, pfx: 'ss', ns: 'substation', tip, button, say, get, put: (k, v) => put(k, v), download: (...a) => host.download(...a), hasKey: (k) => { try { return t(k) !== k; } catch { return false; } },
     extra: { terrain: host.terrain ? () => host.terrain() : null, gridArea: () => { const e = st.earthing; return Number(e.Lx) * Number(e.Ly) || 0; }, applyRho: (v) => { st.earthing.rho = Math.round(v * 100) / 100; save(); results.earthing = null; if (bodies.earthing && !bodies.earthing.hidden) buildEarthing(bodies.earthing); } } };
-  const SECTIONS = { lightning: buildLightning, earthing: buildEarthing, busbar: buildBusbar, sources: buildSources, ...Object.fromEntries(DEPTH_ORDER.map((id) => [id, (body) => buildTool(DEPTH_TOOLS[id], body, depthCtx)])) };
+  // drawing on the roof (MW.278): only where the host can draw
+  const drawing = host.lps ? makeLps({ t, lps: host.lps, el, fill: (...a) => fill(...a), tip, button, table, say, get, put, download: (...a) => host.download(...a), cls: () => st.lightning.cls,
+    check: () => { st.lightning.source = 'model'; save(); if (!open.has('lightning')) bodies.lightning.parentElement.querySelector('[data-ss-fold="lightning"]').click(); else buildLightning(bodies.lightning); run('lightning'); } }) : null;
+  const SECTIONS = { ...(drawing ? { lps: (body) => drawing.build(body) } : {}), lightning: buildLightning, earthing: buildEarthing, busbar: buildBusbar, sources: buildSources, ...Object.fromEntries(DEPTH_ORDER.map((id) => [id, (body) => buildTool(DEPTH_TOOLS[id], body, depthCtx)])) };
   function fold(id) {
     const body = el('div', { className: 'ss-body', 'data-ss-sec': id, hidden: !open.has(id) }), caret = icon(open.has(id) ? 'chevron-down' : 'chevron-right');
     // i18n-ignore: a CSS class prefix and a tooltip option name
@@ -265,7 +267,11 @@ export function mountPanel(root, host) {
   function run(what) {
     try {
       say(t('substation.status.running'));
-      if (what === 'lightning') { results.lightning = M.runLightning(st, hostModel); drawLightning(); }
+      if (what === 'lightning') {
+        const drawn = drawing && st.lightning.source === 'model' ? drawing.scene() : null;
+        results.lightning = M.runLightning(st, hostModel, drawn); drawLightning();
+        if (drawn && results.lightning.ok) drawing.mark(drawn.data, results.lightning.contacts);
+      }
       else if (what === 'earthing') { results.earthing = M.runEarthing(st); drawEarthing(); }
       else if (what === 'rigid' || what === 'flexible') { results[what] = what === 'rigid' ? M.runRigid(st) : M.runFlexible(st); drawBusbar(); }
       const r = results[what === 'rigid' || what === 'flexible' ? what : what];
@@ -284,9 +290,10 @@ export function mountPanel(root, host) {
     (() => { const inp = el('input', { type: 'file', accept: '.json,application/json', hidden: true, 'data-ss-file': '' }); inp.onchange = async () => { const f = inp.files && inp.files[0]; if (!f) return; const r = importState(await f.text()); inp.value = ''; if (!r.ok) { say(t('substation.file.bad'), 'ss-err'); return; } st = r.state; save(); for (const id of Object.keys(bodies)) if (!bodies[id].hidden) SECTIONS[id](bodies[id]); say(t('substation.file.opened')); }; return el('span', {}, inp, button('open-file', t('substation.file.open'), 'folder2-open', () => inp.click())); })());
   const hostActions = (host.actions || []).length ? el('div', { className: 'ss-row' }, host.actions.map((a) => button(a.id, a.label, a.icon, async () => { try { say(String(await a.run({ state: st, results, t }) || '')); } catch (e) { say(String(e && e.message || e), 'ss-err'); } }))) : null;
   const notes = (host.notes || []).map((n) => el('p', { className: 'ss-note' }, n));
-  root.replaceChildren(el('div', { className: 'ss-panel' }, aid(), ...notes, status, fold('lightning'), fold('earthing'), fold('busbar'), ...DEPTH_ORDER.map(fold), fold('sources'), hostActions, files));
+  root.replaceChildren(el('div', { className: 'ss-panel' }, aid(), ...notes, status, drawing ? fold('lps') : null, fold('lightning'), fold('earthing'), fold('busbar'), ...DEPTH_ORDER.map(fold), fold('sources'), hostActions, files));
   return {
-    state: () => st, results, run,
+    state: () => st, results, run, drawing,
+    modelChanged() { drawing && drawing.refresh(); },
     setState(s) { st = M.clean(s); save(); for (const id of Object.keys(bodies)) if (!bodies[id].hidden) SECTIONS[id](bodies[id]); },
     setModel(m) { hostModel = m; },
     unmount() { try { unoffer(); } catch { /* ok */ } for (const x of tips) { try { x.dispose(); } catch { /* ok */ } } root.replaceChildren(); },

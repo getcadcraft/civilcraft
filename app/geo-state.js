@@ -3,7 +3,7 @@
  * geo-state.js — what the second round-2 CivilCraft session keeps in the project file (0.8 EG.9, EG.10, EG.11, EG.27, EG.28, CV.1), under one key `geo`.
  * Every cleaner takes a file's word for nothing (the file is untrusted): numbers are bounded, text is cut, unknown fields dropped. No DOM, no strings.
  *
- *   geo.borings   [{ id, name, x, y, z, depth, water, layers: […] }]                       geotech.js cleanBoring
+ *   geo.borings   [{ id, name, kind?: pit | probe (absent = boring), x, y, z, depth, water, layers: […], pit: length, width; probe: readings [{d,v}], readingUnit }]   geotech.js cleanBoring
  *   geo.sections  [{ id, name, line: [{x,y}], width }]                                      a line the soil profile and a slope are cut along
  *   geo.slopes    [{ id, name, section, ru, kh, method, water: number | null, surcharge: [{ x0, x1, q }], materials: { unit: { gamma, c, phi, cu } }, floor }]
  *   geo.settles   [{ id, name, boring, load: { q, B, L, depth, at, method }, water }]
@@ -30,6 +30,7 @@ export function cleanGeo(obj, units, id) {
   if (!obj || typeof obj !== 'object') return null;
   const g = {}, has = (k) => g[k] && g[k].length;
   g.borings = arr(obj.borings, (b) => { const c = cleanBoring(b, units); if (c) c.id = id(b?.id, 'bo'); return c; }, 500);
+  g.plans = arr(obj.plans, (p) => (p && typeof p === 'object' ? { id: id(p.id, 'ip'), show: p.show === 'no' ? 'no' : 'yes' } : null), 1);   // MW.401: the investigation plan is on the drawing
   g.sections = arr(obj.sections, (s) => { const line = arr(s?.line, pt, 500); return line.length >= 2 ? { id: id(s.id, 'sx'), name: S(s.name), line, width: N(s.width, 1e9, 0, 1e9) } : null; }, 200);
   g.slopes = arr(obj.slopes, (s) => !s ? null : {
     id: id(s.id, 'sl'), name: S(s.name), section: S(s.section, 20), ru: N(s.ru, 0, 0, 1), kh: N(s.kh, 0, 0, 1), method: s.method === 'ordinary' ? 'ordinary' : 'bishop',

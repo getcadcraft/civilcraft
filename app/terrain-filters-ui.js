@@ -144,7 +144,7 @@ export function createFilters(ctx) {
       el('div', { className: 'cv-grow' }, el('div', { className: 'cv-tn-name' }, f.name), el('div', { className: 'cv-note', 'data-tf-desc': f.id }, describeMatch(f.match, t, fmt, objs())),
         el('div', { className: 'cv-note', 'data-tf-count': f.id }, t('tf.count', { n, count: n }) + (pv ? ' · ' + t('tf.count.new', { n: pv.added, terrain: tn.name }) : ''))),
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tf-edit': f.id, onclick: () => { draft = { id: f.id, name: f.name, match: JSON.parse(JSON.stringify(f.match)) }; render(); } }, t('tf.edit')),
-      el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tf-delete': f.id, 'aria-label': t('tf.delete.of', { name: f.name }), onclick: () => remove(f) }, t('tf.delete')));
+      el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger', 'data-tf-delete': f.id, 'aria-label': t('tf.delete.of', { name: f.name }), onclick: () => remove(f) }, t('tf.delete')));
   }
   function editor() {
     const d = draft, m = d.match;

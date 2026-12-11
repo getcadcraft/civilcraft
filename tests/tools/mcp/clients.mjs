@@ -14,7 +14,11 @@
  *   card(client, env)                    → { title, steps[], paste, test } the copy-paste set-up card
  *   TEST_PROMPT
  *
- * env = { platform: 'win32'|'darwin'|'linux', home, appdata, xdgConfig, path: [dirs on PATH], now }.
+ * env = { platform: 'win32'|'darwin'|'linux', home, appdata, xdgConfig, path: [dirs on PATH], now,
+ *         packagedClaude?: [folders], connectFile?: {path, exists} }.
+ * FX.850: `packagedClaude` = the settings folders of a packaged (MSIX) Claude Desktop that are on this computer (best first); the first
+ * one is used instead of %APPDATA%\Claude. `connectFile.path` = where Studio writes its connection file; it goes into the entry as
+ * CADCRAFT_CONNECT_FILE, so a program that sees another AppData still finds it.
  * io  = { exists(p), read(p) → text, write(p, text), rename(p, q), mkdirp(dir), which(cmd) → path|null, run(cmd, args) → {code, out} }.
  * A client's config file is changed only by adding, replacing or deleting the single `cadcraft` entry; everything else in the
  * file is kept as it was (JSON is parsed and written back with the same indentation; TOML is edited as text, one table).
@@ -61,11 +65,11 @@ export const CLIENTS = [
   { id: 'vscode', name: 'Visual Studio Code', kind: 'editor', format: 'json', key: 'servers', typed: true, unverified: true,
     dirs: { win32: '{appdata}/Code/User', darwin: '{home}/Library/Application Support/Code/User', linux: '{xdgConfig}/Code/User' },
     file: 'mcp.json', install: 'https://code.visualstudio.com' },
-  { id: 'codex', name: 'Codex CLI', kind: 'cli', format: 'toml', unverified: true,
+  { id: 'codex', name: 'OpenAI Codex CLI', kind: 'cli', format: 'toml', unverified: true,
     dirs: { win32: '{home}/.codex', darwin: '{home}/.codex', linux: '{home}/.codex' }, file: 'config.toml', cmd: 'codex', install: 'https://github.com/openai/codex' },
   { id: 'antigravity', name: 'Google Antigravity', kind: 'editor', format: 'json', key: 'mcpServers', unverified: true,
     dirs: { win32: '{home}/.gemini/config', darwin: '{home}/.gemini/config', linux: '{home}/.gemini/config' }, file: 'mcp_config.json', cmd: 'antigravity', install: 'https://antigravity.google' },
-  { id: 'gemini', name: 'Gemini CLI', kind: 'cli', format: 'json', key: 'mcpServers', unverified: true,
+  { id: 'gemini', name: 'Google Gemini CLI', kind: 'cli', format: 'json', key: 'mcpServers', unverified: true,
     dirs: { win32: '{home}/.gemini', darwin: '{home}/.gemini', linux: '{home}/.gemini' }, file: 'settings.json', cmd: 'gemini', install: 'https://github.com/google-gemini/gemini-cli' },
   // OpenCode (GH.20): its own shape, not mcpServers. Settings: ~/.config/opencode/opencode.json, or opencode.jsonc (comments allowed).
   // Written in the long-standing form mcp.<name> = {type:'local', command:[...], enabled:true}, which OpenCode 2 still reads; a file
@@ -76,6 +80,7 @@ export const CLIENTS = [
 
 /** A path template ({home}, {appdata}, {xdgConfig}) on this OS: the folder separators of that OS. Studio's native side holds the same templates (a test compares them). */
 export const resolveDir = (c, env) => {
+  if (c.id === 'claude-desktop' && env.platform === 'win32' && env.packagedClaude && env.packagedClaude.length) return env.packagedClaude[0];
   const t = c.dirs && (c.dirs[env.platform] || c.dirs.linux);
   if (!t) return null;
   const p = t.replace(/\{(home|appdata|xdgConfig)\}/g, (m, k) => env[k]);
@@ -85,7 +90,16 @@ export const resolveDir = (c, env) => {
 export const byId = (id) => CLIENTS.find((c) => c.id === id) || null;
 export const configPath = (c, env) => (c.dirs ? join(env, resolveDir(c, env), c.file) : null);
 
-const entryFor = (c, entry, v2) => (c.shape === 'opencode' ? { type: 'local', command: [entry.command, ...entry.args], ...(v2 ? {} : { enabled: true }) } : c.typed ? { type: 'stdio', ...entry } : { ...entry });
+/** FX.850: the bridge entry with Studio's connection file named in it, when Studio says where that is. Other entries are left alone. */
+export const entryWithFile = (entry, env) => {
+  const file = env && env.connectFile && env.connectFile.path;
+  return file && entry.args.includes('connect') ? { ...entry, env: { ...(entry.env || {}), CADCRAFT_CONNECT_FILE: file } } : entry;
+};
+
+const entryFor = (c, entry, v2) => {
+  if (c.shape !== 'opencode') return c.typed ? { type: 'stdio', ...entry } : { ...entry };
+  return { type: 'local', command: [entry.command, ...entry.args], ...(entry.env ? { environment: entry.env } : {}), ...(v2 ? {} : { enabled: true }) };
+};
 
 /** A settings file's text without // and /* comments and trailing commas (strings are left alone). Only for READING; never written back. */
 export function stripJsonc(text) {
@@ -172,9 +186,10 @@ const has = (c, text) => entryKind(c, text) === 'ours';
 /** The new text of the settings file with CadCraft added or replaced. Throws when the file is not valid (nothing is guessed). */
 export function withEntry(c, text, entry = ENTRY) {
   if (c.format === 'toml') {
-    const block = '[mcp_servers.' + SERVER_NAME + ']\ncommand = ' + JSON.stringify(entry.command) + '\nargs = ' + JSON.stringify(entry.args) + '\n';
+    const env = entry.env ? 'env = { ' + Object.entries(entry.env).map(([k, v]) => k + ' = ' + JSON.stringify(v)).join(', ') + ' }\n' : '';
+    const block = '[mcp_servers.' + SERVER_NAME + ']\ncommand = ' + JSON.stringify(entry.command) + '\nargs = ' + JSON.stringify(entry.args) + '\n' + env;
     const re = new RegExp('^\\[mcp_servers\\.' + SERVER_NAME + '\\][\\s\\S]*?(?=^\\[|(?![\\s\\S]))', 'm');
-    if (re.test(text)) return text.replace(re, block + '\n').replace(/\n{3,}/g, '\n\n');
+    if (re.test(text)) return text.replace(re, () => block + '\n').replace(/\n{3,}/g, '\n\n');
     return (text && !text.endsWith('\n') ? text + '\n' : text) + (text.trim() ? '\n' : '') + block;
   }
   const ind = indentOf(text || '');
@@ -204,7 +219,7 @@ export async function plan(c, env, io, entry = ENTRY) {
   if (c.format === 'cli' && !c.dirs) return { path: null, command: [c.cmd, ...c.addArgs(entry)].join(' '), cli: true };
   const file = await fileFor(c, env, io);
   const before = (await io.exists(file)) ? await io.read(file) : '';
-  const after = withEntry(c, before, entry);
+  const after = withEntry(c, before, entryWithFile(entry, env));
   let kind = null;
   try { kind = entryKind(c, before); } catch { /* withEntry has already accepted the file */ }
   return { path: file, before, after, backup: before ? file + '.cadcraft-backup-' + stamp(env) : null, replaces: kind !== null, otherEntry: kind === 'other' };
@@ -264,7 +279,7 @@ export async function remove(c, env, io) {
 /** The copy-paste card for a client: what to paste, where, how to check, how to undo (generated, so it cannot drift). */
 export function card(c, env = { platform: 'linux', home: '~', appdata: '%APPDATA%', xdgConfig: '~/.config' }) {
   const file = c.dirs ? configPath(c, env) : null;
-  const snippet = c.format === 'toml' ? withEntry(c, '', ENTRY) : c.format === 'cli' && !c.dirs ? [c.cmd, ...c.addArgs()].join(' ') : withEntry(c, '', ENTRY);
+  const snippet = c.format === 'cli' && !c.dirs ? [c.cmd, ...c.addArgs()].join(' ') : withEntry(c, '', entryWithFile(ENTRY, env));
   const steps = c.format === 'cli' && !c.dirs
     ? ['Open a terminal.', 'Run the command below.', 'Start ' + c.name + ' and ask it the test prompt.']
     : ['Open ' + file + ' (it is made if it does not exist; keep anything already in it' + (c.alt ? '; if you use ' + c.alt.join(' or ') + ' instead, open that one' : '') + ').', 'Add the CadCraft entry below (inside "' + (c.key || 'mcp_servers') + '" if the file has one).', c.restart ? 'Restart ' + c.name + ' completely, then ask it the test prompt.' : 'Start ' + c.name + ' and ask it the test prompt.'];

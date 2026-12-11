@@ -416,7 +416,7 @@ export function cutList(layout, { profileOf = () => null } = {}) {
   out.forEach((r, i) => { r.item = i + 1; r.totalKg = Math.round(r.unitKg * r.qty * 100) / 100; });
   return { rows: out, totalKg: Math.round(out.reduce((a, r) => a + r.totalKg, 0) * 10) / 10, count: out.reduce((a, r) => a + r.qty, 0) };
 }
-const csvCell = (v) => { const s = String(v ?? ''); const safe = /^[=+\-@]/.test(s) ? "'" + s : s; return /[",\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe; };
+const csvCell = (v) => { const s = String(v ?? ''); const safe = /^[=+\-@\t\r]/.test(s) ? "'" + s : s; return /[",\r\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe; };
 export function cutListCsv(list) {
   // i18n-ignore: cut-list CSV header, file text
   const head = ['Item', 'Assembly', 'Part', 'Section', 'Length mm', 'Qty', 'Each kg', 'Total kg', 'Note'];

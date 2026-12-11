@@ -171,7 +171,18 @@ one('offset_surface', 'surface', 'Offset surface', [S('surface'), i('distance', 
 one('to_mesh', 'surface', 'Surface to mesh', [S('surface'), i('tolerance', 'number', 0.1, { unit: L, min: 0.001 })], o('out', 'mesh', L),
   (a) => { need(a.tolerance > 0, 'nodes.err.tolerance'); const t = N.surface.tessellate(a.surface, { tol: a.tolerance }); return { positions: Float64Array.from(t.positions), indices: Uint32Array.from(t.indices) }; }, L);
 
+// ---- the Repeat zone (MW.128) ---------------------------------------------------------------------------------------------------
+// A pair of nodes is the loop: no wire runs backwards. The Evaluator (graph.js) runs what lies between them `count` times and feeds the end's
+// inputs back as the start's outputs; neither node has a function of its own. `repeat` above (a value copied into a list) is another thing.
+const SLOTS = [1, 2, 3, 4];
+const carried = () => SLOTS.map((k) => i('value' + k, 'any', null, { en: 'value ' + k }));
+const carriedOut = () => SLOTS.map((k) => o('value' + k, 'any', '', { en: 'value ' + k }));
+const alone = () => fail('nodes.err.zone_alone');
+node('repeat_start', 'loop', 'Repeat zone start', [...carried(), i('count', 'number', 5, { step: 1, min: 0, max: 1000 })], [...carriedOut(), o('pass', 'number')], alone, '', { zone: 'start' });
+node('repeat_end', 'loop', 'Repeat zone end', [...carried(), i('tolerance', 'number', 0, { unit: '*', min: 0 }), i('start', 'text', '', { hidden: true })],
+  [...carriedOut(), ...SLOTS.map((k) => o('all' + k, 'any', '', { list: true, en: 'all ' + k })), o('passes', 'number')], alone, '', { zone: 'end' });
+
 for (const d of SOLID_NODES) LIBRARY.push(d);   // solids and Booleans (0.9 SU.747c): cc-nurbs' own node definitions
 export const BY_ID = Object.freeze(Object.fromEntries(LIBRARY.map((d) => [d.id, d])));
-export const CATEGORIES = Object.freeze(['input', 'math', 'list', 'vector', 'curve', 'transform', 'surface', 'solid']);
+export const CATEGORIES = Object.freeze(['input', 'math', 'list', 'vector', 'curve', 'transform', 'surface', 'solid', 'loop']);
 export { typeOf };

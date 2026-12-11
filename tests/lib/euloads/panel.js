@@ -20,7 +20,7 @@ const CSS = `
 .eul-panel{display:flex;flex-direction:column;gap:.6rem;padding:.25rem .5rem 1rem;font-size:.8125rem}
 .eul-prow{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .5rem;padding:.3rem 0;border-bottom:1px solid var(--cc-line,#8884)}
 .eul-prow>span:first-child{flex:1 1 9rem}
-.eul-prow input{width:6.5rem;padding:.2rem .35rem;border:1px solid var(--cc-line,#8886);border-radius:.25rem;background:transparent;color:inherit;font:inherit}
+.eul-prow input{width:6.5rem}
 .eul-panel details{border:1px solid var(--cc-line,#8884);border-radius:.375rem;padding:.35rem .55rem}
 .eul-panel summary{cursor:pointer;font-weight:600;padding:.15rem 0}
 .eul-note{margin:.3rem 0;opacity:.85}
@@ -28,7 +28,7 @@ const CSS = `
 .eul-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.4rem .6rem;margin:.35rem 0}
 .eul-field{display:flex;flex-direction:column;gap:.15rem}
 .eul-field span{opacity:.85}
-.eul-field input,.eul-field select{width:100%;min-width:0;padding:.2rem .35rem;border:1px solid var(--cc-line,#8886);border-radius:.25rem;background:transparent;color:inherit;font:inherit}
+.eul-field input,.eul-field select{width:100%;min-width:0}
 .eul-chip{display:inline-block;border:1px solid currentColor;border-radius:1rem;padding:0 .4rem;font-size:.6875rem;opacity:.8;white-space:nowrap}
 .eul-chip.is-missing{color:#b91c1c;opacity:1}
 .eul-table{width:100%;border-collapse:collapse;margin:.3rem 0}
@@ -178,12 +178,12 @@ export function mountPanel(root, { t, storage = null, download = () => {}, openR
   }, 600);
 
   // ---------------------------------------------------------------- drawing
-  const numBox = (attrs, value, onSet, { placeholder = '', step = 'any' } = {}) => el('input', { type: 'number', step, placeholder, value: value === null || value === undefined ? '' : String(value), ...attrs, onchange: (ev) => onSet(ev.target.value.trim() === '' ? '' : Number(ev.target.value)) });
+  const numBox = (attrs, value, onSet, { placeholder = '', step = 'any' } = {}) => el('input', { className: 'field-cc',  type: 'number', step, placeholder, value: value === null || value === undefined ? '' : String(value), ...attrs, onchange: (ev) => onSet(ev.target.value.trim() === '' ? '' : Number(ev.target.value)) });
   const field = (label, control, hint = null) => el('label', { className: 'eul-field' }, el('span', {}, label), control, hint ? el('small', { className: 'eul-note' }, hint) : null);
   const sect = (key, title, ...kids) => el('details', { open: S.open[key], 'data-eul-sect': key, ontoggle: (ev) => { S.open[key] = ev.target.open; } }, el('summary', {}, title), ...kids);
   function inputControl(k, value, onSet, attrs, placeholder = '') {
-    if (CHOICE[k]) return el('select', { ...attrs, onchange: (ev) => onSet(ev.target.value) }, placeholder ? el('option', { value: '' }, placeholder) : null, ...CHOICE[k].map((c) => el('option', { value: c, selected: value === c }, t('eul.' + k + '.' + c))));
-    if (YESNO.has(k)) return el('select', { ...attrs, onchange: (ev) => onSet(ev.target.value === '' ? '' : Number(ev.target.value)) }, placeholder ? el('option', { value: '' }, placeholder) : null, el('option', { value: '1', selected: value === 1 }, t('eul.yes')), el('option', { value: '0', selected: value === 0 }, t('eul.no')));
+    if (CHOICE[k]) return el('select', { className: 'field-cc',  ...attrs, onchange: (ev) => onSet(ev.target.value) }, placeholder ? el('option', { value: '' }, placeholder) : null, ...CHOICE[k].map((c) => el('option', { value: c, selected: value === c }, t('eul.' + k + '.' + c))));
+    if (YESNO.has(k)) return el('select', { className: 'field-cc',  ...attrs, onchange: (ev) => onSet(ev.target.value === '' ? '' : Number(ev.target.value)) }, placeholder ? el('option', { value: '' }, placeholder) : null, el('option', { value: '1', selected: value === 1 }, t('eul.yes')), el('option', { value: '0', selected: value === 0 }, t('eul.no')));
     return numBox({ ...attrs, min: ROOM_LIMITS[k][0], max: ROOM_LIMITS[k][1] }, value, onSet, { placeholder });
   }
 
@@ -198,7 +198,7 @@ export function mountPanel(root, { t, storage = null, download = () => {}, openR
     const table = (g) => el('div', {}, ...byGroup(g).map(row));
     return sect('country', t('eul.sec.country'),
       el('p', { className: 'eul-note' }, t('eul.method', { heat: METHOD.heating, hourly: METHOD.hourly, ground: METHOD.ground })),
-      field(t('eul.f.country'), el('select', { 'data-eul-country': '', onchange: (ev) => api.set('country', ev.target.value) }, el('option', { value: '' }, t('eul.country.pick')), ...COUNTRIES.map((k) => [k, t('eul.c.' + k)]).sort((a, b) => a[1].localeCompare(b[1])).map(([k, name]) => el('option', { value: k, selected: c === k }, name)))),
+      field(t('eul.f.country'), el('select', { className: 'field-cc',  'data-eul-country': '', onchange: (ev) => api.set('country', ev.target.value) }, el('option', { value: '' }, t('eul.country.pick')), ...COUNTRIES.map((k) => [k, t('eul.c.' + k)]).sort((a, b) => a[1].localeCompare(b[1])).map(([k, name]) => el('option', { value: k, selected: c === k }, name)))),
       el('p', { className: 'eul-note', 'data-eul-profile': '' }, c ? t('eul.profile.none.for', { country: t('eul.c.' + c) }) : t('eul.profile.none')),
       p.missing.length ? el('p', { className: 'eul-stale', 'data-eul-missing': '', role: 'status' }, t('eul.missing', { n: p.missing.length }) + ' ' + p.missing.map((k) => t('eul.p.' + k)).join('; ')) : el('p', { className: 'eul-note', 'data-eul-complete': '' }, t('eul.missing.none')),
       ...['vent', 'trans', 'ground', 'room'].map((g) => [el('div', { className: 'eul-h' }, t('eul.group.' + g)), table(g)]),
@@ -224,7 +224,7 @@ export function mountPanel(root, { t, storage = null, download = () => {}, openR
         field(t('eul.f.thetaEm'), numBox({ 'data-eul-climate': 'thetaEm' }, c.thetaEm, (v) => api.set('climate.thetaEm', v), { placeholder: d ? d.mean.toFixed(1) : '' }), c.thetaEm === null ? (d ? t('eul.f.fromfile') : t('eul.f.needed')) : t('eul.f.typed')),
         field(t('eul.f.thetaSummer'), numBox({ 'data-eul-climate': 'thetaSummer' }, c.thetaSummer, (v) => api.set('climate.thetaSummer', v), { placeholder: d ? d.summer004.toFixed(1) : '' }), c.thetaSummer === null ? t('eul.f.hottest') : t('eul.f.typed')),
         field(t('eul.f.hBuild'), numBox({ 'data-eul-climate': 'hBuild' }, c.hBuild, (v) => api.set('climate.hBuild', v))),
-        field(t('eul.f.soil'), el('select', { 'data-eul-soil': '', onchange: (ev) => api.set('soil', ev.target.value) }, ...['clay', 'sand', 'rock'].map((k) => el('option', { value: k, selected: S.settings.soil === k }, t('eul.soil.' + k))))),
+        field(t('eul.f.soil'), el('select', { className: 'field-cc',  'data-eul-soil': '', onchange: (ev) => api.set('soil', ev.target.value) }, ...['clay', 'sand', 'rock'].map((k) => el('option', { value: k, selected: S.settings.soil === k }, t('eul.soil.' + k))))),
         field(t('eul.f.perimeter'), numBox({ 'data-eul-perimeter': '' }, S.settings.perimeter, (v) => api.set('perimeter', v), { placeholder: S.building?.perimeter ? S.building.perimeter.toFixed(1) : '' }), t('eul.f.perimeter.note'))));
   }
 

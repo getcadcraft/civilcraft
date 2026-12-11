@@ -42,7 +42,7 @@ try {
   await E(() => window.ccInput?.setStyle?.('ribbon')); await E(() => window.ccShellWorkspace.set('pro-cad1')); await page.waitForTimeout(1500);
   const tabs = await page.$$eval('[data-ws-tab]', (bs) => bs.map((b) => b.textContent.trim()));
   console.log('   tabs: ' + tabs.join(' | '));
-  ok(tabs.filter((x) => !/Landscape|Power/.test(x)).join('|') === 'Home|Geometry|Surfaces|Site|Corridors|Drainage and utilities|Modify|Geolocation|View|Output', 'ten tabs in order', tabs);
+  ok(tabs.filter((x) => !/Landscape|Power/.test(x)).join('|') === 'Home|Drawing|Geometry|Surfaces|Site|Corridors|Drainage and utilities|Modify|Geolocation|View|Output', 'eleven tabs in order (FX.958: Drawing after Home)', tabs);
   const WANT = { Surfaces: ['surface.breakline', 'surface.terrains', 'surface.surface-merge', 'surface.terrain-templates', 'surface.grades'],
     Site: ['design.pad', 'surface.parking', 'surface.fences', 'surface.feature', 'surface.feature-groups', 'surface.fl-terrain', 'surface.fl-offset'],
     Corridors: ['surface.corridors', 'surface.corridor-templates', 'surface.geo-road', 'surface.geo-rail', 'surface.eg-route'],

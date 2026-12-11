@@ -19,7 +19,7 @@ const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag);
 const CSS = `
 .cvf{display:flex;flex-direction:column;gap:.45rem;font:inherit}
 .cvf .cvf-row{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
-.cvf .cvf-in{background:#fff;color:#212529;max-width:100%}.cvf input.cvf-num{width:5rem}
+.cvf .cvf-in{max-width:100%}.cvf input.cvf-num{width:5rem}
 .cvf details{border-top:1px solid var(--ws-line,rgba(127,127,127,.3));padding-top:.3rem}
 .cvf summary{list-style:none;display:flex;justify-content:space-between;align-items:center;cursor:pointer;font-weight:600;gap:.5rem}
 .cvf summary::-webkit-details-marker{display:none}
@@ -30,7 +30,7 @@ const CSS = `
 .cvf textarea{width:100%;min-height:6rem}
 .cvf table{border-collapse:collapse;font-size:.9em;width:100%}.cvf td,.cvf th{padding:1px 4px;text-align:left;border-bottom:1px solid var(--ws-line,rgba(127,127,127,.25))}
 .cvf label{display:inline-flex;align-items:center;gap:.25rem;margin:0}
-.cvf .btn,.cvf .form-control,.cvf .form-select{font-size:.82rem;line-height:1.3;padding:.12rem .4rem;min-height:0;height:auto;width:auto}
+.cvf .form-control,.cvf .form-select{font-size:.82rem;line-height:1.3;padding:.12rem .4rem;min-height:0;height:auto;width:auto}
 .cvf .btn i{font-size:.9em}.cvf input[type=checkbox]{width:auto;height:auto}
 `;
 const SRC = /\.(sv|v)$/i, CF = /\.(c|h)$/i;
@@ -44,7 +44,7 @@ async function mountVerify(el, ctx) {
   const root = h('div', { class: 'cvf', 'data-verify-root': '1' }); el.append(root);
   const st = { names: [], file: '', top: '', design: null, formal: null, rand: null, hls: null, tops: [], text: '' };
   const say = h('div', { class: 'cvf-muted', role: 'status', 'data-verify': 'status' });
-  const tbtn = (icon, key, on, extra = {}) => h('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary', onclick: on, ...extra }, icon ? h('i', { class: 'bi ' + icon, 'aria-hidden': 'true' }) : null, icon ? ' ' : null, t(key));
+  const tbtn = (icon, key, on, extra = {}) => h('button', { type: 'button', class: 'btn-line btn-xs-cc', onclick: on, ...extra }, icon ? h('i', { class: 'bi ' + icon, 'aria-hidden': 'true' }) : null, icon ? ' ' : null, t(key));
   const fold = (key, open, id, ...kids) => h('details', { open, 'data-verify-sec': id }, h('summary', {}, h('span', {}, t(key)), h('i', { class: 'bi bi-chevron-right cvf-caret', 'aria-hidden': 'true' })), ...kids);
   const guard = async (fn) => { try { return await fn(); } catch (e) { say.textContent = t('chip.verify.refused', { why: String(e.text || e.message || e) + (e.line ? ' (' + t('chip.verify.line', { n: e.line }) + ')' : '') }); return undefined; } };
   const inp = (cls, value, label, data) => h('input', { class: 'form-control form-control-sm cvf-in ' + cls, value: String(value), 'aria-label': label, 'data-verify': data, inputmode: 'decimal' });

@@ -160,9 +160,327 @@ export async function run(h) {
   ok(h.problems.length === 0, 'manufacture: no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : ''));
 }
 
+/**
+ * 0.14 MW.472: tabs by hand, ramp with tabs, a finish pass, the finished part. A 120 x 80 x 12 plate in an 18 mm board (stock 10 round,
+ * 1 over, 5 under), Contour outside, 4 tabs: drag one to the middle of a short side, click the outline for a fifth, select one and press
+ * Delete, drag one onto a corner (refused); ramp on (lead-in 0); finish pass 0.3; simulate to the end, Show finished part, Play; save, reopen.
+ */
+/** 0.14 MW.308: open lines of edges, the steady ramp, a side for each outline, the chain pick. */
+export async function runOpen(h) {
+  const { page, ok, pc, built, tool, shot } = h;
+  const { parseGcode } = await import('./test-cam.mjs');
+  const wait = (ms = 200) => page.waitForTimeout(ms);
+  const choose = async (id) => { await page.selectOption('[data-workspace]', id); await page.waitForFunction((id) => window.partcraft.workspace === id, id); };
+  const waitResult = async () => { await wait(500); await page.waitForFunction(() => !!document.querySelector('[data-mgouges]') && !/Generating/.test(document.querySelector('[data-mprogram]')?.textContent || ''), null, { timeout: 180000 }); };
+  const post = async (name) => { const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-mpost]')]); const file = path.join(h.OUT || 'tmp/shots/partcraft', name); fs.mkdirSync(path.dirname(file), { recursive: true }); await dl.saveAs(file); return fs.readFileSync(file, 'utf8'); };
+  const param = async (k, v) => { const el = page.locator(`[data-mparam="${k}"]`); if (typeof v === 'boolean') { if ((await el.isChecked()) !== v) await el.click(); } else if (typeof v === 'string' && (await el.evaluate((n) => n.tagName)) === 'SELECT') await el.selectOption(v); else { await el.fill(String(v)); await el.press('Tab'); } await wait(150); };
+  const cuts = (g) => { const r = parseGcode(g); return r.moves.filter((m) => m.k !== 'rapid' && m.b[2] < 0); };
+  const bb = (ms) => { const xs = ms.map((m) => m.b[0]), ys = ms.map((m) => m.b[1]); return { w: Math.max(...xs) - Math.min(...xs), d: Math.max(...ys) - Math.min(...ys), x0: Math.min(...xs), y0: Math.min(...ys) }; };
+  const study = () => pc(() => JSON.parse(JSON.stringify(window.partcraft.part.studies.manufacture)));
+
+  console.log('\n== MW.308: a 120 x 80 x 12 plate with rounded corners and two holes');
+  const json = await pc(() => {
+    const { P, S } = window.partcraft;
+    const part = P.newPart('Plate');
+    const a = S.newSketch(); const r = S.addRect(a, [0, 0], [120, 80]);
+    const corners = a.entities.filter((e) => e.type === 'line').map((e) => e.p1);
+    for (const c of corners) { try { S.filletCorner(a, c, 8); } catch (e) { /* the corner is already rounded */ } }
+    S.addCircle(a, [30, 40], 6); S.addCircle(a, [90, 40], 6);
+    const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: a });
+    P.addFeature(part, 'extrude', { sketch: s1.id, depth: 12 });
+    return JSON.stringify(part);
+  });
+  await pc((t) => window.partcraft.openText(t, 'Plate.partcraft.json'), json);
+  await built();
+  await choose('manufacture');
+  await page.click('[data-mnew]');
+  await page.waitForFunction(() => !!window.partcraft.part.studies?.manufacture);
+  await page.click('[data-mtab="ops"]');
+  await tool('manufacture-contour');
+  await page.waitForSelector('[data-mpick][aria-pressed="true"]');
+  // the top edges: every edge whose points all stand at the highest level along the tool axis
+  const top = await pc(() => {
+    const rg = window.partcraft.regen, up = 1;   // the default setup looks along +Y
+    const ymax = Math.max(...rg.edges.flatMap((e) => [e.a[up], e.b[up]]));
+    return { up, edges: rg.edges.map((e, i) => ({ i, type: e.type, a: e.a, at: e.at, b: e.b })).filter((e) => [e.a, e.at, e.b].every((p) => Math.abs(p[up] - ymax) < 1e-6)) };
+  });
+  ok(top.edges.length >= 8, `the top outline has ${top.edges.length} edges (lines and corner arcs)`);
+  const ptOf = (w) => pc((w) => { const v = window.partcraft.view, T = window.partcraft.host.THREE, r = v.canvas.getBoundingClientRect(), q = new T.Vector3(...w).project(v.camera); return { x: r.left + (q.x + 1) / 2 * r.width, y: r.top + (1 - q.y) / 2 * r.height }; }, w);
+  const clickEdge = async (e, alt = false) => {
+    for (const w of [e.at, e.a.map((v, k) => (v * 0.8 + e.b[k] * 0.2)), e.a.map((v, k) => (v * 0.2 + e.b[k] * 0.8))]) {
+      const q = await ptOf(w);
+      const hit = await pc((q) => { const hit = window.partcraft.view.pickAt(q.x, q.y); return hit && hit.kind === 'edge' ? hit.edge : -1; }, q);
+      if (hit !== e.i) continue;
+      if (alt) await page.keyboard.down('Alt');
+      await page.mouse.click(q.x, q.y);
+      if (alt) await page.keyboard.up('Alt');
+      await wait(300);
+      return true;
+    }
+    return false;
+  };
+  const nEdges = () => pc(() => window.partcraft.part.studies.manufacture.ops[0].geo.edges.length);
+  // 4: Alt-click one edge of the rounded outline: the whole tangent loop
+  const arcEdge = top.edges.find((e) => e.type === 'circle' && Math.hypot(e.a[0] - e.b[0], e.a[1] - e.b[1], e.a[2] - e.b[2]) < 30 && Math.hypot(e.a[0] - e.b[0], e.a[1] - e.b[1], e.a[2] - e.b[2]) > 1);
+  const lineEdge = top.edges.find((e) => e.type === 'line');
+  ok(await clickEdge(lineEdge, true), '4: Alt-click on one edge of the rounded outline');
+  await wait(400);
+  ok((await nEdges()) === 8, `4: the whole tangent loop is picked: ${await nEdges()} edges (4 lines and 4 corner arcs, the holes left alone)`);
+  await shot('mw308-chain');
+  // 1: three connected edges that do not close: line, corner arc, line
+  await pc(() => { const st = JSON.parse(JSON.stringify(window.partcraft.part.studies.manufacture)); st.ops[0].geo.edges = []; window.partcraft.host.setStudy('manufacture', st, 'clear'); });
+  await wait(300);
+  const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1e-4;
+  const arc = top.edges.find((e) => e.type === 'circle' && e.a[0] !== e.b[0] && top.edges.some((l) => l.type === 'line' && (near(l.a, e.a) || near(l.b, e.a))) && top.edges.some((l) => l.type === 'line' && (near(l.a, e.b) || near(l.b, e.b))));
+  const l1 = top.edges.find((l) => l.type === 'line' && (near(l.a, arc.a) || near(l.b, arc.a))), l2 = top.edges.find((l) => l.type === 'line' && (near(l.a, arc.b) || near(l.b, arc.b)));
+  ok((await clickEdge(l1)) && (await clickEdge(arc)) && (await clickEdge(l2)), '1: three connected edges clicked: a line, a corner arc, a line');
+  ok((await nEdges()) === 3, `1: three edges picked (${await nEdges()})`);
+  await page.click('[data-mpick]');
+  await tool('manufacture-simulate');
+  await waitResult();
+  const err1 = await page.evaluate(() => (document.querySelector('.pc-msg.is-error')?.textContent || '').trim());
+  ok(!err1, '1: Contour accepts the edges that do not close' + (err1 ? ' (' + err1 + ')' : ''));
+  const R = (await study()).tools[0].d / 2;
+  const run = async (side, extra = {}, name = 'open-' + side) => { await param('openSide', side); for (const [k, v] of Object.entries(extra)) await param(k, v); await tool('manufacture-simulate'); await waitResult(); return post(name + '.nc'); };
+  await param('lead', 0);
+  const gL = await run('left'); await shot('mw308-open-left');
+  const gR = await run('right'), gO = await run('on');
+  const L = bb(cuts(gL)), Rr = bb(cuts(gR)), On = bb(cuts(gO));
+  const spans = [Math.abs(Rr.w - L.w), Math.abs(Rr.d - L.d)];
+  ok(spans.every((v) => Math.abs(v - 2 * R) < 0.2), `1: Left and Right stand on either side of the line by the tool radius ${R}: the two paths differ by ${spans.map((v) => v.toFixed(3)).join(' and ')} (2R = ${2 * R})`);
+  ok(On.w > Math.min(L.w, Rr.w) - 1e-6 && On.w < Math.max(L.w, Rr.w) + 1e-6 && Math.abs(Math.abs(On.w - L.w) - R) < 0.2, `1: On the line lies between them (width ${On.w.toFixed(3)} against ${L.w.toFixed(3)} and ${Rr.w.toFixed(3)})`);
+  const first = (g) => cuts(g)[0].b, firstRev = (await run('left', { reverse: true }, 'open-left-rev'));
+  const f0 = first(gL), f1 = first(firstRev);
+  ok(Math.hypot(f0[0] - f1[0], f0[1] - f1[1]) > 40, `1: Reverse starts the path at the other end of the line (${f0.slice(0, 2).map((v) => v.toFixed(1))} against ${f1.slice(0, 2).map((v) => v.toFixed(1))})`);
+  await param('reverse', false);
+  await shot('mw308-open-reverse');
+  // the steady ramp on the open line
+  const gSteady = await run('left', { steady: true, stepdown: 1.5 }, 'open-steady');
+  const zsOpen = parseGcode(gSteady).moves.map((m) => m.b[2]);
+  ok(Math.min(...zsOpen) === Math.min(...parseGcode(gL).moves.map((m) => m.b[2])), '1: steady ramp on the open line reaches the same bottom');
+  await param('steady', false);
+  // 2: a closed outline, ramp all the way down
+  await pc((w) => { const st = JSON.parse(JSON.stringify(window.partcraft.part.studies.manufacture)), rg = window.partcraft.regen; const f = rg.faces.find((x) => x.type === 'plane' && x.n && x.n[w] > 0.99 && x.o[w] > 5); st.ops[0].geo.edges = []; st.ops[0].geo.faces = [{ name: f.name, at: f.at.map((v) => +v.toFixed(6)) }]; window.partcraft.host.setStudy('manufacture', st, 'face'); }, top.up);
+  await wait(300);
+  await param('lead', 0); await param('stepdown', 3);
+  await tool('manufacture-simulate'); await waitResult();
+  const gStep = await post('closed-stepped.nc');
+  const repA = await page.evaluate(() => (document.querySelector('[data-mgouges]')?.textContent || ''));
+  await param('steady', true);
+  await tool('manufacture-simulate'); await waitResult();
+  const gSt = await post('closed-steady.nc');
+  await shot('mw308-steady');
+  const mv = parseGcode(gSt).moves, mvA = parseGcode(gStep).moves;
+  const rapUp = (ms) => ms.filter((m, i) => m.k === 'rapid' && i > 6 && i < ms.length - 4 && m.b[2] > m.a[2] + 0.5 && m.b[2] < 4).length;
+  let rises = 0, prev = null;
+  for (const m of mv) { if (m.k === 'rapid') { prev = null; continue; } if (prev !== null && m.b[2] > prev + 1e-9) rises++; prev = m.b[2]; }
+  ok(rises === 0, `2: steady ramp: the cut never rises (${rises}), no retract between levels (rapids up: steady ${rapUp(mv)}, stepped ${rapUp(mvA)})`);
+  ok(Math.min(...mv.map((m) => m.b[2])) === Math.min(...mvA.map((m) => m.b[2])), '2: steady ramp ends at the same depth as the stepped cut');
+  const repB = await page.evaluate(() => (document.querySelector('[data-mgouges]')?.textContent || ''));
+  ok(repA && repB && !/gouge[^0]*[1-9]/i.test(repB), '2: the stock simulation of the steady ramp runs with no gouge (' + repB.trim().slice(0, 60) + ')');
+  await param('steady', false);
+  // 3: one operation with the outer outline and two holes: a side for each in the list
+  await pc(() => { const st = JSON.parse(JSON.stringify(window.partcraft.part.studies.manufacture)), rg = window.partcraft.regen; const cyl = rg.faces.filter((x) => x.type === 'cylinder' && x.r < 7); st.ops[0].geo.faces.push(...cyl.map((f) => ({ name: f.name, at: f.at.map((v) => +v.toFixed(6)) }))); window.partcraft.host.setStudy('manufacture', st, 'holes'); });
+  await wait(300); await tool('manufacture-simulate'); await waitResult();
+  const sel = page.locator('[data-moutlineside]');
+  ok((await sel.count()) === 3, `3: the list shows ${await sel.count()} outlines (the plate and two holes), each with its own side`);
+  const sidesNow = await page.evaluate(() => [...document.querySelectorAll('[data-moutlineside]')].map((s) => s.value));
+  const infoNow = await page.evaluate(() => [...document.querySelectorAll('[data-moutline]')].map((s) => s.textContent));
+  await shot('mw308-sides');
+  const gAuto = await post('sides-auto.nc');
+  await sel.nth(1).selectOption('outside'); await wait(300); await tool('manufacture-simulate'); await waitResult();
+  const gHole = await post('sides-hole-outside.nc');
+  ok(gHole !== gAuto, '3: setting a hole to Outside in the list changes the program');
+  ok(JSON.stringify((await study()).ops[0].geo.sides) !== undefined && (await study()).ops[0].geo.sides[1] === 'outside', '3: the choice is saved on the operation beside the picks (' + JSON.stringify((await study()).ops[0].geo.sides) + ')');
+  await sel.nth(1).selectOption(''); await wait(200);
+  // 5: an older part: no sides, no new params
+  const old = await pc(() => { const st = JSON.parse(JSON.stringify(window.partcraft.part.studies.manufacture)); delete st.ops[0].geo.sides; for (const k of ['openSide', 'reverse', 'steady']) delete st.ops[0].params[k]; const p = JSON.parse(JSON.stringify(window.partcraft.part)); p.studies.manufacture = st; return JSON.stringify(p); });
+  await pc((t) => window.partcraft.openText(t, 'Old.partcraft.json'), old);
+  await built(); await choose('manufacture'); await tool('manufacture-simulate'); await waitResult();
+  const gOld = await post('old.nc');
+  ok(gOld === gAuto, '5: a part saved without the new settings posts the same program as with them at their defaults');
+  ok(h.problems.length === 0, 'open lines: no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : ''));
+  void sidesNow; void infoNow;
+}
+
+export async function runTabs(h) {
+  const { page, ok, pc, built, tool, shot } = h;
+  const { parseGcode } = await import('./test-cam.mjs');
+  const wait = (ms = 200) => page.waitForTimeout(ms);
+  const choose = async (id) => { await page.selectOption('[data-workspace]', id); await page.waitForFunction((id) => window.partcraft.workspace === id, id); };
+  const waitResult = async () => { await wait(500); await page.waitForFunction(() => !!document.querySelector('[data-mgouges]') && !/Generating/.test(document.querySelector('[data-mprogram]')?.textContent || ''), null, { timeout: 180000 }); };
+  const tabAt = () => pc(() => (window.partcraft.part.studies.manufacture.ops[0].params.tabAt || null));
+  const handles = () => pc(() => {   // screen points of the tab handles (the view's own overlay), and of the plate's frame
+    const v = window.partcraft.view, g = v.overlays.get('manufacture-tabs');
+    if (!g) return [];
+    const rect = v.canvas.getBoundingClientRect(), out = [];
+    for (const o of g.children) {
+      if (!o.isPoints) continue;
+      const P = o.geometry.attributes.position;
+      for (let i = 0; i < P.count; i++) { const q = new (window.partcraft.host.THREE.Vector3)(P.getX(i), P.getY(i), P.getZ(i)).project(v.camera); out.push({ x: rect.left + (q.x + 1) / 2 * rect.width, y: rect.top + (1 - q.y) / 2 * rect.height, w: [P.getX(i), P.getY(i), P.getZ(i)], sel: o.material.color.getHexString() === 'ff8a00', bad: o.material.color.getHexString() === 'e0302a' }); }
+    }
+    return out;
+  });
+  const screenOf = (w) => pc((w) => { const v = window.partcraft.view, q = new (window.partcraft.host.THREE.Vector3)(...w).project(v.camera), r = v.canvas.getBoundingClientRect(); return [r.left + (q.x + 1) / 2 * r.width, r.top + (1 - q.y) / 2 * r.height]; }, w);
+  const post = async (name) => { const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-mpost]')]); const file = path.join(h.OUT || 'tmp/shots/partcraft', name); fs.mkdirSync(path.dirname(file), { recursive: true }); await dl.saveAs(file); return fs.readFileSync(file, 'utf8'); };
+  const fill = async (k, v) => { await page.fill(`[data-mparam="${k}"]`, String(v)); await page.press(`[data-mparam="${k}"]`, 'Tab'); await wait(100); };
+
+  console.log('\n== MW.472: a 120 x 80 x 12 plate, Contour outside with 4 tabs');
+  const json = await pc(() => {
+    const { P, S } = window.partcraft;
+    const part = P.newPart('Plate');
+    const a = S.newSketch(); S.addRect(a, [0, 0], [120, 80]);
+    const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: a });
+    P.addFeature(part, 'extrude', { sketch: s1.id, depth: 12 });
+    return JSON.stringify(part);
+  });
+  await pc((t) => window.partcraft.openText(t, 'Plate.partcraft.json'), json);
+  await built();
+  const box = await pc(() => { const E = window.partcraft.regen.edges.flatMap((e) => [e.a, e.b]); return [0, 1, 2].map((i) => [Math.min(...E.map((p) => p[i])), Math.max(...E.map((p) => p[i]))]); });
+  await choose('manufacture');
+  await page.click('[data-mnew]');
+  await page.waitForFunction(() => !!window.partcraft.part.studies?.manufacture);
+  // the 18 mm board: 10 round, 1 over, 5 under
+  await pc(() => { const st = window.partcraft.part.studies.manufacture; st.setup.stock = { ...st.setup.stock, side: 10, top: 1, bottom: 5 }; window.partcraft.host.setStudy('manufacture', JSON.parse(JSON.stringify(st)), 'stock'); });
+  await page.click('[data-mtab="ops"]');
+  await tool('manufacture-contour');
+  await page.waitForSelector('[data-mpick][aria-pressed="true"]');
+  const topPt = await pc((b) => { const v = window.partcraft.view, r = v.canvas.getBoundingClientRect(), T = window.partcraft.host.THREE; const ups = [1, 2].map((i) => b[i][1] - b[i][0] < 13 ? i : -1).filter((i) => i >= 0); const up = ups[0]; for (const dx of [0, 0.2, -0.2, 0.35, -0.35]) for (const dy of [0, 0.15, -0.15, 0.3]) { const w = [0, 0, 0]; const oth = [0, 1, 2].filter((i) => i !== up); w[up] = b[up][1]; w[oth[0]] = (b[oth[0]][0] + b[oth[0]][1]) / 2 + dx * (b[oth[0]][1] - b[oth[0]][0]); w[oth[1]] = (b[oth[1]][0] + b[oth[1]][1]) / 2 + dy * (b[oth[1]][1] - b[oth[1]][0]); const q = new T.Vector3(...w).project(v.camera); const x = r.left + (q.x + 1) / 2 * r.width, y = r.top + (1 - q.y) / 2 * r.height; const hit = v.pickAt(x, y, { edges: false }); if (hit && hit.kind === 'face') return { x, y, up }; } return null; }, box);
+  ok(!!topPt, 'the top face of the plate is found on screen');
+  await page.mouse.click(topPt.x, topPt.y);
+  await page.waitForFunction(() => window.partcraft.part.studies.manufacture.ops[0]?.geo.faces.length === 1);
+  await page.click('[data-mpick]');
+  await fill('tabs', 4);
+  await tool('manufacture-simulate');
+  await waitResult();
+  await page.waitForFunction(() => !!window.partcraft.view.overlays.get('manufacture-tabs'), null, { timeout: 20000 });
+  let hs = await handles();
+  ok(hs.length === 4, `1: four tabs show on the outline, each with a handle (${hs.length})`);
+  await shot('mw472-tabs');
+  // the short side: the shorter of the two plan dimensions; its middle, 3 mm outside the plate, at the height the handles are drawn
+  const planAxes = [0, 1, 2].filter((i) => i !== topPt.up);
+  const lenOf = (i) => box[i][1] - box[i][0];
+  const longI = planAxes.sort((i, j) => lenOf(j) - lenOf(i))[0], shortI = planAxes.find((i) => i !== longI);
+  const yH = hs[0].w[topPt.up];
+  const at = (l, s2) => { const w = [0, 0, 0]; w[topPt.up] = yH; w[longI] = l; w[shortI] = s2; return w; };
+  const midShort = at(box[longI][1] + 3, (box[shortI][0] + box[shortI][1]) / 2);
+  // drag the handle nearest that spot
+  const [tx, ty] = await screenOf(midShort);
+  hs.sort((a, b) => Math.hypot(a.x - tx, a.y - ty) - Math.hypot(b.x - tx, b.y - ty));
+  const before = await tabAt();
+  await page.mouse.move(hs[0].x, hs[0].y); await page.mouse.down();
+  await page.mouse.move((hs[0].x + tx) / 2, (hs[0].y + ty) / 2, { steps: 6 }); await page.mouse.move(tx, ty, { steps: 6 }); await page.mouse.up();
+  await page.waitForFunction(() => !!window.partcraft.part.studies.manufacture.ops[0].params.tabAt, null, { timeout: 15000 });
+  await waitResult();
+  const moved = await tabAt();
+  hs = await handles();
+  ok(moved && moved.length === 4 && hs.some((q) => Math.hypot(q.x - tx, q.y - ty) < 8), `1: a tab dragged to the middle of a short side: it moves, still 4, the toolpath is made again (${moved ? moved.length : 0} placed)`);
+  // click the outline: a fifth (the first spot that is free)
+  let five = null;
+  for (const [l, s2] of [[(box[longI][0] + box[longI][1]) / 2, box[shortI][0] - 3], [(box[longI][0] + box[longI][1]) / 2, box[shortI][1] + 3], [box[longI][0] + 25, box[shortI][1] + 3], [box[longI][0] + 25, box[shortI][0] - 3], [box[longI][1] - 25, box[shortI][1] + 3], [box[longI][1] - 25, box[shortI][0] - 3]]) {
+    const [cx, cy] = await screenOf(at(l, s2));
+    await page.mouse.click(cx, cy); await wait(400);
+    const a = await tabAt();
+    if (a && a.length === 5) { five = a; break; }
+  }
+  await waitResult();
+  ok(!!five, '1: a click on the outline adds a fifth tab');
+  // select one, Delete
+  hs = await handles();
+  await page.mouse.click(hs[hs.length - 1].x, hs[hs.length - 1].y); await wait(300);
+  await page.keyboard.press('Delete');
+  await page.waitForFunction(() => (window.partcraft.part.studies.manufacture.ops[0].params.tabAt || []).length === 4, null, { timeout: 15000 });
+  await waitResult();
+  ok((await tabAt()).length === 4, '1: a selected tab and Delete: four again');
+  // a corner: refused with the reason
+  hs = await handles();
+  const [kx, ky] = await screenOf(at(box[longI][1] + 2.2, box[shortI][1] + 2.2));
+  const keep = JSON.stringify(await tabAt());
+  await page.mouse.move(hs[0].x, hs[0].y); await page.mouse.down();
+  await page.mouse.move((hs[0].x + kx) / 2, (hs[0].y + ky) / 2, { steps: 6 }); await page.mouse.move(kx, ky, { steps: 6 }); await page.mouse.up();
+  await wait(500);
+  ok(JSON.stringify(await tabAt()) === keep && /corner/i.test(await h.statusText()), `1: a tab dragged onto a corner is refused with the reason ("${(await h.statusText()).slice(0, 80)}")`);
+  // 2: ramp on (the lead-in off, a ramp needs it)
+  console.log('\n== MW.472: ramp with tabs, finish pass, the finished part');
+  await fill('lead', 0);
+  await pc(() => { const e = document.querySelector('[data-mparam="ramp"]'); const i = e.matches('input') ? e : e.querySelector('input'); if (!i.checked) i.click(); });
+  await page.waitForFunction(() => window.partcraft.part.studies.manufacture.ops[0].params.ramp === true);
+  await waitResult();
+  const gRamp = await post('plate-ramp.nc');
+  const pr = parseGcode(gRamp);
+  const zMin = Math.min(...pr.moves.map((m) => m.b[2]));
+  const tabTop = zMin + 2;
+  const held = pr.moves.filter((m) => m.k !== 'rapid' && Math.abs(m.a[2] - tabTop) < 1e-6 && Math.abs(m.b[2] - tabTop) < 1e-6).reduce((t, m) => t + Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]), 0);
+  const lenAt = (list, z) => list.filter((m) => m.k !== 'rapid' && Math.abs(m.a[2] - z) < 1e-6 && Math.abs(m.b[2] - z) < 1e-6).reduce((t, m) => t + (m.k === 'arc' ? Math.abs(m.sw) * Math.hypot(m.a[0] - m.c[0], m.a[1] - m.c[1]) : Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1])), 0);
+  const perim = 2 * (120 + 80) + 2 * Math.PI * 3, lastLoop = lenAt(pr.moves, zMin);
+  ok(Math.abs(lastLoop - (perim - 4 * 12)) < 1.5, `2: ramp on: the last loop at the bottom is ${lastLoop.toFixed(1)} mm = the path (${perim.toFixed(1)}) less four tabs of 12: it lifts over every tab`);
+  ok(!pr.err && held >= 4 * 12 - 0.05 && pr.moves.some((m) => m.k === 'feed' && m.a[2] - m.b[2] > 1e-6 && (Math.abs(m.a[0] - m.b[0]) > 1e-6 || Math.abs(m.a[1] - m.b[1]) > 1e-6)), `2: ramp on: the path ramps down along the outline and holds ${held.toFixed(2)} mm at the tab top (4 tabs of 12 on the path)`);
+  // 3: finish pass
+  await fill('finish', 0.3); await fill('finishFeed', 250);
+  await page.waitForFunction(() => window.partcraft.part.studies.manufacture.ops[0].params.finish === 0.3);
+  await waitResult();
+  const gFin = await post('plate-finish.nc');
+  const pf = parseGcode(gFin);
+  const atBottom = pf.moves.filter((m) => m.k !== 'rapid' && Math.abs(m.a[2] - zMin) < 1e-6 && Math.abs(m.b[2] - zMin) < 1e-6);
+  const last = atBottom.filter((m) => Math.abs((m.f ?? 0) - 250) < 1e-6), rough = atBottom.filter((m) => Math.abs((m.f ?? 0) - 250) >= 1e-6);
+  const xs = (l) => l.flatMap((m) => [m.a[0], m.b[0]]);
+  ok(last.length > 4 && Math.abs(Math.min(...xs(last)) - 7) < 1e-3 && Math.abs(Math.max(...xs(last)) - 133) < 1e-3 && Math.abs(Math.min(...xs(rough)) - 6.7) < 1e-3, `3: finish pass 0.3: the last loop's X runs ${Math.min(...xs(last)).toFixed(3)} … ${Math.max(...xs(last)).toFixed(3)} = outline ± the tool radius, at feed 250; the depth passes reach ${Math.min(...xs(rough)).toFixed(3)}`);
+  // 4: simulate to the end, show the finished part, Play
+  await pc(() => { const e = document.querySelector('[data-mshowstock]'); const i = e.matches('input') ? e : e.querySelector('input'); if (!i.checked) i.click(); });
+  await page.focus('[data-mplay]');
+  ok(!(await page.isVisible('[data-mfinished]')), '4: no Show finished part button before the playback is at the end');
+  await page.keyboard.press('End');
+  await page.waitForSelector('[data-mfinished]', { state: 'visible' });
+  ok(await pc(() => window.partcraft.view.overlays.has('manufacture-stock')), '4: the simulated stock is drawn at the end');
+  await page.click('[data-mfinished]');
+  await wait(400);
+  const fin = await pc(() => { const v = window.partcraft.view, g = v.overlays.get('manufacture-finished'); return { has: !!g, parts: g ? g.children.length : 0, stock: v.overlays.has('manufacture-stock') }; });
+  ok(fin.has && fin.parts === 5 && !fin.stock && /not a measure of the cut/.test(await page.textContent('[data-mfinishednote]')), `4: Show finished part: the model itself, the frame with its channel and ${fin.parts - 1} tab bridges as clean solids, the stock hidden, a note saying it is the model and not a measure`);
+  await shot('mw472-finished');
+  await page.focus('[data-mplay]');
+  await page.keyboard.press('Home');
+  await wait(300);
+  const back = await pc(() => { const v = window.partcraft.view; return { fin: v.overlays.has('manufacture-finished'), stock: v.overlays.has('manufacture-stock') }; });
+  ok(!back.fin && back.stock, '4: Play / the slider puts the simulated stock back');
+  // 5: save and reopen
+  const saved = await pc(() => JSON.stringify(window.partcraft.part));
+  const want = await pc(() => JSON.stringify(window.partcraft.part.studies.manufacture.ops[0].params));
+  await pc((t) => window.partcraft.openText(t, 'Plate.partcraft.json'), saved);
+  await built();
+  const got = await pc(() => JSON.stringify(window.partcraft.part.studies.manufacture.ops[0].params));
+  ok(got === want && JSON.parse(got).tabAt.length === 4 && JSON.parse(got).finish === 0.3, '5: saved and reopened: the tabs, the finish pass and the ramp are as they were');
+  ok(h.problems.length === 0, 'tabs: no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : ''));
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if ((process.argv.includes('--tabs') || process.argv.includes('--open')) && process.argv.includes('--remote')) {   // the workstation: tools/gpu-remote/run.sh --session mw472 --lab -- tools/partcraft-test/browser-manufacture.mjs --tabs --remote --exact
+    const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+    const { launch, labCookie, BASE, machine } = await import('../gpu-remote/browser.mjs');
+    const { exactInit, quietInit } = await import('./browser-harness.mjs');
+    const OUT = path.join(REPO, 'tmp/shots/partcraft-tabs'); fs.mkdirSync(OUT, { recursive: true });
+    let pass = 0, fail = 0;
+    const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } };
+    const browser = await launch({ webgl: true });
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+    await ctx.addCookies(labCookie());
+    await quietInit(ctx); await exactInit(ctx);
+    const page = await ctx.newPage();
+    const problems = [];
+    page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
+    page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
+    await page.goto(BASE + '/lab/partcraft', { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => window.partcraft && window.partcraft.regen, null, { timeout: 60000 });
+    await page.evaluate(() => window.partcraft.exactReady());
+    const h = { page, ok, problems, OUT, BASE, pc: (fn, a) => page.evaluate(fn, a), built: () => page.evaluate(() => window.partcraft.built()),
+      shot: async (n) => { await page.waitForTimeout(150); await page.screenshot({ path: path.join(OUT, n + '.png') }); },
+      tool: (c) => page.click(`.pc-tools [data-cmd="${c}"]`), statusText: () => page.textContent('[data-status]') };
+    try { console.log('machine: ' + await machine(await browser.newPage())); await (process.argv.includes('--open') ? runOpen(h) : runTabs(h)); } catch (e) { fail++; console.log('  FAIL ' + (e.stack || e.message)); await page.screenshot({ path: path.join(OUT, 'zz-failure.png') }).catch(() => {}); }
+    await browser.close();
+    console.log(`\n${pass} passed, ${fail} failed`);
+    process.exit(fail ? 1 : 0);
+  }
   const { startHarness, cliArgs } = await import('./browser-harness.mjs');
   const h = await startHarness(cliArgs());
-  try { await run(h); } catch (err) { await h.failed(err); }
+  try { if (process.argv.includes('--open')) await runOpen(h); else if (process.argv.includes('--tabs')) await runTabs(h); else await run(h); } catch (err) { await h.failed(err); }
   await h.finish();
 }

@@ -19,5 +19,6 @@ keywords: limits, not built, missing, roadmap, cabinetcraft, machine run, maker
 - **G-code outside PartCraft.** BimCraft, CadCraft and ModelCraft have no CAM export. There you get the cut list, the nested sheets as DXF, the drilling lists and the labels; open the DXF in PartCraft's Manufacture for G-code.
 - **Cabinets that follow the model.** In BimCraft, CadCraft and ModelCraft the cabinets are made from the job when you press the button; editing them there does not change the job, and changing the job does not move them until you place or draw again.
 - **Doors that swing out of a run's way.** A door in a wall is a clear span with a swing check, not a model of the door. On a curved wall it sits at a position along the chord.
+- **Sinks and cooktops from a maker's catalogue, drainer grooves.** Cutouts are typed sizes; there is no library of real sinks or hobs and no drainer grooves. Cutouts on corner or curved countertop pieces, and a true hole in the hosts' own 3D bodies, are not built.
 - **QR labels.** The labels have a Code 128 bar code.
 - **Other languages.** Spanish (Mexico) is a draft; the rest of the words are in English for now.

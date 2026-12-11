@@ -103,7 +103,7 @@ export function labelText(r, units = 'ft') {
 export function profileCsv(rows, { units = 'ft' } = {}) {
   const u = units === 'm' ? 'm' : 'ft';
   const c = (v) => (/[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v);
-  const q = (v) => (/^[=+\-@\t\r]/.test(v) && !/^-?\d/.test(v) ? "'" + v : v);
+  const q = (v) => (/^[=+\-@\t\r]/.test(v) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(v) ? "'" + v : v);
   const out = [[t('ppr.c.n'), t('ppr.c.sta'), t('ppr.c.off', { u }), t('ppr.c.z'), t('ppr.c.d'), t('ppr.c.source')]];
   for (const r of [...rows].sort((a, b) => a.sta - b.sta || byNumber(a, b))) out.push([q(r.n), formatStation(r.sta, units), offsetLabel(r.off), r.z === null ? '' : String(r.z), q(r.d), r.source]);
   return out.map((r) => r.map((v) => c(String(v))).join(',')).join('\r\n') + '\r\n';

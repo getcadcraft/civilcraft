@@ -342,6 +342,11 @@ export async function run({ ok, close, section, APP, OUT, ROOT, VERBOSE = false 
     const { text, report } = IO.exportDXF(mx);
     ok(report.blocks === 1 && report.inserts === 3 && report.flattened === 1 && report.lines === 1 && report.unit === 'millimeters', 'DXF: the component is one block placed 3 times; the skewed group is written out in place: ' + JSON.stringify(report));
     ok(/^0\r\nSECTION\r\n2\r\nHEADER\r\n9\r\n\$ACADVER\r\n1\r\nAC1009/.test(text) && /\r\n0\r\nEOF\r\n$/.test(text), 'DXF R12 (AC1009), CRLF, ends with EOF');
+    // the unit is in the header (owner 2026-12-09: without it every ModelCraft DXF was read back at the wrong scale)
+    ok(/\r\n9\r\n\$INSUNITS\r\n70\r\n4\r\n9\r\n\$MEASUREMENT\r\n70\r\n1\r\n/.test(text), 'DXF header carries $INSUNITS 4 (mm) and $MEASUREMENT 1 (metric)');
+    { const back = IO.importDXF(new Model(), text, 'export-m2'); ok(back.units === 'mm', `our own reader takes the unit from the exported DXF (${back.units})`); }
+    { mx.units = 'ft-in'; const t2 = IO.exportDXF(mx).text; mx.units = 'mm';
+      ok(/\$INSUNITS\r\n70\r\n1\r\n9\r\n\$MEASUREMENT\r\n70\r\n0\r\n/.test(t2), 'a feet-and-inches model says $INSUNITS 1 (inches), $MEASUREMENT 0'); }
     const EZ = [path.join(ROOT, 'tools/cadcraft-test/venv/bin/python'), path.join(ROOT, 'tools/civilcraft-test/venv/bin/python')].find((x) => fs.existsSync(x));
     const ez = (f) => JSON.parse(execFileSync(EZ, ['-I', path.join(HERE, 'cad_check.py'), f], { encoding: 'utf8' }));
     const sameBox = (b2, tol) => [0, 1].every((i) => [0, 1, 2].every((j) => Math.abs(b2[i][j] - expBox[i][j]) <= tol));
@@ -350,6 +355,7 @@ export async function run({ ok, close, section, APP, OUT, ROOT, VERBOSE = false 
       const dxfFile = write('export-m2.dxf', text);
       const c = ez(dxfFile);
       ok(c.audit_errors === 0 && c.version === 'AC1009', `ezdxf reads the DXF: ${c.version}, ${c.audit_errors} audit errors`);
+      ok(c.insunits === 4, `ezdxf reads the unit: $INSUNITS ${c.insunits} (millimeters)`);
       ok(Math.abs(c.area - expArea) <= expArea * 1e-9 && sameBox(c.bbox, 1e-6), `ezdxf explodes the inserts itself (turned, mirrored): face area ${c.area.toFixed(3)} mm² = ModelCraft's ${expArea.toFixed(3)}, same extents`);
       ok(c.lines === 1 && Math.abs(c.line_len - 2000) < 1e-9 && c.colors.includes(IO.nearestAci('#c0392b')) && IO.nearestAci('#c0392b') !== 7, `the loose edge is a 2000 mm LINE; the red top is AutoCAD colour ${IO.nearestAci('#c0392b')}, the nearest to #c0392b (${c.colors})`);
       // inches for a feet-and-inches model

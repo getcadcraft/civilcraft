@@ -47,7 +47,7 @@ export async function run(h) {
   await pc(() => { window.partcraft.view.view('iso'); window.partcraft.view.fit(); });
   await page.waitForTimeout(150);
   const items = await page.evaluate(() => [...document.querySelectorAll('[data-views-menu] [data-cmd]')].map((b) => b.dataset.cmd).join());
-  ok(/view-measure,view-mass,view-section/.test(items), `Views holds Measure, Mass properties, Section view (${items})`);
+  ok(['view-measure', 'view-mass', 'view-section'].every((c) => items.split(',').includes(c)), `Views holds Measure, Mass properties, Section view (${items})`);
   const topBefore = await pixel([20, 10, 20]);
   ok(!reddish(topBefore), `before the cut the top face is body grey (${topBefore})`);
 

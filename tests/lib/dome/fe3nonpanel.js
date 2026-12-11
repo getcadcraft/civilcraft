@@ -118,7 +118,7 @@ export function paintMesh(canvas, mesh, vals, { yaw, pitch, inside, kind = 'sign
 export function mountNonlinearPanel({ t, el, getResult, onDone = null }) {
   let bk = null, cr = null, bkKey = '', crKey = '', job = null, ctx = null, yaw = -0.7, pitch = 0.6, inside = false, view = 'bk', modeSel = 1, crField = 'crack', dragging = null;
   const key = (r) => JSON.stringify([r.design, r.forceInput]);
-  const bkCase = el('select', { 'data-dome-fe3': 'bkCase' }), crCase = el('select', { 'data-dome-fe3': 'crCase' });
+  const bkCase = el('select', { class: 'field-cc',  'data-dome-fe3': 'bkCase' }), crCase = el('select', { class: 'field-cc',  'data-dome-fe3': 'crCase' });
   const prog = el('progress', { max: 1, value: 0, hidden: true, 'data-dome-nl-progress': '' }), stage = el('span', { className: 'dome-note', 'data-dome-nl-stage': '' }), status = el('p', { className: 'dome-note', 'data-dome-nl-status': '' });
   const bkBtn = el('button', { type: 'button', className: 'btn-line', 'data-dome-act': 'fe3-buckling' }, t('dome.fe3.bk.run')), crBtn = el('button', { type: 'button', className: 'btn-line', 'data-dome-act': 'fe3-cracking' }, t('dome.fe3.cr.run'));
   const cancelBtn = el('button', { type: 'button', className: 'btn-line', hidden: true, 'data-dome-act': 'fe3-nl-cancel' }, t('dome.fe3.cancel'));
@@ -184,11 +184,11 @@ export function mountNonlinearPanel({ t, el, getResult, onDone = null }) {
       canvas.addEventListener('pointerup', () => { dragging = null; });
       legend = el('p', { className: 'dome-note', 'data-dome-nl-legend': '' });
     }
-    const sel = el('select', { 'data-dome-nl': 'view' });
+    const sel = el('select', { class: 'field-cc',  'data-dome-nl': 'view' });
     if (bk) sel.append(el('option', { value: 'bk' }, t('dome.fe3.bk.title')));
     if (cr && cr.fields) sel.append(el('option', { value: 'cr' }, t('dome.fe3.cr.title')));
     sel.value = view; sel.onchange = () => { view = sel.value; picture(); };
-    const sub = el('select', { 'data-dome-nl': 'sub' });
+    const sub = el('select', { class: 'field-cc',  'data-dome-nl': 'sub' });
     if (view === 'bk') for (const m of bk.modes) sub.append(el('option', { value: String(m.n) }, t('dome.fe3.bk.modeopt', { n: m.n })));
     else for (const f of ['crack', 'loss', 'steel']) sub.append(el('option', { value: f }, t('dome.fe3.cr.field.' + f)));
     sub.value = view === 'bk' ? String(modeSel) : crField; sub.onchange = () => { if (view === 'bk') modeSel = Number(sub.value); else crField = sub.value; paintAll(); };

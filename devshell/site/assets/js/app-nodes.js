@@ -12,6 +12,8 @@
  *     onResult(res)           after every evaluation: res = Evaluator.run() — the host draws res.shown and may list res.errors as Problems
  *   p.graph · p.result · p.set(json) · p.undo() · p.redo() · p.fit() · p.evaluate() · p.script() · p.dispose()
  * Wires: drag from an output dot to an input dot (green = fits, red = the reason in the tooltip); drag from a wired input to move or drop it.
+ * Repeat zone (MW.128): one palette entry adds the pair, a tinted frame is drawn round the zone and the end says how many passes ran. All of it
+ *   is behind ZONES: the released editions load this same file with an older cc-nodes that has no zones.
  * Keys: Delete removes the selected node; Ctrl+Z / Ctrl+Y undo / redo; the palette's Enter adds the first match.
  */
 const CSS = new URL('../css/app-nodes.css', import.meta.url).href;   // FX.43: beside this module, so a packed page (any folder) finds it; on the site it is /assets/css/app-nodes.css as before
@@ -28,6 +30,8 @@ const svgEl = (tag, attrs = {}) => { const e = document.createElementNS('http://
 export function mountNodesPanel({ box, E, t, data = null, onChange = () => {}, onResult = () => {}, isSwipe = null }) {
   if (!document.querySelector('link[data-nodes-css]')) { const l = el('link', { rel: 'stylesheet', href: CSS, 'data-nodes-css': '' }); document.head.append(l); }
   const { Graph, Evaluator, BY_ID, LIBRARY, CATEGORIES } = E;
+  const ZONES = typeof Graph.prototype.addZone === 'function';
+  const insOf = (d) => d.ins.filter((p) => !p.hidden);
   let g = Graph.fromJSON(data), ev = new Evaluator(g), res = { values: {}, errors: {}, shown: [], order: [] };
   let sel = null, view = { x: 40, y: 40, k: 1 }, undo = [], redo = [], pending = null, raf = 0, scripting = false, dead = false;
   const dom = new Map();   // node id → { root, foot, ports }
@@ -67,18 +71,21 @@ export function mountNodesPanel({ box, E, t, data = null, onChange = () => {}, o
     list.replaceChildren();
     const needle = q.trim().toLowerCase();
     for (const c of CATEGORIES) {
-      const items = LIBRARY.filter((d) => d.cat === c && (!needle || nodeName(d).toLowerCase().includes(needle) || d.id.includes(needle.replace(/\s+/g, '_'))));
-      if (!items.length) continue;
+      const items = LIBRARY.filter((d) => d.cat === c && !d.zone && (!needle || nodeName(d).toLowerCase().includes(needle) || d.id.includes(needle.replace(/\s+/g, '_'))));
+      // the two zone nodes are one entry: they are added together, paired
+      const zone = ZONES && c === 'loop' && (!needle || t('nodes.zone.add').toLowerCase().includes(needle) || 'repeat zone'.includes(needle));
+      if (!items.length && !zone) continue;
       list.append(el('div', { class: 'nd-cat', text: tr('nodes.cat.' + c, null, c) }));
       for (const d of items) list.append(el('button', { class: 'nd-add', type: 'button', text: nodeName(d), 'data-nd-add': d.id, title: 'nd_' + d.id }));
+      if (zone) list.append(el('button', { class: 'nd-add', type: 'button', text: t('nodes.zone.add'), 'data-nd-zone': '', title: t('nodes.zone.hint') }));
     }
   }
   buildPalette();
 
   // ---- the graph on screen --------------------------------------------------------------------------------------------------
-  const nodeH = (d) => HEAD + Math.max(d.ins.length, d.outs.length) * ROW + 22;
+  const nodeH = (d) => HEAD + Math.max(insOf(d).length, d.outs.length) * ROW + 22 + (d.zone === 'end' ? 36 : 0);   // the Repeat end's read-out takes three lines
   const anchor = (id, port, out) => {
-    const n = g.node(id), d = BY_ID[n.type], k = (out ? d.outs : d.ins).findIndex((p) => p.name === port);
+    const n = g.node(id), d = BY_ID[n.type], k = (out ? d.outs : insOf(d)).findIndex((p) => p.name === port);
     return [n.pos[0] + (out ? W : 0), n.pos[1] + HEAD + k * ROW + ROW / 2];
   };
   const applyView = () => { world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.k})`; };
@@ -118,14 +125,14 @@ export function mountNodesPanel({ box, E, t, data = null, onChange = () => {}, o
     for (const { root: r } of dom.values()) r.remove();
     dom.clear();
     for (const node of g.nodes) {
-      const d = BY_ID[node.type], rows = Math.max(d.ins.length, d.outs.length);
+      const d = BY_ID[node.type], ins = insOf(d), rows = Math.max(ins.length, d.outs.length);
       const eye = el('button', { class: 'nd-ico' + (node.show ? ' is-on' : ''), type: 'button', 'data-nd-eye': node.id, title: node.show ? t('nodes.hide') : t('nodes.show'), 'aria-pressed': String(!!node.show), 'aria-label': node.show ? t('nodes.hide') : t('nodes.show'), text: node.show ? '●' : '○' });
       const del = el('button', { class: 'nd-ico', type: 'button', 'data-nd-del': node.id, title: t('nodes.delete'), 'aria-label': t('nodes.delete'), text: '×' });
       const head = el('div', { class: 'nd-head', 'data-nd-drag': node.id }, [el('span', { class: 'nd-title', text: nodeName(d), title: 'nd_' + d.id }), eye, del]);
       const nodeEl = el('div', { class: 'nd-node' + (sel === node.id ? ' is-sel' : ''), 'data-nd-node': node.id, style: `left:${node.pos[0]}px;top:${node.pos[1]}px;height:${nodeH(d)}px` }, [head]);
-      const foot = el('div', { class: 'nd-foot' });
+      const foot = el('div', { class: 'nd-foot' + (d.zone === 'end' ? ' is-zone' : '') });
       for (let k = 0; k < rows; k++) {
-        const row = el('div', { class: 'nd-row' }), pi = d.ins[k], po = d.outs[k];
+        const row = el('div', { class: 'nd-row' }), pi = ins[k], po = d.outs[k];
         const left = el('div', { class: 'nd-in' }), right = el('div', { class: 'nd-out' });
         if (pi) {
           const wired = g.wiresInto(node.id, pi.name).length > 0;
@@ -151,11 +158,29 @@ export function mountNodesPanel({ box, E, t, data = null, onChange = () => {}, o
   function wirePath(a, b) { const dx = Math.max(40, Math.abs(b[0] - a[0]) / 2); return `M${a[0]},${a[1]} C${a[0] + dx},${a[1]} ${b[0] - dx},${b[1]} ${b[0]},${b[1]}`; }
   function drawWires() {
     wires.replaceChildren();
+    drawZones();
     for (const w of g.wires) {
       const a = anchor(w.from.node, w.from.port, true), b = anchor(w.to.node, w.to.port, false);
       wires.append(svgEl('path', { class: 'nd-wire' + (res.errors[w.from.node] ? ' is-error' : ''), d: wirePath(a, b) }));
     }
     if (pending) wires.append(svgEl('path', { class: 'nd-wire is-pending' + (pending.bad ? ' is-bad' : ''), d: wirePath(pending.from, pending.to) }));
+  }
+  /** A tinted frame round each Repeat zone (its start, what runs inside it and its end), behind the nodes. */
+  function drawZones() {
+    for (const x of world.querySelectorAll('.nd-zone')) x.remove();
+    if (!ZONES) return;
+    for (const z of g.zones().pairs) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const id of [z.start, ...z.members, z.end]) { const n = g.node(id); x0 = Math.min(x0, n.pos[0]); y0 = Math.min(y0, n.pos[1]); x1 = Math.max(x1, n.pos[0] + W); y1 = Math.max(y1, n.pos[1] + nodeH(BY_ID[n.type])); }
+      world.prepend(el('div', { class: 'nd-zone', 'data-nd-frame': z.start, style: `left:${x0 - 14}px;top:${y0 - 30}px;width:${x1 - x0 + 28}px;height:${y1 - y0 + 44}px` }, [el('span', { class: 'nd-zone-name', text: t('nodes.zone.add') })]));
+    }
+  }
+  /** What the Repeat end says: how many passes ran and what ended the run. */
+  function zoneText(info) {
+    const num = (x) => String(+(+x).toPrecision(6));
+    if (info.stop === 'tolerance') return t('nodes.zone.tolerance', { n: info.passes, tol: num(info.tolerance) });
+    if (info.stop === 'cap') return t('nodes.zone.cap', { n: info.passes });
+    return info.passes === 1 ? t('nodes.zone.pass') : t('nodes.zone.passes', { n: info.passes });
   }
   function readouts() {
     let bad = 0;
@@ -165,7 +190,21 @@ export function mountNodesPanel({ box, E, t, data = null, onChange = () => {}, o
       h.root.classList.toggle('has-error', !!err && !err.upstream);
       h.foot.classList.toggle('is-error', !!err);
       if (err) { h.foot.textContent = errText(err); h.foot.title = h.foot.textContent; if (!err.upstream) bad++; }
-      else if (res.values[node.id]) { h.foot.textContent = d.outs.map((o) => E.brief(res.values[node.id][o.name])).join(' · '); h.foot.title = h.foot.textContent; }
+      else if (res.values[node.id]) {
+        const v = res.values[node.id], info = d.zone === 'end' ? res.zones?.[node.id] : null;
+        // a zone's unused slots hold nothing and are not read out; the end's own count is in its sentence
+        const outs = d.outs.filter((o) => v[o.name] !== undefined && !(info && o.name === 'passes'));
+        const text = outs.map((o) => (d.zone ? portName(o) + ': ' : '') + E.brief(v[o.name])).join(' · ');
+        h.foot.textContent = info ? zoneText(info) + ' · ' + text : text;
+        h.foot.title = h.foot.textContent;
+        if (info) {   // point at the read-out to see what each pass made
+          for (const o of outs) {
+            if (!o.name.startsWith('all') || !v[o.name].length) continue;
+            const some = v[o.name].slice(0, 20).map((x) => E.brief(x)).join(', ');
+            h.foot.title += '\n' + portName(o) + ': ' + some + (v[o.name].length > 20 ? ', …' : '');
+          }
+        }
+      }
       else h.foot.textContent = '';
     }
     status.replaceChildren(el('span', { text: t('nodes.stats', { nodes: g.nodes.length, wires: g.wires.length }) }));
@@ -212,6 +251,15 @@ export function mountNodesPanel({ box, E, t, data = null, onChange = () => {}, o
     let id = null;
     edit(t('nodes.undo.label') + ': ' + nodeName(BY_ID[type]), () => { id = g.add(type, { pos: c }); });
     if (id) { sel = id; render(); }
+  }
+
+  function addZone(at = null) {
+    const rect = vp.getBoundingClientRect();
+    const c = at || [(rect.width / 2 - view.x) / view.k - 330 + (g.nodes.length % 5) * 18, (rect.height / 5 - view.y) / view.k + (g.nodes.length % 5) * 18];
+    let z = null;
+    edit(t('nodes.undo.label') + ': ' + t('nodes.zone.add'), () => { z = g.addZone(c); });
+    if (z) { sel = z.start; render(); fit(); }
+    return z;
   }
 
   // ---- pointer work ---------------------------------------------------------------------------------------------------------
@@ -299,9 +347,10 @@ export function mountNodesPanel({ box, E, t, data = null, onChange = () => {}, o
   });
 
   // ---- the bar, the palette, the script ---------------------------------------------------------------------------------------
-  list.addEventListener('click', (e) => { const b = e.target.closest('[data-nd-add]'); if (b) addNode(b.dataset.ndAdd); });
+  const pick = (b) => { if (!b) return; if (b.dataset.ndAdd) addNode(b.dataset.ndAdd); else addZone(); };
+  list.addEventListener('click', (e) => pick(e.target.closest('[data-nd-add],[data-nd-zone]')));
   search.addEventListener('input', () => buildPalette(search.value));
-  search.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const b = list.querySelector('[data-nd-add]'); if (b) addNode(b.dataset.ndAdd); } });
+  search.addEventListener('keydown', (e) => { if (e.key === 'Enter') pick(list.querySelector('[data-nd-add],[data-nd-zone]')); });
   function fit() {
     const r = vp.getBoundingClientRect();
     if (!g.nodes.length || !r.width) { view = { x: 40, y: 40, k: 1 }; applyView(); return; }
@@ -334,7 +383,7 @@ export function mountNodesPanel({ box, E, t, data = null, onChange = () => {}, o
     get graph() { return g; }, get result() { return res; }, get view() { return view; }, get history() { return { undo: undo.length, redo: redo.length }; },
     evaluate, fit, script: () => E.script.toScript(g),
     set: load, undo: () => step(undo, redo), redo: () => step(redo, undo),
-    add: addNode, select: (id) => { sel = id; render(); },
+    add: addNode, addZone: ZONES ? addZone : null, select: (id) => { sel = id; render(); },
     dispose() { dead = true; cancelAnimationFrame(raf); clearTimeout(flashTimer); box.replaceChildren(); },
   };
 }

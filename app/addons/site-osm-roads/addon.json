@@ -1,0 +1,18 @@
+{
+  "id": "site-osm-roads",
+  "name": "Roads and paths (OpenStreetMap)",
+  "version": "0.1.0",
+  "apps": [
+    "civilcraft"
+  ],
+  "api": "1.0",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "network"
+  ],
+  "description": "Reads the streets, roads and paths around the point from OpenStreetMap through the Overpass service, with name, kind, lanes, width (estimated and marked when not tagged), surface and one-way (ODbL: credit OpenStreetMap contributors). It asks only when you press its button in Address to site; nothing is sent at start-up, no key, answer kept 24 hours.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "default": "off"
+}

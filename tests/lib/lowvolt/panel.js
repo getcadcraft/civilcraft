@@ -24,6 +24,7 @@ const NS = 'http://www.w3.org/2000/svg';
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) { if (k === 'className') n.className = v; else if (k.startsWith('on')) n[k] = v; else if (v !== false && v !== null && v !== undefined) n.setAttribute(k, v === true ? '' : String(v)); }
+  if (tag === 'select' || tag === 'textarea' || (tag === 'input' && !/^(checkbox|radio|range|file|color|hidden|button|submit)$/.test(n.getAttribute('type') || 'text'))) n.classList.add('field-cc');   // the site's field look
   for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c);
   return n;
 }
@@ -33,16 +34,15 @@ const icon = (name) => el('i', { className: 'bi bi-' + name, 'aria-hidden': 'tru
 const CSS = `
 .lv-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:.6rem;font-size:.9em;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .lv-panel p{white-space:normal;margin:.2rem 0}
-.lv-panel details{border:1px solid var(--line,#7a8796);border-radius:4px;padding:.3rem .5rem}
 .lv-panel summary{cursor:pointer;font-weight:600;display:flex;justify-content:space-between;align-items:center;list-style:none;gap:.5rem}
 .lv-panel summary::-webkit-details-marker{display:none}
 .lv-panel summary .lv-caret{transition:transform .12s;flex:none}
 .lv-panel details[open]>summary .lv-caret{transform:rotate(90deg)}
 .lv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem .6rem;margin:.4rem 0}
 .lv-grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
-.lv-field{display:grid;gap:.1rem;min-width:0;align-content:start;margin:0}
+.lv-field{display:grid;grid-template-columns:minmax(0,1fr);gap:.1rem;min-width:0;align-content:start;margin:0}
 .lv-field>span{font-size:.85em;opacity:.85}
-.lv-panel input:not([type=checkbox]),.lv-panel select,.lv-panel textarea{width:100%;box-sizing:border-box;background:#fff;color:#111;border:1px solid #9aa5b1;border-radius:3px;padding:.2rem .3rem;font:inherit}
+.lv-panel input:not([type=checkbox]),.lv-panel select,.lv-panel textarea{width:100%;box-sizing:border-box}
 .lv-panel textarea{resize:vertical;font-family:ui-monospace,monospace;font-size:.9em}
 .lv-wide{grid-column:1/-1}
 .lv-note{margin:.2rem 0;font-size:.85em;opacity:.9}
@@ -131,7 +131,7 @@ export function mountPanel(root, host) {
   const field = (label, node, unit = '', wide = false, hint = null) => el('label', { className: 'lv-field' + (wide ? ' lv-wide' : '') }, el('span', {}, label + (unit ? ' (' + unit + ')' : '')), node, hint);
   const fold = (id, open, title, ...kids) => { const d = el('details', { open, 'data-lv-sec': id }, el('summary', {}, el('span', {}, title), el('i', { className: 'bi bi-chevron-right lv-caret', 'aria-hidden': 'true' })), ...kids); return d; };
   const xBtn = (label, fn, attrs = {}) => el('button', { type: 'button', className: 'lv-x', onclick: fn, ...tip(label), ...attrs }, icon('x-lg'));
-  const btn = (label, ic, fn, attrs = {}) => el('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary btn-line lv-btn', onclick: fn, ...attrs }, ic ? icon(ic) : null, ic ? ' ' : null, label);
+  const btn = (label, ic, fn, attrs = {}) => el('button', { type: 'button', className: 'btn-line btn-xs-cc lv-btn', onclick: fn, ...attrs }, ic ? icon(ic) : null, ic ? ' ' : null, label);
   const table = (head, rows, attrs = {}) => el('div', { className: 'lv-scroll' }, el('table', { className: 'lv-table', ...attrs }, head ? el('thead', {}, el('tr', {}, head.map((h) => el('th', {}, h)))) : null, el('tbody', {}, rows)));
   const unread = () => el('span', { className: 'lv-tag lv-warn' }, t('lowvolt.read.none'));
   // ---- Your own data (0.12 EC.23): one persistent block per format, moved into its section on every redraw so half-done work survives

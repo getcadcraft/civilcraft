@@ -79,7 +79,7 @@ export function createWsUi(ctx, { edit, LS, rows }) {
         el('div', { className: 'cv-actions' },
           el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ws-csv': '', onclick: () => { ctx.download(new TextEncoder().encode('﻿' + toCsv(res, { totalLabel: t('ls.st.total') })), ctx.fileStem() + '-' + ws.name.replace(/[^\w-]+/g, '-').toLowerCase() + '.csv', 'text/csv'); ctx.say(t('ls.ws.saved')); } }, t('ls.sch.csv')),
           el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ws-xlsx': '', onclick: async () => { const { writeXlsx } = await import('./xlsx.js'); const bytes = await writeXlsx([toXlsxSheet(res, { name: ws.name, totalLabel: t('ls.st.total') })], { title: ws.name }); ctx.download(bytes, ctx.fileStem() + '-' + ws.name.replace(/[^\w-]+/g, '-').toLowerCase() + '.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); ctx.say(t('ls.ws.saved')); } }, t('ls.sch.xlsx')),
-          el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', 'data-ws-delete': '', onclick: () => { edit(t('ls.ws.undo.delete'), (l) => { l.worksheets = (l.worksheets || []).filter((x) => x.id !== ws.id); }); cur = list()[0]?.id || null; render(); } }, t('ls.ws.delete'))));
+          el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', 'data-ws-delete': '', onclick: () => { edit(t('ls.ws.undo.delete'), (l) => { l.worksheets = (l.worksheets || []).filter((x) => x.id !== ws.id); }); cur = list()[0]?.id || null; render(); } }, t('ls.ws.delete'))));
     }
     const dlg = el('dialog', { className: 'cv-dialog cv-ls-wsdlg', 'aria-labelledby': 'cv-ws-h', 'data-ls-worksheets': '' },
       el('div', { className: 'cv-dlg' },

@@ -29,7 +29,7 @@ export function mountDeviceWrites({ el, t, studio = null, defaults = {} }) {
     cur = { known: true, devices: devs, on: devs.length > 0 };
     stateP.textContent = devs.length ? t('robotcell.dw.on', { list: devs.map((d) => d.name + ' (' + d.host + ':' + d.port + ')').join(', ') }) : t('robotcell.dw.off');
     stateP.className = 'robotcell-note ' + (devs.length ? 'robotcell-warn' : 'robotcell-ok'); stateP.setAttribute('data-on', devs.length ? '1' : '0');
-    list.replaceChildren(...devs.map((d) => el('div', { className: 'robotcell-row', 'data-robotcell2': 'dw-device' }, el('span', {}, d.name + ' — ' + d.host + ':' + d.port), el('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary', 'data-robotcell-act': 'dw-off', onclick: async () => { await w.revoke({ host: d.host, port: d.port }); await refresh(); } }, t('robotcell.dw.turnoff')))));
+    list.replaceChildren(...devs.map((d) => el('div', { className: 'robotcell-row', 'data-robotcell2': 'dw-device' }, el('span', {}, d.name + ' — ' + d.host + ':' + d.port), el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-robotcell-act': 'dw-off', onclick: async () => { await w.revoke({ host: d.host, port: d.port }); await refresh(); } }, t('robotcell.dw.turnoff')))));
     return cur;
   }
   const ask = async () => {
@@ -41,7 +41,7 @@ export function mountDeviceWrites({ el, t, studio = null, defaults = {} }) {
     const rows = await w.log(100);
     logOut.replaceChildren(rows.length ? el('div', { className: 'robotcell-scroll' }, el('table', { className: 'robotcell-table', 'data-robotcell2-table': 'dw-log' }, el('thead', {}, el('tr', {}, ...['robotcell.dw.when', 'robotcell.dw.device', 'robotcell.dw.what', 'robotcell.dw.outcome'].map((k) => el('th', {}, t(k))))), el('tbody', {}, ...rows.map((r) => el('tr', {}, ...[r.at, r.device, r.what, r.outcome].map((c) => el('td', {}, String(c)))))))) : el('p', { className: 'robotcell-note' }, t('robotcell.dw.nolog')));
   };
-  const btn = (id, label, fn) => el('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary', 'data-robotcell-act': id, onclick: () => { fn(); } }, label);
+  const btn = (id, label, fn) => el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-robotcell-act': id, onclick: () => { fn(); } }, label);
   const node = el('div', { className: 'robotcell-dw', 'data-robotcell2': 'dw' },
     el('h4', { className: 'robotcell-h' }, t('robotcell.dw.title', { setting: SETTING_NAME })), el('p', { className: 'robotcell-note' }, t('robotcell.dw.help')), stateP, list,
     el('div', { className: 'robotcell-row' }, name, host, port, btn('dw-ask', t('robotcell.dw.ask'), ask), btn('dw-log', t('robotcell.dw.showlog'), showLog)), msg, logOut);
@@ -87,7 +87,7 @@ export function mountOpcUa({ el, t, studio = null, allow = null, defaults = {} }
     const nid = n || nodeIn.value, tp = ty || type.value, val = v !== undefined ? v : parseValue(tp, value.value);
     const r = (await c.write([{ node: nid, type: tp, value: val }]))[0]; say(r.ok, r.ok ? t('robotcell.opc.written', { node: r.node, value: String(val) }) : r.node + ': ' + r.statusText); return r;
   });
-  const btn = (id, label, fn) => el('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary', 'data-robotcell-act': id, onclick: () => { fn(); } }, label);
+  const btn = (id, label, fn) => el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-robotcell-act': id, onclick: () => { fn(); } }, label);
   const node = el('div', { className: 'robotcell-opc', 'data-robotcell2': 'opc' }, el('h4', { className: 'robotcell-h' }, t('robotcell.opc.title')), el('p', { className: 'robotcell-note' }, t('robotcell.opc.help')),
     el('div', { className: 'robotcell-row' }, mode, host, port, btn('opc-browse', t('robotcell.opc.browse'), connectBrowse)),
     el('div', { className: 'robotcell-row' }, nodeIn, btn('opc-read', t('robotcell.opc.readbtn'), () => read()), type, value, btn('opc-write', t('robotcell.opc.writebtn'), () => write())), outEl);

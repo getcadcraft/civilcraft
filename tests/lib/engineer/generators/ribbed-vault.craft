@@ -1,0 +1,76 @@
+% Ribbed vault: a barrel vault drawn as a frame of round bars, arch ribs across and ribs along, joined into one solid. An example, not a design to a code.
+%
+% What it makes: the shape of a circular-arc barrel vault of the span and rise you give, over the length you give. Arch ribs stand across
+% the length at equal spacing and the same number of ribs run along it at equal spacing across the span; the ribs meet at nodes, and every
+% node is a ball of the bar's diameter, so the whole frame is one solid. The springings (the arch feet) sit on the plane z = 0.
+% Counts (the sheet agrees with them): each arch has (ribs - 1) x 4 segments; bars = ribs x (ribs - 1) x 4 + ribs x (ribs - 1); nodes = ribs x ((ribs - 1) x 4 + 1).
+% Limits: the rise cannot be more than half the span (a bigger rise would curl the arc back on itself); the bar is at least a sixtieth of the
+% longest side, because the voxel size is taken as the bar over three, or the longest side over 180 if that is bigger, and a bar under three voxels
+% is lost. The ribs must be farther apart than two bar diameters. The weight is the center-line volume of the bars (with the joints) times the density of the material.
+% Not modelled: loads, buckling, the infill between the ribs. Check a real vault with Simulation and the codes for your place.
+% @generator Ribbed vault (frame of bars)
+% @input span: mm = 120 [40 .. 400] "Span"
+% @input len: mm = 160 [40 .. 600] "Length"
+% @input rise: mm = 50 [5 .. 200] "Rise"
+% @input nrib: = 5 [2 .. 12] "Ribs each way"
+% @input bar: mm = 4 [1 .. 20] "Bar diameter"
+% @input alloy: = al6061 {steel, ss304, al6061, ti64} "Material"
+
+nrib = round(nrib);
+if rise > span / 2
+  error('the rise is more than half the span: the arc would curl back on itself; use a rise of at most half the span');
+end
+ext = max([span len rise]);
+h = max(bar / 3, ext / 180);
+if bar < 3 * h - 1e-9
+  error('the bar is too thin for this size: under three voxels it would be lost; use a bar of at least a sixtieth of the longest side');
+end
+if span / (nrib - 1) < 3 * bar || len / (nrib - 1) < 3 * bar
+  error('the ribs are less than three bar diameters apart: use fewer ribs or a thinner bar');
+end
+sub = 4;
+R = (span^2 / 4 + rise^2) / (2 * rise);
+zc = rise - R;
+nx = (nrib - 1) * sub;                              % arch segments
+xs = (0:nx) * span / nx;
+zs = zeros(1, nx + 1);
+for i = 1:nx + 1
+  zs(i) = zc + sqrt(max(0, R^2 - (xs(i) - span / 2)^2));
+end
+nbars = nrib * nx + nrib * (nrib - 1);
+B = zeros(nbars, 6);
+k = 0;
+tot = 0;
+for j = 1:nrib
+  y = (j - 1) * len / (nrib - 1);
+  for i = 1:nx
+    k = k + 1;
+    B(k, :) = [xs(i) y zs(i) xs(i + 1) y zs(i + 1)];
+  end
+end
+for i = 1:nrib
+  c = 1 + (i - 1) * sub;
+  for j = 1:nrib - 1
+    k = k + 1;
+    B(k, :) = [xs(c) (j - 1) * len / (nrib - 1) zs(c) xs(c) j * len / (nrib - 1) zs(c)];
+  end
+end
+for i = 1:nbars
+  tot = tot + sqrt((B(i, 4) - B(i, 1))^2 + (B(i, 5) - B(i, 2))^2 + (B(i, 6) - B(i, 3))^2);
+end
+f = lattice(B, bar / 2);
+fb = field_bake(f, h);
+[body, info] = to_body(fb, h);
+mat = material(alloy);
+
+sheet = struct();
+sheet.bars = q(nbars, '-', 'count of bars');
+sheet.joints = q(nrib * (nx + 1), '-', 'nodes where bars meet');
+sheet.total_length = q(tot, 'mm', 'sum of the bar center lines');
+sheet.volume = q(info.volume, 'mm3', 'of the mesh');
+sheet.weight = q(info.volume * 1e-9 * mat.density.value, 'kg', 'mesh volume x density of the material');
+sheet.material = struct('value', mat.name, 'ref', sprintf('density %g kg/m3', mat.density.value));
+sheet.arc_radius = q(R, 'mm', 'circle through the springings and the crown');
+sheet.voxel = q(h, 'mm', 'the grid the bars were made on');
+sheet.watertight = info.watertight;
+sheet.note = 'an example frame, not design to a code; check it with Simulation';

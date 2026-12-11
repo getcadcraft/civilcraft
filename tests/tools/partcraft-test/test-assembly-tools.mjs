@@ -216,9 +216,9 @@ export async function runAssemblyToolsTests({ ok, section, oc = null, skip = (m)
       return out.filter((r) => r.length);
     };
     const t = parse(csv.replace(/^﻿/, ''));
-    ok(csv.startsWith('﻿') && t.length === 4 && t.every((r) => r.length === 10), 'CSV: BOM mark, header + 2 rows + total, 10 columns each');
+    ok(csv.startsWith('﻿') && t.length === 4 && t.every((r) => r.length === 11), 'CSV: BOM mark, header + 2 rows + total, 11 columns each');
     ok(t[1][4] === 'Weld-neck flange, "DN 65", 8 holes' && t[2][3] === '\'=HYPERLINK("x"),\nblock', 'quotes, commas and a line break round-trip; a cell starting with = gets a leading \' (no formula)');
-    ok(t[1][1] === '3' && t[2][1] === '2' && t[3][3] === 'Total' && t[3][1] === '5' && t[3][9] === '', 'quantities 3 and 2, total 5 parts, no total mass while a part has no material');
+    ok(t[1][1] === '3' && t[2][1] === '2' && t[3][3] === 'Total' && t[3][1] === '5' && t[3][10] === '', 'quantities 3 and 2, total 5 parts, no total mass while a part has no material');
     if (HAVE_PY) {
       const f = path.join(TMP, 'bom.csv'); fs.writeFileSync(f, csv);
       const j = JSON.parse(py('import csv,sys,json; print(json.dumps(list(csv.reader(open(sys.argv[1], encoding="utf-8-sig", newline="")))))', f));

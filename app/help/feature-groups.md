@@ -22,6 +22,8 @@ The group's row shows the triangle count, plan area and the lowest and highest e
 
 A group appears in **Merge and clip** next to pads and corridors. It has an order (the higher number is on top where two objects overlap), it can be the target of a clip boundary, and its outline can be the shape of a clip boundary. The **Order and clip…** button in the panel opens that block.
 
+A clip aimed at a group cuts everything the group grades, including its own design lines: a closed design line that is a member of the group is cut with it, and so is an open design line (the part inside the clip is left out). A design line that is not in the group, or a group that is switched off, is not touched. The block tells you how much was clipped away from the group and from each of its lines.
+
 ## Terrain templates
 
 In Terrain templates, the shape list includes each group's outline. A template on a group is laid on the proposed surface inside its outline.

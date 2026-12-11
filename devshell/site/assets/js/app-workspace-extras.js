@@ -120,10 +120,10 @@ export function myTools(E) {
     for (const g of E.A.toolbox ? E.A.toolbox() : []) for (const id of g.tools) { const x = entry('tbx:' + id); if (x) items.push({ ref: 'tbx:' + id, x, group: g.label }); }
     const seen = new Set(items.map((it) => it.x.label.toLowerCase()));
     for (const c of reg()?.commands || []) { const x = entry('cmd:' + c.id); if (x && !seen.has(x.label.toLowerCase())) items.push({ ref: 'cmd:' + c.id, x, group: E.T('shell.ws.mine.commands') }); }
-    const query = E.el('input', { type: 'search', placeholder: E.T('shell.ws.inv.find'), 'aria-label': E.T('shell.ws.inv.find') });
+    const query = E.el('input', { type: 'search', className: 'field-cc', placeholder: E.T('shell.ws.inv.find'), 'aria-label': E.T('shell.ws.inv.find') });
     const list = E.el('div', { className: 'ws-mine-list', role: 'list' });
     const dlg = E.el('dialog', { className: 'ws-dialog ws-mine-pick', 'aria-label': E.T('shell.ws.mine.pick') }, E.el('h2', {}, E.T('shell.ws.mine.pick')), query, list,
-      E.el('div', { className: 'ws-dialog-actions' }, slots()[i] ? E.btn(E.T('shell.ws.mine.remove'), { 'data-mine-clear': '' }) : null, E.btn(E.T('shell.ws.close'), { 'data-ws-dismiss': '' })));
+      E.el('div', { className: 'ws-dialog-actions' }, slots()[i] ? E.btn(E.T('shell.ws.mine.remove'), { 'data-mine-clear': '', className: 'btn-line btn-sm-cc' }) : null, E.btn(E.T('shell.ws.close'), { 'data-ws-dismiss': '', className: 'btn-line btn-sm-cc' })));
     const render = () => {
       const q = query.value.trim().toLowerCase();
       list.replaceChildren(...items.filter((it) => !q || it.x.label.toLowerCase().includes(q) || it.group.toLowerCase().includes(q)).slice(0, 200).map((it) =>

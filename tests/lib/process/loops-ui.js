@@ -13,10 +13,10 @@ import { trendSvg } from './calc.js';
 export function mountLoops(el, { t, loops, spec, setSpec, bindings, setBindings, publish = () => {}, tEnd = 600 } = {}) {
   const d = el.ownerDocument, mk = (tag, cls, text) => { const n = d.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const tbl = mk('div'); tbl.setAttribute('data-loops-table', ''); const plates = mk('div'); plates.setAttribute('data-loops-plates', ''); const msg = mk('div'); msg.setAttribute('aria-live', 'polite');
-  const specBox = mk('textarea', 'form-control'); specBox.rows = 6; specBox.spellcheck = false; specBox.setAttribute('data-loops-spec', ''); specBox.setAttribute('aria-label', t('loops.spec')); specBox.style.cssText = 'font-family:monospace;font-size:0.75rem;width:100%;margin:0.375rem 0';
+  const specBox = mk('textarea', 'form-control field-cc'); specBox.rows = 6; specBox.spellcheck = false; specBox.setAttribute('data-loops-spec', ''); specBox.setAttribute('aria-label', t('loops.spec')); specBox.style.cssText = 'font-family:monospace;width:100%;margin:0.375rem 0';
   let state = { auto: {}, sp: {}, out: {} }, lastSim = null;
   const rowsNow = () => loopTable(loops(), bindings());
-  const input = (type, value, attrs = {}) => { const i = mk('input', 'form-control'); i.type = type; i.value = value ?? ''; i.style.cssText = 'font-size:0.75rem;padding:0.125rem 0.25rem;min-width:4rem'; for (const [k, v] of Object.entries(attrs)) i.setAttribute(k, v); return i; };
+  const input = (type, value, attrs = {}) => { const i = mk('input', 'form-control field-cc'); i.type = type; i.value = value ?? ''; i.style.cssText = 'min-width:4rem'; for (const [k, v] of Object.entries(attrs)) i.setAttribute(k, v); return i; };
   function drawTable() {
     const rows = rowsNow(), b = bindings();
     if (!rows.length) { tbl.replaceChildren(mk('p', 'text-ink-2', t('loops.none'))); return; }
@@ -52,7 +52,7 @@ export function mountLoops(el, { t, loops, spec, setSpec, bindings, setBindings,
       const f4 = (v) => (Number.isFinite(v) ? String(+v.toPrecision(4)) : '—');
       grid.append(cell('loops.sp', f4(fp.sp)), cell('loops.pv', f4(fp.pv)), cell('loops.out', Number.isFinite(fp.out) ? f4(fp.out * 100) + ' %' : '—'), cell('loops.err', f4(fp.error)));
       card.append(grid);
-      const modeBtn = mk('button', 'btn-line btn-sm-cc', fp.mode === 'AUTO' ? t('loops.tomanual') : t('loops.toauto')); modeBtn.type = 'button'; modeBtn.setAttribute('data-faceplate-mode', c.id);
+      const modeBtn = mk('button', 'btn-line btn-xs-cc', fp.mode === 'AUTO' ? t('loops.tomanual') : t('loops.toauto')); modeBtn.type = 'button'; modeBtn.setAttribute('data-faceplate-mode', c.id);
       modeBtn.addEventListener('click', () => { if (fp.mode === 'AUTO') { state.auto[c.id] = false; state.out[c.id] = Number.isFinite(fp.out) ? fp.out : 0.5; } else state.auto[c.id] = true; run(); });
       const spIn = input('number', Number.isFinite(fp.sp) ? fp.sp : '', { 'data-faceplate-sp': c.id, step: 'any', 'aria-label': t('loops.sp') + ' ' + c.id }); spIn.addEventListener('change', () => { if (spIn.value !== '') { state.sp[c.id] = Number(spIn.value); run(); } });
       const outIn = input('number', Number.isFinite(fp.out) ? +(fp.out * 100).toFixed(1) : '', { 'data-faceplate-out': c.id, step: 'any', 'aria-label': t('loops.out') + ' ' + c.id }); outIn.disabled = fp.mode === 'AUTO'; outIn.addEventListener('change', () => { state.out[c.id] = Math.max(0, Math.min(1, Number(outIn.value) / 100)); run(); });
@@ -64,8 +64,8 @@ export function mountLoops(el, { t, loops, spec, setSpec, bindings, setBindings,
     msg.replaceChildren(...[mk('p', '', t('loops.done', { n: ctrls.length, steps: sim.steps })), ...probs.map((p) => mk('p', 'text-ink-2', p.text))]);
     return lastSim;
   }
-  const runBtn = mk('button', 'btn-line btn-sm-cc', t('loops.run')); runBtn.type = 'button'; runBtn.setAttribute('data-loops-run', ''); runBtn.addEventListener('click', () => { state = { auto: {}, sp: {}, out: {} }; run(); });
-  const redraw = mk('button', 'btn-line btn-sm-cc', t('loops.refresh')); redraw.type = 'button'; redraw.setAttribute('data-loops-refresh', ''); redraw.addEventListener('click', drawTable);
+  const runBtn = mk('button', 'btn-line btn-xs-cc', t('loops.run')); runBtn.type = 'button'; runBtn.setAttribute('data-loops-run', ''); runBtn.addEventListener('click', () => { state = { auto: {}, sp: {}, out: {} }; run(); });
+  const redraw = mk('button', 'btn-line btn-xs-cc', t('loops.refresh')); redraw.type = 'button'; redraw.setAttribute('data-loops-refresh', ''); redraw.addEventListener('click', drawTable);
   specBox.value = JSON.stringify(spec(), null, 1);
   el.replaceChildren(mk('p', 'text-ink-2', t('loops.lede')), tbl, mk('p', '', t('loops.spec')), specBox, runBtn, redraw, msg, plates);
   drawTable();

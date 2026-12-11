@@ -29,7 +29,7 @@ export function extSections(X) {
   const { el, t, fold, btn, field, text, select, table, say, draw, host, ext, icon } = X;
   const where = X.where;
   const sourceFiles = (re) => Object.fromEntries(Object.entries(X.files()).filter(([n]) => re.test(n)));
-  const areaBox = (id, value, onchange, rows = 4, ph = '') => { const a = el('textarea', { rows, 'data-fw': id, spellcheck: 'false', placeholder: ph || null }); a.value = value; a.onchange = () => onchange(a.value); return a; };
+  const areaBox = (id, value, onchange, rows = 4, ph = '') => { const a = el('textarea', { class: 'field-cc',  rows, 'data-fw': id, spellcheck: 'false', placeholder: ph || null }); a.value = value; a.onchange = () => onchange(a.value); return a; };
 
   // ------------------------------------------------------------------------------------------------ run-time error proof
   function secProof() {
@@ -180,7 +180,7 @@ export function extSections(X) {
         field(t('firmware.cert.reqs'), areaBox('cert-reqs', st.reqs, set('reqs'), 4, msg('firmware.say.panel-ext.req_1_the_motor_stays_below')), 'fw-wide')),
       el('p', { className: 'fw-note' }, t('firmware.cert.reqs.help')), el('div', { className: 'fw-row' }, btn('cert-make', t('firmware.cert.make'), 'file-earmark-text', make, { primary: true }))];
     if (st.pack) {
-      kids.push(table([t('firmware.cert.col.page'), t('firmware.cert.col.what'), t('firmware.cert.col.filled')], st.pack.index.map((i) => ({ cells: [{ node: el('button', { type: 'button', className: 'btn btn-link btn-sm p-0', 'data-fw-cert-page': i.path, onclick: () => { host.download(i.path, st.pack.files[i.path], 'text/markdown'); say(t('firmware.saved', { name: i.path })); } }, icon('download'), ' ', i.path) }, i.title, i.generated ? t('firmware.cert.yes') : t('firmware.cert.no')] }))));
+      kids.push(table([t('firmware.cert.col.page'), t('firmware.cert.col.what'), t('firmware.cert.col.filled')], st.pack.index.map((i) => ({ cells: [{ node: el('button', { type: 'button', className: 'btn-link-cc', 'data-fw-cert-page': i.path, onclick: () => { host.download(i.path, st.pack.files[i.path], 'text/markdown'); say(t('firmware.saved', { name: i.path })); } }, icon('download'), ' ', i.path) }, i.title, i.generated ? t('firmware.cert.yes') : t('firmware.cert.no')] }))));
       if (st.pack.warnings.length) kids.push(el('p', { className: 'fw-note fw-warn' }, st.pack.warnings.map((w) => t('firmware.cert.warn.' + w)).join(' ')));
       const tr = st.pack.trace; if (tr.rows.length) kids.push(el('p', { className: 'fw-note ' + (tr.gaps.noCode.length ? 'fw-warn' : 'fw-ok'), 'data-fw-cert-trace': '' }, t('firmware.cert.trace', { total: tr.rows.length, gaps: tr.gaps.noCode.length })));
       kids.push(el('div', { className: 'fw-row' }, btn('cert-zip', t('firmware.cert.zip'), 'file-zip', () => { const name = (st.name || 'firmware') + '-records.zip'; host.download(name, zipStored(Object.fromEntries(Object.entries(st.pack.files).map(([k, v]) => [(st.name || 'firmware') + '-records/' + k, v]))), 'application/zip'); say(t('firmware.saved', { name })); })));

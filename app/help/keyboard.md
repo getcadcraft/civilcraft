@@ -138,3 +138,7 @@ Some keys belong to the browser and never reach CivilCraft, for example {{key:Mo
 ## Where Move lives
 
 There is no Move command: choose {{ui:Select}} and drag a point or a vertex, or edit its coordinates in {{ui:Properties}}. See [Edit points](topic:edit-points).
+
+## When the working card is up
+
+While the working card is on screen, {{key:Esc}} does what its Stop button does: it stops that job (the newest card, if several are up). It does nothing to a card that has no Stop button, and a text box or a dialog that has the focus keeps its own {{key:Esc}}. Work that never opens the card is not covered.

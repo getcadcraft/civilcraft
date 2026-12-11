@@ -53,12 +53,12 @@ export function sectionBands(project, sec, eg, fg) {
   const out = [];
   for (const r of project.terrainResults()) {
     if (!r.q?.ok) continue;
-    const surf = r.surface === 'fg' ? fg || eg : eg, shape = project.ttRegion(r);   // 0.13 FX.779: several shapes
+    const surf = project.ttSurface(r, eg, fg), shape = project.ttRegion(r);   // FX.845: a whole terrain's own surface too   // 0.13 FX.779: several shapes
     if (!surf || shape === undefined) continue;
     const runs = surfaceSection(surf, sec.a, sec.b, -sec.left, sec.right);
     const spans = shape ? regionSpansOf(shape, [[-sec.left, sec.right]], (polys) => regionSpans(sec, polys)) : [[-sec.left, sec.right]];
     const bands = templateBands(runs, spans, r.q.layers);
-    if (bands.some((b) => b.polys.length)) out.push({ id: r.id, name: r.name, surface: r.surface, bands });
+    if (bands.some((b) => b.polys.length)) out.push({ id: r.id, name: r.name, surface: r.surface, bands, strips: project.ttStrips ? project.ttStrips(r) : false });   // strips (2026-12-09, #2593): the layers lie under the existing ground
   }
   return out;
 }
@@ -95,9 +95,10 @@ export function modelCut(project, line) {
     if (!r.q?.ok) continue;
     const shape = project.ttRegion(r);
     if (shape === undefined) continue;
-    const useFg = r.surface === 'fg' && fg;
+    const useFg = r.surface === 'fg' && fg && !r.terrain;
     if (useFg && !fgRuns) fgRuns = cutSection(fg, line, { origin: 0 }).runs.map((run) => run.map((p) => ({ o: p.o, z: p.z })));
-    const b = templateBands(useFg ? fgRuns : sec.ground, shape ? regionSpansOf(shape, [[0, length]], (polys) => polylineSpans(line, polys)) : [[0, length]], r.q.layers);
+    const own = r.terrain ? project.ttSurface(r) : null;   // 0.13 FX.845: a whole terrain's own surface
+    const b = templateBands(own ? cutSection(own, line, { origin: 0 }).runs.map((run) => run.map((p) => ({ o: p.o, z: p.z }))) : useFg ? fgRuns : sec.ground, shape ? regionSpansOf(shape, [[0, length]], (polys) => polylineSpans(line, polys)) : [[0, length]], r.q.layers);
     if (b.some((x) => x.polys.length)) bands.push({ id: r.id, name: r.name, surface: useFg ? 'fg' : 'eg', bands: b });
   }
   // pipes and structures
@@ -215,7 +216,7 @@ export function modelCutCsv(sec, { units = 'ft', t = (k) => k } = {}) {
     rows.push([], [t('mc.csv.elements')], ['#', t('mc.csv.kind'), t('mc.csv.name'), t('sx.su914.csv.dist', { unit: units }), t('mc.csv.elev'), t('mc.csv.detail')]);
     for (const e of sec.elements) rows.push([e.n, t('mc.kind.' + e.kind), e.name, f2(e.o), f2(e.z), elementDetail(e, { units, t })]);
   }
-  const cell = (v) => { const s = String(v ?? ''); const q = /^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s) ? "'" + s : s; return /[",\r\n]/.test(q) ? '"' + q.replace(/"/g, '""') + '"' : q; };
+  const cell = (v) => { const s = String(v ?? ''); const q = /^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s) ? "'" + s : s; return /[",\r\n]/.test(q) ? '"' + q.replace(/"/g, '""') + '"' : q; };
   return freeSectionCsv(sec, { units, t }) + rows.map((r) => r.map(cell).join(',')).join('\r\n') + (rows.length ? '\r\n' : '');
 }
 

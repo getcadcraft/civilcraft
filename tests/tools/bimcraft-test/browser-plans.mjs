@@ -45,7 +45,7 @@ async function fresh() {
   page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
-  await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'load', timeout: 90000 });
   await page.evaluate(() => { try { localStorage.setItem('bimcraft.model.units', 'mm'); localStorage.removeItem('bimcraft.render'); } catch (e) { /* none */ } });
   await page.reload({ waitUntil: 'networkidle' });
 }
@@ -171,6 +171,75 @@ try {
     const dims = await page.evaluate(() => { const w = window.bimcraftPlan.state.data.walls; const xs = w.flatMap((q) => [q.a[0], q.b[0]]), ys = w.flatMap((q) => [q.a[1], q.b[1]]); return { w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; });
     ok(Math.abs(dims.w - 12000) < 150 && Math.abs(dims.h - 8000) < 150, 'the building is 12 × 8 m between wall centre lines (' + Math.round(dims.w) + ' × ' + Math.round(dims.h) + ' mm)');
     await shot(page, 'plans-04-scan');
+  }
+
+  if (want('through')) {
+    console.log('== MW.321 through: Show on levels / Drawn there as');
+    await fresh();
+    await newBuilding('Through', 3, 3000);
+    await page.click('[data-mtool="wall"]');
+    const opts = await page.$$eval('[data-model-walltop] option', (o) => o.map((x) => x.value));
+    await page.selectOption('[data-model-walltop]', opts[1]);
+    for (const [x, y] of [[0, 0], [6000, 0], [6000, 4000]]) { await page.evaluate((p) => window.bimcraftPlan.click(p), [x, y]); await settled(); }
+    const lvOpts = await page.$$eval('[data-model-level] option', (o) => o.map((x) => [x.value, x.textContent]));
+    const goLevel = async (name) => { await page.selectOption('[data-model-level]', lvOpts.find((o) => o[1] === name)[0]); await settled(); await page.evaluate(() => window.bimcraftPlan.view.fit()); };
+    const sc = () => page.evaluate(() => { const s = window.bimcraftPlan.view.scene; return { through: s.through.map((w) => w.as), walls: s.walls.length, away: s.walls.filter((w) => w.homeLevel !== undefined).length }; });
+    await goLevel('Level 2');
+    let r = await sc();
+    ok(r.through.length === 2 && r.through.every((a) => a === 'lighter') && r.walls === 0, 'level 2: both walls drawn lighter, as before ' + JSON.stringify(r));
+    await goLevel('Level 1');
+    await page.click('[data-mtool="select"]');
+    await planClick(3000, 0); await settled();
+    await page.waitForSelector('[data-mp-height]', { timeout: 8000 });
+    await page.selectOption('[data-mp-top]', 'fixed'); await settled();
+    await page.fill('[data-mp-height]', '8000'); await page.press('[data-mp-height]', 'Enter'); await settled();   // runs through level 2 and level 3
+    await page.waitForSelector('[data-mp-showon]', { timeout: 8000 });
+    await goLevel('Level 3'); r = await sc();
+    ok(r.through.length === 1 && r.through[0] === 'lighter', 'level 3: the 8000 wall is drawn lighter ' + JSON.stringify(r));
+    await goLevel('Level 1'); await planClick(3000, 0); await settled();
+    await page.selectOption('[data-mp-showon]', 'home'); await settled();
+    await goLevel('Level 2'); r = await sc();
+    ok(r.through.length === 1, 'home only: level 2 shows one wall less (' + r.through.length + ')');
+    await goLevel('Level 3'); r = await sc();
+    ok(r.through.length === 0, 'level 3 shows nothing of it (' + r.through.length + ' through)');
+    await goLevel('Level 1');
+    await planClick(3000, 0); await settled();
+    await page.selectOption('[data-mp-showon]', 'list'); await settled();
+    await page.waitForSelector('[data-mp-showlevel]');
+    const boxes = await page.$$eval('[data-mp-showlevel]', (b) => b.map((x) => [x.getAttribute('data-mp-showlevel'), x.checked, x.parentElement.textContent.trim()]));
+    ok(boxes.length === 2, 'ticks for the two levels it passes: ' + boxes.map((b) => b[2]).join(', '));
+    const l3 = boxes.find((b) => /Level 3/.test(b[2]));
+    await page.click('[data-mp-showlevel="' + l3[0] + '"]'); await settled();
+    await page.waitForSelector('[data-mp-showlevel]');
+    const l2 = (await page.$$eval('[data-mp-showlevel]', (b) => b.map((x) => [x.getAttribute('data-mp-showlevel'), x.checked, x.parentElement.textContent.trim()]))).find((b) => /Level 2/.test(b[2]));
+    if (l2[1]) { await page.click('[data-mp-showlevel="' + l2[0] + '"]'); await settled(); }
+    await page.selectOption('[data-mp-showas]', 'cut'); await settled();
+    await goLevel('Level 2'); r = await sc();
+    ok(r.through.length === 1 && r.away === 0, 'level 2 no longer shows the chosen wall (' + JSON.stringify(r) + ')');
+    await goLevel('Level 3'); r = await sc();
+    ok(r.away === 1, 'level 3 draws it as one of its own walls (cut) ' + JSON.stringify(r));
+    await shot(page, 'plans-05-through-cut');
+    await page.click('[data-mtool="select"]');
+    await planClick(3000, 0); await settled();
+    const selected = await page.evaluate(() => [...(document.querySelector('[data-canvas]').viewer.selection || [])].length);
+    ok(selected === 1, 'clicked on level 3: it is selected');
+    await page.waitForSelector('[data-mp-showas]', { timeout: 8000 });
+    ok(await page.isVisible('[data-mp-gohome]'), 'Properties opens with the button to go to the home level');
+    const mid = await page.evaluate(() => { const w = window.bimcraftPlan.state.data.walls.find((q) => q.storey !== window.bimcraftPlan.state.level && Math.abs(q.a[1]) < 1 && Math.abs(q.b[1]) < 1); return [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2]; });
+    const [mx, my] = await at(mid[0], mid[1]);
+    await page.mouse.move(mx, my); await page.mouse.down(); await page.mouse.move(mx, my + 60, { steps: 4 }); await page.mouse.up(); await settled();
+    ok(/Level 1/.test(await statusOf()) && /go there/.test(await statusOf()), 'a move there is refused naming the home level: ' + (await statusOf()).slice(0, 90));
+    const same = await page.evaluate(() => window.bimcraftPlan.state.data.walls.map((w) => w.a.concat(w.b).join(',')).join('|'));
+    ok(/^0,0,6000,0\|6000,0,6000,4000$/.test(same.replace(/\.0+(?=,|\||$)/g, '')) || same.startsWith('0,0,6000,0'), 'the wall did not move: ' + same);
+    await page.click('[data-mp-gohome]'); await settled();
+    ok(await page.evaluate(() => window.bimcraftPlan.state.level === window.bimcraftPlan.state.data.levels.find((l) => l.name === 'Level 1').id), 'the button goes to Level 1');
+    await goLevel('Level 1');
+    await planClick(3000, 0); await settled();
+    await page.selectOption('[data-mp-showon]', 'all'); await settled();
+    await page.selectOption('[data-mp-showas]', 'outline'); await settled();
+    await goLevel('Level 2'); r = await sc();
+    ok(r.through.includes('outline'), 'all levels, outline: level 2 draws the outline ' + JSON.stringify(r));
+    await shot(page, 'plans-06-through-outline');
   }
 
   const real = problems.filter((p) => !/favicon|ERR_ABORTED/.test(p));

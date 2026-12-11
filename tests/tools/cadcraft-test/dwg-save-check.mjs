@@ -62,7 +62,7 @@ export async function runDwgSaveChecks({ ok, root = path.resolve(HERE, '../..'),
       const ms = performance.now() - t0;
       const file = path.join(tmp, 'sample-' + f.replace(/[^\w.-]+/g, '_'));
       fs.writeFileSync(file, bytes);
-      jobs.push({ name: f, file, doc, report, ms, bytes });
+      jobs.push({ name: f, file, doc, report, ms, bytes, orig: path.join(samples, f) });
     } catch (err) { ok(false, f + ': saved as DWG', err.stack); }
   }
 
@@ -112,8 +112,31 @@ export async function runDwgSaveChecks({ ok, root = path.resolve(HERE, '../..'),
       // reader for tables: its dwg2dxf writes the table's block reference; the ODA converter reads the table and is checked
       if (reader.name.startsWith('libdxfrw') && want.ACAD_TABLE) { want.INSERT = (want.INSERT || 0) + want.ACAD_TABLE; delete want.ACAD_TABLE; }
       const have = s.model;
-      const diff = Object.keys({ ...want, ...have }).filter((k) => (want[k] || 0) !== (have[k] || 0));
-      ok(!diff.length, label + ': model space as written (' + Object.values(want).reduce((a, b) => a + b, 0) + ' objects)', diff.map((k) => k + ' want ' + (want[k] || 0) + ' got ' + (have[k] || 0)).join(', '));
+      let diff = Object.keys({ ...want, ...have }).filter((k) => (want[k] || 0) !== (have[k] || 0));
+      // FX.905: libdxfrw keeps block records in a hash map and names an INSERT's anonymous target (*D, *T, *U, *B) in hash
+      // order, so it loses INSERTs of anonymous blocks in AutoCAD's own files too. For a file with anonymous blocks its INSERT
+      // count on our copy must be at least its count on the original minus a margin of one (the reader's own limit); every reader that reads the
+      // original correctly (LibreDWG, ODA, our own reader) and every file without anonymous blocks keeps the full count.
+      const MARGIN = 1;   // owner-accepted 12-09: the reader's hash-order bug moves its count by one with handle values (see dwg-anon.md)
+      let relaxed = '';
+      if (reader.name.startsWith('libdxfrw') && j.orig && diff.includes('INSERT') && (have.INSERT || 0) < (want.INSERT || 0)) {
+        // anonymous blocks of the original, as CadCraft's own reader (which reads the original correctly) names them
+        const anon = [...j.doc.blocks.keys()].some((n) => /^\*[DTUB]/i.test(n));
+        if (anon) {
+          if (j.origInserts === undefined) {
+            const odir = path.join(dir, 'orig'); fs.mkdirSync(odir, { recursive: true });
+            const og = reader.run([j.orig], odir).get(j.orig);
+            let os_ = null;
+            if (og && !og.problems.length) { const q = spawnSync(PY, [path.join(HERE, 'dwg_check.py'), og.dxf, ...(og.encoding ? [og.encoding] : [])], { encoding: 'utf8', maxBuffer: 1 << 28 }); try { os_ = JSON.parse(q.stdout); } catch { /* none */ } }
+            j.origInserts = os_ && os_.model ? (os_.model.INSERT || 0) : null;
+          }
+          if (j.origInserts !== null && (have.INSERT || 0) >= j.origInserts - MARGIN) {
+            diff = diff.filter((k) => k !== 'INSERT');
+            relaxed = ' - libdxfrw loses INSERTs of anonymous blocks in AutoCAD\'s own file too: ours ' + (have.INSERT || 0) + ', original ' + j.origInserts + ', margin ' + MARGIN + ' (want ' + want.INSERT + ')';
+          }
+        }
+      }
+      ok(!diff.length, label + ': model space as written (' + Object.values(want).reduce((a, b) => a + b, 0) + ' objects)' + relaxed, diff.map((k) => k + ' want ' + (want[k] || 0) + ' got ' + (have[k] || 0)).join(', '));
       if (verbose) console.log('       ', JSON.stringify(have));
     }
   }

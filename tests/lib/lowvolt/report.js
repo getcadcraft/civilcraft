@@ -6,7 +6,7 @@
 import { REQUIREMENTS } from './model.js';
 
 const n = (v, dp = 1) => (v === null || v === undefined || !Number.isFinite(v) ? '' : (Math.round(v * 10 ** dp) / 10 ** dp).toString());
-const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s) && !/^-?\d/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 const md = (v) => String(v ?? '').replace(/([\\|*_`\[\]<>])/g, '\\$1').replace(/\r?\n/g, ' ');
 export const COLUMNS = ['board', 'number', 'name', 'poles', 'ib', 'in', 'size', 'length', 'iz', 'drop', 'dropTotal', 'ikMax', 'ik1Min', 'trip', 'limit', 'selectivity', 'status'];
 

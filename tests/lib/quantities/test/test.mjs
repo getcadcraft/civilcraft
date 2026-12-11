@@ -184,5 +184,65 @@ let cc = cleanCurtains({ settings: { past: 200 }, windows: { a: 'blind', b: 'may
 ok(cc.doc.settings.past === 200 && cc.doc.windows.a === 'blind' && !('b' in cc.doc.windows) && cc.errors.length === 1 && cc.errors[0].code === 'choice', 'cleanCurtains keeps a good choice and names a bad one');
 ok(cleanCurtains({ format: 'other' }).errors[0].code === 'format' && cleanCurtains(5).errors.length === 0, 'a wrong format is refused; not an object is an empty document');
 
+console.log('== grout, adhesive, spacers, offcuts, paint and casings (0.14 MW.220)');
+{
+  const { roomFinishes, fewestCans, offcutPool, surfaceOf, cleanFinishes: clean } = await import('../finishes.js');
+  const { casingsOf, stockPieces, cleanCasings } = await import('../casings.js');
+  const { setOut } = await import('../../finishes/tiles.js');
+  const R = (w, h) => [[0, 0], [w, 0], [w, h], [0, h]];
+  // 1 x 1 m, 250 mm tiles, 4 mm joint, 8 thick: 4 x 4 tiles (pitch 254; the last column and row are 238).
+  // joints: pieces' perimeters 2 x (4 x 988 + 4 x 988) = 15 808, plus the 4000 edge, halved = 9904 mm.
+  // grout 9904 x 4 x 8 = 316 928 mm3 = 0.3169 L; x 1.6 = 0.5071 kg. adhesive 1 m2 x 4 = 4 kg. crossings 3 x 3 = 9.
+  const tile = { id: 't', name: 'T', kind: 'tile', thickness: 8, tile: { length: 250, width: 250, joint: 4, waste: 0 } };
+  const one = surfaceOf(tile, measure(1e6, 0), { outer: R(1000, 1000), setOut });
+  ok(near(one.materials.jointLength, 9904, 0.01) && near(one.materials.grout, 316928, 1) && near(one.materials.groutKg, 0.5070848, 1e-5) && one.materials.adhesive === 4 && one.materials.spacers === 9 && one.materials.pack === 100 && !one.materials.estimated, 'hand check: 1 x 1 m of 250 mm tiles with 4 mm joints: 9904 mm of joint, 0.317 L, 0.507 kg, 4 kg adhesive, 9 spacers', one.materials);
+  const wider = surfaceOf({ ...tile, tile: { ...tile.tile, joint: 5 } }, measure(1e6, 0), { outer: R(1000, 1000), setOut });
+  ok(wider.materials.grout > one.materials.grout, 'a wider joint takes more grout');
+  ok(surfaceOf({ ...tile, thickness: 0 }, measure(1e6, 0), { outer: R(1000, 1000), setOut }).materials.grout === null, 'no tile thickness, no grout figure');
+  const plainTiles = surfaceOf(tile, measure(1e6, 0), { outer: R(1000, 1000) });
+  ok(plainTiles.tiles.whole === one.tiles.whole && plainTiles.tiles.cut === one.tiles.cut && plainTiles.materials.estimated, 'without the set-out handed in the counts are the same and the joints come from the area, marked estimated');
+  // 3 x 2 m floor, 300 tiles, 3 mm joint: diagonal uses the one set-out
+  const T = { id: 'd', name: 'D', kind: 'tile', thickness: 8, tile: { length: 300, width: 300, joint: 3, waste: 0 } };
+  const room = { key: 'r', floor: { outer: R(3000, 2000), holes: [] }, ceiling: null, height: 2700, edges: [] };
+  const doc = (tile2, set = {}) => ({ finishes: [tile2], rooms: { r: { floor: tile2.id, ...set } }, zones: [] });
+  const straight = roomFinishes(doc(T), [room], { setOut }).rows[0];
+  const diag = roomFinishes(doc(T, { pattern: 'diagonal' }), [room], { setOut }).rows[0];
+  const ref = setOut({ zone: { s0: 0, s1: 3000, v0: 0, v1: 2000 }, tile: T.tile, setout: { pattern: 'diagonal' } });
+  ok(diag.tiles.whole === ref.whole && diag.tiles.cut === ref.cut && diag.tiles.cut > straight.tiles.cut && !diag.tiles.estimated, 'a diagonal floor counts what the diagonal set-out of the same rectangle counts, not the straight counts', [diag.tiles, ref.whole, ref.cut]);
+  ok(straight.tiles.saved === undefined && straight.tiles.order === straight.tiles.whole + straight.tiles.cut, 'offcuts off: the row is as it was');
+  const O = { ...T, tile: { ...T.tile, offcuts: true } };
+  const saved = roomFinishes(doc(O, { pattern: 'diagonal' }), [room], { setOut });
+  const sr = saved.rows[0];
+  ok(sr.tiles.whole === diag.tiles.whole && sr.tiles.cut === diag.tiles.cut && sr.tiles.saved > 0 && sr.tiles.order === diag.tiles.order - sr.tiles.saved && saved.totals[0].tiles.saved === sr.tiles.saved && saved.totals[0].tiles.order === sr.tiles.order, 'offcuts on: ' + sr.tiles.saved + ' tiles saved of ' + diag.tiles.order, sr.tiles);
+  // pool: a 300 tile, 3 joint: a 140 strip leaves 157, which holds another 140 strip but not a 160 one
+  ok(offcutPool({ length: 300, width: 300, joint: 3 }).take([{ w: 140, h: 300 }, { w: 140, h: 300 }]) === 1 && offcutPool({ length: 300, width: 300, joint: 3 }).take([{ w: 160, h: 300 }, { w: 140, h: 300 }]) === 0, 'a leftover is used only when it holds the piece with one joint lost to the saw');
+  // a 100 x 600 tile: after a 100 x 400 piece a 100 x 197 strip is left; a 197 x 100 piece fits only turned
+  const pieces = [{ w: 400, h: 100 }, { w: 90, h: 190 }];
+  ok(offcutPool({ length: 600, width: 100, joint: 3 }).take(pieces) === 1 && offcutPool({ length: 600, width: 100, joint: 3, directed: true }).take(pieces) === 0, 'a tile with a marked direction is never turned');
+  // paint: 37 m2, 2 coats at 10 m2/L = 7.4 L: fewest cans of 2.5 / 10 = one 10 L; primer 37 / 8 = 4.625 L = one 10 L (one can beats two of 2.5)
+  const paint = { id: 'p', name: 'P', kind: 'coat', thickness: 0, coat: { coats: 2, primer: true, cover: 10, primerCover: 8, cans: [2.5, 10], waste: 0 } };
+  const ps = surfaceOf(paint, measure(37e6, 0), {});
+  ok(near(ps.paint.litres, 7.4) && near(ps.paint.primer, 4.625) && ps.net === 37e6 && JSON.stringify(fewestCans(ps.paint.litres, [2.5, 10])) === '[{"size":10,"n":1}]', 'hand check: 37 m2 at 2 coats = 7.4 L, one 10 L can; primer 4.625 L; the area is untouched', ps.paint);
+  ok(JSON.stringify(fewestCans(12, [2.5, 10])) === '[{"size":10,"n":1},{"size":2.5,"n":1}]' && JSON.stringify(fewestCans(7.4, [2.5, 5])) === '[{"size":5,"n":1},{"size":2.5,"n":1}]' && fewestCans(0, [10]).length === 0 && fewestCans(100000, [2.5, 10])[0].n === 10000, 'fewest cans, then least over');
+  const walls = { key: 'r', floor: null, ceiling: null, height: 2500, edges: [{ wall: 'w', length: 4000, openings: [{ id: 'o', offset: 1000, width: 900, sill: 0, height: 2100, door: true }] }] };
+  const pr = roomFinishes({ finishes: [paint], rooms: { r: { walls: 'p', skirting: { name: 'S', height: 100 } } }, zones: [] }, [walls], {});
+  ok(near(pr.totals[0].paint.litres, (4000 * 2500 - 900 * 2100) / 1e6 * 2 / 10) && pr.totals[0].paint.cans.length === 1, 'paint on the walls takes the area with the door already off', pr.totals[0].paint);
+  // skirting: 4000 - 900 = 3100; with 60 casings it stops at them: 4000 - 1020 = 2980
+  const sk = (casings) => roomFinishes({ finishes: [], rooms: { r: { skirting: { name: 'S', height: 100 } } }, zones: [], ...(casings ? { casings } : {}) }, [walls], {}).rows[0].net;
+  ok(sk(null) === 3100 && sk({ width: 60 }) === 2980, 'skirting stops at the opening, or at the casing when casings are counted', [sk(null), sk({ width: 60 })]);
+  // casings: door 900 x 2100, casing 60: one face 2 x 2100 + 900 + 120 = 5220; inner wall both = 10 440. Wall 165.1, frame 115: jamb 5100 long, 50.1 wide
+  const c = casingsOf([{ id: 1, kind: 'door', width: 900, height: 2100, wall: 165.1, exterior: false }, { id: 2, kind: 'door', width: 800, height: 2100, wall: 114.3, exterior: true }, { id: 3, kind: 'window', width: 1000, height: 1000, wall: 200, exterior: true }], { width: 60, stock: 2400, frame: 115 });
+  ok(c.rows.length === 2 && c.rows[0].sides === 2 && c.rows[0].length === 10440 && c.rows[0].jamb.length === 5100 && near(c.rows[0].jamb.width, 50.1) && c.rows[1].sides === 1 && c.rows[1].length === 5120 && c.rows[1].jamb === null, 'an inner door is cased both sides, an outer one inside only; the jamb extension where the wall is thicker than the frame', c.rows);
+  // cuts: inner door 2 x (2160, 2160, 1020), outer (2160, 2160, 920): six 2160 legs take six 2400 lengths; 1020 + 1020 and 920 take two more = 8
+  ok(c.pieces === 8 && stockPieces([5000], 2400) === 3 && stockPieces([1200, 1200], 2400) === 1, 'stock pieces: longest first, a long piece joined', c.pieces);
+  ok(casingsOf([{ id: 3, kind: 'window', width: 1000, height: 1000, wall: 200, exterior: true }], { windows: true }).rows.length === 1 && casingsOf([{ id: 1, kind: 'door', width: 900, height: 2100, wall: 200, exterior: false, frame: 200 }], {}).rows[0].jamb === null && cleanCasings({ width: -1 }) === null, 'windows only when asked; the door\'s own frame depth wins; a wrong width is refused');
+  // the document: new fields are kept, an old one comes back without them
+  const cl = clean({ finishes: [{ ...O, tile: { ...O.tile, density: 1.7, adhesive: 5, pack: 200, directed: true } }, paint], rooms: { r: { floor: 'd', pattern: 'diagonal' } }, casings: { width: 70, windows: true } });
+  ok(!cl.errors.length && cl.doc.finishes[0].tile.offcuts && cl.doc.finishes[0].tile.pack === 200 && cl.doc.finishes[1].coat.primer && cl.doc.rooms.r.pattern === 'diagonal' && cl.doc.casings.width === 70 && cl.doc.casings.stock === 2400, 'the new fields are kept', cl.errors);
+  const old = clean({ finishes: [T, { id: 'p', name: 'P', kind: 'coat', thickness: 0 }], rooms: { r: { floor: 'd' } } });
+  ok(!('casings' in old.doc) && Object.keys(old.doc.finishes[0].tile).join() === 'length,width,joint,waste' && !('coat' in old.doc.finishes[1]) && Object.keys(old.doc.rooms.r).join() === 'floor', 'a document from before reads as it did');
+  ok(clean({ finishes: [{ ...paint, coat: { coats: 0 } }] }).errors[0].code === 'finish_coat' && clean({ finishes: [{ ...T, tile: { ...T.tile, density: -1 } }] }).errors[0].code === 'finish_materials', 'wrong figures are named');
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

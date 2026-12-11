@@ -19,6 +19,7 @@
  *   runStudy(study, evaluate, { concurrency, onProgress, cancelled }) → Promise<{ rows, failed, cancelled }>,
  *   feasible(study, row), paretoFront(study, rows), rankRows(study, rows, weights?), tradeoff(study, rows, xKey, yKey) → chart data,
  *   chartSvg(chart, { width, height, labels }) → string, studyProblems(study, result) → [problem], pick(study, id) → study
+ *   sensitivityPlan, sensitivityTable, sensitivityOrder (at the end of this file)
  */
 export const FORMAT = 'cc-study';
 export const VERSION = 1;
@@ -45,11 +46,11 @@ export function readStudy(raw) {
         if (!p.values.length || p.values.length > LIMITS.steps) bad('Parameter ' + name + ' needs 1 to ' + LIMITS.steps + ' values.');   // i18n-ignore
         return { name, values: p.values.map((x, i) => (typeof x === 'string' ? str(x, name + ' value ' + (i + 1)) : num(x, name + ' value ' + (i + 1)))) };
       }
-      const from = num(p.from, name + ' from'), to = num(p.to, name + ' to'), steps = Math.round(num(p.steps, name + ' steps'));
+      const from = num(p.from, name + ' from'), to = num(p.to, name + ' to'), steps = Math.round(num(p.steps === undefined && s.mode === 'search' ? 3 : p.steps, name + ' steps'));   // a search study keeps `steps` so an older build reads it as a grid
       if (steps < 1 || steps > LIMITS.steps) bad('Parameter ' + name + ' needs 1 to ' + LIMITS.steps + ' steps.');   // i18n-ignore
-      return { name, from, to, steps };
+      return p.whole === true ? { name, from, to, steps, whole: true } : { name, from, to, steps };
     });
-    const mode = s.mode === 'random' ? 'random' : 'grid';
+    const mode = s.mode === 'random' ? 'random' : s.mode === 'search' ? 'search' : 'grid';   // search: lib/study/search.js (MW.403); an older build reads it as a grid
     out.source = { kind: 'parameters', params, mode };
     if (mode === 'random') out.source.count = Math.max(1, Math.min(LIMITS.variants, Math.round(num(s.count === undefined ? 20 : s.count, 'count'))));
     if (s.seed !== undefined) out.source.seed = Math.round(num(s.seed, 'seed')) >>> 0;
@@ -77,6 +78,23 @@ export function readStudy(raw) {
     if (m.limit !== undefined && m.limit !== null) { if (goal === 'none') bad('Metric ' + key + ' has a limit but no goal.'); o.limit = num(m.limit, key + ' limit'); }   // i18n-ignore
     return o;
   });
+  if (out.source.mode === 'search') {   // MW.403: goal, builds, stop gain, start; every parameter needs a range
+    const o = out.source;
+    for (const p of o.params) { if (p.values) bad('A search needs a range (from, to) for ' + p.name + ', not a list of values.'); if (!(p.from < p.to)) bad('The range of ' + p.name + ' must run from a smaller number to a larger one.'); }   // i18n-ignore
+    const g = s.goal && typeof s.goal === 'object' ? s.goal : bad('A search needs a goal: { metric, sense }.');   // i18n-ignore
+    const gm = out.metrics.find((m) => m.key === g.metric) || bad('The search goal must be one of the study metrics.');   // i18n-ignore
+    const sense = g.sense === 'min' || g.sense === 'max' ? g.sense : gm.goal !== 'none' ? gm.goal : bad('The search goal needs a sense: min or max.');   // i18n-ignore
+    o.goal = { metric: gm.key, sense };
+    o.maxBuilds = Math.max(1, Math.min(LIMITS.variants, Math.round(num(s.maxBuilds === undefined ? 40 : s.maxBuilds, 'maxBuilds'))));
+    o.minGain = num(s.minGain === undefined ? 0.001 : s.minGain, 'minGain');
+    if (o.minGain < 0 || o.minGain >= 1) bad('minGain must be at least 0 and under 1.');   // i18n-ignore
+    if (s.start !== undefined && s.start !== null) {
+      if (typeof s.start !== 'object' || Array.isArray(s.start)) bad('start must be an object of parameter values.');   // i18n-ignore
+      o.start = {};
+      for (const p of o.params) if (s.start[p.name] !== undefined) o.start[p.name] = num(s.start[p.name], 'start ' + p.name);
+    }
+    delete o.seed;
+  }
   out.picked = typeof raw.picked === 'string' ? raw.picked.slice(0, 40) : null;
   return out;
 }
@@ -170,7 +188,7 @@ export function rankRows(study, rows, weights = {}) {
   return ok.map((r) => ({ id: r.id, label: r.label, score: score(r) })).sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
 }
 
-const niceTicks = (lo, hi, n = 5) => {
+export const niceTicks = (lo, hi, n = 5) => {
   if (!(hi > lo)) return [lo];
   const raw = (hi - lo) / n, p = 10 ** Math.floor(Math.log10(raw)), f = raw / p, step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
   const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(+v.toPrecision(10));
@@ -229,3 +247,67 @@ export function studyProblems(study, result, source = 'partcraft.study') {
 
 /** Record the person's pick (an id from the rows) in the study; null clears it. Returns a new study. */
 export function pick(study, id) { return { ...study, picked: id === null || id === undefined ? null : String(id).slice(0, 40) }; }
+
+// ---------------------------------------------------------------- sensitivity (0.14 MW.129)
+/**
+ * Which sizes matter: each free parameter a little larger and a little smaller, and how much each figure moved.
+ *   params = [{ name, value (null when it follows others), unit?, whole?, follows?: [names] }]
+ *   sensitivityPlan(params, { step?, names? }) → { params: [{ name, value, unit, whole, step, up, down, upId, downId }],
+ *       variants: [{ id, set }], skipped: [{ name, follows }] }
+ *   sensitivityTable(base, results, plan, { scales? }) → { metrics, base, rows, skipped }
+ *       base = { key: number }; results = { variantId: { key: number } | { error } }; a variant with no entry was not run (no row)
+ *       row = { name, value, unit, whole, step, failed: null | 'up' | 'down' | 'both', error, cells: { key: { rate, percent, up, down, smooth } } }
+ *       rate = per unit of the parameter, null when it is not one number (a failed side, or the two sides disagree)
+ *   sensitivityOrder(rows, key) → the rows, strongest effect on `key` first; rows with no rate last
+ * These are measured differences, not derivatives worked through the geometry.
+ */
+export const SENSITIVITY = { relative: 0.001, floor: 0.001, apart: 0.2, noise: 2e-7, negligible: 0.01 };
+
+export function sensitivityPlan(params, { step = null, names = null } = {}) {
+  if (step !== null && !(typeof step === 'number' && Number.isFinite(step) && step > 0)) bad('The step must be a number above 0.');   // i18n-ignore: a script's argument
+  if (names) for (const n of names) if (!params.some((p) => p.name === n)) bad('There is no parameter called "' + String(n).slice(0, 60) + '".');   // i18n-ignore
+  const out = { params: [], variants: [], skipped: [] };
+  for (const p of params) {
+    if (names && !names.includes(p.name)) continue;
+    if (!(typeof p.value === 'number' && Number.isFinite(p.value))) { out.skipped.push({ name: p.name, follows: (p.follows || []).slice() }); continue; }
+    const want = p.whole ? 1 : step !== null ? step : Math.max(SENSITIVITY.floor, Math.abs(p.value) * SENSITIVITY.relative);
+    const up = clean(p.value + want), down = clean(p.value - want), i = out.params.length;
+    if (!(up > p.value && down < p.value)) bad('The step is too small to change ' + p.name + '.');   // i18n-ignore
+    out.params.push({ name: p.name, value: p.value, unit: p.unit || '', whole: !!p.whole, step: want, up, down, upId: 'p' + i + 'u', downId: 'p' + i + 'd' });
+    out.variants.push({ id: 'p' + i + 'u', set: { [p.name]: up } }, { id: 'p' + i + 'd', set: { [p.name]: down } });
+  }
+  return out;
+}
+
+export function sensitivityTable(base, results, plan, { scales = {} } = {}) {
+  const metrics = Object.keys(base).filter((k) => Number.isFinite(base[k]));
+  const rows = [];
+  for (const p of plan.params) {
+    const u = results[p.upId], d = results[p.downId];
+    if (!u || !d) continue;
+    const uBad = u.error !== undefined, dBad = d.error !== undefined;
+    const row = { name: p.name, value: p.value, unit: p.unit, whole: p.whole, step: p.step, failed: uBad && dBad ? 'both' : uBad ? 'up' : dBad ? 'down' : null, error: uBad ? String(u.error) : dBad ? String(d.error) : null, cells: {} };
+    for (const key of metrics) {
+      const m = base[key], ref = Math.abs(scales[key] !== undefined ? scales[key] : m), floor = ref * SENSITIVITY.noise;
+      // the change over one side, 0 when it is inside the rounding of the figure itself
+      const side = (r, dp) => { if (r.error !== undefined || !Number.isFinite(r[key])) return null; const dm = r[key] - m; return Math.abs(dm) <= floor ? 0 : dm / dp; };
+      const up = side(u, p.up - p.value), down = side(d, p.down - p.value);
+      let rate = null, smooth = null;
+      if (up !== null && down !== null) {
+        const big = Math.max(Math.abs(up), Math.abs(down)), gap = Math.abs(up - down);
+        // two sides that disagree: not one number. A rate too small to matter (a turning point) is left alone.
+        smooth = !(gap > SENSITIVITY.apart * big && gap * p.step > 2 * floor && big * Math.max(1, Math.abs(p.value)) > SENSITIVITY.negligible * ref);
+        if (smooth) rate = up === 0 && down === 0 ? 0 : (u[key] - d[key]) / (p.up - p.down);
+      }
+      const percent = rate !== null && p.value !== 0 && Math.abs(m) > floor ? rate * p.value / m : null;
+      row.cells[key] = { rate, percent, up, down, smooth };
+    }
+    rows.push(row);
+  }
+  return { metrics, base: { ...base }, rows, skipped: plan.skipped.map((s) => ({ ...s })) };
+}
+
+export function sensitivityOrder(rows, key) {
+  const size = (r) => { const c = r.cells[key]; return c && c.rate !== null ? Math.abs(c.rate) : -1; };
+  return rows.map((r, i) => [r, i]).sort((a, b) => size(b[0]) - size(a[0]) || a[1] - b[1]).map((x) => x[0]);
+}

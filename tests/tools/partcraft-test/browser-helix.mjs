@@ -133,6 +133,89 @@ try {
   ok(r.tris && closedMesh(r.tris), 'the grooved cylinder is a closed mesh');
   ok(r.faces.some((f) => /\.side:other$/.test(f)), 'the groove face is named: ' + r.faces.filter((f) => /other|start|end/.test(f)).join(', '));
   await shot('helix-3-groove');
+  // 0.14 MW.195: closed and ground ends, set in the panel
+  console.log('\n== MW.195: a compression spring with closed and ground ends');
+  await load(P.newPart('Spring195'), 'Spring195');
+  await page.click('[data-features-menu] summary');
+  await page.click('[data-features-menu] [data-cmd="coil"]');
+  await built();
+  const set = async (label, v) => { const el = page.getByLabel(label, { exact: true }); await el.fill(String(v)); await el.dispatchEvent('change'); await built(); };
+  const pick = async (label, v) => { await page.getByLabel(label, { exact: true }).selectOption(v); await built(); };
+  const coilNow = () => pc(() => JSON.parse(JSON.stringify(window.partcraft.part.features.find((f) => f.type === 'coil'))));
+  await set('Pitch (mm)', 6); await set('Turns', 8);
+  const plainText = await pc(() => window.partcraft.P.toJSON(window.partcraft.part));
+  const plain = await read();
+  ok(!/startEnd|closedTurns/.test(plainText) && (await page.locator('[data-coil-ends]').count()) === 0 && near(plain.min[2], -1, 1e-3) && near(plain.max[2], 49, 1e-3), `open ends first: z ${fmt(plain.min[2])} to ${fmt(plain.max[2])}, no end read-outs, nothing new in the file`);
+  await pick('Start of coil', 'ground'); await pick('End of coil', 'ground');
+  await set('Closed turns', 1);
+  r = await read();
+  let c = await coilNow();
+  ok(c.radius === 10 && c.pitch === 6 && c.turns === 8 && c.wire === 2 && c.startEnd === 'ground' && c.endEnd === 'ground' && c.closedTurns === 1 && c.blendTurns === 0.5 && r.results[0].status === 'ok', `radius 10, pitch 6, 8 turns, wire 2, both ends closed and ground: built ${r.results[0].message}`);
+  ok(near(r.min[2], 0.5, 1e-4) && near(r.max[2], 37.55, 1e-4), `flat at both ends: z ${fmt(r.min[2], 4)} to ${fmt(r.max[2], 4)}`);
+  ok(r.tris && closedMesh(r.tris), `closed mesh, ${r.tris.length / 3} triangles`);
+  ok(['start', 'end', 'start_tip', 'end_tip', 'side'].every((n) => r.faces.some((f) => f.startsWith(c.id + '.' + n + ':'))) && r.faces.includes(c.id + '.start:plane') && r.faces.includes(c.id + '.end:plane'), 'faces: ' + r.faces.join(', '));
+  // the end faces: planes square to the axis; the middle keeps the 6 mm pitch (the outer side of the wire at angle 0)
+  const shape = await pc(() => {
+    const m = window.partcraft.regen.mesh, P2 = m.positions, I = m.indices;
+    const flat = [0.5, 37.55].map((z) => { let a = 0; for (let i = 0; i < I.length; i += 3) { const q = [0, 1, 2].map((k) => [0, 1, 2].map((j) => P2[I[i + k] * 3 + j])); if (q.every((p) => Math.abs(p[2] - z) < 1e-4)) { const u = [0, 1, 2].map((j) => q[1][j] - q[0][j]), v = [0, 1, 2].map((j) => q[2][j] - q[0][j]); a += Math.abs(u[0] * v[1] - u[1] * v[0]) / 2; } } return a; });
+    const tops = []; for (let i = 0; i < P2.length; i += 3) if (Math.abs(P2[i + 1]) < 1e-4 && Math.abs(P2[i] - 11) < 1e-4) tops.push(P2[i + 2]);
+    return { flat, outer: tops.sort((a, b) => a - b) };
+  });
+  const gaps = shape.outer.slice(1).map((z, i) => +(z - shape.outer[i]).toFixed(3));
+  ok(shape.flat.every((a) => a > 60), `each ground face is ${shape.flat.map((a) => fmt(a, 1)).join(' and ')} mm2, square to the axis`);
+  ok(gaps.filter((g) => Math.abs(g - 6) < 1e-3).length >= 4 && Math.min(...gaps) > 2, `rise from turn to turn at the outside of the wire: ${gaps.join(', ')}`);
+  const words = await page.locator('[data-coil-ends]').textContent();
+  ok(words === '6 active turns of 8 total. Free length 37.05 mm, solid length 15 mm.', 'the panel says: ' + words);
+  ok(/8 turns over 38\.05 mm/.test(await page.locator('[data-helix-dims]').textContent()), 'and: ' + await page.locator('[data-helix-dims]').textContent());
+  await pc(() => { window.partcraft.view.view('top'); });
+  await page.waitForTimeout(600);
+  await shot('helix-5-ground-side');
+  await pc(() => { window.partcraft.view.view('iso'); });
+  await page.waitForTimeout(600);
+  await shot('helix-6-ground-iso');
+  // Check for 3D printing
+  await pc(() => { void window.partcraft.run('export-print'); });   // it resolves only when its window closes
+  const dlg = page.locator('dialog[open]').first();
+  await dlg.waitFor({ timeout: 60000 });
+  const report = (await dlg.textContent()).replace(/\s+/g, ' ');
+  await shot('helix-7-print-check');
+  ok(/Ready to print|closed|watertight/i.test(report) && !/not closed|open edge/i.test(report), 'Check for 3D printing: ' + report.slice(0, 400));
+  numbers.printCheck = report.slice(0, 400);
+  await page.keyboard.press('Escape');
+  // save, reload
+  const saved = await pc(() => window.partcraft.P.toJSON(window.partcraft.part));
+  const v1 = r.vol;
+  await h.open();
+  // the reload may offer the unsaved work back (the app's autosave): leave it
+  const later = page.getByRole('button', { name: 'Not now' });
+  if (await later.waitFor({ timeout: 8000 }).then(() => true, () => false)) await later.click();
+  await pc((t) => window.partcraft.openText(t, 'spring195.partcraft.json'), saved); await built();
+  r = await read();
+  ok(Math.abs(r.vol - v1) < 1e-9 && (await pc(() => window.partcraft.P.toJSON(window.partcraft.part))) === saved, `saved, page reloaded, opened: the same text and volume ${fmt(r.vol, 4)} (file version ${JSON.parse(saved).version})`);
+  // an old coil opens the same
+  await pc((t) => window.partcraft.openText(t, 'old.partcraft.json'), plainText); await built();
+  r = await read();
+  ok(Math.abs(r.vol - plain.vol) < 1e-9 && r.tris.length === plain.tris.length && (await pc(() => window.partcraft.P.toJSON(window.partcraft.part))) === plainText, 'a coil without the new fields opens as before and saves to the same text');
+  await pc(() => window.partcraft.openText(window.partcraft.P.toJSON(window.partcraft.part), 'again.partcraft.json')); await built();
+  await pc(() => window.partcraft.selectFeature(window.partcraft.part.features[0].id));
+  // start open, end closed
+  await pick('End of coil', 'closed');
+  r = await read(); c = await coilNow();
+  ok(c.startEnd === undefined && c.endEnd === 'closed' && near(r.min[2], -1, 1e-3) && near(r.max[2], 44.025, 1e-3), `start open, end closed: z ${fmt(r.min[2])} (the open end) to ${fmt(r.max[2])} (the closed end, 43.025 + 1)`);
+  ok((await page.locator('[data-coil-ends]').textContent()) === '7 active turns of 8 total. Free length 45.025 mm, solid length 18 mm.', 'the panel says: ' + await page.locator('[data-coil-ends]').textContent());
+  await pc(() => { window.partcraft.view.view('top'); });
+  await page.waitForTimeout(600);
+  await shot('helix-8-open-closed');
+  // pitch under the wire: refused in words
+  await set('Pitch (mm)', 1.5);
+  r = await read();
+  ok(r.results[0].status === 'error' && /Closed ends need a pitch of at least 2\.02 mm/.test(r.results[0].message), 'pitch 1.5, wire 2: "' + r.results[0].message + '"');
+  await shot('helix-9-refused');
+  await set('Pitch (mm)', 6);
+  await pick('End of coil', 'open');
+  c = await coilNow();
+  ok(c.startEnd === undefined && c.endEnd === undefined && c.closedTurns === undefined && (await page.getByLabel('Closed turns').count()) === 0, 'both open again: the new fields are gone from the part');
+
   ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : ''));
   console.log('\nnumbers:', JSON.stringify(numbers));
   console.log('NUMBERS ' + JSON.stringify(numbers));

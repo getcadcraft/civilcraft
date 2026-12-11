@@ -117,7 +117,7 @@ export function reportMd(results, t) {
   }
   return md;
 }
-const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 export function reportCsv(results, t) {
   const K = (k, v) => t('panelcheck.' + k, v);
   const out = [[K('rep.section'), K('rep.item'), K('rep.value'), K('rep.note')], ...lines(results, t), [], [K('rep.sources')], [K('rep.what'), K('rep.std'), K('rep.readin'), K('rep.mark')], ...citeRows(results, t), [], [K('rep.aid')]];

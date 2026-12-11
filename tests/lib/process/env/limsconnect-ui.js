@@ -56,7 +56,7 @@ export function mountLims(el, { load = () => null, save = () => {}, bridge = () 
     show(r.steps.map((s) => (s.ok ? 'OK  ' : 'FAILED  ') + s.step + ': ' + s.message), !r.ok); publish(r.problems);
     return r;
   }
-  const btn = (label, fn) => { const b = mk('button', 'btn btn-sm btn-outline-secondary me-1', label); b.type = 'button'; b.addEventListener('click', () => { Promise.resolve(fn()).catch((e) => show([String(e && e.message || e)], true)); }); return b; };
+  const btn = (label, fn) => { const b = mk('button', 'btn-line btn-xs-cc me-1', label); b.type = 'button'; b.addEventListener('click', () => { Promise.resolve(fn()).catch((e) => show([String(e && e.message || e)], true)); }); return b; };
   const bar = mk('div'); bar.append(btn(WORDS.check, check), btn(WORDS.test, test), btn(WORDS.save, () => { const v = check(); if (v.ok) { save(redact(profile())); show([WORDS.saved]); } }));
   el.replaceChildren(mk('p', 'text-ink-2', WORDS.lede), form, bar, out, mk('p', 'text-ink-2', WORDS.note));
   sync();

@@ -404,10 +404,108 @@ export async function runSketchCurveTests({ ok, section, M, oc = null }) {
     ok(moved.moved === 1 && solved(sk) && near(S.ellipseOf(sk, ofType(sk, 'ellipse')[0]).a, 12, 1e-8), 'and follows a bigger one');
     ok(throws(() => T.projectEdge(S.newSketch(), frame, { ...edge, circ: { ...edge.circ, n: [0, 1, 0] } })) !== null, 'a circle seen edge-on is refused in words');
   }
+
+  // ------------------------------------------------------------------------------------------------ MW.233
+  section('MW.233: Perpendicular between a line and a circle, arc, ellipse or spline');
+  {
+    const lineThrough = (sk, id, p) => { const l = S.byId(sk, id), a = S.pointXY(sk, l.p1), b = S.pointXY(sk, l.p2); return Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / dist(a, b); };
+    const sk = S.newSketch(), c = S.addCircle(sk, [0, 0], 20), l = S.addLine(sk, [20, 0], [34, 9]);
+    S.addConstraint(sk, 'coincident', [l.p1, c.id]);
+    const k = S.addConstraint(sk, 'perpendicular', [c.id, l.id]);
+    ok(k.refs[0] === l.id && !k.end && solved(sk) && lineThrough(sk, l.id, S.pointXY(sk, c.c)) < 1e-8, 'to a circle: the line (extended) passes through the centre, refs kept line then curve');
+    solveSketch(sk, { pin: new Map([[c.c, [7, 12]]]) });
+    ok(lineThrough(sk, l.id, S.pointXY(sk, c.c)) < 1e-8 && dist(S.pointXY(sk, l.p1), S.pointXY(sk, c.c)) - S.byId(sk, c.id).r < 1e-8, 'the circle dragged: the line still points at its centre and ends on it');
+    const meet = S.perpMeet(sk, k);
+    ok(dist(meet, S.pointXY(sk, l.p1)) < 1e-8, 'its symbol sits where the line meets the circle');
+    ok(round(sk).constraints.some((x) => x.type === 'perpendicular'), 'saved and read');
+
+    const sa = S.newSketch(), a = S.addArc(sa, [0, 0], [10, 0], [0, 10]), la = S.addLine(sa, [12, 3], [25, 14]);
+    S.addConstraint(sa, 'perpendicular', [la.id, a.id]);
+    ok(solved(sa) && lineThrough(sa, la.id, S.pointXY(sa, a.c)) < 1e-8, 'to an arc: through its centre');
+
+    const se = S.newSketch(), e = S.addEllipse(se, [0, 0], [20, 0], 10);
+    const th = 0.9, on = [20 * Math.cos(th), 10 * Math.sin(th)], le = S.addLine(se, on, [on[0] + 6, on[1] + 6]);
+    const ke = S.addConstraint(se, 'perpendicular', [le.id, e.id]);
+    ok(ke.end === 1 && se.constraints.some((x) => x.type === 'coincident' && x.refs[0] === le.p1 && x.refs[1] === e.id), 'to an ellipse: point-on-curve added for the end that is on it');
+    const square = (sk2, line, curveId, pid) => {
+      const bs = S.curveBS(sk2, S.byId(sk2, curveId)), u = SP.closestParam(bs, S.pointXY(sk2, pid)), d = SP.derivsAt(bs, u, 1)[1];
+      const ln = S.byId(sk2, line), p1 = S.pointXY(sk2, ln.p1), p2 = S.pointXY(sk2, ln.p2), v = [p2[0] - p1[0], p2[1] - p1[1]];
+      return [Math.abs(v[0] * d[0] + v[1] * d[1]) / (Math.hypot(...v) * Math.hypot(...d)), dist(SP.pointAt(bs, u), S.pointXY(sk2, pid))];
+    };
+    ok(solved(se) && square(se, le.id, e.id, le.p1).every((x) => x < 1e-6), 'the line is normal to the ellipse where it ends on it (' + square(se, le.id, e.id, le.p1).map((x) => x.toExponential(1)) + ')');
+
+    const ss = S.newSketch(), sp = S.addSpline(ss, [[0, 0], [10, 8], [22, 6], [34, 14]]);
+    const bs = S.curveBS(ss, S.byId(ss, sp.id)), [lo, hi] = SP.domain(bs), q = SP.pointAt(bs, lo + 0.37 * (hi - lo));
+    const ls = S.addLine(ss, [q[0] + 0.2, q[1] - 0.2], [q[0] + 5, q[1] - 12]);
+    S.addConstraint(ss, 'perpendicular', [ls.id, sp.id]);
+    ok(solved(ss) && square(ss, ls.id, sp.id, ls.p1).every((x) => x < 1e-6), 'to a spline: normal where the end lies on it (' + square(ss, ls.id, sp.id, ls.p1).map((x) => x.toExponential(1)) + ')');
+    solveSketch(ss, { pin: new Map([[sp.pts[1], [11, 12]]]) });
+    ok(square(ss, ls.id, sp.id, ls.p1).every((x) => x < 1e-6), 'the spline reshaped: still normal where it touches');
+    const rs = round(ss);
+    ok(rs.constraints.find((x) => x.type === 'perpendicular').end === 1 && solved(rs), 'the end is saved and read');
+    const far = S.newSketch(), fs2 = S.addSpline(far, [[0, 0], [10, 8], [22, 6]]), fl = S.addLine(far, [0, 30], [10, 40]), before = JSON.stringify(far);
+    ok(throws(() => S.addConstraint(far, 'perpendicular', [fl.id, fs2.id])) === 'Put an end of the line on the curve first.' && JSON.stringify(far) === before, 'no end near the curve: refused in words, nothing added');
+    ok(S.applicable(sk, [l.id, c.id]).includes('perpendicular'), 'offered for a picked line and circle');
+
+    const part = P.newPart('v'), f = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' } });
+    const two = S.newSketch(), m = S.addLine(two, [0, 0], [10, 0]), n = S.addLine(two, [0, 0], [0, 10]); S.addConstraint(two, 'perpendicular', [m.id, n.id]);
+    f.sketch = two;
+    const vLL = P.fileVersion(part);
+    f.sketch = sk;
+    ok(vLL < 31 && P.fileVersion(part) === 31 && P.VERSION >= 31, `file version: two lines stay ${vLL}; a line and a circle say 31`);
+    ok(P.readPart(JSON.parse(P.toJSON(part))).features[0].sketch.constraints.some((x) => x.type === 'perpendicular'), 'the part file opens again');
+  }
+
+  section('MW.233: a reference (driven) Offset distance');
+  {
+    const sk = S.newSketch(), r = S.addRect(sk, [0, 0], [40, 20]);
+    S.addConstraint(sk, 'coincident', [S.byId(sk, r.lines[0]).p1, S.ORIGIN]);
+    const off = T.offset(sk, T.chainOf(sk, r.lines[0]), -5);
+    solveSketch(sk);
+    const master = sk.constraints.find((x) => x.id === off.master);
+    const gaps = () => r.lines.map((id, i) => S.measure(sk, 'distance', [id, off.made[i]]).value);
+    ok(gaps().every((g) => near(g, 5)), 'offset by 5');
+    const dof0 = analyze(sk).dof;
+    master.driven = true;
+    const a = analyze(sk);
+    ok(a.dof === dof0 + 1 && !a.redundant.length && !a.conflicts.length, `made a reference: one degree of freedom more (${dof0} to ${a.dof}), nothing over defined`);
+    const src = r.lines.map((id) => S.pointXY(sk, S.byId(sk, id).p1));
+    const d = S.addConstraint(sk, 'distance', [r.lines[0], off.made[0]]);
+    ok(!analyze(sk).redundant.includes(d.id), 'a distance between a source line and its copy is not redundant now');
+    d.value = 8;
+    const res = solveSketch(sk);
+    ok(res.ok && gaps().every((g) => near(g, 8)) && near(master.value, 8), `set to 8: every piece of the copy is 8 away (${gaps().map((g) => g.toFixed(4))}), the reference reads (8)`);
+    ok(r.lines.every((id, i) => dist(S.pointXY(sk, S.byId(sk, id).p1), src[i]) < 1e-9), 'the source did not move');
+    ok(S.describe(master).includes('8') && /\(|reference/i.test(S.describe(master)), 'described as a reference: ' + S.describe(master));
+    const back = round(sk), bm = back.constraints.find((x) => x.type === 'offset');
+    ok(bm.driven === true && solveSketch(back).ok && near(bm.value, 8), 'saved and read: still a reference at 8');
+    const before = analyze(sk).redundant.length;
+    delete master.driven;
+    ok(analyze(sk).redundant.length > before, 'making it driving beside the 8 would over-define (the app refuses)');
+    master.driven = true;
+    S.removeConstraints(sk, [d.id]);
+    delete master.driven;
+    ok(!analyze(sk).redundant.length && solveSketch(sk).ok, 'without the 8 it can drive again');
+    const part = P.newPart('v'), f = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' } });
+    f.sketch = sk;
+    const v0 = P.fileVersion(part);
+    master.driven = true;
+    ok(v0 < 31 && P.fileVersion(part) === 31, 'file version 31 only while the Offset is a reference');
+
+    const rc = S.newSketch(), c = S.addCircle(rc, [0, 0], 10);
+    const oc2 = T.offset(rc, T.chainOf(rc, c.id), -3), m2 = rc.constraints.find((x) => x.id === oc2.master);
+    solveSketch(rc);
+    m2.driven = true;
+    const dd = S.addConstraint(rc, 'diameter', [oc2.made[0]]);
+    dd.value = 30;
+    ok(solveSketch(rc).ok && near(m2.value, 5) && near(S.byId(rc, c.id).r, 10) && near(S.byId(rc, oc2.made[0]).r, 15), 'a circle: the copy\'s diameter sets the reference offset (5); the source keeps its radius');
+  }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const VERBOSE = process.argv.includes('--verbose');
+  const I18N = await import(DEV + 'i18n.js');
+  I18N.init({ locale: 'en', strings: JSON.parse((await import('node:fs')).readFileSync(DEV + 'lang/en.json', 'utf8')) });
   let pass = 0, fail = 0;
   const ok = (c, m) => { if (c) { pass++; if (VERBOSE) console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } };
   const section = (t) => console.log('\n== ' + t);

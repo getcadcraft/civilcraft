@@ -47,7 +47,8 @@ async function fresh() {
   await ctx.addCookies([{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
   await ctx.addInitScript(() => { try { localStorage.setItem('cc-autofocus', 'off'); } catch (e) { /* none */ } });   // cmp-integration: the shell folds all but one Properties section otherwise
   page = await ctx.newPage();
-  page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
+  // FX.933: every page test shares 127.0.0.1's rate limit: a 429 on the background hardware report or Library connect is not the page's fault (as browser-bundle.mjs)
+  page.on('console', (m) => { if (m.type() === 'error' && !(/status of 429/.test(m.text()) && /\/api\/(v1\/hardware|library\/connect-auto)/.test(m.location().url || ''))) problems.push('console: ' + m.text()); });
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message + ' ' + String(e.stack || '').split('\n').slice(1, 16).join(' | ')));
   await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'networkidle' });
   await page.evaluate(() => { try { localStorage.setItem('bimcraft.model.units', 'mm'); } catch (e) { /* none */ } });
@@ -99,7 +100,7 @@ try {
     await buildMenu();
     await page.click('[data-fam-list]');
     await page.waitForSelector('[data-famlist-dialog][open]');
-    ok(await page.isVisible('[data-famlist-row="door-single"]') && /3[0-3]/.test(await page.textContent('[data-famlist-starters] > summary')), 'Build › Families…: the family listed, the starter families below');
+    ok(await page.isVisible('[data-famlist-row="door-single"]') && /\(36\)/.test(await page.textContent('[data-famlist-starters] > summary')), 'Build › Families…: the family listed, the starter families below');
     await shot(page, 'a-01-list');
     await page.click('[data-famlist-open="door-single"]');
     await page.waitForSelector('[data-fam-dialog="door-single"][open]');

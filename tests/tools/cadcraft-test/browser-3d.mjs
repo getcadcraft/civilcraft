@@ -170,6 +170,25 @@ try {
     ok(await ws(() => window.cadcraft.host.ws3d.styleKey) === key, 'Style › ' + label);
     if (key === 'hidden' || key === 'xray') await shot('3d-03-style-' + key);
   }
+  {   // MW.579 Conceptual: picked from the Style menu, the checked item, a canvas that is not one flat colour, no dark-only faces
+    await page.click('[data-style3d-menu] > summary');
+    await page.click('[data-style3d-menu] [role="menuitemradio"]:text-is("Conceptual")');
+    await page.waitForTimeout(400);
+    ok(await ws(() => window.cadcraft.host.ws3d.styleKey) === 'concept', 'Style › Conceptual');
+    await page.click('[data-style3d-menu] > summary');
+    const checked = await ws(() => [...document.querySelectorAll('[data-style3d-menu] [role="menuitemradio"][aria-checked="true"]')].map((b) => b.textContent.trim()));
+    ok(checked.length === 1 && checked[0] === 'Conceptual', 'the Style menu checks Conceptual', JSON.stringify(checked));
+    await page.keyboard.press('Escape'); await page.click('[data-style3d-menu] > summary').catch(() => {});
+    await shot('3d-03-style-concept');
+    const png = await page.locator('.cc-3d canvas').first().screenshot();
+    const cols = await ws(async (b64) => { const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data, set = new Set(); let bluish = 0, warm = 0; for (let i = 0; i < d.length; i += 40) { set.add((d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4)); if (d[i + 2] > d[i] + 40) bluish++; if (d[i] > d[i + 2] + 40) warm++; } return { n: set.size, bluish, warm }; }, png.toString('base64'));
+    ok(cols.n > 6, 'the Conceptual canvas is not one flat colour', JSON.stringify(cols));
+    await typeCmd('VS'); await typeCmd('S');
+    ok(await ws(() => window.cadcraft.host.ws3d.styleKey) === 'shaded', 'VS then S returns to Shaded');
+    await page.click('[data-style3d-menu] > summary');
+    await page.click('[data-style3d-menu] [role="menuitemradio"]:text-is("Shaded with edges")');
+    await page.waitForTimeout(150);
+  }
   await page.click('[data-view3d-menu] > summary');
   await page.click('[data-view3d-menu] [role="menuitem"]:text-is("Front")');
   await page.waitForTimeout(150);

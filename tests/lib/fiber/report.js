@@ -89,7 +89,7 @@ export function reportMd(state, t) {
   if (C.length) md += '\n## ' + K('rep.sources') + '\n\n' + bar([K('rep.what'), K('rep.std'), K('rep.readin'), K('rep.mark')]) + '|---|---|---|---|\n' + C.map(bar).join('');
   return md;
 }
-const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 export const toCsv = (list) => [list.columns, ...list.rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
 export function reportCsv(state, t) {
   const K = (k, v) => t('fiber.' + k, v), ev = evaluate(state);

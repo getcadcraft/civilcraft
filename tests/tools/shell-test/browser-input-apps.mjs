@@ -33,7 +33,7 @@ const arg = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.a
 const SHOTS = arg('--shots');
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const PHONE = !process.argv.includes('--no-phone');
-const IP = await import(pathToFileURL(path.join(PUB, 'assets/js/app-input.js')).href);
+const IP = await import(pathToFileURL(path.join(PUB, 'assets/scripts/app-input.js')).href);
 const ALL = fs.readdirSync(path.join(REPO, 'tools/shell-test/input-apps')).filter((f) => f.endsWith('.mjs')).map((f) => f.replace(/\.mjs$/, '')).sort();
 const APPS = arg('--apps') ? arg('--apps').split(',') : ALL;
 

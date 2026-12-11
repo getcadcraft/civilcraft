@@ -26,6 +26,7 @@ an ambiguous `drive`, a script error) · **2** bad usage.
 | `rollback <part> [<feature> \| --steps n]` | bar up one feature (default), n, or above a feature |
 | `forward <part> [--steps n \| --end]` | bar down |
 | `check <part> [--strict] [--no-build]` | the operator-discipline lint (below) |
+| `check <part> --report <dir> [--size 800] [--no-step] [--no-pictures]` | the lint plus `report.json` (expect lines, closed/outward/self-cut test of the triangles, volume, area, centre of mass, size, parameters, kernel), `front.png` `top.png` `right.png` `iso.png` (software-rendered, the same on every machine) and `part.step`; exit 1 when a feature fails, an expect line is not met, the solid is not closed or cuts itself |
 
 ## check
 
@@ -34,6 +35,8 @@ kernel), parameter errors and cycles, equation errors. Warnings: under-defined s
 into features/dimensions that no parameter drives (only fields that matter in the feature's mode; a 360° full turn is
 not counted), parameters no equation uses, equations whose stored value is stale, suppressed features, the rollback bar
 not at the end. `--strict` makes every warning an error.
+
+`--report` tests the triangles only: closed (every edge shared by two oppositely wound triangles), outward (positive volume), no triangle edge through a triangle that does not touch it (not run above 20,000 triangles; flat overlaps are not tested). It does not call a part valid beyond that. Assemblies are refused (exit 2); the Exact Solids add-on is not loaded from the command line. Pictures are drawn by `report.mjs` (z-buffer, no GPU, no fonts, no dependency).
 
 ## Example
 

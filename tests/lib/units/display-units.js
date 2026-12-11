@@ -12,6 +12,7 @@
  *   crsUnitNote(u, crsUnit)                    null, or the CRS's own unit id ('ft', 'us-ft', 'm') when it differs from the pick's family
  *   unitMark, coordNumber, fmtCoord, fmtFine, localizeLengths   see below
  *   smallNumber(mm, u) / smallMark(u) / pointText([x, y, z], u)   a deflection or drift (feet → decimal inches) and a point (0.9 GH.3-A, frame tab)
+ *   fmtShop(mm, {unit, style, step, dec}) / onStep(mm, step)   (0.14 MW.256) a drawing figure: mm, inches (decimal or fraction) or feet-inches
  * A copy sits in each host's dev/ folder: tools/units/sync-display.mjs <app> (scoped, names its target); nobody edits a copy.
  */
 export const UNITS = ['ftin', 'in', 'ftdec', 'mm', 'cm', 'm'];
@@ -132,7 +133,7 @@ export function fmtPaper(wMm, hMm, units = 'ftin') {
 }
 
 /** The standard papers, portrait, width × height in millimetres (the sheets and PDFs themselves are landscape). */
-export const PAPER_MM = Object.freeze({ letter: [215.9, 279.4], a4: [210, 297], tabloid: [279.4, 431.8], archd: [609.6, 914.4], a3: [297, 420], a1: [594, 841], a2: [420, 594], a0: [841, 1189], archc: [457.2, 609.6], arche: [914.4, 1219.2] });   // 0.9 SU.1123: A2, A0, Arch C, Arch E
+export const PAPER_MM = Object.freeze({ letter: [215.9, 279.4], a4: [210, 297], tabloid: [279.4, 431.8], archd: [609.6, 914.4], a3: [297, 420], a1: [594, 841], a2: [420, 594], a0: [841, 1189], archc: [457.2, 609.6], arche: [914.4, 1219.2], ansic: [431.8, 558.8], ansid: [558.8, 863.6], ansie: [863.6, 1117.6] });   // 0.9 SU.1123: A2, A0, Arch C, Arch E; MW.269: ANSI C, D, E
 /** "Letter · 8.5 × 11 in": the paper's name stays, the dimensions follow the pick. An unknown paper is just its name. */
 export const paperLabel = (name, key, units = 'ftin') => (PAPER_MM[key] ? name + ' · ' + fmtPaper(PAPER_MM[key][0], PAPER_MM[key][1], units) : name);
 
@@ -145,4 +146,39 @@ export function crsUnitNote(units, crsUnit) {
   const c = /us/i.test(String(crsUnit)) ? 'us-ft' : /^(ft|foot|feet)/i.test(String(crsUnit)) ? 'ft' : /^(m|metre|meter)/i.test(String(crsUnit)) ? 'm' : String(crsUnit);
   const mine = units === 'm' ? 'm' : units === 'ftin' || units === 'ftdec' ? 'ft' : units;
   return c === mine ? null : c;
+}
+
+/* 0.14 MW.256: figures for a shop drawing. Millimeters in, text out; 25.4 exactly.
+ *   unit  'mm' | 'in' | 'ftin'     style  'decimal' | 'fraction' (inches only)
+ *   step  2, 4, 8, 16, 32 or 64: the fraction is the nearest 1/step, reduced; a half step goes away from zero
+ *   dec   decimals of a decimal figure (absent: millimeters up to two, inches three)
+ * Fractions and feet-inches carry their marks (2", 3/8", 2'-3 9/16"); decimals carry none. */
+export const FRACTION_STEPS = Object.freeze([2, 4, 8, 16, 32, 64]);
+const stepsIn = (mm, step) => Math.abs(mm) / INCH * step;
+/* Sizes read from a mesh are 32-bit numbers: 50.8 mm arrives as 50.799999. Within this many millimeters a length is the step. */
+const slack = (mm) => 5e-5 + Math.abs(mm) * 2e-7;
+/** Is this length a whole number of 1/step inch (so that a fraction states it exactly)? */
+export const onStep = (mm, step = 16) => Math.abs(stepsIn(mm, step) - Math.round(stepsIn(mm, step))) <= stepsIn(slack(mm), step);
+const unsigned = (s) => (/^-[0.]+$/.test(s) ? s.slice(1) : s);   // never -0.000
+
+export function fmtShop(mm, { unit = 'mm', style = 'decimal', step = 16, dec } = {}) {
+  if (!Number.isFinite(mm)) return '';
+  if (unit !== 'in' && unit !== 'ftin') return dec !== undefined ? unsigned(mm.toFixed(dec)) : String(Number(mm.toFixed(2)) + 0);
+  if (style !== 'fraction') {
+    const d = dec === undefined ? 3 : dec;
+    if (unit === 'in') return unsigned((mm / INCH).toFixed(d));
+    const total = Number((Math.abs(mm) / INCH).toFixed(d)), ft = Math.floor(total / 12);
+    return (mm < 0 && total ? '-' : '') + (ft ? ft + "'-" : '') + (total - ft * 12).toFixed(d) + '"';
+  }
+  const den0 = FRACTION_STEPS.includes(step) ? step : 16;
+  let n = Math.floor(stepsIn(mm, den0) + 0.5 + stepsIn(slack(mm), den0));   // a half step that arrived a hair under still goes up
+  const sign = mm < 0 && n ? '-' : '';
+  const ft = unit === 'ftin' ? Math.floor(n / (12 * den0)) : 0;
+  n -= ft * 12 * den0;
+  const whole = Math.floor(n / den0);
+  let num = n - whole * den0, den = den0;
+  while (num && num % 2 === 0) { num /= 2; den /= 2; }
+  const showWhole = ft || whole || !num;
+  const inches = (showWhole ? String(whole) : '') + (num ? (showWhole ? ' ' : '') + num + '/' + den : '') + '"';
+  return sign + (ft ? ft + "'-" : '') + inches;
 }

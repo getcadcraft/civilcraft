@@ -101,7 +101,7 @@ export function createStackUi(ctx, { edit, LS, U }) {
     box.replaceChildren(el('div', { className: 'cv-props' }, el('label', { for: 'cv-lv-on' }, t('ls.lv.on')), on),
       el('div', { className: 'cv-props', 'data-lv-facts': '' }, ...facts.flatMap(([k, v]) => [el('span', { className: 'k' }, k), el('span', { className: 'v' }, v)])),
       el('p', { className: 'cv-note' }, t('ls.lv.live')),
-      el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', onclick: () => ctx.command('delete') }, el('i', { className: 'bi bi-trash3', 'aria-hidden': 'true' }), ' ', t('fl.props.delete'))));
+      el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => ctx.command('delete') }, t('fl.props.delete'))));
     return true;
   }
   function sceneItems(unitPerMm) {

@@ -9,6 +9,9 @@
  *                                         Align + padlock is a line hold with off 0
  *   { id, kind: 'end', wall, end: 'a'|'b', to: { grid } }               that end of the wall stays on the grid line (WT.7)
  *   { id, kind: 'dim', dim, value }                                     the dimension (its id) keeps its value (Lock dimension)
+ *   { id, kind: 'eq', dims: [id…], walls: [guid…] }                     MW.542 equal dimensions: the dimensions of one chain (walls in
+ *                                         order, dims[i] between walls[i] and walls[i+1]) keep one value, their mean; the walls between
+ *                                         the two ends follow when an end moves (chainOf builds the record's lists)
  *
  * The host gives the geometry it alone knows (ctx):
  *   lineOf(wall, ref) → { p, u }           a point on the wall's line `ref` and its direction (its location offsets, assemblies)
@@ -46,6 +49,25 @@ export function distanceTo(line, target) {
 const gridLine = (g) => (g ? { p: g.a, u: unit(sub(g.b, g.a)) } : null);
 const targetLine = (h, walls, ctx) => (h.to.grid !== undefined ? gridLine(ctx.grid(h.to.grid)) : walls.has(h.to.wall) ? ctx.lineOf(walls.get(h.to.wall), h.to.ref || 'center') : null);
 
+/** The dimensions (each { id, r }, r as ctx.dim answers) as one chain in a line: { dims, walls } in order, or null when they are not
+ *  a chain (a wall shared by three, a gap, a loop, one dimension on a single wall, not in one direction). */
+export function chainOf(list) {
+  if (list.length < 2 || list.some((x) => !x.r || x.r.walls[0] === x.r.walls[1])) return null;
+  const e0 = unit(sub(list[0].r.b, list[0].r.a));
+  for (const x of list) if (Math.abs(cross(e0, unit(sub(x.r.b, x.r.a)))) > PARALLEL) return null;
+  const deg = new Map();
+  for (const x of list) for (const g of x.r.walls) deg.set(g, (deg.get(g) || 0) + 1);
+  if (deg.size !== list.length + 1 || [...deg.values()].some((n) => n > 2)) return null;
+  const start = [...deg].find(([, n]) => n === 1)?.[0];
+  if (!start) return null;
+  const dims = [], walls = [start], used = new Set();
+  for (;;) {
+    const cur = walls[walls.length - 1], nx = list.find((x) => !used.has(x.id) && x.r.walls.includes(cur));
+    if (!nx) break;
+    used.add(nx.id); dims.push(nx.id); walls.push(nx.r.walls[0] === cur ? nx.r.walls[1] : nx.r.walls[0]);
+  }
+  return dims.length === list.length && new Set(walls).size === walls.length ? { dims, walls } : null;
+}
 export const holdsOf = (holds, guids) => { const s = new Set(guids); return holds.filter((h) => s.has(h.wall) || s.has(h.to?.wall) || (h.kind === 'dim')); };
 
 function applyPlan(walls, plan) {
@@ -87,6 +109,19 @@ function check(h, W, ctx, driven) {
     if ((d0 && d1) || g0 === g1) throw held(h);
     const follow = d1 && !d0 ? g0 : g1;   // the reference side holds unless it is the one the person moved
     return { follow, dim: r, err, fromSide: follow === g0 };
+  }
+  if (h.kind === 'eq') {
+    const rs = h.dims.map((id) => ctx.dim(id, [...W.values()]));
+    if (rs.some((r) => !r)) return null;
+    const mean = rs.reduce((n, r) => n + r.value, 0) / rs.length;
+    for (let i = 0; i < rs.length; i++) {
+      const err = rs[i].value - mean;
+      if (Math.abs(err) <= TOL) continue;
+      const follow = h.walls[i + 1];
+      if (driven.has(follow)) throw held(h);   // the person moved a wall inside the chain: it cannot be kept equal
+      return { follow, dim: rs[i], err, fromSide: follow === rs[i].walls[0] };
+    }
+    return null;
   }
   return null;
 }
@@ -161,6 +196,6 @@ export function followGrid(walls, holds, tag, ctx) {
 
 export function drop(holds, gone) {
   const s = new Set(gone);
-  return holds.filter((h) => !s.has(h.wall) && !s.has(h.to?.wall) && !s.has(h.dim) && !(h.to?.grid !== undefined && s.has('grid:' + h.to.grid)));
+  return holds.filter((h) => !s.has(h.wall) && !s.has(h.to?.wall) && !s.has(h.dim) && !(h.walls || []).some((g) => s.has(g)) && !(h.dims || []).some((g) => s.has(g)) && !(h.to?.grid !== undefined && s.has('grid:' + h.to.grid)));
 }
 export const renameGrid = (holds, from, to) => holds.map((h) => (h.to?.grid === from ? { ...h, to: { ...h.to, grid: to } } : h));

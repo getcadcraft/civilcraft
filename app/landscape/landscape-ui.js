@@ -177,7 +177,7 @@ export function createLandscape(ctx) {
   const wsSel = el('select', { className: 'cv-select cv-ls-ws', id: 'cv-workspace', 'data-ls-workspace': '', title: t('ls.ws.title') },
     el('option', { value: 'civil' }, t('ls.ws.civil')), el('option', { value: 'landscape' }, t('ls.ws.landscape')));
   wsSel.addEventListener('change', () => setActive(wsSel.value === 'landscape'));
-  const wsGroup = el('div', { className: 'cv-tool-group cv-ls-wsgroup', role: 'group', 'aria-label': 'Workspace', dataset: { lsGroup: '' }, hidden: true },   // i18n-ignore: a group's aria-label is its key in Arrange the toolbar
+  const wsGroup = el('div', { className: 'cv-tool-group cv-ls-wsgroup', role: 'group', 'aria-label': 'Workspace', dataset: { lsGroup: '', tbKey: 'Workspace' }, hidden: true },   // i18n-ignore: a group's aria-label is its key in Arrange the toolbar
     el('label', { className: 'cv-tool-label', for: 'cv-workspace' }, t('cv.ws.switcher')), el('div', { className: 'cv-tool-row' }, wsSel));   // ORS4 menu: ls.ws.group is the worksheets' "Group by"
   const more = el('details', { className: 'cv-menu', dataset: { groupMenu: 'Landscape' } },   // i18n-ignore: the group's key
     el('summary', { className: 'cv-tool', title: t('ls.more.title') }, el('i', { className: 'bi bi-three-dots', 'aria-hidden': 'true' }), el('span', {}, t('toolbar.more'))),
@@ -193,7 +193,7 @@ export function createLandscape(ctx) {
       menuItem('ls-size', t('ls.tb.size'), t('ls.tb.size.title'), 'menuitemcheckbox'),
       menuItem('ls-labels', t('ls.tb.labels'), t('ls.tb.labels.title'), 'menuitemcheckbox')));
   more.addEventListener('toggle', () => { if (more.open) updateTools(); });
-  const lsGroup = el('div', { className: 'cv-tool-group', role: 'group', 'aria-label': 'Landscape', dataset: { lsGroup: '' }, hidden: true },   // i18n-ignore: the group's key
+  const lsGroup = el('div', { className: 'cv-tool-group', role: 'group', 'aria-label': 'Landscape', dataset: { lsGroup: '', tbKey: 'Landscape' }, hidden: true },   // i18n-ignore: the group's key
     el('span', { className: 'cv-tool-label', 'aria-hidden': 'true' }, t('ls.tb.group')),
     el('div', { className: 'cv-tool-row', dataset: { lsRow: '' } },
       btn('ls-plant', 'tree', t('ls.tb.plant'), t('ls.tb.plant.title')),
@@ -206,7 +206,7 @@ export function createLandscape(ctx) {
       ir.menu,
       more));
   if (toolbar) {
-    const groupNamed = (key) => [...toolbar.querySelectorAll('.cv-tool-group')].find((g) => g.getAttribute('aria-label') === key);   // i18n-ignore: group keys
+    const groupNamed = (key) => [...toolbar.querySelectorAll('.cv-tool-group')].find((g) => g.dataset.tbKey === key);   // i18n-ignore: group keys
     // ORS4 menu: File, Edit and View come first (ui.inc), then the switcher; the workspace's own tools follow Export as before
     const view = groupNamed('View');
     if (view) view.after(wsGroup); else toolbar.firstElementChild.after(wsGroup);
@@ -349,7 +349,7 @@ export function createLandscape(ctx) {
     if (on) wsSel.value = 'landscape'; else if (wsSel.value === 'landscape') wsSel.value = 'civil';
     for (const g of toolbar?.querySelectorAll('.cv-tool-group') || []) {
       if (g.dataset.lsGroup !== undefined) g.hidden = !on && !(g.classList.contains('cv-ls-wsgroup') && root.hasAttribute('data-powerlines'));
-      else if (HIDE_IN_LS.includes(g.getAttribute('aria-label'))) g.hidden = on;
+      else if (HIDE_IN_LS.includes(g.dataset.tbKey)) g.hidden = on;
     }
     plantsSec.hidden = !on; gr.section.hidden = !on; ir.section.hidden = !on; for (const s of tp.sections) s.hidden = !on;
     if (on) { renderPlants(); gr.renderSection(); ir.renderSection(); tp.render(); }
@@ -488,7 +488,7 @@ export function createLandscape(ctx) {
     s.addEventListener('change', () => onPick(s.value));
     return s;
   }
-  const delBtn = () => el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', onclick: () => ctx.command('delete') }, el('i', { className: 'bi bi-trash3', 'aria-hidden': 'true' }), ' ', t('fl.props.delete')));
+  const delBtn = () => el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => ctx.command('delete') }, t('fl.props.delete')));
   const facts = (rows) => el('div', { className: 'cv-props', 'data-ls-facts': '' }, ...rows.flatMap(([k, v]) => [el('span', { className: 'k' }, k), el('span', { className: 'v' }, String(v))]));
 
   function props(sel, box, head) {

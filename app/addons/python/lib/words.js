@@ -45,6 +45,16 @@ const ENGLISH = {
   "pyhost.run.jspi": 'This browser cannot run Python here yet: it needs WebAssembly stack switching (JSPI), which Chrome and Edge 137 or newer have.',
   "pyhost.runtime.offline": 'The Python runtime is not on this device yet and the network cannot be reached. Connect once and press "Keep Python on this device" (or use Save for offline with this add-on switched on).',
   "pyhost.runtime.fetch": 'The Python runtime could not be fetched ({status}).',
+  "pyhost.lua.budget": 'The script ran more than {n} lines (Lua instructions counted) and was stopped.',
+  "pyhost.lua.offline": 'The Lua engine is not on this device yet and the network cannot be reached. Connect once and run a Lua script.',
+  "pyhost.lua.fetch": 'The Lua engine could not be fetched ({status}).',
+  "pyhost.lua.load": 'The Lua engine did not start.',
+  "pyhost.lua.tool.call": 'Call: {call}',
+  "pyhost.lua.tool.args": 'Arguments (named values in one table; leave one out to not give it):',
+  "pyhost.lua.tool.required": 'required',
+  "pyhost.lua.tool.returns": "Returns the tool's result as plain Lua data (table, number, string, boolean). A failure raises a Lua error; pcall catches it.",
+  "pyhost.lua.deep": 'A table is nested too deep to send to a tool.',
+  "pyhost.lua.function": 'A function cannot be sent to a tool.',
   "pyhost.host.bad-request": 'Bad request.',
   "pyhost.host.unknown-call": 'Unknown host call.',
   "pyhost.keep.nocache": 'This browser has no place to keep files for offline use.',
@@ -74,7 +84,7 @@ const ENGLISH = {
   "pyhost.plugin.not-text": 'not text',
   "pyhost.plugin.helper": 'no "# button:" or "# command:" line (a helper file)',
 };
-export const WORKER_KEYS = ["pyhost.run.budget", "pyhost.run.jspi", "pyhost.runtime.offline", "pyhost.runtime.fetch", "pyhost.host.bad-request", "pyhost.host.unknown-call"];
+export const WORKER_KEYS = ["pyhost.run.budget", "pyhost.lua.budget", "pyhost.lua.offline", "pyhost.lua.fetch", "pyhost.lua.load", "pyhost.lua.deep", "pyhost.lua.function", "pyhost.run.jspi", "pyhost.runtime.offline", "pyhost.runtime.fetch", "pyhost.host.bad-request", "pyhost.host.unknown-call"];
 
 let translate = null, catalog = null;
 export function setWords(fn) { translate = typeof fn === 'function' ? fn : null; }

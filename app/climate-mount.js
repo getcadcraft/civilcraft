@@ -10,7 +10,7 @@
 import { t, locale } from './i18n.js';
 import { createClimate } from './climate/panel.js';
 
-const CLS = { input: 'cv-input', select: 'select-cc cv-input', btn: 'btn-line btn-sm-cc', run: 'btn-plot btn-sm-cc', table: 'cv-table', note: 'cv-note', muted: 'cv-note', h: 'cv-h3' };
+const CLS = { input: 'cv-input', select: 'cv-select cv-input', btn: 'btn-line btn-sm-cc', run: 'btn-plot btn-sm-cc', table: 'cv-table', note: 'cv-note', muted: 'cv-note', h: 'cv-h3' };
 
 export function siteClimate(ctx) {
   const site = { lat: null, lon: null, flood: null };

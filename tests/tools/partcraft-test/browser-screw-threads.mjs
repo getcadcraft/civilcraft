@@ -54,7 +54,7 @@ try {
   await shot('th-1-cosmetic');
 
   // Modelled
-  await page.locator('.pc-right label.pc-check', { hasText: 'Modelled' }).locator('input').check();
+  await page.locator('.pc-right label.pc-check', { hasText: 'Modeled' }).locator('input').check();
   let s = await stats();
   r = await pc((id) => { const p = window.partcraft; return { st: p.regen.results.get(id).status, faces: p.regen.faces.filter((x) => x.type === 'thread').map((x) => [x.name, x.r]), callout: p.regen.threads.get(id).callout }; }, f.id);
   const removed1 = s0.volume - s.volume;

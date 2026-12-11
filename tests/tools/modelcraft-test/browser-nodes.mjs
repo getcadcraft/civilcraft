@@ -134,6 +134,35 @@ try {
   if (b) await b.click();
   await page.waitForTimeout(300);
   ok(await page.evaluate(() => window.modelcraft.nodes.graph().nodes.length === 0), 'New starts with no graph');
+  {   // MW.128
+    const { zoneSteps } = await import('../nodes/browser-zone.mjs');
+    const win = 'window.modelcraft.nodes.window';
+    await zoneSteps({ page, ok, win, shot: (n) => page.screenshot({ path: path.join(OUT, n + '.png') }), reopen: async () => {
+      const saved = path.join(OUT, 'zone.modelcraft');
+      fs.writeFileSync(saved, JSON.stringify(await page.evaluate(() => window.modelcraft.file())));
+      await page.reload({ waitUntil: 'load' });
+      await page.waitForFunction(() => window.modelcraft?.model && window.ccProblems, null, { timeout: 60000 });
+      await page.setInputFiles('[data-file-open]', saved);
+      // a file with a graph loads the editor hidden: the person opens it from the panel
+      await page.waitForFunction(() => window.modelcraft.nodes?.graph().nodes.length > 0, null, { timeout: 20000 });
+      for (const h of await page.$$('[data-af="closed"]')) { if (await page.isVisible('[data-nodes-open]')) break; await h.click().catch(() => {}); }
+      await page.click('[data-nodes-open]');
+      await page.waitForSelector('[data-nodes-window]:not([hidden])', { timeout: 20000 });
+      await page.evaluate(() => window.modelcraft.nodes.window.panel.fit());
+    } });
+    // bake what a zone made: a flat patch lifted 500 mm a pass, three passes, the end's eye on
+    await page.evaluate(() => window.modelcraft.nodes.window.panel.set({ format: 'cadcraft-nodes', version: 1, nodes: [
+      { id: 'n1', type: 'patch', params: { p10: [1000, 0, 0], p11: [1000, 1000, 0], p01: [0, 1000, 0] }, pos: [0, 0] }, { id: 'n2', type: 'repeat_start', params: { count: 3 }, pos: [240, 0] },
+      { id: 'n3', type: 'move', params: { by: [0, 0, 500] }, pos: [480, 0] }, { id: 'n4', type: 'repeat_end', params: { start: 'n2' }, pos: [720, 0], show: true }],
+      wires: [{ from: ['n1', 'out'], to: ['n2', 'value1'] }, { from: ['n2', 'value1'], to: ['n3', 'geometry'] }, { from: ['n3', 'out'], to: ['n4', 'value1'] }] }));
+    await page.waitForTimeout(300);
+    const d0 = await page.evaluate(() => window.modelcraft.model.defs.size);
+    await page.click('[data-nodes-window] [data-nodes-bake]');
+    await page.waitForFunction((n) => window.modelcraft.model.defs.size > n, d0, { timeout: 20000 });
+    const msg = await page.evaluate(() => document.querySelector('[data-msg]')?.textContent || '');
+    ok(/Baked 3 shape\(s\)/.test(msg), 'a zone\'s result bakes into the model: one shape for each of the three passes', msg);
+    await page.evaluate(() => window.modelcraft.model.undo());
+  }
 } catch (e) { ok(false, 'test crashed', e.stack || String(e)); }
 await browser.close();
 ok(problems.length === 0, 'no console errors', problems.slice(0, 4).join(' | '));

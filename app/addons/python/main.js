@@ -34,10 +34,13 @@ export function activate(api) {
   // The two runtime files live in assets/vendor/cpython-wasi (the packers follow that literal, so it stays in the text). The URL is made absolute
   // against THIS file (a copy in an edition sits in a subfolder, where "/assets/..." would point at the wrong place; a worker started from a Blob
   // cannot resolve a relative path either); only a copy run from a blob: URL falls back to the literal (same pattern as slicer-kiri's KIRI_BASE).
-  const VENDOR_PATH = '/assets/vendor/cpython-wasi/current/';
+  const VENDOR_PATH = '/assets/vendor/cpython-wasi/3.14.7/';
   const abs = (f) => { try { return new URL('../../../../../' + VENDOR_PATH.slice('/assets/'.length) + f, import.meta.url).href; } catch { return new URL(VENDOR_PATH + f, location.href).href; } };
-  const runtime = { wasm: abs('python.wasm'), stdlib: abs('python-stdlib.zip'),
-    sizes: { wasm: 7629964, stdlib: 4851661 } };   // plain sizes of the vendored 3.14.7 files, for the progress bar (about 7 MB over the network: the wasm travels compressed)
+  // MW.578: the Lua 5.4 engine for scripts written in Lua, from our own origin only (assets/vendor/wasmoon/current, MIT); fetched on the first Lua run
+  const LUA_PATH = '/assets/vendor/wasmoon/1.16.0/';
+  const absLua = (f) => { try { return new URL('../../../../../' + LUA_PATH.slice('/assets/'.length) + f, import.meta.url).href; } catch { return new URL(LUA_PATH + f, location.href).href; } };
+  const runtime = { wasm: abs('python.wasm'), stdlib: abs('python-stdlib.zip'), luaJs: absLua('index.js'), luaWasm: absLua('glue.wasm'),
+    sizes: { wasm: 7629964, stdlib: 4851661, luaWasm: 271581 } };   // plain sizes of the vendored 3.14.7 files, for the progress bar (about 7 MB over the network: the wasm travels compressed)
   let sink = { output() {}, load() {} };
   const py = createPyHost({
     workerUrl: api.url('lib/worker.js'), runtime,
@@ -47,8 +50,8 @@ export function activate(api) {
   });
   api.onDeactivate(() => py.dispose());
   // ---- PY.4: with this add-on on, "Save for offline" also keeps the two runtime files; "Keep Python on this device" keeps them in Cache Storage
-  const offline = makeOffline({ urls: { wasm: runtime.wasm, stdlib: runtime.stdlib }, sizes: runtime.sizes });
-  api.onDeactivate(keepList([runtime.wasm, runtime.stdlib]));
+  const offline = makeOffline({ urls: { wasm: runtime.wasm, stdlib: runtime.stdlib }, sizes: { wasm: runtime.sizes.wasm, stdlib: runtime.sizes.stdlib } });
+  api.onDeactivate(keepList([runtime.wasm, runtime.stdlib, runtime.luaJs, runtime.luaWasm]));   // MW.578: the Lua engine's two files go with "Save for offline"; "Keep Python on this device" keeps Python only
   // ---- PY.3 / PY.6: saved scripts and plug-ins; the toolbar group and the typed commands follow the list
   const store = makeStore(api.storage);
   let panel = null, group = null, removers = [], gone = false;
@@ -57,7 +60,7 @@ export function activate(api) {
     if (group) { try { group.remove(); } catch { /* gone */ } group = null; }
     for (const r of removers) { try { r(); } catch { /* gone */ } }
     removers = [];
-    const entries = store.list().map((e) => ({ e, h: parseHeader(e.source) }));
+    const entries = store.list().map((e) => ({ e, h: parseHeader(e.source, e.lang === 'lua' ? 'lua' : 'python') }));
     const buttons = entries.filter(({ h }) => h.button).slice(0, 24);
     if (buttons.length && api.ui && api.ui.toolbarGroup) {
       try {

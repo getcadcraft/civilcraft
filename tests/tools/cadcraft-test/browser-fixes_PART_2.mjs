@@ -141,7 +141,7 @@ try {
     await page.fill('[data-ps-name]', 'office'); await page.press('[data-ps-name]', 'Tab');
     await page.click('[data-ps-aci="1"]');
     await page.selectOption('[data-ps-color]', 'pick');
-    await page.evaluate(() => { const i = document.querySelector('dialog[data-plotstyle] input[type=color]'); i.value = '#0000ff'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+    await page.evaluate(() => { const i = document.querySelector('dialog[data-plotstyle] button.cc-ps-colorin'); i.value = '#0000ff'; i.dispatchEvent(new Event('input', { bubbles: true })); });
     await page.selectOption('[data-ps-lw]', '0.5');
     ok(await page.evaluate(() => document.querySelector('[data-ps-aci="1"]').classList.contains('is-set')), 'the colour shows it has its own pen');
     await shot('dc14-01-editor');

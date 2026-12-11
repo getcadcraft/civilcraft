@@ -4,7 +4,7 @@
  * pack.mjs — build the npm package @getcadcraft/mcp in a folder (docs/AGENTS-SPEC.md §8; session agents). Publishing it is the
  * owner's: this never runs npm publish.
  *
- *   node tools/mcp/pack.mjs [--out tmp/mcp-package] [--tgz]      (--tgz also runs `npm pack` in it → the .tgz beside it)
+ *   node tools/mcp/pack.mjs [--out tmp/mcp-package] [--build 0.13] [--tgz]      (--tgz also runs `npm pack` in it → the .tgz beside it)
  *
  * Layout:  package.json (bins cadcraft-mcp → mcp/server.mjs, cadcraft → cli/cadcraft.mjs) · LICENSE · README.md · THIRD_PARTY.md
  *          mcp/{server,core,live-server}.mjs · cli/cadcraft.mjs · cli/headless/*.mjs
@@ -29,6 +29,10 @@ const args = process.argv.slice(2);
 const oi = args.indexOf('--out');
 const OUT = path.resolve(oi >= 0 ? args[oi + 1] : path.join(ROOT, 'tmp/mcp-package'));
 const APPS = ['cadcraft', 'takeoffcraft', 'markupcraft'];
+// --build <x.y>: pack the frozen release folders (assets/apps/<app>/<x.y>/) so a published package holds no unreleased lab code; default dev
+const bi = args.indexOf('--build');
+const BUILD = bi >= 0 ? args[bi + 1] : 'dev';
+process.env.CADCRAFT_BUILD = BUILD;   // contract-load.mjs reads the same folders for openapi.json
 
 fs.rmSync(OUT, { recursive: true, force: true });
 const mk = (p) => fs.mkdirSync(p, { recursive: true });
@@ -70,10 +74,10 @@ mk(OUT);
 fs.writeFileSync(path.join(OUT, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
 for (const f of ['server.mjs', 'core.mjs', 'live-server.mjs', 'bridge.mjs', 'setup.mjs', 'clients.mjs', 'contract.mjs', 'openapi.mjs', 'packs.mjs']) cp(path.join(ROOT, 'tools/mcp', f), path.join(OUT, 'mcp', f));
 // AC.5 / AC.14: the skill packs and the firm-standards reader beside the server (server.mjs finds them next to itself)
-for (const f of ['skill-packs.js', 'ai-standards.js']) cp(path.join(ROOT, 'public_html/assets/js', f), path.join(OUT, 'mcp', f));
+for (const f of ['skill-packs.js', 'ai-standards.js']) cp(path.join(ROOT, 'public_html/assets/scripts', f), path.join(OUT, 'mcp', f));
 // BK.145 / BK.57: the model-data-only filter and the knowledge-pack reader beside the server, and the knowledge pack of this package's release
 // (mcp/knowledge/<version>/, when tools/packs/build.mjs --knowledge <x.y> has built one): server.mjs serves it and says when versions differ.
-for (const f of ['ai-model-only.js', 'knowledge-pack.js']) cp(path.join(ROOT, 'public_html/assets/js', f), path.join(OUT, 'mcp', f));
+for (const f of ['ai-model-only.js', 'knowledge-pack.js']) cp(path.join(ROOT, 'public_html/assets/scripts', f), path.join(OUT, 'mcp', f));
 {
   const kdir = path.join(ROOT, 'public_html/assets/packs/knowledge');
   const mm = pkg.version.split('.').slice(0, 2).join('.');
@@ -99,19 +103,19 @@ for (const f of ['ai-model-only.js', 'knowledge-pack.js']) cp(path.join(ROOT, 'p
 }
 cp(path.join(ROOT, 'tools/cli/cadcraft.mjs'), path.join(OUT, 'cli/cadcraft.mjs'));
 for (const f of fs.readdirSync(path.join(ROOT, 'tools/cli/headless'))) if (f.endsWith('.mjs')) cp(path.join(ROOT, 'tools/cli/headless', f), path.join(OUT, 'cli/headless', f));
-for (const a of APPS) copyCode(path.join(ROOT, 'public_html/assets/apps', a, 'dev'), path.join(OUT, 'cli/apps', a));
-copyClosure(path.join(ROOT, 'public_html/assets/apps/bimcraft/dev'), path.join(OUT, 'cli/apps/bimcraft'), ['agents.js', 'ifc-edit.js', 'new-model.js', 'plan-export.js', 'usd-bimcraft.js', 'trust-agents.js'], { staticOnly: ['render-tools.js'] });   // 0.11: plan-export.js (ifc_plan_plot, FIX-0101-PLAN-HEADLESS) and usd-bimcraft.js (usd_export on a model, FX.377) are loaded by name, so they are roots
+for (const a of APPS) copyCode(path.join(ROOT, 'public_html/assets/apps', a, BUILD), path.join(OUT, 'cli/apps', a));
+copyClosure(path.join(ROOT, 'public_html/assets/apps/bimcraft', BUILD), path.join(OUT, 'cli/apps/bimcraft'), ['agents.js', 'ifc-edit.js', 'new-model.js', 'plan-export.js', 'usd-bimcraft.js', 'trust-agents.js'], { staticOnly: ['render-tools.js'] });   // 0.11: plan-export.js (ifc_plan_plot, FIX-0101-PLAN-HEADLESS) and usd-bimcraft.js (usd_export on a model, FX.377) are loaded by name, so they are roots
 // SuperCad Studio (0.10 BK.59): the project tools (super-agents.js) and the project file reader they import
-copyClosure(path.join(ROOT, 'public_html/assets/apps/supercadcraft/dev'), path.join(OUT, 'cli/apps/supercadcraft'), ['super-agents.js', 'super-project.js']);
+copyClosure(path.join(ROOT, 'public_html/assets/apps/supercadcraft', BUILD), path.join(OUT, 'cli/apps/supercadcraft'), ['super-agents.js', 'super-project.js']);
 // CivilCraft (0.7 AS.3): its project and assistant tools, the libraries they import by name (as its import map maps them)
-const CIVIL = path.join(ROOT, 'public_html/assets/apps/civilcraft/dev');
+const CIVIL = path.join(ROOT, 'public_html/assets/apps/civilcraft', BUILD);
 copyClosure(CIVIL, path.join(OUT, 'cli/apps/civilcraft'), ['project.js', 'points.js', 'civil-agent.js', 'landscape/ls-agent.js', 'landscape/plants.js', 'powerline/pl-agent.js', 'powerline/library.js', 'water-agent.js']);
 cp(path.join(CIVIL, 'landscape/plants-seed.json'), path.join(OUT, 'cli/apps/civilcraft/landscape/plants-seed.json'));   // 0.8 LD.8: the seed plant list the landscape tools read
 const civilImports = JSON.parse(fs.readFileSync(path.join(CIVIL, 'manifest.json'), 'utf8')).imports || {};
 const CIVIL_LIBS = ['delaunator', 'robust-predicates', 'proj4'];
 fs.writeFileSync(path.join(OUT, 'cli/apps/civilcraft/imports.json'), JSON.stringify(Object.fromEntries(Object.entries(civilImports).filter(([k]) => CIVIL_LIBS.includes(k))), null, 1) + '\n');
 // PartCraft (0.7 AS.4): its part, mesh kernel, assistant functions and CraftScript (+ craftlib/), manifold-3d (Apache-2.0)
-const PARTC = path.join(ROOT, 'public_html/assets/apps/partcraft/dev');
+const PARTC = path.join(ROOT, 'public_html/assets/apps/partcraft', BUILD);
 // 0.7 AS.6 (illustrate_export): the Illustrate writers and the interactive file's own modules; agents.js's other dynamic imports load
 // window-only code (the Illustrate workspace, the script worker client), so only the ones the headless tools use are listed here
 copyClosure(PARTC, path.join(OUT, 'cli/apps/partcraft'), ['agents.js', 'part.js', 'kernel.js', 'params-part.js', 'cs-all.js', 'cs-lib-io.js', 'usd-partcraft.js',
@@ -196,6 +200,8 @@ Keep folders out of \`--root\` when that matters.
 \`--json\` on any command; exit codes 0 ok, 1 problems, 2 bad usage. \`cadcraft tools\` lists every tool and which ones need the app
 open in CadCraft Studio. Apache-2.0. https://getcadcraft.com
 `);
+// the version each packed app says it is (stamped into IFC files it writes); only the two fields, nothing else from the release record
+if (BUILD !== 'dev') for (const a of fs.readdirSync(path.join(OUT, 'cli/apps'))) fs.writeFileSync(path.join(OUT, 'cli/apps', a, 'release.json'), JSON.stringify({ app: a, version: BUILD }) + '\n');
 let files = 0, bytes = 0;
 const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else { files++; bytes += fs.statSync(p).size; } } };
 walk(OUT);

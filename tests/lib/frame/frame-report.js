@@ -9,7 +9,8 @@
  *
  *   reportData(model, sol, { n }) → { sets: [{ key, name, kind, reactions, sum, members, maxDisp }], envelope, counts }
  *     members: [{ id, ref, L, section, ext (memberExtremes) }]; envelope: per member the largest |action| over every set
- *   reportTables(data, t, { notes }) → [{ title, head, rows, numeric: [column indexes], note? }]
+ *   reportTables(data, t, { notes, totals }) → [{ title, head, rows, numeric: [column indexes], note? }]
+ *   totalTables(totals, t) → one table per total load shared over members (totals from frame-model.js totalsOf)
  *   reportCsv(tables) → CSV text (CRLF; cells that start = + - @ get a leading ')
  *   KN, KNM: number formatters (kN from N, kN·m from N·mm)
  */
@@ -60,7 +61,29 @@ export function reportData(model, sol, { n = 40 } = {}) {
   return { sets, envelope, counts: { nodes: model.nodes.length, members: model.members.length, supports: model.supports.length, cases: model.cases.length, combos: model.combos.length, dofs: sol.dofs }, warnings: sol.warnings || [] };
 }
 
-export function reportTables(data, t, { notes = [], model = null } = {}) {
+const trim = (v, d = 3) => String(Number(v.toFixed(d)) || 0);
+/** 'down', 'along X' … and the signed size to write with it (downward loads are written positive). */
+export function totalDirection(dir, F, t) {
+  const down = dir === 'Z' && F < 0;
+  return { value: down ? -F : F, text: t('frame.total.dir-' + (down ? 'down' : 'g' + dir.toLowerCase())) };
+}
+export function totalTables(totals, t) {
+  return totals.map((x) => {
+    const d = totalDirection(x.dir, x.F, t), sign = d.value === x.F ? 1 : -1;
+    const sum = x.rows.reduce((s, r) => s + r.w * r.L, 0);
+    const agrees = x.rows.length > 0 && Math.abs(sum - x.F) <= 1e-6 * Math.max(1, Math.abs(x.F));
+    /* i18n-ignore-start: units */
+    return { title: t('frame.rep.total', { set: x.name }), head: [t('frame.rep.member'), 'L (mm)', t('frame.total.col-share'), t('frame.total.col-line')], numeric: [1, 2, 3], rows: [
+      [t('frame.total.line-' + x.share, { p: trim(d.value / 1000), dir: d.text, n: x.rows.length }), '', '', ''],
+      ...x.rows.map((r) => [r.label, fmt(r.L, 0), trim(sign * r.F / 1000), trim(sign * r.w)]),
+      [t('frame.total.sum'), '', trim(sign * sum / 1000), ''],
+      [t(agrees ? 'frame.rep.total-agrees' : 'frame.rep.total-differs'), '', '', ''],
+    ] };
+    /* i18n-ignore-end */
+  });
+}
+
+export function reportTables(data, t, { notes = [], model = null, totals = [] } = {}) {
   const T = [];
   const ratio = (r) => (Number.isFinite(r) && r < 1e7 ? 'L/' + Math.round(r) : '');
   T.push({ title: t('frame.rep.about'), head: [t('frame.rep.item'), t('frame.rep.value')], numeric: [], rows: [
@@ -80,6 +103,7 @@ export function reportTables(data, t, { notes = [], model = null } = {}) {
       rows: model.sections.map((s) => [s.name, fmt(s.A / 100, 2), fmt(s.Iy / 1e4, 1), fmt(s.Iz / 1e4, 1), fmt(s.J / 1e4, 2), String(used.get(s.id) || 0)]) });
     T.push({ title: t('frame.rep.cases'), head: [t('frame.rep.case'), t('frame.rep.kind'), t('frame.rep.self'), t('frame.rep.loads')], numeric: [2, 3],
       rows: model.cases.map((c) => [c.name, t('frame.kind.' + c.kind), c.selfWeight ? String(c.selfWeight) : '', String(c.loads.length)]) });
+    T.push(...totalTables(totals, t));
     if (model.combos.length) T.push({ title: t('frame.rep.combos'), head: [t('frame.rep.combo'), t('frame.rep.factors')], numeric: [],
       rows: model.combos.map((c) => [c.name, c.factors.map((f) => fmt(f.f, 2) + ' × ' + (model.cases.find((x) => x.id === f.case)?.name || f.case)).join(' + ')]) });
   }
@@ -105,7 +129,7 @@ export function reportTables(data, t, { notes = [], model = null } = {}) {
 
 const csvCell = (v) => {
   let s = String(v ?? '');
-  if (/^[=+\-@]/.test(s) && !/^-?\d/.test(s)) s = "'" + s;
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s;
   return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 };
 export function reportCsv(tables) {

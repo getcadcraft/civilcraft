@@ -310,7 +310,7 @@ export function trackMarks(track, sta) {
 /** CV.3: `volumeBasis` 'bottom' (default) measures cut and fill to the lowest surface under the design (bottomSurface: pavement courses,
  *  template components, track), 'top' to the design's top as before; `extraLayers(sta, line)` adds more component lines (the templates', and the terrain templates' layers, line = { a, b, left, right }). Each section
  *  keeps both: `cut`/`fill`/`parts` follow the basis, `cutTop`/`fillTop` are always the top surface's, `basis` the runs measured to. */
-export function buildSections({ alignment, ground, design, regions = null, corridor = null, courses = null, track = null, sampling, from, to, volumeBasis = 'bottom', extraLayers = null }) {
+export function buildSections({ alignment, ground, design, regions = null, corridor = null, courses = null, track = null, sampling, from, to, volumeBasis = 'bottom', extraLayers = null, stripLayers = null }) {
   const smp = sampling || SAMPLE_DEFAULTS();
   const stations = sampleStations(alignment, { step: smp.step, extra: smp.extra, from, to });
   const sections = stations.map((sta) => {
@@ -320,8 +320,14 @@ export function buildSections({ alignment, ground, design, regions = null, corri
     if (d !== g && regions) d = clipRuns(d, regionSpans(line, regions));
     const layers = [...(courses?.length ? layerMarks(courses, line) : []), ...(track ? trackMarks(track, sta) : []), ...(extraLayers ? extraLayers(sta, { a: line.a, b: line.b, left: smp.left, right: smp.right }) : [])];   // 0.12 pass 163: the sample line too (terrain template layers are found along it)
     const top = cutFill(g, d);
-    const basis = d !== g && volumeBasis !== 'top' ? bottomSurface(d, layers) : d, cf = basis === d ? top : cutFill(g, basis);
-    return { sta, a: line.a, b: line.b, c: line.c, left: smp.left, right: smp.right, ground: g, design: d, basis, cut: cf.cut, fill: cf.fill, cutTop: top.cut, fillTop: top.fill, parts: cf.parts, marks: corridor ? featureMarks(corridor, line) : [], layers };   // track: 0.7.1 71.26
+    const basis = d !== g && volumeBasis !== 'top' ? bottomSurface(d, layers) : d;
+    // 2026-12-09 (#2593): layers lying UNDER THE EXISTING GROUND (topsoil to strip) are cut first, then the design is compared with the stripped ground, so the
+    // fill over stripped topsoil counts (before it was capped at the stripped ground and read 0). parts stay the picture of ground against basis.
+    const slAll = stripLayers ? stripLayers(sta, { a: line.a, b: line.b, left: smp.left, right: smp.right }) : [], sl = d !== g && volumeBasis !== 'top' ? slAll : [];
+    const low = sl.length ? bottomSurface(g, sl) : g, stripped = low !== g;
+    let cf = basis === d && !stripped ? top : cutFill(g, basis);
+    if (stripped) { const bs = cutFill(g, low), over = cutFill(low, basis); cf = { ...cf, cut: bs.cut + over.cut, fill: over.fill }; }
+    return { sta, a: line.a, b: line.b, c: line.c, left: smp.left, right: smp.right, ground: g, design: d, basis, cut: cf.cut, fill: cf.fill, cutTop: top.cut, fillTop: top.fill, parts: cf.parts, marks: corridor ? featureMarks(corridor, line) : [], layers: slAll.length ? [...layers, ...slAll] : layers };   // track: 0.7.1 71.26
   });
   const rows = [];
   let cumCut = 0, cumFill = 0;

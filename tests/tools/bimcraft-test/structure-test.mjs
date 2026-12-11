@@ -117,14 +117,14 @@ export async function structureMode({ APP, WebIFC, IfcModel, quiet }) {
   txt = saved();
   ok(/IFCBEAM\([^;]*\.BEAM\.\)/.test(txt) && /IFCBEAMTYPE\([^;]*'Concrete 300 x 500'[^;]*\.BEAM\.\)/.test(txt) && /'Pset_BeamCommon'/.test(txt) && /'Qto_BeamBaseQuantities'/.test(txt) && /'CadCraft_Beam'/.test(txt), 'IfcBeam .BEAM. with IfcBeamType, Pset_BeamCommon, Qto_BeamBaseQuantities, CadCraft_Beam');
   ok(/'Span'[^;]*6000\.?\)/.test(txt) && /'Axis','Curve3D'/.test(txt), 'Span 6000 and an Axis representation');
-  { const d = await drawnVolume(new Set([beams[0].id]), REF); ok(near(d.vol, 0.3 * 0.5 * 6, 1e-4) && near(d.zmax, 3, 1e-5) && near(d.zmin, 2.5, 1e-5), 'cc-ifc draws it: 0.3 × 0.5 × 6 m (' + d.vol.toFixed(4) + ' m³)'); }
+  { const d = await drawnVolume(new Set([beams[0].id]), REF); ok(near(d.vol, 0.3 * 0.5 * 5.7, 1e-4) && near(d.zmax, 3, 1e-5) && near(d.zmin, 2.5, 1e-5), 'cc-ifc draws it stopped at the 300 columns (MW.271): 0.3 × 0.5 × 5.7 m (' + d.vol.toFixed(4) + ' m³)'); }
   ed.modelChange(MB.placeBeams({ storey: L1.guid, segs: [{ a: [0, 0], b: [0, 5000] }, { a: [6000, 0], b: [6000, 5000] }], shape: 'steel', section: 'IPE300', topLevel: L2.guid, topOffset: -150 }));
   beams = MB.readBeams(W());
   const sb = beams.filter((b) => b.shape === 'steel');
   ok(sb.length === 2 && sb.every((b) => b.section === 'IPE300' && b.material === 'steel' && near(b.top, 2850) && near(b.len, 5000)), 'two IPE300 steel beams, top 150 under the level above');
   txt = saved();
   ok(/IFCBEAMTYPE\([^;]*'IPE300'/.test(txt) && (txt.match(/IFCBEAMTYPE\(/g) || []).length === 2 && /IFCISHAPEPROFILEDEF\(\.AREA\.,'IPE300',#\d+,150\.?,300\.?,7\.1,10\.7,15\.?/.test(txt), 'IfcBeamType "IPE300" with IfcIShapeProfileDef 150 × 300, web 7.1, flange 10.7, fillet 15');
-  { const r = ST.sectionRecord('IPE300'), d = await drawnVolume(new Set(sb.map((b) => b.id))), want = 2 * r.areaPub * 5000 / 1e9; ok(Math.abs(d.vol - want) / want < 0.03, 'cc-ifc draws both: ' + d.vol.toFixed(5) + ' m³ (area × length ' + want.toFixed(5) + ')'); }
+  { const r = ST.sectionRecord('IPE300'), d = await drawnVolume(new Set(sb.map((b) => b.id))), want = 2 * r.areaPub * 4850 / 1e9; /* MW.271: each starts at a column's face, 150 from its center */ ok(Math.abs(d.vol - want) / want < 0.03, 'cc-ifc draws both: ' + d.vol.toFixed(5) + ' m³ (area × length ' + want.toFixed(5) + ')'); }
   ed.modelChange(OPS.changeLevel(L1.guid, { height: 3600 }));
   beams = MB.readBeams(W());
   ok(near(beams.find((b) => b.shape === 'rect').top, 3600) && beams.filter((b) => b.shape === 'steel').every((b) => near(b.top, 3450)) && near(Number(W().readPset(beams[0].id, 'CadCraft_Beam').UsedTop), beams[0].top), 'Level 1 made 3600 tall: the beams follow their level (3600 and 3450)');

@@ -21,7 +21,7 @@ export function mountBench(host) {
   const table = el('div', { className: 'cc-bench-results', 'data-bench-results': '' });
   const quick = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-bench-run': 'tiny' }, t('compute.bench.quick'));
   const full = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-bench-run': 'full' }, t('compute.bench.full'));
-  const stop = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-bench-stop': '', hidden: true }, t('compute.bench.stop'));
+  const stop = el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', 'data-bench-stop': '', hidden: true }, t('compute.bench.stop'));
   const copyJson = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-bench-copy': 'json', disabled: true }, t('compute.bench.copy'));
   const copyMd = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-bench-copy': 'md', disabled: true }, t('compute.bench.copy-table'));
   const save = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-bench-save': '', disabled: true }, t('compute.bench.save'));

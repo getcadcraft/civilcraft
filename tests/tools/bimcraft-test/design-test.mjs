@@ -306,7 +306,7 @@ export async function designMode({ APP, WebIFC, IfcModel, quiet }) {
     for (const k of ['dc.tab.hide', 'dc.tab.show']) ok(typeof LANG[k] === 'string' && LANG[k].length > 10, 'words for ' + k);
     const shellEn = JSON.parse(fs.readFileSync(path.join(APP, '../../../lang/shell/en.json'), 'utf8'));
     ok(shellEn['shell.problems.design'] === 'Design checks' && /\{n\}/.test(shellEn['shell.problems.design.n']), 'the shell has the group\'s name and its count');
-    const flag = fs.readFileSync(path.join(APP, '../../../js/app-problems.js'), 'utf8');
+    const flag = fs.readFileSync(path.join(APP, '../../../scripts/app-problems.js'), 'utf8');
     ok(/designchecks\$/.test(flag) && /data-problems-design-count/.test(flag) && /c0\.note - dn/.test(flag), 'the shell counts that source beside the flag\'s number and takes it out of the notes');
   }
 
@@ -373,6 +373,32 @@ export async function designMode({ APP, WebIFC, IfcModel, quiet }) {
     ok(/coverage\(\) \{/.test(regsMain) && /openPlaces\(\)/.test(regsMain) && /coverageFindings/.test(ui) && /coverage: \(\) =>/.test(hostSrc) && !/addons\/regs/.test(ui) && !/import .*regs/.test(ui), 'the add-on answers coverage(); the tab asks through the hook and imports nothing from the add-on');
     for (const k of ['dc.f.coverage.title', 'dc.f.coverage.why', 'dc.f.coverage.cost', 'dc.f.coverage.noplace.title', 'dc.f.coverage.noplace.why', 'dc.f.coverage.noplace.fix', 'dc.f.coverage.noplace.off', 'dc.group.coverage', 'dc.coverage.note', 'dc.coverage.notseen']) ok(typeof LANG[k] === 'string' && LANG[k].length > 5, 'words for ' + k);
     ok(!/clash|collision|crash/i.test([LANG['dc.f.coverage.title'], LANG['dc.f.coverage.why'], LANG['dc.coverage.note']].join(' ')), 'the words never say clash, collision or crash');
+  }
+
+  console.log('== 0.14 MW.595: every finding says what it rests on');
+  {
+    const PR = await mod('design-problems.js');
+    ok(H.cleanBasis({ kind: 'clause', text: 'Doc, 4.3.2', doc: 'Doc', clause: '4.3.2' })?.clause === '4.3.2', 'a clause basis is kept with its document and clause');
+    ok(H.cleanBasis({ kind: 'method', text: ' Our method ' })?.text === 'Our method' && H.cleanBasis({ kind: 'ours', text: 'x' })?.kind === 'ours', 'method and ours are kept, text trimmed');
+    ok(H.cleanBasis(undefined) === null && H.cleanBasis({ kind: 'guess', text: 'x' }) === null && H.cleanBasis({ kind: 'method', text: '' }) === null && H.cleanBasis('x') === null, 'missing, unknown kind or empty text: null (shown as basis not given)');
+    ok(H.cleanBasis({ kind: 'clause', doc: 'Doc', clause: '2.1' })?.text === 'Doc, 2.1', 'a clause with no text gets document and clause as its text');
+    const b = await fresh(1);
+    room(b, 0, 0, 0, 6000, 4000);
+    const f1 = checks(b).findings;
+    ok(f1.length > 0 && f1.every((f) => f.basis && ['ours', 'method'].includes(f.basis.kind)), 'every one of our own findings carries a basis', f1.filter((f) => !f.basis).map((f) => f.kind));
+    for (const k of Object.keys(DC.BASIS_FIELD)) ok(DC.DESIGN_FIELDS.includes(DC.BASIS_FIELD[k]) || ['legShort', 'legLong', 'sumMax', 'turnDia', 'walkMin', 'people', 'perBath', 'perWc'].includes(DC.BASIS_FIELD[k]), 'basis field of ' + k + ' is a limit');
+    ok(DC.basisOf('stairnarrow', {}).kind === 'ours' && DC.basisOf('stairnarrow', {}).yours === false && DC.basisOf('stairnarrow', { stairWidth: 'yours' }).yours === true, 'our starting figure; the person\'s own over it is yours');
+    ok(DC.basisOf('nodoor').kind === 'method' && DC.basisOf('treadnarrow').method === 'spiral', 'a kind with no limit rests on a method');
+    ok(DC.cleanLimits({ stairWidth: 1000 }).from.stairWidth === 'yours', 'typed limit is marked yours');
+    for (const k of ['dc.basis.none', 'dc.basis.ours', 'dc.basis.yours', 'dc.basis.m.geometry', 'dc.basis.m.spiral', 'dc.basis.coverage', 'dc.basis.coverage.none']) ok(typeof LANG[k] === 'string' && LANG[k].length > 8, 'words for ' + k);
+    const found = [{ id: 'a:1', level: 'act', title: 'T', why: 'W.', basis: { kind: 'clause', text: 'Doc, 4.3.2' } }, { id: 'b:1', level: 'look', title: 'U', why: 'V.' }];
+    const ps = PR.designProblems(found, { t: I18.t });
+    ok(ps[0].text.endsWith('Doc, 4.3.2.') && ps[1].text.endsWith(LANG['dc.basis.none'] + '.'), 'the Problems entry ends with the basis, or "basis not given"', ps.map((p) => p.text));
+    const cov = await mod('design-coverage.js');
+    const cf = cov.coverageFindings([{ building: 'D', kind: 'concrete shell dome' }], { places: ['Texas'], docs: ['Doc A, ed 2'], covers: [], review: null }, { t: I18.t });
+    ok(cf.length === 1 && cf[0].basis?.kind === 'method' && cf[0].basis.doc === 'Doc A, ed 2' && cf[0].basis.text.includes('Doc A, ed 2'), 'a coverage finding names the packs\' documents', cf[0]?.basis);
+    const src = fs.readFileSync(path.join(APP, 'addons/regs/main.js'), 'utf8');
+    ok(/docs = \[\]/.test(src) && /places, docs, covers/.test(src), 'the regulations add-on passes the packs\' documents with its coverage');
   }
 
   console.log('\ndesign checks: ' + good + ' passed, ' + bad + ' failed');

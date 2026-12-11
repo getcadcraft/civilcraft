@@ -58,21 +58,16 @@ export function stepOfField(field) {
 export const windowLayout = (width, height) => (width >= 1000 && width > height * 1.05 ? 'side' : 'top');
 
 const CSS = `
-dialog.dome-steps{width:min(97vw,4200px);height:96vh;height:96dvh;max-width:97vw;max-height:96dvh;padding:0;border:1px solid var(--line,#7a8796);border-radius:8px;overflow:hidden;background:var(--bg,Canvas);color:var(--ink,CanvasText)}
+dialog.dome-steps{width:min(97vw,4200px);height:96vh;height:96dvh;max-width:97vw;max-height:96dvh;padding:0;overflow:hidden}
 dialog.dome-steps[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
-dialog.dome-steps::backdrop{background:rgba(0,0,0,.45)}
-.dome-steps-head{display:flex;gap:.6rem;align-items:center;padding:.4rem .75rem;border-bottom:1px solid rgba(128,128,128,.3)}
-.dome-steps-head h2{margin:0;font-size:1.1rem;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.dome-steps-head h2{margin:0;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .dome-steps-head .dome-undobar{flex:0 0 auto;margin:0}
-.dome-steps-head .dome-undobar button{padding:.15rem .5rem;min-width:0}
-@media (max-width:760px){.dome-steps-head h2{font-size:1rem}}
-.dome-steps-x{border:0;background:none;color:inherit;font-size:1.1rem;padding:.2rem .45rem;cursor:pointer}
 .dome-steps-nav{padding:.35rem .75rem;border-bottom:1px solid rgba(128,128,128,.3);min-width:0}
 .dome-steps-nav ol{display:flex;flex-wrap:wrap;gap:.3rem;list-style:none;margin:0;padding:0}
 .dome-steps-nav button{border:1px solid rgba(128,128,128,.45);background:none;color:inherit;border-radius:999px;padding:.2rem .75rem;cursor:pointer;font-size:.9rem;white-space:nowrap}
 .dome-steps-nav button[aria-current=step]{background:var(--action,#1d5fd1);border-color:var(--action,#1d5fd1);color:#fff;font-weight:600}
 .dome-steps-nav button[data-bad]{border-color:#b91c1c;box-shadow:inset 0 0 0 1px #b91c1c}
-.dome-steps-nav select{display:none;width:100%;background:#fff;color:#111;border:1px solid #9aa5b1;border-radius:3px;padding:.3rem .4rem;font-size:1rem}
+.dome-steps-nav select{display:none;width:100%}
 .dome-steps-body{display:grid;min-height:0;min-width:0}
 .dome-steps[data-layout=side] .dome-steps-body{grid-template-columns:minmax(0,1fr) clamp(27rem,32%,46rem)}
 .dome-steps[data-layout=top] .dome-steps-body{grid-template-rows:minmax(11rem,40%) minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
@@ -83,10 +78,6 @@ dialog.dome-steps::backdrop{background:rgba(0,0,0,.45)}
 .dome-steps-tools[hidden]{display:none}
 .dome-steps-view[data-dome-tooled]{grid-template-rows:minmax(0,1fr)}
 .dome-steps-tools .dome-steps-switch{display:inline-flex}
-.dome-steps-tools .dome-steps-switch button{border:1px solid rgba(128,128,128,.5);background:none;color:inherit;padding:.2rem .8rem;cursor:pointer}
-.dome-steps-tools .dome-steps-switch button:first-child{border-radius:4px 0 0 4px}.dome-steps-tools .dome-steps-switch button:last-child{border-radius:0 4px 4px 0;border-left:0}
-.dome-steps-tools .dome-steps-switch button[aria-pressed=true]{background:var(--action,#1d5fd1);color:#fff}
-.dome-steps-tools button[data-dome-steps]{font-size:.9rem;line-height:1.3;min-height:0;min-width:0;width:auto;margin:0;padding:.25rem .7rem}
 .dome-steps-hint{font-size:.8rem;opacity:.8;flex:1 1 8rem;min-width:0}
 .dome-steps-stage{position:relative;min-height:0;min-width:0;border:1px solid rgba(128,128,128,.35);border-radius:6px;overflow:hidden;background:rgba(128,128,128,.07)}
 .dome-steps-stage>div{position:absolute;inset:0;overflow:auto}
@@ -105,12 +96,12 @@ dialog.dome-steps::backdrop{background:rgba(0,0,0,.45)}
 .dome-steps-boxes>[data-dome-page][hidden]{display:none}
 .dome-steps-boxes details{min-width:0}
 .dome-steps-boxes .dome-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,11rem),1fr))}
-.dome-steps-foot{display:flex;flex-wrap:wrap;gap:.4rem .6rem;align-items:center;padding:.45rem .75rem;border-top:1px solid rgba(128,128,128,.3)}
+.dome-steps-foot{flex-wrap:wrap}
 .dome-steps-foot [role=status]{flex:1 1 14rem;min-width:0;margin:0;max-height:4.5em;overflow-y:auto}
 .dome-steps-foot [data-dome-steps-why]{flex:1 1 100%;margin:0}
 .dome-steps-count{font-size:.85rem;opacity:.8;white-space:nowrap}
 @media (max-width:760px){
-  dialog.dome-steps{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0;margin:auto;inset:0}
+  dialog.dome-steps{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:auto;inset:0}
   .dome-steps-nav ol{display:none}.dome-steps-nav select{display:block}
   .dome-steps[data-layout=top] .dome-steps-body{grid-template-rows:minmax(13rem,39%) minmax(0,1fr)}
   .dome-steps-hint,.dome-steps-count{display:none}
@@ -128,10 +119,10 @@ export function mountStepWindow(o) {
 
   const title = el('h2', { id: 'dome-steps-title' }, o.title || t('dome.steps.title'));
   const x = el('button', { type: 'button', className: 'dome-steps-x', 'data-dome-steps': 'close', 'aria-label': t('dome.steps.close') }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
-  const list = el('ol', {}), pick = el('select', { 'data-dome-steps-pick': '', 'aria-label': t('dome.steps.pick') });
+  const list = el('ol', {}), pick = el('select', { className: 'field-cc', 'data-dome-steps-pick': '', 'aria-label': t('dome.steps.pick') });
   const nav = el('nav', { className: 'dome-steps-nav', 'aria-label': t('dome.steps.pick') }, list, pick);
 
-  const btn = (id, label, extra = {}) => el('button', { type: 'button', 'data-dome-steps': id, ...extra }, label);
+  const btn = (id, label, extra = {}) => el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-dome-steps': id, ...extra }, label);
   const b3d = btn('3d', t('dome.steps.3d')), bDraw = btn('drawing', t('dome.steps.drawing'));
   // i18n-ignore: CSS class prefix
   const zoomBtn = (id, icon) => el('button', { type: 'button', className: 'btn-line', 'data-dome-steps': id, 'aria-label': t('dome.big.' + id), 'data-bs-toggle': 'tooltip', 'data-bs-title': t('dome.big.' + id) }, el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' }));
@@ -153,10 +144,10 @@ export function mountStepWindow(o) {
   const place = o.primary ? btn('place', o.primary.label, { className: 'btn-line' }) : null;
   const why = el('p', { className: 'dome-note dome-err', 'data-dome-steps-why': '', hidden: true });
   const statusHome = el('div', { style: 'display:contents' });
-  const foot = el('div', { className: 'dome-steps-foot dome-panel-foot' }, back, next, count, statusHome, place, why);
+  const foot = el('div', { className: 'dome-steps-foot dlg-foot-cc dome-panel-foot' }, back, next, count, statusHome, place, why);
 
   const node = el('dialog', { className: 'dome-steps', 'data-dome-stepwindow': '', 'aria-labelledby': 'dome-steps-title' },
-    el('div', { className: 'dome-steps-head' }, title, o.undoBar || null, x), nav, body, foot);   // 0.12 FX.575: Undo and Redo of the input sit in the header
+    el('div', { className: 'dome-steps-head dlg-head-cc' }, title, o.undoBar || null, x), nav, body, foot);   // 0.12 FX.575: Undo and Redo of the input sit in the header
 
   const pages = new Map();   // step id → its <div>
 

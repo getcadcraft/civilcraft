@@ -136,6 +136,20 @@ export async function runPrintFitTests({ ok, section, M = null }) {
   ok(withFace.length === 1 && withFace[0].kind === 'face', 'a picked face is a place');
   const fp = X.fitPieces(M, rb.mesh, withFace);
   ok(fp.pieces.length === 1 && PR.printCheck(fp.pieces[0].mesh).ok, 'the piece round the picked face is closed: ' + fp.pieces[0]?.volume.toFixed(1) + ' mm³');
+
+  // 0.14 MW.68: the joints a Split leaves as places
+  const FT = await import(DEV + 'print-features.js');
+  const tris = []; for (let k = 0; k < r.mesh.indices.length; k += 3) tris.push([0, 1, 2].map((j) => [0, 1, 2].map((a) => r.mesh.positions[r.mesh.indices[k + j] * 3 + a])));
+  const sp = await FT.runSplit(M, tris, { ...FT.PRINT_DEFAULTS.split(), mode: 'bed', bed: [50, 70, 40] });
+  ok(sp.pieces.length === 2 && sp.joints.length === 1, 'a Split to a 50 × 70 × 40 bed: two pieces, one joint (' + sp.pieces.length + ', ' + sp.joints.length + ', tris ' + tris.length + ', size ' + (sp.size || []).join('x') + ')');
+  const J = sp.joints[0];
+  ok(Array.isArray(J.lo) && Math.abs(J.lo[0] - 40) < 0.5 && Math.abs(J.hi[0] - 40) < 0.5 && J.hi[1] - J.lo[1] > 40 && J.hi[2] - J.lo[2] > 20, 'the joint knows where it lies: x ' + J.lo[0].toFixed(1) + ', ' + (J.hi[1] - J.lo[1]).toFixed(1) + ' × ' + (J.hi[2] - J.lo[2]).toFixed(1));
+  const jp = X.fitPlaces(part, r, { joints: sp.joints });
+  const jl = jp.find((p) => p.kind === 'joint');
+  ok(jp.length === 4 && jl && /Joint between pieces 1 and 2/.test(jl.label), 'the list gains the joint: ' + jp.map((p) => p.label).join(' | '));
+  const jc = X.fitPieces(M, r.mesh, [jl]);
+  ok(jc.pieces.length === 1 && PR.printCheck(jc.pieces[0].mesh).ok && jc.pieces[0].volume > 3000, 'the block round the joint is closed: ' + jc.pieces[0]?.volume.toFixed(0) + ' mm³');
+  ok(X.fitPlaces(part, r, { joints: [] }).length === 3 && X.jointPlaces([{ label: 'x' }]).length === 0, 'no joints, or a damaged one: no place');
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

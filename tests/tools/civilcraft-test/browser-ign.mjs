@@ -122,7 +122,7 @@ try {
   await page.waitForSelector('[data-eg-st-out] .kv, [data-eg-st-out] dl, [data-eg-st-out] table, [data-eg-st-out] p', { timeout: 8000 });
   const outTxt = await page.$eval('[data-eg-st-out]', (n) => n.textContent);
   ok(/142\.9 m|142\.92/.test(outTxt) || /Ground elevation/i.test(outTxt), 'result: the RGE ALTI ground elevation (142.9 m)', outTxt.slice(0, 400));
-  ok(/Neighbouring parcels\s*8/.test(outTxt), 'result: the 8 PCI parcels round the point (the place itself holds none)', outTxt.slice(0, 400));
+  ok(/Neighboring parcels\s*8/.test(outTxt), 'result: the 8 PCI parcels round the point (the place itself holds none)', outTxt.slice(0, 400));
   ok(/Buildings?/i.test(outTxt) && /\d+ .*building|buildings?/i.test(outTxt), 'result: BD TOPO buildings', outTxt.slice(0, 400));
   ok(/NS|Zoning/i.test(outTxt), 'result: PLU zoning code', outTxt.slice(0, 400));
   await page.screenshot({ path: path.join(SHOTS, '04-address-to-site.png') });

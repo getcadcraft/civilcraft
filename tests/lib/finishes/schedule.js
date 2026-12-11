@@ -10,7 +10,8 @@
  *             pieces (the rectangles that are covered: the zone less what lies over it and less the openings),
  *             gross (the part of the zone not covered by a zone laid over it), deductions (openings), net, thickness (the whole build-up),
  *             layers: [{ role, material, thickness, volume }], substrateVolume, finishVolume, volume (every layer),
- *             tiles: null | { whole, cut, order, estimated, cutSizes, area }, openings: [ids deducted], setout }
+ *             tiles: null | { whole, cut, order, estimated, cutSizes, area }, openings: [ids deducted], setout,
+ *             materials: null | { grout (mm3, null with no finish-layer thickness), groutKg, adhesive (kg), spacers, pack, estimated } }
  *   byFinish(rows) → [{ type, name, kind, net, tiles: null | { whole, cut, order, estimated }, layers: [{ role, material, thickness, volume }], volume, count, rooms: [key] }]
  *   byRoom(rows) → [{ room, net, finishes: [{ type, name, net, tiles, volume }], count }]   (room null = a face no room was found for)
  *   byWall(rows) → [{ wall, wallName, net, left, right, count }]   left / right = the build-up thickness each face carries now (the widest zone)
@@ -24,6 +25,26 @@
 import { subtract, areaOf, inter, openingRect } from './face.js';
 import { resolveZone, typeById, buildUp, tileOf } from './model.js';
 import { setOut } from './tiles.js';
+
+/** The start values of grout density (kg per litre), adhesive rate (kg per m2) and spacers in a pack. OURS: check the product sheet. */
+export const MATERIAL_DEFAULTS = Object.freeze({ density: 1.6, adhesive: 4, pack: 100 });
+/** What a tiled zone takes: the joints of its set-out (laid over the zone as a shape, the openings and what lies over it cut out). */
+function tileMaterials(type, tile, zone, pieces, setout, openings) {
+  const box = (r) => [[r.s0, r.v0], [r.s1, r.v0], [r.s1, r.v1], [r.s0, r.v1]];
+  const flat = { pattern: setout?.pattern || 'grid', shift: setout?.shift };
+  const turned = setout?.direction === 'vertical' && flat.pattern !== 'diagonal';
+  const swap = (p) => (turned ? p.map(([s, v]) => [v, s]) : p);   // a tile standing upright: the same grid with the two axes exchanged
+  const size = turned ? { s: tile.width, v: tile.length } : { s: tile.length, v: tile.width };
+  const o = setOut({ zone, tile, setout, openings, list: false, region: [zone] }).origin;
+  const laid = setOut({ shape: { outer: swap(box(zone)), holes: subtract(zone, pieces).map((r) => swap(box(r))) }, tile, setout: flat, hung: turned ? { s: o.v, v: o.s } : o, list: false });
+  const net = areaOf(pieces), pitch = (size.s + tile.joint) * (size.v + tile.joint);
+  const thick = (type.layers || []).filter((l) => l.role === 'finish').reduce((s, l) => s + l.thickness, 0);
+  const joint = laid.jointLength, grout = thick > 0 ? joint * tile.joint * thick : null;
+  return {
+    jointLength: joint, grout, groutKg: grout === null ? null : grout / 1e6 * (tile.density ?? MATERIAL_DEFAULTS.density), adhesive: net / 1e6 * (tile.adhesive ?? MATERIAL_DEFAULTS.adhesive),
+    spacers: laid.estimated ? Math.ceil(net / pitch - 1e-9) : laid.crossings, pack: tile.pack ?? MATERIAL_DEFAULTS.pack, estimated: laid.estimated,
+  };
+}
 
 export const FINISH_RULES = ['finishes.rule.area', 'finishes.rule.over', 'finishes.rule.volume', 'finishes.rule.tiles'];
 
@@ -48,17 +69,18 @@ export function surfaces(doc, walls, { list = false } = {}) {
       const net = areaOf(pieces);
       const layers = buildUp(type).map((l) => ({ role: l.role, material: l.material, thickness: l.thickness, volume: net * l.thickness }));
       const tile = tileOf(type);
-      let tiles = null;
+      let tiles = null, materials = null;
       if (tile && net > 0) {
         const t = setOut({ region, zone: x.rect, holes, tile, setout: x.z.setout || null, openings: Object.fromEntries(ops.map((p) => [p.o.id, p.r])), list });
         tiles = { whole: t.whole, cut: t.cut, order: t.order, estimated: t.estimated, cutSizes: t.cutSizes, area: t.area, rows: t.rows, cols: t.cols, ...(t.tiles ? { list: t.tiles } : {}) };
+        materials = tileMaterials(type, tile, x.rect, pieces, x.z.setout || null, Object.fromEntries(ops.map((p) => [p.o.id, p.r])));
       }
       rows.push({
         id: f.wall + ':' + f.face + ':' + x.z.id, wall: f.wall, wallName: w.name || '', level: w.level ?? null, face: f.face, zone: x.z.id, name: x.z.name, kind: x.z.kind, type: type.id,
         typeName: type.name, finishKind: type.kind, room: w.room?.[f.face] ?? null, rect: x.rect, lost: x.lost, clipped: x.clipped, gross, deductions: gross - net, net,
         thickness: layers.reduce((s, l) => s + l.thickness, 0), pieces, layers, substrateVolume: layers.filter((l) => l.role === 'substrate').reduce((s, l) => s + l.volume, 0),
         finishVolume: layers.filter((l) => l.role === 'finish').reduce((s, l) => s + l.volume, 0), volume: layers.reduce((s, l) => s + l.volume, 0), tiles,
-        openings: hit.map((p) => p.o.id), setout: x.z.setout || null,
+        openings: hit.map((p) => p.o.id), setout: x.z.setout || null, materials,
       });
     });
   }

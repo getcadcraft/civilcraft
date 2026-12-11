@@ -12,6 +12,7 @@ export async function wallToolsMode({ APP, WebIFC, IfcModel, quiet }) {
   const results = {};
   const ok = (cond, label, detail = '') => { if (!cond) bad++; console.log((cond ? '  ok   ' : '  FAIL ') + label + (!cond && detail !== '' ? ' (' + (typeof detail === 'string' ? detail : JSON.stringify(detail)) + ')' : '')); return !!cond; };
   const near = (a, b, e = 0.01) => Math.abs(a - b) <= e;
+  const mergeJ = (a, b) => { if (!a) return b; if (!b) return a; const before = new Map(a.before); for (const [id, line] of b.before) if (!before.has(id) && !a.created.includes(id)) before.set(id, line); return { created: [...a.created, ...b.created], before, retyped: [...(a.retyped || []), ...(b.retyped || [])] }; };
   const nearP = (p, q, e = 0.01) => near(p[0], q[0], e) && near(p[1], q[1], e);
   const { ModelWriter } = await import(path.join(APP, 'model-write.js'));
   const OPS = await import(path.join(APP, 'model-ops.js'));
@@ -265,6 +266,145 @@ export async function wallToolsMode({ APP, WebIFC, IfcModel, quiet }) {
   // a hold survives save + reopen
   const ed2 = await boot(m.ed.save());
   ok(WT.readHolds(new ModelWriter(WebIFC, ed2.api, ed2.mid)).length === 1, 'the locks survive a save and reopen (CadCraft_WallHolds on the project)');
+
+  console.log('== MW.542 equal dimensions: the eq hold');
+  m = await fresh();
+  const xs = [0, 1000, 3000, 4000, 6000];
+  m.ed.modelChange(OPS.drawWalls({ storey: m.L1.guid, segs: xs.map((x) => ({ a: [x, 0], b: [x, 4000] })), typeKey: 'int-2x4', height: 2700, joinOff: true }));
+  let q = m.walls();
+  const byXq = (list, x) => list.find((w) => Math.abs(w.a[0] - x) < 1);
+  const Q = xs.map((x) => byXq(q, x));
+  for (let i = 0; i < 4; i++) m.ed.modelChange(WD.saveWallDimension({ level: m.L1.guid, view: 'plan:' + m.L1.guid, axis: 'x', offset: 500, refs: [{ wall: Q[i].guid, reference: 'center', station: 0.5 }, { wall: Q[i + 1].guid, reference: 'center', station: 0.5 }] }));
+  const dg = () => WD.readWallDimensions(m.W()).map((d) => d.guid), val4 = () => WD.readWallDimensions(m.W()).map((d) => WD.resolveDimension(d, m.walls()).value);
+  const xsNow = () => Q.map((w) => m.walls().find((x) => x.guid === w.guid).a[0]);
+  refused = ''; try { m.ed.modelChange(WT.makeEqual([dg()[0]])); } catch (e) { refused = e.key; }
+  ok(refused === 'walls.err.eqchain', 'one dimension is not a chain: refused in words', refused);
+  refused = ''; try { m.ed.modelChange(WT.makeEqual([dg()[0], dg()[2]])); } catch (e) { refused = e.key; }
+  ok(refused === 'walls.err.eqchain', 'two dimensions with a gap between them: refused', refused);
+  m.ed.modelChange(WT.makeEqual([dg()[2], dg()[0], dg()[3], dg()[1]]));   // out of order: still one chain
+  ok(xsNow().every((x, i) => near(x, i * 1500)) && val4().every((v) => near(v, 1500)), 'Make equal: four spaces of 1500, ends stay (one step)', xsNow());
+  ok(WT.readHolds(m.W()).filter((h) => h.kind === 'eq').length === 1 && WT.readHolds(m.W())[0].walls.length === 5, 'one eq hold lists the chain');
+  m.ed.modelChange(OPS.changeWallsBy(Q[4].guid, (walls) => WS.squareMove(walls, Q[4].guid, -1000)));   // the last wall 1000 east (its left is west)
+  ok(xsNow().every((x, i) => near(x, i * 1750)) && val4().every((v) => near(v, 1750)), 'move the last wall 1000: the three inner walls follow, spaces 1750', xsNow());
+  refused = ''; try { m.ed.modelChange(OPS.changeWallsBy(Q[2].guid, (walls) => WS.squareMove(walls, Q[2].guid, 200))); } catch (e) { refused = e.key; }
+  ok(refused === 'walls.err.held', 'moving a wall inside the chain is refused', refused);
+  refused = ''; try { m.ed.modelChange(WT.makeEqual(dg())); } catch (e) { refused = e.key; }
+  ok(refused === 'walls.err.eqtwice', 'the same chain made equal twice is refused', refused);
+  const ed3 = await boot(m.ed.save());
+  ok(WT.readHolds(new ModelWriter(WebIFC, ed3.api, ed3.mid)).some((h) => h.kind === 'eq' && h.dims.length === 4), 'the equal chain survives a save and reopen');
+  const eqId = WT.readHolds(m.W()).find((h) => h.kind === 'eq').id, xsBefore = xsNow();
+  m.ed.modelChange(WT.removeHolds([eqId]));
+  ok(WT.readHolds(m.W()).length === 0 && xsNow().every((x, i) => near(x, xsBefore[i])), 'Remove equal: the hold goes, nothing moves');
+  m.ed.modelChange(OPS.changeWallsBy(Q[4].guid, (walls) => WS.squareMove(walls, Q[4].guid, 500)));
+  ok(near(xsNow()[3], 5250), 'after Remove equal the inner walls stay put when an end moves');
+  m.ed.undo();
+  m.ed.modelChange(WT.makeEqual(dg()));
+  m.ed.modelChange(OPS.removeWalls([Q[2].guid]));
+  m.ed.modelChange(WT.removeHolds([]));   // any hold write keeps only the live ones
+  ok(WT.readHolds(m.W()).filter((h) => h.kind === 'eq').length === 0, 'a missing wall: the equal hold is dropped, none is left pointing at it');
+
+  console.log('== MW.272 Divide: the plan');
+  const DV = await import(path.join(APP, 'wall-divide.js'));
+  const lens = (p) => p.pieces.map((x) => Math.round((x.s1 - x.s0) * 1000) / 1000);
+  let dp = DV.dividePlan(6000, { mode: 'count', n: 4 });
+  ok(JSON.stringify(dp.cuts) === '[1500,3000,4500]' && lens(dp).every((x) => x === 1500) && !dp.moved.length && !dp.merged, '4 equal parts of 6000: cuts 1500, 3000, 4500', dp);
+  dp = DV.dividePlan(6000, { mode: 'count', n: 4, gap: 10 });   // (6000 - 30) / 4 = 1492.5
+  ok(lens(dp).every((x) => x === 1492.5), 'equal parts stay equal with a 10 gap', lens(dp));
+  dp = DV.dividePlan(7300, { mode: 'length', panel: 1200, remainder: 'end', gap: 10 });
+  ok(JSON.stringify(dp.cuts) === '[1200,2400,3600,4800,6000,7200]' && JSON.stringify(lens(dp)) === '[1195,1190,1190,1190,1190,1190,95]', 'panels of 1200, remainder at the end, joint 10: six cuts, the last piece short', lens(dp));
+  ok(JSON.stringify(DV.dividePlan(7300, { mode: 'length', panel: 1200, remainder: 'start' }).cuts) === '[100,1300,2500,3700,4900,6100]', 'remainder at the start');
+  ok(JSON.stringify(DV.dividePlan(7300, { mode: 'length', panel: 1200, remainder: 'both' }).cuts) === '[50,1250,2450,3650,4850,6050,7250]' || DV.dividePlan(7300, { mode: 'length', panel: 1200, remainder: 'both' }).merged === 2, 'remainder at both ends: 50 each (too short: merged)', DV.dividePlan(7300, { mode: 'length', panel: 1200, remainder: 'both' }));
+  ok(JSON.stringify(lens(DV.dividePlan(7600, { mode: 'length', panel: 1200, remainder: 'both' }))) === '[200,1200,1200,1200,1200,1200,1200,200]', 'remainder at both ends: 200 each');
+  dp = DV.dividePlan(7300, { mode: 'length', panel: 1200, remainder: 'spread' });
+  ok(dp.pieces.length === 7 && lens(dp).every((x) => Math.abs(x - 7300 / 7) < 0.001), 'spread: 7 equal panels, none over 1200', lens(dp));
+  ok(DV.dividePlan(6000, { mode: 'length', panel: 1500 }).cuts.length === 3, 'an exact fit leaves no empty piece');
+  dp = DV.dividePlan(6000, { mode: 'count', n: 4 }, [{ offset: 1200, width: 900 }]);   // door 1200..2100: 1500 is 300 from its left, 600 from its right
+  ok(dp.cuts[0] === 1150 && dp.moved.length === 1 && dp.moved[0] === 0, 'a cut in a door moves to its nearer side less 50', dp);
+  dp = DV.dividePlan(6000, { mode: 'count', n: 2 }, [{ offset: 20, width: 5960 }]);
+  ok(!dp.cuts.length && dp.merged === 1, 'a door that leaves no room for the cut: the cut goes, counted', dp);
+  dp = DV.dividePlan(2430, { mode: 'length', panel: 1200 });
+  ok(JSON.stringify(dp.cuts) === '[1200]' && dp.merged === 1 && lens(dp)[1] === 1230, 'a 30 mm tail is merged with its neighbour', dp);
+  let cp = DV.coursePlan(3000, 1200);
+  ok(JSON.stringify(cp.courses.map((c) => c.z1 - c.z0)) === '[1200,1200,600]', 'courses of 1200 in 3000, remainder at the top', cp);
+  ok(JSON.stringify(DV.coursePlan(3000, 1200, 'bottom').courses.map((c) => c.z1 - c.z0)) === '[600,1200,1200]', 'remainder at the bottom');
+  ok(DV.crossingOpenings(cp.courses, [{ z0: 900, height: 1200 }, { z0: 0, height: 1200 }]).length === 1, 'an opening across a course line is found');
+
+  console.log('== MW.272 Divide: the model');
+  const oneWall = async (L = 6000, h = 3000) => { const x = await fresh(); x.ed.modelChange(OPS.drawWalls({ storey: x.L1.guid, segs: [{ a: [0, 0], b: [L, 0] }], typeKey: 'int-2x4', height: h })); return x; };
+  const byX = (list) => list.slice().sort((p, q) => p.a[0] - q.a[0]);
+  m = await oneWall();
+  let orig = m.walls()[0].guid;
+  n0 = m.ed.changes.length;
+  m.ed.modelChange(DV.divideWall(orig, { mode: 'count', n: 4 }));
+  ws = byX(m.walls());
+  ok(ws.length === 4 && ws.every((x) => near(len(x), 1500)) && ws[0].guid === orig && m.ed.changes.length === n0 + 1, '4 walls of 1500 in one undo step', ws.map(len));
+  ok(JSON.stringify(ws.map((x) => x.mark)) === '["P1","P2","P3","P4"]', 'numbered P1..P4 in the Mark', ws.map((x) => x.mark));
+  ok(ws.slice(1).every((x) => (x.joins || []).length >= 1), 'the pieces stay joined', ws.map((x) => (x.joins || []).length));
+  m.ed.undo(); ok(m.walls().length === 1 && !m.walls()[0].mark, 'one undo gives the one wall back');
+  m.ed.redo(); ok(m.walls().length === 4 && byX(m.walls())[3].guid === ws[3].guid, 'redo makes the same walls');
+  n0 = m.ed.changes.length;
+  m.ed.modelChange(DV.rejoinPieces(m.walls().map((x) => x.guid), mergeJ));
+  ok(m.walls().length === 1 && near(len(m.walls()[0]), 6000) && m.walls()[0].guid === orig && !m.walls()[0].mark && m.ed.changes.length === n0 + 1, 'Rejoin all: one wall of 6000 again, no mark, one step', m.walls().map(len));
+  m.ed.undo(); ok(m.walls().length === 4, 'undo of Rejoin all gives the four back', m.walls().length);
+
+  m = await oneWall(); orig = m.walls()[0].guid;
+  m.ed.modelChange(OPS.placeOpening({ wall: orig, typeKey: MO.DOOR_TYPES[0].key, offset: 1200, width: 900, height: 2100 }));
+  refused = ''; try { m.ed.modelChange(DV.courseWall(orig, { course: 1200 })); } catch (e) { refused = e.key + ' ' + (e.fill?.names || ''); }
+  ok(/^walls\.err\.div\.crosses .+/.test(refused) && m.walls().length === 1, 'courses refused for a door across a course line, naming it', refused);
+  m.ed.modelChange(DV.divideWall(orig, { mode: 'count', n: 4 }));
+  ws = byX(m.walls());
+  let ops = MO.readOpenings(m.W());
+  ok(ws.length === 4 && near(len(ws[0]), 1150) && ops.length === 1 && ops[0].wallGuid === ws[1].guid && near(ops[0].offset, 50) && near(ops[0].width, 900), 'the door stays whole, in the piece after the moved cut', { l: ws.map(len), ops: ops.map((o) => [o.offset, o.width]) });
+
+  m = await oneWall(); orig = m.walls()[0].guid;
+  m.ed.modelChange(OPS.placeNiche({ wall: orig, offset: 3600, width: 600, height: 300, sill: 1200, depth: 50 }));
+  m.ed.modelChange(DV.divideWall(orig, { mode: 'count', n: 2 }));
+  ws = byX(m.walls());
+  let nic = MO.readNiches(m.W());
+  ok(ws.length === 2 && nic.length === 1 && nic[0].wallGuid === ws[1].guid && near(nic[0].offset, 600) && near(nic[0].sill, 1200), 'a niche goes with its piece, where it was', nic.map((n) => [n.offset, n.sill]));
+  m = await oneWall(); orig = m.walls()[0].guid;
+  m.ed.modelChange(OPS.placeNiche({ wall: orig, offset: 3600, width: 600, height: 300, sill: 1500, depth: 50 }));
+  m.ed.modelChange(DV.courseWall(orig, { course: 1200 }));
+  nic = MO.readNiches(m.W()); ws = m.walls().sort((p, q) => p.baseOffset - q.baseOffset);
+  ok(nic.length === 1 && nic[0].wallGuid === ws[1].guid && near(nic[0].sill, 1500), 'a niche goes up into its course at the same height', nic.map((n) => [n.offset, n.sill]));
+
+  m = await oneWall(); orig = m.walls()[0].guid;
+  m.ed.modelChange(OPS.placeOpening({ wall: orig, typeKey: MO.WINDOW_TYPES[0].key, offset: 2000, width: 900, height: 600, sill: 1400 }));
+  m.ed.modelChange(DV.courseWall(orig, { course: 1200 }));
+  ops = MO.readOpenings(m.W()); ws = m.walls().sort((p, q) => p.baseOffset - q.baseOffset);
+  ok(ops.length === 1 && ops[0].wallGuid === ws[1].guid && near(ops[0].sill, 1400) && near(ops[0].offset, 2000), 'a window goes up into its course at the same height', ops.map((o) => [o.offset, o.sill]));
+  m.ed.modelChange(OPS.changeOpening(ops[0].guid, { offset: 2500 }));
+  ok(near(MO.readOpenings(m.W())[0].offset, 2500), 'and can still be moved along it');
+
+  m = await oneWall(7300); orig = m.walls()[0].guid;
+  m.ed.modelChange(DV.divideWall(orig, { mode: 'length', panel: 1200, remainder: 'end', gap: 10 }));
+  ws = byX(m.walls());
+  ok(ws.length === 7 && near(len(ws[0]), 1195) && near(len(ws[6]), 95) && near(len(ws[3]), 1190), 'with a 10 gap: seven walls, the last 95', ws.map(len));
+
+  m = await oneWall(); orig = m.walls()[0].guid;
+  n0 = m.ed.changes.length;
+  m.ed.modelChange(DV.courseWall(orig, { course: 1200 }));
+  ws = m.walls().sort((p, q) => p.baseOffset - q.baseOffset);
+  ok(ws.length === 3 && JSON.stringify(ws.map((x) => [x.baseOffset, x.height])) === '[[0,1200],[1200,1200],[2400,600]]' && m.ed.changes.length === n0 + 1, 'courses: three stacked walls 1200, 1200, 600 in one step', ws.map((x) => [x.baseOffset, x.height]));
+  ok(ws.every((x) => near(len(x), 6000) && near(x.a[0], 0) && near(x.a[1], 0)), 'each course keeps the line');
+  ok(ws.every((x) => !(x.joins || []).length), 'courses of a lone wall record no joins with each other', ws.map((x) => x.joins));
+  m.ed.undo(); ok(m.walls().length === 1 && near(m.walls()[0].height, 3000), 'one undo gives the 3000 wall back');
+  m = await fresh(); rectRoom(m);
+  const areaDv = roomArea(m)[0], south = side(m.walls(), 'S');
+  m.ed.modelChange(DV.courseWall(south.guid, { course: 1200 }));
+  ws = m.walls();
+  ok(ws.length === 6 && near(roomArea(m)[0], areaDv, 1), 'a room side in courses: the room keeps its area', [areaDv, roomArea(m)]);
+  ok(ws.filter((x) => !x.baseOffset).every((x) => near(len(x), len(side(ws.filter((y) => !y.baseOffset), near(x.a[1], x.b[1]) ? 'S' : 'W')))), 'the other walls of the room keep their length');
+  let polys = MW.wallOutlines(ws.map((x) => ({ key: x.guid, a: x.a, b: x.b, t: x.t, bulge: x.bulge, off: x.joinOff })));
+  const courses = ws.filter((x) => near(x.a[1], 0) && near(x.b[1], 0));
+  ok(courses.length === 3 && courses.every((x) => JSON.stringify(polys.get(x.guid)) === JSON.stringify(polys.get(courses[0].guid))) && polys.get(courses[0].guid).length === 4, 'every course is drawn mitred into the room as the one wall was', courses.map((x) => polys.get(x.guid)));
+  m.ed.modelChange(OPS.changeWallsBy(side(ws, 'W').guid, (walls) => WS.squareMove(walls, side(walls, 'W').guid, -500)));
+  ws = m.walls();
+  console.log('       after moving the west wall 500: courses ' + JSON.stringify(ws.filter((x) => near(x.a[1], 0) && near(x.b[1], 0)).map((x) => [x.baseOffset, len(x)])));
+  m.ed.undo(); ws = m.walls();
+  const stretched = MOD.boxStretch(ws, { minX: -500, minY: -500, maxX: 500, maxY: 4500 }, [-500, 0]);
+  m.ed.modelChange(OPS.changeWallsBy([...stretched.keys()][0], () => stretched));
+  ok(m.walls().filter((x) => near(x.a[1], 0) && near(x.b[1], 0)).every((x) => near(len(x), 5500)), 'Box stretch takes all the courses along', m.walls().map((x) => [x.baseOffset, len(x)]));
 
   console.log('\nspec tests: ' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => k + (results[k] ? ' Pass' : ' Fail')).join(', '));
   console.log(bad ? `\n${bad} FAILED` : '\nall ok');

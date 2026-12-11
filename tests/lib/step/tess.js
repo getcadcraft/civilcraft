@@ -89,8 +89,28 @@ function segCross(p1, p2, p3, p4) {
 }
 
 /** Holes joined to the outer ring by bridges (each hole from its rightmost point to a visible outer point), then ear clipping.
- *  P: [[x, y]…]; outer: indices CCW; holes: index lists CW. → triangles [[i, j, k]…] (CCW). */
+ *  P: [[x, y]…]; outer: indices CCW; holes: index lists CW. → triangles [[i, j, k]…] (CCW).
+ *  The triangles of rings that were bridged well add up to the outer area less the holes'. When they do not (a bridge took the
+ *  wrong copy of a point an earlier bridge had doubled, and the triangles lay over a hole), the holes are bridged again with the
+ *  stricter test and the closer of the two is kept. */
 export function earcut(P, outer, holes = []) {
+  const tris = bridged(P, outer, holes, false);
+  if (!holes.length) return tris;
+  const whole = holes.reduce((s, h) => s + area2(P, h), area2(P, outer));   // holes run the other way: their areas are negative
+  const off = (T) => Math.abs(T.reduce((s, t) => s + area2(P, t), 0) - whole);
+  const was = off(tris);
+  if (was <= 1e-6 * Math.abs(whole)) return tris;
+  const again = bridged(P, outer, holes, true);
+  return off(again) < was ? again : tris;
+}
+
+/** Does the bridge from the ring's point k to m leave that point on the inside (left) of the ring? */
+function entersAt(P, ring, k, m) {
+  const n = ring.length, a = P[ring[(k + n - 1) % n]], b = P[ring[k]], c = P[ring[(k + 1) % n]];
+  return crossO(a, b, c) > 0 ? crossO(a, b, m) > 0 && crossO(b, c, m) > 0 : crossO(a, b, m) > 0 || crossO(b, c, m) > 0;
+}
+
+function bridged(P, outer, holes, strict) {
   let ring = outer.slice();
   const hs = holes.map((h) => h.slice()).sort((a, b) => Math.max(...b.map((i) => P[i][0])) - Math.max(...a.map((i) => P[i][0])));
   for (const h of hs) {
@@ -103,7 +123,10 @@ export function earcut(P, outer, holes = []) {
       const q = P[ring[k]];
       const d = (q[0] - m[0]) ** 2 + (q[1] - m[1]) ** 2;
       if (d >= bd) continue;
+      if (strict && !entersAt(P, ring, k, m)) continue;
       let blocked = false;
+      // strict: the holes still waiting for their bridge block it too
+      if (strict) for (const o of hs) { if (o === h || ring.includes(o[0])) continue; for (let e = 0; e < o.length && !blocked; e++) if (segCross(m, q, P[o[e]], P[o[(e + 1) % o.length]])) blocked = true; }
       for (let e = 0; e < ring.length && !blocked; e++) { const a = ring[e], b = ring[(e + 1) % ring.length]; if (a === ring[k] || b === ring[k]) continue; if (segCross(m, q, P[a], P[b])) blocked = true; }
       for (let e = 0; e < h.length && !blocked; e++) { const a = h[e], b = h[(e + 1) % h.length]; if (a === h[hi] || b === h[hi]) continue; if (segCross(m, q, P[a], P[b])) blocked = true; }
       if (!blocked) { bd = d; best = k; }
@@ -233,6 +256,12 @@ export function faceTriangles(S, loops, { sameSense: fileSense = true, tol = 0.0
   const uvs = [], p3s = [], isB = [];   // all points of the face: (u, v), 3D (null = from the surface), on the boundary?
   const addPt = (uv, p, b) => { uvs.push([uv[0], uv[1]]); p3s.push(p); isB.push(b); return uvs.length - 1; };
   const L = loops.filter((l) => l.pts.length >= 2).map((l) => ({ ...l, ...loopUV(S, l.pts, l.seam2 ?? -1) }));
+  // a cone placed at its apex states radius 0 (CATIA writes them so): taken as the face's size, (u, v) is squashed flat and the grid
+  // asks for millions of rows. Its size is then the widest radius its own boundary reaches
+  if (S.kind === 'cone' && S.scale[0] <= 1e-6) {
+    const r = Math.max(0, ...L.flatMap((l) => l.uv.map((q) => Math.abs(S.R + q[1] * S.k))));
+    if (r > S.scale[0]) S = { ...S, scale: [r, S.scale[1]] };
+  }
   // the closed surfaces with no loop at all: their whole domain
   if (!L.length) {
     const dom = fullDomain(S);

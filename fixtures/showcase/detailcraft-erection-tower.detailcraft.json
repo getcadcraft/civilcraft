@@ -1,0 +1,4486 @@
+{
+ "format": "detailcraft",
+ "version": 2,
+ "name": "Three-storey frame",
+ "grids": {
+  "x": [
+   {
+    "label": "1",
+    "at": 0
+   },
+   {
+    "label": "2",
+    "at": 6000
+   },
+   {
+    "label": "3",
+    "at": 12000
+   },
+   {
+    "label": "4",
+    "at": 18000
+   },
+   {
+    "label": "5",
+    "at": 24000
+   },
+   {
+    "label": "6",
+    "at": 30000
+   }
+  ],
+  "y": [
+   {
+    "label": "A",
+    "at": 0
+   },
+   {
+    "label": "B",
+    "at": 6000
+   },
+   {
+    "label": "C",
+    "at": 12000
+   },
+   {
+    "label": "D",
+    "at": 18000
+   }
+  ]
+ },
+ "levels": [
+  {
+   "name": "Level 1",
+   "z": 0
+  },
+  {
+   "name": "Level 2",
+   "z": 4000
+  },
+  {
+   "name": "Level 3",
+   "z": 8000
+  },
+  {
+   "name": "Roof",
+   "z": 12000
+  }
+ ],
+ "members": [
+  {
+   "id": "m1",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    0,
+    0,
+    0
+   ],
+   "end": [
+    0,
+    0,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m2",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    6000,
+    0,
+    0
+   ],
+   "end": [
+    6000,
+    0,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m3",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    12000,
+    0,
+    0
+   ],
+   "end": [
+    12000,
+    0,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m4",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    18000,
+    0,
+    0
+   ],
+   "end": [
+    18000,
+    0,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m5",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    24000,
+    0,
+    0
+   ],
+   "end": [
+    24000,
+    0,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m6",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    30000,
+    0,
+    0
+   ],
+   "end": [
+    30000,
+    0,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m7",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    0,
+    6000,
+    0
+   ],
+   "end": [
+    0,
+    6000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m8",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    6000,
+    6000,
+    0
+   ],
+   "end": [
+    6000,
+    6000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m9",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    12000,
+    6000,
+    0
+   ],
+   "end": [
+    12000,
+    6000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m10",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    18000,
+    6000,
+    0
+   ],
+   "end": [
+    18000,
+    6000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m11",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    24000,
+    6000,
+    0
+   ],
+   "end": [
+    24000,
+    6000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m12",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    30000,
+    6000,
+    0
+   ],
+   "end": [
+    30000,
+    6000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m13",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    0,
+    12000,
+    0
+   ],
+   "end": [
+    0,
+    12000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m14",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    6000,
+    12000,
+    0
+   ],
+   "end": [
+    6000,
+    12000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m15",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    12000,
+    12000,
+    0
+   ],
+   "end": [
+    12000,
+    12000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m16",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    18000,
+    12000,
+    0
+   ],
+   "end": [
+    18000,
+    12000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m17",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    24000,
+    12000,
+    0
+   ],
+   "end": [
+    24000,
+    12000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m18",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    30000,
+    12000,
+    0
+   ],
+   "end": [
+    30000,
+    12000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m19",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    0,
+    18000,
+    0
+   ],
+   "end": [
+    0,
+    18000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m20",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    6000,
+    18000,
+    0
+   ],
+   "end": [
+    6000,
+    18000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m21",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    12000,
+    18000,
+    0
+   ],
+   "end": [
+    12000,
+    18000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m22",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    18000,
+    18000,
+    0
+   ],
+   "end": [
+    18000,
+    18000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m23",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    24000,
+    18000,
+    0
+   ],
+   "end": [
+    24000,
+    18000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m24",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    30000,
+    18000,
+    0
+   ],
+   "end": [
+    30000,
+    18000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m25",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    0,
+    0,
+    4000
+   ],
+   "end": [
+    6000,
+    0,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m26",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    6000,
+    0,
+    4000
+   ],
+   "end": [
+    12000,
+    0,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m27",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    12000,
+    0,
+    4000
+   ],
+   "end": [
+    18000,
+    0,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m28",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    18000,
+    0,
+    4000
+   ],
+   "end": [
+    24000,
+    0,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m29",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    24000,
+    0,
+    4000
+   ],
+   "end": [
+    30000,
+    0,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m30",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    0,
+    6000,
+    4000
+   ],
+   "end": [
+    6000,
+    6000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m31",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    6000,
+    6000,
+    4000
+   ],
+   "end": [
+    12000,
+    6000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m32",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    12000,
+    6000,
+    4000
+   ],
+   "end": [
+    18000,
+    6000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m33",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    18000,
+    6000,
+    4000
+   ],
+   "end": [
+    24000,
+    6000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m34",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    24000,
+    6000,
+    4000
+   ],
+   "end": [
+    30000,
+    6000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m35",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    0,
+    12000,
+    4000
+   ],
+   "end": [
+    6000,
+    12000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m36",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    6000,
+    12000,
+    4000
+   ],
+   "end": [
+    12000,
+    12000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m37",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    12000,
+    12000,
+    4000
+   ],
+   "end": [
+    18000,
+    12000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m38",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    18000,
+    12000,
+    4000
+   ],
+   "end": [
+    24000,
+    12000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m39",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    24000,
+    12000,
+    4000
+   ],
+   "end": [
+    30000,
+    12000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m40",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    0,
+    18000,
+    4000
+   ],
+   "end": [
+    6000,
+    18000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m41",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    6000,
+    18000,
+    4000
+   ],
+   "end": [
+    12000,
+    18000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m42",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    12000,
+    18000,
+    4000
+   ],
+   "end": [
+    18000,
+    18000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m43",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    18000,
+    18000,
+    4000
+   ],
+   "end": [
+    24000,
+    18000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m44",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    24000,
+    18000,
+    4000
+   ],
+   "end": [
+    30000,
+    18000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m45",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    0,
+    0,
+    4000
+   ],
+   "end": [
+    0,
+    6000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m46",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    0,
+    6000,
+    4000
+   ],
+   "end": [
+    0,
+    12000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m47",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    0,
+    12000,
+    4000
+   ],
+   "end": [
+    0,
+    18000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m48",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    6000,
+    0,
+    4000
+   ],
+   "end": [
+    6000,
+    6000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m49",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    6000,
+    6000,
+    4000
+   ],
+   "end": [
+    6000,
+    12000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m50",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    6000,
+    12000,
+    4000
+   ],
+   "end": [
+    6000,
+    18000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m51",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    12000,
+    0,
+    4000
+   ],
+   "end": [
+    12000,
+    6000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m52",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    12000,
+    6000,
+    4000
+   ],
+   "end": [
+    12000,
+    12000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m53",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    12000,
+    12000,
+    4000
+   ],
+   "end": [
+    12000,
+    18000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m54",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    18000,
+    0,
+    4000
+   ],
+   "end": [
+    18000,
+    6000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m55",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    18000,
+    6000,
+    4000
+   ],
+   "end": [
+    18000,
+    12000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m56",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    18000,
+    12000,
+    4000
+   ],
+   "end": [
+    18000,
+    18000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m57",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    24000,
+    0,
+    4000
+   ],
+   "end": [
+    24000,
+    6000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m58",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    24000,
+    6000,
+    4000
+   ],
+   "end": [
+    24000,
+    12000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m59",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    24000,
+    12000,
+    4000
+   ],
+   "end": [
+    24000,
+    18000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m60",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    30000,
+    0,
+    4000
+   ],
+   "end": [
+    30000,
+    6000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m61",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    30000,
+    6000,
+    4000
+   ],
+   "end": [
+    30000,
+    12000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m62",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    30000,
+    12000,
+    4000
+   ],
+   "end": [
+    30000,
+    18000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m63",
+   "type": "brace",
+   "profile": "HSS4x4x1/4",
+   "material": "A500 Gr C",
+   "start": [
+    0,
+    0,
+    0
+   ],
+   "end": [
+    6000,
+    0,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m64",
+   "type": "brace",
+   "profile": "HSS4x4x1/4",
+   "material": "A500 Gr C",
+   "start": [
+    30000,
+    0,
+    0
+   ],
+   "end": [
+    24000,
+    0,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m65",
+   "type": "brace",
+   "profile": "HSS4x4x1/4",
+   "material": "A500 Gr C",
+   "start": [
+    0,
+    18000,
+    0
+   ],
+   "end": [
+    6000,
+    18000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m66",
+   "type": "brace",
+   "profile": "HSS4x4x1/4",
+   "material": "A500 Gr C",
+   "start": [
+    30000,
+    18000,
+    0
+   ],
+   "end": [
+    24000,
+    18000,
+    4000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m67",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    0,
+    0,
+    4000
+   ],
+   "end": [
+    0,
+    0,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m68",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    6000,
+    0,
+    4000
+   ],
+   "end": [
+    6000,
+    0,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m69",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    12000,
+    0,
+    4000
+   ],
+   "end": [
+    12000,
+    0,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m70",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    18000,
+    0,
+    4000
+   ],
+   "end": [
+    18000,
+    0,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m71",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    24000,
+    0,
+    4000
+   ],
+   "end": [
+    24000,
+    0,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m72",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    30000,
+    0,
+    4000
+   ],
+   "end": [
+    30000,
+    0,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m73",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    0,
+    6000,
+    4000
+   ],
+   "end": [
+    0,
+    6000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m74",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    6000,
+    6000,
+    4000
+   ],
+   "end": [
+    6000,
+    6000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m75",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    12000,
+    6000,
+    4000
+   ],
+   "end": [
+    12000,
+    6000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m76",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    18000,
+    6000,
+    4000
+   ],
+   "end": [
+    18000,
+    6000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m77",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    24000,
+    6000,
+    4000
+   ],
+   "end": [
+    24000,
+    6000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m78",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    30000,
+    6000,
+    4000
+   ],
+   "end": [
+    30000,
+    6000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m79",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    0,
+    12000,
+    4000
+   ],
+   "end": [
+    0,
+    12000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m80",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    6000,
+    12000,
+    4000
+   ],
+   "end": [
+    6000,
+    12000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m81",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    12000,
+    12000,
+    4000
+   ],
+   "end": [
+    12000,
+    12000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m82",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    18000,
+    12000,
+    4000
+   ],
+   "end": [
+    18000,
+    12000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m83",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    24000,
+    12000,
+    4000
+   ],
+   "end": [
+    24000,
+    12000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m84",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    30000,
+    12000,
+    4000
+   ],
+   "end": [
+    30000,
+    12000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m85",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    0,
+    18000,
+    4000
+   ],
+   "end": [
+    0,
+    18000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m86",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    6000,
+    18000,
+    4000
+   ],
+   "end": [
+    6000,
+    18000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m87",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    12000,
+    18000,
+    4000
+   ],
+   "end": [
+    12000,
+    18000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m88",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    18000,
+    18000,
+    4000
+   ],
+   "end": [
+    18000,
+    18000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m89",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    24000,
+    18000,
+    4000
+   ],
+   "end": [
+    24000,
+    18000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m90",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    30000,
+    18000,
+    4000
+   ],
+   "end": [
+    30000,
+    18000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m91",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    0,
+    0,
+    8000
+   ],
+   "end": [
+    6000,
+    0,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m92",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    6000,
+    0,
+    8000
+   ],
+   "end": [
+    12000,
+    0,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m93",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    12000,
+    0,
+    8000
+   ],
+   "end": [
+    18000,
+    0,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m94",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    18000,
+    0,
+    8000
+   ],
+   "end": [
+    24000,
+    0,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m95",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    24000,
+    0,
+    8000
+   ],
+   "end": [
+    30000,
+    0,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m96",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    0,
+    6000,
+    8000
+   ],
+   "end": [
+    6000,
+    6000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m97",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    6000,
+    6000,
+    8000
+   ],
+   "end": [
+    12000,
+    6000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m98",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    12000,
+    6000,
+    8000
+   ],
+   "end": [
+    18000,
+    6000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m99",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    18000,
+    6000,
+    8000
+   ],
+   "end": [
+    24000,
+    6000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m100",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    24000,
+    6000,
+    8000
+   ],
+   "end": [
+    30000,
+    6000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m101",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    0,
+    12000,
+    8000
+   ],
+   "end": [
+    6000,
+    12000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m102",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    6000,
+    12000,
+    8000
+   ],
+   "end": [
+    12000,
+    12000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m103",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    12000,
+    12000,
+    8000
+   ],
+   "end": [
+    18000,
+    12000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m104",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    18000,
+    12000,
+    8000
+   ],
+   "end": [
+    24000,
+    12000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m105",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    24000,
+    12000,
+    8000
+   ],
+   "end": [
+    30000,
+    12000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m106",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    0,
+    18000,
+    8000
+   ],
+   "end": [
+    6000,
+    18000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m107",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    6000,
+    18000,
+    8000
+   ],
+   "end": [
+    12000,
+    18000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m108",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    12000,
+    18000,
+    8000
+   ],
+   "end": [
+    18000,
+    18000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m109",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    18000,
+    18000,
+    8000
+   ],
+   "end": [
+    24000,
+    18000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m110",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    24000,
+    18000,
+    8000
+   ],
+   "end": [
+    30000,
+    18000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m111",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    0,
+    0,
+    8000
+   ],
+   "end": [
+    0,
+    6000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m112",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    0,
+    6000,
+    8000
+   ],
+   "end": [
+    0,
+    12000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m113",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    0,
+    12000,
+    8000
+   ],
+   "end": [
+    0,
+    18000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m114",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    6000,
+    0,
+    8000
+   ],
+   "end": [
+    6000,
+    6000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m115",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    6000,
+    6000,
+    8000
+   ],
+   "end": [
+    6000,
+    12000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m116",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    6000,
+    12000,
+    8000
+   ],
+   "end": [
+    6000,
+    18000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m117",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    12000,
+    0,
+    8000
+   ],
+   "end": [
+    12000,
+    6000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m118",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    12000,
+    6000,
+    8000
+   ],
+   "end": [
+    12000,
+    12000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m119",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    12000,
+    12000,
+    8000
+   ],
+   "end": [
+    12000,
+    18000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m120",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    18000,
+    0,
+    8000
+   ],
+   "end": [
+    18000,
+    6000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m121",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    18000,
+    6000,
+    8000
+   ],
+   "end": [
+    18000,
+    12000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m122",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    18000,
+    12000,
+    8000
+   ],
+   "end": [
+    18000,
+    18000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m123",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    24000,
+    0,
+    8000
+   ],
+   "end": [
+    24000,
+    6000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m124",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    24000,
+    6000,
+    8000
+   ],
+   "end": [
+    24000,
+    12000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m125",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    24000,
+    12000,
+    8000
+   ],
+   "end": [
+    24000,
+    18000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m126",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    30000,
+    0,
+    8000
+   ],
+   "end": [
+    30000,
+    6000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m127",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    30000,
+    6000,
+    8000
+   ],
+   "end": [
+    30000,
+    12000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m128",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    30000,
+    12000,
+    8000
+   ],
+   "end": [
+    30000,
+    18000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m129",
+   "type": "brace",
+   "profile": "HSS4x4x1/4",
+   "material": "A500 Gr C",
+   "start": [
+    0,
+    0,
+    4000
+   ],
+   "end": [
+    6000,
+    0,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m130",
+   "type": "brace",
+   "profile": "HSS4x4x1/4",
+   "material": "A500 Gr C",
+   "start": [
+    30000,
+    0,
+    4000
+   ],
+   "end": [
+    24000,
+    0,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m131",
+   "type": "brace",
+   "profile": "HSS4x4x1/4",
+   "material": "A500 Gr C",
+   "start": [
+    0,
+    18000,
+    4000
+   ],
+   "end": [
+    6000,
+    18000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m132",
+   "type": "brace",
+   "profile": "HSS4x4x1/4",
+   "material": "A500 Gr C",
+   "start": [
+    30000,
+    18000,
+    4000
+   ],
+   "end": [
+    24000,
+    18000,
+    8000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m133",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    0,
+    0,
+    8000
+   ],
+   "end": [
+    0,
+    0,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m134",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    6000,
+    0,
+    8000
+   ],
+   "end": [
+    6000,
+    0,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m135",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    12000,
+    0,
+    8000
+   ],
+   "end": [
+    12000,
+    0,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m136",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    18000,
+    0,
+    8000
+   ],
+   "end": [
+    18000,
+    0,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m137",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    24000,
+    0,
+    8000
+   ],
+   "end": [
+    24000,
+    0,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m138",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    30000,
+    0,
+    8000
+   ],
+   "end": [
+    30000,
+    0,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m139",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    0,
+    6000,
+    8000
+   ],
+   "end": [
+    0,
+    6000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m140",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    6000,
+    6000,
+    8000
+   ],
+   "end": [
+    6000,
+    6000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m141",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    12000,
+    6000,
+    8000
+   ],
+   "end": [
+    12000,
+    6000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m142",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    18000,
+    6000,
+    8000
+   ],
+   "end": [
+    18000,
+    6000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m143",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    24000,
+    6000,
+    8000
+   ],
+   "end": [
+    24000,
+    6000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m144",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    30000,
+    6000,
+    8000
+   ],
+   "end": [
+    30000,
+    6000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m145",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    0,
+    12000,
+    8000
+   ],
+   "end": [
+    0,
+    12000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m146",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    6000,
+    12000,
+    8000
+   ],
+   "end": [
+    6000,
+    12000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m147",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    12000,
+    12000,
+    8000
+   ],
+   "end": [
+    12000,
+    12000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m148",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    18000,
+    12000,
+    8000
+   ],
+   "end": [
+    18000,
+    12000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m149",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    24000,
+    12000,
+    8000
+   ],
+   "end": [
+    24000,
+    12000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m150",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    30000,
+    12000,
+    8000
+   ],
+   "end": [
+    30000,
+    12000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m151",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    0,
+    18000,
+    8000
+   ],
+   "end": [
+    0,
+    18000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m152",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    6000,
+    18000,
+    8000
+   ],
+   "end": [
+    6000,
+    18000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m153",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    12000,
+    18000,
+    8000
+   ],
+   "end": [
+    12000,
+    18000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m154",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    18000,
+    18000,
+    8000
+   ],
+   "end": [
+    18000,
+    18000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m155",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    24000,
+    18000,
+    8000
+   ],
+   "end": [
+    24000,
+    18000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m156",
+   "type": "column",
+   "profile": "W12x50",
+   "material": "A992",
+   "start": [
+    30000,
+    18000,
+    8000
+   ],
+   "end": [
+    30000,
+    18000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m157",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    0,
+    0,
+    12000
+   ],
+   "end": [
+    6000,
+    0,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m158",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    6000,
+    0,
+    12000
+   ],
+   "end": [
+    12000,
+    0,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m159",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    12000,
+    0,
+    12000
+   ],
+   "end": [
+    18000,
+    0,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m160",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    18000,
+    0,
+    12000
+   ],
+   "end": [
+    24000,
+    0,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m161",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    24000,
+    0,
+    12000
+   ],
+   "end": [
+    30000,
+    0,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m162",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    0,
+    6000,
+    12000
+   ],
+   "end": [
+    6000,
+    6000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m163",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    6000,
+    6000,
+    12000
+   ],
+   "end": [
+    12000,
+    6000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m164",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    12000,
+    6000,
+    12000
+   ],
+   "end": [
+    18000,
+    6000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m165",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    18000,
+    6000,
+    12000
+   ],
+   "end": [
+    24000,
+    6000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m166",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    24000,
+    6000,
+    12000
+   ],
+   "end": [
+    30000,
+    6000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m167",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    0,
+    12000,
+    12000
+   ],
+   "end": [
+    6000,
+    12000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m168",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    6000,
+    12000,
+    12000
+   ],
+   "end": [
+    12000,
+    12000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m169",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    12000,
+    12000,
+    12000
+   ],
+   "end": [
+    18000,
+    12000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m170",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    18000,
+    12000,
+    12000
+   ],
+   "end": [
+    24000,
+    12000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m171",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    24000,
+    12000,
+    12000
+   ],
+   "end": [
+    30000,
+    12000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m172",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    0,
+    18000,
+    12000
+   ],
+   "end": [
+    6000,
+    18000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m173",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    6000,
+    18000,
+    12000
+   ],
+   "end": [
+    12000,
+    18000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m174",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    12000,
+    18000,
+    12000
+   ],
+   "end": [
+    18000,
+    18000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m175",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    18000,
+    18000,
+    12000
+   ],
+   "end": [
+    24000,
+    18000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m176",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    24000,
+    18000,
+    12000
+   ],
+   "end": [
+    30000,
+    18000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m177",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    0,
+    0,
+    12000
+   ],
+   "end": [
+    0,
+    6000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m178",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    0,
+    6000,
+    12000
+   ],
+   "end": [
+    0,
+    12000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m179",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    0,
+    12000,
+    12000
+   ],
+   "end": [
+    0,
+    18000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m180",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    6000,
+    0,
+    12000
+   ],
+   "end": [
+    6000,
+    6000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m181",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    6000,
+    6000,
+    12000
+   ],
+   "end": [
+    6000,
+    12000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m182",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    6000,
+    12000,
+    12000
+   ],
+   "end": [
+    6000,
+    18000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m183",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    12000,
+    0,
+    12000
+   ],
+   "end": [
+    12000,
+    6000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m184",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    12000,
+    6000,
+    12000
+   ],
+   "end": [
+    12000,
+    12000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m185",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    12000,
+    12000,
+    12000
+   ],
+   "end": [
+    12000,
+    18000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m186",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    18000,
+    0,
+    12000
+   ],
+   "end": [
+    18000,
+    6000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m187",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    18000,
+    6000,
+    12000
+   ],
+   "end": [
+    18000,
+    12000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m188",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    18000,
+    12000,
+    12000
+   ],
+   "end": [
+    18000,
+    18000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m189",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    24000,
+    0,
+    12000
+   ],
+   "end": [
+    24000,
+    6000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m190",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    24000,
+    6000,
+    12000
+   ],
+   "end": [
+    24000,
+    12000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m191",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    24000,
+    12000,
+    12000
+   ],
+   "end": [
+    24000,
+    18000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m192",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    30000,
+    0,
+    12000
+   ],
+   "end": [
+    30000,
+    6000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m193",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    30000,
+    6000,
+    12000
+   ],
+   "end": [
+    30000,
+    12000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m194",
+   "type": "beam",
+   "profile": "W16x26",
+   "material": "A992",
+   "start": [
+    30000,
+    12000,
+    12000
+   ],
+   "end": [
+    30000,
+    18000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "top",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m195",
+   "type": "brace",
+   "profile": "HSS4x4x1/4",
+   "material": "A500 Gr C",
+   "start": [
+    0,
+    0,
+    8000
+   ],
+   "end": [
+    6000,
+    0,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m196",
+   "type": "brace",
+   "profile": "HSS4x4x1/4",
+   "material": "A500 Gr C",
+   "start": [
+    30000,
+    0,
+    8000
+   ],
+   "end": [
+    24000,
+    0,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m197",
+   "type": "brace",
+   "profile": "HSS4x4x1/4",
+   "material": "A500 Gr C",
+   "start": [
+    0,
+    18000,
+    8000
+   ],
+   "end": [
+    6000,
+    18000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  },
+  {
+   "id": "m198",
+   "type": "brace",
+   "profile": "HSS4x4x1/4",
+   "material": "A500 Gr C",
+   "start": [
+    30000,
+    18000,
+    8000
+   ],
+   "end": [
+    24000,
+    18000,
+    12000
+   ],
+   "rotation": 0,
+   "position": "middle",
+   "name": "",
+   "cuts": [],
+   "holes": [],
+   "phase": 1
+  }
+ ],
+ "connections": [],
+ "footings": [],
+ "stairs": [],
+ "bolts": [],
+ "profiles": [],
+ "seq": 199,
+ "phases": [
+  {
+   "n": 1,
+   "name": ""
+  }
+ ],
+ "numbering": {
+  "perPhase": true
+ },
+ "issues": [],
+ "erection": {
+  "cranes": [
+   {
+    "id": "c1",
+    "name": "Example crane (made-up chart)",
+    "at": [
+     15000,
+     -9000
+    ],
+    "chart": [
+     {
+      "radius": 10,
+      "kg": 12000
+     },
+     {
+      "radius": 18,
+      "kg": 7000
+     },
+     {
+      "radius": 26,
+      "kg": 4500
+     },
+     {
+      "radius": 40,
+      "kg": 2500
+     }
+    ],
+    "hookHeight": 26000,
+    "deductKg": 0,
+    "speed": 20,
+    "hookMin": 4,
+    "setMin": 8,
+    "releaseMin": 2
+   }
+  ],
+  "laydown": null,
+  "laydownGap": 6000,
+  "riggingPct": 5,
+  "headroom": 1500,
+  "limit": 0.85,
+  "clearance": 500
+ },
+ "formatVersion": 3
+}

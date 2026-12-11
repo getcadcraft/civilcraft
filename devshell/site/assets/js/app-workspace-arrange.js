@@ -78,9 +78,9 @@ export function arrangeDialog(E) {
     const palettes = caps.palettes.filter((p) => p !== 'panel');
     const slotBoxes = (name, chosen, withTool) => el('div', { className: 'ws-arr-slots' },
       slotList(caps, withTool).map((x) => check(name, E.slotLabel(x), chosen.includes(x), { value: x })));
-    const sel = (name, choices, now) => el('select', { name, className: 'select-cc' }, choices.filter(Boolean).map(([value, text]) => opt(value, text, value === now)));
+    const sel = (name, choices, now) => el('select', { name, className: 'select-cc field-cc' }, choices.filter(Boolean).map(([value, text]) => opt(value, text, value === now)));
     const form = el('form', { method: 'dialog', className: 'ws-arr-form' },
-      field(T('shell.ws.arr.name'), el('input', { type: 'text', name: 'name', value: s.name, maxlength: String(F.LIMITS.name), required: true })),
+      field(T('shell.ws.arr.name'), el('input', { type: 'text', className: 'field-cc', name: 'name', value: s.name, maxlength: String(F.LIMITS.name), required: true })),
       group(T('shell.ws.arr.g.top'),
         field(T('shell.ws.arr.top'), sel('top', [['toolbar', T('shell.ws.arr.top.toolbar')], caps.ribbon && ['ribbon', T('shell.ws.arr.top.ribbon')], ['none', T('shell.ws.arr.top.none')]], s.top)),
         check('options', T('shell.ws.arr.options'), s.options), check('titlebar', T('shell.ws.arr.titlebar'), s.titlebar),
@@ -102,7 +102,7 @@ export function arrangeDialog(E) {
         field(T('shell.ws.arr.outline'), sel('outline', F.LOOK.outline.map((x) => [x, T('shell.ws.arr.outline.' + x)]), s.look.outline)),
         field(T('shell.ws.arr.tabsstyle'), sel('tabs', F.LOOK.tabs.map((x) => [x, T('shell.ws.arr.tabsstyle.' + x)]), s.look.tabs))),
       el('p', { className: 'ws-arr-msg', role: 'status', 'aria-live': 'polite', 'data-arr-msg': '' }),
-      el('div', { className: 'ws-dialog-actions' }, btn(T('shell.ws.arr.use'), { 'data-arr-use': '', className: 'ws-arr-primary' }), btn(T('shell.ws.close'), { 'data-ws-dismiss': '' })));
+      el('div', { className: 'ws-dialog-actions' }, btn(T('shell.ws.arr.use'), { 'data-arr-use': '', className: 'ws-arr-primary btn-plot btn-sm-cc' }), btn(T('shell.ws.close'), { 'data-ws-dismiss': '', className: 'btn-line btn-sm-cc' })));
     const dlg = el('dialog', { className: 'ws-dialog ws-arrange', 'aria-labelledby': 'ws-arr-h' }, el('h2', { id: 'ws-arr-h' }, T('shell.ws.arrange')), el('p', { className: 'ws-arr-hint' }, T('shell.ws.arr.intro')), form);
     const say = (text) => { form.querySelector('[data-arr-msg]').textContent = text; };
     // the options bar only goes with a ribbon; the slot lists only with their bar

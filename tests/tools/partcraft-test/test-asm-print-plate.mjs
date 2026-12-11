@@ -102,6 +102,75 @@ const unzip = (data) => { const dv = new DataView(data.buffer, data.byteOffset, 
   let lo = Infinity; for (let t = 0; t < 12; t++) for (let k = 0; k < 3; k++) lo = Math.min(lo, dv.getFloat32(84 + t * 50 + 12 + k * 12 + 8, true)); ok(lo === 0, 'STL: lowest Z is 0 (Z up)');
 }
 
+// ---- MW.215: one file per part as STL, 3MF, OBJ, GLB; print-list.txt; what was saved before is unchanged
+{
+  const UI = await import(DEV + '/asm-print-ui.js'), X = await import(DEV + '/export.js'), { createHash } = await import('node:crypto');
+  const hash = (d) => createHash('sha256').update(d).digest('hex').slice(0, 16), text = (d) => new TextDecoder().decode(d);
+  const asm = A.newAssembly('Gearbox'), a = A.insertPart(asm, P.newPart('Block')), b = A.insertPart(asm, P.newPart('Plate')), c = A.insertPart(asm, P.newPart('Cube'));
+  A.insertPart(asm, null, { pid: c.part });
+  const m = { [a.part]: boxMesh(40, 10, 30), [b.part]: boxMesh(50, 4, 20), [c.part]: boxMesh(20, 20, 20) };
+  const plan = UI.planFor(asm, (pid) => m[pid]);
+  // hashes taken from the code before MW.215, same input
+  ok(hash(UI.filesFor(plan, 'Gearbox', '3mf').data) === '823068a648a76ddc', 'plates 3MF: byte for byte as before');
+  const old = unzip(UI.filesFor(plan, 'Gearbox', 'stl').data);
+  ok([old['Block.stl'], old['Plate.stl'], old['Cube.stl']].map(hash).join() === '6777ec4dbf95ecf8,27028fe764f99966,f58ba35ef069ae31', 'one STL per part: each file byte for byte as before');
+  for (const f of PL.PART_FORMATS) {
+    const z = unzip(UI.filesFor(plan, 'Gearbox', f, 'parts').data);
+    ok(Object.keys(z).join() === ['Block', 'Plate', 'Cube'].map((n) => n + '.' + f).concat('print-list.txt').join(), f + ' zip: ' + Object.keys(z).join(', '));
+    const list = text(z['print-list.txt']).trim().split('\r\n');
+    ok(list.length === 3 && list[0] === 'Block.' + f + ': print 1; 40 × 30 × 10 mm (w × d × h)' && list[2] === 'Cube.' + f + ': print 2; 20 × 20 × 20 mm (w × d × h)', f + ' print-list.txt: ' + list.join(' | '));
+  }
+  asm.print = { ...PL.PRINT_DEFAULTS(), copies: 'one' };
+  ok(/Cube\.obj: print 1;/.test(text(unzip(UI.filesFor(UI.planFor(asm, (pid) => m[pid]), 'g', 'obj', 'parts').data)['print-list.txt'])), 'One of each part: the list says print 1');
+
+  const mf = unzip(unzip(UI.filesFor(plan, 'g', '3mf', 'parts').data)['Cube.3mf']), xml = text(mf['3D/3dmodel.model']);
+  ok((xml.match(/<object /g) || []).length === 1 && (xml.match(/<vertex /g) || []).length === 8 && (xml.match(/<triangle /g) || []).length === 12, '3MF per part: one object, 8 vertices, 12 triangles');
+
+  const mesh = lie(cyl(10, 30)).m;
+  const obj = X.objText(mesh, 'Pin\nv 9 9 9'), lines = obj.split('\n'), v = lines.filter((l) => l.startsWith('v ')).map((l) => l.slice(2).split(' ').map(Number)), fc = lines.filter((l) => l.startsWith('f ')).map((l) => l.slice(2).split(' ').map(Number));
+  ok(v.length === mesh.positions.length / 3 && fc.length === mesh.indices.length / 3 && fc.every((q, t) => q.every((i, k) => i === mesh.indices[t * 3 + k] + 1)), 'OBJ read back: ' + v.length + ' vertices, ' + fc.length + ' faces (a new line in a name adds none)');
+  ok(v.every((p, i) => p.every((x, k) => Math.abs(x - mesh.positions[i * 3 + k]) < 1e-6)) && /# millimeters, Z up/.test(obj), 'OBJ: millimeters, the vertices as the part lies');
+
+  const readGlb = (g) => { const dv = new DataView(g.buffer, g.byteOffset, g.byteLength), jl = dv.getUint32(12, true), bl = dv.getUint32(20 + jl, true);
+    return { dv, jl, bl, json: JSON.parse(text(g.subarray(20, 20 + jl))), bin: g.subarray(28 + jl, 28 + jl + bl) }; };
+  const own = { positions: mesh.positions, indices: mesh.indices };
+  for (const nm of ['C', 'Cy', 'Cyl', 'Cyli']) {   // every padding length of the JSON chunk
+    const g = X.glbBinary(own, nm, { color: '#ff8000' }), r = readGlb(g);
+    ok(r.dv.getUint32(0, true) === 0x46546c67 && r.dv.getUint32(4, true) === 2 && r.dv.getUint32(8, true) === g.length && r.jl % 4 === 0 && r.bl % 4 === 0 && 28 + r.jl + r.bl === g.length
+      && r.dv.getUint32(16, true) === 0x4e4f534a && r.dv.getUint32(24 + r.jl, true) === 0x004e4942, 'GLB ' + nm + ': header, chunk types and lengths (multiples of 4)');
+  }
+  const g = readGlb(X.glbBinary(own, 'Pin', { color: '#ff8000' })), J = g.json, [ap, an, ai] = J.accessors;
+  ok(ap.count === an.count && ai.count === mesh.indices.length && J.buffers[0].byteLength === g.bl && J.bufferViews.reduce((s, q) => s + q.byteLength, 0) === g.bl && g.bl === ap.count * 24 + ai.count * 4, 'GLB: accessor counts and buffer views fill the BIN chunk (' + ap.count + ' vertices, ' + ai.count + ' indices)');
+  const pos = new Float32Array(g.bin.slice(0, ap.count * 12).buffer), ind = new Uint32Array(g.bin.slice(ap.count * 24).buffer);
+  const bb = PL.boxOf(mesh), near = (x, y) => Math.abs(x - y) < 1e-7;
+  ok([[ap.max[0], bb.w / 1000], [ap.max[1], bb.h / 1000], [ap.min[2], -bb.d / 1000], [ap.min[0], 0], [ap.min[1], 0], [ap.max[2], 0]].every(([x, y]) => near(x, y)), 'GLB box is the mesh\'s in meters, Y up: ' + ap.min + ' … ' + ap.max);
+  ok([0, 1, 2].every((k) => Math.min(...pos.filter((_, i) => i % 3 === k)) === ap.min[k] && Math.max(...pos.filter((_, i) => i % 3 === k)) === ap.max[k]) && ind.every((i) => i < ap.count), 'GLB: min and max are the data\'s own; indices in range');
+  const vol = (P3, I3) => { let s = 0; for (let t = 0; t < I3.length; t += 3) { const [p, q, r] = [0, 1, 2].map((k) => I3[t + k] * 3); s += (P3[p] * (P3[q + 1] * P3[r + 2] - P3[q + 2] * P3[r + 1]) - P3[p + 1] * (P3[q] * P3[r + 2] - P3[q + 2] * P3[r]) + P3[p + 2] * (P3[q] * P3[r + 1] - P3[q + 1] * P3[r])) / 6; } return s; };
+  ok(Math.abs(vol(pos, ind) * 1e9 - vol(mesh.positions, mesh.indices)) < 1e-2 && vol(pos, ind) > 0, 'GLB: same volume, not mirrored');
+  const nor = new Float32Array(g.bin.slice(ap.count * 12, ap.count * 24).buffer);
+  let axis = 0, side = 0; for (let i = 0; i < nor.length; i += 3) { const l = Math.hypot(nor[i], nor[i + 1], nor[i + 2]); if (Math.abs(l - 1) > 1e-5) { axis = -1e9; break; } if (Math.abs(Math.abs(nor[i + 1]) - 1) < 1e-5) axis++; else if (Math.abs(nor[i + 1]) < 1e-5) side++; }
+  ok(axis === 98 && side === 96, 'GLB normals: unit length, the ends and the side keep a sharp edge (' + axis + ' end, ' + side + ' side)');
+  const col = J.materials[0].pbrMetallicRoughness.baseColorFactor;
+  ok(col[0] === 1 && Math.abs(col[1] - 0.215861) < 1e-5 && col[2] === 0 && col[3] === 1, 'GLB color: #ff8000 as linear ' + col);
+
+  // names Windows can create
+  const w = Object.keys(unzip(PL.partsZip(['CON', 'nul.2', 'Lid. . ', '...', 'con-rod', 'a:b*?'].map((name) => ({ name, mesh })), 'obj')));
+  ok(w.join() === '_CON.obj,_nul.2.obj,Lid.obj,part.obj,con-rod.obj,a_b_.obj', 'Windows-safe names: ' + w.join(', '));
+
+  // the part's color: a copy's own color, else the view's tint of its first placement
+  const e = () => PL.printParts(asm, { buildPart: (pid) => m[pid] });
+  ok(e().map((x) => x.color).join() === '#c8ced6,#b9c7d9,#d6cbb9', 'colors without a choice: the view\'s tints ' + e().map((x) => x.color));
+  asm.instances[3].color = '#112233';
+  ok(e()[2].color === '#112233', 'a copy\'s own color wins');
+
+  // bodies of one part: only the body's own vertices, left where they are
+  const both = merge(boxMesh(10, 10, 10), boxMesh(5, 20, 5, [30, 0, 0]));
+  const bz = unzip(UI.bodiesZip([{ name: 'Boss', color: '#00ff00', mesh: { positions: both.positions, indices: both.indices.slice(0, 36) } }, { name: 'Pin', mesh: { positions: both.positions, indices: both.indices.slice(36) } }], 'Two', 'obj').data);
+  const pv = text(bz['Pin.obj']).split('\n').filter((l) => l.startsWith('v ')).map((l) => l.slice(2).split(' ').map(Number));
+  ok(Object.keys(bz).join() === 'Boss.obj,Pin.obj,print-list.txt' && pv.length === 8 && Math.min(...pv.map((p) => p[0])) === 30 && Math.max(...pv.map((p) => p[2])) === 20, 'bodies: two files, 8 vertices each, in place and Z up');
+  ok(/Pin\.obj: print 1; 5 × 5 × 20 mm/.test(text(bz['print-list.txt'])), 'bodies list: ' + text(bz['print-list.txt']).trim());
+}
+
 // ---- parts of an assembly
 {
   const asm = A.newAssembly('Gearbox'), mk = (n) => P.newPart(n);

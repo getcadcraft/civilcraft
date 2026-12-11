@@ -4,7 +4,8 @@
  * browser-asm-print-plate.mjs: MW.62 on the page as it ships (https://getcadcraft.com/lab/partcraft, headless Chromium): Export › Parts for
  * printing…. An assembly of a 40 × 30 × 10 block, an L-bracket standing on its end and a cylinder placed three times. Real clicks; the
  * downloaded 3MF and zips are opened and read back here.
- *   PC_EXACT=0 node tools/partcraft-test/browser-asm-print-plate.mjs [--state <file>] [--out <dir>]
+ *   PC_EXACT=0 node tools/partcraft-test/browser-asm-print-plate.mjs [--state <file>] [--out <dir>] [--exact-solids]
+ *     --exact-solids (0.14 MW.215): only the checks with the Exact Solids add-on on: one file per body of a part, and one file per part
  */
 import { startHarness, cliArgs } from './browser-harness.mjs';
 import path from 'node:path';
@@ -49,6 +50,38 @@ const rowOf = (name) => page.locator('[data-pp-row]', { hasText: name });
 const download = async () => { const [d] = await Promise.all([page.waitForEvent('download'), page.click('dialog button[data-key="download"]')]); const f = path.join(TMP, d.suggestedFilename()); await d.saveAs(f); return { name: d.suggestedFilename(), data: fs.readFileSync(f) }; };
 const setNum = async (sel, v) => { await page.fill(sel, String(v)); await page.dispatchEvent(sel, 'change'); await page.waitForTimeout(150); };
 
+async function exactSolids() {
+  await pc(() => { const k = 'cc-addons:partcraft', p = JSON.parse(localStorage.getItem(k) || '{}'); p.on = { ...(p.on || {}), 'exact-solids': true }; localStorage.setItem(k, JSON.stringify(p)); });
+  await h.open();
+  const two = part('Two', (p) => {
+    ext(p, rect([0, 0], [100, 50]), 20);
+    const s = P.addFeature(p, 'sketch', { plane: front, sketch: rect([120, 0], [140, 20]) });
+    P.addFeature(p, 'extrude', { sketch: s.id, op: 'new', end: 'blind', depth: 30 });
+  });
+  await pc((t) => window.partcraft.openText(t, 'Two.partcraft.json'), JSON.stringify(two));
+  await page.waitForFunction(() => window.partcraft.regen?.bodies?.length === 2 && window.partcraft.regen.faceBody, null, { timeout: 60000 });
+  console.log('  kernel chip: ' + await page.locator('.pc-chip[data-krn]').first().textContent().catch(() => '(none)'));
+  const sizes = [];
+  for (const fmt of ['stl', '3mf', 'obj', 'glb']) {
+    await page.click('[data-export-menu] summary'); await page.click('[data-export-menu] [data-cmd="export-asm-print"]');
+    await page.waitForSelector('[data-pp-bodies]');
+    await page.selectOption('[data-pp-format]', fmt);
+    if (fmt === 'stl') await shot('mw215-bodies-window');
+    const d = await download(), z = unzip(d.data), names = Object.keys(z);
+    ok(d.name === 'Two - parts.zip' && names.length === 3 && names.filter((n) => n.endsWith('.' + fmt)).length === 2 && !!z['print-list.txt'], fmt + ', one file per body: ' + names.join(', '));
+    if (fmt === 'obj') for (const n of names.filter((q) => q.endsWith('.obj'))) {
+      const v = new TextDecoder().decode(z[n]).split('\n').filter((l) => l.startsWith('v ')).map((l) => l.slice(2).split(' ').map(Number));
+      sizes.push([0, 1, 2].map((k) => Math.round(Math.min(...v.map((q) => q[k])) * 1e6) / 1e6).join(' ') + ' + ' + [0, 1, 2].map((k) => Math.round((Math.max(...v.map((q) => q[k])) - Math.min(...v.map((q) => q[k]))) * 1e6) / 1e6).join(' × '));
+    }
+  }
+  ok(sizes.length === 2 && sizes.some((q) => q.endsWith('100 × 20 × 50')) && sizes.some((q) => q.startsWith('120 ') && q.endsWith('20 × 30 × 20')), 'each body is its own size, where it is in the part: ' + sizes.join(' | '));
+  ok(/Body files: 2/.test(await h.statusText()), 'status: ' + await h.statusText());
+  await pc((t) => window.partcraft.openText(t, 'Gearbox.partcraft-asm.json'), A.toJSON(asm)); await wait();
+  await open(); await page.selectOption('[data-pp-layout]', 'parts'); await page.selectOption('[data-pp-format]', 'glb');
+  const d = await download(), z = unzip(d.data);
+  ok(Object.keys(z).sort().join() === 'Block.glb,Bracket.glb,Cylinder.glb,print-list.txt', 'assembly with Exact Solids on, GLB per part: ' + Object.keys(z).join(', '));
+}
+
 try {
   await ctx.addInitScript(() => localStorage.setItem('cc-autofocus', 'off'));
   await h.open();
@@ -56,6 +89,8 @@ try {
   await wait();
   ok(await pc(() => window.partcraft.asm.instances.length) === 5, 'the assembly opened with five placements');
 
+  if (process.argv.includes('--exact-solids')) await exactSolids();
+  else {
   console.log('\n== 1. the window lists three parts');
   await open();
   const names = await page.locator('[data-pp-row] td:nth-child(2)').allTextContents(), counts = await page.locator('[data-pp-row] td:nth-child(3)').allTextContents();
@@ -138,9 +173,11 @@ try {
   await page.fill('[data-pp-bed-w]', '220'); await rowOf('Cylinder').locator('[data-pp-skip]').check(); await page.waitForTimeout(150);
 
   console.log('\n== 6. zip of STL');
-  await page.selectOption('[data-pp-format]', 'stl'); await page.waitForTimeout(100);
+  await page.selectOption('[data-pp-layout]', 'parts'); await page.selectOption('[data-pp-format]', 'stl'); await page.waitForTimeout(100);
   const f4 = await download(), z4 = unzip(f4.data);
+  const list4 = new TextDecoder().decode(z4['print-list.txt'] || new Uint8Array()); delete z4['print-list.txt'];
   ok(Object.keys(z4).sort().join() === 'Block.stl,Bracket.stl,Cylinder.stl', 'three STL files: ' + Object.keys(z4).join(', '));
+  ok(/Cylinder\.stl: print 3;/.test(list4) && /Block\.stl: print 1; 40 × 30 × 10 mm/.test(list4), 'print-list.txt: ' + list4.trim().replace(/\r\n/g, ' | '));
   const stlOk = Object.values(z4).every((u) => { const dv = new DataView(u.buffer, u.byteOffset, u.byteLength), n = dv.getUint32(80, true); if (u.length !== 84 + 50 * n) return false; let lo = Infinity; for (let t = 0; t < n; t++) for (let k = 0; k < 3; k++) lo = Math.min(lo, dv.getFloat32(84 + t * 50 + 12 + k * 12 + 8, true)); return Math.abs(lo) < 1e-6; });
   ok(stlOk, 'each is binary with its lowest Z at 0');
 
@@ -152,6 +189,79 @@ try {
   await page.click('[data-export-menu] summary');
   const [d3] = await Promise.all([page.waitForEvent('download'), page.click('[data-export-menu] [data-cmd="export-3mf"]')]);
   ok(/Gearbox\.3mf$/.test(d3.suggestedFilename()), 'Export 3MF of the whole assembly still downloads');
+
+  console.log('\n== 8. MW.215: a 20 mm cube, a block placed twice, a bar; every format');
+  const cube = part('Cube', (p) => ext(p, rect([0, 0], [20, 20]), 20)), bar = part('Bar', (p) => ext(p, rect([0, 0], [6, 50]), 6));
+  const kit = A.newAssembly('Kit');
+  const k1 = A.insertPart(kit, cube), k2 = A.insertPart(kit, block), k3 = A.insertPart(kit, null, { pid: k2.part }), k4 = A.insertPart(kit, bar);
+  k1.place = T(0, 0, 0); k2.place = T(40, 0, 0); k3.place = T(40, 0, 50); k4.place = T(100, 0, 0); k1.color = '#d02020';
+  await pc((t) => window.partcraft.openText(t, 'Kit.partcraft-asm.json'), A.toJSON(kit)); await wait();
+  await open();
+  ok((await page.locator('[data-pp-layout] option').allTextContents()).join() === 'Plates,One file per part' && (await page.locator('[data-pp-format] option').evaluateAll((o) => o.map((x) => x.value))).join() === '3mf', 'Layout: Plates (3MF) or One file per part');
+  await page.selectOption('[data-pp-layout]', 'parts');
+  ok((await page.locator('[data-pp-format] option').evaluateAll((o) => o.map((x) => x.value))).join() === 'stl,3mf,obj,glb', 'One file per part offers STL, 3MF, OBJ, GLB');
+  ok(!(await page.locator('[data-pp-plates]').isVisible()) && !(await page.locator('[data-pp-gap]').isVisible()) && /print-list\.txt/.test(await page.textContent('[data-pp-parts-note]')) && /Part files: 3, copies to print: 4/.test(await page.textContent('[data-pp-summary]')), 'no plate drawing or gap; the note and the count are shown');
+  await shot('mw215-8-window');
+  await page.selectOption('[data-pp-layout]', 'plates');
+  ok(await page.locator('[data-pp-plates]').isVisible() && (await page.inputValue('[data-pp-format]')) === '3mf' && await page.locator('[data-pp-gap]').isVisible(), 'back to Plates: drawing, gap, 3MF');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  const got = {};
+  for (const fmt of ['stl', '3mf', 'obj', 'glb']) {
+    await open(); await page.selectOption('[data-pp-layout]', 'parts'); await page.selectOption('[data-pp-format]', fmt);
+    const d = await download(), z = unzip(d.data); got[fmt] = z;
+    const list = new TextDecoder().decode(z['print-list.txt'] || new Uint8Array()).trim().split('\r\n');
+    ok(d.name === 'Kit - parts.zip' && Object.keys(z).sort().join() === [`Bar.${fmt}`, `Block.${fmt}`, `Cube.${fmt}`, 'print-list.txt'].sort().join(), fmt + ': ' + d.name + ' holds ' + Object.keys(z).join(', '));
+    ok(list.length === 3 && list.some((l) => l.startsWith(`Block.${fmt}: print 2;`)) && list.some((l) => l.startsWith(`Cube.${fmt}: print 1; 20 × 20 × 20 mm`)), fmt + ' list: ' + list.join(' | '));
+  }
+  ok(/GLB: meters, Y up/.test(await h.statusText()), 'the status line says GLB is in meters: ' + await h.statusText());
+  for (const [fmt, n] of [['obj', 'Cube'], ['obj', 'Bar'], ['glb', 'Cube'], ['glb', 'Bar']]) fs.writeFileSync(path.join(TMP, n + '.' + fmt), got[fmt][n + '.' + fmt]);
+
+  // an independent check of the GLB files against the glTF specification, where the validator is installed
+  const VAL = '/var/www/CADCRAFT/oracles/gltf/node_modules/gltf-validator';
+  if (fs.existsSync(VAL)) {
+    const validator = (await import('node:module')).createRequire(import.meta.url)(VAL);
+    for (const n of ['Cube', 'Block', 'Bar']) { const r = await validator.validateBytes(new Uint8Array(got.glb[n + '.glb'])); ok(r.issues.numErrors === 0 && r.issues.numWarnings === 0, n + '.glb: the Khronos glTF validator finds ' + r.issues.numErrors + ' errors, ' + r.issues.numWarnings + ' warnings'); }
+  }
+
+  console.log('\n== 9. open the OBJ and GLB elsewhere');
+  const mc = await ctx.newPage(), mcProblems = [];
+  mc.on('pageerror', (e) => mcProblems.push(e.message));
+  const openIn = async (file) => {
+    await mc.goto(h.BASE + '/lab/modelcraft?space=paper', { waitUntil: 'networkidle' });
+    await mc.waitForFunction(() => window.modelcraft && window.modelcraft.model);
+    await mc.evaluate(() => window.modelcraft.ui.msg.textContent = '');
+    await mc.setInputFiles('[data-file-import]', file);
+    await mc.waitForFunction((n) => window.modelcraft.ui.msg.textContent.includes(n), path.basename(file), { timeout: 60000 });
+    return mc.evaluate(() => {
+      const m = window.modelcraft.model, defs = [...m.defs.values()].filter((d) => d.mesh && d.mesh.faceCount);
+      const bb = defs.map((d) => d.mesh.bounds());
+      return { msg: window.modelcraft.ui.msg.textContent, faces: defs.reduce((n, d) => n + d.mesh.faceCount, 0), size: [0, 1, 2].map((k) => Math.max(...bb.map((b) => b.max[k])) - Math.min(...bb.map((b) => b.min[k]))), mats: JSON.stringify([...(m.materials?.values?.() || [])].map((x) => ({ name: x.name, color: x.color ?? x.base ?? null }))), unit: m.units ?? null };
+    });
+  };
+  const gc = await openIn(path.join(TMP, 'Cube.glb'));
+  console.log('  ModelCraft, Cube.glb: ' + JSON.stringify(gc));
+  await mc.screenshot({ path: path.join(h.OUT, 'mw215-9-modelcraft-cube-glb.png') });
+  const gb = await openIn(path.join(TMP, 'Bar.glb'));
+  console.log('  ModelCraft, Bar.glb: ' + JSON.stringify(gb));
+  const oc = await openIn(path.join(TMP, 'Cube.obj'));
+  console.log('  ModelCraft, Cube.obj: ' + JSON.stringify(oc));
+  const ob = await openIn(path.join(TMP, 'Bar.obj'));
+  console.log('  ModelCraft, Bar.obj (it reads OBJ as meters, Y up): ' + JSON.stringify(ob));
+  ok(mcProblems.length === 0, 'ModelCraft: no page errors ' + mcProblems.join(' '));
+  await mc.close();
+  // the OBJ read as millimeters by PartCraft's own mesh import
+  const MI = await import(DEV + '/meshimport.js');
+  for (const [n, want] of [['Cube', [20, 20, 20]], ['Bar', [6, 50, 6]]]) {
+    const r = await MI.readMeshFile(new Uint8Array(got.obj[n + '.obj']), n + '.obj');
+    const size = [0, 1, 2].map((k) => { const v = Array.from(r.positions).filter((_, i) => i % 3 === k); return Math.max(...v) - Math.min(...v); });
+    ok(size.every((v, k) => Math.abs(v - want[k]) < 1e-5), n + '.obj read as mm: ' + size.join(' × ') + ', as the list showed');
+  }
+
+  console.log('\n== 10. a part with one body (the mesh kernel): the command says what it needs');
+  await pc((t) => window.partcraft.openText(t, 'Block.partcraft.json'), JSON.stringify(block)); await pc(() => window.partcraft.built());
+  await page.click('[data-export-menu] summary'); await page.click('[data-export-menu] [data-cmd="export-asm-print"]'); await page.waitForTimeout(400);
+  ok(/needs an assembly, or a part with two or more bodies/.test(await h.statusText()) && !(await page.locator('dialog[open]').count()), 'one body: ' + await h.statusText());
+  }
 
   h.problems = h.problems.filter((p) => !/429/.test(p));
   ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : ''));

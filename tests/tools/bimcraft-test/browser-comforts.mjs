@@ -12,6 +12,7 @@
  *   5   a spiral stair with the Stair tool
  *   6, 7  interior elevations, dimensions and tags (when built)
  *   8   door and window tag shapes and second lines (MW.47): box / circle / hexagon / pill, size, type, a property; saved and reopened
+ *   9   a tag line worked out by a formula with units (MW.564): live sample, refusal, elevation, PDF, saved and reopened
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -461,6 +462,76 @@ try {
     await page.click('[data-anno-ok]', { trial: true }).catch(() => {});
     await page.keyboard.press('Escape');
     fs.rmSync('/tmp/mw47-tagshapes.ifc', { force: true });
+  }
+
+  if (want(9)) {
+    console.log('== 9: a tag line worked out by a formula with units (MW.564)');
+    await fresh({ width: 1900, height: 1500 });
+    await newBuilding('TagFormula', 2);
+    await page.evaluate(async () => {
+      const base = [...document.scripts].map((s) => s.src).find((u) => /bimcraft\.js/.test(u)).replace(/bimcraft\.js.*$/, '');
+      const OPS = await import(base + 'model-ops.js'), OD = await import(base + 'model-openings.js');
+      const A = window.bimcraftComforts.api, lv = window.bimcraftPlan.state.data.levels;
+      const P = [[0, 0], [4000, 0], [4000, 3000], [0, 3000]];
+      A.commit(OPS.drawWalls({ storey: lv[0].guid, segs: P.map((p, i) => ({ a: p, b: P[(i + 1) % 4] })), typeKey: 'ext-2x6', topLevel: lv[1].guid }), { label: 'Room', verb: 'added' });
+    });
+    await settled();
+    await page.evaluate(async () => {
+      const base = [...document.scripts].map((s) => s.src).find((u) => /bimcraft\.js/.test(u)).replace(/bimcraft\.js.*$/, '');
+      const OPS = await import(base + 'model-ops.js'), OD = await import(base + 'model-openings.js');
+      const wall = window.bimcraftPlan.state.data.walls.find((w) => Math.abs(w.a[1]) < 1 && Math.abs(w.b[1]) < 1).guid;
+      const list = OD.DOOR_TYPES, key = Array.isArray(list) ? (list[0].key || list[0]) : Object.keys(list)[0];
+      window.bimcraftComforts.api.commit(OPS.placeOpening({ wall, typeKey: key, offset: 1300, width: 900, height: 2100, sill: 0 }), { label: 'door', verb: 'added' });
+    });
+    await settled();
+    const k9 = await page.evaluate(() => window.bimcraftComforts.api.kb());
+    const sp9 = await page.evaluate(() => window.bimcraftPlan.state.data.derived.spaces[0]?.id);
+    await page.click('[data-mtool="select"]');
+    const ie9 = async () => { await pick(k9 + sp9); await page.waitForSelector('[data-mp-intel]'); await page.click('[data-mp-intel]'); await page.waitForSelector('dialog[data-cf-ie][open]'); return page.$eval('[data-cf-iestage]', (x) => x.innerHTML); };
+    const texts9 = (svg) => [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((x) => x[1]);
+    const openAnno9 = async () => {
+      if (!(await page.isVisible('[data-pb-anno]'))) { await page.click('section.bc-sec:has([data-pb-anno]) [data-af="closed"]'); await page.waitForSelector('[data-pb-anno]', { state: 'visible', timeout: 10000 }); }
+      await page.click('[data-pb-anno]');
+      await page.waitForSelector('dialog[data-anno-dialog][open]');
+    };
+    // 1: width * height on the interior elevation and in the PDF
+    await openAnno9();
+    await page.selectOption('[data-tag-second="door"]', '@formula');
+    await page.fill('[data-tag-formula="door"]', 'width * height');
+    const sample = await page.textContent('[data-tag-formula-sample="door"]');
+    ok(/1\.89 m²/.test(sample), '1. live sample under the formula box reads 1.89 m²', sample);
+    // 2: refused with the schedule's reason
+    await page.fill('[data-tag-formula="door"]', 'width + width * height');
+    const bad = await page.textContent('[data-tag-formula-sample="door"]');
+    await page.click('[data-anno-ok]');
+    await page.waitForTimeout(400);
+    const err9 = await page.textContent('dialog[data-anno-dialog] .bc-input-err');
+    ok(/adds a length to an area/.test(bad) && /adds a length to an area/.test(err9) && await page.isVisible('dialog[data-anno-dialog][open]'), '2. width + width * height is refused in the dialog with the schedule reason, and the dialog stays open', bad + ' | ' + err9);
+    await page.fill('[data-tag-formula="door"]', 'width * height');
+    await page.click('[data-anno-ok]');
+    await settled();
+    await page.waitForFunction(() => !document.querySelector('dialog[data-anno-dialog][open]'));
+    const svg9 = await ie9();
+    ok(texts9(svg9).includes('1.89 m²') && texts9(svg9).includes('D1'), '1. the mark shows 1.89 m² under D1 on the interior elevation', JSON.stringify(texts9(svg9).filter((x) => /D1|m²/.test(x))));
+    const [dl9] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('[data-cf-iepdf]')]);
+    ok(fs.readFileSync(await dl9.path()).slice(0, 5).toString() === '%PDF-', '1. the PDF is made with the formula line');
+    await page.click('[data-cf-ieclose]');
+    // 4: save, reload, kept
+    const txt9 = await saveText();
+    ok(/CadCraft_TagStyle/.test(txt9) && /f:width \* height/.test(txt9), '4. the formula is written in the file');
+    fs.writeFileSync('/tmp/mw564-tagformula.ifc', txt9);
+    await page.setInputFiles('[data-file]', '/tmp/mw564-tagformula.ifc');
+    await page.waitForSelector('dialog[aria-labelledby="bc-unsaved-h"]', { timeout: 8000 }).then(() => page.click('dialog[aria-labelledby="bc-unsaved-h"] button[value="discard"]')).catch(() => {});
+    await waitStatus(/pened/).catch(() => {});
+    await page.waitForTimeout(2500);
+    if (!(await page.evaluate(() => !!window.bimcraftPlan?.state?.on))) await page.click('[data-model-toggle]');
+    await page.waitForFunction(() => window.bimcraftPlan?.state?.data?.walls?.length === 4, null, { timeout: 90000 });
+    await settled();
+    await openAnno9();
+    const kept = await page.evaluate(() => [document.querySelector('[data-tag-second="door"]').value, document.querySelector('[data-tag-formula="door"]').value]);
+    ok(kept[0] === '@formula' && kept[1] === 'width * height', '4. reopened: the formula is kept', JSON.stringify(kept));
+    await page.keyboard.press('Escape');
+    fs.rmSync('/tmp/mw564-tagformula.ifc', { force: true });
   }
 
   const real = problems.filter((p) => !/favicon|ERR_ABORTED/.test(p));

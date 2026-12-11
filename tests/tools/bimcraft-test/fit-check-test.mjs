@@ -3,6 +3,7 @@
  * `node bin/test-bimcraft.mjs --fit-check` (0.13 MW.64): the fit check on rooms worked out by hand. DOM-free: lib/furnish/fit-check.js.
  * Room A: 3000 × 3600 mm, x 0..3000, y 0..3600, a door 900 wide in the south wall (y = 0) at x = 500, a window 1200 wide in the north wall at x = 2500.
  */
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -80,6 +81,28 @@ export async function fitCheckMode({ ROOT, quiet } = {}) {
   ok(pr.length >= 1 && pr.every((p) => p.severity === 'note') && pr.some((p) => p.code === 'fit.front' && p.msg.vars.need === 700 && p.msg.vars.got === 400), 'a note per failed row, with the numbers');
   const j = () => JSON.stringify([F.checkFit(room, [bed, table, ward], { doors: [door], windows: [win] }), F.willItFit(room, [bed], { w: 1200, d: 600, h: 2100, family: 'fam-wardrobe' }, { doors: [door] })]);
   ok(j() === j(), 'the same room gives the same answer');
+  // FX.878 (2026-12-07): the furnished loft's Room 1 (fixtures/bimcraft/loft-fit-room1.json, read from the sample with the real editor).
+  // loft-fit-golden.json holds the answers the search gave BEFORE it was made fast (about 30 s each): every one must come out word for word and
+  // number for number, in a few seconds at the most (it takes about a tenth of a second).
+  console.log('== the loft: the answers of the slow search, unchanged');
+  const fx = JSON.parse(fs.readFileSync(path.join(root, 'fixtures/bimcraft/loft-fit-room1.json'), 'utf8'));
+  const gold = JSON.parse(fs.readFileSync(path.join(root, 'fixtures/bimcraft/loft-fit-golden.json'), 'utf8'));
+  let slowest = 0;
+  for (const g of gold) {
+    const t0 = performance.now();
+    const a = F.willItFit(fx.room, fx.pieces, { w: g.w, d: g.d, h: g.h, family: g.family, kind: g.family }, { doors: fx.doors, windows: fx.windows, walk: g.walk, clearances: {} });
+    slowest = Math.max(slowest, performance.now() - t0);
+    ok(JSON.stringify(JSON.parse(JSON.stringify(a))) === JSON.stringify(g.ans), `${g.w} x ${g.d} x ${g.h} ${g.family || 'generic'}, way ${g.walk}: ${a.ok ? 'fits ' + a.place.why : 'no, ' + a.miss?.check} after ${a.tried} places, same as before`);
+  }
+  const wardrobe = F.willItFit(fx.room, fx.pieces, { w: 2000, d: 600, h: 2200, family: 'fam-wardrobe', kind: 'fam-wardrobe' }, { doors: fx.doors, windows: fx.windows, walk: 800, clearances: {} });
+  ok(wardrobe.ok && wardrobe.place.x === 6350 && wardrobe.place.y === 1150 && wardrobe.place.rot === -90 && wardrobe.place.why === 'against the wall 3800 mm long' && wardrobe.tried === 99, 'the wardrobe stands at (6350, 1150) turned -90, against the wall 3800 mm long, after 99 places');
+  const fr = wardrobe.rows.find((r) => r.check === 'front');
+  ok(fr && fr.need === 700 && fr.got === 2950, 'clear in front: 2950 mm (needs 700 mm)');
+  ok(slowest < 5000, 'the slowest loft question took ' + Math.round(slowest) + ' ms (was about 30,000)');
+  console.log('== the stepped search is the same search');
+  const g1 = F.willItFitSteps(fx.room, fx.pieces, { w: 2000, d: 600, h: 2200, family: 'fam-wardrobe', kind: 'fam-wardrobe' }, { doors: fx.doors, windows: fx.windows, walk: 800, clearances: {} });
+  let n = 0, last; for (let r = g1.next(); ; r = g1.next()) { if (r.done) { last = r.value; break; } n++; }
+  ok(n === 99 && JSON.stringify(last) === JSON.stringify(wardrobe), 'run a slice at a time it yields once per place (99) and ends with the same answer');
   console.log(good + ' ok, ' + bad + ' failed');
   return bad ? 1 : 0;
 }

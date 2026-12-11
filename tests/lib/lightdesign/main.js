@@ -213,8 +213,8 @@ export function activate(api) {
   // ------------------------------------------------------------------------------------------------ the panel
   const CSS = `.ld { font-size: .85rem; padding: .25rem .1rem; } .ld h4 { font-size: .8rem; margin: .8rem 0 .3rem; font-weight: 600; text-transform: none; }
 .ld .ld-row { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; margin: .25rem 0; } .ld label { display: inline-flex; flex-wrap: wrap; gap: .3rem; align-items: center; max-width: 100%; }
-.ld input[type=number] { width: 5.2rem; } .ld select { max-width: 100%; min-width: 0; text-overflow: ellipsis; } .ld textarea { width: 100%; font-family: monospace; font-size: .75rem; min-height: 4rem; }
-.ld .ld-tabs button[aria-pressed="true"] { background: var(--action, #2563eb); color: var(--sheet, #fff); } .ld .ld-note { opacity: .75; } .ld .ld-err { color: #b91c1c; font-weight: 600; }
+.ld input[type=number] { width: 5.2rem; } .ld select { max-width: 100%; min-width: 0; text-overflow: ellipsis; } .ld textarea { width: 100%; font-family: monospace; min-height: 4rem; }
+.ld .ld-note { opacity: .75; } .ld .ld-err { color: #b91c1c; font-weight: 600; }
 .ld .ld-warn { color: #92400e; } .ld .ld-ok { color: #166534; } .ld canvas { width: 100%; max-width: 30rem; border: 1px solid var(--line, #888); background: #fff; } .ld table { border-collapse: collapse; } .ld td, .ld th { padding: 0 .8rem 0 0; text-align: left; font-weight: normal; }
 .ld .ld-tag { display: inline-block; border: 1px solid currentColor; border-radius: 999px; padding: 0 .4rem; font-size: .7rem; color: #92400e; } .ld .ld-cite { margin: .4rem 0; font-size: .78rem; } .ld .ld-cite-row { padding: .25rem 0 .25rem .5rem; border-left: 2px solid var(--line, #888); margin: .3rem 0; overflow-wrap: anywhere; }`;
   const h = (tag, attrs = {}, ...kids) => {
@@ -223,6 +223,7 @@ export function activate(api) {
       if (v === false || v === null || v === undefined) continue;
       if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (k === 'value') n.value = v; else if (k === 'checked' || k === 'selected' || k === 'disabled') n[k] = !!v; else n.setAttribute(k, v === true ? '' : String(v));
     }
+    if (tag === 'select' || tag === 'textarea' || (tag === 'input' && !/^(checkbox|radio|range|file|color|hidden|button|submit)$/.test(n.getAttribute('type') || 'text'))) n.classList.add('field-cc');   // the site's field look
     for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c.nodeType ? c : document.createTextNode(String(c)));
     return n;
   };

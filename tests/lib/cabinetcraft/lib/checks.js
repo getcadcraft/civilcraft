@@ -17,6 +17,7 @@ import { conv, fmtLen, r6 } from './core.js';
 import { footprints, overlap, polyGap } from './footprint.js';
 import { blanksOf } from './cornerdrill.js';
 import { diagAt } from './angled.js';
+import { checkCutouts } from './cutouts.js';
 import { polyInRoom, distToWalls, openingPoly } from './room.js';
 
 const f1 = (v) => String(Math.round(v * 10) / 10);
@@ -187,6 +188,10 @@ export function checkJob(build, { nest = null, est = null, t = (k) => k } = {}) 
     if (g > tolO && g < least) { least = g; what = t('open.wall'); }
     else if (g <= tolO && !attached && least > g) { /* touching a wall without being marked as a peninsula: the collision check says nothing, the aisle check has no gap to measure */ }
     if (least < aisle - 1e-6) out.push(P('island.aisle', 'warning', isl.id, t('prob.island.aisle', { id: isl.id, gap: f(least), what, min: f(aisle) }), [{ kind: 'island', id: isl.id, label: isl.id }], { req: { op: '>=', value: r6(aisle), unit: U }, found: { value: r6(least), unit: U } }));
+  }
+  for (const q of checkCutouts(build)) {   // sink, cooktop and tap openings (cutouts.js)
+    const vars = {}; for (const [k, v] of Object.entries(q.vars)) vars[k] = typeof v === 'number' && ['min', 'gap', 'w', 'cabW'].includes(k) ? f(v) : v;
+    out.push(P(q.code, q.severity, q.id, t('prob.' + q.code, vars), [{ kind: 'cutout', id: q.vars.id }]));
   }
   for (const c of layout.counters) if (c.length > conv(3000, u) + 1e-6) out.push(P('counter.long', 'note', c.no, t('prob.counter.long', { no: c.no, len: f(c.length), max: f(conv(3000, u)) }), [{ kind: 'counter', id: c.no }]));
   if (build.cells.some((c) => c.construction === 'faceframe')) for (const c of build.cells) {

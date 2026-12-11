@@ -17,7 +17,9 @@ export const MESSAGES = {
   // opening (container-read.js, r2007.js, read.js)
   'ccdwg.open.failed': 'Could not open the file: {reason}',
   'ccdwg.open.too_short': { one: 'too short to be a DWG file ({n} byte)', other: 'too short to be a DWG file ({n} bytes)' },
-  'ccdwg.open.version': 'DWG version {version} is not supported (only R13 to R2018: AC1012–AC1032)',
+  'ccdwg.open.version': 'DWG version {version} is not supported (only R10 and R12, and R13 to R2018: AC1006, AC1009, AC1012–AC1032)',
+  'ccdwg.open.r12_header': 'damaged R10 / R12 file header (the entity areas point outside the file)',
+  'ccdwg.read.r12_anomaly': { one: '{n} R10 / R12 record could not be placed: {what}', other: '{n} R10 / R12 records could not be placed: {what}' },
   'ccdwg.open.not_dwg': 'not a DWG file (it starts "{start}")',
   'ccdwg.open.r13_header': 'damaged R13–R15 file header ({n} section locators)',
   'ccdwg.open.r13_locators': 'damaged R13–R15 file: section locators point outside the file',

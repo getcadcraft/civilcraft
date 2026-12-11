@@ -194,6 +194,12 @@ export class CadSession {
   /** diagram_from_text's headless twin (0.8 SU.883): the same engine as the live tool (diagram.js drawDiagramInto), one undo step. */
   async diagram(text, o = {}) {
     const dg = await load(APP, 'diagram.js');
+    // 0.14 SZ.7: the P&ID and Electrical symbols reach diagram.js through addon-registry.js while those add-ons are on; headless has no loader, so it registers the ones this build carries
+    const reg = await load(APP, 'addon-registry.js');
+    for (const [set, id] of [['pid', 'pid'], ['el', 'electrical']]) {
+      if (reg.symbolSet(set)) continue;
+      try { reg.registerSymbolSet(set, (await load(APP, 'addons/' + id + '/lib/symbolset.js')).symbolSet); } catch { /* this build does not carry that add-on: its symbols are not drawn */ }
+    }
     return dg.drawDiagramFrom(this.doc, text, { format: o.format || 'auto', x: o.x || 0, y: o.y || 0, th: o.textHeight, layer: o.layer || 'Diagram', label: this.undoPrefix + 'Diagram from text' });
   }
   async insert(o) {

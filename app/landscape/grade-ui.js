@@ -232,7 +232,7 @@ export function createGradeUi(ctx, { edit, LS, U }) {
         el('table', { className: 'cv-groups', 'data-ls-contours': '' }, el('caption', { className: 'cv-note' }, t('ls.gr.contours', { n: g.contours.length })),
           el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, t('ls.gr.col.contour')), el('th', { scope: 'col' }, t('ls.gr.col.z', { u: uLen() })), el('th', { scope: 'col', className: 'num' }, t('ls.gr.col.pts')))), el('tbody', {}, ...conRows)),
         el('p', { className: 'cv-note' }, t('ls.gr.area.note')));
-      if (sel.sub) out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ls-sub-del': '', onclick: () => ctx.command('delete') }, t(sel.sub.startsWith('s') ? 'ls.gr.spot.del' : 'ls.gr.contour.del'))));
+      if (sel.sub) out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger', 'data-ls-sub-del': '', onclick: () => ctx.command('delete') }, t(sel.sub.startsWith('s') ? 'ls.gr.spot.del' : 'ls.gr.contour.del'))));
     }
     if (g.kind === 'platform' || g.kind === 'berm') {   // 0.7.1 71.22: each side its own slopes or a retaining wall
       const info = P().graded().items?.find((x) => x.id === g.id);
@@ -247,7 +247,7 @@ export function createGradeUi(ctx, { edit, LS, U }) {
       el('span', { className: 'k' }, t('ls.gr.fill')), el('span', { className: 'v' }, v ? fixed(v.fill, 1) + ' ' + vu : '—'),
       el('span', { className: 'k' }, t('ls.gr.total')), el('span', { className: 'v' }, v ? t('ls.gr.total.v', { cut: fixed(v.totalCut, 1), fill: fixed(v.totalFill, 1), u: vu }) : '—')));
     out.push(el('p', { className: 'cv-note' }, t('ls.gr.vol.note')));
-    out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', onclick: () => { ctx.select({ kind: 'ls-grade', id: g.id }); ctx.command('delete'); } }, el('i', { className: 'bi bi-trash3', 'aria-hidden': 'true' }), ' ', t('fl.props.delete'))));
+    out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => { ctx.select({ kind: 'ls-grade', id: g.id }); ctx.command('delete'); } }, t('fl.props.delete'))));
     head.textContent = t('ls.gr.head.' + g.kind);
     box.replaceChildren(...out);
     return true;

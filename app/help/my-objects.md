@@ -23,6 +23,12 @@ My objects is your own list of Library objects. Only you (and staff, for takedow
 
 CivilCraft has no place of its own to put a Library object on a plan, so {{ui:Save the file}} hands the object back as an object file. Open that file in an app that places objects (CadCraft, BimCraft, ModelCraft, PartCraft) under {{ui:Files}} in its Library panel.
 
+## Folders and keeping a folder on this computer
+
+Sort your objects into folders (up to four levels): choose {{ui:New folder}}, then drag an object or a folder onto a folder row, or use {{ui:Move to}} on a card. {{ui:Rename}} and {{ui:Remove folder}} work on a folder; removing a folder moves its objects up one level and deletes none. Search looks through every folder. Folders are saved on your account, so they show in every app that has My objects.
+
+On a folder, {{ui:Keep on this computer}} stores its object files in this browser, with a mark that shows the room taken. With no connection the kept folders still list and their objects can still be used. {{ui:Refresh}} brings in changes and {{ui:Stop keeping}} frees the room. If the browser has no room or refuses to store files, nothing is stored and the panel says so.
+
 ## Good to know
 
 - Objects stay on your account, not in the project file you are working on.

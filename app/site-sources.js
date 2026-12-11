@@ -5,8 +5,8 @@
  * know — the parcel, the buildings round it, the zoning, the soils, the flood zone — for a point you give. No DOM, no strings (the UI words the
  * codes), no network, no imports. Tested by bin/test-civilcraft-site-sources.mjs against made-up files in the shapes the sources publish.
  *
- * The app never calls a data service. You (or your connected assistant, which can look an address up with its own tools) bring the files and
- * the point; this reads them with the GIS readers that exist (gis-read.js: GeoJSON, shapefile, KML, GeoPackage) and answers. Which sources to
+ * Nothing here calls a data service (site-fetch.js does, only when a person presses a source's button). You (or your connected assistant, which can
+ * look an address up with its own tools) bring the files and the point; this reads them with the GIS readers that exist (gis-read.js: GeoJSON, shapefile, KML, GeoPackage) and answers. Which sources to
  * list in the app is the owner's choice: SOURCES is the registry, one entry per source, each with the kinds it gives, the formats, where a person
  * gets it and what field names its files use. Entries marked `checked: false` were written from the sources' public descriptions and have not been
  * run against a real download yet.
@@ -25,7 +25,7 @@
  *   lonLatBox(lat, lon, radiusM) → { minX, minY, maxX, maxY }
  */
 
-export const KINDS = ['parcels', 'buildings', 'zoning', 'soils', 'flood', 'terrain'];
+export const KINDS = ['parcels', 'buildings', 'zoning', 'soils', 'flood', 'roads', 'terrain'];
 
 /** Field names (upper-cased, punctuation removed) each kind is recognised and read by. */
 const NAMES = {
@@ -33,12 +33,14 @@ const NAMES = {
   buildings: { height: ['HEIGHT', 'BLDGHEIGHT', 'HGT', 'EAVEHEIGHT', 'HAUTEUR'], levels: ['NUMFLOORS', 'LEVELS', 'BUILDINGLEVELS', 'STORIES', 'FLOORS', 'NOMBREDETAGES'], kind: ['CLASS', 'SUBTYPE', 'BUILDING', 'BLDGTYPE', 'TYPE', 'USAGE1', 'NATURE'], name: ['NAME', 'BLDGNAME'] },
   zoning: { code: ['ZONE', 'ZONING', 'ZONECODE', 'ZONINGCODE', 'ZONECLASS', 'ZONEDIST', 'DISTRICT', 'ZONING1', 'LIBELLE'], desc: ['ZONEDESC', 'ZONINGDESC', 'DESCRIPTION', 'ZONENAME', 'ZONINGNAME', 'LABEL', 'LIBELONG'] },
   soils: { symbol: ['MUSYM', 'MAPUNITSYM'], key: ['MUKEY'], name: ['MUNAME', 'MAPUNITNAME', 'SOILNAME'], area: ['AREASYMBOL'] },
+  roads: { kind: ['HIGHWAY'], name: ['NAME'], lanes: ['LANES'], width: ['WIDTHM', 'WIDTH'], from: ['WIDTHFROM'], surface: ['SURFACE'], oneway: ['ONEWAY'] },
   flood: { zone: ['FLDZONE', 'FLOODZONE', 'ZONE'], subtype: ['ZONESUBTY', 'ZONESUBTYPE'], sfha: ['SFHATF', 'SFHA'], bfe: ['STATICBFE', 'BFE'], depth: ['DEPTH'] },
 };
 
 /** The open sources the framework knows how to read. `file` says what the person downloads; `fields` the kind it feeds. */
 export const SOURCES = [
   { id: 'osm-buildings', kinds: ['buildings'], name: 'OpenStreetMap buildings', region: 'world', licence: 'ODbL (attribution and share-alike apply to a database made from it)', formats: ['GeoJSON', 'Shapefile', 'GeoPackage'], where: 'https://www.openstreetmap.org (extracts: https://download.geofabrik.de)', fields: { kind: 'building', levels: 'building:levels', height: 'height', name: 'name' }, checked: false },
+  { id: 'osm-roads', kinds: ['roads'], name: 'OpenStreetMap roads and paths', region: 'world', licence: 'ODbL (attribution and share-alike apply to a database made from it)', formats: ['GeoJSON', 'Shapefile', 'GeoPackage'], where: 'https://www.openstreetmap.org (extracts: https://download.geofabrik.de)', fields: { kind: 'highway', name: 'name', lanes: 'lanes', width: 'width_m' }, checked: false },
   { id: 'overture-buildings', kinds: ['buildings'], name: 'Overture Maps buildings', region: 'world', licence: 'check the theme\'s license at the source', formats: ['GeoJSON', 'GeoPackage'], where: 'https://overturemaps.org', fields: { height: 'height', levels: 'num_floors', kind: 'class' }, checked: false },
   { id: 'ms-buildings', kinds: ['buildings'], name: 'Microsoft building footprints', region: 'world', licence: 'ODbL (check at the source)', formats: ['GeoJSON'], where: 'https://github.com/microsoft/GlobalMLBuildingFootprints', fields: { height: 'height' }, checked: false },
   { id: 'fema-nfhl', kinds: ['flood'], name: 'FEMA National Flood Hazard Layer (flood hazard zones)', region: 'US', licence: 'US federal data (public); check the notice at the source', formats: ['Shapefile', 'GeoJSON', 'GeoPackage'], where: 'https://www.fema.gov/flood-maps/national-flood-hazard-layer', fields: { zone: 'FLD_ZONE', subtype: 'ZONE_SUBTY', sfha: 'SFHA_TF', bfe: 'STATIC_BFE' }, checked: false },
@@ -46,10 +48,10 @@ export const SOURCES = [
   { id: 'usgs-3dep', kinds: ['terrain'], name: 'USGS 3D Elevation Program (DEM)', region: 'US', licence: 'US federal data (public)', formats: ['GeoTIFF'], where: 'https://www.usgs.gov/3d-elevation-program', checked: false, note: 'A terrain model imports through Surface › Terrain from a DEM (gis-terrain-ui.js), not through this framework.' },
   { id: 'copernicus-dem', kinds: ['terrain'], name: 'Copernicus DEM GLO-30', region: 'world', licence: 'check the Copernicus license at the source', formats: ['GeoTIFF'], where: 'https://spacedata.copernicus.eu', checked: false, note: 'As above: imported as a DEM.' },
   // France (FX.368, civilcraft#3): field names read from live answers of the Géoplateforme on 2026-11-26 (checked: true); the add-ons site-fr-* fetch the same layers
-  { id: 'ign-bdtopo-buildings', kinds: ['buildings'], name: 'BD TOPO buildings (IGN)', region: 'FR', licence: 'License Ouverte / Open License (Etalab)', formats: ['GeoJSON', 'GeoPackage', 'Shapefile'], where: 'https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_BD-TOPO', fields: { height: 'hauteur', levels: 'nombre_d_etages', kind: 'usage_1' }, checked: true },
-  { id: 'ign-pci-parcels', kinds: ['parcels'], name: 'Parcellaire Express (PCI) parcels (IGN)', region: 'FR', licence: 'License Ouverte / Open License (Etalab)', formats: ['GeoJSON', 'GeoPackage', 'Shapefile'], where: 'https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_PARCELLAIRE-EXPRESS-PCI', fields: { id: 'idu', area: 'contenance' }, checked: true, note: 'The area in contenance is in square meters; the file has no owner or street address.' },
-  { id: 'gpu-zoning', kinds: ['zoning'], name: 'PLU zoning (Géoportail de l\'Urbanisme)', region: 'FR', licence: 'License Ouverte / Open License (Etalab)', formats: ['GeoJSON', 'GeoPackage', 'Shapefile'], where: 'https://www.geoportail-urbanisme.gouv.fr', fields: { code: 'libelle', desc: 'libelong' }, checked: true, note: 'typezone is U, AU, A or N; the written rules are in the PDF each zone points to, not in the layer.' },
-  { id: 'ign-rge-alti', kinds: ['terrain'], name: 'RGE ALTI (IGN)', region: 'FR', licence: 'License Ouverte / Open License (Etalab)', formats: ['GeoTIFF'], where: 'https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_RGE-ALTI', checked: false, note: 'A terrain model imports through Surface › Terrain from a DEM; the add-on reads the ground elevation at one point.' },
+  { id: 'ign-bdtopo-buildings', kinds: ['buildings'], name: 'BD TOPO buildings (IGN)', region: 'FR', licence: 'Licence Ouverte / Open License (Etalab)', formats: ['GeoJSON', 'GeoPackage', 'Shapefile'], where: 'https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_BD-TOPO', fields: { height: 'hauteur', levels: 'nombre_d_etages', kind: 'usage_1' }, checked: true },
+  { id: 'ign-pci-parcels', kinds: ['parcels'], name: 'Parcellaire Express (PCI) parcels (IGN)', region: 'FR', licence: 'Licence Ouverte / Open License (Etalab)', formats: ['GeoJSON', 'GeoPackage', 'Shapefile'], where: 'https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_PARCELLAIRE-EXPRESS-PCI', fields: { id: 'idu', area: 'contenance' }, checked: true, note: 'The area in contenance is in square meters; the file has no owner or street address.' },
+  { id: 'gpu-zoning', kinds: ['zoning'], name: 'PLU zoning (Géoportail de l\'Urbanisme)', region: 'FR', licence: 'Licence Ouverte / Open License (Etalab)', formats: ['GeoJSON', 'GeoPackage', 'Shapefile'], where: 'https://www.geoportail-urbanisme.gouv.fr', fields: { code: 'libelle', desc: 'libelong' }, checked: true, note: 'typezone is U, AU, A or N; the written rules are in the PDF each zone points to, not in the layer.' },
+  { id: 'ign-rge-alti', kinds: ['terrain'], name: 'RGE ALTI (IGN)', region: 'FR', licence: 'Licence Ouverte / Open License (Etalab)', formats: ['GeoTIFF'], where: 'https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_RGE-ALTI', checked: false, note: 'A terrain model imports through Surface › Terrain from a DEM; the add-on reads the ground elevation at one point.' },
   { id: 'county-parcels', kinds: ['parcels'], name: 'County or city parcel layer (open data portal)', region: 'by place', licence: 'differs by county; many publish open data, some do not', formats: ['Shapefile', 'GeoJSON', 'GeoPackage'], where: 'the county or city GIS open-data portal', fields: {}, checked: false, note: 'No national open parcel layer exists. Field names differ by county; the reader guesses from the usual names and the person can say which field is which.' },
   { id: 'local-zoning', kinds: ['zoning'], name: 'City or county zoning layer (open data portal)', region: 'by place', licence: 'differs by place', formats: ['Shapefile', 'GeoJSON', 'GeoPackage'], where: 'the city or county GIS open-data portal', fields: {}, checked: false, note: 'Zoning code text (what the zone allows) is not in the layer; only the district code is.' },
 ];
@@ -178,7 +180,16 @@ export function siteRows(site) {
 export function contextItems(layers) {
   const MAP = { parcels: 'parcel', buildings: 'building', zoning: 'zoning', soils: 'soil', flood: 'flood' }, out = [];
   for (const L of layers) {
-    const kind = L.kind || guessKind(L.layer)?.kind, k = MAP[kind]; if (!k) continue;
+    const kind = L.kind || guessKind(L.layer)?.kind;
+    if (kind === 'roads') {   // 0.14 MW.585: center lines (not rings) with name, kind, lanes, width and where the width came from
+      for (const f of L.layer.features || []) {
+        if (!f.g || f.g.t !== 'ln') continue;
+        const r = mapFeature('roads', f.p), w = num(r.width), lanes = num(r.lanes);
+        out.push({ kind: 'road', lines: f.g.c, name: text(r.name), label: text(r.kind), width: w, widthFrom: text(r.from) || (w !== null ? 'tag' : ''), lanes: lanes !== null ? Math.round(lanes) : null, surface: text(r.surface), oneway: r.oneway === true || /^(yes|true|1)$/i.test(text(r.oneway)) });
+      }
+      continue;
+    }
+    const k = MAP[kind]; if (!k) continue;
     for (const f of L.layer.features || []) {
       if (!f.g || f.g.t !== 'pg') continue;
       const r = mapFeature(kind, f.p);

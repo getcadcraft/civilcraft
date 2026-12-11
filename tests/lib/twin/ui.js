@@ -24,14 +24,14 @@ export const CSS = `
 .twin{font-size:.86rem;display:flex;flex-direction:column;gap:.5rem}
 .twin p{margin:.2rem 0}
 .twin .tw-note{opacity:.75;font-size:.8rem}
-.twin details{border:1px solid var(--ws-line,#8884);border-radius:4px;padding:.3rem .5rem}
+.twin details{padding:.3rem 0}
 .twin summary{cursor:pointer;font-weight:600;padding:.15rem 0}
 .twin .tw-row{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin:.3rem 0}
 .twin .tw-carries{border:0;padding:0;margin:.3rem 0 0;display:flex;flex-wrap:wrap;gap:.15rem .6rem}.twin .tw-carries legend{font-size:.8rem;margin:0 0 .1rem;padding:0;float:left;width:100%}.twin .tw-carries label{font-size:.8rem}
 .twin label{display:inline-flex;gap:.3rem;align-items:center}
 .twin input[type=number]{width:4.6rem}
 .twin input[type=range]{flex:1;min-width:6rem}
-.twin textarea{width:100%;min-height:8rem;font-family:ui-monospace,Consolas,monospace;font-size:.76rem;box-sizing:border-box}
+.twin textarea{width:100%;min-height:8rem;font-family:ui-monospace,Consolas,monospace;box-sizing:border-box}
 .twin table{border-collapse:collapse;width:100%;font-size:.78rem}
 .twin th,.twin td{padding:.1rem .3rem;border-bottom:1px solid var(--ws-line,#8883);text-align:left;vertical-align:top;overflow-wrap:anywhere}
 .twin .tw-scroll{max-height:14rem;overflow:auto}
@@ -54,6 +54,7 @@ export function mountTwin(el, host) {
       else if (k === 'value') n.value = v; else if (k === 'checked' || k === 'disabled' || k === 'open' || k === 'selected') n[k] = !!v; else n.setAttribute(k, v);
     }
     for (const c of kids.flat(Infinity)) if (c !== null && c !== undefined && c !== false) n.append(c);
+    if (tag === 'select' || tag === 'textarea' || (tag === 'input' && !/^(checkbox|radio|range|file|color|hidden|button|submit)$/.test(n.type))) n.classList.add('field-cc');
     return n;
   };
   const flow = host.flow;

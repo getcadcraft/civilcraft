@@ -68,7 +68,13 @@ export function wrapSection(begin, end, data, version) {
   return o.bytes();
 }
 export const headerSection = (data, version) => wrapSection(SN.HEADER, SN.HEADER_END, data, version);
-export const classesSection = (data, version) => wrapSection(SN.CLASSES, SN.CLASSES_END, data, version);
+/** The classes section. From R2004 on eight more bytes follow the end sentinel (10.2: "8 unknown bytes", zero in every file AutoCAD writes); AutoCAD reads them. */
+export const classesSection = (data, version) => {
+  const b = wrapSection(SN.CLASSES, SN.CLASSES_END, data, version);
+  if (version === 'AC1015') return b;
+  const o = new Uint8Array(b.length + 8); o.set(b);
+  return o;
+};
 
 const PREVIEW_LATE = Symbol('preview laid out with its page');
 /** An empty preview (14.2): no images. With `image` { code (2 = BMP DIB, 6 = PNG), bytes } (ORS.19 step 1): the header-data entry (80 zero bytes, as AutoCAD writes it) and the picture;

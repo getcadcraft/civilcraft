@@ -10,6 +10,9 @@
  * every request, so "New token" and a restarted Studio need no new set-up. Each stdio message becomes one POST to the hub:
  * a 2026-07-28 request (params._meta carries the protocol version) with the MCP-Protocol-Version / Mcp-Method / Mcp-Name headers,
  * a legacy request with the Mcp-Session-Id Studio issued at `initialize` (and a transparent re-initialize when Studio restarted).
+ * FX.898: the same when there is no session at all (the AI app's `initialize` was answered while Studio was away, or Studio came back
+ * after a stop): the bridge opens one first with what the AI app said, instead of sending a request Studio refuses with
+ * "Mcp-Session-Id is required (initialize first)".
  * While Studio is not running the bridge still answers `initialize`, `server/discover` and `tools/list` (one tool, studio_status,
  * which says so) and sends tools/list_changed when Studio appears, so the AI app shows CadCraft as connected and starts working
  * when Studio is opened.
@@ -92,7 +95,22 @@ export function runBridge({ input, output, log = () => {}, read = () => readConn
     }
   }
 
+  let opening = null;   // FX.898: one `initialize` for however many messages arrive while there is no session
+  function openSession(c, signal) {
+    if (!opening) opening = (async () => {
+      const re = await post(c, { jsonrpc: '2.0', id: 'bridge-reinit', method: 'initialize', params: initParams }, true, signal);
+      if (re && re.result) await post(c, { jsonrpc: '2.0', method: 'notifications/initialized' }, true, signal);
+      return re;
+    })().finally(() => { opening = null; });
+    return opening;
+  }
+
   async function post(c, m, retried = false, signal = undefined) {
+    if (!isModern(m) && !sessionId && initParams && m.method !== 'initialize' && !retried) {
+      const re = await openSession(c, signal);
+      if (re && re.error && m.id !== undefined) return { ...re, id: m.id };   // Studio busy: said about this request, so it is tried again
+      if (m.method === 'notifications/initialized') return null;
+    }
     const headers = { Authorization: 'Bearer ' + c.token, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' };
     const meta = isModern(m);
     if (meta) {
@@ -104,11 +122,16 @@ export function runBridge({ input, output, log = () => {}, read = () => readConn
     const res = await doFetch(c.url, { method: 'POST', headers, body: JSON.stringify(m), ...(signal ? { signal } : {}) });
     const sid = res.headers.get('mcp-session-id');
     if (m.method === 'initialize' && sid) { sessionId = sid; initParams = m.params; }
+    if (res.status === 400 && !meta && !retried && initParams && m.method !== 'initialize') {   // a Studio that lost the session says it is required
+      const t = await res.text();
+      if (/Mcp-Session-Id is required/.test(t)) { sessionId = null; await openSession(c, signal); return post(c, m, true, signal); }
+      try { return JSON.parse(t); } catch { return m.id === undefined ? null : err(m.id, -32603, 'Studio answered with something that is not JSON (HTTP 400).'); }
+    }
     if (res.status === 202) return null;
     if (res.status === 404 && !meta && sessionId && m.method !== 'initialize' && !retried && initParams) {   // Studio restarted: a new session, silently
       sessionId = null;
       const re = await post(c, { jsonrpc: '2.0', id: 'bridge-reinit', method: 'initialize', params: initParams }, false, signal);
-      if (re && re.result) { await post(c, { jsonrpc: '2.0', method: 'notifications/initialized' }, false, signal); return post(c, m, true, signal); }
+      if (re && re.result) { await post(c, { jsonrpc: '2.0', method: 'notifications/initialized' }, true, signal); return post(c, m, true, signal); }
     }
     const type = String(res.headers.get('content-type') || '');
     if (/text\/event-stream/.test(type)) {   // AC.24: Studio 0.13 streams a call that reports progress: each note goes to the AI app as it comes; the last JSON message with an id is the answer
@@ -139,7 +162,7 @@ export function runBridge({ input, output, log = () => {}, read = () => readConn
 
   async function handle(m, flight = null) {
     if (!m || typeof m !== 'object' || Array.isArray(m)) return err(null, -32600, 'Invalid request');
-    if (m.method === 'initialize') watchWanted = true;   // a legacy client that was told listChanged: true
+    if (m.method === 'initialize') { watchWanted = true; if (!isModern(m) && m.params) { initParams = m.params; sessionId = null; } }   // a legacy client that was told listChanged: true; what it said is kept even while Studio is away
     const c = read();
     if (!c) { if (wasUp !== false) { wasUp = false; poll(); } return offline(m); }
     const gone = () => !!(flight && flight.cancelled);

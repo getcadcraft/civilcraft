@@ -140,8 +140,17 @@ export function writeDwg(model = {}, opts = {}) {
     const name = cleanName('ltype', lt.name, 'Linetype');
     const h = next(); mapSrc(lt.handle, h);
     ltByName.set(up, h); ltByName.set(name.toUpperCase(), h);
+    // a complex linetype's dash carries a shape (flag 4: its number, its shape file's STYLE) or a text (flag 2: the string, its
+    // text style); 1 = its angle is its own, not the line's, 8 = the text is kept upright. The STYLE handles are filled in below,
+    // once the styles are known (`src` holds what the model said: a STYLE handle of the file read, a style name, a shape file)
     ltypes.push({ t: 'LTYPE', h, owner: H.ltypeCtl, name, description: lt.description || '', patternLength: lt.patternLength,
-      elements: (lt.elements || []).map((e) => ({ length: num(e.length), shape: e.shape | 0, offset: e.offset, scale: e.scale, rotation: e.rotation, flags: 0 })) });
+      elements: (lt.elements || []).map((e) => {
+        const fl = e.flags | 0, o = { length: num(e.length), shape: 0, flags: 0 };
+        if (fl & 2) Object.assign(o, { flags: fl & 11, text: String(e.text ?? ''), src: e });
+        else if ((fl & 4) && (e.shape | 0) > 0) Object.assign(o, { flags: fl & 5, shape: e.shape | 0, src: e });
+        if (o.flags) Object.assign(o, { offset: { x: num(e.offset?.x), y: num(e.offset?.y) }, scale: num(e.scale, 1), rotation: num(e.rotation) });
+        return o;
+      }) });
   }
   const ltypeRef = (name) => {
     if (name === undefined || name === null || /^bylayer$/i.test(name)) return { flag: 0 };
@@ -167,6 +176,26 @@ export function writeDwg(model = {}, opts = {}) {
   addStyle((T.styles || []).find((s) => /^standard$/i.test(s.name)) || { name: 'Standard' });
   for (const s of T.styles || []) if (s.name) addStyle(s);
   const styleRef = (name) => styleByName.get(String(name ?? 'Standard').toUpperCase()) || srcMap.get(hexKey(name)) || styleByName.get('STANDARD');
+  // shape files: a STYLE record without a name, flagged as a shape file, whose font is the file (what a linetype's shapes name)
+  const shapeStyles = new Map();   // upper-case file name → handle
+  const shapeStyle = (file, src) => {
+    const f = String(file || 'ltypeshp.shx'), up = f.toUpperCase();
+    if (!shapeStyles.has(up)) {
+      const h = next();
+      shapeStyles.set(up, h);
+      styles.push({ t: 'STYLE', h, owner: H.styleCtl, name: '', height: 0, widthFactor: 1, oblique: 0, generation: 0, lastHeight: num(src?.lastHeight, 0.2), font: f, bigFont: '', vertical: false, shapeFile: true });
+    }
+    if (src) mapSrc(src.handle, shapeStyles.get(up));
+    return shapeStyles.get(up);
+  };
+  for (const s of T.styles || []) if (!s.name && (s.flags & 1) && s.font) shapeStyle(s.font, s);
+  for (const l of ltypes) for (const e of l.elements) {
+    const q = e.src;
+    if (!q) continue;
+    delete e.src;
+    const read = srcMap.get(hexKey(q.style));   // a model that was read names the STYLE record by its handle
+    e.styleH = e.flags & 2 ? (q.styleName !== undefined ? styleRef(q.styleName) : read || styleByName.get('STANDARD')) : (q.shapeFile ? shapeStyle(q.shapeFile) : read || shapeStyle('ltypeshp.shx'));
+  }
 
   // ---------------------------------------------------------------- layers
   const xrefBlockNames = new Set((model.blocks || []).filter((b) => (b.flags & 4) && b.name).map((b) => String(b.name).toUpperCase()));   // links kept as links
@@ -484,6 +513,7 @@ export function writeDwg(model = {}, opts = {}) {
         const seq = atts.length ? { ...common(e, 'SEQEND', head.h), mode: 0 } : null;
         head.attribs = atts.map((x) => x.h); head.seqend = seq ? seq.h : 0;
         B.inserts.push(head.h);
+        { const ax = Math.abs(head.scale.x), ay = Math.abs(head.scale.y), az = Math.abs(head.scale.z); if (Math.abs(ax - ay) > 1e-10 * Math.max(ax, ay) || Math.abs(ax - az) > 1e-10 * Math.max(ax, az)) B.unequal = true; }
         if (atts.length) report.counts.ATTRIB = (report.counts.ATTRIB || 0) + atts.length;
         return [head, ...atts, ...(seq ? [seq] : [])];
       }
@@ -717,7 +747,7 @@ export function writeDwg(model = {}, opts = {}) {
   push({ t: 'BLOCK_CONTROL', h: H.blockCtl, owner: 0, entries: userBlocks.map((B) => B.hdr), hardEntries: [MS.hdr, PSs[0].hdr] });
   push({ t: 'LAYER_CONTROL', h: H.layerCtl, owner: 0, entries: layers.map((L) => L.h) });
   push({ t: 'STYLE_CONTROL', h: H.styleCtl, owner: 0, entries: styles.map((s) => s.h) });
-  push({ t: 'LTYPE_CONTROL', h: H.ltypeCtl, owner: 0, count: 1 + ltypes.length, entries: [H.ltContinuous, ...ltypes.map((l) => l.h)], hardEntries: [H.ltByLayer, H.ltByBlock] });
+  push({ t: 'LTYPE_CONTROL', h: H.ltypeCtl, owner: 0, count: 1 + ltypes.length, entries: [H.ltContinuous, ...ltypes.map((l) => l.h)], hardEntries: [H.ltByBlock, H.ltByLayer] });   // ByBlock, then ByLayer: the other way round AutoCAD's AUDIT says "Special Name Incorrect" of both
   push({ t: 'VIEW_CONTROL', h: H.viewCtl, owner: 0, entries: views.map((v) => v.h) });
   push({ t: 'UCS_CONTROL', h: H.ucsCtl, owner: 0, entries: ucsList.map((u) => u.h) });
   push({ t: 'VPORT_CONTROL', h: H.vportCtl, owner: 0, entries: actives.map((a) => a.h) });
@@ -746,7 +776,7 @@ export function writeDwg(model = {}, opts = {}) {
   if (needWipeoutVars) {
     const h = next();
     nodItems.push(['ACAD_WIPEOUT_VARS', h]);
-    extraObjects.push({ t: 'WIPEOUTVARIABLES', h, owner: H.nod, reactors: [H.nod] });
+    extraObjects.push({ t: 'WIPEOUTVARIABLES', h, owner: H.nod, reactors: [H.nod], ...(model.wipeoutFrame === 0 || model.wipeoutFrame === 2 ? { frame: model.wipeoutFrame } : {}) });   // MW.337: the drawing's wipeout frame setting (0 hidden, 1 shown and plotted, 2 shown not plotted)
   }
   push({ t: 'DICTIONARY', h: H.nod, owner: 0, items: nodItems.sort((a, b) => (a[0] < b[0] ? -1 : 1)) });
   for (const o of extraObjects) push(o);
@@ -798,15 +828,21 @@ export function writeDwg(model = {}, opts = {}) {
     const kind = B.kind;
     const src = B.recSrc || {};
     const hasAttrs = top.some((r) => r.t === 'ATTDEF');
-    push({ t: 'BLOCK_HEADER', h: B.hdr, owner: H.blockCtl, name: B.name, anonymous: B.name.startsWith('*') && kind === 'block', hasAttrs,
+    // An anonymous block ("*D12", "*U3", "*T7"): the record stores the bare prefix ("*D") and the BLOCK entity the numbered
+    // name, the number being the record's place in the block control's list. That is how AutoCAD's own files are and how
+    // AutoCAD numbers the blocks when it opens a drawing: a record stored as "*D106" at place 56 became "*D10656", and
+    // AUDIT said "Invalid anonymous name" for each (found with AutoCAD 2027). The reader here numbers them the same way.
+    const anon = kind === 'block' && /^\*[A-Za-z]\d*$/.test(B.name) ? B.name.slice(0, 2) : '';
+    const blockName = anon ? anon + userBlocks.indexOf(B) : B.name;
+    push({ t: 'BLOCK_HEADER', h: B.hdr, owner: H.blockCtl, name: anon || B.name, anonymous: B.name.startsWith('*') && kind === 'block', hasAttrs,
       // an external reference (DXF 70 flag 4; the path field alone is no xref: dynamic blocks' copies fill it too): the
       // record says so and names the file; it owns no entities
       isXref: kind === 'block' && !!(B.src.flags & 4), overlaid: kind === 'block' && !!(B.src.flags & 4) && !!(B.src.flags & 8),
       base: B.src.base, xrefPath: kind === 'block' && (B.src.flags & 4) ? String(B.src.xrefPath || '') : '', description: B.src.description || '', owned: top.map((r) => r.h), inserts: kind === 'block' ? B.inserts : [],
-      block: B.block, endblk: B.endblk, layout: B.layout || 0, insertUnits: src.insertUnits | 0, explodable: src.explodable, scalable: src.scalable,
+      block: B.block, endblk: B.endblk, layout: B.layout || 0, insertUnits: src.insertUnits | 0, explodable: src.explodable, scalable: B.unequal ? 0 : src.scalable,   // a block scaled unequally somewhere cannot say "uniform only" (AUDIT: scale invalid)
       eed: eedOf(src.xdata) });   // a dynamic block's anonymous copy keeps its name (AcDbDynamicBlockTrueName[2]) and DesignCenter data
     const blockMode = kind === 'model' ? 2 : kind === 'paper' ? 1 : 0;
-    push({ t: 'BLOCK', h: B.block, mode: blockMode, owner: blockMode ? 0 : B.hdr, layer: H.layer0, ltype: { flag: 0 }, color: { index: 256 }, lw: 29, name: B.name,
+    push({ t: 'BLOCK', h: B.block, mode: blockMode, owner: blockMode ? 0 : B.hdr, layer: H.layer0, ltype: { flag: 0 }, color: { index: 256 }, lw: 29, name: blockName,
       ...(r2004 ? {} : { prev: 0, next: 0 }) });
     top.forEach((r, i) => {
       if (!r2004) { r.prev = i ? top[i - 1].h : 0; r.next = i < top.length - 1 ? top[i + 1].h : 0; }

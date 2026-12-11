@@ -13,6 +13,7 @@
  *     sheets?() → [{ id, number, title, hash, scope }]   the drawing's sheets now; with issue() it offers "Record an issue"
  *     issue?({ code, purpose, name, date, by, note, sheetIds, snapshot }) → Promise<issue | null>   the host prints the model and stores the issue
  *     changes?(issueId) → changesSince() result | null
+ *     issueNotes?(issue) → [text]       lines the host adds under an issue's sheets (BimCraft: "Published 2026-12-07, one PDF, 12 pages")
  *     records?() → [record]             the host's own records in the shared shape (read only here: MarkupCraft's clouds and field records)
  *     select?(guids) · openSheet?(id) · nameOf?(guid) → text
  *     download(name, text, type) · today() → 'YYYY-MM-DD' · who() → name · stage?() → the project stage word
@@ -46,12 +47,12 @@ export async function fileRecord(file) {
 
 /** The panel's own layout (sizes follow the host's text; colours are the host's): one style element for the page. */
 const CSS = `.il-panel{font-size:.85rem}.il-panel h4{font-size:.9rem;font-weight:600;margin:.9rem 0 .3rem}.il-panel p{margin:.25rem 0 .5rem}
-.il-row{display:flex;flex-wrap:wrap;gap:.35rem;margin:.4rem 0}.il-form{display:grid;gap:.35rem;margin:.5rem 0;padding:.5rem;border:1px solid currentColor;border-radius:.25rem}
+.il-row{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;margin:.4rem 0}.il-row>:is(.btn-line,.btn-plot){flex:0 0 auto;white-space:nowrap}.il-form{display:grid;gap:.35rem;margin:.5rem 0}
 .il-field{display:grid;gap:.1rem}.il-field>span{font-size:.75rem;opacity:.8}.il-field input,.il-field select,.il-field textarea{width:100%}
 .il-sheets{border:0;padding:0;margin:0;display:grid;gap:.15rem}.il-sheets legend{font-size:.75rem;opacity:.8;float:none;margin:0}.il-check{display:block}
 .il-panel table{width:100%;border-collapse:collapse;font-size:.78rem}.il-panel th,.il-panel td{padding:.2rem .3rem;border-bottom:1px solid rgba(128,128,128,.35);text-align:left;vertical-align:top}
-.il-scroll{overflow-x:auto}.il-link{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}
-.il-err{color:#b3261e}.il-import{cursor:pointer}.il-changes{margin:.5rem 0;padding:.5rem;border:1px dashed currentColor;border-radius:.25rem}`;
+.il-scroll{overflow-x:auto}
+.il-err{color:#b3261e}.il-import{cursor:pointer}.il-changes{margin:.5rem 0}`;
 function style() {
   if (typeof document === 'undefined' || document.getElementById('cc-issuelog-style')) return;
   const s = document.createElement('style'); s.id = 'cc-issuelog-style'; s.textContent = CSS; document.head.append(s);
@@ -60,7 +61,7 @@ function style() {
 export function mountIssuePanel(root, host) {
   style();
   const t = (k, v) => host.t(k, v);   // full keys (issues.*), so each host's language check finds them
-  const C = { button: 'btn btn-sm btn-outline-secondary', input: 'form-control form-control-sm', table: 'table table-sm', muted: 'text-muted', note: 'small', ...(host.cls || {}) };
+  const C = { button: 'btn-line btn-sm-cc', input: 'form-control form-control-sm', table: 'table table-sm', muted: 'text-muted', note: 'small', ...(host.cls || {}) };
   const kinds = host.kinds || RECORD_KINDS.filter((k) => k !== 'cloud');
   const S = { form: false, recForm: false, edit: null, changes: null, changesOf: '', busy: false, msg: '', err: false, pick: null, snapshot: true };
   const H = () => cleanHistory(host.get());
@@ -149,7 +150,7 @@ export function mountIssuePanel(root, host) {
   function changesBox(h) {
     const res = S.changes, issue = h.issues.find((i) => i.id === S.changesOf);
     if (!res || !issue) return null;
-    const count = (label, ids, attr) => (ids.length ? el('button', { type: 'button', className: 'il-link', [attr]: true, onClick: () => host.select?.(ids) }, label + ' ' + ids.length) : null);
+    const count = (label, ids, attr) => (ids.length ? el('button', { type: 'button', className: 'btn-link-cc il-link', [attr]: true, onClick: () => host.select?.(ids) }, label + ' ' + ids.length) : null);
     const e = res.elements;
     return el('div', { className: 'il-changes', 'data-il-changes': issue.id },
       el('h4', {}, t('issues.changes.title', { code: issue.code, date: issue.date })),
@@ -159,7 +160,7 @@ export function mountIssuePanel(root, host) {
       el('table', { className: C.table, 'data-il-changes-table': true },
         el('thead', {}, el('tr', {}, [t('issues.h.sheet'), t('issues.h.title'), t('issues.h.rev'), t('issues.h.state'), t('issues.h.elements')].map((x) => el('th', {}, x)))),
         el('tbody', {}, res.sheets.map((s) => el('tr', { 'data-il-ch-sheet': s.id, 'data-il-ch-state': s.state },
-          el('td', {}, host.openSheet ? el('button', { type: 'button', className: 'il-link', onClick: () => host.openSheet(s.id) }, s.number || s.id) : s.number || s.id),
+          el('td', {}, host.openSheet ? el('button', { type: 'button', className: 'btn-link-cc il-link', onClick: () => host.openSheet(s.id) }, s.number || s.id) : s.number || s.id),
           el('td', {}, s.title), el('td', {}, s.rev),
           el('td', {}, t('issues.state.' + s.state) + (s.why.length ? ' (' + s.why.map((w) => t('issues.why.' + w)).join(', ') + ')' : '')),
           el('td', {}, count(t('issues.changes.added'), s.elements.added, 'data-il-ch-added'), ' ', count(t('issues.changes.changed'), s.elements.changed, 'data-il-ch-changed'), ' ',
@@ -211,10 +212,11 @@ export function mountIssuePanel(root, host) {
         el('thead', {}, el('tr', {}, [t('issues.h.issue'), t('issues.h.date'), t('issues.h.purpose'), t('issues.h.name'), t('issues.h.sheets'), t('issues.h.records'), ''].map((x) => el('th', {}, x)))),
         el('tbody', {}, L.issues.map((i) => el('tr', { 'data-il-issue-row': i.id },
           el('td', {}, i.code), el('td', {}, i.date), el('td', {}, t('issues.purpose.' + i.purpose)), el('td', {}, [i.name, i.by].filter(Boolean).join(', ')),
-          el('td', { 'data-il-issue-sheets': true }, t('issues.issue.sheets', { n: i.sheets, first: i.first, revised: i.revised, unchanged: i.unchanged })),
+          el('td', { 'data-il-issue-sheets': true }, t('issues.issue.sheets', { n: i.sheets, first: i.first, revised: i.revised, unchanged: i.unchanged }),
+            (host.issueNotes?.(h.issues.find((x) => x.id === i.id)) || []).map((n) => el('div', { className: C.muted + ' ' + C.note, 'data-il-issue-note': true }, n))),   // MW.301: the host's own lines (BimCraft: the publish receipts)
           el('td', {}, String(i.records)),
           el('td', {}, host.changes ? btn(t('issues.btn.changes'), 'data-il-changes-btn', () => showChanges(i.id)) : null, ' ',
-            btn(t('issues.btn.remove'), 'data-il-issue-remove', () => { if (globalThis.confirm && !globalThis.confirm(t('issues.confirm.remove', { code: i.code }))) return; host.dropPrints?.(i.id); host.set(removeIssue(h, i.id), t('issues.undo.issue.remove', { code: i.code })); say(t('issues.removed', { code: i.code })); render(); })))))))
+            btn(t('issues.btn.remove'), 'data-il-issue-remove', () => { if (globalThis.confirm && !globalThis.confirm(t('issues.confirm.remove', { code: i.code }))) return; host.dropPrints?.(i.id); host.set(removeIssue(h, i.id), t('issues.undo.issue.remove', { code: i.code })); say(t('issues.removed', { code: i.code })); render(); }, { className: C.button + ' btn-danger' })))))))
         : el('p', { className: C.muted, 'data-il-none': true }, t('issues.none')),
       changesBox(h),
       el('h4', {}, t('issues.h.records.title')),
@@ -225,11 +227,11 @@ export function mountIssuePanel(root, host) {
           el('td', {}, r.title, r.sheets.length ? el('span', { className: C.muted }, ' ' + r.sheets.join(' ') + (r.rev ? ' ' + t('issues.rev', { rev: r.rev }) : '')) : null,
             r.link ? [' ', /^https?:\/\//.test(r.link) ? el('a', { href: r.link, target: '_blank', rel: 'noopener noreferrer' }, t('issues.r.open')) : el('span', { className: C.muted }, r.link)] : null,   // i18n-ignore: a link attribute
             r.file ? el('span', { className: C.muted, 'data-il-record-file': true }, ' ' + r.file.name) : null,
-            r.target && host.openRecord ? [' ', el('button', { type: 'button', className: 'il-link', 'data-il-record-show': true, onClick: () => host.openRecord(r) }, t('issues.r.show'))] : null,
-            r.elements.length && host.select ? [' ', el('button', { type: 'button', className: 'il-link', 'data-il-record-els': true, onClick: () => host.select(r.elements) }, t('issues.r.elements', { n: r.elements.length }))] : null),
+            r.target && host.openRecord ? [' ', el('button', { type: 'button', className: 'btn-link-cc il-link', 'data-il-record-show': true, onClick: () => host.openRecord(r) }, t('issues.r.show'))] : null,
+            r.elements.length && host.select ? [' ', el('button', { type: 'button', className: 'btn-link-cc il-link', 'data-il-record-els': true, onClick: () => host.select(r.elements) }, t('issues.r.elements', { n: r.elements.length }))] : null),
           el('td', {}, t('issues.status.' + r.status)),
           el('td', {}, ownIds.has(r.id) ? [btn(t('issues.btn.edit'), 'data-il-record-edit', () => { S.edit = r.id; S.recForm = true; render(); }), ' ',
-            btn(t('issues.btn.remove'), 'data-il-record-remove', () => { host.set(dropRecord(h, r.id), t('issues.undo.record.remove', { ref: r.ref })); render(); })] : el('span', { className: C.muted }, t('issues.r.fromapp'))))))))
+            btn(t('issues.btn.remove'), 'data-il-record-remove', () => { host.set(dropRecord(h, r.id), t('issues.undo.record.remove', { ref: r.ref })); render(); }, { className: C.button + ' btn-danger' })] : el('span', { className: C.muted }, t('issues.r.fromapp'))))))))
         : el('p', { className: C.muted, 'data-il-norecords': true }, t('issues.norecords')),
       el('h4', {}, t('issues.h.changelog')),
       L.issues.length ? [el('div', { className: 'il-scroll' }, el('table', { className: C.table, 'data-il-log': true },

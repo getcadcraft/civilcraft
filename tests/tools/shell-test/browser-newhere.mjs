@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * browser-newhere.mjs — "I'm new…" (assets/js/app-newhere.js, core/components/app-newhere.inc) in an app's dev build:
+ * browser-newhere.mjs — "I'm new…" (assets/js/app-newhere.js, assets/layouts/elements/app-newhere.inc) in an app's dev build:
  *   - /use (release builds) never loads it
  *   - first visit: the one-line offer appears; "No thanks" remembers (cc-newhere = skipped) and it does not come back
  *   - tours switched off in Settings: no offer

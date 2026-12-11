@@ -23,13 +23,13 @@ export const icon = (name) => el('i', { className: 'bi bi-' + name, 'aria-hidden
 export const CSS = `
 .ecp{display:grid;grid-template-columns:minmax(0,1fr);gap:.55rem;font-size:.9em;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .ecp p{white-space:normal;margin:.2rem 0}
-.ecp details{border:1px solid var(--line,#7a8796);border-radius:4px;padding:.3rem .5rem;min-width:0}
+.ecp details{min-width:0}
 .ecp details details{margin:.35rem 0}
 .ecp summary{cursor:pointer;font-weight:600}
 .ecp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem .6rem;margin:.4rem 0}
 .ecp-field{display:grid;gap:.1rem;min-width:0;align-content:start}
 .ecp-field>span{font-size:.85em;opacity:.9;display:flex;gap:.3rem;align-items:center}
-.ecp input,.ecp select{width:100%;box-sizing:border-box;background:#fff;color:#111;border:1px solid #9aa5b1;border-radius:3px;padding:.2rem .3rem;font:inherit;min-width:0}
+.ecp input,.ecp select{width:100%;box-sizing:border-box;min-width:0}
 .ecp input[type=checkbox]{width:auto}
 .ecp-field small{font-size:.75em;opacity:.85}
 .ecp-wide{grid-column:1/-1}
@@ -49,8 +49,6 @@ export const CSS = `
 .ecp-rows th{font-weight:600;text-align:left;padding:.1rem .2rem;font-size:.9em}
 .ecp-rows td{padding:.1rem .15rem;vertical-align:middle}
 .ecp-rows input,.ecp-rows select{padding:.12rem .2rem}
-.ecp-x{background:none;border:0;color:inherit;opacity:.7;cursor:pointer;padding:0 .15rem;font-size:1em;line-height:1}
-.ecp-x:hover{opacity:1;color:#b91c1c}
 .ecp-row{display:flex;flex-wrap:wrap;gap:.4rem;margin:.3rem 0;align-items:center}
 .ecp-badge{display:inline-block;border-radius:999px;padding:0 .45rem;font-size:.8em;border:1px solid currentColor;white-space:nowrap}
 .ecp-big{font-size:1.25em;font-weight:700}
@@ -81,9 +79,9 @@ export function fold(id, title, open, ...kids) {
 /** One labelled input. type: number | text | select | check. options: [[value, label]]. onchange(value) gets '' for an empty number. */
 export function field({ label, unit = '', value = '', type = 'number', options = [], tip: tipText = '', hint = '', data = '', onchange, min, step = 'any', placeholder = '', wide = false }) {
   let input;
-  if (type === 'select') { input = el('select', { 'data-ecp': data }, options.map(([v, l]) => el('option', { value: v }, l))); input.value = String(value ?? ''); }
+  if (type === 'select') { input = el('select', { className: 'field-cc', 'data-ecp': data }, options.map(([v, l]) => el('option', { value: v }, l))); input.value = String(value ?? ''); }
   else if (type === 'check') { input = el('input', { type: 'checkbox', 'data-ecp': data }); input.checked = !!value; }
-  else input = el('input', { type, step: type === 'number' ? step : null, min: min ?? null, 'data-ecp': data, placeholder: placeholder || null, value: value === null || value === undefined ? '' : String(value) });
+  else input = el('input', { type, className: 'field-cc', step: type === 'number' ? step : null, min: min ?? null, 'data-ecp': data, placeholder: placeholder || null, value: value === null || value === undefined ? '' : String(value) });
   input.onchange = () => { if (onchange) onchange(type === 'check' ? input.checked : type === 'number' ? (input.value.trim() === '' || !Number.isFinite(Number(input.value)) ? '' : Number(input.value)) : input.value); };
   const head = el('span', {}, label + (unit ? ' (' + unit + ')' : ''), tip(tipText));
   if (type === 'check') return el('label', { className: 'ecp-field ecp-check' + (wide ? ' ecp-wide' : '') }, input, head);
@@ -100,14 +98,14 @@ export function rowsTable({ cols, rows, onchange, add, removeLabel = '', data = 
   const draw = () => {
     const body = rows.map((r, i) => el('tr', { 'data-ecp-row': data + ':' + i }, cols.map((c) => {
       let input;
-      if (c.type === 'select') { input = el('select', { 'data-ecp-cell': data + ':' + i + ':' + c.key, 'aria-label': c.label }, c.options.map(([v, l]) => el('option', { value: v }, l))); input.value = String(r[c.key] ?? ''); }
-      else input = el('input', { type: c.type || 'number', step: c.type === 'text' ? null : 'any', 'data-ecp-cell': data + ':' + i + ':' + c.key, 'aria-label': c.label, value: r[c.key] === null || r[c.key] === undefined ? '' : String(r[c.key]) });
+      if (c.type === 'select') { input = el('select', { className: 'field-cc', 'data-ecp-cell': data + ':' + i + ':' + c.key, 'aria-label': c.label }, c.options.map(([v, l]) => el('option', { value: v }, l))); input.value = String(r[c.key] ?? ''); }
+      else input = el('input', { type: c.type || 'number', className: 'field-cc', step: c.type === 'text' ? null : 'any', 'data-ecp-cell': data + ':' + i + ':' + c.key, 'aria-label': c.label, value: r[c.key] === null || r[c.key] === undefined ? '' : String(r[c.key]) });
       input.onchange = () => { r[c.key] = c.type === 'text' || c.type === 'select' ? input.value : (input.value.trim() === '' || !Number.isFinite(Number(input.value)) ? '' : Number(input.value)); onchange(); };
       return el('td', { style: c.width ? 'width:' + c.width : null }, input);
-    }), el('td', { style: 'width:1.4rem' }, el('button', { type: 'button', className: 'ecp-x', 'aria-label': removeLabel, 'data-ecp-del': data + ':' + i, onclick: () => { rows.splice(i, 1); draw(); onchange(); } }, icon('x')))));
-    wrap.replaceChildren(
+    }), el('td', { style: 'width:1.4rem' }, el('button', { type: 'button', className: 'ecp-x btn-icon-cc', 'aria-label': removeLabel, title: removeLabel, 'data-ecp-del': data + ':' + i, onclick: () => { rows.splice(i, 1); draw(); onchange(); } }, icon('x')))));
+    wrap.replaceChildren(...[
       rows.length ? el('table', { className: 'ecp-rows' }, el('thead', {}, el('tr', {}, cols.map((c) => el('th', {}, c.label, c.tip ? ' ' : '', tip(c.tip))), el('th', {}))), el('tbody', {}, body)) : null,
-      el('div', { className: 'ecp-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ecp-add': data, onclick: () => { if (rows.length < max) { rows.push(blank()); draw(); onchange(); } } }, icon('plus'), ' ', add)));
+      el('div', { className: 'ecp-row' }, el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-ecp-add': data, onclick: () => { if (rows.length < max) { rows.push(blank()); draw(); onchange(); } } }, icon('plus'), ' ', add))].filter(Boolean));
     tips(wrap);
   };
   draw();
@@ -117,7 +115,7 @@ export function rowsTable({ cols, rows, onchange, add, removeLabel = '', data = 
 export const table = (rows, head = null) => el('div', { className: 'ecp-scroll' }, el('table', { className: 'ecp-table' }, head ? el('thead', {}, el('tr', {}, head.map((h) => el('th', {}, h)))) : null, el('tbody', {}, rows.map((r) => el('tr', { className: r.cls || '' }, (r.cells || r).map((c) => el('td', {}, c ?? '')))))));
 export const badge = (text, kind = '') => el('span', { className: 'ecp-badge' + (kind ? ' ecp-' + kind : '') }, text);
 export const note = (text, kind = '') => el('p', { className: 'ecp-note' + (kind ? ' ecp-' + kind : '') }, text);
-export const button = (label, onclick, { icon: ic = '', data = '' } = {}) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ecp-act': data, onclick }, ic ? [icon(ic), ' '] : null, label);
+export const button = (label, onclick, { icon: ic = '', data = '' } = {}) => el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-ecp-act': data, onclick }, ic ? [icon(ic), ' '] : null, label);
 
 /** Ask for one file and hand its text to `then`. */
 export function openFile(accept, then) {

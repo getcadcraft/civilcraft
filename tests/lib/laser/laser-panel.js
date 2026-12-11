@@ -19,24 +19,39 @@
  *                                                              (laser-presets.js); a host with neither shows no "My settings"
  *     (the "Test grid…" block, MW.29, needs nothing more from the host: it is a job of its own, planned, previewed, saved, framed and
  *     sent through the same code, and never touches host.job() or the drawing)
+ *     (the "Cut check" block, MW.143, laser-check.js: the person's rule sets are kept in this browser, localStorage "cc-laser-rules"; the block
+ *     draws the found place itself)
+ *     mark({ box, places } | null)                             optional (MW.143): zoom the app's own drawing to a found place and mark it
+ *                                                              (millimetres, as input()); null takes the mark away
  *     serial → navigator.serial (optional; absent = no Connect button)
+ *     (the "Line up with a print" block, MW.104, needs nothing more: the two marks are picked on the preview from input().shapes or typed in drawing units (input().mmPer, else mm);
+ *     optional (MW.104): drawMarks(points [[x, y] mm], size mm, inside(layerName)) → layerName: draws a cross at each point on a layer of its own, one undo step with whatever `inside` changes; without it no button
+ *     the marks are job.register, the places on the machine are kept by the panel until the next load and never saved)
+ *     (the "Bed photo" block, MW.125, needs nothing more: the picture is read here and never goes into the job; the four corners are kept in
+ *     this browser, localStorage "cc-laser-bedphoto"; the job's placing is job.place, set by dragging in the preview or typing)
  *     rerender()                                                ask the app to call panel() again
  *   }
  * Safety, by construction: nothing connects or sends until a button is clicked; "Send job" stays off until the job has been
  * framed (the head traced the box with the laser off) since the last change; sending asks the person to confirm.
  * Words: keys laser.* (tools/laser/lang.mjs is the one table; tools/laser/sync.mjs writes it into each app's language files).
  */
-import { MODES, MORE_MODES, MAX_MORE, LEADS, DITHER_NAMES, cleanJob, jobFor, DEFAULTS, layerOps, setLayerOps } from './laser-model.js';
-import { plan as makePlan, START_TOL } from './laser-plan.js';
+import { newLayer, MODES, MORE_MODES, MAX_MORE, LEADS, DITHER_NAMES, KERF_SIDES, TAB_LENGTH, cleanJob, jobFor, DEFAULTS, layerOps, setLayerOps, burnOrder, moveInOrder, settingsOf, pasteSettings, sentState, turnAllOff, putBack, onlyThis } from './laser-model.js';
+import { SCREENS, SCREEN_MIN_ROWS } from './laser-image.js';
+import { plan as makePlan, placer, unplacer, START_TOL } from './laser-plan.js';
+import { markPoints, nearestPoint, markPlaces } from './laser-register.js';
+import { cornersOrder, quadProblem, homography, bedCorners, rectify } from './laser-bedphoto.js';
 import { flatten, nearestOnLoop, startTangent, rotateTo, orient } from './laser-geom.js';
 import { gcode, gcodeLines, frameLines } from './laser-gcode.js';
 import { GrblLink } from './laser-serial.js';
+import { CONTROLLERS, FORMS, formOf, canDo, topPower } from './laser-controllers.js';   // MW.425
 import { cleanGrid, gridJob } from './laser-testgrid.js';
 import { mmPerTurnFromTest } from './laser-rotary.js';
 import { plasmaProblems, plasmaBlocks } from './laser-plasma.js';
+import { LIMITS, cutCheck, cutLayers, cleanRules, limitMm, rulesToFile, rulesFromFile, toCsv } from './laser-check.js';
 import { PLASMA_STARTS, cleanPresets, presetOf, applyPreset, toFile, fromFile, findName, addPreset, mergeImport, conflicts } from './laser-presets.js';
 
-const MODE_COLORS = { image: '#6a4c93', fill: '#8a6d1a', engrave: '#2a7f62', score: '#2f6fb5', cut: '#c0392b' };
+const MODE_COLORS = { image: '#6a4c93', fill: '#8a6d1a', offsetfill: '#8a6d1a', engrave: '#2a7f62', score: '#2f6fb5', cut: '#c0392b' };
+let copied = null;               // MW.180: the layer settings last copied, { from, settings }; kept while the page is open, so they can go to another drawing
 
 export function laserPanel(host) {
   const { el, t } = host;
@@ -67,13 +82,18 @@ export function laserPanel(host) {
       if (!cache || cache.key !== key) cache = { key, job: g.job, plan: makePlan(g.job, g.input), grid: g };
       return cache;
     }
-    const job = current(), key = keyOf(job);
-    if (!cache || cache.key !== key) cache = { key, job, plan: makePlan(job, host.input()) };
+    const job = current(), places = job.register ? placesNow() : null, key = keyOf(job) + (places ? JSON.stringify(places) : '') + JSON.stringify([...bigFill]);
+    if (!cache || cache.key !== key) cache = { key, job, plan: makePlan(job, { ...host.input(), ...(places ? { register: places } : {}), ...(bigFill.size ? { bigFill: [...bigFill] } : {}) }) };
     return cache;
   }
+  const bigFill = new Set();                             // MW.186: layers whose large offset fill the person said to make (this panel only, never saved)
   let depthView = 0;                                    // MW.50: 0 = every depth step in the preview, k = only step k
   let opNote = {}, opNoteNext = null;                   // MW.38: layer name → why its extra operations were taken off, shown until the next change
-  function change(label, fn) { opNote = opNoteNext || {}; opNoteNext = null; const next = JSON.parse(JSON.stringify(current())); fn(next); return host.setJob(label, cleanJob(next)); }
+  const ticked = new Set();                              // MW.180: layers ticked to paste settings on
+  let pasteMsg = [], pasteNext = null;                   // MW.180: what the last paste did, shown until the next change
+  let sentMem = null;                                    // MW.559: the layers that were sent before "all off" / "only this layer" (name → layer); this panel only, never saved
+  let drag = '';                                         // MW.180: the layer being dragged in the burn order
+  function change(label, fn) { opNote = opNoteNext || {}; opNoteNext = null; pasteMsg = pasteNext || []; pasteNext = null; const next = JSON.parse(JSON.stringify(current())); fn(next); return host.setJob(label, cleanJob(next)); }
 
   const sel = (value, options, onchange, attrs = {}) => el('select', { className: C.select, onchange: (e) => onchange(e.target.value), ...attrs }, ...options.map(([v, label]) => el('option', { value: v, selected: v === value }, label)));
   const btn = (label, onclick, attrs = {}) => el('button', { type: 'button', className: C.btn, onclick, ...attrs }, label);
@@ -93,13 +113,19 @@ export function laserPanel(host) {
       const more = !pl && (l.mode === 'fill' || l.mode === 'image');
       const modes = pl ? ['off', 'cut'].concat(l.mode === 'off' || l.mode === 'cut' ? [] : [l.mode]) : MODES;
       return [
-        el('tr', { 'data-lp-layer': l.name },
-          td(l.name),
+        el('tr', { 'data-lp-layer': l.name, oncontextmenu: (e) => { if (e.target.closest?.('input[type=text],select')) return; e.preventDefault(); openLayerMenu(l.name, e.clientX, e.clientY); } },
+          el('td', {}, el('div', { className: 'lp-name' },
+            el('input', { type: 'checkbox', checked: ticked.has(l.name), 'data-lp': 'tick', 'aria-label': t('laser.tick', { layer: l.name }), onchange: (e) => { if (e.target.checked) ticked.add(l.name); else ticked.delete(l.name); again(); } }),
+            el('span', {}, l.name),
+            el('button', { type: 'button', className: C.btn + ' lp-dots', 'data-lp': 'layer-menu', 'aria-haspopup': 'menu', 'aria-label': t('laser.layer-menu', { layer: l.name }), onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); openLayerMenu(l.name, r.left, r.bottom); } }, '⋯'))),
           el('td', {}, sel(l.mode, modes.map((m) => [m, t('laser.mode-' + m)]), (v) => { if (l.more && (v === 'off' || v === 'image')) opNoteNext = { [l.name]: true }; change(label, (x) => { const d = DEFAULTS[v]; const keep = x.layers[i]; x.layers[i] = { name: keep.name, mode: v, ...d, power: keep.mode === 'off' ? d.power : keep.power, speed: keep.mode === 'off' ? d.speed : keep.speed, passes: keep.passes, ...(keep.more ? { more: keep.more, together: keep.together } : {}) }; }); }, { 'data-lp': 'mode', 'aria-label': t('laser.col-mode') })),
           l.mode === 'off' ? el('td', { colSpan: 3 }, note(t('laser.not-sent'))) : [
             pl ? td('–', true) : el('td', {}, num(l.power, (v) => set(label, 'power', v), { 'data-lp': 'power', 'aria-label': t('laser.col-power') })),
             el('td', {}, num(l.speed, (v) => set(label, 'speed', v), { 'data-lp': 'speed', 'aria-label': t('laser.col-speed') })),
             el('td', {}, num(l.passes, (v) => set(label, 'passes', v), { 'data-lp': 'passes', 'aria-label': t('laser.col-passes') }))]),
+        !pl && l.mode === 'offsetfill' ? el('tr', { className: 'lp-more lp-ofill', 'data-lp-ofill': l.name }, el('td', { colSpan: 6 }, el('div', { className: 'lp-row' },
+          field(t('laser.f-interval'), num(l.interval, (v) => set(label, 'interval', v), { 'data-lp': 'interval' }))),
+          note(t('laser.offsetfill-note')))) : null,
         more ? el('tr', { className: 'lp-more' }, el('td', { colSpan: 6 }, el('div', { className: 'lp-row' },
           field(t('laser.f-interval'), num(l.interval, (v) => set(label, 'interval', v), { 'data-lp': 'interval' })),
           field(t('laser.f-angle'), num(l.angle, (v) => set(label, 'angle', v), { 'data-lp': 'angle' })),
@@ -107,11 +133,13 @@ export function laserPanel(host) {
           check(t('laser.f-bidi'), l.bidirectional, (v) => set(label, 'bidirectional', v), { 'data-lp': 'bidirectional' }),
           l.mode === 'fill' ? check(t('laser.f-cross'), l.crosshatch, (v) => set(label, 'crosshatch', v), { 'data-lp': 'crosshatch' }) : null,
           l.mode === 'image' ? [
-            field(t('laser.f-dither'), sel(l.dither, DITHER_NAMES.map((d) => [d, t('laser.dither-' + d)]), (v) => set(label, 'dither', v), { 'data-lp': 'dither' })),
+            field(t('laser.f-dither'), sel(l.dither, DITHER_NAMES.map((d) => [d, t('laser.dither-' + d)]), (v) => change(label, (x) => { x.layers[i].dither = v; delete x.layers[i].lpi; delete x.layers[i].screenAngle; delete x.layers[i].spot; }), { 'data-lp': 'dither' })),
             l.dither === 'threshold' ? field(t('laser.f-threshold'), num(l.threshold, (v) => set(label, 'threshold', v), { 'data-lp': 'threshold' })) : null,
             l.dither === 'gray' ? [field(t('laser.f-levels'), num(l.levels, (v) => set(label, 'levels', v), { 'data-lp': 'levels' })), field(t('laser.f-minpower'), num(l.minPower, (v) => set(label, 'minPower', v), { 'data-lp': 'minpower' }))] : null,
+            SCREENS[l.dither] ? screenFields(l, i) : null,
             field(t('laser.f-gamma'), num(l.gamma, (v) => set(label, 'gamma', v), { 'data-lp': 'gamma' })),
-            check(t('laser.f-invert'), l.invert, (v) => set(label, 'invert', v), { 'data-lp': 'invert' })] : null))) : null,
+            check(t('laser.f-invert'), l.invert, (v) => set(label, 'invert', v), { 'data-lp': 'invert' }),
+            SCREENS[l.dither] ? screenNote(l) : null] : null))) : null,
         !pl && l.mode === 'image' ? el('tr', { className: 'lp-more lp-mask', 'data-lp-mask': l.name }, el('td', { colSpan: 6 }, el('div', { className: 'lp-row' },
           field(t('laser.f-mask'), sel(l.mask ? l.mask.layer : '', [['', t('laser.mask-none')], ...job.layers.filter((q) => q.name !== l.name).map((q) => [q.name, q.name])], (v) => change(label, (x) => { if (v) x.layers[i].mask = { side: 'inside', feather: 0, ...(x.layers[i].mask || {}), layer: v }; else delete x.layers[i].mask; }), { 'data-lp': 'mask' })),
           l.mask ? [
@@ -127,6 +155,7 @@ export function laserPanel(host) {
             field(t('laser.f-depth-pause'), num(l.depth.pause, (v) => change(label, (x) => { x.layers[i].depth.pause = v; }), { 'data-lp': 'depth-pause' }))] : null),
           l.depth ? note(t('laser.depth-note'), { 'data-lp-depthnote': '' }) : null)) : null,
         l.mode === 'cut' || l.mode === 'score' ? el('tr', { className: 'lp-more lp-ends', 'data-lp-ends': l.name }, el('td', { colSpan: 6 }, el('div', { className: 'lp-row' }, el('strong', {}, t('laser.h-ends')), ...(pl ? endsFields(l, i).slice(0, 2) : endsFields(l, i))))) : null,
+        l.mode === 'cut' ? el('tr', { className: 'lp-more lp-kerf', 'data-lp-kerf': l.name }, el('td', { colSpan: 6 }, el('div', { className: 'lp-row' }, ...cutFields(l, i, null, pl)), pl ? null : note(t('laser.kerf-note')))) : null,
         !pl && l.mode !== 'off' && current().machine.zAxis ? zRow(l, i) : null,
         hasPresets && !pl ? presetRow(l, i) : null,
         ...(pl ? [] : opsRows(l, i)),
@@ -137,10 +166,121 @@ export function laserPanel(host) {
       job.layers.length ? el('div', { className: 'lp-wrap' }, el('table', { className: C.table, 'data-lp-layers': '' },
         el('thead', {}, el('tr', {}, ...[t('laser.col-layer'), t('laser.col-mode'), t('laser.col-power'), t('laser.col-speed'), t('laser.col-passes')].map((h, i) => el('th', { scope: 'col', className: i > 1 ? 'n' : '' }, h)))),
         el('tbody', {}, ...rows))) : note(t('laser.no-layers')),
+      sentSwitch(job),
+      pasteBar(job),
+      orderList(job),
       hasPresets && !pl ? presetsBlock() : null,
       job.layers.some((l) => l.mode === 'cut' || l.mode === 'score') ? note(t('laser.ends-note'), { 'data-lp-endsnote': '' }) : null,
+      job.tabAt && job.tabAt.length ? el('div', { className: 'lp-row' }, btn(t('laser.reset-tabs'), () => change(t('laser.undo-tabs'), (x) => { delete x.tabAt; }), { 'data-lp': 'reset-tabs' })) : null,
       job.starts && job.starts.length ? el('div', { className: 'lp-row' }, btn(t('laser.reset-starts'), () => change(t('laser.undo-starts'), (x) => { delete x.starts; }), { 'data-lp': 'reset-starts' })) : null,
       note(t('laser.start-values')));
+  }
+
+  // ---- halftone and newsprint screens (MW.180) ----
+  function screenFields(l, i) {
+    const label = t('laser.undo-layer'), set = (k, v) => change(label, (x) => { x.layers[i][k] = v; });
+    return [
+      field(t('laser.f-lpi'), num(l.lpi, (v) => set('lpi', v), { 'data-lp': 'lpi' })),
+      field(t('laser.f-screen-angle'), num(l.screenAngle, (v) => set('screenAngle', v), { 'data-lp': 'screen-angle' })),
+      l.dither === 'newsprint' ? field(t('laser.f-spot'), sel(l.spot, SCREENS.newsprint.spots.map((s) => [s, t('laser.spot-' + s)]), (v) => set('spot', v), { 'data-lp': 'spot' })) : null];
+  }
+  function screenNote(l) {
+    const rows = 25.4 / l.lpi / l.interval;
+    if (rows >= SCREEN_MIN_ROWS - 1e-9) return null;
+    const best = Math.floor(25.4 / (SCREEN_MIN_ROWS * l.interval)), spacing = Math.floor(25.4 / l.lpi / SCREEN_MIN_ROWS * 1000) / 1000;
+    const text = best >= SCREENS[l.dither].min ? t('laser.screen-coarse', { rows: String(Math.round(rows * 10) / 10), lpi: best, spacing: String(spacing) })
+      : t('laser.screen-coarse-spacing', { rows: String(Math.round(rows * 10) / 10), spacing: String(spacing) });
+    return note(text, { className: C.note + ' lp-warn', 'data-lp-screennote': '' });
+  }
+
+  // ---- the order the layers burn in (MW.180) ----
+  function orderList(job) {
+    const shown = burnOrder(job);
+    if (shown.length < 2 && !job.order) return null;
+    const move = (name, to) => {
+      const was = shown.indexOf(name), at = Math.max(0, Math.min(shown.length - 1, to));
+      if (was < 0 || at === was) return;
+      change(t('laser.undo-order'), (x) => { x.order = moveInOrder(x, shown, name, at); });
+      // the panel is drawn again after a change: the keyboard stays on the row that moved
+      setTimeout(() => [...document.querySelectorAll('[data-lp-orderrow]')].find((n) => n.dataset.lpOrderrow === name)?.querySelector('[data-lp="order-handle"]')?.focus(), 80);
+    };
+    const mark = (e, on) => e.currentTarget.classList.toggle('lp-dragover', on);
+    const items = shown.map((name, k) => {
+      const l = job.layers.find((q) => q.name === name);
+      return el('li', { className: 'lp-orderrow', 'data-lp-orderrow': name,
+        ondragover: (e) => { if (!drag) return; e.preventDefault(); mark(e, true); }, ondragleave: (e) => mark(e, false),
+        ondrop: (e) => { e.preventDefault(); mark(e, false); const from = drag; drag = ''; if (from) move(from, k); },
+        onkeydown: (e) => { if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return; e.preventDefault(); e.stopPropagation(); move(name, k + (e.key === 'ArrowUp' ? -1 : 1)); } },
+        el('button', { type: 'button', className: C.btn + ' lp-handle', draggable: 'true', 'data-lp': 'order-handle', 'aria-label': t('laser.order-handle', { layer: name }), 'aria-keyshortcuts': 'Alt+ArrowUp Alt+ArrowDown',
+          ondragstart: (e) => { drag = name; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', name); }, ondragend: () => { drag = ''; } }, '≡'),
+        el('span', { className: 'lp-ordername' }, (k + 1) + '. ' + name),
+        el('span', { className: 'lp-ordermode' }, layerOps(l).map((o) => t('laser.mode-' + o.mode)).join(' + ')),
+        btn(t('laser.op-up'), () => move(name, k - 1), { 'data-lp': 'order-up', disabled: k === 0, 'aria-label': t('laser.op-up') + ': ' + name }),
+        btn(t('laser.op-down'), () => move(name, k + 1), { 'data-lp': 'order-down', disabled: k === shown.length - 1, 'aria-label': t('laser.op-down') + ': ' + name }));
+    });
+    return el('div', { className: 'lp-order', 'data-lp-order': job.order ? 'own' : 'usual' },
+      el('div', { className: 'lp-row' }, el('strong', {}, t('laser.h-order')),
+        job.order ? btn(t('laser.order-reset'), () => change(t('laser.undo-order-reset'), (x) => { delete x.order; }), { 'data-lp': 'order-reset' }) : null),
+      note(job.order ? t('laser.order-own') : t('laser.order-usual')),
+      el('ol', { className: 'lp-orderlist' }, ...items));
+  }
+
+  // ---- MW.559: one switch for the output of every layer, and Only this layer ----
+  function switchAll() {
+    change(t('laser.undo-sent-all'), (x) => {
+      if (sentState(x) === 'none') { putBack(x, sentMem, !!x.register); sentMem = null; }
+      else sentMem = turnAllOff(x);
+    });
+  }
+  function sentOnly(name) {
+    const only = current().layers.filter((l) => l.mode !== 'off');
+    change(t('laser.undo-sent-only'), (x) => {
+      if (only.length === 1 && only[0].name === name && sentMem) { putBack(x, sentMem, true); sentMem = null; }
+      else sentMem = onlyThis(x, name, sentMem);
+    });
+  }
+  function sentSwitch(job) {
+    if (!job.layers.length) return null;
+    const st = sentState(job);
+    const box = el('input', { type: 'checkbox', checked: st === 'all', onchange: () => switchAll(), 'data-lp': 'send-all', 'data-lp-state': st, 'aria-label': t('laser.send-all') });
+    box.indeterminate = st === 'some';
+    return el('div', { className: 'lp-row' }, el('label', { className: 'lp-check' }, box, el('span', {}, t('laser.send-all') + ' — ' + t(st === 'all' ? 'laser.send-all-state' : 'laser.send-' + st))), note(t('laser.send-all-note')));
+  }
+
+  // ---- copy and paste a layer's settings (MW.180) ----
+  function copyFrom(name) {
+    const settings = settingsOf(current().layers.find((l) => l.name === name));
+    if (!settings) return;
+    copied = { from: name, settings };
+    host.print?.(t('laser.copied', { layer: name }));
+    again();
+  }
+  function pasteOn(names) {
+    if (!copied || !names.length) return;
+    const probe = JSON.parse(JSON.stringify(current())), r = pasteSettings(probe, copied.settings, names);
+    const msg = [];
+    if (r.done.length) msg.push(t('laser.pasted', { from: copied.from, names: r.done.join(', ') }));
+    if (r.noOps.length) msg.push(t('laser.paste-noops', { names: r.noOps.join(', ') }));
+    if (r.off.length) msg.push(t('laser.paste-off', { names: r.off.join(', ') }));
+    if (r.done.length) { pasteNext = msg; change(t('laser.undo-paste'), (x) => { pasteSettings(x, copied.settings, names); }); }
+    else { pasteMsg = msg; again(); }
+    host.print?.(msg.join(' '));
+  }
+  function pasteBar(job) {
+    const names = job.layers.filter((l) => ticked.has(l.name)).map((l) => l.name);
+    if (!names.length && !pasteMsg.length) return null;
+    return el('div', { 'data-lp-pastebar': '' },
+      names.length ? el('div', { className: 'lp-row' },
+        btn(t('laser.paste-ticked', { n: names.length }), () => pasteOn(names), { 'data-lp': 'paste-ticked', disabled: !copied }),
+        btn(t('laser.untick'), () => { ticked.clear(); again(); }, { 'data-lp': 'untick' }),
+        copied ? null : note(t('laser.paste-nothing'))) : null,
+      pasteMsg.length ? note(pasteMsg.join(' '), { role: 'status', 'data-lp-pastemsg': '' }) : null);
+  }
+  function openLayerMenu(name, x, y) {
+    closeMenu();
+    menu = { x, y, layer: name };
+    again();
+    setTimeout(() => document.querySelector('[data-lp-menunode] button:not([disabled])')?.focus(), 80);
   }
 
   // ---- more than one operation on a layer (MW.38) ----
@@ -165,7 +305,9 @@ export function laserPanel(host) {
           field(t('laser.f-overscan'), num(o.overscan, (v) => set('overscan', v), { 'data-lp': 'op-overscan' })),
           check(t('laser.f-bidi'), o.bidirectional, (v) => set('bidirectional', v), { 'data-lp': 'op-bidirectional' }),
           check(t('laser.f-cross'), o.crosshatch, (v) => set('crosshatch', v), { 'data-lp': 'op-crosshatch' })] : null,
+        o.mode === 'offsetfill' ? field(t('laser.f-interval'), num(o.interval, (v) => set('interval', v), { 'data-lp': 'op-interval' })) : null,
         ends ? [el('strong', {}, t('laser.h-ends')), ...endsFields(o, i, k)] : null,
+        o.mode === 'cut' ? cutFields(o, i, k) : null,
         btn(t('laser.op-up'), () => moveOp(i, k + 1, -1), { 'data-lp': 'op-up', 'aria-label': t('laser.op-up') + ': ' + aria }),
         btn(t('laser.op-down'), () => moveOp(i, k + 1, 1), { 'data-lp': 'op-down', disabled: k + 2 >= total, 'aria-label': t('laser.op-down') + ': ' + aria }),
         btn(t('laser.op-remove'), () => change(t('laser.undo-op-remove'), (x) => { x.layers[i].more.splice(k, 1); if (!x.layers[i].more.length) { delete x.layers[i].more; delete x.layers[i].together; } }), { 'data-lp': 'op-remove', 'aria-label': t('laser.op-remove') + ': ' + aria }),
@@ -216,12 +358,50 @@ export function laserPanel(host) {
     const perf = (k, word, attr) => field(t('laser.f-' + word), num(l.perf ? l.perf[k] : '', (n) => change(label, (x) => { const q = at(x).perf || { cut: 0, skip: 0 }; q[k] = n; at(x).perf = q; if (!(q.cut > 0) && !(q.skip > 0)) delete at(x).perf; }), { 'data-lp': attr }));
     return [lead('leadIn', 'leadin'), lead('leadOut', 'leadout'), one('pierce', 'pierce', 'pierce'), one('overcut', 'overcut', 'overcut'), perf('cut', 'perf-cut', 'perf-cut'), perf('skip', 'perf-skip', 'perf-skip')];
   }
+  // ---- kerf and tabs (MW.186), cut operations ----
+  function cutFields(l, i, k = null, plasma = false) {
+    const at = (x) => (k === null ? x.layers[i] : x.layers[i].more[k]);
+    const label = t('laser.undo-layer'), op = k === null ? '' : 'op-';
+    const tabs = l.tabs || { count: 0, length: TAB_LENGTH };
+    const setTabs = (key, v) => change(label, (x) => { at(x).tabs = { count: 0, length: TAB_LENGTH, ...(at(x).tabs || {}), [key]: v }; });
+    return [
+      field(t('laser.f-kerf'), num(l.kerf || 0, (n) => change(label, (x) => { at(x).kerf = n; }), { 'data-lp': op + 'kerf' })),
+      field(t('laser.f-kerfside'), sel(l.kerfSide || 'auto', KERF_SIDES.map((q) => [q, t('laser.kerf-' + q)]), (v) => change(label, (x) => { at(x).kerfSide = v; }), { 'data-lp': op + 'kerfside' })),
+      plasma ? null : field(t('laser.f-tabs'), num(tabs.count, (n) => setTabs('count', n), { 'data-lp': op + 'tabs' })),
+      plasma ? null : field(t('laser.f-tablen'), num(tabs.length, (n) => setTabs('length', n), { 'data-lp': op + 'tablen' }))];
+  }
+  // MW.186: a press on a tab takes it away; a press on a cut outline puts one there
+  function clickTab(e, cv, p, X, Y) {
+    const r = cv.getBoundingClientRect(), px = (e.clientX - r.left - cv.clientLeft) * cv.width / cv.clientWidth, py = (e.clientY - r.top - cv.clientTop) * cv.height / cv.clientHeight;
+    let hit = null;
+    for (const op of p.ops) for (const tb of op.tabs || []) { const d = Math.hypot(X(tb.x) - px, Y(tb.y) - py); if (d <= 7 && (!hit || d < hit.d)) hit = { d, tb, layer: op.layer }; }
+    if (hit) {
+      change(t('laser.undo-tabs'), (x) => {
+        x.tabAt = x.tabAt || [];
+        if (hit.tb.placed >= 0) x.tabAt.splice(hit.tb.placed, 1); else x.tabAt.push({ layer: hit.layer, at: hit.tb.at, off: true });
+        if (!x.tabAt.length) delete x.tabAt;
+      });
+      again();
+      return;
+    }
+    const job = current(), at = drawnAt(e, cv);
+    let best = null;
+    for (const o of outlines(job, ['cut'])) { const n = nearestOnLoop(o.pts, at); if (!best || n.dist < best.n.dist) best = { o, n }; }
+    if (!best || best.n.dist * view.sc > 8) return;
+    change(t('laser.undo-tabs'), (x) => {
+      x.tabAt = x.tabAt || [];
+      const back = x.tabAt.findIndex((q) => q.off && q.layer === best.o.layer && Math.hypot(q.at[0] - best.n.x, q.at[1] - best.n.y) * view.sc <= 8);
+      if (back >= 0) x.tabAt.splice(back, 1); else x.tabAt.push({ layer: best.o.layer, at: [best.n.x, best.n.y] });
+      if (!x.tabAt.length) delete x.tabAt;
+    });
+    again();
+  }
   // the closed outlines of cut and score layers, in drawing millimetres, for picking in the preview
-  function outlines(job) {
+  function outlines(job, modes = ['cut', 'score']) {
     const out = [];
     for (const sh of host.input().shapes || []) {
       const l = job.layers.find((q) => q.name === sh.layer);
-      if (!l || !layerOps(l).some((o) => o.mode === 'cut' || o.mode === 'score') || sh.closed === false) continue;
+      if (!l || !layerOps(l).some((o) => modes.includes(o.mode)) || sh.closed === false) continue;
       for (const lp of sh.loops || []) if (Array.isArray(lp) && lp.length >= 2) out.push({ layer: l.name, pts: flatten(lp, true, job.machine.tol) });
     }
     return out;
@@ -249,14 +429,21 @@ export function laserPanel(host) {
   function onContext(e, cv) {
     e.preventDefault();
     if (!view) return;
-    const r = cv.getBoundingClientRect(), px = (e.clientX - r.left) * cv.width / r.width, py = (e.clientY - r.top) * cv.height / r.height;
-    const at = { x: (px - 10) / view.sc + view.x0 + view.ox, y: (view.H - 10 - py) / view.sc + view.y0 + view.oy };
+    const at = drawnAt(e, cv);
     let best = null;
     for (const o of outlines(current())) { const n = nearestOnLoop(o.pts, at); if (!best || n.dist < best.d) best = { o, d: n.dist }; }
     if (!best || best.d * view.sc > 10) { closeMenu(); again(); return; }
     closeMenu();
     menu = { x: e.clientX, y: e.clientY, o: best.o, at };
     again();
+  }
+  /** A press on the preview → the drawing point (mm) under it. */
+  function drawnAt(e, cv) {
+    const r = cv.getBoundingClientRect(), px = (e.clientX - r.left) * cv.width / r.width, py = (e.clientY - r.top) * cv.height / r.height;
+    let m = { x: (px - 10) / view.sc + view.x0, y: (view.H - 10 - py) / view.sc + view.y0 };
+    if (view.fit) return view.fit.unmap(m);                       // MW.104: a lined-up job
+    if (view.place) m = unplacer(view.place)(m.x, m.y);           // MW.125: back to where the job was drawn
+    return { x: m.x + view.ox, y: m.y + view.oy };
   }
   // closing the menu never re-renders the panel on a pointer press: a button pressed outside it must still get its click
   const closeMenu = () => { menu = null; menuOn = false; document.removeEventListener('pointerdown', outside, true); document.querySelector('[data-lp-menunode]')?.remove(); };
@@ -265,6 +452,15 @@ export function laserPanel(host) {
     if (!menu) return null;
     const item = (what, word) => el('button', { type: 'button', role: 'menuitem', className: C.btn + ' lp-menuitem', 'data-lp-menu': what, onclick: () => chooseStart(what) }, t('laser.menu-' + word));
     if (!menuOn) { menuOn = true; setTimeout(() => { if (menuOn) document.addEventListener('pointerdown', outside, true); }, 0); }
+    if (menu.layer !== undefined) {                       // MW.180: a layer row's menu
+      const name = menu.layer, mine = ticked.has(name) ? current().layers.filter((l) => ticked.has(l.name)).map((l) => l.name) : [name];
+      const act = (what, label, fn, disabled) => el('button', { type: 'button', role: 'menuitem', className: C.btn + ' lp-menuitem', 'data-lp-menu': what, disabled, onclick: () => { closeMenu(); fn(); } }, label);
+      return el('div', { className: 'lp-menu', role: 'menu', 'aria-label': t('laser.layer-menu', { layer: name }), 'data-lp-menunode': '', style: 'left:' + Math.round(menu.x) + 'px;top:' + Math.round(menu.y) + 'px',
+        onkeydown: (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); closeMenu(); again(); } } },
+        act('only', current().layers.filter((l) => l.mode !== 'off').length === 1 && current().layers.find((l) => l.mode !== 'off').name === name && sentMem ? t('laser.only-back') : t('laser.only-this'), () => sentOnly(name), false),
+        act('copy', t('laser.copy'), () => { copyFrom(name); }, !settingsOf(current().layers.find((l) => l.name === name))),
+        act('paste', mine.length > 1 ? t('laser.paste-ticked', { n: mine.length }) : t('laser.paste'), () => pasteOn(mine), !copied));
+    }
     return el('div', { className: 'lp-menu', role: 'menu', 'aria-label': t('laser.menu-label'), 'data-lp-menunode': '', style: 'left:' + Math.round(menu.x) + 'px;top:' + Math.round(menu.y) + 'px',
       onkeydown: (ev) => { if (ev.key === 'Escape') { closeMenu(); again(); } } },
       item('start', 'start'), item('cw', 'cw'), item('ccw', 'ccw'), item('drawn', 'drawn'), item('reset', 'reset'));
@@ -461,26 +657,39 @@ export function laserPanel(host) {
           field(t('laser.f-origin'), sel(current().origin, [['job', t('laser.origin-job')], ['drawing', t('laser.origin-drawing')]], (v) => change(t('laser.undo-machine'), (x) => { x.origin = v; }), { 'data-lp': 'origin' }))),
         el('div', { className: 'lp-row' }, check(t('laser.f-air'), m.air, (v) => set('air', v), { 'data-lp': 'air' })));
     }
-    return el('details', { className: C.block + ' lp-machine', 'data-lp-machine': '' }, el('summary', {}, t('laser.h-machine')), kindRow,
+    const form = formOf(m), top = topPower(m);
+    const whyNot = (feature) => { const code = canDo(m, feature); return code ? t('laser.' + code) : ''; };
+    const gray = (feature) => { const why = whyNot(feature); return why ? { disabled: true, title: why, 'aria-describedby': 'lp-why-' + feature } : {}; };
+    const why = (feature) => (whyNot(feature) ? el('span', { className: C.note + ' lp-why', id: 'lp-why-' + feature, 'data-lp-why': feature }, whyNot(feature)) : null);
+    const pickForm = (v) => change(t('laser.undo-machine'), (x) => { if (v === 'grbl') delete x.machine.controller; else x.machine.controller = v; x.machine.sMax = FORMS[v].sMax; });
+    const ctlRow = el('div', { className: 'lp-row', 'data-lp-ctlrow': '' },
+      field(t('laser.f-controller'), sel(form.id, CONTROLLERS.map((c) => [c, t('laser.ctl-' + c)]), pickForm, { 'data-lp': 'controller' })),
+      el('span', { className: C.note, 'data-lp': 'ctl-max' }, t('laser.ctl-max', { v: top.word, range: top.range })));
+    const linesRow = el('div', { className: 'lp-row', 'data-lp-linesrow': '' },
+      field(t('laser.f-startlines'), el('textarea', { className: C.input, rows: 2, spellcheck: false, maxLength: 800, onchange: (e) => set('startLines', e.target.value), 'data-lp': 'startlines' }, m.startLines || '')),
+      field(t('laser.f-endlines'), el('textarea', { className: C.input, rows: 2, spellcheck: false, maxLength: 800, onchange: (e) => set('endLines', e.target.value), 'data-lp': 'endlines' }, m.endLines || '')));
+    return el('details', { className: C.block + ' lp-machine', 'data-lp-machine': '' }, el('summary', {}, t('laser.h-machine')), kindRow, ctlRow,
       el('div', { className: 'lp-row' },
-        field(t('laser.f-smax'), num(m.sMax, (v) => set('sMax', v), { 'data-lp': 'smax' })),
+        field(form.id === 'grbl' ? t('laser.f-smax') : t('laser.f-smax-form'), num(form.editable ? m.sMax : 1, (v) => set('sMax', v), { 'data-lp': 'smax', disabled: !form.editable })),
         field(t('laser.f-rapid'), num(m.rapid, (v) => set('rapid', v), { 'data-lp': 'rapid' })),
         field(t('laser.f-bedw'), num(m.bedW, (v) => set('bedW', v), { 'data-lp': 'bedw' })),
         field(t('laser.f-bedh'), num(m.bedH, (v) => set('bedH', v), { 'data-lp': 'bedh' })),
-        field(t('laser.f-framepower'), num(m.framePower, (v) => set('framePower', v), { 'data-lp': 'framepower' })),
+        field(t('laser.f-framepower'), num(m.framePower, (v) => set('framePower', v), { 'data-lp': 'framepower', ...gray('frame') })),
         field(t('laser.f-origin'), sel(current().origin, [['job', t('laser.origin-job')], ['drawing', t('laser.origin-drawing')]], (v) => change(t('laser.undo-machine'), (x) => { x.origin = v; }), { 'data-lp': 'origin' }))),
       el('div', { className: 'lp-row' },
-        check(t('laser.f-dynamic'), m.dynamic, (v) => set('dynamic', v), { 'data-lp': 'dynamic' }),
-        check(t('laser.f-lasermode'), m.setLaserMode, (v) => set('setLaserMode', v), { 'data-lp': 'lasermode' }),
+        check(t('laser.f-dynamic'), m.dynamic && !whyNot('dynamic'), (v) => set('dynamic', v), { 'data-lp': 'dynamic', ...gray('dynamic') }),
+        check(t('laser.f-lasermode'), m.setLaserMode && !whyNot('lasermode'), (v) => set('setLaserMode', v), { 'data-lp': 'lasermode', ...gray('lasermode') }),
         check(t('laser.f-air'), m.air, (v) => set('air', v), { 'data-lp': 'air' }),
         check(t('laser.f-zaxis'), m.zAxis, (v) => change(t('laser.undo-machine'), (x) => { if (v) x.machine.zAxis = true; else delete x.machine.zAxis; }), { 'data-lp': 'zaxis' })),
+      el('div', { className: 'lp-row' }, why('dynamic'), why('lasermode'), why('frame')),
+      linesRow,
       m.zAxis ? el('div', { className: 'lp-row', 'data-lp-zrow': '' },
         field(t('laser.f-zfeed'), num(m.zFeed ?? 300, (v) => set('zFeed', v), { 'data-lp': 'zfeed' })),
         field(t('laser.f-zmin'), num(m.zMin ?? -50, (v) => set('zMin', v), { 'data-lp': 'zmin' })),
         field(t('laser.f-zmax'), num(m.zMax ?? 50, (v) => set('zMax', v), { 'data-lp': 'zmax' }))) : null,
       m.zAxis ? note(t('laser.z-note'), { 'data-lp-znote': '' }) : null,
       ...rotaryBlock(m),
-      note(t('laser.machine-note')));
+      note(t(form.id === 'grbl' ? 'laser.machine-note' : 'laser.machine-note-' + form.id), { 'data-lp': 'machine-note' }));
   }
 
   // ---- plasma cutter (MW.99): heights, times, touch-off, a side view, starting values by sheet thickness ----
@@ -529,7 +738,427 @@ export function laserPanel(host) {
       to.on ? note(t('laser.plasma-touch-note'), { 'data-lp-touchnote': '' }) : null);
   }
 
+  // ---- bed photo (MW.125): a picture of the bed, straightened from four clicked corners, under the preview; the job is placed on it ----
+  const BED_KEY = 'cc-laser-bedphoto';
+  const MAX_PHOTO = 4000;                                 // a camera picture is read at most this large (the straightened one is ≤ 2000)
+  const bp = { img: null, pw: 0, ph: 0, data: null, clicks: [], corners: null, kept: false, on: true, strength: 60, msg: '', flat: null, load: 0 };
+  const readCorners = () => { try { const v = JSON.parse(globalThis.localStorage?.getItem(BED_KEY) || 'null'); return v && Array.isArray(v.pts) ? v : null; } catch { return null; } };
+  const keepCorners = () => { try { globalThis.localStorage?.setItem(BED_KEY, JSON.stringify({ v: 1, pw: bp.pw, ph: bp.ph, pts: bp.corners })); } catch { /* private window: they last while the panel does */ } };
+  const bedSize = (job) => (job.machine.bedW > 0 && job.machine.bedH > 0 ? [job.machine.bedW, job.machine.bedH] : null);
+  const inPicture = (shares) => shares.map(([x, y]) => [x * bp.pw, y * bp.ph]);
+  async function loadPhoto(file) {
+    const turn = ++bp.load;                               // only the last chosen picture counts
+    let bmp = null;
+    try { bmp = await createImageBitmap(file); } catch { /* not a picture */ }
+    if (turn !== bp.load) return;
+    if (!bmp || !(bmp.width > 1) || !(bmp.height > 1)) { bp.msg = t('laser.bed-err-file'); again(); return; }
+    const k = Math.min(1, MAX_PHOTO / Math.max(bmp.width, bmp.height));
+    const img = el('canvas', { width: Math.max(1, Math.round(bmp.width * k)), height: Math.max(1, Math.round(bmp.height * k)) });
+    img.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0, img.width, img.height);
+    Object.assign(bp, { img, pw: bmp.width, ph: bmp.height, data: null, clicks: [], corners: null, kept: false, on: true, msg: '', flat: null });
+    bmp.close?.();
+    const was = readCorners();
+    if (was && was.pw === bp.pw && was.ph === bp.ph && was.pts.length === 4 && was.pts.every((q) => Array.isArray(q) && q.every((v) => v >= 0 && v <= 1)) && !quadProblem(inPicture(was.pts))) { bp.corners = was.pts; bp.kept = true; }
+    again();
+  }
+  function clickCorner(x, y) {                            // shares of the picture's width and height
+    if (!bp.img || bp.corners) return;
+    bp.msg = '';
+    bp.clicks.push([Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))]);
+    if (bp.clicks.length === 4) {
+      const r = cornersOrder(inPicture(bp.clicks));
+      if (!r.ok) bp.msg = t('laser.bed-err-' + (r.error === 'crossed' ? 'crossed' : 'line'));
+      else { bp.corners = r.pts.map(([px, py]) => [px / bp.pw, py / bp.ph]); bp.kept = false; keepCorners(); }
+      bp.clicks = [];
+    }
+    again();
+  }
+  /** The straightened picture of this bed (a canvas), or null while there is none. */
+  function flatPhoto(job) {
+    const bed = bedSize(job);
+    if (!bp.img || !bp.corners || !bed || job.machine.rotary) return null;
+    const key = JSON.stringify([bp.corners, bed]);
+    if (bp.flat?.key !== key) {
+      if (!bp.data) bp.data = bp.img.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, bp.img.width, bp.img.height);
+      const h = homography(bp.corners.map(([x, y]) => [x * bp.img.width, y * bp.img.height]), bedCorners(bed[0], bed[1]));
+      const r = h.ok ? rectify(bp.data, h.H, bed[0], bed[1], 4) : null;
+      let cv = null;
+      if (r) { cv = el('canvas', { width: r.width, height: r.height }); const x = cv.getContext('2d'), d = x.createImageData(r.width, r.height); d.data.set(r.data); x.putImageData(d, 0, 0); }
+      bp.flat = { key, cv };
+    }
+    return bp.flat.cv;
+  }
+  function cornerCanvas() {
+    const W = 640, H = Math.max(1, Math.round(W * bp.ph / bp.pw));
+    const cv = el('canvas', { width: W, height: H, className: 'lp-bedcanvas' + (bp.corners ? '' : ' lp-pick'), 'data-lp-bedpic': '', role: 'img', 'aria-label': t('laser.bed-photo-label') });
+    const ctx = cv.getContext?.('2d');
+    if (ctx) {
+      ctx.drawImage(bp.img, 0, 0, W, H);
+      const dots = bp.corners || bp.clicks;
+      ctx.lineWidth = 2; ctx.font = 'bold 15px sans-serif';
+      if (bp.corners) {
+        ctx.strokeStyle = '#ffd400'; ctx.beginPath();
+        dots.forEach(([x, y], i) => { if (i) ctx.lineTo(x * W, y * H); else ctx.moveTo(x * W, y * H); });
+        ctx.closePath(); ctx.stroke();
+      }
+      dots.forEach(([x, y], i) => {
+        ctx.fillStyle = '#ffd400'; ctx.strokeStyle = '#000';
+        ctx.beginPath(); ctx.arc(x * W, y * H, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        if (bp.corners && i === 0) {                      // the origin
+          const tx = Math.min(W - 16, Math.max(4, x * W + 8)), ty = Math.min(H - 4, Math.max(16, y * H - 8));
+          ctx.lineWidth = 4; ctx.strokeText('O', tx, ty); ctx.fillText('O', tx, ty); ctx.lineWidth = 2;
+        }
+      });
+    }
+    cv.addEventListener('click', (e) => { const r = cv.getBoundingClientRect(); if (r.width > 0) clickCorner((e.clientX - r.left - cv.clientLeft) / cv.clientWidth, (e.clientY - r.top - cv.clientTop) / cv.clientHeight); });
+    return cv;
+  }
+  const setPlace = (next) => change(t('laser.undo-place'), (x) => { if (next) x.place = next; else delete x.place; });
+  const placeOf = (job) => job.place || { dx: 0, dy: 0, turn: 0 };
+  function placeRows(job) {
+    const at = placeOf(job);
+    const one = (k, word, attr) => field(t('laser.f-' + word), num(at[k], (v) => setPlace({ ...at, [k]: k === 'turn' ? v % 360 : v }), { 'data-lp': attr }));
+    return el('div', { className: 'lp-row', 'data-lp-place': '' },
+      one('dx', 'place-dx', 'place-dx'), one('dy', 'place-dy', 'place-dy'), one('turn', 'place-turn', 'place-turn'),
+      btn(t('laser.place-reset'), () => setPlace(null), { 'data-lp': 'place-reset', disabled: !job.place }));
+  }
+  function bedBlock() {
+    const { job } = planNow();
+    const rot = !!job.machine.rotary, bed = bedSize(job);
+    if (tg.on || (rot && !job.place)) return null;
+    const out = [head(t('laser.h-bed'))];
+    if (!rot) {
+      const fileIn = el('input', { type: 'file', accept: 'image/*', hidden: true, 'data-lp': 'bed-file', onchange: (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) loadPhoto(f); } });
+      out.push(note(t('laser.bed-intro')),
+        el('div', { className: 'lp-row' }, btn(t('laser.bed-choose'), () => fileIn.click(), { 'data-lp': 'bed-choose' }), fileIn,
+          bp.img ? btn(t('laser.bed-remove'), () => { bp.load++; Object.assign(bp, { img: null, data: null, flat: null, corners: null, clicks: [], msg: '' }); again(); }, { 'data-lp': 'bed-remove' }) : null),
+        note(t('laser.bed-private'), { 'data-lp-bedprivate': '' }),
+        note(t('laser.bed-honest'), { 'data-lp-bedhonest': '' }));
+      if (bp.msg) out.push(note(bp.msg, { className: C.note + ' lp-warn', role: 'status', 'data-lp-bedmsg': '' }));
+      if (bp.img) {
+        if (!bp.corners) out.push(note(t('laser.bed-click', { n: bp.clicks.length }), { role: 'status', 'data-lp-bedclick': '' }));
+        out.push(cornerCanvas());
+        if (bp.corners) {
+          if (bp.kept) out.push(note(t('laser.bed-kept'), { 'data-lp-bedkept': '' }));
+          out.push(note(t('laser.bed-origin'), { 'data-lp-bedorigin': '' }),
+            el('div', { className: 'lp-row' },
+              btn(t('laser.bed-next-origin'), () => { bp.corners = [...bp.corners.slice(1), bp.corners[0]]; keepCorners(); again(); }, { 'data-lp': 'bed-next-origin' }),
+              btn(t('laser.bed-again'), () => { bp.corners = null; bp.clicks = []; bp.kept = false; again(); }, { 'data-lp': 'bed-again' })));
+          if (!bed) out.push(note(t('laser.bed-need-size'), { className: C.note + ' lp-warn', 'data-lp-bedsize': '' }));
+          else out.push(el('div', { className: 'lp-row' },
+            check(t('laser.bed-show'), bp.on, (v) => { bp.on = v; again(); }, { 'data-lp': 'bed-on' }),
+            field(t('laser.bed-strength'), el('input', { type: 'range', min: 5, max: 100, step: 5, value: String(bp.strength), 'data-lp': 'bed-strength', oninput: (e) => { bp.strength = Number(e.target.value); redraw?.(); } }))),
+            bp.on ? note(t('laser.bed-drag'), { 'data-lp-beddrag': '' }) : null);
+        }
+      }
+    }
+    if (job.place || (bp.on && flatPhoto(job))) out.push(placeRows(job));
+    if (job.place) out.push(note(t('laser.place-note'), { 'data-lp-placenote': '' }));
+    return el('div', { className: C.block, 'data-lp-bed': '' }, ...out.filter(Boolean));
+  }
+  const offBed = (p) => p.warnings.some((w) => w.code === 'out-of-bed' && w.placed);        // MW.125: a job placed off the bed stops save, frame and send
+
+  // ---- cut check (MW.143): the cut layers against limits the person types; rule sets stay in this browser, nothing is fetched ----
+  const RULES_KEY = 'cc-laser-rules';
+  const ck = { found: null, stats: null, key: '', sel: -1, msg: '', mem: null };
+  function ruleStore() {
+    let v = null;
+    try { v = JSON.parse(globalThis.localStorage?.getItem(RULES_KEY) || 'null'); } catch { v = null; }
+    v = v || ck.mem;
+    const sets = Array.isArray(v?.sets) ? v.sets.map(cleanRules).filter((q) => q.name) : [];
+    return { sets, chosen: sets.some((q) => q.name === v?.chosen) ? v.chosen : sets[0]?.name || '' };
+  }
+  function keepRules(sets, chosen) {
+    ck.mem = { v: 1, sets, chosen };
+    try { globalThis.localStorage?.setItem(RULES_KEY, JSON.stringify(ck.mem)); } catch { /* private window: they last while the panel does */ }
+  }
+  const setNow = () => { const r = ruleStore(); return r.sets.find((q) => q.name === r.chosen) || null; };
+  const checkKey = () => keyOf(current()) + '|' + JSON.stringify(setNow());
+  function dropFindings() {
+    if (ck.found) host.mark?.(null);
+    ck.found = null; ck.stats = null; ck.sel = -1; ck.msg = '';
+  }
+  const freeName = (sets, base) => { let name = base; for (let n = 2; sets.some((q) => q.name === name); n++) name = base.slice(0, 74) + ' (' + n + ')'; return name; };
+  const mm3 = (v) => String(Math.round(v * 1000) / 1000);
+  const kindRow = (f) => [t('laser.ck-kind-' + f.code), f.value === null || f.code === 'nested-deep' ? '–' : mm3(f.value), f.limit === null ? '–' : mm3(f.limit), f.layer];
+  function runCheck() {
+    dropFindings();
+    const set = setNow(), job = current();
+    if (!set) { ck.msg = t('laser.ck-need-set'); ck.key = checkKey(); again(); return; }
+    if (!cutLayers(job.layers).size) { ck.msg = t('laser.ck-no-cut'); ck.key = checkKey(); again(); return; }
+    const r = cutCheck(host.input(), set, { layers: job.layers });
+    ck.found = r.findings; ck.stats = r.stats; ck.key = checkKey();
+    host.print?.(r.findings.length ? t('laser.ck-found', { n: r.findings.length + r.stats.more }) : t('laser.ck-clear', { n: r.stats.outlines }));
+    again();
+  }
+  function saveCsv() {
+    if (!ck.found?.length) return;
+    const rows = [[t('laser.ck-col-kind'), t('laser.ck-col-value'), t('laser.ck-col-limit'), t('laser.col-layer'), 'X (mm)', 'Y (mm)'], ...ck.found.map((f) => [...kindRow(f), mm3(f.at[0]), mm3(f.at[1])])];
+    host.download(host.fileName() + '-cut-check.csv', '﻿' + toCsv(rows), 'text/csv');
+    host.print?.(t('laser.ck-csv-saved', { n: ck.found.length }));
+  }
+  function loadRules(text) {
+    const r = rulesFromFile(text);
+    if (!r.ok) { dropFindings(); ck.msg = t('laser.ck-err-' + r.error); ck.key = checkKey(); again(); return; }
+    const { sets } = ruleStore();
+    let last = '';
+    for (const q of r.sets) { last = freeName(sets, q.name); sets.push({ ...q, name: last }); }
+    keepRules(sets, last);
+    dropFindings(); ck.msg = t('laser.ck-loaded', { name: last }); ck.key = checkKey();
+    again();
+  }
+  /** The found place close up: the cut outlines, a red box round it and a ring at each spot. */
+  function checkView() {
+    const W = 640, H = 360;
+    const cv = el('canvas', { width: W, height: H, className: 'lp-canvas', 'data-lp-ckview': '', role: 'img', 'aria-label': t('laser.ck-view') });
+    const ctx = cv.getContext?.('2d');
+    if (!ctx) return cv;
+    const job = current(), cut = cutLayers(job.layers);
+    const lines = [];
+    let all = null;
+    for (const sh of host.input().shapes || []) {
+      if (!cut.has(sh.layer)) continue;
+      for (const lp of sh.loops || []) {
+        if (!Array.isArray(lp) || lp.length < 2) continue;
+        const closed = sh.closed !== false, pts = flatten(lp, closed, 0.01);
+        lines.push({ pts, closed });
+        for (const p of pts) all = all ? { x0: Math.min(all.x0, p.x), y0: Math.min(all.y0, p.y), x1: Math.max(all.x1, p.x), y1: Math.max(all.y1, p.y) } : { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+      }
+    }
+    const f = ck.found[ck.sel] || null;
+    let b = all;
+    if (f) {
+      const pad = Math.max((f.box.x1 - f.box.x0) * 0.4, (f.box.y1 - f.box.y0) * 0.4, (f.limit || 0) * 3, 3);
+      b = { x0: f.box.x0 - pad, y0: f.box.y0 - pad, x1: f.box.x1 + pad, y1: f.box.y1 + pad };
+    }
+    if (!b) return cv;
+    const sc = Math.min((W - 20) / Math.max(b.x1 - b.x0, 1e-6), (H - 20) / Math.max(b.y1 - b.y0, 1e-6));
+    const X = (x) => W / 2 + (x - (b.x0 + b.x1) / 2) * sc, Y = (y) => H / 2 - (y - (b.y0 + b.y1) / 2) * sc;
+    ctx.strokeStyle = '#7a808a'; ctx.lineWidth = 1.5;
+    for (const l of lines) { ctx.beginPath(); l.pts.forEach((p, i) => { if (i) ctx.lineTo(X(p.x), Y(p.y)); else ctx.moveTo(X(p.x), Y(p.y)); }); if (l.closed) ctx.closePath(); ctx.stroke(); }
+    ctx.strokeStyle = '#d40000'; ctx.lineWidth = 2;
+    for (const g of f ? [f] : ck.found) {
+      if (f) { ctx.setLineDash([6, 4]); ctx.strokeRect(X(g.box.x0) - 5, Y(g.box.y1) - 5, (g.box.x1 - g.box.x0) * sc + 10, (g.box.y1 - g.box.y0) * sc + 10); ctx.setLineDash([]); }
+      for (const [x, y] of g.places) { ctx.beginPath(); ctx.arc(X(x), Y(y), f ? 11 : 7, 0, Math.PI * 2); ctx.stroke(); }
+    }
+    return cv;
+  }
+  function checkResults() {
+    const out = [];
+    if (ck.msg) out.push(note(ck.msg, { role: 'status', 'data-lp-ckmsg': '' }));
+    if (!ck.found) return out;
+    const st = ck.stats, set = setNow();
+    out.push(note(ck.found.length ? t('laser.ck-found', { n: ck.found.length + st.more }) : t('laser.ck-clear', { n: st.outlines }), { role: 'status', 'data-lp-cksummary': '' }));
+    if (set && !LIMITS.some((k) => set[k] !== undefined)) out.push(note(t('laser.ck-no-limits'), { className: C.note + ' lp-warn', 'data-lp-cknolimits': '' }));
+    if (st.skipped.length) out.push(note(t('laser.ck-skipped', { names: st.skipped.map((k) => t('laser.ck-f-' + k)).join(', ') }), { className: C.note + ' lp-warn', 'data-lp-ckskipped': '' }));
+    if (st.more) out.push(note(t('laser.ck-more', { n: st.more }), { className: C.note + ' lp-warn' }));
+    if (!ck.found.length) return out;
+    const choose = (i) => { ck.sel = i; host.mark?.({ box: ck.found[i].box, places: ck.found[i].places }); again(); };
+    out.push(el('div', { className: 'lp-wrap lp-ck-list' }, el('table', { className: C.table, 'data-lp-cklist': '' },
+      el('thead', {}, el('tr', {}, ...[t('laser.ck-col-kind'), t('laser.ck-col-value'), t('laser.ck-col-limit'), t('laser.col-layer')].map((h, i) => el('th', { scope: 'col', className: i === 1 || i === 2 ? 'n' : '' }, h)))),
+      el('tbody', {}, ...ck.found.map((f, i) => {
+        const [kind, value, limit, layer] = kindRow(f);
+        return el('tr', { className: i === ck.sel ? 'lp-ck-sel' : '', 'data-lp-finding': f.code, onclick: () => choose(i) },
+          el('td', {}, el('button', { type: 'button', className: 'lp-ck-go btn-link-cc', 'data-lp': 'ck-row-' + i, 'aria-pressed': String(i === ck.sel) }, kind)),
+          td(value, true), td(limit, true), td(layer));
+      })))), checkView());
+    return out;
+  }
+  function checkBlock() {
+    if (ck.key && ck.key !== checkKey()) { const had = !!ck.found; dropFindings(); ck.key = ''; if (had) ck.msg = t('laser.ck-stale'); }
+    const { sets, chosen } = ruleStore();
+    const set = sets.find((q) => q.name === chosen) || null;
+    const results = el('div', { 'data-lp-ckresults': '' }, ...checkResults());
+    const csv = btn(t('laser.ck-csv'), saveCsv, { 'data-lp': 'ck-csv', disabled: !ck.found?.length });
+    // typing a limit must not redraw the panel: the button pressed next has to get its click
+    const edit = (change) => {
+      const r = ruleStore(), i = r.sets.findIndex((q) => q.name === r.chosen);
+      if (i < 0) return;
+      const next = { ...r.sets[i] };
+      change(next, r.sets);
+      r.sets[i] = cleanRules(next);
+      keepRules(r.sets, r.sets[i].name);
+      dropFindings(); ck.key = ''; results.replaceChildren(); csv.disabled = true;
+    };
+    const text = (value, key, onchange, attrs = {}) => el('input', { type: 'text', className: C.input, value, 'data-lp': 'ck-' + key, onchange: (e) => onchange(e.target), ...attrs });
+    const fileIn = el('input', { type: 'file', accept: '.json,application/json', hidden: true, 'data-lp': 'ck-file', onchange: async (e) => {
+      const f = e.target.files?.[0]; e.target.value = '';
+      if (!f) return;
+      let body = '';
+      try { body = await f.text(); } catch { body = ''; }
+      loadRules(body);
+    } });
+    const out = [head(t('laser.ck-title')), note(t('laser.ck-intro')),
+      el('div', { className: 'lp-row' },
+        sets.length ? field(t('laser.ck-set'), sel(chosen, sets.map((q) => [q.name, q.name]), (v) => { keepRules(ruleStore().sets, v); dropFindings(); ck.key = ''; again(); }, { 'data-lp': 'ck-set' })) : null,
+        btn(t('laser.ck-new'), () => { const r = ruleStore(), name = freeName(r.sets, t('laser.ck-new-name')); keepRules([...r.sets, { name }], name); dropFindings(); ck.key = ''; again(); }, { 'data-lp': 'ck-new' }),
+        set ? btn(t('laser.ck-delete'), async () => { if (!(await host.confirm(t('laser.ck-delete-ask', { name: set.name })))) return; keepRules(ruleStore().sets.filter((q) => q.name !== set.name), ''); dropFindings(); ck.key = ''; again(); }, { 'data-lp': 'ck-delete' }) : null,
+        set ? btn(t('laser.ck-save-file'), () => host.download((set.name.replace(/[\\/:*?"<>|]+/g, '-') || 'cut') + '-cut-rules.json', rulesToFile([setNow()]), 'application/json'), { 'data-lp': 'ck-save' }) : null,
+        btn(t('laser.ck-load-file'), () => fileIn.click(), { 'data-lp': 'ck-load' }), fileIn)];
+    if (set) {
+      const shown = (v) => (v === undefined ? '' : String(typeof v === 'object' ? v.xT : v));
+      const read = (input) => { const s = input.value.trim().replace(',', '.'); if (!s) return null; const n = Number(s); return Number.isFinite(n) && n > 0 ? n : NaN; };
+      const hints = {};
+      const hint = () => { const q = setNow(); for (const k of LIMITS) { const v = limitMm(q, k); hints[k].textContent = q && typeof q[k] === 'object' ? (v === null ? t('laser.ck-need-thickness') : t('laser.ck-is', { v: mm3(v) })) : ''; } };
+      const number = (value, key, put) => text(value, key, (input) => {
+        const n = read(input);
+        if (Number.isNaN(n)) { input.value = shown(setNow()?.[key]); return; }
+        edit((q) => put(q, n)); hint();
+      }, { inputMode: 'decimal', className: C.input + ' lp-num' });
+      const rows = LIMITS.map((k) => {
+        const times = el('input', { type: 'checkbox', checked: typeof set[k] === 'object', 'data-lp': 'ck-xt-' + k, 'aria-label': t('laser.ck-f-' + k) + ': ' + t('laser.ck-xt'), onchange: (e) => {
+          edit((q) => { const n = Number(shown(q[k])); if (n > 0) q[k] = e.target.checked ? { xT: n } : n; });
+          hint();
+        } });
+        hints[k] = el('span', { className: 'lp-ck-hint', 'data-lp-ckhint': k });
+        return el('div', { className: 'lp-row lp-ck-limit' },
+          field(t('laser.ck-f-' + k), number(shown(set[k]), k, (q, n) => { if (n === null) delete q[k]; else q[k] = times.checked ? { xT: n } : n; })),
+          el('label', { className: 'lp-check' }, times, el('span', {}, t('laser.ck-xt'))),
+          hints[k]);
+      });
+      out.push(el('div', { className: 'lp-row' },
+        field(t('laser.ck-name'), text(set.name, 'name', (input) => {
+          const name = input.value.trim().slice(0, 80), r = ruleStore();
+          if (!name || r.sets.some((q) => q.name === name && q.name !== r.chosen)) { input.value = r.chosen; host.print?.(t('laser.p-name-taken')); return; }
+          edit((q) => { q.name = name; });
+          const o = input.closest('[data-lp-check]')?.querySelector('[data-lp="ck-set"]')?.selectedOptions[0];
+          if (o) { o.value = name; o.textContent = name; }
+        }, { maxLength: 80 })),
+        field(t('laser.ck-thickness'), number(set.thickness === undefined ? '' : String(set.thickness), 'thickness', (q, n) => { if (n === null) delete q.thickness; else q.thickness = n; }))),
+        el('div', { className: 'lp-ck-limits' }, ...rows), note(t('laser.ck-blank')));
+      hint();
+    }
+    out.push(el('div', { className: 'lp-row' },
+      el('button', { type: 'button', className: C.primary, onclick: runCheck, 'data-lp': 'ck-run' }, t('laser.ck-run')),
+      csv), results);
+    return el('div', { className: C.block, 'data-lp-check': '' }, ...out.filter(Boolean));
+  }
+
+  // ---- line up with a print (MW.104): two marks of the drawing and where they lie on the machine ----
+  const PICK_PX = 8;                                      // how near a press on the preview must be to a point of the drawing
+  const noMarks = () => [[null, null], [null, null]];
+  const rg = { a: noMarks(), b: [['', ''], ['', '']], scale: false, had: false, pick: -1, msg: '', open: null };
+  const forgetMarks = () => Object.assign(rg, { a: noMarks(), b: [['', ''], ['', '']], scale: false, had: false, pick: -1, msg: '', open: null });
+  const readNum = (v) => { const s = String(v).trim().replace(',', '.'); const n = Number(s); return s !== '' && Number.isFinite(n) ? n : null; };
+  const placesNow = () => { const v = rg.b.map((q) => q.map(readNum)); return v.every((q) => q.every((n) => n !== null)) ? { b1: v[0], b2: v[1] } : null; };
+  const unitMm = () => host.input().mmPer || 1;           // millimetres per drawing unit
+  const drawnShown = (v) => (v === null ? '' : String(Math.round(v / unitMm() * 1e9) / 1e9));
+  const markComplete = (q) => q[0] !== null && q[1] !== null;
+  function syncMarks(job) {                               // the job is the truth: an undo or a load changes the fields too
+    if (job.register) { rg.a = [job.register.a1.slice(), job.register.a2.slice()]; rg.scale = job.register.scale; rg.had = true; }
+    else if (rg.had) { rg.a = noMarks(); rg.had = false; }
+  }
+  function setDrawn(i, x, y) {
+    syncMarks(current());
+    const next = rg.a.map((q) => q.slice());
+    next[i] = [x, y];
+    rg.a = next; rg.msg = '';
+    if (next.every(markComplete)) change(t('laser.undo-register'), (j) => { j.register = { a1: next[0], a2: next[1], scale: rg.scale }; });
+    else if (current().register) { rg.had = false; change(t('laser.undo-register'), (j) => { delete j.register; }); }
+    again();
+  }
+  /** A drawing point → where the preview has it (machine mm). */
+  const shownAt = (p) => (q) => (p.register ? p.register.map(q) : p.place ? placer(p.place)(q.x - p.origin.x, q.y - p.origin.y) : { x: q.x - p.origin.x, y: q.y - p.origin.y });
+  function pickMark(e, cv) {
+    if (rg.pick < 0 || !view) return;
+    const at = drawnAt(e, cv), found = nearestPoint(markPoints(host.input().shapes), at, PICK_PX * (cv.width / (cv.getBoundingClientRect().width || cv.width)) / view.sc / (view.fit ? view.fit.s : 1));
+    if (!found) { rg.msg = t('laser.reg-nothing'); again(); return; }
+    const i = rg.pick;
+    rg.pick = -1;
+    setDrawn(i, found.x, found.y);
+  }
+  async function readPlace(i) {
+    const r = await link.readWork();
+    if (r.ok) { rg.b[i] = [String(Math.round(r.x * 1000) / 1000), String(Math.round(r.y * 1000) / 1000)]; rg.msg = ''; }
+    else rg.msg = t('laser.reg-err-' + r.error);
+    again();
+  }
+  /** MW.104 (hosts with drawMarks only): two crosses outside opposite corners of the job, on a layer that is not sent; they become marks 1 and 2, all one undo step. */
+  function addMarks() {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const sent = new Set(planNow().job.layers.filter((l) => l.mode !== 'off').map((l) => l.name));      // the job's box: the layers that are sent (the marks' own layer is not)
+    for (const sh of (host.input().shapes || []).filter((q) => sent.has(q.layer))) for (const path of sh.loops || []) for (const q of path) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
+    if (!(x1 >= x0)) { rg.msg = t('laser.reg-add-none'); again(); return; }
+    const at = markPlaces({ x0, y0, x1, y1 });
+    syncMarks(current());
+    rg.a = at.map((q) => q.slice()); rg.msg = '';
+    host.drawMarks(at, 6, (layer) => change(t('laser.undo-register'), (j) => {
+      const l = j.layers.find((q) => q.name === layer);
+      if (l) l.mode = 'off'; else j.layers.push(newLayer(layer, 'off'));
+      j.register = { a1: at[0], a2: at[1], scale: rg.scale };
+      rg.msg = t('laser.reg-added', { layer });
+    }));
+    again();
+  }
+  function registerBlock() {
+    if (tg.on) return null;
+    const { job, plan: p } = planNow();
+    syncMarks(job);
+    const rot = !!job.machine.rotary;
+    const clear = btn(t('laser.reg-clear'), () => { const had = !!current().register; forgetMarks(); rg.open = true; if (had) change(t('laser.undo-register'), (j) => { delete j.register; }); again(); }, { 'data-lp': 'reg-clear' });
+    const out = [el('summary', {}, t('laser.h-register'))];
+    if (rot) out.push(note(t('laser.reg-no-rotary'), { 'data-lp-regrotary': '' }), job.register ? el('div', { className: 'lp-row' }, clear) : null);
+    else {
+      out.push(note(t('laser.reg-intro')));
+      const input = (value, key, label, onchange) => field(label, el('input', { type: 'text', inputMode: 'decimal', className: C.input + ' lp-num', value, 'data-lp': key, onchange: (e) => onchange(e.target.value) }));
+      for (let i = 0; i < 2; i++) {
+        const n = i + 1, a = rg.a[i];
+        const drawn = (k, axis) => input(drawnShown(a[k]), 'reg-a' + n + axis, t('laser.reg-drawn-' + axis, { n }), (v) => {
+          const typed = readNum(v), next = rg.a[i].slice();
+          next[k] = typed === null ? null : typed * unitMm();
+          setDrawn(i, next[0], next[1]);
+        });
+        const place = (k, axis) => input(rg.b[i][k], 'reg-b' + n + axis, t('laser.reg-place-' + axis, { n }), (v) => { rg.b[i][k] = readNum(v) === null ? '' : v.trim(); rg.msg = ''; again(); });
+        out.push(el('div', { className: 'lp-regmark', 'data-lp-regmark': String(n) }, el('div', { className: 'lp-row' },
+          btn(t('laser.reg-pick', { n }), () => { rg.pick = rg.pick === i ? -1 : i; rg.msg = ''; again(); }, { 'data-lp': 'reg-pick' + n, 'aria-pressed': String(rg.pick === i), className: rg.pick === i ? C.primary : C.btn }),
+          drawn(0, 'x'), drawn(1, 'y')), el('div', { className: 'lp-row' }, place(0, 'x'), place(1, 'y'),
+          btn(t('laser.reg-read'), () => readPlace(i), { 'data-lp': 'reg-read' + n, disabled: !link.state.connected || link.state.running, 'aria-label': t('laser.reg-read') + ': ' + t('laser.reg-pick', { n }) }))));
+      }
+      if (rg.pick >= 0) out.push(note(t(p.ops.length ? 'laser.reg-click' : 'laser.reg-no-preview', { n: rg.pick + 1 }), { role: 'status', 'data-lp-regclick': '' }));
+      if (rg.msg) out.push(note(rg.msg, { className: C.note + ' lp-warn', role: 'status', 'data-lp-regmsg': '' }));
+      const f = p.register;
+      if (f) {
+        const two = (v) => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2);
+        out.push(note(t('laser.reg-result', { angle: two(f.angle), drawn: two(f.drawn), measured: two(f.measured), percent: (f.percent > 0.005 ? '+' : '') + two(f.percent) }), { role: 'status', 'data-lp-regresult': '' }));
+      }
+      out.push(el('div', { className: 'lp-row' },
+        check(t('laser.reg-scale'), rg.scale, (v) => { rg.scale = v; if (current().register) change(t('laser.undo-register'), (j) => { j.register.scale = v; }); again(); }, { 'data-lp': 'reg-scale' }),
+        host.drawMarks ? btn(t('laser.reg-add'), addMarks, { 'data-lp': 'reg-add' }) : null,
+        clear));
+      if (f) out.push(note(t('laser.reg-overrides'), { 'data-lp-regover': '' }));
+      out.push(note(t('laser.reg-zero'), { 'data-lp-regzero': '' }));
+    }
+    return el('details', { className: C.block + ' lp-register', 'data-lp-register': '', open: (rg.open ?? !!job.register) || undefined, ontoggle: (e) => { if (e.target.isConnected) rg.open = e.target.open; } }, ...out.filter(Boolean));
+  }
+  /** The drawing behind the job (marks may lie on a layer that is not burnt) and the two marks on top. */
+  function drawMarks(ctx, p, X, Y) {
+    const at = shownAt(p);
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(138,143,152,0.7)';
+    for (const sh of host.input().shapes || []) for (const lp of sh.loops || []) {
+      if (!Array.isArray(lp) || lp.length < 2) continue;
+      ctx.beginPath();
+      flatten(lp, sh.closed !== false, 0.1).forEach((q, i) => { const m = at(q); if (i) ctx.lineTo(X(m.x), Y(m.y)); else ctx.moveTo(X(m.x), Y(m.y)); });
+      if (sh.closed !== false) ctx.closePath();
+      ctx.stroke();
+    }
+  }
+  function drawMarkSigns(ctx, p, X, Y) {
+    const at = shownAt(p);
+    ctx.strokeStyle = '#d40000'; ctx.fillStyle = '#d40000'; ctx.lineWidth = 1.5; ctx.font = 'bold 13px sans-serif';
+    rg.a.forEach((a, i) => {
+      if (!markComplete(a)) return;
+      const m = at({ x: a[0], y: a[1] }), x = X(m.x), y = Y(m.y);
+      ctx.beginPath(); ctx.moveTo(x - 8, y); ctx.lineTo(x + 8, y); ctx.moveTo(x, y - 8); ctx.lineTo(x, y + 8); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillText(String(i + 1), Math.min(x + 6, 628), Math.max(y - 6, 12));
+    });
+  }
+  const lineBad = (p) => p.warnings.some((w) => w.stop);           // MW.104: marks and places that cannot be lined up stop save, frame and send
+  const whyStopped = (p) => (p.warnings.some((w) => w.stop && w.code.startsWith('offsetfill')) ? 'laser.fill-refused' : 'laser.reg-refused');   // MW.186: a fill left out stops them too
+  const bigButton = (w) => el('div', { className: 'lp-row' }, btn(t('laser.fill-anyway', { layer: w.layer }), () => { bigFill.add(w.layer); again(); }, { 'data-lp': 'fill-anyway' }));
+
   // ---- preview ----
+  let redraw = null;                                    // draws the preview again (the strength slider, a drag) without a new panel
   function previewCanvas(p, job) {
     const W = 640, H = 360;
     const cv = el('canvas', { width: W, height: H, className: 'lp-canvas', 'data-lp-canvas': '', role: 'img', 'aria-label': t('laser.preview-label') });
@@ -537,14 +1166,30 @@ export function laserPanel(host) {
     const ctx = cv.getContext?.('2d');
     if (!ctx || !p.bounds) return cv;
     const bw = job.machine.bedW, bh = job.machine.bedH;
-    const x0 = Math.min(0, p.bounds.x0), y0 = Math.min(0, p.bounds.y0);
-    const x1 = Math.max(p.bounds.x1, bw || 0), y1 = Math.max(p.bounds.y1, bh || 0);
+    let x0 = Math.min(0, p.bounds.x0), y0 = Math.min(0, p.bounds.y0);
+    let x1 = Math.max(p.bounds.x1, bw || 0), y1 = Math.max(p.bounds.y1, bh || 0);
+    const marking = !tg.on && !job.machine.rotary && (rg.pick >= 0 || rg.a.some(markComplete));       // MW.104
+    if (marking) {                                        // marks outside the job's box stay in sight
+      const at = shownAt(p);
+      for (const q of [...markPoints(host.input().shapes), ...rg.a.filter(markComplete).map(([x, y]) => ({ x, y }))]) { const m = at(q); x0 = Math.min(x0, m.x); y0 = Math.min(y0, m.y); x1 = Math.max(x1, m.x); y1 = Math.max(y1, m.y); }
+      cv.addEventListener('click', (e) => pickMark(e, cv));
+      if (rg.pick >= 0) cv.classList.add('lp-pick');
+    }
     const sc = Math.min((W - 20) / Math.max(x1 - x0, 1e-6), (H - 20) / Math.max(y1 - y0, 1e-6));
     const X = (x) => 10 + (x - x0) * sc, Y = (y) => H - 10 - (y - y0) * sc;
-    view = { sc, x0, y0, H, ox: p.origin.x, oy: p.origin.y };
+    view = { sc, x0, y0, H, ox: p.origin.x, oy: p.origin.y, place: p.place || null, fit: p.register || null };
+    const photo = !tg.on && bp.on ? flatPhoto(job) : null;
+    redraw = (ddx = 0, ddy = 0) => {
     ctx.clearRect(0, 0, W, H);
+    if (photo) { ctx.globalAlpha = bp.strength / 100; ctx.drawImage(photo, X(0), Y(bh), bw * sc, bh * sc); ctx.globalAlpha = 1; }
     if (bw > 0 && bh > 0) { ctx.strokeStyle = '#8a8f98'; ctx.setLineDash([4, 3]); ctx.strokeRect(X(0), Y(bh), bw * sc, bh * sc); ctx.setLineDash([]); }
+    ctx.save();
+    ctx.translate(ddx * sc, -ddy * sc);                  // MW.125: the job while it is dragged (the bed and photo stay)
+    if (marking) drawMarks(ctx, p, X, Y);
     ctx.lineWidth = 1;
+    ctx.strokeStyle = '#8a8f98'; ctx.setLineDash([3, 3]);        // MW.186: the outlines as drawn, beside the paths a kerf moved
+    for (const op of p.ops) for (const pl of op.drawn || []) { ctx.beginPath(); pl.forEach((q, i) => (i ? ctx.lineTo(X(q.x), Y(q.y)) : ctx.moveTo(X(q.x), Y(q.y)))); ctx.stroke(); }
+    ctx.setLineDash([]);
     for (const op of p.ops) {
       let px = 0, py = 0;
       for (const m of op.moves) {
@@ -578,21 +1223,63 @@ export function laserPanel(host) {
         }
       }
     }
+    ctx.strokeStyle = '#00695c'; ctx.lineWidth = 2;               // MW.186: a mark across the path at each tab
+    for (const op of p.ops) for (const tb of op.tabs || []) {
+      const dx = X(tb.b.x) - X(tb.a.x), dy = Y(tb.b.y) - Y(tb.a.y), l = Math.hypot(dx, dy) || 1, nx = -dy / l * 6, ny = dx / l * 6;
+      ctx.beginPath(); ctx.moveTo(X(tb.x) - nx, Y(tb.y) - ny); ctx.lineTo(X(tb.x) + nx, Y(tb.y) + ny); ctx.stroke();
+    }
     if (job.machine.kind === 'plasma') {                         // MW.99: a dot at each pierce point
       ctx.fillStyle = '#e67e00';
       for (const b of plasmaBlocks(p)) { ctx.beginPath(); ctx.arc(X(b.start.x), Y(b.start.y), 4, 0, Math.PI * 2); ctx.fill(); }
     }
     ctx.lineWidth = 1;
     ctx.strokeStyle = '#1b7f3b'; ctx.setLineDash([6, 4]); ctx.strokeRect(X(p.bounds.x0), Y(p.bounds.y1), (p.bounds.x1 - p.bounds.x0) * sc, (p.bounds.y1 - p.bounds.y0) * sc); ctx.setLineDash([]);
+    if (marking) drawMarkSigns(ctx, p, X, Y);
+    ctx.restore();
+    };
+    redraw();
+    if (!marking && !tg.on && job.machine.kind !== 'plasma' && job.layers.some((l) => layerOps(l).some((o) => o.mode === 'cut'))) {
+      let down = null;
+      cv.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+      cv.addEventListener('click', (e) => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) <= 3) clickTab(e, cv, p, X, Y); });     // a drag of the job is not a press
+    }
+    if (photo && rg.pick < 0 && !p.register) dragJob(cv, p, job, { X, Y, sc });       // a lined-up job is where the marks put it
     return cv;
+  }
+  /* MW.125: with the photo on, the job is dragged by its box; one undo step when it is let go. Offsets are set in 0.1 mm steps. */
+  function dragJob(cv, p, job, { X, Y, sc }) {
+    cv.classList.add('lp-drag');
+    const SLACK = 8;
+    const px = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - cv.clientLeft) * cv.width / cv.clientWidth, (e.clientY - r.top - cv.clientTop) * cv.height / cv.clientHeight]; };
+    const step = (v) => Math.round(v * 10) / 10;
+    let from = null;
+    const by = (e) => { const [x, y] = px(e); return [(x - from[0]) / sc, -(y - from[1]) / sc]; };
+    cv.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      const [x, y] = px(e);
+      if (x < X(p.bounds.x0) - SLACK || x > X(p.bounds.x1) + SLACK || y < Y(p.bounds.y1) - SLACK || y > Y(p.bounds.y0) + SLACK) return;
+      e.preventDefault(); e.stopPropagation();
+      from = [x, y];
+      try { cv.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer */ }
+    });
+    cv.addEventListener('pointermove', (e) => { if (from) redraw(...by(e)); });
+    cv.addEventListener('pointercancel', () => { if (from) { from = null; redraw(); } });
+    cv.addEventListener('pointerup', (e) => {
+      if (!from) return;
+      const [x, y] = px(e), moved = Math.hypot(x - from[0], y - from[1]) > 2, [dx, dy] = by(e);
+      from = null;
+      if (!moved) { redraw(); return; }
+      const at = placeOf(job);
+      setPlace({ dx: step(at.dx + dx), dy: step(at.dy + dy), turn: at.turn });
+    });
   }
   const mm = (v) => String(Math.round(v * 10) / 10);
   const dur = (s) => (s >= 3600 ? Math.floor(s / 3600) + ' h ' + Math.round((s % 3600) / 60) + ' min' : s >= 60 ? Math.round(s / 60) + ' min' : Math.max(1, Math.round(s)) + ' s');
 
   function previewBlock() {
     const { plan: p, job } = planNow();
-    const out = [head(t('laser.h-preview'), btn(t('laser.save'), saveGcode, { 'data-lp-save': '', disabled: !p.ops.length }))];
-    if (!p.ops.length) { out.push(note(t('laser.nothing'), { 'data-lp-nothing': '' })); if (job.machine.kind === 'plasma') for (const w of plasmaProblems(job, p).stops) out.push(note(t('laser.warn-' + w.code, plasmaWords(w)), { className: C.note + ' lp-warn', 'data-lp-warn': w.code })); for (const w of p.warnings) out.push(note(t('laser.warn-' + w.code, { layer: w.layer || '', name: w.name || '', w: mm(w.w || 0), h: mm(w.h || 0), n: w.n || 0, pass: w.pass || 0, z: mm(w.z || 0) }), { className: C.note + ' lp-warn' })); return el('div', { className: C.block }, ...out); }
+    const out = [head(t('laser.h-preview'), btn(t('laser.save'), saveGcode, { 'data-lp-save': '', disabled: !p.ops.length || offBed(p) || lineBad(p) }))];
+    if (!p.ops.length) { out.push(note(t('laser.nothing'), { 'data-lp-nothing': '' })); if (job.machine.kind === 'plasma') for (const w of plasmaProblems(job, p).stops) out.push(note(t('laser.warn-' + w.code, plasmaWords(w)), { className: C.note + ' lp-warn', 'data-lp-warn': w.code })); for (const w of p.warnings) { out.push(note(t('laser.warn-' + w.code, { layer: w.layer || '', name: w.name || '', w: mm(w.w || 0), h: mm(w.h || 0), n: w.n || 0, pass: w.pass || 0, z: mm(w.z || 0) }), { className: C.note + ' lp-warn', 'data-lp-warn': w.code })); if (w.code === 'offsetfill-big') out.push(bigButton(w)); } return el('div', { className: C.block }, ...out); }
     const nSteps = Math.max(0, ...job.layers.map((q) => (q.mode === 'image' && q.depth ? q.depth.steps : 0)));
     if (nSteps < 2) depthView = 0;
     else {
@@ -605,7 +1292,9 @@ export function laserPanel(host) {
     if (job.machine.zAxis) out.push(note(t('laser.z-stats', { lo: mm(p.stats.zLow), hi: mm(p.stats.zHigh) }), { 'data-lp-zstats': '' }));
     out.push(note(t('laser.est-note')));
     if (p.ops.some((o) => o.mode === 'cut' || o.mode === 'score')) out.push(note(t('laser.preview-tip'), { 'data-lp-tip': '' }));
-    for (const w of p.warnings) out.push(note(t('laser.warn-' + w.code, { layer: w.layer || '', name: w.name || '', w: mm(w.w || 0), h: mm(w.h || 0), n: w.n || 0, pass: w.pass || 0, z: mm(w.z || 0) }), { className: C.note + ' lp-warn', 'data-lp-warn': w.code }));
+    if (job.machine.kind !== 'plasma' && !tg.on && job.layers.some((l) => layerOps(l).some((o) => o.mode === 'cut'))) out.push(note(t('laser.tab-tip'), { 'data-lp-tabtip': '' }));
+    for (const w of p.warnings) { out.push(note(t('laser.warn-' + w.code, { layer: w.layer || '', name: w.name || '', w: mm(w.w || 0), h: mm(w.h || 0), n: w.n || 0, pass: w.pass || 0, z: mm(w.z || 0) }), { className: C.note + ' lp-warn', 'data-lp-warn': w.code })); if (w.code === 'offsetfill-big') out.push(bigButton(w)); }
+    if (offBed(p)) out.push(note(t('laser.place-off'), { className: C.note + ' lp-warn', role: 'status', 'data-lp-placeoff': '' }));
     if (job.machine.kind === 'plasma') {
       out.push(note(t('laser.plasma-pierce-legend'), { 'data-lp-legend': '' }));
       const pp = plasmaProblems(job, p);
@@ -619,9 +1308,11 @@ export function laserPanel(host) {
     const { plan: p, job } = planNow();
     if (!p.ops.length) { host.print(t('laser.nothing')); return; }
     if (stopped(p)) { host.print(t('laser.z-refused')); return; }
+    if (offBed(p)) { host.print(t('laser.place-refused')); return; }
+    if (lineBad(p)) { host.print(t(whyStopped(p))); return; }
     if (job.machine.kind === 'plasma' && plasmaProblems(job, p).stops.length) { host.print(t('laser.plasma-refused')); return; }
     host.download(host.fileName() + (tg.on ? '-testgrid' : '') + '.gcode', gcode(job, p), 'text/plain');
-    host.print(t('laser.saved', { n: gcodeLines(job, p).length }));
+    host.print(t(p.register ? 'laser.saved-lined' : job.place ? 'laser.saved-placed' : 'laser.saved', { n: gcodeLines(job, p).length }));
   }
 
   // ---- the machine connection ----
@@ -630,6 +1321,8 @@ export function laserPanel(host) {
     const { plan: p, job, key } = planNow();
     if (!p.ops.length) return;
     if (stopped(p)) { host.print(t('laser.z-refused')); return; }
+    if (offBed(p)) { host.print(t('laser.place-refused')); return; }
+    if (lineBad(p)) { host.print(t(whyStopped(p))); return; }
     const text = frameLines(job, p);
     if (!link.state.connected) { host.download(host.fileName() + '-frame.gcode', text.join('\n') + '\n', 'text/plain'); host.print(t('laser.frame-saved')); return; }
     const ok = await host.confirm(t('laser.confirm-frame'));
@@ -642,6 +1335,8 @@ export function laserPanel(host) {
     const { plan: p, job, key } = planNow();
     if (!p.ops.length || framedKey !== key) return;
     if (stopped(p)) { host.print(t('laser.z-refused')); return; }
+    if (offBed(p)) { host.print(t('laser.place-refused')); return; }
+    if (lineBad(p)) { host.print(t(whyStopped(p))); return; }
     const ok = await host.confirm(t('laser.confirm-send'));
     if (!ok) return;
     progress = { done: 0, total: 0 };
@@ -654,8 +1349,10 @@ export function laserPanel(host) {
   function machineLinkBlock() {
     const s = link.state, { key } = planNow();
     const framed = framedKey === key;
+    const isGrblForm = formOf(planNow().job.machine).id === 'grbl';
     const out = [head(t('laser.h-send'))];
     if (planNow().job.machine.kind === 'plasma') { out.push(note(t('laser.plasma-file'), { 'data-lp-plasmafile': '' })); return el('div', { className: C.block }, ...out); }
+    if (!isGrblForm) { out.push(note(t('laser.send-other'), { 'data-lp-sendother': '' })); return el('div', { className: C.block }, ...out); }
     if (!GrblLink.supported(serial)) { out.push(note(t('laser.no-serial'), { 'data-lp-noserial': '' })); return el('div', { className: C.block }, ...out); }
     out.push(note(t('laser.send-note')));
     out.push(el('div', { className: 'lp-row' },
@@ -663,7 +1360,7 @@ export function laserPanel(host) {
       btn(t('laser.frame'), frame, { 'data-lp-frame': '', disabled: s.running }),
       el('button', { type: 'button', className: C.primary, onclick: send, 'data-lp-send': '', disabled: !s.connected || !framed || s.running }, t('laser.send')),
       btn(s.hold ? t('laser.resume') : t('laser.pause'), () => (s.hold ? link.resume() : link.hold()), { 'data-lp-pause': '', disabled: !s.running }),
-      el('button', { type: 'button', className: C.btn + ' lp-stop', onclick: () => link.stop().then(() => host.print(t('laser.stopped'))), 'data-lp-stop': '', disabled: !s.connected }, t('laser.stop'))));
+      el('button', { type: 'button', className: C.btn + ' lp-stop btn-danger', onclick: () => link.stop().then(() => host.print(t('laser.stopped'))), 'data-lp-stop': '', disabled: !s.connected }, t('laser.stop'))));
     out.push(note(s.connected ? t('laser.state', { state: s.state || '…' }) + (framed ? ' ' + t('laser.is-framed') : ' ' + t('laser.frame-first')) : t('laser.not-connected'), { 'data-lp-state': '' }));
     if (progress && progress.total) out.push(el('progress', { value: progress.done, max: progress.total, className: 'lp-progress' }));
     if (lines.length) out.push(el('pre', { className: 'lp-log', 'data-lp-log': '' }, lines.slice(-8).join('\n')));
@@ -676,10 +1373,12 @@ export function laserPanel(host) {
       const pl = plasmaOn();
       if (pl) tg.on = false;
       const top = tg.on ? gridBlock() : el('div', {}, layersBlock(), pl ? plasmaBlock() : null, pl ? null : el('div', { className: 'lp-row' }, btn(t('laser.tg-btn'), () => { tg.on = true; tg.msg = ''; cache = null; again(); }, { 'data-lp-testgrid-open': '' })));
-      return [aid, top, previewBlock(), menuNode(), machineLinkBlock(), machineBlock()].filter(Boolean);
+      redraw = null;
+      const marksPart = registerBlock();                   // before the preview: it reads the job's marks into the fields the preview draws
+      return [aid, top, marksPart, previewBlock(), tg.on ? null : checkBlock(), bedBlock(), menuNode(), machineLinkBlock(), machineBlock()].filter(Boolean);
     },
     plan() { return planNow().plan; },
-    refresh() { cache = null; },
+    refresh() { cache = null; dropFindings(); ck.key = ''; forgetMarks(); },
     importText,                                            // for tests and hosts: text of a settings file → the same path as the Import button
     get link() { return link; },
     dispose() { closeMenu(); link.disconnect(); },

@@ -93,7 +93,7 @@ export function createOffsetAlignments(ctx) {
   // ------------------------------------------------------------------ the panel
   const data = (d) => Object.fromEntries(Object.entries(d).map(([k, v]) => ['data-' + k, v]));
   const btn = (text, onclick, d = {}, icon = null) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick, ...data(d) }, icon ? el('i', { className: 'bi ' + icon, 'aria-hidden': 'true' }) : null, icon ? ' ' : null, text);
-  const xbtn = (ic, label, onclick, d = {}) => el('button', { type: 'button', className: 'cv-x', 'aria-label': label, 'data-bs-toggle': 'tooltip', 'data-bs-title': label, onclick, ...data(d) }, el('i', { className: 'bi ' + ic, 'aria-hidden': 'true' }));
+  const xbtn = (ic, label, onclick, d = {}) => el('button', { type: 'button', className: 'cv-x btn-icon-cc', 'aria-label': label, 'data-bs-toggle': 'tooltip', 'data-bs-title': label, onclick, ...data(d) }, el('i', { className: 'bi ' + ic, 'aria-hidden': 'true' }));
   /** A number box: Enter / blur commits, Esc puts the old value back. `onset(number | null | undefined)`: undefined = not a number. `scale` shows percent for slopes. */
   function numBox(value, d, label, onset, { scale = 1, cls = 'cv-co-sta' } = {}) {
     const shown = Number.isFinite(value) ? r4(value * scale) : '';

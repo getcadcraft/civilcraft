@@ -88,6 +88,22 @@ section('linear pattern: copies left out (mesh kernel)');
   ok(near(v, 3 * BLOCK) && near(r.stats.bbox.max[0], 100), `spacing 30: still 3 blocks; copy 3 is at 90..100 and copy 4 (120..130) is not there: extent to ${r.stats.bbox.max[0]}`);
 }
 
+section('Both sides (MW.171): forward numbers unchanged, the copies behind after them');
+{
+  const { part, p } = base('lpattern', { count: 3, spacing: 20, dir: { kind: 'world', axis: 'x' }, skip: [2] });
+  let { r, v } = vol(part);
+  ok(good(r) && near(v, 2 * BLOCK) && near(r.stats.bbox.max[0], 30), 'one side, skip 2: copy 1 only');
+  p.both = true;
+  ({ r, v } = vol(part));
+  ok(good(r) && near(v, 4 * BLOCK) && near(r.stats.bbox.max[0], 30) && near(r.stats.bbox.min[0], -40), `Both sides ticked: copy 2 (40..50) is still the one skipped; x ${r.stats.bbox.min[0]} .. ${r.stats.bbox.max[0]}`);
+  ok(SK.copyTotal(p) === 5 && SK.copiesMade(p) === 3, '5 places, 3 copies built');
+  p.skip = [2, 3];
+  ({ r, v } = vol(part));
+  ok(near(v, 3 * BLOCK) && near(r.stats.bbox.min[0], -40) && !r.faces.some((f) => SK.copyOfName(f.name, p.id) === 3), 'copy 3 is the first one behind (-20..-10)');
+  const grid = { type: 'lpattern', count: 3, count2: 2, both: true, countBack: 1, skip: [5, 6, 99] };
+  ok([...SK.activeSkips(grid)].join() === '5,6', 'with a second direction 1..5 are forward, 6 on are behind');
+}
+
 section('circular pattern');
 {
   const { part, p } = base('cpattern', { count: 5, angle: 360, axis: { kind: 'world', axis: 'y' } });

@@ -60,15 +60,15 @@ function boot() {
         h('p', { class: 'cct-note', text: p.summary }),
         h('div', { class: 'cct-pack-act' },
           h('a', { href: '/library/kits/' + p.id, target: '_blank', rel: 'noopener', text: T('shell.fields.card') }),
-          here ? h('button', { type: 'button', class: 'cct-btn', 'data-k': 'remove-' + p.id, onclick: () => remove(p.id) }, T('shell.fields.remove'))
-            : h('button', { type: 'button', class: 'cct-btn cct-primary', 'data-k': 'install-' + p.id, onclick: () => install(p.id) }, T('shell.fields.install'))));
+          here ? h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'remove-' + p.id, onclick: () => remove(p.id) }, T('shell.fields.remove'))
+            : h('button', { type: 'button', class: 'cct-btn cct-primary btn-plot btn-xs-cc', 'data-k': 'install-' + p.id, onclick: () => install(p.id) }, T('shell.fields.install'))));
     })));
     const tpl = F.templates();
     if (tpl.length) {
       kids.push(h('h3', { class: 'cct-sub', text: T('shell.fields.templates') }));
       kids.push(h('ul', { class: 'cct-list' }, tpl.map((t) => h('li', { 'data-template': t.pack + '/' + t.id },
         h('strong', { text: t.title }), t.about ? h('p', { class: 'cct-note', text: t.about }) : null,
-        h('button', { type: 'button', class: 'cct-btn', 'data-k': 'insert-' + t.id, disabled: !window.ccCalc, onclick: () => { const s = F.insert(t.pack, t.id); say = s ? T('shell.fields.inserted', { title: t.title }) : T('shell.fields.nocalc'); render(); } }, T('shell.fields.insert'))))));
+        h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'insert-' + t.id, disabled: !window.ccCalc, onclick: () => { const s = F.insert(t.pack, t.id); say = s ? T('shell.fields.inserted', { title: t.title }) : T('shell.fields.nocalc'); render(); } }, T('shell.fields.insert'))))));
     }
     const lists = F.checklists();
     if (lists.length) {

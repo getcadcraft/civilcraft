@@ -151,8 +151,8 @@ export function mountAssist({ app, appName }) {
         h('button', { type: 'button', class: 'cct-x', 'data-k': 'close', 'aria-label': T('shell.guide.close'), title: T('shell.guide.close'), onclick: () => guide.close() }, h('i', { class: 'bi bi-x-lg', 'aria-hidden': 'true' }))),
       h('p', { class: 'cc-guide-text', 'data-k': 'text', text: s.text }),
       teacher.active() ? h('div', { class: 'cc-guide-nav', 'data-k': 'nav' },
-        h('button', { type: 'button', class: 'cct-btn', 'data-k': 'back', disabled: teacher.active().step <= 1, onclick: () => teacher.back() }, T('shell.teach.back')),
-        h('button', { type: 'button', class: 'cct-btn cct-primary', 'data-k': 'next', onclick: () => teacher.next() }, T(teacher.active().step >= teacher.active().of ? 'shell.teach.done' : 'shell.teach.next'))) : null,
+        h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'back', disabled: teacher.active().step <= 1, onclick: () => teacher.back() }, T('shell.teach.back')),
+        h('button', { type: 'button', class: 'cct-btn cct-primary btn-plot btn-xs-cc', 'data-k': 'next', onclick: () => teacher.next() }, T(teacher.active().step >= teacher.active().of ? 'shell.teach.done' : 'shell.teach.next'))) : null,
       s.target ? h('p', { class: 'cc-guide-where ' + (s.found ? 'is-found' : 'is-missing'), 'data-k': 'where', text: s.found ? (s.target.kind === 'object' ? T('shell.guide.where.object') : T('shell.guide.where', { what: s.label || s.target.id })) : T('shell.guide.where.missing') }) : null);
     try { if (card.matches(':popover-open')) card.hidePopover(); card.showPopover(); } catch (e) { card.hidden = false; }
     const place = () => { const cur = guide.current(); if (!cur) return; mark(cur.target && cur.target.kind !== 'object' ? elementOf(cur.target) : null); };

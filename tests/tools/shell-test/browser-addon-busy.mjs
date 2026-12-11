@@ -10,12 +10,14 @@
  *   api.jobs.run (jobsHost, the real module Worker = that app's dev/addon-job-worker.js): a module of the add-on (a blob: URL, as
  *   an installed add-on's linked files are) with a relative import runs off the page and returns; progress reaches the page; Stop
  *   from the busy card ends the job (code cancelled) and the worker; the page answers while a job keeps a worker busy for 1.5 s.
- *   flock /var/lock/cadcraft-browser.lock nice -n 10 node tools/shell-test/browser-addon-busy.mjs [shots-dir]
+ *   The tone (MW.182), counted by wrapping AudioContext on the page: with the setting on at 5 s, a job over 5 s plays the two notes
+ *   and a 2 s job none.
+ *   flock /var/lock/cadcraft-browser.lock nice -n 10 node tools/shell-test/browser-addon-busy.mjs [shots-dir]     (APPS=partcraft,modelcraft for some)
  */
 import path from 'node:path';
 import { launch, labCookie, BASE } from '../gpu-remote/browser.mjs';
 
-const APPS = ['cadcraft', 'bimcraft', 'modelcraft', 'markupcraft', 'takeoffcraft', 'civilcraft', 'detailcraft', 'partcraft'];
+const APPS = process.env.APPS ? process.env.APPS.split(',') : ['cadcraft', 'bimcraft', 'modelcraft', 'markupcraft', 'takeoffcraft', 'civilcraft', 'detailcraft', 'partcraft'];
 const SHOTS = process.argv[2] || null;
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } };
@@ -24,6 +26,19 @@ const browser = await launch({ webgl: true });
 try {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
   await ctx.addCookies(labCookie());
+  await ctx.addInitScript(() => {   // a test cannot hear: note each tone's frequencies as the page schedules them
+    window.__zzTones = [];
+    const AC = window.AudioContext;
+    if (!AC) return;
+    window.AudioContext = class extends AC {
+      createOscillator() {
+        const o = super.createOscillator(), hz = [], set = o.frequency.setValueAtTime.bind(o.frequency), start = o.start.bind(o);
+        o.frequency.setValueAtTime = (v, t) => { hz.push(v); return set(v, t); };
+        o.start = (t) => { window.__zzTones.push(hz.join('+')); return start(t); };
+        return o;
+      }
+    };
+  });
   for (const app of APPS) {
     console.log('\n' + app);
     const page = await ctx.newPage();
@@ -118,6 +133,63 @@ try {
       return { n, after: !!document.getElementById('shell-busy-stack') };
     });
     ok(two.n === 2 && !two.after, 'two at once stack in one place; the stack goes when both end');
+    // 5b. MW.489: Esc does what Stop does (while the card is up)
+    await page.evaluate(() => { window.__zzEsc = 0; window.__zzEscFn = () => { window.__zzEsc++; }; document.addEventListener('keydown', window.__zzEscFn); });
+    const escSeen = () => page.evaluate(() => { const n = window.__zzEsc; window.__zzEsc = 0; return n; });
+    await page.keyboard.press('Escape');
+    ok((await escSeen()) === 1, 'Esc with no card up reaches the page as before');
+    // a card not yet shown (delay 800 ms) takes no Esc
+    await page.evaluate(() => { window.__zzE0 = null; window.__zz.api.ui.busy('Late card', async (job) => { await new Promise((r) => { const t = setInterval(() => { if (job.stopped) { clearInterval(t); r(); } }, 20); setTimeout(() => { clearInterval(t); r(); }, 1500); }); return job.stopped ? 'stopped' : 'ran'; }, { delayMs: 800 }).then((v) => { window.__zzE0 = v; }); });
+    await page.keyboard.press('Escape');
+    ok((await escSeen()) === 1, 'a card not yet shown leaves Esc to the app');
+    await page.waitForFunction(() => window.__zzE0 !== null, null, { timeout: 5000 });
+    ok((await page.evaluate(() => window.__zzE0)) === 'ran', 'the job was not stopped by that Esc');
+    // a card with no Stop: Esc does nothing to it, the page still gets it
+    await page.evaluate(() => { window.__zzE1 = null; window.__zz.api.ui.busy('No stop', async (job) => { await new Promise((r) => setTimeout(r, 700)); return job.stopped ? 'stopped' : 'ran'; }, { delayMs: 0, stop: false }).then((v) => { window.__zzE1 = v; }); });
+    await page.waitForSelector('[data-shell-busy]');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => window.__zzE1 !== null, null, { timeout: 5000 });
+    ok((await escSeen()) === 1 && (await page.evaluate(() => window.__zzE1)) === 'ran', 'a card with no Stop: Esc does nothing to it and still reaches the app');
+    // with Stop: the hint, aria-keyshortcuts, Esc stops it, the card says Stopping…, the key does not reach the app
+    await page.evaluate(() => { window.__zzE2 = null; window.__zz.api.ui.busy('Esc job', async (job) => { await new Promise((r) => { const t = setInterval(() => { if (job.stopped) { clearInterval(t); r(); } }, 20); setTimeout(() => { clearInterval(t); r(); }, 4000); }); return job.stopped ? 'stopped' : 'ran'; }, { delayMs: 0 }).then((v) => { window.__zzE2 = v; }); });
+    await page.waitForSelector('[data-shell-busy-stop]:not([hidden])');
+    const hint = await page.evaluate(() => ({ ks: document.querySelector('[data-shell-busy-stop]').getAttribute('aria-keyshortcuts'), esc: document.querySelector('.shell-busy-esc')?.textContent }));
+    ok(hint.ks === 'Escape' && hint.esc === 'Esc', 'Stop carries aria-keyshortcuts and an "Esc" hint');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => window.__zzE2 !== null, null, { timeout: 5000 });
+    ok((await page.evaluate(() => window.__zzE2)) === 'stopped' && (await escSeen()) === 0, 'Esc stops the job (job.signal aborted) and the app does not also get the key');
+    // typing in a field outside the card keeps Esc; the newest card with Stop takes it when two are up
+    await page.evaluate(() => { const i = document.createElement('input'); i.id = 'zz-esc-in'; i.style.cssText = 'position:fixed;left:0;top:0;z-index:2000'; document.body.append(i);
+      window.__zzE3 = []; for (const n of ['A', 'B']) window.__zz.api.ui.busy('Card ' + n, async (job) => { await new Promise((r) => { const t = setInterval(() => { if (job.stopped) { clearInterval(t); r(); } }, 20); setTimeout(() => { clearInterval(t); r(); }, 3000); }); window.__zzE3.push(n + (job.stopped ? ':stopped' : ':ran')); }, { delayMs: 0 }); });
+    await page.waitForFunction(() => document.querySelectorAll('[data-shell-busy]').length === 2);
+    await page.focus('#zz-esc-in'); await page.keyboard.press('Escape');
+    ok((await escSeen()) === 1 && (await page.evaluate(() => window.__zzE3.length)) === 0, 'Esc in a text field outside the card is left to the field');
+    await page.evaluate(() => document.getElementById('zz-esc-in').blur());
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => window.__zzE3.length >= 1, null, { timeout: 4000 });
+    ok((await page.evaluate(() => window.__zzE3[0])) === 'B:stopped', 'two cards: Esc stops the newest one only');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => window.__zzE3.length === 2, null, { timeout: 4000 });
+    ok((await page.evaluate(() => window.__zzE3.join())) === 'B:stopped,A:stopped', 'a second Esc stops the next');
+    await page.evaluate(() => { document.getElementById('zz-esc-in')?.remove(); document.removeEventListener('keydown', window.__zzEscFn); });
+    await page.keyboard.press('Escape');
+
+    // 6. the tone: on, 5 s: a 6 s job ends with the two notes, a 2 s job is silent
+    await page.mouse.click(700, 450);   // a browser allows sound only in a tab that was clicked in
+    const tone = await page.evaluate(async () => {
+      const w = (ms) => new Promise((r) => setTimeout(r, ms));
+      localStorage.setItem('cc-job-sound', JSON.stringify({ on: true, min: 5 }));
+      try {
+        window.__zzTones.length = 0;
+        const short = await window.__zz.api.ui.busy('Short', async () => { await w(2000); return 2; });
+        await w(300); const afterShort = window.__zzTones.length;
+        const long = await window.__zz.api.ui.busy('Long', async () => { await w(5400); return 6; });
+        await w(300);
+        return { short, long, afterShort, tones: [...window.__zzTones] };
+      } finally { localStorage.removeItem('cc-job-sound'); }
+    });
+    ok(tone.short === 2 && tone.afterShort === 0, 'sound on at 5 s: a 2 s job is silent');
+    ok(tone.long === 6 && tone.tones.join(' ') === '660+880', 'a job over 5 s ends with the two notes (' + JSON.stringify(tone.tones) + ')');
     ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await page.close();
   }

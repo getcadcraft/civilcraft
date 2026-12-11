@@ -21,6 +21,7 @@
  *   spaceQto: true  the space gets Qto_SpaceBaseQuantities NetFloorArea 52.5, NetVolume 152.25 (its shape: 9.6 × 5.6 × 2.9 m = 53.76 m², 155.904 m³)
  *   problems: true  adds a proxy contained nowhere (no storey), a wall with W-102's GlobalId (duplicate),
  *                   a copy of W-103 at the same place (stacked duplicate), and a wall without Fixture_Data
+ *   loose: true     (0.14 MW.123) an opening that voids nothing and a door D-900 that sits in no opening
  *   georef: 'map'   (0.5 WL.4) IfcProjectedCRS EPSG:28356 (GDA94 / MGA zone 56, AHD, map unit metre) + IfcMapConversion:
  *                   E 334567.8, N 6251234.5, H 42 m, the model's X axis 30° north of east, scale 0.001 (mm → m) — GEOREF
  *                   holds the numbers; IfcSite also carries a latitude / longitude (the map conversion must win)
@@ -49,7 +50,7 @@ export const FIXTURE = {
   guid: G,
 };
 
-export function fixtureIfc({ rev = 'a', problems = false, shift = 0, spaceQto = false, georef = null } = {}) {
+export function fixtureIfc({ rev = 'a', problems = false, shift = 0, spaceQto = false, georef = null, loose = false } = {}) {
   const L = [];
   let n = 0;
   const line = (s) => { n++; L.push('#' + n + '=' + s + ';'); return '#' + n; };
@@ -133,6 +134,12 @@ export function fixtureIfc({ rev = 'a', problems = false, shift = 0, spaceQto = 
   const door = line('IFCDOOR(' + str(G(303)) + ',' + oh + ",'D-101',$,$," + place(opPl, 0, 0, 0) + ',' + box(500, 0, 1000, 60, 2100) + ",'D-101',2100.,1000.,.DOOR.,.SINGLE_SWING_LEFT.,$)");
   line('IFCRELFILLSELEMENT(' + str(G(304)) + ',' + oh + ',$,$,' + opening + ',' + door + ')');
 
+  const looseDoors = [];
+  if (loose) {
+    line('IFCOPENINGELEMENT(' + str(G(311)) + ',' + oh + ",'Opening loose',$,$," + place(st1Pl, 4000, 3000, 0) + ',' + box(500, 0, 1000, 400, 2100) + ',$,.OPENING.)');
+    looseDoors.push(line('IFCDOOR(' + str(G(312)) + ',' + oh + ",'D-900',$,$," + place(st1Pl, 6000, 3000, 0) + ',' + box(500, 0, 1000, 60, 2100) + ",'D-900',2100.,1000.,.DOOR.,.SINGLE_SWING_LEFT.,$)"));
+  }
+
   // the space and the desk in it
   const spPl = place(st1Pl, 0, 0, 0);
   const space = line('IFCSPACE(' + str(G(401)) + ',' + oh + ",'101','Office',$," + spPl + ',' + box(5000, 3000, 9600, 5600, 2900, 0) + ",'101 Office',.ELEMENT.,.SPACE.,$)");
@@ -156,7 +163,7 @@ export function fixtureIfc({ rev = 'a', problems = false, shift = 0, spaceQto = 
 
   // containment (the desk is in the space; the flights belong to the stair; the proxy is in nothing)
   const l1 = walls.filter((w) => w.storey === st1).map((w) => w.id), l2 = walls.filter((w) => w.storey === st2).map((w) => w.id);
-  line('IFCRELCONTAINEDINSPATIALSTRUCTURE(' + str(G(801)) + ',' + oh + ',$,$,' + list([...l1, door, stair]) + ',' + st1 + ')');
+  line('IFCRELCONTAINEDINSPATIALSTRUCTURE(' + str(G(801)) + ',' + oh + ',$,$,' + list([...l1, door, ...looseDoors, stair]) + ',' + st1 + ')');
   line('IFCRELCONTAINEDINSPATIALSTRUCTURE(' + str(G(802)) + ',' + oh + ',$,$,' + list([...l2, slab]) + ',' + st2 + ')');
 
   // type, properties, quantities, materials

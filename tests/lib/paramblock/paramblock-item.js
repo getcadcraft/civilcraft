@@ -16,11 +16,12 @@
  *         { kind: 'number' | 'list' | 'yesno', name, note, value, min?, max?, step?, list?, worked (true: it comes from a formula) }]
  *   fitDynamicValue(dyn, name, v)        → the nearest value the parameter takes
  *   tableChoice(dyn, tableName, rowName) → { name: number } the values that row sets, or null
- *   configureItem(item, { vals, vis })   → { ok, item (no `dynamic`; its plan and its width and depth are what the values give), values: { name: number },
+ *   configureItem(item, { vals, vis })   → { ok, item (no `dynamic`; `connectors` worked out at the values when it has any (MW.447); its plan and its width and depth are what the values give), values: { name: number },
  *                                            states, changed: [names set away from their default], label ('Width 2400, Depth 900' | ''), id ('pb-…'), problems }
  */
 import { cleanDyn, cleanValueSet, applyActs, valueOf, fitValue, tableRow, tableValues, sinCos, sinCosDeg, atan2 } from './paramblock.js';   // sinCos / atan2: the same bits in every engine (PB.1 review P8)
 import { parse, formatNumber } from './expr.js';
+import { resolveConnectors, readyConnectors } from './connectors.js';   // 0.14 MW.447: connectors follow the sizes
 
 const KINDS = ['number', 'length', 'angle', 'count', 'yesno'];
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]{0,39}$/;
@@ -336,7 +337,11 @@ export function configureItem(item, { vals = null, vis = null } = {}, { textWidt
   const defStates = dynamicStates(dyn, base, null), stateWords = dyn.vis.filter((v) => !v.expr && states[v.name] !== defStates[v.name]).map((v) => states[v.name]);
   const label = [...stateWords, ...own.map((n) => n + ' ' + formatNumber(Number(values.get(n).toPrecision(10))))].join(', ').slice(0, 120);
   const out = { ...item, plan: { ...(item.plan || {}), entities } };
+  // 0.14 MW.447: the block's connectors (its own `dynamic.connectors`, or a top-level list, or the ones we give the starter blocks), worked out at these values
+  const rawConn = Array.isArray(item.dynamic?.connectors) ? item.dynamic.connectors : Array.isArray(item.connectors) ? item.connectors : readyConnectors(item);
+  const conn = rawConn ? resolveConnectors(rawConn, values) : [];
   delete out.dynamic;
+  if (conn.length) out.connectors = conn; else delete out.connectors;
   const ext = planExtent(entities), params = { ...(item.params || {}) };
   if (ext) { params.width = r6(ext.maxX - ext.minX); params.depth = r6(ext.maxY - ext.minY); }
   out.params = params;

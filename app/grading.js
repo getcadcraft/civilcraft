@@ -196,7 +196,7 @@ export function gradedSurface(base, basePoints, baseBreaklines, items, build) {
     if (failed) return { surface: null, report, regions: [...regions, ...extra], owners: [...regions.map((_, i) => i), ...extraOwner], items: infos };
   }
   // owners (0.12 #2167): which item each outline in `regions` belongs to (an item's further pieces come after every item's first)
-  return { surface: any ? surf : null, report, regions: [...regions, ...extra], owners: [...regions.map((_, i) => i), ...extraOwner], items: infos };
+  return { surface: any ? surf : null, report, regions: [...regions, ...extra], owners: [...regions.map((_, i) => i), ...extraOwner], items: infos, final: { points, breaklines } };   // final: 0.13 FX.845, the points and breaklines the surface ended with (an existing ground with terrains added is graded against them)
 }
 
 /** 0.10.1 #1977: what is left of a breakline when a region replaces the surface there: its runs of two or more points outside
@@ -257,7 +257,7 @@ export function padPatch(surf, pad) {
 // browser every time and gone with --no-maglev; it was `regions.some((poly) => ...)` inside the hot loop. The loop now calls a plain
 // function with a for loop (insideAny). Keep closures out of this loop; bin/test-civilcraft-ttbasis.mjs and
 // tools/civilcraft-test/browser-pass163-b.mjs check total = sum of rows on the first call.
-export function gridVolume(base, top, { cell, region = null, bounds = null, maxCells = 4e6, not = null } = {}) {   // not (0.12 #2167): outlines whose cells are left out (they belong to an object on top)
+export function gridVolume(base, top, { cell, region = null, bounds = null, maxCells = 4e6, not = null, strip = null } = {}) {   // strip (2026-12-09, #2593): a surface under `base` (topsoil to remove): the depth between them is cut first, then top is compared with it   // not (0.12 #2167): outlines whose cells are left out (they belong to an object on top)
   const ba = base.bounds, bb = top.bounds;
   let b = bounds || { minX: Math.max(ba.minX, bb.minX), minY: Math.max(ba.minY, bb.minY), maxX: Math.min(ba.maxX, bb.maxX), maxY: Math.min(ba.maxY, bb.maxY) };
   const regions = region ? (Array.isArray(region[0]) ? region : [region]).filter(Boolean) : null;
@@ -280,9 +280,11 @@ export function gridVolume(base, top, { cell, region = null, bounds = null, maxC
       const x = (i + 0.5) * c;
       if (regions && !insideAny(x, y, regions)) continue;
       if (not && not.length && insideAny(x, y, not)) continue;
-      const z0 = base.elevationAt(x, y), z1 = top.elevationAt(x, y);
+      let z0 = base.elevationAt(x, y);
+      const z1 = top.elevationAt(x, y);
       if (z0 === null || z1 === null) continue;
       cells++;
+      if (strip) { const zs = strip.elevationAt(x, y); if (zs !== null && zs !== undefined && zs < z0) { cutV += (z0 - zs) * A; z0 = zs; } }
       const dz = z1 - z0;
       if (dz > 0) fillV += dz * A; else cutV -= dz * A;
     }

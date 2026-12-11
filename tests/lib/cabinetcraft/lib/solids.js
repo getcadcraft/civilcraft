@@ -9,6 +9,7 @@
  */
 import { boxesOf } from './solid.js';
 import { toWorld, cellToWorld } from './footprint.js';
+import { cutoutOutline } from './cutouts.js';
 
 export function cellBoxes(build, c) {
   const { R, F } = build;
@@ -54,6 +55,7 @@ export function allSolids(build) {
     const tz = project.counter.t;
     const to = cs.world ? (x, y, z) => [x, y, z] : (x, y, z) => { const p = toWorld(L.frame, x, y); return [p.x, p.y, z]; };
     const shape = cs.poly ? { role: 'counter', kind: 'prism', pts: cs.poly, z0: top, z1: top + tz } : { role: 'counter', x0: cs.x0, y0: cs.y0 || 0, z0: top, x1: cs.x0 + cs.length, y1: (cs.y0 || 0) + cs.width, z1: top + tz };
+    if ((cs.cutouts || []).length) shape.holes = cs.cutouts.map((k) => ({ id: k.id, kind: k.kind, pts: cutoutOutline(k) }));   // through-openings in the piece's own frame: a host that can cut them does, the others draw the slab whole
     out.push({ no: cs.no, run: cs.run, row: 'counter', role: 'counter', shape, to });
   }
   // the closing panels of corners that are not right angles: a panel standing on the end face of the run that stopped short (world coordinates)

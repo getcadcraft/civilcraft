@@ -107,7 +107,7 @@ export async function projectInfoMode({ APP, ROOT, WebIFC, IfcModel, quiet, args
   const badCsv = PI.readInfoCsv(csv.replace('2026-12-02', 'someday') + 'X,Y,z.q,text,1\r\n', info);
   ok(badCsv.errors.length === 2 && badCsv.changed === 0, 'bad date and unknown row said');
   ok(PI.readInfoCsv('', info).errors[0].key === 'pi.err.csvhead', 'empty CSV said');
-  ok(PI.infoCsv({ groups: [{ name: 'G', fields: [{ key: 'g.a', name: 'a', kind: 'text', value: '=1+1' }] }] }).includes('"=1+1"'), 'a formula-like value quoted');
+  ok(PI.infoCsv({ groups: [{ name: 'G', fields: [{ key: 'g.a', name: 'a', kind: 'text', value: '=1+1' }] }] }).includes('"\'=1+1"'), 'a formula-like value quoted, with a leading \'');
 
   console.log('== Template');
   save(info);

@@ -111,6 +111,16 @@ export async function runParamUsesTests({ ok, section }) {
       ok(r.status === 0 && r.stdout.split('\n')[0].trim() === '22.5', `partcraft run --part (a part with scripts, which the CLI could not open before): param('d') + 0.5 = 22.5 (w 40 → h 20 → d 22): ${r.stdout.split('\n')[0].trim() || r.stderr.trim().split('\n').pop()}`);
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   }
+
+  section('a Build when condition is a use (MW.227)');
+  {
+    const before = U.usesCount(U.paramUses(part).get('t'));
+    h1.buildWhen = 't > 0 and w > 10';
+    const u = U.paramUses(part);
+    ok(u.get('t').when.length === 1 && u.get('t').when[0].feature === h1.id && U.usesCount(u.get('t')) === before + 1, 'the condition counts as one more use of t');
+    ok(u.get('w').when.length === 1 && u.get('h').when.length === 0, 'w too; h is not in it');
+    delete h1.buildWhen;
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

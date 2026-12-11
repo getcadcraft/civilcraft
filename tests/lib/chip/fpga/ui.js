@@ -29,7 +29,7 @@ const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag);
 const CSS = `
 .cfp{display:flex;flex-direction:column;gap:.45rem;font:inherit}
 .cfp .cfp-row{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
-.cfp .cfp-in{background:#fff;color:#212529;max-width:100%}
+.cfp .cfp-in{max-width:100%}
 .cfp input.cfp-num{width:5.5rem}.cfp input.cfp-w{width:8rem}
 .cfp details{border-top:1px solid var(--ws-line,rgba(127,127,127,.3));padding-top:.3rem}
 .cfp summary{list-style:none;display:flex;justify-content:space-between;align-items:center;cursor:pointer;font-weight:600;gap:.5rem}
@@ -43,8 +43,8 @@ const CSS = `
 .cfp pre{white-space:pre-wrap;word-break:break-all;font-size:.85em;margin:0;max-height:11rem;overflow:auto}
 .cfp table{border-collapse:collapse;font-size:.92em;width:100%}.cfp td,.cfp th{padding:1px 4px;text-align:left;border-bottom:1px solid var(--ws-line,rgba(127,127,127,.25))}
 .cfp label{display:inline-flex;align-items:center;gap:.25rem;margin:0}
-.cfp .btn,.cfp .form-control,.cfp .form-select{font-size:.82rem;line-height:1.3;padding:.12rem .4rem;min-height:0;height:auto;width:auto}
-.cfp .btn i{font-size:.9em}.cfp input[type=checkbox]{width:auto;height:auto}
+.cfp .form-control,.cfp .form-select{width:auto}
+.cfp .btn i{font-size:.9em}.cfp .btn-icon-cc{display:inline-flex;align-items:center;justify-content:center;width:1.5rem;height:1.5rem}.cfp input[type=checkbox]{width:auto;height:auto}
 `;
 const SRC = /\.(v|sv)$/i, HDLX = /\.(v|sv|vhd|vhdl)$/i;
 const BIN = /\.(zip|bit|bin|sof|rbf|gds|oas|fst)$/i;
@@ -58,8 +58,8 @@ async function mountFpga(el, ctx) {
   const st = { proj: newFpgaProject({ name: 'fpga' }), texts: {}, names: [], mods: [], modsProblems: [], cdc: null, lint: [], plan: null, git: null, result: null, last: null };
   const say = h('div', { class: 'cfp-muted', role: 'status', 'data-fpga': 'status' });
   const tips = () => { try { const B = globalThis.bootstrap; if (B && B.Tooltip) for (const n of root.querySelectorAll('[data-bs-toggle="tooltip"]')) B.Tooltip.getOrCreateInstance(n); } catch { /* aria-label stays */ } };
-  const tbtn = (icon, key, on, extra = {}) => h('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary', onclick: on, ...extra }, icon ? h('i', { class: 'bi ' + icon, 'aria-hidden': 'true' }) : null, icon ? ' ' : null, t(key));
-  const xbtn = (key, on) => h('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary py-0 px-1', 'aria-label': t(key), 'data-bs-toggle': 'tooltip', 'data-bs-title': t(key), onclick: on }, h('i', { class: 'bi bi-x', 'aria-hidden': 'true' }));
+  const tbtn = (icon, key, on, extra = {}) => h('button', { type: 'button', class: 'btn-line btn-xs-cc', onclick: on, ...extra }, icon ? h('i', { class: 'bi ' + icon, 'aria-hidden': 'true' }) : null, icon ? ' ' : null, t(key));
+  const xbtn = (key, on) => h('button', { type: 'button', class: 'btn-icon-cc', 'aria-label': t(key), 'data-bs-toggle': 'tooltip', 'data-bs-title': t(key), onclick: on }, h('i', { class: 'bi bi-x', 'aria-hidden': 'true' }));
   const fold = (key, open, id, ...kids) => h('details', { open, 'data-fpga-sec': id }, h('summary', {}, h('span', {}, t(key)), h('i', { class: 'bi bi-chevron-right cfp-caret', 'aria-hidden': 'true' })), ...kids);
   const field = (key, input) => h('label', {}, t(key), input);
   const inp = (cls, value, label, data, on) => h('input', { class: 'form-control form-control-sm cfp-in ' + cls, value: value ?? '', 'aria-label': label, 'data-fpga': data, onchange: on });

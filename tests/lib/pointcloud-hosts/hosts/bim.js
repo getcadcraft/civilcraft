@@ -6,7 +6,12 @@
  * under in the viewer's `root`, and the viewer's render() wrapped so the cloud is selected and loaded every frame.
  *   engineDeps() → { las, thin, groundClassify, groundSurface }   the app's own LAS reader; the ground modules are CivilCraft's, copied next to this file (sync.mjs) because BimCraft has none
  *   readers() → the app's pointcloud.js (E57, PLY, PCD, PTX, XYZ, PTS)      accept      ground = true: the Classify fold shows
- *   app(ctx) → { show3D, view3d } | null (no viewer yet: open a model first)    placementOf(ctx) → { T, how }
+ *   app(ctx) → { show3D, view3d } | null (no viewer yet: open a model first)    placementOf(ctx) → { T, how, M, F, turn }
+ *   mountTurnFold(ctx) → the "Which way is up" fold (cloud-turn.js, shared with BimCraft's own point cloud bar)
+ *
+ * Frames (0.14): the engine's scene is file point − cloud.origin + T (metres, the file's own axes). M takes it to the viewer: it carries the model's
+ * re-centering (viewer.modelMatrix · coordination matrix, so a registered scan lies on a model that sits far from the origin) and the turn.
+ * F takes a FILE point (metres) to the model's coordinates (Z up, metres): what Scan to BIM draws in.
  */
 import * as THREE from 'three';
 import * as las from '../../las.js';
@@ -14,6 +19,9 @@ import * as thin from './thin.js';
 import * as groundClassify from './ground-classify.js';
 import * as groundSurface from './ground-surface.js';
 import { placement } from './common.js';
+import { mul4, inv4, apply4 as at4 } from '../../ifc-util.js';
+const apply4 = (m, p) => at4(m, p[0], p[1], p[2]);
+import { turnMatrix, turnControls, loadTurn, saveTurn, turnKey } from '../../cloud-turn.js';
 
 export const ground = true;
 export const accept = '.las,.laz,.e57,.ply,.obj,.usdz,.usdc,.glb,.pcd,.ptx,.xyz,.pts';
@@ -33,21 +41,38 @@ export const makeTerrain = (spec) => {
 
 const YUP = [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1];   // Z up → Y up: (x, y, z) → (x, z, −y)
 const toZ = (v) => [v.x, -v.z, v.y];
-const fromZ = (p) => new THREE.Vector3(p[0], p[2], -p[1]);
+const tr = (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
+/** The box of a box's eight corners taken through a 4 × 4. */
+function boxThrough(M, b) {
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < 8; i++) {
+    const p = apply4(M, [(i & 1 ? b.max : b.min)[0], (i & 2 ? b.max : b.min)[1], (i & 4 ? b.max : b.min)[2]]);
+    for (let k = 0; k < 3; k++) { if (p[k] < min[k]) min[k] = p[k]; if (p[k] > max[k]) max[k] = p[k]; }
+  }
+  return { min, max };
+}
+/** The model's coordinates (Z up, metres) → the viewer. Without a model: Z up → Y up. */
+const modelFrame = (v) => (v && v.refC && v.layers && v.layers.size ? mul4(mul4(v.modelMatrix(0), v.refC), YUP) : YUP);
 const find = () => { for (const c of document.querySelectorAll('canvas')) if (c.viewer && c.viewer.renderer) return c.viewer; return null; };
 
 let current = null;   // { v, host, wrap }
 function build(v, ctx) {
-  const M = new THREE.Matrix4().fromArray(YUP), wrap = new THREE.Group();
+  const wrap = new THREE.Group();
   const area = v.canvas.closest('[data-canvas-wrap]'); if (area) area.setAttribute('data-view3d', '');   // the shared lasso finds the 3D area by this attribute (removed on dispose)
-  wrap.name = 'pointcloud-zup'; wrap.matrixAutoUpdate = false; wrap.matrix.copy(M); wrap.matrixWorldNeedsUpdate = true;
+  wrap.name = 'pointcloud-zup'; wrap.matrixAutoUpdate = false;
+  const M = () => (ctx.cloud ? placementOf(ctx).M : YUP);   // the engine's scene → the viewer
+  const refresh = () => { wrap.matrix.fromArray(M()); wrap.matrixWorldNeedsUpdate = true; };
+  refresh();
+  const toE = (p) => apply4(inv4(M()), [p.x, p.y, p.z]);
+  const fromE = (p) => new THREE.Vector3(...apply4(M(), p));
+  const dirTo = (m, d) => [0, 1, 2].map((r) => m[r] * d[0] + m[4 + r] * d[1] + m[8 + r] * d[2]);
   const cam = {
-    get eye() { return toZ(v.camera.position); }, set eye(p) { v.camera.position.copy(fromZ(p)); v.controls.update(); },
-    get target() { return toZ(v.controls.target); }, set target(p) { v.controls.target.copy(fromZ(p)); v.controls.update(); },
+    get eye() { return toE(v.camera.position); }, set eye(p) { v.camera.position.copy(fromE(p)); v.controls.update(); },
+    get target() { return toE(v.controls.target); }, set target(p) { v.controls.target.copy(fromE(p)); v.controls.update(); },
     get fov() { return v.camera.fov; }, persp: true,
     get w() { return Math.max(1, v.canvas.clientWidth); }, get h() { return Math.max(1, v.canvas.clientHeight); },
     get height() { return 2 * v.camera.position.distanceTo(v.controls.target) * Math.tan((v.camera.fov * Math.PI) / 360); },
-    viewProj() { v.camera.updateMatrixWorld(true); return new THREE.Matrix4().multiplyMatrices(v.camera.projectionMatrix, v.camera.matrixWorldInverse).multiply(M).toArray(); },
+    viewProj() { v.camera.updateMatrixWorld(true); return new THREE.Matrix4().multiplyMatrices(v.camera.projectionMatrix, v.camera.matrixWorldInverse).multiply(new THREE.Matrix4().fromArray(M())).toArray(); },
     clip(r) {
       const d = v.camera.position.distanceTo(v.controls.target), need = d + r * 4 + 100;
       if (v.camera.far < need) { v.camera.far = need; v.camera.updateProjectionMatrix(); }
@@ -55,17 +80,18 @@ function build(v, ctx) {
     ray(sx, sy) {
       v.camera.updateMatrixWorld(true);
       const p = new THREE.Vector3((2 * sx) / cam.w - 1, 1 - (2 * sy) / cam.h, 0.5).unproject(v.camera), o = v.camera.position, d = p.sub(o).normalize();
-      return { o: toZ(o), d: toZ(d) };
+      return { o: toE(o), d: dirTo(inv4(M()), [d.x, d.y, d.z]) };
     },
-    fit(bb, dir = null) {
-      const c = [(bb.min[0] + bb.max[0]) / 2, (bb.min[1] + bb.max[1]) / 2, (bb.min[2] + bb.max[2]) / 2], r = Math.max(Math.hypot(bb.max[0] - bb.min[0], bb.max[1] - bb.min[1], bb.max[2] - bb.min[2]) / 2, 0.01);
-      let d = dir || cam.eye.map((x, i) => x - cam.target[i]);
+    fit(bb, dir = null) {   // bb and dir are in the engine's scene; the camera is placed in the viewer
+      const m = M(), c = fromE([(bb.min[0] + bb.max[0]) / 2, (bb.min[1] + bb.max[1]) / 2, (bb.min[2] + bb.max[2]) / 2]), r = Math.max(Math.hypot(bb.max[0] - bb.min[0], bb.max[1] - bb.min[1], bb.max[2] - bb.min[2]) / 2, 0.01);
+      // a given direction is meant with the vertical up (a standard view): taken as Z up in the viewer, whatever the turn
+      let d = dir ? [dir[0], dir[2], -dir[1]] : v.camera.position.clone().sub(v.controls.target).toArray();
       const l = Math.hypot(...d) || 1; d = d.map((x) => x / l);
       const fovMin = (Math.min(v.camera.fov, v.camera.fov * v.camera.aspect) * Math.PI) / 360, dd = (r / Math.sin(fovMin)) * 1.08;
-      v.controls.target.copy(fromZ(c)); v.camera.position.copy(fromZ(c.map((x, i) => x + d[i] * dd)));
+      v.controls.target.copy(c); v.camera.position.set(c.x + d[0] * dd, c.y + d[1] * dd, c.z + d[2] * dd);
       cam.clip(r); v.controls.update();
     },
-    orbit(dx) { const e = cam.eye, t = cam.target, a = (dx * Math.PI) / 360, x = e[0] - t[0], y = e[1] - t[1]; cam.eye = [t[0] + x * Math.cos(a) - y * Math.sin(a), t[1] + x * Math.sin(a) + y * Math.cos(a), e[2]]; },
+    orbit(dx) { const t = v.controls.target, a = (dx * Math.PI) / 360, o = v.camera.position.clone().sub(t).applyAxisAngle(new THREE.Vector3(0, 1, 0), a); v.camera.position.copy(t).add(o); v.controls.update(); },
   };
   const bound = v.render.bind(v);
   let busy = false, radiusFn = null;
@@ -76,7 +102,7 @@ function build(v, ctx) {
     get draw() { return bound; },
     set draw(fn) {
       if (fn === bound) { delete v.render; return; }
-      v.render = function () { if (busy) return bound(); busy = true; try { fn(); } finally { busy = false; } };
+      v.render = function () { if (busy) return bound(); busy = true; try { refresh(); fn(); } finally { busy = false; } };
     },
     get radius() { return radiusFn || (() => Math.max(20, v.box && !v.box.isEmpty() ? v.box.getSize(new THREE.Vector3()).length() / 2 : 20)); },
     set radius(fn) { radiusFn = fn; },
@@ -103,9 +129,50 @@ function hostBox() {
 const cache = new Map();
 export function placementOf(ctx) {
   const c = ctx.cloud;
-  if (!c) return { T: [0, 0, 0], how: 'centre' };
-  if (!cache.has(c.id)) cache.set(c.id, placement(c.origin, c.bounds, hostBox()));
-  return cache.get(c.id);
+  if (!c) return { T: [0, 0, 0], how: 'centre', M: YUP, F: tr(0, 0, 0) };
+  const v = find(), turn = loadTurn(c.name || c.id);
+  const key = [c.id, turnKey(turn), (v && v.docTag) || 0].join('|');   // kept while editing; worked out again for another model or another turn
+  if (!cache.has(key)) cache.set(key, work(c, v, turn));
+  return cache.get(key);
+}
+function work(c, v, turn) {
+  const R = turnMatrix(turn, c.bounds.min, c.bounds.max), Q = modelFrame(v), hb = hostBox();
+  const u = boxThrough(R, c.bounds);   // the turned cloud
+  let how = 'centre', T = c.origin.slice(), A;   // A: file point → viewer
+  if (hb) {
+    const vb = v.box, mb = boxThrough(inv4(Q), { min: [vb.min.x, vb.min.y, vb.min.z], max: [vb.max.x, vb.max.y, vb.max.z] });   // the model's box in its own coordinates
+    how = placement(c.origin, u, mb).how;
+  }
+  if (how === 'model') A = mul4(Q, R);
+  else {
+    const mid = (b, k) => (b.min[k] + b.max[k]) / 2;
+    const d = [(hb ? mid(hb, 0) : 0) - mid(u, 0), (hb ? mid(hb, 1) : 0) - mid(u, 1), (hb ? hb.min[2] : 0) - u.min[2]];
+    A = mul4(YUP, mul4(tr(...d), R));
+    T = [c.origin[0] - mid(c.bounds, 0), c.origin[1] - mid(c.bounds, 1), c.origin[2] - c.bounds.min[2]];
+  }
+  const M = mul4(A, tr(c.origin[0] - T[0], c.origin[1] - T[1], c.origin[2] - T[2]));
+  return { T, how, M, F: mul4(inv4(Q), A), turn };
+}
+/** "Which way is up" for the open cloud: the same turn BimCraft's own point cloud bar sets, remembered per file name. */
+export function mountTurnFold(ctx) {
+  const ui = turnControls({
+    t: (k) => ctx.t('pcx.turn.' + k),
+    onChange: (turn) => {
+      if (!ctx.cloud) return;
+      saveTurn(ctx.cloud.name || ctx.cloud.id, turn);
+      clearSample();
+      const view = ctx.view;
+      view.setCloud(ctx.cloud).then(() => { ctx.emit('turned', turn); }, () => {});
+    },
+  });
+  const box = document.createElement('details');
+  box.className = 'pc-fold'; box.open = true; box.setAttribute('data-pcx-turn', '');
+  const sum = document.createElement('summary'); sum.textContent = ctx.t('pcx.turn.title');
+  const note = document.createElement('p'); note.className = 'pc-note'; note.textContent = ctx.t('pcx.turn.note');
+  box.append(sum, ui.el, note);
+  const sync = () => { box.hidden = !ctx.cloud; if (ctx.cloud) ui.show(loadTurn(ctx.cloud.name || ctx.cloud.id)); };
+  ctx.on('cloud', sync); sync();
+  return box;
 }
 export function dispose() { document.querySelectorAll('[data-canvas-wrap][data-view3d]').forEach((e) => e.removeAttribute('data-view3d')); current = null; cache.clear(); }
 
@@ -115,18 +182,18 @@ export function dispose() { document.querySelectorAll('[data-canvas-wrap][data-v
  * then Y up → Z up (x, −z, y). `key` is the viewer's element key (the one the app's selection, schedules and Verification use); the name and
  * GlobalId come from window.bimcraftKeyInfo(key) when the app offers it, else the key stands for the name.
  */
-export function model() {
-  const v = find();
+export function model(ctx) {
+  const v = find(), sceneM = ctx && ctx.cloud ? placementOf(ctx).M : YUP;
   if (!v || !v.layers || !v.layers.size) return null;
   const by = new Map(), info = typeof window.bimcraftKeyInfo === 'function' ? window.bimcraftKeyInfo : null;
-  const e = new THREE.Vector3();
+  const e = new THREE.Vector3(), toScene = new THREE.Matrix4().fromArray(inv4(sceneM));   // the viewer → the engine's scene
   for (const L of v.layers.values()) {
     const M = L.group.matrix;
     for (const b of L.batches) {
       const P = b.positions, I = b.indices, ids = b.triIds;
       if (!P || !I || !ids) continue;
       const W = new Float64Array(P.length);   // the batch's vertices, in the viewer's world, turned Z up
-      for (let i = 0; i < P.length; i += 3) { e.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(M); W[i] = e.x; W[i + 1] = -e.z; W[i + 2] = e.y; }
+      for (let i = 0; i < P.length; i += 3) { e.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(M).applyMatrix4(toScene); W[i] = e.x; W[i + 1] = e.y; W[i + 2] = e.z; }
       for (let t = 0; t < I.length / 3; t++) {
         const key = ids[t];
         let a = by.get(key); if (!a) by.set(key, a = []);
@@ -138,7 +205,11 @@ export function model() {
   for (const [key, a] of by) { const i = info ? info(key) || {} : {}; elements.push({ key, name: i.name || '', guid: i.guid || '', tris: Float32Array.from(a) }); }
   return elements.length ? { elements } : null;
 }
-export const modelBounds = () => hostBox();
+export function modelBounds(ctx) {
+  const v = find(), b = v && v.box;
+  if (!b || b.isEmpty()) return null;
+  return boxThrough(inv4(ctx && ctx.cloud ? placementOf(ctx).M : YUP), { min: [b.min.x, b.min.y, b.min.z], max: [b.max.x, b.max.y, b.max.z] });
+}
 
 let sampleLayer = null;
 export function clearSample() {

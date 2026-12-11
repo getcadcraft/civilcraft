@@ -8,7 +8,7 @@
  *   bimcraft/dev/dwg     the reader and, since SU.1994 (plan-cad.js), the writer: READ_WRITE_FILES
  *   modelcraft/dev/dwg   the reader and the writer — it opens DWG and exports it (0.4 part 2 M2)
  *   detailcraft/dev/dwg  the writer only (write.js + what it imports) — it exports DWG, never reads it (D4)
- *   partcraft/dev/dwg    the writer only — the variant pack writes each variant's drawing sheet as DWG (0.7 W3.19, session configurator)
+ *   partcraft/dev/dwg    the writer (the variant pack writes each variant's drawing sheet as DWG, 0.7 W3.19) and, since 0.14 MW.304, the reader (Check an export reads the stamp of a DWG)
  *   takeoffcraft/dev/dwg the reader (read.js, read-async.js + what they import) — it opens DWG sheets to count from, never writes (0.7 TD.1)
  * Files in a target that the closure no longer needs are removed (reported by --check). bin/test-civilcraft.mjs,
  * bin/test-bimcraft.mjs, bin/test-cadcraft.mjs and bin/test-modelcraft.mjs fail when a copy differs from lib/dwg.
@@ -46,7 +46,7 @@ export const TARGETS = {
   [`${APPS}/cadcraft/dev/dwg`]: CADCRAFT_FILES,
   [`${APPS}/modelcraft/dev/dwg`]: READ_WRITE_FILES,
   [`${APPS}/detailcraft/dev/dwg`]: closure(['write.js']),
-  [`${APPS}/partcraft/dev/dwg`]: closure(['write.js']),   // 0.7 W3.19: the variant pack's DWG (drawing sheets), writer only
+  [`${APPS}/partcraft/dev/dwg`]: closure(['write.js', 'read.js', 'model.js', 'read-async.js']),   // MW.587: + read-async.js (a DWG's 3D content is read in a worker); 0.7 W3.19: the variant pack's DWG (drawing sheets); 0.14 MW.304: + the reader, for Check an export (the stamp in a DWG)
   [`${APPS}/takeoffcraft/dev/dwg`]: READER_FILES,
 };
 

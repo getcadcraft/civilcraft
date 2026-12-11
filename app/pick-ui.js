@@ -4,7 +4,7 @@
  * mountPick(ctx) is called once by init(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
-import { nearestSnap, snapTargets, segmentSnap, snapSegments } from './snap.js';
+import { nearestSnap, snapTargets, segmentSnap, snapSegments, alignmentSnaps } from './snap.js';
 import { t } from './i18n.js';
 import { el, num } from './ui-util.js';
 import { bulgeThrough } from './featureline.js';
@@ -17,13 +17,20 @@ export function mountPick(ctx) {
   const { ST, ui, SNAP_TOOLS, snapsTool, view, refresh, commitPaste, measureText, finishDraft, say, is3D } = ctx;
 
   /** 0.9 WB.10: the closest vertex of anything drawn, or survey point, within 10 pixels of screen point s. */
-  function snapHere(s, skip = null, skipN = null) {   // skipN: FX.801, the survey point being dragged (it must not snap to itself)
-    const v = nearestSnap(snapTargets(ST.project.state, { skip }), (x, y) => view.toScreen(x, y), s, 10);
+  function snapHere(s, skip = null, skipN = null, from = null) {   // skipN: FX.801, the survey point being dragged (it must not snap to itself); from: FX.846, the vertex the perpendicular is square from while a vertex is edited
+    const als = alignmentSnaps(ST.project.state.alignments.filter((a) => !skip || !a.pis.includes(skip)).map((a) => ({ id: a.id, pis: a.pis, al: ST.project.alignment(a) })), { skip });   // FX.846: the alignments' joints and centerlines
+    const v = nearestSnap(snapTargets(ST.project.state, { skip, alignments: als }), (x, y) => view.toScreen(x, y), s, 10);
     const p = nearestPoint(s, 10, false, skipN);
     if (p && (!v || Math.hypot(view.toScreen(p.x, p.y).x - s.x, view.toScreen(p.x, p.y).y - s.y) < Math.hypot(view.toScreen(v.x, v.y).x - s.x, view.toScreen(v.x, v.y).y - s.y))) return { x: p.x, y: p.y, z: p.z, kind: 'point', label: String(p.n) };
     if (v) return v;
     // 0.10.1 #1970: no vertex there, so the lines themselves: where two cross, a middle, the perpendicular from the last point placed, the nearest place
-    return segmentSnap(snapSegments(ST.project.state, { skip }), view.toWorld(s.x, s.y), 10 / view.zoom, { from: ST.draft.length && !ST.pickJob ? ST.draft[ST.draft.length - 1] : null });
+    const h = segmentSnap(snapSegments(ST.project.state, { skip, alignments: als }), view.toWorld(s.x, s.y), 10 / view.zoom, { from: from || (ST.draft.length && !ST.pickJob ? ST.draft[ST.draft.length - 1] : null) });
+    if (h?.src?.al) {   // on an alignment's curve: the exact place, not the chord's
+      const so = h.src.al.stationOffset(h.x, h.y);
+      if (so && Math.hypot(so.x - h.x, so.y - h.y) < 0.05) { h.x = so.x; h.y = so.y; }
+    }
+    if (h) delete h.src;
+    return h;
   }
   /** 0.9 WB.15: a Pick button (next to an easting / northing) waits for one plan click; Esc cancels. */
   function armPick(label, cb, extra = null) {   // FX.802: extra = { enter() (Enter ends a multi-pick), cancel() (Esc) }
@@ -70,6 +77,7 @@ export function mountPick(ctx) {
     }
     let snapZ = null;   // 0.10.1 #1970: a snap on a feature line or a pad edge knows its elevation there (the Feature line tool takes it)
     if (!d.alt && snapsTool(ST.tool)) { const h = snapHere(s); if (h) { w = { x: h.x, y: h.y }; if (h.kind !== 'point' && Number.isFinite(h.z)) snapZ = h.z; } }   // 0.9 WB.10
+    if (ctx.sfUi.ownsTool(ST.tool) && ctx.sfUi.click(ST.tool, w, s, d)) { view.invalidateScene(); view.invalidate(); return; }   // 0.13.1 s-2582: the Edit surface tools
     if (ctx.lsUi.ownsTool(ST.tool) && ctx.lsUi.click(ST.tool, w, s)) { view.invalidateScene(); view.invalidate(); return; }   // 0.7 LD: Plant places at once
     if (ctx.wmUi.ownsTool(ST.tool) && ctx.wmUi.click(ST.tool, w)) { view.invalidateScene(); view.invalidate(); return; }   // 0.8 LC.16: a node places at once; a link takes two clicks
     if (ctx.plUi.ownsTool(ST.tool) && ctx.plUi.click(ST.tool, w, s)) { view.invalidateScene(); view.invalidate(); return; }   // 0.7 PL: equipment and an added support place at once
@@ -93,6 +101,7 @@ export function mountPick(ctx) {
       refresh();
       return;
     }
+    if (ctx.dwUi.ownsTool(ST.tool)) { ctx.dwUi.click(ST.tool, w, s, snapZ); view.invalidateScene(); view.invalidate(); return; }   // 0.14 FX.958: the Drawing tab's tools (snapped place; Alt = free)
     if (ST.tool === 'feature') {   // 0.4 V14: a survey point's place and elevation, else the ground's (finish); the first vertex closes
       const p = nearestPoint(s, 10, true), at = p ? { x: p.x, y: p.y } : { x: w.x, y: w.y };
       if (ST.flRPick) { ctx.flUi.radiusPoint(at); return; }   // 0.12 SU.2168: a point the curve at the PI before the last one passes through (its radius)
@@ -187,6 +196,7 @@ export function mountPick(ctx) {
   }
 
   function nearestPoint(s, px, needZ, skipN = null) {
+    if (ST.typedPoint) return null;   // 0.13.1 s-2578: a point typed as station and offset is not pulled onto a survey point near it
     // 0.11 (the cap lifted): walked as the table's columns (every mouse move: no object a point); the nearest one comes back as a point object
     let bb = null, bk = -1, bd = px;
     const vb = view.viewBounds(), T = ST.project.pointTable;
@@ -210,6 +220,8 @@ export function mountPick(ctx) {
     if (pg) return pg.only >= 0 ? (test([pg.list[pg.only]], '', null) ? { list: pg.list, i: pg.only, label: pg.label, get: pg.get } : null) : test(pg.list, pg.label, pg.get);
     const lg = ctx.lsUi.grip(ST.sel);   // 0.7 LD: a plant, bed / hedge corners, grading corners, spots, edited contours
     if (lg) return lg.only >= 0 ? (test([lg.list[lg.only]], '', null) ? { list: lg.list, i: lg.only, label: lg.label, get: lg.get } : null) : test(lg.list, lg.label, lg.get);
+    const sg = ctx.sfUi.grip(ST.sel);   // 0.13.1 s-2582: the surface boundary's corners (a move that would cross the outline is refused)
+    if (sg) { const h = test(sg.list, sg.label, sg.get); return h ? { ...h, apply: sg.apply } : null; }
     const fg = ctx.flUi.grip(ST.sel);   // 0.4 V14: a feature line's vertices
     if (fg) { const h = test(fg.list, fg.label, fg.get, fg.keys || null); return h && fg.apply ? { ...h, apply: fg.apply } : h; }   // apply: 0.12 SU.2168, a line with tangent curves is moved by its PIs (features-edit-ui.js)
     if (d) return test(d.pts, t('cv.undo.pad.corner'), () => ctx.findPad(d.id)?.pts, ST.project.keysOf('pads', d.id));
@@ -251,6 +263,7 @@ export function mountPick(ctx) {
     if (best) return best;
     const pt = nearestPoint(s, 6, false);
     if (pt) return { kind: 'point', p: pt };
+    { const sb = ctx.sfUi.pick(w, tol); if (sb) return sb; }   // 0.13.1 s-2582: the surface's outer boundary
     for (const f of ctx.gisReg.pick) { const h = f(w, tol); if (h) return h; }   // GIS: a feature of a GIS layer
     { const wm = ctx.wmUi.pick(w, tol); if (wm) return wm; }   // 0.8 LC.16: a water node or pipe
     { const rv = ctx.rvUi.pick(w, tol); if (rv) return rv; }   // 0.8 SU.957: a river's centreline or cut lines

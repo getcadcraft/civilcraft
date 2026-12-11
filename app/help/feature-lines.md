@@ -125,7 +125,7 @@ A feature line that crosses an alignment shows in that alignment's profile view,
 
 A **construction element** is a line used only for design: a control line for a ditch bottom, the toe or top of a slope, a right-of-way limit that grading must stay inside, a line that widens a pavement, or a shape you clip with. Tick **Construction element** in the line's Properties.
 
-- It is drawn **dashed in its own color** (violet) on its own layer, C-GRAD-CONS.
+- It is drawn **dashed in its own color** (violet) on its own layer, C-GRAD-CONS. A closed construction line is dashed all the way round, its closing side included.
 - It **grades nothing**: it is not part of the proposed surface and is never a breakline of a terrain, a feature group or a terrain filter (a filter does not pick it, and adding it to a terrain adds nothing). Its volumes and areas are zero.
 - It **still works** as a clip boundary shape, as a terrain template shape, and as a target for a corridor or a feature template, wherever a feature line can be picked. The pick lists mark it "(construction element)".
 - You can hide it. Under **Show**, untick {{ui:Construction elements}} to clear the clutter. A hidden line still controls every template, target and clip exactly as before; only the screen changes (and it cannot be clicked while hidden, so turn it back on to select it).
@@ -161,7 +161,7 @@ Run {{ui:Longitudinal feature}} and pick a line. In its panel, choose the **Side
 
 In a feature line's Properties:
 
-- **Stroking interval** adds hidden vertices along the straight segments of the line, that far apart (blank = 10 ft, or 3 m in a metric project; 0 = off). They are used only to triangulate where the line is a breakline of a terrain or of the existing ground, so a 500 ft line with two vertices beside a line with a vertex every 5 ft no longer makes long thin triangles that contour badly. The hidden vertices are never stored as vertices of the line and never shown, and their elevations follow the segment's grade. Curves are already in short pieces and are left as they are. The value is saved with the file; older builds ignore it.
+- **Stroking interval** adds hidden vertices along the straight segments of the line, that far apart (blank = 10 ft, or 3 m in a metric project; 0 = off). A template laid along the line (**Apply template to this line**) is drawn at the same interval, and also at every corner and the ends of each curve. They are used only to triangulate where the line is a breakline of a terrain or of the existing ground, so a 500 ft line with two vertices beside a line with a vertex every 5 ft no longer makes long thin triangles that contour badly. The hidden vertices are never stored as vertices of the line and never shown, and their elevations follow the segment's grade. Curves are already in short pieces and are left as they are. The value is saved with the file; older builds ignore it.
 - **Tag** is free text such as *Pond 1*. {{ui:Add by filter…}} in a terrain's menu picks lines by tag (see [Terrains from feature lines](topic:terrains)).
 
 ## Sharing lines with your team

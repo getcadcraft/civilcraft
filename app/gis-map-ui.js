@@ -517,7 +517,7 @@ export function install(host) {
     const id = 'cv-map-' + (++uid);
     const rows = el('ul', { className: 'cv-map-rows', 'aria-label': t('mapl.rows.aria') });
     const top = el('div', { className: 'cv-map-top' });
-    const kindSel = el('select', { className: 'cv-select select-cc', id: id + '-kind', dataset: { mapKind: '' } },
+    const kindSel = el('select', { className: 'cv-select', id: id + '-kind', dataset: { mapKind: '' } },
       el('option', { value: 'image' }, t('mapl.kind.image')),
       el('option', { value: 'xyz' }, t('mapl.kind.xyz')),
       el('option', { value: 'wms' }, t('mapl.kind.wms_server')),
@@ -605,7 +605,7 @@ export function install(host) {
       } else {
         kids.push(el('div', { className: 'cv-links' },
           el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { mapRead: '' }, disabled: needNet, title: needNet ? t('mapl.net_first') : '' }, k === 'arcgis' ? t('mapl.read_service') : t('mapl.get_layers')),
-          el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { mapStop: '' }, hidden: true }, t('mapl.stop'))),
+          el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger', dataset: { mapStop: '' }, hidden: true }, t('mapl.stop'))),
         el('div', { className: 'cv-map-found', dataset: { mapFound: '' } }));
       }
       if (needNet) kids.push(el('p', { className: 'cv-note' }, k === 'xyz' ? t('mapl.xyz.later') : t('mapl.read.needs_net')));
@@ -639,7 +639,7 @@ export function install(host) {
     }
     const pcode = () => pcrs()?.code ?? null;
     function showWms(cap) {
-      const sel = el('select', { className: 'cv-select select-cc', id: id + '-layer', dataset: { mapLayer: '' } }, ...cap.layers.slice(0, 2000).map((l, i) => el('option', { value: String(i) }, l.title + (l.title !== l.name ? ' (' + l.name + ')' : ''))));
+      const sel = el('select', { className: 'cv-select', id: id + '-layer', dataset: { mapLayer: '' } }, ...cap.layers.slice(0, 2000).map((l, i) => el('option', { value: String(i) }, l.title + (l.title !== l.name ? ' (' + l.name + ')' : ''))));
       const info = el('p', { className: 'cv-note', dataset: { mapInfo: '' } });
       const upd = () => {
         const l = cap.layers[Number(sel.value)], code = B.wmsPickCode(l.codes, pcode());
@@ -651,8 +651,8 @@ export function install(host) {
         el('div', { className: 'cv-links' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { mapAddFound: '' } }, t('mapl.add'))));
     }
     function showWmts(cap) {
-      const sel = el('select', { className: 'cv-select select-cc', id: id + '-layer', dataset: { mapLayer: '' } }, ...cap.layers.slice(0, 2000).map((l, i) => el('option', { value: String(i) }, l.title)));
-      const setSel = el('select', { className: 'cv-select select-cc', id: id + '-set', dataset: { mapSet: '' } });
+      const sel = el('select', { className: 'cv-select', id: id + '-layer', dataset: { mapLayer: '' } }, ...cap.layers.slice(0, 2000).map((l, i) => el('option', { value: String(i) }, l.title)));
+      const setSel = el('select', { className: 'cv-select', id: id + '-set', dataset: { mapSet: '' } });
       const upd = () => {
         const l = cap.layers[Number(sel.value)];
         const sets = l.sets.map((s) => cap.sets[s]).filter((s) => s && s.code);

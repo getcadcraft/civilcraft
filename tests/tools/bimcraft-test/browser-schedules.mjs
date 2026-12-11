@@ -6,6 +6,7 @@
  * schedules in a document) and BK.61 (the assistant tools through the page's own control channel) in the real page, /lab, headless
  * (session bk-r3-schedules-10):
  *   nice -n 10 timeout 600 node tools/bimcraft-test/browser-schedules.mjs [--shots <dir>]      run as root (a test admin session)
+ *   --mw203   only the formula columns and typed cells (MW.203)
  * Walls are the Wall tool's default type; their thickness and height are read from the page. Expected values are worked out beside each check.
  */
 import { execFileSync } from 'node:child_process';
@@ -52,7 +53,9 @@ const pickKeys = (keys) => page.evaluate((k) => window.bimcraftVis.pick(k), keys
 const hz = (W, y) => W.find((w) => near(w.a[1], y, 1) && near(w.b[1], y, 1));
 const vt = (W, x) => W.find((w) => near(w.a[0], x, 1) && near(w.b[0], x, 1));
 const styleAt = (W, g1, g2) => W.find((w) => w.guid === g1).joins.find((j) => j.other === g2 && j.kind === 'L');
+const ONLY203 = process.argv.includes('--mw203');
 try {
+  if (!ONLY203) {
   await page.click('[data-empty] [data-new]');
   await page.waitForSelector('dialog.bc-new');
   await page.fill('[data-new-name]', 'Schedules'); await page.fill('[data-new-levels]', '1'); await page.fill('[data-new-height]', '3000 mm');
@@ -265,6 +268,183 @@ try {
   r = await rpc('tools.call', { name: 'schedule_setup', arguments: { name: 'x', source: 'doors' } });
   ok(r.result?.isError && /edit permission/.test(r.result.content[0].text), 'with only Read allowed, schedule_setup is refused');
   void selection;
+  await page.reload({ waitUntil: 'networkidle' });
+  }
+
+  console.log('== MW.203 a small house: four doors, three rooms (metres)');
+  await page.evaluate(() => { try { localStorage.setItem('bimcraft.model.units', 'm'); } catch (e) { /* none */ } });
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.click('[data-empty] [data-new]');
+  await page.waitForSelector('dialog.bc-new');
+  await page.fill('[data-new-name]', 'Cells'); await page.fill('[data-new-levels]', '1'); await page.fill('[data-new-height]', '3000 mm');
+  await page.click('[data-new-ok]');
+  await page.waitForSelector('[data-plan-wrap]:not([hidden])'); await settled();
+  await page.click('[data-model-layout="plan"]'); await page.waitForTimeout(300);
+  await tool('data-wall-shapes', 'wrect');
+  await planClick(0, 0); await planClick(9000, 4000); await settled();
+  await page.evaluate(async () => {
+    const O = await import('/assets/apps/bimcraft/dev/model-ops.js'), A = window.bimcraftRes.api, S = window.bimcraftPlan.state;
+    const seg = (x) => ({ a: [x, 0], b: [x, 4000] });
+    A.commit(O.drawWalls({ storey: S.data.levels[0].guid, typeKey: 'int-2x4', height: 2700, segs: [seg(3000), seg(6000)] }), { label: 'two cross walls' });
+  });
+  await settled();
+  await page.evaluate(async () => {
+    const O = await import('/assets/apps/bimcraft/dev/model-ops.js'), A = window.bimcraftRes.api, S = window.bimcraftPlan.state;
+    const south = S.data.walls.find((w) => Math.abs(w.a[1]) < 1 && Math.abs(w.b[1]) < 1 && Math.abs(w.a[0] - w.b[0]) > 8000) || S.data.walls.find((w) => Math.abs(w.a[1]) < 1 && Math.abs(w.b[1]) < 1);
+    const L = Math.hypot(south.b[0] - south.a[0], south.b[1] - south.a[1]);
+    const xs = [500, 1800, 3500, 6500], widths = [900, 750, 800, 1000];
+    for (let i = 0; i < 4; i++) {
+      const off = south.b[0] > south.a[0] ? xs[i] - south.a[0] : L - (xs[i] - south.b[0]) - widths[i];
+      A.commit(O.placeOpening({ wall: south.guid, typeKey: 'door-single', offset: off, width: widths[i], height: 2100, sill: 0, hand: 'a', face: 'left' }), { label: 'a door' });
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  });
+  await settled();
+  const doors = () => page.evaluate(() => window.bimcraftPlan.state.data.openings.filter((o) => o.kind === 'door').map((o) => ({ id: o.id, mark: o.mark, w: o.width })));
+  const house = await page.evaluate(() => ({ doors: window.bimcraftPlan.state.data.openings.length, rooms: window.bimcraftPlan.state.data.derived.spaces.length }));
+  ok(house.doors === 4 && house.rooms === 3, 'four doors, three rooms', house);
+  await page.evaluate(() => { const h = document.querySelector('[data-msched-sec] [data-af="closed"]'); if (h) h.click(); });
+  await page.waitForTimeout(200);
+  const grid = () => page.evaluate(() => ({ head: [...document.querySelectorAll('[data-msched] thead th')].map((x) => x.textContent), rows: [...document.querySelectorAll('[data-msched] tbody tr[data-msched-row]')].map((tr) => [...tr.children].map((c) => c.textContent)), foot: [...document.querySelectorAll('[data-msched] tfoot td')].map((x) => x.textContent) }));
+  const pick = async (kind) => { await page.selectOption('[data-msched-kind]', kind); await page.waitForTimeout(300); };
+  await pick('doors');
+
+  console.log('== 1. formula columns');
+  const addFx = async (name, expr) => { await page.fill('[data-sched-fx-name]', name); await page.fill('[data-sched-fx-expr]', expr); await page.click('[data-sched-fx-add]'); await page.waitForTimeout(300); };
+  await addFx('Area', 'width * height');
+  let G = await grid();
+  const areaAt = G.head.indexOf('Area');
+  ok(areaAt > 0 && G.rows.map((r) => r[areaAt]).sort().join() === '1.58 m²,1.68 m²,1.89 m²,2.10 m²' && /^7\.2[45] m²$/.test(G.foot[areaAt]), 'a column of areas in m² with a total', G);
+  await addFx('Check', 'if(width < 0.8, "narrow", "ok")');
+  G = await grid();
+  const checkAt = G.head.indexOf('Check');
+  ok(G.rows.map((r) => r[checkAt]).sort().join() === 'narrow,ok,ok,ok', 'words per row', G.rows.map((r) => r[checkAt]));
+  await page.fill('[data-sched-fx-name]', 'Wrong'); await page.fill('[data-sched-fx-expr]', 'width + Area'); await page.waitForTimeout(200);
+  const said = await page.locator('[data-sched-fx-error]').textContent();
+  ok(said === 'adds a length to an area' && await page.locator('[data-sched-fx-error]').isVisible(), 'width + Area: the units error in words under the box', said);
+  await page.click('[data-sched-fx-add]'); await page.waitForTimeout(200);
+  ok(!(await grid()).head.includes('Wrong'), 'and it is not added');
+  await shot('mw203-formula-error');
+  await page.fill('[data-sched-fx-name]', ''); await page.fill('[data-sched-fx-expr]', '');
+  await page.fill('[data-sched-name]', 'Door areas'); await page.click('[data-sched-save]'); await settled(); await page.waitForTimeout(500);
+  const saved = await page.evaluate(() => ({ kind: document.querySelector('[data-msched-kind]').value, setups: window.bimcraftSchedules.state().setups }));
+  G = await grid();
+  ok(saved.kind === 'setup:door-areas' && saved.setups[0].formulas?.length === 2 && G.head.includes('Area') && G.head.includes('Check'), 'saved as a set-up with its two formulas', saved);
+
+  console.log('== 2. Excel, and the schedule on a sheet');
+  const dl3 = page.waitForEvent('download', { timeout: 20000 });
+  await page.click('[data-sched-xlsx]');
+  const f3 = await dl3, p3 = path.join(fs.mkdtempSync('/tmp/mw203-'), 'a.xlsx'); await f3.saveAs(p3);
+  const X2 = await import(path.join(REPO, 'public_html/assets/apps/bimcraft/dev/assets-bim-xlsx.js'));
+  const wb2 = await X2.readXlsx(new Uint8Array(fs.readFileSync(p3)));
+  const xa = wb2.sheets[0].rows[0].indexOf('Area'), col = wb2.sheets[0].rows.slice(1).map((r) => r[xa]).filter((v) => v !== undefined && v !== '' && v !== null);
+  ok(xa > 0 && col.length === 5 && col.every((v) => typeof v === 'number' || /^\d+(\.\d+)?$/.test(String(v))) && Number(col.at(-1)) === 7.245, 'the Area column of the workbook holds numbers, 7.245 in the total', col);
+  await page.click('[data-pb-newsheet]').catch(async () => { await page.evaluate(() => document.querySelector('[data-pb-newsheet]').click()); });
+  await page.waitForSelector('[data-sh-dialog][open]');
+  await page.click('[data-sh-add="schedule:setup:door-areas"]'); await page.waitForTimeout(800);
+  const onSheet = await page.textContent('[data-sh-stage]');
+  ok(/Area/.test(onSheet) && /1\.89 m²/.test(onSheet) && /narrow/.test(onSheet), 'the schedule placed on a sheet shows the formula columns', onSheet.slice(0, 200));
+  await shot('mw203-sheet');
+  await page.evaluate(() => document.querySelector('[data-sh-dialog][open]').close()); await page.waitForTimeout(300);
+
+  console.log('== 3. type a mark in the table');
+  await pick('doors');
+  const D0 = await doors();
+  const first = D0.slice().sort((a, b) => a.mark.localeCompare(b.mark, undefined, { numeric: true }))[0];
+  const cellOf = (id, col) => `[data-msched] td[data-cell="${id}|${col}"]`;
+  await page.dblclick(cellOf(first.id, 'mark'));
+  await page.waitForSelector('[data-cell-input]', { timeout: 5000 });
+  await page.keyboard.type('D-07'); await page.keyboard.press('Enter'); await settled(); await page.waitForTimeout(500);
+  const markNow = async () => (await doors()).find((d) => d.id === first.id).mark;
+  ok(await markNow() === 'D-07' && await page.textContent(cellOf(first.id, 'mark')) === 'D-07', 'double-click, type, Enter: the mark changes', await markNow());
+  ok(await page.evaluate((c) => document.activeElement?.getAttribute('data-cell') === c, first.id + '|mark'), 'the focus stays on the cell');
+  const southSheet = async () => {
+    await page.evaluate(() => document.querySelector('[data-pb-newsheet]').click());
+    await page.waitForSelector('[data-sh-dialog][open]');
+    await page.click('[data-sh-add="elevation:south"]'); await page.waitForTimeout(900);
+    const words = await page.evaluate(() => [...document.querySelectorAll('[data-sh-stage] svg text')].map((x) => x.textContent));
+    await shot('mw203-elevation-tag');
+    await page.evaluate(() => document.querySelector('[data-sh-dialog][open]').close()); await page.waitForTimeout(300);
+    return words;
+  };
+  const words = await southSheet();
+  ok(words.includes('D-07') && !words.includes(first.mark), 'the door tag in the south elevation reads D-07', words.slice(0, 30));
+  await undo(); await page.waitForTimeout(400);
+  ok(await markNow() === first.mark, 'Undo brings the old mark back', await markNow());
+
+  console.log('== 4. a width, and a fire rating');
+  const second = D0.find((d) => d.w === 750);
+  await page.click(cellOf(second.id, 'width')); await page.waitForTimeout(200);
+  await page.keyboard.press('F2'); await page.waitForSelector('[data-cell-input]', { timeout: 5000 });
+  await page.keyboard.press('Control+A'); await page.keyboard.type('0.95'); await page.keyboard.press('Enter'); await settled(); await page.waitForTimeout(500);
+  ok(near((await doors()).find((d) => d.id === second.id).w, 950) && (await doors()).length === 4, '0.95 typed in the width: that door is 950 wide', await doors());
+  await shot('mw203-width');
+  await page.fill('[data-sched-prop]', 'Fire rating'); await page.click('[data-sched-prop-add]'); await page.waitForTimeout(400);
+  const two = [D0[0], D0[2]];
+  await page.dblclick(cellOf(two[0].id, 'prop-fire-rating')); await page.waitForSelector('[data-cell-input]', { timeout: 5000 });
+  await page.keyboard.type('EI30'); await page.keyboard.press('Enter'); await settled(); await page.waitForTimeout(500);
+  await page.dblclick(cellOf(two[1].id, 'prop-fire-rating')); await page.waitForSelector('[data-cell-input]', { timeout: 5000 });
+  await page.keyboard.type('EI30'); await page.keyboard.press('Enter'); await settled(); await page.waitForTimeout(500);
+  for (const d of two) {
+    await pickKeys([await page.evaluate((id) => window.bimcraftRes.api.kb() + id, d.id)]); await page.waitForTimeout(900);
+    const shown = await page.evaluate(() => { const p = document.querySelector('[data-props]') || document.body; return p.innerText + ' ' + [...p.querySelectorAll('input')].map((i) => i.value).join(' '); });
+    ok(/FireRating/i.test(shown) && /EI30/.test(shown), 'Properties of door ' + d.mark + ' shows FireRating EI30');
+  }
+  await shot('mw203-properties');
+
+  console.log('== 5. paste three marks');
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
+  await page.evaluate(() => navigator.clipboard.writeText('P-1\nP-2\nP-3\n'));
+  const order = await page.evaluate(() => [...document.querySelectorAll('[data-msched] tbody td[data-edit="mark"]')].map((td) => td.dataset.cell));
+  const marks = async () => (await doors()).map((d) => d.mark).sort().join();
+  const before = await marks(), steps = await page.evaluate(() => document.querySelector('[data-change-list]')?.children.length || 0);
+  await page.click(`[data-msched] td[data-cell="${order[0]}"]`); await page.waitForTimeout(300);
+  await page.keyboard.press('Control+V'); await settled(); await page.waitForTimeout(700);
+  const after = await marks();
+  ok(/P-1/.test(after) && /P-2/.test(after) && /P-3/.test(after) && (await doors()).length === 4, 'three marks changed, no door added or lost', after);
+  ok(await page.evaluate(() => document.querySelector('[data-change-list]').children.length) === steps + 1, 'one step in the change list');
+  await shot('mw203-paste');
+  await undo(); await page.waitForTimeout(400);
+  ok(await marks() === before, 'one Undo takes all three back', await marks());
+
+  console.log('== 6. grouped by type; arrow keys and Tab');
+  await page.selectOption('[data-sched-group]', 'type'); await page.waitForTimeout(300);
+  await page.selectOption('[data-sched-totals]', 'groups'); await page.waitForTimeout(300);
+  const why = await page.evaluate(() => ({ head: document.querySelector('[data-sched-group-row] th')?.getAttribute('title') || document.querySelector('[data-sched-group-row] th')?.getAttribute('data-bs-original-title'), subs: [...document.querySelectorAll('[data-sched-subtotal] td')].map((td) => [td.getAttribute('title') || td.getAttribute('data-bs-original-title'), !!td.dataset.edit]) }));
+  ok(/several elements/.test(why.head || '') && why.subs.length > 3 && why.subs.every(([x, e]) => /several elements/.test(x || '') && !e), 'the group heading and subtotal cells are read-only and say why', why);
+  await page.dblclick('[data-sched-subtotal] td[data-fig$=":2"]'); await page.waitForTimeout(300);
+  ok(await page.locator('[data-cell-input]').count() === 0, 'double-click on a grouped line’s width does not start an edit');
+  await page.mouse.move(900, 600); await page.waitForTimeout(800);
+  await page.hover('[data-sched-subtotal] td[data-fig$=":2"]'); await page.waitForTimeout(1000);
+  ok(/several elements/.test(await page.evaluate(() => document.querySelector('.tooltip')?.textContent || '')), 'the reason shows as a tooltip');
+  await shot('mw203-grouped');
+  await page.selectOption('[data-sched-group]', ''); await page.selectOption('[data-sched-totals]', ''); await page.waitForTimeout(300);
+  await page.click(`[data-msched] td[data-cell="${order[0]}"]`); await page.waitForTimeout(200);
+  const cur = () => page.evaluate(() => document.activeElement?.getAttribute('data-cell') || document.activeElement?.tagName);
+  await page.keyboard.press('ArrowDown'); const down = await cur();
+  await page.keyboard.press('Tab'); const tab = await cur();
+  await page.keyboard.press('Shift+Tab'); const back = await cur();
+  ok(down === order[1] && tab === order[1].replace('|mark', '|width') && back === order[1], 'arrows move; Tab and Shift+Tab go along the cells that can be typed in', [down, tab, back]);
+  await page.keyboard.press('Delete'); await page.waitForTimeout(300);
+  ok((await doors()).length === 4, 'Delete on a cell does not delete the door behind it');
+  await page.keyboard.press('F2'); await page.keyboard.type('zzz'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  ok(!(await marks()).includes('zzz') && await page.locator('[data-cell-input]').count() === 0, 'Escape leaves without a change');
+  // Tab while typing saves and opens the next cell; words typed while the model reloads are kept
+  await page.dblclick(`[data-msched] td[data-cell="${order[1]}"]`); await page.waitForSelector('[data-cell-input]');
+  await page.keyboard.type('T-2'); await page.keyboard.press('Tab');
+  await page.waitForSelector('[data-cell-input]'); await page.keyboard.press('Control+A'); await page.keyboard.type('0.85');
+  await settled(); await page.waitForTimeout(600);
+  ok(await page.locator('[data-cell-input]').count() === 1 && await page.inputValue('[data-cell-input]') === '0.85', 'Tab saves and opens the next cell; what is typed there stays through the reload', await page.locator('[data-cell-input]').count());
+  await page.keyboard.press('Enter'); await settled(); await page.waitForTimeout(500);
+  const t2 = (await doors()).find((d) => d.id === Number(order[1].split('|')[0]));
+  ok(t2.mark === 'T-2' && near(t2.w, 850), 'both changes are in the model', t2);
+  await page.dblclick(`[data-msched] td[data-cell="${order[2]}"]`); await page.waitForSelector('[data-cell-input]');
+  await page.keyboard.type('C-3'); await page.click(`[data-msched] td[data-cell="${order[3]}"]`); await settled(); await page.waitForTimeout(600);
+  ok((await doors()).some((d) => d.mark === 'C-3') && await cur() === order[3], 'a click on another cell saves and goes there', await cur());
+  await pick('rooms');
+  const room = await page.evaluate(() => document.querySelector('[data-msched] tbody td[data-edit="name"]').dataset.cell);
+  await page.dblclick(`[data-msched] td[data-cell="${room}"]`); await page.keyboard.type('Study'); await page.keyboard.press('Enter'); await settled(); await page.waitForTimeout(400);
+  ok(await page.evaluate(() => window.bimcraftPlan.state.data.derived.spaces.some((s) => s.name === 'Study')), 'a room is renamed from the Rooms schedule');
   ok(problems.filter((p) => !/429|Too Many Requests|hardware/.test(p)).length === 0, 'no console errors', problems.slice(0, 4));
 } catch (e) {
   fail++; console.log('  FAIL stopped: ' + (e.stack || e.message || e));

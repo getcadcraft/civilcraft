@@ -84,10 +84,10 @@ export function layoutEditor(E) {
     const cmds = E.commands().map((c) => ({ id: '+cmd:' + c.id, label: c.label, group: word('shell.ws.mine.commands', 'Commands') }));
     const seen = new Set(own.map((x) => x.label.toLowerCase()));
     const items = [...own, ...cmds.filter((x) => !seen.has(x.label.toLowerCase()))].filter((x) => x.label);
-    const query = el('input', { type: 'search', placeholder: word('shell.ws.inv.find', 'Find'), 'aria-label': word('shell.ws.inv.find', 'Find') });
+    const query = el('input', { type: 'search', className: 'field-cc', placeholder: word('shell.ws.inv.find', 'Find'), 'aria-label': word('shell.ws.inv.find', 'Find') });
     const list = el('div', { className: 'ws-mine-list', role: 'list' });
     const dlg = el('dialog', { className: 'ws-dialog ws-mine-pick', 'aria-label': word('shell.ws.edit.add', 'Add a tool') }, el('h2', {}, word('shell.ws.edit.add', 'Add a tool')), query, list,
-      el('div', { className: 'ws-dialog-actions' }, el('button', { type: 'button', 'data-ws-dismiss': '' }, T('shell.ws.close'))));
+      el('div', { className: 'ws-dialog-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ws-dismiss': '' }, T('shell.ws.close'))));
     const render = () => {
       const q = query.value.trim().toLowerCase();
       list.replaceChildren(...items.filter((x) => !q || x.label.toLowerCase().includes(q)).slice(0, 200).map((x) => el('button', { type: 'button', className: 'ws-mine-row', role: 'listitem', 'data-ws-pick': x.id }, x.label, el('small', {}, ' ' + x.group))));

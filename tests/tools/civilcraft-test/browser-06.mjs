@@ -115,6 +115,8 @@ try {
   ctx = await signedInContext({ viewport: { width: 1440, height: 900 } });
   // 0.4 1.2: a reload after unsaved work offers "Recover your work?" (app-autosave.js); this suite does not test that
   // (browser-part2.mjs a12 does), so the offer is discarded whenever it shows
+  // FX.933: the shell folds all but one Properties section unless cc-autofocus is off (page-tests-folded-panels); WL.25's [data-start-profile] sits in a folded section
+  await ctx.addInitScript(() => { try { localStorage.setItem('cc-autofocus', 'off'); } catch (e) { /* none */ } });
   await ctx.addInitScript(() => {
     new MutationObserver(() => { const b = document.querySelector('[data-autosave-dialog][open] [data-autosave-discard]'); if (b) b.click(); })
       .observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
@@ -132,35 +134,39 @@ try {
     await page.keyboard.press('l');
     await page.mouse.click(p0.x, p0.y);
     await page.keyboard.press('c');
-    ok(/Arcs on/.test(await page.textContent('[data-status]')), 'C in the Feature line tool: arcs on');
+    // 0.12 SU.2168 (suggestion #2168): C in the Feature line tool now turns TANGENT curves on (each clicked vertex is a PI with a curve of the
+    // bar's radius; civilcraft.js comment above toggleFlArc, lang fl.curve.on); the old "click a point on the curve" arc mode (flMid) is gone
+    ok(/Tangent curves on/.test(await page.textContent('[data-status]')), 'C in the Feature line tool: tangent curves on');
+    await page.fill('[data-fl-curve-r]', String(Math.round(Math.hypot(pm.wx - p0.wx, pm.wy - p0.wy) * 0.25))); await page.press('[data-fl-curve-r]', 'Enter');
+    await page.locator('[data-over]').focus();
     await page.mouse.click(pm.x, pm.y);
-    ok(/Point on the curve set/.test(await page.textContent('[data-status]')), 'the next click is a point on the curve');
+    ok(/curve radius/.test(await page.textContent('[data-status]')), 'the next click is a PI with a curve', await page.textContent('[data-status]'));
     await page.mouse.move(p1.x, p1.y);
     await shot(page, 'wl24-01-drawing-arc');
     await page.mouse.click(p1.x, p1.y);
-    await page.keyboard.press('c');
-    await page.mouse.click(p2.x, p2.y);
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => (window.civilcraft.project.state.features || []).length === 1);
     const f = await E(page, () => window.civilcraft.project.state.features[0]);
-    // the bulge through the three clicked places (their world points are where the screen points land)
-    const ax = pm.wx - p0.wx, ay = pm.wy - p0.wy, bx = p1.wx - pm.wx, by = p1.wy - pm.wy, cr = ax * by - ay * bx;
-    const ang = Math.acos(-(ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by))), bulge = Math.sign(cr) * Math.tan((2 * (Math.PI - ang)) / 4);
-    ok(f.pts.length === 3 && Math.abs(f.pts[0].b - bulge) < 0.02 && !f.pts[1].b, 'three vertices, the first segment an arc through the clicked curve point (bulge ' + f.pts[0].b?.toFixed(4) + ' vs ' + bulge.toFixed(4) + '), the second straight');
+    // the curve at the PI: the PI becomes the two tangent points, the first arc segment between them
+    ok(f.pts.length === 4 && !f.pts[0].b && f.pts[1].b && !f.pts[2].b, 'four vertices (the PI became two tangent points), the middle segment an arc (bulge ' + f.pts[1].b?.toFixed(4) + '), the others straight');
     await page.keyboard.press('v');
     await E(page, (id) => window.civilcraft.select({ kind: 'feature', id }), f.id);
-    await page.waitForSelector('[data-fl-arc="0"] input');
-    ok(/^\d+\.\d\d [LR]$/.test(await page.inputValue('[data-fl-arc="0"] input')), 'Properties: the arc\'s radius and turn in its Arc box (' + await page.inputValue('[data-fl-arc="0"] input') + ')');
+    await page.waitForSelector('[data-fl-arc="1"] input');
+    // 0.12 SU.2168: a tangent curve's Properties cell is its radius (a legacy arc keeps the "radius + L/R" Arc box)
+    const rad0 = await page.inputValue('[data-fl-arc="1"] input');
+    ok(/^\d+(\.\d+)?$/.test(rad0) && Number(rad0) > 0, 'Properties: the curve\'s radius in its box (' + rad0 + ')');
     ok(await page.evaluate(() => [...document.querySelectorAll('.cv-props .k')].some((k) => k.textContent === '3D length')), 'Properties: a 3D length row');
-    const chord = Math.hypot(f.pts[2].x - f.pts[1].x, f.pts[2].y - f.pts[1].y), R = Math.ceil(chord);   // the vertices as clicked (whole pixels)
-    await page.fill('[data-fl-arc="1"] input', R + ' R'); await page.press('[data-fl-arc="1"] input', 'Enter');
-    await page.waitForFunction(() => window.civilcraft.project.state.features[0].pts[1].b < 0);
-    const b1 = await E(page, () => window.civilcraft.project.state.features[0].pts[1].b);
-    near(b1, -Math.tan(2 * Math.asin(chord / (2 * R)) / 4), 1e-9, 'typed ' + R + ' R: segment 2 is an arc of that radius turning right');
+    const R = Math.round(Number(rad0) * 2);
+    await page.fill('[data-fl-arc="1"] input', String(R)); await page.press('[data-fl-arc="1"] input', 'Enter');
+    await page.waitForFunction((x0) => Math.abs(window.civilcraft.project.state.features[0].pts[1].x - x0) > 1e-6, f.pts[1].x);
+    const f2 = await E(page, () => window.civilcraft.project.state.features[0]);
+    const ch2 = Math.hypot(f2.pts[2].x - f2.pts[1].x, f2.pts[2].y - f2.pts[1].y), th2 = 4 * Math.atan(Math.abs(f2.pts[1].b));
+    near(ch2 / (2 * Math.sin(th2 / 2)), R, R * 0.005, 'typed radius ' + R + ': the curve between the tangent points has that radius');
     await shot(page, 'wl24-02-properties');
     await page.locator('[data-over]').focus();
     await page.keyboard.press('Control+z');
-    await page.waitForFunction(() => !window.civilcraft.project.state.features[0].pts[1].b);
+    await page.waitForFunction((x0) => Math.abs(window.civilcraft.project.state.features[0].pts[1].x - x0) < 1e-6, f.pts[1].x);
+    ok(true, 'one Ctrl+Z: the first radius again');
     ok(true, 'one Ctrl+Z: straight again');
     // LandXML out
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-cmd="landxml"]')]);
@@ -170,6 +176,8 @@ try {
     const [dd] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => document.querySelector('[data-cmd="dxf"]').click())   /* 0.7.1 71.24: DXF is the DWG/DXF button's choice; its command stays (the shell clicks it) */]);
     const dxfFile = path.join(OUT, 'wl24.dxf');
     fs.copyFileSync(await dd.path(), dxfFile);
+    // the exported DXF states no units: the shell asks first (browser-import-units.mjs); answered feet here
+    await page.evaluate(() => { if (window.ccImportUnits) window.ccImportUnits.resolve = async () => ({ unit: 'ft', text: '' }); });
     await page.setInputFiles('[data-file]', dxfFile);
     await page.waitForSelector('dialog[data-cad-dialog][open] [data-cad-fl-sec]:not([hidden])', { timeout: 30000 });
     ok(/1 CivilCraft feature line.*1 arc/.test(await page.textContent('[data-cad-fl-label]')), 'the DXF offers its feature line with the arc: ' + await page.textContent('[data-cad-fl-label]'));
@@ -178,7 +186,7 @@ try {
     await page.click('dialog[data-cad-dialog] [data-cad-go]');
     await page.waitForFunction(() => window.civilcraft.project.state.features.length === 2);
     const g = await E(page, () => window.civilcraft.project.state.features);
-    ok(g[1].pts.length === 3 && Math.abs(g[1].pts[0].b - g[0].pts[0].b) < 1e-9 && g[1].pts.every((q, i) => Math.abs(q.x - g[0].pts[i].x) < 1e-6 && Math.abs(q.z - g[0].pts[i].z) < 1e-6) && g[1].name === g[0].name, 'Add: the same feature line back from the DXF, arc and elevations');
+    ok(g[1].pts.length === 4 && Math.abs(g[1].pts[1].b - g[0].pts[1].b) < 1e-9 && g[1].pts.every((q, i) => Math.abs(q.x - g[0].pts[i].x) < 1e-6 && Math.abs(q.z - g[0].pts[i].z) < 1e-6) && g[1].name === g[0].name, 'Add: the same feature line back from the DXF, arc and elevations');
     await page.locator('[data-over]').focus();
     await page.keyboard.press('Control+z');
     await page.waitForFunction(() => window.civilcraft.project.state.features.length === 1);
@@ -205,9 +213,15 @@ try {
     await E(page, () => { const c = window.civilcraft; c.select({ kind: 'alignment', id: c.project.state.alignments[0].id }); });
     await page.click('[data-start-profile]');
     await page.waitForFunction(() => window.civilcraft.project.state.alignments[0].pvis.length === 2);
-    await page.check('#cv-co-on');
+    // FX.933: the corridor settings left the alignment's Properties for the Corridors panel (0.13 WB.9; browser-samples-1203b.mjs): open it on this alignment, then switch the corridor on there
+    await E(page, () => window.civilcraft.command('corridors'));
+    await page.waitForSelector('[data-co-explorer] [data-co-settings] #cv-co-on', { state: 'attached' });
+    if (await page.isHidden('[data-co-settings] #cv-co-on')) await page.click('[data-co-settings] [data-co-type="offset"]');   // the block is a fold, closed at first
+    await page.waitForSelector('[data-co-settings] #cv-co-on', { state: 'visible' });
+    await page.check('[data-co-settings] #cv-co-on');
     await page.waitForFunction(() => window.civilcraft.project.state.alignments[0].corridor?.on);
-    ok(/Draw a feature line/.test(await page.textContent('[data-props]').catch(() => '') || await page.evaluate(() => document.body.textContent)) && await page.isDisabled('[data-tg-add]'), 'with nothing to target: the Add button is off and says why');
+    // FX.933: the targets block is in the Corridors panel now, not in [data-props]
+    ok(/Draw a feature line/.test(await page.textContent('[data-tg-add]').then(() => page.evaluate(() => document.querySelector('[data-tg-add]').closest('[data-co-settings]').textContent)))  && await page.isDisabled('[data-tg-add]'), 'with nothing to target: the Add button is off and says why');
     // a feature line on the right of the road (the alignment runs east: right = south), 25 ft out, over the middle half
     const f0 = await spot(0.35, 0.5), f1 = await spot(0.65, 0.5);
     const out = await E(page, () => 25 * window.civilcraft.view.zoom);

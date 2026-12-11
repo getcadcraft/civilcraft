@@ -29,6 +29,8 @@ export const DEFAULT_RATES = {
   hardwoodPerM: 7,            // per metre of a 38 × 19 mm board; scales with width and thickness
   hardware: { hinge: 2.5, plate: 0.9, 'shelf-pin': 0.06, slide: 9, leg: 0.8, bracket: 2.2, pull: 3, fastener: 0.15, carousel: 30, dowel: 0.1 },
   madeToOrder: { curvedPerM: 420 },   // a cabinet with a curved front, made to order: per metre of its front arc (a placeholder; a maker's quote replaces it)
+  cutout: { sink: 45, cooktop: 40, tap: 8, free: 25 },   // per opening, by kind (placeholders; the stone shop's price replaces them)
+  polishedPerM: 30,           // per metre of polished inner edge (an undermount sink)
   counterPerM: 85,            // per metre of a 600 mm deep counter; scales with the depth
   labour: { perHour: 45, base: 0.9, drawers: 1.4, wall: 0.7, tall: 1.6, filler: 0.15, endpanel: 0.2, frameExtra: 0.5, install: 0.5 },
   machine: { perHour: 55, minPerSheet: 14 },
@@ -98,7 +100,7 @@ export function importRates(text) {
     for (const line of src.split(/\r?\n/).slice(0, 2000)) {
       const l = line.trim();
       if (!l || l.startsWith('#')) continue;
-      const cells = l.split(/[,;\t]/).map((c) => c.trim().replace(/^"|"$/g, ''));
+      const cells = l.split(/[,;\t]/).map((c) => c.trim().replace(/^"|"$/g, '').replace(/^'(?='*[=+\-@\t\r])/, ''));
       if (cells.length < 2) continue;
       if (/^(path|rate|key|name)$/i.test(cells[0]) && !known.has(cells[0])) continue;
       take(cells[0], cells[1]);
@@ -109,7 +111,7 @@ export function importRates(text) {
 
 export function rateSheetCsv(over = {}, { head = { path: 'path', value: 'value', placeholder: 'placeholder' }, yes = 'yes', no = 'no' } = {}) {
   const R = ratesOf(over), changed = new Set(changedPaths(over));
-  const q = (v) => { const s = String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const q = (v) => { let s = String(v); if (/^'*[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const lines = [[head.path, head.value, head.placeholder].map(q).join(',')];
   for (const p of leafPaths()) lines.push([p, rateAt(R, p), changed.has(p) ? no : yes].map(q).join(','));
   return lines.join('\r\n') + '\r\n';
@@ -161,6 +163,10 @@ export function estimate(build, nestJob, { rates: over = {}, sheetOf = () => ({ 
   }
   for (const h of build.hardware) add('hw:' + h.key + h.spec, 'est.hardware', (h.item || h.key) + (h.spec ? ' ' + h.spec : ''), h.qty, 'est.u.each', R.hardware[h.key] ?? 0, 'hardware.' + h.key);
   for (const c of build.counters) add('counter:' + c.no, 'est.counter', c.no, c.length / 1000 * mmK, 'est.u.m', r2(R.counterPerM * (c.width * mmK / 600)), 'counterPerM');
+  { const byKind = {}, pol = { len: 0 };
+    for (const cs of build.counters) for (const k of cs.cutouts || []) { byKind[k.kind] = (byKind[k.kind] || 0) + 1; pol.len += k.polished || 0; }
+    for (const kind of ['sink', 'cooktop', 'tap', 'free']) if (byKind[kind]) add('cutout:' + kind, 'est.cutout', kind, byKind[kind], 'est.u.each', R.cutout[kind], 'cutout.' + kind);
+    if (pol.len > 0) add('polished', 'est.polished', '', pol.len / 1000 * mmK, 'est.u.m', R.polishedPerM, 'polishedPerM'); }
   for (const c of build.cells) if (c.kind === 'cab' && c.madeToOrder) add('mto:' + c.no, 'est.mto', c.no + ' · R ' + Math.round(c.madeToOrder.rFront) + (build.project.unit === 'in' ? ' in' : ' mm'), c.madeToOrder.arcLen / 1000 * mmK, 'est.u.m', R.madeToOrder.curvedPerM, 'madeToOrder.curvedPerM');
   // labour: hours by cabinet kind, a face frame adds its own, installation on request
   const hours = {};

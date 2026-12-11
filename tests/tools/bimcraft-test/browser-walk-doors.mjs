@@ -31,7 +31,8 @@ const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).s
 const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
 const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'session', 'bimmodel'], { encoding: 'utf8' }));
 const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+const [vw, vh] = (process.env.WALK_VIEW || '1280x800').split('x').map(Number);   // a smaller window draws more frames on a busy machine
+const ctx = await browser.newContext({ viewport: { width: vw, height: vh } });
 await ctx.addCookies([{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
 const problems = [];
 
@@ -94,8 +95,10 @@ try {
   await stand(page, swing, 2.6);
   await focus();
   ok(await openOf(page, swing.key) === 0, 'the door starts shut');
-  const max1 = await walkFor(page, 3600, swing.key);
-  const at = await eyeAt(page, swing);
+  let max1 = await walkFor(page, 3600, swing.key);
+  let at = await eyeAt(page, swing);
+  // a busy machine draws few frames and a step is capped per frame: hold W on (a door that stops you still fails after 15 s)
+  for (let i = 0; i < 10 && at.along >= -0.15; i++) { max1 = Math.max(max1, await walkFor(page, 1200, swing.key)); at = await eyeAt(page, swing); }
   ok(max1 > 0.8, 'walking up to it, the door swings (opening reached ' + max1.toFixed(2) + ')');
   ok(at.along < -0.15, 'with Stop at walls on you passed through the doorway', 'along ' + at.along.toFixed(2) + ' m');
   await shot(page, '1-passed');
@@ -172,8 +175,10 @@ try {
   ok(locked && locked.locked === true, 'the door with Locked = true is read as locked', JSON.stringify(locked && locked.locked));
   await stand(p4, locked, 2.6);
   await p4.focus('[data-canvas]').catch(() => {});
-  const max4 = await walkFor(p4, 3600, lockId);
-  const at4 = await eyeAt(p4, locked);
+  let max4 = await walkFor(p4, 3600, lockId);
+  let at4 = await eyeAt(p4, locked);
+  // as above: on a busy machine the walker may not be at the door yet (F reaches 1.5 m)
+  for (let i = 0; i < 10 && at4.along > 1; i++) { max4 = Math.max(max4, await walkFor(p4, 1200, lockId)); at4 = await eyeAt(p4, locked); }
   ok(max4 === 0 && at4.along > 0.05, 'a locked door stays shut and stops you', 'along ' + at4.along.toFixed(2) + ' m');
   await p4.keyboard.press('f');
   await p4.waitForTimeout(600);

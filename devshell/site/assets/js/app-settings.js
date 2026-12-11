@@ -26,7 +26,12 @@
  * An app may add its own fieldsets (build folder settings.inc; app-settings.inc includes it) — they get a tab of
  * their own, named after the app, beside "General" (last tab used remembered: s.tab). Its JS owns those fields and
  * resets them on the dialog's "cc-settings-reset" event.
- * Everything but the theme is per app: localStorage "cc-app-settings:<slug>". Ctrl+, opens the dialog.
+ * TWO places (the owner, 2026-12-08: "a per app settings file and a single global settings file"). What belongs to one app is in localStorage
+ * "cc-app-settings:<slug>": the toolbar's order and rows, its panels' places, the last tab. What the Global tab sets for every app is in ONE
+ * entry, "cc-settings-global" (panel text size, panel widths, tooltips, screen mode, toolbar buttons and group names, toolbar lock, interface
+ * size, layout density); every open tab follows a change to it at once. A few older Global settings still keep an entry of their own (theme
+ * cc-space, icons cc-icons, the layout cc-workspace, units, crosshair, input devices…): they are global and followed live too, and are to move
+ * into the one entry. Ctrl+, opens the dialog.
  *
  * 0.6 layout tools (session shell-ui; DF.8 / DF.27 / DF.28), only where app-settings.inc printed data-shell-ui on the dialog
  * (dev builds and releases from 0.6 on — the 0.5 releases in /use load this same file and stay as they were):
@@ -64,13 +69,39 @@
   var root = document.documentElement;
   var form = dlg.querySelector('form');
   var KEY = 'cc-app-settings:' + dlg.getAttribute('data-app');
-  var DEFAULTS = { zoom: 1, left: null, right: null, tips: true, screen: 'normal', tb: 'both', tbGroups: true, tbTouch: 'row', tbRows: 'wrap', order: null, tab: 'app', secs: null, layoutAt: 0, tbLock: false, ui: 1, density: 'comfortable' };
+  var DEFAULTS = { zoom: 1, left: null, right: null, tips: true, screen: 'normal', tb: 'both', tbGroups: true, tbTouch: 'row', tbRows: 'wrap', order: null, tab: 'app', secs: null, layoutAt: 0, tbLock: false, ui: 1, density: 'comfortable', whatcan: true, asDelay: 2, asMax: 30 };
   // 0.11 UI.17 (owner 2026-11-21): an app may default to tbRows 'auto' (manifest "toolbarRows": "auto", lab builds; TakeoffCraft)
   var TB_AUTO = dlg.querySelector('input[name="tbRows"][value="auto"]') !== null;
   if (TB_AUTO && dlg.getAttribute('data-tb-rows-default') === 'auto') DEFAULTS.tbRows = 'auto';
   var UI = dlg.hasAttribute('data-shell-ui');   // 0.6 layout tools (see the header)
   var DENSITY = dlg.hasAttribute('data-shell-07');   // 0.7 PANEL-COMPACT (dev builds and releases from 0.7 on)
   var RESET_KEY = 'cc-layout-reset';
+  // One value for every app, live in every open tab (the owner, 2026-12-08: "if I change it in one tab/app it should automatically apply to any
+  // app/tab that is open"). What the Global tab sets, and is not tied to one app's own parts, is kept ONCE, in localStorage "cc-settings-global":
+  // panel text size, panel widths, tooltips, screen mode, toolbar buttons and group names, toolbar lock, interface size, layout density. This app's
+  // own entry keeps a copy (older builds and the first paint read it). Still this app's own: the toolbar's order and rows, the last tab and section.
+  // Another tab that changes the shared entry is followed at once (the storage listener at the end of this file).
+  var GKEY = 'cc-settings-global';
+  var GFIELDS = ['zoom', 'left', 'right', 'tips', 'screen', 'tb', 'tbGroups', 'tbLock', 'ui', 'density', 'whatcan', 'asDelay', 'asMax'];   // whatcan: the floating (?) "What can I do here?" button shows (the owner, 2026-12-09)
+  function takeGlobal(out, g) {
+    if (!g || typeof g !== 'object') return out;
+    if (typeof g.zoom === 'number' && g.zoom >= 0.5 && g.zoom <= 2) out.zoom = g.zoom;
+    ['left', 'right'].forEach(function (k) { if (typeof g[k] === 'number') out[k] = g[k]; else if (g[k] === null) out[k] = null; });
+    if (typeof g.tips === 'boolean') out.tips = g.tips;
+    if (typeof g.whatcan === 'boolean') out.whatcan = g.whatcan;
+    if (['normal', 'full', 'autohide'].indexOf(g.screen) !== -1) out.screen = g.screen;
+    if (['both', 'icons', 'labels'].indexOf(g.tb) !== -1) out.tb = g.tb;
+    if (typeof g.tbGroups === 'boolean') out.tbGroups = g.tbGroups;
+    if (typeof g.tbLock === 'boolean') out.tbLock = g.tbLock;
+    if (typeof g.ui === 'number' && g.ui >= 0.8 && g.ui <= 1.4) out.ui = Math.round(g.ui * 100) / 100;
+    if (g.density === 'compact' || g.density === 'comfortable') out.density = g.density;
+    // Autosave interval (MW.537), whole seconds: 1 to 600; the longest wait is never shorter than the delay. app-autosave.js reads the same two keys.
+    if (typeof g.asDelay === 'number' && isFinite(g.asDelay)) out.asDelay = Math.min(600, Math.max(1, Math.round(g.asDelay)));
+    if (typeof g.asMax === 'number' && isFinite(g.asMax)) out.asMax = Math.min(600, Math.max(1, Math.round(g.asMax)));
+    if (out.asMax < out.asDelay) out.asMax = out.asDelay;
+    return out;
+  }
+  function readGlobal() { try { var g = JSON.parse(localStorage.getItem(GKEY) || 'null'); return g && typeof g === 'object' ? g : null; } catch (e) { return null; } }
   var MIN_W = 10, MAX_W = 40, MIN_STAGE = 20;   // rem
   function T(k, v) { return window.ccShellT ? window.ccShellT(k, v) : k; }
 
@@ -84,6 +115,7 @@
       if (typeof v.left === 'number') out.left = v.left;
       if (typeof v.right === 'number') out.right = v.right;
       if (typeof v.tips === 'boolean') out.tips = v.tips;
+      if (typeof v.whatcan === 'boolean') out.whatcan = v.whatcan;
       if (['normal', 'full', 'autohide'].indexOf(v.screen) !== -1) out.screen = v.screen;
       if (['both', 'icons', 'labels'].indexOf(v.tb) !== -1) out.tb = v.tb;
       if (typeof v.tbGroups === 'boolean') out.tbGroups = v.tbGroups;
@@ -97,9 +129,10 @@
       if (typeof v.ui === 'number' && v.ui >= 0.8 && v.ui <= 1.4) out.ui = Math.round(v.ui * 100) / 100;
       if (v.density === 'compact') out.density = 'compact';
     } catch (e) {}
+    takeGlobal(out, readGlobal());   // one value for every app: the shared entry wins over this app's copy
     return out;
   }
-  function save() {
+  function savePerApp() {
     try {
       // app-panels.js keeps its layout in the same entry ("panels"), and an app may keep its command line's place there ("cmdline":
       // CadCraft's cmdline.js, 0.9 SU.1083); keep both.
@@ -108,6 +141,11 @@
       if (cur && cur.cmdline) keep.cmdline = cur.cmdline;
       localStorage.setItem(KEY, JSON.stringify(Object.assign({}, s, keep)));
     } catch (e) {}
+  }
+  /** Save this app's entry and the shared one: the other open tabs and apps follow (their storage listener). */
+  function save() {
+    savePerApp();
+    try { var g = {}; GFIELDS.forEach(function (k) { g[k] = s[k]; }); localStorage.setItem(GKEY, JSON.stringify(g)); } catch (e) {}
   }
   function remPx() { return parseFloat(getComputedStyle(root).fontSize) || 16; }
   function round(n) { return Math.round(n * 2) / 2; }
@@ -184,8 +222,11 @@
     var max = Math.min(MAX_W, total - other - MIN_STAGE);
     return round(Math.max(MIN_W, Math.min(max, w)));
   }
+  // A side panel the app has stepped aside (`ws-hide`: CivilCraft's and DetailCraft's right panel while Properties sit in the left one) takes no
+  // width: the drawing has that room (owner 2026-12-10: "if there is no panel on the right side -- canvas should be there -- not blank space").
+  function aside(side) { var p = panels[side]; return !!p && p.classList.contains('ws-hide'); }
   function width(side) {
-    if (!panels[side]) return 0;
+    if (!panels[side] || aside(side)) return 0;
     return s[side] != null ? s[side] : defaults[side];
   }
 
@@ -205,14 +246,20 @@
     dlg.querySelector('[data-wide-only]').hidden = threeCols;
     if (threeCols) {
       var rp = remPx();
-      defaults.left = round(parseFloat(cols[0]) / rp);
-      defaults.right = round(parseFloat(cols[2]) / rp);
+      if (!aside('left')) defaults.left = round(parseFloat(cols[0]) / rp);   // a stepped-aside panel's 0 column is not its default width
+      if (!aside('right')) defaults.right = round(parseFloat(cols[2]) / rp);
       if (s.left != null || s.right != null) {
         main.style.gridTemplateColumns = width('left') + 'rem minmax(0, 1fr) ' + width('right') + 'rem';   // i18n-ignore (CSS)
       }
     }
     placeHandles();
   }
+
+  ['left', 'right'].forEach(function (side) {
+    var p = panels[side]; if (!p) return;
+    var was = aside(side);
+    new MutationObserver(function () { var now = aside(side); if (now !== was) { was = now; layout(); } }).observe(p, { attributes: true, attributeFilter: ['class'] });
+  });
 
   /* Drag handles: one per side panel, on its inner edge, positioned over <main> (out of the grid flow). */
   var handles = {};
@@ -1017,7 +1064,7 @@
     if (!box || !list || !wsApi) return;
     /* 0.11 FX.309 (rule 62: lab / data-cc-ws-edit only, the engine's lab()): a built-in style the page's list above does not carry (Drafting) is offered here too */
     var lab = !!(wsApi.lab && wsApi.lab());
-    var rows = wsApi.layouts().filter(function (l) { return l.ok && (l.source !== 'builtin' || (lab && !form.querySelector('input[name="workspace"][value="' + l.key + '"]'))); });
+    var rows = wsApi.layouts().filter(function (l) { return l.ok && (l.source !== 'builtin' || (lab && ![].some.call(form.querySelectorAll('input[name="workspace"][value="' + l.key + '"]'), function (r) { return !list.contains(r); }))   /* the rows this list drew itself do not count: drawing twice used to wipe Drafting */); });
     list.textContent = '';
     rows.forEach(function (l) {
       var lab = document.createElement('label'); lab.className = 'shell-ws-opt';
@@ -1055,7 +1102,7 @@
    * and 'cc-icons' on window tells an engine that is already running. The set itself is assets/js/app-workspace-icons.js. */
   var IC_KEY = 'cc-icons', IC_STYLES = ['full', 'outline', 'theme', 'app'], IC_DEFAULT = '#1b7fb5', IC_LAYERS = ['red', 'blue', 'orange', 'magenta', 'ochre', 'green', 'violet', 'cyan'];
   function icRead() { try { var o = JSON.parse(localStorage.getItem(IC_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
-  function icStyle() { var s = icRead().style; return IC_STYLES.indexOf(s) >= 0 ? s : 'full'; }
+  function icStyle() { var s = icRead().style; return IC_STYLES.indexOf(s) >= 0 ? s : document.body && document.body.classList.contains('shell-icons-final') ? 'app' : 'full'; }
   function icColor() { var c = icRead().color; return typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c) ? c : ''; }
   /** 0.11 UI.15: Theme colour's hue: '' = the app's own colour, a layer name, or #rrggbb (same rule as app-workspace-icons.js iconThemeColor). */
   function icTheme() { var c = icRead().themeColor; return typeof c === 'string' && (IC_LAYERS.indexOf(c) >= 0 || /^#[0-9a-fA-F]{6}$/.test(c)) ? c : ''; }
@@ -1154,7 +1201,7 @@
    * engine starts from them; an app with unsaved work asks first, as on any reload), exported and imported as .ccenv.json (read as untrusted:
    * only these keys, bounded sizes). The theme and the language stay as they are. */
   var ENV_KEY = 'cc-environments', ENV_NOW = 'cc-environment', ENV_MAX = 12, ENV_FORMAT = 'cadcraft-environment', ENV_BYTES = 1048576;
-  var ENV_RE = /^(cc-workspace|cc-workspace-files|cc-icons|cc-input-family|cc-app-settings:[a-z]{2,24}|cc-ws-mytools:[a-z]{2,24}|cc-ws-ribbon:[a-z]{2,24}|[a-z]{2,24}\.input)$/;
+  var ENV_RE = /^(cc-workspace|cc-workspace-files|cc-icons|cc-input-family|cc-settings-global|cc-app-settings:[a-z]{2,24}|cc-ws-mytools:[a-z]{2,24}|cc-ws-ribbon:[a-z]{2,24}|[a-z]{2,24}\.input)$/;
   var envForm = form.querySelector('[data-env-set]');
   /* 0.11 UI.7 (lab, dev builds only): an environment also carries the per-app layout keys, and switching to one that changes only the layout
    * (the cc-workspace keys) switches in place, no reload: the engine's decide() lays the page out again (every other key still reloads). */
@@ -1290,8 +1337,22 @@
     if (pre) { pre.hidden = !body; if (none) none.hidden = !!body; if (body) { try { pre.textContent = JSON.stringify(body, null, 2); } catch (e) { pre.hidden = true; } } }
   }
   window.ccShellHardware = { allowed: hwAllowed, set: setHw, desktop: hwDesktop };
+  /* FX.309: the engine of some apps (BimCraft) registers before its built-in styles are all known, so a built-in the page's list lacks (Drafting) was never offered: draw the extra rows again whenever a layout is chosen */
+  window.addEventListener('cc-workspace', function () { if (wsApi) wsRender(); });
   window.addEventListener('storage', function (e) { if (e.key === IC_KEY) { icApply(); icMark(); window.dispatchEvent(new CustomEvent('cc-icons')); } if (e.key === WS_KEY) { wsMark(); wsTell(); } if (e.key === 'cc-workspace-files') wsRender(); });
+  /* MW.182: "Sound when a long job ends" (app-settings.inc prints [data-job-sound] for lab builds and releases from 0.14). The build's own
+   * app-busy.js keeps the choice and plays the tone, so Try it sounds exactly as a finished job does; it is loaded on the first open. */
+  var soundSet = form.querySelector('[data-job-sound]'), soundMod = null;
+  function soundLoad(then) {
+    if (!soundSet) return;
+    soundMod = soundMod || import(soundSet.getAttribute('data-sound-src'));
+    soundMod.then(then).catch(function () { soundMod = null; });   // not loaded: the next open tries again
+  }
+  function soundShow(v) { form.elements.jobSound.checked = v.on; form.elements.jobSoundMin.value = String(v.min); }
+  function soundSync() { soundLoad(function (m) { soundShow(m.soundSettings()); }); }
+  if (soundSet) soundSet.querySelector('[data-job-sound-try]').addEventListener('click', function () { soundLoad(function (m) { m.playTone('done'); }); });
   function syncForm() {
+    soundSync();
     wsRender();
     if (wsApi && wsApi.notice && wsApi.notice()) wsSay(wsApi.notice());   // a layout that could not be used: why
     if (form.elements.toursAll) form.elements.toursAll.checked = toursOn();
@@ -1317,6 +1378,8 @@
       out.textContent = s[side] == null ? T('shell.settings.width.default', { n: width(side) }) : T('shell.settings.width', { n: width(side) });
     });
     form.elements.tips.checked = s.tips;
+    if (form.elements.whatcan) form.elements.whatcan.checked = s.whatcan !== false;
+    if (form.elements.asDelay) { form.elements.asDelay.value = String(s.asDelay); form.elements.asMax.value = String(s.asMax); }
     form.elements.autofocus.checked = AF.enabled();
     form.elements.screen.value = s.screen;
     var tbSet = form.querySelector('[data-tb-set]');
@@ -1655,10 +1718,14 @@
     else if (t.name === 'ui') { var u = parseFloat(t.value); s.ui = u >= 0.8 && u <= 1.4 ? u : 1; applyUi(); save(); if (window.ccShellScreen) ccShellScreen.say(T('shell.settings.ui.now', { pct: Math.round(s.ui * 100) })); }
     else if (t.name === 'density') { s.density = t.value === 'compact' ? 'compact' : 'comfortable'; applyDensity(); save(); if (window.ccShellScreen) ccShellScreen.say(T('shell.settings.density.now', { density: (s.density === 'compact' ? T('shell.settings.density.compact') : T('shell.settings.density.comfortable')) })); }
     else if (t.name === 'toursAll') setToursOn(t.checked);
+    else if (t.name === 'jobSound') { var on = t.checked; soundLoad(function (m) { soundShow(m.setSoundSettings({ on: on })); }); }
+    else if (t.name === 'jobSoundMin') { var min = t.value; soundLoad(function (m) { soundShow(m.setSoundSettings({ min: min })); }); }
     else if (t.name === 'startTips') { setHintOn(t.checked); hiddenRender(); }
     else if (t.name === 'viewcubeAt') { try { if (t.value === 'bottom') localStorage.setItem('cc-viewcube-at', 'bottom'); else localStorage.removeItem('cc-viewcube-at'); } catch (e) { /* this visit only */ } window.dispatchEvent(new Event('cc-viewcube-at')); }
     else if (t.name === 'autofocus') { try { localStorage.setItem('cc-autofocus', t.checked ? 'on' : 'off'); } catch (e) { /* this visit only */ } window.dispatchEvent(new Event('cc-autofocus-changed')); }
     else if (t.name === 'tips') { s.tips = t.checked; if (!s.tips) hideTip(); save(); }
+    else if (t.name === 'whatcan') { s.whatcan = t.checked; save(); applyWhatcan(); }
+    else if (t.name === 'asDelay' || t.name === 'asMax') { setAutosave(t.name === 'asDelay' ? 'delay' : 'max', t.value); }
     else if (t.name === 'screen') { s.screen = t.value; save(); }
     else if (t.name === 'tb') { s.tb = t.value; applyTb(); save(); }
     else if (t.name === 'tbGroups') { s.tbGroups = t.checked; applyTb(); save(); }
@@ -1679,6 +1746,11 @@
     // A packed page (browser edition, Studio) reads the choice in the browser (app-lang-boot.js); Studio's hub keeps the same choice here.
     if (document.documentElement.getAttribute('data-edition')) {
       try { if (v) localStorage.setItem('cadcraft.studio.lang', v); else localStorage.removeItem('cadcraft.studio.lang'); } catch (e) { /* private mode */ }
+    }
+    // 0.14 (Studio size): a packed edition fetches the language once and keeps it, and keeps the choice with the account (app-lang-boot.js listens).
+    // The website's own pages make no call: the server reads the cc_lang cookie on the next page and keeps it with the account (Prefs::applyAccountLanguage).
+    if (document.documentElement.getAttribute('data-edition')) {
+      try { window.dispatchEvent(new CustomEvent('cc-lang-chosen', { detail: { locale: v } })); } catch (e) { /* old browser */ }
     }
     var row = form.querySelector('[data-lang-reload-row]');
     if (row) row.hidden = false;
@@ -1701,6 +1773,7 @@
     dlg.dispatchEvent(new CustomEvent('cc-settings-reset'));   // the app's own settings (its settings.inc)
     s = Object.assign({}, DEFAULTS);
     try { localStorage.removeItem(KEY); } catch (e) {}
+    try { var g0 = {}; GFIELDS.forEach(function (k) { g0[k] = DEFAULTS[k]; }); localStorage.setItem(GKEY, JSON.stringify(g0)); } catch (e) {}   // the shared entry too, back to the defaults (2026-12-10): else a reload or the next app brings the old interface size, text size and widths back; other open tabs follow
     applyZoom();
     applyUi();
     applyDensity();
@@ -1738,6 +1811,8 @@
     if (v && typeof v.at === 'number' && v.at > (s.layoutAt || 0) && v.at <= Date.now() + 60000) resetLayout(v.at, false);
   }
   if (UI) {
+    var asReset = dlg.querySelector('[data-autosave-reset]');
+    if (asReset) asReset.addEventListener('click', function () { setAutosave(null, null, true); });
     var layoutBtn = dlg.querySelector('[data-layout-reset]');
     if (layoutBtn) layoutBtn.addEventListener('click', function () { resetLayout(0, false); });
     window.addEventListener('storage', function (e) { if (e.key === RESET_KEY) hubReset(); });
@@ -1888,6 +1963,49 @@
   applyUi();
   applyDensity();
   layout();
+  // The floating (?) button reads the shared entry itself (app-whatcan.js); tell it that the entry changed.
+  // Autosave interval (MW.537): the value is kept in the shared entry; the autosave code of this page (and of every other open app) listens.
+  function applyAutosave() { try { window.dispatchEvent(new Event('cc-autosave-setting')); } catch (e) {} }
+  function setAutosave(which, raw, reset) {
+    var n = reset ? null : parseFloat(raw);
+    if (reset) { s.asDelay = DEFAULTS.asDelay; s.asMax = DEFAULTS.asMax; }
+    else if (isFinite(n)) { if (which === 'delay') s.asDelay = n; else s.asMax = n; }
+    takeGlobal(s, { asDelay: s.asDelay, asMax: s.asMax });   // limits 1 to 600, longest wait not under the delay
+    save(); applyAutosave(); syncForm();
+  }
+  function applyWhatcan() { try { window.dispatchEvent(new Event('cc-whatcan-setting')); } catch (e) {} }
+  // Another tab or app changed a shared setting, or the theme: follow it at once.
+  function adoptGlobal() {
+    var before = {}; GFIELDS.forEach(function (k) { before[k] = s[k]; });
+    var g = readGlobal(); if (!g) return;
+    takeGlobal(s, g);
+    var changed = GFIELDS.filter(function (k) { return before[k] !== s[k]; });
+    if (!changed.length) return;
+    var has = function (k) { return changed.indexOf(k) !== -1; };
+    savePerApp();   // this app's copy follows; the shared entry is not written back
+    if (has('zoom')) { applyZoom(); requestAnimationFrame(placeHandles); }
+    if (has('ui')) applyUi();
+    if (has('density')) applyDensity();
+    if (has('left') || has('right')) layout();
+    if (has('tb') || has('tbGroups')) applyTb();
+    if (has('tips') && !s.tips) hideTip();
+    if (has('whatcan')) applyWhatcan();
+    if (has('asDelay') || has('asMax')) applyAutosave();
+    if (dlg.open) syncForm();   // the screen mode and the toolbar lock are read where they are used: nothing to redraw
+  }
+  function themeFollow() {
+    var th = themeChoice();
+    setSpace(th === 'system' ? (dark && dark.matches ? 'model' : 'paper') : th);
+    if (dlg.open) form.querySelectorAll('input[name="theme"]').forEach(function (r) { r.checked = r.value === th; });
+  }
+  window.addEventListener('storage', function (e) {
+    if (e.key === GKEY) adoptGlobal();
+    else if (e.key === 'cc-space') themeFollow();
+    // the Global tab's settings that keep an entry of their own: tell this page the way a change made here does
+    else if (e.key === 'cc-viewcube-at') { window.dispatchEvent(new Event('cc-viewcube-at')); if (dlg.open) syncForm(); }
+    else if (e.key === 'cc-autofocus') { window.dispatchEvent(new Event('cc-autofocus-changed')); if (dlg.open) syncForm(); }
+    else if ((e.key === TOURS_KEY || e.key === HW_KEY) && dlg.open) syncForm();
+  });
   screenOnOpen();
   // Apps may finish building their panels after this script; place the handles again once they have.
   window.addEventListener('load', relayoutSoon);

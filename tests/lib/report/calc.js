@@ -20,7 +20,7 @@ export const FORMAT = 'cadcraft-calc-report';
 export const VERSION = 1;
 
 /* i18n-ignore-start: the report's own fixed English (the file header: "words here are English and fixed"): the legal disclaimer and signature line as written, validator messages naming report fields, and the Markdown report text; translating the report is an owner decision */
-export const ENGINEER_LINE = 'Engineer of record: ______________________________   Licence or registration no.: ____________________   Date: ____________';
+export const ENGINEER_LINE = 'Engineer of record: ______________________________   License or registration no.: ____________________   Date: ____________';
 
 export const DISCLAIMER = 'This calculation was made with a general-purpose design tool built from published textbook engineering. It is not a '
   + 'certified design and is not legal advice. The engineer of record checks every input, equation and clause against the code that applies '

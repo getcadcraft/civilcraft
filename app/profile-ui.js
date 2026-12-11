@@ -6,6 +6,8 @@
  */
 import { el } from './ui-util.js';
 import { featureProfile } from './featureline.js';
+import { crossingAlignments } from './alignment-cross.js';   // 0.13 FX.846
+import { createProfilesUi } from './profiles-ui.js';   // 0.13 FX.846
 import { t } from './i18n.js';
 import { snapProfile, slopeOut, setSlope } from './profile-snap.js';
 import { pct, formatStation, fixed } from './units.js';
@@ -19,6 +21,9 @@ export function mountProfile(ctx) {
   // 0.12 CV.9: points (survey and design) projected onto the profile: the Points button and strip in the profile panel
   const ppUi = createProfilePoints({ el, project: () => ST.project, units, say, picked: () => ST.picked, download: (name, blob) => ctx.download(blob, name), fileStem: ctx.fileStem });
   { const bar = ui.profPanel.querySelector('.cv-profile-bar'); bar.after(ppUi.mount(bar, ui.profRead)); }
+
+  // 0.13 FX.846: several named profiles per alignment: the list in Properties, the chips in this panel's bar, the right-click menu
+  const profUi = createProfilesUi({ ST, ui, el, say, findAl: (id) => ctx.findAl(id), refresh, renderProps });
 
   // ------------------------------------------------------------------ profile view
   function showProfile(on, alId) {
@@ -48,6 +53,7 @@ export function mountProfile(ctx) {
     ui.profAl.replaceChildren(...s.alignments.map((x) => el('option', { value: x.id }, x.name)), ...offs.map((x) => el('option', { value: x.id }, t('oa.prof.option', { name: x.name, parent: (s.alignments.find((q) => q.id === x.parent) || {}).name || '?' }))));
     ui.profAl.disabled = s.alignments.length + offs.length < 2;
     if (oid) {   // an offset alignment: its own samples as grade breaks, the ground along it, no editing
+      profUi.paintChips(null);
       const d = ctx.oaUi.profileData(oid);
       ui.profAl.value = oid; ppUi.sync(null);
       if (!d) { pview.set(null); return; }
@@ -55,8 +61,9 @@ export function mountProfile(ctx) {
       pview.set({ key: oid + '|' + ST.project.version, align: oid, eg, profile: d.profile || buildProfile([]), pvis: d.pvis, start: d.al.start, end: d.al.end, units: units(), sel: -1, hover: -1, cursor: null, features: [], utilities: [], points: [], featSel: null, cant: null });
       return;
     }
-    if (!a) { ppUi.sync(null); pview.set(null); return; }
+    if (!a) { ppUi.sync(null); pview.set(null); profUi.paintChips(null); return; }
     ui.profAl.value = a.id;
+    profUi.paintChips(a);
     const al = ST.project.alignment(a);
     if (!al.ok) { ppUi.sync(null); pview.set(null); return; }
     const projected = ppUi.rowsFor(a, al);   // CV.9: the points shown at their station and elevation (live: worked out again after every edit)
@@ -69,11 +76,14 @@ export function mountProfile(ctx) {
     const features = ds.profFeatures ? ST.project.memo('flprof:' + a.id, ST.project.version + '|' + ds.profWithin + '|' + (ds.construction !== false), () => featureProfile(al, (ST.project.state.features || []).filter((f) => !f.construction || ds.construction !== false), { within: ds.profWithin })) : [];
     // 0.11 SU.1810: utility runs that cross the alignment, as bars at their station (the ground under each crossing gives the pipe its height)
     const utilities = ST.project.state.utilities?.runs?.length ? ST.project.memo('utprof:' + a.id, ST.project.version + '|' + ST.project.gisVersion, () => ctx.utUi.crossingsAlong(al.polyline(1))) : [];
+    // 0.13 FX.846 (s-2488): with Feature lines on, the other alignments that cross it are shown as crossings too, with their name, station and (from their active profile) elevation
+    const alignments = ds.profFeatures ? ST.project.memo('alprof:' + a.id, ST.project.version + '|' + (ds.construction !== false), () => crossingAlignments(al, ST.project.state.alignments.filter((o) => o.id !== a.id && (!o.construction || ds.construction !== false)).map((o) => ({ id: o.id, name: o.name, al: ST.project.alignment(o), construction: !!o.construction })),
+      { profileOf: (o) => { const src = ST.project.state.alignments.find((x) => x.id === o.id); if (!src || (src.pvis || []).length < 2) return null; const pr = ST.project.designProfile(src); return pr.ok ? pr : null; } })) : [];
     ui.profFl.setAttribute('aria-pressed', String(!!ds.profFeatures));
     if (document.activeElement !== ui.profWithin) ui.profWithin.value = ds.profWithin ? String(ds.profWithin) : '';
     ui.profWithin.disabled = !ds.profFeatures;
     pview.set({ key: a.id + '|' + ST.project.version, align: a.id, snap: ST.profSnap && ST.profSnap.kind !== 'free' ? ST.profSnap : null, eg: ST.project.egProfile(a), profile: prof, pvis, start: al.start, end: al.end, units: units(), sel: ST.selPvi, hover: ST.pvHover, cursor: ST.profCursor,
-      features, utilities, points: projected.rows, featSel: ST.sel?.kind === 'feature' ? ST.sel.id : null, cant: ST.project.railPlan(a) });   // cant: 0.7.1 71.26
+      features, alignments, profiles: ST.project.profileSet(a), utilities, points: projected.rows, featSel: ST.sel?.kind === 'feature' ? ST.sel.id : null, cant: ST.project.railPlan(a) });   // cant: 0.7.1 71.26
   }
   ui.profFl.addEventListener('click', () => { ST.project.setDisplay('profFeatures', !ST.project.state.display.profFeatures); renderProfile(); });
   ui.profWithin.addEventListener('change', () => {
@@ -91,7 +101,7 @@ export function mountProfile(ctx) {
   /** The pick button beside a PVI's station or elevation: the next click in the profile (snapped) fills that value. */
   function pviPickBtn(i, field) {
     const on = ST.pvPick && ST.pvPick.i === i && ST.pvPick.field === field;
-    return el('button', { type: 'button', className: 'cv-x cv-pvipick' + (on ? ' is-on' : ''), 'data-pvi-pick': field + ':' + i, 'aria-pressed': String(!!on),
+    return el('button', { type: 'button', className: 'cv-x btn-icon-cc cv-pvipick' + (on ? ' is-on' : ''), 'data-pvi-pick': field + ':' + i, 'aria-pressed': String(!!on),
       'aria-label': t(field === 'sta' ? 'cv.pvi.pick.sta.of' : 'cv.pvi.pick.z.of', { n: i + 1 }), title: t('cv.pvi.pick.title'), onclick: () => startPviPick(i, field) }, el('i', { className: 'bi bi-crosshair', 'aria-hidden': 'true' }));
   }
   function startPviPick(i, field) {
@@ -132,7 +142,7 @@ export function mountProfile(ctx) {
     const a = profileAlignment(); if (!a || !pview.data) return;
     ui.prof.focus({ preventScroll: true });
     const r = ui.prof.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
-    if (e.button === 1 || e.button === 2) { ST.profPan = { x: e.clientX, y: e.clientY }; ui.prof.setPointerCapture(e.pointerId); e.preventDefault(); return; }   // CV.3: middle or right button drags the view
+    if (e.button === 1 || e.button === 2) { ST.profPan = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, btn: e.button, moved: false }; ui.prof.setPointerCapture(e.pointerId); e.preventDefault(); return; }   // CV.3: middle or right button drags the view; 0.13 FX.846: a right click that does not drag opens the profile menu
     if (ST.pvPick) {   // CV.3 (#1534): a pick button in the PVI table is waiting for this click
       const pk = ST.pvPick, pa = ctx.findAl(pk.id), al0 = ST.project.alignment(pa), q = profPoint(sx, sy, pa, pk.i, e.altKey);
       if (pa && pa.pvis[pk.i]) {
@@ -147,6 +157,8 @@ export function mountProfile(ctx) {
     const hit = pview.hitPvi(sx, sy);
     const fl = hit < 0 ? pview.hitFeature(sx, sy) : null;   // 0.5 WL.20: a feature line's crossing mark selects it
     if (fl) { ctx.flUi.find(fl) && (ST.sel = { kind: 'feature', id: fl }, ST.selPvi = -1, ST.picked.clear(), refresh()); return; }
+    const xa = hit < 0 && !fl ? pview.hitAlignment(sx, sy) : null;   // 0.13 FX.846: a crossing alignment's mark selects that alignment
+    if (xa) { ST.sel = { kind: 'alignment', id: xa }; ST.selPvi = -1; ST.picked.clear(); ui.profAl.dataset.want = xa; refresh(); return; }
     if (hit >= 0) {
       ST.selPvi = hit; ST.sel = { kind: 'alignment', id: a.id };
       if (a.pvis[hit].locked) { say(t('cv.pvi.locked.drag', { n: hit + 1 })); renderProps(); renderProfile(); return; }   // CV.3: a locked PVI is not dragged
@@ -181,7 +193,7 @@ export function mountProfile(ctx) {
     }
     const a = profileAlignment(); if (!a || !pview.data) return;
     const r = ui.prof.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
-    if (ST.profPan) { pview.panBy(e.clientX - ST.profPan.x, e.clientY - ST.profPan.y); ST.profPan = { x: e.clientX, y: e.clientY }; return; }
+    if (ST.profPan) { const pp = ST.profPan; if (Math.hypot(e.clientX - pp.x0, e.clientY - pp.y0) > 4) pp.moved = true; pview.panBy(e.clientX - pp.x, e.clientY - pp.y); pp.x = e.clientX; pp.y = e.clientY; return; }
     const d = pview.toData(sx, sy), al = ST.project.alignment(a);
     if (ST.pvDrag) {
       if (Math.hypot(sx - ST.pvDrag.x0, sy - ST.pvDrag.y0) > 2) ST.pvDrag.moved = true;
@@ -224,8 +236,15 @@ export function mountProfile(ctx) {
     renderProfile();
   }, { passive: false });
   ui.prof.addEventListener('dblclick', () => { pview.fit(); renderProfile(); });
-  ui.prof.addEventListener('pointerup', () => {
-    if (ST.profPan) { ST.profPan = null; return; }
+  ui.prof.addEventListener('pointerup', (e) => {
+    if (ST.profPan) {
+      const pp = ST.profPan; ST.profPan = null;
+      if (pp.btn === 2 && !pp.moved) {   // 0.13 FX.846: a right click on a profile line: Set as active profile, Rename, Delete
+        const a = profileAlignment(), r = ui.prof.getBoundingClientRect(), id = a ? pview.hitProfile(pp.x0 - r.left, pp.y0 - r.top) : null;
+        if (a && id) profUi.menu(pp.x0, pp.y0, a, id, ui.prof);
+      }
+      return;
+    }
     if (!ST.pvDrag) return;
     ST.profSnap = null;
     const d = ST.pvDrag; ST.pvDrag = null;
@@ -247,5 +266,5 @@ export function mountProfile(ctx) {
     return null;
   }
 
-  return { showProfile, renderProfile, pviPickBtn, slopeCell, setPviAdd };
+  return { showProfile, renderProfile, pviPickBtn, slopeCell, setPviAdd, profUi };
 }

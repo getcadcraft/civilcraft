@@ -9,7 +9,7 @@
  *
  * The real folders of the first-party add-ons are packed (their app-relative imports become engine:/host:) and signed with a THROWAWAY key (never the real one);
  * the page is the real /lab app. Three things are stood in for by request routes, nothing is changed on disk or on the server:
- *   - dev/addons.js        → the canonical loader (public_html/assets/js/addons.js: the apps' copies are synced at the end of the round)
+ *   - dev/addons.js        → the canonical loader (public_html/assets/scripts/addons.js: the apps' copies are synced at the end of the round)
  *   - dev/addons/trust.js  → the same file with the throwaway public key added to TRUSTED_KEYS
  *   - dev/addons/index.json→ the bundled list without the add-ons under test (that is what "unbundled" means), and
  *   - /api/v1/account/addons and /pkg/<id>-<version>.json → the account list and the packages (the server's real list needs the signed Library versions).
@@ -53,7 +53,7 @@ const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.joi
 const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const SESSION = admin('session');
 const [cname, cvalue] = SESSION.cookie.split('=');
-const LOADER_SRC = fs.readFileSync(path.join(ROOT, 'public_html/assets/js/addons.js'), 'utf8');
+const LOADER_SRC = fs.readFileSync(path.join(ROOT, 'public_html/assets/scripts/addons.js'), 'utf8');
 const problems = [];
 
 async function runApp(app) {

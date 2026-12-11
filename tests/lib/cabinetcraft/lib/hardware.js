@@ -128,7 +128,7 @@ export function hardwareList(items) {
 }
 const ORDER = ['hinge', 'plate', 'shelf-pin', 'slide', 'leg', 'bracket', 'pull', 'fastener'];
 
-const q = (v) => { const s = String(v ?? ''); return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const q = (v) => { const s = String(v ?? ''), g = /^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s) ? "'" + s : s; return /[",\n\r]/.test(s) || /^[=+\-@\t\r]/.test(s) ? '"' + g.replace(/"/g, '""') + '"' : g; };
 export function drillCsv(items, { head = {}, word = (k) => k } = {}) {
   const cols = ['part', 'name', 'face', 'kind', 'x', 'y', 'diameter', 'depth', 'side', 'qty', 'note'];
   const lines = [cols.map((c) => q(head[c] ?? c)).join(',')];

@@ -12,7 +12,7 @@ const wfs = (typeName, count, p) => 'https://data.geopf.fr/wfs/ows?SERVICE=WFS&V
 const collection = (text) => { const j = JSON.parse(text); if (!j || j.type !== 'FeatureCollection' || !Array.isArray(j.features)) throw new Error('not geojson'); };
 
 export const SOURCE = {
-  id: 'fr-pci', name: 'Parcellaire Express (PCI) parcels (IGN)', licence: 'IGN, Parcellaire Express (PCI) – License Ouverte / Open License (Etalab) – cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_PARCELLAIRE-EXPRESS-PCI', where: 'https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_PARCELLAIRE-EXPRESS-PCI', kinds: ['parcels'], needs: 'point',
+  id: 'fr-pci', name: 'Parcellaire Express (PCI) parcels (IGN)', licence: 'IGN, Parcellaire Express (PCI) – Licence Ouverte / Open License (Etalab) – cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_PARCELLAIRE-EXPRESS-PCI', where: 'https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_PARCELLAIRE-EXPRESS-PCI', kinds: ['parcels'], needs: 'point',
   request: (p) => ({ url: wfs('CADASTRALPARCELS.PARCELLAIRE_EXPRESS:parcelle', 300, p) }),
   parse(text) { collection(text); return { geojson: text, kind: 'parcels', name: 'PCI parcels' }; },
 };

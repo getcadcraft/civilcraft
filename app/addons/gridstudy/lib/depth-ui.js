@@ -22,7 +22,6 @@ const CSS = `
 .dp-field{display:grid;gap:.1rem;min-width:0;align-content:start;margin:0}
 .dp-field>span{font-size:.8em;opacity:.85;overflow-wrap:anywhere;white-space:normal}
 .dp-wide{grid-column:1/-1}
-.dp-in textarea.form-control,.dp-in input.form-control,.dp-in select.form-select{background-color:#fff;color:#111;font-size:.8125rem;padding:.15rem .35rem;min-height:0}
 .dp-in textarea.form-control{font-family:var(--bs-font-monospace,monospace);resize:vertical}
 .dp-in select.form-select{padding-right:1.6rem}
 .dp-pic{width:100%;height:auto;max-height:22rem;background:rgba(128,128,128,.08);border-radius:.25rem}

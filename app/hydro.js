@@ -32,6 +32,7 @@
 import { t } from './i18n.js';
 import { DIA_UNIT } from './pipes.js';
 import { cleanRuleset, rainfallFor, materialN } from './rulesets.js';   // 0.11 SU.1937b
+import { runInlet, bypassLoop } from './inlet.js';   // 0.14 MW.430
 
 export function HYDRO_DEFAULTS(units = 'ft') {
   return units === 'm'
@@ -54,6 +55,7 @@ export function cleanHydro(o, units = 'ft') {
     idf: { a: pos(o.idf?.a, d.idf.a, 1e6), b: fin(o.idf?.b) && o.idf.b >= 0 && o.idf.b < 1000 ? o.idf.b : d.idf.b, c: pos(o.idf?.c, d.idf.c, 5) },
     n: pos(o.n, d.n, 1), kj: fin(o.kj) && o.kj >= 0 && o.kj <= 10 ? o.kj : d.kj, tailwater: fin(o.tailwater) && Math.abs(o.tailwater) < 1e6 ? o.tailwater : null,
     minTc: pos(o.minTc, d.minTc, 1000), vAssumed: d.vAssumed,
+    ...(fin(o.spreadLimit) && o.spreadLimit > 0 && o.spreadLimit < 1000 ? { spreadLimit: o.spreadLimit } : {}),   // 0.14 MW.430: the widest wet spread allowed at an inlet (project units)
     ...rsPart(o),   // 0.11 SU.1937b: a rule set in force (copied in) and its return period
   };
 }
@@ -128,31 +130,61 @@ function order(net) {
   return out;
 }
 
+/** 0.14 MW.430: each inlet at the flow arriving at its structure (its own catchments' C·A·i plus the bypass sent to it): the captured part stays in the
+ *  network, the bypass goes on to the structure named (or leaves). → { res: Map(id → inlet result), out: Map(id → bypass sent on), in: Map(id → bypass received) }.
+ *  The pipe flow downstream is the rational flow less what was bypassed and not yet received. */
+function inletFlows(net, own, h, units, problems) {
+  const res = new Map(), out = new Map(), inn = new Map(), sts = (net?.structures || []).filter((s) => s.inlet);
+  if (!sts.length) return { res, out, in: inn };
+  const loop = bypassLoop(sts), byId = new Map(sts.map((s) => [s.id, s]));
+  if (loop) problems.push({ id: loop, kind: 'structure', msg: t('in.loop') });
+  const done = new Set(), q = (s) => { const o = own.get(s.id); return o ? ((units === 'm' ? 1 / 360 : 1) * o.CA * idf(Math.max(o.tc, h.minTc), h)) : 0; };
+  const feeds = new Map();   // structures that send bypass to s (inlets only)
+  for (const s of sts) if (s.inlet.to && !loop) { if (!feeds.has(s.inlet.to)) feeds.set(s.inlet.to, []); feeds.get(s.inlet.to).push(s.id); }
+  const go = (s, guard = 0) => {
+    if (done.has(s.id) || guard > 1000) return;
+    for (const id of feeds.get(s.id) || []) if (byId.has(id)) go(byId.get(id), guard + 1);
+    const own0 = q(s), bin = inn.get(s.id) || 0, arriving = own0 + bin;
+    const r = runInlet(s.inlet, arriving, units);
+    done.add(s.id);
+    if (!r) { problems.push({ id: s.id, kind: 'structure', msg: t('in.bad.gutter', { name: s.name }) }); return; }
+    const over = h.spreadLimit && r.T > h.spreadLimit;
+    res.set(s.id, { ...r, arriving, own: own0, bypassIn: bin, over: !!over, kind: s.inlet.kind, location: s.inlet.location });
+    if (over) problems.push({ id: s.id, kind: 'structure', msg: t('in.over', { name: s.name }) });
+    if (r.bypass > 0) { out.set(s.id, r.bypass); if (s.inlet.to && !loop) inn.set(s.inlet.to, (inn.get(s.inlet.to) || 0) + r.bypass); }
+  };
+  for (const s of sts) go(s);
+  return { res, out, in: inn };
+}
 export function rationalFlows(net, units = 'ft', { velocity = null } = {}) {
   const h = cleanHydro(net?.hydro, units), problems = [];
-  const structs = new Map((net?.structures || []).map((s) => [s.id, { CA: 0, tc: 0 }]));
+  const structs = new Map((net?.structures || []).map((s) => [s.id, { CA: 0, tc: 0 }])), own = new Map();
   for (const c of net?.catchments || []) {
     const s = structs.get(c.to);
     if (!s) { problems.push({ id: c.id, kind: 'catchment', msg: t('hy.no.outlet', { name: c.name }) }); continue; }
     s.CA += c.C * catchmentArea(c.pts, units);
     s.tc = Math.max(s.tc, c.tc);
+    const o = own.get(c.to) || { CA: 0, tc: 0 }; o.CA += c.C * catchmentArea(c.pts, units); o.tc = Math.max(o.tc, c.tc); own.set(c.to, o);
   }
   const pipes = new Map(), byId = new Map((net?.structures || []).map((x) => [x.id, x]));
   const ord = order(net || { pipes: [] });
   if (!ord) { problems.push({ id: null, kind: 'network', msg: t('hy.loop') }); return { structs, pipes, problems, hydro: h }; }
+  const inl = inletFlows(net, own, h, units, problems), adjAt = new Map();   // 0.14 MW.430: what the inlets leave out of the pipe flows
   for (const p of ord) {
     const up = structs.get(p.from), dn = structs.get(p.to);
     if (!up || !dn) continue;
-    const tc = Math.max(up.tc, h.minTc), i = idf(tc, h), Q = units === 'm' ? (up.CA * i) / 360 : up.CA * i;
+    const tc = Math.max(up.tc, h.minTc), i = idf(tc, h), Qr = units === 'm' ? (up.CA * i) / 360 : up.CA * i;
+    const adj = (adjAt.get(p.from) || 0) + (inl.out.get(p.from) || 0) - (inl.in.get(p.from) || 0), Q = adj ? Math.max(0, Qr - adj) : Qr;
+    if (adj) adjAt.set(p.to, (adjAt.get(p.to) || 0) + adj);
     const a = byId.get(p.from), b = byId.get(p.to), len = Math.hypot(b.x - a.x, b.y - a.y);
     const S = fin(p.invUp) && fin(p.invDn) && len > 0 ? (p.invUp - p.invDn) / len : 0;
     const v = velocity?.(p) ?? (S > 0 ? manningFull(diaOf(p, units), S, nOf(p, h), units).V : 0);
     const travel = len / Math.max(v > 0 ? v : h.vAssumed, 1e-6) / 60;   // minutes
-    pipes.set(p.id, { CA: up.CA, tc, i, Q, travel, len, S });
+    pipes.set(p.id, { CA: up.CA, tc, i, Q, travel, len, S, ...(adj ? { Qr } : {}) });
     dn.CA += up.CA;
     dn.tc = Math.max(dn.tc, tc + travel);
   }
-  return { structs, pipes, problems, hydro: h };
+  return { structs, pipes, problems, hydro: h, ...(inl.res.size ? { inlets: inl.res } : {}) };
 }
 
 export function sizePipes(net, flows, units = 'ft', { sizes = PIPE_SIZES[units === 'm' ? 'm' : 'ft'] } = {}) {

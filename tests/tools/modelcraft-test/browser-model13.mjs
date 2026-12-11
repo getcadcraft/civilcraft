@@ -558,6 +558,87 @@ try {
     await page.close();
   }
 
+  if (want('518')) {
+    console.log('== MW.518: a component stands on a face and fits it');
+    const page = await freshPage(ctx, errs);   // the room: a 4 x 3 x 2.5 box; its front wall (y = 0) is 4 x 2.5
+    // a panel component (0.6 x 0.9 x 0.02, back = its bottom) made of a slab and a small knob, set to stand on upright faces
+    const info = await page.evaluate(async () => {
+      const map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
+      const M = await import(Object.entries(map).find(([k]) => /\/modelcraft\/dev\/model\.js/.test(k))[1]);
+      const mc = window.modelcraft, m = mc.model;
+      let did;
+      m.change('panel', (mm) => {
+        const d = mm.newDef('component', 'Panel');
+        const part = (x0, y0, w, h, th, nm) => { const ids = M.addPolygon(d, M.rectPts([x0, y0, 0], [1, 0, 0], [0, 1, 0], w, h)); M.pushPull(d, [...d.faces.keys()].pop(), th); };
+        // the slab and the knob as parts (groups)
+        const g1 = mm.newDef('group', 'slab'); M.addPolygon(g1, M.rectPts([0, 0, 0], [1, 0, 0], [0, 1, 0], 0.6, 0.9)); M.pushPull(g1, [...g1.faces.keys()].pop(), 0.02);
+        const g2 = mm.newDef('group', 'knob'); M.addPolygon(g2, M.rectPts([0.05, 0.05, 0.02], [1, 0, 0], [0, 1, 0], 0.05, 0.05)); M.pushPull(g2, [...g2.faces.keys()].pop(), 0.02);
+        mm.place(d, g1.id, [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
+        mm.place(d, g2.id, [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
+        d.stands = { on: 'upright', back: 'z', fit: false, margin: 0 };
+        did = d.id;
+      });
+      mc.afterHistory();
+      const d = m.def(did), b = m.bbox(d);
+      return { did, size: [0, 1, 2].map((k) => b.max[k] - b.min[k]) };
+    });
+    ok(info.size[0] > 0.59 && info.size[1] > 0.89, 'the panel component is made: ' + info.size.map((v) => v.toFixed(3)).join(' x '));
+    for (const sel of ['[aria-label="Close"]']) { /* the start card and the tour cover the view */ }
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { for (const b of document.querySelectorAll('button')) { const r = b.getBoundingClientRect(); if (/^(×|✕|x|Close)$/i.test((b.textContent || '').trim() || b.getAttribute('aria-label') || '') && r.left > 200 && r.left < 1000 && r.top > 140 && r.top < 800) b.click(); } });
+    for (const [x, y] of [[714, 178], [968, 489]]) { await page.mouse.click(x, y); await page.waitForTimeout(200); }
+    await page.waitForTimeout(300);
+    const toXY = (pt) => page.evaluate((p) => { const mc = window.modelcraft; const s = mc.cam.project(p); const r = document.querySelector('canvas').getBoundingClientRect(); return s && [r.left + s[0], r.top + s[1]]; }, pt);
+    const insts = () => page.evaluate(() => { const m = window.modelcraft.model; return [...m.root.insts.entries()].map(([id, i]) => ({ id, def: i.def, m: i.m, name: m.def(i.def)?.name })); });
+    const place = async (def, pt) => { await page.evaluate((d) => window.modelcraft.tools.set('place', { defId: d }), def); const xy = await toXY(pt); await page.mouse.move(xy[0] - 5, xy[1] - 5); await page.mouse.move(xy[0], xy[1]); await page.waitForTimeout(300); const tip = await page.evaluate(() => document.body.innerText.includes('On a face')); await page.mouse.click(xy[0], xy[1]); await page.waitForTimeout(400); return tip; };
+    const n0 = (await insts()).length;
+    const hint = await place(info.did, [2, 0, 1.2]);   // case 2: the front wall
+    await page.screenshot({ path: path.join(OUT, '518-wall.png') });
+    let L = await insts();
+    ok(L.length === n0 + 1, 'placed on the wall: one more placement');
+    const w = L[L.length - 1].m;   // column-major: z column = w[8..10], origin = w[12..14]
+    ok(Math.abs(Math.abs(w[9]) - 1) < 1e-6 && Math.abs(w[13]) < 1e-6, 'its back axis lies along the wall normal (y) and its back is on y = 0: z-col ' + w.slice(8, 11).map((v) => v.toFixed(3)) + ' origin y ' + w[13].toFixed(4));
+    ok(Math.abs(Math.abs(w[6]) - 1) < 1e-6, 'upright: its own green axis follows the model blue (' + w.slice(4, 7).map((v) => v.toFixed(3)) + ')');
+    // the floor is no upright face: an ordinary placement (back axis stays blue)
+    await place(info.did, [2, 1.5, 2.5]);
+    L = await insts();
+    const fl = L[L.length - 1].m;
+    ok(L.length === n0 + 2 && Math.abs(fl[10] - 1) < 1e-6, 'over the roof (a level face) it is placed as before (not turned)');
+    // undo of a placing is one step
+    await page.evaluate(() => window.modelcraft.model.undo?.());
+    ok((await insts()).length === n0 + 1, 'undo takes back one placing');
+    // case 3: group the room; place on its wall without opening it
+    await page.evaluate(async () => {
+      const mc = window.modelcraft, m = mc.model;
+      const sel = [...m.root.faces.keys()].map((f) => ({ t: 'f', id: f }));
+      m.change('group', (mm) => { mm.makeGroup(mm.root, sel, 'group'); });
+      mc.afterHistory();
+    });
+    await page.waitForTimeout(300);
+    const n1 = (await insts()).length;
+    await place(info.did, [3, 0, 0.6]);
+    L = await insts();
+    const g = L[L.length - 1].m;
+    ok(L.length === n1 + 1 && Math.abs(Math.abs(g[9]) - 1) < 1e-6 && Math.abs(g[13]) < 1e-6, 'case 3: on the grouped room (not opened) it lands on the wall, y = ' + g[13].toFixed(4));
+    // case 5: stretch + fit with a margin of 0.05
+    const fit = await page.evaluate(async (did) => {
+      const mc = window.modelcraft, m = mc.model;
+      m.change('fit', () => { const d = m.def(did); d.stands = { on: 'upright', back: 'z', fit: true, margin: 0.05 }; });
+      mc.afterHistory();
+      return true;
+    }, info.did);
+    const n2 = (await insts()).length;
+    await place(info.did, [0.9, 0, 1.9]);
+    L = await insts();
+    const sz = await page.evaluate((id) => { const m = window.modelcraft.model; const i = m.root.insts.get(id); const d = m.def(i.def), b = m.bbox(d); return { size: [0, 1, 2].map((k) => b.max[k] - b.min[k]), dyn: !!d.dyn }; }, L[L.length - 1].id);
+    await page.screenshot({ path: path.join(OUT, '518-fit.png') });
+    ok(L.length === n2 + 1 && sz.dyn && Math.abs(sz.size[0] - 3.9) < 1e-6 && Math.abs(sz.size[1] - 2.4) < 1e-6, 'case 5: fitted to the wall less 0.05 each side: ' + sz.size.map((v) => v.toFixed(3)).join(' x '));
+    // save and reload (file round trip)
+    const kept = await page.evaluate(() => { const f = window.modelcraft.file(); const defs = f.defs || f.definitions || []; return JSON.stringify(f).includes('"stands"'); });
+    ok(kept, 'the setting is in the saved file');
+    await page.close();
+  }
+
   const bad = errs.filter((e) => !/429/.test(e));
   ok(bad.length === 0, 'no console errors' + (bad.length ? ': ' + bad.slice(0, 3).join(' | ') : ''));
 } finally {

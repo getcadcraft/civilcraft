@@ -187,6 +187,9 @@ export async function carbonMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   ok(near(studs.total, wall.parts.find((p) => p.material === 'Wood framing').volume * 500 * 0.45, 1e-9) && near(studs.mass, wall.parts.find((p) => p.material === 'Wood framing').volume * 500, 1e-9), 'one layer by hand: wood framing volume × 500 kg/m³ × 0.45 kgCO2e/kg');
   const tot = CC.carbonTotal(w(), {});
   ok(near(tot.kg, r.res.totals.total, 1e-9) && tot.unmatched === 4 && tot.missing === 0, 'carbonTotal(w): the plain figure for the running totals matches the check', JSON.stringify(tot));
+  const sliced = await CC.carbonTotalAsync(w(), { sliceMs: 0 });
+  ok(JSON.stringify(sliced) === JSON.stringify(tot), 'carbonTotalAsync(w): the same figure worked out in slices', JSON.stringify(sliced));
+  ok(await CC.carbonTotalAsync(w(), { sliceMs: 0, alive: () => false }) === null, 'carbonTotalAsync stops when the model changed');
   const area = CC.floorAreaOf(w());
   ok(area > 0, 'the floor area is read from the spaces or floor slabs (' + area.toFixed(1) + ' m²)');
   // a factor for one element, one undo step

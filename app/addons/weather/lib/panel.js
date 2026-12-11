@@ -23,6 +23,7 @@ function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) { if (k === 'className') n.className = v; else if (k.startsWith('on')) n[k] = v; else if (v !== false && v !== null && v !== undefined) n.setAttribute(k, v === true ? '' : String(v)); }
   for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c);
+  if (tag === 'select' || tag === 'textarea' || (tag === 'input' && !/^(checkbox|radio|range|file|color|hidden|button|submit)$/.test(n.type))) n.classList.add('field-cc');
   return n;
 }
 const CSS = `
@@ -31,7 +32,7 @@ const CSS = `
 .wx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem .6rem;margin:.4rem 0}
 .wx-field{display:grid;gap:.1rem;min-width:0;align-content:start}
 .wx-field span{font-size:.85em;opacity:.85}
-.wx-field input{width:100%;box-sizing:border-box;background:#fff;color:#111;border:1px solid #9aa5b1;border-radius:3px;padding:.2rem .3rem}
+.wx-field input{width:100%;box-sizing:border-box}
 .wx-note{margin:.2rem 0;font-size:.85em;opacity:.9}
 .wx-warn{color:#b45309}
 .wx-err{color:#b91c1c}
@@ -223,11 +224,11 @@ export function mountPanel(root, host) {
   }
   function draw() {
     const pick = el('input', { type: 'file', accept: '.epw', hidden: true, 'data-wx-own': '', onchange: (ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; ownFile(f); } });
-    wrap.replaceChildren(
+    wrap.replaceChildren(...[
       el('p', { className: 'wx-note', 'data-wx-notice': '' }, t('wx.notice')),
       placeBlock(), stationsBlock(), chosenBlock(),
       el('div', { className: 'wx-row' }, el('label', { className: 'btn-line' }, t('wx.btn.own'), pick)),
-      S.said ? el('p', { className: 'wx-note' + (S.bad ? ' wx-err' : ''), 'data-wx-said': '', role: 'status' }, S.said) : null);
+      S.said ? el('p', { className: 'wx-note' + (S.bad ? ' wx-err' : ''), 'data-wx-said': '', role: 'status' }, S.said) : null].filter(Boolean));
   }
 
   draw();

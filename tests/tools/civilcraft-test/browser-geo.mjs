@@ -16,18 +16,14 @@ const OUT = (() => { const i = process.argv.indexOf('--out'); return i > 0 ? pro
 fs.mkdirSync(OUT, { recursive: true });
 let pass = 0, fail = 0;
 const ok = (c, m, x) => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (x !== undefined ? ' — ' + JSON.stringify(x).slice(0, 300) : '')); } };
-const { chromium } = await import('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-const admin = (cmd) => JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), cmd, 'cwl'], { encoding: 'utf8' }) || '{}');
+import { launch, labCookie, remote } from '../gpu-remote/browser.mjs';   // MW.401: the same launcher here and on ws11a (run.sh --lab)
+const admin = (cmd) => (remote ? {} : JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), cmd, 'cwl'], { encoding: 'utf8' }) || '{}'));
 admin('up');
-const sess = admin('session');
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launch({ webgl: true });
 const problems = [];
 try {
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
-  await ctx.addCookies([{ name: sess.name, value: sess.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true }]);
+  await ctx.addCookies(labCookie());
   const page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
@@ -187,6 +183,61 @@ try {
   ok(probs >= 0, 'the Problems store answers (' + probs + ')');
   // saved, and one undo step takes the last save back
   const n = await page.evaluate(() => Object.values(window.civilcraft.project.state.geo).reduce((s, a) => s + a.length, 0)); ok(n >= 12, 'items saved in the project: ' + n);
+
+  // MW.401: trial pits and probes beside borings, the investigation plan (acceptance steps 1 to 6)
+  await open('geo-soil');
+  const addPoint = async (kind, name, x, y, z, depth) => { await page.selectOption('[data-geo-pick]', ''); await page.waitForTimeout(100); await page.selectOption('#geo-f-kind', kind); await page.waitForSelector('[data-geo-form]'); await fill('#geo-f-name', name); await fill('#geo-f-x', x); await fill('#geo-f-y', y); await fill('#geo-f-z', z); await fill('#geo-f-depth', depth); };
+  const XT = X0 + 80, XP = X0 + 140, ZT = Math.round(await zAt(XT) * 100) / 100, ZP = Math.round(await zAt(XP) * 100) / 100;
+  await addPoint('pit', 'TP-1', XT, Y + 3, ZT, 3);
+  ok(!!(await page.$('#geo-f-length')) && !!(await page.$('#geo-f-width')) && !!(await page.$('[data-geo-list="layers"]')), 'a pit shows length, width and the layer list');
+  await fill('#geo-f-length', 3); await fill('#geo-f-width', 1); await list('layers', '0, 1.5, FILL, fill\n1.5, 3, CL, clay'); await runIt();
+  ok(!!(await page.$('[data-geo-out] svg [data-pit-wall]')) && (await page.$$('[data-geo-layers] tbody tr')).length === 2, 'step 2: TP-1 is drawn as a pit wall with two layers');
+  await page.screenshot({ path: path.join(OUT, '05-pit.png') });
+  await addPoint('probe', 'P-1', XP, Y + 2, ZP, 2);
+  ok(!!(await page.$('[data-geo-list="readings"]')) && !(await page.$('[data-geo-list="layers"]')), 'a probe shows the readings list and no layer list');
+  await fill('#geo-f-readingUnit', 'MPa'); await list('readings', '0.5, 4\n1, 9\n1.5, 15\n2, 22'); await runIt();
+  ok((await page.$$('[data-geo-out] svg circle[data-reading]')).length === 4 && !(await page.$('[data-geo-layers]')), 'step 2: P-1 is a graph with four points and no soil column');
+  await page.screenshot({ path: path.join(OUT, '06-probe.png') });
+  await page.selectOption('[data-geo-pick]', ''); await page.waitForTimeout(150);   // the list of rows is rebuilt when the window redraws
+  const opts = await page.$$eval('[data-geo-pick] option', (o) => o.map((x) => x.textContent));
+  ok(opts.some((o) => /^B-1 \(Boring\)/.test(o)) && opts.some((o) => /^TP-1 \(Trial pit\)/.test(o)) && opts.some((o) => /^P-1 \(Probe\)/.test(o)), 'step 1: every row shows its kind', opts);
+  const stateBefore = await page.evaluate(() => JSON.stringify(window.civilcraft.project.state.geo.borings.map((b) => [b.name, b.kind])));
+  ok(stateBefore.includes('"TP-1","pit"') && stateBefore.includes('"P-1","probe"') && stateBefore.includes('["B-1",null]'), 'a boring has no kind key, the others do', stateBefore);
+  // step 3: the plan
+  await page.click('[data-geo-plan]'); await page.waitForSelector('[data-geo-out] svg[data-plan]');
+  const planInfo = await page.$eval('[data-geo-out] svg[data-plan]', (n) => ({ kinds: [...n.querySelectorAll('[data-point]')].map((g) => g.dataset.kind), legend: n.querySelectorAll('[data-legend] text').length, bar: !!n.querySelector('[data-scalebar]'), north: !!n.querySelector('[data-north]'), outline: !!n.querySelector('[data-outline]') }));
+  ok(['boring', 'pit', 'probe'].every((k) => planInfo.kinds.includes(k)) && planInfo.legend === 4 && planInfo.bar && planInfo.north, 'step 3: plan has the three kinds, the legend and the scale bar', planInfo);
+  console.log('  note plan outline of the surface drawn: ' + planInfo.outline);
+  await page.screenshot({ path: path.join(OUT, '07-plan.png') });
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click('[data-geo-out] [data-geo-svg]')]);
+  const svgText = fs.readFileSync(await dl.path(), 'utf8');
+  ok(svgText.startsWith('<svg') && svgText.includes('data-plan') && /^<svg[\s\S]*<\/svg>$/.test(svgText.trim()), 'step 3: Save SVG gives an svg file');
+  await page.click('[data-geo-plan-add]'); await page.waitForTimeout(300);
+  const onDrawing = () => page.evaluate(() => window.civilcraft.project.state.geo?.plans?.length || 0);
+  ok((await onDrawing()) === 1, 'step 3: Add to drawing puts the plan on the drawing');
+  await page.screenshot({ path: path.join(OUT, '08-plan-on-drawing.png') });
+  await page.evaluate(() => window.civilcraft.project.undo());
+  ok((await onDrawing()) === 0, 'step 3: Undo takes the plan off the drawing');
+  // step 4: a section line through all
+  await page.click('[data-geo-tab="sections"]'); await page.waitForSelector('#geo-f-width'); await page.selectOption('[data-geo-pick]', { index: 1 }); await page.waitForSelector('[data-geo-list="line"]');
+  await fill('#geo-f-width', 40); await runIt();
+  const rows4 = await page.$$eval('[data-geo-borings] tbody tr', (r) => r.map((x) => x.textContent));
+  ok(rows4.some((r) => /TP-1/.test(r) && /Trial pit/.test(r)) && rows4.some((r) => /P-1/.test(r) && /Probe/.test(r)) && !!(await page.$('[data-geo-out] svg [data-probe-tick]')), 'step 4: columns for the boring and the pit, a tick for the probe', rows4);
+  await page.screenshot({ path: path.join(OUT, '09-section.png') });
+  // step 5: the settlement list
+  await page.click('[data-geo-tab="settles"]'); await page.waitForSelector('#geo-f-boring');
+  const bor = await page.$$eval('#geo-f-boring option', (o) => o.map((x) => x.textContent));
+  ok(bor.some((o) => /^B-1/.test(o)) && bor.some((o) => /^TP-1/.test(o)) && !bor.some((o) => /^P-1/.test(o)), 'step 5: settlement offers the boring and the pit, not the probe', bor);
+  await close();
+  // step 6: save and open again; and a file from before this build
+  const round = await page.evaluate(() => {
+    const P = window.civilcraft.project, file = JSON.parse(JSON.stringify(P.toJSON())), back = P.constructor.fromJSON(file).project.state.geo.borings;
+    const old = JSON.parse(JSON.stringify(file)); old.geo.borings = [{ name: 'Old', x: 1, y: 1, z: 5, layers: [{ from: 0, to: 2, soil: 'CL' }] }]; old.geo.plans = undefined;
+    const o2 = P.constructor.fromJSON(old).project, once = JSON.stringify(o2.state.geo), twice = JSON.stringify(P.constructor.fromJSON(JSON.parse(JSON.stringify(o2.toJSON()))).project.state.geo);
+    return { kinds: back.map((b) => [b.name, b.kind || 'boring']), pit: back.find((b) => b.name === 'TP-1'), probe: back.find((b) => b.name === 'P-1'), oldHasKind: once.includes('"kind"'), oldKind: JSON.parse(once).borings[0].kind || 'boring', stable: once === twice };
+  });
+  ok(round.pit?.length === 3 && round.pit?.width === 1 && round.probe?.readings?.length === 4 && round.probe?.readingUnit === 'MPa' && round.kinds.some(([n, k]) => n === 'TP-1' && k === 'pit'), 'step 6: kinds, pit size and readings are kept', round);
+  ok(!round.oldHasKind && round.oldKind === 'boring' && round.stable, 'step 6: an old file opens with every point a boring and saves again unchanged', round);
 } finally { await browser.close(); admin('down'); }
 ok(problems.length === 0, 'no console errors', problems);
 console.log(`browser-geo: ${pass} passed, ${fail} failed`);

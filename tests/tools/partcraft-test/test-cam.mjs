@@ -34,6 +34,9 @@ export async function runCamTests({ ok, section, near, oc = null, skip = (m) => 
   const S = await import(DEV + 'sketch.js');
   const P = await import(DEV + 'part.js');
   const F = await import(path.join(HERE, 'fixtures.mjs'));
+  if (process.argv.includes('--tabs-only')) { await tabTests({ ok, section, near }, { O, T, C, CP, CS, S }); return; }   // 0.14 MW.472: the tab / ramp / finish checks alone, no solid kernel
+  await openTests({ ok, section, near }, { O, C, CP, CS, S });   // 0.14 MW.308: open lines, the steady ramp, a side for each outline (no solid kernel)
+  if (process.argv.includes('--open-only')) return;
   if (!oc) {
     const { default: init } = await import(path.join(REPO, 'public_html/assets/vendor/replicad-opencascadejs/current/replicad_single.js'));
     oc = await init({ print: () => {}, printErr: () => {} });
@@ -579,6 +582,313 @@ export async function runCamTests({ ok, section, near, oc = null, skip = (m) => 
     const m3 = C.machineModel(rf, C.readSetup(cy));
     ok(m3.stock.kind === 'cylinder' && near(m3.stock.r, Math.hypot(200, 200) / 2 + 2, 1e-9), 'cylinder stock round the model');
   }
+
+  // ===================================================================================
+  section('CAM: cut straight from a drawing, back and forth, detail bit (0.14 MW.275)');
+  {
+    const D = await import(DEV + 'cam-2d.js');
+    const top = { o: [0, 0, 0], x: [1, 0, 0], y: [0, 0, -1], n: [0, 1, 0] };
+    const sheet = (sk) => ({ sketches: [{ id: 'f1', sketch: sk, frame: top }] });
+    const drawn = (loops, extra = {}) => ({ faces: [], edges: [], sketch: { id: 'f1', loops, side: {}, use: {}, depth: null, ...extra } });
+    const job = (ops) => { const s = C.newStudy(); s.tools.push(T.newTool('flat', { id: 'em2', number: 8, d: 2, flutes: 2, fluteLen: 8 })); s.ops = ops; return s; };
+    const run = (s, sk, cell = 0) => { const model = C.machineModel(sheet(sk), s.setup); const sim = cell ? new CS.Sim(model, { cell }) : null; return { model, sim, prog: CP.generateProgram(s, sheet(sk), { model, sim }) }; };
+    const cuts = (path, z) => CP.segments([path]).filter((x) => x.k !== 'rapid' && Math.abs(x.a[2] - z) < 1e-9 && Math.abs(x.b[2] - z) < 1e-9);
+
+    const sk = S.newSketch(); S.addRect(sk, [0, 0], [100, 60]); S.addCircle(sk, [50, 30], 10); S.addLine(sk, [110, 0], [120, 5]);
+    const L = D.loopsOf(sk);
+    const rc = L.loops[0], ci = L.loops[1];
+    ok(L.loops.length === 2 && L.open === 1 && L.branched === 0 && near(rc.area, 6000, 1e-9) && near(ci.area, Math.PI * 100, 1e-9), 'loopsOf: a rectangle and a circle; a stray line is counted open, not a shape');
+    ok(rc.depth === 0 && rc.parent === null && ci.depth === 1 && ci.parent === rc.id && ci.prims.length === 1 && ci.prims[0].k === 'A', 'loopsOf: the circle is inside the rectangle and stays an exact arc');
+
+    const st = job([C.newOp('contour', { id: 'co', tool: 'em6', geo: drawn([rc.id, ci.id]), params: { tabs: 4, stepdown: 2, tabHeight: 2 } })]);
+    const { model, prog } = run(st, sk);
+    ok(model.sheet && near(model.stock.max[2], 0) && near(model.stock.min[2], -6) && near(model.stock.min[0], 0) && near(model.stock.max[0], 120) && near(model.stock.max[1], 80), 'no solid: stock = the shapes + 10 round, 6 thick, top at Z 0');
+    const co = prog.paths[0];
+    const segs = CP.segments([co]).filter((x) => x.k !== 'rapid' && x.b[2] < -0.5);
+    const onCircle = (q) => Math.hypot(q[0] - 60, q[1] - 40) < 10.5;
+    const firstRect = segs.findIndex((x) => !onCircle(x.b)), lastCircle = segs.map((x) => onCircle(x.b)).lastIndexOf(true);
+    ok(!co.error && firstRect > 0 && lastCircle < firstRect, 'contour: the circle inside is cut before the rectangle');
+    ok(segs.filter((x) => onCircle(x.b)).every((x) => Math.abs(Math.hypot(x.b[0] - 60, x.b[1] - 40) - 7) < 0.01 || Math.hypot(x.b[0] - 60, x.b[1] - 40) < 7), 'contour: inside the circle, 3 mm in from it');
+    const outer = segs.slice(firstRect);
+    ok(near(Math.min(...outer.map((x) => x.b[0])), 7, 1e-6) && outer.some((x) => near(x.b[2], -5, 1e-9)) && near(Math.min(...segs.map((x) => x.b[2])), -7, 1e-9), 'contour: outside the rectangle, tabs 2 mm above the floor, through the sheet by the breakthrough');
+    const face = job([C.newOp('face', { id: 'fa', tool: 'em6' }), C.newOp('contour', { id: 'ln', tool: 'em6', geo: drawn([ci.id], { side: { [ci.id]: 'on' }, depth: 1 }) })]);
+    const p2 = run(face, sk).prog.paths;
+    ok(p2[0].error && !p2[1].error && cuts(p2[1], -1).every((x) => Math.abs(Math.hypot(x.b[0] - 60, x.b[1] - 40) - 10) < 1e-6), 'without a solid a Face operation says so; "on the line" follows the circle itself, 1 deep');
+
+    // a letter O drawn as two round-ended loops: the inner one stands
+    const osk = S.newSketch(); S.addCircle(osk, [0, 0], 20); S.addCircle(osk, [0, 0], 8);
+    const O2 = D.loopsOf(osk).loops;
+    const po = job([C.newOp('pocket', { id: 'po', tool: 'em6', geo: drawn([O2[0].id], { depth: 3 }) })]);
+    const r1 = run(po, osk);
+    const c0 = [r1.model.stock.max[0] / 2, r1.model.stock.max[1] / 2];
+    const rad = (q) => Math.hypot(q[0] - c0[0], q[1] - c0[1]);
+    const pts = cuts(r1.prog.paths[0], -3).flatMap((x) => CP.segPoints(x, 1e-3));
+    ok(pts.length > 20 && pts.every((q) => rad(q) >= 11 - 0.01 && rad(q) <= 17 + 0.01), 'pocket from a drawing: the shape inside stands as an island (tool centre between 11 and 17)');
+
+    // back and forth at 45°
+    const pr = job([C.newOp('pocket', { id: 'pr', tool: 'em6', geo: drawn([O2[0].id], { depth: 2 }), params: { pattern: 'raster', angle: 45 } })]);
+    const r2 = run(pr, osk, 0.2);
+    const flat = cuts(r2.prog.paths[0], -2);
+    const long = flat.filter((x) => x.k === 'feed' && Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]) > 5);
+    const along = (x) => Math.abs((x.b[1] - x.a[1]) - (x.b[0] - x.a[0])) < 1e-6;
+    ok(!r2.prog.paths[0].error && long.filter(along).length >= 20 && long.filter((x) => !along(x)).every((x) => Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]) < 12), `back and forth: straight passes at 45° (${long.filter(along).length}), joined only by short links`);
+    const rp = flat.flatMap((x) => CP.segPoints(x, 1e-3));
+    ok(flat.every((x) => { for (let i = 0; i <= 20; i++) { const q = x.k === 'arc' ? CP.segPoints(x, 1e-3)[0] : [x.a[0] + (x.b[0] - x.a[0]) * i / 20, x.a[1] + (x.b[1] - x.a[1]) * i / 20]; if (rad(q) < 11 - 0.01 || rad(q) > 17 + 0.01) return false; } return true; }) && rp.every((q) => rad(q) <= 17 + 0.01), 'back and forth: every pass stays in the inset region, none through the island');
+    const arcsRound = flat.filter((x) => x.k === 'arc');
+    ok(arcsRound.some((x) => near(rad(x.b), 17, 1e-6)) && arcsRound.some((x) => near(rad(x.b), 11, 1e-6)), 'back and forth: one pass round the wall and one round the island');
+    let left = 0;
+    for (let a = 0; a < 360; a += 3) for (let r = 8.4; r <= 19.6; r += 0.4) if (r2.sim.at(c0[0] + r * Math.cos(a * Math.PI / 180), c0[1] + r * Math.sin(a * Math.PI / 180)) > -2 + 0.05) left++;
+    ok(left === 0, 'back and forth: the floor is cleared everywhere between the walls');
+
+    // a square pocket: what a 6 mm bit leaves is the four corners, and a 2 mm bit cleans them
+    const q = S.newSketch(); S.addRect(q, [0, 0], [30, 30]); S.addRect(q, [50, 0], [80, 30]);
+    const Q = D.loopsOf(q).loops;
+    const core = O.offsetRegion([Q[0].prims], 3), reach = O.offsetRegion(core, -3);
+    ok(near(900 - areaOf(reach), 4 * (1 - Math.PI / 4) * 9, 1e-9), 'a 30 × 30 pocket and a 6 mm bit: four corner areas of radius 3 are left');
+    const main = C.newOp('pocket', { id: 'm', tool: 'em6', geo: drawn(Q.map((l) => l.id), { depth: 2 }) });
+    const det = C.newOp('pocket', { id: 'd', tool: 'em2', restOf: 'm' });
+    const sd = job([main, det]);
+    const r3 = run(sd, q, 0.05);
+    const [pm, pd] = r3.prog.paths;
+    const c1 = [10, 10];   // the first square's lower-left corner in the work frame (10 mm margin)
+    const dpts = cuts(pd, -2).flatMap((x) => CP.segPoints(x, 1e-3));
+    const nearCorner = (p) => [10, 40, 60, 90].some((x) => Math.abs(p[0] - x) <= 3.2) && [10, 40].some((y) => Math.abs(p[1] - y) <= 3.2);
+    ok(!pm.error && !pd.error && dpts.length > 8 && dpts.every(nearCorner) && pd.info.corners === 8, `detail bit: it cuts only the eight corners (${pd.error || pd.info.corners})`);
+    ok(r3.sim.at(c1[0] + 0.4, c1[1] + 0.4) <= -2 + 0.02 && r3.sim.at(c1[0] + 0.15, c1[1] + 0.15) > -0.1 && r3.sim.at(c1[0] + 0.05, c1[1] + 1.2) <= -2 + 0.02, 'detail bit: the simulation leaves a corner of radius 1');
+    const g = PO.post({ ...r3.prog, model: { stock: r3.model.stock } }, { post: 'grbl', name: 'Corners' }).text;
+    ok(/T1\b/.test(g) && /T8\b/.test(g) && g.indexOf('T8') > g.indexOf('T1'), 'detail bit: the G-code changes from T1 to T8');
+    const only = (use) => { const m2 = C.newOp('pocket', { id: 'm', tool: 'em6', geo: drawn(Q.map((l) => l.id), { depth: 2, use: { [Q[1].id]: use } }) }); return run(job([m2, det]), q).prog.paths; };
+    const inSecond = (p) => cuts(p, -2).some((x) => x.b[0] > 50);
+    const mo = only('main'), dd = only('detail');
+    ok(inSecond(mo[0]) && !inSecond(mo[1]), '"Main bit only": the detail operation skips that shape');
+    ok(!inSecond(dd[0]) && inSecond(dd[1]) && cuts(dd[1], -2).some((x) => x.b[0] > 70 && x.b[0] < 80 && x.b[1] > 20 && x.b[1] < 30), '"Detail bit only": the main operation skips it and the small bit clears it whole');
+    const bad = run(job([main, C.newOp('pocket', { id: 'd', tool: 'em6', restOf: 'm' })]), q).prog.paths[1];
+    ok(/smaller/i.test(bad.error || '') || /detail\.not_smaller/.test(bad.error || ''), 'a detail bit that is not smaller is refused: ' + bad.error);
+    // contour: the corners inside a hole only
+    const cm = C.newOp('contour', { id: 'm', tool: 'em6', geo: drawn([Q[0].id], { side: { [Q[0].id]: 'inside' }, depth: 2 }) });
+    const cr = run(job([cm, C.newOp('contour', { id: 'd', tool: 'em2', restOf: 'm' })]), q).prog.paths[1];
+    const cp = cuts(cr, -2).flatMap((x) => CP.segPoints(x, 1e-3));
+    ok(!cr.error && cr.info.corners === 4 && cp.every((p) => nearCorner(p)), 'detail bit on a contour: the four inside corners only');
+    // a slot narrower than the main bit: only the detail bit gets in; dog-bones on a drawn shape
+    {
+      const n = S.newSketch(); S.addRect(n, [0, 0], [30, 4]);
+      const id = D.loopsOf(n).loops[0].id;
+      const m = C.newOp('pocket', { id: 'm', tool: 'em6', geo: drawn([id], { depth: 1 }) });
+      const r = run(job([m, C.newOp('pocket', { id: 'd', tool: 'em2', restOf: 'm' })]), n, 0.1);
+      let uncut = 0;
+      for (let x = 11.1; x <= 38.9; x += 0.2) for (let y = 10.2; y <= 13.8; y += 0.2) if (r.sim.at(x, y) > -1 + 0.05) uncut++;
+      ok(cuts(r.prog.paths[0], -1).length === 0 && !r.prog.paths[1].error && uncut === 0, `a 4 mm slot and a 6 mm bit: the 2 mm detail bit clears it (${r.prog.paths[1].error || uncut + ' cells left'})`);
+      const dog = (reliefs) => run(job([C.newOp('contour', { id: 'k', tool: 'em2', geo: drawn([id], { side: { [id]: 'inside' }, depth: 1 }), params: { reliefs } })]), n).prog.paths[0];
+      const reach = (p) => Math.min(...cuts(p, -1).flatMap((x) => CP.segPoints(x, 1e-3)).map((q) => Math.hypot(q[0] - 10, q[1] - 10)));
+      const plain = dog('none'), bone = dog('dogbone');
+      ok(!bone.error && near(reach(plain), Math.SQRT2, 1e-6) && reach(bone) < 1 + 1e-6, `dog-bone corners on a drawn shape: the tool reaches the corner (${bone.error || reach(bone).toFixed(3)})`);
+    }
+
+    // saved and read back
+    const back = C.readStudy(JSON.parse(JSON.stringify(sd)));
+    ok(back.ops[1].restOf === 'm' && back.ops[0].geo.sketch.loops.length === 2 && back.ops[0].geo.sketch.depth === 2 && back.setup.stock.thickness === 6 && back.setup.stock.margin === 10, 'study round trip: shapes, depth, detail operation, sheet thickness and margin');
+    const old = JSON.parse(JSON.stringify(C.newStudy())); delete old.setup.stock.margin; delete old.setup.stock.thickness; old.ops = [JSON.parse(JSON.stringify(C.newOp('pocket', { id: 'o1', tool: 'em6' })))]; delete old.ops[0].params.pattern; delete old.ops[0].params.angle;
+    const od = C.readStudy(old);
+    ok(od.ops[0].params.pattern === 'offset' && od.ops[0].geo.sketch === undefined && od.ops[0].restOf === undefined, 'an older job reads unchanged: offset passes, no drawing, no detail operation');
+    let refused = 0;
+    for (const f of [(x) => { x.ops[0].geo.sketch.loops = 'all'; }, (x) => { x.ops[0].geo.sketch.depth = -1; }, (x) => { x.ops[0].geo.sketch.id = '<b>'; }]) { const x = JSON.parse(JSON.stringify(sd)); f(x); try { C.readStudy(x); } catch { refused++; } }
+    ok(refused === 3, 'bad drawing geometry in a file is refused');
+  }
+  await tabTests({ ok, section, near }, { O, T, C, CP, CS, S });
+}
+
+/** 0.14 MW.472: tabs by position, ramp with tabs, a finish pass, the file. A 120 × 80 plate drawn as a sketch (no solid needed). */
+async function openTests({ ok, section, near }, { O, C, CP, CS, S }) {
+  section('CAM: open lines, steady ramp, side for each outline (0.14 MW.308)');
+  const D = await import(DEV + 'cam-2d.js');
+  const segD = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1]; const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+  const chainOf = (pts) => pts.slice(1).map((p, i) => O.line(pts[i], p));
+  const distTo = (q, pts) => Math.min(...pts.slice(1).map((p, i) => segD(q, pts[i], p)));
+  const sideOf = (q, a, b) => Math.sign((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]));
+  const ptsL = [[0, 0], [40, 0], [40, 30]], R = 3;
+  // an L: left of the travel (0,0) → (40,0) → (40,30) is the inside of the corner; right is the outside, joined by an arc
+  for (const [name, flip] of [['left', false], ['right', true]]) {
+    const ch = flip ? O.reverseLoop(chainOf(ptsL)) : chainOf(ptsL);
+    const r = O.offsetOpen(ch, R);
+    ok(!r.error && r.path.length > 0, `L-shaped line, offset to the ${name} of the chain run ${flip ? 'backwards' : 'forwards'}`);
+    const pts = r.path.flatMap((p) => O.samplePrim(p, 1e-3));
+    ok(pts.every((q) => Math.abs(distTo(q, ptsL) - R) < 1e-6), `L, ${name} of travel: every sample of the path is ${R} from the line (1e-6)`);
+    const first = ch[0], q0 = r.path[0].s, q1 = r.path[r.path.length - 1].e;
+    ok(O.dist(q0, [first.s[0] + R * -O.tangentAt(first, 0)[1], first.s[1] + R * O.tangentAt(first, 0)[0]]) < 1e-9, `L, ${name}: begins square off the first end`);
+    const near1 = r.path.slice(0, 1)[0];
+    ok(sideOf(O.pointAt(near1, 0.5), ch[0].s, ch[0].e) > 0, `L, ${name}: the first stretch lies on the left of the direction of travel`);
+  }
+  {
+    const r = O.offsetOpen(chainOf(ptsL), R), outer = O.offsetOpen(O.reverseLoop(chainOf(ptsL)), R);
+    ok(r.path.every((p) => p.k === 'L') && r.path.length === 2, 'inside of the corner: two lines trimmed where they meet (no arc)');
+    ok(outer.path.filter((p) => p.k === 'A').length === 1 && near(outer.path.find((p) => p.k === 'A').r, R, 1e-9), 'outside of the corner: one arc of radius R');
+  }
+  // an S: two arcs, offset both sides, every sample at the radius from the chain
+  {
+    const a1 = O.arc([0, 20], 20, -Math.PI / 2, Math.PI / 2), a2 = O.arc([40, 20], 20, Math.PI / 2 + Math.PI, -Math.PI / 2);
+    const ch = [a1, O.arc([40, 20], 20, -Math.PI / 2 - Math.PI, -Math.PI / 2, a1.e, null)];
+    const S2 = [ch[0], { ...ch[1], s: ch[0].e }];
+    const rr = O.offsetOpen(S2, 4);
+    const pts = rr.path ? rr.path.flatMap((p) => O.samplePrim(p, 1e-3)) : [];
+    const dd = (q) => Math.min(...S2.map((p) => O.distToPrim(q, p)));
+    ok(!rr.error && pts.length > 10 && pts.every((q) => Math.abs(dd(q) - 4) < 1e-6), 'S-shaped line (two arcs): the offset is 4 from the chain at every sample (1e-6)');
+  }
+  {
+    const tight = O.offsetOpen(chainOf([[0, 0], [10, 0], [10, 2], [0, 2]]), 6);   // a U 2 wide, offset by 6 on the inside: nothing is left
+    ok(!!tight.error, 'a line whose offset vanishes is refused with a reason (' + tight.error + ')');
+  }
+  // the pick: a branch is refused, one line is accepted (the model is a sheet with a stand-in edge table)
+  const top = { o: [0, 0, 0], x: [1, 0, 0], y: [0, 0, -1], n: [0, 1, 0] };
+  const sk = S.newSketch(); S.addRect(sk, [0, 0], [120, 80]);
+  const rc = D.loopsOf(sk).loops[0], sk2 = S.newSketch(); S.addRect(sk2, [10, 10], [30, 30]); S.addCircle?.(sk2, [80, 40], 8);
+  const sheet = { sketches: [{ id: 'f1', sketch: sk, frame: top }] };
+  const base = (params, geo = {}) => { const st = C.newStudy(); st.ops = [C.newOp('contour', { id: 'co', tool: 'em6', geo: { faces: [], edges: [], sketch: { id: 'f1', loops: [rc.id], side: {}, use: {}, depth: null }, ...geo }, params: { stepdown: 3, tabs: 0, lead: 0, ...params } })]; return st; };
+  const gen = (st, wrap) => { const model = C.machineModel(sheet, st.setup); return { st, model, prog: CP.generateProgram(st, sheet, { model: wrap ? wrap(model) : model }) }; };
+  // steady ramp on a closed outline
+  const plain = gen(base({ stepdown: 3 })), steady = gen(base({ stepdown: 3, steady: true, rampAngle: 45 }));
+  const pp = plain.prog.paths[0], sp = steady.prog.paths[0];
+  if (sp.error) console.log('   err:', sp.error);
+  ok(!sp.error && sp.info.steadyTurns >= 2, `steady ramp: ${sp.info.steadyTurns} turns to the bottom (${sp.error || 'no error'})`);
+  const zs = sp.moves.filter((m) => m.p).map((m) => m.p[2]);
+  const botP = Math.min(...pp.moves.filter((m) => m.p).map((m) => m.p[2])), botS = Math.min(...zs);
+  ok(near(botP, botS, 1e-9), `steady ramp reaches the same bottom as the stepped one (${botS})`);
+  let rises = 0, prev = null;
+  for (const m of sp.moves) { if (!m.p) continue; if (m.k === 'feed' || m.k === 'arc') { if (prev !== null && m.p[2] > prev + 1e-9) rises++; prev = m.p[2]; } else prev = null; }
+  ok(rises === 0, 'steady ramp: Z never rises while cutting (no tabs)');
+  const upBetween = sp.moves.filter((m, i) => m.k === 'rapid' && m.p && i > 3 && i < sp.moves.length - 3 && m.p[2] > botS + 0.5).length;
+  ok(upBetween === 0, 'steady ramp: no retract between levels (the only rapids up are at the start and the end)');
+  const flat = [...sp.moves].reverse().findIndex((m) => m.k !== 'rapid' && m.p && m.p[2] > botS + 1e-9);
+  ok(flat > 3, 'steady ramp: ends with a flat turn at the bottom (' + flat + ' moves at depth)');
+  // a steady ramp with tabs lifts over them and never goes below tab top inside one
+  const tabbed = gen(base({ stepdown: 3, steady: true, tabs: 4, tabHeight: 2, tabWidth: 6, rampAngle: 45 })).prog.paths[0];
+  ok(!tabbed.error && near(Math.min(...tabbed.moves.filter((m) => m.p).map((m) => m.p[2])), botS, 1e-9), 'steady ramp with tabs: still reaches the bottom');
+  // old operation: a record with no new keys cuts what it did
+  const old = base({}); for (const k of ['openSide', 'reverse', 'steady']) delete old.ops[0].params[k];
+  const oldRead = C.readStudy(JSON.parse(JSON.stringify(old)));
+  ok(JSON.stringify(gen(oldRead).prog.paths[0].moves) === JSON.stringify(pp.moves), 'an older operation record (no openSide, reverse, steady, sides) gives the old path exactly');
+  // open chain on a stand-in edge table: Left and Right are either side by the radius, On the line the centre, Reverse flips the travel
+  const chain = chainOf([[20, 20], [60, 20], [60, 50]]);
+  const open = (params, ch = chain) => gen(base(params, { sketch: undefined, edges: [{ faces: ['a', 'b'], at: [0, 0, 0] }] }), (m) => ({ ...m, sheet: false, edgeIndex: () => 0, edgeLoop: () => ({ z: -5, open: true, chain: ch }) })).prog.paths[0];
+  const cutXY = (pg) => pg.moves.filter((m) => m.k === 'feed' && m.p[2] < -1e-9).map((m) => m.p);
+  const L1 = open({ openSide: 'left' }), R1 = open({ openSide: 'right' }), O1 = open({ openSide: 'on' });
+  ok(!L1.error && !R1.error && !O1.error, 'open line accepted by Contour: left, right and on the line (' + [L1, R1, O1].map((x) => x.error || 'ok').join(', ') + ')');
+  const d6 = (pg) => cutXY(pg).every((q) => Math.abs(distTo([q[0], q[1]], [[20, 20], [60, 20], [60, 50]]) - 3) < 1e-6 || O.dist([q[0], q[1]], [q[0], q[1]]) < 0);
+  ok(cutXY(L1).length > 0 && cutXY(L1).every((q) => { const dd = distTo([q[0], q[1]], [[20, 20], [60, 20], [60, 50]]); return dd > 3 - 1e-6 && dd < 3 + 1e-6; }), 'open line, left: every cut point is a tool radius (3) from the line');
+  ok(cutXY(L1).some((q) => q[1] > 20) && cutXY(R1).some((q) => q[1] < 20), 'open line: left of the travel is above the first stretch (+Y), right below it');
+  ok(cutXY(O1).every((q) => distTo([q[0], q[1]], [[20, 20], [60, 20], [60, 50]]) < 1e-6), 'open line, on the line: the tool centre runs along the edges');
+  const Lr = open({ openSide: 'left', reverse: true });
+  ok(cutXY(Lr).some((q) => q[1] < 20) && cutXY(Lr).length > 0, 'Reverse swaps the direction: "left" now lies on the other side');
+  const s1 = cutXY(L1)[0], s2 = cutXY(Lr)[0];
+  ok(O.dist(s1, [20, 23]) < 1e-6 || s1[1] > 20, 'open line: the first cut point is at the start of the picked line');
+  ok(s2[0] > 50, 'Reverse: the path starts at the other end');
+  // lead-in and lead-out arcs at the two ends, away from the line
+  for (const side of ['left', 'right']) {
+    const wl = open({ openSide: side, lead: 0.5, stepdown: 50 }), cl = cutXY(wl);
+    const arcsOut = wl.moves.filter((m) => m.k === 'arc' && m.p[2] < -1e-9);
+    const dists = cl.map((q) => distTo([q[0], q[1]], [[20, 20], [60, 20], [60, 50]]));
+    ok(!wl.error && wl.info.leads === 1 && Math.min(...dists) > 3 - 1e-6, `open line, ${side}, with a lead: the path (lead arcs included) never comes closer than the radius (${Math.min(...dists).toFixed(6)})`);
+    const f0 = cl[0], line0 = side === 'left' ? 23 : 17;
+    ok(Math.abs(f0[1] - line0) > 0.5 && f0[1] * (side === 'left' ? 1 : -1) > line0 * (side === 'left' ? 1 : -1), `open line, ${side}: the lead-in begins further out than the path (${f0[1].toFixed(3)} against ${line0})`);
+    void arcsOut;
+  }
+  const stSteady = open({ openSide: 'left', steady: true, rampAngle: 10, stepdown: 2 });
+  const zz = stSteady.moves.filter((m) => m.p).map((m) => m.p[2]);
+  ok(!stSteady.error && stSteady.info.steadyTurns >= 2 && Math.min(...zz) <= -1 && stSteady.moves.filter((m, i) => m.k === 'rapid' && m.p && m.p[2] < -1e-9).length === 0, 'open line, steady ramp: back and forth to the bottom with no retract in between');
+  // side for each outline: two sketch outlines in one operation
+  const sides = (side) => { const st = base({}, {}); st.ops[0].geo.sketch.side = side; return gen(st).prog.paths[0]; };
+  ok(!sides({ [rc.id]: 'inside' }).error, 'a side per drawn outline still works');
+  // sides on the solid: a face-less operation with a stand-in table (one closed, one open)
+  const two = (sidesList) => { const st = base({}, { sketch: undefined, edges: [{ faces: ['a', 'b'], at: [0, 0, 0] }], sides: sidesList }); delete st.ops[0].geo.sketch; return gen(st, (m) => ({ ...m, sheet: false, edgeIndex: () => 0, edgeLoop: () => ({ z: -5, open: true, chain }) })).prog.paths[0]; };
+  const t1 = two(['right']), t2 = two([]);
+  ok(t1.info.outlines.length === 1 && t1.info.outlines[0].open && t1.info.outlines[0].side === 'right' && cutXY(t1).some((q) => q[1] < 20) && t2.info.outlines[0].side === 'left', 'side list: the outline takes its own side (right), an empty list the operation\'s (left); the panel gets each outline\'s kind, length and side');
+  ok(Array.isArray(C.readStudy(JSON.parse(JSON.stringify((() => { const st = base({}); st.ops[0].geo.sides = ['left', 'bogus']; return st; })()))).ops[0].geo.sides) && C.readStudy(JSON.parse(JSON.stringify((() => { const st = base({}); st.ops[0].geo.sides = ['left', 'bogus']; return st; })()))).ops[0].geo.sides[1] === '', 'sides survive reading a part file; an unknown word becomes automatic');
+  // the pick: branches and gaps are refused (chain order, via a model with edges)
+  void d6;
+}
+
+async function tabTests({ ok, section, near }, { O, C, CP, S }) {
+  section('CAM: tabs by hand, ramp with tabs, finish pass (0.14 MW.472)');
+  const D = await import(DEV + 'cam-2d.js');
+  const TB = await import(DEV + 'cam-tabs.js');
+  const top = { o: [0, 0, 0], x: [1, 0, 0], y: [0, 0, -1], n: [0, 1, 0] };
+  const sk = S.newSketch(); S.addRect(sk, [0, 0], [120, 80]);
+  const rc = D.loopsOf(sk).loops[0];
+  const sheet = { sketches: [{ id: 'f1', sketch: sk, frame: top }] };
+  const mk = (params) => { const st = C.newStudy(); st.ops = [C.newOp('contour', { id: 'co', tool: 'em6', geo: { faces: [], edges: [], sketch: { id: 'f1', loops: [rc.id], side: {}, use: {}, depth: null } }, params: { stepdown: 3, tabs: 4, tabHeight: 2, tabWidth: 6, lead: 0, ...params } })]; return st; };
+  const gen = (params) => { const st = mk(params), model = C.machineModel(sheet, st.setup); return { st, model, prog: CP.generateProgram(st, sheet, { model }) }; };
+  const R = 3, w = 6 + 6, K = 10;   // the work frame puts the stock 10 round: the plate is X 10…130, Y 10…90
+  const plate = [O.line([K, K], [K + 120, K]), O.line([K + 120, K], [K + 120, K + 80]), O.line([K + 120, K + 80], [K, K + 80]), O.line([K, K + 80], [K, K])];
+  const raw = O.offsetRegion([plate], -R)[0];
+  const base = gen({});
+  const bp = base.prog.paths[0], bot = Math.min(...bp.moves.map((m) => (m.p ? m.p[2] : Infinity)));
+  ok(!bp.error && bp.info.tabView && bp.info.tabView[0].tabs.length === 4 && near(bp.info.tabView[0].w, w), 'by count: the path says where its 4 tabs fall (shares of the offset path), width tab + tool');
+  const tabTop = bot + 2;
+  const heldLen = (path) => CP.segments([path]).filter((x) => x.k !== 'rapid' && near(x.a[2], tabTop) && near(x.b[2], tabTop)).reduce((a, x) => a + CP.segLength(x), 0);
+  ok(near(heldLen(bp), 4 * w, 1e-6), `4 tabs by count: ${heldLen(bp).toFixed(3)} mm held at the tab top`);
+  // no new keys, no change: an older job and one with the new keys at their defaults give the same moves
+  const same = (a, b) => JSON.stringify(a.prog.paths[0].moves) === JSON.stringify(b.prog.paths[0].moves);
+  ok(same(base, gen({ tabAt: [], finish: 0, finishFeed: 0 })), 'old job: empty tabAt, finish 0 and finishFeed 0 cut the same path as a job without them');
+  // the same tabs as positions: the same path (to 1e-6)
+  const view = bp.info.tabView[0];
+  const asHand = gen({ tabAt: view.tabs.map((x) => [0, x.s]) });
+  const ma = asHand.prog.paths[0].moves, mb = bp.moves;
+  const closeMoves = ma.length === mb.length && ma.every((m, i) => m.k === mb[i].k && (!m.p || m.p.every((v, j) => near(v, mb[i].p[j], 1e-6))));
+  ok(closeMoves, 'the by-count tabs written as tabAt give the same path to 1e-6 (' + ma.length + ' moves)');
+  // one tab dragged to the middle of a short side (x = 123, y = 40): held there, 4 in all
+  const shares = view.tabs.map((x) => x.s);
+  const mid = TB.shareOfPoint(raw, [K + 123, K + 40]);
+  const nearest = shares.reduce((bi, x, i) => (Math.abs(x - mid) < Math.abs(shares[bi] - mid) ? i : bi), 0);
+  shares[nearest] = mid;   // the tab nearest that spot is the one dragged there
+  const hand = gen({ tabAt: shares.map((x) => [0, x]) });
+  const hp = hand.prog.paths[0];
+  ok(!hp.error && !hp.warnings.length && near(heldLen(hp), 4 * w, 1e-6), `hand tabs: 4 held, ${heldLen(hp).toFixed(3)} mm`);
+  const heldSegs = CP.segments([hp]).filter((x) => x.k !== 'rapid' && near(x.a[2], tabTop) && near(x.b[2], tabTop));
+  ok(heldSegs.some((x) => near(x.a[0], K + 123, 1e-6) && near(x.b[0], K + 123, 1e-6) && Math.min(x.a[1], x.b[1]) < K + 40 - w / 2 + 1e-6 && Math.max(x.a[1], x.b[1]) > K + 40 + w / 2 - 1e-6), 'the dragged tab holds the middle of the short side (a straight stretch w long, centred there)');
+  // five, and one fewer
+  const free = [[K + 60, K - 3], [K + 60, K + 83], [K - 3, K + 40], [K + 30, K - 3], [K + 90, K + 83]].map((q) => TB.shareOfPoint(raw, q)).find((x) => TB.checkTab(raw, x, w, shares) === null);
+  const five = gen({ tabAt: [...shares, free].map((x) => [0, x]) });
+  ok(near(heldLen(five.prog.paths[0]), 5 * w, 1e-6), 'a fifth tab by hand: 5 held');
+  const three = gen({ tabAt: shares.slice(1).map((x) => [0, x]) });
+  ok(near(heldLen(three.prog.paths[0]), 3 * w, 1e-6), 'one deleted: 3 held');
+  // refusals
+  const corner = TB.shareOfPoint(raw, [K + 120 + R * Math.SQRT1_2, K + 80 + R * Math.SQRT1_2]);
+  ok(TB.checkTab(raw, TB.shareOfPoint(raw, [K + 123, K + 5]), w, []) === 'corner', 'a tab 5 mm from a corner is refused too (half the tab width reaches it)');
+  ok(TB.checkTab(raw, corner, w, []) === 'corner', 'a tab on a corner is refused (corner)');
+  ok(TB.checkTab(raw, TB.shareOfPoint(raw, [K + 60, K - 3]), w, [TB.shareOfPoint(raw, [K + 64, K - 3])]) === 'overlap', 'a tab touching another is refused (overlap)');
+  ok(TB.checkTab(raw, TB.shareOfPoint(raw, [K + 60, K - 3]), w, [TB.shareOfPoint(raw, [K + 90, K - 3])]) === null && TB.checkTab(raw, TB.shareOfPoint(raw, [K + 123, K + 40]), w, []) === null, 'a tab in the middle of a side is allowed');
+  const bad = gen({ tabAt: [[0, corner], [0, mid]] });
+  ok(!bad.prog.paths[0].error && bad.prog.paths[0].warnings.length === 1 && near(heldLen(bad.prog.paths[0]), w, 1e-6), 'a corner tab in a file is skipped with a note, the good one stays');
+  // ramp with tabs: the pass reaching below the tab top lifts over every tab
+  const ramp = gen({ ramp: true, rampAngle: 3, stepdown: 4, tabAt: shares.map((x) => [0, x]) });
+  const rp = ramp.prog.paths[0];
+  const zones = shares.map((x) => TB.pointAtShare(raw, x));
+  const inZone = (q) => zones.some((c) => O.dist([q[0], q[1]], c) < w / 2 - R * 0.5 - 0.01 && O.distToLoops([q[0], q[1]], [raw]) < 0.05);
+  const rpts = CP.segments([rp]).filter((x) => x.k !== 'rapid').flatMap((x) => CP.segPoints(x, 0.05));
+  const lowest = Math.min(...rpts.map((q) => q[2]));
+  const lowOver = Math.min(...rpts.filter(inZone).map((q) => q[2]));
+  ok(!rp.error && near(lowest, bot, 1e-9) && lowOver >= tabTop - 1e-9, `ramp with tabs: lowest Z ${lowest.toFixed(3)} overall, ${lowOver.toFixed(3)} over a tab (tab top ${tabTop.toFixed(3)})`);
+  ok(CP.segments([rp]).some((x) => x.k !== 'rapid' && Math.abs(x.a[2] - x.b[2]) > 1e-6 && x.k === 'feed' && (x.a[0] !== x.b[0] || x.a[1] !== x.b[1])), 'ramp with tabs: the path still ramps down along the outline');
+  ok(near(heldLen(rp), 4 * w, 0.5) || heldLen(rp) > 3 * w, 'ramp with tabs: the last loop holds the tabs');
+  // finish pass: depth passes 0.3 off, the last pass on the outline at its own feed
+  const fin = gen({ finish: 0.3, finishFeed: 321, tabAt: shares.map((x) => [0, x]) });
+  const fp = fin.prog.paths[0];
+  const fsegs = CP.segments([fp]).filter((x) => x.k !== 'rapid');
+  const xs = (list) => list.flatMap((x) => [x.a[0], x.b[0]]);
+  const atBottom = fsegs.filter((x) => near(x.a[2], bot) && near(x.b[2], bot));
+  const finishSegs = atBottom.filter((x) => near(x.f, 321));
+  ok(!fp.error && finishSegs.length > 4 && near(Math.min(...xs(finishSegs)), K - R, 1e-6) && near(Math.max(...xs(finishSegs)), K + 120 + R, 1e-6), `finish pass: the last loop's X runs ${Math.min(...xs(finishSegs)).toFixed(3)} … ${Math.max(...xs(finishSegs)).toFixed(3)} = outline ± tool radius, at the finish feed`);
+  const roughSegs = atBottom.filter((x) => !near(x.f, 321));
+  ok(roughSegs.length > 4 && near(Math.min(...xs(roughSegs)), K - R - 0.3, 1e-6) && near(Math.max(...xs(roughSegs)), K + 120 + R + 0.3, 1e-6), `finish pass: the depth passes stand 0.3 off the wall (X ${Math.min(...xs(roughSegs)).toFixed(3)} …)`);
+  const finHeld = fsegs.filter((x) => near(x.a[2], tabTop) && near(x.b[2], tabTop)).length;
+  ok(finHeld > 0 && near(heldLen(fp), 8 * w, 1.5), `finish pass: the tabs are kept (held ${heldLen(fp).toFixed(2)} mm over both loops)`);
+  // the file
+  const rt = C.readStudy(JSON.parse(JSON.stringify(fin.st)));
+  const p0 = rt.ops[0].params;
+  ok(p0.finish === 0.3 && p0.finishFeed === 321 && p0.tabAt.length === 4 && near(p0.tabAt[0][1], shares[0], 1e-12), 'file round trip: tabAt, finish and finishFeed come back');
+  const plain = C.readStudy(JSON.parse(JSON.stringify(base.st))).ops[0].params;
+  ok(!('tabAt' in plain) && !('finish' in plain) && !('finishFeed' in plain), 'a job that does not use them has none of the three keys');
+  const refuse = (f) => { const x = JSON.parse(JSON.stringify(fin.st)); f(x.ops[0].params); try { C.readStudy(x); return false; } catch { return true; } };
+  ok(refuse((q) => { q.tabAt = [[0, 2]]; }) && refuse((q) => { q.tabAt = 'x'; }) && refuse((q) => { q.finish = -1; }), 'a damaged tabAt or finish in a file is refused');
 }
 
 const qz = (v) => { const r = Math.round(v * 1000) / 1000; return Object.is(r, -0) ? 0 : r; };

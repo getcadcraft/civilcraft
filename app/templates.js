@@ -422,6 +422,8 @@ export function cleanUse(u, ids) {
     const id = String(f.id ?? '');
     if (f.kind === 'feature' && /^f\d{1,16}$/.test(id)) targets[k] = { kind: 'feature', id };
     else if (f.kind === 'corridor' && /^a\d{1,16}$/.test(id) && typeof f.line === 'string' && /^[A-Z][A-Z0-9_]{0,24}$/.test(f.line)) targets[k] = { kind: 'corridor', id, line: f.line };
+    else if (f.kind === 'alignment' && /^a\d{1,16}$/.test(id)) targets[k] = { kind: 'alignment', id };   // 0.13.2 #2598
+    else if (f.kind === 'offset' && /^oa\d{1,16}$/.test(id)) targets[k] = { kind: 'offset', id };
   }
   const ctl = cleanCtl(u.ctl);   // 0.13 WB.10: point controls (alignment, super elevation)
   return { tpl: u.tpl, ...(Object.keys(params).length ? { params } : {}), ...(Object.keys(targets).length ? { targets } : {}), ...(ctl ? { ctl } : {}) };
@@ -432,7 +434,7 @@ export function cleanRegions(list, ids) {
   const out = [];
   for (const r of list.slice(0, 200)) {
     if (!r || typeof r !== 'object' || !fin(r.from)) continue;
-    const side = (s) => ({ uses: (Array.isArray(s?.uses) ? s.uses.slice(0, MAX_USES) : []).map((u) => cleanUse(u, ids)).filter(Boolean), end: cleanUse(s?.end, ids) });
+    const side = (s) => { const o = { uses: (Array.isArray(s?.uses) ? s.uses.slice(0, MAX_USES) : []).map((u) => cleanUse(u, ids)).filter(Boolean), end: cleanUse(s?.end, ids) }; if (s?.noEnd === true && !o.end) o.noEnd = true; return o; };   // 0.13.2 #2564: noEnd = the side stops at the outer edge of its last template (no daylight)
     if (out.some((x) => Math.abs(x.from - r.from) < 1e-6)) continue;
     const L = side(r.L), R = side(r.R);
     if (!L.uses.length && !L.end && !R.uses.length && !R.end) continue;   // nothing left to build (its templates are gone)

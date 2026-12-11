@@ -182,7 +182,7 @@ function detail(ctx, cab, r, view, body) {
         T.kind === 'controller' ? button(t('syscabling.cab.goto.point'), 'cpu', () => { F['cab-ctl'] = T.node; F['cab-ctl-focus'] = T.ref; ctx.draw(); }, { 'data-sc-act': 'term-goto-point' }) : null,
         T.kind === 'switch' || T.kind === 'jack' ? button(t('syscabling.cab.goto.port'), 'ethernet', () => { F['rk-focus'] = T.ref; F['rk-switch'] = T.node; const c = node(model, T.node); if (c && c.parent) F['rk-pick'] = c.parent; openTab(body, 'rack'); }, { 'data-sc-act': 'term-goto-port' }) : null));
     } else root.append(el('p', { className: 'sc-note', 'data-sc': 'term-target' }, t('syscabling.cab.d.wire.open', { to: r.wire.to })));
-    root.append(el('div', { className: 'sc-row' }, button(t('syscabling.cab.unwire'), 'scissors', () => ctx.apply(t('syscabling.cab.unwire.label'), (m) => { disconnect(m, r.wire.connection); return t('syscabling.disconnected'); }), { 'data-sc-act': 'term-unwire' })));
+    root.append(el('div', { className: 'sc-row' }, button(t('syscabling.cab.unwire'), 'scissors', () => ctx.apply(t('syscabling.cab.unwire.label'), (m) => { disconnect(m, r.wire.connection); return t('syscabling.disconnected'); }), { className: 'btn-line btn-danger btn-xs-cc sc-btn', 'data-sc-act': 'term-unwire' })));
   } else {
     const opts = devicesIn(model, cab.id).flatMap((d) => wirablePorts(model, d.id).map((p) => [portRef(d.id, p.id), d.name + ' ' + p.name + ' (' + kindName(t, p.kind) + ')']));
     if (opts.length) {

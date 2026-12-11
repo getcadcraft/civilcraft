@@ -61,7 +61,7 @@ export function createSectionUi(ctx, { edit, LS, U, index, makeSheets }) {
       el('label', { for: 'cv-sec-vex' }, t('ls.sec.vex')), vex),
       el('p', { className: 'cv-note', 'data-sec-sheet': '' }, t('ls.sec.on', { sheet: refs()[s.id] || '—' })),
       el('p', { className: 'cv-note', 'data-sec-count': '' }, t('ls.sec.cuts', { n: d.paths.length })),
-      el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', onclick: () => ctx.command('delete') }, el('i', { className: 'bi bi-trash3', 'aria-hidden': 'true' }), ' ', t('fl.props.delete'))));
+      el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => ctx.command('delete') }, t('fl.props.delete'))));
     return true;
   }
   const sceneItems = (unitPerMm) => (list().length ? markerItems(LS(), U(), { unitPerMm, refs: refs() }) : []);

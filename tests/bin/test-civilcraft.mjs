@@ -951,7 +951,7 @@ section('copy and paste of survey points (clip.js + project.editPoints)');
   const csv = CL.pointsText(tricky, 'PNEZD');
   ok(csv.split('\r\n')[0] === '5,2080000.5,6150000.123,250.25,"TREE, 12"" OAK"', 'P,N,E,Z,D row: northing first, 3 decimals, quoted description: ' + csv.split('\r\n')[0]);
   ok(csv.split('\r\n')[1].startsWith('6,2080001,6150010,,"\'=HYPERLINK'), 'a description a spreadsheet would run as a formula gets a leading \'; no elevation = empty cell');
-  ok(csv.split('\r\n')[2] === '7,-2.25,-1.5,-3,-5 OFFSET', 'negative numbers and a description starting with a number are left alone');
+  ok(csv.split('\r\n')[2] === "7,-2.25,-1.5,-3,'-5 OFFSET", 'negative numbers are left alone; a description that only starts with a number gets the leading \'');
   const penz = CL.pointsText(tricky, 'PENZD');
   ok(penz.split('\r\n')[0].startsWith('5,6150000.123,2080000.5,'), 'P,E,N,Z,D row: easting first');
   const back1 = CL.textPoints(csv, 'PNEZD').points;

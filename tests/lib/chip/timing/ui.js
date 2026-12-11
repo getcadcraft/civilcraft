@@ -20,7 +20,7 @@ const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag);
 const CSS = `
 .cti{display:flex;flex-direction:column;gap:.45rem;font:inherit}
 .cti .cti-row{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
-.cti .cti-in{background:#fff;color:#212529;max-width:100%}
+.cti .cti-in{max-width:100%}
 .cti details{border-top:1px solid var(--ws-line,rgba(127,127,127,.3));padding-top:.3rem}
 .cti summary{list-style:none;display:flex;justify-content:space-between;align-items:center;cursor:pointer;font-weight:600;gap:.5rem}
 .cti summary::-webkit-details-marker{display:none}
@@ -30,7 +30,7 @@ const CSS = `
 .cti pre{white-space:pre-wrap;word-break:break-all;font-size:.82em;margin:0;max-height:14rem;overflow:auto}
 .cti table{border-collapse:collapse;font-size:.9em;width:100%}.cti td,.cti th{padding:1px 4px;text-align:left;border-bottom:1px solid var(--ws-line,rgba(127,127,127,.25))}
 .cti label{display:inline-flex;align-items:center;gap:.25rem;margin:0}
-.cti .btn,.cti .form-control,.cti .form-select{font-size:.82rem;line-height:1.3;padding:.12rem .4rem;min-height:0;height:auto;width:auto}
+.cti .form-control,.cti .form-select{width:auto}
 .cti .btn i{font-size:.9em}.cti input[type=checkbox]{width:auto;height:auto}
 `;
 
@@ -42,7 +42,7 @@ async function mountTiming(el, ctx) {
   const root = h('div', { class: 'cti', 'data-timing-root': '1' }); el.append(root);
   const st = { names: [], files: { v: '', lib: '', sdc: '', spef: '' }, top: '', mods: [], result: null, closure: null, last: null, nl: null, libm: null, cons: null };
   const say = h('div', { class: 'cti-muted', role: 'status', 'data-timing': 'status' });
-  const tbtn = (icon, key, on, extra = {}) => h('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary', onclick: on, ...extra }, icon ? h('i', { class: 'bi ' + icon, 'aria-hidden': 'true' }) : null, icon ? ' ' : null, t(key));
+  const tbtn = (icon, key, on, extra = {}) => h('button', { type: 'button', class: 'btn-line btn-xs-cc', onclick: on, ...extra }, icon ? h('i', { class: 'bi ' + icon, 'aria-hidden': 'true' }) : null, icon ? ' ' : null, t(key));
   const fold = (key, open, id, ...kids) => h('details', { open, 'data-timing-sec': id }, h('summary', {}, h('span', {}, t(key)), h('i', { class: 'bi bi-chevron-right cti-caret', 'aria-hidden': 'true' })), ...kids);
   const guard = async (fn) => { try { return await fn(); } catch (e) { say.textContent = t('chip.timing.refused', { why: String(e.message || e.text || e) }); return undefined; } };
   const sel = (data, label, on) => { const s = h('select', { class: 'form-select form-select-sm cti-in', 'aria-label': label, 'data-timing': data, onchange: () => on(s.value) }); return s; };

@@ -19,6 +19,7 @@ const NS = 'http://www.w3.org/2000/svg';
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) { if (k === 'className') n.className = v; else if (k.startsWith('on')) n[k] = v; else if (v !== false && v !== null && v !== undefined) n.setAttribute(k, v === true ? '' : String(v)); }
+  if (tag === 'select' || tag === 'textarea' || (tag === 'input' && !/^(checkbox|radio|range|file|color|hidden|button|submit)$/.test(n.getAttribute('type') || 'text'))) n.classList.add('field-cc');   // the site's field look
   for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c);
   return n;
 }
@@ -26,14 +27,14 @@ const sv = (name, attrs = {}) => { const n = document.createElementNS(NS, name);
 const CSS = `
 .plcprog-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:.6rem;font-size:.9em;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .plcprog-panel p{white-space:normal;margin:.2rem 0}
-.plcprog-panel details{border:1px solid var(--line,#7a8796);border-radius:4px;padding:.3rem .5rem}
 .plcprog-panel summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:.5rem}
 .plcprog-panel summary::-webkit-details-marker{display:none}
 .plcprog-panel summary .bi{transition:transform .12s}
 .plcprog-panel details[open]>summary .bi{transform:rotate(90deg)}
-.plcprog-panel input,.plcprog-panel select,.plcprog-panel textarea{background:#fff;color:#111;border:1px solid #9aa5b1;border-radius:3px;padding:.15rem .3rem;box-sizing:border-box;max-width:100%;font-size:inherit}
+.plcprog-panel input,.plcprog-panel select,.plcprog-panel textarea{box-sizing:border-box;max-width:100%}
 .plcprog-panel textarea{width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;resize:vertical;white-space:pre;overflow:auto}
 .plcprog-row{display:flex;flex-wrap:wrap;gap:.35rem;margin:.3rem 0;align-items:center}
+.plcprog-row>input,.plcprog-row>select{min-width:0;max-width:100%}
 .plcprog-note{margin:.2rem 0;font-size:.85em;opacity:.9}
 .plcprog-warn{color:#b45309}.plcprog-err{color:#b91c1c}.plcprog-ok{color:#15803d}
 .plcprog-scroll{overflow-x:auto;max-width:100%}
@@ -43,6 +44,7 @@ const CSS = `
 .plcprog-x{border:0;background:none;color:inherit;opacity:.7;padding:0 .2rem;line-height:1;cursor:pointer}
 .plcprog-pic{width:100%;height:auto;max-height:24rem;background:#fff;color:#111;border-radius:4px;border:1px solid rgba(128,128,128,.4)}
 .plcprog-units{display:flex;flex-wrap:wrap;gap:.25rem}
+.plcprog-unit{display:inline-flex;gap:.125rem;align-items:center}.plcprog-unit .btn-icon-cc{width:1.5rem;height:1.5rem;padding:0}
 .plcprog-tag{display:inline-block;border-radius:999px;padding:0 .4rem;font-size:.75em;border:1px solid currentColor}
 .plcprog-screen{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.4rem}
 .plcprog-w{border:1px solid rgba(128,128,128,.45);border-radius:6px;padding:.35rem .45rem;display:grid;gap:.2rem;align-content:start}
@@ -80,7 +82,7 @@ export function mountPanel(root, host) {
   const status = el('p', { role: 'status', className: 'plcprog-note', 'aria-live': 'polite' });
   const say = (s) => { lastStatus = s; status.textContent = s; };
   const fold = (id, open, ...kids) => el('details', { open, 'data-plcprog-sec': id }, el('summary', {}, el('span', {}, t('plcprog.sec.' + id)), el('i', { className: 'bi bi-chevron-right', 'aria-hidden': 'true' })), ...kids);
-  const btn = (id, label, onclick, icon) => el('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary', 'data-plcprog-act': id, onclick }, icon ? el('i', { className: 'bi bi-' + icon + ' me-1', 'aria-hidden': 'true' }) : null, label); // i18n-ignore: icon class names
+  const btn = (id, label, onclick, icon) => el('button', { type: 'button', className: 'btn-line btn-xs-cc' + (/(^|-)stop$/.test(id) ? ' btn-danger' : ''), 'data-plcprog-act': id, onclick }, icon ? el('i', { className: 'bi bi-' + icon + ' me-1', 'aria-hidden': 'true' }) : null, label); // i18n-ignore: icon class names
   const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
   const invalidate = () => { stop(); run = null; lastCheck = null; };
 
@@ -113,9 +115,9 @@ export function mountPanel(root, host) {
   const programs = () => [['', ''], ...model.units.filter((u) => u.type === 'program').map((u) => [u.name, u.name])];
   let tasksEd = el('div');
   const drawUnits = () => {
-    unitsBox.replaceChildren(...model.units.map((u, i) => el('span', { className: 'btn-group btn-group-sm' },
-      el('button', { type: 'button', className: 'btn btn-sm ' + (i === sel ? 'btn-secondary' : 'btn-outline-secondary'), 'data-plcprog-unit': u.name, onclick: () => select(i) }, u.name + ' (' + t('plcprog.lang.short.' + u.lang) + ')'),
-      el('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary', 'aria-label': t('plcprog.unit.remove', { name: u.name }), onclick: () => { model.units.splice(i, 1); sel = Math.max(0, Math.min(sel, model.units.length - 1)); changed(); refreshAll(); } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' })))));
+    unitsBox.replaceChildren(...model.units.map((u, i) => el('span', { className: 'plcprog-unit' },
+      el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'aria-pressed': String(i === sel), 'data-plcprog-unit': u.name, onclick: () => select(i) }, u.name + ' (' + t('plcprog.lang.short.' + u.lang) + ')'),
+      el('button', { type: 'button', className: 'btn-icon-cc', 'aria-label': t('plcprog.unit.remove', { name: u.name }), onclick: () => { model.units.splice(i, 1); sel = Math.max(0, Math.min(sel, model.units.length - 1)); changed(); refreshAll(); } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' })))));
   };
   // ---- editor ----------------------------------------------------------------------------------------------------------------------
   const declTa = el('textarea', { rows: 7, spellcheck: 'false', 'aria-label': t('plcprog.decl'), 'data-plcprog': 'decl' }), bodyTa = el('textarea', { rows: 9, spellcheck: 'false', 'aria-label': t('plcprog.body'), 'data-plcprog': 'body' });
@@ -177,7 +179,7 @@ export function mountPanel(root, host) {
       const act = (action, value) => { if (!run) { say(t('plcprog.sim.first')); return; } press(model.screen, i, run.controller, action, value); live(); };
       let upd = () => {};
       if (e.kind === 'lamp') { const l = el('div', { className: 'plcprog-lamp', role: 'img' }); w.append(l); upd = (v) => { if (v.value) l.setAttribute('data-on', ''); else l.removeAttribute('data-on'); l.setAttribute('aria-label', t(v.value ? 'plcprog.on' : 'plcprog.off')); }; }
-      else if (e.kind === 'button') { const b = el('button', { type: 'button', className: 'btn btn-sm btn-secondary' }, e.label || ''); b.onpointerdown = () => act('down'); b.onpointerup = b.onpointerleave = () => { if (run) act('up'); }; b.onkeydown = (ev) => { if (ev.key === ' ' || ev.key === 'Enter') act('down'); }; b.onkeyup = () => act('up'); w.append(b); }
+      else if (e.kind === 'button') { const b = el('button', { type: 'button', className: 'btn-line btn-xs-cc' }, e.label || ''); b.onpointerdown = () => act('down'); b.onpointerup = b.onpointerleave = () => { if (run) act('up'); }; b.onkeydown = (ev) => { if (ev.key === ' ' || ev.key === 'Enter') act('down'); }; b.onkeyup = () => act('up'); w.append(b); }
       else if (e.kind === 'switch') { const s = el('div', { className: 'form-check form-switch m-0' }), c = el('input', { type: 'checkbox', className: 'form-check-input', role: 'switch', 'aria-label': e.label || '' }); c.onchange = () => act('toggle'); s.append(c); w.append(s); upd = (v) => { c.checked = !!v.value; }; }
       else if (e.kind === 'input') { const n = el('input', { type: 'number', step: 'any', 'aria-label': e.label || '' }); n.onchange = () => act('set', n.value); w.append(el('div', { className: 'plcprog-row' }, n, e.unit ? el('span', {}, e.unit) : null)); upd = (v) => { if (document.activeElement !== n) n.value = v.value ?? ''; }; }
       else if (e.kind === 'bar') { const fill = el('i'), val = el('span', { className: 'plcprog-val' }); w.append(el('div', { className: 'plcprog-bar' }, fill), val); upd = (v) => { fill.style.width = (v.fraction * 100).toFixed(1) + '%'; val.textContent = fmt(v.value) + (e.unit ? ' ' + e.unit : ''); }; }

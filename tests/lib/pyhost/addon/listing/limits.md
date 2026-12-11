@@ -7,3 +7,5 @@ It needs a recent Chrome or Edge (version 137 or newer), because it relies on We
 In ModelCraft, MarkupCraft, TakeoffCraft, CivilCraft and DetailCraft each change a script makes is its own undo step. The script cannot yet be kept inside the file: save it as a `.py` file, or in Scripts (kept in this browser). A plug-in folder is read as text and runs only when you press a button or type a command; read a folder you did not write before you add it. The package for outside programs needs Node 20.19 or newer and a running Studio (or a folder it may touch); it is a file you download, not something published to a package index.
 
 This is an aid for doing your own work faster. It does not check the work, and it is not an approval: you stay responsible for what a script changes.
+
+Lua scripts have no `io`, no `os` beyond the clock and date, and no packages. Record steps, Step, Run to cursor and the plug-in folder are for Python only. Lua needs a connection the first time (the engine is about 1 MB), unless Save for offline kept it.

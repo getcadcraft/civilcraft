@@ -28,6 +28,9 @@ import * as V from './vec.js';
 
 const { fail } = C;
 const LEVEL = { G0: 0, G1: 1, G2: 2 };
+const LEVEL_HI = { G0: 0, G1: 1, G2: 2, G3: 3, G4: 4 };   // blendCurve only (surfaces and matchCurve stay at G2)
+const levelHi = (c) => { if (!(c in LEVEL_HI)) fail('nurbs.err.continuity'); return LEVEL_HI[c]; };
+export const BLEND_HI_BULGE = Object.freeze({ min: 0.4, max: 1.6 });   // G3/G4: a long reach makes a high degree curve wiggle
 const level = (c) => { if (!(c in LEVEL)) fail('nurbs.err.continuity'); return LEVEL[c]; };
 
 // ------------------------------------------------------------------------------------------------ curve ends
@@ -80,6 +83,44 @@ export function matchCurve(c, end, target, targetEnd, { continuity = 'G2' } = {}
 }
 
 export function blendCurve(a, endA, b, endB, { continuity = 'G2', bulge = [1, 1] } = {}) {
+  const pair = Array.isArray(continuity) ? continuity : [continuity, continuity];
+  const kk = [levelHi(pair[0]), levelHi(pair[1])];
+  if (kk[0] === kk[1] && kk[0] <= 2) return blendCurveLow(a, endA, b, endB, { continuity: pair[0], bulge });
+  const A = endFrame(a, endA), Bf = endFrame(b, endB);
+  const chord = V.dist(A.p, Bf.p);
+  if (chord < 1e-12) fail('nurbs.err.blend_ends');
+  const hi = kk[0] >= 3 || kk[1] >= 3;
+  const cl = (x) => (hi ? Math.min(BLEND_HI_BULGE.max, Math.max(BLEND_HI_BULGE.min, x)) : x);
+  const sig = [chord * cl(bulge[0]), chord * cl(bulge[1])];
+  const n = kk[0] + kk[1] + 1;                       // degree: one control point per end condition
+  const fact = [1]; for (let j = 1; j <= n; j++) fact.push(fact[j - 1] * j);
+  const cvs = new Array(n + 1);
+  // control points from the forward differences: Δ^j P0 = (n−j)!/n! σ^j r_j (r_j: arc-length derivatives, travelling out of the end)
+  const fill = (end, k, sg) => {
+    const r = G.arcDerivs(end.c, end.e, Math.max(k, 1), end.sg), at = end.at;
+    const dif = [r[0]];
+    for (let j = 1; j <= k; j++) dif.push(V.mul(r[j], fact[n - j] / fact[n] * Math.pow(sig[at], j)));
+    // Δ^j P_0 = Σ (−1)^(j−i) C(j,i) P_i  ⇒  P_j = Δ^j P_0 − Σ_{i<j} (−1)^(j−i) C(j,i) P_i
+    const P = [];
+    for (let j = 0; j <= k; j++) {
+      let q = dif[j].slice();
+      for (let i = 0; i < j; i++) { const cf = fact[j] / (fact[i] * fact[j - i]) * (((j - i) & 1) ? -1 : 1); q = V.sub(q, V.mul(P[i], cf)); }
+      P.push(q);
+    }
+    void sg;
+    return P;
+  };
+  // travelling out of each curve: a's end 'end' and b's end 'start' run forward away from their curve (the blend lies past them)
+  const PA = fill({ c: a, e: endA, sg: endA === 'end' ? 1 : -1, at: 0 }, kk[0], 1);
+  const PB = fill({ c: b, e: endB, sg: endB === 'end' ? 1 : -1, at: 1 }, kk[1], 1);
+  PA.forEach((q, i) => { cvs[i] = q; });
+  PB.forEach((q, i) => { cvs[n - i] = q; });
+  const curve = { deg: n, knots: [...new Array(n + 1).fill(0), ...new Array(n + 1).fill(1)], cvs: cvs.map((q) => q.slice()), w: null };
+  const meas = (x, ea, y, eb) => (hi ? G.curveJoinHigh(x, ea, y, eb) : G.curveJoin(x, ea, y, eb));
+  return { curve, report: { start: meas(a, endA, curve, 'start'), end: meas(curve, 'end', b, endB), want: pair[0] === pair[1] ? pair[0] : pair, wantEnds: pair, bulgeClamped: hi ? [sig[0] / chord, sig[1] / chord] : null } };
+}
+
+function blendCurveLow(a, endA, b, endB, { continuity = 'G2', bulge = [1, 1] } = {}) {
   const k = level(continuity);
   const A = endFrame(a, endA), Bf = endFrame(b, endB);
   const chord = V.dist(A.p, Bf.p);
@@ -118,7 +159,7 @@ function fromU0(w, edge, s) {
 
 /** At target's edge, for a point near it: the point on the edge, the direction away from the target (in its tangent plane,
  *  across the edge), the target normal and its normal curvature in that direction. */
-function targetFrame(target, tEdge, tCurve, p) {
+export function targetFrame(target, tEdge, tCurve, p) {
   const cp = C.closestParam(tCurve, p), uv = S.edgeUV(target, tEdge, cp.u);
   const n = S.normal(target, ...uv), te = C.derivs(tCurve, cp.u, 1)[1];
   let d = V.norm(V.cross(n, V.len(te) > 1e-300 ? te : V.perp(n)));

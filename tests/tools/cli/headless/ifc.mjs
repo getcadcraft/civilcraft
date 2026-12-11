@@ -16,7 +16,7 @@
  */
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { libDir, load } from './apps.mjs';
+import { libDir, load, appVersion } from './apps.mjs';
 
 let L = null;
 async function lib() {
@@ -72,7 +72,7 @@ export class IfcSession {
   /** A new building (n levels of `height` mm), as BimCraft's File › New building writes it. */
   static async blank({ name = 'Building', levels = 2, height = 3000 } = {}) {
     const N = await load('bimcraft', 'new-model.js');
-    const text = N.newBuilding({ name, levels: N.stackLevels(levels, height, (i) => 'Level ' + (i + 1)), fileName: name + '.ifc' });
+    const text = N.newBuilding({ name, levels: N.stackLevels(levels, height, (i) => 'Level ' + (i + 1)), fileName: name + '.ifc', version: appVersion('bimcraft') });
     const s = await IfcSession.open(new TextEncoder().encode(text), name + '.ifc');
     (await s.editor()).isNew = true;
     return s;

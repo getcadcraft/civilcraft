@@ -263,7 +263,7 @@ export function writePlants(lib) {
 // ---- CSV ----
 const csvCell = (v) => {
   let s = v == null ? '' : String(v);
-  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s)) s = "'" + s;   // a spreadsheet would run it as a formula
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s;   // a spreadsheet would run it as a formula
   return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 };
 export const CSV_V2_COLUMNS = ['density_m2', 'spec', 'supplies', 'cultivar_of', 'cultivar'];

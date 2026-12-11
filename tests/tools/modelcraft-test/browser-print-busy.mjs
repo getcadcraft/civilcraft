@@ -91,6 +91,19 @@ try {
   ok(!after.card && !after.dialog, 'Stop: the card goes and no report opens');
   ok(/Stopped the 3D printing check/.test(after.status), 'Stop: the status line says so: ' + after.status);
   ok(!after.off && /Check for 3D printing/.test(after.item), 'Stop: the item is back');
+  // 3. MW.489: Esc does what Stop does
+  await start();
+  await page.waitForSelector('[data-shell-busy-stop]:not([hidden])', { timeout: 120000 });
+  await page.waitForTimeout(800);
+  ok(await page.evaluate(() => document.querySelector('[data-shell-busy-stop]').getAttribute('aria-keyshortcuts') === 'Escape' && !!document.querySelector('.shell-busy-esc')), 'the card shows the Esc hint');
+  await page.keyboard.press('Escape');
+  const stopping = await page.evaluate(() => document.querySelector('[data-shell-busy-stop]')?.textContent || '(gone)');
+  ok(/Stopping|gone/.test(stopping), 'Esc: the card says it is stopping: ' + stopping);
+  await page.waitForFunction(() => !document.querySelector('[data-shell-busy]'), null, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(400);
+  const viaEsc = await page.evaluate(() => ({ card: !!document.querySelector('[data-shell-busy]'), dialog: !!document.querySelector('dialog[open].mc-dialog-print'),
+    off: document.querySelector('[data-export="print3d"]').disabled, status: document.querySelector('[data-msg]').textContent }));
+  ok(!viaEsc.card && !viaEsc.dialog && !viaEsc.off && /Stopped the 3D printing check/.test(viaEsc.status), 'Esc: the check ends as with Stop (no report, item back, status: ' + viaEsc.status + ')');
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 } finally { await browser.close(); }
 console.log(`\n${pass} passed, ${fail} failed`);

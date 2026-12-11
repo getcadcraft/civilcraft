@@ -27,7 +27,7 @@ const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag);
 const CSS = `
 .cdw{display:flex;flex-direction:column;gap:.45rem;font:inherit}
 .cdw .cdw-row{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
-.cdw .cdw-in{background:#fff;color:#212529;max-width:100%}
+.cdw .cdw-in{max-width:100%}
 .cdw input.cdw-num{width:5.2rem}.cdw input.cdw-n{width:3.6rem}
 .cdw canvas{display:block;width:100%;height:380px;border:1px solid var(--ws-line,rgba(127,127,127,.4));background:#14181d;touch-action:none;outline:none;border-radius:.25rem}
 .cdw canvas:focus-visible{border-color:#0d6efd}
@@ -47,8 +47,8 @@ const CSS = `
 .cdw textarea{width:100%;min-height:7rem;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em}
 .cdw .cdw-badge{font-weight:600}.cdw .cdw-bad{color:#b02a37}.cdw .cdw-good{color:#146c43}
 .cdw label{display:inline-flex;align-items:center;gap:.25rem;margin:0}
-.cdw .btn,.cdw .form-control,.cdw .form-select{font-size:.82rem;line-height:1.3;padding:.12rem .4rem;min-height:0;height:auto;width:auto}
-.cdw .btn i{font-size:.9em}.cdw input[type=checkbox]{width:auto;height:auto}
+.cdw .form-control,.cdw .form-select{font-size:.82rem;line-height:1.3;padding:.12rem .4rem;min-height:0;height:auto;width:auto}
+.cdw .btn i{font-size:.9em}.cdw .btn-icon-cc{display:inline-flex;align-items:center;justify-content:center;width:1.75rem;height:1.5rem}.cdw input[type=checkbox]{width:auto;height:auto}
 `;
 const um = (db, k) => +(db / k).toFixed(4);
 
@@ -62,8 +62,8 @@ async function mountDraw(el, ctx) {
   E.addCell(st.doc, 'top'); st.doc.history.undo.length = 0;
   const say = h('div', { class: 'cdw-muted', role: 'status', 'data-draw': 'status' });
   const tips = () => { try { const B = globalThis.bootstrap; if (B && B.Tooltip) for (const n of root.querySelectorAll('[data-bs-toggle="tooltip"]')) B.Tooltip.getOrCreateInstance(n); } catch { /* the aria-label is still there */ } };
-  const ibtn = (icon, key, on, extra = {}) => h('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary', 'aria-label': t(key), 'data-bs-toggle': 'tooltip', 'data-bs-title': t(key), onclick: on, ...extra }, h('i', { class: 'bi ' + icon, 'aria-hidden': 'true' }));
-  const tbtn = (icon, key, on, extra = {}) => h('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary', onclick: on, ...extra }, icon ? h('i', { class: 'bi ' + icon, 'aria-hidden': 'true' }) : null, icon ? ' ' : null, t(key));
+  const ibtn = (icon, key, on, extra = {}) => h('button', { type: 'button', class: 'btn-icon-cc', 'aria-label': t(key), 'data-bs-toggle': 'tooltip', 'data-bs-title': t(key), onclick: on, ...extra }, h('i', { class: 'bi ' + icon, 'aria-hidden': 'true' }));
+  const tbtn = (icon, key, on, extra = {}) => h('button', { type: 'button', class: 'btn-line btn-xs-cc', onclick: on, ...extra }, icon ? h('i', { class: 'bi ' + icon, 'aria-hidden': 'true' }) : null, icon ? ' ' : null, t(key));
   const fold = (key, open, id, ...kids) => h('details', { open, 'data-draw-sec': id }, h('summary', {}, h('span', {}, t(key)), h('i', { class: 'bi bi-chevron-right cdw-caret', 'aria-hidden': 'true' })), ...kids);
   const num = (v) => { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? n : NaN; };
   const K = () => st.doc.dbPerUm, grid = () => (st.tech ? Math.max(1, st.tech.db(st.tech.grid)) : 5);

@@ -1,0 +1,30 @@
+[
+  {
+    "key": "lavender-shrub-600",
+    "name": "Generic lavender shrub, low water, 0.6 m",
+    "file": "lavender-shrub-600.item.json",
+    "sha256": "6d9e8a85d9201c339b70e5569d7672762ca07f704fcbf78b2639d54cb6d08e5a",
+    "changelog": "Detailed lavender shrub: woody crown and stems, inner foliage mass, 322 narrow leaf blades in 46 tufts, 26 square flower stalks with whorled flower spikes, mulch disc; plan with scalloped canopy and spike tops."
+  },
+  {
+    "key": "generic-agave-rosette-36-in",
+    "name": "Generic agave, rosette, 36 in",
+    "file": "generic-agave-rosette-36-in.item.json",
+    "sha256": "bdff78bd323203a7967ed4fa997fbb9077b50d1a7d66e0d106bfc3b8b5c89d97",
+    "changelog": "New item: agave rosette, 34 spiral leaves with marginal teeth and terminal spines, central spear, dry lower leaves, two offsets, gravel mulch pad. Low water, drought tolerant."
+  },
+  {
+    "key": "generic-shrub-medium",
+    "name": "Generic shrub, medium",
+    "file": "generic-shrub-medium.item.json",
+    "sha256": "45e5bc0421f9deff97824efdf82903f4b9e3cf628072264d010b3c428fa3e897",
+    "changelog": "Medium shrub symbol (about 1.0 m tall, 1.2 m wide): 6 parts (root crown, stems, core and lobed foliage masses, leaves), scalloped plan outline with lobes and stem mark."
+  },
+  {
+    "key": "generic-ornamental-grass-clump",
+    "name": "Generic ornamental grass clump",
+    "file": "generic-ornamental-grass-clump.item.json",
+    "sha256": "66e29ea0469ff9d05055f48966be48faf9764becce33b54f6698f8e74990f76b",
+    "changelog": "Ornamental grass clump symbol (about 0.8 m tall, 0.7 m wide): crown, 120 arching blades in three tones, flower stalks and plumes, plan tuft with blade strokes."
+  }
+]

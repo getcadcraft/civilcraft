@@ -55,6 +55,7 @@ export async function checks10Run(ctx) {
   let r = run(B, { stage: 'submission', stageName: 'Submission' });
   // the house: 2 named rooms, 2 doors D1 D2 + 3 windows W1 W2 W3 all marked, rooms 101 102 numbered, no devices → 7 tagged things
   ok(sum(r, 'rooms').checked === 2 && sum(r, 'rooms').found === 0 && sum(r, 'tags').checked === 7 && sum(r, 'tags').found === 0, 'rooms: 2 checked, both named; tags: 5 doors and windows + 2 rooms, all tagged');
+  ok(sum(r, 'roofcover').found === 0 && sum(r, 'roomarea').found === 0 && sum(r, 'roomarea').checked === 4, 'MW.196: the house as drawn has no attached walls and no floor left over or claimed twice (2 rooms, 2 floors)', [sum(r, 'roofcover'), sum(r, 'roomarea'), r.problems.filter((p) => p.code.startsWith('audit.floor')).map((p) => p.text)]);
   // LOD at Submission = 300: the 5 starter doors and windows are generic kinds at LOD 200 → below; the 5 walls (Exterior masonry 300,
   // Interior partition 100: starter types with no tag), 2 floors, 2 ceilings and the roof (no type) carry no tag → 10 in one note
   ok(sum(r, 'lod').required === 300 && sum(r, 'lod').checked === 15 && sum(r, 'lod').below === 5 && sum(r, 'lod').untagged === 10 && codes(r)['audit.lod.below'] === 5 && codes(r)['audit.lod.untagged'] === 1, 'LOD at Submission (300): 15 elements, the 5 doors and windows at LOD 200 are below, 10 have no tag (one note)', sum(r, 'lod'));
@@ -198,5 +199,54 @@ export async function checks10Run(ctx) {
 
   console.log('== BK.49 the scan compare: what matches within tolerance');
   ok(JSON.stringify(SP.matchedKeys({ ok: true, rows: [{ key: 1, state: 'built', dev: 'ok' }, { key: 2, state: 'built', dev: 'near' }, { key: 3, state: 'partly', dev: 'ok' }, { key: 4, state: 'missing', dev: null }, { key: 5, state: 'built', dev: 'ok' }] })) === '[1,5]' && SP.matchedKeys(null).length === 0, 'only elements the scan saw as built AND within tolerance (keys 1 and 5) are offered for field-verified');
+  console.log('== MW.196 the two geometry checks on a small model');
+  {
+    const WS = await import(path2.join(ctx.APP, 'wall-shape.js'));
+    const MF = await import(path2.join(ctx.APP, 'model-floors.js'));
+    const text = N.newBuilding({ name: 'Roof', siteName: 'Site', levels: N.stackLevels(3, 3000, (i) => 'Level ' + (i + 1)), fileName: 'roof.ifc', now: new Date('2026-12-07T12:00:00Z') });
+    let Q = await T.open(new TextEncoder().encode(text));
+    const lv = () => OPS.snapshotModel(Q.ed).levels;
+    const box4 = (x1, y1) => [[[0, 0], [x1, 0]], [[x1, 0], [x1, y1]], [[x1, y1], [0, y1]], [[0, y1], [0, 0]]].map(([a, b]) => ({ a, b }));
+    const onLevel = (i) => OPS.snapshotModel(Q.ed).walls.filter((x) => x.storey === lv()[i].id);
+    // the house on level 1; the roof sits on the same plan drawn on level 2 (a roof follows the walls under it, so this is how it can be made shorter)
+    Q.ed.modelChange(OPS.drawWalls({ storey: lv()[0].guid, segs: box4(5000, 4000), typeKey: 'concrete-200', height: 2700 }));
+    Q.ed.modelChange(OPS.drawWalls({ storey: lv()[1].guid, segs: box4(5000, 4000), typeKey: 'concrete-200', height: 2700 }));
+    const W2 = onLevel(1), east = W2.find((x) => x.a[0] === 5000 && x.b[0] === 5000);
+    const made = Q.ed.modelChange(OPS.placeRoof({ storey: lv()[1].guid, seed: [2500, 2000], overhang: 0, rake: 0, edges: W2.filter((x) => x.a[0] === x.b[0]).map((x) => x.guid + '=g').join(';') }));
+    const roof = OPS.snapshotModel(Q.ed).derived.roofs[0];
+    Q.ed.modelChange(WS.setWallsShape(onLevel(0).map((x) => x.guid), { attachTop: roof.guid }));
+    // rooms: the house on level 1 (one room), and a floor over it with a 3 x 2 m corner beside it
+    Q.ed.modelChange(MF.placeDrawnFloor({ storey: lv()[0].guid, points: [[-100, -100], [8100, -100], [8100, 1900], [5100, 1900], [5100, 4100], [-100, 4100]], thickness: 150 }));
+    // two rooms of a file from another program on level 3, overlapping by 0.5 x 4 m
+    const level3 = lv()[2].id;
+    Q.ed.modelChange(OPS.op((w) => {
+      const st = w.api.GetLine(w.mid, level3, false), ids = [];
+      for (const [x0, name] of [[0, 'East office'], [3500, 'West office']]) {
+        const id = w.make('IFCSPACE', w.guid(), w.ownerHistory(), w.L(String(301 + ids.length)), null, null, w.H(w.placeAt(st.ObjectPlacement.value, 0, 0, 0, 0)), null, w.L(name), 'ELEMENT', ...(w.v4 ? ['SPACE', null] : ['INTERNAL', null]));
+        w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', [w.extrude(w.profileVoids([[x0, 0], [x0 + 4000, 0], [x0 + 4000, 4000], [x0, 4000]], []), 0, 2500)])]);
+        ids.push(id);
+      }
+      w.make('IFCRELAGGREGATES', w.guid(), w.ownerHistory(), null, null, w.H(level3), ids.map((i) => w.H(i)));
+      return { id: ids[0], ids };
+    }));
+    if (process.env.MW196_FIXTURE) fs.writeFileSync(process.env.MW196_FIXTURE, Q.ed.save());   // browser-audit-roof-rooms.mjs opens this model on the page
+    let q = run(Q, { sets: ['roofcover'] });
+    ok(W2.length === 4 && !!made && sum(q, 'roofcover').checked === 4 && q.problems.length === 0, 'four walls attached to a gable roof over them: nothing found', q.problems.map((p) => p.text));
+    Q.ed.modelChange(OPS.changeWall(east.guid, { a: [3900, 0], b: [3900, 4000] }, { carryJoined: true }));
+    q = run(Q, { sets: ['roofcover'] });
+    const mm = q.problems.map((p) => p.found?.value).sort((a, b) => a - b);
+    // the roof now ends at the outer face of the 200 mm wall at x = 3900, so at 4000: the two long walls are 1000 mm out, the end wall (x = 5000) all 4000 mm
+    ok(codes(q)['audit.roof.part'] === 2 && codes(q)['audit.roof.bare'] === 1 && JSON.stringify(mm) === '[1000,1000,4000]', 'the roof made 1.1 m shorter: two walls partly covered (1000 mm each), the end wall not covered', q.problems.map((p) => p.text));
+    Q.ed.modelChange(OPS.removeElements({ derived: [roof.guid] }));
+    q = run(Q, { sets: ['roofcover'] });
+    ok(codes(q)['audit.roof.gone'] === 4, 'the roof deleted: all four walls are attached to a roof that is gone', codes(q));
+
+    Q = await T.reopen(Q);
+    q = run(Q, { sets: ['roomarea'] });
+    const free = q.problems.find((p) => p.code === 'audit.floor.unclaimed'), over = q.problems.find((p) => p.code === 'audit.floor.overlap');
+    ok(q.problems.length === 2 && free?.found.value === 6 && /6\.00 m² of Floor \(Level 1\) belongs to no room/.test(free.text) && free.where?.space === '3d', 'the floor under the walls is left out; the 3 x 2 m corner, 6 m², is listed with its place', q.problems.map((p) => p.text));
+    ok(over?.found.value === 2 && over.about.length === 2 && /Room 301 East office and Room 302 West office claim the same floor: 2\.00 m² \(Level 3\)/.test(over.text), 'the two rooms of an opened file overlapping by 2 m²', over?.text);
+    ok(run(Q, { sets: ['roomarea'], roomMin: 10e6 }).problems.length === 0, 'smallest size 10 m²: neither is listed');
+  }
   return T.done();
 }

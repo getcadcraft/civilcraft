@@ -10,7 +10,6 @@
 .lp-more td { border-top: 0; padding-top: 0; }
 .lp-canvas { display: block; width: 100%; max-width: 40rem; height: auto; aspect-ratio: 16 / 9; border: var(--pen-1, 1px) solid var(--grid); background: var(--sheet); }
 .lp-warn { color: var(--ink); border-left: var(--pen-3, 2px) solid var(--layer-ochre); padding-left: .5rem; }
-.lp-stop { border-color: var(--layer-red); color: var(--layer-red); }
 .lp-progress { width: 100%; max-width: 40rem; }
 .lp-log { margin: .4rem 0 0; padding: .4rem .6rem; max-height: 8rem; overflow: auto; font-size: .75rem; border: var(--pen-1, 1px) solid var(--grid); background: var(--sheet); color: var(--ink-2); }
 .lp-machine > summary { cursor: pointer; font-weight: 600; }
@@ -20,3 +19,30 @@
 .lp-opname { padding-left: 1.25rem; color: var(--ink-2); font-size: .8125rem; }
 .lp-opmore td, .lp-opadd td { padding-left: 1.25rem; }
 .lp-canvas.lp-sketch { max-width: 16.25rem; aspect-ratio: 2 / 1; }
+.lp-bedcanvas { display: block; width: auto; max-width: min(100%, 40rem); height: auto; max-height: 70vh; border: var(--pen-1, 1px) solid var(--grid); }
+.lp-bedcanvas.lp-pick { cursor: crosshair; }
+.lp-canvas.lp-drag { cursor: move; touch-action: none; }
+/* MW.143: cut check */
+.lp-ck-limits { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); column-gap: .9rem; }
+.lp-ck-limit { flex-wrap: nowrap; margin: .2rem 0; }
+.lp-ck-limit .lp-field { flex: 0 0 9.5rem; }
+.lp-ck-hint { font-size: .75rem; color: var(--ink-2); }
+.lp-ck-list { max-height: 16rem; overflow: auto; margin: .4rem 0; }
+.lp-ck-list tbody tr { cursor: pointer; }
+.lp-ck-sel td { background: color-mix(in srgb, var(--layer-red) 14%, transparent); }
+.lp-ck-go { text-align: left; }
+/* MW.104: line up with a print */
+.lp-register > summary { cursor: pointer; font-weight: 600; }
+.lp-register .lp-num { width: 7rem; }
+.lp-regmark { margin: .5rem 0; padding-bottom: .3rem; border-bottom: var(--pen-1, 1px) solid var(--grid); }
+.lp-canvas.lp-pick { cursor: crosshair; }
+/* MW.180: the burn order and a layer row's menu */
+.lp-name { display: flex; align-items: center; gap: .35rem; }
+.lp-dots { padding: 0 .4rem; line-height: 1.2; }
+.lp-order { margin: .6rem 0; }
+.lp-orderlist { list-style: none; margin: 0; padding: 0; }
+.lp-orderrow { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .2rem 0; border-top: var(--pen-1, 1px) solid var(--grid); font-size: .8125rem; }
+.lp-orderrow.lp-dragover { background: color-mix(in srgb, var(--layer-ochre) 22%, transparent); }
+.lp-handle { cursor: grab; padding: 0 .5rem; }
+.lp-ordername { font-weight: 600; }
+.lp-ordermode { color: var(--ink-2); margin-right: auto; }

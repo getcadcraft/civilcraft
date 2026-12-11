@@ -2,7 +2,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * browser-issues.mjs: BK.46 / BK.48 issues and revisions, BK.63 / BK.170 the client pack, in the real page, /lab, headless (session bk-r3-stages-10):
- *   nice -n 10 timeout 600 node tools/bimcraft-test/browser-issues.mjs [--shots <dir>]      run as root (a test admin session)
+ *   nice -n 10 timeout 600 node tools/bimcraft-test/browser-issues.mjs [--shots <dir>] [--fields]   run as root (a test admin session)
+ * MW.235 (browser-issues-fields.mjs): issue fields, several views, BCF 2.1 and 3.0, Make issues; --fields runs only that part.
  * Issues and revisions: record an issue with a copy of the model, edit, see what changed per sheet and per element, add a site
  * instruction, read the changelog, save the CSV and the history; then build the client pack (a real zip, unpacked here).
  */
@@ -11,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { fieldsPart } from './browser-issues-fields.mjs';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BASE = 'https://getcadcraft.com';
 const si = process.argv.indexOf('--shots');
@@ -36,7 +38,9 @@ page.on('response', (r) => { if (r.status() === 429) throttled.add(r.url()); });
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'bim-issues-'));
 const statusText = () => page.textContent('[data-status]');
 const noOffer = () => page.evaluate(() => document.querySelector('.nh-offer [data-k="no"]')?.click());
+const fields = () => fieldsPart({ page, ok, TMP, BASE, REPO, shot, noOffer });
 try {
+  if (process.argv.includes('--fields')) { await fields(); const real = problems.filter((p) => !/429/.test(p)); ok(real.length === 0, 'no console errors', real.slice(0, 5)); throw 'done'; }
   await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'networkidle' });
   await page.click('[data-empty] [data-new]');
   await page.waitForSelector('dialog.bc-new');
@@ -156,11 +160,12 @@ try {
   om = await opt();
   const digits = (x) => x.replace(/[^0-9|A-Za-z ]/g, '');
   ok(!/No rate/.test(om) && /720000/.test(digits(om)) && /480000/.test(digits(om)) && /rows: gfa/.test(om) && /ZAR/.test(om), 'with a gross floor area row at 1200 a m2 in the price table: 600 m2 → 720 000 and 400 m2 → 480 000, the row and currency named', om.slice(0, 500));
+  await fields();   // MW.235, last: it leaves work behind that the next page offers back
   const real = problems.filter((p) => !(/429/.test(p) && [...throttled].some((u) => /hardware/.test(u))));
   ok(real.length === 0, 'no console errors', real.slice(0, 5));
-} catch (e) {
+} catch (e) { if (e !== 'done') {
   fail++; console.log('  FAIL stopped: ' + (e.stack || e.message || e).toString().slice(0, 900));
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'stopped.png') }).catch(() => {});
-} finally { await browser.close(); fs.rmSync(TMP, { recursive: true, force: true }); }
+} } finally { await browser.close(); fs.rmSync(TMP, { recursive: true, force: true }); }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

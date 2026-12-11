@@ -104,10 +104,10 @@ if (opts.log) {
 }
 
 const allowed = new Set(opts.allow);
-// The files beside this one in the npm package, or under public_html/assets/js in the repo.
+// The files beside this one in the npm package, or under public_html/assets/scripts in the repo.
 const sibling = async (name, ...repoRel) => { for (const rel of ['./' + name, ...repoRel]) { try { return await import(new URL(rel, import.meta.url).href); } catch { /* try the next place */ } } return null; };
 // Model data only (BK.145): every result passes the filter before it leaves; a path it gave out with "~" for the user's folder is put back in the arguments.
-const modelOnlyMod = await sibling('ai-model-only.js', '../../public_html/assets/js/ai-model-only.js');
+const modelOnlyMod = await sibling('ai-model-only.js', '../../public_html/assets/scripts/ai-model-only.js');
 const modelOnly = modelOnlyMod && modelOnlyMod.createModelOnly ? modelOnlyMod.createModelOnly() : null;
 const d = createDispatcher({
   ...(modelOnly ? { outgoing: modelOnly.outgoing, incoming: modelOnly.incoming } : {}),
@@ -129,7 +129,7 @@ for (const t of headlessTools(env)) d.tool(t);
 // resources. knowledge_info says plainly when the pack is for another version. Beside this file in the npm package (knowledge/), else the repo's.
 let knowledge = null;
 {
-  const kMod = await sibling('knowledge-pack.js', '../../public_html/assets/js/knowledge-pack.js');
+  const kMod = await sibling('knowledge-pack.js', '../../public_html/assets/scripts/knowledge-pack.js');
   for (const rel of ['./knowledge/', '../../public_html/assets/packs/knowledge/']) {
     if (!kMod || knowledge) break;
     try {
@@ -150,12 +150,12 @@ let knowledge = null;
 }
 
 // Skill packs and prompt starters as MCP prompts/resources (AC.5, packs.mjs), and the firm's standards from --standards (AC.14). The files sit
-// beside this one in the npm package and under public_html/assets/js in the repo.
-const packsMod = await sibling('packs.mjs'), skillMod = await sibling('skill-packs.js', '../../public_html/assets/js/skill-packs.js');
+// beside this one in the npm package and under public_html/assets/scripts in the repo.
+const packsMod = await sibling('packs.mjs'), skillMod = await sibling('skill-packs.js', '../../public_html/assets/scripts/skill-packs.js');
 if (packsMod && skillMod && Array.isArray(skillMod.PACKS)) {
   let standards = null;
   if (opts.standards) {
-    const stdMod = await sibling('ai-standards.js', '../../public_html/assets/js/ai-standards.js');
+    const stdMod = await sibling('ai-standards.js', '../../public_html/assets/scripts/ai-standards.js');
     try {
       const file = path.resolve(opts.standards);
       if (fs.statSync(file).size > 48 * 1024) throw new Error('over 48 KB');

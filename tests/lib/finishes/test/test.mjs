@@ -197,5 +197,22 @@ console.log('== Diagonal tiles to the cut line (0.13 BK.28)');
     faces: [{ wall: 'w1', face: 'left', zones: [{ id: 'z1', kind: 'full', type: 't', anchor: 'fill', d0: 0, d1: 0, v0: 0, v1: 0, top: true, setout: { pattern: 'diagonal' } }] }] });
   ok(!cl.errors.length && cl.doc.faces[0].zones[0].setout.pattern === 'diagonal', 'the document keeps the diagonal pattern', cl.errors);
 }
+console.log('== A surface that is not a rectangle, and what a tiled zone takes (0.14 MW.220)');
+{
+  const T = { length: 300, width: 300, joint: 3, waste: 0 }, zone = rect(0, 3000, 0, 2000), box = [[0, 0], [3000, 0], [3000, 2000], [0, 2000]];
+  for (const pattern of ['grid', 'brick', 'diagonal']) {
+    const a = setOut({ shape: { outer: box }, tile: T, setout: { pattern } }), b = setOut({ region: [zone], zone, tile: T, setout: { pattern } });
+    ok(a.whole === b.whole && a.cut === b.cut && a.pieces.length === a.cut && a.pieces.every((p) => p.w <= 300 && p.h <= 300), pattern + ': the shape set-out counts as the rectangle one (' + a.whole + ' whole, ' + a.cut + ' cut)', [a.whole, a.cut, b.whole, b.cut]);
+  }
+  const L = [[0, 0], [3000, 0], [3000, 2000], [1200, 2000], [1200, 1400], [0, 1400]];
+  const s = setOut({ shape: { outer: L }, tile: T, setout: { pattern: 'diagonal' }, list: true });
+  ok(s.area === 5280000 && s.whole > 0 && s.lines.length > 0 && s.lines.every(([x1, y1, x2, y2]) => [[x1, y1], [x2, y2]].every(([x, y]) => x > -0.01 && x < 3000.01 && y > -0.01 && y < 2000.01 && (x > 1199.99 || y < 1400.01))), 'an L-shaped floor: the lines drawn stay on it');
+  const doc = { format: 'cadcraft-wall-finishes', version: 1, types: [{ id: 't', name: 'T', kind: 'tile', tile: { ...T, adhesive: 5 }, layers: [{ role: 'finish', material: 'x', thickness: 8 }] }],
+    faces: [{ wall: 'w1', face: 'left', zones: [{ id: 'z1', kind: 'full', type: 't', anchor: 'fill', d0: 0, d1: 0, v0: 0, v1: 0, top: true }] }] };
+  const { surfaces } = await import('../schedule.js');
+  const wall = { guid: 'w1', len: 3000, height: 2000, t: 100, openings: [] };
+  const m = surfaces(cleanDoc(doc).doc, [wall]).rows[0].materials;
+  ok(cleanDoc(doc).doc.types[0].tile.adhesive === 5 && m.adhesive === 30 && m.grout > 0 && m.spacers === 54 && m.pack === 100, 'a tiled wall face: 6 m2 x 5 kg = 30 kg of adhesive, grout, 9 x 6 = 54 spacers', m);
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

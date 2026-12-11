@@ -10,6 +10,8 @@
  *   The cutter is dropped onto the surface ("drop cutter"): at every point its tip goes as low as it can without the tool's body touching the
  *   relief, so nothing is gouged. The roughing clears layers with a flat mill to `leave` mm above the finished relief.
  *   ops = [{ id: 'rough' | 'finish', tool, paths: [[[x, y, z]…]] }].  The picture is resampled to at most 1200 pixels on its long side.
+ *   depthSamples(field, depth, bits) → the height field as grey samples, row 0 at the top: white = the top of the stock, black = `depth` below it.
+ *   layerMasks(field, stepdown) → { w, h, layers: [{ k, top, z, samples, count }] }  one black and white picture per roughing level (MW.126).
  */
 import { toolHeight } from './sim.js';
 import { simplify } from './geom.js';
@@ -31,6 +33,35 @@ export function heightField(image, { width = 100, depth = 3, invert = false, max
     }
   }
   return { w, h, p, z, width, height: h * p, depth };
+}
+
+/** MW.126: the field as the grey picture the add-on carves: bits 8 or 16, row 0 at the TOP; full value = z 0, 0 = z −depth (or deeper). */
+export function depthSamples(field, depth = field.depth, bits = 16) {
+  if (!(depth > 0) || (bits !== 8 && bits !== 16)) throw Object.assign(new Error('carve.err.dm.size'), { key: 'carve.err.dm.size' });
+  const { w, h, z } = field, max = bits === 16 ? 65535 : 255, out = bits === 16 ? new Uint16Array(w * h) : new Uint8Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) out[j * w + i] = Math.round(Math.max(0, Math.min(1, 1 + z[(h - 1 - j) * w + i] / depth)) * max);
+  return out;
+}
+
+export const MAX_LAYERS = 100;
+/**
+ * MW.126: for each level k = 1…n (z = −k × stepdown, the last one at the full depth), white (255) where the relief surface is below the level above
+ * it, which is where layer k takes material away. Row 0 at the top. The levels are the ones relief() roughs at (same stepdown, the same least of
+ * 0.1 mm); its roughing passes lie inside these masks, and are narrower because a flat mill has a width and leaves stock for finishing.
+ */
+export function layerMasks(field, stepdown) {
+  const { w, h, z, depth } = field;
+  if (!(depth > 0)) throw Object.assign(new Error('carve.err.dm.size'), { key: 'carve.err.dm.size' });
+  const sd = Math.max(0.1, Number(stepdown) || RELIEF_DEFAULTS.rough.stepdown), n = Math.max(1, Math.ceil(depth / sd - 1e-6));
+  if (n > MAX_LAYERS) throw Object.assign(new Error('carve.err.dm.layers'), { key: 'carve.err.dm.layers', params: { n, max: MAX_LAYERS } });
+  const layers = [];
+  for (let k = 1; k <= n; k++) {
+    const top = k === 1 ? 0 : -(k - 1) * sd, samples = new Uint8Array(w * h);
+    let count = 0;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (z[(h - 1 - j) * w + i] < top - 1e-6) { samples[j * w + i] = 255; count++; }
+    layers.push({ k, top, z: -Math.min(depth, k * sd), samples, count });
+  }
+  return { w, h, layers };
 }
 
 /** The lowest the tip may go at cell (i, j): the highest, over the cells under the tool, of the surface less the tool's height there. */
@@ -119,5 +150,7 @@ export function relief(image, o = {}) {
   for (const op of ops) for (const p of op.paths) for (let k = 0; k < p.length; k++) { if (p[k][2] < deepest) deepest = p[k][2]; if (k) length += Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1], p[k][2] - p[k - 1][2]); }
   // the scallop a ball leaves between lines: r - sqrt(r² - (stepover/2)²)
   const scallop = tool.type === 'ball' ? tool.dia / 2 - Math.sqrt(Math.max(0, (tool.dia / 2) ** 2 - (dia * frac / 2) ** 2)) : null;
-  return { ops, height: H, stats: { width: H.width, height: H.height, depth: H.depth, cell: H.p, finishLines: fin.length, rough: !!opt.rough, length, deepest, scallop, stepover: dia * frac } };
+  // lines sit on whole cells of the map, so the spacing really cut can differ a little from the one asked for (MW.234)
+  const spacing = Math.max(1, Math.round((dia * frac) / H.p)) * H.p;
+  return { ops, height: H, stats: { spacing, width: H.width, height: H.height, depth: H.depth, cell: H.p, finishLines: fin.length, rough: !!opt.rough, length, deepest, scallop, stepover: dia * frac } };
 }

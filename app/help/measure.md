@@ -33,7 +33,7 @@ An elevation comes from the point snapped to when it has one (a survey point, a 
 
 1. Choose {{ui:View}} › {{ui:More}} › {{ui:Station and offset}}, then click the line to measure along: an alignment, a feature line, a breakline, a pad, a parcel, a building mass or a saved section line.
 2. Click points. For each, the window shows the station, the offset (left or right of the line's direction) and the elevation, with its northing and easting. Keep clicking; {{key:Esc}} ends.
-3. An alignment keeps its own stations; any other line starts at station 0 at its first vertex. {{ui:Add a label here}} keeps the last point as a label; {{ui:Pick another line}} changes the line.
+3. An alignment keeps its own stations; any other line starts at station 0 at its first vertex. {{ui:Add a label here}} keeps the last point as a label; {{ui:Pick another line}} changes the line by clicking one in the plan. The **Measure along** list in the window does the same without a click: choose another alignment (or any other line) and the last point is measured on it, and the next clicks follow that line.
 
 ## Labels on the plan
 

@@ -83,6 +83,15 @@ A blind corner cabinet has a closed part of a width you set. The door is on the 
 - An **end panel** finishes an open end of a row. It covers the cabinet's depth and the front, and is made when the end is not against a wall or the next run (you can force it on or off for each end).
 - A **countertop** piece is worked out for each stretch of base cabinets, fillers and appliance gaps that carry the counter: its length with the overhang at an open end, its width with the front overhang. It is priced in the cost, not cut from sheets. A gap marked as an appliance space keeps the counter going over it.
 
+### Cutouts
+
+A countertop piece can carry **cutouts**: a sink, a cooktop, a tap hole or a free opening, set in {{ui:Materials}} under Countertop openings. A sink cabinet offers a sink opening and an appliance gap that keeps the counter offers a cooktop; they are offered, never added for you. Each opening is a rectangle with a corner radius or a circle, with the sizes from the maker's sheet (placeholders until you type them). A sink is top mount or undermount; an undermount sink has a polished inner edge, which is priced by the metre.
+
+- **Centred over the cabinet** follows the cabinet if you change its width. **By distances** keeps the opening where you put it: from the piece's start end to the opening's near edge, and from the front edge to its front edge.
+- Only straight countertop pieces take cutouts; a corner cabinet's piece or one on a curve does not (Checks says so).
+- {{ui:Checks}} warns when an opening is nearer than 50 mm (2 in, set in the same place) to an edge, a joint or another opening, when it is wider than the cabinet below, when a tap hole has no sink, and notes a sink over drawers.
+- The plan and elevation show the openings with their distances to the start end and the front edge. The 3D drawing shows them as a dark recess; the host's own 3D bodies keep the slab whole for now.
+
 ## What it does not know
 
 The sizes are common shop practice in numbers you can change. They are not tied to any maker's hinges, slides or legs: check them before cutting. Drawings are made from the same cabinets as the cut list, so they cannot disagree with it.

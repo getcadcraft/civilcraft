@@ -114,6 +114,7 @@ export function elementSheet(item, o) {
   // bars: every bar projected; a slab's top mat dashed in the plan
   const place = placer();
   const labels = [];
+  const T_ = (s, x, y) => T(s, x, y, 2.4, { align: 'center', bold: true });
   for (const g of res.groups) {
     const dashed = el.kind === 'slab' && /^top-/.test(g.role);
     for (const pts of g.polys) P(tessellate(pts, g.rc, 3).map((p) => [ex(p), ey(p)]), { w: g.shape === 'T' ? 0.18 : 0.35, dash: dashed ? [2, 1] : null });
@@ -127,6 +128,29 @@ export function elementSheet(item, o) {
     if (Math.abs(y - y0) > 2) P([[x, y0], [x, y - 0.6]], { w: 0.13 });
     T(s, x, y, 2.2, { align: 'center' });
     labels.push(mark);
+  }
+  // welded mesh (MW.407): each sheet's outline, a diagonal and its mark, the lap dimensioned once each way, the cover in the notes
+  const meshNotes = [];
+  for (const L of res.info?.mesh || []) {
+    const T = L.type, pcs = L.pieces;
+    const rx = (u) => X0 + u * sE, ry = (v) => Y0 + v * sE;
+    for (const p of pcs) {
+      const [u0, v0, u1, v1] = p.rect;
+      P([[rx(u0), ry(v0)], [rx(u1), ry(v0)], [rx(u1), ry(v1)], [rx(u0), ry(v1)]], { w: 0.3, closed: true, dash: L.face === 1 ? [2, 1] : null });
+      P([[rx(u0), ry(v0)], [rx(u1), ry(v1)]], { w: 0.13, dash: L.face === 1 ? [2, 1] : null });
+      const cx = rx((u0 + u1) / 2), cy = ry((v0 + v1) / 2), tw = o.textWidth(p.mark, 2.4);
+      if (tw < (u1 - u0) * sE && 2.4 < (v1 - v0) * sE) T_(p.mark, cx, cy - 0.8);
+      if (p.mark && !labels.includes(p.mark)) labels.push(p.mark);
+    }
+    const ov = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0);
+    let doneH = false, doneV = false;
+    for (let i = 0; i < pcs.length && !(doneH && doneV); i++) for (let j = i + 1; j < pcs.length && !(doneH && doneV); j++) {
+      const a = pcs[i].rect, b = pcs[j].rect, du = ov(a[0], a[2], b[0], b[2]), dv = ov(a[1], a[3], b[1], b[3]);
+      if (!doneH && du > 1 && dv > Math.min(a[3] - a[1], b[3] - b[1]) * 0.9) { dimH(rx(Math.max(a[0], b[0])), rx(Math.min(a[2], b[2])), Y0 + V * sE + 14, Y0 + V * sE + 1, du, o.w('rc.sheet.mesh.lap', { len: fmt(du) })); doneH = true; }
+      else if (!doneV && dv > 1 && du > Math.min(a[2] - a[0], b[2] - b[0]) * 0.9) { dimV(ry(Math.max(a[1], b[1])), ry(Math.min(a[3], b[3])), X0 - 20, X0 - 1, dv, o.w('rc.sheet.mesh.lap', { len: fmt(dv) })); doneV = true; }
+    }
+    meshNotes.push(o.w('rc.sheet.mesh.layer', { layer: o.w('rc.mesh.layer.' + L.key), dl: fmt(T.dL), pl: fmt(T.pL), dc: fmt(T.dC), pc: fmt(T.pC), len: fmt(T.length), wid: fmt(T.width), end: fmt(L.lapEnd), side: fmt(L.lapSide), cover: fmt(L.cover) }));
+    meshNotes.push(o.w('rc.sheet.mesh.heights', { outer: fmt(L.heights.outer), inner: fmt(L.heights.inner) }));
   }
   // dimensions: overall, zones of stirrups / ties, laps
   if (el.kind !== 'column') dimH(X0, X0 + U * sE, Y0 - 16, Y0 - 1, U);
@@ -145,6 +169,7 @@ export function elementSheet(item, o) {
       if (!long) dimH(X0 + v0 * sE, X0 + v1 * sE, Y0 - 8, Y0 - 1, v1 - v0, lab); else dimV(Y0 + v0 * sE, Y0 + v1 * sE, X0 - 5, X0 - 1, v1 - v0, lab);
     }
   }
+  for (const m of res.marks || []) P([[ex(m.pts[0]), ey(m.pts[0])], [ex(m.pts[1]), ey(m.pts[1])]], { w: 0.3 });   // MW.501: a tick at each end of a lap, or a lap mark
   res.laps.forEach((l, i) => {
     const s = o.w('rc.sheet.lap', { len: fmt(l.provided), bar: o.barLabel(l.bar) });
     if (!long) T(s, X0 + l.at * sE, Y0 + V * sE + 2 + (i % 3) * 2.8, 2, { align: 'center' });
@@ -181,8 +206,8 @@ export function elementSheet(item, o) {
     dimV(CY - secV * ss / 2, CY + secV * ss / 2, CX - secU * ss / 2 - 6, CX - secU * ss / 2 - 1, secV);
   }
   // notes: cover, materials, the check list's state
-  const notes = item.notes || [];
-  notes.slice(0, 8).forEach((s, i) => T(s, 30, 58 * k - i * 3.6, 2.3));
+  const notes = [...(item.notes || []), ...meshNotes];
+  notes.slice(0, 12).forEach((s, i) => T(s, 30, 58 * k - i * 3.6, 2.3));
   K.frameAndTitle(title, o.w('rc.sheet.sub', { kind: kindWord, code: o.codeName }), item.n || 1, item.total || 1);
   return { w: S.w, h: S.h, paper: S.key, items: K.items, dims: K.dims, title, kind: 'rc-element', scale: scaleE, labels };
 }

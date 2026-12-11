@@ -252,7 +252,7 @@ export async function scanStart(host, input = null) {
         const Y = num({ value: c.Y, 'aria-label': t('scanin.pts.n', { n: i + 1 }), 'data-scanin-pt-n': String(i) });
         const P = el('input', { type: 'text', className: 'cv-input', value: c.n, size: 6, 'aria-label': t('scanin.pts.point', { n: i + 1 }), 'data-scanin-pt-num': String(i), list: survey.length ? 'ss-survey-' + uid : null });
         X.oninput = () => { c.X = X.value; summary(); }; Y.oninput = () => { c.Y = Y.value; summary(); }; P.oninput = () => { c.n = P.value.trim(); summary(); };
-        const rm = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'aria-label': t('scanin.pts.remove', { n: i + 1 }) }, '×');
+        const rm = el('button', { type: 'button', className: 'btn-icon-cc', 'aria-label': t('scanin.pts.remove', { n: i + 1 }), title: t('scanin.pts.remove', { n: i + 1 }) }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
         rm.onclick = () => { clicks.pts.splice(i, 1); render(); };
         const r = pl?.res?.[i];
         return el('tr', { 'data-scanin-pt': String(i) }, el('td', {}, String(i + 1)), el('td', {}, P), el('td', {}, X), el('td', {}, Y),

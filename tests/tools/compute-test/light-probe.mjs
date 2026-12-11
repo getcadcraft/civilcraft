@@ -89,7 +89,7 @@ ok(who.bimcraft.dev === false && who.modelcraft.dev === false, 'BimCraft and Mod
 // releases cut from dev from 0.7 on carry the key (0.7 was cut after HW.2 landed); nothing older may
 const olderOpt = Object.entries(who).flatMap(([k, v]) => v.releases.filter((r) => parseFloat(r) < 0.7).map((r) => k + ' ' + r));
 ok(!olderOpt.length, 'no release older than 0.7 opts in', JSON.stringify(olderOpt));
-ok(fs.readFileSync(path.join(REPO, 'public_html/assets/js/app-hardware.js'), 'utf8').includes("from './compute/report.js'"), 'app-hardware.js uses the shared report.js');
+ok(fs.readFileSync(path.join(REPO, 'public_html/assets/scripts/app-hardware.js'), 'utf8').includes("from './compute/report.js'"), 'app-hardware.js uses the shared report.js');
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

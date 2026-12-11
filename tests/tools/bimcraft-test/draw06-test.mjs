@@ -117,6 +117,20 @@ export async function draw06Mode({ APP, ROOT, WebIFC, IfcModel, quiet, args = []
       ok(ADV.modelAdvice({ walls: [{ guid: 'W', len: 20 }, { guid: 'V', len: 3000 }] }).map((a) => a.code + ':' + a.about[0].id).join() === 'advice.wall.short:W', 'the 20 mm wall is advice in Problems (advice.wall.short)');
     }
     ok(TR.trimPlan({ guid: 'E', a: [0, 0], b: [3020, 0] }, edge, [0, 0]).error === 'model.err.trim.same', 'a wall trimmed to itself: refused');
+    {   // MW.271: other kinds as the target and the edge (line-elements.js gives { a, b, t }, and `pts` for a path)
+      const beam = { guid: 'B', a: [0, 1000], b: [5000, 1000], t: 300 }, grid = { guid: 'G', a: [3000, 0], b: [3000, 3000], t: 0 };
+      ok(TR.trimPlan(beam, grid, [500, 1000]).b[0] === 3000, 'a beam trimmed to a grid line keeps the side clicked');
+      const run = { guid: 'P', pts: [[0, 0, 100], [0, 2000, 100], [2000, 2000, 100]], a: [0, 0], b: [2000, 2000], t: 50 };
+      const duct = { guid: 'D', a: [3000, 0], b: [3000, 4000], t: 400 };
+      const x = TR.trimPlan(run, duct, [1900, 2000]);
+      ok(x.pts?.length === 3 && near(x.b[0], 3000) && near(x.b[1], 2000), 'a path extended at its end to a duct', JSON.stringify(x));
+      const c = TR.trimPlan(run, { guid: 'E2', a: [1000, 1000], b: [1000, 3000], t: 100 }, [0, 500]);
+      ok(c.pts?.length === 3 && near(c.b[0], 1000) && near(c.pts[0][1], 0), 'a path cut where it crosses the edge', JSON.stringify(c));
+      const k = TR.cornerPlan({ guid: 'B1', a: [0, 0], b: [4000, 0], t: 300 }, [500, 0], { guid: 'B2', a: [3000, -1000], b: [3000, 2000], t: 300 }, [3000, 1500]);
+      ok(Array.isArray(k) && near(k[0].b[0], 3000) && near(k[1].a[1], 0) && near(k[1].b[1], 2000), 'two crossing beams cornered', JSON.stringify(k));
+      const k2 = TR.cornerPlan(run, [1900, 2000], { guid: 'B3', a: [3000, 0], b: [3000, 1500], t: 300 }, [3000, 100]);
+      ok(Array.isArray(k2) && near(k2[0].b[0], 3000) && near(k2[1].b[1], 2000), 'a path and a beam cornered', JSON.stringify(k2));
+    }
     const c = TR.cornerPlan({ guid: 'A', a: [0, 0], b: [4000, 0] }, [1000, 0], { guid: 'B', a: [5000, 1000], b: [5000, 4000] }, [5000, 3000]);
     ok(P2(c[0].b) === '5000,0' && P2(c[1].a) === '5000,0' && P2(c[0].a) === '0,0' && P2(c[1].b) === '5000,4000', 'corner: both walls run to where their centre lines meet');
     const c2 = TR.cornerPlan({ guid: 'A', a: [0, 0], b: [6000, 0] }, [1000, 0], { guid: 'B', a: [5000, -1000], b: [5000, 4000] }, [5000, 3000]);
@@ -863,6 +877,83 @@ export async function draw06Mode({ APP, ROOT, WebIFC, IfcModel, quiet, args = []
     }
   }
 
+  // ============================================================================================ FX.884 a surveyor's drawing under the plan
+  if (want('fx884')) {
+    console.log("== FX.884 a surveyor's drawing under the plan (model-underlay.js)");
+    const U = await import(path.join(APP, 'model-underlay.js'));
+    const TR = await import(path.join(APP, 'model-trace.js'));
+    const { snapPoint } = await import(path.join(APP, 'model-tools.js'));
+    const { buildTree, leaves, checkState } = await import(path.join(APP, 'ifc-tree.js'));
+    const { Visibility } = await import(path.join(APP, 'ifc-vis.js'));
+    const { readDxfModel } = await import(path.join(APP, 'dxf-model.js'));
+    const { ModelWriter } = await import(path.join(APP, 'model-write.js'));
+    const model = readDxfModel(surveyDxf());
+    const u = U.underlayParts(model);
+    const E = 530000e3, N = 180000e3;   // the drawing is in meters on a national grid
+    ok(u.unitMm === 1000 && u.lines.length === 4 && u.curves.length === 3 && u.points.length === 3, 'read: 4 straight polylines (one inside a block), 3 curves (arc, circle, bulge), 3 points (POINT, circle center, block insert)', JSON.stringify([u.unitMm, u.lines.length, u.curves.length, u.points.length]));
+    ok(u.left.text === 1 && u.left.off === 1 && u.cut === 0, 'the text and the line on a layer that is off are counted, not kept', JSON.stringify(u.left));
+    const small = U.underlayParts(model, { max: 10 });
+    ok(small.cut > 0, 'past the size limit, what is left out is counted (' + small.cut + ')');
+    ok(U.insUnitMm(21) > 304.8 && near(U.insUnitMm(21), 304.800609601, 1e-8) && U.insUnitMm(7) === 1e6 && U.insUnitMm(0) === 0 && TR.drawingParts({ header: { INSUNITS: 21 }, blocks: [] }).unitMm === U.insUnitMm(21), 'units: US survey feet and kilometers are not read as millimeters');
+    const B = await building();
+    const { ed, levels } = B;
+    const T = U.shift(-E, -N), mv = (f) => U.placeFlat(T, f);
+    ed.modelChange(TR.traceDrawing({ storey: levels[0].guid, walls: [], underlay: { name: 'survey.dxf', units: 'm', lines: u.lines.map(mv), curves: u.curves.map(mv), points: u.points.map((q) => U.place(T, q[0], q[1])) } }));
+    const W = () => new ModelWriter(WebIFC, ed.api, ed.mid);
+    let ul = TR.readUnderlays(W())[0];
+    ok(ul.lines.length === 7 && ul.straight === 4 && ul.points.length === 3, 'kept in the model: 7 polylines (4 straight) and 3 points', JSON.stringify([ul.lines.length, ul.straight, ul.points.length]));
+    const index = U.underlayIndex(ul);
+    const snap = (p, o = {}) => snapPoint(p, { walls: [], near: index }, { tol: 200, ...o });
+    const at = (r, kind, x, y) => r.kind === kind && near(r.p[0], x, 0.5) && near(r.p[1], y, 0.5);
+    let r = snap([60, 40]);
+    ok(at(r, 'end', 0, 0), 'snaps to a line\'s end', JSON.stringify(r));
+    r = snap([10050, 30]);
+    ok(at(r, 'mid', 10000, 0), 'snaps to a line\'s middle', JSON.stringify(r));
+    r = snap([5000, 90]);
+    ok(at(r, 'on', 5000, 0), 'snaps onto a line', JSON.stringify(r));
+    r = snap([5030, 5040]);
+    ok(at(r, 'end', 5000, 5000), 'snaps to a survey point', JSON.stringify(r));
+    r = snap([30040, 5030]);
+    ok(at(r, 'end', 30000, 5000), 'snaps to a circle\'s center', JSON.stringify(r));
+    r = snap([30000 + 2000 * Math.SQRT1_2 + 20, 5000 + 2000 * Math.SQRT1_2]);
+    ok(r.kind === 'on' && near(Math.hypot(r.p[0] - 30000, r.p[1] - 5000), 2000, 3), 'a circle\'s steps are no ends: between its quarters it snaps onto the curve', JSON.stringify(r));
+    r = snap([40000 + 3000 * Math.SQRT1_2 + 20, 3000 * Math.SQRT1_2]);
+    ok(at(r, 'mid', 40000 + 3000 * Math.SQRT1_2, 3000 * Math.SQRT1_2), 'snaps to an arc\'s middle', JSON.stringify(r));
+    r = snap([20000 - 60, 12000 + 50], { from: [20000, 20000], ortho: true });
+    ok(near(r.p[0], 20000, 0.5), 'Shift still holds the direction near the drawing', JSON.stringify(r));
+    ok(snap([-5000, -5000]).kind === 'free', 'nothing within reach: free');
+
+    // large coordinates, kept where they are: no precision lost, and it can be moved and turned afterwards
+    ed.undo();
+    ed.modelChange(TR.traceDrawing({ storey: levels[0].guid, walls: [], underlay: { name: 'survey.dxf', units: 'm', lines: u.lines, curves: u.curves, points: u.points } }));
+    ul = TR.readUnderlays(W())[0];
+    r = snapPoint([E + 40, N - 30], { walls: [], near: U.underlayIndex(ul) }, { tol: 200 });
+    ok(r.kind === 'end' && near(r.p[0], E, 0.01) && near(r.p[1], N, 0.01), 'at its own grid coordinates (530 km, 180 km) the corner reads back to 0.01 mm', JSON.stringify(r));
+    const back = await openText(new TextDecoder().decode(ed.save()));
+    ok(near(TR.readUnderlays(back.w)[0].place.x, 0, 0.01) && near(TR.readUnderlays(back.w)[0].lines[0][0], E, 0.01) && TR.readUnderlays(back.w)[0].points.length === 3, 'saved and reopened: its place and points are read back', JSON.stringify([E, TR.readUnderlays(back.w)[0].place, TR.readUnderlays(back.w)[0].points]));
+    ed.modelChange(TR.moveUnderlay(ul.guid, { dx: -E, dy: -N }));
+    ed.modelChange(TR.moveUnderlay(ul.guid, { angle: 90, about: [0, 0] }));
+    let m = TR.readUnderlays(W())[0];
+    const turned = m.points.map((q) => q.map(Math.round).join()).join(' ');
+    ok(near(m.place.angle, 90, 1e-6) && turned.includes('-5000,5000'), 'moved to the origin and turned 90°: the survey point 5, 5 is at -5, 5', turned + ' ' + JSON.stringify(m.place));
+    saved.survey = ed.save();
+    ed.undo(); ed.undo();
+    ok(near(TR.readUnderlays(W())[0].lines[0][0], E, 0.01), 'undo: back at its grid coordinates', JSON.stringify(TR.readUnderlays(W())[0].place));
+    const c = Math.cos(0.3), sn = Math.sin(0.3);   // a map conversion: the file's origin at E, N, turned 0.3 rad on the grid
+    const g = { kind: 'map', matrix: [c / 1000, sn / 1000, 0, 0, -sn / 1000, c / 1000, 0, 0, 0, 0, 0.001, 0, E / 1000, N / 1000, 0, 1], mapUnitM: 1, fileUnitM: 0.001 };
+    const M = U.mapPlacement(g, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], [E, N]);
+    const p = U.place(M, E + 10000 * c, N + 10000 * sn);
+    ok(near(p[0], 10000, 0.01) && near(p[1], 0, 0.01), 'survey coordinates through the map conversion: 10 m along the file\'s X axis lands on X', JSON.stringify(p));
+
+    // shown and hidden from the model tree: the underlay has no mesh
+    const ids = TR.underlayIds(ed.api, ed.mid), id = [...ids][0];
+    const tree = buildTree({ keyBase: 0, classOf: new Map(), tree: { expressID: 1, type: 'IFCPROJECT', children: [{ expressID: id, type: 'IfcAnnotation', children: [] }] } }, { also: ids });
+    const node = tree.byKey.get(id), vis = new Visibility();
+    ok(ids.size === 1 && node.geo && leaves(tree.root).join() === String(id) && checkState(node, vis) === 'on', 'the model tree gives the underlay a checkbox that holds a key');
+    vis.hide(leaves(node));
+    ok(vis.hidden.has(id) && checkState(node, vis) === 'off' && checkState(tree.root, vis) === 'off', 'unticked: hidden, and the box says so');
+  }
+
   // ============================================================================================ DF.23 traced drawing → walls
   if (want('df23')) {
     console.log('== DF.23 from a traced drawing to walls (model-trace.js)');
@@ -986,6 +1077,30 @@ export async function draw06Mode({ APP, ROOT, WebIFC, IfcModel, quiet, args = []
     ok(LK.readLinks(w()).length === 1 && !/'MEP\.ifc'/.test(txt) && !danglingRefs(txt).length, 'removed: its reference gone; no dangling references');
     ed.undo();
     ok(LK.readLinks(w()).length === 2, 'undo brings it back');
+    // MW.322: a look per link and view
+    const LL = await import(path.join(APP, 'link-look.js'));
+    ok(LK.readLinks(w())[0].look === null, 'MW.322: a link with no default look reads look null (old links)');
+    ed.modelChange(LK.changeLink('link-1', { look: { style: 'pale', weights: 'table', table: { wall: 0.5 } } }));
+    let d = LK.readLinks(w())[0];
+    ok(d.look?.style === 'pale' && d.look.table.wall.cut === 0.5 && d.mode === 'points' && near(d.m[12], m[12], 1e-6), 'MW.322: default look written in the link JSON beside mode and m; placement kept');
+    ed.modelChange(LK.changeLink('link-1', { mode: 'file', m: LK.I4 }));
+    ok(LK.readLinks(w())[0].look?.style === 'pale', 'MW.322: a change of placement keeps the default look');
+    const sec = 'section:' + 'A'.repeat(22), plan = 'plan:' + 'B'.repeat(22);
+    ed.modelChange(LL.setLinkLook(plan, 'link-1', { style: 'color', color: '#0000FF', show: true }));
+    const lk = LL.readLinkLooks(w());
+    ok(lk.get(plan)['link-1'].color === '#0000ff' && !lk.has(sec), 'MW.322: a view entry kept per view key');
+    const link1 = LK.readLinks(w())[0];
+    ok(LL.lookFor(link1, lk.get(plan)['link-1']).style === 'color' && LL.lookFor(link1, lk.get(sec)?.['link-1']).style === 'pale' && LL.lookFor({}, null).style === 'asis', 'MW.322: the view entry wins over the default; no default = as is');
+    const back3 = await openText(new TextDecoder().decode(ed.save()));
+    ok(LL.readLinkLooks(back3.w).get(plan)['link-1'].style === 'color' && LK.readLinks(back3.w)[0].look.style === 'pale', 'MW.322: saved and reopened: the default and the per-view look are kept');
+    ed.modelChange(LL.setLinkLook(plan, 'link-1', null));
+    ok(!LL.readLinkLooks(w()).has(plan), 'MW.322: the view entry removed');
+    ok(LL.kindOfClass('IfcWallStandardCase') === 'wall' && LL.kindOfClass('IfcSlab') === 'slab' && LL.kindOfClass('IfcBeam') === 'column' && LL.kindOfClass('IfcWindow') === 'door' && LL.kindOfClass('IfcStair') === 'stair' && LL.kindOfClass('IfcDuctSegment') === 'service' && LL.kindOfClass('IfcSpace') === 'other', 'MW.322: weight table kinds by IFC class');
+    const tl = LL.cleanLook({ style: 'asis', weights: 'table', table: { wall: { cut: 0.5, view: 0.25 }, slab: 9, bogus: 1 } });
+    ok(LL.penOf(tl, 'wall', true).mm === 0.5 && LL.penOf(tl, 'wall', false).mm === 0.25 && LL.penOf(tl, 'column', true).mm === null && tl.table.slab.cut === 2 && !tl.table.bogus, 'MW.322: the weight table, cut and view; clamped; unknown kinds dropped');
+    ok(LL.penOf(LL.cleanLook({ style: 'pen', pen: 0.13, color: '#0000ff' }), 'door', true).mm === 0.13 && LL.penOf(LL.cleanLook({ style: 'pen', pen: 0.13, color: '#0000ff' }), 'door', true).color === '#0000ff', 'MW.322: one color and one pen for every line');
+    ok(LL.paleMix('#000000', '#ffffff', 0.7) === '#b3b3b3' && LL.paleMix('#336699', '#ffffff', 0) === '#336699', 'MW.322: the pale mix toward the paper');
+    ok(LL.cleanLook('x') === null && LL.cleanLook({ style: 'zzz', color: 'red' }).style === 'asis', 'MW.322: a bad look is refused or made as is');
   }
 
   // ============================================================================================ DF.19 views the BIM way
@@ -1101,6 +1216,95 @@ export async function draw06Mode({ APP, ROOT, WebIFC, IfcModel, quiet, args = []
     const tiny = RS.arrangeSheet({ ...spec3, views: [{ kind: 'plan', ref: 'p1', x: 0, y: 0 }, { kind: 'plan', ref: 'p2', x: 0, y: 0 }].concat(Array.from({ length: 6 }, () => ({ kind: 'plan', ref: 'p1', x: 0, y: 0 }))) }, { ...in3, plans: [{ ref: 'p1', title: 'Big', scene: sq(200000, 150000) }, { ref: 'p2', title: 'Big 2', scene: sq(200000, 150000) }] }, { paper: 'letter', units: 'mm' });
     ok(tiny.fits === false && tiny.views.length === 8, 'views too big for the paper: it says it does not fit, and drops nothing');
     ok(RS.arrangeSheet({ views: [] }, in3, { units: 'mm' }).views.length === 0, 'an empty sheet arranges to an empty sheet');
+  }
+
+  // ============================================================================================ MW.255 redo, recent steps, trim / extend, align
+  if (want('mw255')) {
+    console.log('== MW.255 assistant tools: redo, steps_recent, walls_trim_extend, walls_align (installAgents through host.js\'s dispatcher)');
+    const AG = await import(path.join(APP, 'agents.js'));
+    const { createDispatcher } = await import(path.join(APP, 'host.js'));
+    const OPS = await import(path.join(APP, 'model-ops.js'));
+    const WT = await import(path.join(APP, 'wall-tools.js'));
+    const { ModelWriter } = await import(path.join(APP, 'model-write.js'));
+    const { ed } = await building();
+    let rb = null;   // what installAgents configures for previews
+    const d = createDispatcher({ server: { name: 'bimcraft', title: 'BimCraft', version: 'test' }, allowed: () => ['read', 'edit'], rollback: { available: () => !!rb, begin: (c) => rb.begin(c), rollback: (tk, c) => rb.rollback(tk, c) } });
+    const had = { window: globalThis.window, document: globalThis.document };
+    globalThis.window ??= {}; globalThis.document ??= { addEventListener() {} };
+    AG.installAgents({ extend: () => ({ ed: () => ed, S: {}, commit: (run, o) => ed.modelChange(run, { label: o.label }), host: {} }) },
+      { control: { configure: (o) => { if (o.rollback) rb = o.rollback; }, tool: (def) => d.tool(def), list: () => d.list() }, model: () => ({ keyBase: 0 }), selection: () => [], select() {}, undo: async () => { ed.undo(); }, redo: async () => { ed.redo(); }, busy: () => null });
+    if (had.window === undefined) delete globalThis.window;
+    if (had.document === undefined) delete globalThis.document;
+    const call = async (name, a = {}) => { const r = await d.call(name, a); return { r, v: r.structuredContent, text: r.content?.[0]?.text || '' }; };
+    const wall = (g) => OPS.snapshotModel(ed).walls.find((w) => w.guid === g);
+    const near = (p, q, e = 0.01) => Math.abs(p[0] - q[0]) < e && Math.abs(p[1] - q[1]) < e;
+
+    let x = await call('walls_add', { points: [[0, 0], [6000, 0]] });
+    const south = x.v.walls[0];
+    x = await call('steps_recent');
+    ok(x.v.done.length === 1 && x.v.done[0].label === 'Assistant: add 1 wall' && x.v.done[0].by === 'assistant' && x.v.redo.length === 0, 'steps_recent lists the step', x.text);
+    await call('undo');
+    x = await call('steps_recent');
+    ok(!wall(south) && x.v.done.length === 0 && x.v.redo[0]?.label === 'Assistant: add 1 wall', 'after undo it is listed as one redo can put back', x.text);
+    x = await call('redo');
+    ok(!x.r.isError && x.v.redone.length === 1 && !!wall(south), 'redo: the wall is back', x.text);
+    x = await call('redo');
+    ok(!x.r.isError && x.v.redone.length === 0, 'nothing left to redo: an empty answer', x.text);
+    ed.modelChange(OPS.drawWalls({ storey: OPS.snapshotModel(ed).levels[0].guid, segs: [{ a: [9000, 0], b: [9000, 2000] }], typeKey: 'ext-2x6', height: 3000 }), { label: 'Wall' });
+    ed.undo();
+    x = await call('redo');
+    ok(x.r.isError && /any: true/.test(x.text), 'the person\'s undone step is not redone without any: true', x.text);
+    x = await call('redo', { any: true });
+    ok(!x.r.isError && x.v.redone[0] === 'Wall', 'with any: true it is', x.text);
+
+    // a T that stops short
+    x = await call('walls_add', { points: [[3000, 3000], [3000, 600]] });
+    const stem = x.v.walls[0];
+    let n = ed.changes.length;
+    x = await call('walls_trim_extend', { wall: stem, to: south, preview: true });
+    ok(!x.r.isError && x.v.would?.by_mm === 600 && near(wall(stem).b, [3000, 600]) && ed.changes.length === n && ed.undone.length === 0, 'a preview says what would happen, changes nothing and leaves nothing to redo', x.text);
+    x = await call('walls_add', { points: [[0, -3000], [2000, -3000]], preview: true });
+    ok(!x.r.isError && ed.changes.length === n && ed.undone.length === 0, 'the same for walls_add (its answer has no undo field)', x.text);
+    x = await call('walls_trim_extend', { wall: stem, to: south, end: 'a' });
+    ok(x.r.isError && /only end b/.test(x.text) && ed.changes.length === n, 'asking for the far end of a short wall: refused, naming the end that reaches', x.text);
+    x = await call('walls_trim_extend', { wall: stem, to: south });
+    ok(!x.r.isError && x.v.changed && x.v.end === 'b' && x.v.action === 'extended' && x.v.by_mm === 600 && near(wall(stem).b, [3000, 0]) && ed.changes.length === n + 1, 'walls_trim_extend: extended 600 mm to the other wall, one undo step', x.text);
+    x = await call('walls_trim_extend', { wall: stem, to: south });
+    ok(!x.r.isError && x.v.changed === false && ed.changes.length === n + 1, 'again: it already meets, no step', x.text);
+    await call('undo');
+    ok(near(wall(stem).b, [3000, 600]), 'one undo restores it', JSON.stringify(wall(stem)?.b));
+    // a crossing wall is trimmed at the end asked for
+    x = await call('wall_change', { guid: stem, b: [3000, -800] });
+    x = await call('walls_trim_extend', { wall: stem, to: south, end: 'b' });
+    ok(!x.r.isError && x.v.action === 'trimmed' && x.v.by_mm === 800 && near(wall(stem).b, [3000, 0]) && near(wall(stem).a, [3000, 3000]), 'a crossing wall: the part at end b is cut off', x.text);
+    x = await call('walls_trim_extend', { wall: stem, to: stem });
+    ok(x.r.isError, 'a wall to itself: refused', x.text);
+
+    // align: a wall whose face is 50 mm off a grid line
+    x = await call('grid_add', { origin: [0, 8000], v: { count: 1 } });
+    const w = new ModelWriter(ed.W, ed.api, ed.mid);
+    const { readGrids, toPlan } = await import(path.join(APP, 'model-grids.js'));
+    const lv = OPS.snapshotModel(ed).levels[0];
+    const axis = toPlan(w, lv.id, readGrids(w))[0].axes.find((q) => q.tag === 'A'), gy = axis.a[1];
+    const t = wall(south).t;
+    x = await call('walls_add', { points: [[0, gy - 50 - t / 2], [4000, gy - 50 - t / 2]] });
+    const top = x.v.walls[0];
+    n = ed.changes.length;
+    x = await call('walls_align', { wall: top, face: 'near', grid: axis.tag, lock: true });
+    const nowY = wall(top).a[1];
+    ok(!x.r.isError && x.v.changed && x.v.face === 'left' && x.v.moved_mm === 50 && x.v.locked && Math.abs(nowY + t / 2 - gy) < 0.01 && ed.changes.length === n + 1, 'walls_align: its face moved 50 mm onto the grid line, locked, one undo step', x.text + ' y=' + nowY + ' gy=' + gy);
+    const holds = () => WT.readHolds(new ModelWriter(ed.W, ed.api, ed.mid));
+    ok(holds().length === 1 && holds()[0].wall === top && holds()[0].to.grid === axis.tag && holds()[0].ref === 'left', 'the lock is recorded as Align and lock records it', JSON.stringify(holds()));
+    await call('undo');
+    ok(holds().length === 0 && Math.abs(wall(top).a[1] - (gy - 50 - t / 2)) < 0.01, 'one undo takes back the move and the lock');
+    x = await call('walls_align', { wall: top, face: 'center', to_wall: south, to_face: 'center' });
+    ok(!x.r.isError && !x.v.locked && Math.abs(wall(top).a[1] - wall(south).a[1]) < 0.01, 'onto another wall\'s center line, no lock', x.text);
+    x = await call('walls_align', { wall: top, face: 'near' });
+    ok(x.r.isError && /one reference/.test(x.text), 'no reference: refused', x.text);
+    x = await call('walls_align', { wall: stem, face: 'near', grid: axis.tag });
+    ok(x.r.isError && /not parallel/.test(x.text), 'a wall across the grid line: refused (not parallel)', x.text);
+    x = await call('app_info');
+    ok(x.v.regulations?.addon === 'off', 'app_info says the regulations add-on is off', x.text);
   }
 
   // ============================================================================================ DF.25 assistant tools
@@ -1239,6 +1443,31 @@ export function traceDxf() {
   insert('A-DOOR', 'DOOR36', 1000, 100, 0);
   insert('A-GLAZ', 'WIN48', 6000, 2000, 90);
   line('A-ANNO', 0, -1500, 6000, -1500); line('A-ANNO', 0, -1600, 0, -1400);
+  g(0, 'ENDSEC'); g(0, 'EOF');
+  return out.join('\n') + '\n';
+}
+
+/** A surveyor's drawing in meters on a national grid: lines, a point, an arc, a circle, a bulged polyline, a block with a base point, a text, a layer that is off. */
+export function surveyDxf(E = 530000, N = 180000) {
+  const out = [];
+  const g = (code, v) => out.push(String(code), String(v));
+  const at = (x, y) => { g(10, E + x); g(20, N + y); g(30, 0); };
+  const line = (layer, x1, y1, x2, y2) => { g(0, 'LINE'); g(8, layer); at(x1, y1); g(11, E + x2); g(21, N + y2); g(31, 0); };
+  g(0, 'SECTION'); g(2, 'HEADER'); g(9, '$ACADVER'); g(1, 'AC1015'); g(9, '$INSUNITS'); g(70, 6); g(0, 'ENDSEC');
+  g(0, 'SECTION'); g(2, 'TABLES'); g(0, 'TABLE'); g(2, 'LAYER'); g(70, 1); g(0, 'LAYER'); g(2, 'HIDDEN'); g(70, 0); g(62, -7); g(6, 'CONTINUOUS'); g(0, 'ENDTAB'); g(0, 'ENDSEC');
+  g(0, 'SECTION'); g(2, 'BLOCKS');
+  g(0, 'BLOCK'); g(8, '0'); g(2, 'PEG'); g(70, 0); g(10, 1); g(20, 1); g(30, 0); g(3, 'PEG');
+  g(0, 'LINE'); g(8, '0'); g(10, 1); g(20, 1); g(30, 0); g(11, 2); g(21, 1); g(31, 0);
+  g(0, 'ENDBLK'); g(8, '0');
+  g(0, 'ENDSEC');
+  g(0, 'SECTION'); g(2, 'ENTITIES');
+  line('BOUNDARY', 0, 0, 20, 0); line('BOUNDARY', 20, 0, 20, 15); line('HIDDEN', 0, 30, 5, 30);
+  g(0, 'LWPOLYLINE'); g(8, 'BUILDING'); g(90, 3); g(70, 0); g(10, E); g(20, N + 15); g(10, E); g(20, N + 8); g(42, 1); g(10, E); g(20, N + 4);
+  g(0, 'POINT'); g(8, 'LEVELS'); at(5, 5);
+  g(0, 'ARC'); g(8, 'KERB'); at(40, 0); g(40, 3); g(50, 0); g(51, 90);
+  g(0, 'CIRCLE'); g(8, 'TREES'); at(30, 5); g(40, 2);
+  g(0, 'INSERT'); g(8, 'STATIONS'); g(2, 'PEG'); at(12, 22); g(50, 90);
+  g(0, 'TEXT'); g(8, 'LEVELS'); at(5, 6); g(40, 0.25); g(1, '12.45');
   g(0, 'ENDSEC'); g(0, 'EOF');
   return out.join('\n') + '\n';
 }

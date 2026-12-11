@@ -18,10 +18,10 @@ const ok = (c, m, x) => { if (c) pass++; else { fail++; console.log('  FAIL ' + 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const imp = (p) => import(pathToFileURL(path.join(ROOT, p)).href);
 const { openChannel } = await import(pathToFileURL(CHANNEL_JS).href);
-const H = await imp('public_html/assets/js/host.js');
+const H = await imp('public_html/assets/scripts/host.js');
 const { mountPacks } = await imp('tools/mcp/packs.mjs');
 const { createLiveServer } = await imp('tools/mcp/live-server.mjs');
-const { PACKS } = await imp('public_html/assets/js/skill-packs.js');
+const { PACKS } = await imp('public_html/assets/scripts/skill-packs.js');
 
 const obj = (p = {}, req = []) => ({ type: 'object', properties: p, required: req, additionalProperties: false });
 const T = (name, group, description, extra = {}) => ({ name, group, title: name, description, run: async () => ({ ok: true }), ...extra });

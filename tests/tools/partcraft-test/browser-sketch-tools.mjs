@@ -167,6 +167,11 @@ export async function run(h) {
   await tool('exit-sketch');
   await built();
   ok(h.problems.length === 0, 'sketch tools: no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : ''));
+  await (await import('./browser-sketch-square.mjs')).run(h);   // 0.14 MW.225: Shift for a square
+  await (await import('./browser-typed-size.mjs')).run(h);   // 0.14 MW.164: sums, fractions and units in the dimension box
+  await (await import('./browser-sketch-fillet.mjs')).run(h);   // 0.14 MW.197: fillets on arcs, circles and elliptical arcs
+  await (await import('./browser-sketch-define.mjs')).run(h);   // 0.14 MW.233: Fully define, Perpendicular to a curve, a reference Offset
+  await (await import('./browser-sketch-freehand.mjs')).run(h);   // 0.14 MW.273: a drawn stroke becomes curves
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

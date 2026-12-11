@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * test-analysis.mjs — draft analysis (0.4 P21, analysis.js) against closed forms: a box pulled along +Y (top positive,
+ * test-analysis.mjs — curvature at a point and the curvature maps (MW.261); draft analysis (0.4 P21, analysis.js) against closed forms: a box pulled along +Y (top positive,
  * bottom negative, walls need draft — areas exact), one triangle tilted 3° (positive at a 1° minimum, needs draft at 5°),
  * and a cylinder lying across the pull, where the band within ±m of the side wall is 4m/360 of its side and the rest splits
  * evenly — on the mesh kernel (facet normals) and the exact kernel (OpenCascade's surface normals per corner).
@@ -82,6 +82,157 @@ export async function runAnalysisTests({ ok, section, M, oc }) {
     ok(Math.abs(cv.lim - 0.1) < 0.01 && cv.colors.length === mesh.positions.length, `mean curvature of a sphere r 10: the colour scale reaches full at ${cv.lim.toFixed(4)} 1/mm (1/r = 0.1)`);
     let convex = 0; for (let k = 0; k < cv.colors.length; k += 3) if (cv.colors[k] === 1 && cv.colors[k + 2] < 0.5) convex++;
     ok(convex > 0.5 * cv.colors.length / 3, 'and it is coloured convex (red) over most of it');
+  }
+
+  section('curvature at a point and the Gaussian, largest and smallest maps (analysis-point.js, 0.14 MW.261)');
+  {
+    const AP = await import(DEV + 'analysis-point.js');
+    const shape = (fields) => { const part = P.newPart('A'); P.addFeature(part, 'shape', { plane: { kind: 'base', name: 'top' }, ...fields }); return part; };
+    const parts = {
+      box: shape({ kind: 'box', length: 40, width: 30, height: 20 }),
+      cyl: shape({ kind: 'cylinder', diameter: 20, height: 30 }),
+      sph: shape({ kind: 'sphere', diameter: 10 }),
+      tor: shape({ kind: 'torus', diameter: 30, diameter2: 6 }),
+    };
+    parts.tube = shape({ kind: 'tube', diameter: 20, wall: 5, height: 10 });
+    // the exact kernel does not build ready shapes: the same bodies drawn and extruded or revolved
+    const extruded = (draw, depth) => { const part = P.newPart('A'); const sk = S.newSketch(); draw(sk); const f = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: sk }); P.addFeature(part, 'extrude', { sketch: f.id, depth }); return part; };
+    const turned = (draw) => { const part = P.newPart('A'); const sk = S.newSketch(); S.addLine(sk, [0, -25], [0, 25], { construction: true }); draw(sk); const f = P.addFeature(part, 'sketch', { plane: front, sketch: sk }); P.addFeature(part, 'revolve', { sketch: f.id }); return part; };
+    const drawn = {
+      box: extruded((sk) => S.addRect(sk, [-20, -15], [20, 15]), 20),
+      cyl: extruded((sk) => S.addCircle(sk, [0, 0], 10), 30),
+      sph: turned((sk) => { S.addArc(sk, [0, 0], [0, -5], [0, 5]); S.addLine(sk, [0, 5], [0, -5]); }),
+      tor: turned((sk) => S.addCircle(sk, [15, 0], 3)),
+      tube: extruded((sk) => { S.addCircle(sk, [0, 0], 10); S.addCircle(sk, [0, 0], 5); }, 10),
+    };
+    const built = (p, r) => { if (!r.mesh || [...r.results.values()].some((x) => x.status === 'error')) throw new Error('did not build: ' + JSON.stringify([...r.results.values()])); return r; };
+    const kernels = [['mesh kernel', (p) => built(p, K.regenerate(p, M)), parts, (p) => { p.features[0].diameter = 30; }]];
+    if (oc) kernels.push(['exact kernel', (p) => built(p, B.regenerateBrep(p, oc)), drawn, (p) => { p.features[0].sketch.entities.find((e) => e.type === 'circle').r = 15; }]);
+    const near = (a, b, tol) => Math.abs(a - b) <= tol;
+    const centroid = (m, t) => [0, 1, 2].map((a) => (m.positions[m.indices[t * 3] * 3 + a] + m.positions[m.indices[t * 3 + 1] * 3 + a] + m.positions[m.indices[t * 3 + 2] * 3 + a]) / 3);
+    /** A triangle whose centre suits the picker best (smallest score), with its face record. */
+    const hit = (r, score) => {
+      let best = 0, bs = Infinity;
+      for (let t = 0; t < r.mesh.indices.length / 3; t++) { const s = score(centroid(r.mesh, t)); if (s < bs) { bs = s; best = t; } }
+      return { src: { mesh: r.mesh, face: r.faces[r.mesh.triFace[best]], tri: best }, fit: { mesh: r.mesh, tri: best }, p: centroid(r.mesh, best) };
+    };
+    const C3 = { concave: [0, 0, 1], flat: [1, 1, 1], convex: [1, 0, 0] };
+    for (const [label, build, set, widen] of kernels) {
+      const box = build(set.box), cyl = build(set.cyl), sph = build(set.sph), tor = build(set.tor);
+      const ymid = (() => { const b = cyl.stats.bbox; return (b.min[1] + b.max[1]) / 2; })();
+      const flatTop = hit(box, (c) => -c[1]);
+      const pe = AP.curvatureAt(flatTop.src, flatTop.p), pm = AP.curvatureAt(flatTop.fit, flatTop.p);
+      ok(pe.exact && pe.k1 === 0 && pe.k2 === 0 && pe.gauss === 0 && !pe.dir1 && !pm.exact && pm.k1 === 0 && pm.k2 === 0, `${label}: a flat face reads zero, from the face and from the mesh`);
+
+      const wall = hit(cyl, (c) => Math.abs(Math.hypot(c[0], c[2]) - 10) + Math.abs(c[1] - ymid) * 1e-3 + (c[0] < 0 ? 1 : 0));
+      const ce = AP.curvatureAt(wall.src, wall.p), cm = AP.curvatureAt(wall.fit, wall.p);
+      ok(ce.exact && near(ce.k1, 0.1, 1e-12) && ce.k2 === 0 && near(ce.mean, 0.05, 1e-12) && ce.gauss === 0 && near(ce.r1, 10, 1e-9) && ce.r2 === Infinity, `${label}: a cylinder 20 across, from the face: largest ${ce.k1} (radius ${ce.r1}), smallest ${ce.k2}, mean ${ce.mean}, Gaussian ${ce.gauss}`);
+      ok(Math.abs(ce.dir1[1]) < 1e-9 && Math.abs(Math.abs(ce.dir2[1]) - 1) < 1e-9, `${label}: its directions run round and along`);
+      ok(!cm.exact && near(cm.k1, 0.1, 0.005) && near(cm.k2, 0, 0.005) && Math.abs(cm.dir1[1]) < 0.05 && Math.abs(cm.dir2[1]) > 0.99, `${label}: the same wall from the mesh, within 5 % (${cm.k1.toFixed(5)}, ${cm.k2.toFixed(5)})`);
+
+      const ball = hit(sph, (c) => Math.hypot(c[0] - 3, c[2] - 3));
+      const se = AP.curvatureAt(ball.src, ball.p), sm = AP.curvatureAt(ball.fit, ball.p);
+      ok(se.exact && near(se.k1, 0.2, 1e-12) && near(se.k2, 0.2, 1e-12) && near(se.gauss, 0.04, 1e-12) && !se.dir1, `${label}: a sphere 10 across, from the face: ${se.k1} and ${se.k2}, Gaussian ${se.gauss.toFixed(6)}`);
+      ok(!sm.exact && near(sm.k1, 0.2, 0.01) && near(sm.k2, 0.2, 0.01), `${label}: the same sphere from the mesh, within 5 % (${sm.k1.toFixed(5)}, ${sm.k2.toFixed(5)})`);
+
+      const bb = tor.stats.bbox, mid = [0, 1, 2].map((a) => (bb.min[a] + bb.max[a]) / 2);
+      for (const [side, rho, k2] of [['outer', 18, 1 / 18], ['inner', 12, -1 / 12]]) {
+        const h = hit(tor, (c) => Math.hypot(c[0] - mid[0] - rho, c[1] - mid[1], c[2] - mid[2]));
+        const e = AP.curvatureAt(h.src, h.p), m = AP.curvatureAt(h.fit, h.p), big = 1 / 3;
+        // a little off the equator: the ring's curvature is cos φ / (R + r cos φ), so within 2 % of its value there
+        ok(e.exact && near(e.k1, big, 1e-9) && near(e.k2, k2, Math.abs(k2) * 0.02) && Math.sign(e.gauss) === Math.sign(k2), `${label}: a torus, ${side} side, from the face: ${e.k1.toFixed(5)} and ${e.k2.toFixed(5)}, Gaussian ${e.gauss.toFixed(5)}`);
+        ok(!m.exact && near(m.k1, e.k1, 0.05 * big) && near(m.k2, e.k2, 0.05 * Math.abs(e.k2)) && Math.sign(m.gauss) === Math.sign(k2), `${label}: the same spot from the mesh, within 5 % (${m.k1.toFixed(5)}, ${m.k2.toFixed(5)})`);
+      }
+
+      // the sign rule: the wall of a hole is concave
+      const tube = build(set.tube), bore = hit(tube, (c) => Math.abs(Math.hypot(c[0], c[2]) - 5) + (c[0] < 0 ? 1 : 0));
+      const he = AP.curvatureAt(bore.src, bore.p), hm = AP.curvatureAt(bore.fit, bore.p);
+      ok(he.exact && he.k1 === 0 && near(he.k2, -0.2, 1e-12) && near(hm.k2, -0.2, 0.01), `${label}: the wall of a 10 mm hole is concave: ${he.k1} and ${he.k2} (mesh ${hm.k2.toFixed(5)})`);
+
+      // the maps
+      for (const [kind, lo, hi] of [['gauss', -1 / 36, 1 / 54], ['k1', 1 / 3, 1 / 3], ['k2', -1 / 12, 1 / 18]]) {
+        const r = AP.curvatureMapColors(tor.mesh, tor.faces, kind, C3);
+        ok(r.colors.length === tor.mesh.indices.length * 3 && near(r.min, lo, Math.abs(lo) * 0.02) && near(r.max, hi, Math.abs(hi) * 0.02) && r.lim > 0 && r.lim <= Math.max(Math.abs(lo), Math.abs(hi)) * 1.02, `${label}: the ${kind} map of a torus: ${tor.mesh.indices.length / 3} triangles, range ${r.min.toFixed(5)} … ${r.max.toFixed(5)}, full colour at ${r.lim.toFixed(5)}`);
+      }
+      const g = AP.curvatureMapColors(tor.mesh, tor.faces, 'gauss', C3);
+      let red = 0, blue = 0; for (let k = 0; k < g.colors.length; k += 3) { if (g.colors[k] === 1 && g.colors[k + 2] < 0.7) red++; if (g.colors[k + 2] === 1 && g.colors[k] < 0.7) blue++; }
+      ok(red > 0 && blue > 0, `${label}: the torus shows both colours (${red} positive, ${blue} saddle corners)`);
+      const flatMap = AP.curvatureMapColors(cyl.mesh, cyl.faces, 'gauss', C3);
+      ok(flatMap.lim === 0 && flatMap.min === 0 && flatMap.max === 0 && flatMap.colors.every((x) => x === 1), `${label}: a cylinder has no Gaussian curvature anywhere on its faces`);
+
+      // a kept point follows its face when the size changes
+      const bigger = structuredClone(set.cyl); widen(bigger);
+      const next = build(bigger), name = wall.src.face.name;
+      const at = AP.nearestOnMesh(next.mesh, ce.point, next.faces, name);
+      const again = AP.curvatureAt({ mesh: next.mesh, face: next.faces[next.mesh.triFace[at.tri]], tri: at.tri }, at.point);
+      ok(!!name && again.exact && near(again.k1, 1 / 15, 1e-12), `${label}: after the diameter changes to 30 the kept point reads ${again.k1.toFixed(6)}`);
+      ok(AP.nearestOnMesh(next.mesh, ce.point, next.faces, 'no such face') === null, `${label}: a face that is gone is not found`);
+    }
+
+    // surfaces read from their derivatives: a swept ellipse, a turned ellipse, a rational B-spline quarter cylinder
+    if (oc) {
+      const [, build] = kernels[1];
+      const sweptE = build(extruded((sk) => S.addEllipse(sk, [0, 0], [20, 0], 10), 8));
+      for (const [at, want] of [[[20, 0], 20 / 100], [[0, 10], 10 / 400]]) {
+        const h = hit(sweptE, (c) => Math.hypot(c[0] - at[0], Math.abs(c[2]) - at[1]) + Math.abs(c[1] - 4) * 0.2), e = AP.curvatureAt(h.src, h.p);
+        ok(e.exact && near(e.k1, want, want * 0.02) && e.k2 === 0, `a swept ellipse 20 by 10 (${h.src.face.surf?.type}): ${e.k1.toFixed(5)} beside ${want.toFixed(5)}`);
+      }
+      const turnedE = build(turned((sk) => S.addEllipse(sk, [30, 0], [36, 0], 3)));
+      const h = hit(turnedE, (c) => Math.hypot(Math.hypot(c[0], c[2]) - 36, c[1])), e = AP.curvatureAt(h.src, h.p);
+      ok(e.exact && near(e.k1, 6 / 9, 6 / 9 * 0.02) && near(e.k2, 1 / 36, 0.001), `a turned ellipse (${h.src.face.surf?.type}): ${e.k1.toFixed(5)} and ${e.k2.toFixed(5)}`);
+    }
+    {
+      const w = Math.SQRT1_2, surf = { type: 'bspline', ud: 2, vd: 1, nu: 3, nv: 2, uk: [0, 0, 0, 1, 1, 1], vk: [0, 0, 1, 1], range: [0, 1, 0, 1],
+        P: [10, 0, 0, 10, 0, 20, 10, 10, 0, 10, 10, 20, 0, 10, 0, 0, 10, 20], W: [1, 1, w, w, 1, 1] };
+      const a = 10 * Math.cos(0.7), b = 10 * Math.sin(0.7), c = 10 * Math.cos(0.8), d = 10 * Math.sin(0.8);
+      const mesh = { positions: Float64Array.from([a, b, 8, c, d, 8, a, b, 12]), indices: Uint32Array.from([0, 1, 2]) };
+      const e = AP.curvatureAt({ mesh, face: { type: 'spline', surf }, tri: 0 }, [(a + c + a) / 3, (b + d + b) / 3, 28 / 3]);
+      ok(e.exact && near(e.k1, 0.1, 1e-9) && near(e.k2, 0, 1e-12) && Math.abs(e.dir1[2]) < 1e-9, `a B-spline quarter cylinder r 10: ${e.k1.toFixed(12)} and ${e.k2}`);
+    }
+  }
+
+  section('curvature hairs (analysis.js, 0.14 MW.528)');
+  {
+    // a tube r 10, 40 long along Y, 8 rows × 64 around: outward (or flipped inward) facets
+    const tube = (r, flip, rows = 8, seg = 64, len = 40) => {
+      const pos = [], idx = [];
+      for (let i = 0; i <= rows; i++) for (let k = 0; k < seg; k++) { const a = 2 * Math.PI * k / seg; pos.push(r * Math.cos(a), len * i / rows, r * Math.sin(a)); }
+      for (let i = 0; i < rows; i++) for (let k = 0; k < seg; k++) {
+        const a = i * seg + k, b = i * seg + (k + 1) % seg, c = (i + 1) * seg + k, d = (i + 1) * seg + (k + 1) % seg;
+        // outward: x × y gives the normal for (a, c, b)? the winding is checked against the radial direction below
+        idx.push(...(flip ? [a, b, c, b, d, c] : [a, c, b, b, c, d]));
+      }
+      return { positions: Float64Array.from(pos), indices: Uint32Array.from(idx) };
+    };
+    const outward = (mesh, h) => { let n = 0, o = 0; for (let i = 0; i < h.count; i++) { const dx = h.ends[i * 3] - h.feet[i * 3], dz = h.ends[i * 3 + 2] - h.feet[i * 3 + 2], fx = h.feet[i * 3], fz = h.feet[i * 3 + 2]; if (Math.hypot(dx, dz) > 1e-9) { n++; if (dx * fx + dz * fz > 0) o++; } } return { n, o }; };
+    let m = tube(10, false);
+    // find the winding that faces out: the first facet's normal against its radial direction
+    const faceOut = (mm) => { const P = mm.positions, I = mm.indices, a = I[0] * 3, b = I[1] * 3, c = I[2] * 3; const u = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], v = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]]; const nx = u[1] * v[2] - u[2] * v[1], nz = u[0] * v[1] - u[1] * v[0]; return nx * P[a] + nz * P[a + 2] > 0; };
+    if (!faceOut(m)) m = tube(10, true);
+    const h = AN.curvatureHairs(m, { spacing: 4, scale: 100, measure: 'mean' });
+    const lens = []; for (let i = 0; i < h.count; i++) lens.push(Math.hypot(h.ends[i * 3] - h.feet[i * 3], h.ends[i * 3 + 1] - h.feet[i * 3 + 1], h.ends[i * 3 + 2] - h.feet[i * 3 + 2]));
+    const mid = lens.filter((x) => x > 0); mid.sort((x, y) => x - y);
+    const med = mid[Math.floor(mid.length / 2)];
+    ok(h.count > 20 && Math.abs(med - 100 / 20) < 0.5, `a tube r 10: mean hair length is scale / (2r) = 5 (median ${med?.toFixed(3)}, ${h.count} hairs)`);
+    const og = outward(m, h);
+    ok(og.n > 20 && og.o === og.n, `on the outside of a tube every hair points out (${og.o} of ${og.n})`);
+    ok(Math.abs(h.radius - 10) < 0.8, `the largest bending found reads as a radius of about 10 mm (${h.radius.toFixed(3)})`);
+    const hi = AN.curvatureHairs(tube(10, !faceOut(tube(10, false))), { spacing: 4, scale: 100 });
+    const oi = outward(null, hi);
+    ok(oi.n > 20 && oi.o === oi.n, `on the inside of a tube (the part's material outside it) every hair points into the material, away from the axis (${oi.o} of ${oi.n})`);
+    // a plane: every hair zero
+    const pp = [], pi = []; for (let y = 0; y <= 8; y++) for (let x = 0; x <= 8; x++) pp.push(x * 5, y * 5, 0); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const a = y * 9 + x; pi.push(a, a + 1, a + 9, a + 1, a + 10, a + 9); }
+    const pl = AN.curvatureHairs({ positions: Float64Array.from(pp), indices: Uint32Array.from(pi) }, { spacing: 5, scale: 100 });
+    let zmax = 0; for (let i = 0; i < pl.count * 3; i++) zmax = Math.max(zmax, Math.abs(pl.ends[i] - pl.feet[i]));
+    ok(pl.count > 10 && zmax < 1e-9, `on a plane every hair is zero (${pl.count} feet, longest ${zmax})`);
+    // the cap, and spacing halved ≈ four times the hairs
+    const capped = AN.curvatureHairs(m, { spacing: 0.5, scale: 'auto', maxCount: 300 });
+    ok(capped.count <= 300 && capped.thinned && capped.spacing > 0.5, `the count cap holds: ${capped.count} hairs, grid thinned to ${capped.spacing.toFixed(2)}`);
+    const c1 = AN.curvatureHairs(pl.count ? { positions: Float64Array.from(pp), indices: Uint32Array.from(pi) } : m, { spacing: 4 }).count, c2 = AN.curvatureHairs({ positions: Float64Array.from(pp), indices: Uint32Array.from(pi) }, { spacing: 2 }).count;
+    ok(c2 / c1 > 3 && c2 / c1 < 5, `spacing halved gives about four times the hairs (${c1} → ${c2})`);
+    // auto scale: the typical longest hair is 8% of the part's size
+    const au = AN.curvatureHairs(m, { spacing: 4 });
+    ok(Math.abs(au.scale * (1 / 20) - 0.08 * au.diag) < 0.1 * 0.08 * au.diag, `auto scale reaches ${au.scale.toFixed(2)} mm of hair per 1/mm`);
   }
 }
 

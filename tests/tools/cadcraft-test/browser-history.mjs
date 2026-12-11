@@ -138,11 +138,20 @@ try {
   const px = await markPixels(page);
   ok(px.green > 20 && px.red > 20 && px.orange > 20, 'the drawing shows added in green, removed in red, changed in orange', JSON.stringify(px));
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'history-compare.png') });
+  // MW.230: clouds round what this compare found, and one Undo
+  const beforeClouds = await count(page);
+  await page.evaluate(() => document.querySelector('.nh-offer')?.remove());   // the new-here offer sits over the panel's foot
+  await page.click('[data-hist-clouds]');
+  await settle(page, 400);
+  const made = (await count(page)) - beforeClouds;
+  ok(made > 0 && (await page.evaluate(() => window.cadcraft.doc.all().filter((e) => e.layer === 'REV-CLOUD').length)) === made, 'Clouds round changes draws clouds on REV-CLOUD from a History compare', String(made));
+  await page.evaluate(() => window.cadcraft.doc.undo());
+  ok((await count(page)) === beforeClouds, 'one Undo takes them all away');
   await page.uncheck('.cc-hist-show input');
   await settle(page, 300);
   ok((await markPixels(page)).green === 0, 'Show on the drawing off clears the colours');
   await page.check('.cc-hist-show input');
-  await page.click('.cc-hist-result .btn-line');
+  await page.click('.cc-hist-result button:has-text("Clear the")');
   await settle(page, 300);
   ok(!(await page.$('.cc-hist-result')) && (await markPixels(page)).red === 0, 'Clear the colours takes the result away');
   // compare two copies

@@ -248,14 +248,14 @@ export function createOpenSolvers(host) {
 
   // ------------------------------------------------------------------------------------------ DOM
   function render() { if (!pane) return; try { draw(); } catch (e) { pane.textContent = String((e && e.message) || e); } }
-  function mount(el) { pane = el; if (pane.ownerDocument && !pane.ownerDocument.querySelector('style[data-osc-style]')) { const st = pane.ownerDocument.createElement('style'); st.setAttribute('data-osc-style', ''); st.textContent = CSS; pane.ownerDocument.head.append(st); } render(); }
+  function mount(el) { pane = el; pane.setAttribute('data-helper', ''); if (pane.ownerDocument && !pane.ownerDocument.querySelector('style[data-osc-style]')) { const st = pane.ownerDocument.createElement('style'); st.setAttribute('data-osc-style', ''); st.textContent = CSS; pane.ownerDocument.head.append(st); } render(); }
   function draw() {
     const d = pane.ownerDocument, s = get();
     const el = (tag, props = {}, ...kids) => { const n = d.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k === 'data') for (const [a, b] of Object.entries(v)) n.dataset[a] = b; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (k.startsWith('data-') || k.startsWith('aria-')) n.setAttribute(k, v); else if (k === 'class') n.className = v; else if (v !== undefined && v !== false) n[k] = v; } for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c.nodeType ? c : d.createTextNode(String(c))); return n; };
-    const btn = (label, act, fn, extra = {}) => el('button', { type: 'button', class: 'pc-btn', textContent: label, data: { oscAct: act }, disabled: S.busy || extra.disabled, onclick: fn });
-    const num = (value, on, attrs = {}) => { const i = el('input', { type: 'number', value: value === null || value === undefined ? '' : String(value), step: 'any', ...attrs }); i.addEventListener('change', () => { const v = i.value === '' ? null : Number(i.value); on(Number.isFinite(v) ? v : null); }); return i; };
+    const btn = (label, act, fn, extra = {}) => el('button', { type: 'button', class: 'btn-line btn-xs-cc', textContent: label, data: { oscAct: act }, disabled: S.busy || extra.disabled, onclick: fn });
+    const num = (value, on, attrs = {}) => { const i = el('input', { type: 'number', class: 'field-cc', value: value === null || value === undefined ? '' : String(value), step: 'any', ...attrs }); i.addEventListener('change', () => { const v = i.value === '' ? null : Number(i.value); on(Number.isFinite(v) ? v : null); }); return i; };
     const row = (k, ...v) => [el('span', { class: 'k', textContent: k }), el('span', {}, ...v)];
-    const sel = (opts, value, on, attrs = {}) => { const x = el('select', attrs); for (const [v, label] of opts) x.append(el('option', { value: v, textContent: label, selected: String(v) === String(value) })); x.addEventListener('change', () => on(x.value)); return x; };
+    const sel = (opts, value, on, attrs = {}) => { const x = el('select', { class: 'field-cc', ...attrs }); for (const [v, label] of opts) x.append(el('option', { value: v, textContent: label, selected: String(v) === String(value) })); x.addEventListener('change', () => on(x.value)); return x; };
     const field = (path, value, attrs = {}, nullable = false) => num(value, (v) => (v !== null || nullable) && app.set(path, v), { 'data-osc-set': path, ...attrs });
     const check = (path, value) => { const i = el('input', { type: 'checkbox', checked: !!value, 'data-osc-set': path }); i.addEventListener('change', () => app.set(path, i.checked)); return i; };
     const dirSel = (path, value) => sel(DIR_NAMES.map((n, i) => [i, n]), value, (v) => app.set(path, Number(v)), { 'data-osc-set': path });

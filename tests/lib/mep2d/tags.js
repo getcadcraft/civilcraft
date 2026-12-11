@@ -53,7 +53,7 @@ export function schedule(items) {
   return [...by.values()].sort((a, b) => cmp(a.name, b.name) || cmp(a.size, b.size) || cmp(a.svc, b.svc));
 }
 export const scheduleRows = (rows, head) => [head, ...rows.map((r) => [r.name, r.size || '-', r.svc || '-', String(r.n)])];
-export const scheduleCsv = (rows, head) => scheduleRows(rows, head).map((r) => r.map((c) => { let s = String(c ?? ''); if (/^[=+\-@]/.test(s) && s !== '-') s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\r\n') + '\r\n';
+export const scheduleCsv = (rows, head) => scheduleRows(rows, head).map((r) => r.map((c) => { let s = String(c ?? ''); if (/^[=+\-@\t\r]/.test(s) && s !== '-') s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\r\n') + '\r\n';
 
 const approxWidth = (s, h) => String(s).length * h * 0.72;
 

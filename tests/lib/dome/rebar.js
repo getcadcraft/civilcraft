@@ -538,7 +538,7 @@ export function rebar(d, built, inp, spec = null, opt = {}) {
 
 /** The bar schedule as CSV text. t = the host's translator; V(v, unit) → [number, unit] in the system asked (report.js style). */
 export function barScheduleCsv(rb, t = (k) => k, system = 'metric', shown = (v, u) => ({ value: v, unit: u })) {
-  const cell = (x) => { let s = String(x ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const cell = (x) => { let s = String(x ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const line = (...c) => c.map(cell).join(',');
   const n = (x, dp = 2) => (Number.isFinite(x) ? String(Number(x.toFixed(dp))) : '');
   const sz = (mm) => { const x = shown(mm, 'mm', system); return n(x.value, system === 'imperial' ? 3 : 1) + ' ' + x.unit; };

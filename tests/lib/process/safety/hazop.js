@@ -248,7 +248,7 @@ export function report(h, { today = '', title = '' } = {}) {
   };
 }
 const COLS = ['Node', 'Row', 'Guide word', 'Parameter', 'Deviation', 'Causes', 'Consequences', 'Safeguards', 'S', 'L', 'Risk', 'Recommendations', 'Status', 'Drafted by'];
-const cell = (s) => { let t = String(s ?? ''); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };   // spreadsheet formula injection guarded
+const cell = (s) => { let t = String(s ?? ''); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };   // spreadsheet formula injection guarded
 export function toSheets(rep) {
   const rows = [COLS];
   for (const n of rep.nodes) for (const r of n.rows) rows.push([n.id + ' ' + n.name, r.id, GW[r.guideword]?.name || '', r.parameter, r.deviation, r.causes.join('; '), r.consequences.join('; '), r.safeguards.join('; '), r.S ?? '', r.L ?? '', r.risk || '',

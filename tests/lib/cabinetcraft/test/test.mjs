@@ -29,7 +29,7 @@ globalThis.__ccTest = { ok, section, near, mine, app, ADDON, APP, ROOT, EN, VERB
 
 // the engine tests (t-*.mjs, the same in every app's folder), then the tests of THIS app's host adapter (h-<slug>.mjs: sync.mjs copies the one for this app)
 const hostTests = fs.readdirSync(HERE).filter((f) => /^h-[a-z]+\.mjs$/.test(f)).map((f) => f.slice(0, -4));
-for (const part of ['layout', 'room', 'corner', 'angled', 'drill', 'build', 'edit', 'sheets', 'estimate', 'checks', 'drawings', 'viewport', 'nest', 'elements', 'fromroom', 'cadents', 'lang', ...hostTests]) {
+for (const part of ['layout', 'room', 'corner', 'angled', 'drill', 'build', 'edit', 'sheets', 'estimate', 'cutouts', 'checks', 'drawings', 'viewport', 'nest', 'elements', 'fromroom', 'cadents', 'lang', ...hostTests]) {
   if (only && only !== part && !(only === 'addon' && part === 'h-part') && only !== part.replace(/^h-/, '')) continue;
   const f = part.startsWith('h-') ? part + '.mjs' : 't-' + part + '.mjs';
   if (!fs.existsSync(path.join(HERE, f))) continue;

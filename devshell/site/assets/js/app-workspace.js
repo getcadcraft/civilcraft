@@ -319,7 +319,7 @@ export function mountWorkspaces(A0) {
   const built = (id, block) => (A.tool ? A.tool(id, block).built !== false : true);
   function explain(label, reason) {
     const dlg = el('dialog', { className: 'ws-dialog ws-explain', 'aria-label': label }, el('h2', {}, label), el('p', {}, reason || T('shell.ws.ready')),
-      el('div', { className: 'ws-dialog-actions' }, btn(T('shell.ws.close'), { 'data-ws-dismiss': '' })));
+      el('div', { className: 'ws-dialog-actions' }, btn(T('shell.ws.close'), { 'data-ws-dismiss': '', className: 'btn-line btn-sm-cc' })));
     document.body.append(dlg); dlg.addEventListener('close', () => dlg.remove()); dlg.showModal();
   }
   function runTool(id, block, b) {
@@ -463,7 +463,8 @@ export function mountWorkspaces(A0) {
       seen.add(t.label.toLowerCase());
       rows.push(row({ 'data-ws-file-action': id }, t.icon, t.label, keyOf('file.' + id) || keyOf(id), !a.enabled, a.reason, id));
     }
-    const more = (I?.commands || []).filter((c) => c.group === 'file').map((c) => [c.id, regTool(c.id)]).filter(([, t]) => t.built && !seen.has(t.label.toLowerCase()));
+    const more = (I?.commands || []).filter((c) => c.group === 'file').map((c) => [c.id, regTool(c.id)]).filter(([, t]) => t.built && !seen.has(t.label.toLowerCase()))
+      .sort((x, y) => (x[0] === 'file.close') - (y[0] === 'file.close'));   // Close is the last line of the File menu in every app (the owner, 2026-12-09); the rest keep the registry's order
     if (more.length && rows.length) rows.push(el('div', { className: 'ws-file-sep', role: 'separator' }));
     for (const [id, t] of more) { const w = I.why ? I.why(id) : ''; rows.push(row({ 'data-ws-file-cmd': id }, t.icon, t.label, keyOf(id), !!w, w, id)); }
     const box = el('div', { className: 'ws-file-menu', role: 'menu', 'aria-label': T('shell.ws.file') }, rows);
@@ -527,10 +528,22 @@ export function mountWorkspaces(A0) {
     const pals = (a) => addonPalsOf(a.id);   // 0.12 CL.9 (lab): the palettes an add-on made through api.ui.palette, listed under it
     const hasPanel = (a) => !!document.querySelector('[data-addon-section^="' + a.id + ':"]') || pals(a).length > 0;
     const rows = [];
+    // A window that hosts several apps (SuperCad Studio) lists the add-ons of ALL of them here, the account's own included (owner 2026-12-10: "my Studio add-ons should be
+    // available to me in SuperCad"): the adapter's `addons()` → [{ id, name, state: 'on' | 'off' | 'waiting', hint }] in its own words, `addonRun(id)` acts on a pick.
+    // Without the hook the menu is this app's own loader, as before.
+    let hosted = null; try { hosted = typeof A.addons === 'function' ? A.addons() : null; } catch (err) { hosted = null; }
+    if (Array.isArray(hosted)) {
+      const part = (st) => hosted.filter((a) => a && a.state === st).sort((x, y) => String(x.name).localeCompare(String(y.name)));
+      const hOn = part('on'), hWait = part('waiting'), hOff = part('off');
+      if (hOn.length || hWait.length) rows.push(head(W('shell.ws.addons.on', 'On')), ...[...hOn, ...hWait].map((a) => row({ 'data-ws-addon-host': a.id }, 'bi-puzzle', String(a.name), a.hint ? String(a.hint) : null)));
+      if (hOff.length) rows.push(head(W('shell.ws.addons.off', 'Off')), ...hOff.map((a) => row({ 'data-ws-addon-host': a.id }, 'bi-puzzle', String(a.name), a.hint ? String(a.hint) : W('shell.ws.addons.switchon', 'Switch on'))));
+      if (!hOn.length && !hWait.length && !hOff.length) rows.push(el('p', { className: 'ws-addons-none' }, W('shell.ws.addons.none', 'No add-ons on your list yet. Add them from the Library.')));
+    } else {
     if (on.length) rows.push(head(W('shell.ws.addons.on', 'On')), ...on.flatMap((a) => [row({ 'data-ws-addon': a.id }, 'bi-puzzle', a.name, hasPanel(a) ? W('shell.ws.addons.show', 'Show panel') : W('shell.ws.addons.nopanel', 'On, no panel')),
       ...pals(a).map((p) => row({ 'data-ws-addon-pal': p.full }, /^bi-[a-z0-9-]+$/.test(p.icon) ? p.icon : 'bi-window-stack', p.title, W('shell.ws.addons.showpal', 'Show')))]));
     if (off.length) rows.push(head(W('shell.ws.addons.off', 'Off')), ...off.map((a) => row({ 'data-ws-addon': a.id, 'data-ws-addon-off': '' }, 'bi-puzzle', a.name, W('shell.ws.addons.switchon', 'Switch on'))));
     if (!all.length) rows.push(el('p', { className: 'ws-addons-none' }, W('shell.ws.addons.none', 'No add-ons on your list yet. Add them from the Library.')));
+    }
     rows.push(el('div', { className: 'ws-file-sep', role: 'separator' }));
     if (lib) rows.push(row({ 'data-ws-addons-go': 'library' }, 'bi-box-arrow-up-right', W('shell.ws.addons.library', 'Browse the Library…')));
     rows.push(row({ 'data-ws-addons-go': 'manage' }, 'bi-gear', W('shell.ws.addons.manage', 'Manage add-ons…')));
@@ -560,6 +573,7 @@ export function mountWorkspaces(A0) {
         }, 150);
         return;
       }
+      if (m.dataset.wsAddonHost) { try { await A.addonRun?.(m.dataset.wsAddonHost); } catch (err) { /* the adapter says what went wrong in its own status line */ } return; }
       if (m.dataset.wsAddonPal) { if (!showAddonPalette(m.dataset.wsAddonPal)) say(W('shell.ws.addons.nopanel.say', '{name} is on. It has no panel of its own.', { name: m.querySelector('.ws-file-label').textContent }), true); return; }
       const id = m.dataset.wsAddon, name = m.querySelector('.ws-file-label').textContent;
       if (m.hasAttribute('data-ws-addon-off')) {
@@ -953,7 +967,7 @@ export function mountWorkspaces(A0) {
     if (slots.panel) for (const k of kids) move(k, slots.panel); else for (const k of kids) k.classList.add('ws-hide');
     host.append(palettes); host.classList.add('ws-panel-host');
     if (away) { const g = other.querySelector(':scope > .shell-grip'); if (g) g.after(away); else other.prepend(away); }
-    P.palettes = { el: palettes, away, host, slots, lower, tabs: palettes, hints, kids, upper: null, upperName: null, rail: null, label, dom, stackOf, secs,
+    P.palettes = { el: palettes, away, host, slots, lower, tabs: palettes, hints, kids, upper: null, upperName: null, rail: null, label, dom, stackOf, secs, stackNames: o.stacks,
       name: o.stacks.map((s) => label(s[0])).join(' · ') };
     for (const s of o.stacks) showLower(s[0]);
     for (const n of [palettes, away].filter(Boolean)) for (const [type, fn, capture] of listeners) n.addEventListener(type, (e) => { if (n.ownerDocument !== document) fn(e); }, capture);
@@ -1009,10 +1023,34 @@ export function mountWorkspaces(A0) {
       Q.kids.push(k);
       if (Q.slots.panel) move(k, Q.slots.panel); else k.classList.add('ws-hide');
     }
+    hollowShells(Q);
     const g = Q.host.querySelector('.shell-grip-name');   // the shell adds the grip; it may come after the layout mounts
-    if (g && Q.name) { if (!g.dataset.wsName) g.dataset.wsName = g.textContent; if (g.textContent !== Q.name) g.textContent = Q.name; }
+    const name = panelTitle(Q);
+    if (g && name) { if (!g.dataset.wsName) g.dataset.wsName = g.textContent; if (g.textContent !== name) g.textContent = name; }
     namePanels(Q.host);
   }
+  /** 2026-12-06 (FX.844): a palette with nothing in it (its content was moved to another panel or window, or never came) is not drawn and keeps no height; the split
+   *  beside it goes too. Looked at on every refresh, so it comes back the moment something is put in it. */
+  const hollow = (n) => !n || (!n.textContent.trim() && !n.querySelector('input, select, textarea, button, canvas, img, svg, table, details, video, iframe, [data-props]:not(:empty)'));
+  function hollowShells(Q) {
+    if (Q.rail) return;
+    const secs = Q.secs ? Q.secs.filter((x) => x.parentNode === Q.el) : [Q.upper, Q.el.querySelector(':scope > .ws-browser')].filter(Boolean);
+    const bodies = (sec) => [...sec.querySelectorAll('.ws-palette-scroll')].filter((x) => !x.classList.contains('ws-model-slot'));
+    const own = (sec) => !sec.querySelector('.ws-model-slot');   // the panel's own content tab is never judged empty
+    let shown = 0;
+    for (const sec of secs) { const empty = secs.length > 1 && own(sec) && bodies(sec).length > 0 && bodies(sec).every(hollow); sec.hidden = empty; if (!empty) shown++; }
+    const split = Q.el.querySelector(':scope > .ws-hsplit');
+    if (split) split.hidden = shown < 2;
+    Q.el.classList.toggle('ws-one', shown < 2);
+  }
+  /** What the panel's caption says: the palettes drawn in it now (the first tab of each section), not the ones the layout names. */
+  function panelTitle(Q) {
+    if (A.panelNames?.stack) return A.panelNames.stack;
+    if (Q.stackNames) { const names = Q.stackNames.map((st, i) => (Q.secs[i].parentNode === Q.el && !Q.secs[i].hidden ? label0(Q, st[0]) : null)).filter(Boolean); return names.join(' \u00b7 ') || Q.name; }
+    const parts = [Q.upper && !Q.upper.hidden && Q.upperName ? Q.label(Q.upperName) : null, Q.lower[0] ? Q.label(Q.lower[0]) : null].filter(Boolean);
+    return parts.join(' \u00b7 ') || Q.name;
+  }
+  const label0 = (Q, n) => Q.label(n);
 
   /** An app may say what its other panel is called once a layout took the palettes out of it (adapter.panelNames.rest = { el, name }). host null = every panel its own name again. */
   function namePanels(host) {
@@ -1264,6 +1302,8 @@ export function mountWorkspaces(A0) {
     petpalette: () => { pet.hide(); stage.append(pet.el); P.petpalette = { el: pet.el, float: true }; } };
   // the interface blocks of ui-blocks-10 (UI.9 to UI.11): mounted by app-workspace-blocks.js through the host the engine builds for them
   const extras = [];
+  /** An adapter may draw the title place itself: `titleNode(state)` → a DOM Node (kept and updated in place by the adapter) or null for the plain text. A throw counts as null. */
+  const titleNodeOf = (s) => { try { const n = typeof A.titleNode === 'function' ? A.titleNode(s) : null; return n && n.nodeType === 1 ? n : null; } catch (e) { return null; } };
   const extraEnv = () => ({ A, T, say, stage, appName, region, state, ribbon: () => ribbonData(), soon, layouts: () => api.layouts().filter((l) => l.ok).map((l) => ({ key: l.key, name: l.name })),
     layout: () => (cur ? cur.key : 'standard'), setLayout: (key) => { if (window.ccShellWorkspace) window.ccShellWorkspace.set(key); else { try { localStorage.setItem('cc-workspace', key); } catch (e) { /* this page only */ } decide(true); } } });
   for (const k of EXTRA_KINDS) MOUNT[k] = (o) => { extras.push(mountExtra(extraEnv(), k, o)); };
@@ -1390,7 +1430,11 @@ export function mountWorkspaces(A0) {
     { const m = P.menubar?.menus, rows = P.toolrows?.rows, sig = [m?.querySelectorAll(':scope > .vw-menu').length, m?.clientWidth, rows?.querySelectorAll('.tr-group').length, rows?.clientWidth].join(); if (sig !== foldSig) { foldSig = sig; refold(); } }
     const s = state(); publishState(s); refreshExtras(extras, s); try { P.titlebar?.blk?.part?.refresh?.(s); } catch (e) { /* a block never throws into the engine */ }
     root.classList.toggle('ws-other', !!s.other);
-    if (P.titlebar) { P.titlebar.title.textContent = (s.name || '') + (s.dirty ? ' *' : ''); (document.body.classList.contains('shell-lab') ? P.titlebar.title : P.titlebar.el).title = s.name || ''; }   // lab: on the name alone, or the whole bar had a browser bubble
+    if (P.titlebar) {
+      const node = P.titlebar.blk ? null : titleNodeOf(s);   // (the title bar BLOCK places the node in its own document label, app-block-titlebar.js: one node, one place) an app that draws its own title place (SuperCad Studio: project > file > app) hands a node; no hook or null = the text, exactly as before
+      if (node) { if (P.titlebar.title.firstChild !== node || P.titlebar.title.childNodes.length !== 1) P.titlebar.title.replaceChildren(node); } else P.titlebar.title.textContent = (s.name || '') + (s.dirty ? ' *' : '');
+      (document.body.classList.contains('shell-lab') ? P.titlebar.title : P.titlebar.el).title = s.name || '';   // lab: on the name alone, or the whole bar had a browser bubble
+    }
     if (P.ribbon) { const sig = JSON.stringify([tabsShown().map((t) => t.tab), A.contextTab ? A.contextTab(s) : null, ...(A.ribbonKey ? [A.ribbonKey()] : [])]); if (sig !== P.ribbon.lastSig) { P.ribbon.lastSig = sig; renderRibbonTabs(); } }
     if (P.options) {
       const w = A.options ? A.options(s) : { title: '', text: '' };
@@ -1498,7 +1542,7 @@ export function mountWorkspaces(A0) {
 
   function inventory() {
     const ids = [...new Set(ribbonData().flatMap((t) => t.groups.flatMap((g) => [...g.large, ...g.stacks.flat()])))];
-    const query = el('input', { type: 'search', placeholder: T('shell.ws.inv.find'), 'aria-label': T('shell.ws.inv.find') });
+    const query = el('input', { type: 'search', className: 'field-cc', placeholder: T('shell.ws.inv.find'), 'aria-label': T('shell.ws.inv.find') });
     const list = el('div', { className: 'ws-inventory-list' });
     const render = () => {
       const q = query.value.toLowerCase();
@@ -1508,7 +1552,7 @@ export function mountWorkspaces(A0) {
       }));
     };
     const dlg = el('dialog', { className: 'ws-dialog ws-inventory', 'aria-label': T('shell.ws.inventory') }, el('h2', {}, T('shell.ws.inventory')), query, list,
-      el('div', { className: 'ws-dialog-actions' }, btn(T('shell.ws.close'), { 'data-ws-dismiss': '' })));
+      el('div', { className: 'ws-dialog-actions' }, btn(T('shell.ws.close'), { 'data-ws-dismiss': '', className: 'btn-line btn-sm-cc' })));
     query.addEventListener('input', render); document.body.append(dlg); render(); dlg.addEventListener('close', () => dlg.remove()); dlg.showModal();
   }
 

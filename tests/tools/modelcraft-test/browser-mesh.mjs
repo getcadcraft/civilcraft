@@ -3,7 +3,8 @@
 /**
  * browser-mesh.mjs — ModelCraft's meshes in a real page (0.7 Track MD; session `mesh`), headless Chromium at
  * /lab/modelcraft. Grows one section per finished MD item.
- *   node tools/modelcraft-test/browser-mesh.mjs [--out <dir>] [--keep-admin]
+ *   node tools/modelcraft-test/browser-mesh.mjs [--out <dir>] [--keep-admin] [--only paint]
+ * --only paint: just the Paint colors section (0.14 MW.140).
  * Run as root: ModelCraft's test admin (`sudo -u www-data php tools/modelcraft-test/admin.php up|down`); the session is
  * kept in tmp/mesh-browser-state.json while it runs. Screenshots in tmp/shots/mesh. Fails on any console error.
  * MD.1: a box made into a group → Entity info › Convert to mesh (one undo step; Ctrl+Z / Ctrl+Y), the mesh drawn (pixels
@@ -23,6 +24,7 @@ const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? proces
 const OUT = path.resolve(arg('--out', path.join(REPO, 'tmp/shots/mesh')));
 const STATE = path.join(REPO, 'tmp/mesh-browser-state.json');
 const KEEP_ADMIN = process.argv.includes('--keep-admin');
+const ONLY = arg('--only', '');
 fs.mkdirSync(OUT, { recursive: true });
 
 let pass = 0, fail = 0;
@@ -73,10 +75,182 @@ const inked = (page, box) => page.evaluate((box) => {
   return n;
 }, box);
 
+// ---- 0.14 MW.140: Paint colors ----
+async function paintColors(ctx) {
+  const page = await ctx.newPage();
+  // a 429 is the site's request limit on its own API calls (noted below), not the app
+  page.on('console', (m) => { if (m.type() === 'error' && !/status of 429/.test(m.text())) problems.push('paint console: ' + m.text()); });
+  page.on('pageerror', (e) => problems.push('paint pageerror: ' + e.message));
+  page.on('response', (r) => { if (r.status() >= 400) console.log('  note: HTTP ' + r.status() + ' ' + r.url().replace(/\?.*$/, '')); });
+  await page.goto(BASE + '/lab/modelcraft?space=paper', { waitUntil: 'networkidle' });
+  const wait = (ms = 300) => page.waitForTimeout(ms);
+  const clear = () => page.evaluate(() => { const mc = window.modelcraft; mc.model.change('clear', (m) => { m.root.insts.clear(); m.root.edges.clear(); m.root.faces.clear(); m.purge(); }); mc.host.setSel([]); mc.host.changed(); });
+  const hint = () => page.evaluate(() => { const h = document.querySelector('[data-hint]'); if (h) h.hidden = true; });
+  const extents = async () => { await page.click('button:has-text("Extents")'); await wait(); };
+  const centre = () => page.evaluate(() => { const b = document.querySelector('[data-over]').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+  const stroke = async (x0, y0, x1, y1, n = 14) => { await page.mouse.move(x0, y0); await page.mouse.down(); for (let i = 1; i <= n; i++) { await page.mouse.move(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n); await wait(16); } await page.mouse.up(); await wait(); };
+  /** The color layer of the first mesh in the model, counted. */
+  const count = () => page.evaluate(() => {
+    const d = [...window.modelcraft.model.defs.values()].find((x) => x.mesh && x.mesh.faceCount), m = d.mesh, a = m.attrArray('color');
+    const out = { layer: !!a, corners: 0, red: 0, blue: 0, white: 0, mixed: 0, steps: window.modelcraft.model.undoStack.length };
+    for (let h = 0; h < m.nh; h++) {
+      if (m.heDead(h)) continue;
+      out.corners++;
+      if (!a) continue;
+      const [r, g, b] = [a[h * 4], a[h * 4 + 1], a[h * 4 + 2]];
+      if (r > 0.99 && g < 0.01 && b < 0.01) out.red++; else if (b > 0.99 && r < 0.01 && g < 0.01) out.blue++; else if (r > 0.99 && g > 0.99 && b > 0.99) out.white++; else out.mixed++;
+    }
+    return out;
+  });
+  const pixel = async () => { await page.evaluate(() => window.modelcraft.view.invalidate()); await wait(); return page.evaluate(() => {
+    const c = document.querySelector('canvas'), g = document.createElement('canvas'); g.width = c.width; g.height = c.height;
+    const x = g.getContext('2d'); x.drawImage(c, 0, 0);
+    const d = x.getImageData(Math.floor(c.width * 0.5) - 5, Math.floor(c.height * 0.5) - 5, 10, 10).data, s = [0, 0, 0];
+    for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) s[k] += d[i + k] / (d.length / 4);
+    return s.map(Math.round);
+  }); };
+  const color = (hex) => page.fill('#mc-colors-color', hex);
+  const set = async (id, v) => { await page.selectOption(id, v); await wait(150); };
+  const num = async (id, v) => { await page.fill(id, String(v)); await page.press(id, 'Tab'); await wait(150); };
+
+  await clear(); await hint();
+  await page.selectOption('[data-workspace]', 'mesh'); await wait();
+  await page.click('[data-mesh-add="uvsphere"]'); await wait();
+  await page.evaluate(() => window.modelcraft.tools.tool.command('select-all'));
+  await page.click('[data-cmd="mesh-subdivide"]'); await wait(600);
+  await page.keyboard.press('Escape'); await extents();
+  const faces = await page.evaluate(() => window.modelcraft.tools.tool.mesh.faceCount);
+  await page.click('[data-cmd="mesh-paintcolors"]'); await wait();
+  ok(await page.evaluate(() => window.modelcraft.workspace === 'mesh' && window.modelcraft.tools.name === 'meshcolors' && !!document.querySelector('#mc-colors-mode') && document.querySelector('[data-cmd="mesh-paintcolors"]').getAttribute('aria-pressed') === 'true'), `paint 0. Mesh workspace › Paint colors on a subdivided sphere (${faces} faces): the brush and its panel`);
+  await color('#ff0000');
+  await page.click('[data-colors="fill"]'); await wait();
+  let c = await count();
+  const px1 = await pixel();
+  ok(c.red === c.corners && px1[0] > 90 && px1[1] < 40 && px1[2] < 40, `paint 1. Fill red: all ${c.corners} corners red, drawn red (${px1})`);
+  await page.screenshot({ path: path.join(OUT, '20-paint-red.png') });
+  const o = await centre();
+  await color('#0000ff'); await num('#mc-colors-radius', 60);
+  const s0 = (await count()).steps;
+  await stroke(o.x - 110, o.y, o.x + 110, o.y);
+  c = await count();
+  const px2 = await pixel();
+  const shades = await page.evaluate(() => { const m = window.modelcraft.tools.tool.mesh, a = m.attrArray('color'), out = [0, 0, 0]; for (let h = 0; h < m.nh; h++) { if (m.heDead(h)) continue; const b = a[h * 4 + 2]; if (b > 0.7) out[0]++; else if (b > 0.3) out[1]++; else if (b > 0.01) out[2]++; } return out; });
+  ok(shades.every((n) => n > 0) && c.red > 0 && c.steps === s0 + 1 && px2[2] > px2[0], `paint 2. a soft blue stroke: corners mostly blue / half / faint = ${shades.join(' / ')}, ${c.red} still red, one undo step, middle drawn blue (${px2})`);
+  await page.screenshot({ path: path.join(OUT, '21-paint-band.png') });
+  await page.keyboard.press('Control+z'); await wait();
+  const u = await count(), px3 = await pixel();
+  ok(u.red === u.corners && px3[0] > 90 && px3[2] < 40, `paint 2. Ctrl+Z: one step takes the whole stroke away (${px3})`);
+  await page.keyboard.press('Control+y'); await wait();
+  const band = await count();
+  ok(band.red === c.red && band.mixed === c.mixed, 'paint 2. Ctrl+Y puts it back');
+  // 4. smooth, then erase
+  await set('#mc-colors-mode', 'smooth'); await num('#mc-colors-radius', 90);
+  for (let i = 0; i < 3; i++) await stroke(o.x - 100, o.y + 30, o.x + 100, o.y + 30);
+  const sm = await count();
+  ok(sm.mixed > band.mixed, `paint 4. Smooth over the band: the change widens (${band.mixed} → ${sm.mixed} mixed corners)`);
+  await page.screenshot({ path: path.join(OUT, '22-paint-smooth.png') });
+  // 5. pick on the band, paint elsewhere
+  await set('#mc-colors-mode', 'paint');
+  await page.click('[data-colors="pick"]'); await wait(150);
+  await page.mouse.move(o.x, o.y + 28); await page.mouse.down(); await page.mouse.up(); await wait();
+  const picked = await page.evaluate(() => ({ rgb: window.modelcraft.tools.tool.set.rgb, hex: document.querySelector('#mc-colors-color').value, picking: window.modelcraft.tools.tool.set.picking }));
+  ok(picked.rgb && !picked.picking && picked.rgb[2] > 0.05 && picked.hex !== '#0000ff', `paint 5. Pick color on the band: the brush takes ${picked.hex}`);
+  await set('#mc-colors-edge', 'even'); await num('#mc-colors-radius', 30);
+  await stroke(o.x - 40, o.y - 120, o.x + 40, o.y - 120, 6);
+  const same = await page.evaluate((rgb) => { const m = window.modelcraft.tools.tool.mesh, a = m.attrArray('color'); let n = 0; for (let h = 0; h < m.nh; h++) if (!m.heDead(h) && [0, 1, 2].every((k) => Math.abs(a[h * 4 + k] - rgb[k]) < 1e-6)) n++; return n; }, picked.rgb);
+  ok(same >= 8, `paint 5. painting elsewhere gives the same color (${same} corners)`);
+  await set('#mc-colors-mode', 'erase'); await num('#mc-colors-radius', 45);
+  const w0 = (await count()).white;
+  await stroke(o.x - 90, o.y, o.x + 90, o.y);
+  const er = await count();
+  const px4 = await pixel();
+  ok(er.white > w0 && px4[0] > 90 && Math.abs(px4[0] - px4[2]) < 25, `paint 4. Erase: back to white there (${er.white} white corners, drawn ${px4})`);
+  // Alt-click picks too
+  await page.keyboard.down('Alt'); await page.mouse.move(o.x, o.y - 120); await page.mouse.down(); await page.mouse.up(); await page.keyboard.up('Alt'); await wait();
+  ok(await page.evaluate((rgb) => rgb.slice(0, 3).every((v, k) => Math.abs(window.modelcraft.tools.tool.set.rgb[k] - v) < 0.02), picked.rgb), 'paint 5. Alt-click picks as well');
+  // 6. mirror across X
+  await set('#mc-colors-mode', 'paint'); await color('#ff0000'); await page.click('[data-colors="fill"]'); await wait();
+  await color('#0000ff'); await page.check('#mc-colors-sym'); await wait(150); await set('#mc-colors-edge', 'soft'); await num('#mc-colors-radius', 30);
+  await stroke(o.x + 50, o.y - 40, o.x + 90, o.y + 30, 8);
+  const mir = await page.evaluate(() => {
+    const m = window.modelcraft.tools.tool.mesh, a = m.attrArray('color'), at = new Map(), key = (x, y, z) => [x, y, z].map((v) => Math.round(v * 1e4) || 0).join();
+    for (let v = 0; v < m.nv; v++) if (!m.vertDead(v)) at.set(key(m.P[v * 3], m.P[v * 3 + 1], m.P[v * 3 + 2]), a[m.outgoing(v)[0] * 4 + 2]);
+    let left = 0, right = 0, off = 0;
+    for (let v = 0; v < m.nv; v++) { if (m.vertDead(v)) continue; const b = a[m.outgoing(v)[0] * 4 + 2], x = m.P[v * 3]; if (b > 0.01) { if (x < -1e-6) left++; else if (x > 1e-6) right++; const t = at.get(key(-x, m.P[v * 3 + 1], m.P[v * 3 + 2])); if (t === undefined || Math.abs(t - b) > 0.05) off++; } }
+    return { left, right, off };
+  });
+  ok(mir.left > 0 && mir.right > 0 && mir.off <= Math.ceil((mir.left + mir.right) * 0.1), `paint 6. Mirror across X: ${mir.right} vertices on one side, ${mir.left} on the other (${mir.off} without a twin)`);
+  await page.screenshot({ path: path.join(OUT, '23-paint-mirror.png') });
+  await page.uncheck('#mc-colors-sym'); await wait(150);
+  // 7. Show, over a grey material
+  await page.click('[data-colors="fill"]'); await wait();
+  await color('#ff0000'); await page.click('[data-colors="fill"]'); await wait();
+  await page.evaluate(() => { const mc = window.modelcraft, id = mc.tools.tool.defId; mc.model.meshEdit(id, 'material', (m) => { const k = m.paintIndex('#808080'); for (let f = 0; f < m.nf; f++) if (!m.faceDead(f)) m.setFaceMat(f, k); }); mc.host.changed(); });
+  const over = await pixel(); await page.screenshot({ path: path.join(OUT, '24-show-over.png') });
+  await set('#mc-colors-show', 'alone'); const alone = await pixel(); await page.screenshot({ path: path.join(OUT, '25-show-alone.png') });
+  await set('#mc-colors-show', 'off'); const off = await pixel(); await page.screenshot({ path: path.join(OUT, '26-show-off.png') });
+  await set('#mc-colors-show', 'over');
+  ok(over[0] > 30 && over[1] < 30 && alone[0] > over[0] + 30 && alone[1] < 30 && Math.abs(off[0] - off[1]) < 15 && off[1] > 40, `paint 7. Show over a grey material: Over ${over} (red, darkened), Colors alone ${alone} (full red), Off ${off} (the grey)`);
+  await page.keyboard.press('Escape'); await wait();
+  ok(await page.evaluate(() => window.modelcraft.workspace === 'mesh' && window.modelcraft.tools.name === 'meshedit'), 'paint: Esc goes back to editing the mesh');
+  // 3. a hard edge on a cube
+  await page.selectOption('[data-workspace]', 'model'); await wait(); await clear();
+  await page.selectOption('[data-workspace]', 'mesh'); await wait();
+  await page.click('[data-mesh-add="cube"]'); await wait(); await extents();
+  await page.click('[data-cmd="mesh-paintcolors"]'); await wait();
+  await color('#ff0000'); await page.click('[data-colors="fill"]'); await wait();
+  await color('#0000ff'); await set('#mc-colors-edge', 'hard'); await set('#mc-colors-mode', 'paint'); await num('#mc-colors-radius', 8);
+  const o2 = await centre();
+  const target = await page.evaluate(() => { const tl = window.modelcraft.tools.tool, r = document.querySelector('[data-over]').getBoundingClientRect(), h = tl.hitAt({ x: r.width / 2, y: r.height / 2 - 30 }); return h ? h.f : -1; });
+  await page.mouse.move(o2.x, o2.y - 30); await page.mouse.down(); await page.mouse.up(); await wait();
+  const hard = await page.evaluate(() => { const m = window.modelcraft.tools.tool.mesh, a = m.attrArray('color'), faces = []; for (let f = 0; f < m.nf; f++) { if (m.faceDead(f)) continue; faces.push([f, m.faceCorners(f).map((h) => (a[h * 4 + 2] > 0.99 && a[h * 4] < 0.01 ? 'b' : a[h * 4] > 0.99 && a[h * 4 + 2] < 0.01 ? 'r' : '?')).join('')]); } return faces; });
+  ok(target >= 0 && hard.length === 6 && hard.every(([f, s]) => s === (f === target ? 'bbbb' : 'rrrr')), `paint 3. Hard edge on a cube: face ${target} blue, the other five unchanged (${hard.map((x) => x[1]).join(' ')})`);
+  await page.screenshot({ path: path.join(OUT, '27-paint-hard.png') });
+  // Fill picked faces: one face selected in the mesh editor, then Paint colors
+  await page.keyboard.press('Escape'); await wait();
+  await page.evaluate(() => { const tl = window.modelcraft.tools.tool; tl.setMode('face'); tl.sel.pickFace(0, 'set'); tl.show(); });
+  await page.click('[data-cmd="mesh-paintcolors"]'); await wait();
+  await color('#00ff00');
+  const label = await page.textContent('[data-colors="fill"]');
+  await page.click('[data-colors="fill"]'); await wait();
+  const green = await page.evaluate(() => { const m = window.modelcraft.tools.tool.mesh, a = m.attrArray('color'); return [...Array(m.nf).keys()].filter((f) => !m.faceDead(f) && m.faceCorners(f).every((h) => a[h * 4 + 1] > 0.99 && a[h * 4] < 0.01)); });
+  ok(label === 'Fill picked faces' && green.join() === '0', `paint: with one face picked the button reads "${label}" and colors only it (faces ${green.join()})`);
+  await page.keyboard.press('Control+z'); await wait();
+  // 8. save and reload; glTF and FBX out and into an empty model
+  const sig = () => page.evaluate(() => { const d = [...window.modelcraft.model.defs.values()].find((x) => x.mesh && x.mesh.faceCount), a = d?.mesh.attrArray('color'); if (!a) return ''; let r = 0, b = 0, n = 0; for (let h = 0; h < d.mesh.nh; h++) { if (d.mesh.heDead(h)) continue; n++; if (a[h * 4] > 0.99 && a[h * 4 + 2] < 0.01) r++; if (a[h * 4 + 2] > 0.99 && a[h * 4] < 0.01) b++; } return [r > 0, b > 0, (r + b) === n, b / n].join(); });
+  const want = await sig();
+  const saved = path.join(OUT, 'painted.modelcraft');
+  fs.writeFileSync(saved, await page.evaluate(() => JSON.stringify(window.modelcraft.model.toJSON())));
+  const files = [];
+  for (const kind of ['glb', 'fbx']) {
+    await page.click('[data-export-menu] > summary');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click(`[data-export="${kind}"]`)]);
+    const f = path.join(OUT, 'painted.' + kind); await dl.saveAs(f); files.push(f); await wait();
+  }
+  await page.reload({ waitUntil: 'networkidle' }); await hint();
+  await clear();
+  await page.setInputFiles('[data-file-open]', saved); await wait(800);
+  if (await page.$('dialog[open] button[value="discard"]')) { await page.click('dialog[open] button[value="discard"]'); await wait(800); }
+  await extents();
+  const re = await sig(), px5 = await pixel();
+  ok(re === want, `paint 8. saved and opened again: the colors are kept (${re}), drawn ${px5}`);
+  for (const f of files) {
+    await page.reload({ waitUntil: 'networkidle' }); await hint(); await clear();
+    await page.setInputFiles('[data-file-import]', f);
+    await page.waitForFunction(() => [...window.modelcraft.model.defs.values()].some((x) => x.mesh && x.mesh.faceCount), null, { timeout: 30000 }).catch(() => {});
+    await wait(800); await extents();
+    const got = await page.evaluate(() => { const d = [...window.modelcraft.model.defs.values()].find((x) => x.mesh && x.mesh.faceCount), a = d?.mesh.attrArray('color'); if (!a) return null; let r = 0, b = 0, n = 0; for (let h = 0; h < d.mesh.nh; h++) { if (d.mesh.heDead(h)) continue; n++; if (a[h * 4] > 0.99 && a[h * 4 + 2] < 0.01) r++; if (a[h * 4 + 2] > 0.99 && a[h * 4] < 0.01) b++; } return { r, b, n }; });
+    const px6 = await pixel();
+    ok(got && got.r > 0 && got.b > 0 && got.r + got.b === got.n && got.r === got.b * 5, `paint 8. ${path.extname(f)} exported and imported into an empty model: one face blue, five red (${JSON.stringify(got)}), drawn ${px6}`);
+    await page.screenshot({ path: path.join(OUT, '28-import' + path.extname(f).replace('.', '-') + '.png') });
+  }
+  await page.close();
+}
+
 const problems = [];
 try {
   const ctx = await signedInContext({ viewport: { width: 1400, height: 900 }, locale: 'en-US' });
-  for (const space of ['paper', 'model']) {
+  for (const space of ONLY ? [] : ['paper', 'model']) {
     const page = await ctx.newPage();
     page.on('console', (m) => { if (m.type() === 'error') problems.push(space + ' console: ' + m.text()); });
     page.on('pageerror', (e) => problems.push(space + ' pageerror: ' + e.message));
@@ -525,6 +699,7 @@ try {
     }
     await page.close();
   }
+  await paintColors(ctx);
   ok(problems.length === 0, 'no console errors' + (problems.length ? ': ' + problems.join(' | ') : ''));
 } catch (e) {
   // a run that stops early still says what the page complained about

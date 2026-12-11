@@ -52,7 +52,7 @@ export function assemblyProps(ctx, a) {
         cells.push(el('td', {}, el('div', { className: 'cv-row' }, ctx.numInput(fixed(q.w, 3), (v) => { const x = num(v, 0, 100); if (x === null) return false; setSide(side, t('as.undo.set'), (L) => { L[i].w = x; }); return true; }, { label: nm('as.col.width'), width: '5rem' }), el('span', { className: 'cv-unit' }, U === 'm' ? 'm' : 'ft'))));
         cells.push(el('td', {}, el('div', { className: 'cv-row' }, ctx.numInput(fixed(q.slope * 100, 2), (v) => { const y = Number(v); if (v === '' || !Number.isFinite(y) || y < -50 || y > 50) return false; setSide(side, t('as.undo.set'), (L) => { L[i].slope = y / 100; }); return true; }, { label: nm('as.col.slope'), width: '4.5rem' }), el('span', { className: 'cv-unit' }, '%'))));
       }
-      const btn = (icon, title, disabled, fn) => el('button', { type: 'button', className: 'cv-x', 'aria-label': title, title, disabled, onclick: fn }, el('i', { className: 'bi ' + icon, 'aria-hidden': 'true' }));
+      const btn = (icon, title, disabled, fn) => el('button', { type: 'button', className: 'cv-x btn-icon-cc', 'aria-label': title, title, disabled, onclick: fn }, el('i', { className: 'bi ' + icon, 'aria-hidden': 'true' }));
       const movable = q.type !== 'daylight';
       tbody.append(el('tr', { 'data-as-part': q.type },
         el('td', {}, label(q)), ...cells,

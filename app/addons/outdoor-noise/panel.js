@@ -59,7 +59,7 @@ export function mountPanel(ctx, root) {
           table([t('nz.cat'), ...PERIODS.map((p) => t('nz.q.' + p)), t('nz.v')], ROAD_CATS.map((c) => ({ cells: [c + ' · ' + CATEGORIES[c].name, ...PERIODS.map((p) => cell(c, p)), speed(c)] }))));
       }
       if (set.kind === 'rail') {
-        const ta = el('textarea', { rows: 6, spellcheck: 'false', 'data-nz-rail': a.id, 'aria-label': t('nz.rail.json') }, JSON.stringify(set.rail || ctx.railTemplate?.() || {}, null, 1));
+        const ta = el('textarea', { className: 'field-cc', rows: 6, spellcheck: 'false', 'data-nz-rail': a.id, 'aria-label': t('nz.rail.json') }, JSON.stringify(set.rail || ctx.railTemplate?.() || {}, null, 1));
         ta.addEventListener('change', () => { try { set.rail = JSON.parse(ta.value); S.lines[a.id] = set; keep(); say(''); } catch { say(t('nz.err.json'), true); } });
         const cref = select([[1, t('nz.cref.1')], [0, t('nz.cref.0')]], set.cref ?? 1, { 'data-nz-cref': a.id, 'aria-label': t('nz.cref') });
         cref.addEventListener('change', () => { set.cref = Number(cref.value); S.lines[a.id] = set; keep(); });
@@ -70,11 +70,11 @@ export function mountPanel(ctx, root) {
     const secLines = fold(t('nz.sec.lines'), {}, ...(lineRows.length ? lineRows : [el('p', { className: 'nz-note' }, t('nz.lines.none'))]));
     // ---- point sources
     const ptRows = S.points.map((pt, i) => {
-      const lw = el('input', { type: 'text', value: (pt.lw || []).join(' '), 'data-nz-lw': String(i), 'aria-label': t('nz.lw') });
+      const lw = el('input', { type: 'text', className: 'field-cc', value: (pt.lw || []).join(' '), 'data-nz-lw': String(i), 'aria-label': t('nz.lw') });
       lw.addEventListener('change', () => { const v = lw.value.split(/[\s,;]+/).filter(Boolean).map(n); pt.lw = v.length === 8 && v.every((x) => x !== null) ? v : pt.lw; keep(); render(); });
       const f = (k, label) => { const x = num(pt[k], { 'aria-label': label }); x.addEventListener('change', () => { pt[k] = n(x.value); keep(); }); return x; };
       const hrs = (p) => { const x = num(pt.hours?.[p] ?? '', { min: 0, step: 0.5, 'aria-label': t('nz.hours') + ' ' + p }); x.addEventListener('change', () => { pt.hours = { ...(pt.hours || {}), [p]: n(x.value) }; keep(); }); return x; };
-      const name = el('input', { type: 'text', value: pt.name || '', 'aria-label': t('nz.name.label') }); name.addEventListener('change', () => { pt.name = name.value.slice(0, 60); keep(); });
+      const name = el('input', { type: 'text', className: 'field-cc', value: pt.name || '', 'aria-label': t('nz.name.label') }); name.addEventListener('change', () => { pt.name = name.value.slice(0, 60); keep(); });
       return el('div', { className: 'nz-row', 'data-nz-point': String(i) }, name, f('x', 'x (' + U + ')'), f('y', 'y (' + U + ')'), f('h', t('nz.h')), lw, ...PERIODS.map(hrs),
         el('button', { type: 'button', className: 'btn-line', onclick: () => { S.points.splice(i, 1); keep(); render(); } }, t('nz.remove')));
     });

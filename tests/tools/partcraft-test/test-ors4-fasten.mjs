@@ -165,6 +165,30 @@ export async function runOrs4FastenTests({ ok, section, M = null }) {
     const s2 = placed(t.asm);
     const clash = A.interference(t.asm, s2.builds, s2.world, M);
     ok(clash.every((c) => c.kind === 'thread' || c.volume < 0.5), 'the screw in the tapped hole reads as a threaded fit: ' + JSON.stringify(clash.map((c) => [c.kind, c.volume])));
+    // 0.14 MW.569: the card of the placed screw (fastener-check-asm.js): preload, torque, thread engagement, and the file form
+    const CA = await import(DEV + 'fastener-check-asm.js'), CK = await import(DEV + 'fastener-check.js');
+    const screwInst = t.asm.instances.find((i) => t.asm.parts[i.part].part.stdPart?.length);
+    const c1 = CA.checkInstance(t.asm, s2.builds, s2.world, screwInst.id);
+    const As10 = Math.PI / 4 * (10 - 0.9382 * 1.5) ** 2;
+    ok(!!c1 && !!c1.tapped && c1.res.cls === '8.8' && c1.res.cond === 'dry' && near(c1.res.preload, 0.75 * 0.9 * 640 * As10, 1e-6 * 1e5), 'MW.569 the placed M10 screw reads as 8.8, dry, preload from the formula: ' + JSON.stringify(c1 && [c1.res.cls, c1.res.preload]));
+    ok(near(c1.res.torque, 0.2 * 10 * c1.res.preload / 1000, 1e-9) && near(c1.res.engagement.there, 10), 'MW.569 torque is K d F and the engaged length is the 10 mm of the plan: ' + JSON.stringify([c1.res.torque, c1.res.engagement.there]));
+    ok(c1.res.engagement.state === 'unknown', 'MW.569 a block with no material: engagement unknown until steel, aluminium or plastic is chosen');
+    CA.setCheck(t.asm, screwInst.part, { cls: '12.9', cond: 'oiled', tap: 'steel' });
+    const c2 = CA.checkInstance(t.asm, s2.builds, s2.world, screwInst.id);
+    ok(c2.res.cls === '12.9' && c2.res.cond === 'oiled' && c2.res.preload > c1.res.preload && near(c2.res.torque, 0.15 * 10 * c2.res.preload / 1000, 1e-9) && c2.res.engagement.state !== 'unknown', 'MW.569 class 12.9, oiled: preload rises, torque follows K d F, steel row read: ' + c2.res.engagement.state);
+    const lowerId = t.asm.instances.find((i) => !t.asm.parts[i.part].part.stdPart && t.asm.parts[i.part].name === 'Block');
+    t.asm.parts[lowerId.part].material = { name: 'PLA', density: 1.24 };
+    const c3 = CA.checkInstance(t.asm, s2.builds, s2.world, screwInst.id);
+    ok(c3.res.engagement.tapYield === 60 && c3.res.engagement.needed > c2.res.engagement.needed && c3.res.engagement.state === 'short', 'MW.569 a plastic block: the needed engagement grows and the 10 mm there is short: ' + JSON.stringify(c3.res.engagement));
+    const back = A.readAssembly(A.toJSON(t.asm));
+    const sp = back.parts[screwInst.part].part.stdPart;
+    ok(sp.check?.cls === '12.9' && sp.check.cond === 'oiled' && sp.check.tap === 'steel', 'MW.569 class and condition are saved and opened: ' + JSON.stringify(sp.check));
+    const plain = JSON.parse(A.toJSON(t.asm)); delete plain.parts[screwInst.part].part.stdPart.check;
+    const old = A.readAssembly(JSON.stringify(plain));
+    ok(old.parts[screwInst.part].part.stdPart.check === undefined && CA.checkInstance(old, s2.builds, s2.world, screwInst.id).res.cls === '8.8', 'MW.569 a file without the field opens as 8.8, dry');
+    const rows = CA.annotateRows(t.asm, s2.builds, s2.world, BOM.bomRows(t.asm, s2.builds));
+    const csv = BOM.bomCsv(rows);
+    ok(csv.split('\r\n')[0].endsWith('Class,Torque (N m),Engagement ok') && rows.some((r) => r.check?.engage === 'short'), 'MW.569 the parts list CSV has the three columns');
   }
   {
     const cb = plate('Counterbored', 60, 60, 20, { kind: 'cbore', d: 11, through: true, cboreD: 22, cboreDepth: 11 });

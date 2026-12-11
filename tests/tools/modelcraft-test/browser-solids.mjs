@@ -6,6 +6,7 @@
  * view hands the session: display.pick → { id }) and from the Solids list (ModelCraft's own manifold-3d, loaded on the first Boolean), the measured result line, the panel's Undo; "Add to the model"
  * makes the solid one closed group of the model (ModelCraft's own solid check agrees, one model undo step); STEP and IGES out carry the
  * result's trimmed faces; the patch set keeps the solid in the file data. No console errors.
+ * 0.14 MW.229: the Solids menu's Trim, Split and Outer shell on groups, clicked in the view (--tools-only runs just that part).
  *   node tools/modelcraft-test/browser-solids.mjs [--out <dir>]      (root; as browser-trim.mjs)
  */
 import { execFileSync } from 'node:child_process';
@@ -39,8 +40,160 @@ async function signedInContext(opts) {
 
 const modUrl = (page, re) => page.evaluate((src) => { const map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports; return Object.entries(map).find(([k]) => new RegExp(src).test(k))?.[1] || null; }, re.source);
 const problems = [];
+
+// ---- 0.14 MW.229: Trim, Split and Outer shell (the Solids menu of the Organize group) ----
+async function solidTools(ctx) {
+  const fresh = async (eye, target) => {
+    const pg = await ctx.newPage();
+    pg.on('console', (m) => { if (m.type() === 'error' && !/WebGL|GPU stall|GL_|status of 429/i.test(m.text())) problems.push('console: ' + m.text()); });
+    pg.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
+    await pg.goto(BASE + '/lab/modelcraft?space=paper', { waitUntil: 'load' });
+    await pg.waitForFunction(() => window.modelcraft?.model, null, { timeout: 60000 });
+    await pg.selectOption('[data-units]', 'm');
+    await pg.evaluate(([e, t]) => { const c = window.modelcraft.cam; c.eye = e; c.target = t; window.modelcraft.view.invalidate(); }, [eye, target]);
+    await pg.locator('[data-over]').focus();
+    await pg.waitForTimeout(300);
+    return pg;
+  };
+  const xy = (pg, p) => pg.evaluate((pp) => { const s = window.modelcraft.cam.project(pp); const r = document.querySelector('[data-over]').getBoundingClientRect(); return [r.left + s[0], r.top + s[1]]; }, p);
+  const click = async (pg, p, mod) => { const [x, y] = await xy(pg, p); await pg.mouse.move(x, y, { steps: 4 }); if (mod) await pg.keyboard.down(mod); await pg.mouse.click(x, y); if (mod) await pg.keyboard.up(mod); await pg.waitForTimeout(500); };
+  const menu = async (pg, act) => { await pg.click('[data-solid-menu] summary'); await pg.click(`[data-solid-menu] [data-act="${act}"]`); await pg.waitForTimeout(150); };
+  const msg = (pg) => pg.textContent('[data-msg]');
+  const body = (pg) => pg.evaluate(() => document.body.innerText);
+  const settled = (pg, re) => pg.waitForFunction((src) => new RegExp(src).test(document.querySelector('[data-msg]').textContent), re.source, { timeout: 30000 }).catch(() => {});
+  /** Boxes as named groups: [name, [x, y, z], [w, d, h], hollow?] */
+  const boxes = async (pg, list) => {
+    const url = await modUrl(pg, /\/modelcraft\/dev\/model\.js/);
+    await pg.evaluate(async ([u, items]) => {
+      const M = await import(u), mc = window.modelcraft;
+      for (const [name, o, size, hollow] of items) mc.model.change('box', (m) => {
+        const def = m.root, hadF = new Set(def.faces.keys()), hadE = new Set(def.edges.keys());
+        for (const [p, [w, d, h]] of [[o, size], ...(hollow ? [hollow] : [])]) {
+          const had = new Set(def.faces.keys());
+          M.addPolygon(def, [[p[0], p[1], p[2]], [p[0] + w, p[1], p[2]], [p[0] + w, p[1] + d, p[2]], [p[0], p[1] + d, p[2]]], [0, 0, 1]);
+          M.pushPull(def, [...def.faces.keys()].find((id) => !had.has(id)), h);
+        }
+        const iid = m.makeGroup(def, [...[...def.faces.keys()].filter((i) => !hadF.has(i)).map((id) => ({ t: 'f', id })), ...[...def.edges.keys()].filter((i) => !hadE.has(i)).map((id) => ({ t: 'e', id }))], 'group');
+        m.def(def.insts.get(iid).def).name = name;
+      });
+      mc.view.invalidate(); mc.host.setSel([]);
+    }, [url, list]);
+    await pg.waitForTimeout(300);
+  };
+  const groups = async (pg) => {
+    const url = await modUrl(pg, /\/modelcraft\/dev\/model\.js/);
+    return pg.evaluate(async (u) => { const M = await import(u), m = window.modelcraft.model; return [...m.root.insts].map(([id, i]) => { const d = m.def(i.def), n = M.solidInfo(d); return { id, name: d.name, volume: Math.abs(n.volume ?? 0), closed: n.closed, faces: n.faces, z: i.m[14] }; }); }, url);
+  };
+
+  console.log('== MW.229 Trim: a tenon pushed into a board');
+  let pg = await fresh([3.4, -2.6, 2.2], [1, 0.5, 0.2]);
+  await boxes(pg, [['Board', [0, 0, 0], [2, 1, 0.2]], ['Tenon', [0.8, 0.3, 0.1], [0.4, 0.4, 0.6]]]);
+  const items = await pg.$$eval('[data-solid-menu] [data-act^="solid-"]', (b) => b.map((x) => x.textContent.trim() + (x.disabled ? ' (off)' : '')));
+  ok(['Trim', 'Split', 'Outer shell (off)'].every((n) => items.includes(n)), 'the Solids menu has Trim, Split and Outer shell (Outer shell off with nothing selected): ' + items.join(', '));
+  await menu(pg, 'solid-trim');
+  ok(/Trim: click the solid that cuts/.test(await body(pg)), 'the status line asks for the solid that cuts');
+  await click(pg, [1.0, 0.3, 0.55]);
+  ok(/Click the solid to cut/.test(await body(pg)), '…then for the solid to cut');
+  await click(pg, [0.3, 0, 0.1]);
+  await settled(pg, /Trimmed/);
+  let g = await groups(pg);
+  const board = g.find((x) => x.name === 'Board'), tenon = g.find((x) => x.name === 'Tenon');
+  ok(g.length === 2 && board && tenon && Math.abs(board.volume - (0.4 - 0.4 * 0.4 * 0.1)) < 1e-6 && Math.abs(tenon.volume - 0.096) < 1e-9, `Trim: ${await msg(pg)} Board ${board?.volume} m³, Tenon ${tenon?.volume} m³`);
+  // move the tenon away with the Move tool and look into the mortise
+  await pg.keyboard.press('Escape');
+  await click(pg, [1.0, 0.3, 0.55]);
+  await pg.keyboard.press('m'); await click(pg, [0.8, 0.3, 0.7]);
+  { const [x, y] = await xy(pg, [0.8, 0.3, 1.2]); await pg.mouse.move(x, y, { steps: 6 }); await pg.keyboard.press('ArrowUp'); await pg.mouse.move(x, y - 3, { steps: 2 }); await pg.keyboard.type('1'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(400); }
+  g = await groups(pg);
+  const lifted = g.find((x) => x.name === 'Tenon');
+  ok(lifted && Math.abs(lifted.z - tenon.z - 1) < 1e-6, `Move lifts the tenon 1 m (${(lifted?.z - tenon.z).toFixed(3)})`);
+  await pg.keyboard.press('Escape'); await pg.keyboard.press('Space');
+  await pg.screenshot({ path: path.join(OUT, '2-mortise.png') });
+  await pg.keyboard.press('Control+z'); await pg.keyboard.press('Control+z'); await pg.waitForTimeout(300);
+  g = await groups(pg);
+  ok(g.length === 2 && Math.abs(g.find((x) => x.name === 'Board')?.volume - 0.4) < 1e-9, 'Undo (the move, then one for the Trim) gives the whole board back: ' + g.map((x) => x.name + ' ' + x.volume).join(', '));
+  await pg.close();
+
+  console.log('== MW.229 Split');
+  pg = await fresh([8, -9, 8], [1.5, 1.5, 1.5]);
+  await boxes(pg, [['A', [0, 0, 0], [2, 2, 2]], ['B', [1, 1, 1], [2, 2, 2]]]);
+  await click(pg, [0.3, 0, 0.5]);
+  await click(pg, [2.7, 1, 2.5], 'Control');
+  await menu(pg, 'solid-split');
+  await settled(pg, /Split\./);
+  g = await groups(pg);
+  ok(g.length === 3 && g.every((x) => x.closed) && Math.abs(g.reduce((n, x) => n + x.volume, 0) - 15) < 1e-6, `Split: ${await msg(pg)} ${g.map((x) => x.name + ' = ' + x.volume).join(', ')}`);
+  const shown = [];
+  for (const x of g) {
+    await pg.evaluate((id) => window.modelcraft.host.setSel([{ t: 'i', id }]), x.id);
+    await pg.waitForTimeout(400);
+    shown.push(((await body(pg)).match(/Volume[^\n]*\n?[^\n]*/) || ['none'])[0].replace(/\s+/g, ' '));
+  }
+  ok(shown.length === 3 && /7/.test(shown[0]) && /7/.test(shown[1]) && /1/.test(shown[2]), 'Entity info shows each volume: ' + shown.join(' | '));
+  await pg.screenshot({ path: path.join(OUT, '3-split.png') });
+  await pg.keyboard.press('Control+z'); await pg.waitForTimeout(300);
+  ok((await groups(pg)).length === 2, 'one Undo gives the two boxes back');
+  // click one, then the other
+  await pg.evaluate(() => window.modelcraft.host.setSel([]));
+  await menu(pg, 'solid-split');
+  ok(/Split: click the first solid/.test(await body(pg)), 'Split with nothing selected asks for the first solid');
+  await click(pg, [0.3, 0, 0.5]);
+  await click(pg, [2.7, 1, 2.5]);
+  await settled(pg, /Split\./);
+  ok((await groups(pg)).length === 3, 'Split by two clicks: ' + await msg(pg));
+  // Subtract shares the two-click picking: it still takes the first away from the second
+  await pg.keyboard.press('Control+z'); await pg.waitForTimeout(300);
+  await pg.evaluate(() => window.modelcraft.host.setSel([]));
+  await menu(pg, 'solid-subtract');
+  await click(pg, [2.7, 1, 2.5]);
+  await click(pg, [0.3, 0, 0.5]);
+  await settled(pg, /Subtracted/);
+  g = await groups(pg);
+  ok(g.length === 1 && Math.abs(g[0].volume - 7) < 1e-6, 'Subtract by two clicks as before: ' + await msg(pg));
+  await pg.close();
+
+  console.log('== MW.229 Outer shell');
+  pg = await fresh([11, -11, 8], [2.5, 1, 1]);
+  await boxes(pg, [['Case', [0, 0, 0], [2, 2, 2], [[0.5, 0.5, 0.5], [1, 1, 1]]], ['C2', [1.5, 0, 0], [2, 2, 2]], ['C3', [3, 0, 0], [2, 2, 2]]]);
+  await pg.keyboard.press('Control+a');
+  await menu(pg, 'solid-shell');
+  await settled(pg, /Outer shell/);
+  g = await groups(pg);
+  ok(g.length === 1 && g[0].closed && Math.abs(g[0].volume - 20) < 1e-6 && g[0].faces === 6 && g[0].name === 'Case', `Outer shell: ${await msg(pg)} one group "${g[0]?.name}", ${g[0]?.volume} m³, ${g[0]?.faces} faces`);
+  await pg.evaluate(() => { const mc = window.modelcraft; mc.host.setSel([]); mc.model.change('cut', (m) => m.addSection([1, 1, 1], [0, -1, 0])); mc.view.invalidate(); });
+  // look straight at the cut, with the floating cards out of the way: one filled outline, no ring round a hollow
+  await pg.evaluate(() => { const mc = window.modelcraft; mc.cam.eye = [2.5, -12, 1.4]; mc.cam.target = [2.5, 1, 1]; mc.view.invalidate(); });
+  const card = pg.locator('button[aria-label="Close"]:visible:not([data-act])');
+  for (let i = (await card.count()) - 1; i >= 0; i--) await card.nth(i).click({ timeout: 1000 }).catch(() => {});
+  await pg.waitForTimeout(600);
+  await pg.screenshot({ path: path.join(OUT, '4-shell-section.png') });
+  await pg.close();
+
+  console.log('== MW.229 Trim with a group that is not closed');
+  pg = await fresh([6, -7, 5], [1.5, 0.5, 0.3]);
+  await boxes(pg, [['Block', [0, 0, 0], [1, 1, 1]]]);
+  const url = await modUrl(pg, /\/modelcraft\/dev\/model\.js/);
+  await pg.evaluate(async (u) => { const M = await import(u), mc = window.modelcraft; mc.model.change('sheet', (m) => { M.addPolygon(m.root, [[2, 0, 0], [3, 0, 0], [3, 1, 0], [2, 1, 0]], [0, 0, 1]); const id = m.makeGroup(m.root, [...[...m.root.faces.keys()].map((i) => ({ t: 'f', id: i })), ...[...m.root.edges.keys()].map((i) => ({ t: 'e', id: i }))], 'group'); m.def(m.root.insts.get(id).def).name = 'Open sheet'; }); mc.view.invalidate(); }, url);
+  await pg.waitForTimeout(300);
+  const before = await groups(pg), steps = await pg.evaluate(() => window.modelcraft.model.undoStack.length);
+  await menu(pg, 'solid-trim');
+  await click(pg, [2.5, 0.5, 0]);
+  await click(pg, [0.5, 0, 0.5]);
+  await settled(pg, /not a solid/);
+  const after = await groups(pg);
+  ok(/^Open sheet is not a solid/.test(await msg(pg)) && JSON.stringify(after) === JSON.stringify(before) && steps === await pg.evaluate(() => window.modelcraft.model.undoStack.length), 'the message names it and nothing changes: ' + await msg(pg));
+  await pg.keyboard.press('Control+k');
+  await pg.waitForTimeout(300);
+  await pg.keyboard.type('outer shell');
+  await pg.waitForTimeout(400);
+  ok(/Outer shell/.test(await pg.evaluate(() => [...document.querySelectorAll('[role="option"], [role="dialog"] li')].map((e) => e.textContent).join(' | '))), 'the command search finds Outer shell');
+  await pg.close();
+}
+
 try {
   const ctx = await signedInContext({ viewport: { width: 1600, height: 1000 }, locale: 'en-US', ignoreHTTPSErrors: true, serviceWorkers: 'block', acceptDownloads: true });
+  await solidTools(ctx);
+  if (process.argv.includes('--tools-only')) throw 'done';   // i18n-ignore
   const page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error' && !/WebGL|GPU stall|GL_|status of 429/i.test(m.text())) problems.push('console: ' + m.text()); });
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
@@ -119,7 +272,7 @@ try {
   const kept = await page.evaluate(() => { const j = JSON.parse(window.modelcraft.surfaces.session.N.doc.toJSON(window.modelcraft.surfaces.session.doc)); return (j.solids || []).length; });
   ok(kept === 1, 'the patch set saved with the file carries the solid');
 } catch (e) {
-  fail++; console.log('  FAIL threw: ' + (e && e.stack || e));
+  if (e !== 'done') { fail++; console.log('  FAIL threw: ' + (e && e.stack || e)); }
 } finally {
   for (const p of problems) { fail++; console.log('  FAIL ' + p); }
   await browser.close();

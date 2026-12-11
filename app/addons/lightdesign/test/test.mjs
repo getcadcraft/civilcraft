@@ -192,7 +192,7 @@ for (const [m, rm] of [['two points', { polygon: [[0, 0], [1000, 0]] }], ['a poi
 
 // ---- the photometry file is the BimCraft one, byte for byte (tools/lightdesign/sync.mjs keeps it so)
 {
-  const here = path.dirname(new URL(import.meta.url).pathname), canon = path.resolve(here, '../../../public_html/assets/apps/bimcraft/dev/mep/photometry.js');
+  const here = path.dirname(new URL(import.meta.url).pathname), canon = path.resolve(here, '../../../public_html/assets/apps/bimcraft/0.14/mep/photometry.js');
   if (fs.existsSync(canon)) ok(fs.readFileSync(canon).equals(fs.readFileSync(path.join(here, '../lib/photometry.js'))), 'lib/photometry.js is the BimCraft mep copy');
 }
 

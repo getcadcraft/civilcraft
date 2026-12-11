@@ -22,6 +22,7 @@
  *   closestParam(c, p, { u0 }) → { u, point, d } · arcLength(c, a, b) · paramAtLength(c, s) · bbox(c) → { min, max }
  *   tessellate(c, { tol = 0.01, maxSegs = 4096 }) → { points, params } (chord deviation ≤ tol, checked at three points a segment)
  *   line(a, b) · polyline(pts) · arc(center, xAxis, yAxis, r, a0, a1) · circle(center, normal, r) · join(curves, tol) → curve
+ *   arcOnCircle({ c, n, r }, a, at, b, closed) → the exact arc of a circular edge · chain(curves, tol) → [{ curve, members }]
  *   endsOf(c) → { start, end } · sameCurve(a, b, tol, samples) → boolean (sampled distance)
  */
 import { findSpan, basisFuns, dersBasisFuns, multiplicity, distinctKnots, knotProblem, binomial } from './basis.js';
@@ -337,6 +338,56 @@ export function transform(c, m) {
 }
 
 export const endsOf = (c) => ({ start: point(c, domain(c)[0]), end: point(c, domain(c)[1]) });
+
+/**
+ * MW.259: the exact arc of a model edge that lies on a circle { c, n, r }: from `a` to `b` through `at` (closed: the whole circle,
+ * started at `a`). The points only fix the plane's start and which way round; the curve's centre and radius are the circle's own.
+ */
+export function arcOnCircle({ c, n, r }, a, at, b, closed = false) {
+  const N = V.norm(n);
+  const flat = (p) => { const v = V.sub(p, c); return V.sub(v, V.mul(N, V.dot(v, N))); };
+  const va = flat(a);
+  if (!(r > 0) || !(V.len(va) > 1e-9 * r)) fail('nurbs.err.arc');
+  const X = V.norm(va);
+  let Y = V.cross(N, X);
+  if (closed) return arc(c, X, Y, r, 0, 2 * Math.PI);
+  const angle = (p) => { const v = flat(p); const t = Math.atan2(V.dot(v, Y), V.dot(v, X)); return t < 0 ? t + 2 * Math.PI : t; };
+  if (angle(at) > angle(b)) Y = V.mul(Y, -1);
+  return arc(c, X, Y, r, 0, angle(b));
+}
+
+/**
+ * MW.259: join whatever meets end to end, in any order and either way round. → [{ curve, members: [index] }], one for each run
+ * (a closed run is closed); a curve that touches nothing comes back as it is.
+ */
+export function chain(curves, tol = 1e-6) {
+  const ends = curves.map(endsOf), used = new Array(curves.length).fill(false), out = [];
+  const closedAt = (a, b) => V.dist(a, b) <= tol;
+  for (let first = 0; first < curves.length; first++) {
+    if (used[first]) continue;
+    used[first] = true;
+    const run = [{ i: first, flip: false }];
+    let head = ends[first].start, tail = ends[first].end;
+    for (const side of ['tail', 'head']) {
+      while (!(closedAt(head, tail) && (run.length > 1 || side === 'tail'))) {
+        const p = side === 'tail' ? tail : head;
+        let hit = null;
+        for (let i = 0; i < curves.length && !hit; i++) {
+          if (used[i] || closedAt(ends[i].start, ends[i].end)) continue;
+          if (V.dist(p, ends[i].start) <= tol) hit = { i, at: 'start' };
+          else if (V.dist(p, ends[i].end) <= tol) hit = { i, at: 'end' };
+        }
+        if (!hit) break;
+        used[hit.i] = true;
+        const far = ends[hit.i][hit.at === 'start' ? 'end' : 'start'];
+        if (side === 'tail') { run.push({ i: hit.i, flip: hit.at === 'end' }); tail = far; } else { run.unshift({ i: hit.i, flip: hit.at === 'start' }); head = far; }
+      }
+    }
+    const list = run.map(({ i, flip }) => (flip ? reverse(curves[i]) : curves[i]));
+    out.push({ curve: list.length > 1 ? join(list, tol) : list[0], members: run.map((x) => x.i) });
+  }
+  return out;
+}
 
 // ------------------------------------------------------------------------------------------------ measures
 

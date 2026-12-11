@@ -84,13 +84,24 @@ export async function pipeSpecsMode({ APP, ROOT, WebIFC, IfcModel, quiet, args =
 
     console.log('== the starter specs (data from fetched pages, marked to be checked)');
     const st = SD.STARTER_SPECS;
-    ok(st.length === 4 && st.every((s) => SP.cleanSpec(s).spec && s.source.url.startsWith('https://') && s.source.url2.startsWith('https://') && s.source.fetched === '2026-11-11' && s.source.edition), 'four starters, each with two source pages, the fetch date and what the pages say of the edition');
+    ok(st.length === 13 && st.every((s) => SP.cleanSpec(s).spec && s.source.url.startsWith('https://') && s.source.url2.startsWith('https://') && /^2026-1[12]-\d\d$/.test(s.source.fetched) && s.source.edition && (s.region === 'inch' || s.region === 'metric')), 'thirteen starters (four first, nine added 0.14), each with two source pages, the fetch date, what the pages say of the edition, and a region')
     ok(st.every((s) => SP.cleanSpec(SD.starterSpec(s.builtin)).spec.check === true && SP.cleanSpec(s).spec.roughness === null), 'each is marked "check against your project standard"; none claims a roughness');
     const bpe = SP.cleanSpec(SD.starterSpec('asme-bpe-tube')).spec, din = SP.cleanSpec(SD.starterSpec('en-10357-a')).spec, enM = SP.cleanSpec(SD.starterSpec('en-10255-m')).spec, enH = SP.cleanSpec(SD.starterSpec('en-10255-h')).spec;
     const row = (s, n) => { const z = s.sizes.find((x) => x.name === n); return z ? z.od + 'x' + z.wall : ''; };
     ok(bpe.sizes.length === 11 && row(bpe, '1/4"') === '6.35x0.89' && row(bpe, '1"') === '25.4x1.65' && row(bpe, '4"') === '101.6x2.11' && row(bpe, '6"') === '152.4x2.77', 'ASME BPE tube: 11 sizes as recorded (1/4" 6.35 × 0.89 … 6" 152.4 × 2.77)');
     ok(din.sizes.length === 13 && row(din, 'DN10') === '13x1.5' && row(din, 'DN50') === '53x1.5' && row(din, 'DN65') === '70x2' && row(din, 'DN200') === '204x2', 'EN 10357 series A / DIN 11850 row 2: 13 sizes as recorded (DN10 13 × 1.5 … DN200 204 × 2)');
     ok(enM.sizes.length === 11 && row(enM, 'DN15') === '21.3x2.6' && row(enM, 'DN50') === '60.3x3.6' && row(enM, 'DN150') === '165.1x5' && enH.sizes.length === 10 && row(enH, 'DN15') === '21.3x3.2' && row(enH, 'DN125') === '139.7x5.4', 'EN 10255 medium (DN15–150) and heavy (DN15–125) as recorded; rows only one page gave are left out');
+
+
+    // 0.14 (MW.519): the added series. Values were hand-worked: wall in inches x 25.4 mm, two pages agreeing.
+    const nr = (a, b) => Math.abs(a - b) < 1e-9;
+    const sp = (k) => SP.cleanSpec(SD.starterSpec(k)).spec, rw = (s, n) => s.sizes.find((x) => x.name === n);
+    for (const s of st) { const c = SP.cleanSpec(SD.starterSpec(s.builtin)).spec; ok(c.sizes.length >= 9 && c.sizes.every((z, i) => z.od - 2 * z.wall > 0 && (i === 0 || z.od > c.sizes[i - 1].od)), s.builtin + ': ' + c.sizes.length + ' sizes, outside diameters ascend, inside = outside - 2 x wall is positive'); }
+    ok(rw(sp('steel-sch40-nps'), '4"').od === 114.3 && rw(sp('steel-sch40-nps'), '4"').wall === 6.02 && rw(sp('steel-sch80-nps'), '2"').wall === 5.54 && sp('steel-sch40-nps').sizes.length === 13 && !rw(sp('steel-sch40-nps'), '10"'), 'steel sch 40: 4" is 114.3 x 6.02; sch 80: 2" wall 5.54; NPS 10 and 12 left out (one page)');
+    ok(nr(rw(sp('copper-k-b88'), '1/2"').od, 15.875) && nr(rw(sp('copper-k-b88'), '1/2"').wall, 1.2446) && nr(rw(sp('copper-l-b88'), '2"').wall, 1.778) && !rw(sp('copper-l-b88'), '4"') && !rw(sp('copper-m-b88'), '1/2"') && rw(sp('copper-m-b88'), '4"').wall === 2.413, 'copper: 0.625 in = 15.875 mm, 0.049 in = 1.2446 mm, 0.070 in = 1.778 mm; type L 4" and type M 1/2" left out (pages disagree)');
+    ok(nr(rw(sp('pvc-sch40-d1785'), '2"').od, 60.325) && nr(rw(sp('pvc-sch40-d1785'), '2"').wall, 3.9116) && !rw(sp('pvc-sch40-d1785'), '8"') && !rw(sp('pvc-sch80-d1785'), '10"') && nr(rw(sp('pvc-sch80-d1785'), '6"').wall, 10.9728), 'PVC: 2" 60.325 x 3.9116 (sch 40), 6" sch 80 wall 10.9728; 8" (sch 40) and 10" (sch 80) left out');
+    ok(rw(sp('pe100-sdr11'), 'd110').wall === 10 && rw(sp('pe100-sdr11'), 'd315').wall === 28.6 && !rw(sp('pe100-sdr11'), 'd32') && sp('pe100-sdr17').sizes.length === 10 && rw(sp('pe100-sdr17'), 'd160').wall === 9.5, 'PE 100: SDR 11 d110 x 10, d315 x 28.6 (d32 left out: pages disagree); SDR 17 d160 x 9.5');
+    ok(Math.abs(rw(sp('pe100-sdr11'), 'd110').od / rw(sp('pe100-sdr11'), 'd110').wall - 11) < 1e-9 && Math.abs(315 / 28.6 - 11.0140) < 1e-3, 'SDR check by hand: 110 / 10 = 11 exactly; 315 / 28.6 = 11.01 (wall rounded up to 0.1 mm)');
 
     console.log('== in-line components and families (DOM-free)');
     ok(IL.inlineKindsFor('pipe').join() === 'gate,ball,butterfly,globe,check,balancing,control,strainer' && IL.inlineKindsFor('duct').join() === 'damper-volume,damper-fire', 'pipes carry gate, ball, butterfly, globe, check, balancing, control, strainer; ducts a volume and a fire damper');

@@ -17,6 +17,7 @@
  *     analyse() → { frame, sol }                                   frame = { model, parts, nodes, skipped, notes, warnings }
  *     selection() → [id]                                           selected drawn members that can carry loads
  *     member(id) → { label, type: beam|column|brace, profile, start, end } | null
+ *     memberLength(id) → mm of the member as analysed, or null when it is not in the analysis (optional; else start → end)
  *     select(id), print(text), download(name, data, type), fileName()
  *     show(frame, sol, key, { mode, scale }) → { max, scale }, hide()   results on the model
  *     settings: ['bases', 'beamEnds', 'braces']                    which assumption rules this app offers
@@ -29,6 +30,7 @@
  *     sections() → [{ name, A, Iy, Iz }]                           the sections the drawn members use (Concrete block); problems(list) → the checks' problems for the app's ⚠ panel
  *     floorLoads: true                                             (0.9 SU.1056, BimCraft) the Loads block also takes a pressure on every slab ({ type: 'floor', p }); the app's frame builder turns it into area loads (plate-bim.js floorLoadCases)
  *     fem: { modal(model, { n, bending, masses }) → out, modeSolution(sol, out, k) → { sol, key }, note, dyn: DYN }   (0.9 SU.908, optional) the finite element engine (lib/fem/frame-fem.js, imported by the app): the Finite elements block shows natural frequencies, periods, effective modal masses and each mode on the model
+ *     analytical: { build() → frame (no solve; with moves, leftOut, locks), show(view), hide(), app }   (0.14 MW.388, optional) the Analytical model block (frame-analytical-panel.js): show it before a run, lock nodes, leave members out, save JSON
  *     len: { text(mm), num(mm), mark(), point([x, y, z]), small(mm), smallMark(), parse(text) → mm | NaN }   (0.9 GH.3-A, optional) the app's one
  *               display unit: load positions (shown and typed), points, deflections, floor heights and drifts follow it. Without it (DetailCraft)
  *               every length stays in millimetres as before. The model, the report (PDF, CSV) and the CraftScript file stay in mm with the unit written.
@@ -36,9 +38,9 @@
  * Words: keys frame.ui.*, frame.case.*, frame.note.*, frame.err.*, frame.warn.*, frame.dof.*, frame.kind.*, frame.rep.*
  * (tools/frame/lang.mjs is the one table; tools/frame/sync.mjs writes it into both apps' language files).
  */
-import { CASE_KINDS, LOAD_DIRS } from './frame-model.js';
+import { CASE_KINDS, LOAD_DIRS, SHARES, TOTAL_DIRS, totalRows } from './frame-model.js';
 import { memberExtremes, solveFrame } from './frame-solve.js';
-import { reportData, reportTables, reportCsv, KN, KNM } from './frame-report.js';
+import { reportData, reportTables, reportCsv, totalDirection, KN, KNM } from './frame-report.js';
 import { reportPdf } from './frame-pdf.js';
 import { toCraftScript } from './frame-craft.js';
 import { generateCombos } from './frame-combos.js';
@@ -46,6 +48,8 @@ import { cleanDesign, checkFrame, designTables, utilRamp, GRADES, DEFAULT_GRADE 
 import { cleanConcrete } from './frame-concrete.js';
 import { PLATE_MODES, plateTables } from './plate-draw.js';
 import { concretePanel } from './frame-concrete-panel.js';
+import { analyticalPanel } from './frame-analytical-panel.js';      // 0.14 MW.388: Analytical model block (show before a run, locks, JSON)
+import { normalLocks } from './frame-analytical.js';
 import { loadsPanel, cleanLoads } from './frame-loads-panel.js';      // 0.9 SU.1056b: Wind, Seismic site and ASCE 7 combinations blocks
 import { breakFrame } from './frame-breakit.js';
 import { checkWelds, weldTables, FEXX_E70 } from './frame-weld.js';      // 0.10 SU.1811: Weld checks block
@@ -104,6 +108,10 @@ export function cleanAnalysis(a) {
     const member = txt(e?.member, 40);
     if (member && (e.end === 'start' || e.end === 'end') && (e.kind === 'rigid' || e.kind === 'pinned')) out.ends.push({ member, end: e.end, kind: e.kind });
   }
+  const locks = normalLocks(a.locks);                   // 0.14 MW.388: nodes held where the user put them; members left out (GlobalIds). Only when set: an older file opens unchanged
+  if (locks.length) out.locks = locks;
+  const leave = [...new Set((Array.isArray(a.leave) ? a.leave : []).slice(0, 20000).map((g) => txt(g, 40)).filter(Boolean))];
+  if (leave.length) out.leave = leave;
   if (a.secondOrder === true) out.secondOrder = true;    // 0.9 SU.1056: second-order (P-Delta) runs; only when set, so an older analysis is unchanged
   if (a.fem && typeof a.fem === 'object') out.fem = { modes: [3, 6, 10, 20].includes(Number(a.fem.modes)) ? Number(a.fem.modes) : 6, bending: a.fem.bending === 'dkq' ? 'dkq' : 'mitc4' };   // 0.9 SU.908: only when the file has it
   const loads = cleanLoads(a.loads);                    // 0.9 SU.1056b: wind, seismic site and combination settings; only when the file has them
@@ -119,6 +127,10 @@ function cleanLoad(l) {
   if (!l || typeof l !== 'object') return null;
   if (l.type === 'node') { const at = vec3(l.at), F = six(l.F); return at && F ? { type: 'node', at, F } : null; }
   if (l.type === 'floor') { const p = fin(l.p, -10, 10); return p !== null && p !== 0 ? { type: 'floor', p } : null; }   // 0.9 SU.1056: a pressure on every slab (N/mm², negative = down)
+  if (l.type === 'total') {   // one total force shared over members (frame-model.js totalRows); members that are gone are kept: an undo brings them back
+    const F = fin(l.F), members = [...new Set((Array.isArray(l.members) ? l.members : []).slice(0, 2000).map((m) => txt(m, 40)).filter(Boolean))];
+    return F && members.length && TOTAL_DIRS.includes(l.dir) && SHARES.includes(l.share) ? { type: 'total', members, dir: l.dir, F, share: l.share } : null;
+  }
   const member = txt(l.member, 40);
   if (!member || !LOAD_DIRS.includes(l.dir)) return null;
   if (l.type === 'udl') {
@@ -137,6 +149,35 @@ function cleanLoad(l) {
   return null;
 }
 
+/** One end's own rule of a member: 'rule' | 'rigid' | 'pinned'. */
+export function endKind(a, id, end) { return a.ends.find((e) => e.member === id && e.end === end)?.kind || 'rule'; }
+/** The rule shared by several members' end, or 'mixed' when they differ (0.14 MW.547). */
+export function endShared(a, ids, end) { const k = new Set(ids.map((id) => endKind(a, id, end))); return k.size === 1 ? [...k][0] : 'mixed'; }
+/** Give every listed member's end the rule v ('rule' removes the own rule); members not in `exist` (when given) are skipped. Edits `a` in place. */
+export function setEnds(a, ids, end, v, exist = null) {
+  const set = new Set(exist ? ids.filter((id) => exist.includes(id)) : ids);
+  a.ends = a.ends.filter((e) => !(set.has(e.member) && e.end === end));
+  if (v === 'rule') return;
+  for (const id of set) a.ends.push({ member: id, end, kind: v });
+}
+/** The foot of a column (its lower end). */
+export function footOf(m) { return m.start[2] <= m.end[2] ? m.start : m.end; }
+const nearPt = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) <= 1;
+/** A column's own foot rule: 'rule' | 'fixed' | 'pinned' | 'free'. */
+export function footKind(a, m) {
+  const s = a.supports.find((x) => nearPt(x.at, footOf(m)));
+  return !s ? 'rule' : s.fix.every(Boolean) ? 'fixed' : !s.fix.some(Boolean) ? 'free' : 'pinned';
+}
+export function footShared(a, cols) { const k = new Set(cols.map((m) => footKind(a, m))); return k.size === 1 ? [...k][0] : 'mixed'; }
+/** Set the foot rule of every listed column in place. */
+export function setFeet(a, cols, v) {
+  const fix = { fixed: [true, true, true, true, true, true], pinned: [true, true, true, false, false, true], free: [false, false, false, false, false, false] }[v];
+  for (const m of cols) {
+    const foot = footOf(m);
+    a.supports = a.supports.filter((q) => !nearPt(q.at, foot));
+    if (fix) a.supports.push({ at: [...foot], fix: [...fix] });
+  }
+}
 
 /** Per drawn member: the largest of each action over its analysed pieces (parts: Map(id → [{ k, s0, s1 }])). */
 export function partResults(parts, sol, key) {
@@ -171,7 +212,7 @@ export function framePanel(host) {
   let setKey = '';
   let mode = 'deflected';
   let scale = 0;
-  const form = { kind: 'udl', dir: 'down', value: '', a: '', b: '', case: '' };
+  const form = { kind: 'udl', dir: 'down', value: '', a: '', b: '', case: '', share: 'length', edit: null };   // edit = { case, i, members, was } while a total load is being changed
 
   let modalRes = null;     // { version, out, error? } — the last modal run, valid while the model is unchanged (0.9 SU.908)
   let modeShown = 0;       // 0 = the ordinary results are drawn, k = mode k
@@ -227,7 +268,7 @@ export function framePanel(host) {
     const data = reportData(result.frame.model, result.sol);
     const notes = result.frame.notes.map((x) => t(x.key, { n: x.n }));
     if (result.sol.secondOrder) notes.push(t('frame.so.note', { seg: result.sol.secondOrder.segments }));
-    const tables = reportTables(data, t, { notes, model: result.frame.model });
+    const tables = reportTables(data, t, { notes, model: result.frame.model, totals: result.frame.totals || [] });
     if (designNow()) tables.push(...designTables(designNow(), t));
     if (conc) tables.push(...conc.tables());
     if (lp) tables.push(...lp.tables());
@@ -318,13 +359,91 @@ export function framePanel(host) {
     return t('frame.ui.load-point' + u, { p: mag, dir, a: lenText(l.a) });
   }
 
+  // ---- one total force shared over several members ----
+  const lengthOf = (id) => {
+    if (host.memberLength) return host.memberLength(id) || 0;
+    const m = host.member(id);
+    return m ? Math.hypot(m.end[0] - m.start[0], m.end[1] - m.start[1], m.end[2] - m.start[2]) : 0;
+  };
+  const r3 = (v) => String(Number(v.toFixed(3)) || 0);
+  const typed = (s) => (String(s).trim() === '' ? NaN : Number(String(s).replace(',', '.')));
+  const draftLoad = (members) => {
+    const v = typed(form.value);
+    return { type: 'total', members, dir: form.dir === 'down' ? 'Z' : form.dir, F: (Number.isFinite(v) ? v : 0) * (form.dir === 'down' ? -1000 : 1000), share: form.share };
+  };
+  /** Member, length, share, line load and the sum, written in the load's own sense (downward positive for "down"). */
+  function sharesTable(load, attrs, remove = null) {
+    const rows = totalRows(load, lengthOf);
+    const sign = load.dir === 'Z' && (load.F < 0 || (load.F === 0 && form.dir === 'down')) ? -1 : 1;
+    const known = load.F !== 0;
+    const tail = remove ? [''] : [];
+    return table([t('frame.ui.col-member'), L ? t('frame.total.col-length') : t('frame.total.col-length-mm'), t('frame.total.col-share'), t('frame.total.col-line'), ...tail], [1, 2, 3], [
+      ...rows.map((r) => el('tr', { 'data-fa-share': r.member },
+        td(host.member(r.member)?.label || r.member), td(lenText(r.L), true), td(known ? r3(sign * r.F / 1000) : '', true), td(known ? r3(sign * r.w) : '', true),
+        ...(remove ? [el('td', {}, link(t('frame.ui.remove'), () => remove(r.member), { 'data-fa-total-drop': r.member }))] : []))),
+      el('tr', { 'data-fa-share-sum': '' }, td(t('frame.total.sum')), td(''), td(known && rows.length ? r3(sign * rows.reduce((s, r) => s + r.w * r.L, 0) / 1000) : '', true), td(''), ...tail.map(() => td(''))),
+    ], attrs);
+  }
+  function totalText(load) {
+    const d = totalDirection(load.dir, load.F, t);
+    return t('frame.total.line-' + load.share, { p: r3(d.value / 1000), dir: d.text, n: totalRows(load, lengthOf).length });
+  }
+  function editTotal(c, l, i) {
+    const down = l.dir === 'Z' && l.F < 0;
+    Object.assign(form, { kind: 'total', case: c.id, dir: down ? 'down' : l.dir, value: String(Number(((down ? -l.F : l.F) / 1000).toPrecision(15))), share: l.share, edit: { case: c.id, i, members: [...l.members], was: JSON.stringify(l) } });
+    rerender();
+  }
+  function saveTotal(members) {
+    const v = typed(form.value), e = form.edit;
+    const load = draftLoad(members);
+    if (!totalRows(load, lengthOf).length) { host.print(t('frame.ui.load-none-selected')); return; }
+    if (!Number.isFinite(v) || v === 0) { host.print(t('frame.ui.load-bad-value')); return; }
+    form.edit = null;
+    change(t(e ? 'frame.total.undo-edit' : 'frame.total.undo-add'), (x) => {
+      const to = x.cases.find((q) => q.id === form.case);
+      if (e && e.case === form.case) { to.loads[e.i] = load; return; }
+      if (e) x.cases.find((q) => q.id === e.case)?.loads.splice(e.i, 1);
+      to.loads.push(load);
+    });
+    host.print(t(e ? 'frame.total.saved' : 'frame.total.added', { n: totalRows(load, lengthOf).length }));
+  }
+  /** The total loads of every case: one line each (Edit, Delete), then each one's shares. */
+  function totalLoads(a) {
+    const list = [];
+    for (const c of a.cases) c.loads.forEach((l, i) => { if (l.type === 'total') list.push({ c, l, i }); });
+    if (!list.length) return null;
+    return el('div', { className: 'fa-totals', 'data-fa-totals': '' },
+      table([t('frame.ui.col-case'), t('frame.ui.col-load'), ''], [], list.map(({ c, l, i }) => el('tr', { 'data-fa-total': '' },
+        td(c.name), td(totalText(l)),
+        el('td', {}, link(t('frame.total.edit'), () => editTotal(c, l, i), { 'data-fa-total-edit': '' }), ' ',
+          link(t('frame.total.delete'), () => { form.edit = null; change(t('frame.ui.undo-load-remove'), (x) => { x.cases.find((q) => q.id === c.id).loads.splice(i, 1); }); }, { 'data-fa-total-delete': '' })))), { 'data-fa-total-list': '' }),
+      ...list.map(({ c, l }) => {
+        const n = totalRows(l, lengthOf).length;
+        return el('div', {},
+          note(c.name + ': ' + totalText(l)),
+          n ? sharesTable(l, { 'data-fa-total-shares': '' }) : null,
+          n < l.members.length ? note(n ? t('frame.total.missing', { n: l.members.length - n }) : t('frame.total.none'), { className: C.note + ' fa-warn', 'data-fa-total-missing': '' }) : null);
+      }));
+  }
+
   function loadsBlock() {
     const a = current();
     const ids = host.selection();
     if (!form.case || !a.cases.some((c) => c.id === form.case)) form.case = a.cases[0]?.id || '';
+    // an undo or another change moved the load being edited: let the edit go
+    if (form.edit && (form.kind !== 'total' || JSON.stringify(a.cases.find((c) => c.id === form.edit.case)?.loads[form.edit.i]) !== form.edit.was)) form.edit = null;
+    const total = form.kind === 'total';
+    const members = total ? (form.edit ? form.edit.members : ids) : ids;
     const unit = form.kind === 'udl' ? t('frame.ui.unit-knm') : t('frame.ui.unit-kn');
-    const input = (key, label) => field(label, el('input', { type: 'text', inputMode: 'decimal', className: C.input, value: form[key], oninput: (e) => { form[key] = e.target.value; }, 'data-fa-load': key }));
+    const preview = el('div', { 'data-fa-total-preview': '' });
+    const drawPreview = () => {
+      if (!total) return;
+      const shown = totalRows(draftLoad(members), lengthOf).length;
+      preview.replaceChildren(...(shown ? [sharesTable(draftLoad(members), { 'data-fa-total-draft': '' }, form.edit ? (id) => { form.edit.members = form.edit.members.filter((m) => m !== id); rerender(); } : null)] : []));
+    };
+    const input = (key, label) => field(label, el('input', { type: 'text', inputMode: 'decimal', className: C.input, value: form[key], oninput: (e) => { form[key] = e.target.value; drawPreview(); }, 'data-fa-load': key }));
     function add() {
+      if (total) { saveTotal(members); return; }
       const v = Number(String(form.value).replace(',', '.'));
       if (!ids.length) { host.print(t('frame.ui.load-none-selected')); return; }
       if (!Number.isFinite(v) || v === 0) { host.print(t('frame.ui.load-bad-value')); return; }
@@ -347,22 +466,30 @@ export function framePanel(host) {
       });
       host.print(t('frame.ui.load-added', { n: ids.length }));
     }
-    const kinds = ['udl', 'point', 'start', 'end'];
-    const dirs = form.kind === 'start' || form.kind === 'end' ? ['down', 'X', 'Y', 'Z'] : DIRS;
+    const kinds = ['udl', 'point', 'start', 'end', 'total'];
+    const dirs = form.kind === 'start' || form.kind === 'end' || total ? ['down', 'X', 'Y', 'Z'] : DIRS;
     if (!dirs.includes(form.dir)) form.dir = 'down';
     const listed = [];
     for (const id of ids.slice(0, 20)) for (const c of a.cases) c.loads.forEach((l, i) => { if (l.member === id) listed.push({ c, l, i, id }); });
+    drawPreview();
+    const more = form.edit ? ids.filter((id) => !form.edit.members.includes(id)) : [];
     return el('div', { className: C.block },
       head(t('frame.ui.h-loads')),
-      note(ids.length ? t('frame.ui.load-sel', { n: ids.length }) : t('frame.ui.load-pick')),
+      note(total ? (form.edit ? t('frame.total.editing') : ids.length ? t('frame.total.sel', { n: ids.length }) : t('frame.total.pick')) : ids.length ? t('frame.ui.load-sel', { n: ids.length }) : t('frame.ui.load-pick')),
       el('div', { className: 'fa-row' },
         field(t('frame.ui.f-case'), sel(form.case, a.cases.map((c) => [c.id, c.name]), (v) => { form.case = v; }, { 'data-fa-load': 'case' })),
         field(t('frame.ui.f-loadkind'), sel(form.kind, kinds.map((k) => [k, t('frame.ui.kind-' + k)]), (v) => { form.kind = v; rerender(); }, { 'data-fa-load': 'kind' })),
-        field(t('frame.ui.f-dir'), sel(form.dir, dirs.map((d) => [d, t('frame.ui.dir-' + dirKey(d))]), (v) => { form.dir = v; }, { 'data-fa-load': 'dir' })),
-        input('value', t('frame.ui.f-value', { unit })),
+        field(t('frame.ui.f-dir'), sel(form.dir, dirs.map((d) => [d, t('frame.ui.dir-' + dirKey(d))]), (v) => { form.dir = v; drawPreview(); }, { 'data-fa-load': 'dir' })),
+        input('value', total ? t('frame.total.f-value') : t('frame.ui.f-value', { unit })),
+        total ? field(t('frame.total.f-share'), sel(form.share, SHARES.map((k) => [k, t('frame.total.share-' + k)]), (v) => { form.share = v; drawPreview(); }, { 'data-fa-load': 'share' })) : null,
         form.kind === 'udl' || form.kind === 'point' ? input('a', L ? t(form.kind === 'udl' ? 'frame.ui.f-from-u' : 'frame.ui.f-at-u', { u: L.mark() }) : form.kind === 'udl' ? t('frame.ui.f-from') : t('frame.ui.f-at')) : null,
         form.kind === 'udl' ? input('b', L ? t('frame.ui.f-to-u', { u: L.mark() }) : t('frame.ui.f-to')) : null,
-        btn(t('frame.ui.load-add'), add, { 'data-fa-load-add': '', disabled: !ids.length })),
+        btn(form.edit ? t('frame.total.save') : t('frame.ui.load-add'), add, { 'data-fa-load-add': '', disabled: !members.length }),
+        form.edit ? btn(t('frame.total.add-selected'), () => { form.edit.members = [...form.edit.members, ...more]; rerender(); }, { 'data-fa-total-more': '', disabled: !more.length }) : null,
+        form.edit ? btn(t('frame.total.cancel'), () => { form.edit = null; rerender(); }, { 'data-fa-total-cancel': '' }) : null),
+      total ? preview : null,
+      total ? note(t('frame.total.about')) : null,
+      totalLoads(a),
       listed.length ? table([t('frame.ui.col-case'), t('frame.ui.col-member'), t('frame.ui.col-load'), ''], [], listed.map(({ c, l, i, id }) => el('tr', {},
         td(c.name), td(host.member(id)?.label || id), td(loadText(l)),
         el('td', {}, link(t('frame.ui.remove'), () => change(t('frame.ui.undo-load-remove'), (x) => { x.cases.find((q) => q.id === c.id).loads.splice(i, 1); })))))) : null,
@@ -405,24 +532,18 @@ export function framePanel(host) {
   }
   /** One selected member's own end releases and, for a column, its own base. */
   function endsBlock(ids) {
-    if (ids.length !== 1) return null;
-    const a = current(), id = ids[0], m = host.member(id);
-    if (!m) return null;
-    const own = (end) => a.ends.find((e) => e.member === id && e.end === end)?.kind || 'rule';
-    const setEnd = (end, v) => change(t('frame.ui.undo-ends'), (x) => { x.ends = x.ends.filter((e) => !(e.member === id && e.end === end)); if (v !== 'rule') x.ends.push({ member: id, end, kind: v }); });
-    const out = ['start', 'end'].map((end) => field(t('frame.ui.f-' + end), sel(own(end), ['rule', 'rigid', 'pinned'].map((v) => [v, t('frame.ui.end-' + v)]), (v) => setEnd(end, v), { 'data-fa-end': end })));
-    if (m.type === 'column') {
-      const foot = m.start[2] <= m.end[2] ? m.start : m.end;
-      const near = (p) => Math.hypot(p[0] - foot[0], p[1] - foot[1], p[2] - foot[2]) <= 1;
-      const s = a.supports.find((x) => near(x.at));
-      const cur = !s ? 'rule' : s.fix.every(Boolean) ? 'fixed' : !s.fix.some(Boolean) ? 'free' : 'pinned';
-      out.push(field(t('frame.ui.f-base'), sel(cur, ['rule', 'fixed', 'pinned', 'free'].map((v) => [v, t('frame.ui.base-' + v)]), (v) => change(t('frame.ui.undo-base'), (x) => {
-        x.supports = x.supports.filter((q) => !near(q.at));
-        const fix = { fixed: [true, true, true, true, true, true], pinned: [true, true, true, false, false, true], free: [false, false, false, false, false, false] }[v];
-        if (fix) x.supports.push({ at: [...foot], fix });
-      }), { 'data-fa-base': '' })));
+    if (!ids.length) return null;
+    const a = current(), ms = ids.map((id) => host.member(id)).filter(Boolean);
+    if (!ms.length) return null;
+    const many = ms.length > 1;
+    const withMixed = (v, opts) => v === 'mixed' ? [['mixed', t('frame.ui.end-mixed')], ...opts] : opts;
+    const out = ['start', 'end'].map((end) => field(t('frame.ui.f-' + end), sel(endShared(a, ids, end), withMixed(endShared(a, ids, end), ['rule', 'rigid', 'pinned'].map((v) => [v, t('frame.ui.end-' + v)])), (v) => { if (v === 'mixed') return; change(t(many ? 'frame.ui.undo-ends-many' : 'frame.ui.undo-ends'), (x) => setEnds(x, ids, end, v, ids.filter((id) => host.member(id)))); }, { 'data-fa-end': end })));
+    const cols = ms.filter((m) => m.type === 'column');
+    if (cols.length) {
+      const cur = footShared(a, cols);
+      out.push(field(t('frame.ui.f-base'), sel(cur, withMixed(cur, ['rule', 'fixed', 'pinned', 'free'].map((v) => [v, t('frame.ui.base-' + v)])), (v) => { if (v === 'mixed') return; change(t(many ? 'frame.ui.undo-base-many' : 'frame.ui.undo-base'), (x) => setFeet(x, cols, v)); }, { 'data-fa-base': '' })));
     }
-    return el('div', { className: 'fa-row' }, el('span', { className: 'fa-lead' }, t('frame.ui.ends-of', { name: m.label })), ...out);
+    return el('div', { className: 'fa-row' }, el('span', { className: 'fa-lead' }, many ? t('frame.ui.ends-of-many', { n: ms.length }) : t('frame.ui.ends-of', { name: ms[0].label })), ...out);
   }
 
   // ---- design checks (0.7 SU.878) ----
@@ -718,10 +839,12 @@ export function framePanel(host) {
   const dp = host.fem?.dyn ? dynamicsPanel({ el, t, C, host, sel, btn, link, head, field, note, table, td, current, change, rerender, result: () => result, stale, run, version: () => host.version() }) : null;      // 0.9 SU.1056
   const lp = host.concrete ? loadsPanel({ el, t, C, host, sel, btn, link, head, field, note, table, td, current, change, rerender, result: () => result, stale, run, version: () => host.version() }) : null;
 
+  const am = host.analytical ? analyticalPanel({ el, t, C, host, sel, btn, link, head, field, note, table, td, current, change, rerender }) : null;      // 0.14 MW.388
+
   return {
-    panel() { return [el('p', { className: 'fa-aid', 'data-fa-aid': '' }, t('frame.ui.aid')), ...resultsBlock(), femBlock(), ...(dp ? dp.blocks() : []), designBlock(), weldBlock(), breakBlock(), ...(conc ? conc.blocks() : []), ...(lp ? lp.blocks() : []), loadsBlock(), casesBlock(), settingsBlock()].filter(Boolean); },
-    modelChanged() { dp?.modelChanged(); if (modalRes && modalRes.version !== host.version()) { modalRes = null; modeShown = 0; } if (result && stale()) { host.hide(); host.showUtil?.(null, null); conc?.publish(); host.breakit?.setProblems?.([]); } if (liveOn && liveCtl) liveCtl.change(host.version()); },
-    clear() { result = null; modalRes = null; modeShown = 0; design = null; weld = null; brk = null; liveCtl?.stop(); liveOn = false; host.hide(); host.showUtil?.(null, null); conc?.clear(); lp?.clear(); dp?.clear(); },
+    panel() { return [el('p', { className: 'fa-aid', 'data-fa-aid': '' }, t('frame.ui.aid')), ...(am ? am.blocks() : []), ...resultsBlock(), femBlock(), ...(dp ? dp.blocks() : []), designBlock(), weldBlock(), breakBlock(), ...(conc ? conc.blocks() : []), ...(lp ? lp.blocks() : []), loadsBlock(), casesBlock(), settingsBlock()].filter(Boolean); },
+    modelChanged() { am?.modelChanged(); dp?.modelChanged(); if (modalRes && modalRes.version !== host.version()) { modalRes = null; modeShown = 0; } if (result && stale()) { host.hide(); host.showUtil?.(null, null); conc?.publish(); host.breakit?.setProblems?.([]); } if (liveOn && liveCtl) liveCtl.change(host.version()); },
+    clear() { result = null; modalRes = null; modeShown = 0; design = null; weld = null; brk = null; liveCtl?.stop(); liveOn = false; host.hide(); host.showUtil?.(null, null); conc?.clear(); lp?.clear(); dp?.clear(); am?.clear(); },
     get concrete() { return conc; },
     get design() { return designNow(); },
     get break() { return brkNow(); },

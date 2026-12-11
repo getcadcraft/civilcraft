@@ -20,10 +20,13 @@ const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, 
 await ctx.addCookies([{ name: admin.name, value: admin.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true }]);
 await ctx.addInitScript((l) => { try { for (const [k, v] of [['cc-autofocus', 'off'], ['cc-tours', 'off'], ['cc-newhere', 'done'], ['cc-workspace', l]]) localStorage.setItem(k, v); } catch {} }, LAYOUT);
 const page = await ctx.newPage();
+page.on('dialog', (d) => d.accept().catch(() => {}));   // a beforeunload prompt (unsaved-work guard) that nobody answers cancels the reload below: the 30 s goto timeout of 2026-12-10
 await page.route(/\/dev\/addons\/index\.json(\?.*)?$/, async (route) => { const r = await route.fetch(); const j = await r.json(); if (!j.addons.includes('circuit')) j.addons.push('circuit'); await route.fulfill({ response: r, json: j }); });
 await page.goto('https://getcadcraft.com/lab/cadcraft', { waitUntil: 'domcontentloaded' });
 await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('cc-addon:cadcraft:circuit:') || /^cc-ws-dock:|^cc-ws-windows:/.test(k)) localStorage.removeItem(k); });
-await page.goto('https://getcadcraft.com/lab/cadcraft', { waitUntil: 'networkidle' });
+await page.goto('about:blank');   // drop the first load's requests (a held PHP session lock made the next navigation wait 30 s)
+// not 'networkidle': a lab page keeps a request in flight (sync, add-on loads) so it timed out at 30 s on 2026-12-10; the next line waits for the app itself
+await page.goto('https://getcadcraft.com/lab/cadcraft', { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => !!window.cadcraft?.host && !!window.ccAddons, null, { timeout: 30000 });
 await page.evaluate(() => window.ccAddons.loader.setEnabled('circuit', true));
 await page.waitForFunction(() => window.ccAddons.list().some((x) => x.id === 'circuit' && x.state === 'active') && !!window.ccCircuit?.panels, null, { timeout: 20000 });

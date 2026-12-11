@@ -24,7 +24,7 @@ export function createMerge(ctx) {
   const P = () => ctx.project();
   const areaU = () => (ctx.units() === 'm' ? 'm²' : 'sq ft');   // i18n-ignore: unit abbreviations as the app writes them
   const btn = (text, onclick, data = {}, extra = {}) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick, ...Object.fromEntries(Object.entries(data).map(([k, v]) => ['data-' + k, v])), ...extra }, text);
-  const icon = (ic, title, onclick, data = {}, disabled = false) => el('button', { type: 'button', className: 'cv-x', 'aria-label': title, title, disabled, onclick, ...Object.fromEntries(Object.entries(data).map(([k, v]) => ['data-' + k, v])) }, el('i', { className: 'bi ' + ic, 'aria-hidden': 'true' }));
+  const icon = (ic, title, onclick, data = {}, disabled = false) => el('button', { type: 'button', className: 'cv-x btn-icon-cc', 'aria-label': title, title, disabled, onclick, ...Object.fromEntries(Object.entries(data).map(([k, v]) => ['data-' + k, v])) }, el('i', { className: 'bi ' + ic, 'aria-hidden': 'true' }));
 
   /** The design objects that take an order and a clip: pads, corridors, closed design feature lines; in the order they are graded now. */
   function objects() {

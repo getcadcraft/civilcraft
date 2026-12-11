@@ -54,7 +54,7 @@ export function createMeasureTools(ctx) {
     const body = el('div', { className: 'cv-dlg-body', 'data-mt-body': '' });
     const foot = el('div', { className: 'cv-dlg-foot', 'data-mt-foot': '' });
     const close = el('button', { type: 'button', className: 'cv-x', 'aria-label': t('mt.close'), 'data-mt-close': '' }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
-    const dlg = el('dialog', { className: 'cv-dialog cv-mtdlg', id, 'aria-labelledby': id + '-h', 'data-mt-dialog': id, style: 'width:min(' + (wide ? 30 : 23) + 'rem,calc(100vw - 2rem));z-index:60' },   // not modal; the shell lets a person drag it by its title and remembers where
+    const dlg = el('dialog', { className: 'cv-dialog cv-mtdlg cv-inarea', id, 'aria-labelledby': id + '-h', 'data-mt-dialog': id, style: 'width:min(' + (wide ? 30 : 23) + 'rem,calc(100vw - 2rem));z-index:60' },   // not modal; the shell lets a person drag it by its title and remembers where
       el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: id + '-h' }, t(titleKey)), close), body, foot));
     close.onclick = () => dlg.close();
     dlg.addEventListener('close', () => { dlg.remove(); onClose?.(); });
@@ -122,7 +122,31 @@ export function createMeasureTools(ctx) {
       then();
     });
   }
-  function startSta() { pickLine('sta', pickStaPoint); }
+  function startSta() { pickLine('sta', () => { showWaiting(job); pickStaPoint(); }); }
+  // 0.13.2 #2564 (s-2564): the line is not locked to the first one picked: "Measure along" lists every line (alignments first), and a choice there moves
+  // the last point to the new line (or waits for the next click on it); "Pick another line" still picks one on the plan.
+  const sameRef = (a, b) => !!a && !!b && a.kind === b.kind && (a.kind === 'breakline' ? a.i === b.i && a.name === b.name : a.id === b.id);
+  function lineChooser(j) {
+    const sel = el('select', { className: 'cv-select', 'data-mt-line': '', 'aria-label': t('mt.sta.along') },
+      ...elements().map((e) => el('option', { value: JSON.stringify(e.ref), selected: sameRef(e.ref, j.ref) }, (e.name || kindName(e.kind)) + ' (' + kindName(e.kind) + ')')));
+    sel.addEventListener('change', () => { try { switchLine(JSON.parse(sel.value)); } catch { /* an option we wrote */ } });
+    return el('div', { className: 'cv-row', 'data-mt-along': '' }, el('label', {}, t('mt.sta.along')), sel);
+  }
+  function switchLine(ref) {
+    const e = resolve(ref);
+    if (!e) { ctx.say(t('mt.noline')); return; }
+    const j = { kind: 'sta', ref: e.ref, name: e.name || kindName(e.kind), elKind: e.kind };
+    job = j;
+    const so = shown?.kind === 'sta' ? M.stationOffset(e, shown.p.x, shown.p.y) : null;
+    if (so) { shown = { ...shown, ref: e.ref, so }; showSta(j, shown); } else showWaiting(j);
+    ctx.view.invalidate();
+    pickStaPoint();
+  }
+  function showWaiting(j) {
+    const w = measureWin('mt.sta.title');
+    w.body.replaceChildren(lineChooser(j), el('p', { className: 'cv-note', 'data-mt-waiting': '' }, t('mt.sta.pt', { name: j.name })));
+    w.foot.replaceChildren(btn(t('mt.sta.another'), startSta, 'data-mt-another'));
+  }
   function pickStaPoint() {
     if (!job || job.kind !== 'sta') return;
     const j = job;
@@ -142,6 +166,7 @@ export function createMeasureTools(ctx) {
     const text = () => [t('mt.copy.sta.head', { u, name: j.name }), t('mt.r.sta') + '\t' + formatStation(so.sta, u, d), t('mt.r.off') + '\t' + fixed(Math.abs(so.off), d) + ' ' + t(so.off >= 0 ? 'mt.side.r' : 'mt.side.l'),
       t('mt.r.z') + '\t' + (s.p.z === null ? none : fixed(s.p.z, d)), t('mt.c.n') + '\t' + fixed(s.p.y, d), t('mt.c.e') + '\t' + fixed(s.p.x, d)].join('\n');
     w.body.replaceChildren(
+      lineChooser(j),
       dl([
         [t('mt.r.line'), j.name + ' (' + kindName(j.elKind) + ')', 'line'],
         [t('mt.r.sta'), formatStation(so.sta, u, d), 'sta'],

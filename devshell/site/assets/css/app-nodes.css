@@ -47,6 +47,9 @@
 .nd-port.no { border-color: var(--layer-red); }
 .nd-foot { padding: .15em .5em .25em; min-height: 1.4em; color: var(--ink-2); font-size: .8em; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nd-foot.is-error { color: var(--layer-red); font-weight: 600; white-space: normal; }
+.nd-zone { position: absolute; background: color-mix(in srgb, var(--action) 10%, transparent); border: var(--pen-1) dashed var(--action); border-radius: var(--radius); pointer-events: none; }
+.nd-zone-name { position: absolute; left: .5em; top: .25em; font-size: .8em; font-weight: 700; color: var(--action); white-space: nowrap; }
+.nd-foot.is-zone:not(.is-error) { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; line-height: 1.35; }
 .nd-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-2); text-align: center; padding: 1rem; pointer-events: none; }
 .nd-status { display: flex; flex-wrap: wrap; gap: .5rem; padding: .25rem .4rem; border-top: var(--pen-1) solid var(--ws-line, var(--line)); color: var(--ink-2); font-size: .8125rem; }
 .nd-status .is-error { color: var(--layer-red); font-weight: 600; }

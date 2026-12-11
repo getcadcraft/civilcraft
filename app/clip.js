@@ -29,7 +29,7 @@ const fin = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 
 /** A spreadsheet cell: quoted when it holds the separator or a quote; text that a spreadsheet would run as a formula gets a leading '. */
 function cell(s) {
   let t = String(s);
-  if (/^[=+\-@]/.test(t) && !/^[+-]?\d/.test(t)) t = "'" + t;
+  if (/^[=+\-@\t\r]/.test(t) && !/^[+-]?(\d+([.,]\d+)?|\.\d+)([eE][+-]?\d+)?$/.test(t)) t = "'" + t;
   return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
 }
 const num = (v, dec = 3) => (v === null || v === undefined ? '' : Number(v.toFixed(dec)).toString());

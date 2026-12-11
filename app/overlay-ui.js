@@ -21,8 +21,12 @@ export function mountOverlay(mc) {
     const path = (pts, close) => { ctx.beginPath(); pts.forEach((p, i) => { const q = S(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); if (close) ctx.closePath(); };
     const grip = (p, hot) => { const q = S(p); ctx.fillStyle = hot ? C.action : C.bg; ctx.strokeStyle = C.action; ctx.lineWidth = 1.5; ctx.fillRect(q.x - 4.5, q.y - 4.5, 9, 9); ctx.strokeRect(q.x - 4.5, q.y - 4.5, 9, 9); };
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    mc.svUi.overlay(ctx, (x, y) => v.toScreen(x, y), C);   // MW.284: the volume surfaces, colored by depth, with their legend
     mc.drUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel);   // 0.4 V19/V20: catchments, flooded structures
     mc.pcUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel);   // 0.4 V21: the selected parcel
+    mc.sfUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel);   // 0.13.1 s-2582: the selected surface boundary; the surface edits in red
+    mc.cpUi.overlay(ctx, (x, y) => v.toScreen(x, y), C);   // MW.485: the points Create points will place
+    mc.soUi.overlay(ctx, (x, y) => v.toScreen(x, y), C);   // 0.13.1 s-2578: the point the typed station and offset make
     mc.msUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel);   // 0.7 LC.1: the selected mass
     for (const f of mc.gisReg.overlay) f(ctx, v, ST.sel);   // GIS: the picked feature
     mc.secUi.overlay(ctx, (x, y) => v.toScreen(x, y), C.action);   // 0.4 V13: the section on show
@@ -111,13 +115,14 @@ export function mountOverlay(mc) {
       const pa = mc.findAl(ST.profCursor.id), al = pa && ST.project.alignment(pa);
       if (al?.ok) { const p = al.pointAt(ST.profCursor.sta), q = S(p); ctx.fillStyle = C.action; ctx.beginPath(); ctx.arc(q.x, q.y, 5, 0, Math.PI * 2); ctx.fill(); }
     }
+    mc.dwUi.preview(ctx, S, C, ST.draft, ST.cursor || null);   // 0.14 FX.958: the shape being drawn, or the shape being carried by Move and Copy
     if (ST.tool !== 'select' && (ST.draft.length || ST.snapPt)) {
       const pts = ST.cursor && ST.tool !== 'breakline' && !(ST.tool === 'measure' && ST.measClosed) ? [...ST.draft, ST.cursor] : ST.snapPt ? [...ST.draft, ST.snapPt] : ST.draft;
       ctx.strokeStyle = ST.tool === 'parcel' || ST.tool === 'mass' ? C.ink2 : ST.tool === 'catchment' ? C.cyan || C.blue : ST.tool === 'pad' || ST.tool === 'pipe' ? C.blue : ST.tool === 'alignment' ? C.red : ST.tool === 'boundary' ? C.ink2 : ST.tool === 'feature' ? C.green || C.orange : ST.tool === 'measure' ? C.action : C.orange;
       ctx.lineWidth = 2; ctx.setLineDash(ST.tool === 'boundary' ? [7, 5] : ST.tool === 'measure' ? [4, 3] : []);
       if (ST.tool === 'feature' && ST.draft.length) {   // 0.6 WL.24: arcs drawn as arcs, the one being drawn through its curve point
         mc.flUi.draftOverlay(ctx, S, C, ST.draft, ST.cursor || null);   // 0.12 SU.2168: the PIs placed so far with their tangent curves as they will be (features-edit-ui.js)
-      } else if (pts.length >= 2) { path(pts, (ST.tool === 'pad' || ST.tool === 'boundary' || ST.tool === 'catchment' || ST.tool === 'parcel' || ST.tool === 'mass' || (ST.tool === 'measure' && ST.measClosed) || mc.lsUi.closedTool(ST.tool)) && pts.length >= 3); ctx.stroke(); }
+      } else if (pts.length >= 2 && !mc.dwUi.ownsTool(ST.tool)) { path(pts, (ST.tool === 'pad' || ST.tool === 'boundary' || ST.tool === 'catchment' || ST.tool === 'parcel' || ST.tool === 'mass' || (ST.tool === 'measure' && ST.measClosed) || mc.lsUi.closedTool(ST.tool)) && pts.length >= 3); ctx.stroke(); }
       ctx.setLineDash([]);
       ST.draft.forEach((p) => grip(p, true));
       if (ST.snapPt) { const q = S(ST.snapPt); ctx.strokeStyle = C.orange; ctx.lineWidth = 2; ctx.strokeRect(q.x - 6, q.y - 6, 12, 12); }
@@ -147,11 +152,25 @@ export function mountOverlay(mc) {
     }
     if (ST.snapHit) {   // 0.9 WB.10: where the pointer will land
       const q = S(ST.snapHit);
-      ctx.strokeStyle = C.orange; ctx.lineWidth = 2; ctx.strokeRect(q.x - 6, q.y - 6, 12, 12);
+      ctx.strokeStyle = C.orange; ctx.lineWidth = 2;
+      snapMarker(ctx, q, ST.snapHit.kind);   // 0.13 FX.846: the marker's shape says what it will land on
       ctx.font = '600 12px Helvetica, Arial, sans-serif'; ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'top';   // i18n-ignore: a CSS font stack
       ctx.fillText(t('cv.snap.' + ST.snapHit.kind, { n: ST.snapHit.label || '' }) + '  ' + fixed(ST.snapHit.x, 2) + ', ' + fixed(ST.snapHit.y, 2), q.x + 10, q.y + 8);
     }
   }
 
   return { drawOverlay };
+}
+
+/** 0.13 FX.846 (s-2488): the snap marker by kind. Square = an end point or vertex, X in a square = where two lines cross, triangle = a middle,
+ *  right angle = square to a line (perpendicular), hourglass = the closest place on a line (nearest). */
+export function snapMarker(ctx, q, kind) {
+  const r = 6;
+  ctx.beginPath();
+  if (kind === 'mid') { ctx.moveTo(q.x, q.y - r); ctx.lineTo(q.x + r, q.y + r * 0.8); ctx.lineTo(q.x - r, q.y + r * 0.8); ctx.closePath(); }
+  else if (kind === 'cross') { ctx.rect(q.x - r, q.y - r, 2 * r, 2 * r); ctx.moveTo(q.x - r, q.y - r); ctx.lineTo(q.x + r, q.y + r); ctx.moveTo(q.x + r, q.y - r); ctx.lineTo(q.x - r, q.y + r); }
+  else if (kind === 'perp') { ctx.moveTo(q.x - r, q.y + r); ctx.lineTo(q.x + r, q.y + r); ctx.moveTo(q.x - r, q.y + r); ctx.lineTo(q.x - r, q.y - r); ctx.moveTo(q.x - r, q.y); ctx.lineTo(q.x, q.y); ctx.lineTo(q.x, q.y + r); }
+  else if (kind === 'near') { ctx.moveTo(q.x - r, q.y - r); ctx.lineTo(q.x + r, q.y - r); ctx.lineTo(q.x - r, q.y + r); ctx.lineTo(q.x + r, q.y + r); ctx.closePath(); }
+  else ctx.rect(q.x - r, q.y - r, 2 * r, 2 * r);
+  ctx.stroke();
 }

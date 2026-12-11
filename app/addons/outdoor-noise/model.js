@@ -360,7 +360,7 @@ function distToSeg(P, a, b) { const dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx
 
 /** A CSV of the results (receiver, x, y, h, LAeq per period, the loudest source). */
 export function toCsv(result) {
-  const q = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) || /^[=+\-@]/.test(s) ? '"' + s.replace(/"/g, '""').replace(/^([=+\-@])/, "'$1") + '"' : s; };
+  const q = (v) => { const s = String(v ?? ''); return /[",\r\n]/.test(s) || /^[=+\-@\t\r]/.test(s) ? '"' + s.replace(/"/g, '""').replace(/^([=+\-@\t\r])/, "'$1") + '"' : s; };
   const rows = [['receiver', 'x', 'y', 'h_m', 'LAeq_day', 'LAeq_evening', 'LAeq_night', 'Lden', 'Lnight', 'loudest_source_day']];
   for (const r of result.receivers) rows.push([r.name, r.x, r.y, r.h, ...PERIODS.map((P) => (r.periods[P] ? r.periods[P].LAeq.toFixed(1) : '')), Number.isFinite(r.Lden) ? r.Lden.toFixed(1) : '', Number.isFinite(r.Lnight) ? r.Lnight.toFixed(1) : '', r.periods.day?.top?.[0]?.source || '']);
   return rows.map((r) => r.map(q).join(',')).join('\n') + '\n';

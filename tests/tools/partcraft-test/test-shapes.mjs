@@ -145,10 +145,246 @@ section('Suppress, undo order, save and open (version 8)');
   const back = P.readPart(JSON.stringify(j));
   const r2 = build(back); ok(okAll(r2) && near(r2.stats.volume, build(part).stats.volume, 1e-6), 'reopened: same volume');
   ok(back.features[1].plane.feature === b.id && back.features[1].kind === 'cylinder', 'the face reference and kind survive');
-  for (const [what, edit] of [['kind', (f) => { f.kind = 'pyramid'; }], ['size', (f) => { f.height = -1; }], ['at', (f) => { f.at = [1]; }], ['plane', (f) => { f.plane = { kind: 'face', feature: 'f99', face: 'end' }; }], ['op', (f) => { f.op = 'melt'; }]]) {
+  for (const [what, edit] of [['kind', (f) => { f.kind = 'blob'; }], ['size', (f) => { f.height = -1; }], ['at', (f) => { f.at = [1]; }], ['plane', (f) => { f.plane = { kind: 'face', feature: 'f99', face: 'end' }; }], ['op', (f) => { f.op = 'melt'; }]]) {
     const bad = JSON.parse(JSON.stringify(j)); edit(bad.features[1]);
     let msg = ''; try { P.readPart(JSON.stringify(bad)); } catch (e) { msg = e.message; }
     ok(msg.length > 0, `a bad ${what} is refused when opening ("${msg}")`);
+  }
+}
+
+section('MW.166: Tube, Pyramid, Wedge, Ellipsoid');
+{
+  const part = P.newPart('N');
+  const made = ['tube', 'pyramid', 'wedge', 'ellipsoid'].map((k) => shape(part, k));
+  ok(made.map((f) => f.name).join() === 'Tube1,Pyramid1,Wedge1,Ellipsoid1', 'names: ' + made.map((f) => f.name).join());
+  // closed forms written out, not through shapeVolume
+  const vol = {
+    tube: (f) => Math.PI * ((f.diameter / 2) ** 2 - (f.diameter / 2 - f.wall) ** 2) * f.height,
+    pyramid: (f) => { const A = f.base === 'rect' ? f.length * f.width : f.sides / 2 * (f.diameter / 2) ** 2 * Math.sin(2 * Math.PI / f.sides); const top = A * f.top ** 2; return f.height / 3 * (A + top + Math.sqrt(A * top)); },
+    wedge: (f) => f.height / 6 * (f.length * f.width + 4 * ((f.length + f.topLength) / 2) * ((f.width + f.topWidth) / 2) + f.topLength * f.topWidth),
+    ellipsoid: (f) => Math.PI / 6 * f.diameter * f.diameter2 * f.height,
+  };
+  ok(near(SH.shapeVolume(made[0]), 3392.9, 0.05), 'tube 20 / wall 2 / h30: ' + SH.shapeVolume(made[0]).toFixed(1) + ' mm3 = 3392.9');
+  ok(near(SH.shapeVolume(made[3]), 4188.8, 0.05), 'ellipsoid 40 x 20 x 10: ' + SH.shapeVolume(made[3]).toFixed(1) + ' mm3 = 4188.8');
+  const cases = {
+    tube: [{}, { diameter: 100, wall: 0.1, height: 3 }, { diameter: 0.8, wall: 0.3, height: 500 }],
+    pyramid: [{}, { sides: 3, diameter: 12, height: 80, top: 0.5 }, { base: 'rect', length: 200, width: 0.5, height: 7, top: 0.25 }, { sides: 12, top: 0 }],
+    wedge: [{}, { topLength: 0 }, { length: 200, width: 3, height: 1, topLength: 200, topWidth: 0 }, { topLength: 40, topWidth: 30 }],
+    ellipsoid: [{}, { diameter: 2, diameter2: 80, height: 6 }, { diameter: 10, diameter2: 10, height: 10 }],
+  };
+  for (const [kind, list] of Object.entries(cases)) for (const props of list) {
+    const p = P.newPart(kind); const f = shape(p, kind, props); const r = build(p);
+    const want = vol[kind](f), round = kind === 'tube' || kind === 'ellipsoid';
+    ok(okAll(r) && closed(r.mesh), `${kind} ${JSON.stringify(props)}: builds, closed mesh ${okAll(r) ? '' : r.results.get(f.id).message}`);
+    ok(near(SH.shapeVolume(f), want, 1e-9 * want), `  exact volume ${SH.shapeVolume(f)} = ${want}`);
+    ok(round ? r.stats.volume < want && near(r.stats.volume, want, want * 0.012) : near(r.stats.volume, want, want * 1e-5), `  built ${r.stats.volume.toFixed(4)} (${pct(r.stats.volume, want).toFixed(4)} %)`);
+    const names = r.faces.map((x) => x.name);
+    ok(names.every((n) => n && n.startsWith(f.id + '.')) && new Set(names).size === names.length, '  every face named once: ' + names.map((n) => n.split('.')[1]).join(' '));
+  }
+  const faces = (kind, props) => { const p = P.newPart('x'); shape(p, kind, props); return build(p).faces.length; };
+  ok(faces('tube') === 4 && faces('pyramid') === 5 && faces('pyramid', { top: 0.5 }) === 6 && faces('wedge') === 6 && faces('wedge', { topLength: 0 }) === 5, 'face counts: tube 4, pyramid 5, frustum 6, wedge 6, ridge 5');
+  const coarse = P.newPart('c'); const e = shape(coarse, 'ellipsoid'); const v64 = build(coarse).stats.volume; coarse.resolution = 256; const v256 = build(coarse).stats.volume;
+  ok(v64 < v256 && v256 < SH.shapeVolume(e), `finer Curves moves the ellipsoid closer: ${v64.toFixed(1)} → ${v256.toFixed(1)} (exact ${SH.shapeVolume(e).toFixed(1)})`);
+
+  // placed on a face, cut, later features hold
+  const p1 = P.newPart('On'); const b = shape(p1, 'box');
+  const w = shape(p1, 'wedge', { plane: { kind: 'face', feature: b.id, face: 'end' }, at: [2, 3], length: 10, width: 8, height: 6, topLength: 0, topWidth: 8 });
+  let r = build(p1);
+  ok(okAll(r) && closed(r.mesh) && near(r.stats.volume, 24000 + 240, 1e-3), 'a ridge wedge on the box top: ' + r.stats.volume);
+  const pc1 = P.newPart('Cut'); const b1 = shape(pc1, 'box');
+  const tu = shape(pc1, 'tube', { plane: { kind: 'face', feature: b1.id, face: 'end' }, op: 'cut', height: 5 });
+  r = build(pc1); const ring = Math.PI * 36 * 5;
+  ok(okAll(r) && closed(r.mesh) && near(24000 - r.stats.volume, ring, ring * 0.003), `tube cut 5 into a box: removed ${(24000 - r.stats.volume).toFixed(2)} vs ${ring.toFixed(2)}`);
+  const ed = r.edges.find((x) => x.faces.includes(`${b1.id}.end`) && x.faces.includes(`${b1.id}.side:x1`));
+  const fl = P.addFeature(pc1, 'fillet', { edges: [{ faces: [...ed.faces], at: ed.at }], r: 2 });
+  tu.diameter = 16; r = build(pc1); ok(okAll(r) && r.results.get(fl.id).status === 'ok', 'the fillet holds when the tube changes');
+  for (const [kind, face, entity, size] of [['pyramid', 'side', 's0', { top: 0.5 }], ['wedge', 'side', 'x1', {}], ['tube', 'end', undefined, {}], ['pyramid', 'end', undefined, { top: 0.4, base: 'rect' }]]) {
+    const p = P.newPart('r'); const f = shape(p, kind, size);
+    const top = shape(p, 'sphere', { diameter: 3, plane: { kind: 'face', feature: f.id, face, ...(entity ? { entity } : {}) } });
+    const first = build(p); f.height += 7; const second = build(p);
+    ok(okAll(first) && okAll(second) && P.readPart(P.toJSON(p)).features[1].plane.face === face, `a shape sits on ${kind} ${face}${entity ? ':' + entity : ''}, holds after a size change and reopens`);
+  }
+
+  // wrong sizes are refused in words
+  for (const [kind, props, re] of [['tube', { wall: 15 }, /wall/i], ['tube', { wall: 10 }, /wall/i], ['pyramid', { sides: 13 }, /sides/i], ['pyramid', { sides: 4.5 }, /sides/i], ['pyramid', { top: 1 }, /top/i],
+    ['wedge', { topLength: 41 }, /top/i], ['wedge', { topLength: 0, topWidth: 0 }, /pyramid/i], ['ellipsoid', { diameter2: 0 }, /zero/i]]) {
+    const p = P.newPart('bad'); const f = shape(p, kind, props); const res = build(p).results.get(f.id);
+    ok(res.status === 'error' && re.test(res.message), `${kind} ${JSON.stringify(props)} refused: ${res.message}`);
+    ok(SH.shapeProblem(f) !== null && (() => { try { P.readPart(P.toJSON(p)); return true; } catch { return false; } })(), '  the part still saves and reopens');
+  }
+
+  // files
+  const all = P.newPart('File');
+  shape(all, 'tube'); shape(all, 'pyramid', { base: 'rect', top: 0.5, at: [60, 0] }); shape(all, 'wedge', { at: [-60, 0] }); shape(all, 'ellipsoid', { at: [0, 60] });
+  const text = P.toJSON(all), back = P.readPart(text);
+  ok(JSON.parse(text).version === 17 && P.VERSION >= 17, 'a part with a new kind says file version 17');
+  ok(P.toJSON(back) === text, 'round trip: the same text');
+  const old = P.newPart('Old'); for (const k of ['box', 'cylinder', 'cone', 'sphere', 'torus']) shape(old, k);
+  const ot = P.toJSON(old);
+  ok(JSON.parse(ot).version === 8 && !/"(wall|sides|top|topLength|topWidth|base)":/.test(ot) && P.toJSON(P.readPart(ot)) === ot, 'a part without them saves as before: version 8, no new keys');
+  for (const [what, i, edit] of [['base', 1, (f) => { f.base = 'oval'; }], ['wall', 0, (f) => { delete f.wall; }], ['top', 1, (f) => { f.top = -1; }], ['topWidth', 2, (f) => { f.topWidth = 'a'; }]]) {
+    const j = JSON.parse(text); edit(j.features[i]); let msg = ''; try { P.readPart(JSON.stringify(j)); } catch (err) { msg = err.message; }
+    ok(msg.length > 0, `a bad ${what} is refused when opening ("${msg}")`);
+  }
+
+  // parameters
+  const PP = await import(DEV + 'params-part.js');
+  const pp = P.newPart('P'); const t1 = shape(pp, 'tube'), py = shape(pp, 'pyramid', { at: [60, 0] });
+  pp.params = { vars: [{ name: 'w', expr: '3' }, { name: 'n', expr: '6' }], links: [{ target: `${t1.id}.wall`, expr: 'w' }, { target: `${py.id}.sides`, expr: 'n' }] };
+  PP.applyPartParams(pp);
+  ok(t1.wall === 3 && py.sides === 6 && okAll(build(pp)), `equations drive the wall and the number of sides (${t1.wall}, ${py.sides})`);
+  const F = PP.PARAM_FIELDS.shape;
+  ok(F.sides.when(py) && F.diameter.when(py) && !F.length.when(py) && F.wall.when(t1) && !F.wall.when(py), 'each kind lists its own sizes');
+
+  // the handle and STEP
+  const HM = await import(DEV + 'handle-math.js');
+  const frame = { o: [0, 0, 0], x: [1, 0, 0], y: [0, 0, -1], n: [0, 1, 0] };
+  const hd = HM.shapeHandle(shape(P.newPart('h'), 'ellipsoid'), frame);
+  ok(hd && hd.scale === 2 && near(HM.handleTip(hd)[1], 5, 1e-12), 'the ellipsoid arrow stands at half its height');
+  const SX = await import(DEV + 'step-exact.js');
+  for (const kind of ['tube', 'pyramid', 'wedge', 'ellipsoid']) {
+    const p = P.newPart('s'); shape(p, kind); const rr = build(p);
+    const out = SX.stepExact(rr, kind, {});
+    const c = out.counts;
+    ok(kind === 'ellipsoid' ? c.faceted > 0 : c.faceted === 0 && c.exact === c.faces, `STEP ${kind}: ${c.faces} faces, ${c.exact} exact, ${c.faceted} faceted, ${c.cylinder} cylinder`);
+  }
+}
+
+section('MW.268: the marks of a face');
+{
+  const PM = await import(DEV + 'shape-marks.js');
+  const marksOf = (r, name) => r.faces.map((f, i) => [f, i]).filter(([f]) => f.name === name).map(([, i]) => PM.faceMarks(PM.faceRecordAt(r, i)));
+  const count = (m, kind) => m.filter((x) => x.kind === kind).length;
+  const has = (m, kind, p) => m.some((x) => x.kind === kind && Math.hypot(x.p[0] - p[0], x.p[1] - p[1], x.p[2] - p[2]) < 1e-5);
+  const tally = (m) => ['corner', 'circle', 'mid', 'arcmid', 'face'].map((k) => k + ' ' + count(m, k)).join(', ');
+  // a rectangle: the box's top (top plane: y up)
+  let part = P.newPart('m'); let b = shape(part, 'box'); let r = build(part);
+  let [m] = marksOf(r, b.id + '.end');
+  ok(m.length === 9 && count(m, 'corner') === 4 && count(m, 'mid') === 4 && has(m, 'face', [0, 20, 0]), 'rectangle: ' + tally(m));
+  ok(has(m, 'corner', [-20, 20, -15]) && has(m, 'corner', [20, 20, 15]) && has(m, 'mid', [0, 20, 15]) && has(m, 'mid', [20, 20, 0]), 'rectangle: corners and edge middles where they should be');
+  // a round hole off the middle
+  shape(part, 'cylinder', { op: 'cut', plane: { kind: 'face', feature: b.id, face: 'end' }, at: [5, 3], diameter: 8, height: 10 }); r = build(part);
+  [m] = marksOf(r, b.id + '.end');
+  const hole = r.faces.find((f) => f.type === 'cylinder').axis.o;
+  ok(okAll(r) && m.length === 10 && count(m, 'circle') === 1 && has(m, 'circle', [hole[0], 20, hole[2]]) && count(m, 'corner') === 4, 'face with a hole: a mark at the hole center: ' + tally(m));
+  // the disc on a cylinder: its circle center and its own center are one mark
+  part = P.newPart('d'); const c = shape(part, 'cylinder'); r = build(part);
+  [m] = marksOf(r, c.id + '.end');
+  ok(m.length === 1 && has(m, 'circle', [0, 30, 0]), 'a round face: one mark at its center: ' + tally(m));
+  // an L: a corner notched out of the box
+  part = P.newPart('L'); b = shape(part, 'box');
+  shape(part, 'box', { op: 'cut', plane: { kind: 'face', feature: b.id, face: 'end' }, at: [0, 0], centred: false, length: 30, width: 30, height: 40 }); r = build(part);
+  [m] = marksOf(r, b.id + '.end');
+  ok(okAll(r) && m.length === 13 && count(m, 'corner') === 6 && count(m, 'mid') === 6 && count(m, 'face') === 1, 'L shape: ' + tally(m));
+  // a slot across the top: two faces of one name keep their own marks
+  part = P.newPart('2'); b = shape(part, 'box');
+  shape(part, 'box', { op: 'cut', plane: { kind: 'face', feature: b.id, face: 'end' }, at: [0, 0], length: 6, width: 60, height: 5 }); r = build(part);
+  const two = marksOf(r, b.id + '.end');
+  ok(two.length === 2 && two.every((x) => x.length === 9), 'a slot splits the top in two, each with its own nine marks: ' + two.map((x) => x.length).join(' + '));
+  // records given by hand: a side cut in two is one side; an arc gives ends, middle and center
+  const line = (a, z) => ({ type: 'line', a, b: z, at: a.map((v, i) => (v + z[i]) / 2) });
+  m = PM.faceMarks({ edges: [line([0, 0, 0], [4, 0, 0]), line([4, 0, 0], [10, 0, 0])] });
+  ok(m.length === 3 && has(m, 'mid', [5, 0, 0]) && !has(m, 'corner', [4, 0, 0]), 'two collinear pieces of a side are one side');
+  const q = Math.SQRT1_2;
+  m = PM.faceMarks({ edges: [{ type: 'circle', a: [2, 0, 0], b: [0, 2, 0], at: [2 * q, 2 * q, 0], circ: { c: [0, 0, 0], r: 2 } }] });
+  ok(m.length === 4 && count(m, 'corner') === 2 && has(m, 'arcmid', [2 * q, 2 * q, 0]) && has(m, 'circle', [0, 0, 0]), 'an arc: ' + tally(m));
+  // reach, in screen units
+  const flat = (p) => [p[0] * 10, p[1] * 10];
+  const set = [{ p: [0, 0, 0], kind: 'corner' }, { p: [3, 0, 0], kind: 'mid' }];
+  ok(PM.nearestMark(set, [8, 6], 12, flat) === set[0] && PM.nearestMark(set, [25, 0], 12, flat) === set[1], 'nearestMark takes the nearest in reach');
+  ok(PM.nearestMark(set, [15, 0], 12, flat) === null && PM.nearestMark(set, [12, 0], 12, flat) === set[0] && PM.nearestMark([], [0, 0], 12, flat) === null, 'nearestMark: nothing beyond reach');
+  // the waiting outline: every kind has one, as high as the shape
+  const tall = { box: [0, 20], cylinder: [0, 30], cone: [0, 15], sphere: [-5, 5], torus: [-3, 3], tube: [0, 30], pyramid: [0, 25], wedge: [0, 20], ellipsoid: [-5, 5] };
+  for (const kind of SH.SHAPE_KINDS) {
+    const w = PM.shapeOutline(SH.SHAPE_DEFAULTS.shape(kind)).flat().map((p) => p[2]);
+    ok(w.length > 8 && near(Math.min(...w), tall[kind][0], 1e-9) && near(Math.max(...w), tall[kind][1], 1e-9), `outline of the ${kind}: ${Math.min(...w)} to ${Math.max(...w)}`);
+  }
+}
+
+section('MW.458: a box as a frame, shapes cut to an angle, a hollow torus');
+{
+  const one = (kind, props) => { const part = P.newPart('W'); const f = shape(part, kind, props); const r = build(part); return { part, f, r, v: r.stats.volume }; };
+  const rel = (a, b) => Math.abs(a - b) / b;
+  // a ray along a mesh axis (the shape's Z is the mesh's y: the top plane is y up) a little off the middle of the other two: does it meet no triangle?
+  const through = (mesh, axis) => { const P3 = mesh.positions; const [a, b] = [0, 1, 2].filter((k) => k !== axis); let hit = false;
+    const mid = (k) => { let lo = 1e9, hi = -1e9; for (let i = k; i < P3.length; i += 3) { lo = Math.min(lo, P3[i]); hi = Math.max(hi, P3[i]); } return (lo + hi) / 2 + 0.37; }; const ma = mid(a), mb = mid(b);
+    for (let i = 0; i < mesh.indices.length; i += 3) { const tri = [0, 1, 2].map((k) => { const x = mesh.indices[i + k] * 3; return [P3[x], P3[x + 1], P3[x + 2]]; });
+      const sg = (p, q, x, y) => (x - q[a]) * (p[b] - q[b]) - (p[a] - q[a]) * (y - q[b]);
+      const d1 = sg(tri[0], tri[1], ma, mb), d2 = sg(tri[1], tri[2], ma, mb), d3 = sg(tri[2], tri[0], ma, mb);
+      if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) hit = true; }
+    return !hit; };
+  // the frame: twelve bars of 4 on 60 x 40 x 30 (counted by hand: 3840 + 2048 + 1408)
+  let o = one('box', { length: 60, width: 40, height: 30, frame: true, bar: 4 });
+  ok(okAll(o.r) && closed(o.r.mesh) && near(o.v, 7296, 1e-6), `frame 60 x 40 x 30, bar 4: volume ${o.v} = 7296 (12 bars)`);
+  ok(near(SH.shapeVolume(o.f), 7296, 1e-6), 'shapeVolume of the frame = 7296');
+  ok([0, 1, 2].every((ax) => through(o.r.mesh, ax)), 'the frame is open to a ray along X, Y and Z ');
+  // Z opening off: plates 60 x 40 x 4 top and bottom; the middle layer 22 high is an X and Y open frame
+  o = one('box', { length: 60, width: 40, height: 30, frame: true, bar: 4, openZ: false });
+  const X = 60 * 32 * 22, Y = 52 * 40 * 22, Cc = 52 * 32 * 22, want = 2 * 60 * 40 * 4 + (60 * 40 * 22 - (X + Y - Cc));
+  ok(okAll(o.r) && closed(o.r.mesh) && near(o.v, want, 1e-6), `Z opening off, plates stay: ${o.v} = ${want}`);
+  ok(!through(o.r.mesh, 1) && through(o.r.mesh, 0) && through(o.r.mesh, 2), 'Z closed: no view along Z, still through along X and Y');
+  o = one('box', { length: 60, width: 40, height: 30, frame: true, bar: 4, openX: false, openY: false, openZ: false });
+  ok(near(o.v, 72000, 1e-6), 'all three openings off: the solid box');
+  o = one('box', { length: 60, width: 40, height: 30, frame: true, bar: 4, radius: 8 });
+  ok(okAll(o.r) && closed(o.r.mesh) && rel(o.v, SH.shapeVolume(o.f)) < 0.004 && o.v < 7296, `frame with radius 8: ${o.v.toFixed(1)} vs ${SH.shapeVolume(o.f).toFixed(1)} (${pct(o.v, SH.shapeVolume(o.f)).toFixed(3)} %)`);
+  o = one('box', { length: 60, width: 40, height: 30, radius: 8 });
+  const rv = (60 * 40 - (4 - Math.PI) * 64) * 30;
+  ok(okAll(o.r) && closed(o.r.mesh) && near(o.v, rv, rv * 0.002), `plain box with radius 8: ${o.v.toFixed(1)} vs ${rv.toFixed(1)}`);
+  for (const rad of [3, 4, 5, 14]) {
+    o = one('box', { length: 60, width: 40, height: 30, frame: true, bar: 4, radius: rad });
+    ok(okAll(o.r) && rel(o.v, SH.shapeVolume(o.f)) < 0.006, `frame with radius ${rad}: ${pct(o.v, SH.shapeVolume(o.f)).toFixed(3)} % from the closed form`);
+  }
+  for (const [what, props, key] of [['bar as thick as half the smallest size', { frame: true, bar: 15 }, 'shape.err.bar'], ['bar of zero', { frame: true, bar: 0 }, 'shape.err.positive'], ['radius above half the width', { radius: 25 }, 'shape.err.radius'], ['negative radius', { radius: -1 }, 'shape.err.radius']]) {
+    const part = P.newPart('R'); const f = shape(part, 'box', { length: 60, width: 40, height: 30, ...props }); const r = build(part);
+    ok(r.results.get(f.id).status !== 'ok' && SH.shapeProblem(f) === key, `refused: ${what} (${SH.shapeProblem(f)})`);
+  }
+  // slices: volume x angle / 360
+  for (const [kind, props, whole] of [['cylinder', { diameter: 20, height: 40 }, Math.PI * 100 * 40], ['cone', { diameter: 20, diameter2: 8, height: 15 }, Math.PI * 15 / 3 * (100 + 40 + 16)], ['cone', { diameter: 20, diameter2: 0, height: 15 }, Math.PI * 15 / 3 * 100], ['tube', { diameter: 20, wall: 2, height: 30 }, Math.PI * (100 - 64) * 30]]) {
+    for (const [sw, st] of [[90, 0], [270, 30], [180, -45]]) {
+      o = one(kind, { ...props, sweep: sw, start: st }); const w2 = whole * sw / 360;
+      ok(okAll(o.r) && closed(o.r.mesh) && near(o.v, w2, w2 * 0.004) && near(SH.shapeVolume(o.f), w2, w2 * 1e-12), `${kind} ${sw} deg from ${st}: ${o.v.toFixed(1)} vs ${w2.toFixed(1)} (${pct(o.v, w2).toFixed(3)} %)`);
+    }
+  }
+  o = one('cylinder', { diameter: 40, height: 20, sweep: 90 });
+  const names = new Set((o.r.faces || []).map((x) => x.name));
+  ok(names.has(o.f.id + '.cut0') && names.has(o.f.id + '.cut1') && names.has(o.f.id + '.side'), 'a quarter cylinder names its two flat faces: ' + [...names].join(' '));
+  // torus: half a ring, hollow, gutter
+  const T0 = 2 * Math.PI * Math.PI * 30 * 36;
+  o = one('torus', { diameter: 60, diameter2: 12, sweep: 180 });
+  ok(okAll(o.r) && closed(o.r.mesh) && near(o.v, T0 / 2, T0 * 0.005) && near(SH.shapeVolume(o.f), T0 / 2, 1e-6), `torus 60 / 12, 180 deg: ${o.v.toFixed(1)} vs ${(T0 / 2).toFixed(1)}`);
+  const ann = Math.PI * (36 - 16), AV = 2 * Math.PI * 30 * ann;
+  o = one('torus', { diameter: 60, diameter2: 12, sweep: 180, wall: 2 });
+  ok(okAll(o.r) && closed(o.r.mesh) && near(o.v, AV / 2, AV * 0.005), `half ring, wall 2: ${o.v.toFixed(1)} vs ${(AV / 2).toFixed(1)}`);
+  o = one('torus', { diameter: 60, diameter2: 12, wall: 2 });
+  ok(okAll(o.r) && closed(o.r.mesh) && near(o.v, AV, AV * 0.012), `whole torus, wall 2 (an enclosed void): ${o.v.toFixed(1)} vs ${AV.toFixed(1)}`);
+  o = one('torus', { diameter: 60, diameter2: 12, tubeSweep: 180, tubeStart: -90 });
+  const seg = 2 * Math.PI * (30 * Math.PI * 36 / 2 + (2 / 3) * 216);   // the outer half of the tube circle: moment 2/3 r^3 outward
+  ok(okAll(o.r) && closed(o.r.mesh) && near(o.v, seg, seg * 0.012) && near(SH.shapeVolume(o.f), seg, 1e-6), `torus, tube angle 180 (outer half): ${o.v.toFixed(1)} vs ${seg.toFixed(1)}`);
+  o = one('torus', { diameter: 60, diameter2: 12, tubeSweep: 180, tubeStart: 90, wall: 2 });
+  const gutV = 2 * Math.PI * (30 * 0.5 * Math.PI * (36 - 16) + (216 - 64) / 3 * (Math.sin(3 * Math.PI / 2) - Math.sin(Math.PI / 2)));   // annular sector, 90 to 270 deg
+  ok(okAll(o.r) && closed(o.r.mesh) && near(o.v, gutV, gutV * 0.008) && near(SH.shapeVolume(o.f), gutV, 1e-6), `torus, tube angle 180 with wall 2 (a gutter): ${o.v.toFixed(1)} vs ${gutV.toFixed(1)}`);
+  for (const [what, kind, props, key] of [['torus wall as thick as the tube radius', 'torus', { wall: 6 }, 'shape.err.torus_wall'], ['sweep of 0', 'cylinder', { sweep: 0 }, 'shape.err.sweep'], ['sweep above 360', 'cone', { sweep: 400 }, 'shape.err.sweep'], ['tube sweep of 0', 'torus', { tubeSweep: 0 }, 'shape.err.tube_sweep']]) {
+    const part = P.newPart('R'); const f = shape(part, kind, props); const r = build(part);
+    ok(r.results.get(f.id).status !== 'ok' && SH.shapeProblem(f) === key, `refused: ${what} (${SH.shapeProblem(f)})`);
+  }
+  { const part = P.newPart('C'); const plate = shape(part, 'box', { length: 80, width: 80, height: 10 });
+    shape(part, 'cylinder', { op: 'cut', plane: { kind: 'face', feature: plate.id, face: 'end' }, diameter: 40, height: 10, sweep: 90 });
+    const r = build(part); const cutv = Math.PI * 400 * 10 / 4;
+    ok(okAll(r) && near(r.stats.volume, 64000 - cutv, cutv * 0.01), `a quarter cylinder cut into a plate: ${r.stats.volume.toFixed(1)} vs ${(64000 - cutv).toFixed(1)}`); }
+  { const part = P.newPart('V'); shape(part, 'box'); shape(part, 'cylinder', { sweep: 360, start: 0 });
+    ok(P.fileVersion(part) === 8, 'whole values (360, 0) keep the file at version 8');
+    const part2 = P.newPart('V2'); shape(part2, 'box', { frame: true, bar: 4, openZ: false, radius: 5 }); shape(part2, 'torus', { sweep: 200, start: 20, tubeSweep: 180, tubeStart: 10, wall: 1 }); shape(part2, 'cylinder', { sweep: 90 });
+    ok(P.fileVersion(part2) === 41, 'a frame or a slice makes the file version 41');
+    const j = JSON.parse(P.toJSON(part2)); ok(j.version === 41, 'written as 41');
+    const back = P.readPart(JSON.stringify(j)); const bb = back.features[0], tb = back.features[1];
+    ok(bb.frame === true && bb.bar === 4 && bb.openZ === false && bb.radius === 5 && tb.sweep === 200 && tb.start === 20 && tb.tubeSweep === 180 && tb.tubeStart === 10 && tb.wall === 1, 'frame, bar, opening, radius, sweep, start, tube sweep, tube start and wall are kept');
+    ok(near(build(back).stats.volume, build(part2).stats.volume, 1e-6), 'reopened: same volume');
+    const old = JSON.parse(JSON.stringify(j)); old.version = P.VERSION + 1; let msg = ''; try { P.readPart(JSON.stringify(old)); } catch (e) { msg = e.message; }
+    ok(msg.length > 0, 'a newer file is refused with a reason: "' + msg + '"');
+    for (const [what, edit] of [['sweep above 360', (f) => { f.features[1].sweep = 400; }], ['frame not a switch', (f) => { f.features[0].frame = 'yes'; }], ['bar as text', (f) => { f.features[0].bar = 'x'; }]]) {
+      const bad = JSON.parse(JSON.stringify(j)); edit(bad); let m2 = ''; try { P.readPart(JSON.stringify(bad)); } catch (e) { m2 = e.message; }
+      ok(m2.length > 0, `a bad ${what} is refused when opening`);
+    }
   }
 }
 

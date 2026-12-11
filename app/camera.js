@@ -36,6 +36,7 @@ export class Camera {
     this.sceneRadius = 20;
     this.orbitSpeed = 1;      // 0.7.1: how far a drag turns / slides the view (the viewer's setting, not saved with scenes)
     this.panSpeed = 1;
+    this.up = null;           // MW.23: optional camera up (a rolled view matched to a photo); null = blue up, as always
   }
   setSize(w, h) { this.w = Math.max(1, w); this.h = Math.max(1, h); }
   get aspect() { return this.w / this.h; }
@@ -44,7 +45,7 @@ export class Camera {
   get height() { return 2 * this.distance * Math.tan((this.fov * Math.PI) / 360); }
   axes() {
     const z = norm(sub(this.eye, this.target));
-    let x = cross([0, 0, 1], z);
+    let x = cross(this.up || [0, 0, 1], z);
     if (len(x) < 1e-9) x = [1, 0, 0];
     x = norm(x);
     return { x, y: cross(z, x), z };
@@ -100,6 +101,7 @@ export class Camera {
    * turns about that point, so it stays where it is on screen; without one it turns about the target (the view centre).
    */
   orbit(dx, dy, pivot = null) {
+    this.up = null;   // turning the view leaves a matched (rolled) camera
     const k = 0.008 * this.orbitSpeed;
     const off = sub(this.eye, this.target);
     const r = len(off);
@@ -164,10 +166,11 @@ export class Camera {
     this.eye = add(c, mul(d, dd));
     this.clip(r);
   }
-  standard(name, bb) { this.fit(bb, VIEWS[name] || VIEWS.iso); }
-  toJSON() { return { eye: this.eye.slice(), target: this.target.slice(), fov: this.fov, persp: this.persp, height: this.height }; }
+  standard(name, bb) { this.up = null; this.fit(bb, VIEWS[name] || VIEWS.iso); }
+  toJSON() { return { eye: this.eye.slice(), target: this.target.slice(), fov: this.fov, persp: this.persp, height: this.height, ...(this.up ? { up: this.up.slice() } : {}) }; }
   set(j) {
     this.eye = j.eye.slice(); this.target = j.target.slice();
+    this.up = Array.isArray(j.up) && j.up.length === 3 && j.up.every(Number.isFinite) ? j.up.slice() : null;
     if (j.fov) this.fov = j.fov;
     this.persp = j.persp !== false;
   }

@@ -30,7 +30,6 @@ export function h(doc, tag, attrs = {}, ...kids) {
 export const CSS = `
 .chip-src{display:flex;flex-direction:column;gap:6px;height:100%;min-height:320px;font-size:13px}
 .chip-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.chip-bar select,.chip-bar button,.chip-bar input{font:inherit;padding:2px 6px}
 .chip-ed{position:relative;display:grid;grid-template-columns:auto 1fr;flex:1 1 auto;min-height:200px;border:1px solid var(--ws-line,#bbb);overflow:hidden}
 .chip-gut{margin:0;padding:4px 4px 4px 2px;text-align:right;user-select:none;overflow:hidden;color:var(--chip-muted,#888);background:var(--ws-panel-bg,transparent);border-right:1px solid var(--ws-line,#ccc)}
 .chip-gut span{display:block}
@@ -65,13 +64,13 @@ export function reveal(ctx, file, line, col) {
 function mountSource(el, ctx) {
   const doc = el.ownerDocument, ses = sessionFor(ctx), T = (k, v) => tr(ctx, k, v);
   ensureCss(doc);
-  const fileSel = h(doc, 'select', { 'aria-label': T('chip.src.file') });
-  const topSel = h(doc, 'select', { 'aria-label': T('chip.src.top') });
-  const btnSave = h(doc, 'button', { type: 'button', text: T('chip.src.save') });
-  const btnCheck = h(doc, 'button', { type: 'button', text: T('chip.src.check') });
-  const btnNew = h(doc, 'button', { type: 'button', text: T('chip.src.new') });
+  const fileSel = h(doc, 'select', { class: 'field-cc',  'aria-label': T('chip.src.file') });
+  const topSel = h(doc, 'select', { class: 'field-cc',  'aria-label': T('chip.src.top') });
+  const btnSave = h(doc, 'button', { type: 'button', class: 'btn-line btn-xs-cc', text: T('chip.src.save') });
+  const btnCheck = h(doc, 'button', { type: 'button', class: 'btn-line btn-xs-cc', text: T('chip.src.check') });
+  const btnNew = h(doc, 'button', { type: 'button', class: 'btn-line btn-xs-cc', text: T('chip.src.new') });
   const gut = h(doc, 'pre', { class: 'chip-gut', 'aria-hidden': 'true' });
-  const ta = h(doc, 'textarea', { class: 'chip-ta', spellcheck: 'false', wrap: 'off', 'aria-label': T('chip.src.editor') });
+  const ta = h(doc, 'textarea', { class: 'chip-ta field-cc', spellcheck: 'false', wrap: 'off', 'aria-label': T('chip.src.editor') });
   const sum = h(doc, 'div', { class: 'chip-sum', role: 'status' });
   const list = h(doc, 'ul', { class: 'chip-list' });
   const root = h(doc, 'div', { class: 'chip-src' },

@@ -37,15 +37,15 @@ CivilCraft uses the **grid method**:
 3. Each cell counts as a prism: the difference in elevation times the cell's area. Where the proposed surface is lower, it is cut; higher, it is fill.
 4. The cells are added up.
 
-The cell size is chosen for you so that the rectangle around the graded areas holds about 250,000 cells, rounded to a tidy value (1, 2 or 5 times a power of ten). You cannot set it yourself yet. The method line tells you the size and the number of cells. Smaller cells are more accurate along the edges; on whole cells between flat planes the result is exact.
+The cell size is chosen for you so that the rectangle around the graded areas holds about 250,000 cells, rounded to a tidy value (1, 2 or 5 times a power of ten). To type a cell size yourself, or to compare any two surfaces by exact triangle prisms, use [Volume between two surfaces](topic:volume-between-surfaces). The method line tells you the size and the number of cells. Smaller cells are more accurate along the edges; on whole cells between flat planes the result is exact.
 
 ## Things to know
 
 - Only the area inside daylight lines is counted. Ground outside them is unchanged.
 - A pad or corridor with a problem is not graded in and adds nothing. If the block says "No volumes yet: a pad needs to grade without problems.", look for a red box above it.
 - Where items overlap, the one on top has replaced the other inside its daylight line and the overlap is counted once: in the total, and in the row of the one on top. Which one is on top, and cutting an area out of an object, is in [Merge and clip](topic:merge-and-clip).
-- No swell or shrink factor is applied. Multiply the results yourself if you need bank, loose or compacted volumes.
-- Topsoil stripping, pavement and subgrade depths, and TIN-to-TIN prism volumes are not available yet.
+- No swell or shrink factor is applied here. [Volume between two surfaces](topic:volume-between-surfaces) takes shrink and swell and works out volumes between any two surfaces by triangle prisms.
+- Topsoil stripping and pavement and subgrade depths are not available yet.
 
 ## Checking a result
 

@@ -31,7 +31,7 @@ export function renderScans(host, panel, items, act) {
     if (!s.lines) acts.push(btn('scanin.list.convert', () => act.convert(s.id), { 'data-scan-convert': s.id }));
     if (s.state !== 'kept' && !s.lines) acts.push(btn('scanin.list.keep', () => act.keep(s.id), { 'data-scan-keep': s.id }), btn('scanin.list.remove', () => act.remove(s.id, { drawing: false }), { 'data-scan-remove': s.id }));
     if (s.state === 'kept') acts.push(btn(s.lines ? 'scanin.list.remove.scan' : 'scanin.list.remove', () => act.remove(s.id, { drawing: false }), { 'data-scan-remove': s.id }));
-    if (s.lines) acts.push(btn('scanin.list.again', () => act.convert(s.id), { 'data-scan-convert': s.id }), btn('scanin.list.remove.both', () => act.remove(s.id, { drawing: true }), { 'data-scan-remove-both': s.id, className: 'btn-line btn-sm-cc cv-danger' }));
+    if (s.lines) acts.push(btn('scanin.list.again', () => act.convert(s.id), { 'data-scan-convert': s.id }), btn('scanin.list.remove.both', () => act.remove(s.id, { drawing: true }), { 'data-scan-remove-both': s.id, className: 'btn-line btn-sm-cc btn-danger cv-danger' }));
     acts.push(btn('scanin.list.zoom', () => act.zoom(s.id), { 'data-scan-zoom': s.id }));
     return el('li', { className: 'cv-scan', 'data-scan': s.id, 'data-scan-state': s.state },
       el('div', { className: 'cv-scan-head' }, el('label', { className: 'cv-check' }, show, ' ', el('strong', {}, s.name))),

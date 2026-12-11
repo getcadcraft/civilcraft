@@ -129,12 +129,14 @@ export function baseName(p) { return String(p || '').split(/[\\/]/).filter(Boole
 export function normTypes(types) {
   return (Array.isArray(types) ? types : []).map((t) => ({
     description: String(t.description || ''),
-    extensions: (t.extensions || []).map((e) => '.' + String(e).replace(/^\./, '').toLowerCase()).filter((e) => /^\.[a-z0-9]{1,12}$/.test(e)),
+    extensions: (t.extensions || []).map((e) => '.' + String(e).replace(/^\./, '').toLowerCase()).filter((e) => /^\.[a-z0-9$]{1,12}$/.test(e)),
     mime: typeof t.mime === 'string' && /^[a-z]+\/[a-z0-9.+-]+$/i.test(t.mime) ? t.mime : null,
   })).filter((t) => t.extensions.length);
 }
 export const inputAccept = (types) => normTypes(types).flatMap((t) => t.extensions).join(',');
-export const fsaTypes = (types) => normTypes(types).map((t) => ({ description: t.description, accept: { [t.mime || 'application/octet-stream']: t.extensions } }));
+/** The browser's own picker refuses a "$" in an extension (".sv$") with a TypeError, so those are left to its "All files". */
+export const fsaTypes = (types) => normTypes(types).map((t) => ({ ...t, extensions: t.extensions.filter((e) => !e.includes('$')) })).filter((t) => t.extensions.length)
+  .map((t) => ({ description: t.description, accept: { [t.mime || 'application/octet-stream']: t.extensions } }));
 export const desktopFilters = (types) => normTypes(types).map((t) => ({ name: t.description, extensions: t.extensions.map((e) => e.slice(1)) }));
 
 /** "C:\\Jobs\\Plan.dwg" → "C:\\Jobs"; "/home/a/Plan.dwg" → "/home/a"; "/Plan.dwg" → "/". */
@@ -1312,8 +1314,11 @@ function makeControl(host) {
         const tok = progressTokenOf(data.message), route = tok === undefined ? null : sid.slice(0, 120) + '|' + JSON.stringify(tok);
         if (route) progressRoutes.set(route, { rid: data.rid, to: env.from });
         const done = () => { if (route && progressRoutes.get(route) && progressRoutes.get(route).rid === data.rid) progressRoutes.delete(route); };
+        const say = (answer) => studio.post('control.response', { rid: data.rid, answer }, env.from);
+        // FX.898: the hub always gets an answer: a call that threw, or an answer the channel cannot carry, is said as an error instead of silence
+        const failed = () => { const id = data.message && typeof data.message === 'object' ? data.message.id : undefined; try { say(id === undefined ? null : { jsonrpc: '2.0', id, error: { code: -32603, message: st.title + ' could not answer this.' } }); } catch { /* closed */ } };
         handle(data.message, sid, data.client || null)
-          .then((answer) => { done(); try { studio.post('control.response', { rid: data.rid, answer }, env.from); } catch { /* closed */ } }, done);
+          .then((answer) => { done(); try { say(answer); } catch { failed(); } }, () => { done(); failed(); });
       }),
       studio.on('control.who', (data, env) => status(env.from)),
       // AC.24: the hub stopped waiting for a call (the assistant cancelled it): stop that call here (core.mjs notifications/cancelled)
@@ -1622,7 +1627,7 @@ const groupList = (groups) => groups.map((g) => AT('short.' + g)).join(', ');
 function folderSection(host, el, save) {
   const c = host.control;
   const list = el('ul', { class: 'shell-assist-folders', 'data-assist-folders': true });
-  const add = el('button', { type: 'button', class: 'shell-assist-btn', 'data-assist-folder-add': true });
+  const add = el('button', { type: 'button', class: 'shell-assist-btn btn-line btn-sm-cc', 'data-assist-folder-add': true });
   const hint = el('p', { class: 'shell-hint-text', 'data-assist-folders-hint': true });
   const head = el('p', { class: 'shell-assist-folders-head', 'data-assist-folders-head': true });
   const box = el('div', { class: 'shell-assist-folderbox', role: 'group', 'data-assist-folderbox': true }, head, hint, list, add);
@@ -1645,7 +1650,7 @@ function folderSection(host, el, save) {
     list.hidden = !desk;
     list.replaceChildren(...(c.folders.length ? c.folders.map((f) => el('li', { class: 'shell-assist-folder' },
       el('span', { class: 'shell-assist-folder-path' }, f), ' ',
-      el('button', { type: 'button', class: 'shell-assist-btn', 'data-assist-folder-remove': f, 'aria-label': AT('folders.remove.label', { folder: f }) }, AT('folders.remove')))) : [el('li', { class: 'shell-assist-empty' }, AT('folders.none'))]));
+      el('button', { type: 'button', class: 'shell-assist-btn btn-line btn-sm-cc', 'data-assist-folder-remove': f, 'aria-label': AT('folders.remove.label', { folder: f }) }, AT('folders.remove')))) : [el('li', { class: 'shell-assist-empty' }, AT('folders.none'))]));
   };
   return { box, render };
 }
@@ -1672,10 +1677,10 @@ export function mountAssistants(host, root) {
   const on = el('input', { type: 'checkbox', 'data-assist-on': true });
   const groups = Object.fromEntries(PERMISSION_LEVELS.map((g) => [g, el('input', { type: 'checkbox', 'data-assist-group': g })]));
   const status = el('p', { class: 'shell-hint-text shell-assist-status', 'data-assist-status': true, role: 'status' });
-  const disc = el('button', { type: 'button', class: 'shell-assist-btn', 'data-assist-disconnect': true });
+  const disc = el('button', { type: 'button', class: 'shell-assist-btn btn-line btn-sm-cc', 'data-assist-disconnect': true });
   const list = el('ol', { class: 'shell-assist-log', 'data-assist-log': true });
-  const save = el('button', { type: 'button', class: 'shell-assist-btn', 'data-assist-save': true });
-  const clear = el('button', { type: 'button', class: 'shell-assist-btn', 'data-assist-clear': true });
+  const save = el('button', { type: 'button', class: 'shell-assist-btn btn-line btn-sm-cc', 'data-assist-save': true });
+  const clear = el('button', { type: 'button', class: 'shell-assist-btn btn-line btn-sm-cc', 'data-assist-clear': true });
   const sum = el('summary', {});
   const legend = el('legend', {});
   const folders = folderSection(host, el, (list) => persist(list));   // 0.7 MCP-PATHS
@@ -1818,7 +1823,12 @@ export function progressTokenOf(m) {
 /** AC.24: a call that keeps reporting progress is waited on this long in all (Studio's server has the same ceiling, control.rs LONGEST_WAIT). */
 const PROGRESS_LONGEST_MS = 30 * 60 * 1000;
 
-export function createControlRelay({ channel, now = () => Date.now(), timeout = 120000, server = {}, onDisconnect = null, openApp = null, activityLog = null, onLog = null, mount = null, hosted = null, packs = [], headless: headlessOpt } = {}) {
+/** FX.898: reading the tool list must never take longer than the AI app waits (Claude Desktop: 60 s). One window gets this long … */
+const LIST_WAIT_MS = 8000;
+/** … and all the windows of one app together this long; a window that says nothing is passed over, never waited out. */
+const LIST_TOTAL_MS = 20000;
+
+export function createControlRelay({ channel, now = () => Date.now(), timeout = 120000, listWait = LIST_WAIT_MS, listTotal = LIST_TOTAL_MS, server = {}, onDisconnect = null, openApp = null, activityLog = null, onLog = null, mount = null, hosted = null, packs = [], headless: headlessOpt } = {}) {
   const headless = headlessOpt !== undefined ? headlessOpt : headlessOf(typeof globalThis !== 'undefined' ? globalThis : null);   // Studio started with --headless: no person to ask (AGENTS-SPEC § 9f)
   const startedWith = headless ? { allow: [...(headless.allow || [])], apps: [...(headless.apps || [])], roots: [...(headless.roots || [])] } : null;
   if (!channel || typeof channel.on !== 'function' || typeof channel.post !== 'function') throw new Error('createControlRelay needs Studio\'s window channel.');
@@ -1857,11 +1867,11 @@ export function createControlRelay({ channel, now = () => Date.now(), timeout = 
   const rid = () => newId().replace(/-/g, '').slice(0, 24);
   const calls = new Map();   // AC.24: 'session|request id' → { rid, win } for the tools/call requests a window is running for an assistant
   const callKey = (session, id) => String(session && session.id !== undefined ? session.id : '') + '|' + JSON.stringify(id);
-  const ask = (win, message, session) => new Promise((resolve) => {
+  const ask = (win, message, session, wait = timeout) => new Promise((resolve) => {
     const r = rid();
     const key = message.id !== undefined && message.method === 'tools/call' ? callKey(session, message.id) : null;
     const expire = () => { pending.delete(r); if (key) calls.delete(key); resolve(message.id === undefined ? null : { jsonrpc: '2.0', id: message.id, error: { code: -32003, message: 'The app window did not answer in time.' } }); };
-    const timer = setTimeout(expire, timeout);
+    const timer = setTimeout(expire, wait);
     // AC.24: session.progress (Studio's server, when the call asked for progress) gets the window's notes; each note restarts the wait
     pending.set(r, { resolve, timer, to: win, key, expire, since: now(), progress: session && typeof session.progress === 'function' ? session.progress : null });
     if (key) calls.set(key, { rid: r, win, id: message.id });
@@ -1879,7 +1889,14 @@ export function createControlRelay({ channel, now = () => Date.now(), timeout = 
     return true;
   };
   const live = () => [...windows.values()].filter((w) => w.enabled);
-  const recent = (a, b) => b.focusedAt - a.focusedAt || b.seenAt - a.seenAt;
+  const recent = (a, b) => !!a.silent - !!b.silent || b.focusedAt - a.focusedAt || b.seenAt - a.seenAt;   // FX.898: a window that last said nothing comes after the ones that answer (its next control.status clears that)
+  /** FX.898: a window that is gone without having said `bye` (a crashed or torn-down web view): forget it and answer what was waiting on it. */
+  const drop = (id) => {
+    if (!windows.delete(id)) return false;
+    for (const [r, p] of [...pending]) if (p.to === id) { clearTimeout(p.timer); p.expire(); }
+    checkRevision();
+    return true;
+  };
   // Window ids an assistant can keep (0.7 MCP-WINDOW-IDS): "<app>:<the file it shows>" ("cadcraft:plan.dwg"), the same after
   // Studio restarts once that file is open again; "#2" … when one file is open twice. Studio's own label still works, and an
   // app name alone ("cadcraft") is that app's window used last.
@@ -1957,7 +1974,7 @@ export function createControlRelay({ channel, now = () => Date.now(), timeout = 
       try { channel.post('control.who', null); } catch { /* closed */ }
       await new Promise((r) => setTimeout(r, 150));   // the windows answer with what they show now
       const ids = stableIds(), last = pick(null);
-      return { windows: [...windows.values()].map((w) => ({ window: ids.get(w.window), app: w.app, document: w.document, title: w.title, assistants: w.enabled, allowed: w.groups, tools: w.tools, usedLast: w === last, studioLabel: w.window })) };
+      return { windows: [...windows.values()].map((w) => ({ window: ids.get(w.window), app: w.app, document: w.document, title: w.title, assistants: w.enabled, allowed: w.groups, tools: w.tools, usedLast: w === last, studioLabel: w.window, ...(w.silent ? { answering: false } : {}) })) };   // FX.898: says which window gave no answer to the last tool list
     } });
   d.tool({ name: 'studio_apps_list', group: 'read', title: 'List the apps', description: 'The eight CadCraft apps: whether a window of each is open, whether it takes assistants, what the person allowed (read, suggest, edit, save, export) and how many tools it offers. Tool names start with the app\'s key.',
     run: async () => {
@@ -1980,13 +1997,21 @@ export function createControlRelay({ channel, now = () => Date.now(), timeout = 
   /** Read each app's tool list from the window used last (what tools/list and studio_capabilities show). */
   async function refreshKnown(session) {
     const apps = new Set([...windows.values()].map((w) => w.app).filter(Boolean));
-    for (const app of apps) {
-      const on = [...windows.values()].filter((w) => w.app === app && w.enabled).sort(recent)[0];
-      if (!on) { known.delete(app); continue; }
-      const a = await ask(on.window, { jsonrpc: '2.0', id: 1, method: 'tools/list' }, session);
-      const theirs = a && a.result && Array.isArray(a.result.tools) ? a.result.tools : null;
-      if (theirs) known.set(app, { tools: theirs.filter((t) => t.name !== 'windows_list'), at: now() });
-    }
+    // FX.898: the apps are asked side by side, each window for a short time only. One that says nothing is passed over for the app's next window;
+    // if none answers, the list read before (if any) stays. Waiting a window out here left the AI app with no tool list at all.
+    await Promise.all([...apps].map(async (app) => {
+      const on = [...windows.values()].filter((w) => w.app === app && w.enabled).sort(recent);
+      if (!on.length) { known.delete(app); return; }
+      const until = Date.now() + listTotal;
+      for (const w of on) {
+        const left = until - Date.now();
+        if (left <= 0) break;
+        const a = await ask(w.window, { jsonrpc: '2.0', id: 1, method: 'tools/list' }, session, Math.min(listWait, left));
+        const theirs = a && a.result && Array.isArray(a.result.tools) ? a.result.tools : null;
+        if (theirs) { w.silent = false; known.set(app, { tools: theirs.filter((t) => t.name !== 'windows_list'), at: now() }); break; }
+        if (a && a.error && a.error.code === -32003) w.silent = true;
+      }
+    }));
   }
 
   // ---- AC.21: studio_capabilities and cadcraft://capabilities. Built each time from what the apps and the packs already declare: the tools' own lists (group, description,
@@ -2033,7 +2058,7 @@ export function createControlRelay({ channel, now = () => Date.now(), timeout = 
       }
       let units = null;
       try {
-        const inf = await ask(on[0].window, { jsonrpc: '2.0', id: 1, method: 'app.info' }, session);
+        const inf = await ask(on[0].window, { jsonrpc: '2.0', id: 1, method: 'app.info' }, session, listWait);
         const u = inf && inf.result ? (inf.result.units !== undefined ? inf.result.units : inf.result.unit) : null;
         if (typeof u === 'string' && u.trim()) units = u.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 30);
       } catch { /* the app does not say */ }
@@ -2163,6 +2188,7 @@ export function createControlRelay({ channel, now = () => Date.now(), timeout = 
     /** A new token ends every connection: forget who was connected. */
     forget() { seenClients.clear(); nameBySession.clear(); },
     refresh: () => channel.post('control.who', null),
+    drop,
     close() { offs.forEach((f) => { try { f(); } catch { /* the channel closed first */ } }); for (const p of pending.values()) clearTimeout(p.timer); pending.clear(); },
   };
 }

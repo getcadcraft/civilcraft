@@ -69,7 +69,7 @@ export function mountPointer(ctx) {
     // 0.9 WB.10: drawing tools, a grip being dragged and a waiting Pick button snap to survey points and to the vertices of what is drawn (Alt = free)
     // FX.801 (s-2347): a survey point being dragged snaps too (not to itself), and so does every tool that places or moves something: snapsTool() in civilcraft.js
     const dragPt = ST.drag?.kind === 'point' && ST.drag.moved;
-    ST.snapHit = !e.altKey && (ST.pickJob || (ST.drag?.kind === 'grip' && ST.drag.moved) || dragPt || ST.mounts.job || snapsTool(ST.tool)) ? snapHere(s, ST.drag?.kind === 'grip' ? ST.drag.g.list[ST.drag.g.i] : null, dragPt ? ST.drag.pt.n : null) : null;
+    ST.snapHit = !e.altKey && (ST.pickJob || (ST.drag?.kind === 'grip' && ST.drag.moved) || dragPt || ST.mounts.job || snapsTool(ST.tool)) ? snapHere(s, ST.drag?.kind === 'grip' ? ST.drag.g.list[ST.drag.g.i] : null, dragPt ? ST.drag.pt.n : null, ST.drag?.kind === 'grip' ? (ST.drag.g.list[ST.drag.g.i - 1] || ST.drag.g.list[ST.drag.g.i + 1] || null) : null) : null;   // FX.846: perpendicular to the neighbouring vertex
     if (ST.snapHit) ST.cursor = { x: ST.snapHit.x, y: ST.snapHit.y };
     if (ST.drag) {
       if (!ST.drag.moved && Math.hypot(s.x - ST.drag.s.x, s.y - ST.drag.s.y) > slack(e)) { clearTimeout(ST.longTimer); ST.drag.moved = true; if (ST.drag.kind === 'maybe') { ST.drag.kind = 'pan'; ui.over.classList.add('is-panning'); } else if (ST.drag.kind === 'maybe-box') ST.drag.kind = 'box'; }

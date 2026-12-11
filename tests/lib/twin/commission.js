@@ -212,7 +212,7 @@ export function stockTests(graph) {
   return tests;
 }
 
-const q = (s) => { const t = String(s ?? ''); const safe = /^[=+\-@\t\r]/.test(t) ? "'" + t : t; return /[",\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe; };
+const q = (s) => { const t = String(s ?? ''); const safe = /^[=+\-@\t\r]/.test(t) ? "'" + t : t; return /[",\r\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe; };
 export function reportCsv(results) {
   const rows = [['test', 'passed', 'check', 'at_s', 'check_passed', 'found', 'want']];
   for (const r of results) {

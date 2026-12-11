@@ -12,7 +12,7 @@ const wfs = (typeName, count, p) => 'https://data.geopf.fr/wfs/ows?SERVICE=WFS&V
 const collection = (text) => { const j = JSON.parse(text); if (!j || j.type !== 'FeatureCollection' || !Array.isArray(j.features)) throw new Error('not geojson'); };
 
 export const SOURCE = {
-  id: 'fr-bdtopo', name: 'BD TOPO buildings (IGN)', licence: 'IGN, BD TOPO – License Ouverte / Open License (Etalab) – cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_BD-TOPO', where: 'https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_BD-TOPO', kinds: ['buildings'], needs: 'point',
+  id: 'fr-bdtopo', name: 'BD TOPO buildings (IGN)', licence: 'IGN, BD TOPO – Licence Ouverte / Open License (Etalab) – cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_BD-TOPO', where: 'https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_BD-TOPO', kinds: ['buildings'], needs: 'point',
   request: (p) => ({ url: wfs('BDTOPO_V3:batiment', 400, p) }),
   parse(text) { collection(text); return { geojson: text, kind: 'buildings', name: 'BD TOPO buildings' }; },
 };

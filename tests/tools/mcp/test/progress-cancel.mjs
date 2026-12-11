@@ -185,7 +185,7 @@ fs.copyFileSync(path.join(ROOT, 'fixtures/showcase/partcraft-four-bar.partcraft-
 // ---- the bridge and the hub: a cancel reaches the window
 {
   const { openChannel } = await import(pathToFileURL(process.env.CADCRAFT_STUDIO ? path.join(process.env.CADCRAFT_STUDIO, 'hub/channel.js') : '/var/www/CADCRAFT/studio/hub/channel.js').href);
-  const H = await imp('public_html/assets/js/host.js');
+  const H = await imp('public_html/assets/scripts/host.js');
   const { createLiveServer } = await imp('tools/mcp/live-server.mjs');
   const { runBridge } = await imp('tools/mcp/bridge.mjs');
   let aborted = 0, started = 0, finished = 0;

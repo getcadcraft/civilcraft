@@ -68,7 +68,7 @@ try {
   ok(await page.isVisible('[data-res-tools] [data-pspec-open]') && await page.isVisible('[data-res-tools] [data-oem-open]'), 'Build has Pipe specs and Families');
   await page.click('[data-res-tools] [data-pspec-open]');
   await page.waitForSelector('[data-pspec-dialog][open]');
-  ok(await page.isVisible('[data-pspec-empty]') && await page.$$eval('[data-pspec-starter] option', (o) => o.length) === 5, 'the manager opens empty, with four starter specs to add');
+  ok(await page.isVisible('[data-pspec-empty]') && await page.$$eval('[data-pspec-starter] option', (o) => o.length) === 14 && await page.$$eval('[data-pspec-starter] optgroup', (g) => g.length) === 2, 'the manager opens empty, with thirteen starter specs to add, in two region groups');
   await page.selectOption('[data-pspec-starter]', 'en-10357-a');
   await page.waitForSelector('[data-pspec-row]');
   ok(await page.$$eval('[data-pspec-row]', (r) => r.length) === 13 && /Check it against your project standard|project standard/.test(await page.textContent('[data-pspec-check]')) && (await page.$$eval('[data-pspec-src] a', (a) => a.map((x) => x.href))).length === 2,

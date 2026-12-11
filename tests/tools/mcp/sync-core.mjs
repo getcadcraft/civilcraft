@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CORE = path.join(ROOT, 'tools/mcp/core.mjs');
-const HOST = path.join(ROOT, 'public_html/assets/js/host.js');
+const HOST = path.join(ROOT, 'public_html/assets/scripts/host.js');
 const START = '// >>> mcp-core', END = '// <<< mcp-core';
 
 export function block(text) {

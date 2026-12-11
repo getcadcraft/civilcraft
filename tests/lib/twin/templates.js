@@ -72,5 +72,5 @@ export function billOfMaterials(layout) {
   if (fleet) add('vehicle', { nm: 'vehicle' }, fleet, 'ea', null);
   return [...rows.values()].map((r) => ({ ...r, qty: +r.qty.toFixed(3) })).sort((a, b) => a.code.localeCompare(b.code));
 }
-const q = (s) => { const t = String(s ?? ''); const safe = /^[=+\-@\t\r]/.test(t) ? "'" + t : t; return /[",\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe; };
+const q = (s) => { const t = String(s ?? ''); const safe = /^[=+\-@\t\r]/.test(t) ? "'" + t : t; return /[",\r\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe; };
 export function bomCsv(rows, label = (r) => r.code) { return [['code', 'item', 'quantity', 'unit', 'layout items', 'unit price', 'supplier'], ...rows.map((r) => [r.code, label(r), r.qty, r.unit, r.items.join(' '), '', ''])].map((x) => x.map(q).join(',')).join('\r\n') + '\r\n'; }

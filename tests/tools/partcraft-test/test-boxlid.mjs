@@ -406,6 +406,125 @@ section('MW.94 acceptance 8: parameter, save and reopen, tampered file');
   // opening mode: the option is not offered, and a file that carries posts for it builds the lid only
   ok(BL.BOXLID_DEFAULTS.boxlid('opening').posts === 0, 'Lid from opening starts with no posts');
 }
+section('MW.462 screw-in lid: the thread, the clearance between the threads, the open ring, grip, refusals');
+const SC = await import(DEV + 'boxlid-screw.js');
+{
+  const base = { length: 60, width: 60, radius: 30, height: 30, style: 'screw' };
+  const { part, f } = mk(base);
+  const r = build(part), x = r.results.get(f.id);
+  ok(okAll(r), 'round box 60 across, Screw-in builds: ' + (x.message || x.status));
+  const c = comps(r.mesh);
+  ok(c.length === 2, 'a box and a lid: two shells (' + c.length + ')');
+  const F = BL.boxlidFacts(f);
+  ok(F.screw && F.screw.form === 'trapezoid-45' && F.screw.pitch === 3 && F.screw.where === 'wall', 'facts: 45 degree trapezoid, pitch 3 (opening 56 is over 40), cut into the wall: ' + JSON.stringify(F.screw));
+  const lid = c.reduce((a, b) => (a.hi[1] - a.lo[1] < b.hi[1] - b.lo[1] ? a : b));
+  ok(lid && lid.vol > 0 && near(lid.hi[1] - lid.lo[1], 2 + 7.5, 1e-3), 'lid: plate 2 + plug 2.5 turns x 3 = 7.5 tall (' + (lid.hi[1] - lid.lo[1]).toFixed(3) + ')');
+  ok(lid.vol > Math.PI * 30 ** 2 * 2 + Math.PI * (F.screw.minor / 2) ** 2 * 7.5 * 0.99 && lid.vol < Math.PI * 30 ** 2 * 2 + Math.PI * (F.screw.major / 2) ** 2 * 7.5, 'lid volume lies between the core cylinder and the major cylinder: ' + lid.vol.toFixed(0));
+  const d = SC.screwDims({ ...BL.BOXLID_DEFAULTS.boxlid(), ...base }, 28, 2);
+  ok(!d.error && d.where === 'wall' && near(d.rSock[0] - d.rPlug[0], 0.2, 1e-12) && near(d.rSock[1] - d.rPlug[1], 0.2, 1e-12), 'the socket profile is the plug profile moved out by the clearance 0.2');
+  const T = (o) => o, plug = SC.screwPlug(M, T, d, { z0: 0, res: 128 }), sock = SC.screwSocket(M, T, d, { res: 128 }).cut;
+  const radius = (cs, a) => {
+    const poly = cs.toPolygons()[0]; let best = 0;
+    const dx = Math.cos(a), dy = Math.sin(a);
+    for (let i = 0; i < poly.length; i++) { const p = poly[i], q = poly[(i + 1) % poly.length], ex = q[0] - p[0], ey = q[1] - p[1], den = dx * ey - dy * ex; if (Math.abs(den) < 1e-12) continue; const s = (p[0] * dy - p[1] * dx) / den, tt = (p[0] * ey - p[1] * ex) / den; if (s >= -1e-9 && s <= 1 + 1e-9 && tt > best) best = tt; }
+    return best;
+  };
+  let worst = 0, n = 0;
+  for (const z of [2.2, 3.1, 4.0, 5.3]) for (const a of [0.1, 0.9, 1.7, 2.6, 3.5, 4.4, 5.3, 6.1]) {
+    const gap = radius(sock.slice(z - d.zone), a) - radius(plug.slice(z), a);
+    worst = Math.max(worst, Math.abs(gap - 0.2)); n++;
+  }
+  ok(worst < 0.03, `radial gap between the threads = clearance 0.2 at ${n} angle / height pairs (worst off by ${worst.toFixed(4)})`);
+  const rr = [0, 1, 2, 3, 4, 5].map((i) => radius(plug.slice(3 + i * 0.5), i));
+  ok(Math.min(...rr) >= d.rPlug[0] - 0.03 && Math.max(...rr) <= d.rPlug[1] + 0.01, `plug threads run from the root ${d.rPlug[0]} to the crest ${d.rPlug[1]} (seen ${Math.min(...rr).toFixed(2)} to ${Math.max(...rr).toFixed(2)})`);
+  const cn = SC.screwCorners(3, 0.9, 27.8);
+  ok(near(cn[2][0] - cn[1][0], cn[1][1] - cn[2][1], 1e-12), 'flank run along the axis equals its depth: 45 degrees');
+  const thin = mk({ ...base, wall: 1.2 }); const rt = build(thin.part); ok(okAll(rt) && BL.boxlidFacts(thin.f).screw.where === 'collar', 'a 1.2 wall takes a collar inside the rim: ' + (rt.results.get(thin.f.id).message || 'ok'));
+  ok(comps(rt.mesh).length === 2, 'collar: still a box and a lid');
+}
+section('MW.462 acceptance 2: Open ring');
+{
+  const { part, f } = mk({ length: 60, width: 60, radius: 30, height: 30, style: 'screw', ring: true });
+  const r = build(part); ok(okAll(r), 'Open ring builds: ' + (r.results.get(f.id).message || 'ok'));
+  const c = comps(r.mesh), F = BL.boxlidFacts(f);
+  const lid = c.reduce((a, b) => (a.hi[1] - a.lo[1] < b.hi[1] - b.lo[1] ? a : b));
+  const closed = mk({ length: 60, width: 60, radius: 30, height: 30, style: 'screw' }); const rc = build(closed.part); const lid0 = comps(rc.mesh).reduce((a, b) => (a.hi[1] - a.lo[1] < b.hi[1] - b.lo[1] ? a : b));
+  const hole = F.screw.hole / 2, drop = lid0.vol - lid.vol;
+  ok(near(hole, F.screw.minor / 2 - 2, 1e-9), 'hole radius = the thread root less the ring wall (' + hole.toFixed(3) + ')');
+  ok(near(drop, Math.PI * hole ** 2 * 9.5, Math.PI * hole ** 2 * 9.5 * 0.01), `the hole goes through plate and plug: volume taken ${drop.toFixed(0)} = ${(Math.PI * hole ** 2 * 9.5).toFixed(0)}`);
+  const Pp = r.mesh.positions; let seen = 0;
+  const cx = (lid.lo[0] + lid.hi[0]) / 2, cz = (lid.lo[2] + lid.hi[2]) / 2;
+  for (const v of lid.v) { const dd = Math.hypot(Pp[v * 3] - cx, Pp[v * 3 + 2] - cz); if (Math.abs(Pp[v * 3 + 1]) < 1e-9 && Math.abs(dd - hole) < 0.05) seen++; else if (Math.abs(Pp[v * 3 + 1]) < 1e-9 && dd < hole - 0.05) seen -= 1000; }
+  ok(seen > 40 && lid.vol > 0, 'the plate underside (on the build plane) is open inside radius ' + hole.toFixed(2) + ': ' + seen + ' vertices on the hole edge, none inside');
+  const bad = mk({ length: 60, width: 60, radius: 30, height: 30, style: 'screw', ring: true, ringWall: 40 }); const y = build(bad.part).results.get(bad.f.id);
+  ok(y.status === 'error' && /ring wall/i.test(y.message), 'a ring wall that leaves no hole is refused: ' + y.message);
+}
+section('MW.462 acceptance 3: grip');
+{
+  const lidOf = (grip, extra = {}) => { const { part, f } = mk({ length: 60, width: 60, radius: 30, height: 30, style: 'screw', grip, ...extra }); const r = build(part); const c = comps(r.mesh); const lid = c.reduce((a, b) => (a.hi[1] - a.lo[1] < b.hi[1] - b.lo[1] ? a : b)); return { r, lid, f, ok: okAll(r) }; };
+  const radii = (o) => { const Pp = o.r.mesh.positions, cx = (o.lid.lo[0] + o.lid.hi[0]) / 2, cz = (o.lid.lo[2] + o.lid.hi[2]) / 2; const out = []; for (const v of o.lid.v) if (Math.abs(Pp[v * 3 + 1]) < 1e-9) out.push(Math.hypot(Pp[v * 3] - cx, Pp[v * 3 + 2] - cz)); return out; };
+  const plain = lidOf('plain'), knurl = lidOf('knurl'), flats = lidOf('flats');
+  ok(plain.ok && knurl.ok && flats.ok, 'plain, knurl and flats all build');
+  const rk = radii(knurl), rf = radii(flats), rp = radii(plain);
+  ok(near(Math.max(...rp), 30, 0.01) && near(Math.min(...rp.filter((v) => v > 25)), 30, 0.01), 'plain edge: a circle of radius 30');
+  ok(Math.max(...rk) > 29.9 && Math.min(...rk.filter((v) => v > 25)) < 29.3 && rk.length > rp.length, `knurl: teeth ${Math.min(...rk.filter((v) => v > 25)).toFixed(2)} to ${Math.max(...rk).toFixed(2)}, ${rk.length} vertices on the plate underside`);
+  const across = Math.min(flats.lid.hi[0] - flats.lid.lo[0], flats.lid.hi[2] - flats.lid.lo[2]), ap6 = Math.max(30 * (1 + Math.cos(Math.PI / 6)) / 2, 28.7 + 0.4);   // never inside the plug's thread (28.7) plus 0.4
+  ok(near(across, 2 * ap6, 0.05) && Math.max(...rf) > 29.9, `flats (6): ${across.toFixed(2)} (${(flats.lid.hi[0] - flats.lid.lo[0]).toFixed(2)} x ${(flats.lid.hi[2] - flats.lid.lo[2]).toFixed(2)}) across the flats = ${(2 * ap6).toFixed(2)}`);
+  ok(lidOf('flats', { flats: 8 }).ok, 'eight flats build');
+  ok(knurl.lid.vol < plain.lid.vol && flats.lid.vol < plain.lid.vol, 'grip takes material off the plate');
+}
+section('MW.462 acceptance 4: refused in words');
+{
+  const bad = (props, re, what) => { const { part, f } = mk({ style: 'screw', ...props }); const r = build(part); const x = r.results.get(f.id); ok(x.status === 'error' && re.test(x.message), `${what}: ${x.message}`); };
+  bad({ length: 60, width: 60, radius: 4 }, /round opening/, 'a square box (rounded corners) Screw-in');
+  bad({ length: 80, width: 50, radius: 25 }, /round opening/, 'an oval box');
+  bad({ length: 60, width: 60, radius: 30, wall: 0.4, floor: 2 }, /wall/, 'a wall of 0.4');
+  bad({ length: 6, width: 6, radius: 3, wall: 2, height: 30 }, /opening is too small/, 'a tiny opening');
+  bad({ length: 60, width: 60, radius: 30, height: 8 }, /deeper|room|tall/, 'a box too low for 2.5 turns');
+  bad({ length: 60, width: 60, radius: 30, posts: 4 }, /post/, 'screw posts with a screw-in lid');
+  bad({ length: 60, width: 60, radius: 30, threadDepth: 1.0, pitch: 2 }, /thread is too deep/, 'a thread depth of half the pitch');
+  bad({ length: 60, width: 60, radius: 30, pitch: 40 }, /deeper/, 'a pitch of 40 makes a plug longer than the box is deep');
+}
+section('MW.462 acceptance 5: lid from the round opening of a revolved pot; save and reopen');
+{
+  const part = P.newPart('Pot2');
+  const pts = [[0, 0], [25, 0], [25, 40], [23, 40], [23, 2], [0, 2]];
+  const sk = sketchOn(part, { kind: 'base', name: 'front' }, (s) => { for (let i = 0; i < pts.length; i++) S.addLine(s, pts[i], pts[(i + 1) % pts.length]); S.addLine(s, [0, -5], [0, 60], { construction: true }); });
+  P.addFeature(part, 'revolve', { sketch: sk.id, angle: 360 });
+  const r0 = build(part), rim = rimOf(r0);
+  const f = P.addFeature(part, 'boxlid', { mode: 'opening', style: 'screw', faces: [{ name: rim.name, at: rim.at }] });
+  const potOnly = comps(r0.mesh)[0].vol;
+  const r = build(part), x = r.results.get(f.id);
+  ok(okAll(r), 'Lid from opening, Screw-in: ' + (x.message || x.status));
+  const c = comps(r.mesh);
+  ok(c.length === 2, 'pot (with its thread collar) and lid: two pieces (' + c.length + ')');
+  const pot = c.find((q) => q.hi[1] > 30), lid = c.find((q) => q.hi[1] < 20);
+  ok(pot && lid && pot.vol > potOnly + 50, `the pot gained its internal thread: ${potOnly.toFixed(0)} to ${pot && pot.vol.toFixed(0)}`);
+  const d = SC.screwDims({ ...BL.BOXLID_DEFAULTS.boxlid('opening'), style: 'screw' }, 23, 2, true);
+  ok(d.where === 'collar' && near(d.rPlug[1], 23 - 0.2, 1e-12), 'the plug is built for the opening: major radius 23 less the clearance');
+  ok(lid && near(lid.hi[1] - lid.lo[1], 2 + d.lp, 1e-3), `lid plate 2 + plug ${d.lp} (${lid && (lid.hi[1] - lid.lo[1]).toFixed(3)})`);
+  const txt = P.toJSON(part), back = P.readPart(txt), g = back.features.find((q) => q.type === 'boxlid');
+  ok(g.style === 'screw' && JSON.parse(txt).version >= 43, 'save and reopen keeps the style, file version ' + JSON.parse(txt).version);
+  const r2 = build(back); ok(okAll(r2) && near(r2.stats.volume, r.stats.volume, 1e-6 * r.stats.volume), 'reopened part builds the same solids');
+}
+section('MW.462 file: fields only with the style, tampered, old reader');
+{
+  const { part } = mk({ length: 60, width: 60, radius: 30, height: 30, style: 'screw', ring: true, grip: 'flats', flats: 8, turns: 3, pitch: 2.5, threadDepth: 0.7, ringWall: 1.5 });
+  const txt = P.toJSON(part), j = JSON.parse(txt);
+  ok(j.version >= 43, 'a screw-in lid says file version ' + j.version + ' (an older PartCraft refuses it)');
+  const g = P.readPart(txt).features.find((q) => q.type === 'boxlid');
+  ok(g.ring === true && g.grip === 'flats' && g.flats === 8 && g.turns === 3 && g.pitch === 2.5 && g.threadDepth === 0.7 && g.ringWall === 1.5, 'round trip keeps ring, grip, flats, turns, pitch, thread depth, ring wall');
+  const plain = mk({ style: 'plug' }); const pj = JSON.parse(P.toJSON(plain.part)); const bx = pj.features.find((q) => q.type === 'boxlid');
+  ok(pj.version === 8 && ['pitch', 'threadDepth', 'turns', 'ring', 'ringWall', 'grip', 'flats'].every((k) => !(k in bx)), 'a plug lid writes none of the screw fields and keeps version 8');
+  for (const [k, v] of [['grip', 'x'], ['flats', 2], ['flats', 2.5], ['pitch', -1], ['turns', 'a'], ['ring', 'yes'], ['ringWall', 0]]) {
+    const o2 = JSON.parse(txt); o2.features.find((q) => q.type === 'boxlid')[k] = v;
+    let err = null; try { P.readPart(JSON.stringify(o2)); } catch (e) { err = e.message; }
+    ok(err, `tampered ${k} = ${JSON.stringify(v)} refused: ${err}`);
+  }
+  const o3 = JSON.parse(P.toJSON(plain.part)); o3.features.find((q) => q.type === 'boxlid').ring = true;
+  let e3 = null; try { P.readPart(JSON.stringify(o3)); } catch (e) { e3 = e.message; }
+  ok(e3, 'a screw field on another style is refused: ' + e3);
+}
 section('Exact Solids: not built there');
 {
   const KB = await import(DEV + 'krn-build.js');

@@ -4,6 +4,9 @@
  * it into burn levels. DOM-free, import-free. A picture is grey values, 0 = black … 255 = white, row 0 at the top, `pw × ph`
  * pixels; the apps make it from a bitmap (a canvas, an image file) before the job is planned.
  *
+ *     MW.180: 'halftone' and 'newsprint' are a clustered-dot screen in real units: { dx, dy } (mm of one cell of the grid), lpi (screen lines per inch), screenAngle (deg), spot
+ *       ('dot' round, and for newsprint 'line' or 'diamond'). screenSpot(spot, fu, fv) is the share of a screen cell that burns before the point (fu, fv), −0.5 … 0.5 from its middle,
+ *       so a darkness d burns the share d of the area. No error is passed on.
  *   resample(gray, pw, ph, cols, rows) → Float32Array(cols × rows)   area average when shrinking, nearest when growing
  *   dither(values, cols, rows, { method, threshold, gamma, invert, levels }) → Uint8Array(cols × rows) of burn levels,
  *       0 = no burn … 255 = the layer's full power; row 0 is the top row
@@ -13,7 +16,28 @@
  *     gamma: grey = (value / 255)^gamma before the method (above 1 darkens, below 1 lightens); invert burns the light parts
  *   runs(levels, cols, rows, row) → [[c0, c1, level]] the runs of equal level along one row (c1 exclusive), zeros included
  */
-export const DITHERS = ['threshold', 'floyd', 'atkinson', 'bayer', 'gray'];
+export const DITHERS = ['threshold', 'floyd', 'atkinson', 'bayer', 'gray', 'halftone', 'newsprint'];
+
+/** MW.180: the screens' own settings: lines per inch (start, least, most) and the spot shapes each may take. */
+export const SCREENS = Object.freeze({
+  halftone: Object.freeze({ lpi: 60, min: 20, max: 150, spots: Object.freeze(['dot']) }),
+  newsprint: Object.freeze({ lpi: 25, min: 10, max: 60, spots: Object.freeze(['dot', 'line', 'diamond']) }),
+});
+export const SCREEN_ANGLE = 45;
+const SCREEN_JITTER = 0.75, R2A = 0.7548776662466927, R2B = 0.5698402909980532;      // the offset (share of a cell of the grid) and two steps that spread it evenly
+/** A screen cell needs about this many engraving rows for its spot to keep its shape. */
+export const SCREEN_MIN_ROWS = 4;
+
+export function screenSpot(spot, fu, fv) {
+  if (spot === 'line') return Math.min(1, 2 * Math.abs(fv));
+  // a square along the grid's own axes: with the grid turned 45°, as it starts, it stands on a corner on the work
+  if (spot === 'diamond') { const s = Math.min(1, 2 * Math.max(Math.abs(fu), Math.abs(fv))); return s * s; }
+  // a round dot: the area of the disc of this radius that lies inside the unit cell
+  const r = Math.hypot(fu, fv);
+  let a = Math.PI * r * r;
+  if (r > 0.5) a -= 4 * (r * r * Math.acos(0.5 / r) - 0.5 * Math.sqrt(r * r - 0.25));
+  return Math.max(0, Math.min(1, a));
+}
 
 export function resample(gray, pw, ph, cols, rows) {
   const out = new Float32Array(cols * rows);
@@ -40,7 +64,7 @@ export function resample(gray, pw, ph, cols, rows) {
 
 const BAYER4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 
-export function dither(values, cols, rows, { method = 'floyd', threshold = 128, gamma = 1, invert = false, levels = 16 } = {}) {
+export function dither(values, cols, rows, { method = 'floyd', threshold = 128, gamma = 1, invert = false, levels = 16, dx = 0.1, dy = 0.1, lpi, screenAngle = SCREEN_ANGLE, spot = 'dot' } = {}) {
   const out = new Uint8Array(cols * rows);
   const g = Number.isFinite(gamma) && gamma > 0 ? gamma : 1;
   // darkness 0 (white) … 1 (black), after gamma and invert
@@ -53,6 +77,21 @@ export function dither(values, cols, rows, { method = 'floyd', threshold = 128, 
   if (method === 'threshold') {
     const t = 1 - Math.max(0, Math.min(255, threshold)) / 255;        // burn when the darkness exceeds this
     for (let i = 0; i < dark.length; i++) out[i] = dark[i] > t ? 255 : 0;
+  } else if (SCREENS[method]) {
+    const sc = SCREENS[method], pitch = 25.4 / (lpi > 0 ? lpi : sc.lpi), shape = sc.spots.includes(spot) ? spot : 'dot';
+    const a = screenAngle * Math.PI / 180, ca = Math.cos(a) / pitch, sa = Math.sin(a) / pitch;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const d = dark[r * cols + c];
+        if (!(d > 0)) continue;
+        // Each cell of the grid is sampled a little off its middle, by a fixed amount for that place. Sampled dead centre, a screen that nearly repeats on the grid (60 lines per inch
+        // at 45° on 0.1 mm lines does) burns a mid-grey several percent too dark over centimetres.
+        const jx = (c * R2A + r * R2B) % 1 - 0.5, jy = (c * R2B + r * R2A + 0.5) % 1 - 0.5;
+        const x = (c + 0.5 + jx * SCREEN_JITTER) * dx, y = -(r + 0.5 + jy * SCREEN_JITTER) * dy;          // y up, so the angle turns anticlockwise on the work
+        const u = x * ca + y * sa, v = y * ca - x * sa;
+        out[r * cols + c] = d >= 1 || screenSpot(shape, u - Math.floor(u) - 0.5, v - Math.floor(v) - 0.5) < d ? 255 : 0;
+      }
+    }
   } else if (method === 'bayer') {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) out[r * cols + c] = dark[r * cols + c] > (BAYER4[r % 4][c % 4] + 0.5) / 16 ? 255 : 0;
   } else if (method === 'gray') {

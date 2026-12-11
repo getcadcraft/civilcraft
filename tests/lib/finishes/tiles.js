@@ -27,6 +27,13 @@
  *         cutSizes: [{ w, h, count }] the distinct cut pieces' bounding sizes (to the mm) with how many, most first }
  *   startOrigin(zone, tile, setout, openings) → { s, v } the lower-left corner of the tile the grid is hung from
  *   tilesToOrder(whole, cut, waste) → n
+ *
+ * A SURFACE THAT IS NOT A RECTANGLE (0.14 MW.220: a room's floor): setOut({ shape: { outer: [[x, y]…], holes: [polygon…] }, tile, setout: { pattern, shift },
+ * hung? { s, v }, list? }) lays the same grid, brick or 45 degree diagonal over the polygon, hung from the lowest corner of its box (or `hung`), the tile's length
+ * along x (turned 45 degrees for a diagonal).
+ *     → { whole, cut, order, estimated, area, pieces: [{ w, h }] each cut tile's bounding size along the tile's own length and width,
+ *         jointLength (mm: every joint once, the joint round the edge of the surface included once), crossings (points inside the surface where joints meet),
+ *         lines?: [[x1, y1, x2, y2]…] the tile edges that lie on the surface (only with `list: true`) }
  */
 import { rect, area, inter, subtract, areaOf } from './face.js';
 
@@ -118,7 +125,125 @@ function setOutDiagonal({ region, zone, holes, tile, setout, openings, list }) {
     cutSizes: [...sizes.values()].sort((x, y) => y.count - x.count || y.w * y.h - x.w * x.h) };
 }
 
-export function setOut({ region, zone, holes = [], tile, setout = null, openings = {}, list = true }) {
+const SHAPE_LIMIT = 250000;
+/** The part of any simple polygon inside an axis box (Sutherland-Hodgman against its four sides). */
+const boxPart = (poly, u0, v0, u1, v1) => clipPoly(poly, { s0: u0, v0, s1: u1, v1 });
+/** Is (x, y) inside the surface (even-odd over the outline and the holes)? */
+function insideRings(rings, x, y) {
+  let inside = false;
+  for (const p of rings) for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const a = p[i], b = p[j];
+    if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+  }
+  return inside;
+}
+/** The stretches of the segment p→q that lie on the surface, each as [t0, t1] of the segment; `nudge` moves the test point off the line, into the tile. */
+function segmentInside(rings, p, q, nudge) {
+  const dx = q[0] - p[0], dy = q[1] - p[1], cuts = [0, 1];
+  for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const a = r[j], ex = r[i][0] - a[0], ey = r[i][1] - a[1], den = dx * ey - dy * ex;
+    if (Math.abs(den) < 1e-12) continue;
+    const t = ((a[0] - p[0]) * ey - (a[1] - p[1]) * ex) / den, k = ((a[0] - p[0]) * dy - (a[1] - p[1]) * dx) / den;
+    if (t > 0 && t < 1 && k >= -1e-9 && k <= 1 + 1e-9) cuts.push(t);
+  }
+  cuts.sort((x, y) => x - y);
+  const out = [];
+  for (let i = 1; i < cuts.length; i++) {
+    const t0 = cuts[i - 1], t1 = cuts[i];
+    if (t1 - t0 < 1e-12) continue;
+    const m = (t0 + t1) / 2;
+    if (insideRings(rings, p[0] + dx * m + nudge[0], p[1] + dy * m + nudge[1])) out.push([t0, t1]);
+  }
+  return out;
+}
+/** How much of the segment lies inside the box (Liang-Barsky). */
+function lengthInBox(a, b, u0, v0, u1, v1) {
+  let t0 = 0, t1 = 1;
+  const d = [b[0] - a[0], b[1] - a[1]];
+  for (const [p, q] of [[-d[0], a[0] - u0], [d[0], u1 - a[0]], [-d[1], a[1] - v0], [d[1], v1 - a[1]]]) {
+    if (p === 0) { if (q < 0) return 0; continue; }
+    const r = q / p;
+    if (p < 0) { if (r > t0) t0 = r; } else if (r < t1) t1 = r;
+    if (t1 <= t0) return 0;
+  }
+  return (t1 - t0) * Math.hypot(d[0], d[1]);
+}
+function setOutShape({ shape, tile, setout, origin: at = null, list = false }) {
+  const W = tile.length, H = tile.width, joint = tile.joint > 0 ? tile.joint : 0, waste = tile.waste || 0;
+  const pU = W + joint, pV = H + joint, full = W * H, tiny = full * 1e-6;
+  const pattern = setout?.pattern === 'diagonal' || setout?.pattern === 'brick' ? setout.pattern : 'grid';
+  const shift = pattern === 'brick' ? (setout.shift ?? 0.5) : 0;
+  const outer = shape.outer, holes = shape.holes || [];
+  let bx = Infinity, by = Infinity;
+  for (const q of outer) { bx = Math.min(bx, q[0]); by = Math.min(by, q[1]); }
+  const origin = at || { s: bx, v: by };
+  const c = pattern === 'diagonal' ? Math.SQRT1_2 : 1, sn = pattern === 'diagonal' ? Math.SQRT1_2 : 0;
+  // into the tile's own axes (u along its length), where every pattern is an upright grid
+  const into = (q) => { const x = q[0] - origin.s, y = q[1] - origin.v; return [x * c + y * sn, y * c - x * sn]; };
+  const back = (q) => [origin.s + q[0] * c - q[1] * sn, origin.v + q[0] * sn + q[1] * c];
+  const O = outer.map(into), Hs = holes.map((h) => h.map(into)), rings = [O, ...Hs];
+  const net = Math.max(0, polyArea(outer) - holes.reduce((s, h) => s + polyArea(h), 0));
+  const us = O.map((q) => q[0]), vs = O.map((q) => q[1]);
+  const u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs);
+  const k0 = Math.floor(v0 / pV) - 1, k1 = Math.ceil(v1 / pV) + 1;
+  if (!(pU > 0) || !(pV > 0) || ((u1 - u0) / pU + 3) * (k1 - k0 + 1) > SHAPE_LIMIT) {
+    return { whole: 0, cut: Math.ceil(net / (pU * pV)), order: tilesToOrder(0, Math.ceil(net / (pU * pV)), waste), estimated: true, area: net, pieces: [], jointLength: net * (1 / pU + 1 / pV), crossings: Math.ceil(net / (pU * pV)), ...(list ? { lines: [] } : {}) };
+  }
+  const offset = (k) => ((((k % 2) + 2) % 2) * shift * pU);
+  const eps = 1e-7 * Math.max(pU, pV), nudge = 1e-4;
+  const edges = rings.flatMap((r) => r.map((a, i) => [a, r[(i + 1) % r.length]]));
+  const boundary = edges.reduce((s, [a, b]) => s + Math.hypot(b[0] - a[0], b[1] - a[1]), 0);
+  let whole = 0, cut = 0, sides = 0;
+  const pieces = [], lines = [];
+  for (let k = k0; k <= k1; k++) {
+    const y = k * pV, sh = offset(k);
+    const i0 = Math.floor((u0 - sh) / pU) - 1, i1 = Math.ceil((u1 - sh) / pU) + 1;
+    for (let i = i0; i <= i1; i++) {
+      const x = i * pU + sh;
+      const part = boxPart(O, x, y, x + W, y + H);
+      if (part.length < 3) continue;
+      let left = polyArea(part);
+      if (left <= tiny) continue;
+      for (const h of Hs) { const q = boxPart(h, x, y, x + W, y + H); if (q.length >= 3) left -= polyArea(q); }
+      if (left <= tiny) continue;
+      const corners = [[x, y], [x + W, y], [x + W, y + H], [x, y + H]];
+      const isWhole = left >= full - tiny;
+      if (isWhole) whole++;
+      else {
+        cut++;
+        const pu = part.map((q) => q[0]), pv = part.map((q) => q[1]);
+        pieces.push({ w: Math.min(W, Math.max(...pu) - Math.min(...pu)), h: Math.min(H, Math.max(...pv) - Math.min(...pv)) });
+        for (const [a, b] of edges) sides += lengthInBox(a, b, x + eps, y + eps, x + W - eps, y + H - eps);
+      }
+      if (isWhole && !list) { sides += 2 * (W + H); continue; }
+      const inward = [[0, nudge], [-nudge, 0], [0, -nudge], [nudge, 0]];
+      for (let e = 0; e < 4; e++) {
+        const a = corners[e], b = corners[(e + 1) % 4], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        for (const [t0, t1] of isWhole ? [[0, 1]] : segmentInside(rings, a, b, inward[e])) {
+          sides += (t1 - t0) * len;
+          if (list) { const p = back([a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0]), q = back([a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1]); lines.push([p[0], p[1], q[0], q[1]]); }
+        }
+      }
+    }
+  }
+  // where joints meet: on each joint line between two rows, the upright joints of both (a straight grid has them in one place)
+  let crossings = 0;
+  const onEdge = (x, y) => edges.some(([a, b]) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy, t = l2 > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)) : 0;
+    return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t) <= 1e-6 * Math.max(pU, pV);
+  });
+  for (let k = k0; k <= k1; k++) {
+    const y = k * pV - joint / 2, here = offset(k), under = offset(k - 1), seen = Math.abs(here - under) < eps ? [here] : [here, under];
+    for (const sh of seen) {
+      const i0 = Math.floor((u0 - sh) / pU) - 1, i1 = Math.ceil((u1 - sh) / pU) + 1;
+      for (let i = i0; i <= i1; i++) { const x = i * pU + sh - joint / 2; if (insideRings(rings, x, y) && !onEdge(x, y)) crossings++; }
+    }
+  }
+  return { whole, cut, order: tilesToOrder(whole, cut, waste), estimated: false, area: net, pieces, jointLength: (sides + boundary) / 2, crossings, ...(list ? { lines } : {}) };
+}
+
+export function setOut({ region, zone, holes = [], tile, setout = null, openings = {}, list = true, shape = null, hung = null }) {
+  if (shape) return setOutShape({ shape, tile, setout, origin: hung, list });
   if (setout?.pattern === 'diagonal') return setOutDiagonal({ region, zone, holes, tile, setout, openings, list });
   const dir = setout?.direction === 'vertical' ? 'vertical' : 'horizontal';
   const size = tileSize(tile, dir), joint = tile.joint || 0, waste = tile.waste || 0;

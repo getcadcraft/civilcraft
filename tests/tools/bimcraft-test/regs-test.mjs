@@ -398,6 +398,120 @@ export async function regsMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
 
   await (await import('./regs-uk-test.mjs')).ukTests({ APP, R, C, ok });   // 0.13 FX.722: UK packs, stair pitch, escape distance, accessible access
 
+  console.log('== MW.255: the check as an assistant reads it (lib/agent.js)');
+  {
+    const AG = await import(path.join(APP, 'addons/regs/lib/agent.js'));
+    const BK = await import(path.join(APP, 'study/breakit.js'));
+    const RT = await import(path.join(APP, 'addons/regs/lib/route.js'));
+    ed.modelChange(OPS.placeOpening({ wall: wallOn([0, 0], [4000, 0]).guid, typeKey: 'door-single', offset: 500, width: 600, face: 'right' }));
+    vv = view();
+    const narrow = vv.snap.openings.find((o) => o.kind === 'door' && Math.abs(o.width - 600) < 0.5);
+    // the egress rows judge the widest exit door, so the other door goes first
+    ed.modelChange(OPS.removeElements({ openings: vv.snap.openings.filter((o) => o.kind === 'door' && o.guid !== narrow.guid).map((o) => o.guid) }));
+    vv = view();
+    const rows = C.doorRows(vv.snap, vv.loops, p24), routes = RT.routeFindings(vv.snap, vv.loops, p24, BK).rows;
+    const wallStorey = new Map(vv.snap.walls.map((w) => [w.id, w.storey]));
+    const storeyOf = AG.storeysOf(vv.snap.walls, vv.snap.openings.map((o) => ({ guid: o.guid, storey: wallStorey.get(o.wall) })), vv.snap.derived.spaces);
+    const input = { checked: [{ profile: p24, rows, routes }], packs: [{ id: p24.id }], storeyOf };
+    const a = AG.checkResult(input);
+    const f = a.findings.find((x) => x.rule === 'door.egress.width.min' && x.where !== undefined && x.elements.length === 1);
+    ok(f && f.name === 'Egress door clear width' && f.clause === p24.rule('door.egress.width.min').clause && f.source.pack === p24.rule('door.egress.width.min').from && f.pack.id === p24.id, 'a finding names the rule, its clause, the pack it comes from', JSON.stringify(f));
+    ok(f && Math.abs(f.found.value - 549.2) < 0.001 && f.found.unit === 'mm' && f.limit.op === '>=' && Math.abs(f.limit.value - 812.8) < 0.001 && f.elements[0] === narrow.guid, 'with the width found (549.2 mm), the limit (812.8 mm) and the door\'s GlobalId', JSON.stringify(f));
+    ok(a.findings.some((x) => x.where.startsWith('Way out of') && x.elements.includes(narrow.guid)), 'the way out of the room through that door fails too, naming room and door');
+    ok(AG.checkResult({ ...input, elements: [narrow.guid] }).findings.length >= 1 && AG.checkResult({ ...input, elements: ['nothing'] }).findings.length === 0, 'elements narrows the answer');
+    const lv1 = vv.snap.levels[0].id, lv2 = vv.snap.levels[1].id;
+    ok(AG.checkResult({ ...input, storey: lv1 }).findings.length >= 1 && AG.checkResult({ ...input, storey: lv2 }).findings.length === 0, 'storey narrows the answer');
+    const none = AG.checkResult({ checked: [], packs: [] });
+    ok(none.failed === 0 && /No regulation pack is ticked/.test(none.note), 'no pack ticked: it says nothing was checked');
+  }
+  console.log('== Check stairs: headroom, landing and flight rules, spiral stairs, the refit and the list (0.14 MW.219)');
+  {
+    const SU = await import(path.join(APP, 'addons/regs/lib/stairs-ui.js'));
+    const { ModelWriter } = await import(path.join(APP, 'model-write.js'));
+    A.setActivePack('us-irc-2021');
+    const irc = A.activeProfile(), H = 3000;
+    const stairOf = (o = {}) => { const s = { ...ST.STAIR_DEFAULTS, ...(o.kind === 'spiral' ? ST.SPIRAL_DEFAULTS : {}), start: [0, 0], angle: 0, height: H, ...o }; return { ...s, guid: 'g', layout: ST.stairLayout(s) }; };
+    // headroom, spiral
+    const st = stairOf();
+    ok(C.stairRows([st], irc).every((r) => r.id !== 'stair.headroom.min') && C.stairRows([st], irc, { headroomOf: () => null }).every((r) => r.id !== 'stair.headroom.min'), 'headroom: not measured, or nothing over the steps: no row');
+    const hr = C.stairRows([st], irc, { headroomOf: () => 1900 }).find((r) => r.id === 'stair.headroom.min');
+    ok(hr && hr.found === 1900 && hr.ok === false && C.stairRows([st], irc, { headroomOf: () => 2100 }).find((r) => r.id === 'stair.headroom.min').ok === true, 'headroom: 1900 mm fails the pack\'s 80 in, 2100 mm meets it');
+    const sp = stairOf({ kind: 'spiral' }), spr = C.stairRows([sp], irc, { walkNote: 'on the walking line' });
+    ok(spr.length >= 4 && spr.find((r) => r.id === 'stair.tread.min').found === sp.layout.tread && /walking line/.test(spr.find((r) => r.id === 'stair.tread.min').label) && !/walking/.test(spr.find((r) => r.id === 'stair.riser.max').label), 'a spiral stair is checked: its going is its tread on the walking line, and the row says so');
+    // landing and flight keys, only when a pack carries them
+    const own = R.cleanPack({ ...read('za-sans10400.json'), id: 'zz-landing', base: null, rules: [
+      { id: 'stair.landing.length.min', applies: 'stair', op: '>=', unit: 'mm', value: 1000, label: 'Landing length' },
+      { id: 'stair.flight.risers.max', applies: 'stair', op: '<=', unit: 'count', value: 12, label: 'Risers in a flight' },
+      { id: 'stair.flight.rise.max', applies: 'stair', op: '<=', unit: 'mm', value: 3500, label: 'Flight rise' }] });
+    ok(own.ok, 'a pack may carry the landing and flight rules' + (own.errors.length ? ': ' + own.errors.join('; ') : ''));
+    const lp = R.resolve(new Map([[own.pack.id, own.pack]]), own.pack.id);
+    const l = stairOf({ kind: 'l', width: 914.4 }), lr = C.stairRows([l], lp);
+    ok(lr.find((r) => r.id === 'stair.landing.length.min').ok === false && Math.abs(lr.find((r) => r.id === 'stair.landing.length.min').found - 914.4) < 0.1, 'an L stair\'s 914 mm landing is under 1000 mm');
+    ok(C.stairRows([st], lp).every((r) => r.id !== 'stair.landing.length.min') && C.stairRows([st], lp).find((r) => r.id === 'stair.flight.risers.max').ok === false, 'a straight stair has no landing row, and its 16 risers are over 12 in one flight');
+    ok(C.stairRows([l], irc).every((r) => !/landing|flight/.test(r.id)), 'a pack without those keys: no such rows');
+    // fitStair, without a model
+    const lim = C.fitLimits(irc);
+    ok(lim.riserMax === 196.85 && lim.treadMin === 254, 'fitLimits reads the pack');
+    const steep = { kind: 'straight', width: 914.4, tread: 254, riserMax: 300, start: [0, 0], angle: 0, split: 0.5, gap: 50, railings: 'both', railHeight: 914.4 };
+    const f = C.fitStair(steep, lim, H);
+    ok(f.fit && f.fit.changed && f.fit.risers === 16 && f.fit.going === 254 && ST.stairLayout({ ...steep, riserMax: f.fit.riserMax, height: H }).n === 16, 'a 10-riser stair gets the fewest risers that meet the riser rule (16), the going kept');
+    const fine = C.fitStair({ ...steep, riserMax: 196.85 }, lim, H);
+    ok(fine.fit && !fine.fit.changed && fine.fit.risers === 16, 'a stair that already meets the rules is left as it is');
+    const no = C.fitStair(steep, { ...lim, room: (lay) => lay.n <= 10 }, H);
+    ok(no.fit === null && no.reason === 'run' && no.risers === 16, 'no room for the longer run: refused, with the risers it would need');
+    const short = C.fitStair({ ...steep, tread: 320 }, { ...lim, room: (lay) => lay.treads * lay.tread <= 15 * 260 }, H);
+    ok(short.fit && short.fit.going === 254, 'when the going kept would not fit, the shortest allowed going is used');
+    const z = C.fitStair(steep, { riserMax: 200, riserMin: 190, treadMin: 250 }, 700);
+    ok(z.fit === null && z.reason === 'height', 'a height no whole number of risers fits: said so');
+    const rg = C.fitStair({ ...steep, tread: 254 }, { riserMax: 220, treadMin: 220, pitchMax: 42, rg: [550, 700] }, 2600);
+    ok(rg.fit && 2 * rg.fit.riser + rg.fit.going >= 550 && 2 * rg.fit.riser + rg.fit.going <= 700 && Math.atan2(rg.fit.riser, rg.fit.going) * 180 / Math.PI <= 42 + 1e-6, '2R + G and the pitch are met too');
+    const fl = C.fitStair(steep, { ...lim, flightRisersMax: 12 }, H);
+    ok(fl.fit === null && fl.reason === 'flight', 'too many risers for one flight: said so');
+    // MW.560: width in the fit
+    const wl = { ...lim, widthMin: 1000 }, narrowSt = { ...steep, riserMax: 196.85, width: 700 };
+    const wf = C.fitStair(narrowSt, wl, H);
+    ok(wf.fit && wf.fit.width === 1000 && Math.abs(wf.fit.start[1]) < 1e-6, 'a 700 mm stair is widened to 1000 mm, evenly about its centre line when both sides are free');
+    const wall = { a: [-2000, -450], b: [8000, -450], t: 100 };   // flush with the right edge (t = -w/2 = -350 is clear; the wall body spans -500..-400)
+    const roomFor = (ws) => ({ ...wl, room: (lay) => { const now = C.wallsHit(ST.stairLayout({ ...narrowSt, height: H }), ws); return [...C.wallsHit(lay, ws)].every((i) => now.has(i)); } });
+    const one = C.fitStair(narrowSt, roomFor([wall]), H);
+    ok(one.fit && one.fit.width === 1000 && one.fit.start[1] > 100, 'one side blocked by a wall: grown to the free side');
+    const two = C.fitStair(narrowSt, roomFor([wall, { ...wall, a: [-2000, 450], b: [8000, 450] }]), H);
+    ok(two.fit === null && two.reason === 'widen', 'between two walls: left as it is, "no room to widen"');
+    const wide = C.fitStair({ ...narrowSt, width: 1100 }, wl, H);
+    ok(wide.fit && !wide.fit.changed && !wide.fit.width, 'a stair wide enough is left as it is');
+    ok(C.fitStair({ ...narrowSt, kind: 'spiral' }, wl, H).reason === 'widen', 'a spiral stair is not widened');
+    // the list and the refit on a real model
+    const eng2 = await quiet(IfcModel.create)(WebIFC, null);
+    await quiet((b) => eng2.load(b))(new TextEncoder().encode(N.newBuilding({ name: 'Stairs', levels: lv(2, H), fileName: 'stairs.ifc', now: new Date('2026-12-07T12:00:00Z') })));
+    const e2 = new IfcEditor(WebIFC, eng2), l2 = OPS.snapshotModel(e2).levels;
+    e2.modelChange(ST.placeStair({ level: l2[0].guid, start: [0, 0], angle: 0, kind: 'straight', width: 914.4, tread: 254, riserMax: 300 }));
+    e2.modelChange(ST.placeStair({ level: l2[0].guid, start: [0, 5000], angle: 0, kind: 'l', width: 914.4, tread: 254, riserMax: 196.85 }));
+    e2.modelChange(ST.placeStair({ level: l2[0].guid, start: [8000, 8000], angle: 0, kind: 'spiral' }));
+    const writer = () => new ModelWriter(e2.W, e2.api, e2.mid);
+    let data = SU.readStairList(writer()), table = SU.stairTable(data, irc);
+    ok(table.rows.length === 3 && table.rows.map((r) => r.stair.kind).join() === 'straight,l,spiral' && new Set(table.rows.map((r) => r.stair.name)).size === 3, 'the list: three stairs, told apart by name');
+    const straight = table.rows[0];
+    ok(straight.fails && straight.cells.riser.mark === 'fails' && straight.cells.going.mark === 'meets' && straight.cells.pitch.mark === 'none' && straight.cells.landing.mark === 'none' && !table.cols.includes('flight'), 'cells: the steep riser fails, going meets, pitch and landing are not in this pack');
+    ok(!table.rows[1].fails && table.failing.some((x) => x.kind === 'straight') && !table.failing.some((x) => x.kind === 'l'), 'Select failing takes the steep stair and not the L stair');
+    const none = SU.stairTable(data, null);
+    ok(none.rows[0].cells.riser.mark === 'fails' && none.rows[2].cells.riser.mark === 'meets' && none.rows[0].cells.pitch.mark === 'none', 'no pack: BimCraft\'s own limits (a spiral stair has its own)');
+    const wallsAt = (x) => ({ storey: l2[0].id, a: [x, -1500], b: [x, 1500], t: 150 });
+    const run = data.stairs[0].layout.treads * 254;
+    const shut = SU.planFit({ ...data, walls: [wallsAt(run + 90)] }, irc, [data.stairs[0].guid]);
+    ok(shut[0].fit === null && shut[0].reason === 'run' && shut[0].risers === 16, 'a wall at the top of the stair: the run is too short for 16 risers');
+    const open2 = SU.planFit({ ...data, walls: [wallsAt(9000)] }, irc, [data.stairs[0].guid]);
+    ok(open2[0].fit && open2[0].fit.risers === 16, 'with room ahead it can be refitted');
+    e2.modelChange(ST.changeStair(data.stairs[0].guid, { riserMax: open2[0].fit.riserMax, tread: open2[0].fit.going }));
+    data = SU.readStairList(writer()); table = SU.stairTable(data, irc);
+    ok(data.stairs[0].layout.n === 16 && !table.rows[0].fails, 'refitted and read back from the file: 16 risers, nothing fails');
+    // headroom measured against a real floor (design-checks.js headroomOf over design-read.js's data)
+    const FL = await import(path.join(APP, 'model-floors.js'));
+    e2.modelChange(ST.changeStair(data.stairs[1].guid, { well: false }));
+    e2.modelChange(FL.placeDrawnFloor({ storey: l2[1].guid, points: [[1500, 4500], [1750, 4500], [1750, 5500], [1500, 5500]] }));
+    data = SU.readStairList(writer()); table = SU.stairTable(data, irc);
+    const hc = table.rows[1].cells.headroom;
+    ok(hc.mark === 'fails' && hc.value > 800 && hc.value < 2000 && table.rows[0].cells.headroom.mark === 'meets', 'headroom under a floor above: ' + Math.round(hc.value) + ' mm fails, the stair with nothing over it meets');
+  }
   console.log('== tools/regs/sync.mjs: one engine, byte-identical copies');
   {
     const { execFileSync, spawnSync } = await import('node:child_process'), os = await import('node:os');

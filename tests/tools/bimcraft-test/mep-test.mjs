@@ -308,6 +308,51 @@ export async function mepMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
     ok(EQ.EQUIPMENT.boiler_wall.cls[3] === 'IFCENERGYCONVERSIONDEVICE' && EQ.EQUIPMENT.boiler_wall.cls[5] === 'WATER' && EQ.EQUIPMENT.manifold.cls[3] === 'IFCFLOWFITTING' && EQ.EQUIPMENT.manifold.cls[5] === 'JUNCTION', 'IFC2X3: IfcEnergyConversionDevice + IfcBoilerType WATER; IfcFlowFitting + IfcPipeFittingType JUNCTION');
     for (const f of ['schema-ifc2x3.js', 'schema-ifc4.js', 'schema-ifc4x3.js']) ok(/FLEXIBLESEGMENT/.test(fs.readFileSync(path.join(APP, 'ifc', f), 'utf8')), f + ' has FLEXIBLESEGMENT');
 
+    // ---- the manifold's zone (0.14): generator to the inlet pair, one flow and one return for each radiator
+    {
+      const MF = await import(path.join(APP, 'mep/manifold.js')), CN = await import(path.join(APP, 'mep/connections.js'));
+      const zone = async (radAt, o = {}) => {
+        const Z = await building(), gz = Z.levels[0].guid;
+        const put = (spec) => { Z.ed.modelChange(EQ.placeEquipment({ storey: gz, values: {}, rot: 0, ...spec }), { label: 'place' }); return EQ.readEquipment(Z.w()).at(-1); };
+        put({ kind: 'boiler_wall', x: 0, y: 0, z: 1200, tag: 'B' });
+        put({ kind: 'manifold', x: 1500, y: 0, z: 300, tag: 'M' });
+        radAt.forEach(([x, y, rot], i) => put({ kind: 'radiator', x, y, rot: rot || 0, z: 150, tag: 'R' + (i + 1) }));
+        const eqs = () => EQ.readEquipment(Z.w());
+        const mf = () => eqs().find((e) => e.kind === 'manifold');
+        const plan = MF.planManifold(Z.w(), { manifold: mf().guid, storeyGuid: gz, radiators: MF.radiatorsFor(Z.w(), mf().guid).map((r) => r.guid), generator: MF.generatorsFor(Z.w(), mf().guid)[0]?.guid || null, ...o });
+        return { Z, gz, eqs, mf, plan };
+      };
+      const { Z, mf, plan } = await zone([[3500, 2500], [-2500, 3000], [5000, -2500, 180]]);
+      ok(plan.pairs.length === 3 && plan.outlets === 3 && plan.specs.length === 8 && plan.mains === 2 && !plan.failed.length, 'three radiators and a boiler: the manifold takes 3 outlet pairs, 6 radiator pipes and 2 generator pipes', JSON.stringify([plan.outlets, plan.specs.length, plan.failed]));
+      const n0 = Z.ed.changes.length;
+      Z.ed.modelChange(MF.connectManifold(plan, mf().guid), { label: 'Connect radiators' });
+      const runs = M.readRuns(Z.w()), res = CN.checkConnections(Z.w());
+      const text = dec(Z.ed.save());
+      ok(Z.ed.changes.length === n0 + 1 && runs.length === 8 && mf().values.outlets === '3' && runs.every((r) => r.ends[0] && r.ends[1]), 'ONE undo step: 8 pipes, each fixed to a port at both ends, the manifold now 3 pairs');
+      const bad = res.issues.filter((i) => i.code !== 'open-port' || !['gas', 'dhw-cold', 'dhw-hot', 'flue'].includes(i.fill.port));
+      ok(!bad.length && !danglingRefs(text).length && count(text, /IFCRELCONNECTSPORTS\(/g) >= 16, 'the Connections check has nothing to report but the boiler\'s gas, hot water and flue; ports connected in the IFC', JSON.stringify(bad.map((i) => [i.code, i.fill.port || ''])));
+      ok(MF.radiatorsFor(Z.w(), mf().guid).length === 0, 'connected radiators are no longer offered');
+      let err = null;
+      try { await zone(Array.from({ length: 13 }, (_, i) => [3000 + i * 1500, 3000])); } catch (e) { err = e.key; }
+      ok(err === 'mep.mf.err.toomany', '13 radiators are refused (one manifold takes 12)', err);
+      const six = (await zone([[2000, 3000], [3500, 3000], [5000, 3000], [-2000, 3000], [-3500, 3000], [-5000, 3000]])).plan;
+      ok(six.outlets === 6 && six.specs.length === 14 && !six.failed.length, 'six radiators in a row lay out (14 pipes)', JSON.stringify(six.failed));
+    }
+
+    // ---- the longest flexible duct (0.14)
+    {
+      const FX = await import(path.join(APP, 'mep/flex.js')), CN = await import(path.join(APP, 'mep/connections.js'));
+      const X = await building(), gx = X.levels[0].guid;
+      const run = (y, len, flex) => X.ed.modelChange(M.placeRun({ storey: gx, kind: 'duct', system: 'supply', shape: 'round', flex, w: 160, h: 160, flow: 0, points: [[0, y, 2700], [len, y, 2700]] }), { label: 'Duct' });
+      run(0, 1400, true); run(1000, 2400, true); run(2000, 5000, false);
+      const long = () => CN.checkConnections(X.w()).issues.filter((q) => q.code === 'flex-long');
+      ok(FX.flexMax(X.w()) === 1500 && long().length === 1 && Math.round(long()[0].fill.len) === 2400 && long()[0].level === 'warn', 'a 2.4 m flexible duct is warned (default 1.5 m); the 1.4 m one and the rigid 5 m one are not', JSON.stringify(long()));
+      X.ed.modelChange(FX.saveFlexMax(3000), { label: 'limit' });
+      ok(FX.flexMax(X.w()) === 3000 && long().length === 0, 'the limit is kept in the model and changes the check');
+      X.ed.modelChange(FX.saveFlexMax(0), { label: 'limit' });
+      ok(FX.flexMax(X.w()) === 0 && long().length === 0, '0 turns the warning off');
+    }
+
     // ---- Build 3D from a drawing's records
     const ds = { type: 'insert', x: 3000, y: 3000, rot: 0, mep: { role: 'equip', eq: 'diffuser', p: { a: 600, b: 0 }, svc: 'SA', size: '600', uid: 'D1' } };
     const ents = [
@@ -325,6 +370,7 @@ export async function mepMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
       { type: 'poly', pts: [[0, 7000], [2000, 7000]], mep: { role: 'cl', r: 'x1', k: 'pipe', mode: 'single', svc: 'REF', size: '3/4"' } },
       { type: 'poly', pts: [[0, 8000], [2000, 8000]], mep: { role: 'cl', r: 'x2', k: 'pipe', mode: 'single', svc: 'ZZ', size: '3/4"' } },
       { type: 'insert', x: 1, y: 1, rot: 0, mep: { role: 'sym', sym: 'ball', svc: 'HF', size: '3/4"', r: 'p1' } },
+      { type: 'insert', x: 900, y: 9500, rot: 0, mep: { role: 'sym', sym: 'union', svc: 'HF', size: '3/4"', r: 'p1' } },
     ];
     const plan = F2.planFrom2d(ents);
     if (process.env.DBG) console.log(JSON.stringify(plan.runs.map((r) => ({ k: r.kind, s: r.system, sz: r.size, pts: r.points, ends: r.ends, j: r.joined }))), JSON.stringify(plan.skipped));
@@ -338,7 +384,20 @@ export async function mepMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
     ok(pipeP.points.length >= 2 && near(pipeP.points[pipeP.points.length - 1][0], 4790, 100) || pipeP.joined.some(Boolean), 'the double-line pipe is rebuilt from its +1 edge (centre line 11 below it)');
     ok(plan.runs.some((r) => r.kind === 'pipe' && r.ends[0]?.eq === rdp.guid && r.ends[1]?.eq === bwp.guid) && plan.summary.joined >= 3, 'runs are joined to the ports they ended on (radiator return, boiler flow, diffuser neck): ' + plan.summary.joined + ' ends');
     const why = (w) => plan.skipped.filter((x) => x.why === w).map((x) => x.what).join(' / ');
-    ok(why('mep.f2d.why.nokind').includes('exchanger') && why('mep.f2d.why.nokind').includes('nothing') && why('mep.f2d.why.service').includes('REF') && why('mep.f2d.why.service').includes('ZZ') && why('mep.f2d.why.sym').includes('ball'), 'skipped with a reason: heat exchanger and an unknown key (no kind), refrigerant and a user service (no system), the valve symbol', JSON.stringify(plan.skipped));
+    ok(why('mep.f2d.why.nokind').includes('exchanger') && why('mep.f2d.why.nokind').includes('nothing') && why('mep.f2d.why.service').includes('REF') && why('mep.f2d.why.service').includes('ZZ') && why('mep.f2d.why.sym').includes('union'), 'skipped with a reason: heat exchanger and an unknown key (no kind), refrigerant and a user service (no system), a union symbol (no BimCraft part)', JSON.stringify(plan.skipped));
+    // radiator valve symbols: a bent single-line pipe cut in two places by a TRV and a lockshield (the cut pieces stored out of order)
+    {
+      const cl = (pts) => ({ type: 'poly', pts, mep: { role: 'cl', r: 'v1', k: 'pipe', mode: 'single', svc: 'HF', size: '3/4"' } });
+      const sym = (x, y, s) => ({ type: 'insert', x, y, rot: 0, mep: { role: 'sym', sym: s, r: 'v1', gap: 200, svc: 'HF', size: '3/4"' } });
+      const vp = F2.planFrom2d([cl([[0, 0], [900, 0]]), cl([[3000, 1100], [3000, 3000]]), cl([[1100, 0], [3000, 0], [3000, 900]]), sym(1000, 0, 'trv'), sym(3000, 1000, 'lockshield')]);
+      const run = vp.runs[0];
+      ok(vp.runs.length === 1 && run.points.length === 3 && run.points[0][0] === 0 && run.points[2][1] === 3000, 'a run cut in three by two symbols is one run again, bend and all', JSON.stringify(run?.points));
+      ok(run.valves.map((v) => v.kind + '@' + Math.round(v.s)).join() === 'trv@1000,lockshield@4000' && vp.summary.valves === 2 && !vp.skipped.length, 'the TRV and the lockshield are placed where they were drawn, nothing left out', JSON.stringify([run.valves, vp.skipped]));
+      const V = await building(), nv = V.ed.changes.length;
+      V.ed.modelChange(F2.buildFrom2d(vp, V.levels[0].guid), { label: 'Build 3D' });
+      const t2 = dec(V.ed.save());
+      ok(V.ed.changes.length === nv + 1 && /IFCVALVE\('[^']*',#\d+,'[^']*',\$,'Thermostatic radiator valve'|IFCVALVE\(.*Thermostatic radiator valve/.test(t2) && /Lockshield valve/.test(t2) && count(t2, /IFCVALVE\(/g) === 2 && /\.REGULATING\./.test(t2) && /\.DOUBLEREGULATING\./.test(t2) && !danglingRefs(t2).length, 'in the model: two IfcValve (REGULATING thermostatic, DOUBLEREGULATING lockshield), one undo step');
+    }
     const C = await building(), gc = C.levels[0].guid, wc = C.w, n1 = C.ed.changes.length;
     C.ed.modelChange(F2.buildFrom2d(plan, gc), { label: 'Build 3D' });
     const eqC = EQ.readEquipment(wc()), rsC = M.readRuns(wc());
@@ -355,6 +414,9 @@ export async function mepMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
     const rd = plan.equipment.find((e) => e.kind === 'diffuser');
     ok(F2.MAP_EQ.diffuser_round.kind === 'diffuser_round' && EQ.buildEquipment('diffuser_round', {}).built.ports[0].shape === 'round' && EQ.EQUIPMENT.diffuser_round.cls[2] === 'DIFFUSER', 'a round diffuser is a round kind of its own (IfcAirTerminal DIFFUSER, round neck)');
   }
+
+  // FX.889: underfloor heating loops (ufh-test.mjs)
+  await (await import('./ufh-test.mjs')).ufhTests({ APP, ROOT, ok, editorFor, building, saved, OPS, danglingRefs, dec, count, meshOf, bbox });
 
   // ============================================================================================ outside readers
   const py = [path.join(ROOT, 'tools/detailcraft-test/venv/bin/python'), path.join(ROOT, 'tools/bimcraft-test/venv/bin/python')].find((p) => fs.existsSync(p));

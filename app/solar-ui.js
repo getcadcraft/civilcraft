@@ -59,7 +59,7 @@ export function createSolar(ctx) {
       const list = proj.state.solar?.arrays || [];
       const sel = [];
       if (list.length) {
-        const pick = el('select', { className: 'select-cc cv-input', 'data-solar-pick': '' }, ...list.map((x) => el('option', { value: x.id, selected: x.id === a.id }, x.name)), el('option', { value: '' , selected: !a.id}, t('solar.new')));
+        const pick = el('select', { className: 'cv-select cv-input', 'data-solar-pick': '' }, ...list.map((x) => el('option', { value: x.id, selected: x.id === a.id }, x.name)), el('option', { value: '' , selected: !a.id}, t('solar.new')));
         pick.addEventListener('change', () => { S.a = pick.value ? JSON.parse(JSON.stringify(list.find((x) => x.id === pick.value))) : blank(); S.plan = null; S.y = null; S.text = ''; w.redraw(); });
         sel.push(el('div', { className: 'cv-row' }, pick));
       }

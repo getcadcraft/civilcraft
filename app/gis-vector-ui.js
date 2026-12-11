@@ -108,6 +108,7 @@ export async function install(host) {
     out.push(el('p', { className: 'cv-note' }, t('vec.f.note')));
     out.push(el('div', { className: 'cv-actions' },
       g ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => zoomTo(bounds(g)) }, el('i', { className: 'bi bi-zoom-in', 'aria-hidden': 'true' }), ' ' + t('vec.zoomto')) : null,
+      g && g.t === 'ln' && host.command ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-gis-make-alignment': '', onclick: () => host.command('alignment-from-line') }, el('i', { className: 'bi bi-bezier2', 'aria-hidden': 'true' }), ' ' + t('vec.makealign')) : null,   // 0.14 MW.585
       useChoices(l, featuresOf(P(), l.id)).length ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => useDialog(l.id, i) }, t('vec.use.open')) : null));
     box.replaceChildren(...out);
   }

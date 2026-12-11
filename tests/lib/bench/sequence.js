@@ -108,7 +108,7 @@ ${rows}
 </body></html>
 `;
 }
-const cell = (v) => { const s = String(v ?? ''); return /^[=+\-@]/.test(s) && !/^[+-]?(\d|\.\d)/.test(s) ? "'" + s : /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^[+-]?(\d+([.,]\d+)?|\.\d+)([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 export function reportCsv(res, W) {
   const L = [[W.step, W.name, W.instrument, W.command, W.value, W.low, W.high, W.unitCol, W.verdict, W.error].map(cell).join(',')];
   for (const r of res.steps) L.push([r.index, r.name, r.instrument, r.command, show(r.value), show(r.low), show(r.high), r.unit, verdict(r, W), r.error ? errText(r, W) : ''].map(cell).join(','));

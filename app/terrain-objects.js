@@ -170,7 +170,7 @@ export function installTerrainObjects(Project) {
   /** With proposedFrom 'terrains': the objects that are in no terrain that is on (so not in the proposed surface). */
   Project.prototype.objectsOutsideTerrains = function () {
     if (!this.proposedFromTerrains()) return [];
-    const held = new Set((this.state.terrains || []).filter((tn) => tn.on !== false).flatMap((tn) => (tn.objects || []).map((o) => o.kind + ':' + o.id)));
+    const held = new Set((this.state.terrains || []).filter((tn) => tn.on !== false && (!tn.use || tn.use === 'design')).flatMap((tn) => (tn.objects || []).map((o) => o.kind + ':' + o.id)));
     return this.designObjects().filter((o) => !held.has(o.kind + ':' + o.id));
   };
 }

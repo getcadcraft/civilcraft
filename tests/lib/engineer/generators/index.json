@@ -27,6 +27,31 @@
       "title": "Nozzle with cooling channels (cold gas, textbook)",
       "lab": true,
       "exportNotice": true
+    },
+    {
+      "id": "ribbed-vault",
+      "file": "ribbed-vault.craft",
+      "title": "Ribbed vault (frame of bars)"
+    },
+    {
+      "id": "space-frame",
+      "file": "space-frame.craft",
+      "title": "Space frame (two layers, diagonals)"
+    },
+    {
+      "id": "radial-ribs",
+      "file": "radial-ribs.craft",
+      "title": "Radial ribs (dome frame)"
+    },
+    {
+      "id": "surface-lattice",
+      "file": "surface-lattice.craft",
+      "title": "Surface lattice (height formula)"
+    },
+    {
+      "id": "tiered-frame",
+      "file": "tiered-frame.craft",
+      "title": "Tiered frame (stepped tower)"
     }
   ]
 }

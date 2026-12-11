@@ -218,7 +218,7 @@ export async function install(host) {
     const renSel = el('select', { className: 'cv-select', id: id + '-rs', 'aria-label': t('gist.field.pick') }), rn = el('input', { type: 'text', className: 'cv-input', id: id + '-rn', placeholder: t('gist.field.newname'), 'aria-label': t('gist.field.newname'), maxLength: 64, 'data-gist-renamed': '' });
     const renB = btn(t('gist.field.rename'), () => { const r = R.renameField(P(), api.layer, renSel.value, rn.value); api.last = r; say(r.ok ? t('gist.field.renamed', { field: r.name }) : R.describe(r.error), !r.ok); if (r.ok) rn.value = ''; }, { 'data-gist-rename': '' });
     const fieldSel = el('select', { className: 'cv-select', id: id + '-ds', 'aria-label': t('gist.field.pick') });
-    const delB = btn(t('gist.field.remove'), () => { if (!fieldSel.value) return; const r = R.removeField(P(), api.layer, fieldSel.value); api.last = r; say(r.ok ? t('gist.field.removed') : R.describe(r.error), !r.ok); }, { 'data-gist-remove': '' });
+    const delB = btn(t('gist.field.remove'), () => { if (!fieldSel.value) return; const r = R.removeField(P(), api.layer, fieldSel.value); api.last = r; say(r.ok ? t('gist.field.removed') : R.describe(r.error), !r.ok); }, { 'data-gist-remove': '', className: 'btn-line btn-sm-cc btn-danger' });
     const fields = el('details', { className: 'cv-gist-sec' }, el('summary', {}, t('gist.fields')),
       el('div', { className: 'cv-gist-row' }, nm, ty, addB), el('div', { className: 'cv-gist-row' }, renSel, rn, renB), el('div', { className: 'cv-gist-row' }, fieldSel, delB));
 
@@ -256,7 +256,7 @@ export async function install(host) {
     const csv = btn(t('gist.csv'), () => { const bytes = new TextEncoder().encode('﻿' + R.csv(P(), api.layer, api.rows)); host.download(bytes, (L()?.name || 'layer').replace(/[^\w.-]+/g, '_') + '.csv', 'text/csv'); say(t('gist.csv.done', { count: api.rows.length }), false); }, { 'data-gist-csv': '' });
     const undo = btn(t('gisa.undo'), () => { P().undo(); }, { 'data-gist-undo': '' }), redo = btn(t('gist.redo'), () => { P().redo(); }, { 'data-gist-redo': '' });
     const help = el('a', { className: 'btn-line btn-sm-cc', href: '#', 'data-gist-help': '', onclick: (e) => { e.preventDefault(); window.cadcraftHelp?.open('gis-table'); } }, t('gisa.help'));
-    dlg = el('dialog', { className: 'cv-dialog cv-gisv cv-gist-dlg', 'aria-labelledby': id, 'data-gist': '' },
+    dlg = el('dialog', { className: 'cv-dialog cv-gisv cv-gist-dlg cv-inarea', 'aria-labelledby': id, 'data-gist': '' },
       el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id }, t('gist.title')), close),
         el('div', { className: 'cv-dlg-body' }, el('div', { className: 'cv-gist-row' }, el('label', { for: id + '-l' }, t('gisa.layer')), layerSel), empty, main),
         el('div', { className: 'cv-dlg-foot' }, help, csv, undo, redo)));

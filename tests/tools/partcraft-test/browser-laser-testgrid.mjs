@@ -70,6 +70,29 @@ try {
   await page.evaluate(() => { const d = document.querySelector('[data-laser] [data-lp-machine]'); if (d) d.open = true; });
   await page.selectOption(D + '[data-lp="kind"]', 'laser'); await T(400);
   ok(await page.locator(D + '[data-lp-layer="CUT"]').count() === 1 && await page.evaluate(() => JSON.stringify(window.partcraft.part.laser)) === before, 'closing the block: the CUT row and the part laser data are as before');
+  // MW.125: the Bed photo block: a flat picture of a 400 x 300 bed, its corners clicked, the job typed onto it
+  await page.evaluate(() => localStorage.removeItem('cc-laser-bedphoto'));
+  ok(await page.locator(D + '[data-lp-bed] [data-lp="bed-choose"]').count() === 1, 'MW.125: the Bed photo block is in the PartCraft panel');
+  await page.evaluate(() => { const d = document.querySelector('[data-laser] [data-lp-machine]'); if (d) d.open = true; });
+  await page.fill(D + '[data-lp="bedw"]', '400'); await page.keyboard.press('Tab'); await T(300);
+  await page.evaluate(() => { const d = document.querySelector('[data-laser] [data-lp-machine]'); if (d) d.open = true; });
+  await page.fill(D + '[data-lp="bedh"]', '300'); await page.keyboard.press('Tab'); await T(300);
+  const bedPng = Buffer.from(await page.evaluate(() => { const cv = document.createElement('canvas'); cv.width = 800; cv.height = 600; const c = cv.getContext('2d'); c.fillStyle = '#c8c8b4'; c.fillRect(0, 0, 800, 600); c.fillStyle = '#ff00ff'; c.fillRect(440, 200, 120, 120); return cv.toDataURL('image/png').split(',')[1]; }), 'base64');
+  await page.setInputFiles(D + '[data-lp="bed-file"]', { name: 'bed.png', mimeType: 'image/png', buffer: bedPng });
+  await page.waitForSelector(D + '[data-lp-bedpic]');
+  for (const [x, y] of [[0.99, 0.01], [0.01, 0.99], [0.99, 0.99], [0.01, 0.01]]) {
+    await page.locator(D + '[data-lp-bedpic]').evaluate((e, f) => { let box = e.parentElement; while (box && box.scrollHeight <= box.clientHeight + 1) box = box.parentElement; if (box) { const r = e.getBoundingClientRect(), p = box.getBoundingClientRect(); box.scrollTop += r.top + f * r.height - (p.top + p.height / 2); } }, y);
+    const b = await page.locator(D + '[data-lp-bedpic]').boundingBox();
+    await page.mouse.click(b.x + x * b.width, b.y + y * b.height); await T(200);
+  }
+  ok(await page.locator(D + '[data-lp-bedorigin]').count() === 1 && await page.locator(D + '[data-lp-place]').count() === 1, 'MW.125: four clicks straighten it; Offset X, Y and Turn appear');
+  await page.fill(D + '[data-lp="place-dx"]', '120'); await page.keyboard.press('Tab'); await T(400);
+  const bg = await grid();
+  ok(/X0 Y0 is the bed corner/.test(bg) && /X120 Y0|X220 Y0/.test(bg) && await page.evaluate(() => window.partcraft.part.laser.place.dx === 120), 'MW.125: a typed offset moves the file and is kept with the part');
+  await page.locator(D + '[data-lp-bed]').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(h.OUT, 'laser-bedphoto-partcraft.png') });
+  await page.click(D + '[data-lp="place-reset"]'); await T(300);
+  await page.evaluate(() => localStorage.removeItem('cc-laser-bedphoto'));
   await page.evaluate(() => localStorage.removeItem('cc-laser-settings'));
   await page.click('dialog button[data-key="cancel"]');
   ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ': ' + h.problems.join(' | ') : ''));

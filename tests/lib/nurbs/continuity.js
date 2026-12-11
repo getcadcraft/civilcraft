@@ -31,9 +31,9 @@ import * as C from './curve.js';
 import * as S from './surface.js';
 import * as V from './vec.js';
 
-export const TOL = Object.freeze({ g0: 0.01, g1: 0.1, g2: 0.001, g2rel: 0.01 });
+export const TOL = Object.freeze({ g0: 0.01, g1: 0.1, g2: 0.001, g2rel: 0.01, g3: 0.01 });
 const DEG = 180 / Math.PI;
-const RANK = { none: 0, G0: 1, G1: 2, G2: 3 };
+const RANK = { none: 0, G0: 1, G1: 2, G2: 3, G3: 4, G4: 5 };
 
 export function classify({ gap, angle, dk, rel }, tol = TOL) {
   if (!(gap <= tol.g0)) return 'none';
@@ -57,6 +57,47 @@ export function curveJoin(a, endA, b, endB, tol = TOL) {
   const dk = V.dist(A.kv, Bi.kv), big = Math.max(V.len(A.kv), V.len(Bi.kv));
   const rel = big > 1e-300 ? dk / big : 0;
   return { gap, angle, dk, rel, kA: V.len(A.kv), kB: V.len(Bi.kv), cls: classify({ gap, angle, dk, rel }, tol), tol };
+}
+
+/** Arc-length derivatives r_1..r_m of curve c at one end, in the direction of travel through the junction (sign +1 forward, -1
+ *  backward). Taylor series of C, speed, arc length, then the series is reverted (so a straight line gives zeros, no division
+ *  by curvature). Returns [C, r1, …, rm]. */
+export function arcDerivs(c, end, m = 4, sg = end === 'end' ? 1 : -1) {
+  const [a, b] = C.domain(c), u = end === 'start' ? a : b;
+  const D = C.derivs(c, u, m), fact = [1]; for (let j = 1; j <= m + 1; j++) fact.push(fact[j - 1] * j);
+  const ct = D.map((d, j) => V.mul(d, Math.pow(sg, j) / fact[j]));            // Taylor coefficients in h (travel direction)
+  const dc = []; for (let j = 0; j < m; j++) dc.push(V.mul(ct[j + 1], j + 1));  // C'(h)
+  const w = []; for (let j = 0; j < m; j++) { let x = 0; for (let i = 0; i <= j; i++) x += V.dot(dc[i], dc[j - i]); w.push(x); }
+  const v = [Math.sqrt(w[0])];
+  for (let j = 1; j < m; j++) { let x = w[j]; for (let i = 1; i < j; i++) x -= v[i] * v[j - i]; v.push(x / (2 * v[0])); }
+  const sc = [0]; for (let j = 0; j < m; j++) sc.push(v[j] / (j + 1));          // s(h)
+  const mulS = (x, y) => { const o = new Array(m + 1).fill(0); for (let i = 0; i <= m; i++) for (let j = 0; i + j <= m; j++) o[i + j] += x[i] * y[j]; return o; };
+  let h = new Array(m + 1).fill(0); h[1] = 1 / sc[1];                            // h(s) by fixed point
+  for (let it = 0; it < m + 1; it++) {
+    const nh = new Array(m + 1).fill(0); nh[1] = 1 / sc[1];
+    let pw = h.slice();
+    for (let j = 2; j <= m; j++) { pw = mulS(pw, h); for (let i = 0; i <= m; i++) nh[i] -= sc[j] * pw[i] / sc[1]; }
+    h = nh;
+  }
+  const out = [ct[0]]; const acc = Array.from({ length: m + 1 }, () => [0, 0, 0]);
+  let pw = new Array(m + 1).fill(0); pw[0] = 1;
+  for (let j = 1; j <= m; j++) { pw = mulS(pw, h); for (let i = 0; i <= m; i++) acc[i] = V.add(acc[i], V.mul(ct[j], pw[i])); }
+  for (let j = 1; j <= m; j++) out.push(V.mul(acc[j], fact[j]));
+  return out;
+}
+
+/** Higher continuity at a curve join: the arc-length third and fourth derivatives (the first and second rate of change of
+ *  curvature along the arc) compared across the join. → { dk1, dk2, rel1, rel2, cls } where cls is G3 or G4 when reached
+ *  (on top of curveJoin's own class being G2), else the class of curveJoin. */
+export function curveJoinHigh(a, endA, b, endB, tol = TOL) {
+  const base = curveJoin(a, endA, b, endB, tol);
+  // the path runs out of a (forward when endA is the end) and into b (forward when endB is the start), as curveJoin does
+  const ra = arcDerivs(a, endA, 4, endA === 'end' ? 1 : -1), rb = arcDerivs(b, endB, 4, endB === 'start' ? 1 : -1);
+  const rel = (x, y) => { const d = V.dist(x, y), big = Math.max(V.len(x), V.len(y)); return { d, rel: big > 1e-9 ? d / big : d }; };
+  const q3 = rel(ra[3], rb[3]), q4 = rel(ra[4], rb[4]);
+  let cls = base.cls;
+  if (cls === 'G2' && (q3.rel <= tol.g3 || q3.d <= 1e-9)) { cls = 'G3'; if (q4.rel <= tol.g3 || q4.d <= 1e-9) cls = 'G4'; }
+  return { ...base, dk1: q3.d, dk2: q4.d, rel1: q3.rel, rel2: q4.rel, cls };
 }
 
 // ------------------------------------------------------------------------------------------------ surfaces

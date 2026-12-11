@@ -12,3 +12,4 @@
 - Find a corridor for an overhead line over a cost grid with a price on every angle, or take the cost from the slope of the ground in CivilCraft. Line routing. {#sub-route}
 - Fit a two-layer soil to Wenner readings and use the result in the earthing grid. Layered soil from field readings. {#sub-soil}
 - Assess the lightning risk of a structure by the risk-component method against a tolerable risk. Lightning risk management. {#sub-risk}
+- In BimCraft, draw air terminals, roof conductors, down conductors, test joints and earth electrodes on the roof, check them with the rolling sphere and the down-conductor spacing, and save a parts table. Lightning protection drawn on the roof. {#sub-draw}

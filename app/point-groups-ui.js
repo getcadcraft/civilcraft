@@ -90,7 +90,7 @@ export function createPointGroups(ctx) {
         btn(t('pg.report'), () => report(id), { 'data-pg-report': id }, 'table'),
         btn(t('pg.pnezd'), () => pnezd(id), { 'data-pg-pnezd': id }, 'download'),
         terrainBtn(id),
-        btn(t('pg.delete'), () => { const n = find(id).name; if (deleteGroup(P(), id)) { say(t('pg.deleted', { name: n })); shown = ''; render(); } }, { 'data-pg-delete': id, className: 'btn-line btn-sm-cc cv-danger' }, 'trash3')),
+        btn(t('pg.delete'), () => { const n = find(id).name; if (deleteGroup(P(), id)) { say(t('pg.deleted', { name: n })); shown = ''; render(); } }, { 'data-pg-delete': id, className: 'btn-line btn-sm-cc btn-danger cv-danger' })),
       bulk);
     det.addEventListener('toggle', () => { if (det.open) openIds.add(id); else openIds.delete(id); });
     return det;

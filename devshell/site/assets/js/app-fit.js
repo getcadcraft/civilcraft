@@ -38,11 +38,16 @@ const phone = () => !!window.matchMedia?.('(max-width: 760px)').matches;
 const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 40 && r.height > 20 && getComputedStyle(el).visibility !== 'hidden'; };
 
 /** The drawing area: the largest visible canvas inside <main> (or the page). null when the app has none yet. */
+let hiddenUnder = false;   // the last drawing() found a canvas with something lying over it
 function drawing() {
-  let best = null, area = 0;
+  let best = null, area = 0; hiddenUnder = false;
   for (const c of document.querySelectorAll('main canvas, canvas')) {
     if (!visible(c) || c.closest('dialog')) continue;
     const r = c.getBoundingClientRect(), a = r.width * r.height;
+    // a canvas a whole page lies over is not the drawing the person is looking at (SuperCad Studio's Home covers the apps mounted under it: the
+    // "Limited drawing area" question came up on Home, about a drawing nobody could see). What is on top at its middle must be the canvas or its own stack.
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (top && top !== c && !(c.parentElement && c.parentElement.contains(top))) { hiddenUnder = true; continue; }
     if (a > area) { best = c; area = a; }
   }
   return best;
@@ -69,6 +74,7 @@ function topBand() {
 function measure() {
   const c = drawing(), win = window.innerHeight || 0, top = topBand(), W = window.innerWidth || 0;
   if (!win) return { tight: false, share: 1, top, height: 0, window: win, area: 1, why: '' };
+  if (!c && hiddenUnder) return { tight: false, share: 1, top, height: 0, window: win, area: 1, why: '' };   // the drawing is under another page (Home): there is nothing to fit now, and its bars are under it too
   if (!c) { const t = top > FIT.band; return { tight: t, share: 1 - top, top, height: 0, window: win, area: 1 - top, why: t ? 'height' : '' }; }   // an app that draws without a canvas: only the bars tell
   const r = c.getBoundingClientRect(), h = r.height, cv = h / win, covers = cv > 0.9 && r.width > W * 0.9;
   const area = W ? Math.min(1, (r.width * h) / (W * win)) : 1;
@@ -101,15 +107,11 @@ function tighten() {
 }
 
 const CSS = `
-.shell-fit { max-width: min(34rem, calc(100vw - 2rem)); padding: 1.25rem 1.5rem; border: 1px solid var(--line, #ccc); border-radius: var(--radius, 6px); background: var(--sheet, #fff); color: var(--ink, #111); box-shadow: 0 1rem 3rem rgba(0,0,0,.3); }
-.shell-fit::backdrop { background: rgba(0,0,0,.35); }
-.shell-fit h2 { margin: 0 0 .5rem; font-size: 1.15rem; }
+.shell-fit { max-width: min(34rem, calc(100vw - 2rem)); padding: 1.25rem 1.5rem; }
+.shell-fit h2 { margin: 0 0 .5rem; }
 .shell-fit p, .shell-fit li { margin: 0 0 .6rem; line-height: 1.4; }
 .shell-fit ul { margin: 0 0 .6rem; padding-left: 1.2rem; }
 .shell-fit .shell-fit-row { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; margin-top: 1rem; }
-.shell-fit button { font: inherit; padding: .4rem .9rem; border: 1px solid var(--line, #ccc); border-radius: var(--radius, 4px); background: var(--sheet-2, #f4f4f4); color: inherit; cursor: pointer; }
-.shell-fit button.shell-fit-yes { background: var(--accent, #a4262c); border-color: var(--accent, #a4262c); color: #fff; }
-.shell-fit button:focus-visible { outline: 2px solid var(--accent, #a4262c); outline-offset: 2px; }
 .shell-fit [hidden] { display: none; }
 .shell-fit .shell-fit-switch { justify-content: flex-start; margin: 0 0 .75rem; }
 `;
@@ -122,21 +124,21 @@ function build() {
   dlg.setAttribute('aria-labelledby', 'shell-fit-title');
   dlg.innerHTML = `
     <h2 id="shell-fit-title"></h2>
-    <div data-fit-ask><p data-fit-why></p><p data-fit-switch></p><div class="shell-fit-row shell-fit-switch"><button type="button" data-fit="style"></button><button type="button" data-fit="sizes"></button></div><p data-fit-offer></p></div>
+    <div data-fit-ask><p data-fit-why></p><p data-fit-switch></p><div class="shell-fit-row shell-fit-switch"><button type="button" data-fit="style" class="btn-line btn-sm-cc"></button><button type="button" data-fit="sizes" class="btn-line btn-sm-cc"></button></div><p data-fit-offer></p></div>
     <div data-fit-more hidden>
       <p data-fit-more-lead></p>
       <ul><li data-fit-m5></li><li data-fit-m1></li><li data-fit-m2></li><li data-fit-m3></li><li data-fit-m4></li></ul>
     </div>
     <div class="shell-fit-row" data-fit-ask-row>
-      <button type="button" data-fit="more"></button>
-      <button type="button" data-fit="never"></button>
-      <button type="button" data-fit="no"></button>
-      <button type="button" data-fit="yes" class="shell-fit-yes"></button>
+      <button type="button" data-fit="more" class="btn-line btn-sm-cc"></button>
+      <button type="button" data-fit="never" class="btn-line btn-sm-cc"></button>
+      <button type="button" data-fit="no" class="btn-line btn-sm-cc"></button>
+      <button type="button" data-fit="yes" class="shell-fit-yes btn-plot btn-sm-cc"></button>
     </div>
     <div class="shell-fit-row" data-fit-more-row hidden>
-      <button type="button" data-fit="settings"></button>
-      <button type="button" data-fit="full"></button>
-      <button type="button" data-fit="back"></button>
+      <button type="button" data-fit="settings" class="btn-line btn-sm-cc"></button>
+      <button type="button" data-fit="full" class="btn-line btn-sm-cc"></button>
+      <button type="button" data-fit="back" class="btn-line btn-sm-cc"></button>
     </div>`;
   document.body.appendChild(dlg);
   dlg.addEventListener('click', (e) => {

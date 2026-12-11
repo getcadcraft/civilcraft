@@ -184,7 +184,7 @@ export function createSections(ctx) {
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sec-open': '', onclick: () => show(true, a.id) }, el('i', { className: 'bi bi-distribute-vertical', 'aria-hidden': 'true' }), ' ', t('sec.props.view')),
       ss?.sections.length ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-xs-open': '', onclick: () => sheetsDialog(a) }, el('i', { className: 'bi bi-file-earmark-pdf', 'aria-hidden': 'true' }), ' ', t('xs.ui.open')) : null,   // 0.4 V17
       ss?.sections.length > 1 ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-mh-open': '', onclick: () => massHaulDialog({ root: ctx.root, el, units: () => U(), download: ctx.download, fileStem: ctx.fileStem, say: ctx.say }, a, setOf(a)) }, el('i', { className: 'bi bi-graph-up-arrow', 'aria-hidden': 'true' }), ' ', t('mh.open')) : null,   // 0.4 V24
-      el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => p.change(t('sec.undo.remove'), (s) => { s.alignments.find((q) => q.id === a.id).sampling = null; }) }, t('sec.props.remove.all'))));
+      el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger', onclick: () => p.change(t('sec.undo.remove'), (s) => { s.alignments.find((q) => q.id === a.id).sampling = null; }) }, t('sec.props.remove.all'))));
     return out;
   }
 

@@ -8,13 +8,13 @@
  * What it shows: where sets are kept (always said plainly), a file open (the format's own extensions) and a paste box, what the parser read (its summary and
  * problems with line numbers), the person's own source line (title, edition of THEIR document), Keep, and the list of kept sets with Use / Rename / Remove / Save
  * as a file. The block is built once and moved into the host's section on every redraw, so what is half done (a pasted text, an open fold) survives a redraw.
- * Text is always set as text. Bootstrap 5.3 buttons; the fold's caret is on the right (closed points right, open points down), as in the panels around it.
+ * Text is always set as text. Site buttons (btn-plot / btn-line, compact); the fold's caret is on the right (closed points right, open points down), as in the panels around it.
  * Every string is a key of strings.js (owndata.*) read through `t`.
  */
 import { getFormat, parseOwn } from './owndata.js';
 
 const CSS = `
-.od-block{border:1px solid var(--line,#7a8796);border-radius:4px;padding:.3rem .5rem;font-size:.9em;min-width:0;overflow-wrap:anywhere}
+.od-block{font-size:.9em;min-width:0;overflow-wrap:anywhere}
 .od-block>summary{cursor:pointer;font-weight:600;display:flex;justify-content:space-between;align-items:center;list-style:none;gap:.5rem}
 .od-block>summary::-webkit-details-marker{display:none}
 .od-block>summary .od-caret{transition:transform .12s;flex:none}
@@ -24,8 +24,8 @@ const CSS = `
 .od-row{display:flex;flex-wrap:wrap;gap:.4rem;margin:.3rem 0;align-items:center}
 .od-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem .6rem;margin:.4rem 0}
 .od-field{display:grid;gap:.1rem;min-width:0;margin:0}.od-field>span{font-size:.85em;opacity:.85}.od-wide{grid-column:1/-1}
-.od-block input:not([type=file]),.od-block textarea{width:100%;box-sizing:border-box;background:#fff;color:#111;border:1px solid #9aa5b1;border-radius:3px;padding:.2rem .3rem;font:inherit}
-.od-block textarea{resize:vertical;font-family:ui-monospace,monospace;font-size:.9em}
+.od-block input:not([type=file]),.od-block textarea{width:100%;box-sizing:border-box}
+.od-block textarea{resize:vertical;font-family:ui-monospace,monospace}
 .od-list{list-style:none;margin:.3rem 0;padding:0;display:grid;gap:.4rem}
 .od-item{border:1px solid rgba(128,128,128,.35);border-radius:4px;padding:.3rem .4rem}
 .od-tag{font-size:.75em;opacity:.8;border:1px solid currentColor;border-radius:3px;padding:0 .25rem;white-space:nowrap}
@@ -61,14 +61,14 @@ export function mountOwnData({ t, store, format, help = '', download = null, onU
   const listBox = el('div', { 'data-od-list': '' });
 
   const file = el('input', { type: 'file', accept: def.accept.join(','), hidden: true, 'data-od-file': '' });
-  const paste = el('textarea', { rows: 4, spellcheck: 'false', 'aria-label': tr('owndata.paste'), 'data-od-paste': '' });
-  const fTitle = el('input', { type: 'text', maxlength: 200, 'data-od-src': 'title' });
-  const fEdition = el('input', { type: 'text', maxlength: 100, 'data-od-src': 'edition' });
-  const fNote = el('input', { type: 'text', maxlength: 400, 'data-od-src': 'note' });
-  const fName = el('input', { type: 'text', maxlength: 160, 'data-od-name': '' });
-  const keepBtn = el('button', { type: 'button', className: 'btn btn-sm btn-primary od-btn', 'data-od-act': 'keep', disabled: true }, tr('owndata.keep'));
+  const paste = el('textarea', { className: 'field-cc', rows: 4, spellcheck: 'false', 'aria-label': tr('owndata.paste'), 'data-od-paste': '' });
+  const fTitle = el('input', { type: 'text', className: 'field-cc', maxlength: 200, 'data-od-src': 'title' });
+  const fEdition = el('input', { type: 'text', className: 'field-cc', maxlength: 100, 'data-od-src': 'edition' });
+  const fNote = el('input', { type: 'text', className: 'field-cc', maxlength: 400, 'data-od-src': 'note' });
+  const fName = el('input', { type: 'text', className: 'field-cc', maxlength: 160, 'data-od-name': '' });
+  const keepBtn = el('button', { type: 'button', className: 'btn-plot btn-xs-cc od-btn', 'data-od-act': 'keep', disabled: true }, tr('owndata.keep'));
   const field = (label, node, wide = false) => el('label', { className: 'od-field' + (wide ? ' od-wide' : '') }, el('span', {}, label), node);
-  const btn = (label, fn, attrs = {}) => el('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary btn-line od-btn', onclick: fn, ...attrs }, label);
+  const btn = (label, fn, attrs = {}) => el('button', { type: 'button', className: 'btn-line btn-xs-cc od-btn', onclick: fn, ...attrs }, label);
 
   function show(parsed, fileName) {
     pending = parsed && parsed.ok ? { parsed, fileName } : null;
@@ -119,7 +119,7 @@ export function mountOwnData({ t, store, format, help = '', download = null, onU
         try { const o = await open(); const msg = await onUse(o, r); say(msg || '', 'od-ok'); if (onChange) onChange(); } catch (e) { say(errText(e), 'od-err'); }
       }, { 'data-od-act': 'use' }),
       btn(tr('owndata.rename'), () => {
-        const inp = el('input', { type: 'text', maxlength: 160, value: r.name, 'aria-label': tr('owndata.name'), 'data-od-rename-input': '' });
+        const inp = el('input', { type: 'text', className: 'field-cc', maxlength: 160, value: r.name, 'aria-label': tr('owndata.name'), 'data-od-rename-input': '' });
         const ok = btn(tr('owndata.rename.ok'), async () => { try { await store.rename(r.id, inp.value); say(tr('owndata.renamed', { name: inp.value }), 'od-ok'); await refresh(); if (onChange) onChange(); } catch (e) { say(errText(e), 'od-err'); } }, { 'data-od-act': 'rename-ok' });
         const cancel = btn(tr('owndata.rename.cancel'), () => refresh(), { 'data-od-act': 'rename-cancel' });
         head.replaceChildren(inp, ok, cancel); inp.focus();
@@ -129,9 +129,9 @@ export function mountOwnData({ t, store, format, help = '', download = null, onU
       }, { 'data-od-act': 'savefile' }),
     );
     const rm = btn(tr('owndata.remove'), () => {
-      const sure = btn(tr('owndata.remove.sure'), async () => { try { await store.remove(r.id); say(tr('owndata.removed', { name: r.name }), 'od-ok'); await refresh(); if (onChange) onChange(); } catch (e) { say(errText(e), 'od-err'); } }, { 'data-od-act': 'remove-sure' });
+      const sure = btn(tr('owndata.remove.sure'), async () => { try { await store.remove(r.id); say(tr('owndata.removed', { name: r.name }), 'od-ok'); await refresh(); if (onChange) onChange(); } catch (e) { say(errText(e), 'od-err'); } }, { className: 'btn-line btn-xs-cc btn-danger od-btn', 'data-od-act': 'remove-sure' });
       rm.replaceWith(sure);
-    }, { 'data-od-act': 'remove' });
+    }, { className: 'btn-line btn-xs-cc btn-danger od-btn', 'data-od-act': 'remove' });
     actions.append(rm);
     box.append(head, r.description ? el('p', { className: 'od-note' }, r.description) : null, actions);
     return box;

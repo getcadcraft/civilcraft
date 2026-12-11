@@ -951,10 +951,10 @@ g = GProp_GProps(); BRepGProp.VolumeProperties_s(s, g); print(g.Mass(), BRepChec
     const st = await p3.evaluate(() => [window.partcraft.regen.exact === true, window.partcraft.regen.stats.volume, document.querySelector('[data-kernel]').textContent, document.querySelector('[data-kernel]').className]);
     ok(!st[0] && nearRel(st[1], F.facetFactor(64) * 302160, 1e-8) && st[2] === 'Mesh kernel' && /is-ok/.test(st[3]), `the flange builds faceted (k·302160 = ${st[1].toFixed(3)}); the chip says "Mesh kernel", not a failure`);
     const fb = await p3.evaluate(() => { const b = document.querySelector('[data-cmd="sweep"]'); return [b.disabled, b.title]; });
-    ok(!fb[0] && /not built yet/.test(fb[1]), `Sweep stays clickable; its tooltip says not built yet ("${fb[1]}")`);
+    ok(!fb[0] && /needs Exact Solids/.test(fb[1]), `Sweep stays clickable; its tooltip says it needs Exact Solids ("${fb[1]}")`);
     await p3.evaluate(() => window.partcraft.run('sweep'));
     const n0 = await p3.evaluate(() => window.partcraft.part.features.length);
-    ok(/Sweep: not built yet/.test(await p3.textContent('[data-status]')) && n0 === F.flange().part.features.length, 'choosing it says "Sweep: not built yet …" in the status bar and adds nothing to the history');
+    ok(/Sweep needs Exact Solids/.test(await p3.textContent('[data-status]')) && n0 === F.flange().part.features.length, 'choosing it says "Sweep needs Exact Solids …" in the status bar and adds nothing to the history');
     // a part made with a rib (by an older build) opens: the rib is listed, not built, in words
     const withFillet = F.flange().part;
     withFillet.features.push({ id: 'f99', type: 'rib', name: 'Rib1', sketch: 'f1', t: 3, side: 'mid', flip: false }); withFillet.seq = 100;

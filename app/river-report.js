@@ -49,7 +49,7 @@ export function tableRows(profile, { t = (k) => k } = {}) {
 }
 
 export function tableCsv(profile, { units = 'm', t = (k) => k } = {}) {
-  const q = (s) => (/[",\r\n]/.test(s) ? '"' + String(s).replace(/"/g, '""') + '"' : /^[=+\-@]/.test(s) && !/^-?\d/.test(s) ? "'" + s : s);
+  const q = (s) => { const f = /^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s) ? "'" + s : s; return /[",\r\n]/.test(f) ? '"' + String(f).replace(/"/g, '""') + '"' : f; };
   return [header(t, units), ...tableRows(profile, { t })].map((r) => r.map(q).join(',')).join('\r\n') + '\r\n';
 }
 

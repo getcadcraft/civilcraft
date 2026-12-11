@@ -186,7 +186,7 @@ export function createHardUi(ctx, { edit, LS, U }) {
       el('div', { className: 'cv-props', 'data-ls-hd-facts': '' }, ...facts.flatMap(([k, v]) => [el('span', { className: 'k' }, k), el('span', { className: 'v' }, v)])),
       ...checks.map((c) => el('p', { className: c.ok ? 'cv-note' : 'cv-report is-error', dataset: { lsHdCheck: c.ok ? 'ok' : 'bad' } }, c.text)),
       el('p', { className: 'cv-note' }, t('ls.h.note.' + h.kind)),
-      el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', onclick: () => ctx.command('delete') }, el('i', { className: 'bi bi-trash3', 'aria-hidden': 'true' }), ' ', t('fl.props.delete'))));
+      el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => ctx.command('delete') }, t('fl.props.delete'))));
     return true;
   }
   const areaOf = (pts) => pts.reduce((a, p, i) => { const q = pts[(i + 1) % pts.length]; return a + p.x * q.y - q.x * p.y; }, 0) / 2;

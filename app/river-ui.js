@@ -281,7 +281,7 @@ export function createRivers(ctx) {
         el('td', {}, el('button', { type: 'button', className: 'cv-linkbtn', 'data-river-xsedit': s.id, 'aria-label': t('sx.su957.x.edit.aria', { rs: fx(s.rs, 2) }), onclick: () => editSection(s.id) }, t('sx.su957.x.edit') + (s.levees || (s.ineff || []).length ? ' •' : ''))),
         el('td', {}, el('button', { type: 'button', className: 'cv-linkbtn', 'aria-label': t('sx.su957.x.remove', { rs: fx(s.rs, 2) }), onclick: () => edit(id, t('sx.su957.undo.xsdel'), (q) => { q.sections = q.sections.filter((x) => x.id !== s.id); setReachLengths(q); }) }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' })))))))));
     out.push(el('p', { className: 'cv-note' }, t('sx.su957.x.note')));
-    out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', onclick: () => { if (remove({ kind: 'river', id })) { ctx.select(null); } } }, el('i', { className: 'bi bi-trash3', 'aria-hidden': 'true' }), ' ', t('sx.su957.delete'))));
+    out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => { if (remove({ kind: 'river', id })) { ctx.select(null); } } }, t('sx.su957.delete'))));
     box.replaceChildren(...out);
     return true;
   }

@@ -11,6 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runRipSeam } from './browser-sheet-rip.mjs';   // 0.14 MW.277
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../..');
@@ -77,7 +78,7 @@ export async function run(h) {
   await plate();
   await page.click('[data-features-menu] > summary');
   const items = await page.evaluate(() => [...document.querySelectorAll('[data-features-menu] [data-cmd^="sheet"]')].map((b) => ({ cmd: b.dataset.cmd, text: b.textContent.trim(), title: b.title, off: b.disabled })));
-  ok(items.map((i) => i.cmd).join() === 'sheetbase,sheetflange,sheetcontour,sheetmiter,sheethem,sheetjog,sheetbend,sheetcorner,sheetconvert', 'Sheet metal lists nine commands: ' + items.map((i) => i.text).join(', '));
+  ok(items.map((i) => i.cmd).join() === 'sheetbase,sheetflange,sheetcontour,sheetmiter,sheethem,sheetjog,sheetbend,sheetcorner,sheetseam,sheetrip,sheetconvert', 'Sheet metal lists eleven commands: ' + items.map((i) => i.text).join(', '));
   ok(items.every((i) => !i.off && !/not built|exact kernel/i.test(i.title) && !/^sheet\./.test(i.text)), 'each is on, with its own words and tooltip (none says "not built")');
   await shot('ors4-sheet-menu');
   await page.click('[data-features-menu] > summary');
@@ -243,6 +244,8 @@ export async function run(h) {
   } else ok(false, 'the drawing panel has no Add view list with a flat pattern view');
   await pc(() => window.partcraft.built());
   noProblems();
+
+  await runRipSeam(h);   // 0.14 MW.277: Rip and Corner seam
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

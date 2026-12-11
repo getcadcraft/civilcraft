@@ -58,7 +58,7 @@ export function mountPitfallsPanel(ctx) {
 
   // ---- penetrations and zones
   const num = (prefix, attr, k, obj, onSet, label, start) => {
-    const input = el('input', { type: 'number', step: 'any', [attr]: prefix + k });
+    const input = el('input', { class: 'field-cc',  type: 'number', step: 'any', [attr]: prefix + k });
     input.value = show(k, obj[k]);
     if (start !== undefined && (obj[k] === undefined || obj[k] === '')) input.placeholder = show(k, start);
     input.onchange = () => onSet(k, store(k, input.value));
@@ -66,7 +66,7 @@ export function mountPitfallsPanel(ctx) {
     return el('label', {}, el('span', {}, label + (u ? ' (' + u + ')' : '')), input);
   };
   const choice = (attr, key, label, options, value, onSet, group) => {
-    const sel = el('select', { [attr]: key, 'aria-label': label }, options.map((c) => el('option', { value: c }, t('dome.opt.' + group + '.' + c))));
+    const sel = el('select', { class: 'field-cc',  [attr]: key, 'aria-label': label }, options.map((c) => el('option', { value: c }, t('dome.opt.' + group + '.' + c))));
     sel.value = options.includes(value) ? value : options[0];
     sel.onchange = () => onSet(sel.value);
     return el('label', {}, el('span', {}, label), sel);
@@ -74,7 +74,7 @@ export function mountPitfallsPanel(ctx) {
   function drawServices() {
     svcBox.replaceChildren(...list('services').map((s, i) => {
       const edit = (fn) => { const next = clone('services'); if (!next[i]) return; fn(next[i]); setRaw('services', next); };
-      const drop = el('button', { type: 'button', className: 'dome-x', 'data-dome-svc': i + '.remove', onclick: () => { setRaw('services', clone('services').filter((_, j) => j !== i)); drawServices(); } }, '×');
+      const drop = el('button', { type: 'button', className: 'dome-x btn-icon-cc', 'data-dome-svc': i + '.remove', onclick: () => { setRaw('services', clone('services').filter((_, j) => j !== i)); drawServices(); } }, '×');
       tip(drop, t('dome.svc.remove'));
       const where = s.where === 'stem' || s.where === 'floor' ? s.where : 'shell';
       return el('div', { className: 'dome-plat', 'data-dome-svc-row': String(i) },
@@ -91,7 +91,7 @@ export function mountPitfallsPanel(ctx) {
   function drawZones() {
     zoneBox.replaceChildren(...list('serviceZones').map((z, i) => {
       const edit = (fn) => { const next = clone('serviceZones'); if (!next[i]) return; fn(next[i]); setRaw('serviceZones', next); };
-      const drop = el('button', { type: 'button', className: 'dome-x', 'data-dome-zone': i + '.remove', onclick: () => { setRaw('serviceZones', clone('serviceZones').filter((_, j) => j !== i)); drawZones(); } }, '×');
+      const drop = el('button', { type: 'button', className: 'dome-x btn-icon-cc', 'data-dome-zone': i + '.remove', onclick: () => { setRaw('serviceZones', clone('serviceZones').filter((_, j) => j !== i)); drawZones(); } }, '×');
       tip(drop, t('dome.svc.zremove'));
       const kind = z.kind === 'trench' ? 'trench' : 'chase', set = (k, v) => edit((x) => { if (v === undefined) delete x[k]; else x[k] = v; });
       return el('div', { className: 'dome-plat', 'data-dome-zone-row': String(i) },
@@ -116,7 +116,7 @@ export function mountPitfallsPanel(ctx) {
   const crown = el('input', { type: 'checkbox', 'data-dome': 'keepCrown' });
   crown.onchange = () => setRaw('keepCrown', crown.checked ? true : undefined);
   const margin = (() => {
-    const input = el('input', { type: 'number', step: 'any', 'data-dome': 'serviceMargin' });
+    const input = el('input', { class: 'field-cc',  type: 'number', step: 'any', 'data-dome': 'serviceMargin' });
     input.onchange = () => setRaw('serviceMargin', store('serviceMargin', input.value));
     const span = el('span', {}, ''); return { input, span, label: el('label', { className: 'dome-field' }, span, input, el('small', { className: 'dome-warn', 'data-dome-margin-from': '' }, t('dome.from.start'))) };
   })();
@@ -125,7 +125,7 @@ export function mountPitfallsPanel(ctx) {
   const start = cleanPitfallInput({}).values;
   function drawLimits() {
     limitBox.replaceChildren(...PIT_FIELDS.map((k) => {
-      const input = el('input', { type: 'number', step: 'any', 'data-dome-pit': k });
+      const input = el('input', { class: 'field-cc',  type: 'number', step: 'any', 'data-dome-pit': k });
       input.value = show(k, raw()[k]);
       if (start[k] !== null && start[k] !== undefined) input.placeholder = show(k, start[k]);
       input.onchange = () => setRaw(k, store(k, input.value));

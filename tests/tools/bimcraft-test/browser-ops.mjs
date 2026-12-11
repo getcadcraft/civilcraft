@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * browser-ops.mjs — BimCraft for building operations and energy (0.7, session `bim-ops`: LC.12, LC.20) in the lab, headless,
- * real clicks.   node tools/bimcraft-test/browser-ops.mjs [--shots <dir>] [--only docs,cobie,sensors,feeds,day,energy]
+ * real clicks.   node tools/bimcraft-test/browser-ops.mjs [--shots <dir>] [--only docs,cobie,sensors,feeds,day,energy,rvalue,envelope]
  * Run as root: a session minted for its own test admin (tools/cadcraft-test/admin.php session bimops), so the shared
  * admin-login throttle is never touched. Fails on any console error. Opens the showcase house (fixtures/showcase).
  */
@@ -285,6 +285,75 @@ parts.day = async () => {
   await shot(page, '06-day-grid');
 };
 
+parts.rvalue = async () => {
+  console.log('== rvalue: R beside U, the layer working, typing R, the CSV, inch-pound (MW.213)');
+  const { energyBuilding } = await import('./ops-energy.mjs');
+  const os = await import('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-rvalue-'));
+  const file = path.join(dir, 'layers.ifc');
+  fs.writeFileSync(file, energyBuilding({ layers: true, slabs: true }));
+  try {
+    await fresh();
+    await openFile(file);
+    await page.selectOption('[data-model-units]', 'mm');
+    await tab('daylight');
+    await page.click('[data-day-run]');
+    await page.waitForSelector('[data-energy]');
+    await page.evaluate(() => { document.querySelector('[data-energy]').open = true; });
+    await page.click('[data-energy-run]');
+    await page.waitForSelector('[data-energy-row]');
+    await page.click('[data-energy-row]');
+    await page.waitForSelector('[data-energy-parts]');
+    const read = () => page.$$eval('[data-energy-part]', (l) => l.map((x) => { const c = x.cells; return { name: c[0].textContent, u: c[2].querySelector('input')?.value ?? c[2].textContent.match(/^[\d.]+/)?.[0], r: c[3].querySelector('input')?.value ?? c[3].textContent }; }));
+    const rows = await read();
+    ok(rows.length === 7 && rows.every((x) => Math.abs(Number(x.u) * Number(x.r) - 1) < 0.003), 'every element row shows U and R; R × U = 1 within rounding', JSON.stringify(rows));
+    ok(await page.textContent('[data-energy-rhead]') === 'R (m²K/W)', 'the R heading says m²K/W');
+    const how = async (name) => {
+      const tr = page.locator('[data-energy-part]', { hasText: name }).first();
+      const id = await tr.getAttribute('data-energy-part');
+      const d = page.locator(`[data-energy-how="${id}"]`);
+      await d.locator('summary').click();
+      return { id, text: await d.locator('p').textContent(), lines: await d.locator('tbody tr').evaluateAll((l) => l.map((x) => [...x.cells].map((c) => c.textContent))), r: await tr.locator('[data-energy-r]').inputValue() };
+    };
+    const roof = await how('Roof');
+    ok(/heat flow upward/.test(roof.text) && roof.lines[0][3] === '0.100' && roof.lines.at(-2)[3] === '0.040' && roof.lines.length === 5 && roof.lines[1].join('|') === 'Concrete|200 mm|1.4|0.143' && roof.lines.at(-1)[3] === roof.r && roof.r === '4.569', 'roof: inside 0.100, concrete and wool each with thickness, λ and R, outside 0.040, total = the R shown, heat flow upward', JSON.stringify(roof));
+    const fit = await page.evaluate(() => { const t = document.querySelector('[data-energy-parts]'), w = t.parentElement, p = document.querySelector('[data-rpane="daylight"]').getBoundingClientRect(); t.scrollIntoView({ block: 'start' }); const r = t.querySelector('[data-energy-rhead]').getBoundingClientRect(); return { over: w.scrollWidth - w.clientWidth, rRight: Math.round(r.right), paneRight: Math.round(p.right) }; });
+    ok(fit.over <= 1 && fit.rRight <= fit.paneRight, 'at 1440 px the table with U and R fits the side panel, no sideways scrolling', JSON.stringify(fit));
+    await shot(page, 'rvalue-roof');
+    const floor = await how('Floor');
+    ok(/heat flow downward/.test(floor.text) && floor.lines[0][3] === '0.170' && floor.lines.at(-1)[3] === floor.r, 'floor: downward with 0.170', JSON.stringify(floor));
+    const wall = await how('Wall N');
+    ok(/heat flow sideways/.test(wall.text) && wall.lines[0][3] === '0.130' && wall.lines.length === 6 && wall.r === '3.186', 'wall: sideways with 0.130', JSON.stringify(wall));
+    const heat = () => page.textContent('[data-energy-total]');
+    const before = await heat();
+    await page.fill(`[data-energy-r="${wall.id}"]`, '4');
+    await page.locator(`[data-energy-r="${wall.id}"]`).press('Tab');
+    await waitStatus(/written into the model/);
+    ok(await page.inputValue(`[data-energy-u="${wall.id}"]`) === '0.25' && await page.inputValue(`[data-energy-r="${wall.id}"]`) === '4.000' && await heat() !== before, 'R 4 typed for a wall: U 0.25, the loads change, the status line says it was written into the model', `${before} → ${await heat()}; ${await statusText()}`);
+    await page.fill(`[data-energy-r="${wall.id}"]`, '200');
+    await page.locator(`[data-energy-r="${wall.id}"]`).press('Tab');
+    await waitStatus(/R-value from/);
+    ok(/from 0\.05 to 100 m²K\/W/.test(await statusText()) && await page.inputValue(`[data-energy-r="${wall.id}"]`) === '4.000', 'R 200: refused with the limits, the value stays', await statusText());
+    const csv = await download(() => page.click('[data-energy-csv]'));
+    const lines = csv.bytes.toString('utf8').replace(/^\uFEFF/, '').trim().split('\r\n');
+    ok(/ loads\.csv$/.test(csv.name) && /R \(m²K\/W\)/.test(lines[0]) && /Heat-flow case/.test(lines[0]) && lines.length === 8 && lines.some((l) => /Roof.*4\.569.*heat flow upward/.test(l)) && lines.some((l) => /Wall N.*0\.250,4\.000,from the IFC,,/.test(l)), 'the CSV has the R column and the heat-flow case', csv.name + ' | ' + lines.join(' / '));
+    const uBefore = (await read()).map((x) => x.u).join();
+    await page.selectOption('[data-model-units]', 'ftin');
+    await page.waitForFunction(() => /Btu/.test(document.querySelector('[data-energy-rhead]')?.textContent || ''));
+    const ip = await read();
+    ok(await page.textContent('[data-energy-rhead]') === 'R (h·ft²·°F/Btu)' && ip.find((x) => /^Roof/.test(x.name)).r === '25.942' && ip.find((x) => /^Wall N/.test(x.name)).r === '22.713' && ip.map((x) => x.u).join() === uBefore, 'inch-pound: the R heading and values change unit, U as before', JSON.stringify(ip));
+    await page.evaluate(() => document.querySelector('[data-energy-parts]').scrollIntoView({ block: 'start' }));
+    const clipped = await page.$$eval('[data-energy-parts] input', (l) => l.filter((x) => { const c = document.createElement('canvas').getContext('2d'), st = getComputedStyle(x); c.font = st.font; return c.measureText(x.value).width > x.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) + 0.5; }).map((x) => x.value));
+    ok(!clipped.length, 'no U or R box cuts its number off', clipped.join(' '));
+    await shot(page, 'rvalue-ip');
+    await page.fill(`[data-energy-r="${wall.id}"]`, '11.356526');
+    await page.locator(`[data-energy-r="${wall.id}"]`).press('Tab');
+    await page.waitForFunction((id) => document.querySelector(`[data-energy-u="${id}"]`)?.value === '0.5', wall.id);
+    ok(true, 'inch-pound: R 11.357 typed → U 0.5');
+    await page.selectOption('[data-model-units]', 'mm');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+};
+
 parts.energy = async () => {
   console.log('== energy: heating and cooling loads (LC.20 item 7)');
   const ddFile = path.join(REPO, 'tmp', 'browser-ops-dd.csv');
@@ -326,6 +395,107 @@ parts.energy = async () => {
     const after = Number((await page.textContent('[data-energy-cool]')).match(/= ([\d ]+) W/)[1].replace(/ /g, ''));
     ok(after > before, `with the sun worked out, its peak joins the cooling peak (${before} → ${after} W)`);
   } finally { fs.rmSync(ddFile, { force: true }); }
+};
+
+parts.envelope = async () => {
+  console.log('== envelope: the Envelope schedule beside the loads (MW.326)');
+  const { energyBuilding } = await import('./ops-energy.mjs');
+  const os = await import('node:os');
+  const num = (s2) => Number(String(s2).replace(/[^\d.\-]/g, ''));
+  const loadsFor = async (file) => {
+    await fresh();
+    await page.evaluate(() => { try { localStorage.removeItem('bimcraft.energy'); } catch { /* none */ } });
+    await openFile(file);
+    await tab('daylight');
+    await page.click('[data-day-run]');
+    await waitStatus(/^Daylight worked out for/, 180000);
+    await page.evaluate(() => { document.querySelector('[data-energy]').open = true; });
+    await page.click('[data-energy-run]');
+    await waitStatus(/^Loads worked out for \d+ rooms?\./, 180000);
+  };
+  const table = () => page.$$eval('tr[data-env-id]', (l) => l.map((x) => { const c = [...x.cells].map((y) => y.querySelector('input') ? y.querySelector('input').value : y.textContent.trim()); return { cells: c, id: x.dataset.envId, missing: x.hasAttribute('data-env-missing') }; }));
+  // 1, 2, 6: the showcase house
+  await loadsFor(HOUSE);
+  await page.click('[data-energy-envelope]');
+  await page.waitForSelector('[data-env-table]', { timeout: 30000 });
+  const head = await page.$$eval('[data-env-table] thead th', (l) => l.map((x) => x.textContent));
+  const rows = await table();
+  const col = (name) => head.indexOf(name);
+  ok(rows.length >= 10 && head.length === 11 && !head.some((h) => /^UA/.test(h)), 'the Envelope schedule lists the house\'s rows, no UA column by default', head.join('|') + ' rows ' + rows.length);
+  const kinds = new Set(rows.map((r) => r.cells[1]));
+  ok(['Wall', 'Window'].every((k) => kinds.has(k)) && (kinds.has('Roof') || kinds.has('Exposed floor')) && kinds.has('Ground floor'), 'walls, windows, a roof and a ground floor are there', [...kinds].join(','));
+  ok(rows.every((r) => /^(to outside|to the ground)$/.test(r.cells[4])), 'every row bounds the outside or the ground; no wall between two heated rooms is listed', [...new Set(rows.map((r) => r.cells[4]))].join(','));
+  const facings = new Set(rows.map((r) => r.cells[7]).filter(Boolean));
+  ok(facings.size >= 2 && [...facings].every((f) => /^(N|NE|E|SE|S|SW|W|NW)$/.test(f)), 'facings are compass points', [...facings].join(','));
+  const walls = rows.filter((r) => r.cells[1] === 'Wall'), lessNet = walls.filter((r) => num(r.cells[6]) < num(r.cells[5]) - 0.001);
+  ok(walls.length > 0 && lessNet.length > 0 && walls.every((r) => num(r.cells[6]) <= num(r.cells[5]) + 0.001), 'net wall areas are smaller than gross where there are windows', lessNet.length + ' of ' + walls.length);
+  const fac = await page.$$eval('[data-env-totals="facing"] [data-env-total-row]', (l) => l.map((x) => [x.dataset.envTotalRow, ...[...x.cells].map((c) => c.textContent)]));
+  ok(fac.length >= 2 && fac.every((r) => /^\d+(\.\d)? %$/.test(r[5])) && fac.some((r) => num(r[5]) > 0), 'totals per facing show the window share', JSON.stringify(fac));
+  ok(await page.locator('[data-env-totals="room"] [data-env-total-row]').count() === 5, 'totals per room: 5 rooms');
+  await shot(page, 'envelope-house');
+  // filters + room button
+  await page.selectOption('[data-env-filter="kind"]', 'window');
+  await page.waitForFunction(() => [...document.querySelectorAll('tr[data-env-id]')].every((r) => r.cells[1].textContent === 'Window'));
+  ok((await table()).length > 0 && (await table()).length < rows.length, 'the kind filter keeps only windows');
+  await page.selectOption('[data-env-filter="kind"]', '');
+  await tab('daylight');
+  await page.click('[data-energy-row]');
+  await page.waitForSelector('[data-energy-envelope-room]');
+  const roomName = await page.$eval('[data-energy-row]', (x) => x.cells[0].textContent.trim());
+  await page.click('[data-energy-envelope-room]');
+  await page.waitForFunction((n) => { const l = [...document.querySelectorAll('tr[data-env-id]')]; return l.length && l.every((r) => r.cells[2].textContent.trim() === n); }, roomName);
+  ok(true, '"Show in schedule" on a room: the rows are that room\'s (' + roomName + ')');
+  // 3, 4, 5: one room with a window, a roof and a ground floor
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-env-'));
+  const file = path.join(dir, 'e1.ifc');
+  fs.writeFileSync(file, energyBuilding());
+  try {
+    await loadsFor(file);
+    const heat = async () => { await tab('daylight'); await page.click('[data-energy-run]'); await waitStatus(/^Loads worked out for \d+ rooms?\./, 120000); return num((await page.textContent('[data-energy-total]')).match(/heat loss ([\d ]+) W/i)[1]); };
+    const h0 = await heat();
+    await page.click('[data-energy-envelope]');
+    await page.waitForSelector('[data-env-table]');
+    let r1 = await table();
+    ok(r1.length === 7 && !(await page.$('[data-env-missing-line]')), 'one room: 4 walls, the window, the roof, the ground floor; no missing line', String(r1.length));
+    const uI = 9;
+    const win = r1.find((r) => r.cells[1] === 'Window');
+    await page.fill(`[data-env-u="${win.id}"]`, '5');
+    await page.locator(`[data-env-u="${win.id}"]`).press('Tab');
+    await page.waitForFunction((id) => /typed/.test(document.querySelector(`[data-env-id="${id}"]`)?.cells[10]?.textContent || ''), win.id);
+    const h1 = await heat();
+    await page.click('[data-energy-envelope]'); await page.waitForSelector('tr[data-env-id]');
+    ok(h1 > h0 && Math.abs((h1 - h0) - 259.2) < 1.5, `a U of 5 typed for the window: the source reads typed and the loads' heat loss rises ${h0} → ${h1} W (+259.2 expected)`);
+    await page.click('[data-undo]');
+    await page.waitForFunction((id) => !/^5/.test(document.querySelector(`[data-env-u="${id}"]`)?.value || '5'), win.id);
+    const h2 = await heat();
+    await page.click('[data-energy-envelope]'); await page.waitForSelector('tr[data-env-id]');
+    ok(h2 === h0 && (await table()).find((r) => r.id === win.id).cells[uI] === '1.4', `undo: the window's U and the heat loss return (${h2} W)`, (await table()).find((r) => r.id === win.id).cells.join('|'));
+    const wall = r1.find((r) => r.cells[1] === 'Wall');
+    await page.fill(`[data-env-u="${wall.id}"]`, '');
+    await page.locator(`[data-env-u="${wall.id}"]`).press('Tab');
+    await page.waitForSelector('[data-env-missing-line]');
+    const line = await page.textContent('[data-env-missing-line]');
+    r1 = await table();
+    ok(/^4 rows have no U-value/.test(line) && r1.filter((r) => r.missing).length === 4 && /the loads use a typical value/.test(line), 'a cleared wall U (one set shared by 4 walls): 4 rows marked, the line says so', line);
+    await shot(page, 'envelope-missing');
+    await page.click('[data-undo]');
+    await page.waitForFunction(() => !document.querySelector('[data-env-missing-line]'));
+    // 5: CSV and a sheet hold the same rows
+    const csv = await download(() => page.click('[data-msched-csv]'));
+    const lines = csv.bytes.toString('utf8').replace(/^﻿/, '').trim().split('\r\n');
+    const t2 = await table();
+    ok(/envelope\.csv$/.test(csv.name) && lines.length >= t2.length + 2 && t2.every((r) => lines.some((l) => l.includes(r.cells[0]) && l.includes(r.cells[2]))), 'the CSV holds the table\'s rows (+ heading and total)', csv.name + ' ' + lines.length);
+    await page.evaluate(() => document.querySelector('[data-pb-newsheet]')?.scrollIntoView());
+    await page.evaluate(() => { for (const d of document.querySelectorAll('details')) d.open = true; });
+    await page.evaluate(() => document.querySelector('[data-pb-newsheet]').click());
+    await page.waitForSelector('[data-sh-dialog]');
+    await page.click('[data-sh-add="schedule:envelope"]');
+    await page.waitForFunction(() => document.querySelector('[data-sh-stage] svg')?.textContent.includes('Envelope'), null, { timeout: 30000 });
+    const svgText = await page.$eval('[data-sh-stage] svg', (n) => n.textContent);
+    ok(t2.every((r) => svgText.includes(r.cells[2])) && /Wall/.test(svgText) && /Window/.test(svgText), 'the schedule placed on a sheet holds the same rows');
+    await shot(page, 'envelope-sheet');
+    await page.evaluate(() => document.querySelector('[data-sh-dialog] [data-dialog-act="cancel"], dialog[open] button[value="cancel"]')?.click());
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 };
 
 try {

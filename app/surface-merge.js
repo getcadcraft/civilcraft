@@ -84,11 +84,12 @@ export function sortItems(items, merge) {
   return [...body, ...tail];
 }
 
-export function clipsFor(merge, id, shapeOf) {
+export function clipsFor(merge, id, shapeOf, alsoIds = []) {   // 0.13 FX.845: alsoIds = the feature groups a line belongs to (a clip of the group cuts its lines too)
   const keep = [], out = [], ids = [];
+  const mine = [id, ...alsoIds];
   for (const c of merge?.clips || []) {
     if (c.mode === 'ground') continue;   // 0.13 D9.6: only a ground method, no cut
-    if (c.targets && !c.targets.includes(id)) continue;
+    if (c.targets && !mine.some((x) => c.targets.includes(x))) continue;
     if (c.shape.kind !== 'parcel' && c.shape.id === id) continue;   // never by its own outline
     const s = dedupe(shapeOf(c.shape) || []);
     if (s.length < 3 || !(Math.abs(polyArea(s)) > 1e-9)) continue;
@@ -338,4 +339,16 @@ export function visibleRuns(pts, closed, { own = null, later = [] } = {}) {
     return !lat.some((r) => pointInPoly(x, y, r) && !nearRing({ x, y }, r, 1e-6));
   };
   return splitRuns(line, rings, keep);
+}
+
+/** 0.13 FX.845: an open design line's breaklines cut by a clip (the runs inside every "keep" shape and outside every "cut" shape stay). */
+export function clipBreaklines(pt, clip) {
+  const bl = [];
+  for (const b of pt.breaklines || []) {
+    let runs = [b.pts];
+    for (const r of clip.keep) runs = runs.flatMap((rn) => visibleRuns(rn, false, { own: [r], later: [] }));
+    runs = runs.flatMap((rn) => visibleRuns(rn, false, { own: null, later: clip.out }));
+    for (const rn of runs) if (rn.length >= 2) bl.push({ ...b, pts: rn });
+  }
+  return { breaklines: bl, info: { ...(pt.info || {}), clip: { by: clip.ids } } };
 }

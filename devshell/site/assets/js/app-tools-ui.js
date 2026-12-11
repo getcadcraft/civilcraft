@@ -29,7 +29,7 @@ export function makePanel({ key, icon, titleKey, buttonKey, hidden = false, onOp
   const btn = h('button', { type: 'button', class: 'app-bar-btn app-bar-' + key, 'data-tool-open': key, 'aria-expanded': 'false', 'aria-controls': id, hidden,
     title: T(titleKey) }, h('i', { class: 'bi bi-' + icon, 'aria-hidden': 'true' }), h('span', { class: 'app-bar-btn-label', text: T(buttonKey || titleKey) }));
   const body = h('div', { class: 'cct-body' });
-  const closeBtn = h('button', { type: 'button', class: 'cct-x', 'aria-label': T('shell.tools.close'), title: T('shell.tools.close') }, h('i', { class: 'bi bi-x-lg', 'aria-hidden': 'true' }));
+  const closeBtn = h('button', { type: 'button', class: 'cct-x btn-icon-cc', 'aria-label': T('shell.tools.close'), title: T('shell.tools.close') }, h('i', { class: 'bi bi-x-lg', 'aria-hidden': 'true' }));
   const head = h('div', { class: 'cct-head' }, h('h2', { class: 'cct-title', text: T(titleKey) }), h('span', { class: 'cct-sum', 'data-cct-sum': true }), closeBtn);
   const panel = h('section', { id, class: 'cct cct-' + key, role: 'dialog', 'aria-label': T(titleKey), hidden: true }, head, body);
   document.body.append(panel);

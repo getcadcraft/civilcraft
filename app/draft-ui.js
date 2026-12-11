@@ -15,6 +15,7 @@ export function mountDraft(ctx) {
     const pts = ST.draft.slice();
     ST.draft = [];
     const s = ST.project.state;
+    if (ctx.sfUi.ownsTool(ST.tool)) { ctx.sfUi.finish(pts); view.invalidate(); return; }   // 0.13.1 s-2582: Delete triangles by a line
     if (ST.tool === 'measure') { if (pts.length >= 2) say(t('meas.done', { text: measureText(pts, ST.measClosed) })); ST.measClosed = false; view.invalidate(); return; }   // 0.7 PL.10: nothing is drawn
     if (ST.tool === 'alignment') {
       if (pts.length < 2) { say(t('cv.al.need2')); return; }
@@ -26,6 +27,9 @@ export function mountDraft(ctx) {
       setTool('select'); refresh();
       const al = ST.project.alignment(ctx.findAl(id));
       say(t('cv.al.drawn', { n, len: fixed(al.length, 2), u: ctx.u().short, r: R }));
+    } else if (ctx.dwUi.ownsTool(ST.tool)) {   // 0.14 FX.958: Enter ends a polyline; the tool stays on for the next shape
+      const closed = ST.draftClosed; ST.draftClosed = false;
+      if (!ctx.dwUi.finish(ST.tool, pts, closed)) ST.draft = pts;
     } else if (ST.tool === 'pad') {
       if (pts.length < 3) { say(t('cv.pad.need3')); return; }
       const c = pts.reduce((m, p) => ({ x: m.x + p.x / pts.length, y: m.y + p.y / pts.length }), { x: 0, y: 0 });

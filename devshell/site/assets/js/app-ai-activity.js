@@ -58,9 +58,9 @@ function boot() {
       h('span', { class: 'cct-ac-text', text: w.text }),
       lk.document ? h('small', { class: 'cct-snip', text: ' ' + T('shell.activity.in.file', { file: lk.document }) }) : null,
       lk.undo ? h('small', { class: 'cct-snip', text: ' ' + T('shell.assistants.undo', { label: lk.undo }) }) : null,
-      canUndo ? h('button', { type: 'button', class: 'cct-ib', 'data-k': 'undo', title: T('shell.activity.undo.title'), onclick: () => { try { adapter.undoTo(lk.undoIndex - 1); } catch (e) { /* the app says why */ } } }, T('shell.activity.undo')) : null,
+      canUndo ? h('button', { type: 'button', class: 'cct-ib btn-icon-cc', 'data-k': 'undo', title: T('shell.activity.undo.title'), onclick: () => { try { adapter.undoTo(lk.undoIndex - 1); } catch (e) { /* the app says why */ } } }, T('shell.activity.undo')) : null,
       sentEl(r),
-      lk.document && lk.version && typeof adapter.history === 'function' ? h('button', { type: 'button', class: 'cct-ib', 'data-k': 'history', title: T('shell.activity.history.title'), onclick: () => adapter.history(lk.document, lk.version) }, T('shell.activity.history')) : null);
+      lk.document && lk.version && typeof adapter.history === 'function' ? h('button', { type: 'button', class: 'cct-ib btn-icon-cc', 'data-k': 'history', title: T('shell.activity.history.title'), onclick: () => adapter.history(lk.document, lk.version) }, T('shell.activity.history')) : null);
   }
 
   /** BK.145: what went back to the assistant for this call: its size and field names, and what the model-data-only filter held back. Never the values. */
@@ -88,19 +88,19 @@ function boot() {
     const rows = log.list(filterNow());
     P.sum.textContent = T('shell.activity.sum', { n: rows.length });
     const clients = log.clients();
-    const sel = h('select', { class: 'cct-in', 'data-k': 'client', 'aria-label': T('shell.activity.who'), onchange: (e) => { filter.client = e.target.value; render(); } },
+    const sel = h('select', { class: 'cct-in field-cc', 'data-k': 'client', 'aria-label': T('shell.activity.who'), onchange: (e) => { filter.client = e.target.value; render(); } },
       h('option', { value: '', text: T('shell.activity.who.all') }), ...clients.map((c) => h('option', { value: c, selected: c === filter.client, text: c })));
-    const kind = h('select', { class: 'cct-in', 'data-k': 'kind', 'aria-label': T('shell.activity.kind'), onchange: (e) => { filter.kind = e.target.value; render(); } },
+    const kind = h('select', { class: 'cct-in field-cc', 'data-k': 'kind', 'aria-label': T('shell.activity.kind'), onchange: (e) => { filter.kind = e.target.value; render(); } },
       ...['changes', 'reads', 'all'].map((k) => h('option', { value: k, selected: k === filter.kind, text: T('shell.activity.kind.' + k) })));
-    const q = h('input', { class: 'cct-in', type: 'search', 'data-k': 'q', value: filter.q, placeholder: T('shell.activity.search'), 'aria-label': T('shell.activity.search'), oninput: (e) => { filter.q = e.target.value; clearTimeout(q._t); q._t = setTimeout(render, 200); } });
+    const q = h('input', { class: 'cct-in field-cc', type: 'search', 'data-k': 'q', value: filter.q, placeholder: T('shell.activity.search'), 'aria-label': T('shell.activity.search'), oninput: (e) => { filter.q = e.target.value; clearTimeout(q._t); q._t = setTimeout(render, 200); } });
     const kids = [h('div', { class: 'cct-bar' }, sel, kind, q)];
     const sm = log.summary(filterNow());
     if (sm.length) kids.push(h('ul', { class: 'cct-list cct-ac-sum' }, sm.map((s) => h('li', { text: T('shell.activity.sum.line', { who: s.client, changes: s.changes, suggestions: s.suggestions, reads: s.reads }) }))));
     kids.push(rows.length ? h('ol', { class: 'cct-list cct-ac-list', 'data-k': 'list' }, rows.slice(0, 300).map(rowEl)) : h('p', { class: 'cct-empty', text: T('shell.activity.empty') }));
     if (rows.length > 300) kids.push(h('p', { class: 'cct-note', text: T('shell.activity.more', { n: rows.length - 300 }) }));
     kids.push(h('div', { class: 'cct-bar' },
-      ...['csv', 'json', 'txt'].map((f) => h('button', { type: 'button', class: 'cct-btn', 'data-k': 'export-' + f, onclick: () => download(f) }, T('shell.activity.export.' + f))),
-      h('button', { type: 'button', class: 'cct-btn', 'data-k': 'clear', onclick: () => { log.clear(); } }, T('shell.activity.clear'))));
+      ...['csv', 'json', 'txt'].map((f) => h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'export-' + f, onclick: () => download(f) }, T('shell.activity.export.' + f))),
+      h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'clear', onclick: () => { log.clear(); } }, T('shell.activity.clear'))));
     kids.push(h('p', { class: 'cct-note', text: T('shell.activity.note') }), h('p', { class: 'cct-note', 'data-k': 'modelonly', text: T('shell.activity.modelonly') }));
     P.body.replaceChildren(...kids);
   }

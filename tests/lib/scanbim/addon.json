@@ -1,18 +1,18 @@
 {
   "id": "scanbim",
   "name": "Scan to BIM",
-  "version": "0.9.1",
+  "version": "0.11.0",
   "apps": [
     "bimcraft"
   ],
-  "api": "1.4",
+  "api": "1.6",
   "license": "Apache-2.0",
   "entry": "./main.js",
   "permissions": [
     "panel",
     "storage"
   ],
-  "description": "Proposes the floors, walls, doors and windows of a building from a point cloud you have open in BimCraft. Every proposal shows how far it sits from the scanned points, in millimetres. You accept, edit or reject each one; accepting draws them in the model as one undo step. A starting drawing from a scan, to be checked against the building: not a survey.",
+  "description": "Proposes walls, openings, floors, ceilings, stairs, pipes, ducts, columns, beams and slopes from a point cloud open in BimCraft, each with its distance from the points in millimetres. You accept, edit or reject; accepting draws them as one undo step. Check them against the building: not a survey.",
   "author": "CadCraft",
   "lang": "./lang/",
   "help": "./help/help.js",

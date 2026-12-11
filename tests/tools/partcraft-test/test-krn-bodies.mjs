@@ -196,6 +196,9 @@ export async function runKrnBodiesTests({ ok, section, skip = (m) => console.log
     }
 
     // ======================================================================================
+    await (await import('./mw183-cases.mjs')).runFrameCases({ ok, section, build: xb, S, P, BD, B, label: '(Exact Solids)' });   // 0.14 MW.183
+
+    // ======================================================================================
     section('krn bodies: Scale body');
     {
       const { part, A, Bx } = twoBoxes();
@@ -381,9 +384,27 @@ export async function runKrnBodiesTests({ ok, section, skip = (m) => console.log
       pp.orient = 'fixed'; r = await xb(part);
       ok(allOk(r) && pids.every((id, i) => nearV(centre(body(r, id)), [50 * Math.cos(i * PI / 6), 50 * Math.sin(i * PI / 6), 5], 1e-6) && near(body(r, id).bbox.max[0] - body(r, id).bbox.min[0], 10, 1e-6)), 'fixed orientation: the same centres, every copy square to the axes');
       ok(rel(r.stats.volume, 4000), 'four boxes: 4000');
+      pp.skip = [2]; r = await xb(part);   // 0.14 MW.540: bodies of a Path pattern, copy 2 left out
+      ok(allOk(r) && r.bodies.length === 3 && body(r, pids[1]) && !body(r, pids[2]) && body(r, pids[3]) && nearV(centre(body(r, pids[3])), [0, 50, 5], 1e-6), 'MW.540 bodies along the arc, copy 2 skipped: 3 bodies, copy 3 still at (0, 50)');
+      delete pp.skip;
       Object.assign(pp, { spacing: 'distance', d: 10 * PI, count: 3, orient: 'path' });
       r = await xb(part);
       ok(allOk(r) && [0, 1, 2].every((i) => nearV(centre(body(r, pids[i])), [50 * Math.cos(i * PI / 5), 50 * Math.sin(i * PI / 5), 5], 1e-6)), 'set distance 10π along r 50: copies every 36°');
+    // 0.14 MW.544 over a length: arc r 50 is 25π = 78.5398 long; length 40, 5 copies: step 10, copies at arc 0, 10, 20, 30, 40 = angle s/50 rad
+    Object.assign(pp, { spacing: 'length', d: 40, count: 5, orient: 'path' });
+    const pids5 = [pids[0], ...[1, 2, 3, 4].map((i) => `${pids[0]}@${pp.id}#${i}`)];
+    r = await xb(part);
+    ok(allOk(r) && [0, 1, 2, 3, 4].every((i) => nearV(centre(body(r, pids5[i])), [50 * Math.cos(10 * i / 50), 50 * Math.sin(10 * i / 50), 5], 1e-6)), 'over a length 40, 5 copies: centres at arc 0, 10, 20, 30, 40 (angle s/50)');
+    ok(near(Math.hypot(...[0, 1].map((k) => centre(body(r, pids5[4]))[k] - centre(body(r, pids5[0]))[k])), 100 * Math.sin(40 / 100), 1e-6), 'the last copy is a chord of 100 sin(0.4) from the first (arc 40 on r 50)');
+    pp.d = 100; r = await xb(part);
+    ok(r.results.get(pp.id).status === 'error' && /A length of 100 mm is longer than the path, which is 78\.5398/.test(r.results.get(pp.id).message) && /78\.5398/.test(r.results.get(pp.id).message), `a length of 100 on a path of 78.5398: "${r.results.get(pp.id).message}"`);
+    pp.d = 25 * PI; pp.count = 1; r = await xb(part);
+    ok(r.results.get(pp.id).status === 'error' && /Count of 2 or more/.test(r.results.get(pp.id).message), 'a length with Count 1 is refused in words');
+    pp.count = 4; pp.spacing = 'distance'; pp.d = 10 * PI; r = await xb(part);
+    ok(P.fileVersion(part) <= 44, 'a set distance does not raise the file version');
+    pp.spacing = 'length'; pp.d = 40; pp.count = 5;
+    ok(P.fileVersion(part) === 45 && JSON.parse(P.toJSON(part)).version === 45 && P.readPart(P.toJSON(part)).features.find((f) => f.id === pp.id).spacing === 'length', 'a part using a length says file version 45 and reads back');
+    Object.assign(pp, { spacing: 'distance', d: 10 * PI, count: 3 });
       pp.count = 4; r = await xb(part);
       ok(r.results.get(pp.id).status === 'error' && /need .* of path/.test(r.results.get(pp.id).message), `too many copies for the path: "${r.results.get(pp.id).message}"`);
     }
@@ -415,6 +436,31 @@ export async function runKrnBodiesTests({ ok, section, skip = (m) => console.log
       const angles = walls.map((f) => Math.atan2(f.axis.o[1], f.axis.o[0]) * 180 / PI).map((a) => Math.round(((a % 360) + 360) % 360 * 1e5) / 1e5).sort((a, b) => a - b);
       ok(walls.length === 6 && angles.every((a, i) => near(a, i * 60, 1e-4)), `the six boss walls on the r 40 circle every 60° (${angles.join(', ')})`);
       ok(r.faces.some((f) => f.name && f.name.includes(`@${pp.id}#5`)), 'copy faces are named …@' + pp.id + '#i');
+    }
+    {
+      // 0.14 MW.540: the same pattern with copies 2 and 4 skipped: 4 bosses (the original, 1, 3, 5) = 57600 + 4 * 45π; the walls keep their copy numbers
+      const part = P.newPart();
+      const s0 = sketchOn(part, front, (sk) => S.addRect(sk, [-60, -60], [60, 60]));
+      P.addFeature(part, 'extrude', { sketch: s0.id, depth: 4 });
+      const s1 = sketchOn(part, { kind: 'fixed', o: [0, 0, 4], n: [0, 0, 1] }, (sk) => S.addCircle(sk, [40, 0], 3));
+      const boss = P.addFeature(part, 'extrude', { sketch: s1.id, depth: 5 });
+      const s2 = sketchOn(part, front, (sk) => S.addCircle(sk, [0, 0], 40));
+      const pp = P.addFeature(part, 'pathpattern', { seeds: [boss.id], path: [{ sketch: s2.id }], count: 6, skip: [2, 4] });
+      const r = await xb(part);
+      ok(allOk(r) && rel(r.stats.volume, 120 * 120 * 4 + 4 * PI * 9 * 5, 1e-9), `MW.540 path pattern, copies 2 and 4 skipped: 4 bosses, 57600 + 180π (${r.stats.volume.toFixed(6)}; ${why(r) || 'built'})`);
+      const names = r.faces.map((f) => f.name || '').join('|');
+      ok(names.includes(`@${pp.id}#1`) && names.includes(`@${pp.id}#3`) && names.includes(`@${pp.id}#5`) && !names.includes(`@${pp.id}#2`) && !names.includes(`@${pp.id}#4`), 'copies 1, 3, 5 are named, 2 and 4 are not made');
+      const walls = r.faces.filter((f) => f.type === 'cylinder' && near(f.r, 3));
+      const angles = walls.map((f) => Math.atan2(f.axis.o[1], f.axis.o[0]) * 180 / PI).map((a) => Math.round(((a % 360) + 360) % 360 * 1e5) / 1e5).sort((a, b) => a - b);
+      ok(walls.length === 4 && [0, 60, 180, 300].every((a, i) => near(angles[i], a, 1e-4)), `the four boss walls stay at 0, 60, 180, 300 degrees (${angles.join(', ')})`);
+      ok(P.fileVersion(part) === 47 && P.VERSION >= 47, 'a Path pattern with a skip list says file version 47');
+      delete pp.skip; ok(P.fileVersion(part) < 47, 'without the list the version falls back');
+      pp.skip = [1, 3];
+      const back = P.readPart(P.toJSON(part));
+      ok(JSON.stringify(back.features.find((f) => f.type === 'pathpattern').skip) === '[1,3]' && JSON.parse(P.toJSON(part)).version === 47, 'the skip list survives save and open, file version 47');
+      const raw = JSON.parse(P.toJSON(part)); raw.features.find((f) => f.type === 'pathpattern').skip = [0, 'x'];
+      let refused = false; try { P.readPart(JSON.stringify(raw)); } catch (e) { refused = true; }
+      ok(refused, 'a damaged skip list on a Path pattern is refused, not dropped');
     }
 
     // ======================================================================================

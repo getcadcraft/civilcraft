@@ -13,14 +13,16 @@
  *     up: 'Z' | 'Y',                           // the axis the scene's own coordinates point up (default 'Y')
  *     unit: { name, cm },                      // the document's unit and its length in centimetres (default metres: cm 100)
  *     materials: [{ id, name, color: [r,g,b] (0..1, as shown, sRGB), opacity? (0..1, default 1) }],
- *     meshes: [{ id, name, positions, indices, normals?, uvs?, triMaterial? }],
+ *     meshes: [{ id, name, positions, indices, normals?, uvs?, colors?, triMaterial? }],
  *     nodes: [{ name, parent: index of an EARLIER-OR-LATER node | -1, matrix?: 16 numbers column-major (translation at 12..14),
  *               mesh?: a mesh id, materials?: [material ids] }],
  *   }
  *   Coordinates, matrices' translations and every length are in METRES in the scene, whatever `unit` is. positions: 3 numbers per
  *   vertex; indices: 3 per triangle (a triangle's corners); normals / uvs: one per vertex (3 / 2 numbers), a vertex that needs two
  *   normals or two uvs is two vertices; uvs have their origin bottom-left (v up, as OBJ and FBX). triMaterial: per triangle, an index
- *   into that node's `materials` (absent = the node's first material for all).
+ *   into that node's `materials` (absent = the node's first material for all). colors: 4 per vertex, linear RGBA, written as they are
+ *   (a vertex that needs two colors is two vertices).
+ *   uvs2: a second UV set (for baked light), as uvs: 2 per vertex; written only when the mesh has uvs too.
  *   opts = { outUp: 'Y' | 'Z' (the axis the FILE points up; default 'Y'), date: Date (the timestamp; default now), creator: string }
  *
  * Rules (each one is tested in tools/fbx/test.mjs):
@@ -35,7 +37,7 @@
  *   node's matrix (rotation · scaling; negative scale for a mirror). A matrix that is not translation·rotation·scale (a shear) is baked
  *   into the vertices of a leaf node, and counted in report.sheared for any other.
  * - One Geometry per mesh id, connected to every node that uses it (components stay shared). Normals by polygon vertex; UVs by polygon
- *   vertex, indexed to the vertex's uv; the materials by polygon. Faces are triangles.
+ *   vertex, indexed to the vertex's uv; vertex colors (when the mesh has them) the same way; the materials by polygon. Faces are triangles.
  * - Materials: Phong shading model; the base colour is DiffuseColor (FBX has no other base colour property), written scene-linear: the
  *   scene's colour is as shown (sRGB, 0..1) and is converted with the sRGB transfer function, the convention ModelCraft's FBX reader
  *   states (pbr.js: "colours in FBX files are linear in practice"). Whether other programs take it as linear is a hand check
@@ -355,6 +357,24 @@ export function writeFbx(scene, opts = {}) {
             node(s, 'UVIndex', [P.i(Array.from(mesh.indices))]);
           });
         }
+        const hasUv2 = hasUv && mesh.uvs2 && mesh.uvs2.length === nv * 2;
+        if (hasUv2) {
+          node(s, 'LayerElementUV', [P.I(1)], () => {
+            node(s, 'Version', [P.I(101)]); node(s, 'Name', [P.S('LightMapUV')]);
+            node(s, 'MappingInformationType', [P.S('ByPolygonVertex')]); node(s, 'ReferenceInformationType', [P.S('IndexToDirect')]);
+            node(s, 'UV', [P.d(Array.from(mesh.uvs2))]);
+            node(s, 'UVIndex', [P.i(Array.from(mesh.indices))]);
+          });
+        }
+        const hasColor = mesh.colors && mesh.colors.length === nv * 4;
+        if (hasColor) {
+          node(s, 'LayerElementColor', [P.I(0)], () => {
+            node(s, 'Version', [P.I(101)]); node(s, 'Name', [P.S('Col')]);
+            node(s, 'MappingInformationType', [P.S('ByPolygonVertex')]); node(s, 'ReferenceInformationType', [P.S('IndexToDirect')]);
+            node(s, 'Colors', [P.d(Array.from(mesh.colors))]);
+            node(s, 'ColorIndex', [P.i(Array.from(mesh.indices))]);
+          });
+        }
         const perTri = mesh.triMaterial && mesh.triMaterial.length === tris;
         const anyMat = geomUsersMaterials(g);
         if (anyMat) {
@@ -368,9 +388,16 @@ export function writeFbx(scene, opts = {}) {
           node(s, 'Version', [P.I(100)]);
           const el = (type) => node(s, 'LayerElement', [], () => { node(s, 'Type', [P.S(type)]); node(s, 'TypedIndex', [P.I(0)]); });
           if (g.nor) el('LayerElementNormal');
+          if (hasColor) el('LayerElementColor');
           if (hasUv) el('LayerElementUV');
           if (anyMat) el('LayerElementMaterial');
         });
+        if (hasUv2) {
+          node(s, 'Layer', [P.I(1)], () => {
+            node(s, 'Version', [P.I(100)]);
+            node(s, 'LayerElement', [], () => { node(s, 'Type', [P.S('LayerElementUV')]); node(s, 'TypedIndex', [P.I(1)]); });
+          });
+        }
       });
     }
     nodes.forEach((nd, i) => {

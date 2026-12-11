@@ -62,6 +62,20 @@ A catchment sends out the rain averaged over its time of concentration, so a sto
 
 This does not model surcharge, backwater, storage in structures or flooding. A pipe whose routed peak is above its full capacity is listed, and its water is passed on as if it fitted. Use it to see timing and attenuation, not to size the pipe. It is a calculation aid: an engineer checks it.
 
+## Inlets and gutter spread (0.14, in the lab)
+
+Select a structure of a storm network and choose {{ui:Inlet}}: {{ui:Grate}}, {{ui:Curb opening}}, {{ui:Slotted drain}} or {{ui:Combined (curb opening and grate)}}. Set whether it is on a grade or in a sag (a low point), its sizes, the street's cross slope, grade and gutter n, optional depressed-gutter width and depth, and a clogging share.
+
+1. The water that arrives is the structure's own catchments (C × i × A) plus any bypass sent to it.
+2. Properties show how far the water spreads into the lane, the depth at the kerb, how much the inlet captures, how much runs on (the bypass) and the efficiency. Captured plus bypass is always the arriving flow.
+3. Name another structure under {{ui:Bypass goes to}} to send the bypass there; it adds to that structure's arriving flow. A link that would go round in a loop is refused. The pipe downstream is sized from what was captured.
+4. In a sag the inlet takes all of it, and the ponded depth and spread are shown with whether the weir or the orifice form ruled.
+5. Type a {{ui:Spread limit}} in the Drainage block: an inlet whose spread is wider is marked in the inlet table and on the plan (a ring with its spread; no kerb line is drawn).
+
+Method: gutter flow by the integrated Manning form (a uniform cross slope or a depressed gutter), then the equations of the federal urban drainage manual (HEC-22): a grate takes its frontal flow, reduced above the splash-over velocity, plus part of the side flow; a curb opening or slotted drain by its length for total interception; a combined inlet of equal lengths no more than its grate; in a sag a weir and an orifice form, the smaller ruling.
+
+Limits: the splash-over velocity is the value you type (the manual's curves for named grate kinds are not built in), the clear opening share of a grate is yours too, and a combined inlet in a sag adds its two parts. Clogging only lowers the capture. Inlet spacing is not worked out for you, and median and ditch inlets are not built: see [Not built yet](topic:not-built-yet). A network without inlets is worked out exactly as before. It is a calculation aid: an engineer checks it.
+
 ## Saved with the project
 
 Catchments and the storm settings are saved in the project file. They are not yet in the PDF plot, the DWG or DXF, or LandXML: see [Not built yet](topic:not-built-yet).

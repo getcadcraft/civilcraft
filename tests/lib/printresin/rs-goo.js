@@ -7,7 +7,8 @@
  *
  * SWITCHABLE CHOICES: the spec leaves two real forks open, so they are options, not fixed guesses (GOO.options; chosen per file in meta.options):
  *   byteOrder 'big' | 'little'  every int / short / float field and the RGB565 preview words        (default 'big')
- *   checksum  'negsum' | 'sum'  the image-data checksum: two's complement (negated) of the byte sum, or the plain byte sum, both mod 256   (default 'negsum')
+ *   checksum  'negsum' | 'sum' | 'inv'  the image-data checksum: two's complement (negated) of the byte sum, the plain byte sum, or 255 minus the byte sum, all mod 256   (default 'negsum')
+ *             FOUND 2026-12-10: a real .goo (converted by a third-party program) uses 'inv' on every layer; 'negsum' stays the default until the owner decides to switch it
  * The defaults rest on a SECONDARY, UNVERIFIED report: a web search turned up a commit message by the author of a third-party slicer saying real files are
  * big-endian with a negated-sum checksum. It is not from source we read and not checked by us; no real Elegoo printer has been tried. A tester flips the
  * options when the printer rejects a file. The UI shows labels from the add-on's lang file under `opt.<id>` and `opt.<id>.<value>`.
@@ -35,7 +36,7 @@ export const GOO = {
   id: 'goo', name: 'Elegoo GOO (.goo)', ext: 'goo', mime: 'application/octet-stream',
   options: [
     { id: 'byteOrder', values: ['big', 'little'], default: 'big' },
-    { id: 'checksum', values: ['negsum', 'sum'], default: 'negsum' },
+    { id: 'checksum', values: ['negsum', 'sum', 'inv'], default: 'negsum' },
   ],
 };
 
@@ -126,7 +127,7 @@ function preview(sliced, size, le) {
  * SPEC-GAP: the diff chunk's meaning for a run (does the step apply once, or to every pixel?) and its first-pixel start value are not stated, so the writer
  * does not use it; plain run chunks are always valid under the spec's table, at some cost in size on antialiased edges.
  * SPEC-GAP: the "8-bit checksum" has no formula. Over every byte after the 0x55 and before the checksum, modulo 256: 'sum' is the plain sum, 'negsum' its
- * two's complement (option `checksum`).
+ * two's complement, 'inv' its ones' complement (255 - sum) (option `checksum`).
  */
 function encodeImage(gray, checksum) {
   const out = [0x55];
@@ -149,7 +150,7 @@ function encodeImage(gray, checksum) {
     }
     i = j;
   }
-  out.push((checksum === 'sum' ? sum : -sum) & 0xff);                                     // the magic 0x55 is not in the sum
+  out.push((checksum === 'sum' ? sum : checksum === 'inv' ? 255 - sum : -sum) & 0xff);                                     // the magic 0x55 is not in the sum
   return Uint8Array.from(out);
 }
 

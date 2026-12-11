@@ -6,8 +6,11 @@
  * against the closed form to the faceting), the fillet follows a width change by the names of its edges, Shell opens the picked
  * top face (K.5), Chamfer with
  * nothing picked opens pick mode and builds a bevel, the history and the fillet's note say what the mesh kernel did.
+ * 0.14 MW.136: a fillet sized by Width from the panel (a box edge, a 30-60-90 wedge, a parameter, save as script, save and
+ * reload, an old radius fillet, faces at 175°, Width against Variable radius).
  *   node tools/partcraft-test/browser-fillet-mesh.mjs [--state <file>] [--out <dir>]
  */
+import fs from 'node:fs';
 import { startHarness, cliArgs } from './browser-harness.mjs';
 
 const { state, out } = cliArgs();
@@ -111,6 +114,140 @@ try {
   const wedge = 400 * Math.tan(5 * PI / 180) / 2 * 100;
   ok(Math.abs((100000 - s.volume) - wedge) < 1e-2 && (await pc(() => window.partcraft.regen.results.get(window.partcraft.part.features.at(-1).id).status)) === 'ok', `5° from the panel: ${wedge.toFixed(3)} mm³ taken off the 100 mm face (${(100000 - s.volume).toFixed(3)})`);
   await shot('fm-3-draft');
+  // ---------------------------------------------------------------- a fillet sized by its width (0.14 MW.136)
+  console.log('\n== fillet by width (MW.136)');
+  const S = await import('../../public_html/assets/apps/partcraft/dev/sketch.js');
+  const rad = (d) => d * PI / 180;
+  const settle = () => page.waitForTimeout(150);
+  const prism = (pts, extra) => {
+    const part = P.newPart('Width'), sk = S.newSketch();
+    const ids = pts.map(([x, y]) => S.addPoint(sk, x, y));
+    ids.forEach((id, i) => S.addLine(sk, id, ids[(i + 1) % ids.length]));
+    const s = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: sk });
+    P.addFeature(part, 'extrude', { sketch: s.id, depth: 20 });
+    return part;
+  };
+  const openPart = async (part) => { await pc((t) => window.partcraft.openText(t, 'Width.partcraft.json'), JSON.stringify(part)); await built(); await settle(); };
+  const uprights = () => pc(() => window.partcraft.regen.edges.filter((e) => e.type === 'line' && Math.abs(Math.abs(e.b[1] - e.a[1]) - 20) < 1e-6).map((e) => ({ faces: [...e.faces], at: [...e.at] })));
+  /** The distance straight across each round of the last fillet, from the built mesh (vertices on its cylinder, seen along the edge). */
+  const across = () => pc(() => {
+    const r = window.partcraft.regen, id = window.partcraft.part.features.findLast((f) => f.type === 'fillet').id;
+    return r.faces.map((f, fi) => [f, fi]).filter(([f]) => f.name?.startsWith(id + '.blend:')).sort(([a], [b]) => a.name.localeCompare(b.name)).map(([cyl, fi]) => {
+      const pos = r.mesh.positions, idx = r.mesh.indices, o = cyl.axis.o, pts = [];
+      for (let i = 0; i < idx.length / 3; i++) if (r.mesh.triFace[i] === fi) for (let q = 0; q < 3; q++) { const v = idx[i * 3 + q]; if (Math.abs(Math.hypot(pos[v * 3] - o[0], pos[v * 3 + 2] - o[2]) - cyl.r) < 1e-3) pts.push([pos[v * 3], pos[v * 3 + 2]]); }
+      let m = 0;
+      for (const a of pts) for (const b of pts) m = Math.max(m, Math.hypot(a[0] - b[0], a[1] - b[1]));
+      return m;
+    });
+  });
+  const listed = () => pc(() => [...document.querySelectorAll('.pc-right *')].filter((e) => !e.children.length && /^radius [\d.]+ mm$/.test(e.textContent.trim())).map((e) => e.textContent.trim()));
+  const sizeBy = page.locator('.pc-right select:has(option[value="width"]):has(option[value="radius"])');
+  const wIn = page.locator('.pc-right [data-param-key$=".w"]');
+  const lastFillet = () => pc(() => window.partcraft.part.features.findLast((f) => f.type === 'fillet'));
+  const result = () => pc(() => window.partcraft.regen.results.get(window.partcraft.part.features.findLast((f) => f.type === 'fillet').id));
+
+  // 1: box 40 × 30 × 20, one edge picked by a click, Fillet, Size by Width, 3
+  await openPart(prism([[0, 0], [40, 0], [40, 30], [0, 30]]));
+  await pc(() => window.partcraft.view.view('iso'));
+  await page.waitForTimeout(100);
+  const front = (await uprights()).find((e) => near(e.at[0], 0, 1e-4) && near(e.at[2], 0, 1e-4));
+  await clickEdge(front.at, false);
+  await tool('fillet');
+  await built(); await settle();
+  await sizeBy.selectOption('width');
+  await built(); await settle();
+  await wIn.fill('3'); await wIn.press('Enter');
+  await built(); await settle();
+  let a = await across(), list = await listed();
+  ok(a.length === 1 && near(a[0], 3, 1e-3) && (await result()).status === 'ok', `1: box edge by width 3: ${a[0]?.toFixed(5)} mm across the built round`);
+  ok(list.length === 1 && list[0] === 'radius 2.121 mm', `1: the panel says "${list[0]}"`);
+  ok(/W 3/.test(await page.textContent('.pc-tree')), '1: the history row reads W 3');
+  await shot('fm-w1-box');
+
+  // 2: a 30-60-90 wedge, the three upright edges in one fillet
+  const tri = prism([[0, 0], [60, 0], [0, 60 * Math.tan(rad(30))]]);
+  await openPart(tri);
+  const wf = P.addFeature(tri, 'fillet', { edges: await uprights(), r: 2 });
+  await openPart(tri);
+  await page.click(`.pc-tree [data-id="${wf.id}"]`);
+  await sizeBy.selectOption('width');
+  await built(); await settle();
+  await wIn.fill('3'); await wIn.press('Enter');
+  await built(); await settle();
+  a = await across(); list = await listed();
+  ok(a.length === 3 && a.every((x) => near(x, 3, 1e-3)), `2: wedge: each round measures ${a.map((x) => x.toFixed(5)).join(', ')} mm across`);
+  ok(list.length === 3 && new Set(list).size === 3 && ['radius 1.553 mm', 'radius 1.732 mm', 'radius 2.121 mm'].every((x) => list.includes(x)), `2: the panel lists ${list.join(' | ')}`);
+  await shot('fm-w2-wedge');
+
+  // 3: a parameter drives the width
+  await page.click('#pc-tab-params');
+  await page.fill('[data-new-name]', 'wide'); await page.fill('[data-new-expr]', '4'); await page.press('[data-new-expr]', 'Enter'); await settle();
+  await page.click('#pc-tab-props');
+  await wIn.fill('=wide'); await wIn.press('Enter');
+  await built(); await settle();
+  a = await across();
+  ok((await lastFillet()).w === 4 && a.every((x) => near(x, 4, 1e-3)), `3: =wide (4): rounds ${a.map((x) => x.toFixed(4)).join(', ')} mm`);
+  await page.click('#pc-tab-params');
+  const wv = '[data-params] tr[data-var="wide"] td:nth-child(2) input';
+  await page.fill(wv, '2.5'); await page.press(wv, 'Enter');
+  await built(); await settle();
+  a = await across();
+  ok((await lastFillet()).w === 2.5 && a.length === 3 && a.every((x) => near(x, 2.5, 1e-3)), `3: wide → 2.5: rounds ${a.map((x) => x.toFixed(4)).join(', ')} mm`);
+
+  // 6: save as script, open the script: the same part
+  const vol = (await stats()).volume;
+  const [dls] = await Promise.all([page.waitForEvent('download'), page.click('[data-script-save]')]);
+  const script = fs.readFileSync(await dls.path(), 'utf8');
+  ok(/\bby\b.*width/.test(script) && /w = wide/.test(script), '6: the script carries Size by Width and w = wide');
+  // 5: save, reload the page, open the saved file
+  await page.click('#pc-tab-props');
+  const [dlp] = await Promise.all([page.waitForEvent('download'), page.click('.pc-tools [data-cmd="save"]')]);
+  const saved = fs.readFileSync(await dlp.path(), 'utf8');
+  await h.open();
+  await openPart(prism([[0, 0], [10, 0], [10, 10]]));
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), (async () => { await page.click('#pc-tab-params'); await page.click('[data-script-open]'); })()]);
+  await fc.setFiles({ name: 'wedge.pcscript', mimeType: 'text/plain', buffer: Buffer.from(script) });
+  await page.waitForFunction(() => window.partcraft.part.features.some((f) => f.by === 'width'));
+  await built(); await settle();
+  ok(near((await stats()).volume, vol, 1e-6), `6: the script builds the same part (${(await stats()).volume.toFixed(4)})`);
+  await openPart(JSON.parse(saved));
+  const back = await lastFillet();
+  a = await across();
+  ok(JSON.parse(saved).version === 9 && back.by === 'width' && back.w === 2.5 && a.every((x) => near(x, 2.5, 1e-3)) && near((await stats()).volume, vol, 1e-6), `5: reloaded: version ${JSON.parse(saved).version}, Width ${back.w}`);
+  const old = prism([[0, 0], [40, 0], [40, 30], [0, 30]]);
+  await openPart(old);
+  P.addFeature(old, 'fillet', { edges: [(await uprights())[0]], r: 2 });
+  await openPart(JSON.parse(P.toJSON(old)));
+  const of2 = await lastFillet();
+  await page.click('#pc-tab-props');
+  await page.click(`.pc-tree [data-id="${of2.id}"]`);
+  ok(of2.by === undefined && of2.r === 2 && (await result()).status === 'ok' && (await sizeBy.inputValue()) === 'radius' && (await listed()).length === 0 && /R2/.test(await page.textContent('.pc-tree')), '5: a radius fillet in a version 2 file opens unchanged');
+
+  // 4: faces at 175°
+  const flat = prism([[0, 0], [40, 0], [40, 20], [20, 20 + 20 * Math.tan(rad(2.5))], [0, 20]]);
+  await openPart(flat);
+  const v0 = (await stats()).volume;
+  const ridge = (await uprights()).find((e) => near(e.at[0], 20, 1e-4));
+  const ff = P.addFeature(flat, 'fillet', { edges: [ridge], r: 2 });
+  await openPart(flat);
+  await page.click(`.pc-tree [data-id="${ff.id}"]`);
+  await sizeBy.selectOption('width');
+  await built(); await settle();
+  const bad = await result();
+  const said = await h.statusText();
+  ok(bad.status === 'error' && /nearly in one plane/.test(bad.message) && /nearly in one plane/.test(said) && near((await stats()).volume, v0, 1e-6), `4: 175°: "${said.trim()}"; the part still builds (${v0.toFixed(3)})`);
+  await shot('fm-w4-flat');
+  // Variable radius and Width exclude each other
+  const variable = page.getByRole('checkbox', { name: /Variable radius/ });
+  await variable.check();
+  await built(); await settle();
+  let ex = await lastFillet();
+  ok(typeof ex.r2 === 'number' && ex.by === undefined && ex.w === undefined && (await sizeBy.inputValue()) === 'radius', 'ticking Variable radius switches Width off');
+  await sizeBy.selectOption('width');
+  await built(); await settle();
+  ex = await lastFillet();
+  ok(ex.by === 'width' && ex.r2 === undefined && !(await variable.isChecked()), 'choosing Width switches Variable radius off');
+
   ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : ''));
 } catch (err) { await h.failed(err); }
 await h.finish();

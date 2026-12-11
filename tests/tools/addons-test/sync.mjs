@@ -3,10 +3,10 @@
 /**
  * sync.mjs — copy the canonical add-on trust module into every app build (0.4 part 2, A.8; session addons).
  *
- *   node tools/addons-test/sync.mjs           copy public_html/assets/js/addons-trust.js → <app>/dev/addons/trust.js
+ *   node tools/addons-test/sync.mjs           copy public_html/assets/scripts/addons-trust.js → <app>/dev/addons/trust.js
  *   node tools/addons-test/sync.mjs --check   exit 1 when a copy differs or is missing
  *
- * Also (AC.23): public_html/assets/js/addons-tool-hub.js → <app>/dev/addons/tool-hub.js for the apps that offer assistant tools from
+ * Also (AC.23): public_html/assets/scripts/addons-tool-hub.js → <app>/dev/addons/tool-hub.js for the apps that offer assistant tools from
  * add-ons (BimCraft, CadCraft): one implementation of the grants, the tool registry and api.tools.
  *
  * Only builds that carry the loader (dev/addons.js) get a copy. Never edit a copy: change the canonical file and run this.
@@ -16,7 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SRC = path.join(ROOT, 'public_html/assets/js/addons-trust.js');
+const SRC = path.join(ROOT, 'public_html/assets/scripts/addons-trust.js');
 const APPS = path.join(ROOT, 'public_html/assets/apps');
 const check = process.argv.includes('--check');
 const want = fs.readFileSync(SRC);
@@ -35,7 +35,7 @@ for (const app of fs.readdirSync(APPS).sort()) {
   console.log('copied: ' + path.relative(ROOT, dst));
   wrote++;
 }
-const HUB_SRC = path.join(ROOT, 'public_html/assets/js/addons-tool-hub.js');
+const HUB_SRC = path.join(ROOT, 'public_html/assets/scripts/addons-tool-hub.js');
 const HUB_APPS = ['bimcraft', 'cadcraft'];
 const wantHub = fs.readFileSync(HUB_SRC);
 for (const app of HUB_APPS) {

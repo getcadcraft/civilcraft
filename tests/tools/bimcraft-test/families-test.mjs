@@ -77,9 +77,9 @@ export async function familiesMode({ APP, ROOT, WebIFC, IfcModel, quiet, args })
       const same = got.length === ref.length && ref.every((p, i) => p.box.every((x, j) => x === got[i].box[j]) && p.style === got[i].style);
       if (!same) { diff++; if (!first) first = type.key + ' ' + face + ' ' + W + '×' + H + ' t ' + t; }
     }
-    ok(cases === 324 && diff === 0, 'all 18 kinds × both faces × 3 sizes × 3 wall thicknesses: the same boxes, in the same order, the same colours (exact floats)', diff + ' differ, first ' + first);
+    ok(cases === 414 && diff === 0, 'all 23 kinds × both faces × 3 sizes × 3 wall thicknesses: the same boxes, in the same order, the same colours (exact floats)', diff + ' differ, first ' + first);
     const all = FS.STARTER_KEYS.map((k) => FM.readFamily(FS.starterRecipe(k)));
-    ok(all.length === 32 && all.every((r) => r.ok), '32 starter families (18 doors and windows, 8 furniture, 6 plumbing fixtures) pass the untrusted reader', JSON.stringify(all.find((r) => !r.ok)?.errors));
+    ok(all.length === 37 && all.every((r) => r.ok), '37 starter families (23 doors and windows, 8 furniture, 6 plumbing fixtures) pass the untrusted reader', JSON.stringify(all.find((r) => !r.ok)?.errors));
   }
 
   // ============================================================================================ the recipe reader and evaluator
@@ -206,7 +206,7 @@ export async function familiesMode({ APP, ROOT, WebIFC, IfcModel, quiet, args })
     const nSingle = FO.readFamilies(B.w()).find((f) => f.key === 'door-single').sizes.length;
     ok(FO.readFamilies(B.w()).find((f) => f.key === 'fam-office01').sizes.length === nSingle, 'the copy has the same sizes (' + nSingle + ')');
     const doors = FO.openingFamilies(B.w(), 'door');
-    ok(doors.length === 10 && doors.at(-1).key === 'fam-office01', 'the Door tool offers the 9 starter kinds, then Office door');
+    ok(doors.length === 13 && doors.at(-1).key === 'fam-office01', 'the Door tool offers the 12 starter kinds, then Office door');
     // place one, then edit the recipe
     const w0 = OPS.snapshotModel(ed).walls[0].guid;
     ed.modelChange(OPS.placeOpening({ wall: w0, family: 'fam-office01', offset: 6500, width: 36 * IN, height: 80 * IN }));

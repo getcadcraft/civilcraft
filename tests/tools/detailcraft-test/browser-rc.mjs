@@ -148,7 +148,8 @@ try {
   await page.click('[data-rc-close]'); await settle();
 
   // ---- IFC out, and File › Import IFC of it ----
-  const ifc = await download(() => dc(() => window.detailcraft.act('ifc')));
+  // 0.11 IFC43.2: the export asks for the IFC version first (export-ui.js pickIfcSchema); act() waits for the answer, so it is not awaited here
+  const ifc = await download(async () => { await dc(() => { window.detailcraft.act('ifc'); }); await page.click('dialog[open] [data-key="IFC4"]'); });
   const ifcText = fs.readFileSync(ifc, 'utf8');
   const nBars = await dc(() => window.detailcraft.rcBuild.items.reduce((s2, i) => s2 + i.res.groups.reduce((t2, g) => t2 + g.count, 0), 0));
   ok((ifcText.match(/IFCREINFORCINGBAR\(/g) || []).length === nBars && /IFCSLAB\(/.test(ifcText) && /IFCWALL\(/.test(ifcText), 'IFC export: ' + nBars + ' IfcReinforcingBar, IfcSlab, IfcWall');

@@ -22,14 +22,14 @@ export function mountOwnSpec({ t, el, host, getSpecId, setSpecId, onChange }) {
   const curRaw = () => listOwn().find((r) => r && r.id === getSpecId()) || null;
   const say = (text, cls = '') => { note.className = 'dome-note' + (cls ? ' ' + cls : ''); note.textContent = text; };
 
-  const nameIn = el('input', { type: 'text', maxlength: 120, 'data-dome-own': 'name' });
-  const fromSel = el('select', { 'data-dome-own': 'from' });
+  const nameIn = el('input', { class: 'field-cc',  type: 'text', maxlength: 120, 'data-dome-own': 'name' });
+  const fromSel = el('select', { class: 'field-cc',  'data-dome-own': 'from' });
   const fillFrom = () => {
     const keep = fromSel.value;
     fromSel.replaceChildren(el('option', { value: '' }, t('dome.own.from.empty')), ...registeredSpecs().map((s) => el('option', { value: s.id }, s.name)));
     if ([...fromSel.options].some((o) => o.value === keep)) fromSel.value = keep;
   };
-  const make = el('button', { type: 'button', 'data-dome-own': 'make', onclick: () => {
+  const make = el('button', { type: 'button', className: 'btn-plot btn-xs-cc', 'data-dome-own': 'make', onclick: () => {
     const name = nameIn.value.trim();
     if (!name) { say(t('dome.own.limit'), 'dome-warn'); return; }
     const src = registeredSpecs().find((s) => s.id === fromSel.value);
@@ -55,7 +55,7 @@ export function mountOwnSpec({ t, el, host, getSpecId, setSpecId, onChange }) {
     host.download((raw.id || 'spec') + '.json', toFile(raw), 'application/json');
     say(t('dome.own.saved'));
   } }, t('dome.own.save'));
-  const remove = el('button', { type: 'button', 'data-dome-own': 'remove', onclick: () => {
+  const remove = el('button', { type: 'button', className: 'btn-line btn-danger', 'data-dome-own': 'remove', onclick: () => {
     const raw = curRaw();
     if (!raw) return;
     removeOwn(raw.id); persist(); setSpecId('');

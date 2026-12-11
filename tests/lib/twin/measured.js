@@ -232,7 +232,7 @@ export function compareMeasured({ text, layout, flow, from, to, source = null, s
   return { ok: true, rows: compareLine(measured, simulated), measured, simulated, window: { from: f, to: tp, t0, t1, origin }, usedArrivals, notes, points: m.points, parts: m.parts };
 }
 
-const q = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s)) s = "'" + s; return /[",;\n\r\t]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const q = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",;\n\r\t]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 const r4 = (x) => (x === null || x === undefined ? '' : Math.round(x * 1e4) / 1e4);
 export function compareCsv(rows) {
   return ['measure,point,unit,measured,simulated,difference,difference_percent_of_measured', ...rows.map((r) => [r.measure, r.point || '', r.unit, r4(r.measured), r4(r.simulated), r4(r.diff), r4(r.pct)].map(q).join(','))].join('\n') + '\n';

@@ -7,6 +7,7 @@
  */
 import { pointPrimDist, primBox, pointInPoly } from './geom.js';
 import { problem } from './board.js';
+import { connectivity } from './drc.js';
 import { msg as say } from './messages.js';
 
 class Heap { // min-heap on f with parallel arrays
@@ -16,7 +17,8 @@ class Heap { // min-heap on f with parallel arrays
   get size() { return this.f.length; }
 }
 
-/** route(board, opts) adds tracks and vias to the board. opts: pitch, passes, viaCost, skipNets[], nets[] (only these), expansionBudget. */
+/** route(board, opts) adds tracks and vias to the board. opts: pitch, passes, viaCost, skipNets[], nets[] (only these), expansionBudget,
+ *  keep (copper already on the board counts: a net it joins is left alone, and pads it joins are not joined again). */
 export function route(board, opts = {}) {
   const R = board.rules, problems = [], t0 = Date.now();
   const pitch = opts.pitch || (R.trackWidth + R.clearance) / 2, viaCost = opts.viaCost ?? 14, budget = opts.expansionBudget || 3e6, passes = opts.passes || 3, L = board.layers.length;
@@ -46,6 +48,9 @@ export function route(board, opts = {}) {
   const byNet = new Map(); for (const p of pads) if (p.net) { if (!byNet.has(p.net)) byNet.set(p.net, []); byNet.get(p.net).push(p); }
   const skip = new Set(opts.skipNets || []);
   for (const z of board.zones) { const ps = byNet.get(z.net); if (ps && ps.every((p) => p.layers.includes(z.layer) && pointInPoly([p.pad.x, p.pad.y], z.poly))) skip.add(z.net); }
+  // keep: which pads the copper on the board already joins (the island each belongs to)
+  const island = new Map();
+  if (opts.keep) { const cn = connectivity(board, items.slice()); cn.items.forEach((it, i) => { if (it.kind === 'pad') island.set(it.id, cn.find(i)); }); for (const [n, ps] of byNet) if (ps.length > 1 && ps.every((p) => island.get(p.id) === island.get(ps[0].id))) skip.add(n); }
   let todo = [...byNet.entries()].filter(([n, ps]) => ps.length > 1 && !skip.has(n) && (!opts.nets || opts.nets.includes(n)));
   const span = (ps) => { const b = ps.reduce((a, p) => [Math.min(a[0], p.pad.x), Math.min(a[1], p.pad.y), Math.max(a[2], p.pad.x), Math.max(a[3], p.pad.y)], [Infinity, Infinity, -Infinity, -Infinity]); return (b[2] - b[0]) + (b[3] - b[1]); };
   todo.sort((a, b) => span(a[1]) - span(b[1]));
@@ -81,6 +86,8 @@ export function route(board, opts = {}) {
     if (noAcc) return { ok: false, code: 'no-access', pad: noAcc.p.id };
     const inTree = [acc[0]]; const rest = acc.slice(1);
     for (const [li, x, y] of acc[0].cells) tree[li * N + y * Wc + x] = 1;
+    const joinIsland = (a) => { if (!island.size) return; for (let i = rest.length - 1; i >= 0; i--) if (island.get(rest[i].p.id) === island.get(a.p.id)) { const q = rest.splice(i, 1)[0]; for (const [li, x, y] of q.cells) tree[li * N + y * Wc + x] = 1; inTree.push(q); } };
+    joinIsland(acc[0]);
     const made = [], madeVias = [];
     while (rest.length) {
       // nearest unconnected pad to any connected pad
@@ -101,7 +108,7 @@ export function route(board, opts = {}) {
       for (const [li, x, y] of path) tree[li * N + y * Wc + x] = 1;
       for (const [li, x, y] of tgt.cells) tree[li * N + y * Wc + x] = 1;
       for (const v of madeVias.splice(0)) { board.addVia(net, v[0], v[1]); }
-      inTree.push(tgt);
+      inTree.push(tgt); joinIsland(tgt);
     }
     // claim this net's new copper in the rasters
     for (let ti = initial.tracks; ti < board.tracks.length; ti++) { const t = board.tracks[ti]; if (t.net !== net) continue; for (let k = 0; k + 1 < t.pts.length; k++) rasterNetItem(net, 'track', { k: 'cap', a: t.pts[k], b: t.pts[k + 1], r: t.width / 2 }, [t.layer], t.width); }

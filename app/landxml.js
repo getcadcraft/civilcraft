@@ -161,8 +161,8 @@ export function writeLandXmlChunks({ name = 'CivilCraft project', units = 'ft', 
       }
       L.push('      </CoordGeom>');
       if (a.cant?.plan) { const cx = cantXml({ name: a.name, plan: a.cant.plan, rail: a.cant.rail, units, speed: a.cant.speed, alignment: al }); if (cx) L.push(cx); }   // CV.1 2026-11-12: a railway's cant (the schema's place: after CoordGeom)
-      const eg = a.eg, fg = a.profile;
-      if ((eg && eg.pts?.length) || fg?.profile?.pvis?.length) {
+      const eg = a.eg, fg0 = a.profile;
+      if ((eg && eg.pts?.length) || fg0?.profile?.pvis?.length || (a.profiles || []).some((q) => q.profile?.pvis?.length)) {
         L.push(`      <Profile name="${esc(a.name)}">`);
         if (eg && eg.pts?.length) {
           // runs of stations with elevations (gaps where the alignment leaves the surface start a new list)
@@ -172,7 +172,7 @@ export function writeLandXmlChunks({ name = 'CivilCraft project', units = 'ft', 
           if (cur.length) runs.push(cur);
           for (const r of runs) if (r.length >= 2) L.push(`        <ProfSurf name="${esc(eg.name)}"><PntList2D>${r.map((p) => num(p.sta, 4) + ' ' + num(p.z, 4)).join(' ')}</PntList2D></ProfSurf>`);
         }
-        if (fg?.profile?.pvis?.length) {
+        for (const fg of (a.profiles && a.profiles.length ? a.profiles : fg0 ? [fg0] : [])) if (fg?.profile?.pvis?.length) {   // 0.13 FX.846: every profile of the alignment, the active one first
           L.push(`        <ProfAlign name="${esc(fg.name)}">`);
           const circAt = new Map();   // 0.11 PERF.76: the first true-circle curve at each PVI, found once
           for (const q of fg.profile.curves || []) if (q.circ && !circAt.has(q.i)) circAt.set(q.i, q);

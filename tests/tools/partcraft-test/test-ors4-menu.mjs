@@ -41,10 +41,10 @@ for (const a of ['bimcraft', 'takeoffcraft', 'detailcraft']) {
 }
 
 // ---- the Simple layouts: File first
-const F = await import(pathToFileURL(path.join(REPO, 'public_html/assets/js/app-workspace-format.js')).href);
-const T = await import(pathToFileURL(path.join(REPO, 'public_html/assets/js/app-workspace-tools.js')).href);
+const F = await import(pathToFileURL(path.join(REPO, 'public_html/assets/scripts/app-workspace-format.js')).href);
+const T = await import(pathToFileURL(path.join(REPO, 'public_html/assets/scripts/app-workspace-tools.js')).href);
 // Simple is one file for every app since 2026-12-03: a tool list per app under toolbox.tools.byApp
-{ const byApp = F.importLayout(read('public_html/assets/workspaces/simple.ccworkspace.json')).layout.blocks.find((b) => b.block === 'toolbox').tools.byApp;
+{ const byApp = F.importLayout(read('public_html/assets/layouts/simple.ccworkspace.json')).layout.blocks.find((b) => b.block === 'toolbox').tools.byApp;
   ok(Object.keys(byApp).length === 8, 'simple: a tool list for each of the eight apps');
   for (const [a, list] of Object.entries(byApp)) {
     const g = list.groups[0];
@@ -58,7 +58,7 @@ const base = [{ id: 'a', tools: ['x'] }, { id: 'ws', tools: ['w'] }, { id: 'b', 
 ok(T.shapeToolbox(base, spec).map((g) => g.id).join() === 'a,b', 'without follow a layout holds its own groups only, as before');
 const followed = base.map((g) => (g.id === 'ws' ? { ...g, follow: 'a' } : g.id === 'own' ? { ...g, follow: true } : g));
 ok(T.shapeToolbox(followed, spec).map((g) => g.id).join() === 'a,ws,b,own', 'follow: after the group it names, else at the end');
-const eng = read('public_html/assets/js/app-workspace.js');
+const eng = read('public_html/assets/scripts/app-workspace.js');
 ok(/toolboxData\('toolbox'\)\.filter\(\(g\) => !g\.away\)/.test(eng) && /toolboxData\('toolrows'\)\.filter\(\(g\) => !g\.away\)/.test(eng), 'toolbox and tool rows leave away groups out');
 // released builds share the engine: none of their adapters may set a new field, so the engine does for them what it did before
 let n = 0;

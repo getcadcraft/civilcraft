@@ -47,6 +47,7 @@
  *   [{ g, p }]); `editGis(label, (features, s) => features)` is one undo step that keeps the Map it replaced.
  */
 
+import { cleanProfileKeys, profilesOf } from './profiles.js';   // 0.13 FX.846
 import { cleanBlk } from './block-points.js';
 import { cleanPc, resolveCtl } from './point-controls.js';   // 0.13 WB.10: template point controls
 import { STANDARDS } from './roadstd/roadstd.js';   // 0.12 FX.367
@@ -54,18 +55,20 @@ import { cleanText, pointRow as readPointRow } from './project-rows.js';   // 0.
 import { buildSurface, surfaceFromFaces, pointInPoly } from './tin.js';
 import { gridSurface, METHODS as GRID_METHODS } from './gridding.js';   // 0.9 D9.6: choose the contouring method
 import { smoothContours, LEVELS as SMOOTH_LEVELS } from './contour-smooth.js';   // 0.9.1: contour smoothing (display.smooth 'light' | 'strong'; absent = none)
+import { buildEdited, cleanEdits, editTin } from './surface-edit.js';   // 0.13.1 s-2582: boundary and TIN edits kept in surface.edits
 import { buildGround } from './ground-surface.js';   // 0.8 SU.911: contour terrain (flat triangles fixed when surface.flatFix > 0)
 import { buildAlignment, TRANSITIONS } from './alignment.js';
 import { buildProfile, sampleSurface } from './profile.js';
 import { gradedSurface, gridVolume } from './grading.js';
 import { sectionBands, bandSegments } from './model-cut.js';
 import { ttShapes, cleanShapes, makeRegion, regionHas } from './terrain-regions.js';   // 0.13 FX.779   // 0.12 #2116: terrain template layers in the cross sections
-import { cleanMerge, sortItems, clipsFor, clipPatch, owned, visibleRuns } from './surface-merge.js';   // 0.12 #2167: merge order, clip boundaries, who owns which ground
+import { cleanMerge, sortItems, clipsFor, clipPatch, clipBreaklines, owned, visibleRuns } from './surface-merge.js';   // 0.12 #2167: merge order, clip boundaries, who owns which ground
 import { cleanTerrain, installTerrains } from './terrains.js';
 import { installTerrainObjects } from './terrain-objects.js';   // 0.13 FX.778
 import { cleanFeatureTemplate, installFeatureTemplates, MAX_FT } from './feature-templates.js';   // 0.13 FX.779: feature templates
 import { cleanOffsetAlignment, installOffsetAlignments, MAX_OA } from './offset-alignment.js';   // 0.13 WB.11: offset alignments (a station / offset table off a parent alignment)
 import { cleanGroup, installFeatureGroups, MAX_GROUPS } from './feature-groups.js';   // 0.13 FX.777: feature groups
+import { cleanVolList, installSurfaceVolume } from './surface-volume.js';   // MW.284: volume between two surfaces
 import { cleanExtraList, installExtraSurfaces } from './extra-surfaces.js';   // civilcraft#6: more than one TIN surface
 import { cleanFilter, MAX_FILTERS } from './terrain-filters.js';   // 0.12 CV.6: saved filters for terrains   // 0.12 SU.2115: proposed terrains built from feature lines
 import { cleanRange } from './design-points.js';   // 0.12 CV.7
@@ -82,10 +85,12 @@ import { cleanSampling, buildSections } from './sections.js';   // 0.4 V13: samp
 import { cleanSuper } from './superelev.js';   // 0.4 V18
 import { cleanRail, cantPlan, cantAt as cantAtPlan, baseOf as railBaseOf, kmh as railKmh } from './rail.js';   // 0.7.1 71.26: railway alignments and tracks
 import { cleanCatchment, cleanHydro } from './hydro.js';
+import { cleanInlet, bypassLoop } from './inlet.js';   // 0.14 MW.430
 import { cleanRuleset, MAX_RULESETS } from './rulesets.js';   // 0.11 SU.1937b   // 0.4 V19/V20
 import { cleanSewer, cleanSewLoad } from './sewer.js';   // 0.6 LC.16 S1
 import { cleanType, MAX_TYPES } from './structs.js';   // 0.6 WL.27: structure types
 import { cleanSwept, simulate, envelope, alignmentPath } from './swept.js';   // 0.6 WL.28: swept paths
+import { alignmentLine, offsetLine, targetIds } from './target-lines.js';   // 0.13.2 #2598
 import { cleanFeature, featureBreaklines, featureItem, breaklineItem, flatten as flattenFeature } from './featureline.js';   // 0.4 V14: feature lines
 import { cleanParcel } from './parcels.js';   // 0.4 V21
 import { cleanBook as cleanLandBook, bookEmpty as landBookEmpty } from './landbook.js';   // 0.11 LR.3: the land book (a copy of lib/landrecords/clean.js; the Land records add-on)
@@ -100,6 +105,7 @@ import { cleanIssues } from './issues.js';
 import { cleanUtilities } from './utilnet.js';   // 0.10 SU.1810   // 0.10 CV.1
 import { cleanParking } from './parking-apply.js';   // 0.10 SU.1815: parking lots
 import { clean as cleanFence } from './fence/index.js';   // 0.10 SU.1814b: fences
+import { cleanErosion, cleanErosionKind, cleanErosionPlace, MAX_MEASURES, MAX_KINDS } from './erosion.js';   // 0.14 MW.139: erosion and sediment control measures
 import { cleanSiteRefs } from './sitelink-civil.js';   // 0.13 FX.720: BimCraft's outlines kept in the file
 import { cleanWater } from './water.js';
 import { trackChecks, curvatureAt } from './rail-checks.js';   // CV.1 2026-11-12: grade, vertical curves, short elements, deficiency rate
@@ -147,7 +153,7 @@ export function blocksFromColumns(c, pts) {
 }
 /** How the state is cut into chunks (lib/history): display settings and the TIN stay out of the history (they are not undo steps); the lists of objects with an id are one chunk per object. */
 export const HISTORY_SPEC = Object.freeze({
-  arrays: { surfaces: 'id', terrains: 'id', featureGroups: 'id', featureTemplates: 'id', offsetAlignments: 'id', alignments: 'id', pads: 'id', features: 'id',parcels: 'id', masses: 'id', zoning: 'id', ponds: 'id', rivers: 'id', swept: 'id', templates: 'id', terrainTemplates: 'id', issues: 'id', parking: 'id', fences: 'id', siteRefs: 'id', sectionLines: 'id', progress: 'id', labels: 'id' },
+  arrays: { surfaces: 'id', volSurfaces: 'id', terrains: 'id', featureGroups: 'id', featureTemplates: 'id', offsetAlignments: 'id', alignments: 'id', pads: 'id', features: 'id',parcels: 'id', masses: 'id', zoning: 'id', ponds: 'id', rivers: 'id', swept: 'id', templates: 'id', terrainTemplates: 'id', issues: 'id', parking: 'id', fences: 'id', erosion: 'id', erosionKinds: 'id', siteRefs: 'id', sectionLines: 'id', progress: 'id', labels: 'id' },
   view: (s) => { const { display, ...rest } = s; const { tin, ...surf } = s.surface; return { ...rest, surface: surf }; },
   revive: (key, v, state) => (key === 'k:surface' ? { ...v, tin: state.surface ? state.surface.tin : null } : v),
 });
@@ -565,6 +571,8 @@ export class Project {
   undo() { return this.step(this.undoStack, this.redoStack, 'undo'); }
   redo() { return this.step(this.redoStack, this.undoStack, 'redo'); }
   touch(kind) { this.version++; this.emit(kind); }
+  /** 0.13.2 #2564: throw away every derived result (the graded surface, sections, volumes) and tell the listeners: the next look builds them again from the model. Changes nothing in the file and is no undo step. */
+  rebuildDerived() { this.cache.clear(); this.emit('rebuild'); }
   nextId(prefix) { const n = nextNumber(this.state.seq || 1, this); this.state.seq = n + 1; return prefix + n; }   // 0.11 DC.27: past its tag's last number, a new tag
   /** 0.11 DC.27: a file was opened: this session hands out its new ids from a random tag of its own (history/ids.js), so two people
    *  adding to the same project do not make the same id. `seq` is the next number (every module that takes one, nextId or
@@ -655,7 +663,7 @@ export class Project {
     }
     return out;
   }
-  surfaceDeps() { const A = this.groundAreas(), { tin, ...s } = this.state.surface; return (A.length ? JSON.stringify(A) + '#' : '') + this.pointsVersion + '|' + (tin ? tin.pts.length + ':' + tin.faces.length : '') + '|' + JSON.stringify(s) + '|' + JSON.stringify((this.state.features || []).filter((f) => f.use === 'eg')) + '|' + this.state.units + this.refGroundDeps(); }
+  surfaceDeps() { const A = this.groundAreas(), { tin, ...s } = this.state.surface; return (A.length ? JSON.stringify(A) + '#' : '') + this.pointsVersion + '|' + (tin ? tin.pts.length + ':' + tin.faces.length : '') + '|' + JSON.stringify(s) + '|' + JSON.stringify((this.state.features || []).filter((f) => f.use === 'eg')) + '|' + this.state.units + this.refGroundDeps() + this.existingTerrainDeps(); }
   /** 0.13 FX.803: this file has ground of its own (points, breaklines, a TIN or ground feature lines), so a referenced ground does not stand in for it. */
   egHasOwn() { const s = this.state.surface; return !!(s.tin || this._pts.length || s.breaklines.length || (this.state.features || []).some((f) => f.use === 'eg')); }
   /** 0.13 FX.803: the referenced ground's identity (it stands in for the ground when the file has none of its own); '' without one. */
@@ -710,29 +718,42 @@ export class Project {
   }
   eg() {
     const deps = this.surfaceDeps(), c = this.cache.get('eg');
-    if (c && c.deps !== deps && Project.bigEg && !this.state.surface.tin && !this.groundAreas().length && this._pts.length >= BIG_EG && this._noOffPage !== deps) {   // 0.11: a big rebuild runs off the page; the surface shown until then is the one before
+    if (c && c.deps !== deps && Project.bigEg && !this.state.surface.tin && !this.state.surface.edits?.length && !this.groundAreas().length && this._pts.length >= BIG_EG && this._noOffPage !== deps) {   // 0.11: a big rebuild runs off the page; the surface shown until then is the one before
       const r = Project.bigEg(this, deps, c.value.rebuilding ? c.value : c.value);
       if (r) { this._staleSurface = r.surface; return r; }
     }
     this._staleSurface = undefined;
-    return this.memo('eg', deps, () => {
+    return this.memo('eg', deps, () => this.withExistingTerrains((() => {   // 0.13 FX.845: the terrains with the use "Added to existing ground" are part of this surface
       const s = this.state.surface;
-      if (s.tin) return surfaceFromFaces(s.tin);
+      if (s.tin) return s.edits?.length ? editTin(surfaceFromFaces(s.tin), s.edits) : surfaceFromFaces(s.tin);   // 0.13.1 s-2582: a surface read from LandXML keeps its triangle edits too
       if (!this._pts.length && !s.breaklines.length && !(this.state.features || []).some((f) => f.use === 'eg')) {
         const rg = this.refGroundId();   // 0.13 FX.803: a file with no ground of its own cuts the ground it brought from a source file (extra-surfaces.js)
         return rg ? this.extraBuilt(rg) : { surface: null, report: { notes: [], errors: [] } };
       }
       const areas = this.groundAreas();   // 0.13 D9.6: areas with a method of their own (a clip carries it)
+      const keptEdits = (r) => { if (s.edits?.length && r?.report?.notes) r.report.notes.push(t('se.note.method')); return r; };   // 0.13.1 s-2582: the TIN edits are kept in the file, but only a TIN made from points and lines uses them
       const second = s.method === 'cokriging' || areas.some((a) => a.method === 'cokriging');
       if (areas.length && s.flatFix > 0 && (!s.method || s.method === 'tin')) { /* the flat fix is its own triangulation: no areas */ }
       else if (areas.length && (!s.method || s.method === 'tin')) {
         const base = buildSurface({ points: this.egPoints(), breaklines: this.egBreaklines(), boundary: s.boundary, maxEdge: Number(s.maxEdge) || 0 });
-        if (base.surface) return gridEg(s, second ? this.egPointsWithSecond() : this.egPoints(), this.egBreaklines(), s.boundary, areas, base.surface);
+        if (base.surface) return keptEdits(gridEg(s, second ? this.egPointsWithSecond() : this.egPoints(), this.egBreaklines(), s.boundary, areas, base.surface));
       }
-      if (s.method && s.method !== 'tin') return gridEg(s, second ? this.egPointsWithSecond() : this.egPoints(), this.egBreaklines(), s.boundary, areas);   // 0.9 D9.6 (0.13: cokriging also takes the second readings)
-      if (s.flatFix > 0) { const g = buildGround({ points: this.egPoints(), breaklines: this.egBreaklines(), boundary: s.boundary, maxEdge: Number(s.maxEdge) || 0, fixFlat: true, interval: s.flatFix }); return { surface: g.surface, report: g.report }; }   // 0.8 SU.911
+      if (s.method && s.method !== 'tin') return keptEdits(gridEg(s, second ? this.egPointsWithSecond() : this.egPoints(), this.egBreaklines(), s.boundary, areas));   // 0.9 D9.6 (0.13: cokriging also takes the second readings)
+      if (s.flatFix > 0) { const g = buildGround({ points: this.egPoints(), breaklines: this.egBreaklines(), boundary: s.boundary, maxEdge: Number(s.maxEdge) || 0, fixFlat: true, interval: s.flatFix }); return keptEdits({ surface: g.surface, report: g.report }); }   // 0.8 SU.911
+      if (s.edits?.length) return buildEdited({ points: this.egPoints(), breaklines: this.egBreaklines(), boundary: s.boundary, maxEdge: Number(s.maxEdge) || 0 }, s.edits);   // 0.13.1 s-2582: the TIN's edits (delete triangle / line, add / remove point, flip) are made again on every triangulation
       return buildSurface({ points: this.egPoints(), breaklines: this.egBreaklines(), boundary: s.boundary, maxEdge: Number(s.maxEdge) || 0 });
-    });
+    })()));
+  }
+  /** 0.13 FX.845: the ground base the proposed surface is graded into: its points and breaklines and the triangulation (a ground that is a TIN, or brought from another file, is graded as its triangles' points). */
+  groundBase(eg) {
+    const s = this.state.surface, asTin = !!s.tin || (!this.egHasOwn() && !!this.refGroundId());   // 0.13 FX.803: a ground brought from another file is a TIN, like a LandXML ground
+    const build = (input) => buildSurface({ ...input, boundary: asTin ? null : s.boundary, maxEdge: asTin ? 0 : Number(s.maxEdge) || 0 });
+    return asTin ? { basePts: eg.toFaces().pts, baseBl: [], build } : { basePts: this.egPoints(), baseBl: this.egBreaklines(), build };
+  }
+  withExistingTerrains(r) {
+    if (!this.existingTerrains().length) return r;
+    const base = r.surface ? this.groundBase(r.surface) : { basePts: this.egPoints(), baseBl: this.egBreaklines(), build: (input) => buildSurface({ ...input, boundary: this.state.surface.boundary, maxEdge: Number(this.state.surface.maxEdge) || 0 }) };
+    return this.layExistingTerrains(r, base.basePts, base.baseBl, base.build);
   }
   contours(surface = this.eg().surface, tag = 'eg') {
     const d = this.state.display;
@@ -752,6 +773,10 @@ export class Project {
   }
   designProfile(a) { return this.memo('fg:' + a.id, JSON.stringify(a.pvis), () => buildProfile(a.pvis || [])); }
   designProfileName(a) { return a.profName || t('cv.lx.design', { name: a.name }); }
+  /** 0.13 FX.846: every profile of the alignment, built: [{ id, name, color, active, pvis, profile }] in the order they were made (the active one is `a.pvis`, see profiles.js). */
+  profileSet(a) {
+    return this.memo('pfs:' + a.id, JSON.stringify([a.pvis, a.profId, a.profName, a.profColor, a.profiles]), () => profilesOf(a, t('prof.default')).map((q) => ({ ...q, profile: q.active ? this.designProfile(a) : buildProfile(q.pvis || []) })));
+  }
 
   padsDeps(tag = 'fg') { return tag === 'eg' ? '' : this.gradeDeps(); }
   /** What the graded surface depends on besides the existing ground: pads, and alignments with a corridor on. */
@@ -760,7 +785,7 @@ export class Project {
     // 0.6 WL.25: a corridor that targets a feature line depends on that line, whatever its use (0.9: template targets too)
     const tf = new Set(this.corridorEntries().flatMap((e) => allTargets(e.c)).filter((g) => g.from.kind === 'feature').map((g) => g.from.id));
     const tpl = on.some((a) => [a.corridor, ...(a.corridors || [])].some((c) => c?.regions)) ? this.state.templates || [] : [];   // 0.9 SU.1110
-    const pcd = this.pointControlDeps(on);   // 0.13 WB.10
+    const pcd = this.pointControlDeps(on) + this.targetLineDeps();   // 0.13 WB.10 + 0.13.2 #2598
     return JSON.stringify([this.state.pads, on, (this.state.features || []).filter((f) => f.use === 'design' || tf.has(f.id)), tpl, this.state.geo?.junctions?.map((g) => [g.centre, g.radius])]) + lsGradeDeps(this.state.landscape) + this.mergeDeps() + this.terrainDeps() + this.groupDeps() + this.featureTemplateDeps() + (this.state.proposedFrom || '') + pcd;   // 0.7 LD.3
   }
   /** 0.13 WB.10: what the graded surface depends on through point controls: the offset alignments and the alignments a control names (empty when no corridor uses a control). */
@@ -769,6 +794,22 @@ export class Project {
     for (const a of on) for (const c of [a.corridor, ...(a.corridors || [])]) for (const r of c?.regions || []) for (const sd of [r.L, r.R]) for (const u of [...sd.uses, sd.end]) for (const sp of Object.values(u?.ctl || {})) if (sp.a?.src) ids.add(sp.a.src);
     if (!ids.size) return '';
     return '|pc' + JSON.stringify([(this.state.offsetAlignments || []).filter((o) => ids.has(o.id) || [...ids].some((i) => i === o.parent)), this.state.alignments.filter((x) => ids.has(x.id) || (this.state.offsetAlignments || []).some((o) => ids.has(o.id) && o.parent === x.id)).map((x) => [x.id, x.pis, x.start, x.pvis])]);
+  }
+  /** 0.13.2 #2598: the alignments and offset alignments the corridors' targets name, as the graded surface depends on them (empty when none is a target). */
+  targetLineDeps() {
+    const ids = new Set();
+    for (const e of this.corridorEntries()) for (const i of targetIds(e.c)) ids.add(i);
+    if (!ids.size) return '';
+    const oas = (this.state.offsetAlignments || []).filter((o) => ids.has(o.id));
+    return '|tl' + JSON.stringify([oas, this.state.alignments.filter((x) => ids.has(x.id) || oas.some((o) => o.parent === x.id)).map((x) => [x.id, x.pis, x.start, x.pvis])]);
+  }
+  /** 0.13.2 #2598: the name of an alignment / offset alignment a target names, or null when it is gone. */
+  targetName(f) { const r = f.kind === 'offset' ? (this.state.offsetAlignments || []).find((x) => x.id === f.id) : this.state.alignments.find((x) => x.id === f.id); return r ? (r.name || r.id) : null; }
+  /** 0.13.2 #2598: a target's line when it is an alignment or an offset alignment: [{ x, y, z }] (z is NaN where it has no profile); null when it is gone or has errors. */
+  targetLine(f) {
+    if (f.kind === 'offset') { const r = (this.state.offsetAlignments || []).find((x) => x.id === f.id); return r ? offsetLine(this.offsetAlignment(r), this.state.units) : null; }
+    const a = this.state.alignments.find((x) => x.id === f.id);
+    return a ? alignmentLine(this.alignment(a), this.designProfile(a), this.state.units) : null;
   }
   /** 0.9: every corridor that is on, in alignment order: the alignment's own (id = key = its id) then its other corridors (cr<n>);
    *  corridorOrder() returns these entries (id as before, so callers reading order[i].id are unchanged). */
@@ -862,8 +903,9 @@ export class Project {
     for (const e of order) {
       const a = e.a, c = e.c;
       const al = this.alignment(a), prof = this.designProfile(a), asm = { ...defaultAssembly(this.state.units), ...c, ...this.railAsm(a) };   // railAsm: 0.7.1 71.26
-      const lineOf = (f) => {   // a target's line now: a feature line, or another corridor's line as graded so far
+      const lineOf = (f) => {   // a target's line now: a feature line, an alignment or offset alignment, or another corridor's line as graded so far
         if (f.kind === 'feature') { const x = (this.state.features || []).find((y) => y.id === f.id); return x ? flattenFeature(x) : null; }
+        if (f.kind === 'alignment' || f.kind === 'offset') return this.targetLine(f);   // 0.13.2 #2598
         return done.get(f.id)?.lines?.[f.line] || null;
       };
       const resolve = () => (c.targets || []).map((g, i) => {
@@ -871,6 +913,7 @@ export class Project {
           const f = (this.state.features || []).find((x) => x.id === g.from.id);
           return { ...g, line: f ? flattenFeature(f) : null, label: f ? f.name : t('corr.tg.gone') };
         }
+        if (g.from.kind === 'alignment' || g.from.kind === 'offset') { const nm = this.targetName(g.from); return { ...g, line: nm === null ? null : this.targetLine(g.from), label: nm ?? t('corr.tg.gone') }; }   // 0.13.2 #2598
         const b = this.state.alignments.find((x) => x.id === g.from.id);
         const label = b ? t('corr.tg.of', { name: b.name, line: t('corr.line.' + g.from.line.toLowerCase()) }) : t('corr.tg.gone');
         if (loops.get(e.key)?.has(i)) return { ...g, line: null, label, loop: true };
@@ -881,7 +924,7 @@ export class Project {
       const ctlEnv = { alignmentId: a.id, alignmentOf: (id) => { const x = this.state.alignments.find((y) => y.id === id); return x ? { al: this.alignment(x), prof: this.designProfile(x), name: x.name } : null; }, offsetOf: (id) => { const r = (this.state.offsetAlignments || []).find((y) => y.id === id); return r ? { oa: this.offsetAlignment(r), name: r.name } : null; } };
       const withCtl = (u) => (u?.ctl ? { ...u, ctlRes: resolveCtl(u.ctl, ctlEnv) } : u);
       const withLines = (u0) => { const u = withCtl(u0); return u?.targets ? { ...u, lines: Object.fromEntries(Object.entries(u.targets).map(([k, f]) => [k, lineOf(f)])) } : u; };
-      const regions = c.regions ? c.regions.map((r) => ({ from: r.from, L: { uses: r.L.uses.map(withLines), end: withLines(r.L.end) }, R: { uses: r.R.uses.map(withLines), end: withLines(r.R.end) } })) : null;
+      const regions = c.regions ? c.regions.map((r) => ({ from: r.from, L: { uses: r.L.uses.map(withLines), end: withLines(r.L.end), ...(r.L.noEnd ? { noEnd: true } : {}) }, R: { uses: r.R.uses.map(withLines), end: withLines(r.R.end), ...(r.R.noEnd ? { noEnd: true } : {}) } })) : null;   // noEnd: 0.13.2 #2564
       const name = e.main ? (c.name ? c.name : t('project.corridor', { name: a.name })) : t('tpl.corr.name', { name: a.name, corridor: c.name });
       // 0.10.1 #1977: what this corridor joins (a road graded before it, a pad its end reaches) and where its own side opens
       const openings = jn.roads.filter((j) => j.major === e.key).flatMap((j) => j.openings);
@@ -945,7 +988,20 @@ export class Project {
     if (!m) return items;
     const out = sortItems(items, m);
     if (!(m.clips || []).length) return out;
-    return out.map((it) => { if (it.kind === 'breakline' || it.infoOnly) return it; const c = clipsFor(m, it.id, (sh) => this.mergeShape(sh)); return c ? { ...it, clipPatch: (surf, pt) => clipPatch(surf, pt, c) } : it; });
+    // 0.13 FX.845: a design line that is a member of a feature group is its own grading item too (a closed one) or a breakline laid in last (an open one):
+    // a clip boundary of the GROUP cuts these as well, else the group looked unclipped (the line's own surface stayed whole)
+    const inGroups = new Map();
+    for (const g of this.state.featureGroups || []) if (g.on !== false) for (const mb of g.members || []) if (mb.kind === 'line') { if (!inGroups.has(mb.id)) inGroups.set(mb.id, []); inGroups.get(mb.id).push(g.id); }
+    return out.map((it) => {
+      if (it.infoOnly) return it;
+      if (it.kind === 'breakline') {
+        const c = inGroups.has(it.id) ? clipsFor(m, it.id, (sh) => this.mergeShape(sh), inGroups.get(it.id)) : null;
+        if (!c) return it;
+        return { ...it, patch: (surf) => { const r = it.patch(surf); return r.breaklines?.length ? { ...r, ...clipBreaklines(r, c) } : r; } };
+      }
+      const c = clipsFor(m, it.id, (sh) => this.mergeShape(sh), inGroups.get(it.id) || []);
+      return c ? { ...it, clipPatch: (surf, pt) => clipPatch(surf, pt, c) } : it;
+    });
   }
   /** SU.1815: the alignments as plain polylines: the streets a parking lot's aisles must reach (lib/landscape street.js). */
   streetLines() {
@@ -964,13 +1020,10 @@ export class Project {
   }
   graded() {
     return this.memo('graded', this.surfaceDeps() + '|' + this.gradeDeps(), () => {
-      const eg = this.eg().surface, items = this.gradeItems();
+      const egR = this.eg(), eg = egR.surface, items = this.gradeItems();
       if (!eg || !items.length) return { surface: null, report: { notes: [], errors: [], items: [] }, regions: [], items: [] };
-      const s = this.state.surface;
-      let basePts, baseBl;
-      const asTin = !!s.tin || (!this.egHasOwn() && !!this.refGroundId());   // 0.13 FX.803: a ground brought from another file is a TIN, like a LandXML ground
-      if (asTin) { basePts = eg.toFaces().pts; baseBl = []; } else { basePts = this.egPoints(); baseBl = this.egBreaklines(); }
-      const build = (input) => buildSurface({ ...input, boundary: asTin ? null : s.boundary, maxEdge: asTin ? 0 : Number(s.maxEdge) || 0 });
+      const gb = this.groundBase(eg), build = gb.build;
+      const basePts = egR.layerPts || gb.basePts, baseBl = egR.layerBl || gb.baseBl;   // 0.13 FX.845: with terrains added to the existing ground, graded against what that surface was built from
       const r = gradedSurface(eg, basePts, baseBl, items, build);
       return markShown({ ...r, items: r.items.map((d, i) => ({ id: items[i].id, kind: items[i].kind, name: items[i].name, ...(items[i].alignment ? { alignment: items[i].alignment } : {}), problems: r.report.items[i].problems, region: r.regions[i], ...d })) });   // markShown: 0.12 #2167
     });
@@ -1100,11 +1153,14 @@ export class Project {
       // are worked out, so the bottom of a terrain template layer is part of the bottom surface (like a corridor template's
       // components): cut and fill run to it when the section view's "Volumes measured to" is the bottom surface
       const ttBands = (this.state.terrainTemplates || []).length > 0, ttBy = new Map();
-      const ttLayers = (sta, ln) => { const tb = sectionBands(this, ln, eg, g.surface || null); ttBy.set(sta, tb); return tb.flatMap((x) => bandSegments(x.bands, x.id)); };
+      // 2026-12-09 (#2593): a layer under the EXISTING ground is a strip (stripLayers below), not a layer under the design
+      const ttLayers = (sta, ln) => { const tb = sectionBands(this, ln, eg, g.surface || null); ttBy.set(sta, tb); return tb.filter((x) => !x.strips).flatMap((x) => bandSegments(x.bands, x.id)); };
+      const ttStrip = (sta) => (ttBy.get(sta) || []).filter((x) => x.strips).flatMap((x) => bandSegments(x.bands, x.id));
       // courses: 0.7.1 71.24; track: 71.26; extraLayers + volumeBasis: CV.3 (#1534), so the components' bottoms enter the cut and fill
       const r = buildSections({ alignment: al, ground: eg, design: g.surface || eg, regions: (g.regions || []).filter(Boolean), corridor: lines, courses: cor?.courses || null, track: cor?.rail || null, sampling: a.sampling,
         volumeBasis: this.state.display?.secBasis === 'top' ? 'top' : 'bottom',
-        extraLayers: tplItems.length || ttBands ? (sta, ln) => [...(tplItems.length ? componentMarks(tplItems, sta) : []), ...(ttBands ? ttLayers(sta, ln) : [])] : null });
+        extraLayers: tplItems.length || ttBands ? (sta, ln) => [...(tplItems.length ? componentMarks(tplItems, sta) : []), ...(ttBands ? ttLayers(sta, ln) : [])] : null,
+        stripLayers: ttBands ? (sta) => ttStrip(sta) : null });   // runs right after extraLayers for the same station (ttLayers fills ttBy)
       if (more.length) for (const sc of r.sections || []) for (const mk of sc.marks || []) mk.code = mk.code.replace(/#cr\d+$/, '');
       // 0.12 #2116: the terrain templates' layers where the sample line crosses their shapes: `bands` (filled in the view) and, as
       // layer lines, their tops, bottoms and ends (pass 163: the bottoms ARE a volume basis, see above)
@@ -1124,13 +1180,15 @@ export class Project {
       // terrain template's layers is part of it, as in the sections: inside the template's shape the surface cut and fill run to is
       // the lower of the design and (the template's surface + its lowest layer bottom)
       const top = bottom ? this.bottomSurfaceOf(g.surface, eg) : g.surface;
-      const total = gridVolume(eg, top, { region: regions, cell });
+      // 2026-12-09 (request #2593): a layer under the EXISTING ground (topsoil to strip) is cut first, and the fill goes on the stripped ground
+      const strip = bottom ? this.stripSurfaceOf(eg) : null;
+      const total = gridVolume(eg, top, { region: regions, cell, strip });
       // 0.12 #2167: a cell belongs to the LAST item whose outline holds it (the one on top), so the rows add up to the total and
       // shared ground is counted once; an item's further pieces (a clipped pad in two parts) are in its row
       const listed = g.items.map((it) => !!it.region && !(it.kind === 'breakline' && it.inside));
       total.items = g.items.map((it, i) => ({ it, i })).filter(({ i }) => listed[i]).map(({ it, i }) => {
         const o = owned(g.regions, g.owners || g.regions.map((_, k) => k), i, (k) => listed[k]);
-        return { id: it.id, name: it.name, ...gridVolume(eg, top, { region: o.mine, cell: total.cell, not: o.later }), ...(o.later.length ? { under: true } : {}), ...(it.clip ? { clip: it.clip } : {}) };
+        return { id: it.id, name: it.name, ...gridVolume(eg, top, { region: o.mine, cell: total.cell, not: o.later, strip }), ...(o.later.length ? { under: true } : {}), ...(it.clip ? { clip: it.clip } : {}) };
       });
       return total;
     });
@@ -1141,11 +1199,11 @@ export class Project {
   bottomSurfaceOf(fg, eg) {
     const lows = [];
     for (const r of this.terrainResults()) {
-      if (!r.q?.ok) continue;
+      if (!r.q?.ok || this.ttStrips(r)) continue;   // a layer under the existing ground is not part of the design's bottom: stripSurfaceOf
       const low = Math.min(...r.q.layers.map((L) => L.bottom));
       const shape = this.ttRegion(r);   // 0.13 FX.779
       if (shape === undefined || !(low < -1e-9)) continue;
-      lows.push({ low, ref: r.surface === 'fg' ? fg : eg, shape });
+      lows.push({ low, ref: r.terrain ? this.ttSurface(r) || eg : r.surface === 'fg' ? fg : eg, shape });
     }
     if (!lows.length) return fg;
     const pip = (x, y, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if ((poly[i].y > y) !== (poly[j].y > y) && x < ((poly[j].x - poly[i].x) * (y - poly[i].y)) / (poly[j].y - poly[i].y) + poly[i].x) c = !c; return c; };
@@ -1154,6 +1212,30 @@ export class Project {
       if (z === null || z === undefined) return z;
       for (const L of lows) { if (!regionHas(L.shape, x, y)) continue; const r = L.ref.elevationAt(x, y); if (r !== null && r !== undefined && r + L.low < z) z = r + L.low; }
       return z;
+    } };
+  }
+  /** 2026-12-09 (#2593): a terrain template laid on the EXISTING ground (surface 'eg', no terrain of its own): its layers lie under the ground, so they are
+   *  stripped (a cut) before anything is built on top. (On the proposed surface, or a terrain, the layers sit under the design: bottomSurfaceOf.) */
+  ttStrips(r) { return !r.terrain && r.surface !== 'fg'; }
+  /** 2026-12-09 (#2593): the existing ground lowered to the bottom of the terrain templates' layers that lie under it (see ttStrips), inside each template's
+   *  shape; null when none. gridVolume's `strip`: those cells' cut is the stripped depth and the fill is counted from the stripped ground, so fill over
+   *  stripped topsoil is no longer lost (before, the surface was capped at the stripped ground and fill read 0 wherever a template covered). */
+  stripSurfaceOf(eg) {
+    const lows = [];
+    for (const r of this.terrainResults()) {
+      if (!r.q?.ok || !this.ttStrips(r)) continue;
+      const low = Math.min(...r.q.layers.map((L) => L.bottom));
+      const shape = this.ttRegion(r);
+      if (shape === undefined || !(low < -1e-9)) continue;
+      lows.push({ low, shape });
+    }
+    if (!lows.length) return null;
+    return { bounds: eg.bounds, elevationAt: (x, y) => {
+      const z = eg.elevationAt(x, y);
+      if (z === null || z === undefined) return z;
+      let m = z;
+      for (const L of lows) if (regionHas(L.shape, x, y) && z + L.low < m) m = z + L.low;
+      return m;
     } };
   }
   /** 0.13 FX.779: one shape as a region { ext: [polygon], holes: [polygon] }: an outline, or a pad's zones ('top' = inside the pad,
@@ -1179,7 +1261,24 @@ export class Project {
       if (r === undefined) return undefined;
       if (r) (sh.hole ? exc : inc).push(r);
     }
+    if (x.terrain && !inc.length) {   // 0.13 FX.845: on a whole terrain with no shape of its own: inside that terrain's outline (and round its holes)
+      const B = this.ttTerrain(x);
+      if (!B) return undefined;
+      inc.push({ ext: [B.outer.map((q) => ({ x: q.x, y: q.y }))], holes: (B.holes || []).map((h) => h.map((q) => ({ x: q.x, y: q.y }))) });
+    }
     return makeRegion(inc, exc);
+  }
+  /** 0.13 FX.845: the built terrain a terrain template lies on (`terrain` key), null when it is gone or has no outline. */
+  ttTerrain(x) {
+    const tn = x.terrain ? (this.state.terrains || []).find((q) => q.id === x.terrain) : null;
+    const B = tn ? this.terrainBuilt(tn) : null;
+    return B && B.surface && B.outer && B.outer.length >= 3 ? B : null;
+  }
+  /** 0.13 FX.845: the surface a terrain template lies on: a whole terrain's own surface, the proposed surface ('fg', else the ground when there is none) or the existing
+   *  ground. `undefined` = the terrain it names is gone. */
+  ttSurface(x, eg = this.eg().surface, fg = null) {
+    if (x.terrain) { const B = this.ttTerrain(x); return B ? B.surface : undefined; }
+    return x.surface === 'fg' ? fg || eg : eg;
   }
   /** 0.9 WB.6: a terrain template's plan shape: a parcel's, a pad's or a closed feature line's outline; null = the whole terrain. */
   clipShape(clip) {
@@ -1194,17 +1293,18 @@ export class Project {
     return src && src.pts?.length >= 3 ? src.pts.map((q) => ({ x: q.x, y: q.y })) : undefined;   // undefined = the shape is gone
   }
   /** 0.12 #2116: what the terrain templates' drawings depend on (the sections' memo key); '' with none. (terrainDeps is terrains.js's.) */
-  terrainTplDeps() { const list = this.state.terrainTemplates || []; return list.length ? JSON.stringify([list, this.state.templates, list.map((x) => this.ttRegion(x))]) : ''; }
+  terrainTplDeps() { const list = this.state.terrainTemplates || []; return list.length ? JSON.stringify([list, this.state.templates, list.map((x) => this.ttRegion(x))]) + (list.some((x) => x.terrain) ? this.terrainDeps() : '') : ''; }
   /** 0.9 WB.6: every terrain template's quantities: [{ id, name, tpl, surface, q (terrainQuantities), problem }]. */
   terrainResults() {
     const list = this.state.terrainTemplates || [];
     if (!list.length) return [];
-    return this.memo('terrain-tpl', this.surfaceDeps() + '|' + (list.some((x) => x.surface === 'fg') ? this.gradeDeps() : '') + JSON.stringify([list, this.state.templates, list.map((x) => this.ttRegion(x))]), () => {
+    return this.memo('terrain-tpl', this.surfaceDeps() + '|' + (list.some((x) => x.surface === 'fg' || x.terrain) ? this.gradeDeps() : '') + (list.some((x) => x.terrain) ? this.terrainDeps() : '') + JSON.stringify([list, this.state.templates, list.map((x) => this.ttRegion(x))]), () => {
       const T = this.templateMap();
       return list.map((x) => {
         const tpl = T.get(x.tpl), clip = this.ttRegion(x);   // 0.13 FX.779: several shapes, each outside or a hole
-        const surf = x.surface === 'fg' ? this.graded().surface || this.eg().surface : this.eg().surface;
+        const surf = x.terrain ? this.ttSurface(x) : x.surface === 'fg' ? this.graded().surface || this.eg().surface : this.eg().surface;   // 0.13 FX.845: or a whole terrain's own surface
         if (!tpl) return { ...x, problem: 'notemplate', q: null };
+        if (x.terrain && surf === undefined) return { ...x, problem: 'nobasis', q: null };
         if (clip === undefined) return { ...x, problem: 'noshape', q: null };
         if (!surf) return { ...x, problem: 'noground', q: null };
         const q = terrainQuantities(surf, clip, tpl, x.params || {});
@@ -1259,6 +1359,7 @@ export class Project {
       name: this.state.name, units: this.state.units, pointsFile: this.pointsFile,
       points: pointsAs !== undefined ? pointsAs : light ? [] : this._pts.rows(),   // 0.5 WL.19: + the block it came from (0.11: the table's rows, = points.map(pointRow))
       surface: this.state.surface, display: this.state.display,
+      ...((this.state.volSurfaces || []).length ? { volSurfaces: this.state.volSurfaces } : {}),   // MW.284: volume surfaces (only the definitions: the volumes are worked out again; older builds ignore the key)
       ...(this.extraList().length ? { surfaces: this.extraJSON() } : {}),   // civilcraft#6: extra TIN surfaces (older builds ignore the key)
       alignments: this.state.alignments, pads: this.state.pads, network: this.state.network, seq: savedCounter(this, this.state.seq),
       features: this.state.features || [],   // 0.4 V14
@@ -1272,6 +1373,9 @@ export class Project {
       ...((this.state.utilities?.runs?.length || this.state.utilities?.nodes?.length) ? { utilities: this.state.utilities } : {}),   // 0.10 SU.1810: utility networks
       ...((this.state.parking || []).length ? { parking: this.state.parking } : {}),   // 0.10 SU.1815: parking lots (the layout is worked out again)
       ...((this.state.fences || []).length ? { fences: this.state.fences } : {}),   // 0.10 SU.1814b: fences (the layout is worked out again)
+      ...((this.state.erosion || []).length ? { erosion: this.state.erosion } : {}),   // 0.14 MW.139: erosion and sediment control (older builds ignore the three keys)
+      ...((this.state.erosionKinds || []).length ? { erosionKinds: this.state.erosionKinds } : {}),
+      ...(this.state.erosionPlace ? { erosionPlace: this.state.erosionPlace } : {}),
       ...(this.state.siteLink ? { siteLink: this.state.siteLink } : {}),
       ...((this.state.siteRefs || []).length ? { siteRefs: this.state.siteRefs } : {}),   // 0.13 FX.720: BimCraft's building, site and region outlines   // 0.13 FX.720: the link to BimCraft (id, origin; older builds ignore the key)
       ...((this.state.issues || []).length ? { issues: this.state.issues } : {}),   // 0.10 CV.1: issues pinned to the plan (BCF in and out)
@@ -1408,6 +1512,7 @@ export class Project {
       if (fin(sf.gridQ) && sf.gridQ > 0) s.surface.gridQ = Math.min(sf.gridQ, 100);   // 0.9.1 ABOS: smoothness q and accuracy (% of the height range)
       if (fin(sf.gridAcc) && sf.gridAcc >= 0) s.surface.gridAcc = Math.min(sf.gridAcc, 100);
     }
+    { const ed = cleanEdits(sf.edits); if (ed.length) s.surface.edits = ed; }   // 0.13.1 s-2582: only written when there are some, so older files stay byte-identical
     if (fin(sf.flatFix) && sf.flatFix > 0) s.surface.flatFix = sf.flatFix;   // 0.8 SU.911: only written when on, so older files stay byte-identical
     s.surface.descKeys = cleanDescKeys(sf.descKeys);   // 0.4 V16
     s.surface.lineCodes = cleanLineCodes(sf.lineCodes);
@@ -1420,6 +1525,7 @@ export class Project {
     { const xs = cleanExtraList(obj.surfaces, () => p.nextId('sf'));   // civilcraft#6 (untrusted)
       if (xs.items.length) { s.surfaces = xs.items.map((x) => x.meta); p.setExtraTins(new Map(xs.items.map((x) => [x.meta.id, x.tin]))); }
       if (xs.dropped) notes.push(t('xs.open.dropped', { n: xs.dropped })); }
+    { const vs = cleanVolList(obj.volSurfaces); if (vs.length) s.volSurfaces = vs; }   // MW.284 (untrusted)
     if (obj.display && typeof obj.display === 'object') for (const k of Object.keys(DISPLAY_DEFAULTS)) { const v = obj.display[k]; if (typeof v === typeof DISPLAY_DEFAULTS[k] && (typeof v !== 'number' || (fin(v) && v > 0)) && (k !== 'surface' || v === 'eg' || v === 'fg')) s.display[k] = v; }
     if (typeof obj.display?.smooth === 'string' && Object.hasOwn(SMOOTH_LEVELS, obj.display.smooth) && SMOOTH_LEVELS[obj.display.smooth]) s.display.smooth = obj.display.smooth;   // 0.9.1 contour smoothing: only written when on, so older files stay byte-identical
     for (const k of ['construction', 'textLabels', 'dimensions']) if (typeof obj.display?.[k] === 'boolean') s.display[k] = obj.display[k];   // 0.13 FX.800: the plan's view attributes; absent = shown (not default keys, so files that never touched them stay byte-identical)
@@ -1440,7 +1546,9 @@ export class Project {
         return { ...xy(q), r, ...(ls1 ? { ls1 } : {}), ...(ls2 ? { ls2 } : {}), ...(lsc ? { lsc } : {}), ...(tr ? { tr } : {}), ...(cant ? { cant } : {}) };
       }, 1e4);
       if (pis.length < 2) return null;
-      const pvis = list(a.pvis, (v) => (v && fin(v.sta) && fin(v.z) ? { sta: v.sta, z: v.z, L: fin(v.L) && v.L > 0 ? v.L : 0, ...(fin(v.R) && v.R > 0 ? { R: v.R } : {}), ...(v.locked === true ? { locked: true } : {}) } : null), 1e4);   // locked: CV.3 (#1534)
+      const cleanPvi = (v) => (v && fin(v.sta) && fin(v.z) ? { sta: v.sta, z: v.z, L: fin(v.L) && v.L > 0 ? v.L : 0, ...(fin(v.R) && v.R > 0 ? { R: v.R } : {}), ...(v.locked === true ? { locked: true } : {}) } : null);   // locked: CV.3 (#1534)
+      const pvis = list(a.pvis, cleanPvi, 1e4);
+      const profKeys = cleanProfileKeys(a, cleanPvi, t('prof.default'));   // 0.13 FX.846: the other named profiles, the active one's id and color
       const corridor = a.corridor && typeof a.corridor === 'object' ? cleanCorridor(a.corridor, s.units, tplIds) : null;
       // 0.9 SU.1110: more corridors on this alignment (station ranges), each a corridor of its own
       const more = list(a.corridors, (c) => { if (!c || typeof c !== 'object') return null; const x = cleanCorridor(c, s.units, tplIds); return { id: /^cr\d+$/.test(String(c.id)) ? c.id : p.nextId('cr'), name: str(c.name, 80) || t('tpl.corr.default'), ...x }; }, 20);
@@ -1449,7 +1557,7 @@ export class Project {
       const design = cleanDesign(a.design);   // 0.7.1 71.24: design speed and class (older files: none)
       const rail = cleanRail(a.rail, s.units);   // 0.7.1 71.26: a track (older files: none)
       const profName = typeof a.profName === 'string' ? str(a.profName, 120).trim() : '';   // civilcraft#8: the first LandXML design profile's name
-      return { id: id(a.id, 'a'), name: str(a.name, 120) || t('scene.al.default'), start: fin(a.start) ? a.start : 0, pis, pvis, corridor, sampling: cleanSampling(a.sampling, s.units), ...(more.length ? { corridors: more } : {}), ...(minR ? { minR } : {}), ...(design ? { design } : {}), ...(roadStd ? { roadStd } : {}), ...(rail ? { rail } : {}), ...(profName ? { profName } : {}), ...(a.construction === true ? { construction: true } : {}), ...(cleanRef(a.ref) ? { ref: cleanRef(a.ref) } : {}) };   // 0.13 FX.780: ref = copied from another project file
+      return { id: id(a.id, 'a'), name: str(a.name, 120) || t('scene.al.default'), start: fin(a.start) ? a.start : 0, pis, pvis, corridor, sampling: cleanSampling(a.sampling, s.units), ...(more.length ? { corridors: more } : {}), ...(minR ? { minR } : {}), ...(design ? { design } : {}), ...(roadStd ? { roadStd } : {}), ...(rail ? { rail } : {}), ...(profName ? { profName } : {}), ...profKeys, ...(a.construction === true ? { construction: true } : {}), ...(typeof a.roadway === 'boolean' ? { roadway: a.roadway } : {}), ...(cleanRef(a.ref) ? { ref: cleanRef(a.ref) } : {}) };   // 0.13 FX.780: ref = copied from another project file
     }, 1000);
     s.pads = list(obj.pads, (d) => {
       // 0.10.1 #1970: a corner may carry its own elevation (a sloped pad, a ramp); it was dropped on open before
@@ -1469,6 +1577,7 @@ export class Project {
     if (obj.utilities && typeof obj.utilities === 'object') { s.utilities = cleanUtilities(obj.utilities, s.units); if (!s.utilities.runs.length && !s.utilities.nodes.length) delete s.utilities; }   // 0.10 SU.1810 (untrusted)
     if (Array.isArray(obj.parking)) { s.parking = cleanParking(obj.parking, s.units); if (!s.parking.length) delete s.parking; }   // 0.10 SU.1815 (untrusted)
     if (Array.isArray(obj.fences)) { s.fences = obj.fences.slice(0, 500).map((f) => cleanFence(f, s.units)).filter(Boolean); if (!s.fences.length) delete s.fences; }   // 0.10 SU.1814b (untrusted)
+    { const dedupe = (v, clean, max, pre) => { const seen = new Set(), out = (Array.isArray(v) ? v : []).slice(0, max).map(clean).filter(Boolean); for (const x of out) { if (!x.id || seen.has(x.id)) x.id = ''; else seen.add(x.id); } for (const x of out) if (!x.id) { let n; do n = p.nextId(pre); while (seen.has(n)); x.id = n; seen.add(n); } return out; }; const ec = dedupe(obj.erosion, cleanErosion, MAX_MEASURES, 'ec'), ek = dedupe(obj.erosionKinds, cleanErosionKind, MAX_KINDS, 'ek'), at = cleanErosionPlace(obj.erosionPlace); if (ec.length) s.erosion = ec; if (ek.length) s.erosionKinds = ek; if (at) s.erosionPlace = at; }   // 0.14 MW.139 (untrusted)
     if (Array.isArray(obj.siteRefs)) { s.siteRefs = cleanSiteRefs(obj.siteRefs, s.units); if (!s.siteRefs.length) delete s.siteRefs; }   // 0.13 FX.720 (untrusted)
     if (obj.siteLink && typeof obj.siteLink === 'object' && /^[A-Za-z0-9_-]{8,64}$/.test(String(obj.siteLink.link))) { const o = obj.siteLink.origin; s.siteLink = { link: String(obj.siteLink.link), origin: o && [o.x, o.y, o.z].every(Number.isFinite) ? { x: o.x, y: o.y, z: o.z } : { x: 0, y: 0, z: 0 }, bim: { name: String(obj.siteLink.bim?.name ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 120) } }; }   // 0.13 FX.720 (untrusted)
     if (Array.isArray(obj.issues)) { s.issues = cleanIssues(obj.issues, s.units); if (!s.issues.length) delete s.issues; }   // 0.10 CV.1 (untrusted)
@@ -1505,8 +1614,10 @@ export class Project {
       // 0.6 WL.27: structure types (structs.js); a structure keeps a type that exists
       const types = list(nw.types, (k) => { const c = cleanType(k, s.units); if (c) c.id = id(k?.id, 'u'); return c; }, MAX_TYPES);
       const typeIds = new Set(types.map((k) => k.id));
-      const structures = list(nw.structures, (x) => (xy(x) ? { id: id(x.id, 's'), name: str(x.name, 60) || t('project.def.structure'), ...xy(x), rim: fin(x.rim) ? x.rim : null, sumpDepth: pos(x.sumpDepth, 0), dia: pos(x.dia, 48), ...(typeIds.has(x.type) ? { type: x.type } : {}), ...(cleanSewLoad(x.sew) ? { sew: cleanSewLoad(x.sew) } : {}) } : null), 1e4);
+      const structures = list(nw.structures, (x) => (xy(x) ? { id: id(x.id, 's'), name: str(x.name, 60) || t('project.def.structure'), ...xy(x), rim: fin(x.rim) ? x.rim : null, sumpDepth: pos(x.sumpDepth, 0), dia: pos(x.dia, 48), ...(typeIds.has(x.type) ? { type: x.type } : {}), ...(cleanSewLoad(x.sew) ? { sew: cleanSewLoad(x.sew) } : {}), ...(cleanInlet(x.inlet, s.units) ? { inlet: cleanInlet(x.inlet, s.units) } : {}) } : null), 1e4);
       const ids = new Set(structures.map((x) => x.id));
+      for (const x of structures) if (x.inlet?.to && (!ids.has(x.inlet.to) || x.inlet.to === x.id)) x.inlet.to = null;   // 0.14 MW.430: a bypass goes to another structure of this network
+      for (let g = 0, lp; g < 1e4 && (lp = bypassLoop(structures)); g++) structures.find((x) => x.id === lp).inlet.to = null;   // and never round a loop
       const pipes = list(nw.pipes, (x) => (x && ids.has(x.from) && ids.has(x.to) && x.from !== x.to ? { id: id(x.id, 'q'), name: str(x.name, 60) || t('project.def.pipe'), from: x.from, to: x.to, dia: pos(x.dia, 12) || 12, invUp: fin(x.invUp) ? x.invUp : null, invDn: fin(x.invDn) ? x.invDn : null, ...(typeof x.mat === 'string' && /^[a-z][a-z0-9_]{0,23}$/.test(x.mat) ? { mat: x.mat } : {}) } : null), 1e4);
       if (pipes.length !== nw.pipes.length) notes.push(t('project.bad.pipes', { n: nw.pipes.length - pipes.length }));
       s.network = { name: str(nw.name, 60) || t('pipes.default'), type: nw.type === 'sanitary' ? 'sanitary' : 'storm', rules: { minSlope: pos(r.minSlope, 0), minCover: pos(r.minCover, 0), minDrop: pos(r.minDrop, 0) }, structures, pipes };
@@ -1534,12 +1645,13 @@ export class Project {
     }
     p.gisImages = readGisImages(obj.gisImages, s.gis.maps, notes);   // GIS: map layer pictures (builder C; gis-map-ui.js reads the layers)
     p._setTable(pts); p.pointsFile = str(obj.pointsFile, 200); p.pointsVersion++;
-    for (const a of [...(s.surfaces || []), ...(s.terrains || []), ...(s.featureGroups || []), ...(s.featureTemplates || []), ...(s.offsetAlignments || []), ...(s.terrainFilters || []), ...(s.merge?.clips || []),...(s.templates || []), ...(s.terrainTemplates || []), ...s.alignments.flatMap((x) => x.corridors || []), ...s.alignments, ...s.pads, ...(s.network ? [...s.network.structures, ...s.network.pipes, ...(s.network.catchments || []), ...(s.network.types || [])] : []), ...s.gis.layers, ...(s.features || []), ...(s.parcels || []), ...(s.issues || []), ...(s.utilities ? [...s.utilities.runs, ...s.utilities.nodes] : []), ...(s.masses || []), ...(s.swept || []), ...(s.ponds || []), ...Object.values(s.geo || {}).flat(), ...(s.landscape ? [...s.landscape.plants, ...s.landscape.beds, ...s.landscape.hedges, ...s.landscape.grading, ...s.landscape.hardscape, ...(s.landscape.areas || []), ...(s.landscape.levels || []), ...(s.landscape.sections || []), ...(s.landscape.irrigation ? ['heads', 'pipes', 'valves', 'drips'].flatMap((w) => s.landscape.irrigation[w]) : []), ...(s.landscape.freeform || [])] : []), ...(s.water ? [...s.water.nodes, ...s.water.pipes] : []), ...(s.powerlines ? [...s.powerlines.lines, ...s.powerlines.lines.flatMap((l) => l.supports), ...s.powerlines.routes, ...s.powerlines.equipment, ...s.powerlines.obstacles] : [])]) { const n = Number(String(a.id).replace(/^\D+/, '')); if (n >= s.seq) s.seq = n + 1; }
+    for (const a of [...(s.surfaces || []), ...(s.volSurfaces || []), ...(s.terrains || []), ...(s.featureGroups || []), ...(s.featureTemplates || []), ...(s.erosion || []), ...(s.erosionKinds || []), ...(s.offsetAlignments || []), ...(s.terrainFilters || []), ...(s.merge?.clips || []),...(s.templates || []), ...(s.terrainTemplates || []), ...s.alignments.flatMap((x) => x.corridors || []), ...s.alignments, ...s.pads, ...(s.network ? [...s.network.structures, ...s.network.pipes, ...(s.network.catchments || []), ...(s.network.types || [])] : []), ...s.gis.layers, ...(s.features || []), ...(s.parcels || []), ...(s.issues || []), ...(s.utilities ? [...s.utilities.runs, ...s.utilities.nodes] : []), ...(s.masses || []), ...(s.swept || []), ...(s.ponds || []), ...Object.values(s.geo || {}).flat(), ...(s.landscape ? [...s.landscape.plants, ...s.landscape.beds, ...s.landscape.hedges, ...s.landscape.grading, ...s.landscape.hardscape, ...(s.landscape.areas || []), ...(s.landscape.levels || []), ...(s.landscape.sections || []), ...(s.landscape.irrigation ? ['heads', 'pipes', 'valves', 'drips'].flatMap((w) => s.landscape.irrigation[w]) : []), ...(s.landscape.freeform || [])] : []), ...(s.water ? [...s.water.nodes, ...s.water.pipes] : []), ...(s.powerlines ? [...s.powerlines.lines, ...s.powerlines.lines.flatMap((l) => l.supports), ...s.powerlines.routes, ...s.powerlines.equipment, ...s.powerlines.obstacles] : [])]) { const n = Number(String(a.id).replace(/^\D+/, '')); if (n >= s.seq) s.seq = n + 1; }
     p.h.reset(p.state);   // the state was filled in place: the chunk table starts from it
     return { project: p, notes };
   }
 }
 installExtraSurfaces(Project);   // civilcraft#6
+installSurfaceVolume(Project);   // MW.284: p.volCompare(rec), p.addVolSurface(...) (surface-volume.js)
 installOffsetAlignments(Project);   // 0.13 WB.11: p.offsetAlignment(rec), p.offsetAlignments(), p.offsetDeps()
 installFeatureTemplates(Project);   // 0.13 FX.779: p.featureTemplateRig(ft), p.featureTemplateItems(), p.featureTemplateDeps(), p.featureTemplateLines(ft)
 installFeatureGroups(Project);   // 0.13 FX.777: p.groupBuilt(g), p.groupItems(), p.groupDeps(), p.groupOutline(id) (feature-groups.js)
@@ -1561,6 +1673,7 @@ export function cleanCorridor(c, units, tplIds = new Set()) {
   const tg = cleanTargets(c.targets);   // 0.6 WL.25
   if (tg.length) corridor.targets = tg;
   if (typeof c.name === 'string' && c.name.trim()) corridor.name = c.name.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 80);   // 0.13 FX.780: a corridor's own name (the alignment's first corridor had none)
+  if (c.noEnd && typeof c.noEnd === 'object' && (c.noEnd.L === true || c.noEnd.R === true)) corridor.noEnd = { ...(c.noEnd.L === true ? { L: true } : {}), ...(c.noEnd.R === true ? { R: true } : {}) };   // 0.13.2 #2564: a side that stops at the outer edge of the pavement (no daylight); the assembly kinds without templates
   if (c.join === false) corridor.join = false;   // 0.10.1 #1977: this corridor does not join the roads and pads it meets
   const rt = cleanReturns(c.returns);   // 0.12 SU.1937c: curb return radii per junction and corner
   if (rt) corridor.returns = rt;
@@ -1619,7 +1732,7 @@ export function cleanTerrainTpl(x, tplIds, id) {
   const shapes = cleanShapes(x.shapes, okClip);
   const params = {};
   if (x.params && typeof x.params === 'object') for (const [k, v] of Object.entries(x.params).slice(0, 16)) if (/^[a-z][a-z0-9_]{0,23}$/.test(k) && typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e5) params[k] = v;
-  return { id: id(/^tt\d+$/.test(String(x.id)) ? x.id : '', 'tt'), name: String(x.name ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80) || 'Terrain template', tpl: x.tpl, surface: x.surface === 'fg' ? 'fg' : 'eg', clip: shapes.length ? shapes.find((q) => !q.hole)?.clip || null : clip, ...(shapes.length ? { shapes } : {}), ...(Object.keys(params).length ? { params } : {}) };   // i18n-ignore: a fallback name in a file
+  return { id: id(/^tt\d+$/.test(String(x.id)) ? x.id : '', 'tt'), name: String(x.name ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80) || 'Terrain template', tpl: x.tpl, surface: x.surface === 'fg' ? 'fg' : 'eg', ...(/^tn\d{1,16}$/.test(String(x.terrain)) ? { terrain: String(x.terrain) } : {}), clip: shapes.length ? shapes.find((q) => !q.hole)?.clip || null : clip, ...(shapes.length ? { shapes } : {}), ...(Object.keys(params).length ? { params } : {}) };   // i18n-ignore: a fallback name in a file
 }
 /** 0.9 SU.1110: the template components across a sample line at station `sta`, from the corridor section nearest it (within half
  *  the corridor's step), as section-view layer lines { side, code, k, name, a: {o, z}, b: {o, z} } (left offsets negative). */

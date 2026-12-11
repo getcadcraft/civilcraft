@@ -442,7 +442,7 @@ export async function toolsAMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
     const had = [globalThis.document, globalThis.localStorage];
     globalThis.document ||= { documentElement: { setAttribute() {}, style: { setProperty() {}, removeProperty() {} } } };
     globalThis.localStorage ||= { getItem: () => null };
-    const IC = await import(path.join(ROOT, 'public_html/assets/js/app-workspace-icons.js')).catch(() => null);
+    const IC = await import(path.join(ROOT, 'public_html/assets/scripts/app-workspace-icons.js')).catch(() => null);
     if (!had[0]) delete globalThis.document; if (!had[1]) delete globalThis.localStorage;
     if (IC) ok(['room.place', 'room.separator', 'room.tag', 'area.place', 'area.boundary', 'area.tag', 'opening.shaft', 'opening.vertical', 'group.model', 'roomseparator', 'tagroom', 'areaboundary', 'tagarea', 'shaft', 'vertical', 'modelgroup'].every((id) => { const k = IC.iconKey(id); return k && IC.ICONS[k]; }) && new Set(['room.place', 'room.separator', 'room.tag', 'area.place', 'area.boundary', 'area.tag', 'opening.shaft', 'opening.vertical', 'group.model'].map((id) => IC.iconKey(id))).size === 9, 'the CadCraft icon set has a drawing for each of the nine new commands (nine different ones)');
     else console.log('  --   app-workspace-icons.js needs a page (window): the icon check runs in the browser test'); }

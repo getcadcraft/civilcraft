@@ -5,7 +5,7 @@
  * t(key, vars) = the host's translator (lang keys dome.*); with none, the keys print.
  */
 import { openingBendingLines } from './opening-bending.js';
-import { citation } from './spec.js';
+import { citation, unfactoredWhy } from './spec.js';
 import { shown, toShown, fieldUnit } from './units.js';
 import { barScheduleCsv } from './rebar.js';
 import { fixVars } from './pitfalls.js';
@@ -14,7 +14,7 @@ import { sprayCsv } from './spray.js';
 import { bucklingReportLines, crackedReportLines } from './fe3nonpanel.js';   // 0.12.1 (fe3-nonlinear): buckling and cracking figures, when they have been run
 import { shellReportLines } from './fe3panel.js';   // 0.12 DOME.11 (fe3): the shell analysis' tables, when it has been run
 
-const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 const line = (...c) => c.map(cell).join(',');
 const n = (v, dp = 2) => (Number.isFinite(v) ? String(Number(v.toFixed(dp))) : '');
 
@@ -82,7 +82,7 @@ export function reportCsv(result, t = (k) => k, system = result.design.units) {
   out.push(line(t('dome.report.forces')));
   out.push(line(t('dome.forces.notice')));
   out.push(line(t('dome.forces.legend')));
-  out.push(line(t(f.unfactored ? 'dome.forces.unfactored' : 'dome.forces.factored', { dead: n(f.factors.dead), alone: n(f.factors.deadAlone), min: n(f.factors.deadMin), snow: n(f.factors.snow), wind: n(f.factors.wind), seismic: n(f.factors.seismic), live: n(f.factors.live) })));
+  out.push(line(t(f.unfactored ? unfactoredWhy(result.spec).key : 'dome.forces.factored', { dead: n(f.factors.dead), alone: n(f.factors.deadAlone), min: n(f.factors.deadMin), snow: n(f.factors.snow), wind: n(f.factors.wind), seismic: n(f.factors.seismic), live: n(f.factors.live), spec: result.spec ? result.spec.name : '', what: unfactoredWhy(result.spec).words.map((w) => t(w)).join(', ') })));
   for (const id of ['dead', 'snow']) {
     const c = f.cases[id]; if (!c) continue;
     out.push(line(t('dome.case.' + id), facts(c)));

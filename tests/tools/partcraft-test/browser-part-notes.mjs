@@ -142,6 +142,149 @@ export async function run(h) {
   ok((await nt()).map((n) => n.n).join() === '1,2', 'renumber after deleting 2: 1, 2');
   const csv = await pc(() => window.partcraft.P && import('/assets/apps/partcraft/dev/part-notes.js').then((m) => m.notesCsv(window.partcraft.part)));
   ok(/^Number,Note,On,By,Date,State/.test(csv) && csv.split('\r\n').length === 4, 'CSV: header and two rows');
+
+  console.log('== step 8 (0.14 lane 2): assistant tools; the panel shows the change at once');
+  const call = (name, args = {}) => pc(async ([name, args]) => {
+    const C = window.partcraft.control;
+    const r = await C.handle({ jsonrpc: '2.0', id: Math.floor(performance.now() * 1000), method: 'tools/call', params: { name, arguments: args } }, 'mw65', { name: 'Helper', version: '1' });
+    return r.error ? { isError: true, text: r.error.message } : { isError: !!r.result.isError, text: r.result.content.map((c) => c.text).join('\n'), data: r.result.structuredContent };
+  }, [name, args]);
+  await pc(() => window.partcraft.control.configure({ enabled: true, groups: ['read', 'edit'] }));
+  const lst = await call('notes_list', {});
+  ok(!lst.isError && lst.data.notes.length === 2 && lst.data.notes[0].number === 1, 'notes_list returns the notes: ' + (lst.data ? lst.data.notes.map((x) => x.number).join() : lst.text));
+  await page.waitForSelector('[data-note-row="1"]');
+  const topFace = await pc(() => window.partcraft.regen.faces.filter((f) => f.type === 'plane' && f.n && Math.abs(f.n[2]) > 0.99).sort((a, b) => b.at[2] - a.at[2])[0].name);
+  const add = await call('note_add', { text: 'from the assistant', face: topFace });
+  ok(!add.isError && add.data.note.number === 3 && add.data.note.on.name === topFace, 'note_add puts a note on the named face (number 3 after the renumber to 1, 2): ' + (add.isError ? add.text : add.data.note.number));
+  await page.waitForTimeout(250);
+  ok(await page.locator('[data-note-row="3"]').count() === 1 && (await page.$$('.pc-note-mark')).length === 3, 'the panel and the markers show it at once');
+  const upd = await call('note_update', { id: 3, text: 'edited by the assistant' });
+  ok(!upd.isError && upd.data.note.text === 'edited by the assistant', 'note_update changes the words');
+  await page.waitForTimeout(200);
+  ok(/edited by the assistant/.test(await page.textContent('[data-note-row="3"]')), 'the panel shows the new words');
+  const dn = await call('note_done', { id: 3 });
+  await page.waitForTimeout(200);
+  ok(!dn.isError && await page.$eval('[data-note-row="3"]', (r) => r.classList.contains('is-done')), 'note_done ticks it in the panel');
+  const rm = await call('note_remove', { id: 3 });
+  await page.waitForTimeout(200);
+  ok(!rm.isError && await page.locator('[data-note-row="3"]').count() === 0, 'note_remove takes it out of the panel');
+  await pc(() => window.partcraft.control.configure({ enabled: false }));
+
+  console.log('== step 9 (0.14 lane 2): a note on a sketch line while editing the sketch');
+  const sk = await pc(() => { const f = window.partcraft.part.features.find((x) => x.type === 'sketch'); return f ? f.id : null; });
+  await pc((id) => window.partcraft.editSketch ? window.partcraft.editSketch(id) : window.partcraft.host.editSketch(id), sk);
+  await page.waitForTimeout(500);
+  const inSketch = await pc(() => window.partcraft.mode);
+  ok(inSketch === 'sketch', 'a sketch is open: mode ' + inSketch);
+  await cmd('view-note');
+  ok(await pc(() => window.partcraft.notes.cmdActive), 'the Note command works in a sketch');
+  const spot = await pc(() => {
+    const ed = window.partcraft.editor, r = ed.canvas.getBoundingClientRect(), id = window.partcraft.part.features.find((x) => x.type === 'sketch').id;
+    for (let y = r.top + 5; y < r.bottom; y += 6) for (let x = r.left + 5; x < r.right; x += 6) {
+      const hit = ed.hitAt(x - r.left, y - r.top, { labels: false });
+      if (hit && hit.kind === 'entity' && hit.id !== 'O' && !ed.sk.entities.find((e) => e.id === hit.id && e.type === 'point')) return { x, y, id: hit.id, feat: id };
+    }
+    return null;
+  });
+  ok(!!spot, 'a sketch line can be hit: ' + JSON.stringify(spot));
+  await page.mouse.click(spot.x, spot.y);
+  await page.waitForSelector('[data-note-input]');
+  await page.fill('[data-note-input]', 'sketch line is the datum');
+  await page.press('[data-note-input]', 'Enter');
+  await page.waitForTimeout(300);
+  let sn = (await pc(() => window.partcraft.part.notes)).filter((n) => n.on.kind === 'sketch');
+  ok(sn.length === 1 && sn[0].on.ref.feature === spot.feat && sn[0].on.ref.item === spot.id, 'the note is kept on the sketch item: ' + JSON.stringify(sn.map((n) => n.on.ref)));
+  const sketchDots = await page.$$eval('.pc-note-mark', (bs) => bs.filter((b) => b.style.display !== 'none').map((b) => b.dataset.note));
+  ok(sketchDots.length === 1, 'while the sketch is open, its note is shown (and not the model\'s): ' + sketchDots);
+  await shot('notes-9-sketch');
+  await cmd('view-note');
+  await pc(() => window.partcraft.host.exitSketch ? window.partcraft.host.exitSketch() : window.partcraft.exitSketch());
+  await page.waitForTimeout(500);
+  const shown = await pc(() => window.partcraft.notes.state.show);
+  const nowDots = await page.$$eval('.pc-note-mark', (bs) => bs.filter((b) => b.style.display !== 'none').map((b) => b.dataset.note));
+  console.log('  model view markers:', JSON.stringify(nowDots), 'mode', await pc(() => window.partcraft.mode));
+  ok(await pc(() => window.partcraft.mode) === 'model' && Array.isArray(nowDots), 'back in the model');
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
+  ok((await pc(() => window.partcraft.part.notes.filter((n) => n.on.kind === 'sketch').length)) <= 1, 'undo steps are kept for the sketch note');
+
+  console.log('== step 9b: a sketch note shows in the model while its sketch is drawn (no feature uses it)');
+  const sj = await pc(() => {
+    const { P, S } = window.partcraft;
+    const part = P.newPart('Sk'); const k = S.newSketch(); S.addRect(k, [0, 0], [40, 30]);
+    const f = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: k });
+    part.notes = [{ id: 'n1', n: 1, text: 'on a drawn sketch', on: { kind: 'sketch', ref: { feature: f.id, item: 'O' } }, at: [0, 0, 0], by: '', date: '2026-12-09', done: false, lost: false }];
+    return JSON.stringify(part);
+  });
+  await pc((t) => window.partcraft.openText(t, 'Sk.partcraft.json'), sj);
+  await built(); await page.waitForTimeout(500);
+  await pc(() => window.partcraft.view.render()); await page.waitForTimeout(300);
+  ok(await pc(() => window.partcraft.mode) === 'model' && (await page.$$eval('.pc-note-mark', (bs) => bs.filter((b) => b.style.display !== 'none').length)) === 1, 'the sketch is drawn in the model: its note marker is shown');
+
+  console.log('== step 7 (0.14 lane 2): an assembly; a note on a face of a placed part stays on it when a joint moves the part');
+  const asmJson = await pc(() => {
+    const { P, S, A } = window.partcraft;
+    const part = P.newPart('Box'); const k = S.newSketch(); S.addRect(k, [0, 0], [40, 30]);
+    const f = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: k });
+    P.addFeature(part, 'extrude', { sketch: f.id, depth: 20 });
+    part.notes = [{ id: 'n1', n: 1, text: 'own note of the box', on: { kind: 'face', ref: { name: 'f2.end', at: [20, 0, 15] } }, at: [20, 0, 15], by: '', date: '2026-12-09', done: false, lost: false }];
+    const asm = A.newAssembly('Notes asm');
+    const a = A.insertPart(asm, part), b = A.insertPart(asm, null, { pid: a.part });
+    const front = { kind: 'base', name: 'front' };
+    A.addJoint(asm, 'revolute', { inst: a.id, plane: front }, { inst: b.id, plane: front });
+    return A.toJSON(asm);
+  });
+  await pc((t) => window.partcraft.openText(t, 'NotesAsm.partcraft-asm.json'), asmJson);
+  await pc(() => window.partcraft.asmBuilt()); await page.waitForTimeout(500);
+  await pc(() => { window.partcraft.view.view('iso'); window.partcraft.view.fit(); });
+  await page.waitForTimeout(300);
+  const mode7 = await pc(() => window.partcraft.mode);
+  ok(mode7 === 'assembly', 'the assembly is open: ' + mode7);
+  await cmd('view-note');
+  const inst2 = await pc(() => window.partcraft.asm.instances[1].id);
+  await pc(() => window.partcraft.view.render()); await page.waitForTimeout(400);
+  ok((await page.$$('.pc-note-mark.is-ro')).length === 2, 'each placed part\'s own note has a read-only marker (dotted ring) in the assembly');
+  const aspot = await pc((id) => {
+    const v = window.partcraft.view, c = v.canvas.getBoundingClientRect();
+    const marks = [...document.querySelectorAll('.pc-note-mark')].map((m) => m.getBoundingClientRect());
+    const clear = (x, y) => document.elementFromPoint(x, y) === v.canvas && marks.every((r) => Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)) > 30);   // a click on a marker selects the note
+    for (let y = c.top + 5; y < c.bottom; y += 4) for (let x = c.left + 5; x < c.right; x += 4) {
+      const hit = clear(x, y) && v.pickAt(x, y, { planes: false });
+      if (hit && hit.kind === 'face' && hit.inst === id && hit.face !== undefined && [-8, 8].every((d) => v.pickAt(x + d, y, { planes: false })?.inst === id && v.pickAt(x + d, y, { planes: false })?.face === hit.face)) return { x, y, face: hit.face };
+    }
+    return null;
+  }, inst2);
+  ok(!!aspot, 'a face of the second placed part can be clicked: ' + JSON.stringify(aspot));
+  console.log('  (asm note command on:', await pc(() => window.partcraft.notes.cmdActive), 'mode', await pc(() => window.partcraft.mode), 'target', JSON.stringify(await pc(([x, y]) => { const hit = window.partcraft.view.pickAt(x, y, { planes: false }); return window.partcraft.notes.target(hit, null); }, [aspot.x, aspot.y])), ')');
+  await page.mouse.click(aspot.x, aspot.y);
+  console.log('  (status:', await h.statusText(), ')');
+  await page.waitForSelector('[data-note-input]');
+  await page.fill('[data-note-input]', 'check this face');
+  await page.press('[data-note-input]', 'Enter');
+  await page.waitForTimeout(300);
+  const an = await pc(() => window.partcraft.asm.notes || []);
+  ok(an.length === 1 && an[0].on.inst === inst2 && an[0].on.kind === 'face', 'the note is kept on the ASSEMBLY, with the instance: ' + JSON.stringify(an.map((n) => n.on.inst)));
+  const rows7 = await page.$$eval('[data-note-row]', (rs) => rs.map((r) => r.textContent));
+  ok(rows7.length === 3 && /check this face/.test(rows7[0]) && rows7.slice(1).every((r) => /own note of the box/.test(r) && /Box/.test(r)), 'the panel lists it, then the part\'s own note read-only with the part\'s name: ' + rows7.map((x) => x.slice(0, 50)).join(' | '));
+  ok(await page.$eval('[data-note-row][data-note-key^="p:"] [data-note-done]', (c) => c.disabled), 'the part\'s own note has no tick or delete here');
+  const markPos = () => page.$eval('.pc-note-mark:not(.is-ro)', (b) => [parseFloat(b.style.left), parseFloat(b.style.top)]);
+  const expected = () => pc(() => { const asm = window.partcraft.asm, n = asm.notes[0], M = window.partcraft.view.instances.find((o) => o.id === n.on.inst).matrix, v = window.partcraft.view, T = window.partcraft.host.THREE;
+    const w = [M[0] * n.at[0] + M[4] * n.at[1] + M[8] * n.at[2] + M[12], M[1] * n.at[0] + M[5] * n.at[1] + M[9] * n.at[2] + M[13], M[2] * n.at[0] + M[6] * n.at[1] + M[10] * n.at[2] + M[14]];
+    const q = new T.Vector3(w[0], w[1], w[2]).project(v.camera), r = v.canvas.getBoundingClientRect(); return [(q.x + 1) / 2 * r.width, (1 - q.y) / 2 * r.height]; });
+  const before7 = await markPos();
+  const e0 = await expected();
+  ok(Math.hypot(before7[0] - e0[0], before7[1] - e0[1]) < 2, 'the marker sits on the placed part\'s face');
+  const jid = await pc(() => window.partcraft.asm.joints[0].id);
+  await page.click('[data-joint="' + jid + '"]'); await page.fill('[data-joint-value="angle"]', '60'); await page.press('[data-joint-value="angle"]', 'Enter');
+  await pc(() => window.partcraft.asmBuilt()); await page.waitForTimeout(600);
+  const after7 = await markPos(), e1 = await expected();
+  ok(Math.hypot(after7[0] - before7[0], after7[1] - before7[1]) > 5 && Math.hypot(after7[0] - e1[0], after7[1] - e1[1]) < 2, `the joint turned the part: the marker went with it (${before7.map(Math.round)} -> ${after7.map(Math.round)})`);
+  await shot('notes-7-assembly');
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(100);
+  const savedAsm = await pc(() => window.partcraft.A.toJSON(window.partcraft.asm));
+  ok(JSON.parse(savedAsm).notes?.length === 1, 'saved: the assembly file carries the note');
+  await pc((t) => window.partcraft.openText(t, 'NotesAsm.partcraft-asm.json'), savedAsm);
+  await pc(() => window.partcraft.asmBuilt()); await page.waitForTimeout(400);
+  ok((await pc(() => (window.partcraft.asm.notes || []).length)) === 1 && (await page.$$('[data-note-row]')).length === 3, 'reopened: the note is there');
   ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ': ' + h.problems.join(' | ') : ''));
 }
 

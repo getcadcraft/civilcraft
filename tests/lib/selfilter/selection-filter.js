@@ -49,18 +49,14 @@ export function createSelFilter(kinds) {
 
 const CSS = `
 .sf { position: absolute; z-index: 4; top: .5rem; left: .5rem; display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; font-size: .8125rem; }
-.sf-btn { display: inline-flex; align-items: center; gap: .4rem; padding: .25rem .55rem; font: inherit; font-weight: 700; color: var(--ink); background: var(--sheet-2, var(--sheet)); border: var(--pen-1, 1px) solid var(--line); border-radius: var(--radius); cursor: pointer; }
-.sf-btn:hover { background: color-mix(in srgb, var(--ink) 8%, var(--sheet-2, var(--sheet))); }
-.sf-btn:focus-visible, .sf-opt:focus-within { outline: var(--pen-3, 3px) solid var(--action); outline-offset: 1px; }
-.sf.is-on .sf-btn { color: var(--on-action, #fff); background: var(--action); border-color: var(--action); }
+.sf-opt:focus-within { outline: var(--pen-3, 3px) solid var(--action); outline-offset: 1px; }
 .sf-caret { border-inline: .25rem solid transparent; border-top: .3rem solid currentColor; }
-.sf-menu { min-width: 13rem; padding: .4rem; color: var(--ink); background: var(--sheet-2, var(--sheet)); border: var(--pen-2, 2px) solid var(--ink); border-radius: var(--radius); box-shadow: 0 .25rem 1rem rgba(0, 0, 0, .18); }
+.sf-menu { min-width: 13rem; padding: .4rem; }   /* its frame is the site's (dlg-cc, site.css) */
 .sf-menu[hidden] { display: none; }
 .sf-opt { display: flex; align-items: center; gap: .5rem; padding: .25rem .4rem; border-radius: var(--radius); cursor: pointer; }
 .sf-opt:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .sf-opt input { accent-color: var(--action); }
-.sf-all { display: block; width: 100%; margin-top: .25rem; padding: .25rem .4rem; font: inherit; text-align: start; color: var(--ink); background: transparent; border: 0; border-top: var(--pen-1, 1px) solid var(--line); cursor: pointer; }
-.sf-all:disabled { opacity: .5; cursor: default; }
+.sf-all { display: block; width: 100%; margin-top: .25rem; text-align: start; }
 .sf-keys { margin: .35rem .4rem .1rem; font-size: .75rem; color: var(--ink-2, var(--ink)); }
 .sf-keys kbd { font-size: .7rem; padding: 0 .25rem; border: var(--pen-1, 1px) solid var(--line); border-radius: 3px; background: transparent; color: inherit; }
 .sf-outline { position: absolute; inset: 0; z-index: 3; pointer-events: none; border: var(--pen-3, 3px) solid var(--action); border-radius: var(--radius); }
@@ -80,10 +76,10 @@ export function mountSelFilter({ f, root, defs, t, onChange, canUseKey = () => t
   el.className = 'sf';
   el.dataset.selfilter = '';
   el.innerHTML = `
-    <button type="button" class="sf-btn" aria-haspopup="true" aria-expanded="false" aria-pressed="false" data-sf-button>
+    <button type="button" class="btn-line btn-xs-cc btn-over-cc sf-btn" aria-haspopup="true" aria-expanded="false" aria-pressed="false" data-sf-button>
       <i class="bi bi-funnel" aria-hidden="true" data-sf-icon></i><span data-sf-text></span><span class="sf-caret" aria-hidden="true"></span>
     </button>
-    <div class="sf-menu" data-sf-menu role="group" hidden></div>`;
+    <div class="sf-menu dlg-cc" data-sf-menu role="group" hidden></div>`;
   const outline = doc.createElement('div');
   outline.className = 'sf-outline'; outline.hidden = true; outline.dataset.sfOutline = ''; outline.setAttribute('aria-hidden', 'true');
   const btn = el.querySelector('[data-sf-button]'), text = el.querySelector('[data-sf-text]'), menu = el.querySelector('[data-sf-menu]'), icon = el.querySelector('[data-sf-icon]');
@@ -96,7 +92,7 @@ export function mountSelFilter({ f, root, defs, t, onChange, canUseKey = () => t
     const sp = doc.createElement('span'); sp.dataset.sfLabel = d.id;
     row.append(cb, ic, sp); menu.append(row); boxes.set(d.id, { cb, sp });
   }
-  const all = doc.createElement('button'); all.type = 'button'; all.className = 'sf-all'; all.dataset.sfAll = '';
+  const all = doc.createElement('button'); all.type = 'button'; all.className = 'btn-link-cc sf-all'; all.dataset.sfAll = '';
   all.addEventListener('click', () => { f.clear(); });
   const keys = doc.createElement('p'); keys.className = 'sf-keys';
   menu.append(all, keys);

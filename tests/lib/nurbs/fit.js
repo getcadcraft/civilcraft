@@ -15,6 +15,9 @@
  *   fitFixedKnots(Q, t, p, knots, { fixEnds = true, weights }) → curve with the given knots (least squares)
  *   deviation(c, Q) → { max, mean, at } (closest-point distance of each point to the curve)
  *   rebuild(c, count, p = c.deg, { samples }) → { curve, deviation } (same parameterisation, new control points)
+ *   rebuildToTolerance(c, tol, { degree, maxPoints }) → { curve, points, maxDeviation } | null: the fewest control points within tol,
+ *     ends and end tangents kept, corners kept (MW.259); null when nothing with fewer points than the original does it
+ *   curveFromPolyline(points, tol, { corner }) → { curve, maxDeviation }: a line, or a smooth curve through the points' run, split at corners
  *   interpolateMany(lists, t, p, { d0, d1 }) → { deg, knots, rows }: one interpolation matrix, many point lists of any dimension
  *     (the columns of a net: skinning, Gordon) — rows[k] are list k's control points; d0 / d1 are per-list end derivatives
  *   fitSurfaceGrid(Q, tu, tv, du, dv, Ku, Kv) → surface fitted to a grid of points Q[i][j] at (tu[i], tv[j]) (tensor least squares,
@@ -234,4 +237,241 @@ export function fitSurfaceTo(f, du, dv, tol, { maxCvs = 60, samples = 4, start =
     if (maxV >= maxU * 0.5 && nv < maxCvs) nv = Math.min(maxCvs, Math.ceil(nv * 1.5) + 1);
     if (nu === nu0 && nv === nv0) { if (nu < maxCvs) nu = Math.min(maxCvs, Math.ceil(nu * 1.5) + 1); else nv = Math.min(maxCvs, Math.ceil(nv * 1.5) + 1); }
   }
+}
+
+// ------------------------------------------------------------------------------------------------ MW.259: rebuild to a tolerance
+
+/** Interior parameters where the curve turns a corner (the tangent jumps by more than `angle` radians). */
+function corners(c, angle = 1e-3) {
+  const [a, b] = C.domain(c), out = [];
+  for (const u of new Set(c.knots)) {
+    if (!(u > a && u < b) || c.knots.filter((k) => k === u).length < c.deg) continue;
+    const [l, r] = C.split(c, u);
+    const d0 = C.derivs(l, C.domain(l)[1], 1)[1], d1 = C.derivs(r, C.domain(r)[0], 1)[1];
+    const n = V.len(d0) * V.len(d1);
+    if (n > 0 && Math.atan2(V.len(V.cross(d0, d1)), V.dot(d0, d1)) > angle) out.push(u);
+  }
+  return out.sort((x, y) => x - y);
+}
+
+/** Do the points run along the straight segment from the first to the last (within tol, never turning back)? → the furthest, or null. */
+function straightness(Q, tol) {
+  const a = Q[0], b = Q[Q.length - 1], d = V.sub(b, a), L = V.len(d);
+  if (!(L > tol)) return null;
+  const e = V.mul(d, 1 / L);
+  let max = 0, last = -tol;
+  for (const q of Q) {
+    const v = V.sub(q, a), s = V.dot(v, e), off = V.len(V.sub(v, V.mul(e, s)));
+    if (off > tol || s < last - tol || s > L + tol) return null;
+    last = Math.max(last, s); max = Math.max(max, off);
+  }
+  return max;
+}
+
+/**
+ * How far curve `d` (on [0, 1]) is from `c`, both ways: from samples of one to the nearest place of the other, searched from the same
+ * parameter (never less than the true distance, so a curve that passes really is within it), the three worst places searched again.
+ * Stops as soon as `limit` is passed.
+ */
+function farBetween(c, d, S, limit = Infinity) {
+  const [a, b] = C.domain(c);
+  const fwd = (t) => { const q = C.point(c, a + (b - a) * t); const same = V.dist(C.point(d, t), q); return same <= limit / 4 ? same : Math.min(same, C.closestParam(d, q, { u0: t }).d); };
+  const back = (t) => { const q = C.point(d, t), u = a + (b - a) * t; const same = V.dist(C.point(c, u), q); return same <= limit / 4 ? same : Math.min(same, C.closestParam(c, q, { u0: u }).d); };
+  let max = 0;
+  for (const f of [fwd, back]) {
+    const v = [];
+    for (let i = 0; i <= S; i++) { const x = f(i / S); v.push(x); if (x > limit) return x; if (x > max) max = x; }
+    const worst = v.map((x, i) => [x, i]).sort((p, q) => q[0] - p[0]).slice(0, 3);
+    for (const [, i] of worst) {
+      let lo = Math.max(0, (i - 1) / S), hi = Math.min(1, (i + 1) / S);
+      for (let k = 0; k < 24; k++) {   // golden section for the highest point between the two samples beside the worst
+        const m1 = hi - 0.6180339887498949 * (hi - lo), m2 = lo + 0.6180339887498949 * (hi - lo);
+        const f1 = f(m1), f2 = f(m2);
+        if (f1 > max) max = f1;
+        if (f2 > max) max = f2;
+        if (f1 > f2) hi = m2; else lo = m1;
+      }
+      if (max > limit) return max;
+    }
+  }
+  return max;
+}
+
+/** One piece with no corner in it. → { curve, maxDeviation } with fewer control points than `c`, or null. */
+function rebuildSmooth(c, tol, degree, maxPoints) {
+  const [a, b] = C.domain(c), w = b - a;
+  const spans = new Set(c.knots).size - 1;
+  const S = Math.min(4000, Math.max(240, 16 * spans));
+  const Q = [];
+  for (let i = 0; i <= S; i++) Q.push(C.point(c, a + w * i / S));
+  const D0 = V.mul(C.derivs(c, a, 1)[1], w), D1 = V.mul(C.derivs(c, b, 1)[1], w);
+  const have = c.cvs.length;
+  const alongChord = (d) => V.len(V.cross(d, V.sub(Q[S], Q[0]))) <= 1e-9 * V.len(d) * V.dist(Q[S], Q[0]);
+  if (have > 2 && alongChord(D0) && alongChord(D1) && straightness(Q, tol) !== null) return { curve: C.line(Q[0], Q[S]), maxDeviation: straightness(Q, tol) };
+
+  const p = Math.max(1, Math.min(degree, 9));
+  const min = p === 1 ? 2 : Math.max(p + 1, 4);
+  const top = Math.min(maxPoints, have - 1);
+  // where the curve bends, for the second choice of knots
+  const bend = [];
+  for (let i = 0; i <= S; i++) bend.push(Math.pow(V.len(C.derivs(c, a + w * i / S, 2)[2] || [0, 0, 0]) * w * w, 1 / Math.max(2, p)));
+  const mean = bend.reduce((x, y) => x + y, 0) / bend.length || 1;
+  const cum = [0];
+  for (let i = 1; i <= S; i++) cum.push(cum[i - 1] + (bend[i] + bend[i - 1]) / 2 + mean * 0.5);
+  const bentKnots = (n) => {
+    const U = new Array(p + 1).fill(0), parts = n - p;
+    for (let j = 1, i = 1; j < parts; j++) {
+      const goal = cum[S] * j / parts;
+      while (cum[i] < goal) i++;
+      U.push((i - 1 + (goal - cum[i - 1]) / (cum[i] - cum[i - 1])) / S);
+    }
+    for (let k = 0; k <= p; k++) U.push(1);
+    return U;
+  };
+  const unit = (d) => (V.len(d) > 1e-12 ? V.mul(d, 1 / V.len(d)) : null);
+  const T0 = unit(D0), T1 = unit(D1);
+  const fitWith = (n, U) => {
+    // The ends are the curve's ends. Above degree 1 the second point from each end lies on the end tangent, its distance (the handle) free:
+    // least squares for the handles h = (h0, h1) and the points between. Those points share one matrix M for x, y and z, so they are
+    // solved first in terms of h, which leaves a 2 × 2 system for the handles.
+    const m = Math.max(S, n * 8);
+    const P = new Array(n);
+    P[0] = Q[0].slice(); P[n - 1] = Q[S].slice();
+    const held = p > 1;
+    const lo = held ? 2 : 1, hi = held ? n - 3 : n - 2, k = Math.max(0, hi - lo + 1);
+    const M = Array.from({ length: k }, () => new Array(k).fill(0)), R = Array.from({ length: k }, () => [0, 0, 0]);
+    const B = Array.from({ length: k }, () => [0, 0]), G = [[0, 0], [0, 0]], g = [[0, 0, 0], [0, 0, 0]];
+    for (let i = 1; i < m; i++) {
+      const t = i / m, row = rowAt(p, U, n - 1, t);
+      const q = m === S ? Q[i] : C.point(c, a + w * t);
+      const e0 = held ? row[1] : 0, e1 = held ? row[n - 2] : 0;
+      const at0 = row[0] + e0, at1 = row[n - 1] + e1;
+      const r = [0, 1, 2].map((x) => q[x] - at0 * P[0][x] - at1 * P[n - 1][x]);
+      G[0][0] += e0 * e0; G[0][1] += e0 * e1; G[1][0] += e0 * e1; G[1][1] += e1 * e1;
+      for (let x = 0; x < 3; x++) { g[0][x] += e0 * r[x]; g[1][x] += e1 * r[x]; }
+      for (let x = lo; x <= hi; x++) {
+        if (!row[x]) continue;
+        for (let y = lo; y <= hi; y++) if (row[y]) M[x - lo][y - lo] += row[x] * row[y];
+        for (let d = 0; d < 3; d++) R[x - lo][d] += row[x] * r[d];
+        B[x - lo][0] += row[x] * e0; B[x - lo][1] += row[x] * e1;
+      }
+    }
+    for (let x = 0; x < k; x++) if (M[x][x] < 1e-12) M[x][x] += 1e-9;
+    const Z = k ? V.solve(M, R.map((r, i) => [...r, ...B[i]])) : [];
+    if (!Z) return null;
+    const along = [T0, T1 && V.mul(T1, -1)];
+    let h = [0, 0];
+    if (held) {
+      const A = [[0, 0], [0, 0]], f = [0, 0];
+      for (let j = 0; j < 2; j++) {
+        if (!along[j]) continue;
+        for (let d = 0; d < 3; d++) f[j] += along[j][d] * (g[j][d] - Z.reduce((x, z, i) => x + B[i][j] * z[d], 0));
+        for (let l = 0; l < 2; l++) {
+          if (!along[l]) continue;
+          A[j][l] = V.dot(along[j], along[l]) * (G[j][l] - Z.reduce((x, z, i) => x + B[i][j] * z[3 + l], 0));
+        }
+      }
+      for (let j = 0; j < 2; j++) if (!(Math.abs(A[j][j]) > 1e-12)) { A[j] = [j === 0 ? 1 : 0, j === 1 ? 1 : 0]; f[j] = 0; }
+      const det = A[0][0] * A[1][1] - A[0][1] * A[1][0];
+      if (Math.abs(det) > 1e-14) h = [(f[0] * A[1][1] - f[1] * A[0][1]) / det, (A[0][0] * f[1] - A[1][0] * f[0]) / det];
+      // a handle that comes out backwards would turn the end tangent round: the original's own length instead
+      if (T0 && !(h[0] > 0)) h[0] = V.len(D0) * U[p + 1] / p;
+      if (T1 && !(h[1] > 0)) h[1] = V.len(D1) * (1 - U[n - 1]) / p;
+      P[1] = T0 ? V.add(P[0], V.mul(T0, h[0])) : P[0].slice();
+      P[n - 2] = T1 ? V.sub(P[n - 1], V.mul(T1, h[1])) : P[n - 1].slice();
+    }
+    for (let i = 0; i < k; i++) P[lo + i] = [0, 1, 2].map((d) => Z[i][d] - (T0 ? Z[i][3] * T0[d] * h[0] : 0) + (T1 ? Z[i][4] * T1[d] * h[1] : 0));
+    return { deg: p, knots: U, cvs: P.map((q) => q.slice(0, 3)), w: null };
+  };
+  const attempt = (n) => {
+    let best = null;
+    for (const U of [clampedUniform(n, p), bentKnots(n)]) {
+      const d = fitWith(n, U);
+      if (!d) continue;
+      const far = farBetween(c, d, Math.min(S, Math.max(240, 8 * n)), tol);
+      if (far <= tol && (!best || far < best.maxDeviation)) best = { curve: d, maxDeviation: far };
+    }
+    return best;
+  };
+
+  // taking spare knots out answers exactly when the curve was only refined (any degree, rational too)
+  let thin = c;
+  const interior = () => [...new Set(thin.knots.slice(thin.deg + 1, thin.cvs.length))];
+  for (let again = true; again && thin.cvs.length > thin.deg + 1;) {
+    again = false;
+    for (const u of interior()) {
+      const r = C.removeKnot(thin, u, 1, Math.min(tol, 1e-7));
+      if (r.removed) { thin = r.curve; again = true; }
+    }
+  }
+  let found = null;
+  if (thin.cvs.length < have && thin.deg === p) {
+    const d = C.reparam(thin, 0, 1);
+    const same = (x, y) => !y || (V.len(x) > 0 && V.dist(V.norm(x), y) <= 1e-6);
+    const kept = same(C.derivs(d, 0, 1)[1], T0) && same(C.derivs(d, 1, 1)[1], T1);
+    const far = kept ? farBetween(c, d, S, tol) : Infinity;
+    if (far <= tol && d.cvs.length <= maxPoints) found = { curve: d, maxDeviation: far };
+  }
+  const limit = found ? Math.min(top, found.curve.cvs.length - 1) : top;
+  let failed = min - 1;
+  // every count up to 40, then in steps of about an eighth (the counts between are tried once one passes)
+  const next = (n) => (n < 40 || n === limit ? n + 1 : Math.min(limit, Math.ceil(n * 1.12)));
+  for (let n = min; n <= limit; n = next(n)) {
+    const hit = attempt(n);
+    if (!hit) { failed = n; continue; }
+    for (let m = failed + 1; m < n; m++) { const e = attempt(m); if (e) return e; }
+    return hit;
+  }
+  return found;
+}
+
+export function rebuildToTolerance(c, tol, { degree = 3, maxPoints = 400 } = {}) {
+  if (!(tol > 0)) fail('nurbs.err.rebuild_tol', { tol, was: c.cvs.length });
+  const cuts = corners(c);
+  if (!cuts.length) {
+    const r = rebuildSmooth(c, tol, degree, maxPoints);
+    return r && { curve: r.curve, points: r.curve.cvs.length, maxDeviation: r.maxDeviation };
+  }
+  const pieces = [];
+  let rest = c;
+  for (const u of cuts) { const [l, r] = C.split(rest, u); pieces.push(l); rest = r; }
+  pieces.push(rest);
+  const done = pieces.map((x) => rebuildSmooth(x, tol, degree, maxPoints) || { curve: x, maxDeviation: 0 });
+  const curve = C.join(done.map((x) => x.curve), tol);
+  if (curve.cvs.length >= c.cvs.length || curve.cvs.length > maxPoints) return null;
+  return { curve, points: curve.cvs.length, maxDeviation: Math.max(...done.map((x) => x.maxDeviation)) };
+}
+
+export function curveFromPolyline(points, tol, { corner = Math.PI / 6 } = {}) {
+  const Q = [];
+  for (const p of points) if (!Q.length || V.dist(p, Q[Q.length - 1]) > 1e-9) Q.push([p[0], p[1], p.length > 2 ? p[2] : 0]);
+  if (Q.length < 2) fail('nurbs.err.cv_count', { min: 2 });
+  const turn = (a, b, c) => { const x = V.sub(b, a), y = V.sub(c, b); return Math.atan2(V.len(V.cross(x, y)), V.dot(x, y)); };
+  const closed = Q.length > 3 && V.dist(Q[0], Q[Q.length - 1]) <= Math.max(1e-9, tol / 10);
+  // a closed run starts at a corner when it has one, so that corner is not smoothed over
+  if (closed) {
+    const ring = Q.slice(0, -1), n = ring.length;
+    const at = ring.findIndex((p, i) => turn(ring[(i + n - 1) % n], p, ring[(i + 1) % n]) > corner);
+    if (at > 0) { const turned = [...ring.slice(at), ...ring.slice(0, at)]; Q.splice(0, Q.length, ...turned, turned[0]); }
+  }
+  const pieces = [[Q[0]]];
+  for (let i = 1; i < Q.length; i++) {
+    pieces[pieces.length - 1].push(Q[i]);
+    if (i + 1 < Q.length && turn(Q[i - 1], Q[i], Q[i + 1]) > corner) pieces.push([Q[i]]);
+  }
+  // each piece is measured against its own points (a nearest-place search across a sharp corner is not to be trusted)
+  let maxDeviation = 0;
+  const measured = (curve, P) => { maxDeviation = Math.max(maxDeviation, deviation(curve, P).max); return curve; };
+  const done = pieces.map((P) => {
+    if (P.length === 2 || straightness(P, tol) !== null) { maxDeviation = Math.max(maxDeviation, straightness(P, tol) || 0); return C.line(P[0], P[P.length - 1]); }
+    const smoothSeam = closed && pieces.length === 1;
+    const t = params(P), n = P.length - 1;
+    // a smooth closed run leaves and arrives along one direction (from its neighbours on both sides)
+    const seam = smoothSeam ? V.mul(V.sub(P[1], P[n - 1]), 1 / (t[1] + 1 - t[n - 1])) : null;
+    const through = interpolate(P, 3, { params: t, d0: seam, d1: seam });
+    const r = rebuildToTolerance(through, tol * 0.9, { degree: 3, maxPoints: through.cvs.length });
+    return measured(r ? r.curve : through, P);
+  });
+  const curve = done.length > 1 ? C.join(done, Math.max(tol, 1e-6)) : done[0];
+  return { curve, maxDeviation };
 }

@@ -46,6 +46,7 @@ const adminPhp = path.join(REPO, 'tools/cadcraft-test/admin.php');
 const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'session', 'handlines69'], { encoding: 'utf8' }));
 const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const problems = [];
+let limited = 0;
 let ctx = null, page = null;
 async function fresh() {
   if (ctx) await ctx.close();
@@ -54,6 +55,7 @@ async function fresh() {
   await ctx.addCookies([{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
   page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
+  page.on('response', (r) => { if (r.status() >= 400) { console.log('  (http ' + r.status() + ' ' + r.url() + ')'); if (r.status() === 429 && /\/api\/v1\/hardware/.test(r.url())) limited++; } });   // the hardware note is rate-limited when tests run back to back
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message + (process.env.V09_DEBUG ? ' @ ' + String(e.stack || '').split('\n').slice(1, 9).map((l) => l.replace(/https:\/\/getcadcraft.com\/assets\/apps\/bimcraft\/dev\//, '').trim()).join(' | ') : '')));
   await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'networkidle' });
   await page.evaluate(() => { try { localStorage.setItem('bimcraft.model.units', 'mm'); localStorage.removeItem('bimcraft.workstyle'); } catch (e) { /* none */ } });
@@ -110,7 +112,7 @@ try {
   await shot(page, 'h-00-ruled');
   await tool('pens');
   await page.waitForSelector('[data-pen-hand]');
-  ok((await page.$$eval('[data-pen-hand] option', (o) => o.map((x) => x.textContent))).join() === 'Ruled,Steady hand,Loose,Pencil,Ink', 'Pens › Line style lists Ruled and the four hands');
+  ok((await page.$$eval('[data-pen-hand] option', (o) => o.filter((x) => !x.hidden).map((x) => x.textContent))).join() === 'Ruled,Steady hand,Loose,Pencil,Ink', 'Pens › Line style lists Ruled and the four hands');
   const shots = {};
   for (const h of ['steady', 'loose', 'pencil', 'ink']) {
     await page.selectOption('[data-pen-hand]', h);
@@ -135,7 +137,9 @@ try {
   ok(inFile.length === 1 && inFile[0][0] === 'plan:' + L[0].guid && inFile[0][1].hand === 'steady', 'kept in the IFC with the view', JSON.stringify(inFile));
   // strength 0 equals ruled
   await page.fill('[data-pen-handstr]', '0'); await page.dispatchEvent('[data-pen-handstr]', 'change'); await settled();
-  ok((await grab()) === ruled, 'Strength 0 is exactly the ruled drawing');
+  const s0 = await inPage(() => { const v = window.bimcraftPlan.view; return { hand: v.scene.hand || null, view: [v.cx, v.cy, v.scale, v.w, v.h2] }; });
+  await restore();
+  ok(!s0.hand && (await grab()) === ruled, 'Strength 0 is exactly the ruled drawing', JSON.stringify(s0) + ' was ' + JSON.stringify(vs));
   await page.fill('[data-pen-handstr]', '60'); await page.dispatchEvent('[data-pen-handstr]', 'change'); await settled();
   // duplicate carries it
   await page.click(`[data-pb-dup="plan:${L[0].guid}"]`);
@@ -153,7 +157,125 @@ try {
   ok((await grab()) === ruled, 'Ruled again: the drawing is exactly as before (same pixels)');
   await shot(page, 'h-02-ruled-again');
 
-  const real = problems.filter((p) => !/favicon|ERR_ABORTED/.test(p));
+  // ---- lane 2: a section, an elevation, sheets, both PDFs, callout, view template, export window ----
+  const commit = (mod, fn, args) => page.evaluate(async ([u, fn, args]) => { const X = await import(u); let why = null; window.bimcraftRes.api.commit(X[fn](...args), { label: 'test', verb: 'Changed', onError: (e, w) => { why = w || String(e); } }); return why; }, [M(mod), fn, args]);
+  const G = 'plan:' + L[0].guid, SEC = '1HandSectionTest000000';
+  ok(!(await commit('res-sheets.js', 'placeSectionLine', [{ guid: SEC, level: L[0].guid, a: [-1000, 2500], b: [9000, 2500], look: 'left' }])), 'a section line across the room');
+  await settled();
+  const sheetPdf = async (name) => {
+    await page.evaluate(() => window.bimcraftViews.api.openSheet(null));
+    await page.waitForSelector('[data-sh-dialog][open]');
+    await page.click(`[data-sh-add="plan:${L[0].guid}"]`);
+    await page.click(`[data-sh-add="section:${SEC}"]`);
+    // the two views side by side, at 1:50
+    for (const [i, x] of [[0, 110], [1, 310]]) {
+      await page.focus(`[data-sh-view="${i}"]`); await page.keyboard.press('ArrowRight');
+      await page.fill('[data-sh-scale-typed]', '1:50'); await page.press('[data-sh-scale-typed]', 'Enter');
+      await page.fill('[data-sh-pos="x"]', x + ' mm'); await page.press('[data-sh-pos="x"]', 'Tab');
+      await page.fill('[data-sh-pos="y"]', '150 mm'); await page.press('[data-sh-pos="y"]', 'Tab');
+    }
+    await shot(page, name);
+    const f = await download('[data-sh-pdf]');
+    const svg = await page.$eval('[data-sh-stage] svg', (n) => n.outerHTML);
+    await page.evaluate(() => document.querySelector('[data-sh-dialog]').close());
+    if (SHOTS) fs.writeFileSync(path.join(SHOTS, name + '.pdf'), f.bytes);
+    return { pdf: f.bytes.toString('latin1'), svg };
+  };
+  const planPdfNow = async () => { await page.click(`[data-pb-plan="${L[0].guid}"]`); await settled(); const f = await download('[data-model-print]'); return f.bytes.toString('latin1'); };
+  const texts = (x) => (x.match(/BT .*? ET/g) || []).join('|');
+  const points = (x) => (x.match(/ l\n/g) || []).length;
+  const ruledSheet = await sheetPdf('h-10-sheet-ruled'), ruledPlan = await planPdfNow();
+  // plan: Loose at full strength
+  await tool('pens'); await page.selectOption('[data-pen-hand]', 'loose'); await settled();
+  await page.fill('[data-pen-handstr]', '100'); await page.dispatchEvent('[data-pen-handstr]', 'change'); await settled();
+  await page.keyboard.press('Escape');
+  const handPlan = await planPdfNow();
+  ok(points(handPlan) > points(ruledPlan) * 2 && texts(handPlan) === texts(ruledPlan), 'plan PDF: wavering lines, text and dimension figures as ruled', points(ruledPlan) + ' to ' + points(handPlan));
+  if (SHOTS) fs.writeFileSync(path.join(SHOTS, 'h-11-plan.pdf'), Buffer.from(handPlan, 'latin1'));
+  // the section on screen
+  await page.evaluate((k) => window.bimcraftElevEdit.open(k), 'section:' + SEC);
+  await page.waitForSelector('[data-ev-hand]');
+  const evRuled = await page.$eval('[data-ev-svg]', (n) => n.innerHTML);
+  ok((await page.$$('[data-ev-handln]')).length === 0, 'section view: ruled to start');
+  await shot(page, 'h-12-section-ruled');
+  await page.selectOption('[data-ev-hand]', 'loose'); await settled();
+  await page.fill('[data-ev-handstr]', '100'); await page.dispatchEvent('[data-ev-handstr]', 'change'); await settled();
+  await page.waitForSelector('[data-ev-handln]', { state: 'attached' });
+  await shot(page, 'h-13-section-loose');
+  ok((await page.$eval('[data-ev-handln]', (n) => n.getAttribute('d').split('L').length)) > 50, 'section view: Loose draws uneven paths');
+  await page.click('[data-ev-close]');
+  const handSheet = await sheetPdf('h-14-sheet-loose');
+  ok(points(handSheet.pdf) > points(ruledSheet.pdf) * 2 && texts(handSheet.pdf) === texts(ruledSheet.pdf), 'sheet PDF with the plan and the section: wavering lines, every text where it was', points(ruledSheet.pdf) + ' to ' + points(handSheet.pdf));
+  ok((handSheet.svg.match(/<polyline/g) || []).length > 0 && handSheet.svg !== ruledSheet.svg, 'the sheet\'s on-screen drawing (SVG) shows it too');
+  // the section Ruled again, then Pencil
+  await page.evaluate((k) => window.bimcraftElevEdit.open(k), 'section:' + SEC);
+  await page.selectOption('[data-ev-hand]', ''); await settled();
+  ok((await page.$eval('[data-ev-svg]', (n) => n.innerHTML)) === evRuled, 'section view Ruled again: the same drawing as before');
+  await page.selectOption('[data-ev-hand]', 'pencil'); await settled();
+  await shot(page, 'h-15-section-pencil');
+  await page.click('[data-ev-close]');
+  // an elevation
+  await page.evaluate(() => window.bimcraftElevEdit.open('elevation:south'));
+  await page.selectOption('[data-ev-hand]', 'pencil'); await settled();
+  await page.waitForSelector('[data-ev-handln]', { state: 'attached' });
+  ok((await page.$$('[data-ev-handln]')).length >= 2, 'elevation view: Pencil, two passes');
+  await shot(page, 'h-16-elevation-pencil');
+  await page.click('[data-ev-close]');
+  // a duplicated elevation keeps the style on its sheet drawing
+  ok(!(await commit('view-copies.js', 'duplicateView', [{ of: 'elevation:south', mode: 'own', name: 'South copy' }])), 'duplicate the South elevation');
+  await settled();
+  const copied = await inPage(() => (window.bimcraftRes.api.ask('sheetInput').elevations || []).filter((e) => e.ref === 'south' || e.title === 'South copy').map((e) => e.view.hand?.hand || ''));
+  ok(copied.join() === 'pencil,pencil', 'the copy has the elevation\'s Pencil', copied.join());
+  // measuring and snapping in the hand-drawn plan give the model's own points
+  await page.click(`[data-pb-plan="${L[0].guid}"]`); await settled();
+  const snapAtCorner = async () => { await tool('wall'); await page.evaluate(() => window.bimcraftPlan.move([40, 30])); const p = await page.evaluate(() => { const s = window.bimcraftPlan.state; return JSON.stringify(s.last?.snap?.p || null); }); await page.keyboard.press('Escape'); return p; };
+  const snapHand = await snapAtCorner();
+  ok(await inPage(() => window.bimcraftPlan.view.scene.hand?.hand === 'loose'), 'the plan is by hand while snapping');
+  await tool('pens'); await page.selectOption('[data-pen-hand]', ''); await settled(); await page.keyboard.press('Escape');
+  const snapRuled = await snapAtCorner();
+  ok(snapHand === snapRuled && snapHand !== 'null', 'the snapped point near a corner is the same by hand and ruled', snapHand + ' / ' + snapRuled);
+  console.log('  snapped: ' + snapHand.slice(0, 120));
+  // the same sheet, everything ruled again, is the PDF of before
+  await page.evaluate((k) => window.bimcraftElevEdit.open(k), 'section:' + SEC);
+  await page.selectOption('[data-ev-hand]', ''); await settled(); await page.click('[data-ev-close]');
+  await page.click(`[data-pb-plan="${L[0].guid}"]`); await settled();
+  const back = await sheetPdf('h-17-sheet-ruled-again');
+  ok(back.pdf === ruledSheet.pdf, 'the same sheet with Ruled is byte for byte the PDF of before', back.pdf.length + ' / ' + ruledSheet.pdf.length);
+  // callout: follows its parent, can be ruled of its own
+  await tool('pens'); await page.selectOption('[data-pen-hand]', 'ink'); await settled(); await page.keyboard.press('Escape');
+  ok(!(await commit('views-model.js', 'saveCallout', [{ name: 'Corner', parent: G, crop: [-500, -500, 3000, 3000], scale: 20 }])), 'a callout of the plan');
+  await settled();
+  await page.click('[data-pb-callout]'); await settled(); await tool('pens');
+  const co = () => page.evaluate(() => ({ drawn: window.bimcraftPlan.view.scene.hand?.hand || '', value: document.querySelector('[data-pen-hand]').value, first: document.querySelector('[data-pen-hand]').options[0].textContent }));
+  let c = await co();
+  ok(c.drawn === 'ink' && c.value === '' && c.first === 'As the parent view', 'the callout follows the parent\'s Ink', JSON.stringify(c));
+  await page.selectOption('[data-pen-hand]', 'ruled'); await settled(); c = await co();
+  ok(c.drawn === '' && c.value === 'ruled', 'the callout set Ruled stays ruled', JSON.stringify(c));
+  await page.selectOption('[data-pen-hand]', ''); await settled(); c = await co();
+  ok(c.drawn === 'ink', 'As the parent view again: Ink', JSON.stringify(c));
+  await page.keyboard.press('Escape');
+  await page.click(`[data-pb-plan="${L[0].guid}"]`); await settled();
+  // view template
+  await page.click('[data-pb-newtpl]'); await page.waitForSelector('[data-vt-dialog][open]');
+  await page.fill('[data-vt-name]', 'Sketch set'); await page.selectOption('[data-vt-hand]', 'steady'); await page.click('[data-vt-ok]'); await settled();
+  ok(!(await commit('views-model.js', 'setPlanView', [L[0].guid, { template: 'Sketch set' }])), 'the plan takes the template');
+  await settled(); await tool('pens');
+  const tp = () => page.evaluate(() => ({ drawn: window.bimcraftPlan.view.scene.hand?.hand || '', off: document.querySelector('[data-pen-hand]').disabled, note: document.querySelector('[data-pen-handnote]').textContent }));
+  let q = await tp();
+  ok(q.drawn === 'steady' && q.off && /Sketch set/.test(q.note), 'the template\'s Steady hand wins over the view\'s Ink, and the Pens row says so', JSON.stringify(q));
+  await shot(page, 'h-18-template');
+  await page.keyboard.press('Escape');
+  await page.click('[data-pb-tpl="Sketch set"]'); await page.waitForSelector('[data-vt-dialog][open]');
+  await page.click('[data-vt-delete]'); await settled(); await tool('pens'); q = await tp();
+  ok(q.drawn === 'steady' && !q.off, 'template deleted: the plan keeps its style as its own', JSON.stringify(q));
+  await page.keyboard.press('Escape');
+  // the export window
+  await page.click('[data-model-cad]'); await page.waitForSelector('[data-cad-note]');
+  const note = await page.textContent('[data-cad-note]');
+  ok(/written ruled/.test(note), 'DWG / DXF window says lines are written ruled', note);
+  await page.click('[data-cad-cancel]');
+
+  const real = problems.filter((p) => !/favicon|ERR_ABORTED/.test(p) && !(/status of 429/.test(p) && limited-- > 0));
   ok(!real.length, 'no console errors', real.slice(0, 5).join(' | '));
 } catch (e) {
   fail++;

@@ -81,19 +81,67 @@ const notes = [];
 // 1. The build (rendered and source-only files left out; an add-on's own tests too).
 const appRel = `assets/apps/${slug}/${label}`;
 copyTree(SRC, path.join(ed, appRel), (p) => path.basename(p) === 'node_modules'
-  || /^(ui|settings)\.inc$|\.md$|(^|\/)\.|^addons\/[^/]+\/test(\/|$)/.test(rel(p, SRC)));
+  || /^(ui|settings)\.inc$|\.md$|(^|\/)\.|^test(\/|$)|^addons\/[^/]+\/test(\/|$)/.test(rel(p, SRC))   // ^test: the build's own benches never run in an edition (FX.426), as in edition.php
+  || editionLangSkip(rel(p, SRC)));   // 0.14 Lane L: English only (editionLang* near the end of this file)
+// 0.14 Lane L (Studio size): the languages the picker lists, without carrying them (lang/locales.json: names + coverage).
+editionLangWriteLocales(SRC, path.join(SITE, 'assets/lang/shell'), path.join(ed, appRel, 'lang'));
+
+// FX.426, as in edition.php: compiled help (help/help.js, an add-on's too) names its screenshots by the site's /assets/help/img/<scope>/<file>.
+// The help panel draws that HTML into the edition's own page, so each picture is copied in and named relative to index.html (a colon in an old
+// folder name becomes a dash: FX.709). The repository carries those pictures in devshell/site/assets/help/img (pack.php).
+{
+  let shots = 0;
+  for (const f of walk(path.join(ed, appRel))) {
+    if (path.basename(f) !== 'help.js' || path.basename(path.dirname(f)) !== 'help') continue;
+    const t = fs.readFileSync(f, 'utf8');
+    if (!t.includes('/assets/help/img/')) continue;
+    fs.writeFileSync(f, t.replace(/(["'(=])\/assets\/help\/img\/([A-Za-z0-9:._/-]+\.(?:webp|png|jpg))/g, (all, lead, name) => {
+      const r = 'assets/help/img/' + name;
+      if (name.includes('..') || !fs.existsSync(path.join(SITE, r))) die(`help picture ${r} is not in devshell/site`);
+      const to = r.replaceAll(':', '-');
+      if (!fs.existsSync(path.join(ed, to))) { fs.mkdirSync(path.dirname(path.join(ed, to)), { recursive: true }); fs.copyFileSync(path.join(SITE, r), path.join(ed, to)); shots++; }
+      return lead + './' + to;
+    }));
+  }
+  if (shots) notes.push(`help pictures copied in and named relative to the page: ${shots}`);
+}
+
+// 0.14 Studio size (Lane H): the packed edition keeps only the English help index (help.en.js, marked "remote":1) so F1 opens at once and lists /
+// searches titles offline. help.js and every other language's index, topic chunks and search text stay on getcadcraft.com: the help panel asks
+// GET /api/v1/help/<app>/<build>/<locale>[/<part>] and keeps a saved copy. No help.en.js (an old build): nothing is left out.
+{
+  const hd = path.join(ed, appRel, 'help');
+  const en = path.join(hd, 'help.en.js');
+  if (fs.existsSync(en)) {
+    const t = fs.readFileSync(en, 'utf8');
+    if (!t.includes('"remote":1') && t.includes('{"format":"cadcraft-help",')) fs.writeFileSync(en, t.replace('{"format":"cadcraft-help",', '{"format":"cadcraft-help","remote":1,'));
+    let n = 0, bytes = 0;
+    for (const f of fs.readdirSync(hd)) {
+      if (f === 'help.en.js' || !/^help(\.[A-Za-z0-9-]+)*\.js$/.test(f)) continue;
+      bytes += fs.statSync(path.join(hd, f)).size; fs.rmSync(path.join(hd, f)); n++;
+    }
+    for (const f of fs.readdirSync(hd)) { const d = path.join(hd, f); if (fs.statSync(d).isDirectory() && !fs.readdirSync(d).length) fs.rmdirSync(d); }
+    if (n) notes.push(`help text left out of the edition (asked from the site when opened): ${n} files, ${(bytes / 1048576).toFixed(1)} MB`);
+  }
+}
 
 // 2. The shared shell.
 for (const f of ['assets/css/tokens.css', 'assets/css/site.css', 'assets/css/app-shell.css', 'assets/css/help.css',
   'assets/js/site.js', 'assets/js/app-shell.js', 'assets/js/app-settings.js', 'assets/js/app-panels.js', 'assets/js/app-phone.js',
-  'assets/js/app-offline.js', 'assets/js/app-tooltips.js', 'assets/js/app-start-tip.js', 'assets/js/app-tabs-scroll.js', 'assets/js/app-doc-title.js', 'assets/js/app-about.js', 'assets/js/app-newhere.js', 'assets/js/app-popfit.js', 'assets/js/app-input.js',   /* 0.12: the shared scripts the site's app-shell.inc loads in every build; render.php (devshell_shell_js) now links them */ 'assets/js/app-input-ui.js', 'assets/css/app-input.css', 'assets/js/app-propgrid.js', 'assets/css/app-propgrid.css', 'assets/js/app-workspace.js', 'assets/js/app-workspace-format.js', 'assets/js/app-workspace-popout.js', 'assets/js/app-windows.js', 'assets/js/app-workspace-input.js', 'assets/js/app-workspace-extras.js', 'assets/js/app-workspace-icons.js', 'assets/js/app-workspace-vector.js', 'assets/js/app-workspace-arrange.js', 'assets/js/app-state.js', 'assets/js/app-workspace-blocks.js', 'assets/js/app-workspace-overflow.js', 'assets/js/app-workspace-tools.js', 'assets/js/app-workspace-edit.js', 'assets/js/app-simple.js', 'assets/css/app-simple.css', 'assets/js/app-boot.js', 'assets/css/app-splash.css', 'assets/js/app-dock.js', 'assets/js/app-block-core.js', 'assets/js/app-block-ribbonx.js', 'assets/js/app-block-density.js', 'assets/js/app-block-labels.js', 'assets/js/app-block-index.js', 'assets/js/app-block-commandline.js', 'assets/js/app-block-modeltabs.js', 'assets/js/app-block-statusx.js', 'assets/js/app-block-titlebar.js', 'assets/js/app-block-menuset-drafting.js', 'assets/js/app-block-tone.js', 'assets/js/app-block-craft.js', 'assets/js/app-block-theme.js', 'assets/js/app-block-viewoverlays.js', 'assets/js/app-pen.js', 'assets/css/app-dock.css', 'assets/css/app-block.css', 'assets/js/app-cmdline.js', 'assets/css/app-workspace.css', 'assets/workspaces/docked.ccworkspace.json', 'assets/workspaces/toolbox.ccworkspace.json', 'assets/workspaces/duncan.ccworkspace.json', 'assets/workspaces/drafting.ccworkspace.json', 'assets/js/app-hardware.js', 'assets/js/calc.js', 'assets/js/reasons.js', 'assets/js/totals.js', 'assets/js/lessons.js', 'assets/js/app-tools-ui.js', 'assets/js/app-calc.js', 'assets/js/app-reasons.js', 'assets/js/app-totals.js', 'assets/js/app-lessons.js', 'assets/css/app-tools.css', 'assets/js/ai-suggest.js', 'assets/js/ai-activity.js', 'assets/js/ai-ask.js', 'assets/js/assist-perms.js', 'assets/js/app-ai-ui.js', 'assets/js/app-ai-suggest.js', 'assets/js/app-ai-activity.js', 'assets/js/app-ai-ask.js', 'assets/js/skill-packs.js', 'assets/js/app-ai-ownkey.js', 'assets/js/app-ai-assist.js', 'assets/js/ai-model-only.js', 'assets/js/ai-history.js', 'assets/js/ai-teach.js', 'assets/js/ai-principles.js', 'assets/js/ai-signoff.js', 'assets/js/ai-teacher.js', 'assets/js/knowledge-pack.js', 'assets/css/app-ai.css', 'assets/js/app-access.js', 'assets/js/fields.js', 'assets/js/app-fields.js', 'assets/js/compute/probe.js', 'assets/js/compute/probe-light.js', 'assets/js/compute/report.js', 'assets/js/help-panel.js', 'assets/js/help-core.js', 'assets/js/i18n.js', 'assets/js/app-lang-boot.js',
+  'assets/js/app-offline.js', 'assets/js/app-tooltips.js', 'assets/js/app-start-tip.js', 'assets/js/app-tabs-scroll.js', 'assets/js/app-doc-title.js', 'assets/js/app-about.js', 'assets/js/app-newhere.js', 'assets/js/app-popfit.js', 'assets/js/app-input.js',   /* 0.12: the shared scripts the site's app-shell.inc loads in every build; render.php (devshell_shell_js) now links them */ 'assets/js/app-input-ui.js', 'assets/css/app-input.css', 'assets/js/app-propgrid.js', 'assets/css/app-propgrid.css', 'assets/js/app-workspace.js', 'assets/js/app-workspace-format.js', 'assets/js/app-workspace-popout.js', 'assets/js/app-windows.js', 'assets/js/app-workspace-input.js', 'assets/js/app-workspace-extras.js', 'assets/js/app-workspace-icons.js', 'assets/js/app-workspace-vector.js', 'assets/js/app-workspace-arrange.js', 'assets/js/app-state.js', 'assets/js/app-workspace-blocks.js', 'assets/js/app-workspace-overflow.js', 'assets/js/app-workspace-tools.js', 'assets/js/app-workspace-edit.js', 'assets/js/app-simple.js', 'assets/css/app-simple.css', 'assets/js/app-boot.js', 'assets/css/app-splash.css', 'assets/js/app-dock.js', 'assets/js/app-block-core.js', 'assets/js/app-block-ribbonx.js', 'assets/js/app-block-density.js', 'assets/js/app-block-labels.js', 'assets/js/app-block-index.js', 'assets/js/app-block-commandline.js', 'assets/js/app-block-modeltabs.js', 'assets/js/app-block-statusx.js', 'assets/js/app-block-titlebar.js', 'assets/js/app-block-menuset-drafting.js', 'assets/js/app-block-tone.js', 'assets/js/app-block-craft.js', 'assets/js/app-block-theme.js', 'assets/js/app-block-viewoverlays.js', 'assets/js/app-pen.js', 'assets/css/app-dock.css', 'assets/css/app-block.css', 'assets/js/app-cmdline.js', 'assets/css/app-workspace.css', 'assets/workspaces/docked.ccworkspace.json', 'assets/workspaces/toolbox.ccworkspace.json', 'assets/workspaces/drafting.ccworkspace.json', 'assets/js/app-hardware.js', 'assets/js/calc.js', 'assets/js/reasons.js', 'assets/js/totals.js', 'assets/js/lessons.js', 'assets/js/app-tools-ui.js', 'assets/js/app-calc.js', 'assets/js/app-reasons.js', 'assets/js/app-totals.js', 'assets/js/app-lessons.js', 'assets/css/app-tools.css', 'assets/js/ai-suggest.js', 'assets/js/ai-activity.js', 'assets/js/ai-ask.js', 'assets/js/assist-perms.js', 'assets/js/app-ai-ui.js', 'assets/js/app-ai-suggest.js', 'assets/js/app-ai-activity.js', 'assets/js/app-ai-ask.js', 'assets/js/app-ai-dictate.js', 'assets/js/skill-packs.js', 'assets/js/app-ai-ownkey.js', 'assets/js/app-ai-assist.js', 'assets/js/ai-model-only.js', 'assets/js/ai-history.js', 'assets/js/ai-teach.js', 'assets/js/ai-principles.js', 'assets/js/ai-signoff.js', 'assets/js/ai-teacher.js', 'assets/js/knowledge-pack.js', 'assets/css/app-ai.css', 'assets/js/app-access.js', 'assets/js/fields.js', 'assets/js/app-fields.js', 'assets/js/compute/probe.js', 'assets/js/compute/probe-light.js', 'assets/js/compute/report.js', 'assets/js/help-panel.js', 'assets/js/help-fetch.js', 'assets/js/help-core.js', 'assets/js/i18n.js', 'assets/js/app-lang-boot.js',
+  // Kept in step with devshell/edition.php (edition-parity.mjs compares the two editions file by file): the shared scripts the site's packer
+  // copies that this list had fallen behind on.
+  'assets/js/docinfo.js', 'assets/js/app-docinfo.js', 'assets/js/app-about-capture.js', 'assets/js/app-settings-search.js', 'assets/js/app-connect-ai.js', 'assets/js/mcp-clients.js', 'assets/js/app-import-units.js', 'assets/js/import-units.js', 'assets/js/problems.js', 'assets/js/problems-pdf.js', 'assets/js/app-problems.js', 'assets/css/app-problems.css', 'assets/js/app-nodes.js', 'assets/css/app-nodes.css', 'assets/js/app-addons.js', 'assets/js/app-addon-license.js', 'assets/js/addon-license.js', 'assets/js/addon-license-keys.js', 'assets/js/app-crosshair.js', 'assets/js/app-toolbar-tear.js', 'assets/js/app-fit.js', 'assets/js/app-palette.js', 'assets/js/app-addons-account.js', 'assets/js/app-addons-account-mount.js', 'assets/js/app-devices.js', 'assets/js/app-devices-ui.js', 'assets/js/app-devices-studio.js', 'assets/js/teamwork.js', 'assets/js/app-teamwork.js', 'assets/js/engines.js', 'assets/js/app-engines.js',
   'favicon.svg', 'favicon.ico', 'favicon-32.png']) {
   fs.mkdirSync(path.dirname(path.join(ed, f)), { recursive: true });
   fs.copyFileSync(path.join(SITE, f), path.join(ed, f));
 }
 fs.copyFileSync(path.join(KIT_DIR, 'sw.js'), path.join(ed, 'sw.js'));
+// The Engines panel loads its engines by relative path on first use (engines.js: './engines/ui/<id>.js'); the whole tree comes along (FX.26), as in edition.php.
+copyTree(path.join(SITE, 'assets/js/engines'), path.join(ed, 'assets/js/engines'));
 // The shell's language files, read by assets/js/app-lang-boot.js when the chosen language is not English (the page itself is packed in English).
-copyTree(path.join(SITE, 'assets/lang/shell'), path.join(ed, 'assets/lang/shell'), (p) => !p.endsWith('.json') && fs.statSync(p).isFile());
+// 0.14 Lane L: English only (and shell/index.json); the person's language is fetched once by app-lang-boot.js and kept on the device.
+copyTree(path.join(SITE, 'assets/lang/shell'), path.join(ed, 'assets/lang/shell'), (p) => fs.statSync(p).isFile() && (!p.endsWith('.json') || editionLangSkip('lang/' + path.basename(p))));
 
 // 3. Libraries, each in assets/vendor/<lib>/<version>/ with LICENSE + SOURCE.txt.
 const libs = {};
@@ -219,6 +267,7 @@ try {
   copyTree(path.join(SITE, 'assets/lang/shell'), path.join(stage, 'devshell/site/assets/lang/shell'));
   if (fs.existsSync(path.join(SITE, 'assets/workspaces'))) copyTree(path.join(SITE, 'assets/workspaces'), path.join(stage, 'devshell/site/assets/workspaces'));   // the built-in layouts render.php embeds (0.7 WS.6)
   copyTree(path.join(ed, appRel), path.join(stage, 'app'));
+  if (fs.existsSync(path.join(SRC, 'lang'))) for (const f of fs.readdirSync(path.join(SRC, 'lang')).filter((n) => n.endsWith('.json'))) fs.copyFileSync(path.join(SRC, 'lang', f), path.join(stage, 'app/lang', f));   // 0.14 Lane L: rendered with every language listed; the edition carries English only
   for (const f of ['ui.inc', 'settings.inc']) if (fs.existsSync(path.join(SRC, f))) fs.copyFileSync(path.join(SRC, f), path.join(stage, 'app', f));
   fs.writeFileSync(path.join(stage, 'offline.json'), JSON.stringify(offline));
   fs.writeFileSync(path.join(stage, 'devshell/app.json'), JSON.stringify({
@@ -387,4 +436,40 @@ if (args.includes('--zip')) {
   lines.push(`${sha}  ${zipName}`);
   fs.writeFileSync(sums, lines.sort((a, b) => a.slice(66).localeCompare(b.slice(66))).join('\n') + '\n');
   console.log(`edition: ${zipName} ${mb(zipBuf.length)} sha256 ${sha}`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// 0.14 Lane L (Studio size): a packed edition carries English only. The mirror in devshell/edition.php (edition_lang_*) writes the same
+// bytes (edition-parity.mjs). lang/locales.json = {"@format":"cadcraft-lang-locales","locales":{code:{name,cover}}}, read by Lang::listed.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/** Is this build-relative path a non-English language file (lang/<locale>.json) that an edition leaves out? */
+function editionLangSkip(relPath) {
+  return /^lang\/(?!en\.json$)[a-z]{2,3}(?:-[A-Za-z0-9]+)?\.json$/.test(relPath);
+}
+
+/** Write <outLangDir>/locales.json for the languages the build has files for: name ("@name") and whole-percent coverage of app + shell keys. */
+function editionLangWriteLocales(srcBuild, shellDir, outLangDir) {
+  const LOCALE = /^[a-z]{2,3}(?:-(?:[A-Z]{2}|[0-9]{3}|[A-Z][a-z]{3}))?$/;
+  const rd = (f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) || {} : {});
+  const keys = (d) => Object.fromEntries(Object.entries(d).filter(([k]) => !k.startsWith('@')));
+  const en = { ...keys(rd(path.join(shellDir, 'en.json'))), ...keys(rd(path.join(srcBuild, 'lang/en.json'))) };
+  const enj = Object.fromEntries(Object.entries(en).map(([k, v]) => [k, JSON.stringify(v)]));
+  const total = Object.keys(enj).length;
+  const out = {};
+  const dir = path.join(srcBuild, 'lang');
+  for (const f of fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []) {
+    if (!f.endsWith('.json')) continue;
+    const loc = f.slice(0, -5);
+    if (loc === 'en' || !LOCALE.test(loc)) continue;
+    const a = rd(path.join(dir, f)), sh = rd(path.join(shellDir, f));
+    const mine = { ...keys(sh), ...keys(a) };
+    let n = 0;
+    for (const [k, e] of Object.entries(enj)) if (mine[k] !== undefined && mine[k] !== null && JSON.stringify(mine[k]) !== e) n++;
+    const name = typeof a['@name'] === 'string' && a['@name'] !== '' ? a['@name'] : (typeof sh['@name'] === 'string' && sh['@name'] !== '' ? sh['@name'] : loc);
+    out[loc] = { name, cover: total ? Math.floor((100 * n) / total) : 0 };
+  }
+  const sorted = Object.fromEntries(Object.keys(out).sort().map((k) => [k, out[k]]));
+  fs.mkdirSync(outLangDir, { recursive: true });
+  fs.writeFileSync(path.join(outLangDir, 'locales.json'), JSON.stringify({ '@format': 'cadcraft-lang-locales', locales: sorted }));
 }

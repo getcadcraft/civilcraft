@@ -66,6 +66,18 @@ export async function run(h) {
   await pc(() => { const gr = window.partcraft.nodes.win.panel.graph; gr.setParam('n1', 'min', -5); gr.setParam('n1', 'max', -1); window.partcraft.nodes.win.panel.set(gr.toJSON()); });
   await page.waitForFunction(() => window.ccProblems.store.list().some((p) => p.source?.name === 'partcraft.nodes' && p.code === 'nodes.err.radius'), null, { timeout: 10000 });
   ok(true, 'a negative radius is a Problem from partcraft.nodes (nodes.err.radius)');
+  // MW.128: the Repeat zone
+  const { zoneSteps } = await import('../nodes/browser-zone.mjs');
+  await zoneSteps({ page, ok, win: 'window.partcraft.nodes.win', shot, reopen: async () => {
+    const saved = await pc(() => JSON.stringify(window.partcraft.part));
+    await h.open();
+    await pc((t) => window.partcraft.openText(t, 'Zone.partcraft.json'), saved);
+    await built();
+    await page.selectOption('[data-workspace]', 'nodes');
+    await page.waitForSelector('[data-nodes-window]:not([hidden])', { timeout: 20000 });
+    await page.waitForFunction(() => window.partcraft.nodes?.win?.panel.graph.nodes.length > 0, null, { timeout: 20000 });
+    await pc(() => window.partcraft.nodes.win.panel.fit());
+  } });
   ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ': ' + h.problems.join(' | ') : ''));
 }
 

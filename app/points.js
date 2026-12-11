@@ -52,6 +52,7 @@ function* pointLines(text) {
   yield carry;
 }
 
+const unguard = (s) => s.replace(/^'(?='*[=+\-@\t\r])/, '');   // the ' writePoints puts before a formula character
 export function parsePoints(text, { format = 'auto', prefer = 'PNEZD', second = '' } = {}) {   // 0.13 D9.6: second = the 0-based index of a column holding a second reading (cokriging), '' = none
   const rows = [];
   let li = 0;
@@ -116,13 +117,13 @@ export function parsePoints(text, { format = 'auto', prefer = 'PNEZD', second = 
     if (!isNum(N) || !isNum(E)) { bad(r, t('pts.bad.ne')); continue; }
     if (Z !== undefined && Z !== '' && !isNum(Z)) { bad(r, t('pts.bad.z')); continue; }
     if (out.latlon && (Math.abs(Number(N)) > 90 || Math.abs(Number(E)) > 180)) { bad(r, t('pts.bad.latlon')); continue; }
-    let n = iP >= 0 ? String(c[iP] ?? '').trim() : '';
+    let n = iP >= 0 ? unguard(String(c[iP] ?? '').trim()) : '';
     if (iP >= 0 && !n) { bad(r, t('pts.bad.nonum')); continue; }
     if (iP < 0) { do n = String(++auto); while (seen.has(n)); }
     if (seen.has(n)) { out.duplicates++; bad(r, t('pts.bad.twice', { num: n })); continue; }
     seen.add(n);
     const z = Z === undefined || Z === '' ? null : Number(Z);
-    const pt = { n, x: Number(E), y: Number(N), z, d: iD >= 0 ? cleanText(c[iD] ?? '') : '' };
+    const pt = { n, x: Number(E), y: Number(N), z, d: iD >= 0 ? cleanText(unguard(c[iD] ?? '')) : '' };
     if (secondIdx >= 0) { const sv = String(rawc[secondIdx] ?? '').trim(); if (isNum(sv) && Math.abs(Number(sv)) < 1e12) pt.blk = { v: Number(sv) }; else out.secondSkipped++; }
     out.points.push(pt);
   }
@@ -214,6 +215,6 @@ export function byNumber(a, b) {
 
 /** A PNEZD comma file of the points (descriptions quoted when they hold a comma or quote). */
 export function writePoints(points, dec = 3) {
-  const q = (s) => (/[",]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s);
+  const q = (s) => { s = String(s); if (/^'*[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   return points.map((p) => [q(String(p.n)), p.y.toFixed(dec), p.x.toFixed(dec), p.z === null ? '' : p.z.toFixed(dec), q(p.d || '')].join(',')).join('\r\n') + '\r\n';
 }

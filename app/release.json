@@ -1,0 +1,25 @@
+{
+    "app": "civilcraft",
+    "version": "0.14",
+    "released_at": "2026-12-11 00:02 UTC",
+    "git": "3b619b7f1 (dev had uncommitted changes)",
+    "libs": {
+        "coolprop": "6.6.0",
+        "cpython-wasi": "3.14.7",
+        "delaunator": "5.1.0",
+        "geotiff": "3.0.5",
+        "laz-perf": "0.0.7",
+        "noble-ciphers": "2.4.0",
+        "noble-curves": "2.4.0",
+        "noble-hashes": "2.4.0",
+        "pdfjs": "6.3.289",
+        "proj4": "2.22.0",
+        "rdkit": "2026.9.1",
+        "robust-predicates": "3.0.3",
+        "sql.js": "1.14.2",
+        "three": "0.186.1",
+        "wasmoon": "1.16.0",
+        "web-e57": "1.2.0"
+    },
+    "notes": "CadCraft 0.14.0"
+}

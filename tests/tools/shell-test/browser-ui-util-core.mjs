@@ -17,7 +17,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const [BEFORE, ...want] = process.argv.slice(2);
 if (!BEFORE) { console.error('usage: browser-ui-util-core.mjs <before-dir> [app …]'); process.exit(2); }
 const APPS = want.length ? want : fs.readdirSync(BEFORE).filter((a) => fs.existsSync(path.join(BEFORE, a, 'ui-util.js')));
-const CORE = fs.readFileSync(path.join(ROOT, 'public_html/assets/js/ui-util-core.js'), 'utf8');
+const CORE = fs.readFileSync(path.join(ROOT, 'public_html/assets/scripts/ui-util-core.js'), 'utf8');
 const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
 const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
 const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));

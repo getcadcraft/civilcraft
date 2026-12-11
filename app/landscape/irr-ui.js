@@ -196,7 +196,7 @@ export function createIrrUi(ctx, { edit, LS, U }) {
       el('div', { className: 'cv-props', 'data-ls-ir-facts': '' }, ...facts.flatMap(([a, b]) => [el('span', { className: 'k' }, a), el('span', { className: 'v' }, b)])),
       ...probs.map((p) => el('p', { className: 'cv-report is-error', dataset: { lsIrProblem: p.key } }, probText(p))),
       el('p', { className: 'cv-note' }, t('ls.i.aid')),
-      el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', onclick: () => ctx.command('delete') }, el('i', { className: 'bi bi-trash3', 'aria-hidden': 'true' }), ' ', t('fl.props.delete'))));
+      el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => ctx.command('delete') }, t('fl.props.delete'))));
     return true;
   }
 
@@ -253,7 +253,7 @@ export function createIrrUi(ctx, { edit, LS, U }) {
     const csv = () => {
       const rows = [[t('ls.i.c.zone'), t('ls.i.c.heads'), t('ls.i.c.flow'), t('ls.i.c.need'), t('ls.i.c.supply'), t('ls.i.c.pr'), t('ls.i.c.minutes'), t('ls.i.c.problems')], ...r.zones.map((z) => [z.name, z.heads.length, qTxt(z.flow), pTxt(z.pressureNeed), z.atSupply ? pTxt(z.atSupply) : '', prTxt(z.pr), fixed(z.minutes, 0), z.problems.map(probText).join(' ')]),
         [], [t('ls.i.c.item'), t('ls.i.c.qty')], ...bom.heads.map((h) => [typeName(h.type) + ' ' + h.arc + '°', h.n]), ...bom.pipes.map((p) => [p.label, lTxt(p.m)]), [t('ls.i.c.valves'), bom.valves], [t('ls.i.c.drip'), lTxt(bom.drip)], [t('ls.i.c.emitters'), bom.emitters], [t('ls.i.c.controller'), t('ls.i.stations', { n: bom.stations })], [], [t('ls.i.aid')]];
-      const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s) && !/^-?\d/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+      const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
       ctx.download(new TextEncoder().encode('﻿' + rows.map((x) => x.map(cell).join(',')).join('\r\n') + '\r\n'), ctx.fileStem() + '-irrigation.csv', 'text/csv');   // i18n-ignore: a file name ending
     };
     const dlg = el('dialog', { className: 'cv-dialog cv-ls-schdlg', 'aria-labelledby': 'cv-ls-irc-h', 'data-ls-irr-check': '' },

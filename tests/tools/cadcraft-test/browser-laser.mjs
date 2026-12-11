@@ -6,7 +6,7 @@
  * step); the preview and its numbers follow an edit; Save G-code downloads GRBL laser-mode G-code; without Web Serial the panel
  * offers saving only; Esc closes it. (The panel's own controls and the serial sender against a fake GRBL: tools/laser/browser.mjs.)
  *
- *   node tools/cadcraft-test/browser-laser.mjs [--shots <dir>]
+ *   node tools/cadcraft-test/browser-laser.mjs [--shots <dir>] [--bed]      --bed: only the bed photo steps (MW.125)
  *
  * Run as root (a session for the test admin is minted by tools/cadcraft-test/admin.php). Cached Playwright Chromium.
  */
@@ -20,6 +20,7 @@ const BASE = 'https://getcadcraft.com';
 const args = process.argv.slice(2);
 const si = args.indexOf('--shots');
 const SHOTS = si >= 0 ? args[si + 1] : null;
+const BED_ONLY = args.includes('--bed');
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0;
 const ok = (c, m, extra = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (extra ? ' — ' + extra : '')); } };
@@ -43,6 +44,7 @@ try {
   await ctx.addCookies([{ name: admin.name, value: admin.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true }]);
   // Chromium has Web Serial: hide it, as Firefox, Safari and the system web views without it do
   await page.addInitScript(() => { try { Object.defineProperty(Navigator.prototype, 'serial', { get: () => undefined, configurable: true }); } catch { /* no serial already */ } });
+  if (!BED_ONLY) {
   await page.goto(BASE + '/lab/cadcraft?space=paper', { waitUntil: 'networkidle' });
   await page.waitForFunction(() => !!window.cadcraft);
   await page.evaluate(() => {
@@ -404,6 +406,172 @@ try {
 
   }
 
+  }
+
+  console.log('\n== bed photo under the job (MW.125)');
+  {
+    const P = '[data-laser-panel] ';
+    await page.addInitScript(() => { try { delete window.showSaveFilePicker; delete window.showOpenFilePicker; } catch { /* none */ } });
+    const start = async () => {
+      await page.goto(BASE + '/lab/cadcraft?space=paper', { waitUntil: 'networkidle' });
+      await page.waitForFunction(() => !!window.cadcraft);
+    };
+    const openPanel = async () => { await page.evaluate(() => window.cadcraft.engine.text('LASER')); await page.waitForSelector('[data-laser-panel]:not([hidden])'); await T(400); };
+    const gcodeNow = async () => { const [d] = await Promise.all([page.waitForEvent('download'), page.click(P + '[data-lp-save]')]); return fs.readFileSync(await d.path(), 'utf8'); };
+    const type = async (k, v) => { await page.fill(`${P}[data-lp="${k}"]`, String(v)); await page.keyboard.press('Tab'); await T(400); };
+    const value = async (k) => Number(await page.locator(`${P}[data-lp="${k}"]`).inputValue());
+    const words = async (sel) => ((await page.locator(P + sel).count()) ? page.locator(P + sel).first().textContent() : '');
+    await start();
+    await page.evaluate(() => localStorage.removeItem('cc-laser-bedphoto'));
+    await page.evaluate(() => {
+      const d = window.cadcraft.doc;
+      d.addLayer({ name: 'CUT', color: 1 });
+      d.change('seed', () => d.add({ type: 'poly', layer: 'CUT', closed: true, pts: [{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 30, y: 30 }, { x: 0, y: 30 }] }));
+    });
+    // the test picture: a 400 x 300 bed in perspective with a magenta 60 x 60 patch at X 220..280, Y 140..200. Its own mapping
+    // (unit square to a quad, closed form), not the code under test
+    const QUAD = [[120, 700], [900, 680], [770, 110], [220, 135]];          // bed BL, BR, TR, TL in a 1000 x 800 picture
+    const png = await page.evaluate((q) => {
+      const [p0, p1, p2, p3] = q;
+      const dx1 = p1[0] - p2[0], dx2 = p3[0] - p2[0], sx = p0[0] - p1[0] + p2[0] - p3[0], dy1 = p1[1] - p2[1], dy2 = p3[1] - p2[1], sy = p0[1] - p1[1] + p2[1] - p3[1];
+      const den = dx1 * dy2 - dx2 * dy1, g = (sx * dy2 - dx2 * sy) / den, h = (dx1 * sy - sx * dy1) / den;
+      const at = (X, Y) => { const u = X / 400, v = Y / 300, w = g * u + h * v + 1; return [((p1[0] - p0[0] + g * p1[0]) * u + (p3[0] - p0[0] + h * p3[0]) * v + p0[0]) / w, ((p1[1] - p0[1] + g * p1[1]) * u + (p3[1] - p0[1] + h * p3[1]) * v + p0[1]) / w]; };
+      const cv = document.createElement('canvas'); cv.width = 1000; cv.height = 800;
+      const c = cv.getContext('2d');
+      const poly = (pts, fill) => { c.fillStyle = fill; c.beginPath(); pts.forEach(([X, Y], i) => { const [x, y] = at(X, Y); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath(); c.fill(); };
+      c.fillStyle = '#333333'; c.fillRect(0, 0, 1000, 800);
+      poly([[0, 0], [400, 0], [400, 300], [0, 300]], '#c8c8b4');
+      poly([[220, 140], [280, 140], [280, 200], [220, 200]], '#ff00ff');
+      return cv.toDataURL('image/png').split(',')[1];
+    }, QUAD);
+    const dir = path.join(REPO, 'tmp/mw125'); fs.mkdirSync(dir, { recursive: true });
+    const pic = path.join(dir, 'bed-test.png'); fs.writeFileSync(pic, Buffer.from(png, 'base64'));
+    await openPanel();
+    await page.selectOption(`${P}[data-lp-layer="CUT"] select[data-lp="mode"]`, 'cut'); await T(300);
+    await page.evaluate(() => { document.querySelector('[data-laser-panel] [data-lp-machine]').open = true; });
+    await type('bedw', 400);
+    await page.evaluate(() => { document.querySelector('[data-laser-panel] [data-lp-machine]').open = true; });
+    await type('bedh', 300);
+    const g0 = await gcodeNow();
+    const job0 = await page.evaluate(() => JSON.parse(JSON.stringify(window.cadcraft.doc.meta.laser)));
+    // step 1: the same file as the previous edition's own modules write for this job
+    const old = path.join(REPO, 'public_html/assets/apps/cadcraft/0.13/laser');
+    const [op, og] = [await import(path.join(old, 'laser-plan.js')), await import(path.join(old, 'laser-gcode.js'))];
+    const before = og.gcode(job0, op.plan(job0, { shapes: [{ layer: 'CUT', loops: [[{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 30, y: 30 }, { x: 0, y: 30 }]], closed: true }] }));
+    ok(g0 === before && !('place' in job0), 'step 1: no photo, no offset: the saved file is byte for byte what the 0.13 code writes', g0.length + ' vs ' + before.length);
+    ok(await page.locator(P + '[data-lp-bed]').count() === 1 && /stays in this browser/.test(await words('[data-lp-bedprivate]')) && /straight above/.test(await words('[data-lp-bedhonest]')), 'the Bed photo block is there with the privacy line and the camera line');
+
+    const clickAt = async (fx, fy) => {
+      const c = page.locator(P + '[data-lp-bedpic]');
+      // bring the point itself to the middle of the panel (the command line floats over the panel's foot)
+      await c.evaluate((e, f) => { const box = e.closest('.cc-laserpanel'), r = e.getBoundingClientRect(), p = box.getBoundingClientRect(); box.scrollTop += r.top + f * r.height - (p.top + p.height / 2); }, fy);
+      const b = await c.boundingBox();
+      const x = b.x + 1 + fx * (b.width - 2), y = b.y + 1 + fy * (b.height - 2);
+      if (!(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.hasAttribute('data-lp-bedpic'), [x, y]))) console.log('  (corner point covered)', x, y);
+      await page.mouse.click(x, y); await T(300);
+    };
+    const choose = async () => { await page.setInputFiles(P + '[data-lp="bed-file"]', pic); await page.waitForSelector(P + '[data-lp-bedpic]'); await T(400); };
+    // preview mapping for a 400 x 300 bed in the 640 x 360 canvas
+    const SC = Math.min(620 / 400, 340 / 300);
+    const patch = () => page.evaluate(() => {
+      const cv = document.querySelector('[data-laser-panel] [data-lp-canvas]');
+      const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      let n = 0, sx = 0, sy = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) {
+        const i = (y * cv.width + x) * 4;
+        if (d[i] > 220 && d[i + 1] < 90 && d[i + 2] > 220 && d[i + 3] > 200) { n++; sx += x + 0.5; sy += y + 0.5; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + 1); y1 = Math.max(y1, y + 1); }
+      }
+      return n ? { n, x: sx / n, y: sy / n, x0, y0, x1, y1 } : null;
+    });
+    const toMm = (px, py) => [(px - 10) / SC, (360 - 10 - py) / SC];
+    const strength = async (v) => page.locator(P + '[data-lp="bed-strength"]').evaluate((e, val) => { e.value = val; e.dispatchEvent(new Event('input', { bubbles: true })); }, String(v));
+
+    await choose();
+    ok(/0 of 4/.test(await words('[data-lp-bedclick]')), 'step 2: the photo is shown and asks for the four corners');
+    for (const i of [2, 0, 3, 1]) await clickAt(QUAD[i][0] / 1000, QUAD[i][1] / 800);      // any order
+    ok(await page.locator(P + '[data-lp-bedorigin]').count() === 1 && await page.locator(P + '[data-lp-bedclick]').count() === 0, 'after four clicks in any order: straightened, the origin corner is named', (await words('[data-lp-bedmsg]')) + ' / ' + (await words('[data-lp-bedclick]')));
+    await strength(100); await T(100);
+    const a = await patch();
+    const c = a && toMm(a.x, a.y);
+    ok(c && Math.abs(c[0] - 250) <= 1 && Math.abs(c[1] - 170) <= 1, 'step 2: the patch is in the preview at its true place within 1 mm (true 250, 170)', c && c.map((v) => v.toFixed(2)).join());
+    const lo = a && toMm(a.x0, a.y1), hi = a && toMm(a.x1, a.y0);
+    ok(lo && [lo[0] - 220, lo[1] - 140, hi[0] - 280, hi[1] - 200].every((v) => Math.abs(v) <= 2), 'its edges are within 2 mm (one preview pixel is 0.9 mm)', lo && [...lo, ...hi].map((v) => v.toFixed(1)).join());
+    const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('cc-laser-bedphoto')));
+    ok(kept && kept.pw === 1000 && kept.ph === 800 && kept.pts.length === 4 && Math.abs(kept.pts[0][0] - 0.12) < 0.005 && Math.abs(kept.pts[0][1] - 0.875) < 0.005, 'the corners are kept in this browser, origin first (lower left)', JSON.stringify(kept));
+    // the other corners can be the origin: four steps come round
+    await page.click(P + '[data-lp="bed-next-origin"]'); await T(300);
+    const turned = await patch();
+    ok(turned && a && Math.hypot(turned.x - a.x, turned.y - a.y) > 20, '"Origin is the next corner" turns the picture on the bed');
+    for (let k = 0; k < 3; k++) { await page.click(P + '[data-lp="bed-next-origin"]'); await T(250); }
+    await strength(100); await T(100);
+    ok(Math.abs((await patch()).x - a.x) < 0.5, 'four steps come back to where it was');
+
+    // step 3: drag the job onto the patch
+    const canvas = page.locator(P + '[data-lp-canvas]');
+    const dragTo = async (from, to) => {
+      await canvas.scrollIntoViewIfNeeded();
+      const b = await canvas.boundingBox();
+      const pt = ([X, Y]) => [b.x + 1 + (10 + X * SC) / 640 * (b.width - 2), b.y + 1 + (350 - Y * SC) / 360 * (b.height - 2)];
+      await page.mouse.move(...pt(from)); await page.mouse.down(); await page.mouse.move(...pt(to), { steps: 6 }); await page.mouse.up(); await T(500);
+    };
+    await dragTo([15, 15], [250, 170]);
+    const dx = await value('place-dx'), dy = await value('place-dy');
+    ok(Math.abs(dx - 235) < 3 && Math.abs(dy - 155) < 3, 'step 3: dragging the job onto the patch changes Offset X and Y', dx + ', ' + dy);
+    const xy = (txt) => txt.split('\n').filter((l) => /^G[01] X/.test(l)).map((l) => [Number(l.match(/X(-?[\d.]+)/)[1]), Number(l.match(/Y(-?[\d.]+)/)[1])]);
+    const g1 = await gcodeNow(), a0 = xy(g0), a1 = xy(g1);
+    ok(a0.length === a1.length && a0.slice(0, -1).every((q, i) => Math.abs(a1[i][0] - q[0] - dx) < 1e-6 && Math.abs(a1[i][1] - q[1] - dy) < 1e-6), 'step 3: the saved coordinates are moved by exactly that offset', JSON.stringify(a1.slice(0, 3)));
+    ok(/X0 Y0 is the bed corner/.test(g1) && /work zero/.test(await words('[data-lp-placenote]')) && /placed: set the work zero at the bed/.test(await say()), 'the file, the panel and the status line say to set the work zero at the bed corner', (await say()).slice(-160));
+    await strength(60);
+    if (SHOTS) { await canvas.scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(SHOTS, 'laser-bedphoto.png') }); }
+
+    // step 4: turn 90 about the job's own middle
+    await type('place-turn', 90);
+    const a2 = xy(await gcodeNow());
+    const span = (q) => { const u = q.slice(0, -1); return [Math.min(...u.map((p) => p[0])), Math.min(...u.map((p) => p[1])), Math.max(...u.map((p) => p[0])), Math.max(...u.map((p) => p[1]))].map((v) => v.toFixed(2)).join(); };
+    // anticlockwise about (15, 15): (x, y) -> (30 - y, x)
+    ok(span(a2) === span(a1) && a1.slice(0, -1).every((p, i) => Math.abs(a2[i][0] - (30 - (p[1] - dy) + dx)) < 0.002 && Math.abs(a2[i][1] - ((p[0] - dx) + dy)) < 0.002), 'step 4: Turn 90: the job turns about its own middle and the file follows', JSON.stringify(a2.slice(0, 3)));
+    await type('place-turn', 0);
+
+    // step 5: past the edge
+    await dragTo([dx + 15, dy + 15], [405, 150]);
+    ok(/does not fit the bed/.test(await words('[data-lp-warn="out-of-bed"]')) && /placed off the bed/.test(await words('[data-lp-placeoff]')), 'step 5: dragged past the bed edge: refused in words', (await words('[data-lp-warn="out-of-bed"]')) + ' / ' + await value('place-dx'));
+    ok(await page.locator(P + '[data-lp-save]').isDisabled(), 'step 5: Save G-code is not offered');
+
+    // step 6: reset
+    await page.click(P + '[data-lp="place-reset"]'); await T(500);
+    ok(await value('place-dx') === 0 && await value('place-dy') === 0 && (await gcodeNow()) === g0 && !(await page.evaluate(() => 'place' in window.cadcraft.doc.meta.laser)), 'step 6: Reset: offset zero, the file as in step 1');
+
+    // step 7: kept corners after a reload; the offset in the drawing, the photo not
+    await type('place-dx', 200); await type('place-dy', 100); await type('place-turn', 30);
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.evaluate(() => { window.cadcraft.engine.text('DXFOUT'); })]);
+    const dxf = path.join(dir, 'bed-test.dxf'); await dl.saveAs(dxf);
+    const text = fs.readFileSync(dxf, 'latin1');
+    ok(/CCLASER:1:/.test(text) && /"place":\{"dx":200,"dy":100,"turn":30\}/.test(text.replace(/\r?\n\s*1000\r?\nCCLASER:\d+:/g, '')) , 'step 7: the saved drawing carries the offset and turn');
+    ok(!/data:image|base64|bedphoto|bed-test|"pts"|"corners"/i.test(text) && !/\nIMAGE\r?\n/.test(text) && text.length < 200000, 'step 7: the photo and its corners are not in the drawing file', String(text.length));
+    await start();
+    await page.setInputFiles('[data-file]', dxf); await page.waitForFunction(() => !!window.cadcraft.doc.meta.laser, null, { timeout: 20000 }); await T(500);
+    await openPanel();
+    ok(await value('place-dx') === 200 && await value('place-dy') === 100 && await value('place-turn') === 30, 'step 7: reopened: the offset is kept with the job');
+    await choose();
+    await strength(100); await T(200);
+    const b2 = await patch();
+    ok(await page.locator(P + '[data-lp-bedkept]').count() === 1 && await page.locator(P + '[data-lp-bedclick]').count() === 0 && b2 && Math.abs(toMm(b2.x, b2.y)[0] - 250) <= 1 && Math.abs(toMm(b2.x, b2.y)[1] - 170) <= 1, 'step 7: after a reload the same picture is straightened at once from the kept corners');
+    await page.click(P + '[data-lp="bed-on"]'); await T(300);
+    ok(!(await patch()) && await value('place-dx') === 200, 'switched off: no picture in the preview, the offset stays');
+    await page.click(P + '[data-lp="bed-on"]'); await T(300);
+
+    // step 8: three in a line
+    await page.click(P + '[data-lp="bed-again"]'); await T(300);
+    for (const [x, y] of [[0.1, 0.8], [0.45, 0.8], [0.8, 0.8], [0.5, 0.2]]) await clickAt(x, y);
+    ok(/in one line/.test(await words('[data-lp-bedmsg]')) && /0 of 4/.test(await words('[data-lp-bedclick]')), 'step 8: three corners in one line are refused in words', await words('[data-lp-bedmsg]'));
+    fs.writeFileSync(path.join(dir, 'not-a-picture.png'), 'no picture here');
+    await page.setInputFiles(P + '[data-lp="bed-file"]', path.join(dir, 'not-a-picture.png')); await T(500);
+    ok(/could not be read/.test(await words('[data-lp-bedmsg]')), 'a file that is no picture is refused in words');
+    await page.evaluate(() => localStorage.removeItem('cc-laser-bedphoto'));
+    ok(!problems.length, 'no errors in the page', problems.join(' | '));
+  }
+
+  if (!BED_ONLY) {
   console.log('\n== closing, and the command');
   await page.focus('[data-laser-panel] select, [data-laser-panel] button'); await T(100);
   await page.keyboard.press('Escape');
@@ -413,6 +581,7 @@ try {
   await page.waitForSelector('[data-laser-panel]:not([hidden])');
   ok(true, 'LASER opens it again');
   ok(!problems.length, 'no errors in the page', problems.join(' | '));
+  }
 } catch (e) {
   fail++;
   console.log('  FAIL ' + (e.stack || e.message));

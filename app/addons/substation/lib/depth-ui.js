@@ -22,9 +22,7 @@ const CSS = `
 .dp-field{display:grid;gap:.1rem;min-width:0;align-content:start;margin:0}
 .dp-field>span{font-size:.8em;opacity:.85;overflow-wrap:anywhere;white-space:normal}
 .dp-wide{grid-column:1/-1}
-.dp-in textarea.form-control,.dp-in input.form-control,.dp-in select.form-select{background-color:#fff;color:#111;font-size:.8125rem;padding:.15rem .35rem;min-height:0}
 .dp-in textarea.form-control{font-family:var(--bs-font-monospace,monospace);resize:vertical}
-.dp-in select.form-select{padding-right:1.6rem}
 .dp-pic{width:100%;height:auto;max-height:22rem;background:rgba(128,128,128,.08);border-radius:.25rem}
 `;
 const fx = (v, dp = 3) => (Number.isFinite(v) ? (Math.abs(v) >= 1e5 || (v !== 0 && Math.abs(v) < 1e-3) ? v.toExponential(3) : Number(v).toLocaleString('en-US', { maximumFractionDigits: dp, minimumFractionDigits: 0 })) : '–');
@@ -79,7 +77,7 @@ export function buildTool(spec, body, ctx) {
     });
     const mount = el('div', { className: 'dp-in' }, el('div', { className: 'dp-grid' }, fields));
     body.replaceChildren(el('p', { className: pfx + '-note' }, t(`${k0}.lede`)), spec.examples ? el('div', { className: pfx + '-row' }, ctx.button('dp-example-' + spec.id, t(`${k0}.example`), 'journal-text', () => { Object.assign(values, spec.examples()); save(); draw(); go(); })) : null,
-      mount, el('div', { className: pfx + '-row' }, ctx.button('dp-run-' + spec.id, t(`${k0}.run`), 'play-fill', go, 'btn-primary')), out);
+      mount, el('div', { className: pfx + '-row' }, ctx.button('dp-run-' + spec.id, t(`${k0}.run`), 'play-fill', go, 'btn-plot')), out);
   };
   function go() {
     let r;

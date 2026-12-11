@@ -16,7 +16,7 @@ const asm = A.newAssembly('S');
 const part = P.newPart('Box');
 const a = A.insertPart(asm, part), b = A.insertPart(asm, part, { pid: a.part }), c = A.insertPart(asm, part, { pid: a.part });
 const j = A.addJoint(asm, 'revolute', { inst: a.id, plane: front }, { inst: b.id, plane: front }, { angle: 10 });
-ok(A.fileVersion(asm) === 2 && A.VERSION === 10, 'no states: file version stays what the contents need (' + A.fileVersion(asm) + '), reader is 10');
+ok(A.fileVersion(asm) === 2 && A.VERSION >= 10, 'no states: file version stays what the contents need (' + A.fileVersion(asm) + ')');
 
 const s1 = ST.captureState(asm, 'Closed');
 ok(s1.id === 'q' + (+s1.id.slice(1)) && Object.keys(s1.parts).length === 3 && s1.joints[j.id].angle === 10, 'a state keeps every part and every joint value');
@@ -57,7 +57,7 @@ const raw2 = JSON.parse(A.toJSON(asm)); raw2.states[1].id = raw2.states[0].id;
 ok(throws(() => A.readAssembly(raw2), /./), 'a repeated id is refused');
 const raw3 = JSON.parse(A.toJSON(asm)); raw3.version = 9;
 ok(A.readAssembly(raw3).states.length === 2, 'the reader does not depend on the stated version');
-const raw4 = JSON.parse(A.toJSON(asm)); raw4.version = 11;
+const raw4 = JSON.parse(A.toJSON(asm)); raw4.version = A.VERSION + 1;
 ok(throws(() => A.readAssembly(raw4), /./), 'a newer file is refused by version');
 // delete all: back to old version
 ST.deleteState(asm, asm.states[0].id); ST.deleteState(asm, asm.states[0].id);

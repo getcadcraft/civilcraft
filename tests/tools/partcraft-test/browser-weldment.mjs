@@ -62,6 +62,38 @@ try {
   await d.saveAs(file);
   const csv = fs.readFileSync(file, 'utf8').trim().split('\n');
   ok(/cut list\.csv$/.test(file) && /^Item,Qty,Piece,Section/.test(csv[0]) && csv.length >= 4, `Save the cut list (CSV): ${path.basename(file)}, ${csv.length - 1} rows`);
+  // 0.14 MW.305: end plates: an L of two lines and a third ending on the middle of one
+  console.log('\n== end plates (0.14 MW.305)');
+  const pp = P.newPart('Plates'); const ps = S.newSketch();
+  const l1 = S.addLine(ps, [0, 0], [400, 0]), l2 = S.addLine(ps, [400, 0], [400, 200]), l3 = S.addLine(ps, [200, 0], [200, 150]);
+  const pf = P.addFeature(pp, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: ps });
+  P.addFeature(pp, 'member', { segs: [l1, l2, l3].map((l) => ({ sketch: pf.id, line: l.id })), section: 'HSS2X2X1/4' });
+  await pc((t) => window.partcraft.openText(t, 'Plates.partcraft.json'), P.toJSON(pp));
+  await built();
+  const mid = await pc(() => window.partcraft.part.features.find((f) => f.type === 'member').id);
+  await pc((id) => window.partcraft.selectFeature(id), mid);
+  const q0 = await pc(() => { const p = window.partcraft, f = p.part.features.find((x) => x.type === 'member'); return { vol: p.regen.stats.volume, len: p.regen.results.get(f.id).info.members.map((m) => m.length) }; });
+  await page.locator('.pc-props label:has-text("End plates") input[type=checkbox]').check();
+  await built();
+  const q1 = await pc(() => { const p = window.partcraft, f = p.part.features.find((x) => x.type === 'member'); return { plates: f.plates, status: p.regen.results.get(f.id).status, vol: p.regen.stats.volume, len: p.regen.results.get(f.id).info.members.map((m) => m.length), n: p.regen.results.get(f.id).info.plates.items.length }; });
+  ok(q1.status === 'ok' && q1.n === 3 && q1.plates.where === 'free' && q1.plates.t === 10, `End plates ticked: 3 plates on the free ends, built (${q1.vol.toFixed(0)} mm³ from ${q0.vol.toFixed(0)})`);
+  ok(q1.len.every((v, k) => Math.abs(v - (q0.len[k] - 10)) < 0.06), 'each member with a free end is 10 shorter, so the frame stays as sketched');
+  const prow = await page.$$eval('[data-cut-list] tbody tr[data-cut-row="plate"]', (rs) => rs.map((r) => [...r.cells].map((c) => c.textContent.trim()).join(' | ')));
+  ok(prow.length === 1 && /^\d+ \| 3 \| End plate \| 110\.8 × 110\.8 × 10 \| 4 x Ø18/.test(prow[0]), 'the cut list: one plate line, 3 of 110.8 x 110.8 x 10, 4 x Ø18: ' + prow.join(' ; '));
+  await page.screenshot({ path: path.join(out, 'weldment-plates.png') });
+  await page.locator('.pc-props select:has(option[value="tees"])').selectOption('tees');
+  await built();
+  const q2 = await pc(() => { const p = window.partcraft, f = p.part.features.find((x) => x.type === 'member'); const i = p.regen.results.get(f.id).info; return { n: i.plates.items.length, kind: i.plates.items[0]?.kind, len: i.members[2].length }; });
+  ok(q2.n === 1 && q2.kind === 'tee' && Math.abs(q2.len - 114.6) < 0.06, `Plates on: ends on another member: 1 plate between the T member and the other, that member ${q2.len} long`);
+  await page.locator('.pc-props select:has(option[value="tees"])').selectOption('free');
+  await built();
+  const [d2] = await Promise.all([page.waitForEvent('download'), page.click('[data-cut-csv]')]);
+  const file2 = path.join(TMP, 'plates-' + d2.suggestedFilename());
+  await d2.saveAs(file2);
+  const csv2 = fs.readFileSync(file2, 'utf8');
+  ok(/End plate,,110\.8 x 110\.8 x 10,4 x Ø18,1 2 3/.test(csv2), 'the CSV carries the plate line with its holes and members');
+  const saved = await pc(() => window.partcraft.toText ? window.partcraft.toText() : null);
+  if (saved) { const j = JSON.parse(saved); ok(j.version >= 53 && !!j.features.find((f) => f.type === 'member').plates, 'saved: the plates and the newer file version are in the file'); }
   ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ': ' + h.problems.join('; ') : ''));
 } catch (e) { await h.failed(e); }
 await h.finish();

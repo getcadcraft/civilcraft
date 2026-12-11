@@ -35,7 +35,7 @@ const names = async (ctx) => (await ctx.files.list()).map((f) => (typeof f === '
 const bytesOf = async (ctx, n) => { if (ctx.files.readBytes) { const b = await ctx.files.readBytes(n); if (b) return b instanceof Uint8Array ? b : new Uint8Array(b); } const s = await ctx.files.read(n); return typeof s === 'string' ? new TextEncoder().encode(s) : new Uint8Array(s); };
 const ext = (n) => (/\.([a-z0-9]+)$/i.exec(n)?.[1] || '').toLowerCase();
 const fileOptions = (sel, t, list, exts) => { const keep = sel.value; sel.replaceChildren(h('option', { value: '' }, t('chip.fmt.pick')), ...list.filter((n) => exts.includes(ext(n))).map((n) => h('option', { value: n }, n))); if (keep && list.includes(keep)) sel.value = keep; };
-const fileSelect = (t, list, exts, onPick, label) => { const sel = h('select', { 'aria-label': label }); fileOptions(sel, t, list, exts); sel._exts = exts; sel.addEventListener('change', () => sel.value && onPick(sel.value)); return sel; };
+const fileSelect = (t, list, exts, onPick, label) => { const sel = h('select', { class: 'field-cc',  'aria-label': label }); fileOptions(sel, t, list, exts); sel._exts = exts; sel.addEventListener('change', () => sel.value && onPick(sel.value)); return sel; };
 /** The host calls refresh() when files are added or removed: every file picker of the panel lists the project's files again (they were filled
  *  once at mount, so a file added later did not show until the page was reloaded; found by the real-output page test 2026-11-21). */
 const refresher = (root, ctx, t) => ({ refresh: async () => { const list = await names(ctx); for (const sel of root.querySelectorAll('select')) if (sel._exts) fileOptions(sel, t, list, sel._exts); } });
@@ -114,7 +114,7 @@ async function mountLayout(el, ctx) {
     const px = st.view.x0 + (e.clientX - r.left) / r.width * (st.view.x1 - st.view.x0), py = st.view.y1 - (e.clientY - r.top) / r.height * (st.view.y1 - st.view.y0); st.view = zoomView(st.view, (e.ctrlKey && e.deltaMode === 0 ? Math.exp(-Math.max(-30, Math.min(30, e.deltaY)) * 0.01) : e.deltaY < 0 ? 1.25 : 0.8), px, py); draw(); }, { passive: false });
   root.append(
     h('div', { class: 'row' }, fileSelect(t, list, ['gds', 'gds2', 'gdsii', 'oas', 'oasis'], open, t('chip.lay.file')), fileSelect(t, list, ['map', 'json', 'layermap', 'lyrmap'], loadMap, t('chip.lay.map')),
-      h('button', { type: 'button', onclick: fit }, t('chip.lay.fit')), h('button', { type: 'button', onclick: () => save('gds') }, t('chip.lay.savegds')), h('button', { type: 'button', onclick: () => save('oasis') }, t('chip.lay.saveoas'))),
+      h('button', { type: 'button', class: 'btn-line btn-xs-cc', onclick: fit }, t('chip.lay.fit')), h('button', { type: 'button', class: 'btn-line btn-xs-cc', onclick: () => save('gds') }, t('chip.lay.savegds')), h('button', { type: 'button', class: 'btn-line btn-xs-cc', onclick: () => save('oasis') }, t('chip.lay.saveoas'))),
     cv, status,
     h('details', { open: true }, h('summary', {}, t('chip.lay.layers')), layerList),
     h('details', { open: true }, h('summary', {}, t('chip.lay.hierarchy')), hierList));
@@ -166,13 +166,13 @@ async function mountConstraints(el, ctx) {
   const recheck = () => { const extra = st.sdc && st.def ? checkSdc(st.sdc, { ports: st.def.pins.map((p) => p.name) }) : []; ctx.problems?.set('chip.fmt.constraints', [...Object.values(probs).flat(), ...extra]); };
   const open = async (n) => { const r = openFile(n, await ctx.files.read(n)); probs[r.kind || 'x'] = r.problems; if (r.kind === 'sdc') st.sdc = r.model; else if (r.kind === 'def') st.def = r.model; else if (r.kind === 'spef') st.spef = r.model; else if (r.kind === 'sdf') st.sdf = r.model; else { status.textContent = t('chip.fmt.notcon'); return; } recheck(); status.textContent = t('chip.fmt.opened', { name: n }); show(); };
   // STIL writer
-  const vec = h('textarea', { 'aria-label': t('chip.fmt.stil.vectors'), placeholder: t('chip.fmt.stil.hint') }), per = h('input', { type: 'number', value: '100', min: '1', step: 'any', 'aria-label': t('chip.fmt.stil.period') }), strobe = h('input', { type: 'number', value: '90', min: '0', step: 'any', 'aria-label': t('chip.fmt.stil.strobe') });
+  const vec = h('textarea', { class: 'field-cc',  'aria-label': t('chip.fmt.stil.vectors'), placeholder: t('chip.fmt.stil.hint') }), per = h('input', { class: 'field-cc',  type: 'number', value: '100', min: '1', step: 'any', 'aria-label': t('chip.fmt.stil.period') }), strobe = h('input', { class: 'field-cc',  type: 'number', value: '90', min: '0', step: 'any', 'aria-label': t('chip.fmt.stil.strobe') });
   const sigInfo = h('div', { class: 'muted' });
   const sigs = () => { const s = stilSignals({ def: st.def, sdc: st.sdc }); sigInfo.textContent = s.signals.length ? t('chip.fmt.stil.order', { list: s.signals.map((x) => x.name + (x.clock ? '~' : '')).join(' ') }) : t('chip.fmt.stil.nosig'); return s; };
   const writeIt = async () => { const s = sigs(); if (!s.signals.length) return; const r = writeStil({ title: st.def?.design || 'patterns', signals: s.signals, period: Number(per.value), drive: 0, strobe: Number(strobe.value), vectors: parseVectors(vec.value) }); ctx.problems?.set('chip.fmt.stil', r.problems); if (r.text && !r.problems.some((p) => p.severity === 'error')) { const name = (st.def?.design || 'patterns') + '.stil'; await ctx.files.write(name, r.text); status.textContent = t('chip.fmt.stil.saved', { name }); } else status.textContent = t('chip.fmt.stil.errors'); };
   root.append(h('div', { class: 'row' }, fileSelect(t, list, ['sdc', 'def', 'spef', 'sdf'], async (n) => { await open(n); sigs(); }, t('chip.fmt.confile'))), status, out,
     h('details', {}, h('summary', {}, t('chip.fmt.stil.title')), h('p', { class: 'muted' }, t('chip.fmt.stil.about')), sigInfo,
-      h('div', { class: 'row' }, h('label', {}, t('chip.fmt.stil.period'), ' ', per), h('label', {}, t('chip.fmt.stil.strobe'), ' ', strobe)), vec, h('button', { type: 'button', onclick: writeIt }, t('chip.fmt.stil.write'))));
+      h('div', { class: 'row' }, h('label', {}, t('chip.fmt.stil.period'), ' ', per), h('label', {}, t('chip.fmt.stil.strobe'), ' ', strobe)), vec, h('button', { type: 'button', class: 'btn-line btn-xs-cc', onclick: writeIt }, t('chip.fmt.stil.write'))));
   root._chip = { open, st, writeIt, vec, per, strobe };
   return refresher(root, ctx, t);
 }

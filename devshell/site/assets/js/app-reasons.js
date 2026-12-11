@@ -65,7 +65,7 @@ function boot() {
 
   function field(label, k, value, { area = false, list = null } = {}) {
     const id = 'cct-r-' + k;
-    const input = h(area ? 'textarea' : 'input', { id, class: 'cct-in', 'data-k': k, rows: area ? 2 : null, value: area ? null : value || '', list, spellcheck: 'true', maxlength: '600' });
+    const input = h(area ? 'textarea' : 'input', { id, class: 'cct-in field-cc', 'data-k': k, rows: area ? 2 : null, value: area ? null : value || '', list, spellcheck: 'true', maxlength: '600' });
     if (area) input.value = value || '';
     return h('div', { class: 'cct-f' }, h('label', { for: id, text: label }), input);
   }
@@ -91,15 +91,15 @@ function boot() {
         field(T('shell.reasons.rule'), 'rule', v.rule && v.rule.text, {}),
         h('div', { class: 'cct-row2' }, field(T('shell.reasons.pack'), 'pack', v.rule && v.rule.pack), field(T('shell.reasons.clause'), 'clause', v.rule && v.rule.clause)),
         field(T('shell.reasons.decision'), 'decision', v.decision, { area: true }),
-        h('div', { class: 'cct-bar' }, h('button', { type: 'submit', class: 'cct-btn cct-primary', 'data-k': 'save' }, T('shell.reasons.save')),
-          reasons.get(sel) ? h('button', { type: 'button', class: 'cct-btn', 'data-k': 'remove', onclick: () => { stepProxy(T('shell.reasons.undo.delete'), () => reasons.remove(sel)); } }, T('shell.reasons.remove')) : null));
+        h('div', { class: 'cct-bar' }, h('button', { type: 'submit', class: 'cct-btn cct-primary btn-plot btn-xs-cc', 'data-k': 'save' }, T('shell.reasons.save')),
+          reasons.get(sel) ? h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'remove', onclick: () => { stepProxy(T('shell.reasons.undo.delete'), () => reasons.remove(sel)); } }, T('shell.reasons.remove')) : null));
       kids.push(form);
     }
     if (msg) kids.push(h('p', { class: 'cct-err', role: 'alert', text: msg }));
     const all = reasons.list();
     if (all.length) {
       kids.push(h('h3', { class: 'cct-sub', text: T('shell.reasons.all') }));
-      kids.push(h('ul', { class: 'cct-list' }, all.slice(0, 200).map((r) => h('li', {}, h('button', { type: 'button', class: 'cct-link', 'data-reason': keyOf(r.element), onclick: () => { if (adapter.select) adapter.select(r.element); else render(); } },
+      kids.push(h('ul', { class: 'cct-list' }, all.slice(0, 200).map((r) => h('li', {}, h('button', { type: 'button', class: 'cct-link btn-link-cc', 'data-reason': keyOf(r.element), onclick: () => { if (adapter.select) adapter.select(r.element); else render(); } },
         h('strong', { text: r.element.label || r.element.id }), ' ', h('small', { text: r.element.kind }), r.decision ? h('span', { class: 'cct-snip', text: ' — ' + r.decision.slice(0, 80) }) : null)))));
     }
     P.body.replaceChildren(...kids);

@@ -34,6 +34,9 @@ const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, s
 const SESSION = admin('session');
 const [cname, cvalue] = SESSION.cookie.split('=');
 await ctx.addCookies([{ name: cname, value: cvalue, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true }]);
+// FX.43 (2026-11-05): a tab that is signed in to the site now gets its key by itself (POST /api/library/connect-auto), so it would never start
+// signed out. This test covers the Sign in button and its /library/connect window, so that one call is answered empty here (as browser-chip.mjs does).
+await ctx.route(/\/api\/library\/connect-auto(\?|$)/, (r) => r.fulfill({ status: 204, body: '' }));
 const problems = [];
 try {
   for (const app of APPS) {

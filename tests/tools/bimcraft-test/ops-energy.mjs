@@ -8,11 +8,12 @@
  *   Pset_WallCommon ThermalTransmittance 0.3 SHARED by the four walls; window 2000 × 1500 (OverallWidth / OverallHeight)
  *   in the S wall's opening, Pset_WindowCommon 1.4; floor slab (.FLOOR.) under it, U 0.25; roof slab (.ROOF.) over, U 0.2.
  *   Variant `layers`: no wall set; the walls carry a material layer set brick 102.5 / mineral wool 100 / plaster 13 (E2).
+ *   Variant `slabs` (MW.213): no slab sets; the floor is concrete 200 / EPS 100, the roof concrete 200 / mineral wool 150.
  *   Variant `site`: IfcSite at 51° 30′ N, 0° (for the cooling peak's sun).
  */
 import path from 'node:path';
 
-export function energyBuilding({ layers = false, site = false } = {}) {
+export function energyBuilding({ layers = false, slabs = false, site = false } = {}) {
   const L = [];
   let n = 0, g = 0;
   const add = (s) => { L.push('#' + (++n) + '=' + s + ';'); return '#' + n; };
@@ -63,8 +64,13 @@ export function energyBuilding({ layers = false, site = false } = {}) {
     add(`IFCRELASSOCIATESMATERIAL(${guid()},${own},$,$,(${wS},${wN},${wW},${wE}),${use})`);
   }
   rel([win], pset('Pset_WindowCommon', [['ThermalTransmittance', '1.4']]));
-  rel([floor], pset('Pset_SlabCommon', [['ThermalTransmittance', '0.25']]));
-  rel([roof], pset('Pset_SlabCommon', [['ThermalTransmittance', '0.2']]));
+  if (!slabs) {
+    rel([floor], pset('Pset_SlabCommon', [['ThermalTransmittance', '0.25']]));
+    rel([roof], pset('Pset_SlabCommon', [['ThermalTransmittance', '0.2']]));
+  } else for (const [el2, ins, d] of [[floor, 'EPS', '100.'], [roof, 'Mineral wool', '150.']]) {
+    const ly = (nm, t2) => add(`IFCMATERIALLAYER(${add(`IFCMATERIAL('${nm}',$,$)`)},${t2},$,$,$,$,$)`);
+    add(`IFCRELASSOCIATESMATERIAL(${guid()},${own},$,$,(${el2}),${add(`IFCMATERIALLAYERSET((${ly('Concrete', '200.')},${ly(ins, d)}),'${ins} slab',$)`)})`);
+  }
   add(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${guid()},${own},$,$,(${contained.join(',')}),${st})`);
   return 'ISO-10303-21;\nHEADER;FILE_DESCRIPTION((\'ViewDefinition [ReferenceView]\'),\'2;1\');FILE_NAME(\'e.ifc\',\'2026-10-23T12:00:00\',(\'\'),(\'\'),\'test\',\'test\',\'\');FILE_SCHEMA((\'IFC4\'));ENDSEC;\nDATA;\n' + L.join('\n') + '\nENDSEC;\nEND-ISO-10303-21;\n';
 }
@@ -97,6 +103,43 @@ export default async function energyPart({ APP, WebIFC, ok, near, saved, open })
   ok(near(R.heat.fabric, 499.2, 1e-4) && near(R.heat.ground, 55, 1e-4) && near(R.heat.vent, 201, 1e-4) && near(R.heat.total, 755.2, 1e-4), 'E1 by hand: heat loss at 21 °C in, −3 °C out, 10 °C ground = 499.2 + 55 + 201 = 755.2 W', JSON.stringify(R.heat));
   ok(near(R.annual, 1510.4, 1e-3), 'E1 by hand: 2000 degree-days → (20.8 + 8.375 + 5 × 11/24) × 2000 × 24 / 1000 = 1510.4 kWh', String(R.annual));
   ok(near(R.cool.fabric, 124.8, 1e-4) && near(R.cool.vent, 50.25, 1e-4) && near(R.cool.people + R.cool.lights + R.cool.equip, 510, 1e-9) && R.cool.solar === 0 && near(R.cool.total, 685.05, 1e-4), 'E1 by hand: cooling at 30 °C out, 24 °C in, no sun given = 124.8 + 50.25 + people 150 + lights 160 + equipment 200 = 685.05 W', JSON.stringify(R.cool));
+  // ---- MW.326: the envelope rows are the loads' own rows
+  {
+    const X = E.envelopeRows(res);
+    const ua = (f) => X.rows.filter(f).reduce((s2, x) => s2 + x.ua, 0);
+    ok(near(ua((x) => x.exposure === 'outside'), R.H.out, 1e-9) && near(ua((x) => x.exposure === 'ground'), R.H.ground, 1e-9), 'MW.326: the sum of UA of the room\'s outside rows is the loads\' H out (20.8) and its ground rows H ground (5)', JSON.stringify(X.rows.map((x) => [x.name, x.kind, x.facing, x.net])));
+    const win = X.rows.find((x) => x.kind === 'window'), wS = X.rows.find((x) => x.name === 'Wall S'), roof = X.rows.find((x) => x.name === 'Roof'), flo = X.rows.find((x) => x.name === 'Floor');
+    ok(win && win.facing === 'S' && near(win.net, 3, 1e-9) && wS.facing === 'S' && near(wS.net, 9.5, 1e-6) && near(wS.gross - wS.net, 3, 1e-6) && near(wS.gross, 12.5, 1e-6), 'MW.326: window and south wall face S; the wall net is smaller than gross by the window 3 m²', JSON.stringify([wS, win]));
+    ok(roof.facing === '' && roof.tilt === 0 && roof.kind === 'roof' && flo.kind === 'ground' && flo.tilt === 180, 'MW.326: roof tilt 0, ground floor tilt 180, neither has a facing', JSON.stringify([roof, flo]));
+    ok(X.missing === 0 && X.rows.every((x) => x.typed), 'MW.326: every row has a U from the file: none missing');
+    ok(near(X.totals.byRoom[r.id].ua, 20.8 + 5, 1e-9) && near(X.totals.byFacing.S.windowShare, 3 / (wS.net + 3), 1e-9) && near(X.totals.building.u, X.totals.building.ua / X.totals.building.area, 1e-12), 'MW.326: totals per room (UA 25.8), the window share on the south face, the mean U');
+    ok(E.facingOf([1, 0, 0], 0) === 'E' && E.facingOf([0, 1, 0], 90) === 'E' && E.facingOf([0, 0, 1]) === '', 'MW.326: facing from the outward direction and the site north (true north 90° anticlockwise of +Y: +Y bears E)');
+    // a typed U changes the loads and the rows together; a piece with no U in the file is counted missing
+    const bare = await run({ layers: true });
+    ok(E.envelopeRows(bare.res).missing === 0 || E.envelopeRows(bare.res).rows.filter((x) => x.missing).every((x) => x.source === 'default'), 'MW.326: missing = the rows the loads fill with a default U');
+  }
+  // MW.326: the schedule built from the rows, typed override, clearing, missing count, filters (the same rows as the loads)
+  {
+    const ES = await import(path.join(APP, 'envelope-schedule.js'));
+    const t2 = (k, v) => (v ? k + ' ' + JSON.stringify(v) : k), fa = (mm2) => (mm2 / 1e6).toFixed(2);
+    const live = await run();
+    const L = live.res[0], sc = ES.envelopeSchedule(live.res, { t: t2, fmtArea: fa, levelName: () => 'Ground' });
+    ok(sc.rows.length === 7 && sc.ids.length === 7 && sc.head.length === 11 && sc.line === '' && sc.total[9] === ((L.H.out + L.H.ground) / (sc.building.area)).toFixed(3), 'MW.326: the schedule has one row per bounding piece (4 walls, the window, roof and floor = 7), no UA column by default, no missing line', sc.rows.length + ' ' + sc.head.length);
+    ok(ES.envelopeSchedule(live.res, { t: t2, fmtArea: fa, showUa: true }).head.length === 12, 'MW.326: "Show UA" adds the UA column');
+    ok(ES.envelopeSchedule(live.res, { t: t2, fmtArea: fa, filter: { kind: 'window' } }).rows.length === 1 && ES.envelopeSchedule(live.res, { t: t2, fmtArea: fa, filter: { facing: 'S' } }).rows.every((r) => r[7] === 'S') && ES.envelopeSchedule(live.res, { t: t2, fmtArea: fa, filter: { room: 'nope' } }).rows.length === 0, 'MW.326: the kind, facing and room filters');
+    // a much higher U typed for the window: the row says typed, the loads' heat loss rises by (U − 1.4) × 3 × 24; clearing it goes back to the file's value... (the window's own set is removed: typical value 1.4 and the row counts as missing)
+    const winId = live.res[0].rows.find((x) => /WINDOW/.test(x.cls)).id, wg = live.ed.api.GetLine(live.ed.mid, winId, false).GlobalId.value;
+    const before = L.heat.total;
+    live.ed.modelChange(E.uOp(wg, 5));
+    const u2 = E.uValues(WebIFC, live.ed.api, live.ed.mid, [...live.e.ids]), R2b = E.loads(live.e, u2)[0], X2 = E.envelopeRows([R2b]);
+    ok(X2.rows.find((x) => x.id === winId).u === 5 && X2.rows.find((x) => x.id === winId).typed && near(R2b.heat.total - before, (5 - 1.4) * 3 * 24, 1e-6) && near(X2.rows.reduce((q, x) => q + (x.exposure === 'outside' ? x.ua : 0), 0), R2b.H.out, 1e-9), 'MW.326: a typed U of 5 on the window: its row reads typed, the heat loss rises by 3.6 × 3 × 24 = 259.2 W, the rows still add up to H out');
+    live.ed.undo?.();
+    if (live.ed.undo) { const u3 = E.uValues(WebIFC, live.ed.api, live.ed.mid, [...live.e.ids]); ok(near(E.loads(live.e, u3)[0].heat.total, before, 1e-9), 'MW.326: undo: the heat loss returns'); }
+    live.ed.modelChange(E.uOp(wg, ''));
+    const u4 = E.uValues(WebIFC, live.ed.api, live.ed.mid, [...live.e.ids]), X4 = E.envelopeRows(E.loads(live.e, u4));
+    const sc4 = ES.envelopeSchedule(E.loads(live.e, u4), { t: t2, fmtArea: fa });
+    ok(X4.missing === 1 && X4.rows.find((x) => x.id === winId).missing && /env.missing {"n":1}/.test(sc4.line) && sc4.rows.find((r) => r[10] === 'env.src.missing'), 'MW.326: a cleared U on the window: that row is marked missing and the line above the table counts it (1)', sc4.line);
+  }
   // other inputs move it the way the formula says
   const R2 = E.loads(e, u, { te: -10, ach: 1, dd: 3000 })[0];
   ok(near(R2.heat.total, 20.8 * 31 + 5 * 11 + 16.75 * 31, 1e-6) && near(R2.annual, (20.8 + 16.75 + 5 * 11 / 31) * 3000 * 24 / 1000, 1e-6), 'colder (−10 °C), twice the air (1 an hour), 3000 degree-days: as the formula says');
@@ -113,6 +156,31 @@ export default async function energyPart({ APP, WebIFC, ok, near, saved, open })
   ok(w2.source === 'layers' && near(w2.u, hand, 1e-9) && near(w2.u, 0.313848, 1e-6) && w2.layers.length === 3, 'E2 by hand: brick 102.5 / mineral wool 100 / plaster 13 → U = 1 / (0.13 + 0.1331 + 2.8571 + 0.0260 + 0.04) = 0.3138', String(w2.u));
   const { u: u3 } = await run({ layers: true }, {}, { lambdas: { 'mineral wool': 0.032 } });
   ok(near([...u3.values()].find((x) => x.kind === 'wall').u, 1 / (0.13 + 0.1025 / 0.77 + 0.1 / 0.032 + 0.013 / 0.5 + 0.04), 1e-9), 'a typed λ (the maker\'s 0.032 for the wool) is used instead of the typical one');
+
+  // ---- MW.213: R beside U — the layer working and heat-flow case of a wall, a roof and a floor, R = 1 / U, the R edit, the units, the CSV
+  {
+    ok(w2.work.flow === 'side' && w2.work.rsi === 0.13 && w2.work.rse === 0.04 && near(w2.work.layers[0].r, 0.1025 / 0.77, 1e-15) && near(w2.work.layers[1].r, 0.1 / 0.035, 1e-12) && near(w2.work.layers[2].r, 0.013 / 0.5, 1e-15)
+      && near(w2.work.rTotal, 3.186260, 1e-6) && near(w2.work.rTotal * w2.u, 1, 1e-15), 'the wall by hand: sideways 0.13 + 0.133117 + 2.857143 + 0.026000 + 0.04 = R 3.186260 m²K/W', JSON.stringify(w2.work));
+    // the roof and the floor from their layers, no U in the file
+    const um = [...(await run({ slabs: true })).u.values()];
+    const roofW = um.find((x) => x.name === 'Roof')?.work, floorW = um.find((x) => x.name === 'Floor')?.work;
+    ok(roofW?.flow === 'up' && roofW.rsi === 0.10 && roofW.rse === 0.04 && near(roofW.rTotal, 0.10 + 0.2 / 1.4 + 0.15 / 0.035 + 0.04, 1e-12) && near(roofW.rTotal, 4.568571, 1e-6), 'the roof by hand: upward 0.10 + 0.142857 + 4.285714 + 0.04 = 4.568571', JSON.stringify(roofW));
+    ok(floorW?.flow === 'down' && floorW.rsi === 0.17 && floorW.rse === 0.04 && near(floorW.rTotal, 0.17 + 0.2 / 1.4 + 0.1 / 0.035 + 0.04, 1e-12) && near(floorW.rTotal, 3.21, 1e-9), 'the floor by hand: downward 0.17 + 0.142857 + 2.857143 + 0.04 = 3.210000', JSON.stringify(floorW));
+    ok(uw.every((x) => x.work.rTotal === 1 / x.u && !x.work.layers && !x.work.flow), 'U from the IFC: R = 1 / U, no layer list and no flow case');
+    ok(near(E.R_IP, 5.678263, 5e-7), 'inch-pound: 1 m²K/W = 5.678263 h·ft²·°F/Btu', String(E.R_IP));
+    ok(E.uFromR('4') === 0.25 && near(E.uFromR(String(4 * E.R_IP), E.R_IP), 0.25, 1e-15) && E.uFromR(' ') === '' && E.uFromR('0.05') === 20 && E.uFromR('100') === 0.01, 'a typed R: 4 → U 0.25 (the same typed in inch-pound); empty stays empty; 0.05 and 100 are the ends');
+    ok(['0.04', '101', '-1', 'x', '0'].every((v) => { try { E.uFromR(v); return false; } catch (x) { return x.key === 'energy.err.r'; } }), 'an R outside 0.05 to 100: refused');
+    const l2 = await run({ layers: true });
+    const wid = [...l2.u.values()].find((x) => x.name === 'Wall N').id;
+    l2.ed.modelChange(E.uOp(l2.ed.api.GetLine(l2.ed.mid, wid, false).GlobalId.value, E.uFromR('4')));
+    const u4 = E.uValues(WebIFC, l2.ed.api, l2.ed.mid, [...l2.e.ids]), res4 = E.loads(l2.e, u4, {});
+    ok(u4.get(wid).u === 0.25 && u4.get(wid).source === 'ifc' && u4.get(wid).work.rTotal === 4 && res4[0].heat.total < l2.res[0].heat.total, 'R 4 typed on a layered wall: U 0.25 written into the model, the heat loss follows', `${l2.res[0].heat.total} → ${res4[0].heat.total}`);
+    const head = ['Room', 'Part', 'Faces', 'Area', 'U', 'R', 'From', 'Case', 'UA'];
+    const csv = E.elementsCsv(l2.res, { head }).replace(/^\uFEFF/, '').trim().split('\r\n').map((l) => l.split(','));
+    const wallRow = csv.find((c) => c[1] === 'Wall S'), winRow = csv.find((c) => c[1] === 'Window S');
+    ok(csv[0].join() === head.join() && wallRow[4] === '0.314' && wallRow[5] === '3.186' && wallRow[7] === 'side' && winRow[5] === '0.714' && winRow[7] === '', 'CSV: R beside U and the heat-flow case (blank when the U is not from layers)', JSON.stringify([wallRow, winRow]));
+    ok(E.elementsCsv(l2.res, { head, rFactor: E.R_IP, partName: () => '=1+1' }).includes(",'=1+1,") && E.elementsCsv(l2.res, { head, rFactor: E.R_IP }).includes(',18.092,'), 'CSV in inch-pound: R 3.186260 → 18.092; a name that looks like a formula is quoted off');
+  }
 
   // ---- a typed U written into the IFC: the shared set changes for all four walls; one undo step
   const wallGuid = (() => { for (const id of ed.api.GetLineIDsWithType(ed.mid, WebIFC.IFCWALL) ?? []) { const l = ed.api.GetLine(ed.mid, id, false); if (l.Name?.value === 'Wall N') return l.GlobalId.value; } return null; })();

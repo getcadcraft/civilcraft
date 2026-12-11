@@ -14,7 +14,6 @@ const INK = ['#1f6feb', '#d1242f', '#1a7f37', '#9a6700', '#8250df'];
 const CSS = `
 .cs-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:.55rem;font-size:.9em;min-width:0;max-width:100%;overflow-wrap:anywhere;padding:.25rem}
 .cs-panel p{white-space:normal;margin:.15rem 0}
-.cs-panel details{border:1px solid var(--line,#7a8796);border-radius:4px;padding:.3rem .5rem}
 .cs-panel summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:.5rem}
 .cs-panel summary::-webkit-details-marker{display:none}
 .cs-panel summary .cs-caret{transition:transform .12s;font-size:.9em}
@@ -22,8 +21,8 @@ const CSS = `
 .cs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem .6rem;margin:.4rem 0}
 .cs-field{display:grid;gap:.1rem;min-width:0;align-content:start;margin:0}
 .cs-field>span{font-size:.85em;opacity:.9}
-.cs-field input,.cs-field select,.cs-field textarea{width:100%;box-sizing:border-box;background:#fff;color:#111;border:1px solid #9aa5b1;border-radius:3px;padding:.2rem .3rem;font:inherit}
-.cs-field textarea{resize:vertical;font-family:ui-monospace,monospace;font-size:.85em}
+.cs-field input,.cs-field select,.cs-field textarea{width:100%;box-sizing:border-box}
+.cs-field textarea{resize:vertical;font-family:ui-monospace,monospace}
 .cs-wide{grid-column:1/-1}
 .cs-note{margin:.2rem 0;font-size:.85em;opacity:.9}
 .cs-warn{color:#b45309}.cs-err{color:#b91c1c}.cs-good{color:#15803d}
@@ -73,7 +72,7 @@ export const UI_KEYS = ['name', 'notice', 'ui.tool', 'ui.inputs', 'ui.results', 
 
 /** The rows, checks and curves of a result as CSV text (cells a spreadsheet would run as a formula are quoted with a leading apostrophe). */
 export function toCsv(ns, tool, result, t) {
-  const cell = (x) => { let s = typeof x === 'number' ? String(x) : String(x ?? ''); if (typeof x !== 'number' && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const cell = (x) => { let s = typeof x === 'number' ? String(x) : String(x ?? ''); if (typeof x !== 'number' && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const p = ns + '.' + tool.id + '.', lines = [[t(ns + '.tool.' + tool.id)], [t(ns + '.ui.quantity'), t(ns + '.ui.value'), '']];
   for (const r of result.rows || []) lines.push([(r.id ? t(p + 'r.' + r.id) : r.label) + (r.suffix ? ' ' + t(p + 'r.' + r.suffix) : ''), r.v, r.unit || '']);
   if ((result.checks || []).length) { lines.push([], [t(ns + '.ui.checks'), t(ns + '.ui.got'), t(ns + '.ui.want')]); for (const c of result.checks) lines.push([t(p + 'c.' + c.id), c.got, c.want, c.unit || '']); }
@@ -173,9 +172,9 @@ export function mountPanel(root, host) {
     for (const f of S.tool.fields) {
       if (f.show && !f.show(v)) continue;
       let input;
-      if (f.type === 'select') { input = el('select', { 'data-cs-field': f.key }, f.options.map((o) => el('option', { value: o, selected: v[f.key] === o }, P('o.' + f.key + '.' + o)))); input.value = v[f.key]; }
-      else if (f.type === 'table') input = el('textarea', { 'data-cs-field': f.key, rows: 4, spellcheck: 'false' }, v[f.key]);
-      else input = el('input', { type: 'number', 'data-cs-field': f.key, value: v[f.key], step: f.step || 'any', min: f.min, max: f.max, inputmode: 'decimal' });
+      if (f.type === 'select') { input = el('select', { className: 'field-cc', 'data-cs-field': f.key }, f.options.map((o) => el('option', { value: o, selected: v[f.key] === o }, P('o.' + f.key + '.' + o)))); input.value = v[f.key]; }
+      else if (f.type === 'table') input = el('textarea', { className: 'field-cc', 'data-cs-field': f.key, rows: 4, spellcheck: 'false' }, v[f.key]);
+      else input = el('input', { type: 'number', className: 'field-cc', 'data-cs-field': f.key, value: v[f.key], step: f.step || 'any', min: f.min, max: f.max, inputmode: 'decimal' });
       input.onchange = () => {
         const cur = { ...cleanOf(S.tool), [f.key]: f.type === 'num' ? parseFloat(input.value) : input.value };
         if (f.type === 'select' && S.tool.applies && S.tool.applies[f.key] && S.tool.applies[f.key][input.value]) Object.assign(cur, S.tool.applies[f.key][input.value]);
@@ -211,13 +210,13 @@ export function mountPanel(root, host) {
 
   let resultsBox = null;
   function draw() {
-    const pick = el('select', { 'data-cs-tool': '' }, tools.map((x) => el('option', { value: x.id }, T('tool.' + x.id)))); pick.value = S.tool.id;
+    const pick = el('select', { className: 'field-cc', 'data-cs-tool': '' }, tools.map((x) => el('option', { value: x.id }, T('tool.' + x.id)))); pick.value = S.tool.id;
     pick.onchange = () => { S.tool = tools.find((x) => x.id === pick.value) || tools[0]; S.result = null; keep(); say(''); draw(); };
-    const runBtn = el('button', { type: 'button', className: 'btn btn-sm btn-primary', 'data-cs-run': '' }, el('i', { className: 'bi bi-calculator', 'aria-hidden': 'true' }), ' ', T('ui.run'));
+    const runBtn = el('button', { type: 'button', className: 'btn-plot btn-xs-cc', 'data-cs-run': '' }, el('i', { className: 'bi bi-calculator', 'aria-hidden': 'true' }), ' ', T('ui.run'));
     runBtn.onclick = () => run();
-    const resetBtn = el('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary', 'data-cs-reset': '' }, T('ui.reset'));
+    const resetBtn = el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-cs-reset': '' }, T('ui.reset'));
     resetBtn.onclick = () => { delete S.values[S.tool.id]; S.result = null; keep(); say(T('ui.reset.done')); draw(); };
-    const csvBtn = el('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary', 'data-cs-csv': '', disabled: !S.result || !(S.result.rows || []).length }, el('i', { className: 'bi bi-download', 'aria-hidden': 'true' }), ' ', T('ui.csv'));
+    const csvBtn = el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-cs-csv': '', disabled: !S.result || !(S.result.rows || []).length }, el('i', { className: 'bi bi-download', 'aria-hidden': 'true' }), ' ', T('ui.csv'));
     csvBtn.onclick = () => { if (!S.result) return; const name = ns + '-' + S.tool.id + '.csv'; host.download(name, toCsv(ns, S.tool, S.result, t), 'text/csv'); say(T('ui.saved', { name })); };
     resultsBox = el('div', { 'data-cs-results': '' }, resultsView());
     box.replaceChildren(

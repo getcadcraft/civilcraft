@@ -285,7 +285,7 @@ export async function egMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
       ok(JSON.stringify(pk).length < 64000, 'and the answer is well under 64 KB');
       let err = null; try { T.pipes_check.run({ system: 'zz' }); } catch (e) { err = e; }
       ok(err?.code === 'not_found' && err.next.length >= 1, 'pipes_check on a system with no runs: a not_found error with something to try');
-      const sz = await T.runs_sizes_set.run({ changes: pk.proposals.map((x) => ({ run: x.guid, size: x.size })) });
+      const sz = await T.runs_sizes_set.run({ changes: pk.proposals.map((x) => ({ run: x.run, size: x.size })) });
       ok(sz.changed === pk.proposals.length && T.pipes_check.run({ system: 'cw', source: at(0, 0, 2400), extraLoads: [{ key: 'a', fu: 6, p: at(10000, 0, 2400) }] }).problems.every((p) => p.code !== 'pipe.small'), 'runs_sizes_set applies the proposals (one undo step) and the check is clean');
       ed.undo();
       err = null; try { await T.runs_sizes_set.run({ changes: [{ run: 'nope', size: '1' }] }); } catch (e) { err = e; }
@@ -317,6 +317,7 @@ export async function egMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
       const find = (n, pred, out = []) => { if (n.attrs && pred(n)) out.push(n); for (const c of n.children || []) if (c.attrs) find(c, pred, out); return out; };
       const click = async (n) => { for (const fn of n.listeners.click || []) await fn({}); await new Promise((r) => setTimeout(r, 0)); };
       const UI = await imp('mep-calc-ui.js');
+      (await imp('model-units.js')).setDisplayUnits('mm');   // MW.269: the site corners below are typed in mm; an inch project reads them as lengths
       const posted = [];
       const saved = [];
       const ui = UI.mountMepCalc(pane, { w: () => w(), save: async (name, text) => saved.push([name, text]), apply: async (label, op) => ed.modelChange(op, { label }), problems: { source: () => ({ set: (l) => posted.push(l) }) } });
@@ -344,6 +345,22 @@ export async function egMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
       ok(find(pane, (n) => n.attrs['data-mepc-map'] === 'Site area').length === 1 && find(pane, (n) => n.attrs['data-mepc-map'] === 'Site area')[0].children[0].children.length === 64, 'the site area is a colour map of 64 cells (4 × 4 m on a 500 mm grid)', pane.textContent.slice(0, 200));
       await click(find(pane, (n) => n.attrs['data-mepc-csv'] !== undefined)[0]);
       ok(saved.length === 1 && saved[0][0] === 'lighting-report.csv' && /^area,luminaires/.test(saved[0][1]) && /Site area/.test(saved[0][1]), 'Save the report writes the CSV');
+
+      // MW.269: the same pane in an inch project: typed ft/min kept in m/s, results and the saved report in inch units
+      const units = await imp('model-units.js');
+      const pick = (attr, val) => find(pane, (n) => n.attrs[attr] === val)[0];
+      ui.state.pipes.system = 'cw'; units.setDisplayUnits('ftin'); ui.show('pipes');
+      const vmax = pick('data-mepc-field', 'pipes.vmax');
+      vmax.value = '8';
+      for (const fn of vmax.listeners.change) fn();
+      ok(Math.abs(ui.state.pipes.vmax - 8 * 0.3048) < 1e-12, 'inch project: 8 ft/s typed is kept as 2.4384 m/s', String(ui.state.pipes.vmax));
+      await click(pick('data-mepc-check', 'pipes'));
+      ok(/Flow \(gpm\)|mepc\.head\.pipes\.imp/.test(pane.textContent), 'its table is headed in gpm, ft/s and psi', pane.textContent.slice(-400));
+      await click(find(pane, (n) => n.attrs['data-mepc-report'] !== undefined)[0]);
+      ok(saved.at(-1)[0] === 'pipe-report.csv' && /,8,ft\/s\n/.test(saved.at(-1)[1]) && /,psi\n/.test(saved.at(-1)[1]), 'the saved report shows 8 ft/s and psi', saved.at(-1)[1].slice(0, 400));
+      units.setDisplayUnits('mm'); ui.show('pipes'); await click(pick('data-mepc-check', 'pipes'));
+      await click(find(pane, (n) => n.attrs['data-mepc-report'] !== undefined)[0]);
+      ok(/,2\.4384,m\/s\n/.test(saved.at(-1)[1]) && /,kPa\n/.test(saved.at(-1)[1]), 'back in metric the report reads m/s and kPa', saved.at(-1)[1].slice(0, 400));
     }
     // the Sprinklers add-on end to end: lay out, calculate, place heads and pipe through the add-on API shape (model.write, mep.placeRun)
     {

@@ -67,7 +67,7 @@ end
 s = static_voxel(v, E, mat.nu.value, b, struct('show', false));
 vm = s.maxVm * 1e6;
 r = struct();
-r.max_von_mises = q(vm, 'Pa', 'static_voxel: von Mises at the cube centres, the h8i element (Wilson-Taylor)');
+r.max_von_mises = q(vm, 'Pa', 'static_voxel: von Mises at the cube centers, the h8i element (Wilson-Taylor)');
 r.max_displacement = q(s.maxDisp, 'mm', 'static_voxel');
 r.safety_factor = q(fy / max(vm, 1e-9), '-', 'yield / max von Mises');
 r.ok = fy >= vm;

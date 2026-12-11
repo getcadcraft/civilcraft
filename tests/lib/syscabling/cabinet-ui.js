@@ -22,7 +22,7 @@ export function selectedGuid(ctx) {
 }
 /** A small button that selects an element in the model; says so in a tooltip. */
 export function modelButton(ctx, label, guid, attrs = {}) {
-  return el('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary sc-btn', onclick: () => { if (!selectInModel(ctx, guid)) ctx.say(ctx.t('syscabling.cab.noselect'), 'sc-warn'); else ctx.say(ctx.t('syscabling.cab.selected', { name: label }), 'sc-ok'); }, ...tip(ctx.t('syscabling.cab.selectmodel.tip')), ...attrs }, icon('cursor'), ' ', ctx.t('syscabling.cab.selectname', { name: label }));
+  return el('button', { type: 'button', className: 'btn-line btn-xs-cc sc-btn', onclick: () => { if (!selectInModel(ctx, guid)) ctx.say(ctx.t('syscabling.cab.noselect'), 'sc-warn'); else ctx.say(ctx.t('syscabling.cab.selected', { name: label }), 'sc-ok'); }, ...tip(ctx.t('syscabling.cab.selectmodel.tip')), ...attrs }, icon('cursor'), ' ', ctx.t('syscabling.cab.selectname', { name: label }));
 }
 /** Open another tab of the panel (its button is in the same panel). */
 export function openTab(body, id) {

@@ -35,7 +35,7 @@ CivilCraft is early. This page lists what the current build does not do, so you 
 |---|---|
 | Spirals other than clothoid; a spiral between two curves (compound transitions) | Clothoid spirals at the ends of a curve are available; the others are named and skipped on LandXML import |
 | Inserting a PI between two others | Redraw the alignment, or retype PI coordinates |
-| Alignments from objects, offsets, widenings | Draw by PIs |
+| An alignment that follows the line it was made from; an alignment made from a parcel or a pipe run | Make it once from a feature line or a DWG/DXF layer line ([From a line you already have](topic:alignment#from-a-line-you-already-have)), or draw it by PIs |
 | Typing K for a vertical curve | Type L (K is shown) |
 | Circular and unsymmetrical vertical curves | Symmetric parabolic curves only |
 | More than one design profile per alignment | One alignment per variant |
@@ -69,6 +69,13 @@ CivilCraft is early. This page lists what the current build does not do, so you 
 | Swell and shrink, topsoil, pavement depths | Apply factors to the reported numbers yourself |
 | Free-haul and overhaul costs, haul across different alignments, borrow pits and waste sites placed on the plan | The mass-haul diagram with balance points, volumes moved and average haul distances |
 
+## Erosion and sediment control
+
+| Not built yet | Instead, today |
+|---|---|
+| Sizing of sediment basins and traps, soil-loss estimates, standard details or rules of an authority, a written prevention plan, IFC elements for the measures | [Erosion and sediment control](topic:erosion-control) draws the measures and counts them; size and check them by your authority's method |
+| Selecting or dragging a measure on the plan, showing the measures in the 3D view, an assistant tool for them | Change them in the panel's list; draw a measure again to move it |
+
 ## Pipe networks
 
 | Not built yet | Instead, today |
@@ -76,7 +83,7 @@ CivilCraft is early. This page lists what the current build does not do, so you 
 | More than one network per project | Separate projects for storm and sanitary |
 | Water mains: water quality and age, rule-based controls, other valve types (flow control, throttle, sustaining), pumps given by power, demand that depends on pressure, a Darcy–Weisbach option, a pipe catalog with wall thicknesses and pressure classes. The rest of pressure networks is in the lab: [Water mains](topic:water-mains) | Check those in water distribution software; sanitary design flows are in [Sanitary design flows](topic:sanitary-design) |
 | Sewer flows over time (hydrographs, dynamic routing, storage, pumps, overflows) | [Sanitary design flows](topic:sanitary-design) gives the steady peak flow a design sheet uses |
-| Inlet capacity, gutter spread, detention routing, hydrographs, energy losses other than one junction coefficient | Check them in other software; flows, sizes and the grade lines are in [Storm drainage](topic:storm-drainage) |
+| Inlet spacing worked out for you, median and ditch inlets, detention routing, hydrographs, energy losses other than one junction coefficient | Check them in other software; flows, sizes, the grade lines and inlets with gutter spread are in [Storm drainage](topic:storm-drainage) |
 | Catchments in the PDF plot, DWG, DXF or LandXML; catchments from the surface (watersheds) | Draw catchments by hand; they are saved in the project file |
 | Pipe catalogs, non-round pipes, structures that are not upright boxes or cylinders (cones, steps, benching), a drainage category in the library | Structure types from parameters ([Pipe network](topic:pipe-network)); pipes with a diameter |
 | Pipes in the profile view, curved pipes | Read inverts and cover in the right panel |
@@ -189,3 +196,9 @@ CivilCraft is early. This page lists what the current build does not do, so you 
 | Exporting the exaggerated view or in feet | Exports are true scale in meters; see [Export the site in 3D](topic:export-3d) |
 | Labels in GLB or OBJ exports, label sizes and styles in 3D | Labels show in the 3D view only, one size; see [View the site in 3D](topic:site-3d) |
 | Textures from photos, recording a drive as video, shadows from beyond the site, sun hours shown in the 3D view | Map layers draped on the surfaces; drive and the sun's position at one time; [sun hours](topic:sun-hours) for a day or a season on the plan |
+
+## Address to site
+
+| Not built yet | Instead, today |
+|---|---|
+| Kerbs, sidewalks, parking and road markings from the map | Roads come in as center lines and flat surfaces with a width; draw the rest in the plan |

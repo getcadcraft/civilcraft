@@ -1,0 +1,440 @@
+{
+  "format": "cadcraft-workspace",
+  "version": 2,
+  "id": "simple",
+  "name": "Simple",
+  "look": {
+    "density": "comfortable",
+    "outline": "box",
+    "tabs": "underline"
+  },
+  "blocks": [
+    {
+      "block": "titlebar",
+      "place": "top",
+      "order": 0,
+      "quick": [
+        "open",
+        "save",
+        "undo",
+        "redo",
+        "fit"
+      ]
+    },
+    {
+      "block": "options",
+      "place": "top",
+      "order": 1
+    },
+    {
+      "block": "toolbox",
+      "place": "stage-left",
+      "order": 0,
+      "tools": {
+        "byApp": {
+          "cadcraft": {
+            "groups": [
+              {
+                "id": "file",
+                "name": "File",
+                "tools": [
+                  "file.new",
+                  "file.open",
+                  "file.save"
+                ]
+              },
+              {
+                "id": "view",
+                "name": "View",
+                "tools": [
+                  "view.extents",
+                  "view.window"
+                ]
+              },
+              {
+                "id": "draw",
+                "name": "Draw",
+                "tools": [
+                  "draw.line",
+                  "draw.pline",
+                  "draw.circle",
+                  "draw.arc",
+                  "draw.rectang",
+                  "draw.mtext"
+                ]
+              },
+              {
+                "id": "change",
+                "name": "Change",
+                "tools": [
+                  "modify.move",
+                  "modify.copy",
+                  "modify.rotate",
+                  "modify.offset",
+                  "modify.trim",
+                  "modify.erase"
+                ]
+              },
+              {
+                "id": "note",
+                "name": "Measure and note",
+                "tools": [
+                  "annotate.dimlinear",
+                  "tools.dist"
+                ]
+              }
+            ]
+          },
+          "bimcraft": {
+            "groups": [
+              {
+                "id": "file",
+                "name": "File",
+                "tools": [
+                  "file.new",
+                  "file.open",
+                  "file.save"
+                ]
+              },
+              {
+                "id": "pick",
+                "name": "Pick",
+                "tools": [
+                  "select",
+                  "pmeasure"
+                ]
+              },
+              {
+                "id": "build",
+                "name": "Build",
+                "tools": [
+                  "wall",
+                  "door",
+                  "window",
+                  "column",
+                  "floor",
+                  "roof",
+                  "stair"
+                ]
+              },
+              {
+                "id": "show",
+                "name": "Show",
+                "tools": [
+                  "section"
+                ]
+              }
+            ]
+          },
+          "modelcraft": {
+            "groups": [
+              {
+                "id": "file",
+                "name": "File",
+                "tools": [
+                  "file.new",
+                  "file.open",
+                  "file.save"
+                ]
+              },
+              {
+                "id": "look",
+                "name": "Look around",
+                "tools": [
+                  "camera.orbit",
+                  "camera.pan",
+                  "camera.zoom",
+                  "camera.extents"
+                ]
+              },
+              {
+                "id": "draw",
+                "name": "Draw",
+                "tools": [
+                  "draw.line",
+                  "draw.rect",
+                  "draw.circle"
+                ]
+              },
+              {
+                "id": "change",
+                "name": "Change",
+                "tools": [
+                  "modify.select",
+                  "modify.push",
+                  "modify.move",
+                  "modify.rotate",
+                  "modify.scale",
+                  "modify.paint",
+                  "modify.erase"
+                ]
+              },
+              {
+                "id": "group",
+                "name": "Group",
+                "tools": [
+                  "organize.group",
+                  "organize.component"
+                ]
+              },
+              {
+                "id": "measure",
+                "name": "Measure",
+                "tools": [
+                  "modify.tape"
+                ]
+              }
+            ]
+          },
+          "markupcraft": {
+            "groups": [
+              {
+                "id": "file",
+                "name": "File",
+                "tools": [
+                  "file.new",
+                  "file.open",
+                  "file.save"
+                ]
+              },
+              {
+                "id": "look",
+                "name": "Look",
+                "tools": [
+                  "tool.select",
+                  "tool.pan"
+                ]
+              },
+              {
+                "id": "mark",
+                "name": "Mark up",
+                "tools": [
+                  "tool.cloudrect",
+                  "tool.callout",
+                  "tool.text",
+                  "tool.note",
+                  "tool.highlight",
+                  "tool.arrow",
+                  "tool.pen",
+                  "tool.rect"
+                ]
+              },
+              {
+                "id": "measure",
+                "name": "Measure",
+                "tools": [
+                  "tool.calibrate",
+                  "tool.measure"
+                ]
+              }
+            ]
+          },
+          "takeoffcraft": {
+            "groups": [
+              {
+                "id": "file",
+                "name": "File",
+                "tools": [
+                  "file.new",
+                  "file.open-pdf",
+                  "file.save"
+                ]
+              },
+              {
+                "id": "look",
+                "name": "Look",
+                "tools": [
+                  "view.fit-page",
+                  "view.fit-width"
+                ]
+              },
+              {
+                "id": "scale",
+                "name": "Set the scale",
+                "tools": [
+                  "scale.calibrate",
+                  "scale.check"
+                ]
+              },
+              {
+                "id": "measure",
+                "name": "Measure",
+                "tools": [
+                  "takeoff.select",
+                  "takeoff.linear",
+                  "takeoff.area",
+                  "takeoff.count",
+                  "takeoff.room",
+                  "takeoff.autocount"
+                ]
+              }
+            ]
+          },
+          "civilcraft": {
+            "groups": [
+              {
+                "id": "file",
+                "name": "File",
+                "tools": [
+                  "file.new",
+                  "file.open",
+                  "file.save"
+                ]
+              },
+              {
+                "id": "look",
+                "name": "Look",
+                "tools": [
+                  "view.select",
+                  "view.fit",
+                  "view.view3d",
+                  "surface.measure"
+                ]
+              },
+              {
+                "id": "surface",
+                "name": "Surface",
+                "tools": [
+                  "surface.breakline",
+                  "surface.boundary",
+                  "surface.feature",
+                  "surface.grades"
+                ]
+              },
+              {
+                "id": "design",
+                "name": "Design",
+                "tools": [
+                  "design.alignment",
+                  "design.profile",
+                  "design.pad",
+                  "design.pipe"
+                ]
+              }
+            ]
+          },
+          "detailcraft": {
+            "groups": [
+              {
+                "id": "file",
+                "name": "File",
+                "tools": [
+                  "file.new",
+                  "file.open",
+                  "file.save"
+                ]
+              },
+              {
+                "id": "change",
+                "name": "Change",
+                "tools": [
+                  "edit.move",
+                  "edit.copy",
+                  "edit.delete"
+                ]
+              },
+              {
+                "id": "place",
+                "name": "Place",
+                "tools": [
+                  "place.select",
+                  "place.column",
+                  "place.beam",
+                  "place.brace",
+                  "place.plate",
+                  "place.footing"
+                ]
+              },
+              {
+                "id": "connect",
+                "name": "Connect",
+                "tools": [
+                  "connect.endplates",
+                  "connect.baseplate",
+                  "connect.sheartabs",
+                  "connect.splice"
+                ]
+              },
+              {
+                "id": "output",
+                "name": "Output",
+                "tools": [
+                  "output.shop",
+                  "output.bom",
+                  "output.drawings"
+                ]
+              }
+            ]
+          },
+          "partcraft": {
+            "groups": [
+              {
+                "id": "file",
+                "name": "File",
+                "tools": [
+                  "file.new",
+                  "file.open",
+                  "file.save"
+                ]
+              },
+              {
+                "id": "look",
+                "name": "Look",
+                "tools": [
+                  "view.fit",
+                  "view.iso"
+                ]
+              },
+              {
+                "id": "sketch",
+                "name": "Sketch",
+                "tools": [
+                  "sketch.new",
+                  "sketch.line",
+                  "sketch.rect",
+                  "sketch.circle",
+                  "sketch.dimension",
+                  "sketch.exit"
+                ]
+              },
+              {
+                "id": "make",
+                "name": "Make",
+                "tools": [
+                  "feature.extrude",
+                  "feature.cut",
+                  "feature.hole",
+                  "feature.fillet",
+                  "feature.chamfer"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "block": "palettes",
+      "place": "right-panel",
+      "order": 0,
+      "upper": "properties",
+      "lower": []
+    },
+    {
+      "block": "viewtabs",
+      "place": "view-top",
+      "order": 0,
+      "mode": "open"
+    },
+    {
+      "block": "statusbar",
+      "place": "bottom",
+      "order": 0
+    }
+  ],
+  "nameKey": "shell.ws.simple",
+  "hintKey": "shell.ws.simple.hint",
+  "description": "Few tools, big buttons with words on them, one panel and no command line, for a first session in any app. Show all tools brings back the layout you had.",
+  "author": "CadCraft",
+  "license": "Apache-2.0"
+}

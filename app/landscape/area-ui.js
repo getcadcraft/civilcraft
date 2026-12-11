@@ -101,7 +101,7 @@ export function createAreaUi(ctx, { edit, LS, U, index, current, speciesSelect, 
         .flatMap(([k, v]) => [el('span', { className: 'k' }, k), el('span', { className: 'v' }, v)])),
       q.clipped ? el('p', { className: 'cv-note', 'data-pa-clipped': '' }, t('ls.a.clipped')) : '',
       q.fill.capped ? el('p', { className: 'cv-report is-error' }, t('ls.b.capped')) : '',
-      el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', onclick: () => ctx.command('delete') }, el('i', { className: 'bi bi-trash3', 'aria-hidden': 'true' }), ' ', t('fl.props.delete'))));
+      el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => ctx.command('delete') }, t('fl.props.delete'))));
     return true;
   }
 

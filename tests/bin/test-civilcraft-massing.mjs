@@ -410,5 +410,19 @@ section('IFC out (M6): written, opened by cc-ifc, placed by BimCraft\'s reader')
   ok(IM.guid('x').length === 22 && IM.writeMassingIfc({ masses: [] }).counts.masses === 0, 'a guid is 22 characters; no masses is an empty site, not an error');
 }
 
+// a mass drawn as a shape a host gives for it (shapedMesh; SuperCad Studio's 3D model on the site, 2026-12-10)
+{
+  const nearS = (x, y) => Math.abs(x - y) < 1e-4;
+  const ref = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 6 }, { x: 0, y: 6 }];
+  const shape = { ref, positions: [0, 0, 0, 10, 0, 0, 5, 3, 4], indices: [0, 1, 2] };
+  const m = { pts: ref, floors: 1, floorHeight: 4 };
+  const a1 = MS.shapedMesh(shape, m, 100);
+  ok(!!a1 && nearS(a1.positions[2], 100) && nearS(a1.positions[8], 104) && a1.indices.length === 3 && nearS(Math.hypot(a1.normals[0], a1.normals[1], a1.normals[2]), 1), 'shapedMesh: placed as made, on the ground floor level, unit normals');
+  const moved = { ...m, pts: ref.map((q) => ({ x: 50 - q.y, y: 20 + q.x })) };   // a quarter turn and a move
+  const b1 = MS.shapedMesh(shape, moved, 0);
+  ok(!!b1 && nearS(b1.positions[0], 50) && nearS(b1.positions[1], 20) && nearS(b1.positions[3], 50) && nearS(b1.positions[4], 30), 'shapedMesh: the shape moves and turns with the mass');
+  ok(MS.shapedMesh({ ref, positions: [0, 0, 0], indices: [0, 1, 9] }, m, 0) === null && MS.shapedMesh(null, m, 0) === null && MS.shapedMesh({ ref, positions: [0, 0, NaN, 1, 0, 0, 0, 1, 0], indices: [0, 1, 2] }, m, 0) === null, 'shapedMesh: a bad shape is ignored (the plain volume is drawn)');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

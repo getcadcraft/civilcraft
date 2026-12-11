@@ -45,7 +45,7 @@ export function createProfilePoints(ctx) {
   });
 
   function mount(bar, after) {
-    btn = el('button', { type: 'button', className: 'cv-toggle', 'data-prof-pts': '', 'aria-pressed': 'false', title: t('pp.btn.title'), onclick: () => toggle() }, t('pp.btn'));
+    btn = el('button', { type: 'button', className: 'btn-line btn-xs-cc cv-toggle', 'data-prof-pts': '', 'aria-pressed': 'false', title: t('pp.btn.title'), onclick: () => toggle() }, t('pp.btn'));
     bar.insertBefore(btn, after);
     const mode = el('select', { className: 'cv-select', 'data-pp-mode': '', 'aria-label': t('pp.mode') }, ...['band', 'picked', 'group'].map((v) => el('option', { value: v }, t('pp.mode.' + v))));
     const band = el('input', { type: 'text', className: 'cv-input', inputMode: 'decimal', 'data-pp-band': '', style: 'width:5rem', 'aria-label': t('pp.band', { u: U() }) });

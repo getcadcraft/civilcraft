@@ -1,0 +1,18 @@
+import fs from 'node:fs'; import path from 'node:path';
+const { chromium } = await import('playwright-core');
+const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
+const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
+const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
+const [url, locale] = process.argv.slice(2);
+const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--disable-blink-features=AutomationControlled', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, locale });
+await ctx.addInitScript(() => { try { localStorage.setItem('cc-autofocus', 'off'); localStorage.setItem('cc-newhere', 'skipped'); } catch {} });
+const page = await ctx.newPage();
+page.on('console', (m) => { if (m.type() === 'error') console.log('console:', m.text().slice(0, 200)); });
+page.on('pageerror', (e) => console.log('pageerror:', e.message.slice(0, 200)));
+page.on('requestfailed', (r) => console.log('reqfail:', r.url().slice(0, 150)));
+page.on('response', (r) => { if (r.status() >= 400) console.log('http', r.status(), r.url().slice(0, 150)); });
+await page.goto((url.startsWith('http') ? '' : 'https://getcadcraft.com') + url, { waitUntil: 'networkidle' });
+await page.waitForTimeout(3000);
+console.log(JSON.stringify(await page.evaluate(() => ({ lang: document.documentElement.lang, tools: document.querySelectorAll('.cv-tools').length, cvtool: document.querySelectorAll('.cv-tools [data-cmd]').length, surf: document.querySelectorAll('.cv-tools [aria-label="Surface"] [data-cmd="breakline"]').length, bl: !!document.querySelector('[data-cmd="breakline"]'), civ: !!window.civilcraft, root: !!document.querySelector('[data-civilcraft]'), cclang: document.getElementById('cc-lang')?.textContent.slice(0, 60), groups: [...document.querySelectorAll('.cv-tool-group')].map((g) => g.getAttribute('aria-label')) }))));
+await browser.close();

@@ -162,7 +162,7 @@ export async function views09Mode({ APP, ROOT, WebIFC, IfcModel, quiet, args = [
     ed.redo();
     const R = await reopenEd(ed.save());
     ok(P.readViewPens(R.w()).get(key)?.length === 4, 'saved and opened again: the pens come back with the view');
-    ok(P.isPenViewKey('callout:callout-3') && !P.isPenViewKey('elevation:north') && (() => { try { ed.modelChange(P.setViewPens('nope', [])); return false; } catch (e) { return e.key === 'model.err.pens.view'; } })(), 'pens belong to a plan, a ceiling plan, a callout or a copy; anything else is refused');
+    ok(P.isPenViewKey('callout:callout-3') && P.isPenViewKey('elevation:north') && !P.isPenViewKey('wall:x') && (() => { try { ed.modelChange(P.setViewPens('nope', [])); return false; } catch (e) { return e.key === 'model.err.pens.view'; } })(), 'pens belong to a plan, a ceiling plan, a callout, a copy, an elevation or a section (a line style); anything else is refused');
     // sheets draw them as the screen does
     const scene = { walls: [{ key: 1, guid: 'w', poly: [[0, 0], [4000, 0], [4000, 200], [0, 200]], pieces: [[[0, 0], [4000, 0], [4000, 200], [0, 200]]], pen: { w: 4, dash: 'dash', color: '--layer-red' } }],
       symbols: [{ key: 2, lines: [[0, 0, 900, 0]], lw: 2.5, color: '--layer-orange' }], cut: [{ key: 3, segs: [0, 1000, 3000, 1000], loops: [], pen: { w: 1, dash: 'solid', color: '--layer-blue' } }],
@@ -580,6 +580,94 @@ export async function views09Mode({ APP, ROOT, WebIFC, IfcModel, quiet, args = [
       const m = await quiet((b) => eng.load(b))(ed.save());
       const wr = new ModelWriter(WebIFC, eng.api, m.modelID);
       ok(EV.readViewDims(wr, 'elevation:south').length === 1, 'a saved and reopened model still has the dimension');
+    }
+
+    // ---- MW.515: floors, roofs, beams, columns and stairs in the view
+    console.log('== MW.515 floors, roofs, beams, columns, stairs in an elevation');
+    {
+      const PIN = await import(path.join(APP, 'pin.js'));
+      const RS2 = await import(path.join(APP, 'model-slabs.js'));
+      const BM = await import(path.join(APP, 'model-beams.js'));
+      const CL = await import(path.join(APP, 'model-columns.js'));
+      const ST = await import(path.join(APP, 'res-stair.js'));
+      const K = await building({ n: 2, h: 3000 });
+      const ek = K.ed, kw = K.w, [A1, A2] = K.levels;
+      const ring = [[0, 0], [8000, 0], [8000, 6000], [0, 6000], [0, 0]];
+      for (const lv of [A1, A2]) ek.modelChange(OPS.drawWalls({ storey: lv.guid, segs: ring.slice(1).map((p, i) => ({ a: ring[i], b: p })) }));
+      ek.modelChange(OPS.placeFloor({ storey: A2.guid, seed: [4000, 3000], mode: 'building' }));
+      ek.modelChange(OPS.placeRoof({ storey: A2.guid, seed: [4000, 3000], pitch: 30 }));
+      ek.modelChange(BM.placeBeams({ storey: A1.guid, segs: [{ a: [1000, 2000], b: [5000, 2000] }, { a: [6500, 1000], b: [6500, 4000] }] }));
+      ek.modelChange(CL.placeColumns({ storey: A1.guid, points: [[1000, 2000], [5000, 2000]] }));
+      ek.modelChange(ST.placeStair({ level: A1.guid, start: [2000, 4500], angle: 0, kind: 'straight' }));
+      const view = (f = 'elevation:south') => {
+        const sn = OPS.snapshotModel(ek), Fk = EV.frameOf(f, { levels: sn.levels });
+        const spans = {};
+        for (const x of [...sn.derived.floors, ...sn.derived.roofs]) spans[x.guid] = [0, 8000].map((v) => v * Fk.right[0] + 3000 * Fk.right[1]).sort((a, b) => a - b);
+        return { sn, Fk, it: EV.viewItemsOf(Fk, { ...sn, ...EV.readKinds(kw()), spans }) };
+      };
+      let { sn, Fk, it } = view();
+      const fl = it.slabs.find((x) => x.kind === 'floor'), rf = it.slabs.find((x) => x.kind === 'roof');
+      ok(fl && rf && it.beams.length === 2 && it.columns.length === 2 && it.stairs.length === 1, 'the pick list has a floor, a roof, two beams, two columns and a stair', JSON.stringify([it.slabs.length, it.beams.length, it.columns.length, it.stairs.length]));
+      ok(Math.abs(fl.y1 - 3000) < 1 && Math.abs(rf.y0 - (3000 + 2438.4)) < 1 && Math.abs(it.columns[0].y1 - 3000) < 1 && Math.abs(it.beams[0].y1 - 3000) < 1 && Math.abs(it.stairs[0].y1 - 3000) < 1, 'their boxes stand at the heights the model has (floor top 3000, eave on the top of the upper walls, column and beam top 3000, stair top 3000)', JSON.stringify([fl.y1, rf.y0]));
+      const bAlong = it.beams.find((b) => b.inPlane), bAcross = it.beams.find((b) => !b.inPlane);
+      ok(bAlong && bAcross, 'a beam along the view is in its plane; a beam square to it is not (no move along the view)');
+      const steps = (fn) => { const n = ek.changes.length; fn(); return ek.changes.length - n; };
+      // floor
+      ok(steps(() => ek.modelChange(EV.moveSlabInView(fl.guid, -200))) === 1 && Math.abs(OPS.snapshotModel(ek).derived.floors[0].offset + 200) < 1, 'floor down 200 mm: its Offset is -200, one undo step');
+      ek.undo();
+      ok(Math.abs(OPS.snapshotModel(ek).derived.floors[0].offset) < 1, 'Ctrl+Z puts it back');
+      ek.modelChange(EV.moveSlabInView(fl.guid, 0, { level: A1.guid }));
+      ok(Math.abs(OPS.snapshotModel(ek).derived.floors[0].offset + 3000) < 1, 'a floor dropped on another level\'s line takes the offset that puts its top on it');
+      ek.undo();
+      // roof
+      ek.modelChange(EV.roofInView(rf.guid, { eave: 6500 }));
+      ok(Math.abs(OPS.snapshotModel(ek).derived.roofs[0].plate - 3500) < 1, 'roof eave to 6500: its plate height is 3500 above its walls\' level');
+      ok((() => { try { ek.modelChange(EV.roofInView(rf.guid, { eave: 3050 })); return false; } catch (e) { return e.key === 'model.err.ev.eave'; } })(), 'an eave below 100 mm over its level is refused');
+      // column
+      const c0 = it.columns[0];
+      ek.modelChange(EV.columnEndsInView(c0.guid, { top: 2500 }));
+      let col = CL.readColumns(kw()).find((c) => c.guid === c0.guid);
+      ok(Math.abs(col.h - 2500) < 1 && !col.topLevel, 'column top dragged to 2500: the column is 2500 tall in Properties');
+      ek.modelChange(EV.columnEndsInView(c0.guid, { top: 3000 }));
+      col = CL.readColumns(kw()).find((c) => c.guid === c0.guid);
+      ok(col.topLevel === A2.guid && Math.abs(col.h - 3000) < 1, 'a top dropped on Level 2\'s line runs to that level');
+      ek.modelChange(EV.columnEndsInView(c0.guid, { base: 200 }));
+      ok(Math.abs(CL.readColumns(kw()).find((c) => c.guid === c0.guid).baseOffset - 200) < 1, 'column base: its Base offset');
+      // beam
+      const b0 = BM.readBeams(kw()).find((b) => b.guid === bAlong.guid);
+      ok(steps(() => ek.modelChange(EV.moveBeamInView(Fk, bAlong.guid, 0, 200))) === 1 && Math.abs(BM.readBeams(kw()).find((b) => b.guid === bAlong.guid).top - (b0.top + 200)) < 1, 'beam up 200 mm: its top is 200 higher, one step');
+      ek.modelChange(EV.moveBeamInView(Fk, bAlong.guid, 500, 0, bAlong.xa >= bAlong.xb ? 'a' : 'b'));
+      let b1 = BM.readBeams(kw()).find((b) => b.guid === bAlong.guid);
+      ok(Math.abs(b1.len - (b0.len + 500)) < 1, 'one end dragged 500 mm along the view: the beam is 500 mm longer', b1.len + ' vs ' + b0.len);
+      ok((() => { try { ek.modelChange(EV.moveBeamInView(Fk, bAcross.guid, 300, 0)); return false; } catch (e) { return e.key === 'model.err.ev.beamplane'; } })(), 'a beam square to the view does not move along it');
+      ek.modelChange(EV.moveBeamInView(Fk, bAcross.guid, 0, -100));
+      ok(Math.abs(BM.readBeams(kw()).find((b) => b.guid === bAcross.guid).topOffset + 100) < 1, 'it still goes up and down');
+      // stair
+      const s0 = it.stairs[0];
+      ek.modelChange(EV.stairTopInView(s0.guid, -500));
+      let stx = ST.readStairs(kw()).find((s) => s.guid === s0.guid);
+      ok(stx.top === 'rise' && Math.abs(stx.rise - 2500) < 1 && ST.stairLayout({ ...stx, height: 2500 }).n === Math.ceil(2500 / stx.riserMax - 1e-9), 'stair top 500 lower: it goes up 2500 and its risers are counted again');
+      ok((() => { try { ek.modelChange(EV.stairTopInView(s0.guid, -2450)); return false; } catch (e) { return /^res\.err\.stairrise/.test(e.key || ''); } })(), 'a height the stair\'s rules refuse is refused with the rule\'s message');
+      ek.modelChange(EV.stairTopInView(s0.guid, 0, { level: A2.guid }));
+      stx = ST.readStairs(kw()).find((s) => s.guid === s0.guid);
+      ok(stx.top === 'level' && stx.topLevel === A2.guid, 'a stair dropped on Level 2\'s line runs to that level');
+      // catching
+      ({ sn, Fk, it } = view());
+      const cA = EV.catchHeight(it, 3050, 100), cB = EV.catchHeight(it, 2450, 100), cC = EV.catchHeight(it, 4300, 50);
+      ok(cA?.what === 'level' && cA.name === 'Level 2' && cB?.what === 'edge' && !cC, 'heights catch a level line first, then an element edge, else nothing', JSON.stringify([cA, cB, cC]));
+      // pin and delete
+      ek.modelChange(PIN.setPinned([fl.guid], true));
+      const rej = (() => { try { ek.modelChange(EV.moveSlabInView(fl.guid, -200)); return ''; } catch (e) { return e.key || e.message; } })();
+      ok(/pin/.test(rej) && Math.abs(OPS.snapshotModel(ek).derived.floors[0].offset) < 1, 'a pinned floor refuses to move, with the pin\'s message', rej);
+      const nb = BM.readBeams(kw()).length;
+      ok(steps(() => ek.modelChange(EV.removeKindInView('beam', bAcross.guid))) === 1 && BM.readBeams(kw()).length === nb - 1, 'delete a picked beam: gone, one undo step');
+      ek.undo();
+      ok(BM.readBeams(kw()).length === nb, 'Ctrl+Z brings it back');
+      // a section on the same plan offers the same things behind its line
+      ek.modelChange(RS.placeSectionLine({ level: A1.guid, a: [-1000, 1500], b: [9000, 1500], look: 'left', name: 'A' }));
+      const sec = RS.readSectionLines(kw())[0], Fs = EV.frameOf('section:' + sec.guid, { levels: OPS.snapshotModel(ek).levels, sections: [sec] });
+      const si = EV.viewItemsOf(Fs, { ...OPS.snapshotModel(ek), ...EV.readKinds(kw()), spans: {} });
+      ok(Fs && si.columns.length + si.beams.length + si.stairs.length > 0, 'a section shows the members and stairs behind its line');
     }
   }
 

@@ -28,8 +28,8 @@ export function mountTimer(el, { t: t0, nodes, coverage = null, load = () => nul
   const nowEl = mk('div'); nowEl.setAttribute('data-timer-now', '');
   const sessEl = mk('div', 'text-ink-2'); sessEl.setAttribute('data-timer-session', '');
   const list = mk('ul', 'meta-items'); list.setAttribute('data-timer-nodes', '');
-  const bar = mk('div'); const tot = d.createElement('input'); tot.type = 'number'; tot.min = '5'; tot.value = '120'; tot.style.width = '5rem'; tot.setAttribute('data-timer-total', ''); tot.setAttribute('aria-label', t('timer.total'));
-  const btn = (key, fn) => { const b = mk('button', 'btn-line btn-sm-cc', t(key)); b.type = 'button'; b.setAttribute('data-timer-act', key); b.style.margin = '0 0.25rem 0.25rem 0'; b.addEventListener('click', () => { fn(); persist(); draw(); }); return b; };
+  const bar = mk('div'); const tot = d.createElement('input'); tot.className = 'field-cc'; tot.type = 'number'; tot.min = '5'; tot.value = '120'; tot.style.width = '5rem'; tot.setAttribute('data-timer-total', ''); tot.setAttribute('aria-label', t('timer.total'));
+  const btn = (key, fn) => { const b = mk('button', 'btn-line btn-xs-cc', t(key)); b.type = 'button'; b.setAttribute('data-timer-act', key); b.style.margin = '0 0.25rem 0.25rem 0'; b.addEventListener('click', () => { fn(); persist(); draw(); }); return b; };
   const pauseB = btn('timer.pause', () => { const s = timer.state(); if (s.running) timer.pause(); else timer.resume(); });
   const planFn = (minutes) => { const rows = planMinutes(nodes() || [], minutes, { coverage: coverage ? Object.fromEntries((nodes() || []).map((n) => [n.id, coverage(n.id)])) : null });
     const snapShot = timer.snapshot(); snapShot.rows = snapShot.rows.map((r) => { const p = rows.find((x) => x.id === r.id); return p ? { ...r, plannedS: p.minutes * 60 } : r; }); timer.restore(snapShot); return rows; };
@@ -41,8 +41,8 @@ export function mountTimer(el, { t: t0, nodes, coverage = null, load = () => nul
       const li = mk('li'); li.setAttribute('data-timer-node', n.id);
       const state = n.done ? t('timer.done') : n.overS ? t('timer.over', { time: clock(n.overS) }) : t('timer.left', { time: clock(n.leftS) });
       li.append(mk('strong', '', n.id + ' ' + n.name), mk('span', '', ' ' + Math.round(n.plannedS / 60) + ' min, ' + clock(n.spentS) + ', ' + state + ' '));
-      const go = mk('button', 'btn-line btn-sm-cc', t('timer.start')); go.type = 'button'; go.setAttribute('data-timer-start', n.id); go.addEventListener('click', () => { timer.start(n.id); persist(); draw(); });
-      const more = mk('button', 'btn-line btn-sm-cc', t('timer.plus5')); more.type = 'button'; more.addEventListener('click', () => { timer.extend(n.id, 5); persist(); draw(); });
+      const go = mk('button', 'btn-line btn-xs-cc', t('timer.start')); go.type = 'button'; go.setAttribute('data-timer-start', n.id); go.addEventListener('click', () => { timer.start(n.id); persist(); draw(); });
+      const more = mk('button', 'btn-line btn-xs-cc', t('timer.plus5')); more.type = 'button'; more.addEventListener('click', () => { timer.extend(n.id, 5); persist(); draw(); });
       li.append(go, ' ', more); return li;
     }) : [mk('li', 'text-ink-2', t('timer.none'))]));
     const cur = s.nodes.find((n) => n.id === s.current);

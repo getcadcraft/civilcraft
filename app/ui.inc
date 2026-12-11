@@ -76,6 +76,18 @@ $__more = [
         ['gis-table', Lang::t('gist.tb'), Lang::t('gist.tb.title'), '', 'menuitem'],   // 0.9 SU.1080 round 2: attribute table (gis-table-ui.js)
         ['scan-start', Lang::t('scanin.cmd'), Lang::t('scanin.cmd.title'), '', 'menuitem'],   // Super 0.1: Start from a scan (scan-start-ui.js)
         ['feature', Lang::t('toolbar.feature'), Lang::t('toolbar.feature.title'), 'L', 'menuitemcheckbox'],
+        ['dw-line', Lang::t('dw.cmd.line'), Lang::t('dw.tip.line'), '', 'menuitemcheckbox'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
+        ['dw-polyline', Lang::t('dw.cmd.polyline'), Lang::t('dw.tip.polyline'), '', 'menuitemcheckbox'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
+        ['dw-arc', Lang::t('dw.cmd.arc'), Lang::t('dw.tip.arc'), '', 'menuitemcheckbox'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
+        ['dw-circle', Lang::t('dw.cmd.circle'), Lang::t('dw.tip.circle'), '', 'menuitemcheckbox'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
+        ['dw-rect', Lang::t('dw.cmd.rect'), Lang::t('dw.tip.rect'), '', 'menuitemcheckbox'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
+        ['dw-move', Lang::t('dw.cmd.move'), Lang::t('dw.tip.move'), '', 'menuitem'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
+        ['dw-copy', Lang::t('dw.cmd.copy'), Lang::t('dw.tip.copy'), '', 'menuitem'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
+        ['dw-rotate', Lang::t('dw.cmd.rotate'), Lang::t('dw.tip.rotate'), '', 'menuitem'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
+        ['dw-offset', Lang::t('dw.cmd.offset'), Lang::t('dw.tip.offset'), '', 'menuitem'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
+        ['dw-tofeature', Lang::t('dw.cmd.tofeature'), Lang::t('dw.tip.tofeature'), '', 'menuitem'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
+        ['dw-topad', Lang::t('dw.cmd.topad'), Lang::t('dw.tip.topad'), '', 'menuitem'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
+        ['dw-toparcel', Lang::t('dw.cmd.toparcel'), Lang::t('dw.tip.toparcel'), '', 'menuitem'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
         ['fl-trim', Lang::t('flt.cmd.fl-trim'), Lang::t('flt.tip.fl-trim'), '', 'menuitem'],   // 0.13 FX.802: Feature lines command (feature-tools-ui.js)
         ['fl-extend', Lang::t('flt.cmd.fl-extend'), Lang::t('flt.tip.fl-extend'), '', 'menuitem'],   // 0.13 FX.802: Feature lines command (feature-tools-ui.js)
         ['fl-break', Lang::t('flt.cmd.fl-break'), Lang::t('flt.tip.fl-break'), '', 'menuitem'],   // 0.13 FX.802: Feature lines command (feature-tools-ui.js)
@@ -100,7 +112,18 @@ $__more = [
         ['terrains', Lang::t('tn.tb'), Lang::t('tn.tb.title'), '', 'menuitem'],   // 0.12 SU.2115: terrains built from feature lines, the Terrains explorer (terrains-ui.js)
         ['feature-groups', Lang::t('fg.tb'), Lang::t('fg.tb.title'), '', 'menuitem'],   // 0.13 FX.777: feature groups (feature-groups-ui.js)
         ['corridors', Lang::t('co.tb'), Lang::t('co.tb.title'), '', 'menuitem'],   // 0.13 FX.780: corridors as objects (corridors-ui.js)
+        ['surface-volume', Lang::t('sv.tb'), Lang::t('sv.tb.title'), '', 'menuitem'],   // MW.284: Volumes, Between two surfaces (surface-volume-ui.js)
+        ['edit-boundary', Lang::t('sb.tb'), Lang::t('sb.tb.title'), '', 'menuitem'],   // 0.13.1 s-2582: select the surface boundary: move, add and take out corners (surface-edit-ui.js)
+        ['sf-tri', Lang::t('se.tb.tri'), Lang::t('se.tb.tri.title'), '', 'menuitemcheckbox'],   // 0.13.1 s-2582: Edit surface tools (surface-edit-ui.js)
+        ['sf-add', Lang::t('se.tb.add'), Lang::t('se.tb.add.title'), '', 'menuitemcheckbox'],
+        ['sf-rm', Lang::t('se.tb.rm'), Lang::t('se.tb.rm.title'), '', 'menuitemcheckbox'],
+        ['sf-flip', Lang::t('se.tb.flip'), Lang::t('se.tb.flip.title'), '', 'menuitemcheckbox'],
+        ['sf-line', Lang::t('se.tb.line'), Lang::t('se.tb.line.title'), '', 'menuitemcheckbox'],
+        ['sf-unedit', Lang::t('se.tb.unedit'), Lang::t('se.tb.unedit.title'), '', 'menuitemcheckbox'],
+        ['sf-reset', Lang::t('se.tb.reset'), Lang::t('se.tb.reset.title'), '', 'menuitem'],
+        ['station-offset', Lang::t('so.tb'), Lang::t('so.tb.title'), '', 'menuitemcheckbox'],   // 0.13.1 s-2578: Station and offset input (station-offset-ui.js)
         ['offset-alignment', Lang::t('oa.tb'), Lang::t('oa.tb.title'), '', 'menuitem'],   // 0.13 WB.11: offset alignments (offset-alignment-ui.js)
+        ['alignment-from-line', Lang::t('alfl.tb'), Lang::t('alfl.tb.title'), '', 'menuitem'],   // MW.172: an alignment from a feature line or a layer's line (alignment-from-line-ui.js)
         ['surface-merge', Lang::t('mg.tb'), Lang::t('mg.tb.title'), '', 'menuitem'],   // 0.12 #2167: merge order and clip boundaries (merge-ui.js)
         ['water', Lang::t('wm.tb'), Lang::t('wm.tb.title'), '', 'menuitem'],   // 0.8 LC.16: water mains (water-ui.js)
         ['issues', Lang::t('iss.tb'), Lang::t('iss.tb.title'), '', 'menuitem'],   // 0.10 CV.1: issues and BCF (issues-ui.js)
@@ -108,6 +131,7 @@ $__more = [
         ['util-run', Lang::t('un.tool.tb'), Lang::t('un.tool.tb.title'), '', 'menuitemcheckbox'],   // 0.11 SU.1810: draw a utility run on the plan (utilnet-ui.js)
         ['parking', Lang::t('pk.tb'), Lang::t('pk.tb.title'), '', 'menuitem'],   // 0.10 SU.1815: parking lots (parking-ui.js)
         ['fences', Lang::t('fc.tb'), Lang::t('fc.tb.title'), '', 'menuitem'],   // 0.10 SU.1814b: fences (fence-ui.js)
+        ['erosion', Lang::t('ec.tb'), Lang::t('ec.tb.title'), '', 'menuitem'],   // 0.14 MW.139: erosion and sediment control (erosion-ui.js)
         ['eg-rain', Lang::t('eg.tb.rain'), Lang::t('eg.tb.rain.title'), '', 'menuitem'],   // 0.8 round 2 (EG.69 Make it rain; eg-ui.js)
         ['eg-earthwork', Lang::t('eg.tb.earthwork'), Lang::t('eg.tb.earthwork.title'), '', 'menuitem'],   // 0.8 round 2 (EG.70 earthwork balancer; eg-ui.js)
         ['eg-route', Lang::t('eg.tb.route'), Lang::t('eg.tb.route.title'), '', 'menuitem'],   // 0.8 round 2 (EG.71 best route; eg-ui.js)
@@ -144,7 +168,7 @@ $__more = [
   <div class="cv-tools" role="toolbar" aria-label="<?= Lang::e('ui.tools') ?>">
     <?php $__tools = array_merge(array_flip(['File', 'Edit', 'View']), $__tools); // ORS4 menu (owner 2026-11-27): File first, then Edit and View; each group keeps its key ?>
     <?php foreach ($__tools as $__group => $__items): ?>
-      <div class="cv-tool-group" role="group" aria-label="<?= e($__group) ?>">
+      <div class="cv-tool-group" role="group" aria-label="<?= e($__group) ?>" data-tb-key="<?= e($__group) ?>">
         <span class="cv-tool-label" aria-hidden="true"><?= Lang::e('ui.tb.group.' . strtolower($__group)) ?></span>
         <div class="cv-tool-row">
           <?php foreach ($__items as [$__cmd, $__icon, $__label, $__title]): ?>
@@ -182,7 +206,7 @@ $__more = [
         </div>
       </div>
     <?php endforeach; ?>
-    <input type="file" class="visually-hidden" accept=".csv,.txt,.ifc,.ccbundle,.pnt,.xyz,.xml,.landxml,.civilcraft,.json,.dwg,.dxf,.geojson,.kml,.kmz,.shp,.shx,.dbf,.prj,.cpg,.zip,.gpkg,.tif,.tiff,.asc,.las,.laz,.png,.jpg,.jpeg,.pgw,.pngw,.jgw,.jpgw,.wld,.pdf" multiple tabindex="-1" aria-hidden="true" data-file>
+    <input type="file" class="visually-hidden" accept=".csv,.txt,.ifc,.ccbundle,.pnt,.xyz,.xml,.landxml,.civilcraft,.json,.dwg,.dxf,.geojson,.kml,.kmz,.shp,.shx,.dbf,.prj,.cpg,.zip,.gpkg,.tif,.tiff,.asc,.dem,.las,.laz,.png,.jpg,.jpeg,.pgw,.pngw,.jgw,.jpgw,.wld,.pdf" multiple tabindex="-1" aria-hidden="true" data-file>
   </div>
 
   <aside class="cv-panel cv-left" aria-label="<?= Lang::e('ui.left') ?>">
@@ -337,11 +361,11 @@ $__more = [
         <h2 class="cv-h"><?= Lang::e('ui.tb.profile') ?></h2>
         <label class="visually-hidden" for="cv-prof-al"><?= Lang::e('sec.alignment') ?></label>
         <select id="cv-prof-al" class="cv-select cv-prof-al" data-prof-al></select>
-        <button type="button" class="cv-toggle" data-pvi-add aria-pressed="false" title="<?= Lang::e('ui.pvi.add.title') ?>"><?= Lang::e('ui.pvi.add') ?></button>
+        <button type="button" class="btn-line btn-xs-cc cv-toggle" data-pvi-add aria-pressed="false" title="<?= Lang::e('ui.pvi.add.title') ?>"><?= Lang::e('ui.pvi.add') ?></button>
         <?php /* CV.3 (#1534): snap while adding and dragging PVIs (Alt = free) — civilcraft.js profSnapOn */ ?>
-        <button type="button" class="cv-toggle" data-prof-snap aria-pressed="true" title="<?= Lang::e('ui.prof.snap.title') ?>"><?= Lang::e('ui.prof.snap') ?></button>
+        <button type="button" class="btn-line btn-xs-cc cv-toggle" data-prof-snap aria-pressed="true" title="<?= Lang::e('ui.prof.snap.title') ?>"><?= Lang::e('ui.prof.snap') ?></button>
         <?php /* 0.5 WL.20: feature lines in the profile (crossings; alongside within a distance) — civilcraft.js renderProfile */ ?>
-        <button type="button" class="cv-toggle" data-prof-fl aria-pressed="true" title="<?= Lang::e('ui.prof.fl.title') ?>"><?= Lang::e('ui.prof.fl') ?></button>
+        <button type="button" class="btn-line btn-xs-cc cv-toggle" data-prof-fl aria-pressed="true" title="<?= Lang::e('ui.prof.fl.title') ?>"><?= Lang::e('ui.prof.fl') ?></button>
         <label class="cv-prof-within" title="<?= Lang::e('ui.prof.fl.within.title') ?>"><?= Lang::e('ui.prof.fl.within') ?> <input type="text" inputmode="decimal" class="cv-input" data-prof-fl-within placeholder="0"></label>
         <span class="cv-note cv-prof-read" data-prof-read></span>
         <button type="button" class="cv-x" data-prof-close aria-label="<?= Lang::e('ui.prof.close') ?>"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
@@ -370,7 +394,7 @@ $__more = [
           <option value="bottom"><?= Lang::e('sec.basis.bottom') ?></option>
           <option value="top"><?= Lang::e('sec.basis.top') ?></option>
         </select>
-        <button type="button" class="cv-toggle" data-sec-measure aria-pressed="false" title="<?= Lang::e('sec.measure.title') ?>"><?= Lang::e('sec.measure') ?></button>
+        <button type="button" class="btn-line btn-xs-cc cv-toggle" data-sec-measure aria-pressed="false" title="<?= Lang::e('sec.measure.title') ?>"><?= Lang::e('sec.measure') ?></button>
         <button type="button" class="btn-line btn-sm-cc" data-sec-fit title="<?= Lang::e('sec.fit.title') ?>"><?= Lang::e('sec.fit') ?></button>
         <button type="button" class="btn-line btn-sm-cc" data-sec-csv title="<?= Lang::e('sec.csv.title') ?>"><?= Lang::e('sec.csv') ?></button>
         <span class="cv-note cv-prof-read" data-sec-read></span>

@@ -138,6 +138,70 @@ export async function runSketchArcTests({ ok, section, near }) {
     ok(r2.arc && near(r2.arc.r, 5, 1e-9) && d([r2.arc.cx, r2.arc.cy], [20, 5]) < 1e-9, 'a second Continue, from the arc: a quarter circle the other way round (20,5)');
     ok(A.solve('CON', [P(15, 15)], { from: f2 }).arc === undefined, 'a point straight ahead of the heading is no arc');
   }
+  // 0.14 MW.465: a tangent arc from inside the Line tool (sketch-line-arc.js; the solver is arcs.js 'CON', as the Tangent arc tool calls it)
+  {
+    section('sketch arcs: a tangent arc from the Line tool (MW.465)');
+    const LA = await imp('sketch-line-arc.js');
+    const mk = (a, b) => {
+      const sk = S.newSketch(); const ln = S.addLine(sk, a, b);
+      const ed = { tool: 'line', sk, reach: 1, view: { s: 1 }, autoRelations: true, lineArc: null, cursor: null, snapAt: null, downAt: null, msg: '',
+        toScreen: (q) => [q[0], -q[1]], toSketch: (x, y) => [x, -y], cancelLongPress() {}, draw() {}, hideInput() {},
+        snap: (x, y) => ({ xy: [x, -y] }), host: { commit: (l, fn) => { fn(sk); }, status(m) { ed.msg = m; } } };
+      ed.step = { a: { xy: S.pointXY(sk, ln.p2), ref: ln.p2 }, exclude: new Set([ln.id, ln.p2]) };
+      return { sk, ed, ln };
+    };
+    for (const [name, a, b, end] of [['up and right', [0, 0], [10, 0], [20, 10]], ['the other way round', [0, 0], [10, 0], [20, -10]], ['a line heading back (west)', [10, 0], [0, 0], [-10, 10]], ['a line heading north', [0, 0], [0, 10], [10, 20]]]) {
+      const { sk, ed, ln } = mk(a, b);
+      const from = ed.step.a.xy;
+      ok(LA.startOf(ed) && LA.startOf(ed).entity === ln.id, name + ': the arc starts from the last segment');
+      ok(!!LA.pending(Object.assign(ed, { lineArc: { moved: true } }), end), name + ': the preview has an arc'); ed.lineArc = null;
+      const before = sk.entities.filter((e) => e.type === 'arc').length;
+      ok(LA.place(ed, { xy: end }), name + ': the arc is placed');
+      const arc = sk.entities.filter((e) => e.type === 'arc').slice(-1)[0];
+      ok(sk.entities.filter((e) => e.type === 'arc').length === before + 1 && !!arc, name + ': one arc added');
+      const g = S.arcAngles(sk, arc);
+      const sp = S.pointXY(sk, arc.s), ep = S.pointXY(sk, arc.e);
+      ok(d(sp, from) < 1e-9 || d(ep, from) < 1e-9, name + ': it touches the last point');
+      ok(sk.constraints.some((c) => c.type === 'tangent' && c.refs.includes(ln.id) && c.refs.includes(arc.id)), name + ': tangent to the line');
+      ok(solveSketch(sk) !== null, name + ': the solver takes it');
+      ok(ed.step && d(S.pointXY(sk, ed.step.a.ref), end) < 1e-6 && [arc.s, arc.e].includes(ed.step.a.ref) && ed.step.back, name + ': the chain continues from the arc end (' + g.r.toFixed(3) + ')');
+      const nx = LA.startOf(ed), da = S.pointXY(sk, ed.step.a.ref);
+      ok(nx && nx.entity === arc.id && d([nx.x, nx.y], end) < 1e-6, name + ': a following arc starts tangent from this arc');
+      const dirOk = () => { const bx = Math.cos(nx.dir), by = Math.sin(nx.dir); const cx = g.c[0], cy = g.c[1]; return Math.abs(bx * (da[0] - cx) + by * (da[1] - cy)) < 1e-6 * (1 + g.r); };
+      ok(dirOk(), name + ': and its heading is tangent to the circle there');
+    }
+    {
+      const { sk, ed } = mk([0, 0], [10, 0]);
+      const o2 = LA.pending({ ...ed, lineArc: { moved: true } }, [20, -10]); const o = LA.place(ed, { xy: [20, 10] });
+      ok(o && o2 && o2.arc.cy < 0 !== (S.arcAngles(sk, sk.entities.filter((e) => e.type === 'arc')[0]).c[1] < 0) , 'the two drag sides bend the other way (centres on opposite sides)');
+    }
+    {   // a point straight ahead is no arc, and nothing is added
+      const { sk, ed } = mk([0, 0], [10, 0]);
+      ok(!LA.place(ed, { xy: [30, 0] }) && sk.entities.every((e) => e.type !== 'arc') && /./.test(ed.msg), 'a point straight ahead says why and adds nothing');
+    }
+    {   // press near the last point, drag, release; a press elsewhere is not an arc
+      const { sk, ed } = mk([0, 0], [10, 0]);
+      ok(!LA.down(ed, { button: 0, pointerId: 1 }, 100, 100) && !ed.lineArc, 'a press away from the last point starts no arc');
+      ok(LA.down(ed, { button: 0, pointerId: 1 }, 10, -3) && !!ed.lineArc, 'a press within reach of the last point starts one');
+      ok(LA.move(ed, 10, -3) === false && LA.move(ed, 25, -10) === true, 'it is a drag only past the click threshold');
+      ok(LA.cancel(ed) && !ed.lineArc && sk.entities.every((e) => e.type !== 'arc'), 'Esc drops only the arc');
+      LA.down(ed, { button: 0, pointerId: 1 }, 10, 0);
+      ok(LA.up(ed, 10, 0) === false, 'press and release in place is a plain click');
+      LA.down(ed, { button: 0, pointerId: 1 }, 10, 0); LA.move(ed, 25, -10);
+      ok(LA.up(ed, 25, -10) === true && sk.entities.some((e) => e.type === 'arc'), 'release places the arc');
+    }
+    {   // G toggles; undo goes back to the point before
+      const { sk, ed, ln } = mk([0, 0], [10, 0]);
+      ok(LA.toggle(ed) && ed.step.arc === true && LA.pending(ed, [20, 10]) && LA.toggle(ed) && !ed.step.arc && !LA.pending(ed, [20, 10]), 'G makes the next segment an arc, again a line');
+      const first = ed.step;
+      LA.place(ed, { xy: [20, 10] });
+      const arc = sk.entities.find((e) => e.type === 'arc');
+      for (const k of [arc.c, arc.s, arc.e, arc.id]) sk.entities.splice(sk.entities.findIndex((e) => e.id === k), 1);   // what undo does
+      LA.heal(ed);
+      ok(ed.step === first && ed.step.a.ref === ln.p2, 'undo of the arc leaves the chain open at the line end');
+    }
+  }
+
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -99,11 +99,32 @@ try {
   ok(zipf.name.endsWith('-permit-package.zip') && zipf.bytes[0] === 0x50 && zipf.bytes[1] === 0x4b && names.length === 3, 'a zip with the cover, the comments and the model: ' + zipf.name + ', ' + zipf.bytes.length + ' bytes');
   const cover = zipf.bytes.toString('latin1');
   ok(/# Maple Street house/.test(cover) && /\[x\] A-101 Plans/.test(cover) && /\[ \] A-201 Sections/.test(cover), 'the cover names the project and carries the sheet checklist');
+  console.log('== MW.548: a saved view keeps its phase view');
+  await page.selectOption('[data-eg59-view]', 'existing');
+  await page.click('[data-toolbar] [data-saved-views]');
+  await page.fill('[data-view-name]', 'Existing'); await page.click('[data-view-save]');
+  await page.selectOption('[data-eg59-view]', 'demo');
+  await page.fill('[data-view-name]', 'Demolition'); await page.click('[data-view-save]');
+  await page.selectOption('[data-eg59-view]', 'result');
+  await page.fill('[data-view-name]', 'New'); await page.click('[data-view-save]');
+  await page.selectOption('[data-eg59-view]', 'all');
+  const rows = await page.evaluate(() => [...document.querySelectorAll('[data-view-row] [data-view-go]')].map((b) => b.textContent));
+  ok(['Existing', 'Demolition', 'New'].every((n) => rows.includes(n)), 'three views saved: ' + rows.join(', '));
+  for (const [name, mode] of [['Existing', 'existing'], ['Demolition', 'demo'], ['New', 'result']]) {
+    await page.locator('[data-view-row] [data-view-go]', { hasText: new RegExp('^' + name + '$') }).click();
+    await page.waitForTimeout(400);
+    const got = await page.evaluate(() => ({ sel: document.querySelector('[data-eg59-view]').value, vis: window.bimcraftVis.state() }));
+    ok(got.sel === mode, 'opening "' + name + '" sets the phase view to ' + mode + ' (' + got.sel + ')');
+    if (mode === 'demo') ok(got.vis.isolated && got.vis.isolated.length === doors, 'demolition view shows the ' + doors + ' demolished doors solid');
+    if (mode === 'result') ok(got.vis.isolated && got.vis.isolated.length > 0 && got.vis.ghost === false, 'new view hides the demolished doors');
+  }
+  await shot(page, 'phases-saved-view');
+
   console.log('== Undo');
-  await page.keyboard.press('Control+z');
-  await page.waitForTimeout(500);
+  await page.evaluate(() => document.activeElement?.blur?.());
+  for (let i = 0; i < 8 && !/ 0 to demolish/.test(await page.textContent('[data-eg59-sum]')); i++) { await page.keyboard.press('Control+z'); await page.waitForTimeout(500); }   // the view saves are undo steps too: undo until the demolition is back
   sum = await page.textContent('[data-eg59-sum]');
-  ok(/^\d+ existing, 0 to demolish/.test(sum), 'one undo takes the demolition back: ' + sum);
+  ok(/^\d+ existing, 0 to demolish/.test(sum), 'undo (after the three view saves) takes the demolition back: ' + sum);
 } catch (e) {
   ok(false, 'ran to the end', e.message);
 }

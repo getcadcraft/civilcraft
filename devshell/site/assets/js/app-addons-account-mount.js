@@ -28,14 +28,17 @@ export async function fetchListed(acc, ccAddons, app) {
   for (const it of acc.items || []) {
     if (!it || it.kind !== 'addon' || it.class !== 'code' || it.how !== 'download' || !it.available || it.enabled === false || it.paid || !it.package || !it.package.version) continue;
     if (loader.entries.has(it.id) || skip[it.id] === it.package.version) continue;
-    let r = null; try { r = await acc.ensure(it.id); } catch { r = null; }
+    let r = null;
+    if (acc.storeOnly) {   // 0.14 Studio: this window only reads what the hub downloaded (one download for all eight windows); nothing here fetches
+      try { const c = acc.closure(it.id); r = c.ok && (await Promise.all(c.order.map((x) => acc.cached(x)))).every(Boolean) ? { ok: true } : null; } catch { r = null; }
+    } else { try { r = await acc.ensure(it.id); } catch { r = null; } }
     if (!r || !r.ok) continue;
-    let pkg = null; try { pkg = await loader.packages.get(it.id); } catch { pkg = null; }
+    let pkg = null; try { pkg = await (typeof acc.recordFor === 'function' ? acc.recordFor(it, app) : loader.packages.get(it.id)); } catch { pkg = null; }   // 0.14 Lane F: this app's own package (its variant, or the default)
     if (!pkg || !pkg.manifest || loader.entries.has(it.id)) continue;
     const e = loader.entryFor(pkg.manifest, { source: 'installed', pkg, key: pkg.id });
     if (e.state !== 'ready') {   // not for this app (or not for this build's add-on API): nothing to start here
       skip[it.id] = it.package.version; try { localStorage.setItem(KEY, JSON.stringify(skip)); } catch { /* private mode */ }
-      try { await loader.packages.del(it.id); } catch { /* stays, refused, in Settings */ }
+      try { await loader.packages.del(pkg.id); } catch { /* stays, refused, in Settings */ }
       continue;
     }
     let trusted = false; try { trusted = await loader.constructor.verify(pkg); } catch { trusted = false; }
@@ -66,7 +69,11 @@ export async function mountAccount(cfg, ccAddons) {
   // Owner 2026-11-27 (Revit file reader): an add-on on the account's list that this build does not carry is fetched and started as soon as the list is known,
   // not only after "Download everything for offline" and a second open. Every sync, and once at start for a list already in step.
   const listed = () => fetchListed(acc, ccAddons, cfg.app).catch(() => []);
-  if (!acc.signedIn() && !cfg.site) acc.autoConnect().then((r) => { if (r && r.ok && !r.already) { try { acc.autoUpdate(); } catch { /* later */ } } return listed(); }).catch(() => {});   // already signed in to the site: no second sign-in (FX.43)
+  if (acc.viaDesk) {
+    // 0.14 SZ.5: Studio. The hub asks the site and downloads (hub/addons-studio.js); this window reads the list the hub saved and the packages it stored, and again each time the hub says it stored more.
+    acc.refreshDesk().then(() => { acc.reload(); return listed(); }).catch(() => {});
+    try { const bc = new BroadcastChannel('cc-studio-addons'); bc.onmessage = () => { acc.reload(); listed(); }; } catch { /* no BroadcastChannel: the next start reads the store */ }
+  } else if (!acc.signedIn() && !cfg.site) acc.autoConnect().then((r) => { if (r && r.ok && !r.already) { try { acc.autoUpdate(); } catch { /* later */ } } return listed(); }).catch(() => {});   // already signed in to the site: no second sign-in (FX.43)
   else if (acc.due()) acc.sync().then((r) => { if (r && r.ok) return acc.autoUpdate(); }).then(listed).catch(() => {});   // AL.11: the automatic ones, together; the rest wait for a yes in Settings
   else listed();
   // AL.6: the seam an app calls when it opens/saves a file: ccAddonsFile.stamp(doc, ids) before saving, ccAddonsFile.offer(doc, bannerEl) after opening.

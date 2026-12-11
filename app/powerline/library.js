@@ -162,7 +162,7 @@ export function libraryToJson(items, meta = {}) {
 // ---- CSV ----
 const csvCell = (v) => {
   let s = v == null ? '' : String(v);
-  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s)) s = "'" + s;   // a spreadsheet would run it as a formula
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s;   // a spreadsheet would run it as a formula
   return /[",;\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 };
 export function libraryToCsv(items, kind) {

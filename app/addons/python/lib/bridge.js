@@ -24,6 +24,26 @@ export function pyName(text) {
   if (PY_KEYWORDS.has(s) && s !== 'type') s += '_';
   return s;
 }
+const LUA_KEYWORDS = new Set(['and', 'break', 'do', 'else', 'elseif', 'end', 'false', 'for', 'function', 'goto', 'if', 'in', 'local', 'nil', 'not', 'or', 'repeat', 'return', 'then', 'true', 'until', 'while']);
+/** MW.578: any text → a valid Lua identifier (a Lua keyword gets a trailing underscore). Beside pyName, which is unchanged. */
+export function luaName(text) {
+  let s = String(text).replace(/[^A-Za-z0-9_]+/g, '_').replace(/^_+|_+$/g, '');
+  if (!s) s = 'x';
+  if (/^[0-9]/.test(s)) s = '_' + s;
+  if (LUA_KEYWORDS.has(s)) s += '_';
+  return s;
+}
+/** MW.578: a Lua table cannot say "empty list" or "empty object"; the tool's schema does. Walks value beside schema and fixes the empty ones. */
+export function fitEmpty(schema, v, depth = 0) {
+  if (!schema || typeof schema !== 'object' || depth > 40 || v === null || typeof v !== 'object') return v;
+  const t = Array.isArray(schema.type) ? schema.type : [schema.type];
+  if (Array.isArray(v)) { if (!v.length && t.includes('object') && !t.includes('array')) return {}; if (schema.items) v.forEach((x, i) => { v[i] = fitEmpty(schema.items, x, depth + 1); }); return v; }
+  const keys = Object.keys(v);
+  if (!keys.length) return t.includes('array') && !t.includes('object') ? [] : v;
+  const props = schema.properties || {};
+  for (const k of keys) { const s = props[k] || (schema.additionalProperties && typeof schema.additionalProperties === 'object' ? schema.additionalProperties : null); if (s) v[k] = fitEmpty(s, v[k], depth + 1); }
+  return v;
+}
 const oneLine = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 const firstSentence = (s) => { const t = oneLine(s); const m = t.match(/^(.+?[.!?])(\s|$)/); return (m ? m[1] : t).slice(0, 160); };
 // i18n-ignore: the type code is data the panel parses (callTemplate); the doc line below shows it through docType
@@ -35,12 +55,16 @@ const docType = (t) => (t.startsWith('one of ') ? say('pyhost.tool.type.oneof', 
 
 export function describeTools(defs) {
   const used = new Set(['tools', 'app', 'ToolError']);
+  const usedLua = new Set(['tools', 'help', 'app', 'null']);
   const out = [];
   for (const d of defs) {
     if (!d || typeof d.name !== 'string') continue;
     let py = pyName(d.name);
     if (used.has(py)) { let i = 2; while (used.has(py + '_' + i)) i++; py = py + '_' + i; }
     used.add(py);
+    let lua = luaName(d.name);
+    if (usedLua.has(lua)) { let i = 2; while (usedLua.has(lua + '_' + i)) i++; lua = lua + '_' + i; }
+    usedLua.add(lua);
     const sc = d.inputSchema && typeof d.inputSchema === 'object' ? d.inputSchema : {};
     const props = sc.properties && typeof sc.properties === 'object' ? sc.properties : {};
     const req = new Set(Array.isArray(sc.required) ? sc.required : []);
@@ -56,7 +80,7 @@ export function describeTools(defs) {
     const lines = [oneLine(d.description || d.title || d.name), '', say('pyhost.tool.group', { group: d.group })];
     if (args.length) { lines.push('', say('pyhost.tool.args')); for (const a of args) lines.push('  ' + say(a.required ? 'pyhost.tool.arg.required' : 'pyhost.tool.arg.optional', { name: a.py, type: docType(a.type) }) + (a.description ? ': ' + a.description : '')); }
     lines.push('', say('pyhost.tool.returns'));
-    out.push({ name: d.name, py, group: d.group, title: String(d.title || d.name), summary: firstSentence(d.description || d.title || d.name), doc: lines.join('\n'), args });
+    out.push({ name: d.name, py, lua, group: d.group, title: String(d.title || d.name), summary: firstSentence(d.description || d.title || d.name), doc: lines.join('\n'), args });
   }
   return out;
 }
@@ -73,6 +97,7 @@ export function unwrapResult(r) {
 }
 
 export function makeToolHost({ list, call, app = '', step = null, groups = ['read', 'edit', 'save', 'export'], extras = [] } = {}) {
+  let pause = null;   // MW.437: setPause(fn(first, last) → Promise) is the panel's Step; null = no pausing
   const defs = () => (list() || []).filter((d) => groups.includes(d.group));
   const find = (name) => defs().find((d) => d.name === name) || null;
   return {
@@ -80,15 +105,18 @@ export function makeToolHost({ list, call, app = '', step = null, groups = ['rea
     job() { return { app, tools: describeTools(defs()), ...(extras.length ? { extras } : {}) }; },   // PY.2: extras = Python source run after the cadcraft module (an app's comfort layer)
     /** Python called the tool `name` with these arguments (an object). */
     async handler(name, args) {
+      if (name === 'pause') return pause ? pause(args[0], args[1]) : null;   // Step (MW.437): the panel answers when the person presses Step
       if (name !== 'tool') throw new Error(say('pyhost.tool.unknown-call', { name: String(name).slice(0, 40) }));
-      const [tool, given] = args;
+      const [tool, given, from] = args;
       const d = find(String(tool));
       if (!d) throw new Error(say(app ? 'pyhost.tool.missing' : 'pyhost.tool.missing-here', { tool: String(tool).slice(0, 60), app }));
       const a = given && typeof given === 'object' && !Array.isArray(given) ? JSON.parse(JSON.stringify(given)) : {};
+      if (from === 'lua') fitEmpty(d.inputSchema, a);   // MW.578: a script in Lua sends an empty table for both [] and {}
       const problems = checkSchema(d.inputSchema, a);
       if (problems.length) throw new Error(say('pyhost.tool.invalid', { problems: problems.slice(0, 8).join(' ') }));
       return unwrapResult(await call(d.name, a));
     },
+    setPause(fn) { pause = typeof fn === 'function' ? fn : null; },
     /** fn runs the script; every edit it makes is one undo step. */
     run(label, fn) { return step ? step(label, fn) : fn(); },
   };

@@ -91,9 +91,55 @@ export function readObject(r, ctx) {
   if (!reader) return { cls };
   const inner = { ...ctx, depth: (ctx.depth || 0) + 1 };
   const out = reader(d, inner);
+  const afterData = body.pos;
   // version 5 files keep an extrusion's render mesh as user data after the class data
   if (out && out.cls === 'extrusion' && !out.mesh) { try { out.mesh = v5ExtrusionMesh(body, inner); } catch { /* the mesh is an extra */ } }
+  if (out && !out.unread) {
+    // the user string list kept as user data after the class data (key, value pairs), when the object has one
+    body.pos = afterData;
+    const t = readUserText(body);
+    if (t.length) out.userText = t;
+  }
   return out;
+}
+
+const USER_STRINGS = 'CE28DE29-F4C5-4FAA-A50A-C3A6849B6329';
+/**
+ * The user strings in the user data chunks the reader `body` stands in front of (after a class's data, or the body of an
+ * attributes user data chunk): [{ key, value }] in file order. A chunk of another class, or one that will not read, is skipped.
+ */
+export function readUserText(body) {
+  const list = [];
+  try {
+    while (!body.atEnd()) {
+      const c = body.chunk();
+      if (c.tc === TC.CLASS_END) break;
+      if (c.short) continue;
+      const u = body.sub(c);
+      if (c.tc !== TC.CLASS_USERDATA) continue;
+      try {
+        const [major] = u.versioned();
+        let cls;
+        if (major === 2) { const h = u.sub(u.expect(TC.CLASS_USERDATA_HEADER)); cls = h.uuid(); }
+        else if (major === 1) { cls = u.uuid(); u.uuid(); u.i32(); u.xform(); }
+        else continue;
+        if (cls !== USER_STRINGS) continue;
+        const outer = u.sub(u.expect(TC.ANONYMOUS));
+        const { r, major: vm } = outer.versionedChunk();
+        if (vm !== 1) continue;
+        const n = r.i32();
+        r.count(n, 8);
+        const got = [];
+        for (let i = 0; i < n; i++) {
+          const e = r.versionedChunk();
+          if (e.major !== 1) throw damaged('ccdm.damaged.layout', { tc: 'user text' });
+          got.push({ key: e.r.wstring(), value: e.r.wstring() });
+        }
+        list.push(...got);
+      } catch { /* a damaged user data chunk is an extra: skipped, the file still opens */ }
+    }
+  } catch { /* the chunk list itself is damaged: what was read so far stays */ }
+  return list;
 }
 
 const V5_EXTRUSION_MESH = 'A8130A3E-E4F3-4CB0-BB8A-F10A473912D0';

@@ -24,6 +24,7 @@ Open it with {{ui:Section view}} in the alignment's **Properties**, {{ui:Section
 - The gray line is the existing ground, the red line the design. Cut is shaded orange, fill green. Corridor points are marked: CL (centerline), EOP (edge of pavement), SH (shoulder) and DL (daylight).
 - The header gives the station, this section's cut and fill areas and the vertical exaggeration. **Fit** fills the panel; choose 1× to see the section true to scale.
 - The thick line on the plan shows which section is on screen.
+- **Larger:** the arrows button in the bar makes the section view fill the drawing area ({{key:Esc}} or the button brings it back), and dragging the thin edge above it sets your own height (see [Design a vertical profile](topic:profile)).
 - **Zoom and pan:** the wheel zooms about the pointer, and dragging moves the view. {{ui:Fit}} (or {{key:F}}, or a double click) fits the whole section again.
 
 ## Measure in a section
@@ -46,6 +47,8 @@ A corridor can have layers under the pavement: pavement courses, template compon
 
 - **Bottom surface** (the start): to the bottom of those components, so the cut includes the depth of the pavement build-up. The bottom of a terrain template's layers counts the same way (topsoil on a pad, base under a parking lot), and the earthwork totals follow it too.
 - **Top surface**: to the top of the design only, as before components counted.
+
+A terrain template that lies on the **natural terrain** (topsoil under the ground, to be stripped) works the other way round. Its layers are removed first, and that depth counts as cut. The design is then compared with the stripped ground, so fill over stripped topsoil counts as fill: with a pad raised 2 above the ground and 0.5 of topsoil, the bottom surface shows 0.5 more cut and 0.5 more fill than the top surface, and the net (fill less cut) is the same in both. Earlier builds capped the design at the stripped ground there and showed a fill of 0 wherever such a template lay; the Earthwork block and the volume figures now show the fill. To see cut and fill without the strip, set **Volumes measured to** to Top surface.
 
 The areas in the header, the volumes below, the CSV and the mass haul all follow this choice, and it is saved with the project.
 

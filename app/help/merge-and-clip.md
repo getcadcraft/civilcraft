@@ -73,3 +73,7 @@ A [feature group](topic:feature-groups) is ordered and clipped like a pad or a c
 - A clip cuts the surface and the earthwork. A clipped corridor's template component quantities (pavement, base) still run its full length.
 - In the 3D view a clipped road's body ends at the last section inside the shape; the surface itself is cut exactly on the shape.
 - Landscape platforms, berms and paths are graded after the other objects and take no order number yet; a clip that applies to every design object cuts them too.
+
+## Feature groups and their lines
+
+A clip aimed at a feature group also cuts the group's own design lines (closed or open), so the group reads as one clipped object. See [Feature groups](topic:feature-groups).

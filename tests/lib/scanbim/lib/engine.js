@@ -13,12 +13,15 @@
  *        walls     [{ id, a, b, thickness, thicknessFrom: 'points'|'assumed', height, heightFrom: 'ceiling'|'points'|'assumed', deviation: { rms, max, n } mm, points }]
  *        openings  [{ id, kind: 'door'|'window', wall, offset, width, sill, height, deviation: { rms, n } mm }]     offset = from the wall's start to the opening's near edge
  *        floors    [{ id, poly, area (m²), z, deviation: { rms, n } mm }]   one per closed room the walls make; deviation = how far the floor points sit from the plane
+ *        ceilings  [{ id, poly, area, height (mm over the floor), deviation: { rms, n } mm }]   one per room whose ceiling was scanned
+ *        curves, stairs, runs (pipes, ducts, columns, beams), slopes (ramps, sloped ceilings)   see features.js
  *   Every number is measured from the points; `thicknessFrom: 'assumed'` and `heightFrom: 'assumed'` say it was not (a wall seen from one side has no measurable thickness).
  */
 import { proposeFromScan } from './scan-propose.js';
 import { squareAngle } from './cloud-slice.js';
 import { scanWalls } from './scan-walls.js';
 import { planLoops, inPoly } from './model-rooms.js';
+import { findStairs, findCurves, findLinear, findSlopes, arcPoints2 } from './features.js';
 
 export const DEFAULTS = { thickness: 150, snap: 350, sliceAt: 1200, sliceThick: 200, maxSlice: 250000, cell: 50, doorMax: 3200, minOpening: 400, assumedHeight: 2700 };
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -152,15 +155,30 @@ function collapseFaces(xy, n, angle) {
   return { xy: out, pairs, uv };
 }
 
+/** How far a plan point is from a room outline. */
+function edgeDistance(poly, x, y) {
+  let best = Infinity;
+  for (let q = 0; q < poly.length; q++) { const a = poly[q], b = poly[(q + 1) % poly.length], vx = b[0] - a[0], vy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy || 1))); best = Math.min(best, Math.hypot(x - a[0] - t * vx, y - a[1] - t * vy)); }
+  return best;
+}
 export function proposeStorey(P, level, o = {}) {
   const O = { ...DEFAULTS, ...o }, problems = [], notes = [];
   const floor = level.floor, ceiling = level.ceiling ?? null;
   const sl = sliceAt(P, floor, { at: O.sliceAt, thick: O.sliceThick, max: O.maxSlice });
-  if (sl.n < 100) return { walls: [], openings: [], floors: [], rooms: [], problems, notes: ['Too few points at ' + O.sliceAt + ' mm over this floor (' + sl.n + ') to find walls.'], slice: { n: sl.n } };
+  if (sl.n < 100) return { walls: [], openings: [], floors: [], ceilings: [], curves: [], stairs: [], runs: [], slopes: [], rooms: [], problems, notes: ['Too few points at ' + O.sliceAt + ' mm over this floor (' + sl.n + ') to find walls.'], slice: { n: sl.n } };
   // the scan's own wall direction, as propose does
   const sq = squareAngle(sl.xy, sl.n, { cell: 200 }), sure = sq && sq.strength >= 0.2 && sq.walls >= 40, angle = sure ? sq.angle : 0;
-  const col = collapseFaces(sl.xy, sl.n, angle);
-  const r = proposeFromScan(col.xy, sl.n, { thickness: O.thickness, snap: O.snap, doorMax: O.doorMax });
+  // stairs and curved walls first: their points must not be read as straight walls
+  const st = findStairs(P, { floor, ceiling, angle });
+  let free = sl.xy, freeN = sl.n;
+  const keep = (use) => { const out = new Float64Array(freeN * 2); let m = 0; for (let i = 0; i < freeN; i++) if (use(i)) { out[2 * m] = free[2 * i]; out[2 * m + 1] = free[2 * i + 1]; m++; } free = out.subarray(0, 2 * m); freeN = m; };
+  // inside a flight's footprint the cut meets its treads, not a wall
+  const frames = st.stairs.map((q) => [q.start[0], q.start[1], Math.cos((q.angle * Math.PI) / 180), Math.sin((q.angle * Math.PI) / 180), (q.risers - 1) * q.going, q.width / 2]);
+  if (frames.length) keep((i) => !frames.some((f) => { const dx = free[2 * i] - f[0], dy = free[2 * i + 1] - f[1], al = dx * f[2] + dy * f[3]; return al > -60 && al < f[4] + 60 && Math.abs(-dx * f[3] + dy * f[2]) < f[5] + 60; }));
+  const cu = findCurves(free, freeN, { thickness: O.thickness });
+  if (cu.curves.length) keep((i) => !cu.used[i]);
+  const col = collapseFaces(free, freeN, angle);
+  const r = proposeFromScan(col.xy, freeN, { thickness: O.thickness, snap: O.snap, doorMax: O.doorMax });
   notes.push(...r.notes);
   const walls = [];
   const wallProps = r.proposals.filter((p) => p.kind === 'wall');
@@ -267,8 +285,23 @@ export function proposeStorey(P, level, o = {}) {
     }
   }
   for (const w of walls) delete w._near;
+  const curves = cu.curves.map((k) => ({ ...k, height: ceiling != null ? Math.round(ceiling - floor) : O.assumedHeight, heightFrom: ceiling != null ? 'ceiling' : 'assumed' }));
+  // what is left after floor, ceiling, walls and stairs: pipes, ducts, columns, beams, then ramps and sloped ceilings
+  const mask = new Uint8Array(P.n);
+  const axes = walls.map((w) => { const [ex, ey, L] = unit(w.a, w.b); return [w.a[0], w.a[1], ex, ey, L, w.thickness / 2 + 40]; });
+  for (let i = 0; i < P.n; i++) {
+    if (st.used[i] || Math.abs(P.z[i] - floor) < 40 || (ceiling != null && Math.abs(P.z[i] - ceiling) < 60)) continue;
+    let near = false;
+    for (let k = 0; k < axes.length && !near; k++) { const a = axes[k], dx = P.x[i] - a[0], dy = P.y[i] - a[1], al = dx * a[2] + dy * a[3]; near = al > -a[5] && al < a[4] + a[5] && Math.abs(-dx * a[3] + dy * a[2]) < a[5]; }
+    for (let k = 0; k < curves.length && !near; k++) { const c = curves[k]; near = Math.abs(Math.hypot(P.x[i] - c.center[0], P.y[i] - c.center[1]) - c.radius) < c.thickness / 2 + 40; }
+    if (!near) mask[i] = 1;
+  }
+  const lin = findLinear(P, mask, { floor, ceiling, angle });
+  for (let i = 0; i < P.n; i++) if (lin.used[i]) mask[i] = 0;
+  const slopes = findSlopes(P, mask, { floor });
   // rooms and floors: rectangles of the walls as scan-propose does, with the measured thickness
-  const polys = walls.map((w) => {
+  const chords = curves.flatMap((k) => { const p = arcPoints2(k); return p.slice(1).map((b, i) => ({ a: p[i], b, thickness: k.thickness, ends: [true, true] })); });
+  const polys = [...walls, ...chords].map((w) => {
     const [ex, ey, L] = unit(w.a, w.b), h = w.thickness / 2, nx = -ey * h, ny = ex * h, e0 = w.ends[0] ? h : 0, e1 = w.ends[1] ? h : 0;
     const a = [w.a[0] - ex * e0, w.a[1] - ey * e0], b = [w.b[0] + ex * e1, w.b[1] + ey * e1];
     void L;
@@ -277,16 +310,24 @@ export function proposeStorey(P, level, o = {}) {
   const rooms = polys.length ? planLoops(polys).rooms.map((m) => ({ area: r1(m.area / 1e6), centroid: m.centroid.map(r1), poly: m.poly.map((q) => q.map(r1)) })) : [];
   const floors = rooms.map((m, i) => {
     const dz = [];
-    const edgeDist = (x, y) => { let best = Infinity; for (let q = 0; q < m.poly.length; q++) { const a = m.poly[q], b = m.poly[(q + 1) % m.poly.length], vx = b[0] - a[0], vy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy || 1))); best = Math.min(best, Math.hypot(x - a[0] - t * vx, y - a[1] - t * vy)); } return best; };
-    for (let k = 0; k < P.n; k++) { const d = P.z[k] - floor; if (d > -60 && d < 60 && inPoly(P.x[k], P.y[k], m.poly) && edgeDist(P.x[k], P.y[k]) > 200) dz.push(d); }   // away from the walls, whose lowest points are not floor
+    for (let k = 0; k < P.n; k++) { const d = P.z[k] - floor; if (d > -60 && d < 60 && inPoly(P.x[k], P.y[k], m.poly) && edgeDistance(m.poly, P.x[k], P.y[k]) > 200) dz.push(d); }   // away from the walls, whose lowest points are not floor
     const mean = dz.length ? dz.reduce((s, v) => s + v, 0) / dz.length : 0;
     return { id: 'f' + (i + 1), poly: m.poly, area: m.area, z: Math.round(floor), deviation: { rms: dz.length ? r1(rms(dz.map((v) => v - mean))) : null, n: dz.length } };
   });
+  // ceilings: one per room where the scan shows points on the ceiling plane inside it; its height is measured room by room
+  const ceilings = [];
+  if (ceiling != null) for (const f of floors) {
+    const dz = [];
+    for (let k = 0; k < P.n; k++) if (Math.abs(P.z[k] - ceiling) < 60 && inPoly(P.x[k], P.y[k], f.poly) && edgeDistance(f.poly, P.x[k], P.y[k]) > 200) dz.push(P.z[k] - floor);
+    if (dz.length < 100) continue;
+    const mean = dz.reduce((s, v) => s + v, 0) / dz.length;
+    ceilings.push({ id: 'c' + (ceilings.length + 1), poly: f.poly, area: f.area, height: Math.round(mean), deviation: { rms: r1(rms(dz.map((v) => v - mean))), n: dz.length } });
+  }
   problems.push(...r.problems);
   if (walls.length && !rooms.length) problems.push({ code: 'scanbim.noroom', severity: 'note', text: 'The proposed walls do not close a room, so no floor is proposed.' });
   if (ceiling == null) problems.push({ code: 'scanbim.noceiling', severity: 'note', text: 'No ceiling was seen above this floor: wall heights are taken from the wall points (or ' + O.assumedHeight + ' mm where there are too few).' });
   notes.push('Windows lower or higher than the cut are found only when the points around them show the gap; a shadow in the scan looks like an opening, so each one shows its size and edge scatter.');
-  return { walls, openings, floors, rooms, problems, notes, angle, slice: { n: sl.n, total: sl.total } };
+  return { walls, openings, floors, ceilings, curves, stairs: st.stairs, runs: lin.runs, slopes, rooms, problems, notes, angle, slice: { n: sl.n, total: sl.total } };
 }
 
 /** A Plan-axes point to mm: file metres + offset (metres) → mm. */

@@ -11,6 +11,7 @@ export function el(tag, attrs = {}, ...kids) {
     else if (v !== false && v !== null && v !== undefined) n.setAttribute(k, v === true ? '' : String(v));
   }
   for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c);
+  if (tag === 'select' || tag === 'textarea' || (tag === 'input' && !/^(checkbox|radio|range|file|color|hidden|button|submit)$/.test(n.type))) n.classList.add('field-cc');
   return n;
 }
 // i18n-ignore: a CSS class prefix
@@ -20,7 +21,7 @@ export const tip = (text) => ({ 'data-bs-toggle': 'tooltip', 'data-bs-title': te
 export const CSS = `
 .sc-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:.6rem;font-size:.9em;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .sc-panel p{white-space:normal;margin:.2rem 0}
-.sc-panel details{border:1px solid var(--line,#7a8796);border-radius:4px;padding:.3rem .5rem}
+.sc-panel details{padding:.3rem 0}
 .sc-panel summary{font-weight:600}
 .sc-tabs{display:flex;flex-wrap:wrap;gap:.25rem}
 .sc-tabs button{border:1px solid var(--line,#7a8796);background:transparent;color:inherit;border-radius:4px;padding:.15rem .5rem;font-size:.9em}
@@ -29,8 +30,8 @@ export const CSS = `
 .sc-grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .sc-field{display:grid;gap:.1rem;min-width:0;align-content:start;margin:0}
 .sc-field>span{font-size:.85em;opacity:.85}
-.sc-panel input:not([type=checkbox]),.sc-panel select,.sc-panel textarea{width:100%;box-sizing:border-box;background:#fff;color:#111;border:1px solid #9aa5b1;border-radius:3px;padding:.2rem .3rem;font:inherit}
-.sc-panel textarea{resize:vertical;font-family:ui-monospace,monospace;font-size:.9em}
+.sc-panel input:not([type=checkbox]),.sc-panel select,.sc-panel textarea{width:100%;box-sizing:border-box}
+.sc-panel textarea{resize:vertical;font-family:ui-monospace,monospace}
 .sc-wide{grid-column:1/-1}
 .sc-note{margin:.2rem 0;font-size:.85em;opacity:.9}
 .sc-warn{color:#b45309}.sc-err{color:#b91c1c}.sc-ok{color:#15803d}.sc-info{color:#475569}
@@ -42,8 +43,6 @@ export const CSS = `
 .sc-set .sc-row{margin:0}
 .sc-set input{max-width:7rem}
 .sc-row{display:flex;flex-wrap:wrap;gap:.4rem;margin:.3rem 0;align-items:center}
-.sc-x{border:0;background:none;color:inherit;opacity:.7;padding:0 .25rem;line-height:1;cursor:pointer;font-size:.95em}
-.sc-x:hover{opacity:1;color:#b91c1c}
 .sc-badge{display:inline-block;border-radius:999px;padding:0 .45rem;font-size:.8em;border:1px solid currentColor;white-space:nowrap}
 .sc-panel h4{font-size:1em;margin:.6rem 0 .2rem;font-weight:600}
 .sc-btn{white-space:normal;text-align:left}
@@ -63,9 +62,9 @@ export function select(options, value, attrs = {}) {
   return n;
 }
 export function button(label, iconName, onclick, attrs = {}) {
-  return el('button', { type: 'button', className: 'btn btn-sm btn-primary sc-btn', onclick, ...attrs }, iconName ? icon(iconName) : null, iconName ? ' ' : null, label);
+  return el('button', { type: 'button', className: 'btn-plot btn-xs-cc sc-btn', onclick, ...attrs }, iconName ? icon(iconName) : null, iconName ? ' ' : null, label);
 }
-export const removeX = (label, onclick) => el('button', { type: 'button', className: 'shell-x sc-x', onclick, ...tip(label) }, icon('x-lg'));
+export const removeX = (label, onclick) => el('button', { type: 'button', className: 'shell-x sc-x btn-icon-cc', onclick, ...tip(label) }, icon('x-lg'));
 export const num = (n, dp = 1) => (n === null || n === undefined || !Number.isFinite(n) ? '–' : Number(n).toLocaleString('en-US', { maximumFractionDigits: dp }));
 /** A table: head = [text], rows = [[cell (text | node)]]. */
 export function table(head, rows, attrs = {}) {

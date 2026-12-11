@@ -20,6 +20,7 @@ import { ratesOf, changedPaths } from './estimate.js';
 import { sheetSet, sheetSetHtml } from './drawings.js';
 import * as X from './export.js';
 import { fmtLen, conv } from './core.js';
+import { offerCutouts, KINDS as CUT_KINDS } from './cutouts.js';
 import { TEMPLATES as LABELS } from './cutlist/labels.js';
 
 export const VIEWS = ['job', 'room', 'layout', 'materials', 'checks', 'cost', 'drawings', 'export'];
@@ -44,17 +45,17 @@ export function mountPanel(pane, app) {
   const wallLabel = (id) => (/^[SENW]$/.test(id) ? t('wall.' + id) : t('wall.n', { n: String(id).slice(1) }));
   const U = () => (P().unit === 'in' ? 'in' : 'mm');
   const F = (v) => fmtLen(v, P().unit);
-  const btn = (label, fn, extra = {}) => h('button', { type: 'button', class: 'pc-btn', on: { click: fn }, ...extra }, label);
+  const btn = (label, fn, extra = {}) => h('button', { type: 'button', class: 'pc-btn btn-line btn-xs-cc', on: { click: fn }, ...extra }, label);
   const field = (label, input, cls = '') => h('label', { class: 'cc-field ' + cls, style: 'display:grid;gap:2px;font-size:0.8rem;margin:4px 0' }, h('span', {}, label), input);
-  const numIn = (value, on, { min = 0, step = 'any', attrs = {} } = {}) => { const i = h('input', { type: 'number', class: 'pc-input', value: value ?? '', min, step, ...attrs }); i.addEventListener('change', () => on(i.value === '' ? null : Number(i.value))); return i; };
-  const textIn = (value, on, attrs = {}) => { const i = h('input', { type: 'text', class: 'pc-input', value: value ?? '', maxlength: 60, ...attrs }); i.addEventListener('change', () => on(i.value)); return i; };
-  const sel = (opts, cur, on, attrs = {}) => { const s = h('select', { class: 'pc-select', ...attrs }, ...opts.map(([v, l]) => h('option', { value: v, ...(String(v) === String(cur) ? { selected: true } : {}) }, l))); s.addEventListener('change', () => on(s.value)); return s; };
+  const numIn = (value, on, { min = 0, step = 'any', attrs = {} } = {}) => { const i = h('input', { type: 'number', class: 'pc-input field-cc', value: value ?? '', min, step, ...attrs }); i.addEventListener('change', () => on(i.value === '' ? null : Number(i.value))); return i; };
+  const textIn = (value, on, attrs = {}) => { const i = h('input', { type: 'text', class: 'pc-input field-cc', value: value ?? '', maxlength: 60, ...attrs }); i.addEventListener('change', () => on(i.value)); return i; };
+  const sel = (opts, cur, on, attrs = {}) => { const s = h('select', { class: 'pc-select field-cc', ...attrs }, ...opts.map(([v, l]) => h('option', { value: v, ...(String(v) === String(cur) ? { selected: true } : {}) }, l))); s.addEventListener('change', () => on(s.value)); return s; };
   const row2 = (...x) => h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:6px' }, ...x);
   const set = (fn) => app.change(fn(P()));
 
   const body = h('div', { class: 'cc-body', style: 'padding:8px', 'data-cabinetcraft': '' });
   const add = (...x) => body.append(...x.flat().filter((n) => n !== null && n !== undefined && n !== false));   // never append(null): a browser would write the word "null"
-  const tabs = h('div', { role: 'tablist', style: 'display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px' }, ...VIEWS.map((v) => h('button', { type: 'button', role: 'tab', class: 'pc-btn' + (st().view === v ? ' is-primary' : ''), 'aria-selected': st().view === v ? 'true' : 'false', 'data-cc-view': v, on: { click: () => app.setView(v) } }, t('view.' + v))));
+  const tabs = h('div', { role: 'tablist', style: 'display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px' }, ...VIEWS.map((v) => h('button', { type: 'button', role: 'tab', class: 'pc-btn btn-line btn-xs-cc' + (st().view === v ? ' is-primary' : ''), 'aria-pressed': st().view === v ? 'true' : 'false', 'aria-selected': st().view === v ? 'true' : 'false', 'data-cc-view': v, on: { click: () => app.setView(v) } }, t('view.' + v))));
   const msg = st().msg ? h('p', { class: 'cc-msg', 'aria-live': 'polite', style: 'font-size:0.8rem;margin:6px 0', 'data-cc-msg': '' }, st().msg) : null;
   pane.append(h('div', {}, tabs, msg, body));
   const V = { job, room, layout, materials, checks, cost, drawings, export: exportView };
@@ -99,7 +100,7 @@ export function mountPanel(pane, app) {
       field(t('room.notch.at'), sel(NOTCH_AT[rm.shape].map((v) => [v, t('room.at.' + v.toLowerCase())]), nt.at, (v) => sn({ at: v }), { 'data-cc-notch': 'at' }))] : [];
     const pts = roomPts(rm);
     const free = rm.shape === 'free' ? [h('p', { style: 'font-size:0.75rem;opacity:0.8' }, t('room.free.note', { unit: U() })),
-      (() => { const ta = h('textarea', { class: 'pc-input', rows: 5, 'data-cc-outline': '', style: 'width:100%;font-family:monospace;font-size:0.75rem' }); ta.value = pts.map((q) => q.join(', ')).join('\n'); return ta; })(),
+      (() => { const ta = h('textarea', { class: 'pc-input field-cc', rows: 5, 'data-cc-outline': '', style: 'width:100%;font-family:monospace;font-size:0.75rem' }); ta.value = pts.map((q) => q.join(', ')).join('\n'); return ta; })(),
       btn(t('room.free.apply'), (e) => { const ta = e.target.parentElement.querySelector('[data-cc-outline]'); const next = E.setOutline(P(), ta.value); if (next === P()) app.say2(t('room.free.bad')); else app.change(next); }, { 'data-cc-outline-apply': '' })] : [];
     // the plan the outline can be picked on
     const pick = s.pick || [];
@@ -136,7 +137,7 @@ export function mountPanel(pane, app) {
     const segExample = '4000 0\n2000 90\n1414.21 135\n2000 180\n1414.21 225';
     const angled = fs(t('room.angled'),
       h('p', { style: 'font-size:0.75rem;opacity:0.8' }, t('room.seg.note')),
-      (() => { const ta = h('textarea', { class: 'pc-input', rows: 6, 'data-cc-segments': '', placeholder: segExample, style: 'width:100%;font-family:monospace;font-size:0.75rem' }); ta.value = segText; ta.addEventListener('input', () => { s.segText = ta.value; }); return ta; })(),
+      (() => { const ta = h('textarea', { class: 'pc-input field-cc', rows: 6, 'data-cc-segments': '', placeholder: segExample, style: 'width:100%;font-family:monospace;font-size:0.75rem' }); ta.value = segText; ta.addEventListener('input', () => { s.segText = ta.value; }); return ta; })(),
       h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:4px' },
         btn(t('room.seg.apply'), (e) => { const ta = e.target.parentElement.parentElement.querySelector('[data-cc-segments]'); app.setSegments(ta.value); }, { 'data-cc-seg-apply': '' }),
         btn(t('room.seg.example'), () => { s.segText = segExample; app.setView('room'); }, { 'data-cc-seg-example': '' })),
@@ -192,7 +193,7 @@ export function mountPanel(pane, app) {
     const s = st();
     const an = app.analysis();
     const L = an.build.layout;
-    const bar = h('div', { style: 'display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px' }, ...[...p.runs, ...p.islands].map((r) => h('button', { type: 'button', class: 'pc-btn' + (s.run === r.id ? ' is-primary' : ''), 'data-cc-run': r.id, on: { click: () => app.select(r.id) } }, r.id + (r.name ? ' ' + r.name : ''))),
+    const bar = h('div', { style: 'display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px' }, ...[...p.runs, ...p.islands].map((r) => h('button', { type: 'button', class: 'pc-btn btn-line btn-xs-cc' + (s.run === r.id ? ' is-primary' : ''), 'aria-pressed': s.run === r.id ? 'true' : 'false', 'data-cc-run': r.id, on: { click: () => app.select(r.id) } }, r.id + (r.name ? ' ' + r.name : ''))),
       btn('+ ' + t('run.add'), () => { app.change(E.addRun(p, 'S')); app.select(P().runs.at(-1).id); }, { 'data-cc-addrun': '' }));
     add(bar);
     const run = p.runs.find((r) => r.id === s.run) || p.islands.find((r) => r.id === s.run) || p.runs[0] || p.islands[0];
@@ -206,7 +207,7 @@ export function mountPanel(pane, app) {
       row2(field(t('run.endstart'), sel([['auto', t('ep.auto')], ['true', t('ep.yes')], ['false', t('ep.no')]], String(run.endPanels.start), (v) => sr({ endPanels: { ...run.endPanels, start: v === 'auto' ? 'auto' : v === 'true' } }))),
         field(t('run.endend'), sel([['auto', t('ep.auto')], ['true', t('ep.yes')], ['false', t('ep.no')]], String(run.endPanels.end), (v) => sr({ endPanels: { ...run.endPanels, end: v === 'auto' ? 'auto' : v === 'true' } })))),
       h('label', { style: 'font-size:0.8rem;display:flex;gap:6px;align-items:center' }, h('input', { type: 'checkbox', checked: run.autoFiller, on: { change: (e) => sr({ autoFiller: e.target.checked }) } }), t('run.autofill')),
-      btn(t('run.remove'), () => { app.change(E.removeRun(p, run.id)); app.select(null); }, { 'data-cc-removerun': '' })));
+      btn(t('run.remove'), () => { app.change(E.removeRun(p, run.id)); app.select(null); }, { 'data-cc-removerun': '', class: 'pc-btn btn-line btn-danger btn-xs-cc' })));
     for (const row of (isIsland ? ['base', 'back'] : ['base', 'upper'])) {
       const lay = L.runs.find((x) => x.run.id === (row === 'back' ? run.id + 'b' : run.id));
       if (!lay) { add(h('section', { style: 'margin:8px 0', 'data-cc-row': row }, h('h4', { style: 'font-size:0.85rem;margin:0' }, t('row.' + row)), h('p', { style: 'font-size:0.75rem;margin:2px 0' }, t('island.back.empty')), addControls(run, row, [], []))); continue; }   // i18n-ignore: a style
@@ -241,7 +242,7 @@ export function mountPanel(pane, app) {
     const p = P();
     const groupOf = row === 'upper' ? ['wall'] : ['base', 'tall'];
     const tpls = TEMPLATES.filter((x) => groupOf.includes(x.group));
-    const pick = h('select', { class: 'pc-select', 'data-cc-tpl': row, 'aria-label': t('add.tpl') }, ...['base', 'tall', 'wall'].filter((g) => groupOf.includes(g)).map((g) => h('optgroup', { label: t('group.' + g) }, ...tpls.filter((x) => x.group === g).map((x) => h('option', { value: x.id }, t(x.name))))));
+    const pick = h('select', { class: 'pc-select field-cc', 'data-cc-tpl': row, 'aria-label': t('add.tpl') }, ...['base', 'tall', 'wall'].filter((g) => groupOf.includes(g)).map((g) => h('optgroup', { label: t('group.' + g) }, ...tpls.filter((x) => x.group === g).map((x) => h('option', { value: x.id }, t(x.name))))));
     const wIn = numIn(conv(600, U()), () => {}, { min: 1, attrs: { style: 'width:5em', 'data-cc-addw': row, 'aria-label': t('item.w') } });
     const curTpl = () => pick.value || tpls[0].id;
     pick.addEventListener('change', () => { wIn.value = String(resolveEntry({ tpl: curTpl() }, p.unit).cab.w); });
@@ -286,6 +287,7 @@ export function mountPanel(pane, app) {
       h('fieldset', { style: 'border:1px solid var(--line,#ccc);padding:6px;margin:6px 0' }, h('legend', { style: 'font-size:0.8rem' }, t('mat.counter', { unit: U() })),
         row2(field(t('mat.counter.t'), numIn(p.counter.t, (v) => set((q) => E.setProject(q, { counter: { t: v } })))), field(t('mat.counter.front'), numIn(p.counter.front, (v) => set((q) => E.setProject(q, { counter: { front: v } }))))),
         field(t('mat.counter.end'), numIn(p.counter.end, (v) => set((q) => E.setProject(q, { counter: { end: v } }))))),
+      cutoutsBox(),
       h('details', {}, h('summary', {}, t('mat.rules')), h('p', { style: 'font-size:0.75rem' }, t('mat.rules.note')),
         row2(rule('kickH', 'rule.kickH'), rule('kickSetback', 'rule.kickSetback')), row2(rule('reveal', 'rule.reveal'), rule('wallElev', 'rule.wallElev')),
         row2(rule('shelfFront', 'rule.shelfFront'), rule('railDepth', 'rule.railDepth')), row2(rule('maxDoorW', 'rule.maxDoorW'), rule('maxDoorH', 'rule.maxDoorH')), rule('slideGap', 'rule.slideGap'),
@@ -401,8 +403,39 @@ export function mountPanel(pane, app) {
       have ? h('label', { style: 'font-size:0.8rem;display:flex;gap:6px;align-items:center' }, h('input', { type: 'checkbox', checked: s.shell3d !== false, 'data-cc-3d-room': '', on: { change: (e) => app.shell3d(e.target.checked) } }), t('v3d.room')) : null,
       have ? h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin:4px 0' },
         btn(n ? t('v3d.replace') : t('v3d.place'), () => app.place3d(), { 'data-cc-3d-place': '' }),
-        btn(t('v3d.remove'), () => app.remove3d(), { 'data-cc-3d-remove': '', ...(n ? {} : { disabled: true }) })) : null,
+        btn(t('v3d.remove'), () => app.remove3d(), { 'data-cc-3d-remove': '', class: 'pc-btn btn-line btn-danger btn-xs-cc', ...(n ? {} : { disabled: true }) })) : null,
       h('p', { style: 'font-size:0.75rem', 'data-cc-3d-status': String(n) }, n ? t('v3d.placed', { n }) : t('v3d.none')));
+  }
+
+  // ---------------------------------------------------------------------------------------------- countertop openings
+  function cutoutsBox() {
+    const p = P(), an = app.analysis(), L = an.build.layout;
+    const placed = new Map(L.counters.flatMap((c) => (c.cutouts || []).map((k) => [k.id, k])));
+    const overs = L.runs.flatMap((r) => r.run.base.map((it, i) => ({ run: r.run.id, item: i, it })).filter((x) => x.it.kind === 'cab' ? !(r.rows.base.cells.find((c) => c.entry === x.it) || {}).corner : x.it.kind === 'gap' && x.it.counter)
+      .map((x) => [r.run.id + ':' + x.item, r.run.id + ' ' + (x.it.kind === 'cab' ? (r.rows.base.cells.find((c) => c.entry === x.it) || {}).no || '' : t('cut.gap')) + ' #' + (x.item + 1)]));
+    const offers = offerCutouts(p, L);
+    const overSel = sel(overs, st().cutOver || (overs[0] || [''])[0], (v) => app.setCutOver && app.setCutOver(v), { 'data-cc-cut-over': '' });
+    const cur = () => String(overSel.value || '').split(':');
+    const rowOf = (k) => {
+      const pl = placed.get(k.id);
+      const num = (key, lab, v) => field(t(lab, { unit: U() }), numIn(v, (n) => set((q) => E.setCutout(q, k.id, { [key]: n })), { min: 0, attrs: { 'data-cc-cut': k.id + '.' + key } }));
+      return h('li', { 'data-cc-cutout': k.id, style: 'border-top:1px solid var(--line,#ccc);padding:4px 0' },
+        h('strong', { style: 'font-size:0.8rem' }, k.id + ' ' + t('cutout.kind.' + k.kind)), ' ', btn(t('cut.remove'), () => set((q) => E.removeCutout(q, k.id)), { 'data-cc-cut-remove': k.id }),
+        row2(field(t('cut.kind'), sel(CUT_KINDS.map((x) => [x, t('cutout.kind.' + x)]), k.kind, (v) => set((q) => E.setCutout(q, k.id, { kind: v })), { 'data-cc-cut': k.id + '.kind' })), field(t('cut.shape'), sel(['rect', 'circle'].map((x) => [x, t('cutout.shape.' + x)]), k.shape, (v) => set((q) => E.setCutout(q, k.id, { shape: v })), { 'data-cc-cut': k.id + '.shape' }))),
+        row2(num('w', k.shape === 'circle' ? 'cut.dia' : 'cut.w', k.w), k.shape === 'circle' ? null : num('d', 'cut.d', k.d)),
+        k.shape === 'circle' ? null : num('r', 'cut.r', k.r),
+        k.kind === 'sink' ? field(t('cut.mount'), sel(['top', 'under'].map((x) => [x, t('cutout.mount.' + x)]), k.mount, (v) => set((q) => E.setCutout(q, k.id, { mount: v })), { 'data-cc-cut': k.id + '.mount' })) : null,
+        field(t('cut.place'), sel([['cab', t('cut.place.cab')], ['dist', t('cut.place.dist')]], k.place.by, (v) => set((q) => E.setCutout(q, k.id, { place: v === 'dist' && pl ? { by: 'dist', x: pl.toStart, y: pl.toFront } : { by: v } })), { 'data-cc-cut': k.id + '.place' })),
+        k.place.by === 'dist' ? row2(field(t('cut.x', { unit: U() }), numIn(k.place.x, (n) => set((q) => E.setCutout(q, k.id, { place: { x: n ?? 0 } })), { min: -10000, attrs: { 'data-cc-cut': k.id + '.x' } })), field(t('cut.y', { unit: U() }), numIn(k.place.y, (n) => set((q) => E.setCutout(q, k.id, { place: { y: n ?? 0 } })), { min: -10000, attrs: { 'data-cc-cut': k.id + '.y' } }))) : null,
+        h('p', { style: 'font-size:0.75rem;margin:2px 0', 'data-cc-cut-at': k.id }, pl ? t('cut.at', { piece: pl.piece, a: F(pl.toStart), b: F(pl.toFront), c: F(pl.toEnd), unit: U() }) : t('cut.unplaced')));
+    };
+    return h('fieldset', { style: 'border:1px solid var(--line,#ccc);padding:6px;margin:6px 0', 'data-cc-cutouts': '' }, h('legend', { style: 'font-size:0.8rem' }, t('cut.title')),
+      h('p', { style: 'font-size:0.75rem;margin:2px 0' }, t('cut.intro')),
+      ...offers.map((o) => btn(t('cut.offer.' + o.kind, { no: o.no || t('cut.gap'), run: o.run }), () => set((q) => E.addCutout(q, o.kind, o.run, o.item)), { 'data-cc-offer': o.kind + ':' + o.run + ':' + o.item })),
+      overs.length ? field(t('cut.over'), overSel) : null,
+      overs.length ? h('div', { style: 'display:flex;gap:4px;flex-wrap:wrap' }, ...CUT_KINDS.map((k) => btn(t('cut.add.' + k), () => { const [r, i] = cur(); set((q) => E.addCutout(q, k, r, Number(i), k === 'tap' ? { place: { by: 'dist', x: conv(100, q.unit), y: conv(100, q.unit) } } : {})); }, { 'data-cc-cut-add': k }))) : null,
+      field(t('cut.min', { unit: U() }), numIn(p.counter.cutMin ?? conv(50, p.unit), (v) => set((q) => E.setProject(q, { counter: { cutMin: v ?? conv(50, q.unit) } })), { attrs: { 'data-cc-cut-min': '' } })),
+      h('ul', { style: 'list-style:none;padding:0;margin:0' }, ...(p.cutouts || []).map(rowOf)));
   }
 
   // ---------------------------------------------------------------------------------------------- export
@@ -424,7 +457,7 @@ export function mountPanel(pane, app) {
         h('ul', { style: 'padding-left:1rem;margin:0' }, ...mats.map((m) => h('li', {}, t('exp.nested.row', { material: m.material, n: m.sheets, eff: Math.round(m.efficiency * 100), w: F(m.sheet.w), h: F(m.sheet.h), unit: U() }))))) : h('p', { style: 'font-size:0.75rem' }, t('exp.nonest')),
       h('div', { style: 'display:grid;gap:6px;margin:8px 0' },
         btn(t('exp.cutlist'), () => app.save('cutlist'), { 'data-cc-exp': 'cutlist' }), btn(t('exp.drill'), () => app.save('drill'), { 'data-cc-exp': 'drill' }), btn(t('exp.drillxml'), () => app.save('drillxml'), { 'data-cc-exp': 'drillxml', title: t('exp.drillxml.note') }), btn(t('exp.hardware'), () => app.save('hardware'), { 'data-cc-exp': 'hardware' }),
-        btn(t('exp.estimate'), () => app.save('estimate'), { 'data-cc-exp': 'estimate' }), btn(t('exp.dxf'), () => app.save('dxf'), { 'data-cc-exp': 'dxf', ...(nest ? {} : { disabled: true, title: t('exp.needsnest') }) })),
+        btn(t('exp.estimate'), () => app.save('estimate'), { 'data-cc-exp': 'estimate' }), btn(t('exp.counters'), () => app.save('counters'), { 'data-cc-exp': 'counters' }), btn(t('exp.counterdxf'), () => app.save('counterdxf'), { 'data-cc-exp': 'counterdxf', title: t('exp.counterdxf.note') }), btn(t('exp.dxf'), () => app.save('dxf'), { 'data-cc-exp': 'dxf', ...(nest ? {} : { disabled: true, title: t('exp.needsnest') }) })),
       h('fieldset', { style: 'border:1px solid var(--line,#ccc);padding:6px;margin:6px 0' }, h('legend', { style: 'font-size:0.8rem' }, t('exp.labels')),
         field(t('exp.labels.tpl'), sel(Object.keys(LABELS).map((k) => [k, t('label.' + k)]), s.template, (v) => app.template(v))),
         btn(t('exp.labels.save'), () => app.save('labels'), { 'data-cc-exp': 'labels' })),

@@ -10,6 +10,7 @@
  *          layout, the Render dialog's sun boxes readable in the model theme (BIM-F6 is Node-tested: test-bimcraft --render)
  *   d9     0.9 D9.1–D9.3: several columns picked with a wall (Keep only these, one Height for all), grid Dimensions,
  *          Measure on the plan (snaps, Shift, chain total, Esc, M in the plan-only layout)
+ *   fx884  0.13 FX.884: a surveyor's DXF dropped on the plan and kept under it; snapping, show and hide, move and turn
  *   df29   pipes and ducts (mep-ui.js): a pipe with its elbow, a branch making a tee, a valve, a duct sized from its airflow,
  *          Properties, the schedules, the takeoff, a riser shown on the level above, Delete and undo
  */
@@ -731,6 +732,132 @@ try {
     const reset = Math.max(...[0, 1].flatMap((i) => [0, 1, 2].map((k) => Math.abs(bR[i][k] - bC[i][k]))));
     ok(reset < 0.005, 'Undo the alignment: the scan is back where Centered put it', String(reset));
     await shot(page, 'square-01');
+  }
+
+  if (want('fx884')) {
+    console.log("== fx884: a surveyor's DXF dropped on the plan, drawn over, shown and hidden, moved");
+    const { surveyDxf } = await import(path.join(REPO, 'tools/bimcraft-test/draw06-test.mjs'));
+    await fresh();
+    await newBuilding('Survey test');
+    const E = 530000e3, N = 180000e3;
+    const drop = (name, text) => page.evaluate(([name, text]) => {
+      const dt = new DataTransfer(); dt.items.add(new File([text], name));
+      document.querySelector('[data-plan-wrap] canvas').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    }, [name, text]);
+    await drop('survey.dxf', surveyDxf());
+    await page.waitForSelector('[data-trace-drop][open]');
+    ok(await page.isVisible('[data-trace-drop-attach]') && await page.isVisible('[data-trace-drop-open]'), 'dropped on the plan: asked "Put it under the plan" or "Open the drawing"');
+    await shot(page, 'fx884-01-drop');
+    await page.click('[data-trace-drop-attach]');
+    await page.waitForSelector('[data-trace-dialog][open] [data-trace-make]');
+    ok(!(await page.$('[data-trace-mode]')) && !(await page.$('[data-trace-layer]')), 'no wall choices when only putting it under the plan');
+    ok(await page.inputValue('[data-trace-where]') === 'origin', 'a drawing 560 km from the origin starts on "its lower-left corner on the origin"');
+    ok(/4 lines, 3 curves, 3 points/.test(await page.textContent('[data-trace-holds]')) && /texts \(1\)/.test(await page.textContent('[data-trace-holds]')), 'it says what is kept and what is not', await page.textContent('[data-trace-holds]'));
+    await page.selectOption('[data-trace-where]', 'own');
+    ok(/from the model's origin/.test(await page.textContent('[data-trace-far]')), 'its own coordinates: it says how far that is', await page.textContent('[data-trace-far]'));
+    await shot(page, 'fx884-02-dialog');
+    await page.click('[data-trace-make]');
+    await settled();
+    await page.waitForTimeout(500);
+    const state = () => page.evaluate(() => ({ walls: window.bimcraftPlan.state.data.walls.map((w) => ({ a: w.a, b: w.b })), n: window.bimcraftTrace.state.underlays.length, drawn: window.bimcraftPlan.view.scene.below.filter((b) => b.pts).length }));
+    let st = await state();
+    ok(st.walls.length === 0 && st.n === 1 && st.drawn === 1, 'under the plan, no walls made', JSON.stringify(st));
+    await shot(page, 'fx884-03-under');
+    // draw a wall with real clicks a few pixels off the drawing's corner and the middle of its edge
+    const nearClick = async (x, y, dx = 4, dy = 3) => { const [px, py] = await at(x, y); await page.mouse.move(px + dx, py + dy, { steps: 3 }); await page.mouse.click(px + dx, py + dy); };
+    await page.click('[data-mtool="wall"]');
+    await nearClick(E, N);
+    await nearClick(E + 10000, N);
+    await settled();   // Escape while the model rebuilds trips an older redraw (picture-ui.js), not this work
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await settled();
+    st = await state();
+    const w = st.walls[0];
+    const close = (p, x, y) => Math.abs(p[0] - x) < 1 && Math.abs(p[1] - y) < 1;
+    ok(st.walls.length === 1 && close(w.a, E, N) && close(w.b, E + 10000, N), 'a wall drawn on the underlay at survey coordinates starts on its corner and ends on the edge\'s middle, to the millimeter', JSON.stringify(st.walls));
+    await shot(page, 'fx884-04-wall');
+    // the Project Browser
+    const guid = await page.evaluate(() => window.bimcraftTrace.state.underlays[0].guid);
+    await page.evaluate(() => { for (const d of document.querySelectorAll('[data-pb-tree] details')) d.open = true; });
+    const box = `[data-pb-drawingshow="${guid}"]`;
+    ok(await page.isVisible(box), 'the Project Browser lists it under "Drawings under the plans"');
+    await page.click(box);
+    await page.waitForTimeout(300);
+    st = await state();
+    ok(st.drawn === 0, 'unticked in the Project Browser: not drawn', JSON.stringify(st.drawn));
+    ok(await page.evaluate(([x, y]) => window.bimcraftTrace.snapNear([x, y], 300).pts.length === 0, [E + 20000, N + 15000]), 'a hidden drawing is not snapped to');
+    // an edit rebuilds the model: it stays hidden
+    await page.click('[data-mtool="wall"]');
+    await planClick(E + 2000, N + 4000); await planClick(E + 6000, N + 4000);
+    await settled();
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+    await settled(); await page.waitForTimeout(500);
+    st = await state();
+    ok(st.walls.length === 2 && st.drawn === 0, 'still hidden after the model rebuilds', JSON.stringify(st));
+    // the model tree's own checkbox
+    const key = await page.evaluate(() => window.bimcraftRes.api.kb() + window.bimcraftTrace.state.underlays[0].id);
+    const treeBox = await page.evaluate((k) => {
+      for (let i = 0; i < 8; i++) { const shut = [...document.querySelectorAll('[data-tree] [aria-expanded="false"]')]; if (!shut.length) break; for (const x of shut) { const t = x.querySelector('.bc-tree-twisty, button'); t?.click(); } }
+      const nm = document.querySelector(`[data-tree-key="${k}"]`);
+      const row = nm?.closest('li') || nm?.parentElement;
+      const c = row?.querySelector('input[type="checkbox"]');
+      if (!c) return null;
+      const before = c.checked; c.click(); return { before, after: c.checked };
+    }, key);
+    await page.waitForTimeout(300);
+    st = await state();
+    if (treeBox) ok(treeBox.before === false && treeBox.after === true && st.drawn === 1, 'the model tree\'s checkbox shows it again', JSON.stringify([treeBox, st.drawn]));
+    else { console.log('  note tree row not open; ticking the browser box instead'); await page.click(box); }
+    // a view's own settings
+    const lv = await page.evaluate(() => window.bimcraftPlan.state.data.levels.find((l) => l.id === window.bimcraftPlan.state.level).guid);
+    await page.evaluate((g) => { for (const d of document.querySelectorAll('[data-pb-tree] details')) d.open = true; document.querySelector(`[data-pb-range="${g}"]`).click(); }, lv);
+    await page.waitForSelector('[data-pv-dialog] [data-pv-drawing]');
+    await page.click('[data-pv-dialog] [data-pv-drawing]');
+    await shot(page, 'fx884-05-view-settings');
+    await page.click('[data-pv-ok]');
+    await settled(); await page.waitForTimeout(500);
+    st = await state();
+    ok(st.drawn === 0, 'switched off in the view\'s settings: not drawn in that view', JSON.stringify(st.drawn));
+    await page.evaluate((g) => { for (const d of document.querySelectorAll('[data-pb-tree] details')) d.open = true; document.querySelector(`[data-pb-range="${g}"]`).click(); }, lv);
+    await page.click('[data-pv-dialog] [data-pv-drawing]');
+    await page.click('[data-pv-ok]');
+    await settled(); await page.waitForTimeout(500);
+    ok((await state()).drawn === 1, 'and on again');
+    // move it by two points, then turn it by typing
+    await page.evaluate((g) => { for (const d of document.querySelectorAll('[data-pb-tree] details')) d.open = true; document.querySelector(`[data-pb-drawingplace="${g}"]`).click(); }, guid);
+    await page.waitForSelector('[data-ul-dialog][open]');
+    await page.click('[data-ul-pickmove]');
+    await page.evaluate(() => window.bimcraftPlan.view.fit());
+    await nearClick(E + 20000, N);
+    await planClick(E + 20000, N - 5000);
+    await settled(); await page.waitForTimeout(500);
+    let place = await page.evaluate(() => window.bimcraftTrace.state.underlays[0].lines[0].slice(0, 2));
+    ok(Math.abs(place[0] - E) < 500 && Math.abs(place[1] - (N - 5000)) < 500, 'moved by two clicked points: 5 m south', JSON.stringify(place));
+    await page.evaluate((g) => { for (const d of document.querySelectorAll('[data-pb-tree] details')) d.open = true; document.querySelector(`[data-pb-drawingplace="${g}"]`).click(); }, guid);
+    await page.fill('[data-ul-angle]', '90');
+    await page.click('[data-ul-apply]');
+    await settled(); await page.waitForTimeout(500);
+    ok(await page.evaluate(() => Math.abs(window.bimcraftTrace.state.underlays[0].place.angle - 90) < 1e-6), 'turned 90° by typing it');
+    await page.evaluate(() => window.bimcraftPlan.view.fit());
+    await shot(page, 'fx884-06-moved');
+    // a DWG (the public kitchen fixture) by the same drop, then Cancel
+    await page.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'other.dwg')); document.querySelector('[data-plan-wrap] canvas').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt })); });
+    await page.waitForSelector('[data-trace-drop][open]');
+    await page.click('[data-trace-drop][open] button[value="cancel"]');
+    ok((await state()).n === 1, 'Cancel does nothing');
+    const dwg = fs.readFileSync(path.join(REPO, 'fixtures/dwg/kitchen-equipment.dwg')).toString('base64');
+    await page.evaluate((b64) => { const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); const dt = new DataTransfer(); dt.items.add(new File([bin], 'kitchen-equipment.dwg')); document.querySelector('[data-plan-wrap] canvas').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt })); }, dwg);
+    await page.click('[data-trace-drop-attach]');
+    await page.waitForSelector('[data-trace-dialog][open] [data-trace-make]', { timeout: 60000 });
+    const holds = await page.textContent('[data-trace-holds]');
+    const t0 = Date.now();
+    await page.click('[data-trace-make]');
+    await settled(); await page.waitForTimeout(800);
+    st = await state();
+    ok(await page.evaluate(() => { const pv = window.bimcraftPlan.view; return pv.w / pv.scale < 400000; }), 'the plan frames the drawing just attached, not everything 560 km apart');
+    ok(st.n === 2 && st.walls.length === 2, 'a real DWG dropped and put under the plan (' + holds + ' ' + (Date.now() - t0) + ' ms)', JSON.stringify(st.n));
+    await shot(page, 'fx884-07-dwg');
   }
 
   if (want('df23')) {

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** report.js — the safety file's tables as CSV and one report page as Markdown (0.12 EC.22). DOM-free. Formula-looking cells get a leading quote. */
 import { msg } from './messages.js';
-const cell = (v) => { let s = v === null || v === undefined ? '' : String(v); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const cell = (v) => { let s = v === null || v === undefined ? '' : String(v); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 export const csv = (rows) => rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
 const n = (v, sig = 6) => (v === null || v === undefined || !Number.isFinite(v) ? '' : Number(v.toPrecision(sig)));
 const FIT = 1e-9;

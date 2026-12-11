@@ -188,6 +188,9 @@ export async function runBodiesTests({ ok, section, oc, skip = (m) => console.lo
   }
 
   // ======================================================================================
+  await (await import(path.join(REPO, 'tools/partcraft-test/mw183-cases.mjs'))).runFrameCases({ ok, section, build: xb, S, P, BD, B, label: '(reference kernel)' });   // 0.14 MW.183
+
+  // ======================================================================================
   section('bodies: Scale body');
   {
     const { part, A, Bx } = twoBoxes();
@@ -285,6 +288,31 @@ print(json.dumps({'valid': BRepCheck_Analyzer(s).IsValid(), 'volume': g.Mass()})
     Object.assign(pp, { spacing: 'distance', d: 10 * PI, count: 3, orient: 'path' });
     r = xb(part);
     ok(allOk(r) && [0, 1, 2].every((i) => nearV(centre(body(r, ids[i])), [50 * Math.cos(i * PI / 5), 50 * Math.sin(i * PI / 5), 5], 1e-9)), 'set distance 10π along r 50: copies every 36°');
+    // 0.14 MW.544 over a length: arc r 50 is 25π = 78.5398 long; length 40, 5 copies: step 10, copies at arc 0, 10, 20, 30, 40 = angle s/50 rad
+    Object.assign(pp, { spacing: 'length', d: 40, count: 5, orient: 'path' });
+    const ids5 = [ids[0], ...[1, 2, 3, 4].map((i) => `${ids[0]}@${pp.id}#${i}`)];
+    r = xb(part);
+    ok(allOk(r) && [0, 1, 2, 3, 4].every((i) => nearV(centre(body(r, ids5[i])), [50 * Math.cos(10 * i / 50), 50 * Math.sin(10 * i / 50), 5], 1e-9)), 'over a length 40, 5 copies: centres at arc 0, 10, 20, 30, 40 (angle s/50)');
+    ok(near(Math.hypot(...[0, 1].map((k) => centre(body(r, ids5[4]))[k] - centre(body(r, ids5[0]))[k])), 100 * Math.sin(40 / 100), 1e-9), 'the last copy is a chord of 100 sin(0.4) from the first (arc 40 on r 50)');
+    pp.d = 100; r = xb(part);
+    ok(r.results.get(pp.id).status === 'error' && /A length of 100 mm is longer than the path, which is 78\.5398/.test(r.results.get(pp.id).message) && /78\.5398/.test(r.results.get(pp.id).message), `a length of 100 on a path of 78.5398: "${r.results.get(pp.id).message}"`);
+    pp.d = 25 * PI; pp.count = 1; r = xb(part);
+    ok(r.results.get(pp.id).status === 'error' && /Count of 2 or more/.test(r.results.get(pp.id).message), 'a length with Count 1 is refused in words');
+    pp.count = 4; pp.spacing = 'distance'; pp.d = 10 * PI; r = xb(part);
+    ok(P.fileVersion(part) <= 44, 'a set distance does not raise the file version');
+    pp.spacing = 'length'; pp.d = 40; pp.count = 5;
+    ok(P.fileVersion(part) === 45 && JSON.parse(P.toJSON(part)).version === 45 && P.readPart(P.toJSON(part)).features.find((f) => f.id === pp.id).spacing === 'length', 'a part using a length says file version 45 and reads back');
+    {   // pathStations by hand: line L 200, 5 copies over 100: step 100/4 = 25; closed L 100, 4 copies over 90: step 30
+      const eq = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-12);
+      ok(eq(BD.pathStations({ L: 200, s0: 0, closed: false, count: 5, spacing: 'length', d: 100, reverse: false }), [0, 25, 50, 75, 100]), 'stations over a length 100 of a 200 path, 5 copies: 0, 25, 50, 75, 100');
+      ok(eq(BD.pathStations({ L: 200, s0: 200, closed: false, count: 3, spacing: 'length', d: 100, reverse: true }), [200, 150, 100]), 'reversed from the far end: 200, 150, 100');
+      ok(eq(BD.pathStations({ L: 200, s0: 0, closed: false, count: 5, spacing: 'length', d: 200, reverse: false }), [0, 50, 100, 150, 200]), 'a length equal to the path is allowed on an open path');
+      ok(/200 mm/.test(BD.pathStations({ L: 200, s0: 0, closed: false, count: 5, spacing: 'length', d: 300, reverse: false }).error), 'a length of 300 on a 200 path is refused and names 200 mm');
+      ok(eq(BD.pathStations({ L: 100, s0: 80, closed: true, count: 4, spacing: 'length', d: 90, reverse: false }), [80, 10, 40, 70]), 'closed, 90 of 100 round from 80: 80, 10, 40, 70 (wrapped)');
+      ok(/Equal/.test(BD.pathStations({ L: 100, s0: 0, closed: true, count: 4, spacing: 'length', d: 100, reverse: false }).error) && !BD.pathStations({ L: 100, s0: 0, closed: true, count: 4, spacing: 'length', d: 100 - 1e-6, reverse: false }).error, 'closed: the whole way round is refused (point to Equal), just under it is built');
+      ok(BD.pathStations({ L: 200, s0: 0, closed: false, count: 5, spacing: 'length', d: 0, reverse: false }).error && BD.pathStations({ L: 200, s0: 0, closed: false, count: 1, spacing: 'length', d: 50, reverse: false }).error, 'a length of 0 and Count 1 are refused');
+    }
+    Object.assign(pp, { spacing: 'distance', d: 10 * PI, count: 3 });
     pp.count = 4; r = xb(part);
     ok(r.results.get(pp.id).status === 'error' && /need .* of path/.test(r.results.get(pp.id).message), `too many copies for the path: "${r.results.get(pp.id).message}"`);
     pp.reverse = true; pp.count = 2; r = xb(part);
@@ -501,6 +529,62 @@ print(json.dumps({'valid': BRepCheck_Analyzer(s).IsValid(), 'volume': g.Mass()})
     // showing all again leaves only the name
     BD.setBodiesHidden(part, [Bx.id], false);
     ok(BD.hiddenGeometry(part, r) === null && Object.keys(part.bodyInfo).join() === A.id, 'Show all: nothing hidden, the name stays');
+  }
+
+  // ======================================================================================
+  section('bodies: see-through, not pickable, triangles, stepping (0.14 MW.175)');
+  {
+    const I18N = await import(DEV + 'i18n.js');
+    I18N.init({ locale: 'en', strings: JSON.parse(fs.readFileSync(path.join(DEV, 'lang/en.json'), 'utf8')) });
+    const made = twoBoxes(), A = made.A, Bx = made.Bx;
+    const part = P.readPart(P.toJSON(made.part));   // as a file once read (a first read orders a sketch's entities)
+    const r = xb(part);
+    const plain = P.toJSON(part);
+    ok(BD.bodyLook(part, r) === null && !plain.includes('bodyInfo') && P.toJSON(P.readPart(plain)) === plain, 'nothing set: no look, and the file reads and saves as the same text');
+    BD.setBodyDisplay(part, A.id, 'opacity', 0.7);
+    BD.setBodyDisplay(part, A.id, 'nopick', true);
+    BD.setBodyDisplay(part, Bx.id, 'wire', true);
+    const j = P.toJSON(part), back = P.readPart(j);
+    ok(back.bodyInfo[A.id].opacity === 0.7 && back.bodyInfo[A.id].nopick === true && back.bodyInfo[Bx.id].wire === true && P.toJSON(back) === j, 'opacity, nopick and wire are written and read back');
+    let look = BD.bodyLook(part, r);
+    const facesOf = (id) => r.faceBody.map((b, i) => (b === id ? i : -1)).filter((i) => i >= 0);
+    ok(look.clear.length === 1 && look.clear[0].opacity === 0.7 && facesOf(A.id).every((i) => look.clear[0].faces.has(i)) && look.clear[0].faces.size === facesOf(A.id).length, 'the look: A\'s faces see-through at 0.7');
+    ok(look.nopick.size === facesOf(A.id).length && look.noEdges.size >= 12 && look.wire.size === facesOf(Bx.id).length && [...look.wire].every((i) => r.faceBody[i] === Bx.id), 'A\'s faces and edges are not pickable; B\'s faces show triangles');
+    ok(rel(xb(part).stats.volume, 172000) && BD.exportMesh(part, r) === r.mesh, 'display only: the volume and the export mesh are the same');
+    // hiding and renaming keep the display fields, and the other way round
+    BD.setBodiesHidden(part, [A.id], true); BD.setBodiesHidden(part, [A.id], false);
+    BD.setBodyName(part, A.id, 'Cover'); BD.setBodyName(part, A.id, '');
+    ok(part.bodyInfo[A.id].opacity === 0.7 && part.bodyInfo[A.id].nopick === true, 'hide, show, rename and clear the name leave the display fields');
+    // wrong values in a file are dropped
+    const bad = JSON.parse(j);
+    bad.bodyInfo[A.id] = { opacity: 0.05, nopick: 'yes', wire: 1 }; bad.bodyInfo[Bx.id] = { opacity: 2, wire: true };
+    const b2 = P.readPart(JSON.stringify(bad));
+    ok(!b2.bodyInfo[A.id] && b2.bodyInfo[Bx.id].opacity === undefined && b2.bodyInfo[Bx.id].wire === true, 'opacity out of range and non-boolean switches are dropped; an entry left empty goes');
+    bad.bodyInfo = { [A.id]: { opacity: '0.5' }, [Bx.id]: { opacity: 1 } };
+    ok(!P.readPart(JSON.stringify(bad)).bodyInfo, 'opacity as text, or 1, is dropped');
+    BD.setBodyDisplay(part, A.id, 'opacity', 0.01);
+    ok(part.bodyInfo[A.id].opacity === BD.OPACITY_MIN, 'a set opacity is kept at 0.1 or more');
+    BD.resetBodyDisplay(part, [A.id, Bx.id]);
+    ok(!part.bodyInfo && P.toJSON(part) === plain, 'Reset display: empty entries go and the file is as before');
+    // stepping
+    const ids = BD.stepIds(part, r);
+    ok(ids.join() === [A.id, Bx.id].join() && BD.stepNext(ids, null, 1) === A.id && BD.stepNext(ids, null, -1) === Bx.id && BD.stepNext(ids, Bx.id, 1) === A.id && BD.stepNext(ids, A.id, -1) === Bx.id, 'Next and Previous go round the bodies');
+    ok(BD.stepNext(['a', 'c'], 'b', 1, ['a', 'b', 'c']) === 'c' && BD.stepNext(['a', 'c'], 'b', -1, ['a', 'b', 'c']) === 'a', 'from a body just hidden: its neighbours');
+    look = BD.bodyLook(part, r, Bx.id);
+    ok(look.clear.length === 1 && look.clear[0].opacity === BD.STEP_FADE && look.clear[0].faces.size === facesOf(A.id).length && look.nopick.size === facesOf(A.id).length && !part.bodyInfo, 'stepping: the others faded and not pickable, nothing written to the part');
+    BD.setBodiesHidden(part, [Bx.id], true);
+    ok(BD.stepIds(part, r).join() === A.id && BD.stepIds(part, r, true).length === 2 && BD.hiddenGeometry(part, r, Bx.id) === null && BD.hiddenGeometry(part, r).bodies.has(Bx.id), 'hidden bodies are skipped unless asked; one in focus is drawn');
+    BD.setBodiesHidden(part, [Bx.id], false);
+    // the whole part, under its fixed key (a part with no list of bodies)
+    const one = P.newPart('One'), sk = sketchOn(one, front, (s) => S.addRect(s, [0, 0], [10, 10]));
+    P.addFeature(one, 'extrude', { sketch: sk.id, depth: 5 });
+    const r1 = xb(one);
+    ok(!BD.bodiesListed(r1) && BD.displayIds(r1).join() === BD.WHOLE_PART, 'one body: the switches are the whole part\'s');
+    BD.setBodyDisplay(one, BD.WHOLE_PART, 'opacity', 0.5); BD.setBodyDisplay(one, BD.WHOLE_PART, 'nopick', true);
+    const o2 = P.readPart(P.toJSON(one));
+    look = BD.bodyLook(o2, r1);
+    ok(o2.bodyInfo[BD.WHOLE_PART].opacity === 0.5 && look.clear[0].faces === null && look.nopick === 'all', 'the fixed key is kept in the file and shows the whole part');
+    ok(BD.displayIds({ bodies: [{ id: 'f2', colour: '#ff0000' }] }).length === 0, 'a listed imported solid with no face-to-body table offers none');
   }
 
   // ======================================================================================

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Node test for public_html/assets/js/app-addons-account.js (AL.4/5/6/8/9/11 client). No browser, no network: fetch and trust are faked.
+// Node test for public_html/assets/scripts/app-addons-account.js (AL.4/5/6/8/9/11 client). No browser, no network: fetch and trust are faked.
 import { createHash } from 'node:crypto';
-import * as A from '../../public_html/assets/js/app-addons-account.js';
+import * as A from '../../public_html/assets/scripts/app-addons-account.js';
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
 const sha = (u8) => createHash('sha256').update(u8).digest('hex');
@@ -278,7 +278,7 @@ let a6, d1;
 
 // ---- PERF.58 (2026-12-05): ?format=bin — asked only by a trust module that can read it; every other answer falls back to the JSON
 {
-  const T = await import('../../public_html/assets/js/addons-trust.js');
+  const T = await import('../../public_html/assets/scripts/addons-trust.js');
   const te = new TextEncoder();
   const mkBin = (manifest, files, jsonSha, signature = null, tweak = (h) => h) => {
     const list = Object.entries(files).map(([path, u8]) => ({ path, size: u8.length }));
@@ -339,6 +339,140 @@ let a6, d1;
   x = await run('badhash'); ok(!x.r2.ok && x.r2.reason === 'hash', 'bin: a header whose sha256 is not the list\'s is refused (hash)');
   x = await run('bin', { ...tr, readPackageBinary: undefined }); ok(x.r2.ok && x.calls.length === 1 && x.calls[0] === '/addons/package/binpkg/1.0.0', 'bin: a trust module that cannot read it (a released build\'s frozen copy) never asks for it');
   x = await run('bin', { ...tr, verifyPackage: async () => ({ ok: false, reason: 'signature' }) }); ok(!x.r2.ok && x.r2.reason.startsWith('signature') && (await x.pk2.list()).length === 0, 'bin: the signature check still runs on a binary package, and a bad one installs nothing');
+}
+
+// 0.14 SZ.5 (Lane D): Studio's own sign-in. The page holds no token: desktopFetch goes through cadcraftDesktop.cloud.request (the shell adds the token) and only the
+// add-on list, its merge and the package addresses pass (no query on a package).
+{
+  const seen = [];
+  const desk = { cloud: { request: async (o) => { seen.push(o); if (o.path.startsWith('/api/v1/account/addons') && globalThis.__signedOut) throw new Error('signed_out: sign in'); if (globalThis.__down) throw new Error('network: down'); return { status: 200, headers: { 'content-type': 'application/json' }, body: new TextEncoder().encode('{"status":"success","data":{"items":[]}}') }; } }, account: { status: async () => ({ state: 'signed_in' }) } };
+  const f = A.desktopFetch(desk);
+  let r = await f('https://getcadcraft.com/api/v1/account/addons?edition=desktop&app=studio&have=hvac@0.9.0,x@1.0.0');
+  ok(r.status === 200 && (await r.json()).status === 'success' && seen[0].path === '/api/v1/account/addons?edition=desktop&app=studio&have=hvac@0.9.0,x@1.0.0' && seen[0].method === 'GET', 'desktop: the list goes through cloud.request with its query');
+  r = await f('/addons/package/hvac/0.9.2?format=bin');
+  ok(r.status === 200 && seen[1].path === '/addons/package/hvac/0.9.2', 'desktop: a package address loses its query (the shell allows none): the plain JSON form');
+  r = await f('/api/v1/account/addons/merge', { method: 'POST', body: '{"migrate":{"apps":{}}}' });
+  ok(r.status === 200 && seen[2].method === 'POST' && seen[2].contentType === 'application/json' && seen[2].body === '{"migrate":{"apps":{}}}', 'desktop: the merge posts JSON');
+  const n = seen.length;
+  r = await f('/api/v1/account/tokens'); ok(r.status === 400 && seen.length === n, 'desktop: any other address is refused before the shell is asked');
+  r = await f('/addons/package/../x/1.0.0'); ok(r.status === 400 && seen.length === n, 'desktop: no path tricks');
+  globalThis.__signedOut = true; r = await f('/api/v1/account/addons?edition=desktop'); ok(r.status === 401, 'desktop: Studio signed out = 401 (no add-ons, nothing asked of the network)'); globalThis.__signedOut = false;
+  globalThis.__down = true; let threw = false; try { await f('/api/v1/account/addons?edition=desktop'); } catch (e) { threw = e instanceof TypeError; } ok(threw, 'desktop: the network down = a TypeError, as fetch does (callers treat it as offline)'); globalThis.__down = false;
+  // the client in a Studio window: signed-in state from the shell, the sync asks with `have`, an app window only reads the store
+  const pk = {}; const store = { list: async () => Object.values(pk), get: async (id) => pk[id] || null, put: async (p) => { pk[p.id] = p; }, del: async (id) => { delete pk[id]; } };
+  globalThis.location = { pathname: '/index.html' }; globalThis.window = { cadcraftDesktop: { ...desk, cloud: { request: async (o) => { seen.push(o); return { status: 200, headers: {}, body: new TextEncoder().encode(JSON.stringify({ status: 'success', data: { items: [{ id: 'hvac', kind: 'addon', class: 'code', name: 'HVAC', available: true, how: 'download', package: { url: '/addons/package/hvac/0.9.2', version: '0.9.2', sha256: 'x', size: 1 }, bytes: 5, change: 'new', serves: ['cadcraft'], needs: [] }], download: { count: 1, new: 1, updates: 0, bytes: 5 } } })) }; } } }, location: { pathname: '/index.html' } };
+  const acc = new A.AddonsAccount({ app: 'studio', edition: 'desktop', base: 'https://getcadcraft.com', packages: store, engines: store, history: store, storage: { getItem: () => null, setItem: () => {} } });
+  ok(acc.viaDesk === true && acc.storeOnly === false, 'desktop: the hub\'s client finds the bridge and downloads');
+  ok(!acc.signedIn(), 'desktop: signed out until the shell says so');
+  ok(await acc.refreshDesk() === true && acc.signedIn(), 'desktop: signed in from desk.account.status (no token held)');
+  ok(acc.token === '', 'desktop: no token in the page');
+  pk.hvac = { id: 'hvac', manifest: { id: 'hvac', version: '0.9.0' }, files: {} };
+  const s = await acc.sync({ have: true, v: '0.14.0' });
+  const q = seen[seen.length - 1].path;
+  ok(s.ok && s.download && s.download.count === 1 && /[?&]have=hvac@0\.9\.0/.test(q) && /[&?]v=0\.14\.0/.test(q), 'desktop: sync({have}) sends what the store holds and brings the download summary: ' + q);
+  ok(acc.isOn('hvac') && !acc.isOn('offline-help'), 'desktop: isOn(id) answers from the saved list, no network');
+  ok(JSON.stringify(await acc.haveMap()) === '{"hvac":"0.9.0"}', 'desktop: haveMap');
+  delete globalThis.window; delete globalThis.location;
+}
+
+// 0.14 SZ.6: one package, two ids: the list marks the second `same_as` the first; the package is fetched once and stored once, and the device needs no second download
+{
+  const urlsAsked = [];
+  const eng = addPkg('twin-a', '1.0.0', 'addon'), twin = { ...addPkg('twin-b', '1.0.0', 'addon'), same_as: 'twin-a', bytes: 0 };
+  eng.same_for = ['twin-b'];
+  const fetchTwin = async (u, ...rest) => { const s = String(u); if (!s.includes('/api/v1/account/addons')) urlsAsked.push(s.replace(/^https?:\/\/[^/]+/, '')); return fetchF(u, ...rest); };
+  const accT = new A.AddonsAccount({ app: 'studio', edition: 'desktop', base: 'https://getcadcraft.com', fetch: fetchTwin, trust, packages: mem(), engines: mem() });
+  const keep = items; items = [eng, twin];
+  await accT.sync();
+  ok(accT.carrier(accT.items[1]) === accT.items[0] && accT.carrier(accT.items[0]) === null, 'twin: carrier() finds the id that carries the package');
+  ok(!(await accT.cached(accT.items[1])), 'twin: nothing cached yet, so the follower is not cached either');
+  let rr = await accT.ensure('twin-b');
+  ok(rr.ok && urlsAsked.length === 1 && urlsAsked[0].includes('/twin-a/') && rr.installed.join() === 'twin-a@1.0.0', 'twin: asking for the follower fetches the carrier\'s package once and never the follower\'s own URL');
+  ok(!!(await accT.cached(accT.items[1])) && !!(await accT.cached(accT.items[0])), 'twin: cached for both ids once the carrier is stored');
+  const n = urlsAsked.length; rr = await accT.ensureMany(['twin-a', 'twin-b']);
+  ok(rr.ok && urlsAsked.length === n, 'twin: ensureMany of both ids fetches nothing again');
+  const accU = new A.AddonsAccount({ app: 'studio', edition: 'desktop', base: 'https://getcadcraft.com', fetch: fetchTwin, trust, packages: mem(), engines: mem() });
+  await accU.sync(); urlsAsked.length = 0;
+  rr = await accU.ensureMany(['twin-b', 'twin-a']);
+  ok(rr.ok && urlsAsked.length === 1 && rr.installed.length === 1, 'twin: both ids asked together = one fetch, one stored copy (' + urlsAsked.length + ' fetched)');
+  const dl = await accU.downloadAll();
+  ok(dl.ok && urlsAsked.length === 1, 'twin: downloadAll does not fetch it again');
+  ok((await accU.packages.list()).length === 1, 'twin: the store holds one package for the two ids');
+  items = keep;
+}
+
+// 0.14 Studio size (Lane F): one add-on, one package per app where the apps carry different code. The list names a default package (the lead app's) and `variants` {app: package};
+// a client with `apps` fetches the packages those apps need, each distinct one once, stores them under <id> and <id>@<12 of sha256>, and an app window starts ITS record.
+{
+  const mkv = (id, version, app, apps, tag) => {   // one variant package + its list entry
+    const url = `/addons/package/${id}/${version}+${app}`; const body = enc({ manifest: { id, version, permissions: [], apps }, files: { 'main.js': tag }, signature: 'sig' }); bodies[url] = body;
+    return { url, version, sha256: sha(body), size: 111, bytes: 111, signature: 'sig', apps };
+  };
+  const mkItem = (version) => {
+    const base = addPkg('dome', version, 'addon', [], 'code', { apps: ['cadcraft'] });
+    base.package.apps = ['cadcraft']; base.package.size = 500; base.size_bytes = 500;
+    const vb = mkv('dome', version, 'bimcraft', ['bimcraft'], 'B' + version), vm = mkv('dome', version, 'modelcraft', ['modelcraft', 'partcraft'], 'M' + version);
+    base.variants = { bimcraft: vb, modelcraft: vm, partcraft: { ...vm } };
+    base.serves = ['cadcraft', 'bimcraft', 'modelcraft', 'partcraft'];
+    return base;
+  };
+  const urls = [];
+  const fetchV = async (u, ...rest) => { const sx = String(u); urls.push(sx); return fetchF(u, ...rest); };
+  const keep = items; items = [mkItem('1.0.0')];
+  const store = mem();
+  const accV = new A.AddonsAccount({ app: 'studio', edition: 'desktop', base: 'https://getcadcraft.com', fetch: fetchV, trust, packages: store, engines: mem(), apps: ['cadcraft', 'bimcraft', 'modelcraft', 'partcraft'] });
+  await accV.sync();
+  ok(urls.some((x) => /apps=cadcraft,bimcraft,modelcraft,partcraft/.test(x)), 'variants: sync tells the site which apps this client has (apps=)');
+  const it = accV.items[0];
+  const jobs = accV.packagesFor(it);
+  ok(jobs.length === 3 && jobs.map((j) => j.kind).join() === 'default,bimcraft,modelcraft', 'variants: four apps need three packages (default, bimcraft, modelcraft = partcraft): ' + jobs.map((j) => j.kind));
+  ok(jobs[2].apps.join() === 'modelcraft,partcraft' && jobs[2].variantFor.join() === 'modelcraft,partcraft' && jobs[0].variantFor === null, 'variants: apps with one copy share one package; the record says which apps it is for');
+  ok(jobs[1].key === 'dome@' + it.variants.bimcraft.sha256.slice(0, 12) && jobs[0].key === 'dome', 'variants: keys are <id> and <id>@<sha12>');
+  accV.bundledFor = (a, id) => a === 'modelcraft' && id === 'dome';
+  ok(accV.packagesFor(it).map((j) => j.kind).join() === 'default,bimcraft,partcraft' && accV.packagesFor(it)[2].apps.join() === 'partcraft', 'variants: an app that carries the add-on itself needs no package (partcraft still uses the shared one)');
+  accV.bundledFor = (a) => a === 'modelcraft' || a === 'partcraft';
+  ok(accV.packagesFor(it).map((j) => j.kind).join() === 'default,bimcraft', 'variants: both apps carrying it = the shared package is not needed');
+  accV.bundledFor = null;
+  const ms = await accV.missing(it);
+  ok(ms.length === 3 && ms.reduce((a, j) => a + j.bytes, 0) === 500 + 111 + 111, 'variants: missing() = three packages, 722 bytes');
+  // all-or-nothing: one bad variant leaves the store empty
+  tamper = 'https://getcadcraft.com/addons/package/dome/1.0.0+modelcraft';
+  let rv = await accV.ensure('dome');
+  ok(!rv.ok && rv.reason === 'hash' && (await store.list()).length === 0, 'variants: one tampered variant refuses the whole add-on, nothing written');
+  tamper = null; urls.length = 0;
+  rv = await accV.ensure('dome');
+  const fetched = urls.filter((x) => x.includes('/addons/package/')).map((x) => x.replace(/^https?:\/\/[^/]+/, '').replace(/\?.*$/, ''));
+  ok(rv.ok && fetched.length === 3 && new Set(fetched).size === 3, 'variants: ensure fetches each distinct package once (' + fetched.join(' ') + ')');
+  const recs = await store.list();
+  ok(recs.length === 3 && recs.filter((r) => r.variantOf === 'dome').length === 2 && recs.find((r) => r.id === 'dome').variantOf === undefined, 'variants: the store holds the default and two variant records (one for modelcraft + partcraft)');
+  ok(!!(await accV.cached(it)) && (await accV.missing(it)).length === 0, 'variants: cached once all three are stored');
+  urls.length = 0; rv = await accV.ensure('dome');
+  ok(rv.ok && urls.filter((x) => x.includes('/addons/package/')).length === 0, 'variants: a second ensure fetches nothing');
+  ok((await accV.recordFor(it, 'bimcraft')).manifest.apps[0] === 'bimcraft' && (await accV.recordFor(it, 'modelcraft')).files['main.js'] === 'M1.0.0' && (await accV.recordFor(it, 'partcraft')).id === (await accV.recordFor(it, 'modelcraft')).id && (await accV.recordFor(it, 'cadcraft')).id === 'dome', 'variants: each app window gets ITS record (partcraft and modelcraft the same one)');
+  ok((await accV.recordFor(it, 'detailcraft')) === null, 'variants: an app the add-on does not serve gets none');
+  // a single-app client fetches only its own
+  const store2 = mem();
+  const accM = new A.AddonsAccount({ app: 'modelcraft', edition: 'desktop', base: 'https://getcadcraft.com', fetch: fetchV, trust, packages: store2, engines: mem() });
+  await accM.sync(); urls.length = 0;
+  const rm = await accM.ensure('dome');
+  ok(rm.ok && (await store2.list()).length === 1 && (await store2.list())[0].files['main.js'] === 'M1.0.0' && urls.filter((x) => x.includes('/addons/package/')).length === 1, 'variants: an app by itself downloads only its own variant');
+  // an update: new version, new variants; the old variant records go once the new ones are in
+  items = [mkItem('1.1.0')];
+  await accV.sync();
+  ok((await accV.missing(accV.items[0])).length === 3, 'variants: a new version is missing again');
+  const upd = await accV.checkUpdates();
+  ok(upd.auto.length === 1 && upd.auto[0].from === '1.0.0' && upd.auto[0].to === '1.1.0', 'variants: checkUpdates sees the new version through the variant record');
+  rv = await accV.ensure('dome');
+  const recs2 = await store.list();
+  ok(rv.ok && recs2.length === 3 && recs2.every((r) => r.manifest.version === '1.1.0'), 'variants: after the update only the new records remain (' + recs2.map((r) => r.id.slice(0, 12)).join(',') + ')');
+  const g = await accV.gc();
+  ok((await store.list()).length === 3 && g.freed.length === 0, 'variants: gc keeps the variant records of a listed add-on');
+  // an item without variants behaves as before
+  items = [addPkg('plain', '1.0.0', 'addon')];
+  const accP = new A.AddonsAccount({ app: 'bimcraft', edition: 'desktop', base: 'https://getcadcraft.com', fetch: fetchV, trust, packages: mem(), engines: mem(), apps: ['bimcraft', 'civilcraft'] });
+  await accP.sync();
+  ok(accP.packagesFor(accP.items[0]).length === 1 && accP.packagesFor(accP.items[0])[0].key === 'plain', 'variants: an add-on with no variants is one package under its id, whatever the apps');
+  items = keep;
 }
 
 console.log(`account-client: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

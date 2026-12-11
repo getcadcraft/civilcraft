@@ -1,7 +1,12 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** ui.js — small DOM helpers of the Swept path add-on: el() (text only, never HTML), a labelled field, a table, a download, the picture of a run. */
-import { el } from '../../ui-util.js';
-export { el };
+import { el as baseEl } from '../../ui-util.js';
+/** el() of the app, plus the site's field look on every text / number / select / textarea field the add-on builds. */
+export const el = (tag, attrs, ...kids) => {
+  const n = baseEl(tag, attrs, ...kids);
+  if (n.tagName === 'SELECT' || n.tagName === 'TEXTAREA' || (n.tagName === 'INPUT' && !/^(checkbox|radio|range|file|color|hidden|button|submit)$/.test(n.type))) n.classList.add('field-cc');
+  return n;
+};
 
 export const field = (label, input) => el('label', { className: 'sp-field' }, el('span', {}, label), input);
 export const numInput = (value, attrs = {}) => el('input', { type: 'number', value: String(value), step: 'any', ...attrs });
@@ -37,7 +42,7 @@ export function runPicture(res, { path = [], obstacles = [], conflicts = [], ind
 }
 const CSS = `
 .sp-panel{display:grid;gap:.6rem;font-size:.9em}
-.sp-panel details{border:1px solid var(--line,#7a8796);border-radius:4px;padding:.3rem .5rem}
+.sp-panel details{padding:.3rem 0}
 .sp-panel summary{cursor:pointer;font-weight:600}
 .sp-field{display:grid;gap:.15rem;margin:.3rem 0}
 .sp-field input,.sp-field select,.sp-field textarea{width:100%;box-sizing:border-box}

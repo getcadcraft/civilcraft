@@ -8,6 +8,8 @@
  * latitude and that times cos(latitude) per degree of longitude, good to a few metres within a few kilometres), the things the open sources gave:
  *   items: [{ id, kind: 'building'|'parcel'|'zoning'|'flood'|'soil', name, ring: [[x, y]…] (closed implied, ≤ 400 points), height (m | null when the source gave none),
  *             heightFrom: 'source'|'levels' (levels × 3 m is an ASSUMPTION), label (text from the source, ≤ 120) }]
+ *   a 'road' item (0.14 MW.585; the file is then v2, written only when roads are in it) has `line: [[x, y]…]` (a center line, ≥ 2 points) instead of `ring`, `label` (the road kind), `width` (m | null),
+ *   `widthFrom` 'tag'|'lanes'|'kind' (the last two are ESTIMATES: `estimated: true`), `lanes`, `surface`, `oneway`; roads are context to draw, never added to a model.
  *   origin { lat, lon }, radius (m), attribution [text], made (ISO date)
  * Nothing is added to a model by reading it. `proposals()` lists what could be added and a person ticks what to keep (the apps' Suggest mode).
  *
@@ -21,7 +23,9 @@
  */
 export const FORMAT = 'cc-site-context';
 export const LEVEL_HEIGHT = 3;   // metres a storey is assumed to stand when only the number of levels is given (said in the proposal)
-const KINDS = ['building', 'parcel', 'zoning', 'flood', 'soil'];
+const KINDS = ['building', 'parcel', 'zoning', 'flood', 'soil', 'road'];
+export const CONTEXT_VERSION = 2;   // 0.14 MW.585: 2 only when the file carries road center lines (written only then); an older reader refuses it ('format') rather than half-read it
+const WIDTH_FROM = ['tag', 'lanes', 'kind'];   // a road's width: the map's tag, or ESTIMATED from lanes x a lane width, or from the usual width for the kind
 const MAX_ITEMS = 2000, MAX_RING = 400, MAX_BYTES = 8 * 1024 * 1024;
 const M_PER_DEG = 111320;
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -37,11 +41,49 @@ function thin(ring) {
 }
 const clean = (ring) => { const r = ring.filter((p) => Array.isArray(p) && fin(p[0]) && fin(p[1])); if (r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1]) r.pop(); return r; };
 
+const cleanLine = (pts) => thin(pts.filter((p) => Array.isArray(p) && fin(p[0]) && fin(p[1]) && Math.abs(p[0]) < 1e6 && Math.abs(p[1]) < 1e6).map((p) => [p[0], p[1]]));
+/** The road fields of an item (trusted or not): bounded, width from the source or null; `estimated` says the width was not tagged. */
+function roadFields(it) {
+  const w = fin(it.width) && it.width >= 0.3 && it.width <= 100 ? Math.round(it.width * 100) / 100 : null, from = w === null ? null : WIDTH_FROM.includes(it.widthFrom) ? it.widthFrom : 'tag';
+  const lanes = fin(it.lanes) && it.lanes >= 1 && it.lanes <= 24 ? Math.round(it.lanes) : null;
+  return { name: S(it.name, 80), label: S(it.label, 40), width: w, widthFrom: from, estimated: from === 'lanes' || from === 'kind', lanes, surface: S(it.surface, 40), oneway: it.oneway === true };
+}
+const hasRoads = (items) => items.some((i) => i.kind === 'road');
+
+/** A strip of half-width h about a polyline [[x, y]…] as a closed ring (corners mitred, the miter held to 2 × h). */
+export function roadStrip(pts, h) {
+  if (pts.length < 2 || !(h > 0)) return null;
+  const L = [], R = [];
+  const unit = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); return d > 0 ? [(b[0] - a[0]) / d, (b[1] - a[1]) / d] : null; };
+  for (let i = 0; i < pts.length; i++) {
+    const d0 = i > 0 ? unit(pts[i - 1], pts[i]) : null, d1 = i < pts.length - 1 ? unit(pts[i], pts[i + 1]) : null, d = d0 && d1 ? [d0[0] + d1[0], d0[1] + d1[1]] : d0 || d1;
+    if (!d) continue;
+    const n0 = Math.hypot(d[0], d[1]);
+    if (n0 < 1e-9) continue;
+    const dir = [d[0] / n0, d[1] / n0], nrm = [-dir[1], dir[0]];
+    const sg = d1 || d0, cos = Math.max(0.5, nrm[0] * -sg[1] + nrm[1] * sg[0]);
+    const k = h / cos;
+    L.push([pts[i][0] + nrm[0] * k, pts[i][1] + nrm[1] * k]); R.push([pts[i][0] - nrm[0] * k, pts[i][1] - nrm[1] * k]);
+  }
+  if (L.length < 2) return null;
+  const ring = L.concat(R.reverse()); ring.push(ring[0].slice());
+  return ring;
+}
+
 export function buildContext({ origin, radius, items, attribution = [], now = new Date() }) {
   const out = [];
   let n = 0;
   for (const it of items || []) {
     if (!KINDS.includes(it.kind)) continue;
+    if (it.kind === 'road') {
+      for (const ln of it.lines || []) {
+        const line = cleanLine(ln.map((p) => toLocal(origin, p[0], p[1])));
+        if (line.length < 2 || !line.some((p) => Math.hypot(p[0], p[1]) <= radius * 1.5)) continue;
+        if (out.length >= MAX_ITEMS) break;
+        out.push({ id: 'r' + (++n), kind: 'road', line: line.map((p) => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]), height: null, heightFrom: null, ...roadFields(it) });
+      }
+      continue;
+    }
     for (const ring of it.rings || []) {
       const local = thin(clean(ring.map((p) => toLocal(origin, p[0], p[1]))));
       if (local.length < 3) continue;
@@ -52,15 +94,20 @@ export function buildContext({ origin, radius, items, attribution = [], now = ne
         height: h !== null ? h : lv !== null ? lv * LEVEL_HEIGHT : null, heightFrom: h !== null ? 'source' : lv !== null ? 'levels' : null, label: S(it.label, 120) });
     }
   }
-  return { format: FORMAT, v: 1, origin: { lat: origin.lat, lon: origin.lon }, radius, attribution: attribution.map((a) => S(a, 160)).slice(0, 20), made: now.toISOString().slice(0, 10), items: out };
+  return { format: FORMAT, v: hasRoads(out) ? CONTEXT_VERSION : 1, origin: { lat: origin.lat, lon: origin.lon }, radius, attribution: attribution.map((a) => S(a, 160)).slice(0, 20), made: now.toISOString().slice(0, 10), items: out };
 }
 
 export function cleanContext(o) {
-  if (!o || typeof o !== 'object' || o.format !== FORMAT || o.v !== 1) return null;
+  if (!o || typeof o !== 'object' || o.format !== FORMAT || !(o.v === 1 || o.v === CONTEXT_VERSION)) return null;
   const org = o.origin;
   if (!org || !fin(org.lat) || !fin(org.lon) || Math.abs(org.lat) > 90 || Math.abs(org.lon) > 180) return null;
   const items = [];
   for (const it of Array.isArray(o.items) ? o.items.slice(0, MAX_ITEMS) : []) {
+    if (it && it.kind === 'road') {   // a center line, not a ring; only a v2 file carries one
+      const line = o.v >= 2 && Array.isArray(it.line) ? cleanLine(it.line) : [];
+      if (line.length >= 2) items.push({ id: S(it.id, 12) || 'r' + (items.length + 1), kind: 'road', line, height: null, heightFrom: null, ...roadFields(it) });
+      continue;
+    }
     if (!it || !KINDS.includes(it.kind) || !Array.isArray(it.ring)) continue;
     const ring = thin(clean(it.ring.map((p) => (Array.isArray(p) ? [p[0], p[1]] : [NaN, NaN])).filter((p) => fin(p[0]) && fin(p[1]) && Math.abs(p[0]) < 1e6 && Math.abs(p[1]) < 1e6)));
     if (ring.length < 3) continue;
@@ -68,7 +115,7 @@ export function cleanContext(o) {
     items.push({ id: S(it.id, 12) || it.kind[0] + (items.length + 1), kind: it.kind, name: S(it.name, 80), ring, height: h, heightFrom: h === null ? null : it.heightFrom === 'levels' ? 'levels' : 'source', label: S(it.label, 120) });
   }
   const seen = new Set(); for (const it of items) { while (seen.has(it.id)) it.id += 'x'; seen.add(it.id); }
-  return { format: FORMAT, v: 1, origin: { lat: org.lat, lon: org.lon }, radius: fin(o.radius) && o.radius > 0 && o.radius < 1e5 ? o.radius : 150,
+  return { format: FORMAT, v: hasRoads(items) ? CONTEXT_VERSION : 1, origin: { lat: org.lat, lon: org.lon }, radius: fin(o.radius) && o.radius > 0 && o.radius < 1e5 ? o.radius : 150,
     attribution: (Array.isArray(o.attribution) ? o.attribution : []).slice(0, 20).map((a) => S(a, 160)), made: S(o.made, 10), items,
     ...provenance(o) };
 }
@@ -77,7 +124,7 @@ export function readContext(text) {
   if (typeof text !== 'string' || text.length > MAX_BYTES) return { ok: false, why: 'size' };
   let o; try { o = JSON.parse(text); } catch { return { ok: false, why: 'json' }; }
   const ctx = cleanContext(o);
-  if (!ctx) return { ok: false, why: 'format' };
+  if (!ctx) return { ok: false, why: o && o.format === FORMAT && Number.isInteger(o.v) && o.v > CONTEXT_VERSION ? 'newer' : 'format' };
   if (!ctx.items.length) return { ok: false, why: 'empty', ctx };
   return { ok: true, ctx };
 }
@@ -85,9 +132,10 @@ export function readContext(text) {
 export function proposals(ctx, { defaultHeight = 6 } = {}) {
   return (ctx?.items || []).map((it) => ({
     id: it.id, kind: it.kind, name: it.name, ring: it.ring, label: it.label,
+    ...(it.kind === 'road' ? { line: it.line, width: it.width, widthFrom: it.widthFrom, estimated: it.estimated, lanes: it.lanes, surface: it.surface, oneway: it.oneway } : {}),
     height: it.kind === 'building' ? (it.height !== null ? it.height : defaultHeight) : null,
     assumed: it.kind === 'building' ? (it.height === null ? 'default' : it.heightFrom === 'levels' ? 'levels' : null) : null,
-    adds: it.kind === 'building' || it.kind === 'parcel',
+    adds: it.kind === 'building' || it.kind === 'parcel',   // roads are context to draw (their own layer), not something to add
   }));
 }
 export const pick = (list, ids) => list.filter((p) => ids.includes(p.id));
@@ -108,13 +156,13 @@ export const pick = (list, ids) => list.filter((p) => ids.includes(p.id));
 //   SITE_VERSION · buildSite({ address, origin, radius, items, sources, info, attribution, now }) → site
 //   cleanSite(obj) → { ok, site } | { ok: false, why: 'format' | 'newer' }       untrusted: bounded, text cut, unknown fields dropped
 //   siteContext(site) → the cc-site-context object (so proposals() and the .ccsite.json writer take it as before)
-export const SITE_VERSION = 1;
+export const SITE_VERSION = 2;   // 0.14 MW.585: 2 only when the site holds roads (buildSite/cleanSite write 1 otherwise, so a file without roads is read by every build)
 const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : '');
 const slug = (v, n) => String(v ?? '').replace(/[^A-Za-z0-9._-]/g, '-').slice(0, n);
 
 function itemId(it, used) {
   let h = 2166136261;
-  const s = it.kind + JSON.stringify(it.ring);
+  const s = it.kind + JSON.stringify(it.kind === 'road' ? it.line : it.ring);
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
   let id = it.kind[0] + '-' + h.toString(36), n = 1;
   while (used.has(id)) id = it.kind[0] + '-' + h.toString(36) + '-' + (++n);
@@ -133,7 +181,7 @@ export function buildSite({ address = '', origin, radius = 150, items = [], sour
   const src = sources.map((s) => ({ id: slug(s.id, 40), name: S(s.name, 120), licence: S(s.licence, 160), where: S(s.where, 200), via: s.via === 'file' ? 'file' : 'fetch', fetched: day(s.fetched) || now.toISOString().slice(0, 10), kinds: (s.kinds || []).map((k) => slug(k, 20)).slice(0, 8) })).filter((s) => s.id);
   const cleanInfo = info.map((i) => ({ id: slug(i.id || i.key + '-' + (i.src || ''), 60), key: slug(i.key, 40), value: cleanInfoValue(i.value), src: slug(i.src, 40) })).filter((i) => i.id && i.key && i.value !== null);
   return {
-    v: SITE_VERSION, address: S(address, 200), label: '', origin: { lat: origin.lat, lon: origin.lon }, radius,
+    v: hasRoads(items) ? SITE_VERSION : 1, address: S(address, 200), label: '', origin: { lat: origin.lat, lon: origin.lon }, radius,
     fetched: src.map((s) => s.fetched).sort().pop() || now.toISOString().slice(0, 10),
     attribution: attribution.map((a) => S(a, 160)).slice(0, 20), sources: src, info: cleanInfo,
     items: items.map((it) => ({ ...it, id: itemId(it, used) })),
@@ -143,10 +191,10 @@ export function buildSite({ address = '', origin, radius = 150, items = [], sour
 export function cleanSite(o) {
   if (!o || typeof o !== 'object' || Array.isArray(o) || !Number.isInteger(o.v) || o.v < 1) return { ok: false, why: 'format' };
   if (o.v > SITE_VERSION) return { ok: false, why: 'newer' };
-  const ctx = cleanContext({ ...o, format: FORMAT, v: 1 });
+  const ctx = cleanContext({ ...o, format: FORMAT, v: o.v >= 2 ? 2 : 1 });
   if (!ctx) return { ok: false, why: 'format' };
   const { sources, info } = cleanProvenance(o);
-  return { ok: true, site: { v: SITE_VERSION, address: S(o.address, 200), label: S(o.label, 120), origin: ctx.origin, radius: ctx.radius, fetched: day(o.fetched), attribution: ctx.attribution, sources, info, items: ctx.items } };
+  return { ok: true, site: { v: ctx.v, address: S(o.address, 200), label: S(o.label, 120), origin: ctx.origin, radius: ctx.radius, fetched: day(o.fetched), attribution: ctx.attribution, sources, info, items: ctx.items } };
 }
 
 /** The sources and single answers of an untrusted object (a site or a .ccsite.json that carries them). */
@@ -172,6 +220,6 @@ function provenance(o) {
 }
 
 export function siteContext(site) {
-  return { format: FORMAT, v: 1, origin: { ...site.origin }, radius: site.radius, attribution: site.attribution.slice(), made: site.fetched || '', items: site.items.map((it) => ({ ...it })),
+  return { format: FORMAT, v: hasRoads(site.items) ? CONTEXT_VERSION : 1, origin: { ...site.origin }, radius: site.radius, attribution: site.attribution.slice(), made: site.fetched || '', items: site.items.map((it) => ({ ...it })),
     ...(site.address ? { address: site.address } : {}), ...(site.sources.length ? { sources: site.sources.map((x) => ({ ...x })) } : {}), ...(site.info.length ? { info: site.info.map((x) => ({ ...x })) } : {}) };
 }

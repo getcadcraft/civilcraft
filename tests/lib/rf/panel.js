@@ -30,25 +30,22 @@ const polarS = (c) => g4(cabs(c), 4) + ' ∠ ' + deg(carg(c)).toFixed(1) + '°';
 const CSS = `
 .rf-panel{display:flex;flex-direction:column;gap:.5rem;font-size:.9em;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .rf-panel p{white-space:normal;margin:.2rem 0}
-.rf-fold{border:1px solid var(--line,rgba(127,127,127,.4));border-radius:.3rem}
 .rf-fold>summary{list-style:none;cursor:pointer;display:flex!important;align-items:center;justify-content:space-between!important;gap:.5rem;padding:.3rem .5rem;font-weight:600}
 .rf-fold>summary::-webkit-details-marker{display:none}.rf-fold>summary::after,.rf-fold>summary::before{content:none!important}
 .rf-fold>summary .bi{transition:transform .12s}.rf-fold[open]>summary .bi{transform:rotate(90deg)}
 .rf-body{display:flex;flex-direction:column;gap:.4rem;padding:.2rem .5rem .5rem}
 .rf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.3rem .5rem}
 .rf-f{display:flex;flex-direction:column;gap:.1rem;min-width:0}.rf-f>span{font-size:.9em;opacity:.85}
-.rf-f input,.rf-f select,.rf-f textarea{background:#fff;color:#111;border:1px solid #9aa5b1;border-radius:.2rem;padding:.15rem .3rem;font:inherit;width:100%;box-sizing:border-box}
-.rf-f textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;min-height:5rem;resize:vertical;white-space:pre}
+.rf-f input,.rf-f select,.rf-f textarea{width:100%;box-sizing:border-box}
+.rf-f textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;min-height:5rem;resize:vertical;white-space:pre}
 .rf-wide{grid-column:1/-1}
 .rf-row{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
-.rf-btn{border:1px solid #6b7785;background:transparent;color:inherit;border-radius:.25rem;padding:.15rem .55rem;cursor:pointer;font:inherit}
-.rf-btn:hover{background:rgba(127,127,127,.15)}
 .rf-x{border:0;background:transparent;color:inherit;cursor:pointer;padding:0 .3rem;opacity:.7}.rf-x:hover{opacity:1}
 .rf-note{font-size:.85em;opacity:.9}.rf-warn{color:#b45309}.rf-err{color:#b91c1c}.rf-ok{color:#15803d}
 .rf-table{width:100%;border-collapse:collapse;font-size:.88em}
 .rf-table td,.rf-table th{text-align:left;padding:.12rem .3rem;border-bottom:1px solid rgba(128,128,128,.25);vertical-align:top}
 .rf-table td.rf-v,.rf-table th.rf-v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.rf-table input{background:#fff;color:#111;border:1px solid #9aa5b1;border-radius:.2rem;padding:.1rem .25rem;width:100%;min-width:3.2rem;box-sizing:border-box;font:inherit}
+.rf-table input{width:100%;min-width:3.2rem;box-sizing:border-box}
 .rf-chart{width:100%;max-width:42rem;height:auto;color:inherit}.rf-smith{max-width:26rem}.rf-map{max-width:40rem;cursor:crosshair}
 .rf-sub{margin:.3rem 0 0;font-weight:600;font-size:1em}
 .rf-out{display:flex;flex-direction:column;gap:.4rem}
@@ -60,7 +57,7 @@ export function mountPanel(root, host) {
   const store = (k, v) => { try { if (v === undefined) return host.storage.get(k); host.storage.set(k, v); } catch { /* storage is a convenience */ } return undefined; };
   const style = h('style', { text: CSS }); const panel = h('div', { class: 'rf-panel', 'data-rf-panel': '' }); root.append(style, panel);
   const state = { a: null, f1: null, f2: null, last: {} };
-  const btn = (key, run, attrs = {}) => { const b = h('button', { type: 'button', class: 'rf-btn', text: t(key), ...attrs }); b.addEventListener('click', async () => { try { await run(); } catch (e) { fail(attrs['data-rf-out'] || null, e); } }); return b; };
+  const btn = (key, run, attrs = {}) => { const b = h('button', { type: 'button', class: 'rf-btn btn-line btn-xs-cc', text: t(key), ...attrs }); b.addEventListener('click', async () => { try { await run(); } catch (e) { fail(attrs['data-rf-out'] || null, e); } }); return b; };
   const fold = (id, body) => h('details', { class: 'rf-fold', 'data-rf-sec': id, open: store('open.' + id) ? '' : undefined }, [h('summary', {}, [h('span', { text: t('rf.sec.' + id) }), h('i', { class: 'bi bi-chevron-right', 'aria-hidden': 'true' })]), h('div', { class: 'rf-body' }, body)]);
   const note = (key, vars, cls = 'rf-note') => h('p', { class: cls, text: t(key, vars || {}) });
   const outs = {}; const out = (id) => (outs[id] = outs[id] || h('div', { class: 'rf-out', 'data-rf-out': id, 'aria-live': 'polite' }));
@@ -68,7 +65,7 @@ export function mountPanel(root, host) {
   const table = (rows, head) => { const tb = h('table', { class: 'rf-table' }); if (head) tb.append(h('tr', {}, head.map((c, i) => h('th', { text: c, class: i ? 'rf-v' : '' })))); for (const r of rows) tb.append(h('tr', r.attrs || {}, r.cells.map((c, i) => h('td', { text: c, class: i ? 'rf-v' : '' })))); return tb; };
   const field = (ns, key, def, { choices = null, area = false, wide = false, unit = '' } = {}) => {
     const id = 'rf-' + ns + '-' + key, saved = store(ns + '.' + key);
-    const inp = choices ? h('select', { id, ['data-rf-' + ns]: key }, choices.map((c) => h('option', { value: c, text: t('rf.' + ns + '.' + key + '.' + c) }))) : area ? h('textarea', { id, ['data-rf-' + ns]: key, rows: 4, spellcheck: 'false' }) : h('input', { id, ['data-rf-' + ns]: key, type: 'text', inputmode: 'text', autocomplete: 'off', spellcheck: 'false' });
+    const inp = choices ? h('select', { id, class: 'field-cc', ['data-rf-' + ns]: key }, choices.map((c) => h('option', { value: c, text: t('rf.' + ns + '.' + key + '.' + c) }))) : area ? h('textarea', { id, class: 'field-cc', ['data-rf-' + ns]: key, rows: 4, spellcheck: 'false' }) : h('input', { id, class: 'field-cc', ['data-rf-' + ns]: key, type: 'text', inputmode: 'text', autocomplete: 'off', spellcheck: 'false' });
     inp.value = String(saved === undefined || saved === null ? def : saved); if (choices && !choices.includes(inp.value)) inp.value = String(def);
     inp.addEventListener('change', () => store(ns + '.' + key, inp.value));
     const label = h('label', { class: 'rf-f' + (wide || area ? ' rf-wide' : ''), for: id }, [h('span', { text: t('rf.' + ns + '.f.' + key) + (unit ? ' (' + unit + ')' : '') }), inp]);
@@ -187,7 +184,7 @@ export function mountPanel(root, host) {
   const drawRows = () => {
     chRows.replaceChildren(h('tr', {}, ['rf.ch.name', 'rf.ch.gain', 'rf.ch.nf', 'rf.ch.oip3', 'rf.ch.op1', ''].map((k) => h('th', { text: k ? t(k) : '' }))));
     stages.forEach((s, i) => {
-      const cell = (key) => { const inp = h('input', { type: 'text', value: s[key], 'data-rf-stage': i + '.' + key, 'aria-label': t('rf.ch.' + (key === 'oip3' ? 'oip3' : key === 'op1' ? 'op1' : key)) }); inp.addEventListener('change', () => { s[key] = inp.value; store('ch.stages', stages); }); return h('td', {}, [inp]); };
+      const cell = (key) => { const inp = h('input', { class: 'field-cc', type: 'text', value: s[key], 'data-rf-stage': i + '.' + key, 'aria-label': t('rf.ch.' + (key === 'oip3' ? 'oip3' : key === 'op1' ? 'op1' : key)) }); inp.addEventListener('change', () => { s[key] = inp.value; store('ch.stages', stages); }); return h('td', {}, [inp]); };
       const x = h('button', { type: 'button', class: 'rf-x', 'aria-label': t('rf.ch.remove'), 'data-rf-remove': String(i) }, [h('i', { class: 'bi bi-x-lg', 'aria-hidden': 'true' })]); x.addEventListener('click', () => { stages.splice(i, 1); store('ch.stages', stages); drawRows(); });
       chRows.append(h('tr', {}, [cell('name'), cell('gain'), cell('nf'), cell('oip3'), cell('op1'), h('td', {}, [x])]));
     });

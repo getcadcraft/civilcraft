@@ -61,11 +61,11 @@ export const CLIENTS = [
   { id: 'vscode', name: 'Visual Studio Code', kind: 'editor', format: 'json', key: 'servers', typed: true, unverified: true,
     dirs: { win32: '{appdata}/Code/User', darwin: '{home}/Library/Application Support/Code/User', linux: '{xdgConfig}/Code/User' },
     file: 'mcp.json', install: 'https://code.visualstudio.com' },
-  { id: 'codex', name: 'Codex CLI', kind: 'cli', format: 'toml', unverified: true,
+  { id: 'codex', name: 'OpenAI Codex CLI', kind: 'cli', format: 'toml', unverified: true,
     dirs: { win32: '{home}/.codex', darwin: '{home}/.codex', linux: '{home}/.codex' }, file: 'config.toml', cmd: 'codex', install: 'https://github.com/openai/codex' },
   { id: 'antigravity', name: 'Google Antigravity', kind: 'editor', format: 'json', key: 'mcpServers', unverified: true,
     dirs: { win32: '{home}/.gemini/config', darwin: '{home}/.gemini/config', linux: '{home}/.gemini/config' }, file: 'mcp_config.json', cmd: 'antigravity', install: 'https://antigravity.google' },
-  { id: 'gemini', name: 'Gemini CLI', kind: 'cli', format: 'json', key: 'mcpServers', unverified: true,
+  { id: 'gemini', name: 'Google Gemini CLI', kind: 'cli', format: 'json', key: 'mcpServers', unverified: true,
     dirs: { win32: '{home}/.gemini', darwin: '{home}/.gemini', linux: '{home}/.gemini' }, file: 'settings.json', cmd: 'gemini', install: 'https://github.com/google-gemini/gemini-cli' },
   // OpenCode (GH.20): its own shape, not mcpServers. Settings: ~/.config/opencode/opencode.json, or opencode.jsonc (comments allowed).
   // Written in the long-standing form mcp.<name> = {type:'local', command:[...], enabled:true}, which OpenCode 2 still reads; a file

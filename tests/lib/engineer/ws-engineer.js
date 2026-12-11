@@ -58,15 +58,15 @@ function renderPanel(host, box) {
   if (picked && picked.exportNotice) sec.append(el('p', { className: 'pc-note', dataset: { engNotice: 'generator' } }, el('strong', {}, EXPORT_NOTICE_TITLE), ' ' + EXPORT_NOTICE));
   box.append(el('p', { className: 'pc-props-sub' }, t('eng.ws.generators')), sec,
     el('div', { className: 'pc-actions' },
-      el('button', { type: 'button', className: 'pc-btn is-primary', disabled: !cat.length, onclick: () => addBody(host, S.pick), dataset: { engNew: '' } }, t('eng.ws.new')),
-      el('button', { type: 'button', className: 'pc-btn', onclick: () => openFile(host), dataset: { engOpen: '' } }, t('eng.ws.open')),
-      ...(cat.find((g) => g.id === S.pick && g.own) ? [el('button', { type: 'button', className: 'pc-btn', onclick: () => { GU.removeGenerator(S.pick); S.pick = ''; host.renderPanel(); }, dataset: { engRemove: '' } }, t('eng.ws.remove'))] : [])));
+      el('button', { type: 'button', className: 'pc-btn btn-plot btn-xs-cc is-primary', disabled: !cat.length, onclick: () => addBody(host, S.pick), dataset: { engNew: '' } }, t('eng.ws.new')),
+      el('button', { type: 'button', className: 'pc-btn btn-line btn-xs-cc', onclick: () => openFile(host), dataset: { engOpen: '' } }, t('eng.ws.open')),
+      ...(cat.find((g) => g.id === S.pick && g.own) ? [el('button', { type: 'button', className: 'pc-btn btn-line btn-xs-cc', onclick: () => { GU.removeGenerator(S.pick); S.pick = ''; host.renderPanel(); }, dataset: { engRemove: '' } }, t('eng.ws.remove'))] : [])));
   // 2. the bodies in this part
   const all = bodies(host);
   box.append(el('p', { className: 'pc-props-sub' }, t('eng.ws.in_part')));
   if (!all.length) box.append(el('p', { className: 'pc-note' }, t('eng.ws.none')));
   else box.append(el('ul', { className: 'pc-list', dataset: { engBodies: '' } }, ...all.map((g) => el('li', {},
-    el('button', { type: 'button', className: 'pc-btn' + (f && g.id === f.id ? ' is-primary' : ''), onclick: () => { S.sel = g.id; host.renderPanel(); }, dataset: { engBody: g.id } },
+    el('button', { type: 'button', className: 'pc-btn btn-line btn-xs-cc' + (f && g.id === f.id ? ' is-primary' : ''), 'aria-pressed': String(!!(f && g.id === f.id)), onclick: () => { S.sel = g.id; host.renderPanel(); }, dataset: { engBody: g.id } },
       g.name + (GU.isBusy(g.id) ? ' …' : !g.mesh ? ' ' + t('eng.ws.state.never') : ''))))));
   // 3. the selected body: the same panel the Design tree shows
   if (f) {

@@ -106,7 +106,7 @@ export class PlanView {
     const P = (layer) => { let p = byLayer.get(layer); if (!p) byLayer.set(layer, (p = new Path2D())); return p; };
     for (const it of sc.items) {
       if (it.kind === 'poly') {
-        const p = it.dashed ? (dashed.push({ layer: it.layer, pts: it.pts }), null) : P(it.layer);
+        const p = it.dashed ? (dashed.push({ layer: it.layer, pts: it.pts, closed: !!it.closed }), null) : P(it.layer);
         if (!p) continue;
         // 0.11 PERF.33: a closed line is made as a path of its own and added: closePath() on the layer's big path costs what the path already
         // holds (Chromium, measured: 10,788 closed contours of 141 points 14 s, added 0.16 s), the shape drawn is the same
@@ -192,7 +192,7 @@ export class PlanView {
       ctx.strokeStyle = this.colorOf(P.layerToken.get(d.layer));
       ctx.lineWidth = 1.4 / this.zoom;
       ctx.setLineDash([6 / this.zoom, 4 / this.zoom]);
-      ctx.beginPath(); d.pts.forEach((q, i) => (i ? ctx.lineTo(q.x - this.origin.x, q.y - this.origin.y) : ctx.moveTo(q.x - this.origin.x, q.y - this.origin.y))); ctx.stroke();
+      ctx.beginPath(); d.pts.forEach((q, i) => (i ? ctx.lineTo(q.x - this.origin.x, q.y - this.origin.y) : ctx.moveTo(q.x - this.origin.x, q.y - this.origin.y))); if (d.closed) ctx.closePath(); ctx.stroke();   // 0.13 FX.845: a closed line draws its closing side too
       ctx.setLineDash([]);
     }
     // points and labels in screen space

@@ -6,6 +6,7 @@
  * (sizes and volume), a 9 mm hole in an 8 mm body refused in words; flange 14 x 2 and stud 3 x 4, Add onto a plate joins it; snap clip 20 x 6 x 2 hook 1.5
  * (overhang, strain read-out 1.125 %, with catch a second piece, the slot); hinge 60 x 25 x 3, 5 knuckles, pin 3, clearance 0.3 printed in place
  * (print check 2 shells, smallest gap) and with a separate pin (3 shells); a parameter, Ctrl+Z, suppress, Save (version 8), open again; STL holds every piece.
+ * MW.187: cable clip, magnet pocket on a clicked face with its wall read-out and ring, honeycomb panel, open box, reload and edit from the history.
  *   PC_EXACT=0 node tools/partcraft-test/browser-hardware.mjs [--state <file>] [--out <dir>]
  */
 /**
@@ -78,7 +79,7 @@ try {
   const heads = await page.$$eval('.pc-tools [data-features-menu] .pc-menu-list *', (b) => b.map((x) => x.textContent.trim()));
   ok(heads.includes('Printed hardware'), 'the Features > More menu has the heading Printed hardware');
   const items = await page.$$eval('.pc-tools [data-features-menu] [data-cmd^="hardware-"]', (b) => b.map((x) => x.textContent.trim()));
-  ok(items.join() === 'Standoff,Snap clip,Hinge,Knob,Corner bracket,Wall hook', 'menu lists: ' + items.join(', '));
+  ok(items.join() === 'Standoff,Snap clip,Hinge,Knob,Corner bracket,Wall hook,Ball bearing,Spline shaft,Cable clip,Magnet pocket,Honeycomb panel,Open box,Pipe clamp,Folding handle', 'menu lists: ' + items.join(', '));
   await page.click('.pc-tools [data-features-menu] summary');
 
   // 1 + 2. standoff
@@ -483,6 +484,218 @@ try {
   ok((await bad()).length === 0 && (await pieces()).length === 1, 'Add onto a plate joins it: ' + (await pieces()).length + ' shell');
   await shot('mw93-5-plate');
 
+  {   // its own scope
+  let f, pcs;
+  // ---- 0.14 MW.138: ball bearing printed in one piece, spline shaft and hub
+  console.log('\n== MW.138 bearing and spline');
+  const lc138 = (A, i) => [A[i], -A[i + 2], A[i + 1]];   // world (y up) back to the feature's frame (z up)
+  const vol138 = async () => (await pieces()).reduce((a, q) => a + q.vol, 0);
+  const gap138 = async (rp, zc, dBall) => { const V0 = await verts(); let ring = 1e9, ball = 0; for (let i = 0; i < V0.length; i += 3) { const p = lc138(V0, i); const d = Math.hypot(p[0] - rp, p[1], p[2] - zc); if (d <= dBall / 2 + 0.02) ball = Math.max(ball, d); else ring = Math.min(ring, d); } return ring - ball; };
+  const ro138 = () => page.$eval('[data-props] [data-bearing-balls]', (e) => ({ balls: +e.dataset.bearingBalls, ball: +e.dataset.bearingBall, text: e.textContent })).catch(() => null);
+  const zcheck = () => pc(async () => { const P3 = await import('/assets/apps/partcraft/dev/print3d.js'); const m = window.partcraft.regen.mesh, pos = new Float32Array(m.positions.length); for (let i = 0; i < pos.length; i += 3) { pos[i] = m.positions[i]; pos[i + 1] = -m.positions[i + 2]; pos[i + 2] = m.positions[i + 1]; } const r = P3.printCheck({ positions: pos, indices: m.indices, colors: null }, {}); return { ok: r.ok, shells: r.shells, overhang: Math.round(r.overhangArea), area: Math.round(r.area), warn: r.warnings.map((w) => w.kind), problems: r.problems.map((p) => p.kind) }; });
+  await newPart(); await settle();
+  await cmd('hardware-bearing');
+  const Bg = await idAt(0); f = await feat(Bg);
+  ok(f.kind === 'bearing' && f.bore === 8 && f.od === 40 && f.width === 12 && f.clearance === 0.3 && (await bad()).length === 0, `Ball bearing added (${f.name}): bore ${f.bore}, outside ${f.od}, width ${f.width}`);
+  ok((await hasField(Bg, 'bore')) && (await hasField(Bg, 'od')) && (await hasField(Bg, 'balls')) && !(await hasField(Bg, 'knuckles')) && !(await hasField(Bg, 'size')), 'Properties shows only the bearing fields');
+  ok(/Sizes are typed\. There is no table of standard bearings or splines\./.test(await panelText()), 'the panel says sizes are typed');
+  pcs = await pieces();
+  let ro138v = await ro138();
+  ok(pcs.length === 9 && ro138v.balls === 7, `inner ring, outer ring and 7 balls: ${pcs.length} pieces; read-out: ${ro138v.text}`);
+  let g = await gap138(12, 6, 9.6);
+  ok(near(g, 0.3, 0.005), `measured gap round a ball ${g.toFixed(4)} = 0.3`);
+  await shot('mw138-1-bearing');
+  await pc(() => document.activeElement?.blur());
+  await page.keyboard.press('x'); await page.waitForTimeout(600);
+  const secText = await page.evaluate(() => document.body.innerText);
+  ok(/Section/i.test(secText), 'section view on (X)');
+  await shot('mw138-2-section');
+  await page.keyboard.press('x'); await page.waitForTimeout(300);
+  await setField(Bg, 'clearance', 0.5);
+  g = await gap138(12, 6, 9.6);
+  ok((await bad()).length === 0 && near(g, 0.5, 0.005), `clearance 0.5: measured gap ${g.toFixed(4)}`);
+  await setField(Bg, 'clearance', 0.3);
+  await setField(Bg, 'balls', 6);
+  pcs = await pieces(); ro138v = await ro138();
+  const angles = pcs.filter((q) => q.hi[0] - q.lo[0] < 10).map((q) => Math.atan2(-(q.lo[2] + q.hi[2]) / 2, (q.lo[0] + q.hi[0]) / 2) * 180 / Math.PI).sort((a, b) => a - b);
+  ok(pcs.length === 8 && ro138v.balls === 6 && angles.length === 6 && angles.slice(1).every((a, i) => near(a - angles[i], 60, 0.5)), `6 balls typed, evenly spaced: ${angles.map((a) => a.toFixed(1)).join(' ')}`);
+  await setField(Bg, 'balls', 0);
+  let chk3 = await zcheck();
+  ok(chk3.ok && chk3.shells === 9 && chk3.problems.length === 0, 'closed race, print check: ' + JSON.stringify(chk3));
+  await selectBy('closed', 'open');
+  ok((await bad()).length === 0 && /Open race: nothing holds the balls/.test(await panelText()), 'race Open: builds, the panel says what it gives up');
+  const open3 = await zcheck();
+  ok(open3.ok && open3.shells === 9 && open3.overhang < chk3.overhang * 0.6, `open race, print check: ${JSON.stringify(open3)} (closed had ${chk3.overhang} mm2 overhang)`);
+  await shot('mw138-3-open');
+  await selectBy('closed', 'closed');
+  const stl = await pc(async () => { const E = await import('/assets/apps/partcraft/dev/export.js'); const buf = E.stlBinary(window.partcraft.regen.mesh, 'bearing'); const u = buf.buffer ? buf : new Uint8Array(buf); const dv = new DataView(u.buffer, u.byteOffset, u.byteLength); const n = dv.getUint32(80, true); const ids = new Map(), par = []; const find = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; }; const edges = new Map();
+    for (let t = 0; t < n; t++) { const v = []; for (let k = 0; k < 3; k++) { const o = 84 + t * 50 + 12 + k * 12; const key = dv.getFloat32(o, true) + ',' + dv.getFloat32(o + 4, true) + ',' + dv.getFloat32(o + 8, true); if (!ids.has(key)) { ids.set(key, par.length); par.push(par.length); } v.push(ids.get(key)); } par[find(v[0])] = find(v[1]); par[find(v[1])] = find(v[2]); for (let k = 0; k < 3; k++) { const a = v[k], b = v[(k + 1) % 3], key = Math.min(a, b) + '_' + Math.max(a, b); edges.set(key, (edges.get(key) || 0) + (a < b ? 1 : -1)); } }
+    return { tris: n, shells: new Set(par.map((_, i) => find(i))).size, open: [...edges.values()].filter((x) => x !== 0).length }; });
+  ok(stl.shells === 9 && stl.open === 0, `STL export: ${stl.tris} triangles, ${stl.shells} closed shells (unmatched edges ${stl.open})`);
+  await setField(Bg, 'od', 14);
+  const wm = (await bad()).join();
+  ok(/ring wall left beside the groove is 0\.3 mm, under the least wall of 1\.2 mm/.test(wm) && /ring wall left beside the groove/.test(await page.evaluate(() => document.body.innerText)), 'outside 14 with bore 8 is refused with the wall message, on the page: ' + wm);
+  await shot('mw138-4-refused');
+  await setField(Bg, 'od', 40);
+  ok((await bad()).length === 0, 'outside 40 again builds');
+  const bsaved = await pc(async () => (await import('/assets/apps/partcraft/dev/part.js')).toJSON(window.partcraft.part));
+  const bvol = await vol138();
+  const bver = JSON.parse(bsaved).version;
+  ok(bver >= 11, 'a part with a bearing is saved as file version ' + bver);
+
+  // spline
+  await newPart(); await settle();
+  await cmd('hardware-spline');
+  const Sp = await idAt(0); f = await feat(Sp);
+  ok(f.kind === 'spline' && f.root === 10 && f.teeth === 8 && f.toothH === 1.5 && f.length === 20 && f.clearance === 0.2 && f.piece === 'both' && (await bad()).length === 0, `Spline shaft added (${f.name}): root 10, 8 teeth, 1.5 high, 20 long, both, 0.2`);
+  pcs = await pieces();
+  ok(pcs.length === 2 && pcs[1].lo[0] > pcs[0].hi[0], `a shaft and a hub side by side: ${pcs.length} pieces, ${(pcs[1].lo[0] - pcs[0].hi[0]).toFixed(3)} apart`);
+  ok(/Sizes are typed\. There is no table/.test(await panelText()), 'the panel says sizes are typed');
+  const V5 = await verts(), mid = Math.PI / 8;
+  const radAt = (cx, ang) => { let m = 0; for (let i = 0; i < V5.length; i += 3) { const p = lc138(V5, i); const x = p[0] - cx, r = Math.hypot(x, p[1]); if (near(p[2], 0, 1e-4) && r < 8 && near(Math.atan2(p[1], x), ang, 1e-3)) m = Math.max(m, r); } return m; };
+  const tip = [radAt(0, 0), radAt(26.5, 0)], rootR = [radAt(0, mid), radAt(26.5, mid)];
+  ok(near(tip[1] - tip[0], 0.2, 1e-3) && near(rootR[1] - rootR[0], 0.2, 1e-3), `hole larger per side: tip ${tip.map((v) => v.toFixed(4))}, root ${rootR.map((v) => v.toFixed(4))}`);
+  const chk5 = await zcheck();
+  ok(chk5.ok && chk5.shells === 2 && chk5.problems.length === 0, 'spline print check: ' + JSON.stringify(chk5));
+  await shot('mw138-5-spline');
+  await selectBy('both', 'shaft');
+  ok((await pieces()).length === 1 && !(await hasField(Sp, 'hubOd')), 'Shaft alone: one piece, the hub fields are gone');
+  await selectBy('both', 'both');
+  const ssaved = await pc(async () => (await import('/assets/apps/partcraft/dev/part.js')).toJSON(window.partcraft.part));
+  const svol = await vol138();
+
+  // 7. save, reload the page, open again; an old part with other hardware kinds is unchanged
+  const oldPart = await pc(async () => {
+    const P = await import('/assets/apps/partcraft/dev/part.js'); const part = P.newPart('Old');
+    P.addFeature(part, 'hardware', { kind: 'standoff' }); P.addFeature(part, 'hardware', { kind: 'hinge', at: [0, 60] });
+    const o = JSON.parse(P.toJSON(part));
+    for (const ft of o.features) for (const k of ['od', 'balls', 'ball', 'race', 'chamfer', 'root', 'teeth', 'toothH', 'toothW', 'entry', 'piece', 'hubOd', 'hubLen']) delete ft[k];
+    return JSON.stringify(o);
+  });
+  await h.open();
+  await pc((t) => window.partcraft.openText(t, 'bearing.partcraft.json'), bsaved); await settle();
+  ok((await pieces()).length === 9 && (await bad()).length === 0 && near(await vol138(), bvol, 1e-3), 'after a page reload the saved bearing opens the same: 9 pieces');
+  await pc((t) => window.partcraft.openText(t, 'spline.partcraft.json'), ssaved); await settle();
+  ok((await pieces()).length === 2 && near(await vol138(), svol, 1e-3), 'the saved spline opens the same: 2 pieces');
+  await pc((t) => window.partcraft.openText(t, 'old.partcraft.json'), oldPart); await settle();
+  const oldVol = await vol138();
+  const wantOld = (8 ** 2 * Math.sqrt(3) / 2) * 12 - Math.PI / 4 * 2.5 ** 2 * 12;
+  const oldPcs = await pieces();
+  ok((await bad()).length === 0 && oldPcs.length === 3 && oldPcs.some((q) => near(q.vol / wantOld, 1, 0.005)), `an older file with a standoff and a hinge: ${oldPcs.length} pieces, standoff volume as before (total ${oldVol.toFixed(1)})`);
+
+  }
+
+  // ---------------------------------------------------------------- 0.14 MW.187: cable clip, magnet pocket, honeycomb panel, open box
+  {
+    console.log('\n== MW.187 cable clip, magnet pocket, honeycomb panel, open box');
+    const data = (sel) => page.$eval(`[data-props] [${sel}]`, (n) => ({ ...n.dataset, text: n.textContent.trim(), color: getComputedStyle(n).color }));
+    const volume = () => pc(() => window.partcraft.regen.stats.volume);
+    const save = () => pc(async () => (await import('/assets/apps/partcraft/dev/part.js')).toJSON(window.partcraft.part));
+    const ring = () => pc(() => { const o = window.partcraft.view.overlays.get('pocket-ring'); return o ? o.material.color.getHex() : null; });
+    const saved = {};
+
+    // the reload above can bring up the offer to recover autosaved work, which covers the toolbar
+    const noRecover = async () => { await page.waitForTimeout(600); await pc(() => document.querySelector('dialog[data-autosave-dialog]')?.close()); };
+    await noRecover();
+
+    // 1. cable clip
+    await newPart(); await settle();
+    await cmd('hardware-cableclip');
+    const C = await idAt(0);
+    await setField(C, 'count', 3);
+    let d = await data('data-cableclip-mouth'), f = await feat(C);
+    pcs = await pieces();
+    ok(f.kind === 'cableclip' && f.cable === 5 && f.count === 3 && f.baseStyle === 'screw' && (await bad()).length === 0 && pcs.length === 1, `Cable clip 5, 3 side by side, screw tab: one piece, ${(pcs[0].hi[0] - pcs[0].lo[0]).toFixed(2)} long`);
+    ok(/Mouth 3\.5 mm wide for a 5 mm cable/.test(d.text) && /not been worked out or tested/.test(await panelText()), 'read-out: ' + d.text);
+    const cv = await verts(); let holeN = 0; for (let i = 0; i < cv.length; i += 3) if (near(Math.hypot(cv[i] - 13.3, cv[i + 2]), 1.7, 1e-3)) holeN++;
+    ok(holeN > 20, `the screw tab has a 3.4 hole (${holeN} vertices on its circle)`);
+    await shot('mw187-1-cableclip');
+    await selectBy('flat', 'flat');
+    ok(!(await hasField(C, 'hole')) && (await bad()).length === 0, 'Flat base: no screw hole field');
+    await selectBy('flat', 'screw');
+    saved.cableclip = [await save(), await volume(), 'count'];
+
+    // 2. magnet pocket on the face of a 5 mm plate, the face picked with the mouse
+    const plate = await pc(async () => {
+      const P = await import('/assets/apps/partcraft/dev/part.js'), S = await import('/assets/apps/partcraft/dev/sketch.js');
+      const part = P.newPart('Plate'); const s = S.newSketch(); S.addRect(s, [-20, -20], [20, 20]);
+      const sk = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: s });
+      P.addFeature(part, 'extrude', { sketch: sk.id, depth: 5 });
+      return P.toJSON(part);
+    });
+    await pc((t) => window.partcraft.openText(t, 'plate.partcraft.json'), plate); await settle();
+    await pc(() => window.partcraft.view.fit()); await page.waitForTimeout(400);
+    const [px, py] = await toPage([4, 5, 3]);
+    await page.mouse.click(px, py); await page.waitForTimeout(250);
+    await cmd('hardware-magnetpocket');
+    const Mg = await idAt(-1), Ex = await idAt(1);
+    f = await feat(Mg);
+    ok(f.kind === 'magnetpocket' && f.op === 'cut' && f.plane.kind === 'face' && (await bad()).length === 0, `Magnet pocket on the clicked face: ${JSON.stringify(f.plane)} at ${f.at}`);
+    d = await data('data-pocket-state');
+    ok(d.pocketState === 'ok' && near(+d.pocketUnder, 1.4, 1e-3) && /Enough wall: 1\.4 mm left under/.test(d.text) && (await ring()) === 0x2e8b57, `6 x 3 on 5 mm: ${d.text} (green ring)`);
+    ok(near(40 * 40 * 5 - (await volume()), Math.PI / 4 * (6.1 ** 2 * 3 + 3.6 ** 2 * 0.6), 0.5), 'the pocket 6.1 x 3 and the well 3.6 x 0.6 are cut');
+    const ops = await page.$$eval('[data-props] select', (l) => l.map((x) => [...x.options].map((o) => o.value).join()).filter((x) => x === 'cut').length);
+    ok(ops === 1, 'Operation offers Cut only');
+    await shot('mw187-2-pocket-ok');
+    const okColor = d.color;
+    await setField(Mg, 'magnetH', 3.5); d = await data('data-pocket-state');
+    ok(d.pocketState === 'thin' && near(+d.pocketUnder, 0.9, 1e-3) && /^Thin:/.test(d.text) && d.color !== okColor && (await ring()) === 0xe08a00, `height 3.5: ${d.text} (amber)`);
+    await shot('mw187-3-pocket-thin');
+    await setField(Mg, 'magnetH', 4.5); d = await data('data-pocket-state');
+    ok(d.pocketState === 'through' && /^Breaks through:/.test(d.text) && (await ring()) === 0xd02a2a, `height 4.5 on 5 mm (5.1 deep): ${d.text} (red)`);
+    await setProps(Ex, { depth: 4 }); await settle(); d = await data('data-pocket-state');
+    ok(d.pocketState === 'through', 'on a 4 mm plate: ' + d.text);
+    await shot('mw187-4-pocket-through');
+    await setField(Mg, 'magnetH', 3); d = await data('data-pocket-state');
+    ok(d.pocketState === 'thin' && near(+d.pocketUnder, 0.4, 1e-3), '4 mm plate, height 3: ' + d.text);
+    await setProps(Ex, { depth: 5 }); await settle(); await setField(Mg, 'magnetH', 3);
+    saved.magnetpocket = [await save(), await volume(), 'magnetD'];
+    await newPart(); await settle();
+    ok((await ring()) === null, 'the ring goes away with the pocket');
+
+    // 3. honeycomb panel
+    await cmd('hardware-honeypanel');
+    const Hp = await idAt(0); f = await feat(Hp);
+    d = await data('data-honey-cells');
+    const A = Math.sqrt(3) / 2 * 64;
+    ok(f.length === 120 && f.width === 80 && f.thick === 6 && f.cell === 8 && f.cellWall === 1.2 && f.rim === 3 && d.honeyCells === '103' && near(await volume(), 57600 - 103 * A * 6, 1), `120 x 80 x 6: ${d.text}`);
+    await shot('mw187-5-honey');
+    await setField(Hp, 'skin', 0.8);
+    ok((await bad()).length === 0 && near(await volume(), 57600 - 103 * A * 5.2, 1), 'Skin 0.8 closes one side: volume ' + (await volume()).toFixed(1));
+    await selectBy('30', '30'); d = await data('data-honey-cells');
+    ok((await feat(Hp)).cellTurn === 30 && (await bad()).length === 0, 'Cell turn 30: ' + d.text);
+    await selectBy('30', '0');
+    saved.honeypanel = [await save(), await volume(), 'cell'];
+
+    // 4. open box
+    await newPart(); await settle();
+    await cmd('hardware-openbox');
+    const Ob = await idAt(0);
+    await setField(Ob, 'radius', 6);
+    const area = (l, w, r) => l * w - (4 - Math.PI) * r * r;
+    f = await feat(Ob);
+    ok(f.length === 80 && f.width === 60 && f.height === 40 && f.wall === 2 && f.radius === 6 && near((await volume()) / (area(80, 60, 6) * 40 - area(76, 56, 4) * 38), 1, 0.005), 'Open box 80 x 60 x 40, wall 2, radius 6: walls and a bottom, ' + (await data('data-openbox-radius')).text);
+    await shot('mw187-6-openbox');
+    await setField(Ob, 'length', 120); f = await feat(Ob);
+    ok(f.wall === 2 && f.radius === 6 && near((await volume()) / (area(120, 60, 6) * 40 - area(116, 56, 4) * 38), 1, 0.005), 'length 120: wall and radius still 2 and 6');
+    await setField(Ob, 'bottom', 0);
+    ok(near((await volume()) / ((area(120, 60, 6) - area(116, 56, 4)) * 40), 1, 0.005), 'bottom 0: no bottom');
+    await shot('mw187-7-nobottom');
+    await setField(Ob, 'radius', 100);
+    ok(/limited to half the shorter side: 30 mm/.test(await panelText()) && (await bad()).length === 0, 'radius 100: limited to 30 with a note');
+    await setField(Ob, 'radius', 6);
+    saved.openbox = [await save(), await volume(), 'wall'];
+
+    // 5. reload, open each again and edit it from the history
+    await h.open(); await noRecover();
+    for (const [k, [text, vol, key]] of Object.entries(saved)) {
+      await pc((t) => window.partcraft.openText(t, 'p.partcraft.json'), text); await settle();
+      const id = await idAt(-1), name = (await feat(id)).name;
+      const same = (await bad()).length === 0 && near((await volume()) / vol, 1, 1e-6) && (await feat(id)).kind === k;
+      await page.locator('.pc-node', { hasText: name }).first().click(); await page.waitForTimeout(250);
+      ok(same && (await hasField(id, key)), `${k}: after a page reload the saved file (version ${JSON.parse(text).version}) opens the same, and a click on ${name} in the history shows its fields`);
+    }
+  }
   const errs = h.problems.filter((x) => !/429/.test(x));
   ok(errs.length === 0, 'no console errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ' (429 lines from the Library excused)'));
 } catch (e) { await h.failed(e); }

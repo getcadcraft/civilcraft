@@ -49,7 +49,8 @@ async function fresh() {
   await ctx.addInitScript(() => { try { localStorage.setItem('cc-autofocus', 'off'); } catch (e) { /* private window */ } });   // tests-10: the side panel folds to one open section (shell, 2026-11-09); a page test clicks any section, so folding is off
   await ctx.addCookies([{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
   page = await ctx.newPage();
-  page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
+  // FX.933: every page test shares 127.0.0.1's rate limit: a 429 on the background hardware report or Library connect is not the page's fault (as browser-bundle.mjs)
+  page.on('console', (m) => { if (m.type() === 'error' && !(/status of 429/.test(m.text()) && /\/api\/(v1\/hardware|library\/connect-auto)/.test(m.location().url || ''))) problems.push('console: ' + m.text()); });
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
   await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'networkidle' });
   await page.evaluate(() => { try { localStorage.setItem('bimcraft.model.units', 'mm'); } catch (e) { /* none */ } });
@@ -244,7 +245,7 @@ try {
     await page.waitForSelector('[data-sh-legend]:not([hidden])');
     await page.click('[data-sh-save]');
     await page.waitForSelector('[data-pb-sheet]', { timeout: 8000 });
-    await page.click('[data-pb-sheet]');
+    await page.click('[data-pb-sheet]:has-text("New sheet")');   // the sheet just saved, not the plan sheet made earlier (A-101 sorts first)
     await page.waitForSelector('[data-sh-dialog][open]');
     await page.waitForTimeout(600);
     ok(/Wall systems/.test(await page.inputValue('[data-sh-legend]')) && /Brick wall/.test(await page.inputValue('[data-sh-legend]')), 'the legend is saved with the sheet in the IFC and comes back when it is reopened');

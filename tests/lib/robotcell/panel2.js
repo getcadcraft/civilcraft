@@ -18,6 +18,7 @@ function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) { if (k === 'className') n.className = v; else if (k.startsWith('on')) n[k] = v; else if (v !== false && v !== null && v !== undefined) n.setAttribute(k, v === true ? '' : String(v)); }
   for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c);
+  if (tag === 'select' || tag === 'textarea' || (tag === 'input' && !/^(checkbox|radio|range|file|color|hidden|button|submit)$/.test(n.type))) n.classList.add('field-cc');
   return n;
 }
 const f3 = (v) => (Number.isFinite(v) ? String(+v.toFixed(3)) : '');
@@ -28,7 +29,7 @@ export function mountExtras(root, { api, t, download = () => {}, studio = null }
   const fold = (id, ...kids) => el('details', { 'data-robotcell-sec': id }, el('summary', {}, el('span', {}, t('robotcell.sec.' + id)), el('i', { className: 'bi bi-chevron-right', 'aria-hidden': 'true' })), ...kids);
   const note = (key, cls = '') => el('p', { className: 'robotcell-note ' + cls }, t(key));
   // i18n-ignore: CSS class names of the icon font
-  const btn = (id, label, onclick, icon) => el('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary', 'data-robotcell-act': id, onclick }, icon ? el('i', { className: 'bi bi-' + icon + ' me-1', 'aria-hidden': 'true' }) : null, label);
+  const btn = (id, label, onclick, icon) => el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-robotcell-act': id, onclick }, icon ? el('i', { className: 'bi bi-' + icon + ' me-1', 'aria-hidden': 'true' }) : null, label);
   const field = (id, key, value, type = 'number', cls = 'robotcell-num') => { const i = el('input', { type, step: 'any', value, className: cls, 'aria-label': t(key), 'data-robotcell2-in': id }); return [el('label', { className: 'robotcell-note' }, t(key)), i]; };
   const inputs = {};
   const F = (id, key, value, type, cls) => { const [l, i] = field(id, key, value, type, cls); inputs[id] = i; return el('span', { className: 'd-inline-flex align-items-center gap-1' }, l, i); };
@@ -93,7 +94,7 @@ export function mountExtras(root, { api, t, download = () => {}, studio = null }
   }
   const picker = el('input', { type: 'file', multiple: true, webkitdirectory: true, 'data-robotcell2-in': 'pkg-files', onchange: async (e) => {
     const m = new Map(); for (const f of e.target.files) m.set(f.webkitRelativePath || f.name, /\.(urdf|xacro|xml|yaml|yml|obj)$/i.test(f.name) ? await f.text() : new Uint8Array(await f.arrayBuffer())); loadFolder(m); } });
-  const pkgFold = fold('pkg', note('robotcell.pkg.help'), el('div', { className: 'robotcell-row' }, el('label', { className: 'btn btn-sm btn-outline-secondary mb-0' }, el('i', { className: 'bi bi-folder2-open me-1', 'aria-hidden': 'true' }), t('robotcell.pkg.open'), picker)), pkgOut, note('robotcell.pkg.limits'));
+  const pkgFold = fold('pkg', note('robotcell.pkg.help'), el('div', { className: 'robotcell-row' }, el('label', { className: 'btn-line btn-xs-cc mb-0' }, el('i', { className: 'bi bi-folder2-open me-1', 'aria-hidden': 'true' }), t('robotcell.pkg.open'), picker)), pkgOut, note('robotcell.pkg.limits'));
 
   // ---- welding and painting -------------------------------------------------------------------------------------------------------------------------
   const procOut = out('process-result'), pic = el('canvas', { width: 240, height: 160, className: 'robotcell-pic', 'data-robotcell2': 'paint-pic', role: 'img', 'aria-label': t('robotcell.proc.pic') });

@@ -66,7 +66,7 @@ function mapImports(slug, dir) {
   for (const f of ['imports.json', 'manifest.json']) { try { const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); imports = j.imports || j; break; } catch { /* next */ } }
   const map = {};
   for (const [spec, url] of Object.entries(imports || {})) {
-    const m = /^\/assets\/vendor\/([^/]+)\/current\/(.+)$/.exec(String(url));
+    const m = /^\/assets\/vendor\/([^/]+)\/(?:current|\d[^/]*)\/(.+)$/.exec(String(url));
     const dirOf = m && vendorDir(m[1]);
     if (dirOf && fs.existsSync(path.join(dirOf, m[2]))) map[spec] = pathToFileURL(path.join(dirOf, m[2])).href;
   }

@@ -55,6 +55,27 @@ export const DEFAULTS = Object.freeze({
 });
 const LOCK_PREFIX = 'cc-autosave:';
 
+/** The person's Autosave interval (Settings, Global): seconds after the last change, and at most this long between the first unsaved change
+ *  and its copy. Kept in the shared entry cc-settings-global as asDelay / asMax (whole seconds). Returns {delay, maxWait} in ms, or null when
+ *  nothing valid is stored. Limits: 1 s to 10 min; the longest wait is never shorter than the delay. */
+export const INTERVAL_KEY = 'cc-settings-global';
+export const INTERVAL_LIMITS = Object.freeze({ min: 1, max: 600 });
+export function clampSeconds(n, fallback) {
+  const v = Math.round(Number(n));
+  if (!Number.isFinite(v)) return fallback;
+  return Math.min(INTERVAL_LIMITS.max, Math.max(INTERVAL_LIMITS.min, v));
+}
+export function readInterval(storage = globalThis.localStorage) {
+  let g = null;
+  try { g = JSON.parse(storage.getItem(INTERVAL_KEY) || 'null'); } catch { return null; }
+  if (!g || typeof g !== 'object') return null;
+  const has = (k) => typeof g[k] === 'number' && Number.isFinite(g[k]);
+  if (!has('asDelay') && !has('asMax')) return null;
+  const delay = has('asDelay') ? clampSeconds(g.asDelay, DEFAULTS.delay / 1000) : DEFAULTS.delay / 1000;
+  const maxWait = Math.max(delay, has('asMax') ? clampSeconds(g.asMax, DEFAULTS.maxWait / 1000) : DEFAULTS.maxWait / 1000);
+  return { delay: delay * 1000, maxWait: maxWait * 1000 };
+}
+
 export function newId() {
   const c = globalThis.crypto;
   if (c && typeof c.randomUUID === 'function') return c.randomUUID();
@@ -211,7 +232,21 @@ export class Autosave {
       try { this.store = idbStore(); } catch { this.store = memoryStore(); this.warn('unavailable'); }
     }
     this.started = false;
+    // The Settings value applies unless the page passed its own time (tests, a special caller) or the storage cannot be read.
+    this.followSetting = o.followSetting !== false && typeof o.delay !== 'number' && typeof o.maxWait !== 'number' && !(o.options && ('delay' in o.options || 'maxWait' in o.options));
+    if (this.followSetting) this.applySetting();
     if (o.start !== false) this.start();
+  }
+
+  /** Read the Autosave interval setting now; copies waiting on a timer are timed again, so a change takes effect at once. */
+  applySetting() {
+    let v = null;
+    try { v = readInterval(); } catch { v = null; }
+    const delay = v ? v.delay : DEFAULTS.delay, maxWait = v ? v.maxWait : DEFAULTS.maxWait;
+    if (delay === this.opts.delay && maxWait === this.opts.maxWait) return false;
+    this.opts.delay = delay; this.opts.maxWait = maxWait;
+    for (const d of this.docs.values()) d.retime();
+    return true;
   }
 
   /** Hold this session's lock (or start the heartbeat) and flush on hide. Idempotent. */
@@ -230,6 +265,11 @@ export class Autosave {
       beat();
       this.beatTimer = this.timers.setInterval(beat, this.opts.beat);
     }
+    if (this.followSetting && globalThis.addEventListener) {
+      this.onSetting = (e) => { if (!e || e.type !== 'storage' || e.key === null || e.key === INTERVAL_KEY) this.applySetting(); };
+      globalThis.addEventListener('storage', this.onSetting);          // another tab or app changed it
+      globalThis.addEventListener('cc-autosave-setting', this.onSetting);   // this page's Settings dialog did
+    }
     if (typeof document !== 'undefined' && document.addEventListener) {
       this.onHide = () => { if (document.visibilityState === 'hidden') this.flush(); };
       this.onPageHide = () => { this.flush(); };
@@ -240,6 +280,7 @@ export class Autosave {
 
   /** Stop: release the lock / heartbeat (the copies stay, and become recoverable). Tests and teardown. */
   async stop() {
+    if (this.onSetting && globalThis.removeEventListener) { globalThis.removeEventListener('storage', this.onSetting); globalThis.removeEventListener('cc-autosave-setting', this.onSetting); this.onSetting = null; }
     for (const d of this.docs.values()) d.cancel();
     if (this.beatTimer) this.timers.clearInterval(this.beatTimer);
     if (this.releaseLock) this.releaseLock();
@@ -325,18 +366,35 @@ export class Autosave {
    * closes: {recovered, discarded, kept}. No orphans → resolves at once without a dialog.
    * @param {{onRecover: Function, list?: object[], appName?: string}} o
    */
+  /**
+   * The person has started working: an edit was made (AutosaveDoc.changed calls this; the owner, 2026-12-08: "should auto disappear/hide
+   * after new drawing starts"). The page is told once (window event `cc-work-started`; the tour offer leaves on it). A "Recover your work?"
+   * list that is still open closes, the same as "Not now": the copies stay and are offered again next time. Not while one of its copies is
+   * being recovered, nor in the moment after (the app's first write of a recovered drawing is not the person's edit).
+   */
+  workStarted() {
+    if (!this.worked) {
+      this.worked = true;
+      try { if (typeof globalThis.dispatchEvent === 'function' && typeof globalThis.CustomEvent === 'function') globalThis.dispatchEvent(new globalThis.CustomEvent('cc-work-started', { detail: { app: this.app } })); } catch { /* nothing to tell */ }
+    }
+    const o = this.offering;
+    if (!o || !o.dlg.isShown() || o.busy > 0 || this.now() < o.quietUntil) return;
+    o.dlg.closeCard();
+  }
+
   async offer(o = {}) {
     const list = o.list || await this.orphans();
     const result = { recovered: 0, discarded: 0, kept: list.length };
     if (!list.length || typeof document === 'undefined') return result;
     const appName = o.appName || (document.querySelector('[data-app-settings]') || { getAttribute: () => null }).getAttribute('data-app-name') || this.app;
     return new Promise((resolve) => {
-      const dlg = recoverDialog(this, list, appName, o.onRecover, result, () => { result.kept = rowsLeft(); resolve(result); });
+      const dlg = recoverDialog(this, list, appName, o.onRecover, result, () => { this.offering = null; result.kept = rowsLeft(); resolve(result); });
       const rowsLeft = () => dlg.querySelectorAll('[data-autosave-row]').length;
+      this.offering = { dlg, busy: 0, quietUntil: 0 };   // workStarted() reads it
       document.body.appendChild(dlg);
-      dlg.showModal();
-      const first = dlg.querySelector('[data-autosave-recover]');
-      if (first) first.focus();
+      // The list is a card at the corner that does not block the page, in every app (the owner, 2026-12-08): the person can start a drawing or
+      // open a file while it is up, and it leaves at the first edit. It is a plain panel, NOT a <dialog>: the apps hold their keys back while
+      // any dialog[open] is in the page, so a dialog here, even one that does not block, would stop keyboard drawing. It takes no focus.
     });
   }
 }
@@ -437,12 +495,20 @@ export class AutosaveDoc {
   /** Call after every edit. */
   changed() {
     if (this.closed) return;
+    this.owner.workStarted();
     this.dirty = true;
     this.rev++;
     const t = this.owner.now();
     if (this.firstDirty === null) this.firstDirty = t;
     const wait = Math.max(0, Math.min(this.owner.opts.delay, this.firstDirty + this.owner.opts.maxWait - t));
     this.schedule(wait);
+  }
+
+  /** The interval setting changed: time a copy that is waiting again, counted from the first unsaved change. */
+  retime() {
+    if (!this.dirty || this.closed || !this.timer || this.saving) return;
+    const o = this.owner, t = o.now();
+    this.schedule(Math.max(0, Math.min(o.opts.delay, (this.firstDirty ?? t) + o.opts.maxWait - t)));
   }
 
   schedule(ms) {
@@ -609,21 +675,24 @@ function recoverDialog(self, list, appName, onRecover, result, done) {
     return n;
   };
   const icon = (n) => el('i', { class: 'bi ' + n, 'aria-hidden': 'true' });
-  const dlg = el('dialog', { class: 'shell-settings shell-recover', 'data-autosave-dialog': true, 'aria-labelledby': 'shell-recover-h' });
+  const dlg = el('div', { class: 'shell-settings shell-recover shell-recover-float', role: 'region', 'data-autosave-dialog': true, 'aria-labelledby': 'shell-recover-h' });
   const ul = el('ul', { class: 'shell-recover-list' });
-  const close = () => { if (dlg.open) dlg.close(); };
+  let shown = true;   // from the moment it is made until it is closed (offer() puts it in the page at once)
+  const close = () => { if (!shown) return; shown = false; dlg.remove(); done(); };
+  dlg.isShown = () => shown; dlg.closeCard = close;   // Autosave.workStarted() closes it at the first edit
   const rowsLeft = () => ul.querySelectorAll('[data-autosave-row]').length;
   const maybeDone = () => { if (!rowsLeft()) close(); };
   for (const rec of list) {
     const msg = el('p', { class: 'shell-recover-msg', role: 'status' });
-    const rb = el('button', { type: 'button', class: 'btn-plot btn-sm-cc', 'data-autosave-recover': rec.key }, icon('bi-arrow-counterclockwise'), ' ' + T('shell.autosave.recover'));
-    const db = el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-autosave-discard': rec.key }, T('shell.autosave.discard'));
+    const rb = el('button', { type: 'button', class: 'btn-plot btn-sm-cc btn-xs-cc', 'data-autosave-recover': rec.key }, icon('bi-arrow-counterclockwise'), ' ' + T('shell.autosave.recover'));
+    const db = el('button', { type: 'button', class: 'btn-line btn-sm-cc btn-xs-cc btn-danger', 'data-autosave-discard': rec.key }, T('shell.autosave.discard'));
     const li = el('li', { class: 'shell-recover-row', 'data-autosave-row': rec.key },
       el('div', { class: 'shell-recover-what' },
         el('strong', {}, rec.name || T('shell.autosave.untitled')),
         el('span', { class: 'shell-recover-meta' }, T('shell.autosave.meta', { when: whenText(rec.savedAt, self.now(), locale), size: sizeText(rec.size || 0, locale) }))),
       el('div', { class: 'shell-btns' }, rb, db), msg);
     rb.addEventListener('click', async () => {
+      const off = self.offering; if (off) off.busy++;
       rb.disabled = db.disabled = true;
       msg.textContent = T('shell.autosave.opening');
       try {
@@ -637,6 +706,8 @@ function recoverDialog(self, list, appName, onRecover, result, done) {
       } catch (e) {
         msg.textContent = T('shell.autosave.failed', { reason: (e && e.message) || String(e) });
         rb.disabled = db.disabled = false;
+      } finally {
+        if (off) { off.busy--; off.quietUntil = self.now() + 1500; }
       }
     });
     db.addEventListener('click', async () => {
@@ -647,7 +718,7 @@ function recoverDialog(self, list, appName, onRecover, result, done) {
     });
     ul.append(li);
   }
-  const discardAll = el('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-autosave-discard-all': true }, T('shell.autosave.discard_all'));
+  const discardAll = el('button', { type: 'button', class: 'btn-line btn-sm-cc btn-xs-cc btn-danger', 'data-autosave-discard-all': true }, T('shell.autosave.discard_all'));
   discardAll.addEventListener('click', async () => {
     for (const li of [...ul.querySelectorAll('[data-autosave-row]')]) {
       await self.discard(li.getAttribute('data-autosave-row')).catch(() => {});
@@ -656,7 +727,7 @@ function recoverDialog(self, list, appName, onRecover, result, done) {
     }
     close();
   });
-  const later = el('button', { type: 'button', class: 'btn-plot btn-sm-cc', 'data-autosave-later': true }, T('shell.autosave.later'));
+  const later = el('button', { type: 'button', class: 'btn-plot btn-sm-cc btn-xs-cc', 'data-autosave-later': true }, T('shell.autosave.later'));
   later.addEventListener('click', close);
   const x = el('button', { type: 'button', class: 'shell-x', 'aria-label': T('shell.settings.close') }, icon('bi-x-lg'));
   x.addEventListener('click', close);
@@ -669,7 +740,6 @@ function recoverDialog(self, list, appName, onRecover, result, done) {
     el('div', { class: 'shell-dlg-foot' }, discardAll, later)));
   // The apps listen for keys on the window (command lines, shortcuts): stop them at the dialog's edge.
   for (const t of ['keydown', 'keyup', 'wheel']) dlg.addEventListener(t, (e) => { if (!(t === 'keydown' && e.key === 'Escape')) e.stopPropagation(); });
-  dlg.addEventListener('close', () => { dlg.remove(); done(); });
   return dlg;
 }
 

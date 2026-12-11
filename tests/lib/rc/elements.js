@@ -31,7 +31,10 @@
  * layer, an anchorage length past each corner — DetailCraft's starting rule, not a code clause (said in the check list as a note).
  */
 import { develop, hookDevelop, lap as lapLen, roundUp, fctm, ACI, EC2 } from './anchorage.js';
+import { cleanLapPlan, lapShare, planRun, lapMarks } from './laps.js';   // 0.14 MW.501
 import { bend, hookTail, outDims, cutLength, closedTie } from './bars.js';
+import { cleanRule, setOut } from './setout.js';   // 0.14 MW.586
+import { cleanMeshLayers, layMesh, assignMarks, MESH_LAYERS, FACE_OF } from './mesh.js';
 
 export const KINDS = ['beam', 'column', 'slab', 'wall'];
 export const SETTINGS_DEFAULTS = Object.freeze({ code: 'aci', fc: 28, fy: 420, lambda: 1, coating: 'none', exposure: 'interior', stock: 12000, lapClass: 'B', colLap: 'compression', gammaC: 1.5, gammaS: 1.15, alphaCt: 1.0 });
@@ -76,13 +79,18 @@ function barSpec(x, bars, keys, def) {
   const o = { bar: String(x?.bar ?? def.bar) };
   if (!bars.has(o.bar)) return null;
   for (const [k, lo, hi] of keys) { const v = num(x?.[k] ?? def[k], lo, hi); if (v === null) return null; o[k] = k === 'n' || k === 'nw' || k === 'nd' ? Math.round(v) : v; }
+  const rule = keys.some(([k]) => k === 's') ? cleanRule(x?.rule) : null;   // MW.586: written only when it is not today's way
+  if (rule) o.rule = rule;
   return o;
 }
 function zones(x, def) {
   const o = { bar: String(x?.bar ?? def.bar), hook: Number(x?.hook ?? def.hook) === 90 ? 90 : 135 };
   const s = num(x?.s ?? def.s, 40, 1000), es = num(x?.ends?.s ?? def.ends.s, 40, 1000), el = num(x?.ends?.len ?? def.ends.len, 0, 1e5), f = num(x?.first ?? def.first, 10, 500);
   if ([s, es, el, f].some((v) => v === null)) return null;
-  return { ...o, s, ends: { len: el, s: es }, first: f };
+  const out = { ...o, s, ends: { len: el, s: es }, first: f };
+  const r = cleanRule(x?.rule), re = cleanRule(x?.ends?.rule);   // MW.586: set-out rule of the middle and of an end zone
+  if (r) out.rule = r; if (re) out.ends.rule = re;
+  return out;
 }
 
 export function cleanElement(e, bars) {
@@ -117,7 +125,7 @@ export function cleanElement(e, bars) {
   } else if (e.kind === 'slab') {
     const x = num(e.x, -1e7, 1e7), y = num(e.y, -1e7, 1e7), z = num(e.z, -1e6, 1e6), L = num(e.L, 300, 1e5), B = num(e.B, 300, 1e5), t = num(e.t ?? D.t, 80, 3000), rot = num(e.rot ?? 0, -360, 360);
     if ([x, y, z, rot].some((v) => v === null)) return bad('position'); if (L === null || B === null || t === null) return bad('size');
-    const cb = num(e.cover?.bot ?? D.cover.bot, 10, 150), ct = num(e.cover?.top ?? D.cover.top, 10, 150);
+    const cb = num(e.cover?.bot ?? D.cover.bot, 5, 150), ct = num(e.cover?.top ?? D.cover.top, 5, 150);
     if (cb === null || ct === null) return bad('cover');
     const S = [['s', 50, 1000]];
     const bot = { u: barSpec(e.bot?.u, bars, S, D.bot.u), v: barSpec(e.bot?.v, bars, S, D.bot.v) };
@@ -133,11 +141,12 @@ export function cleanElement(e, bars) {
       open.push({ x: ox, y: oy, w: ow, h: oh });
     }
     Object.assign(out, { x, y, z, L, B, t, rot, cover: { bot: cb, top: ct }, bot, top, edges, open, trim, lap: num(e.lap ?? 0, 0, 20000) ?? 0 });
+    const mm = cleanMeshLayers('slab', e.mesh); if (mm.mesh) out.mesh = mm.mesh; if (mm.dropped.length) out.meshDropped = mm.dropped;
   } else {
     const a = vec(e.a, 2), b = vec(e.b, 2), z0 = num(e.z0, -1e6, 1e6), z1 = num(e.z1, -1e6, 1e6);
     if (!a || !b || z0 === null || z1 === null) return bad('position');
     if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 300 || z1 - z0 < 300) return bad('short', { min: 300 });
-    const t = num(e.t ?? D.t, 100, 3000), c = num(e.cover ?? D.cover, 10, 150);
+    const t = num(e.t ?? D.t, 100, 3000), c = num(e.cover ?? D.cover, 5, 150);
     if (t === null) return bad('size'); if (c === null) return bad('cover');
     const S = [['s', 50, 1000]];
     const u = barSpec(e.u, bars, S, D.u), v = barSpec(e.v, bars, S, D.v);
@@ -152,7 +161,10 @@ export function cleanElement(e, bars) {
     }
     const ends = { on: e.ends?.on === undefined ? D.ends.on : !!e.ends.on, bar: bars.has(String(e.ends?.bar)) ? String(e.ends.bar) : D.ends.bar };
     Object.assign(out, { a, b, z0, z1, t, cover: c, faces: Number(e.faces) === 1 ? 1 : 2, u, v, open, ends, top: e.top === 'splice' ? 'splice' : 'straight', trim: { bar: bars.has(String(e.trim?.bar)) ? String(e.trim.bar) : D.trim.bar }, lap: num(e.lap ?? 0, 0, 20000) ?? 0 });
+    const mm = cleanMeshLayers('wall', e.mesh); if (mm.mesh) out.mesh = mm.mesh; if (mm.dropped.length) out.meshDropped = mm.dropped;
   }
+  const lp = cleanLapPlan(e.lapPlan);   // MW.501: kept only when it differs from equal steps drawn side by side, so older files read and write as before
+  if (lp.mode !== 'equal' || lp.at.length || lp.free.length || lp.draw !== 'side') out.lapPlan = lp;
   return { ok: true, element: out };
 }
 
@@ -160,13 +172,23 @@ export function cleanElement(e, bars) {
 
 /** Bar centres evenly over a width w, spacing no more than s (at least 2). */
 export function layout(w, s) { const n = Math.max(2, Math.ceil(w / s - 1e-9) + 1); return { n, spacing: w / (n - 1) }; }
+/** A mat's bars over a width w by the spec's rule (MW.586); a refused rule falls back to the typed spacing and is noted. */
+function matLayout(w, spec, db, issues, role) {
+  if (!spec.rule) { const l = layout(w, spec.s); return { ...l, pos: Array.from({ length: l.n }, (_, i) => i * l.spacing) }; }
+  const r = setOut(spec.rule, { length: w, s: spec.s, db, min: 2 });
+  if (r.ok) return r;
+  issues.push({ where: role, code: r.code, vars: r.vars });
+  const l = layout(w, spec.s);
+  return { ...l, pos: Array.from({ length: l.n }, (_, i) => i * l.spacing) };
+}
 /** n positions evenly from a to b (n ≥ 2). */
 const spread = (a, b, n) => (n <= 1 ? [(a + b) / 2] : Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1)));
 
 /** Station list for stirrups / ties between x0 and x1: end zones at es over zl, the middle at s or less. */
-export function stations(x0, x1, zl, es, s) {
+export function stations(x0, x1, zl, es, s, rules = {}, db = 0, issues = null) {
   if (x1 < x0) return [];
   const span = x1 - x0;
+  if (rules.ends || rules.mid) return stationsByRule(x0, x1, zl, es, s, rules, db, issues);
   if (span <= 2 * zl) { const n = Math.max(2, Math.ceil(span / es - 1e-9) + 1); return spread(x0, x1, n); }
   const nEnd = Math.max(1, Math.floor(zl / es + 1e-9));
   const a = [], b = [];
@@ -175,6 +197,36 @@ export function stations(x0, x1, zl, es, s) {
   const gap = m1 - m0, nm = Math.ceil(gap / s - 1e-9);
   const mid = [];
   for (let i = 1; i < nm; i++) mid.push(m0 + gap * i / nm);
+  return [...a, ...mid, ...b.reverse()];
+}
+
+/** The widest gap between stations in the end zones and in the middle (what the code checks read when a rule sets the bars out). */
+export function trueSpacing(xs, x0, x1, zl) {
+  const o = { ends: 0, mid: 0 };
+  if (xs.length < 2) return o;
+  const whole = x1 - x0 <= 2 * zl;
+  for (let i = 1; i < xs.length; i++) {
+    const g = xs[i] - xs[i - 1], m = (xs[i] + xs[i - 1]) / 2, k = whole || m < x0 + zl || m > x1 - zl ? 'ends' : 'mid';
+    if (g > o[k]) o[k] = g;
+  }
+  return o;
+}
+
+/** stations() when a zone has a set-out rule (MW.586). A refused rule falls back to the typed spacing and is noted in issues. */
+function stationsByRule(x0, x1, zl, es, s, rules, db, issues) {
+  const span = x1 - x0, by = (rule, length, sp, min, where) => {
+    const r = setOut(rule, { length, s: sp, db, min });
+    if (r.ok) return r;
+    if (issues) issues.push({ where, code: r.code, vars: r.vars });
+    return setOut(null, { length, s: sp, db, min });
+  };
+  if (span <= 2 * zl) { const r = by(rules.ends, span, es, 2, 'ends'); return r.pos.map((p) => x0 + p); }
+  const ep = rules.ends ? by(rules.ends, zl, es, 1, 'ends').pos : Array.from({ length: Math.max(1, Math.floor(zl / es + 1e-9)) + 1 }, (_, i) => i * es);   // no end rule: today's steps
+  const a = ep.map((p) => x0 + p), b = ep.map((p) => x1 - p);
+  const m0 = a[a.length - 1], m1 = b[b.length - 1], gap = m1 - m0;
+  const mid = [];
+  if (rules.mid) { const r = by(rules.mid, gap, s, 2, 'middle'); for (let i = 1; i < r.n - 1; i++) mid.push(m0 + r.pos[i]); }
+  else { const nm = Math.ceil(gap / s - 1e-9); for (let i = 1; i < nm; i++) mid.push(m0 + gap * i / nm); }
   return [...a, ...mid, ...b.reverse()];
 }
 
@@ -257,7 +309,18 @@ export function elementBars(el, ctx) {
   const bars = ctx.bars, S = ctx.settings;
   const C = collector(bars, S);
   const laps = [], anchors = [], info = {};
-  if (el.bars === 'imported') return { groups: [], laps, anchors, body: bodyOf(el), info: { imported: true } };
+  if (el.bars === 'imported') return { groups: [], laps, anchors, body: bodyOf(el), info: { imported: true }, marks: [], lapIssues: [] };
+  // MW.501: the lap plan (equal steps | staggered | at positions, zones free of laps, how a lap is drawn)
+  const LP = el.lapPlan || cleanLapPlan(null), marks = [], lapIssues = [], setIssues = [];   // setIssues: set-out rules that were refused (MW.586)
+  const sideBySide = LP.draw === 'side';
+  /** One bar's issues once (a lap that cannot keep out of a zone, a piece over the stock length, a place outside the run). */
+  const noteIssues = (issues, role) => { for (const q of issues) if (!lapIssues.some((x) => x.code === q.code && x.role === role && Math.abs(x.at - q.at) < 0.5)) lapIssues.push({ ...q, role }); };
+  /** One lap of one bar into the list: laps at the same place add to the count of bars lapped there. */
+  const noteLap = (base, c) => {
+    const f = laps.find((l) => l.role === base.role && l.bar === base.bar && !l.above && Math.abs(l.at - c) < 0.5);
+    if (f) f.n++; else laps.push({ ...base, at: r1(c), n: 1 });
+  };
+  const withShare = (req, share, aci) => (share < 100 && aci ? { ...req, terms: { ...req.terms, '% lapped': r1(share) } } : req);
   const hookLegOut = (b) => (b.set === 'bs' ? b.P : b.bendD / 2 + b.db + 12 * b.db);   // ACI 318-19 Table 25.3.1 / BS 8666:2020 P, out to out
   if (el.kind === 'beam') {
     const F = beamFrame(el), { ex, ey, ez, L } = F;
@@ -281,17 +344,23 @@ export function elementBars(el, ctx) {
       const topBar = role === 'top' && el.h - (c + st.db + b.db / 2) > 300;   // ACI ψt / EN poor bond: more than 300 mm of concrete below
       const clear = spec.n > 1 ? (2 * yMax) / (spec.n - 1) - b.db : Infinity;
       const o = codeOpts(S, { top: topBar, cover: c + st.db, clear, confined: true });
-      const lapReq = lapLen(b, { ...o, lapPct: 100 });
+      const share = lapShare(LP, spec.n);
+      const lapReq = withShare(lapLen(b, { ...o, lapPct: share }), share, S.code !== 'ec2');
       const lapUse = el.lap[role] > 0 ? el.lap[role] : roundUp(lapReq.value);
       const hk = el.ends[role] === 'hook';
       const room = el.h - 2 * c - 2 * st.db - b.db;
       const legV = hk ? Math.min(hookLegOut(b), room) - b.db / 2 : 0;   // vertex to end
       const rcB = bend(b, 'main').rc;
-      const parts = pieces(x0, x1, S.stock, lapUse, hk ? legV + b.db / 2 : 0, hk ? legV + b.db / 2 : 0);
-      parts.forEach((pc, k) => {
-        const shape = hk && (pc.first || pc.last) ? (pc.first && pc.last ? 'U' : 'L') : 'S';
-        for (const y of ys) {
-          const yy = y + (k % 2 ? -Math.sign(y || 1) * b.db : 0);   // a lapped piece sits beside the one it laps (toward the middle)
+      const hkLen = hk ? legV + b.db / 2 : 0;
+      const runs = ys.map((y, bi) => planRun({ x0, x1, stock: S.stock, lapL: lapUse, h0: hkLen, h1: hkLen, plan: LP, index: bi, n: ys.length, role, pieces }));
+      runs.forEach((r) => noteIssues(r.issues, role));
+      const kMax = Math.max(...runs.map((r) => r.pieces.length));
+      for (let k = 0; k < kMax; k++) {
+        ys.forEach((y, bi) => {
+          const pc = runs[bi].pieces[k];
+          if (!pc) return;
+          const shape = hk && (pc.first || pc.last) ? (pc.first && pc.last ? 'U' : 'L') : 'S';
+          const yy = y + (sideBySide && k % 2 ? -Math.sign(y || 1) * b.db : 0);   // a lapped piece sits beside the one it laps (toward the middle)
           const pts = [];
           if (hk && pc.first) pts.push(P(pc.s + b.db / 2, yy, zc + hookDir * legV), P(pc.s + b.db / 2, yy, zc));
           else pts.push(P(pc.s, yy, zc));
@@ -299,9 +368,12 @@ export function elementBars(el, ctx) {
           else pts.push(P(pc.e, yy, zc));
           if (shape === 'L' && pc.first) pts.reverse();   // the main leg first, the hook at its far end (as rebar.js draws L)
           C.add(role, spec.bar, shape, pts, rcB, { piece: k });
-        }
-        if (!pc.last) laps.push({ role, bar: spec.bar, at: r1(pc.e - lapUse / 2), req: lapReq.value, provided: lapUse, auto: !(el.lap[role] > 0), clause: lapReq.clause, terms: lapReq.terms, kind: 'tension', noLap: lapReq.noLap });
-      });
+        });
+      }
+      ys.forEach((y, bi) => runs[bi].centres.forEach((cx) => {
+        noteLap({ role, bar: spec.bar, req: lapReq.value, provided: lapUse, auto: !(el.lap[role] > 0), clause: lapReq.clause, terms: lapReq.terms, kind: 'tension', noLap: lapReq.noLap, share }, cx);
+        if (!sideBySide) marks.push(...lapMarks(LP.draw, P(cx - lapUse / 2, y, zc), P(cx + lapUse / 2, y, zc), ey, 1.5 * b.db));
+      }));
       // anchorage into each support
       for (const i of [0, 1]) {
         const s = supInfo[i];
@@ -323,12 +395,12 @@ export function elementBars(el, ctx) {
     // stirrups
     const rcS = bend(st, 'tie').rc, tail = hookTail(st, el.stir.hook, S.code, 'tie');
     const wc = el.w - 2 * c - st.db, hc = el.h - 2 * c - st.db;
-    const xs = stations(supInfo[0].near + el.stir.first, supInfo[1].near - el.stir.first, el.stir.ends.len, el.stir.ends.s, el.stir.s);
+    const xs = stations(supInfo[0].near + el.stir.first, supInfo[1].near - el.stir.first, el.stir.ends.len, el.stir.ends.s, el.stir.s, { ends: el.stir.ends.rule, mid: el.stir.rule }, st.db, setIssues);
     for (const x of xs) {
       const pts = closedTie(P(x, 0, -el.h / 2), ex, ey, ez, wc, hc, tail.value + rcS * Math.tan((el.stir.hook === 90 ? 45 : 67.5) * Math.PI / 180), st.db);
       C.add('stir', el.stir.bar, 'T', pts, rcS);
     }
-    info.stations = xs; info.tail = tail; info.d = el.h - c - st.db - bb.db / 2;
+    info.stations = xs; info.setIssues = setIssues; info.trueS = trueSpacing(xs, supInfo[0].near + el.stir.first, supInfo[1].near - el.stir.first, el.stir.ends.len); info.tail = tail; info.d = el.h - c - st.db - bb.db / 2;
   } else if (el.kind === 'column') {
     const F = columnFrame(el), { ex, ey, ez, H } = F;
     const tb = bars.get(el.ties.bar), lb = bars.get(el.long.bar), c = el.cover;
@@ -339,16 +411,22 @@ export function elementBars(el, ctx) {
     for (const y of spread(-ym, ym, el.long.nd).slice(1, -1)) { pos.push([-xm, y]); pos.push([xm, y]); }
     const clearW = el.long.nw > 1 ? 2 * xm / (el.long.nw - 1) - lb.db : Infinity, clearD = el.long.nd > 1 ? 2 * ym / (el.long.nd - 1) - lb.db : Infinity;
     const o = codeOpts(S, { cover: c + tb.db, clear: Math.min(clearW, clearD), confined: true, compression: S.colLap === 'compression' });
-    const lapReq = lapLen(lb, { ...o, lapPct: 100 });
+    const share = lapShare(LP, pos.length);
+    const lapReq = withShare(lapLen(lb, { ...o, lapPct: share }), share, S.code !== 'ec2');
     const lapUse = el.lap > 0 ? el.lap : roundUp(lapReq.value);
     const rcB = bend(lb, 'main').rc;
     const zTop = el.top === 'splice' ? H + lapUse : H - c - (el.top === 'hook' ? 0 : 0);
     const legV = el.top === 'hook' ? hookLegOut(lb) - lb.db / 2 : 0;
-    const parts = pieces(0, zTop, S.stock, lapUse, 0, legV);
-    parts.forEach((pc, k) => {
-      for (const [x, y] of pos) {
+    const runs = pos.map((q, bi) => planRun({ x0: 0, x1: zTop, stock: S.stock, lapL: lapUse, h0: 0, h1: legV, plan: LP, index: bi, n: pos.length, role: 'all', pieces }));
+    runs.forEach((r) => noteIssues(r.issues, 'long'));
+    const kMax = Math.max(...runs.map((r) => r.pieces.length));
+    const kind = o.compression ? 'compression' : 'tension';
+    for (let k = 0; k < kMax; k++) {
+      pos.forEach(([x, y], bi) => {
+        const pc = runs[bi].pieces[k];
+        if (!pc) return;
         const inward = norm([-(x || 1e-9), -(y || 1e-9), 0]);
-        const dx = k % 2 ? inward[0] * lb.db : 0, dy = k % 2 ? inward[1] * lb.db : 0;
+        const dx = sideBySide && k % 2 ? inward[0] * lb.db : 0, dy = sideBySide && k % 2 ? inward[1] * lb.db : 0;
         const pts = [P(x + dx, y + dy, pc.s)];
         const hk = el.top === 'hook' && pc.last;
         if (hk) {
@@ -357,18 +435,22 @@ export function elementBars(el, ctx) {
           pts.push(P(x + dx, y + dy, ztop), P(x + dx + dir[0] * legV, y + dy + dir[1] * legV, ztop));
         } else pts.push(P(x + dx, y + dy, pc.e));
         C.add('long', el.long.bar, hk ? 'L' : 'S', pts, rcB, { piece: k });
-      }
-      if (!pc.last) laps.push({ role: 'long', bar: el.long.bar, at: r1(pc.e - lapUse / 2), req: lapReq.value, provided: lapUse, auto: !(el.lap > 0), clause: lapReq.clause, terms: lapReq.terms, kind: o.compression ? 'compression' : 'tension', noLap: lapReq.noLap });
-    });
+      });
+    }
+    pos.forEach(([x, y], bi) => runs[bi].centres.forEach((cz) => {
+      noteLap({ role: 'long', bar: el.long.bar, req: lapReq.value, provided: lapUse, auto: !(el.lap > 0), clause: lapReq.clause, terms: lapReq.terms, kind, noLap: lapReq.noLap, share }, cz);
+      if (!sideBySide) { const side = Math.abs(x) >= Math.abs(y) ? ey : ex; marks.push(...lapMarks(LP.draw, P(x, y, cz - lapUse / 2), P(x, y, cz + lapUse / 2), side, 1.5 * lb.db)); }
+    }));
     if (el.top === 'splice') laps.push({ role: 'long', bar: el.long.bar, at: r1(H + lapUse / 2), above: true, req: lapReq.value, provided: lapUse, auto: !(el.lap > 0), clause: lapReq.clause, terms: lapReq.terms, kind: o.compression ? 'compression' : 'tension', noLap: lapReq.noLap });
     const rcS = bend(tb, 'tie').rc, tail = hookTail(tb, el.ties.hook, S.code, 'tie');
-    const zs = stations(el.ties.first, H - el.ties.first, el.ties.ends.len, el.ties.ends.s, el.ties.s);
+    const zs = stations(el.ties.first, H - el.ties.first, el.ties.ends.len, el.ties.ends.s, el.ties.s, { ends: el.ties.ends.rule, mid: el.ties.rule }, tb.db, setIssues);
     for (const z of zs) C.add('tie', el.ties.bar, 'T', closedTie(P(0, 0, z), ez, ex, ey, el.w - 2 * c - tb.db, el.d - 2 * c - tb.db, tail.value + rcS * Math.tan((el.ties.hook === 90 ? 45 : 67.5) * Math.PI / 180), tb.db), rcS);
-    info.stations = zs; info.positions = pos; info.clear = Math.min(clearW, clearD); info.lap = { req: lapReq, use: lapUse }; info.tail = tail;
+    info.stations = zs; info.setIssues = setIssues; info.trueS = trueSpacing(zs, el.ties.first, H - el.ties.first, el.ties.ends.len); info.positions = pos; info.clear = Math.min(clearW, clearD); info.lap = { req: lapReq, use: lapUse }; info.tail = tail;
   } else {
-    panelBars(el, ctx, C, laps, info);
+    panelBars(el, ctx, C, laps, info, { LP, marks, noteIssues, noteLap, withShare, sideBySide, setIssues });
+    info.setIssues = setIssues;
   }
-  return { groups: C.list, laps, anchors, body: bodyOf(el), info };
+  return { groups: C.list, laps, anchors, body: bodyOf(el), info, marks, lapIssues };
 }
 
 /** The concrete body: a box (o = a corner, ex, ey, ez, size) and, for slabs and walls, the openings in panel coordinates. */
@@ -379,7 +461,8 @@ export function bodyOf(el) {
   return { o: F.O, ex: F.eu, ey: F.ev, ez: F.en, size: [F.U, F.V, F.t], openings: F.openings };
 }
 
-function panelBars(el, ctx, C, laps, info) {
+function panelBars(el, ctx, C, laps, info, W) {
+  const { LP, marks, noteIssues, noteLap, withShare, sideBySide, setIssues } = W;
   const bars = ctx.bars, S = ctx.settings;
   const F = panelFrame(el), { O, eu, ev, en, U, V, t } = F;
   const P = (u, v, n) => add(add(add(O, mul(eu, u)), mul(ev, v)), mul(en, n));
@@ -395,7 +478,16 @@ function panelBars(el, ctx, C, laps, info) {
   }
   const opens = F.openings;
   info.layers = [];
+  // a layer with mesh has no bar mat: the mesh replaces it (the bars are kept in the data, so choosing Bars again brings them back)
+  const meshKey = (ly) => (wall ? (ly.face === 1 ? 'far' : 'near') : ly.face === 1 ? 'top' : 'bottom');
+  if (el.mesh) {
+    info.meshReplaces = layers.filter((ly) => el.mesh[meshKey(ly)]).map(meshKey);
+    info.mesh = [];
+    for (const key of MESH_LAYERS[el.kind]) { const L = layMesh(F, el, key); if (L) info.mesh.push(L); }
+    assignMarks(info.mesh);   // marks of this element alone; the app marks the whole structure together
+  }
   for (const ly of layers) {
+    if (el.mesh && el.mesh[meshKey(ly)]) continue;
     const bu = bars.get(ly.u.bar), bv = bars.get(ly.v.bar);
     const nOf = (outer, db) => {
       if (ly.face === 0.5) return t / 2 + (outer ? -bv.db / 2 : bu.db / 2);
@@ -408,12 +500,14 @@ function panelBars(el, ctx, C, laps, info) {
       const spec = ly[dir], b = bars.get(spec.bar), outer = dir === 'u';
       const along = dir === 'u' ? U : V, across = dir === 'u' ? V : U;
       const n = nOf(outer, b.db);
-      const lay = layout(across - 2 * ce - b.db, spec.s);
+      const lay = matLayout(across - 2 * ce - b.db, spec, b.db, setIssues, roleOf(ly, dir, wall));
       const clear = lay.spacing - b.db;
       const o = codeOpts(S, { top, cover: ly.cover, clear, confined: false, compression: false });
-      const lapReq = lapLen(b, { ...o, lapPct: 100 });
+      const share = lapShare(LP, lay.n);
+      const lapReq = withShare(lapLen(b, { ...o, lapPct: share }), share, S.code !== 'ec2');
       const lapUse = el.lap > 0 ? el.lap : roundUp(lapReq.value);
       const ld = develop(b, o);
+      const zoneRole = wall ? 'all' : ly.face === 1 ? 'top' : 'bot';
       const rcB = bend(b, 'main').rc;
       const extTop = wall && dir === 'v' && el.top === 'splice' ? lapUse : 0;
       let cutN = new Map();   // opening index → bars cut
@@ -435,14 +529,21 @@ function panelBars(el, ctx, C, laps, info) {
         return runs;
       };
       for (let i = 0; i < lay.n; i++) {
-        const q = ce + b.db / 2 + i * lay.spacing;
+        const q = ce + b.db / 2 + lay.pos[i];
         for (const [s, e] of segsFor(q)) {
-          const ps = pieces(s, e, S.stock, lapUse);
-          ps.forEach((pc, k) => {
-            const qq = q + (k % 2 ? b.db : 0);
+          const run = planRun({ x0: s, x1: e, stock: S.stock, lapL: lapUse, plan: LP, index: i, n: lay.n, role: zoneRole, pieces });
+          noteIssues(run.issues, roleOf(ly, dir, wall));
+          run.pieces.forEach((pc, k) => {
+            const qq = q + (sideBySide && k % 2 ? b.db : 0);
             const pts = dir === 'u' ? [P(pc.s, qq, n), P(pc.e, qq, n)] : [P(qq, pc.s, n), P(qq, pc.e, n)];
             C.add(roleOf(ly, dir, wall), spec.bar, 'S', pts, rcB, { piece: k });
-            if (!pc.last && i === 0) laps.push({ role: roleOf(ly, dir, wall), bar: spec.bar, at: r1(pc.e - lapUse / 2), req: lapReq.value, provided: lapUse, auto: !(el.lap > 0), clause: lapReq.clause, terms: lapReq.terms, kind: 'tension', noLap: lapReq.noLap });
+          });
+          run.centres.forEach((cx) => {
+            noteLap({ role: roleOf(ly, dir, wall), bar: spec.bar, req: lapReq.value, provided: lapUse, auto: !(el.lap > 0), clause: lapReq.clause, terms: lapReq.terms, kind: 'tension', noLap: lapReq.noLap, share }, cx);
+            if (!sideBySide) {
+              const a0 = dir === 'u' ? P(cx - lapUse / 2, q, n) : P(q, cx - lapUse / 2, n), a1 = dir === 'u' ? P(cx + lapUse / 2, q, n) : P(q, cx + lapUse / 2, n);
+              marks.push(...lapMarks(LP.draw, a0, a1, dir === 'u' ? ev : eu, 1.5 * b.db));
+            }
           });
         }
       }
@@ -465,7 +566,7 @@ function panelBars(el, ctx, C, laps, info) {
         }
         trims.push({ opening: i, cut: k, each: nt, bar: el.trim.bar, ld: ldT.value, clause: ldT.clause, areaCut: k * b.area, areaEach: nt * tb.area });
       });
-      L.dirs[dir] = { bar: spec.bar, s: spec.s, n: lay.n, spacing: lay.spacing, clear, nPos: n, ld: ld.value, lap: { req: lapReq, use: lapUse }, trims };
+      L.dirs[dir] = { bar: spec.bar, s: spec.s, rule: spec.rule || null, n: lay.n, spacing: lay.spacing, clear, nPos: n, ld: ld.value, lap: { req: lapReq, use: lapUse }, trims };
     }
     info.layers.push(L);
   }
@@ -504,6 +605,7 @@ const mk = (id, code, clause, demand, capacity, op, unit, vars = {}, sev = 'warn
   const okv = op === '<=' ? demand <= capacity + 1e-6 : demand >= capacity - 1e-6;
   return { id, code, clause, status: okv ? 'ok' : 'fail', severity: sev, req: { op, value: r1(capacity), unit }, found: { value: r1(demand), unit }, vars };
 };
+const F0 = (el) => panelFrame(el);
 const note = (id, code, clause, vars = {}) => ({ id, code, clause, status: 'note', severity: 'note', vars });
 
 /** ACI 318-19 Table 20.5.1.3.1 specified cover (cast-in-place, nonprestressed), mm. */
@@ -525,6 +627,9 @@ export function checkElement(el, res, ctx) {
     if (l.noLap && aci) out.push({ id: id + ':size', code: 'lap-size', clause: ACI + ' 25.5.1.1', status: 'fail', severity: 'error', vars: { bar: l.bar, role: l.role } });
     out.push(mk(id, 'lap', l.clause, l.provided, l.req, '>=', 'mm', { role: l.role, bar: l.bar, at: l.at, kind: l.kind, auto: l.auto ? 1 : 0 }));
   });
+  // MW.501: a lap that cannot keep out of its zone (reported with its place), a piece over the stock length, a typed place outside the bars
+  ((res.info && res.info.setIssues) || []).forEach((q, i) => out.push({ id: 'setout:' + q.where + ':' + i, code: 'setout-' + q.code, clause: '', status: 'fail', severity: 'warning', vars: { role: '', zone: '', ...(q.where === 'ends' || q.where === 'middle' ? { zone: q.where } : { role: q.where }), ...q.vars } }));   // MW.586: a refused rule
+  (res.lapIssues || []).forEach((q, i) => out.push({ id: 'lapplan:' + q.code + ':' + q.role + ':' + i, code: q.code, clause: '', status: 'fail', severity: 'warning', vars: { role: q.role, at: q.at, zfrom: q.from, zto: q.to, len: q.len, stock: q.stock } }));
   res.anchors.forEach((a) => {
     const id = 'anchor:' + a.role + ':' + a.end;
     if (a.provided === null) out.push(note(id, 'anchor-unknown', a.clause, { role: a.role, end: a.end, need: r1(a.req) }));
@@ -541,8 +646,8 @@ export function checkElement(el, res, ctx) {
       out.push(mk('clear:' + role, 'clear', cl('25.2.1', '8.2 (2)'), info[role].clear, min, '>=', 'mm', { role, bar: el[role].bar }));
     }
     const smax = aci ? Math.min(d / 2, 600) : 0.75 * d;
-    out.push(mk('stir-s', 'stir-s', cl('9.7.6.2.2', '9.2.2 (6) (9.6N)'), el.stir.s, smax, '<=', 'mm', { zone: 'middle' }));
-    out.push(mk('stir-s-end', 'stir-s', cl('9.7.6.2.2', '9.2.2 (6) (9.6N)'), el.stir.ends.s, smax, '<=', 'mm', { zone: 'ends' }));
+    out.push(mk('stir-s', 'stir-s', cl('9.7.6.2.2', '9.2.2 (6) (9.6N)'), el.stir.rule ? info.trueS.mid || el.stir.s : el.stir.s, smax, '<=', 'mm', { zone: 'middle' }));
+    out.push(mk('stir-s-end', 'stir-s', cl('9.7.6.2.2', '9.2.2 (6) (9.6N)'), el.stir.ends.rule ? info.trueS.ends || el.stir.ends.s : el.stir.ends.s, smax, '<=', 'mm', { zone: 'ends' }));
     const As = el.bot.n * B(el.bot.bar).area;
     const asMin = aci ? Math.max(0.25 * Math.sqrt(S.fc) / S.fy, 1.4 / S.fy) * el.w * d : Math.max(0.26 * fctm(S.fc) / S.fy, 0.0013) * el.w * d;
     out.push(mk('as-min', 'as-min', cl('9.6.1.2', '9.2.1.1 (1) (9.1N)'), As, asMin, '>=', 'mm²', { role: 'bot' }));
@@ -559,8 +664,8 @@ export function checkElement(el, res, ctx) {
       out.push(mk('nbars', 'nbars', ACI + ' 10.7.3.1', n, 4, '>=', 'bars', {}));
       out.push(mk('clear', 'clear', ACI + ' 25.2.3', info.clear, Math.max(40, 1.5 * lb.db), '>=', 'mm', { role: 'long', bar: el.long.bar }));
       const smax = Math.min(16 * lb.db, 48 * tb.db, Math.min(el.w, el.d));
-      out.push(mk('tie-s', 'tie-s', ACI + ' 25.7.2.1', el.ties.s, smax, '<=', 'mm', { zone: 'middle' }));
-      out.push(mk('tie-s-end', 'tie-s', ACI + ' 25.7.2.1', el.ties.ends.s, smax, '<=', 'mm', { zone: 'ends' }));
+      out.push(mk('tie-s', 'tie-s', ACI + ' 25.7.2.1', el.ties.rule ? info.trueS.mid || el.ties.s : el.ties.s, smax, '<=', 'mm', { zone: 'middle' }));
+      out.push(mk('tie-s-end', 'tie-s', ACI + ' 25.7.2.1', el.ties.ends.rule ? info.trueS.ends || el.ties.ends.s : el.ties.ends.s, smax, '<=', 'mm', { zone: 'ends' }));
       out.push(mk('tie-size', 'tie-size', ACI + ' 25.7.2.2', tb.db, lb.db <= 32.3 + 1e-6 ? 9.5 : 12.7, '>=', 'mm', { bar: el.ties.bar }));
       // 25.7.2.3: with one perimeter tie only the corner bars are held; a face's middle bar is fine within 150 mm clear of a corner bar
       const span = (nf, half) => (nf > 3 ? Infinity : nf === 3 ? half - lb.db : 0);
@@ -573,8 +678,8 @@ export function checkElement(el, res, ctx) {
       out.push(mk('nbars', 'nbars', EC2 + ' 9.5.2 (4)', n, 4, '>=', 'bars', {}));
       out.push(mk('clear', 'clear', EC2 + ' 8.2 (2)', info.clear, Math.max(20, lb.db), '>=', 'mm', { role: 'long', bar: el.long.bar }));
       const smax = Math.min(20 * lb.db, Math.min(el.w, el.d), 400);
-      out.push(mk('tie-s', 'tie-s', EC2 + ' 9.5.3 (3)', el.ties.s, smax, '<=', 'mm', { zone: 'middle' }));
-      out.push(mk('tie-s-end', 'tie-s', EC2 + ' 9.5.3 (4)', el.ties.ends.s, 0.6 * smax, '<=', 'mm', { zone: 'ends' }));
+      out.push(mk('tie-s', 'tie-s', EC2 + ' 9.5.3 (3)', el.ties.rule ? info.trueS.mid || el.ties.s : el.ties.s, smax, '<=', 'mm', { zone: 'middle' }));
+      out.push(mk('tie-s-end', 'tie-s', EC2 + ' 9.5.3 (4)', el.ties.ends.rule ? info.trueS.ends || el.ties.ends.s : el.ties.ends.s, 0.6 * smax, '<=', 'mm', { zone: 'ends' }));
       out.push(mk('tie-zone', 'tie-zone', EC2 + ' 9.5.3 (4)', el.ties.ends.len, Math.max(el.w, el.d), '>=', 'mm', {}));
       out.push(mk('tie-size', 'tie-size', EC2 + ' 9.5.3 (1)', tb.db, Math.max(6, lb.db / 4), '>=', 'mm', { bar: el.ties.bar }));
     }
@@ -604,18 +709,39 @@ export function checkElement(el, res, ctx) {
         for (const tr of D.trims) out.push(note('trim:' + tag + ':' + tr.opening, 'trim', tr.clause, { role: tag, cut: tr.cut, each: tr.each, bar: tr.bar, ld: r1(tr.ld), n: tr.opening + 1 }));
       }
     }
-    // minimum steel per direction (both layers together), per metre
+    // mesh layers: cover at the face and at the edges; the code's spacing and lap checks are not applied to mesh (the lap is as typed)
+    const meshL = info.mesh || [];
+    for (const L of meshL) {
+      const T = L.type, dO = T.outer === 'L' ? T.dL : T.dC, tag = L.key + '-mesh';
+      const reqC = aci ? aciCover(el.kind, S.exposure, dO) : dO;
+      out.push(mk('cover:' + tag, 'mesh-cover', aci ? ACI + ' Table 20.5.1.3.1' : EC2 + ' 4.4.1.2 Table 4.2', L.cover, reqC, '>=', 'mm', { layer: L.key, exposure: S.exposure }));
+      if (L.pieces.length) {
+        const edge = Math.min(...L.pieces.map((p) => Math.min(p.rect[0], p.rect[1], F0(el).U - p.rect[2], F0(el).V - p.rect[3])));
+        out.push(mk('edge:' + tag, 'mesh-edge', aci ? ACI + ' Table 20.5.1.3.1' : EC2 + ' 4.4.1.2 Table 4.2', edge, reqC, '>=', 'mm', { layer: L.key, exposure: S.exposure }));
+      }
+      out.push(note('lap:' + tag, 'mesh-lap', '', { layer: L.key, side: L.lapSide, end: L.lapEnd }));
+      if (L.dropped) out.push({ id: 'dropped:' + tag, code: 'mesh-dropped', clause: '', status: 'fail', severity: 'warning', vars: { layer: L.key, n: L.dropped } });
+      if (L.tooMany) out.push({ id: 'many:' + tag, code: 'mesh-many', clause: '', status: 'fail', severity: 'warning', vars: { layer: L.key } });
+    }
+    for (const k of info.meshReplaces || []) out.push(note('replaces:' + k, 'mesh-replaces', '', { layer: k }));
+    for (const d of el.meshDropped || []) out.push({ id: 'invalid:' + d.layer, code: 'mesh-invalid', clause: '', status: 'fail', severity: 'warning', vars: { layer: d.layer } });
+    // minimum steel per direction (all layers together), per metre; a mesh counts by its wires (L along u, C along v)
+    const meshAs = (dir, face) => meshL.filter((L) => face === undefined || L.face === face).reduce((s, L) => s + (dir === 'u' ? Math.PI * L.type.dL ** 2 / 4 * 1000 / L.type.pL : Math.PI * L.type.dC ** 2 / 4 * 1000 / L.type.pC), 0);
     for (const dir of ['u', 'v']) {
-      const As = info.layers.reduce((s, L) => s + B(L.dirs[dir].bar).area * 1000 / L.dirs[dir].spacing, 0);
+      const As = info.layers.reduce((s, L) => s + B(L.dirs[dir].bar).area * 1000 / L.dirs[dir].spacing, 0) + meshAs(dir);
       if (!wall) {
         if (aci) { const rho = S.fy < 420 ? 0.0020 : Math.max(0.0018 * 420 / S.fy, 0.0014); out.push(mk('rho:' + dir, 'rho-min', ACI + ' 24.4.3.2', As / (1000 * t) * 100, rho * 100, '>=', 'pct', { dir })); }
-        else { const L0 = info.layers[0].dirs[dir], dd = t - el.cover.bot - B(L0.bar).db / 2; out.push(mk('rho:' + dir, 'as-min', EC2 + ' 9.3.1.1 (1), 9.2.1.1 (9.1N)', B(L0.bar).area * 1000 / L0.spacing, Math.max(0.26 * fctm(S.fc) / S.fy, 0.0013) * 1000 * dd, '>=', 'mm²', { dir })); }
+        else {
+          const L0 = info.layers.find((x) => x.face === 0)?.dirs[dir], M0 = meshL.find((x) => x.face === 0);
+          const db0 = L0 ? B(L0.bar).db : M0 ? (M0.type.outer === 'L' ? M0.type.dL : M0.type.dC) : 10, dd = t - el.cover.bot - db0 / 2;
+          out.push(mk('rho:' + dir, 'as-min', EC2 + ' 9.3.1.1 (1), 9.2.1.1 (9.1N)', L0 ? B(L0.bar).area * 1000 / L0.spacing : meshAs(dir, 0), Math.max(0.26 * fctm(S.fc) / S.fy, 0.0013) * 1000 * dd, '>=', 'mm²', { dir }));
+        }
       } else if (aci) {
-        const small = B(info.layers[0].dirs[dir].bar).db <= 16 + 1e-6 && S.fy >= 420;
+        const small = (info.layers[0] ? B(info.layers[0].dirs[dir].bar).db : Math.max(...meshL.map((x) => Math.max(x.type.dL, x.type.dC)))) <= 16 + 1e-6 && S.fy >= 420;
         const rho = dir === 'v' ? (small ? 0.0012 : 0.0015) : (small ? 0.0020 : 0.0025);
         out.push(mk('rho:' + dir, 'rho-min', ACI + ' 11.6.1', As / (1000 * t) * 100, rho * 100, '>=', 'pct', { dir }));
       } else if (dir === 'v') out.push(mk('rho:v', 'rho-min', EC2 + ' 9.6.2 (1)', As / (1000 * t) * 100, 0.2, '>=', 'pct', { dir }));
-      else { const Av = info.layers.reduce((s, L) => s + B(L.dirs.v.bar).area * 1000 / L.dirs.v.spacing, 0); out.push(mk('rho:u', 'rho-min', EC2 + ' 9.6.3 (1)', As, Math.max(0.25 * Av, 0.001 * 1000 * t), '>=', 'mm²', { dir })); }
+      else { const Av = info.layers.reduce((s, L) => s + B(L.dirs.v.bar).area * 1000 / L.dirs.v.spacing, 0) + meshAs('v'); out.push(mk('rho:u', 'rho-min', EC2 + ' 9.6.3 (1)', As, Math.max(0.25 * Av, 0.001 * 1000 * t), '>=', 'mm²', { dir })); }
     }
     if (wall && aci && t > 250 && el.faces === 1) out.push({ id: 'layers', code: 'layers', clause: ACI + ' 11.7.2.3', status: 'fail', severity: 'warning', vars: { t } });
     if (info.edge) out.push(note('edge', 'edge', info.edge.lap.clause, { bar: info.edge.bar, leg: r1(info.edge.leg) }));

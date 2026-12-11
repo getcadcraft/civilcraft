@@ -7,7 +7,7 @@
 import { citation } from './spec.js';
 import { stampFor } from './stamp.js';
 
-const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 const line = (...c) => c.map(cell).join(',');
 const n = (v, dp = 2) => (Number.isFinite(v) ? String(Number(v.toFixed(dp))) : '');
 

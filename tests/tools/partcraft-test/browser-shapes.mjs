@@ -44,7 +44,7 @@ try {
   ok(await pc(() => window.partcraft.part.features.length === 0), 'a new part: no sketch, no feature');
   await page.click('.pc-tools [data-features-menu] summary');
   const items = await page.$$eval('.pc-tools [data-features-menu] [data-cmd^="shape-"]', (b) => b.map((x) => x.textContent.trim()));
-  ok(items.join() === 'Box,Cylinder,Cone,Sphere,Torus', 'the Features > More menu lists the five ready shapes: ' + items.join(', '));
+  ok(items.join() === 'Box,Cylinder,Cone,Sphere,Torus,Tube,Pyramid,Wedge,Ellipsoid', 'the Features > More menu lists the nine ready shapes (MW.166): ' + items.join(', '));
   await page.click('.pc-tools [data-features-menu] summary');
 
   // 1. Box on the top plane, no sketch
@@ -168,6 +168,19 @@ try {
   await pc((t) => window.partcraft.openText(t, 'torus.partcraft.json'), saved); await settle();
   s = await state1();
   ok(!s.bad.length && near(s.vol, tv, tv * 0.012) && s.closed, `opened again: builds, volume ${s.vol.toFixed(2)}`);
+
+  // MW.268: choose the shape first, then click a dot on the face (the other acceptance steps: browser-mw268.mjs)
+  await newPart(); await settle(); await shape('box'); const B3 = await idAt(0);
+  await pc(() => window.partcraft.view.view('iso')); await page.waitForTimeout(300);
+  await shape('cylinder');
+  const [mx, my] = await toPage([8, 20, 5]);
+  await page.mouse.move(mx, my); await page.waitForTimeout(300);
+  const w = await pc(() => ({ on: window.partcraft.placing.active, n: window.partcraft.part.features.length, shown: window.partcraft.placing.shown, outline: window.partcraft.view.overlays.has('shape-place'), tint: !!window.partcraft.view.hl }));
+  ok(w.on && w.n === 1 && w.outline && w.tint && w.shown.marks.length === 9, `MW.268: Cylinder with nothing picked waits; the top face is tinted with ${w.shown?.marks.length} dots and the outline follows`);
+  const [cx0, cy0] = await toPage([0, 20, 0]);
+  await page.mouse.move(cx0 + 5, cy0 + 4); await page.waitForTimeout(300); await page.mouse.click(cx0 + 5, cy0 + 4); await settle();
+  f = await feat(await idAt(1));
+  ok(f && f.kind === 'cylinder' && f.plane.feature === B3 && f.plane.face === 'end' && f.at[0] === 0 && f.at[1] === 0, 'MW.268: a click near the center dot stands the cylinder on the center: at ' + JSON.stringify(f?.at));
 
   // 9. Exact Solids on: falls back, said so
   console.log('\n== Exact Solids on: the mesh kernel builds the shapes, never called exact');

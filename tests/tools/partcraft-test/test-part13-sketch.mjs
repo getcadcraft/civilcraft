@@ -469,7 +469,7 @@ export async function runPart13SketchTests({ ok, section, M = null }) {
     {
       const { sk, d } = put(doc('<defs><circle id="h" r="4"/></defs><use href="#h" x="30" y="10"/><use xlink:href="#h" x="60" y="10"/><text x="1" y="1">label</text><circle r="3" style="display:none"/><image href="x.png"/>'));
       ok(sk.entities.filter((e) => e.type === 'circle').length === 2, 'what <defs> holds is drawn only by <use> (twice here); a hidden circle is left out');
-      ok(d.skipped.text === 1 && d.skipped.image === 1, 'text and a picture are left out and counted');
+      ok(d.textSkipped.size === 1 && d.skipped.image === 1, 'a picture is left out and counted; a text with no font size is counted with its reason (0.14 MW.543)');
     }
     {
       const { sk, r } = put(doc('<rect width="100" height="50"/><rect x="0" y="0" width="10" height="5"/>'), [10, 20], 200);
@@ -485,6 +485,52 @@ export async function runPart13SketchTests({ ok, section, M = null }) {
     ok(/svg/i.test(throws(() => V.readSvg('<html><body>no</body></html>')) || ''), 'a file with no <svg> element is refused in words');
     ok(throws(() => V.readSvg(doc('<text>only words</text>'))) !== null, 'an SVG with nothing to draw is refused');
     ok(near(V.parseTransform('translate(5) rotate(90)').reduce((s, v, i) => s + Math.abs(v - [0, 1, -1, 0, 5, 0][i]), 0), 0, 1e-15), 'transform lists apply left to right');
+    {
+      // 0.14 MW.216: placing with a width, a turn and flips. A 40 × 20 drawing: a line along the bottom and left, and one quarter
+      // arc of radius 10 about (30, 10) from (40, 10) to (30, 20), as the sketch (y up) sees it.
+      const d = V.readSvg(doc('<path d="M0,0 V20 H40"/><path d="M40,10 A10,10 0 0 0 30,0"/>', 'width="40mm" height="20mm" viewBox="0 0 40 20"'));
+      ok(near(d.size.w, 40, 1e-12) && near(d.size.h, 20, 1e-12), 'MW.216 test drawing reads as 40 × 20 mm');
+      const at = [7, -3];
+      const probe = (width, angle, fh, fv) => {
+        const sk = S.newSketch(), r = V.addSvg(sk, d, at, width, { angle, flipH: fh, flipV: fv });
+        const arc = sk.entities.find((e) => e.type === 'arc');
+        return { sk, r, M: V.placeTransform(d, at, width, angle, fh, fv), arc, a: S.arcAngles(sk, arc), c: S.pointXY(sk, arc.c) };
+      };
+      const base = probe(null, 0, false, false);
+      const mid0 = (() => { const m = base.a.a0 + base.a.sweep / 2; return [base.c[0] + base.a.r * Math.cos(m) - at[0], base.c[1] + base.a.r * Math.sin(m) - at[1]]; })();
+      ok(near(base.a.r, 10, 1e-9) && near(base.a.sweep, PI / 2, 1e-9), 'MW.216 unturned: radius 10, a quarter turn');
+      for (const [name, width, angle, fh, fv] of [['own size', null, 0, false, false], ['width 80', 80, 0, false, false], ['width 80 turned 90', 80, 90, false, false], ['turned -90', 40, -90, false, false], ['turned 180', 40, 180, false, false], ['free angle 33', 55, 33, false, false], ['mirrored left-right', 40, 0, true, false], ['mirrored top-bottom', 40, 0, false, true], ['mirrored and turned 90', 80, 90, true, false], ['mirrored and turned 217', 60, 217, false, true]]) {
+        const p = probe(width, angle, fh, fv), k = (width ?? 40) / 40;
+        const mc = V.ap(p.M, [30, 10]);
+        ok(near(p.c[0], mc[0], 1e-9) && near(p.c[1], mc[1], 1e-9) && near(p.a.r, 10 * k, 1e-9), `MW.216 ${name}: the arc's center and radius are where the preview's map puts them`);
+        const m = p.a.a0 + p.a.sweep / 2, got = [p.c[0] + p.a.r * Math.cos(m), p.c[1] + p.a.r * Math.sin(m)];
+        const want = V.ap(p.M, [30 + 10 * Math.SQRT1_2, 10 + (mid0[1] > 10 ? 1 : -1) * 10 * Math.SQRT1_2]);
+        ok(near(p.a.sweep, PI / 2, 1e-9) && near(got[0], want[0], 1e-8) && near(got[1], want[1], 1e-8), `MW.216 ${name}: the arc still turns the right way (its middle is the mapped middle, sweep 90°)`);
+        const b = V.boundsOf(d.curves.map((q) => (q.k === 'line' ? { k: 'line', a: V.ap(p.M, q.a), b: V.ap(p.M, q.b) } : { k: 'ell', c: V.ap(p.M, q.c), u: [p.M[0] * q.u[0] + p.M[2] * q.u[1], p.M[1] * q.u[0] + p.M[3] * q.u[1]], v: [p.M[0] * q.v[0] + p.M[2] * q.v[1], p.M[1] * q.v[0] + p.M[3] * q.v[1]], t0: q.t0, t1: q.t1 })));
+        ok(near(b.x0, at[0], 1e-9) && near(b.y0, at[1], 1e-9), `MW.216 ${name}: the lower-left corner of what is drawn is at the click`);
+        ok(p.r.made.arc === 1 && p.r.made.line === base.r.made.line, `MW.216 ${name}: the same curves as unturned`);
+      }
+      const q = probe(80, 90, false, false);
+      ok(near(S.bounds(q.sk).x1 - at[0], 40, 1e-9), 'MW.216 turned 90°, an 80 mm drawing is 40 mm across');
+      ok(throws(() => V.placeTransform(d, at, 0)) !== null && throws(() => V.addSvg(S.newSketch(), d, at, -5)) !== null, 'MW.216 a width of zero or less is refused');
+      // the preview outline: inside the drawing's box and within the point budget, also for thousands of curves
+      const inside = (o, dd) => o.every((l) => l.length >= 2 && l.every(([x, y]) => x >= -1e-9 && x <= dd.size.w + 1e-9 && y >= -1e-9 && y <= dd.size.h + 1e-9));
+      const count = (o) => o.reduce((n, l) => n + l.length, 0);
+      const small = V.outlineOf(d);
+      ok(inside(small, d) && count(small) < 100, 'MW.216 a small drawing: its outline stays inside its box (' + count(small) + ' points)');
+      let body = '';
+      for (let i = 0; i < 3000; i++) body += `<circle cx="${5 + (i % 60) * 10}" cy="${5 + Math.floor(i / 60) * 10}" r="4"/>`;
+      for (let i = 0; i < 3000; i++) body += `<path d="M${i % 600},600 C${i % 600},620 ${i % 600 + 5},620 ${i % 600 + 5},600"/>`;
+      const big = V.readSvg(doc(body, 'width="600mm" height="620mm" viewBox="0 0 600 620"'));
+      const o = V.outlineOf(big);
+      ok(big.count === 6000 && inside(o, big) && count(o) <= 4000 && count(o) > 3000, `MW.216 6,000 curves: outline thinned to ${count(o)} points in ${o.length} pieces, inside the box`);
+      const ys = o.map((l) => l[0][1]);
+      ok(Math.max(...ys) - Math.min(...ys) > big.size.h * 0.9, 'MW.216 the thinned outline still reaches from the top of the drawing to the bottom');
+      ok(count(V.outlineOf(big, { maxPts: 500 })) <= 500, 'MW.216 a smaller budget is kept');
+      const long = V.readSvg(doc('<polyline points="' + Array.from({ length: 9000 }, (_, i) => (i % 900) + ',' + (i % 7)).join(' ') + '"/>'));
+      const lo = V.outlineOf(long);
+      ok(lo.length === 1 && count(lo) <= 4000, 'MW.216 one very long line is thinned as one piece (' + count(lo) + ' points)');
+    }
   }
 
   if (M) {

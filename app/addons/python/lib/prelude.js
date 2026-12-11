@@ -6,7 +6,7 @@
  * tool list, runs the script with a line budget, and reports an error with the script's own line number.
  */
 export const PRELUDE = String.raw`
-import json as _json, math as _math, sys as _sys, builtins as _bi, os as _os, types as _types, inspect as _inspect, traceback as _tb
+import json as _json, math as _math, sys as _sys, builtins as _bi, os as _os, ast as _ast, types as _types, inspect as _inspect, traceback as _tb
 
 _fd = _os.open('/dev/cs', _os.O_RDWR)
 class _Stopped(BaseException):
@@ -106,10 +106,21 @@ def _run(src, ns, budget):
     try: exec(code, ns)
     finally: _sys.settrace(None)
 
+# ---- Step (MW.437): one top-level statement at a time in this one interpreter, so every variable stays. Before each statement the host is
+# asked to "pause" with its first and last line; the answer comes when the person presses Step or Run to the cursor (or Stop ends the run).
+def _run_steps(src, ns, budget):
+    tree = _ast.parse(src, _FILE, 'exec')
+    off = _job.get('offset', 0)
+    for node in tree.body:
+        first = min([node.lineno] + [d.lineno for d in getattr(node, 'decorator_list', [])])
+        _rpc('pause', first + off, node.end_lineno + off)
+        code = compile(_ast.Module(body=[node], type_ignores=[]), _FILE, 'exec')
+        exec(code, ns)
+
 def _main():
     ns = {'__name__': '__main__', '__builtins__': _bi}
     try:
-        _run(_job['src'], ns, _job.get('budget') or 0)
+        (_run_steps if _job.get('step') else _run)(_job['src'], ns, _job.get('budget') or 0)
     except SystemExit:
         pass
     except BaseException as e:

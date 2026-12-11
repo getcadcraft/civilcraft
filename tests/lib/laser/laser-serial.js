@@ -19,7 +19,9 @@
  *   link.sendLines(lines, { confirmed, onProgress }) → Promise<{ ok, sent, error?, line?, alarm? }>
  *   link.hold() · link.resume() · link.stop() · link.unlock() ($X) · link.home() ($H) · link.status() (?) · link.disconnect()
  *   link.state → { connected, running, hold, state ('Idle', 'Run', 'Hold', 'Alarm', …), x, y, error }
- *   parseStatus('<Idle|MPos:1.000,2.000,0.000|FS:0,0>') → { state, x, y, feed, s }
+ *   link.readWork() → Promise<{ ok, x, y } | { ok: false, error: 'not-connected' | 'no-answer' | 'no-zero' }>   MW.104: where the head is from the WORK zero (the zero a job
+ *       runs in): a WPos report as it is, or MPos less the last WCO the controller sent (GRBL sends it every few reports, so this asks until it has one)
+ *   parseStatus('<Idle|MPos:1.000,2.000,0.000|FS:0,0>') → { state, x, y, feed, s, pos?: 'M' | 'W', wco?: [x, y] }
  *   prepare(lines) → the lines GRBL gets: comments and blank lines removed, upper case, spaces kept out of numbers
  */
 export const RX_BYTES = 127;
@@ -39,7 +41,8 @@ export function parseStatus(line) {
   const out = { state: m[1], x: null, y: null, feed: null, s: null };
   for (const part of m[2].split('|')) {
     const [k, v] = part.split(':');
-    if ((k === 'MPos' || k === 'WPos') && v) { const n = v.split(',').map(Number); out.x = n[0]; out.y = n[1]; }
+    if ((k === 'MPos' || k === 'WPos') && v) { const n = v.split(',').map(Number); out.x = n[0]; out.y = n[1]; out.pos = k[0]; }
+    else if (k === 'WCO' && v) { const n = v.split(',').map(Number); out.wco = [n[0], n[1]]; }
     else if (k === 'FS' && v) { const n = v.split(',').map(Number); out.feed = n[0]; out.s = n[1]; }
   }
   return out;
@@ -53,6 +56,7 @@ export class GrblLink {
     this.port = null; this.writer = null; this.reader = null; this.enc = new TextEncoder(); this.dec = new TextDecoder();
     this.state = { connected: false, running: false, hold: false, state: '', x: null, y: null, error: '' };
     this.job = null; this.buf = '';
+    this.wco = null; this.waiting = [];                  // MW.104: the work offset last reported, and who waits for a status report
   }
 
   _set(p) { Object.assign(this.state, p); this.onState({ ...this.state }); }
@@ -63,6 +67,7 @@ export class GrblLink {
     try { port = await this.serial.requestPort(); } catch (e) { this._set({ error: e?.name === 'NotFoundError' ? 'cancelled' : 'denied' }); return { ok: false, error: this.state.error }; }
     try { await port.open({ baudRate: this.baud }); } catch (e) { this._set({ error: 'open' }); return { ok: false, error: 'open' }; }
     this.port = port;
+    this.wco = null;
     this.writer = port.writable.getWriter();
     this.reader = port.readable.getReader();
     this._set({ connected: true, error: '' });
@@ -87,7 +92,7 @@ export class GrblLink {
   _line(line) {
     this.onLine(line);
     const st = parseStatus(line);
-    if (st) { this._set({ state: st.state, x: st.x, y: st.y, hold: /^Hold/.test(st.state) }); return; }
+    if (st) { if (st.wco) this.wco = st.wco; this._set({ state: st.state, x: st.x, y: st.y, hold: /^Hold/.test(st.state) }); for (const f of this.waiting.splice(0)) f(st); return; }
     const j = this.job;
     if (/^ok$/i.test(line)) { if (j && j.inflight.length) { j.inflight.shift(); j.done++; this.onProgress({ sent: j.next, done: j.done, total: j.lines.length }); j.onProgress?.({ sent: j.next, done: j.done, total: j.lines.length }); this._pump(); } return; }
     const err = /^error:(\d+)/i.exec(line);
@@ -139,6 +144,22 @@ export class GrblLink {
   async hold() { if (this.writer) { await this._write('!'); this._set({ hold: true }); } }
   async resume() { if (this.writer) { await this._write('~'); this._set({ hold: false }); } }
   async status() { if (this.writer) await this._write('?'); }
+
+  /** MW.104: the head's place from the work zero. */
+  async readWork({ tries = 40, wait = 500 } = {}) {
+    for (let i = 0; i < tries; i++) {
+      if (!this.state.connected || !this.writer) return { ok: false, error: 'not-connected' };
+      let timer = 0;
+      const got = new Promise((resolve) => { this.waiting.push(resolve); timer = setTimeout(() => resolve(null), wait); });
+      await this.status();
+      const st = await got;
+      clearTimeout(timer);
+      if (!st) return { ok: false, error: 'no-answer' };
+      const off = st.pos === 'W' ? [0, 0] : this.wco;
+      if (off && Number.isFinite(st.x - off[0]) && Number.isFinite(st.y - off[1])) return { ok: true, x: st.x - off[0], y: st.y - off[1] };
+    }
+    return { ok: false, error: 'no-zero' };
+  }
   async unlock() { if (this.writer) await this._write('$X\n'); }
   async home() { if (this.writer) await this._write('$H\n'); }
 

@@ -14,6 +14,8 @@ keywords: lightning, rolling sphere, protection angle, air terminal, down conduc
 4. Open **Busbar short-circuit forces**, pick **Rigid** or **Flexible**, load the published example and press **Calculate**.
 5. Open **Sources and marks** to see where each value was read and what is not checked against the standard.
 
+In BimCraft you can also draw the terminals on the roof of the open model: see **Lightning protection: draw the system on the roof**.
+
 ## Reading the sphere result
 
 - Red points in the plan are places the sphere can touch the structure. Add a rod or a conductor near them and roll again.

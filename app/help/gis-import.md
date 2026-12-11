@@ -51,7 +51,7 @@ Each row under **GIS layers** has:
 - its color, chosen from the list;
 - a menu (the three dots) with {{ui:Zoom to}}, {{ui:Use for the surface…}}, {{ui:Rename…}} and {{ui:Remove}}.
 
-Showing, hiding, recolouring, renaming and removing are undo steps. GIS layers are saved in the project file and come back when you open it. They also go out with the plan's PDF plot and its DXF and DWG exports, each on a layer named `GIS-` and its number.
+Showing, hiding, recoloring, renaming and removing are undo steps. GIS layers are saved in the project file and come back when you open it. They also go out with the plan's PDF plot and its DXF and DWG exports, each on a layer named `GIS-` and its number.
 
 ## Label features from an attribute
 

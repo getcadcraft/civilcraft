@@ -5,6 +5,7 @@
  * accessors for the variables buildSite3D() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
 import { roadMesh, wallMesh } from './site3d-landscape.js';
+import { corridorBodyMesh } from './site3d-corridor-body.js';   // 0.14 FX.1020
 import { t } from './i18n.js';
 import { RAIL_COLORS, railMesh, ballastMesh } from './site3d-rail.js';
 import { fixed } from './units.js';
@@ -19,6 +20,10 @@ export function buildBodies3D(ctx) {
   if (show.roads && input.corridors?.length) {
     const rb = meshBuilder();
     if (roadMesh(rb, input.corridors, L, exag, C)) scene.meshes.push({ key: 'road', name: t('s3.roads'), onGround: true, ...rb.done() });
+  }
+  if (show.cbodies && input.corridors?.length) {   // 0.14 FX.1020: course slabs, side slopes and end faces at true thickness (off by default: many triangles)
+    const cb = meshBuilder();
+    if (corridorBodyMesh(cb, input.corridors, L, C, { k: ctx.units === 'm' ? 1 : 0.3048, roadTop: !!show.roads })) scene.meshes.push({ key: 'cbodies', name: t('s3.cbodies'), onGround: true, ...cb.done() });
   }
   for (const c of input.corridors || []) for (const w of c.warnings || []) notes.push(t('s3.warning', { name: c.name, text: w.text }));   // 0.7.1 71.19
   if (show.walls && input.walls?.length) {   // 0.7.1 71.22

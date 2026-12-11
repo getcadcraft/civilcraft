@@ -102,5 +102,35 @@ for (const [beta, N] of [[60, 0.191], [75, 0.219], [90, 0.261]]) {
   const strong = { ...g, layers: [{ top: 10, gamma: 19, c: 10, phi: 30 }] };
   ok(G.searchSlip(g, {}).critical.fs < G.searchSlip(strong, {}).critical.fs, 'a weak lower layer lowers the critical FS');
 }
+// ---- MW.401: trial pits and probes beside borings, the plan
+{
+  const L2 = [{ from: 0, to: 1.5, soil: 'FILL' }, { from: 1.5, to: 3, soil: 'CL' }];
+  const B = G.cleanBoring({ id: 'b1', name: 'B-1', x: 0, y: 0, z: 100, layers: L2 }), TP = G.cleanBoring({ id: 'p1', name: 'TP-1', kind: 'pit', x: 20, y: 10, z: 99, length: 3, width: 1, layers: L2 });
+  const PR = G.cleanBoring({ id: 'r1', name: 'P-1', kind: 'probe', x: 10, y: -5, z: 99.5, readings: [{ d: 2, v: 22 }, { d: 0.5, v: 4 }, { d: 1, v: 9 }, { d: 1.5, v: 15 }], readingUnit: 'MPa' });
+  ok(!('kind' in B) && !('kind' in G.cleanBoring({ x: 1, y: 1, kind: 'weird' })), 'a boring (or an unknown kind) is written without the key');
+  ok(TP.kind === 'pit' && TP.length === 3 && TP.width === 1 && TP.layers.length === 2, 'pit keeps length, width and layers');
+  ok(!('length' in G.cleanBoring({ x: 1, y: 1, kind: 'pit', length: -2, width: 'x' })), 'pit size must be positive');
+  ok(!('length' in G.cleanBoring({ x: 1, y: 1, length: 3, layers: L2 })), 'a boring takes no pit size');
+  ok(PR.kind === 'probe' && PR.layers.length === 0 && PR.readings.map((r) => r.d).join() === '0.5,1,1.5,2' && PR.readingUnit === 'MPa' && PR.depth === 2, 'probe: sorted readings, no layers, depth from readings');
+  ok(G.cleanBoring({ x: 1, y: 1, kind: 'probe', layers: L2 }).layers.length === 0, 'a probe has no layers');
+  ok(G.cleanBoring({ x: 1, y: 1, kind: 'probe', readings: Array.from({ length: 2500 }, (_, i) => ({ d: i / 10, v: i })), readingUnit: 'x'.repeat(40) }).readings.length === 2000, 'at most 2,000 readings');
+  ok(G.cleanBoring({ x: 1, y: 1, kind: 'probe', readingUnit: 'x'.repeat(40) }).readingUnit.length === 20, 'reading unit at most 20 characters');
+  ok(G.cleanBoring({ x: 1, y: 1, kind: 'probe', readings: [{ d: 'a', v: 1 }, { d: -1, v: 2 }, { d: 1, v: 'b' }, { d: 1, v: 3 }] }).readings.length === 1, 'bad readings dropped');
+  ok(JSON.stringify(G.cleanBoring(JSON.parse(JSON.stringify(PR)))) === JSON.stringify(PR) && JSON.stringify(G.cleanBoring(JSON.parse(JSON.stringify(TP)))) === JSON.stringify(TP), 'clean is stable');
+  const sTP = G.boringSvg(TP), sPR = G.boringSvg(PR, { units: 'm' }), sB = G.boringSvg(B);
+  ok(sTP.includes('data-pit-wall') && sTP.includes('data-kind="pit"') && (sTP.match(/<rect /g) || []).length === 2, 'pit log: wall and two layers');
+  ok(!sB.includes('data-pit-wall') && (sB.match(/<rect /g) || []).length === 2, 'boring log as before');
+  ok(sPR.includes('data-kind="probe"') && (sPR.match(/data-reading=/g) || []).length === 4 && sPR.includes('(MPa)') && !/FILL|USCS/.test(sPR), 'probe log: graph of four points, the unit, no soil column');
+  ok(G.boringSvg(G.cleanBoring({ x: 0, y: 0, kind: 'probe' })).startsWith('<svg'), 'a probe with no readings still draws');
+  const plan = G.investigationPlanSvg([B, TP, PR], { units: 'm', outline: [{ x: -10, y: -10 }, { x: 40, y: -10 }, { x: 40, y: 30 }, { x: -10, y: 30 }] });
+  ok(plan.startsWith('<svg') && plan.includes('data-outline') && plan.includes('data-north') && plan.includes('data-scalebar') && plan.includes('data-legend'), 'plan has outline, north, scale bar, legend');
+  ok(['B-1', 'TP-1', 'P-1'].every((n) => plan.includes(`data-point="${n}"`)) && ['boring', 'pit', 'probe'].every((k) => plan.includes(`data-kind="${k}"`)), 'plan has the three points');
+  ok(plan.includes('<rect') && plan.includes('<circle') && plan.includes(' L'), 'symbols differ in shape');
+  ok(G.investigationPlanSvg([B]).startsWith('<svg') && G.investigationPlanSvg([]).startsWith('<svg'), 'one point and none');
+  const line = [{ x: -5, y: 0 }, { x: 30, y: 0 }], pf = G.sectionProfile([B, TP, PR], line, { width: 20 });
+  ok(pf.borings.length === 2 && pf.borings[1].kind === 'pit' && pf.probes.length === 1 && pf.probes[0].name === 'P-1' && Math.abs(pf.probes[0].sta - 15) < 1e-9, 'probe is a tick, not a column');
+  ok(G.stackAt(pf, 15).length > 0 && G.profileSvg(pf).includes('data-probe-tick'), 'profile draws the tick');
+  ok(G.sectionProfile([PR], line).borings.length === 0, 'only a probe: no columns');
+}
 console.log(`geotech: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

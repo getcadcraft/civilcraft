@@ -3,8 +3,8 @@
 import { el } from '../../ui-util.js';
 export { el };
 export const field = (label, input) => el('label', { className: 'nz-field' }, el('span', {}, label), input);
-export const num = (value, attrs = {}) => el('input', { type: 'number', value: value == null ? '' : String(value), step: 'any', ...attrs });
-export function select(options, value, attrs = {}) { const s = el('select', attrs, ...options.map(([v, l]) => el('option', { value: String(v) }, l))); if (value !== undefined && value !== null) s.value = String(value); return s; }
+export const num = (value, attrs = {}) => el('input', { type: 'number', className: 'field-cc', value: value == null ? '' : String(value), step: 'any', ...attrs });
+export function select(options, value, attrs = {}) { const s = el('select', { className: 'field-cc', ...attrs }, ...options.map(([v, l]) => el('option', { value: String(v) }, l))); if (value !== undefined && value !== null) s.value = String(value); return s; }
 export function table(head, rows, attrs = {}) {
   return el('div', { className: 'nz-scroll' }, el('table', { className: 'nz-table', ...attrs }, el('thead', {}, el('tr', {}, ...head.map((h) => el('th', {}, h)))),
     el('tbody', {}, ...rows.map((r) => el('tr', r.attrs || {}, ...r.cells.map((c) => (c instanceof Node ? el('td', {}, c) : el('td', {}, c == null ? '–' : String(c)))))))));
@@ -17,7 +17,6 @@ const CSS = `
 .nz-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:.6rem;font-size:.9em;min-width:0;max-width:100%}
 .nz-panel>*,.nz-panel details>*{min-width:0;max-width:100%}
 .nz-panel p{overflow-wrap:anywhere}
-.nz-panel details{border:1px solid var(--line,#7a8796);border-radius:4px;padding:.3rem .5rem}
 .nz-panel summary{cursor:pointer;font-weight:600}
 .nz-field{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;justify-content:space-between;margin:.25rem 0}
 .nz-field input,.nz-field select,.nz-field textarea{max-width:9rem;min-width:0}

@@ -32,7 +32,7 @@ export function createEg(ctx) {
   const vol = (v) => fixed(v / uo().volPer, 0).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' ' + uo().vol;
   const rain = createRain(ctx);
   const climate = siteClimate(ctx);
-  const btn = (label, icon, fn, data) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', [data || 'data-eg-btn']: '', onclick: fn }, el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' }), ' ', label);   // i18n-ignore: icon class
+  const btn = (label, icon, fn, data, danger) => el('button', { type: 'button', className: 'btn-line btn-sm-cc' + (danger ? ' btn-danger' : ''), [data || 'data-eg-btn']: '', onclick: fn }, el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' }), ' ', label);   // i18n-ignore: icon class
   const kv = (rows) => el('div', { className: 'cv-props' }, ...rows.flatMap(([k, v]) => [el('span', { className: 'k' }, k), el('span', { className: 'v' }, v)]));
   const review = () => [el('p', { className: 'cv-note' }, el('strong', {}, t('eg.review')))];
   const dl = (name, text, type = 'text/csv') => { ctx.download(name, new Blob(['﻿' + text], { type })); ctx.say(t('eg.saved')); };
@@ -164,7 +164,7 @@ export function createEg(ctx) {
       kids.push(el('div', { className: 'cv-props' }, ...field(ctx, t('eg.st.lat'), S, 'lat', { id: 'eg-st-lat', min: -90, max: 90 }), ...field(ctx, t('eg.st.lon'), S, 'lon', { id: 'eg-st-lon', min: -180, max: 180 }), ...field(ctx, t('eg.st.radius'), S, 'radius', { unit: 'm', min: 10, max: 5000, id: 'eg-st-rad' })));
       const list = el('div', { 'data-eg-st-layers': '' });
       const drawList = () => list.replaceChildren(siteLayers.length ? table(ctx, [t('eg.st.l.name'), t('eg.st.l.feat'), t('eg.st.l.kind')], siteLayers.map((L) => {
-        const sel = el('select', { className: 'select-cc cv-input', 'aria-label': t('eg.st.l.kind') }, el('option', { value: '' }, t('eg.st.l.skip')), ...KINDS.filter((k) => k !== 'terrain').map((k) => el('option', { value: k, selected: L.kind === k }, t('eg.st.k.' + k))));
+        const sel = el('select', { className: 'cv-select cv-input', 'aria-label': t('eg.st.l.kind') }, el('option', { value: '' }, t('eg.st.l.skip')), ...KINDS.filter((k) => k !== 'terrain').map((k) => el('option', { value: k, selected: L.kind === k }, t('eg.st.k.' + k))));
         sel.addEventListener('change', () => { L.kind = sel.value; });
         return [L.name, String(L.layer.features.length), sel];
       }), 'data-eg-st-table') : el('p', { className: 'cv-note' }, t('eg.st.nofiles')));
@@ -179,6 +179,31 @@ export function createEg(ctx) {
         try { await sendHandoff(url, new File([f.text], f.name, { type: 'application/json' }), 'civilcraft', { kind: 'site', n: c.items.length }); status.textContent = t('eg.st.ctx.sent', { n: c.items.length, app: ctx.bimApp?.() || 'BimCraft' }); }
         catch (e) { status.textContent = t(e?.code === 'blocked' ? 'eg.st.ctx.blocked' : 'eg.st.ctx.failed'); }
       };
+      // 0.14 FX.972: the kept buildings and parcels on the plan, from the records the file holds; a second press (or a new keep) replaces the first, Forget takes them away
+      const keptNames = () => ({ building: t('eg.st.kept.l.building'), parcel: t('eg.st.kept.l.parcel') });
+      const forgetKept = async () => {   // ONE undo step: the records and the layers drawn from them go together
+        const { KEPT_FORMAT } = await import('./site-kept-place.js');
+        P.editGis(t('eg.st.forget.undo'), (map, st) => {
+          const gone = (st.gis?.layers || []).filter((l) => l.source?.format === KEPT_FORMAT).map((l) => l.id);
+          if (st.gis) st.gis.layers = st.gis.layers.filter((l) => !gone.includes(l.id));
+          for (const id of gone) map.delete(id);
+          delete st.site;
+          return map;
+        });
+      };
+      const placeKept = async (k) => {
+        const [{ keptLayers, KEPT_FORMAT }, GL, crs] = await Promise.all([import('./site-kept-place.js'), import('./gis-layers.js'), import('./crs.js')]);
+        let frame = null; try { frame = P.state.crs ? crs.frame(P.state.crs) : null; } catch { frame = null; }
+        const sf = ctx.ground();
+        const layers = keptLayers(k, { units: U(), names: keptNames(), frame, ground: sf ? (x, y) => { const z = sf.elevationAt(x, y, 1e-6); return Number.isFinite(z) ? z : null; } : null });
+        if (!layers.length) return t('eg.st.kept.drawn.none');
+        try { await ctx.gisLoad?.(); } catch { /* the layers are in the project anyway */ }
+        for (const old of GL.gisOf(P).layers.filter((l) => l.source?.format === KEPT_FORMAT)) GL.removeLayer(P, old.id);
+        const ids = GL.addLayers(P, layers, { label: t('eg.st.kept.drawn.undo') });
+        layers.forEach((l, i) => { if (l.label && ids[i]) GL.setLayer(P, ids[i], { label: l.label }); });
+        ctx.refresh?.(); ctx.redraw?.();
+        return t('eg.st.kept.drawn', { b: layers.find((l) => l.name === keptNames().building)?.features.length || 0, p: layers.find((l) => l.name === keptNames().parcel)?.features.length || 0 });
+      };
       const drawKept = () => {
         const k = P.state.site;
         if (!k) { keptBox.replaceChildren(); return; }
@@ -188,7 +213,8 @@ export function createEg(ctx) {
           k.attribution.length ? el('p', { className: 'cv-note' }, t('eg.st.kept.attr', { a: k.attribution.join('; ') })) : '',
           el('div', { className: 'cv-actions' }, btn(t('eg.st.ctx.save'), 'file-earmark-arrow-down', () => sendCtx(siteContext(k), false), 'data-eg-st-kept-save'),
             btn(t('eg.st.ctx.send', { app: ctx.bimApp?.() || 'BimCraft' }), 'box-arrow-up-right', () => sendCtx(siteContext(k), true), 'data-eg-st-kept-send'),
-            btn(t('eg.st.forget'), 'x-circle', () => { P.change(t('eg.st.forget.undo'), (st) => { delete st.site; }); drawKept(); }, 'data-eg-st-forget')));
+            btn(t('eg.st.kept.draw'), 'map', async () => { status.textContent = await placeKept(k); }, 'data-eg-st-kept-draw'),
+            btn(t('eg.st.forget'), 'x-circle', async () => { await forgetKept(); ctx.refresh?.(); ctx.redraw?.(); drawKept(); }, 'data-eg-st-forget')));
       };
       drawKept();
       const keep = (used, lat, lon) => {
@@ -201,6 +227,7 @@ export function createEg(ctx) {
         P.change(t('eg.st.keep.undo'), (st) => { st.site = site; });
         drawKept();
         status.textContent = t('eg.st.keep.done', { n: site.items.length, s: site.sources.length, day: site.fetched });
+        placeKept(site).then((m) => { status.textContent += ' ' + m; }).catch(() => {});
       };
       // open-data sources (one add-on each, off until switched on): a service is asked only when its button is pressed
       const srcBox = el('div', { 'data-eg-st-fetch': '' });
@@ -212,6 +239,22 @@ export function createEg(ctx) {
         if (list.some((x) => x.needs === 'url')) kids2.push(el('div', { className: 'cv-props' }, ...field(ctx, t('eg.st.url'), S, 'url', { kind: 'text', id: 'eg-st-url' })));
         kids2.push(el('div', { className: 'cv-actions' }, ...list.map((x) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-eg-st-src': x.id, title: x.licence, onclick: () => pressSource(x) }, t('eg.st.ask', { name: x.name })))));
         srcBox.replaceChildren(...kids2);
+      };
+      // 0.14 MW.585: roads and paths as layers (center lines by kind, flat surfaces), the center lines on the ground when there is one; the layer of a second press replaces the first
+      const placeRoads = async (layer, name) => {
+        if (!layer || !layer.features.length) return t('eg.st.roads.none', { name });
+        try { await ctx.gisLoad?.(); } catch { /* the layers are in the project anyway */ }
+        const [{ roadLayers }, GL, crs] = await Promise.all([import('./site-roads-place.js'), import('./gis-layers.js'), import('./crs.js')]);
+        let frame = null; try { frame = P.state.crs ? crs.frame(P.state.crs) : null; } catch { frame = null; }
+        const sf = ctx.ground();
+        const names = Object.fromEntries(['main', 'local', 'paths', 'surfaces'].map((k) => [k, t('eg.st.roads.l.' + k)]));
+        const layers = roadLayers(layer, { origin: { lat: Number(S.lat), lon: Number(S.lon) }, units: U(), names, frame, ground: sf ? (x, y) => { const z = sf.elevationAt(x, y, 1e-6); return Number.isFinite(z) ? z : null; } : null });
+        for (const old of GL.gisOf(P).layers.filter((l) => Object.values(names).includes(l.name) && l.source?.format === 'OpenStreetMap')) GL.removeLayer(P, old.id);
+        const ids = GL.addLayers(P, layers, { label: t('eg.st.roads.undo') });
+        layers.forEach((l, i) => { if (l.label && ids[i]) GL.setLayer(P, ids[i], { label: l.label }); });
+        ctx.refresh?.(); ctx.redraw?.();
+        const lines = layers.filter((l) => l.geom === 'ln').flatMap((l) => l.features);
+        return t('eg.st.roads.placed', { name, n: lines.length, est: lines.filter((f) => f.p.ESTIMATED === 'yes').length });
       };
       let geoRunId = '';
       let geoCredit = '';   // 0.11 FX.368: the credit of the geocoder that actually answered (it was always OpenStreetMap's, whatever answered)
@@ -234,6 +277,7 @@ export function createEg(ctx) {
           siteLayers = siteLayers.filter((L) => L.name !== res.name);
           if (layer) siteLayers.push({ name: res.name, kind: res.kind, layer });
           noteRun({ id: x.id, name: x.name, licence: x.licence, where: x.where, via: 'fetch', kinds: x.kinds });
+          if (res.kind === 'roads') { drawList(); status.textContent = await placeRoads(layer, res.name) + tail; return; }   // 0.14 MW.585: streets and paths go straight onto the drawing
           drawList(); status.textContent = t('eg.st.got', { name: res.name, n: layer ? layer.features.length : 0 }) + tail; return;
         }
         siteInfo = siteInfo.filter((i) => i.src !== x.id).concat((res.info || []).map((i) => ({ ...i, src: x.id })));
@@ -268,7 +312,11 @@ export function createEg(ctx) {
         if (!used.length && !siteInfo.length) { status.textContent = t('eg.st.nolayers'); return; }
         const res = siteAt(used, { x: lon, y: lat, radius: Number(S.radius) || 150, geographic: true });
         status.textContent = '';
-        const rows = siteRows(res).concat(siteInfo.map((i) => ({ key: 'info-' + i.key, value: i.value }))), sq = M() ? ['m²', 1] : ['ft²', 10.7639104167];
+        // A "Not supplied" row says what a source switched on here could still give. With a source on, a kind none of them can give is not listed
+        // (no soils or flood zones for a French address); with no source on (files only) every kind not brought is listed, as before.
+        const on = siteSources(), asks = new Set(on.flatMap((x) => x.kinds || []).map((k) => (k === 'soil' ? 'soils' : k))), answered = new Set(siteInfo.filter((i) => /^(no)?soil$/.test(i.key)).map(() => 'soils'));
+        const listed = (r) => r.key !== 'missing' || !on.length || (asks.has(r.kind) && !answered.has(r.kind));
+        const rows = siteRows(res).filter(listed).concat(siteInfo.map((i) => ({ key: 'info-' + i.key, value: i.value }))), sq = M() ? ['m²', 1] : ['ft²', 10.7639104167];
         const words = rows.map((r) => {
           switch (r.key) {
             case 'parcel': return [t('eg.st.r.parcel'), [r.id, r.address, r.owner].filter(Boolean).join(' · ') + ' — ' + fixed(r.area * sq[1], 0).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' ' + sq[0]];
@@ -279,7 +327,7 @@ export function createEg(ctx) {
             case 'zoning': return [t('eg.st.r.zone'), r.code + (r.desc ? ' (' + r.desc + ')' : '') + ' — ' + fixed(r.share * 100, 0) + ' %'];
             case 'soil': return [t('eg.st.r.soil'), [r.symbol, r.name, r.mukey && 'MUKEY ' + r.mukey].filter(Boolean).join(' · ') + ' — ' + fixed(r.share * 100, 0) + ' %'];
             case 'flood': return [t('eg.st.r.flood'), (r.sfha ? t('eg.st.r.sfha', { pct: fixed(r.share * 100, 0) }) : t('eg.st.r.nosfha')) + (r.atPoint ? ' · ' + t('eg.st.r.atpt', { z: r.atPoint }) : '') + (r.bfe ? ' · ' + t('eg.st.r.bfe', { v: fixed(r.bfe, 1) }) : '')];
-            case 'missing': return [t('eg.st.r.missing'), t('eg.st.k.' + r.kind)];
+            case 'missing': return [t('eg.st.k.' + r.kind), t('eg.st.r.missing')];
             case 'info-elevation': return [t('eg.st.r.elev'), fixed(r.value * (M() ? 1 : 3.28084), 1) + ' ' + (M() ? 'm' : 'ft')];
             case 'info-noelev': return [t('eg.st.r.elev'), t('eg.st.r.nodata')];
             case 'info-soil': return [t('eg.st.r.soilpt'), [r.value.symbol, r.value.name, 'MUKEY ' + r.value.mukey].join(' · ')];
@@ -319,12 +367,12 @@ export function createEg(ctx) {
     openWin(ctx, 'cv-eg-pond', 'eg.pd.title', (body, win) => {
       const ponds = P.state.ponds || [], hydro = P.state.network?.hydro || null;
       const kids = [...review(), el('p', { className: 'cv-note' }, t('eg.pd.lead'))];
-      const sel = el('select', { className: 'select-cc cv-input', 'aria-label': t('eg.pd.pick'), 'data-eg-pd-pick': '' }, ...ponds.map((p) => el('option', { value: p.id, selected: pondDraft?.id === p.id }, p.name)), el('option', { value: '', selected: !pondDraft?.id }, t('eg.pd.new')));
+      const sel = el('select', { className: 'cv-select cv-input', 'aria-label': t('eg.pd.pick'), 'data-eg-pd-pick': '' }, ...ponds.map((p) => el('option', { value: p.id, selected: pondDraft?.id === p.id }, p.name)), el('option', { value: '', selected: !pondDraft?.id }, t('eg.pd.new')));
       sel.addEventListener('change', () => { pondDraft = sel.value ? structuredClone(ponds.find((p) => p.id === sel.value)) : { ...pondDefaults(U()), name: t('eg.pd.name', { n: ponds.length + 1 }) }; win.redraw(); });
       if (!pondDraft) pondDraft = ponds[0] ? structuredClone(ponds[0]) : { ...pondDefaults(U()), name: t('eg.pd.name', { n: 1 }) };
       const D = pondDraft, u = M() ? 'm' : 'ft', au = M() ? 'm²' : 'ac', a2 = M() ? 'm²' : 'ft²', du = M() ? 'mm' : 'in', fu = M() ? 'm³/s' : 'ft³/s';   // i18n-ignore: unit symbols
       const cats = (P.state.network?.catchments || []);
-      const catSel = cats.length ? el('select', { className: 'select-cc cv-input', 'aria-label': t('eg.pd.cat'), 'data-eg-pd-cat': '' }, el('option', { value: '' }, t('eg.pd.cat.none')), ...cats.map((c) => el('option', { value: c.id, selected: D.catchment === c.id }, c.name))) : null;
+      const catSel = cats.length ? el('select', { className: 'cv-select cv-input', 'aria-label': t('eg.pd.cat'), 'data-eg-pd-cat': '' }, el('option', { value: '' }, t('eg.pd.cat.none')), ...cats.map((c) => el('option', { value: c.id, selected: D.catchment === c.id }, c.name))) : null;
       catSel?.addEventListener('change', () => { const c = cats.find((x) => x.id === catSel.value); D.catchment = c ? c.id : null; if (c) { const a = catchmentArea(c.pts, U()); D.area = M() ? a * 10000 : a; D.tc = c.tc; } win.redraw(); });
       const out = el('div', { 'data-eg-pd-out': '' });
       const upd = () => results();
@@ -343,7 +391,7 @@ export function createEg(ctx) {
         ...(d.kind === 'orifice' ? [...field(ctx, t('eg.pd.d.inv'), d, 'invert', { unit: u, onChange: upd }), ...field(ctx, t('eg.pd.d.dia'), d, 'diameter', { unit: u, min: 0.001, onChange: upd })]
           : d.kind === 'vnotch' ? [...field(ctx, t('eg.pd.d.inv'), d, 'invert', { unit: u, onChange: upd }), ...field(ctx, t('eg.pd.d.ang'), d, 'angle', { unit: '°', min: 5, max: 170, onChange: upd })]
             : [...field(ctx, t('eg.pd.d.crest'), d, 'crest', { unit: u, onChange: upd }), ...field(ctx, t('eg.pd.d.len'), d, 'length', { unit: u, min: 0.01, onChange: upd })]),
-        btn(t('eg.pd.d.del'), 'trash', () => { D.devices.splice(i, 1); drawDev(); upd(); }, 'data-eg-pd-deldev'))),
+        btn(t('eg.pd.d.del'), 'trash', () => { D.devices.splice(i, 1); drawDev(); upd(); }, 'data-eg-pd-deldev', true))),
       btn(t('eg.pd.d.add'), 'plus-lg', () => { D.devices.push(defaultDev('orifice')); drawDev(); upd(); }, 'data-eg-pd-adddev'));
       const defaultDev = (k) => (k === 'orifice' ? { kind: 'orifice', invert: D.storage.bottom, diameter: M() ? 0.15 : 0.5, cd: 0.6 } : k === 'vnotch' ? { kind: 'vnotch', invert: D.storage.bottom, angle: 90 } : { kind: k, crest: D.storage.bottom + (D.storage.top - D.storage.bottom) * 0.75, length: M() ? 3 : 10 });
       drawDev();

@@ -108,7 +108,7 @@ export function makeRecorder({ maxSegments = 4000, maxAlarms = 500 } = {}) {
 }
 
 /** A CSV cell: quoted when needed; a cell that looks like a formula gets a leading quote. */
-export function csv(v) { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+export function csv(v) { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
 export function csvOee(rows) {
   const p = (v) => (v === null || v === undefined ? '' : (v * 100).toFixed(1));
   return ['machine,period_s,planned_s,running_s,parts,good,bad,availability_pct,performance_pct,quality_pct,oee_pct',

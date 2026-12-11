@@ -83,7 +83,7 @@ export function createFfUi(ctx, { edit, LS, U }) {
     head.textContent = t('ls.ff.head');
     box.replaceChildren(el('div', { className: 'cv-props' }, ...fields), el('div', { className: 'cv-props', 'data-ls-ff-facts': '' }, ...facts.flatMap(([a, b]) => [el('span', { className: 'k' }, a), el('span', { className: 'v' }, b)])),
       el('p', { className: 'cv-note' }, t('ls.ff.note')),
-      el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', onclick: () => ctx.command('delete') }, el('i', { className: 'bi bi-trash3', 'aria-hidden': 'true' }), ' ', t('fl.props.delete'))));
+      el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => ctx.command('delete') }, t('fl.props.delete'))));
     return true;
   }
   function overlay(c2d, toScreen, C, sel) {

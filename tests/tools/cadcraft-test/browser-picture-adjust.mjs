@@ -3,7 +3,8 @@
 /**
  * browser-picture-adjust.mjs — MW.87 lane 1 in /lab/cadcraft: attach a dark picture, adjust it with IMAGEADJUST (typed values),
  * look at the pixels on screen, undo, reset one value, reset all (pixel compare with the first look), refused out-of-range value.
- * Also: Properties rows, one undo per drag, PDF plot, clipped and see-through pictures. Not covered: sheet viewports, pasted overlays.
+ * Also: Properties rows, one undo per drag, PDF plot, clipped and see-through pictures. Lane B: a sheet viewport (rows, screen pixels, vector PDF,
+ * inside the viewport, one undo per drag, IAD, DWG reopen, Reset all pixel-exact). Not covered: pasted overlays.
  *   flock /var/lock/cmp-browser.lock node tools/cadcraft-test/browser-picture-adjust.mjs [--shots <dir>]
  */
 import { execFileSync } from 'node:child_process';
@@ -144,6 +145,133 @@ try {
   const tshot = (await page.screenshot()).toString('base64');
   const tpx = await page.evaluate(async ([s, pts]) => { const img = new Image(); img.src = 'data:image/png;base64,' + s; await img.decode(); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); return pts.map((q) => Array.from(x.getImageData(Math.round(q.x), Math.round(q.y), 1, 1).data.slice(0, 3))); }, [tshot, trans]);
   ok(tpx[1][0] > 150 && tpx[0][0] > 225 && tpx[0][2] > 225, 'a picture with see-through parts, adjusted: the solid half is lighter, the see-through half shows the paper', JSON.stringify(tpx));
+  // ---- lane B: a sheet viewport (a fresh page: model lines, a fill, text and a picture; a sheet with two viewports and its title block) ----
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForFunction(() => !!window.cadcraft && !!window.cadcraft.commands);
+  await page.waitForTimeout(600);
+  await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+  await page.evaluate((b64) => { window.cadcraft.host.pickPictures = async () => [{ name: 'dark.png', bytes: Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)) }]; }, png);
+  await typeCmd('NEW'); await page.waitForTimeout(300);
+  await page.evaluate(() => { for (const b of document.querySelectorAll('dialog[open] button')) if (/discard|don.t save/i.test(b.textContent)) { b.click(); return; } document.querySelectorAll('dialog[open]').forEach((d) => d.close()); });
+  await page.evaluate(() => { const d = window.cadcraft.doc; d.change('T', () => {
+    for (let i = 0; i < 6; i++) d.add({ type: 'line', layer: '0', color: 1 + i, x1: 0, y1: i * 15, x2: 200, y2: i * 15 + 10 });
+    d.add({ type: 'hatch', layer: '0', color: 3, solid: true, loops: [[10, 100, 80, 100, 80, 140, 10, 140, 10, 100]] });
+    d.add({ type: 'text', layer: '0', color: 5, x: 100, y: 110, h: 20, rot: 0, s: 'VIEW' }); }); });
+  await typeCmd('IMAGEATTACH'); await typeCmd('120,0'); await typeCmd('80'); await typeCmd('0');
+  await typeCmd('LAYOUT'); await page.waitForTimeout(600);
+  const vids = await page.evaluate(() => { const d = window.cadcraft.doc, v = [...d.space.values()].find((e) => e.type === 'viewport'), w = v.w / 2 - 3;
+    let other; d.change('T', () => { const { id, ...r } = v; d.update(v.id, { ...v, x: v.x - v.w / 4, w, s: v.s / 2.2 }); other = d.add({ ...r, x: v.x + v.w / 4, w, s: v.s / 2.2 }); });
+    return [v.id, other.id ?? other]; });
+  await typeCmd('ZOOM'); await typeCmd('E'); await page.waitForTimeout(700);
+  const clear = async () => { await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.evaluate(() => window.cadcraft.host.setSelection(new Set())); await page.mouse.move(5, 5); await page.waitForTimeout(400); };
+  const shot = () => page.evaluate(() => { const v = window.cadcraft.view; v.renderBase(); const c = v.base; window.__px = window.__px || []; window.__px.push(c.getContext('2d').getImageData(0, 0, c.width, c.height)); return window.__px.length - 1; });
+  // compare two shots inside / outside one viewport's rectangle, and measure what is inside it
+  const probe = (a, b, vid) => page.evaluate(([a, b, vid]) => {
+    const v = window.cadcraft.view, e = window.cadcraft.doc.get(vid) || [...window.cadcraft.doc.layouts[0].entities.values()].find((x) => x.id === vid);
+    const p = v.toScreen(e.x - e.w / 2, e.y + e.h / 2), q = v.toScreen(e.x + e.w / 2, e.y - e.h / 2), A = window.__px[a], B = window.__px[b], d = v.dpr;
+    const box = [Math.round(p.x * d) + 4, Math.round(p.y * d) + 4, Math.round(q.x * d) - 4, Math.round(q.y * d) - 4];
+    let outDiff = 0, inDiff = 0, coloured = 0, ink = 0, darkest = 255;
+    for (let y = 0; y < B.height; y++) for (let x = 0; x < B.width; x++) {
+      const i = (y * B.width + x) * 4, r = B.data[i], g = B.data[i + 1], bl = B.data[i + 2];
+      const differs = A.data[i] !== r || A.data[i + 1] !== g || A.data[i + 2] !== bl;
+      const inside = x > box[0] && x < box[2] && y > box[1] && y < box[3], near = x >= box[0] - 8 && x <= box[2] + 8 && y >= box[1] - 8 && y <= box[3] + 8;
+      if (inside) { if (differs) inDiff++; const hi = Math.max(r, g, bl), lo = Math.min(r, g, bl); if (hi - lo > 14) coloured++; const L = 0.2126 * r + 0.7152 * g + 0.0722 * bl; if (L < 225) ink++; if (L < darkest) darkest = L; }
+      else if (!near && differs) outDiff++;
+    }
+    return { outDiff, inDiff, coloured, ink, darkest: Math.round(darkest) };
+  }, [a, b, vid]);
+  await clear();
+  const s0 = await shot();
+  const m0 = await probe(s0, s0, vids[0]), n0 = await probe(s0, s0, vids[1]);
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, '13-sheet.png') });
+  ok(m0.coloured > 200 && n0.coloured > 200, 'the sheet shows the model in colour through both viewports', JSON.stringify([m0, n0]));
+  const plotSheet = () => page.evaluate(async () => {
+    const P = await import('/assets/apps/cadcraft/dev/plot.js'), d = window.cadcraft.doc;
+    const list = P.displayList(d, P.layoutSheet(d, d.layouts[0]), { mono: false }), r = await P.toPdf(list, {});
+    let s = ''; for (const b of r.bytes) s += String.fromCharCode(b);
+    return btoa(s);
+  });
+  const sheet0 = await plotSheet();
+  await page.evaluate((i) => window.cadcraft.host.setSelection(new Set([i])), vids[0]); await page.waitForTimeout(500);
+  const vrows = await page.evaluate(() => ['brightness', 'contrast', 'fade', 'saturation', 'hue'].filter((k) => document.querySelector('#cc-p-pa-' + k) && document.querySelector('#cc-p-pa-' + k + '-n') && document.querySelector('#cc-p-pa-' + k + '-r')).length + (document.querySelector('#cc-p-pa-all') ? 10 : 0));
+  ok(vrows === 15, 'a selected viewport: Properties shows five rows (slider, value, reset) and Reset all', String(vrows));
+  await page.fill('#cc-p-pa-fade-n', '60'); await page.press('#cc-p-pa-fade-n', 'Enter'); await page.waitForTimeout(400);
+  await page.fill('#cc-p-pa-saturation-n', '0'); await page.press('#cc-p-pa-saturation-n', 'Enter'); await page.waitForTimeout(400);
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, '14-adjusted-panel.png') });
+  await clear();
+  const s1 = await shot(), m1 = await probe(s0, s1, vids[0]);
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, '15-sheet-adjusted.png') });
+  ok(m1.coloured === 0 && m1.darkest >= 135 && m1.ink > 200, 'Fade 60 + Saturation 0: lines, fill, text and picture in it are pale grey', JSON.stringify(m1));
+  ok(m1.outDiff === 0, 'nothing outside that viewport changed (other viewport, title block)', String(m1.outDiff));
+  const sheet1 = await plotSheet();
+  // the PDF stays vector: the same number of path operators and images; only colours (and the picture) differ
+  const pdfFacts = (b64) => {
+    const buf = Buffer.from(b64, 'base64'), s = buf.toString('latin1'), out = { lines: 0, stroke: 0, text: 0, images: (s.match(/\/Subtype\s*\/Image/g) || []).length, greys: 0, colours: 0, pix: [] };
+    for (const m of s.matchAll(/<<([^]*?)>>\s*stream\r?\n/g)) {
+      const at = m.index + m[0].length, end = s.indexOf('endstream', at); let t; try { t = zlib.inflateSync(Buffer.from(s.slice(at, end), 'latin1')); } catch { continue; }
+      if (/\/Subtype\s*\/Image/.test(m[1])) { out.pix.push([t[0], t[1], t[2]]); continue; }
+      const x = t.toString('latin1'); if (!/ cm\n/.test(x)) continue;
+      out.lines += (x.match(/ l(?=\s)/g) || []).length; out.stroke += (x.match(/^S$/gm) || []).length; out.text += (x.match(/BT /g) || []).length;
+      for (const c of x.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) (?:RG|rg)\b/g)) if (c[1] === c[2] && c[2] === c[3]) out.greys++; else out.colours++;
+    }
+    return out;
+  };
+  const f0 = pdfFacts(sheet0), f1 = pdfFacts(sheet1);
+  if (SHOTS) { fs.writeFileSync(path.join(SHOTS, 'sheet-plain.pdf'), Buffer.from(sheet0, 'base64')); fs.writeFileSync(path.join(SHOTS, 'sheet-adjusted.pdf'), Buffer.from(sheet1, 'base64')); }
+  ok(f1.lines === f0.lines && f1.text === f0.text && f0.lines > 20 && f1.greys > f0.greys && f1.colours < f0.colours, 'PDF: the same lines and text as vectors, with greyed colours', JSON.stringify([f0, f1]));
+  ok(f1.images === f0.images + 1 && f1.pix.some(([r, g, b]) => r === g && g === b), 'PDF: the picture inside the adjusted viewport is its own grey copy', JSON.stringify([f0.pix, f1.pix]));
+  // inside the viewport (MSPACE) the adjustment stays on
+  await typeCmd('MS'); await page.waitForTimeout(300);
+  const at = await page.evaluate((i) => { const v = window.cadcraft.view, e = window.cadcraft.doc.get(i), r = document.querySelector('[data-over]').getBoundingClientRect(), a = v.toScreen(e.x, e.y); return { x: r.left + a.x, y: r.top + a.y }; }, vids[0]);
+  if (!(await page.evaluate(() => !!window.cadcraft.view.entered))) { await page.mouse.click(at.x, at.y); await page.waitForTimeout(400); }
+  const entered = await page.evaluate(() => window.cadcraft.view.entered?.id ?? !!window.cadcraft.view.entered);
+  const inPaint = await page.evaluate(() => { const v = window.cadcraft.view; let n = 0; const real = v.drawRun; v.drawRun = function (...a) { if (this.vpAdj) n++; return real.apply(this, a); }; v.renderBase(); v.drawRun = real; return n; });
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, '16-inside.png') });
+  ok(!!entered && inPaint > 0, 'inside the viewport (MSPACE) the adjustment stays on', JSON.stringify([entered, inPaint]));
+  await typeCmd('PS'); await page.waitForTimeout(300);
+  await typeCmd('ZOOM'); await typeCmd('E'); await clear();
+  // drag: one undo step
+  await page.evaluate((i) => window.cadcraft.host.setSelection(new Set([i])), vids[0]); await page.waitForTimeout(500);
+  const v0n = await undoLen();
+  await slider('brightness', 0.8);
+  const dragged = await page.evaluate((i) => window.cadcraft.doc.get(i).adj, vids[0]);
+  ok(dragged.brightness > 60 && dragged.fade === 60 && (await undoLen()) === v0n + 1, 'dragging Brightness on the viewport is ONE undo step', JSON.stringify([dragged, (await undoLen()) - v0n]));
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
+  ok(!('brightness' in (await page.evaluate((i) => window.cadcraft.doc.get(i).adj, vids[0]))), 'Undo returns it');
+  await page.evaluate((i) => window.cadcraft.host.setSelection(new Set([i])), vids[0]); await page.waitForTimeout(400);
+  await page.click('#cc-p-pa-saturation-r'); await page.waitForTimeout(400);
+  ok(eq(await page.evaluate((i) => window.cadcraft.doc.get(i).adj, vids[0]), { fade: 60 }), 'the row reset puts back only its own value');
+  // two viewports together: Mixed, then a value for both
+  await page.evaluate((i) => window.cadcraft.host.setSelection(new Set(i)), vids); await page.waitForTimeout(500);
+  ok(await page.evaluate(() => document.querySelector('#cc-p-pa-fade-n')?.placeholder === 'Mixed' && document.querySelector('#cc-p-pa-fade-n').value === ''), 'two viewports with different values show Mixed');
+  await clear();
+  // IMAGEADJUST from the command line on a selected viewport; out of range refused
+  await page.evaluate((i) => window.cadcraft.host.setSelection(new Set([i])), vids[0]); await typeCmd('IAD'); await typeCmd('S'); await typeCmd('0'); await typeCmd('H'); await typeCmd('999'); await typeCmd('');
+  ok(eq(await page.evaluate((i) => window.cadcraft.doc.get(i).adj, vids[0]), { fade: 60, saturation: 0 }) && /out of range/.test(await hist()), 'IAD on a viewport takes typed values and refuses one out of range');
+  // save DWG, reopen: the values are back
+  const re = await page.evaluate(async () => {
+    const [{ saveDwg }, { readDwg }, { importDwg }] = await Promise.all(['dwg-save.js', 'dwg/read.js', 'dwg-import.js'].map((f) => import('/assets/apps/cadcraft/dev/' + f)));
+    const d = window.cadcraft.doc; d.load(importDwg(readDwg(saveDwg(d, { version: '2018' }).bytes), { versionTag: 'x' })); d.setSpace(d.layouts[0].name);
+    return [...d.layouts[0].entities.values()].filter((e) => e.type === 'viewport').map((e) => ({ id: e.id, x: e.x, adj: e.adj || null })).sort((a, b) => a.x - b.x);
+  });
+  ok(re.length === 2 && eq(re[0].adj, { fade: 60, saturation: 0 }) && re[1].adj === null, 'save DWG and reopen: the viewport has its values back', JSON.stringify(re));
+  await typeCmd('ZOOM'); await typeCmd('E'); await clear();
+  const s2 = await shot();
+  await page.evaluate((i) => window.cadcraft.host.setSelection(new Set([i])), re[0].id); await page.waitForTimeout(500);
+  await page.click('#cc-p-pa-all'); await page.waitForTimeout(400); await clear();
+  const s3 = await shot(), m3 = await probe(s2, s3, re[0].id);
+  ok(m3.coloured > 200 && m3.outDiff === 0, 'Reset all brings the colours back, and only in that viewport', JSON.stringify(m3));
+  // pixel-exact: the same sheet at the same zoom before an adjustment and after Reset all
+  const s4 = await shot();
+  await page.evaluate((i) => window.cadcraft.host.setSelection(new Set([i])), re[0].id); await typeCmd('IAD'); await typeCmd('F'); await typeCmd('60'); await typeCmd(''); await clear();
+  const s5 = await shot();
+  await page.evaluate((i) => window.cadcraft.host.setSelection(new Set([i])), re[0].id); await typeCmd('IAD'); await typeCmd('R'); await typeCmd('A'); await typeCmd(''); await clear();
+  const s6 = await shot(), d45 = await probe(s4, s5, re[0].id), d46 = await probe(s4, s6, re[0].id);
+  ok(d45.inDiff > 200 && d46.inDiff === 0 && d46.outDiff === 0, 'Reset all returns the sheet pixel-exact', JSON.stringify([d45, d46]));
+  const noDateS = (b) => Buffer.from(b, 'base64').toString('latin1').replace(/\/CreationDate \([^)]*\)/, '');
+  const sheetA = await plotSheet();
+  await page.evaluate(async (i) => { const V = await import('/assets/apps/cadcraft/dev/viewport-adjust.js'); V.adjustViewports(window.cadcraft.doc, [i], { hue: 90 }); V.adjustViewports(window.cadcraft.doc, [i], { hue: 0 }); }, re[0].id);
+  ok(noDateS(await plotSheet()) === noDateS(sheetA), 'a sheet with nothing adjusted plots the same bytes (before and after an adjust + reset)');
 } catch (e) { fail++; console.log('  FAIL threw: ' + (e.stack || e).toString().split('\n').slice(0, 3).join(' | ')); }
 function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 if (problems.length) console.log('page problems:\n  ' + problems.slice(0, 6).join('\n  '));

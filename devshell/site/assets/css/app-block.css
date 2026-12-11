@@ -46,7 +46,8 @@
 .blk-tb-brand { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.125rem 0.5rem; font-weight: 600; }
 .blk-tb-chip { font-weight: 400; font-size: 0.6875rem; color: var(--ink-2); border: 1px solid var(--line); border-radius: 1em; padding: 0 0.5em; }
 .blk-tb-dock { display: flex; align-items: center; min-width: 0; flex: 0 1 auto; }
-.blk-tb-quick { display: inline-flex; align-items: center; gap: 0.125rem; }
+.blk-tb-quick { display: inline-flex; align-items: center; gap: 0.125rem; flex: 0 1 auto; min-width: 0; overflow-x: clip; }   /* a full quick row gives way (clipped at its own end) so the search glass at the bar's right end stays reachable: the bar clips sideways since DC.124 and a clipped control cannot be scrolled to */
+.blk-tb-find { flex: none; }
 .blk-tool-pair { display: inline-flex; }
 .blk-caret { min-width: 1rem; padding: 0; font-size: 0.625rem; }
 .blk-tb-switch { height: calc(1.75rem * var(--ws-scale, 1)); max-width: 11rem; background: var(--sheet-2); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius, 0.25rem); font: inherit; }

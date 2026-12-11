@@ -1064,5 +1064,8 @@ export async function run({ ok, close, section, APP }) {
       ok(zs.every((z) => z < -0.9 && z > -2.1), `the target is found through both placements: the skin (placed 3 m up) lands on the ball's top in its own space (z ≈ ${zs[0].toFixed(3)})`);
     }
   }
+  // MW.141: the second UV set (ModelCraft only)
+  if (where === 'modelcraft/dev') await (await import('./uv-second.mjs')).run({ ok, section, APP });
+  // MW.130: the Relief modifier (ModelCraft only: CadCraft's m3d copy carries no modifiers)
+  if (where === 'modelcraft/dev') await (await import('./relief.mjs')).run({ ok, section, APP });
 }
-

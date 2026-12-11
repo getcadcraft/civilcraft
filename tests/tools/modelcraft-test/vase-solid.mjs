@@ -84,6 +84,28 @@ export async function run({ ok, close, section, APP }) {
   // holes: three through the floor (a vertical line through the floor hits a hole)
   const hz = res['holes 3'], hole0 = res['belly round hollow'];
   ok(hz.tris.length > hole0.tris.length && hz.stats.volume < hole0.stats.volume - 3 * Math.PI * 16 * 2 / 1000 * 0.9, 'holes 3 × 8 mm: the volume drops by the three plugs');
+  // drain hole layout (MW.471): middle hole, circle, start angle, left-out list, old form
+  const pot = { ...base, width: 150, footW: 120, mouthW: 140 };
+  const ang = (h) => Math.round(((Math.atan2(h.y, h.x) * 180) / Math.PI + 360) % 360);
+  const r1 = V.vaseSolid({ ...pot, holes: { mid: true, midDia: 12, count: 6, dia: 6, circle: 70, start: 0 }, cut });
+  const ring1 = r1.rings.holes.made.filter((h) => h.x !== 0 || h.y !== 0);
+  ok(r1.rings.holes.made.length === 7 && r1.rings.holes.left.length === 0 && r1.rings.holes.made[0].dia === 12, 'holes: middle 12 mm + 6 × 6 mm = seven');
+  ok(ring1.every((h) => Math.abs(Math.hypot(h.x, h.y) - 35) < 1e-6) && ring1.map(ang).join() === '0,60,120,180,240,300', 'holes: ring at 35 mm from the centre, every 60° from 0');
+  const r2 = V.vaseSolid({ ...pot, holes: { mid: true, midDia: 12, count: 6, dia: 6, circle: 70, start: 30 }, cut });
+  ok(r2.rings.holes.made.filter((h) => h.x !== 0 || h.y !== 0).map(ang).join() === '30,90,150,210,270,330', 'holes: start angle 30 turns the ring by 30°');
+  const r3 = V.vaseSolid({ ...pot, holes: { mid: false, midDia: 0, count: 25, dia: 10, circle: 40, start: 0 }, cut });
+  const l3 = r3.rings.holes.left;
+  ok(r3.rings.holes.made.length + l3.length === 25 && l3.length > 0 && r3.rings.holes.made.length > 1 && l3.every((x) => x.why === 'neighbour'), 'holes: 25 × 10 mm on 40 mm: made with fewer (' + r3.rings.holes.made.length + '), left out for neighbour');
+  const r4 = V.vaseSolid({ ...pot, holes: { mid: true, midDia: 30, count: 6, dia: 10, circle: 40, start: 0 }, cut });
+  ok(r4.rings.holes.left.length === 6 && r4.rings.holes.left.every((x) => x.why === 'middle') && r4.rings.holes.made.length === 1, 'holes: ring holes too near a big middle hole left out (middle)');
+  const r6 = V.planHoles({ mid: false, count: 3, dia: 6, circle: 130, start: 0 }, r1.rings.floor);
+  ok(r6.made.length === 0 && r6.left.every((x) => x.why === 'edge'), 'holes: a circle beyond the floor leaves every hole out (edge)');
+  ok(throws(() => V.vaseSolid({ ...pot, holes: { mid: false, count: 3, dia: 6, circle: 130 }, cut }), 'holes'), 'holes: nothing fits at all is refused');
+  ok(throws(() => V.vaseSolid({ ...pot, holes: { mid: false, count: 26, dia: 2 }, cut }), 'holes'), 'holes: more than 25 refused');
+  const ol3 = V.vaseSolid({ ...base, holes: { count: 3, dia: 8 }, cut }), nw3 = V.vaseSolid({ ...base, holes: { mid: false, midDia: 8, count: 3, dia: 8, circle: 0, start: 0 }, cut });
+  ok(ol3.stats.volume === nw3.stats.volume && ol3.rings.holes.made.length === 3, 'holes: old form count 3 = the same three holes (volume equal)');
+  const ol1 = V.vaseSolid({ ...base, holes: { count: 1, dia: 8 }, cut }), nw1 = V.vaseSolid({ ...base, holes: { mid: true, midDia: 8, count: 0, dia: 8 }, cut });
+  ok(ol1.stats.volume === nw1.stats.volume && ol1.rings.holes.made.length === 1, 'holes: old form count 1 = the middle hole only (volume equal)');
   // saucer and lid
   const fo = res['foot 5'], sa = V.saucerSolid(fo, { gap: 3, rim: 12, wall: 2, floor: 2 }), c1 = check(sa.tris);
   ok(c1.bad === 0 && c1.vol > 0, 'saucer: closed, outward');
@@ -101,7 +123,7 @@ export async function run({ ok, close, section, APP }) {
   // refusals in words
   ok(throws(() => V.vaseSolid({ ...base, wall: 0.3 }), 'wall'), 'wall under 0.4 refused');
   ok(throws(() => V.vaseSolid({ ...base, mouthW: 3, body: 'tulip' }), 'mouth'), 'a mouth narrower than twice the wall refused');
-  ok(throws(() => V.vaseSolid({ ...base, holes: { count: 9, dia: 30 }, cut }), 'holes'), 'holes that do not fit the floor refused');
+  ok(throws(() => V.vaseSolid({ ...base, holes: { count: 9, dia: 60 }, cut }), 'holes'), 'holes that do not fit the floor at all refused');
   ok(throws(() => V.lidSolid(res['solid'], {}), 'lid'), 'a lid on a solid vase refused');
   ok(throws(() => V.vaseSolid({ ...base, twist: 721 }), 'twist'), 'a twist over 720° refused');
   ok(!throws(() => V.vaseSolid({ ...base, twist: 720 }), 'twist'), 'a twist of 720° allowed');

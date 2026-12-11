@@ -1,0 +1,22 @@
+// MW.367: barrel / mansard / glazed maths. node tools/bimcraft-test/roofcurved-test.mjs
+import path from 'node:path';
+const m = await import(path.resolve('public_html/assets/apps/bimcraft/dev/res-roofcurved.js'));
+let bad = 0; const ok = (c, s) => { if (!c) { bad++; console.log('FAIL', s); } };
+const rect = [[0, 0], [10000, 0], [10000, 6000], [0, 6000]];
+const b = m.barrelRoof(rect, { rise: 1500, curves: 64 });
+const R = (3000 ** 2 + 1500 ** 2) / 3000;
+ok(Math.abs(b.radius - R) < 1e-6, 'radius ' + b.radius);
+ok(Math.abs(b.arcLength * 10000 - b.area) < 1e-3, 'area');
+ok(Math.abs(b.facetArea - b.area) / b.area < 2e-3, 'facet area close');
+ok(Math.abs(b.underside([5000, 3000]) - 1500) < 1e-6 && Math.abs(b.underside([5000, 0])) < 1e-6 && b.underside([5000, 7000]) === null, 'underside');
+const h = m.barrelRoof(rect, { rise: 3000 }); ok(Math.abs(h.radius - 3000) < 1e-6 && Math.abs(h.halfAngle - 90) < 1e-6, 'half round');
+ok(m.barrelRoof(rect, { rise: 3100 }).error, 'too tall');
+ok(Math.abs(m.barrelRoof(rect, { radius: R }).rise - 1500) < 1e-6, 'radius -> rise');
+ok(m.barrelRoof([[0, 0], [10, 0], [10, 5], [5, 8], [0, 5]], { rise: 1 }).error === 'res.err.barrelrect', 'non-rectangle refused');
+const s = m.mansardProfile({ lower: 70, upper: 20, breakHeight: 2400, half: 3000 });
+ok(!s.error && Math.abs(s.z(s.run1) - 2400) < 1e-6 && Math.abs(s.top - (2400 + (3000 - s.run1) * Math.tan(20 * Math.PI / 180))) < 1e-6, 'mansard');
+ok(m.mansardProfile({ lower: 70, upper: 20, breakHeight: 9000, half: 3000 }).error, 'break too high');
+const g = m.glazedPanes({ length: 6000, width: 3000, alongSpacing: 600, acrossSpacing: 600, barWidth: 50 });
+ok(g.cols === 10 && g.rows === 5 && g.count === 50, 'spacing count'); ok(Math.abs(g.paneW - 555) < 1e-9, 'pane w');
+ok(m.glazedPanes({ length: 6000, width: 3000, alongCount: 4, acrossCount: 2 }).count === 8, 'by count');
+console.log(bad ? bad + ' failed' : 'roofcurved ok'); process.exit(bad ? 1 : 0);

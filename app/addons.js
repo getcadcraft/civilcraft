@@ -364,11 +364,24 @@ async function linkStable(files, text, ext, stable, isJs) {
  * @param {Object<string, Blob|string|ArrayBuffer|Uint8Array>} files  path inside the package → contents
  * stable (PERF.58 part 2, see above): only passed for a package that has just been verified; with a cache for its key: {urls, revoke, key} with /addons/pkg/ URLs; without one: the blob result plus {pendingKey, writeCache()} (the loader calls it after activation).
  */
-export async function linkPackage(files, { createURL = (b) => URL.createObjectURL(b), revokeURL = (u) => URL.revokeObjectURL(u), external = null, stable = null } = {}) {
+/** The libraries' versions a packed Studio page states: <script type="application/json" id="cc-vendor-pins">{"cpython-wasi":"3.14.7",…}</script>; null when the page has none. */
+export function readVendorPins(doc = typeof document !== 'undefined' ? document : null) {
+  try {
+    const tag = doc && doc.getElementById && doc.getElementById('cc-vendor-pins');
+    const j = tag ? JSON.parse(tag.textContent) : null;
+    return j && typeof j === 'object' && !Array.isArray(j) ? j : null;
+  } catch { return null; }
+}
+
+export async function linkPackage(files, { createURL = (b) => URL.createObjectURL(b), revokeURL = (u) => URL.revokeObjectURL(u), external = null, stable = null, pins = null } = {}) {
   const isJs = (p) => /\.m?js$/.test(p);
   const text = {};
   const dec = typeof TextDecoder === 'function' ? new TextDecoder() : null;   // PERF.58: a sync decode of the bytes already in memory; Blob.text() per file was ~20 ms of hvac's start
   for (const [p, v] of Object.entries(files)) if (isJs(p)) text[p] = typeof v === 'string' ? v : dec && (v instanceof Uint8Array || v instanceof ArrayBuffer) ? dec.decode(v) : await new Blob([v]).text();
+  // 0.14 Studio size (Lane F, Part 2): a packed Studio keeps each shared library only at its version folder (assets/vendor/<lib>/<version>/, no `current` link: a zip or an installer cannot rely on
+  // symlinks). A package from the Library names `/assets/vendor/<lib>/current/`; the page says which version each library is (<script id="cc-vendor-pins">), and the same pin the packer
+  // writes into the bundled add-ons is applied here, after the signature was checked, to the code that runs. No pins (the site, a browser app) = untouched.
+  if (pins) for (const p of Object.keys(text)) text[p] = text[p].replace(/(\/assets\/vendor\/)([a-z0-9._-]+)\/current\//g, (all, head, lib) => (typeof pins[lib] === 'string' && pins[lib] ? head + lib + '/' + pins[lib] + '/' : all));
   const deps = {};
   const ext = new Map();   // engine:/host: specifiers found → URL (resolved by `external`, which also enforces what the manifest declared)
   for (const [p, src] of Object.entries(text)) {
@@ -647,6 +660,7 @@ export class AddonLoader {
     // api.jobs (FX.647): the worker script is this file's neighbour (every build carries both); tests may pass makeJobWorker, or null for "no worker"
     this.makeJobWorker = typeof o.makeJobWorker === 'function' ? o.makeJobWorker : null;
     this.jobWorkerUrl = o.jobWorkerUrl !== undefined ? o.jobWorkerUrl : (() => { try { return new URL('./addon-job-worker.js', import.meta.url).href; } catch { return null; } })();
+    this.vendorPins = o.vendorPins !== undefined ? o.vendorPins : readVendorPins();   // 0.14 Lane F: {lib: version} a packed Studio page states (see linkPackage); null elsewhere
     this.engineResolver = typeof o.engineResolver === 'function' ? o.engineResolver : null;   // (name, range) → {version, files} | null: a downloaded engine package (AL.5); null = use the app's own copy
     this.engineLinks = new Map();   // 'name@version' → linked engine files, one copy per page however many add-ons use it
     // PERF.58 part 2: stable /addons/pkg/ URLs need a service worker controlling the page and Cache Storage. o.pkgCache = false turns it off, an object
@@ -786,7 +800,11 @@ export class AddonLoader {
     // Installed.
     let pkgs = [];
     try { pkgs = await this.packages.list(); } catch { pkgs = []; }
+    // 0.14 Studio size (Lane F): a package made from ANOTHER app's own copy of an add-on (a variant, record id "<id>@<sha>", `variantFor` = its apps) is not this app's: Studio's
+    // eight apps share one store. An entry refused only because it is "not for this app" comes last, so a package that is for this app is the one that counts (first wins).
+    const notHere = [];
     for (const pkg of pkgs) {
+      if (pkg && Array.isArray(pkg.variantFor) && !pkg.variantFor.includes(this.app)) continue;
       const e = this.entryFor(pkg && pkg.manifest, { source: 'installed', pkg, key: pkg && pkg.id });
       if (e.state === 'ready') {
         let trusted = false;
@@ -795,8 +813,10 @@ export class AddonLoader {
         else if (!trusted) e.unsigned = true;
         e.verified = trusted;   // PERF.58 part 2: only a package that passed the check on this start may take the stable-URL path
       }
+      if (e.state === 'refused' && e.reason === 'app') { notHere.push(e); continue; }
       add(e);
     }
+    for (const e of notHere) add(e);
   }
 
   entryFor(raw, { source, root = null, pkg = null, key }) {
@@ -946,7 +966,7 @@ export class AddonLoader {
     try {
       if (e.source === 'installed' && !e.linked) {
         const env = e.verified ? this.pkgEnv() : null;
-        e.linked = await linkPackage(e.pkg.files || {}, { external: this.externalFor(e.manifest),
+        e.linked = await linkPackage(e.pkg.files || {}, { external: this.externalFor(e.manifest), pins: this.vendorPins,
           stable: env ? { ...env, meta: { id: e.id, version: e.manifest.version, installedAt: e.pkg.installedAt || 0 }, probe: e.manifest.entry, signature: e.pkg.signature || null, onFallback: (err) => { try { console.info('[add-ons] ' + e.id + ': stable URLs not used (' + ((err && err.message) || err) + ')'); } catch { /* no console */ } } } : null });
       }
       if (typeof g.ccAddonLicenseGate === 'function') { const why = await g.ccAddonLicenseGate(e.id); if (why) return fail('license', new Error(why)); }   // a paid item's code does not load without a live entitlement (AL.15)
@@ -1087,6 +1107,7 @@ export class AddonLoader {
     const e = this.entries.get(id);
     if (e && e.state === 'active') await this.setEnabled(id, false);
     await this.packages.del(id);
+    try { for (const p of await this.packages.list()) if (p && p.variantOf === id) await this.packages.del(p.id); } catch { /* the variants of this add-on (0.14 Lane F) stay until the next clean-up */ }
     if (e && e.source === 'installed') { if (e.linked) e.linked.revoke(); this.entries.delete(id); }
     try { await this.cleanPackageCaches({ onlyId: id, grace: 0 }); } catch { /* Cache Storage said no: the next start tries again */ }
     this.changed();

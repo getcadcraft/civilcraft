@@ -170,7 +170,7 @@ export function schedule(layout, units = 'ft') {
 }
 
 export function scheduleCsv(layout, units = 'ft') {
-  const s = schedule(layout, units), q = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"', n = (v) => (v === undefined ? '' : String(Math.round(v * 1000) / 1000));
+  const s = schedule(layout, units), q = (v) => { let s = String(v ?? ''); if (/^'*[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; }, n = (v) => (v === undefined ? '' : String(Math.round(v * 1000) / 1000));
   const lines = [['item', 'kind', 'name', 'qty', 'length_' + units, 'size_' + units, 'area_' + units + '2'].map(q).join(',')];
   for (const r of s.rows) lines.push([r.item, r.kind, r.name || '', r.qty, n(r.length), n(r.size), n(r.area)].map(q).join(','));
   lines.push(['total', '', '', '', n(s.totals.length), '', ''].map(q).join(','));

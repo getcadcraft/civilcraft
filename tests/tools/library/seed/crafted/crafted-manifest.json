@@ -1,0 +1,32 @@
+[
+ {
+  "name": "Generic apartment refrigerator, 24 in",
+  "file": "generic-apartment-refrigerator-24-in.item.json",
+  "changelog": "Detailed top-freezer refrigerator: 19 separate parts (cabinet, two rounded doors, handles, hinges, kick grille, feet, rear vent cover), door swing and air-space clearances."
+ },
+ {
+  "name": "Generic aluminum storefront door pair, 6 ft",
+  "file": "generic-aluminum-storefront-door-pair-6-ft.item.json",
+  "changelog": "Detailed storefront door pair: wide-stile leaves with glazing, hardware, frame sections, threshold, swings and ADA clear opening."
+ },
+ {
+  "name": "Generic accent armchair, wingback",
+  "file": "generic-accent-armchair-wingback.item.json",
+  "changelog": "Detailed wingback armchair: shaped wings and crest, rolled arms, loose cushion, piping and turned legs."
+ },
+ {
+  "name": "Generic agave, rosette, 36 in",
+  "file": "generic-agave-rosette-36-in.item.json",
+  "changelog": "New item: agave rosette, 34 spiral leaves with marginal teeth and terminal spines, central spear, dry lower leaves, two offsets, gravel mulch pad. Low water, drought tolerant."
+ },
+ {
+  "name": "Generic shrub, medium",
+  "file": "generic-shrub-medium.item.json",
+  "changelog": "Medium shrub symbol (about 1.0 m tall, 1.2 m wide): 6 parts (root crown, stems, core and lobed foliage masses, leaves), scalloped plan outline with lobes and stem mark."
+ },
+ {
+  "name": "Generic ornamental grass clump",
+  "file": "generic-ornamental-grass-clump.item.json",
+  "changelog": "Ornamental grass clump symbol (about 0.8 m tall, 0.7 m wide): crown, 120 arching blades in three tones, flower stalks and plumes, plan tuft with blade strokes."
+ }
+]

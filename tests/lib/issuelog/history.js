@@ -277,7 +277,7 @@ export function changelogTable(history, words = {}, opts = {}) {
   const rows = L.sheets.map((s) => [s.number, s.title, ...s.revs.map((r) => (!r ? '' : r.state === 'unchanged' ? '(' + r.rev + ')' : r.rev)), s.current]);
   return { head, rows, log: L };
 }
-const csvCell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const csvCell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 /** Three blocks in one CSV: the issues, the sheet by issue table, the records. No BOM (the host adds it). */
 export function changelogCsv(history, words = {}, opts = {}) {
   const T = changelogTable(history, words, opts), L = T.log, w = (k, d) => W(words, k, d);

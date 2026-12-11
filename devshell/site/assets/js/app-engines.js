@@ -86,10 +86,10 @@ function boot() {
           ex.map((x) => h('option', { value: x.id, selected: x.id === (exampleId || ex[0].id) }, x.name)))));
     }
     kids.push(h('label', { class: 'cct-f', for: 'cct-engines-in' }, h('span', { text: T('shell.engines.input.' + meta.kind.toLowerCase()) }),
-      h('textarea', { id: 'cct-engines-in', class: 'cct-in cct-code', rows: 12, spellcheck: 'false', 'data-k': 'input', oninput: (ev) => { texts[meta.id] = ev.target.value; } }, texts[meta.id] || '')));
+      h('textarea', { id: 'cct-engines-in', class: 'cct-in cct-code field-cc', rows: 12, spellcheck: 'false', 'data-k': 'input', oninput: (ev) => { texts[meta.id] = ev.target.value; } }, texts[meta.id] || '')));
     kids.push(h('div', { class: 'cct-bar' },
-      h('button', { type: 'button', class: 'cct-btn cct-primary', 'data-k': 'run', disabled: busy, onclick: () => run(meta.id, texts[meta.id]) }, T('shell.engines.run')),
-      h('button', { type: 'button', class: 'cct-btn', 'data-k': 'reset', onclick: () => { texts[meta.id] = (ex.find((x) => x.id === exampleId) || ex[0] || { text: '' }).text; delete last[meta.id]; render(); } }, T('shell.engines.reset'))));
+      h('button', { type: 'button', class: 'cct-btn cct-primary btn-plot btn-xs-cc', 'data-k': 'run', disabled: busy, onclick: () => run(meta.id, texts[meta.id]) }, T('shell.engines.run')),
+      h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'reset', onclick: () => { texts[meta.id] = (ex.find((x) => x.id === exampleId) || ex[0] || { text: '' }).text; delete last[meta.id]; render(); } }, T('shell.engines.reset'))));
     if (busy) kids.push(h('p', { class: 'cct-note', role: 'status', text: T('shell.engines.busy') }));
     if (res) {
       kids.push(h('div', { 'data-k': 'result', 'aria-live': 'polite' },

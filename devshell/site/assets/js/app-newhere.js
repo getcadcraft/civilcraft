@@ -212,9 +212,13 @@
 
   /* ---------------- the one-time offer ---------------- */
   function removeOffer() { if (offer) { offer.remove(); offer = null; } }
+  // The offer leaves by itself once the person starts working (the owner, 2026-12-08). app-autosave.js sends `cc-work-started` at the first
+  // edit, in every app. Nothing is recorded: nobody answered, so the offer comes back at the next visit. The tour itself, once opened, stays.
+  var working = false;
+  window.addEventListener('cc-work-started', function () { working = true; removeOffer(); });
   function maybeOffer() {
-    if (get(KEY) || get(TOURS) === 'off' || root.dataset.open === '1') return;
-    if (document.querySelector('dialog[open]')) { setTimeout(maybeOffer, 4000); return; }
+    if (working || get(KEY) || get(TOURS) === 'off' || root.dataset.open === '1') return;
+    if (document.querySelector('dialog[open], [data-autosave-dialog]')) { setTimeout(maybeOffer, 4000); return; }   // a dialog, or the recovery card at the same corner
     // the question ("New to SuperCad Studio?") in bold: up to the first ? in any locale, so translations keep working (owner 2026-11-12)
     var said = T('shell.newhere.offer', { app: root.dataset.name || '' }), q = said.search(/[?？]/) + 1;
     var line = h('p');

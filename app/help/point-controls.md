@@ -16,7 +16,7 @@ Everything uses the same rule as an offset alignment: **right of the direction o
 ## 1. Follow a control alignment
 Tick **Follow a control alignment** on a point and choose:
 
-- **Control alignment.** This corridor's own alignment (plain station and offset from it, the default), any other alignment, or any offset alignment. An offset alignment of this corridor's alignment is read at the same station; any other line is cut by the section line, square to this corridor's alignment, and the point sits where they meet.
+- **Control alignment.** This corridor's own alignment (plain station and offset from it, the default), any other alignment, or any offset alignment. An offset alignment of this corridor's alignment is read at the same station; any other line is cut by the section line, square to this corridor's alignment, and the point sits where they meet. The crosshair button beside the list picks one by a click on the plan (an alignment or an offset alignment; Esc cancels).
 - **Horizontal**, **Vertical** or both. Horizontal puts the point in plan on the control alignment; it keeps the template's own slope outward from the point before it. Vertical gives the point the control alignment's elevation there; the point keeps its template offset.
 - **Horizontal offset** and **Vertical offset**, 0 by default. The horizontal offset is measured along the section line, right +. With the corridor's own alignment these are the plain station-and-offset entries: a point 10 left and 0.5 below the profile is a horizontal offset of -10 and a vertical offset of -0.5.
 

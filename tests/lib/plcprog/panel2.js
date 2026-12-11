@@ -15,6 +15,7 @@ import { parseGcode, estimate, SimController, streamProgram } from './gcode.js';
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) { if (k === 'className') n.className = v; else if (k.startsWith('on')) n[k] = v; else if (v !== false && v !== null && v !== undefined) n.setAttribute(k, v === true ? '' : String(v)); }
+  if (tag === 'select' || tag === 'textarea' || (tag === 'input' && !/^(checkbox|radio|range|file|color|hidden|button|submit)$/.test(n.getAttribute('type') || 'text'))) n.classList.add('field-cc');   // the site's field look
   for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c);
   return n;
 }
@@ -30,7 +31,7 @@ export function mountExtras(root, { api, t, download = () => {} }) {
   const out = (id) => el('div', { 'data-plcprog2': id });
   const fold = (id, ...kids) => el('details', { 'data-plcprog-sec': id }, el('summary', {}, el('span', {}, t('plcprog.sec.' + id)), el('i', { className: 'bi bi-chevron-right', 'aria-hidden': 'true' })), ...kids);
   const note = (key, cls = '') => el('p', { className: 'plcprog-note ' + cls }, t(key));
-  const btn = (id, label, onclick, icon) => el('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary', 'data-plcprog-act': id, onclick }, icon ? el('i', { className: 'bi bi-' + icon + ' me-1', 'aria-hidden': 'true' }) : null, label); // i18n-ignore: icon class names
+  const btn = (id, label, onclick, icon) => el('button', { type: 'button', className: 'btn-line btn-xs-cc' + (/(^|-)stop$/.test(id) ? ' btn-danger' : ''), 'data-plcprog-act': id, onclick }, icon ? el('i', { className: 'bi bi-' + icon + ' me-1', 'aria-hidden': 'true' }) : null, label); // i18n-ignore: icon class names
   const inputs = {};
   const F = (id, key, value, type = 'number') => { const i = el('input', { type, step: 'any', value, className: 'plcprog-num', 'aria-label': t(key), 'data-plcprog2-in': id }); inputs[id] = i; return el('span', { className: 'd-inline-flex align-items-center gap-1' }, el('label', { className: 'plcprog-note' }, t(key)), i); };
   const area = (id, key, value, rows = 6) => { const a = el('textarea', { rows, spellcheck: 'false', 'aria-label': t(key), 'data-plcprog2-in': id }, value); inputs[id] = a; return [el('label', {}, t(key)), a]; };

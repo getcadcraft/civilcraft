@@ -83,8 +83,17 @@ export function cleanBoring(o, units = 'm') {
   const kept = layers.filter((l) => l.to > l.from);
   const depth = Math.max(num(o.depth, 0), kept.length ? kept[kept.length - 1].to : 0);
   const water = o.water === null || o.water === undefined || o.water === '' ? null : num(o.water, NaN);
-  return { id: str(o.id, 20), name: str(o.name || 'B', 60), x, y, z, units: units === 'ft' ? 'ft' : 'm', depth, water: fin(water) && water >= 0 ? water : null, date: str(o.date, 20), driller: str(o.driller, 80), layers: kept };
+  const kind = o.kind === 'pit' || o.kind === 'probe' ? o.kind : 'boring';   // MW.401: absent or unknown = boring; a boring is written without the key
+  const out = { id: str(o.id, 20), name: str(o.name || 'B', 60), ...(kind !== 'boring' ? { kind } : {}), x, y, z, units: units === 'ft' ? 'ft' : 'm', depth, water: fin(water) && water >= 0 ? water : null, date: str(o.date, 20), driller: str(o.driller, 80), layers: kind === 'probe' ? [] : kept };
+  if (kind === 'pit') { const len = num(o.length, NaN), wid = num(o.width, NaN); if (fin(len) && len > 0) out.length = len; if (fin(wid) && wid > 0) out.width = wid; }
+  if (kind === 'probe') {
+    out.readings = (Array.isArray(o.readings) ? o.readings.slice(0, 2000) : []).map((r) => ({ d: num(r?.d, NaN), v: num(r?.v, NaN) })).filter((r) => fin(r.d) && fin(r.v) && r.d >= 0).sort((a, b) => a.d - b.d);
+    out.readingUnit = str(o.readingUnit, 20);
+    if (out.readings.length) out.depth = Math.max(out.depth, out.readings[out.readings.length - 1].d);
+  }
+  return out;
 }
+export const pointKind = (b) => (b && (b.kind === 'pit' || b.kind === 'probe') ? b.kind : 'boring');
 
 export const boringRows = (b) => b.layers.map((l) => ({ ...l, top: b.z - l.from, bottom: b.z - l.to, thickness: l.to - l.from }));
 
@@ -97,11 +106,35 @@ export function sptCorrect(n, { er = 60, cb = 1, cs = 1, cr = 1, sigma = 100 } =
 // ---------------------------------------------------------------------------------------------------------------------------------- the log as a picture
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const FILL = { gravel: '#c9b79c', sand: '#f0e0a8', silt: '#d8d2c0', clay: '#b9a58f', organic: '#6e6a4a', fill: '#cfcfcf', rock: '#9aa3ad' };
+const niceStep = (span, n = 5) => { const raw = Math.max(span, 1e-9) / n, m = 10 ** Math.floor(Math.log10(raw)), f = raw / m; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * m; };
+/** A probe's log: the typed value against depth (nothing worked out from it), with the depth scale and the reading unit. */
+function probeSvg(b, { scale = 24, units = 'm', labels = {} } = {}) {
+  const L = { depth: 'Depth', value: 'Value', probe: 'Probe', ...labels }, top = 56, depth = Math.max(b.depth, 1), h = depth * scale, W = 640, x0 = 70, x1 = 420, rd = b.readings || [];
+  const vmax = Math.max(...rd.map((r) => r.v), 0), vmin = Math.min(...rd.map((r) => r.v), 0), span = Math.max(vmax - vmin, 1e-9), vstep = niceStep(span, 5), lo = Math.floor(vmin / vstep) * vstep, hi = Math.max(Math.ceil(vmax / vstep) * vstep, lo + vstep);
+  const X = (v) => x0 + ((v - lo) / (hi - lo)) * (x1 - x0), Y = (d) => top + d * scale, unit = b.readingUnit || '';
+  const out = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${top + h + 40}" width="${W}" height="${top + h + 40}" role="img" font-family="sans-serif" font-size="11" data-kind="probe">`,
+    `<text x="8" y="18" font-size="14" font-weight="bold">${esc(b.name)}</text><text x="8" y="34">${esc(`${L.probe}  x ${b.x.toFixed(2)}  y ${b.y.toFixed(2)}  z ${b.z.toFixed(2)}`)}</text>`,
+    `<text x="${x0 - 6}" y="${top - 6}" text-anchor="end">${esc(L.depth)} (${esc(units)})</text><text x="${x0 + 4}" y="${top - 18}">${esc(L.value)}${unit ? ' (' + esc(unit) + ')' : ''}</text>`,
+    `<rect x="${x0}" y="${top}" width="${x1 - x0}" height="${h}" fill="none" stroke="#333"/>`];
+  const step = depth > 40 ? 10 : depth > 15 ? 5 : depth > 6 ? 2 : 1;
+  for (let d = 0; d <= depth + 1e-9; d += step) out.push(`<line x1="${x0 - 4}" x2="${x0}" y1="${Y(d)}" y2="${Y(d)}" stroke="#555"/><text x="${x0 - 7}" y="${Y(d) + 4}" text-anchor="end">${d}</text><line x1="${x0}" x2="${x1}" y1="${Y(d)}" y2="${Y(d)}" stroke="#ddd"/>`);
+  for (let v = lo; v <= hi + vstep * 1e-6; v += vstep) out.push(`<line x1="${X(v)}" x2="${X(v)}" y1="${top}" y2="${top + h}" stroke="#ddd"/><text x="${X(v)}" y="${top - 6}" text-anchor="middle" font-size="10">${esc(+v.toPrecision(6))}</text>`);
+  if (rd.length) {
+    out.push(`<path d="M${rd.map((r) => `${X(r.v).toFixed(1)} ${Y(r.d).toFixed(1)}`).join(' L')}" fill="none" stroke="#b3122e" stroke-width="1.5"/>`);
+    for (const r of rd) out.push(`<circle cx="${X(r.v).toFixed(1)}" cy="${Y(r.d).toFixed(1)}" r="3" fill="#b3122e" data-reading=""/>`);
+  }
+  if (b.water !== null && b.water !== undefined && b.water <= depth) out.push(`<path d="M${x0 - 10} ${Y(b.water)} h10" stroke="#1f6fb2" stroke-width="2"/>`);
+  out.push('</svg>');
+  return out.join('');
+}
+
 export function boringSvg(b, { scale = 24, units = 'm', labels = {} } = {}) {
-  const rows = boringRows(b), top = 56, depth = Math.max(b.depth, 1), h = depth * scale, W = 640, x0 = 70, x1 = 150;
-  const L = { depth: 'Depth', soil: 'USCS', desc: 'Description', spt: 'N', water: 'Water', ...labels };
-  const out = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${top + h + 40}" width="${W}" height="${top + h + 40}" role="img" font-family="sans-serif" font-size="11">`,
-    `<text x="8" y="18" font-size="14" font-weight="bold">${esc(b.name)}</text><text x="8" y="34">${esc(`x ${b.x.toFixed(2)}  y ${b.y.toFixed(2)}  z ${b.z.toFixed(2)}`)}</text>`,
+  if (b.kind === 'probe') return probeSvg(b, { scale, units, labels });
+  const pit = b.kind === 'pit';
+  const rows = boringRows(b), top = 56, depth = Math.max(b.depth, 1), h = depth * scale, W = 640, x0 = 70, x1 = x0 + (pit && b.length > 0 ? Math.min(260, Math.max(40, b.length * scale)) : 80);   // a pit's graphic column is as wide as the pit is long, to scale, capped
+  const L = { depth: 'Depth', soil: 'USCS', desc: 'Description', spt: 'N', water: 'Water', pit: 'Trial pit', ...labels };
+  const out = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${top + h + 40}" width="${W}" height="${top + h + 40}" role="img" font-family="sans-serif" font-size="11"${pit ? ' data-kind="pit"' : ''}>`,
+    `<text x="8" y="18" font-size="14" font-weight="bold">${esc(b.name)}</text><text x="8" y="34">${esc(`${pit ? L.pit + (b.length > 0 ? ' ' + b.length + (b.width > 0 ? ' × ' + b.width : '') : '') + '  ' : ''}x ${b.x.toFixed(2)}  y ${b.y.toFixed(2)}  z ${b.z.toFixed(2)}`)}</text>`,
     `<text x="${x0 - 6}" y="${top - 6}" text-anchor="end">${esc(L.depth)} (${esc(units)})</text><text x="${x0 + 4}" y="${top - 6}">${esc(L.soil)}</text><text x="${x1 + 10}" y="${top - 6}">${esc(L.desc)}</text><text x="${W - 40}" y="${top - 6}">${esc(L.spt)}</text>`];
   const step = depth > 40 ? 10 : depth > 15 ? 5 : depth > 6 ? 2 : 1;
   for (let d = 0; d <= depth + 1e-9; d += step) out.push(`<line x1="${x0 - 4}" x2="${x0}" y1="${top + d * scale}" y2="${top + d * scale}" stroke="#555"/><text x="${x0 - 7}" y="${top + d * scale + 4}" text-anchor="end">${d}</text>`);
@@ -113,6 +146,7 @@ export function boringSvg(b, { scale = 24, units = 'm', labels = {} } = {}) {
     for (const p of l.spt || []) out.push(`<text x="${W - 40}" y="${top + p.d * scale + 4}">${esc(p.n)}</text>`);
   }
   if (b.water !== null && b.water <= depth) out.push(`<path d="M${x0 - 10} ${top + b.water * scale} h10" stroke="#1f6fb2" stroke-width="2"/><path d="M${x0 - 20} ${top + b.water * scale + 6} l10 -6 l10 6z" fill="#1f6fb2"/><text x="${x1 + 10}" y="${top + b.water * scale - 3}" fill="#1f6fb2">${esc(L.water)} ${b.water.toFixed(1)}</text>`);
+  if (pit) out.push(`<path d="M${x0} ${top - 10} V${top + h} M${x1} ${top - 10} V${top + h}" stroke="#333" stroke-width="3" fill="none" data-pit-wall=""/>`);
   out.push('</svg>');
   return out.join('');
 }
@@ -137,11 +171,13 @@ export function projectToLine(line, p) {
 }
 
 export function sectionProfile(borings, line, { width = Infinity } = {}) {
-  const pts = [];
-  for (const b of borings) { const q = projectToLine(line, b); if (q && q.off <= width) pts.push({ b, sta: q.sta, off: q.off }); }
+  const pts = [], ticks = [];   // MW.401: borings and pits make columns; a probe near the line is a tick (name, depth), no column
+  for (const b of borings) { const q = projectToLine(line, b); if (q && q.off <= width) (b.kind === 'probe' ? ticks : pts).push({ b, sta: q.sta, off: q.off }); }
+  ticks.sort((p, q) => p.sta - q.sta);
+  const probes = ticks.map((p) => ({ id: p.b.id, name: p.b.name, sta: p.sta, off: p.off, depth: p.b.depth, z: p.b.z }));
   pts.sort((p, q) => p.sta - q.sta);
   let length = 0; for (let i = 0; i + 1 < line.length; i++) length += Math.hypot(line[i + 1].x - line[i].x, line[i + 1].y - line[i].y);
-  if (pts.length < 1) return { length, borings: [], strata: [], ground: [], problems: [{ code: 'geo.profile.none' }] };
+  if (pts.length < 1) return { length, borings: [], probes, strata: [], ground: [], problems: [{ code: 'geo.profile.none' }] };
   // the order of the units, top to bottom, over all borings: first appearance fixes the position
   const order = [];
   for (const p of pts) for (const l of p.b.layers) if (!order.includes(l.unit)) order.push(l.unit);
@@ -167,7 +203,7 @@ export function sectionProfile(borings, line, { width = Infinity } = {}) {
   }
   const ground = pts.map((p) => ({ sta: p.sta, z: p.b.z }));
   const water = pts.filter((p) => p.b.water !== null).map((p) => ({ sta: p.sta, z: p.b.z - p.b.water }));
-  return { length, borings: pts.map((p) => ({ id: p.b.id, name: p.b.name, sta: p.sta, off: p.off, depth: p.b.depth, z: p.b.z })), strata, ground, water, problems };
+  return { length, probes, borings: pts.map((p) => ({ id: p.b.id, name: p.b.name, kind: pointKind(p.b), sta: p.sta, off: p.off, depth: p.b.depth, z: p.b.z })), strata, ground, water, problems };
 }
 
 /** The elevation of the top of every unit at one station of a profile: [{ unit, soil, top, bottom }] top to bottom (the stack the slope code reads). */
@@ -194,7 +230,7 @@ export function profileSvg(profile, { vx = 1, width = 700, height = 300, title =
   void vx;
   const zs = profile.strata.flatMap((s) => s.polygons.flat().map((q) => q.z));
   if (!zs.length) return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} 40"><text x="8" y="24">${esc(title)}</text></svg>`;
-  const zmin = Math.min(...zs), zmax = Math.max(...zs), L = Math.max(profile.length, 1e-6), m = 30;
+  const tz = (profile.probes || []).flatMap((p) => [p.z, p.z - p.depth]), zmin = Math.min(...zs, ...tz), zmax = Math.max(...zs, ...tz), L = Math.max(profile.length, 1e-6), m = 30;
   const X = (s) => m + (s / L) * (width - 2 * m), Y = (z) => m + ((zmax - z) / Math.max(zmax - zmin, 1e-6)) * (height - 2 * m);
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" font-family="sans-serif" font-size="11">`, `<text x="8" y="16" font-weight="bold">${esc(title)}</text>`];
   for (const s of profile.strata) {
@@ -203,6 +239,42 @@ export function profileSvg(profile, { vx = 1, width = 700, height = 300, title =
   }
   if (profile.water?.length > 1) out.push(`<path d="M${profile.water.map((q) => `${X(q.sta).toFixed(1)} ${Y(q.z).toFixed(1)}`).join(' L')}" fill="none" stroke="#1f6fb2" stroke-width="1.5" stroke-dasharray="5 3"/>`);
   for (const b of profile.borings) out.push(`<line x1="${X(b.sta)}" x2="${X(b.sta)}" y1="${Y(b.z)}" y2="${Y(b.z - b.depth)}" stroke="#222" stroke-width="2"/><text x="${X(b.sta)}" y="${Y(b.z) - 4}" text-anchor="middle">${esc(b.name)}</text>`);
+  for (const p of profile.probes || []) out.push(`<line x1="${X(p.sta)}" x2="${X(p.sta)}" y1="${Y(p.z)}" y2="${Y(p.z - p.depth)}" stroke="#b3122e" stroke-width="1.5" stroke-dasharray="3 2" data-probe-tick=""/><path d="M${X(p.sta) - 4} ${Y(p.z - p.depth)} h8" stroke="#b3122e" stroke-width="1.5"/><text x="${X(p.sta)}" y="${Y(p.z) - 4}" text-anchor="middle" fill="#b3122e">${esc(p.name)} ${esc(+p.depth.toFixed(2))}</text>`);
+  out.push('</svg>');
+  return out.join('');
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------- the investigation plan
+/**
+ * Every investigation point at its x, y: a circle with a cross (boring), a rectangle (pit), a triangle (probe), with its name, ground level and depth reached;
+ * a legend, a north arrow (grid north, +y up) and a scale bar; `outline` ([{ x, y }, …], the surface's edge) is drawn behind. Shapes differ, not only colours.
+ * points: cleaned borings/pits/probes in `units`; labels: { boring, pit, probe, level, depth, north, legend } words.
+ */
+export function investigationPlanSvg(points, { outline = null, units = 'm', labels = {} } = {}) {
+  const L = { boring: 'Boring', pit: 'Trial pit', probe: 'Probe', level: 'level', depth: 'depth', north: 'N', legend: 'Legend', ...labels };
+  const pts = (points || []).filter((p) => p && fin(p.x) && fin(p.y)), ol = Array.isArray(outline) ? outline.filter((p) => p && fin(p.x) && fin(p.y)) : [];
+  const W = 640, H = 480, mx = 60, top = 40, bottom = 70, pw = W - 2 * mx - 120, ph = H - top - bottom;
+  const all = [...pts, ...ol], xs = all.map((p) => p.x), ys = all.map((p) => p.y);
+  const x0 = xs.length ? Math.min(...xs) : 0, x1 = xs.length ? Math.max(...xs) : 1, y0 = ys.length ? Math.min(...ys) : 0, y1 = ys.length ? Math.max(...ys) : 1;
+  const sc = Math.min(pw / Math.max(x1 - x0, 1e-6), ph / Math.max(y1 - y0, 1e-6), 1e6), ox = mx + (pw - (x1 - x0) * sc) / 2, oy = top + (ph + (y1 - y0) * sc) / 2;
+  const X = (x) => ox + (x - x0) * sc, Y = (y) => oy - (y - y0) * sc, f = (v) => (+v.toFixed(2)).toString();
+  const out = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" font-family="sans-serif" font-size="11" data-plan="">`];
+  if (ol.length > 2) out.push(`<path d="M${ol.map((p) => `${X(p.x).toFixed(1)} ${Y(p.y).toFixed(1)}`).join(' L')}Z" fill="#f4f1ea" stroke="#999" stroke-dasharray="6 3" data-outline=""/>`);
+  const sym = (kind, cx, cy) => kind === 'pit' ? `<rect x="${cx - 8}" y="${cy - 5}" width="16" height="10" fill="#fff" stroke="#222" stroke-width="1.5"/>`
+    : kind === 'probe' ? `<path d="M${cx} ${cy - 7} L${cx + 7} ${cy + 5} L${cx - 7} ${cy + 5}Z" fill="#fff" stroke="#222" stroke-width="1.5"/>`
+    : `<circle cx="${cx}" cy="${cy}" r="6" fill="#fff" stroke="#222" stroke-width="1.5"/><path d="M${cx - 6} ${cy} h12 M${cx} ${cy - 6} v12" stroke="#222"/>`;
+  for (const p of pts) {
+    const k = pointKind(p), cx = +X(p.x).toFixed(1), cy = +Y(p.y).toFixed(1);
+    out.push(`<g data-point="${esc(p.name)}" data-kind="${k}">${sym(k, cx, cy)}<text x="${cx + 11}" y="${cy - 2}" font-weight="bold">${esc(p.name)}</text><text x="${cx + 11}" y="${cy + 10}" font-size="10">${esc(L.level)} ${f(p.z)} · ${esc(L.depth)} ${f(p.depth)}</text></g>`);
+  }
+  // north arrow (grid north, +y up)
+  out.push(`<g data-north=""><path d="M${W - 40} ${top + 30} V${top} M${W - 40} ${top - 4} l-5 12 l10 0z" stroke="#222" fill="#222"/><text x="${W - 40}" y="${top + 44}" text-anchor="middle" font-weight="bold">${esc(L.north)}</text></g>`);
+  // scale bar: a round length near a fifth of the width
+  const bar = niceStep((pw / sc) / 5, 1), bw = bar * sc;
+  out.push(`<g data-scalebar=""><path d="M${mx} ${H - 30} h${bw.toFixed(1)} M${mx} ${H - 34} v8 M${mx + bw} ${H - 34} v8" stroke="#222" stroke-width="1.5" fill="none"/><text x="${mx}" y="${H - 14}">0</text><text x="${(mx + bw).toFixed(1)}" y="${H - 14}" text-anchor="middle">${esc(+bar.toPrecision(6))} ${esc(units)}</text></g>`);
+  // legend: the three kinds with their own shapes
+  const lx = W - 150, ly = H - 110;
+  out.push(`<g data-legend=""><text x="${lx}" y="${ly}" font-weight="bold">${esc(L.legend)}</text>${['boring', 'pit', 'probe'].map((k, i) => `${sym(k, lx + 10, ly + 20 + i * 20)}<text x="${lx + 26}" y="${ly + 24 + i * 20}">${esc(L[k])}</text>`).join('')}</g>`);
   out.push('</svg>');
   return out.join('');
 }

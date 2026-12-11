@@ -59,12 +59,12 @@ try {
   await openAl('a1');
   ok(await page.locator('[data-co-row="a1"]').isVisible(), 'the old project shows one corridor under its alignment');
   ok((await page.locator('[data-co-name="a1"]').inputValue()) === 'Main St', 'named after the alignment');
-  ok((await page.locator('[data-co-to="a1"]').inputValue()) === '500', 'its end station 500');
+  ok((await page.locator('[data-co-to="a1"]').inputValue()) === '5+00.00', 'its end station 500, written as 5+00.00 (1209: station format)');
   await shot('01-panel.png');
   await page.click('[data-co-add="a1"]'); await page.waitForSelector('[data-co-row^="cr"]');
   const k2 = await st((s) => s.alignments[0].corridors?.[0]?.id);
   ok(/^cr\d+$/.test(k2), 'Add a corridor makes a second one: ' + k2);
-  ok((await page.locator(`[data-co-from="${k2}"]`).inputValue()) === '500' && (await page.locator(`[data-co-to="${k2}"]`).inputValue()) === '1000', 'it runs 500 to 1000');
+  ok((await page.locator(`[data-co-from="${k2}"]`).inputValue()) === '5+00.00' && (await page.locator(`[data-co-to="${k2}"]`).inputValue()) === '10+00.00', 'it runs 500 to 1000');
   await page.fill(`[data-co-name="${k2}"]`, 'East half'); await page.press(`[data-co-name="${k2}"]`, 'Enter'); await page.waitForTimeout(300);
   ok(await st((s) => s.alignments[0].corridors[0].name) === 'East half', 'renamed by typing and Enter');
   await page.fill(`[data-co-from="${k2}"]`, '600'); await page.press(`[data-co-from="${k2}"]`, 'Enter'); await page.waitForTimeout(300);

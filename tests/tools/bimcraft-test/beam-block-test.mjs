@@ -110,6 +110,46 @@ export async function beamBlockMode({ APP, WebIFC, IfcModel, quiet }) {
     const ed2 = new IfcEditor(WebIFC, eng2), w2 = new ModelWriter(WebIFC, ed2.api, ed2.mid), f2 = F.readDrawnFloors(w2, null)[0];
     ok(f2 && f2.frame && f2.frame.construction === 'beamblock' && f2.frame.beamDepth === 150 && f2.frame.direction === 90 && f2.frame.start === 62.5, 'save and reopen keep the construction and the settings', f2 && f2.frame);
   }
+  console.log('== MW.108 (f): one list of constructions');
+  ok(FF.CONSTRUCTIONS.map((c) => c[0]).join() === 'slab,framed,beamblock', 'the list the Floor tool and Properties read', FF.CONSTRUCTIONS);
+  const sb = FF.startFloor('beamblock', true, P), sw = FF.startFloor('framed', true, P);
+  ok(sb.thickness === 200 && sb.kind === 'concrete' && sb.frame.construction === 'beamblock' && sb.frame.direction === 90 && sb.frame.beamWidth === 125 && FF.startFloor('slab', true, P).frame === null, 'beam and block starts with BB_DEFAULTS, across the shorter side', sb);
+  ok(sw.kind === 'wood' && sw.frame.construction === 'framed' && sw.thickness === FF.FRAME_DEFAULTS(true).depth + FF.FRAME_DEFAULTS(true).sheathing, 'a framed floor starts as before', sw);
+  ok(FF.constructionOf(sb.frame) === 'beamblock' && FF.constructionOf(sw.frame) === 'framed' && FF.constructionOf(null) === 'slab', 'constructionOf');
+  const CS = await imp('create-similar.js');
+  ok(CS.similarFor({ kind: 'floor', floorKind: 'concrete', thickness: 200, mode: 'room', frame: sb.frame }).settings.cons === 'beamblock', 'Create similar takes Beam and block');
+
+  console.log('== MW.108 (g): the section');
+  const S = await imp('beam-block-section.js');
+  const across = S.bbCut(P, [], sb.frame, [0, 2000], [1, 0]);
+  const mid = across.beams.map(([p, q]) => (p + q) / 2);
+  ok(across.beams.length === 9 && across.beams.every(([p, q]) => near(q - p, 125, 1e-6)) && mid.every((m, i) => !i || near(m - mid[i - 1], 565, 1e-6)), 'across: 9 beam outlines 125 wide at 565 centres', across.beams);
+  ok(across.blocks.length === 9 && across.blocks.filter(([p, q]) => near(q - p, 440, 1e-6)).length === 8 && near(across.blocks[0][1] - across.blocks[0][0], 355, 1e-6) && !across.fills.length, 'across: 8 blocks of 440 between and the cut edge strip of 355', across.blocks);
+  const alongBeam = S.bbCut(P, [], sb.frame, [4937.5, 0], [0, 1]), alongBay = S.bbCut(P, [], sb.frame, [4655, 0], [0, 1]);
+  ok(alongBeam.beams.length === 1 && !alongBeam.blocks.length && near(alongBeam.beams[0][1] - alongBeam.beams[0][0], 4000, 1e-6), 'along, inside a beam: one band', alongBeam);
+  ok(alongBay.blocks.length === 1 && !alongBay.beams.length && near(alongBay.blocks[0][1] - alongBay.blocks[0][0], 4000, 1e-6), 'along, between two beams: one band of block', alongBay);
+  const holed = S.bbCut(P, [rect(900, 1500, 2300, 2500)], sb.frame, [0, 2000], [1, 0]);
+  ok(holed.floor.length === 2 && holed.beams.length === 6 && holed.beams.every(([p, q]) => q <= 900 + 1e-6 || p >= 2300 - 1e-6), 'through a stair opening: no floor, beam or block inside it', holed);
+  const wide = S.bbCut(rect(0, 0, 4632, 3632), [], sb.frame, [0, 1800], [1, 0]);   // 8 beams; the last strip is 551.5 clear: one block's length against its beam
+  ok(wide.beams.length === 8 && wide.blocks.length === 8 && wide.blocks.every(([p, q]) => near(q - p, 440, 1e-6)) && near(wide.blocks[0][1], wide.beams[0][0], 1e-6), 'an edge strip wider than a block draws one block against its beam, never a longer one', wide);
+  const wide0 = S.bbCut(rect(0, 0, 3632, 4632), [], { ...sb.frame, direction: 0 }, [1800, 0], [0, 1]);
+  ok(wide0.blocks.every(([p, q]) => near(q - p, 440, 1e-6)) && near(wide0.blocks.at(-1)[0], wide0.beams.at(-1)[1], 1e-6), 'the same on the far side', wide0);
+  const fl = { key: 7, guid: 'g', poly: P, holes: [], frame: sb.frame, thickness: 200, top: 0, at: [0, 0], turn: [1, 0] };
+  const mesh = { key: 7, cls: 'IfcSlab', loops: [rect(0, -200, 5000, 0)] }, other = { key: 8, cls: 'IfcSlab', loops: [] };
+  const opt = { dir: [0, 1], cut: { o: [0, 2000] }, scale: 50 };
+  const v = S.beamBlockSection({ cuts: [mesh, other], warnings: [] }, [fl], opt);
+  const part = (n) => v.cuts.find((c) => c.part === n), ys = (c) => [Math.min(...c.loops[0].map((p) => p[1])), Math.max(...c.loops[0].map((p) => p[1]))];
+  ok(!v.cuts.includes(mesh) && v.cuts.includes(other) && part('beam').loops.length === 9 && part('block').loops.length === 9 && part('topping').loops.length === 1, 'the mesh cut of that floor is replaced by topping, beams and blocks', v.cuts.map((c) => [c.key, c.part, c.loops.length]));
+  ok(ys(part('topping')).join() === '-50,0' && ys(part('beam')).join() === '-200,-50' && ys(part('block')).join() === '-150,-50', 'heights: topping 50, beams 150 under it, blocks 100 with tops level with the beams', [ys(part('topping')), ys(part('beam')), ys(part('block'))]);
+  ok(part('beam').layers[0].hatch.length > 0 && part('block').layers[0].hatch.length > 0 && JSON.stringify(part('beam').layers[0].hatch.slice(0, 4)) !== JSON.stringify(part('block').layers[0].hatch.slice(0, 4)), 'both are hatched');
+  const none = { cuts: [other] };
+  ok(S.beamBlockSection(none, [fl], opt) === none && S.beamBlockSection(none, [], opt) === none && S.beamBlockSection(none, [fl], { dir: [0, 1] }) === none, 'a floor not cut, no such floor, or an elevation: the view is left as it is');
+  if (r) {
+    const found = S.beamBlockFloors(wr(), r[0].storey, 100);
+    ok(found.length === 1 && found[0].key === 100 + r[0].id && found[0].thickness === 200 && !found[0].tilted && near(found[0].top, r[0].offset, 1e-6), 'the model’s beam-and-block floor is found for its section', found);
+    const up = OPS.snapshotModel(ed).levels[1];
+    ok(near(S.beamBlockFloors(wr(), up.id, 0)[0].top, r[0].offset - 3000, 1e-6), 'seen from the level above, it is 3000 lower');
+  }
   console.log(`\n${good} passed, ${bad} failed`);
   return bad ? 1 : 0;
 }

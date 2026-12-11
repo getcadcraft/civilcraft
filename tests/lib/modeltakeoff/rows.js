@@ -172,7 +172,7 @@ export function quantitiesFile(rows, { t, units = 'imperial', pick = null, proje
 
 const csvCell = (v) => {
   let x = v === null || v === undefined ? '' : String(v);
-  if (/^[=+\-@\t\r]/.test(x) && !/^-?\d+(\.\d+)?$/.test(x)) x = "'" + x;       // a cell that starts like a formula stays text when the file opens in a spreadsheet
+  if (/^[=+\-@\t\r]/.test(x) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(x)) x = "'" + x;       // a cell that starts like a formula stays text when the file opens in a spreadsheet
   return /[",\r\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x;
 };
 const csv = (lines) => lines.map((l) => l.map(csvCell).join(',')).join('\r\n') + '\r\n';

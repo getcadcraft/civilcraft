@@ -86,7 +86,7 @@ gas = field_revolve(G);
 wall_all = t_in + 2 * rch + t_out;
 outer = field_offset(gas, wall_all);
 
-% the channel centre line: where the distance from the gas surface is the liner wall plus the channel radius, found along each radius by bisection
+% the channel center line: where the distance from the gas surface is the liner wall plus the channel radius, found along each radius by bisection
 off = t_in + rch;
 xc = linspace(-2, xe + 2, 100)';
 lo = interp1(G(:, 1), G(:, 2), xc);

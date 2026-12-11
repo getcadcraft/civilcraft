@@ -27,7 +27,7 @@ export const CSS = `
 .ff-p .row{display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
 .ff-p label{display:flex;justify-content:space-between;gap:.4rem;align-items:center}
 .ff-p label>span{flex:1;color:var(--ink-2,#555)}
-.ff-p input[type=number],.ff-p input[type=text],.ff-p select{width:8rem;max-width:60%;font:inherit;padding:.1rem .25rem}
+.ff-p input[type=number],.ff-p input[type=text],.ff-p select{width:8rem;max-width:60%}
 .ff-p button{width:auto;flex:0 0 auto;font:inherit;padding:.15rem .5rem;border:1px solid var(--line,#99a);background:transparent;color:inherit;border-radius:2px;cursor:pointer}
 .ff-p button.primary{border-width:2px;font-weight:600}
 .ff-p button[aria-pressed=true]{background:var(--line,#dde)}
@@ -128,10 +128,11 @@ export function mountFactory(el, host) {
   }
 
   // ------------------------------------------------------------------------------------------------ the panel
-  const num = (label, value, onset, attrs = {}) => h('label', {}, h('span', { text: label }), h('input', { type: 'number', step: 'any', value: value ?? '', ...attrs, onchange: (e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v === null || Number.isFinite(v)) onset(v); } }));
-  const txt = (label, value, onset, attrs = {}) => h('label', {}, h('span', { text: label }), h('input', { type: 'text', value: value ?? '', ...attrs, onchange: (e) => onset(e.target.value) }));
-  const choice = (label, value, opts, onset, attrs = {}) => h('label', {}, h('span', { text: label }), h('select', { ...attrs, onchange: (e) => onset(e.target.value) }, opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(value), text: l }))));
-  const btn = (key, fn, attrs = {}) => h('button', { type: 'button', text: t(key), 'data-ff-act': key, ...attrs, onclick: () => { Promise.resolve().then(fn).catch((e) => say(String((e && e.message) || e), true)); } });
+  const num = (label, value, onset, attrs = {}) => h('label', {}, h('span', { text: label }), h('input', { class: 'field-cc',  type: 'number', step: 'any', value: value ?? '', ...attrs, onchange: (e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v === null || Number.isFinite(v)) onset(v); } }));
+  const txt = (label, value, onset, attrs = {}) => h('label', {}, h('span', { text: label }), h('input', { class: 'field-cc',  type: 'text', value: value ?? '', ...attrs, onchange: (e) => onset(e.target.value) }));
+  const choice = (label, value, opts, onset, attrs = {}) => h('label', {}, h('span', { text: label }), h('select', { class: 'field-cc',  ...attrs, onchange: (e) => onset(e.target.value) }, opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(value), text: l }))));
+  const DANGER = /^factory\.(m\.remove|mon\.stop|oee\.clear)$/;
+  const btn = (key, fn, attrs = {}) => h('button', { type: 'button', text: t(key), 'data-ff-act': key, ...attrs, class: (attrs.class === 'primary' ? 'btn-plot' : 'btn-line') + (DANGER.test(key) ? ' btn-danger' : '') + ' btn-xs-cc' + (attrs.class ? ' ' + attrs.class : ''), onclick: () => { Promise.resolve().then(fn).catch((e) => say(String((e && e.message) || e), true)); } });
   const mc = (id) => (config.machines[id] = config.machines[id] || {});
   const setM = (id, fn) => { const m = machines().find((x) => x.id === id); const cur = mc(id); cur.name = cur.name || m.name; cur.cell = cur.cell || m.cell; cur.kind = cur.kind || m.kind; cur.source = cur.source || m.source; fn(cur); config = cleanConfig(config); mon.forget(id); ensureShop(); persist(true); render(); };
   const pct = (v) => (v === null || v === undefined ? '--' : (v * 100).toFixed(1) + ' %');
@@ -190,7 +191,7 @@ export function mountFactory(el, host) {
         setM(m.id, (x) => { x.write = e.target.checked; });
       } })));
     if (writeAllowed(m)) {
-      const node = h('input', { type: 'text', 'aria-label': t('factory.w.node'), placeholder: t('factory.w.node'), 'data-ff-write-node': '' }), val = h('input', { type: 'text', 'aria-label': t('factory.w.value'), placeholder: t('factory.w.value'), 'data-ff-write-value': '' });
+      const node = h('input', { class: 'field-cc',  type: 'text', 'aria-label': t('factory.w.node'), placeholder: t('factory.w.node'), 'data-ff-write-node': '' }), val = h('input', { class: 'field-cc',  type: 'text', 'aria-label': t('factory.w.value'), placeholder: t('factory.w.value'), 'data-ff-write-value': '' });
       w.append(h('div', { class: 'row' }, node, val, btn('factory.w.write', async () => {
         const confirmed = host.confirm ? host.confirm(t('factory.w.ask', { value: val.value, node: node.value, name: m.name })) : false;
         const r = await requestWrite(m, { node: node.value.trim(), value: val.value }, { confirmed, bridge: host.bridge && host.bridge() });
@@ -217,7 +218,7 @@ export function mountFactory(el, host) {
         const probs = checkJob(j, mm, { live: lp ? lp.state : null });
         tb.append(h('tr', { 'data-ff-job': j.id },
           h('td', { title: j.post ? t('factory.jobs.post', { post: j.post }) : '' }, j.name, j.from.app ? h('br') : null, j.from.app ? h('span', { class: 'msg', text: t('factory.jobs.from', { app: j.from.app, part: j.from.part }) }) : null),
-          h('td', {}, h('select', { 'aria-label': t('factory.jobs.h.machine'), disabled: j.state !== 'queued', onchange: (e) => { j.machine = e.target.value; persist(true); render(); } }, h('option', { value: '', text: t('factory.jobs.pick') }), ms.map((x) => h('option', { value: x.id, selected: x.id === j.machine, text: x.name })))),
+          h('td', {}, h('select', { class: 'field-cc',  'aria-label': t('factory.jobs.h.machine'), disabled: j.state !== 'queued', onchange: (e) => { j.machine = e.target.value; persist(true); render(); } }, h('option', { value: '', text: t('factory.jobs.pick') }), ms.map((x) => h('option', { value: x.id, selected: x.id === j.machine, text: x.name })))),
           h('td', {}, t('factory.jobs.s.' + j.state), probs.length ? [h('br'), h('span', { class: probs.some((p) => p.severity === 'error') ? BADMSG : 'msg', text: probs.map((p) => t('factory.jobs.p.' + p.code)).join(' ') })] : null),
           h('td', {}, h('div', { class: 'row' },
             j.state === 'queued' ? btn('factory.jobs.send', async () => {
@@ -274,7 +275,7 @@ export function mountFactory(el, host) {
         btn('factory.m.allSim', () => { for (const m of ms) { const c = mc(m.id); c.name = c.name || m.name; c.source = { protocol: 'sim' }; } config = cleanConfig(config); for (const m of ms) mon.forget(m.id); ensureShop(); persist(true); say(t('factory.m.allSimDone')); render(); }, { disabled: !ms.length })));
     for (const c of config.cells) {
       const inCell = ms.filter((m) => m.cell === c.id);
-      mf.append(h('div', { 'data-ff-cell': c.id }, h('div', { class: 'row' }, h('input', { type: 'text', value: c.name, 'aria-label': t('factory.c.rename'), onchange: (e) => { c.name = e.target.value.slice(0, 60) || c.id; persist(true); render(); } }), h('span', { class: 'msg', text: t('factory.c.count', { n: inCell.length }) })),
+      mf.append(h('div', { 'data-ff-cell': c.id }, h('div', { class: 'row' }, h('input', { class: 'field-cc',  type: 'text', value: c.name, 'aria-label': t('factory.c.rename'), onchange: (e) => { c.name = e.target.value.slice(0, 60) || c.id; persist(true); render(); } }), h('span', { class: 'msg', text: t('factory.c.count', { n: inCell.length }) })),
         inCell.length ? h('div', { class: 'row' }, inCell.map((m) => h('button', { type: 'button', 'aria-pressed': m.id === sel ? 'true' : 'false', 'data-ff-pick': m.id, text: m.name + ' · ' + t('factory.proto.' + m.source.protocol), onclick: () => { sel = sel === m.id ? null : m.id; render(); } }))) : null));   // i18n-ignore (separator)
     }
     p.append(mf);

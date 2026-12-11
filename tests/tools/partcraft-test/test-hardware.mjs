@@ -748,5 +748,377 @@ section('MW.93 wall hook: round corners, joins a plate, parameter, suppress, sav
   const KB = await import(DEV + 'krn-build.js');
   ok(!KB.KRN_BUILT.has('hardware'), 'the hook is built by the mesh kernel under Exact Solids too (hardware not in KRN_BUILT)');
 }
+// ---------------------------------------------------------------- 0.14 MW.138: ball bearing printed in one piece, spline shaft and hub
+const b138pts = (mesh, c) => [...c.v].map((v) => { const p = vpos(mesh, v); return [p[0], -p[2], p[1]]; });   // back to the feature's frame: z up
+const b138comps = (mesh) => comps(mesh).sort((a, b) => b.vol - a.vol);
+const b138 = (kind, props = {}) => { const { part, f } = mk(kind, props); const r = build(part); const x = r.results.get(f.id); return { part, f, r, x, cs: x.status === 'ok' ? b138comps(r.mesh) : [] }; };
+const b138zup = (m) => { const pos = new Float32Array(m.positions.length); for (let i = 0; i < pos.length; i += 3) { pos[i] = m.positions[i]; pos[i + 1] = -m.positions[i + 2]; pos[i + 2] = m.positions[i + 1]; } return { positions: pos, indices: m.indices, colors: null }; };
+/** The smallest distance from a ball's centre to the ring vertices, less the ball's radius: the measured clearance. */
+const b138gap = (b, i) => {
+  const g = H.bearingGeometry(b.f), th = 2 * Math.PI * i / g.count, C = [g.pitch * Math.cos(th), g.pitch * Math.sin(th), b.f.width / 2];
+  let ring = Infinity, ball = 0;
+  for (const c of b.cs) for (const p of b138pts(b.r.mesh, c)) {
+    const d = Math.hypot(p[0] - C[0], p[1] - C[1], p[2] - C[2]);
+    if (c.hi[0] - c.lo[0] > g.ball + 1) ring = Math.min(ring, d); else if (d < g.ball / 2 + 0.05) ball = Math.max(ball, d);
+  }
+  return { gap: ring - ball, ball: 2 * ball };
+};
+
+section('MW.138 bearing: bore 8, outside 40, width 12, defaults');
+{
+  const b = b138('bearing'), g = H.bearingGeometry(b.f), F = H.bearingFacts(b.f);
+  ok(b.f.bore === 8 && b.f.od === 40 && b.f.width === 12 && b.f.clearance === 0.3 && b.f.balls === 0 && b.f.ball === 0 && b.f.race === 'closed' && b.f.wall === 1.2, 'defaults');
+  ok(b.x.status === 'ok' && near(g.pitch, 12, 1e-12) && near(g.ball, 9.6, 1e-12) && g.count === 7 && g.auto === 7, `pitch radius ${g.pitch}, ball ${g.ball}, ${g.count} balls by default`);
+  ok(g.count === Math.floor(Math.PI * 24 / (9.6 + 0.6 + 0.2)), 'default count = floor(pi x pitch diameter / (ball + 2 clearance + 0.2))');
+  ok(b.cs.length === 9, `two rings and 7 balls: ${b.cs.length} shells`);
+  const [outer, inner] = b.cs, balls = b.cs.slice(2);
+  ok(Math.abs(inner.vol / F.inner - 1) < 0.005 && Math.abs(outer.vol / F.outer - 1) < 0.005, `ring volumes ${inner.vol.toFixed(1)} / ${outer.vol.toFixed(1)} vs closed forms ${F.inner.toFixed(1)} / ${F.outer.toFixed(1)}`);
+  ok(balls.every((q) => Math.abs(q.vol / (Math.PI / 6 * 9.6 ** 3) - 1) < 0.03), `balls are spheres: ${balls[0].vol.toFixed(2)} vs ${(Math.PI / 6 * 9.6 ** 3).toFixed(2)}`);
+  say(`bearing volume error ${(100 * ((inner.vol + outer.vol + balls.reduce((a, q) => a + q.vol, 0)) / F.volume - 1)).toFixed(3)} %`);
+  for (let i = 0; i < g.count; i += 3) { const m = b138gap(b, i); ok(near(m.gap, 0.3, 0.005) && near(m.ball, 9.6, 1e-3), `ball ${i + 1}: measured clearance ${m.gap.toFixed(4)} = 0.3, ball ${m.ball.toFixed(4)}`); }
+  const rad = b138pts(b.r.mesh, inner).map((p) => Math.hypot(p[0], p[1])), radO = b138pts(b.r.mesh, outer).map((p) => Math.hypot(p[0], p[1]));
+  ok(near(2 * Math.min(...rad), 8, 1e-3) && near(2 * Math.max(...radO), 40, 1e-3) && near(Math.min(...radO) - Math.max(...rad), g.ringGap, 1e-3), `bore 8, outside 40, the rings ${(Math.min(...radO) - Math.max(...rad)).toFixed(4)} apart (never touching)`);
+  ok(near(g.sideWall, 1.2, 1e-9) && near(Math.min(...b.cs.map((c) => c.lo[1])), 0, 1e-6) && near(Math.max(...b.cs.map((c) => c.hi[1])), 12, 1e-4), `12 wide on the plane, wall ${g.sideWall} at the face`);
+  const P3 = await import(DEV + 'print3d.js'), c = P3.printCheck(b138zup(b.r.mesh), {});
+  ok(c.ok && c.shells === 9 && c.problems.length === 0, `print check: ${c.shells} closed shells, no problems; overhang ${c.overhangArea.toFixed(0)} mm2`);
+  say(`closed race overhang ${c.overhangArea.toFixed(1)} mm2 of ${c.area.toFixed(0)}`);
+}
+section('MW.138 bearing: clearance 0.5, 6 balls');
+{
+  const b = b138('bearing', { clearance: 0.5 });
+  ok(b.x.status === 'ok' && near(b138gap(b, 0).gap, 0.5, 0.005), `clearance 0.5 measures ${b138gap(b, 0).gap.toFixed(4)}`);
+  const s = b138('bearing', { balls: 6 });
+  const centres = s.cs.slice(2).map((q) => { const p = b138pts(s.r.mesh, q); const m = [0, 1].map((k) => (Math.max(...p.map((v) => v[k])) + Math.min(...p.map((v) => v[k]))) / 2); return Math.atan2(m[1], m[0]); }).sort((x, y) => x - y);
+  const steps = centres.slice(1).map((a, i) => a - centres[i]);
+  ok(s.x.status === 'ok' && s.cs.length === 8 && steps.every((d) => near(d, Math.PI / 3, 0.01)), `6 typed: six balls, ${steps.map((d) => (d * 180 / Math.PI).toFixed(2)).join(' ')} degrees apart`);
+}
+section('MW.138 bearing: open race, chamfer 0, typed ball');
+{
+  const b = b138('bearing', { race: 'open' }), F = H.bearingFacts(b.f), g = H.bearingGeometry(b.f);
+  ok(b.x.status === 'ok' && b.cs.length === 9 && Math.abs(b.cs[1].vol / F.inner - 1) < 0.005 && Math.abs(b.cs[0].vol / F.outer - 1) < 0.005, `open: rings ${b.cs[1].vol.toFixed(1)} / ${b.cs[0].vol.toFixed(1)} vs ${F.inner.toFixed(1)} / ${F.outer.toFixed(1)}`);
+  const rTop = b138pts(b.r.mesh, b.cs[1]).filter((p) => near(p[2], 12, 1e-6)).map((p) => Math.hypot(p[0], p[1]));
+  ok(near(Math.max(...rTop), g.pitch - g.groove, 1e-3), `open at the top: the inner ring's top face ends at ${Math.max(...rTop).toFixed(4)} = pitch - groove`);
+  const P3 = await import(DEV + 'print3d.js'), c = P3.printCheck(b138zup(b.r.mesh), {});
+  const cap = 7 * 2 * Math.PI * 4.8 * 4.8 * (1 - Math.SQRT1_2);   // each sphere's underside steeper than 45 degrees
+  ok(c.ok && c.shells === 9 && Math.abs(c.overhangArea / cap - 1) < 0.1, `open: overhang ${c.overhangArea.toFixed(0)} mm2 is the balls' undersides alone (${cap.toFixed(0)}): none from the grooves`);
+  const z = b138('bearing', { chamfer: 0, ball: 8, balls: 4 }), Fz = H.bearingFacts(z.f);
+  ok(z.x.status === 'ok' && z.cs.length === 6 && Math.abs((z.cs[0].vol + z.cs[1].vol) / (Fz.inner + Fz.outer) - 1) < 0.005 && near(b138gap(z, 0).ball, 8, 1e-3), 'no chamfer, a typed 8 mm ball, 4 balls');
+  ok(b138('bearing', { ball: 11, race: 'open', clearance: 0.3, od: 44 }).x.status === 'ok', 'a ball wider than width - 2 walls builds with the open race');
+}
+section('MW.138 bearing: refusals in words');
+refused('bearing', { od: 14 }, /ring wall left beside the groove is 0\.3 mm.*least wall of 1\.2 mm/, 'outside 14 with bore 8');
+refused('bearing', { od: 8 }, /outside diameter must be larger than the bore/, 'outside not above the bore');
+refused('bearing', { ball: 11, od: 44 }, /too wide for a closed race.*9\.6 mm/, 'a ball over width - 2 walls, closed');
+refused('bearing', { ball: 12.5, od: 44, race: 'open' }, /wider than the bearing/, 'a ball wider than the width');
+refused('bearing', { ball: 2, clearance: 0.9 }, /too far to hold/, 'a clearance that lets the ball through');
+refused('bearing', { balls: 2 }, /Fewer than 3 balls/, 'two balls');
+refused('bearing', { balls: 8 }, /8 balls would touch: at most 7 fit/, 'too many balls');
+refused('bearing', { chamfer: 3.5 }, /edge chamfer is too big/, 'a chamfer into the groove');
+refused('bearing', { clearance: 0 }, /must be above zero, or the balls fuse/, 'no clearance');
+refused('bearing', { balls: 4.5 }, /whole number/, 'half a ball');
+refused('bearing', { width: 0 }, /above zero/, 'width zero');
+refused('bearing', { race: 'x' }, /race is not one/, 'an unknown race');
+
+section('MW.138 spline: root 10, 8 teeth, height 1.5, length 20, both, clearance 0.2');
+{
+  const s = b138('spline'), F = H.splineFacts(s.f);
+  ok(s.f.root === 10 && s.f.teeth === 8 && s.f.toothH === 1.5 && s.f.length === 20 && s.f.clearance === 0.2 && s.f.piece === 'both', 'defaults');
+  ok(s.x.status === 'ok' && s.cs.length === 2 && near(F.width, Math.PI * 10 / 16, 1e-12), `a shaft and a hub; tooth width ${F.width.toFixed(4)} = half the pitch at the root`);
+  const shaft = s.cs.find((q) => q.lo[0] < 0), hub = s.cs.find((q) => q.lo[0] > 0);
+  ok(Math.abs(shaft.vol / F.shaft - 1) < 0.002 && Math.abs(hub.vol / F.hub - 1) < 0.002, `volumes ${shaft.vol.toFixed(2)} / ${hub.vol.toFixed(2)} vs closed forms ${F.shaft.toFixed(2)} / ${F.hub.toFixed(2)}`);
+  const sp = b138pts(s.r.mesh, shaft), cx = 6.5 + 10 + 10, hp = b138pts(s.r.mesh, hub).map((p) => [p[0] - cx, p[1], p[2]]);
+  const polar = (pts, z) => pts.filter((p) => near(p[2], z, 1e-5)).map((p) => [Math.hypot(p[0], p[1]), Math.atan2(p[1], p[0])]).filter(([r]) => r < 8);
+  const at = (pol, ang) => pol.filter(([, a]) => near(a, ang, 1e-3)).map(([r]) => r);
+  const a = polar(sp, 0), b = polar(hp, 0), mid = Math.PI / 8;
+  ok(near(Math.max(...at(a, 0)), 6.5, 1e-3) && near(Math.max(...at(a, mid)), 5, 1e-3), `shaft: tip radius ${Math.max(...at(a, 0)).toFixed(4)}, root radius ${Math.max(...at(a, mid)).toFixed(4)}`);
+  ok(near(Math.max(...at(b, 0)) - Math.max(...at(a, 0)), 0.2, 1e-3) && near(Math.max(...at(b, mid)) - Math.max(...at(a, mid)), 0.2, 1e-3), `hole larger per side: tip ${(Math.max(...at(b, 0)) - 6.5).toFixed(4)}, root ${(Math.max(...at(b, mid)) - 5).toFixed(4)}`);
+  const half = (pol) => Math.max(...pol.filter(([r, t0]) => Math.abs(t0) < 0.25 && r > 5.5).map(([r, t0]) => Math.abs(r * Math.sin(t0))));
+  ok(near(half(b) - half(a), 0.2, 1e-3), `hole larger per side on the flanks: ${(half(b) - half(a)).toFixed(4)}`);
+  ok(near(shaft.hi[1], 20, 1e-4) && near(hub.hi[1], 12, 1e-4) && near(hub.lo[0] - shaft.hi[0], 10, 0.01), 'shaft 20 long, hub 12, 10 apart');
+  const z = b138('spline', { entry: 0 }), Fz = H.splineFacts(z.f);
+  ok(near(Fz.shaft, Fz.area * 20, 1e-9) && near(Fz.hub, (Math.PI * 100 - Fz.holeArea) * 12, 1e-9) && Math.abs(z.cs.reduce((q, c) => q + c.vol, 0) / Fz.volume - 1) < 0.002, 'no entry chamfer: prism and disc less prism');
+  for (const teeth of [4, 40]) { const q = b138('spline', { teeth, root: 30, hubOd: 42 }); ok(q.x.status === 'ok' && q.cs.length === 2 && Math.abs(q.cs.reduce((w, c) => w + c.vol, 0) / H.splineFacts(q.f).volume - 1) < 0.003, `${teeth} teeth: two pieces, volume as the closed form`); }
+  ok(b138('spline', { piece: 'shaft' }).cs.length === 1 && b138('spline', { piece: 'hub' }).cs.length === 1, 'shaft alone, hub alone');
+}
+section('MW.138 spline: cut the hole into a plate; refusals');
+{
+  const plate = P.newPart('Plate');
+  const sk = sketchOn(plate, { kind: 'base', name: 'front' }, (s) => { S.addRect(s, [0, 0], [40, 40]); });
+  const ex = P.addFeature(plate, 'extrude', { sketch: sk.id, depth: 6 });
+  const before = build(plate).stats.volume;
+  const f = P.addFeature(plate, 'hardware', { kind: 'spline', piece: 'hub', op: 'cut', plane: { kind: 'face', feature: ex.id, face: 'end' }, at: [20, 20], hubLen: 6 });
+  const r = build(plate), F = H.splineFacts(f);
+  ok(okAll(r) && comps(r.mesh).length === 1 && Math.abs((before - r.stats.volume) / F.hole - 1) < 0.003, `cut: the splined hole takes ${(before - r.stats.volume).toFixed(2)} mm3 (closed form ${F.hole.toFixed(2)})`);
+}
+refused('spline', { op: 'cut' }, /set Pieces to Hub/, 'cut with both pieces');
+refused('spline', { teeth: 3 }, /4 to 40 teeth/, 'three teeth');
+refused('spline', { toothW: 4 }, /run into each other/, 'teeth wider than the pitch');
+refused('spline', { entry: 2 }, /entry chamfer is too big: at most 1\.5 mm/, 'a chamfer taller than the tooth');
+refused('spline', { hubOd: 15 }, /hub wall outside the splined hole is 0\.8 mm/, 'a thin hub');
+refused('spline', { toothH: 0 }, /above zero/, 'no tooth height');
+refused('spline', { piece: 'x' }, /pieces choice/, 'an unknown piece');
+
+section('MW.138 parameters, save and reopen, tampered files, older kinds');
+{
+  const { part, f } = mk('bearing'); const keys = Object.keys(PP.PARAM_FIELDS?.hardware || {});
+  ok(['bore', 'od', 'width', 'balls', 'ball', 'clearance', 'chamfer', 'wall', 'root', 'teeth', 'toothH', 'toothW', 'length', 'entry', 'hubOd', 'hubLen', 'gap'].every((k) => keys.includes(k)), 'sizes registered as parameter fields');
+  part.params = { vars: [{ name: 'D', expr: '36' }], links: [{ target: f.id + '.od', expr: 'D' }] };
+  PP.applyPartParams(part); const r = build(part);
+  ok(okAll(r) && f.od === 36 && near(Math.max(...comps(r.mesh).map((c) => c.hi[0] - c.lo[0])), 36, 0.01), 'a parameter drives the outside diameter');
+  const txt = P.toJSON(part); ok(JSON.parse(txt).version === P.fileVersion(part) && JSON.parse(txt).version >= 11 && okAll(build(P.readPart(txt))) && P.readPart(txt).features[0].od === 36, 'save (version 11: an older PartCraft refuses it as newer) and reopen');
+  ok(P.fileVersion(mk('spline').part) >= 11 && P.fileVersion(mk('standoff').part) === 8, 'only a bearing or spline raises the file version');
+  const sp = mk('spline', { teeth: 12, toothW: 1, piece: 'hub' }); const back = P.readPart(P.toJSON(sp.part)).features[0];
+  ok(back.kind === 'spline' && back.teeth === 12 && back.toothW === 1 && back.piece === 'hub', 'the spline reopens with its fields');
+  for (const [k, v] of [['race', 'v'], ['balls', 2.5], ['balls', 1000], ['od', -1], ['ball', 'x'], ['piece', 'q'], ['teeth', 2], ['hubOd', 1e12]]) {
+    const o = JSON.parse(txt); o.features[0][k] = v; let err = null; try { P.readPart(JSON.stringify(o)); } catch (e) { err = e.message; }
+    ok(err, `tampered ${k} = ${JSON.stringify(v)} refused: ${err}`);
+  }
+  // an older part's hardware feature has none of the new fields: it opens and builds the same
+  const old = mk('standoff'); const o = JSON.parse(P.toJSON(old.part));
+  for (const k of ['od', 'balls', 'ball', 'race', 'chamfer', 'root', 'teeth', 'toothH', 'toothW', 'entry', 'piece', 'hubOd', 'hubLen']) delete o.features[0][k];
+  ok(near(build(P.readPart(JSON.stringify(o))).stats.volume, build(old.part).stats.volume, 1e-9), 'an old standoff file builds unchanged');
+  const KB = await import(DEV + 'krn-build.js'); ok(!KB.KRN_BUILT.has('hardware'), 'built by the mesh kernel under Exact Solids too');
+}
+// ---------------------------------------------------------------- 0.14 MW.187: cable clip, magnet pocket, honeycomb panel, open box
+const closed = (mesh) => {   // every edge used once in each direction
+  const I = mesh.indices, e = new Map();
+  for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) { const a = I[i + k], b = I[i + (k + 1) % 3], key = Math.min(a, b) + '_' + Math.max(a, b); e.set(key, (e.get(key) || 0) + (a < b ? 1 : -1)); }
+  return I.length > 0 && [...e.values()].every((x) => x === 0);
+};
+const plated = (h, thick, props = {}) => {   // a 40 x 40 plate standing on the top plane and a hardware piece on its top face
+  const part = P.newPart('M');
+  const sk = sketchOn(part, { kind: 'base', name: 'top' }, (s) => S.addRect(s, [-20, -20], [20, 20]));
+  const ex = P.addFeature(part, 'extrude', { sketch: sk.id, depth: thick });
+  const plane = { kind: 'face', feature: ex.id, face: 'end' };
+  const f = P.addFeature(part, 'hardware', { kind: h, plane: props.plane || plane, ...props });
+  return { part, f };
+};
+
+section('MW.187 cable clip: 5 mm cable, 3 side by side, screw tab');
+{
+  const { part, f } = mk('cableclip', { count: 3 });
+  const r = build(part), F = H.cableclipFacts(f);
+  ok(okAll(r) && closed(r.mesh), 'builds as a closed solid: ' + JSON.stringify([...r.results.values()].map((x) => x.message || x.status)));
+  const c = comps(r.mesh);
+  ok(c.length === 1, 'three rings on one base: one piece');
+  ok(near(F.mouth, 3.5, 1e-12), `mouth 0.7 x 5 = ${F.mouth}`);
+  ok(Math.abs(r.stats.volume / F.volume - 1) < 0.005, `volume ${r.stats.volume.toFixed(3)} vs closed form ${F.volume.toFixed(3)}`);
+  // by hand: r 2.5, R 4.1, base length 3 x 8.2 + 2 x 1 + 6.6 = 33.2
+  ok(near(F.length, 33.2, 1e-9) && near(c[0].hi[0] - c[0].lo[0], 33.2, 1e-4) && near(c[0].hi[1] - c[0].lo[1], 2 + 2.5 + Math.sqrt(4.1 ** 2 - 1.75 ** 2), 0.01) && near(c[0].hi[2] - c[0].lo[2], 8, 1e-4), `33.2 long, 8.208 high at the mouth's lips, 8 wide: ${[0, 1, 2].map((k) => (c[0].hi[k] - c[0].lo[k]).toFixed(4))}`);
+  const g = H.cableclipGeometry(f);
+  const xs = []; for (const v of c[0].v) { const p = vpos(r.mesh, v); if (p[1] > g.zc + 1e-3 && Math.abs(p[0] - g.centres[0]) < g.R) xs.push(p[0] - g.centres[0]); }
+  const gap = Math.min(...xs.filter((x) => x > 0)) - Math.max(...xs.filter((x) => x < 0));
+  ok(near(gap, 3.5, 1e-4), `the mouth measures ${gap.toFixed(4)} on the mesh`);
+  const flat = mk('cableclip', { count: 3, baseStyle: 'flat' }); const rf = build(flat.part);
+  ok(closed(rf.mesh) && Math.abs(rf.stats.volume / H.cableclipFacts(flat.f).volume - 1) < 0.005 && H.cableclipGeometry(flat.f).holeX === null, 'flat base: no hole, volume matches');
+  ok(closed(build(mk('cableclip', { count: 6, gap: 0, baseT: 1, wall: 2 }).part).mesh), 'six rings touching, ring wall thicker than the base: closed');
+}
+refused('cableclip', { count: 7 }, /1 to 6 cables/, 'seven cables');
+refused('cableclip', { mouth: 1 }, /0\.3 to 0\.95/, 'a mouth as wide as the cable');
+refused('cableclip', { hole: 7 }, /screw hole is too wide/, 'a 7 mm screw hole in an 8 mm clip');
+refused('cableclip', { cable: 0 }, /above zero/, 'no cable');
+
+section('MW.187 magnet pocket: the wall left, measured in the part');
+{
+  const run = (thick, props) => { const { part, f } = plated('magnetpocket', thick, props); const r = build(part); return { part, f, r, x: r.results.get(f.id) }; };
+  const A = run(5);
+  ok(A.f.op === 'cut' && okAll(A.r) && closed(A.r.mesh), 'a Cut, closed solid: ' + JSON.stringify([...A.r.results.values()].map((x) => x.message || x.status)));
+  const p = A.x.info.pocket;
+  ok(near(p.under, 1.4, 1e-4) && p.state === 'ok' && !A.x.warning, `6 x 3 on a 5 mm plate: floor left ${p.under.toFixed(5)}, enough`);
+  ok(near(p.beside, 20 - 3.05, 0.02), `beside ${p.beside.toFixed(3)} (20 - 3.05)`);
+  const want = 40 * 40 * 5 - H.magnetFacts(A.f).volume;
+  ok(Math.abs((40 * 40 * 5 - A.r.stats.volume) / H.magnetFacts(A.f).volume - 1) < 0.005, `removed ${(8000 - A.r.stats.volume).toFixed(4)} vs ${(8000 - want).toFixed(4)}: pocket 6.1 x 3 and well 3.6 x 0.6`);
+  const B = run(5, { magnetH: 3.5 }).x;
+  ok(near(B.info.pocket.under, 0.9, 1e-4) && B.info.pocket.state === 'thin' && /under the least wall/.test(B.warning), `height 3.5: ${B.info.pocket.under.toFixed(4)} left, thin: ${B.warning}`);
+  const C = run(5, { magnetH: 4.5 }).x;
+  ok(C.info.pocket.state === 'through' && C.info.pocket.under === 0 && /breaks through/.test(C.warning), 'height 4.5 on 5 mm (5.1 deep): breaks through');
+  const D = run(4, { magnetH: 4.5 }).x;
+  ok(D.info.pocket.state === 'through' && D.info.pocket.under === 0 && near(D.info.pocket.beside, 16.95, 0.02) && /breaks through/.test(D.warning), `4 mm plate, height 4.5: breaks through underneath, ${D.info.pocket.beside.toFixed(3)} still beside`);
+  const E4 = run(4).x;
+  ok(near(E4.info.pocket.under, 0.4, 1e-4) && E4.info.pocket.state === 'thin', '4 mm plate, height 3: 0.4 left, thin');
+  const edge = run(5, { at: [16.5, 0] }).x.info.pocket;
+  ok(edge.state === 'thin' && near(edge.beside, 3.5 - 3.05, 0.005), `near the edge: ${edge.beside.toFixed(4)} beside, thin`);
+  ok(run(5, { at: [18, 0] }).x.info.pocket.state === 'through', 'past the edge: breaks through');
+  const cov = run(5, { magnetH: 2, cover: 0.8 });
+  ok(closed(cov.r.mesh) && near(cov.x.info.pocket.under, 5 - 0.8 - 2 - 0.6, 1e-4) && comps(cov.r.mesh).length === 2 && Math.abs((8000 - cov.r.stats.volume) / H.magnetFacts(cov.f).volume - 1) < 0.005, 'cover 0.8: a closed pocket inside the plate, 1.6 under');
+  ok(near(run(5, { wellH: 0 }).x.info.pocket.under, 2, 1e-4), 'no well: 2 left');
+  const rev = run(5, { plane: { kind: 'base', name: 'top' }, reverse: true });
+  ok(near(rev.x.info.pocket.under, 1.4, 1e-4) && Math.abs((8000 - rev.r.stats.volume) / H.magnetFacts(rev.f).volume - 1) < 0.005, 'on the underside with Reverse: the same');
+  const back = P.readPart(P.toJSON(A.part)).features.at(-1);
+  ok(back.kind === 'magnetpocket' && back.magnetD === 6 && back.magnetH === 3 && back.wellH === 0.6 && back.cover === 0 && back.op === 'cut', 'save and reopen keeps the fields');
+  const o = JSON.parse(P.toJSON(A.part)); o.features.at(-1).op = 'add';
+  ok(P.readPart(JSON.stringify(o)).features.at(-1).op === 'cut', 'a file that says add still cuts');
+}
+refused('magnetpocket', { wellD: 7 }, /narrower than the magnet/, 'a well wider than the pocket');
+refused('magnetpocket', { magnetH: 0 }, /above zero/, 'no magnet height');
+
+section('MW.187 honeycomb panel 120 x 80 x 6, cell 8, wall 1.2, rim 3');
+{
+  const { part, f } = mk('honeypanel');
+  const r = build(part), x = r.results.get(f.id);
+  ok(f.op === 'new' && f.length === 120 && f.width === 80 && f.thick === 6 && okAll(r) && closed(r.mesh), 'defaults build, closed');
+  // by hand: rows -4..4 (pitch 9.2, row step 7.967); 5 rows of 11 and 4 rows of 12
+  ok(x.info.honey.cells === 103, `103 whole cells: ${x.info.honey.cells}`);
+  const A = Math.sqrt(3) / 2 * 64, want = 57600 - 103 * A * 6;
+  ok(Math.abs(r.stats.volume / want - 1) < 1e-5 && near(x.info.honey.share, want / 57600, 1e-12), `volume ${r.stats.volume.toFixed(2)} = ${want.toFixed(2)}, share ${(100 * x.info.honey.share).toFixed(2)} %`);
+  const c = comps(r.mesh)[0];
+  ok(near(c.hi[0] - c.lo[0], 120, 1e-4) && near(c.hi[2] - c.lo[2], 80, 1e-4) && near(c.hi[1] - c.lo[1], 6, 1e-4), '120 x 80 x 6');
+  let inner = true; for (const v of c.v) { const p = vpos(r.mesh, v); if (Math.abs(p[0]) < 60 - 1e-3 && Math.abs(p[2]) < 40 - 1e-3 && (Math.abs(p[0]) > 57 + 1e-3 || Math.abs(p[2]) > 37 + 1e-3)) inner = false; }
+  ok(inner, 'every cell is inside the 3 mm rim');
+  f.skin = 0.8; const r2 = build(part);
+  ok(closed(r2.mesh) && Math.abs(r2.stats.volume / (57600 - 103 * A * 5.2) - 1) < 1e-5, 'skin 0.8 closes one side: volume matches');
+  f.skin = 0; f.cellTurn = 30; const r3 = build(part), n3 = r3.results.get(f.id).info.honey.cells;
+  ok(closed(r3.mesh) && Math.abs(r3.stats.volume / (57600 - n3 * A * 6) - 1) < 1e-5 && n3 > 80, `turned 30 degrees: ${n3} whole cells, volume matches`);
+  const back = P.readPart(P.toJSON(part)).features[0];
+  ok(back.kind === 'honeypanel' && back.cellTurn === 30 && back.cell === 8 && back.cellWall === 1.2 && back.rim === 3, 'save and reopen keeps the fields');
+}
+refused('honeypanel', { skin: 6 }, /skin must be thinner/, 'a skin as thick as the panel');
+refused('honeypanel', { rim: 38 }, /No whole cell fits/, 'a rim that eats the panel');
+refused('honeypanel', { length: 2000, width: 2000, cell: 3 }, /at most 5,000/, 'too many cells');
+
+section('MW.187 open box 80 x 60 x 40, wall 2, radius 6');
+{
+  const { part, f } = mk('openbox', { radius: 6 });
+  const r = build(part);
+  const area = (l, w, rr) => l * w - (4 - Math.PI) * rr * rr;
+  const want = area(80, 60, 6) * 40 - area(76, 56, 4) * 38;
+  ok(f.op === 'new' && f.wall === 2 && f.bottom === 2 && okAll(r) && closed(r.mesh), 'builds, closed');
+  ok(near(H.openboxFacts(f).volume, want, 1e-9) && Math.abs(r.stats.volume / want - 1) < 0.005, `volume ${r.stats.volume.toFixed(2)} vs ${want.toFixed(2)}`);
+  f.length = 120; const r2 = build(part), c = comps(r2.mesh)[0];
+  ok(f.wall === 2 && f.radius === 6 && near(c.hi[0] - c.lo[0], 120, 1e-4) && Math.abs(r2.stats.volume / (area(120, 60, 6) * 40 - area(116, 56, 4) * 38) - 1) < 0.005, 'length 120: wall and radius still 2 and 6');
+  f.length = 80; f.bottom = 0; const r3 = build(part);
+  ok(closed(r3.mesh) && Math.abs(r3.stats.volume / ((area(80, 60, 6) - area(76, 56, 4)) * 40) - 1) < 0.005, 'bottom 0: no bottom');
+  f.bottom = 2; f.radius = 0; ok(Math.abs(build(part).stats.volume / (80 * 60 * 40 - 76 * 56 * 38) - 1) < 1e-6, 'square corners: exact');
+  f.radius = 100; const F = H.openboxFacts(f), r4 = build(part);
+  ok(F.limited && F.radius === 30 && f.radius === 100 && closed(r4.mesh) && Math.abs(r4.stats.volume / F.volume - 1) < 0.005, 'radius 100 is limited to 30, the typed number is kept');
+  f.radius = 1; ok(H.openboxFacts(f).inner === 0 && okAll(build(part)), 'radius under the wall: square inside');
+  f.radius = 6; const back = P.readPart(P.toJSON(part)).features[0];
+  ok(back.kind === 'openbox' && back.radius === 6 && back.wall === 2 && back.bottom === 2, 'save and reopen');
+}
+refused('openbox', { wall: 30 }, /wall is too thick/, 'walls that meet');
+refused('openbox', { bottom: 40 }, /bottom must be thinner/, 'a bottom as high as the box');
+
+section('MW.187 file version, parameters, tampered files, older kinds');
+{
+  for (const k of ['cableclip', 'magnetpocket', 'honeypanel', 'openbox']) ok(P.fileVersion(mk(k).part) >= 23, k + ' raises the file version, so an older reader says newer');
+  ok(P.fileVersion(mk('standoff').part) === 8 && P.fileVersion(mk('bearing').part) === 11, 'older kinds keep their file versions');
+  const keys = Object.keys(PP.PARAM_FIELDS?.hardware || {});
+  ok(['cable', 'baseT', 'count', 'mouth', 'magnetD', 'magnetH', 'wellD', 'wellH', 'cover', 'cell', 'cellWall', 'rim', 'skin', 'bottom'].every((k) => keys.includes(k)), 'sizes registered as parameter fields');
+  const { part, f } = mk('openbox'); part.params = { vars: [{ name: 'L', expr: '90' }], links: [{ target: f.id + '.length', expr: 'L' }] };
+  PP.applyPartParams(part); ok(okAll(build(part)) && f.length === 90, 'a parameter drives the box length');
+  const txt = P.toJSON(mk('cableclip').part);
+  for (const [k, v] of [['count', 9], ['mouth', 2], ['baseStyle', 'x'], ['cellTurn', 15], ['magnetD', -1], ['bottom', 'x']]) {
+    const o = JSON.parse(txt); o.features[0][k] = v; let err = null; try { P.readPart(JSON.stringify(o)); } catch (e) { err = e.message; }
+    ok(err, `tampered ${k} = ${JSON.stringify(v)} refused: ${err}`);
+  }
+  const old = mk('standoff'); const o = JSON.parse(P.toJSON(old.part));
+  for (const k of ['cable', 'count', 'mouth', 'baseStyle', 'baseT', 'magnetD', 'magnetH', 'wellD', 'wellH', 'cover', 'cell', 'cellWall', 'rim', 'skin', 'cellTurn', 'bottom']) delete o.features[0][k];
+  ok(near(build(P.readPart(JSON.stringify(o))).stats.volume, build(old.part).stats.volume, 1e-9), 'an old standoff file builds unchanged');
+}
+section('MW.459 pipe clamp: pipe 22, play 0.3, wall 3, screw M4');
+{
+  const ext = (r, i) => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let v = 0; v < r.mesh.positions.length; v += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], r.mesh.positions[v + k]); hi[k] = Math.max(hi[k], r.mesh.positions[v + k]); } return { lo, hi }; };
+  const radii = (mesh, cy, cz, axis) => { const out = []; for (let v = 0; v < mesh.positions.length; v += 3) { const p = mesh.positions; out.push(Math.hypot(p[v + (axis === 'x' ? 1 : 0)] - cy, p[v + 2 - (axis === 'x' ? 0 : 0)] * 0 + (axis === 'x' ? p[v + 2] - cz : 0))); } return out; };
+  const { part, f } = mk('clamp');
+  const g = H.clampGeometry(f), r = build(part);
+  ok(f.pipe === 22 && f.play === 0.3 && f.wall === 3 && f.screw === 'M4' && f.pieces === 1 && f.foot === false, 'defaults');
+  ok(okAll(r) && closed(r.mesh) && comps(r.mesh).length === 1, 'one piece: closed, one shell');
+  ok(near(g.ri, 11.15, 1e-9) && near(g.Ro, 14.15, 1e-9) && near(g.af, 7.2, 1e-9) && near(g.earT, 6.4, 1e-9), 'ring 22.3 inside, 28.3 outside; ear 6.4; pocket 7.2 across flats');
+  const q = comps(r.mesh)[0];
+  ok(near(q.hi[0] - q.lo[0], g.Ro + g.xe, 1e-6), `length ${(q.hi[0] - q.lo[0]).toFixed(4)} = outside radius + ear end ${(g.Ro + g.xe).toFixed(4)}`);
+  // the bore: no vertex nearer the axis than the inside radius, and some exactly on it (axis = the build plane's y; the part's centre at the plane origin)
+  const rr = []; for (let v = 0; v < r.mesh.positions.length; v += 3) rr.push(Math.hypot(r.mesh.positions[v], r.mesh.positions[v + 2]));
+  const bore = rr.filter((x) => x < g.Ro - 0.01 && x > 5);
+  const b8 = bore.filter((x) => x > 8);
+  ok(Math.min(...b8) >= g.ri * Math.cos(Math.PI / 64) - 1e-9 && b8.some((x) => near(x, g.ri, 1e-6)), 'the bore is the pipe + play, vertices on a true circle: ' + Math.min(...b8).toFixed(6));
+  // the screw hole and the hex pocket against the screw tables: radial distance from the screw axis (x = xs, build-plane height = width / 2)
+  const rs = []; for (let v = 0; v < r.mesh.positions.length; v += 3) rs.push(Math.hypot(r.mesh.positions[v] - g.xs, r.mesh.positions[v + 1] - f.width / 2));
+  ok(rs.some((x) => near(x, H.SCREWS.M4.clear / 2, 1e-6)), 'a hole of the table\'s clearance diameter ' + H.SCREWS.M4.clear);
+  ok(rs.some((x) => near(x, g.rh, 1e-6)) && g.af === H.NUTS.M4.af + f.clearance, 'a hex pocket: across flats = the nut table + the clearance ' + g.af);
+  const Fa = H.clampFacts(f);
+  ok(Fa.screwLen === 16 && Fa.screw === 'M4' && near(Fa.len, 14.8, 1e-9), 'fit note: M4 x 16 (ears 12.8 + gap 2 = 14.8, rounded up)');
+  // two halves
+  f.pieces = 2; const r2 = build(part), c2 = comps(r2.mesh);
+  ok(okAll(r2) && closed(r2.mesh) && c2.length === 2, 'two halves: two shells (' + c2.length + ')');
+  const zs = c2.map((c) => [c.lo[2], c.hi[2]]).sort((a, b) => a[0] - b[0]);
+  ok(near(zs[1][0] - zs[0][1], f.gap, 1e-6), 'the halves lie gap (' + f.gap + ') apart: ' + (zs[1][0] - zs[0][1]).toFixed(6));
+  ok(near(c2[0].vol, c2[1].vol, 1e-6 * c2[0].vol), 'the halves are alike');
+  ok(H.clampFacts(f).screwLen === 12 || H.clampFacts(f).screwLen === 16, 'two halves screw length ' + H.clampFacts(f).screwLen);
+  // foot
+  f.foot = true; const r3 = build(part), c3 = comps(r3.mesh);
+  ok(okAll(r3) && closed(r3.mesh) && c3.length === 2 && r3.stats.volume > r2.stats.volume + 100, 'two halves with a foot: still two shells, more volume');
+  const fs = H.SCREWS.M4;
+  const rh = []; for (let v = 0; v < r3.mesh.positions.length; v += 3) { const p = r3.mesh.positions; for (const sg of [1, -1]) rh.push(Math.hypot(p[v] - sg * g.footHoleAt, p[v + 1] - f.width / 2)); }
+  ok(rh.some((x) => near(x, fs.clear / 2, 1e-6)) && rh.some((x) => near(x, g.dk / 2, 1e-3)), 'halves: the foot (on the first half) has holes of the clearance size, countersunk to twice the screw diameter');
+  f.pieces = 1; const r4 = build(part);
+  const rf = []; for (let v = 0; v < r4.mesh.positions.length; v += 3) { const p = r4.mesh.positions; for (const sg of [1, -1]) rf.push(Math.hypot(p[v + 1] - f.width / 2, p[v + 2] - sg * g.footHoleAt)); }
+  ok(rf.some((x) => near(x, fs.clear / 2, 1e-6)) && rf.some((x) => near(x, g.dk / 2, 1e-3)), 'one piece: the foot has holes of the clearance size, countersunk to twice the screw diameter');
+  ok(okAll(r4) && closed(r4.mesh) && comps(r4.mesh).length === 1 && r4.stats.volume > 0, 'one piece with a foot: one shell');
+  f.footScrew = 'M5'; f.screw = 'M5'; f.width = 20; ok(okAll(build(part)) && H.clampFacts(f).screwLen >= 16, 'M5 builds: note says M5 x ' + H.clampFacts(f).screwLen);
+  f.pieces = 2; f.foot = true; f.footScrew = 'M5'; f.screw = 'M5'; const back = P.readPart(P.toJSON(part)).features[0];
+  ok(back.kind === 'clamp' && back.pieces === 2 && back.foot === true && back.footScrew === 'M5' && back.screw === 'M5' && back.pipe === 22 && back.play === 0.3, 'save and reopen keeps it');
+}
+refused('clamp', { wall: 1 }, /under the least wall/, 'a wall under the least');
+refused('clamp', { width: 8 }, /too narrow to hold an M4 nut/, 'ears that would not hold the nut');
+refused('clamp', { screw: 'M2' }, /M3 to M8/, 'a screw the clamp does not take');
+refused('clamp', { gap: 0 }, /gap must be more than 0/, 'no gap');
+refused('clamp', { foot: true, width: 13.5 }, /foot holes do not fit/, 'a foot the width cannot hold');
+
+section('MW.459 folding handle: width 80, prints in place, recess');
+{
+  const { part, f } = mk('handle', { op: 'new' });
+  const g = H.handleGeometry(f), r = build(part), cs = comps(r.mesh);
+  ok(f.width === 80 && f.bar === 8 && f.pin === 3 && f.clearance === 0.3 && f.mount === 'face' && f.gripLen === 60, 'defaults');
+  ok(okAll(r) && closed(r.mesh) && cs.length === 2, 'two shells: the stand with its pins, and the bow (' + cs.length + ')');
+  // the pin is free of the eye by the clearance all round: the bow's bore radius against the stand's pin radius, about the pivot axis (x; height zc)
+  const rad = (mesh, vs) => { const out = []; for (const v of vs) { const p = vpos(mesh, v); out.push({ x: p[0], r: Math.hypot(p[1] - g.zc, p[2]) }); } return out; };
+  const bowC = cs.find((c) => c.lo[1] > g.c / 2), standC = cs.find((c) => c !== bowC);
+  const bore = Math.min(...rad(r.mesh, bowC.v).filter((q) => Math.abs(q.x) > g.W2 - 1e-6 && Math.abs(q.x) < g.W2 + g.b + 1e-6 && q.r < g.b / 2 - 1e-3).map((q) => q.r));
+  const pinR = Math.max(...rad(r.mesh, standC.v).filter((q) => Math.abs(q.x) > g.W2 - 1e-6 && Math.abs(q.x) < g.postX - 1e-6 && q.r < g.b / 2 - 1e-3).map((q) => q.r));
+  ok(near(pinR, f.pin / 2, 1e-6) && near(bore - pinR, f.clearance, 1e-6), `pin radius ${pinR.toFixed(6)}, eye bore ${bore.toFixed(6)}: gap ${(bore - pinR).toFixed(6)} = clearance ${f.clearance}`);
+  ok(near(bowC.lo[1], g.c, 1e-6) || near(standC.lo[1], 0, 1e-6), 'the stand stands on the plane, the bow clear of it by the clearance');
+  ok(near(g.upright, g.c + g.b / 2 + f.gripLen, 1e-9) && near(g.Lt, g.b / 2 + g.lugH, 1e-9), 'upright height and stop size read out');
+  // face mount on a plate, then recess
+  const host = () => { const p = P.newPart('Tray'); const sk = sketchOn(p, { kind: 'base', name: 'front' }, (s) => S.addRect(s, [0, 0], [200, 120])); const ex = P.addFeature(p, 'extrude', { sketch: sk.id, depth: 20 }); return { p, ex }; };
+  const ext = (mesh) => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let v = 0; v < mesh.positions.length; v += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], mesh.positions[v + k]); hi[k] = Math.max(hi[k], mesh.positions[v + k]); } return lo.map((l, k) => hi[k] - l); };
+  const h0 = host(); const r0 = build(h0.p), V0 = r0.stats.volume, e0 = ext(r0.mesh);
+  const ax = e0.findIndex((x) => Math.abs(x - 20) < 1e-6);
+  const hf = P.addFeature(h0.p, 'hardware', { kind: 'handle', plane: { kind: 'face', feature: h0.ex.id, face: 'end' }, at: [100, 40] });
+  const rf = build(h0.p), Vh = rf.stats.volume - V0, ef = ext(rf.mesh);
+  ok(okAll(rf) && closed(rf.mesh) && comps(rf.mesh).length === 2, 'on the top face: the stand joins the part, the bow stands free: two shells');
+  ok(near(ef[ax], 20 + g.c + g.b + g.lugH, 1e-6), 'the folded handle stands ' + (g.c + g.b) + ' above the face, the stop ' + g.lugH + ' more');
+  hf.mount = 'recess'; hf.notch = 8;
+  const rr = build(h0.p), er = ext(rr.mesh);
+  const pocketArea = 2 * (g.outerX + g.c) * (f.gripLen + g.c - (g.yMin - g.c)) + Math.PI * 64 / 2;
+  const want = V0 - pocketArea * g.D + Vh;
+  ok(okAll(rr) && closed(rr.mesh) && comps(rr.mesh).length === 2, 'recess: pocket cut, stand on its floor, bow free: two shells');
+  ok(near(er[ax], 20 + g.lugH, 1e-6), 'the folded bow lies flush: only the stop (' + g.lugH + ') is above the face');
+  ok(Math.abs(rr.stats.volume - want) < 0.006 * pocketArea * g.D, `recess volume ${rr.stats.volume.toFixed(1)} vs ${want.toFixed(1)} (pocket ${(pocketArea * g.D).toFixed(1)})`);
+  hf.notch = 0; const rn = build(h0.p);
+  ok(okAll(rn) && rn.stats.volume > rr.stats.volume, 'finger notch 0: no notch, less cut away');
+  // a handle bigger than the part there
+  const small = P.newPart('Small'); const sk2 = sketchOn(small, { kind: 'base', name: 'front' }, (s) => S.addRect(s, [0, 0], [60, 40])); const ex2 = P.addFeature(small, 'extrude', { sketch: sk2.id, depth: 10 });
+  const hs = P.addFeature(small, 'hardware', { kind: 'handle', plane: { kind: 'face', feature: ex2.id, face: 'end' }, at: [30, 10] });
+  const rs = build(small); ok(rs.results.get(hs.id).status === 'error' && /does not fit on the part/.test(rs.results.get(hs.id).message), 'a bow longer than the part: refused: ' + rs.results.get(hs.id).message);
+  // file
+  hf.notch = 5; const back = P.readPart(P.toJSON(h0.p)).features.find((x) => x.kind === 'handle');
+  ok(back.mount === 'recess' && back.notch === 5 && back.gripLen === 60 && back.bar === 8 && back.width === 80, 'save and reopen keeps it');
+}
+refused('handle', { clearance: 0.05 }, /would fuse to the eyes/, 'clearance 0.05');
+refused('handle', { pin: 1 }, /pin is too thin/, 'a pin under the least');
+refused('handle', { bar: 4 }, /eye is too thin/, 'an eye too thin round the pin');
+refused('handle', { gripLen: 10 }, /too short to fold/, 'a bow too short to fold');
+refused('handle', { op: 'cut' }, /choose Add or New body/, 'a Cut handle');
+
+section('MW.459 file version, tampered files');
+{
+  for (const k of ['clamp', 'handle']) ok(P.fileVersion(mk(k).part) >= 23, k + ' raises the file version, so an older reader says newer');
+  const txt = P.toJSON(mk('clamp').part);
+  for (const [k, v] of [['pieces', 3], ['mount', 'x'], ['foot', 'yes'], ['footScrew', 'M9'], ['pipe', -1], ['bar', 'x']]) {
+    const o = JSON.parse(txt); o.features[0][k] = v; let err = null; try { P.readPart(JSON.stringify(o)); } catch (e) { err = e.message; }
+    ok(err, `tampered ${k} = ${JSON.stringify(v)} refused: ${err}`);
+  }
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

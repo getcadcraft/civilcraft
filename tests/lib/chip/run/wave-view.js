@@ -28,12 +28,12 @@ export function mountWaves(el, vcd, { t = (k) => k, height = 22 } = {}) {
   el.textContent = '';
   el.classList.add('chip-waves');
   const bar = d.createElement('div'); bar.className = 'chip-waves-bar';
-  const filter = Object.assign(d.createElement('input'), { type: 'search', placeholder: t('chip.wave.filter'), className: 'chip-input' });
+  const filter = Object.assign(d.createElement('input'), { type: 'search', placeholder: t('chip.wave.filter'), className: 'chip-input field-cc' });
   filter.setAttribute('aria-label', t('chip.wave.filter'));
-  const radix = d.createElement('select'); radix.className = 'chip-input';
+  const radix = d.createElement('select'); radix.className = 'chip-input field-cc';
   radix.setAttribute('aria-label', t('chip.wave.radix'));
   for (const [v, l] of [['hex', 'Hex'], ['dec', 'Dec'], ['bin', 'Bin']]) radix.append(Object.assign(d.createElement('option'), { value: v, textContent: l }));
-  const btn = (label, title, fn) => { const b = Object.assign(d.createElement('button'), { type: 'button', className: 'chip-btn', textContent: label, title }); b.addEventListener('click', fn); return b; };
+  const btn = (label, title, fn) => { const b = Object.assign(d.createElement('button'), { type: 'button', className: 'chip-btn btn-line btn-xs-cc', textContent: label, title }); b.addEventListener('click', fn); return b; };
   const info = d.createElement('span'); info.className = 'chip-muted';
   const wrap = d.createElement('div'); wrap.className = 'chip-waves-wrap';
   const canvas = d.createElement('canvas'); canvas.className = 'chip-waves-canvas'; canvas.tabIndex = 0;

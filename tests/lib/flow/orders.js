@@ -109,7 +109,8 @@ export function parseOrders(text, { timeUnit = 's', clockBase = null } = {}) {
     }
     if (!Number.isFinite(t) || t > 1e9) return fail('bad-time', line, tcol, tv, { ignored });
     const row = { t, _line: line };
-    const ty = cell(idx.type);
+    const unguard = (s) => s.replace(/^'(?='*[=+\-@\t\r])/, '');   // the ' ordersCsv puts before a formula character
+    const ty = unguard(cell(idx.type));
     if (ty !== '') { if (!TYPE_RE.test(ty)) return fail('bad-type', line, 'type', ty, { ignored }); row.type = ty; }
     if (lenCol) {
       const lv = cell(idx[lenCol]);
@@ -121,7 +122,7 @@ export function parseOrders(text, { timeUnit = 's', clockBase = null } = {}) {
     }
     const sv = cell(idx.source);
     if (sv !== '') { if (!ID_RE.test(sv)) return fail('bad-source', line, 'source', sv, { ignored }); row.source = sv; }
-    if (labelCol) { const lb = cell(idx[labelCol]); if (lb !== '') row.label = lb.replace(/[\u0000-\u001f<>]/g, '').slice(0, 60); }
+    if (labelCol) { const lb = unguard(cell(idx[labelCol])); if (lb !== '') row.label = lb.replace(/[\u0000-\u001f<>]/g, '').slice(0, 60); }
     rows.push(row);
   }
   if (!rows.length) return fail('empty', line, '', '', { ignored });
@@ -146,7 +147,7 @@ function fail(code, line, column, value, extra = {}) {
 
 const csvCell = (v) => {
   let s = String(v ?? '');
-  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s)) s = "'" + s;   // never a formula in a spreadsheet
+  if (/^'*[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s;   // never a formula in a spreadsheet
   return /[",;\n\r\t]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 };
 

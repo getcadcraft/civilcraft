@@ -11,6 +11,10 @@
  *   const ev = new Evaluator(g);  ev.run() → { values: { id: { port: value } }, errors: { id: { code, vars } }, shown: [{ id, port, value }], order }
  *     unchanged nodes are not recomputed (a signature of the node's settings and of its inputs' versions); a node whose input failed says so
  *     and its own outputs are left out; an error never stops the rest of the graph.
+ * Repeat zone (MW.128): a `repeat_end` names its `repeat_start` in the param `start`. The zone is every node a start's value reaches that
+ *   also reaches the end. order() stays a one-pass order with each zone's nodes together; the Evaluator runs that block `count` times.
+ *     g.addZone(pos) → { start, end } · g.zones() → { pairs: [{ start, end, members, down }], bad: Map(id → code) } · g.zoneFaults()
+ *     run().zones[end] = { start, members, passes, stop: 'count' | 'tolerance' | 'cap', tolerance, change }
  * Lists: a value that arrives as a list at a single-value port runs the node once per item ("longest list", the last item repeats);
  * its outputs become lists. A list port given a single value takes it as a list of one. A `multi` list port joins its wires in order.
  */
@@ -20,7 +24,8 @@ import * as N from '../nurbs/index.js';
 
 export const FORMAT = 'cadcraft-nodes';
 export const VERSION = 1;
-export const CAPS = Object.freeze({ nodes: 2000, wires: 8000, list: 100000, text: 200, depthWarn: 256 });
+export const CAPS = Object.freeze({ nodes: 2000, wires: 8000, list: 100000, text: 200, depthWarn: 256, passes: 1000, zoneRuns: 20000, zoneItems: 2000000 });
+const SLOTS = [1, 2, 3, 4];
 const portIn = (def, name) => def.ins.find((p) => p.name === name);
 const portOut = (def, name) => def.outs.find((p) => p.name === name);
 const key = (r) => r.node + '.' + r.port;
@@ -51,6 +56,71 @@ export class Graph {
     this.wires = this.wires.filter((w) => w.from.node !== id && w.to.node !== id);
     return true;
   }
+  /** A Repeat zone: the two nodes, paired. */
+  addZone(pos = [0, 0], { dx = 460, count = null } = {}) {
+    if (this.nodes.length + 2 > CAPS.nodes) fail('nodes.err.too_many', { max: CAPS.nodes });
+    const start = this.add('repeat_start', { pos, params: count === null ? {} : { count } });
+    const end = this.add('repeat_end', { pos: [(+pos[0] || 0) + dx, +pos[1] || 0], params: { start } });
+    return { start, end };
+  }
+
+  // ---- Repeat zones ---------------------------------------------------------------------------------------------------------
+  /** Ends and the starts they name, whether or not the pair is usable: [[start, end]]. */
+  pairEdges() {
+    const type = new Map(this.nodes.map((n) => [n.id, n.type]));
+    return this.nodes.filter((n) => n.type === 'repeat_end' && type.get(n.params.start) === 'repeat_start').map((n) => [n.params.start, n.id]);
+  }
+  zones() {
+    const bad = new Map(), pairs = [], edges = this.pairEdges(), ends = new Map();
+    for (const [s, e] of edges) ends.set(s, [...(ends.get(s) || []), e]);
+    const walk = (from, stop, forward) => {
+      const seen = new Set([from]), stack = [from];
+      while (stack.length) {
+        const x = stack.pop();
+        if (x === stop) continue;
+        for (const w of this.wires) {
+          const [a, b] = forward ? [w.from.node, w.to.node] : [w.to.node, w.from.node];
+          if (a === x && !seen.has(b)) { seen.add(b); stack.push(b); }
+        }
+      }
+      return seen;
+    };
+    for (const n of this.nodes) {
+      if (n.type === 'repeat_end' && !edges.some((p) => p[1] === n.id)) bad.set(n.id, 'nodes.err.zone_no_start');
+      if (n.type !== 'repeat_start') continue;
+      const es = ends.get(n.id) || [];
+      if (es.length !== 1) { bad.set(n.id, es.length ? 'nodes.err.zone_two_ends' : 'nodes.err.zone_no_end'); for (const e of es) bad.set(e, 'nodes.err.zone_two_ends'); continue; }
+      const end = es[0], down = walk(n.id, end, true), up = walk(end, n.id, false);
+      const members = this.nodes.map((x) => x.id).filter((id) => id !== n.id && id !== end && down.has(id) && up.has(id));
+      pairs.push({ start: n.id, end, members, down });
+    }
+    return { pairs, bad };
+  }
+  /** Wires a zone does not allow: a second zone inside one, or a zone node feeding something outside. */
+  zoneFaults() {
+    const out = [];
+    for (const z of this.zones().pairs) {
+      const inside = new Set(z.members);
+      for (const w of this.wires) {
+        const a = w.from.node, b = w.to.node;
+        if (a === z.end || b === z.end || !z.down.has(a)) continue;
+        if (BY_ID[this.node(b).type].zone) out.push({ code: 'nodes.err.zone_nested', vars: { id: b }, wire: w });
+        else if (inside.has(a) && !inside.has(b)) out.push({ code: 'nodes.err.zone_out', vars: { id: a, to: b }, wire: w });
+      }
+    }
+    return out;
+  }
+  /** Drop what no edit could have made (a zone inside a zone); a half-built branch stays and says so when run. */
+  dropNested() {
+    const dropped = [];
+    for (;;) {
+      const f = this.zoneFaults().find((x) => x.code === 'nodes.err.zone_nested');
+      if (!f) return dropped;
+      this.wires = this.wires.filter((w) => w !== f.wire);
+      dropped.push(f);
+    }
+  }
+
   setParam(id, name, value) {
     const n = this.node(id), p = n && portIn(BY_ID[n.type], name);
     if (!p) fail('nodes.err.no_port', { id, port: name });
@@ -61,11 +131,11 @@ export class Graph {
   setShow(id, on) { const n = this.node(id); if (n) n.show = !!on; }
 
   /** null when `from` (an output) may feed `to` (an input), else { code, vars }. */
-  canConnect(from, to) {
+  canConnect(from, to, { zoneCheck = true } = {}) {
     const fd = this.def(from.node), td = this.def(to.node);
     if (!fd || !td) return { code: 'nodes.err.no_node', vars: {} };
     const po = portOut(fd, from.port), pi = portIn(td, to.port);
-    if (!po || !pi) return { code: 'nodes.err.no_port', vars: { id: !po ? from.node : to.node, port: !po ? from.port : to.port } };
+    if (!po || !pi || pi.hidden) return { code: 'nodes.err.no_port', vars: { id: !po ? from.node : to.node, port: !po ? from.port : to.port } };
     if (from.node === to.node) return { code: 'nodes.err.cycle', vars: {} };
     if (!typeFits(po.type, pi.type)) return { code: 'nodes.err.type', vars: { from: po.type, to: pi.type } };
     let u;
@@ -80,23 +150,32 @@ export class Graph {
       try { clash = this.units()[to.node + '.' + td.outs[0].name] === undefined; } catch { clash = true; } finally { this.wires = keep; }
       if (clash) return { code: 'nodes.err.units', vars: { a: u || '', b: '' } };
     }
+    if (zoneCheck && this.nodes.some((n) => n.type === 'repeat_start')) {   // only what THIS wire adds: an older half-built branch does not block
+      const name = (f) => f.code + ' ' + key(f.wire.from) + '>' + key(f.wire.to);
+      const had = new Set(this.zoneFaults().map(name)), keep = this.wires;
+      this.wires = keep.filter((w) => pi.multi || !(w.to.node === to.node && w.to.port === to.port)).concat([{ from, to }]);
+      let f;
+      try { f = this.zoneFaults().find((x) => !had.has(name(x))); } finally { this.wires = keep; }
+      if (f) return { code: f.code, vars: f.vars };
+    }
     if (this.wires.length >= CAPS.wires) return { code: 'nodes.err.too_many', vars: { max: CAPS.wires } };
     return null;
   }
   /** Does a wire path lead from node `a` to node `b`? */
   reaches(a, b) {
-    const seen = new Set(), stack = [a];
+    const seen = new Set(), stack = [a], pairs = this.pairEdges();   // a zone's end always follows its start
     while (stack.length) {
       const x = stack.pop();
       if (x === b) return true;
       if (seen.has(x)) continue;
       seen.add(x);
       for (const w of this.wires) if (w.from.node === x) stack.push(w.to.node);
+      for (const [s, e] of pairs) if (s === x) stack.push(e);
     }
     return false;
   }
-  connect(from, to) {
-    const bad = this.canConnect(from, to);
+  connect(from, to, opts) {
+    const bad = this.canConnect(from, to, opts);
     if (bad) fail(bad.code, bad.vars);
     const pi = portIn(this.def(to.node), to.port);
     if (!pi.multi) this.wires = this.wires.filter((w) => !(w.to.node === to.node && w.to.port === to.port));
@@ -112,25 +191,41 @@ export class Graph {
   wiresInto(id, port) { return this.wires.filter((w) => w.to.node === id && w.to.port === port); }
 
   // ---- order and units ------------------------------------------------------------------------------------------------------
-  /** Topological order; among nodes that could go in any order, the one added first goes first. */
+  /** Topological order; among nodes that could go in any order, the one added first goes first. A zone's nodes stay together, start first. */
   order() {
-    const idx = new Map(this.nodes.map((n, k) => [n.id, k])), indeg = new Map(this.nodes.map((n) => [n.id, 0]));
-    for (const w of this.wires) indeg.set(w.to.node, indeg.get(w.to.node) + 1);
-    const ready = this.nodes.filter((n) => indeg.get(n.id) === 0).map((n) => n.id), out = [];
-    while (ready.length) {
-      ready.sort((a, b) => idx.get(a) - idx.get(b));
-      const id = ready.shift();
-      out.push(id);
-      for (const w of this.wires) if (w.from.node === id) { const d = indeg.get(w.to.node) - 1; indeg.set(w.to.node, d); if (d === 0) ready.push(w.to.node); }
+    const ids = this.nodes.map((n) => n.id), idx = new Map(ids.map((id, k) => [id, k]));
+    const edges = this.wires.map((w) => [w.from.node, w.to.node]).concat(this.pairEdges());
+    const flat = sortIds(ids, edges, idx);
+    if (flat.length !== ids.length) fail('nodes.err.cycle');
+    if (!this.nodes.some((n) => n.type === 'repeat_start')) return flat;
+    const unit = new Map(), blocks = new Map();
+    for (const z of this.zones().pairs) {
+      const inside = new Set(z.members), block = [z.start, ...flat.filter((id) => inside.has(id)), z.end];
+      blocks.set(z.start, block);
+      for (const id of block) unit.set(id, z.start);
     }
-    if (out.length !== this.nodes.length) fail('nodes.err.cycle');
-    return out;
+    const of = (id) => unit.get(id) ?? id;
+    const heads = ids.filter((id) => of(id) === id);
+    const sorted = sortIds(heads, edges.map(([a, b]) => [of(a), of(b)]).filter(([a, b]) => a !== b), idx);
+    if (sorted.length !== heads.length) return flat;
+    return sorted.flatMap((id) => blocks.get(id) || [id]);
   }
   /** The unit each output carries ('length', 'angle' or ''), by wires; a node whose units clash is left out of the map. */
   units() {
     const map = {};
     for (const id of this.order()) {
       const def = this.def(id);
+      if (def.zone) {   // a carried value keeps the unit of what feeds it
+        const at = (node, port) => { const w = this.wiresInto(node, port)[0]; return w ? (map[key(w.from)] ?? '') : null; };
+        for (const k of SLOTS) {
+          const start = def.zone === 'end' ? this.node(id).params.start : id;
+          const u = at(id, 'value' + k) ?? (def.zone === 'end' && start ? map[start + '.value' + k] : null) ?? '';
+          map[id + '.value' + k] = u;
+          if (def.zone === 'end') map[id + '.all' + k] = u;
+        }
+        map[id + (def.zone === 'end' ? '.passes' : '.pass')] = '';
+        continue;
+      }
       const ins = def.ins.map((p) => { const ws = this.wiresInto(id, p.name); return ws.length ? (map[key(ws[0].from)] ?? '') : (p.unit === '*' ? '' : p.unit); });
       let u = '';
       try { u = resolveUnit(def.unit, ins); } catch { u = null; }
@@ -142,8 +237,8 @@ export class Graph {
 
   /** Lay the nodes out in columns by depth (a quick tidy; the person's own positions are kept by `move`). */
   layout({ dx = 230, dy = 150 } = {}) {
-    const depth = new Map();
-    for (const id of this.order()) depth.set(id, Math.max(-1, ...this.wires.filter((w) => w.to.node === id).map((w) => depth.get(w.from.node))) + 1);
+    const depth = new Map(), pairs = this.pairEdges();
+    for (const id of this.order()) depth.set(id, Math.max(-1, ...this.wires.filter((w) => w.to.node === id).map((w) => depth.get(w.from.node)), ...pairs.filter((p) => p[1] === id).map((p) => depth.get(p[0]))) + 1);
     const rows = new Map();
     for (const n of this.nodes) { const d = depth.get(n.id), r = rows.get(d) || 0; rows.set(d, r + 1); n.pos = [d * dx, r * dy]; }
   }
@@ -173,12 +268,27 @@ export class Graph {
       } catch (e) { g.dropped.push({ code: e.code || 'nodes.err.bad', vars: e.vars || {}, id: n && n.id }); }
     }
     for (const w of Array.isArray(raw.wires) ? raw.wires : []) {
-      try { g.connect({ node: String(w.from[0]), port: String(w.from[1]) }, { node: String(w.to[0]), port: String(w.to[1]) }); }
+      try { g.connect({ node: String(w.from[0]), port: String(w.from[1]) }, { node: String(w.to[0]), port: String(w.to[1]) }, { zoneCheck: false }); }
       catch (e) { g.dropped.push({ code: e.code || 'nodes.err.bad', vars: e.vars || {}, wire: w }); }
     }
+    for (const f of g.dropNested()) g.dropped.push({ code: f.code, vars: f.vars });
     return g;
   }
   clone() { return Graph.fromJSON(JSON.parse(JSON.stringify(this.toJSON()))); }
+}
+
+/** Kahn's sort of `ids` over `edges`, ties by `idx`; shorter than `ids` when there is a loop. */
+function sortIds(ids, edges, idx) {
+  const indeg = new Map(ids.map((id) => [id, 0])), next = new Map(ids.map((id) => [id, []]));
+  for (const [a, b] of edges) { indeg.set(b, indeg.get(b) + 1); next.get(a).push(b); }
+  const ready = ids.filter((id) => indeg.get(id) === 0), out = [];
+  while (ready.length) {
+    ready.sort((a, b) => idx.get(a) - idx.get(b));
+    const id = ready.shift();
+    out.push(id);
+    for (const b of next.get(id)) { const d = indeg.get(b) - 1; indeg.set(b, d); if (d === 0) ready.push(b); }
+  }
+  return out;
 }
 
 function sortedParams(p) { const o = {}; for (const k of Object.keys(p).sort()) o[k] = p[k]; return o; }
@@ -202,17 +312,26 @@ const defaultOf = (p) => (p.def instanceof Float64Array ? [...p.def] : p.def);
 function literalValue(p, v) { return (p.type === 'point' || p.type === 'vector') && Array.isArray(v) && v.length === 3 && v.every((x) => typeof x === 'number') ? Float64Array.from(v) : v; }
 
 export class Evaluator {
-  constructor(graph) { this.g = graph; this.cache = new Map(); this.clock = 0; this.stats = { run: 0, reused: 0 }; }
+  constructor(graph) { this.g = graph; this.cache = new Map(); this.zoneCache = new Map(); this.clock = 0; this.stats = { run: 0, reused: 0 }; }
 
   run() {
-    const g = this.g, values = {}, errors = {}, ver = {};
+    const g = this.g, values = {}, errors = {}, ver = {}, zones = {};
     this.stats = { run: 0, reused: 0 };
     let order;
-    try { order = g.order(); } catch (e) { return { values, errors: { '': { code: e.code, vars: e.vars || {} } }, shown: [], order: [] }; }
+    try { order = g.order(); } catch (e) { return { values, errors: { '': { code: e.code, vars: e.vars || {} } }, shown: [], order: [], zones }; }
     const alive = new Set(g.nodes.map((n) => n.id));
     for (const id of [...this.cache.keys()]) if (!alive.has(id)) this.cache.delete(id);
+    for (const id of [...this.zoneCache.keys()]) if (!alive.has(id)) this.zoneCache.delete(id);
+    const { pairs, bad } = g.zones(), head = new Map(pairs.map((z) => [z.start, z])), done = new Set(), inside = new Map();
+    for (const z of pairs) for (const id of [z.start, ...z.members]) inside.set(id, z.start);
     for (const id of order) {
+      if (done.has(id)) continue;
+      const zone = head.get(id);
+      if (zone) { const block = this.runZone(zone, order, values, errors, ver, zones); for (const x of block) done.add(x); continue; }
       const node = g.node(id), def = BY_ID[node.type];
+      const leak = g.wires.find((w) => w.to.node === id && inside.has(w.from.node));
+      const fault = bad.get(id) ? { code: bad.get(id), vars: {} } : leak ? { code: 'nodes.err.zone_open', vars: { id: inside.get(leak.from.node) } } : null;
+      if (fault) { errors[id] = fault; this.cache.delete(id); ver[id] = ++this.clock; continue; }
       const into = {};   // port → [{ value, from }]
       let upstream = null;
       for (const p of def.ins) {
@@ -237,9 +356,146 @@ export class Evaluator {
       if (err) errors[id] = err; else values[id] = outs;
     }
     const shown = [];
-    for (const id of order) { const n = g.node(id); if (n.show && values[id]) for (const o of BY_ID[n.type].outs) shown.push({ id, port: o.name, value: values[id][o.name] }); }
-    return { values, errors, shown, order };
+    for (const id of order) {
+      const n = g.node(id);
+      if (!n.show || !values[id]) continue;
+      for (const o of BY_ID[n.type].outs) {
+        if (values[id][o.name] === undefined || (BY_ID[n.type].zone === 'end' && drawnTwice(g, id, values[id], o.name))) continue;
+        shown.push({ id, port: o.name, value: values[id][o.name] });
+      }
+    }
+    return { values, errors, shown, order, zones };
   }
+
+  /** One Repeat zone: all of it is reused when nothing feeding it changed, else all of it runs, pass after pass. */
+  runZone(zone, order, values, errors, ver, zones) {
+    const g = this.g, members = new Set(zone.members), block = [zone.start, ...order.filter((id) => members.has(id)), zone.end];
+    const own = new Set(block), into = new Map();
+    let upstream = null;
+    for (const id of block) {
+      const ins = {};
+      for (const p of BY_ID[g.node(id).type].ins) {
+        ins[p.name] = g.wiresInto(id, p.name);
+        for (const w of ins[p.name]) if (!own.has(w.from.node) && (errors[w.from.node] || !values[w.from.node])) upstream = upstream || w.from.node;
+      }
+      into.set(id, ins);
+      this.cache.delete(id);
+    }
+    if (upstream) {
+      this.zoneCache.delete(zone.end);
+      for (const id of block) { errors[id] = { code: 'nodes.err.upstream', vars: { id: upstream }, upstream: true }; ver[id] = ++this.clock; }
+      return block;
+    }
+    const sig = JSON.stringify(block.map((id) => {
+      const n = g.node(id);
+      return [id, n.type, sortedParams(n.params), Object.values(into.get(id)).map((ws) => ws.map((w) => [w.from.node, w.from.port, own.has(w.from.node) ? null : ver[w.from.node]]))];
+    }));
+    let hit = this.zoneCache.get(zone.end);
+    if (hit && hit.sig === sig) this.stats.reused += block.length;
+    else {
+      this.stats.run += block.length;
+      const r = loopZone(g, zone, block, into, values);
+      hit = { sig, ...r, ver: Object.fromEntries(block.map((id) => [id, ++this.clock])) };
+      this.zoneCache.set(zone.end, hit);
+    }
+    for (const id of block) {
+      ver[id] = hit.ver[id];
+      if (hit.errors[id]) errors[id] = hit.errors[id];
+      if (hit.values[id]) values[id] = hit.values[id]; else delete values[id];
+    }
+    if (hit.info) zones[zone.end] = hit.info;
+    return block;
+  }
+}
+
+/** The value on one input of a zone node: its wire, its typed setting, its default; undefined for a carried slot with nothing. */
+function input(g, id, name, ins, values) {
+  const node = g.node(id), p = portIn(BY_ID[node.type], name), w = ins[name][0];
+  if (w) { const v = values[w.from.node]?.[w.from.port]; if (v === undefined) fail('nodes.err.missing', { port: name }); return v; }
+  if (node.params[name] !== undefined) return literalValue(p, node.params[name]);
+  return p.def === null ? undefined : p.def;
+}
+const size = (v) => (Array.isArray(v) ? v.reduce((s, x) => s + size(x), 0) : v === undefined ? 0 : 1);
+/** How far a carried value moved in one pass: numbers by difference, points by distance, lists by their largest; null = not measurable. */
+function moved(a, b) {
+  const ta = typeOf(a), tb = typeOf(b);
+  if (ta === 'number' && tb === 'number') return Math.abs(b - a);
+  if (ta === 'point' && tb === 'point') return Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  if (ta === 'list' && tb === 'list') {
+    if (a.length !== b.length) return Infinity;
+    let m = null;
+    for (let k = 0; k < a.length; k++) { const d = moved(a[k], b[k]); if (d !== null) m = m === null ? d : Math.max(m, d); }
+    return m;
+  }
+  const measurable = (t) => t === 'number' || t === 'point' || t === 'list';
+  return measurable(tb) ? Infinity : null;   // nothing (or another kind) before: it has not settled
+}
+
+/** Run a zone's passes. → { values, errors, info } for the block's nodes. */
+function loopZone(g, zone, block, into, values) {
+  const out = {}, errors = {}, { start, end } = zone, inner = block.slice(1, -1);
+  const scope = { ...values };
+  const stopAt = (id, e) => {   // the node that failed says why; what follows it in the zone waits
+    errors[id] = toErr(e);
+    for (const x of block.slice(block.indexOf(id) + 1)) errors[x] = { code: 'nodes.err.upstream', vars: { id }, upstream: true };
+    for (const x of block.slice(block.indexOf(id))) delete out[x];
+    return { values: out, errors, info: null };
+  };
+  let count, carry;
+  try {
+    count = input(g, start, 'count', into.get(start), values);
+    if (!Number.isInteger(count) || count < 0 || count > CAPS.passes) fail('nodes.err.count', { max: CAPS.passes });
+    carry = SLOTS.map((k) => input(g, start, 'value' + k, into.get(start), values));
+  } catch (e) { return stopAt(start, e); }
+  const endNode = g.node(end);
+  const back = SLOTS.map((k) => into.get(end)['value' + k].length > 0 || endNode.params['value' + k] !== undefined);
+  const all = SLOTS.map(() => []);
+  const limit = Math.min(count, Math.max(1, Math.floor(CAPS.zoneRuns / Math.max(1, inner.length))));
+  let passes = 0, stop = 'count', change = null, tolerance = 0, collected = 0, made = 0;
+  const startOuts = (pass) => ({ ...Object.fromEntries(SLOTS.flatMap((k, s) => (carry[s] === undefined ? [] : [['value' + k, carry[s]]]))), pass });
+  out[start] = startOuts(0);
+  for (let pass = 1; pass <= limit; pass++) {
+    scope[start] = out[start] = startOuts(pass);
+    for (const id of inner) {
+      const node = g.node(id);
+      try { scope[id] = out[id] = evalNode(BY_ID[node.type], node, into.get(id), scope); } catch (e) { const r = stopAt(id, e); r.errors[id] = { ...r.errors[id], pass }; return r; }
+      made += Object.values(out[id]).reduce((s, v) => s + size(v), 0);
+    }
+    let next;
+    try {
+      next = SLOTS.map((k, s) => (back[s] ? input(g, end, 'value' + k, into.get(end), scope) : carry[s]));
+      tolerance = input(g, end, 'tolerance', into.get(end), scope);
+      if (typeof tolerance !== 'number' || !(tolerance >= 0)) fail('nodes.err.zone_tolerance');
+    } catch (e) { return stopAt(end, e); }
+    const n = next.reduce((s, v) => s + size(v), 0);
+    if (collected + n > CAPS.list) { stop = 'cap'; break; }
+    collected += n;
+    change = null;
+    for (let s = 0; s < SLOTS.length; s++) {
+      if (!back[s]) continue;
+      const d = moved(carry[s], next[s]);
+      if (d !== null) change = change === null ? d : Math.max(change, d);
+    }
+    for (let s = 0; s < SLOTS.length; s++) if (next[s] !== undefined) all[s].push(next[s]);
+    carry = next;
+    passes = pass;
+    if (tolerance > 0 && change !== null && change < tolerance) { stop = 'tolerance'; break; }
+    if (made > CAPS.zoneItems && pass < count) { stop = 'cap'; break; }
+  }
+  if (stop === 'count' && passes < count) stop = 'cap';
+  const result = { passes };
+  SLOTS.forEach((k, s) => { if (carry[s] !== undefined || back[s]) { if (carry[s] !== undefined) result['value' + k] = carry[s]; result['all' + k] = all[s]; } });
+  out[end] = result;
+  return { values: out, errors, info: { start, members: inner, passes, stop, tolerance, change } };
+}
+
+/** A Repeat end's eye draws each thing once (and Bake makes it once): a value fed back draws its list of passes, which ends in the last
+ *  value; a value only carried through draws once, not once per pass. */
+function drawnTwice(g, id, v, port) {
+  const m = /^(value|all)(\d)$/.exec(port);
+  if (!m) return false;
+  const fedBack = g.wiresInto(id, 'value' + m[2]).length > 0 && v['all' + m[2]]?.length > 0;
+  return m[1] === 'value' ? fedBack : !fedBack;
 }
 
 function toErr(e) {
@@ -255,6 +511,7 @@ function evalNode(def, node, into, values) {
     let v;
     if (ws.length) {
       const parts = ws.map((w) => values[w.from.node][w.from.port]);
+      if (parts.includes(undefined)) fail('nodes.err.missing', { port: p.name });   // a carried slot that holds nothing
       if (p.multi) v = parts.flatMap((x) => (Array.isArray(x) ? x : [x]));
       else v = parts[0];
     } else if (node.params[p.name] !== undefined) v = literalValue(p, node.params[p.name]);

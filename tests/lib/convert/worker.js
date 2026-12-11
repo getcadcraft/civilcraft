@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file: the loader's own words are developer errors, format names and report ids; what a person reads is worded by each app. */
 /**
  * worker.js — the converter in a Web Worker, so opening a big file never freezes the page (CVT.1).
  *

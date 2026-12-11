@@ -144,7 +144,7 @@ export function createLibUi(ctx, { P, edit }) {
         el('div', { className: 'cv-actions' },
           !editable ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pl-lib-copy': '', onclick: () => copyToOwn(it) }, t('pl.lib.copy')) : '',
           el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pl-lib-dup': '', onclick: () => copyToOwn(it, true) }, t('pl.lib.dup')),
-          editable ? el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', 'data-pl-lib-del': '', onclick: () => removeOwn(it) }, t('pl.lib.del')) : ''));
+          editable ? el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', 'data-pl-lib-del': '', onclick: () => removeOwn(it) }, t('pl.lib.del')) : ''));
     }
     const fileIn = el('input', { type: 'file', accept: '.json,.csv,.txt', className: 'visually-hidden', tabIndex: -1, 'aria-hidden': 'true', 'data-pl-lib-file': '' });
     fileIn.addEventListener('change', async () => { const f = fileIn.files?.[0]; fileIn.value = ''; if (f) await importFile(f); });

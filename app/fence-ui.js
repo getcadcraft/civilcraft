@@ -67,7 +67,7 @@ export function createFence(ctx) {
         el('p', { className: 'cv-note', 'data-fc-sum': '' }, t('fc.sum', { len: fixed(S.length, 1), u, posts: lay.posts.length, kinds, panels: lay.panels.length, gates: lay.gates.length, steps: S.steps, area: fixed(S.panelArea, 1) })),
         lay.problems.length ? el('ul', { className: 'cv-note', 'data-fc-problems': '' }, ...lay.problems.map((p) => el('li', {}, problemText(p, lay)))) : '',
         el('div', { className: 'cv-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fc-gate': rec.id, onclick: () => { const w = F.defaults(u).gateWidth, s = longestMiddle(rec.pts, rec.closed, w); if (s === null) { ctx.say(t('fc.err.gate')); return; } edit(t('fc.undo.edit'), (l) => { const r = l.find((x) => x.id === rec.id); r.gates = [...(r.gates || []), { s, width: w, name: '' }].slice(0, 200); }); render(); ctx.refresh(); } }, t('fc.addgate')),
-          rec.gates.length ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fc-nogate': rec.id, onclick: () => { edit(t('fc.undo.edit'), (l) => { l.find((x) => x.id === rec.id).gates = []; }); render(); ctx.refresh(); } }, t('fc.nogates')) : '',
+          rec.gates.length ? el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger', 'data-fc-nogate': rec.id, onclick: () => { edit(t('fc.undo.edit'), (l) => { l.find((x) => x.id === rec.id).gates = []; }); render(); ctx.refresh(); } }, t('fc.nogates')) : '',
           el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fc-csv': rec.id, onclick: () => csv(rec) }, t('fc.csv'))));
     });
     body.replaceChildren(cards.length ? el('div', {}, ...cards) : el('p', { className: 'cv-note' }, t('fc.none')));

@@ -371,22 +371,16 @@ const M = (d, id) => W.model(d.get(id));
   // offset: move the south wall 300 away from the room (to the side the pointer is on); the walls it joins lengthen
   const h = harness();
   const r = room(h.doc);
-  await h.type('WALLOFFSET');
+  await h.type('WALLOFFSET', '300', 'N');
   await h.click(2000, 50);
-  await h.type('D', '300');
-  await h.click(2000, 50);
-  await h.type('', '2000,-1000');
+  await h.type('2000,-1000');
   ok(near(M(h.doc, r.s.id).a.y, -300) && near(M(h.doc, r.s.id).b.y, -300), 'WALLOFFSET 300 towards -y: the south wall is on y = -300', [M(h.doc, r.s.id).a, M(h.doc, r.s.id).b]);
   ok(near(M(h.doc, r.e.id).a.y, -300) && near(M(h.doc, r.x.id).b.y, -300) && near(M(h.doc, r.e.id).b.y, 3000), 'the east and west walls lengthen to it (their other ends do not move)');
   const h2 = harness();
   const r2 = room(h2.doc);
-  await h2.type('WALLOFFSET');
+  await h2.type('WALLOFFSET', '300', 'Y');
   await h2.click(2000, 50);
-  await h2.type('D', '300');
-  await h2.click(2000, 50);
-  await h2.type('C');
-  await h2.click(2000, 50);
-  await h2.type('', '2000,-1000');
+  await h2.type('2000,-1000');
   ok(wallsOf(h2.doc).length === 5 && byPos(h2.doc, 0, -300, 4000, -300) && near(M(h2.doc, r2.s.id).a.y, 0), 'Copy: a fifth wall 300 away, the original stays', wallsOf(h2.doc).length);
   ok(byPos(h2.doc, 0, -300, 4000, -300).jn.length === 0, 'the copy is not joined to anything (new id, no records)');
 }
@@ -580,7 +574,7 @@ console.log('== spec tests 1-9 (docs/team-roadmap/bimcraft-wall-tool-specificati
 {
   // 9 Readable lengths
   const lbl = JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8'))['plan2d.prop.length'];
-  ok(/centre line/i.test(lbl), 'test 9: the Length field names its reference (centre line); CadCraft draws no wall dimensions of its own, so there is no second reading to agree with', lbl);
+  ok(/center line/i.test(lbl), 'test 9: the Length field names its reference (center line); CadCraft draws no wall dimensions of its own, so there is no second reading to agree with', lbl);
 }
 
 // ======================================================================== walls-plan-10: FX.63 an end grip and ROTATE keep the neighbours' direction

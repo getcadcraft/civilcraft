@@ -19,7 +19,7 @@ let pass = 0, fail = 0;
 const ok = (c, m, x) => { if (c) pass++; else { fail++; console.log('  FAIL ' + m, x === undefined ? '' : JSON.stringify(x).slice(0, 500)); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const { openChannel } = await import(pathToFileURL(CHANNEL_JS).href);
-const H = await import(pathToFileURL(path.join(ROOT, 'public_html/assets/js/host.js')).href);
+const H = await import(pathToFileURL(path.join(ROOT, 'public_html/assets/scripts/host.js')).href);
 const { createLiveServer } = await import(pathToFileURL(path.join(ROOT, 'tools/mcp/live-server.mjs')).href);
 const { runBridge } = await import(pathToFileURL(path.join(ROOT, 'tools/mcp/bridge.mjs')).href);
 

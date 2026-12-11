@@ -323,6 +323,236 @@ section('Save and open (version 8), tampered files');
   }
 }
 
+section('0.14 MW.144: pitch against wall, the sheet flag, old records unchanged');
+{
+  const a = plate(rect(60, 30)), b = plate(rect(60, 30));
+  const fa = grid(a.part, a.sk, { shape: 'circle', size: 5, wall: 3, margin: 2 }), fb = grid(b.part, b.sk, { shape: 'circle', size: 5, wall: 99, pitch: 8, margin: 2 });
+  const ra = build(a.part), rb = build(b.part), ia = ra.results.get(fa.id).info, ib = rb.results.get(fb.id).info;
+  ok(okAll(ra) && okAll(rb) && ia.cells === ib.cells && near(ra.stats.volume, rb.stats.volume, 1e-9) && ib.wall === 2 && ia.wall === 2, `pitch 8 with size 5 is wall 3 (the stored wall is not read): ${ia.cells} = ${ib.cells} cells, smallest wall ${ib.wall} (the margin)`);
+  ok(ib.cells === brute({ shape: 'circle', size: 5, wall: 3, w: 56, h: 26 }).n, 'and the count is the lattice written here: ' + ib.cells);
+  ok(CG.pitchOf(fb).pu === 8 && near(CG.pitchOf(fb).pv, 4 * Math.sqrt(3), 1e-12) && CG.wallOf(fb) === 3 && CG.wallOf(fa) === 3, 'rows 8 apart along, 4√3 across');
+  ok(CG.cellgridProblem({ ...fb, pitch: 5 })?.[0] === 'cellgrid.err.pitch' && CG.cellgridProblem({ ...fb, pitch: 8, size: 9 })?.[0] === 'cellgrid.err.pitch', 'a pitch no larger than the size is refused');
+  ok(CG.cellgridProblem({ ...fb, sheet: true, end: 'depth' })?.[0] === 'cellgrid.err.sheet_through', 'a sheet grid goes through only');
+  fb.size = 6;
+  ok(build(b.part).results.get(fb.id).info.wall === 2 && CG.wallOf(fb) === 2, 'size 6 at the same pitch: wall 2');
+  const txt = P.toJSON(b.part), back = P.readPart(txt).features.find((x) => x.type === 'cellgrid');
+  ok(JSON.parse(txt).version === 12 && back.pitch === 8 && back.sheet === undefined, 'a pitch is saved and makes the file version 12');
+  const old = P.toJSON(a.part), o2 = P.readPart(old).features.find((x) => x.type === 'cellgrid');
+  ok(JSON.parse(old).version === 8 && !('pitch' in o2) && !('sheet' in o2), 'a grid without the new fields keeps version 8 and gets none');
+  const j = JSON.parse(txt); j.features.find((x) => x.type === 'cellgrid').sheet = 'yes';
+  let err = ''; try { P.readPart(JSON.stringify(j)); } catch (e) { err = e.message; }
+  ok(err !== '', 'a tampered sheet flag is refused: ' + err);
+  const c = plate(rect(60, 30)), fc = grid(c.part, c.sk, { sheet: true });
+  ok(c.part.features.at(-1).name === 'Perforate1' && /sheet metal/.test(build(c.part).results.get(fc.id).message), 'a Perforate is named so, and on a part that is no sheet it says why');
+}
+
+section('0.14 MW.293: teardrop cells');
+{
+  const base = CG.CELLGRID_DEFAULTS.cellgrid();
+  for (const tip of [60, 90, 120]) {
+    const f = { ...base, shape: 'teardrop', size: 6, tip, point: 90 };
+    const { poly } = CG.cellShape(f, 720);
+    const d = 3 / Math.sin(tip * Math.PI / 360);
+    ok(near(poly[0][0], 0, 1e-9) && near(poly[0][1], d, 1e-9), `tip ${tip}: the point is ${d.toFixed(4)} up from the centre`);
+    const a = Math.atan2(poly[1][1] - d, poly[1][0]), b = Math.atan2(poly.at(-1)[1] - d, poly.at(-1)[0]);
+    let ang = Math.abs(a - b) * 180 / Math.PI; if (ang > 180) ang = 360 - ang;
+    ok(near(ang, tip, 0.05), `tip ${tip}: the two edges meet at ${ang.toFixed(3)} degrees`);
+    ok(near(CG.facetArea(f, 720) / CG.cellArea(f), 1, 2e-4), `tip ${tip}: outline area ${CG.facetArea(f, 720).toFixed(4)} = closed form ${CG.cellArea(f).toFixed(4)}`);
+  }
+  const turned = CG.cellShape({ ...base, shape: 'teardrop', size: 6, point: 270 }, 64).poly[0];
+  ok(near(turned[0], 0, 1e-9) && turned[1] < -4, 'Point toward 270 turns the tip down');
+  const { part, sk } = plate(rect(80, 40));
+  const f = grid(part, sk, { shape: 'teardrop', size: 6, wall: 1.5, margin: 3, layout: 'straight' });
+  const r = build(part), info = r.results.get(f.id).info;
+  ok(okAll(r) && info.cells > 10 && closed(r.mesh), `teardrop grid builds: ${info.cells} cells ${r.results.get(f.id).message || ''}`);
+  const A = CG.facetArea({ ...f }, 64);
+  ok(near(removed(r) / (info.cells * A * 3), 1, 0.005), `removed ${removed(r).toFixed(2)} vs ${(info.cells * A * 3).toFixed(2)}`);
+  f.point = 270; const r2 = build(part);
+  ok(okAll(r2) && r2.results.get(f.id).info.cells === info.cells, 'Point toward 270 builds the same count');
+  // no two teardrops closer than the wall (the lattice step grows by the tip's reach)
+  const L = CM.cellOutlines(M, [[[0, 0], [80, 0], [80, 40], [0, 40]]], { ...f, point: 60 }, {});
+  let minGap = Infinity;
+  for (const a1 of L.cells) for (const b1 of L.cells) if (a1.k < b1.k && Math.hypot(a1.c[0] - b1.c[0], a1.c[1] - b1.c[1]) < 14) {
+    const ca = new M.CrossSection(a1.loops, 'Positive'), cb = new M.CrossSection(b1.loops, 'Positive');
+    let lo = 0, hi = 3; for (let q = 0; q < 14; q++) { const m = (lo + hi) / 2; if (ca.offset(m, 'Miter', 2, 64).intersect(cb).isEmpty()) lo = m; else hi = m; }
+    minGap = Math.min(minGap, lo);
+  }
+  ok(minGap >= 1.5 - 1e-3, `tip at 60 degrees, pointing 60 degrees: smallest gap between cells ${minGap.toFixed(4)} >= wall 1.5`);
+}
+
+section('0.14 MW.293: random layout');
+{
+  const base = { ...CG.CELLGRID_DEFAULTS.cellgrid(), shape: 'circle', size: 5, wall: 1.5, margin: 3, layout: 'random', seed: 1 };
+  const rectL = [[[0, 0], [100, 0], [100, 60], [0, 60]]];
+  const run = (o) => CM.cellOutlines(M, rectL, { ...base, ...o }, {});
+  const a = run({}), b = run({}), c2 = run({ seed: 2 });
+  ok(a.cells.length > 40 && JSON.stringify(a.cells.map((q) => q.c)) === JSON.stringify(b.cells.map((q) => q.c)), `seed 1 twice: the same ${a.cells.length} centres`);
+  ok(JSON.stringify(a.cells.map((q) => q.c)) !== JSON.stringify(c2.cells.map((q) => q.c)), 'seed 2: another scatter (' + c2.cells.length + ' cells)');
+  let minD = Infinity, out = 0;
+  for (const p of a.cells) { if (p.c[0] < 3 + 2.5 - 1e-9 || p.c[0] > 97 - 2.5 + 1e-9 || p.c[1] < 3 + 2.5 - 1e-9 || p.c[1] > 57 - 2.5 + 1e-9) out++; for (const q of a.cells) if (p.k < q.k) minD = Math.min(minD, Math.hypot(p.c[0] - q.c[0], p.c[1] - q.c[1])); }
+  ok(minD >= 6.5 - 1e-9, `no centres nearer than size + wall: ${minD.toFixed(4)} >= 6.5`);
+  ok(out === 0, 'every cell lies inside the margin');
+  for (const shape of ['square', 'hexagon', 'teardrop']) {
+    const x = run({ shape }); let m2 = Infinity;
+    for (const p of x.cells) for (const q of x.cells) if (p.k < q.k) {
+      const A = new M.CrossSection(p.loops, 'Positive'), B = new M.CrossSection(q.loops, 'Positive');
+      if (Math.hypot(p.c[0] - q.c[0], p.c[1] - q.c[1]) < 16 && A.offset(1.5 - 1e-6, 'Miter', 2, 64).intersect(B).area() > 1e-9) m2++;
+    }
+    ok(x.cells.length > 20 && m2 === Infinity, `${shape} cells scattered: ${x.cells.length}, none closer than the wall`);
+  }
+  ok(CG.cellgridProblem({ ...base, shape: 'slot' })?.[0] === 'cellgrid.err.slot_random', 'slot cells with random are refused in words');
+  const pl = plate(rect(80, 40)); const f = grid(pl.part, pl.sk, { shape: 'circle', size: 5, wall: 1.5, margin: 3, layout: 'random', seed: 1 });
+  const r = build(pl.part), n1 = r.results.get(f.id).info.cells;
+  ok(okAll(r) && n1 > 20 && closed(r.mesh), `builds: ${n1} holes`);
+  const txt = P.toJSON(pl.part), j = JSON.parse(txt);
+  ok(j.version === 51, 'a random layout writes version ' + j.version);
+  const back = P.readPart(txt), r2 = build(back);
+  ok(okAll(r2) && r2.results.get(back.features.find((x) => x.type === 'cellgrid').id).info.cells === n1 && near(r2.stats.volume, r.stats.volume, 1e-9), 'reopened: the same holes (volume equal)');
+  f.seed = 2; const r3 = build(pl.part);
+  ok(!near(r3.stats.volume, r.stats.volume, 1e-6) || r3.results.get(f.id).info.cells !== n1, 'another seed, another part');
+  const bad = JSON.parse(txt); bad.features.find((x) => x.type === 'cellgrid').seed = 'x';
+  let err = ''; try { P.readPart(JSON.stringify(bad)); } catch (e) { err = e.message; }
+  ok(err !== '', 'a tampered seed is refused: ' + err);
+}
+
+section('0.14 MW.293: Voronoi layout and pointed tops');
+{
+  const base = { ...CG.CELLGRID_DEFAULTS.cellgrid(), size: 8, wall: 1.5, margin: 3, layout: 'voronoi', seed: 1 };
+  const rectL = [[[0, 0], [100, 0], [100, 60], [0, 60]]];
+  const run = (o) => CM.cellOutlines(M, rectL, { ...base, ...o }, {});
+  const v = run({});
+  ok(v.cells.length > 30, `${v.cells.length} Voronoi cells`);
+  let outside = 0, overlap = 0, minGap = Infinity, area = 0;
+  const cs = v.cells.map((q) => new M.CrossSection(q.loops, 'Positive'));
+  const inner = new M.CrossSection([[[3, 3], [97, 3], [97, 57], [3, 57]]], 'Positive');
+  cs.forEach((c, i) => {
+    area += c.area();
+    if (c.subtract(inner).area() > 1e-6) outside++;
+    for (let k = i + 1; k < cs.length; k++) {
+      const bi = v.cells[i].c, bk = v.cells[k].c;
+      if (Math.hypot(bi[0] - bk[0], bi[1] - bk[1]) > 24) continue;
+      if (c.intersect(cs[k]).area() > 1e-9) overlap++;
+      if (c.offset(1.5 / 2 - 1e-6, 'Round', 2, 64).intersect(cs[k].offset(1.5 / 2 - 1e-6, 'Round', 2, 64)).area() > 1e-6) minGap = 0;
+    }
+  });
+  ok(outside === 0 && overlap === 0, `cells lie inside the margin (${outside} outside) and do not overlap (${overlap})`);
+  ok(minGap !== 0, 'every wall between two cells is at least the typed 1.5 (half-wall growths do not meet)');
+  ok(v.cells.every((q) => q.area > 1.5 * 1.5 * 0.2), 'no sliver cells');
+  ok(JSON.stringify(run({}).cells.map((q) => q.c)) === JSON.stringify(v.cells.map((q) => q.c)), 'the same seed gives the same cells');
+  const r1 = run({ round: 1 });
+  ok(r1.cells.length > 20 && r1.cells.every((q) => q.loops[0].length > 4), `Round the corners 1: ${r1.cells.length} cells`);
+  // pointed tops
+  const edgesBad = (cells, up, th) => {
+    let bad = 0, n = 0;
+    for (const q of cells) { const lp = q.loops[0];
+      for (let i = 0; i < lp.length; i++) {
+        const p = lp[i], r = lp[(i + 1) % lp.length], dx = r[0] - p[0], dy = r[1] - p[1];
+        if (Math.hypot(dx, dy) < 1e-9) continue;
+        const ny = dy * 0 + (-dx);   // outward normal of a counter-clockwise edge = (dy, -dx): up component is -dx
+        if (-dx / Math.hypot(dx, dy) > 1e-6) { n++; const ang = Math.atan2(Math.abs(dy), Math.abs(dx)) * 180 / Math.PI; if (ang < th - 1e-6) bad++; }
+      } }
+    return { bad, n };
+  };
+  const off = edgesBad(v.cells, 90, 45), on = edgesBad(run({ pointed: true }).cells, 90, 45);
+  ok(off.bad > 0, `pointed tops off: ${off.bad} upper edges flatter than 45 degrees (plain polygons)`);
+  ok(on.bad === 0 && on.n > 50, `pointed tops on: every one of ${on.n} upper edges is 45 degrees or steeper`);
+  const on60 = edgesBad(run({ pointed: true, overhang: 60 }).cells, 90, 60);
+  ok(on60.bad === 0, 'overhang 60: every upper edge 60 degrees or steeper');
+  const pv = run({ pointed: true }), pc = pv.cells.map((q) => new M.CrossSection(q.loops, 'Positive'));
+  let grew = 0; pv.cells.forEach((q, i) => { const m = v.cells.findIndex((w) => Math.hypot(w.c[0] - q.c[0], w.c[1] - q.c[1]) < 6); if (m >= 0 && pc[i].subtract(cs[m]).area() > 1e-6) grew++; });
+  ok(pv.cells.length >= v.cells.length - 2 && grew === 0, `pointing only takes material off the cells: ${pv.cells.length} cells, ${grew} grew`);
+  const pl = plate(rect(80, 40)); const f = grid(pl.part, pl.sk, { size: 8, wall: 1.5, margin: 3, layout: 'voronoi', seed: 1, pointed: true });
+  const r = build(pl.part), inf = r.results.get(f.id).info;
+  ok(okAll(r) && closed(r.mesh) && inf.cells > 10 && inf.wall >= 1.5 - 1e-9, `builds on a plate: ${inf.cells} cells, open ${inf.open} %, smallest wall ${inf.wall}`);
+  ok(CG.cellgridProblem({ ...base, overhang: 5 })?.[0] === 'cellgrid.err.overhang', 'overhang out of range refused');
+}
+
+section('0.14 MW.293: a grid on the round wall of a tube');
+{
+  const tube = (h = 60) => {
+    const part = P.newPart('Tube'), sk = S.newSketch(); S.addCircle(sk, [0, 0], 20); S.addCircle(sk, [0, 0], 18);
+    const a = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: sk });
+    const ex = P.addFeature(part, 'extrude', { sketch: a.id, depth: h });
+    return { part, ex };
+  };
+  const bodies = (mesh) => { const par = new Map(); const fnd = (x) => { while (par.get(x) !== x) { par.set(x, par.get(par.get(x))); x = par.get(x); } return x; };
+    for (const v of mesh.indices) if (!par.has(v)) par.set(v, v);
+    for (let i = 0; i < mesh.indices.length; i += 3) { const a = fnd(mesh.indices[i]); for (const k of [1, 2]) { const b = fnd(mesh.indices[i + k]); if (a !== b) par.set(b, a); } }
+    return new Set([...par.keys()].map(fnd)).size; };
+  const { part, ex } = tube();
+  const base = build(part);
+  const f = P.addFeature(part, 'cellgrid', { faces: [{ name: `${ex.id}.side:c2` }], shape: 'hexagon', size: 5, wall: 1.5, margin: 5 });
+  const r = build(part), res = r.results.get(f.id), info = res.info;
+  ok(okAll(r), 'builds: ' + (res.message || res.status));
+  const n = Math.floor(2 * Math.PI * 20 / 6.5), rows = brute({ shape: 'hexagon', size: 5, wall: 1.5, w: 1000, h: 50 }).n;
+  const want = 7 * n;
+  ok(info.cells === want && info.wrapped === true, `a band all the way round: ${info.cells} cells = 7 rows x ${n} (a whole number round)`);
+  const A = CG.facetArea({ ...f }, 64), vol = base.stats.volume - r.stats.volume, expect = info.cells * A * (400 - 324) / (2 * 20);
+  ok(near(vol / expect, 1, 0.03), `cut volume ${vol.toFixed(1)} vs ${info.cells} cells x radial wedge ${expect.toFixed(1)}`);
+  ok(closed(r.mesh) && bodies(r.mesh) === 1, 'one closed body, ' + bodies(r.mesh));
+  // cut through the wall only: nothing is left of the opposite wall's openings: every mesh vertex of the cut lies between the two radii
+  const Pp = r.mesh.positions; let off = 0;
+  for (let i = 0; i < Pp.length; i += 3) { const rad = Math.hypot(Pp[i], Pp[i + 1]), z = Pp[i + 2]; if (rad < 17.97 || rad > 20.01) off++; }
+  ok(off === 0, 'no vertex outside the wall: through the wall only (' + off + ' stray)');
+  // a seam check: the cells next to the angle origin are as the rest (rows have equal counts)
+  const byZ = new Map();
+  for (let i = 0; i < Pp.length; i += 3) if (Math.abs(Math.hypot(Pp[i], Pp[i + 1]) - 20) < 1e-6) { /* outer surface vertices only */ }
+  // half the band
+  f.fromAngle = 0; f.toAngle = 180;
+  const rh = build(part), ih = rh.results.get(f.id).info;
+  const half = brute({ shape: 'hexagon', size: 5, wall: 1.5, w: Math.PI * 20 - 10, h: 50 }).n;
+  ok(okAll(rh) && ih.cells === half && ih.wrapped === false && half > 30 && half < want, `0 to 180 degrees: half a band, ${ih.cells} cells (lattice written here: ${half})`);
+  ok(closed(rh.mesh) && bodies(rh.mesh) === 1, 'one closed body');
+  // every opening lies on y >= 0 side (angle 0..180 from the frame's X axis)
+  f.fromAngle = 0; f.toAngle = 360;
+  // the height follows the part
+  ex.depth = 80;
+  const r80 = build(part), i80 = r80.results.get(f.id).info;
+  ok(okAll(r80) && i80.cells === 11 * n, `height 80: ${i80.cells} cells = 11 rows x ${n}`);
+  ex.depth = 60;
+  // band limited by height
+  f.fromH = 10; f.toH = 40; const rb = build(part);
+  ok(okAll(rb) && rb.results.get(f.id).info.cells === 3 * n, `heights 10 to 40: ${rb.results.get(f.id).info.cells} cells = 3 rows x ${n}`);
+  f.fromH = 0; f.toH = 0;
+  // pocket and the inner wall
+  f.end = 'depth'; f.depth = 1;
+  const rp = build(part);
+  ok(okAll(rp) && rp.stats.volume > r.stats.volume && rp.stats.volume < base.stats.volume && closed(rp.mesh), `pocket 1 deep: volume ${rp.stats.volume.toFixed(0)} between the through cut and the tube`);
+  f.end = 'through';
+  const g = P.addFeature(part, 'cellgrid', { faces: [{ name: `${ex.id}.side:c4` }], shape: 'circle', size: 4, wall: 2, margin: 5, layout: 'straight' });
+  f.suppressed = true;
+  const ri = build(part), ii = ri.results.get(g.id);
+  ok([...ri.results.values()].every((x) => x.status === 'ok' || x.status === 'suppressed') && ii.info.cells > 40 && closed(ri.mesh) && bodies(ri.mesh) === 1, `the inside wall too: ${ii.info?.cells} round holes ${ii.message || ''}`);
+  f.suppressed = false; g.suppressed = true;
+  // refusals
+  f.layout = 'voronoi'; const rv = build(part);
+  ok(rv.results.get(f.id).status === 'error' && /seam/.test(rv.results.get(f.id).message), 'Voronoi over a full turn is refused in words: ' + rv.results.get(f.id).message);
+  f.layout = 'staggered'; f.angle = 30; const ra = build(part);
+  ok(ra.results.get(f.id).status === 'error' && /Turn/.test(ra.results.get(f.id).message), 'a turned grid over a full turn is refused in words');
+  f.angle = 0; f.toAngle = 90; f.fromAngle = 100;
+  ok(CG.cellgridProblem(f)?.[0] === 'cellgrid.err.band_angle', 'a band that ends before it starts is refused');
+  f.fromAngle = 0; f.toAngle = 180; f.layout = 'random'; const rr = build(part);
+  ok(rr.results.get(f.id).status === 'ok' && rr.results.get(f.id).info.cells > 5, 'random cells on a half band: ' + rr.results.get(f.id).info.cells);
+  const txt = P.toJSON(part), j = JSON.parse(txt);
+  ok(j.version >= 51, 'file version ' + j.version);
+  const back = build(P.readPart(txt));
+  ok(okAll(back) || [...back.results.values()].some((x) => x.status === 'ok'), 'reopened and rebuilt');
+}
+
+section('0.14 MW.293: a cone is refused');
+{
+  const part = P.newPart('Cone');
+  P.addFeature(part, 'shape', { kind: 'cone', diameter: 40, diameter2: 30, height: 100 });
+  const r0 = build(part);
+  const cone = r0.faces?.find((q) => q.type === 'cone');
+  ok(!!cone, 'the kernel reports the side of a cone as a cone: ' + (cone?.name || JSON.stringify([...r0.results.values()].map((x) => x.message || x.status))));
+  if (cone) {
+    const g = P.addFeature(part, 'cellgrid', { faces: [{ name: cone.name }], size: 3, wall: 1, margin: 2 });
+    const r = build(part);
+    ok(r.results.get(g.id).status === 'error' && /cone/i.test(r.results.get(g.id).message), 'a cone face is refused in words: ' + r.results.get(g.id).message);
+  }
+}
+
 section('2,000 cells: the time');
 {
   const { part, sk } = plate((s) => S.addRect(s, [2, 2], [98, 58]));

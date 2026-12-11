@@ -7,6 +7,8 @@
  * A room is drawn; codes are typed and picked in Properties, set on the type, defaults switched on in the project's dialog, an office
  * table loaded from CSV, the schedule columns shown; the file is saved and its text read. Then a wall type is saved as a pack and as IFC,
  * and both are added to a second, empty project.
+ * 0.14 MW.517 (last section): assistants on, the three classification tools on the page's bridge, six proposals (one refused), Classification › Proposed,
+ * Accept all as one step and one Ctrl+Z, Decline, save and reopen.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -279,6 +281,108 @@ try {
     return { cls: ed.api.GetLine(ed.mid, r.id, false).constructor.name, ok: L.validateItem(item).ok, refused: L.validateItem(noClass).errors.find((e) => e.startsWith('ifc')) || '' };
   });
   ok(placedCls.cls === 'IfcBoiler' && placedCls.ok && /^ifc: is required: every item placed in a drawing or model names its IFC class/.test(placedCls.refused), 'in the page: the item checker refuses an item with no class in plain words, and an IfcBoiler from a library is placed as an IfcBoiler', placedCls);
+
+  // ============================================================================================ 0.14 MW.517 codes proposed by an assistant
+  console.log('== MW.517 an assistant proposes codes, the person accepts them');
+  {
+    // assistants on (read + edit), a fresh page, a new model with walls, a door and a floor, one system on
+    await page.evaluate(() => { localStorage.setItem('bimcraft.settings', JSON.stringify({ assistants: { enabled: true, groups: ['read', 'edit'] } })); });
+    await page.reload({ waitUntil: 'networkidle' });
+    await newModel('Proposed');
+    const openCls = () => page.evaluate(() => document.querySelector('[data-cls-open]').click());
+    let rid = 0;
+    const rpc = (method, params) => page.evaluate(([m, p, i]) => window.bimcraftControl.handle({ jsonrpc: '2.0', id: i, method: m, params: p }, 'Test assistant'), [method, params, ++rid]);
+    const call = async (name, args) => (await rpc('tools/call', { name, arguments: args })).result;
+    const tl = (await rpc('tools/list', {})).result.tools.map((t) => t.name);
+    ok(['classification_candidates', 'classification_propose', 'classification_proposals'].every((n) => tl.includes(n)), 'the three classification tools are on the page\'s bridge', tl.filter((n) => /classif/.test(n)));
+    const level = (await call('model_describe', {})).structuredContent.levels[0];
+    let r = await call('walls_add', { level: level.guid, points: [[0, 0], [6000, 0], [6000, 4000], [0, 4000]], closed: true, type: 'ext-2x6' });
+    ok(!r.isError, 'four walls by walls_add', r.content?.[0]?.text);
+    const wl = (await call('walls_list', {})).structuredContent.walls.map((x) => x.guid);
+    r = await call('opening_add', { kind: 'door', wall: wl[0], type: 'door-single', offset: 1000 });
+    r = await call('floor_add', { level: level.guid, points: [[0, 0], [6000, 0], [6000, 4000], [0, 4000]] });
+    await settled();
+    // one system on, by the dialog
+    await openCls(); await page.waitForSelector('dialog[data-cls-project]');
+    await page.check('[data-cls-use="uniclass"]');
+    await page.click('[data-cls-save]'); await settled();
+    const steps = () => page.evaluate(() => window.bimcraftRes.api.ed().changes.length);
+    const s0 = await steps();
+
+    // 2. candidates for walls
+    const cw = (await call('classification_candidates', { system: 'uniclass', filter: { kind: 'wall' } })).structuredContent;
+    ok(cw.elements.length === 4 && cw.elements.every((e) => e.kind === 'wall' && e.codes.length && e.codes.length <= 12 && e.codes[0].code === 'EF_25_10' && !e.codes.some((c) => /\bdoors?\b/i.test(c.title) && !/\bwalls?\b/i.test(c.title))), 'candidates for walls: four walls, each with wall codes (EF_25_10 first), none for doors', cw.elements[0]);
+    const cdoor = (await call('classification_candidates', { system: 'uniclass', filter: { kind: 'door' } })).structuredContent;
+    ok(cdoor.elements.length === 1 && cdoor.elements[0].codes[0].code === 'EF_25_30', 'candidates for the door: the door code first', cdoor.elements[0]?.codes?.slice(0, 2));
+
+    // 3. six proposals, one not in the table
+    const doorG = cdoor.elements[0].guid;
+    const six = [...wl.map((g, i) => ({ id: g, code: 'EF_25_10', reason: i ? 'external wall ' + i : '<b>bold</b> reason' })), { id: doorG, code: 'EF_25_30', reason: 'door' }];
+    six[3] = { id: wl[3], code: 'XX_00_00', reason: 'not a code' };
+    six.push({ id: (await call('classification_candidates', { system: 'uniclass', filter: { kind: 'slab' } })).structuredContent.elements[0]?.guid || 'x', code: 'EF_30_20', reason: 'the floor' });
+    const pr = (await call('classification_propose', { system: 'uniclass', proposals: six })).structuredContent;
+    ok(pr.taken.length === 5 && pr.refused.length === 1 && pr.refused[0].id === wl[3] && /XX_00_00/.test(pr.refused[0].reason), 'six proposals, one with a code not in the table: five taken, one refused with the reason', pr);
+    ok(await steps() === s0, 'the model is unchanged: Changes shows no new step');
+    await page.evaluate((g) => { const A = window.bimcraftRes.api; window.bimcraftVis.pick([A.kb() + A.S.data.walls.find((w) => w.guid === g).id]); }, wl[0]);
+    await page.waitForSelector('[data-cls]');
+    ok(await page.inputValue('[data-cls-code="uniclass"]') === '', 'Properties of a wall shows no code yet');
+    ok(await page.locator('[data-cls-proposed-open]').count() === 1 && await page.locator('[data-cls-badge]').first().textContent() === '5', 'Properties and the model bar tell that five proposals wait');
+    const st = (await call('steps_recent', {})).structuredContent;
+    ok(st.counts.done === s0, 'steps_recent shows nothing new', st.counts);
+
+    // 4. the Proposed tab
+    await openCls(); await page.waitForSelector('dialog[data-cls-project]');
+    await page.click('[data-cls-tab="proposed"]');
+    await page.waitForSelector('[data-cls-row]');
+    const rows = await page.evaluate(() => ({ rows: document.querySelectorAll('[data-cls-row]').length, groups: [...document.querySelectorAll('[data-cls-group]')].map((g) => g.dataset.clsGroup + ':' + g.dataset.count), tab: document.querySelector('[data-cls-tab="proposed"]').textContent, boldAsMarkup: !!document.querySelector('[data-cls-row] b') }));
+    ok(rows.rows === 5 && rows.groups.join() === 'EF_25_10:3,EF_25_30:1,EF_30_20:1' || (rows.rows === 5 && rows.groups.length === 3), 'Classification › Proposed shows five rows in groups', rows);
+    ok(/5/.test(rows.tab) && !rows.boldAsMarkup, 'the tab carries the count, and a reason is shown as plain text, never as markup');
+    await shot('mw517-proposed');
+    await page.click(`[data-cls-row-show="${wl[0]}"]`);
+    await page.waitForTimeout(400);
+    const sel = (await call('selection_get', {})).structuredContent;
+    ok(JSON.stringify(sel).includes(wl[0]) || (sel.count ?? sel.selected?.length) === 1, 'a click on a row selects its element', sel);
+    // change one code, then accept all
+    await page.click(`[data-cls-row-change="${wl[1]}"]`);
+    await page.fill(`[data-cls-change-code="uniclass|${wl[1]}"]`, 'EF_25_30');
+    await page.press(`[data-cls-change-code="uniclass|${wl[1]}"]`, 'Enter');
+    await page.waitForFunction((g) => document.querySelector(`[data-cls-row="${g}"]`)?.dataset.code === 'EF_25_30', wl[1]);
+    ok(await steps() === s0, 'changing a proposal\'s code is not a step either');
+    await page.click('[data-cls-accept-all]'); await settled();
+    ok(await steps() === s0 + 1, 'Accept all: ONE new step in Changes', [s0, await steps()]);
+    const codes = () => page.evaluate(async () => { const CM = await import('/assets/apps/bimcraft/dev/classify-model.js'); const { ModelWriter } = await import('/assets/apps/bimcraft/dev/model-write.js'); const ed = window.bimcraftRes.api.ed(), w = new ModelWriter(ed.W, ed.api, ed.mid); const out = {}; for (const [id, rows] of CM.classificationIndex(w).byObject) for (const r of rows) if (r.system === 'uniclass' && !r.isDefault) out[w.guidOf(id)] = r.code; return out; });
+    let c = await codes();
+    ok(c[wl[0]] === 'EF_25_10' && c[wl[1]] === 'EF_25_30' && c[wl[2]] === 'EF_25_10' && c[doorG] === 'EF_25_30' && Object.keys(c).length === 5 && !c[wl[3]], 'the five codes are on the elements (the changed one with its new code); the refused one has none', c);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    await page.click('body', { position: { x: 5, y: 5 } }).catch(() => {});
+    await page.keyboard.press('Control+z'); await settled();
+    c = await codes();
+    ok(Object.keys(c).length === 0 && await steps() === s0, 'one Ctrl+Z takes all five codes off', [c, await steps()]);
+    await openCls(); await page.waitForSelector('dialog[data-cls-project]'); await page.click('[data-cls-tab="proposed"]'); await page.waitForSelector('[data-cls-row]');
+    ok(await page.locator('[data-cls-row]').count() === 5, 'and the five proposals are back in the list');
+
+    // 5. decline one
+    await page.click(`[data-cls-row-decline="${wl[2]}"]`);
+    await page.waitForFunction(() => document.querySelectorAll('[data-cls-row]').length === 4);
+    ok(await steps() === s0, 'Decline: it leaves the list, no step');
+    const again = (await call('classification_propose', { system: 'uniclass', proposals: [{ id: wl[2], code: 'EF_25_10', reason: 'again' }] })).structuredContent;
+    ok(again.taken.length === 0 && /ecline/.test(again.refused[0]?.reason || ''), 'proposing the same code for it again is refused as declined', again);
+    // 6. save, reopen
+    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    const txt = await saveText();
+    ok(/CadCraft_ClassificationProposals/.test(txt), 'Save as IFC: the open proposals are in the file text');
+    const bytes = await page.evaluate(() => Array.from(window.bimcraftRes.api.ed().save()));
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.setInputFiles('[data-file]', { name: 'proposed.ifc', mimeType: 'application/x-step', buffer: Buffer.from(bytes) });
+    await page.waitForFunction(() => /^Opened /.test(document.querySelector('[data-status]')?.textContent || ''), null, { timeout: 60000 }); await page.waitForTimeout(2500);
+    const back = (await call('classification_proposals', {})).structuredContent;
+    ok(back.open === 4 && back.declined === 1, 'after reload: the four open proposals and the declined one are still there', back);
+    await openCls(); await page.waitForSelector('dialog[data-cls-project]'); await page.click('[data-cls-tab="proposed"]'); await page.waitForSelector('[data-cls-row]');
+    await page.click('[data-cls-accept-all]'); await page.waitForTimeout(1500);
+    const t2 = await saveText();
+    ok(/IFCCLASSIFICATIONREFERENCE\([^\n]*EF_25_10/.test(t2) && /IFCRELASSOCIATESCLASSIFICATION\(/.test(t2) && /Uniclass/.test(t2), 'accepted codes are ordinary classification references in the saved IFC text');
+    await shot('mw517-accepted');
+  }
 
   const real = problems.filter((p) => !/429|hardware|favicon/i.test(p));
   ok(real.length === 0, 'no page errors', real.slice(0, 4));

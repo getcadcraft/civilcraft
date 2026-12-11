@@ -16,6 +16,7 @@ import { boxesOf, colorOf, quads } from './solid.js';
 import { fmtLen, r6, t as T } from './core.js';
 import { frameLayout } from './build.js';
 import { allSolids } from './solids.js';
+import { cutoutOutline } from './cutouts.js';
 import { roomOutline } from './room.js';
 import { toWorld as toWorldF, cellFrame } from './footprint.js';
 
@@ -122,6 +123,17 @@ export function planEnts(build) {
     if (cs.world) ents.push({ type: 'poly', closed: true, pts: cs.poly.map(([x, y]) => ({ x, y })), dash: true, thin: true, color: '#8a6d3b' });
     else if (cs.poly) ents.push({ type: 'poly', closed: true, pts: wpts(L.frame, cs.poly), dash: true, thin: true, color: '#8a6d3b' });
     else ents.push(quad(L.frame, cs.x0, cs.x0 + cs.length, cs.y0 || 0, (cs.y0 || 0) + cs.width, { dash: true, thin: true, color: '#8a6d3b' }));
+    // sink, cooktop and tap openings, with the distances to the piece's start end and its front edge (cutouts.js)
+    const front = (cs.y0 || 0) + cs.width;
+    for (const k of cs.cutouts || []) {
+      ents.push({ type: 'poly', closed: true, pts: wpts(L.frame, cutoutOutline(k)), thin: true, color: '#8a6d3b', fill: '#e4dccb' });
+      const m = toWorld(L.frame, k.cx, k.cy);
+      ents.push(txt(m.x, m.y, th * 0.6, k.id + ' ' + fmtLen(k.w, u) + (k.shape === 'circle' ? '' : '×' + fmtLen(k.d, u)), { color: '#8a6d3b' }));
+      const a = toWorld(L.frame, cs.x0, k.cy), b = toWorld(L.frame, k.x0, k.cy), c = toWorld(L.frame, k.cx, front), d = toWorld(L.frame, k.cx, k.y1);
+      ents.push(ln(a.x, a.y, b.x, b.y, { thin: true, color: '#8a6d3b' }), ln(c.x, c.y, d.x, d.y, { thin: true, color: '#8a6d3b' }));
+      const ma = toWorld(L.frame, (cs.x0 + k.x0) / 2, k.cy), mc = toWorld(L.frame, k.cx, (front + k.y1) / 2);
+      ents.push(txt(ma.x, ma.y, th * 0.5, fmtLen(k.toStart, u), { color: '#8a6d3b' }), txt(mc.x, mc.y, th * 0.5, fmtLen(k.toFront, u), { color: '#8a6d3b' }));
+    }
   }
   // doors and windows in the walls
   const wallT = Math.max(W, D) * 0.012;
@@ -210,6 +222,9 @@ export function elevationEnts(build, runId) {
   for (const c of cells('base')) face(c, xo(c), 0, 0);
   for (const c of cells('upper')) { if (c.kind === 'cab') face(c, xo(c), c.cab.elev, 0); else if (c.kind === 'filler' || c.kind === 'endpanel') face(c, xo(c), (cells('upper').find((q) => q.kind === 'cab') || { cab: { elev: 0 } }).cab.elev, 0); }
   const top = Math.max(0, ...build.cells.filter((c) => c.run === runId && c.kind === 'cab').map((c) => c.cab.elev + c.cab.h));
+  for (const cs of layout.counters) if (cs.run === runId && !cs.poly) for (const k of cs.cutouts || []) {   // openings seen through the top: dashed across its thickness, with their place
+    ents.push(rect(k.x0, top, k.w, project.counter.t, { dash: true, thin: true, color: '#8a6d3b' }), txt(k.cx, top + project.counter.t + th * 0.9, th * 0.7, k.id + ' ' + fmtLen(k.toStart, u), { color: '#8a6d3b' }));
+  }
   for (const op of project.openings || []) if (op.wall === L.wall) {
     ents.push(rect(op.at, op.sill, op.w, op.h, { dash: true, thin: true, color: '#3a7ab5' }), txt(op.at + op.w / 2, op.sill + op.h + th, th * 0.8, op.id, { color: '#3a7ab5' }));
   }
@@ -300,7 +315,14 @@ export function isoSvg(build, { view = null } = {}) {
       polys.push({ depth: rcx + rcy + cen[2] * 0.001, pts: world[i].map(([X, Y, Z]) => proj(X, Y, Z)), fill: role === 'counter' ? '#b9b3a6' : hue, k: nz > 0 ? 1 : (rx + ry) > 0 && rx > ry ? 0.82 : 0.68 });
     });
   }
-  polys.sort((a, c) => a.depth - c.depth);
+  for (const cs of layout.counters) {   // openings drawn as a dark recess in the top (the drawing is not a solid: the 3D bodies of the hosts carry the true hole where they can)
+    const L = layout.runs.find((r) => r.run.id === cs.run);
+    if (!L || cs.poly) continue;
+    const item = items.find((q) => q.no === cs.no && q.role === 'counter');
+    if (!item) continue;
+    for (const k of cs.cutouts || []) polys.push({ depth: 1e9 + k.cx * 0 + (item.shape.z1 || 0), pts: cutoutOutline(k).map(([x, y]) => { const w = item.to(x, y, item.shape.z1); return proj(w[0], w[1], w[2]); }), fill: '#4a4640', k: 1, late: true });
+  }
+  polys.sort((a, c) => (a.late ? 1 : 0) - (c.late ? 1 : 0) || a.depth - c.depth);
   const ents = [];
   // the room's floor and the two far walls' lines
   const floor = roomOutline(project.room).map(([X, Y]) => proj(X, Y, 0));

@@ -205,7 +205,7 @@ if (cfg && cfg.app && !window.ccProblems) {
     };
     const f = h('form', { class: 'ccp-accept', 'data-problem-accept-form': true },
       h('p', { class: 'ccp-hint', text: hint + (adapter.saveAccepted ? '' : ' ' + T('shell.problems.accept.hint.session')) }), name, ta, err,
-      h('div', { class: 'ccp-acts' }, h('button', { type: 'submit', class: V2 ? 'btn-line btn-sm-cc ccp-primary' : 'btn-plot btn-sm-cc', 'data-problem-accept-ok': true }, T('shell.problems.accept.ok')),
+      h('div', { class: 'ccp-acts' }, h('button', { type: 'submit', class: 'btn-plot btn-sm-cc', 'data-problem-accept-ok': true }, T('shell.problems.accept.ok')),
         need ? h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-problem-override': true, onclick: () => go(T('shell.problems.accept.override')) }, T('shell.problems.accept.override')) : null,
         h('button', { type: 'button', class: 'ccp-link', onclick: () => { acceptingId = ''; renderList(); } }, T('shell.problems.cancel'))));
     f.addEventListener('submit', (e) => { e.preventDefault(); go(ta.value.trim()); });

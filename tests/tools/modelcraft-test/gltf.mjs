@@ -423,6 +423,46 @@ export async function run({ ok, close, section, APP }) {
     ok(ms.length === 1 && ms[0].mesh.facePaint(0) === '#c0392b', 'its colour comes back', ms[0] && ms[0].mesh.facePaint(0));
   }
 
+  {
+    section('glTF: painted colors (0.14 MW.140)');
+    const { Painter, hexToColor } = await import(path.join(APP, 'mesh/paint.js'));
+    const { makePrimitive } = await import(path.join(APP, 'mesh/primitives.js'));
+    const model = new M.Model();
+    const d = model.change('cube', (m) => { const x = m.newMeshDef(makePrimitive('cube', { size: 1 }), 'Painted'); m.place(m.root, x.id, ident); return x; });
+    const red = hexToColor('#cc2200'), blue = hexToColor('#1144cc');
+    model.meshEdit(d.id, 'paint', (me) => { const P = new Painter(me); P.fill(null, red); P.fill([0], blue); });
+    const out = W.exportGltf(model);
+    if (validator) { const v = await validator.validateBytes(out.bytes, { maxIssues: 5 }); ok(!v.issues.numErrors, 'a painted mesh validates', JSON.stringify(v.issues.messages.slice(0, 3))); }
+    const { model: back } = await imp(out.bytes);
+    const mesh = meshDefs(back)[0]?.mesh, C = mesh?.attrArray('color');
+    let nr = 0, nb = 0, other = 0;
+    if (C) for (let h = 0; h < mesh.nh; h++) { if (mesh.heDead(h)) continue; const near = (c) => c.every((x, k) => Math.abs(C[h * 4 + k] - x) < 1e-6); if (near(red)) nr++; else if (near(blue)) nb++; else other++; }
+    ok(mesh && nr > 0 && nb > 0 && !other && nr === nb * 5, 'painted colors go out as COLOR_0 and come back: five faces red, one blue', JSON.stringify([nr, nb, other]));
+    ok(mesh && [...Array(mesh.nf).keys()].every((f) => { const p = mesh.facePaint(f); return !p || p.toLowerCase() === '#ffffff'; }), 'the material under them stays white', mesh && mesh.facePaint(0));
+  }
+
+  {
+    section('glTF: a second UV set for baked light (0.14 MW.141)');
+    const U = await import(path.join(APP, 'mesh/uv.js'));
+    const { makePrimitive } = await import(path.join(APP, 'mesh/primitives.js'));
+    for (const first of [true, false]) {
+      const label = first ? 'two sets' : 'only a second set';
+      const mesh = makePrimitive('cube', { size: 1 });
+      if (first) U.projectBox(mesh); else if (mesh.hasAttr('uv')) mesh.removeAttr('uv');
+      U.makeSecondSet(mesh, { size: 1024, marginPx: 4 });
+      const model = new M.Model();
+      model.change('cube', (m) => { const x = m.newMeshDef(mesh, 'Crate'); m.place(m.root, x.id, ident); });
+      /** each triangle corner: where it is in the world, and its UVs */
+      const corners = (md) => { const out = []; md.walkShown((d, wm) => { const me = d.mesh; if (!me) return; const u2 = me.attrArray('uv.1'), u1 = me.attrArray('uv'); for (const h of me.triangulate().tri) { const v = me.hV[h] * 3, p = V.apply(wm, [me.P[v], me.P[v + 1], me.P[v + 2]]); out.push([...p, u2[h * 2], u2[h * 2 + 1], ...(first ? [u1[h * 2], u1[h * 2 + 1]] : [])].map((x) => (Math.round(x * 1e4) / 1e4 + 0).toFixed(4)).join(',')); } }); return out.sort().join(';'); };
+      const out = W.exportGltf(model);
+      if (validator) { const v = await validator.validateBytes(out.bytes, { maxIssues: 5 }); ok(!v.issues.numErrors, label + ': the file validates', JSON.stringify(v.issues.messages.slice(0, 3))); }
+      const { model: back } = await imp(out.bytes);
+      const got = meshDefs(back)[0]?.mesh;
+      ok(got && got.hasAttr('uv') && got.hasAttr('uv.1'), label + ': comes back with two UV sets');
+      ok(got?.hasAttr('uv.1') && corners(back) === corners(model), label + ': the sets are equal to what was made');
+    }
+  }
+
   if (files.length && !process.argv.includes('--no-fuzz')) {
     section('glTF: fuzz (worker, time limit)');
     for (const rel of ['Box/glTF-Binary/Box.glb', 'BoxTextured/glTF-Binary/BoxTextured.glb', 'CesiumMan/glTF-Binary/CesiumMan.glb', 'SimpleInstancing/glTF-Binary/SimpleInstancing.glb', 'LightsPunctualLamp/glTF-Binary/LightsPunctualLamp.glb']) {

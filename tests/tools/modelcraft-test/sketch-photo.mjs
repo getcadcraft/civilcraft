@@ -13,7 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const MC = path.join(ROOT, 'public_html/assets/apps/modelcraft/dev/');
 const load = (f) => import(pathToFileURL(MC + f).href);
 const SK = await load('sketch-photo-mc.js'), M = await load('model.js'), R = await load('raster/index.js'), P = await load('photosketch/photosketch.js');
-const CAD = await import(pathToFileURL(path.join(ROOT, 'public_html/assets/apps/cadcraft/dev/photosketch.js')).href);
+const CAD = await import(pathToFileURL(path.join(ROOT, 'public_html/assets/apps/cadcraft/dev/photosketch/photosketch.js')).href);
 let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) pass++; else { fail++; console.log('  FAIL ' + m + (d ? ' — ' + d : '')); } };
 

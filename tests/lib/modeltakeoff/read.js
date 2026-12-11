@@ -20,6 +20,7 @@
  * BodySource = a bounding box when it could not decode the shape): it is counted, and its lengths, areas and volumes are left out, never guessed.
  */
 import { Measure } from './measure.js';
+import { groupOf } from './rows.js';
 
 const BOX_SOURCES = new Set(['partition_element_record_bbox', 'partition_family_instance_turned_box']);
 const PREFIX = { EXA: 1e18, PETA: 1e15, TERA: 1e12, GIGA: 1e9, MEGA: 1e6, KILO: 1e3, HECTO: 1e2, DECA: 10, DECI: 0.1, CENTI: 0.01, MILLI: 1e-3, MICRO: 1e-6, NANO: 1e-9 };
@@ -64,6 +65,16 @@ export const MESH_BUDGET = 1500000;
 
 const strOf = (v) => (v && typeof v === 'object' && 'typed' in v ? strOf(v.value) : typeof v === 'string' ? v.trim() : '');
 const numOf = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+/** An element with no type object and no ObjectType (furniture and placed objects from many writers) goes by its own name, so it is counted by
+ *  what it is. A trailing ":123456" instance number is dropped. A count-only element (furniture, equipment, other) always takes its name; a
+ *  measured one (wall, floor, beam …) only when another of its class shares the name, so numbered names do not make one row each. */
+function typeFromNames(elements) {
+  const bare = elements.filter((e) => !e.type && e.name).map((e) => [e, e.name.replace(/:\d{4,}$/, '')]);
+  const shared = new Map();
+  for (const [e, name] of bare) shared.set(e.cls + '\u0001' + name, (shared.get(e.cls + '\u0001' + name) || 0) + 1);
+  for (const [e, name] of bare) if (groupOf(e.cls) === 'other' || shared.get(e.cls + '\u0001' + name) > 1) e.type = name;
+}
 
 /**
  * What an element is made of, from IfcRelAssociatesMaterial on the element or on its type: a single material, a layer set (or its usage), a
@@ -238,6 +249,7 @@ export async function readModel(WebIFC, bytes, { onProgress = () => {}, manifold
         materials: mats.materials, layers: mats.layers, size, bbox, mesh: keepMesh && d ? joinChunks(d.chunks, bbox) : null, capped: !!(keepMesh && d && !d.chunks.length) });
       if (++n % 200 === 0) onProgress(n, measures.size);
     }
+    typeFromNames(elements);
     const spaces = elements.filter((e) => e.cls === 'IfcSpace').length;
     return { schema, booleans, project, storeys: storeys.map((s) => ({ id: s.id, name: s.name, elevation: s.elevation })), elements, spaces, tris, notes };
   } finally {

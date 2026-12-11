@@ -7,7 +7,7 @@
  *
  * A TABLE (what a host makes from its model; BimCraft's schedules are this shape plus `cols` and `vals`):
  *   { key, title, head: [label…], cols: [{ id, kind, role?, order? }…], rows: [[text…]…], vals: [[number | null…]…],
- *     ids: [[element id…]…], cellIds?: [[ [id…] | null …]…], total: [text…] | null, note }
+ *     ids: [[element id…]…], cellIds?: [[ [id…] | null …]…], total: [text…] | null, totalVals?: [number | null…], note }
  *   kind   'text' | 'count' | 'length' | 'area' | 'volume' | 'money' | 'number'. count, length, area, volume and money add up
  *          (sum: false on a column keeps it out of the sums: a door's width is a length nobody adds up).
  *   role   'level' | 'type' | 'room': what the office standard may group by · order: the values in the order groups are shown
@@ -140,7 +140,7 @@ export function applyLayout(table, layout = {}, { fmt = {}, words = {}, vars = {
   if (totals === 'source' && table.total) {
     const cells = show.map((c) => table.total[c.i] ?? '');
     if (cells[0] === '') cells[0] = (!L.columns && !g) ? '' : W.total;
-    lines.push({ kind: 'total', cells, vals: show.map(() => null), ids: uniq(body.map((l) => l.ids)), count: body.length });
+    lines.push({ kind: 'total', cells, vals: show.map((c) => table.totalVals?.[c.i] ?? null), ids: uniq(body.map((l) => l.ids)), count: body.length });
   } else if (totals === 'grand' || totals === 'groups') {
     const s = sumLine('total', W.total, body);
     if (s.cells[0] === W.total) s.cells[0] = W.total + ' (' + body.length + ')';

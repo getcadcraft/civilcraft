@@ -21,7 +21,7 @@ export function localName(pub) {
   return app ? { app, name: pub.slice(i + 1), alsoLocal: pub } : null;
 }
 
-export const VERBS = ['list', 'get', 'describe', 'find', 'add', 'set', 'move', 'delete', 'run', 'open', 'save', 'export', 'check', 'undo', 'info', 'status', 'result', 'start', 'select', 'insert', 'change', 'accept', 'fix', 'show', 'report', 'make', 'sample', 'query', 'quantities', 'estimate', 'screenshot', 'isolate', 'erase', 'paint', 'reply', 'close', 'convert', 'plot', 'new', 'count', 'elevation', 'station', 'volume', 'unaccept', 'properties', 'new', 'reset', 'clear', 'apply', 'update', 'import'];
+export const VERBS = ['list', 'get', 'describe', 'find', 'add', 'set', 'move', 'delete', 'run', 'open', 'save', 'export', 'check', 'undo', 'info', 'status', 'result', 'start', 'select', 'insert', 'change', 'accept', 'fix', 'show', 'mark', 'report', 'make', 'sample', 'query', 'quantities', 'estimate', 'screenshot', 'isolate', 'erase', 'paint', 'reply', 'close', 'convert', 'plot', 'new', 'count', 'elevation', 'station', 'volume', 'unaccept', 'properties', 'new', 'reset', 'clear', 'apply', 'update', 'import'];
 /** Names that return text from a file (drawing text, names, attributes, markups): they must say untrusted: true (rule 36). */
 export const UNTRUSTED_NAME = /(^|_)(list|get|describe|find|query|properties|markups|quantities|estimate|info|report|screenshot|show)(_|$)/;
 /** Tools that provably return only numbers, ids and fixed words: exempt from the untrusted flag. */

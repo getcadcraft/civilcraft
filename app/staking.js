@@ -89,7 +89,7 @@ const num = (v, d) => (fin(v) ? v.toFixed(d) : '');
 
 export function stakingCsv(rows, { units = 'ft', title = '' } = {}) {
   const u = units === 'm' ? 'm' : 'ft';
-  const q = (v) => { const s = String(v); return /^-?\d/.test(s) || s === '' ? s : /^[=+\-@\t\r]/.test(s) ? "'" + s : s; };
+  const q = (v) => { const s = String(v); return /^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s) ? "'" + s : s; };
   const c = (v) => (/[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v);
   const out = [];
   if (title) out.push([title]);

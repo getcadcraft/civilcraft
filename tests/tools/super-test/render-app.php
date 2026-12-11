@@ -12,6 +12,6 @@ require dirname(__DIR__, 2) . '/public_html/core/bootstrap.php';
 $app = Catalog::app($slug); $__area = Catalog::area('lab'); $__build = AppBuilds::resolve($slug, 'lab');
 if (!$app || !$__area || !$__build) { fwrite(STDERR, "no dev build for $slug\n"); exit(1); }
 ob_start();
-require dirname(__DIR__, 2) . '/public_html/core/components/app-shell.inc';
+require AppBuilds::element($__build, 'app-shell');   // the page frame, from the folder this build's page parts are read from (docs/ELEMENTS-TRACKER.md, T6)
 file_put_contents($argv[2], ob_get_clean());
 echo "rendered $slug ", filesize($argv[2]), " bytes\n";

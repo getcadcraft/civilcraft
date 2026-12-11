@@ -116,7 +116,7 @@ html.cc-phone .cc-in-ctl, html.cc-phone .cc-in-pmore { display: none; }
 .cc-in-cmd { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; padding: .25rem .45rem; border-top: var(--pen-1) solid var(--line);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--fs-sm); }
 .cc-in-cmdlabel { display: inline-flex; align-items: center; gap: .4rem; margin: 0; }
-.cc-in-input { padding: .1rem .3rem; font: inherit; color: var(--ink); background: var(--sheet-2); border: var(--pen-2) solid var(--action); border-radius: var(--radius); }
+.cc-in-input:not(.field-cc) { padding: .1rem .3rem; font: inherit; color: var(--ink); background: var(--sheet-2); border: var(--pen-2) solid var(--action); border-radius: var(--radius); }
 .cc-in-input:focus { outline: none; }
 .cc-in-cmdinput { width: 16rem; max-width: 50vw; text-transform: uppercase; }
 .cc-in-cmdmsg { color: var(--ink-2); }
@@ -154,17 +154,14 @@ html.cc-phone .cc-in-ctl, html.cc-phone .cc-in-pmore { display: none; }
 .shell-check:has(input:disabled) { color: var(--ink-2); cursor: default; }
 
 /* Customize… (a dialog over Settings) */
-.cc-in-dlg { width: min(60rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2.5rem); padding: 1.1rem 1.25rem; font-size: .8125rem; color: var(--ink); background: var(--sheet); border: var(--pen-2) solid var(--ink); border-radius: var(--radius); }
-.cc-in-dlg::backdrop { background: color-mix(in srgb, var(--ink) 35%, transparent); }
-.cc-in-h { margin: 0 0 .4rem; font-size: var(--fs-md); font-weight: 700; font-stretch: 112%; }
+.cc-in-dlg { width: min(60rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2.5rem); padding: 1.1rem 1.25rem; }
+.cc-in-h { margin: 0 0 .4rem; }
 .cc-in-sub { display: block; margin: 0; color: var(--ink-2); font-weight: 400; overflow-wrap: anywhere; }
-.cc-in-link { padding: 0; font: inherit; font-weight: 600; color: var(--action); background: none; border: 0; text-decoration: underline; text-underline-offset: .15em; cursor: pointer; }
-.cc-in-link:focus-visible { outline: var(--pen-3) solid var(--action); outline-offset: 2px; }
 .cc-in-name { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .6rem 0; }
 .cc-in-name .cc-in-input, .cc-in-filter .cc-in-input { width: 18rem; max-width: 100%; }
 .cc-in-dtabs { display: flex; gap: .25rem; border-bottom: var(--pen-1) solid var(--line); }
 .cc-in-dtab { margin-bottom: calc(-1 * var(--pen-1)); padding: .35rem .8rem; font: inherit; font-weight: 600; color: var(--ink-2); background: none; border: var(--pen-1) solid transparent; border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; cursor: pointer; }
-.cc-in-dtab[aria-selected="true"] { color: var(--ink); border-color: var(--line); background: var(--sheet); box-shadow: inset 0 var(--pen-2) 0 var(--action); }
+.cc-in-dtab[aria-selected="true"] { color: var(--ink); border-color: var(--line); background: var(--sheet-2); box-shadow: inset 0 var(--pen-2) 0 var(--action); }
 .cc-in-pane { display: grid; gap: .6rem; padding-top: .6rem; }
 .cc-in-pane[hidden] { display: none; }
 .cc-in-warn:empty { display: none; }
@@ -173,11 +170,11 @@ html.cc-phone .cc-in-ctl, html.cc-phone .cc-in-pmore { display: none; }
 .cc-in-tablewrap { max-height: 52vh; overflow: auto; border: var(--pen-1) solid var(--line); }
 .cc-in-table { width: 100%; border-collapse: collapse; }
 .cc-in-table th, .cc-in-table td { padding: .25rem .5rem; text-align: left; vertical-align: middle; border-bottom: var(--pen-1) solid var(--grid); }
-.cc-in-table thead th { position: sticky; top: 0; z-index: 1; background: var(--sheet-2); font-size: .6875rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); }
-.cc-in-grp th { background: var(--sheet-2); font-weight: 700; }
+.cc-in-table thead th { position: sticky; top: 0; z-index: 1; background: var(--sheet); font-size: .6875rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); }
+.cc-in-grp th { background: var(--sheet); font-weight: 700; }
 .cc-in-where.select-cc { width: auto; max-width: 15rem; padding-top: .15rem; padding-bottom: .15rem; font-size: .8125rem; }
 .cc-in-keys { white-space: nowrap; }
-.cc-in-chip { display: inline-flex; align-items: center; gap: .2rem; margin: 0 .25rem .1rem 0; padding: .05rem .35rem; font: .75rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--ink); background: var(--sheet-2); border: var(--pen-1) solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.cc-in-chip { display: inline-flex; align-items: center; gap: .2rem; margin: 0 .25rem .1rem 0; padding: .05rem .35rem; font: .75rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--ink); background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); cursor: pointer; }
 .cc-in-chip:hover { border-color: var(--layer-red); }
 .cc-in-row { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
 .cc-in-m3 { display: grid; gap: .15rem; margin: 0; }

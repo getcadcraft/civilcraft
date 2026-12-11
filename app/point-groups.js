@@ -180,7 +180,7 @@ export function reportRows(points) {
 }
 export function reportCsv(points, { dec = 3 } = {}) {
   const c = (v) => (/[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v);
-  const q = (v) => (/^[=+\-@\t\r]/.test(v) && !/^-?\d/.test(v) ? "'" + v : v);
+  const q = (v) => (/^[=+\-@\t\r]/.test(v) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(v) ? "'" + v : v);
   const out = [[t('pg.c.n'), t('pg.c.y'), t('pg.c.x'), t('pg.c.z'), t('pg.c.d'), t('pg.c.source')]];
   for (const r of reportRows(points)) out.push([q(r.n), r.y.toFixed(dec), r.x.toFixed(dec), r.z === null ? '' : r.z.toFixed(dec), q(r.d), r.source]);
   return out.map((r) => r.map((v) => c(String(v))).join(',')).join('\r\n') + '\r\n';

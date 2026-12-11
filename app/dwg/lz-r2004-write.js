@@ -18,7 +18,7 @@
  * Spec gap: a Literal Length byte 0x01–0x0F means value + 3 (so 0x0F = 18), the 0x00 form covers 19 and up.
  * Spec gap: opcodes 0x10–0x1F are one family: length = (op & 7) + 2, with op & 7 = 0 meaning "Long Compression
  *   Offset + 7" (the spec's 0x10 rule), and op & 8 adds 0x4000 to the offset (so 0x18–0x1F are not "(op & 0x0F) + 2").
- *   0x11 (length 3, no high bit) is the terminator. Found by experiment: LibreDWG's dwgread (a test-only black box;
+ *   0x11 (length 3, no high bit) with its two offset bytes 00 00 is the terminator. Found by experiment: LibreDWG's dwgread (a test-only black box;
  *   see PROVENANCE.md) reported an extended length for our 0x18 opcode when it read our file; AutoCAD's own sample
  *   files decode consistently under this rule.
  */
@@ -35,7 +35,7 @@ export function compressR2004(src, { literalOnly = false } = {}) {
   if (n < 4) {   // the first literal run must be at least 4 bytes long: pad with zeros (readers take the logical size)
     const p = new Uint8Array(4); p.set(src); return compressR2004(p, { literalOnly });
   }
-  if (literalOnly) { out.literalLength(n); out.bytes(src, 0, n); out.byte(0x11); return out.result(); }
+  if (literalOnly) { out.literalLength(n); out.bytes(src, 0, n); out.byte(0x11); out.byte(0); out.byte(0); return out.result(); }
 
   // scratch tables are reused from page to page: a new typed array per 29 KB page, 2,600 times for a 75 MB drawing, made the
   // garbage collector run a full collection of the whole (multi-GB) heap each few pages (PERF.5)
@@ -97,7 +97,9 @@ export function compressR2004(src, { literalOnly = false } = {}) {
     if (litCount > 3) out.literalLength(litCount);
     out.bytes(src, end, nextStart);
   }
-  out.byte(0x11);
+  // the terminator is 0x11 and the two offset bytes every opcode of its family carries (00 00), as in every stream AutoCAD writes:
+  // AutoCAD 2027 reads them and calls a file whose streams end at the 0x11 itself "not valid" (checked with its core console)
+  out.byte(0x11); out.byte(0); out.byte(0);
   return out.result();
 }
 

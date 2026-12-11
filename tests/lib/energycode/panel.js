@@ -33,7 +33,7 @@ const CSS = `
 .ec-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem .6rem;margin:.3rem 0}
 .ec-field{display:grid;gap:.1rem;min-width:0;align-content:start}
 .ec-field span{font-size:.85em;opacity:.85}
-.ec-field input,.ec-field select{width:100%;box-sizing:border-box;background:#fff;color:#111;border:1px solid #9aa5b1;border-radius:3px;padding:.2rem .3rem}
+.ec-field input,.ec-field select{width:100%;box-sizing:border-box}
 .ec-note{margin:.2rem 0;font-size:.85em;opacity:.9}
 .ec-card{border:1px solid rgba(128,128,128,.35);border-radius:4px;padding:.3rem .5rem}
 .ec-card strong{display:block}
@@ -88,7 +88,7 @@ export function rowText(t, r) {
 }
 
 export function reportCsv(t, pack, res) {
-  const q = (s) => { const x = String(s ?? ''); return /^[=+\-@\t\r]/.test(x) ? '"\'' + x.replace(/"/g, '""') + '"' : /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+  const q = (s) => { const x = String(s ?? ''); return /^[=+\-@\t\r]/.test(x) ? '"\'' + x.replace(/"/g, '""') + '"' : /[",\r\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
   const lines = [[t('ec.csv.result'), t('ec.csv.what'), t('ec.csv.have'), t('ec.csv.need'), t('ec.csv.ref')].map(q).join(',')];
   for (const r of res.rows) lines.push([r.ok === true ? t('ec.csv.ok') : r.ok === false ? t('ec.csv.bad') : t('ec.csv.note'), rowText(t, r), r.have ?? '', r.need ?? '', r.ref].map(q).join(','));
   lines.push('', q(pack.name), q(t('ec.notice')));
@@ -144,14 +144,14 @@ export function mountPanel(root, host) {
   }
 
   const field = (label, control, hint) => el('label', { className: 'ec-field' }, el('span', {}, label), control, hint ? el('small', { className: 'ec-note' }, hint) : null);
-  const select = (attrs, options, value, onpick) => el('select', { ...attrs, onchange: (ev) => { if (ev.target.isConnected) onpick(ev.target.value); } }, ...options.map(([v, label]) => el('option', { value: String(v), selected: String(v) === String(value ?? '') }, label)));
-  const box = (attrs, value, onset) => el('input', { type: 'number', step: 'any', min: '0', value: value ?? '', ...attrs, onchange: (ev) => { if (ev.target.isConnected) onset(num(ev.target.value)); } });
+  const select = (attrs, options, value, onpick) => el('select', { className: 'field-cc',  ...attrs, onchange: (ev) => { if (ev.target.isConnected) onpick(ev.target.value); } }, ...options.map(([v, label]) => el('option', { value: String(v), selected: String(v) === String(value ?? '') }, label)));
+  const box = (attrs, value, onset) => el('input', { className: 'field-cc',  type: 'number', step: 'any', min: '0', value: value ?? '', ...attrs, onchange: (ev) => { if (ev.target.isConnected) onset(num(ev.target.value)); } });
 
   function placeBlock() {
     const B = buildingOf(X.model, X.S), z = X.res?.zone;
     return el('section', { 'data-ec-place': '' }, el('h4', {}, t('ec.sec.place')),
       el('div', { className: 'ec-grid' },
-        field(t('ec.f.postcode'), el('input', { type: 'text', inputmode: 'numeric', maxlength: '10', value: B.postcode, 'data-ec-in': 'postcode', onchange: (ev) => { if (ev.target.isConnected) change((S) => { S.postcode = ev.target.value.trim(); S.zone = null; }); } })),
+        field(t('ec.f.postcode'), el('input', { className: 'field-cc',  type: 'text', inputmode: 'numeric', maxlength: '10', value: B.postcode, 'data-ec-in': 'postcode', onchange: (ev) => { if (ev.target.isConnected) change((S) => { S.postcode = ev.target.value.trim(); S.zone = null; }); } })),
         field(t('ec.f.cfa'), box({ 'data-ec-in': 'cfa' }, X.S.cfa ?? (X.model?.cfa ? Math.round(X.model.cfa) : ''), (v) => change((S) => { S.cfa = v; })), X.S.cfa === null && X.model?.cfa ? t('ec.cfa.model') : null)),
       z ? el('p', { 'data-ec-zone': String(z) }, t('ec.zone', { zone: z, name: pack.zones.names[String(z)] || '' })) : el('p', { className: 'ec-note', 'data-ec-zone': '' }, B.postcode ? t('ec.zone.unknown', { code: B.postcode }) : t('ec.zone.ask')));
   }

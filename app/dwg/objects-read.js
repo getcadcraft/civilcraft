@@ -814,7 +814,7 @@ DECODERS.LAYER = (r, h, rec, ctx) => {
 
 DECODERS.STYLE = (r, h, rec, ctx) => {
   tableEntry(r, rec, ctx);
-  rec.vertical = !!r.B(); rec.isShapeFile = !!r.B();
+  rec.isShapeFile = !!r.B(); rec.vertical = !!r.B();   // flag bit 1 (a shape file) comes first, then bit 4 (vertical text): checked against files AutoCAD 2027 wrote
   rec.height = r.BD(); rec.widthFactor = r.BD(); rec.oblique = r.BD(); rec.generation = r.RC();
   rec.lastHeight = r.BD(); rec.font = r.TV(); rec.bigFont = r.TV();
   tableEntryHandles(h, rec);
@@ -837,9 +837,9 @@ DECODERS.LTYPE = (r, h, rec, ctx) => {
   if (area) {
     for (const e of rec.elements) {
       if (e.flags & 2 && ctx.ver <= 18) {
-        // text dashes keep their string in the area at the 75-group index
-        let s = ''; for (let k = e.shape; k < area.length && area[k]; k++) s += String.fromCharCode(area[k]);
-        e.text = s;
+        // text dashes keep their string in the area at the 75-group index, in the drawing's code page
+        let k = e.shape; while (k < area.length && area[k]) k++;
+        e.text = k > e.shape ? r.decode(area.subarray(e.shape, k)) : '';
       } else if (e.flags & 2) {
         let s = ''; for (let k = e.shape * 2; k + 1 < area.length; k += 2) { const c = area[k] | (area[k + 1] << 8); if (!c) break; s += String.fromCharCode(c); }
         e.text = s;

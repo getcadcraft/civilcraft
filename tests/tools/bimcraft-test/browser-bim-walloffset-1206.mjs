@@ -1,0 +1,144 @@
+#!/usr/bin/env node
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * browser-bim-walloffset-1206.mjs — FX.847 (s-2333): the wall Offset tool asks like OFFSET: distance or Through, Copy, the wall once, the side;
+ * then the next wall with the same distance and copy choice until Esc. Lab build, headless, one model.
+ *   flock /var/lock/cmp-browser.lock nice -n 10 timeout 300 node tools/bimcraft-test/browser-bim-walloffset-1206.mjs
+ * Before the change (reproduction) the first prompt is "Click the wall to offset." and there is no distance field.
+ */
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const BASE = 'https://getcadcraft.com';
+const SHOTS = path.join(REPO, 'tmp/shots/msg1206-bim-walloffset'); fs.mkdirSync(SHOTS, { recursive: true });
+let pass = 0, fail = 0;
+const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d !== '' ? ' (' + JSON.stringify(d) + ')' : '')); } };
+const t0 = Date.now();
+const { chromium } = await import('playwright-core');
+const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
+const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
+const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
+const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'session', 'bimwoff'], { encoding: 'utf8' }));
+const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const problems = [];
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+await ctx.addCookies([{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+const page = await ctx.newPage();
+page.on('console', (m) => { if (m.type() === 'error' && !/429/.test(m.text())) problems.push('console: ' + m.text()); });
+page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
+const shot = (n) => page.screenshot({ path: path.join(SHOTS, n + '.png') });
+await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'networkidle' });
+await page.evaluate(() => { try { localStorage.setItem('bimcraft.model.units', 'mm'); localStorage.removeItem('bimcraft.walls'); } catch (e) { /* none */ } });
+await page.reload({ waitUntil: 'networkidle' });
+const quiet = () => page.waitForFunction(() => { const s = window.bimcraftPlan?.state; return s && !s.busy && !s.reloading && !s.queue.length; }, null, { timeout: 90000 });
+const settled = async () => { await quiet(); await page.waitForTimeout(350); await quiet(); };
+const at = (x, y) => page.evaluate(([x, y]) => { const pv = window.bimcraftPlan.view, r = pv.canvas.getBoundingClientRect(), s = pv.toScreen([x, y]); return [r.left + s.x, r.top + s.y]; }, [x, y]);
+const planClick = async (x, y) => { const [px, py] = await at(x, y); await page.mouse.move(px, py, { steps: 2 }); await page.mouse.click(px, py); await settled(); };
+const hover = async (x, y) => { const [px, py] = await at(x, y); await page.mouse.move(px, py, { steps: 2 }); };
+const walls = () => page.evaluate(() => window.bimcraftPlan.state.data.walls.map((w) => ({ guid: w.guid, a: w.a, b: w.b })));
+const near = (a, b, e = 1) => Math.abs(a - b) <= e;
+const vt = (W, x) => W.find((w) => near(w.a[0], x) && near(w.b[0], x));
+const hz = (W, y) => W.find((w) => near(w.a[1], y) && near(w.b[1], y));
+const hint = () => page.$eval('[data-model-hint]', (e) => e.textContent.trim());
+const toolName = () => page.evaluate(() => window.bimcraftPlan.state.tool);
+const rebuilt = () => page.waitForFunction(() => !/Working/.test(document.body.innerText.slice(0, 200000)), null, { timeout: 90000 }).catch(() => {});
+const undo = async () => { await page.click('[data-act="undo"]'); await page.waitForTimeout(400); await rebuilt(); await settled(); };
+const typed = async (v) => { await page.fill('[data-model-typed]', v); await page.press('[data-model-typed]', 'Enter'); await settled(); };
+const startOffset = async () => { await page.click('[data-wall-tools] > summary'); await page.click('[data-mtool="woffset"]'); await settled(); };
+try {
+  await page.click('[data-empty] [data-new]');
+  await page.waitForSelector('dialog.bc-new');
+  await page.fill('[data-new-name]', 'Wall offset'); await page.fill('[data-new-levels]', '1'); await page.fill('[data-new-height]', '3000 mm');
+  await page.click('[data-new-ok]');
+  await page.waitForSelector('[data-plan-wrap]:not([hidden])'); await settled();
+  await page.click('[data-model-layout="plan"]'); await page.waitForTimeout(300);
+  await page.click('[data-wall-shapes] > summary'); await page.click('[data-mtool="wrect"]'); await settled();
+  await planClick(0, 0); await planClick(5000, 4000);
+  let W = await walls();
+  ok(W.length === 4, 'a rectangle of four walls to work on', W.length);
+  await page.evaluate(() => { window.__hints = []; const h = document.querySelector('[data-model-hint]'); new MutationObserver(() => window.__hints.push(h.textContent.trim())).observe(h, { childList: true, characterData: true, subtree: true }); });
+
+  console.log('== the sequence: distance, copy, wall once, side, next wall');
+  await startOffset();
+  const h1 = await hint();
+  ok(/^Offset distance or \[Through\]/.test(h1), 'the first prompt asks the distance (Through is the default)', h1);
+  ok(await page.$('[data-wall-dist]') !== null, 'the Tool options bar has a Distance field');
+  await shot('1-distance-prompt');
+  await typed('1000');
+  const h2 = await hint();
+  ok(/^Copy \[Yes\/No\] <No>/.test(h2), 'then Copy, default No', h2);
+  await typed('y');
+  const h3 = await hint();
+  ok(/^Click the wall to offset/.test(h3), 'then the wall', h3);
+  await planClick(5000, 2000);
+  const h4 = await hint();
+  ok(/^Click the side/.test(h4) && !/Click the wall/.test(h4), 'after the wall: the side, not the wall again', h4);
+  await hover(5400, 2000); await shot('2-side-preview');
+  await planClick(5400, 2000);
+  W = await walls();
+  ok(W.length === 5 && vt(W, 6000), 'the copy stands 1000 from the east wall (5 walls, one at x = 6000)', W.map((w) => [w.a, w.b]));
+  const h5 = await hint();
+  ok(/^Click the wall to offset/.test(h5), 'the next wall is asked at once, no distance or copy again', h5);
+  await planClick(2500, 4000); await planClick(2500, 4400);
+  W = await walls();
+  ok(W.length === 6 && hz(W, 5000), 'the second wall is copied 1000 as well (6 walls, one at y = 5000)', W.map((w) => [w.a, w.b]));
+  await shot('3-two-copies');
+  const hs = await page.evaluate(() => window.__hints);
+  ok(hs.filter((x) => /^Click the wall to offset/.test(x)).length === 3 && hs.filter((x) => /^Offset distance/.test(x)).length === 1, 'the history: distance asked once, wall asked once per offset', hs);
+  await undo();
+  W = await walls();
+  ok(W.length === 5 && !hz(W, 5000) && vt(W, 6000), 'one Undo takes back one offset', W.length);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  ok(await toolName() === 'select', 'Esc at the wall prompt ends the command', await toolName());
+  await undo(); W = await walls();
+  ok(W.length === 4, 'a second Undo takes back the first', W.length);
+
+  console.log('== Enter keeps the last distance; No moves the wall; joined walls stretch');
+  await startOffset();
+  const k1 = await hint();
+  ok(/<1000>/.test(k1), 'the distance is remembered: <1000>', k1);
+  await page.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => {});
+  await page.keyboard.press('Enter');
+  const k2 = await hint();
+  ok(/^Copy \[Yes\/No\] <Yes>/.test(k2), 'Enter keeps it and the copy choice is remembered: <Yes>', k2);
+  await page.keyboard.press('n'); await page.waitForTimeout(100);
+  const k3 = await hint();
+  ok(/^Click the wall to offset/.test(k3) && /Click the wall/.test(k3), 'N sets No and goes on to the wall', k3);
+  await planClick(0, 2000); await planClick(-400, 2000);
+  W = await walls();
+  ok(W.length === 4 && vt(W, -1000), 'No copy: the west wall moved 1000 out (4 walls)', W.map((w) => [w.a, w.b]));
+  ok(hz(W, 0) && Math.min(hz(W, 0).a[0], hz(W, 0).b[0]) <= -999, 'the joined south wall stretched with it', hz(W, 0));
+  await shot('4-moved');
+  await undo(); W = await walls();
+  ok(vt(W, 0) && W.length === 4, 'Undo puts it back', W.length);
+  await page.keyboard.press('Escape');
+
+  console.log('== Through: the side click sets the distance; the options bar');
+  await startOffset();
+  await page.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => {});
+  await page.keyboard.press('t'); await page.waitForTimeout(100);
+  ok(/^Copy/.test(await hint()), 'T chooses Through and goes on to Copy', await hint());
+  await page.keyboard.press('Enter');
+  await planClick(5000, 2000); await planClick(5600, 2000);
+  W = await walls();
+  ok(vt(W, 5600) && !vt(W, 5000), 'Through: the wall went to where the side was clicked (5600)', W.map((w) => [w.a, w.b]));
+  await undo();
+  await page.fill('[data-wall-dist]', '250'); await page.press('[data-wall-dist]', 'Enter');
+  await page.evaluate(() => document.activeElement?.blur());
+  await planClick(5000, 2000);
+  ok(/^Click the side/.test(await hint()), 'a click on a wall at the options bar skips the questions', await hint());
+  await planClick(5700, 2000);
+  W = await walls();
+  ok(vt(W, 5250), 'the Distance field (250) moved it 250', W.map((w) => [w.a, w.b]));
+  await shot('5-options-bar');
+  await undo();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+} catch (e) { fail++; console.log('  FAIL threw: ' + (e.stack || e)); try { await shot('x-error'); } catch (e2) { /* gone */ } }
+if (problems.length) { console.log('page problems:'); for (const p of problems) console.log('  ' + p); }
+ok(problems.filter((p) => !/429|favicon|hardware/.test(p)).length === 0, 'no page errors');
+console.log(`\n${pass} passed, ${fail} failed, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+await browser.close();
+process.exit(fail ? 1 : 0);

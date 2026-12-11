@@ -19,7 +19,7 @@ $keys = explode(',', $keys);
 foreach ($keys as $k) $build['manifest'][$k] = true;           // the scratch copy: in memory only
 
 $tags = '';
-foreach (AppBuilds::extras($build) as $x) {                       // the loop of core/components/app-shell.inc
+foreach (AppBuilds::extras($build) as $x) {                       // the loop of assets/layouts/elements/app-shell.inc
     $tags .= '<script type="application/json" id="cc-' . e($x) . '">' . json_embed(['app' => $app['slug'], 'appName' => $app['name']]) . '</script>'
            . '<script type="module" src="' . e(asset(ltrim(AppBuilds::extraScript($x), '/'))) . '"></script>' . "\n";
 }
@@ -27,7 +27,7 @@ $head = AppBuilds::headTags($build);
 preg_match('#<script type="importmap">(.*?)</script>#s', $head, $m);
 $imports = json_decode(html_entity_decode($m[1] ?? '{}'), true)['imports'] ?? [];
 $offline = AppBuilds::offlineFiles($build);
-$need = in_array('access', $keys, true) ? ['app-access.js'] : ['ai-suggest.js', 'ai-activity.js', 'ai-ask.js', 'assist-perms.js', 'app-ai-ui.js', 'app-ai-suggest.js', 'app-ai-activity.js', 'app-ai-ask.js', 'app-tools-ui.js'];
+$need = in_array('access', $keys, true) ? ['app-access.js'] : ['ai-suggest.js', 'ai-activity.js', 'ai-ask.js', 'assist-perms.js', 'app-ai-ui.js', 'app-ai-suggest.js', 'app-ai-activity.js', 'app-ai-ask.js', 'app-ai-dictate.js', 'app-access.js', 'app-tools-ui.js'];
 $missing = [];
 foreach ($need as $f) {
     $u = '/assets/js/' . $f;

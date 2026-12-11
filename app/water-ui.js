@@ -137,7 +137,7 @@ export function createWater(ctx) {
       if (res) out.push(el('div', { className: 'cv-props', 'data-wm-node-results': '' },
         ...ctx.row(t('wm.r.head', { u: unit.len() }), fx(res.head, 1)), ...(res.pressure != null ? ctx.row(t('wm.r.pressure', { u: unit.p() }), fx(res.pressure, 1)) : []),
         ...(res.inflow != null ? ctx.row(t('wm.r.inflow', { u: unit.q() }), fx(res.inflow, 1)) : [])));
-      out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', onclick: () => { if (remove(sel)) { ctx.select(null); } } }, t('wm.delete'))));
+      out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => { if (remove(sel)) { ctx.select(null); } } }, t('wm.delete'))));
     } else {
       const p = findLink(sel.id);
       if (!p) return false;
@@ -174,7 +174,7 @@ export function createWater(ctx) {
       if (res) out.push(el('div', { className: 'cv-props', 'data-wm-link-results': '' }, ...ctx.row(t('wm.r.flow', { u: unit.q() }), fx(res.q, 1)),
         ...(res.v != null ? ctx.row(t('wm.r.vel', { u: M() ? 'm/s' : 'ft/s' }), fx(res.v, 2)) : []), ...(res.hl1000 != null ? ctx.row(t('wm.r.hl', { u: M() ? 'm/km' : 'ft/1000 ft' }), fx(res.hl1000, 2)) : []),
         ...ctx.row(t('wm.status'), t('wm.state.' + res.status))));
-      out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', onclick: () => { if (remove(sel)) ctx.select(null); } }, t('wm.delete'))));
+      out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => { if (remove(sel)) ctx.select(null); } }, t('wm.delete'))));
     }
     box.replaceChildren(...out);
     return true;
@@ -288,7 +288,7 @@ export function createWater(ctx) {
       el('thead', {}, el('tr', {}, ...head.map((h) => el('th', { scope: 'col' }, h)))),
       el('tbody', {}, ...rows.map((row) => el('tr', {}, ...row.map((v, i) => el(i === 0 ? 'th' : 'td', i === 0 ? { scope: 'row' } : { className: 'num' }, v)))))));
   }
-  const csvOf = (head, rows) => [head, ...rows].map((r) => r.map((v) => { const s = String(v ?? ''); const f = /^[=+\-@]/.test(s) ? "'" + s : s; return /[",\n;]/.test(f) ? '"' + f.replace(/"/g, '""') + '"' : f; }).join(',')).join('\r\n');
+  const csvOf = (head, rows) => [head, ...rows].map((r) => r.map((v) => { const s = String(v ?? ''); const f = /^[=+\-@\t\r]/.test(s) ? "'" + s : s; return /[",\r\n;]/.test(f) ? '"' + f.replace(/"/g, '""') + '"' : f; }).join(',')).join('\r\n');
   const nodeRows = (r) => W().nodes.map((n) => { const x = r?.nodes.get(n.id); return [n.name || n.id, t('wm.kind.' + n.kind), fx(n.z, 1), n.kind === 'junction' ? fx(n.demand, 1) : '', fx(x?.head, 1), x?.pressure != null ? fx(x.pressure, 1) : '']; });
   const linkRows = (r) => W().pipes.map((p) => { const x = r?.pipes.get(p.id); return [p.name || p.id, t('wm.kind.' + p.kind), nodeName(p.a) + ' → ' + nodeName(p.b), p.d != null ? fx(p.d, 1) : '', fx(x?.q, 1), x?.v != null ? fx(x.v, 2) : '', x?.hl1000 != null ? fx(x.hl1000, 2) : '', t('wm.state.' + (x?.status || p.status))]; });
   const nodeHead = () => [t('wm.col.name'), t('wm.col.kind'), t('wm.col.elev', { u: unit.len() }), t('wm.col.demand', { u: unit.q() }), t('wm.col.head', { u: unit.len() }), t('wm.col.pressure', { u: unit.p() })];

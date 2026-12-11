@@ -266,7 +266,7 @@ ENC.BLOCK_HEADER = (w, r) => {
   const pv = r.preview instanceof Uint8Array ? r.preview : null;
   w.BL(pv ? pv.length : 0);
   if (pv) for (const b of pv) w.RC(b);
-  if (w.r2007) { w.BS(r.insertUnits ?? 0); w.B(r.explodable === false ? 0 : 1); w.RC(r.scalable === false ? 0 : 1); }
+  if (w.r2007) { w.BS(r.insertUnits ?? 0); w.B(r.explodable === false ? 0 : 1); w.RC(r.scalable ? 1 : 0); }   // block scaling: 0 = any, 1 = uniform only
   w.H(HARD_PTR, 0);                             // xref block (NULL)
   w.H(HARD_OWN, r.block);
   if (!w.r2004) {
@@ -298,7 +298,7 @@ ENC.LAYER = (w, r) => {
 ENC.STYLE = (w, r) => {
   objectCommon(w, r);
   tableEntry(w, r.name);
-  w.B(r.vertical ? 1 : 0); w.B(r.shapeFile ? 1 : 0);
+  w.B(r.shapeFile ? 1 : 0); w.B(r.vertical ? 1 : 0);   // in this order: flag bit 1 (a shape file), then bit 4 (vertical text), as AutoCAD 2027 writes them
   w.BD(num(r.height)); w.BD(num(r.widthFactor, 1)); w.BD(num(r.oblique));
   w.RC(r.generation | 0); w.BD(num(r.lastHeight, 0.2));
   w.TV(r.font ?? 'txt'); w.TV(r.bigFont ?? '');
@@ -311,17 +311,34 @@ ENC.LTYPE = (w, r) => {
   tableEntry(w, r.name);
   w.TV(r.description || '');
   const els = r.elements || [];
-  w.BD(num(r.patternLength, els.reduce((s, e) => s + Math.abs(num(e.length)), 0)));
+  w.BD(num(r.patternLength, els.reduceRight((s, e) => s + Math.abs(num(e.length)), 0)));
   w.RC(65);
   w.RC(els.length);
-  let textArea = false;
+  // the strings area holds the texts of the dashes that carry one, each closed by a NUL, the first at 0; a text dash's
+  // "shape number" is where its string starts: a byte offset into 256 code-page bytes up to R2004, a character offset
+  // into 256 UTF-16 characters (512 bytes, written only when a dash has a text) from R2007 (as AutoCAD 2027 writes them)
+  const area = new Uint8Array(w.r2007 ? 512 : 256);
+  let textArea = false, at = 0;
   for (const e of els) {
-    w.BD(num(e.length)); w.BS(e.shape | 0); w.RD(num(e.offset?.x ?? e.offsetX)); w.RD(num(e.offset?.y ?? e.offsetY));
-    w.BD(num(e.scale, 1)); w.BD(num(e.rotation)); w.BS(e.flags | 0);
-    if ((e.flags | 0) & 2) textArea = true;
+    const fl = e.flags | 0;
+    let code = e.shape | 0;
+    if (fl & 2) {
+      textArea = true;
+      code = Math.min(at, 255);
+      if (w.r2007) {
+        const str = cleanText(e.text ?? '').slice(0, Math.max(0, 255 - at));
+        for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); area[(at + i) * 2] = c & 255; area[(at + i) * 2 + 1] = c >> 8; }
+        at = Math.min(256, at + str.length + 1);
+      } else {
+        const b = encode1252(e.text ?? '').slice(0, Math.max(0, 255 - at));
+        for (let i = 0; i < b.length; i++) area[at + i] = b[i];
+        at = Math.min(256, at + b.length + 1);
+      }
+    }
+    w.BD(num(e.length)); w.BS(code); w.RD(num(e.offset?.x ?? e.offsetX)); w.RD(num(e.offset?.y ?? e.offsetY));
+    w.BD(num(e.scale, 1)); w.BD(num(e.rotation)); w.BS(fl);
   }
-  if (!w.r2007) for (let i = 0; i < 256; i++) w.RC(0);
-  else if (textArea) for (let i = 0; i < 512; i++) w.RC(0);
+  if (!w.r2007 || textArea) for (let i = 0; i < area.length; i++) w.RC(area[i]);
   w.H(HARD_PTR, 0);
   for (const e of els) w.H(HARD_PTR, e.styleH || 0);
 };
@@ -1131,7 +1148,7 @@ export function encodeHeader(H, hv, ctx) {
       case 'B': w.B(v ? 1 : 0); break;
       case 'BS': w.BS(v | 0); break;
       case 'BL':
-        if (name === 'FLAGS') w.BL(29 | 0x200 | 0x800 | (val('PSTYLEMODE', 1) ? 0x2000 : 0));   // CELWEIGHT ByLayer, LWDISPLAY off, EXTNAMES
+        if (name === 'FLAGS') w.BL(29 | (val('LWDISPLAY', 0) ? 0 : 0x200) | 0x800 | (val('PSTYLEMODE', 1) ? 0x2000 : 0));   // CELWEIGHT ByLayer, LWDISPLAY (bit set = off), EXTNAMES
         else w.BL(v | 0);
         break;
       case 'BLL': w.BLL(v || 0); break;

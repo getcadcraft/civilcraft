@@ -147,6 +147,23 @@ export async function run(h) {
   await page.waitForFunction(() => { const S = window.partcraft.WS.getWorkspace('render')._state; return !S.running && S.last; }, null, { timeout: 30000 });
   ok(/Turntable stopped after \d+ of 400 frames\. Nothing was saved\./.test(await status()) && !(await page.$('[data-pcrender-card]')), 'Stop ends it: "' + (await status()).trim() + '"');
 
+  console.log('\n== MW.158 turntable as a looping GIF (the whole of it: browser-mw158-gif.mjs)');
+  await page.selectOption('[data-pcrender-format]', 'gif');
+  ok(/at most 480 px.*15 frames a second/.test(await page.textContent('[data-pcrender-gif-note]')), 'GIF chosen: the panel says the width limit and the rate');
+  await state((S) => { S.override = { w: 96, h: 64, frames: 8, fps: 12, passes: 4 }; S.last = null; });
+  await page.click('[data-pcrender-turn]');
+  await page.waitForFunction(() => { const S = window.partcraft.WS.getWorkspace('render')._state; return !S.running && S.last && document.querySelector('[data-pcrender-gif]'); }, null, { timeout: 90000 });
+  const gb = fs.readFileSync(await download(() => page.click('[data-pcrender-save]')));
+  ok(gb.slice(0, 6).toString() === 'GIF89a' && gb.readUInt16LE(6) === 96 && gb.readUInt16LE(8) === 64 && /8 frames, 96 × 64 pixels, [\d.]+ MB/.test(await page.textContent('[data-pcrender-say]')), `the card shows the GIF and Save gives it (${gb.length} bytes)`);
+  await page.click('[data-pcrender-close]');
+  await state((S) => { S.override = { w: 96, h: 64, frames: 400, fps: 12, passes: 4 }; S.last = null; });
+  await page.click('[data-pcrender-turn]');
+  await page.waitForFunction(() => /Frame [2-9]\d* of 400/.test(document.querySelector('[data-pcrender-say]')?.textContent || ''), null, { timeout: 60000 });
+  await page.click('[data-pcrender-stop]');
+  await page.waitForFunction(() => { const S = window.partcraft.WS.getWorkspace('render')._state; return !S.running && S.last; }, null, { timeout: 30000 });
+  ok(/Turntable stopped after \d+ of 400 frames\. Nothing was saved\./.test(await status()) && !(await page.$('[data-pcrender-card]')), 'Stop in the middle of a GIF: nothing offered');
+  await page.selectOption('[data-pcrender-format]', 'webm');
+
   console.log('\n== All render settings (the shared Render dialog)');
   await page.click('[data-pcrender-all]');
   await page.waitForSelector('dialog.cc-render[open]');

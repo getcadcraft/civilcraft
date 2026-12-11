@@ -284,7 +284,11 @@ export function menubar(E) {
     if (!I()) { part.ready = () => { if (part.el.isConnected) { build(part, true); E.soon(); } }; window.addEventListener('cc-input-ready', part.ready, { once: true }); }   // the registry boots after some layouts mount
     return part;
   }
-  function refresh(part, s) { build(part); part.title.textContent = (s.name || '') + (s.dirty ? ' *' : ''); }
+  function refresh(part, s) {
+    build(part);
+    let node = null; try { const n = !part.el.closest('.blk-tb-dock') && typeof E.A.titleNode === 'function' ? E.A.titleNode(s) : null; node = n && n.nodeType === 1 ? n : null; } catch (e) { node = null; }   // the adapter draws its own title place (SuperCad Studio: project > file > app) or hands null; inside the title bar block's dock this title is hidden and the block's label holds the node (one node, one place)
+    if (node) { if (part.title.firstChild !== node || part.title.childNodes.length !== 1) part.title.replaceChildren(node); } else part.title.textContent = (s.name || '') + (s.dirty ? ' *' : '');
+  }
   function destroy(part) { close(); document.removeEventListener('pointerdown', part.away, true); if (part.ready) window.removeEventListener('cc-input-ready', part.ready); window.removeEventListener('keydown', part.esc, true); }
   return { mount, refresh, destroy, close };
 }

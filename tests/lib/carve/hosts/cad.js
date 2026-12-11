@@ -9,12 +9,16 @@
  *       the drawing as CadCraft's Laser reads it (laser-cad.js drawingInput: lines, arcs, circles, polylines with bulges, ellipses, splines and hatch
  *       loops, blocks expanded, layers that show), in millimetres, arcs flattened to chords no further than 0.01 mm from the arc; `selection` = only
  *       what is selected; `layers` = a Set of layer names or null for all
- *   host.draw(ops, { origin }) → { n } the toolpaths as polylines on layers CARVE-… (one undo step; redrawing replaces them), host.erase(), host.count()
+ *   host.draw(ops, { origin, relief }) → { n } the toolpaths as polylines on layers CARVE-… (one undo step; redrawing replaces them), host.erase(), host.count()
+ *       MW.96: `relief` = { id, record } keeps the lines as that relief: every line carries { v, relief: id } through api.data and the first and last line of each
+ *       operation the whole record; only the lines of that id are replaced. Without `relief`, only the lines that belong to no relief are replaced (and erase() takes only those).
+ *   host.kept() → [{ relief, name, settings, pic, n }]   host.eraseRelief(id) → n lines   host.reliefOfSelection() → id | null
  *   host.units() → millimetres in one drawing unit    host.selectionSize()
  *   host.start(app) → adds the commands CARVE, CARVEDRAW, CARVEGCODE (the panel's actions without the panel)
  */
 import { drawingInput } from '../../laser-cad.js';
 import { flattenBulges } from './lib/geom.js';
+import { cleanKept, markOf } from './lib/kept.js';
 
 export const LAYERS = { 'CARVE-CLEAR': { color: 5, lineweight: 0.25 }, 'CARVE-VCARVE': { color: 1, lineweight: 0.25 }, 'CARVE-ENGRAVE': { color: 2, lineweight: 0.25 }, 'CARVE-ROUGH': { color: 8, lineweight: 0.13 }, 'CARVE-FINISH': { color: 3, lineweight: 0.13 } };
 const LAYER_OF = { clear: 'CARVE-CLEAR', vcarve: 'CARVE-VCARVE', engrave: 'CARVE-ENGRAVE', rough: 'CARVE-ROUGH', finish: 'CARVE-FINISH' };
@@ -22,7 +26,9 @@ const LAYER_OF = { clear: 'CARVE-CLEAR', vcarve: 'CARVE-VCARVE', engrave: 'CARVE
 export function detect(api, { t }) {
   if (!api || !api.doc || typeof api.doc.change !== 'function' || !api.data || typeof api.data.set !== 'function') return null;
   const doc = () => api.doc;
-  const mine = (d) => [...d.model.values()].filter((e) => String(e.layer).startsWith('CARVE-'));   // by layer: it survives undo, redo, DXF and DWG
+  const carve = (d) => [...d.model.values()].filter((e) => String(e.layer).startsWith('CARVE-'));   // by layer: it survives undo, redo, DXF and DWG
+  const reliefOf = (e) => { try { const v = api.data.get(e); return v && typeof v.relief === 'string' ? v.relief : null; } catch { return null; } };
+  const mine = (d) => carve(d).filter((e) => !reliefOf(e));   // MW.96: the lines that belong to no relief
   const per = () => { const d = doc(); const u = d.meta && d.meta.units; const i = { '': 1, inches: 25.4, feet: 304.8, millimeters: 1, centimeters: 10, meters: 1000, yards: 914.4 }; return i[String(u || '')] ?? 1; };
   const host = {
     id: 'cad',
@@ -49,19 +55,31 @@ export function detect(api, { t }) {
       d.change(t('cad.erase.label'), () => { for (const e of mine(d)) { d.remove(e.id); n++; } });
       return n;
     },
-    draw(ops, { origin = [0, 0] } = {}) {
+    kept() { return cleanKept(carve(doc()).map((e) => { try { return api.data.get(e); } catch { return null; } })); },
+    eraseRelief(id) {
+      const d = doc(); let n = 0;
+      d.change(t('cad.erase.label'), () => { for (const e of carve(d)) if (reliefOf(e) === id) { d.remove(e.id); n++; } });
+      return n;
+    },
+    reliefOfSelection() {
+      const d = doc(), have = new Set(host.kept().map((k) => k.relief));
+      for (const id of api.selection ? api.selection() : []) { const e = d.model.get(Number(id)) || d.model.get(id); const r = e && String(e.layer).startsWith('CARVE-') ? reliefOf(e) : null; if (r && have.has(r)) return r; }
+      return null;
+    },
+    draw(ops, { origin = [0, 0], relief = null } = {}) {
       const d = doc(), f = 1 / per();
       for (const [name, l] of Object.entries(LAYERS)) if (!d.layers.has(name)) d.addLayer({ name, ...l });
       let n = 0;
       d.change(t('cad.draw.label'), () => {
-        for (const e of mine(d)) d.remove(e.id);
+        for (const e of relief ? carve(d).filter((x) => reliefOf(x) === relief.id) : mine(d)) d.remove(e.id);
         for (const op of ops) {
           const layer = LAYER_OF[op.id] || 'CARVE-VCARVE';
-          for (const p of op.paths) {
-            if (p.length < 2) continue;
-            const ent = { type: 'poly', layer, closed: false, pts: p.map((q) => ({ x: (q[0] + origin[0]) * f, y: (q[1] + origin[1]) * f })) };
+          const paths = op.paths.filter((p) => p.length >= 2);
+          paths.forEach((p, i) => {
+            let ent = { type: 'poly', layer, closed: false, pts: p.map((q) => ({ x: (q[0] + origin[0]) * f, y: (q[1] + origin[1]) * f })) };
+            if (relief) ent = api.data.set(ent, i === 0 || i === paths.length - 1 ? relief.record : markOf(relief.id));
             d.add(ent); n++;
-          }
+          });
         }
       });
       return { n };

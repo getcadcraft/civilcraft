@@ -36,6 +36,10 @@ It compares the scan with the model as placed in the 3D view. It is not a survey
 
 The cloud is drawn in the 3D view with coarse tiles that refine as you move closer, never more than {{ui:Most points drawn}} at once. If the cloud's own coordinates overlap the model (or drawing), it is drawn where its numbers say, so a registered scan lines up with the design; otherwise it is centered on the model or drawing with its lowest point on the ground. Eye-dome lighting starts off in these apps: tick it to try.
 
+## Which way is up (BimCraft)
+
+A scan written with another axis up (often Y) lies on its side. Under {{ui:Which way is up}} set {{ui:Up in the file}}, use {{ui:Turn 90° left}} or {{ui:Turn 90° right}}, or type an angle or small tilts under {{ui:Angle and tilt}}. The turn is the same one BimCraft's own point cloud bar uses for that file name. Scan to BIM and Compare with model work on the turned scan; Section strip, Classify and Make terrain still read the file's own axes.
+
 ## Clean it
 
 {{ui:Clean}} takes a lasso, a box or a polygon drawn over the 3D view (a vertical prism down to the cloud's middle height: use the Top view when it has to be exact), changes the class of the points inside, deletes them, restores them or crops to them. A noise filter finds stray points. Every step is one undo.

@@ -1,9 +1,9 @@
 ---
 title: Lay out a horizontal alignment
-summary: Draw an alignment by its PIs, set curve radii and the start station, move PIs, and read the curve data and station and offset.
+summary: Draw an alignment by its PIs or make it from a line, set curve radii and the start station, move PIs, and read the curve data and station and offset.
 section: tasks
 order: 40
-keywords: alignment, no solution, curve does not fit, largest radius, smallest radius, minimum radius, design speed, overlap, centerline, pi, horizontal curve, radius, stationing, tangent, create alignment, alignment layout, pc, pt, station offset
+keywords: alignment, alignment from a line, from a polyline, feature line to alignment, compound curve, reverse curve, no solution, curve does not fit, largest radius, smallest radius, minimum radius, design speed, overlap, centerline, pi, horizontal curve, radius, stationing, tangent, create alignment, alignment layout, pc, pt, station offset
 ---
 
 An alignment in CivilCraft is a chain of tangents through points of intersection (PIs), with a circular curve at any interior PI that has a radius. It is stationed from a start station you choose. A project can hold many alignments.
@@ -26,11 +26,37 @@ Finish with {{key:Enter}}. Double-clicking also finishes, but in this build it d
 
 Every interior PI gets a curve of 100 ft (30 m in a meter project), or the largest whole radius that fits in half of each tangent if 100 ft does not fit. Very sharp or straight-through PIs get no curve.
 
+## From a line you already have
+
+When the centerline is already drawn (a feature line, or a line of a DWG or DXF you opened as linework), make the alignment from it instead of clicking the PIs again. This is in the lab.
+
+1. Select the feature line, or select nothing.
+2. Run {{ui:Alignment from a line…}}: **Surface › More**, the **Geometry** tab's Alignments group in the ribbon layouts, or command search (typed ALIGNMENTFROMLINE). With nothing selected, click the line on the plan.
+3. In the dialog set the **Start station**, tick **Reverse direction** to station from the other end, and leave **Keep the original line** ticked unless you want the feature line removed. Removing a feature line also changes any ground it shapes. A line of a drawing layer is always kept.
+4. Press {{ui:Make alignment}}. The new alignment is selected and the status bar says its length and how many curves it has. It is one undo step.
+
+Straight pieces become tangents (pieces in one line are joined), a sharp corner becomes a PI with no radius, and a curve becomes the radius of the PI where its two tangents meet. From then on it is an ordinary alignment: PI table, profile, corridor and offset alignments work as for a drawn one. It does not follow the line afterwards.
+
+If something needs a look, a list of **places to check** opens, in station order, with a **Zoom** button and the distance between the line and the alignment at each:
+
+- a curve that is not tangent to what is next to it (a corner is kept there);
+- two curves with no straight between them (compound or reverse): their two PIs share one tangent point, so a bigger radius at either one needs a PI moved;
+- a line that starts or ends with a curve;
+- a curve of 175° or more, held as several curves of the same radius;
+- anywhere the alignment leaves the line by more than 0.01 ft or m. A joint that turns by 0.1° or less counts as tangent.
+
+A closed line is refused: an alignment has a start and an end. Spirals are not read from a line; add them in the PI table.
+
+:::note
+A drawing layer keeps a curve as short straight pieces, so CivilCraft reads the curve back from them (equal pieces turning equally). A curve that turns 5° or less is a single piece in the layer and arrives as two slight corners: give that PI its radius in the table.
+:::
+
 ## Set radii and coordinates
 
 With the alignment selected, the right panel shows **Alignment**:
 
 1. **Name** and **Start station**. Type a station as `10+00` (feet) or `0+500` (meters), or as a plain number. See [Units, stations and number formats](topic:units-and-stations).
+   A new start station moves everything stationed on the alignment with it, so the road keeps its place: the design profile, the corridors' station ranges and what they hold by station, and the offset alignments that follow it. It is one undo step.
 2. **Length** and **End station** are worked out for you.
 3. The **PIs** table lists each PI's **Easting** and **Northing**, and a **Radius** for each interior PI. Type a new value and press {{key:Enter}}.
    - A radius of 0 makes an angle point with no curve.
@@ -56,8 +82,10 @@ Type a **Design minimum radius** (for example from your design speed) to have ev
 
 ## Move PIs on the plan
 
+The PI table in the alignment's Properties shows every column in the panel: Easting, Northing (with its pick button), Radius, the spiral lengths and the remove button.
+
 1. With {{ui:Select}} active, click the alignment to select it. Square grips appear at its PIs.
-2. Drag a grip. The alignment, its stationing, profile and corridor follow.
+2. Drag a grip. The alignment, its stationing, profile and corridor follow. The grip snaps like a drawing tool does (see [Draw with snaps](topic:draft-with-snaps)); hold {{key:Alt}} to move it freely.
 3. Release. The move is one undo step.
 
 Adding a PI between two existing ones is not available yet: remove the alignment and draw it again, or type new coordinates for the PIs you have.
@@ -81,9 +109,13 @@ On a Mac keyboard, the key labeled **delete** is {{key:Backspace}} to the browse
 ## Next
 
 - [Design a vertical profile](topic:profile).
+## Roadway
+
+Not every alignment is a road: walls, ditches and baselines for grading or utilities are alignments too. Under the alignment's Properties, **Roadway** has the switch **This alignment is a roadway**. Turn it on for a road: the design speed, the design class and **Check against a national standard** then show below it (they stay out of the way on a wall or a ditch). It is off for a new alignment. A project saved before this switch opens with it on for every alignment that already has a design speed, a design class, a national standard or a corridor, so nothing changes in an older project. Turning it off keeps what you typed; a standard is not checked on an alignment that is not a roadway. The railway switch below it works the same way for tracks.
+
 ## Design speed and class
 
-Under the alignment's Properties, **Design speed** (km/h or mph) and **Design class** are kept with the alignment, saved in the project and written to IFC (Pset_RoadDesignCriteriaCommon). They are not checked by themselves: to check an alignment against a national standard, use **Check against a national standard** (next section), or set **Minimum radius** from your own design standard.
+Under the alignment's Properties, once **This alignment is a roadway** is on, **Design speed** (km/h or mph) and **Design class** are kept with the alignment, saved in the project and written to IFC (Pset_RoadDesignCriteriaCommon). They are not checked by themselves: to check an alignment against a national standard, use **Check against a national standard** (next section), or set **Minimum radius** from your own design standard.
 
 ## Spirals
 
@@ -93,7 +125,7 @@ The curve list then reads TS, SC, CS and ST (tangent to spiral, spiral to curve,
 
 ## Check against a national standard
 
-Under the alignment's Properties, **Check against a national standard** lets you choose a standard and one of its categories. CivilCraft then checks the alignment's plan and design profile and lists each finding in Problems and in that block, naming the number and where it is printed (document, edition, page, table or section).
+Under the alignment's Properties (a roadway), **Check against a national standard** lets you choose a standard and one of its categories. CivilCraft then checks the alignment's plan and design profile and lists each finding in Problems and in that block, naming the number and where it is printed (document, edition, page, table or section).
 
 What is checked, where the standard gives a value: a radius under the minimum, a curve below the transition threshold with no transition or one that is too short, the radius ratio and the straight length between successive curves, the maximum grade, and crest and sag curve radii (a radius under the normal radius is a note, under the minimum a warning).
 

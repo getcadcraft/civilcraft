@@ -1,0 +1,142 @@
+#!/usr/bin/env node
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * test-thread-sizes.mjs — 0.14 MW.508: thread sizes of your own (thread-sizes.js, threads.js).
+ *   - a size of your own builds the same geometry as a built-in size with the same numbers (M10 as typed, 1/4-20 as threads
+ *     per inch), Fit to the face finds it, the callout writes the name given, a modelled thread is cut with its pitch;
+ *   - the list round-trips through the file; same names are replaced or kept; a file that is not a list is refused in words;
+ *   - a part carries the sizes its threads use and rebuilds with an empty list; unused sizes are not carried;
+ *   - values that cannot be built are refused with the reason.
+ *   node tools/partcraft-test/test-thread-sizes.mjs [--verbose]    (or runThreadSizeTests() from bin/test-partcraft.mjs)
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO = path.resolve(HERE, '../..');
+const DEV = path.join(REPO, 'public_html/assets/apps/partcraft/dev/');
+
+export async function runThreadSizeTests({ ok, section, M = null }) {
+  const I18N = await import(DEV + 'i18n.js');
+  I18N.init({ locale: 'en', strings: JSON.parse(fs.readFileSync(DEV + 'lang/en.json', 'utf8')) });
+  const F = await import(path.join(HERE, 'fixtures.mjs'));
+  const TH = await import(DEV + 'threads.js'), K = await import(DEV + 'kernel.js'), P = await import(DEV + 'part.js'), S = await import(DEV + 'sketch.js');
+  const TS = await import(DEV + 'thread-sizes.js');
+  if (!M) { const { default: Module } = await import(path.join(REPO, 'public_html/assets/vendor/manifold-3d/current/manifold.js')); M = await Module(); M.setup(); }
+  const near = (a, b, t) => Math.abs(a - b) <= t;
+  const boss = (thread, dia) => {
+    const part = P.newPart('Boss'); const b = F.blockSketch(40, 40);
+    const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: b.sk });
+    const e1 = P.addFeature(part, 'extrude', { sketch: s1.id, depth: 10 });
+    const sk = S.newSketch(); S.addCircle(sk, [20, 20], dia / 2);
+    const s2 = P.addFeature(part, 'sketch', { plane: { kind: 'face', feature: e1.id, face: 'end' }, sketch: sk });
+    P.addFeature(part, 'extrude', { sketch: s2.id, depth: 20 });
+    const r0 = K.regenerate(part, M);
+    const cyl = r0.faces.find((f) => f.type === 'cylinder');
+    const th = P.addFeature(part, 'thread', { faces: [{ name: cyl.name, at: cyl.at }], ...thread });
+    return { part, th, r0 };
+  };
+  const mine = { name: 'Shop 11×1.25', form: 'iso', d: 11, pitch: 1.25, unit: 'mm', starts: 1, note: 'shaft of the jig' };
+
+  section('thread sizes: a size of your own is used like a built-in size');
+  TS.resetSizes();
+  {
+    const r = TS.saveSize(mine);
+    ok(r.ok && TS.getList().length === 1 && TH.THREAD_TABLES.iso['Shop 11×1.25'][0] === 11 && TH.THREAD_TABLES.iso['Shop 11×1.25'][1] === 1.25, 'added to the list and into the iso table');
+    ok(TH.sizeFor('iso', 11, true) === 'Shop 11×1.25', 'Fit to the face picks it for a Ø11 shaft');
+    const b = boss({ form: 'iso', size: 'auto', modelled: true, clearance: 0.1 }, 11);
+    const res = K.regenerate(b.part, M), rec = res.threads.get(b.th.id);
+    ok(res.results.get(b.th.id).status === 'ok' && rec.modelled && near(rec.list[0].pitch, 1.25, 1e-12), 'a modelled thread builds with the pitch 1.25 ' + (res.results.get(b.th.id).message || ''));
+    ok(rec.callout.startsWith('Shop 11×1.25 - 6g') && !/×1\.25×/.test(rec.callout), 'the note reads the name: "' + rec.callout + '"');
+    ok(b.r0.stats.volume - res.stats.volume > 50, 'material was cut');
+    // the same numbers as a built-in size give the same geometry
+    TS.saveSize({ name: 'My M10', form: 'iso', d: 10, pitch: 1.5 });
+    const a = K.regenerate(boss({ form: 'iso', size: 'My M10', modelled: true, clearance: 0.1 }, 10).part, M), c = K.regenerate(boss({ form: 'iso', size: 'M10', modelled: true, clearance: 0.1 }, 10).part, M);
+    ok(near(a.stats.volume, c.stats.volume, 1e-9) && a.stats.triangles === c.stats.triangles, `M10 typed (${a.stats.volume.toFixed(4)}) = built-in M10 (${c.stats.volume.toFixed(4)})`);
+    // inch: threads per inch, converted in one place
+    TS.saveSize({ name: 'My quarter', form: 'unc', d: 0.25 * 25.4, pitch: 20, unit: 'tpi' });
+    const g1 = TH.threadDims('unc', 'My quarter'), g2 = TH.threadDims('unc', '1/4-20 UNC');
+    ok(['d', 'p', 'd1', 'd2', 'depth'].every((k) => near(g1[k], g2[k], 1e-12)) && TS.pitchMm({ unit: 'tpi', pitch: 20 }) === 25.4 / 20, '1/4-20 as threads per inch has the dimensions of the built-in 1/4-20 UNC (1e-12 mm)');
+    ok(TH.sizeFor('unc', 6.35, true) !== null && TH.threadCallout('unc', 'My quarter', { external: true, length: 10 }).startsWith('My quarter - 2A'), 'and its callout reads its name');
+    const cs = TH.profileCorners('unc', 'My quarter'), cb = TH.profileCorners('unc', '1/4-20 UNC');
+    ok(cs.length === cb.length && cs.every((q, i) => near(q[0], cb[i][0], 1e-12) && near(q[1], cb[i][1], 1e-12)), 'its profile equals the built-in profile');
+  }
+
+  section('thread sizes: refused with the reason');
+  {
+    const no = (o) => TS.checkSize({ ...mine, name: 'X', ...o }, ['Taken']);
+    const big = no({ d: 10, pitch: 20 });
+    ok(big.error && /20 mm is not smaller than the diameter 10 mm/.test(big.error), 'pitch 20 on 10 mm: ' + big.error);
+    ok(TS.checkSize({ ...mine, name: 'Y', d: 6.35, pitch: 20, unit: 'tpi', form: 'unc' }).entry?.unit === 'tpi', 'a pitch in threads per inch is accepted')
+    ok(no({ d: 10, pitch: 9, form: 'tr' }).error?.includes('quarter'), 'a depth that leaves no core: ' + no({ d: 10, pitch: 9, form: 'tr' }).error);
+    ok(/lead/.test(no({ d: 10, pitch: 4, starts: 3 }).error || ''), 'lead above the diameter refused');
+    ok(/built-in/.test(no({ name: 'M10' }).error || ''), 'a built-in name is refused');
+    ok(/already/.test(no({ name: 'Taken' }).error || ''), 'a name taken is refused');
+    ok(!!no({ name: '  ' }).error && !!no({ form: 'sq' }).error && !!no({ d: -1 }).error && !!no({ pitch: NaN }).error && !!no({ starts: 99 }).error && !!no({ unit: 'cm' }).error && !!TS.checkSize(null).error, 'empty name, a form with no table, bad numbers, bad unit refused');
+    const before = TS.getList().length;
+    ok(TS.saveSize(mine).error?.includes('already') && TS.getList().length === before, 'the same name twice: refused, list unchanged');
+  }
+
+  section('thread sizes: the file');
+  {
+    const text = TS.listText();
+    const j = JSON.parse(text);
+    ok(j.format === 'partcraft-thread-sizes' && j.version === 1 && j.sizes.length === 3 && j.sizes[0].name === 'Shop 11×1.25', 'one JSON file: format, version, sizes');
+    const r = TS.readListText(text);
+    ok(r.sizes?.length === 3 && JSON.stringify(r.sizes) === JSON.stringify(TS.getList()), 'it round-trips');
+    ok(/not a list/.test(TS.readListText('{"a":1}').error) && /not a list|readable/.test(TS.readListText('nope').error) && /not a list/.test(TS.readListText('[1]').error) && /version/.test(TS.readListText('{"format":"partcraft-thread-sizes","version":9,"sizes":[]}').error), 'files that are not lists are refused in words');
+    ok(/Bad.*cannot be used/.test(TS.readListText(JSON.stringify({ format: 'partcraft-thread-sizes', version: 1, sizes: [{ ...mine, name: 'Bad', pitch: 30 }] })).error), 'a bad size in a file is named');
+    const keep = { ...mine, d: 12, pitch: 1.75 };
+    ok(TS.clashes([keep, { ...mine, name: 'New one' }]).join() === 'Shop 11×1.25', 'the same names are found');
+    let m = TS.mergeSizes([keep, { ...mine, name: 'New one' }], false);
+    ok(m.added === 1 && m.kept === 1 && m.replaced === 0 && TS.getList().find((e) => e.name === mine.name).d === 11 && TS.getList().length === 4, 'keep: one entry stays, the new name is added');
+    m = TS.mergeSizes([keep], true);
+    ok(m.replaced === 1 && TS.getList().find((e) => e.name === mine.name).d === 12 && TS.getList().filter((e) => e.name === mine.name).length === 1, 'replace: the entry takes the file\'s numbers');
+    TS.saveSize(mine, TS.getList().findIndex((e) => e.name === mine.name));
+    // opening the same file again → names clash; keep leaves one entry
+    m = TS.mergeSizes(TS.readListText(text).sizes, false);
+    ok(m.added === 0 && m.kept === 3 && TS.getList().length === 4, 'the same file again: nothing new, all kept');
+  }
+
+  section('thread sizes: with the part');
+  {
+    const b = boss({ form: 'iso', size: 'Shop 11×1.25', modelled: true, clearance: 0.1 }, 11);
+    const used = TS.usedSizes(b.part);
+    ok(used.length === 1 && used[0].name === 'Shop 11×1.25', 'the part carries only the size it uses');
+    const text = P.toJSON(b.part);
+    const j = JSON.parse(text);
+    ok(j.threadSizes?.length === 1 && j.threadSizes[0].pitch === 1.25, 'the part file has threadSizes');
+    const autoPart = boss({ form: 'iso', size: 'auto' }, 11).part;
+    ok(TS.usedSizes(autoPart).length === TS.getList().filter((e) => e.form === 'iso').length && TS.usedSizes(autoPart).some((e) => e.name === 'Shop 11×1.25'), 'a thread on Fit to the face carries the sizes of its form');
+    const plain = JSON.parse(P.toJSON(boss({ form: 'iso', size: 'M10' }, 10).part));
+    ok(plain.threadSizes === undefined, 'a part with built-in sizes has none');
+    const want = K.regenerate(b.part, M).stats.volume;
+    // another computer: an empty list
+    TS.resetSizes();
+    ok(!('Shop 11×1.25' in TH.THREAD_TABLES.iso), 'the list is empty here');
+    const back = P.readPart(text);
+    const rb = K.regenerate(back, M), tid = back.features.find((f) => f.type === 'thread').id;
+    ok(rb.results.get(tid).status === 'ok' && near(rb.stats.volume, want, 1e-9) && TH.USER_SIZES.get('Shop 11×1.25').where === 'part', 'it opens and rebuilds with the same volume; the size shows as kept in the part');
+    ok(TS.getList().length === 0, 'and the list is untouched');
+    ok(JSON.parse(P.toJSON(back)).threadSizes?.[0].name === 'Shop 11×1.25', 'saving it again keeps the size');
+    // a damaged carried list
+    const bad = JSON.parse(text); bad.threadSizes[0].pitch = 40;
+    let msg = ''; try { P.readPart(JSON.stringify(bad)); } catch (e) { msg = e.message; }
+    ok(/cannot be used/.test(msg), 'a damaged carried size is refused in words: ' + msg);
+    const missing = JSON.parse(text); delete missing.threadSizes; TS.resetSizes();
+    msg = ''; try { P.readPart(JSON.stringify(missing)); } catch (e) { msg = e.message; }
+    ok(msg.length > 0, 'without the carried size the thread size is unknown (refused): ' + msg);
+  }
+  TS.resetSizes();
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const VERBOSE = process.argv.includes('--verbose');
+  let pass = 0, fail = 0;
+  const ok = (c, m) => { if (c) { pass++; if (VERBOSE) console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } };
+  const section = (t) => console.log('\n== ' + t);
+  await runThreadSizeTests({ ok, section });
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+}

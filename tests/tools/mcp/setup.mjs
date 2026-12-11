@@ -14,10 +14,24 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { spawnSync } from 'node:child_process';
 import { CLIENTS, byId, detect, plan, apply, remove, card, entryIn, TEST_PROMPT } from './clients.mjs';
+import { connectFile } from './bridge.mjs';
+
+/** FX.850: where a packaged (MSIX) Claude Desktop keeps its settings, best first. Studio's connect.rs `packaged_claude` is the same rule. */
+export function packagedClaude(local, appdata, join = path.join) {
+  const isDir = (d) => { try { return fs.statSync(d).isDirectory(); } catch { return false; } };
+  const families = (d) => { try { return fs.readdirSync(d).filter((n) => /^claude_[a-z0-9]+$/i.test(n) && n.length <= 80 && isDir(join(d, n))).sort(); } catch { return []; } };
+  const data = join(local, 'Claude-Data');
+  const dirs = families(data).map((n) => join(data, n));
+  if (dirs.length || isDir(join(appdata, 'Claude'))) return dirs;
+  return families(join(local, 'Packages')).map((n) => join(local, 'Packages', n, 'LocalCache', 'Roaming', 'Claude'));
+}
 
 export function nodeEnv(env = process.env) {
   const home = os.homedir();
-  return { platform: process.platform, home, appdata: env.APPDATA || path.join(home, 'AppData', 'Roaming'), xdgConfig: env.XDG_CONFIG_HOME || path.join(home, '.config'), now: () => Date.now() };
+  const appdata = env.APPDATA || path.join(home, 'AppData', 'Roaming');
+  const packaged = process.platform === 'win32' ? packagedClaude(env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), appdata) : [];
+  return { platform: process.platform, home, appdata, xdgConfig: env.XDG_CONFIG_HOME || path.join(home, '.config'), now: () => Date.now(),
+    ...(packaged.length ? { packagedClaude: packaged, connectFile: { path: connectFile(env) } } : {}) };
 }
 
 export function nodeIo(env = process.env) {

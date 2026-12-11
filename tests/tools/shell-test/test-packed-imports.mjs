@@ -84,7 +84,7 @@ const packers = {
   'devshell/edition.php (browser edition + Studio suite)': listOf('devshell/edition.php', '// 2. The shared shell.', 'as $f)'),
   'devshell/pack.php (contributor dev shell)': listOf('devshell/pack.php', '$files = [', '];'),
 };
-const engines = fs.existsSync(path.join(PUB, 'assets/js/engines'));   // the Engines panel's files are copied as a tree (see edition.php)
+const engines = fs.existsSync(path.join(PUB, 'assets/scripts/engines'));   // the Engines panel's files are copied as a tree (see edition.php)
 const edTxt = fs.readFileSync(path.join(ROOT, 'devshell/edition.php'), 'utf8');
 const treeCopied = (u) => /\/assets\/js\/engines\//.test(u) && engines && /assets\/js\/engines/.test(edTxt);
 

@@ -22,13 +22,13 @@ const SUN_STORE = 'civilcraft.sun';
 export function mountDrive({ bar, stage, view, project, getData, rebuild, say }) {
   const P = () => project(), U = () => (P().state.units === 'm' ? 'm' : 'ft');
   // ---------------------------------------------------------------- drive
-  const driveBtn = el('button', { type: 'button', className: 'cv-toggle', 'data-3d-drive': '', 'aria-pressed': 'false', title: t('dv.title') }, t('dv.btn'));
+  const driveBtn = el('button', { type: 'button', className: 'btn-line btn-xs-cc cv-toggle', 'data-3d-drive': '', 'aria-pressed': 'false', title: t('dv.title') }, t('dv.btn'));
   const alSel = el('select', { className: 'cv-select cv3-sel', 'data-dv-al': '', 'aria-label': t('dv.al') });
-  const play = el('button', { type: 'button', className: 'cv-toggle', 'data-dv-play': '', 'aria-pressed': 'false' }, t('dv.play'));
+  const play = el('button', { type: 'button', className: 'btn-line btn-xs-cc cv-toggle', 'data-dv-play': '', 'aria-pressed': 'false' }, t('dv.play'));
   const slider = el('input', { type: 'range', className: 'cv3-range', 'data-dv-sta': '', min: '0', max: '1', step: 'any', value: '0', 'aria-label': t('dv.sta') });
   const staOut = el('output', { className: 'cv3-sta', 'data-dv-out': '' });
   const speed = el('select', { className: 'cv-select cv3-sel', 'data-dv-speed': '', 'aria-label': t('dv.speed') });
-  const stop = el('button', { type: 'button', className: 'cv-toggle', 'data-dv-stop': '' }, t('dv.stop'));
+  const stop = el('button', { type: 'button', className: 'btn-line btn-xs-cc btn-danger cv-toggle', 'data-dv-stop': '' }, t('dv.stop'));
   const panel = el('div', { className: 'cv3-drive', 'data-dv-panel': '', hidden: true, role: 'group', 'aria-label': t('dv.panel') }, alSel, play, slider, staOut, speed, stop);
   stage.append(panel);
   let drive = null;   // { a, al, elev, sta, playing, saved, last }
@@ -119,7 +119,7 @@ export function mountDrive({ bar, stage, view, project, getData, rebuild, say })
   const readout = el('p', { className: 'cv3-sunout', 'data-sun-out': '', 'aria-live': 'polite' });
   const lbl = (x, text) => el('label', {}, text, ' ', x);
   const sunMenu = el('details', { className: 'cv-menu cv3-menu', 'data-sun-menu': '' },
-    el('summary', { className: 'cv-toggle', title: t('sun.title') }, t('sun.btn')),
+    el('summary', { className: 'btn-line btn-xs-cc cv-toggle', title: t('sun.title') }, t('sun.btn')),
     el('div', { className: 'cv-menu-list cv3-sun' },
       el('label', {}, sunOn, ' ', t('sun.on')), el('label', {}, shadows, ' ', t('sun.shadows')),
       lbl(date, t('sun.date')), el('div', { className: 'cv-row' }, lbl(time, t('sun.time')), lbl(utc, t('sun.utc'))),
@@ -127,8 +127,8 @@ export function mountDrive({ bar, stage, view, project, getData, rebuild, say })
       readout, el('p', { className: 'cv-note' }, t('sun.note')),
       // the boxes apply as they change; Apply also takes a latitude still being typed, then closes. Close just closes.
       el('div', { className: 'cv-row cv3-sun-actions' },
-        el('button', { type: 'button', className: 'cv-toggle', 'data-sun-close': '', onclick: () => { sunMenu.open = false; } }, t('sun.close')),
-        el('button', { type: 'button', className: 'cv-toggle cv3-sun-apply', 'data-sun-apply': '', onclick: () => { applySun(); sunMenu.open = false; } }, t('sun.apply')))));
+        el('button', { type: 'button', className: 'btn-line btn-xs-cc cv-toggle', 'data-sun-close': '', onclick: () => { sunMenu.open = false; } }, t('sun.close')),
+        el('button', { type: 'button', className: 'btn-plot btn-xs-cc cv-toggle cv3-sun-apply', 'data-sun-apply': '', onclick: () => { applySun(); sunMenu.open = false; } }, t('sun.apply')))));
   const sep = bar.querySelector('.cv3-sep');
   if (sep) sep.before(driveBtn, sunMenu); else bar.append(driveBtn, sunMenu);
   document.addEventListener('click', (e) => { if (sunMenu.open && !sunMenu.contains(e.target)) sunMenu.open = false; });

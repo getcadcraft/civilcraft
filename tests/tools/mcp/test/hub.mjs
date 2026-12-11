@@ -17,7 +17,7 @@ if (!fs.existsSync(CHANNEL_JS)) { console.log('hub: skipped (no ' + CHANNEL_JS +
 let pass = 0, fail = 0;
 const ok = (c, m, x) => { if (c) pass++; else { fail++; console.log('  FAIL ' + m, x === undefined ? '' : JSON.stringify(x).slice(0, 500)); } };
 const { openChannel } = await import(pathToFileURL(CHANNEL_JS).href);
-const H = await import(pathToFileURL(path.join(ROOT, 'public_html/assets/js/host.js')).href);
+const H = await import(pathToFileURL(path.join(ROOT, 'public_html/assets/scripts/host.js')).href);
 const { createLiveServer } = await import(pathToFileURL(path.join(ROOT, 'tools/mcp/live-server.mjs')).href);
 
 const obj = (p = {}, req = []) => ({ type: 'object', properties: p, required: req, additionalProperties: false });
@@ -128,5 +128,42 @@ ok(relay.clients().some((c) => c.name === 'legacy-app'), 'and is listed by the n
 
 await srv.close();
 relay.close();
+// ---- FX.898: a window that is gone without `bye` (a destroyed web view), or that says nothing, never holds tools/list up
+{
+  const H = await import(new URL('../../../public_html/assets/scripts/host.js', import.meta.url).href);
+  const { openChannel } = await import(new URL('file://' + CHANNEL_JS).href);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let kill = null;
+  class Killable extends BroadcastChannel { constructor(n) { super(n); kill = () => this.close(); } }
+  const hubCh = openChannel({ app: 'studio', id: 'main', storage: null });
+  const r2 = H.createControlRelay({ channel: hubCh, listWait: 150, listTotal: 400 });
+  const appWin = (id, tool, o = {}) => {
+    const ch = openChannel({ app: 'markupcraft', id, storage: null, ...o });
+    const host = H.createHost({ app: 'markupcraft', window: null, document: null, indexedDB: null, desktop: null });
+    host.control.tool({ name: tool, group: 'read', title: tool, description: tool + '.', run: async () => ({ from: id }) });
+    host.control.configure({ enabled: true, groups: ['read'], title: 'MarkupCraft', channel: ch, document: () => id + '.pdf' });
+    return ch;
+  };
+  const first = appWin('app-markupcraft-1', 'hello_first');
+  await wait(100);
+  const second = appWin('app-markupcraft-2', 'hello_second', { BC: Killable });
+  await wait(100);
+  // the second window was used last, then destroyed with nothing said
+  second.post('control.status', { app: 'markupcraft', title: 'MarkupCraft', enabled: true, groups: ['read'], tools: 1, rev: 'x', focusedAt: Date.now(), connected: 0, document: 'b.pdf' });
+  await wait(100);
+  kill();
+  const names = async () => (await r2.handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, { id: 'fx898' })).result.tools.map((t) => t.name);
+  let t0 = Date.now(), got = await names();
+  ok(got.includes('markup_hello_first') && Date.now() - t0 < 600, 'a dead window used last: tools/list is answered from the next window, within the short wait', { got, ms: Date.now() - t0 });
+  t0 = Date.now(); got = await names();
+  ok(got.includes('markup_hello_first') && Date.now() - t0 < 140, 'the next list does not wait for it again', Date.now() - t0);
+  const wl = await r2.handle({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'studio_windows_list', arguments: {} } }, { id: 'fx898' });
+  ok(wl.result.structuredContent.windows.find((w) => w.studioLabel === 'app-markupcraft-2').answering === false, 'studio_windows_list says which window gave no answer', wl.result.structuredContent);
+  ok(r2.drop('app-markupcraft-2') && !r2.windows().some((w) => w.window === 'app-markupcraft-2') && r2.windows().some((w) => w.window === 'app-markupcraft-1') && !r2.drop('app-markupcraft-2'), 'the shell says it closed: the relay forgets it');
+  const call = await r2.handle({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'markup_hello_first', arguments: {} } }, { id: 'fx898' });
+  ok(call.result && call.result.structuredContent.from === 'app-markupcraft-1', 'a call goes to the window that is there', call);
+  r2.close(); first.close(); hubCh.close();
+}
+
 console.log(`\nhub: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

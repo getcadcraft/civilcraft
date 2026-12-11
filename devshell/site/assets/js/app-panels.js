@@ -138,6 +138,7 @@
       if (typeof q.w === 'number') st.docks[d].w = clamp(q.w, MIN_W, MAX_W);
       if (typeof q.h === 'number') st.docks[d].h = clamp(q.h, MIN_H, 60);
       if (typeof q.split === 'number') st.docks[d].split = clamp(q.split, 0.15, 0.85);
+      if (typeof q.tab === 'number' && isFinite(q.tab)) st.docks[d].tab = clamp(q.tab, 0, 200);   // the edge tabs dragged along their edge (rem)
       if (Array.isArray(q.sizes) && q.sizes.length >= 2 && q.sizes.length <= 12 && q.sizes.every(function (v) { return typeof v === 'number' && isFinite(v) && v > 0; })) st.docks[d].sizes = q.sizes.slice();
     });
     // Window places per window number (1.6); "win" is the one-window layout of 0.3/0.4 part 1 = window 1.
@@ -154,7 +155,7 @@
   }
   function isDefault(st) {
     return panels.every(function (p) { return st.p[p.id].dock === p.id && !st.p[p.id].hidden && !st.p[p.id].pinned && !st.p[p.id].tabs; }) &&
-      DOCKS.every(function (d) { return st.docks[d].w == null && st.docks[d].h == null && st.docks[d].split == null && st.docks[d].sizes == null; }) &&
+      DOCKS.every(function (d) { return st.docks[d].w == null && st.docks[d].h == null && st.docks[d].split == null && st.docks[d].sizes == null && st.docks[d].tab == null; }) &&
       Object.keys(st.wins).every(function (n) { return !st.wins[n].x && !st.wins[n].screen; });
   }
   function save() {
@@ -341,7 +342,10 @@
     clearInline();
     setManagedFlag(true);
 
-    var L = inDock('left'), R = inDock('right'), B = inDock('bottom');
+    // A panel the app has stepped aside (`ws-hide`: CivilCraft's and DetailCraft's right panel while Properties sit in the left one) takes no column:
+    // the drawing has that room (owner 2026-12-10: "if there is no panel on the right side -- canvas should be there -- not blank space").
+    var onScreen = function (arr) { return arr.filter(function (p) { return !p.el.classList.contains('ws-hide'); }); };
+    var L = onScreen(inDock('left')), R = onScreen(inDock('right')), B = onScreen(inDock('bottom'));
     var rows = pl.rows.slice(), m = pl.matrix.map(function (r) { return r.slice(); });
     var bodyRows = pl.body.slice();
     var at = -1;
@@ -1051,7 +1055,7 @@
         if (S.p[p.id].hidden) { setHidden(p, false, true); return; }
         openPinned(p);   // a hover already opened it: a click keeps it open (Esc or leaving closes)
       });
-      b.addEventListener('pointerenter', function (e) { if (S.p[p.id].pinned && e.pointerType === 'mouse') openPinned(p); });
+      b.addEventListener('pointerenter', function (e) { if (S.p[p.id].pinned && e.pointerType === 'mouse' && !tabDragging && !e.buttons) openPinned(p); });
       b.addEventListener('pointerleave', function () { if (S.p[p.id].pinned) leavePinned(p); });
       b.addEventListener('focus', function () { if (S.p[p.id].pinned && !quietFocus) openPinned(p); });
       b.addEventListener('keydown', function (e) {
@@ -1070,13 +1074,82 @@
       b.setAttribute('data-shell-dock', side);
       b.setAttribute('role', 'toolbar');
       b.setAttribute('aria-label', T('shell.panels.tabs.aria', { where: where(side) }));
+      tabDrag(b, side);
       main.appendChild(b);
     }
     return b;
   }
+  /**
+   * The edge tabs can be dragged along their edge (up and down on a side, along the bottom), so they need not sit over what is at the
+   * top of the drawing (the sheet tabs). A press that moves more than a few pixels drags; a press that does not stays a click. The
+   * place is kept per side (docks[side].tab, rem from the start of the band) with the rest of the layout; Alt+arrows move it too.
+   */
+  var tabDragging = false;
+  function tabPlace(b, side, bd) {
+    var along = side === 'bottom', len = along ? main.clientWidth / remPx() : bd.h;
+    var size = (along ? b.offsetWidth : b.offsetHeight) / remPx();
+    var off = clamp(S.docks[side].tab || 0, 0, Math.max(0, len - size));
+    if (along) b.style.left = off + 'rem'; else b.style.top = (bd.top + off) + 'rem';
+    return off;
+  }
+  function tabMove(b, side, off) {
+    if (off <= 0.01) delete S.docks[side].tab; else S.docks[side].tab = Math.round(off * 100) / 100;
+    var bd = managed ? band() : null;
+    if (bd) S.docks[side].tab = tabPlace(b, side, bd) || undefined;
+    if (!S.docks[side].tab) delete S.docks[side].tab;
+  }
+  function tabDrag(b, side) {
+    var start = null, eatClick = 0;
+    function move(e) {
+      if (!start || e.pointerId !== start.id) return;
+      var d = side === 'bottom' ? e.clientX - start.x : e.clientY - start.y;
+      if (!start.moved) {
+        if (Math.abs(d) < 5) return;
+        start.moved = true; tabDragging = true;
+        if (openPin) closePin(openPin);
+        body.classList.add('shell-panel-dragging');
+      }
+      e.preventDefault();
+      tabMove(b, side, start.off + d / remPx());
+    }
+    function end(e) {
+      if (!start || e.pointerId !== start.id) return;
+      var moved = start.moved;
+      start = null;
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerup', end, true);
+      window.removeEventListener('pointercancel', end, true);
+      if (!moved) return;
+      tabDragging = false;
+      body.classList.remove('shell-panel-dragging');
+      eatClick = Date.now() + 400;   // the click that ends a drag is no click
+      save();
+    }
+    b.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 || !e.target.closest('.shell-pintab')) return;
+      start = { x: e.clientX, y: e.clientY, off: S.docks[side].tab || 0, id: e.pointerId, moved: false };
+      window.addEventListener('pointermove', move, true);
+      window.addEventListener('pointerup', end, true);
+      window.addEventListener('pointercancel', end, true);
+    });
+    b.addEventListener('click', function (e) { if (Date.now() < eatClick) { eatClick = 0; e.preventDefault(); e.stopPropagation(); } }, true);
+    b.addEventListener('keydown', function (e) {   // Alt+arrows: the same move from the keyboard
+      var k = e.key, step = side === 'bottom' ? (k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0) : (k === 'ArrowUp' ? -1 : k === 'ArrowDown' ? 1 : 0);
+      if (!e.altKey || !step) return;
+      e.preventDefault(); e.stopPropagation();
+      tabMove(b, side, (S.docks[side].tab || 0) + step); save();
+    });
+  }
   /** Classes, geometry and tabs for hidden and pinned panels. Runs after every layout. */
   function visibility() {
     var phone = FIT && root.classList.contains('cc-phone');
+    // The classes first, then the band: a panel just pinned or hidden is still in the grid's flow until it has them, and measured
+    // so it adds an implicit row that throws the band off (a pinned panel then slid out 0 rem tall until the next layout)
+    panels.forEach(function (p) {
+      var st = S.p[p.id], here = p.el.ownerDocument === document, hid = here && !phone && !!st.hidden;
+      p.el.classList.toggle('shell-hidden', hid);
+      p.el.classList.toggle('shell-pinned', here && !phone && managed && !hid && !!st.pinned && DOCKS.indexOf(st.dock) !== -1);
+    });
     var bd = managed ? band() : null;
     var seen = {};
     panels.forEach(function (p) {
@@ -1125,13 +1198,20 @@
       if (p.closeBtn) p.closeBtn.hidden = !here;
     });
     tabStrip();
+    var gaps = {};
     Object.keys(tabBoxes).forEach(function (side) {
       var b = tabBoxes[side];
       b.hidden = !seen[side];
       if (seen[side] && bd) {
         b.style.top = side === 'bottom' ? (bd.top + bd.h) + 'rem' : bd.top + 'rem';
         b.style.setProperty('--shell-band-h', bd.h + 'rem');
+        tabPlace(b, side, bd);   // where it was dragged to along its edge
+        if (side !== 'bottom') gaps[side] = b.offsetWidth / remPx();
       }
+    });
+    panels.forEach(function (p) {   // a pinned side panel slides out beside its edge tabs, as AutoCAD's: the tabs stay in reach (and draggable)
+      var g = p.el.classList.contains('shell-pinned') && gaps[p.el.getAttribute('data-shell-dock')];
+      if (g) p.el.style.setProperty('--shell-tab-gap', g + 'rem'); else p.el.style.removeProperty('--shell-tab-gap');
     });
   }
   // A pinned panel slides back when the pointer and focus have left it.
@@ -1765,6 +1845,10 @@
     // Some apps rebuild a panel's contents; keep the grip first.
     p.mo = new MutationObserver(function () { if (p.grip && p.el.firstElementChild !== p.grip) ensureGrip(p); });
     p.mo.observe(p.el, { childList: true });
+    // ...and when the app steps a panel aside or brings it back, the columns follow (see layoutGrid).
+    var wasAside = p.el.classList.contains('ws-hide');
+    new MutationObserver(function () { var now = p.el.classList.contains('ws-hide'); if (now === wasAside) return; wasAside = now; if (managed) requestAnimationFrame(layout); })
+      .observe(p.el, { attributes: true, attributeFilter: ['class'] });
   });
   layout();
   if (panels.some(function (p) { return S.p[p.id].dock === 'window'; })) {

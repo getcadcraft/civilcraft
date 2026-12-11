@@ -7,9 +7,9 @@
  *
  * No `crypto.subtle`: a page Studio serves over plain http:// on the LAN is not a secure context. Everything comes from
  * the noble libraries (MIT), which a build maps in its manifest's import map:
- *   "@noble/curves/":  "/assets/vendor/noble-curves/current/",
- *   "@noble/hashes/":  "/assets/vendor/noble-hashes/current/",
- *   "@noble/ciphers/": "/assets/vendor/noble-ciphers/current/"
+ *   "@noble/curves/":  "/assets/vendor/noble-curves/2.4.0/",
+ *   "@noble/hashes/":  "/assets/vendor/noble-hashes/2.4.0/",
+ *   "@noble/ciphers/": "/assets/vendor/noble-ciphers/2.4.0/"
  * Randomness is `crypto.getRandomValues` (allowed outside secure contexts).
  *
  * Handshake (joiner = SPAKE2 side A, host = side B, the RustCrypto `spake2` crate's Ed25519 scheme byte for byte):

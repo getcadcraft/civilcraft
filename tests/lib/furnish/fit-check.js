@@ -11,6 +11,7 @@
  *       The frame of a piece is furnish.js's: x across (centred), y from the front (0) to the back (d); a family furnish.js does not know is
  *       centred on (x, y) with its front along rot.
  *   willItFit(room, existing, { w, d, h, family?, kind? }, opts) → { ok, place, rows, miss, passesDoor, tried }
+ *   willItFitSteps(…same…) the same search as a generator: yields before each place it measures, returns the answer (the page runs it in slices)
  *   passesDoor({ w, d, h }, { w, h }) → { ok, how: 'upright' | 'on its side' | null, … }
  *   fitProblems(result, { id, label, t }) → [problem]  the shared Problems shape, severity note
  */
@@ -139,7 +140,31 @@ function canPass(g, dObst, start, goal, width) {
   return false;
 }
 
-export function checkFit(roomIn, piecesIn, { doors = [], windows = [], walk = WALK, clearances = null, bisect = true, only = null } = {}) {
+/** How far the room's cells are from one rectangle, only inside the rectangle's box grown by `cap` (a cell further off is more than `cap` away
+ *  and reads as Infinity: the way check only asks whether a cell is at least half a path width off, which is never more than `cap`).
+ *  The same rectangle gives the same field, so one made for a piece that stays put is kept in `cache.fields`. */
+function fieldOf(g, rect, cache, keep = true) {
+  const key = rect.join(';');
+  let f = cache.fields.get(key);
+  if (f) return f;
+  const xs = rect.map((q) => q[0]), ys = rect.map((q) => q[1]), cap = cache.cap;
+  const i0 = Math.max(0, Math.floor((Math.min(...xs) - cap - g.x0) / g.cell)), i1 = Math.min(g.nx - 1, Math.floor((Math.max(...xs) + cap - g.x0) / g.cell));
+  const j0 = Math.max(0, Math.floor((Math.min(...ys) - cap - g.y0) / g.cell)), j1 = Math.min(g.ny - 1, Math.floor((Math.max(...ys) + cap - g.y0) / g.cell));
+  const w = Math.max(0, i1 - i0 + 1), data = new Float32Array(w * Math.max(0, j1 - j0 + 1)).fill(Infinity);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const k = j * g.nx + i; if (!g.inRoom[k]) continue;
+    data[(j - j0) * w + (i - i0)] = pointToRect([g.x0 + (i + 0.5) * g.cell, g.y0 + (j + 0.5) * g.cell], rect);
+  }
+  f = { i0, i1, j0, j1, w, data };
+  if (keep) cache.fields.set(key, f);
+  return f;
+}
+/** dObst[k] = min(dObst[k], field) over the field's box. */
+function mergeField(g, dObst, f) {
+  for (let j = f.j0; j <= f.j1; j++) for (let i = f.i0, k = j * g.nx + i, o = (j - f.j0) * f.w; i <= f.i1; i++, k++, o++) if (f.data[o] < dObst[k]) dObst[k] = f.data[o];
+}
+
+export function checkFit(roomIn, piecesIn, { doors = [], windows = [], walk = WALK, clearances = null, bisect = true, only = null, noWay = false, cache = null } = {}) {
   const rows = [];
   if (!roomIn?.poly || roomIn.poly.length < 3) return { rows, ok: false, walk, reason: 'noroom' };
   const room = anticlockwise(roomIn), edges = roomEdges(room.poly);
@@ -149,7 +174,8 @@ export function checkFit(roomIn, piecesIn, { doors = [], windows = [], walk = WA
   const want = (p) => only === null || only === p.id;
   const tucked = (p, q) => PIECES[q.family]?.at === 'tuck' && PIECES[q.family].to === p.family;   // q is p's own chair
   const push = (p, check, need, got, ok, extra = {}) => rows.push({ id: p.id, check, need, got, ok, at: centre(rects.get(p.id)).map(r0), zone: null, ...extra });
-  let grid = null;
+  cache ||= { grid: null, fields: new Map(), base: new Map(), stable: null, scratch: null, cap: 0 };   // willItFit passes one cache for all its candidates: the room grid and the distance fields of the pieces that stay put are made once
+  cache.cap = Math.max(cache.cap || 0, (bisect ? 3000 : walk) / 2 + 100);   // far enough for every width the path check asks for
   for (const p of pieces) {
     if (!want(p)) continue;
     const rect = rects.get(p.id);
@@ -182,20 +208,29 @@ export function checkFit(roomIn, piecesIn, { doors = [], windows = [], walk = WA
       push(p, 'window', 0, worst.k < 0 ? 0 : r0(worst.dep), worst.k < 0, { window: worst.k < 0 ? 1 : worst.k + 1, zone: worst.k < 0 ? wz[0].rect : wz[worst.k].rect });
     }
     // way from a door to the front of the piece
-    if (doors.length && need > 0) {
-      grid ||= wayGrid(room, dz);
+    if (doors.length && need > 0 && !noWay) {
+      const grid = (cache.grid ||= wayGrid(room, dz));
       const keep = pieces.filter((q) => q !== p && !tucked(p, q));
-      const dObst = new Float32Array(grid.nx * grid.ny);
-      const rs = keep.map((q) => rects.get(q.id));
-      for (let j = 0; j < grid.ny; j++) for (let i = 0; i < grid.nx; i++) {
-        const k = j * grid.nx + i; if (!grid.inRoom[k]) continue;
-        const c = [grid.x0 + (i + 0.5) * grid.cell, grid.y0 + (j + 0.5) * grid.cell];
-        let m = Infinity; for (const r of rs) { const v = pointToRect(c, r); if (v < m) m = v; }
-        dObst[k] = m;
+      // the obstacles that stay put (cache.stable: the pieces already in the room) are merged once per piece; only the piece being tried is merged each time
+      const keyOf = (q) => rects.get(q.id).join(';'), stay = keep.filter((q) => cache.stable?.has(keyOf(q))), moving = keep.filter((q) => !stay.includes(q));
+      const bkey = stay.map(keyOf).join('|') + '#' + cache.cap;
+      let base = cache.base.get(bkey);
+      if (!base) {
+        base = new Float32Array(grid.nx * grid.ny).fill(Infinity);
+        for (const q of stay) mergeField(grid, base, fieldOf(grid, rects.get(q.id), cache));
+        for (let k = 0; k < base.length; k++) if (!grid.inRoom[k]) base[k] = 0;
+        if (cache.stable) cache.base.set(bkey, base);
+      }
+      let dObst = base;
+      if (moving.length) {
+        dObst = (cache.scratch ||= new Float32Array(base.length)); dObst.set(base);
+        for (const q of moving) mergeField(grid, dObst, fieldOf(grid, rects.get(q.id), cache, false));
       }
       const { f, at } = frontOf(p, rect), goal = [at[0] + f[0] * Math.min(need, 300) / 2, at[1] + f[1] * Math.min(need, 300) / 2];
       let best = { w: -1, k: 0 };
-      doors.forEach((d, k) => {
+      for (let k = 0; k < doors.length; k++) {
+        if (!bisect && best.w >= walk) break;   // without the width search a door gives walk or 0: no later door can beat one that gave walk
+        const d = doors[k];
         const e = edges.find((x) => distToSegment([d.x, d.y], x.a, x.b) < 400) || edges[0];
         // the door's middle is in the wall: step inward cell by cell (up to 600 mm) until the first cell inside the room
         let start = [d.x, d.y];
@@ -209,7 +244,7 @@ export function checkFit(roomIn, piecesIn, { doors = [], windows = [], walk = WA
           if (!bisect) w = 0; else { while (hi - lo > 10) { const m = (lo + hi) / 2; if (canPass(grid, dObst, start, goal, m)) lo = m; else hi = m; } w = lo; }
         }
         if (w > best.w) best = { w, k };
-      });
+      }
       const gotW = Math.round(best.w / 10) * 10;
       push(p, 'way', walk, gotW, best.w >= walk, { door: best.k + 1 });
     }
@@ -231,7 +266,14 @@ export function passesDoor({ w, d, h }, door = {}) {
   return { ok: false, how: null, w: W, h: H, over: r0(least) };
 }
 
-export function willItFit(roomIn, existing, { w, d, h, family = null, kind = null } = {}, opts = {}) {
+export function willItFit(roomIn, existing, piece = {}, opts = {}) {
+  const g = willItFitSteps(roomIn, existing, piece, opts);
+  for (let r = g.next(); ; r = g.next()) if (r.done) return r.value;
+}
+
+/** willItFit as a generator: it yields the number of places tried so far before it measures each one, and returns the answer. A page runs it
+ *  a slice at a time (so the busy card can show and the button can be locked while it works); willItFit runs it straight through. */
+export function* willItFitSteps(roomIn, existing, { w, d, h, family = null, kind = null } = {}, opts = {}) {
   if (!roomIn?.poly || roomIn.poly.length < 3) return { ok: false, reason: 'noroom', rows: [], tried: 0 };
   const room = anticlockwise(roomIn), edges = roomEdges(room.poly);
   const fam = family || 'generic';
@@ -241,9 +283,21 @@ export function willItFit(roomIn, existing, { w, d, h, family = null, kind = nul
   const probe = { id: 'new', family: fam, kind, w, d, h, x: 0, y: 0, rot: 0 };
   const known = !!PIECES[fam];
   const side = known ? PIECES[fam].side || 0 : 0, step = 100;
-  const old = checkFit(room, existing, { ...opts, bisect: false });
+  const cache = { grid: null, fields: new Map(), base: new Map(), stable: new Set(existing.map((q) => pieceRect({ ...q, rot: q.rot || 0 }).join(';'))), scratch: null, cap: 0 };   // the room grid and the distance fields of the pieces already placed are made once for all the places tried
+  const old = checkFit(room, existing, { ...opts, bisect: false, cache });
   const brokenBefore = new Set(old.rows.filter((r) => !r.ok).map((r) => r.id + ':' + r.check + ':' + (r.other || '')));
+  // A place is tried cheaply first (the new piece's own inside / front / door / window rows). One that fails there is a failed place whatever
+  // the way rows say, so its full measurement waits: it is only needed to name the nearest miss when no place works.
+  const cands = [];
   let best = null, tried = 0;
+  const measure = (c) => {
+    const res = checkFit(room, [...existing, c.piece], { ...opts, bisect: false, cache });
+    // rows of the new piece, and what the new piece breaks in the others (a front or a way that was fine)
+    const rows = res.rows.filter((r) => r.id === 'new' || (!r.ok && !brokenBefore.has(r.id + ':' + r.check + ':' + (r.other || '')) && r.other !== 'new' && r.check !== 'overlap'));
+    const failed = rows.filter((r) => !r.ok);
+    return { rows, failed, score: sum(rows), place: c.place };
+  };
+  const consider = (c, m) => { if (!best || m.score < best.score || (m.score === best.score && c.idx < best.idx)) best = { ...m, idx: c.idx, miss: m.failed.sort((a, b) => (b.need > 0 ? (b.need - b.got) / b.need : 1) - (a.need > 0 ? (a.need - a.got) / a.need : 1))[0] }; };
   for (const e of edges) {
     const rot = (Math.atan2(e.n[0], -e.n[1]) * 180) / Math.PI;
     if (e.l < w + 2 * side - 1) continue;
@@ -252,16 +306,18 @@ export function willItFit(roomIn, existing, { w, d, h, family = null, kind = nul
       const x = e.a[0] + e.dir[0] * t + e.n[0] * d, y = e.a[1] + e.dir[1] * t + e.n[1] * d;   // origin = the front of the piece, its back on the wall
       // an unknown family is centred: put its centre half a depth from the wall
       const piece = known ? { ...probe, x, y, rot } : { ...probe, x: e.a[0] + e.dir[0] * t + e.n[0] * d / 2, y: e.a[1] + e.dir[1] * t + e.n[1] * d / 2, rot: rot };
+      yield tried;
       tried++;
-      const res = checkFit(room, [...existing, piece], { ...opts, bisect: false });
-      // rows of the new piece, and what the new piece breaks in the others (a front or a way that was fine)
-      const rows = res.rows.filter((r) => r.id === 'new' || (!r.ok && !brokenBefore.has(r.id + ':' + r.check + ':' + (r.other || '')) && r.other !== 'new' && r.check !== 'overlap'));
-      const failed = rows.filter((r) => !r.ok);
-      const cand = { place: { x: r0(piece.x), y: r0(piece.y), rot: Math.round(piece.rot * 1000) / 1000, w, d, h, family: fam, rect: pieceRect(piece), why: msg('furnish.why.wall', { mm: r0(e.l) }) }, rows, score: sum(rows) };
-      if (!failed.length) return { ok: true, place: cand.place, rows, miss: null, passesDoor: pd, tried };
-      if (!best || cand.score < best.score) best = { ...cand, miss: failed.sort((a, b) => (b.need > 0 ? (b.need - b.got) / b.need : 1) - (a.need > 0 ? (a.need - a.got) / a.need : 1))[0] };
+      const c = { idx: cands.length, piece, place: { x: r0(piece.x), y: r0(piece.y), rot: Math.round(piece.rot * 1000) / 1000, w, d, h, family: fam, rect: pieceRect(piece), why: msg('furnish.why.wall', { mm: r0(e.l) }) } };
+      cands.push(c);
+      const near = checkFit(room, [...existing, piece], { ...opts, bisect: false, only: 'new', noWay: true, cache }).rows.filter((r) => r.check !== 'overlap');
+      if (near.some((r) => !r.ok)) { c.deferred = true; continue; }
+      const m = measure(c);
+      if (!m.failed.length) return { ok: true, place: m.place, rows: m.rows, miss: null, passesDoor: pd, tried };
+      consider(c, m);
     }
   }
+  for (const c of cands) if (c.deferred) consider(c, measure(c));
   if (!best) {
     const longest = edges[0]?.l || 0;
     return { ok: false, place: null, rows: [], miss: { id: 'new', check: 'wall', need: r0(w + 2 * side), got: r0(longest), ok: false }, passesDoor: pd, tried };

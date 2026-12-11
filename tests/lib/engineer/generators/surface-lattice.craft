@@ -1,0 +1,93 @@
+% Surface lattice: a grid of round bars that follows a height formula over a rectangle (dome, saddle or wave), one solid. An example, not a design to a code.
+%
+% What it makes: a rectangle of the length and width you give, cut into nx by ny cells. Each grid node is lifted to the height the formula gives
+% at that point, and bars join neighbouring nodes along both directions (and, if you ask, one diagonal in each cell). Every node is a ball of the
+% bar's diameter, so the lattice is one solid. With u and v running from -1 to 1 across the rectangle and s from 0 to 1 along its length, the
+% height is "height" times: dome 1 - (u^2 + v^2) / 2; saddle 0.5 + 0.5 (u^2 - v^2); wave 0.5 + 0.5 sin(4 pi s) (two waves along the length).
+% Counts: bars = nx (ny + 1) + (nx + 1) ny, plus nx ny with diagonals; joints = (nx + 1)(ny + 1).
+% Limits: the wave needs at least 8 cells along the length (fewer cannot show two waves); the bar at least a sixtieth of the longest side, because
+% the voxel size is the bar over three, or the longest side over 180 if that is bigger, and a bar under three voxels is lost; the bar at most a third of the cell.
+% The weight is the volume of the mesh times the density of the material. Not modelled: loads, buckling, the covering.
+% @generator Surface lattice (height formula)
+% @input surface: = dome {dome, saddle, wave} "Surface"
+% @input len: mm = 120 [40 .. 600] "Length"
+% @input wid: mm = 90 [40 .. 600] "Width"
+% @input height: mm = 40 [5 .. 200] "Height"
+% @input nx: = 8 [2 .. 24] "Cells along the length"
+% @input ny: = 6 [2 .. 24] "Cells along the width"
+% @input diag: = false
+% @input bar: mm = 3 [1 .. 20] "Bar diameter"
+% @input alloy: = al6061 {steel, ss304, al6061, ti64} "Material"
+
+nx = round(nx);
+ny = round(ny);
+if strcmp(surface, 'wave') && nx < 8
+  error('the wave needs at least 8 cells along the length to show two waves: use more cells or another surface');
+end
+ext = max([len wid height]);
+h = max(bar / 3, ext / 180);
+if bar < 3 * h - 1e-9
+  error('the bar is too thin for this size: under three voxels it would be lost; use a bar of at least a sixtieth of the longest side');
+end
+dx = len / nx;
+dy = wid / ny;
+if bar > min(dx, dy) / 3
+  error('the bar is more than a third of the cell: the nodes would merge; use a thinner bar or fewer cells');
+end
+Z = zeros(nx + 1, ny + 1);
+for i = 0:nx
+  for j = 0:ny
+    u = 2 * i / nx - 1;
+    v = 2 * j / ny - 1;
+    if strcmp(surface, 'dome')
+      g = 1 - (u^2 + v^2) / 2;
+    elseif strcmp(surface, 'saddle')
+      g = 0.5 + 0.5 * (u^2 - v^2);
+    else
+      g = 0.5 + 0.5 * sin(4 * pi * i / nx);
+    end
+    Z(i + 1, j + 1) = height * g;
+  end
+end
+nbars = nx * (ny + 1) + (nx + 1) * ny;
+if diag
+  nbars = nbars + nx * ny;
+end
+B = zeros(nbars, 6);
+k = 0;
+for i = 0:nx
+  for j = 0:ny
+    if i < nx
+      k = k + 1;
+      B(k, :) = [i * dx j * dy Z(i + 1, j + 1) (i + 1) * dx j * dy Z(i + 2, j + 1)];
+    end
+    if j < ny
+      k = k + 1;
+      B(k, :) = [i * dx j * dy Z(i + 1, j + 1) i * dx (j + 1) * dy Z(i + 1, j + 2)];
+    end
+    if diag && i < nx && j < ny
+      k = k + 1;
+      B(k, :) = [i * dx j * dy Z(i + 1, j + 1) (i + 1) * dx (j + 1) * dy Z(i + 2, j + 2)];
+    end
+  end
+end
+tot = 0;
+for i = 1:nbars
+  tot = tot + sqrt((B(i, 4) - B(i, 1))^2 + (B(i, 5) - B(i, 2))^2 + (B(i, 6) - B(i, 3))^2);
+end
+f = lattice(B, bar / 2);
+fb = field_bake(f, h);
+[body, info] = to_body(fb, h);
+mat = material(alloy);
+
+sheet = struct();
+sheet.bars = q(nbars, '-', 'count of bars');
+sheet.joints = q((nx + 1) * (ny + 1), '-', 'nodes where bars meet');
+sheet.total_length = q(tot, 'mm', 'sum of the bar center lines');
+sheet.volume = q(info.volume, 'mm3', 'of the mesh');
+sheet.weight = q(info.volume * 1e-9 * mat.density.value, 'kg', 'mesh volume x density of the material');
+sheet.material = struct('value', mat.name, 'ref', sprintf('density %g kg/m3', mat.density.value));
+sheet.surface = struct('value', surface);
+sheet.voxel = q(h, 'mm', 'the grid the bars were made on');
+sheet.watertight = info.watertight;
+sheet.note = 'an example frame, not design to a code; check it with Simulation';

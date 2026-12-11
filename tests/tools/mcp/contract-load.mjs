@@ -17,7 +17,7 @@ for (const k of ['window', 'document']) if (!globalThis[k]) globalThis[k] = deep
 globalThis.localStorage ??= deep();
 
 export async function loadTools(app) {
-  const dev = path.join(ROOT, app, 'dev');
+  const dev = path.join(ROOT, app, process.env.CADCRAFT_BUILD || 'dev');
   const manifest = JSON.parse(fs.readFileSync(path.join(dev, 'manifest.json'), 'utf8'));
   if (app === 'supercadcraft') {   // 0.10 BK.59: Super's tools come from super-agents.js with a stand-in window (it carries no host.js of its own)
     const core = await import(pathToFileURL(path.join(REPO, 'tools/mcp/core.mjs')).href);
@@ -47,7 +47,7 @@ export async function loadTools(app) {
   }
   // The tools the shell's modules register on every app's host.control (calc sheets, design reasons, running totals, lessons, Problems, the Ask box,
   // Suggest, firm standards): the manifest says which this build mounts. They are in the hub's per-app lists beside the app's own.
-  const JS = path.join(REPO, 'public_html/assets/js');
+  const JS = path.join(REPO, 'public_html/assets/scripts');
   const shell = (f) => import(pathToFileURL(path.join(JS, f)).href);
   const take = (defs) => { for (const d of defs || []) seen.push(d); };
   if (manifest.calc) take((await shell('calc.js')).calcTools({ calcs: stub }));

@@ -82,12 +82,12 @@ function boot() {
     if (!attached) kids.push(h('p', { class: 'cct-note', text: T('shell.calc.unattached') }));
     // sheet bar
     kids.push(h('div', { class: 'cct-bar' },
-      sheets.length ? h('select', { class: 'cct-in', 'data-k': 'sheet', 'aria-label': T('shell.calc.sheet'), onchange: (e) => { prefs.sheet = e.target.value; savePrefs(); render(); } },
+      sheets.length ? h('select', { class: 'cct-in field-cc', 'data-k': 'sheet', 'aria-label': T('shell.calc.sheet'), onchange: (e) => { prefs.sheet = e.target.value; savePrefs(); render(); } },
         sheets.map((x) => h('option', { value: x.id, selected: x.id === (s && s.id) }, x.title || x.id))) : null,
-      h('button', { type: 'button', class: 'cct-btn', 'data-k': 'addsheet', onclick: () => guard(() => { const n = calcs.addSheet({ title: T('shell.calc.sheet.new', { n: sheets.length + 1 }) }); prefs.sheet = n.id; savePrefs(); }) }, T('shell.calc.sheet.add')),
-      s ? h('button', { type: 'button', class: 'cct-btn', onclick: () => { const t = window.prompt(T('shell.calc.sheet.rename'), s.title || s.id); if (t !== null) guard(() => calcs.renameSheet(s.id, t)); } }, T('shell.calc.sheet.rename')) : null,
-      s ? h('button', { type: 'button', class: 'cct-btn', onclick: () => { if (window.confirm(T('shell.calc.sheet.confirm', { name: s.title || s.id }))) guard(() => calcs.removeSheet(s.id)); } }, T('shell.calc.sheet.delete')) : null,
-      s ? h('button', { type: 'button', class: 'cct-btn', 'data-k': 'print', title: T('shell.calc.print.tip'), onclick: () => printSheets() }, T('shell.calc.print')) : null));
+      h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'addsheet', onclick: () => guard(() => { const n = calcs.addSheet({ title: T('shell.calc.sheet.new', { n: sheets.length + 1 }) }); prefs.sheet = n.id; savePrefs(); }) }, T('shell.calc.sheet.add')),
+      s ? h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', onclick: () => { const t = window.prompt(T('shell.calc.sheet.rename'), s.title || s.id); if (t !== null) guard(() => calcs.renameSheet(s.id, t)); } }, T('shell.calc.sheet.rename')) : null,
+      s ? h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', onclick: () => { if (window.confirm(T('shell.calc.sheet.confirm', { name: s.title || s.id }))) guard(() => calcs.removeSheet(s.id)); } }, T('shell.calc.sheet.delete')) : null,
+      s ? h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'print', title: T('shell.calc.print.tip'), onclick: () => printSheets() }, T('shell.calc.print')) : null));
     if (!s) kids.push(h('p', { class: 'cct-empty', text: T('shell.calc.empty') }));
     else {
       const rows = h('div', { class: 'cct-rows', role: 'table', 'aria-label': s.title || s.id });
@@ -95,19 +95,19 @@ function boot() {
       const drives = calcs.drives();
       for (const r of view.rows) {
         const id = s.id + '.' + r.name; const mine = drives.filter((d) => d.row === id);
-        const field = (k, val, label) => h('input', { class: 'cct-in', value: val || '', 'data-k': r.id + k, 'aria-label': label, spellcheck: 'false', autocomplete: 'off',
+        const field = (k, val, label) => h('input', { class: 'cct-in field-cc', value: val || '', 'data-k': r.id + k, 'aria-label': label, spellcheck: 'false', autocomplete: 'off',
           onchange: (e) => guard(() => calcs.setRow(s.id, r.id, { name: k === 'n' ? e.target.value : r.name, expr: k === 'e' ? e.target.value : r.expr, unit: k === 'u' ? e.target.value : r.unit, note: r.note })) });
         rows.append(h('div', { class: 'cct-r' + (r.error ? ' is-bad' : ''), role: 'row' },
           field('n', r.name, T('shell.calc.col.name')), field('e', r.expr, T('shell.calc.col.formula')), field('u', r.unit, T('shell.calc.col.unit')),
           h('span', { class: 'cct-ans', role: 'cell', 'data-k': r.id + 'a', title: r.kind && !r.error ? r.kind : null }, r.error ? h('span', { class: 'cct-err' }, errText(r.error)) : (r.text || '')),
           h('span', { class: 'cct-act' },
-            h('button', { type: 'button', class: 'cct-ib', title: T('shell.calc.drive'), 'aria-label': T('shell.calc.drive'), 'data-k': r.id + 'd', onclick: () => driveForm(s, r) }, h('i', { class: 'bi bi-link-45deg', 'aria-hidden': 'true' })),
-            h('button', { type: 'button', class: 'cct-ib', title: T('shell.calc.row.delete'), 'aria-label': T('shell.calc.row.delete'), onclick: () => guard(() => calcs.removeRow(s.id, r.id)) }, h('i', { class: 'bi bi-trash', 'aria-hidden': 'true' })))));
+            h('button', { type: 'button', class: 'cct-ib btn-icon-cc', title: T('shell.calc.drive'), 'aria-label': T('shell.calc.drive'), 'data-k': r.id + 'd', onclick: () => driveForm(s, r) }, h('i', { class: 'bi bi-link-45deg', 'aria-hidden': 'true' })),
+            h('button', { type: 'button', class: 'cct-ib btn-icon-cc', title: T('shell.calc.row.delete'), 'aria-label': T('shell.calc.row.delete'), onclick: () => guard(() => calcs.removeRow(s.id, r.id)) }, h('i', { class: 'bi bi-trash', 'aria-hidden': 'true' })))));
         for (const d of mine) rows.append(h('div', { class: 'cct-drv' }, h('span', { text: T('shell.calc.drives', { param: d.param, unit: d.unit || '' }) }),
-          h('button', { type: 'button', class: 'cct-ib', 'aria-label': T('shell.calc.drive.remove'), title: T('shell.calc.drive.remove'), onclick: () => guard(() => calcs.removeDrive(d.param)) }, h('i', { class: 'bi bi-x', 'aria-hidden': 'true' }))));
+          h('button', { type: 'button', class: 'cct-ib btn-icon-cc', 'aria-label': T('shell.calc.drive.remove'), title: T('shell.calc.drive.remove'), onclick: () => guard(() => calcs.removeDrive(d.param)) }, h('i', { class: 'bi bi-x', 'aria-hidden': 'true' }))));
       }
       kids.push(rows);
-      kids.push(h('div', { class: 'cct-bar' }, h('button', { type: 'button', class: 'cct-btn', 'data-k': 'addrow', onclick: () => guard(() => { const n = nextName(s); calcs.setRow(s.id, null, { name: n, expr: '0' }); setTimeout(() => P.body.querySelector('[data-k$="e"]:last-of-type')?.focus?.(), 0); }) }, T('shell.calc.row.add'))));
+      kids.push(h('div', { class: 'cct-bar' }, h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'addrow', onclick: () => guard(() => { const n = nextName(s); calcs.setRow(s.id, null, { name: n, expr: '0' }); setTimeout(() => P.body.querySelector('[data-k$="e"]:last-of-type')?.focus?.(), 0); }) }, T('shell.calc.row.add'))));
     }
     // drives
     const plan = calcs.drives().length ? calcs.plan() : null;
@@ -115,7 +115,7 @@ function boot() {
       const todo = plan.set.filter((x) => x.change);
       kids.push(h('div', { class: 'cct-apply' },
         h('span', { text: todo.length ? T('shell.calc.apply.n', { n: todo.length }) : T('shell.calc.apply.none') }),
-        h('button', { type: 'button', class: 'cct-btn cct-primary', 'data-k': 'apply', disabled: !todo.length, onclick: () => guard(() => { const r = calcs.apply({ label: T('shell.calc.undo.apply') }); msg = r.skipped.length ? r.skipped.map((x) => x.why).join(' ') : ''; render(); }) }, T('shell.calc.apply')),
+        h('button', { type: 'button', class: 'cct-btn cct-primary btn-plot btn-xs-cc', 'data-k': 'apply', disabled: !todo.length, onclick: () => guard(() => { const r = calcs.apply({ label: T('shell.calc.undo.apply') }); msg = r.skipped.length ? r.skipped.map((x) => x.why).join(' ') : ''; render(); }) }, T('shell.calc.apply')),
         h('label', { class: 'cct-check' }, h('input', { type: 'checkbox', checked: prefs.auto, onchange: (e) => { prefs.auto = e.target.checked; savePrefs(); if (prefs.auto) autoApply(); } }), ' ' + T('shell.calc.apply.auto'))));
       for (const x of plan.skipped) kids.push(h('p', { class: 'cct-err', text: x.why }));
     }

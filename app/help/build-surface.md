@@ -57,6 +57,19 @@ Things to know:
 - It can only take away: a boundary that reaches past the points is cut back to their outline, with the note "The boundary reaches past the points; it was cut back to their outline."
 - Its corners take their elevations from the surface, so the edge follows the ground exactly.
 - Hide (inner) boundaries are not available yet.
+- To change a boundary you have drawn, see **Change the boundary** below.
+
+## Change the boundary
+
+Choose {{ui:Edit boundary}} (Surfaces tab, Edit surface group), or click the boundary line itself with the Select tool. The boundary is drawn heavy and each corner is a square with its number.
+
+- **Move a corner:** drag it. Or type new easting and northing values for the corner in **Properties**.
+- **Add a corner:** in **Properties** click {{ui:Add a corner}}, then click on a side of the boundary. The corner lands on that side, where you clicked. Click again for more, and press {{key:Esc}} to stop.
+- **Take a corner out:** click the small X on its row in **Properties**. A boundary keeps at least 3 corners.
+
+A move or a removal that would make the boundary cross itself is refused, and the corner stays where it was. Each change is one undo step ({{key:Mod+Z}}), and the surface follows the new outline at once.
+
+To change the triangles inside the boundary, see **Edit the surface triangles**.
 
 ## Trim long outside triangles
 

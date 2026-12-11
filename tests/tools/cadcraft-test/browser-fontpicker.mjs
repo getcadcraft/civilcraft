@@ -45,6 +45,8 @@ const typeCmd = async (page, s) => { await page.click('[data-cmd-input]'); await
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 const opts = (page) => page.$$eval('[data-fp-list] [role=option]', (o) => o.map((x) => x.textContent.replace(/\s*✓$/, '')));
 const heads = (page) => page.$$eval('[data-fp-list] .cc-fp-head', (o) => o.map((x) => x.textContent));
+const shown = (page) => page.$$eval('[data-fp-list] [role=option]', (o) => o.filter((x) => x.offsetParent).map((x) => x.textContent));
+const shownHeads = (page) => page.$$eval('[data-fp-list] .cc-fp-head', (o) => o.filter((x) => x.offsetParent).map((x) => x.textContent));
 const style = (page, n) => page.evaluate((n) => window.cadcraft.doc.textStyles.get(n), n);
 const pickBy = async (page, hookSel, label) => { await page.click(hookSel); await page.waitForSelector('[data-fp-list]:not([hidden])'); await page.click(`[data-fp-list] [role=option]:text-is("${label}")`); await page.waitForTimeout(150); };
 
@@ -82,17 +84,53 @@ try {
   ok(o2.length === o1.length && o2.includes('Verdana'), 'the whole list shows with Courier New set', o2.length + ' vs ' + o1.length);
   ok(await page.$eval('[data-fp-list] [data-fp-value="Courier New"]', (e) => e.getAttribute('aria-selected') === 'true'), 'the current font is marked');
   console.log('\n== keyboard');
+  await page.keyboard.press('ArrowDown');   // from the search box into the list: letters jump there
   await page.keyboard.type('ge');
   ok(await page.$eval('[data-fp-list] .is-active', (e) => e.textContent.startsWith('Georgia')), 'type-ahead "ge" lands on Georgia');
   await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Escape');
-  ok(await page.$eval('[data-fp-list]', (e) => e.hidden) && await page.isVisible('[data-text-style]'), 'Escape closes the list and leaves the dialog open');
+  ok(await page.$eval('[data-fp-pop]', (e) => e.hidden) && await page.isVisible('[data-text-style]'), 'Escape closes the list and leaves the dialog open');
   ok((await style(page, 'Notes')).font === 'Courier New', 'Escape changed nothing');
   await page.focus('[data-ts-font]'); await page.keyboard.press('ArrowDown');
-  await page.keyboard.type('ge'); await page.keyboard.press('Enter');
+  await page.waitForSelector('[data-fp-list]');
+  await page.keyboard.press('ArrowDown'); await page.keyboard.type('ge'); await page.keyboard.press('Enter');
   await page.waitForTimeout(150);
   ok((await style(page, 'Notes')).font === 'Georgia', 'keyboard: open, type-ahead, Enter picks Georgia', (await style(page, 'Notes')).font);
   ok(await page.evaluate(() => document.activeElement?.matches('[data-ts-font]')), 'focus returns to the button');
+
+  console.log('\n== search box (MW.209)');
+  await page.click('[data-ts-font]');
+  await page.waitForSelector('[data-fp-search]');
+  const all = await shown(page);
+  ok(await page.evaluate(() => document.activeElement?.matches('[data-fp-search]')), 'the list opens with the cursor in the search box');
+  ok((await page.$eval('[data-fp-search]', (e) => e.type === 'search' && !!e.getAttribute('aria-label') && !!e.placeholder && e.getBoundingClientRect().bottom <= document.querySelector('[data-fp-list]').getBoundingClientRect().top + 1)), 'a labelled search box with a hint sits above the fonts');
+  await page.keyboard.type('rom');
+  ok(JSON.stringify(await shown(page)) === JSON.stringify(['Times New Roman', 'Other...']) && JSON.stringify(await shownHeads(page)) === JSON.stringify(['Common fonts']), 'typing "rom" leaves only matching fonts and their heading', JSON.stringify([await shown(page), await shownHeads(page)]));
+  await shot(page, 'mw209-rom');
+  await page.keyboard.press('ArrowDown');
+  ok(await page.evaluate(() => document.activeElement?.matches('[data-fp-list]')), 'Down moves into the list');
+  await page.keyboard.press('ArrowUp');
+  ok(await page.evaluate(() => document.activeElement?.matches('[data-fp-search]')), 'Up from the first row goes back to the box');
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await page.waitForTimeout(150);
+  ok((await style(page, 'Notes')).font === 'Times New Roman' && await page.$eval('[data-fp-pop]', (e) => e.hidden), 'Down then Enter sets the font and closes the list', (await style(page, 'Notes')).font);
+
+  await page.click('[data-ts-font]');
+  ok(await page.inputValue('[data-fp-search]') === '' && (await shown(page)).length === all.length, 'opening again: the box is empty and the whole list is back');
+  await page.keyboard.type('zzzz');
+  ok(await page.isVisible('[data-fp-none]') && /No font name matches/.test(await page.textContent('[data-fp-none]')) && JSON.stringify(await shown(page)) === '["Other..."]' && await page.isVisible('[data-fp-other-opt]'), 'no match: a line says so and Other... is still there', JSON.stringify(await shown(page)));
+  await shot(page, 'mw209-none');
+  await page.keyboard.press('Escape');
+  ok(await page.inputValue('[data-fp-search]') === '' && await page.isVisible('[data-fp-pop]') && !(await page.isVisible('[data-fp-none]')), 'the first Escape empties the box');
+  await page.keyboard.press('Escape');
+  ok(!(await page.isVisible('[data-fp-pop]')) && await page.isVisible('[data-text-style]') && (await style(page, 'Notes')).font === 'Times New Roman', 'the second Escape closes the list, the dialog stays, nothing changed');
+  await page.click('[data-ts-font]'); await page.keyboard.press('Enter'); await page.waitForTimeout(150);
+  ok((await style(page, 'Notes')).font === 'Times New Roman', 'Enter in the empty box keeps the font in use', (await style(page, 'Notes')).font);
+  await page.click('[data-ts-font]'); await page.keyboard.type('VERD'); await page.keyboard.press('Enter'); await page.waitForTimeout(150);
+  ok((await style(page, 'Notes')).font === 'Verdana', 'Enter in the box picks the first font left, whatever the capitals', (await style(page, 'Notes')).font);
+  await page.click('[data-ts-font]'); await page.keyboard.type('My Own Face'); await page.keyboard.press('Enter');
+  await page.waitForSelector('[data-fp-other]:not([hidden])');
+  ok(await page.inputValue('[data-fp-other]') === 'My Own Face', 'with no match, Enter puts the typed name into Other...');
+  await page.press('[data-fp-other]', 'Escape');
 
   console.log('\n== Other…');
   await page.click('[data-ts-font]'); await page.click('[data-fp-other-opt]');
@@ -143,7 +181,14 @@ try {
   ok(o4.includes('Courier New') && o4.includes('cc-block.shx') && o4.includes('Zzz Local Serif') && (await heads(page)).includes('Built-in'), 'the editor lists Built-in, SHX, Common and computer fonts', o4.join('|'));
   ok(o4[0] === 'Style font', 'the default entry is called Style font', o4[0]);
   await shot(page, 'fx831-mtext');
-  await page.click('[data-fp-list] [role=option]:text-is("Courier New")');
+  ok(await page.evaluate(() => document.activeElement?.matches('[data-fp-search]')), 'editor: the cursor is in the search box');
+  await page.keyboard.type('zzzz');
+  ok(await page.isVisible('[data-fp-none]') && JSON.stringify(await shown(page)) === '["Other..."]', 'editor: no match says so and keeps Other...', JSON.stringify(await shown(page)));
+  await page.keyboard.press('Escape');
+  await page.keyboard.type('cour'); await shot(page, 'mw209-mtext');
+  ok(JSON.stringify(await shown(page)) === JSON.stringify(['Courier New', 'Other...']), 'editor: "cour" leaves Courier New', JSON.stringify(await shown(page)));
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+  ok(await page.isVisible('[data-text-edit]'), 'editor: it stays open after the pick');
   await page.waitForTimeout(150);
   await page.keyboard.press('Control+Enter'); await page.waitForTimeout(250);
   const m = await page.evaluate(() => [...window.cadcraft.doc.all()].filter((e) => e.type === 'text' && e.s && e.s.includes('Some words')).map((e) => e.mt));

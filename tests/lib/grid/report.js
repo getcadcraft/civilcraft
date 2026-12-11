@@ -4,7 +4,7 @@
  * SuperCad Studio's report binder (the same hook the Pool generator uses: globalThis.ccBinderPages + the 'cc-binder-pages' event).
  */
 const fx = (v, d = 3) => (Number.isFinite(v) ? Number(v).toFixed(d) : '');
-const cell = (v) => { const s = String(v ?? ''); return /^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s) ? "'" + s : /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 const md = (v) => String(v ?? '').replace(/[|\\`*_<>[\]]/g, (c) => '\\' + c).replace(/\s+/g, ' ');
 
 export function reportCsv(net, res, t) {

@@ -95,6 +95,32 @@ export async function phasesMode({ APP, WebIFC, IfcModel, quiet }) {
     ok(/\[[\d. ]+\] 0 d/.test(dem) && dem !== none && nw !== none && nw !== dem, 'printed plan: demolish dashed; each phase prints differently from no phase');
   }
 
+  console.log('== MW.548: the phase view kept with a saved view, and the IFC round trip');
+  {
+    const V = await import(path.join(APP, 'views-bim.js'));
+    const cam = (name, phase) => ({ name, pos: [1, 2, 3], dir: [0, 1, 0], fov: 50, ...(phase ? { phase } : {}) });
+    ed.modelChange(V.writeViewsOp({ views: [cam('Existing', 'existing'), cam('Demolition', 'demo'), cam('New', 'result'), cam('Plain'), cam('Odd', 'bogus')], walks: [] }), { label: 'views' });
+    const rd = (edr) => V.readViews(edr.api, edr.mid).views;
+    const by = (l, n) => l.find((v) => v.name === n);
+    let vs = rd(ed);
+    ok(vs.length === 5 && by(vs, 'Existing').phase === 'existing' && by(vs, 'Demolition').phase === 'demo' && by(vs, 'New').phase === 'result', 'write and read: three views keep their phase view');
+    ok(by(vs, 'Plain').phase === undefined && by(vs, 'Odd').phase === undefined, 'no phase, or an unknown mode, reads as Everything (no field)');
+    ok(V.cleanPhase('demolish; DROP') === 'all' && V.cleanPhase(null) === 'all' && V.cleanPhase('result') === 'result', 'cleanPhase: unknown is all');
+    ok(V.decodeView(V.encodeView(cam('x', 'demo'))) !== null && V.encodeView(cam('x', 'demo')).split(' ').length === 7, 'the View row stays seven numbers: an older reader reads the view');
+    const rows = ed.api.GetLineIDsWithType(ed.mid, WebIFC.IFCPROPERTYSINGLEVALUE);
+    const names = []; for (let i = 0; i < rows.size(); i++) names.push(ed.api.GetLine(ed.mid, rows.get(i), false).Name.value);
+    ok(names.filter((n) => n.startsWith('Phase: ')).length === 3 && names.filter((n) => n.startsWith('View: ')).length === 5, 'stored as separate Phase: rows beside View: rows');
+    ok(names.filter((n) => /^(View|Crop|Narr|Walk): /.test(n)).length === 5, 'an older reader (knows View/Crop/Narr/Walk only) sees exactly the five View rows');
+    const bytes2 = ed.save();
+    const e3 = await quiet(IfcModel.create)(WebIFC, null);
+    await quiet((x) => e3.load(x))(bytes2);
+    const ed3 = new IfcEditor(WebIFC, e3);
+    vs = rd(ed3);
+    ok(vs.length === 5 && by(vs, 'Existing').phase === 'existing' && by(vs, 'Demolition').phase === 'demo' && by(vs, 'New').phase === 'result' && !by(vs, 'Plain').phase, 'Save as IFC and open: the views keep their phase view');
+    const W3 = () => new ModelWriter(ed3.W, ed3.api, ed3.mid);
+    ok(P.readPhase(W3(), W3().byGuid(inner.guid)) === P.readPhase(W(), W().byGuid(inner.guid)), 'Save as IFC and open: an element keeps its phase');
+  }
+
   console.log('== Clear');
   ed.modelChange(P.phaseOp([inner.guid], null), { label: 'Phase' });
   ok(P.readPhase(W(), W().byGuid(inner.guid)) === null, 'cleared: back to no phase');

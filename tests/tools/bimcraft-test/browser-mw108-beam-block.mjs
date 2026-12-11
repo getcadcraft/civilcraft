@@ -2,7 +2,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * browser-mw108-beam-block.mjs — MW.108 in the real page, /lab, headless: a floor drawn 5.00 x 4.00 m set to Beam and block (counts, direction 90 degrees,
- * a catalogue file with a bad row, beam lines and arrow in the plan, save text).
+ * a catalogue file with a bad row, beam lines and arrow in the plan, save text), a stair opening that cuts three beams,
+ * a floor placed by the Floor tool as beam and block, and sections across and along its beams.
  *   flock /var/lock/cmp-browser.lock timeout 900 node tools/bimcraft-test/browser-mw108-beam-block.mjs [--shots <dir>]     (as root)
  */
 import { execFileSync } from 'node:child_process';
@@ -140,6 +141,19 @@ try {
   ok(sym.length === 1 && sym[0].thin === 9 && sym[0].lines === 3 && sym[0].v, 'nine beam lines 4000 long, running north-south, and an arrow', JSON.stringify(sym));
   await shot('2-plan-beams');
 
+  console.log('== Step 5: a stair opening across three beams');
+  await page.click('[data-mp-fladdhole]').catch(async () => { await page.getByRole('button', { name: /Add an opening/ }).click(); });
+  await draw(rect(900, 1500, 2300, 2500));
+  await tool('select'); await pick(kb + fid); await page.waitForTimeout(500);
+  const hc = await txt('[data-mp-bbcount]'), hl = await txt('[data-mp-bblengths]'), hb = await txt('[data-mp-bbblocks]'), hv = await txt('[data-mp-bbtopvol]');
+  console.log('   read-outs:', JSON.stringify({ hc, hl, hb, hv }));
+  ok(/^12 beams/.test(hc) && /^6 × [^,]*1[.,]?7/.test(hl) && /6 × [^,]*4[.,]?2/.test(hl), 'three beams are cut in two: 12 pieces, 6 to order at 1.70 m and 6 at 4.20 m', [hc, hl]);
+  ok(hb !== blk && num(hv) < 1, 'blocks and topping follow the opening', [hb, hv]);
+  ok(await page.evaluate(() => window.bimcraftPlan.view.scene.symbols.filter((x) => x.beamblock)[0].thin.length) === 12, 'the plan draws the 12 pieces');
+  await shot('2b-stair-opening');
+  await undo(); await pick(kb + fid); await page.waitForTimeout(400);
+  ok(/^9 beams/.test(await txt('[data-mp-bbcount]')), 'undo: 9 beams again', await txt('[data-mp-bbcount]'));
+
   console.log('== Step 4: direction 0 (the 5.00 m way)');
   await page.fill('[data-mp-bbdir]', '0'); await page.press('[data-mp-bbdir]', 'Enter'); await settled(); await page.waitForTimeout(500);
   await pick(kb + fid); await page.waitForTimeout(400);
@@ -182,6 +196,64 @@ try {
   ok(/^\d+ joists, /.test(await txt('[data-mp-ffcount]')), 'switching to Framed shows joists as before', await txt('[data-mp-ffcount]'));
   await page.selectOption('[data-mp-flcons]', 'slab'); await settled(); await page.waitForTimeout(500);
   ok(await page.evaluate(() => window.bimcraftFloors.state.floors[0].frame === null), 'and back to a slab: no frame');
+  console.log('== the Floor tool: Construction Beam and block, in a room 5.00 x 4.00 m');
+  await fresh();
+  await newBuilding('MW108room', 1);
+  await frame(-2000, -2000, 8000, 6000);
+  await tool('wall');
+  await page.selectOption('[data-model-wallref]', 'outside');   // the clicked corners are the room's own faces
+  for (const q of [...rect(0, 0, 5000, 4000), [0, 0]]) await planClick(q[0], q[1]);
+  await page.keyboard.press('Escape'); await settled(); await page.waitForTimeout(700);
+  const walls0 = await page.evaluate(() => window.bimcraftPlan.state.data.walls.map((w) => [w.a, w.b].map((p) => p.map(Math.round))));
+  console.log('   walls:', JSON.stringify(walls0));
+  ok((await st()).rooms === 1, 'four walls: one room');
+  await tool('floor');
+  const topts = await page.$$eval('[data-model-flcons] option', (o) => o.map((x) => x.textContent));
+  ok(topts.join('|') === 'Concrete slab|Framed: joists|Beam and block', 'the Floor tool offers the same three constructions', topts.join('|'));
+  await page.selectOption('[data-model-flcons]', 'beamblock'); await page.waitForTimeout(250);
+  const tbox = await page.evaluate(() => { const i = document.querySelector('[data-model-flthick]'); return { v: i.value, off: i.disabled }; });
+  ok(num(tbox.v) === 200 && tbox.off, 'the thickness box shows 200 and is not typed in', JSON.stringify(tbox));
+  await shot('5-floor-tool');
+  await planClick(2500, 2000); await settled(); await page.waitForTimeout(800);
+  await tool('floor');
+  await page.selectOption('[data-model-flcons]', 'slab'); await page.waitForTimeout(250);
+  ok(!(await page.isDisabled('[data-model-flthick]')), 'a slab: the thickness is typed again');
+  await tool('select');
+  const df = await page.evaluate(() => window.bimcraftPlan.state.data.derived.floors.map((f) => ({ id: f.id, t: Math.round(f.thickness), kind: f.kind, c: f.frame?.construction, d: f.frame?.direction })));
+  ok(df.length === 1 && df[0].c === 'beamblock' && df[0].t === 200 && df[0].d === 90 && df[0].kind === 'concrete', 'a floor drawn as beam and block from the start', JSON.stringify(df));
+  const s2 = await st();
+  await pick(s2.kb + df[0].id); await page.waitForTimeout(600);
+  const rc = await txt('[data-mp-bbcount]'), rl = await txt('[data-mp-bblengths]'), rb = await txt('[data-mp-bbblocks]'), rv = await txt('[data-mp-bbtopvol]');
+  console.log('   read-outs:', JSON.stringify({ rc, rl, rb, rv }));
+  ok(/^9 beams/.test(rc) && /^9 × (4\.2|4200)/.test(rl) && /144 whole, 27 cut/.test(rb) && num(rv) === 1, 'the same 9 beams and counts', [rc, rl, rb, rv]);
+
+  console.log('== sections across and along the beams');
+  await tool('section'); await planClick(-1200, 2000); await planClick(6200, 2000); await settled(); await page.waitForTimeout(800);
+  await tool('section'); await planClick(2200, -1200); await planClick(2200, 5200); await settled(); await page.waitForTimeout(800);
+  await tool('select');
+  const views = await page.evaluate(() => { const l0 = (c) => [c.loops[0][0][1], c.loops[0][2][1]]; return window.bimcraftRes.api.ask('sheetInput').sections.map((s) => ({ title: s.title, parts: (s.view.cuts || []).filter((c) => c.part).map((c) => ({ part: c.part, n: c.loops.length, w: c.loops.map((l) => Math.round(l[1][0] - l[0][0])), mid: c.loops.map((l) => Math.round((l[0][0] + l[1][0]) / 2)), y: [Math.round(l0(c)[0]), Math.round(l0(c)[1])], hatch: c.layers[0].hatch.length })) })); });
+  console.log('   section cut parts:', JSON.stringify(views));
+  ok(views.length === 2, 'two section views', views.length);
+  const by = (v, n) => v.parts.find((p) => p.part === n);
+  const A1 = views[0], B1 = views[1];
+  const gaps = (by(A1, 'beam')?.mid || []).slice().sort((a, b) => a - b).map((m, i, a) => (i ? m - a[i - 1] : null)).slice(1);
+  ok(by(A1, 'beam')?.n === 9 && by(A1, 'beam').w.every((w) => w === 125) && gaps.every((g) => Math.abs(g - 565) <= 1), 'across: 9 beam outlines, 125 wide, at 565 centres', JSON.stringify([by(A1, 'beam'), gaps]));
+  ok(by(A1, 'block')?.n === 9 && by(A1, 'block').w.filter((w) => w === 440).length === 8, 'across: blocks between them (8 of 440 and the cut one at the edge)', JSON.stringify(by(A1, 'block')?.w));
+  ok(by(A1, 'topping')?.n === 1 && by(A1, 'topping').w[0] === 5000 && by(A1, 'topping').y[0] === by(A1, 'beam').y[1] && by(A1, 'topping').y[1] - by(A1, 'topping').y[0] === 50, 'across: the topping above, 50 deep', JSON.stringify(by(A1, 'topping')));
+  const band = B1.parts.filter((p) => p.part === 'beam' || p.part === 'block');
+  ok(band.length === 1 && band[0].n === 1 && band[0].w[0] === 4000, 'along: the topping and one band', JSON.stringify(band));
+  await page.click('[data-res-sheetsopen]').catch(async () => { await openTools(); await page.click('[data-res-sheetsopen]'); });
+  await page.waitForSelector('[data-res-sheets-dlg][open] [data-res-shview] svg', { timeout: 60000 });
+  const tabs = await page.$$eval('[data-res-shlist] button', (b) => b.map((x) => x.textContent));
+  const si2 = tabs.findIndex((x) => /section/i.test(x));
+  ok(si2 >= 0, 'the set has a sections sheet', tabs.join('|'));
+  if (si2 >= 0) {
+    await page.locator('[data-res-shlist] button').nth(si2).click(); await page.waitForTimeout(600);
+    await shot('6-sections-sheet');
+    if (SHOTS) fs.writeFileSync(path.join(SHOTS, 'sections-sheet.svg'), await page.$eval('[data-res-shview]', (e) => e.innerHTML));
+  }
+  await page.click('[data-res-shclose]').catch(() => {});
+
   const real = problems.filter((p) => !/favicon|Failed to load resource.*(404|429)/.test(p));
   ok(real.length === 0, 'no console errors', real.slice(0, 4).join(' | '));
 } catch (e) {

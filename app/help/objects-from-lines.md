@@ -6,7 +6,7 @@ order: 163
 keywords: from a line, linework, DWG, DXF, link, linked, follow, regenerate, break link, feature line, feature line from linework, imported layer, outline, supercad studio, drawing line
 ---
 
-{{ui:From a line}} (Landscape › {{ui:More}}): click a feature line, or a line or outline of an imported DWG/DXF layer. A closed line can make paving, a lawn, a planted bed, a meadow, groundcover, a bed or a platform; an open line a path, a wall, a curb, steps (its first and last point), a ramp, a hedge or a swale. Either kind can make a **feature line**, except a feature line itself.
+{{ui:From a line}} (Landscape › {{ui:More}}): click a feature line, or a line or outline of an imported DWG/DXF layer. A closed line can make paving, a lawn, a planted bed, a meadow, groundcover, a bed or a platform; an open line a path, a wall, a curb, steps (its first and last point), a ramp, a hedge or a swale. Either kind can make a **feature line**, except a feature line itself. It does not make alignments: for that use {{ui:Alignment from a line…}} (see [Lay out a horizontal alignment](topic:alignment)).
 
 ## A feature line from a line
 

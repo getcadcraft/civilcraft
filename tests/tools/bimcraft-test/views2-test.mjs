@@ -552,6 +552,33 @@ export async function views2Mode({ APP, ROOT, WebIFC, IfcModel, quiet, args = []
     const after = latin(B.ed.save());
     ok(before === after && !/annoOnly|AnnoOnly|anno_only/i.test(after), 'a save with the switch on writes nothing of it');
     AO.clearAnnoState('plan:x');
+    // sections and elevations
+    const parts = { lines: [[0, 0, 1, 1]], cuts: [{ loops: [] }], walls: [{ guid: 'w' }], openings: [{ guid: 'o' }], levels: [{ guid: 'L', y: 0 }], notes: [{ id: 'note-1', x: 500, y: 2000 }], dims: [{ id: 'dim-1', a: [0, 0], b: [6000, 0], line: [[0, -300], [6000, -300]] }, { id: 'dim-2', a: [0, 0], b: [0, 2700] }] };
+    ok(AO.applyAnnoOnlyView(parts, { mode: 'off', kind: 'all' }) === parts, 'view off: the very parts');
+    const vf = AO.applyAnnoOnlyView(parts, { mode: 'fade', kind: 'all' }), vh = AO.applyAnnoOnlyView(parts, { mode: 'hide', kind: 'all' });
+    ok(vf.lines.length === 1 && vf.cuts.length === 1 && !vf.walls.length && !vf.openings.length && vf.dims.length === 2 && vf.notes.length === 1 && vf.levels.length === 1, 'view faded: model drawn but not picked; dimensions, note and level stay');
+    ok(!vh.lines.length && !vh.cuts.length && !vh.walls.length && vh.dims.length === 2 && vh.notes.length === 1 && vh.levels.length === 1, 'view hidden: only the annotations');
+    const vk = (kind) => { const r = AO.applyAnnoOnlyView(parts, { mode: 'hide', kind }); return [r.dims.length, r.notes.length, r.levels.length].join(); };
+    ok(vk('dims') === '2,0,0' && vk('text') === '0,1,0' && vk('marks') === '0,0,1' && vk('tags') === '0,0,0', 'view kinds: dimensions, notes, level lines as marks, no tags');
+    const all = AO.viewBoxPick(vh, [-1000, -1000, 7000, 3000]);
+    ok(all.dims.join() === 'dim-1,dim-2' && all.notes.join() === 'note-1' && all.levels.join() === 'L', 'a box round the view takes the four');
+    const low = AO.viewBoxPick(vh, [2500, -400, 3500, -200]);
+    ok(low.dims.join() === 'dim-1' && !low.notes.length && !low.levels.length, 'a box on a drawn dimension line takes that dimension only');
+    const EV = await import(path.join(APP, 'elev-edit.js'));
+    EV.addViewDim({ view: 'elevation:south', a: [0, 0], b: [6000, 0] })(B.ed); EV.addViewDim({ view: 'elevation:south', a: [0, 0], b: [0, 2700] })(B.ed);
+    EV.addViewNote({ view: 'elevation:south', x: 100, y: 100, text: 'Check' })(B.ed);
+    const dimIds = EV.readViewDims(B.w(), 'elevation:south').map((x) => x.id), noteIds = EV.readViewNotes(B.w(), 'elevation:south').map((x) => x.id);
+    EV.removeViewItems({ dims: dimIds, notes: noteIds })(B.ed);
+    ok(dimIds.length === 2 && noteIds.length === 1 && !EV.readViewDims(B.w(), 'elevation:south').length && !EV.readViewNotes(B.w(), 'elevation:south').length, 'what a box took is removed in one step');
+    // the faded plan on paper: the model in the fade grey, annotations in their own ink
+    const PDF = await import(path.join(APP, 'model-pdf.js'));
+    const plan = { walls: [{ key: 1, poly: [[0, 0], [4000, 0], [4000, 200], [0, 200]], pieces: [[[0, 0], [4000, 0], [4000, 200], [0, 200]]] }], symbols: [{ key: 3, lines: [[0, 0, 900, 900]] }], cut: [], below: [{ key: 6, segs: [0, 500, 4000, 500] }], rooms: [], dims: [{ a: [0, 0], b: [4000, 0], off: -600, text: '4000' }], grids: [], annos: [] };
+    const txt = (sc) => latin(PDF.planPdf(sc, { title: 'T', units: 'mm', paper: 'a4' }).bytes);
+    const grey = '0.788 0.804 0.824', plain = txt(plan), faded = txt(AO.applyAnnoOnly(plan, { mode: 'fade', kind: 'all' }));
+    ok(!plain.includes(grey) && faded.includes(grey + ' rg') && faded.includes(grey + ' RG'), 'PDF as shown, faded: model fills and lines in the fade grey');
+    ok(!/(^|\n)0\.55 g\n/.test(faded) && /(^|\n)0\.55 g\n/.test(plain), 'PDF faded: the wall fill is not the usual grey');
+    const after4 = faded.slice(faded.lastIndexOf(grey));
+    ok(after4.includes(' w 0 G [] 0 d') && /0 g [^\n]*\(4000\) Tj/.test(after4), 'PDF faded: the dimension keeps black line and text');
   }
 
   // ===================================================================================== (f) MW.81 stairs drawn per view

@@ -2,7 +2,8 @@
 /**
  * worker.js — the Python worker (PY.1): a module worker in the browser, a worker thread in Node. Stop = terminate this worker;
  * the page starts a fresh one for the next run. Messages (JSON only):
- *   page → worker   { type: 'run', id, job: { source, file, offset, budget, app, tools, extras, inputs, words }, runtime: { wasm, stdlib } }
+ *   page → worker   { type: 'run', id, job: { lang?, source, file, offset, budget, app, tools, extras, inputs, words }, runtime: { wasm, stdlib, luaJs?, luaWasm? } }
+ *                   (lang: 'python' | 'lua', absent = python; a Lua job loads lua-runner.js and the Lua engine on demand)
  *                   { type: 'reply', cid, ok, value | error }      the answer to a { type: 'call' }
  *                   { type: 'preload', runtime, words }
  *   worker → page   { type: 'out', id, stream: 'out' | 'err', text } · { type: 'load', file, loaded, total }
@@ -37,7 +38,9 @@ port.on(async (m) => {
     useCatalog(m.job && m.job.words);
     let result;
     try {
-      result = await runScript(m.job, { runtime: m.runtime, progress: load, out: (stream, text) => { if (text) port.post({ type: 'out', id: m.id, stream, text }); }, call: (name, args) => call(m.id, name, args) });
+      // MW.578: a job with lang 'lua' goes to the Lua runner, imported only now; no lang = Python, as before
+      const run = m.job && m.job.lang === 'lua' ? (await import('./lua-runner.js')).runLua : runScript;
+      result = await run(m.job, { runtime: m.runtime, progress: load, out: (stream, text) => { if (text) port.post({ type: 'out', id: m.id, stream, text }); }, call: (name, args) => call(m.id, name, args) });
     } catch (e) { result = { ok: false, error: { message: e && e.message ? String(e.message) : String(e), line: null, kind: 'host' } }; }
     port.post({ type: 'done', id: m.id, result });
   }

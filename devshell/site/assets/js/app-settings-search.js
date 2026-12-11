@@ -26,7 +26,7 @@
   bar.setAttribute('role', 'search');
   var input = document.createElement('input');
   input.type = 'text';   // not type=search: the browser's own clear cross and Esc handling would differ per browser
-  input.className = 'shell-search-in';
+  input.className = 'shell-search-in field-cc';
   input.setAttribute('data-settings-search', '');
   input.setAttribute('autocomplete', 'off');
   input.setAttribute('spellcheck', 'false');

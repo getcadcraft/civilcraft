@@ -118,12 +118,59 @@ for (const units of ['mm', 'ft-in', 'm']) {
   ok(['Cube', 'Cyl', 'Slab'].every((n) => dn.includes(n)), 'the drawn definitions keep their names', dn.join());
 }
 
+console.log('== painted colors (0.14 MW.140)');
+{
+  const { Painter, hexToColor } = await imp('mesh/paint.js');
+  const m = new M.Model();
+  const d = m.change('cube', (x) => { const a = x.newMeshDef(P.makePrimitive('cube', { size: 1 }), 'Painted'); x.place(x.root, a.id, I); return a; });
+  const red = hexToColor('#cc2200'), blue = hexToColor('#1144cc');
+  m.meshEdit(d.id, 'paint', (me) => { const p = new Painter(me); p.fill(null, red); p.fill([0], blue); });
+  const sc = await readFbxScene(parseFbx(exportFbx(m, { name: 'Painted' }).bytes));
+  const dst = new M.Model();
+  dst.change('import', () => { importFbx(dst, sc, 'x.fbx'); });
+  const mesh = [...dst.defs.values()].find((x) => x.mesh)?.mesh, C = mesh?.attrArray('color');
+  let nr = 0, nb = 0, other = 0;
+  if (C) for (let h = 0; h < mesh.nh; h++) { if (mesh.heDead(h)) continue; const close = (c) => c.every((v, k) => Math.abs(C[h * 4 + k] - v) < 1e-6); if (close(red)) nr++; else if (close(blue)) nb++; else other++; }
+  ok(nr > 0 && nb > 0 && !other && nr === nb * 5, 'painted colors go out as vertex colors and come back', JSON.stringify([nr, nb, other]));
+  const paint = mesh && mesh.facePaint(0);
+  ok(!paint || paint.toLowerCase() === '#ffffff', 'the material under them is white', String(paint));
+}
+
 console.log('== a model with nothing drawn');
 {
   const m = new M.Model();
   const { bytes, report } = exportFbx(m, { name: 'Empty' });
   const sc = await readFbxScene(parseFbx(bytes));
   ok(report.triangles === 0 && [...sc.objects.values()].filter((o) => o.type === 'Model').length === 1, 'one group node, no geometry');
+}
+console.log('== MW.141: a second UV set goes out and comes back');
+{
+  const U = await imp('mesh/uv.js');
+  for (const first of [true, false]) {
+    const m = new M.Model();
+    const mesh = P.makePrimitive('cube', { size: 1 });
+    if (first) U.projectBox(mesh); else if (mesh.hasAttr('uv')) mesh.removeAttr('uv');
+    U.makeSecondSet(mesh, { size: 1024, marginPx: 4 });
+    m.change('cube', (x) => { const d = x.newMeshDef(mesh, 'Crate'); x.place(x.root, d.id, I); });
+    /** corner point + both sets, as sorted text */
+    const corners = (me) => { const out = [], a = me.attrArray('uv'), b = me.attrArray('uv.1'), Tr = me.triangulate(); for (const h of Tr.tri) { const v = me.hV[h] * 3; out.push([me.P[v], me.P[v + 1], me.P[v + 2], b[h * 2], b[h * 2 + 1], ...(first ? [a[h * 2], a[h * 2 + 1]] : [])].map((x) => (Math.round(x * 1e4) / 1e4 + 0).toFixed(4)).join(',')); } return out.sort(); };
+    const { bytes } = exportFbx(m, { name: 'Crate' });
+    const sc = await readFbxScene(parseFbx(bytes));
+    const dst = new M.Model();
+    dst.change('import', () => { importFbx(dst, sc, 'x.fbx'); });
+    const back = [...dst.defs.values()].find((d) => d.mesh)?.mesh;
+    const label = first ? 'two sets' : 'only a second set';
+    ok(back && back.hasAttr('uv') && back.hasAttr('uv.1'), label + ': the file comes back with two UV sets');
+    if (back?.hasAttr('uv.1')) {
+      ok(corners(back).join(';') === corners(m.defs.get([...m.defs.values()].find((d) => d.mesh).id).mesh).join(';'), label + ': the sets are equal to what was made');
+      ok(U.checkSet(back, 'uv.1').overlaps === 0, label + ': no overlaps after the round trip');
+    }
+    const geo = new TextDecoder('latin1').decode(bytes);
+    ok(geo.includes('LightMapUV'), label + ': the second layer is named for baked light');
+  }
+  const plain = new M.Model();
+  plain.change('c', (x) => { const me = P.makePrimitive('cube', { size: 1 }); const d = x.newMeshDef(me, 'Plain'); x.place(x.root, d.id, I); });
+  ok(!new TextDecoder('latin1').decode(exportFbx(plain, {}).bytes).includes('LightMapUV'), 'no second set: no second layer');
 }
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

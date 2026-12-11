@@ -5,19 +5,22 @@
  * No DOM. A host gathers plain data from its model (a thin adapter) and hands the result to the shared Problems store
  * (assets/js/problems.js): nothing here blocks anything, every finding can be accepted with a reason like any other problem.
  *
- *   RULE_SETS                         ['rooms', 'tags', 'lod', 'clashes', 'interfaces', 'verification']
+ *   RULE_SETS                         ['rooms', 'tags', 'lod', 'clashes', 'interfaces', 'verification', 'roofcover', 'roomarea']
  *   unnamedRooms(rooms, { isAutoName })           rooms = [{ id, number, name, level }] → those with no name, or a name the program gave
  *   missingTags(items)                            items = [{ id, kind: 'door' | 'window' | 'room' | 'device', tag, label, level }] → those with no tag
  *   clashPairs(clashes)                           clashes = [{ a: { id, label, discipline }, b: {…}, depth (mm) }] → Map 'a|b' (sorted) → [clash]
  *   auditProblems(input, { t, sets, cap }) → { problems, summary }
- *       input = { rooms, isAutoName, tagged, elements, stage, stageName, table, clashes, findings (interfaces.js), unverified: [{ id, label, source }] }
+ *       input = { rooms, isAutoName, tagged, elements, stage, stageName, table, clashes, findings (interfaces.js), unverified: [{ id, label, source }],
+ *                 attached (spatial.js roofCover walls), floorLevels (spatial.js roomArea levels, each with name and where(pt) → [x, y, z] in the
+ *                 3D view | null), roomMin (mm²), fmtLen(mm), fmtArea(mm²) }
  *       summary = [{ set, checked, found }] for the sets that ran (the report's rule-set table)
  *   words(key, vars)                              the English sentences (a host with its own catalog passes t; keys are 'audit.*')
  */
 import { lodGaps, requiredLod } from './stagelod.js';
 import { interfaceProblems } from './interfaces.js';
+import { roofCover, roomArea, ROOM_MIN_AREA } from './spatial.js';
 
-export const RULE_SETS = ['rooms', 'tags', 'lod', 'clashes', 'interfaces', 'verification'];
+export const RULE_SETS = ['rooms', 'tags', 'lod', 'clashes', 'interfaces', 'verification', 'roofcover', 'roomarea'];
 export const AUDIT_CAP = 400;
 
 const EN = {
@@ -30,6 +33,16 @@ const EN = {
   'audit.lod.untagged': '{n} elements have no LOD tag, so they cannot be checked against LOD {required} for the {stage} stage.',
   'audit.clash': '{a} ({da}) runs into {b} ({db}).',
   'audit.unverified': '{label} was recognized from a {source} and has not been checked by a person.',
+  'audit.roof.gone': '{label} has its top attached to a roof, floor or ceiling that is no longer in the model.',
+  'audit.roof.lost': '{label} is attached to a roof that can no longer be worked out: the walls under that roof do not close round it.',
+  'audit.roof.bare': '{label} is attached to a roof that is not above it anywhere along its {length}.',
+  'audit.roof.part': '{label} is only partly under its roof. Not covered: {stretches}.',
+  'audit.roof.low': '{label}: its roof is at or below the base of the wall, so the wall has no height there: {stretches}.',
+  'audit.roof.partlow': '{label} is not covered by its roof for {stretches}, and the roof is at or below its base for {low}.',
+  'audit.roof.stretch': '{length} starting {from} along',
+  'audit.floor.overlap': '{a} and {b} claim the same floor: {area} ({level}).',
+  'audit.floor.unclaimed': '{area} of {slab} belongs to no room.',
+  'audit.floor.multi': '{room} stands on {n} slabs; it is checked against each of them.',
 };
 export function words(key, vars = {}) { return String(EN[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : m)); }
 
@@ -88,6 +101,34 @@ export function auditProblems(input = {}, { t = null, sets = RULE_SETS, cap = AU
     const list = input.unverified || [];
     for (const u of list) push(mk('audit.unverified', 'note', 'audit.unverified', { label: u.label || '', source: u.source || 'drawing' }, [ref(u)]));
     summary.push({ set: 'verification', checked: input.verifyChecked || list.length, found: list.length });
+  }
+  const len = input.fmtLen || ((mm) => Math.round(mm) + ' mm');
+  const area = input.fmtArea || ((mm2) => (Math.round(mm2 / 1e4) / 100).toFixed(2) + ' m²');
+  if (sets.includes('roofcover')) {
+    const found = roofCover(input.attached || []);
+    const list = (runs) => runs.map((r) => say('audit.roof.stretch', { length: len(r.len), from: len(r.from) })).join('; ');
+    for (const f of found) {
+      const label = f.wall.label || '';
+      const code = f.kind === 'part' && f.low.length ? 'partlow' : f.kind;
+      const vars = code === 'gone' || code === 'lost' ? { label } : code === 'bare' ? { label, length: len(f.length) }
+        : code === 'low' ? { label, stretches: list(f.low) } : code === 'part' ? { label, stretches: list(f.open) } : { label, stretches: list(f.open), low: list(f.low) };
+      const mm = Math.round([...f.open, ...f.low].reduce((s, r) => s + r.len, 0));
+      push(mk('audit.roof.' + code, 'warning', 'audit.roof.' + code, vars, [ref(f.wall)], mm ? { found: { value: mm, unit: 'mm' } } : {}));
+    }
+    summary.push({ set: 'roofcover', checked: (input.attached || []).length, found: found.length });
+  }
+  if (sets.includes('roomarea')) {
+    const levels = input.floorLevels || [];
+    const r = roomArea(levels, { min: input.roomMin > 0 ? input.roomMin : ROOM_MIN_AREA });
+    const place = (L, at) => { const p = L.where ? L.where(at) : null; return p ? { where: { space: '3d', at: p } } : {}; };
+    const m2 = (mm2) => ({ found: { value: Math.round(mm2 / 1e4) / 100, unit: 'm²' } });
+    // a piece of floor has no id of its own: where it lies (to 0.1 m) tells one on a slab from another, and holds while the model does
+    const spot = (at) => 'at' + Math.round(at[0] / 100) + ',' + Math.round(at[1] / 100);
+    for (const o of r.overlaps) push(mk('audit.floor.overlap', 'warning', 'audit.floor.overlap', { a: o.a.label, b: o.b.label, area: area(o.area), level: o.level.name || '' }, [ref(o.a), ref(o.b)], { ...m2(o.area), ...place(o.level, o.at) }));
+    for (const u of r.unclaimed) push(mk('audit.floor.unclaimed', 'warning', 'audit.floor.unclaimed', { area: area(u.area), slab: u.slab.label }, [ref(u.slab)], { part: spot(u.at), ...m2(u.area), ...place(u.level, u.at) }));
+    for (const x of r.multi) push(mk('audit.floor.multi', 'note', 'audit.floor.multi', { room: x.room.label, n: x.slabs.length }, [ref(x.room)]));
+    const checked = levels.reduce((s, L) => s + (L.rooms || []).length + (L.slabs || []).length, 0);
+    summary.push({ set: 'roomarea', checked, found: r.overlaps.length + r.unclaimed.length + r.multi.length });
   }
   return { problems: out, summary };
 }

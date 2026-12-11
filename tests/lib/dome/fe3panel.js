@@ -134,16 +134,16 @@ export function shellReportLines(fe, t, line, V, n, system) {
 export function mountShellPanel({ t, el, getResult, getSpec = null, onDone = null }) {
   let fe = null, feKey = '', job = null, ctx = null, stale = false, field = 'N2', caseId = 'dead', inside = false, yaw = -0.7, pitch = 0.6;
   const key = (r) => JSON.stringify([r.design, r.forceInput]);
-  const numBox = (name, val) => el('input', { type: 'number', value: String(val), step: '15', 'data-dome-fe3': name, className: 'dome-fe3-num' });
+  const numBox = (name, val) => el('input', { type: 'number', value: String(val), step: '15', 'data-dome-fe3': name, className: 'dome-fe3-num field-cc' });
   const wind = numBox('windDir', 0), seis = numBox('seismicDir', 0);
-  const detail = el('select', { 'data-dome-fe3': 'detail' }, ...[['coarse', 'dome.fe3.detail.coarse'], ['normal', 'dome.fe3.detail.normal'], ['fine', 'dome.fe3.detail.fine']].map(([v, k]) => el('option', { value: v }, t(k))));
+  const detail = el('select', { class: 'field-cc',  'data-dome-fe3': 'detail' }, ...[['coarse', 'dome.fe3.detail.coarse'], ['normal', 'dome.fe3.detail.normal'], ['fine', 'dome.fe3.detail.fine']].map(([v, k]) => el('option', { value: v }, t(k))));
   detail.value = 'normal';
   // 0.12.1: the options (factors on temperature and shrinkage, the combinations, the wind table, the distance for the corner stresses, the ramps' weight, the footing)
   const gT = numBox('gammaTemp', 1), gS = numBox('gammaShrink', 1), corner = numBox('cornerDist', 3);
   gT.step = gS.step = '0.05'; corner.step = '0.5';
-  const rampsBox = el('input', { type: 'checkbox', 'data-dome-fe3': 'rampsOnShell' }), footSel = el('select', { 'data-dome-fe3': 'footing' }, ...[['beam', 'dome.fe3.footing.opt.beam'], ['spring', 'dome.fe3.footing.opt.spring']].map(([v, k]) => el('option', { value: v }, t(k))));
+  const rampsBox = el('input', { type: 'checkbox', 'data-dome-fe3': 'rampsOnShell' }), footSel = el('select', { class: 'field-cc',  'data-dome-fe3': 'footing' }, ...[['beam', 'dome.fe3.footing.opt.beam'], ['spring', 'dome.fe3.footing.opt.spring']].map(([v, k]) => el('option', { value: v }, t(k))));
   const comboBoxes = COMBO_PRESETS.map((p) => { const b = el('input', { type: 'checkbox', 'data-dome-fe3-combo': p.id }); return { p, b, label: el('label', { className: 'dome-note' }, b, ' ' + t('dome.fe3.combo.' + p.id)) }; });
-  const wtBox = el('textarea', { rows: 4, 'data-dome-fe3': 'windTable', className: 'dome-fe3-wt', placeholder: t('dome.fe3.wt.placeholder'), style: 'width:100%;font-family:monospace' }), wtState = el('p', { className: 'dome-note', 'data-dome-fe3-wtstate': '' });
+  const wtBox = el('textarea', { rows: 4, 'data-dome-fe3': 'windTable', className: 'dome-fe3-wt field-cc', placeholder: t('dome.fe3.wt.placeholder'), style: 'width:100%;font-family:monospace' }), wtState = el('p', { className: 'dome-note', 'data-dome-fe3-wtstate': '' });
   const wtSpecBtn = el('button', { type: 'button', className: 'btn-line', hidden: true, 'data-dome-act': 'fe3-wt-spec' }, t('dome.fe3.wt.spec'));
   const wtState_ = () => {
     const txt = wtBox.value.trim(); if (!txt) { wtState.textContent = t('dome.fe3.wt.none'); wtState.className = 'dome-note'; return; }
@@ -238,8 +238,8 @@ export function mountShellPanel({ t, el, getResult, getSpec = null, onDone = nul
       canvas.addEventListener('pointerdown', (ev) => { dragging = [ev.clientX, ev.clientY]; try { canvas.setPointerCapture(ev.pointerId); } catch { /* not every host */ } });
       canvas.addEventListener('pointermove', (ev) => { if (!dragging) return; yaw += (ev.clientX - dragging[0]) * 0.01; pitch = Math.max(-0.2, Math.min(1.5, pitch + (ev.clientY - dragging[1]) * 0.01)); dragging = [ev.clientX, ev.clientY]; paint(); });
       canvas.addEventListener('pointerup', () => { dragging = null; });
-      sel = el('select', { 'data-dome-fe3': 'field' }, ...FIELDS.map(([v, k]) => el('option', { value: v }, t(k)))); sel.value = field; sel.onchange = () => { field = sel.value; paint(); };
-      caseSel = el('select', { 'data-dome-fe3': 'case' }); caseSel.onchange = () => { caseId = caseSel.value; paint(); };
+      sel = el('select', { class: 'field-cc',  'data-dome-fe3': 'field' }, ...FIELDS.map(([v, k]) => el('option', { value: v }, t(k)))); sel.value = field; sel.onchange = () => { field = sel.value; paint(); };
+      caseSel = el('select', { class: 'field-cc',  'data-dome-fe3': 'case' }); caseSel.onchange = () => { caseId = caseSel.value; paint(); };
       legend = el('p', { className: 'dome-note', 'data-dome-fe3-legend': '' });
     }
     caseSel.replaceChildren(...orderOf(fe).map((id) => el('option', { value: id }, caseName(t, id)))); caseSel.value = caseId;

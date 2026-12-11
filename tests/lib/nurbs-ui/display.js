@@ -8,7 +8,7 @@
  *
  *   const d = new NurbsDisplay(THREE, N, parent, { scale })   parent = a THREE.Object3D in the host's scene; scale = host units per mm
  *     (ModelCraft: 0.001, its model is in metres; PartCraft: 1)
- *   d.draw(doc, { mode: 'shaded' | 'zebra' | 'curvature', cvs, comb, iso, picks: [{ id, sub }], tol })   rebuilds what changed (per item, by identity)
+ *   d.draw(doc, { mode: 'shaded' | 'zebra' | 'curvature', cvs, comb, iso, picks: [{ id, sub }], tol, marks: [[x, y, z] mm] })   rebuilds what changed (per item, by identity)
  *     comb: a curvature comb on every shown curve and on the four edges of every shown surface (0.13 ORS4.37: teeth along the normal, scaled
  *     so the longest is a tenth of the item; d.combReport() gives the numbers); iso: n lines each way on every shown surface (0 = off)
  *   d.view(eye)            zebra follows the eye (host units); cheap when the eye barely moved
@@ -98,7 +98,7 @@ export class NurbsDisplay {
     }
   }
   surfaces() { const out = []; for (const c of this.cache.values()) if (c.obj?.isMesh) out.push(c.obj); return out; }
-  draw(doc, { mode = 'shaded', cvs = false, comb = false, iso = 0, picks = [], tol = 0.05 } = {}) {
+  draw(doc, { mode = 'shaded', cvs = false, comb = false, iso = 0, picks = [], tol = 0.05, marks = [], sides = [], len = 0.1, dens = 64 } = {}) {
     this.doc = doc; this.mode = mode;
     const seen = new Set();
     for (const it of doc ? doc.items : []) {
@@ -127,6 +127,25 @@ export class NurbsDisplay {
         else this.extra.add(this.line(this.N.curve.tessellate(g, { tol }).points, COL.edge));
       } catch { /* an item that went away */ }
     }
+    // MW.413: the fillet's radius points, drawn on the edge (mm)
+    if (marks && marks.length) this.extra.add(new this.T.Points(new this.T.BufferGeometry().setAttribute('position', new this.T.BufferAttribute(Float32Array.from(marks.flat().map((v) => v * this.scale)), 3)), this.mat('points', COL.picked, { size: 11 })));
+    // MW.545: the face a focused fillet number belongs to: a tint over it and the number drawn on it
+    for (const sd of sides || []) {
+      const c = this.cache.get(sd.id);
+      if (!c || !c.obj.isMesh) continue;
+      const T = this.T, ov = new T.Mesh(c.obj.geometry.clone(), new T.MeshBasicMaterial({ color: COL.picked, transparent: true, opacity: 0.45, side: T.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      ov.userData.nurbsSide = sd.id;
+      this.extra.add(ov);
+      try {
+        const bb = new T.Box3().setFromBufferAttribute(c.obj.geometry.getAttribute('position')), ctr = bb.getCenter(new T.Vector3());
+        const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64;
+        const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, 128, 64); cx.strokeStyle = '#d17a22'; cx.lineWidth = 4; cx.strokeRect(2, 2, 124, 60);
+        cx.fillStyle = '#222'; cx.font = 'bold 34px sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(sd.text, 64, 34);
+        const sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(cv), depthTest: false, sizeAttenuation: false }));
+        sp.scale.set(0.12, 0.06, 1); sp.position.copy(ctr); sp.userData.nurbsSideLabel = sd.id;
+        this.extra.add(sp);
+      } catch { /* no canvas here (a headless run): the tint alone */ }
+    }
     if (cvs && doc) for (const it of doc.items) {
       if (it.hidden) continue;
       if (it.kind === 'curve') this.extra.add(this.line(it.curve.cvs, COL.cvs));
@@ -137,12 +156,12 @@ export class NurbsDisplay {
       }
     }
     this.combInfo = null;
-    if (doc && (comb || iso > 0)) this.drawChecks(doc, { comb, iso: Math.max(0, Math.min(64, Math.round(iso))), tol });
+    if (doc && (comb || iso > 0)) this.drawChecks(doc, { comb, iso: Math.max(0, Math.min(64, Math.round(iso))), tol, len, dens });
     if (mode === 'curvature') this.paintCurvature(); else this.kRange = null;
     if (mode === 'zebra') this.paintZebra();
   }
   /** 0.13 ORS4.37: the curvature comb and the isocurves, into `extra` (rebuilt with every draw: a few hundred segments). */
-  drawChecks(doc, { comb, iso, tol }) {
+  drawChecks(doc, { comb, iso, tol, len = 0.1, dens = 64 }) {
     const N = this.N, T = this.T, s = this.scale;
     const segs = (list, color, opacity = 1) => {   // list of [p, q] pairs (mm) as one LineSegments
       if (!list.length) return;
@@ -152,7 +171,7 @@ export class NurbsDisplay {
       const o = new T.LineSegments(g, this.mat('line', color, opacity < 1 ? { transparent: true, opacity } : {}));
       this.extra.add(o); return o;
     };
-    const teethOf = (c, samples = 64) => {
+    const teethOf = (c, samples = Math.max(8, Math.min(256, Math.round(dens) || 64))) => {
       const r = N.analysis.comb(c, { samples, scale: 1 });
       let len = 0;   // the length of the polyline through the sampled points
       for (let i = 0; i + 1 < r.teeth.length; i++) { const a = r.teeth[i].p, b = r.teeth[i + 1].p; len += Math.hypot(b[0] - a[0], b[1] - a[1], (b[2] || 0) - (a[2] || 0)); }
@@ -168,7 +187,7 @@ export class NurbsDisplay {
       // one scale for every comb of an item set: the longest tooth = a tenth of the biggest item, so teeth compare between curves
       let kMax = 0, size = 0;
       const made = combs.map((x) => { const t = teethOf(x.c); kMax = Math.max(kMax, t.r.max); size = Math.max(size, t.len); return { ...x, ...t }; });
-      const scale = kMax > 0 ? (0.1 * size) / kMax : 0;
+      const scale = kMax > 0 ? ((Number.isFinite(len) && len > 0 ? len : 0.1) * size) / kMax : 0;   // 0.14 MW.535: len = the longest tooth as a share of the biggest item (0.1 is the old fixed tenth)
       const teeth = [], env = [];
       for (const m of made) {
         // q of the library is p minus one unit of curvature along the normal; here it is scaled so every tooth is k x scale long

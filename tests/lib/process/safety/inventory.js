@@ -123,7 +123,7 @@ export function check(inv, ctx = {}) {
   }
   return out;
 }
-const cell = (s) => { let t = String(s ?? ''); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+const cell = (s) => { let t = String(s ?? ''); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
 export function toCsv(inv) {
   const head = ['Item', 'Chemical', 'CAS', 'Quantity kg', 'State', 'Location', 'Kind', 'Process', 'Groups', 'SDS revision', 'SDS sections on file'];
   return [cell(DISCLAIMER), head.join(','), ...inv.items.map((it) => [it.id, it.chem.name, it.chem.cas, it.qty, it.state, it.location.id, it.location.kind, it.process, it.chem.groups.join(' '), it.sds.rev, Object.keys(it.sds.sections).length + '/16'].map(cell).join(','))].join('\r\n') + '\r\n';

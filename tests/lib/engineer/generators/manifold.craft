@@ -2,7 +2,7 @@
 %
 % What it makes: a straight header along x with a branch tube leaving it sideways (y) at each outlet. The header gets narrower after
 % every outlet because it carries less: the diameter of each stretch is the smallest round tube that keeps the speed at or under the
-% target, rounded up to half a millimetre. The wall of each tube is a thin cylinder at the allowable stress of the material, but never
+% target, rounded up to half a millimeter. The wall of each tube is a thin cylinder at the allowable stress of the material, but never
 % under the process's thinnest wall. The inlet is open at the near end of the header; each branch is open at its far end.
 % Method: continuity (D = sqrt(4 mdot / (pi rho v))), the thin-wall cylinder (wall_thin_cylinder), Darcy-Weisbach per stretch (pipe_flow).
 % Not modelled: the pressure lost at each tee (use minor_loss with the coefficient of your fitting) and how evenly the outlets share the

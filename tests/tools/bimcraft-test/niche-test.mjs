@@ -142,6 +142,8 @@ export async function nicheMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   }
+  await (await import('./niche-views-test.mjs')).nicheViews({ APP, ROOT, WebIFC, IfcModel, quiet, ok });
+
   console.log(`\n${good} passed, ${bad} failed`);
   return bad ? 1 : 0;
 }

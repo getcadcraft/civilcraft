@@ -47,7 +47,7 @@ function cell(v) {
   if (v === null || v === undefined) return '';
   if (typeof v === 'number') return String(v);
   let s = String(v);
-  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s;
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s;
   return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 /** CSV (UTF-8 text, CRLF): units in the header ("Cut length (mm)"), the notes as trailing "# ..." lines. */

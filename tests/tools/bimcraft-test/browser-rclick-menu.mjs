@@ -69,7 +69,7 @@ try {
   await page.waitForSelector(MENU, { timeout: 5000 });
   ok(await menuKind() === 'object', 'a menu opens at the pointer on a right-click on the wall');
   const cmds = await menuCmds();
-  ok(cmds.join() === 'modify.move,modify.copy,modify.rotate,modify.mirror,modify.align,modify.array,wall.split,edit.delete,edit.duplicate,edit.create-similar,modify.pin', 'Move, Copy, Rotate, Mirror, Align, Array, Split, Delete, Duplicate, Create similar, Pin (' + cmds.join(', ') + ')');
+  ok(cmds.join() === 'modify.move,modify.copy,modify.rotate,modify.mirror,modify.align,modify.array,wall.split,edit.delete,edit.duplicate,edit.create-similar,edit.match-props,edit.copy-levels,modify.pin', 'Move, Copy, Rotate, Mirror, Align, Array, Split, Delete, Duplicate, Create similar, Match properties, Copy to levels, Pin (' + cmds.join(', ') + ')');
   const texts = await menuTexts();
   ok(texts[0] === 'Move' && texts.includes('Split wall') && texts.includes('Delete'), 'the labels are the commands\' own (' + texts.join(', ') + ')');
   ok(await page.evaluate(() => document.querySelector('[data-canvas]').viewer.selection.size) === 1, 'the wall under the pointer was picked first');

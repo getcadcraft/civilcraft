@@ -14,7 +14,7 @@ export function scaleColor(v, max) {
 }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f = (x, d = 0) => (Number.isFinite(x) ? x.toFixed(d) : '');
-const csvq = (v) => { let x = String(v ?? ''); if (/^[=+\-@]/.test(x)) x = "'" + x; return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+const csvq = (v) => { let x = String(v ?? ''); if (/^[=+\-@\t\r]/.test(x)) x = "'" + x; return /[",\r\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
 
 export function reportCsv(res, { t = (k) => k, title = '' } = {}) {
   const rows = [[t('rep.title'), title], [t('rep.area'), f(res.areaM2, 1)], [t('rep.count'), res.count], [t('rep.lumens'), f(res.lumens)], [t('rep.watts'), f(res.watts)], [t('rep.lpd'), f(res.lpd, 2)],

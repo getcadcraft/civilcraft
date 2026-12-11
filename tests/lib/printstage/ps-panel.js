@@ -18,6 +18,8 @@
  *     fetchFn, serial (optional), load(key) → any, save(key, value)
  *     worker (optional): { url, manifoldUrl }                       CadCraft basic slices on a worker thread (ps-worker.js)
  *     download(name, text, type), print(text), fileName(), confirm(paragraphs[], { title, yes }?) → Promise<boolean>, rerender()
+ *     plates (optional: several plates, ps-plates.js): { get(), set(value) — kept with the model; trisOf(ids), looseTris() → tris mm;
+ *       draw(bed, { fit }); zip(files) → bytes; threeMF(tris, name) → bytes }. Without it the card has the one bed.
  *   }
  * Safety, by construction: nothing connects or sends until a button is clicked; sending shows what will happen and asks; a plate off
  * the bed is refused by the panel and again by the slicer; numbers are held in range by cleanJob.
@@ -33,8 +35,12 @@ import { parseLayers, drawLayer } from './ps-preview.js';
 import { KINDS, cleanPrinterLink, sendNetwork, testLink, MarlinLink } from './ps-send.js';
 import { searchItems, loadItem, itemTris } from './ps-library.js';
 import { plateSolid } from './ps-slice.js';
+import { stlBinary } from './ps-engines.js';
+import { plateView, cleanPlates, arrangePlates, parkSpots, plateOf, plateOrigin, plateStep, MAX_PLATES, DEFAULT_GAP } from './ps-plates.js';
 
-export function printStagePanel(host) {
+export function printStagePanel(raw) {
+  // with several plates, everything below sees the current plate only, in its own coordinates (ps-plates.js)
+  const host = raw.plates ? plateView(raw, () => job.bed) : raw;
   const { el, t } = host;
   const C = host.cls;
   let job = cleanJob(host.load('job'));
@@ -91,6 +97,117 @@ export function printStagePanel(host) {
     doArrange();
   }
 
+  // ---- plates
+  let gapTyped = null, format = 'gcode';
+  const pstate = () => (raw.plates ? cleanPlates(raw.plates.get()) : null);
+  const gapNow = () => gapTyped ?? pstate()?.gap ?? DEFAULT_GAP;
+  const plateCount = () => pstate()?.count ?? 1;
+  const keep = (patch) => {
+    const s = { ...(pstate() || { count: 1, current: 0 }), gap: gapNow(), ...patch, bed: [job.bed[0], job.bed[1]] };
+    raw.plates.set(cleanPlates(s));
+  };
+  const centre = (o) => [(o.min[0] + o.max[0]) / 2, (o.min[1] + o.max[1]) / 2];
+  /** Things put in front of the row of plates, after what already lies there. */
+  function park(list, beside) {
+    const from = Math.max(0, ...beside.filter((o) => o.max[1] <= 0).map((o) => o.max[0] + gapNow()));
+    const spots = parkSpots(list.map(sizeOf), job.bed, { from, gap: gapNow() });
+    list.forEach((o, i) => { const s = sizeOf(o); raw.moveTo(o.id, spots[i][0] + s[0] / 2, spots[i][1] + s[1] / 2); raw.drop(o.id); });
+  }
+  /** Another bed size moves the plates, so what lies on each plate goes with it. */
+  function followBed() {
+    const s = pstate();
+    if (!s || !s.bed || (s.bed[0] === job.bed[0] && s.bed[1] === job.bed[1])) return;
+    const was = s.bed, moves = [];
+    for (const o of s.count > 1 ? raw.objects() : []) {
+      const i = plateOf(o, was, s.count);
+      const dx = i ? plateOrigin(i, job.bed)[0] - plateOrigin(i, was)[0] : 0;
+      if (dx) moves.push([o.id, centre(o)[0] + dx, centre(o)[1]]);
+    }
+    keep({});
+    if (moves.length) { raw.batch(words('undo.plates'), () => moves.forEach(([id, x, y]) => raw.moveTo(id, x, y))); message = { text: words('plate.followed'), error: false }; }
+    raw.plates.draw(job.bed, { fit: true });
+  }
+  function choosePlate(i) { if (i === pstate()?.current) return; keep({ current: i }); message = null; raw.plates.draw(job.bed, {}); host.rerender(); }
+  function addPlate() {
+    if (plateCount() >= MAX_PLATES) return;
+    const n = plateCount();
+    keep({ count: n + 1, current: n });
+    raw.plates.draw(job.bed, { fit: true });
+    say(words('plate.added', { n: n + 1 }));
+  }
+  function removePlate() {
+    const s = pstate();
+    if (!s || s.count < 2) return;
+    const i = s.current, step = plateStep(job.bed), objs = raw.objects();
+    const on = objs.map((o) => plateOf(o, job.bed, s.count));
+    const gone = objs.filter((o, k) => on[k] === i), beside = objs.filter((o, k) => on[k] === null);
+    keep({ count: s.count - 1, current: Math.min(i, s.count - 2) });
+    raw.batch(words('undo.plates'), () => {
+      park(gone, beside);
+      objs.forEach((o, k) => { if (on[k] > i) raw.moveTo(o.id, centre(o)[0] - step, centre(o)[1]); });
+    });
+    raw.plates.draw(job.bed, { fit: true });
+    say(gone.length ? words('plate.removed_items', { n: i + 1, count: gone.length }) : words('plate.removed', { n: i + 1 }));
+  }
+  function arrangeOnPlates() {
+    const objs = raw.objects();
+    if (!objs.length) return;
+    const lay = arrangePlates(objs.map(sizeOf), job.bed, { gap: gapNow() });
+    const big = objs.filter((o, i) => lay.plate[i] === null);
+    keep({ count: Math.max(1, lay.count), current: 0 });
+    raw.batch(words('undo.plates'), () => {
+      objs.forEach((o, i) => {
+        if (lay.plate[i] === null) return;
+        const s = sizeOf(o), corner = plateOrigin(lay.plate[i], job.bed);
+        raw.moveTo(o.id, corner[0] + lay.at[i][0] + s[0] / 2, corner[1] + lay.at[i][1] + s[1] / 2);
+        raw.drop(o.id);
+      });
+      park(big, []);
+    });
+    raw.plates.draw(job.bed, { fit: true });
+    const done = words(lay.count === 1 ? 'plate.arranged_one' : 'plate.arranged', { n: objs.length - big.length, plates: lay.count });
+    say(big.length ? done + ' ' + words('plate.too_big', { names: big.map((o) => o.name).join(', ') }) : done, !!big.length);
+  }
+
+  /** One file for every plate that holds something, in one zip. */
+  async function saveAll() {
+    const { plates, beside } = host.all();
+    const kind = linkDef() && format === 'gcode' ? '3mf' : format;
+    for (let i = 0; i < plates.length; i++) {
+      const c = checkPlate(plates[i].objects, job.bed);
+      if (c.off.length) { say(words('plate.save_off', { n: i + 1, names: c.off.map((k) => plates[i].objects[k].name).slice(0, 3).join(', ') }), true); return; }
+    }
+    const filled = plates.map((p, i) => ({ n: i + 1, tris: p.tris() })).filter((p) => p.tris.length);
+    if (!filled.length) { say(words('send.empty'), true); return; }
+    if (kind === 'gcode') {
+      const usable = await checkEngine();
+      if (!usable.ok) { say(words('engine.need.' + usable.why, { name: engineName() }), true); return; }
+    }
+    const base = baseName(), files = [];
+    let seconds = 0, grams = 0;
+    abort = new AbortController(); busy = 'slice'; progress = { layer: 0, layers: 1 }; message = null; host.rerender();
+    try {
+      for (const p of filled) {
+        const name = base + '-plate-' + p.n;
+        if (kind === 'gcode') {
+          const r = await runEngine(currentDef().id, host, p.tris, job, { signal: abort.signal, onProgress: (q) => { progress = q; host.rerender(); } });
+          if (abort.signal.aborted) return;   // Cancel was pressed: nothing is saved, and nothing failed
+          if (!r.ok) { say(words('plate.save_failed', { n: p.n, why: r.detail || words('slice.' + (r.error || 'failed')) }), true); return; }
+          seconds += r.stats.seconds; grams += Number(r.stats.grams) || 0;
+          files.push({ name: name + '.gcode', data: r.lines.join('\n') + '\n' });
+        } else files.push({ name: name + '.' + kind, data: kind === 'stl' ? stlBinary(p.tris) : raw.plates.threeMF(p.tris, name) });
+      }
+      host.download(base + '-plates.zip', raw.plates.zip(files), 'application/zip');
+      const notes = [words(files.length === 1 ? 'plate.saved_one' : 'plate.saved', { n: files.length })];
+      if (kind === 'gcode') notes.push(words('plate.saved_total', { time: duration(seconds), grams: Math.round(grams * 10) / 10 }));
+      if (filled.length < plates.length) notes.push(words('plate.saved_empty'));
+      if (beside.length) notes.push(words('plate.saved_beside', { n: beside.length }));
+      say(notes.join(' '));
+    } catch (e) {
+      if (e?.name !== 'AbortError') { console.error(e); say(words('slice.failed'), true); }
+    } finally { busy = null; progress = null; abort = null; host.rerender(); }
+  }
+
   // ---- sending
   const plateProblem = () => {
     const objs = host.objects();
@@ -101,7 +218,8 @@ export function printStagePanel(host) {
   };
   const warningText = (w) => (w.kind === 'skipped' ? words(w.n === 1 ? 'warn.skipped_one' : 'warn.skipped', { n: w.n, share: w.share }) : w.kind === 'thin' ? words('warn.thin', { n: w.share }) : w.kind === 'sheets' ? words(w.n === 1 ? 'warn.sheets_one' : 'warn.sheets', { n: w.n }) : w.kind === 'overhang' ? words('warn.overhang') : w.kind === 'floating' ? words('warn.floating') : '');
   const failText = (why) => words('fail.' + why);
-  const fileName = () => (String(host.fileName() || 'plate').replace(/\.[a-z0-9]+$/i, '') || 'plate') + '.gcode';
+  const baseName = () => String(host.fileName() || 'plate').replace(/\.[a-z0-9]+$/i, '') || 'plate';
+  const fileName = () => baseName() + (plateCount() > 1 ? '-plate-' + (pstate().current + 1) : '') + '.gcode';
 
   // a slicer add-on that was switched off falls back to basic; its choice comes back with it
   const currentDef = () => { const all = slicers(); return all.find((e) => e.id === chosen) || BASIC; };
@@ -112,8 +230,11 @@ export function printStagePanel(host) {
     return engineState[id];
   }
   // what the last preview was made from: the plate's triangles and the job; a change makes the preview stale rather than quietly wrong
-  const plateSig = () => { const t = host.plate(); let a = 0; for (const tri of t) for (const p of tri) a += p[0] * 1.3 + p[1] * 1.7 + p[2] * 2.3; return t.length + ':' + Math.round(a * 100) + ':' + JSON.stringify(job); };
-  async function showPreview() { const r = await makeGcode(); if (r) say(words('preview.ready', { n: r.stats.layers })); }
+  const plateSig = () => { const t = host.plate(); let a = 0; for (const tri of t) for (const p of tri) a += p[0] * 1.3 + p[1] * 1.7 + p[2] * 2.3; return (pstate()?.current ?? 0) + ':' + t.length + ':' + Math.round(a * 100) + ':' + JSON.stringify(job); };
+  async function showPreview() {
+    const r = await makeGcode();
+    if (r) say(words('preview.ready', { n: r.stats.layers }) + (plateCount() > 1 ? ' ' + words('plate.estimate', { n: pstate().current + 1, time: duration(r.stats.seconds), grams: r.stats.grams }) : ''));
+  }
   function previewBlock() {
     if (!preview) return null;
     const stale = preview.sig !== plateSig();
@@ -141,9 +262,10 @@ export function printStagePanel(host) {
     abort = new AbortController();
     busy = 'slice'; progress = { layer: 0, layers: 1 }; message = null; host.rerender();
     try {
+      const sig = plateSig();   // what is being sliced: a change of plate or model while it runs leaves the preview stale
       const r = await runEngine(currentDef().id, host, host.plate(), job, { signal: abort.signal, onProgress: (p) => { progress = p; host.rerender(); } });
       if (!r.ok) { say(r.detail ? words('slice.engine', { name: engineName(), why: r.detail }) : words('slice.' + (r.error || 'failed')), true); return null; }
-      try { const pv = parseLayers(r.lines); preview = pv.layers.length ? { pv, sig: plateSig(), layer: Math.min(preview?.layer ?? 0, pv.layers.length - 1), bed: job.bed.slice(0, 2), bridges: pv.bridges } : null; } catch { preview = null; }
+      try { const pv = parseLayers(r.lines); preview = pv.layers.length ? { pv, sig, layer: Math.min(preview?.layer ?? 0, pv.layers.length - 1), bed: job.bed.slice(0, 2), bridges: pv.bridges } : null; } catch { preview = null; }
       return r;
     } catch (e) {
       if (e?.name !== 'AbortError') { console.error(e); say(words('slice.engine', { name: engineName(), why: String(e?.message || e).slice(0, 200) }), true); }
@@ -236,18 +358,52 @@ export function printStagePanel(host) {
         el('button', { type: 'button', className: C.link, disabled: !!busy, dataset: { psAdd: String(it.uuid) }, onclick: () => addItem(it.uuid, it.version) }, words('lib.add')))))
         : el('p', { className: C.note }, words('lib.none'))) : null);
   }
+  function platesBlock() {
+    if (!raw.plates) return null;
+    const s = pstate(), everything = raw.objects();
+    if (!s && !everything.length) return null;
+    const { plates, beside } = host.all();
+    const checks = s ? plates.map((p) => checkPlate(p.objects, job.bed)) : [];
+    return el('div', { className: 'ps-plates', dataset: { psPlates: String(s ? s.count : 0) } },
+      s ? el('div', { className: C.row, role: 'group', 'aria-label': words('plate.group') }, ...plates.map((p, i) => {
+        const bad = checks[i].off.length || checks[i].overlaps.length;
+        return el('button', { type: 'button', className: C.btn + ' ps-plate' + (i === s.current ? ' is-current' : ''), 'aria-pressed': String(i === s.current), dataset: { psPlate: String(i + 1), count: String(p.objects.length), bad: bad ? '1' : '0' }, onclick: () => choosePlate(i) },
+          words('plate.tab', { n: i + 1, count: p.objects.length }), bad ? el('i', { className: 'bi bi-exclamation-triangle', 'aria-hidden': 'true' }) : null);
+      })) : null,
+      ...checks.flatMap((c, i) => [
+        c.overlaps.length ? el('p', { className: C.error, dataset: { psPlateFull: String(i + 1) } }, words('plate.full', { n: i + 1 })) : null,
+        c.off.length ? el('p', { className: C.error, dataset: { psPlateOff: String(i + 1) } }, words('plate.off', { n: i + 1 })) : null,
+      ]),
+      el('div', { className: C.row },
+        el('button', { type: 'button', className: C.btn, disabled: !!busy || plateCount() >= MAX_PLATES, dataset: { psPlateAdd: '' }, onclick: addPlate }, words('plate.add')),
+        s && s.count > 1 ? el('button', { type: 'button', className: C.btn, disabled: !!busy, dataset: { psPlateRemove: '' }, onclick: removePlate }, words('plate.remove', { n: s.current + 1 })) : null),
+      el('div', { className: C.row },
+        el('label', { className: C.field }, words('plate.gap'), ' ', el('input', { type: 'number', className: C.input + ' ps-gap', min: '0', max: '100', step: '1', value: String(gapNow()), dataset: { psPlateGap: '' }, onchange: (e) => {
+          const v = Number(e.target.value);
+          if (e.target.value !== '' && Number.isFinite(v) && v >= 0 && v <= 100) { gapTyped = v; if (pstate()) keep({}); } else e.target.value = String(gapNow());
+        } })),
+        everything.length ? el('button', { type: 'button', className: C.btn, disabled: !!busy, dataset: { psPlateArrange: '' }, onclick: arrangeOnPlates }, words('plate.arrange')) : null),
+      beside.length ? el('div', { dataset: { psBeside: String(beside.length) } },
+        el('p', { className: C.note }, words('plate.beside')),
+        el('ul', { className: C.list }, ...beside.map((o) => { const z = sizeOf(o); return el('li', {},
+          el('button', { type: 'button', className: C.link, onclick: () => host.select(o.id) }, o.name),
+          el('span', { className: C.note }, words('obj.size', { x: Math.round(z[0]), y: Math.round(z[1]), z: Math.round(z[2]) }))); }))) : null,
+      s ? el('p', { className: C.note }, words('plate.kept')) : null,
+      s ? el('p', { className: C.note, dataset: { psPlateOn: String(s.current + 1) } }, words('plate.on', { n: s.current + 1, count: plates[s.current].objects.length })) : null);
+  }
   function stageBlock() {
     const objs = host.objects(), plate = checkPlate(objs, job.bed);
     return el('div', { className: C.block },
       el('h3', { className: C.head }, words('h.stage')),
       blockDef() ? null : el('label', { className: C.field }, words('field.bed'), ' ', el('select', { className: C.select, dataset: { psBed: '' }, onchange: (e) => { setJob({ printer: e.target.value, bed: null }); host.showBed(job.bed); host.rerender(); } }, ...options(PRINTERS, 'printer', job.printer))),
+      platesBlock(),
       objs.length ? el('ul', { className: C.list, dataset: { psObjects: '' } }, ...objs.map((o, i) => {
         const s = sizeOf(o), off = plate.off.includes(i);
         return el('li', { dataset: { psObject: String(o.id), off: off ? '1' : '0' } },
           el('button', { type: 'button', className: C.link, onclick: () => host.select(o.id) }, o.name),
           el('span', { className: off ? C.error : C.note }, off ? words('obj.off') : words('obj.size', { x: Math.round(s[0]), y: Math.round(s[1]), z: Math.round(s[2]) })),
           el('button', { type: 'button', className: C.link, 'aria-label': words('obj.remove', { name: o.name }), onclick: () => { host.remove(o.id); host.rerender(); } }, words('obj.x')));
-      })) : el('p', { className: C.note, dataset: { psEmpty: '' } }, words('stage.empty')),
+      })) : el('p', { className: C.note, dataset: { psEmpty: '' } }, words(plateCount() > 1 ? 'plate.empty' : 'stage.empty')),
       objs.length ? el('p', { className: C.note }, words('stage.move')) : null,
       plate.overlaps.length ? el('p', { className: C.note, dataset: { psOverlap: '' } }, words('stage.overlap')) : null,
       objs.length ? el('div', { className: C.row },
@@ -321,11 +477,21 @@ export function printStagePanel(host) {
       message ? el('p', { className: message.error ? C.error : C.note, role: message.error ? 'alert' : 'status', dataset: { psMessage: '' } }, message.text) : null,
       linkDef() ? null : el('div', { className: C.row },
         el('button', { type: 'button', className: C.link, disabled: !!busy, dataset: { psPreviewGo: '' }, onclick: showPreview }, words('preview.button')),
-        el('button', { type: 'button', className: C.link, disabled: !!busy, dataset: { psSave: '' }, onclick: saveGcode }, words('save.button'))));   // our generic start G-code is not for a printer add-on's machine
+        el('button', { type: 'button', className: C.link, disabled: !!busy, dataset: { psSave: '' }, onclick: saveGcode }, words('save.button'))),   // our generic start G-code is not for a printer add-on's machine
+      saveAllRow());
+  }
+  function saveAllRow() {
+    if (plateCount() < 2) return null;
+    const kinds = linkDef() ? ['3mf', 'stl'] : ['gcode', '3mf', 'stl'];
+    return el('div', { className: C.row, dataset: { psSaveAllRow: '' } },
+      el('label', { className: C.field }, words('plate.format'), ' ', el('select', { className: C.select, dataset: { psFormat: '' }, onchange: (e) => { format = e.target.value; } },
+        ...kinds.map((k) => el('option', { value: k, selected: k === (kinds.includes(format) ? format : '3mf') }, words('plate.format.' + k))))),
+      el('button', { type: 'button', className: C.btn, disabled: !!busy, dataset: { psSaveAll: '' }, onclick: saveAll }, words('plate.save_all')));
   }
   return {
-    link, addItem,
+    link, addItem, choosePlate,
     panel: ({ small = false } = {}) => {
+      followBed();
       const def = blockDef();
       if (def) return small ? def.build(blockCtx(true)).filter(Boolean) : [techRow(), libraryBlock(), stageBlock(), ...def.build(blockCtx(false))].filter(Boolean);
       return small ? [sendBlock()] : [techRow(), libraryBlock(), stageBlock(), settingsBlock(), printerBlock(), previewBlock(), sendBlock()].filter(Boolean);

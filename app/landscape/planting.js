@@ -313,7 +313,7 @@ export function scheduleRows(sch) {
   return [head, ...sch.rows.map((r) => [r.botanical, ...(cvCol ? [r.cultivar] : []), r.name, t('ls.type.' + r.type), r.size.h, r.size.s, r.container, r.qty])];
 }
 export function scheduleCsv(sch) {
-  const cell = (v) => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const cell = (v) => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   return scheduleRows(sch).map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
 }
 /** TakeoffCraft's quantities format (fixedqty.js reads it): one count item per species, key plant:<species key>. */

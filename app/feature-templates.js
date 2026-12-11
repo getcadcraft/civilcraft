@@ -29,7 +29,7 @@ import { t } from './i18n.js';
 import { corridorPatch, defaultAssembly } from './corridor.js';
 import { buildAlignment } from './alignment.js';
 import { buildProfile } from './profile.js';
-import { flatten } from './featureline.js';
+import { flatten, strokeDefault } from './featureline.js';
 import { cleanTemplate } from './templates.js';
 
 export const MAX_FT = 400;
@@ -56,7 +56,7 @@ export function installFeatureTemplates(Project) {
   Project.prototype.featureTemplateRig = function (ft) {
     const f = (this.state.features || []).find((x) => x.id === ft.line);
     const tpl = (this.state.templates || []).find((x) => x.id === ft.tpl);
-    return this.memo('ftrig:' + ft.id, JSON.stringify([ft, f ? [f.pts, f.closed] : null, tpl, this.state.units]), () => {
+    return this.memo('ftrig:' + ft.id, JSON.stringify([ft, f ? [f.pts, f.closed, f.stroke] : null, tpl, this.state.units]), () => {   // f.stroke: 0.13.2 #2598
       const bad = (msg) => ({ ok: false, problems: [msg] });
       if (!f || (f.pts || []).length < 2) return bad(t('ft.err.line'));
       if (!tpl || !['pavement', 'end'].includes(tpl.kind)) return bad(t('ft.err.tpl'));
@@ -70,8 +70,13 @@ export function installFeatureTemplates(Project) {
       if (!al.ok) return bad(t('corr.err.al'));
       if (!prof.ok) return bad(t('corr.err.prof'));
       const m = this.state.units === 'm', def = defaultAssembly(this.state.units);
+      // 0.13.2 #2598: sections come at the feature line's own stroking interval (featureline.js `stroke`; none, or 0 = off, keeps the old 10 ft / 3 m) and at every
+      // vertex of the line (its corners, and the start and end of each arc), so corners and curve ends are exact. Never more than ~4000 sections along a line.
+      const own = fin(f.stroke) && f.stroke > 0 ? f.stroke : 0, length = sta[sta.length - 1];
+      const stationStep = Math.max(own || strokeDefault(this.state.units), length / 4000);
+      const extraStations = P.map((q, i) => (i > 0 && i < P.length - 1 && q.v >= 0 ? sta[i] : null)).filter((x) => x !== null);
       const side = (on) => (!on ? { uses: [], end: { tpl: STUB.id } } : tpl.kind === 'end' ? { uses: [], end: { tpl: tpl.id } } : { uses: [{ tpl: tpl.id }], end: null });
-      const asm = { ...def, cut: ft.cut || def.cut, fill: ft.fill || def.fill, step: m ? 3 : 10, regions: [{ from: 0, L: side(ft.side !== 'R'), R: side(ft.side !== 'L') }], templates: new Map([[tpl.id, tpl], [STUB.id, STUB]]),
+      const asm = { ...def, cut: ft.cut || def.cut, fill: ft.fill || def.fill, step: m ? 3 : 10, stationStep, extraStations, regions: [{ from: 0, L: side(ft.side !== 'R'), R: side(ft.side !== 'L') }], templates: new Map([[tpl.id, tpl], [STUB.id, STUB]]),
         ...(fin(ft.from) ? { from: ft.from } : {}), ...(fin(ft.to) ? { to: ft.to } : {}) };
       return { ok: true, problems: [], al, prof, asm, length: sta[sta.length - 1], line: f };
     });
@@ -92,7 +97,7 @@ export function installFeatureTemplates(Project) {
     const L = this.state.featureTemplates || [];
     if (!L.length) return '';
     const ids = new Set(L.map((x) => x.line)), tp = new Set(L.map((x) => x.tpl));
-    return JSON.stringify(['ft', L, (this.state.features || []).filter((f) => ids.has(f.id)).map((f) => [f.id, f.pts, f.closed]), (this.state.templates || []).filter((x) => tp.has(x.id)), this.state.units]);
+    return JSON.stringify(['ft', L, (this.state.features || []).filter((f) => ids.has(f.id)).map((f) => [f.id, f.pts, f.closed, f.stroke]), (this.state.templates || []).filter((x) => tp.has(x.id)), this.state.units]);
   };
   /** The design lines a template makes, worked against the existing ground: the codes' lines along the line (for a feature group). */
   Project.prototype.featureTemplateLines = function (ft) {

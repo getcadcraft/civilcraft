@@ -13,7 +13,10 @@
  *               surfs: per face its exact surface where the file gives an elementary one, else null (0.9.1, mm, placed like the
  *               positions): { type: 'plane', n, o } | { type: 'cylinder', o, d, r } | { type: 'cone', o (apex), d (towards the wide
  *               end), k (radius per unit along d) } | { type: 'sphere', c, r } | { type: 'torus', c, d, R, r }
- *     notes: [{ key, vars }], counts: { entities, solids, instances, faces, failedFaces, triangles } }
+ *     notes: [{ key, vars }], counts: { entities, solids, instances, faces, failedFaces, triangles },
+ *     wires: only with { wires: true }: [{ points: Float64Array (mm, x y z …) }], one polyline per edge of an edge-based wireframe model }
+ *   Colours (0.14): each solid may carry colour [r,g,b] 0…1 (+ alpha, kept as a number, not shown) and faceColours (per face index, null where the
+ *   face has the solid's own colour); counts.coloured = placed solids with any. A mapped item's colour is handed down to the solids in it.
  *   Every solid placed where the file's assembly structure puts it (representation relationships with transformation, mapped
  *   items), so an assembly comes in as all its parts in place. Errors: Error with `code` (step.err.*).
  *
@@ -43,7 +46,7 @@ export function schemaOf(name) {
   return 'other';
 }
 
-export function readStep(input, { tol = null } = {}) {
+export function readStep(input, { tol = null, wires: wantWires = false } = {}) {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
   if (bytes.length > MAX_BYTES) fail('step.err.too_big', { mb: Math.round(MAX_BYTES / 1048576) });
   let ix;
@@ -251,8 +254,57 @@ export function readStep(input, { tol = null } = {}) {
     try { return G.bsplineSurface(pu, pv, P, Uu, Uv, W, cu && cu.enum === 'T', cv && cv.enum === 'T'); } catch { return null; }
   }
 
+  // ---- presentation: the colour of a solid, shell, face or mapped item (ISO 10303-46 styled items), indexed once
+  // styled item → presentation style assignment → surface style usage → side style → fill area (or rendering) → colour. A record of a
+  // kind not read is skipped; a colour that does not resolve leaves the item uncoloured. The index is built in one pass over the file.
+  const PRE = { red: [1, 0, 0], green: [0, 1, 0], blue: [0, 0, 1], yellow: [1, 1, 0], cyan: [0, 1, 1], magenta: [1, 0, 1], black: [0, 0, 0], white: [1, 1, 1] };
+  const unit01 = (x) => (Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : NaN);
+  const colourOf = (id) => {
+    const c = get(id);
+    if (!c) return null;
+    if (c.type === 'COLOUR_RGB') { const rgb = [unit01(num(c.params[1])), unit01(num(c.params[2])), unit01(num(c.params[3]))]; return rgb.every(Number.isFinite) ? rgb : null; }
+    if (c.type === 'DRAUGHTING_PRE_DEFINED_COLOUR' || c.type === 'PRE_DEFINED_COLOUR') { const n = typeof c.params[0] === 'string' ? c.params[0].toLowerCase().trim() : ''; return PRE[n] ? [...PRE[n]] : null; }
+    return null;
+  };
+  /** { rgb, alpha } of a style record (any depth ≤ 8), or null. alpha = 1 − transparency, kept as a number only. */
+  const styleColour = (id, depth = 0) => {
+    const s = get(id);
+    if (!s || depth > 8) return null;
+    const list = (a) => (Array.isArray(a) ? a : []);
+    switch (s.type) {
+      case 'PRESENTATION_STYLE_ASSIGNMENT': case 'PRESENTATION_STYLE_BY_CONTEXT': { for (const x of list(s.params[0])) { const r = styleColour(ref(x), depth + 1); if (r) return r; } return null; }
+      case 'SURFACE_STYLE_USAGE': return styleColour(ref(s.params[1]), depth + 1);
+      case 'SURFACE_SIDE_STYLE': { for (const x of list(s.params[1])) { const r = styleColour(ref(x), depth + 1); if (r) return r; } return null; }
+      case 'SURFACE_STYLE_FILL_AREA': return styleColour(ref(s.params[0]), depth + 1);
+      case 'FILL_AREA_STYLE': { for (const x of list(s.params[1])) { const r = styleColour(ref(x), depth + 1); if (r) return r; } return null; }
+      case 'FILL_AREA_STYLE_COLOUR': { const rgb = colourOf(ref(s.params[1])); return rgb ? { rgb, alpha: 1 } : null; }
+      case 'SURFACE_STYLE_RENDERING': { const rgb = colourOf(ref(s.params[1])); return rgb ? { rgb, alpha: 1 } : null; }
+      case 'SURFACE_STYLE_RENDERING_WITH_PROPERTIES': {
+        const rgb = colourOf(ref(s.params[1]));
+        if (!rgb) return null;
+        let alpha = 1;
+        for (const x of list(s.params[2])) { const p = get(ref(x)); if (p && p.type === 'SURFACE_STYLE_TRANSPARENT') { const t = num(p.params[0]); if (Number.isFinite(t)) alpha = Math.min(1, Math.max(0, 1 - t)); } }
+        return { rgb, alpha };
+      }
+      default: return null;
+    }
+  };
+  const styleOf = new Map();   // item id (solid, shell, face, mapped item) → { rgb, alpha }
+  for (let i = 0; i < ix.count; i++) {
+    const t = ix.names[ix.types[i]];
+    if (t !== 'STYLED_ITEM' && t !== 'OVER_RIDING_STYLED_ITEM') continue;
+    const e = get(ix.ids[i]);
+    if (!e) continue;
+    const item = ref(e.params[2]);
+    if (item === null || (styleOf.has(item) && t === 'STYLED_ITEM')) continue;   // (an overriding item wins over a plain one)
+    let r = null;
+    for (const x of Array.isArray(e.params[1]) ? e.params[1] : []) { r = styleColour(ref(x)); if (r) break; }
+    if (r) styleOf.set(item, r);   // (a record of a kind not read gives nothing: the item stays uncoloured)
+  }
+  const unitKey = (c) => (c ? c.rgb.map((v) => Math.round(v * 255)).join(',') : '');
+
   // ---- topology → triangles
-  const vertexPt = (id) => { const v = get(id); if (!v) return null; if (v.type === 'VERTEX_POINT') return point(ref(v.params[1])); return null; };
+  const vertexPt =(id) => { const v = get(id); if (!v) return null; if (v.type === 'VERTEX_POINT') return point(ref(v.params[1])); return null; };
   // the model's size, from its vertices: the chord tolerance
   let size = 0;
   if (tol === null) {
@@ -429,9 +481,9 @@ export function readStep(input, { tol = null } = {}) {
     const pos = [], idx = [], tf = [];   // tf: the face each triangle came from (its place in the solid's face list)
     const fsurf = [];                    // per face: its elementary surface (exactSurf) or null
     let faces = 0, failed = 0;
-    const faceIds = [];
+    const faceIds = [], faceShell = [];
     if (kind === 'tessellated') for (const x of e.params[1] || []) faceIds.push(ref(x));
-    for (const sid of shells) { const s = get(sid); if (!s) continue; for (const f of s.params[1] || []) faceIds.push(ref(f)); }
+    for (const sid of shells) { const s = get(sid); if (!s) continue; for (const f of s.params[1] || []) { faceIds.push(ref(f)); faceShell.push(sid); } }
     for (const fid of faceIds) {
       faces++;
       let okF = false;
@@ -443,7 +495,9 @@ export function readStep(input, { tol = null } = {}) {
     }
     counts.failedFaces += failed;
     if (failed) note('step.note.faces_failed', { n: failed });
-    return { kind, name: typeof e.params[0] === 'string' ? e.params[0] : '', pos, idx, tf, fsurf, faces, failed };
+    // colours: a face's own style, else its shell's (faces of a tessellated solid: their own only)
+    const fstyle = faceIds.map((fid, i) => styleOf.get(fid) || (faceShell[i] !== undefined ? styleOf.get(faceShell[i]) : null) || null);
+    return { kind, name: typeof e.params[0] === 'string' ? e.params[0] : '', pos, idx, tf, fsurf, faces, failed, style: styleOf.get(id) || null, fstyle };
   });
 
   // ---- where the solids are: representations, their links and placements (ISO 10303-43)
@@ -491,25 +545,25 @@ export function readStep(input, { tol = null } = {}) {
     link(find(r2), find(r1), T);
   }
   const instances = [];   // { solid id, T }
-  const visit = (g, T, depth) => {
+  const visit = (g, T, depth, over = null) => {   // over: a style given to a mapped item, handed down to the solids placed inside it (the outermost wins)
     if (depth > 32) { note('step.note.deep'); return; }
     for (const [rid, items] of reps) {
       if (find(rid) !== g) continue;
       for (const it of items) {
         const e = get(it);
         if (!e) continue;
-        if (SOLID_TYPES.has(e.type)) instances.push({ id: it, T });
+        if (SOLID_TYPES.has(e.type)) instances.push({ id: it, T, over });
         else if (e.type === 'MAPPED_ITEM') {
           const map = get(ref(e.params[1])), tgt = place3(ref(e.params[2]));
           if (!map || map.type !== 'REPRESENTATION_MAP') continue;
           const org = place3(ref(map.params[0])), sub2 = ref(map.params[1]);
           if (!reps.has(sub2)) continue;
           const Tm = org && tgt ? mm(M4(tgt), inv(M4(org))) : I4;
-          visit(find(sub2), mm(T, Tm), depth + 1);
+          visit(find(sub2), mm(T, Tm), depth + 1, over || styleOf.get(it) || null);
         }
       }
     }
-    for (const { c, T: Tc } of children.get(g) || []) visit(c, mm(T, Tc), depth + 1);
+    for (const { c, T: Tc } of children.get(g) || []) visit(c, mm(T, Tc), depth + 1, over);
     if (instances.length > 100000) fail('step.err.too_many_instances');
   };
   const groups = new Set([...reps.keys()].map(find));
@@ -518,13 +572,25 @@ export function readStep(input, { tol = null } = {}) {
   const placed = new Set(instances.map((x) => x.id));
   for (const id of byType(SOLID_TYPES)) if (!placed.has(id)) {
     // only top-level solids (not one that is part of another, which none of these is)
-    instances.push({ id, T: I4 });
+    instances.push({ id, T: I4, over: null });
   }
   // a solid placed twice by the same path once (duplicate links) is kept once
   const seenKey = new Set();
+  let coloured = 0;
+  /** { colour: [r,g,b] 0…1, faceColours, alpha } for one placed solid: its own colour (a mapped item's colour over it), and per face only
+   *  the colours that differ from it (null elsewhere). Nothing when the file gives none. */
+  const coloursOf = (s, over) => {
+    const own = over || s.style;
+    const key = unitKey(own);
+    const fc = s.fstyle.map((c) => (c && unitKey(c) !== key ? c.rgb : null));
+    const anyFace = fc.some(Boolean);
+    if (!own && !anyFace) return {};
+    coloured++;
+    return { ...(own ? { colour: own.rgb, alpha: own.alpha } : {}), ...(anyFace ? { faceColours: fc } : {}) };
+  };
   const solids = [];
-  for (const { id, T } of instances) {
-    const k = id + ':' + T.map((v) => v.toFixed(6)).join(',');
+  for (const { id, T, over } of instances) {
+    const k = id + ':' + T.map((v) => v.toFixed(6)).join(',') + ':' + unitKey(over);
     if (seenKey.has(k)) continue;
     seenKey.add(k);
     const s = solidMesh(id);
@@ -534,12 +600,32 @@ export function readStep(input, { tol = null } = {}) {
       const x = s.pos[i], y = s.pos[i + 1], z = s.pos[i + 2];
       pos[i] = T[0] * x + T[4] * y + T[8] * z + T[12]; pos[i + 1] = T[1] * x + T[5] * y + T[9] * z + T[13]; pos[i + 2] = T[2] * x + T[6] * y + T[10] * z + T[14];
     }
-    solids.push({ name: s.name, kind: s.kind, positions: pos, indices: Uint32Array.from(s.idx), triFace: Uint32Array.from(s.tf), surfs: (s.fsurf || []).map((x) => placeSurf(x, T)), faces: s.faces, failedFaces: s.failed, solid: id, T });   // SU.615: T = where the file placed this copy (16 numbers, column-major, mm); step-batch.js shares one part between copies
+    solids.push({ name: s.name, kind: s.kind, positions: pos, indices: Uint32Array.from(s.idx), triFace: Uint32Array.from(s.tf), surfs: (s.fsurf || []).map((x) => placeSurf(x, T)), faces: s.faces, failedFaces: s.failed, solid: id, T, ...coloursOf(s, over) });   // SU.615: T = where the file placed this copy (16 numbers, column-major, mm); step-batch.js shares one part between copies
   }
   counts.solids = new Set(solids.map((s) => s.solid)).size;
   counts.instances = solids.length;
-  if (!solids.length) fail(counts.faces ? 'step.err.no_faces_built' : 'step.err.no_solids');
-  return { schema, schemaName, unitMm, angle, tol, size, solids, notes, counts };
+  counts.coloured = coloured;   // placed solids that have a colour, or faces with their own
+  // { wires: true } (0.14, a curve-only part through the conversion engine): the edges of every edge-based wireframe model as polylines
+  // in mm, where the file has them (not placed by an assembly: as stored). A file with wires and no solid then reads instead of failing.
+  const wires = [];
+  if (wantWires) {
+    for (const id of byType(new Set(['EDGE_BASED_WIREFRAME_MODEL']))) {
+      for (const set of get(id)?.params?.[1] || []) {
+        for (const x of get(ref(set))?.params?.[1] || []) {
+          let eid = ref(x), flip = false;
+          const o = get(eid);
+          if (o && o.type === 'ORIENTED_EDGE') { eid = ref(o.params[3]); flip = !!(o.params[4] && o.params[4].enum === 'F'); }
+          const pts = edgePts(eid);
+          if (!pts || pts.length < 2 || !pts.every((q) => q && q.every(Number.isFinite))) { note('step.note.unknown_curve', { type: 'EDGE_CURVE' }); continue; }
+          wires.push({ points: Float64Array.from((flip ? pts.slice().reverse() : pts).flat()) });
+          if (wires.length > MAX_FACES) fail('step.err.too_many', { max: MAX_FACES });
+        }
+      }
+    }
+    counts.wires = wires.length;
+  }
+  if (!solids.length && !wires.length) fail(counts.faces ? 'step.err.no_faces_built' : 'step.err.no_solids');
+  return { schema, schemaName, unitMm, angle, tol, size, solids, notes, counts, ...(wantWires ? { wires } : {}) };
 }
 
 export { StepReadError };

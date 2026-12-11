@@ -25,7 +25,7 @@ export function terrainTplInput(project, eg, fg) {
   const out = [], s = project.state;
   for (const r of project.terrainResults?.() || []) {
     if (!r.q?.ok || !r.q.layers?.length) continue;
-    const surf = r.surface === 'fg' ? fg || eg : eg;
+    const surf = project.ttSurface ? project.ttSurface(r, eg, fg) : r.surface === 'fg' ? fg || eg : eg;   // FX.845: a whole terrain's own surface too
     const R = project.ttRegion(r);   // 0.13 FX.779: several shapes, each outside or a hole
     if (!surf || R === undefined) continue;
     let shapes = R ? R.inc.map((q) => ({ shape: q.ext[0], holes: q.holes })) : [];

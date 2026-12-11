@@ -14,6 +14,7 @@
  *   }
  *   Item = { kind: 'mesh', name, id, layer, color, hidden, source: 'mesh' | 'cached' | 'ours' | 'mixed',
  *            positions Float64Array, indices Uint32Array, normals?, uvs?, colors?, triFace? }
+ *   (every Item may also carry userText [{ key, value, on: 'attributes' | 'geometry' }] in file order; report.userText counts the items that do)
  *        | { kind: 'curve', name, id, layer, color, hidden, pts [[x,y,z]…] }
  *        | { kind: 'instance', name, id, layer, color, hidden, block (id), xform (16 numbers, row-major as the file) }
  */
@@ -32,7 +33,7 @@ function surfaceBrep(s) {
 
 export function toScene(model, { mode = 'cached-first', tol = null, maxTriangles = 4000000 } = {}) {
   const stats = newStats();
-  const report = { meshes: 0, faces: 0, curves: 0, instances: 0, blocks: 0, hidden: 0, surfaces: stats, skipped: { ...model.unread }, unreadable: model.unreadable, missingBlocks: 0, linkedBlocks: 0, mitered: 0, capped: 0 };
+  const report = { meshes: 0, faces: 0, curves: 0, instances: 0, blocks: 0, hidden: 0, surfaces: stats, skipped: { ...model.unread }, unreadable: model.unreadable, missingBlocks: 0, linkedBlocks: 0, mitered: 0, capped: 0, userText: 0 };
   const notes = model.notes.slice();
   const layers = model.layers.map((l, i) => ({ index: i, name: l.path || l.name || String(i + 1), color: hex(l.color), visible: l.visible && l.shownByParent !== false, material: l.material }));
   const materialColor = (i) => { const m = model.materials[i]; return m && m.diffuse ? hex(m.diffuse) : null; };
@@ -57,9 +58,10 @@ export function toScene(model, { mode = 'cached-first', tol = null, maxTriangles
   const top = [], inBlock = new Map();
   let triangles = 0;
 
-  for (const { attrs, geom } of model.objects) {
+  for (const { attrs, geom, userText } of model.objects) {
     const g = geom;
     const base = { name: attrs.name || '', id: attrs.id, layer: attrs.layer >= 0 && attrs.layer < layers.length ? attrs.layer : (layers.length ? 0 : -1), color: colorOf(attrs), hidden: !attrs.visible || attrs.mode === 1 };
+    if (userText && userText.length) base.userText = userText;
     let item = null;
     try {
       if (g.cls === 'mesh' && !g.unread) {
@@ -111,6 +113,7 @@ export function toScene(model, { mode = 'cached-first', tol = null, maxTriangles
     if (it.kind === 'curve') report.curves++;
     if (it.kind === 'instance') { report.instances++; if (!blocks.has(it.block)) report.missingBlocks++; }
     if (it.hidden) report.hidden++;
+    if (it.userText) report.userText++;
   };
   top.forEach(count);
   for (const b of blocks.values()) b.items.forEach(count);

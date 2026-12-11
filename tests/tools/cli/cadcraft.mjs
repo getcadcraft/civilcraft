@@ -27,6 +27,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { CadSession, extOf } from './headless/cad.mjs';
 import { writeFileAtomic } from './headless/paths.mjs';
 import { PACKAGE_VERSION } from './headless/apps.mjs';
@@ -45,6 +46,8 @@ const USAGE = `cadcraft ${PACKAGE_VERSION} — the CadCraft apps from the comman
   cadcraft plot <drawing> <out.pdf|.svg> [--layout <sheet> | --all] [--paper iso-a3] [--portrait] [--scale 1:50|fit] [--color] [--pen 0.25]
   cadcraft bim <script.json> [--from model.ifc] -o <out.ifc> [--usd out.usda|.usdc|.usdz] [--png out.png [--view iso|top|front|back|left|right]] [--plan out.pdf|.svg|.png [--level <name>]] [--overwrite]
                                              build or change an IFC model from a JSON script of BimCraft's edit tools, no window; save it, a picture, OpenUSD, a plan
+  cadcraft fixup <set.json|id> <in.ifc…> <out.ifc|folder> [--inputs <json>] [--overwrite]
+                                             an IFC fix-up (move-origin, keep-only, remove-sets, merge, split-storeys, change-unit, new-ids, header-only) or a saved set, to a NEW file
   cadcraft check <drawing…> --rules <rules.json>
 
   Several files: cadcraft convert <in…> <folder> --to dwg|dxf · cadcraft plot <in…> <folder> [--to pdf|svg]
@@ -56,7 +59,7 @@ const USAGE = `cadcraft ${PACKAGE_VERSION} — the CadCraft apps from the comman
 `;
 
 class Usage extends Error {}
-const FLAGS_WITH_VALUE = new Set(['-o', '--out', '--version', '--format', '--layout', '--paper', '--scale', '--pen', '--rules', '--to', '--view', '--block', '--text', '--layer', '--type', '--sheet', '--level', '--from', '--usd', '--png', '--plan']);
+const FLAGS_WITH_VALUE = new Set(['-o', '--out', '--version', '--format', '--layout', '--paper', '--scale', '--pen', '--rules', '--to', '--view', '--block', '--text', '--layer', '--type', '--sheet', '--level', '--from', '--usd', '--png', '--plan', '--inputs']);
 
 function parse(argv) {
   const pos = [], f = {};
@@ -71,7 +74,7 @@ function parse(argv) {
   return { pos, f };
 }
 
-const KNOWN = { info: [], run: ['-o', '--in-place', '--version', '--format'], convert: ['--version', '--format', '--to', '--instructions', '--view', '--paper', '--layout'], count: ['--block', '--text', '--layer', '--type', '--sheet', '--drawing', '--include-hidden'], plot: ['--layout', '--all', '--paper', '--portrait', '--scale', '--color', '--pen', '--to', '--level'], check: ['--rules'], tools: [], merge: ['-o'], bim: ['-o', '--from', '--usd', '--png', '--plan', '--view', '--level', '--overwrite'] };
+const KNOWN = { info: [], run: ['-o', '--in-place', '--version', '--format'], convert: ['--version', '--format', '--to', '--instructions', '--view', '--paper', '--layout'], count: ['--block', '--text', '--layer', '--type', '--sheet', '--drawing', '--include-hidden'], plot: ['--layout', '--all', '--paper', '--portrait', '--scale', '--color', '--pen', '--to', '--level'], check: ['--rules'], tools: [], merge: ['-o'], bim: ['-o', '--from', '--usd', '--png', '--plan', '--view', '--level', '--overwrite'], fixup: ['--inputs', '--overwrite'] };
 
 function readIn(p) {
   if (!fs.existsSync(p)) throw new Problem('There is no file ' + p + '.');
@@ -100,6 +103,37 @@ function targetFormat(out, f) {
 const kb = (n) => (n < 1024 ? n + ' bytes' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
 
 const commands = {
+  /** 0.14 MW.432: an IFC fix-up (cc-ifc fixups.js, the engine BimCraft's IFC fix-ups panel runs) or a saved set, on IFC files; the source is never written. */
+  async fixup(pos, f, out) {
+    if (pos.length < 3) throw new Usage('cadcraft fixup <set.json|fix-up id> <in.ifc…> <out.ifc|folder> [--inputs \'{"storey":"Level 2"}\'] [--overwrite]');
+    const [what, ...rest] = pos, target = rest.pop(), ins = rest;
+    const { libDir } = await import('./headless/apps.mjs');
+    const eng = await import(pathToFileURL(path.join(libDir('ifc'), 'fixups.js')).href);
+    const files = ins.map((p) => { if (!fs.existsSync(p)) throw new Error(p + ': no such file.'); return { name: path.basename(p), bytes: new Uint8Array(fs.readFileSync(p)) }; });
+    let inputs = {};
+    if (f['--inputs']) { try { inputs = JSON.parse(f['--inputs']); } catch (e) { throw new Usage('--inputs is a JSON object.'); } }
+    let r;
+    if (/\.json$/i.test(what) && fs.existsSync(what)) {
+      const set = eng.parseSet(fs.readFileSync(what, 'utf8'));
+      if (set.error) throw new Error(what + ': not a fix-up set file.');
+      r = eng.runSet(set, files);
+    } else r = eng.run(what, files, inputs);
+    if (!r.ok) { out.json = { ok: false, refused: r.refused }; out.err.push('refused: ' + r.refused.code + ' ' + JSON.stringify(r.refused)); return 1; }
+    const lines = r.report.lines.map((l) => l.code + ' ' + JSON.stringify(Object.fromEntries(Object.entries(l).filter(([k]) => k !== 'code'))));
+    if (!r.files.length || r.none) { out.json = { ok: true, written: [], report: r.report.lines }; out.text.push('nothing to change', ...lines); return 0; }
+    const several = r.files.length > 1;
+    const written = [];
+    if (several) fs.mkdirSync(target, { recursive: true });
+    for (const o of r.files) {
+      const dest = path.resolve(several ? path.join(target, o.name) : target);
+      if (ins.some((p) => path.resolve(p) === dest) && !f['--overwrite']) throw new Error(dest + ' is a source file: give another name (or --overwrite).');
+      if (fs.existsSync(dest) && !f['--overwrite']) throw new Error(dest + ' exists: --overwrite replaces it.');
+      writeFileAtomic(dest, o.bytes); written.push(dest);
+    }
+    out.json = { ok: true, written, report: r.report.lines };
+    out.text.push(...written.map((w) => 'wrote ' + w), ...lines);
+    return 0;
+  },
   async merge([base, ours, theirs], f, out) {   // 0.8 DC.27: tools/cli/merge.mjs is the same code with git's argument order
     if (!base || !ours || !theirs) throw new Usage('cadcraft merge <base> <ours> <theirs> [-o <out>]');
     const { spawnSync } = await import('node:child_process');

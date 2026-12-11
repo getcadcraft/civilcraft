@@ -7,19 +7,19 @@ export function field(label, input, hint) {
   return el('label', { className: 'pc-field' }, el('span', { className: 'pc-field-l' }, label), input, hint ? el('small', { className: 'pc-hint' }, hint) : null);
 }
 export function select(options, value, attrs = {}) {
-  const s = el('select', attrs, ...options.map(([v, l]) => el('option', { value: String(v) }, l)));
+  const s = el('select', { className: 'field-cc', ...attrs }, ...options.map(([v, l]) => el('option', { value: String(v) }, l)));
   s.value = String(value);
   return s;
 }
-export function numInput(value, attrs = {}) { return el('input', { type: 'number', value: String(value), step: 'any', ...attrs }); }
+export function numInput(value, attrs = {}) { return el('input', { type: 'number', className: 'field-cc', value: String(value), step: 'any', ...attrs }); }
 
 /** A modal dialog in the app's own look. buttons: [{ label, kind: 'plot'|'line', attr, onClick(close) }]. Returns { dlg, body, close }. */
 export function dialog({ title, body, buttons = [], attr = 'data-pc-dialog', cls = '' }) {
   const dlg = el('dialog', { className: 'cv-dialog pc-dialog ' + cls, [attr]: '' });
   const close = () => { try { dlg.close(); } catch { /* closed */ } dlg.remove(); };
-  const head = el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h' }, title));
-  const foot = el('div', { className: 'cv-dlg-foot' }, ...buttons.map((b) => el('button', { type: 'button', className: 'btn-' + (b.kind || 'line'), ...(b.attr ? { [b.attr]: '' } : {}), onclick: () => b.onClick(close) }, b.label)));
-  const bodyEl = el('div', { className: 'cv-dlg-body' }, body);
+  const head = el('div', { className: 'cv-dlg-head dlg-head-cc' }, el('h2', { className: 'cv-h' }, title));
+  const foot = el('div', { className: 'cv-dlg-foot dlg-foot-cc' }, ...buttons.map((b) => el('button', { type: 'button', className: 'btn-' + (b.kind || 'line') + (b.danger ? ' btn-danger' : ''), ...(b.attr ? { [b.attr]: '' } : {}), onclick: () => b.onClick(close) }, b.label)));
+  const bodyEl = el('div', { className: 'cv-dlg-body dlg-body-cc' }, body);
   dlg.append(el('div', { className: 'cv-dlg' }, head, bodyEl, foot));
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
   document.body.append(dlg);
@@ -44,18 +44,18 @@ export function download(name, data, type = 'application/octet-stream') {
 
 export function csvCell(v) {
   let s = String(v ?? '');
-  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s;
-  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s;
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 export const csv = (rows) => rows.map((r) => r.map(csvCell).join(',')).join('\n') + '\n';
 
 const CSS = `
 .pc-panel{display:grid;gap:.6rem;font-size:.9em}
-.pc-panel details{border:1px solid var(--line,#7a8796);border-radius:4px;padding:.3rem .5rem}
 .pc-panel summary{cursor:pointer;font-weight:600}
-.pc-field{display:grid;gap:.15rem;margin:.3rem 0}
+.pc-field{display:grid;grid-template-columns:minmax(0,1fr);gap:.15rem;margin:.3rem 0}
+.pc-field>input,.pc-field>select,.pc-field>textarea{box-sizing:border-box;max-width:100%;min-width:0}
 .pc-field-l{font-size:.85em}
-.pc-hint{opacity:.75}
+.pc-hint{opacity:.75;font-size:.85em}
 .pc-row{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;margin:.3rem 0}
 .pc-note{opacity:.8;font-size:.85em;margin:.2rem 0}
 .pc-progress{width:100%}

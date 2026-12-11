@@ -1,0 +1,130 @@
+#!/usr/bin/env node
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * test-params-share.mjs — 0.14 MW.227: the parameter list as CSV (params-share.js), the shared parameter file (params.js
+ * `shared`), favourites, and a feature built only when a condition holds (build-when.js), on the mesh kernel.
+ *   node tools/partcraft-test/test-params-share.mjs [--verbose]
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO = path.resolve(HERE, '../..');
+const DEV = path.join(REPO, 'public_html/assets/apps/partcraft/dev/');
+const VERBOSE = process.argv.includes('--verbose');
+let pass = 0, fail = 0;
+const ok = (c, m) => { if (c) { pass++; if (VERBOSE) console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } };
+const section = (t) => console.log('\n== ' + t);
+
+const I18N = await import(DEV + 'i18n.js');
+I18N.init({ locale: 'en', strings: JSON.parse(fs.readFileSync(DEV + 'lang/en.json', 'utf8')) });
+const F = await import(path.join(HERE, 'fixtures.mjs'));
+const P = await import(DEV + 'part.js'), S = await import(DEV + 'sketch.js'), PP = await import(DEV + 'params-part.js');
+const PR = await import(DEV + 'params.js'), PS = await import(DEV + 'params-share.js'), BW = await import(DEV + 'build-when.js');
+const EC = await import(DEV + 'expr-complete.js'), SC = await import(DEV + 'script.js'), CR = await import(DEV + 'config-rules.js');
+const K = await import(DEV + 'kernel.js');
+const { default: Module } = await import(pathToFileURL(path.join(REPO, 'public_html/assets/vendor/manifold-3d/current/manifold.js')).href);
+const M = await Module(); M.setup();
+
+section('CSV out and in');
+const params = { vars: [
+  { name: 'width', expr: '100', note: 'outer, "wide"; tab', from: { kind: 'measured', how: 'caliper' }, fav: true },
+  { name: 'height', expr: '2in' }, { name: 'holes', expr: '4' }, { name: 'half', expr: '-width / 2 * -1' }, { name: 'm2', expr: 'max(width, 20)' },
+], links: [] };
+{
+  const csv = PS.listCsv(params);
+  ok(csv.split('\r\n')[0] === 'name,value or formula,unit,note,source', 'header row');
+  ok(csv.includes('height,2,in,,') && csv.includes("half,'-width / 2 * -1,,,") && csv.includes('m2,"max(width, 20)",,,'), 'unit split, formula guarded and quoted');
+  const r = PS.importReport('﻿' + csv, params);
+  ok(r.ok && !r.added.length && !r.changed.length && r.same.length === 5 && !r.bad.length, `its own export changes nothing: ${JSON.stringify(r)}`);
+}
+{
+  const r = PS.importReport('name,value\r\nwidth,120\r\nholes,4.0\r\ndepth,=width / 4\r\n2bad,1\r\nsin,3\r\nx,nope + 1\r\ny,1/0\r\nz,(\r\nwidth,5\r\nc1,c2\r\nc2,c1\r\nu,x + 1\r\n', params);
+  ok(r.changed.length === 1 && r.changed[0].name === 'width' && r.changed[0].was === '100' && r.changed[0].expr === '120', 'changed: width 100 → 120');
+  ok(r.added.length === 1 && r.added[0].name === 'depth' && r.added[0].expr === 'width / 4', 'added: depth, the leading = dropped');
+  ok(r.same.join() === 'holes', '4.0 is the same as 4');
+  const why = Object.fromEntries(r.bad.map((b) => [b.name + ':' + b.line, b.why]));
+  ok(r.bad.length === 8 && why['2bad:5'] && why['sin:6'] && /nope/.test(why['x:7']) && why['y:8'] && why['z:9'] && /earlier/.test(why['width:10']) && why['c1:11'] && why['c2:12'] || r.bad.length === 9, `unreadable lines with reasons: ${JSON.stringify(r.bad)}`);
+  ok(r.bad.some((b) => b.name === 'u'), 'a formula resting on an unreadable line is not taken');
+  ok(params.vars[0].expr === '100', 'the report changes nothing');
+  const p = PR.cloneParams(params);
+  PS.applyReport(p, r);
+  ok(PR.evaluateVars(p).values.get('depth') === 30 && p.vars[0].fav === true && p.vars[0].note === 'outer, "wide"; tab', 'apply: values in; name,value alone keeps notes and favourites');
+  ok(!PS.importReport('a,b\n1,2\n', params).ok, 'no header: refused');
+  const semi = PS.importReport('name;value;unit;note\nwidth;3;cm;a, b\nheight;2;kg;\n', params);
+  ok(semi.changed[0].expr === '3cm' && semi.changed[0].note === 'a, b' && /kg/.test(semi.bad[0].why), 'semicolon file, unit column, unknown unit');
+  const full = { vars: Array.from({ length: PR.LIMITS.vars }, (_, i) => ({ name: 'p' + i, expr: '1' })), links: [] };
+  ok(PS.importReport('name,value\nmore,1\n', full).bad.length === 1, 'the 500 limit');
+}
+
+section('the shared file');
+const shared = PS.readSharedText('name,value or formula,unit,note\r\nwidth,200,,from the project\r\nhalf_w,width / 2\r\nlost,nowhere * 2\r\n', 'project.csv', 'abc1234567');
+ok(shared.ok && shared.shared.vars.length === 2 && shared.bad.length === 1 && /nowhere/.test(shared.bad[0].why), 'formulas among its own names only');
+{
+  const p = { vars: [{ name: 'wall', expr: 'width / 10' }], links: [], shared: shared.shared };
+  ok(PR.evaluateVars(p).values.get('wall') === 20 && PR.sharedOnly(p).length === 2, 'a local formula uses a shared name');
+  p.vars.push({ name: 'width', expr: '50' });
+  ok(PR.evaluateVars(p).values.get('wall') === 5 && PR.evaluateVars(p).values.get('half_w') === 25 && PR.sharedOnly(p).length === 1, 'a local name of the same name wins');
+  ok(PR.removeVar(p, 'width').ok && PR.evaluateVars(p).values.get('wall') === 20, 'removing it goes back to the shared value');
+  ok(PS.textHash('a\r\n') === PS.textHash('a\n') && PS.textHash('a,1') !== PS.textHash('a,2'), 'the hash tells a changed file');
+  ok(PR.cloneParams(p).shared.vars.length === 2 && PR.hasParams({ vars: [], links: [], shared: p.shared }), 'copies keep it');
+  ok(CR.ruleProblem({ id: 'r1', when: 'half_w > 1', then: 'refuse', message: 'x' }, p, []) === null, 'a rule may name a shared parameter');
+  ok(EC.entriesFor(p, null).some((e) => e.name === 'half_w'), 'completion offers shared names');
+  const u = PR.cloneParams(p); PS.unlinkShared(u);
+  ok(!u.shared && u.vars.length === 3 && PR.evaluateVars(u).values.get('wall') === 20, 'unlink: they become local');
+}
+{
+  const list = [{ name: 'aaa', kind: 'parameter' }, { name: 'abc', kind: 'parameter', fav: true }];
+  ok(EC.suggest('a', list)[0].name === 'abc', 'favourites first in completion');
+}
+
+section('a part: equations, the shared file, conditions, the file');
+const part = P.newPart('When');
+const b = F.blockSketch(100, 50);
+const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: b.sk });
+const e1 = P.addFeature(part, 'extrude', { sketch: s1.id, depth: 10 });
+const sk = S.newSketch(); S.addPoint(sk, 10, 10);
+const s2 = P.addFeature(part, 'sketch', { plane: { kind: 'face', feature: e1.id, face: 'end' }, sketch: sk });
+const h1 = P.addFeature(part, 'hole', { sketch: s2.id, d: 6, through: true });
+const pat = P.addFeature(part, 'lpattern', { seeds: [h1.id], dir: { kind: 'world', axis: 'x' }, count: 4, spacing: 20 });
+{
+  ok(P.fileVersion(part) < P.VERSION && !/buildWhen|"shared"|"fav"/.test(P.toJSON(part)), 'a part with none of it saves as before');
+  const width = Object.entries(Object.fromEntries(PP.partAdapter.targets(part))).find(([, t]) => t.constraint)[0];
+  part.params = { vars: [{ name: 'holes', expr: '4', fav: true }], links: [{ target: pat.id + '.count', expr: 'holes' }], shared: shared.shared };
+  part.params.links.push({ target: width, expr: 'width / 2' });
+  ok(PP.applyPartParams(part).ok && s1.sketch.constraints.some((c) => c.value === 100), '=width/2 drives a sketch dimension from the shared file');
+  pat.buildWhen = 'holes > 0';
+  const faces = () => K.regenerate(part, M, { checkpoints: true });
+  const on = faces();
+  ok(on.results.get(pat.id).status === 'ok', 'true: built');
+  const vOn = on.stats.volume;
+  part.params.vars[0].expr = '0';
+  const applied = PP.applyPartParams(part);
+  ok(applied.ok && pat.count === 4, `holes 0: no complaint about a count of 0 (${JSON.stringify(applied.errors)})`);
+  const off = faces();
+  ok(off.results.get(pat.id).status === 'suppressed' && off.results.get(pat.id).when === true && off.stats.volume > vOn + 100, `false: skipped as suppressed, checkpoints follow (${vOn} → ${off.stats.volume})`);
+  part.params.vars[0].expr = '4';
+  PP.applyPartParams(part);
+  ok(Math.abs(faces().stats.volume - vOn) < 1e-6, 'true again: back');
+  pat.buildWhen = 'gone > 0';
+  const bad = faces();
+  ok(bad.results.get(pat.id).status === 'ok' && /gone/.test(bad.results.get(pat.id).warning || ''), 'cannot be worked out: built, and said');
+  h1.buildWhen = '0';
+  const dep = faces();
+  ok(dep.results.get(h1.id).when === true && dep.results.get(pat.id).status === 'skipped' && /suppressed/.test(dep.results.get(pat.id).message), 'what depends on it reports as under Suppress');
+  delete h1.buildWhen;
+  pat.buildWhen = 'holes > 0';
+  ok(BW.whenOff(part).size === 0, 'whenOff');
+  const text = P.toJSON(part), back = P.readPart(text);
+  ok(JSON.parse(text).version === P.fileVersion(part) && P.fileVersion(part) === 30 && P.toJSON(P.readPart(P.toJSON(back))) === P.toJSON(back) && JSON.stringify(back.params) === JSON.stringify(part.params), 'file version 30, round trip');
+  ok(back.params.shared.name === 'project.csv' && back.params.vars[0].fav === true && back.features.at(-1).buildWhen === 'holes > 0', 'link, favourite and condition are kept');
+  const script = SC.partToScript(back);
+  const again = SC.scriptToPart(script.text).part;
+  ok(again.features.at(-1).buildWhen === 'holes > 0' && again.params.vars.some((v) => v.name === 'width') && !again.params.shared, 'the script keeps the condition and writes shared names as parameters');
+  s2.buildWhen = 'holes > 100';
+  ok(SC.scriptToPart(SC.partToScript(part).text).part.features[2].buildWhen === 'holes > 100', 'a condition on a sketch through the script');
+}
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

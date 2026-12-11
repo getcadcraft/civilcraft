@@ -20,6 +20,7 @@ import { cleanProject, WALLS, wallLength, wallIds, layoutProject } from './proje
 import { roomPts, parsePoints, cleanOutline, cleanShape, walls as roomWalls, outlineFromSegments, parseSegments } from './room.js';
 import { importRates } from './estimate.js';
 import { conv } from './core.js';
+import { defaultCutout } from './cutouts.js';
 
 const clone = (p) => JSON.parse(JSON.stringify(p));
 const runOf = (p, id) => p.runs.find((r) => r.id === id) || (p.islands || []).find((r) => r.id === id);
@@ -51,6 +52,7 @@ export function addItem(p, runId, row, item, at = null) {
   if (!r || !rowOk(r, row)) return p;
   const list = r[row];
   if (at === null || at === undefined || at > list.length) list.push(item); else list.splice(Math.max(0, at), 0, item);
+  if (row === 'base' && q.cutouts && at !== null && at !== undefined && at <= list.length - 1) for (const k of q.cutouts) if (k.run === runId && k.item >= Math.max(0, at)) k.item++;   // openings keep their cabinet
   return cleanProject(q);
 }
 export function removeItem(p, runId, row, i) {
@@ -58,6 +60,7 @@ export function removeItem(p, runId, row, i) {
   const r = runOf(q, runId);
   if (!r || !r[row] || !r[row][i]) return p;
   r[row].splice(i, 1);
+  if (row === 'base' && q.cutouts) q.cutouts = q.cutouts.filter((k) => !(k.run === runId && k.item === i)).map((k) => (k.run === runId && k.item > i ? { ...k, item: k.item - 1 } : k));   // an opening goes with its cabinet
   return cleanProject(q);
 }
 export function moveItem(p, runId, row, i, dir) {
@@ -66,6 +69,7 @@ export function moveItem(p, runId, row, i, dir) {
   const j = i + (dir < 0 ? -1 : 1);
   if (!r || !r[row] || !r[row][i] || !r[row][j]) return p;
   [r[row][i], r[row][j]] = [r[row][j], r[row][i]];
+  if (row === 'base' && q.cutouts) for (const k of q.cutouts) if (k.run === runId) { if (k.item === i) k.item = j; else if (k.item === j) k.item = i; }
   return cleanProject(q);
 }
 export function setItem(p, runId, row, i, patch) {
@@ -230,6 +234,26 @@ export function setRate(p, path, value) {
   q.ratesOk = [...new Set([...(q.ratesOk || []), path])];
   return cleanProject(q);
 }
+/** Sink, cooktop and tap openings (cutouts.js). `item` is the index in the run's base row. */
+export function addCutout(p, kind, runId, item, patch = {}) {
+  const q = clone(p);
+  const ids = new Set((q.cutouts || []).map((k) => k.id));
+  let n = (q.cutouts || []).length + 1;
+  while (ids.has('K' + n)) n++;
+  q.cutouts = [...(q.cutouts || []), { ...defaultCutout(kind, q.unit, { id: 'K' + n, run: runId, item }), ...patch }];
+  return cleanProject(q);
+}
+export function setCutout(p, id, patch) {
+  const q = clone(p);
+  q.cutouts = (q.cutouts || []).map((k) => (k.id === id ? { ...k, ...patch, place: patch.place ? { ...k.place, ...patch.place } : k.place } : k));
+  return cleanProject(q);
+}
+export function removeCutout(p, id) {
+  const q = clone(p);
+  q.cutouts = (q.cutouts || []).filter((k) => k.id !== id);
+  if (!q.cutouts.length) delete q.cutouts;
+  return cleanProject(q);
+}
 export function setProject(p, patch) {
   const q = clone(p);
   const { room, sheet, counter, ...rest } = patch || {};
@@ -255,6 +279,7 @@ export function setUnit(p, unit) {
   for (const key of ['w', 'd', 'h']) if (q.room.notch) { q.room.notch.w = c(q.room.notch.w); q.room.notch.d = c(q.room.notch.d); }
   if (q.room.pts) q.room.pts = q.room.pts.map(([x, y]) => [c(x), c(y)]);
   for (const o of q.openings) for (const key of ['at', 'w', 'h', 'sill']) o[key] = c(o[key]);
+  for (const k of q.cutouts || []) { for (const key of ['w', 'd', 'r']) k[key] = c(k[key]); if (k.place && k.place.by === 'dist') { k.place.x = c(k.place.x); k.place.y = c(k.place.y); } }
   for (const i of q.islands) { for (const key of ['x', 'y', 'len', 'seat']) i[key] = c(i[key]); for (const row of ['base', 'back']) for (const it of i[row]) for (const key of ['w', 'h', 'd', 'elev', 'blind']) if (typeof it[key] === 'number') it[key] = c(it[key]); }
   for (const r of q.runs) {
     r.from = c(r.from); r.to = c(r.to);

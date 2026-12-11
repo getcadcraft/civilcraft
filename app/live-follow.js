@@ -24,7 +24,8 @@
  *
  * The people list (ED.2): everyone in the session with their colour, name, what they are running, the sheet they are on,
  * how many edits this window saw from them and when the last one was (LiveClient.personEdits), and Follow. The host also
- * gets "Ask everyone to follow me". Names come from other people and reach the page as text only.
+ * gets "Ask everyone to follow me". Names come from other people and reach the page as text only. In a 3D view the list
+ * also carries "Show cameras" (opts.cameras = { get(), set(on) }, from live-presence.js, which draws them; MW.210).
  */
 
 import { attachClassroom } from './live-classroom.js';   // 0.9 ED.3: the class room (one line; the module does nothing until a teacher starts one)
@@ -322,6 +323,13 @@ export function attachFollow(client, view, opts = {}) {
       b.type = 'button'; b.setAttribute('aria-pressed', lead ? 'true' : 'false');
       b.addEventListener('click', () => { lead = !lead; if (lead) following = 0; send(); render(); });
       panel.append(b);
+    }
+    if (opts.cameras) {
+      const row3d = mk('label', { display: 'flex', alignItems: 'center', gap: '6px', margin: '4px 0 6px', cursor: 'pointer' });
+      const box3d = mk('input', { margin: '0' }); box3d.type = 'checkbox'; box3d.dataset.liveCameras = ''; box3d.checked = !!opts.cameras.get();
+      box3d.addEventListener('change', () => { opts.cameras.set(box3d.checked); });
+      row3d.append(box3d, mk('span', null, t('live.camera.show')));
+      panel.append(row3d);
     }
     const ul = mk('ul', { listStyle: 'none', margin: '0', padding: '0' });
     for (const x of list) ul.append(row(x));

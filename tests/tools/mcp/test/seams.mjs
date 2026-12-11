@@ -18,11 +18,11 @@ const CHANNEL_JS = process.env.CADCRAFT_STUDIO ? path.join(process.env.CADCRAFT_
 let pass = 0, fail = 0;
 const ok = (c, m, x) => { if (c) pass++; else { fail++; console.log('  FAIL ' + m, x === undefined ? '' : JSON.stringify(x).slice(0, 500)); } };
 const imp = (f) => import(pathToFileURL(path.join(ROOT, f)).href);
-const H = await imp('public_html/assets/js/host.js');
+const H = await imp('public_html/assets/scripts/host.js');
 const core = await imp('tools/mcp/core.mjs');
 const { mountPacks } = await imp('tools/mcp/packs.mjs');
-const { PACKS } = await imp('public_html/assets/js/skill-packs.js');
-const perms = await imp('public_html/assets/js/assist-perms.js');
+const { PACKS } = await imp('public_html/assets/scripts/skill-packs.js');
+const perms = await imp('public_html/assets/scripts/assist-perms.js');
 const { checkTool } = await imp('tools/mcp/contract.mjs');
 
 const obj = (p = {}, req = []) => ({ type: 'object', properties: p, required: req, additionalProperties: false });

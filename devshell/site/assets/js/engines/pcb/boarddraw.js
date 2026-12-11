@@ -11,6 +11,7 @@
  * part is there; its old tracks are taken off (they no longer reach it) and the board wants routing again.
  */
 import { gap } from './geom.js';
+import { connectivity } from './drc.js';
 export const LAYERS = { 'PCB-OUTLINE': { color: 2, ink: '#c58a00' }, 'PCB-TOP': { color: 1, ink: '#c0392b' }, 'PCB-BOTTOM': { color: 5, ink: '#2f6fd8' }, 'PCB-INNER': { color: 3, ink: '#2e7d32' }, 'PCB-PADS': { color: 6, ink: '#b0489b' }, 'PCB-HOLES': { color: 7, ink: 'currentColor' },
   'PCB-COURTYARD': { color: 8, ink: '#888888' }, 'PCB-REF': { color: 7, ink: 'currentColor' }, 'PCB-KEEPOUT': { color: 30, ink: '#d9822b' }, 'PCB-PANEL': { color: 4, ink: '#3aa7c9' }, 'PCB-RATS': { color: 9, ink: '#999999' } };
 const copperLayer = (board, l) => (l === board.layers[0] ? 'PCB-TOP' : l === board.layers[board.layers.length - 1] ? 'PCB-BOTTOM' : 'PCB-INNER');
@@ -38,11 +39,19 @@ export function boardEnts(board, { refs = true, courtyards = true, refHeight = 0
   if (rats) for (const [a, b] of ratsnest(board)) out.push({ type: 'line', layer: 'PCB-RATS', a, b });
   return out;
 }
-/** Straight lines between the pads of each net that copper does not join yet: a chain through the pads in x order, only where no track of the net exists. */
+/** One straight line for each connection copper has not made: the pieces of a net (pads joined by tracks, vias or pours count as one) are chained, each to its nearest. */
 export function ratsnest(board) {
-  const routed = new Set([...board.tracks.map((t) => t.net), ...board.zones.map((z) => z.net)]), by = new Map(), out = [];
-  for (const p of board.parts) for (const pad of p.pads) { const n = p.padNets[pad.num]; if (!n || routed.has(n)) continue; const w = board.padWorld(p, pad); if (!by.has(n)) by.set(n, []); by.get(n).push([w.x, w.y]); }
-  for (const pts of by.values()) { pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]); for (let i = 1; i < pts.length; i++) out.push([pts[i - 1], pts[i]]); }
+  const out = [], cn = connectivity(board), at = new Map(); for (const it of cn.items) if (it.kind === 'pad') at.set(it.id, [it.pad.x, it.pad.y]);
+  for (const u of cn.unconnected) {
+    // each piece still apart remembers its nearest place on what is joined so far (Prim), so a large net costs pads squared, not cubed
+    const rest = u.groups.slice(1).map((g) => ({ g, d: Infinity, p: null, q: null }));
+    let added = u.groups[0];
+    while (rest.length) {
+      for (const r of rest) for (const a of added) { const p = at.get(a); for (const b of r.g) { const q = at.get(b), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < r.d) { r.d = d; r.p = p; r.q = q; } } }
+      let k = 0; for (let i = 1; i < rest.length; i++) if (rest[i].d < rest[k].d) k = i;
+      const next = rest.splice(k, 1)[0]; out.push([next.p, next.q]); added = next.g;
+    }
+  }
   return out;
 }
 /** Lines of a panel (panelize.js result) to draw over the panel's board. */

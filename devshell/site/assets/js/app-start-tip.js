@@ -20,7 +20,7 @@
   st.textContent = '[data-hint][data-hint-dismissed] { display: none !important; } [data-hint]:has(> .shell-hint-x) { position: relative; padding-right: 2.25rem; } .shell-hint-x { position: absolute; top: .4rem; right: .4rem; }' +
     '[data-hint] [data-hint-close], [data-hint] .shell-hint-never { pointer-events: auto; z-index: 1; } ' +
     '[data-hint] .shell-hint-pair, [data-empty] .shell-hint-pair { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex: 1 1 100%; width: 100%; margin: .6rem 0 0; } ' +
-    '.shell-hint-pair .shell-hint-tiny { display: inline-flex; align-items: center; gap: .35rem; margin: 0; padding: .15rem .55rem; min-height: 0; font-size: .75rem; line-height: 1.3; white-space: nowrap; pointer-events: auto; z-index: 1; } .shell-hint-pair .bi { font-size: .8rem; } ' +
+    '.shell-hint-pair .shell-hint-tiny { display: inline-flex; align-items: center; gap: .35rem; margin: 0; white-space: nowrap; pointer-events: auto; z-index: 1; } .shell-hint-pair .bi { font-size: .8rem; } ' +
     '.shell-hint-never { display: flex; align-items: center; gap: .5rem; margin: .75rem 0 0; font-size: .875rem; line-height: 1.2; cursor: pointer; } .shell-hint-never input { flex: none; width: 1rem; height: 1rem; margin: 0; }';   // the card lets clicks through to the drawing; its x must take them
   (document.head || document.documentElement).appendChild(st);
   var mem = false;
@@ -52,7 +52,7 @@
   /* 2026-11-12 (owner): "Try a sample file" at the far left and "Take the tour" at the far right of ONE line, both tiny outline buttons, identical in all eight apps.
    * An app keeps its own tour button where it has one (CadCraft, ModelCraft); every other app's gets the shared "I'm new" tour (app-newhere.js). Both are moved into one row. */
   var SAMPLE = '[data-hint-sample], [data-sample], [data-sample-open]', TOUR = '[data-hint-tour], [data-guide-open], [data-newhere-open]';
-  function tiny(b) { b.classList.remove('btn-plot', 'btn-sm-cc'); b.classList.add('btn-line', 'shell-hint-tiny'); }
+  function tiny(b) { b.classList.remove('btn-plot', 'btn-sm-cc'); b.classList.add('btn-line', 'btn-xs-cc', 'shell-hint-tiny'); }   /* btn-xs-cc: the compact button, sized in site.css */
   function pair() {
     document.querySelectorAll(SAMPLE).forEach(function (sb) {
       if (sb.__pair) return; sb.__pair = true;

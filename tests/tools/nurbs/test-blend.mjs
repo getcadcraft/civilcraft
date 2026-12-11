@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as N from '../../lib/nurbs/index.js';
+import * as V from '../../lib/nurbs/vec.js';
 import * as CS from '../../lib/step/read.js';
 import { Session, argsFor } from '../../lib/nurbs-ui/session.js';
 import { NURBS_KEYS } from './lang.mjs';
@@ -328,6 +329,94 @@ section('fillet: several edges at once, corners (owner\'s order 2026-11-06)');
 }
 
 // ------------------------------------------------------------------------------------------------ nodes
+// ------------------------------------------------------------------------------------------------ MW.410: section shape and two distances
+section('fillet: section shape (circular, conic, curvature) and two distances');
+{
+  const { doc, id, f } = boxDoc();
+  const run = (o, a = f[1], b = f[2]) => BL.fillet(M, doc, id, a, b, o);
+  const circ = run({ radius: 10 });
+  ok(circ.report.fillet.section === 'circular' && circ.report.fillet.rho === null && circ.report.fillet.distance2 === null, 'circular is the default: the report names it, no rho, no second distance');
+  ok(Math.abs(circ.report.fillet.curvature - 0.1) < 1e-9, 'circular: curvature difference across the touch lines = 1 / radius = 0.1 on a flat face', String(circ.report.fillet.curvature));
+  ok(rel(circ.report.volume, 237853.7) < 0.003 && circ.report.closedAgain, 'circular r 10: volume near 240000 − (1 − π/4)·100·100 and closed', f4(circ.report.volume));
+  // the edge (y = 0, z = 40) runs along x: touch points are (x, 10, 40) on top and (x, 0, 30) on the front for r 10
+  const vols = {};
+  for (const rho of [0.3, 0.5, 0.7]) {
+    const r = run({ radius: 10, section: 'conic', rho }), fr = r.report.fillet;
+    vols[rho] = r.report.volume;
+    ok(fr.section === 'conic' && fr.rho === rho && r.report.closedAgain, 'conic rho ' + rho + ': named in the report, solid closed');
+    ok(fr.tangent < 0.1, 'conic rho ' + rho + ': tangent angle to each face under 0.1 degrees', String(fr.tangent));
+    const Fs = r.doc.items.find((i) => i.id === fr.face[0]).surface;
+    const [u0, u1] = N.surface.domainU(Fs), [v0, v1] = N.surface.domainV(Fs);
+    let worst = 0, touch = 0;
+    for (let k = 0; k < 5; k++) {
+      const v = v0 + (v1 - v0) * (0.3 + 0.1 * k), pA = N.surface.point(Fs, u0, v), pB = N.surface.point(Fs, u1, v), sh = N.surface.point(Fs, (u0 + u1) / 2, v);
+      const X = [pA[0], 0, 40], Mc = V.lerp(pA, pB, 0.5);
+      worst = Math.max(worst, V.dist(sh, V.add(Mc, V.mul(V.sub(X, Mc), rho))));
+      touch = Math.max(touch, Math.abs(pA[1] - 10), Math.abs(pA[2] - 40), Math.abs(pB[1]), Math.abs(pB[2] - 30));
+    }
+    ok(worst < 1e-9, 'conic rho ' + rho + ': the shoulder lies at rho of the way from the chord middle to the corner point at 5 stations', String(worst));
+    ok(touch < 1e-9, 'conic rho ' + rho + ': touch lines stay 10 from the edge', String(touch));
+  }
+  ok(vols[0.3] < vols[0.5] && vols[0.5] < vols[0.7], 'a lower rho takes more away (flatter), a higher one less (sharper)', [0.3, 0.5, 0.7].map((x) => f4(vols[x])).join(' < '));
+  const cv = run({ radius: 10, section: 'curvature' }), cf = cv.report.fillet;
+  ok(cf.section === 'curvature' && cv.report.closedAgain, 'curvature section: named, solid closed');
+  ok(cf.curvature < 1e-6 && cf.tangent < 0.1, 'curvature section on flat faces: curvature difference ~ 0 (circular 0.1), tangent under 0.1 degrees', cf.curvature.toExponential(2) + ' / ' + cf.tangent.toExponential(2));
+  // the section's own end curvature against the face's, with a synthetic station on a cylinder (R 30) and a flat face
+  {
+    const cyl = B.cylinder(N.doc.newDoc(), { base: [0, 0, 0], radius: 30, height: 40 }), cf3 = B.solid(cyl.doc, cyl.id).faces;
+    const cc = BL.fillet(M, cyl.doc, cyl.id, cf3[0], cf3[2], { radius: 6, section: 'curvature' });
+    ok(cc.report.fillet.curvature < 1e-6 && cc.report.closedAgain, 'curvature section between a flat cap and a cylinder: end curvature equals the face\'s within 1e-6', cc.report.fillet.curvature.toExponential(2));
+    const cj = BL.fillet(M, cyl.doc, cyl.id, cf3[0], cf3[2], { radius: 6 });
+    ok(cj.report.fillet.curvature > 0.05, 'circular on the same edge shows a curvature jump', String(cj.report.fillet.curvature));
+  }
+  // two distances: 10 on the top, 20 down the front (a = top)
+  const tw = run({ radius: 10, distance2: 20, section: 'conic' }), tf = tw.report.fillet;
+  {
+    const Fs = tw.doc.items.find((i) => i.id === tf.face[0]).surface, [u0, u1] = N.surface.domainU(Fs), [v0, v1] = N.surface.domainV(Fs);
+    let e = 0;
+    for (let k = 0; k < 5; k++) { const v = v0 + (v1 - v0) * (0.3 + 0.1 * k), pA = N.surface.point(Fs, u0, v), pB = N.surface.point(Fs, u1, v); e = Math.max(e, Math.abs(pA[1] - 10), Math.abs(pA[2] - 40), Math.abs(pB[1]), Math.abs(pB[2] - 20)); }
+    ok(e < 1e-9, 'two distances 10 / 20: the touch lines are 10 across the top and 20 down the front', String(e));
+  }
+  ok(tf.distance2 === 20 && tf.section === 'conic' && tw.report.closedAgain && tf.tangent < 0.1, 'two distances: report names distance2, solid closed, tangent under 0.1 degrees');
+  const tc = run({ radius: 10, distance2: 20, section: 'curvature' });
+  ok(tc.report.closedAgain && tc.report.fillet.curvature < 1e-6, 'two distances with a curvature section: closed, curvature difference ~ 0');
+  const vr = run({ radius: 10, radius2: 5, section: 'conic' });
+  ok(vr.report.closedAgain && vr.report.fillet.radius === 10 && vr.report.fillet.radius2 === 5, 'a radius changing 10 → 5 with a conic section: built, both radii in the report');
+  // refusals
+  ok(code(() => run({ radius: 10, distance2: 20 })) === 'nurbs.err.fillet_two_circular', 'two distances with a circular section is refused in words');
+  ok(code(() => run({ radius: 10, section: 'conic', rho: 0.01 })) === 'nurbs.err.fillet_rho' && code(() => run({ radius: 10, section: 'conic', rho: 0.99 })) === 'nurbs.err.fillet_rho', 'rho outside 0.05 to 0.95 is refused');
+  ok(code(() => run({ radius: 10, section: 'bogus' })) === 'nurbs.err.fillet_section', 'an unknown section is refused');
+  ok(code(() => run({ radius: 10, distance2: -3, section: 'conic' })) === 'nurbs.err.fillet_size', 'a negative second distance is refused');
+  {
+    const cyl = B.cylinder(N.doc.newDoc(), { base: [0, 0, 0], radius: 30, height: 40 }), cf3 = B.solid(cyl.doc, cyl.id).faces;
+    ok(code(() => BL.fillet(M, cyl.doc, cyl.id, cf3[0], cf3[2], { radius: 6, distance2: 8, section: 'conic' })) === 'nurbs.err.fillet_two_curved', 'two distances on a curved face is refused in words');
+  }
+  ok(code(() => run({ radius: 45, section: 'conic' })) === 'nurbs.err.fillet_radius', 'a conic round that leaves its face is refused as before');
+  for (const k of ['fillet_section', 'fillet_rho', 'fillet_two_circular', 'fillet_two_curved', 'fillet_two_corner', 'fillet_conic', 'fillet_curv']) ok(!!NURBS_KEYS['nurbs.err.' + k], 'words exist for nurbs.err.' + k);
+  // several edges: the four top edges with a conic section (mitred corners); two distances there are refused
+  const four = [2, 3, 4, 5].map((i) => ({ a: f[1], b: f[i] }));
+  const fe = BL.filletEdges(M, doc, id, four, { radius: 8, section: 'conic', rho: 0.5 });
+  ok(fe.report.closedAgain && fe.report.edges === 4 && fe.report.fillets.every((x) => x.section === 'conic') && fe.report.corners.every((c) => c.kind === 'mitre'), 'four top edges with a conic section: built, closed, corners mitred (no spherical corner for other sections)');
+  ok(code(() => BL.filletEdges(M, doc, id, four, { radius: 8, distance2: 12, section: 'conic' })) === 'nurbs.err.fillet_two_corner', 'two distances where rounded edges meet is refused in words');
+  // MW.545: Swap sides: the two numbers trade places in the session; the picked faces keep their order
+  {
+    const mk = () => { const S = new Session(N, { doc, onChange: () => {} }); S.env.manifold = M; S.start('solid.fillet'); S.pick({ id: f[1] }); S.pick({ id: f[2] }); return S; };
+    const S = mk();
+    ok(S.swapSides() && S.swapSides().key === 'nurbs.ui.err.swap_none' && S.opts.radius === 5, 'swap with no second distance is refused and changes nothing');
+    S.setOption('radius', '4'); S.setOption('distance2', '10');
+    ok(S.sides().length === 0 && (S.setFocus('radius'), S.sides()[0].id === f[1] && S.sides()[0].text === '4') && (S.setFocus('distance2'), S.sides()[0].id === f[2] && S.sides()[0].text === '10'), 'a focused box names its own face: the radius the first picked face, the second distance the second');
+    S.setFocus(null);
+    ok(S.swapSides() === null && S.opts.radius === 10 && S.opts.distance2 === 4 && S.picks[0].id === f[1] && S.picks[1].id === f[2], 'swap: the boxes read 10 and 4, the picked faces keep their order');
+    const out = S.run(), typed = run({ radius: 10, distance2: 4, section: 'conic', rho: 0.5 }), plain = run({ radius: 4, distance2: 10, section: 'conic', rho: 0.5 });
+    ok(out.ok && Math.abs(out.report.volume - typed.report.volume) < 1e-6 * typed.report.volume && out.report.fillet.radius === typed.report.fillet.radius, 'the swapped round equals the round built with the numbers typed the other way round', f4(out.report.volume) + ' vs ' + f4(typed.report.volume));
+    ok(plain.report.fillet.radius !== typed.report.fillet.radius, 'and its first-face reach differs from the round before the swap', plain.report.fillet.radius + ' vs ' + typed.report.fillet.radius);
+  }
+  const t1 = N.tools.run(doc, 'solid.fillet', { a: f[1], b: f[2], radius: 10, section: 'conic', rho: 0.3 }, { manifold: M });
+  ok(t1.report.fillet.section === 'conic' && t1.report.fillet.rho === 0.3, 'the command accepts section and rho');
+  const t2 = N.tools.run(doc, 'solid.fillet', { a: f[1], b: f[2], radius: 10, distance2: 20, section: 'conic' }, { manifold: M });
+  ok(t2.report.fillet.distance2 === 20, 'the command accepts distance2');
+}
+
 section('solids and Booleans as nodes');
 {
   const NS = N.nodesSolid, by = Object.fromEntries(NS.SOLID_NODES.map((d) => [d.id, d]));
@@ -401,6 +490,124 @@ section('tools.run and the session');
   ok(S.fields().some((x) => x.name === 'radius2') && S.setOption('radius2', '8') === null && S.setOption('radius2', '-1') !== null, 'radius at the end is a field (0 or more)');
   const run = S.run('Fillet');
   ok(run.ok && run.report.fillet.radius2 === 8 && S.canUndo, 'runs as one history step, variable radius', run.error ? JSON.stringify(run.error) : '');
+}
+
+// ------------------------------------------------------------------------------------------------ MW.413 radius points and constant width
+section('fillet: radius at points along the edge, constant width (MW.413)');
+{
+  // the law: no overshoot
+  const lp = BL.normPoints([{ t: 0.3, radius: 12 }, { t: 0.6, radius: 12 }], 5, 5, 'smooth');
+  let lo = Infinity, hi = -Infinity, flat = 0;
+  for (let i = 0; i <= 1000; i++) { const x = i / 1000, r = BL.lawAt(lp, x); lo = Math.min(lo, r); hi = Math.max(hi, r); if (x >= 0.3 && x <= 0.6) flat = Math.max(flat, Math.abs(r - 12)); }
+  ok(lo >= 5 - 1e-12 && hi <= 12 + 1e-12 && flat < 1e-12, 'smooth law: no overshoot below 5 or above 12; flat between two equal radii', lo + ' / ' + hi + ' / ' + flat);
+  const lq = BL.normPoints([{ t: 0.5, radius: 12 }], 5, 7, 'linear');
+  ok(Math.abs(BL.lawAt(lq, 0.25) - 8.5) < 1e-12 && Math.abs(BL.lawAt(lq, 0.75) - 9.5) < 1e-12 && BL.lawAt(lq, 0) === 5 && BL.lawAt(lq, 1) === 7, 'linear law: straight runs through the points, ends from radius and radius2');
+  const lz = BL.normPoints([{ t: 0, radius: 0 }], 5, 5, 'smooth');
+  ok(lz.zeroStart && !lz.zeroEnd && BL.lawAt(lz, 0) === 0, 'radius 0 at the start is allowed');
+  const code1 = (pts, o = {}) => code(() => BL.normPoints(pts, 5, 5, o.law));
+  ok(code1([{ t: 0.5, radius: 0 }]) === 'nurbs.err.fillet_points', 'radius 0 in the middle: refused');
+  ok(code1([{ t: 0.6, radius: 3 }, { t: 0.4, radius: 4 }]) === 'nurbs.err.fillet_points', 'points out of order: refused');
+  ok(code1([{ t: 0.5, radius: 3 }, { t: 0.5, radius: 4 }]) === 'nurbs.err.fillet_points', 'two points at one place: refused');
+  ok(code1([{ t: 1.5, radius: 3 }]) === 'nurbs.err.fillet_points' && code1([{ t: 0.5, radius: -1 }]) === 'nurbs.err.fillet_points', 'a place outside 0..1 or a negative radius: refused');
+  ok(code1([{ t: 0.5, radius: 3 }], { law: 'cubic' }) === 'nurbs.err.fillet_law', 'an unknown law: refused');
+
+  // box 100 x 60 x 40, top / front edge (100 mm along x)
+  const run = (o, pair = [1, 2]) => { const b = boxDoc(); return BL.fillet(M, b.doc, b.id, b.f[pair[0]], b.f[pair[1]], o); };
+  for (const law of ['smooth', 'linear']) {
+    const r = run({ radius: 5, points: [{ t: 0.5, radius: 12 }], law }), fl = r.report.fillet.law;
+    ok(r.report.closedAgain && fl.law === law, law + ' law, 5 – 12 – 5: the solid is closed and the law named in the report');
+    ok(fl.points.length === 3 && fl.points.every((q) => Math.abs(q.measured - q.radius) < 1e-6), law + ' law: the radius measured on the built surface at each point is 5, 12, 5', fl.points.map((q) => f4(q.measured)).join(', '));
+    ok(r.report.fillet.deviation < 0.02 && r.report.fillet.tangent < 0.1, law + ' law: deviation from the ideal ball and tangency within tolerance', r.report.fillet.deviation.toExponential(2) + ' / ' + r.report.fillet.tangent.toExponential(2));
+    const removed = 240000 - r.report.volume, plain = Q * 25 * 100;
+    ok(removed > plain * 1.5, law + ' law: more is taken away than by a constant 5 (the round swells)', f4(removed) + ' vs ' + f4(plain));
+  }
+  const tap = run({ radius: 5, points: [{ t: 0, radius: 0 }] }), tl = tap.report.fillet.law;
+  ok(tap.report.closedAgain && tl.taper > 0 && tl.taper <= 10, 'taper at the start: the solid is closed; the stations stop ' + f4(tl.taper) + ' mm short of the end');
+  ok(Math.abs(tl.points[1].measured - 5) < 1e-6 && tl.points[0].measured < 1, 'taper: 5 at the far end, under 1 mm at the first station', f4(tl.points[0].measured));
+  // old calls: nothing new set gives what it gave
+  const o1 = run({ radius: 5 }), o2 = run({ radius: 5, points: null, law: 'smooth', width: null });
+  ok(JSON.stringify(o1.report) === JSON.stringify(o2.report) && o1.report.fillet.law === undefined, 'a call with no new option (or the new ones empty) gives the same report as before');
+  ok(rel(o1.report.volume, 240000 - Q * 25 * 100) < 0.003, 'constant radius 5: volume as in the closed form', f4(o1.report.volume));
+
+  // constant width on flat faces: chord 8 at a right angle is a ball of 8 / √2
+  const w = run({ width: 8 }), wl = w.report.fillet.law;
+  ok(w.report.closedAgain && Math.abs(wl.minChord - 8) < 1e-6 && Math.abs(wl.maxChord - 8) < 1e-6, 'width 8 on a box edge: chords 8 and 8', f4(wl.minChord) + ' / ' + f4(wl.maxChord));
+  const rv = 8 / Math.SQRT2, wantRemoved = (1 - Math.PI / 4) * rv * rv * 100;
+  ok(rel(240000 - w.report.volume, wantRemoved) < 0.03, 'width 8: ball radius 8/√2 = 5.657: removed volume (1 − π/4)·r²·L', f4(240000 - w.report.volume) + ' vs ' + f4(wantRemoved));
+
+  // faces that open along the edge: the top is a cubic (x) by linear (y) patch, flat across its two ends, rising 0 → 40 mm at the back
+  {
+    const P = (a, b, c, d) => ({ surface: N.construct.planarPatch([a, b, c, d]) });
+    const gg = [0, 0, 1, 1], XX = [0, 100 / 3, 200 / 3, 100];
+    const topS = { degU: 3, degV: 1, knotsU: [0, 0, 0, 0, 1, 1, 1, 1], knotsV: [0, 0, 1, 1], cvs: XX.map((x, i) => [[x, 0, 40], [x, 60, 40 + 40 * gg[i]]]), w: null };
+    const backS = N.construct.ruled(N.curve.line([0, 60, 0], [100, 60, 0]), N.surface.isoCurve(topS, 'v', 1)).surface;
+    const made = B.addFaces(N.doc.newDoc(), [P([0, 0, 0], [100, 0, 0], [100, 60, 0], [0, 60, 0]), { surface: topS }, P([0, 0, 0], [100, 0, 0], [100, 0, 40], [0, 0, 40]), { surface: backS }, P([0, 0, 0], [0, 60, 0], [0, 60, 40], [0, 0, 40]), P([100, 0, 0], [100, 60, 0], [100, 60, 80], [100, 0, 40])], 'opening', 1e-3);
+    const wf = B.solid(made.doc, made.id).faces;
+    const chords = (r) => {
+      const Fs = r.doc.items.find((i) => i.id === r.report.fillet.face[0]).surface, [u0, u1] = N.surface.domainU(Fs), [v0, v1] = N.surface.domainV(Fs);
+      let lo = Infinity, hi = 0;
+      for (let k = 1; k < 40; k++) { const v = v0 + (v1 - v0) * k / 40, c = V.dist(N.surface.point(Fs, u0, v), N.surface.point(Fs, u1, v)); lo = Math.min(lo, c); hi = Math.max(hi, c); }
+      return [lo, hi];
+    };
+    const rr = BL.fillet(M, made.doc, made.id, wf[1], wf[2], { radius: 5 }), [rl, rh] = chords(rr);
+    ok(rh - rl > 0.5, 'faces that open along the edge: radius 5 gives two different chords', f4(rl) + ' / ' + f4(rh));
+    const ww = BL.fillet(M, made.doc, made.id, wf[1], wf[2], { width: 8 }), [wlo, whi] = chords(ww), wr = ww.report.fillet.law;
+    ok(Math.abs(wlo - 8) < 0.01 && Math.abs(whi - 8) < 0.01, 'constant width 8: the chords measured on the surface are both 8', f4(wlo) + ' / ' + f4(whi));
+    ok(Math.abs(wr.minChord - 8) < 0.01 && Math.abs(wr.maxChord - 8) < 0.01, 'the report gives the smallest and largest chord, both 8', f4(wr.minChord) + ' / ' + f4(wr.maxChord));
+    ok(ww.report.fillet.deviation < 0.01 && ww.report.fillet.tangent < 0.2, 'width on the opening faces: deviation and tangency within tolerance', ww.report.fillet.deviation.toExponential(2) + ' / ' + ww.report.fillet.tangent.toExponential(2));
+    const v = vars(() => BL.fillet(M, made.doc, made.id, wf[1], wf[2], { width: 400 }));
+    ok(code(() => BL.fillet(M, made.doc, made.id, wf[1], wf[2], { width: 400 })) === 'nurbs.err.fillet_width' && v && v.name, 'a width no ball can give: refused, naming the faces', JSON.stringify(v));
+  }
+  // refusals
+  const b = boxDoc();
+  const bf = (o) => code(() => BL.fillet(M, b.doc, b.id, b.f[1], b.f[2], o));
+  ok(bf({ radius: 5, width: 8, points: [{ t: 0.5, radius: 8 }] }) === 'nurbs.err.fillet_law_excl', 'points with width: refused');
+  ok(bf({ radius: 5, section: 'conic', distance2: 10, points: [{ t: 0.5, radius: 8 }] }) === 'nurbs.err.fillet_law_excl', 'points with two distances: refused');
+  ok(bf({ radius: 5, section: 'conic', width: 8 }) === 'nurbs.err.fillet_law_section', 'width with a conic section: refused in words, not built');
+  ok(bf({ radius: 5, points: [{ t: 0.5, radius: 45 }] }) === 'nurbs.err.fillet_radius', 'a point radius that does not fit the face: refused naming it');
+  const cyl = B.cylinder(N.doc.newDoc(), { radius: 20, height: 40 }), cfc = B.solid(cyl.doc, cyl.id).faces;
+  ok(code(() => BL.fillet(M, cyl.doc, cyl.id, cfc[0], cfc[2], { radius: 3, points: [{ t: 0.5, radius: 4 }] })) === 'nurbs.err.fillet_closed_var', 'points on a closed edge: refused');
+  // several edges: a law on an edge whose end is a rounded corner
+  const rim = [[b.f[1], b.f[2]], [b.f[1], b.f[4]]].map(([x, y]) => ({ a: x, b: y }));
+  ok(code(() => BL.filletEdges(M, b.doc, b.id, rim.map((e, i) => (i ? e : { ...e, points: [{ t: 0.5, radius: 8 }] })), { radius: 5 })) === 'nurbs.err.fillet_law_corner', 'fillet_edges: a law on an edge that ends in a rounded corner: refused');
+  const alone = BL.filletEdges(M, b.doc, b.id, [{ a: b.f[1], b: b.f[2], points: [{ t: 0.5, radius: 8 }] }], { radius: 5 });
+  ok(alone.report.fillets[0].law && alone.report.fillets[0].law.points.length === 3, 'fillet_edges takes the points for one edge on its own');
+  // commands
+  const tr = N.tools.run(b.doc, 'solid.fillet', { a: b.f[1], b: b.f[2], radius: 5, points: [{ t: 0.5, radius: 12 }], law: 'smooth' }, { manifold: M });
+  ok(tr.report.fillet.law.points[1].measured > 11.99, 'solid.fillet takes points and law through tools.run');
+  const tw = N.tools.run(b.doc, 'solid.fillet', { a: b.f[1], b: b.f[2], width: 8 }, { manifold: M });
+  ok(tw.report.fillet.law.law === 'width', 'solid.fillet takes width');
+  const te = N.tools.run(b.doc, 'solid.fillet_edges', { faces: [b.f[1], b.f[2]], radius: 5, perEdge: [{ points: [{ t: 0.5, radius: 9 }] }] }, { manifold: M });
+  ok(te.report.fillets[0].law.points[1].measured > 8.99, 'solid.fillet_edges takes the points per edge');
+  // the panel's session: Size choice, the point rows, the marks on the edge, one history step
+  {
+    const S = new Session(N, { doc: b.doc });
+    S.env.manifold = M;
+    S.start('solid.fillet');
+    ok(S.fields().map((x) => x.name).slice(0, 2).join() === 'radius,size' && S.opts.size === 'radius' && !S.fields().some((x) => x.name === 'points' || x.name === 'width' || x.name === 'law'), 'Size sits under the radius; points, law and width show only for their choice');
+    S.pick({ id: b.f[1] }); S.pick({ id: b.f[2] });
+    ok(S.setOption('size', 'points') === null && S.opts.points.length === 1 && S.fields().some((x) => x.name === 'law') && !S.fields().some((x) => x.name === 'width'), 'Radius at points: a first point is offered and the law choice shows');
+    ok(S.setPoint(0, 'percent', '50') === null && S.setPoint(0, 'radius', '12') === null && S.setOption('law', 'linear') === null, 'a point typed in percent and radius; the law chosen');
+    ok(S.addPoint() === null && S.opts.points.length === 2 && S.opts.points[0].t < S.opts.points[1].t, 'add: the new point goes into the widest gap, the rows stay in order');
+    ok(S.setPoint(0, 'percent', '50') && S.setPoint(0, 'radius', '0') && S.setPoint(0, 'percent', '150'), 'two at one place, a 0 radius in the middle and a place over 100 are refused with words');
+    S.removePoint(0);
+    const mk = S.marks();
+    ok(mk.length === 1 && Math.abs(mk[0][0] - 50) < 1e-6 && Math.abs(mk[0][1]) < 1e-9 && Math.abs(mk[0][2] - 40) < 1e-9, 'the point is drawn on the edge: at 50 % of the top/front edge (50, 0, 40)', JSON.stringify(mk));
+    const run = S.run('Fillet');
+    ok(run.ok && run.report.fillet.law.law === 'linear' && Math.abs(run.report.fillet.law.points[1].measured - 12) < 1e-6 && S.canUndo, 'runs as one history step with the points', run.error ? JSON.stringify(run.error) : '');
+    S.undo();
+    ok(B.solids(S.doc).length === 1 && S.doc === b.doc || S.doc.items.length === b.doc.items.length, 'undo returns the solid as it was');
+    S.start('solid.fillet'); S.pick({ id: b.f[1] }); S.pick({ id: b.f[2] }); S.setOption('size', 'width');
+    ok(S.fields().some((x) => x.name === 'width') && !S.fields().some((x) => x.name === 'radius2'), 'Constant width: the width box shows, the end radius goes');
+    S.setOption('width', '8');
+    const rw = S.run('Fillet');
+    ok(rw.ok && Math.abs(rw.report.fillet.law.minChord - 8) < 1e-6, 'width runs through the session', rw.error ? JSON.stringify(rw.error) : '');
+    S.undo();
+    S.start('solid.fillet'); S.pick({ id: b.f[1] }); S.pick({ id: b.f[2] });
+    const plain = S.run('Fillet');
+    ok(plain.ok && plain.report.fillet.law === undefined, 'a fillet with the Size left on Radius carries no law');
+  }
+  for (const k of ['fillet_law', 'fillet_points', 'fillet_law_excl', 'fillet_law_section', 'fillet_law_corner', 'fillet_width']) ok(!!NURBS_KEYS['nurbs.err.' + k], 'words exist for nurbs.err.' + k);
 }
 
 // ------------------------------------------------------------------------------------------------ words

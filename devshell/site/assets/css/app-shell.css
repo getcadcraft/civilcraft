@@ -120,7 +120,10 @@ body.app-shell > main { flex: 1 1 auto; min-height: 0; }
 
 /* ---- 0.6 DF.28: Interface size (app-settings.js s.ui; only builds with the 0.6 layout tools set the class). The root font
    size of tokens.css × the size, so every rem of the bars, toolbars, panels and dialogs scales; the drawing keeps its own zoom. ---- */
-html.shell-ui-sized { font-size: calc(clamp(100%, 0.75rem + 0.2083vw, 125%) * var(--shell-ui, 1)); }
+/* --cc-vw: the screen's width, not the window's; 1.25vw: never more than the window can hold (tokens.css). The interface-size setting is
+   held the same way: an interface set to 120 % on a wide screen made a 1280 px window 19 px and 67rem (the owner, 2026-12-09: "not
+   really"). The setting takes full effect where the window can carry it; a setting under 100 % is never held; never under 16 px for it. */
+html.shell-ui-sized { font-size: min(calc(clamp(100%, min(0.75rem + 0.2083 * var(--cc-vw, 1vw), 1.25vw), 125%) * var(--shell-ui, 1)), max(100%, 1.25vw)); }
 /* Bigger bars must overflow, not wrap, so app-phone.js's measure switches the app bar to its narrow "More" layout. */
 html.shell-ui-sized .app-bar-links a { white-space: nowrap; }
 
@@ -306,18 +309,12 @@ body.shell-resizing, body.shell-resizing * { cursor: col-resize !important; user
   width: min(32rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 2.5rem);
   padding: 0;
-  color: var(--ink);
-  background: var(--sheet-2);
-  border: var(--pen-2) solid var(--ink);
-  border-radius: var(--radius);
 }
-.shell-settings::backdrop { background: color-mix(in srgb, var(--ink) 35%, transparent); }
 .shell-dlg { display: flex; flex-direction: column; max-height: calc(100dvh - 2.5rem); margin: 0; }
-.shell-dlg-head, .shell-dlg-foot { display: flex; align-items: center; gap: .75rem; padding: .65rem 1rem; }
-.shell-dlg-head { justify-content: space-between; border-bottom: var(--pen-1) solid var(--line); }
-.shell-dlg-head h2 { margin: 0; font-size: var(--fs-md); font-weight: 700; font-stretch: 112%; }
-.shell-dlg-foot { justify-content: space-between; flex-wrap: wrap; border-top: var(--pen-1) solid var(--line); }
-.shell-dlg-body { padding: .9rem 1rem; overflow: auto; min-height: 0; display: grid; gap: 1rem; font-size: var(--fs-sm); }
+.shell-dlg-head { justify-content: space-between; }
+.shell-dlg-head h2 { margin: 0; }
+.shell-dlg-foot { justify-content: space-between; }
+.shell-dlg-body { overflow: auto; min-height: 0; display: grid; gap: 1rem; font-size: var(--fs-sm); }
 .shell-tabs { display: flex; gap: .25rem; padding: .5rem 1rem 0; border-bottom: var(--pen-1) solid var(--line); }
 .shell-tabs[hidden] { display: none; }
 .shell-tabs [role="tab"] { margin-bottom: -1px; padding: .4rem .8rem; font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); background: transparent; border: var(--pen-1) solid transparent; border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; cursor: pointer; }
@@ -357,8 +354,8 @@ body.shell-resizing, body.shell-resizing * { cursor: col-resize !important; user
 .shell-version code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .shell-ver-more summary { display: flex; align-items: center; gap: .3rem; list-style: none; cursor: pointer; color: var(--action, var(--ink-2)); white-space: nowrap; }
 .shell-ver-more summary::-webkit-details-marker { display: none; }
-.shell-ver-more summary .bi { font-size: .7em; transition: transform .15s; }
-.shell-ver-more[open] summary .bi { transform: rotate(180deg); }   /* the one flip-line: closed = up, open = down (owner UI rule) */
+.shell-ver-more summary .bi { font-size: .7em; transition: transform .15s; transform: rotate(var(--af-caret-closed)); }   /* the one caret pair (tokens.css): right while closed, down while open */
+.shell-ver-more[open] summary .bi { transform: rotate(var(--af-caret-open)); }
 .shell-ver-pop { position: absolute; right: 0; top: 100%; z-index: 20; display: grid; gap: .45rem; min-width: 12rem; max-width: min(26rem, calc(100vw - 3rem)); padding: .55rem .75rem; background: var(--sheet-2); border: var(--pen-1) solid var(--line); border-radius: var(--radius); box-shadow: var(--sc-shadow, 0 .4rem 1.2rem color-mix(in srgb, var(--ink) 18%, transparent)); }
 .shell-ver-pop code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .shell-version-list { display: flex; flex-wrap: wrap; gap: .25rem .9rem; margin: 0; padding: 0; list-style: none; }
@@ -374,13 +371,12 @@ body.shell-resizing, body.shell-resizing * { cursor: col-resize !important; user
 .shell-settings.shell-settings-wide { width: min(46rem, calc(100vw - 2rem)); }
 .shell-settings-wide .shell-dlg-body { font-size: .8125rem; }
 .shell-settings-wide .shell-set legend { font-size: var(--fs-sm); font-weight: 700; font-stretch: 112%; text-transform: none; letter-spacing: 0; color: var(--ink); margin-bottom: .25rem; }   /* same as a panel title (.cc-h) */
-.shell-settings-wide .shell-dlg-body .select-cc { min-height: 2rem; padding: .25rem 2rem .25rem .6rem; font-size: .8125rem; background-position: calc(100% - 1rem) 50%, calc(100% - .625rem) 50%; }
+.shell-settings-wide .shell-dlg-body .select-cc { min-height: 2rem; padding: .25rem 2rem .25rem .6rem; font-size: .8125rem; }
 .shell-settings-wide .shell-pane { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; align-items: start; }
 .shell-settings-wide .shell-pane > :not(fieldset), .shell-settings-wide .shell-pane > .shell-set-wide { grid-column: 1 / -1; }
 .shell-settings-wide .shell-seg { gap: .25rem; }
 .shell-settings-wide .shell-seg label { gap: .3rem; padding: .3rem .4rem; line-height: 1.2; }
 .shell-settings-wide .shell-row { grid-template-columns: minmax(0, 1fr); gap: .25rem; }   /* label over its control */
-.shell-settings-wide .shell-dlg-body .btn-sm-cc { min-height: 2rem; padding: .3rem .65rem; font-size: .8125rem; }
 .shell-settings-wide .shell-btns { display: flex; flex-wrap: wrap; gap: .4rem; }
 @media (max-width: 45rem) {
   .shell-settings-wide .shell-pane { grid-template-columns: minmax(0, 1fr); }
@@ -443,8 +439,7 @@ body.shell-tb-nogroups:not(.shell-arranging) .shell-tb > [role="group"] > [class
 .shell-env { display: grid; gap: .5rem; }
 .shell-env-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .shell-env-row .select-cc { flex: 1 1 12rem; min-width: 0; width: auto; }
-.shell-env-name { flex: 1 1 12rem; min-width: 0; padding: .3rem .5rem; font: inherit; color: var(--ink); background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
-.shell-env-name::placeholder { color: var(--placeholder); }
+.shell-env-name { flex: 1 1 12rem; min-width: 0; }
 .shell-set[hidden], .shell-check[hidden] { display: none; }
 
 /* Arrange the toolbar: every tool and group name is a drag handle; clicks do nothing. */
@@ -527,15 +522,15 @@ body.app-shell > main > aside.shell-pinned {
   position: absolute; z-index: 44; grid-area: auto; box-sizing: border-box; overflow: auto;
   background: var(--sheet-2); border: var(--pen-2) solid var(--ink); visibility: hidden;
 }
-body.app-shell > main > aside.shell-pinned[data-shell-dock="left"] { left: 0; transform: translateX(-100%); }
-body.app-shell > main > aside.shell-pinned[data-shell-dock="right"] { right: 0; transform: translateX(100%); }
+body.app-shell > main > aside.shell-pinned[data-shell-dock="left"] { left: var(--shell-tab-gap, 0); transform: translateX(calc(-100% - var(--shell-tab-gap, 0px))); }
+body.app-shell > main > aside.shell-pinned[data-shell-dock="right"] { right: var(--shell-tab-gap, 0); transform: translateX(calc(100% + var(--shell-tab-gap, 0px))); }
 body.app-shell > main > aside.shell-pinned[data-shell-dock="bottom"] { transform: translateY(100%); }
 body.app-shell > main > aside.shell-pinned.is-open { visibility: visible; transform: none; }
 @media (prefers-reduced-motion: no-preference) {
   body.app-shell > main > aside.shell-pinned { transition: transform .16s ease-out, visibility 0s linear .16s; }
   body.app-shell > main > aside.shell-pinned.is-open { transition: transform .16s ease-out, visibility 0s; }
 }
-.shell-pintabs { position: absolute; z-index: 43; display: flex; gap: .15rem; }
+.shell-pintabs { position: absolute; z-index: 43; display: flex; gap: .15rem; touch-action: none; }   /* dragged along their edge (app-panels.js tabDrag) */
 .shell-pintabs[hidden] { display: none; }
 .shell-pintabs[data-shell-dock="left"] { left: 0; flex-direction: column; }
 .shell-pintabs[data-shell-dock="right"] { right: 0; flex-direction: column; }
@@ -684,7 +679,7 @@ body.shell-pw { height: 100vh; height: 100dvh; display: flex; flex-direction: co
 .shell-pw-title .bi { color: var(--layer); }
 /* Owner 2026-11-22 ("the buttons should be small"): the panels window's header buttons are compact, on the title's row */
 .shell-pw-bar { gap: .4rem; padding: .3rem .6rem; }
-.shell-pw-bar :is(.btn-plot, .btn-line) { min-height: 0; padding: .25rem .6rem; gap: .3rem; font-size: var(--fs-xs, .8rem); font-weight: 600; font-stretch: 100%; border-width: var(--pen-1); white-space: nowrap; }
+.shell-pw-bar :is(.btn-plot, .btn-line) { gap: .3rem; font-weight: 600; font-stretch: 100%; white-space: nowrap; }   /* its size: the compact button, site.css */
 .shell-pw-orphan { display: none; margin: 0; padding: .5rem .75rem; font-size: var(--fs-sm); color: var(--sheet); background: var(--layer-red); }
 body.shell-pw-lost .shell-pw-orphan { display: block; }
 body.shell-pw > main.shell-pw-main {
@@ -713,6 +708,12 @@ body.shell-pw.shell-zoomed > main > aside { zoom: var(--shell-panel-zoom, 1); }
 
 /* Recover your work? (assets/js/app-autosave.js, 0.4 item 1.1) — the Settings dialog's frame, one row per copy. */
 .shell-recover { width: min(36rem, calc(100vw - 2rem)); }
+/* The list is a card at the corner that does not block the page, in every app (the owner, 2026-12-08). A plain panel, not a <dialog>: the apps
+   hold their keys back while a dialog is open. Above the app's own bars and panels, below menus and anything modal. Its text is a dialog's
+   size (the dialog rules below reach only dialog[open]); its buttons are the compact button (btn-xs-cc, site.css). */
+.shell-recover-float { position: fixed; inset: auto 1rem 1rem auto; margin: 0; z-index: 1035; max-height: calc(100vh - 2rem); overflow: auto; box-shadow: var(--card-shadow, 0 .5rem 2rem rgb(0 0 0 / .3)); font-size: .75rem; line-height: 1.4; }
+.shell-recover-float .shell-dlg-head h2 { font-size: .875rem; line-height: 1.3; }
+.shell-recover-float .shell-dlg-body { font-size: .75rem; }
 .shell-recover-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border-top: var(--pen-1) solid var(--line); }
 .shell-recover-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .35rem 1rem; padding: .6rem 0; border-bottom: var(--pen-1) solid var(--line); }
 .shell-recover-what { display: grid; gap: .1rem; min-width: 0; }
@@ -786,7 +787,7 @@ html.cc-touch .shell-unit-star { min-width: 2.75rem; }
 /* Add-ons' shared UI (assets/js/app-addons.js, 0.4 item A.6): a run of buttons in a toolbar without groups, and a
    section at the end of a side panel. */
 .shell-addon-run { display: inline-flex; align-items: center; gap: .25rem; padding-left: .5rem; margin-left: .25rem; border-left: var(--pen-1) solid var(--line); }
-.shell-addon-section { margin-top: .75rem; padding: .5rem 1rem 0; border-top: var(--pen-1) solid var(--line); }
+.shell-addon-section { margin-top: .75rem; padding: .5rem 1rem 0; border-top: var(--pen-1) solid var(--line); scroll-margin-top: 3rem; }   /* "Show panel" scrolls the section to the top: its heading must not land under the panel's sticky grip (FX.971) */
 .shell-addon-section-h { display: flex; align-items: center; gap: .25rem; margin: 0 0 .4rem; font-size: var(--fs-sm); font-weight: 700; color: var(--ink); }
 .shell-addon-section.is-collapsed .shell-addon-section-h { margin-bottom: .5rem; }
 .shell-addon-section-tog { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: .4rem; padding: .2rem 0; font: inherit; color: inherit; text-align: start; background: none; border: 0; cursor: pointer; }
@@ -816,15 +817,10 @@ html.cc-touch .shell-unit-star { min-width: 2.75rem; }
   max-height: min(34rem, calc(100dvh - 6rem));
   margin: 4.5rem auto auto;
   padding: 0;
-  color: var(--ink);
-  background: var(--sheet-2);
-  border: var(--pen-2) solid var(--ink);
-  border-radius: var(--radius);
   display: flex;
   flex-direction: column;
 }
 .shell-palette:not([open]) { display: none; }
-.shell-palette::backdrop { background: color-mix(in srgb, var(--ink) 25%, transparent); }
 .shell-palette-input { flex: 0 0 auto; width: 100%; padding: .7rem .9rem; font: inherit; font-size: var(--fs-md); color: var(--ink); background: var(--sheet); border: 0; border-bottom: var(--pen-1) solid var(--line); outline: none; }
 .shell-palette-input::placeholder { color: var(--placeholder, var(--ink-2)); }
 .shell-palette-list { flex: 1 1 auto; min-height: 0; overflow: auto; margin: 0; padding: .25rem 0; list-style: none; }
@@ -844,9 +840,6 @@ html.cc-touch .shell-unit-star { min-width: 2.75rem; }
 .shell-assist-groups { display: grid; gap: .35rem; padding-left: 1.4rem; }
 .shell-assist-groups .shell-check:has(input:disabled) { color: var(--ink-2); cursor: default; }
 .shell-assist-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
-.shell-assist-btn { padding: .25rem .6rem; font: inherit; font-size: var(--fs-sm); color: var(--ink); background: transparent; border: var(--pen-1) solid var(--ink); border-radius: var(--radius); }
-.shell-assist-btn:hover:not(:disabled) { background: var(--sheet-2); }
-.shell-assist-btn:disabled { opacity: .6; }
 .shell-assist-btn[hidden] { display: none; }
 .shell-assist-activity summary { cursor: pointer; font-weight: 600; }
 .shell-assist-log { list-style: none; margin: .4rem 0; padding: 0; max-height: 12rem; overflow: auto; font-size: var(--fs-sm); border-top: var(--pen-1) solid var(--line); }
@@ -1165,8 +1158,7 @@ dialog.shell-dw-dialog:not([open]) { display: none; }
 .shell-ws-pick { position: relative; }   /* FX.83: the layout drop-down; without JS the list simply shows */
 .shell-ws-trigger { display: none; }
 .shell-ws-pick.is-js .shell-ws-trigger { display: flex; align-items: flex-start; gap: .5rem; width: 100%; text-align: left; padding: .4rem .6rem; cursor: pointer;
-  color: var(--ink); background: var(--sheet); border: var(--pen-2) solid var(--ink); border-radius: var(--radius); }
-.shell-ws-trigger:focus-visible { outline: var(--pen-3) solid var(--action); outline-offset: 2px; }
+  }
 .shell-ws-trigger > i.bi-caret-down-fill { margin-left: auto; align-self: stretch; display: flex; align-items: center; flex: 0 0 auto; padding-left: .6rem; border-left: var(--pen-1, 1px) solid var(--ink); color: var(--action); font-size: 1.1rem; }   /* solid caret, always pointing down: the select cue */
 .shell-ws-trigger:hover > i.bi-caret-down-fill { color: var(--ink); }
 .shell-ws-cur { display: flex; align-items: flex-start; gap: .5rem; min-width: 0; }
@@ -1314,6 +1306,15 @@ html:not(.cc-phone):not(.cc-touch) body[data-shell-tb-rows]:not(:has(.cc[data-to
   font-family: bootstrap-icons; content: "\f282" / ""; font-size: .8em; opacity: .65; position: absolute; right: 0; top: 50%; transition: transform .12s; transform: translateY(-50%) rotate(var(--af-caret-closed));
 }
 :is(main details, .shell-fold):not([class*="menu"], [class*="more"], .cc-snapkinds, .sp)[open] > summary:not([class*="tool"], [class*="btn"], [class*="linkbtn"], [class*="tab"])::after { transform: translateY(-50%) rotate(var(--af-caret-open)); }
+/* A fold head with a chevron icon of its own (about twenty add-on panels put one in their summary, for hosts that draw no caret): here the
+   shell draws the caret, so the icon would be a second one (the owner's picture of the circuit add-on, 2026-12-09: "TWO >"). */
+:is(main details, .shell-fold):not([class*="menu"], [class*="more"], .cc-snapkinds, .sp) > summary:not([class*="tool"], [class*="btn"], [class*="linkbtn"], [class*="tab"]) > i[class*="bi-chevron"] { display: none; }
+/* Where the shell draws NO caret for a fold (an add-on's panel shown outside the page body: a panels window, a floating palette), the
+   add-on's own chevron is the caret: drawn as the same down-chevron and turned by the same two angles as a caret the shell draws, so a
+   fold reads the same wherever its panel is shown (the owner, 2026-12-09: "this rotates oddly - not like others"). */
+:is(.shell-pw, .shell-addon-section, .shell-addon-palette, .ws-dock-addon, .ws-dock-palette) details:not([class*="menu"], [class*="more"]) > summary:not([class*="tool"], [class*="btn"], [class*="linkbtn"], [class*="tab"]) > i[class*="bi-chevron"]::before { content: "\f282"; }
+:is(.shell-pw, .shell-addon-section, .shell-addon-palette, .ws-dock-addon, .ws-dock-palette) details:not([class*="menu"], [class*="more"]) > summary:not([class*="tool"], [class*="btn"], [class*="linkbtn"], [class*="tab"]) > i[class*="bi-chevron"] { font-size: .8em; opacity: .65; transition: transform .12s; transform: rotate(var(--af-caret-closed)) !important; }
+:is(.shell-pw, .shell-addon-section, .shell-addon-palette, .ws-dock-addon, .ws-dock-palette) details[open]:not([class*="menu"], [class*="more"]) > summary:not([class*="tool"], [class*="btn"], [class*="linkbtn"], [class*="tab"]) > i[class*="bi-chevron"] { transform: rotate(var(--af-caret-open)) !important; }
 :is(main details, .shell-fold):not([class*="menu"], [class*="more"], .cc-snapkinds, .sp) > summary:has(> :is(.af-lock, .bc-lock)):not([class*="tool"], [class*="btn"], [class*="linkbtn"], [class*="tab"]) { padding-right: 3.1rem; }
 :is(main details, .shell-fold):not([class*="menu"], [class*="more"], .cc-snapkinds, .sp) > summary > :is(.af-lock, .bc-lock) { position: absolute; right: 1.35rem; top: 50%; transform: translateY(-50%); margin: 0; }
 summary:has(> .af-lock):not(:is(main details > summary)) { display: block; position: relative; list-style: none; padding-right: 3.1rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -1334,28 +1335,20 @@ body.shell-lab .shell-x, body.shell-lab main :is(.mc-x, .bc-forget) { padding: 0
 body.shell-lab :is(.shell-x, main .mc-x, main .bc-forget) .bi, body.shell-lab :is(.shell-x, main .mc-x, main .bc-forget) .bi::before { display: block; line-height: 1; vertical-align: 0; }
 
 /* ---- About <app> (core/components/app-about.inc, assets/js/app-about.js): every app, every layout ---- */
-.about-dialog { width: min(34rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; padding: 1rem 1.25rem 1.25rem; border: 1px solid var(--rule, #888); border-radius: var(--radius, 2px); background: var(--sheet, #fff); color: var(--ink, #111); }
-.about-dialog::backdrop { background: rgba(0, 0, 0, .45); }
+.about-dialog { width: min(34rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; padding: 0; }
 /* window.ccConfirm (app-shell.js; owner 2026-11-28): a yes/no question in the app's own dialog, in place of the browser's confirm() box */
-.cc-confirm { width: min(26rem, calc(100vw - 2rem)); padding: 1.125rem 1.25rem 1rem; border: 1px solid var(--rule, #888); border-radius: var(--radius, 2px); background: var(--sheet, #fff); color: var(--ink, #111); box-shadow: 0 1rem 3rem rgba(0, 0, 0, .3); }
-.cc-confirm::backdrop { background: rgba(0, 0, 0, .45); }
+.cc-confirm { width: min(26rem, calc(100vw - 2rem)); padding: 1.125rem 1.25rem 1rem; }
 .cc-confirm-text { margin: 0 0 1rem; font-size: .9375rem; line-height: 1.45; white-space: pre-line; }
 .cc-confirm-row { display: flex; justify-content: flex-end; gap: .5rem; }
-.cc-confirm-btn { min-width: 5rem; min-height: 2.125rem; padding: .25rem .875rem; font: inherit; font-weight: 600; color: var(--ink, #111); background: var(--sheet, #fff); border: 1px solid var(--line, #888); border-radius: var(--radius, 2px); cursor: pointer; }
-.cc-confirm-btn:hover { border-color: var(--ink, #111); }
-.cc-confirm-btn.is-go { color: #fff; background: var(--action, #1e48c8); border-color: var(--action, #1e48c8); }
-.cc-confirm-btn.is-go.is-danger { background: var(--layer-red, #b3122e); border-color: var(--layer-red, #b3122e); }
-.cc-confirm-btn:focus-visible { outline: 2px solid var(--action, #1e48c8); outline-offset: 2px; }
-.about-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .75rem; }
+.about-brand h2 { margin: 0; }
 .about-brand { display: flex; align-items: center; gap: .6rem; min-width: 0; }
-.about-brand h2 { margin: 0; font-size: 1.125rem; }
 .about-mark { display: inline-flex; flex: 0 0 auto; } .about-mark > * { width: 1.75rem; height: 1.75rem; }
 .about-facts { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; margin: 0 0 1rem; font-size: .875rem; }
 .about-facts dt { color: var(--muted, #666); } .about-facts dd { margin: 0; overflow-wrap: anywhere; }
 .about-sub { margin: 1rem 0 .5rem; padding-top: .75rem; border-top: 1px solid var(--rule, #ccc); font-size: 1rem; }
 .about-form { display: flex; flex-direction: column; gap: .75rem; }
 .about-form label { display: flex; flex-direction: column; gap: .2rem; font-size: .8125rem; }
-.about-form input[type=text], .about-form input[type=email], .about-form textarea { width: 100%; font: inherit; padding: .4rem .5rem; }
+.about-form input[type=text], .about-form input[type=email], .about-form textarea { width: 100%; }
 .about-row { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 @media (max-width: 30rem) { .about-row { grid-template-columns: 1fr; } }
 .about-shots { display: flex; flex-direction: column; gap: .4rem; padding: .625rem; border: 1px dashed var(--rule, #888); border-radius: var(--radius, 2px); }
@@ -1363,8 +1356,7 @@ body.shell-lab :is(.shell-x, main .mc-x, main .bc-forget) .bi, body.shell-lab :i
 .about-pick { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: .4rem; align-self: flex-start; cursor: pointer; font-weight: 600; }
 .about-hint { color: var(--muted, #666); font-size: .75rem; margin: 0; }
 .about-thumbs { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; list-style: none; }
-.about-thumbs li { position: relative; } .about-thumbs img { display: block; height: 4rem; max-width: 7rem; object-fit: cover; border: 1px solid var(--rule, #888); }
-.about-x { position: absolute; top: -.4rem; right: -.4rem; width: 1.25rem; height: 1.25rem; padding: 0; line-height: 1; border-radius: 50%; border: 1px solid var(--rule, #888); background: var(--sheet, #fff); cursor: pointer; }
+.about-thumbs li { display: flex; align-items: flex-start; gap: .15rem; } .about-thumbs img { display: block; height: 4rem; max-width: 7rem; object-fit: cover; border: 1px solid var(--rule, #888); }
 .about-status { margin: 0; font-size: .875rem; } .about-status[data-state="error"] { color: var(--danger, #b00020); }
 /* BK.148: the report written from the window's history (app-about.inc data-about-assist) */
 .about-assist { margin: 0; padding: .5rem .625rem; border: var(--pen-1, 1px) solid var(--grid, #ccc); border-radius: .25rem; display: grid; gap: .375rem; min-width: 0; }
@@ -1372,21 +1364,16 @@ body.shell-lab :is(.shell-x, main .mc-x, main .bc-forget) .bi, body.shell-lab :i
 .about-check input { margin-top: .2rem; flex: none; }
 .about-see { font-size: .75rem; } .about-see summary { cursor: pointer; }
 .about-see pre { margin: .25rem 0 0; padding: .375rem .5rem; max-height: 9rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--paper-2, rgba(127,127,127,.08)); font-size: .75rem; }
-.about-foot { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; font-size: .875rem; }
-.about-foot .btn-plot { font-size: .875rem; font-weight: 600; padding: .375rem .875rem; min-height: 0; line-height: 1.25; }
+.about-foot { margin: .25rem -1rem -.9rem; }   /* the buttons row runs edge to edge under the form (the body's padding is 1rem / .9rem) */
 /* ABT.2 (lab builds): the picture with a report, captured in About and drawn on (app-about-capture.js) */
 .about-dialog--wide { width: min(64rem, calc(100vw - 2rem)); }
 .about-cap { margin: 0; padding: .5rem .625rem .625rem; border: 1px dashed var(--rule, #888); border-radius: var(--radius, 2px); display: grid; gap: .4rem; min-width: 0; }
 .about-cap.over { background: var(--ws-soft, rgba(0, 0, 0, .06)); }
 .about-cap legend { padding: 0 .25rem; font-size: .8125rem; font-weight: 600; }
 .about-cap-sources { display: flex; flex-wrap: wrap; gap: .4rem; }
-.about-cap :is(.btn-line, .btn-sm-cc) { font-size: .8125rem; font-weight: 600; line-height: 1.4; min-height: 0; padding: .25rem .6rem; }
 .about-cap-choose { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: .35rem; cursor: pointer; margin: 0; }
 .about-cap-editor { display: grid; gap: .4rem; min-width: 0; }
 .about-cap-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
-.about-cap-tool { display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .5rem; font: inherit; font-size: .75rem; line-height: 1.3; border: 1px solid var(--rule, #888); border-radius: var(--radius, 2px); background: var(--sheet, #fff); color: var(--ink, #111); cursor: pointer; }
-.about-cap-tool[aria-pressed="true"] { background: var(--ink, #111); color: var(--sheet, #fff); border-color: var(--ink, #111); }
-.about-cap-tool:disabled { opacity: .45; cursor: default; }
 .about-cap-gap { flex: 1 1 auto; }
 .about-cap-colours { display: inline-flex; gap: .25rem; margin-left: .25rem; }
 .about-cap-swatch { width: 1.25rem; height: 1.25rem; padding: 0; border: 2px solid transparent; border-radius: 50%; cursor: pointer; box-shadow: 0 0 0 1px var(--rule, #888); }
@@ -1513,13 +1500,9 @@ html.sc-noshadow body.shell-lab dialog[open]:modal:not(.shell-dw-dialog) { box-s
 .tour-toast :is(.cc-tour-n, .nh-step, .mc-guide-step) { font-size: .85rem; }
 .tour-toast :is(.nh-body > *, .cc-tour-p, .nh-offer p, .mc-guide p) { margin-bottom: .4rem; }
 .tour-toast a { color: #fff; }
-.tour-toast :is(button, .nh-btn, .btn-line, .btn-plot, .mc-linkbtn, .cc-x, .help-icon) { color: #fff; border-color: rgba(255, 255, 255, .6); background: transparent; }
-.tour-toast :is(button, .nh-btn, .btn-line, .btn-plot, .mc-linkbtn, .cc-x, .help-icon):hover { border-color: #fff; background: rgba(255, 255, 255, .14); }
-.tour-toast :is(.nh-primary, .btn-plot), .tour-toast :is(.nh-primary, .btn-plot):hover { background: #fff; color: #17703A; border-color: #fff; }
-.tour-toast :is(.nh-quiet, .cc-x, .help-icon) { border-color: transparent; }
+/* The look of a button on this card (white on its color) and its size are in site.css: "A button on a colored card". */
 .tour-toast :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .tour-toast :is(.cc-tour-ok) { color: #fff; }
-.tour-toast :is(.nh-btn, .btn-line, .btn-plot, .btn-sm-cc, .mc-linkbtn) { min-height: 0; padding: .25rem .7rem; font-size: .9rem; line-height: 1.4; }
 .tour-toast :is(.cc-tour-foot, .nh-offer-bar, .nh-foot, .mc-actions) { gap: .35rem; }
 /* 2026-11-12 (owner): every tour toast's buttons sit right, the move-on button far right; headings extra bold */
 .tour-toast :is(.nh-offer-bar, .nh-foot, .cc-tour-foot, .mc-actions) { justify-content: flex-end; }
@@ -1546,8 +1529,7 @@ html.sc-noshadow body.shell-lab dialog[open]:modal:not(.shell-dw-dialog) { box-s
 
 /* 0.12: one button look in every add-on's panel section. Add-ons bring no stylesheet of their own for the shared classes; each had set its own inline
    size (or none, or used a class the app never loads, so the browser's grey default showed: Electrical's symbols). Same size and weight for all of them. */
-.shell-addon-section :is(.btn-line, .btn-plot, .btn-sm-cc):not(.shell-x) { font-size: .8125rem; font-weight: 600; line-height: 1.4; min-height: 0; padding: .125rem .5rem; }
-.shell-addon-section :is(.btn-line, .btn-plot, .btn-sm-cc):disabled { opacity: .55; cursor: default; }
+.shell-addon-section :is(.btn-line, .btn-plot, .btn-sm-cc):not(.shell-x) { font-weight: 600; }   /* its size: the compact button, site.css */
 
 /* 0.12: one scrollbar in every app. scrollbar-width was set element by element (palettes, strips, tab rows), so a panel that was missed (Layers with an add-on's
    section, docked panels, dialogs' bodies) showed the browser's thick dark bar beside the thin grey ones. :where() keeps this at zero specificity: a rule that sets
@@ -1580,6 +1562,9 @@ body.shell-lab .shell-addon-section-grip { order: -1; }
 .shell-busy-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--action); border-radius: inherit; transition: width .2s linear; }
 .shell-busy-bar[data-indeterminate] .shell-busy-fill { width: 35%; transition: none; animation: shell-busy-slide 1.1s ease-in-out infinite; }
 .shell-busy-stop { flex: none; }
+.shell-busy-act { flex: none; display: flex; flex-direction: column; align-items: center; gap: .2rem; }   /* MW.489: Stop with the Esc hint under it */
+.shell-busy-esc { font: inherit; font-size: .6875rem; color: var(--ink-2); }
+.shell-busy-esc[hidden] { display: none; }
 .shell-busy-stop[hidden], .shell-busy-stage[hidden], .shell-busy-count[hidden] { display: none; }
 @keyframes shell-busy-slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
 @media (prefers-reduced-motion: reduce) { .shell-busy-spin { animation-duration: 2.4s; } .shell-busy-bar[data-indeterminate] .shell-busy-fill { animation: none; width: 100%; opacity: .5; } }
@@ -1587,8 +1572,7 @@ body.shell-lab .shell-addon-section-grip { order: -1; }
    .shell-searching: the section list steps aside, every tab's sections run one after another, and what does not match is .shell-find-off. */
 .shell-search { position: relative; display: flex; align-items: center; gap: .5rem; padding: .5rem 1rem; border-bottom: var(--pen-1) solid var(--line); background: var(--sheet); }
 .shell-search-ic { position: absolute; left: 1.7rem; color: var(--ink-3, var(--ink-2)); pointer-events: none; }
-.shell-search-in { flex: 1 1 auto; min-width: 0; font: inherit; font-size: var(--fs-sm); padding: .4rem 2rem .4rem 2.1rem; color: var(--ink); background: var(--sheet-2, var(--sheet)); border: var(--pen-1) solid var(--line); border-radius: .35rem; }
-.shell-search-in:focus-visible { outline: var(--pen-2) solid var(--layer, var(--action)); outline-offset: 1px; }
+.shell-search-in { flex: 1 1 auto; min-width: 0; padding-left: 2.1rem; padding-right: 2rem; }
 .shell-search-x { position: absolute; right: 1.35rem; background: transparent; border: 0; color: var(--ink-2); padding: .2rem .35rem; cursor: pointer; line-height: 1; }
 .shell-search-x[hidden] { display: none; }
 .shell-search-msg { flex: 0 0 auto; margin: 0; max-width: 14rem; }

@@ -15,6 +15,7 @@ import { HYDRO_DEFAULTS, cleanHydro, catchmentArea, rationalFlows, sizePipes, hy
 import { DIA_UNIT } from './pipes.js';
 import { createRoute } from './storm-route-ui.js';   // 0.8 LC.16
 import { createRulesets } from './rulesets-ui.js';   // 0.11 SU.1937b
+import { createInlets } from './inlet-ui.js';   // 0.14 MW.430
 import { fixed } from './units.js';
 import { pointInPolygon } from './geom2d.js';
 
@@ -26,6 +27,7 @@ export function createDrainage(ctx) {
   const qU = () => (U() === 'm' ? 'm³/s' : 'cfs'), aU = () => (U() === 'm' ? 'ha' : 'ac'), iU = () => (U() === 'm' ? 'mm/h' : 'in/h'), lU = () => (U() === 'm' ? 'm' : 'ft');
   const diaName = () => DIA_UNIT[U() === 'm' ? 'm' : 'ft'].name;
   let memo = null;
+  let inUi = null;
   /** Flows and grade lines for the current network (cached on the project's undo depth + network object). */
   function results() {
     const n = N();
@@ -38,6 +40,7 @@ export function createDrainage(ctx) {
     memo = { project: P(), key, units: U(), r };
     return r;
   }
+  inUi = createInlets(ctx, { results: () => results(), project: P, units: U });
   const change = (label, fn) => P().change(label, (st) => { if (!st.network.hydro) st.network.hydro = cleanHydro(null, st.units); fn(st.network, st); });
   const hasCatch = () => (N()?.catchments || []).length > 0;
 
@@ -93,6 +96,7 @@ export function createDrainage(ctx) {
       out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-dr-size': '', onclick: sizeAll }, t('dr.size'))));
       out.push(el('p', { className: 'cv-note' }, t('dr.size.note')));
     }
+    out.push(...inUi.table(n, results()));   // 0.14 MW.430: inlets, spread limit
     out.push(...rtUi.block(n));   // 0.8 LC.16: the storm as hydrographs
     return out;
   }
@@ -114,13 +118,13 @@ export function createDrainage(ctx) {
   }
 
   function structureRows(x) {
-    const r = results();
-    if (!r || !hasCatch()) return [];
+    const r = results(), inRows = inUi.structureBlock(x);   // 0.14 MW.430
+    if (!r || !hasCatch()) return inRows;
     const f = r.flows.structs.get(x.id), g = r.grade.structs.get(x.id);
     const rows = [];
     if (f) rows.push(...ctx.row(t('dr.s.ca'), fixed(f.CA, 3) + ' ' + aU()), ...ctx.row(t('dr.s.tc'), fixed(f.tc, 1) + ' min'));
     if (g) rows.push(...ctx.row(t('dr.s.hgl'), fixed(g.hgl, 2)), ...ctx.row(t('dr.s.egl'), fixed(g.egl, 2)), ...ctx.row(t('dr.s.free'), Number.isFinite(g.rim) ? fixed(g.rim - g.hgl, 2) + ' ' + lU() : '—'));
-    return rows.length ? [el('h3', { className: 'cv-h3' }, t('dr.head')), el('div', { className: 'cv-props', 'data-dr-struct': '' }, ...rows)] : [];
+    return [...inRows, ...(rows.length ? [el('h3', { className: 'cv-h3' }, t('dr.head')), el('div', { className: 'cv-props', 'data-dr-struct': '' }, ...rows)] : [])];
   }
   function pipeRows(p) {
     const r = results();
@@ -208,6 +212,7 @@ export function createDrainage(ctx) {
       const s = n.structures.find((x) => x.id === id), q = S(s.x, s.y);
       c2d.strokeStyle = C.red; c2d.lineWidth = 2.5; c2d.beginPath(); c2d.arc(q.x, q.y, 15, 0, Math.PI * 2); c2d.stroke();
     }
+    inUi.overlay(c2d, S, C, r, n);   // 0.14 MW.430
     c2d.restore();
   }
   return { block, structureRows, pipeRows, props, finish, pick, overlay, remove, results, find: findC, rulesets: rsUi };

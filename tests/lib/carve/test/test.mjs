@@ -89,7 +89,243 @@ console.log('== MW.109 bit change: park, pause, touch plate');
   const ip = gcode(inl.pocket.ops, { ...J, bitChange: { park: true, pause: true, probe: true, plate: 19.05 } }, POSTS.grbl), iq = gcode(inl.plug.ops, { ...J, bitChange: { park: true, pause: true, probe: true, plate: 19.05 } }, POSTS.grbl);
   ok(ip.stats.changes === ip.stats.tools - 1 && iq.stats.changes === iq.stats.tools - 1 && ip.stats.changes + iq.stats.changes >= 1 && checkProgram(ip.text).issues.every((i) => !/probe|change/.test(i.key)) && checkProgram(iq.text).issues.every((i) => !/probe|change/.test(i.key)), 'inlay: the pocket and the plug program each get the treatment (' + ip.stats.changes + ' + ' + iq.stats.changes + ')');
 }
-if (process.env.CARVE_ONLY === 'bitchange') { console.log((bad ? 'FAILED ' : 'passed ') + good + ' / ' + (good + bad)); process.exit(bad ? 1 : 0); }
+if (process.env.CARVE_ONLY === 'bitchange') { console.log('== MW.426 texture: patterns of tool marks inside an outline');
+{
+  const { texture, PATTERNS } = C;
+  const rect = [[0, 0], [200, 0], [200, 100], [0, 100]], isl = circ(20, 120, 100, 50);
+  const loops = [rect, isl];
+  const ball = { type: 'ball', dia: 6 };
+  const dist = (x, y) => { let b = Infinity; for (const l of loops) for (let i = 0; i < l.length; i++) { const a = l[i], c = l[(i + 1) % l.length], dx = c[0] - a[0], dy = c[1] - a[1], L2 = dx * dx + dy * dy; let t = ((x - a[0]) * dx + (y - a[1]) * dy) / L2; t = Math.max(0, Math.min(1, t)); b = Math.min(b, Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy)); } return b; };
+  const base = { depth: 1, spacing: 8, angle: 30, irregularity: 60, seed: 7, tool: ball };
+  for (const pattern of PATTERNS) {
+    const r = texture(loops, { ...base, pattern }), P = r.ops[0].paths;
+    let inO = true, deep = 0, inIsland = 0, tooClose = 0;
+    for (const p of P) for (const q of p) { if (q[0] < 3 || q[0] > 197 || q[1] < 3 || q[1] > 97) inO = false; if (Math.hypot(q[0] - 100, q[1] - 50) < 20 + 3 - 1e-3) inIsland++; if (dist(q[0], q[1]) < 3 - 1e-3) tooClose++; deep = Math.max(deep, -q[2]); }
+    ok(P.length > 5 && inO && !inIsland && !tooClose, pattern + ': points inside the outline less the bit radius, none in the island (paths ' + P.length + ')', inIsland + ' ' + tooClose);
+    ok(Math.abs(deep - 1) < 1e-9 && P.every((p) => p.every((q) => q[2] <= 0 && q[2] >= -1 - 1e-9)), pattern + ': deepest exactly the depth, never over');
+    const again = texture(loops, { ...base, pattern }), other = texture(loops, { ...base, pattern, seed: 8 });
+    ok(JSON.stringify(again.ops[0].paths) === JSON.stringify(r.ops[0].paths), pattern + ': same seed, same paths');
+    if (pattern !== 'crosshatch') ok(JSON.stringify(other.ops[0].paths) !== JSON.stringify(r.ops[0].paths), pattern + ': another seed, other paths');
+    const wide = texture(loops, { ...base, pattern, spacing: 16 });
+    ok(wide.stats.paths < r.stats.paths, pattern + ': a wider spacing makes fewer paths (' + r.stats.paths + ' → ' + wide.stats.paths + ')');
+  }
+  const sc = texture(loops, { ...base, pattern: 'scallops', irregularity: 0 });
+  const S = simulate(sc.ops, { x0: -2, y0: -2, x1: 202, y1: 102, res: 1 });
+  let cutIsl = 0, cutRect = 0; for (let j = 0; j < S.h; j++) for (let i = 0; i < S.w; i++) { const x = S.x0 + i * S.res, y = S.y0 + j * S.res; if (S.z[j * S.w + i] < -1e-6) { if (Math.hypot(x - 100, y - 50) < 20) cutIsl++; if (x < -0.01 || x > 200.01 || y < -0.01 || y > 100.01) cutRect++; } }
+  ok(cutRect === 0 && cutIsl === 0, 'scallops cut into the block: nothing in the island, nothing outside the outline', cutRect + ' ' + cutIsl);
+  ok(sc.ops[0].paths.some((p) => p.length > 3 && p[0][2] === 0 || p[0][2] > -0.2), 'a scoop goes down, along and up (it starts shallow)');
+  const v = texture([rect], { ...base, pattern: 'crosshatch', tool: { type: 'v', angle: 90 } });
+  ok(v.stats.margin > 0.99 && v.stats.margin < 1.01 && v.ops[0].paths.every((p) => p.every((q) => q[0] >= 0.99 && q[0] <= 199.01 && q[1] >= 0.99 && q[1] <= 99.01)), 'V-bit 90°: the margin is the width at the largest depth (1 mm)');
+  const rp = texture([rect], { ...base, pattern: 'ripples', irregularity: 0, center: [50, 50] });
+  const dd = (p) => { const q = p[Math.floor(p.length / 2)]; return [Math.hypot(q[0] - 50, q[1] - 50), -q[2]]; };
+  const ds = rp.ops[0].paths.map(dd).sort((a, b) => a[0] - b[0]);
+  ok(ds.length > 3 && ds[0][1] > ds[ds.length - 1][1], 'ripples round a chosen point fade outward (' + ds[0][1].toFixed(2) + ' → ' + ds[ds.length - 1][1].toFixed(2) + ')');
+  ok(throws(() => texture([], base), 'carve.err.noshape') && throws(() => texture(loops, { ...base, spacing: 0.01 }), 'carve.err.texture.spacing') && throws(() => texture(loops, { ...base, pattern: 'x' }), 'carve.err.texture.pattern'), 'errors are codes');
+  ok(throws(() => texture([rect], { ...base, pattern: 'crosshatch', spacing: 0.2, maxPoints: 1000 }), 'carve.err.texture.big'), 'a very long job is stopped with a code, before it is made');
+  ok(throws(() => texture([[[0, 0], [4, 0], [4, 4], [0, 4]]], base), 'carve.err.texture.empty'), 'an outline smaller than the bit gives an error code, not an empty job');
+  // the program
+  const small = texture([[[0, 0], [60, 0], [60, 40], [0, 40]]], { ...base, pattern: 'hammered', irregularity: 60 });
+  const g = gcode(small.ops, { feed: 800, plunge: 250, rpm: 16000, name: 'Texture' }, POSTS.grbl), c = checkProgram(g.text, { maxDepth: 1.01 }), pm = parseGcode(g.text);
+  ok(c.ok && Math.abs(Math.min(...pm.filter((m) => m.z !== null).map((m) => m.z)) + 1) < 1e-6, 'G-code of a small job: the check passes and the deepest Z is the depth', JSON.stringify(c.issues));
+  ok(JSON.stringify(rp.ops[0].paths).length > 100 && !/NaN/.test(g.text), 'no NaN in the program');
+}
+
+console.log((bad ? 'FAILED ' : 'passed ') + good + ' / ' + (good + bad)); process.exit(bad ? 1 : 0); }
+// MW.126: the depth map as a PNG and the layer masks (CARVE_ONLY=depthmap runs the bit-change baseline above and this)
+async function depthMapTests() {
+  console.log('== MW.126 depth map: PNG writer, samples, layer masks');
+  const zlib = await import('node:zlib');
+  const { pngGrey, pngGreyAsync, readPngGrey, adler32, crc32, depthSamples, layerMasks } = C;
+  const enc = (s) => new TextEncoder().encode(s);
+  ok(crc32(enc('123456789')) === 0xcbf43926 && crc32(enc('IEND')) === 0xae426082, 'CRC-32: "123456789" and "IEND" give the known values');
+  ok(adler32(enc('Wikipedia')) === 0x11e60398 && adler32(new Uint8Array(0)) === 1, 'Adler-32: "Wikipedia" and the empty string give the known values');
+  const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+  const s8 = Uint8Array.from({ length: 7 * 5 }, (_, i) => (i * 37) % 256), s16 = Uint16Array.from({ length: 7 * 5 }, (_, i) => (i * 1873) % 65536);
+  s16[0] = 0; s16[1] = 65535; s16[2] = 0x1234;
+  for (const [bits, s] of [[8, s8], [16, s16]]) {
+    const back = readPngGrey(pngGrey(7, 5, s, bits));
+    ok(back.w === 7 && back.h === 5 && back.bits === bits && same(back.samples, s), bits + '-bit file reads back sample for sample');
+    const packed = await pngGreyAsync(7, 5, s, bits), back2 = readPngGrey(packed, (z) => zlib.inflateSync(z));
+    ok(back2.bits === bits && same(back2.samples, s), bits + '-bit deflated file reads back sample for sample');
+  }
+  const stored16 = pngGrey(7, 5, s16, 16);
+  const idatAt = 8 + 25 + 8;
+  ok(stored16[idatAt + 7 + 1 + 4] === 0x12 && stored16[idatAt + 7 + 1 + 5] === 0x34, '16-bit samples are written big-endian');
+  // wider than one stored block (65,535 bytes): 40,000 16-bit samples a row
+  const W = 40000, big = Uint16Array.from({ length: W * 3 }, (_, i) => (i * 7) % 65536), bf = pngGrey(W, 3, big, 16), bb = readPngGrey(bf);
+  const viaZlib = readPngGrey(bf, (z) => zlib.inflateSync(z));   // an independent inflater accepts the stored blocks and the Adler-32
+  ok(bb.w === W && same(bb.samples, big) && same(viaZlib.samples, big) && bf.length > 3 * 65535, 'a picture wider than one stored block is split, and zlib reads it too');
+  // depthSamples: a hand-made field, row 0 at the bottom
+  const field = { w: 2, h: 2, p: 1, width: 2, height: 2, depth: 4, z: Float32Array.from([-4, -2, -1, 0]) };
+  ok(same(depthSamples(field, 4, 16), Uint16Array.from([49151, 65535, 0, 32768])), 'depthSamples 16: top = 65535, deepest = 0, the top row first', depthSamples(field, 4, 16).join());
+  ok(same(depthSamples(field, 4, 8), Uint8Array.from([191, 255, 0, 128])), 'depthSamples 8', depthSamples(field, 4, 8).join());
+  ok(throws(() => depthSamples(field, 0, 8), 'carve.err.dm.size'), 'a depth of zero is refused');
+  // a ramp 0..255
+  const ramp = { w: 256, h: 40, data: Float32Array.from({ length: 256 * 40 }, (_, i) => (i % 256) / 255) };
+  const H = heightField(ramp, { width: 100, depth: 3 });
+  const r16 = depthSamples(H, 3, 16).subarray(0, 256);
+  ok(r16[0] === 0 && r16[255] === 65535 && r16.every((v, i) => !i || v > r16[i - 1]) && r16.every((v, i) => v === i * 257), 'a ramp picture rises steadily from 0 to 65535, every level at its own value');
+  const inv = depthSamples(heightField(ramp, { width: 100, depth: 3, invert: true }), 3, 16).subarray(0, 256);
+  ok(inv.every((v, i) => v === 65535 - r16[i]), 'turned over: the negative');
+  const m = layerMasks(H, 1.5);
+  ok(m.layers.length === 2 && m.layers[0].z === -1.5 && m.layers[1].z === -3 && m.layers[0].count === 255 * 40 && Math.abs(m.layers[1].count / m.layers[0].count - 0.5) < 0.01, 'masks, depth 3 step 1.5: two layers, the second about half the first', m.layers.map((l) => l.count).join());
+  const m2 = layerMasks(H, 1.4);
+  ok(m2.layers.length === 3 && m2.layers[2].z === -3 && Math.abs(m2.layers[2].top + 2.8) < 1e-9, 'a last thin layer ends at the full depth');
+  ok(layerMasks(heightField(ramp, { width: 100, depth: 0.3 }), 0.1).layers.length === 3, 'no extra empty layer from rounding (0.3 by 0.1)');
+  ok(throws(() => layerMasks(heightField(ramp, { width: 100, depth: 30 }), 0.1), 'carve.err.dm.layers'), 'more than 100 layers is refused');
+  // the masks hold every roughing pass of relief() at the same level
+  const dome = { w: 80, h: 60, data: Float32Array.from({ length: 4800 }, (_, i) => Math.max(0, 1 - Math.hypot((i % 80) - 40, Math.floor(i / 80) - 30) / 32)) };
+  for (const [sd, leave, dia, direction] of [[1.5, 0.3, 6, 'x'], [1.4, 0, 1, 'y']]) {
+    const o = { width: 80, depth: 5, tool: { type: 'ball', dia: 3 }, direction, rough: { tool: { type: 'flat', dia }, stepdown: sd, stepover: 0.5, leave } };
+    const r = relief(dome, o), mk = layerMasks(r.height, sd), rough = r.ops.find((op) => op.id === 'rough');
+    let n = 0, outside = 0;
+    const levels = new Set();
+    for (const path_ of rough.paths) {
+      const a = path_[0], b = path_[path_.length - 1], k = Math.ceil(-a[2] / sd - 1e-6), mask = mk.layers[k - 1];
+      levels.add(k);
+      const steps = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / r.height.p);
+      for (let s = 0; s <= steps; s++) {
+        const f = steps ? s / steps : 0, i = Math.round((a[0] + (b[0] - a[0]) * f) / r.height.p - 0.5), j = Math.round((a[1] + (b[1] - a[1]) * f) / r.height.p - 0.5);
+        n++; if (!mask || mask.samples[(r.height.h - 1 - j) * r.height.w + i] !== 255) outside++;
+      }
+    }
+    ok(n > 50 && outside === 0 && levels.size >= 2 && levels.size <= mk.layers.length, 'step down ' + sd + ': every roughing pass point lies in the white of its level\'s mask', n + ' points, ' + outside + ' outside, levels ' + [...levels].join() + ' of ' + mk.layers.length);
+  }
+}
+// MW.96: what a relief keeps: settings in the drawing, the picture on this computer (CARVE_ONLY=kept runs the bit-change baseline above and this)
+function keptTests() {
+  console.log('== MW.96 kept relief: record, checksum, picture');
+  const { packSettings, unpackSettings, makeRecord, markOf, cleanRecord, cleanKept, checksum, packPicture, unpackPicture, keepOrder, RECORD_MAX } = C;
+  const DEF = { relWidth: 100, relDepth: 3, relInvert: false, relTool: 'ball', relDia: 3, relStep: 12, relDir: 'x', relRough: true, relX: 0, relY: 0, relSource: 'picture', relModelName: '', relBlack: 0, relWhite: 100, relGamma: 1, relSmooth: 0, relStepdown: 1.5, relLeave: 0.3, relRoughDia: 6, relAngle: 60, relView: 'top', relRx: 0, relRy: 0, relRz: 0 };
+  const keys = Object.keys(DEF);
+  const S = { ...DEF, relWidth: 123.5, relDepth: 5, relInvert: true, relTool: 'v', relModelName: 'lion é.stl', mode: 'relief', postEdit: { big: 'x'.repeat(5000) } };
+  const set = packSettings(S, keys);
+  ok(JSON.stringify(set).length < 1000 && !('postEdit' in set) && !('mode' in set), 'settings record holds only the relief keys', String(JSON.stringify(set).length));
+  const back = unpackSettings(JSON.parse(JSON.stringify(set)), DEF, keys);
+  ok(keys.every((k) => back[k] === S[k]), 'settings round trip through JSON: every relief key back');
+  const bad2 = unpackSettings({ relWidth: 'x', relInvert: 3, relTool: 5, relDepth: NaN }, DEF, keys);
+  ok(bad2.relWidth === 100 && bad2.relInvert === false && bad2.relTool === 'ball' && bad2.relDepth === 3, 'unpackSettings: a value of the wrong type falls back to the default');
+  const img = { w: 40, h: 30, data: Float32Array.from({ length: 1200 }, (_, i) => ((i * 7) % 256) / 255) };
+  const sum = checksum(img);
+  const rec = makeRecord({ id: 'r1', name: 'lion.png', settings: set, pic: { name: 'lion.png', w: 40, h: 30, sum } });
+  ok(JSON.stringify(rec).length < 2000 && JSON.stringify(rec).length <= RECORD_MAX, 'a whole record is well under 2,000 characters', String(JSON.stringify(rec).length));
+  ok(JSON.stringify(cleanRecord(JSON.parse(JSON.stringify(rec)))) === JSON.stringify(rec), 'record round trip through JSON and cleanRecord');
+  const list = [rec, markOf('r1'), markOf('r1'), makeRecord({ id: 'r2', name: 'cat', settings: set, pic: null }), markOf('r3'), null, 5, 'x', { v: 2, relief: 'q' }, { v: 1, relief: 7 }, { v: 1, relief: 'z', settings: 'no' }, { v: 1, relief: 'y', settings: { a: 1 }, pic: { w: 'no' } }];
+  const kept = cleanKept(list);
+  ok(kept.map((k) => k.relief).join() === 'r1,r2,y' && kept[0].n === 3 && kept[1].pic === null && kept[2].pic === null, 'cleanKept: broken records dropped, a mark with no full record is not listed, lines counted');
+  ok(cleanKept(null).length === 0 && cleanKept('x').length === 0 && cleanKept([{ get v() { throw new Error('x'); } }]).length === 0, 'cleanKept never throws');
+  ok(cleanRecord({ v: 1, relief: 'a', settings: { big: 'x'.repeat(80), ...Object.fromEntries(Array.from({ length: 200 }, (_, i) => ['k' + i, 1.123456789])) } }) === null, 'a record over the size limit is dropped');
+  ok(checksum(img) === sum && checksum({ ...img, data: Float32Array.from(img.data) }) === sum, 'checksum is stable');
+  const img2 = { ...img, data: Float32Array.from(img.data) }; img2.data[500] = img2.data[500] > 0.5 ? 0 : 1;
+  ok(checksum(img2) !== sum && checksum({ w: 30, h: 40, data: img.data }) !== sum, 'checksum differs for a changed picture and for another shape');
+  const pk = unpackPicture(JSON.parse(JSON.stringify(packPicture(img))));
+  ok(pk && pk.w === 40 && pk.h === 30 && pk.data.every((v, i) => Math.abs(v - img.data[i]) <= 1 / 255 + 1e-6), 'picture pack and unpack within 1/255');
+  const big = { w: 1024, h: 512, data: Float32Array.from({ length: 1024 * 512 }, (_, i) => ((i % 1024) / 1023)) };
+  const pb = packPicture(big);
+  ok(pb.w === 256 && pb.h === 128 && pb.from.w === 1024, 'a picture larger than 256 is reduced to 256 on the long side, shape kept');
+  const ub = unpackPicture(pb);
+  ok(ub.data.every((v, i) => Math.abs(v - ((i % 256) / 255)) < 0.01), 'the reduction averages blocks (a ramp stays a ramp)');
+  ok(packPicture({ w: 5, h: 3, data: new Float32Array(15).fill(0.5) }).w === 5, 'a small picture is not reduced');
+  ok(unpackPicture({ w: 2, h: 2, data: 'AAAA' }) === null && unpackPicture(null) === null && unpackPicture({ w: 2, h: 2, data: '***' }) === null, 'unpackPicture: broken input gives null');
+  let order = [], dropped = [];
+  for (let i = 0; i < 11; i++) { const r = keepOrder(order, 's' + i); order = r.list; dropped.push(...r.drop); }
+  ok(order.length === 8 && order[0] === 's3' && order[7] === 's10' && dropped.join() === 's0,s1,s2', 'eight pictures kept, the oldest dropped first');
+  ok(keepOrder(['a', 'b', 'c'], 'a').list.join() === 'b,c,a', 'a picture used again moves to the newest');
+  // Relief output: the same picture and settings give the same toolpaths whether the settings came through a record or not
+  const ri = { w: 24, h: 24, data: Float32Array.from({ length: 576 }, (_, i) => 0.5 + 0.5 * Math.sin((i % 24) / 3) * Math.cos(Math.floor(i / 24) / 4)) };
+  const run = (s) => relief(ri, { width: s.relWidth, depth: s.relDepth, invert: s.relInvert, tool: { type: 'ball', dia: s.relDia }, stepover: s.relStep / 100, direction: s.relDir, rough: s.relRough ? { tool: { type: 'flat', dia: s.relRoughDia }, stepdown: s.relStepdown, stepover: 0.5, leave: s.relLeave } : null });
+  const viaRec = unpackSettings(JSON.parse(JSON.stringify(packSettings({ ...DEF, relWidth: 60, relDepth: 4 }, keys))), DEF, keys);
+  ok(JSON.stringify(run(viaRec).ops) === JSON.stringify(run({ ...DEF, relWidth: 60, relDepth: 4 }).ops), 'Relief output is the same for settings that went through a record');
+  const viaPic = { ...ri, data: unpackPicture(packPicture(ri)).data };
+  ok(Math.abs(relief(viaPic, { width: 60, depth: 4, tool: { type: 'ball', dia: 3 }, stepover: 0.12 }).stats.width - relief(ri, { width: 60, depth: 4, tool: { type: 'ball', dia: 3 }, stepover: 0.12 }).stats.width) < 1e-9, 'a kept picture makes a relief of the same size');
+}
+keptTests();
+if (process.env.CARVE_ONLY === 'kept') { console.log('== MW.426 texture: patterns of tool marks inside an outline');
+{
+  const { texture, PATTERNS } = C;
+  const rect = [[0, 0], [200, 0], [200, 100], [0, 100]], isl = circ(20, 120, 100, 50);
+  const loops = [rect, isl];
+  const ball = { type: 'ball', dia: 6 };
+  const dist = (x, y) => { let b = Infinity; for (const l of loops) for (let i = 0; i < l.length; i++) { const a = l[i], c = l[(i + 1) % l.length], dx = c[0] - a[0], dy = c[1] - a[1], L2 = dx * dx + dy * dy; let t = ((x - a[0]) * dx + (y - a[1]) * dy) / L2; t = Math.max(0, Math.min(1, t)); b = Math.min(b, Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy)); } return b; };
+  const base = { depth: 1, spacing: 8, angle: 30, irregularity: 60, seed: 7, tool: ball };
+  for (const pattern of PATTERNS) {
+    const r = texture(loops, { ...base, pattern }), P = r.ops[0].paths;
+    let inO = true, deep = 0, inIsland = 0, tooClose = 0;
+    for (const p of P) for (const q of p) { if (q[0] < 3 || q[0] > 197 || q[1] < 3 || q[1] > 97) inO = false; if (Math.hypot(q[0] - 100, q[1] - 50) < 20 + 3 - 1e-3) inIsland++; if (dist(q[0], q[1]) < 3 - 1e-3) tooClose++; deep = Math.max(deep, -q[2]); }
+    ok(P.length > 5 && inO && !inIsland && !tooClose, pattern + ': points inside the outline less the bit radius, none in the island (paths ' + P.length + ')', inIsland + ' ' + tooClose);
+    ok(Math.abs(deep - 1) < 1e-9 && P.every((p) => p.every((q) => q[2] <= 0 && q[2] >= -1 - 1e-9)), pattern + ': deepest exactly the depth, never over');
+    const again = texture(loops, { ...base, pattern }), other = texture(loops, { ...base, pattern, seed: 8 });
+    ok(JSON.stringify(again.ops[0].paths) === JSON.stringify(r.ops[0].paths), pattern + ': same seed, same paths');
+    if (pattern !== 'crosshatch') ok(JSON.stringify(other.ops[0].paths) !== JSON.stringify(r.ops[0].paths), pattern + ': another seed, other paths');
+    const wide = texture(loops, { ...base, pattern, spacing: 16 });
+    ok(wide.stats.paths < r.stats.paths, pattern + ': a wider spacing makes fewer paths (' + r.stats.paths + ' → ' + wide.stats.paths + ')');
+  }
+  const sc = texture(loops, { ...base, pattern: 'scallops', irregularity: 0 });
+  const S = simulate(sc.ops, { x0: -2, y0: -2, x1: 202, y1: 102, res: 1 });
+  let cutIsl = 0, cutRect = 0; for (let j = 0; j < S.h; j++) for (let i = 0; i < S.w; i++) { const x = S.x0 + i * S.res, y = S.y0 + j * S.res; if (S.z[j * S.w + i] < -1e-6) { if (Math.hypot(x - 100, y - 50) < 20) cutIsl++; if (x < -0.01 || x > 200.01 || y < -0.01 || y > 100.01) cutRect++; } }
+  ok(cutRect === 0 && cutIsl === 0, 'scallops cut into the block: nothing in the island, nothing outside the outline', cutRect + ' ' + cutIsl);
+  ok(sc.ops[0].paths.some((p) => p.length > 3 && p[0][2] === 0 || p[0][2] > -0.2), 'a scoop goes down, along and up (it starts shallow)');
+  const v = texture([rect], { ...base, pattern: 'crosshatch', tool: { type: 'v', angle: 90 } });
+  ok(v.stats.margin > 0.99 && v.stats.margin < 1.01 && v.ops[0].paths.every((p) => p.every((q) => q[0] >= 0.99 && q[0] <= 199.01 && q[1] >= 0.99 && q[1] <= 99.01)), 'V-bit 90°: the margin is the width at the largest depth (1 mm)');
+  const rp = texture([rect], { ...base, pattern: 'ripples', irregularity: 0, center: [50, 50] });
+  const dd = (p) => { const q = p[Math.floor(p.length / 2)]; return [Math.hypot(q[0] - 50, q[1] - 50), -q[2]]; };
+  const ds = rp.ops[0].paths.map(dd).sort((a, b) => a[0] - b[0]);
+  ok(ds.length > 3 && ds[0][1] > ds[ds.length - 1][1], 'ripples round a chosen point fade outward (' + ds[0][1].toFixed(2) + ' → ' + ds[ds.length - 1][1].toFixed(2) + ')');
+  ok(throws(() => texture([], base), 'carve.err.noshape') && throws(() => texture(loops, { ...base, spacing: 0.01 }), 'carve.err.texture.spacing') && throws(() => texture(loops, { ...base, pattern: 'x' }), 'carve.err.texture.pattern'), 'errors are codes');
+  ok(throws(() => texture([rect], { ...base, pattern: 'crosshatch', spacing: 0.2, maxPoints: 1000 }), 'carve.err.texture.big'), 'a very long job is stopped with a code, before it is made');
+  ok(throws(() => texture([[[0, 0], [4, 0], [4, 4], [0, 4]]], base), 'carve.err.texture.empty'), 'an outline smaller than the bit gives an error code, not an empty job');
+  // the program
+  const small = texture([[[0, 0], [60, 0], [60, 40], [0, 40]]], { ...base, pattern: 'hammered', irregularity: 60 });
+  const g = gcode(small.ops, { feed: 800, plunge: 250, rpm: 16000, name: 'Texture' }, POSTS.grbl), c = checkProgram(g.text, { maxDepth: 1.01 }), pm = parseGcode(g.text);
+  ok(c.ok && Math.abs(Math.min(...pm.filter((m) => m.z !== null).map((m) => m.z)) + 1) < 1e-6, 'G-code of a small job: the check passes and the deepest Z is the depth', JSON.stringify(c.issues));
+  ok(JSON.stringify(rp.ops[0].paths).length > 100 && !/NaN/.test(g.text), 'no NaN in the program');
+}
+
+console.log((bad ? 'FAILED ' : 'passed ') + good + ' / ' + (good + bad)); process.exit(bad ? 1 : 0); }
+await depthMapTests();
+if (process.env.CARVE_ONLY === 'depthmap') { console.log('== MW.426 texture: patterns of tool marks inside an outline');
+{
+  const { texture, PATTERNS } = C;
+  const rect = [[0, 0], [200, 0], [200, 100], [0, 100]], isl = circ(20, 120, 100, 50);
+  const loops = [rect, isl];
+  const ball = { type: 'ball', dia: 6 };
+  const dist = (x, y) => { let b = Infinity; for (const l of loops) for (let i = 0; i < l.length; i++) { const a = l[i], c = l[(i + 1) % l.length], dx = c[0] - a[0], dy = c[1] - a[1], L2 = dx * dx + dy * dy; let t = ((x - a[0]) * dx + (y - a[1]) * dy) / L2; t = Math.max(0, Math.min(1, t)); b = Math.min(b, Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy)); } return b; };
+  const base = { depth: 1, spacing: 8, angle: 30, irregularity: 60, seed: 7, tool: ball };
+  for (const pattern of PATTERNS) {
+    const r = texture(loops, { ...base, pattern }), P = r.ops[0].paths;
+    let inO = true, deep = 0, inIsland = 0, tooClose = 0;
+    for (const p of P) for (const q of p) { if (q[0] < 3 || q[0] > 197 || q[1] < 3 || q[1] > 97) inO = false; if (Math.hypot(q[0] - 100, q[1] - 50) < 20 + 3 - 1e-3) inIsland++; if (dist(q[0], q[1]) < 3 - 1e-3) tooClose++; deep = Math.max(deep, -q[2]); }
+    ok(P.length > 5 && inO && !inIsland && !tooClose, pattern + ': points inside the outline less the bit radius, none in the island (paths ' + P.length + ')', inIsland + ' ' + tooClose);
+    ok(Math.abs(deep - 1) < 1e-9 && P.every((p) => p.every((q) => q[2] <= 0 && q[2] >= -1 - 1e-9)), pattern + ': deepest exactly the depth, never over');
+    const again = texture(loops, { ...base, pattern }), other = texture(loops, { ...base, pattern, seed: 8 });
+    ok(JSON.stringify(again.ops[0].paths) === JSON.stringify(r.ops[0].paths), pattern + ': same seed, same paths');
+    if (pattern !== 'crosshatch') ok(JSON.stringify(other.ops[0].paths) !== JSON.stringify(r.ops[0].paths), pattern + ': another seed, other paths');
+    const wide = texture(loops, { ...base, pattern, spacing: 16 });
+    ok(wide.stats.paths < r.stats.paths, pattern + ': a wider spacing makes fewer paths (' + r.stats.paths + ' → ' + wide.stats.paths + ')');
+  }
+  const sc = texture(loops, { ...base, pattern: 'scallops', irregularity: 0 });
+  const S = simulate(sc.ops, { x0: -2, y0: -2, x1: 202, y1: 102, res: 1 });
+  let cutIsl = 0, cutRect = 0; for (let j = 0; j < S.h; j++) for (let i = 0; i < S.w; i++) { const x = S.x0 + i * S.res, y = S.y0 + j * S.res; if (S.z[j * S.w + i] < -1e-6) { if (Math.hypot(x - 100, y - 50) < 20) cutIsl++; if (x < -0.01 || x > 200.01 || y < -0.01 || y > 100.01) cutRect++; } }
+  ok(cutRect === 0 && cutIsl === 0, 'scallops cut into the block: nothing in the island, nothing outside the outline', cutRect + ' ' + cutIsl);
+  ok(sc.ops[0].paths.some((p) => p.length > 3 && p[0][2] === 0 || p[0][2] > -0.2), 'a scoop goes down, along and up (it starts shallow)');
+  const v = texture([rect], { ...base, pattern: 'crosshatch', tool: { type: 'v', angle: 90 } });
+  ok(v.stats.margin > 0.99 && v.stats.margin < 1.01 && v.ops[0].paths.every((p) => p.every((q) => q[0] >= 0.99 && q[0] <= 199.01 && q[1] >= 0.99 && q[1] <= 99.01)), 'V-bit 90°: the margin is the width at the largest depth (1 mm)');
+  const rp = texture([rect], { ...base, pattern: 'ripples', irregularity: 0, center: [50, 50] });
+  const dd = (p) => { const q = p[Math.floor(p.length / 2)]; return [Math.hypot(q[0] - 50, q[1] - 50), -q[2]]; };
+  const ds = rp.ops[0].paths.map(dd).sort((a, b) => a[0] - b[0]);
+  ok(ds.length > 3 && ds[0][1] > ds[ds.length - 1][1], 'ripples round a chosen point fade outward (' + ds[0][1].toFixed(2) + ' → ' + ds[ds.length - 1][1].toFixed(2) + ')');
+  ok(throws(() => texture([], base), 'carve.err.noshape') && throws(() => texture(loops, { ...base, spacing: 0.01 }), 'carve.err.texture.spacing') && throws(() => texture(loops, { ...base, pattern: 'x' }), 'carve.err.texture.pattern'), 'errors are codes');
+  ok(throws(() => texture([rect], { ...base, pattern: 'crosshatch', spacing: 0.2, maxPoints: 1000 }), 'carve.err.texture.big'), 'a very long job is stopped with a code, before it is made');
+  ok(throws(() => texture([[[0, 0], [4, 0], [4, 4], [0, 4]]], base), 'carve.err.texture.empty'), 'an outline smaller than the bit gives an error code, not an empty job');
+  // the program
+  const small = texture([[[0, 0], [60, 0], [60, 40], [0, 40]]], { ...base, pattern: 'hammered', irregularity: 60 });
+  const g = gcode(small.ops, { feed: 800, plunge: 250, rpm: 16000, name: 'Texture' }, POSTS.grbl), c = checkProgram(g.text, { maxDepth: 1.01 }), pm = parseGcode(g.text);
+  ok(c.ok && Math.abs(Math.min(...pm.filter((m) => m.z !== null).map((m) => m.z)) + 1) < 1e-6, 'G-code of a small job: the check passes and the deepest Z is the depth', JSON.stringify(c.issues));
+  ok(JSON.stringify(rp.ops[0].paths).length > 100 && !/NaN/.test(g.text), 'no NaN in the program');
+}
+
+console.log((bad ? 'FAILED ' : 'passed ') + good + ' / ' + (good + bad)); process.exit(bad ? 1 : 0); }
+
 
 console.log('== geometry helpers');
 {
@@ -420,6 +656,165 @@ console.log('== tiles (MW.97)');
   ok(C.crc32(new TextEncoder().encode('123456789')) === 0xcbf43926, 'CRC-32 of "123456789" is cbf43926');
   // untiled output is not touched
   ok(gcode(big.ops, { feed: 800 }, POSTS.grbl).text === gcode(big.ops.map((o2) => ({ ...o2 })), { feed: 800 }, POSTS.grbl).text && !('tiles' in (big.stats || {})), 'tiles code does not change what gcode makes for an untiled job');
+}
+
+console.log('== a relief from a 3D model (MW.234)');
+{
+  const { readStl, readObj, readModel, modelMap, modelShade, adjustMap, qualityOf, QUALITY, readPng16, depthSamples, pngGreyAsync, adler32 } = C;
+  const stlText = (tris) => 'solid t\n' + tris.map((t) => ' facet normal 0 0 0\n  outer loop\n' + t.map((v) => '   vertex ' + v.join(' ')).join('\n') + '\n  endloop\n endfacet').join('\n') + '\nendsolid t\n';
+  const stlBin = (tris) => { const u = new Uint8Array(84 + 50 * tris.length), d = new DataView(u.buffer); u.set(new TextEncoder().encode('solid but binary')); d.setUint32(80, tris.length, true); tris.forEach((t, i) => t.flat().forEach((v, k) => d.setFloat32(84 + 50 * i + 12 + 4 * k, v, true))); return u; };
+  // a square pyramid 20 x 20, 8 high, on its base (z = 0)
+  const A = [0, 0, 0], B = [20, 0, 0], Cc = [20, 20, 0], D = [0, 20, 0], T = [10, 10, 8];
+  const pyr = [[A, B, T], [B, Cc, T], [Cc, D, T], [D, A, T], [A, Cc, B], [A, D, Cc]];
+  const mt = readStl(new TextEncoder().encode(stlText(pyr))), mb = readStl(stlBin(pyr));
+  ok(mt.n === 6 && mb.n === 6, 'text and binary STL both read 6 triangles (a binary one that begins "solid" too)', mt.n + ' ' + mb.n);
+  const a = modelMap(mt, { width: 20, cell: 0.1 }), b = modelMap(mb, { width: 20, cell: 0.1 });
+  ok(a.w === 200 && a.h === 200 && a.data.every((v, i) => Math.abs(v - b.data[i]) < 1e-7), 'text and binary STL give the same map');
+  const ideal = (i, j, w) => 1 - Math.max(Math.abs((i + 0.5) / w - 0.5), Math.abs((j + 0.5) / w - 0.5)) * 2;
+  let worst = 0;
+  for (let j = 0; j < a.h; j++) for (let i = 0; i < a.w; i++) worst = Math.max(worst, Math.abs(a.data[j * a.w + i] - ideal(i, j, a.w)));
+  ok(worst < 1e-6 && a.size.z === 8 && a.size.x === 20, 'pyramid: every cell is the face height (largest error ' + worst.toExponential(1) + ')');
+  // a hemisphere on a plate
+  const dome = (R, plate, base, N = 48, M = 24) => {
+    const P = (u, v) => { const th = (u * 2 * Math.PI) / N, ph = (v * Math.PI) / 2 / M; return [R * Math.cos(ph) * Math.cos(th), R * Math.cos(ph) * Math.sin(th), base + R * Math.sin(ph)]; };
+    const out = [];
+    for (let u = 0; u < N; u++) for (let v = 0; v < M; v++) { out.push([P(u, v), P(u + 1, v), P(u + 1, v + 1)]); out.push([P(u, v), P(u + 1, v + 1), P(u, v + 1)]); }
+    const q = [[-plate, -plate], [plate, -plate], [plate, plate], [-plate, plate]];
+    out.push([[...q[0], base], [...q[1], base], [...q[2], base]], [[...q[0], base], [...q[2], base], [...q[3], base]]);
+    out.push([[...q[0], 0], [...q[2], 0], [...q[1], 0]], [[...q[0], 0], [...q[3], 0], [...q[2], 0]]);
+    return out;
+  };
+  const md = readStl(stlBin(dome(10, 15, 2)));
+  const s = modelMap(md, { width: 30, cell: 0.1 });
+  let w2 = 0;
+  for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) {
+    const x = ((i + 0.5) / s.w) * 30 - 15, y = 15 - ((j + 0.5) / s.h) * 30, r = Math.hypot(x, y);
+    if (r > 9.5 && r < 10.2) continue;   // the steep rim, where one cell is many heights
+    const want = 2 + (r < 10 ? Math.sqrt(100 - r * r) : 0), got = s.data[j * s.w + i] * 12;
+    w2 = Math.max(w2, Math.abs(got - want));
+  }
+  ok(w2 < 0.1, 'dome on a plate: heights within one cell (0.1 mm), largest ' + w2.toFixed(3) + ' mm', w2);
+  const mid = s.data[150 * s.w + 150], corner = s.data[5 * s.w + 5];
+  ok(mid > 0.99 && Math.abs(corner - 2 / 12) < 1e-6, 'light in the middle, the plate darker', mid + ' ' + corner);
+  // orientation
+  const f = modelMap(md, { width: 30, cell: 0.1, view: 'front' });
+  ok(f.size.x === 30 && Math.abs(f.size.y - 12) < 1e-5 && f.size.z === 30 && f.h === Math.round((f.w * 12) / 30), 'Front: 30 across, 12 up: the side view', JSON.stringify(f.size));
+  ok(f.data[2 * f.w + 3] === 0 && f.data[2 * f.w + (f.w >> 1)] > 0, 'Front: nothing beside the top of the dome (floor), the dome in the middle');
+  const turned = modelMap(md, { width: 30, cell: 0.1, rx: -90 });
+  ok(turned.data.length === f.data.length && turned.data.every((v, i) => Math.abs(v - f.data[i]) < 1e-5), 'a typed turn of -90 about X is the Front view');
+  const mark = readStl(stlBin([[[0, 0, 0], [10, 0, 0], [10, 1, 5]], [[0, 0, 0], [10, 1, 5], [0, 1, 0]]]));
+  const hi = (o) => { const m = modelMap(mark, { width: 10, ...o }); let bi = 0; for (let i = 1; i < m.data.length; i++) if (m.data[i] > m.data[bi]) bi = i; return [(bi % m.w) / m.w > 0.5, Math.floor(bi / m.w) / m.h < 0.5]; };
+  ok(hi({})[0] === true && hi({ rz: 180 })[0] === false, 'a turn of 180 about Z moves the high corner to the other side');
+  // slivers: a 20 x 20 sheet cut into 2000 thin strips and a fan of needles leaves no holes
+  const slivers = [];
+  for (let k = 0; k < 2000; k++) { const x0 = k * 0.01, x1 = (k + 1) * 0.01; slivers.push([[x0, 0, 1], [x1, 0, 1], [x1, 20, 1]], [[x0, 0, 1], [x1, 20, 1], [x0, 20, 1]]); }
+  const fan = [];
+  for (let k = 0; k < 1000; k++) { const p = (q) => [q < 0.5 ? q * 40 : 20, q < 0.5 ? 20 : 20 - (q - 0.5) * 40, 1]; fan.push([[0, 0, 1], p((k + 1) / 1000), p(k / 1000)]); }
+  const flat = (m) => m.data.every((v) => v === 1);
+  ok(flat(modelMap({ n: slivers.length, pos: Float64Array.from(slivers.flat(2)) }, { width: 20 })) && flat(modelMap({ n: fan.length, pos: Float64Array.from(fan.flat(2)) }, { width: 20 })), 'slivers and needles: no holes in the map');
+  // OBJ
+  const obj = '# a pyramid\n' + [A, B, Cc, D, T].map((v) => 'v ' + v.join(' ')).join('\n') + '\nvn 0 0 1\nf 1//1 2//1 5//1\nf 2/1 3/1 5/1\nf -3 -2 -1\nf 4 1 5\nf 1 4 3 2 # base\n';
+  const mo = readModel('p.OBJ', new TextEncoder().encode(obj));
+  const o = modelMap(mo, { width: 20, cell: 0.1 });
+  ok(mo.format === 'obj' && mo.n === 6 && o.data.every((v, i) => Math.abs(v - a.data[i]) < 1e-6), 'OBJ with slashes, counting back and a four-cornered face gives the same map', String(mo.n));
+  ok(throws(() => readStl(new Uint8Array(40)), 'carve.err.model') && throws(() => readObj('v 0 0 0\n'), 'carve.err.model.empty') && throws(() => modelMap(readStl(stlBin([[[0, 0, 0], [0, 1, 0], [0, 0, 1]]])), {}), 'carve.err.model.flat'), 'not a model, no faces, edge on: said in words');
+  ok(modelShade(md, {}).rgba.some((v) => v > 100), 'the small shaded picture has a model in it');
+  // adjustments
+  const img = { w: 5, h: 1, data: Float32Array.from([0, 0.25, 0.5, 0.75, 1]) };
+  const same = adjustMap(img, { invert: true });
+  ok(same.image === img && same.invert === true, 'nothing set: the picture is untouched and Invert is left as it was');
+  const close = (x, y) => y.every((v, i) => Math.abs(x[i] - v) < 1e-6);
+  ok(close(adjustMap(img, { black: 25, white: 75 }).image.data, [0, 0, 0.5, 1, 1]), 'levels: black 25, white 75');
+  ok(close(adjustMap(img, { gamma: 2 }).image.data, [0, 0.5, Math.SQRT1_2, Math.sqrt(0.75), 1]), 'gamma 2 lifts the middle');
+  const inv = adjustMap(img, { invert: true, gamma: 2 });
+  ok(inv.invert === false && close(inv.image.data, [1, Math.sqrt(0.75), Math.SQRT1_2, 0.5, 0]), 'invert, then gamma');
+  ok(throws(() => adjustMap(img, { black: 60, white: 50 }), 'carve.err.levels'), 'white not above black: refused');
+  const spike = { w: 21, h: 21, data: new Float32Array(441) }; spike.data[10 * 21 + 10] = 1;
+  const sm = adjustMap(spike, { smooth: 0.4, cell: 0.1 }).image.data;
+  let sum = 0, far = 0; for (let i = 0; i < 441; i++) { sum += sm[i]; if (sm[i] > 1e-9) far = Math.max(far, Math.abs((i % 21) - 10)); }
+  ok(Math.abs(sum - 1) < 1e-5 && far === 4 && sm[10 * 21 + 10] < 0.1, 'smoothing 0.4 mm on 0.1 mm cells spreads a spike 4 cells and keeps its volume', sum + ' ' + far);
+  const hf = heightField(s, { width: 30, depth: 6 });
+  ok(Math.abs(hf.z[(hf.h / 2) * hf.w + hf.w / 2]) < 0.05 && Math.abs(hf.z[0] + 6 * (1 - 2 / 12)) < 1e-5, 'depth range: 6 mm deep, the dome top stays at 0 and the plate is 5 mm down');
+  const d16 = depthSamples(hf, 6, 16);
+  ok(d16[150 * hf.w + 150] > d16[5 * hf.w + 5] && new Set(d16).size > 1000, '16-bit map: center above the rim, far more than 256 levels', String(new Set(d16).size));
+  // quality
+  const dm = { w: 400, h: 400, data: new Float32Array(160000).fill(0.5) };
+  const lines = ['draft', 'normal', 'fine'].map((q) => relief(dm, { width: 40, depth: 3, tool: { type: 'ball', dia: 4 }, stepover: QUALITY[q] / 100, rough: null }).stats);
+  ok(lines[0].finishLines < lines[1].finishLines && lines[1].finishLines < lines[2].finishLines && Math.abs(lines[0].stepover - 0.8) < 1e-9, 'Draft, Normal, Fine: 20, 10, 5 percent of the bit, more lines each', lines.map((l) => l.finishLines).join());
+  ok(qualityOf(20) === 'draft' && qualityOf('10') === 'normal' && qualityOf(5) === 'fine' && qualityOf(12) === 'custom', 'a typed spacing reads Custom');
+  // 16-bit PNG read back, and all five filters
+  const vals = Uint16Array.from({ length: 300 * 7 }, (_, i) => (i * 131) % 65536);
+  const p16 = await readPng16(await pngGreyAsync(300, 7, vals, 16));
+  ok(p16 && p16.w === 300 && p16.data.every((v, i) => Math.round(v * 65535) === vals[i]), 'a 16-bit PNG reads back with all its levels');
+  ok((await readPng16(await pngGreyAsync(3, 3, new Uint8Array(9), 8))) === null, 'an 8-bit PNG is left to the browser');
+  const zlib = await import('node:zlib');
+  const W = 9, H = 5, rows = Array.from({ length: H }, (_, j) => Uint8Array.from({ length: 2 * W }, (_, i) => (i * 37 + j * 91 + i * j * 13) & 255));
+  const paeth = (x, y, z) => { const q = x + y - z, pa = Math.abs(q - x), pb = Math.abs(q - y), pc = Math.abs(q - z); return pa <= pb && pa <= pc ? x : pb <= pc ? y : z; };
+  const raw = Buffer.concat(rows.map((r, j) => { const up = j ? rows[j - 1] : new Uint8Array(2 * W), f = j % 5; return Buffer.from([f, ...Array.from(r, (v, i) => { const l = i >= 2 ? r[i - 2] : 0, c = i >= 2 ? up[i - 2] : 0; return (v - [0, l, up[i], (l + up[i]) >> 1, paeth(l, up[i], c)][f]) & 255; })]); }));
+  const chunk = (type, data) => { const o2 = Buffer.alloc(12 + data.length); o2.writeUInt32BE(data.length, 0); o2.write(type, 4); data.copy(o2, 8); o2.writeUInt32BE(C.crc32(o2.subarray(4, 8 + data.length)), 8 + data.length); return o2; };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(H, 4); ihdr[8] = 16;
+  const filtered = await readPng16(new Uint8Array(Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])));
+  ok(filtered.data.every((v, i) => Math.round(v * 65535) === ((rows[Math.floor(i / W)][2 * (i % W)] << 8) | rows[Math.floor(i / W)][2 * (i % W) + 1])), 'all five PNG filters are undone');
+}
+
+console.log('== MW.426 texture: patterns of tool marks inside an outline');
+{
+  const { texture, PATTERNS } = C;
+  const rect = [[0, 0], [200, 0], [200, 100], [0, 100]], isl = circ(20, 120, 100, 50);
+  const loops = [rect, isl];
+  const ball = { type: 'ball', dia: 6 };
+  const dist = (x, y) => { let b = Infinity; for (const l of loops) for (let i = 0; i < l.length; i++) { const a = l[i], c = l[(i + 1) % l.length], dx = c[0] - a[0], dy = c[1] - a[1], L2 = dx * dx + dy * dy; let t = ((x - a[0]) * dx + (y - a[1]) * dy) / L2; t = Math.max(0, Math.min(1, t)); b = Math.min(b, Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy)); } return b; };
+  const base = { depth: 1, spacing: 8, angle: 30, irregularity: 60, seed: 7, tool: ball };
+  for (const pattern of PATTERNS) {
+    const r = texture(loops, { ...base, pattern }), P = r.ops[0].paths;
+    let inO = true, deep = 0, inIsland = 0, tooClose = 0;
+    for (const p of P) for (const q of p) { if (q[0] < 3 || q[0] > 197 || q[1] < 3 || q[1] > 97) inO = false; if (Math.hypot(q[0] - 100, q[1] - 50) < 20 + 3 - 1e-3) inIsland++; if (dist(q[0], q[1]) < 3 - 1e-3) tooClose++; deep = Math.max(deep, -q[2]); }
+    ok(P.length > 5 && inO && !inIsland && !tooClose, pattern + ': points inside the outline less the bit radius, none in the island (paths ' + P.length + ')', inIsland + ' ' + tooClose);
+    ok(Math.abs(deep - 1) < 1e-9 && P.every((p) => p.every((q) => q[2] <= 0 && q[2] >= -1 - 1e-9)), pattern + ': deepest exactly the depth, never over');
+    const again = texture(loops, { ...base, pattern }), other = texture(loops, { ...base, pattern, seed: 8 });
+    ok(JSON.stringify(again.ops[0].paths) === JSON.stringify(r.ops[0].paths), pattern + ': same seed, same paths');
+    if (pattern !== 'crosshatch') ok(JSON.stringify(other.ops[0].paths) !== JSON.stringify(r.ops[0].paths), pattern + ': another seed, other paths');
+    const wide = texture(loops, { ...base, pattern, spacing: 16 });
+    ok(wide.stats.paths < r.stats.paths, pattern + ': a wider spacing makes fewer paths (' + r.stats.paths + ' → ' + wide.stats.paths + ')');
+  }
+  const sc = texture(loops, { ...base, pattern: 'scallops', irregularity: 0 });
+  const S = simulate(sc.ops, { x0: -2, y0: -2, x1: 202, y1: 102, res: 1 });
+  let cutIsl = 0, cutRect = 0; for (let j = 0; j < S.h; j++) for (let i = 0; i < S.w; i++) { const x = S.x0 + i * S.res, y = S.y0 + j * S.res; if (S.z[j * S.w + i] < -1e-6) { if (Math.hypot(x - 100, y - 50) < 20) cutIsl++; if (x < -0.01 || x > 200.01 || y < -0.01 || y > 100.01) cutRect++; } }
+  ok(cutRect === 0 && cutIsl === 0, 'scallops cut into the block: nothing in the island, nothing outside the outline', cutRect + ' ' + cutIsl);
+  ok(sc.ops[0].paths.some((p) => p.length > 3 && p[0][2] === 0 || p[0][2] > -0.2), 'a scoop goes down, along and up (it starts shallow)');
+  const v = texture([rect], { ...base, pattern: 'crosshatch', tool: { type: 'v', angle: 90 } });
+  ok(v.stats.margin > 0.99 && v.stats.margin < 1.01 && v.ops[0].paths.every((p) => p.every((q) => q[0] >= 0.99 && q[0] <= 199.01 && q[1] >= 0.99 && q[1] <= 99.01)), 'V-bit 90°: the margin is the width at the largest depth (1 mm)');
+  const rp = texture([rect], { ...base, pattern: 'ripples', irregularity: 0, center: [50, 50] });
+  const dd = (p) => { const q = p[Math.floor(p.length / 2)]; return [Math.hypot(q[0] - 50, q[1] - 50), -q[2]]; };
+  const ds = rp.ops[0].paths.map(dd).sort((a, b) => a[0] - b[0]);
+  ok(ds.length > 3 && ds[0][1] > ds[ds.length - 1][1], 'ripples round a chosen point fade outward (' + ds[0][1].toFixed(2) + ' → ' + ds[ds.length - 1][1].toFixed(2) + ')');
+  ok(throws(() => texture([], base), 'carve.err.noshape') && throws(() => texture(loops, { ...base, spacing: 0.01 }), 'carve.err.texture.spacing') && throws(() => texture(loops, { ...base, pattern: 'x' }), 'carve.err.texture.pattern'), 'errors are codes');
+  ok(throws(() => texture([rect], { ...base, pattern: 'crosshatch', spacing: 0.2, maxPoints: 1000 }), 'carve.err.texture.big'), 'a very long job is stopped with a code, before it is made');
+  ok(throws(() => texture([[[0, 0], [4, 0], [4, 4], [0, 4]]], base), 'carve.err.texture.empty'), 'an outline smaller than the bit gives an error code, not an empty job');
+  // the program
+  const small = texture([[[0, 0], [60, 0], [60, 40], [0, 40]]], { ...base, pattern: 'hammered', irregularity: 60 });
+  const g = gcode(small.ops, { feed: 800, plunge: 250, rpm: 16000, name: 'Texture' }, POSTS.grbl), c = checkProgram(g.text, { maxDepth: 1.01 }), pm = parseGcode(g.text);
+  ok(c.ok && Math.abs(Math.min(...pm.filter((m) => m.z !== null).map((m) => m.z)) + 1) < 1e-6, 'G-code of a small job: the check passes and the deepest Z is the depth', JSON.stringify(c.issues));
+  ok(JSON.stringify(rp.ops[0].paths).length > 100 && !/NaN/.test(g.text), 'no NaN in the program');
+}
+
+console.log('== MW.506 3D view of the carved block');
+{
+  const r = vcarve(SHAPES.rect, { angle: 60, maxDepth: 3, res: 0.1, clear: { mode: 'endmill', dia: 3 } });
+  const S = simulate(r.ops, { x0: -3, y0: -3, x1: 23, y1: 13, res: 0.25 });
+  const { viewQuads, stepFor, exagFor, clampView } = C;
+  const step = stepFor(S, 2000), v = viewQuads(S, { step, width: 400, height: 300, depth: 3, exag: exagFor(S, 3) });
+  ok(v.quads.length === v.cols * v.rows && v.quads.length > 0 && v.quads.length <= 2600, 'the view has about the cells asked for (' + v.quads.length + ', step ' + step + ')');
+  ok(v.quads.every((q) => q.p.every(Number.isFinite) && q.c.every((c) => c >= 0 && c <= 255)), 'every corner and colour is a finite number in range');
+  ok(v.quads.every((q, i, a) => !i || a[i - 1].d <= q.d), 'quads are sorted far to near');
+  const turned = viewQuads(S, { step, width: 400, height: 300, depth: 3, yaw: 1.2 });
+  ok(JSON.stringify(turned.quads[0].p) !== JSON.stringify(viewQuads(S, { step, width: 400, height: 300, depth: 3 }).quads[0].p), 'turning changes where the quads fall');
+  const near = viewQuads(S, { step, width: 400, height: 300, depth: 3, zoom: 2 }), xs = (q) => q.quads.flatMap((a) => [a.p[0], a.p[2]]);
+  ok(Math.max(...xs(near)) - Math.min(...xs(near)) > 1.9 * (Math.max(...xs(v)) - Math.min(...xs(v))) - 1, 'zoom 2 makes it twice as wide');
+  const colours = new Set(v.quads.map((q) => q.c.join())); ok(colours.size > 6, 'the grooves are lit differently from the flat top (' + colours.size + ' colours)');
+  ok(stepFor({ w: 90, h: 90 }, 9000) === 1 && stepFor({ w: 1000, h: 1000 }, 9000) === 11, 'a large field is drawn at a reduced step');
+  const c = clampView({ yaw: NaN, pitch: 9, zoom: 99 }); ok(c.pitch <= Math.PI / 2 && c.zoom === 8 && Number.isFinite(c.yaw), 'a view is clamped');
+  ok(viewQuads({ w: 1, h: 1, res: 1, z: new Float32Array(1) }).quads.length === 0, 'a field too small to draw gives no quads');
 }
 
 console.log((bad ? 'FAILED ' : 'passed ') + good + ' / ' + (good + bad));

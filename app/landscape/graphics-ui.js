@@ -79,9 +79,9 @@ export function createGraphicsUi(ctx, { edit, LS, index }) {
     const own = (LS().palette || []).find((x) => x.key === sp.key)?.own || {};
     return [
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ls-ownsym': sp.key, onclick: () => ownSymbol(sp) }, t(own.symbol ? 'ls.gx.symbol.again' : 'ls.gx.symbol')),
-      own.symbol ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => clearOwn(sp, 'symbol') }, t('ls.gx.symbol.clear')) : '',
+      own.symbol ? el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger', onclick: () => clearOwn(sp, 'symbol') }, t('ls.gx.symbol.clear')) : '',
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ls-ownmodel': sp.key, onclick: () => ownModel(sp) }, t(own.model ? 'ls.gx.model.again' : 'ls.gx.model')),
-      own.model ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => clearOwn(sp, 'model') }, t('ls.gx.model.clear')) : '',
+      own.model ? el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger', onclick: () => clearOwn(sp, 'model') }, t('ls.gx.model.clear')) : '',
     ];
   }
 

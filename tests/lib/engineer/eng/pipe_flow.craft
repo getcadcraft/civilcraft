@@ -1,7 +1,7 @@
 % pipe_flow — mass flow through a round pipe: velocity, Reynolds number, friction factor, pressure drop
 %
 % Usage:      r = pipe_flow(mdot, D, L, rho, mu, rough)
-%             rough is the wall roughness in metres (0 for smooth). Every field of r is a quantity: r.dp.value, r.dp.unit, r.dp.ref.
+%             rough is the wall roughness in meters (0 for smooth). Every field of r is a quantity: r.dp.value, r.dp.unit, r.dp.ref.
 % Computes:   v = mdot / (rho pi D^2 / 4); Re = rho v D / mu; f from friction_factor; dp = f (L/D) rho v^2 / 2.
 % Method:     reynolds, friction_factor and darcy_weisbach, put together.
 % Units:      SI: mdot kg/s, D m, L m, rho kg/m3, mu Pa s, rough m.

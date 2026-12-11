@@ -24,7 +24,7 @@ const en = JSON.parse(fs.readFileSync(path.join(REPO, 'public_html/assets/lang/s
 const NEW = ['ai.path', 'nohub', 'nohub.copied', 'nohub.copy', 'nohub.copyfail', 'nohub.folder', 'nohub.folder.ph', 'nohub.help', 'nohub.needs', 'nohub.window', 'nowindow', 'steps'].map((k) => 'shell.settings.studio.' + k);
 ok(NEW.every((k) => typeof en[k] === 'string' && en[k] && k === k.toLowerCase()), 'the 12 new keys are in en.json', NEW.filter((k) => !en[k]).join(' '));
 ok(/\{path\}/.test(en['shell.settings.studio.steps']) && /\{path\}/.test(en['shell.settings.studio.nowindow']), 'the steps name the path');
-ok(!/studio\.gone/.test(fs.readFileSync(path.join(REPO, 'public_html/assets/js/app-settings.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')), 'app-settings.js no longer prints the circular note');
+ok(!/studio\.gone/.test(fs.readFileSync(path.join(REPO, 'public_html/assets/scripts/app-settings.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')), 'app-settings.js no longer prints the circular note');
 
 const { chromium } = await import('playwright-core');
 const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');

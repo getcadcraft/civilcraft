@@ -14,6 +14,7 @@
 import { fitSplineControl } from './spline-fit.js';
 import { msg } from './messages.js';
 import { readContainer, SENTINELS, UnsupportedDwg } from './container-read.js';
+import { readR12, R12_VERSIONS } from './read-r12.js';   // R10 / R12 (AC1006, AC1009): CVT.3
 import { BitReader, codepageDecoder, readMC, readMCu, readMS, mod, DwgReadError } from './bits-read.js';
 import { decodeHeaderVars } from './header-vars.js';
 import { decodeObject, stringStreamStart } from './objects-read.js';
@@ -31,6 +32,16 @@ const sameBytes = (b, at, sig) => { for (let i = 0; i < sig.length; i++) if (b[a
 export function readDwg(bytes, opts = {}) {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   if (!(bytes instanceof Uint8Array)) bytes = new Uint8Array(bytes);
+  if (bytes.length >= 6 && R12_VERSIONS[String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5])]) {
+    try { return readR12(bytes, opts); }
+    catch (e) {
+      if (opts.strict) throw e;
+      const m = newModel(String.fromCharCode(...bytes.subarray(0, 6)));
+      m.report.error = e.message;
+      m.report.notes.push(e instanceof UnsupportedDwg ? e.message : msg('ccdwg.open.failed', { reason: e.message }));
+      return m;
+    }
+  }
   const model = newModel();
   const notes = model.report.notes;
   let c;
@@ -466,7 +477,7 @@ function buildModelParts(model, records, ctx, buildErrors) {
       patternLength: r.patternLength,
       elements: r.elements.map((e, i) => {
         const o = { length: e.length };
-        if (e.flags) { o.flags = e.flags; o.shape = e.shape; o.style = hx(r._h.shapes[i]); o.offset = e.offset; o.scale = e.scale; o.rotation = e.rotation; if (e.text !== undefined) o.text = e.text; }
+        if (e.flags) { o.flags = e.flags; o.shape = e.flags & 2 ? 0 : e.shape; /* a text's number is only where its string sits in the record */ o.style = hx(r._h.shapes[i]); o.offset = e.offset; o.scale = e.scale; o.rotation = e.rotation; if (e.text !== undefined) o.text = e.text; }
         return o;
       }),
     });

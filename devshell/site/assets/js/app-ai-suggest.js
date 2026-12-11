@@ -79,11 +79,11 @@ function boot() {
   function itemRow(set, it) {
     const done = it.state !== 'pending';
     return h('li', { class: 'cct-sg-item is-' + it.state + (it.stale ? ' is-stale' : ''), 'data-item': it.id },
-      h('button', { type: 'button', class: 'cct-link', 'data-k': 'show', onclick: () => sug.focus(it.id), title: T('shell.suggest.show.title') }, words(it)),
+      h('button', { type: 'button', class: 'cct-link btn-link-cc', 'data-k': 'show', onclick: () => sug.focus(it.id), title: T('shell.suggest.show.title') }, words(it)),
       it.stale ? h('small', { class: 'cct-note', text: ' ' + T('shell.suggest.stale') }) : null,
       done ? h('small', { class: it.state === 'failed' ? 'cct-err' : 'cct-snip', text: ' ' + T('shell.suggest.state.' + it.state) + (it.error ? ': ' + it.error : '') }) : h('span', { class: 'cct-act' },
-        h('button', { type: 'button', class: 'cct-ib', 'data-k': 'accept-item', title: T('shell.suggest.accept.item'), 'aria-label': T('shell.suggest.accept.item'), onclick: () => run(() => sug.accept(set.id, [it.id])) }, h('i', { class: 'bi bi-check-lg', 'aria-hidden': 'true' })),
-        h('button', { type: 'button', class: 'cct-ib', 'data-k': 'reject-item', title: T('shell.suggest.reject.item'), 'aria-label': T('shell.suggest.reject.item'), onclick: () => sug.reject(set.id, [it.id]) }, h('i', { class: 'bi bi-x-lg', 'aria-hidden': 'true' }))));
+        h('button', { type: 'button', class: 'cct-ib btn-icon-cc', 'data-k': 'accept-item', title: T('shell.suggest.accept.item'), 'aria-label': T('shell.suggest.accept.item'), onclick: () => run(() => sug.accept(set.id, [it.id])) }, h('i', { class: 'bi bi-check-lg', 'aria-hidden': 'true' })),
+        h('button', { type: 'button', class: 'cct-ib btn-icon-cc', 'data-k': 'reject-item', title: T('shell.suggest.reject.item'), 'aria-label': T('shell.suggest.reject.item'), onclick: () => sug.reject(set.id, [it.id]) }, h('i', { class: 'bi bi-x-lg', 'aria-hidden': 'true' }))));
   }
 
   let busy = false, msg = '';
@@ -125,11 +125,11 @@ function boot() {
         h('p', { class: 'cct-el', text: s.title }),
         h('ul', { class: 'cct-list' }, s.items.map((i) => itemRow(s, i))),
         pending ? h('div', { class: 'cct-bar' },
-          h('button', { type: 'button', class: 'cct-btn cct-primary', 'data-k': 'accept', disabled: busy, onclick: () => run(() => sug.accept(s.id)) }, pending === s.items.length ? T('shell.suggest.accept.all') : T('shell.suggest.accept.rest', { n: pending })),
-          h('button', { type: 'button', class: 'cct-btn', 'data-k': 'reject', disabled: busy, onclick: () => sug.reject(s.id) }, T('shell.suggest.reject.all'))) : null));
+          h('button', { type: 'button', class: 'cct-btn cct-primary btn-plot btn-xs-cc', 'data-k': 'accept', disabled: busy, onclick: () => run(() => sug.accept(s.id)) }, pending === s.items.length ? T('shell.suggest.accept.all') : T('shell.suggest.accept.rest', { n: pending })),
+          h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'reject', disabled: busy, onclick: () => sug.reject(s.id) }, T('shell.suggest.reject.all'))) : null));
     }
     if (msg) kids.push(h('p', { class: 'cct-err', role: 'alert', text: msg }));
-    if (sets.some((s) => s.state !== 'pending' && s.state !== 'partial')) kids.push(h('div', { class: 'cct-bar' }, h('button', { type: 'button', class: 'cct-btn', 'data-k': 'clear', onclick: () => sug.clearDone() }, T('shell.suggest.clear'))));
+    if (sets.some((s) => s.state !== 'pending' && s.state !== 'partial')) kids.push(h('div', { class: 'cct-bar' }, h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'clear', onclick: () => sug.clearDone() }, T('shell.suggest.clear'))));
     const pb = projectBox(); if (pb) kids.push(pb);
     P.body.replaceChildren(...kids);
   }

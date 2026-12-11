@@ -431,8 +431,7 @@ const CSS = `
 .cc-vc .vc-home:hover { color: var(--action); border-color: var(--action); }
 .cc-vc .vc-home:focus-visible, .cc-vc .vc-menu:focus-visible { outline: var(--pen-3, 2px) solid var(--action); outline-offset: 1px; }
 .cc-vc .vc-menu-row { display: flex; justify-content: center; margin-top: .15rem; }
-.cc-vc .vc-menu { pointer-events: auto; font: inherit; font-size: .75rem; color: var(--ink-2); background: color-mix(in srgb, var(--sheet-2) 85%, transparent); border: var(--pen-1, 1px) solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: var(--radius, 2px); padding: .1rem 1.1rem .1rem .45rem; appearance: none; -webkit-appearance: none; cursor: pointer;
-  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: right .55rem center, right .35rem center; background-size: .2rem .2rem; background-repeat: no-repeat; }
+.cc-vc .vc-menu { pointer-events: auto; font: inherit; font-size: .75rem; color: var(--ink-2); background: color-mix(in srgb, var(--sheet-2) 85%, transparent); border: var(--pen-1, 1px) solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: var(--radius, 2px); padding: .1rem 1.1rem .1rem .45rem; cursor: pointer; }
 .cc-vc .vc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .cc-axes { width: 4rem; height: 4rem; }
 .cc-axes svg { display: block; width: 100%; height: 100%; overflow: visible; }

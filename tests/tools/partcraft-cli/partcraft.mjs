@@ -11,14 +11,21 @@
  *   partcraft drive     <part> <target|var>=<value>    backward: solve the variable behind a driven number [--prefer v]
  *   partcraft build     <part> --out <file>            .step .stl .3mf .json .pcscript .swb
  *                       [--set k=v …] [--upto <feature>] [--table t.csv --out-dir <dir> [--format step]]
+ *                       with --table, each row is checked against the part's rules and breaches are printed; set and off
+ *                       rules are applied; --strict-rules makes a row that breaks a rule fail instead of being built
  *   partcraft variants  <part> --out-dir <dir> | --zip <f.zip>   the variant pack: every configuration (or --only "A,B") as
  *                       STEP, IFC, DWG and a preview, a variants table (CSV + JSON) and a LibraryCraft item with the variants
  *                       [--formats step,ifc,dwg,preview] [--no-item] [--kernel mesh]
  *   partcraft script    <in.pcscript> -o <part.json>   script → part
  *   partcraft to-script <part> -o <x.pcscript>         part → script (STEP of imports written beside it) [--exact]
+ *   partcraft grammar   [--out-dir <dir>]              pcscript.gbnf and pcscript.schema.json: the script language for a
+ *                       text generator that holds its output to a grammar or a JSON Schema (0.14 MW.135)
  *   partcraft rollback  <part> [<feature> | --steps n] move the rollback bar back (default one feature)
  *   partcraft forward   <part> [--steps n | --end]     move it forward
+ *   partcraft save-step <part> --step <name|n> --out <new.json>   a past step as a part of its own (0.14 MW.324); the source file is not touched
  *   partcraft check     <part> [--strict]              the operator-discipline lint; a failed `expect` line of the part is an error (exit 1)
+ *                       [--report <dir> [--size 800] [--no-step] [--no-pictures]]  also writes report.json (expect lines, soundness of the
+ *                       triangles, volume, size, parameters), front/top/right/iso.png and part.step; a solid that is not closed or cuts itself is an error
  *   partcraft run       <script.craft|.lua>            run a CraftScript (or Lua) script in Node (docs/apps/craftscript.md)
  *                       [--part file] [--load name=file …] [--save-ws out.h5|.json] [--budget steps] [--lib dir]
  *
@@ -35,14 +42,17 @@ const DEV = pathToFileURL(path.join(REPO, 'public_html/assets/apps/partcraft/dev
 const VENDOR = path.join(REPO, 'public_html/assets/vendor');
 
 // messages come from the app's English language file (0.4 G)
+let I18N;
 {
-  const I18N = await import(DEV + 'i18n.js');
+  I18N = await import(DEV + 'i18n.js');
   I18N.init({ locale: 'en', strings: JSON.parse(fs.readFileSync(new URL('lang/en.json', DEV), 'utf8')) });
 }
 const P = await import(DEV + 'part.js');
 const PR = await import(DEV + 'params.js');
+const CR = await import(DEV + 'config-rules.js');   // 0.14 MW.145
 const PP = await import(DEV + 'params-part.js');
 const SC = await import(DEV + 'script.js');
+const STC = await import(DEV + 'step-copy.js');   // 0.14 MW.324
 const EX = await import(DEV + 'expect.js');   // 0.13 MW.52
 const S = await import(DEV + 'sketch.js');
 const { solveSketch } = await import(DEV + 'solver.js');
@@ -55,7 +65,7 @@ class Usage extends Error {}
 const fmt = (v) => (typeof v === 'number' ? formatNumber(v) : String(v));
 
 // ---------------------------------------------------------------- arguments
-const VALUE_OPTS = new Set(['only', 'formats', 'zip', 'out', 'o', 'out-dir', 'set', 'upto', 'table', 'prefer', 'steps', 'kernel', 'format', 'part', 'load', 'save-ws', 'budget', 'lib']);
+const VALUE_OPTS = new Set(['step', 'report', 'size', 'only', 'formats', 'zip', 'out', 'o', 'out-dir', 'set', 'upto', 'table', 'prefer', 'steps', 'kernel', 'format', 'part', 'load', 'save-ws', 'budget', 'lib']);
 function parseArgs(argv) {
   const pos = [], opt = { set: [], load: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -68,7 +78,7 @@ function parseArgs(argv) {
       const v = m[2] ?? argv[++i];
       if (v === undefined) throw new Usage(`--${k} needs a value.`);
       if (k === 'set' || k === 'load') opt[k].push(v); else opt[k === 'o' ? 'out' : k] = v;
-    } else if (['json', 'strict', 'end', 'exact', 'no-build', 'no-item', 'help', 'h', 'quiet'].includes(k)) opt[k === 'h' ? 'help' : k] = true;
+    } else if (['json', 'strict', 'end', 'exact', 'no-build', 'no-item', 'help', 'h', 'quiet', 'strict-rules', 'no-step', 'no-pictures'].includes(k)) opt[k === 'h' ? 'help' : k] = true;
     else throw new Usage(`Unknown option --${k}. Try partcraft --help.`);
   }
   return { pos, opt };
@@ -324,9 +334,25 @@ const commands = {
     let bad = false;
     for (const job of jobs) {
       const pt = structuredClone(part);
-      const ap = job.row ? PP.applyPartParams(pt, { overrides: job.row.overrides }) : PP.applyPartParams(pt);
+      let ap = job.row ? PP.applyPartParams(pt, { overrides: job.row.overrides }) : PP.applyPartParams(pt);
       if (job.row) PR.applyOverrides(pt.params, job.row.overrides);
-      const res = { row: job.row?.name ?? null, file: job.file, errors: ap.errors.map((e) => `${e.where}: ${e.message}`) };
+      // 0.14 MW.145: the part's rules, per design-table row
+      const ruleLines = [], breaches = [];
+      if (job.row && pt.rules) {
+        const r = CR.checkParams(pt.rules, pt.params, pt.features);
+        for (const x of r.breaches) breaches.push(x.message);
+        for (const x of r.setBy) ruleLines.push(`rule: ${x.target} set to ${x.value}: ${CR.messageOf(x.rule)}`);
+        for (const x of r.offBy) ruleLines.push(`rule: ${pt.features.find((f) => f.id === x.target)?.name || x.target} turned off: ${CR.messageOf(x.rule)}`);
+        for (const c of r.conflicts) ruleLines.push(`rule: the rules that set ${c.target} conflict; nothing was set`);
+        const was = CR.checkParams(part.rules, part.params, part.features).off;
+        for (const f of pt.features) { if (r.off.includes(f.id)) f.suppressed = true; else if (was.includes(f.id)) delete f.suppressed; }
+        if (Object.keys(r.sets).length) PR.applyOverrides(pt.params, new Map(Object.entries(r.sets)));
+        if (Object.keys(r.sets).length || r.off.length || was.length) ap = PP.applyPartParams(pt);
+      }
+      const res = { row: job.row?.name ?? null, file: job.file, errors: ap.errors.map((e) => `${e.where}: ${e.message}`), ...(breaches.length ? { breaches } : {}) };
+      for (const x of breaches) say(`${job.row.name}: breaks a rule: ${x}`);
+      for (const x of ruleLines) say(`${job.row.name}: ${x}`);
+      if (breaches.length && opt['strict-rules']) { bad = true; res.errors.push(...breaches); results.push(res); say(`${job.row.name}: error: not built (--strict-rules)`); continue; }
       if (ap.errors.length) { bad = true; results.push(res); say(`${job.row ? job.row.name + ': ' : ''}error: ${res.errors.join('; ')}`); continue; }
       try {
         const w = await writeOutput(pt, job.file, opt, upTo);
@@ -390,6 +416,15 @@ const commands = {
     finish(0, { written, warnings: r.warnings, features: r.part.features.length });
   },
 
+  async grammar(pos, opt) {
+    if (pos.length) throw new Usage('partcraft grammar [--out-dir <dir>].');
+    const dir = opt['out-dir'] || '.';
+    fs.mkdirSync(dir, { recursive: true });
+    const written = [];
+    for (const f of (await import(DEV + 'script-grammar.js')).grammarFiles()) { const p = path.join(dir, f.name); fs.writeFileSync(p, f.text); written.push(p); }
+    say(`Wrote ${written.join(', ')}.`);
+    finish(0, { written });
+  },
   async 'to-script'(pos, opt) {
     const [file] = pos;
     if (!file || !opt.out) throw new Usage('partcraft to-script <part> -o <x.pcscript> [--exact].');
@@ -406,15 +441,40 @@ const commands = {
   async forward(pos, opt) { return roll(pos, opt, +1); },
 
   async check(pos, opt) {
+    if (opt.report !== undefined) {
+      if (opt['no-build']) throw new Usage('--report needs the part built: leave out --no-build.');
+      if (opt.size !== undefined && !(Number.isInteger(Number(opt.size)) && Number(opt.size) >= 64 && Number(opt.size) <= 4096)) throw new Usage('--size is a whole number of pixels from 64 to 4096.');
+      try { if (/assembly/.test(JSON.parse(fs.readFileSync(pos[0], 'utf8')).format)) throw new Usage('check --report takes one part; an assembly is not reported this way.'); } catch (e) { if (e instanceof Usage) throw e; }
+    } else if (opt.size !== undefined || opt['no-step'] || opt['no-pictures']) throw new Usage('--size, --no-step and --no-pictures go with --report <dir>.');
     const L = readInput(pos[0]);
     const r = await lint(L.part, opt);
+    let rep = null;
+    if (opt.report !== undefined) rep = await makeReport(L, r, opt, pos[0]);
+    if (rep) r.findings.push(...rep.findings);
     for (const w of L.warnings) r.findings.unshift({ level: 'warning', kind: 'script', where: pos[0], message: w });
     if (opt.strict) for (const f of r.findings) f.level = 'error';
     const errors = r.findings.filter((f) => f.level === 'error'), warnings = r.findings.filter((f) => f.level === 'warning');
     for (const f of r.findings) say(`${f.level.padEnd(7)} ${f.where}: ${f.message}`);
     if (r.note) say('note: ' + r.note);
     say(`${errors.length} error${errors.length === 1 ? '' : 's'}, ${warnings.length} warning${warnings.length === 1 ? '' : 's'}${opt.strict ? ' (--strict: every finding counts)' : ''}.`);
-    finish(errors.length ? 1 : 0, { errors: errors.length, warnings: warnings.length, findings: r.findings, kernel: r.kernel || null, note: r.note || null });
+    if (rep) { say(`Report: ${rep.files.join(', ')}`); }
+    finish(errors.length ? 1 : 0, { errors: errors.length, warnings: warnings.length, findings: r.findings, kernel: r.kernel || null, note: r.note || null, ...(rep ? { report: rep.json } : {}) });
+  },
+
+  async 'save-step'(pos, opt) {   // 0.14 MW.324: the part as it stood at a step, as a part of its own
+    const [file] = pos;
+    if (opt.step === undefined || !opt.out) throw new Usage('partcraft save-step <part> --step <name|n> --out <new.json>.');
+    const L = readInput(file);
+    if (/\.pcscript$/i.test(opt.out)) throw new Usage('save-step writes a .partcraft.json.');
+    const at = STC.stepIndex(L.part, opt.step);
+    if (at < 0) throw new Usage(`There is no step "${opt.step}" (the part has ${L.part.features.length}).`);
+    let built = null;
+    if (!opt['no-build']) { const pt = { ...L.part, rollback: at + 1 >= L.part.features.length ? null : at + 1 }; built = (await regen(pt, opt)).r; }
+    const r = STC.stepCopy(L.part, at, { refuse: (f) => !!built && ['error', 'skipped'].includes(built.results.get(f.id)?.status) });
+    if (!r.ok) { const m = I18N.t(r.reason, r.vars || {}); say(m); finish(1, { message: m }); return; }
+    const written = writePart(r.part, opt.out);
+    say(`Saved step ${r.at} of ${r.of} as "${r.name}". Wrote ${written.join(', ')}.`);
+    finish(0, { step: r.at, of: r.of, name: r.name, written });
   },
 
   async run(pos, opt) { return runScript(pos, opt); },
@@ -590,15 +650,66 @@ async function lint(part, opt) {
   for (const f of part.features) if (f.suppressed) add('warning', 'suppressed', f.name, 'is suppressed (not built).');
   if (part.rollback !== null && part.rollback < part.features.length) add('warning', 'rollback', 'rollback bar', `${PP.rollbackWords(part)} Features below it are not built or checked by the kernel.`);
   // features that fail to build
-  let kernelKind = null, note = null;
+  let kernelKind = null, note = null, lastBuilt = null;
   if (!opt['no-build'] && part.features.length) {
     const pt = { ...part, rollback: null };
     const { k, r } = await regen(pt, opt);
-    kernelKind = k.kind; note = k.note;
+    kernelKind = k.kind; note = k.note; lastBuilt = r;
     for (const x of failing(pt, r)) add('error', 'build', x.feature, `does not build: ${x.message}`);
     if (pt.expects && pt.expects.length && r.stats) for (const x of EX.failed(EX.evaluateExpects(pt, r))) add('error', 'expect', 'expect ' + x.expect.id, x.text);   // 0.13 MW.52
   } else if (opt['no-build']) note = 'Not built (--no-build): features that fail to build are not reported.';
-  return { findings, kernel: kernelKind, note };
+  return { findings, kernel: kernelKind, note, ...(lastBuilt ? { built: lastBuilt } : {}) };
+}
+
+// ---------------------------------------------------------------- check --report (0.14 MW.527)
+async function makeReport(L, r, opt, file) {
+  const RP = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), 'report.mjs')).href);
+  const dir = opt.report;
+  if (!dir) throw new Usage('--report needs a folder.');
+  fs.mkdirSync(dir, { recursive: true });
+  const part = L.part, pt = { ...part, rollback: null }, built = r.built, findings = [], files = [];
+  const size = opt.size === undefined ? 800 : Number(opt.size);
+  const rep = { part: part.name, file: path.basename(file), kernel: r.kernel, note: r.note || null };
+  const add = (kind, where, message) => findings.push({ level: 'error', kind, where, message });
+  rep.features = part.features.map((f) => { const st = built?.results.get(f.id); return { name: f.name, type: f.type, status: f.suppressed ? 'suppressed' : st?.status || null, message: st?.message || null }; });
+  const fails = failing(pt, built);
+  rep.failing = fails;
+  rep.findings = r.findings.map((f) => ({ ...f }));
+  rep.expects = (pt.expects || []).map((e, i) => { const x = EX.evaluateExpects(pt, built)[i]; return { id: e.id, what: EX.describe(e, PR.evaluateVars(pt.params || PR.emptyParams()).values), ok: x ? x.ok : null, value: x ? x.value : null, text: x ? x.text : null }; });
+  const mesh = built.mesh;
+  const st = built.stats ? statsOf(built) : null;
+  if (st) {
+    rep.measures = { volume: st.volume, area: st.area, bodies: st.bodies, size: st.bbox ? st.bbox.max.map((v, i) => v - st.bbox.min[i]) : null, bbox: st.bbox };
+  }
+  if (mesh) {
+    const m = RP.measures(mesh);
+    if (rep.measures) rep.measures.centerOfMass = m.centerOfMass; else rep.measures = { centerOfMass: m.centerOfMass };
+    rep.solid = RP.soundness(mesh);
+    const s = rep.solid;
+    if (!s.closed) add('solid', 'solid', `the solid is not closed: ${s.openEdges} open edge${s.openEdges === 1 ? '' : 's'}, ${s.nonManifoldEdges} shared by more than two triangles, ${s.inconsistentEdges} wound the wrong way.`);
+    else if (!s.outwardNormals) add('solid', 'solid', 'the triangles face inward (negative volume).');
+    if (s.selfCuts > 0) add('solid', 'solid', `${s.selfCuts} triangle pair${s.selfCuts === 1 ? '' : 's'} cut through each other.`);
+  } else add('solid', 'solid', 'there is no solid to test.');
+  const ev = PR.evaluateVars(pt.params || PR.emptyParams());
+  rep.parameters = [...ev.values].map(([name, value]) => ({ name, value }));
+  rep.dimensions = [...PP.partAdapter.targets(pt)].map(([key, t]) => ({ target: key, label: t.label, value: t.get() }));
+  rep.pictures = { size, views: ['front', 'top', 'right', 'iso'], note: 'Shaded, edges drawn at silhouettes and creases over 25°; drawn from the triangles by a small software renderer, so the same on every machine. Y is up; front is seen from +Z, top from +Y, right from +X.' };
+  rep.tested = 'Sound means: every triangle edge is shared by two triangles wound in opposite directions (closed), the volume is positive (normals outward), and no triangle edge passes through a triangle that does not touch it. The exact kernel\'s surfaces are tessellated first, so this tests the triangles, not the exact solid; it says nothing about thin walls, tolerances or what the part is for. Exact solids from the Exact Solids add-on are not checked this way.';
+  if (mesh && !opt['no-pictures']) {
+    for (const v of rep.pictures.views) {
+      const img = RP.render(mesh, v, size), p = path.join(dir, v + '.png');
+      fs.writeFileSync(p, RP.encodePng(img)); files.push(p);
+    }
+  }
+  if (!opt['no-step']) {
+    const p = path.join(dir, 'part.step');
+    try { const w = await writeOutput(pt, p, opt, null); files.push(...w.written); rep.stepNotes = w.notes; } catch (e) { rep.stepError = e.message; say('note: no STEP written: ' + e.message); }
+  }
+  rep.kernelNote = r.note || null;
+  rep.files = [...files, path.join(dir, 'report.json')];
+  rep.ok = !r.findings.some((f) => f.level === 'error' || opt.strict) && !findings.length;
+  fs.writeFileSync(path.join(dir, 'report.json'), JSON.stringify(rep, null, 1) + '\n');
+  return { findings, files: rep.files, json: rep };
 }
 
 const HELP = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').match(/\/\*\*([\s\S]*?)\*\//)[1].replace(/^ \* ?/gm, '').trim();

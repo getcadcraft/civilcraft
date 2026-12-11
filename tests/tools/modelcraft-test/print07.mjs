@@ -273,6 +273,50 @@ export async function run({ ok, close, section, APP }) {
     model.change('drop', (m) => B.dropToGround(m, m.root, [ids.sphere]));
     ok(close(by(ids.sphere).min[2], 0, 1e-12), 'Drop to the ground: it stands on z = 0 again');
   }
+
+  section('Beginner style: align to one shape that stays, Stack and Beside (0.14 MW.205, beginner.js)');
+  {
+    const M = await import(pathToFileURL(path.join(APP, 'model.js')));
+    const B = await import(pathToFileURL(path.join(APP, 'beginner.js')));
+    const model = new M.Model();
+    // a flat plate 60 × 40 × 5 mm and two 20 mm boxes beside it, the second one raised
+    const put = (sx, sy, sz, x, y, z) => model.change('put', (m) => { const d = B.buildShape(m, 'box', m.uniqueName('Box')); return m.place(m.root, d.id, [sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, x, y, z, 1]); });
+    const plate = put(3, 2, 0.25, 0, 0, 0), a = put(1, 1, 1, 0.06, 0.003, 0), b = put(1, 1, 1, 0.1, -0.007, 0.011), all = [a, plate, b];
+    const by = (iid) => B.placementBox(model, model.root, iid);
+    const at = (iid, axis, where) => (where === 'mid' ? (by(iid).min[axis] + by(iid).max[axis]) / 2 : by(iid)[where][axis]);
+    const start = JSON.stringify(model.root.insts.get(plate).m);
+    const still = () => JSON.stringify(model.root.insts.get(plate).m) === start;
+    for (let axis = 0; axis < 3; axis++) for (const where of ['min', 'mid', 'max']) {
+      const want = at(plate, axis, where);
+      const moved = [a, b].filter((i) => Math.abs(at(i, axis, where) - want) >= 1e-9).length;
+      const n = model.change('align', (m) => B.align(m, m.root, all, axis, where, { anchor: plate }));
+      ok(n === moved && close(at(a, axis, where), want, 1e-12) && close(at(b, axis, where), want, 1e-12) && still(), 'align to the plate, axis ' + axis + ' ' + where + ': both meet it, the plate stays (' + n + ')');
+      if (n) model.undo();
+    }
+    ok(model.change('align', (m) => B.align(m, m.root, all, 0, 'min', { anchor: 9999 })) === 0, 'an anchor that is not among them: nothing moves');
+    let n = model.change('align', (m) => B.align(m, m.root, all, 0, 'min'));
+    ok(n === 2 && close(at(a, 0, 'min'), -0.03, 1e-12) && close(at(b, 0, 'min'), -0.03, 1e-12) && still(), 'without an anchor: the selection box\'s left side, as before');
+    model.undo();
+    n = model.change('stack', (m) => B.stack(m, m.root, all, { anchor: plate, plan: 'keep' }));
+    ok(n === 2 && close(at(a, 2, 'min'), 0.005, 1e-12) && close(at(b, 2, 'min'), 0.005, 1e-12) && close(at(a, 0, 'mid'), 0.06, 1e-12) && close(at(b, 1, 'mid'), -0.007, 1e-12) && still(), 'Stack, same place: both bottoms on the plate\'s top, red and green unchanged');
+    model.undo();
+    n = model.change('stack', (m) => B.stack(m, m.root, all, { anchor: plate, plan: 'center' }));
+    ok(n === 2 && [a, b].every((i) => close(at(i, 2, 'min'), 0.005, 1e-12) && close(at(i, 0, 'mid'), 0, 1e-12) && close(at(i, 1, 'mid'), 0, 1e-12)) && still(), 'Stack, center: both on top and centred');
+    model.undo();
+    ok(close(at(a, 0, 'mid'), 0.06, 1e-12) && close(at(b, 2, 'min'), 0.011, 1e-12), 'one undo takes the stack back');
+    const c = put(1, 1, 1, -0.2, 0.05, 0), four = [b, plate, c, a];
+    n = model.change('beside', (m) => B.beside(m, m.root, four, { anchor: plate, axis: 0, side: 1, gap: 0.005 }));
+    ok(n === 3 && close(at(c, 0, 'min'), 0.035, 1e-12) && close(at(a, 0, 'min'), 0.060, 1e-12) && close(at(b, 0, 'min'), 0.085, 1e-12) && close(at(c, 1, 'mid'), 0.05, 1e-12) && close(at(b, 2, 'min'), 0.011, 1e-12) && still(),
+      'Beside right, gap 5: three in a row in the order they stood, 5 mm apart, other axes unchanged');
+    model.undo();
+    n = model.change('beside', (m) => B.beside(m, m.root, four, { anchor: plate, axis: 0, side: -1, gap: 0 }));
+    ok(n === 3 && close(at(b, 0, 'max'), -0.03, 1e-12) && close(at(a, 0, 'max'), -0.05, 1e-12) && close(at(c, 0, 'max'), -0.07, 1e-12) && still(), 'Beside left, no gap: the rightmost goes next to the plate');
+    model.undo();
+    n = model.change('beside', (m) => B.beside(m, m.root, [plate, a], { anchor: plate, axis: 1, side: 1, gap: 0.002 }));
+    ok(n === 1 && close(at(a, 1, 'min'), 0.022, 1e-12) && close(at(a, 0, 'mid'), 0.06, 1e-12), 'Beside back: along green');
+    model.change('beside', (m) => B.beside(m, m.root, [plate, a], { anchor: plate, axis: 1, side: -1, gap: 0 }));
+    ok(close(at(a, 1, 'max'), -0.02, 1e-12) && still(), 'Beside front');
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

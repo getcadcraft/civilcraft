@@ -26,7 +26,7 @@ registerTab({
         const l = levels.find((q) => q.guid === lv.value) || levels[0];
         x.value = Math.round(p[0]); y.value = Math.round(p[1]); h.value = Math.round(p[2] - (l ? l.elevation : 0));
         x.dispatchEvent(new Event('change')); y.dispatchEvent(new Event('change')); h.dispatchEvent(new Event('change'));
-      }, { className: 'btn btn-sm btn-outline-secondary sc-btn', 'data-sc-act': kind + '-selected' }) : null;
+      }, { className: 'btn-line btn-xs-cc sc-btn', 'data-sc-act': kind + '-selected' }) : null;
       return { nodes: [field(t('syscabling.f.level'), lv), field(t('syscabling.f.x'), x), field(t('syscabling.f.y'), y), field(t('syscabling.f.height'), h)], read, fromSel };
     };
     if (!ctx.loaded) { body.append(el('p', { className: 'sc-warn' }, t('syscabling.nomodel'))); return; }

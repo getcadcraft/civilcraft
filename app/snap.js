@@ -23,6 +23,12 @@
  *       `from`, the last point placed, when given), 'near' (the closest place on a line). z is read along the segment when
  *       both its ends have one.
  *   Targets from snapTargets carry z too when the vertex has one (feature-line vertices, pad corners).
+ *
+ * 0.13 FX.846 (s-2488): alignments are snap targets too. `alignmentSnaps(items, { skip })` takes [{ id, pis, al }] (al = the built
+ *   alignment) and gives { segs, ends }: segs = the centerline as chords of 0.1° of turn (kind 'alignment', `al` kept so a result can
+ *   be put exactly on the curve), ends = every element joint (start, end, PC, PT, TS, SC, CS, ST; kind 'curveend'). `skip` = a vertex
+ *   being dragged: that alignment is left out. snapSegments(state, { skip, alignments }) adds the chords; snapTargets(state, { skip,
+ *   alignments }) adds the joints. segmentSnap never offers the 'mid' of a chord of an alignment's curve, and its result carries `src`.
  */
 
 import { flatten } from './featureline.js';
@@ -30,7 +36,7 @@ import { flatten } from './featureline.js';
 const list = (a) => (Array.isArray(a) ? a : []);
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 
-export function snapTargets(state, { skip = null } = {}) {
+export function snapTargets(state, { skip = null, alignments = null } = {}) {
   const out = [];
   const add = (v, kind, ref = v, z = v?.z) => { if (v && ref !== skip && Number.isFinite(v.x) && Number.isFinite(v.y)) out.push({ x: v.x, y: v.y, kind, ref, ...(kind !== 'pi' && kind !== 'structure' && finite(z) ? { z } : {}) }); };
   for (const a of list(state?.alignments)) list(a.pis).forEach((p) => add(p, 'pi'));
@@ -39,6 +45,7 @@ export function snapTargets(state, { skip = null } = {}) {
   for (const m of list(state?.masses)) list(m.pts).forEach((p) => add(p, 'corner'));
   for (const f of list(state?.features)) list(f.pts).forEach((p) => add(p, 'vertex'));
   for (const s of list(state?.network?.structures)) add(s, 'structure');
+  if (alignments) for (const e of alignments.ends) out.push({ x: e.x, y: e.y, kind: 'curveend', ref: e });
   return out;
 }
 
@@ -51,7 +58,7 @@ export function nearestSnap(targets, toScreen, s, px = 10) {
   return best;
 }
 
-export function snapSegments(state, { skip = null } = {}) {
+export function snapSegments(state, { skip = null, alignments = null } = {}) {
   const out = [];
   const ok = (p) => p && finite(p.x) && finite(p.y);
   const ring = (pts, kind, closed, zOf = (p) => p.z) => {
@@ -70,7 +77,30 @@ export function snapSegments(state, { skip = null } = {}) {
     if (P.length < 2 || !P.every(ok) || (skip && P.includes(skip))) continue;
     ring(flatten(f), 'feature', false);   // a closed line's pieces already end back at its start
   }
+  if (alignments) out.push(...alignments.segs);
   return out;
+}
+
+const SNAP_CACHE = new WeakMap();   // built alignment → its chords and joints (the project keeps one built alignment until its PIs change)
+/** 0.13 FX.846: the chords and the element joints of the alignments a new vertex can snap to (see the header). */
+export function alignmentSnaps(items, { skip = null } = {}) {
+  const segs = [], ends = [];
+  for (const it of list(items)) {
+    const al = it?.al;
+    if (!al?.ok || !al.elements?.length || (skip && list(it.pis).includes(skip))) continue;
+    let c = SNAP_CACHE.get(al);
+    if (!c) {
+      c = { segs: [], ends: [] };
+      const P = al.polyline(Infinity, Math.PI / 1800);
+      for (let i = 0; i + 1 < P.length; i++) if (Math.hypot(P[i + 1].x - P[i].x, P[i + 1].y - P[i].y) > 1e-12) c.segs.push({ a: { x: P[i].x, y: P[i].y }, b: { x: P[i + 1].x, y: P[i + 1].y }, kind: 'alignment', al, noMid: true });
+      const pis = list(it.pis), seen = [];
+      const joint = (p) => { if (!p || !finite(p.x) || !finite(p.y) || seen.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 1e-9) || pis.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 1e-9)) return; seen.push(p); c.ends.push({ x: p.x, y: p.y, id: it.id }); };
+      for (const e of al.elements) { joint(e.p0); joint(e.p1); }
+      SNAP_CACHE.set(al, c);
+    }
+    segs.push(...c.segs); ends.push(...c.ends);
+  }
+  return { segs, ends };
 }
 
 export function segmentSnap(segs, w, tol, { from = null } = {}) {
@@ -84,7 +114,7 @@ export function segmentSnap(segs, w, tol, { from = null } = {}) {
     if (d <= tol) near.push({ s, u, d, dx, dy, L2 });
   }
   if (!near.length) return null;
-  const at = (c, u, kind) => { const s = c.s, p = { x: s.a.x + c.dx * u, y: s.a.y + c.dy * u, kind }; if (finite(s.a.z) && finite(s.b.z)) p.z = s.a.z + (s.b.z - s.a.z) * u; return p; };
+  const at = (c, u, kind) => { const s = c.s, p = { x: s.a.x + c.dx * u, y: s.a.y + c.dy * u, kind, src: s }; if (finite(s.a.z) && finite(s.b.z)) p.z = s.a.z + (s.b.z - s.a.z) * u; return p; };
   const dist = (p) => Math.hypot(p.x - w.x, p.y - w.y);
   let best = null;
   const take = (p) => { if (dist(p) <= tol && (!best || dist(p) < dist(best))) best = p; };
@@ -98,7 +128,7 @@ export function segmentSnap(segs, w, tol, { from = null } = {}) {
     take(at(A, Math.max(0, Math.min(1, u)), 'cross'));
   }
   if (best) return best;
-  for (const c of near) take(at(c, 0.5, 'mid'));
+  for (const c of near) if (!c.s.noMid) take(at(c, 0.5, 'mid'));
   if (best) return best;
   if (from && finite(from.x) && finite(from.y)) {
     for (const c of near) {

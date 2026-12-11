@@ -12,7 +12,7 @@ import path from 'node:path';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const i = process.argv.indexOf('--build');
 const build = i > 0 ? process.argv[i + 1] : 'dev';
-const IP = await import(path.join(ROOT, 'public_html/assets/js/app-input.js'));
+const IP = await import(path.join(ROOT, 'public_html/assets/scripts/app-input.js'));
 let good = 0, bad = 0;
 const ok = (c, m) => { if (c) good++; else { bad++; console.log('  FAIL ' + m); } };
 const splitsOf = (style) => [style.bar, style.quick, ...(style.menus || []).map((m) => m.items),

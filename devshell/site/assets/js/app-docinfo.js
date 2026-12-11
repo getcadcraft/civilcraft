@@ -82,7 +82,7 @@ function boot() {
   const LABEL = { title: 'shell.docinfo.f.title', subject: 'shell.docinfo.f.subject', author: 'shell.docinfo.f.author', company: 'shell.docinfo.f.company', keywords: 'shell.docinfo.f.keywords', comments: 'shell.docinfo.f.comments' };
   function field(k, value) {
     const area = k === 'comments', id = 'cct-di-' + k;
-    const input = h(area ? 'textarea' : 'input', { id, class: 'cct-in', 'data-k': k, rows: area ? 3 : null, value: area ? null : value || '', spellcheck: 'true', maxlength: String(LIMITS[k]) });
+    const input = h(area ? 'textarea' : 'input', { id, class: 'cct-in field-cc', 'data-k': k, rows: area ? 3 : null, value: area ? null : value || '', spellcheck: 'true', maxlength: String(LIMITS[k]) });
     if (area) input.value = value || '';
     return h('div', { class: 'cct-f' }, h('label', { for: id, text: T(LABEL[k]) }), input);
   }
@@ -91,15 +91,15 @@ function boot() {
   function signoffBlock() {
     const rows = SIGNOFF_KINDS.map((kind) => {
       const st = info.signoff(kind);
-      const name = h('input', { class: 'cct-in', 'data-k': 'so-by-' + kind, value: who(), maxlength: String(LIMITS.by), 'aria-label': T('shell.docinfo.signoff.by') });
-      const note = h('input', { class: 'cct-in', 'data-k': 'so-note-' + kind, maxlength: String(LIMITS.note), placeholder: T('shell.docinfo.signoff.note'), 'aria-label': T('shell.docinfo.signoff.note') });
+      const name = h('input', { class: 'cct-in field-cc', 'data-k': 'so-by-' + kind, value: who(), maxlength: String(LIMITS.by), 'aria-label': T('shell.docinfo.signoff.by') });
+      const note = h('input', { class: 'cct-in field-cc', 'data-k': 'so-note-' + kind, maxlength: String(LIMITS.note), placeholder: T('shell.docinfo.signoff.note'), 'aria-label': T('shell.docinfo.signoff.note') });
       const line = !st.signed ? T('shell.docinfo.signoff.none') : T(st.stale ? 'shell.docinfo.signoff.stale' : 'shell.docinfo.signoff.done', { who: st.by, when: date(st.at) });
       return h('div', { class: 'cct-f', 'data-k': 'signoff-' + kind },
         h('strong', { text: T('shell.docinfo.signoff.' + kind) }),
         h('p', { class: 'cct-snip ' + (st.signed && !st.stale ? 'is-ok' : 'is-warn'), 'data-k': 'so-line-' + kind, text: line }),
         h('div', { class: 'cct-bar' }, name, note,
-          h('button', { type: 'button', class: 'cct-btn', 'data-k': 'so-sign-' + kind, onclick: () => { stepProxy(T('shell.docinfo.undo'), () => info.sign(kind, { by: name.value || who(), note: note.value })); render(); } }, T('shell.docinfo.signoff.sign')),
-          st.signed ? h('button', { type: 'button', class: 'cct-btn', 'data-k': 'so-undo-' + kind, onclick: () => { info.unsign(kind); render(); } }, T('shell.docinfo.signoff.take')) : null));
+          h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'so-sign-' + kind, onclick: () => { stepProxy(T('shell.docinfo.undo'), () => info.sign(kind, { by: name.value || who(), note: note.value })); render(); } }, T('shell.docinfo.signoff.sign')),
+          st.signed ? h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'so-undo-' + kind, onclick: () => { info.unsign(kind); render(); } }, T('shell.docinfo.signoff.take')) : null));
     });
     return h('section', { 'data-k': 'signoff' }, h('h3', { class: 'cct-sub', text: T('shell.docinfo.signoff.title') }), ...rows);
   }
@@ -111,8 +111,8 @@ function boot() {
     return h('section', { 'data-k': 'unverified' }, h('h3', { class: 'cct-sub', text: T('shell.docinfo.unverified.title') }),
       h('p', { class: 'cct-snip ' + (n ? 'is-warn' : 'is-ok'), 'data-k': 'uv-line', text: n ? T('shell.docinfo.unverified.n', { n: formatCount(n, lang) }) : T('shell.docinfo.unverified.none') }),
       n ? h('div', { class: 'cct-bar' },
-        typeof u.select === 'function' ? h('button', { type: 'button', class: 'cct-btn', 'data-k': 'uv-show', onclick: () => { try { u.select(); } catch (e) { /* the app's own trouble */ } } }, T('shell.docinfo.unverified.show')) : null,
-        typeof u.clear === 'function' ? h('button', { type: 'button', class: 'cct-btn', 'data-k': 'uv-clear', onclick: () => { try { u.clear(); } catch (e) { /* the app's own trouble */ } render(); } }, T('shell.docinfo.unverified.clear')) : null) : null);
+        typeof u.select === 'function' ? h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'uv-show', onclick: () => { try { u.select(); } catch (e) { /* the app's own trouble */ } } }, T('shell.docinfo.unverified.show')) : null,
+        typeof u.clear === 'function' ? h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'uv-clear', onclick: () => { try { u.clear(); } catch (e) { /* the app's own trouble */ } render(); } }, T('shell.docinfo.unverified.clear')) : null) : null);
   }
 
   let factsEl = null;
@@ -126,11 +126,11 @@ function boot() {
       ...FIELDS.map((k) => field(k, p[k])),
       // BK.168: the project stage, kept with the details in the file; an assistant reads it (stage_get) to pitch its help
       h('div', { class: 'cct-f' }, h('label', { for: 'cct-di-stage', text: T('shell.docinfo.f.stage') }),
-        h('select', { id: 'cct-di-stage', class: 'cct-in', 'data-k': 'stage', title: T('shell.docinfo.f.stage.title') },
+        h('select', { id: 'cct-di-stage', class: 'cct-in field-cc', 'data-k': 'stage', title: T('shell.docinfo.f.stage.title') },
           h('option', { value: '', selected: !p.stage, text: T('shell.docinfo.stage.none') }), ...STAGES.map((k) => h('option', { value: k, selected: p.stage === k, text: T('shell.docinfo.stage.' + k) })))),
       h('div', { class: 'cct-bar' },
-        h('button', { type: 'submit', class: 'cct-btn cct-primary', 'data-k': 'save' }, T('shell.docinfo.save')),
-        who() && !p.author ? h('button', { type: 'button', class: 'cct-btn', 'data-k': 'me', onclick: () => { form.querySelector('[data-k="author"]').value = who(); } }, T('shell.docinfo.me')) : null));
+        h('button', { type: 'submit', class: 'cct-btn cct-primary btn-plot btn-xs-cc', 'data-k': 'save' }, T('shell.docinfo.save')),
+        who() && !p.author ? h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'me', onclick: () => { form.querySelector('[data-k="author"]').value = who(); } }, T('shell.docinfo.me')) : null));
     kids.push(form, signoffBlock(), unverifiedBlock(), h('h3', { class: 'cct-sub', text: T('shell.docinfo.facts') }));
     factsEl = facts();
     kids.push(factsEl);

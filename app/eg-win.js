@@ -22,7 +22,7 @@ export function openWin(ctx, id, titleKey, build, { wide = false } = {}) {
   document.getElementById(id)?.remove();
   const body = el('div', { className: 'cv-dlg-body', 'data-eg-body': id });
   const close = el('button', { type: 'button', className: 'cv-x', 'aria-label': t('eg.close') }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
-  const dlg = el('dialog', { className: 'cv-dialog cv-pcdlg' + (wide ? ' cv-egwide' : ''), id, 'aria-labelledby': id + '-h', 'data-eg-dialog': id },
+  const dlg = el('dialog', { className: 'cv-dialog cv-pcdlg cv-inarea' + (wide ? ' cv-egwide' : ''), id, 'aria-labelledby': id + '-h', 'data-eg-dialog': id },
     el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: id + '-h' }, t(titleKey)), close), body));
   const win = { dlg, body, redraw: () => build(body, win), onClose: null };
   close.onclick = () => dlg.close();
@@ -37,7 +37,7 @@ export function field(ctx, label, obj, key, { unit = '', id = null, min = -Infin
   const { el } = ctx, fid = id || 'eg-f-' + key + '-' + Math.random().toString(36).slice(2, 7);
   let inp;
   if (kind === 'select') {
-    inp = el('select', { className: 'select-cc cv-input', id: fid }, ...options.map(([v, l]) => el('option', { value: v, selected: obj[key] === v }, l)));
+    inp = el('select', { className: 'cv-select cv-input', id: fid }, ...options.map(([v, l]) => el('option', { value: v, selected: obj[key] === v }, l)));
     inp.addEventListener('change', () => { obj[key] = inp.value; onChange?.(obj[key]); });
   } else if (kind === 'check') {
     inp = el('input', { type: 'checkbox', id: fid, checked: !!obj[key] });
@@ -64,6 +64,6 @@ export function table(ctx, head, rows, attr = 'data-eg-table') {
 }
 
 export function csv(head, rows) {
-  const q = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^[+-]?\d/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const q = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^[+-]?(\d+([.,]\d+)?|\.\d+)([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   return [head, ...rows].map((r) => r.map(q).join(',')).join('\r\n');
 }

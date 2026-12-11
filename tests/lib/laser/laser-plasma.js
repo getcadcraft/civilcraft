@@ -19,6 +19,7 @@
  */
 const fmt = (v) => { const s = (Math.abs(v) < 5e-4 ? 0 : v).toFixed(3); return s.replace(/\.?0+$/, '') || '0'; };      // as laser-gcode.js
 import { depths } from './laser-geom.js';
+import { registerComments } from './laser-register.js';
 
 /** The cutting paths of the plan, holes first. A block's `moves` run from its start (a rapid) to its last cutting move; `pierce` is where the torch fires. */
 export function plasmaBlocks(plan) {
@@ -83,7 +84,8 @@ export function plasmaLines(job, plan, { comments = true, returnToOrigin = true,
     /* i18n-ignore-start: comment lines inside the G-code file, always English (a controller and a machinist read them) */
     c('CadCraft plasma job');
     if (plan.bounds) c('size ' + fmt(plan.bounds.x1 - plan.bounds.x0) + ' x ' + fmt(plan.bounds.y1 - plan.bounds.y0) + ' mm, ' + blocks.length + ' cut(s)');
-    c(job.origin === 'drawing' ? 'X0 Y0 is the drawing origin' : 'X0 Y0 is the job lower left corner: set the work zero there');
+    if (plan.register) registerComments(plan.register).forEach(c);       // MW.104
+    else c(job.place ? 'job placed on the bed: X0 Y0 is the bed corner, set the work zero there' : job.origin === 'drawing' ? 'X0 Y0 is the drawing origin' : 'X0 Y0 is the job lower left corner: set the work zero there');
     c('Z0 is the plate surface; heights: travel ' + fmt(m.travelZ) + ' pierce ' + fmt(m.pierceZ) + ' cut ' + fmt(m.cutZ));
     if (to.on) c('touch-off: G92 after the probe sets the plate surface as Z ' + fmt(to.offset));
     c('start values are for testing on scrap first');

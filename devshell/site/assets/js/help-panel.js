@@ -9,11 +9,16 @@
  * wheel events that start inside the panel stop at its edge, so typing in the search box never
  * reaches the app's command line or shortcuts.
  *
- * window.cadcraftHelp = {open(slug?), close(), toggle()} lets an app open a topic (e.g. a HELP command).
+ * window.cadcraftHelp = {open(slug?), close(), toggle()} lets an app open a topic (e.g. a HELP command); saveOffline() / removeOffline() /
+ * offlineStatus() are the Offline help add-on's hooks (it saves the whole help of the person's language on the device).
  *
  * Languages (docs/LANG.md § Help): the panel's own words are shell strings (window.ccShellT, app-shell.js); the topics
  * come from help.<locale>.js beside help.js for the page's locale, then its language (es-MX, es), else help.js. A topic
  * still in English in a translated help says so (shell.help.untranslated).
+ *
+ * Packed editions (0.14 "Studio size", Lane H): the edition keeps only the English index (`remote: 1` in it); the other languages' indexes
+ * and every topic's text come from assets/js/help-fetch.js: a saved copy on the device, else GET /api/v1/help/… on the site (data, never a
+ * script), then saved. Offline with no saved copy the panel still lists the topics and says that one topic's text needs the internet once.
  */
 import { detect, apply, describe, search, excerpt, LABELS, label, wnOs, wnEdition, wnVersion, wnFetch, wnLoad, wnSave, wnFresh, renderMarkdown, WN_TOKEN_RE, WN_PERSONAL_FRESH } from './help-core.js';
 
@@ -101,6 +106,31 @@ let helpUrl = null;        // the file the index came from (the chunks and the s
 let helpLoc = 'en';
 const detail = new Map();  // PERF.60: name ('c3', 'search') → Promise of the file's default export
 let searchReady = false;
+let remote = null;         // packed edition (0.14): {app, build} — the help text is not in the edition; help-fetch.js brings it
+let hfMod = null;
+/** help-fetch.js, loaded only when a packed edition needs it (an older edition or dev shell copy may not carry it: null). */
+function hf() { return hfMod || (hfMod = import('./help-fetch.js').then((m) => m.default, () => null)); }
+/** app + build of the build this page runs, from where its English index lives (assets/apps/<app>/<build>/help/). */
+function buildOf() {
+  for (const spec of ['app-help-en', 'app-help']) {
+    try {
+      const m = /\/assets\/apps\/([a-z0-9-]+)\/([^/]+)\/help\//.exec(new URL(import.meta.resolve(spec), location.href).pathname);
+      if (m) return { app: m[1], build: m[2] };
+    } catch (_) { /* not mapped */ }
+  }
+  return null;
+}
+/** The index of another language in a packed edition: saved copy first, then the site. null → keep the English index. */
+async function remoteIndex(chain) {
+  const f = await hf();
+  if (!f || !remote) return null;
+  for (const l of chain) { const d = await f.savedPart(remote.app, remote.build, l, 'index'); if (d && d.topics) return { d, l }; }
+  for (const l of chain) {
+    try { const d = await f.part(remote.app, remote.build, l, 'index', SITE); if (d && d.topics) return { d, l }; }
+    catch (e) { if (e && e.code === 'offline') return null; /* no help in this language here: next, then English */ }
+  }
+  return null;
+}
 
 async function ensureLoaded() {
   if (help || loadError) return;
@@ -118,20 +148,43 @@ async function ensureLoaded() {
       loadError = e;
     }
   }
+  let loc = null;
   if (help && help.lean) {
     const m = /help\.(.+)\.js(?:\?|$)/.exec(new URL(helpUrl, location.href).pathname + '?');
     helpLoc = m ? m[1] : 'en';
+    // 0.14: a packed edition's English index says the rest of the help is on the site
+    if (help.remote === 1 && helpLoc === 'en') {
+      remote = buildOf();
+      const chain = [...new Set([LOCALE, primary(LOCALE)])].filter((l) => l && l !== 'en' && l !== 'en-XA');
+      if (remote && chain.length) {
+        const r = await remoteIndex(chain);
+        if (r) { help = r.d; helpLoc = r.l; }
+      }
+    } else if (help.remote === 1) remote = buildOf();
     for (const t of help.topics) t.text = '';   // the search text comes in with the first search
   }
 }
 
-/** A lean index's file beside it: help.<locale>.<name>.js (name c3 = the topics' text in chunk 3, search = every topic's plain text). */
+/** A lean index's file beside it: help.<locale>.<name>.js (name c3 = the topics' text in chunk 3, search = every topic's plain text).
+ *  In a packed edition the file is not there: a saved copy or the site answers (data), see help-fetch.js. */
+const detailFail = new Map();   // name → why it could not be had ('offline' | 'missing' | 'bad')
 function detailOf(name) {
   if (!detail.has(name)) {
-    const u = new URL(helpUrl, location.href);
-    u.pathname = u.pathname.replace(/help\.[^/]+\.js$/, 'help.' + helpLoc + '.' + name + '.js');
-    u.search = '';
-    detail.set(name, import(listedUrl(u)).then((m) => m.default, () => null));
+    let p;
+    if (remote) {
+      p = hf().then(async (f) => {
+        if (!f) { detailFail.set(name, 'missing'); return null; }
+        try { const d = await f.part(remote.app, remote.build, helpLoc, name, SITE); detailFail.delete(name); return d; }
+        catch (e) { detailFail.set(name, (e && e.code) || 'missing'); return null; }
+      });
+    } else {
+      const u = new URL(helpUrl, location.href);
+      u.pathname = u.pathname.replace(/help\.[^/]+\.js$/, 'help.' + helpLoc + '.' + name + '.js');
+      u.search = '';
+      p = import(listedUrl(u)).then((m) => m.default, () => null);
+    }
+    detail.set(name, p);
+    if (remote) p.then((d) => { if (d === null) detail.delete(name); });   // a failed ask is made again next time
   }
   return detail.get(name);
 }
@@ -139,7 +192,9 @@ const needsHtml = (t) => !!help && help.lean === 1 && t.html === undefined && t.
 async function ensureHtml(t) {
   const d = await detailOf('c' + t.c);
   const h = d && d[t.scope + '/' + t.slug];
-  t.html = typeof h === 'string' ? h : '';
+  if (typeof h === 'string') { t.html = h; t.fail = null; return; }
+  if (remote && !d) { t.fail = detailFail.get('c' + t.c) || 'missing'; return; }   // 0.14: leave html unset; render says what is needed
+  t.html = '';
 }
 async function ensureSearch() {
   if (searchReady || !help || help.lean !== 1) return;
@@ -274,6 +329,7 @@ function render() {
   }
   if (st.view === 'topic') {
     const t = find(st.scope, st.slug);
+    if (t && t.fail && needsHtml(t)) { renderNeedsNet(t); refresh(); ui.body.scrollTop = 0; return; }
     if (t && needsHtml(t)) {   // PERF.60: the topic's text is in a chunk of the lean help; read it, then draw this view again
       ui.body.append(el('p', { class: 'help-hint', 'aria-busy': 'true', text: '…' }));
       ensureHtml(t).then(() => { if (history[history.length - 1] === st) render(); });
@@ -326,6 +382,22 @@ function renderSearch(q) {
   }
   ui.body.append(el('ul', { class: 'help-list' }, hits.slice(0, 40).map((t) => el('li', {}, topicLink(t, excerpt(t, q))))));
 }
+
+/** 0.14: a packed edition with no saved copy and no connection. The index still lists every topic; this one's text needs the internet once. */
+function renderNeedsNet(t) {
+  const sec = sectionName(t.section);
+  ui.body.append(
+    el('p', { class: 'help-crumb', text: help.name + (sec ? ' · ' + sec : '') }),
+    el('h2', { class: 'help-h', text: t.title }),
+    el('p', { class: 'help-summary', text: t.summary }),
+    el('div', { class: 'help-needsnet', 'data-help-needsnet': t.fail },
+      el('p', { text: T('shell.help.needsnet') }),
+      el('p', { text: T('shell.help.needsnet.addon') + ' ' }, el('a', { href: siteHref(OFFLINE_HELP_URL), target: '_blank', rel: 'noopener' }, T('shell.help.needsnet.addon.link'))),
+      el('p', {}, el('button', { type: 'button', class: 'help-link', onclick: () => { t.fail = null; render(); } }, T('shell.help.needsnet.retry')))),
+  );
+}
+const OFFLINE_HELP_URL = '/library/addons/offline-help';
+window.addEventListener('online', () => { if (help) for (const x of help.topics) if (x.fail) x.fail = null; });
 
 function renderTopic(st) {
   const t = find(st.scope, st.slug);
@@ -515,5 +587,51 @@ if (root) {
   window.addEventListener('resize', () => { if (!root.hidden) placeUnderBar(); });
   // topics() / load(): the command palette (app-palette.js) searches the topics; load() fetches them without opening.
   const topics = () => (help ? allTopics().map((t) => ({ scope: t.scope, slug: t.slug, title: t.title, summary: t.summary, keywords: t.keywords })) : []);
-  window.cadcraftHelp = { open, close, toggle, addTopics, load: ensureLoaded, topics, whatsNew: async () => { await open(); openWhatsNew(); } };
+  /** Offline help add-on (0.14): save the whole help of the person's language on this device, from the site (help-fetch.js), when online.
+ *  Asked by the add-on's activate() (addons/offline-help/main.js) and by Settings. Packed editions only (the others read help from their own files),
+ *  unless opts.force. Said again later (every app start) it does little: when this build and language are saved and checked in the last 6 hours it returns at once.
+ *  → {state: 'saved' | 'current' | 'offline' | 'not_needed' | 'unavailable', locale?, bytes?, total?} */
+const OFFLINE_KEY = 'cadcraft.help.offline';
+async function saveOffline(opts = {}) {
+  await ensureLoaded();
+  const f = await hf();
+  if (!f) return { state: 'unavailable' };
+  const where = remote || (opts.force ? buildOf() : null);
+  if (!where) return { state: 'not_needed' };
+  if (navigator.onLine === false) return { state: 'offline' };
+  let rec = null;
+  try { rec = JSON.parse(localStorage.getItem(OFFLINE_KEY + ':' + where.app) || 'null'); } catch (_) { rec = null; }
+  if (rec && rec.build === where.build && rec.locale0 === LOCALE && Date.now() - rec.at < 6 * 3600 * 1000 && !opts.again) {
+    const have = await f.saved(where.app);
+    if (have.some((h) => h.build === where.build && h.locale === rec.locale && h.parts >= rec.parts)) return { state: 'current', locale: rec.locale };
+  }
+  const chain = [...new Set([LOCALE, primary(LOCALE), 'en'])].filter((l) => l && l !== 'en-XA');
+  for (const l of chain) {
+    try {
+      const r = await f.saveAll(where.app, where.build, l, SITE, opts.onProgress);
+      const m = await f.manifest(where.app, where.build, l, SITE);
+      try { localStorage.setItem(OFFLINE_KEY + ':' + where.app, JSON.stringify({ build: where.build, locale0: LOCALE, locale: l, parts: m.parts.length, at: Date.now() })); } catch (_) { /* storage blocked */ }
+      return { state: 'saved', locale: l, bytes: r.bytes, total: r.total };
+    } catch (e) {
+      if (e && e.code === 'offline') return { state: 'offline' };
+      /* no help in this language here (or a bad answer): the next one, then English */
+    }
+  }
+  return { state: 'unavailable' };
+}
+/** Remove every saved copy of this app's help (the add-on was removed). */
+async function removeOffline() {
+  const f = await hf();
+  const where = remote || buildOf();
+  if (f && where) await f.removeAll(where.app);
+  try { localStorage.removeItem(OFFLINE_KEY + ':' + (where ? where.app : '')); } catch (_) { /* nothing kept */ }
+}
+/** How much is saved for this app: [{build, locale, parts, bytes}]. */
+async function offlineStatus() {
+  const f = await hf();
+  const where = remote || buildOf();
+  return f && where ? f.saved(where.app) : [];
+}
+
+window.cadcraftHelp = { open, close, toggle, addTopics, saveOffline, removeOffline, offlineStatus, load: ensureLoaded, topics, whatsNew: async () => { await open(); openWhatsNew(); } };
 }

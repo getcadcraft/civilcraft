@@ -54,6 +54,31 @@ const opfs = (p) => page.evaluate(async (p) => {   // a file from the browser's 
   return await (await (await d.getFileHandle(parts[parts.length - 1])).getFile()).text();
 }, p);
 
+/** MW.72: one drawing with two A3 sheets, each with a title block of CHECKEDBY (CHECKED_BY on the second), DRAWNBY, REVISION
+ *  and DATE attributes, and a set listing both sheets. Drawn here by CadCraft's own modules; the shared fixture has no such tags. */
+async function titleBlockFixture() {
+  const APP = path.join(REPO, 'public_html/assets/apps/cadcraft/dev');
+  const load = (f) => import(path.join(APP, f));
+  (await load('i18n.js')).init({ strings: JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8')) });
+  const { Doc } = await load('doc.js'), { attdef } = await load('attrs.js'), { saveDwg } = await load('dwg-save.js');
+  const d = new Doc();
+  d.meta.units = 'millimeters';
+  const held = { DRAWNBY: 'JK', REVISION: 'A', DATE: '2026-11-01' };
+  const block = (name, checkedTag) => d.defineBlock({
+    name, base: { x: 0, y: 0 },
+    entities: [{ type: 'poly', layer: '0', color: 0, closed: true, pts: [{ x: 0, y: 0, b: 0 }, { x: 180, y: 0, b: 0 }, { x: 180, y: 40, b: 0 }, { x: 0, y: 40, b: 0 }] }],
+    attdefs: [checkedTag, 'DRAWNBY', 'REVISION', 'DATE'].map((tag, i) => attdef({ x: 5 + (i % 2) * 90, y: i < 2 ? 24 : 6, h: 8 }, { tag, prompt: tag, def: '' })),
+  });
+  d.change('fixture', () => { block('TB_A', 'CHECKEDBY'); block('TB_B', 'CHECKED_BY'); d.add({ type: 'circle', layer: '0', cx: 0, cy: 0, r: 100 }); });
+  d.layouts = [['Ground', 'TB_A', 'CHECKEDBY'], ['First', 'TB_B', 'CHECKED_BY']].map(([name, blk, tag], i) => ({
+    name, paper: { w: 420, h: 297, unit: 'mm', x0: 0, y0: 0, key: 'iso-a3' },
+    entities: new Map([['t' + i, { id: 't' + i, type: 'insert', layer: '0', color: null, block: blk, x: 230, y: 10, sx: 1, sy: 1, rot: 0, attrs: { [tag]: 'AB', ...held } }]]),
+  }));
+  const sheet = (id, layout, number) => ({ id, file: 'Checked.dwg', layout, number, title: layout + ' floor', properties: { CHECKEDBY: 'AB', ...held } });
+  const set = { format: 'cadcraft-sheetset', version: 1, name: 'Checked set', properties: {}, layoutNames: 'keep', sheets: [sheet('k1', 'Ground', 'T-1'), sheet('k2', 'First', 'T-2')], subsets: [] };
+  return { 'Checked.ccsheets': Buffer.from(JSON.stringify(set)).toString('base64'), 'Checked.dwg': Buffer.from(saveDwg(d, { version: '2018' }).bytes).toString('base64') };
+}
+
 try {
   await page.goto(BASE + '/admin/login', { waitUntil: 'domcontentloaded' });
   await page.fill('input[name="email"]', admin.email);
@@ -274,6 +299,67 @@ try {
   ok((await picked()).length >= 2 && /selected/.test(await foot()), 'Ctrl+A takes the sheets of the subset in focus', await foot());
   await page.screenshot({ path: path.join(SHOTS, '04-multi-select.png') });
   await page.keyboard.press('Escape');
+
+  console.log('\n== the title blocks of a real drawing after a change to two sheets at once (MW.72)');
+  const tbFx = await titleBlockFixture();
+  await page.evaluate(async (fx) => {
+    const root = await navigator.storage.getDirectory();
+    try { await root.removeEntry('Checked', { recursive: true }); } catch { /* first run */ }
+    const top = await root.getDirectoryHandle('Checked', { create: true });
+    for (const [name, b64] of Object.entries(fx)) {
+      const w = await (await top.getFileHandle(name, { create: true })).createWritable();
+      await w.write(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+      await w.close();
+    }
+    window.showDirectoryPicker = async () => top;
+  }, tbFx);
+  await menu('open');
+  await page.waitForFunction(() => window.cadcraft.host.sheetSet.state.set?.name === 'Checked set');
+  // what the open drawing draws in the title block of one sheet: the attribute texts the renderer itself builds (geom.js attrTexts)
+  const drawn = async (id, layout) => {
+    await page.evaluate(() => { window.cadcraft.doc.meta.ccSeen = true; });
+    await page.dblclick(sh(id));
+    await page.waitForFunction((n) => !window.cadcraft.doc.meta.ccSeen && window.cadcraft.doc.layout?.name === n, layout, { timeout: 15000 });
+    return page.evaluate(async () => {
+      const url = performance.getEntriesByType('resource').map((r) => r.name).find((n) => /\/cadcraft\/dev\/geom\.js(\?|$)/.test(n));
+      const { attrTexts } = await import(url);
+      const d = window.cadcraft.doc;
+      const e = [...d.layout.entities.values()].find((x) => x.type === 'insert');
+      return Object.fromEntries(attrTexts(e, d.blocks.get(e.block)).map((x) => [x.tag, x.s]));
+    });
+  };
+  const both = async (tag) => { const a = await drawn('k1', 'Ground'), b = await drawn('k2', 'First'); await page.screenshot({ path: path.join(SHOTS, tag + '.png') }); return [a, b]; };
+  const reads = ([a, b], checked, rev) => a.CHECKEDBY === checked && b.CHECKED_BY === checked && a.REVISION === rev && b.REVISION === rev && a.DRAWNBY === 'JK' && b.DRAWNBY === 'JK' && a.DATE === '2026-11-01' && b.DATE === '2026-11-01';
+  const updateAll = async () => {
+    const was = (await log()).split('Updated 1 drawing').length;
+    await menu('update'); await page.waitForSelector('dialog.cc-ask[open]');
+    await page.click('dialog.cc-ask[open] button[data-key="ok"]');
+    await page.waitForFunction((was) => document.querySelector('[data-history]').textContent.split('Updated 1 drawing').length > was, was, { timeout: 60000 });
+  };
+  const start = await both('05-titleblock-before');
+  ok(reads(start, 'AB', 'A'), 'before: both title blocks read Checked by AB, Revision A (the second through the tag CHECKED_BY)', JSON.stringify(start));
+  await page.click(sh('k1')); await page.click(sh('k2'), { modifiers: ['Shift'] });
+  await page.keyboard.press('F2'); await page.waitForSelector(D);
+  await page.fill(D + ' [data-key="CHECKEDBY"]', 'RM');
+  await page.fill(D + ' [data-key="REVISION"]', 'B');
+  await page.click(D + ' [data-key="ok"]'); await page.waitForTimeout(250);
+  const [dlTb] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), menu('publishsel')]);
+  const pdf3 = path.join(os.tmpdir(), 'cc-sheetset-tb-' + process.pid + '.pdf');
+  fs.writeFileSync(pdf3, fs.readFileSync(await dlTb.path()));
+  let tx3 = [];
+  try { tx3 = execFileSync('pdftotext', ['-layout', pdf3, '-'], { encoding: 'utf8' }).split('\f'); } catch { /* no poppler */ }
+  ok(/\bRM\b/.test(tx3[0] || '') && /\bRM\b/.test(tx3[1] || '') && !/\bAB\b/.test(tx3.join(' ')), 'the PDF of the two sheets prints RM on both pages, before the drawing is updated', JSON.stringify(tx3.slice(0, 2)));
+  fs.rmSync(pdf3, { force: true });
+  await updateAll();
+  const after = await both('06-titleblock-after');
+  ok(reads(after, 'RM', 'B'), 'Update drawings, then each sheet opened: Checked by RM and Revision B drawn on both, Drawn by and Date as before', JSON.stringify(after));
+  await menu('undo'); await page.waitForTimeout(250);
+  const back = (await Promise.all(['k1', 'k2'].map(sheetOf))).map((x) => x.properties.CHECKEDBY + '/' + x.properties.REVISION);
+  ok(back.join() === 'AB/A,AB/A', 'Undo once: both sheets of the set are back to AB / A', back.join());
+  await updateAll();
+  const undone = await both('07-titleblock-undone');
+  ok(reads(undone, 'AB', 'A'), 'Update drawings again: both title blocks read AB / A as drawn', JSON.stringify(undone));
+
   console.log('\n== opening an Archicad project or a set file through Open (N.4)');
   await page.setInputFiles('[data-file]', { name: 'Office.pln', mimeType: 'application/octet-stream', buffer: Buffer.from('not a drawing') });
   await page.waitForSelector('dialog.cc-ask[open]');
@@ -289,6 +375,7 @@ try {
   await page.screenshot({ path: path.join(SHOTS, 'error.png') }).catch(() => {});
 } finally {
   await page.evaluate(async () => { try { await (await navigator.storage.getDirectory()).removeEntry('Clinic', { recursive: true }); } catch { /* gone */ } }).catch(() => {});
+  await page.evaluate(async () => { try { await (await navigator.storage.getDirectory()).removeEntry('Checked', { recursive: true }); } catch { /* gone */ } }).catch(() => {});
   await browser.close();
   execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'down']);
 }

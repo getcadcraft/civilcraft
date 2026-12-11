@@ -34,7 +34,7 @@ const curl = (url, cookie) => execFileSync('curl', ['-sk', '--resolve', 'getcadc
 const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/shell-test/admin.php'), 'session'], { encoding: 'utf8' }));
 
 // the Settings fieldset, exactly as app-settings.inc prints it behind the key (the PHP echoes become the lang keys' English words)
-const inc = fs.readFileSync(path.join(REPO, 'public_html/core/components/app-settings.inc'), 'utf8');
+const inc = fs.readFileSync(path.join(REPO, 'public_html/assets/layouts/elements/app-settings.inc'), 'utf8');
 const fm = inc.match(/<\?php if \(in_array\('access', AppBuilds::extras\(\$__build\), true\)\):[^?]*\?>\s*(<fieldset[\s\S]*?<\/fieldset>)\s*<\?php endif; \?>/);
 ok(!!fm, 'app-settings.inc prints the fieldset only behind the "access" key');
 const EN = JSON.parse(fs.readFileSync(path.join(REPO, 'public_html/assets/lang/shell/en.json'), 'utf8'));

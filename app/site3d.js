@@ -71,6 +71,7 @@ export const SHOW_DEFAULTS = {
   labels: true,   // 0.5 WL.22
   terrains: true,   // 0.12 CV.10: terrains shown on their own
   masses: true,   // 0.7 LC.1
+  cbodies: false,   // 0.14 FX.1020: corridor courses, side slopes and end faces as bodies (off: heavy)
   roads: true, plants: true, hardscape: true, walls: true,   // walls: 0.7.1 71.22 retaining walls of pads and platforms
   track: true,   // 0.7.1 71.26: rails, sleepers and the ballast bed of a railway track
   solar: true,   // 0.8 EG.15 (civil_PART_3): ground PV tables
@@ -129,7 +130,8 @@ export function siteInput(project, { species = null } = {}) {
     masses: (s.masses || []).map((m) => {
       const sf = (m.ground === 'fg' && fg) || eg, elev = sf ? (x, y) => { const z = sf.elevationAt(x, y, 1e-6); return Number.isFinite(z) ? z : null; } : null;
       const me = measureMass(m, elev);
-      return { id: m.id, name: m.name, mass: m, z0: me.z0, zBottom: me.zBottom, levels: me.levels };
+      const shapes = globalThis.ccSiteShapes, shape = shapes && typeof shapes.get === 'function' ? shapes.get(m.id) || null : null;   // a host's true shape for this mass (massing.js shapedMesh; SuperCad Studio's 3D model)
+      return { id: m.id, name: m.name, mass: m, z0: me.z0, zBottom: me.zBottom, levels: me.levels, shape };
     }),
     network: s.network, check: s.network ? project.networkCheck() : null,
     points: project.points,

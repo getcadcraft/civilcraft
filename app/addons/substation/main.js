@@ -18,7 +18,7 @@ export function activate(api) {
   const host = makeHost(api);
   let source = null;
   try { if (api.problems && typeof api.problems.source === 'function') source = api.problems.source({ id: 'substation', label: api.t('substation.name') }); } catch { source = null; }
-  const ctx = { api, host, panel: null };
+  const ctx = { api, host, panel: null };   // the browser tests read the model through ctx.api
   api.ui.panelTab({
     id: 'substation', title: api.t('substation.name'),
     render: (body) => {
@@ -26,9 +26,10 @@ export function activate(api) {
       root.setAttribute('data-substation-panel', '');
       body.append(root);
       try { ctx.panel && ctx.panel.unmount(); } catch { /* the old tab body is gone */ }
-      ctx.panel = mountPanel(root, { t: api.t, storage: api.storage, download, problems: source, actions: host.actions, notes: host.notes, structure: host.structure, terrain: host.terrain });
+      ctx.panel = mountPanel(root, { t: api.t, storage: api.storage, download, problems: source, actions: host.actions, notes: host.notes, structure: host.structure, terrain: host.terrain, lps: host.lps });
     },
   });
+  if (host.lps) { let later = 0; host.lps.onChange(() => { clearTimeout(later); later = setTimeout(() => { try { ctx.panel && ctx.panel.modelChanged(); } catch { /* the tab is gone */ } }, 200); }); }
   window.ccSubstation = ctx;   // the tests and a lab pass reach the add-on here
   api.onDeactivate(() => { try { ctx.panel && ctx.panel.unmount(); } catch { /* the tab is gone already */ } if (window.ccSubstation === ctx) delete window.ccSubstation; });
 }

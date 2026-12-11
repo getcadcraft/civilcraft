@@ -25,7 +25,7 @@ export const EN = {
   'env.wind.t.class': 'Lawson class',
   'env.wind.t.area': 'Share of ground',
   'env.wind.t.nen': 'NEN 8100 grade',
-  'env.wind.legend': 'Map colours: Lawson class, worst of the year (5 % of the hours exceeded). Grey: inside a building or beside the solved area.',
+  'env.wind.legend': 'Map colors: Lawson class, worst of the year (5 % of the hours exceeded). Gray: inside a building or beside the solved area.',
   'env.wind.lawson.note': 'Lawson thresholds used (m/s, effective gust = hourly mean x gust factor, exceeded at most 5 % of the hours): sitting 4, standing 6, strolling 8, walking 10. Check them against the criteria your authority uses.',
   'env.wind.nen.note': 'NEN 8100 grade from the share of hours the hourly mean exceeds 5 m/s: A under 2.5 %, B 2.5-5, C 5-10, D 10-20, E over 20.',
   'env.wind.png': 'Save map',

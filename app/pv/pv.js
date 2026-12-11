@@ -76,7 +76,7 @@ export function cleanModules(list) {
   return { modules, errors };
 }
 const CSV_COLS = ['id', 'name', 'wp', 'voc', 'vmp', 'isc', 'imp', 'beta_voc_pct', 'beta_vmp_pct', 'gamma_pmax_pct', 'alpha_isc_pct', 'noct', 'length_mm', 'width_mm', 'thickness_mm'];
-const csvCell = (s) => { let v = String(s ?? ''); if (/^[=+\-@\t\r]/.test(v) && !/^-?\d/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+const csvCell = (s) => { let v = String(s ?? ''); if (/^'*[=+\-@\t\r]/.test(v) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
 /** The table as CSV (coefficients in % per kelvin, as datasheets print them). */
 export const modulesCsv = (list) => [CSV_COLS.join(',')].concat(list.map((m) => [m.id, m.name, m.wp, m.voc, m.vmp, m.isc, m.imp, m.betaVoc * 100, (m.betaVmp ?? m.betaVoc) * 100, m.gammaPmax * 100, m.alphaIsc * 100, m.noct, m.lengthMm, m.widthMm, m.thicknessMm].map(csvCell).join(','))).join('\n');
 function csvLine(line) {
@@ -94,7 +94,7 @@ export function parseModulesCsv(text) {
   const head = csvLine(lines[0]).map((h) => h.trim().toLowerCase());
   const need = ['id', 'wp', 'voc', 'vmp', 'isc', 'imp', 'length_mm', 'width_mm', 'noct'];
   if (need.some((k) => !head.includes(k))) return { modules: [], errors: [{ index: 0, id: '', keys: ['columns'] }] };
-  const rows = lines.slice(1, 2001).map((l) => { const c = csvLine(l), g = (k) => { const i = head.indexOf(k); return i < 0 ? undefined : c[i]; }; const pct = (k) => (g(k) === undefined || g(k) === '' ? undefined : Number(g(k)) / 100);
+  const rows = lines.slice(1, 2001).map((l) => { const c = csvLine(l), g = (k) => { const i = head.indexOf(k); return i < 0 ? undefined : k === 'id' || k === 'name' ? c[i]?.replace(/^'(?='*[=+\-@\t\r])/, '') : c[i]; }; const pct = (k) => (g(k) === undefined || g(k) === '' ? undefined : Number(g(k)) / 100);
     return { id: g('id'), name: g('name'), wp: g('wp'), voc: g('voc'), vmp: g('vmp'), isc: g('isc'), imp: g('imp'), betaVoc: pct('beta_voc_pct'), betaVmp: pct('beta_vmp_pct'), gammaPmax: pct('gamma_pmax_pct'), alphaIsc: pct('alpha_isc_pct'),
       noct: g('noct'), lengthMm: g('length_mm'), widthMm: g('width_mm'), thicknessMm: g('thickness_mm') }; });
   return cleanModules(rows);

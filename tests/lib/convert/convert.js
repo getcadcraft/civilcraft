@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file: the loader's own words are developer errors, format names and report ids; what a person reads is worded by each app. */
 /**
  * convert.js — the one loader for CadCraft's format conversion engine (roadmap CVT.1, owner 2026-12-04:
  * "the in-app loader is built NOW, in the lab").
@@ -26,6 +27,7 @@
  * is thrown away and fetched again from the cache on the next call.
  */
 import { MODULES, moduleFor, modulesFor, moduleForBytes } from './formats.js';
+import { FLAGS, canRead, canConvert } from './flags.js';
 
 // The zip crate pulls getrandom's JS backend into every wasm32 build, which leaves three wasm-bindgen placeholder
 // imports in the modules. Nothing calls them when reading or writing (no randomness is used), so these stubs fail
@@ -38,6 +40,9 @@ const IMPORTS = {
     __wbindgen_externref_table_set_null: fail('__wbindgen_externref_table_set_null'),
   },
 };
+
+// a format without a module of its own, and the module that writes it
+const WRITTEN_BY = { ifc: 'step' };
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -73,12 +78,12 @@ class Instance {
     this.x = instance.exports;
   }
   put(bytes) {
-    const p = this.x.cvt_alloc(bytes.length);
+    const p = this.x.cvt_alloc(bytes.length) >>> 0;   // a pointer past 2 GB comes back negative
     new Uint8Array(this.x.memory.buffer, p, bytes.length).set(bytes);
     return p;
   }
   result() {
-    return new Uint8Array(this.x.memory.buffer, this.x.cvt_result_ptr(), this.x.cvt_result_len()).slice();
+    return new Uint8Array(this.x.memory.buffer, this.x.cvt_result_ptr() >>> 0, this.x.cvt_result_len() >>> 0).slice();
   }
   text() { return dec.decode(this.result()); }
   /** Calls `fn` with the bytes in module memory; returns [status, result bytes]. */
@@ -117,8 +122,9 @@ class Instance {
  * @param {object} opt
  * @param {string} opt.base   URL (or path, for Node with a custom fetch) of the folder holding cvt-<module>.wasm
  * @param {Function} [opt.fetch]  fetch to use (default globalThis.fetch)
+ * @param {object|null} [opt.flags]  the switches (flags.js); a format or pair that is off is refused. null = none (engine measurement runs only)
  */
-export function createConverter({ base, fetch: fetchFn } = {}) {
+export function createConverter({ base, fetch: fetchFn, flags = FLAGS } = {}) {
   if (!base) throw new Error('createConverter: base (where the cvt-*.wasm files are) is required');
   const get = fetchFn || globalThis.fetch.bind(globalThis);
   const root = base.endsWith('/') ? base : base + '/';
@@ -174,8 +180,9 @@ export function createConverter({ base, fetch: fetchFn } = {}) {
    */
   async function open(input, o = {}) {
     const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
-    const tries = pick(bytes, o.name, o.module);
-    if (!tries.length) throw new Error('no conversion module for ' + (o.name || 'this file'));
+    const named = pick(bytes, o.name, o.module);
+    const tries = flags ? named.filter((m) => canRead(m, flags)) : named;
+    if (!tries.length) throw new Error(named.length ? 'reading ' + named.map((m) => (MODULES[m] || {}).label || m).join(' / ') + ' is switched off' : 'no conversion module for ' + (o.name || 'this file'));
     let last;
     for (const name of tries) {
       const inst = await instance(name, o.onProgress);
@@ -203,18 +210,22 @@ export function createConverter({ base, fetch: fetchFn } = {}) {
       async validate() { alive(); return JSON.parse(dec.decode(guarded(inst, (i) => i.call('cvt_validate', handle)))); },
       async measure() { alive(); return JSON.parse(dec.decode(guarded(inst, (i) => i.call('cvt_measure', handle)))); },
       /**
-       * Writes the document as `format` (a module name: 'step', 'iges', 'fcstd', 'rhino', 'usd', ...). The same module
-       * writes it when it can; otherwise the neutral model's JSON goes to the target format's module.
+       * Writes the document as `format` (a module name: 'step', 'iges', 'fcstd', 'rhino', 'usd', ..., or 'ifc'). The same
+       * module writes it when it can; otherwise the neutral model's JSON goes to the target format's module (IFC is written
+       * by the STEP module, WRITTEN_BY).
        */
       async save(format, o = {}) {
         alive();
-        const target = MODULES[format] ? format : null;
+        const target = WRITTEN_BY[format] || (MODULES[format] ? format : null);
         if (!target) throw new Error('no module writes ' + format);
+        if (flags && !canConvert(inst.name, format, flags)) throw new Error('writing ' + inst.name + ' as ' + format + ' is switched off');
         if (target === inst.name || (MODULES[inst.name] && MODULES[inst.name].writes && MODULES[inst.name].writes.includes(format))) {
+          o.onProgress && o.onProgress({ phase: 'write', module: target });
           return guarded(inst, (i) => i.encode(handle, format));
         }
         const text = await this.json();
-        const out = await instance(target, o.onProgress);
+        const out = await instance(target, o.onProgress && ((p) => o.onProgress({ ...p, role: 'writer' })));
+        o.onProgress && o.onProgress({ phase: 'write', module: target });
         const opened = guarded(out, (i) => i.openJson(text));
         try { return guarded(out, (i) => i.encode(opened.handle, format)); } finally { out.close(opened.handle); }
       },

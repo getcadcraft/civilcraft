@@ -15,6 +15,6 @@ require_once $__build['dir'] . '/mounts.inc';
 super_mount_imports($__build);
 $app = ['slug' => 'supercadcraft', 'name' => 'SuperCad Studio', 'layer' => 'cyan', 'short' => 'The eight apps in one window. An early lab build.'];
 ob_start();
-require dirname(__DIR__, 2) . '/public_html/core/components/app-shell.inc';
+require AppBuilds::element($__build, 'app-shell');   // the page frame, from the folder this build's page parts are read from (docs/ELEMENTS-TRACKER.md, T6)
 file_put_contents($argv[1], ob_get_clean());
 echo "rendered ", filesize($argv[1]), " bytes\n";

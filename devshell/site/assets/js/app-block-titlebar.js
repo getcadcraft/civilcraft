@@ -124,7 +124,8 @@ export const block = {
 
     addons.addEventListener('click', () => {});   // popMenu owns the click
     function refresh(s = (host.state?.() || {})) {
-      doc.textContent = nameLabel(s.name, s.dirty, T('shell.tb.untitled'));
+      let node = null; try { const n = typeof host.titleNode === 'function' ? host.titleNode(s) : null; node = n && n.nodeType === 1 ? n : null; } catch (e) { node = null; }   // the app draws its own title place (SuperCad Studio: project > file > app) or hands null: the text below
+      if (node) { if (doc.firstChild !== node || doc.childNodes.length !== 1) doc.replaceChildren(node); } else doc.textContent = nameLabel(s.name, s.dirty, T('shell.tb.untitled'));
       doc.title = s.path || s.name || '';
       doc.classList.toggle('is-dirty', !!s.dirty);
       qbox.querySelectorAll('[data-cmd]').forEach((b) => {

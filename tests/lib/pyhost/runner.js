@@ -87,7 +87,7 @@ export async function runScript(job, io) {
   fs.writeFile('/run/main.py', PRELUDE);
   const enc = new TextEncoder(), dec = new TextDecoder();
   let answer = new Uint8Array(0), pending = null, error = null;
-  const jobReply = { r: { src: String(job.source ?? ''), file: job.file || 'script.py', offset: job.offset | 0, budget: job.budget || 0, app: job.app || '', tools: job.tools || [], extras: job.extras || [], inputs: job.inputs && typeof job.inputs === 'object' ? job.inputs : {} } };
+  const jobReply = { r: { src: String(job.source ?? ''), file: job.file || 'script.py', offset: job.offset | 0, budget: job.budget || 0, app: job.app || '', tools: job.tools || [], extras: job.extras || [], step: !!job.step, inputs: job.inputs && typeof job.inputs === 'object' ? job.inputs : {} } };
   const reply = (v) => { answer = enc.encode(JSON.stringify(v)); };
   fs.device('/dev/cs', {
     write(bytes) {
@@ -96,7 +96,7 @@ export async function runScript(job, io) {
       if (name === 'job') reply(jobReply);
       else if (name === 'error') { error = args[0] && typeof args[0] === 'object' ? args[0] : { message: String(args[0] || ''), line: null, kind: 'error' }; reply({ r: null }); }
       else if (name === 'budget') pending = Promise.reject(new BudgetStop(args[0]));   // the next read throws through the WebAssembly stack: Python cannot catch it
-      else if (name === 'tool') {
+      else if (name === 'tool' || name === 'pause') {   // pause: Step (MW.437), the host holds the answer until the person goes on
         pending = Promise.resolve().then(() => io.call(name, args)).then((r) => reply({ r: r === undefined ? null : r }), (e) => reply({ e: e && e.message ? String(e.message) : String(e) }));
       } else reply({ e: say('pyhost.host.unknown-call') });
     },

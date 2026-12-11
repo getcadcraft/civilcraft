@@ -140,7 +140,7 @@ try {
   console.log('== DOME.30 (a): a floor framed with joists');
   await tool('floor');
   const cons = await page.$$eval('[data-model-flcons] option', (o) => o.map((x) => x.textContent));
-  ok(cons.join('|') === 'Concrete slab|Framed: joists', 'the Floor tool has a Construction list', cons.join('|'));
+  ok(cons.join('|') === 'Concrete slab|Framed: joists|Beam and block', 'the Floor tool has a Construction list', cons.join('|'));
   await page.selectOption('[data-model-flcons]', 'framed'); await page.waitForTimeout(250);
   ok((await page.inputValue('[data-model-flthick]')).startsWith('253'), 'Framed sets the thickness to the starting 253 mm (235 joists + 18 sheathing)', await page.inputValue('[data-model-flthick]'));
   await shot('03-floor-row-framed');

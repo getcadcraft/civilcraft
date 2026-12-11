@@ -12,6 +12,7 @@ export * as budget from './budget.js';
 export * as array from './array.js';
 export * as eye from './eye.js';
 export * as indoor from './indoor.js';
+export * as wifi from './wifi.js';   // 0.14 MW.431
 // 0.12 EC.8.2
 export * as hb from './hb.js';
 export * as dpd from './dpd.js';

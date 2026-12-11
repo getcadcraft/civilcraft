@@ -10,7 +10,7 @@
  * save the PDF and read the records back out of it, then with the network CUT add another record and reply, and finally merge
  * the saved copy into a fresh open of the plain sheet (records join by id). Sizes: desktop 1280 × 800 (mouse), phone 412 × 892
  * and tablet 1024 × 768 / 768 × 1024 (touch). Checks that nothing is wider than the screen and that touch targets are at least
- * 44 px. Fails on any console error. Run as root (it calls `sudo -u www-data php` for the admin).
+ * 40 px (the small button on touch, owner 2026-12-08). Fails on any console error. Run as root (it calls `sudo -u www-data php` for the admin).
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -194,11 +194,11 @@ async function story(size, state) {
     const pane = document.querySelector('#mc-pane-field');
     const vw = document.documentElement.clientWidth;
     const wide = [...pane.querySelectorAll('*')].filter((e) => { const b = e.getBoundingClientRect(); return b.width && b.right > vw + 1 && e.checkVisibility(); }).slice(0, 4).map((e) => (e.className || e.tagName) + '@' + Math.round(e.getBoundingClientRect().right));
-    const small = [...pane.querySelectorAll('button, input:not([type=file]):not([type=checkbox]), select, textarea')].filter((e) => e.checkVisibility() && !e.closest('.mc-filters') ).map((e) => { const b = e.getBoundingClientRect(); return { n: (e.dataset.fieldAct || e.className || e.tagName) + ':' + (e.textContent || '').trim().slice(0, 16), h: Math.round(b.height), w: Math.round(b.width) }; }).filter((x) => x.h < 44 && x.h > 0);
+    const small = [...pane.querySelectorAll('button, input:not([type=file]):not([type=checkbox]), select, textarea')].filter((e) => e.checkVisibility() && !e.closest('.mc-filters') ).map((e) => { const b = e.getBoundingClientRect(); return { n: (e.dataset.fieldAct || e.className || e.tagName) + ':' + (e.textContent || '').trim().slice(0, 16), h: Math.round(b.height), w: Math.round(b.width) }; }).filter((x) => x.h < 40 && x.h > 0);
     return { vw, scrollW: document.scrollingElement.scrollWidth, wide, small, paneScrollW: pane.scrollWidth, paneW: pane.clientWidth };
   });
   ok(lay.scrollW <= lay.vw + 1 && !lay.wide.length && lay.paneScrollW <= lay.paneW + 1, size.key + ': nothing wider than the screen', lay);
-  if (size.touch) ok(lay.small.length === 0, size.key + ': touch targets in the Field tab are at least 44 px high', lay.small);
+  if (size.touch) ok(lay.small.length === 0, size.key + ': touch targets in the Field tab are at least 40 px high', lay.small);
   await page.screenshot({ path: path.join(OUT, size.key + '-field.png') });
 
   // ---- exports ----

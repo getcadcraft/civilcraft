@@ -39,7 +39,7 @@ const icon = (name) => el('i', { className: 'bi bi-' + name, 'aria-hidden': 'tru
 const CSS = `
 .fw-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:.5rem;font-size:.9em;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .fw-panel p{white-space:normal;margin:.25rem 0}
-.fw-panel details{border:1px solid var(--line,#7a8796);border-radius:4px;padding:0 .5rem}
+.fw-panel details{padding:0}
 .fw-panel details[open]{padding-bottom:.4rem}
 .fw-panel summary{cursor:pointer;font-weight:600;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.35rem 0}
 .fw-panel summary::-webkit-details-marker{display:none}
@@ -50,8 +50,8 @@ const CSS = `
 .fw-field{display:grid;gap:.1rem;min-width:0;align-content:start;margin:0}
 .fw-field>span{font-size:.85em;opacity:.85}
 .fw-wide{grid-column:1/-1}
-.fw-panel input[type=text],.fw-panel input[type=number],.fw-panel select,.fw-panel textarea{width:100%;box-sizing:border-box;background:#fff;color:#111;border:1px solid #9aa5b1;border-radius:3px;padding:.2rem .3rem;font:inherit}
-.fw-panel textarea{resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85em}
+.fw-panel input[type=text],.fw-panel input[type=number],.fw-panel select,.fw-panel textarea{width:100%;box-sizing:border-box}
+.fw-panel textarea{resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace}
 .fw-note{margin:.2rem 0;font-size:.9em;opacity:.95}
 .fw-warn{color:#b45309}
 .fw-err{color:#b91c1c}
@@ -63,8 +63,6 @@ const CSS = `
 .fw-scroll{max-height:18rem;overflow:auto}
 .fw-row{display:flex;flex-wrap:wrap;gap:.35rem;margin:.35rem 0;align-items:center}
 .fw-tag{display:inline-block;border-radius:999px;padding:0 .45rem;font-size:.78em;border:1px solid currentColor;white-space:nowrap}
-.fw-x{border:0;background:none;color:inherit;padding:0 .2rem;line-height:1;opacity:.7;cursor:pointer}
-.fw-x:hover{opacity:1}
 .fw-bar{height:.9rem;background:rgba(128,128,128,.22);border-radius:3px;overflow:hidden;margin:.15rem 0}
 .fw-bar>span{display:block;height:100%;background:#2f7fd8}
 .fw-bar.fw-high>span{background:#c2410c}
@@ -135,7 +133,7 @@ export function mountPanel(root, host) {
   const say = (text, cls = '') => { status.textContent = text || ''; status.className = 'fw-note ' + cls; };
   const table = (head, rows, cls = '') => el('table', { className: 'fw-table ' + cls }, head ? el('thead', {}, el('tr', {}, head.map((h) => el('th', { className: h && h.num ? 'fw-num' : '' }, h && h.text !== undefined ? h.text : h)))) : null,
     el('tbody', {}, rows.map((r) => el('tr', { className: r.cls || '' }, r.cells.map((c) => el('td', { className: c && c.num ? 'fw-num' : c && c.mono ? 'fw-mono' : '' }, c && c.node ? c.node : c && c.text !== undefined ? c.text : c ?? ''))))));
-  const btn = (id, label, ic, onclick, o = {}) => el('button', { type: 'button', className: 'btn btn-sm ' + (o.primary ? 'btn-primary' : 'btn-outline-secondary'), 'data-fw-act': id, onclick, disabled: o.disabled || false }, ic ? icon(ic) : null, ic ? ' ' : null, label);
+  const btn = (id, label, ic, onclick, o = {}) => el('button', { type: 'button', className: (o.primary ? 'btn-plot btn-xs-cc' : 'btn-line btn-xs-cc') + (id === 'clear' ? ' btn-danger' : ''), 'data-fw-act': id, onclick, disabled: o.disabled || false }, ic ? icon(ic) : null, ic ? ' ' : null, label);
   const tip = (node, text) => { node.setAttribute('data-bs-toggle', 'tooltip'); node.setAttribute('data-bs-title', text); node.setAttribute('aria-label', text); return node; };
   const tips = () => { try { const B = globalThis.bootstrap; if (B && B.Tooltip) for (const n of root.querySelectorAll('[data-bs-toggle="tooltip"]')) B.Tooltip.getOrCreateInstance(n); } catch { /* a page without the tooltip script still has the aria-label */ } };
   const pick = (accept, multiple, onFiles) => { const i = el('input', { type: 'file', accept, multiple, hidden: true }); i.onchange = () => { if (i.files && i.files.length) onFiles([...i.files]); i.value = ''; }; return i; };
@@ -247,7 +245,7 @@ export function mountPanel(root, host) {
       el('p', { className: 'fw-note' }, t('firmware.files.help')),
       el('div', { className: 'fw-row' }, open_, btn('open', t('firmware.files.open'), 'folder2-open', () => open_.click()), btn('sample', t('firmware.files.sample'), 'file-earmark-code', () => api.loadSample()), names.length ? btn('clear', t('firmware.files.clear'), 'x-lg', () => { files = {}; recheck(); say(''); }) : null),
       names.length ? el('div', { className: 'fw-scroll' }, table(null, names.map((n) => ({ cells: [{ text: n, mono: true }, { text: isSource(n) || isCpp(n) || isRust(n) ? t('firmware.files.lines', { n: files[n].split('\n').length }) : t('firmware.files.notc'), num: true },
-        { node: tip(el('button', { type: 'button', className: 'fw-x', 'data-fw-remove': n, onclick: () => { delete files[n]; recheck(); } }, icon('x')), t('firmware.files.remove', { name: n })) }] })))) : el('p', { className: 'fw-note' }, t('firmware.files.none')));
+        { node: tip(el('button', { type: 'button', className: 'fw-x btn-icon-cc', 'data-fw-remove': n, onclick: () => { delete files[n]; recheck(); } }, icon('x')), t('firmware.files.remove', { name: n })) }] })))) : el('p', { className: 'fw-note' }, t('firmware.files.none')));
   }
 
   function secChecks() {
@@ -269,7 +267,7 @@ export function mountPanel(root, host) {
     kids.push(...ownNodes(), rulesList());
     return fold('checks', c.findings, ...kids);
   }
-  const csvCell = (s) => { s = String(s ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const csvCell = (s) => { s = String(s ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   function findingsCsv() {
     const rows = [[t('firmware.col.file'), t('firmware.col.line'), t('firmware.col.rule'), t('firmware.col.category'), t('firmware.col.what'), ...(texts ? [t('firmware.od.texts.col')] : [])]];
     for (const f of current ? current.findings : []) rows.push([f.file, f.line, f.rule, t('firmware.cat.' + f.category), t('firmware.find.' + f.rule.replace('.', '_'), f.vars), ...(texts ? [texts.map[f.rule] || ''] : [])]);
@@ -322,7 +320,7 @@ export function mountPanel(root, host) {
 
   function secBuild() {
     const on = studio(), set = (k) => (v) => { opts[k] = v; put('opts', opts); draw(); };
-    const logBox = el('textarea', { rows: 4, 'data-fw': 'log', placeholder: t('firmware.build.paste.ph'), spellcheck: 'false' });
+    const logBox = el('textarea', { className: 'field-cc',  rows: 4, 'data-fw': 'log', placeholder: t('firmware.build.paste.ph'), spellcheck: 'false' });
     const openRes = pick('.zip,application/zip', false, async (l) => { try { openResult(new Uint8Array(await l[0].arrayBuffer())); say(t('firmware.build.result.read')); } catch { say(t('firmware.build.result.bad'), 'fw-err'); } });
     const kids = [
       on ? el('p', { className: 'fw-note fw-ok', 'data-fw-studio-on': '' }, t('firmware.studio.on')) : studioNote('firmware.build.studio'),
@@ -380,7 +378,7 @@ export function mountPanel(root, host) {
   }
 
   function secVcs() {
-    const on = studio(), box = el('textarea', { rows: 3, 'data-fw': 'git', placeholder: '# branch.oid …', spellcheck: 'false' });
+    const on = studio(), box = el('textarea', { className: 'field-cc',  rows: 3, 'data-fw': 'git', placeholder: '# branch.oid …', spellcheck: 'false' });
     const kids = [
       on ? null : studioNote('firmware.vcs.studio'),
       el('div', { className: 'fw-row' }, btn('git', t('firmware.vcs.read'), 'git', () => runStudio('git'), { disabled: !on || busy })),

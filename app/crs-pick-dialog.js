@@ -30,17 +30,15 @@ const h = (tag, attrs = {}, ...kids) => {
   return e;
 };
 
-const STYLE = `dialog.crs-pick{width:min(44rem,94vw);max-height:90vh;overflow:auto;padding:1rem 1.25rem;border:1px solid GrayText;border-radius:8px;background:Canvas;color:CanvasText}
-dialog.crs-pick::backdrop{background:rgba(0,0,0,.45)}
-.crs-pick h2{font-size:1.15rem;margin:0 0 .5rem}.crs-pick h3{font-size:1rem;margin:1rem 0 .4rem}
+const STYLE = `dialog.crs-pick{width:min(44rem,94vw);max-height:90vh;overflow:auto;padding:0}
+.crs-pick h3{margin:1rem 0 .4rem}
 .crs-pick .crs-pick-row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.5rem 0}
-.crs-pick input[type=text]{flex:1 1 16rem;min-width:0;padding:.35rem .5rem;font:inherit;color:inherit;background:transparent;border:1px solid GrayText;border-radius:4px}
+.crs-pick input[type=text]{flex:1 1 16rem;min-width:0}
 .crs-pick .crs-pick-hits{display:flex;flex-direction:column;gap:.25rem;margin:.5rem 0;max-height:14rem;overflow:auto}
 .crs-pick .crs-pick-hits button{text-align:left}
 .crs-pick .crs-pick-mine{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.25rem}
 .crs-pick .crs-pick-sub{margin:.35rem 0}.crs-pick .crs-pick-err{color:#b3261e}
-@media (prefers-color-scheme:dark){.crs-pick .crs-pick-err{color:#f2b8b5}}
-.crs-pick .crs-pick-foot{display:flex;gap:.5rem;justify-content:flex-end;margin-top:1rem}`;
+@media (prefers-color-scheme:dark){.crs-pick .crs-pick-err{color:#f2b8b5}}`;
 
 /** The Problems-shaped message for a system that cannot be used here (spec § 1: code, severity, msg + text, about, source). */
 export function pickProblem(why, crs) {
@@ -75,9 +73,9 @@ export async function openCrsDialog({ title = '', intro = '', near = null, curre
   if (!crsLib.catalogLoaded()) await crsLib.loadCatalog();
   if (!document.querySelector('style[data-crs-pick-style]')) document.head.append(h('style', { 'data-crs-pick-style': '' }, STYLE));
   let sel = null, custom = false;
-  const q = h('input', { type: 'text', id: 'crs-pick-q', 'data-crs-q': '', autocomplete: 'off', spellcheck: false, placeholder: t('geo.pick.search.ph') });
+  const q = h('input', { type: 'text', class: 'field-cc', id: 'crs-pick-q', 'data-crs-q': '', autocomplete: 'off', spellcheck: false, placeholder: t('geo.pick.search.ph') });
   const prj = h('input', { type: 'file', accept: '.prj,.txt', hidden: true, 'data-crs-prj': '' });
-  const name = h('input', { type: 'text', id: 'crs-pick-name', maxLength: 120, 'data-crs-name': '' });
+  const name = h('input', { type: 'text', class: 'field-cc', id: 'crs-pick-name', maxLength: 120, 'data-crs-name': '' });
   const msg = h('p', { class: 'crs-pick-sub', role: 'status', 'aria-live': 'polite', 'data-crs-msg': '' });
   const prob = h('p', { class: 'crs-pick-sub crs-pick-err', role: 'alert', hidden: true, 'data-crs-problem': '' });
   const hits = h('div', { class: 'crs-pick-hits', 'data-crs-hits': '' });
@@ -86,14 +84,16 @@ export async function openCrsDialog({ title = '', intro = '', near = null, curre
   const mine = h('ul', { class: 'crs-pick-mine', 'data-crs-mine': '' });
   const use = h('button', { type: 'button', class: 'btn-plot btn-sm-cc', disabled: true, 'data-crs-use': '', onClick: () => finish() }, t('geo.pick.use'));
   const dlg = h('dialog', { class: 'crs-pick', 'aria-label': title, 'data-crs-pick': '' },
-    h('h2', {}, title),
+    h('div', { class: 'crs-pick-head dlg-head-cc' }, h('h2', {}, title),
+      h('button', { type: 'button', 'aria-label': t('geo.pick.share.close'), title: t('geo.pick.share.close'), onClick: () => dlg.close() }, h('i', { class: 'bi bi-x-lg', 'aria-hidden': 'true' }))),
+    h('div', { class: 'crs-pick-body dlg-body-cc' },
     intro ? h('p', { class: 'crs-pick-sub' }, intro) : null,
     current ? h('p', { class: 'crs-pick-sub', 'data-crs-current': '' }, current) : null,
     h('div', { class: 'crs-pick-row' }, h('label', { for: 'crs-pick-q' }, t('geo.pick.search')), q,
       h('button', { type: 'button', class: 'btn-line btn-sm-cc', onClick: () => prj.click() }, t('geo.pick.prj')), prj),
     msg, prob, hits, customRow,
-    h('h3', {}, t('geo.pick.mine')), mine, h('p', { class: 'crs-pick-sub' }, t('geo.pick.share.note')),
-    h('div', { class: 'crs-pick-foot' }, use, h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-crs-close': '', onClick: () => dlg.close() }, t('geo.pick.share.close'))));
+    h('h3', {}, t('geo.pick.mine')), mine, h('p', { class: 'crs-pick-sub' }, t('geo.pick.share.note'))),
+    h('div', { class: 'crs-pick-foot dlg-foot-cc' }, use, h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-crs-close': '', onClick: () => dlg.close() }, t('geo.pick.share.close'))));
   dlg.addEventListener('close', () => dlg.remove());
 
   const unitLabel = (u) => (u === 'deg' ? '°' : u);
@@ -159,8 +159,8 @@ export async function openCrsDialog({ title = '', intro = '', near = null, curre
           const r = P.parse(e.name.replace(/[+=]/g, ' ').trim() + ' = ' + e.proj4);
           if (r.crs && !r.error) describeSel(r); else setSel(P.mineCrs(e), false, t('geo.pick.custom', { name: e.name, unit: unitLabel(e.unit) }));
         } }, t('geo.pick.mine.use', { name: e.name })), ' ',
-      h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-crs-mine-remove': e.id, 'aria-label': t('geo.pick.mine.remove', { name: e.name }),
-        onClick: () => { P.removeMine(null, e.id); paintMine(); } }, '×')))   // i18n-ignore: the multiplication sign is a symbol
+      h('button', { type: 'button', class: 'btn-icon-cc', 'data-crs-mine-remove': e.id, 'aria-label': t('geo.pick.mine.remove', { name: e.name }), title: t('geo.pick.mine.remove', { name: e.name }),
+        onClick: () => { P.removeMine(null, e.id); paintMine(); } }, h('i', { class: 'bi bi-x-lg', 'aria-hidden': 'true' }))))
       : [h('li', { class: 'crs-pick-sub' }, t('geo.pick.mine.none'))]));
   }
   function named() { return sel && custom ? { ...sel, name: name.value.trim() || sel.name } : sel; }

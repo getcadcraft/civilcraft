@@ -370,6 +370,233 @@ export async function runDrawDimTests({ ok, section, M = null, oc = null }) {
   }
 }
 
+/** 0.14 MW.256: the drawing in inches — dimText, a dimension's own unit, both units, tolerances, the file and Measure. */
+export async function runDrawUnitTests({ ok, section, M }) {
+  const K = await import(DEV + 'kernel.js'), P = await import(DEV + 'part.js'), S = await import(DEV + 'sketch.js'), D = await import(DEV + 'drawing.js'), DD = await import(DEV + 'drawing-dims.js'), DU = await import(DEV + 'drawing-units.js'), G = await import(DEV + 'gdt.js'), ME = await import(DEV + 'measure.js');
+  const { solveSketch } = await import(DEV + 'solver.js');
+  section('MW.256 drawings and Measure in inches');
+  const block = (w, h, t) => {
+    const part = P.newPart('Block'), sk = S.newSketch();
+    S.addRect(sk, [0, 0], [w, h]); solveSketch(sk);
+    const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: sk });
+    P.addFeature(part, 'extrude', { sketch: s1.id, depth: t });
+    return part;
+  };
+  const sheetOf = (part, drawing) => {
+    const regen = K.regenerate(part, M);
+    const data = D.meshViews(regen.mesh, { M, drawing });
+    const holes = D.partHoles(part, regen);
+    return D.composeSheet(data, { name: 'Block', date: new Date('2026-12-07T00:00:00Z'), drawing, annotate: G.annotationGeometry, holes, model: DD.dimModel(part, regen, holes) });
+  };
+  const words = (sheet) => sheet.texts.map((t) => t.text);
+  const base = () => ({ section: null, detail: null, notes: [] });
+  const part = block(50.8, 25.4, 9.525);
+  const has = (sheet, list) => list.every((x) => words(sheet).includes(x));
+  let s = sheetOf(part, base());
+  ok(has(s, ['50.8', '9.52', '25.4']) && words(s).some((x) => x.startsWith('Units: millimeters')) && !s.rounded, 'a drawing without units is in millimeters, as before');
+  s = sheetOf(part, { ...base(), units: { unit: 'in' } });
+  ok(has(s, ['2.000', '0.375', '1.000']) && words(s).some((x) => x.startsWith('Units: inches ·')), 'inches, decimal: 2.000, 1.000, 0.375 and the title block says inches ' + words(s).join('|').slice(0, 200));
+  s = sheetOf(part, { ...base(), units: { unit: 'in', style: 'fraction', step: 16 } });
+  ok(has(s, ['2"', '1"', '3/8"']) && !s.rounded, 'fractions to 1/16: 2", 1", 3/8", nothing rounded');
+  const thick = block(50.8, 25.4, 10);
+  const s32 = sheetOf(thick, { ...base(), units: { unit: 'in', style: 'fraction', step: 32 } }), s8 = sheetOf(thick, { ...base(), units: { unit: 'in', style: 'fraction', step: 8 } });
+  ok(has(s32, ['13/32"']) && has(s8, ['3/8"']) && s32.rounded?.some((r) => r.inch === '0.3937') && s32.rounded[0].mm === '10', '10 mm: 13/32" at 1/32 and 3/8" at 1/8, and the exact size is kept');
+  const long = sheetOf(block(700, 25.4, 9.525), { ...base(), sheet: 'a1', units: { unit: 'ftin', style: 'fraction', step: 16 } });
+  ok(has(long, [`2'-3 9/16"`]), '700 mm: 2\'-3 9/16"');
+  // dimText
+  const g = (value, units, more = {}) => ({ shape: 'linear', value, units, ...more });
+  const line = (m, gg) => DD.textLine(DD.dimText({ type: 'h', ...m }, gg));
+  const IN = { unit: 'in' }, FR = { unit: 'in', style: 'fraction', step: 16 };
+  const cases = [
+    [{}, g(50.8, { ...IN, dual: true }), '2.000 [50.8]'],
+    [{ dec: 1 }, g(50.8, IN), '2.0'],
+    [{ type: 'diameter' }, g(12.7, { ...IN, dual: true }), 'Ø0.500 [Ø12.7]'],
+    [{ tol: { kind: 'sym', v: 0.127 } }, g(50.8, IN), '2.000 ±0.005'],
+    [{ tol: { kind: 'sym', v: 0.1 } }, g(9.525, FR), '3/8" ±0.0039"'],
+    [{ tol: { kind: 'sym', v: 0.1 } }, g(10, FR), '0.3937" ±0.0039"'],
+    [{}, g(10, FR), '3/8"'],
+    [{ tol: { kind: 'sym', v: 0.127 } }, g(50.8, { ...IN, dual: true }), '2.000 ±0.005 [50.8 ±0.127]'],
+    [{ tol: { kind: 'dev', plus: 0.254, minus: 0 } }, g(50.8, IN), '2.000 +0.010 / 0'],
+    [{ tol: { kind: 'limits', plus: 0.254, minus: -0.254 } }, g(50.8, IN), '2.010 / 1.990'],
+    [{ tol: { kind: 'fit', code: 'H7' } }, g(25.4, FR), '1" H7'],
+    [{ paren: true }, g(50.8, FR), '(2")'],
+    [{ tol: { kind: 'sym', v: 0.1 } }, g(50.8, undefined), '50.8 ±0.1'],
+  ];
+  for (const [m, gg, want] of cases) ok(line(m, gg) === want, 'dimText ' + want, line(m, gg));
+  ok(DD.textLine(DD.dimText({ type: 'angle' }, { shape: 'angle', value: 45, units: IN })) === '45°', 'an angle is not converted');
+  ok(DD.inUnits({}, { units: { unit: 'mm' } }, { shape: 'linear', value: 50.8 }).units === undefined, 'millimeters on a millimeter sheet convert nothing');
+  // a dimension on the sheet, its own unit, hole callouts, the table
+  const two = block(50.8, 25.4, 9.525);
+  const dim = (units) => ({ id: 'm1', view: 'front', type: 'h', refs: [], off: [0, 0], ...(units ? { units } : {}) });
+  ok(DU.unitsOfDim({ units: IN }, dim({ unit: 'mm' })).units?.unit === 'mm' && DU.unitsOfDim({ units: IN }, dim({ unit: 'mm' })).mark && DU.figure(50.8, { unit: 'mm' }, { mark: true }) === '50.8 mm', 'unitsOfDim: an own unit wins, and a unit unlike the sheet\'s is to be named');
+  const bare = { ...base(), units: IN, noOverall: true };
+  const regen = K.regenerate(two, M), model = DD.dimModel(two, regen, D.partHoles(two, regen)), data = D.meshViews(regen.mesh, { M, drawing: bare });
+  const compose = (drawing) => D.composeSheet(data, { name: 'B', date: new Date('2026-12-07T00:00:00Z'), drawing, annotate: G.annotationGeometry, model });
+  const maps = compose(bare).maps;
+  const A = await import(DEV + 'drawing-anchors.js');
+  const at = (uv) => A.stored(A.pickAnchor(A.viewCandidates(model.ix, maps.top.basis), uv, 0.4, ['point']).anchor);
+  const withDims = (units) => ({ ...bare, dims: [{ id: 'm1', view: 'top', type: 'h', refs: [at([0, 0]), at([50.8, 0])], off: [0, -10], ...(units ? { units } : {}) }] });
+  const fig = (d) => compose(d).dims[0].text;
+  ok(fig(withDims()) === '2.000', 'a placed dimension follows the sheet', fig(withDims()));
+  ok(fig(withDims({ unit: 'mm' })) === '50.8 mm', 'set back to millimeters on an inch sheet, it says mm', fig(withDims({ unit: 'mm' })));
+  ok(fig(withDims({ unit: 'mm', dual: true })) === '50.8 mm [2.000]' && fig(withDims({ ...IN, dual: true })) === '2.000 [50.8]', 'both units in brackets');
+  // the file
+  const saved = { ...block(50.8, 25.4, 9.525) };
+  saved.drawing = P.readDrawing({ ...withDims({ unit: 'mm' }), units: { ...FR, dual: true } });
+  const text = P.toJSON(saved), again = P.readPart(text);
+  ok(JSON.parse(text).version === 16 && JSON.stringify(again.drawing.units) === JSON.stringify({ ...FR, dual: true }) && again.drawing.dims[0].units.unit === 'mm', 'the file keeps the sheet\'s and the dimension\'s units, as version 16', JSON.parse(text).version + ' ' + JSON.stringify(again.drawing.units));
+  saved.drawing = P.readDrawing({ ...base(), noOverall: true });
+  saved.measureUnits = FR;
+  ok(JSON.parse(P.toJSON(saved)).version < 16 && P.readPart(P.toJSON(saved)).measureUnits?.step === 16, 'a millimeter drawing keeps its old version; Measure\'s unit is kept in the file');
+  let bad = false; try { P.readDrawing({ ...base(), units: { unit: 'furlong' } }); } catch { bad = true; }
+  ok(bad, 'a unit this reader does not know is refused, not shown as millimeters');
+  // hole callouts
+  const hp = block(50.8, 25.4, 9.525), a = S.newSketch(); S.addPoint(a, 25.4, 12.7);
+  const s2 = P.addFeature(hp, 'sketch', { plane: { kind: 'face', feature: hp.features[1].id, face: 'end' }, sketch: a });
+  P.addFeature(hp, 'hole', { sketch: s2.id, d: 6.35, through: true, kind: 'simple' });
+  const holes = D.partHoles(hp, K.regenerate(hp, M));
+  ok(holes?.[0].callout === 'Ø6.35 THRU' && holes[0].words((v) => DU.figure(v, FR)) === 'Ø1/4" THRU', 'a hole callout in inches', holes?.[0].words((v) => DU.figure(v, FR)));
+  ok(D.holeTableRows(holes, 'top', { u0: 0, v0: 0 }, (v) => DU.figure(v, FR)).rows[0].size === 'Ø1/4" THRU', 'and in the hole table');
+  const ht = sheetOf(hp, { ...base(), units: FR, holeDims: true });
+  ok(words(ht).includes('Ø1/4" THRU') && words(ht).includes('1/2"'), 'hole dimensions: callout and positions in inches');
+  // Measure
+  const rows = ME.pairRows({ distance: 10, delta: [-9.525, 0, 50.8] }, { unit: 'in', style: 'fraction', step: 32 });
+  ok(rows[0][1] === '13/32"' && /0\.3937 in \(10 mm\)/.test(rows[0][2]) && rows[1][1] === '-3/8"' && rows[1].length === 2 && rows[3][1] === '2"', 'Measure in fractions, with the exact size of a rounded one', JSON.stringify(rows));
+  ok(ME.pairRows({ distance: 50.8 }, IN)[0][1] === '2.0000 in' && ME.pairRows({ distance: 50.8 })[0][1] === '50.8 mm', 'Measure in decimal inches; millimeters as before');
+  ok(ME.infoRows({ kind: 'body', volume: 25.4 ** 3, area: 6 * 25.4 ** 2 }, FR).map((r) => r[1]).join() === '1 in³,6 in²', 'areas and volumes in square and cubic inches');
+}
+
+/** MW.165: the store and follow rules of bolt circles and the center line settings. */
+export async function runDrawRingTests({ ok, section, M }) {
+  const K = await import(DEV + 'kernel.js'), P = await import(DEV + 'part.js'), S = await import(DEV + 'sketch.js'), D = await import(DEV + 'drawing.js');
+  const DM = await import(DEV + 'drawing-model.js'), DD = await import(DEV + 'drawing-dims.js'), AU = await import(DEV + 'drawing-dim-auto.js'), F = await import(DEV + 'drawing-follow.js');
+  section('MW.165 drawings: a bolt circle in the file and as the part changes');
+  const part = P.newPart('Ring'), sk = S.newSketch();
+  S.addRect(sk, [0, 0], [80, 80]);
+  const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: sk });
+  const e1 = P.addFeature(part, 'extrude', { sketch: s1.id, depth: 10 });
+  const hs = S.newSketch(); for (const p of [[20, 20], [60, 20], [60, 60], [20, 60]]) S.addPoint(hs, ...p);
+  const s2 = P.addFeature(part, 'sketch', { plane: { kind: 'face', feature: e1.id, face: 'end' }, sketch: hs });
+  const hole = P.addFeature(part, 'hole', { sketch: s2.id, d: 6, through: true, kind: 'simple' });
+  const build = (drawing) => {
+    const regen = K.regenerate(part, M), data = D.meshViews(regen.mesh, { M, drawing }), model = DD.dimModel(part, regen, D.partHoles(part, regen));
+    const sheet = D.composeSheet(data, { name: 'R', date: new Date('2026-12-07T00:00:00Z'), drawing, model });
+    return { data, model, sheet, maps: sheet.maps };
+  };
+  const drawing = { section: null, detail: null, notes: [], sheet: 'a2', scale: 1, rings: true };
+  let b = build(drawing);
+  const made = AU.autoMarks(drawing, b.maps, b.model, 'top');
+  ok(made.added.length === 1 && drawing.marks[0].kind === 'boltCircle', 'four holes in a square: one bolt circle');
+  const read = P.readDrawing(drawing);
+  ok(read.rings === true && read.marks[0].kind === 'boltCircle' && JSON.stringify(read.marks[0].refs) === JSON.stringify(drawing.marks[0].refs), 'the file keeps the mark and the setting');
+  for (const p of hs.entities.filter((q) => q.type === 'point' && q.id !== 'O')) { p.x = 40 + (p.x - 40) * 1.25; p.y = 40 + (p.y - 40) * 1.25; }
+  b = build(drawing);
+  F.acceptPart(drawing, b.data, b.model, b.maps);
+  ok(Math.abs(drawing.marks[0].refs[0].r - 25 * Math.SQRT2) < 1e-4 && !b.sheet.marks[0].lost, 'holes moved out: Update drawing takes the new circle');
+  hs.entities.find((q) => q.type === 'point' && q.id !== 'O').x += 3;
+  b = build(drawing);
+  ok(b.sheet.marks[0].lost, 'one hole off the circle: flagged, not redrawn through three');
+  hole.suppressed = true;
+  b = build(drawing);
+  ok(b.sheet.marks[0].lost && b.sheet.marks[0].segs.length > 72, 'the holes suppressed: kept where it was and flagged');
+  DM.removeView(drawing, 'top');
+  ok(!drawing.marks, 'the mark goes with its view');
+}
+
+/** MW.188: ordinate dimensions placed by hand. */
+export async function runDrawOrdinateTests({ ok, section, M }) {
+  const K = await import(DEV + 'kernel.js'), P = await import(DEV + 'part.js'), S = await import(DEV + 'sketch.js'), D = await import(DEV + 'drawing.js');
+  const DM = await import(DEV + 'drawing-model.js'), A = await import(DEV + 'drawing-anchors.js'), DD = await import(DEV + 'drawing-dims.js'), O = await import(DEV + 'drawing-ordinate.js'), F = await import(DEV + 'drawing-follow.js'), G = await import(DEV + 'gdt.js');
+  const { solveSketch } = await import(DEV + 'solver.js');
+  const near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol;
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+  const date = new Date('2026-12-07T00:00:00Z');
+  const part = P.newPart('Ordinate plate'), sk = S.newSketch();
+  S.addRect(sk, [0, 0], [120, 80]); solveSketch(sk);
+  const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: sk });
+  const e1 = P.addFeature(part, 'extrude', { sketch: s1.id, depth: 10 });
+  const a = S.newSketch();
+  const holes = [[15, 20], [40, 30], [40.8, 55], [100, 40]];
+  const pts = holes.map(([x, y]) => S.addPoint(a, x, y));
+  const s2 = P.addFeature(part, 'sketch', { plane: { kind: 'face', feature: e1.id, face: 'end' }, sketch: a });
+  P.addFeature(part, 'hole', { sketch: s2.id, d: 4, through: true });
+  const build = (drawing) => {
+    const regen = K.regenerate(part, M), data = D.meshViews(regen.mesh, { M, drawing });
+    const model = DD.dimModel(part, regen, D.partHoles(part, regen));
+    const sheet = D.composeSheets(data, { name: 'Test', date, drawing, annotate: G.annotationGeometry, model })[0];
+    return { regen, data, model, sheet };
+  };
+  const drawing = { section: null, detail: null, notes: [], sheet: 'a2', scale: 1 };
+  let b = build(drawing);
+  const pick = (u, v) => A.stored(A.pickAnchor(A.viewCandidates(b.model.ix, b.sheet.maps.top.basis), [u, v], 0.4, ['point']).anchor);
+
+  section('MW.188 drawings: ordinate dimensions, values and layout');
+  const origin = pick(0, 0);
+  const plainText = P.toJSON(part);
+  const across = DD.addOrdinate(drawing, { view: 'top', axis: 'x', origin, side: -1, offset: 14 });
+  for (const q of [pick(15, 20), pick(40, 30), pick(40.8, 55), pick(100, 40), pick(120, 0)]) DD.addOrdPoint(drawing, across, q);
+  const up = DD.addOrdinate(drawing, { view: 'top', axis: 'y', origin, side: -1, offset: 12 });
+  for (const q of [pick(15, 20), pick(40.8, 55), pick(0, 80)]) DD.addOrdPoint(drawing, up, q);
+  b = build(drawing);
+  const of = (id, sheet = b.sheet) => sheet.ordinates.find((q) => q.id === id);
+  const words = (id, sheet) => of(id, sheet).numbers.map((q) => q.text).join(' ');
+  ok(words(across) === '0 15 40 40.8 100 120' && !of(across).lost, 'across: ' + words(across));
+  ok([0, 15, 40, 40.8, 100, 120].every((v, i) => near(of(across).numbers[i].value, v, 1e-4)), 'the values are the distances from the origin');
+  ok(words(up) === '0 20 55 80', 'up: ' + words(up));
+  const map = b.sheet.maps.top, ns = of(across).numbers;
+  ok(near(of(across).row, map.y - 14, 1e-9) && near(of(up).row, map.x - 12, 1e-9), 'each row sits its offset from the view\'s edge');
+  ok(near(ns[1].at, map.toSheet(15, 0)[0], 1e-9) && ns[1].shift === 0, 'a number with room stands under its point');
+  ok(ns[3].at - ns[2].at >= O.ORD_GAP - 1e-9 && ns[2].shift < 0 && ns[3].shift > 0 && near(ns[2].shift + ns[3].shift, 0), `40 and 40.8 are moved apart evenly (${ns[2].shift.toFixed(3)}, ${ns[3].shift.toFixed(3)})`);
+  ok(ns.every((p, i) => ns.slice(i + 1).every((q) => p.box[2] <= q.box[0] + 1e-9 || q.box[2] <= p.box[0] + 1e-9)), 'no number lies on another');
+  ok(b.sheet.texts.some((t) => t.text === '40.8' && t.rot === 90) && b.sheet.texts.some((t) => t.text === '55' && !t.rot), 'across reads upward, up reads level');
+  ok(O.spread([{ at: 0 }, { at: 1 }, { at: 2 }], 3).join() === '-2,1,4', 'three crowded places spread about their middle');
+  ok(O.spread([{ at: 0, fixed: 1 }, { at: 2 }], 3).map((v) => Math.round(v * 1e3) / 1e3).join() === '1,4', 'a dragged number stays and its neighbor makes room');
+
+  section('MW.188 drawings: ordinate numbers at 1:2 and in inches');
+  const half = build({ ...clone(drawing), scale: 0.5 });
+  const hm = half.sheet.maps.top;
+  ok(words(across, half.sheet) === '0 15 40 40.8 100 120', 'at 1:2 the numbers are still the true sizes');
+  ok(near(of(across, half.sheet).numbers[4].at - of(across, half.sheet).numbers[0].at, 50, 1e-6) && near(of(across, half.sheet).numbers[5].at - hm.toSheet(120, 0)[0], 0, 1e-9), 'and the places are at half scale');
+  const inch = build({ ...clone(drawing), units: { unit: 'in' } });
+  ok(of(across, inch.sheet).numbers[5].text === '4.724', 'in inches 120 mm reads 4.724 (' + of(across, inch.sheet).numbers[5].text + ')');
+  const dec = clone(drawing); DD.ordById(dec, across).dec = 2;
+  ok(words(across, build(dec).sheet) === '0.00 15.00 40.00 40.80 100.00 120.00', 'decimals of the series');
+
+  section('MW.188 drawings: dragged and deleted numbers');
+  const moved = clone(drawing);
+  DD.ordById(moved, across).jog = { 4: 6, 2: -5 };
+  let mb = build(moved);
+  ok(near(of(across, mb.sheet).numbers[4].shift, 6, 1e-6) && near(of(across, mb.sheet).numbers[2].shift, -5, 1e-6), 'a dragged number keeps its own shift');
+  DD.removeOrdPoint(moved, across, 2);
+  ok(JSON.stringify(DD.ordById(moved, across).jog) === '{"3":6}' && DD.ordById(moved, across).points.length === 4, 'deleting one number takes its shift and keeps the others with their points');
+  ok(words(across, build(moved).sheet) === '0 15 40.8 100 120', 'one number deleted: ' + words(across, build(moved).sheet));
+
+  section('MW.188 drawings: ordinate dimensions follow the part, lost references, the file');
+  part.drawing = clone(drawing); part.drawing.stamp = F.stampOf(part.drawing, b.data);
+  const text = P.toJSON(part);
+  ok(JSON.parse(text).version === 25, 'a part with ordinate dimensions says version ' + JSON.parse(text).version);
+  const back = P.readPart(text);
+  ok(JSON.stringify(back.drawing.ordinates) === JSON.stringify(part.drawing.ordinates), 'read and written: the same series');
+  const once = P.toJSON(P.readPart(plainText));
+  ok(!once.includes('ordinates') && P.toJSON(P.readPart(once)) === once && JSON.parse(once).version < 25, 'a file without them saves to the same text, with no new fields');
+  const bad = (change) => { const d = JSON.parse(text); change(d.drawing.ordinates[0]); try { P.readPart(JSON.stringify(d)); return false; } catch { return true; } };
+  ok(bad((q) => { q.axis = 'z'; }) && bad((q) => { q.side = 0; }) && bad((q) => { q.offset = -1; }) && bad((q) => { q.origin = { k: 'zz' }; }) && bad((q) => { q.points = 'x'; }) && bad((q) => { q.jog = { 99: 1 }; }) && bad((q) => { q.jog = { 1: 'a' }; }) && bad((q) => { q.view = '../x'; }), 'a bad series is refused');
+  const hole = sk && part.features.find((f) => f.id === s2.id).sketch.entities.find((e) => e.id === (pts[0].id || pts[0]));
+  hole.x = 20;
+  b = build(part.drawing);
+  ok(words(across, b.sheet) === '0 20 40 40.8 100 120' && !of(across, b.sheet).lost, 'the hole at 15 moved to 20: ' + words(across, b.sheet));
+  F.acceptPart(part.drawing, b.data, b.model, b.sheet.maps);
+  ok(near(DD.ordById(part.drawing, across).points[0].o[0], 20, 1e-3), 'Update drawing takes the new place');
+  const gone = clone(part.drawing);
+  DD.ordById(gone, across).points[1] = { ...DD.ordById(gone, across).points[1], faces: ['f99.a', 'f99.b'] };
+  const gb = build(gone);
+  ok(of(across, gb.sheet).lost && of(across, gb.sheet).numbers[2].text === '40 (?)' && of(across, gb.sheet).numbers.filter((q) => q.lost).length === 1, 'a point whose edge is gone is flagged: ' + words(across, gb.sheet));
+  const probs = F.checkDrawing({ drawing: gone, data: gb.data, model: gb.model, sheets: [gb.sheet] });
+  ok(probs.some((p) => p.kind === 'ord_lost' && p.id === across && p.text === '40 (?)'), 'Check drawing lists it');
+  DM.removeView(gone, 'top');
+  ok(!gone.ordinates, 'the series goes with its view');
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   let pass = 0, fail = 0;
   const ok = (c, m) => { if (c) { pass++; if (process.argv.includes('--verbose')) console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } };
@@ -383,6 +610,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     } catch (e) { console.log('  (no OpenCascade: ' + e.message + ')'); }
   }
   await runDrawDimTests({ ok, section, oc });
+  const { default: Module } = await import(path.join(REPO, 'public_html/assets/vendor/manifold-3d/current/manifold.js'));
+  const M = await Module(); M.setup();
+  await runDrawUnitTests({ ok, section, M });
+  await runDrawRingTests({ ok, section, M });
+  await runDrawOrdinateTests({ ok, section, M });
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 }

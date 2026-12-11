@@ -1,6 +1,6 @@
 % Gyroid block: a block filled with a minimal-surface sheet (a gyroid, Schwarz P or diamond), the simplest lattice generator.
 % Method: the surface g(x) = 0 of a triply periodic function, offset both ways by half the wall (field.js; textbook formulas).
-% Units: millimetres. Result: `body` (the surface mesh) and `sheet` (the numbers that came out).
+% Units: millimeters. Result: `body` (the surface mesh) and `sheet` (the numbers that came out).
 % @generator Gyroid block
 % @input size: mm = 30 [10 .. 120] "Block side"
 % @input cell: mm = 10 [3 .. 40] "Cell size"

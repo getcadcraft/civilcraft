@@ -129,7 +129,7 @@ export function createFeatures(ctx) {
     const say = (m) => ctx.say(m);
     const run = async (fn) => { try { await fn(); } catch (e) { say(t('fl.team.err.offline')); } };
     const setShared = (label, shared, extra = {}) => edit(id, label, (x) => ({ ...x, ...extra, shared }));
-    const btn = (attr, label, fn) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', [attr]: '', onclick: () => run(fn) }, label);
+    const btn = (attr, label, fn) => el('button', { type: 'button', className: 'btn-line btn-sm-cc' + (attr === 'data-fl-stop' ? ' btn-danger' : ''), [attr]: '', onclick: () => run(fn) }, label);
     const buttons = [];
     if (!sh) {
       buttons.push(btn('data-fl-share', t('fl.team.share'), async () => {
@@ -449,7 +449,7 @@ export function createFeatures(ctx) {
     // (feature-tools-ui.js); this page keeps one compact row of buttons that start them with this line picked.
     out.push(...(ctx.toolsRow?.(f) || []));
     if (f.closed && f.use === 'design' && ctx.mergeBlock) out.push(...ctx.mergeBlock(id));   // 0.12 pass 163 (#2167): merge order and clip boundaries of a closed design line
-    out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', onclick: () => ctx.command('delete') }, el('i', { className: 'bi bi-trash3', 'aria-hidden': 'true' }), ' ', t('fl.props.delete'))));
+    out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => ctx.command('delete') }, t('fl.props.delete'))));
     return out;
   }
 
@@ -509,13 +509,17 @@ export function createFeatures(ctx) {
     }
     fx.overlayMarks(c2d, toScreen, C, f, font);   // 0.12 SU.2168: the PIs of its tangent curves, a joint that is not tangent
   }
+  /** The line out of the state, and out of the terrains that were built from it (inside the caller's own undo step). */
+  function drop(s, id) {
+    s.features = s.features.filter((x) => x.id !== id);
+    for (const tn of ctx.terrainsOf?.(s) || []) { tn.features = tn.features.filter((x) => x !== id); if (tn.boundary === id) tn.boundary = null; tn.holes = (tn.holes || []).filter((x) => x !== id); }   // 0.12 SU.2115
+  }
   function remove(id) {
     const f = find(id);
     if (!f) return false;
     const inTerrain = (ctx.terrainsOf?.(P().state) || []).some((tn) => tn.features.includes(id) || tn.boundary === id || (tn.holes || []).includes(id));
     P().change(t('fl.undo.delete'), (s) => {
-      s.features = s.features.filter((x) => x.id !== id);
-      for (const tn of ctx.terrainsOf?.(s) || []) { tn.features = tn.features.filter((x) => x !== id); if (tn.boundary === id) tn.boundary = null; tn.holes = (tn.holes || []).filter((x) => x !== id); }   // 0.12 SU.2115
+      drop(s, id);
     }, inTerrain ? undefined : { keys: P().listKeys('features', id) });
     ctx.say(t('fl.deleted', { name: f.name }));
     return true;
@@ -549,6 +553,6 @@ export function createFeatures(ctx) {
     c2d.restore();
     return items.length;
   }
-  return { drawAs, finish, props, teamBlock, slopeBlock, longBlock, offsetBlock, editActions: fx.editActions, addLines, teamProject, sceneItems, pick, grip, overlay, remove, find, gradeLayer,
+  return { drawAs, finish, props, teamBlock, slopeBlock, longBlock, offsetBlock, editActions: fx.editActions, addLines, teamProject, sceneItems, pick, grip, overlay, remove, drop, find, gradeLayer,
     curveBar: fx.curveBar, syncCurveBar: fx.syncCurveBar, armRadiusPoint: fx.armRadiusPoint, radiusPoint: fx.radiusPoint, draftOverlay: fx.draftOverlay, curveRadius: fx.radius, replaceWith: fx.replaceWith };   // 0.12 SU.2168
 }

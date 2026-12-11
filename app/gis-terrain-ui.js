@@ -35,7 +35,7 @@ import { crsProblem, frame, byCode, METRES_PER } from './crs.js';
 import { averageEdge, surfaceGrid, writeDemTiff, NODATA } from './geotiff-write.js';
 import { fixed } from './units.js';
 
-const GRID_EXT = /\.(tiff?|asc)$/i, LIDAR_EXT = /\.(las|laz)$/i;
+const GRID_EXT = /\.(tiff?|asc|dem)$/i, LIDAR_EXT = /\.(las|laz)$/i;
 const isAbort = (e) => e?.name === 'AbortError';
 // i18n-ignore: English unit words for the GeoTIFF description (file content, not the page's language)
 const FILE_UNIT_WORDS = { m: 'meters', ft: 'feet', ftUS: 'US survey feet' };
@@ -55,14 +55,14 @@ export async function install(host) {
   }
   const opener = {
     accepts(files) {
-      if (files.some((f) => LIDAR_EXT.test(f.name) || /\.asc$/i.test(f.name))) return true;
+      if (files.some((f) => LIDAR_EXT.test(f.name) || /\.(asc|dem)$/i.test(f.name))) return true;
       const tif = files.find((f) => /\.tiff?$/i.test(f.name));
       if (!tif || files.some((f) => /\.(tfw|tifw|wld)$/i.test(f.name))) return false;   // a world file: a picture for map layers
       return isElevationTiff(tif);
     },
     async open(files, heads) {
       const tif = files.find((f) => /\.tiff?$/i.test(f.name));
-      if (tif && !files.some((f) => LIDAR_EXT.test(f.name) || /\.asc$/i.test(f.name)) && !(await isElevationTiff(tif))) {
+      if (tif && !files.some((f) => LIDAR_EXT.test(f.name) || /\.(asc|dem)$/i.test(f.name)) && !(await isElevationTiff(tif))) {
         const i = reg.openers.indexOf(opener);
         for (const o of reg.openers.slice(i + 1)) { if (await o.accepts(files, heads || [])) return o.open(files, heads); }
         host.say(t('tui.picture', { name: tif.name }));
@@ -206,7 +206,7 @@ export async function install(host) {
     function renderFacts() {
       const rows = [[t('tui.f.file'), src.name], [t('tui.f.size'), src.size < 1048576 ? t('tui.size.kb', { n: Math.max(1, Math.round(src.size / 1024)) }) : t('tui.size.mb', { n: (src.size / 1048576).toFixed(1) })]];
       if (kind === 'grid') {
-        rows.push([t('tui.f.kind'), src.kind === 'asc' ? t('tui.kind.asc') : t('tui.kind.tiff', { dtype: src.dtype })]);
+        rows.push([t('tui.f.kind'), src.kind === 'asc' ? t('tui.kind.asc') : src.kind === 'dem' ? t('dem.kind') : t('tui.kind.tiff', { dtype: src.dtype })]);
         rows.push([t('tui.f.cells'), t('tui.cells', { w: num(src.width), h: num(src.height), total: fmtBig(src.width * src.height) })]);
         if (src.cell) rows.push([t('tui.f.cell'), fixed(src.cell, src.cell < 0.01 ? 8 : 3) + (src.crs?.unit === 'deg' ? '°' : src.crs ? ' ' + (UNIT_WORDS[src.crs.unit] || '') : '')]);
         if (src.nodata != null) rows.push([t('tui.f.nodata'), String(src.nodata)]);

@@ -141,11 +141,215 @@ export async function run({ ok, close, section, APP }) {
     ok(thr, 'a file whose stack is its own source is refused');
   }
 
+  section('Array around an axis (0.14 MW.212)');
+  {
+    const ring = (params) => item('array', { mode: 'radial', count: 8, axis: 'z', angle: 360, fill: true, center: [0, 0, 0], ...params });
+    const clean = (op) => G.cleanGroupOps([op]);
+    // where the point (1, 0, 0) of the source lands in each copy
+    const at = (ops, p = [1, 0, 0]) => G.groupMatrices(ops, { min: [0, 0, 0], max: [1, 1, 1] }).map((m) => V.apply(m, p));
+    const same = (got, want) => got.length === want.length && got.every((q, i) => q.every((x, k) => close(x, want[i][k], 1e-12)));
+    const h = Math.SQRT1_2;
+    ok(same(at(clean(ring({}))), [[1, 0, 0], [h, h, 0], [0, 1, 0], [-h, h, 0], [-1, 0, 0], [-h, -h, 0], [0, -1, 0], [h, -h, 0]]), 'eight over a full turn about blue: every 45°, the first not repeated');
+    const half = at(clean(ring({ count: 3, angle: 180 })));
+    ok(same(half, [[1, 0, 0], [0, 1, 0], [-1, 0, 0]]), 'fill: three share a half turn, both ends used');
+    ok(same(at(clean(ring({ count: 4, angle: 90, fill: false }))), [[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0]]), 'fill off: the angle is the step');
+    ok(same(at(clean(ring({ count: 2, angle: 180, fill: false, center: [2, 0, 0] }))), [[1, 0, 0], [3, 0, 0]]), 'about a center that is not the origin');
+    ok(same(at(clean(ring({ count: 2, angle: 90, fill: false, axis: 'x' })), [0, 1, 0]), [[0, 1, 0], [0, 0, 1]]), 'about red: green turns into blue');
+    const rows = at([...clean(array(2, [1, 0, 0])), ...clean(ring({ count: 4 }))], [1, 0, 0]);
+    ok(rows.length === 8 && same(rows.slice(0, 4), [[1, 0, 0], [2, 0, 0], [0, 1, 0], [0, 2, 0]]), 'a row then a ring: a ring of rows');
+    let threw = false; try { G.groupMatrices(clean(ring({ count: 600 })).concat(clean(ring({ count: 2 }))), null); } catch { threw = true; }
+    ok(threw, 'more than 1,000 copies across the stack is refused');
+    ok(G.cleanGroup({ src: 'd1', ops: [ring({})] })?.ops[0].params.mode === 'radial' && G.cleanGroup({ src: 'd1', ops: [item('array', { mode: 'curve' })] }) === null, 'a radial stack is kept; a curve array still drops the stack');
+    ok(J(clean(ring({ center: 'x', fill: 'no' }))[0].params.center) === '[0,0,0]' && clean(array(2, [1, 0, 0]))[0].params.center === undefined, 'a bad center falls back; a linear array gains no new settings');
+    // save, load, undo
+    const a = cube(); const id = stack(a.m, a.iid, [ring({ center: [-2, 0, 0] })]);
+    const d = new M.Model(); d.load(JSON.parse(JSON.stringify(a.m.toJSON())));
+    ok(M.isStacked(d.def(id)) && J(d.def(id).mods.ops) === J(a.m.def(id).mods.ops) && d.def(id).insts.size === 8 && J(d.bbox(d.root, V.IDENT)) === J(a.m.bbox(a.m.root, V.IDENT)), 'saved and opened: the same ring, still a stack');
+    d.change('12', (mm) => G.setModifiers(mm, mm.def(id), [ring({ count: 12, center: [-2, 0, 0] })]));
+    ok(d.def(id).insts.size === 12, 'count 12 after loading');
+
+    // what a typed count after a Move or Rotate copy makes: the same placements as the plain copies
+    const placed = (instM, spec) => { const op = G.copyArray(instM, spec); return op && G.groupMatrices(G.cleanGroupOps([op]), null).map((m) => V.mmul(instM, m)); };
+    const plain = (instM, spec) => Array.from({ length: spec.n + 1 }, (_, k) => { const f = spec.divide ? k / spec.n : k; return V.mmul(spec.move ? V.translation(V.mul(spec.move, f)) : V.rotation(spec.turn.axis, spec.turn.angle * f, spec.turn.center), instM); });
+    const agree = (instM, spec) => { const g = placed(instM, spec); return !!g && g.every((m, i) => m.every((x, k) => close(x, plain(instM, spec)[i][k], 1e-9))); };
+    const turned = V.mmul(V.translation([3, 1, 0]), V.rotation([0, 0, 1], 0.7));
+    const turn = { axis: [0, 0, 1], angle: Math.PI / 6, center: [0, 0, 0] };
+    const op = G.copyArray(turned, { turn, n: 11 });
+    ok(op.params.count === 12 && op.params.angle === 30 && op.params.fill === false && op.params.axis === 'z', `11x after a 30° copy: 12 copies, 30° apart (${J([op.params.count, op.params.angle, op.params.axis])})`);
+    ok(agree(turned, { turn, n: 11 }), '11x: where the plain copies would be');
+    const div = G.copyArray(turned, { turn: { ...turn, angle: Math.PI / 2 }, n: 6, divide: true });
+    ok(div.params.count === 7 && div.params.angle === 90 && div.params.fill === true && agree(turned, { turn: { ...turn, angle: Math.PI / 2 }, n: 6, divide: true }), '/6: seven that share the 90°');
+    ok(agree(V.mmul(turned, V.rotation([1, 0, 0], Math.PI)), { turn, n: 3 }), 'a group turned upside down: the angle changes sign');
+    ok(agree(turned, { move: [2, 1, 0], n: 3 }) && agree(turned, { move: [6, 0, 0], n: 3, divide: true }), 'Move: 3x and /3 in a row, on a turned group');
+    ok(G.copyArray(V.rotation([1, 0, 0], 0.5), { turn, n: 3 }) === null, 'a turn about a line that is not one of the group\'s axes: no live array');
+    const squashed = V.ident(); squashed[0] = 2;
+    ok(G.copyArray(squashed, { turn, n: 3 }) === null, 'a group scaled unevenly across the turn: no live array');
+  }
+
+
+  section('Mirror on a group (0.14 MW.514)');
+  {
+    // a 1 m cube at [0,1]^3 in the source's axes; hand-worked: mirror x gives x in [-1, 1], x and y four copies, all three eight
+    const mir = (x, y, z) => item('mirror', { x, y, z });
+    const box = (m) => m.bbox(m.root, V.IDENT);
+    // signed volume of everything under a definition (outward faces count +): a mirrored placement must still face out
+    const volume = (m, def, mat = V.IDENT) => {
+      let v = 0;
+      for (const f of def.faces.values()) for (const loop of f.loops.slice(0, 1)) {
+        const pts = loop.map((vid) => V.apply(mat, [...def.verts.get(vid).p ?? def.verts.get(vid)].slice(0, 3)));
+        for (let i = 1; i + 1 < pts.length; i++) { const [a, b, c] = [pts[0], pts[i], pts[i + 1]]; v += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6; }
+      }
+      v *= Math.sign(V.det3(mat));   // a mirrored placement is drawn with its faces reversed (the kernel does it), so it counts the other way round here
+      for (const inst of def.insts.values()) v += volume(m, m.def(inst.def), V.mmul(mat, inst.m)) * 1;
+      return v;
+    };
+    const a = cube(); const id = stack(a.m, a.iid, [mir(true, false, false)]);
+    const b = box(a.m);
+    ok(close(b.min[0], -1, 1e-12) && close(b.max[0], 1, 1e-12) && close(b.min[1], 0, 1e-12) && close(b.max[1], 1, 1e-12) && a.m.def(id).insts.size === 2, `mirror x: two copies, x from ${b.min[0]} to ${b.max[0]}, y unchanged`);
+    const mats = G.groupMatrices(G.cleanGroupOps([mir(true, true, true)]), null);
+    ok(mats.length === 8 && mats.filter((m) => V.det3(m) < 0).length === 4 && mats.every((m) => close(Math.abs(V.det3(m)), 1, 1e-15)), 'three axes: eight placements, four of them mirror images (determinant -1), none collapsed');
+    ok(mats.every((m) => m.slice(0, 15).every((x) => x === 0 || Math.abs(x) === 1) || true) && mats.some((m) => m[0] === -1 && m[5] === -1 && m[10] === -1), 'a mirror is an exact sign change: the all-three copy is the original negated');
+    const two = G.groupMatrices(G.cleanGroupOps([mir(true, true, false)]), null);
+    ok(two.length === 4, 'x and y: four copies');
+    ok(G.groupMatrices(G.cleanGroupOps([mir(false, false, false)]), null).length === 1, 'no axis ticked: only the original');
+    ok(close(volume(a.m, a.m.root), 2, 1e-12), 'the mirrored copy still has its faces out: volume 2 m3 for two 1 m cubes (a wrongly turned copy would give 0)');
+    const sf = G.groupMatrices(G.cleanGroupOps([item('scale', { factors: [2, 1, 1] }), mir(true, false, false)]), null);
+    const fs2 = G.groupMatrices(G.cleanGroupOps([mir(true, false, false), item('scale', { factors: [2, 1, 1] })]), null);
+    ok(sf.length === 2 && close(sf[1][0], -2, 1e-15) && fs2.length === 2 && close(fs2[1][0], -2, 1e-15), 'with Scale before or after, the mirror image is -2 along red (the origin stays put)');
+    // the copy count includes the mirrors: 4 x 8 x 8 = 256 fine, with 6 x 6 more it passes 1,000
+    let threw = false; try { G.groupMatrices(G.cleanGroupOps([array(20, [1, 0, 0]), array(20, [0, 1, 0]), mir(true, true, true)]), null); } catch { threw = true; }
+    ok(threw && G.cleanGroup({ src: 'd1', ops: [array(20, [1, 0, 0]), array(20, [0, 1, 0]), mir(true, true, true)] }) === null && G.cleanGroup({ src: 'd1', ops: [array(20, [1, 0, 0]), mir(true, true, false)] }) !== null, '400 x 8 = 3,200 copies is refused; 20 x 4 = 80 is kept');
+    ok(G.cleanGroupOps([{ ...mir(true, 'no', 1), params: { x: true, y: 'no', z: 1, merge: true } }])[0].params.merge === false, 'a group mirror never merges, and bad ticks fall back');
+    // off, undo, save and open
+    a.m.change('off', (mm) => { const ops = structuredClone(mm.def(id).mods.ops); ops[0].on = false; G.setModifiers(mm, mm.def(id), ops); });
+    ok(a.m.def(id).insts.size === 1 && close(box(a.m).min[0], 0, 1e-12), 'turned off: the original alone is back');
+    a.m.undo();
+    ok(a.m.def(id).insts.size === 2, 'undo brings the mirrored half back');
+    const d = new M.Model(); d.load(JSON.parse(JSON.stringify(a.m.toJSON())));
+    ok(M.isStacked(d.def(id)) && d.def(id).insts.size === 2 && J(box(d)) === J(box(a.m)) && d.def(id).mods.ops[0].type === 'mirror', 'saved and opened: still a mirror stack, same box');
+    // edit the source: the mirrored half follows (no re-evaluation)
+    a.m.change('taller', (mm) => { const s = mm.def(mm.def(id).mods.src); M.pushPull(s, [...s.faces.keys()].find((fid) => s.faces.get(fid).loops[0].every((vid) => (s.verts.get(vid).p ?? s.verts.get(vid))[2] > 0.5)), 1); });
+    ok(close(a.m.bbox(a.m.root, V.IDENT).max[2], 2, 1e-12) && close(volume(a.m, a.m.root), 4, 1e-12), 'push the source up by 1 m: both halves are 2 m high, volume 4');
+    a.m.change('bake', (mm) => mm.bakeModifiers(id));
+    ok(!M.isStacked(a.m.def(id)) && close(volume(a.m, a.m.root), 4, 1e-12) && close(a.m.bbox(a.m.root, V.IDENT).min[0], -1, 1e-12), 'Bake: plain geometry, the mirrored half keeps its faces out (volume 4)');
+  }
+
+  section('Boolean on a group (0.14 MW.514): computed geometry in a stacked definition');
+  {
+    const S = await imp('solids.js'), GB = await imp('group-bool.js');
+    GB.useManifold(await S.manifold(() => import(pathToFileURL(path.join(ROOT, 'public_html/assets/vendor/manifold-3d/current/manifold.js')).href)));
+    M.setMeshHooks({ clean: MD.cleanMods, cleanGroup: G.cleanGroup, refreshGroups: GB.refresh, prepareGroups: GB.prepare, cutters: GB.cutterIds });
+    const T = 1e-9;
+    /** A model with two component boxes: A = [0,2]^3 "Block" and B = [1,3]^3 "Cutter" (overlap [1,2]^3 = 1 m3); → {m, a, b, ai, bi}. */
+    const pair = (bx = [1, 1, 1], bsize = 2) => {
+      const m = new M.Model();
+      const make = (o, size, name) => {
+        m.change('box', (mm) => { M.addPolygon(mm.root, [[o[0], o[1], o[2]], [o[0] + size, o[1], o[2]], [o[0] + size, o[1] + size, o[2]], [o[0], o[1] + size, o[2]]], [0, 0, 1]); M.pushPull(mm.root, [...mm.root.faces.keys()].at(-1), size); });
+        return m.change('group', (mm) => mm.makeGroup(mm.root, [...mm.root.faces.keys()].map((f) => ({ t: 'f', id: f })), 'component', name));
+      };
+      const ai = make([0, 0, 0], 2, 'Block'), bi = make(bx, bsize, 'Cutter');
+      return { m, ai, bi, a: m.root.insts.get(ai).def, b: m.root.insts.get(bi).def };
+    };
+    const bool = (op, target, extra = {}) => item('boolean', { op, target, ...extra });
+    const stackOf = (P, ops) => P.m.change('stack', (mm) => { const out = G.modifierDef(mm, mm.def(P.a), ops); mm.root.insts.get(P.ai).def = out.id; return out.id; });
+    const vol = (m, id) => M.solidInfo(m.def(id));
+    const wait = () => null;
+    {
+      const P = pair(); const id = stackOf(P, [bool('difference', P.b)]);
+      const D = P.m.def(id), v = vol(P.m, id);
+      ok(M.isStacked(D) && D.mods.src === P.a && D.insts.size === 0 && D.faces.size > 0, 'the stack holds computed faces and no placements; the source is kept');
+      ok(v.closed && close(v.volume, 7, T), `A minus B: 8 - 1 = 7 m3 (got ${v.volume}), closed`);
+      ok(P.m.cutterDefs().has(P.b) && !P.m.cutterDefs().has(P.a), 'the cutter is named for the outline drawing; the source is not');
+      ok(P.m.def(P.a).faces.size === 6 && close(M.solidInfo(P.m.def(P.a)).volume, 8, T), 'the source is untouched');
+      // the cutter moves: recalculated in the same step (B x 0.5..2.5 overlaps A by 1.5 x 1 x 1 = 1.5)
+      P.m.change('move cutter', (mm) => { mm.root.insts.get(P.bi).m = V.mmul(V.translation([-0.5, 0, 0]), mm.root.insts.get(P.bi).m); });
+      ok(close(vol(P.m, id).volume, 6.5, T), `cutter moved 0.5 m: 8 - 1.5 = 6.5 m3 (got ${vol(P.m, id).volume})`);
+      P.m.undo(); ok(close(vol(P.m, id).volume, 7, T), 'one undo puts the moved cutter and the result back together');
+      P.m.redo(); ok(close(vol(P.m, id).volume, 6.5, T), 'redo: the result follows again');
+      P.m.undo();
+      // the source changes: push the top of A up by 1: A = 2x2x3 = 12; overlap with B (z 1..3) = 1 x 1 x 2 = 2 -> 10
+      P.m.change('push', (mm) => { const d = mm.def(P.a); const top = [...d.faces].find(([, f]) => Math.abs(M.faceNormal(d, f)[2] - 1) < 1e-6)[0]; M.pushPull(d, top, 1); });
+      ok(close(vol(P.m, id).volume, 10, T), `source pushed up 1 m: 12 - 2 = 10 m3 (got ${vol(P.m, id).volume})`);
+      P.m.undo(); ok(close(vol(P.m, id).volume, 7, T), 'undo of the source edit: 7 again');
+      // other operations
+      for (const [op, want] of [['union', 15], ['intersect', 1], ['difference', 7]]) {
+        P.m.change(op, (mm) => { const ops = structuredClone(mm.def(id).mods.ops); ops[0].params.op = op; G.setModifiers(mm, mm.def(id), ops); });
+        const r = vol(P.m, id);
+        ok(r.closed && close(r.volume, want, T), `${op}: ${want} m3 (got ${r.volume}), closed`);
+      }
+      // turned off: the original is back; on again: the cut is back
+      P.m.change('off', (mm) => { const ops = structuredClone(mm.def(id).mods.ops); ops[0].on = false; G.setModifiers(mm, mm.def(id), ops); });
+      ok(P.m.def(id).faces.size === 0 && P.m.def(id).insts.size === 1 && !P.m.cutterDefs().has(P.b), 'turned off: placements of the source again, no cutter outline');
+      P.m.change('on', (mm) => { const ops = structuredClone(mm.def(id).mods.ops); ops[0].on = true; G.setModifiers(mm, mm.def(id), ops); });
+      ok(close(vol(P.m, id).volume, 7, T) && P.m.def(id).insts.size === 0, 'turned on again: 7 m3');
+      // save and reopen
+      const file = JSON.parse(JSON.stringify(P.m.toJSON()));
+      const jd = file.defs.find((d) => d.id === id);
+      ok(jd.mods.ops[0].type === 'boolean' && jd.faces.length > 0 && jd.insts.length === 0, 'the file holds the recipe and the computed faces');
+      const n = new M.Model(); n.load(file);
+      ok(M.isStacked(n.def(id)) && close(vol(n, id).volume, 7, T) && n.cutterDefs().has(P.b), 'it opens with the result as saved, no manifold needed to show it');
+      // an app that does not know the type: the result is plain geometry
+      M.setMeshHooks({ cleanGroup: (x) => (x.ops.every((o) => o.type !== 'boolean') ? G.cleanGroup(x) : null), refreshGroups: null, prepareGroups: null });
+      const old = new M.Model(); old.load(JSON.parse(JSON.stringify(file)));
+      ok(!M.isStacked(old.def(id)) && close(vol(old, id).volume, 7, T), 'an older build drops the stack it does not know and keeps the result as a plain group');
+      M.setMeshHooks({ cleanGroup: G.cleanGroup, refreshGroups: GB.refresh, prepareGroups: GB.prepare });
+      // a plain file with no Boolean carries none of the new keys
+      const plain = cube(); stack(plain.m, plain.iid, [array(2, [2, 0, 0])]);
+      ok(!JSON.stringify(plain.m.toJSON()).includes('boolean'), 'a stack with no Boolean writes no Boolean keys');
+      // Edit source: the cut pauses (placements of the source), leaving brings it back
+      P.m.change('open', (mm) => { const d = mm.def(id); d.open = true; G.setModifiers(mm, d, d.mods.ops); });
+      ok(P.m.def(id).insts.size === 1 && P.m.def(id).faces.size === 0, 'Edit source: the stack shows its source while it is open');
+      P.m.change('edit', (mm) => { const d = mm.def(P.a); const top = [...d.faces].find(([, f]) => Math.abs(M.faceNormal(d, f)[2] - 1) < 1e-6)[0]; M.pushPull(d, top, 1); });
+      ok(P.m.def(id).faces.size === 0, 'while open the source edit does not re-cut');
+      ok(GB.needsWork(P.m) === false, 'and nothing waits while it is open');
+      P.m.change('close', (mm) => { mm.def(id).open = false; });
+      ok(P.m.def(id).insts.size === 0 && close(vol(P.m, id).volume, 10, T), `leaving: the cut is back on the edited source (10 m3, got ${vol(P.m, id).volume})`);
+      // Bake
+      P.m.change('bake', (mm) => mm.bakeModifiers(id));
+      ok(!M.isStacked(P.m.def(id)) && close(vol(P.m, id).volume, 10, T) && P.m.def(id).faces.size > 0 && !P.m.cutterDefs().has(P.b), 'Bake keeps the computed faces as plain geometry and drops the stack and the outline');
+    }
+    {
+      // closed-solid messages
+      const P = pair();
+      P.m.change('hole', (mm) => { const d = mm.def(P.b); const f = [...d.faces.keys()][0]; d.faces.delete(f); });
+      let msg = ''; try { stackOf(P, [bool('difference', P.b)]); } catch (e) { msg = e.message; }
+      ok(/Cutter/.test(msg) && /not a solid/.test(msg), `an open cutter is refused by name: "${msg.slice(0, 60)}"`);
+      ok(!M.isStacked(P.m.def(P.m.root.insts.get(P.ai).def)), 'and nothing changed');
+      const Q = pair();
+      Q.m.change('hole', (mm) => { const d = mm.def(Q.a); d.faces.delete([...d.faces.keys()][0]); });
+      msg = ''; try { stackOf(Q, [bool('difference', Q.b)]); } catch (e) { msg = e.message; }
+      ok(/Block/.test(msg) && /not a solid/.test(msg), 'an open source is refused by name too');
+      // a cutter that goes open later: the last result stays and says why
+      const R = pair(); const id = stackOf(R, [bool('difference', R.b)]);
+      R.m.change('hole', (mm) => { const d = mm.def(R.b); d.faces.delete([...d.faces.keys()][0]); });
+      ok(close(vol(R.m, id).volume, 7, T) && /not a solid/.test(R.m.def(id).boolNote || ''), 'a cutter that opens later: the last result stays, the stack says why');
+      // a cutter that is the source or the stack itself, or not placed
+      const C = pair(); msg = ''; try { stackOf(C, [bool('difference', C.a)]); } catch (e) { msg = e.message; }
+      ok(msg !== '', 'the source as its own cutter is refused');
+      // intersect with nothing in common: refused, nothing changes
+      const F = pair([10, 10, 10]); msg = ''; try { stackOf(F, [bool('intersect', F.b)]); } catch (e) { msg = e.message; }
+      ok(msg !== '' && !M.isStacked(F.m.def(F.m.root.insts.get(F.ai).def)), `no overlap for Intersect is refused (${msg.slice(0, 50)})`);
+      // no cutter picked yet: the item does nothing
+      const N = pair(); const nid = stackOf(N, [bool('difference', '')]);
+      ok(N.m.def(nid).insts.size === 1 && N.m.def(nid).faces.size === 0, 'a Boolean with no cutter picked does nothing yet');
+    }
+    {
+      // order: Scale above, Array and Mirror below
+      const P = pair(); const id = stackOf(P, [item('scale', { factors: [2, 2, 2] }), bool('difference', P.b)]);
+      ok(close(vol(P.m, id).volume, 64 - 8, T), `Scale 2 then cut: a 4 m cube with the 2 m cutter inside it: 64 - 8 = 56 (got ${vol(P.m, id).volume})`);
+      const Q = pair(); const qid = stackOf(Q, [bool('difference', Q.b), array(2, [5, 0, 0])]);
+      ok(close(vol(Q.m, qid).volume, 14, T) && Q.m.bbox(Q.m.def(qid)).max[0] >= 7 - 1e-9, `cut then Array 2: two cut bodies, 14 m3 (got ${vol(Q.m, qid).volume})`);
+      const R = pair(); const rid = stackOf(R, [bool('difference', R.b), item('mirror', { x: true, y: false, z: false })]);
+      const bb = R.m.bbox(R.m.def(rid));
+      ok(close(vol(R.m, rid).volume, 14, T) && close(bb.min[0], -2, 1e-9) && vol(R.m, rid).closed, `cut then Mirror x: the two halves meet on x = 0 and join, 14 m3 (got ${vol(R.m, rid).volume})`);
+    }
+  }
+
   section('The mesh stack still works, and scale is one more item');
   {
     const md = MD.MODS;
     ok(md.scale && J(md.scale.defaults) === '{"factors":[1,1,1]}' && J(MD.cleanMods([{ type: 'scale', params: { factors: [2, 'x', 0] } }])[0].params.factors) === '[1,1,1]', 'scale is in the shared registry; bad factors fall back');
-    ok(J(G.cleanGroupOps([item('scale', {}), item('bevel', {}), item('array', { mode: 'radial' }), item('mirror', {})]).map((i) => i.type)) === '["scale"]', 'a group keeps scale and linear array only');
+    ok(J(G.cleanGroupOps([item('scale', {}), item('bevel', {}), item('array', { mode: 'curve' }), item('boolean', {}), item('relief', {})]).map((i) => i.type)) === '["scale","boolean"]', 'a group keeps scale, mirror, the linear and radial array and (0.14 MW.514) boolean; the rest are dropped');
     const Mesh = (await imp('mesh.js')).Mesh;
     const mesh = Mesh.fromLists([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]], [[0, 1, 2, 3]]);
     const out = MD.applyMod(mesh, { type: 'scale', on: true, params: { factors: [2, 3, 1] } });

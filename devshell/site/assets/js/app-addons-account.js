@@ -103,6 +103,38 @@ export function deliveryFor(item, edition, bundledIds = []) {
   return { ok: false, how: 'refused', why: item.firstParty === false ? 'outside-author-not-on-apple' : 'not-in-this-build' };
 }
 
+// ------------------------------------------------------------------------------------------------ Studio's own sign-in (0.14 SZ.5)
+
+/**
+ * A fetch() for the packed Studio: it goes through `cadcraftDesktop.cloud.request`, where the shell (Rust, account.rs) adds the device token it keeps in the system
+ * credential store. The page never holds a token and never opens a window to sign in. Only the account's add-on list, its merge and the package addresses
+ * (`/addons/package/<id>/<version>`, no query) pass; the shell allows nothing else for a page. Answers are real Responses: 401 when Studio is signed out (the shell
+ * says `signed_out`), 400 for an address that is not one of those, and a thrown TypeError when the network is down (what fetch does), so callers need no special case.
+ */
+/** The hub (Studio's home page) is the one window that downloads; app windows (under /apps/<slug>/) only read the store. */
+function isHubPage() { try { return !/\/apps\/[a-z]+\//.test(location.pathname); } catch { return false; } }
+export function desktopFetch(desk) {
+  const listPath = /^\/api\/v1\/account\/addons(\/merge)?(\?[0-9A-Za-z%@.,_+=&:*^~<>-]*)?$/;
+  const pkgPath = /^\/addons\/package\/[a-z][a-z0-9.-]{1,63}\/[0-9][0-9A-Za-z.+-]{4,60}$/;
+  const answer = (status, body, headers) => new Response(body === undefined ? null : body, { status, headers: headers || {} });
+  return async (input, init = {}) => {
+    let u; try { u = new URL(typeof input === 'string' ? input : input.url, 'https://cadcraft.invalid'); } catch { return answer(400); }
+    const path = pkgPath.test(u.pathname) ? u.pathname : u.pathname + u.search;   // a package address takes no query in the shell: the plain JSON form comes back
+    if (!listPath.test(path) && !pkgPath.test(path)) return answer(400);
+    if (!desk || !desk.cloud || typeof desk.cloud.request !== 'function') throw new TypeError('no desktop cloud');
+    const method = String(init.method || 'GET').toUpperCase();
+    let r;
+    try { r = await desk.cloud.request({ method, path, ...(method === 'POST' ? { body: String(init.body || '{}'), contentType: 'application/json' } : {}) }); }
+    catch (e) {
+      const m = String((e && e.message) || e);
+      if (/^signed_out/.test(m)) return answer(401, JSON.stringify({ status: 'error', code: 'signed_out' }), { 'content-type': 'application/json' });
+      if (/^not_allowed|^off:/.test(m)) return answer(403, JSON.stringify({ status: 'error', code: 'not_allowed' }), { 'content-type': 'application/json' });
+      throw new TypeError('network: ' + m);
+    }
+    return answer(r.status, r.body, { 'content-type': (r.headers && r.headers['content-type']) || 'application/json' });
+  };
+}
+
 // ------------------------------------------------------------------------------------------------ the client
 
 const memStore = () => { const m = new Map(); return { kind: 'memory', list: async () => [...m.values()], get: async (id) => m.get(id) || null, put: async (p) => { m.set(p.id, p); }, del: async (id) => { m.delete(id); } }; };
@@ -141,6 +173,10 @@ export class AddonsAccount {
     if (!o.app) throw new Error('AddonsAccount needs the app slug.');
     this.app = o.app; this.edition = o.edition || 'web'; this.base = (o.base || '').replace(/\/$/, ''); this.token = o.token || '';
     this.fetch = o.fetch || (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
+    // 0.14 Studio size (Lane F): `apps` = the apps this client serves (an app window or a browser app: itself; the Studio hub: every app of its suite). An add-on whose apps carry different
+    // code has one package per app (a "variant"): this client fetches the variants its apps need, once each. `bundledFor(app, id)` = that app's own build still carries the add-on.
+    this.apps = Array.isArray(o.apps) && o.apps.length ? o.apps.map(String) : [o.app];
+    this.bundledFor = typeof o.bundledFor === 'function' ? o.bundledFor : null;
     this.storage = o.storage || (() => { try { return globalThis.localStorage || memStorage(); } catch { return memStorage(); } })();   // the list is remembered across reloads (offline start)
     this.packages = o.packages || memStore(); this.packagesGiven = !!o.packages;
     this.engines = o.engines || idbStore('cadcraft-addon-engines');   // downloaded engine packages: one copy per id@version, kept across reloads
@@ -149,6 +185,13 @@ export class AddonsAccount {
     this.bundledIds = o.bundledIds || [];
     this.fields = o.fields === undefined ? (() => (typeof window !== 'undefined' ? window.ccFields : null)) : o.fields;
     this.now = o.now || (() => Date.now());
+    // 0.14 SZ.5 (Lane D): Studio. `fetch` = desktopFetch(cadcraftDesktop): the shell adds the device token on its side, so there is no token here and none in the page.
+    // `signedInFn` says whether Studio is signed in (the hub / window keeps it from desk.account); `storeOnly` = an app window never downloads: the hub does, once.
+    this.signedInFn = typeof o.signedInFn === 'function' ? o.signedInFn : null; this.storeOnly = !!o.storeOnly; this.lastDownload = null;
+    // Inside a Studio window (edition 'desktop' and the shell's bridge with a cloud): its own sign-in, its own fetch, and an app window leaves the downloading to the hub.
+    const desk = typeof window !== 'undefined' && window.cadcraftDesktop && window.cadcraftDesktop.cloud && window.cadcraftDesktop.account && this.edition !== 'web' && !o.fetch ? window.cadcraftDesktop : null;
+    this.viaDesk = !!desk; this.deskSigned = false; this.desk = desk;
+    if (desk) { this.fetch = desktopFetch(desk); if (o.storeOnly === undefined) this.storeOnly = !isHubPage(); void this.refreshDesk(); }
     this.session = o.session || null;   // sessionStorage-like: the browser apps' token from /library/connect lives for the tab only
     if (!this.token && this.session) { try { this.token = this.session.getItem(KEY + this.app + ':token') || ''; } catch { /* blocked */ } }
     this.items = this.#load('list', []);
@@ -169,14 +212,20 @@ export class AddonsAccount {
   // ------------------------------------------------------------------------------------------ sync (AL.4)
 
   /** Ask the server for the resolved list; offline (or signed out) the last answer / the device's own list stands. Never throws. */
-  async sync() {
+  async sync(opts = {}) {
     const lastAt = this.#load('syncedAt', 0);
     this.#save('triedAt', this.now());   // a signed-out or closed answer must not make due() true again at once (app-fields re-renders after every sync)
     if (!this.fetch) return { ok: false, offline: true, items: this.items };
     // /api/v1 takes a Bearer token only (no session cookie): with no token there is nothing to ask, and asking would put a 401 in every page's console
-    if (!this.token && !this.base && typeof document !== 'undefined') return { ok: false, signedOut: true, items: this.items, local: this.localList() };
+    if (!this.token && !this.base && !this.viaDesk && typeof document !== 'undefined') return { ok: false, signedOut: true, items: this.items, local: this.localList() };
+    if (this.viaDesk && !(await this.refreshDesk())) return { ok: false, signedOut: true, items: this.items, local: this.localList() };   // Studio signed out: no add-ons, nothing asked
     try {
-      const r = await this.fetch(this.base + '/api/v1/account/addons?edition=' + encodeURIComponent(this.edition) + '&app=' + encodeURIComponent(this.app),
+      // 0.14: `opts.have` (true = read the stores) also asks the site what is new / an update and how big it is (`download`), `opts.v` = the app version for the site's records
+      let more = '';
+      if (opts.have) { const h = await this.haveMap(); more += '&have=' + Object.entries(h).map(([id, v]) => encodeURIComponent(id) + '@' + encodeURIComponent(v)).join(','); }
+      if (opts.v) more += '&v=' + encodeURIComponent(String(opts.v));
+      more += '&apps=' + this.apps.map(encodeURIComponent).join(',');   // 0.14 Lane F: only the variants of these apps are counted and sent
+      const r = await this.fetch(this.base + '/api/v1/account/addons?edition=' + encodeURIComponent(this.edition) + '&app=' + encodeURIComponent(this.app) + more,
         { headers: this.#headers(), credentials: this.token ? 'omit' : 'same-origin', cache: 'no-cache' });
       if (!r.ok) await r.text().catch(() => '');   // read the body: an unread one keeps the request open (a page never reaches network idle)
       if (r.status === 401 || r.status === 403) return { ok: false, signedOut: true, items: this.items, local: this.localList() };
@@ -185,11 +234,11 @@ export class AddonsAccount {
       const j = await r.json();
       const items = j && j.data && Array.isArray(j.data.items) ? j.data.items : null;
       if (!items) throw new Error('shape');
-      this.items = items; this.#save('list', items); this.#save('syncedAt', this.now());
+      this.items = items; this.lastDownload = j.data.download || null; this.#save('list', items); this.#save('syncedAt', this.now());
       this.#licenses();
       this.#changed();
       const fields = await this.applyFields();
-      return { ok: true, items, lastAt, fields };
+      return { ok: true, items, lastAt, fields, download: this.lastDownload };
     } catch {
       return { ok: false, offline: true, items: this.items, lastAt };   // offline: only what the cached set already holds can be switched on
     }
@@ -215,7 +264,24 @@ export class AddonsAccount {
     if (this.session) { try { if (t) this.session.setItem(KEY + this.app + ':token', t); else this.session.removeItem(KEY + this.app + ':token'); } catch { /* blocked */ } }
     this.#changed();
   }
-  signedIn() { return !!this.token; }
+  /** Ask the shell whether Studio is signed in (it keeps the token; nothing here does). → true/false; offline or an old shell = false. Never throws. */
+  async refreshDesk() {
+    if (!this.desk) return this.signedIn();
+    try { const st = await this.desk.account.status(); const was = this.deskSigned; this.deskSigned = !!(st && st.state === 'signed_in'); if (was !== this.deskSigned) this.#changed(); } catch { this.deskSigned = false; }
+    return this.deskSigned;
+  }
+  signedIn() { if (this.token) return true; if (this.viaDesk) return this.deskSigned; try { return !!(this.signedInFn && this.signedInFn()); } catch { return false; } }
+  /** 0.14: re-read the list another window of this Studio saved (all windows share one origin and one localStorage). */
+  reload() { this.items = this.#load('list', []); this.#licenses(); this.#changed(); return this.items; }
+  /** 0.14: what this device holds, as the API's `have`: {id: version} over the package store and the engine store. */
+  async haveMap() {
+    const out = {};
+    for (const p of await this.packages.list().catch(() => [])) if (p && p.manifest && p.manifest.id && p.manifest.version) out[p.manifest.id] = p.manifest.version;
+    for (const e of await this.engines.list().catch(() => [])) if (e && e.manifest && e.manifest.id && e.manifest.version && (!out[e.manifest.id] || compareVersions(e.manifest.version, out[e.manifest.id]) > 0)) out[e.manifest.id] = e.manifest.version;
+    return out;
+  }
+  /** 0.14: "is add-on X on this account's list (and fetchable) in this edition?" - the one client call for other features (e.g. Offline help). No network. */
+  isOn(id) { return this.items.some((i) => i && i.id === id && i.available !== false && (i.package || i.class === 'content')); }
   /**
    * Already signed in to the site in this browser? Ask the site (same origin, no popup) for the tab's key. Only for the browser apps; Studio and the
    * portable build use deviceSignIn. Nothing is asked when a key is held. → { ok, synced } | { ok:false, reason }. Never throws.
@@ -440,14 +506,75 @@ export class AddonsAccount {
 
   /** Is the item (at the resolved version) in the cache? */
   async cached(item) {
+    if (item && item.same_as) { const lead = this.carrier(item); return lead ? this.cached(lead) : null; }   // 0.14 SZ.6: its package is the carrier's, stored once
     const v = item.package && item.package.version;
     if (!v) return null;
+    if (this.#hasVariants(item)) {   // 0.14 Lane F: every package this client's apps need (each app's own variant, or the default where it serves the app) is in the store
+      const need = this.packagesFor(item);
+      if (!need.length) return { manifest: { version: v }, none: true };   // no app of this client needs a package of it
+      let first = null;
+      for (const j of need) { const rec = await this.packages.get(j.key); if (!rec || !rec.manifest || rec.manifest.version !== v) return null; first = first || rec; }
+      return first;
+    }
     const rec = item.kind === 'engine' ? await this.engines.get(item.id + '@' + v) : await this.packages.get(item.id);
     return rec && rec.manifest && rec.manifest.version === v ? rec : null;
   }
 
-  async #fetchOne(item) {
-    const pk = item.package;
+  /** 0.14 SZ.6: two ids that resolve to one package (same sha256) are both on the list; the server marks the second `same_as` the first. The package is fetched and stored once, under the carrier. */
+  carrier(item) { return item && item.same_as ? this.items.find((i) => i && i.id === item.same_as) || null : null; }
+
+  #hasVariants(item) { return !!(item && item.kind !== 'engine' && item.variants && typeof item.variants === 'object' && Object.keys(item.variants).length); }
+
+  /**
+   * 0.14 Studio size (Lane F): the packages of one list item that `apps` (default: this client's) need, each once: [{key, pk, kind, apps, variantFor}]. For an app: its own variant when the
+   * item has one, else the default package when that serves the app (`package.apps`, empty = every app); an app whose build still carries the add-on itself needs nothing. Apps with the
+   * same bytes (one sha256) share one package, stored under one key: the add-on id for the default, "<id>@<12 of sha256>" for a variant. The server counts with the same rule
+   * (AccountAddons::packagesNeeded).
+   */
+  packagesFor(item, apps = this.apps) {
+    const pk = item && item.package;
+    if (!pk) return [];
+    const vs = this.#hasVariants(item) ? item.variants : null;
+    if (!vs) return [{ key: item.id, pk, kind: 'default', apps: [...apps], variantFor: null }];
+    const defApps = Array.isArray(pk.apps) ? pk.apps : [];
+    const out = new Map();
+    for (const a of apps) {
+      if (this.bundledFor && this.bundledFor(a, item.id)) continue;
+      const v = vs[a];
+      let key, use, kind;
+      if (v) { key = item.id + '@' + String(v.sha256 || '').slice(0, 12); use = v; kind = a; }
+      else if (!defApps.length || defApps.includes(a)) { key = item.id; use = pk; kind = 'default'; }
+      else continue;
+      const j = out.get(key) || { key, pk: use, kind, apps: [], variantFor: kind === 'default' ? null : Object.keys(vs).filter((x) => String(vs[x].sha256).toLowerCase() === String(use.sha256).toLowerCase()) };
+      j.apps.push(a); out.set(key, j);
+    }
+    return [...out.values()];
+  }
+  /** The stored record of an item with variants that this client's apps use, whatever its version (the newest). */
+  async #anyRecord(item) {
+    const mine = (await this.packages.list()).filter((p) => p && p.manifest && (p.id === item.id || p.variantOf === item.id) && (!p.variantFor || p.variantFor.some((a) => this.apps.includes(a))));
+    mine.sort((a, b) => compareVersions(b.manifest.version, a.manifest.version));
+    return mine[0] || null;
+  }
+  /** The packages of an item this client still has to fetch (nothing stored at the resolved version), with their sizes: [{key, bytes, kind, apps}]. A client with no variants: the item itself. */
+  async missing(item) {
+    if (!item || !item.package) return [];
+    const v = item.package.version, out = [];
+    if (!this.#hasVariants(item)) { return (await this.cached(item)) ? [] : [{ key: item.id, bytes: Number(item.bytes != null ? item.bytes : item.size_bytes) || 0, kind: 'default', apps: [...this.apps] }]; }
+    for (const j of this.packagesFor(item)) {
+      const rec = await this.packages.get(j.key);
+      if (!(rec && rec.manifest && rec.manifest.version === v)) out.push({ key: j.key, bytes: Number(j.pk.bytes != null ? j.pk.bytes : (j.pk.size != null ? j.pk.size : item.size_bytes)) || 0, kind: j.kind, apps: j.apps });
+    }
+    return out;
+  }
+  /** The stored record this client's own app starts from (the default, or its variant); null when not stored. */
+  async recordFor(item, app = this.app) {
+    const j = this.packagesFor(item, [app])[0];
+    return j ? this.packages.get(j.key) : null;
+  }
+
+  async #fetchOne(item, pkOver = null) {
+    const pk = pkOver || item.package;
     if (!pk || !pk.url) return { ok: false, reason: 'no-package', id: item.id };
     const d = deliveryFor(item, this.edition, this.bundledIds);
     if (!d.ok) return { ok: false, reason: d.why || 'refused', id: item.id };
@@ -498,6 +625,8 @@ export class AddonsAccount {
    * leaves the cache exactly as it was (§3.5 all-or-nothing). Already-cached versions are not fetched again.
    */
   async ensure(id) {
+    const own = this.items.find((i) => i && i.id === id), lead = this.carrier(own);   // 0.14 SZ.6: a same-package id is satisfied by its carrier
+    if (lead) id = lead.id;
     const c = this.closure(id);
     if (!c.ok) return { ok: false, reason: c.reason, closure: c };
     return this.#installSet(c.order);
@@ -508,7 +637,8 @@ export class AddonsAccount {
    */
   async ensureMany(ids) {
     const order = [], seen = new Set();
-    for (const id of ids) {
+    for (let id of ids) {
+      const lead = this.carrier(this.items.find((i) => i && i.id === id)); if (lead) id = lead.id;   // 0.14 SZ.6
       const c = this.closure(id);
       if (!c.ok) return { ok: false, reason: c.reason, id, closure: c, installed: [] };
       for (const it of c.order) if (!seen.has(it.id)) { seen.add(it.id); order.push(it); }
@@ -516,13 +646,20 @@ export class AddonsAccount {
     return this.#installSet(order);
   }
   async #installSet(order) {
-    const want = [];
-    for (const it of order) if (!(await this.cached(it))) want.push(it);
+    order = [...order];
+    for (const it of [...order]) { const lead = this.carrier(it); if (lead && !order.some((o) => o.id === lead.id)) order.push(lead); }   // 0.14 SZ.6: the carrier of a same-package id comes with it
+    const want = [];   // jobs: {item, pk, key, variantFor}; one per package to fetch (0.14 Lane F: an add-on with app variants has one per distinct package this client needs)
+    for (const it of order) {
+      if (it.same_as) continue;   // 0.14 SZ.6: a same-package id is not fetched again (its carrier is in the closure of the one that asked)
+      if (this.#hasVariants(it)) {
+        for (const j of this.packagesFor(it)) { const rec = await this.packages.get(j.key); if (!(rec && rec.manifest && rec.manifest.version === it.package.version)) want.push({ item: it, pk: j.pk, key: j.key, variantFor: j.variantFor }); }
+      } else if (!(await this.cached(it))) want.push({ item: it, pk: it.package, key: null, variantFor: null });
+    }
     const got = [];
-    for (const it of want) {
-      const r = await this.#fetchOne(it);
+    for (const job of want) {
+      const r = await this.#fetchOne(job.item, job.pk);
       if (!r.ok) return { ok: false, reason: r.reason, id: r.id, installed: [] };
-      got.push(r);
+      got.push({ ...r, job });
     }
     const installed = [], undo = [];
     const prev = [];
@@ -530,13 +667,18 @@ export class AddonsAccount {
       for (const r of got) {
         if (r.bundled) continue;
         const store = r.item.kind === 'engine' ? this.engines : this.packages;
-        const key = r.item.kind === 'engine' ? r.item.id + '@' + r.pkg.manifest.version : r.item.id;
+        const key = r.job.key || (r.item.kind === 'engine' ? r.item.id + '@' + r.pkg.manifest.version : r.item.id);
         const old = await store.get(key);
         if (old && r.item.kind !== 'engine') prev.push({ ...old, id: 'prev:' + r.item.id });     // roll back returns to it
         undo.push({ store, key, old });
-        await store.put({ id: key, manifest: r.pkg.manifest, files: r.pkg.files, signature: r.pkg.signature || null, source: r.item.package.url, installedAt: this.now(), needs: r.item.needs || [] });
+        await store.put({ id: key, manifest: r.pkg.manifest, files: r.pkg.files, signature: r.pkg.signature || null, source: r.job.pk.url, installedAt: this.now(), needs: r.item.needs || [],
+                          ...(r.job.variantFor ? { variantOf: r.item.id, variantFor: r.job.variantFor, sha256: r.job.pk.sha256 } : {}) });
         installed.push(r.item.id + '@' + r.pkg.manifest.version);
       }
+      // 0.14 Lane F: a variant record of an older version, or of a package no app of this client needs any more, goes once the new ones are in (best effort, after the writes)
+      const live = new Set();
+      for (const it of order) if (this.#hasVariants(it)) for (const j of this.packagesFor(it)) live.add(j.key);
+      if (live.size) for (const p of await this.packages.list()) if (p && p.variantOf && order.some((o) => o.id === p.variantOf) && !live.has(p.id)) { try { await this.packages.del(p.id); } catch { /* next time */ } }
     } catch {
       for (const u of undo.reverse()) { try { if (u.old) await u.store.put(u.old); else await u.store.del(u.key); } catch { /* best effort */ } }
       return { ok: false, reason: 'write', installed: [] };
@@ -568,7 +710,7 @@ export class AddonsAccount {
     const auto = [], confirm = [];
     for (const it of this.items) {
       const pk = it.package; if (!pk || !pk.version) continue;
-      const have = await (it.kind === 'engine' ? this.#newestEngine(it.id) : this.packages.get(it.id));
+      const have = await (it.kind === 'engine' ? this.#newestEngine(it.id) : (this.#hasVariants(it) ? this.#anyRecord(it) : this.packages.get(it.id)));
       if (!have || !have.manifest) continue;
       if (compareVersions(pk.version, have.manifest.version) <= 0) continue;
       if (it.pin && it.pin !== 'none' && it.pin !== have.manifest.version) { confirm.push({ id: it.id, from: have.manifest.version, to: pk.version, why: 'pin' }); continue; }
@@ -620,7 +762,7 @@ export class AddonsAccount {
     const listed = new Set(this.items.map((i) => i.id));
     for (const p of await this.packages.list()) {
       if (p && p.keep) { delete rm[p.id]; continue; }   // 0.9 OF.1/OF.4: kept on purpose (keep:'offline' from Offline on this device, keep:'file' from Add from a file)
-      if (listed.has(p.id)) { delete rm[p.id]; continue; }
+      if (listed.has(p.variantOf || p.id)) { delete rm[p.id]; continue; }   // a variant record ("<id>@<sha>", 0.14 Lane F) lives as long as its add-on is listed
       const at = rm[p.id];
       if (at && now - at >= GRACE_MS) { await this.packages.del(p.id); delete rm[p.id]; freed.push(p.id); }
       else if (!at) rm[p.id] = now;                       // dropped from the list somewhere else: the 30 days start when we notice
@@ -799,7 +941,7 @@ export function renderYourAddons(el, acc, { t = defaultT, browseUrl = '/library'
     if (!acc.signedIn || !acc.signedIn()) {
       const row = mk('p', t('addons.account.signedout', 'Sign in to use the add-ons you added in the Library on this device.'), 'small');
       row.appendChild(doc.createTextNode(' '));
-      row.appendChild(btn(t('addons.account.signin', 'Sign in'), 'btn btn-sm btn-outline-primary', async () => { const r = acc.edition === 'desktop' ? await acc.deviceSignIn({ show: (x) => say(t('addons.account.deviceCode', 'Open {url} and approve the code {code}.', { url: x.url, code: x.code })) }) : await acc.connect(win); say(r.ok ? t('addons.account.signedin', 'Signed in.') : t('addons.account.signinfail', 'Could not sign in ({why}).', { why: r.reason || 'try again' })); }));
+      row.appendChild(btn(t('addons.account.signin', 'Sign in'), 'btn-line btn-sm-cc', async () => { const r = acc.edition === 'desktop' ? await acc.deviceSignIn({ show: (x) => say(t('addons.account.deviceCode', 'Open {url} and approve the code {code}.', { url: x.url, code: x.code })) }) : await acc.connect(win); say(r.ok ? t('addons.account.signedin', 'Signed in.') : t('addons.account.signinfail', 'Could not sign in ({why}).', { why: r.reason || 'try again' })); }));
       el.appendChild(row);
     }
     if (!acc.items.length) el.appendChild(mk('p', t('addons.account.none', 'Nothing added yet. Add-ons you add follow your account to every edition.'), 'text-muted small'));
@@ -810,7 +952,7 @@ export function renderYourAddons(el, acc, { t = defaultT, browseUrl = '/library'
       if (it.package && it.package.version) li.appendChild(mk('span', 'v' + it.package.version, 'text-muted small'));
       if (it.source && /^needed-by:/.test(it.source)) li.appendChild(mk('span', t('addons.account.because', 'added because {id} needs it', { id: it.source.slice(10) }), 'text-muted small'));
       if (!it.available) li.appendChild(mk('span', it.why || t('addons.account.notHere', 'Not available in this edition'), 'badge text-bg-secondary'));
-      const b = btn(t('addons.account.remove', 'Remove'), 'btn btn-sm btn-outline-secondary ms-auto', async () => {
+      const b = btn(t('addons.account.remove', 'Remove'), 'btn-line btn-sm-cc ms-auto', async () => {
         const r = await acc.remove(it.id);
         if (!r.ok && r.dependents && r.dependents.length) { say(t('addons.account.usedBy', '{id} is used by {list}.', { id: it.name || it.id, list: r.dependents.join(', ') })); return; }
         if (r.ok && r.orphans && r.orphans.length) say(t('addons.account.orphans', 'Removed. Also taken off the list because nothing else needs them: {list}.', { list: r.orphans.map(nameOf).join(', ') }));
@@ -820,12 +962,12 @@ export function renderYourAddons(el, acc, { t = defaultT, browseUrl = '/library'
         const cur = it.pin && it.pin !== 'none' ? it.pin : '';
         const pv = it.package && it.package.version;
         if (cur) li.appendChild(mk('span', t('addons.account.pinned', 'pinned to {v}', { v: cur }), 'badge text-bg-info'));
-        if (cur || pv) li.appendChild(btn(cur ? t('addons.account.unpin', 'Follow newest') : t('addons.account.pin', 'Keep {v}', { v: pv }), 'btn btn-sm btn-link p-0', async () => {
+        if (cur || pv) li.appendChild(btn(cur ? t('addons.account.unpin', 'Follow newest') : t('addons.account.pin', 'Keep {v}', { v: pv }), 'btn-link-cc', async () => {
           const r = await acc.pin(it.id, cur ? null : pv);
           say(r.ok ? '' : (r.message || t('addons.account.pinfail', 'Could not change the pin.')));
         }));
         const lab = (it.channel || 'stable') === 'lab';
-        li.appendChild(btn(lab ? t('addons.account.chStable', 'Stable versions only') : t('addons.account.chLab', 'Try lab versions'), 'btn btn-sm btn-link p-0', async () => {
+        li.appendChild(btn(lab ? t('addons.account.chStable', 'Stable versions only') : t('addons.account.chLab', 'Try lab versions'), 'btn-link-cc', async () => {
           const r = await acc.setChannel(it.id, lab ? 'stable' : 'lab');
           say(r.ok ? '' : (r.message || t('addons.account.chfail', 'Could not change the channel.')));
         }));
@@ -837,22 +979,22 @@ export function renderYourAddons(el, acc, { t = defaultT, browseUrl = '/library'
     // updates: the whole set together
     const up = mk('div', null, 'mb-2');
     up.appendChild(mk('strong', t('addons.account.updates', 'Updates'), 'd-block'));
-    if (!updates) up.appendChild(btn(t('addons.account.check', 'Check for updates'), 'btn btn-sm btn-outline-secondary', checkUpdates));
-    else if (!updates.auto.length && !updates.confirm.length) { up.appendChild(mk('p', t('addons.account.uptodate', 'Everything is up to date.'), 'small mb-1')); up.appendChild(btn(t('addons.account.check', 'Check for updates'), 'btn btn-sm btn-outline-secondary', checkUpdates)); }
+    if (!updates) up.appendChild(btn(t('addons.account.check', 'Check for updates'), 'btn-line btn-sm-cc', checkUpdates));
+    else if (!updates.auto.length && !updates.confirm.length) { up.appendChild(mk('p', t('addons.account.uptodate', 'Everything is up to date.'), 'small mb-1')); up.appendChild(btn(t('addons.account.check', 'Check for updates'), 'btn-line btn-sm-cc', checkUpdates)); }
     else {
       const ul2 = mk('ul', null, 'list-unstyled small mb-1');
       for (const u of updates.auto) ul2.appendChild(mk('li', t('addons.account.upauto', '{name}: {from} to {to}', { name: nameOf(u.id), from: u.from, to: u.to })));
       for (const u of updates.confirm) ul2.appendChild(mk('li', t('addons.account.upask', '{name}: {from} to {to}. Needs your yes because {why}.', { name: nameOf(u.id), from: u.from, to: u.to, why: why[u.why] || u.why }) + (u.added && u.added.length ? ' (' + u.added.join(', ') + ')' : '')));
       up.appendChild(ul2);
       const all = [...updates.auto, ...updates.confirm].map((u) => u.id);
-      up.appendChild(btn(t('addons.account.upall', 'Update all together ({n})', { n: all.length }), 'btn btn-sm btn-primary', async () => {
+      up.appendChild(btn(t('addons.account.upall', 'Update all together ({n})', { n: all.length }), 'btn-plot btn-sm-cc', async () => {
         say(t('addons.account.updating', 'Updating…'));
         const r = await acc.applyUpdates(all);
         if (r.ok) { updates = null; draw(); say(t('addons.account.updated', 'Updated {n} together.', { n: r.done.length })); }
         else say(t('addons.account.upfail', 'Nothing was changed: {name} failed ({why}).', { name: nameOf(r.id), why: reasonText[r.reason] || r.reason }));
       }));
       up.appendChild(doc.createTextNode(' '));
-      up.appendChild(btn(t('addons.account.rollback', 'Roll back'), 'btn btn-sm btn-outline-secondary', async () => { const r = await acc.rollBack(all); say(r.back.length ? t('addons.account.rolledback', 'Back to {list}.', { list: r.back.join(', ') }) : t('addons.account.nothingback', 'Nothing to roll back.')); }));
+      up.appendChild(btn(t('addons.account.rollback', 'Roll back'), 'btn-line btn-sm-cc', async () => { const r = await acc.rollBack(all); say(r.back.length ? t('addons.account.rolledback', 'Back to {list}.', { list: r.back.join(', ') }) : t('addons.account.nothingback', 'Nothing to roll back.')); }));
     }
     el.appendChild(up);
     note = mk('p', msg, 'small');
@@ -861,7 +1003,7 @@ export function renderYourAddons(el, acc, { t = defaultT, browseUrl = '/library'
     // owner 2026-11-22: small buttons, the three actions on one row (they had stretched across Settings at the site's page-button size)
     const actions = mk('div', null, 'shell-acc-actions');
     el.appendChild(actions);
-    const a = mk('a', t('addons.account.browse', 'Browse the Library'), 'btn btn-sm btn-primary');
+    const a = mk('a', t('addons.account.browse', 'Browse the Library'), 'btn-plot btn-sm-cc');
     a.href = browseUrl; a.target = '_blank'; a.rel = 'noopener';
     actions.appendChild(a);
     let fileHint = null;
@@ -876,11 +1018,11 @@ export function renderYourAddons(el, acc, { t = defaultT, browseUrl = '/library'
         const r = await fromFile(f);
         say(fileResultText(r, t));
       });
-      actions.appendChild(btn(t('addons.file.add', 'Add from a file'), 'btn btn-sm btn-outline-secondary', () => input.click()));
+      actions.appendChild(btn(t('addons.file.add', 'Add from a file'), 'btn-line btn-sm-cc', () => input.click()));
       el.appendChild(input);
       fileHint = (mk('p', t('addons.file.hint', 'Add from a file takes a package you downloaded from a listing (Download as a file). You can also drop it onto this window. Its signature is checked first.'), 'text-muted small mb-0'));
     }
-    actions.appendChild(btn(t('addons.account.offline', 'Download everything for offline'), 'btn btn-sm btn-outline-secondary', async () => {
+    actions.appendChild(btn(t('addons.account.offline', 'Download everything for offline'), 'btn-line btn-sm-cc', async () => {
       say(t('addons.account.downloading', 'Downloading…'));
       const r = await acc.downloadAll();
       say(r.ok ? t('addons.account.ready', 'Ready for offline.') : t('addons.account.notready', 'Not everything could be downloaded: {list}.', { list: r.failed.map((f) => nameOf(f.id) + ' (' + (reasonText[f.reason] || f.reason) + ')').join(', ') }));
@@ -905,13 +1047,13 @@ export function renderFileOffer(el, acc, doc, { have = [], t = defaultT } = {}) 
   const p = d.createElement('span'); p.textContent = n.text; el.appendChild(p);
   const mk = (label, cls, fn) => { const b = d.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = label; b.addEventListener('click', fn); el.appendChild(d.createTextNode(' ')); el.appendChild(b); return b; };
   const status = d.createElement('span'); status.setAttribute('role', 'status'); status.className = 'ms-2 small';
-  mk(t('addons.account.fileAdd', 'Add'), 'btn btn-sm btn-primary', async () => {
+  mk(t('addons.account.fileAdd', 'Add'), 'btn-plot btn-sm-cc', async () => {
     status.textContent = t('addons.account.fileAdding', 'Adding…');
     const r = await acc.addForFile(n.missing);
     if (r.ok) { el.hidden = true; return; }
     status.textContent = r.failed.map((f) => (f.reason === 'no-package' ? t('addons.account.r.nopackage', 'the library has no download for it yet') : f.reason)).join('; ');
   });
-  mk(t('addons.account.fileLater', 'Not now'), 'btn btn-sm btn-outline-secondary', () => { el.hidden = true; });
+  mk(t('addons.account.fileLater', 'Not now'), 'btn-line btn-sm-cc', () => { el.hidden = true; });
   el.appendChild(status);
   el.hidden = false;
   return n;

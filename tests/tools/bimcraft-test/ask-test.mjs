@@ -56,7 +56,7 @@ export async function askMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   const call = async (name, a) => { const r = await d.call(name, a); return { r, v: r.structuredContent, text: r.content?.[0]?.text || '' }; };
 
   console.log('== "show me every 2-hour wall"');
-  ok(d.list().map((t) => t.name).sort().join() === 'elements_above_find,rooms_find,walls_find', 'all three tools are listed with read only');
+  ok(d.list().map((t) => t.name).sort().join() === 'elements_above_find,model_query,rooms_find,walls_find', 'all four tools are listed with read only');
   let x = await call('walls_find', { hours: 2 });
   ok(!x.r.isError && x.v.total === 3, 'exactly 2 hours = three walls (2HR, 120, REI 120): ' + x.v?.total);
   ok(picked.at(-1) === 3, 'and they were selected in 3D (highlight called with 3)');
@@ -92,6 +92,11 @@ export async function askMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   ok(x.v.elements.every((e) => e.class === 'IfcWall'), 'class filter');
   x = await call('elements_above_find', { id: 999999 });
   ok(x.r.isError && /no such element/.test(x.text) && /elements_find/.test(x.text), 'an unknown element: an error that names the next call');
+  // 0.14 MW.365: model_query — a typed line in, a table out; a bad line is an error that names the word
+  const mq = await call('model_query', { query: 'select class, count from elements group by class order by count desc' });
+  ok(!mq.r.isError && /IfcWall/.test(mq.text) && /"total"/.test(mq.text), 'model_query: one row per class (' + mq.text.slice(0, 80).replace(/\s+/g, ' ') + ')');
+  const mb = await call('model_query', { query: 'select name fom walls' });
+  ok(mb.r.isError && /column 13/.test(mb.text) && /fom/.test(mb.text), 'model_query: a typo is an error naming the column and the word');
 
   console.log(good + ' ok, ' + bad + ' failed');
   return bad ? 1 : 0;

@@ -4,6 +4,8 @@
  *
  * A script says what it is in its own first comment lines (the "header"); nothing else is needed and nothing runs to read it:
  *
+ * A Lua script (MW.578) writes the same lines with -- instead of #:  -- button: Make a plate   -- input width: number(1..500) = 100 | Width
+ *
  *   # button: Make a plate            the script is a button in the toolbar, with this label
  *   # icon: bi-square                 Bootstrap Icons name (default bi-terminal)
  *   # tip: Draws a plate and a hole   the button's tooltip
@@ -32,14 +34,15 @@ export const DEFAULT_ICON = 'bi-terminal';
 const num = (s) => { const n = Number(String(s).trim()); return Number.isFinite(n) ? n : null; };
 
 /** The header lines: the leading run of blank and comment lines (at most HEADER_MAX_LINES). */
-function headerLines(src) {
+function headerLines(src, lang = 'python') {
   const out = [];
+  const lead = lang === 'lua' ? /^\s*--/ : /^\s*#/, strip = lang === 'lua' ? /^\s*--\s?/ : /^\s*#\s?/;   // MW.578: a Lua script's header lines start with --
   const lines = String(src ?? '').split(/\r?\n/);
   for (let i = 0; i < lines.length && i < HEADER_MAX_LINES; i++) {
     const l = lines[i];
     if (l.trim() === '') { out.push({ i, text: '' }); continue; }
-    if (!/^\s*#/.test(l)) break;
-    out.push({ i, text: l.replace(/^\s*#\s?/, '') });
+    if (!lead.test(l)) break;
+    out.push({ i, text: l.replace(strip, '') });
   }
   return out;
 }
@@ -75,10 +78,10 @@ export function parseInputLine(rest) {
 }
 
 /** Read the header of a script. → { button, icon, tip, command, inputs, errors } (button null = not a toolbar button). */
-export function parseHeader(src) {
+export function parseHeader(src, lang = 'python') {
   const h = { button: null, icon: DEFAULT_ICON, tip: '', command: null, inputs: [], errors: [] };
   const seen = new Set();
-  for (const { text } of headerLines(src)) {
+  for (const { text } of headerLines(src, lang)) {
     const m = text.match(/^(button|icon|tip|command|input)\b\s*(.*)$/);
     if (!m) continue;
     const [, key, rest0] = m;
@@ -120,20 +123,21 @@ export function coerceInputs(inputs, raw = {}) {
 }
 
 /** Set (or with value null remove) one header line, keeping the rest. A new line goes to the top of the header. */
-export function setHeaderLine(src, key, value) {
+export function setHeaderLine(src, key, value, lang = 'python') {
+  const mark = lang === 'lua' ? '-- ' : '# ', lead = lang === 'lua' ? /^\s*--/ : /^\s*#/;
   const text = String(src ?? '');
   const nl = text.includes('\r\n') ? '\r\n' : '\n';
   const lines = text.split(/\r?\n/);
-  const re = new RegExp('^\\s*#\\s?' + key + '\\s*:');
+  const re = new RegExp('^\\s*' + (lang === 'lua' ? '--' : '#') + '\\s?' + key + '\\s*:');
   let idx = -1;
-  for (let i = 0; i < lines.length && i < HEADER_MAX_LINES; i++) { if (lines[i].trim() !== '' && !/^\s*#/.test(lines[i])) break; if (re.test(lines[i])) { idx = i; break; } }
-  if (idx >= 0) { if (value === null) lines.splice(idx, 1); else lines[idx] = '# ' + key + ': ' + value; return lines.join(nl); }
+  for (let i = 0; i < lines.length && i < HEADER_MAX_LINES; i++) { if (lines[i].trim() !== '' && !lead.test(lines[i])) break; if (re.test(lines[i])) { idx = i; break; } }
+  if (idx >= 0) { if (value === null) lines.splice(idx, 1); else lines[idx] = mark + key + ': ' + value; return lines.join(nl); }
   if (value === null) return text;
-  return '# ' + key + ': ' + value + nl + text;
+  return mark + key + ': ' + value + nl + text;
 }
 
 /** A name for a saved script: the button's label, else the file name without .py. */
-export function scriptTitle(src, fallback) { return parseHeader(src).button || String(fallback || 'script').replace(/\.py$/i, ''); }
+export function scriptTitle(src, fallback, lang = 'python') { return parseHeader(src, lang).button || String(fallback || 'script').replace(/\.(py|lua)$/i, ''); }
 
 /** The saved scripts of one add-on in one app, over any storage with get(key) / set(key, value). */
 export function makeStore(storage, key = 'scripts') {
@@ -145,7 +149,7 @@ export function makeStore(storage, key = 'scripts') {
     get: (id) => read().find((e) => e.id === id) || null,
     /** Add or replace by id. → { ok, error? } */
     put(entry) {
-      const e = { id: String(entry.id), name: String(entry.name || 'script').slice(0, 60), source: String(entry.source), plugin: entry.plugin ? String(entry.plugin).slice(0, 60) : undefined, at: entry.at || Date.now() };
+      const e = { id: String(entry.id), ...(entry.lang === 'lua' ? { lang: 'lua' } : {}), name: String(entry.name || 'script').slice(0, 60), source: String(entry.source), plugin: entry.plugin ? String(entry.plugin).slice(0, 60) : undefined, at: entry.at || Date.now() };
       if (!/^[a-z0-9][a-z0-9_.-]{0,60}$/.test(e.id)) return { ok: false, error: 'bad id' }   // i18n-ignore: internal id check, never shown
       ;
       if (e.source.length > MAX_SCRIPT_BYTES) return { ok: false, error: say('pyhost.store.too-long', { kb: MAX_SCRIPT_BYTES / 1024 }) };
@@ -163,7 +167,7 @@ export function makeStore(storage, key = 'scripts') {
 
 /** A file or script name → a storage id. */
 export function idFor(name, taken = []) {
-  let base = String(name).toLowerCase().replace(/\.py$/, '').replace(/[^a-z0-9_.-]+/g, '-').replace(/^[^a-z0-9]+|-+$/g, '').slice(0, 40) || 'script';
+  let base = String(name).toLowerCase().replace(/\.(py|lua)$/, '').replace(/[^a-z0-9_.-]+/g, '-').replace(/^[^a-z0-9]+|-+$/g, '').slice(0, 40) || 'script';
   let id = base, n = 2;
   while (taken.includes(id)) id = base + '-' + n++;
   return id;

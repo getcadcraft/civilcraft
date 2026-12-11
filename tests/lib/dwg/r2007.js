@@ -325,10 +325,7 @@ function readDataSection21(b, pages, list, size, maxSize, encoding, name, notes)
       const blocks = Math.ceil(aligned / 251);
       let data;
       if (encoding === 4) data = deinterleave(b, at, blocks, 251, false);
-      else {
-        data = new Uint8Array(blocks * 251);
-        for (let k = 0; k < blocks; k++) data.set(b.subarray(at + k * 255, at + k * 255 + 251), k * 251);
-      }
+      else data = b.subarray(at, Math.min(b.length, at + aligned));   // encoding 1: the bare data, its parity after it (AutoCAD's own files)
       plausibleSize(pg.usize, b.length);
       page = pg.csize < pg.usize ? decompressR21(data, 0, pg.csize, pg.usize) : data.subarray(0, pg.usize);
     } catch { bad++; pos = start + (pg.usize || 0); continue; }

@@ -103,7 +103,7 @@ export function runTraverse({ start, mode = 'angles', backsight = 0, legs, close
 
 export function traverseReport(r, { units = 'ft' } = {}) {
   const u = units === 'm' ? 'm' : 'ft';
-  const q = (v) => (/^-?\d/.test(v) ? v : /^[=+\-@\t\r]/.test(v) ? "'" + v : v);   // text that a spreadsheet would run as a formula gets a leading '
+  const q = (v) => (/^[=+\-@\t\r]/.test(v) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(v) ? "'" + v : v);   // text that a spreadsheet would run as a formula gets a leading '
   const c = (v) => (/[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v);
   const rows = [
     [t('tv.r.angular'), r.angular.misclosure === null ? '' : (r.angular.misclosure < 0 ? '-' : '') + dms(Math.abs(r.angular.misclosure))],

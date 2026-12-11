@@ -62,3 +62,31 @@ generator changes, then `--write` and tell the app sessions.
   when absent.
 - `testfiles/dwg-corpus/` (outside the repo) holds copies of client drawings in six versions (built by
   `tools/dwg-test/corpus.mjs`); session `cad-files` rebuilds it from these fixtures.
+
+## `nc1/` — DSTV NC files in the forms real files use (DetailCraft NC1 fidelity)
+
+Written by hand for `bin/test-detailcraft-nc1.mjs`, in the shape the DSTV standard (7th ed., 1998) describes and the forms
+D.E.V.'s published reading rules list from about 14,000 real plate files (`README.md` of
+github.com/DraftCraft-DEV/nc1-import-plugin). Invented parts and jobs; no real or customer file, and none copied.
+
+| file | what it has |
+|---|---|
+| `plate-dialect.nc1` | A 600 × 400 plate with a 14-line header (no weight, paint or text lines), header fields with spaces (`JOB 24 NORTH`, `PL1 1/2`), a hole with no depth, a slot (`0.00l 60.00 0.00 0.00`) with a same-size hole inside it, a punch mark (Ø 0), an R40 corner and a Ø 60 cut-out written as two half circles (`IK`). |
+| `beam-dialect.nc1` | An IPE300 with CRLF lines, the saw-length header form (`4000.00,3996.00`), a number flag (`500.00s`), a face stuck to its number (`o1200.00`), an `SI` marking with a word, and a `KA` block DetailCraft does not use. |
+| `plate-bevel.nc1` | A plate with an empty drawing field and weld preparation after an edge's radius (angle 30, land 2), and a tiny 2° bevel on the next edge. |
+| `not-nc1.nc1`, `no-en.nc1` | Files a reader must refuse: not NC1; no `EN` (a file cut short). |
+
+### What DetailCraft does with each part of an NC1 file
+
+| Block / field | Export (`writeNc1`) | Read (`readNc1`) | Import (`modelFromImport`) |
+|---|---|---|---|
+| `ST` header, 24 lines | all 24 (p. 9); plates as "for the sheets" | positional; spaces kept; blank = empty; ≥ 9 lines (short: note); `length,saw` | name, profile (catalog or custom), material, length |
+| `BO` round holes | v, o, u, h per profile (two rows for an RHS web hole) | face (alone, stuck, or none), numbers, flags | web, top, bottom, plate by profile kind; others named as lost |
+| `BO` slots (`l` flag) | not written (no slots in the model) | `slotOf(row)`: run dx, dy, angle | kept as a round hole, named (`hole-slot`) |
+| `BO` punch marks (Ø 0) | never written | kept | named (`hole-mark`) |
+| `AK` outer contours | closed, counter-clockwise; copes and I-shape mitres notched in | rows with radius and bevel values | — (plates are rectangles; copes come from the importer) |
+| `AK` / `IK` arcs, `IK` cut-outs | not written | radius kept | — |
+| `AK` bevels (angle, land after the radius) | not written | kept as numbers | — |
+| `SI` markings, `KA`, `PU`, `KO`, `SC` … | not written | kept with flags and words | — |
+| After `EN`; no `EN` | — | ignored with a note; refused | — |
+| Round HSS with holes | refused (was written with NaN up to 0.13) | — | — |

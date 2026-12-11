@@ -16,7 +16,7 @@ import { runCover } from './geo-run.js';
 import { pitGround } from './pit-surface.js';   // 0.8 EG.27
 import { adjustedCsv } from './adjust.js';
 import { writeDxf } from './dxf.js';
-import { boringSvg, profileSvg, slopeSvg, SOILS } from './geotech.js';
+import { boringSvg, profileSvg, slopeSvg, investigationPlanSvg, pointKind, SOILS } from './geotech.js';
 import { readCollector, reduce, toObservations } from './collector.js';
 import { fixed } from './units.js';
 
@@ -25,7 +25,9 @@ export const GEO_COMMANDS = ['geo-soil', 'geo-road', 'geo-survey', 'geo-mine', '
 // ------------------------------------------------------------------ what each item looks like: fields [key, kind, options], lists (one row a line, columns in order)
 const F = (k, kind = 'num', o = {}) => ({ k, kind, ...o });
 const FORMS = {
-  borings: { fields: [F('name', 'text'), F('x'), F('y'), F('z'), F('depth'), F('water')], lists: [{ k: 'layers', cols: ['from', 'to', 'soil|text', 'unit|text', 'desc|text', 'gamma', 'c', 'phi', 'cc', 'cs', 'e0', 'cv', 'sigmaC'] }],
+  borings: { fields: [F('kind', 'pick:boring,pit,probe'), F('name', 'text'), F('x'), F('y'), F('z'), F('depth'), F('water')], lists: [{ k: 'layers', cols: ['from', 'to', 'soil|text', 'unit|text', 'desc|text', 'gamma', 'c', 'phi', 'cc', 'cs', 'e0', 'cv', 'sigmaC'] }],
+    byKind: { pit: { more: [F('length', 'num', { label: 'geo.f.pit-length', lu: 1 }), F('width', 'num', { label: 'geo.f.pit-width', lu: 1 })], lists: ['layers'] }, probe: { more: [F('readingUnit', 'text')], lists: ['readings'] } },
+    extraLists: [{ k: 'readings', cols: ['d', 'v'] }],
     blank: () => ({ name: 'B-1', x: 0, y: 0, z: 100, depth: 10, water: null, layers: [{ from: 0, to: 3, soil: 'FILL', unit: 'fill' }, { from: 3, to: 10, soil: 'CL', unit: 'clay' }] }) },
   sections: { fields: [F('name', 'text'), F('width')], lists: [{ k: 'line', cols: ['x', 'y'] }], blank: () => ({ name: 'A–A', width: 50, line: [{ x: 0, y: 0 }, { x: 60, y: 0 }] }) },
   slopes: { fields: [F('name', 'text'), F('section', 'ref:sections'), F('method', 'pick:bishop,ordinary'), F('water'), F('ru'), F('kh'), F('floor')], lists: [{ k: 'surcharge', cols: ['x0', 'x1', 'q'] }, { k: 'materials', cols: ['unit|text', 'gamma', 'c', 'phi', 'cu'], map: true }],
@@ -93,8 +95,8 @@ export function createGeo(ctx) {
   let memo = { key: '', d: null };
   const drawn = () => {   // the overlay draws on every repaint: recompute only when the items (or the alignments they sit on) changed
     const g = G(), used = new Set([...(g.stripes || []).map((x) => x.alignment), ...(g.turnouts || []).map((x) => x.alignment)]);
-    const key = JSON.stringify([g.junctions, g.stripes, g.turnouts, U(), P().state.alignments.filter((a) => used.has(a.id))]);
-    if (key !== memo.key) memo = { key, d: (g.junctions?.length || g.stripes?.length || g.turnouts?.length) ? drawing() : { entities: [] } };
+    const planOn = (g.plans || []).some((p) => p.show !== 'no'), key = JSON.stringify([g.junctions, g.stripes, g.turnouts, planOn ? g.borings : 0, U(), P().state.alignments.filter((a) => used.has(a.id))]);
+    if (key !== memo.key) memo = { key, d: (g.junctions?.length || g.stripes?.length || g.turnouts?.length || planOn) ? drawing() : { entities: [] } };
     return memo.d;
   };
   // 0.8 EG.28: coverage sketches, recomputed only when the item or the ground changes
@@ -125,11 +127,12 @@ export function createGeo(ctx) {
     coverOverlay(c2d, S);
     const d = drawn(); if (!d.entities.length) return;
     c2d.save(); c2d.lineWidth = 1; c2d.lineJoin = 'round';
-    const COL = { 'C-ROAD-EDGE': C.ink || '#444', 'C-ROAD-MARK-YELLOW': '#d4a017', 'C-ROAD-MARK-WHITE': C.muted || '#888', 'C-ROAD-XWALK': C.muted || '#888', 'C-ROAD-SIGN': '#2e8b57', 'C-RAIL-TURNOUT': '#c0392b', 'C-RAIL-MAIN': '#555' };
+    const COL = { 'C-ROAD-EDGE': C.ink || '#444', 'C-ROAD-MARK-YELLOW': '#d4a017', 'C-ROAD-MARK-WHITE': C.muted || '#888', 'C-ROAD-XWALK': C.muted || '#888', 'C-ROAD-SIGN': '#2e8b57', 'C-RAIL-TURNOUT': '#c0392b', 'C-RAIL-MAIN': '#555', 'C-GEO-BORING': '#7a4b1e', 'C-GEO-PIT': '#b3122e', 'C-GEO-PROBE': '#1f5fa8', 'C-GEO-TEXT': C.ink || '#444' };
     for (const e of d.entities) {
       if (e.layer === 'C-RAIL-TURNOUT' || e.layer === 'C-RAIL-MAIN') continue;   // CV.1 2026-11-12: the plan itself draws turnouts now (rail-turnouts.js, C-RAIL-TURN); the .dxf button still writes these
       c2d.strokeStyle = c2d.fillStyle = COL[e.layer] || '#666';
       if (e.type === 'poly') { c2d.beginPath(); e.pts.forEach((p, i) => { const q = S(p.x, p.y); i ? c2d.lineTo(q.x, q.y) : c2d.moveTo(q.x, q.y); }); if (e.closed) c2d.closePath(); c2d.stroke(); }
+      else if (e.type === 'text') { const q = S(e.x, e.y); c2d.font = '11px sans-serif'; c2d.fillText(e.text, q.x, q.y + 4); }
       else if (e.type === 'point') { const q = S(e.x, e.y); c2d.beginPath(); c2d.arc(q.x, q.y, 3, 0, 6.2832); c2d.fill(); }
     }
     c2d.restore();
@@ -171,25 +174,28 @@ export function createGeo(ctx) {
       const D = S.draft, kids = [note(el('strong', {}, t('geo.review')))];
       if (grp.cols.length > 1) kids.push(el('div', { className: 'cv-actions', role: 'tablist' }, ...grp.cols.map((c) => el('button', { type: 'button', role: 'tab', className: 'btn-line btn-sm-cc' + (c === col ? ' is-active' : ''), 'aria-selected': c === col ? 'true' : 'false', 'data-geo-tab': c, onclick: () => { S.col = c; S.id = null; S.draft = null; win.redraw(); } }, t('geo.c.' + c)))));
       kids.push(note(t('geo.lead.' + col)));
-      const pick = el('select', { className: 'select-cc cv-input', 'aria-label': t('geo.pick'), 'data-geo-pick': '', onchange: () => { S.id = pick.value || null; S.draft = null; win.redraw(); } }, el('option', { value: '' }, t('geo.new')), ...items.map((x) => el('option', { value: x.id, selected: x.id === S.id }, x.name || x.id)));
+      const pick = el('select', { className: 'cv-select cv-input', 'aria-label': t('geo.pick'), 'data-geo-pick': '', onchange: () => { S.id = pick.value || null; S.draft = null; win.redraw(); } }, el('option', { value: '' }, t('geo.new')), ...items.map((x) => el('option', { value: x.id, selected: x.id === S.id }, (x.name || x.id) + (col === 'borings' ? ' (' + t('geo.kind.' + pointKind(x)) + ')' : ''))));
       kids.push(el('div', { className: 'cv-actions' }, pick));
-      const refs = (kind) => (kind === 'alignments' ? P().state.alignments.map((a) => [a.id, a.name || a.id]) : (G()[kind] || []).map((x) => [x.id, x.name || x.id]));
+      const refs = (kind) => (kind === 'alignments' ? P().state.alignments.map((a) => [a.id, a.name || a.id]) : (G()[kind] || []).filter((x) => kind !== 'borings' || pointKind(x) !== 'probe').map((x) => [x.id, (x.name || x.id) + (kind === 'borings' ? ' (' + t('geo.kind.' + pointKind(x)) + ')' : '')]));   // MW.401: a settlement takes only points with layers
       const grid = el('div', { className: 'cv-props', 'data-geo-form': '' }), inputs = [];
-      for (const f of form.fields) {
-        const id = 'geo-f-' + f.k.replace(/\W/g, '-'), label = t('geo.f.' + f.k.replace(/\.\d+$/, '').replace(/^.*\./, '').replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())) + (/\.\d$/.test(f.k) ? ' ' + 'xyz'[Number(f.k.slice(-1))] : '') + (f.kind === 'num' && /^(x|y|z|depth|water|width|radius|a\.|b\.|centre|size|origin|load\.(B|L|depth)|laneWidth|plan\.laneWidth|gauge|switchLength|clutter|floor)/.test(f.k) ? ' (' + lenU() + ')' : '');
+      const kindNow = col === 'borings' ? pointKind(D) : '', kf = form.byKind?.[kindNow];
+      const fieldsNow = kf ? [...form.fields, ...kf.more] : form.fields, listsNow = col === 'borings' ? [...form.lists, ...form.extraLists].filter((L) => (kf ? kf.lists : ['layers']).includes(L.k)) : form.lists || [];
+      for (const f of fieldsNow) {
+        const id = 'geo-f-' + f.k.replace(/\W/g, '-'), label = (f.label ? t(f.label) + (f.lu ? ' (' + lenU() + ')' : '') : '') || t('geo.f.' + f.k.replace(/\.\d+$/, '').replace(/^.*\./, '').replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())) + (/\.\d$/.test(f.k) ? ' ' + 'xyz'[Number(f.k.slice(-1))] : '') + (f.kind === 'num' && /^(x|y|z|depth|water|width|radius|a\.|b\.|centre|size|origin|load\.(B|L|depth)|laneWidth|plan\.laneWidth|gauge|switchLength|clutter|floor)/.test(f.k) ? ' (' + lenU() + ')' : '');
         let inp;
-        if (f.kind.startsWith('pick:')) { inp = el('select', { className: 'select-cc cv-input', id }, ...f.kind.slice(5).split(',').map((v) => el('option', { value: v, selected: get(D, f.k) === v }, v))); }
-        else if (f.kind.startsWith('ref:')) { inp = el('select', { className: 'select-cc cv-input', id }, el('option', { value: '' }, t('geo.none')), ...refs(f.kind.slice(4)).map(([v, l]) => el('option', { value: v, selected: get(D, f.k) === v }, l))); }
+        if (f.kind.startsWith('pick:')) { inp = el('select', { className: 'cv-select cv-input', id }, ...f.kind.slice(5).split(',').map((v) => el('option', { value: v, selected: (get(D, f.k) ?? (f.k === 'kind' ? 'boring' : undefined)) === v }, f.k === 'kind' ? t('geo.kind.' + v) : v))); }
+        else if (f.kind.startsWith('ref:')) { inp = el('select', { className: 'cv-select cv-input', id }, el('option', { value: '' }, t('geo.none')), ...refs(f.kind.slice(4)).map(([v, l]) => el('option', { value: v, selected: get(D, f.k) === v }, l))); }
         else inp = el('input', { type: 'text', className: 'cv-input', id, value: get(D, f.k) ?? '', inputMode: f.kind === 'num' ? 'decimal' : 'text', style: f.kind === 'num' ? 'width:8rem' : undefined });
         inp.addEventListener('change', () => {
           if (f.kind === 'num') { const raw = inp.value.trim().replace(',', '.'); if (raw === '') { put(D, f.k, null); inp.removeAttribute('aria-invalid'); return; } if (!NUM.test(raw)) { inp.setAttribute('aria-invalid', 'true'); return; } inp.removeAttribute('aria-invalid'); put(D, f.k, Number(raw)); }
+          else if (f.k === 'kind') { commit(); put(D, 'kind', inp.value === 'boring' ? undefined : inp.value); if (inp.value === 'probe' && !D.readings) D.readings = []; if (inp.value === 'pit' && !(D.length > 0)) { D.length = 3; D.width = 1; } win.redraw(); }   // MW.401: the fields and lists follow the kind
           else put(D, f.k, inp.value);
         });
         inputs.push(inp); grid.append(el('label', { className: 'k', for: id }, label), inp);
       }
       kids.push(grid);
       const areas = [];
-      for (const L of form.lists || []) {
+      for (const L of listsNow) {
         const id = 'geo-l-' + L.k.replace(/\W/g, '-'), ta = el('textarea', { className: 'cv-input', id, rows: 5, spellcheck: false, 'data-geo-list': L.k, style: 'width:100%;font-family:monospace' }, listText(L, D));
         areas.push([L, ta]);
         kids.push(el('label', { className: 'k', for: id }, t('geo.l.' + (L.tk || L.k))), el('p', { className: 'cv-note' }, t('geo.l.' + (L.tk || L.k) + '.how')), ta);
@@ -215,12 +221,23 @@ export function createGeo(ctx) {
       };
       kids.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-geo-run': '', onclick: run }, t('geo.run')), btn(t('geo.save'), 'check2-circle', () => { if (save()) win.redraw(); }, 'data-geo-save'),
         ...(D.id ? [btn(t('geo.delete'), 'trash', () => { P().change(t('geo.undo.del'), (st) => { st.geo[col] = (st.geo[col] || []).filter((x) => x.id !== D.id); if (!st.geo[col].length) delete st.geo[col]; if (!Object.keys(st.geo).length) delete st.geo; }); probes.delete(D.id); S.id = null; S.draft = null; win.redraw(); ctx.problemsChanged?.(); ctx.redraw?.(); }, 'data-geo-delete')] : []),
+        ...(col === 'borings' ? [btn(t('geo.plan'), 'geo-alt', () => showPlan(out, status), 'data-geo-plan')] : []),
         ...(col === 'nets' ? [btn(t('geo.import'), 'file-earmark-arrow-up', () => importCollector(D, win, status), 'data-geo-import')] : [])), status, out);
       body.replaceChildren(...kids);
       void inputs;
     }, { wide: true });
   }
   const probes = probs;   // alias used when an item is deleted
+
+  // ------------------------------------------------------------------ MW.401: the investigation plan of every point (Save SVG, Add to drawing)
+  function showPlan(out, status) {
+    const pts = G().borings || []; if (!pts.length) { out.replaceChildren(note(t('geo.plan.none'))); return; }
+    let outline = null; try { outline = ctx.ground()?.hull?.() || null; } catch { outline = null; }
+    const text = investigationPlanSvg(pts, { outline, units: U(), labels: { boring: t('geo.kind.boring'), pit: t('geo.kind.pit'), probe: t('geo.kind.probe'), level: t('geo.plan.level'), depth: t('geo.plan.depth'), north: t('geo.plan.north'), legend: t('geo.plan.legend') } });
+    const on = (G().plans || []).some((p) => p.show !== 'no');
+    const set = (v) => { P().change(t(v ? 'geo.undo.plan.add' : 'geo.undo.plan.remove'), (st) => { st.geo ||= {}; if (v) st.geo.plans = [{ id: P().nextId('g'), show: 'yes' }]; else { delete st.geo.plans; if (!Object.keys(st.geo).length) delete st.geo; } }); status.textContent = t(v ? 'geo.plan.added' : 'geo.plan.removed'); ctx.redraw?.(); showPlan(out, status); };
+    out.replaceChildren(svg(text), el('div', { className: 'cv-actions' }, btn(on ? t('geo.plan.remove') : t('geo.plan.add'), on ? 'dash-circle' : 'plus-circle', () => set(!on), 'data-geo-plan-add')), note(t('geo.plan.note')));
+  }
 
   // ------------------------------------------------------------------ the data collector import (EG.11)
   function importCollector(D, win, status) {
@@ -238,13 +255,15 @@ export function createGeo(ctx) {
   // ------------------------------------------------------------------ the answers
   const RUN = {
     borings: (b) => {
+      const kind = pointKind(b), logLabels = { depth: t('geo.log.depth'), soil: t('geo.log.soil'), desc: t('geo.log.desc'), spt: 'N', water: t('geo.log.water'), pit: t('geo.kind.pit'), probe: t('geo.kind.probe'), value: t('geo.log.value'), uscs: Object.fromEntries(SOILS.map((s) => [s.code, t('geo.uscs.' + s.code.toLowerCase())])) };
+      const pic = svg(boringSvg({ ...b, units: U() }, { units: U(), labels: logLabels }));
+      if (kind === 'probe') return [pic, table(ctx, [t('geo.log.depth') + ' (' + U() + ')', t('geo.log.value') + (b.readingUnit ? ' (' + b.readingUnit + ')' : '')], (b.readings || []).map((r) => [fixed(r.d, 2), String(r.v)]), 'data-geo-readings'), note(t('geo.probe.note'))];
       const rows = b.layers.map((l) => [fixed(l.from, 2) + '–' + fixed(l.to, 2), l.soil + ' · ' + t('geo.uscs.' + l.soil.toLowerCase()), l.unit, fixed(l.gamma, 1), fixed(l.c, 1), fixed(l.phi, 0)]);
-      return [svg(boringSvg({ ...b, units: U() }, { units: U(), labels: { depth: t('geo.log.depth'), soil: t('geo.log.soil'), desc: t('geo.log.desc'), spt: 'N', water: t('geo.log.water'), uscs: Object.fromEntries(SOILS.map((s) => [s.code, t('geo.uscs.' + s.code.toLowerCase())])) } })),
-        table(ctx, [t('geo.log.depth') + ' (' + U() + ')', t('geo.log.soil'), t('geo.f.unit'), 'γ kN/m³', 'c kPa', 'φ°'], rows, 'data-geo-layers'), note(t('geo.typical'))];
+      return [pic, table(ctx, [t('geo.log.depth') + ' (' + U() + ')', t('geo.log.soil'), t('geo.f.unit'), 'γ kN/m³', 'c kPa', 'φ°'], rows, 'data-geo-layers'), note(t('geo.typical'))];
     },
     sections: (s) => {
       const r = runProfile(G(), s.id, U()); if (!r || !r.profile.borings.length) return [note(t('geo.profile.none'))];
-      return [svg(profileSvg(r.profile, { title: s.name + ' (m)' })), table(ctx, [t('geo.f.name'), t('geo.sta') + ' (m)', t('geo.off') + ' (m)'], r.profile.borings.map((b) => [b.name, fixed(b.sta, 1), fixed(b.off, 1)]), 'data-geo-borings')];
+      return [svg(profileSvg(r.profile, { title: s.name + ' (m)' })), table(ctx, [t('geo.f.name'), t('geo.sta') + ' (m)', t('geo.off') + ' (m)'], [...r.profile.borings, ...(r.profile.probes || []).map((p) => ({ ...p, kind: 'probe' }))].map((b) => [b.name + ' (' + t('geo.kind.' + (b.kind || 'boring')) + ')', fixed(b.sta, 1), fixed(b.off, 1)]), 'data-geo-borings')];
     },
     slopes: (s) => {
       const r = runSlope(G(), s, U(), ctx.ground()); const pp = (r.problems || []).map((x) => x.code);

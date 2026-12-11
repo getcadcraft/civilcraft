@@ -113,6 +113,10 @@ export async function runOrs4RenderTests({ ok, section }) {
     ok(c.lighting === 'softbox' && c.engine === 'fast' && c.quality === 'best' && c.brightness === 2 && c.seconds === 8 && c.size === 'hd', 'kept choices are cleaned');
     ok(WSR.renderSettingsFor(WSR.cleanChoices({ engine: 'hq', brightness: 1 })).exposure === 0.5 && WSR.renderSettingsFor(WSR.cleanChoices({ ground: false })).ground === false, 'brightness adds to the set\'s own; the ground can be left out');
     ok(WSR.pictureSize(WSR.cleanChoices({ size: 'small' }), { w: 900, h: 500 }).w === 480 && WSR.pictureSize(WSR.cleanChoices({ size: 'view' }), { w: 900, h: 500 }).h === 500, 'sizes');
+    // MW.158: the looping GIF among the turntable's file kinds, its size and rate limits
+    ok(WSR.TURN_FORMATS.join() === 'webm,mp4,png,gif' && WSR.cleanChoices({ format: 'gif' }).format === 'gif' && WSR.cleanChoices({ format: 'avi' }).format === 'webm' && WSR.cleanChoices({ gifWidth: 999 }).gifWidth === 480, 'GIF is a turntable file kind; 480 px at the start');
+    const g = WSR.gifPlan(WSR.cleanChoices({ format: 'gif', fps: 24, seconds: 4 }), { w: 1200, h: 800 }), g2 = WSR.gifPlan(WSR.cleanChoices({ gifWidth: 640, fps: 12, seconds: 8 }), { w: 300, h: 600 });
+    ok(g.w === 480 && g.h === 320 && g.fps === 15 && g.frames === 60 && g2.w === 300 && g2.h === 600 && g2.fps === 12 && g2.frames === 96, 'GIF longer side at most the chosen width, at most 15 frames a second, one turn as long as set');
   }
 
   section('ORS4.21: the scene (mesh kernel shapes)');

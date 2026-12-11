@@ -15,7 +15,7 @@ Some checks need a real computer, a real file or a real device. The Community te
 3. Follow the **Steps** and compare with the **Expected result**.
 4. Fill in **Send a result**: passed, still failing, partly works, or could not run it. Say which system you used and what happened.
 
-You do not need an account to send a result. A signed-in account is needed only to send files.
+You need a free account: sign in to see the tests and to send a result.
 
 ## Sending files
 
@@ -23,7 +23,7 @@ When a test asks for files, drag them into the framed area (or click it, or pres
 
 ## Your privacy
 
-- A result sent while you are signed in carries your account so we can write back. It is never shown on the page.
+- Your result carries your account so we can write back. It is never shown on the page.
 - Your first name is shown next to a result only if you tick **Show my first name**.
 - Notes are shown to others only if you tick **Anyone may read my notes**.
 - Files are seen only by the CadCraft team, kept privately and deleted automatically after the number of days the form states. Remove anything private from a file first.

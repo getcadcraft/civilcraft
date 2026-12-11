@@ -20,7 +20,7 @@ import { END_KINDS } from './porch-limits.js';   // 0.12 DOME.16
 import { porchAsked } from './porch.js';
 import { fieldUnit, toShown, fromShown, shown, tidy } from './units.js';
 import { openingBendingBlocks } from './opening-bending.js';
-import { registeredSpecs, citation, SPEC_EVENT } from './spec.js';
+import { registeredSpecs, citation, SPEC_EVENT, unfactoredWhy } from './spec.js';
 import { sheetEnts, extent } from './drawings.js';
 import { reportCsv } from './report.js';
 import { FORCE_FIELDS, THERMAL_FIELDS, STEEL_E_START } from './forcesin.js';
@@ -59,12 +59,12 @@ const sv = (name, attrs = {}) => { const n = document.createElementNS(NS, name);
 const CSS = `
 .dome-panel{display:grid;padding:0 .5rem;box-sizing:border-box;grid-template-columns:minmax(0,1fr);gap:.6rem;font-size:.9em;min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
 .dome-panel p{white-space:normal;margin:.2rem 0}
-.dome-panel details{border:1px solid var(--line,#7a8796);border-radius:4px;padding:.3rem .5rem}
+.dome-panel details{padding:.3rem 0}
 .dome-panel summary{cursor:pointer;font-weight:600}
 .dome-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem .6rem;margin:.4rem 0}
 .dome-field{display:grid;gap:.1rem;min-width:0;align-content:start}
 .dome-field span{font-size:.85em;opacity:.85}
-.dome-field input,.dome-field select,.dome-open input,.dome-open select{width:100%;box-sizing:border-box;background:#fff;color:#111;border:1px solid #9aa5b1;border-radius:3px;padding:.2rem .3rem}
+.dome-field input,.dome-field select,.dome-open input,.dome-open select{width:100%;box-sizing:border-box}
 .dome-field small{font-size:.75em;opacity:.8}
 .dome-note{margin:.2rem 0;font-size:.85em;opacity:.9}
 .dome-warn{color:#b45309}
@@ -100,7 +100,7 @@ const CSS = `
 .dome-undobar button{min-width:2rem}
 .dome-floor .dome-floor-head{grid-column:1/-1;display:flex;align-items:baseline;gap:.5rem;min-width:0}
 .dome-floor .dome-floor-head small{opacity:.8;flex:1;min-width:0;overflow-wrap:anywhere}
-.dome-floor .dome-floor-head .dome-floor-x{margin-left:auto;font-size:1.15em}
+.dome-floor .dome-floor-head .dome-floor-x{margin-left:auto}
 .dome-floor label{display:grid;gap:.1rem;min-width:0;font-size:.8em}
 .dome-floor .dome-hole{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem}
 .dome-floor label span{overflow-wrap:anywhere;line-height:1.15}
@@ -110,9 +110,9 @@ const CSS = `
 .dome-floor button:hover{opacity:1}
 .dome-plat{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.2rem),1fr));gap:.3rem .5rem;align-items:end;margin:.4rem 0;padding:.35rem 0 .5rem;border-bottom:1px solid rgba(128,128,128,.25);position:relative}
 .dome-plat>.dome-plat-title{grid-column:1/-1;font-weight:600;padding-right:1.6rem}.dome-plat label{display:grid;gap:.1rem;min-width:0;font-size:.8em}.dome-plat label span{overflow-wrap:anywhere;line-height:1.15}
-.dome-plat input,.dome-plat select{width:100%;box-sizing:border-box;min-width:0;background:#fff;color:#111;border:1px solid #9aa5b1;border-radius:3px;padding:.2rem .3rem}
+.dome-plat input,.dome-plat select{width:100%;box-sizing:border-box;min-width:0}
 .dome-plat .dome-downs{grid-column:1/-1;display:grid;gap:.5rem;border-left:3px solid rgba(217,115,26,.55);padding-left:.5rem}.dome-down{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.2rem),1fr));gap:.3rem .5rem;align-items:end;position:relative;padding-top:.3rem;border-top:1px dashed rgba(128,128,128,.4)}
-.dome-x{border:0;background:none;color:inherit;font-size:1em;line-height:1;padding:.25rem .3rem;cursor:pointer;opacity:.7;position:absolute;top:.1rem;right:.1rem}.dome-x:hover{opacity:1}
+.dome-x{position:absolute;top:.1rem;right:.1rem}
 .dome-plat .btn-line{justify-self:start}
 .dome-plat>.dome-plat-title,.dome-plat .dome-downs,.dome-plat .dome-span,.dome-down .dome-span{grid-column:1/-1}.dome-plat .dome-span{min-width:0}.dome-plat .dome-span span{overflow-wrap:anywhere}
 .dome-offers{display:grid;gap:.4rem;margin:.4rem 0;min-width:0}.dome-offer{border:1px solid rgba(128,128,128,.4);border-radius:4px;padding:.3rem .45rem;min-width:0;overflow-wrap:anywhere}.dome-offer .btn-line{max-width:100%;white-space:normal;text-align:left}
@@ -211,9 +211,9 @@ export function mountPanel(root, host) {
 
   const field = (k) => {
     let input;
-    if (CHOICES[k]) input = el('select', { 'data-dome': k }, CHOICES[k].map((c) => el('option', { value: c }, t('dome.opt.' + (HOOK_SELECT_FIELDS.includes(k) ? 'barHook' : k) + '.' + c))));
-    else if (k === 'name') input = el('input', { type: 'text', 'data-dome': k, maxlength: 80 });
-    else input = el('input', { type: 'number', step: 'any', 'data-dome': k });
+    if (CHOICES[k]) input = el('select', { className: 'field-cc',  'data-dome': k }, CHOICES[k].map((c) => el('option', { value: c }, t('dome.opt.' + (HOOK_SELECT_FIELDS.includes(k) ? 'barHook' : k) + '.' + c))));
+    else if (k === 'name') input = el('input', { className: 'field-cc',  type: 'text', 'data-dome': k, maxlength: 80 });
+    else input = el('input', { className: 'field-cc',  type: 'number', step: 'any', 'data-dome': k });
     const text = CHOICES[k] || k === 'name';
     const v = k === 'shape' ? shapeShown() : raw[k] ?? (k in DEFAULTS ? DEFAULTS[k] : k === 'barMats' ? 'one' : k === 'barUpRule' ? 'steepest' : k === 'torusEnd1' || k === 'torusEnd2' ? 'interior' : '');
     input.value = v === null || v === undefined || v === '' ? '' : text ? String(v) : tidy(toShown(k, Number(v), sys()));   // an empty box stays empty (DOME.7: the new boxes have no default)
@@ -261,11 +261,11 @@ export function mountPanel(root, host) {
     // 0.12.1 (finish): read the folds as they are NOW, not as the (late) toggle events last said: a change made while the page is still busy with a build used to close the fold being edited
     for (const dt of openBox.querySelectorAll('details[data-dome-more]')) { const k = Number(dt.getAttribute('data-dome-more')); if (dt.open) moreOpen.add(k); else moreOpen.delete(k); }
     openBox.replaceChildren(...list.map((o, i) => {
-      const kind = el('select', { 'data-dome-open': i + '.kind', 'aria-label': t('dome.o.kind') }, OPENING_KINDS.map((c) => el('option', { value: c }, t('dome.opt.kind.' + c))));
+      const kind = el('select', { className: 'field-cc',  'data-dome-open': i + '.kind', 'aria-label': t('dome.o.kind') }, OPENING_KINDS.map((c) => el('option', { value: c }, t('dome.opt.kind.' + c))));
       kind.value = OPENING_KINDS.includes(o.kind) ? o.kind : 'door';
       kind.onchange = () => { const next = openings().map((x) => ({ ...x })); next[i].kind = kind.value; if (kind.value === 'door') next[i].sill = 0; else if (!(next[i].sill > 0)) next[i].sill = 900; setOpenings(next); };
       const num = (f) => {
-        const input = el('input', { type: 'number', step: 'any', 'data-dome-open': i + '.' + f });
+        const input = el('input', { className: 'field-cc',  type: 'number', step: 'any', 'data-dome-open': i + '.' + f });
         input.value = o[f] === undefined || o[f] === null ? '' : f === 'az' ? String(o[f]) : tidy(toShown(f, Number(o[f]), sys()));
         input.disabled = f === 'sill' && kind.value === 'door';
         input.onchange = () => { const next = openings().map((x) => ({ ...x })); const v = input.value.trim() === '' ? 0 : f === 'az' ? Number(input.value) : fromShown(f, Number(input.value), sys()); if (OPEN_FIELDS.includes(f)) next[i][f] = v; else if (v > 0) next[i][f] = v; else delete next[i][f]; setOpenings(next); };
@@ -274,7 +274,7 @@ export function mountPanel(root, host) {
       const drop = el('button', { type: 'button', 'data-dome-open': i + '.remove', title: t('dome.o.remove'), 'aria-label': t('dome.o.remove'), onclick: () => setOpenings(openings().filter((_, j) => j !== i)) }, '×');
       // the More fold (caret at the right: closed points right, open points down): head, rise, sides, entry, hood, door or window
       const choice = (f, list) => {
-        const sel = el('select', { 'data-dome-open': i + '.' + f, 'aria-label': t('dome.o.' + f) }, list.map((c) => el('option', { value: c }, t('dome.opt.' + f + '.' + c))));
+        const sel = el('select', { className: 'field-cc',  'data-dome-open': i + '.' + f, 'aria-label': t('dome.o.' + f) }, list.map((c) => el('option', { value: c }, t('dome.opt.' + f + '.' + c))));
         sel.value = list.includes(o[f]) ? o[f] : list[0];
         if (f === 'sides' && o.entry > 0) { sel.value = 'parallel'; sel.disabled = true; }   // an entry is always a tunnel with parallel sides
         sel.onchange = () => { const next = openings().map((x) => ({ ...x })); if (sel.value === list[0]) delete next[i][f]; else next[i][f] = sel.value; setOpenings(next); };
@@ -294,16 +294,16 @@ export function mountPanel(root, host) {
         el('p', { className: 'dome-note' }, t('dome.o.morehelp')));
       more.addEventListener('toggle', () => { if (more.open) moreOpen.add(i); else moreOpen.delete(i); });
       // 0.12.1 (partial ring): which face of a ring the opening is on (the outer wall or the courtyard wall)
-      const faceSel = el('select', { 'data-dome-open': i + '.face', 'aria-label': t('dome.o.face') }, [...['outer', 'inner'], ...(raw.shape === 'torus' && Number(raw.torusOpen) > 0 && raw.torusEnds === 'wall' ? ['end1', 'end2'] : [])].map((c) => el('option', { value: c }, t('dome.opt.face.' + c))));   // 0.12 DOME.34: end1 / end2 = a door or window in a flat end wall
+      const faceSel = el('select', { className: 'field-cc',  'data-dome-open': i + '.face', 'aria-label': t('dome.o.face') }, [...['outer', 'inner'], ...(raw.shape === 'torus' && Number(raw.torusOpen) > 0 && raw.torusEnds === 'wall' ? ['end1', 'end2'] : [])].map((c) => el('option', { value: c }, t('dome.opt.face.' + c))));   // 0.12 DOME.34: end1 / end2 = a door or window in a flat end wall
       faceSel.value = o.end === 1 || o.end === 2 ? 'end' + o.end : o.face === 'inner' ? 'inner' : 'outer';
       faceSel.onchange = () => { const next = openings().map((x) => ({ ...x })); delete next[i].face; delete next[i].end; delete next[i].endOff; if (faceSel.value === 'inner') next[i].face = 'inner'; else if (/^end[12]$/.test(faceSel.value)) next[i].end = Number(faceSel.value.slice(3)); setOpenings(next); };
       const faceLab = el('label', { 'data-dome-open-face': '' }, el('span', {}, t('dome.o.face')), faceSel); faceLab.hidden = raw.shape !== 'torus';
       // 0.12 DOME.26: the floor the opening stands on (its sill is measured from that floor's top); 0 = the dome's own floor
-      const nFloors = Math.max(floors().length, Number(o.level) > 0 ? Number(o.level) : 0), levelSel = el('select', { 'data-dome-open': i + '.level', 'aria-label': t('dome.o.level') }, [0, ...Array.from({ length: nFloors }, (_, k) => k + 1)].map((c) => el('option', { value: String(c) }, c === 0 ? t('dome.o.level.0') : t('dome.o.level.n', { n: c }))));
+      const nFloors = Math.max(floors().length, Number(o.level) > 0 ? Number(o.level) : 0), levelSel = el('select', { className: 'field-cc',  'data-dome-open': i + '.level', 'aria-label': t('dome.o.level') }, [0, ...Array.from({ length: nFloors }, (_, k) => k + 1)].map((c) => el('option', { value: String(c) }, c === 0 ? t('dome.o.level.0') : t('dome.o.level.n', { n: c }))));
       levelSel.value = String(Number(o.level) > 0 ? Number(o.level) : 0);
       levelSel.onchange = () => { const next = openings().map((x) => ({ ...x })); if (Number(levelSel.value) > 0) next[i].level = Number(levelSel.value); else delete next[i].level; setOpenings(next); };
       // 0.12 DOME.34: where along a flat end wall the opening sits: from the wall's middle, + toward the outer wall of the ring, - toward the courtyard (feet-inches or metric as the dome); empty = the middle
-      const offInput = el('input', { type: 'number', step: 'any', 'data-dome-open': i + '.endOff', 'aria-label': t('dome.o.endOff') });
+      const offInput = el('input', { className: 'field-cc',  type: 'number', step: 'any', 'data-dome-open': i + '.endOff', 'aria-label': t('dome.o.endOff') });
       offInput.value = o.endOff ? tidy(toShown('endOff', Number(o.endOff), sys())) : '';
       offInput.onchange = () => { const next = openings().map((x) => ({ ...x })); const v = offInput.value.trim() === '' ? 0 : fromShown('endOff', Number(offInput.value), sys()); if (Number.isFinite(v) && v !== 0) next[i].endOff = v; else delete next[i].endOff; setOpenings(next); };
       const offLab = el('label', { 'data-dome-open-endoff': '' }, el('span', {}, t('dome.o.endOff') + ' (' + fieldUnit('endOff', sys(), 'mm') + ')'), offInput); offLab.hidden = !(o.end === 1 || o.end === 2);
@@ -392,14 +392,14 @@ export function mountPanel(root, host) {
     floorBox.replaceChildren(...floors().map((f, i) => {
       const edit = (fn) => { const next = floors().map((x) => ({ ...x, hole: x.hole ? { ...x.hole } : undefined })); if (!next[i]) return; fn(next[i]); setFloors(next, false); };   // a stale change from a row that has gone is ignored
       const num = (k) => {
-        const input = el('input', { type: 'number', step: 'any', 'data-dome-floor': i + '.' + k });
+        const input = el('input', { className: 'field-cc',  type: 'number', step: 'any', 'data-dome-floor': i + '.' + k });
         input.value = f[k] === undefined || f[k] === null ? '' : tidy(toShown(k, Number(f[k]), sys()));
         input.onchange = () => edit((x) => { x[k] = input.value.trim() === '' ? 0 : fromShown(k, Number(input.value), sys()); });
         return el('label', {}, el('span', {}, t('dome.fl.' + k) + ' (' + fieldUnit(k, sys(), 'mm') + ')'), input);
       };
       const holeNum = (k) => {
         const hk = k.slice(4).toLowerCase(), h = holeOf(f);
-        const input = el('input', { type: 'number', step: 'any', 'data-dome-floor': i + '.' + k });
+        const input = el('input', { className: 'field-cc',  type: 'number', step: 'any', 'data-dome-floor': i + '.' + k });
         input.value = h[hk] === undefined || h[hk] === null ? '' : hk === 'az' ? String(h[hk]) : tidy(toShown(k, Number(h[hk]), sys()));
         input.onchange = () => edit((x) => {
           const h2 = { ...(x.hole || {}) };
@@ -411,11 +411,11 @@ export function mountPanel(root, host) {
       // 0.12 FX.573-575 lane wizard, FX.574 ("the remove X is not tied to any label about which floor it is removing"): each floor is a row that says which floor it is (the name BimCraft gives
       // its level: Dome floor 2, 3 ... by height; the dome's own floor is Dome floor 1) and its top, with its own remove button on that row, whose tooltip names it
       const fname = floorName(floors(), i);
-      const drop = tipBtn(el('button', { type: 'button', className: 'dome-floor-x', 'data-dome-floor': i + '.remove', onclick: () => setFloors(floors().filter((_, j) => j !== i)) }, '×'), t('dome.fl.remove.named', { name: fname }));
+      const drop = tipBtn(el('button', { type: 'button', className: 'dome-floor-x btn-icon-cc', 'data-dome-floor': i + '.remove', onclick: () => setFloors(floors().filter((_, j) => j !== i)) }, '×'), t('dome.fl.remove.named', { name: fname }));
       const head = el('div', { className: 'dome-floor-head', 'data-dome-floor-head': String(i) }, el('b', { 'data-dome-floor-name': String(i) }, fname), el('small', {}, t('dome.fl.top', { top: U(Number(f.level) || 0, 'mm') })), drop);
       // 0.12 DOME.30 (lane draw): how this floor is built: framed (sheathing on joists) or a concrete slab; a framed floor shows its joist spacing (empty = the starting figure)
       const build = el('div', { className: 'dome-hole', 'data-dome-build': String(i) }, el('label', {}, el('span', {}, t('dome.fl.construction')),
-        el('select', { 'data-dome-floor': i + '.construction', onchange: (ev) => { const v = ev.target.value; edit((x) => { x.construction = v; if (v !== 'framed') delete x.joistSpacing; }); drawFloors(); } },
+        el('select', { className: 'field-cc',  'data-dome-floor': i + '.construction', onchange: (ev) => { const v = ev.target.value; edit((x) => { x.construction = v; if (v !== 'framed') delete x.joistSpacing; }); drawFloors(); } },
           ['framed', 'concrete'].map((c) => el('option', { value: c, selected: (f.construction === 'framed' ? 'framed' : 'concrete') === c }, t('dome.fl.construction.' + c))))),
         ...(f.construction === 'framed' ? [num('joistSpacing')] : []));
       return el('div', { className: 'dome-floor' }, head, ...FLOOR_FIELDS.map(num), el('div', { className: 'dome-hole' }, el('small', {}, fname + ': ' + t('dome.fl.hole')), ...HOLE_FIELDS.map(holeNum)), build);
@@ -428,7 +428,7 @@ export function mountPanel(root, host) {
     setFloors([...list, { level: (list.length ? Math.max(...list.map((x) => Number(x.level) || 0)) : 0) + 3000, thickness: 150, load: 0, construction: 'framed' }]);   // 0.12 DOME.30: a new floor starts framed
   } }, t('dome.fl.add'));
   // ---- "Floors every" (0.12 DOME.11, asked by a member): a floor at every storey height as far as the headroom allows; replaces the list after a confirm in the panel
-  const everyBox = el('input', { type: 'number', step: 'any', min: '0', 'data-dome-every': 'storey' }), everyNote = el('p', { className: 'dome-note', 'data-dome-every-note': '', 'aria-live': 'polite' }), everyAsk = el('div', { className: 'dome-row', 'data-dome-every-ask': '', hidden: true });   // everyNote is not role=status: the browser tests read the first role=status as the panel's status line
+  const everyBox = el('input', { type: 'number', step: 'any', min: '0', 'data-dome-every': 'storey' }), everyNote = el('p', { className: 'dome-note field-cc', 'data-dome-every-note': '', 'aria-live': 'polite' }), everyAsk = el('div', { className: 'dome-row', 'data-dome-every-ask': '', hidden: true });   // everyNote is not role=status: the browser tests read the first role=status as the panel's status line
   const everySpan = el('span', {}, t('dome.fl.every'));
   const everyShow = () => { everySpan.textContent = t('dome.fl.every') + ' (' + fieldUnit('floorEvery', sys(), 'mm') + ')'; everyBox.value = raw.floorEvery === undefined || raw.floorEvery === null || raw.floorEvery === '' ? '' : tidy(toShown('floorEvery', Number(raw.floorEvery), sys())); };
   const everyText = (mm) => U(mm / 1000, 'm');
@@ -513,7 +513,7 @@ export function mountPanel(root, host) {
     if (p && p.usable) { raw.snowUneven = Number(p.share.toFixed(4)); save(); render(); }
   } }, t('dome.pat.use'));
   const patRow = () => {
-    const winTab = el('textarea', { rows: 5, 'data-dome': 'windTable', placeholder: t('dome.pat.tableph') });
+    const winTab = el('textarea', { className: 'field-cc',  rows: 5, 'data-dome': 'windTable', placeholder: t('dome.pat.tableph') });
     winTab.value = typeof raw.windTable === 'string' ? raw.windTable : '';
     winTab.onchange = () => { const v = winTab.value.trim(); if (v === '') delete raw.windTable; else raw.windTable = v; save(); refresh(); };
     return el('div', { 'data-dome-pattern': '' }, el('div', { className: 'dome-row' }, patBtn), patNote,
@@ -538,12 +538,12 @@ export function mountPanel(root, host) {
     joinBox.replaceChildren(...joined().map((j, i) => {
       const edit = (fn) => { const next = joined().map((x) => ({ ...x })); if (!next[i]) return; fn(next[i]); setJoined(next, false); };   // a stale change from a row that has gone is ignored
       const num = (k) => {
-        const input = el('input', { type: 'number', step: 'any', 'data-dome-join': i + '.' + k });
+        const input = el('input', { className: 'field-cc',  type: 'number', step: 'any', 'data-dome-join': i + '.' + k });
         input.value = j[k] === undefined || j[k] === null ? '' : tidy(toShown(JF(k), Number(j[k]), sys()));
         input.onchange = () => edit((x) => { if (input.value.trim() === '') delete x[k]; else x[k] = fromShown(JF(k), Number(input.value), sys()); });
         return el('label', {}, el('span', {}, t('dome.join.' + k) + ' (' + fieldUnit(JF(k), sys(), 'mm') + ')'), input);
       };
-      const shape = el('select', { 'data-dome-join': i + '.shape', 'aria-label': t('dome.join.shape') }, ['sphere', 'ellipse'].map((c) => el('option', { value: c }, t('dome.opt.shape.' + c))));
+      const shape = el('select', { className: 'field-cc',  'data-dome-join': i + '.shape', 'aria-label': t('dome.join.shape') }, ['sphere', 'ellipse'].map((c) => el('option', { value: c }, t('dome.opt.shape.' + c))));
       shape.value = j.shape === 'ellipse' ? 'ellipse' : 'sphere';
       shape.onchange = () => edit((x) => { x.shape = shape.value; });
       const drop = el('button', { type: 'button', 'data-dome-join': i + '.remove', title: t('dome.join.remove'), 'aria-label': t('dome.join.remove'), onclick: () => setJoined(joined().filter((_, q) => q !== i)) }, '×');
@@ -558,7 +558,7 @@ export function mountPanel(root, host) {
     setJoined([...list, { dx: Math.round((Number(last.dx) || 0) + 0.85 * dia), dy: Number(last.dy) || 0, diameter: dia, height: hgt, shape: raw.shape === 'ellipse' ? 'ellipse' : 'sphere' }]);
   } }, t('dome.join.add'));
 
-  const specSel = el('select', { 'data-dome': 'spec' });
+  const specSel = el('select', { className: 'field-cc',  'data-dome': 'spec' });
   specSel.onchange = () => { specId = specSel.value; save(); refresh(); };
   const specNote = el('div'), specTable = el('div');
   const fillSpecs = () => {
@@ -616,7 +616,7 @@ export function mountPanel(root, host) {
   const tabCount = el('p', { className: 'dome-note', 'data-dome-checkscount': '' });
   const checksBody = () => (host.checksTab ? el('div', {}, tabCount, el('div', { className: 'dome-row' }, el('button', { type: 'button', className: 'btn-line', 'data-dome-opentab': '', onclick: () => { if (steps) steps.close(); host.checksTab.open(); } }, t('dome.dc.open')))) : pitPanel.checks);
   const words = () => ({ furniture: t('dome.w.furniture'), later: t('dome.w.later'), opening: t('dome.w.opening'), upper: t('dome.w.upper'), widest: t('dome.w.widest'), courtyard: t('dome.w.courtyard'), floor: t('dome.w.floor'), headroom: t('dome.w.headroom'), door: t('dome.opt.kind.door'), window: t('dome.opt.kind.window'), section: t('dome.w.section'), porch: t('dome.w.porch'), porchwall: t('dome.w.porchwall'), porchdeep: t('dome.w.porchdeep'), arch: t('dome.w.arch'), end: t('dome.w.end'), porchend: t('dome.w.porchend'), clear: t('dome.lib.clear') });
-  const ifcSel = el('select', { 'data-dome-ifc': '', 'aria-label': t('ifc.schema.label'), title: t('ifc.schema.note.43') }, el('option', { value: 'IFC4X3_ADD2' }, t('ifc.schema.43')), el('option', { value: 'IFC4' }, t('ifc.schema.4')), el('option', { value: 'IFC2X3' }, t('ifc.schema.2x3')));   // 0.12 DOME.13: IFC2X3 beside them
+  const ifcSel = el('select', { className: 'field-cc',  'data-dome-ifc': '', 'aria-label': t('ifc.schema.label'), title: t('ifc.schema.note.43') }, el('option', { value: 'IFC4X3_ADD2' }, t('ifc.schema.43')), el('option', { value: 'IFC4' }, t('ifc.schema.4')), el('option', { value: 'IFC2X3' }, t('ifc.schema.2x3')));   // 0.12 DOME.13: IFC2X3 beside them
   try { const sv = host.storage.get('ifc'); ifcSel.value = sv === 'IFC4' || sv === 'IFC2X3' ? sv : 'IFC4X3_ADD2'; } catch { ifcSel.value = 'IFC4X3_ADD2'; }
   // 0.12 DOME.11: the host's own ticks (BimCraft: "Stem wall as BimCraft walls"; "Keep in step"), remembered per box, handed to the actions as result.hostOptions
   const optBoxes = (host.options || []).map((o) => {
@@ -908,7 +908,7 @@ export function mountPanel(root, host) {
       el('h4', {}, t('dome.report.forces')),
       el('p', { className: 'dome-note dome-warn' }, t('dome.forces.notice')),
       el('p', { className: 'dome-note' }, t('dome.forces.legend')),
-      el('p', { className: 'dome-note' + (r.forces.unfactored ? ' dome-warn' : ''), 'data-dome-factored': r.forces.unfactored ? '0' : '1' }, t(r.forces.unfactored ? 'dome.forces.unfactored' : 'dome.forces.factored', { dead: fx(F.dead), alone: fx(F.deadAlone), min: fx(F.deadMin), snow: fx(F.snow), wind: fx(F.wind), seismic: fx(F.seismic), live: fx(F.live) })),
+      el('p', { className: 'dome-note' + (r.forces.unfactored ? ' dome-warn' : ''), 'data-dome-factored': r.forces.unfactored ? '0' : '1' }, t(r.forces.unfactored ? unfactoredWhy(r.spec).key : 'dome.forces.factored', { dead: fx(F.dead), alone: fx(F.deadAlone), min: fx(F.deadMin), snow: fx(F.snow), wind: fx(F.wind), seismic: fx(F.seismic), live: fx(F.live), spec: r.spec ? r.spec.name : '', what: unfactoredWhy(r.spec).words.map((w) => t(w)).join(', ') })),
       ...symBlocks, ...latBlocks,
       el('h4', {}, t('dome.report.bending')),
       el('p', { className: 'dome-note dome-warn' }, t('dome.b.notice', { base: t('dome.opt.baseFix.' + B.base) })),

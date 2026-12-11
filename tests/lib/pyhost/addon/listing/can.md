@@ -6,3 +6,4 @@
 - Open a `.py` file into the editor and save the script as a `.py` file.
 - Undo a whole run with one Undo in CadCraft, BimCraft and PartCraft.
 - In PartCraft, use `cadcraft` beside the Script workspace, whose own Python and `cs` object work as before.
+- Write the script in Lua 5.4 instead: pick Lua in the Language box, call tools as `cc.<tool>{ name = value }`, use `pcall` to carry on after a tool's error; open and save `.lua` files.

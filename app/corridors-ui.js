@@ -23,6 +23,7 @@ import { Project } from './project.js';
 import { decodePartsAsync, parseJsonParts } from './textin.js';
 import * as CO from './corridor-objects.js';
 import * as RB from './ref-bundle.js';   // 0.13 FX.803: an alignment referenced with the source's ground and corridors
+import { stationBox } from './station-box.js';   // 0.13.2 #2564: 10+00 or 1000, and a Pick button on the alignment
 import { runOnAlignment } from './alignment-pick.js';   // 0.13 FX.803: run, then pick the alignment
 
 const BIG = 32 * 1048576;
@@ -66,11 +67,12 @@ export function createCorridors(ctx) {
   }
   function range(key, from, to, box) {
     const c = CO.corridorObjects(P().state).find((x) => x.key === key);
-    if (!c) return;
-    if (from === undefined && to === undefined) return;
+    if (!c) return false;
+    if (from === undefined && to === undefined) return false;
     const f = from === undefined ? c.from : from, e = to === undefined ? c.to : to;
-    if (Number.isFinite(f) && Number.isFinite(e) && e <= f) { note(t('co.err.range'), false); return; }
+    if (Number.isFinite(f) && Number.isFinite(e) && e <= f) { note(t('co.err.range'), false); return false; }
     P().change(t('co.undo.range'), (s) => { CO.setCorridorRange(s, key, f, e); });
+    return true;
   }
   function link(key, aid) {
     const c = CO.corridorObjects(P().state).find((x) => x.key === key), to = alOf(aid), p = P();
@@ -78,6 +80,13 @@ export function createCorridors(ctx) {
     let id = null;
     p.change(t('co.undo.link'), (s) => { id = CO.moveCorridor(s, key, aid, (x) => p.nextId(x)); });
     if (id) { openIds.add(aid); ctx.say(t('co.linked', { name: c.name, alignment: to.name })); } else ctx.say(t('co.err.link'));
+  }
+  /** 0.13.2 #2564: a corridor rebuilds by itself after every change; this builds the graded surface, sections and volumes again from the model on demand (no file change, no undo step). */
+  function rebuild(a) {
+    P().rebuildDerived();
+    const n = CO.corridorObjects(P().state).filter((c) => c.alignment === a.id && c.on).length;
+    ctx.say(t('co.rebuilt', { name: a.name, n }));
+    render();
   }
   function zoom(aid) {
     const a = alOf(aid), al = a && P().alignment(a), ps = al?.ok ? al.pieces() : [];
@@ -143,12 +152,10 @@ export function createCorridors(ctx) {
 
   // ------------------------------------------------------------------ the panel
   const btn = (text, onclick, data = {}, icon = null) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick, ...Object.fromEntries(Object.entries(data).map(([k, v]) => ['data-' + k, v])) }, icon ? el('i', { className: 'bi ' + icon, 'aria-hidden': 'true' }) : null, icon ? ' ' : null, text);
-  const xbtn = (ic, label, onclick, data = {}) => el('button', { type: 'button', className: 'cv-x', 'aria-label': label, 'data-bs-toggle': 'tooltip', 'data-bs-title': label, onclick, ...Object.fromEntries(Object.entries(data).map(([k, v]) => ['data-' + k, v])) }, el('i', { className: 'bi ' + ic, 'aria-hidden': 'true' }));
-  function numBox(value, data, label, onset) {
-    const b = el('input', { type: 'number', step: 'any', className: 'cv-input cv-co-sta', value: Number.isFinite(value) ? String(Math.round(value * 100) / 100) : '', 'aria-label': label, ...Object.fromEntries(Object.entries(data).map(([k, v]) => ['data-' + k, v])) });
-    b.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); b.blur(); } else if (e.key === 'Escape') { e.preventDefault(); b.value = Number.isFinite(value) ? String(value) : ''; b.blur(); } });
-    b.addEventListener('change', () => { const v = b.value.trim() === '' ? null : Number(b.value); onset(v === null ? null : Number.isFinite(v) ? v : undefined); });
-    return b;
+  const xbtn = (ic, label, onclick, data = {}) => el('button', { type: 'button', className: 'cv-x btn-icon-cc', 'aria-label': label, 'data-bs-toggle': 'tooltip', 'data-bs-title': label, onclick, ...Object.fromEntries(Object.entries(data).map(([k, v]) => ['data-' + k, v])) }, el('i', { className: 'bi ' + ic, 'aria-hidden': 'true' }));
+  /** A station box of a corridor row: shown as "10+00.00", takes "10+00" or "1000", Pick reads the station off the corridor's alignment (station-box.js). Empty = the alignment's own start / end. */
+  function staBox(c, key, value, label, what, onset) {
+    return stationBox({ el, units: ctx.units, say: ctx.say, armPick: ctx.armPick }, { value, label, width: '7.5rem', what, alignment: () => P().alignment(alOf(c.alignment)), data: { ['co-' + key]: c.key }, onCommit: (v) => onset(v), afterCommit: () => setTimeout(() => { if (dlg && !dlg.contains(dlg.ownerDocument.activeElement?.closest?.('[data-co-settings]'))) render(); }, 0) });
   }
   function row(c, alignments) {
     const L = lenOf(alOf(c.alignment));
@@ -167,8 +174,8 @@ export function createCorridors(ctx) {
         xbtn('bi-intersect', t('co.order'), () => ctx.command?.('surface-merge'), { 'co-order': c.key }),
         xbtn('bi-trash3', t('co.delete', { name: c.name }), () => remove(c.key), { 'co-del': c.key })),
       el('div', { className: 'cv-row cv-co-range' },
-        el('label', {}, t('co.from'), ' ', numBox(c.from, { 'co-from': c.key }, t('co.from.label', { name: c.name }), (v) => range(c.key, v === undefined ? c.from : v, undefined))),
-        el('label', {}, t('co.to'), ' ', numBox(c.to, { 'co-to': c.key }, t('co.to.label', { name: c.name }), (v) => range(c.key, undefined, v === undefined ? c.to : v))),
+        el('label', {}, t('co.from'), ' ', staBox(c, 'from', c.from, t('co.from.label', { name: c.name }), t('co.from.what', { name: c.name }), (v) => range(c.key, v, undefined))),
+        el('label', {}, t('co.to'), ' ', staBox(c, 'to', c.to, t('co.to.label', { name: c.name }), t('co.to.what', { name: c.name }), (v) => range(c.key, undefined, v))),
         el('span', { className: 'cv-note' }, Number.isFinite(L.end) ? t('co.span', { a: st(L.start), b: st(L.end) }) : ''), mv),
       item?.problems?.length ? el('div', { className: 'cv-report is-error' }, item.problems[0]) : item?.sections ? el('p', { className: 'cv-note', 'data-co-facts': c.key }, t('co.facts', { n: item.sections.length, from: st(item.from), to: st(item.to) })) : (c.on ? null : el('p', { className: 'cv-note' }, t('co.off'))));
   }
@@ -206,6 +213,7 @@ export function createCorridors(ctx) {
       el('div', { className: 'cv-actions' },
         btn(t('co.add'), () => add(a.id), { 'co-add': a.id }, 'bi-plus-lg'),
         btn(t('co.zoom'), () => zoom(a.id), { 'co-zoom': a.id }, 'bi-zoom-in'),
+        btn(t('co.rebuild'), () => rebuild(a), { 'co-rebuild': a.id }, 'bi-arrow-repeat'),
         a.corridor || a.corridors?.length ? null : null),
       Number.isFinite(L.end) ? null : el('p', { className: 'cv-note' }, t('co.noalign')));
     const d = el('details', { className: 'cv-tn', 'data-co-al': a.id, open: openIds.has(a.id) }, head, body);
@@ -240,7 +248,8 @@ export function createCorridors(ctx) {
     const undo = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-co-undo': '', onclick: () => { P().undo(); } }, t('co.undo'));
     dlg = el('div', { className: 'cv-dialog cv-gisv cv-tnx', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': hid, 'data-co-explorer': '', 'data-popfit': 'off', open: '' },
       el('div', { className: 'cv-dlg' }, el('div', { className: 'cv-dlg-head' }, el('h2', { className: 'cv-h', id: hid }, t('co.title')), close), el('div', { className: 'cv-dlg-body', 'data-co-body': '' }), el('div', { className: 'cv-dlg-foot' }, help, undo)));
-    dlg.addEventListener('keydown', (e) => { if (e.target.closest('button, summary, input, select, a')) e.stopPropagation(); });
+    dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ctx.root.querySelector('.is-picking')) return;   /* 0.13.2 #2598: Esc ends a waiting Pick even while a button of this panel has the focus */
+      if (e.target.closest('button, summary, input, select, a')) e.stopPropagation(); });
     listen();
     ctx.root.append(dlg);
     fp = floatPanel(dlg, { handle: dlg.querySelector('.cv-dlg-head'), key: 'cc-civil-co-panel', plan: ctx.planEl, onChange: () => ctx.relayout?.(), labels: { left: t('co.dock.left'), right: t('co.dock.right'), float: t('co.dock.float') } });

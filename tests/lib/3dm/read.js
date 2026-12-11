@@ -10,14 +10,14 @@
  *     layers [{ index, name, path, color, visible, locked, material, id, parent }],
  *     materials [{ index, name, diffuse [r,g,b,a], transparency }],
  *     blocks Map(id → { id, name, objects [uuid], linked }),
- *     objects [{ attrs (objects.js readAttributes), geom (objects.js record) }],
+ *     objects [{ attrs (objects.js readAttributes), geom (objects.js record), userText [{ key, value, on }] }],
  *     unread { kind → n }  (records of a class read as "not read yet"),  unreadable n  (records that would not read),
  *     notes [{ key, vars }]
  *   }
  *   opts.limits: lower caps (util.js LIMITS)
  */
 import { Archive, TC } from './archive.js';
-import { readObject, readAttributes } from './objects.js';
+import { readObject, readAttributes, readUserText } from './objects.js';
 import { ThreeDmError, damaged, tooBig, unsupported, limitsOf } from './util.js';
 
 /** File units (ON::LengthUnitSystem) → [name, metres per unit]. */
@@ -128,7 +128,7 @@ function objectTable(r, ctx, out) {
     const s = r.sub(c);
     if (c.tc !== TC.OBJECT_RECORD) continue;
     if (out.objects.length >= ctx.limits.objects) throw tooBig('ccdm.too_big.objects', { n: out.objects.length });
-    let geom = null, attrs = null;
+    let geom = null, attrs = null, attrText = [];
     try {
       const t = s.chunk();
       if (t.tc !== TC.OBJECT_RECORD_TYPE) throw damaged('ccdm.damaged.layout', { tc: 'object' });
@@ -139,6 +139,7 @@ function objectTable(r, ctx, out) {
         if (a.short) continue;
         const q = s.sub(a);
         if (a.tc === TC.OBJECT_RECORD_ATTRIBUTES) { try { attrs = readAttributes(q, ctx); } catch { attrs = null; } }
+        else if (a.tc === TC.OBJECT_RECORD_ATTRIBUTES_USERDATA) attrText = readUserText(q);
       }
     } catch (e) {
       if (e instanceof ThreeDmError && e.code === 'too_big') throw e;
@@ -150,7 +151,8 @@ function objectTable(r, ctx, out) {
       const k = geom.cls === 'unknown' ? 'other' : geom.cls === 'brep' ? 'oldBrep' : geom.cls;
       out.unread[k] = (out.unread[k] || 0) + 1;
     }
-    out.objects.push({ attrs: attrs || { id: null, layer: 0, name: '', material: -1, color: null, colorSource: 0, materialSource: 0, visible: true, mode: 0 }, geom });
+    const userText = [...attrText.map((t) => ({ ...t, on: 'attributes' })), ...(geom.userText || []).map((t) => ({ ...t, on: 'geometry' }))];
+    out.objects.push({ userText, attrs: attrs || { id: null, layer: 0, name: '', material: -1, color: null, colorSource: 0, materialSource: 0, visible: true, mode: 0 }, geom });
   }
 }
 

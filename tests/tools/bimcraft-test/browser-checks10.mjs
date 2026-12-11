@@ -37,7 +37,7 @@ try {
   await L.settled();
   await page.evaluate(() => document.querySelector('[data-audit-open]').click());
   await page.waitForSelector('[data-audit-run]');
-  ok(await page.locator('[data-audit-set]').count() === 6 && await page.evaluate(() => [...document.querySelectorAll('[data-audit-set]')].every((c) => c.checked)), 'Tools › Audit opens the section: six rule sets, all ticked');
+  ok(await page.locator('[data-audit-set]').count() === 8 && await page.evaluate(() => [...document.querySelectorAll('[data-audit-set]')].every((c) => c.checked)), 'Tools › Audit opens the section: eight rule sets, all ticked');
   ok(/No project stage is set/.test(await page.textContent('[data-audit-need]')), 'with no project stage it says the LOD is not checked');
   await runAudit();
   let a = await audit();
@@ -51,7 +51,7 @@ try {
   ok(a.n === 6 && a.by['audit.lod.below'] === 5 && a.by['audit.lod.untagged'] === 1 && a.errors === 0, 'at Submission: 5 elements below LOD 300 and one note for the 10 with no tag, in the Problems list, none an error', a);
   ok(/Asked: LOD 300\. Below it: 5\. With no LOD tag: 10\./.test((await sumOf('lod')).text) && (await sumOf('lod')).found === 6, 'the LOD line: asked 300, 5 below, 10 untagged');
   const rep = await page.evaluate(() => { const r = window.ccProblems.report(); const s = (r.checkSets || []).find((c) => c.kind === 'audit'); return { rows: r.rows.filter((x) => x.id.startsWith('bimcraft.audit:')).length, set: s ? { title: s.title, n: s.specs.length, fail: s.counts.fail, lod: s.specs.find((x) => /LOD/.test(x.name)) } : null, legal: r.notLegalAdvice }; });
-  ok(rep.rows === 6 && rep.set && rep.set.n === 6 && rep.set.fail === 1 && rep.set.lod.failed === 6 && rep.set.lod.applicable === 15 && /Submission/.test(rep.set.title), 'the check report (the shared Problems report) carries the 6 findings and the six rule sets, the LOD one failed', rep);
+  ok(rep.rows === 6 && rep.set && rep.set.n === 8 && rep.set.fail === 1 && rep.set.lod.failed === 6 && rep.set.lod.applicable === 15 && /Submission/.test(rep.set.title), 'the check report (the shared Problems report) carries the 6 findings and the eight rule sets, the LOD one failed', rep);
   const html = await download(() => page.click('[data-audit-report]'));
   const htmlText = fs.readFileSync(html.file, 'utf8');
   ok(/\.html$/.test(html.name) && /Audit: Submission stage/.test(htmlText) && /D1 is at LOD 200; the Submission stage asks for LOD 300\./.test(htmlText), 'The check report downloads the report page: the audit heading and the findings are in it');

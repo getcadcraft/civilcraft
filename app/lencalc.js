@@ -10,6 +10,11 @@
  *     atom(text) → { value, unit: true | false } | null     one length as the app reads it ("12'6\"", "3/4\"", "450mm", "6")
  *     opt: { maxLength = 500, maxDepth = 50, plain = 1 }   plain: what one plain number is in the length's unit when it is
  *          used as a length (added to one, or the whole answer): TakeoffCraft's bare numbers are in the default unit
+ *     opt.name(id) → { value, unit } | { broken: true } | null   optional: a word where a length may stand is a name (letters of
+ *          any script, digits, _; ModelCraft's variables). A leading "=" is then allowed and ignored, a plain-number result also
+ *          carries `number` (not scaled by `plain`), and two more codes can come back: name (no such name), broken (it has none).
+ *          Without opt.name nothing differs.
+ *   namesIn(src) → the words of the text that would be looked up ([] when it cannot be split)
  *   hasArithmetic(src) → does the text hold an operator a plain length never has (callers keep their own fast path)
  *   CALC_ERRORS: the codes — char (that character has no place here), end (the text ends too soon), paren (a "(" is not
  *                closed), extra (something after the end), length (`text` is not a length), divide (by zero), deep (too
@@ -56,8 +61,15 @@ export function hasArithmetic(src) {
   try { return tokenize(s).filter((k) => k.t !== 'end').length > 1; } catch { return false; }
 }
 
-/** Split into lengths ('len', its text as typed) and operators, by the rules in the header. */
-function tokenize(src) {
+const WORD = /^[\p{L}_][\p{L}\p{M}\p{N}_]*/u;
+
+/** The words of the text that a name lookup would be asked about. */
+export function namesIn(src) {
+  try { return tokenize(String(src ?? '').replace(/^\s*=/, ' '), true).filter((k) => k.t === 'name').map((k) => k.v); } catch { return []; }
+}
+
+/** Split into lengths ('len', its text as typed), names (when asked) and operators, by the rules in the header. */
+function tokenize(src, named = false) {
   const out = [];
   const n = src.length;
   let i = 0, operand = true;   // operand: a length, a function, '(' or a sign may come next
@@ -69,6 +81,8 @@ function tokenize(src) {
       const f = /^([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(src.slice(i));
       if (f && FUNCS[f[1].toLowerCase()]) { out.push({ t: 'fn', v: f[1].toLowerCase(), pos: i }); i += f[0].length - 1; continue; }
       if (f && !/^(mm|cm|m|in|ft|inch|inches|feet|foot)$/i.test(f[1])) throw new CalcError('function', i, f[1]);
+      const w = named && !f && WORD.exec(src.slice(i));
+      if (w) { out.push({ t: 'name', v: w[0], pos: i }); i += w[0].length; operand = false; continue; }
     }
     if (c === '(' || c === ')' || c === '*' || c === '×' || c === '/' || c === '÷' || c === '+' || MINUS.has(c)) {
       if (operand && c !== '(') throw new CalcError('char', i, c);
@@ -104,11 +118,11 @@ function tokenize(src) {
   return out;
 }
 
-export function calc(src, atom, { maxLength = 500, maxDepth = 50, plain = 1 } = {}) {
-  const s = String(src ?? '');
+export function calc(src, atom, { maxLength = 500, maxDepth = 50, plain = 1, name = null } = {}) {
+  const s = name ? String(src ?? '').replace(/^(\s*)=/, '$1 ') : String(src ?? '');
   try {
     if (s.length > maxLength) throw new CalcError('long', maxLength);
-    const toks = tokenize(s);
+    const toks = tokenize(s, !!name);
     let k = 0, depth = 0;
     const peek = () => toks[k];
     const enter = (pos) => { if (++depth > maxDepth) throw new CalcError('deep', pos); };
@@ -147,6 +161,12 @@ export function calc(src, atom, { maxLength = 500, maxDepth = 50, plain = 1 } = 
         if (!r || !Number.isFinite(r.value)) throw new CalcError('length', x.pos, x.v);
         return { v: r.value, u: r.unit ? 1 : 0 };
       }
+      if (x.t === 'name') {
+        const r = name(x.v);
+        if (r?.broken) throw new CalcError('broken', x.pos, x.v);
+        if (!r || !Number.isFinite(r.value)) throw new CalcError('name', x.pos, x.v);
+        return { v: r.value, u: r.unit ? 1 : 0 };
+      }
       if (x.t === 'fn') {
         enter(x.pos);
         const open = toks[k++];
@@ -171,7 +191,7 @@ export function calc(src, atom, { maxLength = 500, maxDepth = 50, plain = 1 } = 
     const r = expr();
     if (peek().t !== 'end') throw new CalcError('extra', peek().pos, s[peek().pos] || '');
     const single = toks.length === 2 || (toks.length === 3 && toks[0].t === 'sign');
-    return { ok: true, value: fin(r.u ? r.v : r.v * plain, 0), unit: r.u, plain: single };
+    return { ok: true, value: fin(r.u ? r.v : r.v * plain, 0), unit: r.u, plain: single, ...(name && !r.u ? { number: r.v } : {}) };
   } catch (err) {
     if (err instanceof CalcError) return { ok: false, code: err.code, pos: err.pos, text: err.text };
     throw err;

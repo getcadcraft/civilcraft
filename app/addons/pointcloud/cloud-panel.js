@@ -164,7 +164,7 @@ export function mountPanel(ctx, root, mounts) {
   function confirmRemove(id, label) {
     dialog({ title: t('pc.remove.title'), body: el('p', {}, t('pc.remove.body', { name: label })), buttons: [
       { label: t('pc.cancel'), onClick: (close) => close() },
-      { label: t('pc.list.remove'), kind: 'plot', attr: 'data-pc-remove-yes', onClick: async (close) => {
+      { label: t('pc.list.remove'), kind: 'plot', danger: true, attr: 'data-pc-remove-yes', onClick: async (close) => {
         close();
         try {
           if (ctx.cloud && ctx.cloud.id === id) await ctx.setCloud(null);

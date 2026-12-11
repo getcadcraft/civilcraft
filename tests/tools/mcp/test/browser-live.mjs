@@ -29,7 +29,7 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0;
 const ok = (c, m, extra = '') => { if (c) { pass++; if (VERBOSE) console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (extra !== '' ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)).slice(0, 400) : '')); } };
 
-const H = await import(pathToFileURL(path.join(REPO, 'public_html/assets/js/host.js')).href);
+const H = await import(pathToFileURL(path.join(REPO, 'public_html/assets/scripts/host.js')).href);
 const { createLiveServer } = await import(pathToFileURL(path.join(REPO, 'tools/mcp/live-server.mjs')).href);
 const SDK = path.join(REPO, 'tools/mcp/test/node_modules/@modelcontextprotocol/sdk/dist/esm');
 const { Client } = await import(pathToFileURL(path.join(SDK, 'client/index.js')).href);

@@ -34,7 +34,7 @@ const MAX_BAD = 200;
 
 export function formatPoints(points, { format = 'PNEZD', delimiter = ',', dec = 3 } = {}) {
   const cols = POINT_FORMATS[format] || POINT_FORMATS.PNEZD;
-  const q = (s) => (s.includes(delimiter) || /["\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s);
+  const q = (s) => { s = String(s); if (/^'*[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return s.includes(delimiter) || /["\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const num = (v) => (Number.isFinite(v) ? (Math.abs(v) < 0.5 * 10 ** -dec ? 0 : v).toFixed(dec) : '');
   const cell = (p, c) => ({ P: q(p.n), N: num(p.y), E: num(p.x), Z: num(p.z), D: q(p.d || '') })[c];
   return points.map((p) => cols.map((c) => cell(p, c)).join(delimiter)).join('\r\n') + (points.length ? '\r\n' : '');
@@ -67,6 +67,7 @@ function* pointLines(text) {
   yield carry;
 }
 
+const unguard = (s) => s.replace(/^'(?='*[=+\-@\t\r])/, '');   // the ' writePoints puts before a formula character
 export function parsePoints(text, { format = 'auto', prefer = 'PNEZD' } = {}) {
   const rows = [];
   let li = 0;
@@ -105,12 +106,12 @@ export function parsePoints(text, { format = 'auto', prefer = 'PNEZD' } = {}) {
     const N = c[iN], E = c[iE], Z = c[iZ];
     if (!isNum(N) || !isNum(E)) { bad(r, 'ne'); continue; }
     if (Z !== undefined && Z !== '' && !isNum(Z)) { bad(r, 'z'); continue; }
-    let n = iP >= 0 ? String(c[iP] ?? '').trim() : '';
+    let n = iP >= 0 ? unguard(String(c[iP] ?? '').trim()) : '';
     if (iP >= 0 && !n) { bad(r, 'nonum'); continue; }
     if (iP < 0) { do n = String(++auto); while (seen.has(n)); }
     if (seen.has(n)) { out.duplicates++; bad(r, 'twice', { num: n }); continue; }
     seen.add(n);
-    out.points.push({ n: cleanText(n), x: Number(E), y: Number(N), z: Z === undefined || Z === '' ? null : Number(Z), d: iD >= 0 ? cleanText(c[iD] ?? '') : '' });
+    out.points.push({ n: cleanText(n), x: Number(E), y: Number(N), z: Z === undefined || Z === '' ? null : Number(Z), d: iD >= 0 ? cleanText(unguard(c[iD] ?? '')) : '' });
   }
   return out;
 }
@@ -213,7 +214,7 @@ export function compareTable(cmp, { head, status, dec = 3 }) {
 export function csv(rows) {
   const cell = (v) => {
     let s = String(v ?? '');
-    if (/^[=+\-@]/.test(s) && !/^-?\d/.test(s)) s = "'" + s;
+    if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s;
     return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   };
   return rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';

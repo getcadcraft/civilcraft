@@ -43,10 +43,7 @@ body.app-shell.shell-zoomed .ccp.ccp-v2 { zoom: var(--shell-panel-zoom, 1); }
 /* in its own window: the whole window */
 .ws-popout-box > .ccp.ccp-v2 { position: static; width: auto; height: 100vh; max-height: none; border: 0; resize: none; box-shadow: none; zoom: 1; }
 .ws-popout-box > .ccp.ccp-v2 .ccp-handle { cursor: default; }
-/* buttons sized and coloured like the panels' own: compact, bordered, the layout's line colour; the main one carries the layer accent */
-.ccp-v2 .btn-sm-cc { padding: .2rem .55rem; font-size: .75rem; line-height: 1.3; min-height: 0; color: var(--ws-ink, var(--ink)); background: transparent; border: var(--pen-1) solid var(--ws-line, var(--line)); border-radius: var(--radius); }
-.ccp-v2 .btn-sm-cc:hover { background: var(--ws-chrome, var(--sheet-2)); border-color: var(--ws-ink, var(--ink)); }
-.ccp-v2 .btn-sm-cc.ccp-primary { border-color: var(--ws-blue, var(--layer)); box-shadow: inset 0 0 0 var(--pen-1) var(--ws-blue, var(--layer)); font-weight: 600; }
+/* its buttons are the site's (site.css): compact, and blue, since the panel is a helper; the main one is the filled button */
 .ccp-v2 .btn-sm-cc:focus-visible { outline: var(--pen-2) solid var(--action); outline-offset: 1px; }
 /* the panel's own fields and links in the layout's colours (lab builds; released builds keep the rules below) */
 .ccp-v2 .ccp-search, .ccp-v2 .ccp-reason { color: var(--ws-ink, var(--ink)); background: var(--ws-panel-bg, var(--sheet)); border-color: var(--ws-line, var(--line)); }

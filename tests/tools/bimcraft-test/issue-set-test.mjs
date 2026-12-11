@@ -135,6 +135,61 @@ export async function issuesMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   E.ed.modelChange(IS.setHistoryOp(merged, { keepPrints: rd.prints }));
   ok(IS.readIssues(W(E)).issues.length === 2 && IS.readPrints(W(E), 'iB').size === 5, 'the exchange file read into another model brings the issues and their prints');
 
+  // MW.318: revision clouds that take the letter of the issue, the revision table, scale bar, north mark, key plan
+  console.log('== revision clouds and sheet marks (MW.318)');
+  const M = await import(path.join(APP, 'sheet-marks.js'));
+  const PT = await import(path.join(APP, 'plan-turn.js'));
+  const arcs = M.cloudArcs([[0, 0], [30, 0], [30, 20], [0, 20]], { chord: 5 }), arcs2 = M.cloudArcs([[0, 0], [60, 0], [60, 40], [0, 40]], { chord: 5 });
+  ok(arcs.length > 40 && arcs[0][0] === arcs[arcs.length - 1][0] && arcs[0][1] === arcs[arcs.length - 1][1], 'a cloud outline is a closed run of arc points', arcs.length);
+  ok(arcs2.length > arcs.length * 1.8 && arcs2.length < arcs.length * 2.2, 'the arc size is a paper size: twice the outline, about twice the arcs', [arcs.length, arcs2.length]);
+  const bulge = arcs.filter((p) => p[1] < -0.2).length > 5 && Math.min(...arcs.map((p) => p[1])) > -3;
+  ok(bulge, 'the arcs bulge outward and stay near the outline');
+  const tagItems = M.cloudItems([{ id: 'c1', points: [[0, 0], [30, 0], [30, 20], [0, 20]], rev: '', note: '' }], { show: 'current' });
+  ok(tagItems.some((i) => i.t === 'text' && i.s === '-') && tagItems.every((i) => i.layer === 'REVCLOUD'), 'an open cloud has a tag with a dash, on a layer of its own');
+  const vis = M.visibleClouds([{ rev: '' }, { rev: 'A' }, { rev: 'B' }], 'current', 'B').length === 2 && M.visibleClouds([{ rev: 'A' }, { rev: 'B' }], 'all', 'B').length === 2 && M.visibleClouds([{ rev: 'A' }], 'none', 'A').length === 0;
+  ok(vis, 'clouds shown: current revision only (and open ones), all, none');
+  ok(M.cleanClouds([{ points: [[0, 0], [1, 1]] }, { id: 'x', points: [[0, 0], [5, 0], [5, 5]], rev: 'A\u0007', note: 'n' }]).length === 1 && M.cleanMarks([{ type: 'bogus' }, { type: 'revtable', max: 99 }])[0].max === 60, 'untrusted clouds and marks are cleaned');
+  const b1 = M.scaleBar(100, 'm'), b2 = M.scaleBar(50, 'm'), b3 = M.scaleBar(48, 'ft');
+  ok(b1.step === 1 && b1.total === 40 && b2.step === 0.5 || b2.step === 1, 'scale bar: 1:100 in metres is four steps of 1 m, 40 mm', [b1.step, b1.total]);
+  ok(M.scaleBar(200, 'm').step > b1.step && M.scaleBar(20, 'm').step < b1.step && b3.unit === 'ft' && b3.ticks[4].label.endsWith('ft'), 'scale bar: a smaller scale takes a longer step; feet in feet', [M.scaleBar(200, 'm').step, M.scaleBar(20, 'm').step]);
+  ok(M.scaleBar(0, 'm') === null, 'no scale, no bar');
+  const nA = PT.northArrow([0, 1]), nB = PT.northArrow([1, 0]);
+  ok(M.northItems(nA, { x: 10, y: 10, r: 5 }).length === 3 && Math.abs(M.northItems(nA, { x: 0, y: 0, r: 5 })[0].pts[1][1] - 5) < 1e-9 && Math.abs(M.northItems(nB, { x: 0, y: 0, r: 5 })[0].pts[1][0] - 5) < 1e-9, 'the north mark is the one arrow of plan-turn.js, turned with the north it is given');
+  const hl = M.hull([[0, 0], [10, 0], [10, 10], [0, 10], [5, 5], [5, 0]]);
+  ok(hl.length === 4, 'key plan outline: the hull of the points', hl);
+  const kp = M.keyPlan(hl, [0, 0, 5, 10], { x: 0, y: 0 });
+  ok(kp.items.filter((i) => i.t === 'line' && i.w === 0.15).length > 5, 'key plan: the shown part is hatched');
+  const iss = [{ id: 'i1', code: 'A', date: '2026-03-02', name: 'Council', sheets: [{ id: 's', rev: 'A', state: 'first' }] }, { id: 'i2', code: 'B', date: '2026-05-11', name: 'Tender', sheets: [{ id: 's', rev: 'B', state: 'revised' }, { id: 't', rev: 'B', state: 'first' }] }, { id: 'i3', code: 'C', date: '2026-06-01', name: 'x', sheets: [{ id: 's', rev: 'B', state: 'unchanged' }] }];
+  const cl = [{ rev: 'B', note: 'Door moved' }, { rev: 'A', note: 'First' }];
+  const rows = M.revisionRows(iss, 's', cl);
+  ok(rows.length === 2 && rows[0].rev === 'B' && rows[0].text === 'Door moved' && rows[1].rev === 'A' && rows[1].date === '2026-03-02', 'table rows from the issues of this sheet only: newest first, text from the clouds of the revision, an unchanged sheet adds no row', rows);
+  ok(M.revisionRows(iss, 's', cl, { order: 'bottom' })[0].rev === 'A' && M.revisionRows(iss, 's', cl, { max: 1 }).length === 1 && M.revisionRows(iss, 's', cl, { max: 1 })[0].rev === 'B', 'table order and the row limit (the oldest dropped)');
+  // in a model: open clouds take the revision when an issue is recorded, only on the issued sheets, kept through save and reload
+  const K = await boot(new TextEncoder().encode(N.newBuilding({ name: 'Cloud house', levels: N.stackLevels(1, 3000, (i) => 'Level ' + (i + 1)), fileName: 'cloud.ifc', now: new Date('2026-11-11T12:00:00Z') })));
+  const KW = () => new ModelWriter(WebIFC, K.ed.api, K.ed.mid);
+  const KL = OPS.snapshotModel(K.ed).levels[0];
+  const cloud = { id: 'c1', points: [[50, 50], [90, 50], [90, 80], [50, 80]], rev: '', note: 'Door moved' };
+  const k1 = K.ed.modelChange(V.saveSheet({ number: 'A-101', title: 'Plan', paper: 'a3', views: [{ kind: 'plan', ref: KL.guid, x: 200, y: 150, ratio: 100 }], clouds: [cloud], cloudShow: 'all', marks: [{ type: 'revtable', max: 5 }, { type: 'scalebar', view: 0 }] })).sheet;
+  const k2 = K.ed.modelChange(V.saveSheet({ number: 'A-102', title: 'Other', paper: 'a3', views: [{ kind: 'plan', ref: KL.guid, x: 200, y: 150, ratio: 100 }], clouds: [{ ...cloud, id: 'c2' }] })).sheet;
+  const rdk = (id) => V.readSheets(KW()).find((x) => x.id === id);
+  ok(rdk(k1).clouds.length === 1 && rdk(k1).cloudShow === 'all' && rdk(k1).marks.length === 2 && rdk(k1).clouds[0].rev === '' && !rdk(k2).cloudShow, 'clouds and marks are kept in the sheet record');
+  const K0 = new Map();
+  const i1 = IS.planFor(KW(), K0, { id: 'k1', date: '2026-07-01', name: 'First', sheetIds: [k1] });
+  K.ed.modelChange(IS.recordIssueOp(i1, null));
+  ok(rdk(k1).clouds[0].rev === 'A' && rdk(k1).fields.revision === 'A' && rdk(k2).clouds[0].rev === '', 'recording an issue gives the open cloud of the issued sheet its letter; the other sheet\'s cloud stays open');
+  const second = { ...rdk(k1), clouds: [...rdk(k1).clouds, { id: 'c3', points: [[100, 100], [130, 100], [130, 120]], rev: '', note: 'Wall' }] };
+  K.ed.modelChange(V.saveSheet(second));
+  const i2 = IS.planFor(KW(), K0, { id: 'k2', date: '2026-08-01', name: 'Second', sheetIds: [k1] });
+  ok(i2.sheets[0].state === 'revised' && i2.sheets[0].rev === 'B', 'a new cloud is a change: the sheet is revised and takes B', i2.sheets[0]);
+  K.ed.modelChange(IS.recordIssueOp(i2, null));
+  const cs = rdk(k1).clouds;
+  ok(cs[0].rev === 'A' && cs[1].rev === 'B', 'the first cloud keeps A, the new one takes B', cs.map((c) => c.rev));
+  const table = M.revisionRows(IS.readIssues(KW()).issues, k1, cs);
+  ok(table.length === 2 && table[0].rev === 'B' && table[0].text === 'Wall' && table[1].text === 'Door moved', 'the revision table of the sheet: two rows, newest first', table);
+  ok(IS.sheetsNow(KW(), K0).find((x) => x.id === k1).hash === i2.sheets[0].hash, 'after recording, the sheet is the same as issued (a cloud\'s letter is not a change)');
+  const K2 = await again(K);
+  ok(V.readSheets(new ModelWriter(WebIFC, K2.ed.api, K2.ed.mid)).find((x) => x.id === k1).clouds.length === 2, 'save and reload: the clouds are kept');
+
   // another IFC reader validates the file
   const saved = S.ed.save();
   ok(/CadCraft_Issues/.test(new TextDecoder().decode(saved)), 'the saved IFC holds the property set CadCraft_Issues');

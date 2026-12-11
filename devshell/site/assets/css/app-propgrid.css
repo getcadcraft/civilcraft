@@ -4,8 +4,7 @@
 .pg { --pg-row: 2rem; --pg-pad: .5rem; display: flex; flex-direction: column; min-height: 0; font-size: .8125rem; color: var(--ink); background: var(--sheet); }
 .pg-bar { display: flex; align-items: center; gap: .125rem; padding: .25rem var(--pg-pad); background: var(--sheet-2); border-bottom: var(--pen-1) solid var(--line); }
 .pg-tool { flex: 0 0 auto; display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; padding: 0; color: var(--ink); background: transparent; border: var(--pen-1) solid transparent; border-radius: var(--radius); cursor: pointer; }
-.pg-tool:hover, .pg-tool[aria-pressed="true"] { border-color: var(--ink); }
-.pg-tool[aria-pressed="true"] { background: var(--sheet); }
+/* its look at rest, under the pointer and when on: the site's small icon button (site.css) */
 .pg-tool:focus-visible, .pg-cat-b:focus-visible, .pg-divider:focus-visible { outline: var(--pen-3) solid var(--action); outline-offset: -2px; }
 .pg-tool[hidden], .pg-bar-sep[hidden] { display: none; }
 .pg-bar-sep { align-self: stretch; width: 0; margin: .25rem .25rem; border-left: var(--pen-1) solid var(--line); }

@@ -19,6 +19,7 @@ import { blobWorker } from './lib/blobworker.js';
 import { viewportBodies, GROUP } from './lib/bodies3d.js';
 import { sheetSet, sheetSetHtml, bestView } from './lib/drawings.js';
 import * as X from './lib/export.js';
+import { counterListCsv, counterDxf } from './lib/cutouts.js';
 import { arcFromThree } from './lib/angled.js';
 import { roomPts, outlineOf } from './lib/room.js';
 import { dryRunGcode, checkHoles } from './lib/dryrun.js';
@@ -93,6 +94,7 @@ export function activate(api) {
     },
     load(text) { try { app.change(JSON.parse(text), { reset: true }); say2(t('msg.opened')); } catch { say2(t('msg.badfile')); } },
     setView(v) { S.view = v; S.msg = ''; render(); },
+    setCutOver(v) { S.cutOver = v; render(); },
     select(id) { S.run = id; S.edit = null; render(); },
     edit(k) { S.edit = k; render(); },
     drawing(id) { S.drawing = id; render(); },
@@ -259,6 +261,8 @@ export function activate(api) {
       if (kind === 'cutlist') download(n + '-cutlist.csv', X.cutlistCsv(b, { head: head(['id', 'name', 'group', 'material', 'thickness', 'length', 'width', 'qty', 'grain', 'l1', 'l2', 'w1', 'w2', 'cutLength', 'cutWidth', 'note'], 'csv.cut.') }), 'text/csv');
       else if (kind === 'drill') download(n + '-drilling.csv', X.drillCsv(b, { head: head(['part', 'name', 'face', 'kind', 'x', 'y', 'diameter', 'depth', 'side', 'qty', 'note'], 'csv.drill.'), word: t }), 'text/csv');
       else if (kind === 'drillxml') download(n + '-holes.xml', X.drillXml(b, { word: t, note: t('drillxml.note') }), 'application/xml');
+      else if (kind === 'counters') download(n + '-countertops.csv', counterListCsv(b, { head: head(['piece', 'what', 'kind', 'shape', 'length', 'width', 'radius', 'mount', 'from-start', 'from-front', 'from-end', 'polished'], 'csv.ct.'), word: t }), 'text/csv');
+      else if (kind === 'counterdxf') for (const cs of b.layout.counters) download(n + '-' + cs.no + '.dxf', counterDxf(b, cs.no), 'application/dxf');
       else if (kind === 'runcheck') download(n + '-first-run-checklist.html', firstRunChecklist(b, { t, files: S.files, dry: S.dry, holes: S.holes, date: new Date().toISOString().slice(0, 10) }), 'text/html');
       else if (kind === 'review') download(n + '-maker-review.html', makerReview(b, { t, fmt }), 'text/html');
       else if (kind === 'hardware') download(n + '-hardware.csv', X.hardwareCsv(b, { head: head(['item', 'spec', 'qty'], 'csv.hw.'), word: t }), 'text/csv');

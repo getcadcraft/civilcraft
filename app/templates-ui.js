@@ -29,10 +29,12 @@ import { fixed } from './units.js';
 import { TPL_KINDS, POINT_KINDS, COMP_KINDS, PARAM_KINDS, MAX_POINTS, MAX_COMPS, MAX_PARAMS, MAX_REGIONS, MAX_USES, MAX_NAMED, TPL_EXT,
   cleanTemplate, templateProblems, bindingCheck, namedValueAt, evalTemplate, exampleTemplates, templatesFile, readTemplatesFile, endKind, paramValue } from './templates.js';
 import { targetSources } from './targets-ui.js';
+import { targetPickButton, lazyList } from './target-pick-ui.js';   // 0.13.2 #2598
 import { CORRIDOR_LINES } from './corridor.js';
 import { LAYERS } from './scene.js';
-import { ttShapes, regionOutlines } from './terrain-regions.js';   // 0.13 FX.779
+import { ttShapes, regionOutlines, regionHas, regionBounds, makeRegion } from './terrain-regions.js';   // 0.13 FX.779 (+ FX.845: the pick button)
 import { createPointControlsUi } from './point-controls-ui.js';   // 0.13 WB.10
+import { stationBox } from './station-box.js';   // 0.13.2 #2564: 10+00 or 1000 in every station box, and a Pick button on the alignment
 
 const STORE = 'civilcraft.templates';
 if (!LAYERS.some((l) => l.name === 'C-TOPO-TMPL')) LAYERS.push({ name: 'C-TOPO-TMPL', token: 'green', aci: 3, get label() { return t('tpl.layer'); } });
@@ -56,7 +58,7 @@ export function createTemplates(ctx) {
   const area = () => (U() === 'm' ? 'sq m' : 'sq ft');   // i18n-ignore: unit abbreviations as the app writes them
   const vol = (v) => (U() === 'm' ? fixed(v, 1) + ' m³' : fixed(v / 27, 1) + ' CY');   // i18n-ignore: unit abbreviations
   const btn = (text, onclick, data = {}, extra = {}) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick, ...Object.fromEntries(Object.entries(data).map(([k, v]) => ['data-' + k, v])), ...extra }, text);
-  const icon = (ic, title, onclick, data = {}, disabled = false) => el('button', { type: 'button', className: 'cv-x', 'aria-label': title, title, disabled, onclick, ...Object.fromEntries(Object.entries(data).map(([k, v]) => ['data-' + k, v])) }, el('i', { className: 'bi ' + ic, 'aria-hidden': 'true' }));
+  const icon = (ic, title, onclick, data = {}, disabled = false) => el('button', { type: 'button', className: 'cv-x btn-icon-cc', 'aria-label': title, title, disabled, onclick, ...Object.fromEntries(Object.entries(data).map(([k, v]) => ['data-' + k, v])) }, el('i', { className: 'bi ' + ic, 'aria-hidden': 'true' }));
 
   const pcUi = createPointControlsUi({ el, ctx, btn, icon, label, P });   // 0.13 WB.10: template point controls
 
@@ -298,7 +300,7 @@ export function createTemplates(ctx) {
   // ------------------------------------------------------------------------------------------ named values by station (0.11 SU.1941)
   /** The corridor's named values: a template param (its key) set along the corridor by a table of start station, stop station, start
    *  value and stop value; linear inside a row. They win over a use's own fixed value. */
-  function namedBlock(c, byId, edit, key) {
+  function namedBlock(c, byId, edit, key, sbox) {
     const out = [el('h3', { className: 'cv-h3' }, t('tpl.nv.head')), el('p', { className: 'cv-note' }, t('tpl.nv.note'))];
     const params = new Map();
     for (const r of c.regions || []) for (const sd of [r.L, r.R]) for (const u of [...sd.uses, sd.end]) for (const p of byId.get(u?.tpl)?.params || []) if (!params.has(p.key)) params.set(p.key, p);
@@ -308,7 +310,7 @@ export function createTemplates(ctx) {
     named.forEach((n, ni) => {
       const p = params.get(n.key), kind = p?.kind || 'len', unit = kind === 'slope' ? '%' : kind === 'ratio' ? ':1' : uShort();
       const setRows = (label, fn) => edit(label, (cc) => { const x = cc.named?.[ni]; if (x) fn(x); });
-      const stBox = (v, field, ri, lab) => ctx.numInput(fixed(v, 2), (s) => { const x = Number(s); if (!Number.isFinite(x)) return false; setRows(t('tpl.nv.undo'), (X) => { X.rows[ri][field] = x; X.rows.sort((a, b) => a.sta0 - b.sta0); }); }, { label: t(lab, { key: n.key, n: ri + 1 }), width: '6rem', station: true });
+      const stBox = (v, field, ri, lab) => sbox(v, t(lab, { key: n.key, n: ri + 1 }), (x) => { if (x === null) return false; setRows(t('tpl.nv.undo'), (X) => { X.rows[ri][field] = x; X.rows.sort((a, b) => a.sta0 - b.sta0); }); }, { width: '8rem' });
       const vBox = (v, field, ri, lab) => ctx.numInput(fromBox(kind, v), (s) => { const x = toVal(kind, s); if (x === null) return false; setRows(t('tpl.nv.undo'), (X) => { X.rows[ri][field] = x; }); }, { label: t(lab, { key: n.key, n: ri + 1 }), width: '5rem' });
       out.push(el('div', { className: 'cv-tpl-named', 'data-tpl-named': n.key },
         el('div', { className: 'cv-row' }, el('strong', {}, n.key), ' ', el('span', { className: 'cv-unit' }, unit), p ? '' : el('span', { className: 'cv-note' }, ' ' + t('tpl.nv.gone')),
@@ -345,7 +347,12 @@ export function createTemplates(ctx) {
     });
     out.push(el('h3', { className: 'cv-h3', 'data-co-type': 'templates' }, t('co.type.tpl')), el('p', { className: 'cv-note', 'data-co-type-note': 'templates' }, t('co.type.tpl.note')), el('label', { className: 'cv-check', for: 'cv-tpl-on-' + key }, on, ' ', t('tpl.co.on')));
     // the corridor's own station range (several corridors on one alignment)
-    const stIn = (v, k, id) => ctx.numInput(Number.isFinite(v) ? fixed(v, 2) : '', (s) => { const x = s.trim() === '' ? null : Number(s); if (x !== null && !Number.isFinite(x)) return false; edit(t('tpl.undo.range'), (cc) => { if (x === null) delete cc[k]; else cc[k] = x; }); }, { id, station: true });
+    const sbox = (value, label, onset, extra = {}) => stationBox(ctx, { value, label, what: label, alignment: () => P().alignment(a), onCommit: onset, ...extra });   // 0.13.2 #2564
+    const stIn = (v, k, id) => sbox(v, t(k === 'from' ? 'tpl.co.from' : 'tpl.co.to'), (x) => {
+      const other = k === 'from' ? c.to : c.from;
+      if (x !== null && Number.isFinite(other) && (k === 'from' ? other <= x : x <= other)) { ctx.say(t('co.err.range')); return false; }
+      edit(t('tpl.undo.range'), (cc) => { if (x === null) delete cc[k]; else cc[k] = x; });
+    }, { id, width: '8rem', data: { 'tpl-sta': k } });
     const fid = 'cv-tpl-from-' + key, tid = 'cv-tpl-to-' + key;
     out.push(el('div', { className: 'cv-props', 'data-tpl-range': key }, el('label', { for: fid }, t('tpl.co.from')), stIn(c.from, 'from', fid), el('label', { for: tid }, t('tpl.co.to')), stIn(c.to, 'to', tid)),
       el('p', { className: 'cv-note' }, t('tpl.co.range.note')));
@@ -356,7 +363,7 @@ export function createTemplates(ctx) {
     const sources = targetSources(P(), a);
     c.regions.forEach((r, ri) => {
       const box = el('div', { className: 'cv-tpl-region', 'data-tpl-region': ri });
-      const from = ctx.numInput(fixed(r.from, 2), (s) => { const x = Number(s); if (!Number.isFinite(x)) return false; edit(t('tpl.undo.region'), (cc) => { cc.regions[ri].from = x; cc.regions.sort((p, q) => p.from - q.from); }); }, { label: t('tpl.co.region.from', { n: ri + 1 }), width: '6rem', station: true });
+      const from = sbox(r.from, t('tpl.co.region.from', { n: ri + 1 }), (x) => { if (x === null) return false; edit(t('tpl.undo.region'), (cc) => { cc.regions[ri].from = x; cc.regions.sort((p, q) => p.from - q.from); }); }, { width: '8rem', data: { 'tpl-sta': 'region' + ri } });
       box.append(el('div', { className: 'cv-row' }, el('strong', {}, t('tpl.co.region', { n: ri + 1 })), ' ', el('span', { className: 'cv-unit' }, t('tpl.co.region.at')), from,
         icon('bi-x', t('tpl.co.region.remove', { n: ri + 1 }), () => edit(t('tpl.undo.region'), (cc) => { cc.regions.splice(ri, 1); if (!cc.regions.length) delete cc.regions; }), { 'tpl-region-remove': ri }, c.regions.length <= 1)));
       for (const side of ['L', 'R']) {
@@ -364,8 +371,11 @@ export function createTemplates(ctx) {
         const setSide = (label, fn) => edit(label, (cc) => fn(cc.regions[ri][side]));
         const useRow = (u, ui, isEnd) => {
           const tpl = byId.get(u.tpl);
-          const pick = el('select', { className: 'cv-select', 'aria-label': t(isEnd ? 'tpl.co.end.of' : 'tpl.co.use.of', { side: sname, n: ui + 1, region: ri + 1 }), [isEnd ? 'data-tpl-end' : 'data-tpl-use']: side + ri + (isEnd ? '' : ':' + ui) }, ...opt(isEnd ? ends : paves, u.tpl, isEnd ? t('tpl.co.end.none') : null));
-          pick.addEventListener('change', () => setSide(t('tpl.undo.use'), (S) => { if (isEnd) { if (pick.value) S.end = { tpl: pick.value }; else S.end = null; } else S.uses[ui] = { tpl: pick.value }; }));
+          // 0.13.2 #2564: an end condition is a template, the daylight at the corridor's slopes (nothing chosen), or NONE: the side stops at the outer edge of its last template (intersections, ramp gores, walls, matching existing work)
+          const NOEND = '__none';
+          const endOpts = isEnd ? [el('option', { value: '' }, t('tpl.co.end.none')), el('option', { value: NOEND, selected: !!sd.noEnd }, t('tpl.co.end.off')), ...opt(ends, sd.noEnd ? '' : u.tpl)] : opt(paves, u.tpl);
+          const pick = el('select', { className: 'cv-select', 'aria-label': t(isEnd ? 'tpl.co.end.of' : 'tpl.co.use.of', { side: sname, n: ui + 1, region: ri + 1 }), [isEnd ? 'data-tpl-end' : 'data-tpl-use']: side + ri + (isEnd ? '' : ':' + ui) }, ...endOpts);
+          pick.addEventListener('change', () => setSide(t('tpl.undo.use'), (S) => { if (isEnd) { if (pick.value === NOEND) { S.end = null; S.noEnd = true; } else { delete S.noEnd; if (pick.value) S.end = { tpl: pick.value }; else S.end = null; } } else S.uses[ui] = { tpl: pick.value }; }));
           const cells = [pick];
           if (!isEnd) cells.push(icon('bi-x', t('tpl.co.use.remove', { side: sname, n: ui + 1 }), () => setSide(t('tpl.undo.use'), (S) => { S.uses.splice(ui, 1); }), { 'tpl-use-remove': side + ri + ':' + ui }));
           // this use's values (the template's params; a box left empty = the template's own value)
@@ -383,21 +393,31 @@ export function createTemplates(ctx) {
           for (const q of (tpl?.points || []).filter((x) => x.target)) {
             const curT = u.targets?.[q.code];
             const keyOf = (f) => (f ? f.kind + ':' + f.id + (f.line ? ':' + f.line : '') : '');
-            const s2 = el('select', { className: 'cv-select', 'aria-label': t('tpl.co.target', { code: q.code, what: t('tpl.tg.' + q.target), side: sname }), 'data-tpl-tg': side + ri + ':' + (isEnd ? 'E' : ui) + ':' + q.code },
-              el('option', { value: '' }, t('tpl.co.target.none', { code: q.code, what: t('tpl.tg.' + q.target) })), ...sources.map((o) => el('option', { value: o.value, selected: o.value === keyOf(curT) }, o.label)));
-            s2.addEventListener('change', () => setSide(t('tpl.undo.target'), (S) => { const U2 = isEnd ? S.end : S.uses[ui]; if (!U2) return; const src = sources.find((o) => o.value === s2.value); U2.targets ||= {}; if (src) U2.targets[q.code] = src.from; else delete U2.targets[q.code]; if (!Object.keys(U2.targets).length) delete U2.targets; }));
-            cells.push(s2);
+            const gone = curT && !sources.some((o) => o.value === keyOf(curT));   // a target whose line was deleted: shown, so it is not mistaken for "no target" (the corridor keeps the template's own value there)
+            const tgLabel = t('tpl.co.target', { code: q.code, what: t('tpl.tg.' + q.target), side: sname });
+            const { node: tgNode, select: s2 } = lazyList(ctx, { value: keyOf(curT), label: tgLabel, attrs: { 'aria-label': tgLabel, 'data-tpl-tg': side + ri + ':' + (isEnd ? 'E' : ui) + ':' + q.code },
+              rows: [['', t('tpl.co.target.none', { code: q.code, what: t('tpl.tg.' + q.target) })], ...(gone ? [[keyOf(curT), t('corr.tg.gone')]] : []), ...sources.map((o) => [o.value, o.label])] });   // a long list is filled when it is used (0.13.2 #2598)
+            const takeTarget = (from) => setSide(t('tpl.undo.target'), (S) => { const U2 = isEnd ? S.end : S.uses[ui]; if (!U2) return; U2.targets ||= {}; if (from) U2.targets[q.code] = from; else delete U2.targets[q.code]; if (!Object.keys(U2.targets).length) delete U2.targets; });
+            s2.addEventListener('change', () => { const src = sources.find((o) => o.value === s2.value); takeTarget(src ? src.from : null); });
+            const pk = targetPickButton(ctx, { what: t('tpl.co.target.pickwhat', { code: q.code, what: t('tpl.tg.' + q.target), side: sname }), onPick: (hit) => { if (hit.from.kind === 'alignment' && hit.from.id === a.id) { ctx.say(t('pick.tg.own')); return; } takeTarget(hit.from); } });
+            if (pk) pk.dataset.tplTgPick = side + ri + ':' + (isEnd ? 'E' : ui) + ':' + q.code;
+            cells.push(pk ? el('span', { className: 'cv-tg-pickrow' }, tgNode, pk) : tgNode);
           }
           const ctlBox = pcUi.useControls({ a, c, tpl, u, isEnd, side, ri, ui, setSide });   // 0.13 WB.10
           const rowEl = el('div', { className: 'cv-row cv-tpl-use' }, ...cells);
           return ctlBox ? el('div', { className: 'cv-tpl-use-wrap' }, rowEl, ctlBox) : rowEl;
         };
-        const add = el('select', { className: 'cv-select', 'aria-label': t('tpl.co.add.of', { side: sname, region: ri + 1 }), 'data-tpl-add-pick': side + ri }, ...opt(paves, paves[0]?.id));
+        // 0.13.2 #2564: nothing is pre-chosen: "Add" shows the list of templates and a click on one adds it (a template that is not part of the corridor is never shown as if it were)
+        const addList = el('div', { className: 'cv-tpl-addlist', 'data-tpl-add-pick': side + ri, role: 'group', 'aria-label': t('tpl.co.add.of', { side: sname, region: ri + 1 }), hidden: true },
+          ...paves.map((x) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tpl-add-tpl': x.id, onclick: () => setSide(t('tpl.undo.use'), (S) => { if (S.uses.length < MAX_USES) S.uses.push({ tpl: x.id }); }) }, label(x.name) + (x.check ? ' · ' + t('tpl.check.short') : ''))),
+          // the examples this project does not hold yet (one copy is made into the project when one is picked, in the same undo step)
+          ...exampleTemplates(U()).filter((x) => x.kind !== 'terrain' && !endKind(x) && !paves.some((q) => q.check && q.name === label(x.name))).map((x) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-tpl-add-example': x.id, onclick: () => edit(t('tpl.undo.use'), (cc, s2) => { const S = cc.regions[ri][side]; if (S.uses.length >= MAX_USES) return; const id = exampleIn(s2, x.id.replace(/^ex-/, '')); if (id) S.uses.push({ tpl: id }); }) }, label(x.name) + ' · ' + t('tpl.check.short'))));
         box.append(el('div', { className: 'cv-tpl-side', 'data-tpl-side': side + ri },
           el('div', { className: 'cv-unit' }, t(side === 'L' ? 'tpl.co.left' : 'tpl.co.right')),
           el('div', { className: 'cv-note' }, t('tpl.co.pavement')),
           ...sd.uses.map((u, ui) => useRow(u, ui, false)),
-          el('div', { className: 'cv-actions' }, add, btn(t('tpl.co.add'), () => { if (add.value) setSide(t('tpl.undo.use'), (S) => { S.uses.push({ tpl: add.value }); }); }, { 'tpl-add': side + ri }, { disabled: !paves.length || sd.uses.length >= MAX_USES })),
+          el('div', { className: 'cv-actions' }, btn(t('tpl.co.add'), (e) => { const open = addList.hidden; addList.hidden = !open; e.currentTarget.setAttribute('aria-expanded', String(open)); }, { 'tpl-add': side + ri }, { disabled: !paves.length || sd.uses.length >= MAX_USES, 'aria-expanded': 'false' })),
+          addList,
           el('div', { className: 'cv-note' }, t('tpl.co.end')),
           useRow(sd.end || { tpl: '' }, 0, true)));
       }
@@ -406,8 +426,8 @@ export function createTemplates(ctx) {
         btn(t('tpl.co.copy.rl'), () => edit(t('tpl.undo.copy'), (cc) => { cc.regions[ri].L = JSON.parse(JSON.stringify(cc.regions[ri].R)); }), { 'tpl-copy': 'rl' + ri })));
       out.push(box);
     });
-    out.push(...namedBlock(c, byId, edit, key));   // 0.11 SU.1941
-    out.push(...pcUi.superBlock(c, edit, key), ...pcUi.reportBlock(item));   // 0.13 WB.10: the super elevation table, and a line per control used
+    out.push(...namedBlock(c, byId, edit, key, sbox));   // 0.11 SU.1941
+    out.push(...pcUi.superBlock(c, edit, key, sbox), ...pcUi.reportBlock(item));   // 0.13 WB.10: the super elevation table, and a line per control used
     const last = c.regions[c.regions.length - 1], end = Number.isFinite(c.to) ? c.to : al.ok ? al.end : last.from + 100;
     out.push(el('div', { className: 'cv-actions' },
       btn(t('tpl.co.region.add'), () => edit(t('tpl.undo.region'), (cc) => { const L = cc.regions[cc.regions.length - 1]; const at = Math.round(((L.from + end) / 2) * 100) / 100; cc.regions.push({ from: at > L.from ? at : L.from + 1, L: JSON.parse(JSON.stringify(L.L)), R: JSON.parse(JSON.stringify(L.R)) }); }), { 'tpl-region-add': key }, { disabled: c.regions.length >= MAX_REGIONS }),
@@ -526,25 +546,52 @@ export function createTemplates(ctx) {
     return out;
   }
 
+  /** 0.13 FX.845: "pick a shape" beside a shape's list: click a pad, closed feature line, parcel, feature group or terrain outline on the plan (the smallest one under the
+   *  click wins) and it becomes that shape. An empty click says so and waits again. */
+  function pickShape(x, i, k, options) {
+    const s = P().state;
+    const clipOf = (v) => { const [kd, id] = v.split(':'); const tn = kd === 'terrain' ? (s.terrains || []).find((q) => q.id === id) : null; return tn && tn.boundary ? { kind: 'feature', id: tn.boundary, terrain: tn.id } : kd && kd !== 'terrain' ? { kind: kd, id } : null; };
+    const areaOf = (R) => { const b = regionBounds(R); return b ? (b.maxX - b.minX) * (b.maxY - b.minY) : Infinity; };
+    const arm = () => ctx.armPick(t('tpl.tt.shape.pickprompt', { name: x.name }), (pt) => {
+      const w = pt.raw || pt;
+      let best = null;
+      for (const [v, l] of options) {
+        if (!v) continue;
+        const one = P().clipRegion(clipOf(v)), R = one ? makeRegion([one], []) : null;
+        if (!R || !regionHas(R, w.x, w.y)) continue;
+        const a = areaOf(R);
+        if (!best || a < best.a) best = { v, l, a };
+      }
+      if (!best) { arm(); ctx.say(t('tpl.tt.shape.pickmiss')); return; }
+      P().change(t('tpl.undo.tt'), (st) => { const z = st.terrainTemplates[i]; if (z) setShapes(z, ttShapes(z).map((q, m) => (m === k ? { ...q, clip: clipOf(best.v) } : q))); });
+      ctx.say(t('tpl.tt.shape.picked', { n: k + 1, name: x.name, shape: best.l }));
+    });
+    arm();
+  }
   function terrainBlock() {
     const s = P().state, list = s.terrainTemplates || [], res = P().terrainResults();
     const out = [el('h3', { className: 'cv-h3', id: 'cv-tt-head', tabIndex: -1, 'data-tt-block': '' }, t('tpl.tt.head'))];
     out.push(el('p', { className: 'cv-note' }, t('tpl.tt.lede')));
     const tpls = projectTpls();
     const shapes = [['', t('tpl.tt.whole')],
-      ...(s.parcels || []).map((x) => ['parcel:' + x.id, t('tpl.tt.parcel', { name: x.name })]),
-      ...s.pads.map((x) => ['pad:' + x.id, t('tpl.tt.pad', { name: x.name })]),
-      ...(s.features || []).filter((f) => f.closed).map((x) => ['feature:' + x.id, t('tpl.tt.feature', { name: x.name })]),
-      ...(s.featureGroups || []).map((g) => ['group:' + g.id, t('tpl.tt.group', { name: g.name })]),   // 0.13 FX.777: a feature group's outline
-      ...(s.terrains || []).filter((tn) => tn.boundary).map((tn) => ['terrain:' + tn.id, t('tpl.tt.terrain', { name: tn.name })])];   // 0.12 pass 163: a terrain's exterior boundary
-    for (const z of zoneObjects()) shapes.push(['top:' + z.id, t('tpl.tt.top', { name: z.name })], ['slopes:' + z.id, t('tpl.tt.slopes', { name: z.name })]);   // 0.13 FX.779: a pad's ready-made zones
+      ...(s.parcels || []).map((x) => ['parcel:' + x.id, t('tpl.tt.s.parcel', { name: x.name })]),
+      ...s.pads.map((x) => ['pad:' + x.id, t('tpl.tt.s.pad', { name: x.name })]),
+      ...(s.features || []).filter((f) => f.closed).map((x) => ['feature:' + x.id, t('tpl.tt.s.feature', { name: x.name })]),
+      ...(s.featureGroups || []).map((g) => ['group:' + g.id, t('tpl.tt.s.group', { name: g.name })]),   // 0.13 FX.777: a feature group's outline
+      ...(s.terrains || []).filter((tn) => tn.boundary).map((tn) => ['terrain:' + tn.id, t('tpl.tt.s.terrain', { name: tn.name })])];   // 0.12 pass 163: a terrain's exterior boundary
+    for (const z of zoneObjects()) shapes.push(['top:' + z.id, t('tpl.tt.s.top', { name: z.name })], ['slopes:' + z.id, t('tpl.tt.s.slopes', { name: z.name })]);   // 0.13 FX.779: a pad's ready-made zones
     const edit = (label, i, fn) => P().change(label, (st) => { fn(st.terrainTemplates[i], st); });
     list.forEach((x, i) => {
       const r = res.find((y) => y.id === x.id), tpl = tpls.find((y) => y.id === x.tpl);
       const pick = el('select', { className: 'cv-select', 'aria-label': t('tpl.tt.tpl', { name: x.name }), 'data-tt-tpl': x.id }, ...tpls.map((y) => el('option', { value: y.id, selected: y.id === x.tpl }, label(y.name))));
       pick.addEventListener('change', () => edit(t('tpl.undo.tt'), i, (z) => { z.tpl = pick.value; delete z.params; }));
-      const surf = el('select', { className: 'cv-select', 'aria-label': t('tpl.tt.surface', { name: x.name }), 'data-tt-surface': x.id }, el('option', { value: 'eg', selected: x.surface !== 'fg' }, t('tpl.tt.eg')), el('option', { value: 'fg', selected: x.surface === 'fg' }, t('tpl.tt.fg')));
-      surf.addEventListener('change', () => edit(t('tpl.undo.tt'), i, (z) => { z.surface = surf.value; }));
+      // 0.13 FX.845: the surface the template lies on: a site surface (existing ground, proposed surface) or a whole terrain, each with its kind in front
+      const cur = x.terrain ? 'tn:' + x.terrain : x.surface === 'fg' ? 'fg' : 'eg', terrs = s.terrains || [];
+      const surf = el('select', { className: 'cv-select', 'aria-label': t('tpl.tt.basis.of', { name: x.name }), 'data-tt-surface': x.id },
+        el('option', { value: 'eg', selected: cur === 'eg' }, t('tpl.tt.opt.surface', { name: t('tpl.tt.eg') })), el('option', { value: 'fg', selected: cur === 'fg' }, t('tpl.tt.opt.surface', { name: t('tpl.tt.fg') })),
+        ...terrs.map((tn) => el('option', { value: 'tn:' + tn.id, selected: cur === 'tn:' + tn.id }, t('tpl.tt.opt.terrain', { name: tn.name }))),
+        ...(x.terrain && !terrs.some((q) => q.id === x.terrain) ? [el('option', { value: cur, selected: true }, t('tpl.tt.prob.nobasis'))] : []));
+      surf.addEventListener('change', () => edit(t('tpl.undo.tt'), i, (z) => { if (surf.value.startsWith('tn:')) z.terrain = surf.value.slice(3); else { delete z.terrain; z.surface = surf.value; } }));
       // 0.13 FX.779: several shapes, each exterior (lies inside) or interior (a hole)
       const valueOf = (c) => (c ? (c.terrain ? 'terrain:' + c.terrain : c.kind + ':' + c.id) : '');
       const clipOf = (v) => { const [k, id] = v.split(':'); const tn = k === 'terrain' ? (P().state.terrains || []).find((q) => q.id === id) : null; return tn && tn.boundary ? { kind: 'feature', id: tn.boundary, terrain: tn.id } : k && k !== 'terrain' ? { kind: k, id } : null; };
@@ -554,7 +601,8 @@ export function createTemplates(ctx) {
         sel.addEventListener('change', () => edit(t('tpl.undo.tt'), i, (z) => setShapes(z, ttShapes(z).map((q, m) => (m === k ? { ...q, clip: clipOf(sel.value) } : q)))));
         const mode = el('select', { className: 'cv-select', 'aria-label': t('tpl.tt.shape.mode', { n: k + 1, name: x.name }), 'data-tt-mode': x.id, 'data-tt-mode-n': String(k) }, el('option', { value: 'in', selected: !sh.hole }, t('tpl.tt.mode.in')), el('option', { value: 'out', selected: !!sh.hole }, t('tpl.tt.mode.out')));
         mode.addEventListener('change', () => edit(t('tpl.undo.tt'), i, (z) => setShapes(z, ttShapes(z).map((q, m) => (m === k ? { ...q, hole: mode.value === 'out' } : q)))));
-        return el('div', { className: 'cv-row', 'data-tt-shape-row': x.id }, sel, mode, icon('bi-x-lg', t('tpl.tt.shape.remove', { n: k + 1, name: x.name }), () => edit(t('tpl.undo.tt'), i, (z) => setShapes(z, ttShapes(z).filter((_, m) => m !== k))), { 'tt-shape-remove': x.id + ':' + k }));
+        const pk = icon('bi-cursor', t('tpl.tt.shape.pickbtn.of', { n: k + 1, name: x.name }), () => pickShape(x, i, k, [...shapes]), { 'tt-shape-pick': x.id + ':' + k });
+        return el('div', { className: 'cv-row', 'data-tt-shape-row': x.id }, sel, pk, mode, icon('bi-x-lg', t('tpl.tt.shape.remove', { n: k + 1, name: x.name }), () => edit(t('tpl.undo.tt'), i, (z) => setShapes(z, ttShapes(z).filter((_, m) => m !== k))), { 'tt-shape-remove': x.id + ':' + k }));
       });
       const shape = el('div', { className: 'cv-stack' }, ...(shapeRows.length ? shapeRows : [el('span', { className: 'cv-note' }, t('tpl.tt.shape.none'))]),
         btn(t('tpl.tt.shape.add'), () => edit(t('tpl.undo.tt'), i, (z) => setShapes(z, [...ttShapes(z), { clip: clipOf((shapes.find((q) => q[0] && !ttShapes(z).some((r) => valueOf(r.clip) === q[0])) || shapes[1] || ['', ''])[0]), hole: ttShapes(z).length > 0 }])), { 'tt-shape-add': x.id }, { disabled: shapes.length < 2 }));
@@ -562,7 +610,7 @@ export function createTemplates(ctx) {
       nm.addEventListener('change', () => edit(t('tpl.undo.tt'), i, (z) => { z.name = nm.value.trim().slice(0, 80) || t('tpl.tt.default', { n: i + 1 }); }));
       const box = el('div', { className: 'cv-tpl-region', 'data-tt': x.id },
         el('div', { className: 'cv-row' }, nm, icon('bi-trash3', t('tpl.tt.remove', { name: x.name }), () => P().change(t('tpl.undo.tt'), (st) => { st.terrainTemplates.splice(i, 1); if (!st.terrainTemplates.length) delete st.terrainTemplates; }), { 'tt-remove': x.id })),
-        el('div', { className: 'cv-props' }, el('span', { className: 'k' }, t('tpl.tt.l.tpl')), pick, el('span', { className: 'k' }, t('tpl.tt.l.surface')), surf, el('span', { className: 'k' }, t('tpl.tt.l.shape')), shape));
+        el('div', { className: 'cv-props' }, el('span', { className: 'k' }, t('tpl.tt.l.tpl')), pick, el('span', { className: 'k' }, t('tpl.tt.l.basis')), surf, el('span', { className: 'k' }, t('tpl.tt.l.shape')), shape));
       for (const p of tpl?.params || []) {
         const v = x.params?.[p.key];
         const inp = ctx.numInput(v === undefined ? '' : String(v), (sv) => { const n = sv.trim() === '' ? null : Number(sv); if (n !== null && !Number.isFinite(n)) return false; edit(t('tpl.undo.param'), i, (z) => { z.params ||= {}; if (n === null) delete z.params[p.key]; else z.params[p.key] = n; if (!Object.keys(z.params).length) delete z.params; }); }, { label: t('tpl.tt.param', { key: p.key, name: x.name }), width: '4rem' });

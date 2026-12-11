@@ -26,7 +26,7 @@ const n1 = (x) => (Number.isFinite(x) ? x.toFixed(1) : '');
 const two = (h) => String(h).padStart(2, '0');
 export const stampText = (t, at) => (at ? at.day + ' ' + t('eul.mon.' + at.month) + ' ' + two(at.from) + ':00–' + two(at.to % 24) + ':00' : '');
 const hourText = (h) => (h >= 0 ? two(h) + ':00–' + two((h + 1) % 24) + ':00' : '');
-const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 
 function rowsOf(ctx) {
   const { building, settings, result } = ctx, h = result.heating.ok ? result.heating.result : null, hr = result.hourly;

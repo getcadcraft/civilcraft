@@ -11,8 +11,10 @@
  *           curvature views, picking a curve by clicking it in the view, points picked with the snapping tool, STEP export, the
  *           patch set kept in the file (save → reopen) and gone on New
  *   kit     (when --kit) the shell's seven modules: calc, reasons, totals, lessons, Suggest, activity, the Ask box answering a question
+ *   MW.223  three lessons; Cut a hole ticks as a circle drawn on a box is pushed through (real clicks, not while it is only previewed);
+ *           Get ready to print ticks on the check and the STL; the Guided first model card still works
  * No console errors.
- *   node tools/modelcraft-test/browser-mount3.mjs [--out <dir>]
+ *   node tools/modelcraft-test/browser-mount3.mjs [--out <dir>] [--kit] [--lessons-only]
  * Run as root (ModelCraft's test admin, as browser-model08.mjs). Shots in tmp/shots/mount3.
  */
 import { execFileSync } from 'node:child_process';
@@ -67,7 +69,93 @@ const newFile = async (page) => {
 const counts = (page) => page.evaluate(() => window.ccProblems.store.counts());
 const bySource = (page, id) => page.evaluate((s) => window.ccProblems.store.list().filter((p) => p.source?.name === s || p.id.startsWith(s)), id);
 
+/** 0.14 MW.223: the new lessons, drawn with the real tools. */
+async function lessonSteps(page) {
+  console.log('== more guided lessons (MW.223)');
+  await page.evaluate(() => { localStorage.removeItem('cc-lessons:modelcraft'); localStorage.setItem('modelcraft.tour', 'skipped'); localStorage.setItem('cc-newhere', 'skipped'); });
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => window.modelcraft?.model && window.ccLessons?.state?.().lessons.length, null, { timeout: 60000 });
+  if (await page.$('[data-autosave-dialog][open] [data-autosave-discard]')) await page.click('[data-autosave-dialog][open] [data-autosave-discard]');
+  await newFile(page);
+  await page.evaluate(() => { document.querySelector('[data-hint]').hidden = true; });
+  const state = () => page.evaluate(() => { const s = window.ccLessons.state(); return { step: s.current?.step || null, badges: s.badges.map((b) => b.id), finished: s.lessons.filter((l) => l.finished).map((l) => l.id) }; });
+  const at = async (step) => { await page.waitForFunction((x) => (window.ccLessons.state().current?.step || null) === x, step, { timeout: 8000 }).catch(() => {}); return (await state()).step; };
+  const start = async (id) => { await page.evaluate(() => window.ccLessons.open()); await page.click(`[data-k="start-${id}"]`); await page.evaluate(() => window.ccLessons.close()); };
+  const xy = (p) => page.evaluate((w) => { const mc = window.modelcraft, q = mc.cam.project(w), r = mc.ui.over.getBoundingClientRect(); return { x: r.left + q[0] * r.width / mc.cam.w, y: r.top + q[1] * r.height / mc.cam.h }; }, p);
+  const move = async (p) => { const q = await xy(p); await page.mouse.move(q.x, q.y, { steps: 3 }); await page.waitForTimeout(120); };
+  const click = async (p) => { await move(p); const q = await xy(p); await page.mouse.click(q.x, q.y); await page.waitForTimeout(200); };
+  const type = async (v) => { await page.fill('[data-vcb]', v); await page.press('[data-vcb]', 'Enter'); await page.waitForTimeout(300); };
+  const tool = async (name) => { await page.click(`[data-tool="${name}"]`); await page.waitForTimeout(100); };
+
+  await page.click('button[title^="Lessons"]');
+  ok(await page.$$eval('[data-lesson]', (r) => r.map((x) => x.dataset.lesson).join()) === 'modelcraft.first-model,modelcraft.cut-a-hole,modelcraft.ready-to-print', 'Lessons lists three lessons');
+  await page.screenshot({ path: path.join(OUT, 'lessons-list.png') });
+  await start('modelcraft.cut-a-hole');
+  ok(await at('solid') === 'solid', 'Cut a hole starts at the solid');
+  await page.evaluate(() => window.ccLessons.open());
+  await page.check('[data-k="mentor"]');
+  await page.click('[data-k="hint"]');
+  ok(await page.evaluate(() => { const el = document.querySelector('.cc-lesson-point'); return !!el && el.dataset.tool === 'rect'; }), 'the hint points at the Rectangle button');
+  await page.evaluate(() => window.ccLessons.close());
+  await tool('rect');
+  await click([0, 0, 0]);
+  await move([1.5, 1.5, 0]);
+  await type('2m,2m');
+  await tool('push');
+  await click([1, 1, 0]);
+  await move([1, 1, 1]);
+  await type('2m');
+  ok(await at('circle') === 'circle', 'a box drawn with Rectangle and Push/pull ticks', await at('circle'));
+  await page.evaluate(() => document.querySelector('.mc-tools [data-act="extents"]')?.click());
+  await page.waitForTimeout(600);
+  const top = await page.evaluate(() => { const b = window.modelcraft.model.bbox(); return [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, b.max[2], b.max[2] - b.min[2]]; });
+  const [cx, cy, z, tall] = top;
+  await tool('circle');
+  await click([cx, cy, z]);
+  await move([cx + 0.4, cy, z]);
+  await type('0.4m');
+  ok(await at('through') === 'through', 'a circle on the top face ticks', await at('through'));
+  await tool('push');
+  await click([cx, cy, z]);
+  await move([cx, cy, z - tall * 1.15]);
+  const during = await page.evaluate(() => ({ preview: window.modelcraft.model.previewing, step: window.ccLessons.state().current?.step || null }));
+  ok(during.preview && during.step === 'through', 'while Push/pull is only previewed the step stays open', JSON.stringify(during));
+  const q = await xy([cx, cy, z - tall * 1.15]);
+  await page.mouse.click(q.x, q.y);
+  await page.waitForFunction(() => !window.ccLessons.state().current, null, { timeout: 8000 }).catch(() => {});
+  let st = await state();
+  ok(!st.step && st.badges.includes('lesson:modelcraft.cut-a-hole'), 'pushing the circle through finishes the lesson with its badge', JSON.stringify(st));
+  await page.screenshot({ path: path.join(OUT, 'lessons-hole-done.png') });
+
+  await start('modelcraft.ready-to-print');
+  ok(await at('check') === 'check', 'Get ready to print waits for the check', await at('check'));
+  await page.click('[data-export-menu] > summary');
+  await page.click('[data-export="print3d"]');
+  await page.waitForSelector('dialog[open] button[data-key="stl"]', { timeout: 60000 });
+  ok(await at('read') === 'read', 'running the check ticks its step');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('dialog[open] button[data-key="stl"]')]);
+  await page.waitForFunction(() => !window.ccLessons.state().current, null, { timeout: 8000 }).catch(() => {});
+  st = await state();
+  ok(/\.stl$/.test(dl.suggestedFilename()) && st.finished.includes('modelcraft.ready-to-print'), 'downloading the STL ticks the rest: ' + dl.suggestedFilename(), JSON.stringify(st));
+  await page.screenshot({ path: path.join(OUT, 'lessons-print-done.png') });
+
+  await newFile(page);
+  await page.evaluate(() => { window.ccLessons.close(); document.querySelector('[data-hint]').hidden = true; document.querySelector('[data-guide-open]').click(); });
+  await page.waitForSelector('[data-guide]:not([hidden]) [data-guide-step="0"]', { timeout: 5000 });
+  await page.click('[data-guide-act="face"]');
+  ok(await page.evaluate(() => window.modelcraft.tools.name) === 'rect', 'the Guided first model card opens and its button picks Rectangle');
+  await start('modelcraft.first-model');
+  await click([0, 0, 0]);
+  await move([1.5, 1.5, 0]);
+  await type('2m,2m');
+  ok(await at('solid') === 'solid', 'Your first model still ticks its first step beside the card', await at('solid'));
+  await page.waitForSelector('[data-guide] [data-guide-step="1"]', { timeout: 5000 }).catch(() => {});
+  ok(await page.evaluate(() => window.modelcraft.guide.step()) === 1, 'and moves on to step 2 when the rectangle is drawn');
+  await page.evaluate(() => { window.modelcraft.guide.close(); localStorage.removeItem('cc-lessons:modelcraft'); });
+}
+
 const problems = [];
+const DONE = Symbol('lessons only');
 try {
   const ctx = await signedInContext({ viewport: { width: 1600, height: 1000 }, locale: 'en-US', ignoreHTTPSErrors: true, serviceWorkers: 'block', acceptDownloads: true });
   const page = await ctx.newPage();
@@ -78,6 +166,7 @@ try {
   await page.goto(BASE + '/lab/modelcraft?space=model', { waitUntil: 'load' });
   await page.waitForFunction(() => window.modelcraft?.model && window.ccProblems, null, { timeout: 60000 });
 
+  if (process.argv.includes('--lessons-only')) { await lessonSteps(page); throw DONE; }
   console.log('== P.6: the print check in Problems');
   ok(await page.evaluate(() => !!document.getElementById('cc-problems')), 'the page carries #cc-problems (manifest "problems")');
   await openBox(page);
@@ -341,8 +430,9 @@ try {
   ok(await page.evaluate(() => window.modelcraft.view.pivotShown === null), 'and gone when the drag ends');
 
   if (process.argv.includes('--kit')) await (await import('./browser-mount3-kit.mjs')).kit(page, ok, OUT);
+  await lessonSteps(page);
 } catch (e) {
-  fail++; console.log('  FAIL threw: ' + (e && e.stack || e));
+  if (e !== DONE) { fail++; console.log('  FAIL threw: ' + (e && e.stack || e)); }
 } finally {
   for (const p of problems) { fail++; console.log('  FAIL ' + p); }
   await browser.close();

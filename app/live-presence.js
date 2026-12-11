@@ -5,7 +5,8 @@
  *
  * CadCraft's live.js drew the first cursors (LV.9) and MarkupCraft's live-ui.js the second (SU.910); this is the same
  * layer once, for any app: other people's pointers with their names in their colour, the things they have selected as
- * outlines, and a short list of the people who are on another sheet, storey or space. Canonical copy here; each app's
+ * outlines, a small camera where someone in a 3D view looks from (click it to follow them, MW.210; the people list has
+ * the switch), and a short list of the people who are on another sheet, storey or space. Canonical copy here; each app's
  * dev/ carries a byte-identical copy (node tools/shell/sync.mjs), so a build stays self-contained.
  *
  *   attachPresence(client, adapter, view, opts) → detach()
@@ -29,12 +30,12 @@
  * Presence never touches the model: not the file, not the undo history, not storage. Names come from other people and
  * reach the canvas as text only, cut to NAME_MAX.
  *
- * The pure helpers (personColour, cleanName, presenceBody, readPresence, capBoxes, pointsBox, boxRect, ease, threeView) need no
+ * The pure helpers (personColour, cleanName, presenceBody, readPresence, capBoxes, pointsBox, boxRect, ease, cameraMark, threeView) need no
  * page; tools/live-apps-test/test-presence.mjs runs them in Node.
  */
 
 /** Colours for people: the site's eight layer colours; each passes 4.5:1 under white text and on the dark model space. */
-import { attachFollow } from './live-follow.js';
+import { attachFollow, viewBody } from './live-follow.js';
 
 export const PEOPLE = ['#c8102e', '#1f6fd1', '#d9640a', '#b5179e', '#9a7b00', '#1d8a4b', '#6a3fd6', '#008c9e'];
 export const personColour = (c) => { const n = Math.trunc(Number(c) || 1); return PEOPLE[(((n - 1) % PEOPLE.length) + PEOPLE.length) % PEOPLE.length]; };
@@ -125,6 +126,39 @@ export function ease(shown, target, dt, tau = 70) {
   return shown.map((v, i) => v + (target[i] - v) * k);
 }
 
+// ---- other people's cameras (MW.210): their `vw` (live-follow.js) is where they look from and at -----------------------
+export const CAMERAS_KEY = 'cc-live-cameras', CAM_LINE = 34, CAM_HIT = 26, CAM_SAME = 0.05;
+const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };
+/** The "Show cameras" switch of this browser: on unless it was turned off. Never in the file or the undo history. */
+export function camerasOn(s = store()) { try { return !s || s.getItem(CAMERAS_KEY) !== '0'; } catch { return true; } }
+export function setCameras(on, s = store()) { try { if (s) { if (on) s.removeItem(CAMERAS_KEY); else s.setItem(CAMERAS_KEY, '0'); } } catch { /* storage off: this page only */ } }
+
+/**
+ * Where someone's camera shows in this window: { at: [x, y], dir: [dx, dy] unit or null, line: px toward their target }
+ * or null: not a 3D view, another space (`sp` against `here`), the eye behind this camera or off the w × h view, or so
+ * close to this window's own eye (`own`, a vw: someone who follows you) that it would sit in your face. The direction is
+ * taken from the first point along eye → target that projects, so a target behind this camera still gives one; it is
+ * null when they look straight along your line of sight.
+ */
+export function cameraMark(p, here, toScreen, w, h, own = null) {
+  const v = p && p.vw;
+  if (!v || v.k !== '3d' || p.sp !== here) return null;
+  if (own && own.k === '3d') {
+    const d = Math.hypot(own.e[0] - own.t[0], own.e[1] - own.t[1], own.e[2] - own.t[2]);
+    if (Math.hypot(v.e[0] - own.e[0], v.e[1] - own.e[1], v.e[2] - own.e[2]) <= d * CAM_SAME) return null;
+  }
+  const at = toScreen(v.e);
+  if (!at || !fin(at[0]) || !fin(at[1]) || at[0] < 0 || at[1] < 0 || at[0] > w || at[1] > h) return null;
+  for (const k of [1, 0.5, 0.25, 0.1, 0.02]) {
+    const q = toScreen(v.e.map((a, i) => a + (v.t[i] - a) * k));
+    if (!q || !fin(q[0]) || !fin(q[1])) continue;
+    const dx = q[0] - at[0], dy = q[1] - at[1], n = Math.hypot(dx, dy);
+    if (n < 2) break;
+    return { at, dir: [dx / n, dy / n], line: k === 1 ? Math.min(CAM_LINE, n) : CAM_LINE };
+  }
+  return { at, dir: null, line: 0 };
+}
+
 // ---- three.js cameras, without importing three.js: its matrices are plain column-major arrays -------------------------
 const mul4 = (m, v) => [0, 1, 2, 3].map((r) => m[r] * v[0] + m[4 + r] * v[1] + m[8 + r] * v[2] + m[12 + r] * v[3]);
 
@@ -168,13 +202,36 @@ export function threeView({ camera, target, scale = 1, hit = null }) {
 
 export function attachPresence(client, adapter, view, opts = {}) {
   if (!client || !view || typeof document === 'undefined' || typeof requestAnimationFrame !== 'function') return () => {};
-  const t = typeof opts.t === 'function' ? opts.t : (k, v) => (k === 'live.presence.elsewhere' ? `${v.name}: ${v.where}` : 'Someone');
+  const t = typeof opts.t === 'function' ? opts.t : (k, v) => (k === 'live.presence.elsewhere' ? `${v.name}: ${v.where}` : k === 'live.camera.follow' ? v.name : 'Someone');
+  let showCameras = camerasOn();
   const offs = [];
   const call = (f, ...a) => { try { return f ? f(...a) : undefined; } catch { return undefined; } };
   const size = () => { if (!el) return { r: null, w: 0, h: 0 }; const r = el.getBoundingClientRect(); return { r, w: r.width, h: r.height }; };
 
   // ---- the view's element: it may come later (BimCraft's viewer is made with the first model) or be replaced -----------
   let el = null, host = null, canvas = null, ctx = null, unhome = null;
+  // someone's camera is clicked to follow them: one small button over each glyph, so every other click still reaches the model
+  const hits = new Map();   // c → button
+  let following = null;     // live-follow's api once it is mounted
+  const dropHits = (keep) => { for (const [c, b] of hits) if (!keep || !keep.has(c)) { b.remove(); hits.delete(c); } };
+  function hit(c, name, x, y) {
+    let b = hits.get(c);
+    if (!b) {
+      b = document.createElement('button');
+      b.type = 'button'; b.dataset.liveCamera = String(c);
+      Object.assign(b.style, { position: 'absolute', width: CAM_HIT + 'px', height: CAM_HIT + 'px', margin: '0', padding: '0', border: '0', background: 'transparent', borderRadius: '50%', cursor: 'pointer', zIndex: '5' });
+      for (const e of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick']) b.addEventListener(e, (ev) => ev.stopPropagation());
+      b.addEventListener('click', (ev) => { ev.stopPropagation(); if (following) following.follow(c); });
+      // the wheel over the glyph still zooms the view under it
+      b.addEventListener('wheel', (ev) => { if (el && typeof WheelEvent === 'function') { ev.preventDefault(); ev.stopPropagation(); el.dispatchEvent(new WheelEvent('wheel', ev)); } }, { passive: false });
+      hits.set(c, b); host.append(b);
+    }
+    const say = t('live.camera.follow', { name });
+    if (b.getAttribute('aria-label') !== say) b.setAttribute('aria-label', say);
+    const left = (parseFloat(canvas.style.left) + x - CAM_HIT / 2) + 'px', top = (parseFloat(canvas.style.top) + y - CAM_HIT / 2) + 'px';
+    if (b.style.left !== left) b.style.left = left;
+    if (b.style.top !== top) b.style.top = top;
+  }
   let ptr = null, moved = false;
   const onMove = (e) => {
     const { r } = size();
@@ -201,7 +258,7 @@ export function attachPresence(client, adapter, view, opts = {}) {
     host.append(canvas);
     ctx = canvas.getContext('2d');
     const h0 = host, c0 = canvas;
-    unhome = () => { h0.removeEventListener('pointermove', onMove, { capture: true }); h0.removeEventListener('pointerleave', onLeave); c0.remove(); canvas = null; ctx = null; };
+    unhome = () => { h0.removeEventListener('pointermove', onMove, { capture: true }); h0.removeEventListener('pointerleave', onLeave); c0.remove(); canvas = null; ctx = null; dropHits(); };
     wake();
     return true;
   }
@@ -239,6 +296,7 @@ export function attachPresence(client, adapter, view, opts = {}) {
 
   const shown = new Map();   // c → eased cursor point
   const onScreen = new Map(), boxesOn = new Map();   // c → where its arrow / selection boxes were drawn last frame (tests)
+  const camShown = new Map(), camsOn = new Map();   // c → eased { e, t } / the camera drawn last frame
   let raf = 0, last = 0, drawn = false;
   const nameOf = (c) => { const p = client.peers && client.peers.get(c); return cleanName(p && p.name) || cleanName(t('live.someone')); };
   const goneState = (p) => !p || p.state === 'gone' || p.state === 'removed' || p.state === 'left';
@@ -249,7 +307,7 @@ export function attachPresence(client, adapter, view, opts = {}) {
       const peer = client.peers && client.peers.get(c);
       if (peer && goneState(peer)) continue;
       const p = readPresence(raw);
-      if (p) out.push([c, p]);
+      if (p) { p.vw = viewBody(raw.vw); out.push([c, p]); }
     }
     return out;
   }
@@ -268,20 +326,29 @@ export function attachPresence(client, adapter, view, opts = {}) {
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    drawn = false; onScreen.clear(); boxesOn.clear();
-    if (!w || !h || call(view.hidden)) { if (list.length) raf = requestAnimationFrame(frame); return; }
+    drawn = false; onScreen.clear(); boxesOn.clear(); camsOn.clear();
+    if (!w || !h || call(view.hidden)) { dropHits(); camShown.clear(); if (list.length) raf = requestAnimationFrame(frame); return; }
+    // cameras only in a 3D view (one that can say where it looks from), and only while the switch is on
+    const own = view.snap && showCameras ? viewBody(call(view.snap)) : null;
     const here = cleanName(call(view.space) || '', SPACE_MAX);   // as it went out, so a long sheet key still matches
     const toScreen = (p) => call(view.toScreen, p, w, h) || null;
     const away = [];
     for (const [c, p] of list) {
       const colour = personColour(c), name = nameOf(c);
-      if (p.sp !== here) { away.push([c, name, p.sp]); shown.delete(c); continue; }
+      if (p.sp !== here) { away.push([c, name, p.sp]); shown.delete(c); camShown.delete(c); continue; }
       // what they have selected: a dashed box in their colour
       if (p.sel.length) {
         ctx.save(); ctx.strokeStyle = colour; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.8; ctx.setLineDash([5, 4]);
         for (const b of p.sel) { const q = boxRect(b, toScreen); if (q && q[2] < w * 4 && q[3] < h * 4) { ctx.strokeRect(q[0] - 4, q[1] - 4, q[2] + 8, q[3] + 8); drawn = true; (boxesOn.get(c) || boxesOn.set(c, []).get(c)).push(q); } }
         ctx.restore();
       }
+      // their camera (MW.210), eased as the pointer is; not the one you follow: you are looking through it
+      if (own && own.k === '3d' && p.vw && p.vw.k === '3d' && !(following && following.following === c)) {
+        const was = camShown.get(c), v = { k: '3d', e: ease(was && was.e, p.vw.e, dt), t: ease(was && was.t, p.vw.t, dt) };
+        camShown.set(c, v);
+        const m = cameraMark({ sp: p.sp, vw: v }, here, toScreen, w, h, own);
+        if (m) { camera(m, name, colour, w, h); camsOn.set(c, m); hit(c, name, m.at[0], m.at[1]); drawn = true; }
+      } else camShown.delete(c);
       // their pointer: an arrow with the name (and what they are running) beside it
       const e = ease(shown.get(c), p.cur, dt);
       if (!e) { shown.delete(c); continue; }
@@ -302,9 +369,24 @@ export function attachPresence(client, adapter, view, opts = {}) {
       label(w - ctx.measureText(text).width - 16, 22 + i * 20, text, personColour(c), w, h, 0.75);
       drawn = true;
     });
+    dropHits(camsOn);
     // keep drawing while anyone is on screen (a 3D view moves under the cursors); stop when nobody is
     if (list.length) raf = requestAnimationFrame(frame);
     else last = 0;
+  }
+  /** A small film camera in their colour, lens toward what they look at, a thin line a short way there, the name beside it. */
+  function camera(m, name, colour, w, h) {
+    const [x, y] = m.at;
+    ctx.save();
+    ctx.translate(x, y);
+    if (m.dir) ctx.rotate(Math.atan2(m.dir[1], m.dir[0]));
+    if (m.dir && m.line > 13) { ctx.strokeStyle = colour; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(m.line, 0); ctx.stroke(); }
+    ctx.fillStyle = colour; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.rect(-9, -6, 13, 12); ctx.moveTo(4, -2); ctx.lineTo(12, -6); ctx.lineTo(12, 6); ctx.lineTo(4, 2); ctx.closePath(); ctx.stroke(); ctx.fill();
+    ctx.restore();
+    // the name on the side away from where the lens points, so the line stays clear
+    ctx.font = '600 12px system-ui, sans-serif';
+    label(m.dir && m.dir[0] > 0.3 ? x - ctx.measureText(name).width - 22 : x + 14, y - 8, name, colour, w, h);
   }
   function label(x, y, text, colour, w, h, alpha = 0.92) {
     ctx.font = '600 12px system-ui, sans-serif';
@@ -315,7 +397,7 @@ export function attachPresence(client, adapter, view, opts = {}) {
     ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff';
     ctx.fillText(text, x + 4, y);
   }
-  offs.push(() => { if (raf) cancelAnimationFrame(raf); raf = 0; });
+  offs.push(() => { if (raf) cancelAnimationFrame(raf); raf = 0; dropHits(); });
 
   // someone's presence came in, or someone left: draw again (the adapter's own drawPresence still runs: XR's avatars)
   const prev = adapter ? adapter.drawPresence : null;
@@ -324,13 +406,23 @@ export function attachPresence(client, adapter, view, opts = {}) {
     offs.push(() => { if (adapter.drawPresence && adapter.drawPresence !== prev) adapter.drawPresence = prev; });
   }
   if (typeof client.on === 'function') {
-    const off = client.on('peer', (p) => { if (p && goneState(p)) shown.delete(p.c); wake(); });
+    // The server passes presence on only as it is sent, so someone who just came in knows nothing of a person sitting still
+    // (their camera above all): say where we are once more for each newcomer.
+    const known = new Set([...(client.peers ? client.peers.keys() : [])]);
+    const off = client.on('peer', (p) => {
+      if (p && goneState(p)) { shown.delete(p.c); camShown.delete(p.c); known.delete(p.c); }
+      else if (p && p.c !== client.c && !known.has(p.c)) { known.add(p.c); if (client.lastPresence) { try { client.setPresence({ ...client.lastPresence }); } catch { /* the session ended */ } } }
+      wake();
+    });
     if (typeof off === 'function') offs.push(off);
   }
   wake();
 
   // follow someone's view, and the people list (0.9 ED.1 / ED.2, live-follow.js); an app can opt out with { follow: false }
-  if (opts.follow !== false) { const off = attachFollow(client, view, { t: opts.t, colour: personColour }); offs.push(off); }
+  if (opts.follow !== false) {
+    const cameras = view.snap ? { get: () => showCameras, set(on) { showCameras = !!on; setCameras(showCameras); wake(); } } : null;   // the people list's switch
+    const off = attachFollow(client, view, { t: opts.t, colour: personColour, cameras }); offs.push(off); following = off.api || null;
+  }
 
   const api = {
     detach() { for (const f of offs.reverse()) { try { f(); } catch { /* already gone */ } } offs.length = 0; },
@@ -341,6 +433,7 @@ export function attachPresence(client, adapter, view, opts = {}) {
     sent: () => (sent ? JSON.parse(sent) : null),
     at: (c) => onScreen.get(c) || null,
     boxes: (c) => boxesOn.get(c) || [],
+    camera: (c) => camsOn.get(c) || null,
     get el() { return el; },
     client,
     tick,

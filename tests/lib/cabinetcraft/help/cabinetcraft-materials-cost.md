@@ -22,6 +22,8 @@ Plinth height, how far the plinth sits back, the gap between fronts, the height 
 
 **Every rate starts as a placeholder.** The numbers shipped with the add-on are round figures in one currency so the arithmetic works; they are not a price list and not anyone's prices. A placeholder is marked with a star in the table, the page says so in capitals while any are left, and the CSV has a column and a closing note that say so. When you put in your own rate for a line it stops being a placeholder. Until your shop has set its own, treat the total as an example of how the estimate works, not as a quote.
 
+Countertop openings are priced per opening by kind (sink, cooktop, tap hole, free) and the polished edge of an undermount sink per metre. These rates are placeholders like the rest: a stone shop's own price replaces them.
+
 ## Your shop's own rates
 
 To replace the placeholders, type your rate for a line under {{ui:Rates}}, or import a table of your own: {{ui:Download the rate sheet}} gives a CSV of every rate (its path, its value now and whether it is still a placeholder); fill in your prices, using a decimal point, and {{ui:Import my rates}}. A CSV of `path,value` lines or a JSON file in the job's own shape also works. Only the rates the file names are replaced, a line that is not a rate or not a usable number is listed and ignored, and the rest stay placeholders. Your rates are saved with the job and with the job file. CabinetCraft supplies no rate of its own that is anyone's price.

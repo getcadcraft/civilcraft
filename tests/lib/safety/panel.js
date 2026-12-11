@@ -37,7 +37,6 @@ const CSS = `
 .sf-panel p{white-space:normal;margin:.15rem 0}
 .sf-tabs{display:flex;gap:.25rem;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;padding-bottom:.35rem;scrollbar-width:thin;min-height:2.6rem;align-self:start}
 .sf-tabs .btn{white-space:nowrap;flex:0 0 auto}
-.sf-sec{border:1px solid rgba(128,128,128,.45);border-radius:4px}
 .sf-head{display:flex;align-items:center;gap:.4rem;width:100%;background:none;border:0;color:inherit;font:inherit;font-weight:600;padding:.3rem .5rem;text-align:left;cursor:pointer}
 .sf-head .sf-title{flex:1 1 auto;min-width:0}
 .sf-head .sf-count{font-weight:400;opacity:.8;font-size:.9em}
@@ -47,11 +46,9 @@ const CSS = `
 .sf-table th,.sf-table td{text-align:left;padding:.12rem .25rem;border-bottom:1px solid rgba(128,128,128,.25);vertical-align:top;white-space:nowrap}
 .sf-table td.sf-wrap{white-space:normal;min-width:12rem}
 .sf-table th{font-weight:600;font-size:.92em}
-.sf-panel input.form-control,.sf-panel select.form-select,.sf-panel textarea.form-control{background-color:#fff;color:#111;border:1px solid #9aa5b1;min-width:4.2rem;font-size:1em;padding:.1rem .3rem;height:auto;min-height:0}
-.sf-panel select.form-select{padding-right:1.5rem;background-position:right .3rem center}
+.sf-panel input.form-control,.sf-panel select.form-select,.sf-panel textarea.form-control{min-width:4.2rem}
 .sf-panel input.sf-w-s{width:4.6rem;min-width:4.6rem}.sf-panel input.sf-w-m{width:9rem;min-width:9rem}.sf-panel input.sf-w-l{width:16rem;min-width:12rem}
 .sf-panel input[type=checkbox]{width:1rem;height:1rem;accent-color:#2563eb}
-.sf-x{border:0;background:none;color:inherit;opacity:.7;padding:0 .15rem;line-height:1;font-size:1em;cursor:pointer}.sf-x:hover{opacity:1;color:#b91c1c}
 .sf-row{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
 .sf-field{display:inline-grid;gap:.05rem}.sf-field span{font-size:.85em;opacity:.85}
 .sf-note{font-size:.88em;opacity:.9}.sf-warn{color:#b45309}.sf-err{color:#b91c1c}.sf-ok{color:#15803d}
@@ -60,8 +57,8 @@ const CSS = `
 .sf-pic{width:100%;height:auto;max-height:26rem;background:rgba(128,128,128,.08);border-radius:4px}
 .sf-meter{display:grid;grid-template-columns:repeat(auto-fit,minmax(6.5rem,1fr));gap:.35rem}
 .sf-meter div{border:1px solid rgba(128,128,128,.4);border-radius:4px;padding:.2rem .4rem}.sf-meter b{display:block;font-size:1.15em}
-.sf-backdrop{position:fixed;inset:0;z-index:1055;background:rgba(0,0,0,.45);display:flex;padding:2.5rem 2rem}
-.sf-backdrop .sf-panel{background:var(--sheet,var(--bs-body-bg,#fff));color:var(--ink,var(--bs-body-color,#111));border-radius:6px;padding:1rem;overflow:auto;width:100%;box-shadow:0 .6rem 2rem rgba(0,0,0,.4);align-content:start;font-size:14px}
+.sf-backdrop{position:fixed;inset:0;z-index:1055;background:var(--dialog-veil);display:flex;padding:2.5rem 2rem}
+.sf-backdrop .sf-panel{padding:1rem;overflow:auto;width:100%;align-content:start;font-size:14px}
 .sf-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.4rem}
 .sf-review{border:1px solid rgba(128,128,128,.35);border-radius:4px;padding:.3rem .45rem;display:grid;gap:.3rem}
 .sf-zpic{width:100%;height:auto;max-height:22rem;background:rgba(128,128,128,.08);border-radius:4px}
@@ -141,7 +138,7 @@ export function mountPanel(root, host) {
 
   // ---------------------------------------------------------------- small parts
   const tip = (node, text) => { node.setAttribute('data-bs-toggle', 'tooltip'); node.setAttribute('data-bs-title', text); node.setAttribute('aria-label', text); return node; };
-  const btn = (label, ico, onclick, attrs = {}) => el('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary', onclick, ...attrs }, ico ? icon(ico) : null, ico ? ' ' : null, label);
+  const btn = (label, ico, onclick, attrs = {}) => el('button', { type: 'button', className: 'btn-line btn-xs-cc', onclick, ...attrs }, ico ? icon(ico) : null, ico ? ' ' : null, label);
   const table = (head, rows, attrs = {}) => el('div', { className: 'sf-scroll' }, el('table', { className: 'sf-table', ...attrs }, head ? el('thead', {}, el('tr', {}, head.map((h) => el('th', { scope: 'col' }, h)))) : null, el('tbody', {}, rows.map((r) => el('tr', { className: r.cls || '' }, r.cells.map((c) => el('td', { className: typeof c === 'string' && c.length > 40 ? 'sf-wrap' : '' }, c ?? '')))))));
   const section = (id, title, count, ...body) => {
     const open = !folded.has(id), head = el('button', { type: 'button', className: 'sf-head', 'aria-expanded': open ? 'true' : 'false', 'data-sf-fold': id,
@@ -185,7 +182,7 @@ export function mountPanel(root, host) {
         if (c.type === 'num') return input(key, v, (s) => { const x = numOrNull(s); if (Number.isNaN(x)) { say(t('safety.notnumber', { text: s.slice(0, 30) }), 'sf-err'); later(); return; } done(x); }, { type: 'num', cls: c.cls || 'sf-w-s' });
         return input(key, v, done, { cls: c.cls || 'sf-w-m', max: c.max || 2000 });
       });
-      if (remove || extra) cells.push(el('span', { className: 'sf-row' }, extra ? extra(r) : null, remove ? tip(el('button', { type: 'button', className: 'sf-x', 'data-sf-x': id + '|' + rid, onclick: () => edit(t('safety.h.' + id + '.remove'), String(rid), () => remove(r, i)) }, icon('x')), removeTip || t('safety.remove')) : null));
+      if (remove || extra) cells.push(el('span', { className: 'sf-row' }, extra ? extra(r) : null, remove ? tip(el('button', { type: 'button', className: 'sf-x btn-icon-cc', 'data-sf-x': id + '|' + rid, onclick: () => edit(t('safety.h.' + id + '.remove'), String(rid), () => remove(r, i)) }, icon('x')), removeTip || t('safety.remove')) : null));
       return { cells, cls: rowCls ? rowCls(r) : '' };
     });
     return table(head, body, { 'data-sf-grid': id });
@@ -209,7 +206,7 @@ export function mountPanel(root, host) {
       { k: 'status', label: t('safety.c.status'), type: 'select', options: STATUSES.map((s) => [s, t('safety.status.' + s)]) },
       { k: 'parent', label: t('safety.c.parent'), type: 'select', get: (r) => r.parent || '', options: (r) => opt(S.items.filter((i) => i.kind === 'requirement' && i.id !== r.id).map((i) => i.id)) },
     ], { change: (r, k, v) => { r[k] = k === 'parent' ? v || null : v; }, rowCls: (r) => (r.retired ? 'sf-retired' : ''),
-      extra: (r) => tip(el('button', { type: 'button', className: 'sf-x', 'data-sf-x': 'item|' + r.id, onclick: () => edit(t(r.retired ? 'safety.h.item.restore' : 'safety.h.item.retire'), r.id, () => { if (r.retired) delete r.retired; else r.retired = true; }) }, icon(r.retired ? 'arrow-counterclockwise' : 'x')), t(r.retired ? 'safety.restore' : 'safety.retire')) });
+      extra: (r) => tip(el('button', { type: 'button', className: 'sf-x btn-icon-cc', 'data-sf-x': 'item|' + r.id, onclick: () => edit(t(r.retired ? 'safety.h.item.restore' : 'safety.h.item.retire'), r.id, () => { if (r.retired) delete r.retired; else r.retired = true; }) }, icon(r.retired ? 'arrow-counterclockwise' : 'x')), t(r.retired ? 'safety.restore' : 'safety.retire')) });
     const add = (kind, prefix) => addBtn('item', t('safety.add.' + kind), (p) => { p.spec.items.push({ id: nextId(p.spec.items.map((i) => i.id), prefix), kind, title: '', text: '', status: 'draft', parent: null, attrs: {} }); });
     const links = grid('link', S.links, [
       { k: 'from', label: t('safety.c.from'), type: 'select', options: opt(ids) },
@@ -306,7 +303,7 @@ export function mountPanel(root, host) {
     last.treeProblems = probs;
     return [head,
       el('div', { className: 'sf-row' }, field(t('safety.f.treename'), input('tree|name', T.name, (v) => edit(t('safety.h.tree.name'), T.id + ': ' + v, () => { tree().name = v; }), { cls: 'sf-w-l', max: 200 })),
-        tip(el('button', { type: 'button', className: 'sf-x', 'data-sf-x': 'tree|' + T.id, onclick: () => edit(t('safety.h.tree.remove'), T.id, (p) => { p.trees = p.trees.filter((x) => x.id !== T.id); treeId = ''; }) }, icon('x')), t('safety.tree.remove'))),
+        tip(el('button', { type: 'button', className: 'sf-x btn-icon-cc', 'data-sf-x': 'tree|' + T.id, onclick: () => edit(t('safety.h.tree.remove'), T.id, (p) => { p.trees = p.trees.filter((x) => x.id !== T.id); treeId = ''; }) }, icon('x')), t('safety.tree.remove'))),
       section('tree.pic', t('safety.s.picture'), null, drawn.ents.length ? picture(drawn.ents) : el('p', { className: 'sf-note' }, t('safety.tree.empty'))),
       ...out,
       section('tree.nodes', t('safety.s.nodes'), T.nodes.length, el('p', { className: 'sf-note' }, t('safety.tree.how')), nodes, el('div', { className: 'sf-row' },
@@ -499,7 +496,7 @@ export function mountPanel(root, host) {
       const people = table([t('safety.c.who'), t('safety.c.role'), t('safety.c.required'), t('safety.c.decision'), t('safety.c.comment'), t('safety.c.when')], s.people.map((x) => ({ cells: [x.who, x.role, x.required ? t('safety.yes') : t('safety.no'), x.latest ? t(revWords[x.latest.state]) + (x.intact ? '' : ' · ' + t('safety.rev.edited')) : t('safety.dec.pending'), x.latest ? x.latest.comment : '', x.latest ? when(x.latest.at) : ''] })), { 'data-sf-grid': 'review-' + r.id });
       return el('div', { className: 'sf-review', 'data-sf-review': r.id },
         el('div', { className: 'sf-row' }, el('b', {}, r.id + ' · ' + r.name), el('span', { className: 'sf-tag ' + (tag === 'current' ? 'sf-ok' : tag === 'rejected' ? 'sf-err' : 'sf-warn'), 'data-sf-rstate': tag }, t('safety.rstate.' + tag)),
-          tip(el('button', { type: 'button', className: 'sf-x', 'data-sf-x': 'review|' + r.id, onclick: () => edit(t('safety.h.review.remove'), r.id, (p) => { p.reviews.splice(p.reviews.findIndex((q) => q.id === r.id), 1); }) }, icon('x')), t('safety.remove'))),
+          tip(el('button', { type: 'button', className: 'sf-x btn-icon-cc', 'data-sf-x': 'review|' + r.id, onclick: () => edit(t('safety.h.review.remove'), r.id, (p) => { p.reviews.splice(p.reviews.findIndex((q) => q.id === r.id), 1); }) }, icon('x')), t('safety.remove'))),
         el('p', { className: 'sf-note' }, t('safety.rev.scope', { id: r.scope, digest: r.digest.slice(0, 12) }) + (s.scope.found ? '' : ' · ' + t('safety.rev.noscope')) + (s.scope.found && !s.scope.intact ? ' · ' + t('safety.rev.scopebroken') : '') + (s.stale || (s.scope.moved && s.state !== 'approved') ? ' · ' + t('safety.rev.moved', { n: s.scope.moved }) : '')),
         s.broken.length ? el('p', { className: 'sf-note sf-err' }, t('safety.rev.broken', { n: s.broken.length })) : null,
         people,
@@ -639,7 +636,7 @@ export function mountPanel(root, host) {
     let body; try { body = BUILD[tabId](); } catch (e) { body = [el('p', { className: 'sf-err' }, String((e && e.stack) || e))]; }
     const tabs = el('div', { className: 'sf-tabs', role: 'tablist' }, TABS.map((id) => el('button', { type: 'button', role: 'tab', 'aria-selected': id === tabId ? 'true' : 'false', className: 'btn btn-sm ' + (id === tabId ? 'btn-primary' : 'btn-outline-secondary'), 'data-sf-tab': id, onclick: () => { tabId = id; store.set('tab', id); render(); } }, icon(TAB_ICON[id]), ' ', t('safety.tab.' + id))));
     const top = el('div', { className: 'sf-row' }, field(t('safety.f.name'), input('name', P.name, (v) => edit(t('safety.h.name'), v, (p) => { p.name = v; }), { cls: 'sf-w-l', max: 200 })),
-      tip(el('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary', 'data-sf-wide': '', onclick: toggleWide }, icon(wide ? 'arrows-angle-contract' : 'arrows-angle-expand')), t(wide ? 'safety.wide.close' : 'safety.wide.open')),
+      tip(el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-sf-wide': '', onclick: toggleWide }, icon(wide ? 'arrows-angle-contract' : 'arrows-angle-expand')), t(wide ? 'safety.wide.close' : 'safety.wide.open')),
       !P.history.length && !P.spec.items.length ? btn(t('safety.act.sample'), 'journal-plus', () => { const s = sampleProject(t); const hist = P.history; P = cleanProject(s).project; P.history = hist; record(P, who(), t('safety.h.sample'), ''); try { persist(t('safety.undo', { what: t('safety.h.sample') })); } catch (e) { say(String((e && e.message) || e), 'sf-err'); } treeId = P.trees[0] ? P.trees[0].id : ''; render(); }, { 'data-sf-act': 'sample' }) : null);
     box.replaceChildren(...[top, el('p', { className: 'sf-note', 'data-sf-where': '' }, icon(host.file.kept ? 'file-earmark-check' : 'exclamation-triangle'), ' ', host.file.where), ...(host.notes || []).map((n) => el('p', { className: 'sf-note' }, n)),
       fileProblems.length ? el('p', { className: 'sf-note sf-warn' }, fileProblems.slice(0, 3).join(' ')) : null, tabs, ...body, status, el('p', { className: 'sf-note', 'data-sf-aid': '' }, t('safety.aid'))].filter(Boolean));   // replaceChildren(null) would print the word
@@ -648,8 +645,8 @@ export function mountPanel(root, host) {
     pushProblems();
   }
   function toggleWide() {
-    if (wide) { wide.mark.replaceWith(box); wide.back.remove(); wide = null; }
-    else { const mark = doc.createComment('safety'), back = el('div', { className: 'sf-backdrop', 'data-sf-backdrop': '' }); box.replaceWith(mark); back.append(box); doc.body.append(back); back.onmousedown = (e) => { if (e.target === back) toggleWide(); }; wide = { mark, back }; }
+    if (wide) { box.classList.remove('dlg-cc'); wide.mark.replaceWith(box); wide.back.remove(); wide = null; }
+    else { const mark = doc.createComment('safety'), back = el('div', { className: 'sf-backdrop', 'data-sf-backdrop': '' }); box.replaceWith(mark); box.classList.add('dlg-cc'); back.append(box); doc.body.append(back); back.onmousedown = (e) => { if (e.target === back) toggleWide(); }; wide = { mark, back }; }
     render();
   }
   const off = host.file.onChange ? host.file.onChange(() => { if (saving || dead) return; let raw = null; try { raw = host.file.load(); } catch { return; } const next = cleanProject(raw).project; if (projectText(next) !== projectText(P)) { P = next; if (!P.trees.some((x) => x.id === treeId)) treeId = P.trees[0] ? P.trees[0].id : ''; later(); } }) : null;

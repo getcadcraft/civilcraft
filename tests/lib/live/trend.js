@@ -67,7 +67,7 @@ export function trendOf(store, id, { from = null, to = null, buckets = 300, gapS
     last: vals.length ? vals[vals.length - 1][1] : null, y, x, segments, limits: { low: e.low, high: e.high }, gapS: Number.isFinite(gapMs) ? gapMs / 1000 : null };
 }
 
-const cell = (v) => { const s = String(v ?? ''); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const cell = (v) => { let s = String(v ?? ''); if (/^'*[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 export function trendCsv(store, ids, { from = -Infinity, to = Infinity } = {}) {
   const lines = ['tag,time,value'];
   for (const id of ids) for (const p of store.history(id, { gaps: true })) if (p.t >= from && p.t <= to) lines.push([cell(id), new Date(p.t).toISOString(), p.value == null ? '' : p.value].join(','));

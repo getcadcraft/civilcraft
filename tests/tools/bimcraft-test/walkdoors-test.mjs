@@ -90,6 +90,33 @@ export async function walkDoorsMode({ APP, ROOT, WebIFC, IfcModel }) {
   const ease = [0.1, 0.2, 0.3, 0.5].map((s) => run(mk(), eye(0, 1.2), s));
   ok(ease[0] < 0.2 && ease[1] > 0.2 && ease[1] < 0.8 && ease[3] === 1, 'eased: slow start, slow end');
 
+  // the walkthrough video: where a leaf is at an opening, and the viewer's rule run along a path in the walk's own time
+  const at = (m, p) => [m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]];
+  const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1].join(',');
+  const sw = { ...base, len: 0.9, op: 'SINGLE_SWING_LEFT', face: 'left', hand: 'a' }, SM = W.doorMotion(sw), L0 = SM.leaves[0];
+  ok(W.leafMatrix(sw, SM, 0, 0).join(',') === I, 'leafMatrix: shut is exactly where the file has it');
+  const hp = at(W.leafMatrix(sw, SM, 0, 1), [L0.hx, 1, L0.hz]), tip = at(W.leafMatrix(sw, SM, 0, 1), [-L0.hx, 1, L0.hz]);
+  ok(near(hp[0], L0.hx) && near(hp[2], L0.hz) && near(tip[0], L0.hx) && tip[2] < -0.8, 'leafMatrix: the hinge stays and the open end goes to the swing side', JSON.stringify(tip));
+  const slm = W.leafMatrix(base, sl, 0, 0.5);
+  ok(near(slm[12], sl.slide.dx / 2) && slm[0] === 1, 'leafMatrix: a sliding door half open has moved half its travel');
+  const fd = { ...base, op: 'NOTDEFINED' }, FM = W.doorMotion(fd);
+  ok(W.leafMatrix(fd, FM, 0, 0.4).join(',') === I && W.leafMatrix(fd, FM, 0, 0.9)[0] < 1e-5, 'leafMatrix: a door that fades is there up to half open, then out of sight');
+  ok(W.leafIndex(base, -0.4, 0) === 0 && W.leafIndex(base, 0.4, 0) === 1, 'leafIndex: the two halves of the width');
+  // walking from 4 m in front of the door, through it, at 1 m/s
+  const path_ = (t) => eye(0, 4 - t), two = [...mk(), ...mk({ key: 2, cx: 30 })];
+  const line = W.doorTimeline(two, path_, 8);
+  ok(line.moving.join(',') === '0' && !two[0].s, 'doorTimeline: only the door on the way moves; the doors given are not touched');
+  ok(line.at(0, 0).open === 0 && line.at(0, 2).open === 0 && line.at(0, 4).open === 1 && line.at(0, 8).open === 0, 'doorTimeline: shut far off, open at the door, shut again behind');
+  const first = (v) => { for (let t = 0; t <= 8; t += W.STEP / 2) if (line.at(0, t).open >= v) return t; return null; };
+  ok(near(first(1) - first(1e-9), W.DURATION ?? 0.5, 0.06), 'doorTimeline: half a second of walk time from shut to open', String(first(1) - first(1e-9)));
+  ok(near(first(1e-9), 2.5, 0.05), 'doorTimeline: it starts 1.5 m from the door', String(first(1e-9)));
+  // the same as the viewer stepping doorState itself
+  const live = mk(); let same = true;
+  for (let k = 1; k <= 480; k++) { const v = W.doorState(live, path_(k * W.STEP), W.STEP)[0]; same = same && near(v, line.at(0, k * W.STEP).open, 1e-9); }
+  ok(same, 'doorTimeline: step for step what doorState gives the viewer');
+  ok(W.doorTimeline(mk(), path_, 8, { auto: false }).moving.length === 0, 'doorTimeline: auto off, nothing opens');
+  ok(W.doorTimeline(mk({ locked: true }), path_, 8).moving.length === 0, 'doorTimeline: a locked door stays shut');
+
   // a real file (the sample house): its doors read back with an operation type and a placement axis; nothing is written
   try {
     const fs = await import('node:fs');

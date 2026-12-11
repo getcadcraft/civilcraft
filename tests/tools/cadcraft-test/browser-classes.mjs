@@ -86,7 +86,7 @@ try {
   const steps0 = await ev(() => window.cadcraft.doc.undoStack.length);
   await page.check(P + ' [data-cls-attr-on="color"]');
   await T(150);
-  await page.locator(P + ' input[type=color][data-cls-attr="color"]').evaluate((i) => { i.value = '#ff8800'; i.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.locator(P + ' button[data-cls-attr="color"]').evaluate((i) => { i.value = '#ff8800'; i.dispatchEvent(new Event('change', { bubbles: true })); });
   await T(200);
   const col = await ev(() => window.cadcraft.doc.meta.classes.find((c) => c.name === 'Lighting-Spot')?.color);
   ok(col === '#ff8800', 'the class colour is kept in the drawing', String(col));

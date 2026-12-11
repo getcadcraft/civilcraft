@@ -53,17 +53,17 @@ function boot() {
         h('p', { class: 'cct-step-t', text: cur.text }),
         hintText ? h('p', { class: 'cct-hint', role: 'note', text: hintText }) : null,
         h('div', { class: 'cct-bar' },
-          cur.mentor ? h('button', { type: 'button', class: 'cct-btn', 'data-k': 'hint', onclick: () => { const r = L.hint(); hintText = r.ok ? r.text : r.why; render(); } }, cur.hintsLeft ? T('shell.lessons.hint') : T('shell.lessons.hint.again')) : null,
-          stepIsManual(cur) ? h('button', { type: 'button', class: 'cct-btn cct-primary', 'data-k': 'done', onclick: () => L.confirm() }, T('shell.lessons.done')) : null,
-          h('button', { type: 'button', class: 'cct-btn', 'data-k': 'skip', onclick: () => L.skip() }, T('shell.lessons.skip')),
-          h('button', { type: 'button', class: 'cct-btn', 'data-k': 'stop', onclick: () => L.stop() }, T('shell.lessons.stop')))));
+          cur.mentor ? h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'hint', onclick: () => { const r = L.hint(); hintText = r.ok ? r.text : r.why; render(); } }, cur.hintsLeft ? T('shell.lessons.hint') : T('shell.lessons.hint.again')) : null,
+          stepIsManual(cur) ? h('button', { type: 'button', class: 'cct-btn cct-primary btn-plot btn-xs-cc', 'data-k': 'done', onclick: () => L.confirm() }, T('shell.lessons.done')) : null,
+          h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'skip', onclick: () => L.skip() }, T('shell.lessons.skip')),
+          h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'stop', onclick: () => L.stop() }, T('shell.lessons.stop')))));
     }
     if (!list.length) kids.push(h('p', { class: 'cct-empty', text: T('shell.lessons.none') }));
     kids.push(h('ul', { class: 'cct-list' }, list.map((x) => h('li', { 'data-lesson': x.id },
       h('div', { class: 'cct-lesson' }, h('strong', { text: x.title }), ' ', h('small', { text: T('shell.lessons.level.' + x.level) })),
       x.intro ? h('p', { class: 'cct-note', text: x.intro }) : null,
       h('progress', { max: x.steps, value: x.done, 'aria-label': T('shell.lessons.progress', { done: x.done, total: x.steps }) }),
-      h('button', { type: 'button', class: 'cct-btn', 'data-k': 'start-' + x.id, disabled: x.active, onclick: () => { hintText = ''; if (x.finished) L.restart(x.id); else L.start(x.id); } },
+      h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'start-' + x.id, disabled: x.active, onclick: () => { hintText = ''; if (x.finished) L.restart(x.id); else L.start(x.id); } },
         x.active ? T('shell.lessons.running') : x.finished ? T('shell.lessons.again') : x.done ? T('shell.lessons.resume') : T('shell.lessons.start'))))));
     kids.push(h('h3', { class: 'cct-sub', text: T('shell.lessons.badges') }));
     kids.push(badges.length ? h('ul', { class: 'cct-badges' }, badges.map((b) => h('li', { class: 'cct-badge', 'data-badge': b.id }, h('i', { class: 'bi bi-award', 'aria-hidden': 'true' }), ' ' + b.title))) : h('p', { class: 'cct-note', text: T('shell.lessons.badges.none') }));

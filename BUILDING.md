@@ -44,7 +44,7 @@ Words: `app/lang/en.json` and translations beside it. See `CONTRIBUTING.md`.
 ## The browser edition
 
 The browser edition is the whole app as a folder of static files: put it on any web server, in any folder, and open it
-in a browser. The server needs no PHP and no Node, and the app never contacts getcadcraft.com. It is what the
+in a browser. The server needs no PHP and no Node, and the app contacts getcadcraft.com only for help text and for a language other than English (each kept after the first time). It is what the
 `civilcraft-browser-edition-v<version>.zip` on the Releases page holds, and what CadCraft Studio carries for CivilCraft.
 
 ```sh

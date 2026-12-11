@@ -122,7 +122,7 @@ export async function run(h) {
   await page.keyboard.press('Escape');
   await page.waitForSelector('[data-bom]');
   const bom2 = await page.$$eval('[data-bom] tbody tr td', (tds) => tds.map((t) => t.textContent));
-  ok(bom2[2] === 'FL-16, "rev A"' && bom2[4] === 'Stainless steel 304' && Math.abs(parseFloat(bom2[5]) - 8 * V16 / 1000) < 1e-2, 'the BOM shows the number, material and mass each');
+  ok(bom2[2] === 'FL-16, "rev A"' && bom2[6] === 'Stainless steel 304' && Math.abs(parseFloat(bom2[7]) - 8 * V16 / 1000) < 1e-2, 'the BOM shows the number, material and mass each');
   const csvFile = await waitDownload(() => page.click('[data-bom-csv]'));
   const csv = fs.readFileSync(csvFile, 'utf8');
   ok(csv.startsWith('﻿') && csv.includes('"FL-16, ""rev A"""') && /\r\n1,2,/.test(csv) && /Total/.test(csv), 'Download CSV: quoted part number with doubled quotes, item 1 × 2, a total row');

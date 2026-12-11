@@ -11,7 +11,7 @@
  *
  * WHAT IS SCANNED: every file under
  *   public_html/assets/apps/<app>/dev/   for each app folder there (the eight apps and SuperCad Studio's host): what /lab serves
- *   public_html/assets/js/               the shell every app loads
+ *   public_html/assets/scripts/               the shell every app loads
  *   lib/                                 the shared libraries the apps' copies are made from
  * Not scanned: node_modules, .git, released builds (frozen copies of dev), the website's own PHP (the site has staff-side AI,
  * which is not an app), tests and tools.
@@ -99,7 +99,7 @@ export const CHECKS = [
  * (the engine of the person's own-key add-on; see the header). Nothing here loosens the scan of the apps, the shell or lib/.
  */
 export const ADDON = { home: 'addons', id: 'own-ai-key', engine: 'addons/own-ai-key/byok.js', browser: 'addons/own-ai-key/browser.js', main: 'addons/own-ai-key/main.js', source: 'tools/mcp/byok.mjs',
-  may: ['vendor-host', 'model-endpoint', 'model-request'], gone: ['public_html/assets/js/ai-byok.js', 'public_html/assets/js/app-ai-byok.js'] };
+  may: ['vendor-host', 'model-endpoint', 'model-request'], gone: ['public_html/assets/scripts/ai-byok.js', 'public_html/assets/scripts/app-ai-byok.js'] };
 
 /** The Studio rule: where the engine lives and how it reaches the apps (the Studio tree is a repo of its own). */
 export const HOST = { engine: 'hub/ask-engine.js', window: 'hub/window.js', pack: 'pack/suite.mjs' };
@@ -116,7 +116,7 @@ export function scanRoots(root) {
   const out = [];
   const apps = path.join(root, 'public_html/assets/apps');
   for (const a of fs.existsSync(apps) ? fs.readdirSync(apps).sort() : []) { const d = path.join(apps, a, 'dev'); if (fs.existsSync(d) && fs.statSync(d).isDirectory()) out.push(d); }
-  for (const d of ['public_html/assets/js', 'lib']) if (fs.existsSync(path.join(root, d))) out.push(path.join(root, d));
+  for (const d of ['public_html/assets/scripts', 'lib']) if (fs.existsSync(path.join(root, d))) out.push(path.join(root, d));
   return out;
 }
 

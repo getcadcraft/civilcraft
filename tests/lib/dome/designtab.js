@@ -30,7 +30,7 @@ export function designFindings(result, { t, system = 'metric', guids = () => [],
   if (!P) return [];
   const order = { act: 0, look: 1, ok: 2 };
   return P.findings.slice().sort((a, b) => order[a.level] - order[b.level] || a.problem - b.problem).map((f) => ({
-    id: 'dome:' + f.id, level: f.level, title: t(f.title, f.vars), why: t(f.why, f.vars), figures: f.figures.map((x) => figureText(x, t, system)), guids: guids(f),
+    id: 'dome:' + f.id, level: f.level, title: t(f.title, f.vars), why: t(f.why, f.vars), figures: f.figures.map((x) => figureText(x, t, system)), guids: guids(f), basis: { kind: 'method', text: t('dome.dc.basis') },   // 0.14 MW.595
     ...(f.fix && apply && f.level !== 'ok' ? { fix: { label: t(f.fix.label, fixVars(f.fix.vars, system)), run: () => apply(f.fix.patch) } } : {}),
   }));
 }

@@ -59,4 +59,20 @@ const lk = R.runLink({ ...g.links[0] }, 'm', { elevationAt: (x) => (Math.abs(x -
 const lf = R.runLink(g.links[0], 'm', { elevationAt: () => 100 }); ok(lf.los.clear, 'flat ground clears');
 const tu = R.runTurnout(g.turnouts[0]); ok(tu.ok && tu.speed > 20, 'turnout ' + tu.speed.toFixed(1)); const xo = R.runTurnout(g.turnouts[1]); ok(xo.ok && xo.straight > 0, 'crossover');
 const cl = R.runClearance(g.clearances[0]); near(cl.allowance.inside, 196 / 2400, 1e-9, 'clearance inside'); ok(cl.spacing > 3.4 && cl.spacing < 4.5, 'least spacing on the curve ' + cl.spacing); ok(g.clearances.length === 1, 'a clearance with one corner is dropped');
+// ---- MW.401: probe in the profile, the settlement list, the drawing layers
+{
+  let n = 1; const id2 = (v, p) => (/^[a-z]+\d+$/.test(String(v)) ? String(v) : p + n++);
+  const g2 = S.cleanGeo({ borings: [{ name: 'B-1', x: 0, y: 0, z: 100, layers: [{ from: 0, to: 4, soil: 'CL', unit: 'clay' }] }, { name: 'TP-1', kind: 'pit', x: 30, y: 0, z: 99, length: 3, width: 1, layers: [{ from: 0, to: 3, soil: 'CL', unit: 'clay', cc: 0.3, cs: 0.05, e0: 0.9 }] }, { name: 'P-1', kind: 'probe', x: 15, y: 2, z: 99.5, readings: [{ d: 1, v: 4 }, { d: 2, v: 9 }] }],
+    sections: [{ name: 'S', line: [{ x: -5, y: 0 }, { x: 40, y: 0 }], width: 10 }], plans: [{ show: 'yes' }, { show: 'yes' }] }, 'm', id2);
+  ok(g2.borings.length === 3 && g2.borings[2].kind === 'probe' && !('kind' in g2.borings[0]) && g2.plans.length === 1, 'kinds and one plan flag kept');
+  const pr = R.runProfile(g2, g2.sections[0].id, 'm');
+  ok(pr.profile.borings.length === 2 && pr.profile.probes.length === 1, 'profile: two columns, one tick');
+  ok(R.runSettlement(g2, { boring: g2.borings[2].id, load: { q: 100, B: 2, L: 2, depth: 0, at: 'centre', method: 'boussinesq' } }, 'm').rows === undefined, 'a probe cannot be settled');
+  ok(R.runSettlement(g2, { boring: g2.borings[1].id, load: { q: 100, B: 2, L: 2, depth: 0, at: 'centre', method: 'boussinesq' } }, 'm').rows?.length > 0, 'a pit can be settled');
+  const d = R.runDrawing(g2, 'm', () => null), layers = new Set(d.entities.map((e) => e.layer));
+  ok(['C-GEO-BORING', 'C-GEO-PIT', 'C-GEO-PROBE', 'C-GEO-TEXT'].every((l) => layers.has(l) && R.DRAWING_LAYERS.some((x) => x.name === l)), 'plan entities on their own layers');
+  ok(R.runDrawing({ ...g2, plans: undefined }, 'm', () => null).entities.length === 0, 'no plan flag, nothing drawn');
+  const again = S.cleanGeo(JSON.parse(JSON.stringify(g2)), 'm', id2); ok(JSON.stringify(again.borings) === JSON.stringify(g2.borings), 'kinds survive save and open');
+  const old = S.cleanGeo({ borings: [{ name: 'B', x: 0, y: 0, z: 1, layers: [] }] }, 'm', id2); ok(!JSON.stringify(old).includes('kind'), 'an old file stays without kind');
+}
 console.log(`georun: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

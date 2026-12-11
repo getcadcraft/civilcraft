@@ -8,7 +8,7 @@
  *   { format: 'cadcraft-wall-finishes', version: 1,
  *     types: [{ id, name, kind: 'tile' | 'paint' | 'plaster' | 'board' | 'panel' | 'other', code?,
  *               layers: [{ role: 'substrate' | 'waterproofing' | 'adhesive' | 'finish', material, thickness }]   (nearest the wall first),
- *               tile?: { length, width, joint, texture?, waste (percent) } }],
+ *               tile?: { length, width, joint, texture?, waste (percent), density? (grout, kg per litre), adhesive? (kg per m2), pack? (spacers in a pack) } }],
  *     faces: [{ wall, face: 'left' | 'right',
  *               zones: [{ id, name, kind: 'full' | 'splash' | 'shower' | 'custom', type (a type id),
  *                         anchor: 'fill' | 'a' | 'b',  fill = the whole width of the face; a / b = measured from that end of the wall
@@ -78,6 +78,12 @@ function cleanType(raw, errors, at) {
     const T = raw.tile || {}, length = num(T.length), width = num(T.width), joint = num(T.joint ?? DEFAULTS.joint), waste = num(T.waste ?? DEFAULTS.waste);
     if (length === null || width === null || !(length > 0) || !(width > 0) || length > LIMITS.tile || width > LIMITS.tile || joint === null || joint < 0 || joint > LIMITS.joint || waste === null || waste < 0 || waste > 100) return bad('tile');
     out.tile = { length, width, joint, waste, ...(str(T.texture) ? { texture: str(T.texture) } : {}) };
+    for (const [k, ok] of [['density', (v) => v > 0 && v <= 20], ['adhesive', (v) => v >= 0 && v <= 100], ['pack', (v) => Number.isInteger(v) && v >= 1 && v <= 100000]]) {   // written only when set
+      if (T[k] === undefined || T[k] === null || T[k] === '') continue;
+      const v = num(T[k]);
+      if (v === null || !ok(v)) return bad('tile');
+      out.tile[k] = v;
+    }
   }
   return out;
 }

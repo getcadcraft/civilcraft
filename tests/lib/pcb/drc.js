@@ -18,16 +18,16 @@ class Grid {
 const named = (it) => it.kind === 'pad' ? it.ref + '.' + it.num : it.kind === 'via' ? say('boardlink.m.drc.via_at', { a: it.prim.a.map((v) => v.toFixed(2)).join(',') }) : it.kind === 'track' ? say('boardlink.m.drc.track_on', { net: it.net }) : say('boardlink.m.drc.zone_on', { net: it.net });
 const where = (a, b) => [(a.prim.k === 'cap' ? a.prim.a[0] : a.prim.pts[0][0]), (a.prim.k === 'cap' ? a.prim.a[1] : a.prim.pts[0][1])].map((v) => +v.toFixed(3));
 
-/** Run the checks. opts.only: array of rule ids to run. Returns {problems, stats}. */
+/** Run the checks. opts.only: array of rule ids to run. opts.involving: Set of item ids: only findings about those objects (the track tool asks about copper not placed yet). Returns {problems, stats}. */
 export function drc(board, opts = {}) {
   const R = board.rules, out = [], items = board.items(), want = (r) => !opts.only || opts.only.includes(r);
-  const add = (p) => out.push(p);
+  const inv = opts.involving || null, add = (p) => { if (!inv || (p.objects || []).some((o) => inv.has(o))) out.push(p); };
 
   // --- clearance and shorts (same layer, different net) ---
   if (want('clearance') || want('short')) {
     const g = new Grid(Math.max(R.clearance * 4, 2)); items.forEach((it, n) => { it.n = n; g.add(it, primBox(it.prim).map((v, i) => v + (i < 2 ? -R.clearance : R.clearance))); });
     let pairs = 0;
-    g.pairs((a, b) => {
+    const pair = (a, b) => {
       if (a.net && a.net === b.net) return;
       if (a.kind === 'pad' && b.kind === 'pad' && a.ref === b.ref && a.num === b.num) return;
       const shared = a.layers.filter((l) => b.layers.includes(l)); if (!shared.length) return;
@@ -38,7 +38,10 @@ export function drc(board, opts = {}) {
       const d = gap(a.prim, b.prim);
       if (d === 0) { if (want('short')) add(problem('drc.short', say('boardlink.m.drc.touches_on', { a: named(a), aNet: a.net || say('boardlink.m.drc.no_net'), b: named(b), bNet: b.net || say('boardlink.m.drc.no_net'), layer: shared[0] }), { rule: 'short', layer: shared[0], objects: [a.id, b.id], at: where(a, b), found: 0, req: R.clearance })); }
       else if (d < R.clearance - 1e-9 && want('clearance')) add(problem('drc.clearance', say('boardlink.m.drc.and_are_mm_apart_on', { a: named(a), b: named(b), d: d.toFixed(3), shared: shared[0], clearance: R.clearance }), { rule: 'clearance', layer: shared[0], objects: [a.id, b.id], at: where(a, b), found: +d.toFixed(4), req: R.clearance }));
-    });
+    };
+    // asked about a few objects only: each of them against everything, the same pair rule
+    if (inv) { for (const a of items) if (inv.has(a.id)) { const box = primBox(a.prim); for (const b of items) { if (b === a || (inv.has(b.id) && b.n < a.n)) continue; const q = primBox(b.prim); if (q[0] - box[2] < R.clearance && box[0] - q[2] < R.clearance && q[1] - box[3] < R.clearance && box[1] - q[3] < R.clearance) pair(a, b); } } }
+    else g.pairs(pair);
     var pairsChecked = pairs;
   }
 

@@ -15,7 +15,7 @@ const memory = {};
 export function splitMenus(root) {
   for (const d of root.querySelectorAll('details.cv-menu[data-group-menu]')) {
     const sum = d.querySelector(':scope > summary.cv-tool');
-    const group = d.closest('[aria-label]')?.getAttribute('aria-label') || '';
+    const group = d.closest('[data-tb-key]')?.dataset.tbKey || d.closest('[aria-label]')?.getAttribute('aria-label') || '';
     if (!sum || d.dataset.split !== undefined || d.dataset.groupMenu === group || !d.querySelector('[data-cmd]')) continue;
     d.dataset.split = '';
     d.classList.add('cv-split');

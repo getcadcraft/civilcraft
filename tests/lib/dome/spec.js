@@ -60,6 +60,22 @@ export const MORE_RULES = ['load.factor.live', 'bars.lap.min', 'bars.bend.min', 
 
 /** Rules that are sentences a person must read with their engineer or building official: check() lists them as notes when the spec holds them. */
 export const READ_RULES = ['shell.stability', 'shell.buckling.guidance', 'foam.fire', 'thermal.barrier.dome', 'wind.dome', 'snow.dome', 'shell.openings'];
+/** The short name (a dome.w.* word) of what each load-factor rule multiplies; used to say which factors a pack gives only as a sentence. */
+const FACTOR_WORDS = { 'load.factor.dead.alone': 'dome.w.dead', 'load.factor.dead': 'dome.w.dead', 'load.factor.dead.min': 'dome.w.dead', 'load.factor.snow': 'dome.w.snow', 'load.factor.snow.accompanying': 'dome.w.snow', 'load.factor.wind': 'dome.w.wind', 'load.factor.seismic': 'dome.w.seismic', 'load.factor.live': 'dome.w.live' };
+/**
+ * Why the forces are unfactored while a spec is in force. A pack may give a load factor as a sentence (Sweden's gamma d x 1,5 ... by safety class): read,
+ * but not one figure, so the generator cannot use it and every factor stays 1 until a person types the factors. → { key, words }: the lang key of the line
+ * ('dome.forces.unfactored' with no spec; '.text' when the pack gives factors as text, `words` = the dome.w.* names of what they multiply; '.spec' when it gives none) and those words.
+ */
+export function unfactoredWhy(spec) {
+  if (!spec) return { key: 'dome.forces.unfactored', words: [] };
+  const words = [];
+  for (const [rule, w] of Object.entries(FACTOR_WORDS)) {
+    const rec = (spec.values && spec.values[rule]) || (spec.more && spec.more[rule]);
+    if (rec && rec.read !== 'none' && typeof rec.value === 'string' && !Number.isFinite(rec.number) && !words.includes(w)) words.push(w);
+  }
+  return { key: words.length ? 'dome.forces.unfactored.text' : 'dome.forces.unfactored.spec', words };
+}
 const STRENGTH_RULES = new Set(['shell.concrete.strength.min', 'shotcrete.strength.min']);
 /**
  * Patterns (0.12 DOME.7): what a code says about the SHAPE of a load on a dome or curved roof (the wind pressure pattern, the uneven snow). They are

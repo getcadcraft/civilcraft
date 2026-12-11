@@ -112,7 +112,7 @@ try {
   console.log('\n== the file');
   const text = await pc(() => window.partcraft.A.toJSON(window.partcraft.asm));
   const j = JSON.parse(text);
-  ok(j.version === 10 && j.states.length === 2 && j.states[0].name === 'Closed', 'the file text says version 10 and carries both states');
+  ok(j.version === 17 && j.states.length === 2 && j.states[0].name === 'Closed', 'the file text says version 17 (states keep colors, MW.538) and carries both states');
   await pc((t) => window.partcraft.openText(t, 'Again.partcraft-asm.json'), text); await wait();
   ok((await rows()).map((r) => r.name).join() === 'Closed,Opened', 'opened again: both states are listed');
   await page.click('[role=treeitem][data-state="' + (await rows())[1].id + '"]'); await wait();

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * ui.js — the small page helpers the Bus analysis and Test bench panels share (0.12 EC.20 / EC.21). The only shared file that touches
- * a page. Bootstrap 5.3 classes and Bootstrap tooltips (never a native title), Bootstrap Icons, form fields on white, the caret at the
+ * a page. Site buttons (btn-plot / btn-line, compact), Bootstrap tooltips (never a native title), Bootstrap Icons, form fields on white, the caret at the
  * right of every folding header (closed points right, open points down). Text is always set as text, never as HTML.
  *
  *   el(tag, attrs, ...kids)   css(id, text)   tabs(root, ns, [{ id, title, render(body) }])   fold(title, open, ...kids)
@@ -27,7 +27,6 @@ export const CSS = `
 .bl-panel .nav-tabs{flex-wrap:wrap;gap:.1rem;font-size:.92em}
 .bl-panel .nav-tabs .nav-link{padding:.2rem .5rem;cursor:pointer}
 .bl-panel input,.bl-panel select,.bl-panel textarea{background:#fff;color:#111}
-.bl-panel .btn.btn-sm{font-size:.85rem;font-weight:500;padding:.2rem .5rem;width:auto;min-height:0;line-height:1.3}
 .bl-panel textarea{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85em}
 .bl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem .6rem;margin:.35rem 0}
 .bl-grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -38,7 +37,6 @@ export const CSS = `
 .bl-row{display:flex;flex-wrap:wrap;gap:.35rem;margin:.3rem 0;align-items:center}
 .bl-note{font-size:.85em;opacity:.9}
 .bl-ok{color:#15803d}.bl-bad{color:#b91c1c}.bl-warn{color:#b45309}
-.bl-fold{border:1px solid var(--line,#7a8796);border-radius:4px;padding:.25rem .5rem}
 .bl-fold>summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:.5rem}
 .bl-fold>summary::-webkit-details-marker{display:none}
 .bl-fold>summary .bi{transition:transform .12s}
@@ -70,7 +68,7 @@ export function tip(node, text) {
   return node;
 }
 export function button(label, icon, onClick, attrs = {}) {
-  return el('button', { type: 'button', className: 'btn btn-sm ' + (attrs.primary ? 'btn-primary' : 'btn-outline-secondary'), onclick: onClick, ...attrs, primary: null }, icon ? el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' }) : null, icon ? ' ' : null, label); // i18n-ignore: tooltip option and CSS class names
+  return el('button', { type: 'button', className: 'btn-xs-cc ' + (attrs.primary ? 'btn-plot' : 'btn-line'), onclick: onClick, ...attrs, primary: null }, icon ? el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' }) : null, icon ? ' ' : null, label); // i18n-ignore: tooltip option and CSS class names
 }
 export function field(label, control, hint = null, wide = false) {
   if (!control.className) control.className = control.tagName === 'SELECT' ? 'form-select form-select-sm' : 'form-control form-control-sm';

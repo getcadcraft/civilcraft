@@ -24,6 +24,7 @@ function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) { if (k === 'className') n.className = v; else if (k.startsWith('on')) n[k] = v; else if (v !== false && v !== null && v !== undefined) n.setAttribute(k, v === true ? '' : String(v)); }
   for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c);
+  if (tag === 'select' || tag === 'textarea' || (tag === 'input' && !/^(checkbox|radio|range|file|color|hidden|button|submit)$/.test(n.type))) n.classList.add('field-cc');
   return n;
 }
 const CSS = `
@@ -31,18 +32,19 @@ const CSS = `
 .wxv-head{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .7rem;padding:.4rem .7rem;border-bottom:1px solid var(--line,#c5ccd3)}
 .wxv-head h3{margin:0;font-size:1.05rem;flex:1 1 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wxv-tabs{display:flex;gap:.2rem;overflow-x:auto;max-width:100%}
-.wxv button,.wxv .wxv-btn{font:inherit;color:inherit;background:transparent;border:1px solid var(--line,#9aa5b1);border-radius:4px;padding:.2rem .55rem;cursor:pointer;white-space:nowrap}
-.wxv button:hover{border-color:var(--action,#2f8fd8)}
-.wxv button[aria-pressed="true"],.wxv button[aria-selected="true"]{background:var(--action,#2f8fd8);color:var(--on-action,#fff);border-color:var(--action,#2f8fd8)}
-.wxv button:disabled{opacity:.45;cursor:default}
+.wxv-tabs button{font:inherit;color:inherit;background:transparent;border:1px solid var(--line,#9aa5b1);border-radius:4px;padding:.2rem .55rem;cursor:pointer;white-space:nowrap}
+.wxv-tabs button:hover{border-color:var(--action,#2f8fd8)}
+.wxv-tabs button[aria-selected="true"]{background:var(--action,#2f8fd8);color:var(--on-action,#fff);border-color:var(--action,#2f8fd8)}
+.wxv-tabs button:disabled{opacity:.45;cursor:default}
+.wxv :is(.btn-line,.btn-plot){white-space:nowrap}
 .wxv-body{display:grid;grid-template-columns:minmax(15rem,19rem) minmax(0,1fr);min-height:0}
 .wxv-side{overflow:auto;padding:.5rem .7rem;border-right:1px solid var(--line,#c5ccd3);display:grid;gap:.3rem;align-content:start}
 .wxv-side h5{margin:.6rem 0 .1rem;font-size:.95rem}
 .wxv-f{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.1rem .5rem;align-items:center;min-width:0}
 .wxv-f>span{opacity:.9}.wxv-f>output{font-variant-numeric:tabular-nums}
 .wxv-f input[type=range]{grid-column:1/-1;width:100%}
-.wxv-f select,.wxv-f input[type=number],.wxv textarea{grid-column:1/-1;width:100%;box-sizing:border-box;background:#fff;color:#111;border:1px solid #9aa5b1;border-radius:3px;padding:.2rem .3rem;font:inherit}
-.wxv textarea{min-height:7rem;font-family:ui-monospace,monospace;font-size:.8rem}
+.wxv-f select,.wxv-f input[type=number],.wxv textarea{grid-column:1/-1;width:100%;box-sizing:border-box}
+.wxv textarea{min-height:7rem;font-family:ui-monospace,monospace}
 .wxv-c{display:flex;gap:.4rem;align-items:center}
 .wxv-row{display:flex;flex-wrap:wrap;gap:.3rem}
 .wxv-stage{position:relative;min-width:0;min-height:0;overflow:hidden}
@@ -50,7 +52,6 @@ const CSS = `
 .wxv-stage canvas[hidden],.wxv-table[hidden]{display:none}
 .wxv-table{position:absolute;inset:0;overflow:auto;padding:1rem}
 .wxv-step{position:absolute;right:.7rem;bottom:.6rem;display:flex;gap:.3rem;z-index:1}
-.wxv-step button{background:var(--sheet,#fff)}
 .wxv-table table{border-collapse:collapse;font-variant-numeric:tabular-nums}
 .wxv-table td,.wxv-table th{padding:.25rem .7rem;border-bottom:1px solid var(--line,#c5ccd3);text-align:right}
 .wxv-table th:first-child,.wxv-table td:first-child{text-align:left}
@@ -167,11 +168,11 @@ export function openViewer(host, source, settings = null) {
   const glCanvas = el('canvas', { 'data-wxv-gl': '' }), over = el('canvas', { 'data-wxv-over': '' }), flat = el('canvas', { 'data-wxv-2d': '', hidden: true });
   const tableBox = el('div', { className: 'wxv-table', 'data-wxv-table': '', hidden: true });
   const stage = el('div', { className: 'wxv-stage' }, glCanvas, over, flat, tableBox,
-    el('div', { className: 'wxv-step' }, el('button', { type: 'button', 'data-wxv-prev': '', onclick: () => stepMetric(-1) }, '‹ ' + t('wx.v.prev')), el('button', { type: 'button', 'data-wxv-next': '', onclick: () => stepMetric(1) }, t('wx.v.next') + ' ›')));
+    el('div', { className: 'wxv-step' }, el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-wxv-prev': '', onclick: () => stepMetric(-1) }, '‹ ' + t('wx.v.prev')), el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-wxv-next': '', onclick: () => stepMetric(1) }, t('wx.v.next') + ' ›')));
   const side = el('div', { className: 'wxv-side' }), foot = el('div', { className: 'wxv-foot', role: 'status' }), title = el('h3', {});
   const tabs = el('div', { className: 'wxv-tabs', role: 'tablist' });
   const wrap = el('div', { className: 'wxv', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('wx.v.title'), tabindex: '-1', 'data-wx-viewer': '' },
-    el('div', { className: 'wxv-head' }, title, tabs, el('button', { type: 'button', 'data-wxv-close': '', onclick: () => close() }, t('wx.v.close'))),
+    el('div', { className: 'wxv-head' }, title, tabs, el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-wxv-close': '', onclick: () => close() }, t('wx.v.close'))),
     el('div', { className: 'wxv-body' }, side, stage), foot);
   const focusBack = document.activeElement;
   document.body.append(wrap);
@@ -718,7 +719,7 @@ export function openViewer(host, source, settings = null) {
     live.push(() => { if (document.activeElement !== inp) inp.value = Number(get().toFixed(3)); inp.disabled = !!off(); });
     return el('label', { className: 'wxv-f' }, el('span', {}, t('wx.v.f.' + key)), inp);
   }
-  const btn = (key, fn, attrs = {}) => el('button', { type: 'button', 'data-wxv-btn': key, onclick: fn, ...attrs }, t('wx.v.b.' + key));
+  const btn = (key, fn, attrs = {}) => el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-wxv-btn': key, onclick: fn, ...attrs }, t('wx.v.b.' + key));
   const setCut = (which, patch) => { Object.assign(S.section[which], patch, { on: true }); changed(); };
   const jsonBox = el('textarea', { 'data-wxv-json': '', spellcheck: 'false', 'aria-label': t('wx.v.h.settings') });
   const fileIn = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async (ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) applyText(await f.text()); } });

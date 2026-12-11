@@ -3,7 +3,7 @@
 /**
  * sync.mjs — copies lib/compute (0.7 Track CU: probe, pool, scheduler, BVH, the "Your machine" card) byte for byte into each app
  * that renders: modelcraft/dev/compute/ and bimcraft/dev/compute/ (and probe.js, probe-light.js, report.js only into the shell's
- * public_html/assets/js/compute/ for the light hardware report of the other six apps, 0.7 HW.2), and writes the compute.* words of tools/compute/lang.mjs
+ * public_html/assets/scripts/compute/ for the light hardware report of the other six apps, 0.7 HW.2), and writes the compute.* words of tools/compute/lang.mjs
  * into both apps' lang/en.json and lang/es-MX.json. Run it after every change to lib/compute (nobody edits a copy);
  * bin/test-compute.mjs fails while a copy differs. Same shape as tools/frame/sync.mjs; every .js/.css/.wasm/.wgsl file under
  * lib/compute is copied, sub-folders included, so a new module needs no edit here. Keep lib/compute flat: AppBuilds' import
@@ -25,7 +25,7 @@ export const TARGETS = {
   bimcraft: path.join(APPS, 'bimcraft/dev/compute'),
   partcraft: path.join(APPS, 'partcraft/dev/compute'),   // ORS4.21: the shared renderer's home in PartCraft
   // 0.7 HW.2: the shell's light hardware report for the six apps without the compute engine (assets/js/app-hardware.js)
-  shell: path.join(ROOT, 'public_html/assets/js/compute'),
+  shell: path.join(ROOT, 'public_html/assets/scripts/compute'),
 };
 /** Targets that take only some files (and no compute.* words: the shell speaks its own lang files). */
 export const ONLY = { shell: ['probe.js', 'probe-light.js', 'report.js'] };

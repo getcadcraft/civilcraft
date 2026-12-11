@@ -29,6 +29,23 @@ ok(S.secondText(op, { second: 'type' }, 'mm') === 'Double hung', 'type name');
 ok(S.secondText(op, { second: 'p:CadCraft_Tags.Fire rating' }, 'mm') === '60 min', 'property value');
 ok(S.secondText({ width: 900, height: 2100 }, { second: 'p:CadCraft_Tags.Fire rating' }, 'mm') === '', 'element without the property: nothing');
 ok(S.secondText(op, { second: '' }, 'mm') === '' && S.secondText({}, { second: 'size' }, 'mm') === '', 'none / no size: nothing');
+// ---- MW.564: a formula line (the schedule's own formula language)
+const fo = { width: 900, height: 2100, sill: 0, mark: 'D1', typeName: 'Single' };
+ok(S.secondText(fo, { second: 'f:width * height' }, 'mm') === '1.89 m²', 'formula width * height: 1.89 m²');
+ok(/ft²$/.test(S.secondText(fo, { second: 'f:width * height' }, 'ftin')), 'formula in an inch project shows ft²');
+ok(S.cleanTagStyle({ door: { second: 'f:width * height' } }).door.second === 'f:width * height', 'a formula that parses is kept');
+ok(S.cleanTagStyle({ door: { second: 'f:width + width * height' } }).door.second === '', 'a length added to an area is dropped (0.13 reads the same as no line)');
+ok(S.cleanTagStyle({ door: { second: 'f:width *' } }).door.second === '' && S.cleanTagStyle({ door: { second: 'f:' + 'width+'.repeat(200) } }).door.second === '', 'unparsable and over-long formulas dropped');
+ok(S.cleanTagStyle({ door: { second: 'f:nothing * 2' } }).door.second === '', 'an unknown field is dropped');
+ok(S.formulaProblem('width + width * height')?.code === 'units' && S.formulaProblem('width + width * height').verb === 'add', 'the refusal carries the schedule reason (units / add)');
+S.clearTagProblems();
+S.setTagStyle({ door: { second: 'f:width * height' } });
+ok(S.secondText({ width: 900 }, { second: 'f:width * height' }, 'mm') === '' && S.secondText({}, { second: 'f:width * height' }, 'mm') === '', 'a missing field gives nothing');
+ok(S.secondText(fo, { second: 'f:process.exit(1)' }, 'mm') === '' && S.secondText(fo, { second: 'f:width / 0' }, 'mm') === '', 'code-like text and divide by zero give nothing, nothing runs');
+for (let i = 0; i < 5; i++) S.secondText(fo, { second: 'f:nope * 2' }, 'mm');
+ok(S.tagProblems().filter((p) => p.formula === 'nope * 2').length === 1, 'the reason is listed once per style, not once per door');
+ok(S.secondText(fo, { second: 'f:mark' }, 'mm') === 'D1' && S.secondText(fo, { second: 'f:if(sill = 0, "floor", "raised")' }, 'mm') === 'floor', 'text fields and if() work');
+S.setTagStyle(null);
 // ---- notes take the style
 const view = { bounds: { x0: 0, x1: 4000, y0: 0, y1: 2500 }, dir: [0, 1], frame: { x0: 0, x1: 4000, y0: 0, y1: 2500 }, d0: 0, d1: 5000 };
 const ctx = { kind: 'interior', dir: [0, 1], openings: [

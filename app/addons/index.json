@@ -5,6 +5,7 @@
     "site-fema-flood",
     "site-geocode-osm",
     "site-osm-buildings",
+    "site-osm-roads",
     "site-ssurgo-soil",
     "site-usgs-elevation",
     "site-fr-ban",

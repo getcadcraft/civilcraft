@@ -80,12 +80,16 @@ section('Flat ground 100, a pad at 102 (40 x 40), topsoil 0.5 ft deep on the pad
 section('The template laid on the existing ground under the pad');
 {
   const p = site('eg'), a = p.state.alignments[0];
-  // the layer is the 0.5 under the ground (100 to 99.5); the bottom surface under the pad is 99.5, so fill 0 and cut 0.5 x 1600 = 800
+  // 2026-12-09 (#2593): the layer is the 0.5 under the ground (100 to 99.5): it is STRIPPED, a cut of 0.5 x 1600 = 800, and the 2.5 high pad is built on the
+  // stripped ground, so the fill grows by the same 800 (before this date the fill under the pad read 0: the surface was capped at the stripped ground)
   const top = basis(p, 'top').volumes(CELL), bot = basis(p, 'bottom').volumes(CELL);
-  ok(near(top.fill, 2 * 1600 + (bot.fill > 0 ? top.fill - 3200 : 0), 1e-6) && bot.fill < top.fill, 'the fill to the bottom is less than to the top (' + top.fill.toFixed(0) + ' to ' + bot.fill.toFixed(0) + ')');
+  ok(near(bot.fill - top.fill, 800, 1e-6) && near(bot.cut - top.cut, 800, 1e-6) && near(bot.net, top.net, 1e-6), 'to the bottom the fill and the cut are both 800 more (the strip), the net is the same (' + top.fill.toFixed(0) + ' to ' + bot.fill.toFixed(0) + ')', { top: [top.cut, top.fill], bot: [bot.cut, bot.fill] });
+  const rowT = top.items.find((x) => x.id === 'p1'), rowB = bot.items.find((x) => x.id === 'p1');
+  ok(near(rowB.fill - rowT.fill, 800, 1e-6) && near(bot.items.reduce((s, r) => s + r.fill, 0), bot.fill, 1e-6), 'the pad\'s own row follows, and the rows add up to the total');
   const sB = basis(p, 'bottom').sections(a), sT = basis(p, 'top').sections(a);
   // the 2:1 fill slopes outside the pad (4 ft wide each side, 2 high: 4 each... 0.5 x 4 x 2 = 4 per side) are no part of the pad's layer
-  ok(sB.sections.every((s) => near(s.fill, 8, 1e-9) && near(s.cut, 0.5 * 40, 1e-9)), 'each section: the stripped topsoil is a cut of 20 (0.5 x 40), fill only the two slopes (8)', sB.sections.map((s) => [s.cut, s.fill]));
+  ok(sB.sections.every((s) => near(s.cut, 0.5 * 40, 1e-9) && near(s.fill, 2.5 * 40 + 8, 1e-9)), 'each section: the stripped topsoil is a cut of 20 (0.5 x 40), fill 2.5 x 40 + the two slopes (8) = 108', sB.sections.map((s) => [s.cut, s.fill]));
+  ok(sB.sections.every((s) => near(s.fill - s.cut, 88, 1e-9)), 'cut and fill still net to the top surface\'s 88');
   ok(sT.sections.every((s) => near(s.fill, 88, 1e-9) && near(s.cut, 0, 1e-9)), 'to the top: 88 of fill (2 x 40 + the slopes 8), no cut, as before', sT.sections.map((s) => [s.cut, s.fill]));
 }
 

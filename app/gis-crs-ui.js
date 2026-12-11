@@ -248,7 +248,7 @@ export function install(host) {
           el('section', { className: 'cv-crs-sec' }, el('h3', { className: 'cv-h3' }, t('crs.d.chosen')), chosenBox, problemBox),
           gglPanel),
         el('div', { className: 'cv-dlg-foot' },
-          !pick && current ? el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-crs-remove', dataset: { crsRemove: '' } }, t('crs.d.remove')) : null,
+          !pick && current ? el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-crs-remove', dataset: { crsRemove: '' } }, t('crs.d.remove')) : null,
           el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { close: '' } }, t('vec.cancel')),
           applyBtn)));
 

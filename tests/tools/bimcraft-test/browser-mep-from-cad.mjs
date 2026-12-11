@@ -93,7 +93,7 @@ try {
   await page.evaluate(() => window.ccAddons.loader.setEnabled('mepdraft', true));
   await page.waitForTimeout(800);
   const me = await page.evaluate(() => window.ccAddons.list().find((a) => a.id === 'mepdraft'));
-  ok(me?.state === 'active' && me.version === '0.9.3', 'added in the lab: active, version 0.9.3', JSON.stringify(me && [me.state, me.version, me.reason, me.detail]));
+  ok(me?.state === 'active' && /^0\.9\./.test(me.version), 'added in the lab: active, version 0.9.x', JSON.stringify(me && [me.state, me.version, me.reason, me.detail]));
   await page.evaluate(() => { const d = window.cadcraft.doc; d.change('CLEAR', () => { for (const e of d.all()) d.remove(e.id); }); });
   await typeAll('MEPSCALE', '50');
   const idle = await pal();
@@ -234,7 +234,7 @@ if (key) try {
   ok(pz.length === 6 && pz.every((z) => z === 350), 'pipe heights from the records (the options window stayed at 350 for all six)', JSON.stringify(pz));
   ok(plan.eq.find((e) => e.kind === 'diffuser_round').values.neck === 150, 'the diffuser\'s round neck takes the 150 of the duct that ends on it', JSON.stringify(plan.eq.find((e) => e.kind === 'diffuser_round').values));
   const sk = plan.skipped.map((x) => x.what + ' x' + x.n + ' ' + x.why).join(' | ');
-  ok(plan.skipped.every((x) => x.why === 'mep.f2d.why.sym' || x.why === 'mep.f2d.why.notjoined') && plan.skipped.filter((x) => x.why === 'mep.f2d.why.sym').reduce((n, x) => n + x.n, 0) === 3, 'nothing silently dropped: only the 3 valve symbols (2 TRV, 1 lockshield) are listed as left out (and any jog that did not lay out)', sk);
+  ok(plan.summary.valves === 3 && plan.skipped.every((x) => x.why === 'mep.f2d.why.notjoined'), 'the 3 radiator valve symbols (2 TRV, 1 lockshield) are placed on their runs, none listed as left out', sk + ' valves=' + plan.summary.valves);
   await bp.screenshot({ path: path.join(SHOTS, 'cad-01-dialog.png') });
   const n0 = await bp.evaluate(() => window.bimcraftLive.editor.changes.length);
   stage = 'build';

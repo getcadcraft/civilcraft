@@ -4,17 +4,23 @@
  * DOM-free, Apache-2.0, millimetres. See each file's header; the add-on (main.js + a host adapter) is the only thing that touches a page.
  */
 export { vcarve, polish, V_DEFAULTS } from './vcarve.js';
-export { relief, heightField, RELIEF_DEFAULTS } from './relief.js';
+export { relief, heightField, depthSamples, layerMasks, MAX_LAYERS, RELIEF_DEFAULTS } from './relief.js';
+export { pngGrey, pngGreyAsync, readPngGrey, readPng16, adler32 } from './png.js';
+export { readModel, readStl, readObj, MAX_TRIANGLES } from './model.js';
+export { modelMap, modelShade, adjustMap, viewMatrix, VIEWS, QUALITY, qualityOf } from './modelmap.js';
 export { engrave } from './engrave.js';
+export { texture, rng, PATTERNS, TEXTURE_DEFAULTS } from './texture.js';
 export { inlay, INLAY_DEFAULTS } from './inlay.js';
 export { gcode, parseGcode, cleanPost, cleanBitChange, POSTS } from './post.js';
 export { tileGrid, tileOps, tilePlan, registration, opsBounds, rowLetters } from './tiles.js';
 export { zipStore, zipRead, crc32 } from './zip.js';
 export { checkProgram } from './check.js';
 export { makeSim, cutPaths, simulate, toolHeight } from './sim.js';
+export { viewQuads, paintQuads, stepFor, exagFor, clampView, VIEW_DEFAULTS } from './view3d.js';
 export { makeField, nearest, at } from './field.js';
 export { medialAxis } from './ridge.js';
 export { contours } from './contour.js';
+export { packSettings, unpackSettings, makeRecord, markOf, cleanRecord, cleanKept, checksum, packPicture, unpackPicture, keepOrder, RECORD_MAX, PIC_LONG, PIC_KEEP } from './kept.js';
 export { simplify, flattenBulges, orderPaths, pathLength, bounds } from './geom.js';
 
 import { cleanBitChange } from './post.js';

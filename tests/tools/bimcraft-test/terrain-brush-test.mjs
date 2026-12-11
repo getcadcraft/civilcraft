@@ -1,0 +1,116 @@
+#!/usr/bin/env node
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * terrain-brush-test.mjs: MW.290 (BimCraft): the ground brush (res-terrain-brush.js): each mode by numbers on a 40 x 40 m grid (mm), fixed
+ * points and the boundary never move, densify stops at the limit and keeps the mesh whole, strokeCutFill against hand values.
+ *   node tools/bimcraft-test/terrain-brush-test.mjs
+ */
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+const APP = '/var/www/CADCRAFT/getcadcraft.com/public_html/assets/apps/bimcraft/dev';
+const B = await import(pathToFileURL(path.join(APP, 'res-terrain-brush.js')).href);
+let pass = 0, fail = 0;
+const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL ' + m); } };
+const near = (a, b, tol, m) => ok(Math.abs(a - b) <= tol, m + ' (got ' + a + ', want ' + b + ' ± ' + tol + ')');
+
+function grid(side, step, z = 0) {
+  const n = side / step + 1, pts = [], faces = [];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) pts.push({ x: i * step, y: j * step, z });
+  for (let j = 0; j + 1 < n; j++) for (let i = 0; i + 1 < n; i++) { const a = j * n + i, b = a + 1, c = a + n, d = c + 1; faces.push([a, b, d], [a, d, c]); }
+  return { pts, faces, n };
+}
+const apply = (g, ch) => { for (const c of ch) g.pts[c.i].z = c.z; };
+const idx = (g, x, y) => g.pts.findIndex((p) => p.x === x && p.y === y);
+const total = (g, after) => B.strokeCutFill(g.pts, after, g.faces);
+
+// weight
+near(B.brushWeight(0, 4000, 1), 1, 1e-12, 'weight at the middle');
+near(B.brushWeight(4000, 4000, 1), 0, 1e-12, 'weight at the rim');
+near(B.brushWeight(2000, 4000, 1), 0.5, 1e-12, 'weight halfway, full bell');
+near(B.brushWeight(1999, 4000, 0), 1, 1e-12, 'hard edge');
+
+// 1. raise 4 m, 0.5 m, at the middle of 40 x 40 m: 500 mm grid
+{
+  const g = grid(40000, 500), c = idx(g, 20000, 20000);
+  const ch = B.brushStroke(g.pts, g.faces, { mode: 'raise', at: [{ x: 20000, y: 20000 }], r: 4000, amount: 500, falloff: 1 });
+  near(ch.find((x) => x.i === c).z, 500, 1e-9, 'raise: the middle is 0.5 m up');
+  ok(ch.every((x) => Math.hypot(g.pts[x.i].x - 20000, g.pts[x.i].y - 20000) < 4000), 'raise: nothing outside the radius');
+  const after = g.pts.map((p) => p.z); for (const x of ch) after[x.i] = x.z;
+  const v = total(g, after);
+  // bell volume: amount · r² · 2π · (1/4 − 1/π²) = 0.5 · 16 · 0.93417 = 7.473 m³ (mm: ×1e9)
+  const want = 500 * 4000 * 4000 * 2 * Math.PI * (0.25 - 1 / (Math.PI * Math.PI));
+  near(v.fill / want, 1, 0.02, 'raise: fill is the bell volume (7.47 m³)');
+  near(v.cut, 0, 1e-6, 'raise: cut is 0');
+  // lower mirrors
+  const lo = B.brushStroke(g.pts, g.faces, { mode: 'lower', at: [{ x: 20000, y: 20000 }], r: 4000, amount: 500 });
+  near(lo.find((x) => x.i === c).z, -500, 1e-9, 'lower: the middle is 0.5 m down');
+  // 3. flatten the mound to 250
+  apply(g, ch);
+  const fl = B.brushStroke(g.pts, g.faces, { mode: 'flatten', at: [{ x: 20000, y: 20000 }], r: 4000, target: 250, falloff: 1 });
+  near(fl.find((x) => x.i === c).z, 250, 1e-9, 'flatten: the top is level at 0.25');
+  const fl2 = B.brushStroke(g.pts, g.faces, { mode: 'flatten', at: [{ x: 20000, y: 20000 }], r: 4000, target: 250, falloff: 0.5 });
+  ok(fl2.filter((x) => Math.hypot(g.pts[x.i].x - 20000, g.pts[x.i].y - 20000) <= 2000).every((x) => x.z === 250), 'flatten: a hard core of half the radius is exactly level');
+  // 3b. smooth lowers a spike of three raises
+  const g2 = grid(40000, 500), c2 = idx(g2, 20000, 20000);
+  for (let k = 0; k < 3; k++) apply(g2, B.brushStroke(g2.pts, g2.faces, { mode: 'raise', at: [{ x: 20000, y: 20000 }], r: 1200, amount: 500 }));
+  const peak = g2.pts[c2].z;
+  near(peak, 1500, 1e-9, 'three raises: a 1.5 m spike');
+  const sm = B.brushStroke(g2.pts, g2.faces, { mode: 'smooth', at: [{ x: 20000, y: 20000 }], r: 1200 });
+  ok(sm.find((x) => x.i === c2).z < peak - 100, 'smooth lowers the spike (' + sm.find((x) => x.i === c2).z + ')');
+  ok(sm.every((x) => x.z <= peak), 'smooth makes nothing higher than the spike');
+}
+// 4. slope between two points 10 m apart, 0 to 1 m
+{
+  const g = grid(40000, 500);
+  const ch = B.brushStroke(g.pts, g.faces, { mode: 'slope', at: [{ x: 10000, y: 20000 }, { x: 20000, y: 20000 }], r: 2000, falloff: 0, target: [0, 1000] });
+  apply(g, ch);
+  let worst = 0, n = 0;
+  for (const p of g.pts) if (p.y === 20000 && p.x >= 10000 && p.x <= 20000) { worst = Math.max(worst, Math.abs(p.z - (p.x - 10000) / 10)); n++; }
+  ok(n === 21 && worst < 1e-6, 'slope: 21 points along the line fall evenly (worst ' + worst + ')');
+  near(g.pts[idx(g, 15000, 21500)].z, 500, 1e-6, 'slope: across the width at full weight (hard falloff)');
+  near(g.pts[idx(g, 20000, 20000)].z, 1000, 1e-6, 'slope: the far end is on the line');
+  ok(g.pts[idx(g, 15000, 24000)].z === 0 && g.pts[idx(g, 8000, 20000)].z === 0, 'slope: nothing outside the strip and its ends');
+}
+// fixed points and the boundary
+{
+  const g = grid(10000, 500), fix = new Set(g.pts.map((p, i) => (p.x >= 4000 && p.x <= 6000 ? i : -1)).filter((i) => i >= 0));
+  const ch = B.brushStroke(g.pts, g.faces, { mode: 'raise', at: [{ x: 5000, y: 5000 }], r: 3000, amount: 500, fixed: fix });
+  ok(ch.length > 0 && ch.every((c) => !fix.has(c.i)), 'fixed points never move (' + ch.length + ' moved)');
+  const ch2 = B.brushStroke(g.pts, g.faces, { mode: 'raise', at: [{ x: 5000, y: 5000 }], r: 3000, amount: 500, fixed: (i, p) => p.y > 5000 });
+  ok(ch2.length > 0 && ch2.every((c) => g.pts[c.i].y <= 5000), 'fixed as a function');
+  const box = [[0, 0], [5000, 0], [5000, 10000], [0, 10000]];
+  const ch3 = B.brushStroke(g.pts, g.faces, { mode: 'raise', at: [{ x: 5000, y: 5000 }], r: 3000, amount: 500, boundary: box });
+  ok(ch3.length > 0 && ch3.every((c) => g.pts[c.i].x < 5000), 'the boundary is respected');
+}
+// densify
+{
+  const g = grid(8000, 2000);
+  const d = B.densify(g.pts, g.faces, [{ x: 4000, y: 4000 }], 1500, 600, 100000);
+  ok(d.added > 0 && !d.capped && d.points.length === g.pts.length + d.added, 'densify adds points (' + d.added + ')');
+  const area = (f, P) => Math.abs((P[f[1]].x - P[f[0]].x) * (P[f[2]].y - P[f[0]].y) - (P[f[2]].x - P[f[0]].x) * (P[f[1]].y - P[f[0]].y)) / 2;
+  near(d.faces.reduce((s, f) => s + area(f, d.points), 0), 8000 * 8000, 1, 'densify keeps the ground area whole');
+  // every interior edge is shared by exactly two triangles (no T-junction cracks)
+  const ec = new Map(); for (const f of d.faces) for (let k = 0; k < 3; k++) { const a = f[k], b = f[(k + 1) % 3], key = a < b ? a + '_' + b : b + '_' + a; ec.set(key, (ec.get(key) || 0) + 1); }
+  ok([...ec.values()].every((n) => n <= 2), 'densify: no edge has three triangles');
+  const onEdge = [...ec.entries()].filter(([, n]) => n === 1).every(([k]) => { const [a, b] = k.split('_').map(Number), P = d.points; return [P[a], P[b]].every((p) => p.x === 0 || p.y === 0 || p.x === 8000 || p.y === 8000); });
+  ok(onEdge, 'densify: open edges are only on the outline');
+  const lim = B.densify(g.pts, g.faces, [{ x: 4000, y: 4000 }], 1500, 100, g.pts.length + 20);
+  ok(lim.points.length <= g.pts.length + 20, 'densify stops at the limit (' + lim.points.length + ')');
+  ok(B.densify(g.pts, g.faces, [{ x: 4000, y: 4000 }], 1500, 100000, 1e6).added === 0, 'densify: nothing when triangles are already small');
+}
+// strokeCutFill by hand: one triangle 3000 x 2000 mm (area 3e6), corners +300, +300, +300 → 3e6 · 300 = 9e8 mm³ = 0.9 m³
+{
+  const P = [{ x: 0, y: 0, z: 0 }, { x: 3000, y: 0, z: 0 }, { x: 0, y: 2000, z: 0 }], F = [[0, 1, 2]];
+  const a = B.strokeCutFill(P, [300, 300, 300], F);
+  near(a.fill / 1e9, 0.9, 1e-9, 'cutFill: a flat slice is 0.9 m³'); near(a.cut, 0, 1e-9, 'cutFill: no cut');
+  const b = B.strokeCutFill(P, [-300, -300, -300], F);
+  near(b.cut / 1e9, 0.9, 1e-9, 'cutFill: lowering is cut');
+  // +300 at one corner only: pyramid = 3e6 · 300 / 3 = 3e8
+  near(B.strokeCutFill(P, [300, 0, 0], F).fill, 3e8, 1e-3, 'cutFill: a one-corner wedge');
+  // sign split +300, -300, 0: total is 0, cut = fill = A·300/6
+  const s = B.strokeCutFill(P, [300, -300, 0], F);
+  near(s.fill, 3e6 * 300 / 6, 1, 'cutFill: split triangle fill'); near(s.cut, 3e6 * 300 / 6, 1, 'cutFill: split triangle cut');
+  near(B.strokeCutFill(P, [300, 300, 300], F, { changed: new Set() }).fill, 0, 0, 'cutFill: only triangles that touch a changed point');
+}
+console.log('terrain-brush-test: ' + pass + ' passed, ' + fail + ' failed');
+process.exit(fail ? 1 : 0);

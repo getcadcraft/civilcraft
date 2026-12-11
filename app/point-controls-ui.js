@@ -11,6 +11,7 @@
  */
 import { t } from './i18n.js';
 import { fixed } from './units.js';
+import { targetPickButton } from './target-pick-ui.js';   // 0.13.2 #2598
 import { CONTROL_KINDS, MAX_RATES, MAX_RATE_ROWS } from './point-controls.js';
 
 export function createPointControlsUi({ el, ctx, btn, icon, label, P }) {
@@ -52,7 +53,9 @@ export function createPointControlsUi({ el, ctx, btn, icon, label, P }) {
         const num = (field, lab) => { const w = ctx.numInput(A[field] ? fixed(A[field], 3) : '0', (s) => { const x = s.trim() === '' ? 0 : Number(s); if (!Number.isFinite(x)) return false; set(q.code, (y) => { if (x) y.a[field] = x; else delete y.a[field]; }); }, { label: t(lab, { code: q.code, side: sname }), width: '4.6rem', calc: true }); w.dataset.pcNum = tag + ':' + q.code + ':' + field; return w; };
         const hz = chk(id + '-hz', A.hz, t('pc.a.hz'), (on) => set(q.code, (x) => { if (on) x.a.hz = true; else delete x.a.hz; if (!x.a.hz && !x.a.vt) delete x.a; }), { 'data-pc-hz': tag + ':' + q.code });
         const vt = chk(id + '-vt', A.vt, t('pc.a.vt'), (on) => set(q.code, (x) => { if (on) x.a.vt = true; else delete x.a.vt; if (!x.a.hz && !x.a.vt) delete x.a; }), { 'data-pc-vt': tag + ':' + q.code });
-        box.append(el('div', { className: 'cv-row' }, el('span', { className: 'cv-unit' }, t('pc.a.src')), src, hz, vt),
+        const pk = targetPickButton(ctx, { what: t('pc.a.src.pickwhat', { code: q.code, side: sname }), kinds: ['alignment', 'offset'], onPick: (hit) => set(q.code, (x) => { if (hit.from.id === a.id) delete x.a.src; else x.a.src = hit.from.id; }) });   // 0.13.2 #2598
+        if (pk) pk.dataset.pcSrcPick = tag + ':' + q.code;
+        box.append(el('div', { className: 'cv-row' }, el('span', { className: 'cv-unit' }, t('pc.a.src')), pk ? el('span', { className: 'cv-tg-pickrow' }, src, pk) : src, hz, vt),
           el('div', { className: 'cv-row' }, el('span', { className: 'cv-unit' }, t('pc.a.ho', { u: uShort() })), num('ho', 'pc.a.ho.of'), el('span', { className: 'cv-unit' }, t('pc.a.vo', { u: uShort() })), num('vo', 'pc.a.vo.of')));
       }
       // 2. super elevation control
@@ -77,7 +80,7 @@ export function createPointControlsUi({ el, ctx, btn, icon, label, P }) {
   }
 
   /** The super elevation table: one rate per marked point or lane; rows of station and cross slope (%, rise over run toward the right). */
-  function superBlock(c, edit, key) {
+  function superBlock(c, edit, key, sbox = null) {
     const out = [el('h3', { className: 'cv-h3', 'data-pc-super': key }, t('pc.sup.head')), el('p', { className: 'cv-note' }, t('pc.sup.note'))];
     const rates = c.pc?.rates || [];
     const setRate = (ri, fn) => edit(t('pc.undo.table'), (cc) => { const r = cc.pc?.rates?.[ri]; if (r) fn(r, cc); });
@@ -85,7 +88,9 @@ export function createPointControlsUi({ el, ctx, btn, icon, label, P }) {
     rates.forEach((r, ri) => {
       const nm = el('input', { type: 'text', className: 'cv-input', value: r.name || '', maxLength: 60, placeholder: r.key, 'aria-label': t('pc.sup.name.of', { key: r.key }), 'data-pc-rname': r.key });
       nm.addEventListener('change', () => setRate(ri, (x) => { const v = nm.value.trim().slice(0, 60); if (v) x.name = v; else delete x.name; }));
-      const stBox = (q, qi) => ctx.numInput(fixed(q.sta, 2), (s) => { const v = Number(s); if (!Number.isFinite(v) || s.trim() === '') return false; setRate(ri, (x) => { x.rows[qi].sta = v; x.rows.sort((p, q2) => p.sta - q2.sta); }); }, { label: t('pc.sup.sta.of', { key: r.key, n: qi + 1 }), width: '6rem', station: true });
+      const stBox = (q, qi) => (sbox   // 0.13.2 #2564: the shared station box (10+00 or 1000, and Pick); a caller without one keeps the plain box
+        ? sbox(q.sta, t('pc.sup.sta.of', { key: r.key, n: qi + 1 }), (v) => { if (v === null) return false; setRate(ri, (x) => { x.rows[qi].sta = v; x.rows.sort((p, q2) => p.sta - q2.sta); }); }, { width: '8rem' })
+        : ctx.numInput(fixed(q.sta, 2), (s) => { const v = Number(s); if (!Number.isFinite(v) || s.trim() === '') return false; setRate(ri, (x) => { x.rows[qi].sta = v; x.rows.sort((p, q2) => p.sta - q2.sta); }); }, { label: t('pc.sup.sta.of', { key: r.key, n: qi + 1 }), width: '6rem', station: true }));
       const vBox = (q, qi) => ctx.numInput(pct(q.v), (s) => { const v = Number(s) / 100; if (!Number.isFinite(v) || s.trim() === '' || Math.abs(v) > 1) return false; setRate(ri, (x) => { x.rows[qi].v = v; }); }, { label: t('pc.sup.v.of', { key: r.key, n: qi + 1 }), width: '5rem' });
       out.push(el('div', { className: 'cv-pc-rate', 'data-pc-rate-box': r.key },
         el('div', { className: 'cv-row' }, el('strong', {}, r.key), ' ', nm,

@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const PUB = path.join(REPO, 'public_html');
 export const manifestOf = (slug) => JSON.parse(fs.readFileSync(path.join(PUB, 'assets/apps', slug, 'dev/manifest.json'), 'utf8'));
-export const BUILTIN = fs.readdirSync(path.join(PUB, 'assets/workspaces')).filter((f) => f.endsWith('.ccworkspace.json')).map((f) => f.replace('.ccworkspace.json', ''));
+export const BUILTIN = fs.readdirSync(path.join(PUB, 'assets/layouts')).filter((f) => f.endsWith('.ccworkspace.json')).map((f) => f.replace('.ccworkspace.json', ''));
 /** The built-in layouts an app's dev build lists, in its own order. */
 export const layoutsOf = (slug) => { const w = manifestOf(slug).workspaces; return (Array.isArray(w) ? w : w?.layouts || []).filter((x) => BUILTIN.includes(x)); };
 

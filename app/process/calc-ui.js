@@ -23,8 +23,8 @@ export function mountCalc(el, { t, publish = () => {}, download = null, calc = C
     sel.append(og);
   }
   sel.value = calc.list()[0].id;
-  const ta = mk('textarea', 'form-control'); ta.setAttribute('data-calc-input', ''); ta.rows = 10; ta.spellcheck = false; ta.setAttribute('aria-label', t('calc.input'));
-  ta.style.cssText = 'font-family:monospace;font-size:0.75rem;width:100%;margin:0.375rem 0';
+  const ta = mk('textarea', 'form-control field-cc'); ta.setAttribute('data-calc-input', ''); ta.rows = 10; ta.spellcheck = false; ta.setAttribute('aria-label', t('calc.input'));
+  ta.style.cssText = 'font-family:monospace;width:100%;margin:0.375rem 0';
   const pickSel = mk('select', 'select-cc'); pickSel.setAttribute('data-calc-option', ''); pickSel.setAttribute('aria-label', t('calc.option')); pickSel.hidden = true;   // a calculator with a list to choose from (CH.10 fittings)
   let pickOpts = [];
   async function loadPicker() {
@@ -39,7 +39,7 @@ export function mountCalc(el, { t, publish = () => {}, download = null, calc = C
     ta.value = JSON.stringify({ ...cur, ...o.set }, null, 1); saved[sel.value] = ta.value; run().catch((e) => out.replaceChildren(mk('p', 'text-danger', String(e && e.message || e))));
   });
   const bar = mk('div'); bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:0.25rem';
-  const btn = (key, a, b2) => { const fn = typeof a === 'function' ? a : b2, b = mk('button', 'btn-line btn-sm-cc', typeof a === 'function' ? t(key) : a); b.type = 'button'; b.setAttribute('data-calc', key); b.style.cssText = 'font-size:0.8125rem;padding:0.125rem 0.5rem'; b.addEventListener('click', fn); bar.append(b); return b; };   // btn(key, onClick) takes its label from the words; btn(key, label, onClick) brings its own
+  const btn = (key, a, b2) => { const fn = typeof a === 'function' ? a : b2, b = mk('button', 'btn-line btn-xs-cc', typeof a === 'function' ? t(key) : a); b.type = 'button'; b.setAttribute('data-calc', key); b.addEventListener('click', fn); bar.append(b); return b; };   // btn(key, onClick) takes its label from the words; btn(key, label, onClick) brings its own
   const out = mk('div'); out.setAttribute('data-calc-out', ''); out.setAttribute('aria-live', 'polite');
   const sketchBox = mk('div'); sketchBox.setAttribute('data-calc-sketch', ''); sketchBox.hidden = true; sketchBox.style.cssText = 'margin:0.375rem 0';    // the structure editor (CH.24), mounted the first time the Structure calculator is picked
   let last = null, sketchApi = null;

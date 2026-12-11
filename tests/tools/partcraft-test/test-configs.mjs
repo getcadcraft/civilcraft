@@ -160,6 +160,26 @@ export async function runConfigTests({ ok, section }) {
     j.configs.rows[1].off = ['nope'];
     ok(P.readPart(JSON.stringify(j)).configs.rows[1].off === undefined, 'nothing left after dropping unknown ids: the row has no "off"');
   }
+
+  section('configurations and rules (0.14 MW.145): saving, applying and importing rows are judged (config-rules.js)');
+  {
+    const CR = await import(DEV + 'config-rules.js');
+    const PR = await import(DEV + 'params.js');
+    const { part } = make();
+    part.rules = [{ id: 'r1', when: 'w > 150 and d < 5', then: 'refuse', message: 'Too thin for that width' }];
+    part.configs = CF.saveRow(null, { name: 'Wide', values: { w: 200, d: 10 } });
+    const judge = (values, strict = true) => {
+      const trial = PR.cloneParams(part.params);
+      CF.applyRow(trial, { name: 'x', values });
+      return CR.settle({ rules: part.rules, was: part.params, params: trial, features: part.features, strict });
+    };
+    ok(judge(part.configs.rows[0].values).ok, 'a row the rules allow is applied');
+    ok(!judge({ w: 200, d: 2 }).ok, 'values a rule refuses are neither applied nor saved');
+    const rows = CF.rowsFromTable('name,w,d\nA,200,2\nB,100,2\n', part.params);
+    ok(same(rows.map((r) => CR.checkRow(part.rules, part.params, part.features, r).breaches.length), [1, 0]), 'design table rows are judged one by one');
+    const back = P.readPart(P.toJSON(part));
+    ok(same(back.rules, part.rules) && same(back.configs, part.configs), 'rows and rules are saved together');
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

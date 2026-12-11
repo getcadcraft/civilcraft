@@ -45,7 +45,15 @@ export function createNative(ctx) {
         const r = tgt && isJson(tgt.name) ? await host.save({ target: tgt, data: w.jsonText, name: w.jsonName, types }) : await host.saveAs({ data: w.jsonText, name: w.jsonName, types });
         if (!r.ok) { ctx.say(r.cancelled ? t('save.cancelled') : t('save.failed', { error: r.error?.message || String(r.error) })); return false; }
         if (r.target) ctx.setTarget(r.target);
-        if (stemOf(r.name) !== stem && r.target) {
+        // The header and the tab show the project's name (kept in the file). A project that still has the default name takes the name of the file its
+        // FIRST save wrote (the file then opens with that name); a name the person gave it is never replaced by a file name, and a file that was
+        // opened keeps the name it opened with.
+        let renamed = false;
+        if (!tgt && r.target && p.state.name === t('project.untitled') && stemOf(r.name) && stemOf(r.name) !== p.state.name) {
+          p.change(t('cv.undo.project.rename'), (st) => { st.name = stemOf(r.name).slice(0, 120); });
+          renamed = true;
+        }
+        if ((stemOf(r.name) !== stem || renamed) && r.target) {
           // a new name in the save dialog: the pair names each other by it, so write the JSON again with that name
           w = await writePair(p, { stem: stemOf(r.name), species: ctx.species?.() || null });
           const r2 = await host.save({ target: r.target, data: w.jsonText, name: w.jsonName, types });
@@ -73,6 +81,7 @@ export function createNative(ctx) {
     lastIfc = typeof w.ifcText === 'string' ? { name: w.ifcName, bytes: new TextEncoder().encode(w.ifcText) } : { name: w.ifcName, file: w.ifcText };   // 0.13 PERF.79: a very large file is a Blob: kept as it is, read when asked
     setWarnings([]);
     ctx.saved?.();
+    window.ccWorkspaceEngine?.refresh?.();   // the bar draws the project's name and the unsaved mark now
     ctx.say(t('ifc.pair.saved', { json: w.jsonName, ifc: w.ifcName, how }) + note);
     return true;
   }

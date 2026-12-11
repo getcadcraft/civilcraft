@@ -106,6 +106,51 @@ try {
   ok(es.length === 3 && ch && near(Math.hypot(ch.x2 - ch.x1, ch.y2 - ch.y1), Math.hypot(10, 20)), 'CHAMFER 10 × 20 by real clicks adds the bevel line', JSON.stringify(es));
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'draw-03-chamfer.png') });
 
+  console.log('\n== MW.225: POLYGON Edge and Star, RECTANG Square');
+  {
+    const sides = (q) => q.pts.map((v, i) => { const w = q.pts[(i + 1) % q.pts.length]; return Math.hypot(w.x - v.x, w.y - v.y); });
+    const same = (l, v, t = 1e-9) => l.every((x) => near(x, v, t));
+    await fresh();
+    await typeCmd('ZOOM'); await typeCmd('W'); await typeCmd('-80,-60'); await typeCmd('130,110');
+    await typeCmd('POLYGON'); await typeCmd('6');
+    await typeCmd('E');
+    ok((await history()).includes('Specify center of polygon [Edge/Star]'), 'POLYGON offers Edge and Star');
+    await clickAt(0, 0); await clickAt(50, 0);
+    let q = (await all()).at(-1);
+    const L = sides(q);
+    ok(q?.type === 'poly' && q.closed && q.pts.length === 6 && near(L[0], 50, 1) && same(L, L[0], 1e-9) && q.pts.slice(2).every((v) => v.y > q.pts[0].y + 1), 'POLYGON 6 Edge by two clicks 50 apart: a hexagon on that side, above (left of) it', JSON.stringify(q?.pts));
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'draw-mw225-edge.png') });
+    await fresh();
+    await typeCmd('POLYGON'); await typeCmd('5'); await typeCmd('S'); await typeCmd('0,0'); await typeCmd('40');
+    await typeCmd('');
+    ok((await history()).includes('Specify inner radius of star <15.2786>'), 'Star shows its default inner radius');
+    q = (await all()).at(-1);
+    ok((await all()).length === 1 && q.closed && q.pts.length === 10 && near(q.pts[0].x, 0) && near(q.pts[0].y, 40), 'POLYGON 5 Star 40, Enter: one closed polyline of 10 vertices, a tip up', JSON.stringify(q?.pts));
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'draw-mw225-star.png') });
+    await typeCmd('LIST'); await typeCmd('ALL'); await typeCmd('');
+    console.log('  LIST says: ' + (await history()).slice(-420).replace(/\s+/g, ' '));
+    await page.keyboard.press('Escape'); await page.keyboard.press('F2'); await page.keyboard.press('Escape');
+    await fresh();
+    await typeCmd('REC'); await typeCmd('S'); await clickAt(0, 0);
+    const to = await screen(60, 20); await page.mouse.move(to.x, to.y); await page.waitForTimeout(150);
+    const pv = await page.evaluate(() => { const c = window.cadcraft; return c.engine.preview(c.host.cursor)[0]; });
+    ok(pv && same(sides(pv), sides(pv)[0]) && near(sides(pv)[0], 60, 1), 'RECTANG Square: the preview stays square while the pointer is at 60,20', JSON.stringify(pv?.pts));
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'draw-mw225-square-preview.png') });
+    await clickAt(60, 20);
+    q = (await all()).at(-1);
+    ok((await all()).length === 1 && q.pts.length === 4 && same(sides(q), sides(q)[0]) && near(sides(q)[0], 60, 1), 'the click makes four equal sides', JSON.stringify(q?.pts));
+    await typeCmd('REC'); await typeCmd('S'); await clickAt(-10, 0);
+    const to2 = await screen(-40, -5); await page.mouse.move(to2.x, to2.y); await page.waitForTimeout(100);
+    await typeCmd('25');
+    q = (await all()).at(-1);
+    ok((await all()).length === 2 && same(sides(q), 25) && q.pts[2].x < q.pts[0].x, 'RECTANG Square, typed 25: a 25 square toward the pointer', JSON.stringify(q?.pts));
+    await fresh();
+    await typeCmd('(command "POLYGON" 6 "0,0" "I" 10)'); await page.waitForTimeout(500);
+    q = (await all()).at(-1);
+    ok((await all()).length === 1 && q.pts.length === 6 && near(q.pts[0].x, -5) && near(q.pts[0].y, -5 * Math.sqrt(3)) && near(q.pts[1].x, 5), '(command "POLYGON" 6 "0,0" "I" 10) draws what it drew before', JSON.stringify(q?.pts));
+    await page.keyboard.press('Escape');
+  }
+
   console.log('\n== selection: Tab cycling, Fence, Remove');
   await fresh();
   await typeCmd('L'); await typeCmd('0,0'); await typeCmd('100,0'); await typeCmd('');

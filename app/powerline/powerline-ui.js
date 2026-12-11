@@ -120,7 +120,7 @@ export function createPowerlines(ctx) {
       menuItem('pl-don-out', t('pl.tb.donout'), t('pl.tb.donout.title')),
       menuItem('pl-don-in', t('pl.tb.donin'), t('pl.tb.donin.title'))));
   more.addEventListener('toggle', () => { if (more.open) updateTools(); });
-  const plGroup = el('div', { className: 'cv-tool-group', role: 'group', 'aria-label': 'Power lines', dataset: { plGroup: '' }, hidden: true },   // i18n-ignore: the group's key
+  const plGroup = el('div', { className: 'cv-tool-group', role: 'group', 'aria-label': 'Power lines', dataset: { plGroup: '', tbKey: 'Power lines' }, hidden: true },   // i18n-ignore: the group's key
     el('span', { className: 'cv-tool-label', 'aria-hidden': 'true' }, t('pl.tb.group')),
     el('div', { className: 'cv-tool-row', dataset: { plRow: '' } },
       btn('pl-line', 'lightning-charge', t('pl.tb.line'), t('pl.tb.line.title')),
@@ -218,7 +218,7 @@ export function createPowerlines(ctx) {
     for (const g of toolbar?.querySelectorAll('.cv-tool-group') || []) {
       if (g.dataset.plGroup !== undefined) g.hidden = !on;
       else if (on && g.dataset.lsGroup !== undefined) g.hidden = !g.classList.contains('cv-ls-wsgroup');
-      else if (HIDE_IN_PL.includes(g.getAttribute('aria-label'))) g.hidden = on || root.hasAttribute('data-landscape');
+      else if (HIDE_IN_PL.includes(g.dataset.tbKey)) g.hidden = on || root.hasAttribute('data-landscape');
     }
     if (wsGroup && on) wsGroup.hidden = false;
     plSec.hidden = !on; libUi.section.hidden = !on;
@@ -413,7 +413,7 @@ export function createPowerlines(ctx) {
 
   // ---- Properties ----
   const facts = (rows) => el('div', { className: 'cv-props', 'data-pl-facts': '' }, ...rows.filter((r) => r && r[1] !== '' && r[1] != null).flatMap(([k, v]) => [el('span', { className: 'k' }, k), el('span', { className: 'v' }, String(v))]));
-  const delBtn = () => el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', onclick: () => ctx.command('delete') }, el('i', { className: 'bi bi-trash3', 'aria-hidden': 'true' }), ' ', t('fl.props.delete')));
+  const delBtn = () => el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => ctx.command('delete') }, t('fl.props.delete')));
   const textIn = (id, value, onSet, max = 120) => { const i = el('input', { type: 'text', className: 'cv-input', id, value: value || '', maxLength: max }); i.addEventListener('change', () => onSet(i.value.trim().slice(0, max))); return i; };
   const numIn = (id, value, label, ok, onSet) => ctx.numInput(value ?? '', (v) => { const n = v.trim() === '' ? null : Number(v); if (!ok(n)) return false; onSet(n); return true; }, { label, id, calc: false });
   const issueList = (list) => (list.length ? el('ul', { className: 'cv-pl-checks', 'data-pl-issues': '' }, ...list.map((x) => el('li', { className: x.sev === 'error' ? 'is-bad' : 'is-warn' }, issueText(x)))) : el('p', { className: 'cv-note' }, t('pl.p.noissues')));

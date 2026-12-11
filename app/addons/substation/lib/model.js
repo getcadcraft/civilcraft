@@ -73,11 +73,14 @@ export function roofMesh(box, cls, raise = 0.1) {
   for (let j = 0; j <= nl; j++) { const y = -l / 2 + l * j / nl; out.push({ x0: -w / 2, y0: y, z0: h, x1: w / 2, y1: y, z1: h }); }
   return out;
 }
-export function runLightning(state, hostModel) {
-  const lg = state.lightning, model = structureOf(lg, hostModel);
+/** drawn = { model, terms } (MW.278): the structure as read for the drawing, with the drawn air terminals in place of the typed list. */
+export function runLightning(state, hostModel, drawn = null) {
+  const lg = state.lightning, model = drawn ? drawn.model : structureOf(lg, hostModel);
   if (!model) return { ok: false, bad: ['structure'] };
-  const terms = terminationsOf(lg);
-  const res = L.checkStructure({ model, terminations: terms, cls: lg.cls, h: num(lg.step) || undefined });
+  const terms = drawn ? drawn.terms : terminationsOf(lg);
+  // a drawn roof is small beside the sphere: a 1 m grid unless the person typed a step or the building is too large for it
+  const h = num(lg.step) || (drawn && fineEnough(model, CLASSES[lg.cls].r) ? 1 : undefined);
+  const res = L.checkStructure({ model, terminations: terms, cls: lg.cls, h });
   if (!res.ok) return res;
   let zTop = -Infinity, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (let i = 0; i < model.positions.length; i += 3) { zTop = Math.max(zTop, model.positions[i + 2]); x0 = Math.min(x0, model.positions[i]); x1 = Math.max(x1, model.positions[i]); y0 = Math.min(y0, model.positions[i + 1]); y1 = Math.max(y1, model.positions[i + 1]); }
@@ -85,7 +88,12 @@ export function runLightning(state, hostModel) {
   const c = CLASSES[lg.cls];
   const sep = L.separation({ cls: lg.cls, n: num(lg.sep.n, 1), material: lg.sep.material, l: num(lg.sep.l, 0) });
   const rodAngles = terms.filter((s) => s.x0 === s.x1 && s.y0 === s.y1).map((s) => ({ x: s.x0, y: s.y0, h: s.z1 - s.z0, a: L.protectionAngle(lg.cls, s.z1 - s.z0) }));
-  return { ...res, class: c, bounds: [x0, y0, x1, y1], zTop, perimeter, down: L.downConductors(lg.cls, perimeter), mesh: L.meshConductors(lg.cls, x1 - x0, y1 - y0), sep, rodAngles, terms: terms.length, triangles: model.indices.length / 3 };
+  return { ...res, class: c, bounds: [x0, y0, x1, y1], zTop, perimeter, down: L.downConductors(lg.cls, perimeter), mesh: L.meshConductors(lg.cls, x1 - x0, y1 - y0), sep, rodAngles, terms: terms.length, termList: terms, drawn: !!drawn, triangles: model.indices.length / 3 };
+}
+function fineEnough(model, r) {
+  const P = model.positions, lo = [Infinity, Infinity], hi = [-Infinity, -Infinity, 0];
+  for (let i = 0; i < P.length; i += 3) { for (let k = 0; k < 2; k++) { lo[k] = Math.min(lo[k], P[i + k]); hi[k] = Math.max(hi[k], P[i + k]); } hi[2] = Math.max(hi[2], P[i + 2]); }
+  return (hi[0] - lo[0] + 2 * r + 6) * (hi[1] - lo[1] + 2 * r + 6) * (hi[2] + r + 3) <= 4e6;
 }
 export function runSeparation(lg) { return L.separation({ cls: lg.cls, n: num(lg.sep.n, 1), material: lg.sep.material, l: num(lg.sep.l, 0) }); }
 

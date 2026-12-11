@@ -25,7 +25,7 @@ function el(tag, attrs = {}, ...kids) {
 const CSS = `
 .bd-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:.5rem;font-size:.9em;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .bd-panel p{white-space:normal;margin:.2rem 0}
-.bd-panel details{border:1px solid var(--line,#7a8796);border-radius:.375rem;padding:0 .5rem .1rem}
+.bd-panel details{padding:0 0 .1rem}
 .bd-panel summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:.5rem;cursor:pointer;font-weight:600;padding:.35rem 0}
 .bd-panel summary::-webkit-details-marker{display:none}
 .bd-panel summary .bi{transition:transform .12s}
@@ -36,8 +36,6 @@ const CSS = `
 .bd-field{display:grid;gap:.1rem;min-width:0;align-content:start;margin:0}
 .bd-field>span{font-size:.85em;opacity:.85}
 .bd-wide{grid-column:1/-1}
-.bd-panel .form-control,.bd-panel .form-select{background-color:#fff;color:#111;border-color:#9aa5b1;font-size:.9em;padding:.15rem .35rem;min-height:0}
-.bd-panel .form-select{padding-right:1.6rem}
 .bd-panel textarea.form-control{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.78em;white-space:pre;resize:vertical}
 .bd-row{display:flex;flex-wrap:wrap;gap:.35rem;align-items:end;margin:.3rem 0}
 .bd-row>.bd-field{flex:1 1 6rem}
@@ -51,8 +49,6 @@ const CSS = `
 .bd-plot{width:100%;height:auto;display:block}
 .bd-sel{border:1px dashed var(--line,#7a8796);border-radius:.375rem;padding:.3rem .45rem;margin:.3rem 0}
 .bd-sel-head{display:flex;justify-content:space-between;align-items:center;gap:.4rem;font-weight:600}
-.bd-x{border:0;background:none;color:inherit;padding:0 .2rem;line-height:1;opacity:.7}
-.bd-x:hover{opacity:1;color:#b91c1c}
 `;
 const fx = (v) => short(v);   // one rounding only (4 significant digits): rounding to 5 first and then to 4 turned 0.42265 into 0.4227
 const listText = (a) => [].concat(a).map((v) => String(Number(Number(v).toPrecision(10)))).join(', ');
@@ -76,8 +72,8 @@ export function mountPanel(root, host) {
   const put = (k, v) => { try { host.storage.set(k, v); } catch { /* storage is a convenience */ } };
   const tips = [];
   const tip = (node, text) => { node.setAttribute('aria-label', text); node.setAttribute('data-bs-toggle', 'tooltip'); node.setAttribute('data-bs-title', text); try { if (globalThis.bootstrap && globalThis.bootstrap.Tooltip) tips.push(new globalThis.bootstrap.Tooltip(node)); } catch { /* a page without Bootstrap's script */ } return node; };
-  const btn = (key, onclick, attrs = {}, icon = null) => el('button', { type: 'button', className: 'btn btn-sm ' + (attrs.primary ? 'btn-primary' : 'btn-outline-secondary'), onclick, ...attrs, primary: null }, icon ? el('i', { className: 'bi ' + icon + ' me-1', 'aria-hidden': 'true' }) : null, t(key));
-  const xBtn = (key, onclick, attrs = {}) => tip(el('button', { type: 'button', className: 'bd-x', onclick, ...attrs }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' })), t(key));
+  const btn = (key, onclick, attrs = {}, icon = null) => el('button', { type: 'button', className: attrs.primary ? 'btn-plot btn-xs-cc' : 'btn-line btn-xs-cc', onclick, ...attrs, primary: null }, icon ? el('i', { className: 'bi ' + icon + ' me-1', 'aria-hidden': 'true' }) : null, t(key));
+  const xBtn = (key, onclick, attrs = {}) => tip(el('button', { type: 'button', className: 'bd-x btn-icon-cc', onclick, ...attrs }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' })), t(key));
   const field = (label, input, wide = false) => el('label', { className: 'bd-field' + (wide ? ' bd-wide' : '') }, el('span', {}, label), input);
   const input = (attrs = {}) => el('input', { type: 'text', className: 'form-control form-control-sm', spellcheck: 'false', autocomplete: 'off', ...attrs });
   const select = (attrs, options) => el('select', { className: 'form-select form-select-sm', ...attrs }, options.map(([v, label]) => el('option', { value: v }, label)));
@@ -161,7 +157,7 @@ export function mountPanel(root, host) {
     return r;
   }
   const stair = (x, y, name) => { const sx = [], sy = []; for (let i = 0; i < x.length; i++) { if (i) { sx.push(x[i]); sy.push(y[i - 1]); } sx.push(x[i]); sy.push(y[i]); } return { x: sx, y: sy, label: name }; };
-  const actionRow = el('div', { className: 'bd-row' }, (host.actions || []).map((a) => el('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary', 'data-bd-act': a.id, onclick: async () => { try { say(await a.run(d, label)); } catch (err) { say(String((err && err.message) || err), true); } } }, a.label)));
+  const actionRow = el('div', { className: 'bd-row' }, (host.actions || []).map((a) => el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-bd-act': a.id, onclick: async () => { try { say(await a.run(d, label)); } catch (err) { say(String((err && err.message) || err), true); } } }, a.label)));
   const secDiagram = fold('diagram', true,
     el('div', { className: 'bd-row' }, field(t('blockdiagram.example.label'), exSel), btn('blockdiagram.example.load', () => { loadExample(exSel.value); }, { 'data-bd-act': 'load-example' })),
     canvasHost, hint, selBox,

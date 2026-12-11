@@ -36,8 +36,8 @@ function ask({ file, format, choices, suggest }) {
   const next = prev.then(() => new Promise((done) => {
     const ids = (Array.isArray(choices) && choices.length ? choices : CHOICES).filter(isUnit);
     const select = el('select', { className: 'form-select form-select-sm', id: 'cc-iu-unit', 'data-iu-unit': '' }, ids.map((id) => el('option', { value: id, selected: id === suggest }, unitName(id))));
-    const okBtn = el('button', { type: 'submit', className: 'btn btn-primary btn-sm', value: 'ok', 'data-iu-ok': '' }, T('shell.iu.use'));
-    const cancel = el('button', { type: 'button', className: 'btn btn-outline-secondary btn-sm', 'data-iu-cancel': '' }, T('shell.iu.cancel'));
+    const okBtn = el('button', { type: 'submit', className: 'btn-plot btn-sm-cc', value: 'ok', 'data-iu-ok': '' }, T('shell.iu.use'));
+    const cancel = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-iu-cancel': '' }, T('shell.iu.cancel'));
     const form = el('form', { method: 'dialog', className: 'cc-iu-form' },
       el('h2', { className: 'cc-iu-title', id: 'cc-iu-title' }, T('shell.iu.title', { file: nameOf(file) || T('shell.iu.thisfile') })),
       el('p', { className: 'cc-iu-text' }, T('shell.iu.text', { format: format || T('shell.iu.file') })),
@@ -79,7 +79,7 @@ const api = { resolve, recall: (file) => recall(store(), file), remember: (file,
 window.ccImportUnits = api;
 
 const style = el('style', {}, '.cc-iu-dialog { width: min(30rem, calc(100vw - 2rem)); padding: 1rem 1.25rem; border: 1px solid var(--line, #c9ced6); border-radius: var(--radius, .375rem); background: var(--sheet, #fff); color: var(--ink, #1d2733); }' +
-  ' .cc-iu-dialog::backdrop { background: rgba(0, 0, 0, .35); } .cc-iu-title { margin: 0 0 .5rem; font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere; } .cc-iu-text, .cc-iu-note { margin: 0 0 .75rem; font-size: .875rem; }' +
+  ' .cc-iu-title { margin: 0 0 .5rem; font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere; } .cc-iu-text, .cc-iu-note { margin: 0 0 .75rem; font-size: .875rem; }' +
   ' .cc-iu-note { color: var(--ink-2, #5b6573); } .cc-iu-label { display: block; margin-bottom: .25rem; font-size: .875rem; font-weight: 600; } .cc-iu-form select { margin-bottom: .75rem; } .cc-iu-actions { display: flex; justify-content: flex-end; gap: .5rem; }');
 (document.head || document.documentElement).append(style);
 

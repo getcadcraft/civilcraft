@@ -6,7 +6,7 @@
  * Licence Ouverte / Open Licence (record IGNF_RGE-ALTI): credit the source.
  */
 export const SOURCE = {
-  id: 'fr-rgealti', name: 'RGE ALTI ground elevation (IGN)', licence: 'IGN, RGE ALTI – License Ouverte / Open License (Etalab) – cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_RGE-ALTI', where: 'https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_RGE-ALTI', kinds: ['elevation'], needs: 'point',
+  id: 'fr-rgealti', name: 'RGE ALTI ground elevation (IGN)', licence: 'IGN, RGE ALTI – Licence Ouverte / Open License (Etalab) – cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_RGE-ALTI', where: 'https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_RGE-ALTI', kinds: ['elevation'], needs: 'point',
   request: ({ lat, lon }) => ({ url: 'https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json?lon=' + lon.toFixed(6) + '&lat=' + lat.toFixed(6) + '&resource=ign_rge_alti_wld&zonly=false' }),
   parse(text) {
     const j = JSON.parse(text), e = j && Array.isArray(j.elevations) ? j.elevations[0] : null;

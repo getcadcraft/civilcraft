@@ -66,7 +66,7 @@ export async function openLab({ tag, units = 'mm', settings = null, viewport = {
     await settled();
   }
   const done = () => {
-    const real = problems.filter((p) => !/favicon|ERR_ABORTED|net::ERR_FAILED.*hardware/.test(p));
+    const real = problems.filter((p) => !/favicon|ERR_ABORTED|net::ERR_FAILED.*hardware|status of 429.*api\/v1\/hardware/.test(p));
     ok(!real.length, 'no console errors' + (real.length ? ': ' + real.slice(0, 4).join(' | ') : ''));
     console.log(`\n${pass} passed, ${fail} failed`);
     return fail ? 1 : 0;

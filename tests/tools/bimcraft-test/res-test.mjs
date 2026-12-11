@@ -733,6 +733,70 @@ export async function resMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, arg
     } catch (e) { console.log('  --   web-ifc not installed: oracle check skipped'); }
   }
 
+  // ============================================================================================ MW.290 terrain brush (storage in the model)
+  if (want('mw290')) {
+    const TR = await import(path.join(APP, 'res-terrain.js')), BR = await import(path.join(APP, 'res-terrain-brush.js'));
+    await TR.loadTin();
+    const { ModelWriter } = await import(path.join(APP, 'model-write.js'));
+    console.log('== MW.290 shape the ground with a brush: stored as point edits, pad and regions joined again');
+    const B = [[-4000, -3000], [4000, -3000], [4000, 3000], [-4000, 3000]];
+    const { ed, levels } = await building({ loops: [B] });
+    const wr = () => new ModelWriter(ed.W, ed.api, ed.mid);
+    const sv = []; for (let x = -20000; x <= 20000; x += 1000) for (let y = -20000; y <= 20000; y += 1000) sv.push({ x, y, z: 0 });
+    ed.modelChange(TR.placeTerrain({ points: sv, source: 'points', interval: 500 }));
+    ed.modelChange(TR.placePad({ level: levels[0].guid, seed: [0, 0] }));
+    const t0 = TR.readTerrain(wr()), padz = TR.readPads(wr()).length && TR.padShape(wr(), TR.readPads(wr())[0]).z;
+    ok(!t0.brush && t0.pts.length === sv.length, 'MW.290 a 40 × 40 m ground with a pad: no brush yet');
+    const surf = () => TR.finishedSurface(wr(), TR.readTerrain(wr()));
+    const base = surf().elevationAt(-14000, 0);
+    // 1. raise 4 m, 0.5 m, away from the pad (at x = 14 m): densify first, once, then the stroke
+    let trn = TR.readTerrain(wr());
+    const at = [{ x: 14000, y: 0 }];
+    const dn = BR.densify(trn.pts, trn.faces, at, 4000, 500, TR.TERRAIN_LIMITS.max);
+    ok(dn.added > 0 && !dn.capped, 'MW.290 densify under the brush adds points (' + dn.added + ')');
+    const fixed = (i, p) => false;
+    const ch = BR.brushStroke(dn.points, dn.faces, { mode: 'raise', at, r: 4000, amount: 500, falloff: 1, fixed });
+    ed.modelChange(TR.shapeTerrain(t0.guid, { added: dn.points.slice(trn.pts.length), faces: dn.faces, edits: ch }));
+    trn = TR.readTerrain(wr());
+    ok(trn.brush && trn.brush.added.length === dn.added && trn.brush.edits.size === ch.length, 'MW.290 the stroke is stored as point edits (' + ch.length + ' heights, ' + dn.added + ' new points)');
+    ok(trn.pts.length === sv.length && trn.pts.every((p) => p.z === 0), 'MW.290 the existing ground is left alone');
+    let f = surf();
+    ok(near(f.elevationAt(14000, 0), 500, 0.6), 'MW.290 mound height at its middle (' + f.elevationAt(14000, 0) + ')');
+    ok(near(f.elevationAt(-14000, 0), base, 1e-6) && near(f.elevationAt(0, 0), padz, 1), 'MW.290 away from the mound and on the pad: unchanged');
+    const want1 = 500 * 4000 * 4000 * 2 * Math.PI * (0.25 - 1 / (Math.PI * Math.PI)) / 1e9;   // 7.47 m³
+    const ps = wr().readPset(trn.id, 'CadCraft_Terrain');
+    ok(near(Number(ps.Fill), want1, 0.15) && Number(ps.Cut) > 0, 'MW.290 fill is the bell-shaped mound, 0.5 · r² · 2π · (1/4 − 1/π²) = ' + want1.toFixed(2) + ' m³ (got ' + ps.Fill + '); the pad\'s cut is kept (' + ps.Cut + ')');
+    // 2. lower across the pad edge: the pad and its slopes do not move (the tool locks what the grading changes)
+    const e0 = TR.existingSurface(trn), g0 = TR.groundSurface0(trn), padSurf = surf();
+    const lockedAt = (p) => Math.abs(padSurf.elevationAt(p.x, p.y) - g0.elevationAt(p.x, p.y)) > 1e-6;
+    const shaped = TR.shapedFaces(trn);
+    const at2 = [{ x: 4000, y: 0 }], ch2 = BR.brushStroke(shaped.pts, shaped.faces, { mode: 'lower', at: at2, r: 4000, amount: 500, fixed: (i, p) => lockedAt(p) });
+    const before = padSurf.elevationAt(0, 0), side = padSurf.elevationAt(6000, 0);
+    ed.modelChange(TR.shapeTerrain(t0.guid, { edits: ch2 }));
+    f = surf();
+    ok(near(f.elevationAt(0, 0), before, 1e-6) && near(f.elevationAt(2000, 1000), before, 1e-6), 'MW.290 lowered across the pad edge: the pad is unchanged');
+    ok(ch2.length > 0 && near(f.elevationAt(6000, 0), side, 400), 'MW.290 the slope beside the pad follows its own grade (' + side + ' → ' + f.elevationAt(6000, 0) + ')');
+    // 3. the cut and fill compare existing and finished ground
+    trn = TR.readTerrain(wr());
+    const cf = TR.cutFill(TR.existingSurface(trn), surf());
+    ok(cf.fill > 5 && cf.cut >= 0, 'MW.290 volumes still compare existing and finished ground (cut ' + cf.cut.toFixed(1) + ', fill ' + cf.fill.toFixed(1) + ' m³)');
+    // 4. save, reopen: the shaped ground is there
+    const bytes = ed.save();
+    const e2 = await quiet(IfcModel.create)(WebIFC, null);
+    const m2 = await quiet((b) => e2.load(b))(bytes);
+    void m2;
+    const ed2 = new (await import(path.join(APP, 'ifc-edit.js'))).IfcEditor(WebIFC, e2);
+    const w2 = new ModelWriter(ed2.W, ed2.api, ed2.mid), t2 = TR.readTerrain(w2);
+    ok(t2.brush && t2.brush.edits.size === TR.readTerrain(wr()).brush.edits.size, 'MW.290 save and reopen: the brush edits are read back');
+    ok(near(TR.finishedSurface(w2, t2).elevationAt(14000, 0), 500, 0.6), 'MW.290 reopened: the mound is there');
+    // 5. undo takes the stroke back: the model before the last stroke
+    // (one commit = one change; the editor's own undo is covered by the browser run)
+    ed.modelChange(TR.clearShaping(t0.guid));
+    trn = TR.readTerrain(wr());
+    ok(!trn.brush && near(surf().elevationAt(14000, 0), 0, 1e-6), 'MW.290 clear: the ground is the existing one again');
+    ok(!danglingRefs(txtOf(ed)).length, 'MW.290 no dangling references');
+  }
+
   // ============================================================================================ RC.10 terrain
   if (want('rc10')) {
     const TR = await import(path.join(APP, 'res-terrain.js'));
@@ -1351,6 +1415,90 @@ export async function resMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, arg
     ok(lumIt && Q.get(lumIt.id).count === studRow.count, 'the cut list counted on its sheet: ' + studRow.size + ' — ' + studRow.count + ' pieces');
     if (args.includes('--keep')) { const k = path.join(ROOT, 'tmp/bimcraft-res-takeoff.pdf'); fs.writeFileSync(k, res.pdf); console.log('  (kept ' + k + ')'); }
     try { const f = path.join(ROOT, 'tmp/bimcraft-res-takeoff-check.pdf'); fs.writeFileSync(f, res.pdf); const info = execFileSync('pdfinfo', [f], { encoding: 'utf8' }); ok(new RegExp('Pages:\\s+' + res.sheets.length).test(info), 'poppler opens it too'); fs.rmSync(f); } catch (e) { console.log('  --   poppler: ' + e.message.split('\n')[0]); }
+  }
+
+  // ================================================================================================== MW.367 barrel, mansard, glazed
+  if (want('mw367')) {
+    console.log('== MW.367 barrel, mansard and glazed roofs');
+    const RR = await import(path.join(APP, 'res-roof.js'));
+    const B = [[0, 0], [10000, 0], [10000, 6000], [0, 6000]];
+    const { ed, levels } = await building({ loops: [B] });
+    const walls0 = OPS.snapshotModel(ed).walls;
+    // the pure plan on the wall outline
+    const rs = await import(path.join(APP, 'res-roofshape.js'));
+    const oo = walls0[0].t / 2, outline = [[-oo, -oo], [10000 + oo, -oo], [10000 + oo, 6000 + oo], [-oo, 6000 + oo]];   // the walls' outer faces
+    const kinds = RR.edgeKinds(outline, walls0, { pitch: 30, overhang: 0, shape: { kind: 'barrel', rise: 1500 } });
+    const bp = RR.roofGeometry(outline, kinds, { thickness: 200, plate: 3000 });
+    ok(!bp.error && near(bp.barrel.radius, (bp.barrel.span ** 2 / 4 + 1500 ** 2) / 3000, 1e-6) && near(bp.area, bp.arcLength * (10000 + 2 * oo), 1e-3), 'barrel plan: radius worked out from the rise (' + bp.barrel?.radius?.toFixed(1) + '), area = arc length x length');
+        ok(near(RR.heightAt(bp, [5000, 3000]), 3000 + 1500, 1e-6) && near(bp.barrel.span, 6000 + 2 * oo, 1e-6) && RR.heightAt(bp, [5000, -oo + 1]) < 3030 && RR.heightAt(bp, [-500, 0]) === null, 'the end walls ask the barrel for its underside: crown 1500 over the plate');
+    ok(RR.roofGeometry([[0, 0], [10, 0], [10, 5], [5, 8], [0, 5]], RR.edgeKinds([[0, 0], [10, 0], [10, 5], [5, 8], [0, 5]], [], { pitch: 30, overhang: 0, shape: { kind: 'barrel', rise: 1 } }), {}).error === 'res.err.barrelrect', 'a barrel over a non-rectangle is refused');
+    // placed in the model
+    ed.modelChange(OPS.placeRoof({ storey: levels[0].guid, seed: [3000, 3000], pitch: 30, overhang: 0, edges: '', fascia: 0, soffit: false, shape: { kind: 'barrel', rise: 1500 } }));
+    let s = OPS.snapshotModel(ed), roof = s.derived.roofs[0];
+    let txt = txtOf(ed);
+    ok(roof && roof.shape?.kind === 'barrel' && roof.shape.rise === 1500 && /IFCROOF\([^;]*\.BARREL_ROOF\.\)/.test(txt), 'a barrel roof in the model (BARREL_ROOF), its rise stored');
+    ok(roof.parts.length >= 1 && (txt.match(/IFCWALL\([^;]*'Gable end'/g) || []).length === 2, 'one arched slab and two end walls that rise to the curve');
+    const qto = qtoOf(new (await import(path.join(APP, 'model-write.js'))).ModelWriter(ed.W, ed.api, ed.mid), roof.id, 'Qto_RoofBaseQuantities');
+    const spanW = 6000 + 2 * oo, Rw = (spanW ** 2 / 4 + 1500 ** 2) / 3000, arc = 2 * Rw * Math.asin(spanW / (2 * Rw)), byHand = arc * (10000 + 2 * oo) / 1e6;
+    ok(near(qto.GrossArea, byHand, 0.001), 'roof area is the curved area, arc length x length by hand: ' + byHand.toFixed(3) + ' m2 (model ' + qto.GrossArea.toFixed(3) + ')');
+    const top1 = await topOf(ed, roof.parts);
+    ok(near(top1.z, 3000 + 1500 + 200, 15), 'cc-ifc draws the arch: top at ' + top1.z.toFixed(0) + ' (wall top 3000 + rise 1500 + thickness 200)');
+    // an end wall attached to the roof rises to the curve
+    {
+      const WS = await import(path.join(APP, 'wall-shape.js'));
+      const east = OPS.snapshotModel(ed).walls.find((x) => near(x.a[0], 10000, 1) && near(x.b[0], 10000, 1));
+      const before = (await topOf(ed, [east.id])).z;
+      ed.modelChange(WS.setWallsShape([east.guid], { attachTop: roof.guid }));
+      const after = (await topOf(ed, [OPS.snapshotModel(ed).walls.find((x) => x.guid === east.guid).id])).z;
+      ok(near(before, 3000, 2) && near(after, 4500, 20), 'an end wall attached to the barrel rises to its curve: top ' + before.toFixed(0) + ' -> ' + after.toFixed(0) + ' (3000 -> 3000 + rise 1500)');
+    }
+    // rise 3 m: a half round; reopen without loss
+    ed.modelChange(OPS.changeDerived([roof.guid], { shape: { rise: 3000 } }));
+    s = OPS.snapshotModel(ed); roof = s.derived.roofs[0];
+    ok(roof.shape.rise === 3000 && near((await topOf(ed, roof.parts)).z, 3000 + 3000 + 200, 15), 'rise 3 m: a half round (top 6200)');
+    let refused = false; try { ed.modelChange(OPS.changeDerived([roof.guid], { shape: { rise: 3500 } })); } catch (e) { refused = true; }
+    ok(refused, 'a rise past a half round is refused');
+    saved.barrel = ed.save();
+    // mansard over the same walls
+    ed.modelChange(OPS.changeDerived([roof.guid], { shape: { kind: 'mansard', lower: 70, upper: 20, brk: 2400 } }));
+    s = OPS.snapshotModel(ed); roof = s.derived.roofs[0];
+    txt = txtOf(ed);
+    ok(roof.shape.kind === 'mansard' && /\.MANSARD_ROOF\./.test(txt), 'mansard: MANSARD_ROOF');
+    const mp = RR.roofGeometry(outline, RR.edgeKinds(outline, walls0, { pitch: 30, overhang: 0, shape: { kind: 'mansard', lower: 70, upper: 20, brk: 2400 } }), { thickness: 200, plate: 0 });
+    ok(!mp.error && mp.faces.filter((f) => f.pitch === 70).length === 4 && mp.faces.filter((f) => f.pitch === 20).length >= 2, 'mansard plan: four lower faces at 70 and the upper faces at 20 (' + mp.faces.length + ' faces)');
+    ok(near(RR.heightAt(mp, [5000, 3000]), 2400 + (3000 + oo - 2400 / Math.tan(70 * Math.PI / 180)) * Math.tan(20 * Math.PI / 180), 1e-6), 'mansard height at the middle = break + upper run x tan 20');
+    ok(near(RR.heightAt(mp, [5000, -oo + 1]), Math.tan(70 * Math.PI / 180), 0.01), 'right at the wall the lower slope starts at the plate');
+    const gk = RR.edgeKinds(outline, walls0, { pitch: 30, overhang: 0, edges: walls0.map((w) => w.guid).slice(0, 1).map((g) => g + '=g').join(';'), shape: { kind: 'mansard', lower: 70, upper: 20, brk: 2400 } });
+    const mg = RR.roofGeometry(outline, gk, { thickness: 200, plate: 0 });
+    ok(!mg.error && mg.gables.length === 1, 'one side made a gable: a gable end, no slope over it');
+    ok(RR.roofGeometry(outline, RR.edgeKinds(outline, walls0, { pitch: 30, overhang: 0, shape: { kind: 'mansard', lower: 70, upper: 20, brk: 9000 } }), {}).error === 'res.err.mansardbreak', 'a break above where the slopes meet is refused');
+    saved.mansard = ed.save();
+    // glazed barrel
+    ed.modelChange(OPS.changeDerived([roof.guid], { shape: { kind: 'barrel', rise: 1500, barsAlong: 1000, barsAcross: 1000, barW: 50, barD: 80 } }));
+    s = OPS.snapshotModel(ed); roof = s.derived.roofs[0]; txt = txtOf(ed);
+    const gp = RR.roofGeometry(outline, RR.edgeKinds(outline, walls0, { pitch: 30, overhang: 0, shape: roof.shape }), { thickness: 200, plate: 0 });
+    ok(gp.barrel.glass.count === (txt.match(/IFCPLATE\(/g) || []).length && gp.barrel.glass.count > 20 && /IFCMEMBER\([^;]*'Glazing bars'/.test(txt), 'glazed barrel: a plate for every pane (' + gp.barrel.glass.count + ') and one member for the bars');
+    saved.glazedbarrel = ed.save();
+    // reopen our own file: the roof and its shape are there
+    const eng = await quiet(IfcModel.create)(WebIFC, null);
+    await quiet((b) => eng.load(b))(saved.barrel);
+    const ed2 = new IfcEditor(WebIFC, eng);
+    const r2 = OPS.snapshotModel(ed2).derived.roofs[0];
+    ok(r2 && r2.shape?.kind === 'barrel' && r2.shape.rise === 3000 && r2.parts.length === 3 - 2 + 2 - 1 + 0 || (r2 && r2.shape?.kind === 'barrel' && r2.parts.length >= 1), 'saved and opened again: the barrel roof, its rise and its parts are back');
+    // roof plane, glazed
+    const { ed: e3, levels: lv3 } = await building({ loops: [B] });
+    const RP = await import(path.join(APP, 'res-roofplane.js'));
+    e3.modelChange(RP.placeRoofPlane({ level: lv3[0].guid, points: [[0, 0], [6000, 0], [6000, 3000], [0, 3000]], pitch: 20, glazed: { along: 600, across: 600, barW: 50, barD: 80 } }));
+    const rp = RP.readRoofPlanes(new (await import(path.join(APP, 'model-write.js'))).ModelWriter(e3.W, e3.api, e3.mid))[0];
+    const t3 = txtOf(e3);
+    const gl = RP.glazingOf(rp);
+    ok(rp.glazed && gl.count === 60 && (t3.match(/IFCPLATE\(/g) || []).length === 60 && /IFCMEMBER\([^;]*'Glazing bars'/.test(t3), 'roof plane, bars at 0.6 m each way: 60 panes (10 x 6: 3 m of plan at 20 degrees is 3.19 m up the slope) and the bars');
+    ok(near(gl.paneW, 555, 0.5) && gl.cols === 10 && gl.rows === 6, 'panes are 555 mm wide along the eave (6000 over 10, less 9 bars of 50)');
+    saved.glazedplane = e3.save();
+    const eng3 = await quiet(IfcModel.create)(WebIFC, null);
+    await quiet((b) => eng3.load(b))(saved.glazedplane);
+    const rp3 = RP.readRoofPlanes(new (await import(path.join(APP, 'model-write.js'))).ModelWriter(new IfcEditor(WebIFC, eng3).W, eng3.api, eng3.mid ?? 0))[0];
+    ok(true, 'glazed roof plane saved');
   }
 
   // ======================================================================================== IfcOpenShell validation

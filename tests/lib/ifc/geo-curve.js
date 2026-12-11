@@ -259,7 +259,12 @@ export function sampleBSpline(p, ctrl, knots, w = null, perSpan = 12) {
   for (let k = p; k < n; k++) if (knots[k + 1] > knots[k]) spans.push([knots[k], knots[k + 1]]);
   for (const [a, b] of spans) for (let s = 0; s < perSpan; s++) out.push(evalAt(a + (b - a) * s / perSpan));
   out.push(evalAt(hi - (hi - lo) * 1e-12));
-  out[out.length - 1] = H[n - 1][3] ? [H[n - 1][0] / H[n - 1][3], H[n - 1][1] / H[n - 1][3], H[n - 1][2] / H[n - 1][3]] : out[out.length - 1];
+  // a clamped end (the last knot p + 1 times) ends exactly on the last control point; an unclamped one (a closed or periodic curve
+  // from another program) does not: there the end is the evaluated point (up to 0.13 it was snapped to the last control point,
+  // drawing a false segment out to it)
+  let clampedEnd = true;
+  for (let i = n; i <= n + p; i++) if (knots[i] !== hi) clampedEnd = false;
+  if (clampedEnd && H[n - 1][3]) out[out.length - 1] = [H[n - 1][0] / H[n - 1][3], H[n - 1][1] / H[n - 1][3], H[n - 1][2] / H[n - 1][3]];
   return out;
 }
 

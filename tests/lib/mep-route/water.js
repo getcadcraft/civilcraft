@@ -13,7 +13,8 @@
  *              tee_branch, reducer }, vmax (m/s), rho? (kg/m³) }
  *     pressure { source (kPa at the source), required (kPa at a fixture), minimum? }   the check at every fixture
  *     relax  true: obstacles within 150 mm of a connector of this system are left out (hot beside cold)
- *     loop   { to: { p, out }, size: key }   a return line from the end of the longest path back to `to` (hot water recirculation)
+ *     loop   { to: { p, out }, size: key, check?(runs) → bool }   a return line teed off the hot pipe near the end of the longest path,
+ *            back to `to` (hot water recirculation); check = the host's fitting layout accepts these runs
  *   → { ok, runs: [{ role, points, size, od, units, flow (m³/s), terminal, system }], paths: [{ id, length, bends, rise, friction, fittings, static, pressure,
  *       ok, velocity }], worst: { id, pressure } | null, failed, notes, clash, loop: { run } | null, schedule: [{ size, length }] }
  *   errors: route.js's, 'too-big' (no size keeps the velocity), 'low-pressure' (path under the required pressure; `short` kPa)
@@ -32,6 +33,51 @@ export const boxesOfRuns = (runs, extra = 0, snap = 0) => runs.flatMap((r) => le
 }));
 /** A hot connector next to a cold one (a fixture family with a cold connector only): offset mm along X, a drafting default. */
 export const hotFrom = (p, offset = 100) => [p[0] + offset, p[1], p[2]];
+
+/**
+ * The recirculation line. It tees off the hot pipe a little short of the furthest connector (never at the connector itself: the
+ * line would then lie back along the branch) and runs to `opt.loop.to`. Take-off places are tried on the furthest path first; one
+ * is taken when its route stays out of the supply pipes and the host's `opt.loop.check(runs)` (its fitting layout) passes.
+ * The points go the way the water does: from the take-off back to the heater.
+ */
+function returnLine(opt, runs, obstacles, entries, R) {
+  const sz = R.sizes.find((s) => s.key === opt.loop.size) || R.sizes[0], to = opt.loop.to, clear = sz.od / 2 + 25;
+  const near = (b, q) => q.every((v, k) => v >= b.min[k] - 200 && v <= b.max[k] + 200);
+  const hosts = [...entries].sort((a, b) => b.s - a.s).map((e) => e.run || runs.filter((r) => r.role === 'main').pop());
+  for (const r of runs) if (!hosts.includes(r)) hosts.push(r);
+  let tries = 0, error = 'no-route';
+  for (const host of hosts) {
+    const legs = legsOf(host.points);
+    for (let i = legs.length - 1; i >= 0; i--) {
+      const l = legs[i], ax = 'xyz'.indexOf(l.axis), margin = Math.max(75, 3 * Math.max(host.od, sz.od));
+      if (l.len < 2 * margin) continue;
+      for (const back of [margin, l.len / 2]) {
+        const p = l.b.map((v, k) => v - (l.b[k] - l.a[k]) / l.len * back);
+        // across the leg, toward the heater first
+        const dirs = [0, 1, 2].filter((k) => k !== ax).flatMap((k) => [1, -1].map((s) => [0, 1, 2].map((j) => (j === k ? s : 0))))
+          .sort((a, b) => dot(b, to.p, p) - dot(a, to.p, p));
+        for (const out of dirs) {
+          if (++tries > 24) return { ok: false, error };
+          const supply = runs.flatMap((r) => legsOf(r.points).flatMap((x) => {
+            if (r !== host || x.a !== host.points[i]) return [{ r, a: x.a, b: x.b }];
+            const u = x.b.map((v, k) => (v - x.a[k]) / x.len), gap = clear + host.od, cut = x.len - back;   // the host leg opened at the tee
+            return [[0, cut - gap], [cut + gap, x.len]].filter(([m, n]) => n > m).map(([m, n]) => ({ r, a: x.a.map((v, k) => v + u[k] * m), b: x.a.map((v, k) => v + u[k] * n) }));
+          }));
+          const boxes = supply.flatMap((x) => boxesOfRuns([{ points: [x.a, x.b], od: x.r.od }]));
+          const coarse = boxesOfRuns(runs, 0, opt.snap || 0).filter((b) => !near(b, p) && !near(b, to.p));
+          const close = boxes.filter((b) => (near(b, p) || near(b, to.p)) && !to.p.every((v, k) => v >= b.min[k] - clear && v <= b.max[k] + clear));
+          const found = route({ from: { p, out }, to: { p: to.p, out: to.out }, obstacles: [...obstacles, ...coarse, ...close], od: sz.od, clearance: clear, lead: 100, maxNodes: 3000000 });
+          if (!found.ok) { error = found.error; continue; }
+          const run = { role: 'loop', points: found.points, size: sz.key, od: sz.od, id: sz.id, units: 0, flow: 0, terminal: null, system: opt.loopSystem || 'hwr' };
+          if (opt.loop.check && !opt.loop.check([...runs, run])) { error = 'no-route'; continue; }
+          return { ok: true, run };
+        }
+      }
+    }
+  }
+  return { ok: false, error };
+}
+const dot = (d, a, b) => d[0] * (a[0] - b[0]) + d[1] * (a[1] - b[1]) + d[2] * (a[2] - b[2]);
 
 export function planWater(opt) {
   const R = opt.rules, failed = [], notes = [], rho = R.rho ?? 998.2;
@@ -92,12 +138,9 @@ export function planWater(opt) {
   const worst = opt.pressure ? paths.reduce((a, b) => (!a || b.pressure < a.pressure ? b : a), null) : null;
   let loop = null;
   if (opt.loop) {
-    const far = entries.reduce((a, b) => (b.s > (a?.s ?? -1) ? b : a), null), t = byTerm.get(far.id), sz = R.sizes.find((s) => s.key === opt.loop.size) || R.sizes[0];
-    const near = (b, q) => q.every((v, k) => v >= b.min[k] - 200 && v <= b.max[k] + 200);   // the boxes the loop starts or ends inside are its own pipes
-    const others = [...obstacles, ...boxesOfRuns(runs, 0, opt.snap || 0)].filter((b) => !near(b, t.p) && !near(b, opt.loop.to.p));
-    const r = route({ from: { p: t.p, out: t.out }, to: { p: opt.loop.to.p, out: opt.loop.to.out }, obstacles: others, od: sz.od, clearance: sz.od / 2 + 25, lead: 100, maxNodes: 3000000 });
-    if (r.ok) { loop = { run: { role: 'loop', points: r.points.slice().reverse(), size: sz.key, od: sz.od, id: sz.id, units: 0, flow: 0, terminal: null, system: opt.loopSystem || 'hwr' } }; }
-    else { failed.push({ id: "loop", error: r.error }); }
+    const r = returnLine(opt, runs, obstacles, entries, R);
+    if (r.ok) loop = { run: r.run, takeoff: r.run.points[0].slice() };
+    else failed.push({ id: 'loop', error: r.error });
   }
   const sched = new Map();
   for (const r of [...runs, ...(loop ? [loop.run] : [])]) sched.set(r.size, (sched.get(r.size) || 0) + lengthOf(r.points));

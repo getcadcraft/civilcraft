@@ -34,3 +34,5 @@ export { buildCircuitBoard } from './boardbuild.js';
 export * as view3d from './view3d.js';
 // 0.13 MW.89 (Board design browser): the tree of sheets, parts, nets, layers and problems, with filter, zoom boxes and drawn object <-> id
 export * as browse from './browse.js';
+// 0.14 MW.207 (Board design): tracks drawn by hand, checked by the rule check as they are drawn
+export * as handroute from './handroute.js';

@@ -6,7 +6,7 @@
  * Licence Ouverte 2.0 (data.gouv.fr dataset "Base Adresse Nationale", licence lov2): credit the source. The old api-adresse.data.gouv.fr is retired (end of January 2026).
  */
 export const SOURCE = {
-  id: 'fr-ban', name: 'Base Adresse Nationale (Géoplateforme)', licence: 'Base Adresse Nationale (BAN), IGN – License Ouverte 2.0 – adresse.data.gouv.fr', where: 'https://adresse.data.gouv.fr', kinds: ['point'], needs: 'address',
+  id: 'fr-ban', name: 'Base Adresse Nationale (Géoplateforme)', licence: 'Base Adresse Nationale (BAN), IGN – Licence Ouverte 2.0 – adresse.data.gouv.fr', where: 'https://adresse.data.gouv.fr', kinds: ['point'], needs: 'address',
   request: ({ address }) => ({ url: 'https://data.geopf.fr/geocodage/search?q=' + encodeURIComponent(String(address).trim().slice(0, 200)) + '&limit=1', headers: { Accept: 'application/json' } }),
   parse(text) {
     const j = JSON.parse(text);

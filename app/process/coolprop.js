@@ -36,7 +36,7 @@ export const FLUIDS = {
   oxygen: 'Oxygen', hydrogen: 'Hydrogen', co: 'CarbonMonoxide', co2: 'CO2', h2s: 'HydrogenSulfide',
 };
 /** FX.426: the literal stays (devshell/edition.php and the packers read it to ship and pin the library). */
-export const VENDOR_PATH = '/assets/vendor/coolprop/current/coolprop.js';
+export const VENDOR_PATH = '/assets/vendor/coolprop/6.6.0/coolprop.js';
 /** In a page: relative to this file (<app>/<build>/process/ -> assets/), so a packed edition, Studio and the site all find their own copy;
  *  a copy run from a blob: URL (new URL(.., import.meta.url) throws there) keeps the site's address. */
 export const DEFAULT_URL = (() => { try { return new URL('../../../../' + VENDOR_PATH.slice('/assets/'.length), import.meta.url).href; } catch { return VENDOR_PATH; } })();

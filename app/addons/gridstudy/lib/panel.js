@@ -29,15 +29,14 @@ const icon = (name) => el('i', { className: 'bi bi-' + name, 'aria-hidden': 'tru
 const CSS = `
 .gs-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:.5rem;font-size:.875rem;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .gs-panel p{white-space:normal;margin:.2rem 0}
-.gs-fold{border:1px solid var(--line,#7a8796);border-radius:.375rem;min-width:0;max-width:100%}
+.gs-fold{min-width:0;max-width:100%}
 .gs-fold>.gs-body>*{min-width:0;max-width:100%}
-.gs-fold>.gs-head{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;color:inherit;font-weight:600;padding:.35rem .55rem;text-align:left}
-.gs-fold>.gs-body{padding:.2rem .55rem .55rem;display:grid;gap:.4rem;min-width:0}
+.gs-fold>.gs-head{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;color:inherit;font-weight:600;padding:.35rem 0;text-align:left}
+.gs-fold>.gs-body{padding:.2rem 0 .55rem;display:grid;gap:.4rem;min-width:0}
 .gs-fold>.gs-body[hidden]{display:none}
 .gs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem .6rem}
 .gs-field{display:grid;gap:.1rem;min-width:0;align-content:start;margin:0}
 .gs-field>span{font-size:.8em;opacity:.85}
-.gs-panel input.form-control,.gs-panel select.form-select,.gs-panel textarea.form-control{background-color:#fff;color:#111;font-size:.8125rem;padding:.15rem .35rem;min-height:0}
 .gs-panel select.form-select{padding-right:1.6rem}
 .gs-scroll{overflow:auto;max-height:18rem;max-width:100%}
 .gs-table{width:100%;border-collapse:collapse;font-size:.8125rem}
@@ -116,7 +115,7 @@ export function mountPanel(root, host) {
   const save = () => { put('net', net); put('devices', devices); put('plant', plant); put('study', study); put('example', exampleId); };
   const tips = [];
   const tip = (node, text) => { node.setAttribute('data-bs-toggle', 'tooltip'); node.setAttribute('data-bs-title', text); node.setAttribute('aria-label', text); try { if (window.bootstrap && window.bootstrap.Tooltip) tips.push(new window.bootstrap.Tooltip(node, { container: 'body' })); } catch { /* no Bootstrap script on this page */ } return node; };
-  const button = (id, label, ic, fn, cls = 'btn-outline-secondary') => el('button', { type: 'button', className: 'btn btn-sm ' + cls, 'data-gs-act': id, onclick: fn }, ic ? icon(ic) : null, ic ? ' ' : null, label);
+  const button = (id, label, ic, fn, cls = 'btn-outline-secondary') => el('button', { type: 'button', className: (cls === 'btn-primary' ? 'btn-plot' : 'btn-line') + ' btn-xs-cc', 'data-gs-act': id, onclick: fn }, ic ? icon(ic) : null, ic ? ' ' : null, label);
   const input = (key, value, type = 'number', onchange) => el('input', { type, className: 'form-control form-control-sm', 'data-gs': key, value: value ?? '', step: type === 'number' ? 'any' : null, onchange });
   const select = (key, options, value, onchange) => { const s = el('select', { className: 'form-select form-select-sm', 'data-gs': key, onchange }, options.map(([v, label]) => el('option', { value: v }, label))); s.value = value ?? ''; return s; };
   const field = (label, control, hint) => el('label', { className: 'gs-field' }, el('span', {}, label), control, hint ? el('small', { className: 'gs-note' }, hint) : null);
@@ -142,6 +141,7 @@ export function mountPanel(root, host) {
   const bodies = {}, heads = {};
   function fold(id, build) {
     const body = el('div', { className: 'gs-body', 'data-gs-sec': id, hidden: !open.has(id) }), caret = icon(open.has(id) ? 'chevron-down' : 'chevron-right');
+    { const rc = body.replaceChildren.bind(body); body.replaceChildren = (...k) => rc(...k.filter((c) => c !== null && c !== undefined && c !== false)); }   // a part that is not there (null) must not be written as the word null
     const head = el('button', { type: 'button', className: 'gs-head', 'aria-expanded': open.has(id) ? 'true' : 'false', 'data-gs-fold': id, onclick: () => { const now = body.hidden; body.hidden = !now; head.setAttribute('aria-expanded', now ? 'true' : 'false'); caret.className = 'bi bi-' + (now ? 'chevron-down' : 'chevron-right'); if (now) { open.add(id); build(body); } else open.delete(id); put('open', [...open]); } }, el('span', {}, t('gridstudy.sec.' + id)), caret);   // i18n-ignore: icon class name
     bodies[id] = { body, build }; heads[id] = head;
     if (open.has(id)) build(body);

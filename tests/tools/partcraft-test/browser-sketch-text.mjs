@@ -302,14 +302,96 @@ async function stencilSuite() {
   ok(!old.bad && old.bodies > 1, L(`step 8: a file with text from before opens unchanged (plain letters, ${old.bodies} pieces)`));
 }
 
+/** 0.14 MW.550: kerning, letter spacing, equal-width figures through the panel (acceptance 1 to 5). */
+async function spacingSuite() {
+  const L = (s) => `[spacing] ${s}`;
+  console.log('\n== spacing: a sketch with one text');
+  const sid = await pc(() => { const w = window.partcraft; const f = w.commit('MW550 sketch', () => w.P.addFeature(w.part, 'sketch', { plane: { kind: 'base', name: 'front' } })); w.editSketch(f.id, true); return f.id; });
+  await page.waitForFunction(() => window.partcraft.mode === 'sketch');
+  await pc(() => document.querySelector('[data-cmd="tool-text"]').click());
+  const cv = await page.locator('canvas[data-sketch-canvas]').boundingBox();
+  await page.mouse.click(cv.x + cv.width * 0.3, cv.y + cv.height * 0.55);
+  await page.waitForFunction(() => window.partcraft.editor.sel.size === 1 && window.partcraft.editor.tool === 'select', null, { timeout: 15000 });
+  const rec = () => pc(() => { const t = window.partcraft.part.features.find((f) => f.type === 'sketch').sketch.texts[0]; let x0 = 1e9, x1 = -1e9; for (const l of t.loops) for (let i = 0; i < l.length; i += 2) { x0 = Math.min(x0, l[i]); x1 = Math.max(x1, l[i]); } return { kern: t.kern, tracking: t.tracking, tabular: t.tabular, width: x1 - x0, n: t.loops.length, font: t.font }; });
+  const set = async (sel, v) => { const e = page.locator(sel); await e.fill(String(v)); await e.dispatchEvent('change'); await page.waitForTimeout(400); };
+  const reselect = async () => {
+    const at = await pc(() => { const w = window.partcraft, t = w.editor.sk.texts[0]; return w.editor.toScreen([t.x + t.loops[0][0], t.y + t.loops[0][1]]); });
+    const box = await page.locator('canvas[data-sketch-canvas]').boundingBox();
+    await page.mouse.click(box.x + at[0], box.y + at[1]);
+    await page.waitForSelector('[data-text-flag="kern"]', { timeout: 5000 });
+  };
+  ok((await rec()).kern === true, L('new text has Kerning on'));
+  await set('[data-text-words]', 'AVATAR To.'); await set('[data-text-field="size"]', 20);
+  await page.getByLabel('Font', { exact: true }).selectOption('serif'); await page.waitForTimeout(500);
+  const on = await rec();
+  await page.locator('[data-text-flag="kern"]').uncheck(); await page.waitForTimeout(400);
+  const off = await rec();
+  ok(on.width < off.width - 0.2, L(`step 1: serif 20 mm "AVATAR To.": kerning on ${on.width.toFixed(2)} mm < off ${off.width.toFixed(2)} mm`));
+  await shot('spacing-1-kern');
+  await page.locator('[data-text-flag="kern"]').check(); await page.waitForTimeout(400);
+  await set('[data-text-field="tracking"]', 50);
+  const w50 = await rec();
+  ok(w50.tracking === 50 && w50.width > on.width + 5, L(`step 2: spacing 50: ${w50.width.toFixed(2)} mm (was ${on.width.toFixed(2)})`));
+  await set('[data-text-field="tracking"]', -10);
+  const refused = await rec();
+  ok(refused.tracking === 50 && /cross/i.test(await h.statusText()), L(`step 2: serif -10 would make serifs cross: refused in words, the text stays at 50: "${await h.statusText()}"`));
+  await set('[data-text-field="tracking"]', -5);
+  const wm = await rec();
+  ok(wm.tracking === -5 && wm.width < on.width, L(`step 2: spacing -5: ${wm.width.toFixed(2)} mm < ${on.width.toFixed(2)}`));
+  await pc(() => window.partcraft.exitSketch());
+  await pc((id) => window.partcraft.commit('MW550 extrude', () => window.partcraft.P.addFeature(window.partcraft.part, 'extrude', { sketch: id, op: 'add', end: 'blind', depth: 3 })).id, sid);
+  await built();
+  const r = await readPart();
+  ok(!r.bad.length && near(r.vol, inkArea(r.texts[0]) * 3), L(`step 2: Extrude builds every letter, volume ${r.vol?.toFixed(3)} = ink x 3`));
+  await pc((id) => window.partcraft.editSketch(id), sid); await page.waitForFunction(() => window.partcraft.mode === 'sketch');
+  await reselect();
+  // step 3: figures
+  await set('[data-text-field="tracking"]', 0);
+  await page.getByLabel('Font', { exact: true }).selectOption('sans'); await page.waitForTimeout(500);
+  await page.locator('[data-text-flag="tabular"]').check(); await page.waitForTimeout(300);
+  await set('[data-text-words]', '1111');
+  const a = await rec(); await set('[data-text-words]', '8888'); const b = await rec();
+  ok(a.tabular === true && Math.abs(a.width - b.width) < 0.5 * 20 * 0.2, L(`step 3: "1111" ${a.width.toFixed(2)} mm and "8888" ${b.width.toFixed(2)} mm with Equal-width figures (ink widths differ only by the side space of the 1; the cells are equal)`));
+  // step 4: stencil with spacing
+  await set('[data-text-words]', 'boat'); await set('[data-text-field="tracking"]', 20);
+  await page.locator('[data-text-stencil]').first().check(); await page.waitForTimeout(500);
+  const info = (await page.locator('[data-text-stencil-info]').textContent()).trim();
+  await pc(() => window.partcraft.exitSketch()); await built();
+  const r4 = await readPart();
+  ok(/bridged/.test(info) && !r4.bad.length, L(`step 4: stencil with spacing 20: "${info}"; builds, no errors`));
+  // step 5: save, reload, undo
+  const saved = await pc(() => JSON.stringify(window.partcraft.part));
+  await pc((j) => { const w = window.partcraft; w.liveReplace(w.P.readPart(j)); }, saved); await built();
+  const re = await rec();
+  ok(re.kern === true && re.tracking === 20 && re.tabular === true, L(`step 5: save and reload keeps the three settings: ${JSON.stringify({ kern: re.kern, tracking: re.tracking, tabular: re.tabular })}`));
+  await pc((id) => window.partcraft.editSketch(id), sid); await page.waitForFunction(() => window.partcraft.mode === 'sketch');
+  await reselect();
+  await set('[data-text-field="tracking"]', 80);
+  await page.locator('[data-text-flag="tabular"]').uncheck(); await page.waitForTimeout(300);
+  await page.locator('[data-text-flag="kern"]').uncheck(); await page.waitForTimeout(300);
+  let x = await rec();
+  ok(!x.kern && !x.tabular && x.tracking === 80, L('step 5: three edits made'));
+  await pc(() => window.partcraft.undoRedo(true)); await page.waitForTimeout(400); x = await rec();
+  ok(x.kern === true && !x.tabular && x.tracking === 80, L('step 5: undo 1 brings Kerning back'));
+  await pc(() => window.partcraft.undoRedo(true)); await page.waitForTimeout(400); x = await rec();
+  ok(x.kern === true && x.tabular === true && x.tracking === 80, L('step 5: undo 2 brings Equal-width figures back'));
+  await pc(() => window.partcraft.undoRedo(true)); await page.waitForTimeout(400); x = await rec();
+  ok(x.tracking === 20, L('step 5: undo 3 brings spacing back to 20'));
+  await shot('spacing-5-undone');
+}
+
 try {
   await ctx.addInitScript(() => localStorage.setItem('cc-autofocus', 'off'));
   await h.open();
   ok(await pc(() => !(window.ccExactSolids && window.ccExactSolids.on)), 'mesh kernel run: Exact Solids is off');
+  if (process.env.PC_ONLY === 'spacing') { await spacingSuite(); h.problems = h.problems.filter((p) => !/429/.test(p)); ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : '')); await h.finish(); process.exit(0); }
   await suite('mesh');
   h.problems = h.problems.filter((p) => !/429/.test(p));   // the page's own Library auto-connect call is rate limited when the check runs again and again
   ok(h.problems.length === 0, 'no console errors on the mesh kernel' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : ''));
 
+  await h.open();
+  await spacingSuite();
+  h.problems = h.problems.filter((p) => !/429/.test(p));
   await h.open();
   await stencilSuite();
   h.problems = h.problems.filter((p) => !/429/.test(p));

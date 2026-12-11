@@ -21,6 +21,7 @@ const NS = 'http://www.w3.org/2000/svg';
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) { if (k === 'className') n.className = v; else if (k.startsWith('on')) n[k] = v; else if (v !== false && v !== null && v !== undefined) n.setAttribute(k, v === true ? '' : String(v)); }
+  if (tag === 'select' || tag === 'textarea' || (tag === 'input' && !/^(checkbox|radio|range|file|color|hidden|button|submit)$/.test(n.getAttribute('type') || 'text'))) n.classList.add('field-cc');   // the site's field look
   for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c);
   return n;
 }
@@ -28,15 +29,14 @@ const sv = (name, attrs = {}) => { const n = document.createElementNS(NS, name);
 const CSS = `
 .pool-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:.6rem;font-size:.9em;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .pool-panel p{white-space:normal;margin:.2rem 0}
-.pool-panel details{border:1px solid var(--line,#7a8796);border-radius:4px;padding:.3rem .5rem}
 .pool-panel summary{cursor:pointer;font-weight:600}
 .pool-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem .6rem;margin:.4rem 0}
 .pool-field{display:grid;gap:.1rem;min-width:0;align-content:start}
 .pool-field span{font-size:.85em;opacity:.85}
-.pool-field input,.pool-field select{width:100%;box-sizing:border-box;background:#fff;color:#111;border:1px solid #9aa5b1;border-radius:3px;padding:.2rem .3rem}
+.pool-field input,.pool-field select{width:100%;box-sizing:border-box}
 .pool-field small{font-size:.75em;opacity:.8}
 .pool-wide{grid-column:1/-1}
-.pool-field textarea{width:100%;box-sizing:border-box;background:#fff;color:#111;border:1px solid #9aa5b1;border-radius:3px;padding:.2rem .3rem;font:inherit;resize:vertical}
+.pool-field textarea{width:100%;box-sizing:border-box;resize:vertical}
 .pool-note{margin:.2rem 0;font-size:.85em;opacity:.9}
 .pool-warn{color:#b45309}
 .pool-err{color:#b91c1c}

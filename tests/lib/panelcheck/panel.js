@@ -141,7 +141,7 @@ export function mountPanel(root, host) {
   const onNum = (obj, key) => (v) => { obj[key] = v; refresh(); };
   const kindOpts = () => PART_KINDS.map((k) => [k, t('kind.' + k)]);
   const partCols = () => [{ key: 'name', label: t('col.name'), type: 'text' }, { key: 'kind', label: t('col.kind'), type: 'select', options: kindOpts() }, { key: 'sccr', label: t('col.sccr'), tip: t('tip.sccr'), width: '5.5rem' }, { key: 'hp', label: t('col.hp'), tip: t('tip.hp'), width: '4rem' }];
-  const xBtn = (label, fn, data) => el('button', { type: 'button', className: 'ecp-x', 'aria-label': label, 'data-ecp-remove': data, onclick: (e) => { e.preventDefault(); e.stopPropagation(); fn(); } }, icon('x'));
+  const xBtn = (label, fn, data) => el('button', { type: 'button', className: 'ecp-x btn-icon-cc', 'aria-label': label, title: label, 'data-ecp-remove': data, onclick: (e) => { e.preventDefault(); e.stopPropagation(); fn(); } }, icon('x'));
   const cardTitle = (text, removeLabel, fn, data) => el('span', { style: 'display:flex;gap:.4rem;align-items:center' }, xBtn(removeLabel, fn, data), text);
 
   function tempForm() {

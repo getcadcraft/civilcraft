@@ -107,6 +107,18 @@ At the top of the explorer: **Design objects (as before)** is how every older pr
 
 Right-click a terrain (or its three dots) and choose **Export LandXML**: one surface with its points and faces, its breaklines and its boundary, which other civil design programs read, and which CivilCraft reads back. **Export as DXF 3D faces** writes one 3D face for every triangle, with the breaklines as 3D polylines. An object's terrain exports its graded surface: for a pad, the top and the slopes out to the daylight line; for a corridor, the road and its side slopes.
 
+## What a terrain is used for
+
+Every terrain has a **Use** in the Terrains list. It says which surface the terrain belongs to.
+
+| Use | What it does | Contours, sections and volumes |
+|---|---|---|
+| **Graded into the design** (the default, and what every older file does) | The terrain is laid into the proposed surface inside its outer edge. | The proposed surface shows it. Cut and fill compare it with the existing ground. |
+| **Added to existing ground** | The terrain is merged into the existing ground inside its outer edge: areas already built (as-built modeling), earlier phases, assumed construction that was not surveyed. | The existing ground reads the terrain inside its edge, so its contours and its section line follow it, and earthwork volumes compare the design with that ground. The terrain is not part of the proposed surface. Only its own lines and points are added; the design objects of a terrain made from objects are graded against this ground, not added to it. |
+| **Independent** | The terrain is in neither surface. | Nothing else changes. It keeps its own surface, contours and 3D view, can be exported (LandXML, DXF 3D faces) and sectioned, and can still carry a terrain template. |
+
+The Use is saved with the project, changing it is one undo step, and the list shows a tag next to a terrain that is not graded into the design. Triangles on the plan: switch on **Triangles** (Surfaces tab, or the Show list) to see the triangle edges of the surface that is shown and of the terrains it does not hold.
+
 ## Which feature lines
 
 Any feature line can be in a terrain, and in more than one. The terrain uses the line whatever its **Use** says. A line that was a breakline of the existing ground is changed to **Only drawn** when you add it, so it is not in both surfaces; the message says so.
@@ -117,5 +129,4 @@ Curves go in as short straight pieces within 0.01 of the true curve. When you tr
 
 - A mesh surface file other than LandXML and DXF 3D faces, and cut and fill between a terrain and the existing ground. Sections and the cut and fill map still use the proposed surface.
 - A layer condition in a filter: feature lines have no layers.
-- A terrain template always lies on the proposed surface (which needs an existing ground); a terrain's own surface is not used for its quantities yet.
 - Points in a terrain by description key or point group. Points are added by selecting them.

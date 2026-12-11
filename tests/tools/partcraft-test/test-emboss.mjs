@@ -301,6 +301,57 @@ section('suppress, undo shape, save and open (version 8)');
   ok(P.fileVersion(plain) === 2, 'a plain part is still file version 2');
 }
 
+section('Flush: the cut, and its volume kept as an inlay (0.14 MW.414)');
+{
+  const XP = await import(DEV + 'export.js');
+  const build = (mode) => {
+    const part = P.newPart('Plate');
+    const sp = rectSketch(part, [-40, -20], [40, 20]);
+    P.addFeature(part, 'extrude', { sketch: sp.f.id, op: 'add', end: 'blind', depth: 5 });
+    const tx = textSketch(part, { text: 'CADCRAFT', size: 8 });
+    const top = rm(part).faces.filter((f) => f.type === 'plane').sort((a, b) => b.at[2] - a.at[2])[0];
+    const em = P.addFeature(part, 'emboss', { sketch: tx.f.id, faces: [B.faceRef(top)], mode, depth: 0.6, method: 'project', centre: false, ...(mode === 'flush' ? { fillColor: '#ff0000' } : {}) });
+    return { part, em, tx };
+  };
+  const vol = (m) => { let v = 0; const P_ = m.positions, I = m.indices; for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3; v += (P_[a] * (P_[b + 1] * P_[c + 2] - P_[b + 2] * P_[c + 1]) - P_[a + 1] * (P_[b] * P_[c + 2] - P_[b + 2] * P_[c]) + P_[a + 2] * (P_[b] * P_[c + 1] - P_[b + 1] * P_[c])) / 6; } return v; };
+  const cut = build('cut'), fl = build('flush');
+  const rc = rm(cut.part), rf = rm(fl.part);
+  ok(good(rf), 'flush builds: ' + [...rf.results.values()].map((x) => x.status + (x.message || '')).join(' '));
+  ok(rel(rf.stats.volume, rc.stats.volume, 1e-9), `the pocket equals Cut: ${rf.stats.volume} against ${rc.stats.volume}`);
+  const inl = E.inlaysOf(fl.part, rf);
+  ok(inl.length === 1 && inl[0].color === '#ff0000', 'one inlay piece, color #ff0000');
+  const removed = 80 * 40 * 5 - rc.stats.volume;
+  ok(rel(inl[0].volume, removed, 1e-6), `the inlay volume ${inl[0].volume.toFixed(5)} equals the removed volume ${removed.toFixed(5)}`);
+  ok(rel(vol(inl[0]), inl[0].volume, 1e-4), 'the inlay mesh is closed (its signed volume matches the kernel volume)');
+  let zmax = -Infinity, zmin = Infinity; for (let i = 2; i < inl[0].positions.length; i += 3) { zmax = Math.max(zmax, inl[0].positions[i]); zmin = Math.min(zmin, inl[0].positions[i]); }
+  ok(Math.abs(zmax - 5) < 1e-5 && Math.abs((zmax - zmin) - 0.6) < 1e-5, `the inlay's top is on the face (z ${zmax}) and it is 0.6 deep (${(zmax - zmin).toFixed(6)})`);
+  ok(rel(rf.stats.volume + inl[0].volume, 80 * 40 * 5, 1e-9), 'part + inlay = the plate: no gap, no overlap');
+  ok(E.inlaysOf(cut.part, rc).length === 0, 'Cut makes no inlay');
+  const rr = rm(build('raised').part);
+  ok(good(rr) && rr.stats.volume > 80 * 40 * 5, 'Raised still builds and grows the plate');
+  // the words change: both rebuild
+  TF.changeText(fl.tx.f.sketch, fl.tx.f.sketch.texts[0].id, { text: 'LAB 2' }, font());
+  const rf2 = rm(fl.part), inl2 = E.inlaysOf(fl.part, rf2);
+  ok(good(rf2) && inl2.length === 1 && Math.abs(inl2[0].volume - inl[0].volume) > 1e-3 && rel(rf2.stats.volume + inl2[0].volume, 80 * 40 * 5, 1e-9), 'LAB 2: the pocket and the fill both rebuild, volumes still add up');
+  // 3MF: two objects, two materials
+  const data = XP.threeMf(null, 'p', { objects: [{ name: 'p', color: '#c8c8c8', positions: rf2.mesh.positions, indices: rf2.mesh.indices }, { name: inl2[0].name, color: inl2[0].color, positions: inl2[0].positions, indices: inl2[0].indices }] });
+  const txt = Buffer.from(data).toString('latin1');
+  ok((txt.match(/<object /g) || []).length === 2 && (txt.match(/<base /g) || []).length === 2 && (txt.match(/<item /g) || []).length === 2, '3MF: two objects, two base materials, two build items');
+  // curved face: refused in words
+  const cp = P.newPart('c'); P.addFeature(cp, 'shape', { kind: 'cylinder', diameter: 50, height: 60 });
+  const ct = textSketch(cp, { text: 'A', size: 8 });
+  const rcyl = rm(cp); const side = rcyl.faces.find((f) => f.type === 'cylinder');
+  const ce = P.addFeature(cp, 'emboss', { sketch: ct.f.id, faces: [B.faceRef(side)], mode: 'flush', depth: 0.6, method: 'wrap', centre: true });
+  const rcr = rm(cp), msg = rcr.results.get(ce.id);
+  ok(msg.status === 'error' && /flat/i.test(msg.message), 'Flush on a round face is refused in words: ' + msg.message);
+  // file round trip, and bad values
+  const json = P.toJSON(fl.part), back = P.readPart(json), e2 = back.features.find((f) => f.type === 'emboss');
+  ok(e2.mode === 'flush' && e2.fillColor === '#ff0000', 'save and open keep Flush and the color');
+  const bad = JSON.parse(json); bad.features.find((f) => f.type === 'emboss').fillColor = 'red';
+  let refused = ''; try { P.readPart(JSON.stringify(bad)); } catch (e) { refused = e.message; }
+  ok(refused !== '', 'a bad fill color is refused: ' + refused);
+}
+
 section('Exact Solids');
 {
   ok(!KB.KRN_BUILT.has('emboss'), 'emboss is not in KRN_BUILT: with Exact Solids on, the part falls back to the mesh kernel and says so');

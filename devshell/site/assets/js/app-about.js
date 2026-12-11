@@ -133,7 +133,7 @@ if (dlg) {
     thumbs.replaceChildren(...list.map((f, i) => {
       const li = document.createElement('li'), img = document.createElement('img'), b = document.createElement('button');
       img.alt = f.name; img.src = URL.createObjectURL(f); img.onload = () => URL.revokeObjectURL(img.src);
-      b.type = 'button'; b.className = 'about-x'; b.setAttribute('aria-label', T('shell.about.shots.remove', { name: f.name })); b.textContent = '×';
+      b.type = 'button'; b.className = 'about-x shell-x'; b.setAttribute('aria-label', T('shell.about.shots.remove', { name: f.name })); b.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
       b.onclick = () => { list.splice(i, 1); sync(); };
       li.append(img, b); return li;
     }));

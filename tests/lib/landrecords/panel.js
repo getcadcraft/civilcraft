@@ -34,18 +34,17 @@ function el(tag, props = {}, ...kids) {
     if (k === 'className') n.className = v; else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2).toLowerCase(), v);
     else if (k === 'value') n.value = v; else n.setAttribute(k, v === true ? '' : String(v));
   }
+  if (tag === 'select' || tag === 'textarea' || (tag === 'input' && !/^(checkbox|radio|range|file|color|hidden|button|submit)$/.test(n.getAttribute('type') || 'text'))) n.classList.add('field-cc');   // the site's field look
   for (const c of kids.flat(Infinity)) if (c !== null && c !== undefined && c !== false) n.append(c);
   return n;
 }
 const CSS = `
 .lr-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:.6rem;font-size:.9em}
 .lr-panel details{min-width:0}
-.lr-panel .btn-line{font-size:.85rem;padding:.25rem .6rem;min-height:0}
 .lr-tablebox{overflow-x:auto;max-width:100%}
-.lr-panel details{border:1px solid var(--line,#7a8796);border-radius:4px;padding:.3rem .5rem}
 .lr-panel summary{cursor:pointer;font-weight:600}
 .lr-field{display:grid;gap:.15rem;margin:.3rem 0}
-.lr-field input,.lr-field select,.lr-field textarea{width:100%;box-sizing:border-box;background:#fff;color:#111}
+.lr-field input,.lr-field select,.lr-field textarea{width:100%;box-sizing:border-box}
 .lr-note{opacity:.85;font-size:.9em;margin:.25rem 0}
 .lr-warn{color:var(--bad,#b3261e);font-weight:600}
 .lr-ok{color:#1b7f3b;font-weight:600}
@@ -178,7 +177,7 @@ export function mountPanel(root, ctx) {
       btn(t('lr.save.gpx'), withWalk((w) => ctx.download(w.name + '.gpx', writeGpx(w), 'application/gpx+xml'))),
       btn(t('lr.save.csv'), withWalk((w) => ctx.download(w.name + '.csv', '﻿' + walkCsv(w), 'text/csv'))),
       btn(t('lr.save.geojson'), withWalk((w) => ctx.download(w.name + '.geojson', JSON.stringify(walkGeoJSON(w)), 'application/geo+json'))),
-      btn(t('lr.remove'), withWalk((w) => { host.change(t('lr.undo.walk.remove'), ({ book: b }) => { b.walks = b.walks.filter((x) => x.id !== w.id); }); selWalk = null; refresh(); }))));
+      btn(t('lr.remove'), withWalk((w) => { host.change(t('lr.undo.walk.remove'), ({ book: b }) => { b.walks = b.walks.filter((x) => x.id !== w.id); }); selWalk = null; refresh(); }), { className: 'btn-line btn-danger' })));
   trackTol.onchange = () => store.set('trackTol', Number(trackTol.value) || 3);
 
   // ================================================================ Records

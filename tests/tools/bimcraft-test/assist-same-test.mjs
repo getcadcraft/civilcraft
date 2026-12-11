@@ -186,10 +186,10 @@ export async function assistSameMode({ APP, ROOT, WebIFC, IfcModel, quiet, args 
       const tmp = fsx.mkdtempSync(path.join(osx.tmpdir(), 'noai-'));
       const put = (rel, text) => { fsx.mkdirSync(path.dirname(path.join(tmp, rel)), { recursive: true }); fsx.writeFileSync(path.join(tmp, rel), text); };
       const addr = 'fetch("https://api.' + 'openai.com/v1/x")';
-      put(S.ADDON.engine, addr); put(S.ADDON.home + '/' + S.ADDON.id + '/main.js', addr); put(S.ADDON.home + '/other/main.js', addr); put('public_html/assets/js/shell.js', addr); put('public_html/assets/apps/x/dev/a.js', 'ok');
+      put(S.ADDON.engine, addr); put(S.ADDON.home + '/' + S.ADDON.id + '/main.js', addr); put(S.ADDON.home + '/other/main.js', addr); put('public_html/assets/scripts/shell.js', addr); put('public_html/assets/apps/x/dev/a.js', 'ok');
       const ta = S.scanAddons({ root: tmp }), ts = S.scan({ root: tmp });
       ok(ta.allowed.length === 1 && ta.hits.length === 2 && ta.hits.every((h) => h.file !== S.ADDON.engine), 'planted: a provider address in any add-on file but the engine is a finding (2 planted, ' + ta.hits.length + ' found)');
-      ok(ts.hits.length === 1 && ts.hits[0].file === 'public_html/assets/js/shell.js', 'planted: a provider address in a shell file is a finding, with nothing to excuse it');
+      ok(ts.hits.length === 1 && ts.hits[0].file === 'public_html/assets/scripts/shell.js', 'planted: a provider address in a shell file is a finding, with nothing to excuse it');
       fsx.rmSync(tmp, { recursive: true, force: true });
     }
     const self = S.selfTest();

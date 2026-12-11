@@ -24,6 +24,7 @@
 
 import { crsFromGeoKeys, unitFromName, LIMITS } from './terrain.js';
 import { crsFromPrj } from './crs.js';
+import { readUsgsDem } from './dem-read.js';   // 0.14 CVT.3: the classic USGS DEM (.dem)
 import { t } from "./i18n.js";
 
 let GT = null;
@@ -173,12 +174,29 @@ async function openAsc(files) {
   };
 }
 
+/** A classic USGS DEM (.dem): parsed whole into a grid (dem-read.js; these files are small), then read like any grid. */
+async function openDem(file) {
+  let d;
+  try { d = readUsgsDem(await file.text()); } catch (e) { throw new Error(t(e && e.code ? e.code : 'dem.err.notdem', e && e.vars)); }
+  const arc = d.xyUnit === 'arcsec', k = arc ? 1 / 3600 : 1;
+  const dx = d.dx * k, dy = d.dy * k;
+  const g = crsFromGeoKeys({ GTModelTypeGeoKey: d.system === 'geographic' ? 2 : 1, ProjectedCSTypeGeoKey: d.system === 'geographic' ? undefined : d.epsg ?? undefined, GeographicTypeGeoKey: d.system === 'geographic' ? d.epsg : undefined, VerticalUnitsGeoKey: d.zUnit === 'ft' ? 9002 : 9001, ProjLinearUnitsGeoKey: d.xyUnit === 'ft' ? 9002 : 9001 });
+  const notes = d.notes.map((n) => t('dem.' + n.replace(/^dem\./, ''), { n: d.voids }));
+  if (d.epsg && d.system !== 'geographic') notes.push(t('dem.note.datum'));
+  return {
+    kind: 'dem', name: file.name, size: file.size, file, width: d.width, height: d.height, bands: 1, dtype: 'float32',
+    gt: [d.x0 * k - dx / 2, dx, 0, d.y0 * k + dy / 2, 0, -dy], pixelIsPoint: true, cell: dx === dy ? dx : null,
+    nodata: null, scale: 1, offset: 0, crs: g.crs, code: g.code, crsNote: g.note, zUnit: d.zUnit, zUnitFrom: t('dem.zfrom'), notes, stats: { min: d.min, max: d.max, sampled: false }, dem: d,
+  };
+}
+
 export async function openRaster(files) {
   const list = Array.isArray(files) ? files : [files];
-  const main = list.find((f) => /\.(tiff?|asc)$/i.test(f.name));
+  const main = list.find((f) => /\.(tiff?|asc|dem)$/i.test(f.name));
   if (!main) throw new Error(t('raster.no_grid'));
   if (main.size > LIMITS.fileBytes) throw new Error(t('raster.too_big', { name: main.name, mb: (main.size / 1048576).toFixed(0), max: String(LIMITS.fileBytes / 1048576) }));
   if (/\.asc$/i.test(main.name)) return openAsc(list);
+  if (/\.dem$/i.test(main.name)) return openDem(main);
   return openGeoTiff(main);
 }
 
@@ -194,7 +212,10 @@ export async function readWindow(src, { c0 = 0, r0 = 0, c1 = src.width, r1 = src
   const nx = Math.ceil((c1 - c0) / step), ny = Math.ceil((r1 - r0) / step);
   const z = new Float64Array(nx * ny);
   const grid = { c0, r0, step, nx, ny, z };
-  if (src.kind === 'asc') await readAsc(src, grid, c1, r1, signal, progress);
+  if (src.kind === 'dem') {
+    const { z: zz, width: W } = src.dem;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) z[j * nx + i] = zz[(r0 + j * step) * W + c0 + i * step];
+  } else if (src.kind === 'asc') await readAsc(src, grid, c1, r1, signal, progress);
   else {
     try { await readTiff(src, grid, c1, r1, signal, progress); } catch (e) {
       if (e?.name === 'AbortError' || signal?.aborted) throw Object.assign(new Error('Cancelled.'), { name: 'AbortError' });

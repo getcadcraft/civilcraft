@@ -29,6 +29,10 @@
 $__own_settings = !empty($__build['dir']) && is_file($__build['dir'] . '/settings.inc') ? $__build['dir'] . '/settings.inc' : null;
 $__panels = AppBuilds::panels($__build);   // [] for builds without manifest "panels": nothing below changes for them
 $__an = ['app' => $app['name']];
+// The interface size and the layout density are set once for every app (the owner, 2026-12-08), so their hints name "every app", not this one.
+// They reuse the existing words ("Every app", the layout's scope label) until the hints get texts of their own with the next language round.
+$__every = Lang::t('shell.ws.scope.all');
+$__anAll = ['app' => str_starts_with(Lang::locale(), 'en') ? mb_strtolower($__every) : $__every];
 // Languages to pick: each locale's own name ("@name" in its file: the build's, else the shell's).
 $__langs = [];
 foreach (Lang::available((string)($__build['dir'] ?? '')) as $__l) {   // the build's files + language packs (docs/LANG-PACKS.md)
@@ -37,6 +41,7 @@ foreach (Lang::available((string)($__build['dir'] ?? '')) as $__l) {   // the bu
         $__n = Lang::nameOf($__f);   // the file's head only (0.9 FX.141): decoding every locale in full cost 150 ms per app page
         if ($__n !== null) { $__name = $__n; break; }
     }
+    if ($__name === $__l && isset(($__listed ??= Lang::listed((string)($__build['dir'] ?? '')))[$__l])) $__name = $__listed[$__l]['name'];   // 0.14: a packed edition lists languages it does not carry (lang/locales.json)
     if ($__name === $__l && class_exists('LangPacks') && ($__pi = LangPacks::index())) $__name = (string)($__pi['locales'][$__l]['name'] ?? $__l);   // a pack-only locale: the pack's name
     $__langs[$__l] = $__name;
 }
@@ -73,7 +78,7 @@ $__versionSet = static function () use ($app, $__build, $__an, $__vs): void {
       <?php $__devStamp = !empty($__build['is_dev']) && $stamp; ?>
       <?php if ($builds || $__devStamp): ?>
       <details class="shell-ver-more">
-        <summary><?= Lang::e($builds ? 'shell.settings.version.others' : 'shell.settings.version.build') ?> <i class="bi bi-chevron-up" aria-hidden="true"></i></summary>
+        <summary><?= Lang::e($builds ? 'shell.settings.version.others' : 'shell.settings.version.build') ?> <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
         <div class="shell-ver-pop">
           <?php if ($__devStamp): ?>
           <p class="shell-hint-text"><?= Lang::e('shell.settings.version.build') ?>: <code><?= e($stamp['hash']) ?></code> <?= e(fmt_date($stamp['time'], 'M j, Y H:i T')) ?></p>
@@ -99,11 +104,25 @@ $__shell_ui = !empty($__build['is_dev']) || (preg_match('/^\d{1,3}\.\d{1,3}(\.\d
 $__setShip = (!empty($__build['is_dev']) || version_compare((string)($__build['version'] ?? '0'), '0.12.1', '>='));
 $__secOrd = static fn(int $n): string => $__setShip ? ' data-sec-order="' . $n . '"' : '';
 ?>
+<?php /* The app's base size follows the SCREEN's width, not the window's (tokens.css --cc-vw; the owner, 2026-12-09): set before first paint.
+         Not inside a frame (an app shown in a panel of another page sizes itself by its frame, as before). */ ?>
+<script>(function () { try { if (window === window.top && window.screen && screen.width > 0) document.documentElement.style.setProperty('--cc-vw', (screen.width / 100) + 'px'); } catch (e) {} })();</script>
+<?php if (class_exists('AppBuilds') && method_exists('AppBuilds', 'onTree') && AppBuilds::onTree($__build) && isset($_GET['sizes'])): /* ?sizes=1 on a lab or stage page: a box with every number that decides how big the page draws, for ONE picture when a size looks wrong (the owner, 2026-12-09: three rounds of guessing from pictures). Lab and stage only; reads, changes nothing. */ ?>
+<script>(function () { function show() { try { var d = document.documentElement, cs = getComputedStyle(d), vv = window.visualViewport || {}, g = {}, st = function (k) { try { return localStorage.getItem(k); } catch (e) { return '?'; } };
+  try { g = JSON.parse(st('cc-settings-global') || '{}') || {}; } catch (e) {}
+  var mq = function (q) { return window.matchMedia && matchMedia(q).matches ? 'yes' : 'no'; }, main = document.querySelector('main'), wide = [];
+  [].forEach.call(document.querySelectorAll('body > *, main > *, .ws-top, .ws-bottom, .ws-stage'), function (e) { var r = e.getBoundingClientRect(); if (r.width && (r.right > d.clientWidth + 2 || r.left < -2)) wide.push((e.className || e.tagName).toString().split(' ')[0] + ' ' + Math.round(r.left) + '..' + Math.round(r.right)); });
+  var rows = [['window (layout)', d.clientWidth + ' x ' + d.clientHeight + ', inner ' + innerWidth + ' x ' + innerHeight], ['view', Math.round(vv.width || 0) + ' x ' + Math.round(vv.height || 0) + ', scale ' + (vv.scale || 1) + ', moved ' + Math.round(vv.pageLeft || 0) + ',' + Math.round(vv.pageTop || 0) + ', page scrolled ' + Math.round(scrollX) + ',' + Math.round(scrollY)], ['page width', d.scrollWidth + ' (body ' + document.body.scrollWidth + ')'], ['screen', screen.width + ' x ' + screen.height + ', pixel ratio ' + devicePixelRatio], ['base size', cs.fontSize + ' = ' + Math.round(d.clientWidth / parseFloat(cs.fontSize)) + 'rem wide'], ['--cc-vw', d.style.getPropertyValue('--cc-vw') || 'not set'], ['interface size', (d.style.getPropertyValue('--shell-ui') || '1') + (d.classList.contains('shell-ui-sized') ? '' : ' (off)')], ['global settings', 'ui ' + g.ui + ', panel text ' + g.zoom + ', density ' + g.density + ', left ' + g.left + ', right ' + g.right + ', screen ' + g.screen], ['touch', 'coarse pointer ' + mq('(pointer: coarse)') + ', hover ' + mq('(hover: hover)') + ', touch points ' + (navigator.maxTouchPoints || 0)], ['layout', (document.body.className.match(/ws-layout-[\w-]+/) || ['classic'])[0] + ', stored ' + st('cc-workspace') + ', html: ' + d.className], ['main', main ? Math.round(main.getBoundingClientRect().left) + '..' + Math.round(main.getBoundingClientRect().right) + ', columns ' + getComputedStyle(main).gridTemplateColumns.slice(0, 60) : 'none'], ['past the window', wide.slice(0, 5).join(' | ') || 'nothing']];
+  var b = document.getElementById('cc-sizes') || document.createElement('pre'); b.id = 'cc-sizes'; b.setAttribute('data-helper', '');
+  b.style.cssText = 'position:fixed;z-index:2147483000;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;padding:10px 12px;max-width:94vw;white-space:pre-wrap;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;color:#fff;background:#10202e;border:2px solid #fff;box-shadow:0 0 0 2px #10202e';
+  b.textContent = 'Sizes (' + location.pathname + ')\n' + rows.map(function (r) { return (r[0] + ':').padEnd(18) + r[1]; }).join('\n'); if (!b.parentNode) document.body.appendChild(b); } catch (e) {} }
+  window.addEventListener('load', function () { setTimeout(show, 2500); }); window.addEventListener('resize', function () { setTimeout(show, 300); }); })();</script>
+<?php endif; ?>
 <?php if ($__shell_ui): /* 0.6 DF.28: the interface size before the app's own scripts measure anything (app-settings.js keeps it after) */ ?>
-<script>(function () { try { var v = JSON.parse(localStorage.getItem(<?= json_embed('cc-app-settings:' . $app['slug']) ?>) || '{}').ui; if (typeof v === 'number' && v >= 0.8 && v <= 1.4 && v !== 1) { document.documentElement.style.setProperty('--shell-ui', String(v)); document.documentElement.classList.add('shell-ui-sized'); } } catch (e) {} })();</script>
+<script>(function () { try { var g = JSON.parse(localStorage.getItem('cc-settings-global') || 'null'), v = g && typeof g.ui === 'number' ? g.ui : JSON.parse(localStorage.getItem(<?= json_embed('cc-app-settings:' . $app['slug']) ?>) || '{}').ui; if (typeof v === 'number' && v >= 0.8 && v <= 1.4 && v !== 1) { document.documentElement.style.setProperty('--shell-ui', String(v)); document.documentElement.classList.add('shell-ui-sized'); } } catch (e) {} })();</script>
 <?php endif; ?>
 <?php if ($__shell_07): /* 0.7 PANEL-COMPACT: the layout density before first paint (html[data-cc-density]; Comfortable sets nothing) */ ?>
-<script>(function () { try { var v = JSON.parse(localStorage.getItem(<?= json_embed('cc-app-settings:' . $app['slug']) ?>) || '{}').density; if (v === 'compact') document.documentElement.setAttribute('data-cc-density', 'compact'); } catch (e) {} })();</script>
+<script>(function () { try { var g = JSON.parse(localStorage.getItem('cc-settings-global') || 'null'), v = g && (g.density === 'compact' || g.density === 'comfortable') ? g.density : JSON.parse(localStorage.getItem(<?= json_embed('cc-app-settings:' . $app['slug']) ?>) || '{}').density; if (v === 'compact') document.documentElement.setAttribute('data-cc-density', 'compact'); } catch (e) {} })();</script>
 <?php endif; ?>
 <dialog class="shell-settings<?= method_exists('AppBuilds', 'wideSettings') && AppBuilds::wideSettings($__build) ? ' shell-settings-wide' : '' ?>" data-app-settings data-app="<?= e($app['slug']) ?>" data-app-name="<?= e($app['name']) ?>"<?= $__panels ? ' data-panels="' . e(implode(' ', $__panels)) . '"' : '' ?><?= $__shell_ui ? ' data-shell-ui' : '' ?><?= $__shell_07 ? ' data-shell-07' : '' ?><?= (!empty($__build['is_dev']) || version_compare((string)($__build['version'] ?? '0'), '0.13', '>=')) ? ' data-shell-search' : '' ?><?= $__setShip && (($__build['manifest']['toolbarRows'] ?? null) === 'auto') ? ' data-tb-rows-default="auto"' : '' ?> aria-labelledby="shell-settings-h">
   <form method="dialog" class="shell-dlg">
@@ -144,7 +163,7 @@ $__secOrd = static fn(int $n): string => $__setShip ? ' data-sec-order="' . $n .
         <p class="shell-hint-text" id="shell-ws-h"><?= Lang::e('shell.ws.label') ?></p>
         <?php /* 0.9 FX.83: the layouts are a drop-down of two-line choices (the radios stay in the pop-up; app-settings.js shows/hides it) */ ?>
         <div class="shell-ws-pick" data-ws-pick>
-        <button type="button" class="shell-ws-trigger" data-ws-trigger aria-haspopup="true" aria-expanded="false" aria-controls="shell-ws-pop" aria-labelledby="shell-ws-h shell-ws-cur"><span class="shell-ws-cur" id="shell-ws-cur" data-ws-cur></span><i class="bi bi-caret-down-fill" aria-hidden="true"></i></button>
+        <button type="button" class="shell-ws-trigger field-cc" data-ws-trigger aria-haspopup="true" aria-expanded="false" aria-controls="shell-ws-pop" aria-labelledby="shell-ws-h shell-ws-cur"><span class="shell-ws-cur" id="shell-ws-cur" data-ws-cur></span><i class="bi bi-caret-down-fill" aria-hidden="true"></i></button>
         <div class="shell-ws-pop" id="shell-ws-pop" data-ws-pop>
         <div class="shell-seg shell-seg-col" role="radiogroup" aria-labelledby="shell-ws-h" data-ws-set>
           <label class="shell-ws-opt"><input type="radio" name="workspace" value="standard"> <i class="bi bi-layout-text-window" aria-hidden="true"></i> <span><span class="shell-ws-name"><?= Lang::e('shell.ws.standard') ?></span> <span class="shell-hint-text shell-ws-hint"><?= Lang::e('shell.ws.standard.hint') ?></span></span></label>
@@ -197,10 +216,10 @@ $__secOrd = static fn(int $n): string => $__setShip ? ' data-sec-order="' . $n .
           <div class="shell-env-row">
             <select class="select-cc" data-env-list aria-labelledby="shell-env-h"><option value="" class="select-placeholder"><?= Lang::e('shell.env.none') ?></option></select>
             <button type="button" class="btn-line btn-sm-cc" data-env-use disabled><i class="bi bi-check2-circle" aria-hidden="true"></i> <?= Lang::e('shell.env.use') ?></button>
-            <button type="button" class="btn-line btn-sm-cc" data-env-remove disabled><i class="bi bi-x-lg" aria-hidden="true"></i> <?= Lang::e('shell.env.remove') ?></button>
+            <button type="button" class="btn-line btn-sm-cc btn-danger" data-env-remove disabled><i class="bi bi-x-lg" aria-hidden="true"></i> <?= Lang::e('shell.env.remove') ?></button>
           </div>
           <div class="shell-env-row">
-            <input type="text" class="shell-env-name" maxlength="40" data-env-name aria-label="<?= Lang::e('shell.env.name') ?>" placeholder="<?= Lang::e('shell.env.name') ?>">
+            <input type="text" class="shell-env-name field-cc" maxlength="40" data-env-name aria-label="<?= Lang::e('shell.env.name') ?>" placeholder="<?= Lang::e('shell.env.name') ?>">
             <button type="button" class="btn-line btn-sm-cc" data-env-save><i class="bi bi-save" aria-hidden="true"></i> <?= Lang::e('shell.env.save') ?></button>
           </div>
           <div class="shell-btns">
@@ -246,7 +265,7 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
         <?php if ($__icTheme): ?>
         <div class="shell-row" data-icons-theme-row>
           <label for="shell-ic-theme"><?= Lang::e('shell.icons.themecolor') ?></label>
-          <select id="shell-ic-theme" data-icons-theme>
+          <select id="shell-ic-theme" class="field-cc" data-icons-theme>
             <option value=""><?= Lang::e('shell.icons.themecolor.app') ?></option>
             <?php foreach (['red', 'blue', 'orange', 'magenta', 'ochre', 'green', 'violet', 'cyan'] as $__l): ?><option value="<?= $__l ?>"><?= Lang::e('shell.icons.layer.' . $__l) ?></option><?php endforeach; ?>
             <option value="custom"><?= Lang::e('shell.icons.themecolor.custom') ?></option>
@@ -287,6 +306,7 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
           </select>
         </div>
         <p class="shell-hint-text" data-lang-hint><?= Lang::e('shell.settings.lang.hint') ?></p>
+        <p class="shell-hint-text" data-lang-neednet hidden><?= Lang::e('shell.settings.lang.neednet') ?></p><p class="shell-hint-text" data-lang-unavailable hidden><?= Lang::e('shell.settings.lang.unavailable') ?></p><?php /* 0.14: shown by app-lang-boot.js in a packed edition when the language is not on the device and there is no connection */ ?>
         <div class="shell-btns" data-lang-reload-row hidden>
           <button type="button" class="btn-plot btn-sm-cc" data-lang-reload><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> <?= Lang::e('shell.settings.lang.reload') ?></button>
         </div>
@@ -357,6 +377,22 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
       </fieldset>
 <?php endif; ?>
 
+<?php endif; ?>
+<?php /* MW.182: a tone when a long job on the busy card ends (assets/js/app-busy.js; one choice for every app, localStorage cc-job-sound; app-settings.js).
+   Lab builds and releases from 0.13.12 (owner 2026-12-10: "ship two delta items"), whose own app-busy.js can play it. */
+if (!empty($__build['dir']) && is_file($__build['dir'] . '/app-busy.js') && (!empty($__build['is_dev']) || version_compare((string)($__build['version'] ?? '0'), '0.13.12', '>='))): ?>
+      <fieldset data-sec-group="other" class="shell-set" data-job-sound data-sound-src="<?= e(($__build['url'] ?? '') . 'app-busy.js') ?>">
+        <legend><?= Lang::e('shell.jobsound.legend') ?></legend>
+        <label class="shell-check"><input type="checkbox" name="jobSound"> <?= Lang::e('shell.jobsound.on') ?></label>
+        <div class="shell-row">
+          <label for="shell-jobsound-min"><?= Lang::e('shell.jobsound.after') ?></label>
+          <input type="number" id="shell-jobsound-min" name="jobSoundMin" min="5" max="600" step="1" value="20" inputmode="numeric" class="field-cc" style="width:6rem">
+        </div>
+        <div class="shell-btns">
+          <button type="button" class="btn-line btn-sm-cc" data-job-sound-try><i class="bi bi-volume-up" aria-hidden="true"></i> <?= Lang::e('shell.jobsound.try') ?></button>
+        </div>
+        <p class="shell-hint-text"><?= Lang::e('shell.jobsound.hint') ?></p>
+      </fieldset>
 <?php endif; ?>
       <fieldset data-sec-group="interface" class="shell-set"<?= $__secOrd(6) ?>>
         <legend><?= Lang::e('shell.settings.screen') ?></legend>
@@ -478,7 +514,7 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
             <?php endforeach; ?>
           </select>
         </div>
-        <p class="shell-hint-text"><?= Lang::e('shell.settings.ui.hint', $__an) ?></p>
+        <p class="shell-hint-text"><?= Lang::e('shell.settings.ui.hint', $__anAll) ?></p>
         <?php endif; ?>
         <?php if ($__shell_07): /* 0.7 PANEL-COMPACT item 1 */ ?>
         <div class="shell-row">
@@ -488,7 +524,7 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
             <option value="compact"><?= Lang::e('shell.settings.density.compact') ?></option>
           </select>
         </div>
-        <p class="shell-hint-text"><?= Lang::e('shell.settings.density.hint', $__an) ?></p>
+        <p class="shell-hint-text"><?= Lang::e('shell.settings.density.hint', $__anAll) ?></p>
         <?php endif; ?>
         <div class="shell-row">
           <label for="shell-zoom"><?= Lang::e('shell.settings.zoom') ?></label>
@@ -530,6 +566,15 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
         <label class="shell-check"><input type="checkbox" name="autofocus"> <?= Lang::e('shell.settings.autofocus') ?></label>
         <p class="shell-hint-text"><?= Lang::e('shell.settings.autofocus.hint') ?></p>
         </section>
+        <?php if (!empty($__build['is_dev'])): /* MW.537 (lab): Autosave interval. Kept in the shared entry cc-settings-global (app-settings.js GFIELDS asDelay, asMax); app-autosave.js reads
+                 it. English words stand in until the tree is released (a new key in lang/shell/en.json would change every released page today). */ ?>
+        <section class="shell-group" aria-labelledby="shell-grp-autosave"><h3 class="shell-group-h" id="shell-grp-autosave"><?= Lang::e('shell.asint.group') ?></h3>
+        <label class="shell-row"><span><?= Lang::e('shell.asint.delay') ?></span> <input type="number" class="field-cc" name="asDelay" min="1" max="600" step="1" value="2" inputmode="numeric"></label>
+        <label class="shell-row"><span><?= Lang::e('shell.asint.max') ?></span> <input type="number" class="field-cc" name="asMax" min="1" max="600" step="1" value="30" inputmode="numeric"></label>
+        <p class="shell-hint-text"><?= Lang::e('shell.asint.hint') ?></p>
+        <div class="shell-btns"><button type="button" class="btn-line btn-sm-cc" data-autosave-reset><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> <?= Lang::e('shell.asint.reset') ?></button></div>
+        </section>
+        <?php endif; ?>
       </fieldset>
 
       <fieldset class="shell-set shell-set-wide" data-addons-set hidden>
@@ -541,6 +586,16 @@ $__icTheme = $__icTheme === '1' || $__icTheme === 'true' || $__icTheme === 'on' 
                  edition or Studio has no /library of its own, and the edition packer refuses root-relative links; devshell_app() exists only there. */ ?>
         <p class="shell-acc-actions"><a class="btn btn-sm btn-primary" href="<?= e((function_exists('devshell_app') ? 'https://getcadcraft.com' : rtrim(url('/'), '/')) . '/library/addons?app=' . (RoadmapCatalog::keyForSlug($app['slug']) ?? $app['slug'])) ?>" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> <?= Lang::e('shell.addons.library') ?></a></p>
         <p class="shell-hint-text shell-addon-dev" data-addons-dev hidden><?= Lang::e('shell.addons.dev') ?></p>
+        <?php if (!empty($__build['is_dev'])): /* The owner, 2026-12-09: "make the (?) button visibility an option in Settings > Global > Addon-Options". The floating
+                 "What can I do here?" button exists in lab builds only, so the row does too. Kept in the shared entry cc-settings-global (app-settings.js
+                 GFIELDS "whatcan"): every open app follows at once. The two texts get keys of their own when the tree is released (a new key in
+                 lang/shell/en.json would change every released page today); until then the English words stand in. */ ?>
+        <!-- i18n-ignore: lab-only English stand-in (owner rule: no new key in lang/shell/en.json for a lab-only change) -->
+        <section class="shell-group" aria-labelledby="shell-grp-addonopt"><h3 class="shell-group-h" id="shell-grp-addonopt">Add-on options</h3>
+        <!-- i18n-ignore: lab-only English stand-in, see above -->
+        <label class="shell-check"><input type="checkbox" name="whatcan" checked> Show the (?) button: <?= Lang::e('shell.whatcan.title') ?></label>
+        </section>
+        <?php endif; ?>
       </fieldset>
       <fieldset class="shell-set shell-set-wide" data-addons-account-set hidden></fieldset>
       <?php if (!$__shell_07): ?>

@@ -247,5 +247,81 @@ section('Exact Solids: what is built there');
   ok(fake.has('helix') && fake.has('coil') && P.FEATURE_LABELS.coil === 'Coil' && P.FEATURE_LABELS.helix === 'Helix', 'both have labels');
 }
 
+// ======================================================================================
+section('closed and ground ends (MW.195)');
+{
+  const dev = (props) => { const part = P.newPart('Spring195'); const c = P.addFeature(part, 'coil', { radius: 10, pitch: 6, turns: 8, wire: 2, ...props }); return { part, c }; };
+  const build = (props) => { const x = dev(props), r = K.regenerate(x.part, M); return { ...x, r, info: r.results.get(x.c.id).info }; };
+  const both = { startEnd: 'ground', endEnd: 'ground' };
+  // the path by hand: g = 2.02, one closed end rises 1 x 2.02 + 0.5 x (2.02 + 6) / 2 = 4.025; 8 - 2 x 1.5 = 5 turns of pitch 6
+  const H0 = 2 * 4.025 + 5 * 6;
+  const d = H.coilPath(H.helixDims({ radius: 10, pitch: 6, by: 'turns', turns: 8 }), H.coilEnds({ profile: 'circle', ...both }), 2);
+  ok(near(d.height, H0, 1e-9) && d.active === 6 && d.turns === 8, `the centre line rises ${d.height} (hand 38.05), 6 active of 8`);
+  ok(near(d.riseAt(1), 2.02) && near(d.riseAt(2) - d.riseAt(1.5), 3, 1e-9) && near(d.riseAt(5) - d.riseAt(4), 6) && near(d.riseAt(8) - d.riseAt(7), 2.02) && near(d.riseAt(8), H0) && d.riseAt(0) === 0,
+    'closed turns rise 2.02, the middle keeps 6 mm, both ends');
+  let mono = true, least = Infinity, prev = 0;
+  for (let i = 1; i <= 7000; i++) { const u = d.riseAt(i / 1000), q = (u - prev) * 1000; if (q < 2.02 - 1e-6 || q > 6 + 1e-6) mono = false; prev = u; least = Math.min(least, d.riseAt(i / 1000 + 1) - u); }
+  ok(mono && least >= 2.02 - 1e-9, `the rise a turn stays between 2.02 and 6, and no turn is nearer the next than 2.02 (${least.toFixed(6)})`);
+  let x = build(both);
+  ok(good(x.r) && closed(x.r.mesh.indices), 'ground both ends: built, a closed mesh ' + msg(x.r, x.c.id));
+  ok(x.info.active === 6 && x.info.total === 8 && near(x.info.free, H0 - 1, 1e-9) && near(x.info.solid, 15, 1e-9), `read-outs: ${x.info.active} active, ${x.info.total} total, free ${x.info.free}, solid ${x.info.solid}`);
+  const bb = x.r.stats.bbox;
+  ok(near(bb.min[2], 0.5, 1e-5) && near(bb.max[2], H0 - 0.5, 1e-5), `flat at both ends: z ${bb.min[2].toFixed(5)} to ${bb.max[2].toFixed(5)} (0.5 and 37.55)`);
+  // the volume: the whole wire less the two ground slivers (the section below the plane, integrated round the end turn)
+  const m = 32, loopArea = m / 2 * Math.sin(2 * PI / m), whole = loopArea * 2 * PI * 10 * 8;
+  const seg = (h) => { if (h <= 0) return 0; if (h >= 2) return PI; const q = 1 - h; return Math.acos(q) - q * Math.sqrt(1 - q * q); };
+  let cut = 0; const n = 4000; for (let i = 0; i < n; i++) { const tau = (i + 0.5) / n; cut += seg(1.5 - d.riseAt(tau)) * 2 * PI * 10 / n; }
+  ok(rel(x.r.stats.volume, whole - 2 * cut, 4e-3), `volume ${x.r.stats.volume.toFixed(2)} against the wire less the ground slivers ${(whole - 2 * cut).toFixed(2)} (0.4 %)`);
+  const face = (name) => x.r.faces.find((f) => f.name === `${x.c.id}.${name}`);
+  ok(['side', 'start', 'end', 'start_tip', 'end_tip'].every(face), 'faces: ' + x.r.faces.map((f) => f.name).join(', '));
+  // every triangle of a ground face lies in its plane, which is square to the axis
+  const pos = x.r.mesh.positions, idx = x.r.mesh.indices;
+  const flatAt = (z) => { let a = 0; for (let i = 0; i < idx.length; i += 3) { const p = [0, 1, 2].map((k) => [pos[idx[i + k] * 3], pos[idx[i + k] * 3 + 1], pos[idx[i + k] * 3 + 2]]); if (p.every((q) => Math.abs(q[2] - z) < 1e-4)) a += V.len(V.cross(V.sub(p[1], p[0]), V.sub(p[2], p[0]))) / 2; } return a; };
+  ok(face('start').type === 'plane' && face('end').type === 'plane' && flatAt(0.5) > 0.6 * 2 * PI * 10 * 1.5 * 0.5 && rel(flatAt(0.5), flatAt(H0 - 0.5), 0.01), `ground faces are planes at z 0.5 and 37.55, ${flatAt(0.5).toFixed(2)} mm2 each`);
+  // the flat part runs about three quarters of a turn
+  let maxAng = 0; for (let i = 0; i < idx.length; i++) { const k = idx[i] * 3; if (Math.abs(pos[k + 2] - 0.5) < 1e-4) { let a = Math.atan2(pos[k + 1] - 0, pos[k]); if (a < -0.05) a += 2 * PI; maxAng = Math.max(maxAng, a); } }
+  ok(near(maxAng / (2 * PI), 1.5 / 2.02, 0.03), `the flat runs ${(maxAng / (2 * PI)).toFixed(3)} of a turn`);
+  // one closed (not ground), one open
+  x = build({ endEnd: 'closed' });
+  const He = 4.025 + 6.5 * 6;
+  ok(good(x.r) && closed(x.r.mesh.indices) && near(x.info.height, He, 1e-9) && x.info.active === 7 && near(x.info.free, He + 2, 1e-9) && near(x.info.solid, 18, 1e-9), `start open, end closed: rise ${x.info.height} (hand ${He}), 7 active, free ${x.info.free}`);
+  ok(near(x.r.stats.bbox.min[2], -1, 1e-3) && near(x.r.stats.bbox.max[2], He + 1, 1e-3) && rel(x.r.stats.volume, whole, 2e-3), 'unground: the whole wire, its extent, its volume by Pappus');
+  ok(rel(x.r.stats.volume, PI * x.info.length, 0.03), `volume ${x.r.stats.volume.toFixed(2)} within 3 % of wire area x path length ${(PI * x.info.length).toFixed(2)}`);
+  x = build({ endEnd: 'ground' });
+  ok(good(x.r) && closed(x.r.mesh.indices) && x.r.faces.some((f) => f.name === `${x.c.id}.end_tip`) && !x.r.faces.some((f) => f.name === `${x.c.id}.start_tip`) && near(x.r.stats.bbox.max[2], He - 0.5, 1e-5) && near(x.info.solid, 16.5, 1e-9), 'only the end ground: one flat end ' + x.r.faces.map((f) => f.name).join(', '));
+  x = build({ startEnd: 'ground' });
+  ok(good(x.r) && closed(x.r.mesh.indices) && near(x.r.stats.bbox.min[2], 0.5, 1e-5) && x.r.faces.some((f) => f.name === `${x.c.id}.start_tip`), 'only the start ground');
+  // by height: the typed height stays the centre line's rise
+  x = build({ ...both, by: 'height', height: H0 });
+  ok(good(x.r) && near(x.info.total, 8, 1e-9) && near(x.info.height, H0, 1e-9), `by height ${H0}: ${x.info.total} turns`);
+  // other axis, left hand, turns touching at the far ends of the settings
+  x = build({ ...both, hand: 'left', axis: { kind: 'world', axis: 'x' }, start: { kind: 'fixed', p: [3, 4, 5] }, closedTurns: 2.5, blendTurns: 1.25, turns: 9.3 });
+  ok(good(x.r) && closed(x.r.mesh.indices) && near(x.r.stats.bbox.min[0], 3.5, 1e-5) && near(x.r.stats.bbox.max[0], 3 + x.info.height - 0.5, 1e-4), 'left hand along X from a start point, 2.5 closed turns: flat in X');
+  x = build({ ...both, taper: 5 });
+  ok(good(x.r) && closed(x.r.mesh.indices) && x.info.solid === null && near(x.r.stats.bbox.min[2], 0.5, 1e-5), 'one tapered case (5 deg): built, flat, no solid length');
+  // a coil that follows a Helix
+  { const part = P.newPart('Follow'); const h = P.addFeature(part, 'helix', { radius: 10, pitch: 6, turns: 8 }); const c = P.addFeature(part, 'coil', { helix: h.id, wire: 2, ...both }); const r = K.regenerate(part, M); ok(good(r) && near(r.results.get(c.id).info.height, H0, 1e-9), 'a coil on a Helix feature takes its ends too'); }
+  // union with a body
+  { const part = P.newPart('Seat'); const s = sketchOn(part, front, (sk) => S.addCircle(sk, [0, 0], 14)); P.addFeature(part, 'extrude', { sketch: s.id, depth: 1 }); P.addFeature(part, 'coil', { radius: 10, pitch: 6, turns: 8, wire: 2, ...both }); const r = K.regenerate(part, M); ok(good(r) && closed(r.mesh.indices), 'joined to a seat plate: a closed mesh'); }
+  // refusals in words
+  const why = (props) => { const y = build(props); return y.r.results.get(y.c.id).status === 'error' ? msg(y.r, y.c.id) : 'built'; };
+  ok(/at least 2\.02/.test(why({ ...both, pitch: 1.5 })), 'pitch 1.5, wire 2: ' + why({ ...both, pitch: 1.5 }));
+  ok(/one active turn/.test(why({ ...both, turns: 2.5 })), '2.5 turns: ' + why({ ...both, turns: 2.5 }));
+  ok(/blend turns/i.test(why({ ...both, turns: 4, blendTurns: 2 })), 'blend too long: ' + why({ ...both, turns: 4, blendTurns: 2 }));
+  // a sketch outline ignores the ends
+  ok(H.coilEnds({ profile: 'sketch', ...both }) === null, 'a sketch outline has no ends');
+  // an old coil: the same triangles with the fields absent or both 'open'
+  const a = build({}), b = build({ startEnd: 'open', endEnd: 'open' });
+  ok(JSON.stringify(Array.from(a.r.mesh.positions)) === JSON.stringify(Array.from(b.r.mesh.positions)) && a.info.active === undefined, 'no ends: the same triangles as before, no new read-outs');
+  const old = H.coilMesh(H.circleLoop(10, 1, 32), H.helixDims({ radius: 10, pitch: 6, by: 'turns', turns: 8 }), H.helixFrame([0, 0, 0], [0, 0, 1]), 64);
+  ok(rel(a.r.stats.volume, old.volume, 1e-6), 'and as the plain sweep');
+  const plain = P.toJSON(a.part);
+  ok(!/startEnd|closedTurns/.test(plain) && P.toJSON(P.readPart(plain)) === plain && JSON.parse(plain).version === 8, 'an old coil reads and saves to the same text, version 8');
+  const y = dev({ ...both, closedTurns: 1.5, blendTurns: 0.75 }), text = P.toJSON(y.part);
+  ok(P.toJSON(P.readPart(text)) === text && JSON.parse(text).version === 28 && P.readPart(text).features[0].closedTurns === 1.5, `closed ends read back, file version ${JSON.parse(text).version}`);
+  { const j = JSON.parse(text), c0 = j.features[0], e = c0.endEnd; delete c0.endEnd; c0.endEnd = e; const t2 = JSON.stringify(j); ok(JSON.stringify(JSON.parse(P.toJSON(P.readPart(t2))).features) === JSON.stringify(j.features), 'ends added in another order save back in that order'); }
+  for (const [k, v] of [['startEnd', 'hook'], ['closedTurns', 9], ['blendTurns', 0]]) { const j = JSON.parse(text); j.features[0][k] = v; let e = ''; try { P.readPart(JSON.stringify(j)); } catch (err) { e = err.message; } ok(e.length > 0, `a bad ${k} is refused: ${e}`); }
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

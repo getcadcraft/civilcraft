@@ -47,3 +47,5 @@ The compass rule is a standard adjustment, not a least-squares one, and it does 
 - **Add as survey points**: the adjusted stations become survey points with the names you gave (else the next free numbers), description `TRAV`, no elevation. A loop's last station is its start, so it is not added twice. One step: {{key:Mod+Z}} undoes it.
 - **Add as a parcel** (loops): the adjusted stations become a [parcel](topic:parcels), with its labels and legal description.
 - **Report (CSV)**: the closure lines, then each station's direction, distance, unadjusted and adjusted coordinates and corrections.
+
+For single points by bearing and distance, or at a crossing, see [Create points](topic:create-points).

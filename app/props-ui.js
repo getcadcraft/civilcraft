@@ -4,8 +4,10 @@
  * mountProps(ctx) is called once by init(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
+import { isRoadway } from './roadway.js';   // 0.13 FX.846
 import { t } from './i18n.js';
 import { el, num, fillDl } from './ui-util.js';
+import { restation } from './restation.js';   // 0.13.2 #2564: a new start station moves the profile and the corridor ranges with it
 import { fixed, volumeText, grouped, parseStation, formatStation, dms, bearing, pct, areaText } from './units.js';
 import { earthworkFile, QTY_EXT } from './qtyout.js';
 import { cleanDesign, SPEED_UNITS } from './project.js';
@@ -36,6 +38,20 @@ export function mountProps(ctx) {
     if (s.alignments.length) {
       out.push(el('h3', { className: 'cv-h3' }, t('cv.props.alignments')));
       out.push(el('ul', { className: 'cv-plainlist' }, ...s.alignments.map((a) => { const al = ctx.project.alignment(a); return el('li', {}, el('button', { type: 'button', className: 'cv-linkbtn', onclick: () => { ctx.sel = { kind: 'alignment', id: a.id }; ctx.selPvi = -1; refresh(); } }, a.name), ' · ', al.ok ? fixed(al.length, 2) + ' ' + u().short : t('cv.al.needsfix')); })));
+    }
+    // 0.13 FX.845 (s-2486): Corridors, Terrains and Feature groups are listed here too, under the alignments (they were only in the Project browser)
+    const cors = ctx.coUi?.list?.() || [];
+    if (cors.length) {
+      out.push(el('h3', { className: 'cv-h3', 'data-pp-head': 'corridors' }, t('cv.ws.pb.corridors')));
+      out.push(el('ul', { className: 'cv-plainlist', 'data-pp-list': 'corridors' }, ...cors.map((c) => el('li', {}, el('button', { type: 'button', className: 'cv-linkbtn', 'data-pp-corridor': c.key, onclick: () => { ctx.sel = { kind: 'alignment', id: c.alignment }; ctx.selPvi = -1; refresh(); } }, c.alignmentName && c.alignmentName !== c.name ? t('cv.ws.pb.corridor', { alignment: c.alignmentName, name: c.name }) : c.name)))));
+    }
+    if ((s.terrains || []).length) {
+      out.push(el('h3', { className: 'cv-h3', 'data-pp-head': 'terrains' }, t('cv.ws.pb.terrains')));
+      out.push(el('ul', { className: 'cv-plainlist', 'data-pp-list': 'terrains' }, ...s.terrains.map((tn) => el('li', {}, el('button', { type: 'button', className: 'cv-linkbtn', 'data-pp-terrain': tn.id, onclick: () => ctx.tnUi?.open?.() }, tn.name), tn.use === 'existing' || tn.use === 'independent' ? ' · ' + t('tn.use.tag.' + tn.use) : ''))));
+    }
+    if ((s.featureGroups || []).length) {
+      out.push(el('h3', { className: 'cv-h3', 'data-pp-head': 'groups' }, t('cv.ws.pb.groups')));
+      out.push(el('ul', { className: 'cv-plainlist', 'data-pp-list': 'groups' }, ...s.featureGroups.map((g) => el('li', {}, el('button', { type: 'button', className: 'cv-linkbtn', 'data-pp-group': g.id, onclick: () => ctx.fgUi?.open?.(g.id) }, g.name)))));
     }
     if (s.pads.length) {
       out.push(el('h3', { className: 'cv-h3' }, t('cv.props.pads')));
@@ -98,11 +114,25 @@ export function mountProps(ctx) {
       el('p', { className: 'cv-note cv-span', 'data-al-speed-note': '' }, t('al.speed.note'))];
   }
 
+  /** 0.13 FX.846 (s-2488): the Roadway section, beside Railway: "This alignment is a roadway". Off (a wall, a ditch, a grading baseline): nothing else. On: the design speed and
+   *  class and the check against a national standard (those were always shown, for every alignment). One undo step; what was typed is kept when it is turned off. */
+  function roadwayBlock(a) {
+    const on = isRoadway(a), out = [el('h3', { className: 'cv-h3', 'data-al-roadway-h': '' }, t('rw.head'))];
+    const box = el('input', { type: 'checkbox', id: 'cv-al-roadway', 'data-al-roadway': '', checked: on });
+    box.addEventListener('change', () => { const v = box.checked; ctx.project.change(t(v ? 'rw.undo.on' : 'rw.undo.off'), () => { findAl(a.id).roadway = v; }, { keys: ctx.project.keysOf('alignments', a.id) }); say(t(v ? 'rw.said.on' : 'rw.said.off', { name: a.name })); });
+    out.push(el('label', { className: 'cv-check', for: 'cv-al-roadway' }, box, ' ', t('rw.on')));
+    if (!on) { out.push(el('p', { className: 'cv-note', 'data-al-roadway-note': '' }, t('rw.off.note'))); return out; }
+    out.push(el('div', { className: 'cv-props', 'data-al-roadway-body': '' }, ...designRows(a)));
+    out.push(...roadStdBlock(a, { change: (label, fn) => ctx.project.change(label, () => fn(findAl(a.id)), { keys: ctx.project.keysOf('alignments', a.id) }), units, say }));   // 0.12 FX.367
+    return out;
+  }
+
   function alignmentProps(a) {
     ui.propsH.textContent = t('sec.alignment');
     const al = ctx.project.alignment(a), U = u(), out = [];
     const alName = (v) => { ctx.project.change(t('cv.undo.al.rename'), () => { findAl(a.id).name = v.trim().slice(0, 120) || t('sec.alignment'); }, { keys: ctx.project.keysOf('alignments', a.id) }); };
-    const alStart = (v) => { const x = parseStation(v, units()); if (x === null) return false; ctx.project.change(t('cv.al.start'), () => { findAl(a.id).start = x; }, { keys: ctx.project.keysOf('alignments', a.id) }); };
+    // 0.13.2 #2564: the profile, the corridors' station ranges and the offset alignments that follow it keep their place on the alignment (restation.js); one undo step; the full look (it touches more than this alignment)
+    const alStart = (v) => { const x = parseStation(v, units()); if (x === null || !Number.isFinite(x)) return false; const was = Number(findAl(a.id).start) || 0; if (Math.abs(x - was) < 1e-9) return; ctx.project.change(t('cv.al.start'), (s) => { const al0 = findAl(a.id); al0.start = x; restation(s, a.id, x - was); }); };
     // 0.5 WL.23: a design minimum radius (empty = none): curves under it are said, with the smallest radius that fits
     const alMinR = (v) => { const x = v.trim() === '' ? 0 : Number(v); if (!(x >= 0)) return false; ctx.project.change(t('why.undo.minr'), () => { findAl(a.id).minR = x; }, { keys: ctx.project.keysOf('alignments', a.id) }); };
     if (window.ccPropGrid) {   // 0.8 PANEL-COMPACT: name, start station, minimum radius and the read-only length/end in the shared grid; design speed/class rows stay below
@@ -110,7 +140,7 @@ export function mountProps(ctx) {
       const rows = [gridRow('name', C, t('fl.props.name'), a.name, { maxLength: 120 }), gridRow('start', C, t('cv.al.start'), formatStation(Number(a.start) || 0, units())),
         gridRow('minR', C, t('why.minr') + ' (' + U.short + ')', a.minR > 0 ? String(a.minR) : '', { hint: t('why.minr.none') })];
       if (al.ok) rows.push(roRow('length', C, t('fl.props.length'), fixed(al.length, 2) + ' ' + U.short), roRow('end', C, t('cv.al.end'), formatStation(al.end, units())));
-      out.push(propGrid('alignment', C, rows, { name: { fn: alName }, start: { fn: alStart, station: true }, minR: { fn: alMinR } }), el('div', { className: 'cv-props' }, ...designRows(a)));   // 0.7.1 71.24
+      out.push(propGrid('alignment', C, rows, { name: { fn: alName }, start: { fn: alStart, station: true }, minR: { fn: alMinR } }), ...(a.rail?.on && !isRoadway(a) ? [el('div', { className: 'cv-props' }, ...designRows(a))] : []));   // 0.7.1 71.24; 0.13 FX.846: the speed and class sit under Roadway (a railway with no roadway keeps them here: its speeds read them)
     } else {
       const nm = el('input', { type: 'text', className: 'cv-input', id: 'cv-al-name', value: a.name, maxLength: 120 });
       nm.addEventListener('change', () => alName(nm.value));
@@ -119,7 +149,7 @@ export function mountProps(ctx) {
       minR.placeholder = t('why.minr.none');
       out.push(el('div', { className: 'cv-props' }, ...row(t('fl.props.name'), nm, 'cv-al-name'), ...row(t('cv.al.start'), st, 'cv-al-start'),
         ...row(t('why.minr'), el('div', { className: 'cv-row' }, minR, el('span', { className: 'cv-unit' }, U.short)), 'cv-al-minr'),
-        ...designRows(a),   // 0.7.1 71.24: design speed and class
+        ...(a.rail?.on && !isRoadway(a) ? designRows(a) : []),   // 0.7.1 71.24: design speed and class; 0.13 FX.846: under Roadway
         ...(al.ok ? [...row(t('fl.props.length'), fixed(al.length, 2) + ' ' + U.short), ...row(t('cv.al.end'), formatStation(al.end, units()))] : [])));
     }
     {   // 0.13 FX.800: an alignment as a construction element (a control line): dashed, in its own colour, left out of sheets and exports; corridors and targets still use it
@@ -148,12 +178,11 @@ export function mountProps(ctx) {
     });
     // 0.10.1 #1970: the PI whose row is under the pointer or has the focus is ringed on the plan
     [...tbody.children].forEach((tr, i) => { const on = () => ctx.hot(() => findAl(a.id)?.pis[i] || null), off = () => ctx.hot(null); tr.addEventListener('mouseenter', on); tr.addEventListener('mouseleave', off); tr.addEventListener('focusin', on); tr.addEventListener('focusout', off); });
-    out.push(el('div', { className: 'cv-table-wrap' }, el('table', { className: 'cv-table' },
+    out.push(el('div', { className: 'cv-table-wrap' }, el('table', { className: 'cv-table cv-pi-table', 'data-pi-table': '' },   // 0.13 FX.846: compact, so the Radius, Spiral and remove columns fit the panel
       el('thead', {},
         el('tr', {}, ...[['#', '#'], [t('pt.props.easting')], [t('pt.props.northing')], [t('se.c.r')]].map(([x]) => el('th', { scope: 'col', rowSpan: 2 }, x)), el('th', { scope: 'colgroup', colSpan: 3, className: 'cv-th-group' }, t('cv.al.col.spiral')), el('th', { rowSpan: 2 }, el('span', { className: 'visually-hidden' }, t('sec.props.remove')))),
         el('tr', {}, el('th', { scope: 'col' }, t('cv.al.col.in')), el('th', { scope: 'col' }, t('cv.al.col.out')), el('th', { scope: 'col' }, t('cv.al.col.next')))), tbody)));
     if (a.pis.some((q) => q.lsc > 0)) out.push(el('p', { className: 'cv-note', 'data-al-comp-note': '' }, t('cv.al.comp.note')));
-    out.push(...roadStdBlock(a, { change: (label, fn) => ctx.project.change(label, () => fn(findAl(a.id)), { keys: ctx.project.keysOf('alignments', a.id) }), units, say }));   // 0.12 FX.367
     out.push(tangentBlock(a), transformBlock('alignment', a.id));   // 0.9 WB.15 / WB.10
     // curves
     const cvs = al.ok ? al.curves : [];
@@ -173,11 +202,13 @@ export function mountProps(ctx) {
     }
     if (al.ok) out.push(el('p', { className: 'cv-note' }, t('cv.al.tangent', { b: bearing(al.elements[0].dir ?? al.elements[0].dirIn) })));
     if (al.ok) out.push(...elementsBlock(a, al, { units, download, fileStem, say }));   // 0.11 FX.369
+    out.push(...roadwayBlock(a));   // 0.13 FX.846: Roadway (this alignment is a roadway: design speed and class, national standard), beside Railway
     // 0.7.1 71.26: railway — track, gauge, transitions, cant per curve, limits, warnings, the cant diagram, quantities
     if (al.ok) out.push(...railProps({ el, project: () => ctx.project, units: () => units(), numInput: (...x) => numInput(...x), row: (...x) => row(...x), say: (m) => say(m) }, a, ctx.project.railPlan(a), (eg().surface ? graded().items?.find((x) => x.id === a.id && x.kind === 'corridor') : ctx.project.standInCorridors().find((x) => x.id === a.id)) || null));
     // profile. FX.350 (civil-11): the action buttons sit BEFORE the first fold heading; after the last heading (Sample lines) they were
     // folded away with it, so Swept path... was hidden until that block was opened.
     out.push(el('h3', { className: 'cv-h3' }, t('cv.prof.head')));
+    if (al.ok && (a.pvis.length || (a.profiles || []).length)) out.push(...ctx.profUi.block(a));   // 0.13 FX.846: the profiles of this alignment
     if (al.ok) out.push(...profileProps(a, al));
     // 0.13 FX.803 (s-2466): the corridor settings and the sample lines moved out to their own panels (Corridors, Sample lines): a short line and Open here
     if (al.ok) out.push(...corridorsLine(a), ...samplesLine(a));
@@ -187,7 +218,7 @@ export function mountProps(ctx) {
       al.ok ? skUi.button(a) : null,   // 0.4 V23
       al.ok ? swUi.button('alignment', a.id) : null,   // 0.6 WL.28
       al.ok ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pp-open': '', onclick: () => ppUi.open(a.id) }, el('i', { className: 'bi bi-file-earmark-pdf', 'aria-hidden': 'true' }), ' ', t('pp.ui.open')) : null,   // 0.4 V15
-      el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', onclick: () => command('delete') }, el('i', { className: 'bi bi-trash3', 'aria-hidden': 'true' }), ' ', t('fl.props.delete'))));
+      el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => command('delete') }, t('fl.props.delete'))));
     ui.props.replaceChildren(...out);
   }
 
@@ -251,7 +282,7 @@ export function mountProps(ctx) {
         el('td', interior ? {} : { className: 'cv-dash' }, interior ? numInput(v.L || 0, (x) => { const L = Number(x); if (!(L >= 0)) return false; ctx.project.change(t('cv.undo.pvi.l'), () => { findAl(a.id).pvis[i].L = L; }, { keys: ctx.project.keysOf('alignments', a.id) }); }, { label: t('cv.pvi.l.of', { n: i + 1 }), min: 0 }) : '—'),
         el('td', interior ? {} : { className: 'cv-dash' }, interior ? numInput(v.R || 0, (x) => { const Rv = Number(x); if (!(Rv >= 0)) return false; ctx.project.change(t('cv.undo.pvi.r'), () => { const q = findAl(a.id).pvis[i]; if (Rv > 0) q.R = Rv; else delete q.R; }, { keys: ctx.project.keysOf('alignments', a.id) }); }, { label: t('cv.pvi.r.of', { n: i + 1 }), min: 0, id: 'cv-pvi' + (i + 1) + '-r' }) : '—'),   // 0.11 FX.366: a circular vertical curve by its radius
         slopeCell(a, i),
-        el('td', {}, el('button', { type: 'button', className: 'cv-x cv-lock' + (v.locked ? ' is-on' : ''), 'data-pvi-lock': String(i), 'aria-pressed': String(!!v.locked), 'aria-label': t('cv.pvi.lock.of', { n: i + 1 }), title: t(v.locked ? 'cv.pvi.lock.on' : 'cv.pvi.lock.off'),
+        el('td', {}, el('button', { type: 'button', className: 'cv-x btn-icon-cc cv-lock' + (v.locked ? ' is-on' : ''), 'data-pvi-lock': String(i), 'aria-pressed': String(!!v.locked), 'aria-label': t('cv.pvi.lock.of', { n: i + 1 }), title: t(v.locked ? 'cv.pvi.lock.on' : 'cv.pvi.lock.off'),
           onclick: () => { ctx.project.change(t(v.locked ? 'cv.undo.pvi.unlock' : 'cv.undo.pvi.lock'), () => { const q = findAl(a.id).pvis[i]; if (q.locked) delete q.locked; else q.locked = true; }, { keys: ctx.project.keysOf('alignments', a.id) }); } }, el('i', { className: 'bi ' + (v.locked ? 'bi-lock-fill' : 'bi-unlock'), 'aria-hidden': 'true' }))),
         el('td', {}, el('button', { type: 'button', className: 'cv-x', 'aria-label': t('cv.pvi.remove.of', { n: i + 1 }), onclick: () => { ctx.project.change(t('cv.undo.pvi.remove'), () => { findAl(a.id).pvis.splice(i, 1); }, { keys: ctx.project.keysOf('alignments', a.id) }); ctx.selPvi = -1; } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' })))));
     });
@@ -275,9 +306,20 @@ export function mountProps(ctx) {
   function corridorSettings(a) {
     const al = ctx.project.alignment(a), out = [];
     if (!al.ok) return out;
-    out.push(...corridorProps(a));
+    out.push(...coFold(a, corridorProps(a)));   // 0.13.2 #2564: the offset assemblies section is a fold, closed until opened
     if (!a.rail?.on) out.push(...tpUi.moreCorridors(a, eg().surface ? graded() : { items: ctx.project.standInCorridors() }));   // 0.9 SU.1110: more corridors on this alignment
     return out;
+  }
+  /** 0.13.2 #2564 (s-2564): "Corridor - offset feature assemblies" is one fold (closed by default, the shell's caret at the right: right while closed, down while open);
+   *  everything corridorProps built up to the templates block goes inside it. Which alignments' folds are open is kept here, so a redraw after an edit keeps it. */
+  const coOpen = new Set();
+  function coFold(a, nodes) {
+    const at = nodes.findIndex((n) => n?.dataset && 'coSplit' in n.dataset);
+    const inner = (at < 0 ? nodes : nodes.slice(0, at)).filter((n) => !(n?.dataset && n.dataset.coType === 'offset' && n.tagName === 'H3'));
+    const after = at < 0 ? [] : nodes.slice(at + 1);
+    const d = el('details', { className: 'cv-co-fold', 'data-co-fold': a.id, open: coOpen.has(a.id) }, el('summary', { className: 'cv-co-fold-sum cv-h3', 'data-co-type': 'offset' }, t('co.type.offset')), ...inner);
+    d.addEventListener('toggle', () => { if (d.open) coOpen.add(a.id); else coOpen.delete(a.id); });
+    return [d, ...after];
   }
   /** Properties: "2 corridors" and an Open button (the Corridors panel on this alignment). */
   function corridorsLine(a) {
@@ -311,6 +353,14 @@ export function mountProps(ctx) {
         ...field('shoulder', t('cv.co.sh'), t('cv.undo.co.sh'), 1, U.short, 'cv-co-sh'), ...field('shoulderSlope', t('cv.co.ss'), t('cv.undo.co.ss'), 100, '%', 'cv-co-ss')]),
       ...(custom ? [] : [...field('cut', t('fl.props.cut'), t('cv.undo.co.cut'), 1, ': 1', 'cv-co-cut'), ...field('fill', t('fl.props.fill'), t('cv.undo.co.fill'), 1, ': 1', 'cv-co-fill')]),
       ...field('step', t('cv.co.step'), t('cv.undo.co.step'), 1, U.short, 'cv-co-step')));
+    if (!railTrack && !tplMode) {   // 0.13.2 #2564: no end condition: a side stops at the outer edge of its pavement (no side slope to the ground)
+      for (const side of ['L', 'R']) {
+        const id = 'cv-co-noend-' + side, box = el('input', { type: 'checkbox', id, 'data-co-noend': side, checked: !!a.corridor?.noEnd?.[side] });
+        box.addEventListener('change', () => { ctx.project.change(t(box.checked ? 'co.noend.undo.on' : 'co.noend.undo.off'), () => { const x = findAl(a.id); const ne = { ...(x.corridor.noEnd || {}) }; if (box.checked) ne[side] = true; else delete ne[side]; if (Object.keys(ne).length) x.corridor.noEnd = ne; else delete x.corridor.noEnd; }, { keys: ctx.project.keysOf('alignments', a.id) }); say(t(box.checked ? 'co.noend.said.on' : 'co.noend.said.off', { side: t(side === 'L' ? 'mt.side.l' : 'mt.side.r') })); });
+        out.push(el('label', { className: 'cv-check', for: id }, box, ' ', t(side === 'L' ? 'co.noend.l' : 'co.noend.r')));
+      }
+      out.push(el('p', { className: 'cv-note', 'data-co-noend-note': '' }, t('co.noend.note')));
+    }
     if (railTrack) out.push(el('p', { className: 'cv-note', 'data-rail-co-note': '' }, t('rail.co.note')));
     else if (tplMode) { /* 0.9 SU.1110: the templates block below replaces the assembly editor */ }
     else out.push(...assemblyProps({ el, project: () => ctx.project, units: () => units(), numInput: (...x) => numInput(...x), say: (m) => say(m) }, a));   // 0.7 D7.35
@@ -341,10 +391,11 @@ export function mountProps(ctx) {
       if (a.corridor.join !== false && !(it?.ties || []).length) out.push(el('p', { className: 'cv-note', 'data-corridor-join-note': '' }, t('cv.co.join.note')));
     }
     out.push(...junctionProps({ el, project: () => ctx.project, units: () => units(), numInput: (...x) => numInput(...x), row: (...x) => row(...x), graded: () => graded(), say: (m) => say(m) }, a, it));   // 0.12 SU.1937c: curb returns and turn lanes
+    out.push(el('span', { 'data-co-split': '', hidden: true }));   // (coFold: the offset section ends here, the templates block starts)
     out.push(...tpUi.corridorBlock(a, a.corridor, a.id, it));
     out.push(...ctx.mgUi.objectBlock(a.id));   // 0.12 #2167: its merge order and clip boundaries   // 0.9 SU.1110: templates by station, left and right apart
     if (tplMode) { out.push(el('p', { className: 'cv-note', 'data-tpl-mode-note': '' }, t('tpl.co.mode.note'))); return out; }
-    out.push(...targetProps({ el, project: () => ctx.project, say: (m) => say(m) }, a, it));   // 0.6 WL.25
+    out.push(...targetProps({ el, project: () => ctx.project, say: (m) => say(m), armPick, tol: ctx.tol }, a, it));   // 0.6 WL.25
     out.push(...superProps({ el, project: () => ctx.project, units: () => units(), numInput: (...x) => numInput(...x), row: (...x) => row(...x), say: (m) => say(m) }, a, it));   // 0.4 V18
     return out;
   }
@@ -537,7 +588,7 @@ export function mountProps(ctx) {
     out.push(...ctx.mgUi.objectBlock(d.id));   // 0.12 #2167: its merge order and clip boundaries
     out.push(cornersBlock('pad', d.id), padLinesBlock(d), transformBlock('pad', d.id));   // 0.9 WB.10 / WB.15 · 0.10.1 #1970
     out.push(volumeBlock());
-    out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', onclick: () => command('delete') }, el('i', { className: 'bi bi-trash3', 'aria-hidden': 'true' }), ' ', t('fl.props.delete'))));
+    out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => command('delete') }, t('fl.props.delete'))));
     ui.props.replaceChildren(...out);
   }
 
@@ -608,7 +659,7 @@ export function mountProps(ctx) {
     if (probs.length) out.push(el('div', { className: 'cv-report is-error' }, el('ul', {}, ...probs.map((p) => el('li', {}, p.msg)))));
     out.push(...(net().type === 'sanitary' ? seUi.structureRows(x) : drUi.structureRows(x)));   // 0.4 V19/V20; 0.6 LC.16 S1
     out.push(el('div', { className: 'cv-actions' }, pprUi.button(x.id)));   // 0.11 SU.1937
-    out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', onclick: () => command('delete') }, el('i', { className: 'bi bi-trash3', 'aria-hidden': 'true' }), ' ', t('fl.props.delete'))));
+    out.push(el('div', { className: 'cv-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => command('delete') }, t('fl.props.delete'))));
     ui.props.replaceChildren(...out);
   }
 
@@ -647,14 +698,14 @@ export function mountProps(ctx) {
     out.push(el('div', { className: 'cv-actions' },
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => setInverts(new Set([p.id])) }, t('cv.pp.auto')),
       pprUi.button(p.from),   // 0.11 SU.1937: the run from this pipe's upper structure
-      el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-danger', onclick: () => command('delete') }, el('i', { className: 'bi bi-trash3', 'aria-hidden': 'true' }), ' ', t('fl.props.delete'))));
+      el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger cv-danger', onclick: () => command('delete') }, t('fl.props.delete'))));
     ui.props.replaceChildren(...out);
   }
 
   /** FX.801 (s-2347): the buttons that do what the point shortcuts do (add / remove points, box select, copy, duplicate, delete, select none).
    *  The three selection buttons are modes of the Select tool: while one is on, a click (or a box drag) on the plan adds or removes points with no key held. */
   function pointTools() {
-    const btn = (icon, label, run, extra = {}) => el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-pt-tool' + (extra.danger ? ' cv-danger' : ''), 'data-pt-tool': extra.id, title: label, 'aria-label': label,
+    const btn = (icon, label, run, extra = {}) => el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-pt-tool' + (extra.danger ? ' btn-danger cv-danger' : ''), 'data-pt-tool': extra.id, title: label, 'aria-label': label,
       ...(extra.mode ? { 'aria-pressed': String(ctx.ptMode === extra.mode) } : {}), onclick: run }, el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' }));   // i18n-ignore: CSS class and selector parts
     const mode = (m) => () => { const on = ctx.ptMode !== m; command('select'); ctx.ptMode = on ? m : null; say(t(on ? 'cv.pts.mode.' + m : 'cv.pts.mode.off')); refresh(); };
     return el('div', { className: 'cv-pt-tools', role: 'group', 'aria-label': t('cv.pts.tools') },

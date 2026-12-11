@@ -33,11 +33,12 @@
         "robust-predicates": "3.0.3",
         "sql.js": "1.14.2",
         "three": "0.186.1",
+        "wasmoon": "1.16.0",
         "web-e57": "1.2.0"
     },
     "origin": "https://getcadcraft.com",
     "packed": {
-        "at": "2026-12-06T19:46:55Z",
-        "build": "dev"
+        "at": "2026-12-11T08:43:09Z",
+        "build": "0.14"
     }
 }

@@ -10,8 +10,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
-import { CLIENTS, byId, detect, plan, apply, remove, card, withEntry, withoutEntry, ENTRY, TEST_PROMPT, configPath, stripJsonc } from '../clients.mjs';
-import { main as setupMain, nodeIo } from '../setup.mjs';
+import { CLIENTS, byId, detect, plan, apply, remove, card, withEntry, withoutEntry, entryWithFile, ENTRY, TEST_PROMPT, configPath, stripJsonc } from '../clients.mjs';
+import { main as setupMain, nodeIo, packagedClaude } from '../setup.mjs';
 import { runBridge, connectFile, readConnect } from '../bridge.mjs';
 import { createLiveServer } from '../live-server.mjs';
 import { createDispatcher } from '../core.mjs';
@@ -310,6 +310,24 @@ await srv.close();
   await b.end(); await srv2.close();
 }
 {
+  // FX.898: initialize answered while Studio was away, then Studio appears: the next legacy request opens a session first
+  // (it was refused with "Mcp-Session-Id is required (initialize first)")
+  let c = null;
+  const b = session(() => c, 40);
+  b.send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', clientInfo: { name: 'late-studio' }, capabilities: {} } });
+  await b.wait(1);
+  const srv3 = createLiveServer({ forward: (m, s) => disp.handle(m, s), port: 0 });
+  const s3 = await srv3.start();
+  c = { url: s3.url, token: s3.token };
+  await b.wait(2, 2500);   // list_changed
+  b.send({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
+  b.send({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'cad_hello', arguments: {} } });
+  await b.wait(4);
+  const byId2 = (n) => b.got.find((x) => x.id === n);
+  ok(byId2(2) && byId2(2).result && byId2(2).result.tools.some((t) => t.name === 'cad_hello') && byId2(3) && byId2(3).result && byId2(3).result.structuredContent.hi === 'late-studio', 'bridge FX.898: after Studio appears, tools/list and a call get a session by themselves', b.got);
+  await b.end(); await srv3.close();
+}
+{
   // #1985: Studio starting (its hub page not loaded) or busy answers -32603. Safe messages, and messages the hub never got, are
   // sent again after a pause; a tools/call the hub may have got is not sent twice; what is left is said in plain words.
   const seen = [];
@@ -377,6 +395,32 @@ await srv.close();
   const cx = byId('codex'); put(path.join(home, '.codex/config.toml'), '[model]\nname = "x"\n');
   const cxa = await apply(cx, env, io, rootEntry('/tmp/a b')); ok(/args = \["-y","@getcadcraft\/mcp","--root","\/tmp\/a b"\]/.test(get(path.join(home, '.codex/config.toml'))), 'Codex TOML: the folder in args');
   await undo(cx, env, io, cxa);
+}
+// ---- FX.850: a packaged (MSIX) Claude Desktop, and Studio's connection file named in the entry
+{
+  const local = path.join(root, 'Local'), roaming = path.join(root, 'Roaming');
+  fs.mkdirSync(path.join(local, 'Packages', 'Claude_pzs8sxrjxfjjc'), { recursive: true });
+  fs.mkdirSync(roaming, { recursive: true });
+  ok(packagedClaude(local, roaming)[0].endsWith(path.join('LocalCache', 'Roaming', 'Claude')), 'packaged, no settings yet: the package\'s own AppData');
+  fs.mkdirSync(path.join(roaming, 'Claude'));
+  ok(packagedClaude(local, roaming).length === 0, 'an ordinary %APPDATA%\\Claude and no Claude-Data: the usual place stands');
+  const dir = path.join(local, 'Claude-Data', 'claude_pzs8sxrjxfjjc');
+  fs.mkdirSync(dir, { recursive: true });
+  ok(packagedClaude(local, roaming).join() === dir, 'Claude-Data\\<package> wins');
+  const connectPath = 'C:\\Users\\me\\AppData\\Roaming\\CadCraft Studio\\connect.json';
+  const wenv = { platform: 'win32', home: 'C:\\Users\\me', appdata: 'C:\\Users\\me\\AppData\\Roaming', xdgConfig: 'x', packagedClaude: ['C:\\L\\Claude-Data\\claude_x'], connectFile: { path: connectPath, exists: true } };
+  ok(configPath(cd, wenv) === 'C:\\L\\Claude-Data\\claude_x\\claude_desktop_config.json', 'the packaged folder is the one used', configPath(cd, wenv));
+  ok(configPath(cd, { ...wenv, packagedClaude: [] }) === 'C:\\Users\\me\\AppData\\Roaming\\Claude\\claude_desktop_config.json', 'without one, %APPDATA%\\Claude as before');
+  const mem = new Map();
+  const mio = { exists: async (p) => mem.has(p) || p === wenv.packagedClaude[0], read: async (p) => mem.get(p), write: async (p, t) => { mem.set(p, t); }, rename: async (a, b) => { mem.set(b, mem.get(a)); mem.delete(a); }, mkdirp: async () => {}, which: async () => null, run: async () => ({ code: 1, out: '' }) };
+  ok((await detect(cd, wenv, mio)).found, 'detect: the packaged Claude Desktop is found');
+  await apply(cd, wenv, mio);
+  const ent2 = JSON.parse(mem.get(configPath(cd, wenv))).mcpServers.cadcraft;
+  ok(ent2.env.CADCRAFT_CONNECT_FILE === connectPath && ent2.args.join(' ') === '-y @getcadcraft/mcp connect', 'the entry written names the connection file', ent2);
+  ok(JSON.parse(card(cd, wenv).paste).mcpServers.cadcraft.env.CADCRAFT_CONNECT_FILE === connectPath, 'so does the paste-it-yourself text');
+  ok(withEntry(byId('codex'), '', entryWithFile(ENTRY, wenv)).includes('env = { CADCRAFT_CONNECT_FILE = ' + JSON.stringify(connectPath) + ' }'), 'Codex TOML');
+  ok(JSON.parse(withEntry(byId('opencode'), '', entryWithFile(ENTRY, wenv))).mcp.cadcraft.environment.CADCRAFT_CONNECT_FILE === connectPath, 'OpenCode calls it environment');
+  ok(!entryWithFile({ command: 'npx', args: ['-y', '@getcadcraft/mcp', '--root', '/x'] }, wenv).env, 'the hub-less entry is left alone');
 }
 fs.rmSync(root, { recursive: true, force: true });
 console.log(`\nconnect:${pass} passed, ${fail} failed`);

@@ -48,7 +48,7 @@ try {
   await page.evaluate(async () => {
     const cmd = (l) => { window.cadcraft.engine.text(l); return new Promise((r) => setTimeout(r, 80)); };
     window.cadcraft.engine.run('ELSHEET'); await new Promise((r) => setTimeout(r, 200));
-    for (const l of ['A3', 'Control']) await cmd(l);
+    for (const l of ['A3', 'Control', '', '']) await cmd(l);
     window.cadcraft.engine.run('ELSYMBOL'); await new Promise((r) => setTimeout(r, 200));
     for (const l of ['contact.no', '60,150']) await cmd(l);
     for (const l of ['-K9']) await cmd(l);

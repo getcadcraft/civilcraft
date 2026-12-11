@@ -107,5 +107,70 @@ const asm3 = A.newAssembly('C'); const s3 = A.insertPart(asm3, P.newPart('X'));
 const q3 = PAT.addPattern(asm3, s3.id, { kind: 'linear', count: 3, dir: [1, 0, 0], spacing: 10 });
 A.removeInstance(asm3, q3.copies[1]);
 ok(asm3.patterns[0].count === 2 && asm3.patterns[0].copies.length === 1, 'removing one copy through the core lowers the count');
+// ---------------------------------------------------------------- 0.14 MW.232: along a path
+const S = await import(DEV + '/sketch.js'), PATH = await import(DEV + '/asm-path.js');
+const railWith = (draw) => {
+  const part = P.newPart('Rail'), sk = S.newSketch();
+  draw(sk);
+  const f = P.addFeature(part, 'sketch', { plane: front, sketch: sk });
+  const asm4 = A.newAssembly('Path');
+  const rail = A.insertPart(asm4, part), br = A.insertPart(asm4, P.newPart('Bracket'), { place: T(5, 7, 3) });
+  const builds = new Map([[rail.part, { exact: true, frames: new Map([[f.id, V.BASE_PLANES.front]]) }], [br.part, { exact: true, frames: new Map() }]]);
+  return { asm4, rail, br, builds, ref: { inst: rail.id, sketch: f.id } };
+};
+const pos = (w) => [w[12], w[13], w[14]];
+{ // a line
+  const q = railWith((sk) => S.addLine(sk, [0, 0], [100, 0]));
+  const pp = PAT.addPattern(q.asm4, q.br.id, { kind: 'path', count: 6, path: q.ref });
+  ok(pp.copies.length === 5 && A.fileVersion(q.asm4) === 12, 'path pattern: 6 parts, assembly file version 12');
+  const w = A.placeAll(q.asm4, q.builds, { solve: false }).world;
+  ok(pp.copies.every((c, k) => near(pos(w.get(c)), [5 + 20 * (k + 1), 7, 3])), 'line: equal spacing over the whole path, the source keeps its offset from it');
+  PAT.editPattern(q.asm4, pp.id, { mode: 'spacing', spacing: 30 });
+  ok(PAT.syncPathPatterns(q.asm4, q.builds, w) === true && pp.copies.length === 3 && pp.count === 6, 'spacing 30 on 100 mm: 4 parts fit, the 2 past the end are left out, the count asked for is kept');
+  const w2 = A.placeAll(q.asm4, q.builds, { solve: false }).world;
+  ok(near(pos(w2.get(pp.copies[2])), [95, 7, 3]) && PAT.syncPathPatterns(q.asm4, q.builds, w2) === false, 'typed spacing from the start, and a second look changes nothing');
+  PAT.editPattern(q.asm4, pp.id, { spacing: 10 });
+  PAT.syncPathPatterns(q.asm4, q.builds, w2);
+  ok(pp.copies.length === 5, 'a shorter spacing brings the copies back');
+  PAT.editPattern(q.asm4, pp.id, { mode: 'equal', reverse: true });
+  const w3 = A.placeAll(q.asm4, q.builds, { solve: false }).world;
+  ok(near(pos(w3.get(pp.copies[4])), [5 - 100, 7, 3]), 'start at the other end: the stations run backwards');
+  const back4 = A.readAssembly(A.toJSON(q.asm4));
+  ok(back4.version === 12 && back4.patterns[0].kind === 'path' && back4.patterns[0].reverse === true && back4.patterns[0].path.sketch === q.ref.sketch && back4.patterns[0].turn === true, 'a path pattern reads back');
+  const bad4 = JSON.parse(A.toJSON(q.asm4)); bad4.patterns[0].path = { inst: 'x', sketch: 1 };
+  ok(throws(() => A.readAssembly(JSON.stringify(bad4)), /patterns in this file/), 'a path that is not a sketch reference is refused');
+  const un = JSON.parse(A.toJSON(q.asm4)); un.patterns[0].kind = 'spiral';
+  const got = A.readAssembly(JSON.stringify(un));
+  ok(!got.patterns && got.instances.every((i) => !i.pat) && A.lastLayoutsDropped() === 1, 'a pattern of an unknown kind is left out and counted; its copies are plain parts');
+  ok(throws(() => PAT.addPattern(q.asm4, q.rail.id, { kind: 'path', count: 3, path: q.ref }), /own sketch/), 'a part cannot be patterned along its own sketch');
+}
+{ // a quarter arc: positions and the turn
+  const q = railWith((sk) => S.addArc(sk, [0, 0], [10, 0], [0, 10]));
+  q.br.place = T(10, 0, 0);
+  const c = PATH.worldPath(q.asm4, q.builds, new Map(), q.ref);
+  ok(Math.abs(c.L - 5 * Math.PI) < 1e-12, 'arc length is r times the angle (' + c.L + ')');
+  const pp = PAT.addPattern(q.asm4, q.br.id, { kind: 'path', count: 4, path: q.ref });
+  const w = A.placeAll(q.asm4, q.builds, { solve: false }).world;
+  ok(pp.copies.every((id, k) => { const a = (k + 1) * Math.PI / 6; return near(pos(w.get(id)), [10 * Math.cos(a), 10 * Math.sin(a), 0], 1e-12) && near(V.applyDir(w.get(id), [1, 0, 0]), [Math.cos(a), Math.sin(a), 0], 1e-12); }), 'arc: copies sit on it and turn 30 degrees each');
+  PAT.editPattern(q.asm4, pp.id, { turn: false });
+  const w2 = A.placeAll(q.asm4, q.builds, { solve: false }).world;
+  ok(near(V.applyDir(w2.get(pp.copies[2]), [1, 0, 0]), [1, 0, 0]) && near(pos(w2.get(pp.copies[2])), [0, 10, 0], 1e-12), 'turn off: the source\'s orientation is kept');
+}
+{ // a spline: stations are evenly spaced along the curve itself
+  const q = railWith((sk) => S.addSpline(sk, [[0, 0], [30, 20], [70, -20], [100, 0]]));
+  const c = PATH.worldPath(q.asm4, q.builds, new Map(), q.ref);
+  let len = 0, prev = c.at(0).p;
+  for (let k = 1; k <= 20000; k++) { const p1 = c.at(c.L * k / 20000).p; len += V.len(V.sub(p1, prev)); prev = p1; }
+  ok(Math.abs(len - c.L) < 1e-5 && c.L > 100, 'spline: the length agrees with 20000 chords (' + c.L.toFixed(6) + ' against ' + len.toFixed(6) + ')');
+  const walk = (a, b) => { let s = 0, p0 = c.at(a).p; for (let k = 1; k <= 4000; k++) { const p1 = c.at(a + (b - a) * k / 4000).p; s += V.len(V.sub(p1, p0)); p0 = p1; } return s; };
+  const pp = PAT.addPattern(q.asm4, q.br.id, { kind: 'path', count: 6, path: q.ref });
+  ok([0, 1, 2, 3, 4].every((k) => Math.abs(walk(c.L * k / 5, c.L * (k + 1) / 5) - c.L / 5) < 1e-5), 'and the six stations are one fifth of the length apart along the curve');
+  const w = A.placeAll(q.asm4, q.builds, { solve: false }).world;
+  ok(near(pos(w.get(pp.copies[4])), [105, 7, 3], 1e-9), 'the last copy is moved by the whole path');
+}
+{ // two separate curves are not a path
+  const q = railWith((sk) => { S.addLine(sk, [0, 0], [10, 0]); S.addLine(sk, [0, 5], [10, 5]); });
+  ok(PATH.pathChoices(q.asm4, q.builds).length === 0 && /2 separate runs/.test(PATH.curveOf(q.asm4.parts[q.rail.part].part.features[0].sketch).error), 'a sketch with two runs is not offered, and says why');
+}
 console.log(`asm-pattern: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

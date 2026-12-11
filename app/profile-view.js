@@ -6,6 +6,11 @@
  *   const pv = new ProfileView(canvas)
  *   pv.set({ eg, profile, pvis, start, end, units, sel, hover, features })   then pv.draw()
  *   pv.toData(sx, sy) → { sta, z }    pv.toScreen(sta, z)    pv.hitPvi(sx, sy) → index | -1
+ *   profiles (0.13 FX.846, profiles.js): [{ id, name, color, active, pvis, profile }] — every profile of the alignment, each drawn in its color (the active one thick, with the
+ *     PVIs; `pvis`/`profile` above are the active one's); pv.hitProfile(sx, sy) → id | null
+ *   alignments (0.13 FX.846, alignment-cross.js): [{ id, name, crossings [{ sta, sta2, z | null }] }] — other alignments that cross this one: a dashed vertical at the
+ *     station with the name and the station, and a marker at the crossing alignment's own elevation when it has a profile (z null = none shown);
+ *     pv.hitAlignment(sx, sy) → id | null
  *   utilities (0.11 SU.1810): [{ sta, service, name, top, bottom, size }] — a utility run crossing the alignment: a bar from the bottom to the top of the pipe or
  *   cable at that station (absolute elevations), in its service's colour, labelled "<name or service> <size> mm"
  *   features (0.5 WL.20, featureline.js featureProfile): [{ id, name, crossings [{sta, z}], runs [[{sta, z}]] }] — each
@@ -21,7 +26,8 @@
 import { t } from "./i18n.js";
 import { formatStation, fixed, pct } from './units.js';
 import { LABEL_FONT, mix } from './view.js';
-import { cantAt } from './rail.js';   // 0.7.1 71.26: the cant band
+import { cantAt } from './rail.js';
+const PROFILE_HEX = { red: '#b3122e', blue: '#1e48c8', green: '#17703a', orange: '#b85c00', violet: '#5b3cc4', cyan: '#0e7490', magenta: '#a21caf', ochre: '#8a6d00' };   // 0.13 FX.846: when a layer color is missing   // 0.7.1 71.26: the cant band
 
 export class ProfileView {
   constructor(canvas) {
@@ -75,6 +81,8 @@ export class ProfileView {
     for (const p of d.eg || []) if (p.z !== null) { lo = Math.min(lo, p.z); hi = Math.max(hi, p.z); }
     for (const v of d.pvis || []) { lo = Math.min(lo, v.z); hi = Math.max(hi, v.z); }
     for (const f of d.features || []) for (const q of [...f.crossings, ...f.runs.flat()]) { lo = Math.min(lo, q.z); hi = Math.max(hi, q.z); }
+    for (const f of d.alignments || []) for (const q of f.crossings) if (q.z !== null) { lo = Math.min(lo, q.z); hi = Math.max(hi, q.z); }   // 0.13 FX.846
+    for (const f of d.profiles || []) if (!f.active) for (const v of f.pvis || []) { lo = Math.min(lo, v.z); hi = Math.max(hi, v.z); }   // 0.13 FX.846: the other profiles
     for (const q of d.points || []) if (q.z !== null) { lo = Math.min(lo, q.z); hi = Math.max(hi, q.z); }   // CV.9: a projected point stays in view
     for (const u of d.utilities || []) if (u.bottom !== null && u.top !== null) { lo = Math.min(lo, u.bottom); hi = Math.max(hi, u.top); }   // 0.11 SU.1810: a deep pipe stays in view
     if (!Number.isFinite(lo)) { lo = 0; hi = 10; }
@@ -99,6 +107,31 @@ export class ProfileView {
     for (const f of this.data?.features || []) for (const c of f.crossings) { const s = this.toScreen(c.sta, c.z), dd = Math.hypot(s.x - sx, s.y - sy); if (dd < bd) { bd = dd; best = f.id; } }
     return best;
   }
+  hitProfile(sx, sy, px = 9) {   // 0.13 FX.846: the profile line nearest the point (any profile of the alignment), or null
+    let best = null, bd = px;
+    const len = Math.max(1e-6, this.s1 - this.s0);
+    for (const f of this.data?.profiles || []) {
+      if (!f.profile || (f.profile.pvis?.length || 0) < 2) continue;
+      const pts = f.profile.sample(len / 300).filter((q) => q.z !== null).map((q) => this.toScreen(q.sta, q.z));
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i], dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+        const u = L2 > 0 ? Math.max(0, Math.min(1, ((sx - a.x) * dx + (sy - a.y) * dy) / L2)) : 0;
+        const dd = Math.hypot(sx - a.x - dx * u, sy - a.y - dy * u);
+        if (dd < bd) { bd = dd; best = f.id; }
+      }
+    }
+    return best;
+  }
+  hitAlignment(sx, sy, px = 8) {   // 0.13 FX.846: a crossing alignment's marker (or, with no elevation, its station line near the top of the plot)
+    let best = null, bd = px;
+    const P = this.plot;
+    for (const f of this.data?.alignments || []) for (const c of f.crossings) {
+      const x = this.toScreen(c.sta, 0).x;
+      const dd = c.z === null ? (sy >= P.y1 && sy <= P.y1 + 26 ? Math.abs(x - sx) : Infinity) : Math.hypot(x - sx, this.toScreen(c.sta, c.z).y - sy);
+      if (dd < bd) { bd = dd; best = f.id; }
+    }
+    return best;
+  }
   hitPvi(sx, sy, px = 9) {
     const d = this.data;
     if (!d) return -1;
@@ -110,7 +143,7 @@ export class ProfileView {
   colors() {
     const cs = getComputedStyle(document.documentElement), t = (n, f) => cs.getPropertyValue(n).trim() || f;
     const bg = t('--sheet-2', '#ffffff'), ink = t('--ink', '#17202b');
-    return { bg, ink, ink2: t('--ink-2', '#34404e'), grid: t('--grid', '#d5dde5'), eg: mix(ink, bg, 0.25), fg: t('--layer-red', '#b3122e'), action: t('--action', '#1e48c8'), green: t('--layer-green', '#17703a'), muted: mix(ink, bg, 0.6), fl: t('--layer-violet', '#5b3cc4') };
+    return { bg, ink, ink2: t('--ink-2', '#34404e'), grid: t('--grid', '#d5dde5'), eg: mix(ink, bg, 0.25), fg: t('--layer-red', '#b3122e'), action: t('--action', '#1e48c8'), green: t('--layer-green', '#17703a'), muted: mix(ink, bg, 0.6), fl: t('--layer-violet', '#5b3cc4'), cross: t('--layer-orange', '#b85c00'), pcol: (k) => t('--layer-' + k, PROFILE_HEX[k] || '#b3122e') };
   }
 
   draw() {
@@ -161,6 +194,14 @@ export class ProfileView {
       ctx.stroke(); ctx.setLineDash([]);
     }
     const prof = d.profile;
+    const act = (d.profiles || []).find((q) => q.active);
+    if (act) C.fg = C.pcol(act.color);   // 0.13 FX.846: the active profile's color (red until the person picks another)
+    for (const q of d.profiles || []) {   // 0.13 FX.846: the other profiles, each in its color
+      if (q.active || !q.profile || q.profile.pvis.length < 2) continue;
+      ctx.strokeStyle = C.pcol(q.color); ctx.lineWidth = 1.8; ctx.beginPath(); let started = false;
+      q.profile.sample(len / 400).forEach((s0) => { if (s0.z === null) return; const s = this.toScreen(s0.sta, s0.z); if (started) ctx.lineTo(s.x, s.y); else { ctx.moveTo(s.x, s.y); started = true; } });
+      ctx.stroke();
+    }
     if (prof && prof.pvis.length >= 2) {
       ctx.strokeStyle = C.fg; ctx.lineWidth = 2.2; ctx.beginPath();
       prof.sample(len / 400).forEach((q, i) => { if (q.z === null) return; const s = this.toScreen(q.sta, q.z); i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); });
@@ -174,6 +215,8 @@ export class ProfileView {
     }
     ctx.restore();
     this.drawFeatures(C);
+    this.drawAlignments(C);   // 0.13 FX.846
+    this.drawProfileNames(C);
     this.drawUtilities(C);
     this.drawPoints(C);
 
@@ -341,6 +384,52 @@ ProfileView.prototype.drawUtilities = function drawUtilities(C) {
     const x = right ? a.x + 8 : a.x - 8, ty = y + h / 2;
     ctx.strokeText(text, x, ty); ctx.fillText(text, x, ty);
     ctx.restore();
+  }
+};
+
+/** 0.13 FX.846: with several profiles, each line's name at its right end, in its color (the active one marked with a dot). */
+ProfileView.prototype.drawProfileNames = function drawProfileNames(C) {
+  const ctx = this.ctx, d = this.data, P = this.plot, list = (d.profiles || []).filter((q) => q.profile && q.profile.pvis.length >= 2);
+  if (list.length < 2) return;
+  ctx.font = '600 11px ' + LABEL_FONT; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+  const used = [];
+  for (const q of list) {
+    const last = q.profile.pvis[q.profile.pvis.length - 1];
+    const s = this.toScreen(Math.min(this.s1, last.sta), q.profile.elevationAt(Math.min(this.s1, last.sta)) ?? last.z);
+    if (s.y < P.y1 - 2 || s.y > P.y0 + 2) continue;
+    let y = s.y - 5; while (used.some((u) => Math.abs(u - y) < 13)) y -= 13;
+    used.push(y);
+    ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = C.bg; ctx.fillStyle = C.pcol(q.color);
+    const text = (q.active ? '\u25CF ' : '') + q.name, x = Math.min(P.x1 - 4, Math.max(P.x0 + 4, s.x - 4));
+    ctx.strokeText(text, x, y); ctx.fillText(text, x, y); ctx.restore();
+  }
+};
+
+/** 0.13 FX.846: alignments crossing this one: a dashed station line, a marker at the crossing alignment's elevation (when it has a profile), and
+ *  its name, station and elevation up the line (the name and station alone when it has no profile). */
+ProfileView.prototype.drawAlignments = function drawAlignments(C) {
+  const ctx = this.ctx, d = this.data, P = this.plot;
+  const units = d.units;
+  for (const f of d.alignments || []) {
+    ctx.font = '600 11px ' + LABEL_FONT;
+    for (const c of f.crossings) {
+      const x = this.toScreen(c.sta, 0).x;
+      if (x < P.x0 - 1 || x > P.x1 + 1) continue;
+      ctx.save(); ctx.strokeStyle = C.cross; ctx.globalAlpha = 0.55; ctx.lineWidth = 1; ctx.setLineDash([2, 4]);
+      ctx.beginPath(); ctx.moveTo(x, P.y1); ctx.lineTo(x, P.y0); ctx.stroke(); ctx.restore();
+      const text = c.z === null ? t('pv.al.cross', { name: f.name, sta: formatStation(c.sta, units) }) : t('pv.al.cross.z', { name: f.name, sta: formatStation(c.sta, units), z: fixed(c.z, 2) });
+      let y = P.y1 + 4;
+      if (c.z !== null) {
+        const s = this.toScreen(c.sta, c.z);
+        ctx.fillStyle = C.cross; ctx.strokeStyle = C.bg; ctx.lineWidth = 1.2;
+        ctx.fillRect(s.x - 4.5, s.y - 4.5, 9, 9); ctx.strokeRect(s.x - 4.5, s.y - 4.5, 9, 9);
+        y = Math.max(P.y1 + 4, Math.min(s.y - 8 - ctx.measureText(text).width, P.y0 - 4 - ctx.measureText(text).width));
+      }
+      const w = ctx.measureText(text).width;
+      ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = C.bg; ctx.fillStyle = C.cross;
+      ctx.translate(x - 4, y + w); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.strokeText(text, 0, 0); ctx.fillText(text, 0, 0); ctx.restore();
+    }
   }
 };
 

@@ -14,6 +14,7 @@ keywords: dry run, checklist, maker review, corner drilling, dowel, cut list, cs
 - **Drilling list (CSV):** the shelf-pin, hinge-plate, cup-hinge and drawer-slide holes on the 32 mm system, by part and face, and the corner cabinets' holes (below).
 - **Drilling as XML (generic):** the same holes, a panel at a time, in a format of our own that is described below. It is not any boring machine's file format.
 - **Hardware list (CSV)** and **Cost estimate (CSV).**
+- **Countertop list (CSV)** and **Countertop pieces (DXF):** each piece with its length and width, then its cutouts with kind, size, corner radius, mount, the distance from the start end, the front edge and the far end, and the polished edge length. The DXF of a piece has the outline on layer CC-COUNTER and the openings on their own layer CC-CUTOUT (labels on CC-CUTOUT-TEXT).
 - **Labels:** a printable page of labels, one for each piece, with its name, cabinet, size, material, a drawing of its banded edges and a Code 128 bar code. After a nest the labels are in cutting order.
 - **Nested sheets (DXF):** every sheet of every material, with layers for the sheet, the parts and the labels.
 

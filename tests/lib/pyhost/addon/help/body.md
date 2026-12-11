@@ -84,6 +84,30 @@ cc.close()
 
 The function names and keyword arguments are the same as inside the app. `connect_studio()` finds the open Studio by the file Studio writes for you alone, so no token goes into your code, and Studio's Settings under Assistants decides which tools you get. `connect(root=...)` touches only the folders you name and only the permission groups you allow (read by default). A failing tool raises `cadcraft.ToolError` with the tool's own message.
 
+## Write the script in Lua
+
+Pick **Lua** in the Language box at the top of the panel to write the script in Lua 5.4 instead of Python. It works the same tools in the same sealed worker, with the same Run, Run selection, Stop, limits and one undo step per run. Each language keeps its own text in the editor, and the choice is remembered for the app. A `.lua` file opened in the editor switches the choice by itself.
+
+- **Calling a tool.** `cc` is already there (or `local cc = require('cadcraft')`). A tool is one call with named values in a table: `cc.walls_add{ level = "Level 1", points = { {0, 0}, {5000, 0} } }`, or `cc.model_describe()` with none. A tool whose name is a Lua word gets an underscore (`cc.end_`). The Tools list inserts calls in this form.
+- **Lists of tools.** `cc.tools()` lists the names, `cc.help('name')` tells what a tool takes, `cc.app` is the app's name.
+- **Tables in.** A table with string keys is an object, a sequence is a list (1-based in Lua, 0-based in the tool), numbers stay numbers, an empty table is a list or an object as the tool asks, and `cc.null` stands for null.
+- **Tables out.** The answer is a plain table: lists start at 1, a key whose value is null is left out.
+- **Errors.** A wrong argument gives the tool's own message, with the script's line number, before anything is changed. A tool that fails raises a Lua error with its message; wrap the call in `pcall(function() ... end)` to go on after it.
+- **Output.** `print` goes to the console.
+- **Same as Python.** The Tools list, Examples, Run selection, saving a script (with `-- button:`, `-- icon:`, `-- tip:`, `-- command:` and `-- input name: type = default | Label` lines for a toolbar button and its form; a form's answers are in `cc.inputs`), Stop at once, the two-minute limit, and one Undo for a whole run.
+- **Not in Lua.** Record steps (it writes Python), Step and Run to cursor, the plug-in folder (Python files only) and the PartCraft Script workspace. A Lua script has no `io`, no `os` beyond the clock and date, no `require` of anything but `cadcraft`, no `load` of compiled chunks and no way into the page.
+- **The engine.** The first Lua run fetches the Lua engine (about 1 MB, once). Save for offline keeps it; Keep Python on this device does not, so Lua needs a connection the first time.
+
+```lua
+-- Four walls in a square, one call each; print shows each answer.
+local corners = { {0, 0}, {5000, 0}, {5000, 5000}, {0, 5000} }
+for i = 1, 4 do
+  local a, b = corners[i], corners[i % 4 + 1]
+  local r = cc.walls_add{ level = "Level 1", points = { a, b } }
+  print(i, #r.walls)
+end
+```
+
 ## The sandbox
 
 The script runs in a sealed Python, CPython's own WebAssembly build, in a separate worker. A fresh interpreter starts for every run.
@@ -92,6 +116,8 @@ The script runs in a sealed Python, CPython's own WebAssembly build, in a separa
 - It has **no packages beyond the standard library**, **no files** on your computer and **no network**. It cannot reach anything in the page.
 - Through `cadcraft` it can call every tool the app offers, so it **can change, save and export** the open file, as an assistant you allow could. Read the script before you run one you did not write.
 - The first run fetches the Python runtime (about 7 MB over the network, once; the browser keeps it). The console shows the progress.
+
+{{record}}
 
 ## Examples that run in {{app}}
 

@@ -288,8 +288,7 @@ export function layoutR2007(parts, helpers) {
   const map = [];
   for (const o of parts.objects) { map.push([o.handle, ob.pos]); ob.raw(o.data); }
   // [name, data, encoding (1 = plain, 4 = RS interleaved), max page size]
-  // Spec gap: encoding 1 pages are stored without Reed-Solomon coding (AutoCAD's SummaryInfo and AppInfo pages in
-  // example_2007.dwg are the bare data followed by padding).
+  // Encoding 1 pages hold the bare data, then its Reed-Solomon parity, then padding (see addPage below).
   const sections = [
     ['AcDb:SummaryInfo', summaryInfo(version, parts.jd), 1, 0x80],
     // Compatibility, found by experiment: LibreDWG 0.14's dwgread (a test-only black box; see PROVENANCE.md) reported
@@ -316,7 +315,22 @@ export function layoutR2007(parts, helpers) {
       const crc = crc64Mirrored(comp, updateSeed1(0n, comp.length));
       let stored;
       if (encoding === 4) stored = rsEncode(pad8(comp), RS_DATA, true, () => rnd.padByte());
-      else { stored = new Uint8Array(maxSize + 0x20); stored.set(chunk); for (let i = (chunk.length + 7) & ~7; i < stored.length; i++) stored[i] = rnd.padByte(); }
+      else {
+        // Encoding 1, found by experiment on AutoCAD's own files (AutoCAD says "Drawing file is not valid" otherwise): the
+        // data, padded with zeros to 8 bytes, then the Reed-Solomon (255,251) parity of each 251-byte block of it, 4 bytes
+        // a block. The last, short block is completed — for the parity only, those bytes are not stored — with the random
+        // padding table from its start, so the parity depends on the header's random seed. The rest of the page is the
+        // padding table again from its start.
+        const n8 = (chunk.length + 7) & ~7, blocks = Math.max(1, Math.ceil(n8 / RS_DATA.k)), pt = rnd.padding;
+        const full = new Uint8Array(blocks * RS_DATA.k);
+        full.set(chunk);
+        for (let i = n8; i < full.length; i++) full[i] = pt[(i - n8) % pt.length];
+        const end = n8 + blocks * RS_DATA.nk;
+        stored = new Uint8Array(Math.max(Math.ceil(maxSize * 255 / RS_DATA.k), end));
+        stored.set(chunk);
+        for (let k = 0; k < blocks; k++) stored.set(RS_DATA.enc(full, k * RS_DATA.k, RS_DATA.k), n8 + k * RS_DATA.nk);
+        for (let i = end; i < stored.length; i++) stored[i] = pt[(i - end) % pt.length];
+      }
       const size = align20(stored.length);
       const bytes = new Uint8Array(size); bytes.set(stored);
       const id = ++pid;

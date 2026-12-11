@@ -1,0 +1,179 @@
+#!/usr/bin/env node
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * browser-restore-points.mjs — 0.14 MW.357: restore points of a part, in /lab/partcraft (mesh kernel). Add "A"; add a fillet and a hole, add "B";
+ * the list shows B then A with pictures and times; Look at A (the part without the fillet and hole is shown, history unchanged); Restore A
+ * (fillet and hole gone, one Undo brings them back, B still listed); Save, reload, open the file: both points are there and Restore works;
+ * a point at every save makes one automatic point per save; an old part file opens without points; Revert to the saved file; assistant tools.
+ *   node tools/partcraft-test/browser-restore-points.mjs [--state <file>] [--out <dir>]
+ */
+import { startHarness, cliArgs, BASE } from './browser-harness.mjs';
+
+const { state, out } = cliArgs();
+const h = await startHarness({ state, out, exact: false });
+const { ok, page, pc, F } = h;
+const status = () => h.statusText();
+const names = () => page.$$eval('dialog[data-restore-dialog] [data-restore-row-name]', (n) => n.map((x) => x.textContent));
+const feats = () => pc(() => window.partcraft.part.features.length);
+const vol = () => pc(async () => { await window.partcraft.built(); return window.partcraft.regen.stats?.volume; });
+const typeName = async (name) => { await page.fill('dialog[data-restore-name] , dialog:has([data-restore-name]) [data-restore-name]', name).catch(async () => { await page.fill('[data-restore-name]', name); }); await page.click('dialog:has([data-restore-name]) button[data-key="ok"]'); };
+
+try {
+  console.log('\n== 1. a part, point A, a fillet and a hole, point B');
+  await pc(async () => {
+    const { P, S } = window.partcraft;
+    const part = P.newPart('Block');
+    const sk = S.newSketch(); S.addRect(sk, [0, 0], [60, 40]);
+    const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: sk });
+    P.addFeature(part, 'extrude', { sketch: s1.id, op: 'add', end: 'blind', depth: 20 });
+    await window.partcraft.openText(P.toJSON(part), 'Block.partcraft.json');
+  });
+  await h.built();
+  const nA = await feats(), vA = await vol();
+  ok(nA === 2 && vA > 0, `the block is built (${nA} features, ${vA?.toFixed(0)} mm³)`);
+  await h.tool('restore-points').catch(() => pc(() => document.querySelector('[data-cmd="restore-points"]').click()));
+  await page.waitForSelector('dialog[data-restore-dialog][open]');
+  ok((await page.textContent('dialog[data-restore-dialog]')).includes('No restore points yet'), 'the list starts empty and says what a point is');
+  await page.click('[data-restore-add]');
+  await page.waitForSelector('dialog:has([data-restore-name])');
+  await typeName('A');
+  await page.waitForFunction(() => document.querySelectorAll('[data-restore-row]').length === 1);
+  ok(JSON.stringify(await names()) === '["A"]', 'point A is listed');
+  await page.click('[data-restore-close]');
+  const undoBefore = await pc(() => window.partcraft.undoDepth);
+
+  await pc(async () => {   // a fillet on a vertical edge, then a hole in the top face
+    const { P, S, commit } = window.partcraft;
+    await window.partcraft.built();
+    const e = window.partcraft.regen.edges.find((x) => x.type === 'line' && Math.abs(x.a[0] - x.b[0]) < 1e-6 && Math.abs(x.a[2] - x.b[2]) < 1e-6 && Math.abs(x.a[1] - x.b[1]) > 15);
+    commit('Fillet', () => P.addFeature(window.partcraft.part, 'fillet', { edges: [{ faces: [...e.faces], at: e.at.map((x) => +x.toFixed(6)) }], r: 3 }));
+    await window.partcraft.built();
+    const ex = window.partcraft.part.features.find((f) => f.type === 'extrude');
+    const hk = S.newSketch(); S.addPoint(hk, 30, 20);
+    commit('Hole', () => { const s2 = P.addFeature(window.partcraft.part, 'sketch', { plane: { kind: 'face', feature: ex.id, face: 'end' }, sketch: hk }); P.addFeature(window.partcraft.part, 'hole', { sketch: s2.id, kind: 'simple', d: 8, depth: 20, through: true }); });
+    await window.partcraft.built();
+  });
+  const nB = await feats(), vB = await vol();
+  ok(nB > nA && vB < vA - 1, `a fillet and a hole are added (${nB} features, ${vB?.toFixed(0)} mm³)`);
+  await pc(() => document.querySelector('[data-cmd="restore-points"]').click());
+  await page.waitForSelector('dialog[data-restore-dialog][open]');
+  await page.click('[data-restore-add]');
+  await page.waitForSelector('dialog:has([data-restore-name])');
+  await typeName('B');
+  await page.waitForFunction(() => document.querySelectorAll('[data-restore-row]').length === 2);
+  ok(JSON.stringify(await names()) === '["B","A"]', 'the list shows B then A (newest first)');
+  const pics = await page.$$eval('dialog[data-restore-dialog] [data-restore-pic]', (i) => i.map((x) => ({ w: x.naturalWidth, h: x.naturalHeight, jpeg: x.src.startsWith('data:image/jpeg') })));
+  ok(pics.length === 2 && pics.every((p) => p.jpeg && p.w === 160 && p.h === 120), 'both rows have a 160 x 120 JPEG picture', pics);
+  const whens = await page.$$eval('[data-restore-row-when]', (n) => n.map((x) => x.textContent));
+  ok(whens.every((w) => /\d{2}:\d{2}.*[A-Z]{2,5}|GMT|UTC/.test(w)), 'each row shows a time with its zone', whens);
+  await h.shot('restore-list');
+
+  console.log('\n== 2. Look at A');
+  const histBefore = await pc(() => ({ d: window.partcraft.undoDepth, f: window.partcraft.part.features.length }));
+  await page.locator('[data-restore-row]').nth(1).locator('[data-restore-look]').click();   // the second row is A
+  await page.waitForSelector('[data-restore-look-leave]');
+  await page.waitForTimeout(400);
+  const look = await pc(() => ({ d: window.partcraft.undoDepth, f: window.partcraft.part.features.length, hidden: window.partcraft.view.partVisible === false, ghost: window.partcraft.view.overlays.has('restore-look'), tris: (() => { const o = window.partcraft.view.overlays.get('restore-look'); const m = o && o.children[0]; return m ? m.geometry.index.count / 3 : 0; })() }));
+  ok(look.ghost && look.hidden && look.tris > 0, `the point's solid is shown as a ghost (${look.tris} triangles), the current part is hidden`);
+  ok(look.d === histBefore.d && look.f === histBefore.f, 'the history and the part are not changed by looking');
+  const ban = await page.textContent('.pc-restore-look'); ok(/Looking at .A./.test(ban) && /Nothing has changed/.test(ban), 'a banner says which point is shown', ban);
+  await h.shot('restore-look');
+  await page.click('[data-restore-look-leave]');
+  ok(await pc(() => window.partcraft.view.partVisible === true && !window.partcraft.view.overlays.has('restore-look')), 'Leave shows the part again');
+
+  console.log('\n== 3. Restore A, Undo, B still listed');
+  await pc(() => document.querySelector('[data-cmd="restore-points"]').click());
+  await page.waitForSelector('dialog[data-restore-dialog][open]');
+  await page.locator('[data-restore-row]').nth(1).locator('[data-restore-bring]').click();
+  await page.waitForFunction(() => !document.querySelector('dialog[data-restore-dialog][open]'));
+  await h.built();
+  const nR = await feats(), vR = await vol();
+  ok(nR === nA && h.near(vR, vA, 1e-6 * vA + 1e-6), `the fillet and hole are gone (${nR} features, ${vR?.toFixed(1)} mm³ = A's ${vA?.toFixed(1)})`);
+  ok(await pc(() => window.partcraft.hist.undoStack[window.partcraft.hist.undoStack.length - 1].label) === 'Restore: A', 'it is one undo step named "Restore: A"');
+  await pc(() => window.partcraft.undoRedo(true));
+  await h.built();
+  ok((await feats()) === nB && h.near(await vol(), vB, 1e-6 * vB + 1e-6), 'Undo brings the fillet and the hole back');
+  await pc(() => document.querySelector('[data-cmd="restore-points"]').click());
+  await page.waitForSelector('dialog[data-restore-dialog][open]');
+  ok(JSON.stringify(await names()) === '["B","A"]', 'B (and A) are still in the list');
+  await page.click('[data-restore-close]');
+
+  console.log('\n== 4. Save, reload, open the file');
+  const [dl] = await Promise.all([page.waitForEvent('download'), pc(() => document.querySelector('[data-cmd="save"]').click())]);
+  const fs = await import('node:fs');
+  const file = out + '/restore-saved.partcraft.json';
+  await dl.saveAs(file);
+  const text = fs.readFileSync(file, 'utf8');
+  ok(/"restorepoints"/.test(text), `the saved file carries the points (${(text.length / 1024).toFixed(0)} KB)`);
+  await h.open();
+  await pc((t) => window.partcraft.openText(t, 'Block.partcraft.json'), text);
+  await h.built();
+  await pc(() => document.querySelector('[data-cmd="restore-points"]').click());
+  await page.waitForSelector('dialog[data-restore-dialog][open]');
+  ok(JSON.stringify(await names()) === '["B","A"]', 'after a reload and open both points are there');
+  ok((await page.$$('[data-restore-pic]')).length === 2, 'with their pictures');
+  await page.locator('[data-restore-row]').nth(1).locator('[data-restore-bring]').click();
+  await page.waitForFunction(() => !document.querySelector('dialog[data-restore-dialog][open]'));
+  await h.built();
+  ok((await feats()) === nA && h.near(await vol(), vA, 1e-6 * vA + 1e-6), 'Restore A works on the reopened file');
+
+  console.log('\n== 5. a point at every save; an old file');
+  await pc(() => document.querySelector('[data-cmd="restore-points"]').click());
+  await page.waitForSelector('dialog[data-restore-dialog][open]');
+  await page.check('[data-restore-auto]');
+  await page.click('[data-restore-close]');
+  let last = text;
+  for (let i = 0; i < 3; i++) {
+    await pc(() => window.partcraft.commit('Rename', () => { window.partcraft.part.name = 'Block ' + Math.random().toString(36).slice(2, 6); }));
+    const [d] = await Promise.all([page.waitForEvent('download'), pc(() => document.querySelector('[data-cmd="save"]').click())]);
+    await d.saveAs(file); last = fs.readFileSync(file, 'utf8');
+    await page.waitForTimeout(1100);   // the point's time is in milliseconds; keep ids apart
+  }
+  const autos = await pc(() => window.partcraft.restore.list().filter((p) => p.auto).length);
+  ok(autos === 3, `three saves made three automatic points (${autos})`);
+  ok((JSON.parse(last).addonData.restorepoints.list.filter((p) => p.auto).length) >= 2, 'and the saved file carries them');
+  await pc(() => document.querySelector('[data-cmd="restore-points"]').click());
+  await page.waitForSelector('dialog[data-restore-dialog][open]');
+  ok((await page.$$('[data-restore-row]')).length === 5 && (await page.textContent('dialog[data-restore-dialog]')).includes('at a save'), 'the list shows them with a tag');
+  await page.click('[data-restore-close]');
+  const old = JSON.parse(text); delete old.addonData;
+  await pc((t) => window.partcraft.openText(t, 'Old.partcraft.json'), JSON.stringify(old));
+  await h.built();
+  ok((await feats()) === nB && await pc(() => window.partcraft.restore.list().length === 0 && !window.partcraft.part.addonData), 'an old part file with no points opens unchanged');
+
+  console.log('\n== 6. Revert to the saved file');
+  await pc(() => window.partcraft.commit('Rename', () => { window.partcraft.part.name = 'Changed'; }));
+  await pc(() => document.querySelector('[data-cmd="revert-saved"]').click());
+  await page.waitForSelector('dialog button[data-key="revert"]');
+  await page.click('dialog button[data-key="revert"]');
+  await page.waitForFunction(() => window.partcraft.part.name !== 'Changed');
+  ok(await pc(() => window.partcraft.part.name) === 'Block', 'after asking, the part is back as the file has it');
+  await pc(() => window.partcraft.undoRedo(true));
+  ok(await pc(() => window.partcraft.part.name) === 'Changed', 'Undo returns to where it was');
+
+  console.log('\n== 7. assistant tools');
+  await pc(() => window.partcraft.control.configure({ enabled: true, groups: ['read', 'edit'] }));
+  const call = (name, args = {}) => pc(async ([name, args]) => {
+    const r = await window.partcraft.control.handle({ jsonrpc: '2.0', id: Math.floor(performance.now() * 1000), method: 'tools/call', params: { name, arguments: args } }, 'mw357', { name: 'Helper', version: '1' });
+    return r.error ? { isError: true, text: r.error.message } : { isError: !!r.result.isError, text: r.result.content.map((c) => c.text).join('\n'), data: r.result.structuredContent };
+  }, [name, args]);
+  await h.open();
+  await pc((t) => window.partcraft.openText(t, 'Block.partcraft.json'), text);
+  await h.built();
+  await pc(() => window.partcraft.control.configure({ enabled: true, groups: ['read', 'edit'] }));
+  const l0 = await call('restore_points_list');
+  ok(!l0.isError && l0.data.count === 2, 'restore_points_list lists the two points', l0.text?.slice(0, 200));
+  const depth0 = await pc(() => window.partcraft.undoDepth);
+  const add = await call('restore_point_add', { name: 'By assistant' });
+  ok(!add.isError && (await pc(() => window.partcraft.undoDepth)) === depth0 + 1, 'restore_point_add makes one undo step', add.text?.slice(0, 200));
+  ok((await call('restore_points_list')).data.count === 3, 'and the point is listed');
+  await pc(() => window.partcraft.commit('Rename', () => { window.partcraft.part.name = 'Edited'; }));
+  const depth1 = await pc(() => window.partcraft.undoDepth);
+  const back = await call('restore_point_restore', { id: 'By assistant' });
+  ok(!back.isError && (await pc(() => window.partcraft.undoDepth)) === depth1 + 1 && await pc(() => window.partcraft.part.name) === 'Block', 'restore_point_restore brings it back in one undo step', back.text?.slice(0, 200));
+  ok((await call('restore_points_list')).data.count === 3, 'the points stay');
+  await h.shot('restore-end');
+  if (h.problems.length) console.log('   page problems:\n    ' + h.problems.join('\n    '));
+  ok(h.problems.filter((p) => !/favicon|Failed to load resource/.test(p)).length === 0, 'no page errors');
+} catch (e) { await h.failed(e); }
+await h.finish();

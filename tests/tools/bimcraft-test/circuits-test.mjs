@@ -257,6 +257,73 @@ export async function circuitsMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   const rdel = await T.circuits_delete.run({ circuits: [ra.circuit] });
   ok(rdel.removed === 1 && T.circuits_list.run({}).total === 2, 'circuits_delete removes it');
 
+  console.log('== MW.498: the cable makeup');
+  // a file from before reads as one set, phase conductors from the poles, no neutral or earth of its own; the checks do not move
+  ok(!Lc.detail && Lc.sets === 1 && Lc.phaseCount === 1 && Lc.neutral === null && Lc.earth === null && Lc.makeup === '' && Lc.kind === 'cable', 'a circuit with no makeup reads as one set, one phase conductor, no neutral, no earth');
+  const plain498 = C.checkCircuits(W(), { units: 'mm' }).circuits.find((c) => c.number === 'L1');
+  ok(plain498.wire === '1.5 Cu' && plain498.sets === 1, 'its wire column is the old "size metal"', plain498.wire);
+  // the short form follows the notation the sizes were typed in
+  const mk1 = C.cleanMakeup({ name: 'A', kind: 'conduit', sets: 1, phase: { count: 3, size: '4', material: 'cu' }, neutral: { size: '4', material: 'cu' }, earth: { size: '4', material: 'cu' } });
+  ok(C.makeupShort(mk1, (k, p) => 'sets' + p?.n) === '3 × 4 mm² + N + PE Cu', 'short form, metric', C.makeupShort(mk1));
+  const mk2 = C.cleanMakeup({ name: 'B', sets: 2, phase: { count: 3, size: '4/0', material: 'al' }, neutral: { size: '4/0', material: 'al' }, earth: { size: '6 awg', material: 'al' } });
+  ok(C.makeupShort(mk2, (k, p) => p.n + ' sets') === '2 sets 3 × 4/0 AWG + N + G 6 AWG Al', 'short form, AWG with sets and a smaller earth', C.makeupShort(mk2, (k, p) => p.n + ' sets'));
+  ok(C.coreCount(mk1) === 5 && C.coreCount(mk2) === 10, 'conductors: 3 + N + PE = 5; two sets of the same = 10');
+  // the list, kept in the project
+  const nUndo = ed.changes.length;
+  ed.modelChange(C.setMakeups([{ name: '3 × 4 mm² + N + PE, copper, in conduit', kind: 'conduit', sets: 1, phase: { count: 3, size: '4', material: 'cu' }, neutral: { size: '4', material: 'cu' }, earth: { size: '4', material: 'cu' } }]), { label: 'Makeups' });
+  let mks = C.readMakeups(W());
+  ok(mks.length === 1 && mks[0].kind === 'conduit' && mks[0].phase.size === '4' && ed.changes.length === nUndo + 1, 'the list is written and read back');
+  failed = null; try { ed.modelChange(C.setMakeups([{ name: 'x', phase: { count: 3, size: 'big', material: 'cu' } }]), { label: 'x' }); } catch (e) { failed = e; }
+  ok(failed?.key === 'elc.err.size', 'a size that is no size is refused', failed?.message);
+  failed = null; try { ed.modelChange(C.setMakeups([mks[0], mks[0]]), { label: 'x' }); } catch (e) { failed = e; }
+  ok(failed?.key === 'elc.err.mk.dup', 'two makeups of one name are refused');
+  // Set makeup on two circuits is one undo step; each carries it
+  const cc = C.readCircuits(W()), n1 = ed.changes.length; 
+  const mkName = mks[0].name;
+  ed.modelChange(C.setMakeup([cc.find((c) => c.name === 'Kitchen sockets').guid, cc.find((c) => c.number === 'L1').guid], mkName), { label: 'Set makeup' });
+  chk = C.checkCircuits(W(), { units: 'mm' });
+  const wk = chk.circuits.filter((c) => c.makeup === mkName);
+  ok(wk.length === 2 && ed.changes.length === n1 + 1 && wk.every((c) => c.wire === '3 × 4 mm² + N + PE Cu' && c.sets === 1 && c.size === '4'), 'both circuits show the makeup in the wire column, in ONE undo step', wk.map((c) => c.wire));
+  ed.undo?.();
+  ok(C.readCircuits(W()).every((c) => !c.makeup && !c.detail), 'one Undo takes it back from both') ;
+  ed.redo?.();
+  // in use: cannot be removed, the circuits are named
+  failed = null; try { ed.modelChange(C.setMakeups([]), { label: 'x' }); } catch (e) { failed = e; }
+  ok(failed?.key === 'elc.err.mk.inuse' && /Kitchen sockets/.test(failed.params.circuits) && /Circuit L1/.test(failed.params.circuits), 'a makeup in use is refused and the circuits are named', failed?.params);
+  // own values, two sets in parallel: the drop halves; the capacity doubles with the note
+  ed.modelChange(C.setElecSettings({ ampacityText: '1.5, 10\n4, 13\n6, 14' }), { label: 'table' });
+  ed.modelChange(C.changeCircuit(Lc.guid, { makeup: '', sets: 1, phaseCount: 1, size: '1.5' }), { label: 'own' });
+  const one = C.checkCircuits(W(), { units: 'mm' }).circuits.find((c) => c.number === 'L1');
+  ed.modelChange(C.changeCircuit(Lc.guid, { sets: 2 }), { label: 'two sets' });
+  const two = C.checkCircuits(W(), { units: 'mm' });
+  const r2 = two.circuits.find((c) => c.number === 'L1');
+  ok(one.makeup === '' && one.sets === 1 && near(r2.dropV, one.dropV / 2, 1e-9) && near(r2.dropPct, one.dropPct / 2, 1e-9), 'two sets in parallel: the voltage drop is half', [one.dropV, r2.dropV]);
+  ok(one.capacity === 10 && r2.capacity === 20 && two.problems.some((p) => p.code === 'elec.sets' && /reduction/.test(p.text)), 'the capacity doubles, with the note (a code may ask for a reduction)', [one.capacity, r2.capacity]);
+  ok(/^2 sets 1 × 1\.5 mm² Cu$|^2 × 1\.5/.test(r2.wire) || /1 × 1\.5 mm²/.test(r2.wire), 'the wire column says 2 sets', r2.wire);
+  // a neutral smaller than the phase: a note, the verdict as before
+  ed.modelChange(C.changeCircuit(Lc.guid, { sets: 1, size: '4', neutralSize: '1.5', earthSize: '1.5' }), { label: 'small neutral' });
+  const sm = C.checkCircuits(W(), { units: 'mm' }), rsm = sm.circuits.find((c) => c.number === 'L1');
+  ed.modelChange(C.changeCircuit(Lc.guid, { neutralSize: '4', earthSize: '4' }), { label: 'neutral as phase' });
+  const eq = C.checkCircuits(W(), { units: 'mm' }).circuits.find((c) => c.number === 'L1');
+  ok(sm.problems.some((p) => p.code === 'elec.neutralsmall') && sm.problems.some((p) => p.code === 'elec.earthsmall') && rsm.status === eq.status && near(rsm.dropV, eq.dropV, 1e-12) && rsm.capacity === eq.capacity, 'a smaller neutral and earth are notes: status, drop and capacity as with full-size ones', [rsm.status, eq.status]);
+  // fewer phase conductors than the poles need: refused, by name
+  const p3 = [...ed.modelChange(C.addCircuit({ panel, poles: 3, number: '3P' }), { label: '3p' }).made.keys()][0];
+  failed = null; try { ed.modelChange(C.setMakeup([p3], 'zzz'), { label: 'x' }); } catch (e) { failed = e; }
+  ok(failed?.key === 'elc.err.mk.gone' && failed.params.name === 'zzz', 'a makeup that does not exist is refused by name');
+  ed.modelChange(C.setMakeups([...C.readMakeups(W()), { name: 'One wire', phase: { count: 1, size: '2.5', material: 'cu' } }]), { label: 'one' });
+  failed = null; try { ed.modelChange(C.setMakeup([p3], 'One wire'), { label: 'x' }); } catch (e) { failed = e; }
+  ok(failed?.key === 'elc.err.mk.phases' && failed.params.makeup === 'One wire' && failed.params.poles === 3 && failed.params.count === 1, 'a makeup with fewer phase conductors than the poles is refused, naming it', failed?.params);
+  // the file: cores and one record per conductor kind; opened again everything comes back
+  ed.modelChange(C.changeCircuit(Lc.guid, { makeup: mkName }), { label: 'back to the makeup' });
+  text = new TextDecoder().decode(ed.save());
+  ok(/'NumberOfCores',\$,IFCINTEGER\(5\)/.test(text), 'the cable of a 3 + N + PE makeup has 5 cores', text.match(/'NumberOfCores'[^\n]*/g)?.join(' | '));
+  ok(/CadCraft_Conductor_Phase/.test(text) && /CadCraft_Conductor_Neutral/.test(text) && /CadCraft_Conductor_Earth/.test(text) && /CadCraft_ElectricalMakeups/.test(text), 'one conductor record per kind, and the project list, are in the file');
+  const eng4 = await quiet(IfcModel.create)(WebIFC, null);
+  await quiet((b) => eng4.load(b))(ed.save());
+  const ed4 = new IfcEditor(WebIFC, eng4), W4 = new ModelWriter(WebIFC, ed4.api, ed4.mid);
+  const mk4 = C.readMakeups(W4), L4 = C.readCircuits(W4).find((c) => c.number === 'L1');
+  ok(mk4.length === 2 && mk4[0].name === mkName && L4.makeup === mkName && L4.sets === 1 && L4.neutral?.size === '4' && L4.earth?.size === '4' && L4.kind === 'conduit' && L4.phaseCount === 3 && L4.size === '4' && L4.material === 'cu', 'opened again: the list and the circuit makeup come back', [mk4.length, L4]);
+
   console.log('== an IFC2X3 model');
   const eng3 = await quiet(IfcModel.create)(WebIFC, null);
   const src = new TextDecoder().decode(ed.save());

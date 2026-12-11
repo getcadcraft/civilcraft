@@ -583,8 +583,8 @@
       var dlg = document.createElement('dialog'), p = document.createElement('p'), row = document.createElement('div'), no = document.createElement('button'), yes = document.createElement('button');
       dlg.className = 'cc-confirm'; dlg.setAttribute('role', 'alertdialog'); p.className = 'cc-confirm-text'; p.id = 'cc-confirm-' + Date.now(); dlg.setAttribute('aria-describedby', p.id);
       p.textContent = String(message); row.className = 'cc-confirm-row';
-      no.type = 'button'; no.className = 'cc-confirm-btn'; no.textContent = opts.cancel || T('shell.iu.cancel', 'Cancel');
-      yes.type = 'button'; yes.className = 'cc-confirm-btn is-go' + (opts.danger ? ' is-danger' : ''); yes.textContent = opts.ok || 'OK';
+      no.type = 'button'; no.className = 'cc-confirm-btn btn-line btn-sm-cc'; no.textContent = opts.cancel || T('shell.iu.cancel', 'Cancel');
+      yes.type = 'button'; yes.className = 'cc-confirm-btn is-go btn-plot btn-sm-cc' + (opts.danger ? ' is-danger btn-danger' : ''); yes.textContent = opts.ok || 'OK';
       row.append(no, yes); dlg.append(p, row); document.body.appendChild(dlg);
       var back = document.activeElement, done = function (v) { if (!open) return; open = null; try { dlg.close(); } catch (e) {} dlg.remove(); try { if (back && back.focus) back.focus(); } catch (e) {} resolve(v); };
       open = dlg;

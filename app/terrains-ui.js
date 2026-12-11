@@ -23,6 +23,7 @@
  */
 
 import { t } from './i18n.js';
+import { useOf, TERRAIN_USES } from './terrains.js';   // 0.13 FX.845
 import { fixed, unitOf, areaText, volumeText } from './units.js';
 import { nearestOnFeature } from './featureline.js';
 import { terrainContourItems, terrainLandXml, terrainVolume, terrainDxf } from './terrain-own.js';
@@ -297,6 +298,16 @@ export function createTerrains(ctx) {
       box('data-tn-contours', 'contours', t('tn.own.contours'), 'tn.undo.contours'), box('data-tn-3d', 'view3d', t('tn.own.3d'), 'tn.undo.view3d'),
       el('p', { className: 'cv-note' }, t('tn.own.note')));
   }
+  /** 0.13 FX.845: what the terrain is used for: graded into the design (default), added to the existing ground, or independent. */
+  function useGroup(tn) {
+    const cur = useOf(tn);
+    const sel = el('select', { className: 'cv-select', id: 'cv-tn-use-' + tn.id, 'data-tn-use': tn.id, 'aria-label': t('tn.use.label') + ': ' + tn.name },
+      ...TERRAIN_USES.map((u) => el('option', { value: u, selected: u === cur }, t('tn.use.' + u))));
+    sel.addEventListener('change', () => { const v = sel.value; edit(tn.id, t('tn.undo.use'), (x) => { if (v === 'design') delete x.use; else x.use = v; }); ctx.say(t('tn.use.said', { name: tn.name, use: t('tn.use.' + v) })); });
+    return el('div', { className: 'cv-tn-group', 'data-tn-use-box': tn.id },
+      el('div', { className: 'cv-tn-glabel' }, el('label', { for: 'cv-tn-use-' + tn.id }, t('tn.use.label'))), sel,
+      el('p', { className: 'cv-note', 'data-tn-use-note': tn.id }, t('tn.use.note.' + cur)));
+  }
   function terrainNode(tn) {
     const B = P().terrainBuilt(tn);
     const on = el('input', { type: 'checkbox', checked: tn.on !== false, 'data-tn-on': tn.id, 'aria-label': t('tn.on.label', { name: tn.name }), title: t('tn.on.title') });
@@ -312,12 +323,13 @@ export function createTerrains(ctx) {
       nameEl.addEventListener('blur', () => done(true));
     } else nameEl = el('span', { className: 'cv-tn-name', 'data-tn-name': tn.id }, tn.name);
     const menu = el('button', { type: 'button', className: 'cv-x', 'data-tn-menu': tn.id, 'aria-haspopup': 'menu', 'aria-label': t('tn.menu', { name: tn.name }), title: t('tn.menu', { name: tn.name }), onclick: (e) => { e.preventDefault(); e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); terrainMenu(tn, r.left, r.bottom, e.currentTarget); } }, el('i', { className: 'bi bi-three-dots', 'aria-hidden': 'true' }));
-    const sum = el('summary', { className: 'cv-tn-sum' }, on, nameEl, activeId === tn.id ? el('span', { className: 'cv-tn-tag', 'data-tn-active': tn.id }, t('tn.tag.draw')) : null, menu, statsLine(tn, B));   // FX.776: the figures sit on their own line under the name
+    const sum = el('summary', { className: 'cv-tn-sum' }, on, nameEl, activeId === tn.id ? el('span', { className: 'cv-tn-tag', 'data-tn-active': tn.id }, t('tn.tag.draw')) : null, useOf(tn) !== 'design' ? el('span', { className: 'cv-tn-tag', 'data-tn-use-tag': tn.id }, t('tn.use.tag.' + useOf(tn))) : null, menu, statsLine(tn, B));   // FX.776: the figures sit on their own line under the name
     sum.addEventListener('contextmenu', (e) => { e.preventDefault(); terrainMenu(tn, e.clientX, e.clientY, menu); });
     const lines = tn.features.filter((id) => id !== tn.boundary && !tn.holes.includes(id));
     const SHOW = 200;
     const body = el('div', { className: 'cv-tn-body' },
       flash && flash.id === tn.id ? el('p', { className: 'cv-report ' + (flash.ok ? 'is-ok' : 'is-error'), role: 'status', 'data-tn-flash': flash.ok ? 'ok' : 'error' }, flash.text) : null,
+      useGroup(tn),
       group(t('tn.g.boundary'), tn.boundary ? [memberRow(tn, 'boundary', tn.boundary)] : [], t('tn.g.boundary.none')),
       group(t('tn.g.holes', { n: tn.holes.length }), tn.holes.map((id) => memberRow(tn, 'hole', id)), t('tn.g.holes.none')),
       (tn.objects || []).length ? group(t('tn.g.objects', { n: tn.objects.length }), tn.objects.map((o) => objectRow(tn, o)), '') : null,

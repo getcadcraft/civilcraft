@@ -87,7 +87,7 @@ export function mountLayout(el, shapes, { t = (k) => k } = {}) {
   view.addEventListener('pointerdown', (e) => { const svg = view.firstChild; if (svg) drag = { x: e.clientX, y: e.clientY, b: (vb || svg.getAttribute('viewBox').split(' ').map(Number)).slice(), m: svg.getScreenCTM() }; });
   view.addEventListener('pointermove', (e) => { if (!drag || !drag.m) return; vb = [drag.b[0] - (e.clientX - drag.x) / drag.m.a, drag.b[1] - (e.clientY - drag.y) / drag.m.d, drag.b[2], drag.b[3]]; view.firstChild.setAttribute('viewBox', vb.join(' ')); });
   view.addEventListener('pointerup', () => { drag = null; });
-  const fit = Object.assign(d.createElement('button'), { type: 'button', className: 'chip-btn', textContent: t('chip.wave.fit') });
+  const fit = Object.assign(d.createElement('button'), { type: 'button', className: 'chip-btn btn-line btn-xs-cc', textContent: t('chip.wave.fit') });
   fit.addEventListener('click', () => { vb = null; draw(); });
   bar.append(fit);
   el.append(bar, view, legend);
