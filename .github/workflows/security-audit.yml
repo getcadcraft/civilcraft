@@ -1,0 +1,107 @@
+# Security audit. Fails a pull request that adds code able to reach the network, open or save files,
+# run programs, or change the build/CI, and runs the tests with the network switched off.
+#
+# Uses pull_request_target ON PURPOSE: GitHub then runs THIS file from the base branch, so a PR cannot
+# edit or delete its own gate. The PR's code is only ever read as text (job 1) or run with no network,
+# no secrets and read-only permissions (job 2). Never add secrets or write permissions to this file.
+name: security-audit
+
+on:
+  pull_request_target:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Scan added lines
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch the PR as text only
+        run: |
+          git init -q . && git remote add origin "https://github.com/${{ github.repository }}.git"
+          git fetch -q --no-tags origin "${{ github.event.pull_request.base.sha }}"
+          git fetch -q --no-tags origin "pull/${{ github.event.pull_request.number }}/head"
+          git diff --no-color --unified=0 "${{ github.event.pull_request.base.sha }}" FETCH_HEAD > /tmp/pr.diff
+          git diff --name-status "${{ github.event.pull_request.base.sha }}" FETCH_HEAD > /tmp/pr.files
+      - name: Scan
+        run: |
+          fail=0
+          say() { echo "::error::$1"; fail=1; }
+
+          # 1. Files that control builds, CI, dependencies or the vendored libraries: owner review only.
+          if grep -Eq '^[AMDR].*\s(\.github/|package(-lock)?\.json$|devshell/(fetch-vendor|test|serve|edition)\.|devshell/vendor\.json|\.gitmodules|.*\.(sh|bat|ps1|cmd|exe|dll|so|dylib|node|wasm|jar)$)' /tmp/pr.files; then
+            say "This PR changes build, CI, dependency or executable files:"; grep -E '\.github/|package|devshell/|\.(sh|bat|ps1|cmd|exe|dll|so|dylib|node|wasm|jar)$' /tmp/pr.files
+          fi
+          # Binary files cannot be read here.
+          if grep -q '^Binary files' /tmp/pr.diff; then say "This PR adds or changes binary files."; fi
+
+          # 2. Added lines only (not removed, not context).
+          grep -E '^\+[^+]|^\+$' /tmp/pr.diff | sed 's/^+//' > /tmp/added.txt || true
+          rules=(
+            'network|\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|\bnavigator\.\w*[Bb]eacon|RTCPeerConnection|\bWebTransport|importScripts|\bimport\s*\(\s*[^)]*https?:|\brequire\s*\(\s*.(node:)?(https?|net|tls|dgram|dns|http2|child_process|worker_threads|cluster|vm|inspector).\)|from\s+.(node:)?(https?|net|tls|dgram|dns|http2|child_process|worker_threads|cluster|vm|inspector).'
+            'redirect or new window|window\.open|location\s*(\.href|\.assign|\.replace)?\s*=|location\.(assign|replace)\s*\(|<meta[^>]+refresh|<(iframe|embed|object|form)\b'
+            'remote address|\b[A-Za-z][A-Za-z0-9+.-]{1,15}://|\b(ftps?|sftps?|scp|ssh|git|smb|nfs|rsync|telnet|ldaps?|imaps?|pop3s?|smtps?|redis|rediss|mongodb|mysql|postgres(ql)?|amqps?|mqtts?|wss?|rtmps?|rtsp|tftp|file|data|blob|chrome-extension|gopher|mailto|tel|sms|ms-[a-z]+|vscode|steam|intent|market):|(^|[^0-9.A-Za-z])([0-9]{1,3}\.){3}[0-9]{1,3}([^0-9]|$)|\[?([0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}\]?|\blocalhost\b|\b0\.0\.0\.0\b|\.(local|internal|lan|home|corp|onion|test|invalid|example)\b|\b[A-Za-z0-9-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}:|(^|[^A-Za-z0-9_.-])([A-Za-z0-9-]+\.)+(com|net|org|io|dev|app|xyz|info|biz|co|me|us|uk|de|fr|ru|cn|tk|ml|ga|cf|gq|top|site|online|cloud|ai|sh|ly|to|cc|ws|pw|su|in|br|jp|kr|nl|eu|ch|se|no|fi|ca|au|mx|es|it|pl|ua|ir|tv|gg|st|link|click|live|store|tech|space|fun|rest|zip|mov)([^A-Za-z0-9_-]|$)|(^|[^A-Za-z0-9_.-])(xn--[A-Za-z0-9-]+|[0-9]{8,10})(\.[A-Za-z0-9-]+)*[:/]'
+            'file open or save|\bshowSaveFilePicker|\bshowOpenFilePicker|\bshowDirectoryPicker|FileSystem(Handle|WritableFileStream)|\bwebkitRequestFileSystem|indexedDB|localStorage|sessionStorage|document\.cookie|\bnew\s+FileReader|<input[^>]+type=.?file|\bcreateObjectURL|\bdownload\s*=|(\brequire\s*\(|from\s+).(node:)?fs(/promises)?.|\bfs\.(write|append|unlink|rm|rename|copy|mkdir|open|truncate|chmod|symlink|createWriteStream)\w*|\bwriteFile(Sync)?\b|\bos\.(homedir|userInfo)|process\.env|process\.(binding|dlopen)'
+            'run code|\beval\s*\(|\bnew\s+Function\b|\bFunction\s*\(|setTimeout\s*\(\s*[\x27"`]|setInterval\s*\(\s*[\x27"`]|\bexec(Sync|File)?\s*\(|\bspawn(Sync)?\s*\(|\bfork\s*\(|document\.write|\.innerHTML\s*=|\.outerHTML\s*=|insertAdjacentHTML|javascript:|atob\s*\(|Buffer\.from\([^)]*base64|String\.fromCharCode'
+            'obfuscation|\\x[0-9a-fA-F]{2}\\x[0-9a-fA-F]{2}\\x[0-9a-fA-F]{2}|\\u[0-9a-fA-F]{4}\\u[0-9a-fA-F]{4}\\u[0-9a-fA-F]{4}|[A-Za-z0-9+/=]{200,}'
+          )
+          for r in "${rules[@]}"; do
+            name="${r%%|*}"; pat="${r#*|}"
+            hits=$(grep -nEi -- "$pat" /tmp/added.txt | head -20 || true)
+            if [ -n "$hits" ]; then say "Added code matches the '$name' rule:"; echo "$hits"; fi
+          done
+
+          if [ "$fail" = 1 ]; then
+            echo "::error::A person must read this PR before it can pass. Safe wording changes (for example a comment that mentions a link) can be re-worded or approved by the owner."
+            exit 1
+          fi
+          echo "No flagged patterns in the added lines."
+
+  tests-offline:
+    name: Tests with no network
+    needs: scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Trusted code (base branch) downloads the libraries, with the network on, before any PR code runs.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Poppler
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - name: Fetch libraries (base branch code)
+        working-directory: base
+        run: npm run fetch-vendor
+      # The PR code: checked out without credentials, from the PR's own commit.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          path: pr
+          persist-credentials: false
+      - name: Libraries into the PR tree
+        run: mkdir -p pr/devshell && cp -a base/devshell/vendor pr/devshell/vendor
+      - name: npm test, network off, unprivileged user, scratch HOME
+        working-directory: pr
+        run: |
+          sudo useradd -m -s /bin/bash sandbox
+          sudo chown -R sandbox: .
+          sudo -n unshare --net -- bash -c '
+            ip link set lo up
+            exec setpriv --reuid=sandbox --regid=sandbox --init-groups --no-new-privs \
+              env -i HOME=/home/sandbox PATH="$PATH" CI=1 npm test -- --oracles'
+      - name: The tests must not leave new or changed files in the tree
+        working-directory: pr
+        run: |
+          out=$(git status --porcelain --untracked-files=all | grep -v 'devshell/vendor' || true)
+          if [ -n "$out" ]; then echo "::error::The tests created or changed files in the repository:"; echo "$out"; exit 1; fi
