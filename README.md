@@ -6,9 +6,9 @@ From survey points to finished grade.
 
 **[Website](https://getcadcraft.com/apps/civilcraft) | [Use it in your browser](https://getcadcraft.com/use/civilcraft) | [Download CadCraft Studio](https://getcadcraft.com/download#studio) | [Help and tutorials](https://getcadcraft.com/tutorials/civilcraft) | [News](https://getcadcraft.com/news) | [Suggest a feature](https://getcadcraft.com/suggest)**
 
-[![CivilCraft 0.13](screenshots/paper.png)](https://getcadcraft.com/use/civilcraft)
+[![CivilCraft 0.14](screenshots/paper.png)](https://getcadcraft.com/use/civilcraft)
 
-<sub>CivilCraft 0.13 in the browser, dark theme. [A second view](screenshots/model.png).</sub>
+<sub>CivilCraft 0.14 in the browser, dark theme. [A second view](screenshots/model.png).</sub>
 
 CivilCraft is the civil & site design app in the [CadCraft](https://getcadcraft.com) family: Surfaces from points and breaklines, alignments, profiles, corridors, grading and pipe networks. LandXML in and out.
 
@@ -17,7 +17,7 @@ CivilCraft is the civil & site design app in the [CadCraft](https://getcadcraft.
 Nothing to install: it runs in the browser, and your files stay on your computer.
 
 1. Open [getcadcraft.com/use/civilcraft](https://getcadcraft.com/use/civilcraft).
-2. Click **Open the sample site** in the box on the plan, then click **Import**: the plan fills with 276 survey points, contours and a surface.
+2. Click **Try a sample file** in the **Start with survey points** box on the plan, then click **Import**: the plan fills with 276 survey points, contours and a surface.
 3. Press `A`, click three points across the site, and press Enter to lay out a road alignment with stationing.
 
 Want something to run? [EXAMPLES.md](EXAMPLES.md) has 3 examples with the file, the steps and what you should see ([an alignment from typed points](examples/civil-alignment-length/) is a good first one).
@@ -28,9 +28,9 @@ CadCraft Studio carries all eight apps on the desktop. The browser edition is th
 
 | Platform | Status |
 |---|---|
-| [Browser](web/) | 0.13: `civilcraft-browser-edition-v0.13.0.zip` in [Releases](https://github.com/getcadcraft/civilcraft/releases), or build it from a clone ([BUILDING.md](BUILDING.md#the-browser-edition)) |
-| Desktop: [Windows](windows/), [Linux](linux/) | In [CadCraft Studio 0.13](https://github.com/getcadcraft/studio/releases/tag/studio-v0.13.0) (installer, `.deb`, AppImage); not code-signed yet |
-| [macOS](macos/) | In [CadCraft Studio 0.13](https://github.com/getcadcraft/studio/releases/tag/studio-v0.13.0) (universal disk image, signed and notarized by Apple) |
+| [Browser](web/) | 0.14: `civilcraft-browser-edition-v0.14.0.zip` in [Releases](https://github.com/getcadcraft/civilcraft/releases), or build it from a clone ([BUILDING.md](BUILDING.md#the-browser-edition)) |
+| Desktop: [Windows](windows/), [Linux](linux/) | In [CadCraft Studio 0.14](https://github.com/getcadcraft/studio/releases/tag/studio-v0.14.0) (installer, `.deb`, AppImage); not code-signed yet |
+| [macOS](macos/) | In [CadCraft Studio 0.14](https://github.com/getcadcraft/studio/releases/tag/studio-v0.14.0) (universal disk image, signed and notarized by Apple) |
 | [Android](android/) | The Studio APK, on the [download page](https://getcadcraft.com/download#studio) |
 | [iPad](ios/) | From the App Store when it is released; not in the store yet |
 
