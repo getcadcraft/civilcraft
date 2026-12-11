@@ -186,5 +186,88 @@ section('A feature group and a missing object');
   ok(typeof p.graded === 'function' && (p.graded(), true), 'the proposed surface still builds');
 }
 
+section('Overlapping terrain pads');
+{
+  const { overlappingPads } = await import(pathToFileURL(path.join(REPO, 'fixtures/terrain/overlapping-pads.mjs')).href);
+  const { ground, earlier, later } = overlappingPads();
+  const p = new Project();
+  p.setPoints(ground, 'ground');
+  p.change('Pad A', (s) => { s.pads.push(earlier); s.proposedFrom = 'terrains'; });
+  mk(p);
+  ok(near(zg(p, 45, 60), 110), 'Pad A alone reads 110 on its top');
+  p.change('Pad B after Pad A', (s) => {
+    s.pads.push(later);
+    s.terrains[0].objects.push({ kind: 'pad', id: 'pd2' });
+  });
+  const terrainZ = p.terrainBuilt(p.state.terrains[0]).surface?.elevationAt(45, 60);
+  ok(near(terrainZ, 110) && near(zg(p, 45, 60), 110), 'Pad A stays at 110 where Pad B does not reach', [terrainZ, zg(p, 45, 60)]);
+  // At y=60 Pad B's 3:1 slope starts at x=52. The earlier top holds just west of the join.
+  const probes = [[25, 105], [51.979, 110], [52.001, 100 + 0.001 / 3], [61, 103], [75, 106], [150, 100]];
+  ok(probes.every(([x, z]) => near(zg(p, x, 60), z) && near(p.eg().surface.elevationAt(x, 60), 100)),
+    'the join preserves Pad B precedence, the earlier slopes, and existing ground', probes.map(([x]) => [x, zg(p, x, 60)]));
+
+  p.change('raise Pad B beyond a possible tie', (s) => {
+    s.pads[1].z = 180;
+    s.pads[1].pts.forEach((q) => { q.z = 180; });
+  });
+  ok(p.terrainBuilt(p.state.terrains[0]).parts.length === 1 && near(zg(p, 45, 60), 110),
+    'an untied later pad leaves the earlier terrain in place');
+}
+
+section('Terrain faces and an authored design line');
+{
+  const p = site();
+  const outline = { id: 'f1', name: 'Warped outline', closed: true, use: 'off',
+    pts: [[20, 20, 104], [90, 20, 122], [90, 90, 104], [20, 90, 118]].map(([x, y, z]) => ({ x, y, z })) };
+  p.change('outline', (s) => { s.features.push(outline); s.proposedFrom = 'terrains'; });
+  mk(p, { objects: [], features: ['f1'], boundary: 'f1' });
+  const original = p.terrainBuilt(p.state.terrains[0]).surface;
+  p.change('overlap', (s) => { s.pads.push(pad('pd2', 'Pad B', 70, 40, 110, 80, 106)); });
+  mk(p, { id: 'tn2', name: 'Pad B', objects: [{ kind: 'pad', id: 'pd2' }] });
+  const earlierFaces = [35, 50].map((x) => [original.elevationAt(x, 55), zg(p, x, 55)]);
+  ok(earlierFaces.every(([before, after]) => near(before, after)) && near(zg(p, 75, 55), 106),
+    'overlap preserves the earlier face elevations and the later top', earlierFaces);
+
+  p.change('authored line', (s) => {
+    delete s.proposedFrom;
+    s.pads = [];
+    s.terrains.pop();
+    s.features.push({ id: 'f2', name: 'Open design line', closed: false, use: 'design',
+      pts: [{ x: 30, y: 49.34, z: 125 }, { x: 70, y: 74.88, z: 125 }] });
+  });
+  const line = Array.from({ length: 101 }, (_, i) => zg(p, 30 + 40 * i / 100, 49.34 + 25.54 * i / 100));
+  ok(line.every((z) => near(z, 125)), 'an authored line keeps its elevation through terrain face edges', line.slice(0, 5));
+}
+
+section('Acute joins and a clipped opening');
+{
+  const p = site();
+  const shape = (id, z, coordinates) => ({ id, name: id, closed: true, use: 'off', pts: coordinates.map(([x, y]) => ({ x, y, z })) });
+  p.change('two outlines', (s) => {
+    s.proposedFrom = 'terrains';
+    s.features.push(shape('f1', 110, [[10, 10], [180, 10], [180, 150], [10, 150]]),
+      shape('f2', 106, [[20, 60], [90, 54], [90, 66]]));
+  });
+  mk(p, { name: 'Earlier platform', features: ['f1'], boundary: 'f1', objects: [] });
+  mk(p, { id: 'tn2', name: 'Acute platform', features: ['f2'], boundary: 'f2', objects: [] });
+  const outside = [zg(p, 40, 50), zg(p, 40, 70)];
+  ok(outside.every((z) => near(z, 110)) && near(zg(p, 40, 60), 106), 'an acute outer join holds both sides of the earlier top', outside);
+
+  p.change('acute opening', (s) => {
+    s.features.push(shape('f3', 106, [[14, 35], [100, 35], [100, 85], [14, 85]]));
+    s.terrains[1].features = ['f3'];
+    s.terrains[1].boundary = 'f3';
+    s.terrains[1].holes = ['f2'];
+  });
+  ok(near(zg(p, 40, 60), 110) && near(zg(p, 60, 60), 110) && near(zg(p, 40, 50), 106),
+    'an acute opening exposes the earlier top', [zg(p, 40, 60), zg(p, 60, 60), zg(p, 40, 50)]);
+  p.change('clip only the later terrain', (s) => {
+    s.parcels = [{ id: 'r1', name: 'Work limit', pts: [[0, 0], [96, 0], [96, 160], [0, 160]].map(([x, y]) => ({ x, y })) }];
+    s.merge = { order: {}, clips: [{ id: 'cl1', name: 'Work limit', shape: { kind: 'parcel', id: 'r1' }, mode: 'in', targets: ['tn2'] }] };
+  });
+  ok(near(zg(p, 40, 60), 110) && near(zg(p, 94, 55), 106) && near(zg(p, 98, 55), 110),
+    'clipping the later terrain preserves its opening and the previous surface beyond the work limit', [zg(p, 40, 60), zg(p, 94, 55), zg(p, 98, 55)]);
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

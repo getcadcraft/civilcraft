@@ -118,12 +118,12 @@ function nearRing(p, ring, tol) {
   return false;
 }
 const nearRings = (p, rings, tol) => rings.some((r) => nearRing(p, r, tol));
-function bboxOf(rings) {
+export function bboxOf(rings) {
   const b = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
   for (const r of rings) for (const p of r) { if (p.x < b.minX) b.minX = p.x; if (p.x > b.maxX) b.maxX = p.x; if (p.y < b.minY) b.minY = p.y; if (p.y > b.maxY) b.maxY = p.y; }
   return b;
 }
-const boxesMeet = (a, b, pad = 0) => a.minX <= b.maxX + pad && b.minX <= a.maxX + pad && a.minY <= b.maxY + pad && b.minY <= a.maxY + pad;
+export const boxesMeet = (a, b, pad = 0) => a.minX <= b.maxX + pad && b.minX <= a.maxX + pad && a.minY <= b.maxY + pad && b.minY <= a.maxY + pad;
 
 /** Where a→b crosses the rings' edges: [{ u (along a→b, 0..1 exclusive), r (ring), e (edge), v (along the edge) }], sorted by u. */
 function crossings(a, b, rings) {
@@ -197,8 +197,9 @@ export function clipPatch(surf, pt, clip) {
   const info = pt.info || {};
   const region = dedupe(pt.region || []);
   if (region.length < 3 || !clip || !(clip.keep.length + clip.out.length) || (pt.more || []).length) return pt;
-  const before = Math.abs(polyArea(region));
-  let K = [[toRing(region)]];
+  const originalRings = pt.rings?.length ? pt.rings : [region];
+  let K = [originalRings.map(toRing)];
+  const before = multiArea(K);
   try {
     for (const s of clip.keep) K = K.length ? intersect(K, [[toRing(s)]]) : K;
     for (const s of clip.out) K = K.length ? difference(K, [[toRing(s)]]) : K;
@@ -206,10 +207,10 @@ export function clipPatch(surf, pt, clip) {
   const polys = K.map((poly) => poly.map(fromRing).filter((r) => r.length >= 3)).filter((p) => p.length && Math.abs(polyArea(p[0])) > 1e-9);
   const after = polys.length ? multiArea(K) : 0;
   if (!polys.length || !(after > 1e-9)) return { ...pt, region: null, points: [], breaklines: [], more: [], info: { ...info, clip: { before, after: 0, parts: 0, holes: 0, by: clip.ids } } };
-  if (Math.abs(before - after) <= 1e-9 * Math.max(1, before) && polys.length === 1 && polys[0].length === 1) return pt;   // the shapes do not touch it
+  if (Math.abs(before - after) <= 1e-9 * Math.max(1, before) && polys.length === 1 && polys[0].length === originalRings.length) return pt;   // the shapes do not touch it
 
   // the item's own surface: what the design's elevation is anywhere inside its outline
-  const local = buildSurface({ points: pt.points || [], breaklines: pt.breaklines || [] }).surface;
+  const local = pt.sourceSurface || buildSurface({ points: pt.points || [], breaklines: pt.breaklines || [] }).surface;
   const zD = (x, y) => { const z = local ? local.elevationAt(x, y, 1e-6) : null; return fin(z) ? z : null; };
   const zG = (x, y) => { const z = surf.elevationAt(x, y, 1e-6); return fin(z) ? z : null; };
 
@@ -225,7 +226,7 @@ export function clipPatch(surf, pt, clip) {
     // clip edges: every edge of the part that is not on the item's own outline
     for (let r = 0; r < rings.length; r++) {
       const ring = rings[r], n = ring.length;
-      const isClip = ring.map((a, e) => { const b = ring[(e + 1) % n]; return !nearRing({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, region, 1e-6); });
+      const isClip = ring.map((a, e) => { const b = ring[(e + 1) % n]; return !nearRings({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, originalRings, 1e-6); });
       if (!isClip.some(Boolean)) continue;
       // chains of consecutive clip edges (the whole ring when every edge is one)
       const chains = [];
@@ -290,7 +291,7 @@ export function clipPatch(surf, pt, clip) {
     const inside = (p) => inBox(p.x, p.y, GAP) && (inK(p.x, p.y) || nearRings(p, rings, GAP));
     const out = (x, y) => !inBox(x, y, 1e-9) || (!inK(x, y) && !nearRings({ x, y }, rings, 1e-9));
     return {
-      region: rings.length > 1 ? keyhole(rings) : outer, rings, inside,
+      region: rings.length > 1 ? keyhole(rings) : outer, rings, inside, sourceSurface: pt.sourceSurface,
       baseRuns: (b) => (boxesMeet(bboxOf([b.pts]), box, GAP) ? splitRuns(b.pts, rings, out, { trim: GAP }).map((run) => ({ ...b, pts: run })) : [b]),
       points: (pt.points || []).filter((p) => keepIn(p.x, p.y)), breaklines: bl,
     };

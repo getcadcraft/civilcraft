@@ -171,14 +171,23 @@ export function surfaceFromFaces({ pts, faces }) {
 function splitCrossings(X, Y, Z, segs, key, kOf, report) {
   const n = segs.length;
   const cuts = segs.map(() => []);   // per segment: [{t, v}]
-  // sort by minX for a sweep
-  const order = segs.map((s, i) => i).sort((i, j) => Math.min(X[segs[i][0]], X[segs[i][1]]) - Math.min(X[segs[j][0]], X[segs[j][1]]));
+  // Reject Y-disjoint pairs without changing the sweep's crossing order.
+  const minX = new Float64Array(n), maxX = new Float64Array(n);
+  const minY = new Float64Array(n), maxY = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const [a, b] = segs[i];
+    minX[i] = Math.min(X[a], X[b]);
+    maxX[i] = Math.max(X[a], X[b]);
+    minY[i] = Math.min(Y[a], Y[b]);
+    maxY[i] = Math.max(Y[a], Y[b]);
+  }
+  const order = segs.map((_, i) => i).sort((i, j) => minX[i] - minX[j]);
   const active = [];
   for (const i of order) {
-    const [a, b] = segs[i];
-    const minX = Math.min(X[a], X[b]);
-    for (let k = active.length - 1; k >= 0; k--) { const [c, d] = segs[active[k]]; if (Math.max(X[c], X[d]) < minX - SNAP) active.splice(k, 1); }
+    const [a, b] = segs[i], left = minX[i] - SNAP;
+    for (let k = active.length - 1; k >= 0; k--) if (maxX[active[k]] < left) active.splice(k, 1);
     for (const j of active) {
+      if (maxY[j] < minY[i] || maxY[i] < minY[j]) continue;
       const [c, d] = segs[j];
       if (a === c || a === d || b === c || b === d) continue;
       const hit = segHit(X[a], Y[a], X[b], Y[b], X[c], Y[c], X[d], Y[d]);
