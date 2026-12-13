@@ -193,7 +193,7 @@ try {
   ok(await page.locator('[data-so-panel]').count() === 0, 'choosing it again turns it off');
   await E(() => window.civilcraft.command('design-point')); await E(() => window.civilcraft.command('station-offset')); await page.waitForSelector('[data-so-panel]');
   await page.fill('[data-so-sta]', '12+50'); await page.fill('[data-so-off]', '20');
-  ok(/Easting 250\.000, northing 130\.000/.test(await page.locator('[data-so-where]').textContent()), 'offset +20 (right) of an east line at y 150 reads 250, 130: ' + await page.locator('[data-so-where]').textContent());
+  ok(/Northing 130\.000, easting 250\.000/.test(await page.locator('[data-so-where]').textContent()), 'offset +20 (right) of an east line at y 150 reads 250, 130: ' + await page.locator('[data-so-where]').textContent());
   await shot('10-station-offset-panel.png');
   await page.press('[data-so-off]', 'Enter'); await page.waitForTimeout(400);
   const dp = await state((p) => p.points.at(-1));

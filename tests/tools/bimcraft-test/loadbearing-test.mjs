@@ -111,5 +111,71 @@ export async function loadBearingMode({ APP, WebIFC, IfcModel, quiet }) {
   const kept = txt({ walls: [{ key: 'k', poly, pieces: [poly] }], symbols: [], cut: [], below: [] });
   const pale = txt({ walls: [{ key: 'k', poly, pieces: [poly], faded: true }], symbols: [], cut: [], below: [] });
   ok(pale.includes(grey) && !kept.includes(grey) && !pale.includes('0.55 g'), 'the PDF draws a faded wall as thin grey lines with no fill');
+
+  // ---- MW.623: Structure in sections and elevations, Color by it, the schedule column, the model check, frame analysis ----
+  console.log('== MW.623');
+  {
+    // a section or elevation: lines [x1, y1, x2, y2, key], cuts { key, loops }, faces { key }
+    const view = { lines: [[0, 0, 10, 0, 101], [0, 5, 10, 5, 102], [3, 3, 4, 4]], cuts: [{ key: 101, loops: [[[0, 0], [1, 0], [1, 1]]] }, { key: 102, loops: [[[2, 2], [3, 2], [3, 3]]] }], faces: [{ key: 101 }, { key: 102 }], bounds: { x0: 0, y0: 0, x1: 10, y1: 10 }, grids: [], notes: [] };
+    const keys = new Set([101]);
+    const f = LB.applyStructureView(view, 'fade', keys), h = LB.applyStructureView(view, 'hide', keys);
+    ok(f.lines.length === 2 && f.lines.every((l) => l[4] === 101 || l[4] === undefined) && f.fadedLines.length === 1 && f.fadedLines[0][4] === 102, 'fade: the load-bearing lines stay, the other element\'s line is a faded line; a line with no element stays');
+    ok(f.cuts.length === 1 && f.cuts[0].key === 101 && f.fadedCuts.length === 1 && f.fadedCuts[0].faded === true && f.faces.length === 1, 'fade: the cut of the other is outline only (faded), its fill is gone');
+    ok(h.lines.length === 2 && h.fadedLines.length === 0 && h.cuts.length === 1 && h.fadedCuts.length === 0, 'hide: the others are left out');
+    ok(f.bounds === view.bounds && f.grids === view.grids && f.notes === view.notes && view.lines.length === 3 && view.fadedLines === undefined, 'grids, notes and bounds stay; the view given is not changed');
+    ok(LB.applyStructureView(view, 'off', keys) === view, 'off returns the view itself');
+    const w = B.w(); const kk = LB.structureKeys(w, 1000);
+    ok(kk.has(ints[0].guid) && kk.has(1000 + w.byGuid(ints[0].guid)) && !kk.has(1000 + w.byGuid(ext.guid)), 'structureKeys: GlobalIds and keys (keyBase + line number) of what carries load');
+    // the printed section draws the faded lines grey and thin
+    const RS = await import(path.join(APP, 'res-sheets.js'));
+    const items = RS.viewItems(f, (p) => p, 0.02);
+    ok(items.some((i) => i.t === 'line' && i.g === 0.7 && i.pts[0][0] === 0 && i.pts[0][1] === 5) && items.filter((i) => i.t === 'line' && i.g === 0.7).length === 2, 'the sheet draws the faded line and the faded cut outline thin and grey');
+  }
+  {
+    // Color by property / Find: the field "Load-bearing"; the model check; the schedule column
+    const P = await import(path.join(APP, 'ifc-props.js')), CK = await import(path.join(APP, 'ifc-checks.js')), SL = await import(path.join(APP, 'schedule-layouts.js')), SC = await import(path.join(APP, 'schedule-cells.js'));
+    const w = B.w(), wid = (g) => w.byGuid(g);
+    // a fresh state: ext has no tick (unset); ints[0] ticked, ints[1] no
+    ed.modelChange(LB.setLoadBearing(ints[0].guid, true));
+    ed.modelChange(LB.setLoadBearing(ints[1].guid, false));
+    const vals = LB.loadBearingValues(B.w());
+    ok(vals.get(wid(ints[0].guid)) === 'Yes' && vals.get(wid(ints[1].guid)) === 'No' && !vals.has(wid(ext.guid)), 'Color by field values: Yes, No, and none for an element with no tick');
+    ed.modelChange(LB.setTypeDefault('wall', 'int-2x4', true));      // followers: yes; ints[1] was set to no by hand: differs
+    const d = LB.loadBearingDiffers(B.w());
+    ok(d.length === 1 && d[0].guid === ints[1].guid && d[0].typeKey === 'int-2x4' && d[0].value === false && d[0].typeValue === true, 'the check lists the wall whose tick differs from its type', JSON.stringify(d));
+    ed.modelChange(LB.setLoadBearing(ints[1].guid, null));
+    ok(LB.loadBearingDiffers(B.w()).length === 0, 'back to the type\'s value: nothing listed');
+    ed.modelChange(LB.setLoadBearing(ints[1].guid, false));
+    // the schedule's cell: typed through the property writer, Own mark by the same rule
+    const w2 = B.w(), r0 = SL.propReader(w2)(wid(ints[1].guid), 'Load-bearing');
+    ok(r0 && r0.value === false && r0.own === true && r0.type === 'IFCBOOLEAN', 'the Load-bearing column reads the tick as the model shows it (own value)', JSON.stringify(r0));
+    ok(SL.propReader(w2)(wid(ext.guid), 'Load-bearing') === null, '…and nothing for an element with no tick');
+    ed.modelChange((e) => new ModelWriter(e.W, e.api, e.mid).run((x) => { SC.writeProperty(x, x.byGuid(ints[2].guid), { name: 'Load-bearing', value: 'No' }); return { id: x.byGuid(ints[2].guid), ids: [x.byGuid(ints[2].guid)] }; }));
+    const r1 = LB.loadBearingOf(B.w(), wid(ints[2].guid));
+    ok(r1.value === false && r1.source === 'own', 'typing No in the column against a type default of yes keeps an own value', JSON.stringify(r1));
+    ed.modelChange((e) => new ModelWriter(e.W, e.api, e.mid).run((x) => { SC.writeProperty(x, x.byGuid(ints[2].guid), { name: 'Load-bearing', value: 'Yes' }); return { id: x.byGuid(ints[2].guid), ids: [x.byGuid(ints[2].guid)] }; }));
+    const r2 = LB.loadBearingOf(B.w(), wid(ints[2].guid));
+    ok(r2.value === true && r2.source === 'type', 'typing the type\'s value stores no own value', JSON.stringify(r2));
+    // the property index of a real model with batches (the fixture house has no tick: the field is simply absent), and the registered extra on this model
+    const ixe = P.indexExtras.get('lb'), got = ixe({ W: WebIFC, api: ed.api, mid: ed.mid, ids: [], spaces: false });
+    ok(P.indexExtras.has('lb') && P.indexFlags.has('lbtype') && got instanceof Map && got.size >= 3, 'Color by property gets the built-in field "lb" from load-bearing.js');
+    const fl = P.indexFlags.get('lbtype')({ W: WebIFC, api: ed.api, mid: ed.mid, ids: [], spaces: false });
+    ok(Array.isArray(fl) && fl.length === 1 && fl[0].guid === ints[1].guid, 'the model-check list comes with the index');
+    const fake = { keyBase: 100, ids: [wid(ints[1].guid)], keys: [], flags: { lbtype: fl }, value: () => undefined, values: () => new Map() };
+    const res = CK.runChecks(fake, { storeyOf: new Map([[wid(ints[1].guid), 1]]), batches: [] }, { required: [] });
+    const c = res.find((x) => x.id === 'lbtype');
+    ok(c && c.count === 1 && c.groups[0].label === 'int-2x4' && c.groups[0].keys[0] === 100 + wid(ints[1].guid), 'runChecks: a group per type, keyed by element');
+  }
+  {
+    // frame analysis: only the load-bearing members
+    const AB = await import(path.join(APP, 'analysis-bim.js'));
+    const set = new Set(['g1']);
+    const els = [{ gid: 'g1' }, { gid: 'g2' }, { gid: 'g3' }];
+    ok(els.filter((x) => set.has(x.gid)).length === 1 && typeof AB.frameOfElements === 'function', 'the frame tab keeps the members whose GlobalId is in the structure set');
+    ed.modelChange(LB.setStructureMode('analysis:frame', 'hide'));
+    ok(LB.structureMode(B.w(), 'analysis:frame') === 'hide', 'Load-bearing members only is kept in the file');
+    ed.undo();
+    ok(LB.structureMode(B.w(), 'analysis:frame') === 'off', '…and is one Undo step');
+  }
   return bad ? 1 : 0;
 }

@@ -67,6 +67,11 @@
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.exag.hint') ?></p>
 </fieldset>
+<fieldset data-sec-group="view" class="shell-set">
+  <legend><?= Lang::e('set.apply') ?></legend>
+  <label class="shell-check"><input type="checkbox" name="cvApplyAtOnce"> <?= Lang::e('set.apply.on') ?></label>
+  <p class="shell-hint-text"><?= Lang::e('set.apply.hint') ?></p>
+</fieldset>
 <?php /* GIS (builder C): status bar latitude/longitude and map layers from the internet */ ?>
 <fieldset data-sec-group="maps" data-sec-group-label="<?= Lang::e('set.group.maps') ?>" class="shell-set">
   <legend><?= Lang::e('set.latlon') ?></legend>

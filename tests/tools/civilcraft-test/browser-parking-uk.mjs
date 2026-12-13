@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-parking-uk.mjs — CivilCraft 0.13 FX.720 P7 (lane site-pointcloud): UK parking bays with cited sources, in headless Chromium at
  * https://getcadcraft.com/lab/civilcraft. Parking lot window → Region "United Kingdom (Surrey)": bays 2.4 x 4.8 m, a disabled bay 2.8 x 4.8 m with a 1.2 m shared

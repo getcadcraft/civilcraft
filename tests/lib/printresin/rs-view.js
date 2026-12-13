@@ -29,7 +29,7 @@ dialog.rsv:not([open]) { display: none; }
 `;
 
 const num = (v, digits = 2) => (Number.isFinite(v) ? String(Math.round(v * 10 ** digits) / 10 ** digits) : null);
-const duration = (s) => { const m = Math.round(s / 60), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; };
+const duration = (s) => { const m = Math.round(s / 60), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; };   // i18n-ignore: unit symbols after a number (mm, ml, min, h, mm/min)
 
 /** The settings rows [key, label key, text] that the file actually has. */
 export function settingRows(info, t) {
@@ -37,20 +37,20 @@ export function settingRows(info, t) {
   const rows = [
     ['format', t('rv.fmt.' + info.format) + (info.version ? ' ' + info.version : '')],
     ['resolution', r ? `${r.x} × ${r.y}` : null],
-    ['display', d && Number.isFinite(d.x) ? `${num(d.x, 2)} × ${num(d.y, 2)} mm` : null],
+    ['display', d && Number.isFinite(d.x) ? `${num(d.x, 2)} × ${num(d.y, 2)} mm` : null],   // i18n-ignore: unit symbols after a number (mm, ml, min, h, mm/min)
     ['pixel', p && Number.isFinite(p.x) ? `${num(p.x * 1000, 2)} µm` : null],
     ['layers', num(info.layers, 0)],
-    ['layerh', Number.isFinite(info.layerHeight) && info.layerHeight > 0 ? `${num(info.layerHeight, 4)} mm` : null],
-    ['height', Number.isFinite(info.layerHeight) && info.layers ? `${num(info.layerHeight * info.layers, 2)} mm` : null],
+    ['layerh', Number.isFinite(info.layerHeight) && info.layerHeight > 0 ? `${num(info.layerHeight, 4)} mm` : null],   // i18n-ignore: unit symbols after a number (mm, ml, min, h, mm/min)
+    ['height', Number.isFinite(info.layerHeight) && info.layers ? `${num(info.layerHeight * info.layers, 2)} mm` : null],   // i18n-ignore: unit symbols after a number (mm, ml, min, h, mm/min)
     ['exposure', Number.isFinite(s.exposure) ? `${num(s.exposure)} s` : null],
     ['bottomexp', Number.isFinite(s.bottomExposure) ? `${num(s.bottomExposure)} s` : null],
     ['bottomlayers', Number.isFinite(s.bottomLayers) ? num(s.bottomLayers, 0) : null],
-    ['lift', Number.isFinite(s.liftHeight) ? `${num(s.liftHeight)} mm` : null],
-    ['liftspeed', Number.isFinite(s.liftSpeed) ? `${num(s.liftSpeed, 1)} mm/min` : null],
-    ['retractspeed', Number.isFinite(s.retractSpeed) ? `${num(s.retractSpeed, 1)} mm/min` : null],
+    ['lift', Number.isFinite(s.liftHeight) ? `${num(s.liftHeight)} mm` : null],   // i18n-ignore: unit symbols after a number (mm, ml, min, h, mm/min)
+    ['liftspeed', Number.isFinite(s.liftSpeed) ? `${num(s.liftSpeed, 1)} mm/min` : null],   // i18n-ignore: unit symbols after a number (mm, ml, min, h, mm/min)
+    ['retractspeed', Number.isFinite(s.retractSpeed) ? `${num(s.retractSpeed, 1)} mm/min` : null],   // i18n-ignore: unit symbols after a number (mm, ml, min, h, mm/min)
     ['lightoff', Number.isFinite(s.lightOff) ? `${num(s.lightOff)} s` : null],
     ['time', Number.isFinite(s.printSeconds) && s.printSeconds > 0 ? duration(s.printSeconds) : null],
-    ['volume', Number.isFinite(s.volumeMl) && s.volumeMl > 0 ? `${num(s.volumeMl)} ml` : null],
+    ['volume', Number.isFinite(s.volumeMl) && s.volumeMl > 0 ? `${num(s.volumeMl)} ml` : null],   // i18n-ignore: unit symbols after a number (mm, ml, min, h, mm/min)
     ['printer', info.printer || null],
     ['software', info.software || null],
     ['profile', info.profile || null],

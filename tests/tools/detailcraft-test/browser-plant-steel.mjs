@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-plant-steel.mjs (0.13 FX.745, lane plant-steel): Place > Plant steel in DetailCraft in headless Chromium at https://getcadcraft.com/lab/detailcraft. Run as root (like browser-stair-10.mjs:
  * `sudo -u www-data php tools/detailcraft-test/admin.php up|down`, the test admin is disabled again at the end), always as `flock /var/lock/cmp-browser.lock node ...`. Real clicks:

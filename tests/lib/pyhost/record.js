@@ -86,8 +86,8 @@ export function diff(before, after) {
   if (newLevels.length) steps.push(call('levels_add', { elevations: newLevels.map((l) => r1(l.elevation - lowest)) }));
   for (const l of before.levels) {
     const n = afterLevels.get(l.guid);
-    if (!n) comments.push('Level "' + l.name + '" was removed (no tool removes a level).');
-    else if (n.name !== l.name || !same(n.elevation, l.elevation, 0.5) || !same(n.height, l.height, 0.5)) comments.push('Level "' + l.name + '" was changed (name, height or elevation; no tool changes a level yet).');
+    if (!n) comments.push('Level "' + l.name + '" was removed (no tool removes a level).');   // i18n-ignore: comment and code text written into the generated script, addressed to the script reader
+    else if (n.name !== l.name || !same(n.elevation, l.elevation, 0.5) || !same(n.height, l.height, 0.5)) comments.push('Level "' + l.name + '" was changed (name, height or elevation; no tool changes a level yet).');   // i18n-ignore: comment and code text written into the generated script, addressed to the script reader
   }
 
   // lookups for the older walls the steps need
@@ -123,7 +123,7 @@ export function diff(before, after) {
     for (const o of w.openings || []) {
       if (beforeOpen.has(o.guid)) continue;
       const host = madeVar.get(w.guid) || (beforeWalls.has(w.guid) ? ref(lookupFor({ ...beforeWalls.get(w.guid) }).name) : null);
-      if (!host) { comments.push('A ' + o.kind + ' on a wall that cannot be told apart was added.'); continue; }
+      if (!host) { comments.push('A ' + o.kind + ' on a wall that cannot be told apart was added.'); continue; }   // i18n-ignore: comment and code text written into the generated script, addressed to the script reader
       steps.push(call('opening_add', { wall: typeof host === 'string' ? ref(host) : host, kind: o.kind, ...(o.type ? { type: o.type } : {}), offset: r1(o.offset), width: r1(o.width), height: r1(o.height), ...(o.sill ? { sill: r1(o.sill) } : {}) }));
     }
   }
@@ -138,7 +138,7 @@ export function diff(before, after) {
     if (!near(n.b, w.b)) a.b = [r1(n.b[0]), r1(n.b[1])];
     if ((n.type || '') !== (w.type || '')) a.type = n.type;
     if (Object.keys(a).length) steps.push({ ...call('wall_change', { guid: ref(lookupFor(w).name), ...a }), note: 'was ' + place(w) });
-    if (!same(n.height, w.height, 1)) comments.push('The wall ' + place(w) + ' changed height from ' + r1(w.height) + ' to ' + r1(n.height) + ' (no tool changes a wall\'s height yet).');
+    if (!same(n.height, w.height, 1)) comments.push('The wall ' + place(w) + ' changed height from ' + r1(w.height) + ' to ' + r1(n.height) + ' (no tool changes a wall\'s height yet).');   // i18n-ignore: comment and code text written into the generated script, addressed to the script reader
   }
   for (const [guid, { o, w }] of beforeOpen) {
     const hostGone = !afterWalls.has(w.guid);
@@ -154,10 +154,10 @@ export function diff(before, after) {
   if (dead.length) steps.push(call('elements_delete', { guids: dead }));
 
   // what the read tools only count
-  const more = (k, label) => { const d = after.counts[k] - before.counts[k]; if (d > 0) comments.push(d + (d === 1 ? ' ' : ' ') + label + ' added by hand (the read tools count them only; add them with the tool for them).'); else if (d < 0) comments.push((-d) + ' ' + label + ' removed by hand.'); };
+  const more = (k, label) => { const d = after.counts[k] - before.counts[k]; if (d > 0) comments.push(d + (d === 1 ? ' ' : ' ') + label + ' added by hand (the read tools count them only; add them with the tool for them).'); else if (d < 0) comments.push((-d) + ' ' + label + ' removed by hand.'); };   // i18n-ignore: comment and code text written into the generated script, addressed to the script reader
   more('floors', 'floor(s) drawn by outline'); more('ramps', 'ramp(s)'); more('columns', 'column(s)');
   const g = after.grids.filter((x) => !before.grids.includes(x));
-  if (g.length) comments.push('Grid lines added: ' + g.join(', ') + ' (grid_add needs the spacing; not recorded).');
+  if (g.length) comments.push('Grid lines added: ' + g.join(', ') + ' (grid_add needs the spacing; not recorded).');   // i18n-ignore: comment and code text written into the generated script, addressed to the script reader
   return { steps, comments, lookups };
 }
 
@@ -173,7 +173,7 @@ function lookupOpening(w, o, lookups, beforeWalls) {
 
 /** The script text of a diff. Lookups come first (they read the model as it was), then levels, walls, doors; comments last. */
 export function render(d) {
-  const L = ['import cadcraft as cc', ''];
+  const L = ['import cadcraft as cc', ''];   // i18n-ignore: comment and code text written into the generated script, addressed to the script reader
   const look = [];
   const emitted = new Set();
   const lookLine = (k) => {

@@ -1,0 +1,78 @@
+#!/usr/bin/env node
+/* SPDX-License-Identifier: Apache-2.0 */
+/** browser-mw574.mjs : MW.574 lane 2 on the real /lab/bimcraft page: the Ventilation tab (rates, schedule, Problems, duct speeds, units, CSV).
+ *   node tools/bimcraft-test/make-mw574.mjs && node tools/bimcraft-test/browser-mw574.mjs      (as root; one browser at a time) */
+import fs from 'node:fs';
+import { openLab } from '../shell-test/lab-page.mjs';
+const OUT = '/var/www/CADCRAFT/getcadcraft.com/tmp/shots/mw574/';
+let pass = 0, fail = 0;
+const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d !== '' ? ' (' + (typeof d === 'string' ? d : JSON.stringify(d)).slice(0, 700) + ')' : '')); } };
+const lab = await openLab('mw574');
+try {
+  const { page } = await lab.page('bimcraft', { layout: 'standard', viewport: { width: 1600, height: 1000 }, prepare: false });
+  const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+  await page.setInputFiles('[data-file]', OUT + 'mw574.ifc');
+  await page.waitForFunction(() => /Opened .*element/.test([...document.querySelectorAll('[data-status], [role="status"]')].map((e) => e.textContent).join(' ')), null, { timeout: 180000 });
+  await page.waitForTimeout(2000);
+  const inPane = (sel) => page.evaluate((sel) => document.querySelector('[data-mepcalc] ' + sel).click(), sel);
+  const set = (sel, v) => page.evaluate(([sel, v]) => { const i = document.querySelector('[data-mepcalc] ' + sel); i.value = v; i.dispatchEvent(new Event('change')); }, [sel, v]);
+  const read = () => page.evaluate(() => { const p = document.querySelector('[data-mepcalc]'); const tb = (k) => { const t = p.querySelector('[data-vent-table="' + k + '"]'); return t ? [...t.querySelectorAll('tbody tr')].map((r) => [...r.children].map((c) => c.querySelector('input') ? c.querySelector('input').value : c.textContent)) : []; }; return { head: [...p.querySelectorAll('[data-vent-table="rooms"] thead th')].map((x) => x.textContent), rooms: tb('rooms'), ducts: tb('ducts'), problems: p.querySelector('[data-mepc-problems]')?.textContent || '', said: p.querySelector('[data-mepc-say]')?.textContent || '', none: p.querySelector('[data-vent-none]')?.textContent || '' }; });
+  const units = async (u) => { await page.evaluate((u) => { const s = document.querySelector('[data-model-units]'); s.value = u; s.dispatchEvent(new Event('change', { bubbles: true })); }, u); await page.waitForTimeout(1500); };
+  await page.evaluate(() => { const b = document.querySelector('[data-model-toggle]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); }); await page.waitForTimeout(3000);
+  await units('mm');
+  await page.evaluate(() => document.querySelector('#bc-tab-calc')?.click());
+  await inPane('[data-mepc-tab="vent"]');
+  let p = await read(); console.log('       tab', JSON.stringify(p.none));
+  await inPane('[data-mepc-check="vent"]'); await page.waitForTimeout(1500);
+  p = await read(); console.log('       default rule', JSON.stringify([p.head, p.rooms, p.ducts]));
+  ok(p.rooms.length === 1, 'one room found', p.rooms);
+  const area = Number(p.rooms[0]?.[3]), vol = Number(p.rooms[0]?.[4]);
+  ok(Math.abs(vol - area * 3) < 0.2, 'volume = area × level height 3 m', [area, vol]);
+  ok(Math.abs(Number(p.rooms[0][6]) - 0.5 * vol * 1000 / 3600) < 0.06, 'all rooms rule 0.5 air changes: need = ACH × volume', p.rooms[0]);
+  console.log('\n1. air changes 2');
+  await set('[data-vent-rate="all.ach"]', '2'); await inPane('[data-mepc-check="vent"]'); await page.waitForTimeout(1500);
+  p = await read(); console.log('       ', JSON.stringify(p.rooms));
+  ok(Math.abs(Number(p.rooms[0][6]) - 2 * vol * 1000 / 3600) < 0.06, 'air changes 2: need = 2 × volume / 3.6 L/s', p.rooms[0]);
+  console.log('\n2. per person 10 L/s and per m² 1 L/s, 4 people');
+  await set('[data-vent-mode="all"]', 'people'); await page.waitForTimeout(500);
+  await set('[data-vent-rate="all.perPersonLps"]', '10'); await set('[data-vent-rate="all.perM2Lps"]', '1');
+  await inPane('[data-mepc-check="vent"]'); await page.waitForTimeout(1500);
+  await set('[data-vent-people]', '4'); await page.waitForTimeout(2500);
+  p = await read(); console.log('       ', JSON.stringify([p.rooms, p.problems]));
+  ok(Math.abs(Number(p.rooms[0][6]) - (40 + area)) < 0.06 && Number(p.rooms[0][5]) === 4, 'need = 4 × 10 + area × 1', p.rooms[0]);
+  ok(/Meets/.test(p.rooms[0][10]) && p.problems.trim() === '', '100 L/s supplied: Meets, no finding', [p.rooms[0][10], p.problems]);
+  await page.screenshot({ path: OUT + '2-meets.png' });
+  console.log('\n3. a need above the supply: Short, then Meets again');
+  await set('[data-vent-rate="all.perPersonLps"]', '30'); await inPane('[data-mepc-check="vent"]'); await page.waitForTimeout(1500);
+  p = await read(); console.log('       ', JSON.stringify([p.rooms[0], p.problems]));
+  ok(/^Short by /.test(p.rooms[0][10]) && /short of air/.test(p.problems), 'Short by N and the room is in the list of problems', [p.rooms[0][10], p.problems]);
+  const store = () => page.evaluate(() => window.ccProblems.store.list({}).filter((x) => /ventilation/.test(x.id) && !x.accepted).map((x) => x.text));
+  let st = await store(); console.log('       shell Problems:', JSON.stringify(st));
+  ok(st.length === 1 && /short of air/.test(st[0]), 'the shell\'s Problems list holds the short room', st);
+  await page.screenshot({ path: OUT + '3-short.png' });
+  await set('[data-vent-rate="all.perPersonLps"]', '10'); await inPane('[data-mepc-check="vent"]'); await page.waitForTimeout(1500);
+  p = await read();
+  ok(/Meets/.test(p.rooms[0][10]) && p.problems.trim() === '', 'back to Meets: the finding goes', [p.rooms[0][10], p.problems]);
+  st = await store(); ok(st.length === 0, 'and the shell Problems list is empty again', st);
+  console.log('\n4. duct speed and its limit');
+  console.log('       ', JSON.stringify(p.ducts));
+  ok(p.ducts.length === 1 && Math.abs(Number(p.ducts[0][3]) - 3.18) < 0.02 && Number(p.ducts[0][2]) === 100, '200 mm round at 100 L/s: about 3.2 m/s', p.ducts);
+  ok(p.ducts[0][5] === 'No limit', 'with no limit typed: No limit', p.ducts[0]);
+  await set('[data-vent-field="limits.supply"]', '3'); await inPane('[data-mepc-check="vent"]'); await page.waitForTimeout(1500);
+  p = await read(); ok(p.ducts[0][4] === '3' || /^3/.test(p.ducts[0][4]), 'limit shown', p.ducts[0]); ok(p.ducts[0][5] === 'Over', 'limit 3 m/s: marked Over', p.ducts[0]);
+  await page.screenshot({ path: OUT + '4-duct-over.png' });
+  console.log('\n5. feet and inches');
+  await units('ftin'); await page.waitForTimeout(1000);
+  p = await read(); console.log('       ', JSON.stringify([p.rooms[0], p.ducts]));
+  ok(Math.abs(Number(p.rooms[0][6]) - (40 + area) * 2.11888) < 1.5 && Math.abs(Number(p.ducts[0][3]) - 3.1831 * 196.85) < 2, 'cfm and ft/min: the same rows', [p.rooms[0], p.ducts[0]]);
+  await page.screenshot({ path: OUT + '5-inch.png' });
+  const [d] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), inPane('[data-vent-csv]')]);
+  await d.saveAs(OUT + d.suggestedFilename()); const csv = fs.readFileSync(OUT + d.suggestedFilename(), 'utf8'); console.log(csv.replace(/^/gm, '        '));
+  ok(/Meets/.test(csv) && /Over/.test(csv), 'the CSV has the rows in inch units', csv.slice(0, 200));
+  await units('mm'); await page.waitForTimeout(500);
+  console.log('\n6. kept in the model: undo restores nothing typed lost; reopen state');
+  const kept = await page.evaluate(() => { const w = window.bimcraftMepCalc.state.vent.settings; return JSON.stringify([w.rules.all, w.limits, w.people]); });
+  console.log('       ', kept);
+  ok(errs.length === 0, 'no page errors', errs);
+} finally { await lab.close?.(); }
+console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

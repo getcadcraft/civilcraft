@@ -36,15 +36,15 @@ const tabsOf = (k) => IC.STYLES[k].tabs.filter((tb) => !/landscape|powerlines/.t
 const idsOf = (tb) => tb.panels.flatMap(items);
 const name = (tb) => tb.label.replace('input.m.', '');
 const tabHolding = (k, id) => tabsOf(k).filter((tb) => idsOf(tb).includes(id)).map(name);
-const ORDER = { ribbon: 'home,geometry,surfaces,site,corridors,drainage,modify,geolocation,view,output', drafting: 'home,geometry,surfaces,site,corridors,drainage,insert,output' };
+const ORDER = { ribbon: 'home,drawing,geometry,surfaces,site,corridors,drainage,modify,geolocation,view,output', drafting: 'home,drawing,geometry,surfaces,site,corridors,drainage,insert,output' };   // FX.958 (12-09): the Drawing tab comes after Home
 
 section('Tab list and order');
 for (const k of ['ribbon', 'drafting']) {
   ok(tabsOf(k).map(name).join() === ORDER[k], k + ': tabs ' + ORDER[k], tabsOf(k).map(name));
-  ok(tabsOf(k).length === (k === 'ribbon' ? 10 : 8), k + ': tab count ' + tabsOf(k).length);
+  ok(tabsOf(k).length === (k === 'ribbon' ? 11 : 9), k + ': tab count ' + tabsOf(k).length);
 }
 ok(EN['input.m.drainage'] === 'Drainage and utilities' && EN['input.m.site'] === 'Site' && EN['input.m.corridors'] === 'Corridors', 'the three new tabs have names');
-ok(tabsOf('ribbon').length - 7 === 3, 'ribbon: three tabs added (Site, Corridors, Drainage and utilities), as agreed');
+ok(tabsOf('ribbon').length - 8 === 3, 'ribbon: three tabs added (Site, Corridors, Drainage and utilities), as agreed');
 {
   const dr = IC.STYLES.ribbon.tabs.find((t) => name(t) === 'drainage');
   ok(dr.panels.map((p) => p.label).join() === 'input.m.drainagegrp,input.m.utilitiesgrp', 'ONE Drainage and utilities tab with two groups (Utilities has 3 tools, under 4)');
@@ -55,8 +55,9 @@ section('Each command on exactly one tab, none lost');
 for (const k of ['ribbon', 'drafting']) {
   const now = new Set(tabsOf(k).flatMap(idsOf));
   ok(BEFORE[k].every((id) => now.has(id)), k + ': no command lost', BEFORE[k].filter((id) => !now.has(id)));
-  const NEWER = ['surface.erosion', 'edit.my-objects', 'surface.offset-alignment', 'surface.points', 'surface.triangles', 'design.alignment-from-line', 'surface.station-offset', 'surface.edit-boundary', 'surface.tin-tri', 'surface.tin-add', 'surface.tin-rm', 'surface.tin-flip', 'surface.tin-line', 'surface.tin-unedit', 'surface.tin-reset', 'surface.surface-volume'];   /* MW.172 */   // 0.13.1 s-2582 / s-2578: Edit boundary, the Edit surface tools and Station and offset input; 0.13 FX.845 (s-2486): Points and Triangles on the Surfaces tab; 0.13 PO.3 (civil-13): My objects, in the Edit group, not a discipline tool; 0.13 WB.11: Offset alignment, in the Corridors group
-  ok([...now].every((id) => BEFORE[k].includes(id) || NEWER.includes(id)), k + ': nothing new appears', [...now].filter((id) => !BEFORE[k].includes(id) && !NEWER.includes(id)));
+  const NEWER = ['surface.boundary-extract', 'surface.boundary-remove', 'surface.erosion', 'edit.my-objects', 'surface.offset-alignment', 'surface.points', 'surface.triangles', 'design.alignment-from-line', 'surface.station-offset', 'surface.edit-boundary', 'surface.tin-tri', 'surface.tin-add', 'surface.tin-rm', 'surface.tin-flip', 'surface.tin-line', 'surface.tin-unedit', 'surface.tin-reset', 'surface.surface-volume'];   /* MW.172 */   // 0.13.1 s-2582 / s-2578: Edit boundary, the Edit surface tools and Station and offset input; 0.13 FX.845 (s-2486): Points and Triangles on the Surfaces tab; 0.13 PO.3 (civil-13): My objects, in the Edit group, not a discipline tool; 0.13 WB.11: Offset alignment, in the Corridors group
+  const DRAWN = (id) => id.startsWith('cvdraw.') || id === 'surface.create-points' || id.startsWith('survey.') || id === 'measure.label-bearing';   // FX.958; s-2732: the surveyor's Inverse, Best fit and bearing labels: the Drawing tab's commands (and today's Tangent arc, Fillet), Create points
+  ok([...now].every((id) => BEFORE[k].includes(id) || NEWER.includes(id) || DRAWN(id)), k + ': nothing new appears', [...now].filter((id) => !BEFORE[k].includes(id) && !NEWER.includes(id) && !DRAWN(id)));
   const reg = new Set(IC.COMMANDS.map((c) => c.id));
   ok([...now].every((id) => reg.has(id)), k + ': every listed id is a registry command');
   // Measure is on Home (its own group) and Surfaces > Analyze, as since 0.12: the one command on two tabs

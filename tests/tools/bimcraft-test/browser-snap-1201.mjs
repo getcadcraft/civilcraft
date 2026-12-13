@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-snap-1201.mjs: the one snap list in the lab, headless, real pointer (0.12.2 FX.718, lane snap).
  *   flock /var/lock/cmp-browser.lock node tools/bimcraft-test/browser-snap-1201.mjs --shots tmp/shots/s2350-snap

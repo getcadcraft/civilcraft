@@ -98,6 +98,7 @@ import { createOffsetAlignments } from './offset-alignment-ui.js';   // 0.13 WB.
 import { createFeatureTools } from './feature-tools-ui.js';   // 0.13 FX.802: the Feature lines commands (trim, extend, break, join, terrain, group, offset, slope, longitudinal, team)
 import { createFeatureGroups } from './feature-groups-ui.js';   // 0.13 FX.777: feature groups, the Feature groups dialog
 import { createMerge } from './merge-ui.js';   // 0.12 #2167: merge order and clip boundaries
+import { applyBar } from './apply-draft-ui.js';   // 0.15 FX.1088: the surface settings wait for Apply
 import { createTemplates } from './templates-ui.js';   // 0.9 SU.1110 + WB.6: corridor templates, several corridors, terrain templates (session civil-templates-09)
 import { createGround } from './ground-ui.js';   // 0.8 SU.911/935: ground from contours / a point cloud (session civil-08)
 import { waterProblems } from './problems-water.js';   // 0.8 LC.16: the water mains' warnings as shared Problems
@@ -148,6 +149,7 @@ import { createDesignPoints } from './design-points-ui.js';   // 0.12 CV.7: the 
 import { createSurfaceVolume } from './surface-volume-ui.js';   // MW.284: volume between two surfaces
 import { createSurfaceEdit } from './surface-edit-ui.js';   // 0.13.1 s-2582: Edit boundary, Edit surface
 import { createPointCreate } from './point-create-ui.js';   // MW.485: Create points
+import { createSurveyTools } from './survey-tools-ui.js';   // 0.15 s-2732: Inverse, Best fit
 import { createStationOffset } from './station-offset-ui.js';   // 0.13.1 s-2578: Station and offset input
 import { createPointGroups } from './point-groups-ui.js';   // 0.12 CV.8: the Point groups dialog
 import { visibleTable } from './point-groups.js';   // 0.12 CV.8: the points to draw (a hidden group's are left out)
@@ -170,17 +172,39 @@ if (root) root.addEventListener('pointerdown', (e) => { if (e.pointerType === 't
 function init(root) {
   // PERF.71 round two (perf-finish-11 code): the closure's mutable state in one object (tools/perf/main-state.mjs); was one `let` each
   const ST = { includeCons: false, hintClosed: undefined, project: undefined, measClosed: undefined, tool: undefined, draft: undefined, sel: undefined, selPvi: undefined, cursor: undefined, snapPt: undefined, hoverPt: undefined, profCursor: undefined, hotVertex: undefined, snapHit: undefined, pickJob: undefined, mounts: undefined, drag: undefined, pvDrag: undefined, lastReport: undefined, picked: undefined, pickLast: undefined, pasteJob: undefined, clip: undefined, gnSrc: undefined, egSrc: undefined, lsSrcRef: undefined, draftClosed: undefined, flArc: undefined, flMid: undefined, gisReady: undefined, bandCache: undefined, asDoc: undefined, idsUi: undefined, afProps: undefined, propsPtr: undefined, pendingProps: undefined, pvHover: undefined, pvPick: undefined, profSnap: undefined, profSnapOn: undefined, profPan: undefined, pinch: undefined, spaceDown: undefined, longTimer: undefined, sayTimer: undefined, pendingClip: undefined, projectTarget: undefined, openingFrom: undefined, dragDepth: undefined, nativeReady: undefined, ifcReady: undefined, leaving: undefined };
+  // 0.15 FX.1088: the surface settings (longest edge, ground method, grid step and the method's values) rebuild the existing ground, so a change waits as a draft until Apply
+  // (kept for this session only: a copy of the six settings in ST.sdraft). "Apply each change at once" in Settings keeps the old behavior.
+  const SURF_KEYS = ['maxEdge', 'method', 'gridStep', 'gridPower', 'gridQ', 'gridAcc'];
+  function surfPick(sf) { const o = {}; for (const k of SURF_KEYS) if (sf[k] !== undefined) o[k] = sf[k]; return o; }
+  function surfDraft() { return ST.sdraft && ST.sdraft.proj === ST.project ? ST.sdraft.st : null; }
+  function surfWaiting() { const d = surfDraft(); return !!d && JSON.stringify(SURF_KEYS.map((k) => d.surface[k])) !== JSON.stringify(SURF_KEYS.map((k) => ST.project.state.surface[k])); }
+  function surfView() { return surfWaiting() ? surfDraft().surface : ST.project.state.surface; }
+  function autoApplyFn(v) { if (v !== undefined) { settings.applyAtOnce = !!v; persistSettings(); syncSettings(); } return !!settings.applyAtOnce; }
+  function surfChange(label, fn) {
+    if (settings.applyAtOnce) { ST.sdraft = null; ST.project.change(label, fn); return; }
+    const base = surfWaiting() ? surfDraft() : { surface: surfPick(ST.project.state.surface) };
+    fn(base);
+    ST.sdraft = { proj: ST.project, st: base };
+    refresh();
+  }
+  function applySurface() {
+    if (!surfWaiting()) return;
+    const d = surfDraft();
+    ST.project.change(t('ap.undo.surface'), (st) => { for (const k of SURF_KEYS) { if (d.surface[k] === undefined) delete st.surface[k]; else st.surface[k] = d.surface[k]; } });
+    ST.sdraft = null; refresh(); say(t('ap.applied', { names: t('ap.surface') }));
+  }
+  function discardSurface() { ST.sdraft = null; refresh(); say(t('ap.discarded')); }
   const $ = (s) => root.querySelector(s);
   const ui = {
     base: $('[data-base]'), over: $('[data-over]'), plan: $('[data-plan]'), hint: $('[data-hint]'), drop: $('[data-drop]'), busy: $('[data-busy]'), busyText: $('[data-busy-text]'),
     toolhint: $('[data-toolhint]'), file: $('[data-file]'), name: $('[data-name]'), units: $('[data-units]'),
     pointsEmpty: $('[data-points-empty]'), pointsInfo: $('[data-points-info]'), groups: $('[data-groups]'),
-    surfaceH: $('[data-surface-h]'), surfaceInfo: $('[data-surface-info]'), surfaceReport: $('[data-surface-report]'), maxEdge: $('[data-maxedge]'), gridMethod: $('[data-grid-method]'), gridQ: $('[data-grid-q]'), gridAcc: $('[data-grid-acc]'), smooth: $('[data-contour-smooth]'), gridStep: $('[data-grid-step]'), gridPower: $('[data-grid-power]'), surfaceActions: $('[data-surface-actions]'), xsurfaces: $('[data-xsurfaces]'),
+    surfaceH: $('[data-surface-h]'), surfaceInfo: $('[data-surface-info]'), surfaceReport: $('[data-surface-report]'), maxEdge: $('[data-maxedge]'), gridMethod: $('[data-grid-method]'), gridQ: $('[data-grid-q]'), gridAcc: $('[data-grid-acc]'), smooth: $('[data-contour-smooth]'), gridStep: $('[data-grid-step]'), gridPower: $('[data-grid-power]'), surfaceActions: $('[data-surface-actions]'), surfaceApply: $('[data-surface-apply]'), xsurfaces: $('[data-xsurfaces]'),
     showSurface: $('[data-show-surface]'), interval: $('[data-interval]'), major: $('[data-major]'), bandCount: $('[data-bandcount]'), checks: $('[data-checks]'), legend: $('[data-legend]'),
     props: $('[data-props]'), propsH: $('[data-props-h]'),
     coords: $('[data-coords]'), elev: $('[data-elev]'), staoff: $('[data-staoff]'), status: $('[data-status]'),
     profPanel: $('[data-profile-panel]'), prof: $('[data-prof]'), profAl: $('[data-prof-al]'), pviAdd: $('[data-pvi-add]'), profSnapBtn: $('[data-prof-snap]'), profFl: $('[data-prof-fl]'), profWithin: $('[data-prof-fl-within]'), profRead: $('[data-prof-read]'), profClose: $('[data-prof-close]'),
-    imp: $('[data-import]'), plot: $('[data-plot]'), dwg: $('[data-dwg]'),
+    imp: $('[data-import]'), plot: $('[data-plot]'), dwg: $('[data-dwg]'), saveas: $('[data-saveas]'),
     gisLayers: $('[data-gis-layers]'),   // GIS: the GIS layers section (gis-vector-ui.js fills it)
   };
   ST.hintClosed = false;   // the start card closed with its X
@@ -231,6 +255,7 @@ function init(root) {
     get svUi() { return svUi; },   // MW.284
     get soUi() { return soUi; },   // 0.13.1 s-2578
     get cpUi() { return cpUi; },   // MW.485
+    get syUi() { return syUi; },   // 0.15 s-2732
     get flUi() { return flUi; },
     get dwUi() { return dwUi; },   // 0.14 FX.958
     get swUi() { return swUi; },
@@ -323,6 +348,7 @@ function init(root) {
     get svUi() { return svUi; },   // MW.284
     get soUi() { return soUi; },   // 0.13.1 s-2578
     get cpUi() { return cpUi; },   // MW.485
+    get syUi() { return syUi; },   // 0.15 s-2732
     get wmUi() { return wmUi; },
     get plUi() { return plUi; },
     get selAl() { return selAl; },
@@ -378,6 +404,7 @@ function init(root) {
     get svUi() { return svUi; },   // MW.284
     get soUi() { return soUi; },   // 0.13.1 s-2578
     get cpUi() { return cpUi; },   // MW.485
+    get syUi() { return syUi; },   // 0.15 s-2732
     get pgUi() { return pgUi; },   // 0.12 CV.8
     get lsUi() { return lsUi; },
     get plUi() { return plUi; },
@@ -488,10 +515,10 @@ function init(root) {
   const moUi = createMassOptions({ root, el, project: () => ST.project, units, say, download: (name, blob) => download(blob, name), fileStem, select: (x) => { ST.sel = x; ST.selPvi = -1; ST.picked.clear(); refresh(); view.invalidate(); }, refresh: () => { refresh(); view.invalidateScene(); }, redraw: () => view.invalidate() });   // 0.8 EG.58
   const solarUi = createSolar({ root, el, project: () => ST.project, units, say, download: (name, blob) => download(blob, name), fileStem, redraw: () => view.invalidate(), refresh: () => { refresh(); view.invalidateScene(); ST.egSrc?.invalidate(); } });   // 0.8 EG.15
   const gdUi = createGround({ root, el, project: () => ST.project, say });   // 0.8 SU.911
-  const tpUi = createTemplates({ root, el, project: () => ST.project, units, numInput, say, refresh: () => refresh(), armPick: (label, cb, extra) => armPick(label, cb, extra), tol: () => 12 / view.zoom,   // 0.13 FX.845: pick a template's shape by clicking it; 0.13.2 #2598: and a target line
+  const tpUi = createTemplates({ root, el, project: () => ST.project, units, numInput, say, refresh: () => refresh(), armPick: (label, cb, extra) => armPick(label, cb, extra), tol: () => 12 / view.zoom, autoApply: (v) => { if (v !== undefined) { settings.applyAtOnce = !!v; persistSettings(); syncSettings(); } return !!settings.applyAtOnce; },   // 0.15 FX.1070; 0.13 FX.845: pick a template's shape by clicking it; 0.13.2 #2598: and a target line
    // 0.9 SU.1110 + WB.6
     download, fileStem, showProject: () => { ST.sel = null; ST.selPvi = -1; ST.picked.clear(); refresh(); } });
-  const mgUi = createMerge({ root, el, project: () => ST.project, units, numInput, say, terrainBlock: (k, id) => [...tnUi.objectBlock(k, id), ...tpUi.zoneBlock(k, id)],   /* 0.13 FX.778 + FX.779 (pad zones) */ refresh: () => refresh(), showProject: () => { ST.sel = null; ST.selPvi = -1; ST.picked.clear(); refresh(); },   // 0.12 #2167
+  const mgUi = createMerge({ root, el, project: () => ST.project, units, numInput, say, autoApply: (v) => { if (v !== undefined) { settings.applyAtOnce = !!v; persistSettings(); syncSettings(); } return !!settings.applyAtOnce; }, armPick: (label, cb, extra) => armPick(label, cb, extra), tol: () => 12 / view.zoom,   /* 0.15 FX.1070 + FX.1071 */ terrainBlock: (k, id) => [...tnUi.objectBlock(k, id), ...tpUi.zoneBlock(k, id)],   /* 0.13 FX.778 + FX.779 (pad zones) */ refresh: () => refresh(), showProject: () => { ST.sel = null; ST.selPvi = -1; ST.picked.clear(); refresh(); },   // 0.12 #2167
     select: (x) => { if (x?.kind === 'group') { fgUi.open(x.id); return; } ST.sel = x; ST.selPvi = -1; ST.picked.clear(); refresh(); view.invalidate(); } });   // 0.13 FX.777: a feature group opens its dialog
   ST.draftClosed = false;   // 0.4 V14: the Feature line tool closed its line on the first vertex
   // 0.6 WL.24: arcs in the Feature line tool — C (or the touch bar's Arc) turns arc mode on/off; in it, after a vertex the
@@ -530,6 +557,8 @@ function init(root) {
     selection: () => ST.sel, select: (x) => { ST.sel = x; ST.selPvi = -1; ST.picked.clear(); refresh(); view.invalidate(); },
     armPick: (label, cb, extra) => armPick(label, cb, extra), endPick: () => endPick(), pickLine: (w) => flUi.pick(w, 12 / view.zoom), ground: groundHere, addParcel: (...x) => pcUi.addParcel(...x),
     redraw: () => { view.invalidateScene(); view.invalidate(); }, planEl: () => $('[data-plan]'), relayout: () => view.resize(), refocus });
+  $('[data-plan]')?.append(dwUi.bar());   // 0.15 FX.1075: the circle's radius box (shown while the Circle tool is on)
+  ST.dwUi = dwUi;   // updateTools can run before this line: it reads ST.dwUi
   // 0.13 FX.780 (suggestion #2408): the Corridors panel (corridors-ui.js)
   const coUi = createCorridors({ root, el, project: () => ST.project, units, say, select: (x) => { ST.sel = x; ST.selPvi = -1; ST.picked.clear(); refresh(); view.invalidate(); }, command: (c) => command(c),
     selection: () => ST.sel, armPick: (label, cb, extra) => armPick(label, cb, extra), tol: () => 12 / view.zoom, settings: (a) => corridorSettings(a),   // 0.13 FX.803: run, then pick the alignment; the settings are props-ui.js's own blocks
@@ -560,11 +589,12 @@ function init(root) {
   // 0.13.1 s-2578: Station and offset input: the typed point is given to whatever command waits for one, exactly as a click would be
   const soUi = createStationOffset({ root, el, project: () => ST.project, units, say, selection: () => ST.sel, armPick: (label, cb, extra) => armPick(label, cb, extra), tol: () => 8 / view.zoom,
     redraw: () => view.invalidate(), planEl: () => $('[data-plan]'), relayout: () => view.resize(), refocus, lastPoint: () => (ST.draft.length ? ST.draft[ST.draft.length - 1] : null), updateTools: () => updateTools(),
-    feed: (p) => {
+    feed: (p, z = null) => {
       if (is3D() || !ST.project) return false;
       if (!(ST.pickJob || ST.mounts.job || (ST.tool && ST.tool !== 'select'))) return false;   // nothing is waiting for a point
       ST.typedPoint = true;   // no snapping to a survey point near the place: the numbers are the place
-      try { ST.cursor = { x: p.x, y: p.y }; click({ x: p.x, y: p.y }, view.toScreen(p.x, p.y), { alt: true, shift: false }); } finally { ST.typedPoint = false; }
+      ST.typedZ = Number.isFinite(z) ? z : null;   // 0.15 FX.1073: the typed elevation goes with the point (null: each command's own rule)
+      try { ST.cursor = { x: p.x, y: p.y }; click({ x: p.x, y: p.y }, view.toScreen(p.x, p.y), { alt: true, shift: false }); } finally { ST.typedPoint = false; ST.typedZ = null; }
       view.invalidate();
       return true;
     } });
@@ -573,6 +603,10 @@ function init(root) {
   const cpUi = createPointCreate({ root, el, project: () => ST.project, units, say, ground: groundExisting, select: (n) => { ST.picked = new Set([n]); ST.sel = null; ST.selPvi = -1; refresh(); },
     redraw: () => view.invalidate(), planEl: () => $('[data-plan]'), relayout: () => view.resize(), refocus, updateTools: () => updateTools() });
   ST.cp = cpUi;
+  // 0.15 s-2732: the surveyor's Inverse and Best fit panels (survey-tools-ui.js); the bearing labels are measure-tools-ui.js's
+  const syUi = createSurveyTools({ root, el, project: () => ST.project, units, say, armPick, endPick: () => endPick(), setTool, view, zAt: groundHere, refresh: () => { view.invalidateScene(); view.invalidate(); },
+    cursor: () => ST.cursor, picking: () => !!ST.pickJob, selected: () => [...ST.picked].map(String), planEl: () => $('[data-plan]'), relayout: () => view.resize(), refocus, updateTools: () => updateTools() });
+  ST.sy = syUi;
   const pgUi = createPointGroups({ root, el, project: () => ST.project, units, say, refocus, download: (name, blob) => download(blob, name), fileStem,
     select: (names) => { ST.picked = new Set(names.map(String)); ST.sel = null; ST.selPvi = -1; refresh(); view.invalidate(); }, picked: () => ST.picked, redraw: () => { view.invalidateScene(); view.invalidate(); } });
   ST.pg = pgUi;
@@ -713,7 +747,7 @@ function init(root) {
 
   // ------------------------------------------------------------------ settings (Settings › CivilCraft; per viewer)
   // GIS: latlon dms|dd (the status bar's latitude/longitude), internet false|true (map layers from the internet; off by default)
-  const SET_DEFAULTS = { order: 'PNEZD', renumber: 'clash', start: null, labels: 'nzd', corner: 'cube', exag: 2, latlon: 'dms', internet: false };
+  const SET_DEFAULTS = { order: 'PNEZD', renumber: 'clash', start: null, labels: 'nzd', corner: 'cube', exag: 2, latlon: 'dms', internet: false, applyAtOnce: false };
   const readSettings = () => {
     const out = { ...SET_DEFAULTS, assistants: { enabled: false, groups: ['read'] } };
     try {
@@ -725,6 +759,7 @@ function init(root) {
       if (['cube', 'axes', 'none'].includes(v.corner)) out.corner = v.corner;
       if ([1, 2, 3, 5, 10].includes(v.exag)) out.exag = v.exag;
       if (v.latlon === 'dms' || v.latlon === 'dd') out.latlon = v.latlon;   // GIS
+      if (v.applyAtOnce === true) out.applyAtOnce = true;   // 0.15 FX.1070: terrain templates and clip boundaries take each change at once (old behavior)
       if (v.internet === true) out.internet = true;   // GIS: only an explicit true turns map servers on
       // 0.4 X.12: assistants (AGENTS-SPEC §7): off unless the person turned them on; groups read and edit
       if (v.assistants && typeof v.assistants === 'object') out.assistants = { enabled: v.assistants.enabled === true, groups: (Array.isArray(v.assistants.groups) ? v.assistants.groups : []).filter((g) => ['read', 'edit', 'save', 'export'].includes(g)) };   // 0.7 AS.3: + save, export
@@ -751,6 +786,7 @@ function init(root) {
     for (const r of settingsDlg.querySelectorAll('input[name="cvExag"]')) r.checked = Number(r.value) === settings.exag;
     for (const r of settingsDlg.querySelectorAll('input[name="cvLatlon"]')) r.checked = r.value === settings.latlon;   // GIS
     for (const r of settingsDlg.querySelectorAll('input[name="cvInternet"]')) r.checked = r.value === (settings.internet ? 'on' : 'off');   // GIS
+    for (const c of settingsDlg.querySelectorAll('input[name="cvApplyAtOnce"]')) c.checked = !!settings.applyAtOnce;   // 0.15 FX.1070
     const st = settingsDlg.querySelector('input[name="cvStart"]');
     if (st) { st.value = settings.start ? String(settings.start) : ''; st.removeAttribute('aria-invalid'); }
     const as = settings.assistants, box = (n) => settingsDlg.querySelector('input[name="' + n + '"]');
@@ -766,6 +802,7 @@ function init(root) {
       else if (t.name === 'cvCorner') { settings.corner = ['cube', 'axes', 'none'].includes(t.value) ? t.value : 'cube'; applyCorner(); }
       else if (t.name === 'cvExag') { const x = Number(t.value); settings.exag = [1, 2, 3, 5, 10].includes(x) ? x : 2; view3d?.setExag(settings.exag); }
       else if (t.name === 'cvLatlon') settings.latlon = t.value === 'dd' ? 'dd' : 'dms';   // GIS (gis-crs-ui.js listens too)
+      else if (t.name === 'cvApplyAtOnce') { settings.applyAtOnce = t.checked; refresh(); }   // 0.15 FX.1070: the Apply buttons follow the check box at once
       else if (t.name === 'cvInternet') settings.internet = t.value === 'on';   // GIS (gis-map-ui.js listens too)
       else if (/^cvAssist(Read|Edit|Save|Export)?$/.test(t.name)) {   // 0.4 X.12; 0.7 AS.3: save, export
         const as = settings.assistants, on = (n) => settingsDlg.querySelector('input[name="' + n + '"]')?.checked;
@@ -1084,7 +1121,7 @@ function init(root) {
       const c = b.dataset.cmd;
       // nothing to save, export, fit or clear yet: greyed out (the Edit buttons below say why in their title)
       if (c === 'new' || c === 'close') b.disabled = !hasWork && !ST.project.dirty;
-      else if (['save', 'save-older', 'landxml', 'dxf', 'dwg', 'pdf', 'gis-export', 'fit', 'view3d'].includes(c)) b.disabled = !hasWork;
+      else if (['save', 'save-as', 'save-older', 'landxml', 'dxf', 'dwg', 'pdf', 'gis-export', 'fit', 'view3d'].includes(c)) b.disabled = !hasWork;
       else if (c === 'breakline' || c === 'boundary') b.disabled = !ST.project.points.length;
       else if (c === 'profile') b.disabled = !ST.project.state.alignments.length;
       if (['select', 'alignment', 'pad', 'breakline', 'boundary', 'pipe'].includes(c)) b.setAttribute('aria-pressed', String(ST.tool === c));
@@ -1105,8 +1142,8 @@ function init(root) {
       }
     }
     lsUi.updateTools();   // 0.7 LD: Plant, Bed, Hedge pressed; Landscape checked
-    ST.sf?.updateTools(); ST.so?.updateTools(); ST.cp?.updateTools();   // 0.13.1: Edit surface tools pressed; the Station and offset switch
-    ST.dp?.syncBar(); ST.pg?.refreshWindow();   // 0.12 CV.7 / CV.8: the design point bar; the point group counts
+    ST.sf?.updateTools(); ST.so?.updateTools(); ST.cp?.updateTools(); ST.sy?.updateTools(); ST.sy?.refreshOpen();   // 0.13.1: Edit surface tools pressed; the Station and offset switch
+    ST.dp?.syncBar(); ST.dwUi?.syncBar(); ST.pg?.refreshWindow();   // 0.12 CV.7 / CV.8: the design point bar; the point group counts
     plUi.updateTools(); plUi.refreshAfterChange();   wmUi.refreshWindow(); issUi.refreshWindow(); utUi.refreshWindow(); pkUi.refreshWindow(); fcUi.refreshWindow(); ecUi.refreshWindow(); mtUi.refreshWindow();   // 0.8 LC.16: the Water mains window follows the project   // 0.7 PL: tools pressed; the Power lines section and the line profile follow the project
     ui.over.classList.toggle('is-select', ST.tool === 'select');
     ui.hint.hidden = ST.hintClosed || !!hasWork || ST.tool !== 'select';   // any work on the site puts the start card away (it lay over a building mass that had just arrived from the 3D model)
@@ -1151,21 +1188,23 @@ function init(root) {
     const notes = [...(r.report?.errors || []), ...(r.report?.notes || [])];
     if (ST.lastReport) notes.push(...ST.lastReport);
     ui.surfaceReport.replaceChildren(notes.length ? el('div', { className: 'cv-report' + (r.report?.errors?.length ? ' is-error' : '') }, el('ul', {}, ...notes.map((n) => el('li', {}, n)))) : '');
-    if (ui.maxEdge.ownerDocument.activeElement !== ui.maxEdge) ui.maxEdge.value = s.surface.maxEdge || 0;
+    const sv = surfView();   // 0.15 FX.1088: what the panel shows: the settings waiting for Apply over the applied ones
+    if (ui.maxEdge.ownerDocument.activeElement !== ui.maxEdge) ui.maxEdge.value = sv.maxEdge || 0;
     ui.maxEdge.disabled = !!s.surface.tin;
     // 0.9 D9.6: the contouring method (a grid built from the points) — not for a surface that came as a TIN
     if (!ui.gridMethod.options.length) ui.gridMethod.append(...['tin', ...GRID_METHODS.map((m) => m.key)].map((k) => el('option', { value: k }, t('cv.grid.m.' + k))));
-    ui.gridMethod.value = s.surface.method || 'tin';
+    ui.gridMethod.value = sv.method || 'tin';
     ui.gridMethod.disabled = ui.gridStep.disabled = ui.gridPower.disabled = !!s.surface.tin;
-    if (ui.gridStep.ownerDocument.activeElement !== ui.gridStep) ui.gridStep.value = s.surface.gridStep || 0;
-    if (ui.gridPower.ownerDocument.activeElement !== ui.gridPower) ui.gridPower.value = s.surface.gridPower || (s.surface.method === 'polyreg' ? 1 : 2);
-    ui.gridStep.disabled ||= !s.surface.method || s.surface.method === 'tin';
-    ui.gridPower.disabled ||= !['idw', 'polyreg'].includes(s.surface.method);
+    if (ui.gridStep.ownerDocument.activeElement !== ui.gridStep) ui.gridStep.value = sv.gridStep || 0;
+    if (ui.gridPower.ownerDocument.activeElement !== ui.gridPower) ui.gridPower.value = sv.gridPower || (sv.method === 'polyreg' ? 1 : 2);
+    ui.gridStep.disabled ||= !sv.method || sv.method === 'tin';
+    ui.gridPower.disabled ||= !['idw', 'polyreg'].includes(sv.method);
     if (ui.gridQ && ui.gridAcc) {   // 0.9.1 ABOS: smoothness q (paper default 0.5) and accuracy in % of the height range (paper default 1)
-      if (ui.gridQ.ownerDocument.activeElement !== ui.gridQ) ui.gridQ.value = s.surface.gridQ || 0.5;
-      if (ui.gridAcc.ownerDocument.activeElement !== ui.gridAcc) ui.gridAcc.value = s.surface.gridAcc ?? 1;
-      ui.gridQ.disabled = ui.gridAcc.disabled = !!s.surface.tin || s.surface.method !== 'abos';
+      if (ui.gridQ.ownerDocument.activeElement !== ui.gridQ) ui.gridQ.value = sv.gridQ || 0.5;
+      if (ui.gridAcc.ownerDocument.activeElement !== ui.gridAcc) ui.gridAcc.value = sv.gridAcc ?? 1;
+      ui.gridQ.disabled = ui.gridAcc.disabled = !!s.surface.tin || sv.method !== 'abos';
     }
+    { const wait = surfWaiting(), sig = JSON.stringify([wait, surfPick(sv), surfPick(s.surface), autoApplyFn()]); if (ui.surfaceApply.dataset.sig !== sig) { ui.surfaceApply.dataset.sig = sig; ui.surfaceApply.replaceChildren(...applyBar({ el, autoApply: autoApplyFn }, { items: [{ id: 'surface', name: t('ui.surface'), ...surfPick(s.surface), ...(wait ? { pend: surfPick(sv) } : {}) }], key: 'surface', missing: () => [], apply: applySurface, discard: discardSurface })); } }
     const acts = [];
     if (s.surface.boundary) acts.push(el('button', { type: 'button', className: 'cv-linkbtn', onclick: () => ST.project.change(t('cv.undo.boundary.remove'), (st) => { st.surface.boundary = null; }) }, t('cv.sf.boundary.remove')));
     if (s.surface.breaklines.length) acts.push(el('button', { type: 'button', className: 'cv-linkbtn', onclick: () => ST.project.change(t('cv.undo.breaklines.remove'), (st) => { st.surface.breaklines = []; }) }, t('cv.sf.breaklines.remove', { n: s.surface.breaklines.length })));
@@ -1360,7 +1399,8 @@ function init(root) {
     view.invalidate();
   }
 
-  root.querySelectorAll('[data-cmd]').forEach((b) => b.addEventListener('click', () => { closeMenus(); command(b.dataset.cmd); }));
+  root.querySelectorAll('[data-cmd]').forEach((b) => b.addEventListener('click', () => { closeMenus(); if (b.hasAttribute('data-saveas-opt')) ui.saveas.close(); command(b.dataset.cmd); }));
+  ui.saveas?.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) ui.saveas.close(); });
   function closeMenus() { for (const d of root.querySelectorAll('details.cv-menu[open]')) d.open = false; }
   document.addEventListener('click', (e) => { for (const d of root.querySelectorAll('details.cv-menu[open]')) if (!d.contains(e.target)) d.open = false; });
   for (const d of root.querySelectorAll('details.cv-menu')) d.addEventListener('toggle', () => { if (d.open) updateTools(); });
@@ -1459,17 +1499,17 @@ function init(root) {
   ui.name.addEventListener('change', () => ST.project.change(t('cv.undo.project.rename'), (s) => { s.name = ui.name.value.trim().slice(0, 120) || t('project.untitled'); }));
   ui.units.addEventListener('change', () => { ST.project.change(t('cv.undo.units'), (s) => { s.units = ui.units.value === 'm' ? 'm' : 'ft'; }); say(t('cv.units.now', { units: u().name.toLowerCase() }), { untilChange: true }); });
   onUnitsChange(() => refresh());   // 0.7 UNITS: a change in Settings › General › Units (lists, starred area / volume units)
-  ui.gridMethod.addEventListener('change', () => ST.project.change(t('cv.undo.gridmethod'), (st) => { if (ui.gridMethod.value === 'tin') { delete st.surface.method; delete st.surface.gridStep; delete st.surface.gridPower; delete st.surface.gridQ; delete st.surface.gridAcc; } else st.surface.method = ui.gridMethod.value; }));
-  ui.gridStep.addEventListener('change', () => { const v = Number(ui.gridStep.value); if (!(v >= 0)) { ui.gridStep.setAttribute('aria-invalid', 'true'); return; } ui.gridStep.removeAttribute('aria-invalid'); ST.project.change(t('cv.undo.gridstep'), (st) => { if (v > 0) st.surface.gridStep = v; else delete st.surface.gridStep; }); });
-  ui.gridPower.addEventListener('change', () => { const v = Number(ui.gridPower.value); if (!(v >= 1 && v <= 10)) { ui.gridPower.setAttribute('aria-invalid', 'true'); return; } ui.gridPower.removeAttribute('aria-invalid'); ST.project.change(t('cv.undo.gridpower'), (st) => { st.surface.gridPower = v; }); });
-  ui.maxEdge.addEventListener('change', () => { const v = Number(ui.maxEdge.value); if (!(v >= 0)) { ui.maxEdge.setAttribute('aria-invalid', 'true'); return; } ui.maxEdge.removeAttribute('aria-invalid'); ST.project.change(t('cv.undo.maxedge'), (s) => { s.surface.maxEdge = v; }); });
+  ui.gridMethod.addEventListener('change', () => surfChange(t('cv.undo.gridmethod'), (st) => { if (ui.gridMethod.value === 'tin') { delete st.surface.method; delete st.surface.gridStep; delete st.surface.gridPower; delete st.surface.gridQ; delete st.surface.gridAcc; } else st.surface.method = ui.gridMethod.value; }));
+  ui.gridStep.addEventListener('change', () => { const v = Number(ui.gridStep.value); if (!(v >= 0)) { ui.gridStep.setAttribute('aria-invalid', 'true'); return; } ui.gridStep.removeAttribute('aria-invalid'); surfChange(t('cv.undo.gridstep'), (st) => { if (v > 0) st.surface.gridStep = v; else delete st.surface.gridStep; }); });
+  ui.gridPower.addEventListener('change', () => { const v = Number(ui.gridPower.value); if (!(v >= 1 && v <= 10)) { ui.gridPower.setAttribute('aria-invalid', 'true'); return; } ui.gridPower.removeAttribute('aria-invalid'); surfChange(t('cv.undo.gridpower'), (st) => { st.surface.gridPower = v; }); });
+  ui.maxEdge.addEventListener('change', () => { const v = Number(ui.maxEdge.value); if (!(v >= 0)) { ui.maxEdge.setAttribute('aria-invalid', 'true'); return; } ui.maxEdge.removeAttribute('aria-invalid'); surfChange(t('cv.undo.maxedge'), (s) => { s.surface.maxEdge = v; }); });
   ui.showSurface.addEventListener('change', () => ST.project.setDisplay('surface', ui.showSurface.value));
   ui.interval.addEventListener('change', () => ST.project.setDisplay('interval', Number(ui.interval.value)));
   ui.major.addEventListener('change', () => ST.project.setDisplay('major', Number(ui.major.value)));
   // 0.9.1: contour smoothing (contour-smooth.js). 'none' removes the key, so a drawing that never used it saves as before
   ui.smooth?.addEventListener('change', () => { const v = ui.smooth.value; if ((ST.project.state.display.smooth || 'none') === v) return; if (v === 'light' || v === 'strong') ST.project.state.display.smooth = v; else delete ST.project.state.display.smooth; ST.project.touch('display'); });
-  ui.gridQ?.addEventListener('change', () => { const v = Number(ui.gridQ.value); if (!(v > 0 && v <= 100)) { ui.gridQ.setAttribute('aria-invalid', 'true'); return; } ui.gridQ.removeAttribute('aria-invalid'); ST.project.change(t('cv.undo.gridq'), (st) => { st.surface.gridQ = v; }); });
-  ui.gridAcc?.addEventListener('change', () => { const v = Number(ui.gridAcc.value); if (ui.gridAcc.value.trim() === '' || !(v >= 0 && v <= 100)) { ui.gridAcc.setAttribute('aria-invalid', 'true'); return; } ui.gridAcc.removeAttribute('aria-invalid'); ST.project.change(t('cv.undo.gridacc'), (st) => { st.surface.gridAcc = v; }); });
+  ui.gridQ?.addEventListener('change', () => { const v = Number(ui.gridQ.value); if (!(v > 0 && v <= 100)) { ui.gridQ.setAttribute('aria-invalid', 'true'); return; } ui.gridQ.removeAttribute('aria-invalid'); surfChange(t('cv.undo.gridq'), (st) => { st.surface.gridQ = v; }); });
+  ui.gridAcc?.addEventListener('change', () => { const v = Number(ui.gridAcc.value); if (ui.gridAcc.value.trim() === '' || !(v >= 0 && v <= 100)) { ui.gridAcc.setAttribute('aria-invalid', 'true'); return; } ui.gridAcc.removeAttribute('aria-invalid'); surfChange(t('cv.undo.gridacc'), (st) => { st.surface.gridAcc = v; }); });
   ui.bandCount.addEventListener('change', () => ST.project.setDisplay('bandCount', Number(ui.bandCount.value)));
   // 0.13 FX.800: "Include construction elements" in the DXF/DWG and PDF dialogs: off by default, one choice for both, not saved
   for (const box of root.querySelectorAll('[data-include-cons]')) box.addEventListener('change', () => { ST.includeCons = box.checked; for (const b of root.querySelectorAll('[data-include-cons]')) b.checked = ST.includeCons; });
@@ -1710,7 +1750,7 @@ function init(root) {
       view3dLoad ||= import('./site-view3d.js');
       try {
         const m = await view3dLoad;
-        view3d = m.mountSite3D(host3d, { project: () => ST.project, say, cutfill: (box, size) => pfUi.canvasFor(box, size), onPick: pick3D, exag: settings.exag, corner: settings.corner, onExag: (x) => { settings.exag = x; persistSettings(); },
+        view3d = m.mountSite3D(host3d, { project: () => ST.project, say, cutfill: (box, size) => pfUi.canvasFor(box, size), cutfillExact: () => pfUi.exact3d(), onPick: pick3D, exag: settings.exag, corner: settings.corner, onExag: (x) => { settings.exag = x; persistSettings(); },
           drape: async () => { await gisLoad(); return gisReg.drape || null; },   // 0.4 V3: map layers draped on the surface
           selection: () => (ST.sel && ['alignment', 'pad', 'feature', 'pipe', 'structure', 'mass', 'ls-hard', 'ls-grade'].includes(ST.sel.kind) ? { kind: ST.sel.kind, id: ST.sel.id } : null),   // 0.4 V5; ls-hard 0.7.1
           onPushPull: pushPullMass,   // 0.7 LC.1 M2: drag a mass's roof in 3D, or PageUp / PageDown

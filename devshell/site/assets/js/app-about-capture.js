@@ -218,7 +218,14 @@
       stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser' }, audio: false, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude', monitorTypeSurfaces: 'exclude', systemAudio: 'exclude' });
       const v = document.createElement('video'); v.srcObject = stream; v.muted = true; v.playsInline = true;
       await v.play();
-      await new Promise((r) => (typeof v.requestVideoFrameCallback === 'function' ? v.requestVideoFrameCallback(() => r()) : setTimeout(r, 250)));
+      // A tab capture is damage-driven: on a page that is not repainting (BimCraft before anything moves) no frame may ever arrive, and waiting for
+      // one for ever left the dialog shut with the button dead. So the wait has a limit, and a 1px flicker asks the page for a fresh frame.
+      const nudge = document.createElement('div'); nudge.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;pointer-events:none;z-index:2147483647';
+      document.body.append(nudge); let on = true; const tick = setInterval(() => { on = !on; nudge.style.background = on ? 'rgba(0,0,0,.01)' : 'rgba(255,255,255,.01)'; }, 40);
+      try {
+        await new Promise((r) => { const to = setTimeout(r, 4000); const done = () => { clearTimeout(to); r(); };
+          if (typeof v.requestVideoFrameCallback === 'function') v.requestVideoFrameCallback(done); else setTimeout(done, 250); });
+      } finally { clearInterval(tick); nudge.remove(); }
       await frames(2);
       const w = v.videoWidth, h = v.videoHeight;
       if (!w || !h) throw new Error('empty');

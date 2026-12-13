@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file — parse-failure diagnostics of a file-format reader: technical English that names the format's own fields and limits (0.14 fixup 2026-12-12, flagged for the owner) */
 /**
  * read-pdf3d.js — a PDF that carries 3D (CVT.3). Finds the 3D annotation streams (`/Subtype /U3D` or `/PRC`; ISO 32000 section 13.6),
  * inflates them (FlateDecode, or none) and reads a U3D stream with read-u3d.js; every U3D stream in the file is read and placed

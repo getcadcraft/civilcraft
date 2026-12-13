@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-part13-sketch.mjs — 0.13 ORS4.22 (session part-13) in https://getcadcraft.com/lab/partcraft, headless Chromium, by real
  * clicks and keys, on the shipped mesh kernel: rectangles from the center, at an angle and rounded; circles through two and three

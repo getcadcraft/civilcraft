@@ -8,7 +8,7 @@
  * come from sides.js (0.7.1 71.22).
  *
  *   createPlatform(ctx) → { ownsTool(t), hints, command(c) → handled, finish(tool, pts) → done, bands() → [{ color, loop }] | null,
- *                           sceneItems(unitPerMm), canvasFor(box, size) → canvas | null }
+ *                           sceneItems(unitPerMm), canvasFor(box, size) → canvas | null, exact3d() → { regions, colorAt, shader } | null }
  *   ctx = { root, el, project: () => Project, units: () => 'ft'|'m'|…, say(msg), setTool(name), download(name, blob), fileStem(),
  *           legend: the plan's legend element, refresh() }
  */
@@ -24,6 +24,7 @@ const TOOLS = ['free-section', 'ramp'];
 const CUT = ['#fbd3c2', '#f2a487', '#d9684f', '#b0282a'], FILL = ['#cfe3f1', '#8fc0de', '#4a8dc2', '#1f5fa6'], LEVEL = '#e6e6e6';
 const shade = (list, k, n) => list[n <= 1 ? list.length - 1 : Math.min(list.length - 1, Math.round((k / (n - 1)) * (list.length - 1)))];
 const MAX_CELLS = 60000;
+const OUTSIDE_COLOR = '#d8d8d8';   // the ground where no cut or fill is measured (the plan's canvas uses the same)
 
 export function createPlatform(ctx) {
   const { el } = ctx;
@@ -97,6 +98,29 @@ export function createPlatform(ctx) {
     const h = v.m.cell / 2;
     for (const q of v.m.cells) { c.fillStyle = colorOf(v.classes, q.dz); c.fillRect((q.x - h - box.minX) * k, (box.maxY - (q.y + h)) * k, v.m.cell * k + 1, v.m.cell * k + 1); }
     return cv;
+  }
+  /**
+   * FX.1092: what the 3D view needs to color the surfaces per pixel instead of from the picture above (cutfill-3d.js): the daylight regions the colors stay
+   * inside, colorAt(depth) → [r, g, b] (0 to 1) and the shader's table: the SAME bands, limits and colors as the plan (colorOf / depthClasses), so the legend holds.
+   */
+  function exact3d() {
+    const v = map() || (() => { const keep = P().state.display.cutfill; return keep ? null : forcedMap(); })();
+    if (!v) return null;
+    const cl = v.classes, s = cl.step;
+    const rgb = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+    const cut = [], fill = [];
+    for (let k = 1; k <= cl.nCut; k++) cut.push(colorOf(cl, -(k - 0.5) * s));   // band k of the cut side: depth between (k-1)·step and k·step
+    for (let k = 1; k <= cl.nFill; k++) fill.push(colorOf(cl, (k - 0.5) * s));
+    const u = v.unit, a = (x) => fx(Math.abs(x), 2);
+    const legend = cl.legend.map((l) => ({   // the plan's legend rows (same words), deepest fill first, for the 3D view's own legend
+      color: l.kind === 'level' ? LEVEL : colorOf(cl, (l.lo + l.hi) / 2),
+      text: l.kind === 'level' ? t('sx.su914.legend.level') : t(l.kind === 'cut' ? 'sx.su914.legend.cut' : 'sx.su914.legend.fill', { lo: a(l.kind === 'cut' ? l.hi : l.lo), hi: a(l.kind === 'cut' ? l.lo : l.hi), unit: u }),
+    })).reverse();
+    return {
+      regions: v.regions,
+      colorAt: (d) => rgb(d >= 1e8 ? OUTSIDE_COLOR : colorOf(cl, d)),
+      shader: { legend, eps: s / 20, step: s, nCut: cl.nCut, nFill: cl.nFill, cut, fill, level: LEVEL, outside: OUTSIDE_COLOR },
+    };
   }
   function forcedMap() {   // the 3D view asks even when the plan's switch is off
     const p = P(), d = p.state.display, was = d.cutfill;
@@ -209,5 +233,5 @@ export function createPlatform(ctx) {
     if (TOOLS.includes(c)) { ctx.setTool(c); return true; }
     return false;
   }
-  return { ownsTool: (tl) => TOOLS.includes(tl), hints: { 'free-section': 'sx.su914.hint.section', ramp: 'sx.su914.hint.ramp' }, command, finish, bands, sceneItems, canvasFor, map, overlay };
+  return { ownsTool: (tl) => TOOLS.includes(tl), hints: { 'free-section': 'sx.su914.hint.section', ramp: 'sx.su914.hint.ramp' }, command, finish, bands, sceneItems, canvasFor, exact3d, map, overlay };
 }

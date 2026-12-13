@@ -30,13 +30,15 @@ A clip boundary cuts design objects to a shape. The shape is a closed outline yo
 - a **parcel**, or
 - another **pad's outline** (one object clipping another).
 
-Click {{ui:Add a clip boundary}}, then choose for it:
+Click {{ui:Add a clip boundary}}. A new clip boundary is a **draft**: it takes no shape on its own, nothing is cut and nothing is rebuilt until you press {{ui:Apply}} (the button sits above {{ui:Add a clip boundary}}). The Properties say it is not applied yet and what is still missing. Then choose for it:
 
-1. **Shape**: the outline to use. Edit that outline later (move its corners, add corners) and the clip follows.
+1. **Shape**: the outline to use. Pick it from the list, click the crosshair button and then the shape in the drawing (a click that finds no shape asks again; {{key:Esc}} cancels and changes nothing), or type its name in the field under the list: it completes as you type, takes an exact name, and says when no shape has that name. A project with more than 60 shapes fills the list only when you open it and gives it a filter box. Edit that outline later (move its corners, add corners) and the clip follows.
 2. **Does**: {{ui:Cuts the shape out of the object}} leaves the ground as it is inside the shape, for example under an existing structure in one corner of a pad. {{ui:Keeps only what is inside the shape}} builds the object only inside the shape, for example a skewed bridge approach cut from a corridor that was modeled square.
 3. **Applies to**: {{ui:Every design object}}, or one object.
 
 To clip just one object, select it (a pad, a corridor or a closed design feature line) and click {{ui:Add a clip boundary for this object}} in its **Merge and clip** block. A small form opens in place: choose the **Shape** (the shapes that overlap the object are listed first and marked "overlaps it"; one marked "does not touch it" would cut nothing, and the form says so) and **Does**, then click {{ui:Add this clip}}. The object's block then says what it cut, and the plan, the surface, the contours and the earthwork all follow. {{key:Mod+Z}} takes the clip away in one step.
+
+A change to a clip boundary that is already applied waits too: the Properties mark it, the plan keeps showing the applied clip, and {{ui:Apply}} makes all waiting changes in one undo step with one rebuild ({{ui:Discard changes}} drops them). Picking something else, pressing {{key:Esc}} or saving does not lose them: they are kept with the clip and come back when the file is opened. A new name is never held back. If you would rather have every change made at once, as in earlier versions, tick {{ui:Apply each change at once}} beside {{ui:Apply}} (or in Settings, CivilCraft); it is off by default and is a setting of your copy of the app.
 
 Under each clip a line says what it did, for example "Pad 1: 572.5 sq ft clipped away, 1,717.5 sq ft left."
 

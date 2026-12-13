@@ -32,7 +32,7 @@ export async function dayOneMode({ APP, WebIFC, IfcModel, quiet }) {
   console.log('== BK.74 the defaults of a new building (new-defaults.js)');
   const dm = ND.startDefaults({ metric: true }), di = ND.startDefaults({ metric: false });
   ok(dm.levels === 2 && dm.height === 3000 && dm.heightText === '3000 mm' && di.height === 3048 && di.heightText === "10'-0\"", 'two levels, 3000 mm apart in metric units, 10\'-0" (3048 mm) otherwise');
-  ok(dm.wallType === MW.WALL_TYPES[0].key && !!MW.wallType(dm.wallType) && di.wallType === dm.wallType, 'the wall type is the Wall tool\'s first type (' + MW.typeName(MW.wallType(dm.wallType)) + '), a type that exists');
+  ok(di.wallType === MW.WALL_TYPES[0].key && dm.wallType === 'concrete-200' && !!MW.wallType(dm.wallType) && MW.typeThickness(MW.wallType(dm.wallType)) === 200, 'the wall type is the Wall tool\'s first type in inches (' + MW.typeName(MW.wallType(di.wallType)) + '), and a whole-millimetre type in metric units (' + MW.typeName(MW.wallType(dm.wallType)) + ', m-2733), both exist');
   ok(dm.sheet.number === 'A-101' && dm.sheet.paper === 'a3' && dm.sheet.ratio === 100 && di.sheet.paper === 'tabloid' && di.sheet.ratio === 96, 'sheet A-101: A3 at 1:100 in metric units, Tabloid at 1/8" = 1\'-0" (1:96) otherwise');
   ok(Object.entries(ND.START_PAPERS).every(([k, v]) => RS.PAPERS[k] && near(RS.PAPERS[k][0], v[0]) && near(RS.PAPERS[k][1], v[1])), 'its paper sizes are the sheet module\'s own');
   ok(RS.scalesFor('mm').find((x) => x.ratio === 100)?.label === dm.sheet.scale && RS.scalesFor('ftin').find((x) => x.ratio === 96)?.label === di.sheet.scale, 'its scale words are the sheet editor\'s own (' + dm.sheet.scale + ', ' + di.sheet.scale + ')');

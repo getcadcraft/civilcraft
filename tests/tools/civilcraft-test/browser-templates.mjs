@@ -191,7 +191,10 @@ try {
   await page.waitForFunction(() => window.civilcraft.project.state.terrainTemplates?.length === 1);
   ok(await undoN() === u0 + 1, 'Add a terrain template: one undo step (the topsoil example copied in)');
   const ttId = (await S()).terrainTemplates[0].id;
+  await page.click(`[data-tt-shape-add="${ttId}"]`);   // FX.1070: a new template is a draft: surface, shape row, shape, then Apply
+  await page.selectOption(`[data-tt-surface="${ttId}"]`, 'eg');
   await page.selectOption(`[data-tt-shape="${ttId}"]`, 'pad:p40');
+  await page.click(`[data-tt="${ttId}"] [data-ap-apply]`);
   await page.waitForSelector(`[data-tt-qty="${ttId}"]`);
   const tq = await page.evaluate(() => window.civilcraft.project.terrainResults()[0].q);
   ok(Math.abs(tq.planArea - 20000) < 200 && Math.abs(tq.layers[0].volume - tq.planArea * 0.5) < 1e-6, 'clipped by the pad: 20 000 sq ft of topsoil, 0.5 ft deep', { a: tq.planArea, v: tq.layers[0].volume });

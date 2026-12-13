@@ -61,7 +61,7 @@ export function analyticalJson(frame, { app = '', name = '', elementOf = null } 
   return {
     format: AM_FORMAT, version: AM_VERSION,
     name: name || m.name || '', app,
-    units: { length: 'mm', force: 'N', stress: 'MPa', moment: 'N*mm', density: 'kg/m3', area: 'mm2', inertia: 'mm4', angle: 'deg', axes: 'global X, Y, Z with Z up' },
+    units: { length: 'mm', force: 'N', stress: 'MPa', moment: 'N*mm', density: 'kg/m3', area: 'mm2', inertia: 'mm4', angle: 'deg', axes: 'global X, Y, Z with Z up' },   // i18n-ignore: file text: the unit note written into the analytical model file
     releaseOrder: ACTIONS,
     nodes: m.nodes.map((n) => ({ id: n.id, x: n.x, y: n.y, z: n.z })),
     members: m.members.map((b) => {

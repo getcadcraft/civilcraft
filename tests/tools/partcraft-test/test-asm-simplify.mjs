@@ -130,6 +130,30 @@ export async function runAsmSimplifyTests({ ok, section }) {
   const plain = X.stepFaceted(one, 'p', { date: new Date(0) }).text;
   ok(!plain.includes('STYLED_ITEM') && (plain.match(/FACETED_BREP\(/g) || []).length === 1, 'STEP for the other callers is as before');
   ok((new TextDecoder().decode(X.threeMf(one, 'p')).match(/<object id="1" type="model" name="p">/g) || []).length === 1, '3MF for the other callers is as before');
+
+  // ---- MW.632: coarsen (envelope body engine)
+  section('MW.632: coarsen to a detail size');
+  {
+    const vol = (m) => { let v = 0; const P = m.positions, I = m.indices; for (let t = 0; t < I.length; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3; v += (P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c])) / 6; } return v; };
+    const edgesClosed = (m) => { const e = new Map(); for (let t = 0; t < m.indices.length; t += 3) for (let k = 0; k < 3; k++) { const a = m.indices[t + k], b = m.indices[t + (k + 1) % 3], key = a + ',' + b; e.set(key, (e.get(key) || 0) + 1); } for (const [k, c] of e) { const [a, b] = k.split(','); if (c !== 1 || e.get(b + ',' + a) !== 1) return false; } return true; };
+    // 100 mm cube with a 4 mm hole through it along z
+    const holed = meshOf(cube(0, 0, 0, 100, 100, 100).subtract(cube(48, 48, -1, 4, 4, 102)));
+    const same = S.coarsen(holed, 0);
+    ok(same.coarsened === false && same.indices === holed.indices, 'detail 0 leaves the mesh alone');
+    const c10 = S.coarsen(holed, 10);
+    ok(c10.coarsened && edgesClosed(c10), 'detail 10: closed (every edge shared by two opposite faces)');
+    ok(near(vol(c10), 1e6, 1), 'detail 10: the 4 mm hole is filled, volume ' + vol(c10).toFixed(2));
+    ok(c10.trisAfter < c10.trisBefore || c10.trisAfter === 12, 'detail 10: triangle count ' + c10.trisBefore + ' → ' + c10.trisAfter);
+    // a 30 mm opening stays open at detail 10
+    const wide = S.coarsen(meshOf(cube(0, 0, 0, 100, 100, 100).subtract(cube(35, 35, -1, 30, 30, 102))), 10);
+    ok(edgesClosed(wide) && vol(wide) < 0.95e6 && vol(wide) > 0.85e6, 'a 30 mm opening is kept, volume ' + vol(wide).toFixed(0));
+    // a hollow inside is filled, a pin 2 mm out of a face is dropped
+    const hol = meshOf(cube(0, 0, 0, 100, 100, 100).subtract(cube(20, 20, 20, 60, 60, 60)).add(cube(100, 49, 49, 2, 2, 2)));
+    const ch = S.coarsen(hol, 10);
+    ok(edgesClosed(ch) && vol(ch) > 0.99e6 && vol(ch) < 1.03e6, 'hollow filled, 2 mm pin gone (no pin cell left standing), volume ' + vol(ch).toFixed(0));
+    const bx = ch.positions; let mx = -1e9; for (let v = 0; v < bx.length; v += 3) mx = Math.max(mx, bx[v]);
+    ok(near(mx, 102, 1e-6) && ch.trisAfter < 400, 'the box of the input (102 mm with the pin) is kept, triangles ' + ch.trisAfter);
+  }
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -121,6 +121,65 @@ export async function phasesMode({ APP, WebIFC, IfcModel, quiet }) {
     ok(P.readPhase(W3(), W3().byGuid(inner.guid)) === P.readPhase(W(), W().byGuid(inner.guid)), 'Save as IFC and open: an element keeps its phase');
   }
 
+  console.log('== A placed view and a template keep the phase view (0.14 MW.548)');
+  {
+    const PS = await import(path.join(APP, 'phase-scene.js'));
+    const VM = await import(path.join(APP, 'views-model.js'));
+    ok(PS.cleanPhaseView('demo') === 'demo' && PS.cleanPhaseView('__proto__') === 'all' && PS.cleanPhaseView(7) === 'all' && PS.cleanPhaseView(undefined) === 'all', 'cleanPhaseView: unknown modes are Everything');
+    const sc = { walls: [{ guid: 'e', phase: 'existing' }, { guid: 'd', phase: 'demolish' }, { guid: 'n', phase: 'new' }, { guid: 'u' }], symbols: [{ guid: 's', phase: 'demolish', lines: [] }] };
+    const ids = (m, pale) => { const r = PS.phaseSceneOf(sc, m, { pale }); return r.walls.map((w) => w.guid + (w.pale ? '~' : '')).join(',') + '|' + r.symbols.map((w) => w.guid + (w.pale ? '~' : '')).join(','); };
+    ok(ids('all') === 'e,d,n,u|s', 'Everything: all drawn');
+    ok(ids('result') === 'e,n,u|', 'result: demolition left out (unassigned counts as new)');
+    ok(ids('result', true) === 'e,d~,n,u|s~', 'result + pale: the demolished walls and their doors drawn pale');
+    ok(ids('demo') === 'e~,d|s', 'what comes out: demolition solid, existing pale, new out');
+    ok(ids('existing') === 'e,d,n~,u~|s', 'as surveyed: demolition drawn, new pale');
+    ok(PS.phaseSceneOf(sc, 'demo').walls[0] !== sc.walls[0] && sc.walls[0].pale === undefined, 'the model scene is never edited');
+    const none = { walls: [{ guid: 'a' }], symbols: [] };
+    ok(PS.phaseSceneOf(none, 'result') === none, 'a model with no phase set is drawn as it is');
+    // the sheet record
+    const w = W();
+    ed.modelChange(VM.saveSheet({ id: 'sheet-1', number: 'A-1', title: 'Three', paper: 'a3', views: [
+      { kind: 'plan', ref: A, x: 100, y: 100, ratio: 100, phase: 'existing' }, { kind: 'plan', ref: A, x: 200, y: 100, ratio: 100, phase: 'demo', pale: true },
+      { kind: 'plan', ref: A, x: 300, y: 100, ratio: 100, phase: 'drop table' }, { kind: 'plan', ref: A, x: 400, y: 100, ratio: 100 }] }), { label: 'Sheet' });
+    let sh = VM.readSheets(W()).find((x) => x.id === 'sheet-1');
+    ok(sh.views[0].phase === 'existing' && !sh.views[0].pale, 'a placed view keeps its phase view');
+    ok(sh.views[1].phase === 'demo' && sh.views[1].pale === true, 'a placed view keeps Other phases pale');
+    ok(sh.views[2].phase === undefined && sh.views[3].phase === undefined, 'an unknown or missing phase reads as Everything (no field)');
+    const raw = JSON.stringify(sh.views.map((v) => Object.keys(v).sort().join()));
+    ok(!raw.includes('drop'), 'nothing of an unknown phase is stored');
+    ed.modelChange(VM.saveTemplate({ name: 'Demo plan', cut: 1200, top: 0, bottom: 0, depth: 50, hidden: [], scale: 0, phase: 'result', pale: true }), { label: 'Template' });
+    const tp = VM.readTemplates(W()).find((x) => x.name === 'Demo plan');
+    ok(tp.phase === 'result' && tp.pale === true, 'a view template carries the phase view');
+    const eff = VM.effectiveView({ template: 'Demo plan', kind: 'plan' }, VM.readTemplates(W()), 3000, 'plan');
+    ok(eff.phase === 'result' && eff.pale === true, 'a plan using the template gets it');
+    const plain = VM.effectiveView({ template: '', kind: 'plan' }, VM.readTemplates(W()), 3000, 'plan');
+    ok(plain.phase === undefined, 'a plan with no template has none');
+    // round trip: Save as IFC and open
+    const bytes = ed.save();
+    const e4 = await quiet(IfcModel.create)(WebIFC, null);
+    await quiet((x) => e4.load(x))(bytes);
+    const ed4 = new IfcEditor(WebIFC, e4), w4 = new ModelWriter(ed4.W, ed4.api, ed4.mid);
+    const sh4 = VM.readSheets(w4).find((x) => x.id === 'sheet-1');
+    ok(sh4.views[0].phase === 'existing' && sh4.views[1].phase === 'demo' && sh4.views[1].pale === true && !sh4.views[3].phase, 'Save as IFC and open: the sheet views\' phase choices are as left');
+    const t4 = VM.readTemplates(w4).find((x) => x.name === 'Demo plan');
+    ok(t4 && t4.phase === 'result' && t4.pale === true, 'Save as IFC and open: the template keeps it');
+    // an older reader: the view entries still have kind, ref, x, y, ratio
+    ok(sh4.views.every((v) => v.kind === 'plan' && v.ref === A && Number.isFinite(v.x) && v.ratio === 100), 'an older reader (kind, ref, x, y, ratio) reads every placed view');
+    // the sheet drawing
+    const RS = await import(path.join(APP, 'res-sheets.js'));
+    const scene = { scale: 100, walls: [
+      { key: 1, guid: 'e', phase: 'existing', poly: [[0, 0], [3000, 0], [3000, 200], [0, 200]] },
+      { key: 2, guid: 'd', phase: 'demolish', poly: [[0, 1000], [3000, 1000], [3000, 1200], [0, 1200]] },
+      { key: 3, guid: 'n', phase: 'new', poly: [[0, 2000], [3000, 2000], [3000, 2200], [0, 2200]] }], symbols: [], cut: [], below: [], rooms: [], dims: [] };
+    const draw = (v) => RS.composeSheet({ number: 'A', title: 'T', views: [{ kind: 'plan', ref: 'p', x: 200, y: 150, ratio: 100, ...v }] }, { plans: [{ ref: 'p', title: 'P', scene }] }, { paper: 'a3' }).items;
+    const red = (it) => it.t === 'line' && it.dash && /^#[bc]/i.test(it.color || '');
+    const fills = (its) => its.filter((i) => i.t === 'fill' && i.g === 0.55).length;
+    ok(fills(draw({})) === 3 && draw({}).some(red), 'no phase view: three walls, the demolition dashed red');
+    ok(fills(draw({ phase: 'result' })) === 2 && !draw({ phase: 'result' }).some(red), 'result: two walls, none dashed');
+    ok(fills(draw({ phase: 'demo' })) === 1 && draw({ phase: 'demo' }).some(red), 'what comes out: one solid wall, dashed');
+    ok(fills(draw({ phase: 'result', pale: true })) === 2 && draw({ phase: 'result', pale: true }).filter((i) => i.t === 'line' && i.g === 0.7 && i.w === 0.13).length === 1, 'result + pale: the demolished wall as a thin grey outline');
+  }
+
   console.log('== Clear');
   ed.modelChange(P.phaseOp([inner.guid], null), { label: 'Phase' });
   ok(P.readPhase(W(), W().byGuid(inner.guid)) === null, 'cleared: back to no phase');

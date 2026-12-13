@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-selfilter.mjs: MW.10 on the page as it ships (https://getcadcraft.com/lab/partcraft, headless Chromium): the selection filter
  * (faces, edges, points, bodies, sketch items). Real mouse moves and clicks over a box; what the hover overlay is and what a click picks

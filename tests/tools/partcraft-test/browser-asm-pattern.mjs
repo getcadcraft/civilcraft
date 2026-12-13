@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-asm-pattern.mjs: MW.9 on the page as it ships (https://getcadcraft.com/lab/partcraft, headless Chromium): component patterns.
  * An assembly of a grounded box, a box on a revolute joint (linear pattern) and a free box (circular pattern). Real clicks and typed

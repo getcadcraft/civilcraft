@@ -129,6 +129,62 @@ export async function run(h) {
   await page.keyboard.press('End');
   await page.waitForTimeout(100);
   ok(/Segment \d+ of \d+/.test(await page.textContent('[data-mwhere]')) && (await pc(() => window.partcraft.view.overlays.has('manufacture-tool'))), 'playback: the tool shown at the last segment');
+  // 0.14 MW.602: the simulation in a window of its own
+  console.log('\n== manufacture: the simulation in a window');
+  const { opNameAt, opSpans } = await import('../../public_html/assets/apps/partcraft/dev/cam-simwin.js');
+  const fake = [{ op: 'a' }, { op: 'a' }, { op: 'b' }];
+  ok(opNameAt(fake, 0, (i) => i) === '' && opNameAt(fake, 2, (i) => 'N' + i) === 'Na' && opNameAt(fake, 3, (i) => 'N' + i) === 'Nb' && opSpans(fake, (i) => i).length === 2, 'position -> operation name mapping');
+  await page.click('[data-msimwin-open]');
+  await page.waitForSelector('[data-msimwin] canvas');
+  ok(await pc(() => window.partcraft.view.canvas.isConnected) && (await page.$$('[data-msimwin]')).length === 1, 'Open in a window: the window is there and the main view is still on the page');
+  await page.waitForFunction(() => !!document.querySelector('[data-msimwin-bar]') && Number(document.querySelector('[data-msimwin-bar]').max) > 10);
+  const names = await page.evaluate(() => {
+    const root = document.querySelector('[data-msimwin]'), bar = root.querySelector('[data-msimwin-bar]'), seen = [];
+    for (let k = 1; k <= Number(bar.max); k += 61) { bar.value = String(k); bar.dispatchEvent(new Event('input', { bubbles: true })); const n = root.querySelector('[data-msimwin-where]').dataset.op; if (n && !seen.includes(n)) seen.push(n); }
+    return seen;
+  });
+  const ip = names.findIndex((n) => /pocket/i.test(n)), ic = names.findIndex((n) => /contour/i.test(n));
+  ok(ip >= 0 && ic > ip, 'the position bar names the operations in order: ' + names.join(' > '));
+  await page.evaluate(() => { const b = document.querySelector('[data-msimwin-bar]'); b.value = '0'; b.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.click('[data-msimwin-play]');
+  await page.waitForFunction(() => Number(document.querySelector('[data-msimwin-where]').dataset.k) > 3, null, { timeout: 15000 });
+  await page.click('[data-msimwin-play]');
+  const k1 = Number(await page.getAttribute('[data-msimwin-where]', 'data-k'));
+  await page.click('[data-msimwin-fwd]');
+  ok(Number(await page.getAttribute('[data-msimwin-where]', 'data-k')) === k1 + 1, 'Play moved the tool, Forward moved one move');
+  const pix = await page.evaluate(() => { const c = document.querySelector('[data-msimwin-canvas]'), t = document.createElement('canvas'); t.width = c.width; t.height = c.height; const x = t.getContext('2d'); x.drawImage(c, 0, 0); const d = x.getImageData(0, 0, t.width, t.height).data; const set = new Set(); for (let i = 0; i < d.length; i += 400) set.add(d[i] + ',' + d[i + 1] + ',' + d[i + 2]); return set.size; });
+  ok(pix > 5, 'the window draws its own 3D view (' + pix + ' colors)');
+  await shot('manufacture-simwindow');
+  // change the pocket in the main view: the window says Changed, Run again updates it
+  await page.click('[data-mop]:nth-child(2)');
+  const before = await page.textContent('[data-msimwin-time]');
+  await page.fill('[data-mparam="stepdown"]', '6');
+  await page.press('[data-mparam="stepdown"]', 'Tab');
+  await page.waitForSelector('[data-msimwin-stale]:not([hidden])');
+  ok(/run again/i.test(await page.textContent('[data-msimwin-stale]')), 'after the pocket changed the window says Changed: run again');
+  await page.waitForFunction(() => !/Generating/.test(document.querySelector('[data-mprogram]')?.textContent || ''));
+  await page.click('[data-msimwin-again]');
+  await page.waitForSelector('[data-msimwin-stale][hidden]', { state: 'attached' });
+  const after = await page.textContent('[data-msimwin-time]');
+  ok(after !== before, `Run again updated the cut (cycle ${before} -> ${after})`);
+  // the place is kept: the saved place is read back when Manufacture is entered again
+  const hb = await page.locator('[data-msimwin] .pc-simwin-head').boundingBox();
+  await page.mouse.move(hb.x + 40, hb.y + 10); await page.mouse.down(); await page.mouse.move(hb.x + 100, hb.y - 40, { steps: 5 }); await page.mouse.up();
+  const moved = await page.evaluate(() => { const r = document.querySelector('[data-msimwin]').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width)]; });
+  ok(moved[0] !== 270 || moved[1] !== 390, 'dragging the title moved the window: ' + moved.join(','));
+  await choose('design');
+  ok((await page.$$('[data-msimwin]')).length === 0, 'leaving Manufacture takes the window away');
+  await choose('manufacture');
+  await page.waitForSelector('[data-msimwin]');
+  const back = await page.evaluate(() => { const r = document.querySelector('[data-msimwin]').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width)]; });
+  ok(back.join() === moved.join(), 'back in Manufacture the window is where it was: ' + back.join(','));
+  await page.click('[data-msimwin-close]');
+  ok((await page.$$('[data-msimwin]')).length === 0 && JSON.parse(await page.evaluate(() => localStorage.getItem('pc.mfg.simwin'))).open === false, 'Close closes it and it stays closed');
+  await page.click('[data-mop]:nth-child(2)');
+  await page.fill('[data-mparam="stepdown"]', '10');
+  await page.press('[data-mparam="stepdown"]', 'Tab');
+  await page.waitForTimeout(400);
+  await waitResult();
   await shot('manufacture-flange');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-mpost]')]);
   const file = path.join(h.OUT, 'flange-grbl.nc');

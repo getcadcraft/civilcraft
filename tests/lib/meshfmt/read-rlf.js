@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file — parse-failure diagnostics of a file-format reader: technical English that names the format's own fields and limits (0.14 fixup 2026-12-12, flagged for the owner) */
 /**
  * read-rlf.js — relief height maps (.rlf: a text header "RELIEF FILE", "Relief is W pixels wide by H pixels high", "In real units the relief is X mm wide by Y mm high",
  * "Maximum height is ..mm", "Vertical resolution is R mm", then binary; CVT.3 wave 2). The layout was worked out from the five sample files:

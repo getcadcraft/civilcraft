@@ -124,6 +124,45 @@ try {
     const first = await p2.evaluate(() => document.querySelector('[data-pb-scheme-tree] > details > summary')?.textContent.trim());
     ok(/^Structure \(2\)/.test(first), '…and the two disciplines are kept (Structure (2))', first);
   } else ok(false, 'could not save from the page to reopen (no download)');
+  // MW.630: a NEW project has the two ready-made schemes at once; sheets take discipline / tag / stage from the right-click menu
+  {
+    const { page: p3 } = await lab.page('bimcraft', { layout: 'docked', viewport: { width: 1600, height: 1700 }, storage: { 'bimcraft.model.units': 'mm', 'bimcraft.pb.mode': 'kind' }, prepare: false });
+    p3.on('pageerror', (e) => errsAll.push(e.message));
+    await p3.waitForSelector('[data-empty] [data-new]');
+    await p3.click('[data-empty] [data-new]'); await p3.waitForSelector('dialog.bc-new');
+    await p3.fill('[data-new-name]', 'Fresh'); await p3.fill('[data-new-levels]', '2'); await p3.fill('[data-new-height]', '3000 mm');
+    await p3.click('[data-new-ok]');
+    await p3.waitForFunction(() => /^New building Fresh/.test(document.querySelector('[data-status]')?.textContent || ''), null, { timeout: 60000 });
+    await p3.waitForFunction(() => { const s = window.bimcraftPlan?.state; return s && s.data && !s.busy && !s.reloading; }, null, { timeout: 120000 });
+    await p3.evaluate(() => { const b = document.querySelector('[data-model-toggle]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });
+    await p3.waitForSelector('[data-pb-scheme]', { timeout: 20000 }).catch(() => {});
+    const nb = await p3.$$eval('[data-pb-scheme]', (b) => b.map((x) => x.textContent.trim()));
+    ok(nb.join('|') === 'By level|By discipline, then kind' && !(await p3.$('[data-pb-offer]')), '3 a new project shows the two ready-made scheme buttons at once, no question', nb);
+    await shot(p3, '6-new-project');
+    // three more sheets, then Set discipline Structural on three of the four
+    await p3.evaluate(async (u) => { const M = await import(u); for (const n of ['S-101', 'S-102', 'M-101']) window.bimcraftRes.api.commit(M.saveSheet({ number: n, title: 'Sheet ' + n, paper: '', views: [] }), { label: 'Sheet', verb: 'Placed' }); }, '/assets/apps/bimcraft/dev/views-model.js');
+    await p3.waitForSelector('[data-pb-sheet]'); await p3.waitForTimeout(800);
+    await p3.evaluate(() => { for (const d of document.querySelectorAll('[data-pb-tree] details')) d.open = true; });
+    const ids = await p3.$$eval('[data-pb-sheet]', (b) => b.map((x) => x.dataset.pbSheet));
+    ok(ids.length >= 4, '1 the project has four sheets', ids);
+    const sheetBtn = (id) => `[data-pb-sheet="${id}"]`;
+    await p3.click(sheetBtn(ids[0]), { button: 'right' });
+    await p3.waitForSelector('[data-pb-setdiscipline]');
+    await p3.click('[data-pb-setdiscipline]'); await p3.waitForSelector('[data-vp-dialog]');
+    await p3.fill('[data-vp-value]', 'Structural');
+    await p3.check(`[data-vp-view="sheet:${ids[1]}"]`); await p3.check(`[data-vp-view="sheet:${ids[2]}"]`);
+    ok((await p3.$$eval('[data-vp-view]:checked', (b) => b.length)) === 3 && (await p3.$$eval('[data-vp-view]', (b) => b.every((x) => x.dataset.vpView.startsWith('sheet:')))), '1 Set discipline from a sheet row lists the sheets; three are ticked');
+    await p3.click('[data-vp-ok]'); await p3.waitForFunction(() => !document.querySelector('[data-vp-dialog]')); await p3.waitForTimeout(500);
+    await p3.click('[data-pb-scheme]:has-text("By discipline")'); await p3.waitForSelector('[data-pb-scheme-tree]');
+    await p3.evaluate(() => { for (const d of document.querySelectorAll('[data-pb-tree] details')) d.open = true; });
+    const sg = await p3.evaluate(() => [...document.querySelectorAll('[data-pb-group="sheets"] details[data-pb-sgroup]')].map((d) => d.querySelector(':scope > summary').textContent.trim() + '=' + d.querySelectorAll('[data-pb-sheet]').length));
+    ok(/^Structural \(3\)=3/.test(sg[0] || ''), '1 the Sheets list grouped by discipline shows three sheets under Structural', sg);
+    await shot(p3, '7-sheets-structural');
+    // 2 undo: one step clears all three
+    await p3.keyboard.press('Control+z'); await p3.waitForTimeout(800);
+    const sg2 = await p3.evaluate(() => [...document.querySelectorAll('[data-pb-group="sheets"] details[data-pb-sgroup]')].map((d) => d.querySelector(':scope > summary').textContent.trim()));
+    ok(!sg2.some((x) => /^Structural/.test(x)), '2 one undo clears the discipline on all three sheets', sg2);
+  }
 } catch (e) { fail++; console.log('  FAIL crashed: ' + (e.stack || e).toString().slice(0, 600)); }
 ok(errsAll.length === 0, 'no page errors', errsAll.slice(0, 3));
 await lab.close();

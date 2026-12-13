@@ -112,6 +112,28 @@ export async function runMotionTests({ ok, section, M }) {
     ok(csv.charCodeAt(0) === 0xfeff && lines.length === 22 && /Slide/.test(lines[0]) && lines[1].split(',').length === lines[0].split(',').length, 'CSV: a byte-order mark, a header and 21 rows of the same width');
     const evil = MO.csv({ ...run, tracks: [{ ...run.tracks[0], name: '=cmd()' }] });
     ok(/'=cmd\(\) x/.test(evil), 'a name that starts with = is quoted so a spreadsheet does not run it');
+
+    // 0.14 MW.342: Save video — the frame plan, the stop-at-contact cut, the settings round trip
+    const MV = await import(DEV + 'motion-video.js');
+    const hinge = setup('revolute');
+    const study = MO.motionStudy(hinge.asm, hinge.builds, M, { joint: hinge.j.id, from: 0, to: 90, duration: 2, steps: 24, clearance: undefined });
+    const own = MV.framePlan(study, 0);
+    ok(own.frames.length === 25 && own.frames[0].time === 0 && near(own.frames[24].time, 2) && near(own.fps * 2, 24, 1e-9) && own.frames.every((fr, i) => fr.i === i && (i === 0 || fr.time > own.frames[i - 1].time)), 'video plan, own time: one frame per step (25), in order, from 0 to 2 s, played at steps ÷ time');
+    const f24 = MV.framePlan(study, 24);
+    ok(f24.frames.length === 49 && f24.fps === 24 && near(f24.frames[12].time, 0.5) && near(f24.frames[12].value, 22.5, 1e-9) && near(f24.frames[48].value, 90, 1e-9), 'video plan at 24 per second: 49 frames over 2 s; the value at 0.5 s is 22.5° (interpolated)');
+    const cut = { ...study, rows: study.rows.slice(0, 10) };
+    const pc = MV.framePlan(cut, 0), pf = MV.framePlan(cut, 30);
+    ok(pc.frames.length === 10 && near(pc.duration, study.rows[9].time) && near(pf.frames[pf.frames.length - 1].value, study.rows[9].value, 1e-9) && pf.frames.length === Math.round(study.rows[9].time * 30) + 1, 'a run that stopped at contact (rows cut) is planned up to the stop, in either mode');
+    ok(MV.framePlan({ rows: [] }, 0).frames.length === 0, 'no run, no frames');
+    const sset = MV.videoSettings({ format: 'gif', width: 1920, fps: 24, text: true });
+    ok(JSON.stringify(sset) === JSON.stringify(MV.videoSettings(JSON.parse(JSON.stringify(sset)))) && sset.format === 'gif' && sset.text === true, 'settings: a round trip through JSON keeps them');
+    const junk = MV.videoSettings({ format: 'exe', width: 7, fps: -1, text: 'yes' });
+    ok(junk.format === 'webm' && junk.width === 1280 && junk.fps === 0 && junk.text === false, 'settings: unknown values fall back to the defaults');
+    const saved = { ...hinge.asm, motion: { joint: hinge.j.id, key: 'angle', from: 0, to: 90, duration: 2, steps: 24, law: 'linear', clearance: true, limit: null, tracks: [], video: sset } };
+    const back = A.readAssembly(A.toJSON(saved));
+    ok(back.motion?.video?.format === 'gif' && back.motion.video.fps === 24 && back.motion.video.text === true && back.motion.video.width === 1920, 'the last Save video choices are kept with the study in the assembly file');
+    const say = (k, v) => (k.startsWith('asm.joint') ? 'Angle (°)' : JSON.stringify(v));
+    ok(/"time":"0.5"/.test(MV.overlayText(f24.frames[12], study, say)) && /"key":"Angle"/.test(MV.overlayText(f24.frames[12], study, say)), 'the corner text carries the time and the value\'s name without its unit');
   }
 }
 

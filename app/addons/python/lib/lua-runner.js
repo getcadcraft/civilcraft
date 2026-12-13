@@ -177,7 +177,7 @@ function luaDoc(t) {
   const lines = [first, '', say('pyhost.lua.tool.call', { call: 'cc.' + (t.lua || t.py) + '{ ' + args.filter((a) => a.required).map((a) => a.name + ' = …').join(', ') + ' }' }), say('pyhost.tool.group', { group: t.group })];
   if (args.length) {
     lines.push('', say('pyhost.lua.tool.args'));
-    for (const a of args) lines.push('  ' + a.name + ' (' + (a.type.startsWith('one of ') ? say('pyhost.tool.type.oneof', { values: a.type.slice(7) }) : LUA_TYPE[a.type] || a.type) + (a.required ? ', ' + say('pyhost.lua.tool.required') : '') + ')' + (a.description ? ': ' + a.description : ''));
+    for (const a of args) lines.push('  ' + a.name + ' (' + (a.type.startsWith('one of ') ? say('pyhost.tool.type.oneof', { values: a.type.slice(7) }) : LUA_TYPE[a.type] || a.type) + (a.required ? ', ' + say('pyhost.lua.tool.required') : '') + ')' + (a.description ? ': ' + a.description : ''));   // i18n-ignore: Lua source and runtime markers, not words for a person
   }
   lines.push('', say('pyhost.lua.tool.returns'));
   return lines.join('\n');
@@ -213,7 +213,7 @@ export async function runLua(job, io) {
         return flag.n ? { ok: true, v: c, n: true } : c === undefined ? { ok: true } : { ok: true, v: c };
       } catch (e) { if (stopped) throw stopped; return { ok: false, e: e && e.message ? String(e.message) : String(e) }; }
     });
-    const prelude = engine.doStringSync(PRELUDE + '\nreturn true');
+    const prelude = engine.doStringSync(PRELUDE + '\nreturn true');   // i18n-ignore: Lua source and runtime markers, not words for a person
     void prelude;
     const T = G.newThread(), onStack = G.getTop();
     hookPtr = Lw.module.addFunction((L) => {
@@ -231,7 +231,7 @@ export async function runLua(job, io) {
     if (stopped) return { ok: false, error: { message: stopped.message, line: null, kind: 'budget' } };
     if (error) {
       let msg = error && error.message ? String(error.message) : String(error);
-      msg = msg.split('\nstack traceback')[0].trim();
+      msg = msg.split('\nstack traceback')[0].trim();   // i18n-ignore: Lua source and runtime markers, not words for a person
       let line = null;
       const esc = file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const m = msg.match(new RegExp('^' + esc + ':(\\d+):\\s?([\\s\\S]*)$'));

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// module: run by bin/test-craftscript.mjs
 /**
  * test-craftscript-b.mjs — CraftScript builder B's builtins (docs/SCRIPTING-SPEC.md §1–§3, §6): dense and sparse linear
  * algebra (cs-lib-linalg.js), meshes and the native kernels (cs-lib-mesh.js), file io incl. HDF5 (cs-lib-io.js) and the Lua

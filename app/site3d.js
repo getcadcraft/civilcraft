@@ -46,6 +46,7 @@
 
 import { rayTri } from './vec.js';
 import { DIA_UNIT } from './pipes.js';
+import { cutFillMeshes, EXACT_MAX_TRIANGLES } from './cutfill-3d.js';   // FX.1092
 import { surfaceSection } from './sections.js';   // 0.4 V4: GIS lines draped on the ground (exact at triangle edges)
 import { t } from './i18n.js';
 import { formatStation, fixed } from './units.js';   // 0.5 WL.22 labels
@@ -203,10 +204,11 @@ export function buildSite3D(input, opts = {}) {
   for (const it of surfs) {
     const st = it.s.stats();
     const n = Math.max(2, Math.min(64, Number(opts.bandCount ?? input.bandCount) || 8));
-    const map = opts.color === 'map' && opts.drape;   // 0.4 V3: map layers draped on the surface (white, so the picture shows true)
+    const map = opts.color === 'map' && opts.drape && !opts.cutfillMeshes;   // 0.4 V3: map layers draped on the surface (white, so the picture shows true)
     const bands = opts.color !== 'single' && !map ? { levels: bandLevels(st, n), colors: Array.from({ length: n }, (_, i) => rgb(bandColor(i / Math.max(1, n - 1), !!opts.dark))) } : null;
-    const m = surfaceMesh(it.s, origin, exag, bands, map ? [1, 1, 1] : rgb(it.color));
-    if (map) m.uvs = drapeUVs(m.positions, origin, opts.drape);
+    const exact = opts.cutfillMeshes && (it.key === 'eg' || it.key === 'fg') ? opts.cutfillMeshes.meshes[it.key] : null;   // FX.1092: depth per vertex, color per pixel
+    const m = exact || surfaceMesh(it.s, origin, exag, bands, map ? [1, 1, 1] : rgb(it.color));
+    if (map && !exact) m.uvs = drapeUVs(m.positions, origin, opts.drape);
     scene.meshes.push({ key: it.key, name: it.name, ...m });
     scene.counts.triangles += m.indices.length / 3;
     if (show.triangles) scene.lines.push({ key: it.key + '-tin', name: it.name + ' triangles', color: C.tin, positions: surfaceEdges(it.s, origin, exag, false, it.key === 'fg' && input.clipped) });
@@ -282,6 +284,7 @@ export function buildSite3D(input, opts = {}) {
 
   for (const l of scene.lines) scene.counts.segments += l.positions.length / 6;
   if (show.labels && scene.labels.length >= MAX_LABELS) notes.push(t('s3.labels.cut', { n: MAX_LABELS.toLocaleString('en-US') }));
+  if (opts.cutfillMeshes) { scene.cutfill = opts.cutfillMeshes.spec; scene.cutfillStats = { pieces: opts.cutfillMeshes.pieces, triangles: opts.cutfillMeshes.triangles, ms: opts.cutfillMeshes.ms }; }
   scene.bbox = bboxOf(scene);
   return scene;
 }
@@ -353,11 +356,10 @@ export function drapeUVs(positions, O, box) {
   return out;
 }
 
-export function surfaceMesh(s, O, exag, bands, single) {
+/** Smooth vertex normals of a TIN surface (area-weighted face normals, faces turned to face up), in exaggerated space: Float64, 3 per vertex. */
+export function surfaceNormals(s, exag) {
   const { X, Y, Z, tris } = s;
   const nV = X.length;
-  const dx = s.ox - O.x, dy = s.oy - O.y;
-  // smooth normals: area-weighted face normals, faces turned to face up
   const N = new Float64Array(nV * 3);
   for (let t = 0; t < tris.length; t += 3) {
     const a = tris[t], b = tris[t + 1], c = tris[t + 2];
@@ -367,30 +369,87 @@ export function surfaceMesh(s, O, exag, bands, single) {
     for (const v of [a, b, c]) { N[3 * v] += nx; N[3 * v + 1] += ny; N[3 * v + 2] += nz; }
   }
   for (let v = 0; v < nV; v++) { const l = Math.hypot(N[3 * v], N[3 * v + 1], N[3 * v + 2]) || 1; N[3 * v] /= l; N[3 * v + 1] /= l; N[3 * v + 2] /= l; if (l === 1 && !N[3 * v + 2]) N[3 * v + 2] = 1; }
+  return N;
+}
+
+/** A face this much steeper (degrees) than its neighbour is a crease (a pad's edge, a slope's foot, a breakline): their normals are not averaged. */
+export const CREASE_DEGREES = 14;
+
+/**
+ * Normals for lighting, per triangle CORNER (9 numbers per triangle: corner k of triangle t at 9t + 3k): at each vertex the area-weighted average of the
+ * faces that lie within CREASE_DEGREES of the corner's own face, so a flat pad meeting its slope or the natural ground keeps a sharp edge and does not
+ * smear one normal across it (that smear was the dark and light spikes at pad corners and the torn edges where graded slopes meet the ground).
+ */
+export function creaseNormals(s, exag, deg = CREASE_DEGREES) {
+  const { X, Y, Z, tris } = s, nT = tris.length / 3, nV = X.length;
+  const F = new Float64Array(nT * 3), U = new Float64Array(nT * 3);   // area-weighted face normals (turned up) and the unit ones
+  for (let t = 0; t < nT; t++) {
+    const a = tris[3 * t], b = tris[3 * t + 1], c = tris[3 * t + 2];
+    const ux = X[b] - X[a], uy = Y[b] - Y[a], uz = (Z[b] - Z[a]) * exag, vx = X[c] - X[a], vy = Y[c] - Y[a], vz = (Z[c] - Z[a]) * exag;
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+    F[3 * t] = nx; F[3 * t + 1] = ny; F[3 * t + 2] = nz;
+    const l = Math.hypot(nx, ny, nz) || 1; U[3 * t] = nx / l; U[3 * t + 1] = ny / l; U[3 * t + 2] = nz / l;
+  }
+  const start = new Int32Array(nV + 1);
+  for (let i = 0; i < tris.length; i++) start[tris[i] + 1]++;
+  for (let v = 0; v < nV; v++) start[v + 1] += start[v];
+  const fillAt = start.slice(0, nV), list = new Int32Array(tris.length);
+  for (let t = 0; t < nT; t++) for (let k = 0; k < 3; k++) list[fillAt[tris[3 * t + k]]++] = t;
+  const cosMin = Math.cos((deg * Math.PI) / 180), out = new Float64Array(nT * 9);
+  for (let t = 0; t < nT; t++) for (let k = 0; k < 3; k++) {
+    const v = tris[3 * t + k];
+    let sx = 0, sy = 0, sz = 0;
+    for (let q = start[v]; q < start[v + 1]; q++) {
+      const u = list[q];
+      if (U[3 * t] * U[3 * u] + U[3 * t + 1] * U[3 * u + 1] + U[3 * t + 2] * U[3 * u + 2] >= cosMin) { sx += F[3 * u]; sy += F[3 * u + 1]; sz += F[3 * u + 2]; }
+    }
+    const l = Math.hypot(sx, sy, sz);
+    const o = 9 * t + 3 * k;
+    if (l > 0) { out[o] = sx / l; out[o + 1] = sy / l; out[o + 2] = sz / l; } else { out[o] = 0; out[o + 1] = 0; out[o + 2] = 1; }
+  }
+  return out;
+}
+
+/**
+ * FX.1092: the exact "Cut and fill" meshes for the existing and the proposed ground (cutfill-3d.js), in the scene's local frame, or null when the exact way
+ * does not apply (a surface missing, too large: cutfill-3d.js limits) so the caller keeps the grid picture. spec = platform-ui.js exact3d().
+ */
+export function cutFillFor(input, exag, spec) {
+  if (!spec || !input.eg || !input.fg) return null;
+  if ((input.eg.tris.length + input.fg.tris.length) / 3 > EXACT_MAX_TRIANGLES) return null;   // too large for the exact way: the grid picture
+  const origin = siteOrigin(input), ex = Math.min(10, Math.max(1, Number(exag) || 1));
+  const r = cutFillMeshes(input.eg, input.fg, { origin, exag: ex, regions: spec.regions, normals: { eg: creaseNormals(input.eg, ex), fg: creaseNormals(input.fg, ex) }, colorAt: spec.colorAt });
+  return r.ok ? { ...r, spec: spec.shader } : null;
+}
+
+export function surfaceMesh(s, O, exag, bands, single) {
+  const { X, Y, Z, tris } = s;
+  const nV = X.length;
+  const dx = s.ox - O.x, dy = s.oy - O.y;
+  const NC = creaseNormals(s, exag);   // per triangle corner: a crease keeps its edge
   const pos = [], nor = [], col = [], idx = [];
   const upCCW = (i0, i1, i2) => { const ux = pos[3 * i1] - pos[3 * i0], uy = pos[3 * i1 + 1] - pos[3 * i0 + 1], vx = pos[3 * i2] - pos[3 * i0], vy = pos[3 * i2 + 1] - pos[3 * i0 + 1]; return ux * vy - uy * vx >= 0; };
   const tri = (i0, i1, i2) => { if (upCCW(i0, i1, i2)) idx.push(i0, i1, i2); else idx.push(i0, i2, i1); };
   const push = (x, y, z, nx, ny, nz, c) => { pos.push(x + dx, y + dy, (z - O.z) * exag); nor.push(nx, ny, nz); col.push(c[0], c[1], c[2]); return pos.length / 3 - 1; };
   if (!bands) {
-    const map = new Int32Array(nV).fill(-1);
     for (let t = 0; t < tris.length; t += 3) {
-      const ids = [0, 1, 2].map((k) => { const v = tris[t + k]; if (map[v] < 0) map[v] = push(X[v], Y[v], Z[v], N[3 * v], N[3 * v + 1], N[3 * v + 2], single); return map[v]; });
+      const ids = [0, 1, 2].map((k) => { const v = tris[t + k], o = 3 * t + 3 * k; return push(X[v], Y[v], Z[v], NC[o], NC[o + 1], NC[o + 2], single); });
       tri(ids[0], ids[1], ids[2]);
     }
   } else {
     const { levels, colors } = bands;
     const band = (z) => { let b = 0; while (b < levels.length && z > levels[b]) b++; return b; };
-    const shared = new Map();
     for (let t = 0; t < tris.length; t += 3) {
       const vs = [tris[t], tris[t + 1], tris[t + 2]];
       const bs = vs.map((v) => band(Z[v]));
       const lo = Math.min(...bs), hi = Math.max(...bs);
       if (lo === hi) {
-        const ids = vs.map((v) => { const k = v * 128 + lo; let i = shared.get(k); if (i === undefined) { i = push(X[v], Y[v], Z[v], N[3 * v], N[3 * v + 1], N[3 * v + 2], colors[lo]); shared.set(k, i); } return i; });
+        const ids = vs.map((v, k) => push(X[v], Y[v], Z[v], NC[3 * t + 3 * k], NC[3 * t + 3 * k + 1], NC[3 * t + 3 * k + 2], colors[lo]));
         tri(ids[0], ids[1], ids[2]);
         continue;
       }
-      const poly0 = vs.map((v) => [X[v], Y[v], Z[v], N[3 * v], N[3 * v + 1], N[3 * v + 2]]);
+      const poly0 = vs.map((v, k) => [X[v], Y[v], Z[v], NC[3 * t + 3 * k], NC[3 * t + 3 * k + 1], NC[3 * t + 3 * k + 2]]);
       for (let b = lo; b <= hi; b++) {
         let poly = poly0;
         if (b > 0) poly = clipZ(poly, levels[b - 1], 1);

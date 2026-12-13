@@ -57,6 +57,19 @@ export async function viewDisplayMode({ APP, WebIFC, IfcModel, quiet }) {
   const ed2 = new IfcEditor(WebIFC, eng2);
   const v4 = [...V.readPlanViews(new ModelWriter(WebIFC, ed2.api, ed2.mid)).values()].find((x) => x.level === L1.guid);
   ok(v4 && D.countElements(v4.display) === 3, 'save and reopen: kept');
+  console.log('== MW.486 drawing (scene)');
+  {
+    const cat = { a: 'IfcWall', b: 'IfcWall', c: 'IfcFurniture', d: 'IfcFurniture' };
+    const sc = { walls: [{ key: 1, guid: 'a' }, { key: 2, guid: 'b' }], cut: [{ key: 3, guid: 'c' }, { key: 4, guid: 'd' }], symbols: [{ key: 5, guid: 'e', opening: 'door' }, { key: 6, mark: true }], rooms: [{ key: 7 }] };
+    const who = (x) => (x.guid ? { guid: x.guid, category: cat[x.guid] || 'IfcDoor' } : null);
+    let dd = D.setElements(D.setCategory(null, 'IfcFurniture', { seeThrough: 30 }), ['a'], { halftone: true });
+    dd = D.setElements(dd, ['d'], null);
+    const o = D.applyDisplayToScene(sc, dd, who);
+    ok(o.walls[0].ht === true && !o.walls[1].ht && o.walls[1] === sc.walls[1], 'a picked wall is halftone, the other wall is the same object');
+    ok(o.cut[0].seeAlpha === 0.7 && o.cut[1].seeAlpha === undefined && !o.cut[1].ht, 'furniture see-through 30 draws at 0.7; the chair set to normal draws full');
+    ok(o.symbols[1] === sc.symbols[1] && o.rooms === sc.rooms && sc.walls[0].ht === undefined, 'marks and rooms untouched; the given scene unchanged');
+    ok(D.applyDisplayToScene(sc, null, who) === sc, 'no display: the same scene');
+  }
   console.log(`\nview-display: ${good} ok, ${bad} failed`);
   return bad ? 1 : 0;
 }

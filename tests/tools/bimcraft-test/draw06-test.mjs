@@ -429,6 +429,95 @@ export async function draw06Mode({ APP, ROOT, WebIFC, IfcModel, quiet, args = []
     } catch (e) { console.log('  --   web-ifc not installed: oracle check skipped'); }
   }
 
+  // ============================================================================================ MW.344 ramp kinds and rule sets
+  if (want('mw344')) {
+    console.log('== MW.344 ramp rule sets, wheelchair and driveway kinds (ramp-rules.js, model-ramps.js)');
+    const RP = await import(path.join(APP, 'model-ramps.js'));
+    const RR = await import(path.join(APP, 'ramp-rules.js'));
+    const { ModelWriter } = await import(path.join(APP, 'model-write.js'));
+    const B = await building();
+    const { ed, levels } = B;
+    const L1 = levels[0].guid;
+    const w = () => new ModelWriter(WebIFC, ed.api, ed.mid);
+    ok(RR.RULE_SETS.length === 3 && RR.RULE_SETS.every((r) => r.source && r.nameKey) && near(RR.RULE_SETS[0].values.flightRise, 762, 0.01) && near(RR.RULE_SETS[0].values.landing, 1524, 0.01), 'three rule sets, each with its source; the first keeps the old fixed values (762 / 1524)');
+    const lay = (spec, rise) => RP.rampLayout({ start: [0, 0], angle: 0, width: 1200, ...spec }, rise);
+    const chk = (spec, rise) => RR.rampChecks({ width: 1200, ...spec }, lay(spec, rise), rise);
+    const failed = (spec, rise) => chk(spec, rise).filter((c) => !c.ok).map((c) => c.rule);
+    ok(failed({ kind: 'wheelchair', slope: 12 }, 600).length === 0, 'wheelchair 600 up at 1:12 passes');
+    const f = chk({ kind: 'wheelchair', slope: 10 }, 600).find((c) => c.rule === 'slope');
+    ok(!f.ok && near(f.measured, 10, 1e-9) && near(f.allowed, 12, 1e-9), 'slope rule: 1:10 fails, measured 10 allowed 12');
+    ok(failed({ kind: 'wheelchair', slope: 12, width: 800 }, 600).join() === 'width' && failed({ kind: 'wheelchair', slope: 12 }, 600).indexOf('width') < 0, 'width rule: 800 under the first set\'s 914 fails; 1200 passes');
+    const fake = { slope: 12, pieces: [{ kind: 'flight', s0: 0, s1: 100, z0: 0, z1: 900 }, { kind: 'landing', s0: 100, s1: 400, z0: 900, z1: 900 }] };
+    const fr = RR.rampChecks({ kind: 'wheelchair', width: 1200 }, fake, 900);
+    ok(fr.find((c) => c.rule === 'flight_rise').measured === 900 && !fr.find((c) => c.rule === 'flight_rise').ok && !fr.find((c) => c.rule === 'landing').ok && fr.find((c) => c.rule === 'landing').measured === 300, 'flight rise and landing rules fail on a 900 flight and a 300 landing');
+    ok(RR.failedChecks({ kind: 'driveway', driveMax: 8 }, lay({ kind: 'driveway', slope: 6, easing: 500 }, 600), 600).length === 1 && RR.failedChecks({ kind: 'driveway', driveMax: 8 }, lay({ kind: 'driveway', slope: 8, easing: 500 }, 600), 600).length === 0, 'driveway: only the typed steepest slope is checked (1:6 fails against 1:8; 1:8 passes)');
+    ok(RR.failedChecks({ kind: '' }, lay({ slope: 10 }, 600), 600).map((c) => c.rule).join() === 'slope' && RR.rampChecks({ kind: '' }, lay({ slope: 12 }, 600), 600).length === 1, 'a ramp with no kind (made before kinds): its slope only, against the first set');
+    const flightsOf = (spec, rise) => lay(spec, rise).pieces.filter((p) => p.kind === 'flight').length;
+    ok(flightsOf({ kind: 'wheelchair', ruleSet: 'us' }, 1200) === 2 && flightsOf({ kind: 'wheelchair', ruleSet: 'intl' }, 1200) === 3, 'rise 1200: the first set splits into 2 flights (max 762), the international set into 3 (max 500)');
+    ed.modelChange(RP.placeRamp({ storey: L1, start: [0, 0], angle: 0, rise: 1200, width: 1219, kind: 'wheelchair', ruleSet: 'us' }), { label: 'Ramp', verb: 'Placed' });
+    let r = RP.readRamps(w())[0];
+    const landOf = (rr) => { const L = RP.rampLayout(rr, rr.riseUsed); return L.pieces.filter((p) => p.kind === 'landing').map((p) => p.s1 - p.s0); };
+    ok(r.kind === 'wheelchair' && r.ruleSet === 'us' && landOf(r).length === 1 && near(landOf(r)[0], 1524, 0.01), 'wheelchair rise 1200: two flights and one 1524 landing');
+    ok(r.parts.length === 3 + 3 * 4, 'parts: two flights and a landing, plus a kerb and a handrail each side of each (' + r.parts.length + ')');
+    let txt = new TextDecoder().decode(ed.save());
+    ok(/IFCRAMP\([^;]*'Wheelchair ramp'/.test(txt) && /\.HANDRAIL\./.test(txt) && (txt.match(/IFCRAILING\(/g) || []).length === 12, 'IFC: IfcRamp keeps the kind in ObjectType; handrails and kerbs are IfcRailing (12)');
+    ed.modelChange(RP.changeRamp(r.guid, { ruleSet: 'intl' }));
+    r = RP.readRamps(w())[0];
+    ok(r.ruleSet === 'intl' && landOf(r).length === 2 && near(landOf(r)[0], 1200, 0.01), 'switch to the international set: three flights, two 1200 landings');
+    ed.modelChange(RP.changeRamp(r.guid, { ruleSet: 'own', own: { landing: 1800, flightRise: 400, slope: 15 } }));
+    r = RP.readRamps(w())[0];
+    ok(r.ruleSet === 'own' && near(r.own.landing, 1800, 0.01) && near(r.own.slope, 15) && landOf(r).length === 2 && near(landOf(r)[0], 1800, 0.01) && r.steep, 'your own set kept on the ramp (landing 1800, slope 1:15): three flights, and a 1:12 ramp is steeper than it');
+    ok(RR.rampVerdict(r, RP.rampLayout(r, r.riseUsed), r.riseUsed).failed.map((c) => c.rule).join() === 'slope', 'verdict against your own set: the slope rule is the one broken');
+    ed.modelChange(RP.removeRamps([r.guid]));
+    ed.modelChange(RP.placeRamp({ storey: L1, start: [0, 5000], angle: 0, rise: 600, width: 1200 }), { label: 'Ramp', verb: 'Placed' });
+    r = RP.readRamps(w())[0];
+    ok(r.kind === '' && r.ruleSet === 'us' && r.parts.length === 1 && near(r.runUsed, 7200, 1e-6) && !r.steep, 'a ramp placed with no kind: no kind, the first set, one flight 7200, no rails (as before)');
+    txt = new TextDecoder().decode(ed.save());
+    ok(!/'Kind'/.test(txt.split('CadCraft_Ramp')[1] || ''), 'a ramp with no kind writes no kind rows');
+    ed.modelChange(RP.removeRamps([r.guid]));
+    ed.modelChange(RP.placeRamp({ storey: L1, start: [0, 0], angle: 0, rise: 600, width: 3000, kind: 'driveway', slope: 8, driveMax: 8, easing: 1000 }), { label: 'Ramp', verb: 'Placed' });
+    r = RP.readRamps(w())[0];
+    const dl = RP.rampLayout(r, r.riseUsed);
+    ok(r.kind === 'driveway' && dl.pieces.length === 3 && dl.pieces.every((p) => p.kind === 'flight') && near(dl.pieces[0].s1 - dl.pieces[0].s0, 1000, 1e-6) && near(dl.pieces[2].s1 - dl.pieces[2].s0, 1000, 1e-6), 'driveway: one run with an easing at each end, no landings');
+    const e0 = dl.pieces[0], m0 = dl.pieces[1];
+    ok(near((e0.s1 - e0.s0) / (e0.z1 - e0.z0), 16, 1e-9) && near((m0.s1 - m0.s0) / (m0.z1 - m0.z0), 8, 1e-9) && near(dl.pieces[2].z1, 600, 1e-9), 'easings are at half the slope (1:16) and the run at 1:8; the three add up to the rise');
+    txt = new TextDecoder().decode(ed.save());
+    ok(!/IFCRAILING\(/.test(txt) && /'Driveway ramp'/.test(txt) && /'CadCraft_Ramp'/.test(txt), 'driveway: no handrails or kerb; IFC ObjectType "Driveway ramp"');
+    ok(r.steep === false && RP.rampLayout({ ...r, slope: 6 }, 600).steep === true, 'driveway steep flag follows its typed steepest slope, not 1:12');
+    ok(RP.rampLayout({ ...r, mode: 'length', length: 2000 }, 600).error === 'model.err.ramp.short', 'a driveway too short for its easings is refused');
+    ed.modelChange(RP.changeRamp(r.guid, { start: [500, 500], angle: 90 }));
+    r = RP.readRamps(w())[0];
+    ok(r.kind === 'driveway' && near(r.start[0], 500, 1e-6) && near(r.angle, 90, 1e-9), 'move and turn (the grips\' operations) keep the kind');
+    // the grips' maths (ramp-grips-ui.js)
+    const GR = await import(path.join(APP, 'ramp-grips-ui.js'));
+    const base = { ...RR && RP.readRamps(w())[0] };
+    const g = GR.rampGripPoints(base, 400);
+    ok(near(g.foot[0], 500, 1e-6) && near(g.foot[1], 500, 1e-6) && g.lay.run > 0, 'grips: foot at the start; top at the end along the angle');
+    let sv = GR.rampGripSolve(base, 'move', [1500, 700], { from: [500, 500] });
+    ok(near(sv.ch.start[0], 1500, 1e-6) && near(sv.ch.start[1], 700, 1e-6) && !sv.err, 'move grip: the start follows the drag');
+    sv = GR.rampGripSolve({ ...base, angle: 0, start: [0, 0] }, 'turn', [1000, 1000]);
+    ok(near(sv.ch.angle, 45, 1e-9), 'turn grip: 45° (snapped within 2° of a 15° step)');
+    const flat = { ...base, angle: 0, start: [0, 0], kind: 'wheelchair', ruleSet: 'us', slope: 12, mode: 'slope', riseUsed: 600, runUsed: 7200, width: 1200, easing: 1000 };
+    sv = GR.rampGripSolve(flat, 'top', [9000, 0]);
+    ok(sv.ch.mode === 'length' && near(sv.ch.length, 9000, 1e-6) && near(sv.layout.slope, 15, 1e-9), 'top grip: lengthen to 9000 and the slope follows (1:15, the rise stays 600)');
+    sv = GR.rampGripSolve(flat, 'top', [9000, 0], { alt: true });
+    ok(sv.ch.mode === 'slope' && near(sv.ch.rise, 750, 1e-6) && near(sv.layout.slope, 12, 1e-9), 'top grip with Alt: the slope stays 1:12 and the rise becomes 750');
+    sv = GR.rampGripSolve(flat, 'foot', [1000, 0]);
+    ok(near(sv.ch.start[0], 1000, 1e-6) && near(sv.ch.length, 6200, 1e-6), 'foot grip: the foot moves 1000 up the ramp and the length is 6200');
+    sv = GR.rampGripSolve(flat, 'top', [100, 0]);
+    ok(sv.err === 'model.err.ramp.short', 'a ramp pulled under 300 long: refused');
+    ed.modelChange(RP.changeRamp(flat.guid || base.guid, GR.rampGripSolve({ ...base }, 'top', [base.start[0] + 4000, base.start[1]], { alt: false }).ch));
+    ok(RP.readRamps(w()).length === 1, 'a grip change goes through changeRamp as one step');
+    const DC = await import(path.join(APP, 'design-checks.js'));
+    const rr = { guid: 'g1', name: 'Ramp', width: 1200, slope: 10, parts: new Set(), walk: [], ends: [], ruleSet: 'US', ruleBroken: [{ rule: 'slope', word: 'Steepest slope', measured: 10, allowed: 12, unit: 'ratio' }] };
+    const dres = DC.runDesignChecks({ levels: [], walls: [], openings: [], rooms: [], pieces: [], stairs: [], ramps: [rr], slabs: [], guards: [], solids: [] }, {});
+    const fnd = dres.findings.filter((x) => x.kind === 'ramprule' || x.kind === 'rampsteep');
+    ok(fnd.length === 1 && fnd[0].kind === 'ramprule' && fnd[0].figures.map((x) => x.id + '=' + x.value).join() === 'measured=10,allowed=12', 'model checks: a broken rule is one finding with the measured and the allowed value (and no second "steep" finding)');
+    dres.findings.length = 0;
+    ok(DC.runDesignChecks({ levels: [], walls: [], openings: [], rooms: [], pieces: [], stairs: [], ramps: [{ ...rr, ruleBroken: [] }], slabs: [], guards: [], solids: [] }, {}).findings.filter((x) => /^ramp/.test(x.kind)).length === 0, 'model checks: a ramp that passes its rule set raises nothing');
+    ok(!danglingRefs(new TextDecoder().decode(ed.save())).length, 'no dangling references');
+  }
+
   // ============================================================================================ DF.18 curved ramp (0.12.1 DOME.13, lane bimtools)
   if (want('df18')) {
     console.log('== DF.18 the curved ramp (model-ramp-curve.js, model-ramps.js)');

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-modify-1201.mjs — Rotate, Mirror, Pin / Unpin, Array in the lab, headless, with real clicks and keys (0.12.2 FX.716, lane modify).
  *   flock /var/lock/cmp-browser.lock node tools/bimcraft-test/browser-modify-1201.mjs --shots tmp/shots/s2350-modify

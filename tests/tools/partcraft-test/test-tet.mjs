@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// module: run by bin/test-partcraft.mjs
 /**
  * test-tet.mjs — PartCraft's tetrahedral mesher and quadratic-tet solver (tetmesh.js, tetfea.js, amg.js, tet-elements.js,
  * tet-worker.js, the tet parts of sim.js), checked against closed-form and published references:

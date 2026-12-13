@@ -134,9 +134,10 @@ try {
   const basisLabel = await page.locator('[data-tt="' + id1 + '"] .k').allTextContents();
   ok(basisLabel.includes('Surface / Terrain'), 'the label reads "Surface / Terrain"', basisLabel);
   const bo = await page.$$eval('[data-tt-surface="' + id1 + '"] option', (o) => o.map((x) => x.textContent));
-  ok(bo.join('|') === 'Surface: Existing ground|Surface: Proposed surface|Terrain: Pond 1', 'it offers the site surfaces and the whole terrain, each with its kind', bo);
+  ok(bo.filter((x) => x !== 'Choose a surface').join('|') === 'Surface: Existing ground|Surface: Proposed surface|Terrain: Pond 1', 'it offers the site surfaces and the whole terrain, each with its kind', bo);
   await page.selectOption('[data-tt-surface="' + id1 + '"]', 'tn:tn1'); await page.waitForTimeout(500);
   ok(await st((s) => s.terrainTemplates[0].terrain) === 'tn1', 'a whole terrain chosen: no shape needed');
+  await page.click('[data-tt="' + id1 + '"] [data-ap-apply]'); await page.waitForTimeout(600);   // FX.1070: a new template is a draft until Apply
   const res = await E(() => window.civilcraft.project.terrainResults()[0]);
   ok(res && !res.problem && Math.abs(res.q.layers[0].planArea - 1600) < 25, 'and it works: ' + res?.q?.layers?.[0]?.planArea + ' sq ft inside the terrain', res?.problem);
   // shapes: add one, labels and the pick button
@@ -154,7 +155,7 @@ try {
   const clickAt = (x, y) => E(([x, y]) => { const v = window.civilcraft.view, r = (window.civilcraft.ui?.over || v.octx.canvas).getBoundingClientRect(); return { sx: r.left + (x - v.cx) * v.zoom + v.w / 2, sy: r.top + v.h / 2 - (y - v.cy) * v.zoom }; }, [x, y]);
   let c = await clickAt(60, 60);   // inside the pad (50..70) inside the pond (40..80): the pad is the smallest
   console.log('   click at', JSON.stringify(c)); await page.mouse.click(c.sx, c.sy); await page.waitForTimeout(600);
-  const sh = await st((s) => [s.terrainTemplates[0].clip, ...(s.terrainTemplates[0].shapes || []).map((q) => q.clip)]);
+  const sh = await st((s) => { const x = s.terrainTemplates[0].pend || s.terrainTemplates[0]; return [x.clip, ...(x.shapes || []).map((q) => q.clip)]; });   // FX.1070: the change waits for Apply
   ok(sh.some((q) => q && q.kind === 'pad' && q.id === 'pd1'), 'a click on the plan chose the smallest shape under it (Pad 1)', sh);
   await page.click('[data-tt-shape-pick="' + id1 + ':0"]'); await page.waitForTimeout(300);
   c = await clickAt(190, 150); await page.mouse.click(c.sx, c.sy); await page.waitForTimeout(500);

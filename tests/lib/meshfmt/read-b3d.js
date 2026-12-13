@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file — parse-failure diagnostics of a file-format reader: technical English that names the format's own fields and limits (0.14 fixup 2026-12-12, flagged for the owner) */
 /**
  * read-b3d.js — Blitz3D models (.b3d; CVT.3 wave 2). The format is a public chunk file ("BB3D", then tag + int32 length chunks): TEXS / BRUS (textures, brushes: not
  * read beyond a brush's color), NODE (name, position x3, scale x3, rotation quaternion w x y z, then MESH, BONE, KEYS, ANIM and child NODE chunks); MESH holds a brush id,

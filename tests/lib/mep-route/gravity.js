@@ -81,7 +81,7 @@ export function gravityTree(opt) {
   const net = routeNetwork({
     source: { p: [opt.outlet.p[0], opt.outlet.p[1], zRef], out: opt.outlet.out }, pipe: true, flat: true, clearance: opt.clearance ?? 25,
     terminals: terms.map((t) => ({ id: t.id, p: [t.p[0], t.p[1], zRef], out: horizontal(t.dir) ? t.dir.slice(0, 2).concat(0) : dirOut(t.p, opt.outlet.p), flow: Math.max(t.units, 1e-6), section: sec(t.size) })),
-    obstacles: opt.obstacles || [], sizeFor,
+    obstacles: opt.obstacles || [], sizeFor, zones: opt.zones && opt.zones.length ? opt.zones : undefined,
   });
   if (!net.ok) return { ok: false, runs: [], vents: [], failed: [...failed, ...net.failed], notes, zOut: null, drops: {}, net };
   for (const f of net.failed) failed.push(f);
@@ -210,7 +210,7 @@ export function planDrainage(opt) {
   const fixtures = (opt.fixtures || []).filter((f) => f && f.p && f.units >= 0);
   const stacks = opt.stacks || [];
   if (!fixtures.length) return { ok: false, runs: [], vents: [], stacks: [], failed: [{ id: null, error: 'no-fixtures' }], notes: [], drops: {}, zOut: null };
-  const base = { rules: R, minTail, clearance: opt.clearance, obstacles: opt.obstacles || [], ventLength: opt.ventLength, wye: opt.wye };
+  const base = { rules: R, minTail, clearance: opt.clearance, obstacles: opt.obstacles || [], ventLength: opt.ventLength, wye: opt.wye, zones: opt.zones };
   if (!stacks.length) {
     const r = gravityTree({ ...base, outlet: opt.outlet, terminals: fixtures });
     const vc = ventChecks(opt, fixtures, r.vents, r.toOutlet, r.runs, r.failed);

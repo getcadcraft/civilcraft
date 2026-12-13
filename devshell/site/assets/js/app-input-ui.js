@@ -513,7 +513,8 @@ function mount(cfg, reg) {
     for (const p of list) {
       const r = IP.resolve(p, STYLES);
       const on = p.id === S.style;
-      cards.append(el('label', { className: 'cc-in-card' + (on ? ' is-on' : '') },
+      const preview = p.builtin && /keys$/.test(p.id) && has('input.keys.list') ? keySetLines(p).join('\n') : '';   // MW.363: the keys a key set assigns, before it is chosen
+      cards.append(el('label', { className: 'cc-in-card' + (on ? ' is-on' : ''), ...(preview ? { title: preview } : {}) },
         el('input', { type: 'radio', name: 'ccInputStyle', value: p.id, checked: on }),
         el('span', { className: 'cc-in-thumb cc-in-thumb-' + r.layout + (r.commandLine ? ' has-cmd' : ''), 'aria-hidden': 'true' }, el('i'), el('i'), el('i')),
         el('span', { className: 'cc-in-cname' }, nameOf(p))));
@@ -554,6 +555,20 @@ function mount(cfg, reg) {
     if (o) return T('shell.input.about.orbit.drag', { button: T('shell.input.about.btn.' + o) });
     return pan ? T('shell.input.about.orbit.shift', { button: T('shell.input.about.btn.' + pan) }) : T('shell.input.about.orbit.cube');
   }
+  // MW.363: the keys a key-set style assigns (one line per command), and which of them a person's own styles also use for another command
+  const keySetLines = (p) => {
+    const r = IP.resolve(p, STYLES), mk = new IP.KeyMatcher(r, COMMANDS), lines = [];
+    for (const c of COMMANDS) { const k = mk.keysOf(c.id); if (k.length && (r.keys || {})[c.id]) lines.push(T('input.keys.list.row', { command: label(c.id), keys: k.map(IP.showSeq).join(', ') })); }
+    return lines;
+  };
+  const keySetClash = (p) => {
+    const mine = new IP.KeyMatcher(IP.resolve(p, STYLES), COMMANDS), out = [];
+    for (const cs of S.custom) {
+      const o = new IP.KeyMatcher(IP.resolve(cs, STYLES), COMMANDS);
+      for (const c of COMMANDS) { const a = mine.keysOf(c.id).join('|'), b = o.keysOf(c.id).join('|'); if (a && b && a !== b && COMMANDS.some((d) => d.id !== c.id && o.keysOf(d.id).some((k) => mine.keysOf(c.id).includes(k)))) out.push(label(c.id)); }
+    }
+    return [...new Set(out)];
+  };
   function aboutStyle(cur) {
     const m = cur.mouse, rows = [];
     const row = (k, v) => rows.push(el('dt', {}, T('shell.input.about.' + k)), el('dd', {}, v));
@@ -567,12 +582,19 @@ function mount(cfg, reg) {
       const n = COMMANDS.filter((c) => mine.keysOf(c.id).join('\n') !== own.keysOf(c.id).join('\n')).length;
       row('keys', T(n ? 'shell.input.about.keys.n' : 'shell.input.about.keys.same', { n, style: nameOf(STYLES[OWN]) }));
     }
+    let keyList = null;
+    if (cur.builtin && cur.keys && has('input.keys.list') && has('input.style.' + cur.id + '.hint') && /keys$/.test(cur.id)) {
+      const lines = keySetLines(cur), clash = keySetClash(cur);
+      keyList = el('details', { className: 'cc-in-keylist', 'data-input-keylist': '', open: true }, el('summary', {}, T('input.keys.list', { n: lines.length })),
+        lines.length ? el('ul', {}, ...lines.map((l) => el('li', {}, l))) : el('p', {}, T('input.keys.list.none')),
+        clash.length ? el('p', { className: 'shell-alert', 'data-input-keyclash': '' }, T('input.keys.list.clash', { list: clash.join(', ') })) : null);
+    }
     const help = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-input-about-help': '' }, T('shell.input.about.help'));
     help.addEventListener('click', () => { setHost.closest('dialog')?.close(); window.cadcraftHelp?.open('menus-keys-and-mouse'); });
     return el('section', { className: 'cc-in-about', 'data-input-about': '', 'aria-live': 'polite' },
       el('h4', {}, T('shell.input.about.title', { style: nameOf(raw(S.style) || STYLES[OWN]) })),
       leftLost(m) ? el('p', { className: 'shell-alert', 'data-input-about-warn': '' }, T('shell.input.about.noleft') + ' ' + orbitInstead(m) + ' ' + T('shell.input.about.change')) : null,
-      el('dl', {}, rows), window.cadcraftHelp ? help : null);
+      el('dl', {}, rows), keyList, window.cadcraftHelp ? help : null);
   }
   // …and in the view itself: the first left drag in a 3D view that the style leaves doing nothing says so, once for each style on this page.
   if (LAB) {

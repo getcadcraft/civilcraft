@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// needs-args: --wasm <folder with cvt-*.wasm> and one or more --case <file>=<save-as|->
 /**
  * browser-test.mjs — lib/convert in a real browser (CVT.1 step 4).
  *

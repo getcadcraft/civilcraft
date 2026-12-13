@@ -29,6 +29,20 @@
   var isMac = /Mac|iPhone|iPad/.test(navigator.platform || '') || /Macintosh/.test(navigator.userAgent || '');
   function T(k, v) { return window.ccShellT ? window.ccShellT(k, v) : k; }
   var registered = [];
+  // MW.363: strings not yet in the shell language files read their English here (a lab-only string never goes into the shell file)
+  function L(k, fb, v) { var t = T(k, v); if (t === k) { t = fb; if (v) Object.keys(v).forEach(function (n) { t = t.replace('{' + n + '}', v[n]); }); } return t; }
+  // MW.363: other words (also), pins, options — per app, in local storage, like the last-used list
+  var WORDS = {};   // command id → words another program uses (data file per app, window.ccPalette.setWords)
+  var PKEY = 'cc-palette-pins:' + SLUG, OKEY = 'cc-palette-opts:' + SLUG, UKEY = 'cc-palette-words:' + SLUG;
+  function jget(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
+  function jset(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function pins() { var v = jget(PKEY, []); return Array.isArray(v) ? v.filter(function (x) { return typeof x === 'string'; }).slice(0, 6) : []; }
+  function opts() { var o = jget(OKEY, {}); return { typing: !!o.typing, pointer: !!o.pointer }; }
+  function ownWords() { var o = jget(UKEY, {}); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; }
+  function alsoOf(id) {
+    var k = String(id).replace(/^input:/, '').replace(/^app:/, '');
+    return [].concat(WORDS[k] || [], ownWords()[id] || []);
+  }
 
   /* ---------------- Gathering ---------------- */
   function clean(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
@@ -154,7 +168,9 @@
     });
   }
   function gather() {
-    return gatherInput().concat(gatherTools(), registered.map(function (r) { return r; }), gatherSettings(), gatherShell(), gatherHelp());
+    var all = gatherInput().concat(gatherTools(), registered.map(function (r) { return r; }), gatherSettings(), gatherShell(), gatherHelp());
+    all.forEach(function (it) { if (it.kind === 'tool' || it.kind === 'app') { var a = alsoOf(it.id); if (a.length || it.also) it.also = (it.also || []).concat(a); } });
+    return all;
   }
 
   /* ---------------- Search ---------------- */
@@ -166,21 +182,34 @@
   }
   function norm(s) { return String(s || '').toLocaleLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
   function kindRank(it) { return it.kind === 'setting' ? 1 : it.kind === 'help' ? 2 : 0; }
+  function compact(s) { return s.replace(/[^a-z0-9]+/g, ''); }
   function search(items, q) {
     var words = norm(q).split(/\s+/).filter(Boolean);
     var rec = recent();
+    var pin = pins();
     var scored = [];
     items.forEach(function (it) {
       var name = norm(it.label), rest = norm([it.group, it.keywords, it.hint, it.key].join(' '));
-      var score = 0;
+      var score = 0, via = null;
       for (var i = 0; i < words.length; i++) {
         var w = words[i];
         if (name.indexOf(w) === 0) score += 12;
         else if (name.indexOf(' ' + w) !== -1) score += 9;
         else if (name.indexOf(w) !== -1) score += 6;
         else if (rest.indexOf(w) !== -1) score += 2;
-        else return;
+        else {
+          // another program's word for it: ranks below a match on our own name, and says which word matched
+          var hit = null;
+          if (it.also) for (var j = 0; j < it.also.length && !hit; j++) {
+            var a = norm(it.also[j]);
+            if (a.indexOf(w) !== -1 || (compact(w).length > 2 && compact(a).indexOf(compact(w)) !== -1)) hit = it.also[j];
+          }
+          if (!hit) return;
+          score += 4; via = via || hit;
+        }
       }
+      it._via = via;
+      if (!words.length && pin.indexOf(it.id) !== -1) score += 1000 - pin.indexOf(it.id) * 10;
       var r = rec.indexOf(it.id);
       if (r !== -1) score += words.length ? Math.max(0, 5 - r * 0.25) : 100 - r;
       if (it.disabled) score -= 1;
@@ -222,7 +251,14 @@
     var foot = document.createElement('p');
     foot.className = 'shell-palette-foot';
     foot.textContent = T('shell.palette.foot');
-    dlg.append(input, list, status, foot);
+    var gear = document.createElement('button');
+    gear.type = 'button'; gear.className = 'shell-palette-gear'; gear.setAttribute('data-palette-gear', '');
+    gear.setAttribute('aria-expanded', 'false'); gear.textContent = '⚙';
+    gear.setAttribute('aria-label', L('shell.palette.options', 'Find a command options'));
+    gear.title = gear.getAttribute('aria-label');
+    panelOpts = buildOptions();
+    gear.addEventListener('click', function () { var on = panelOpts.hidden; panelOpts.hidden = !on; gear.setAttribute('aria-expanded', on ? 'true' : 'false'); if (on) syncOptions(); });
+    dlg.append(input, gear, panelOpts, list, status, foot);
     body.appendChild(dlg);
     input.addEventListener('input', function () { render(); });
     dlg.addEventListener('keydown', onKey);
@@ -236,10 +272,63 @@
       if (pendingRun) { var r = pendingRun; pendingRun = null; setTimeout(r, 0); }
     });
   }
-  var pendingRun = null;
+  var pendingRun = null, panelOpts = null;
+  function buildOptions() {
+    var d = document.createElement('div');
+    d.className = 'shell-palette-options'; d.hidden = true; d.setAttribute('data-palette-options', '');
+    function check(name, label, note) {
+      var l = document.createElement('label'); l.className = 'shell-palette-opt-row';
+      var c = document.createElement('input'); c.type = 'checkbox'; c.setAttribute('data-palette-opt', name);
+      c.addEventListener('change', function () { var o = opts(); o[name] = c.checked; jset(OKEY, o); });
+      var t = document.createElement('span'); t.textContent = label;
+      l.append(c, t);
+      if (note) { var n = document.createElement('small'); n.textContent = note; l.append(n); }
+      return l;
+    }
+    d.append(
+      check('typing', L('shell.palette.opt.typing', 'Open by typing'), L('shell.palette.opt.typing.note', 'A letter typed over the view opens this box with that letter. Single-key commands of your key set, number entry and command lines keep their keys.')),
+      check('pointer', L('shell.palette.opt.pointer', 'Open at the pointer'), L('shell.palette.opt.pointer.note', 'The box opens where the pointer is, kept inside the window.')));
+    var h = document.createElement('p'); h.className = 'shell-palette-opt-head'; h.textContent = L('shell.palette.words', 'Your own words');
+    var cmd = document.createElement('select'); cmd.setAttribute('data-palette-own-cmd', '');
+    cmd.setAttribute('aria-label', L('shell.palette.words.cmd', 'Command'));
+    var w = document.createElement('input'); w.type = 'text'; w.setAttribute('data-palette-own-word', ''); w.maxLength = 40;
+    w.setAttribute('aria-label', L('shell.palette.words.word', 'A word for this command'));
+    w.placeholder = L('shell.palette.words.word', 'A word for this command');
+    var add = document.createElement('button'); add.type = 'button'; add.setAttribute('data-palette-own-add', ''); add.textContent = L('shell.palette.words.add', 'Add');
+    var ul = document.createElement('ul'); ul.className = 'shell-palette-own-list'; ul.setAttribute('data-palette-own-list', '');
+    add.addEventListener('click', function () {
+      var v = clean(w.value), id = cmd.value; if (!v || !id) return;
+      var o = ownWords(); o[id] = (o[id] || []).filter(function (x) { return norm(x) !== norm(v); }).concat(v); jset(UKEY, o); w.value = ''; syncOptions();
+    });
+    d.append(h, cmd, w, add, ul);
+    return d;
+  }
+  function syncOptions() {
+    var o = opts();
+    panelOpts.querySelectorAll('[data-palette-opt]').forEach(function (c) { c.checked = !!o[c.getAttribute('data-palette-opt')]; });
+    var cmd = panelOpts.querySelector('[data-palette-own-cmd]'), ul = panelOpts.querySelector('[data-palette-own-list]');
+    var cmds = items.filter(function (i) { return i.kind === 'tool' || i.kind === 'app'; }), byId = {};
+    cmds.forEach(function (i) { byId[i.id] = i; });
+    var cur = cmd.value;
+    cmd.replaceChildren();
+    cmds.slice().sort(function (a, b) { return a.label.localeCompare(b.label); }).forEach(function (i) { var op = document.createElement('option'); op.value = i.id; op.textContent = i.label; cmd.appendChild(op); });
+    if (cur) cmd.value = cur;
+    ul.replaceChildren();
+    var own = ownWords();
+    Object.keys(own).forEach(function (id) {
+      (own[id] || []).forEach(function (word) {
+        var li = document.createElement('li'); li.textContent = word + ' → ' + (byId[id] ? byId[id].label : id) + ' ';
+        var rm = document.createElement('button'); rm.type = 'button'; rm.textContent = L('shell.palette.words.remove', 'Remove');
+        rm.setAttribute('aria-label', L('shell.palette.words.remove.named', 'Remove {word}', { word: word }));
+        rm.addEventListener('click', function () { var o = ownWords(); o[id] = (o[id] || []).filter(function (x) { return x !== word; }); if (!o[id].length) delete o[id]; jset(UKEY, o); syncOptions(); });
+        li.appendChild(rm); ul.appendChild(li);
+      });
+    });
+  }
   function onKey(e) {
     e.stopPropagation();
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); move(e.key === 'ArrowDown' ? 1 : -1); }
+    if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); movePin(e.key === 'ArrowDown' ? 1 : -1); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); move(e.key === 'ArrowDown' ? 1 : -1); }
     else if (e.key === 'PageDown' || e.key === 'PageUp') { e.preventDefault(); move(e.key === 'PageDown' ? 8 : -8); }
     else if ((e.key === 'Home' || e.key === 'End') && e.ctrlKey) { e.preventDefault(); active = e.key === 'Home' ? 0 : shown.length - 1; mark(); }
     else if (e.key === 'Enter') { e.preventDefault(); run(shown[active]); }
@@ -254,10 +343,29 @@
     if (cur) { input.setAttribute('aria-activedescendant', cur.id); cur.scrollIntoView({ block: 'nearest' }); }
     else input.removeAttribute('aria-activedescendant');
   }
+  var dragId = null, keepId = null;
+  function togglePin(id) {
+    var p = pins(), i = p.indexOf(id);
+    if (i !== -1) p.splice(i, 1); else if (p.length < 6) p.push(id); else { status.textContent = L('shell.palette.pins.full', 'Six commands are pinned already: unpin one first.'); return; }
+    jset(PKEY, p); keepId = id; render();
+  }
+  function movePinTo(id, beforeId) {
+    var p = pins().filter(function (x) { return x !== id; }), j = p.indexOf(beforeId);
+    p.splice(j === -1 ? p.length : j, 0, id); jset(PKEY, p); keepId = id; render();
+  }
+  function movePin(d) {
+    var it = shown[active], p = pins();
+    if (!it || input.value.trim() || p.indexOf(it.id) === -1) return false;
+    var i = p.indexOf(it.id), j = i + d;
+    if (j < 0 || j >= p.length) return true;
+    p.splice(i, 1); p.splice(j, 0, it.id); jset(PKEY, p); keepId = it.id; render();
+    return true;
+  }
   function render() {
     var q = input.value;
     shown = search(items, q).slice(0, 60);
-    active = 0;
+    if (keepId) { var ki = shown.findIndex(function (x) { return x.id === keepId; }); active = ki === -1 ? 0 : ki; keepId = null; } else active = 0;
+    var pinList = pins();
     list.replaceChildren();
     shown.forEach(function (it, i) {
       var li = document.createElement('li');
@@ -275,6 +383,27 @@
       li.append(name, grp);
       if (it.key) { var k = document.createElement('kbd'); k.textContent = it.key; li.append(k); }
       if (it.hint) { var h = document.createElement('span'); h.className = 'shell-palette-hint'; h.textContent = it.hint; li.append(h); }
+      if (it._via && input.value.trim()) { var mv = document.createElement('span'); mv.className = 'shell-palette-hint shell-palette-matches'; mv.textContent = L('shell.palette.matches', 'matches: {word}', { word: it._via }); li.append(mv); }
+      if (it.kind === 'tool' || it.kind === 'app' || it.kind === 'shell') {
+        var pinned = pinList.indexOf(it.id) !== -1;
+        var pb = document.createElement('button');
+        pb.type = 'button'; pb.className = 'shell-palette-pin'; pb.setAttribute('data-palette-pin', '');
+        pb.setAttribute('aria-pressed', pinned ? 'true' : 'false'); pb.tabIndex = -1;
+        // i18n-ignore: the English fallbacks of L(<key chosen by pinned>, …); the scanner reads a plain 'key' only
+        pb.setAttribute('aria-label', L(pinned ? 'shell.palette.unpin' : 'shell.palette.pin', pinned ? 'Unpin {name}' : 'Pin {name}', { name: it.label }));
+        // i18n-ignore: the English fallbacks of L(<key chosen by pinned>, …); the scanner reads a plain 'key' only
+        pb.title = L(pinned ? 'shell.palette.unpin.title' : 'shell.palette.pin.title', pinned ? 'Unpin' : 'Pin (up to six; Alt+Up or Alt+Down moves a pinned one)');
+        pb.textContent = pinned ? '★' : '☆';
+        pb.addEventListener('pointerdown', function (e) { e.preventDefault(); });
+        pb.addEventListener('click', function (e) { e.stopPropagation(); togglePin(it.id); });
+        li.append(pb);
+        if (pinned && !input.value.trim()) {
+          li.draggable = true;
+          li.addEventListener('dragstart', function (e) { dragId = it.id; try { e.dataTransfer.setData('text/plain', it.id); e.dataTransfer.effectAllowed = 'move'; } catch (x) {} });
+          li.addEventListener('dragover', function (e) { if (dragId) e.preventDefault(); });
+          li.addEventListener('drop', function (e) { e.preventDefault(); if (dragId && dragId !== it.id) movePinTo(dragId, it.id); dragId = null; });
+        }
+      }
       li.addEventListener('pointerdown', function (e) { e.preventDefault(); });
       li.addEventListener('click', function () { active = i; run(it); });
       li.addEventListener('pointermove', function () { if (active !== i) { active = i; mark(); } });
@@ -290,20 +419,53 @@
     pendingRun = function () { try { it.run(); } catch (e) { if (window.ccShellScreen) window.ccShellScreen.say(T('shell.palette.failed', { name: it.label })); } };
     dlg.close();
   }
-  function open() {
+  function open(seed, at) {
     if (!dlg) build();
     if (dlg.open) { input.select(); return; }
+    if (typeof seed !== 'string') seed = '';
     // Let the help panel load its topics in the background so they are searchable next time (and now, if quick).
     if (window.cadcraftHelp && window.cadcraftHelp.load) window.cadcraftHelp.load().then(function () { if (dlg.open && !input.value) { items = gather(); render(); } });
     returnFocus = document.activeElement;
     items = gather();
-    input.value = '';
+    input.value = seed;
+    panelOpts.hidden = true;
     render();
     dlg.showModal();
+    placeAt(at && opts().pointer ? at : null);
     body.classList.add('shell-palette-open');
     setExpanded(true);
     input.focus();
+    if (seed) input.setSelectionRange(seed.length, seed.length);
   }
+  // At the pointer: the box opens where the pointer is, kept inside the window
+  function placeAt(pt) {
+    dlg.style.margin = dlg.style.top = dlg.style.left = '';
+    if (!pt) return;
+    var r = dlg.getBoundingClientRect(), x = Math.max(8, Math.min(pt.x, innerWidth - r.width - 8)), y = Math.max(8, Math.min(pt.y, innerHeight - r.height - 8));
+    dlg.style.margin = '0'; dlg.style.left = x + 'px'; dlg.style.top = y + 'px';
+  }
+  var lastPt = { x: 0, y: 0 };
+  window.addEventListener('pointermove', function (e) { lastPt = { x: e.clientX, y: e.clientY }; }, { passive: true, capture: true });
+  // Open by typing (Settings in the box; off by default): a letter typed over the view with nothing waiting for it. It never steals:
+  // a single-key command of the key set in use, a field, number entry, a modal, a held modifier or a key the app already used.
+  function singleKeyOwned(ch) {
+    var I = window.ccInput;
+    if (!I || typeof I.commands !== 'object' || typeof I.keysOf !== 'function') return false;
+    var up = ch.toUpperCase();
+    return I.commands.some(function (c) { return I.keysOf(c.id).some(function (k) { var f = String(k).trim().split(/\s+/)[0]; return f.toUpperCase() === up; }); });
+  }
+  window.addEventListener('keydown', function (e) {
+    if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || !/^[A-Za-z]$/.test(e.key) || (dlg && dlg.open)) return;
+    if (!opts().typing) return;
+    var t = e.target, a = document.activeElement;
+    if (document.querySelector('dialog[open]')) return;
+    if ((t && t.closest && t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="textbox"], [data-ws-cmd], [data-help-panel]')) || (a && a.closest && a.closest('input, textarea, select, [contenteditable="true"], [data-ws-cmd]'))) return;
+    if (document.querySelector('[data-ws-cmd]') && document.querySelector('[data-ws-cmd]').offsetParent !== null) return;   // a command line is on screen: it takes typing
+    if (t && t.closest && t.closest('button, a[href], summary, [role="menuitem"], [role="tab"], [role="toolbar"], .app-bar')) return;   // focus is on a control, not the view
+    if (singleKeyOwned(e.key)) return;
+    e.preventDefault();
+    open(e.key, lastPt);
+  }, false);
   // the bar's Find button goes solid while the dialog is open, like Help, Problems and Settings (owner 2026-11-22)
   function setExpanded(on) { document.querySelectorAll('.app-bar-palette[data-palette-open]').forEach(function (b) { b.setAttribute('aria-expanded', on ? 'true' : 'false'); }); }
   function close() { if (dlg && dlg.open) dlg.close(); }
@@ -326,16 +488,20 @@
   }
 
   window.ccPalette = {
-    open: open,
+    open: function (seed, at) { open(seed, at); },
     close: close,
+    /** MW.363: other programs' words — {commandId: [word, …]} (a data file per app). */
+    setWords: function (m) { if (m && typeof m === 'object') Object.keys(m).forEach(function (k) { if (Array.isArray(m[k])) WORDS[k] = m[k].map(String); }); },
+    words: function () { return WORDS; },
+    pins: pins, options: opts,
     /** Add app commands: [{id, label, group?, keywords?, hint?, key?, run}] → unregister(). */
     register: function (list2) {
       var add = (Array.isArray(list2) ? list2 : [list2]).filter(function (c) { return c && c.id && c.label && typeof c.run === 'function'; })
-        .map(function (c) { return { id: 'app:' + String(c.id), kind: 'app', label: clean(c.label), group: clean(c.group) || T('shell.palette.group.commands'), keywords: clean(c.keywords), hint: clean(c.hint), key: clean(c.key), run: c.run }; });
+        .map(function (c) { return { id: 'app:' + String(c.id), kind: 'app', label: clean(c.label), group: clean(c.group) || T('shell.palette.group.commands'), keywords: clean(c.keywords), hint: clean(c.hint), key: clean(c.key), also: Array.isArray(c.also) ? c.also.map(clean).filter(Boolean) : [], run: c.run }; });
       registered = registered.concat(add);
       return function () { registered = registered.filter(function (c) { return add.indexOf(c) === -1; }); };
     },
-    items: function () { return gather().map(function (i) { return { id: i.id, kind: i.kind, label: i.label, group: i.group, disabled: !!i.disabled }; }); },
+    items: function () { return gather().map(function (i) { return { id: i.id, kind: i.kind, label: i.label, group: i.group, disabled: !!i.disabled, also: i.also || [] }; }); },
     search: function (q) { return search(gather(), q).map(function (i) { return i.id; }); }
   };
 })();

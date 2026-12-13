@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-asm-states.mjs: MW.8 on the page as it ships (https://getcadcraft.com/lab/partcraft, headless Chromium): named assembly states.
  * An assembly of three boxes (a grounded one, one on a revolute joint, one free). Real clicks and typed values: move the free part,

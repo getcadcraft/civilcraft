@@ -198,7 +198,7 @@ export async function sweepsMode({ APP, WebIFC, IfcModel, quiet }) {
   run(SM.changeSweep(cn.guid, { up: -50, material: 'Plaster' }));
   const cn2 = SM.readSweeps(wr()).find((x) => x.guid === cn.guid);
   ok(near(cn2.up, -50) && cn2.material === 'Plaster', 'a changed sweep: offset and material kept');
-  ok(key(() => run(SM.saveProfilesOp([]))) === 'sweep.err.used' || SM.allProfiles(wr()).length === 6, 'a profile in use cannot be deleted');
+  ok(key(() => run(SM.saveProfilesOp([]))) === 'sweep.err.usedby' || SM.allProfiles(wr()).length === 6, 'a profile in use cannot be deleted');
   run(SM.deleteSweep(pth.guid));
   ok(!SM.readSweeps(wr()).some((x) => x.guid === pth.guid), 'a sweep deleted');
 

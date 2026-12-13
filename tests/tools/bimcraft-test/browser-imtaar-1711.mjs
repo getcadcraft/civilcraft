@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-imtaar-1711.mjs — Imtaar's precision fixes in the lab (0.12.2 FX.728 to FX.732, lane imtaar), real mouse and keys, headless.
  * His sequence, in the ribbon layout (the lab's default) and again in the classic layout:

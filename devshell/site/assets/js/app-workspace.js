@@ -366,7 +366,7 @@ export function mountWorkspaces(A0) {
     const h = el('header', { className: 'ws-titlebar ws-block', 'data-ws-blk': 'titlebar' }, brand,
       quickIds(o).length ? el('div', { className: 'ws-quick', 'aria-label': T('shell.ws.quick') }, quickIds(o).map((id) => tool(id, 'titlebar', true))) : null, title,
       o.inventory ? btn(T('shell.ws.inventory'), { 'data-ws-inventory': '' }) : null,
-      fsBtn, shellBtn('[data-help-open]', 'bi-question-circle', T('shell.ws.help')), shellBtn('[data-settings-open]', 'bi-gear', T('shell.ws.settings')));
+      fsBtn, shellBtn('[data-ws-report]', 'bi-bug', T('shell.about.report')), shellBtn('[data-help-open]', 'bi-question-circle', T('shell.ws.help')), shellBtn('[data-settings-open]', 'bi-gear', T('shell.ws.settings')));
     region(o.place).append(h); bootTo(brand);
     P.titlebar = { el: h, title, off: () => fsObs?.disconnect() };
     dropMenubarDuplicates();
@@ -414,12 +414,20 @@ export function mountWorkspaces(A0) {
     D?.decorate('ribbon-tabs', R.tabs);   // UI.26: the one head takes the tear handle's place
     renderRibbon();
   }
+  /** s-2678: a tool that is the face of a split (g.splits[id] = its tools) is drawn with a caret beside it: the tool, then a `details.tr-more` listing every tool of the split (the engine's own open, place and close rules). */
+  const splitTool = (g, id, compact) => {
+    const all = g.splits && g.splits[id];
+    if (!all || all.length < 2) return tool(id, 'ribbon', compact);
+    const label = T('shell.ws.toolrows.more', { group: g.label });
+    return el('span', { className: 'ws-split', 'data-ws-split': id }, tool(id, 'ribbon', compact),
+      el('details', { className: 'tr-more ws-split-more' }, el('summary', { 'aria-label': label, title: label }, '▾'), el('div', { className: 'tr-more-list' }, all.map((x) => tool(x, 'ribbon', true)))));
+  };
   function renderRibbon() {
     const R = P.ribbon; if (!R) return;
     const t = ribbonData().find((x) => x.tab === tab);
     R.ribbon.setAttribute('aria-label', t?.label || ''); R.ribbon.dataset.wsTabId = t?.tab || '';
     R.ribbon.replaceChildren(...(t?.groups || []).map((g) => el('section', { className: 'ws-group', 'aria-label': g.label, 'data-ws-group': g.id },
-      el('div', { className: 'ws-group-tools' }, g.large.map((id) => tool(id, 'ribbon')), g.stacks.map((ids) => el('div', { className: 'ws-stack' }, ids.map((id) => tool(id, 'ribbon')))),
+      el('div', { className: 'ws-group-tools' }, g.large.map((id) => splitTool(g, id, false)), g.stacks.map((ids) => el('div', { className: 'ws-stack' }, ids.map((id) => splitTool(g, id, false)))),
         g.more?.length ? el('details', { className: 'tr-more ws-group-more' }, el('summary', { 'aria-label': T('shell.ws.toolrows.more', { group: g.label }), title: g.label }, '▾'),   // 0.11 UI.6: a group's `visible` (v2 files only)
           el('div', { className: 'tr-more-list' }, g.more.map((id) => tool(id, 'ribbon', true)))) : null),
       el('span', { className: 'ws-group-title' }, g.label))));
@@ -1484,6 +1492,7 @@ export function mountWorkspaces(A0) {
     if (P.toolbox?.o.mine && mine.on.click(b)) return;
     if (P.petpalette && pet.el.contains(b) && pet.on.click(b)) return;
     if (b.hasAttribute('data-ws-ribbon-menu')) { ribbonMenu(b); return; }
+    if (b.dataset.wsShell === '[data-ws-report]') { window.dispatchEvent(new Event('cc-about-open')); return; }   // m-2738: Report a problem opens About's report form (app-about.js)
     if (b.dataset.wsShell) { document.querySelector(b.dataset.wsShell)?.click(); return; }
     if (b.dataset.wsLower) { showLower(b.dataset.wsLower); return; }
     if (b.dataset.wsRail) { showRail(b.dataset.wsRail); return; }

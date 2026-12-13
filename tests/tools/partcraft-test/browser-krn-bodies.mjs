@@ -545,6 +545,72 @@ export async function run(h) {
   ok(near(await vol(), 120000, 1e-12) && (await bodies()).length === 2, 'the volume and the body list do not change (120000, two bodies)');
   await page.locator('label', { hasText: 'Leave hidden bodies out of exports' }).locator('input').uncheck(); await built();
   ok((await pc(() => window.partcraft.part.exportVisibleOnly)) === undefined, 'unticked: the part is as it was (no flag)');
+  console.log('\n== Split into equal pieces with pegs and dowels (MW.640)');
+  {
+    const num = async (label, v) => { const inp = control(label); await inp.fill(String(v)); await inp.press('Enter'); await built(); await page.waitForTimeout(150); };
+    const stlV = (b) => { const dv = new DataView(b.buffer, b.byteOffset, b.byteLength); const n = dv.getUint32(80, true); let vol = 0; for (let t = 0; t < n; t++) { const o = 84 + t * 50 + 12; const v = [0, 1, 2].map((k) => [0, 1, 2].map((c) => dv.getFloat32(o + k * 12 + c * 4, true))); vol += (v[0][0] * (v[1][1] * v[2][2] - v[1][2] * v[2][1]) + v[0][1] * (v[1][2] * v[2][0] - v[1][0] * v[2][2]) + v[0][2] * (v[1][0] * v[2][1] - v[1][1] * v[2][0])) / 6; } return vol; };
+    await openPart(() => {
+      const { P, S } = window.partcraft;
+      const part = P.newPart('Beam');
+      const a = S.newSketch(); S.addRect(a, [0, 0], [300, 40]);
+      const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: a });
+      P.addFeature(part, 'extrude', { sketch: s1.id, depth: 40 });
+      return JSON.stringify(part);
+    });
+    ok(near(await vol(), 480000) && (await bodies()).length === 1, 'box 300 x 40 x 40: one body, 480000');
+    await pc((id) => window.partcraft.selectFeature(id), await fid('extrude'));
+    await menu('split');
+    await choose('Cutting plane', 'base:right');
+    await num('Pieces', 3);
+    let bs = await bodies();
+    ok(bs.length === 3 && bs.every((b) => near(b.volume, 160000, 1e-8)) && near(await vol(), 480000, 1e-8), `Right plane, Pieces 3: ${bs.map((b) => b.id + ' ' + b.volume.toFixed(2)).join('; ')}; total ${await vol()}`);
+    ok(bs.every((b) => near(b.box[3] - b.box[0], 100, 1e-8)), 'each piece is 100 mm along X');
+    const hasKeep = await page.locator('[data-props] label', { hasText: /^Keep$/ }).count();
+    ok(hasKeep === 0, 'Keep is hidden when Pieces is more than 1');
+    await pc(() => window.partcraft.selectFeature(null)); await page.waitForTimeout(150);
+    const list = await page.evaluate(() => [...document.querySelectorAll('[data-body-list] li')].map((li) => (li.querySelector('input')?.value || '')).join(' | '));
+    ok(/piece 1 of Split1/.test(list) && /piece 3 of Split1/.test(list), `the body list names the pieces: ${list.slice(0, 160)}`);
+    await shot('split-pieces-3');
+    await pc((id) => window.partcraft.selectFeature(id), await fid('split'));
+    await page.waitForTimeout(150);
+    await choose('Connector', 'peg');
+    bs = await bodies();
+    const pegV = Math.PI * 2.5 * 2.5 * 6, holeV = Math.PI * 2.7 * 2.7 * 6.2;
+    const v1 = bs.find((b) => /#1$/.test(b.id)).volume, v2 = bs.find((b) => /#2$/.test(b.id)).volume, v3 = bs.find((b) => /#3$/.test(b.id)).volume;
+    ok(near(v1, 160000 - 2 * holeV, 1e-6) && near(v2, 160000 + 2 * pegV - 2 * holeV, 1e-6) && near(v3, 160000 + 2 * pegV, 1e-6), `Peg, 2 per face: piece volumes ${v1.toFixed(3)}, ${v2.toFixed(3)}, ${v3.toFixed(3)} (holes d 5.4 x 6.2 deep, pegs d 5 x 6) ${await results()}`);
+    await shot('split-pieces-pegs');
+    await pc(() => window.partcraft.selectFeature(null)); await page.waitForTimeout(200);
+    const sel = page.locator('[data-body-export]');
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), sel.nth(1).selectOption('stl')]);
+    const stl2 = stlV((await import('node:fs')).readFileSync(await dl.path()));
+    ok(near(stl2, v2, 1e-4), `Export › STL of Piece 2 alone carries its pegs and holes: ${stl2.toFixed(3)} (${v2.toFixed(3)})`);
+    await pc((id) => window.partcraft.selectFeature(id), await fid('split')); await page.waitForTimeout(150);
+    await choose('Connector', 'dowel');
+    bs = await bodies();
+    ok(bs.length === 3 + 4 && bs.filter((b) => /:\d$/.test(b.id)).length === 4, `Dowel: ${bs.length} bodies, four dowels (${bs.map((b) => b.id).join(', ')})`);
+    await pc(() => window.partcraft.selectFeature(null)); await page.waitForTimeout(200);
+    const list2 = await page.evaluate(() => [...document.querySelectorAll('[data-body-list] li')].map((li) => (li.querySelector('input')?.value || '')).join(' | '));
+    ok(/Dowel 1/.test(list2) && /Dowel 4/.test(list2), `the body list holds the dowels: ${list2.slice(0, 200)}`);
+    // the bar: faces too small, said by name, pieces built
+    await openPart(() => {
+      const { P, S } = window.partcraft;
+      const part = P.newPart('Bar');
+      const a = S.newSketch(); S.addRect(a, [0, 0], [20, 20]);
+      const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: a });
+      const ex = P.addFeature(part, 'extrude', { sketch: s1.id, depth: 300 });
+      P.addFeature(part, 'split', { body: null, tool: { kind: 'base', name: 'front' }, keep: 'both', pieces: 10, connector: 'peg', connD: 8, connL: 6, clearance: 0.2, perFace: 2, wall: 2 });
+      return JSON.stringify(part);
+    });
+    bs = await bodies();
+    const warn = await pc(() => { const f = window.partcraft.part.features.at(-1); const r = window.partcraft.regen.results.get(f.id); return r.warning || r.message || ''; });
+    ok(bs.length === 10 && near(await vol(), 120000, 1e-6) && /piece 1 of Split1/.test(warn), `20 x 20 x 300 bar, 10 pieces, Peg 8: ten bodies, faces named: ${warn.slice(0, 140)}`);
+    await shot('split-bar-refused');
+    // save and reopen
+    const txt = await pc(() => window.partcraft.P.toJSON(window.partcraft.part));
+    ok(JSON.parse(txt).version >= 56, `saved file version ${JSON.parse(txt).version} (56 or later)`);
+    await pc((t) => window.partcraft.openText(t, 'Bar.partcraft.json'), txt); await built();
+    ok((await bodies()).length === 10 && near(await vol(), 120000, 1e-6), 'reopened: the same ten pieces');
+  }
   quiet();
 }
 

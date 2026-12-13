@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-mw13-refs.mjs — 0.13 MW.13 (add-on API 1.5) on the page as it ships: https://getcadcraft.com/lab/partcraft (headless Chromium,
  * the mesh kernel). The test add-on tools/addons-test/partcraft/zz-refs goes into THIS browser only (unsigned package, developer

@@ -11,6 +11,9 @@
  *   d.draw(doc, { mode: 'shaded' | 'zebra' | 'curvature', cvs, comb, iso, picks: [{ id, sub }], tol, marks: [[x, y, z] mm] })   rebuilds what changed (per item, by identity)
  *     comb: a curvature comb on every shown curve and on the four edges of every shown surface (0.13 ORS4.37: teeth along the normal, scaled
  *     so the longest is a tenth of the item; d.combReport() gives the numbers); iso: n lines each way on every shown surface (0 = off)
+ *   MW.349: net = { on: [surface ids], all, tol, focus } draws the control net of those surfaces (the whole untrimmed surface): dots, U and V lines in two
+ *     shades, doubled points ringed, kinked rows in a warning colour, spare knots as dashed isocurves; focus = { id, kind: 'doubled'|'crease'|'knot', … } marks one fault
+ *   d.netInfo → { id → { points, doubled, creases, spare } } what the last draw found
  *   d.view(eye)            zebra follows the eye (host units); cheap when the eye barely moved
  *   d.pick(raycaster) → { id, kind, sub } | null      sub = the nearest edge of a surface (u0|u1|v0|v1) or end of a curve (start|end)
  *   d.range() → { min, max } | null   the Gaussian curvature range shown (1/mm²), for the host's legend
@@ -18,7 +21,7 @@
  *   d.setCloud(map, tol)   the deviation map of a scan fit as coloured points (map = Float32Array x, y, z, distance); null clears it
  *   d.dispose()
  */
-const COL = { comb: 0xc2185b, iso: 0x2a7f62, curve: 0x1f5fa8, picked: 0xd17a22, surface: 0xb8c4cf, cvs: 0x8a5a9c, edge: 0xd17a22 };
+const COL = { comb: 0xc2185b, iso: 0x2a7f62, curve: 0x1f5fa8, picked: 0xd17a22, surface: 0xb8c4cf, cvs: 0x8a5a9c, edge: 0xd17a22, netU: 0x2b6cb0, netV: 0xc05621, netDot: 0x1a202c, netWarn: 0xe53e3e, netCrease: 0xd69e2e, netSpare: 0x805ad5, netFocus: 0xd53f8c };   // MW.349: net lines in two shades, faults in their own colours
 
 export class NurbsDisplay {
   constructor(THREE, N, parent, { scale = 1 } = {}) {
@@ -98,7 +101,7 @@ export class NurbsDisplay {
     }
   }
   surfaces() { const out = []; for (const c of this.cache.values()) if (c.obj?.isMesh) out.push(c.obj); return out; }
-  draw(doc, { mode = 'shaded', cvs = false, comb = false, iso = 0, picks = [], tol = 0.05, marks = [], sides = [], len = 0.1, dens = 64 } = {}) {
+  draw(doc, { mode = 'shaded', cvs = false, net = null, comb = false, iso = 0, picks = [], tol = 0.05, marks = [], sides = [], len = 0.1, dens = 64 } = {}) {
     this.doc = doc; this.mode = mode;
     const seen = new Set();
     for (const it of doc ? doc.items : []) {
@@ -132,6 +135,10 @@ export class NurbsDisplay {
     // MW.545: the face a focused fillet number belongs to: a tint over it and the number drawn on it
     for (const sd of sides || []) {
       const c = this.cache.get(sd.id);
+      if (c && sd.curve && c.obj.isLine) {   // MW.348: a curve, drawn over itself in the pick colour (Patch: the edge of the focused box)
+        const hl = new this.T.Line(c.obj.geometry, this.mat('line', COL.picked)); hl.userData.nurbsSide = sd.id; hl.renderOrder = 5;
+        this.extra.add(hl); this.extra.add(new this.T.Points(c.obj.geometry, this.mat('points', COL.picked, { size: 6 }))); continue;
+      }
       if (!c || !c.obj.isMesh) continue;
       const T = this.T, ov = new T.Mesh(c.obj.geometry.clone(), new T.MeshBasicMaterial({ color: COL.picked, transparent: true, opacity: 0.45, side: T.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       ov.userData.nurbsSide = sd.id;
@@ -155,10 +162,55 @@ export class NurbsDisplay {
         for (let j = 0; j < net[0].length; j++) this.extra.add(this.line(net.map((r) => r[j]), COL.cvs));
       }
     }
+    if (net && doc) this.drawNet(doc, net);
     this.combInfo = null;
     if (doc && (comb || iso > 0)) this.drawChecks(doc, { comb, iso: Math.max(0, Math.min(64, Math.round(iso))), tol, len, dens });
     if (mode === 'curvature') this.paintCurvature(); else this.kRange = null;
     if (mode === 'zebra') this.paintZebra();
+  }
+  /** 0.14 MW.349: the control net of the chosen surfaces (and what the check finds in it), into `extra`; rebuilt with every draw. */
+  drawNet(doc, net) {
+    const T = this.T, s = this.scale, N = this.N, tol = net.tol > 0 ? net.tol : 0.001;
+    this.netInfo = {};
+    this.netCache = this.netCache || new Map();
+    const ids = new Set(net.all ? doc.items.filter((i) => i.kind === 'surface').map((i) => i.id) : (net.on || []));
+    let ring = null;
+    try {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 32;
+      const cx = cv.getContext('2d'); cx.strokeStyle = '#fff'; cx.lineWidth = 4; cx.beginPath(); cx.arc(16, 16, 12, 0, 2 * Math.PI); cx.stroke();
+      ring = new T.CanvasTexture(cv);
+    } catch { /* headless: square marks */ }
+    const marks = (pts, color, size) => {
+      if (!pts.length) return;
+      const g = new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(Float32Array.from(pts.flat().map((v) => (v || 0) * s)), 3));
+      const m = this.mat('points', color, { size, depthTest: false, ...(ring ? { map: ring, transparent: true, alphaTest: 0.2 } : {}) });
+      const o = new T.Points(g, m); o.renderOrder = 7; this.extra.add(o);
+    };
+    const over = (o, order) => { o.material.depthTest = false; o.renderOrder = order; this.extra.add(o); return o; };
+    for (const it of doc.items) {
+      if (it.kind !== 'surface' || it.hidden || !ids.has(it.id)) continue;
+      const sf = it.surface, cvs = sf.cvs;
+      let c = this.netCache.get(it.id);
+      if (!c || c.geom !== sf || c.tol !== tol) { c = { geom: sf, tol, r: N.analysis.checkNet(sf, { tol }) }; this.netCache.set(it.id, c); }
+      const r = c.r;
+      for (let j = 0; j < cvs[0].length; j++) over(this.line(cvs.map((row) => row[j]), COL.netU), 4);   // along u (one line for each column j)
+      for (let i = 0; i < cvs.length; i++) over(this.line(cvs[i], COL.netV), 4);   // along v (one line for each row i)
+      const dots = new T.Points(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(Float32Array.from(cvs.flat().flat().map((v) => v * s)), 3)), this.mat('points', COL.netDot, { size: 4 }));
+      over(dots, 5);
+      marks(r.doubled.map((d) => cvs[d.a.i][d.a.j]), COL.netWarn, 16);
+      for (const k of r.creases) over(this.line(k.dir === 'u' ? cvs[k.index] : cvs.map((row) => row[k.index]), COL.netCrease), 6);
+      for (const k of r.spareKnots) {
+        const pts = N.curve.tessellate(N.surface.isoCurve(sf, k.dir === 'u' ? 'u' : 'v', k.knot), { tol: 0.05 }).points;
+        const l = this.line(pts, COL.netSpare); l.material = new T.LineDashedMaterial({ color: COL.netSpare, dashSize: 3 * s, gapSize: 2 * s, depthTest: false }); l.computeLineDistances(); l.renderOrder = 6; this.extra.add(l);
+      }
+      const f = net.focus;
+      if (f && f.id === it.id) {
+        if (f.kind === 'doubled') marks([cvs[f.a.i][f.a.j], cvs[f.b.i][f.b.j]], COL.netFocus, 22);
+        else if (f.kind === 'crease') marks((f.dir === 'u' ? cvs[f.index] : cvs.map((row) => row[f.index])), COL.netFocus, 14);
+        else if (f.kind === 'knot') over(this.line(N.curve.tessellate(N.surface.isoCurve(sf, f.dir === 'u' ? 'u' : 'v', f.knot), { tol: 0.05 }).points, COL.netFocus), 8);
+      }
+      this.netInfo[it.id] = { points: cvs.length * cvs[0].length, doubled: r.doubled.length, creases: r.creases.length, spare: r.spareKnots.length };
+    }
   }
   /** 0.13 ORS4.37: the curvature comb and the isocurves, into `extra` (rebuilt with every draw: a few hundred segments). */
   drawChecks(doc, { comb, iso, tol, len = 0.1, dens = 64 }) {

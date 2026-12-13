@@ -172,7 +172,7 @@ export function targetFrame(target, tEdge, tCurve, p) {
 
 function rowCurve(w, i) { return { deg: w.degV, knots: w.knotsV, cvs: w.cvs[i], w: null }; }
 
-export function matchSurface(s, edge, target, targetEdge, { continuity = 'G1', tol = G.TOL, maxRefine = 6, samples = 33 } = {}) {
+export function matchSurface(s, edge, target, targetEdge, { continuity = 'G1', tol = G.TOL, maxRefine = 6, samples = 33, keepEnds = false } = {}) {
   const k = level(continuity);
   let w = toU0(s, edge), refit = 0;
   if (w.w) {
@@ -224,6 +224,9 @@ export function matchSurface(s, edge, target, targetEdge, { continuity = 'G1', t
         }
       }
     });
+    // MW.348: keepEnds — the first k + 1 rows keep the control points they have at both ends of the edge: those belong to the
+    // perpendicular edges, matched before, which this match must not pull away from their neighbours
+    if (keepEnds) [r0, r1, r2].slice(0, k + 1).forEach((Q, m) => { Q[0] = w.cvs[m][0]; Q[Q.length - 1] = w.cvs[m][w.cvs[m].length - 1]; });
     const fitRow = (Q) => F.fitFixedKnots(Q, tv, w.degV, w.knotsV).cvs;
     const cvs = w.cvs.map((r) => r.map((q) => q.slice()));
     cvs[0] = fitRow(r0);

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* i18n-ignore-file — a vendored library (fzstd, MIT): its own error names, not ours to rewrite */
 /* fzstd 0.1.1 (https://github.com/101arrowz/fzstd), MIT License, Copyright (c) 2020 Arjun Barrett: a small zstd decoder, vendored unchanged
  * below this notice for Blender files saved with zstd compression (CVT.3 lane B). Licence text: lib/meshfmt/FZSTD-LICENSE. */
 // Some numerical data is initialized as -1 even when it doesn't need initialization to help the JIT infer types

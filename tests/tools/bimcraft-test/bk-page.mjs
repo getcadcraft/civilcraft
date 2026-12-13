@@ -16,29 +16,34 @@ export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const BASE = 'https://getcadcraft.com';
 export const M = (name) => `/assets/apps/bimcraft/dev/${name}`;
 
-export async function openLab({ tag, units = 'mm', settings = null, viewport = { width: 1600, height: 1000 }, url = '/lab/bimcraft?space=paper' }) {
+export async function openLab({ tag, units = 'mm', settings = null, viewport = { width: 1600, height: 1000 }, url = '/lab/bimcraft?space=paper', launcher = null }) {
   const si = process.argv.indexOf('--shots');
   const SHOTS = si > 0 ? process.argv[si + 1] : null;
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
   let pass = 0, fail = 0;
   const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d ? ' (' + d + ')' : '')); } return !!c; };
-  const { chromium } = await import('playwright-core');
-  const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-  const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-  const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-  const adminPhp = path.join(REPO, 'tools/cadcraft-test/admin.php');
-  const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'session', tag], { encoding: 'utf8' }));
-  const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  let browser, cookies, adminPhp = path.join(REPO, 'tools/cadcraft-test/admin.php'), BASE_ = BASE;
+  if (launcher) {   // gpu-remote: the workstation's Chrome and the lab cookie run.sh minted
+    browser = await launcher.launch({}); cookies = launcher.labCookie();
+  } else {
+    const { chromium } = await import('playwright-core');
+    const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
+    const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
+    const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
+    const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'session', tag], { encoding: 'utf8' }));
+    browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+    cookies = [{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }];
+  }
   const problems = [], hosts = new Map();
   const ctx = await browser.newContext({ viewport, acceptDownloads: true });
-  await ctx.addCookies([{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  await ctx.addCookies(cookies);
   const page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error') { const u = m.location()?.url || ''; problems.push('console: ' + m.text() + (u ? ' [' + u + ']' : '')); } });   // the address a failed request went to (browser-house.mjs tells the test machine's own throttles from the build's errors)
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
   page.on('request', (r) => { try { const u = new URL(r.url()); if (/^https?:$/.test(u.protocol)) hosts.set(u.host, (hosts.get(u.host) || 0) + 1); } catch (e) { /* data: and blob: */ } });
-  await page.goto(BASE + url, { waitUntil: 'networkidle' });
+  await page.goto(BASE + url, { waitUntil: process.env.BK_WAIT || 'networkidle', timeout: 90000 });
   await page.evaluate(([u, s]) => { try { if (u) localStorage.setItem('bimcraft.model.units', u); else localStorage.removeItem('bimcraft.model.units'); localStorage.removeItem('bimcraft.workstyle'); if (s) localStorage.setItem('bimcraft.settings', JSON.stringify(s)); } catch (e) { /* none */ } }, [units, settings]);
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: process.env.BK_WAIT || 'networkidle', timeout: 90000 });
 
   const waitStatus = (re, timeout = 60000) => page.waitForFunction((src) => new RegExp(src).test(document.querySelector('[data-status]')?.textContent || ''), re.source, { timeout });
   const settled = () => page.waitForFunction(() => { const s = window.bimcraftPlan?.state; return s && !s.busy && !s.reloading && !s.queue.length; }, null, { timeout: 90000 });
@@ -71,6 +76,6 @@ export async function openLab({ tag, units = 'mm', settings = null, viewport = {
     console.log(`\n${pass} passed, ${fail} failed`);
     return fail ? 1 : 0;
   };
-  const close = async () => { try { await browser.close(); } catch (e) { /* gone */ } try { execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'down', tag], { encoding: 'utf8' }); } catch (e) { /* stays for the next run */ } };
+  const close = async () => { try { await browser.close(); } catch (e) { /* gone */ } if (!launcher) try { execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'down', tag], { encoding: 'utf8' }); } catch (e) { /* stays for the next run */ } };
   return { page, ctx, ok, done, close, hosts, problems, waitStatus, settled, at, mouseClick, frame, tool, inPage, walls, changes, shot, newBuilding };
 }

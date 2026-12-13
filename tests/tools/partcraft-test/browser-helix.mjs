@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-helix.mjs — MW.2 on the page as it ships (https://getcadcraft.com/lab/partcraft, headless Chromium, the default mesh kernel):
  * a Helix and a Coil spring made from the toolbar, read back from the page's own rebuild. Radius 10, pitch 4, 6 turns, wire 2 mm:

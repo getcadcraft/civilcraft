@@ -484,11 +484,107 @@ export async function runBendOrderDrawing(h, mode = 'exact') {
   await h.shot?.('sheet-bend-order-drawing-' + mode);
 }
 
+/** MW.628: Convert reads a tongue and a collar: the panel lists them, the flat lays them back in the opening and at the pre-pierced size, the DXF
+ *  carries them, and a collar wall of uneven thickness is refused in words. */
+export async function runTongueCollar(h) {
+  const { page, ok, pc, shot } = h;
+  const PI = Math.PI, BA22 = (PI / 2) * 2.88;
+  const built = () => h.built();
+  const menu = async (cmd) => { await page.click('[data-features-menu] > summary'); await page.click(`[data-features-menu] [data-cmd="${cmd}"]`); await built(); };
+  const feats = () => pc(() => window.partcraft.part.features.map((f) => ({ ...f, status: window.partcraft.regen.results.get(f.id)?.status, message: window.partcraft.regen.results.get(f.id)?.message })));
+  const look = async (d, up) => { await pc(([a, b]) => { const v = window.partcraft.view, V = v.camera.position.constructor; v.lookAlong(new V(...a).normalize(), new V(...b)); v.fit(); }, [d, up]); await page.waitForTimeout(600); };
+  const clickAt = async (p) => {
+    const [x, y] = await pc((q0) => { const v = window.partcraft.view; const q = v.camera.position.clone().set(...q0).project(v.camera); const r = v.canvas.getBoundingClientRect(); return [r.left + (q.x + 1) / 2 * r.width, r.top + (1 - q.y) / 2 * r.height]; }, p);
+    await page.mouse.click(x, y); await built();
+  };
+  const layFlat = async () => {
+    await page.click('[data-props] [data-sheet-flat]');
+    await page.waitForSelector('[data-sheet-flat-svg], [data-sheet-flat-block] .pc-msg', { timeout: 30000 });
+    return (await page.$('[data-sheet-flat-facts]')) ? (await page.textContent('[data-sheet-flat-facts]')).replace(/\s+/g, ' ') : (await page.textContent('[data-sheet-flat-block]'));
+  };
+  const dxf = async (name) => {
+    const [d] = await Promise.all([page.waitForEvent('download'), page.click('[data-sheet-dxf]')]);
+    const f = path.join(h.OUT, name + '-' + d.suggestedFilename()); await d.saveAs(f);
+    const lines = fs.readFileSync(f, 'utf8').split(/\r?\n/).map((x) => x.trim());
+    const vals = (code) => lines.flatMap((l, i) => (i % 2 === 0 && l === code ? [lines[i + 1]] : []));
+    return { has: (code, v) => vals(code).some((q) => Math.abs(+q - v) < 2e-3), layers: new Set(vals('8')) };
+  };
+  const found = async () => ((await page.textContent('[data-sheet-found]').catch(() => '')) || '').replace(/\s+/g, ' ');
+  const open = async (kind, step = 0) => {
+    const json = await pc(({ kind, step }) => {
+      const { P, S } = window.partcraft;
+      const part = P.newPart(kind);
+      const sketchOn = (draw, plane = { kind: 'base', name: 'front' }) => { const sk = S.newSketch(); draw(sk); return P.addFeature(part, 'sketch', { plane, sketch: sk }); };
+      const loop = (sk, pts) => { const first = S.addLine(sk, pts[0], pts[1]); let prev = first; for (let i = 2; i < pts.length; i++) prev = S.addLine(sk, prev.p2, pts[i]); S.addLine(sk, prev.p2, first.p1); };
+      if (kind === 'tongue') {
+        let sk = sketchOn((s) => S.addRect(s, [0, 0], [60, 50])); P.addFeature(part, 'extrude', { sketch: sk.id, depth: 2 });
+        sk = sketchOn((s) => S.addRect(s, [20, 19], [40, 31])); P.addFeature(part, 'extrude', { sketch: sk.id, op: 'cut', end: 'mid', depth: 10 });
+        sk = sketchOn((s) => loop(s, [[0, 0], [20, 0], [20, 22], [18, 22], [18, 2], [0, 2]].map(([x, z]) => [x, -z])), { kind: 'fixed', o: [0, 20, 0], n: [0, 1, 0] });
+        P.addFeature(part, 'extrude', { sketch: sk.id, depth: 10 });
+      } else {
+        const sk = sketchOn((s) => {
+          S.addLine(s, [0, -5], [0, 35], { construction: true });
+          const l1 = S.addLine(s, [30, 2], [14, 2]), a1 = S.addArc(s, [14, 4], [12, 4], l1.p2), l2 = S.addLine(s, a1.s, [12, 8]), l3 = S.addLine(s, l2.p2, [10 - step, 8]);
+          let l4 = S.addLine(s, l3.p2, [10 - step, 4]);
+          if (step > 0) l4 = S.addLine(s, l4.p2, [10, 4]);
+          const a2 = S.addArc(s, [14, 4], l4.p2, [14, 0]), l5 = S.addLine(s, a2.e, [30, 0]); S.addLine(s, l5.p2, l1.p1);
+        });
+        P.addFeature(part, 'revolve', { sketch: sk.id, angle: 360 });
+      }
+      return JSON.stringify(part);
+    }, { kind, step });
+    await pc((t) => window.partcraft.openText(t, 'TongueCollar.partcraft.json'), json); await built();
+  };
+  if ((await page.evaluate(() => document.querySelector('main').dataset.activeWorkspace)) !== 'design') { await page.selectOption('[data-workspace]', 'design'); await page.waitForTimeout(300); }
+
+  console.log('\n== MW.628 1-2: a plate with a tongue bent up out of it');
+  await open('tongue');
+  await look([0, 0, 1], [0, 1, 0]);
+  await clickAt([5, 5, 2]);
+  await menu('sheetconvert');
+  let list = await feats(), conv = list.at(-1);
+  ok(conv.type === 'sheetconvert' && conv.status === 'ok', `Convert on the base face: no refusal (${conv.status} ${conv.message || ''})`);
+  const t1 = await found();
+  ok(/1 tongues/.test(t1) && /1 bends/.test(t1) && /0 collars/.test(t1), `the panel lists one tongue: "${t1}"`);
+  const facts = await layFlat();
+  ok(/60 × 50 mm/.test(facts), `Lay flat: the tongue lies back in its opening, the blank stays 60 × 50 (${facts})`);
+  await shot('mw628-tongue-flat');
+  const d1 = await dxf('mw628-tongue');
+  // Convert's own radius is 2: the sharp corner sets the bend 2 back from the wall (x 16), the allowance is (π/2)(2 + 0.88), the leg is 20 − 2 long
+  const tip = 16 + BA22 + 18;
+  ok(d1.has('10', tip) || d1.has('11', tip), `DXF: the tongue's tip at x ${tip.toFixed(3)} (the three-side cut is in the outline)`);
+  ok(d1.layers.has('BEND') && d1.layers.has('OUTLINE'), `DXF: bend line and outline on their own layers (${[...d1.layers].join(', ')})`);
+
+  console.log('\n== MW.628 3: a plate with a collar round a hole');
+  await open('collar');
+  await look([0, 1, 0.001], [0, 0, 1]);
+  await clickAt([25, 2, 0]);
+  await menu('sheetconvert');
+  list = await feats(); conv = list.at(-1);
+  ok(conv.type === 'sheetconvert' && conv.status === 'ok', `Convert: no refusal (${conv.status} ${conv.message || ''})`);
+  const t2 = await found(), dHole = 2 * (14 - BA22 - 4);
+  ok(/1 collars/.test(t2) && /0 tongues/.test(t2) && new RegExp('pre-pierced hole ' + dHole.toFixed(3).replace('.', '\\.')).test(t2) && dHole < 20, `the panel lists one collar and a pre-pierced hole smaller than 20 mm: "${t2}"`);
+  await layFlat();
+  await shot('mw628-collar-flat');
+  const d2 = await dxf('mw628-collar');
+  ok(d2.has('40', dHole / 2) && d2.has('40', 30) && d2.layers.has('BEND'), `DXF: the hole at radius ${(dHole / 2).toFixed(4)} beside the 30 mm outline and the bend circle`);
+
+  console.log('\n== MW.628 4: a collar wall of uneven thickness');
+  await open('collar', 0.5);
+  await look([0, 1, 0.001], [0, 0, 1]);
+  await clickAt([25, 2, 0]);
+  await menu('sheetconvert');
+  list = await feats(); conv = list.at(-1);
+  ok(conv.type === 'sheetconvert' && conv.status === 'error' && /collar/.test(conv.message) && /2\.5 mm/.test(conv.message), `Convert refuses and says why: "${conv.message}"`);
+  await shot('mw628-collar-uneven');
+  ok(!h.problems?.length, 'no console errors ' + (h.problems || []).join(' | '));
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { startHarness, cliArgs } = await import('./browser-harness.mjs');
   const args = cliArgs();
   if (!process.argv.includes('--out')) args.out = path.join(HERE, '../../tmp/shots/partcraft-sheet');
   const h = await startHarness(args);
-  try { if (process.argv.includes('--bend-order')) { await runBendOrder(h, 'exact'); await page_reopenMesh(h); await runBendOrder(h, 'mesh'); ok0(h); } else await run(h); } catch (err) { await h.failed(err); }
+  try { if (process.argv.includes('--tongue-collar')) await runTongueCollar(h); else if (process.argv.includes('--bend-order')) { await runBendOrder(h, 'exact'); await page_reopenMesh(h); await runBendOrder(h, 'mesh'); ok0(h); } else await run(h); } catch (err) { await h.failed(err); }
   await h.finish();
 }

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-ifc43-pick.mjs — IFC43.1 / IFC43.2: the "IFC version" pick beside Save as IFC, in the lab, headless, real clicks. ONE app, one pass.
  *   nice node tools/bimcraft-test/browser-ifc43-pick.mjs [--shots <dir>]

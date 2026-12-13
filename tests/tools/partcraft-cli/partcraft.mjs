@@ -26,6 +26,8 @@
  *   partcraft check     <part> [--strict]              the operator-discipline lint; a failed `expect` line of the part is an error (exit 1)
  *                       [--report <dir> [--size 800] [--no-step] [--no-pictures]]  also writes report.json (expect lines, soundness of the
  *                       triangles, volume, size, parameters), front/top/right/iso.png and part.step; a solid that is not closed or cuts itself is an error
+ *   partcraft report    <file> [--json]                the Open report of an STL, OBJ, 3MF, STEP or B-rep file (what was read, what was left out, what is
+ *                       wrong with the result), or the one kept in a part file; exit 1 when there are errors (0.14 MW.391)
  *   partcraft run       <script.craft|.lua>            run a CraftScript (or Lua) script in Node (docs/apps/craftscript.md)
  *                       [--part file] [--load name=file …] [--save-ws out.h5|.json] [--budget steps] [--lib dir]
  *
@@ -438,6 +440,19 @@ const commands = {
   },
 
   async rollback(pos, opt) { return roll(pos, opt, -1); },
+  /** 0.14 MW.391: the Open report of a file from another program (STL, OBJ, 3MF, STEP, B-rep), or the one kept in a part file; exit 1 on errors, 0 otherwise. */
+  async report(pos, opt) {
+    if (!pos[0]) throw new Usage('report <file> [--json]');
+    const OR = await import(DEV + 'open-report.js');
+    const bytes = fs.readFileSync(pos[0]);
+    let rep;
+    if (/\.(partcraft\.)?json$/i.test(pos[0])) { rep = P.readPart(bytes.toString('utf8')).openReport; if (!rep) throw Object.assign(new Error('this part file keeps no Open report'), { problem: true }); }
+    else { try { rep = await (await import(DEV + 'open-report-read.js')).reportOfFile(new Uint8Array(bytes), path.basename(pos[0]), { t: (k, v) => I18N.t(k, v) }); } catch (e) { throw Object.assign(new Error(e.code ? I18N.t(e.code, e.vars) : e.message), { problem: !/^this command reads/.test(e.message) }); } }
+    const pr = OR.hasProblems(rep);
+    if (JSON_OUT) return finish(pr.errors ? 1 : 0, { report: rep });
+    say(OR.reportText(rep).trimEnd());
+    finish(pr.errors ? 1 : 0, { report: rep });
+  },
   async forward(pos, opt) { return roll(pos, opt, +1); },
 
   async check(pos, opt) {

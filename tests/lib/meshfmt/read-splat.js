@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file — parse-failure diagnostics of a file-format reader: technical English that names the format's own fields and limits (0.14 fixup 2026-12-12, flagged for the owner) */
 /**
  * read-splat.js — Gaussian splats as a coloured point set (CVT.3). Two containers:
  *   .splat  the flat "antimatter" layout: 32 bytes a splat — position 3 × float32, scale 3 × float32, colour RGBA 4 × uint8,

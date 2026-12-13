@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-start-offset.mjs — MW.6 on the page as it ships (https://getcadcraft.com/lab/partcraft, headless Chromium): an Extrude, Cut
  * or Revolve that starts off its sketch plane (an offset, or a face or plane), with every end condition measured from the start.

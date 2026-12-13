@@ -1,0 +1,517 @@
+{
+ "format": "cadcraft-standards",
+ "version": 1,
+ "name": "Northport office drawing standard",
+ "units": {
+  "insunits": "meters",
+  "lunits": 2
+ },
+ "layers": [
+  {
+   "name": "0",
+   "color": 7,
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "G-ANNO-BORD",
+   "color": "#e6e6e6",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "G-ANNO-TTLB",
+   "color": "#d8d8d8",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "G-ANNO-TEXT",
+   "color": "#b8c4d0",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "G-ANNO-TAGS",
+   "color": "#ffe08a",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "G-ANNO-WIPE",
+   "color": "#10151c",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "G-ANNO-DIMS",
+   "color": "#6fe0a0",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "G-ANNO-GRID",
+   "color": "#5a6b80",
+   "linetype": "CENTER",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "G-ANNO-GBUB",
+   "color": "#7f93aa",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "C-SITE-FENC",
+   "color": "#f2f2f2",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "C-SITE-FPST",
+   "color": "#8d99a6",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "C-SITE-GATE",
+   "color": "#d0d0d0",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "C-ROAD-EDGE",
+   "color": "#7d8794",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "C-ROAD-CNTR",
+   "color": "#6a7480",
+   "linetype": "DASHED",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-HVBUS-A",
+   "color": "#ff4d4d",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-HVBUS-B",
+   "color": "#4da3ff",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-HVBUS-SUPP",
+   "color": "#8a98a8",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-HVCND-MAIN",
+   "color": "#ff7a59",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-HVCND-JMPR",
+   "color": "#ff69d6",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-EQPT-DS",
+   "color": "#32d6e6",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-EQPT-CB",
+   "color": "#ff5a5a",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-EQPT-CT",
+   "color": "#5de07a",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-EQPT-VT",
+   "color": "#d27bff",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-EQPT-SA",
+   "color": "#ffd24a",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-EQPT-WT",
+   "color": "#6aa8ff",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-EQPT-TR",
+   "color": "#e8a45c",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-EQPT-KIOSK",
+   "color": "#9aa7b5",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-EQPT-MISC",
+   "color": "#c8d0d8",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-STRC-GANT",
+   "color": "#b0b8c2",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-STRC-INSL",
+   "color": "#7fc4ff",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-STRC-FNDN",
+   "color": "#59636f",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-STRC-BOLT",
+   "color": "#59636f",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-STRC-BUND",
+   "color": "#ffb347",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-STRC-FIRE",
+   "color": "#ff5a5a",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-STRC-GRVL",
+   "color": "#4f5a66",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-CABL-TRNC",
+   "color": "#2fb8c8",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-CABL-COVR",
+   "color": "#1d7f8c",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-CABL-LV",
+   "color": "#5aa0ff",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-EART-GRID",
+   "color": "#2f8a4c",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-EART-NODE",
+   "color": "#2a7a45",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-EART-ROD",
+   "color": "#42d46a",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "E-LITE-MAST",
+   "color": "#ffd24a",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "A-BLDG-WALL",
+   "color": "#e8e8e8",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "A-BLDG-PART",
+   "color": "#a8b0b8",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "A-BLDG-DOOR",
+   "color": "#32d6e6",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "A-BLDG-PANL",
+   "color": "#5aa0ff",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "A-BLDG-FURN",
+   "color": "#7f8a96",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  },
+  {
+   "name": "A-BLDG-TEXT",
+   "color": "#c8d0d8",
+   "linetype": "Continuous",
+   "lineweight": -3,
+   "plot": true,
+   "description": ""
+  }
+ ],
+ "textStyles": [
+  {
+   "name": "Standard",
+   "font": "",
+   "h": 0,
+   "wf": 1,
+   "obl": 0
+  }
+ ],
+ "dimStyles": [
+  {
+   "name": "Standard",
+   "values": {
+    "txt": 1.6,
+    "asz": 1.2,
+    "exe": 0.8,
+    "exo": 0.4,
+    "gap": 0.4,
+    "dli": 2.4,
+    "dec": 0,
+    "adec": 0,
+    "scale": 1,
+    "tad": 1,
+    "zin": 8
+   }
+  }
+ ],
+ "linetypes": [],
+ "blocks": [
+  {
+   "name": "DS3",
+   "hash": "198cf5b486bcfb55"
+  },
+  {
+   "name": "CB1",
+   "hash": "36e363c6c04e9979"
+  },
+  {
+   "name": "CT1",
+   "hash": "bc8091fa5eff950e"
+  },
+  {
+   "name": "VT1",
+   "hash": "25e5d0d60028a1d9"
+  },
+  {
+   "name": "SA1",
+   "hash": "03390f0169a9324d"
+  },
+  {
+   "name": "GC1",
+   "hash": "07645f4ef9cd1d9c"
+  },
+  {
+   "name": "ERD",
+   "hash": "981e42fa10d174bb"
+  },
+  {
+   "name": "MAST",
+   "hash": "b72039b6aaea63ff"
+  },
+  {
+   "name": "TRF",
+   "hash": "54196dfb033174f3"
+  }
+ ],
+ "rules": {
+  "colorByLayer": true,
+  "linetypeByLayer": true,
+  "lineweightByLayer": false,
+  "textHeights": [
+   0.35,
+   0.8,
+   1.2,
+   1.6,
+   2.4,
+   3.5,
+   4
+  ]
+ },
+ "routines": [
+  {
+   "id": "layers-extra",
+   "on": true
+  },
+  {
+   "id": "layers-diff",
+   "on": true
+  },
+  {
+   "id": "styles",
+   "on": true
+  },
+  {
+   "id": "linetypes",
+   "on": true
+  },
+  {
+   "id": "overrides",
+   "on": true
+  },
+  {
+   "id": "text-heights",
+   "on": true
+  },
+  {
+   "id": "blocks",
+   "on": true
+  },
+  {
+   "id": "units",
+   "on": true
+  },
+  {
+   "id": "unused-blocks",
+   "on": true
+  },
+  {
+   "id": "audit",
+   "on": true
+  }
+ ]
+}

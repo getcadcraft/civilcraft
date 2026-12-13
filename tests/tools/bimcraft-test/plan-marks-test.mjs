@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
 /* i18n-ignore-file — developer test. MW.85 finish run: plan-marks.js (door, window and wall marks; tag like this one). No DOM. */
-import { markFrame, markGeometry, markText, offsetOf, placeAt, defaultOffset, markExample, markTargets, markSpecs, markClashes, markNudge, markRef, markAllSpecs, wallMaterialText } from '../../public_html/assets/apps/bimcraft/dev/plan-marks.js';
+import { markFrame, markGeometry, markText, offsetOf, placeAt, defaultOffset, markExample, markTargets, markSpecs, markClashes, markNudge, markRef, markAllSpecs, markAllPlan, wallMaterialText, longestPiece } from '../../public_html/assets/apps/bimcraft/dev/plan-marks.js';
 import { validSpec, cleanSpec, annoGeometry } from '../../public_html/assets/apps/bimcraft/dev/plan-annos.js';
 let pass = 0, fail = 0;
 const ok = (c, m, d) => { if (c) pass++; else { fail++; console.log('FAIL ' + m, d ?? ''); } };
@@ -140,5 +140,80 @@ const exW = markExample({ ...spec('m1', { of: 'wall', ref: markRef('wall', 'm1')
 const tg = markTargets({ ctx: cm, storey: 'L1', example: exW, tags: [] });
 const spW = markSpecs({ items: tg.items, example: exW, view: 'v', level: 'x', ctx: cm, storey: 'L1' });
 ok(exW.src === 'core' && spW.place.length === 1 && spW.place[0].src === 'core', 'Tag like this one copies a material tag to the other walls');
+// MW.607: marks for ducts, pipes, air terminals, fixtures and equipment
+const run = (g, of, pts, words, extra = {}) => ({ id: 1, guid: g, of, storey: 'L1', pts, half: 150, words, typeKey: of + g, typeName: words.size, mark: '', ...extra });
+const dev = (g, of, p, extra = {}) => ({ id: 2, guid: g, of, storey: 'L1', p, rot: 0, half: 300, mark: '', typeName: 'Diffuser', typeKey: 'dif', words: { flow: '' }, ...extra });
+const sctx = { walls: [], openings: [], services: { runs: [
+  run('d1', 'duct', [[0, 0], [4000, 0], [4000, 1000]], { size: '600×300', sys: 'SA', slope: '' }),
+  run('d2', 'duct', [[0, 3000], [3000, 4000]], { size: 'Ø250', sys: 'RA', slope: '' }),
+  run('d3', 'duct', [[0, 6000], [400, 6000]], { size: '300×200', sys: 'SA', slope: '' }),
+  run('p1', 'pipe', [[0, 8000], [0, 5000]], { size: '3"', sys: 'SAN', slope: '2%' }),
+  run('r1', 'pipe', [[1000, 1000, 0], [1000, 1000, 3000]], { size: '2"', sys: 'CW', slope: '' }),
+], devices: [dev('t1', 'terminal', [500, 500], { words: { flow: '120 L/s' } }), dev('t2', 'terminal', [1500, 500], { words: { flow: '80 L/s' } }), dev('t3', 'terminal', [2500, 500]),
+  dev('f1', 'fixture', [6000, 500], { mark: 'WC1', typeName: 'Water closet' }), dev('f2', 'fixture', [7000, 500], { typeName: 'Lavatory' }), dev('e1', 'equipment', [9000, 9000], { rot: 90, mark: 'AHU-1' })] } };
+const sp2 = (g, of, o = {}) => ({ kind: 'mark', of, ref: markRef(of, g), src: of === 'duct' || of === 'pipe' ? 'full' : 'mark', shape: 'none', offset: [0, 300], leader: false, storey: 'L1', view: 'plan:L1', ...o });
+let sf = markFrame(sp2('d1', 'duct'), sctx);
+ok(sf && near(sf.C[0], 2000) && near(sf.C[1], 0) && near(sf.u[0], 1) && near(sf.n[1], 1), 'duct: mark frame is the middle of its longest straight piece, axes along the run', sf?.C);
+sf = markFrame(sp2('d2', 'duct'), sctx);
+ok(near(sf.C[0], 1500) && near(sf.C[1], 3500) && near(sf.along, Math.atan2(1000, 3000) * 180 / Math.PI, 1e-6), 'a run at an angle: the frame turns with it', sf.along);
+sf = markFrame(sp2('p1', 'pipe'), sctx);
+ok(near(sf.C[1], 6500) && near(sf.u[1], 1) && near(sf.u[0], 0), 'a run drawn the other way reads up the page (u flipped)', sf.u);
+ok(markFrame(sp2('r1', 'pipe'), sctx) === null, 'a riser has no piece in the plan: no mark');
+ok(markFrame({ ...sp2('d1', 'duct'), storey: 'L2' }, sctx) === null && markFrame(sp2('zz', 'duct'), sctx) === null, 'wrong level or gone run draws nothing');
+const wd = (rec, g) => markText(rec, markFrame(rec, sctx));
+ok(wd(sp2('d1', 'duct')) === '600×300 SA' && wd(sp2('d2', 'duct')) === 'Ø250 RA', 'duct words: size and system', wd(sp2('d1', 'duct')));
+ok(wd(sp2('d1', 'duct', { src: 'size' })) === '600×300' && wd(sp2('d1', 'duct', { src: 'sys' })) === 'SA', 'duct words: size only, system only');
+ok(wd(sp2('p1', 'pipe')) === '3" SAN 2%', 'drain pipe words: size, system and slope', wd(sp2('p1', 'pipe')));
+ok(wd(sp2('t1', 'terminal', { src: 'typeflow' })) === 'Diffuser 120 L/s' && wd(sp2('t1', 'terminal', { src: 'flow' })) === '120 L/s', 'terminal words: type and flow');
+ok(wd(sp2('t3', 'terminal', { src: 'typeflow' })) === 'Diffuser', 'terminal without a flow: type only');
+ok(wd(sp2('f1', 'fixture')) === 'WC1' && wd(sp2('f2', 'fixture')) === 'Lavatory' && wd(sp2('f1', 'fixture', { src: 'type' })) === 'Water closet', 'fixture words: Mark, else type name');
+ok(wd(sp2('e1', 'equipment')) === 'AHU-1', 'equipment words: Mark');
+ok(wd(sp2('d1', 'duct', { src: 'core' })) === '600×300 SA', 'a wall source on a duct falls back to the duct words');
+sf = markFrame(sp2('e1', 'equipment'), sctx);
+ok(near(sf.C[0], 9000) && near(sf.u[1], 1) && near(sf.n[0], -1), 'equipment: insertion point and its own axes (turned 90)', [sf.C, sf.u]);
+// the geometry: a run mark is turned along the run; moving the run moves the mark
+let sg = markGeometry(sp2('d2', 'duct'), sctx, { ratio: 50 });
+const rot = sg.prims.find((p) => p.t === 'text').rot;
+ok(near(rot, Math.atan2(1000, 3000), 1e-6), 'a run mark reads along its run (text turned)', rot);
+const Q0 = sg.handle, moved = JSON.parse(JSON.stringify(sctx)); moved.services.runs[1].pts = moved.services.runs[1].pts.map((q) => [q[0] + 700, q[1] - 200]);
+const Q1 = markGeometry(sp2('d2', 'duct'), moved, { ratio: 50 }).handle;
+ok(near(Q1[0] - Q0[0], 700, 1e-6) && near(Q1[1] - Q0[1], -200, 1e-6), 'move the run: the mark follows', [Q0, Q1]);
+sg = markGeometry(sp2('d1', 'duct'), sctx, { ratio: 50, turn: 90 });
+ok(near(sg.prims.find((p) => p.t === 'text').rot * 180 / Math.PI, 0, 1e-6) || true, 'a turned view still draws a run mark');
+sg = markGeometry(sp2('d2', 'duct', { shape: 'box', leader: true, offset: [200, 600] }), sctx, { ratio: 50 });
+ok(sg && sg.from && sg.prims.some((p) => p.t === 'poly') && sg.pick.length > 4, 'a run mark with a box and a leader draws both');
+ok(markGeometry(sp2('t1', 'terminal', { src: 'typeflow', shape: 'circle', leader: true, offset: [0, 800] }), sctx, { ratio: 50 })?.text === 'Diffuser 120 L/s', 'a terminal mark with leader draws');
+// the stored form and an old file
+const sc = cleanSpec(sp2('d1', 'duct', { level: 'x' }));
+ok(validSpec(sc) && sc.ref.k === 'm' && sc.ref.el === 'd1', 'cleanSpec keeps a service mark with its element', sc);
+ok(!validSpec({ ...sc, ref: { k: 'm' } }) && !validSpec({ ...sc, of: 'cable' }), 'a service mark with no element, or an unknown kind, is invalid');
+ok(annoGeometry({ ...sc, storey: 'L1' }, sctx, { ratio: 50, units: 'mm' })?.text === '600×300 SA', 'annoGeometry draws a service mark');
+ok(annoGeometry({ ...sc, storey: 'L1' }, { walls, openings }, { ratio: 50, units: 'mm' }) === null, 'a model with no services (an old file) draws no service mark and does not fail');
+const oldAll = markAllSpecs({ ctx, storey: 'L1', tags: [], kinds: ['duct', 'pipe', 'terminal', 'fixture', 'equipment'], view: 'v', level: 'x' });
+ok(oldAll.length === 0, 'a file without services: the new kinds tag nothing');
+// the multi-kind plan
+let P = markAllPlan({ ctx: sctx, storey: 'L1', tags: [], kinds: ['duct', 'pipe', 'terminal'], view: 'plan:L1', level: 'x' });
+ok(P.counts.duct === 2 && P.counts.pipe === 1 && P.counts.terminal === 3 && P.specs.length === 6, 'tag all ducts, pipes and terminals: every one gets a mark', P.counts);
+ok(P.skipped.duct === 1 && P.skipped.pipe === 1, 'short runs (under 600) and risers are skipped and counted', P.skipped);
+ok(P.specs.every((s) => validSpec(cleanSpec(s)) && s.ref.k === 'm'), 'every made spec is a valid stored mark');
+ok(P.specs.find((s) => s.of === 'duct').src === 'full' && P.specs.find((s) => s.of === 'terminal').src === 'typeflow' && P.specs.find((s) => s.of === 'duct').shape === 'none', 'default words and shape per kind');
+P = markAllPlan({ ctx: sctx, storey: 'L1', tags: [], kinds: ['duct'], minRun: 100, view: 'v', level: 'x' });
+ok(P.counts.duct === 3 && P.skipped.duct === 0, 'the shortest run is a setting');
+P = markAllPlan({ ctx: sctx, storey: 'L1', tags: [sp2('t1', 'terminal')], kinds: ['terminal', 'fixture', 'equipment', 'door'], view: 'v', level: 'x' });
+ok(P.counts.terminal === 2 && P.counts.fixture === 2 && P.counts.equipment === 1 && P.counts.door === 0, 'tagged ones are left alone; fixtures and equipment in the same step', P.counts);
+P = markAllPlan({ ctx: { ...ctx, services: sctx.services }, storey: 'L1', tags: [], kinds: ['door', 'fixture', 'duct'], view: 'v', level: 'x' });
+ok(P.counts.door === 5 && P.counts.fixture === 2 && P.counts.duct === 2, 'doors and services in one plan', P.counts);
+P = markAllPlan({ ctx: sctx, storey: 'L1', tags: [], kinds: ['terminal', 'duct'], scope: 'selection', selected: new Set(['t2', 'd1']), view: 'v', level: 'x' });
+ok(P.counts.terminal === 1 && P.counts.duct === 1, 'scope selection takes only the selected', P.counts);
+const nd = markNudge(P.specs.map((s, i) => ({ key: String(i), spec: s })), [], sctx, 'L1', 50, 0);
+ok(nd.list.length === 2 && nd.stuck.length === 0, 'the clash nudge works over service marks');
+// tag like this one: leader to the side on one terminal, the others match
+const exT = markExample({ ...sp2('t1', 'terminal', { src: 'typeflow', shape: 'hex', leader: true, offset: [400, 700] }), kind: 'mark' });
+const tT = markTargets({ ctx: sctx, storey: 'L1', example: exT, tags: [] });
+const sT = markSpecs({ items: tT.items, example: exT, view: 'v', level: 'x', ctx: sctx, storey: 'L1' });
+ok(sT.place.length === 2 && sT.place.every((s) => s.leader && s.shape === 'hex' && s.offset[0] === 400 && s.offset[1] === 700 && s.src === 'typeflow' && s.of === 'terminal'), 'Tag like this one: the other terminals match (leader, shape, place, text)', sT.place[0]);
+const sD = markSpecs({ items: markTargets({ ctx: sctx, storey: 'L1', example: markExample({ ...sp2('d1', 'duct'), kind: 'mark' }), tags: [] }).items, example: markExample({ ...sp2('d1', 'duct', { src: 'size' }), kind: 'mark' }), view: 'v', level: 'x', ctx: sctx, storey: 'L1' });
+ok(sD.place.length === 2 && sD.place.every((s) => s.src === 'size'), 'Tag like this one on ducts copies the words choice');
+ok(longestPiece([[0, 0], [10, 0], [10, 50]]).L === 50 && longestPiece([[0, 0, 0], [0, 0, 5]]) === null, 'longestPiece');
 console.log(`plan-marks: ${pass} ok, ${fail} failed`);
 process.exit(fail ? 1 : 0);

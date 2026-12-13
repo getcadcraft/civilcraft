@@ -51,6 +51,7 @@ export function mountPick(ctx) {
   function pickBtn(what, onPick, extra = {}) { return el('button', { type: 'button', className: 'btn-line btn-sm-cc cv-pick', 'data-cv-pick': '', title: t('cv.pick.title', { what }), 'aria-label': t('cv.pick.title', { what }), onclick: () => armPick(what, onPick), ...extra }, el('i', { className: 'bi bi-crosshair', 'aria-hidden': 'true' })); }
 
   function click(w, s, d = {}) {
+    const tz = ST.typedPoint && Number.isFinite(ST.typedZ) ? ST.typedZ : null;   // 0.15 FX.1073: Civil input's typed elevation, for this one point
     if (ST.mounts.job) {   // 0.12 SW.4: a job that drives the plan takes the click (Alt = no snap, as for a Pick)
       const j = ST.mounts.job, h = d.alt ? null : snapHere(s);
       try { j.click(h ? { x: h.x, y: h.y } : { x: w.x, y: w.y }, d); } catch { /* the add-on's job is its own */ }
@@ -60,11 +61,11 @@ export function mountPick(ctx) {
     if (ST.pickJob) {   // 0.9 WB.15
       const j = ST.pickJob, h = d.alt ? null : snapHere(s);
       endPick();
-      j.cb(h ? { x: h.x, y: h.y, z: h.z, kind: h.kind, label: h.label, raw: { x: w.x, y: w.y } } : { x: w.x, y: w.y, raw: { x: w.x, y: w.y } });   // FX.801: kind + label say what was snapped (a Pick for an elevation tells where it came from)
+      j.cb(h ? { x: h.x, y: h.y, z: h.z, kind: h.kind, label: h.label, raw: { x: w.x, y: w.y } } : tz !== null ? { x: w.x, y: w.y, z: tz, kind: 'typed', raw: { x: w.x, y: w.y } } : { x: w.x, y: w.y, raw: { x: w.x, y: w.y } });   // FX.801: kind + label say what was snapped (a Pick for an elevation tells where it came from)
       return;
     }
     if (ST.tool === 'design-point' && ctx.dpUi.ownsTool(ST.tool)) {   // 0.12 CV.7: a design point at the snap (Alt = none), its elevation from the snap, typed, or the ground
-      ctx.dpUi.click(d.alt ? null : snapHere(s), w);
+      ctx.dpUi.click(d.alt ? null : snapHere(s), tz !== null ? { x: w.x, y: w.y, z: tz } : w);
       view.invalidateScene(); view.invalidate();
       return;
     }
@@ -77,6 +78,7 @@ export function mountPick(ctx) {
     }
     let snapZ = null;   // 0.10.1 #1970: a snap on a feature line or a pad edge knows its elevation there (the Feature line tool takes it)
     if (!d.alt && snapsTool(ST.tool)) { const h = snapHere(s); if (h) { w = { x: h.x, y: h.y }; if (h.kind !== 'point' && Number.isFinite(h.z)) snapZ = h.z; } }   // 0.9 WB.10
+    if (tz !== null) snapZ = tz;   // a typed elevation is used exactly, like the typed place
     if (ctx.sfUi.ownsTool(ST.tool) && ctx.sfUi.click(ST.tool, w, s, d)) { view.invalidateScene(); view.invalidate(); return; }   // 0.13.1 s-2582: the Edit surface tools
     if (ctx.lsUi.ownsTool(ST.tool) && ctx.lsUi.click(ST.tool, w, s)) { view.invalidateScene(); view.invalidate(); return; }   // 0.7 LD: Plant places at once
     if (ctx.wmUi.ownsTool(ST.tool) && ctx.wmUi.click(ST.tool, w)) { view.invalidateScene(); view.invalidate(); return; }   // 0.8 LC.16: a node places at once; a link takes two clicks
@@ -101,7 +103,7 @@ export function mountPick(ctx) {
       refresh();
       return;
     }
-    if (ctx.dwUi.ownsTool(ST.tool)) { ctx.dwUi.click(ST.tool, w, s, snapZ); view.invalidateScene(); view.invalidate(); return; }   // 0.14 FX.958: the Drawing tab's tools (snapped place; Alt = free)
+    if (ctx.dwUi.ownsTool(ST.tool)) { ctx.dwUi.click(ST.tool, w, s, snapZ, tz); view.invalidateScene(); view.invalidate(); return; }   // 0.14 FX.958: the Drawing tab's tools (snapped place; Alt = free)
     if (ST.tool === 'feature') {   // 0.4 V14: a survey point's place and elevation, else the ground's (finish); the first vertex closes
       const p = nearestPoint(s, 10, true), at = p ? { x: p.x, y: p.y } : { x: w.x, y: w.y };
       if (ST.flRPick) { ctx.flUi.radiusPoint(at); return; }   // 0.12 SU.2168: a point the curve at the PI before the last one passes through (its radius)
@@ -110,6 +112,7 @@ export function mountPick(ctx) {
       bendTo(at);
       ST.draft.push(p ? { x: p.x, y: p.y, z: p.z, n: p.n } : snapZ !== null ? { x: w.x, y: w.y, z: snapZ } : { x: w.x, y: w.y });
       if (ST.flArc) ST.draft[ST.draft.length - 1].r = ctx.flUi.curveRadius();   // 0.12 SU.2168: with the curve mode on this vertex is a PI: a tangent curve of the current radius (once it has a line on both sides)
+      if (tz !== null) say(t('ci.click.z', { n: ST.draft.length, z: fixed(tz, 3) })); else
       say(ST.flArc ? t('fl.curve.click', { n: ST.draft.length, r: fixed(ctx.flUi.curveRadius(), 2) }) : p ? t('fl.click.point', { n: p.n, z: fixed(p.z, 2) }) : snapZ !== null ? t('fl.click.snapz', { n: ST.draft.length, z: fixed(snapZ, 2) }) : t('fl.click.ground', { n: ST.draft.length }));
       view.invalidate();
       return;
@@ -125,6 +128,7 @@ export function mountPick(ctx) {
     }
     if (ST.tool === 'breakline') {
       const p = nearestPoint(s, 14, true);
+      if (!p && tz !== null) { ST.draft.push({ x: w.x, y: w.y, z: tz }); say(t('ci.click.z', { n: ST.draft.length, z: fixed(tz, 3) })); return; }   // 0.15 FX.1073: a typed place and elevation is a vertex of its own
       if (!p) { say(t('cv.bl.click.need')); return; }
       if (ST.draft.length && ST.draft[ST.draft.length - 1].n === p.n) return;
       ST.draft.push({ x: p.x, y: p.y, z: p.z, n: p.n });
@@ -144,9 +148,10 @@ export function mountPick(ctx) {
     } else if (ST.tool === 'pipe') {
       const st = structAt(s);
       if (ST.draft.length && st && ST.draft[ST.draft.length - 1].sid === st.id) return;
-      ST.draft.push(st ? { x: st.x, y: st.y, sid: st.id } : { x: w.x, y: w.y });
+      ST.draft.push(st ? { x: st.x, y: st.y, sid: st.id } : tz !== null ? { x: w.x, y: w.y, z: tz } : { x: w.x, y: w.y });   // z: the new structure's rim
       say(st ? t('cv.pp.joined', { name: st.name }) : t('cv.pp.placed'));
     } else {
+      if (ST.typedPoint) { ST.draft.push(tz !== null && ST.tool === 'pad' ? { x: w.x, y: w.y, z: tz } : { x: w.x, y: w.y }); view.invalidate(); return; }   // a typed point is never dropped as "too close to the last": pad keeps its elevation
       if (ST.draft.length && Math.hypot(view.toScreen(ST.draft[ST.draft.length - 1].x, ST.draft[ST.draft.length - 1].y).x - s.x, view.toScreen(ST.draft[ST.draft.length - 1].x, ST.draft[ST.draft.length - 1].y).y - s.y) < 3) return;
       ST.draft.push({ x: w.x, y: w.y });
     }

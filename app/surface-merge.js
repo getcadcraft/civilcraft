@@ -58,6 +58,25 @@ export function cleanAreaGrid(g) {
   return out;
 }
 
+/** 0.15 FX.1070 (untrusted): one clip boundary. `loose` = a draft or a pending copy: the shape may be missing (not chosen yet). null = not a clip. */
+export function cleanClipLoose(c, loose = true) {
+  if (!c || typeof c !== 'object' || !/^cl\d+$/.test(String(c.id))) return null;
+  const shape = c.shape && ['feature', 'parcel', 'pad', 'group'].includes(c.shape.kind) && okId(c.shape.id) ? { kind: c.shape.kind, id: c.shape.id } : null;
+  if (!shape && !loose) return null;
+  const targets = Array.isArray(c.targets) ? [...new Set(c.targets.filter(okId))].slice(0, 200) : null;
+  const grid = cleanAreaGrid(c.grid);
+  return { id: c.id, name: String(c.name ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80) || c.id, ...(shape ? { shape } : {}), mode: c.mode === 'in' ? 'in' : c.mode === 'ground' ? 'ground' : 'out', targets: targets && targets.length ? targets : null, ...(grid ? { grid } : {}) };
+}
+/** 0.15 FX.1070 (untrusted): the clip boundaries that are not applied yet (the file's own key, never read by an older build). */
+export function cleanMergeDrafts(list, taken = []) {
+  const seen = new Set(taken), out = [];
+  for (const c of Array.isArray(list) ? list.slice(0, MAX_CLIPS) : []) {
+    const k = cleanClipLoose(c, true);
+    if (!k || seen.has(k.id)) continue;
+    seen.add(k.id); out.push({ ...k, draft: true });
+  }
+  return out;
+}
 export function cleanMerge(obj) {
   if (!obj || typeof obj !== 'object') return null;
   const order = {};
@@ -65,11 +84,11 @@ export function cleanMerge(obj) {
   const clips = [];
   const seen = new Set();
   for (const c of Array.isArray(obj.clips) ? obj.clips.slice(0, MAX_CLIPS) : []) {
-    if (!c || typeof c !== 'object' || !/^cl\d+$/.test(String(c.id)) || seen.has(c.id)) continue;
-    if (!c.shape || !['feature', 'parcel', 'pad', 'group'].includes(c.shape.kind) || !okId(c.shape.id)) continue;
-    seen.add(c.id);
-    const targets = Array.isArray(c.targets) ? [...new Set(c.targets.filter(okId))].slice(0, 200) : null;
-    clips.push({ id: c.id, name: String(c.name ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80) || c.id, shape: { kind: c.shape.kind, id: c.shape.id }, mode: c.mode === 'in' ? 'in' : c.mode === 'ground' ? 'ground' : 'out', targets: targets && targets.length ? targets : null, ...(cleanAreaGrid(c.grid) ? { grid: cleanAreaGrid(c.grid) } : {}) });
+    const k = cleanClipLoose(c, false);
+    if (!k || seen.has(k.id)) continue;
+    seen.add(k.id);
+    if (c.pend) { const q = cleanClipLoose({ ...c.pend, id: k.id }, true); if (q) { delete q.id; k.pend = q; } }   // 0.15 FX.1070: pending changes
+    clips.push(k);
   }
   return Object.keys(order).length || clips.length ? { order, clips } : null;
 }

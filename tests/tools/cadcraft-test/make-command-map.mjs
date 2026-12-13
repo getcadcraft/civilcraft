@@ -34,8 +34,8 @@ if (!C.lookup('STEELMEMBER')) STD.installStandard(C.commandRegistry.add, C.comma
 const API = await import(pathToFileURL(APP + 'addons/cadcraft-api.js').href);
 API.installFileCommands({ registry: { importers: new Map(), exporters: new Map() } });
 
-/** Commands that exist only for a while, so the map leaves them out: LIVEHOLD is added while a Studio Live session is open (live.js). */
-const WHILE_ONLY = new Set(['LIVEHOLD']);
+/** Commands that exist only for a while, so the map leaves them out: LIVEHOLD and LIVEWHO are added while a Studio Live session is open (live.js). */
+const WHILE_ONLY = new Set(['LIVEHOLD', 'LIVEWHO']);
 
 /** Command names written literally in the app's code (def('NAME', … / commandRegistry.add('NAME', …)) that the registry here lacks. */
 export function unregistered() {

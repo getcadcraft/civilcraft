@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file — parse-failure diagnostics of a file-format reader: technical English that names the format's own fields and limits (0.14 fixup 2026-12-12, flagged for the owner) */
 /**
  * read-3ds.js — 3D Studio .3ds (CVT.3). From the published chunk layout (the 3DS file format notes: a chunk is u16 id + u32 length
  * including its 6-byte header; 0x4D4D main → 0x3D3D editor → 0x4000 named object → 0x4100 triangle mesh → 0x4110 vertices,

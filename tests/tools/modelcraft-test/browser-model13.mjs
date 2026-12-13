@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-model13.mjs: the 0.13 ModelCraft rows of session model-13 in the real page (https://getcadcraft.com/lab/modelcraft, headless Chromium, rule 49).
  *   node tools/modelcraft-test/browser-model13.mjs [--only 433,434,...] [--out <dir>] [--state <file>]

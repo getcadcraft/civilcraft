@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-notes-1203.mjs — FX.776 (s-2407 test notes) in headless Chromium at https://getcadcraft.com/lab/civilcraft (minted test admin, tag cvnt).
  * Run as root:   flock /var/lock/cmp-browser.lock timeout 290 node tools/civilcraft-test/browser-notes-1203.mjs [rename|layout|filters|slope|clip ...]

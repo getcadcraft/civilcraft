@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-paste-own-fx764.mjs — FX.764 / FX.765: Ctrl+V after a copy in CadCraft pastes the OBJECTS (following the pointer until placed),
  * not the picture Copy also puts on the system clipboard; a picture from another program still pastes as a picture.

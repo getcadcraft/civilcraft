@@ -13,7 +13,8 @@
  * tools/modelcraft-test/m3d-files.json (bin/test-cadcraft-3d.mjs checks the copy against it). After copying, the
  * kernel's words are brought over with m3d-keys.mjs. --check only reports (exit 1 on any difference).
  * Only one level of folders below a build is mapped by the site (AppBuilds), so the kernel stays flat in dev/. The one exception is the
- * arcs import (OWNED_ELSEWHERE, REWRITES above): tools.js reads lib/arcs from dev/arcs/, kept by tools/arcs/sync.mjs.
+ * arcs import (OWNED_ELSEWHERE, REWRITES above): tools.js reads lib/arcs from dev/arcs/, kept by tools/arcs/sync.mjs. The other: io.js's
+ * './render/lamp-photometry.js' (0.14 MW.394) is copied flat into m3d/ as lamp-photometry.js with the import line rewritten (FLATTENED above).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,15 +25,28 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const APPS = path.join(ROOT, 'public_html/assets/apps');
 const MC = path.join(APPS, 'modelcraft/dev');
 export const ENTRY = ['vec.js', 'model.js', 'earcut.js', 'camera.js', 'infer.js', 'tools.js', 'collide.js', 'sun.js', 'units.js', 'view3d.js', 'io.js', 'xml.js', 'strokefont.js', 'viewcube.js', 'viewcube-camera.js', 'viewimage.js'];
-const NOT_OURS = new Set(['i18n.js']);
+export const NOT_OURS = new Set(['i18n.js']);
+// Files one app keeps in its m3d/ beyond the shared kernel (FX.1106 lane note 2026-12-11: a sync removed BimCraft's viewcube-three.js, which its
+// bimcraft.js and ifc-open-ui.js import, and the lab page and SuperCad's Building panel stopped loading). Copied like the kernel, not in m3d-files.json.
+export const APP_EXTRA = { bimcraft: ['viewcube-three.js'] };
 // Imports of a folder that another sync tool owns (tools/arcs/sync.mjs puts lib/arcs in <app>/dev/arcs/). In ModelCraft the kernel imports
 // './arcs/arcs.js'; from dev/m3d/ the same file is '../arcs/arcs.js' (one level deep, so the released builds' import map still holds it).
 // The copy differs from the original by exactly that import line (0.10 FX.143: this was why the tool refused to run).
 export const OWNED_ELSEWHERE = new Set(['arcs/arcs.js']);
-export const REWRITES = { 'tools.js': [["from './arcs/arcs.js'", "from '../arcs/arcs.js'"]] };
+// A kernel import of ONE file in a subfolder of modelcraft/dev (0.14 MW.394: io.js imports './render/lamp-photometry.js', a small pure module of the
+// shared renderer, kept in dev/render/ by tools/render/sync.mjs; CadCraft's dev/ has no render/). Only one level of folders below a build is mapped,
+// so m3d/ holds it FLAT under the new name and the importing line is rewritten (io.js: './render/lamp-photometry.js' -> './lamp-photometry.js').
+// FLATTENED: import path -> name in m3d/; the source stays at modelcraft/dev/<import path>. Like the arcs line, this is the tool's doing: the
+// copy differs from the original by exactly that import line (and the flat file is byte-identical to its source).
+export const FLATTENED = { 'render/lamp-photometry.js': 'lamp-photometry.js' };
+export const REWRITES = {
+  'tools.js': [["from './arcs/arcs.js'", "from '../arcs/arcs.js'"]],
+  'io.js': [["from './render/lamp-photometry.js'", "from './lamp-photometry.js'"]],
+};
+const SOURCE = Object.fromEntries(Object.entries(FLATTENED).map(([src, flat]) => [flat, src]));   // flat name -> path below modelcraft/dev
 /** What the copy of `f` must hold: ModelCraft's file with the REWRITES applied. */
 export function kernelBytes(f, from = MC) {
-  let text = fs.readFileSync(path.join(from, f), 'utf8');
+  let text = fs.readFileSync(path.join(from, SOURCE[f] || f), 'utf8');
   for (const [a, b] of REWRITES[f] || []) { if (!text.includes(a)) throw new Error(`modelcraft/dev/${f}: expected ${a}`); text = text.split(a).join(b); }
   return Buffer.from(text, 'utf8');
 }
@@ -43,13 +57,14 @@ export function kernelFiles() {
   while (todo.length) {
     const f = todo.pop();
     if (seen.has(f) || NOT_OURS.has(f)) continue;
-    const file = path.join(MC, f);
-    if (!fs.existsSync(file)) throw new Error('kernel file missing: modelcraft/dev/' + f);
+    const file = path.join(MC, SOURCE[f] || f);
+    if (!fs.existsSync(file)) throw new Error('kernel file missing: modelcraft/dev/' + (SOURCE[f] || f));
     seen.add(f);
     const src = fs.readFileSync(file, 'utf8');
     for (const m of src.matchAll(/(?:^|\n)\s*(?:import|export)\s[^;'"]*?from\s*['"]\.\/([^'"]+)['"]|(?:^|\n)\s*import\s*['"]\.\/([^'"]+)['"]/g)) {
       const dep = path.posix.normalize(m[1] || m[2]);
       if (OWNED_ELSEWHERE.has(dep)) continue;
+      if (FLATTENED[dep]) { todo.push(FLATTENED[dep]); continue; }
       if (dep.includes('/')) throw new Error(`modelcraft/dev/${f} imports ./${dep}: the kernel must stay flat (one folder level is mapped)`);
       todo.push(dep);
     }
@@ -72,8 +87,9 @@ if (isMain) {
   for (const app of apps) {
     const dir = path.join(APPS, app, 'dev/m3d');
     if (!fs.existsSync(dir)) { console.log(`${app}: no dev/m3d — skipped`); continue; }
-    const changed = files.filter((f) => !fs.existsSync(path.join(dir, f)) || !fs.readFileSync(path.join(dir, f)).equals(kernelBytes(f)));
-    const extra = fs.readdirSync(dir).filter((f) => f.endsWith('.js') && !files.includes(f) && !NOT_OURS.has(f));
+    const mine = files.concat(APP_EXTRA[app] || []);
+    const changed = mine.filter((f) => !fs.existsSync(path.join(dir, f)) || !fs.readFileSync(path.join(dir, f)).equals(kernelBytes(f)));
+    const extra = fs.readdirSync(dir).filter((f) => f.endsWith('.js') && !mine.includes(f) && !NOT_OURS.has(f));
     if (!changed.length && !extra.length) { console.log(`${app}: m3d/ in step (${files.length} files)`); continue; }
     bad++;
     console.log(`${app}: ${changed.length} to copy (${changed.join(', ')})${extra.length ? `, ${extra.length} to remove (${extra.join(', ')})` : ''}`);

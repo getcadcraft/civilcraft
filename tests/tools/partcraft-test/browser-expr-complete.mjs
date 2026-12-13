@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-expr-complete.mjs — MW.4 on the page as it ships (https://getcadcraft.com/lab/partcraft, headless Chromium, mesh kernel):
  * the name-completion list under every box that takes an expression, driven with real keys and clicks.

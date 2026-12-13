@@ -3,7 +3,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public_html/assets/apps/bimcraft/dev');
-const { cutPriority, resolveCuts, CATEGORY_PRIORITY } = await import(path.join(APP, 'section-cut-priority.js'));
+const { cutPriority, resolveCuts, resolveViewCuts, CATEGORY_PRIORITY } = await import(path.join(APP, 'section-cut-priority.js'));
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -45,6 +45,15 @@ ok(r[0].loops.length === 1 && sum(r[0]) === 300 * 3000, 'touching only: unchange
 // type value
 r = resolveCuts([{ ...wall, typeKey: 'T' }, floor], { types: { T: 990 } });
 ok(Math.abs(sum(r[0]) - 900000) < 1e-3, 'type value used');
+// view level: an element with no value of its own takes its type's (typeOf: key -> type id), then the category's
+{
+  const cuts = [{ key: 1, cls: 'IfcWall', loops: [rect(0, 0, 300, 3000)] }, { key: 2, cls: 'IfcSlab', loops: [rect(-1000, 1000, 1300, 1200)] }];
+  const area = (c) => c.loops.reduce((a, l) => a + Math.abs(l.reduce((q, p, i) => { const n = l[(i + 1) % l.length]; return q + p[0] * n[1] - n[0] * p[1]; }, 0) / 2), 0);
+  let v = resolveViewCuts(cuts, { types: { 77: 950 }, typeOf: { 1: 77 }, own: {}, cats: null });
+  ok(Math.abs(area(v[0]) - 900000) < 1e-3 && v[1].loops.length === 2, 'type value (via typeOf) makes the wall whole');
+  v = resolveViewCuts(cuts, { types: { 77: 950 }, typeOf: { 1: 77 }, own: { 1: 100 }, cats: null });
+  ok(Math.abs(area(v[1]) - 2300 * 200) < 1e-3, 'own value wins over the type value');
+}
 // non-convex stronger loop is left alone
 const L = [[0, 0], [100, 0], [100, 100], [50, 100], [50, 50], [0, 50]];
 r = resolveCuts([{ element: 'a', category: 'column', loops: [L] }, { element: 'b', category: 'wall', loops: [rect(0, 0, 100, 100)] }]);

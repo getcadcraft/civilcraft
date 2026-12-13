@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-modify-ribbon-1201.mjs — the docked ribbon's Modify tab in the lab (0.12.2 FX.716): every button that has a tool is live (not
  * greyed "Not built in BimCraft yet."), and Rotate, Mirror and Array start their tools. Run under flock /var/lock/cmp-browser.lock.

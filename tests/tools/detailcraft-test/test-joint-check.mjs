@@ -138,5 +138,16 @@ if (process.argv.includes('--show')) for (const r of rows) console.log(r.conn, r
   }
 }
 
+// ---- FX.1101: the bolt class shown in Properties is never an empty box: own class, else the project's 8.8 under EN, else '' (said as "not set")
+{
+  const st = starterState();
+  ok(J.effectiveBoltClass(st, { boltClass: '10.9' }) === '10.9', 'FX.1101: own bolt class wins');
+  ok(J.effectiveBoltClass(st, { boltClass: '' }) === '', 'FX.1101: no EN design code and no class = none');
+  const en = { ...st, analysis: { ...(st.analysis || {}), design: { code: 'en', grade: 'S355' } } };
+  ok(J.effectiveBoltClass(en, { boltClass: '' }) === '8.8', 'FX.1101: EN design code = project default 8.8 (' + J.effectiveBoltClass(en, {}) + ')');
+  const L = JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8'));
+  ok(L['conn.param.bolt-class-project'].includes('{cls}') && L['conn.param.bolt-class-none'], 'FX.1101: the two words exist');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

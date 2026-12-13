@@ -30,7 +30,7 @@ $__tools = [
         ['new', 'file-earmark-plus', Lang::t('ui.tb.new'), Lang::t('ui.tb.new.title')],
         ['open', 'folder2-open', Lang::t('ui.tb.open'), Lang::t('ui.tb.open.title')],
         ['save', 'save', Lang::t('ui.tb.save'), Lang::t('ui.tb.save.title.native')],   // DC.130: new key (the old text names .civilcraft.json)
-        ['save-older', 'clock-history', Lang::t('ui.tb.save-older'), Lang::t('ui.tb.save-older.title')],
+        ['save-as', 'save2', Lang::t('ui.tb.save-as'), Lang::t('ui.tb.save-as.title')],   // owner 2026-12-12: Save as… lists every format (it replaces the one Save for 0.10 button; that copy is one of its choices)
         ['close', 'x-square', Lang::t('ui.tb.close'), Lang::t('ui.tb.close.title')],   // 0.12 FX.666 (m-1711)   // 0.11 DC.27: a copy for 0.10 and older (Save writes the large ids)
     ],
     'Export' => [   // i18n-ignore: the group's key (also its aria-label and data-group-menu); the visible name is ui.tb.group.*
@@ -79,12 +79,20 @@ $__more = [
         ['dw-line', Lang::t('dw.cmd.line'), Lang::t('dw.tip.line'), '', 'menuitemcheckbox'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
         ['dw-polyline', Lang::t('dw.cmd.polyline'), Lang::t('dw.tip.polyline'), '', 'menuitemcheckbox'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
         ['dw-arc', Lang::t('dw.cmd.arc'), Lang::t('dw.tip.arc'), '', 'menuitemcheckbox'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
+        ['dw-tarc', Lang::t('dw.cmd.tarc'), Lang::t('dw.tip.tarc'), '', 'menuitemcheckbox'],   // 0.15 FX.1075: the tangent arc (drawing-ui.js)
+        ['dw-arcser', Lang::t('dw.cmd.arcser'), Lang::t('dw.tip.arcser'), '', 'menuitemcheckbox'],   // s-2678 (12-12): another way to draw an arc (drawing-ui.js)
+        ['dw-arccse', Lang::t('dw.cmd.arccse'), Lang::t('dw.tip.arccse'), '', 'menuitemcheckbox'],   // s-2678 (12-12): another way to draw an arc (drawing-ui.js)
+        ['dw-conic', Lang::t('dw.cmd.conic'), Lang::t('dw.tip.conic'), '', 'menuitemcheckbox'],   // s-2678 (12-12): another way to draw an arc (drawing-ui.js)
         ['dw-circle', Lang::t('dw.cmd.circle'), Lang::t('dw.tip.circle'), '', 'menuitemcheckbox'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
+        ['dw-circled', Lang::t('dw.cmd.circled'), Lang::t('dw.tip.circled'), '', 'menuitemcheckbox'],   // s-2678 (12-12): another way to draw a circle (drawing-ui.js)
+        ['dw-circle2', Lang::t('dw.cmd.circle2'), Lang::t('dw.tip.circle2'), '', 'menuitemcheckbox'],   // s-2678 (12-12): another way to draw a circle (drawing-ui.js)
+        ['dw-circle3', Lang::t('dw.cmd.circle3'), Lang::t('dw.tip.circle3'), '', 'menuitemcheckbox'],   // s-2678 (12-12): another way to draw a circle (drawing-ui.js)
         ['dw-rect', Lang::t('dw.cmd.rect'), Lang::t('dw.tip.rect'), '', 'menuitemcheckbox'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
         ['dw-move', Lang::t('dw.cmd.move'), Lang::t('dw.tip.move'), '', 'menuitem'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
         ['dw-copy', Lang::t('dw.cmd.copy'), Lang::t('dw.tip.copy'), '', 'menuitem'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
         ['dw-rotate', Lang::t('dw.cmd.rotate'), Lang::t('dw.tip.rotate'), '', 'menuitem'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
         ['dw-offset', Lang::t('dw.cmd.offset'), Lang::t('dw.tip.offset'), '', 'menuitem'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
+        ['dw-fillet', Lang::t('dw.cmd.fillet'), Lang::t('dw.tip.fillet'), '', 'menuitem'],   // 0.15 FX.1075: the arc between two elements (drawing-ui.js)
         ['dw-tofeature', Lang::t('dw.cmd.tofeature'), Lang::t('dw.tip.tofeature'), '', 'menuitem'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
         ['dw-topad', Lang::t('dw.cmd.topad'), Lang::t('dw.tip.topad'), '', 'menuitem'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
         ['dw-toparcel', Lang::t('dw.cmd.toparcel'), Lang::t('dw.tip.toparcel'), '', 'menuitem'],   // 0.14 FX.958: the Drawing tab (drawing-ui.js)
@@ -113,7 +121,9 @@ $__more = [
         ['feature-groups', Lang::t('fg.tb'), Lang::t('fg.tb.title'), '', 'menuitem'],   // 0.13 FX.777: feature groups (feature-groups-ui.js)
         ['corridors', Lang::t('co.tb'), Lang::t('co.tb.title'), '', 'menuitem'],   // 0.13 FX.780: corridors as objects (corridors-ui.js)
         ['surface-volume', Lang::t('sv.tb'), Lang::t('sv.tb.title'), '', 'menuitem'],   // MW.284: Volumes, Between two surfaces (surface-volume-ui.js)
-        ['edit-boundary', Lang::t('sb.tb'), Lang::t('sb.tb.title'), '', 'menuitem'],   // 0.13.1 s-2582: select the surface boundary: move, add and take out corners (surface-edit-ui.js)
+        ['edit-boundary', Lang::t('sb.tb'), Lang::t('sb.tb.title'), '', 'menuitem'],
+        ['remove-boundary', Lang::t('sb.cmd.rm'), Lang::t('sb.cmd.rm.title'), '', 'menuitem'],   // 0.15 FX.1072: take the boundary off the surface (surface-edit-ui.js)
+        ['extract-boundary', Lang::t('sb.cmd.ex'), Lang::t('sb.cmd.ex.title'), '', 'menuitem'],   // 0.15 FX.1072: make a boundary from the surface's outer edge   // 0.13.1 s-2582: select the surface boundary: move, add and take out corners (surface-edit-ui.js)
         ['sf-tri', Lang::t('se.tb.tri'), Lang::t('se.tb.tri.title'), '', 'menuitemcheckbox'],   // 0.13.1 s-2582: Edit surface tools (surface-edit-ui.js)
         ['sf-add', Lang::t('se.tb.add'), Lang::t('se.tb.add.title'), '', 'menuitemcheckbox'],
         ['sf-rm', Lang::t('se.tb.rm'), Lang::t('se.tb.rm.title'), '', 'menuitemcheckbox'],
@@ -121,7 +131,7 @@ $__more = [
         ['sf-line', Lang::t('se.tb.line'), Lang::t('se.tb.line.title'), '', 'menuitemcheckbox'],
         ['sf-unedit', Lang::t('se.tb.unedit'), Lang::t('se.tb.unedit.title'), '', 'menuitemcheckbox'],
         ['sf-reset', Lang::t('se.tb.reset'), Lang::t('se.tb.reset.title'), '', 'menuitem'],
-        ['station-offset', Lang::t('so.tb'), Lang::t('so.tb.title'), '', 'menuitemcheckbox'],   // 0.13.1 s-2578: Station and offset input (station-offset-ui.js)
+        ['station-offset', Lang::t('ci.tb'), Lang::t('ci.tb.title'), '', 'menuitemcheckbox'],   // 0.13.1 s-2578: Station and offset input (station-offset-ui.js)
         ['offset-alignment', Lang::t('oa.tb'), Lang::t('oa.tb.title'), '', 'menuitem'],   // 0.13 WB.11: offset alignments (offset-alignment-ui.js)
         ['alignment-from-line', Lang::t('alfl.tb'), Lang::t('alfl.tb.title'), '', 'menuitem'],   // MW.172: an alignment from a feature line or a layer's line (alignment-from-line-ui.js)
         ['surface-merge', Lang::t('mg.tb'), Lang::t('mg.tb.title'), '', 'menuitem'],   // 0.12 #2167: merge order and clip boundaries (merge-ui.js)
@@ -158,6 +168,9 @@ $__more = [
         ['label-soe', Lang::t('mt.cmd.label-soe'), Lang::t('mt.cmd.label-soe.title'), '', 'menuitem'],
         ['label-point', Lang::t('mt.cmd.label-point'), Lang::t('mt.cmd.label-point.title'), '', 'menuitem'],
         ['label-slope', Lang::t('mt.cmd.label-slope'), Lang::t('mt.cmd.label-slope.title'), '', 'menuitem'],
+        ['label-bearing', Lang::t('mt.cmd.label-bearing'), Lang::t('mt.cmd.label-bearing.title'), '', 'menuitem'],   // 0.15 s-2732: bearing / azimuth labels on lines (measure-tools-ui.js)
+        ['inverse', Lang::t('sy.cmd.inverse'), Lang::t('sy.cmd.inverse.title'), '', 'menuitemcheckbox'],   // 0.15 s-2732: the inverse between two points (survey-tools-ui.js)
+        ['best-fit', Lang::t('sy.cmd.best-fit'), Lang::t('sy.cmd.best-fit.title'), '', 'menuitemcheckbox'],   // 0.15 s-2732: best fit of points to a line or a curve (survey-tools-ui.js)
         ['labels', Lang::t('mt.cmd.labels'), Lang::t('mt.cmd.labels.title'), '', 'menuitem'],
     ],
 ];
@@ -268,6 +281,7 @@ $__more = [
         <div class="cv-row"><input type="number" id="cv-gridacc" class="cv-input" min="0" max="100" step="any" data-grid-acc></div>
       </div>
       <p class="cv-note"><?= Lang::e('ui.grid.note') ?></p>
+      <div data-surface-apply></div>
       <div class="cv-links" data-surface-actions></div>
       <div class="cv-mt" data-xsurfaces hidden></div>
     </section>
@@ -455,6 +469,27 @@ $__more = [
       <div class="cv-dlg-foot">
         <button type="button" class="btn-line btn-sm-cc" data-close><?= Lang::e('ui.cancel') ?></button>
         <button type="button" class="btn-plot btn-sm-cc" data-imp-ok><?= Lang::e('ui.imp.ok') ?></button>
+      </div>
+    </form>
+  </dialog>
+
+  <?php /* owner 2026-12-12: Save as…: one place to choose the format; each choice runs the command that format already had */ ?>
+  <dialog class="cv-dialog" data-saveas aria-labelledby="cv-saveas-h">
+    <form method="dialog" class="cv-dlg">
+      <div class="cv-dlg-head">
+        <h2 class="cv-h" id="cv-saveas-h"><?= Lang::e('ui.saveas.h2') ?></h2>
+        <button type="button" class="cv-x" data-close aria-label="<?= Lang::e('ui.close') ?>"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+      </div>
+      <div class="cv-dlg-body">
+        <p class="cv-note"><?= Lang::e('ui.saveas.note') ?></p>
+        <ul class="cv-saveas" style="list-style:none;margin:0;padding:0;display:grid;gap:.375rem">
+          <?php foreach ([['save', 'save', 'native'], ['save-older', 'clock-history', 'older'], ['landxml', 'filetype-xml', 'landxml'], ['dwg', 'file-earmark-ruled', 'dwg'], ['pdf', 'printer', 'pdf'], ['ifc', 'boxes', 'ifc']] as [$__c, $__i, $__k]) { ?>
+          <li><button type="button" class="btn-line btn-sm-cc" style="width:100%;text-align:left" data-cmd="<?= $__c ?>" data-saveas-opt><i class="bi bi-<?= $__i ?>" aria-hidden="true"></i> <strong><?= Lang::e('ui.saveas.' . $__k) ?></strong> <span class="cv-note"><?= Lang::e('ui.saveas.' . $__k . '.d') ?></span></button></li>
+          <?php } ?>
+        </ul>
+      </div>
+      <div class="cv-dlg-foot">
+        <button type="button" class="btn-line btn-sm-cc" data-close><?= Lang::e('ui.cancel') ?></button>
       </div>
     </form>
   </dialog>

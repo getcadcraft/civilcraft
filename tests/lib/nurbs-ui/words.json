@@ -690,9 +690,9 @@
     "Esquina (mm)"
   ],
   "nurbs.ui.opt.size": [
-    "Size (mm)",
-    "Option: width, depth, height.",
-    "Tamaño (mm)"
+    "Size",
+    "Fillet option: how the size of the round is given: one radius, radii at places along the edge, or a constant width.",
+    "Tamaño"
   ],
   "nurbs.ui.opt.base": [
     "Base center (mm)",
@@ -1033,11 +1033,6 @@
     "reaching {d1} mm on the first face and {d2} mm on the second",
     "Part of the fillet section line.",
     null
-  ],
-  "nurbs.ui.opt.size": [
-    "Size",
-    "Fillet option: how the size of the round is given: one radius, radii at places along the edge, or a constant width.",
-    "Tamaño"
   ],
   "nurbs.ui.opt.size.radius": [
     "Radius",
@@ -1594,11 +1589,274 @@
     "Status line after Wrap back.",
     "Se envolvieron {n} curva(s) sobre la superficie; la mayor distancia a ella es {mm} mm."
   ],
-  "nurbs.ui.opt.continuity_b": ["Continuity at the second end", "Option: Blend curve, G0 to G4 for the second end.", "Continuidad en el segundo extremo"],
-  "nurbs.ui.opt.continuity.same": ["Same as the first end", "Choice in the second end's continuity list.", "Igual que el primer extremo"],
-  "nurbs.ui.blend.first": ["First end:", "Blend curve report.", "Primer extremo:"],
-  "nurbs.ui.blend.second": ["Second end:", "Blend curve report.", "Segundo extremo:"],
-  "nurbs.ui.blend.end": ["reached {got} (gap {gap} mm, tangent angle {angle}°, curvature difference {dk}).", "Blend curve report for one end; the numbers are measured.", "alcanzó {got} (separación {gap} mm, ángulo de tangente {angle}°, diferencia de curvatura {dk})."],
-  "nurbs.ui.blend.rates": ["Change of curvature along the arc, first {r1}, second {r2}.", "Blend curve report for G3 and G4, measured.", "Cambio de curvatura a lo largo del arco, primero {r1}, segundo {r2}."],
-  "nurbs.ui.blend.clamped": ["With G3 or G4 the bulge is held between {lo} and {hi}, because a high degree curve wiggles when it reaches far.", "Blend curve note when G3 or G4 was asked.", "Con G3 o G4 el abombado se mantiene entre {lo} y {hi}, porque una curva de grado alto ondula si se estira mucho."]
+  "nurbs.ui.opt.continuity_b": [
+    "Continuity at the second end",
+    "Option: Blend curve, G0 to G4 for the second end.",
+    "Continuidad en el segundo extremo"
+  ],
+  "nurbs.ui.opt.continuity.same": [
+    "Same as the first end",
+    "Choice in the second end's continuity list.",
+    "Igual que el primer extremo"
+  ],
+  "nurbs.ui.blend.first": [
+    "First end:",
+    "Blend curve report.",
+    "Primer extremo:"
+  ],
+  "nurbs.ui.blend.second": [
+    "Second end:",
+    "Blend curve report.",
+    "Segundo extremo:"
+  ],
+  "nurbs.ui.blend.end": [
+    "reached {got} (gap {gap} mm, tangent angle {angle}°, curvature difference {dk}).",
+    "Blend curve report for one end; the numbers are measured.",
+    "alcanzó {got} (separación {gap} mm, ángulo de tangente {angle}°, diferencia de curvatura {dk})."
+  ],
+  "nurbs.ui.blend.rates": [
+    "Change of curvature along the arc, first {r1}, second {r2}.",
+    "Blend curve report for G3 and G4, measured.",
+    "Cambio de curvatura a lo largo del arco, primero {r1}, segundo {r2}."
+  ],
+  "nurbs.ui.blend.clamped": [
+    "With G3 or G4 the bulge is held between {lo} and {hi}, because a high degree curve wiggles when it reaches far.",
+    "Blend curve note when G3 or G4 was asked.",
+    "Con G3 o G4 el abombado se mantiene entre {lo} y {hi}, porque una curva de grado alto ondula si se estira mucho."
+  ],
+  "nurbs.ui.opt.continuity1": [
+    "Edge 1 (first curve)",
+    "Option label: Patch, the continuity asked on the edge made by the first picked curve.",
+    "Borde 1 (primera curva)"
+  ],
+  "nurbs.ui.opt.continuity2": [
+    "Edge 2 (second curve)",
+    "Option label: Patch, the continuity asked on the edge made by the second picked curve.",
+    "Borde 2 (segunda curva)"
+  ],
+  "nurbs.ui.opt.continuity3": [
+    "Edge 3 (third curve)",
+    "Option label: Patch, the continuity asked on the edge made by the third picked curve.",
+    "Borde 3 (tercera curva)"
+  ],
+  "nurbs.ui.opt.continuity4": [
+    "Edge 4 (fourth curve)",
+    "Option label: Patch, the continuity asked on the edge made by the fourth picked curve.",
+    "Borde 4 (cuarta curva)"
+  ],
+  "nurbs.ui.opt.continuity.G0": [
+    "Position",
+    "Choice in Patch: the edge only meets its neighbour (G0).",
+    "Posición"
+  ],
+  "nurbs.ui.opt.continuity.G1": [
+    "Tangent",
+    "Choice in Patch: the patch leaves the neighbour in the same direction (G1).",
+    "Tangente"
+  ],
+  "nurbs.ui.opt.continuity.G2": [
+    "Curvature",
+    "Choice in Patch: the patch also bends like the neighbour (G2).",
+    "Curvatura"
+  ],
+  "nurbs.ui.patch.edge": [
+    "Edge {n}, asked {want}: reached {got} (gap {gap} mm, tangent angle {angle}°, curvature difference {dk}).",
+    "Patch report for one edge with a neighbour; the numbers are measured.",
+    "Borde {n}, pedido {want}: alcanzó {got} (separación {gap} mm, ángulo de tangente {angle}°, diferencia de curvatura {dk})."
+  ],
+  "nurbs.ui.patch.none": [
+    "Edge {n}, asked {want}: no surface found along it, so it stays Position.",
+    "Patch report: an edge asked above Position had no neighbouring surface.",
+    "Borde {n}, pedido {want}: no hay ninguna superficie a lo largo, se queda en Posición."
+  ],
+  "nurbs.ui.patch.g0": [
+    "Edge {n}: Position.",
+    "Patch report for an edge left at Position.",
+    "Borde {n}: Posición."
+  ],
+  "nurbs.ui.patch.short": [
+    "Less than asked.",
+    "Patch report: the edge reached less than was asked.",
+    "Menos de lo pedido."
+  ],
+  "nurbs.ui.net.title": [
+    "Control net",
+    "Heading of the card that shows a surface's control points.",
+    "Red de control"
+  ],
+  "nurbs.ui.net.show": [
+    "Show the net of this surface",
+    "Tick box: draw the control points and the lines between them over the surface.",
+    "Mostrar la red de esta superficie"
+  ],
+  "nurbs.ui.net.all": [
+    "Show all",
+    "Tick box: draw the control net of every surface.",
+    "Mostrar todas"
+  ],
+  "nurbs.ui.net.surface": [
+    "Surface",
+    "Label of the list that picks the surface for the control net card.",
+    "Superficie"
+  ],
+  "nurbs.ui.net.numbers": [
+    "{name}: degree {du} × {dv}, {nu} × {nv} control points ({n} in all).",
+    "The numbers of one surface's net: degree along u and v, point counts along u and v, total.",
+    "{name}: grado {du} × {dv}, {nu} × {nv} puntos de control ({n} en total)."
+  ],
+  "nurbs.ui.net.knots": [
+    "Knots along u: {ku}. Knots along v: {kv}.",
+    "The knot vectors of a surface, as numbers separated by spaces.",
+    "Nudos en u: {ku}. Nudos en v: {kv}."
+  ],
+  "nurbs.ui.net.untrimmed": [
+    "The net is that of the whole untrimmed surface, also where a trim cuts it away.",
+    "Note under the numbers of a trimmed surface.",
+    "La red es la de toda la superficie sin recortar, también donde un recorte la quita."
+  ],
+  "nurbs.ui.net.tol": [
+    "Tolerance (mm)",
+    "Field: how close counts as the same point, and how little change lets a knot go.",
+    "Tolerancia (mm)"
+  ],
+  "nurbs.ui.net.check": [
+    "Check control net",
+    "Button: look for doubled points, kinks and spare knots.",
+    "Revisar red de control"
+  ],
+  "nurbs.ui.net.remove": [
+    "Remove spare knots",
+    "Button: take out the knots that change the surface by less than the tolerance (one undo step).",
+    "Quitar nudos sobrantes"
+  ],
+  "nurbs.ui.net.csv": [
+    "Save as CSV",
+    "Button: save the control points as a table file.",
+    "Guardar como CSV"
+  ],
+  "nurbs.ui.net.saved": [
+    "Saved {n} control points (row, column, weight, x, y, z).",
+    "Status line after saving the table.",
+    "Se guardaron {n} puntos de control (fila, columna, peso, x, y, z)."
+  ],
+  "nurbs.ui.net.summary": [
+    "Check within {tol} mm: {d} doubled points, {c} kinked rows, {k} spare knots.",
+    "Result line of the control net check.",
+    "Revisión a {tol} mm: {d} puntos dobles, {c} filas con pliegue, {k} nudos sobrantes."
+  ],
+  "nurbs.ui.net.poles": [
+    "{n} row or column of the net is a single point (a pole): that is not counted as a fault.",
+    "Note: a collapsed edge that is meant to end in a point.",
+    "{n} fila o columna de la red es un solo punto (un polo): no se cuenta como falla."
+  ],
+  "nurbs.ui.net.doubled": [
+    "Doubled points",
+    "Heading of the list of control points lying on top of each other.",
+    "Puntos dobles"
+  ],
+  "nurbs.ui.net.doubled_line": [
+    "Points {a} and {b} are {mm} mm apart",
+    "One doubled pair; a and b are row,column of the two points.",
+    "Los puntos {a} y {b} están a {mm} mm"
+  ],
+  "nurbs.ui.net.creases": [
+    "Uneven creases",
+    "Heading of the list of rows of the net that kink much more than the rest.",
+    "Pliegues desiguales"
+  ],
+  "nurbs.ui.net.crease_line": [
+    "{dir} {n}: turns {deg}°",
+    "One kinked row of the net; dir = Row or Column, n its number, deg the turning angle.",
+    "{dir} {n}: gira {deg}°"
+  ],
+  "nurbs.ui.net.spare": [
+    "Spare knots",
+    "Heading of the list of knots that can be removed.",
+    "Nudos sobrantes"
+  ],
+  "nurbs.ui.net.spare_line": [
+    "Along {dir}, at {at}: removing it moves the surface {mm} mm",
+    "One spare knot; dir says along which direction, at is the knot value.",
+    "A lo largo de {dir}, en {at}: quitarlo mueve la superficie {mm} mm"
+  ],
+  "nurbs.ui.net.dir_u": [
+    "Row",
+    "A line of control points that runs across u (one row of the net).",
+    "Fila"
+  ],
+  "nurbs.ui.net.dir_v": [
+    "Column",
+    "A line of control points that runs across v (one column of the net).",
+    "Columna"
+  ],
+  "nurbs.ui.net.none_spare": [
+    "No spare knots: every knot changes the surface by more than the tolerance.",
+    "Status line when Remove spare knots finds nothing to remove.",
+    "No hay nudos sobrantes: cada nudo cambia la superficie más que la tolerancia."
+  ],
+  "nurbs.ui.net.removed": [
+    "Removed {n} spare knots; the surface moved at most {mm} mm (tolerance {tol} mm).",
+    "Status line after Remove spare knots.",
+    "Se quitaron {n} nudos sobrantes; la superficie se movió como máximo {mm} mm (tolerancia {tol} mm)."
+  ],
+  "nurbs.ui.opt.x": [
+    "x(t)",
+    "Formula box.",
+    "x(t)"
+  ],
+  "nurbs.ui.opt.y": [
+    "y(t)",
+    "Formula box.",
+    "y(t)"
+  ],
+  "nurbs.ui.opt.z": [
+    "z(t)",
+    "Formula box.",
+    "z(t)"
+  ],
+  "nurbs.ui.opt.t0": [
+    "t from",
+    "Formula range start (a number or a formula such as 2*pi).",
+    "t desde"
+  ],
+  "nurbs.ui.opt.t1": [
+    "t to",
+    "Formula range end.",
+    "t hasta"
+  ],
+  "nurbs.ui.opt.names": [
+    "Named numbers (name = value; …)",
+    "Formula curve: a list like r = 30; k = 2.",
+    "Números con nombre (nombre = valor; …)"
+  ],
+  "nurbs.ui.formula.hint": [
+    "Type each coordinate as a formula of t. sin, cos, tan and the other angle functions take radians; pi and e are known; write decimals with a point and separate function arguments with a comma. Functions: sin cos tan asin acos atan atan2 sqrt abs exp ln log min max. Operators: + - * / ^.",
+    "Help line under the Curve from formulas boxes.",
+    "Escriba cada coordenada como fórmula de t. sin, cos, tan y las demás funciones de ángulo usan radianes; pi y e están definidos; escriba los decimales con punto y separe los argumentos de las funciones con coma. Funciones: sin cos tan asin acos atan atan2 sqrt abs exp ln log min max. Operadores: + - * / ^."
+  ],
+  "nurbs.ui.formula.ok": [
+    "Preview: {n} samples checked, {cvs} control points, largest distance to the formulas {err} mm (tolerance {tol} mm).{closed}",
+    "Live preview line.",
+    "Vista previa: {n} muestras revisadas, {cvs} puntos de control, mayor distancia a las fórmulas {err} mm (tolerancia {tol} mm).{closed}"
+  ],
+  "nurbs.ui.formula.closed": [
+    " The curve is closed.",
+    "Added to the preview when the curve ends where it starts.",
+    "La curva es cerrada."
+  ],
+  "nurbs.ui.formula.done": [
+    "Curve from formulas: {cvs} control points from {n} samples; largest distance to the formulas {err} mm (tolerance {tol} mm).{closed} Surfaces made from this curve earlier are not rebuilt: run them again.",
+    "Result card after Curve from formulas.",
+    "Curva desde fórmulas: {cvs} puntos de control de {n} muestras; mayor distancia a las fórmulas {err} mm (tolerancia {tol} mm).{closed} Las superficies hechas antes con esta curva no se rehacen: vuelva a ejecutarlas."
+  ],
+  "nurbs.ui.formula.edit": [
+    "Edit formulas",
+    "Button on a curve made from formulas (also a double click on its row).",
+    "Editar fórmulas"
+  ],
+  "nurbs.ui.formula.from": [
+    "formulas",
+    "Meta text on a curve made from formulas.",
+    "fórmulas"
+  ]
 }

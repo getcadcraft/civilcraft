@@ -84,6 +84,9 @@ try {
   ok(rows.length === 2 && rows[0][0] === 'p2' && rows[1][0] === 'p1' && /on top/.test(rows[1][1]) && rows[1][2] === '1', 'the block lists the objects from the bottom up: Pad B, then Pad A (on top), order 1', rows);
   await page.click('[data-mg-add]'); await page.waitForTimeout(600);
   const clipId = await page.evaluate(() => window.civilcraft.project.state.merge.clips[0]?.id);
+  // FX.1070: a new clip boundary is a draft with no shape: choose the first closed shape (the Tank feature line), then press Apply
+  await page.selectOption(`[data-mg-shape="${clipId}"]`, await page.locator(`[data-mg-shape="${clipId}"] option`).evaluateAll((o) => o.map((x) => x.value).find((v) => v.startsWith('feature:'))));
+  await page.waitForTimeout(300); await page.click('[data-ap="clips"] [data-ap-apply]'); await page.waitForTimeout(700);
   ok(/^cl\d+$/.test(clipId || '') && await page.locator('[data-mg-clip]').count() === 1, 'Add a clip boundary: one clip, using the first closed shape (the Tank feature line)', clipId);
   ok(near(await zAt(60, 60), 100) && near(await zAt(50, 60), 102), 'cut out: the ground (100) inside the tank outline, Pad A (102) round it', [await zAt(60, 60), await zAt(50, 60)]);
   const res = await page.locator('[data-mg-result]').textContent();
@@ -93,13 +96,13 @@ try {
   ok(near(v.rows.reduce((s, r) => s + r[1], 0), v.fill, 1e-6) && v.rows.find((r) => r[0] === 'p1')[3], 'rows = total, and Pad A\'s row is marked clipped', v);
   await page.locator('[data-mg-block]').scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(SHOTS, '03-merge-and-clip.png') });
-  await page.selectOption(`[data-mg-mode="${clipId}"]`, 'in'); await page.waitForTimeout(600);
+  await page.selectOption(`[data-mg-mode="${clipId}"]`, 'in'); await page.waitForTimeout(400); await page.click('[data-ap="clips"] [data-ap-apply]'); await page.waitForTimeout(600);
   ok(near(await zAt(60, 60), 102) && near(await zAt(50, 60), 100) && near(await zAt(90, 60), 100), 'keep only inside: Pad A stands only inside the tank outline; Pad B (outside the shape) is not built', [await zAt(60, 60), await zAt(50, 60), await zAt(90, 60)]);
   v = await vols();
   ok(near(v.fill, 200, 0.5), 'the volume follows: 10 × 10 × 2 = 200 cu ft is all that is filled', v.fill);
-  await page.selectOption(`[data-mg-target="${clipId}"]`, 'p1'); await page.waitForTimeout(600);
+  await page.selectOption(`[data-mg-target="${clipId}"]`, 'p1'); await page.waitForTimeout(400); await page.click('[data-ap="clips"] [data-ap-apply]'); await page.waitForTimeout(600);
   ok(near(await zAt(90, 60), 104), 'applies to Pad A only: Pad B is whole again (104)', await zAt(90, 60));
-  await page.selectOption(`[data-mg-mode="${clipId}"]`, 'out'); await page.waitForTimeout(600);
+  await page.selectOption(`[data-mg-mode="${clipId}"]`, 'out'); await page.waitForTimeout(400); await page.click('[data-ap="clips"] [data-ap-apply]'); await page.waitForTimeout(600);
   await page.screenshot({ path: path.join(SHOTS, '04-plan-clipped.png') });
   // the shape is edited: the clip follows; the shape is deleted: the clip says so
   await page.evaluate(() => window.civilcraft.project.change('move', (s) => { s.features[0].pts = s.features[0].pts.map((q) => ({ ...q, x: q.x - 10 })); })); await page.waitForTimeout(500);
@@ -118,8 +121,10 @@ try {
   await page.evaluate(() => window.civilcraft.command('terrain-templates')); await page.waitForTimeout(400);
   await page.click('[data-tt-add]'); await page.waitForTimeout(500);
   const tt = await page.evaluate(() => window.civilcraft.project.state.terrainTemplates[0].id);
+  await page.click(`[data-tt-shape-add="${tt}"]`); await page.waitForTimeout(300);
   await page.selectOption(`[data-tt-shape="${tt}"]`, 'pad:p1'); await page.waitForTimeout(300);
-  await page.selectOption(`[data-tt-surface="${tt}"]`, 'fg'); await page.waitForTimeout(500);
+  await page.selectOption(`[data-tt-surface="${tt}"]`, 'fg'); await page.waitForTimeout(400);
+  await page.click(`[data-tt="${tt}"] [data-ap-apply]`); await page.waitForTimeout(600);   // FX.1070
   const tq = await page.evaluate(() => { const r = window.civilcraft.project.terrainResults()[0]; return { ok: r.q?.ok, t: r.q?.layers?.[0]?.t, area: r.q?.planArea }; });
   ok(tq.ok && near(tq.t, 0.5, 1e-9) && near(tq.area, 1600, 20), 'the default topsoil template on Pad A (proposed surface): one layer, 0.5 ft, 1600 sq ft', tq);
   const sb = await page.evaluate(() => { const p = window.civilcraft.project, set = p.sections(p.state.alignments[0]); const s = set.sections.find((x) => Math.abs(x.sta - 60) < 1e-6), q = s.bands?.[0]?.bands?.[0]?.polys?.[0] || []; return { n: (s.bands || []).length, o: [Math.min(...q.map((v) => v.o)), Math.max(...q.map((v) => v.o))], z: [Math.min(...q.map((v) => v.z)), Math.max(...q.map((v) => v.z))], none: !set.sections.find((x) => Math.abs(x.sta - 20) < 1e-6).bands }; });

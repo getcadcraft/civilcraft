@@ -11,7 +11,7 @@
  * Panel: Shapes (selection or drawing, layers) → Operation (V-carve | Engrave | Relief | Inlay) → Cutting (feeds, speeds, heights) → Post (a dialect and its
  * text, which you can change) → Make toolpaths → preview of the cut block, the numbers, what to watch for → Draw / Download / Check.
  */
-import { vcarve, relief, engrave, texture, PATTERNS, inlay, gcode, cleanPost, cleanJob, POSTS, checkProgram, simulate, bounds, viewQuads, paintQuads, stepFor, exagFor, clampView, VIEW_DEFAULTS, tilePlan, zipStore, heightField, depthSamples, layerMasks, pngGreyAsync, readPng16, readModel, modelMap, modelShade, adjustMap, VIEWS, QUALITY, qualityOf, packSettings, unpackSettings, makeRecord, checksum, packPicture, unpackPicture, keepOrder } from './lib/index.js';
+import { vcarve, relief, engrave, texture, PATTERNS, inlay, gcode, cleanPost, cleanJob, POSTS, checkProgram, simulate, bounds, viewQuads, paintQuads, stepFor, exagFor, clampView, VIEW_DEFAULTS, tilePlan, zipStore, heightField, depthSamples, layerMasks, pngGreyAsync, readPng16, readModel, modelMap, modelShade, adjustMap, VIEWS, QUALITY, qualityOf, packSettings, unpackSettings, makeRecord, checksum, packPicture, unpackPicture, keepOrder, CUT_KINDS, CUT_MAX, CUT_KEYS, cleanShapes, idsSpec, shapeQuery, newCut, cutDepth, cutBit, moveCut, cutRecord, cutsFromKept, isCutRecord } from './lib/index.js';
 import * as hostMod from './host.js';
 
 const DEFAULTS = {
@@ -20,7 +20,7 @@ const DEFAULTS = {
   engDepth: 1, engPass: 0.5, engTool: 'v',
   relWidth: 100, relDepth: 3, relInvert: false, relTool: 'ball', relDia: 3, relAngle: 60, relStep: 12, relDir: 'x', relRough: true, relRoughDia: 6, relStepdown: 1.5, relLeave: 0.3, relX: 0, relY: 0,
   mapKind: '16',   // MW.126: what Save depth map writes: '16' | '8' | 'masks'
-  relSource: 'picture', relModelName: '', relView: 'top', relRx: 0, relRy: 0, relRz: 0, relBlack: 0, relWhite: 100, relGamma: 1, relSmooth: 0,   // MW.234: a model as the source (its name and turn are kept, never its triangles) and the map's adjustments
+  relSource: 'picture', relModelName: '', relDrawing: 'all', relView: 'top', relRx: 0, relRy: 0, relRz: 0, relBlack: 0, relWhite: 100, relGamma: 1, relSmooth: 0,   // MW.234: a model as the source (its name and turn are kept, never its triangles) and the map's adjustments
   txPattern: 'waves', txTool: 'ball', txDia: 6, txVAngle: 60, txDepth: 1, txSpacing: 8, txAngle: 0, txIrr: 30, txSeed: 1, txCenter: true, txCx: 0, txCy: 0,   // MW.426: Texture
   inlayPocket: 3, inlayStart: 2.5, inlayGlue: 0.5, inlayMargin: 10, inlayView: 'pocket',
   feed: 1000, plunge: 300, rpm: 12000, safeZ: 10, clearZ: 2, unit: 'mm', bedW: 0, bedH: 0,
@@ -37,7 +37,8 @@ export function activate(api) {
   const t = (k, v) => api.t(k, v);
   const host = typeof hostMod.detect === 'function' ? hostMod.detect(api, { t }) : null;
   const S = { ...DEFAULTS, ...(safe(() => api.storage.get('settings')) || {}) };
-  const R = { tiles: null, tileSel: null, plan: null, program: null, check: null, plans: null, ext: null, shapes: null, image: null, imageName: '', model: null, shade: null, busy: false, message: '', error: '', view3d: false, cam: { ...VIEW_DEFAULTS }, step3d: 1, editing: null, picNote: '', picWarn: '', picAsk: null, listed: [] };   // MW.96: editing = { id, name, pic } while a kept relief is open
+  const MAX_DRAWING_TRIANGLES = 3e6;
+  const R = { tiles: null, tileSel: null, plan: null, program: null, check: null, plans: null, ext: null, shapes: null, image: null, imageName: '', model: null, shade: null, busy: false, message: '', error: '', view3d: false, cam: { ...VIEW_DEFAULTS }, step3d: 1, cuts: null, jobId: '', cutView: null, addSrc: 'sel', cutNote: '', editing: null, picNote: '', picWarn: '', picAsk: null, listed: [] };   // MW.96: editing = { id, name, pic } while a kept relief is open
   let pane = null, styleEl = null;
   const save = () => { const { ...keep } = S; safe(() => api.storage.set('settings', keep)); };
   function safe(fn) { try { return fn(); } catch { return null; } }
@@ -60,18 +61,53 @@ export function activate(api) {
 
   /** Names the ops, makes the program through the post and checks it: { plan, program, check } (an inlay makes two of these). */
   function finish(plan, jobName) {
-    for (const op of plan.ops) op.name = (NAMES[op.id] ? NAMES[op.id]() : op.id);
+    for (const op of plan.ops) if (!op.name) op.name = (NAMES[op.id] ? NAMES[op.id]() : op.id);   // MW.506: a cut names its own ops
     const job = { ...jobOf(), name: jobName };
     const g = gcode(plan.ops, job, postOf());
     const bed = num(S.bedW, 0) > 0 && num(S.bedH, 0) > 0 ? { x0: 0, y0: 0, x1: num(S.bedW, 0), y1: num(S.bedH, 0) } : null;
     return { plan, program: g, check: checkProgram(g.parts, { bed, maxDepth: plan.depth + 0.01 }) };   // perf-finish-11 (PERF.26): the parts, so a program past one string is checked too
+  }
+  // ---- MW.506: a job of several cuts
+  const usesCuts = () => !!(R.cuts && R.cuts.length && CUT_KINDS.includes(S.mode));
+  const toolName = (kind, C) => (kind === 'engrave' ? (C.engTool === 'v' ? t('tool.v', { a: C.angle }) : t('tool.ball', { d: C.relDia })) : kind === 'texture' ? (C.txTool === 'v' ? t('tool.v', { a: C.txVAngle }) : t('tool.ball', { d: C.txDia })) : t('tool.v', { a: C.angle }));
+  const shapesOf = (spec) => { R.shapes = null; return host.shapes({ selection: false, layers: null, ...shapeQuery(spec) }); };
+  /** One cut → { ops, stats, bounds, warnings, depth } with its ops named. Throws an error with a `key` (its cut's name in `params`). */
+  function planOfCut(cut) {
+    const C = { ...S, ...cut.settings }, sh = shapesOf(cut.shapes);
+    if (!sh.closed.length && !(cut.kind === 'engrave' && sh.open.length)) throw Object.assign(new Error('cuts.err.noshape'), { key: 'cuts.err.noshape', params: { name: cut.name } });
+    let r, plan;
+    if (cut.kind === 'vcarve') {
+      const loops = sh.closed.map((c) => c.pts);
+      r = vcarve(loops, { angle: num(C.angle, 60), maxDepth: num(C.maxDepth, 3), clear: { mode: C.clear, dia: num(C.clearDia, 6), stepover: num(C.clearStep, 60) / 100 }, ridgeTol: num(C.ridgeTol, 0.15) });
+      plan = { ops: r.ops, stats: r.stats, bounds: r.stats.bounds, warnings: r.stats.warnings || [], depth: num(C.maxDepth, 3) };
+    } else if (cut.kind === 'engrave') {
+      const paths = [...sh.open.map((p) => ({ pts: p.pts, closed: false })), ...sh.closed.map((p) => ({ pts: p.pts, closed: true }))];
+      r = engrave(paths, { depth: num(C.engDepth, 1), passDepth: num(C.engPass, 0.5), tool: C.engTool === 'v' ? { type: 'v', angle: num(C.angle, 60) } : { type: 'ball', dia: num(C.relDia, 3) } });
+      plan = { ops: r.ops, stats: r.stats, bounds: bounds(paths.map((p) => p.pts)), warnings: [], depth: num(C.engDepth, 1) };
+    } else {
+      const loops = sh.closed.map((c) => c.pts);
+      r = texture(loops, { pattern: C.txPattern, depth: num(C.txDepth, 1), spacing: num(C.txSpacing, 8), angle: num(C.txAngle, 0), irregularity: num(C.txIrr, 30), seed: num(C.txSeed, 1), tool: C.txTool === 'v' ? { type: 'v', angle: num(C.txVAngle, 60) } : { type: 'ball', dia: num(C.txDia, 6) }, center: C.txCenter ? null : [num(C.txCx, 0), num(C.txCy, 0)] });
+      plan = { ops: r.ops, stats: r.stats, bounds: bounds(loops), warnings: r.warn || [], depth: num(C.txDepth, 1) };
+    }
+    for (const op of plan.ops) op.name = op.id === 'clear' ? t('tool.flat', { d: C.clearDia }) : toolName(cut.kind, C);
+    return plan;
+  }
+  /** Every cut of the list into one plan: ops in list order, one bounds, the deepest depth; plan.perCut keeps each cut's own ops for the view. */
+  function cutsPlan() {
+    if (S.tiles && R.cuts.length > 1) throw Object.assign(new Error('cuts.err.tiles'), { key: 'cuts.err.tiles' });
+    const per = R.cuts.map((cut) => ({ cut, plan: planOfCut(cut) }));
+    const b = per.reduce((a, { plan }) => ({ x0: Math.min(a.x0, plan.bounds.x0), y0: Math.min(a.y0, plan.bounds.y0), x1: Math.max(a.x1, plan.bounds.x1), y1: Math.max(a.y1, plan.bounds.y1) }), { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
+    const warnings = per.flatMap(({ plan }) => plan.warnings || []);
+    const stats = { cuts: per.length, length: per.reduce((n, { plan }) => n + (plan.stats.length || 0), 0) };
+    return { mode: per.length === 1 ? per[0].cut.kind : 'cuts', ops: per.flatMap(({ plan }) => plan.ops), stats: per.length === 1 ? per[0].plan.stats : stats, bounds: b, warnings, depth: Math.max(...per.map(({ plan }) => plan.depth)), perCut: per.map(({ cut, plan }) => ({ name: cut.name, ops: plan.ops, depth: plan.depth })) };
   }
   function make() {
     R.error = ''; R.message = ''; R.plan = null; R.program = null; R.check = null; R.plans = null; R.tiles = null; R.tileSel = null;
     const sh = readShapes();
     let plan;
     try {
-      if (S.mode === 'vcarve') {
+      if (usesCuts()) plan = cutsPlan();   // MW.506: the list of cuts, run into one block and one program
+      else if (S.mode === 'vcarve') {
         if (!sh.closed.length) throw Object.assign(new Error('carve.err.noshape'), { key: 'carve.err.noshape' });
         const loops = sh.closed.map((c) => c.pts);
         const r = vcarve(loops, { angle: num(S.angle, 60), maxDepth: num(S.maxDepth, 3), clear: { mode: S.clear, dia: num(S.clearDia, 6), stepover: num(S.clearStep, 60) / 100 }, ridgeTol: num(S.ridgeTol, 0.15) });
@@ -197,6 +233,21 @@ export function activate(api) {
     } catch (e) { R.model = null; R.shade = null; R.image = null; R.error = words(e); }
     render();
   }
+  /** MW.639: the 3D solids of the open drawing as the model (all of them, or the ones picked on the 3D tab); the same map, turn and adjustments as a file. */
+  async function readDrawing() {
+    if (!host || typeof host.mesh !== 'function') return;
+    dropPlan(); R.message = '';
+    try {
+      const m = await host.mesh({ picked: S.relDrawing === 'picked' });
+      if (!m || !m.n) throw Object.assign(new Error('carve.err.drawing.none'), { key: S.relDrawing === 'picked' ? 'carve.err.drawing.nopick' : 'carve.err.drawing.none' });
+      if (m.n > MAX_DRAWING_TRIANGLES) throw Object.assign(new Error('carve.err.model.many'), { key: 'carve.err.model.many', params: { max: MAX_DRAWING_TRIANGLES } });
+      R.model = m;
+      R.imageName = t(S.relDrawing === 'picked' ? 'drawing.name.picked' : 'drawing.name.all');
+      S.relSource = 'drawing'; S.relModelName = ''; save();
+      rebuildMap();
+    } catch (e) { R.model = null; R.shade = null; R.image = null; R.error = words(e); }
+    render();
+  }
   const isModel = (file) => !!file && /\.(stl|obj)$/i.test(file.name || '');
   function dropFile(e) {
     const file = e.dataTransfer && [...e.dataTransfer.files].find((f) => isModel(f) || /^image\//.test(f.type));
@@ -225,7 +276,7 @@ export function activate(api) {
   /** MW.96: the reliefs of this drawing (name, width × depth, Edit, Erase), Edit relief for the selection, and what is open now. */
   function keptPanel() {
     if (!host || typeof host.kept !== 'function') return [];
-    const tex = S.mode === 'texture', all = (R.listed = host.kept()), list = all.filter((k) => isTexture(k) === tex), sel = (() => { const id = host.reliefOfSelection(); return id && list.some((k) => k.relief === id) ? id : null; })(), out = [];
+    const tex = S.mode === 'texture', all = (R.listed = host.kept()), list = all.filter((k) => !isCutRecord(k) && isTexture(k) === tex), sel = (() => { const id = host.reliefOfSelection(); return id && list.some((k) => k.relief === id) ? id : null; })(), out = [];
     out.push(h('h4', {}, t(tex ? 'texture.list' : 'relief.list')));
     out.push(h('div', { 'data-cv-reliefs': '' }, list.length ? h('table', {}, list.map((k) => h('tr', { 'data-cv-relief': k.relief, class: R.editing && R.editing.id === k.relief ? 'cv-sel' : null },
       h('td', {}, k.name), h('td', { class: 'cv-note' }, tex ? t('texture.size', { s: String(k.settings.txSpacing ?? ''), d: String(k.settings.txDepth ?? ''), seed: String(k.settings.txSeed ?? '') }) : t('relief.size', { w: String(k.settings.relWidth ?? ''), d: String(k.settings.relDepth ?? '') })),
@@ -245,10 +296,18 @@ export function activate(api) {
     const pick = h('input', { type: 'file', accept: '.stl,.obj', 'data-cv': 'model', style: 'display:none', onchange: (e) => loadModel(e.target.files && e.target.files[0]) });
     out.push(h('div', { class: 'cv-row' }, h('label', {}, t('f.image'), h('input', { type: 'file', accept: 'image/*', 'data-cv': 'image', onchange: (e) => loadImage(e.target.files && e.target.files[0]) })),
       h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv': 'openmodel', onclick: () => pick.click() }, t('model.open')), pick));
+    if (host && typeof host.mesh === 'function') {
+      const has = typeof host.has3d === 'function' ? host.has3d() : false;
+      out.push(h('div', { class: 'cv-row', 'data-cv-drawing': '' },
+        h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv': 'fromdrawing', disabled: !has, onclick: () => readDrawing() }, t(R.model && R.model.format === 'drawing' ? 'drawing.again' : 'drawing.read')),
+        h('select', { class: 'field-cc', 'data-cv': 'relDrawing', disabled: !has, 'aria-label': t('drawing.which'), onchange: (e) => { S.relDrawing = e.target.value; save(); } },
+          ['all', 'picked'].map((v) => h('option', { value: v, selected: S.relDrawing === v }, t('drawing.which.' + v))))));
+      out.push(h('p', { class: 'cv-note', 'data-cv-drawing-note': '' }, t(has ? 'drawing.note' : 'drawing.none')));
+    }
     out.push(h('p', { class: 'cv-note' }, t('model.note')));
-    const loaded = R.model ? t('model.loaded', { name: R.imageName, n: R.model.n, w: R.image ? R.image.w : 0, h: R.image ? R.image.h : 0 })
+    const loaded = R.model ? t(R.model.format === 'drawing' ? 'drawing.loaded' : 'model.loaded', { name: R.imageName, n: R.model.n, w: R.image ? R.image.w : 0, h: R.image ? R.image.h : 0 })
       : R.image ? t('image.loaded', { name: R.imageName, w: R.image.w, h: R.image.h })
-        : S.relSource === 'model' && S.relModelName ? t('model.again', { name: S.relModelName }) : t('source.none');
+        : S.relSource === 'drawing' ? t('drawing.last') : S.relSource === 'model' && S.relModelName ? t('model.again', { name: S.relModelName }) : t('source.none');
     out.push(h('p', { class: 'cv-note', 'data-cv-image': '' }, loaded));
     if (R.model) {
       out.push(h('div', { class: 'cv-row', 'data-cv-turn': '' },
@@ -340,6 +399,12 @@ export function activate(api) {
   /** Draws the toolpaths: a relief as a kept relief (a new one, or the one being edited, replaced in place), anything else as before. */
   function draw() {
     if (!host || !R.plan) return { n: 0 };
+    if (R.plan.perCut || (usesCuts() && R.cuts.length === 1 && typeof host.drawCuts === 'function')) {   // MW.506: every cut as a kept record of this drawing's job
+      if (!R.jobId) R.jobId = 'j' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+      const per = R.plan.perCut || [{ ops: R.plan.ops }];
+      const r = host.drawCuts(per.map((p, k) => ({ ops: p.ops, relief: cutRecord(R.jobId, R.cuts, k) })), R.jobId);
+      return r;
+    }
     if (R.plan.mode === 'texture' && typeof host.kept === 'function') {   // MW.426: a texture is kept like a relief: its settings, with the seed, travel with the drawing
       const id = R.editing ? R.editing.id : 't' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
       const name = takenName(R.editing ? R.editing.name : t('texture.name.' + S.txPattern), id);
@@ -352,7 +417,7 @@ export function activate(api) {
     const id = R.editing ? R.editing.id : 'r' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
     const name = takenName(R.editing ? R.editing.name : (R.imageName || t('relief.unnamed')).replace(/\.[A-Za-z0-9]{1,5}$/, '') || t('relief.unnamed'), id);
     let pic = R.editing && R.editing.pic ? R.editing.pic : null;
-    if (S.relSource === 'model') pic = null;
+    if (S.relSource === 'model' || S.relSource === 'drawing') pic = null;
     else if (R.image && R.picSum) pic = { name: R.imageName, w: R.image.w, h: R.image.h, sum: R.picSum };
     else if (R.image) { const sum = checksum(R.image); pic = { name: R.imageName, w: R.image.w, h: R.image.h, sum }; R.picSum = sum; }
     if (pic && R.image && !R.coarse) keepPicture(pic.sum, R.image);
@@ -441,6 +506,49 @@ export function activate(api) {
     return out;
   }
   /** MW.506: the cut block as a lit surface you can turn (drag), zoom (wheel) and reset; drawn at a reduced step for a large field. */
+  /** MW.506: the list of cuts above What to cut: add (from the panel's settings), rename, reorder, remove, load into the panel, update from it, and which one the view shows. */
+  function loadCuts() {
+    if (R.cuts) return;
+    R.cuts = []; R.jobId = '';
+    const j = host && typeof host.kept === 'function' ? cutsFromKept(host.kept()) : null;
+    if (j) { R.cuts = j.cuts; R.jobId = j.jobId; }
+  }
+  const cutsChanged = () => { dropPlan(); R.cutView = null; R.error = ''; R.message = ''; render(); };
+  const shapeLabel = (spec) => { const s2 = cleanShapes(spec); return s2.startsWith('layer:') ? t('cuts.shapes.layer', { name: s2.slice(6) }) : s2.startsWith('ids:') ? t('cuts.shapes.ids', { n: s2.slice(4).split(',').length }) : t('cuts.shapes.all'); };
+  const bitLabel = (c) => { const b = cutBit(c); return (b.type === 'v' ? t('tool.v', { a: b.angle }) : t('tool.ball', { d: b.dia })) + (b.clear ? ' + ' + t('tool.flat', { d: b.clear }) : ''); };
+  function addCut() {
+    R.cutNote = '';
+    if (!CUT_KINDS.includes(S.mode)) return;
+    if ((R.cuts || []).length >= CUT_MAX) { R.cutNote = t('cuts.err.max', { n: CUT_MAX }); render(); return; }
+    let spec = 'all';
+    if (R.addSrc === 'sel') { spec = idsSpec(api.selection ? api.selection() : []); if (!spec) { R.cutNote = t('cuts.err.sel'); render(); return; } }
+    else if (R.addSrc.startsWith('layer:')) spec = R.addSrc;
+    R.cuts.push(newCut(S, t('cuts.name', { n: R.cuts.length + 1, kind: t('mode.' + S.mode) }), spec));
+    cutsChanged();
+  }
+  function cutsPanel() {
+    loadCuts();
+    const out = [], list = R.cuts, sh = R.shapes || readShapes();
+    out.push(h('h4', {}, t('cuts.sec')));
+    out.push(h('p', { class: 'cv-note' }, t('cuts.note')));
+    if (list.length) out.push(h('table', { 'data-cv-cuts': '' }, list.map((c, k) => h('tr', { 'data-cv-cut': k },
+      h('td', {}, h('input', { type: 'text', class: 'field-cc', value: c.name, 'data-cv-cut-name': k, 'aria-label': t('cuts.rename'), onchange: (e) => { c.name = String(e.target.value || '').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 80) || c.name; dropPlan(); render(); } })),
+      h('td', { class: 'cv-note' }, t('mode.' + c.kind) + ' · ' + bitLabel(c) + ' · ' + t('cuts.depth', { d: cutDepth(c) }) + ' · ' + shapeLabel(c.shapes)),
+      h('td', {}, h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv-cut-up': k, disabled: k === 0, 'aria-label': t('cuts.up'), onclick: () => { R.cuts = moveCut(list, k, -1); cutsChanged(); } }, '↑'), ' ',
+        h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv-cut-down': k, disabled: k === list.length - 1, 'aria-label': t('cuts.down'), onclick: () => { R.cuts = moveCut(list, k, 1); cutsChanged(); } }, '↓'), ' ',
+        h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv-cut-load': k, onclick: () => { Object.assign(S, c.settings, { mode: c.kind }); save(); dropPlan(); R.cutView = null; render(); } }, t('cuts.load')), ' ',
+        h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv-cut-update': k, disabled: !CUT_KINDS.includes(S.mode), onclick: () => { R.cuts[k] = { ...newCut(S, c.name, c.shapes) }; cutsChanged(); } }, t('cuts.update')), ' ',
+        h('button', { type: 'button', class: 'btn-line btn-danger btn-sm-cc', 'data-cv-cut-remove': k, onclick: () => { R.cuts = list.filter((_, i) => i !== k); cutsChanged(); } }, t('cuts.remove')))))));
+    else out.push(h('p', { class: 'cv-note', 'data-cv-cuts-none': '' }, t('cuts.none')));
+    const sel = api.selection ? api.selection().length : 0;
+    out.push(h('div', { class: 'cv-row', 'data-cv-cuts-add': '' }, h('label', {}, t('cuts.shapesfor'), h('select', { class: 'field-cc', 'data-cv': 'addSrc', onchange: (e) => { R.addSrc = e.target.value; render(); } },
+      h('option', { value: 'sel', selected: R.addSrc === 'sel' }, t('cuts.src.sel', { n: sel })), h('option', { value: 'all', selected: R.addSrc === 'all' }, t('cuts.src.all')), sh.layers.map((l) => h('option', { value: 'layer:' + l.name, selected: R.addSrc === 'layer:' + l.name }, t('cuts.src.layer', { name: l.name }))))),
+    h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv': 'addcut', disabled: !CUT_KINDS.includes(S.mode) || !host, onclick: () => addCut() }, t('cuts.add'))));
+    if (R.cutNote) out.push(h('p', { class: 'cv-warn', role: 'alert', 'data-cv-cut-note': '' }, R.cutNote));
+    if (list.length && S.tiles) out.push(h('p', { class: 'cv-warn', 'data-cv-cuts-tiles': '' }, t('cuts.tiles')));
+    if (list.length && !CUT_KINDS.includes(S.mode)) out.push(h('p', { class: 'cv-note', 'data-cv-cuts-other': '' }, t('cuts.other')));
+    return out;
+  }
   function preview3d(S2, depth) {
     const W3 = 480, H3 = 360, step = stepFor(S2, 9000), exag = exagFor(S2, depth);
     R.step3d = step; R.exag3d = Math.round(exag * 10) / 10;
@@ -460,7 +568,7 @@ export function activate(api) {
   function preview() {
     if (!R.plan || !R.plan.bounds || !Number.isFinite(R.plan.bounds.x0)) return null;
     const one = R.tiles && R.tileSel ? R.tiles.items.find((i) => i.id === R.tileSel && !i.empty) : null;   // MW.97: one tile alone, on its own table
-    const ops = one ? one.tile.ops : R.plan.ops;
+    const ops = one ? one.tile.ops : R.plan.perCut && R.cutView !== null && R.plan.perCut[R.cutView] ? R.plan.perCut[R.cutView].ops : R.plan.ops;   // MW.506: the block after all cuts, or after the one chosen
     const b = one ? { x0: 0, y0: 0, x1: num(S.bedW, 0), y1: num(S.bedH, 0) } : R.plan.bounds, pad = 3, W = b.x1 - b.x0 + 2 * pad, Hh = b.y1 - b.y0 + 2 * pad;
     const res = Math.max(W, Hh) / 360;
     let S2;
@@ -505,6 +613,7 @@ export function activate(api) {
       kids.push(h('p', { 'data-cv-shapes': '' }, t('shapes.count', { closed: sh.closed.length, open: sh.open.length }), Object.keys(sh.skipped || {}).length ? ' ' + t('shapes.skipped', { what: Object.entries(sh.skipped).map(([k, n]) => k + ' ' + n).join(', ') }) : ''));
       if (sh.layers.length > 1) kids.push(h('div', { class: 'cv-row', 'data-cv': 'layers' }, t('layers.use'), sh.layers.map((l) => h('label', {}, h('input', { type: 'checkbox', checked: !S.layers || S.layers.includes(l.name), onchange: (e) => { const all = sh.layers.map((x) => x.name); const cur = new Set(S.layers || all); if (e.target.checked) cur.add(l.name); else cur.delete(l.name); S.layers = cur.size === all.length ? null : [...cur]; save(); R.shapes = null; render(); } }), l.name + ' (' + (l.closed + l.open) + ')'))));
     }
+    if (host) kids.push(...cutsPanel());   // MW.506
     // operation
     kids.push(h('h4', {}, t('sec.op')));
     kids.push(h('div', { class: 'cv-row cv-tabs' }, ['vcarve', 'engrave', 'relief', 'texture', 'inlay'].map((m) => h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'aria-pressed': S.mode === m ? 'true' : 'false', 'data-cv-mode': m, onclick: () => { S.mode = m; R.plan = R.program = R.check = R.plans = R.tiles = null; R.tileSel = null; R.error = R.message = ''; R.editing = null; R.picAsk = null; save(); render(); } }, t('mode.' + m)))));
@@ -563,7 +672,7 @@ export function activate(api) {
     // actions
     kids.push(h('div', { class: 'cv-row', style: 'margin-top:.8rem' }, h('button', { type: 'button', class: 'btn-plot btn-sm-cc', 'data-cv': 'make', onclick: () => { make(); } }, t('act.make')),
       h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv': 'draw', disabled: (!R.plan && !(R.editing && R.image && S.mode === 'relief')) || !host, onclick: () => { if (!R.plan) { const m = make(); if (!m.ok) return; } const r = app.draw(); R.message = t('cad.draw.done', { n: r.n }); say(R.message); render(); } }, R.editing && (S.mode === 'relief' || S.mode === 'texture') ? t('act.update') : t('act.draw')),
-      h('button', { type: 'button', class: 'btn-line btn-danger btn-sm-cc', 'data-cv': 'erase', disabled: !host || !host.count(), onclick: () => { const n = host.erase(); R.message = t('cad.erase.done', { n }); render(); } }, t('act.erase')),
+      h('button', { type: 'button', class: 'btn-line btn-danger btn-sm-cc', 'data-cv': 'erase', disabled: !host || !(host.count() || R.jobId), onclick: () => { let n = host.erase(); if (R.jobId && typeof host.eraseRelief === 'function') for (let k = 0; k < (R.cuts || []).length + 12; k++) n += host.eraseRelief(R.jobId + '.' + k); R.message = t('cad.erase.done', { n }); render(); } }, t('act.erase')),
       S.mode === 'inlay' ? [h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv': 'download-pocket', disabled: !R.plans, onclick: () => download('pocket') }, t('inlay.dl.pocket')), h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv': 'download-plug', disabled: !R.plans, onclick: () => download('plug') }, t('inlay.dl.plug'))]
         : h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv': 'download', disabled: !R.program, onclick: () => download() }, t('act.download'))));
     kids.push(h('div', { class: 'cv-row' }, h('label', {}, t('check.file'), h('input', { type: 'file', accept: '.gcode,.nc,.ngc,.tap,.txt,.cnc,text/plain', 'data-cv': 'checkfile', onchange: (e) => checkFile(e.target.files && e.target.files[0]) }))));
@@ -586,8 +695,9 @@ export function activate(api) {
       const warns = (R.plan.warnings || []).map((k) => (typeof k === 'object' ? t(k.key, k) : t(k)));
       if (R.plan.mode === 'inlay') warns.push(t('inlay.fit.depth', { plug: R.plan.fit.plugDepth, pocket: num(S.inlayPocket, 3) }), t('inlay.fit.mirror'), t('inlay.fit.note'));
       if (warns.length) kids.push(h('ul', { class: 'cv-warn' }, warns.map((w) => h('li', {}, w))));
+      if (R.plan.perCut && R.plan.perCut.length > 1) kids.push(h('div', { class: 'cv-row', 'data-cv-cutview': '' }, h('label', {}, t('cuts.view'), h('select', { class: 'field-cc', 'data-cv': 'cutView', onchange: (e) => { R.cutView = e.target.value === '' ? null : Number(e.target.value); render(); } }, h('option', { value: '', selected: R.cutView === null }, t('cuts.view.all')), R.plan.perCut.map((p, k) => h('option', { value: k, selected: R.cutView === k }, p.name))))));
       const pv = preview();
-      const is3 = !!(pv && pv.dataset && 'cv3d' in pv.dataset);
+      const is3 = !!(pv && pv.hasAttribute && pv.hasAttribute('data-cv-3d'));   // (a dataset name does not camel-case a dash before a digit)
       if (pv && !R.tiles) kids.push(h('div', { class: 'cv-row', 'data-cv-viewswitch': '' }, t('view3d.switch'), ['flat', '3d'].map((v) => h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'aria-pressed': (v === '3d') === is3 ? 'true' : 'false', 'data-cv-view3d': v, onclick: () => { R.view3d = v === '3d'; render(); } }, t('view3d.' + v))), is3 ? h('button', { type: 'button', class: 'btn-line btn-sm-cc', 'data-cv-reset3d': '', onclick: () => { R.cam = { ...VIEW_DEFAULTS }; render(); } }, t('view3d.reset')) : null));
       if (pv) kids.push(h('div', {}, h('p', { class: 'cv-note' }, is3 ? t('view3d.note', { step: R.step3d, exag: R.exag3d }) : t(R.tiles ? 'tiles.preview.note' : 'preview.note')), pv));
       if (R.tiles) {

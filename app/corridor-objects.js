@@ -31,6 +31,8 @@
  *   bundleNotes(other, srcId)                   → { targets, joins } what the source corridors use that is NOT brought (counts)
  */
 
+import { t } from './i18n.js';
+
 export const GEOM_KEYS = ['start', 'pis', 'pvis', 'minR', 'design', 'roadStd', 'rail', 'profName'];
 export const MAX_CORRIDORS = 20;   // per alignment (the loader's own limit)
 
@@ -203,7 +205,7 @@ export function groundOfProject(project) {
   const out = [];
   try {
     const g = project.eg().surface;
-    if (g) { const f = g.toFaces(); if (f?.pts?.length >= 3 && f.faces?.length) out.push({ name: project.state.surface.name || 'Existing ground', pts: f.pts, faces: f.faces, role: 'ground' }); }
+    if (g) { const f = g.toFaces(); if (f?.pts?.length >= 3 && f.faces?.length) out.push({ name: project.state.surface.name || t('surface.eg'), pts: f.pts, faces: f.faces, role: 'ground' }); }
     for (const m of project.extraList()) { const tin = project.xtins.get(m.id); if (tin) out.push({ name: m.name, pts: tin.pts, faces: tin.faces, role: 'extra' }); }
   } catch { /* a source whose ground cannot be worked out brings none */ }
   return out;

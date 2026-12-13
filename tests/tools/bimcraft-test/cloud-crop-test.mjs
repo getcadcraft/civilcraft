@@ -3,6 +3,7 @@
 // cloud-crop-test.mjs — the crop box of a point cloud (cloud-crop.js) and its saved form on a 3D view (views-bim.js). Pure Node, no browser.
 //   node tools/bimcraft-test/cloud-crop-test.mjs
 import { keeps, normalizeCrop, fitBounds, unionBounds, moveFace, encodeCrop, decodeCrop, boxToModel, modelToBox, NO_CROP } from '../../public_html/assets/apps/bimcraft/dev/cloud-crop.js';
+import { slicePoints } from '../../public_html/assets/apps/bimcraft/dev/cloud-slice.js';
 import { encodeView, decodeView } from '../../public_html/assets/apps/bimcraft/dev/views-bim.js';
 
 let pass = 0, fail = 0;
@@ -56,5 +57,18 @@ ok(normalizeCrop(null).on === false && normalizeCrop(undefined).size.join() === 
 ok(normalizeCrop({ angle: 190 }).angle === -170 && normalizeCrop({ size: [0, -3, 1] }).size[0] === 0.01 && normalizeCrop({ size: [0, -3, 1] }).size[1] === 3, 'normalised');
 // a view saved before has no crop: its text is the old seven numbers and still reads
 ok(decodeView(encodeView({ pos: [1, 2, 3], dir: [0, 1, 0], fov: 50 })).crop === undefined, 'an old view has no crop');
+// 0.15 MW.627: the plan slice is cut by the box. Cloud positions are the plan's own here (identity), the box is 4 x 2 x 2 about (10, 20, 1) at plan z 1200 +- 50.
+{
+  const pos = new Float32Array([10, 20, 1200, 11.9, 20.9, 1210, 12.5, 20, 1200, 10, 22, 1200, 10, 20, 1500]);
+  const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  const toBox = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -10, -20, -1200, 1];
+  const all = slicePoints(pos, 5, I, { cutZ: 1200, thick: 100 });
+  ok(all.n === 4, 'with no box the slice has the four points at the cut height');
+  const cut = slicePoints(pos, 5, I, { cutZ: 1200, thick: 100, box: { m: toBox, half: [2, 1.5, 100], hide: false } });
+  ok(cut.n === 2 && cut.xy[0] === 10 && near(cut.xy[2], 11.9, 1e-5), 'a box keeps only the points inside it (' + cut.n + ')');
+  const out = slicePoints(pos, 5, I, { cutZ: 1200, thick: 100, box: { m: toBox, half: [2, 1.5, 100], hide: true } });
+  ok(out.n === 2 && out.xy[0] === 12.5, 'hide inside keeps only the points outside it');
+  ok(slicePoints(pos, 5, I, { cutZ: 1200, thick: 100, box: null }).n === 4, 'no box = every point');
+}
 console.log(`cloud-crop-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

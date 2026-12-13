@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-regs-uk.mjs — 0.13 FX.722: the England draft pack in /lab/bimcraft, headless, with real clicks.
  *   node bin/test-bimcraft.mjs --make-uk-sample /tmp/uk-sample.ifc

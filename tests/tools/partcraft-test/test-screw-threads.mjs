@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// module: run by bin/test-partcraft.mjs
 /**
  * test-screw-threads.mjs — threads on round faces and modelled threads (0.5 WL.29; threads.js, kernel.js, brep-thread.js).
  *   - the tables and basic profiles: ISO 68-1 (M10: D1 = 8.376, 60° flanks, crest P/8, root P/4) and ISO 2901 (Tr16×4:

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-item-list-edit.mjs — s-2396: an item's color and name are changed in the Items list itself. The color square is a color
  * picker; a double-click (or F2) renames the item in place (Enter keeps, Esc puts it back). One undo step each.

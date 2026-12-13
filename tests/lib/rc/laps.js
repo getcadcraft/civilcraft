@@ -7,6 +7,7 @@
  *   lapShare(plan, n)    → % of the n bars of a group that lap at one section (100 at equal steps and at positions)
  *   lapShift(lapL)       → the distance between the laps of neighbouring bars when staggered
  *   planRun(o)           → { pieces: [{ s, e, first, last }], centres: [mm], issues: [{ code, at, ... }] }  one bar's pieces
+ *   lapPlace(o)          → { at, stop }   where a dragged lap may go (MW.631)
  *   lapMarks(draw, a, b, side, h) → [{ kind, pts }]                 the drawing marks of one lap (draw 'ticks' | 'mark'; none for 'side')
  *
  * mode  'equal'   every bar laps at the same sections, at equal steps along the run (the pre-0.14 behaviour)
@@ -116,4 +117,33 @@ export function lapMarks(draw, a, b, side, h) {
   if (draw === 'ticks') return [{ kind: 'tick', pts: [add(a, -h), add(a, h)] }, { kind: 'tick', pts: [add(b, -h), add(b, h)] }];
   if (draw === 'mark') return [{ kind: 'mark', pts: [add(a, h), add(b, h)] }, { kind: 'mark', pts: [add(a, h * 0.5), add(a, h * 1.5)] }, { kind: 'mark', pts: [add(b, h * 0.5), add(b, h * 1.5)] }];
   return [];
+}
+
+/**
+ * MW.631: where a lap dragged along its bar may go. The lap (length lapL, centre `from`) is asked to go to `want`; it moves in 5 mm steps and
+ * stops at the last place that keeps it out of a free zone (for its role), inside the bar's run [x0, x1], and a lap length from the other laps.
+ *   o = { x0, x1, lapL, role, from, want, others: [centres of the other laps of the role], free: plan.free }
+ *   → { at, stop: null | 'zone' | 'end' | 'lap' }   (stop = what held it; null = it went all the way)
+ */
+export function lapPlace(o) {
+  const { x0, x1, lapL, role = 'all', from, others = [], free = [] } = o;
+  const zones = free.filter((z) => z.role === 'all' || z.role === role);
+  const lo = x0 + lapL / 2, hi = x1 - lapL / 2, STEP5 = 5;
+  const why = (c) => {
+    if (c < lo - TOL || c > hi + TOL) return 'end';
+    if (hit(c, lapL, zones)) return 'zone';
+    if (others.some((q) => Math.abs(q - c) < lapL - TOL)) return 'lap';
+    return null;
+  };
+  const want = Math.round(Number(o.want) / STEP5) * STEP5;
+  if (!Number.isFinite(want)) return { at: from, stop: null };
+  const dir = want >= from ? 1 : -1;
+  let at = from, stop = null;
+  while (Math.abs(want - at) > 1e-9) {
+    const next = dir > 0 ? Math.min(want, at + STEP5) : Math.max(want, at - STEP5);
+    const w = why(next);
+    if (w) { stop = w; break; }
+    at = next;
+  }
+  return { at: Math.round(at * 10) / 10, stop };
 }

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// needs-args: <before-dir> holding <app>/shell-mount.js (the old files)
 /**
  * test-shell-mount-core.mjs — 0.11 PERF.74: the seven apps that carried the doc's mount block in their own shell-mount.js now import it from
  * the shared shell-mount-core.js. For each app, the OLD block (from a before-copy of its shell-mount.js) and the NEW path (the app's

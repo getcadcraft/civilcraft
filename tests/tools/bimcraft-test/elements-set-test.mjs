@@ -118,6 +118,32 @@ export async function elementsSetMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   ed.undo();
   ok(/No type/.test(await callErr('elements_set', { guids: [walls[0]], typeName: 'nosuchtype' })), 'an unknown type is refused');
 
+  // 7c. 0.15 MW.619: level and material (model-relevel.js); the house fixture's own elements are not drawn with BimCraft's tools
+  const lvs = (await imp('model-levels.js')).readLevels(new ModelWriter(WebIFC, ed.api, ed.mid));
+  ok(/No level/.test(await callErr('elements_set', { guids: [walls[0]], level: 'Nowhere' })), 'an unknown level is refused');
+  ok(/No project material/.test(await callErr('elements_set', { guids: [walls[0]], material: 'Nothing' })), 'an unknown material is refused');
+  ok(/one of them/.test(await callErr('elements_set', { guids: [walls[0]], level: 'x', material: 'y' })), 'a level and a material together are refused');
+  if (lvs.length) {
+    const dl = await call('elements_set', { guids: [walls[0], 'nope'], level: lvs[0].name, dryRun: true });
+    ok(dl.dryRun && dl.changed === 0 && dl.skipped.length === 2 && dl.skipped.some((x) => x.reason === 'No element with this GlobalId.'), 'level dry run names each element that cannot move, with the reason', dl);
+  }
+
+  // 7d. 0.15 MW.619 resume: sizes by the ops Properties uses
+  { const n0 = ed.changes.length, g1 = guidsNow();
+    const ds = await call('elements_set', { filter: { class: 'IfcDoor' }, size: { width: 1000 }, dryRun: true });
+    ok(ds.dryRun && ds.changed === 0 && ds.wouldChange + ds.unchanged + ds.skipped.length === doors.length && ds.preview.every((x) => x.after.width === 1000) && ed.changes.length === n0, 'size dry run lists the doors with width before and after and changes nothing', ds);
+    if (ds.wouldChange) {
+      const rs = await call('elements_set', { filter: { class: 'IfcDoor' }, size: { width: 1000 } });
+      ok(rs.changed === ds.wouldChange && ed.changes.length === n0 + 1 && /^Assistant: set size on \d+ element/.test(ed.changes[ed.changes.length - 1].label), 'the real call changes them in ONE undo step', rs);
+      ed.undo();
+      ok(ed.changes.length === n0 && guidsNow() === g1, 'Undo takes the sizes back and the GlobalIds are the same');
+    }
+    const wt = await call('elements_set', { guids: [walls[0]], size: { thickness: 300 }, dryRun: true });
+    ok(wt.wouldChange === 0 && wt.skipped.length === 1 && wt.skipped[0].guid === walls[0], 'a wall in a thickness change is skipped with a reason', wt);
+    ok(/Nothing changed/.test(await callErr('elements_set', { guids: [walls[0]], size: { width: 5 } })), 'a size out of range is refused');
+    ok(/one of them/.test(await callErr('elements_set', { guids: [walls[0]], size: { width: 500 }, level: 'x' })), 'a size and a level together are refused');
+  }
+
   // 8. a large call is quick (the lookup is built once)
   const many = walls.concat(doors);
   const t0 = Date.now();

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// module: run by bin/test-partcraft.mjs
 /**
  * test-form.mjs — PartCraft's freeform surfacing: the Form cage and Catmull–Clark subdivision (form.js), its
  * conversion to exact OpenCascade B-spline geometry (form-brep.js), and the surface features of the part history

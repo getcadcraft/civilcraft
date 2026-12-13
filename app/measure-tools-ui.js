@@ -7,6 +7,8 @@
  *                 elevation; Copy as text, Measure again, Add a slope label
  *   measure-sta   click any line (an alignment, feature line, breakline, pad, parcel, mass or saved section line), then points: station,
  *                 offset and elevation of each (clicks go on until Esc); Copy, Pick another line, Add a label here
+ *   label-bearing  (0.15 s-2732, typed BEARINGLABEL) click straight pieces of any line (feature or drawn line, breakline, pad, parcel, mass, section line, alignment
+ *                 tangent): a label with the bearing or azimuth (and the length) set along the piece, tied to it (it follows the line when it moves or is edited)
  *   label-soe · label-point · label-slope   labels kept in the project file (state.labels, one undo step each), drawn on layer C-ANNO-LABL so
  *                 they reach the PDF, DXF and DWG; clicks go on until Esc
  *   labels        the Labels window: what new labels show (northing, easting, elevation), decimals, text height, the list (zoom to, switch
@@ -20,22 +22,29 @@ import { LAYERS } from './scene.js';
 import { fixed, formatStation, bearing } from './units.js';
 import { saved, save } from './eg-win.js';
 import * as M from './measure-tools.js';
+import { angleFormat, LINE_FIELDS, CURVE_FIELDS, PRESETS, DEFAULT_CURVE_FIELDS } from './survey-tools.js';   // 0.15 s-2732
+import { starOf } from './unit-prefs.js';
 
 if (!LAYERS.some((l) => l.name === M.LAYER)) LAYERS.push({ name: M.LAYER, token: 'ink2', aci: 7, get label() { return t('mt.layer'); } });
 
-export const CMDS = ['measure-3d', 'measure-sta', 'label-soe', 'label-point', 'label-slope', 'labels'];
+export const CMDS = ['measure-3d', 'measure-sta', 'label-soe', 'label-point', 'label-slope', 'label-bearing', 'labels'];
 
 export function createMeasureTools(ctx) {
   const { el } = ctx;
   const P = () => ctx.project(), U = () => (ctx.units() === 'm' ? 'm' : 'ft');
-  const opts = saved('mt.labels', { n: true, e: true, z: true, soeZ: true, dec: 2, mm: 2 });
+  const opts = saved('mt.labels', { n: true, e: true, z: true, soeZ: true, dec: 2, mm: 2, bmode: 'bearing', bdist: true, ball: false });
   let job = null;            // { kind, a?, ref?, name? } while a tool waits for clicks
   let shown = null;          // the last result drawn on the plan: { kind: 'm3d', m } | { kind: 'sta', ref, p, so }
   let mWin = null, lWin = null;
 
   const elements = () => M.linearElements(P().state, (a) => P().alignment(a));
   const resolve = (ref) => M.findElement(elements(), ref);
-  const env = () => ({ units: U(), resolve, zAt: ctx.zAt });
+  const alOf = (a) => P().alignment(a);
+  const pieces = () => M.straightPieces(P().state, alOf);
+  const curves = () => M.curvePieces(P().state, alOf);
+  let editId = null;         // the label whose fields are being edited in the Labels window
+  const angleFmt = () => angleFormat(starOf('angle'));   // the project's angle unit (General › Units): degrees-minutes-seconds unless a decimal unit is starred
+  const env = () => ({ units: U(), resolve, zAt: ctx.zAt, segment: (ref, seg) => M.segmentOf(P().state, ref, seg, alOf), curve: (ref, seg) => M.curveOf(P().state, ref, seg, alOf), angleFmt: angleFmt() });
   const zOf = (p) => (Number.isFinite(p.z) ? { z: p.z, src: 'snap' } : (() => { const z = ctx.zAt(p.x, p.y); return Number.isFinite(z) ? { z, src: 'surface' } : { z: null, src: null }; })());
   const labels = () => P().state.labels || [];
   const edit = (label, fn) => { P().change(label, (s) => { s.labels ||= []; fn(s.labels, s); if (!s.labels.length) delete s.labels; }); ctx.refresh(); renderLabels(); };
@@ -233,6 +242,76 @@ export function createMeasureTools(ctx) {
     next();
   }
 
+  // 0.15 s-2732: bearing / azimuth labels on lines
+  const isCurve = (pc) => pc.delta !== undefined;
+  const sameSeg = (l, pc) => l.kind === (isCurve(pc) ? 'curve' : 'bearing') && l.ref && sameRef(l.ref, pc.ref) && l.seg === pc.seg;
+  /** The fields a new label of this kind starts with: what the person ticked last (kept in this browser, like the other label options), else the usual set. */
+  const newFields = (kind) => (kind === 'curve' ? (opts.cfields?.length ? opts.cfields.slice() : DEFAULT_CURVE_FIELDS.slice()) : (opts.lfields?.length ? opts.lfields.slice() : null));
+  function addBearing(list) {
+    const have = labels(), add = list.filter((pc) => !have.some((l) => sameSeg(l, pc)));
+    if (!add.length) { ctx.say(t('mt.lb.brg.dup')); return 0; }
+    const mode = opts.bmode === 'azimuth' ? 'azimuth' : 'bearing';
+    edit(t('mt.undo.add'), (L) => {
+      for (const pc of add) {
+        const id = P().nextId('lb');
+        if (isCurve(pc)) L.push({ id, kind: 'curve', x: pc.a.x, y: pc.a.y, x2: pc.b.x, y2: pc.b.y, cx: pc.c.x, cy: pc.c.y, r: pc.r, turn: pc.turn, ref: pc.ref, seg: pc.seg, mode, fields: newFields('curve'), show: { n: false, e: false, z: false }, ...base() });
+        else { const f = newFields('line'); L.push({ id, kind: 'bearing', x: pc.a.x, y: pc.a.y, x2: pc.b.x, y2: pc.b.y, ref: pc.ref, seg: pc.seg, mode, dist: !!opts.bdist, ...(f ? { fields: f } : {}), show: { n: false, e: false, z: false }, ...base() }); }
+      }
+    });
+    ctx.say(t('mt.lb.brg.added', { n: add.length, total: labels().length }));
+    return add.length;
+  }
+  function startLabelBearing() {
+    openLabels();
+    const next = () => {
+      job = { kind: 'lbrg' };
+      ctx.say(t('mt.lb.brg.hint'));
+      ctx.armPick(t('mt.pick.bline'), (p) => {
+        const all = [...pieces(), ...curves()], tol = 14 / ctx.view.zoom;
+        const hs = M.nearestPiece(all.filter((x) => !isCurve(x)), p, tol), hc = M.nearestCurve(all.filter(isCurve), p, tol), hit = hs && hc ? (hc.d < hs.d ? hc : hs) : hs || hc;
+        if (!hit) ctx.say(t('mt.lb.brg.none'));
+        else addBearing(opts.ball ? all.filter((pc) => sameRef(pc.ref, hit.piece.ref)) : [hit.piece]);
+        next();
+      });
+    };
+    next();
+  }
+
+  // ------------------------------------------------------------------ the label editor: which fields show, in what order, one to a line
+  const fieldsOf = (l) => (l.kind === 'curve' ? l.fields || DEFAULT_CURVE_FIELDS : l.fields || (l.dist !== false ? ['dir', 'dist'] : ['dir']));
+  /** Change one label's fields (and remember them as the set for the next label of its kind: this browser). */
+  function setFields(l, fields) {
+    const f = fields.slice();
+    if (l.kind === 'curve') opts.cfields = f; else opts.lfields = f;
+    save('mt.labels', opts);
+    edit(t('mt.undo.fields'), (A) => { const x = A.find((y) => y.id === l.id); if (x) { x.fields = f; if (x.kind === 'bearing') x.dist = f.includes('dist'); } });
+  }
+  function editorBlock(l) {
+    const all = l.kind === 'curve' ? CURVE_FIELDS : LINE_FIELDS, on = fieldsOf(l).filter((f) => all.includes(f)), order = [...on, ...all.filter((f) => !on.includes(f))];
+    const presets = l.kind === 'curve' ? [['common', 'mt.pre.common'], ['chord', 'mt.pre.chord'], ['all', 'mt.pre.all']] : [['bd', 'mt.pre.bd'], ['b', 'mt.pre.b']];
+    const rows = order.map((f) => {
+      const sel = on.includes(f), i = on.indexOf(f);
+      const c = el('input', { type: 'checkbox', checked: sel, 'aria-label': t('mt.cf.n.' + f), 'data-mt-field': f, onchange: () => setFields(l, c.checked ? [...on, f] : on.filter((x) => x !== f)) });
+      const mv = (d) => { const n = on.slice(); [n[i], n[i + d]] = [n[i + d], n[i]]; setFields(l, n); };
+      return el('div', { className: 'cv-row', 'data-mt-frow': f },
+        el('label', { className: 'cv-check', style: 'margin:0;flex:1' }, c, t('mt.cf.n.' + f)),
+        el('button', { type: 'button', className: 'btn-icon-cc', 'aria-label': t('mt.ed.up', { f: t('mt.cf.n.' + f) }), 'data-mt-up': f, disabled: !sel || i === 0, onclick: () => mv(-1) }, el('i', { className: 'bi bi-arrow-up', 'aria-hidden': 'true' })),
+        el('button', { type: 'button', className: 'btn-icon-cc', 'aria-label': t('mt.ed.down', { f: t('mt.cf.n.' + f) }), 'data-mt-down': f, disabled: !sel || i === on.length - 1, onclick: () => mv(1) }, el('i', { className: 'bi bi-arrow-down', 'aria-hidden': 'true' })));
+    });
+    const modeSel = el('select', { className: 'cv-select', 'data-mt-e-mode': '', 'aria-label': t('mt.o.bmode') }, el('option', { value: 'bearing', selected: l.mode !== 'azimuth' }, t('mt.o.bmode.bearing')), el('option', { value: 'azimuth', selected: l.mode === 'azimuth' }, t('mt.o.bmode.azimuth')));
+    modeSel.addEventListener('change', () => edit(t('mt.undo.fields'), (A) => { const x = A.find((y) => y.id === l.id); if (x) x.mode = modeSel.value; }));
+    const flip = el('input', { type: 'checkbox', checked: !!l.flip, 'data-mt-e-flip': '', onchange: () => edit(t('mt.undo.fields'), (A) => { const x = A.find((y) => y.id === l.id); if (x) { if (flip.checked) x.flip = true; else delete x.flip; } }) });
+    return el('fieldset', { className: 'cv-checks', 'data-mt-editor': l.id },
+      el('legend', { className: 'cv-note' }, t('mt.ed.title', { kind: t('mt.lb.kind.' + l.kind) })),
+      el('p', { className: 'cv-note', style: 'margin:0' }, t('mt.ed.lede')),
+      el('div', { className: 'cv-row', style: 'flex-wrap:wrap' }, ...presets.map(([id, key]) => btn(t(key), () => setFields(l, (l.kind === 'curve' ? PRESETS.curve : PRESETS.line)[id]), 'data-mt-preset-' + id))),
+      ...rows,
+      el('div', { className: 'cv-row' }, el('label', {}, t('mt.o.bmode')), modeSel),
+      el('label', { className: 'cv-check' }, flip, t('mt.ed.flip')),
+      el('p', { className: 'cv-note', style: 'margin:0' }, t('mt.ed.kept')),
+      el('div', { className: 'cv-row' }, btn(t('mt.ed.done'), () => { editId = null; renderLabels(); }, 'data-mt-ed-done')));
+  }
+
   function renderLabels() {
     if (!lWin || !lWin.dlg.isConnected) return;
     const L = labels(), E = env();
@@ -246,20 +325,33 @@ export function createMeasureTools(ctx) {
       const c = el('input', { type: 'checkbox', checked: !!l.show[key], 'aria-label': t('mt.show.' + key), 'data-mt-show': key, onchange: () => edit(t('mt.undo.show'), (A) => { const x = A.find((y) => y.id === l.id); if (x) x.show = { ...x.show, [key]: c.checked }; }) });
       return el('label', { className: 'cv-check', style: 'margin:0' }, c, t('mt.show.short.' + key));
     };
+    const flag = (l, key, lbl) => {   // a bearing label's own switches: the distance, and azimuth in place of bearing
+      const on = key === 'mode' ? l.mode === 'azimuth' : l.dist !== false;
+      const c = el('input', { type: 'checkbox', checked: on, 'aria-label': t(lbl), 'data-mt-flag': key, onchange: () => edit(t('mt.undo.show'), (A) => { const x = A.find((y) => y.id === l.id); if (x) { if (key === 'mode') x.mode = c.checked ? 'azimuth' : 'bearing'; else { x.dist = c.checked; if (x.fields) x.fields = c.checked ? [...x.fields.filter((f) => f !== 'dist'), 'dist'] : x.fields.filter((f) => f !== 'dist'); } } }) });
+      return el('label', { className: 'cv-check', style: 'margin:0' }, c, t(lbl));
+    };
     const rows = L.map((l, i) => el('tr', { 'data-mt-row': l.id },
-      el('td', {}, String(i + 1)), el('td', {}, t('mt.kind.' + l.kind)),
+      el('td', {}, String(i + 1)), el('td', {}, t('mt.lb.kind.' + l.kind)),
       el('td', {}, el('button', { type: 'button', className: 'cv-linkbtn', 'data-mt-zoom': l.id, onclick: () => zoom(l) }, M.labelLines(l, E).join(' · '))),
-      el('td', {}, el('div', { className: 'cv-row' }, ...(l.kind === 'point' ? [toggle(l, 'n'), toggle(l, 'e'), toggle(l, 'z')] : l.kind === 'soe' ? [toggle(l, 'z')] : []))),
+      el('td', {}, el('div', { className: 'cv-row', style: 'flex-wrap:wrap' }, ...(l.kind === 'point' ? [toggle(l, 'n'), toggle(l, 'e'), toggle(l, 'z')] : l.kind === 'soe' ? [toggle(l, 'z')] : l.kind === 'bearing' ? [flag(l, 'dist', 'mt.show.dist'), flag(l, 'mode', 'mt.show.az')] : []), ...(l.kind === 'bearing' || l.kind === 'curve' ? [el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-mt-edit-label': l.id, onclick: () => { editId = editId === l.id ? null : l.id; renderLabels(); } }, t('mt.ed.edit'))] : []))),
       el('td', {}, el('button', { type: 'button', className: 'cv-x', 'aria-label': t('mt.remove'), 'data-mt-remove': l.id, onclick: () => edit(t('mt.undo.remove'), (A) => { A.splice(A.findIndex((y) => y.id === l.id), 1); }) }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' })))));
     lWin.body.replaceChildren(
       el('p', { className: 'cv-note' }, t('mt.lb.lede')),
       el('div', { className: 'cv-row', style: 'flex-wrap:wrap' },
-        btn(t('mt.cmd.label-soe'), () => command('label-soe'), 'data-mt-start-soe'), btn(t('mt.cmd.label-point'), () => command('label-point'), 'data-mt-start-point'), btn(t('mt.cmd.label-slope'), () => command('label-slope'), 'data-mt-start-slope')),
+        btn(t('mt.cmd.label-soe'), () => command('label-soe'), 'data-mt-start-soe'), btn(t('mt.cmd.label-point'), () => command('label-point'), 'data-mt-start-point'), btn(t('mt.cmd.label-slope'), () => command('label-slope'), 'data-mt-start-slope'), btn(t('mt.cmd.label-bearing'), () => command('label-bearing'), 'data-mt-start-bearing')),
       el('fieldset', { className: 'cv-checks' }, el('legend', { className: 'cv-note' }, t('mt.lb.newshow')), check('n', t('mt.show.n')), check('e', t('mt.show.e')), check('z', t('mt.show.z')), check('soeZ', t('mt.show.soez'))),
+      el('fieldset', { className: 'cv-checks', 'data-mt-brgopts': '' }, el('legend', { className: 'cv-note' }, t('mt.lb.brg.legend')),
+        el('div', { className: 'cv-row' }, el('label', { for: 'mt-o-bmode' }, t('mt.o.bmode')), (() => {
+          const sel = el('select', { className: 'cv-select', id: 'mt-o-bmode', 'data-mt-opt': 'bmode' }, el('option', { value: 'bearing', selected: opts.bmode !== 'azimuth' }, t('mt.o.bmode.bearing')), el('option', { value: 'azimuth', selected: opts.bmode === 'azimuth' }, t('mt.o.bmode.azimuth')));
+          sel.addEventListener('change', () => { opts.bmode = sel.value; save('mt.labels', opts); });
+          return sel;
+        })()),
+        (() => { const w = check('bdist', t('mt.o.bdist')); w.querySelector('input').addEventListener('change', () => { delete opts.lfields; save('mt.labels', opts); }); return w; })(), check('ball', t('mt.o.ball')), el('p', { className: 'cv-note' }, t('mt.o.bangle', { f: t('mt.o.bangle.' + angleFmt()) }))),
       el('div', { className: 'cv-row', style: 'flex-wrap:wrap;margin:.5rem 0' }, numBox('dec', t('mt.o.dec'), 0, 4), numBox('mm', t('mt.o.mm'), 1, 6)),
       L.length ? el('div', { className: 'cv-table-wrap' }, el('table', { className: 'cv-table', 'data-mt-table': '' },
         el('thead', {}, el('tr', {}, ...['#', t('mt.c.kind'), t('mt.c.text'), t('mt.c.show'), ''].map((h) => el('th', { scope: 'col' }, h)))), el('tbody', {}, ...rows)))
-        : el('p', { className: 'cv-note', 'data-mt-none': '' }, t('mt.lb.none')));
+        : el('p', { className: 'cv-note', 'data-mt-none': '' }, t('mt.lb.none')),
+      ...(editId && L.find((x) => x.id === editId) ? [editorBlock(L.find((x) => x.id === editId))] : []));
     lWin.foot.replaceChildren(
       ...(L.length ? [btn(t('mt.lb.clear'), () => edit(t('mt.undo.clear'), (A) => { A.splice(0, A.length); }), 'data-mt-clear')] : []),
       btn(t('mt.close'), () => lWin?.dlg.close(), 'data-mt-done', true));
@@ -269,7 +361,7 @@ export function createMeasureTools(ctx) {
     renderLabels();
   }
   function zoom(l) {
-    const h = U() === 'm' ? 40 : 120, cx = l.kind === 'slope' ? (l.x + l.x2) / 2 : l.x, cy = l.kind === 'slope' ? (l.y + l.y2) / 2 : l.y;
+    const two = l.kind === 'slope' || l.kind === 'bearing' || l.kind === 'curve', h = U() === 'm' ? 40 : 120, cx = two ? (l.x + l.x2) / 2 : l.x, cy = two ? (l.y + l.y2) / 2 : l.y;
     ctx.view.fit({ minX: cx - h * 0.75, maxX: cx + h * 0.75, minY: cy - h / 2, maxY: cy + h / 2 });
   }
 
@@ -290,6 +382,15 @@ export function createMeasureTools(ctx) {
         const at = job && cur && picking ? cur : shown?.kind === 'sta' ? shown.p : null, so = at ? M.stationOffset(e, at.x, at.y) : null;
         if (so) { const a = S(at.x, at.y), b = S(so.x, so.y); c2d.setLineDash([4, 3]); c2d.beginPath(); c2d.moveTo(a.x, a.y); c2d.lineTo(b.x, b.y); c2d.stroke(); c2d.setLineDash([]); dot(so); dot(at); }
       }
+    }
+    if (job?.kind === 'lbrg' && cur && picking) {   // the piece a click would label
+      const tol = 14 / ctx.view.zoom, hs = M.nearestPiece(pieces(), cur, tol), hc = M.nearestCurve(curves(), cur, tol), hit = hs && hc ? (hc.d < hs.d ? hc : hs) : hs || hc;
+      if (hit && isCurve(hit.piece)) {
+        const g = hit.piece, a0 = Math.atan2(g.a.y - g.c.y, g.a.x - g.c.x);
+        c2d.globalAlpha = 0.45; c2d.lineWidth = 6; c2d.beginPath();
+        for (let k = 0; k <= 40; k++) { const th = a0 + g.turn * g.delta * (k / 40), q = S(g.c.x + g.r * Math.cos(th), g.c.y + g.r * Math.sin(th)); if (k) c2d.lineTo(q.x, q.y); else c2d.moveTo(q.x, q.y); }
+        c2d.stroke(); c2d.globalAlpha = 1; c2d.lineWidth = 1.5;
+      } else if (hit) { const p = S(hit.piece.a.x, hit.piece.a.y), q = S(hit.piece.b.x, hit.piece.b.y); c2d.globalAlpha = 0.45; c2d.lineWidth = 6; c2d.beginPath(); c2d.moveTo(p.x, p.y); c2d.lineTo(q.x, q.y); c2d.stroke(); c2d.globalAlpha = 1; c2d.lineWidth = 1.5; }
     }
     const a = job?.a || null;
     if (a && cur && picking) {
@@ -312,6 +413,7 @@ export function createMeasureTools(ctx) {
       case 'label-soe': ctx.setTool('select'); startLabelSoe(); return true;
       case 'label-point': ctx.setTool('select'); startLabelPoint(); return true;
       case 'label-slope': ctx.setTool('select'); startLabelSlope(); return true;
+      case 'label-bearing': ctx.setTool('select'); startLabelBearing(); return true;
       case 'labels': openLabels(); return true;
       default: return false;
     }

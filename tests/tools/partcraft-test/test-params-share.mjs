@@ -126,5 +126,38 @@ const pat = P.addFeature(part, 'lpattern', { seeds: [h1.id], dir: { kind: 'world
   ok(SC.scriptToPart(SC.partToScript(part).text).part.features[2].buildWhen === 'holes > 100', 'a condition on a sketch through the script');
 }
 
+section('0.14 MW.556: one Update for the parts of an assembly that link one file');
+{
+  const AP = await import(DEV + 'asm-params.js');
+  const csv1 = 'name,value or formula\r\nwidth,100\r\nthick,10\r\n', csv2 = 'name,value or formula\r\nwidth,150\r\nthick,10\r\nbroken,nope * 2\r\n';
+  const plate = (id) => {
+    const pt = P.newPart('Plate');
+    const sk1 = P.addFeature(pt, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: F.blockSketch(100, 50).sk });
+    const ex = P.addFeature(pt, 'extrude', { sketch: sk1.id, depth: 10 });
+    pt.params = { vars: [], links: [{ target: ex.id + '.depth', expr: 'width / 10' }], shared: PS.readSharedText(csv1, 'sizes.csv', id).shared };
+    PP.applyPartParams(pt);
+    return { pt, ex };
+  };
+  const a = plate('plateaaa01'), c = plate('platebbb02');
+  const loose = P.newPart('Loose');
+  const asm = { parts: { p1: { name: 'Plate', part: JSON.parse(P.toJSON(a.pt)) }, p2: { name: 'Plate', part: JSON.parse(P.toJSON(c.pt)) }, p3: { name: 'Loose', part: JSON.parse(P.toJSON(loose)) } },
+    instances: [{ id: 'i1', part: 'p1' }, { id: 'i2', part: 'p2' }, { id: 'i3', part: 'p3' }, { id: 'i4', part: 'p1' }] };
+  const files = AP.sharedFiles(asm);
+  ok(files.length === 1 && files[0].name === 'sizes.csv' && files[0].count === 2, 'the file is listed once with the two parts that link it');
+  const same = AP.planUpdate(asm, 'sizes.csv', csv1);
+  ok(same.ok && !same.parts.length && !same.changes.length, 'the same file: nothing to update');
+  const plan = AP.planUpdate(asm, 'sizes.csv', csv2);
+  ok(plan.ok && plan.parts.join() === 'p1,p2' && plan.changes.length === 1 && plan.changes[0].name === 'width' && plan.changes[0].was === '100' && plan.changes[0].now === '150', `the values that changed: ${JSON.stringify(plan.changes)}`);
+  ok(plan.bad.length === 1 && /nope/.test(plan.bad[0].why), 'a formula naming a missing value is listed and left out');
+  const before = JSON.stringify(asm);
+  ok(JSON.stringify(asm) === before, 'planning changes nothing');
+  const done = AP.applyUpdate(asm, plan);
+  const depth = (pid) => asm.parts[pid].part.features.find((f) => f.type === 'extrude').depth;
+  ok(done.rebuilt.length === 2 && !done.errors.length && depth('p1') === 15 && depth('p2') === 15, 'both plates took the new width');
+  ok(asm.parts['p1'].part.params.shared.id === 'plateaaa01' && asm.parts['p2'].part.params.shared.id === 'platebbb02', 'each part keeps its own link id');
+  ok(!asm.parts.p3.part.params && AP.planUpdate(asm, 'other.csv', csv2).ok === false, 'a part with no link is left alone; a file no part links is refused');
+  ok(!AP.planUpdate(asm, 'sizes.csv', 'nothing,here\r\n').ok, 'a file with no header is refused whole');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

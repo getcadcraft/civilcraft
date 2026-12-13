@@ -12,6 +12,18 @@ export async function elemNumMode({ APP, WebIFC, IfcModel, quiet }) {
   const N = await imp('new-model.js'), OPS = await imp('model-ops.js'), { IfcEditor } = await imp('ifc-edit.js');
   const E = await imp('element-numbers.js'), { ModelWriter } = await imp('model-write.js'), C = await imp('copy-to-levels.js');
   let bad = 0, good = 0;
+  const fi = process.argv.indexOf('--file');
+  if (fi > 0) {   // timing on a large file: node bin/test-bimcraft.mjs --elemnum --file <ifc>  (ws11a for the big ones; the VPS only for a few MB)
+    const fs = await import('node:fs');
+    const eng = await quiet(IfcModel.create)(WebIFC, null);
+    let t0 = Date.now(); await quiet((b) => eng.load(b))(new Uint8Array(fs.readFileSync(process.argv[fi + 1]))); const tLoad = Date.now() - t0;
+    const e = new IfcEditor(WebIFC, eng), w = new ModelWriter(e.W, e.api, e.mid);
+    t0 = Date.now(); const list = E.numberable(w).length, need = E.needsNumbers(w); const tCheck = Date.now() - t0;
+    t0 = Date.now(); const n = E.numberOnOpen(e); const tNum = Date.now() - t0;
+    console.log(`elements ${list}; needed numbers ${need}; numbered ${n}; load ${tLoad} ms, check ${tCheck} ms, numbering ${tNum} ms; dirty ${e.dirty}`);
+    t0 = Date.now(); const again = E.numberOnOpen(e); console.log(`second call: ${again} numbered, ${Date.now() - t0} ms`);
+    return 0;
+  }
   const ok = (c, label, d) => { if (c) good++; else bad++; console.log((c ? '  ok   ' : '  FAIL ') + label + (!c && d !== undefined ? ' ' + JSON.stringify(d) : '')); };
   const open = async (bytes) => { const eng = await quiet(IfcModel.create)(WebIFC, null); await quiet((b) => eng.load(b))(bytes); return new IfcEditor(WebIFC, eng); };
   const text = N.newBuilding({ name: 'Num', levels: N.stackLevels(2, 3000, (i) => 'Level ' + (i + 1)), fileName: 'n.ifc', now: new Date('2026-12-09T12:00:00Z') });
@@ -77,11 +89,27 @@ export async function elemNumMode({ APP, WebIFC, IfcModel, quiet }) {
   ed = await open(ed.save());
   ok(E.numberable(wr()).every((id) => E.numberOf(wr(), id) === ''), 'no element carries a number now');
   ok(E.needsNumbers(wr()), 'it needs numbers');
-  const ra = wr().run((w) => E.ensureNumbers(w));
+  const wasDirty = ed.dirty, nChanges = ed.changes.length;
+  const ra = { assigned: new Array(E.numberOnOpen(ed)) };   // the on-open call: no recorded change
+  ok(ra.assigned.length >= 2 && !wasDirty && !ed.dirty && ed.changes.length === nChanges, 'numbered on open: the file is not marked changed, nothing to undo', { n: ra.assigned.length, dirty: ed.dirty });
+  ok(!E.needsNumbers(wr()) && E.numberOnOpen(ed) === 0, 'a second open-call does nothing');
   const got = nums().map((x) => x[1]);
   ok(got.length >= 2 && got.every((v) => /^\d{6}$/.test(v)) && new Set(got).size === got.length, 'every element is numbered, all different', got);
   ed = await open(ed.save());
   ok(nums().map((x) => x[1]).join() === got.join(), 'saved and reopened: unchanged');
+  console.log('== Where it shows');
+  {
+    const S = await imp('model-schedule.js'), PS = await imp('props-sheet.js');
+    const sn = snap(), numMap = E.numbersOf(wr(), sn.walls.map((x) => x.id));
+    const sc = S.schedules(sn, new Map(), { fmtLen: String, fmtArea: String, t: (k) => k, numbers: numMap }).walls;
+    ok(sc.head[sc.head.length - 1] === 'schedule.col.elnum' && sc.rows.every((r) => r.length === sc.head.length) && sc.total.length === sc.head.length, 'the wall schedule has the Element number column');
+    ok(sc.rows.map((r) => r[r.length - 1]).join(', ').split(', ').sort().join() === got.slice().sort().join(), 'its cells hold the numbers of the walls of each row', sc.rows);
+    const none = S.schedules(sn, new Map(), { fmtLen: String, fmtArea: String, t: (k) => k }).walls;
+    ok(none.head.length === sc.head.length - 1, 'with no numbers given the schedule is as before');
+    const tb = PS.propsTable(ed, sn.walls.map((x) => x.guid));
+    const ci = tb.head.indexOf('CadCraft_ElementNumber.Number');
+    ok(ci > 0 && tb.kinds[ci] === 'read only' && tb.rows.every((r) => /^\d{6}$/.test(r[ci])), 'the spreadsheet export has the number, read only', tb.head);
+  }
   void plain; void ra;
   return bad ? 1 : (console.log('elemnum: ' + good + ' passed'), 0);
 

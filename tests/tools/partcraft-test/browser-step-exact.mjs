@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-step-exact.mjs — 0.9.1 FIX-091-EXACT-STEP in headless Chromium, on the shipped default (the mesh kernel alone):
  * the flange opened, Export › STEP AP242 (exact solid) and STEP AP214 (exact solid) enabled and clicked, the downloads read

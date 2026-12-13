@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file — parse-failure diagnostics of a file-format reader: technical English that names the format's own fields and limits (0.14 fixup 2026-12-12, flagged for the owner) */
 /**
  * read-vrml.js — VRML 97 (.wrl, ISO/IEC 14772-1; also gzip .wrz) and X3D XML (.x3d, ISO/IEC 19775) scene graphs (CVT.3). Read:
  * Group, Transform (translation, rotation, scale, scaleOrientation, center), Switch / LOD / Collision / Billboard / Anchor,

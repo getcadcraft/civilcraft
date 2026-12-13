@@ -33,6 +33,7 @@ const LAYOUT = {
   create: { large: ['surface.geo-mine'], small: ['surface.geo-link'] },   // FX.805: what fits no discipline tab; the rest moved
   // FX.805 (s-2467): the discipline tabs (input-civilcraft.js DISCIPLINES)
   editsurface: { large: ['surface.breakline'], small: ['surface.boundary', 'surface.points'] },   // FX.845: + Points
+  boundaryedit: { large: ['surface.boundary-extract'], small: ['surface.boundary-remove'] },   // 0.15 FX.1072 (s-2672)
   tinedit: { large: ['surface.edit-boundary'], small: ['surface.tin-tri', 'surface.tin-add', 'surface.tin-rm'] },   // 0.13.1 s-2582: the rest under the group's arrow
   terrains: { large: ['surface.terrains'], small: ['surface.terrain-templates', 'surface.surface-merge', 'surface.ground-contours'] },
   surfaceview: { large: ['surface.triangles'], small: [] },   // FX.845
@@ -45,19 +46,19 @@ const LAYOUT = {
   utilitiesgrp: { large: ['surface.utilities'], small: ['surface.util-run', 'surface.water'] },
   review: { large: ['surface.issues'], small: [] },
   // FX.801 (s-2347): the Geometry tab's groups (input-civilcraft.js GEOMETRY_RIBBON)
-  points: { large: ['surface.design-point'], small: ['surface.point-groups', 'surface.station-offset', 'surface.create-points'] },   // 0.13.1 s-2578
+  points: { large: ['surface.design-point'], small: ['surface.point-groups', 'surface.station-offset', 'surface.create-points', 'survey.inverse', 'survey.best-fit'] },   // 0.13.1 s-2578
   alignments: { large: ['design.alignment'], small: ['design.alignment-from-line'] },
   profiles: { large: ['design.profile'], small: ['design.pvi-add'] },
   sections: { large: ['surface.sections'], small: ['surface.free-section', 'surface.section-lines', 'surface.sample-lines'] },
   exchange: { large: ['export.landxml'], small: ['gis.import', 'gis.export'] },
-  drawshapes: { large: ['cvdraw.line'], small: ['cvdraw.polyline', 'cvdraw.arc', 'cvdraw.circle', 'cvdraw.rect'] },   // 0.14 FX.958: the Drawing tab
-  modifyshapes: { large: ['cvdraw.move'], small: ['cvdraw.copy', 'cvdraw.rotate', 'cvdraw.offset'] },
+  drawshapes: { large: ['cvdraw.line'], small: ['cvdraw.polyline', 'cvdraw.arc', 'cvdraw.tarc', 'cvdraw.circle', 'cvdraw.rect'] },   // 0.14 FX.958: the Drawing tab
+  modifyshapes: { large: ['cvdraw.move'], small: ['cvdraw.copy', 'cvdraw.rotate', 'cvdraw.offset', 'cvdraw.fillet'] },
   traceshapes: { large: ['cvdraw.to-feature'], small: ['cvdraw.to-pad', 'cvdraw.to-parcel'] },
   featurelines: { large: ['surface.fl-terrain'], small: ['surface.fl-group', 'surface.fl-offset', 'surface.fl-slope'] },   // FX.802 (s-2459): the rest under the group's arrow
   clipboard: { large: ['edit.paste'], small: ['edit.cut', 'edit.copy', 'edit.paste-in-place', 'edit.duplicate', 'edit.delete'] },
   selection: { large: ['view.select'], small: ['edit.select-all', 'edit.select-none'] },
   export: { large: ['export.dxf'], small: ['export.dwg', 'export.ifc'] },   // FX.801: LandXML moved to Geometry
-  measure: { large: ['surface.measure'], small: ['measure.two-point', 'measure.station', 'measure.labels', 'measure.label-soe', 'measure.label-point', 'measure.label-slope'] },   // 0.12 SU.2032
+  measure: { large: ['surface.measure'], small: ['measure.two-point', 'measure.station', 'measure.labels', 'measure.label-soe', 'measure.label-point', 'measure.label-slope', 'measure.label-bearing'] },   // 0.12 SU.2032
 };
 const SKIP = new Set(['surface.landscape', 'surface.powerlines']);   // the Workspace group switches workspaces on the ribbon
 const WS_TAB_LABELS = new Set(['input.m.landscape', 'input.m.powerlines']);   // 0.7.1: the style's workspace tabs (context tabs here)
@@ -65,12 +66,12 @@ const TOOLBOX = [   // [label key, [ids]] — the drawing tools; workspaces foll
   ['input.grp.surface', ['surface.breakline', 'surface.boundary', 'surface.feature', 'surface.mass', 'surface.ground-contours', 'surface.river', 'surface.ramp', 'surface.sections', 'surface.free-section', 'surface.grades']],
   ['input.grp.design', ['design.alignment', 'design.alignment-from-line', 'design.pad', 'design.pipe', 'design.profile']],
   ['input.grp.view', ['view.select', 'view.fit', 'view.view3d', 'surface.measure', 'measure.two-point', 'measure.station']],   // + measure: 0.12 SU.2032
-  ['input.grp.measure', ['measure.label-soe', 'measure.label-point', 'measure.label-slope', 'measure.labels']],   // 0.12 SU.2032
-  ['input.grp.drawing', ['cvdraw.line', 'cvdraw.polyline', 'cvdraw.arc', 'cvdraw.circle', 'cvdraw.rect', 'cvdraw.move', 'cvdraw.copy', 'cvdraw.rotate', 'cvdraw.offset', 'cvdraw.to-feature', 'cvdraw.to-pad', 'cvdraw.to-parcel']],   // 0.14 FX.958
+  ['input.grp.measure', ['measure.label-soe', 'measure.label-point', 'measure.label-slope', 'measure.label-bearing', 'survey.inverse', 'survey.best-fit', 'measure.labels']],   // 0.12 SU.2032
+  ['input.grp.drawing', ['cvdraw.line', 'cvdraw.polyline', 'cvdraw.arc', 'cvdraw.tarc', 'cvdraw.circle', 'cvdraw.rect', 'cvdraw.move', 'cvdraw.copy', 'cvdraw.rotate', 'cvdraw.offset', 'cvdraw.fillet', 'cvdraw.to-feature', 'cvdraw.to-pad', 'cvdraw.to-parcel']],   // 0.14 FX.958
 ];
 // ORS4 menu (owner 2026-11-27): File, Edit, View and the workspace switcher come first. The drawing groups show where the classic toolbar shows
 // them: Surface in Civil and Power lines, Design in Civil; View and the measure tools everywhere; each workspace's own groups in it alone.
-const FIRST = [['tb-file', 'input.grp.file', ['file.new', 'file.open', 'file.save', 'file.save-older']],
+const FIRST = [['tb-file', 'input.grp.file', ['file.new', 'file.open', 'file.save', 'file.save-as']],
   ['tb-edit', 'input.grp.edit', ['edit.undo', 'edit.redo', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.delete']]];
 // FX.750: the registry groups whose commands the toolbox group lists under its More button (the group keeps every command of its kind)
 const MORE_OF = { 'tb-file': ['file', 'export'], 'tb-edit': ['edit'], tb0: ['surface', 'gis'], tb1: ['design'], tb2: ['view'], tb3: ['measure'], tb4: ['drawing'], 'tb-workspace': ['-'] };
@@ -153,10 +154,14 @@ export function mountCivilWorkspace({ root }) {
         const key = pn.label.replace('input.m.', ''), ok = (id) => byId.has(id) && !SKIP.has(id);
         const ids = [...new Set(pn.items.flatMap(itemIds))].filter(ok), rest = [...new Set(pn.more || [])].filter(ok);
         const all = [...ids, ...rest.filter((id) => !ids.includes(id))];
+        // s-2678 (Zane, 2026-12-12): a { split: [ids] } item is ONE tool with a caret (the ribbon engine's `splits`: first id → every id): the others are not drawn again
+        const splits = {};
+        for (const it of pn.items) if (it && Array.isArray(it.split)) { const s = it.split.filter(ok); if (s.length > 1) splits[s[0]] = s; }
+        const inSplit = new Set(Object.values(splits).flatMap((s) => s.slice(1)));
         const lay = LAYOUT[key] || { large: ids, small: [] };
-        const large = lay.large.filter((id) => all.includes(id)), small = lay.small.filter((id) => all.includes(id) && !large.includes(id));
-        const more = all.filter((id) => !large.includes(id) && !small.includes(id));
-        return { id: 'g' + ti + '-' + pi, label: t(pn.label), large, stacks: stack(small), ...(more.length ? { more } : {}) };
+        const large = lay.large.filter((id) => all.includes(id) && !inSplit.has(id)), small = lay.small.filter((id) => all.includes(id) && !large.includes(id) && !inSplit.has(id));
+        const more = all.filter((id) => !large.includes(id) && !small.includes(id) && !inSplit.has(id));
+        return { id: 'g' + ti + '-' + pi, label: t(pn.label), large, stacks: stack(small), ...(Object.keys(splits).length ? { splits } : {}), ...(more.length ? { more } : {}) };
       }).filter((g) => g.large.length || g.stacks.length || g.more?.length);
       if (ti === 0) groups.unshift({ id: 'workspace', label: t('cv.ws.switcher'), large: Object.keys(WS), stacks: [], more: [...SKIP].filter((id) => byId.has(id)) });   // FX.750: the Surface menu's two workspace switches (surface.landscape / surface.powerlines) under its arrow   // owner 2026-11-28: the three workspaces as large buttons side by side, not a small stack
       return { tab: 't' + ti, label: t(tab.label), groups };

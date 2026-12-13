@@ -78,8 +78,14 @@ try {
   await shot('02-terrain-templates.png');
   // add an interior shape
   await page.click('[data-tt-shape-add]'); await page.waitForTimeout(500);
+  // FX.1070: the new row waits (no shape yet, a hole); choose its shape, then Apply
+  const wait0 = await st((s) => s.terrainTemplates[0].pend?.shapes);
+  ok(wait0?.length === 2 && wait0[1].hole === true && !wait0[1].clip, 'Add a shape adds an interior shape (a hole) that waits for its shape', wait0);
+  const firstShape = await page.locator('[data-tt-shape-n="1"] option').evaluateAll((o) => o.map((x) => x.value).find((v) => v && v !== '__whole' && v !== '__more'));
+  await page.selectOption('[data-tt-shape-n="1"]', firstShape); await page.waitForTimeout(300);
+  await page.click('[data-tt] [data-ap-apply]'); await page.waitForTimeout(600);
   const shp = await st((s) => s.terrainTemplates[0].shapes);
-  ok(shp?.length === 2 && shp[1].hole === true, 'Add a shape adds an interior shape (a hole)', shp);
+  ok(shp?.length === 2 && shp[1].hole === true, 'after Apply the template has the interior shape (a hole)', shp);
   await shot('03-shape-hole.png');
   const sections = await E(() => { const p = window.civilcraft.project; return p.terrainResults().map((r) => r.q?.ok); });
   ok(sections.every((x) => x !== undefined), 'quantities still work with a hole');

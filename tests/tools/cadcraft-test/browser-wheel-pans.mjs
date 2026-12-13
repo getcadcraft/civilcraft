@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-wheel-pans.mjs — m-1737: a mouse whose wheel scrolls smoothly is read as a trackpad, so its wheel pans. CadCraft says once
  * where to change that, and Settings, Global, Input devices, Trackpad, Two-finger scroll = Zoom makes it zoom. Lab CadCraft, headless.

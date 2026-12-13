@@ -35,6 +35,9 @@ import { parseLayers, drawLayer } from './ps-preview.js';
 import { KINDS, cleanPrinterLink, sendNetwork, testLink, MarlinLink } from './ps-send.js';
 import { searchItems, loadItem, itemTris } from './ps-library.js';
 import { plateSolid } from './ps-slice.js';
+import { settingsParts } from './ps-settings.js';
+
+const LIFT_RATIO = 3;   // a part taller than this many times its narrower footprint side gets the "may lift off the bed" line
 import { stlBinary } from './ps-engines.js';
 import { plateView, cleanPlates, arrangePlates, parkSpots, plateOf, plateOrigin, plateStep, MAX_PLATES, DEFAULT_GAP } from './ps-plates.js';
 
@@ -52,7 +55,7 @@ export function printStagePanel(raw) {
   const log = [];
   const link = new MarlinLink({ serial: host.serial || null, onLine: (l) => { log.push(l); if (log.length > 12) log.shift(); }, onState: () => host.rerender() });
 
-  const KEYS = ['printer', 'material', 'quality', 'infill', 'supports', 'skirt', 'bridges', 'seam', 'start', 'end', 'bed'];
+  const KEYS = ['printer', 'material', 'quality', 'infill', 'supports', 'skirt', 'brim', 'bridges', 'seam', 'start', 'end', 'bed'];
   const setJob = (patch) => {
     // changing the printer moves the start and end G-code to the new printer's own, unless the person had edited them
     const move = patch.printer && patch.printer !== job.printer ? { start: job.start === defaultStart(job.printer) ? undefined : job.start, end: job.end === defaultEnd(job.printer) ? undefined : job.end } : {};
@@ -66,6 +69,8 @@ export function printStagePanel(raw) {
 
   // ---- the stage
   const sizeOf = (o) => [o.max[0] - o.min[0], o.max[1] - o.min[1], o.max[2] - o.min[2]];
+  // a part taller than LIFT_RATIO times its narrower footprint side may lift off the bed (help says so)
+  const mayLift = (z) => Math.min(z[0], z[1]) > 0 && z[2] > LIFT_RATIO * Math.min(z[0], z[1]);
   async function addItem(uuid, version) {
     busy = 'add'; message = null; host.rerender();
     try {
@@ -195,7 +200,7 @@ export function printStagePanel(raw) {
           if (!r.ok) { say(words('plate.save_failed', { n: p.n, why: r.detail || words('slice.' + (r.error || 'failed')) }), true); return; }
           seconds += r.stats.seconds; grams += Number(r.stats.grams) || 0;
           files.push({ name: name + '.gcode', data: r.lines.join('\n') + '\n' });
-        } else files.push({ name: name + '.' + kind, data: kind === 'stl' ? stlBinary(p.tris) : raw.plates.threeMF(p.tris, name) });
+        } else files.push({ name: name + '.' + kind, data: kind === 'stl' ? stlBinary(p.tris) : raw.plates.threeMF(p.tris, name, settingsParts(job)) });
       }
       host.download(base + '-plates.zip', raw.plates.zip(files), 'application/zip');
       const notes = [words(files.length === 1 ? 'plate.saved_one' : 'plate.saved', { n: files.length })];
@@ -392,7 +397,7 @@ export function printStagePanel(raw) {
       s ? el('p', { className: C.note, dataset: { psPlateOn: String(s.current + 1) } }, words('plate.on', { n: s.current + 1, count: plates[s.current].objects.length })) : null);
   }
   function stageBlock() {
-    const objs = host.objects(), plate = checkPlate(objs, job.bed);
+    const objs = host.objects(), plate = checkPlate(objs, job.bed), lift = objs.map((o, i) => (mayLift(sizeOf(o)) ? i : -1)).filter((i) => i >= 0);
     return el('div', { className: C.block },
       el('h3', { className: C.head }, words('h.stage')),
       blockDef() ? null : el('label', { className: C.field }, words('field.bed'), ' ', el('select', { className: C.select, dataset: { psBed: '' }, onchange: (e) => { setJob({ printer: e.target.value, bed: null }); host.showBed(job.bed); host.rerender(); } }, ...options(PRINTERS, 'printer', job.printer))),
@@ -406,6 +411,9 @@ export function printStagePanel(raw) {
       })) : el('p', { className: C.note, dataset: { psEmpty: '' } }, words(plateCount() > 1 ? 'plate.empty' : 'stage.empty')),
       objs.length ? el('p', { className: C.note }, words('stage.move')) : null,
       plate.overlaps.length ? el('p', { className: C.note, dataset: { psOverlap: '' } }, words('stage.overlap')) : null,
+      lift.length && !job.brim ? el('div', { dataset: { psLift: String(lift.length) } },
+        el('p', { className: C.note }, words('lift.warn', { names: lift.map((i) => objs[i].name).slice(0, 3).join(', ') })),
+        el('button', { type: 'button', className: C.btn, dataset: { psUseBrim: '' }, onclick: () => { setJob({ brim: 5 }); host.rerender(); } }, words('lift.use'))) : null,
       objs.length ? el('div', { className: C.row },
         el('button', { type: 'button', className: C.btn, dataset: { psArrange: '' }, onclick: doArrange }, words('stage.arrange')),
         el('button', { type: 'button', className: C.btn, dataset: { psFit: '' }, onclick: fitAll }, words('stage.fit'))) : null);
@@ -432,6 +440,7 @@ export function printStagePanel(raw) {
       field(words('field.infill'), el('input', { type: 'number', className: C.input, min: '0', max: '100', step: '5', value: String(job.infill), dataset: { psInfill: '' }, onchange: (e) => { setJob({ infill: e.target.value }); e.target.value = String(job.infill); } })),
       el('label', { className: C.check }, el('input', { type: 'checkbox', checked: job.bridges, dataset: { psBridges: '' }, onchange: (e) => setJob({ bridges: e.target.checked }) }), ' ', words('field.bridges')),
       field(words('field.seam'), el('select', { className: C.select, dataset: { psSeam: '' }, onchange: (e) => setJob({ seam: e.target.value }) }, ...['aligned', 'nearest'].map((k) => el('option', { value: k, selected: job.seam === k }, words('seam.' + k))))),
+      field(words('field.brim'), el('input', { type: 'number', className: C.input, min: '0', max: '20', step: '1', value: String(job.brim), dataset: { psBrim: '' }, onchange: (e) => { setJob({ brim: e.target.value }); e.target.value = String(job.brim); } })),
       el('label', { className: C.check }, el('input', { type: 'checkbox', checked: job.supports, dataset: { psSupports: '' }, onchange: (e) => setJob({ supports: e.target.checked }) }), ' ', words('field.supports')),
       linkDef() ? null : el('details', {}, el('summary', {}, words('field.gcode')),
         field(words('field.start'), el('textarea', { className: C.input, rows: 5, spellcheck: false, dataset: { psStart: '' }, onchange: (e) => setJob({ start: e.target.value }) }, job.start)),

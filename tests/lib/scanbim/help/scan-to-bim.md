@@ -40,6 +40,8 @@ Every proposal carries a number in millimeters: how far it sits from the scanned
 
 A small number says the points agree with the proposal. It does not say the building is that size: a scan has its own error, and the units and scale of the file are the file's.
 
+Walls you accept in BimCraft keep their own evidence figures (coverage and distances) in the property set `CadCraft_Evidence`; the report, the 3D color and the refresh are described in the BimCraft help "The evidence behind an element".
+
 ## With an AI assistant
 
 If you connect your own assistant (MCP), switch on this add-on's tools in Settings, Add-ons, **Assistant tools from add-ons**. The assistant can then read the scan and propose every floor, and draw the proposals when you ask it to. CadCraft has no AI of its own.

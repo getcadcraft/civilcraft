@@ -62,7 +62,8 @@ import { buildProfile, sampleSurface } from './profile.js';
 import { gradedSurface, gridVolume } from './grading.js';
 import { sectionBands, bandSegments } from './model-cut.js';
 import { ttShapes, cleanShapes, makeRegion, regionHas } from './terrain-regions.js';   // 0.13 FX.779   // 0.12 #2116: terrain template layers in the cross sections
-import { cleanMerge, sortItems, clipsFor, clipPatch, clipBreaklines, owned, visibleRuns } from './surface-merge.js';   // 0.12 #2167: merge order, clip boundaries, who owns which ground
+import { applied as appliedDrafts, splitDrafts } from './apply-draft.js';   // 0.15 FX.1070: drafts and pending changes are not computed
+import { cleanMerge, cleanMergeDrafts, cleanClipLoose, sortItems, clipsFor, clipPatch, clipBreaklines, owned, visibleRuns } from './surface-merge.js';   // 0.12 #2167: merge order, clip boundaries, who owns which ground
 import { cleanTerrain, installTerrains } from './terrains.js';
 import { installTerrainObjects } from './terrain-objects.js';   // 0.13 FX.778
 import { cleanFeatureTemplate, installFeatureTemplates, MAX_FT } from './feature-templates.js';   // 0.13 FX.779: feature templates
@@ -656,7 +657,7 @@ export class Project {
     const s = this.state;
     if (s.surface.tin) return [];
     const out = [];
-    for (const c of s.merge?.clips || []) {
+    for (const c of this.mergeApplied()?.clips || []) {
       if (!c.grid) continue;
       const poly = this.mergeShape(c.shape);
       if (poly && poly.length >= 3) out.push({ id: c.id, name: c.name, poly, ...c.grid });
@@ -981,10 +982,33 @@ export class Project {
     const src = shape.kind === 'parcel' ? (s.parcels || []).find((x) => x.id === shape.id) : s.pads.find((x) => x.id === shape.id);
     return src && src.pts?.length >= 3 ? src.pts.map((q) => ({ x: q.x, y: q.y })) : null;
   }
-  mergeDeps() { const m = this.state.merge; return m ? JSON.stringify([m, (m.clips || []).map((c) => this.mergeShape(c.shape))]) : ''; }
+  /** 0.15 FX.1070: the file keys of the terrain templates and clip boundaries: applied ones in their usual keys, drafts in keys of their own (an older build never sees a draft). */
+  draftKeys() {
+    const out = {}, s = this.state;
+    const tt = splitDrafts(s.terrainTemplates || []);
+    if (tt.keep.length) out.terrainTemplates = tt.keep;   // 0.9 WB.6: templates draped on a terrain
+    if (tt.drafts.length) out.terrainTemplateDrafts = tt.drafts;
+    if (s.merge) {
+      const cl = splitDrafts(s.merge.clips || []);
+      if (cl.keep.length || Object.keys(s.merge.order || {}).length) out.merge = cl.drafts.length ? { ...s.merge, clips: cl.keep } : s.merge;   // 0.12 #2167: merge order and clip boundaries (older builds ignore the key)
+      if (cl.drafts.length) out.mergeDrafts = cl.drafts;
+    }
+    { const ft = splitDrafts(s.featureTemplates || []); if (ft.keep.length) out.featureTemplates = ft.keep; if (ft.drafts.length) out.featureTemplateDrafts = ft.drafts; }   // 0.13 FX.779: feature templates (older builds ignore the key); 0.15 FX.1088: drafts in a key of their own
+    return out;
+  }
+  /** 0.15 FX.1070: the merge order and the clip boundaries the model works from: draft clips left out, pending changes not yet in (the state's own object when there are none). */
+  mergeApplied() {
+    const m = this.state.merge;
+    if (!m || !(m.clips || []).some((c) => c.draft || c.pend)) return m;
+    const clips = appliedDrafts(m.clips);
+    return clips.length || Object.keys(m.order || {}).length ? { ...m, clips } : undefined;   // only drafts and no order: as if there were no merge at all (no rebuild)
+  }
+  /** 0.15 FX.1070: the terrain templates the model works from (drafts left out, pending changes not yet in). */
+  ttApplied() { return appliedDrafts(this.state.terrainTemplates || []); }
+  mergeDeps() { const m = this.mergeApplied(); return m ? JSON.stringify([m, (m.clips || []).map((c) => this.mergeShape(c.shape))]) : ''; }
   /** 0.12 #2167: the grading items lowest merge order first (the last is on top), each with the clip boundaries that apply to it. */
   mergeItems(items) {
-    const m = this.state.merge;
+    const m = this.mergeApplied();
     if (!m) return items;
     const out = sortItems(items, m);
     if (!(m.clips || []).length) return out;
@@ -1152,7 +1176,7 @@ export class Project {
       // 0.12 pass 163 (#2116): the terrain templates' layers across each sample line go in the section's layer lines BEFORE the volumes
       // are worked out, so the bottom of a terrain template layer is part of the bottom surface (like a corridor template's
       // components): cut and fill run to it when the section view's "Volumes measured to" is the bottom surface
-      const ttBands = (this.state.terrainTemplates || []).length > 0, ttBy = new Map();
+      const ttBands = this.ttApplied().length > 0, ttBy = new Map();
       // 2026-12-09 (#2593): a layer under the EXISTING ground is a strip (stripLayers below), not a layer under the design
       const ttLayers = (sta, ln) => { const tb = sectionBands(this, ln, eg, g.surface || null); ttBy.set(sta, tb); return tb.filter((x) => !x.strips).flatMap((x) => bandSegments(x.bands, x.id)); };
       const ttStrip = (sta) => (ttBy.get(sta) || []).filter((x) => x.strips).flatMap((x) => bandSegments(x.bands, x.id));
@@ -1174,7 +1198,7 @@ export class Project {
     if (!g.surface || !eg) return null;
     const regions = g.regions.filter(Boolean);
     if (!regions.length) return null;
-    const bottom = this.state.display?.secBasis !== 'top' && (this.state.terrainTemplates || []).length > 0;
+    const bottom = this.state.display?.secBasis !== 'top' && this.ttApplied().length > 0;
     return this.memo('vol', this.surfaceDeps() + '|' + this.gradeDeps() + '|' + cell + (bottom ? '|bottom' + this.terrainTplDeps() : ''), () => {
       // 0.12 pass 163 (#2116): measured to the bottom surface (the section view's "Volumes measured to", the start), the bottom of a
       // terrain template's layers is part of it, as in the sections: inside the template's shape the surface cut and fill run to is
@@ -1293,10 +1317,10 @@ export class Project {
     return src && src.pts?.length >= 3 ? src.pts.map((q) => ({ x: q.x, y: q.y })) : undefined;   // undefined = the shape is gone
   }
   /** 0.12 #2116: what the terrain templates' drawings depend on (the sections' memo key); '' with none. (terrainDeps is terrains.js's.) */
-  terrainTplDeps() { const list = this.state.terrainTemplates || []; return list.length ? JSON.stringify([list, this.state.templates, list.map((x) => this.ttRegion(x))]) + (list.some((x) => x.terrain) ? this.terrainDeps() : '') : ''; }
+  terrainTplDeps() { const list = this.ttApplied(); return list.length ? JSON.stringify([list, this.state.templates, list.map((x) => this.ttRegion(x))]) + (list.some((x) => x.terrain) ? this.terrainDeps() : '') : ''; }
   /** 0.9 WB.6: every terrain template's quantities: [{ id, name, tpl, surface, q (terrainQuantities), problem }]. */
   terrainResults() {
-    const list = this.state.terrainTemplates || [];
+    const list = this.ttApplied();
     if (!list.length) return [];
     return this.memo('terrain-tpl', this.surfaceDeps() + '|' + (list.some((x) => x.surface === 'fg' || x.terrain) ? this.gradeDeps() : '') + (list.some((x) => x.terrain) ? this.terrainDeps() : '') + JSON.stringify([list, this.state.templates, list.map((x) => this.ttRegion(x))]), () => {
       const T = this.templateMap();
@@ -1383,8 +1407,7 @@ export class Project {
       ...(Object.keys(shellOut).length ? { shell: shellOut } : {}),   // 0.8 round 3: calc sheets + design reasons (older builds ignore it)
       ...((this.state.ponds || []).length ? { ponds: this.state.ponds } : {}),   // 0.8 EG.12: detention ponds
       ...((this.state.templates || []).length ? { templates: this.state.templates } : {}),   // 0.9 SU.1110: the project's corridor templates
-      ...((this.state.terrainTemplates || []).length ? { terrainTemplates: this.state.terrainTemplates } : {}),   // 0.9 WB.6: templates draped on a terrain
-      ...((this.state.featureTemplates || []).length ? { featureTemplates: this.state.featureTemplates } : {}),   // 0.13 FX.779: feature templates (older builds ignore the key)
+      ...this.draftKeys(),   // 0.15 FX.1070: terrain templates and clip boundaries not applied yet: their own keys (an older build never sees a draft); a pending change rides in its object (ignored by an older build)
       ...((this.state.offsetAlignments || []).length ? { offsetAlignments: this.state.offsetAlignments } : {}),   // 0.13 WB.11: offset alignments (older builds ignore the key and read the parent as before)
       ...((this.state.featureGroups || []).length ? { featureGroups: this.state.featureGroups } : {}),   // 0.13 FX.777: feature groups (older builds ignore the key)
       ...((this.state.terrains || []).length ? { terrains: this.state.terrains } : {}),   // 0.12 SU.2115: terrains built from feature lines (older builds ignore the key)
@@ -1393,7 +1416,6 @@ export class Project {
       ...(this.state.designRange ? { designRange: this.state.designRange } : {}),   // 0.12 CV.7: the design points' number range (older builds ignore the key)
       ...((this.state.pointGroups || []).length ? { pointGroups: this.state.pointGroups } : {}),   // 0.12 CV.8: named point groups
       ...(this.state.profilePoints ? { profilePoints: this.state.profilePoints } : {}),   // 0.12 CV.9: points shown on the profile views
-      ...(this.state.merge ? { merge: this.state.merge } : {}),   // 0.12 #2167: merge order and clip boundaries (older builds ignore the key)
       ...(this.state.site ? { site: this.state.site } : {}),   // 0.8 EG.63: address to site (an optional key with its own v: no new file version)
       ...((this.state.progress || []).length ? { progress: this.state.progress } : {}),   // 0.8 EG.39: progress from surveys
       ...((this.state.sectionLines || []).length ? { sectionLines: this.state.sectionLines } : {}),   // 0.8 SU.914 rest: saved free-section lines
@@ -1582,10 +1604,12 @@ export class Project {
     if (obj.siteLink && typeof obj.siteLink === 'object' && /^[A-Za-z0-9_-]{8,64}$/.test(String(obj.siteLink.link))) { const o = obj.siteLink.origin; s.siteLink = { link: String(obj.siteLink.link), origin: o && [o.x, o.y, o.z].every(Number.isFinite) ? { x: o.x, y: o.y, z: o.z } : { x: 0, y: 0, z: 0 }, bim: { name: String(obj.siteLink.bim?.name ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 120) } }; }   // 0.13 FX.720 (untrusted)
     if (Array.isArray(obj.issues)) { s.issues = cleanIssues(obj.issues, s.units); if (!s.issues.length) delete s.issues; }   // 0.10 CV.1 (untrusted)
     if (obj.powerlines && typeof obj.powerlines === 'object') s.powerlines = cleanPowerlines(obj.powerlines);
-    s.terrainTemplates = list(obj.terrainTemplates, (x) => cleanTerrainTpl(x, tplIds, id), 200);   // 0.9 WB.6 (untrusted)
+    s.terrainTemplates = list(obj.terrainTemplates, (x) => { const c = cleanTerrainTpl(x, tplIds, id); if (c && x.pend) { const q = cleanTTDraft({ ...x.pend, id: c.id }, tplIds, () => c.id); if (q) { delete q.id; c.pend = q; } } return c; }, 200);   // 0.9 WB.6 (untrusted); 0.15 FX.1070: and its pending changes
+    for (const x of list(obj.terrainTemplateDrafts, (q) => cleanTTDraft(q, tplIds, id), 50)) if (!s.terrainTemplates.some((y) => y.id === x.id)) s.terrainTemplates.push({ ...x, draft: true });   // 0.15 FX.1070 (untrusted): not applied yet
     if (!s.terrainTemplates.length) delete s.terrainTemplates;
     { const tn = list(obj.terrains, (x) => { const c = cleanTerrain(x); if (c) c.id = /^tn\d+$/.test(String(x?.id)) ? String(x.id) : p.nextId('tn'); return c; }, 200).filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i); if (tn.length) s.terrains = tn; }   // 0.12 SU.2115 (untrusted)
-    { const ft = list(obj.featureTemplates, cleanFeatureTemplate, MAX_FT).filter((x, i, a) => !x.id || a.findIndex((y) => y.id === x.id) === i); const taken = new Set(ft.map((x) => x.id).filter(Boolean)); for (const x of ft) if (!x.id) { let n; do n = p.nextId('ft'); while (taken.has(n)); x.id = n; taken.add(n); } if (ft.length) s.featureTemplates = ft; }   // 0.13 FX.779 (untrusted)
+    { const cleanFT = (x) => { const c = cleanFeatureTemplate(x); if (c && x.pend) { const q = cleanFeatureTemplate({ ...x.pend, line: c.line }, true); if (q) { delete q.id; c.pend = q; } } return c; };   // 0.15 FX.1088: and its pending changes
+    const ft = [...list(obj.featureTemplates, cleanFT, MAX_FT), ...list(obj.featureTemplateDrafts, (q) => { const c = cleanFeatureTemplate(q, true); return c ? { ...c, draft: true } : null; }, 50)].filter((x, i, a) => !x.id || a.findIndex((y) => y.id === x.id) === i); const taken = new Set(ft.map((x) => x.id).filter(Boolean)); for (const x of ft) if (!x.id) { let n; do n = p.nextId('ft'); while (taken.has(n)); x.id = n; taken.add(n); } if (ft.length) s.featureTemplates = ft; }   // 0.13 FX.779 (untrusted)
     { const oa = list(obj.offsetAlignments, cleanOffsetAlignment, MAX_OA).filter((x, i, a) => !x.id || a.findIndex((y) => y.id === x.id) === i); const taken = new Set(oa.map((x) => x.id).filter(Boolean)); for (const x of oa) if (!x.id) { let n; do n = p.nextId('oa'); while (taken.has(n)); x.id = n; taken.add(n); } if (oa.length) s.offsetAlignments = oa; }   // 0.13 WB.11 (untrusted)
     { const fg = list(obj.featureGroups, cleanGroup, MAX_GROUPS).filter((x, i, a) => !x.id || a.findIndex((y) => y.id === x.id) === i); const taken = new Set(fg.map((x) => x.id).filter(Boolean)); for (const x of fg) if (!x.id) { let n; do n = p.nextId('fg'); while (taken.has(n)); x.id = n; taken.add(n); } if (fg.length) s.featureGroups = fg; }   // 0.13 FX.777 (untrusted)
     { const fl = list(obj.terrainFilters, cleanFilter, MAX_FILTERS).filter((x, i, a) => !x.id || a.findIndex((y) => y.id === x.id) === i); const taken = new Set(fl.map((x) => x.id).filter(Boolean)); for (const x of fl) if (!x.id) { let n; do n = p.nextId('tf'); while (taken.has(n)); x.id = n; taken.add(n); } if (fl.length) s.terrainFilters = fl; }   // 0.12 CV.6 (untrusted)
@@ -1593,7 +1617,7 @@ export class Project {
     { const g = cleanGroups(obj.pointGroups); if (g.length) { s.pointGroups = g; for (const x of g) { const n = Number(String(x.id).replace(/^\D+/, '')); if (n >= s.seq) s.seq = n + 1; } } }   // 0.12 CV.8 (untrusted)
     { const pp = cleanProfilePoints(obj.profilePoints); if (pp) s.profilePoints = pp; }   // 0.12 CV.9 (untrusted)
     if (obj.proposedFrom === 'terrains') s.proposedFrom = 'terrains';   // 0.13 FX.778
-    { const mg = cleanMerge(obj.merge); if (mg) s.merge = mg; }   // 0.12 #2167 (untrusted)
+    { let mg = cleanMerge(obj.merge); const dr = cleanMergeDrafts(obj.mergeDrafts, (mg?.clips || []).map((c) => c.id)); if (dr.length) { mg ||= { order: {}, clips: [] }; mg.clips.push(...dr); } if (mg) s.merge = mg; }   // 0.12 #2167 (untrusted); 0.15 FX.1070: clip boundaries not applied yet
     s.ponds = list(obj.ponds, (q) => { const c = cleanPond(q, s.units); if (c) c.id = id(q?.id, 'q'); return c; }, 200);   // 0.8 EG.12 (untrusted)
     if (obj.shell && typeof obj.shell === 'object') for (const k of ['calcs', 'reasons', 'docinfo']) if (obj.shell[k] && typeof obj.shell[k] === 'object' && JSON.stringify(obj.shell[k]).length < 2e6) p.shell[k] = obj.shell[k];   // 0.8 round 3 (untrusted; the shell cleans it again on load)
     if (obj.shell && typeof obj.shell.regs === 'string' && obj.shell.regs.length < 2e5) p.shell.regs = obj.shell.regs;   // 0.8 REG.1 step 4: the drawing's own regulation ticks (JSON text, add-on regs)
@@ -1725,6 +1749,22 @@ function markShown(g) {
   return g;
 }
 /** 0.9 WB.6: a terrain template from the project file (untrusted). */
+/** 0.15 FX.1070 (untrusted): a terrain template that is not applied yet (or the pending copy of an applied one): the same fields, but nothing has to be set: no surface, shape rows with no shape yet. */
+export function cleanTTDraft(x, tplIds, id) {
+  if (!x || typeof x !== 'object' || !tplIds.has(x.tpl)) return null;
+  const okClip = (c) => (c && ['parcel', 'pad', 'feature', 'group', 'top', 'slopes'].includes(c.kind) && /^[a-z]+\d+$/.test(String(c.id)) ? { kind: c.kind, id: String(c.id), ...(c.kind === 'feature' && /^[a-z]+\d+$/.test(String(c.terrain)) ? { terrain: String(c.terrain) } : {}) } : null);
+  const shapes = [];
+  for (const q of Array.isArray(x.shapes) ? x.shapes.slice(0, 12) : []) {
+    if (!q || typeof q !== 'object') continue;
+    const row = { hole: q.hole === true };
+    if (q.clip === null) row.clip = null; else { const c = okClip(q.clip); if (c) row.clip = c; }
+    shapes.push(row);
+  }
+  const params = {};
+  if (x.params && typeof x.params === 'object') for (const [k, v] of Object.entries(x.params).slice(0, 16)) if (/^[a-z][a-z0-9_]{0,23}$/.test(k) && typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e5) params[k] = v;
+  const clip = okClip(x.clip);
+  return { id: id(/^tt\d+$/.test(String(x.id)) ? x.id : '', 'tt'), name: String(x.name ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80) || 'Terrain template', tpl: x.tpl, ...(x.surface === 'fg' || x.surface === 'eg' ? { surface: x.surface } : {}), ...(/^tn\d{1,16}$/.test(String(x.terrain)) ? { terrain: String(x.terrain) } : {}), ...(clip ? { clip } : {}), ...(shapes.length ? { shapes } : {}), ...(Object.keys(params).length ? { params } : {}) };   // i18n-ignore: a fallback name in a file
+}
 export function cleanTerrainTpl(x, tplIds, id) {
   if (!x || typeof x !== 'object' || !tplIds.has(x.tpl)) return null;
   const clip = x.clip && ['parcel', 'pad', 'feature', 'group', 'top', 'slopes'].includes(x.clip.kind) && /^[a-z]+\d+$/.test(String(x.clip.id)) ? { kind: x.clip.kind, id: String(x.clip.id), ...(x.clip.kind === 'feature' && /^[a-z]+\d+$/.test(String(x.clip.terrain)) ? { terrain: String(x.clip.terrain) } : {}) } : null;   // 0.12 pass 163: terrain = the terrain whose exterior boundary this is

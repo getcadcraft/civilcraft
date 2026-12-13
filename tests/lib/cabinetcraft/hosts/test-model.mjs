@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+// module: run by public_html/assets/apps/modelcraft/dev/addons/cabinetcraft/test/test.mjs
 // The ModelCraft adapter (hosts/model.js) through the SHARED add-on loader and API 1.4 (addons.js: sharedApi + hostApi, as ModelCraft's shell boot builds them) on a REAL Model, with a
 // model host built from ModelCraft's own modules exactly as modelcraft.js builds it (addon-bodies-mc.js, furnish-mc.js roomOfFace): the selected floor face as the room, the cabinets as
 // tagged groups of real faces in ONE undo step, replaced, removed, OBJ / glTF / STL out through ModelCraft's own writers, saved and read back, and the tag found again after a reload.

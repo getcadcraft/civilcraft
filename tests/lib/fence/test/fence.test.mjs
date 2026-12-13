@@ -106,4 +106,50 @@ ok(F.clean({ id: 'fc3', pts: [{ x: 0, y: 0 }, { x: 1, y: 1 }], height: -4, style
   ok(F.typeFromFile(JSON.stringify(old))?.name === 'Old rail 1.2 m' && Math.abs(F.typeFromItem(old, 'm').height - 1.2) < 1e-9, 'the older item-file shape (kind fence-type, metres) is still read');
   ok(F.typeFromFile('{"kind":"door","params":{}}') === null && F.typeFromFile('not json') === null && F.typeFromFile(JSON.stringify({ ...item, format: 'other' })) === null && F.typeFromFile(JSON.stringify(guard)) === null, 'typeFromFile refuses what is not a fence type');
 }
+
+// ---- MW.377: arcs and smooth curves
+{
+  // a straight 10, a half-circle of radius 5 (chord 10, bulge 1) , a straight 10: length 10 + 5*pi + 10
+  const cr = rec({ pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }, { x: 30, y: 0 }], bulges: [0, 1, 0], postSpacing: 2.4, style: 'rails', chordTol: 0.03 });
+  const A = F.build(cr, { units: 'm' });
+  near(A.stats.length, 20 + 5 * Math.PI, 1e-6, 'length along the arc');
+  const onArc = A.posts.filter((p) => p.x > 10.01 && p.x < 19.99 || (p.y !== 0 && p.x >= 10 && p.x <= 20));
+  ok(onArc.every((p) => Math.abs(Math.hypot(p.x - 15, p.y) - 5) < 1e-6 || p.y === 0), 'posts on the arc stand on it');
+  const bays = A.panels.filter((p) => p.a.x >= 10 - 1e-9 && p.b.x <= 20 + 1e-9 && (p.curve || p.a.y !== 0 || p.b.y !== 0)).map((p) => p.plan);
+  ok(bays.length === 7, 'half circle 15.708 / 2.4: 7 bays', bays.length);
+  ok(A.panels.filter((p) => p.curve).every((p) => p.curve.length > 2), 'rails bend: a curved span keeps its bend points');
+  ok(A.rails.length > A.panels.length * 2, 'rails are cut to follow the curve', [A.rails.length, A.panels.length]);
+  const left = A.posts.find((p) => Math.abs(p.x - 10) < 1e-9 && p.y === 0);
+  ok(left && left.kind === 'corner', 'where the arc leaves the line at 90 degrees the post is a corner');
+  // panel style: chords within tolerance, bays shortened and said so
+  const P = F.build({ ...cr, style: 'panel' }, { units: 'm' });
+  ok(P.panels.length > 7 + 8 && P.problems.some((q) => q.code === 'chord.tight'), 'a panel fence on the arc shortens its bays and says so', [P.panels.length, P.problems.map((q) => q.code)]);
+  const dev = (p) => { const m = { x: (p.a.x + p.b.x) / 2, y: (p.a.y + p.b.y) / 2 }; return Math.abs(Math.hypot(m.x - 15, m.y) - 5); };
+  ok(P.panels.filter((p) => p.a.y !== 0 || p.b.y !== 0).every((p) => 5 - Math.hypot((p.a.x + p.b.x) / 2 - 15, (p.a.y + p.b.y) / 2) <= 0.03 + 1e-6), 'every panel chord within 0.03 of the arc');
+  void dev;
+  // pickets follow the curve
+  const PK = F.pickets(F.build({ ...cr, style: 'pickets' }, { units: 'm' }), { ...cr, style: 'pickets', units: 'm' });
+  const onC = PK.filter((k) => k.x > 10.2 && k.x < 19.8 && k.y < -0.05);
+  ok(onC.length > 20 && onC.every((k) => Math.abs(Math.hypot(k.x - 15, k.y) - 5) < 0.02), 'pickets stand along the curve', onC.length);
+  // gate on the curve refused with its reason; on the straight allowed
+  const G = F.build({ ...cr, gates: [{ s: 12, width: 1, name: 'x' }, { s: 2, width: 1, name: 'y' }] }, { units: 'm' });
+  ok(G.problems.some((q) => q.code === 'gate.curve') && G.gates.length === 1 && G.gates[0].name === 'y', 'gate on a curve refused, on the line kept', G.problems);
+  // terrain on a curve: raked follows a slope, heights sampled at the posts
+  const T = F.build({ ...cr, style: 'panel' }, { units: 'm', zAt: (x) => x * 0.1 });
+  ok(T.posts.every((p) => Math.abs(p.ground - p.x * 0.1) < 1e-9), 'posts take the ground height at their own place');
+  ok(T.panels.every((p) => Math.abs(p.a.z - (p.a.x * 0.1 + 0.05)) < 1e-9), 'raked panels hang gap above the ground at the post');
+  // a line-only path with an explicit zero bulge list is the same layout as today
+  const Z = F.build(rec({ postSpacing: 2.4, bulges: [0] }), { units: 'm' }), Z0 = F.build(rec({ postSpacing: 2.4 }), { units: 'm' });
+  ok(JSON.stringify(Z) === JSON.stringify(Z0), 'zero bulges: the same layout as no bulges');
+  // smooth curve through three points: smooth join, no corner post, length longer than the polyline
+  const S = F.build(rec({ pts: [{ x: 0, y: 0 }, { x: 5, y: 3 }, { x: 10, y: 0 }], smooth: true, style: 'rails', postSpacing: 2 }), { units: 'm' });
+  ok(S.stats.length > Math.hypot(5, 3) * 2 && !S.posts.some((p) => p.kind === 'corner'), 'smooth curve: longer than the chords, no corner', S.stats.length);
+  ok(S.panels.length > 5 && S.panels.every((p) => p.plan <= 2 + 1e-9), 'smooth curve spans within the post spacing');
+  // negative bulge bends the other way
+  const N = F.build(rec({ pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }], bulges: [-1], style: 'rails' }), { units: 'm' });
+  ok(N.posts.every((p) => p.y >= -1e-9) && N.posts.some((p) => p.y > 1), 'a negative bulge bows to the left of the direction');
+  // closed circle of two half arcs
+  const qb = Math.tan(Math.PI / 8), C = F.build({ id: 'fc3', closed: true, pts: [{ x: 5, y: 0 }, { x: 0, y: 5 }, { x: -5, y: 0 }, { x: 0, y: -5 }], bulges: [qb, qb, qb, qb], style: 'rails', postSpacing: 2.4 }, { units: 'm' });
+  near(C.stats.length, 10 * Math.PI, 1e-6, 'a closed circle of four arcs'); ok(!C.posts.some((p) => p.kind === 'end'), 'no end posts on a closed curve');
+}
 console.log(`fence: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

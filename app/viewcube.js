@@ -26,6 +26,12 @@
  *   cube.update()  (call after every render; cheap when nothing moved) · cube.setNorth(rad) ·
  *   cube.setVisible(bool) · cube.setMenuValue(v) · cube.destroy() · cube.el
  *
+ *   Free place (MW.381): a grip at the cube's top edge (shown on hover / keyboard focus) moves the cube anywhere in the view. It snaps
+ *   (within 24 px) to the corners, the middle of each edge and to each edge, is stored as a fraction of the free travel plus the snapped
+ *   anchor in localStorage cc-viewcube-place (JSON; the shared top / bottom choice cc-viewcube-at still gives the start corner, and choosing it
+ *   again clears the free place). Double-click on the grip resets. Keys on the grip: Enter starts Move, arrows move (Shift: bigger steps),
+ *   Enter drops, Esc cancels. Dropping the cube on the axis icon swaps their sides. Pure helpers: snapPlace, placeToStore, placeFromStore, parsePlace.
+ *
  *   const axes = mountAxisIcon(host, {getView, corner: 'bottom-left', i18n});   X/Y/Z triad; axes.update() · destroy()
  *
  * Pure helpers (Node-run by bin/test-viewcube.mjs): TARGETS (26 keys: 'top', 'top-front', 'top-front-right', …),
@@ -82,6 +88,11 @@ export const VC_STRINGS = {
   'viewcube.menu': 'Coordinate system',
   'viewcube.letter.n': 'N', 'viewcube.letter.e': 'E', 'viewcube.letter.s': 'S', 'viewcube.letter.w': 'W',
   'viewcube.axes': 'Axes: X red, Y green, Z blue',
+  'viewcube.grip': 'Move the view cube',   // i18n-ignore: English fallback beside its key in the catalog (the key is looked up first)
+  'viewcube.grip.title': 'Drag to move the view cube; double-click to put it back in its corner',   // i18n-ignore: English fallback beside its key in the catalog (the key is looked up first)
+  'viewcube.moving': 'Moving the view cube. Arrow keys move it, Shift for bigger steps, Enter drops it, Escape cancels.',   // i18n-ignore: English fallback beside its key in the catalog (the key is looked up first)
+  'viewcube.moved': 'View cube placed',   // i18n-ignore: English fallback beside its key in the catalog (the key is looked up first)
+  'viewcube.reset': 'Reset place',   // i18n-ignore: English fallback beside its key in the catalog (the key is looked up first)
 };
 /** A translator over VC_STRINGS: the app's catalog when it has the key, else English; {name} fills. */
 export function vcTranslator(i18n) {
@@ -432,6 +443,16 @@ const CSS = `
 .cc-vc .vc-home:focus-visible, .cc-vc .vc-menu:focus-visible { outline: var(--pen-3, 2px) solid var(--action); outline-offset: 1px; }
 .cc-vc .vc-menu-row { display: flex; justify-content: center; margin-top: .15rem; }
 .cc-vc .vc-menu { pointer-events: auto; font: inherit; font-size: .75rem; color: var(--ink-2); background: color-mix(in srgb, var(--sheet-2) 85%, transparent); border: var(--pen-1, 1px) solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: var(--radius, 2px); padding: .1rem 1.1rem .1rem .45rem; cursor: pointer; }
+.cc-vc .vc-grip { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 2.2rem; height: .85rem; border-radius: var(--radius, 2px); pointer-events: auto; cursor: grab; touch-action: none; opacity: 0; transition: opacity .15s;
+  background: radial-gradient(circle, var(--ink-2) 1.1px, transparent 1.6px) 0 0 / .45rem .4rem; outline: none; }
+.cc-vc:hover .vc-grip, .cc-vc .vc-grip:focus-visible, .cc-vc.is-moving .vc-grip { opacity: .9; }
+.cc-vc .vc-grip:focus-visible { outline: var(--pen-3, 2px) solid var(--action); outline-offset: 1px; }
+.cc-vc.is-moving .vc-grip { cursor: grabbing; }
+.cc-vc.is-moving { opacity: 1; }
+.cc-vc .vc-reset { display: none; position: absolute; top: 0; right: 0; max-width: 3.6rem; padding: 0 .3rem; height: 1.2rem; font: inherit; font-size: .65rem; line-height: 1; color: var(--ink-2); background: color-mix(in srgb, var(--sheet-2) 85%, transparent); border: var(--pen-1, 1px) solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: var(--radius, 2px); pointer-events: auto; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-vc.is-free:hover .vc-reset, .cc-vc.is-free .vc-reset:focus-visible { display: block; }
+.cc-vc .vc-reset:hover { color: var(--action); border-color: var(--action); }
+.cc-vc.is-free { right: auto; bottom: auto; }
 .cc-vc .vc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .cc-axes { width: 4rem; height: 4rem; }
 .cc-axes svg { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -468,6 +489,52 @@ export function cubeAt(win) { try { return win?.localStorage?.getItem(CUBE_AT_KE
 /** The corner a cube takes: the shared top / bottom, on the side the app asked for (right unless it said left). */
 export const cubeCorner = (corner, at) => (at === 'bottom' ? 'bottom' : 'top') + (/-left$/.test(String(corner || '')) ? '-left' : '-right');
 
+// ---- free place (MW.381) ----
+export const PLACE_KEY = 'cc-viewcube-place';
+export const PLACE_EVENT = 'cc-viewcube-place';
+export const PLACE_MARGIN = 8, PLACE_SNAP = 24;
+const AX = ['l', 'c', 'r'], AY = ['t', 'm', 'b'];
+/** Snap a top-left position (px) of a cube of `size` {w,h} inside `area` {w,h}: the corners, the middle of each edge, each edge (margin px in,
+ *  within `snap` px); anything else stays free. Always clamped inside the area. → {left, top, ax: 'l'|'c'|'r'|null, ay: 't'|'m'|'b'|null} */
+export function snapPlace(left, top, area, size, margin = PLACE_MARGIN, snap = PLACE_SNAP) {
+  const fit = (a, s) => { const free = Math.max(0, a - s); const m = free >= 2 * margin ? margin : 0; return [m, free / 2, free - m, free]; };
+  const one = (v, a, s, names) => {
+    const [lo, mid, hi, free] = fit(a, s);
+    v = Math.min(free, Math.max(0, Number.isFinite(v) ? v : 0));
+    const d = [Math.abs(v - lo), Math.abs(v - mid), Math.abs(v - hi)];
+    const i = d.indexOf(Math.min(...d));
+    return d[i] <= snap ? { v: [lo, mid, hi][i], a: names[i] } : { v, a: null };
+  };
+  const x = one(left, area.w, size.w, AX), y = one(top, area.h, size.h, AY);
+  return { left: x.v, top: y.v, ax: x.a, ay: y.a };
+}
+const r4 = (x) => Math.round(x * 1e6) / 1e6;
+/** The stored form: fractions (0…1) of the free travel (view minus cube) plus the snapped anchors. */
+export function placeToStore(p, area, size) {
+  const tx = Math.max(0, area.w - size.w), ty = Math.max(0, area.h - size.h);
+  return { fx: tx > 0 ? r4(Math.min(1, Math.max(0, p.left / tx))) : 0, fy: ty > 0 ? r4(Math.min(1, Math.max(0, p.top / ty))) : 0, ax: p.ax || null, ay: p.ay || null };
+}
+/** The pixel position for a stored place in the view as it is now (snapped anchors keep their margin; never outside the view). */
+export function placeFromStore(st, area, size, margin = PLACE_MARGIN) {
+  const tx = Math.max(0, area.w - size.w), ty = Math.max(0, area.h - size.h);
+  const pick = (name, names, t) => { const m = t >= 2 * margin ? margin : 0; return [m, t / 2, t - m][names.indexOf(name)]; };
+  return { left: st.ax ? pick(st.ax, AX, tx) : Math.min(tx, Math.max(0, st.fx * tx)), top: st.ay ? pick(st.ay, AY, ty) : Math.min(ty, Math.max(0, st.fy * ty)) };
+}
+/** Read a stored place (JSON text or object); null when it is missing or malformed. */
+export function parsePlace(raw) {
+  let o = raw;
+  if (typeof raw === 'string') { try { o = JSON.parse(raw); } catch { return null; } }
+  if (!o || typeof o !== 'object' || !Number.isFinite(o.fx) || !Number.isFinite(o.fy) || o.fx < 0 || o.fx > 1 || o.fy < 0 || o.fy > 1) return null;
+  const corner = CORNERS.includes(o.axes) ? o.axes : null;
+  return { fx: o.fx, fy: o.fy, ax: AX.includes(o.ax) ? o.ax : null, ay: AY.includes(o.ay) ? o.ay : null, axes: corner };
+}
+export function cubePlace(win) { try { return parsePlace(win?.localStorage?.getItem(PLACE_KEY)); } catch { return null; } }
+/** Store (or, with null, clear) the free place and tell every cube in this window. */
+export function setCubePlace(win, p) {
+  try { if (p) win?.localStorage?.setItem(PLACE_KEY, JSON.stringify(p)); else win?.localStorage?.removeItem(PLACE_KEY); } catch { /* private mode: lasts until reload */ }
+  try { win?.dispatchEvent?.(new win.Event(PLACE_EVENT)); } catch { /* no events */ }
+}
+
 export function mountViewCube(host, opts = {}) {
   const doc = host.ownerDocument;
   injectStyles(doc);
@@ -477,11 +544,30 @@ export function mountViewCube(host, opts = {}) {
   const win = doc.defaultView;
   const root = doc.createElement('div');
   root.className = 'cc-vc';
-  const place = () => { for (const c of CORNERS) root.classList.remove('at-' + c); root.classList.add('at-' + cubeCorner(opts.corner, cubeAt(win))); };
-  const onStore = (e) => { if (!e.key || e.key === CUBE_AT_KEY) place(); };
+  // where it sits: the free place when one is stored (and the view has a size), else the corner (top / bottom shared, side the app's)
+  const par = () => root.offsetParent || host;
+  const areaOf = () => ({ w: par().clientWidth || 0, h: par().clientHeight || 0 });
+  const sizeOf = () => ({ w: root.offsetWidth || 128, h: root.offsetHeight || 128 });
+  const sty = (o) => { for (const [k, v] of Object.entries(o)) root.style[k] = v; };
+  const toCorner = () => { root.classList.remove('is-free'); sty({ left: '', top: '', right: '', bottom: '' }); for (const c of CORNERS) root.classList.remove('at-' + c); root.classList.add('at-' + cubeCorner(opts.corner, cubeAt(win))); };
+  const putAt = (pos) => { for (const c of CORNERS) root.classList.remove('at-' + c); root.classList.add('is-free'); sty({ left: Math.round(pos.left) + 'px', top: Math.round(pos.top) + 'px', right: 'auto', bottom: 'auto' }); };
+  let moving = null;
+  const place = () => {
+    if (moving) return;
+    const p = cubePlace(win), area = areaOf();
+    if (!p || !area.w || !area.h) { toCorner(); return; }
+    putAt(placeFromStore(p, area, sizeOf()));
+  };
+  // the shared top / bottom choice (Settings) puts the cube back in that corner: the free place is cleared
+  const onAt = () => { if (cubePlace(win)) setCubePlace(win, null); else place(); };
+  const onStore = (e) => { if (!e.key || e.key === CUBE_AT_KEY) onAt(); else if (e.key === PLACE_KEY) place(); };
   place();
-  win?.addEventListener?.('cc-viewcube-at', place);
+  win?.addEventListener?.('cc-viewcube-at', onAt);
   win?.addEventListener?.('storage', onStore);
+  win?.addEventListener?.(PLACE_EVENT, place);
+  win?.addEventListener?.('resize', place);
+  let ro = null;
+  try { if (win?.ResizeObserver) { ro = new win.ResizeObserver(() => place()); ro.observe(par()); } } catch { ro = null; }
   root.setAttribute('role', 'group');
   root.setAttribute('aria-label', tr('viewcube.group'));
   root.dataset.viewcube = '';
@@ -594,7 +680,94 @@ export function mountViewCube(host, opts = {}) {
     row.appendChild(menuSel);
     root.appendChild(row);
   }
+  // the grip (top edge) moves the cube; the reset button shows while the cube is off its corner
+  const grip = doc.createElement('div');
+  grip.className = 'vc-grip'; grip.dataset.vcGrip = '';
+  grip.setAttribute('role', 'button'); grip.setAttribute('tabindex', '0'); grip.setAttribute('aria-pressed', 'false');
+  grip.setAttribute('aria-label', tr('viewcube.grip')); grip.title = tr('viewcube.grip.title');
+  grip.setAttribute('aria-describedby', hintId);
+  const resetBtn = doc.createElement('button');
+  resetBtn.type = 'button'; resetBtn.className = 'vc-reset'; resetBtn.dataset.vcReset = '';
+  resetBtn.textContent = tr('viewcube.reset');
+  root.append(grip, resetBtn);
   host.appendChild(root);
+  place();
+
+  // ---- moving the cube ----
+  const AXES_SEL = '.cc-axes';
+  const finishMove = (m) => {
+    // commit: store the place; if the cube was dropped on the axis icon they swap sides (the icon takes the corner the cube left)
+    const area = areaOf(), size = sizeOf();
+    const st = placeToStore(m, area, size);
+    if (cubePlace(win)?.axes) st.axes = cubePlace(win).axes;
+    const ax = par().querySelector?.(AXES_SEL);
+    if (ax && root.getBoundingClientRect && ax.getBoundingClientRect) {
+      const a = ax.getBoundingClientRect(), c = root.getBoundingClientRect();
+      if (a.width && c.width && a.left < c.right && a.right > c.left && a.top < c.bottom && a.bottom > c.top) {
+        const cx = m.from.left + size.w / 2, cy = m.from.top + size.h / 2;
+        st.axes = (cy < area.h / 2 ? 'top' : 'bottom') + (cx < area.w / 2 ? '-left' : '-right');
+      }
+    }
+    setCubePlace(win, st);
+    live.textContent = tr('viewcube.moved');
+  };
+  // a pointer drag snaps as it goes; keyboard steps stay free (a snap would swallow a small step) and snap when the cube is dropped
+  const moveTo = (m, left, top, snap = true) => {
+    const a = areaOf(), z = sizeOf();
+    m.rl = left; m.rt = top;
+    const s = snap ? snapPlace(left, top, a, z) : { left: Math.min(Math.max(0, a.w - z.w), Math.max(0, left)), top: Math.min(Math.max(0, a.h - z.h), Math.max(0, top)), ax: null, ay: null };
+    m.left = s.left; m.top = s.top; m.ax = s.ax; m.ay = s.ay; putAt(m);
+  };
+  const beginMove = (kind) => {
+    const cur = cubePlace(win), area = areaOf();
+    const from = cur && area.w && area.h ? placeFromStore(cur, area, sizeOf()) : { left: root.offsetLeft || 0, top: root.offsetTop || 0 };
+    moving = { kind, from, left: from.left, top: from.top, ax: null, ay: null, orig: cubePlace(win) };
+    root.classList.add('is-moving');
+    return moving;
+  };
+  const endMove = (commit) => {
+    const m = moving; moving = null;
+    root.classList.remove('is-moving'); grip.setAttribute('aria-pressed', 'false');
+    if (!m) return;
+    if (commit && m.moved !== false) { if (m.kind === 'key') { const s = snapPlace(m.left, m.top, areaOf(), sizeOf()); m.left = s.left; m.top = s.top; m.ax = s.ax; m.ay = s.ay; } finishMove(m); } else place();
+  };
+  let gdrag = null;
+  grip.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || moving) return;
+    e.preventDefault(); e.stopPropagation();
+    gdrag = { x0: e.clientX, y0: e.clientY, m: null };
+    try { grip.setPointerCapture(e.pointerId); } catch { /* fine */ }
+  });
+  grip.addEventListener('pointermove', (e) => {
+    if (!gdrag) return;
+    const dx = e.clientX - gdrag.x0, dy = e.clientY - gdrag.y0;
+    if (!gdrag.m) { if (Math.hypot(dx, dy) < 3) return; gdrag.m = beginMove('pointer'); }
+    moveTo(gdrag.m, gdrag.m.from.left + dx, gdrag.m.from.top + dy);
+    e.preventDefault(); e.stopPropagation();
+  });
+  const gripUp = (e, cancel) => {
+    if (!gdrag) return;
+    const g = gdrag; gdrag = null;
+    try { grip.releasePointerCapture(e.pointerId); } catch { /* fine */ }
+    if (g.m) endMove(!cancel);
+  };
+  grip.addEventListener('pointerup', (e) => gripUp(e, false));
+  grip.addEventListener('pointercancel', (e) => gripUp(e, true));
+  grip.addEventListener('dblclick', (e) => { e.preventDefault?.(); e.stopPropagation?.(); setCubePlace(win, null); live.textContent = tr('viewcube.moved'); });
+  resetBtn.addEventListener('click', () => { setCubePlace(win, null); live.textContent = tr('viewcube.moved'); });
+  grip.addEventListener('keydown', (e) => {
+    const k = e.key, d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+    let handled = true;
+    if (k === 'Enter' || k === ' ') {
+      if (moving) endMove(true); else { beginMove('key'); moving.moved = false; grip.setAttribute('aria-pressed', 'true'); live.textContent = tr('viewcube.moving'); }
+    } else if (k === 'Escape' && moving) endMove(false);
+    else if (d && moving) { const n = e.shiftKey ? 40 : 8; moving.moved = true; moveTo(moving, moving.left + d[0] * n, moving.top + d[1] * n, false); }
+    else handled = false;
+    if (handled) { e.preventDefault(); e.stopPropagation(); }
+  });
+  grip.addEventListener('keyup', (e) => e.stopPropagation());
+  grip.addEventListener('keypress', (e) => e.stopPropagation());
+  grip.addEventListener('blur', () => { if (moving?.kind === 'key') endMove(false); });
 
   // ---- state + drawing ----
   let view = null, oy = 0, last = '', hot = null, hotRing = false, hotLetter = null, hotStep = null, kb = null, focused = false;
@@ -787,7 +960,7 @@ export function mountViewCube(host, opts = {}) {
     setNorth(rad) { if (Number.isFinite(rad)) { north = rad; draw(true); } },
     setVisible(on) { root.hidden = !on; if (on) draw(true); },
     setMenuValue(v) { if (menuSel) menuSel.value = String(v); },
-    destroy() { win?.removeEventListener?.('cc-viewcube-at', place); win?.removeEventListener?.('storage', onStore); root.remove(); },
+    destroy() { win?.removeEventListener?.('cc-viewcube-at', onAt); win?.removeEventListener?.('storage', onStore); win?.removeEventListener?.(PLACE_EVENT, place); win?.removeEventListener?.('resize', place); try { ro?.disconnect(); } catch { /* fine */ } root.remove(); },
   };
 }
 
@@ -797,8 +970,14 @@ export function mountAxisIcon(host, opts = {}) {
   injectStyles(doc);
   const tr = vcTranslator(opts.i18n);
   const corner = CORNERS.includes(opts.corner) ? opts.corner : 'bottom-left';
+  const win = doc.defaultView;
   const root = doc.createElement('div');
   root.className = 'cc-axes at-' + corner;
+  // when the cube was dropped on this icon they swapped sides: the stored place names the icon's corner
+  const side = () => { const c = cubePlace(win)?.axes || corner; for (const x of CORNERS) root.classList.remove('at-' + x); root.classList.add('at-' + c); };
+  side();
+  win?.addEventListener?.(PLACE_EVENT, side);
+  win?.addEventListener?.('storage', side);
   root.dataset.axisIcon = '';
   const svg = svgEl(doc, 'svg', { viewBox: '-50 -50 100 100', role: 'img', 'aria-label': tr('viewcube.axes') });
   root.appendChild(svg);
@@ -837,6 +1016,6 @@ export function mountAxisIcon(host, opts = {}) {
     el: root,
     update: draw,
     setVisible(on) { root.hidden = !on; if (on) { last = ''; draw(); } },
-    destroy() { root.remove(); },
+    destroy() { win?.removeEventListener?.(PLACE_EVENT, side); win?.removeEventListener?.('storage', side); root.remove(); },
   };
 }

@@ -19,4 +19,27 @@ ok(m.mansardProfile({ lower: 70, upper: 20, breakHeight: 9000, half: 3000 }).err
 const g = m.glazedPanes({ length: 6000, width: 3000, alongSpacing: 600, acrossSpacing: 600, barWidth: 50 });
 ok(g.cols === 10 && g.rows === 5 && g.count === 50, 'spacing count'); ok(Math.abs(g.paneW - 555) < 1e-9, 'pane w');
 ok(m.glazedPanes({ length: 6000, width: 3000, alongCount: 4, acrossCount: 2 }).count === 8, 'by count');
+// MW.613: eave overhang: the arc goes on past each wall line along its tangent
+const be = m.barrelRoof(rect, { rise: 1500, eave: 400 });
+const hv = Math.asin(3000 / R);
+ok(Math.abs(be.eaveRun - 400 * Math.cos(hv)) < 1e-6 && Math.abs(be.eaveDrop - 400 * Math.sin(hv)) < 1e-6, 'eave run/drop');
+ok(be.underside([5000, -be.eaveRun / 2]) !== null && Math.abs(be.underside([5000, -be.eaveRun]) + be.eaveDrop) < 1e-6 && be.underside([5000, -be.eaveRun - 5]) === null, 'underside past the eave');
+ok(Math.abs(be.underside([5000, 0]) ) < 1e-6 && Math.abs(be.underside([5000, 3000]) - 1500) < 1e-6, 'arc unchanged');
+ok(m.barrelRoof(rect, { rise: 3000, eave: 400 }).eave === 0, 'half round: no run out');
+const sh = await import(path.resolve('public_html/assets/apps/bimcraft/dev/res-roofshape.js'));
+const poly = [[0, 0], [10000, 0], [10000, 6000], [0, 6000]], kp = poly.map(() => ({ kind: 'pitch' }));
+const m0 = sh.shapedGeometry(poly, kp, sh.readShape({ kind: 'mansard', lower: 70, upper: 20, brk: 2400 }), { thickness: 200, plate: 3000, overhang: 0 });
+const m4 = sh.shapedGeometry(poly, kp, sh.readShape({ kind: 'mansard', lower: 70, upper: 20, brk: 2400 }), { thickness: 200, plate: 3000, overhang: 400 });
+ok(!m0.error && !m4.error, 'mansard builds ' + (m0.error || m4.error));
+ok(Math.abs(m4.eave[0][0] + 400) < 1e-6 || m4.eave.some((q) => Math.abs(q[0] + 400) < 1e-6), 'mansard eave outline pushed out 400');
+ok(m4.under([-300, 3000]) !== null && m4.under([-300, 3000]) < 3000 && m0.under([-300, 3000]) === null, 'mansard slope runs past the wall, lower than the plate');
+ok(Math.abs(m4.under([5000, 3000]) - m0.under([5000, 3000])) < 1e-6, 'mansard top unchanged');
+ok(m4.projected > m0.projected && m4.area > m0.area, 'mansard area grows');
+const gab = poly.map((_, i) => ({ kind: i % 2 ? 'gable' : 'pitch' }));
+const mg = sh.shapedGeometry(poly, gab, sh.readShape({ kind: 'mansard', lower: 70, upper: 20, brk: 1500 }), { thickness: 200, plate: 0, overhang: 400 });
+ok(!mg.error && mg.under([5000, -300]) !== null && mg.under([10300, 3000]) === null, 'gable walls get no mansard overhang');
+const bp = sh.shapedGeometry(poly, kp, sh.readShape({ kind: 'barrel', rise: 1500 }), { thickness: 200, plate: 3000, overhang: 400 });
+const bp0 = sh.shapedGeometry(poly, kp, sh.readShape({ kind: 'barrel', rise: 1500 }), { thickness: 200, plate: 3000, overhang: 0 });
+ok(!bp.error && bp.under([5000, -200]) !== null && bp0.under([5000, -200]) === null && bp.projected > bp0.projected, 'barrel plan: curve past the wall line on both eaves');
+ok(bp.under([5000, 6200]) !== null && bp.eave.some((q) => Math.abs(q[1] + bp.barrel.eaveRun) < 1e-6), 'barrel eave outline');
 console.log(bad ? bad + ' failed' : 'roofcurved ok'); process.exit(bad ? 1 : 0);

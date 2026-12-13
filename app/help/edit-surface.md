@@ -35,4 +35,4 @@ An edit drawn **dashed** no longer fits the surface, for example a flip whose ed
 - The **Surface** facts in the left panel show **Edited by hand** and the number of edits, so anyone who opens the file can see the surface was changed.
 - Edits apply to a surface made by triangulating points and lines, and to a surface read from a LandXML file (delete triangle and delete by line there; the other edits need points). A surface made by a grid method (the other methods in **Surface**) is not changed by them: they are kept and say so.
 - The graded (proposed) surface is built from the points of the existing ground, so the edits show in the existing ground and its contours, sections and volumes, not in the new triangles under a pad.
-- The Station and offset input works with these tools too: type a station and offset for Add point.
+- Civil input works with these tools too: type a station and offset, or a northing and easting, for Add point.

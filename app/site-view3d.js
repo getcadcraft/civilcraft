@@ -23,7 +23,7 @@
 import * as THREE from 'three';
 import { Camera, VIEWS, VIEW_LABELS } from './camera.js';
 import { invert } from './vec.js';
-import { buildSite3D, siteInput, pickSite, SHOW_DEFAULTS, EXAGGERATIONS, declutterLabels } from './site3d.js';
+import { buildSite3D, siteInput, pickSite, SHOW_DEFAULTS, EXAGGERATIONS, declutterLabels, cutFillFor } from './site3d.js';
 import { exportGLB, exportOBJ } from './site3d-export.js';
 import { expandInstances } from './site3d-landscape.js';   // 0.7.1 71.19: plants are instances on screen, meshes in the files
 import { mountViewCube, mountAxisIcon } from './viewcube.js';
@@ -200,6 +200,49 @@ function skyTexture(dark) {
   const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.LinearFilter; return t;
 }
 
+/**
+ * FX.1094: a line that lies ON a surface (contours, triangle edges, outlines) was cut into dashes by the surface it lies on: a line takes no polygon offset in
+ * WebGL, so surface and line fought for the same depth. The line is drawn a hair nearer the eye (a small step of clip depth), so it wins everywhere it lies on
+ * the surface, in plain and in Render shading, and still goes behind a hill that is really in front of it.
+ */
+export const LINE_DEPTH_BIAS = 4e-4;
+export function lineOnSurface(mat) {
+  mat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z -= ' + LINE_DEPTH_BIAS.toFixed(6) + ' * gl_Position.w;'); };
+  mat.customProgramCacheKey = () => 'line-on-surface';
+  return mat;
+}
+
+/**
+ * FX.1092: the cut and fill color per pixel. The mesh carries the signed depth (proposed minus existing) at each vertex (`cfDepth`, an exact plane over every
+ * piece: cutfill-3d.js); the fragment picks the band of the interpolated depth with the plan's own limits and colors (`spec` = platform-ui.js exact3d().shader),
+ * so a color edge is a clean line at any zoom. A depth of 1e9 = no cut or fill measured there: the plain ground color.
+ */
+export function cutFillShader(mat, spec) {
+  const col = (h) => new THREE.Color(h);
+  const pad = (list, n) => Array.from({ length: n }, (_, i) => col(list[Math.min(i, list.length - 1)] || spec.level));
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, {
+      cfEps: { value: spec.eps }, cfStep: { value: spec.step }, cfNCut: { value: spec.nCut }, cfNFill: { value: spec.nFill },
+      cfCut: { value: pad(spec.cut, 8) }, cfFill: { value: pad(spec.fill, 8) }, cfLevel: { value: col(spec.level) },
+    });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float cfDepth;\nvarying float vCfDepth;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCfDepth = cfDepth;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vCfDepth;\nuniform float cfEps, cfStep, cfNCut, cfNFill;\nuniform vec3 cfCut[8], cfFill[8];\nuniform vec3 cfLevel;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      {
+        float cfD = vCfDepth;
+        vec3 cfC = diffuseColor.rgb;   // no cut or fill here: the ground's own color (plain gray, or the natural ground in Render)
+        if (cfD < 1.0e8) {
+          if (abs(cfD) < cfEps) cfC = cfLevel;
+          else if (cfD < 0.0) cfC = cfCut[int(clamp(ceil(-cfD / cfStep - 1.0e-9), 1.0, cfNCut)) - 1];
+          else cfC = cfFill[int(clamp(ceil(cfD / cfStep - 1.0e-9), 1.0, cfNFill)) - 1];
+        }
+        diffuseColor.rgb = cfC;
+      }`);
+  };
+  mat.customProgramCacheKey = () => 'cutfill-exact';
+}
+
 export class SiteView3D {
   constructor(canvas) {
     this.canvas = canvas;
@@ -255,15 +298,18 @@ export class SiteView3D {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(m.positions, 3));
       g.setAttribute('normal', new THREE.BufferAttribute(m.normals, 3));
-      const natural = R && (m.key === 'eg' || m.key === 'fg') && !(m.uvs && drape) && data.bbox;
+      const exactCf = !!(m.depth && data.cutfill);   // FX.1092: the cut and fill color is chosen per pixel from the interpolated depth
+      const natural = R && (m.key === 'eg' || m.key === 'fg') && !(m.uvs && drape) && data.bbox;   // under exact cut and fill the ground outside the colors keeps this look
       g.setAttribute('color', new THREE.BufferAttribute(natural ? naturalColors(m, data.bbox.min[2], data.bbox.max[2]) : m.colors, 3));
       if (m.uvs && drape) g.setAttribute('uv', new THREE.BufferAttribute(m.uvs, 2));
+      if (exactCf) g.setAttribute('cfDepth', new THREE.BufferAttribute(m.depth, 1));
       g.setIndex(new THREE.BufferAttribute(m.indices, 1));
       g.computeBoundingSphere();
       // the existing ground under a graded surface: see-through, so cut and fill both show
       const ghost = both && m.key === 'eg';
       const off = m.onGround ? -1 : ghost ? 2 : 1;   // 0.7.1 71.19: a road or paving lies on the graded ground it shaped: drawn in front of it
       const mat = new THREE.MeshLambertMaterial({ vertexColors: !(m.uvs && drape), map: m.uvs && drape ? drape : null, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: off, polygonOffsetUnits: off, transparent: ghost, opacity: ghost ? 0.45 : 1, depthWrite: !ghost });
+      if (exactCf) cutFillShader(mat, data.cutfill);
       const mesh = new THREE.Mesh(g, mat);
       mesh.name = m.key;
       if (ghost) mesh.renderOrder = 2;
@@ -292,7 +338,7 @@ export class SiteView3D {
     for (const l of data.lines) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(l.positions, 3));
-      const o = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#' + hex(l.color) }));
+      const o = new THREE.LineSegments(g, lineOnSurface(new THREE.LineBasicMaterial({ color: '#' + hex(l.color) })));
       o.name = l.key;
       this.root.add(o);
     }
@@ -368,7 +414,7 @@ export class SiteView3D {
 }
 
 /** The 3D stage inside `host` (the plan area): bar + canvas + tip. */
-export function mountSite3D(host, { project, onPick = () => false, say = () => {}, exag: exag0 = null, onExag = () => {}, corner = 'cube', drape: getDrape = null, selection = () => null, onPushPull = null, species = null, cutfill = null, spots = null }) {   // 0.8 SU.914: cutfill(box, size) → canvas | null
+export function mountSite3D(host, { project, onPick = () => false, say = () => {}, exag: exag0 = null, onExag = () => {}, corner = 'cube', drape: getDrape = null, selection = () => null, onPushPull = null, species = null, cutfill = null, cutfillExact = null, spots = null }) {   // 0.8 SU.914: cutfill(box, size) → canvas | null
   const state = readState();
   if (EXAGGERATIONS.includes(exag0)) state.exag = exag0;
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ exag: state.exag, color: state.color, persp: state.persp, render: state.render, show: state.show })); } catch { /* storage blocked: this visit only */ } };
@@ -394,6 +440,8 @@ export function mountSite3D(host, { project, onPick = () => false, say = () => {
   const stage = el('div', { className: 'cv3-stage' }, canvas);
   const tip = el('div', { className: 'cv3-tip', 'data-3d-tip': '', hidden: true });
   const note = el('div', { className: 'cv3-note', 'data-3d-note': '', hidden: true });
+  const legend = el('div', { className: 'cv3-legend', 'data-3d-legend': '', hidden: true });   // FX.1092: the cut and fill colors' key, as the plan's legend
+  stage.append(legend);
   host.replaceChildren(bar, stage, tip, note);
 
   const view = new SiteView3D(canvas);
@@ -449,8 +497,14 @@ export function mountSite3D(host, { project, onPick = () => false, say = () => {
     builtFor = key;
     const input = siteInput(p, { species: sp });
     try { input.spots = spots ? spots() : []; } catch { input.spots = []; }   // 0.8 SU.914 rest: spot levels on the 3D surface
-    const box = drapeFor(input);
-    data = buildSite3D(input, { exag: state.exag, color: box ? 'map' : state.color === 'map' || state.color === 'cutfill' ? 'bands' : state.color, drape: box, show: state.show, dark: theme.dark, colors: theme.colors });
+    // FX.1092: the cut and fill colors exact to the two surfaces (per pixel); where the exact way does not apply (too large: cutfill-3d.js) the grid picture
+    let cfm = null;
+    let cfSpec = null;
+    if (state.color === 'cutfill' && cutfillExact) { try { cfSpec = cutfillExact(); cfm = cutFillFor(input, state.exag, cfSpec); } catch { cfm = null; } }
+    legend.hidden = !(cfSpec?.shader?.legend?.length);
+    if (!legend.hidden) legend.replaceChildren(...cfSpec.shader.legend.map((r) => el('div', {}, el('span', { className: 'cv-swatch', style: 'background:' + r.color }), r.text)));
+    const box = cfm ? null : drapeFor(input);
+    data = buildSite3D(input, { exag: state.exag, color: box ? 'map' : state.color === 'map' || state.color === 'cutfill' ? 'bands' : state.color, drape: box, show: state.show, dark: theme.dark, colors: theme.colors, cutfillMeshes: cfm });
     if (drapeNote) data.notes.push(drapeNote);
     view.renderOn = !!state.render; view.darkSky = theme.dark;
     view.setData(data, theme.bg, box ? drapeTex : null);
@@ -561,7 +615,7 @@ export function mountSite3D(host, { project, onPick = () => false, say = () => {
     if (!host.hidden) rebuild();
   }
   color.addEventListener('change', () => { state.color = color.value; save(); rebuild(); });
-  showMenu.addEventListener('change', (e) => { const k = e.target.getAttribute('data-3d-show'); if (!k) return; state.show[k] = e.target.checked; save(); rebuild(); });
+  showMenu.addEventListener('change', (e) => { const k = e.target.getAttribute('data-3d-show'); if (!k) return; state.show[k] = e.target.checked; save(); rebuild(); showMenu.open = false; });   // 0.15 FX.1095: the menu closes after a choice, so it does not cover the model
   document.addEventListener('click', (e) => { if (showMenu.open && !showMenu.contains(e.target)) showMenu.open = false; });
   glb.addEventListener('click', () => api.exportGLB());
   obj.addEventListener('click', () => api.exportOBJ());

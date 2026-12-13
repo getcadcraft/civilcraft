@@ -119,7 +119,8 @@ section('surfaces: vertex counts, local origin, exaggeration, bands');
 const sc1 = S3.buildSite3D(input, { exag: 1, color: 'single' });
 const egM = sc1.meshes.find((m) => m.key === 'eg'), fgM = sc1.meshes.find((m) => m.key === 'fg');
 ok(egM && fgM, 'both surfaces drawn when both are on');
-ok(egM.positions.length / 3 === eg.stats().points && egM.indices.length / 3 === eg.nT, `single colour: one vertex per surface point (${egM.positions.length / 3}) and one triangle per TIN triangle (${egM.indices.length / 3})`);
+// FX.1092: a vertex per triangle CORNER (a crease keeps its own normal on each side), still one triangle per TIN triangle
+ok(egM.positions.length / 3 === eg.tris.length && egM.indices.length / 3 === eg.nT, `single colour: one vertex per triangle corner (${egM.positions.length / 3}) and one triangle per TIN triangle (${egM.indices.length / 3})`);
 ok(sc1.origin.x === eg.ox && sc1.origin.y === eg.oy && sc1.origin.z === Math.floor(Math.min(eg.stats().minZ, fg.stats().minZ)), `the origin is the surface's own local origin (${sc1.origin.x}, ${sc1.origin.y}) and the lowest elevation rounded down (${sc1.origin.z})`);
 {
   let worst = 0, naive = 0, bigLocal = 0;
@@ -128,8 +129,8 @@ ok(sc1.origin.x === eg.ox && sc1.origin.y === eg.oy && sc1.origin.z === Math.flo
   for (let i = 0; i < eg.X.length; i++) if (used[i]) map.push(i);
   // vertices are emitted in triangle order; check each against the surface through its triangle
   const seen = new Map();
-  for (let t = 0; t < eg.tris.length; t++) { const v = eg.tris[t]; if (!seen.has(v)) seen.set(v, seen.size); }
-  for (const [v, k] of seen) {
+  for (let t = 0; t < eg.tris.length; t++) seen.set(t, eg.tris[t]);   // FX.1092: corner t of the triangle list is vertex t of the mesh
+  for (const [k, v] of seen) {
     const X = egM.positions[3 * k] + sc1.origin.x, Y = egM.positions[3 * k + 1] + sc1.origin.y, Z = egM.positions[3 * k + 2] + sc1.origin.z;
     const ex = eg.X[v] + eg.ox, ey = eg.Y[v] + eg.oy, ez = eg.Z[v];
     worst = Math.max(worst, Math.abs(X - ex), Math.abs(Y - ey), Math.abs(Z - ez));
@@ -150,9 +151,9 @@ const sc3 = S3.buildSite3D(input, { exag: 3, color: 'single' });
   }
   ok(w < 1e-3 && xy === 0, `3× exaggeration: every z three times as high above the origin (worst ${w.toExponential(2)}), x and y unchanged`);
   ok(nl < 1e-5, 'normals are unit length');
-  let steeper = 0, n = 0;
-  for (let i = 0; i < m3.normals.length; i += 3) { n++; if (m3.normals[i + 2] <= egM.normals[i + 2] + 1e-6) steeper++; }
-  ok(steeper === n, 'exaggerated normals lean further from vertical (the slopes look steeper)');
+  let sum1 = 0, sum3 = 0;   // FX.1092: creases split with the exaggeration, so the claim is about the surface as a whole
+  for (let i = 0; i < m3.normals.length; i += 3) { sum1 += egM.normals[i + 2]; sum3 += m3.normals[i + 2]; }
+  ok(sum3 < sum1, 'exaggerated normals lean further from vertical on the whole (the slopes look steeper)');
   ok(sc3.exag === 3 && S3.buildSite3D(input, { exag: 40 }).exag === 10 && S3.buildSite3D(input, { exag: 0 }).exag === 1, 'exaggeration kept within 1×–10×');
 }
 const scB = S3.buildSite3D(input, { exag: 2, color: 'bands', bandCount: 8, show: { fg: false } });

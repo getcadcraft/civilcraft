@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-clarify.mjs: MW.12 on the page as it ships (https://getcadcraft.com/lab/modelcraft, headless Chromium): the selection filter
  * "clarify selection" in the Select tool: Shift+L and a held click list what is under the pointer front to back, the model is drawn see-through while a row with something in front of it is on, a row picks a face hidden behind another; the selection filter's kinds are respected. A box and a group on the ground.

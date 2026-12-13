@@ -224,6 +224,42 @@ export async function run(h) {
   await shot('ors4-render-6-assembly');
   await page.click('[data-pcrender-close]');
 
+  console.log('\n== FX.1091 Frame, and the exploded view as shown');
+  ok(await page.$eval('[data-pcrender-frame]', (e) => e.value === 'fill' && [...e.options].map((o) => o.value).join() === 'fill,sphere'), 'Camera section: Frame offers "Fill the picture" and "Whole model, room to turn", Fill at the start');
+  ok(!(await page.$('[data-pcrender-exploded]')), 'no exploded view shown: no exploded switch');
+  await page.selectOption('[data-pcrender-frame]', 'sphere');
+  ok((await pc(() => JSON.parse(localStorage.getItem('cc-pc-render')).choices.frame)) === 'sphere', 'the Frame choice is kept with the other Render settings');
+  const sph = await (async () => { await renderNow(); return colours(); })();
+  await page.click('[data-pcrender-close]');
+  await page.selectOption('[data-pcrender-frame]', 'fill');
+  await renderNow();
+  const fil = await colours();
+  ok(fil.shades > 20 && sph.shades > 20 && JSON.stringify(fil.mid) !== JSON.stringify(sph.mid), `both frames render, and they frame differently (middle ${rgb(sph.mid)} sphere, ${rgb(fil.mid)} fill)`);
+  await page.click('[data-pcrender-close]');
+  await page.selectOption('[data-workspace]', 'design');
+  if (!(await page.$('[data-explode-auto="radial"]'))) { await page.evaluate(() => document.activeElement?.blur?.()); await page.keyboard.press('Escape'); }   // Escape clears the selected part: the assembly's own panel (explode views) shows
+  await page.waitForSelector('[data-explode-auto="radial"]');
+  await page.click('[data-explode-auto="radial"]');
+  await page.waitForFunction(() => document.querySelector('[data-explode-slider]'));
+  await page.selectOption('[data-workspace]', 'render');
+  await page.waitForSelector('[data-pcrender-exploded]');
+  ok(await page.$eval('[data-pcrender-exploded]', (e) => e.checked) && /exploded view/i.test(await page.textContent('[data-pcrender-exploded-note]')), 'an exploded view is shown: the switch is on, with its note');
+  await renderNow();
+  const exOn = await colours();
+  await page.click('[data-pcrender-close]');
+  await page.click('[data-pcrender-exploded]');
+  ok((await pc(() => JSON.parse(localStorage.getItem('cc-pc-render')).choices.exploded)) === false, 'the switch is kept when turned off');
+  await renderNow();
+  const exOff = await colours();
+  ok(JSON.stringify(exOn.mid) !== JSON.stringify(exOff.mid), `on, the picture shows the exploded view; off, the assembled one (middle ${rgb(exOn.mid)} / ${rgb(exOff.mid)})`);
+  await page.click('[data-pcrender-close]');
+  await page.click('[data-pcrender-exploded]');
+  await page.selectOption('[data-workspace]', 'design');
+  await page.selectOption('[data-explode-view]', '');
+  await page.selectOption('[data-workspace]', 'render');
+  ok(!(await page.$('[data-pcrender-exploded]')), 'the exploded view turned off in the Assembly view: the switch goes');
+  await shot('ors4-render-6b-frame-exploded');
+
   if (HQ) {
     console.log('\n== path traced (SwiftShader: WebGL on the processor, a very small picture)');
     await state((S) => { S.override = { w: 40, h: 28 }; S.last = null; });

@@ -7,9 +7,9 @@
  * through the Properties part with real clicks and typing.
  *   flock /var/lock/cmp-browser.lock timeout 900 node tools/bimcraft-test/browser-mw320-sun-shadows.mjs [--shots <dir>]     (as root)
  */
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -20,18 +20,14 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d ? ' - ' + d : '')); } };
 const near = (a, b, e = 1) => Math.abs(a - b) <= e;
-const { chromium } = await import('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'session', 'bimmw320'], { encoding: 'utf8' }));
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+import { launch, labCookie } from '../gpu-remote/browser.mjs';
+const browser = await launch({});
 const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, acceptDownloads: true });
 const problems = [], notMine = [];
 const page = await ctx.newPage();
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
-page.on('pageerror', (e) => { if (e.message === 'Unexpected end of input') { notMine.push(e.message); return; } problems.push('pageerror: ' + e.message); });
+page.on('pageerror', (e) => { if (e.message === 'Unexpected end of input') { notMine.push(e.message); return; } problems.push('pageerror: ' + e.message + ' ' + String(e.stack || '').split('\n').slice(1, 3).join(' | ')); });
 const waitStatus = (re, timeout = 60000) => page.waitForFunction((src) => new RegExp(src).test(document.querySelector('[data-status]')?.textContent || ''), re.source, { timeout });
 const settled = () => page.waitForFunction(() => { const s = window.bimcraftPlan?.state; return !s || (!s.busy && !s.reloading && !s.queue.length); }, null, { timeout: 90000 });
 const E = '/assets/apps/bimcraft/dev/';
@@ -42,7 +38,7 @@ const planSym = () => page.evaluate(() => window.bimcraftPlan.view.scene.symbols
 const shadowInfo = () => page.evaluate(() => { const s = window.bimcraftPlan.view.scene.sunShadow; if (!s) return null; const xs = s.pieces.flat().map((p) => p[0]), ys = s.pieces.flat().map((p) => p[1]); return { down: s.down, n: s.pieces.length, maxX: xs.length ? Math.max(...xs) : null, minX: xs.length ? Math.min(...xs) : null, maxY: ys.length ? Math.max(...ys) : null, minY: ys.length ? Math.min(...ys) : null, holes: s.holes?.length, text: s.text, alt: s.alt, az: s.az }; });
 const t0 = Date.now();
 try {
-  await ctx.addCookies([{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  await ctx.addCookies(labCookie());
   await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'load' });
   await page.waitForSelector('[data-empty] [data-new]', { timeout: 60000 });
   await page.evaluate(() => { try { localStorage.setItem('bimcraft.model.units', 'mm'); localStorage.setItem('cc-autofocus', 'off'); } catch (e) { /* none */ } });
@@ -108,8 +104,52 @@ try {
   await page.fill('[data-sun-tone]', '70'); await page.dispatchEvent('[data-sun-tone]', 'change'); await page.waitForTimeout(500);
   const px2 = await page.evaluate(() => { const v = window.bimcraftPlan.view, c = v.canvas, dpr = v.dpr || 1; const p = v.toScreen([12000, 4000]); return [...c.getContext('2d').getImageData(Math.round(p.x * dpr), Math.round(p.y * dpr), 1, 1).data]; });
   ok(px2[0] < 110, 'tone 70 %: the gray is darker', JSON.stringify(px2));
-  await page.uncheck('[data-sun-on]'); await page.waitForTimeout(400);
-  ok(await shadowInfo() === null, 'off again: no shadow');
+  console.log('== 4b. kept in the file (switch, tone, date and time), and the PDF and DXF scene carries the shadow');
+  const kept = await page.evaluate(async (E) => { const { ModelWriter } = await import(E + 'model-write.js'); const A = window.bimcraftPicture.ext, ed = A.ed(); const w = new ModelWriter(ed.W, ed.api, ed.mid); const { ids } = await import(E + 'ifc-util.js'); return w.readPset(ids(w.api, w.mid, 'IFCPROJECT')[0], 'CadCraft_ViewSun'); }, E);
+  ok(kept && Object.values(kept).some((v) => /^1\|70$/.test(String(v))) && /^2026-06-21\|900$/.test(String(kept._when)), 'the file keeps on|tone and date|time', JSON.stringify(kept));
+  const cad = await page.evaluate(async (E) => { const PC = await import(E + 'plan-cad.js'); return Object.keys(PC.CAD_LAYERS).includes('A-SUNS'); }, E);
+  ok(cad, 'DXF/DWG layer A-SUNS exists');
+  await page.uncheck('[data-sun-on]'); await page.waitForTimeout(1200);
+  ok(await shadowInfo() === null, 'off again: no shadow', JSON.stringify([await shadowInfo(), await page.evaluate(() => window.bimcraftSunShadows.state()), await page.evaluate(() => document.querySelector('[data-sun-on]').checked)]));
+  console.log('== 5. the PDF and the DXF the plan writes carry the shadow; save as IFC and reopen keeps the switch, date and time');
+  const tmp = os.tmpdir();
+  await page.check('[data-sun-on]'); await settled(); await page.waitForTimeout(500);
+  await page.fill('[data-sun-date]', '2026-12-21'); await page.dispatchEvent('[data-sun-date]', 'change');
+  await page.waitForTimeout(600);
+  await page.fill('[data-sun-tone]', '60'); await page.dispatchEvent('[data-sun-tone]', 'change'); await page.waitForTimeout(600);
+  await page.evaluate(() => { const s = document.querySelector('[data-sun-time]'); s.value = '720'; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForTimeout(1200); await settled();
+  const [dpdf] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.evaluate(() => document.querySelector('[data-model-print]').click())]);
+  const pdfFile = path.join(tmp, 'mw320-' + process.pid + '.pdf'); await dpdf.saveAs(pdfFile);
+  const pdf = fs.readFileSync(pdfFile, 'latin1'); fs.rmSync(pdfFile, { force: true });
+  ok(pdf.startsWith('%PDF') && /W\* n[\s\S]{0,40}0\.4 g/.test(pdf), 'the PDF has the shadow: clipped gray fill at tone 60 (0.4 g)', pdf.length + ' bytes; ' + JSON.stringify([...pdf.matchAll(/[^\n]*\bg\n/g)].slice(0, 6).map((m) => m[0])) + ' W*:' + (pdf.match(/W\* n/g) || []).length);
+  const sc5 = await shadowInfo();
+  ok(sc5 && !sc5.down && sc5.n > 0 && sc5.maxY > 8000 + 3000, 'December noon: the shadow lies north of the house (northern place)', JSON.stringify(sc5));
+  await page.evaluate(() => { try { localStorage.setItem('bimcraft.cad.format', 'dxf'); } catch (e) { /* none */ } });
+  await page.evaluate(() => document.querySelector('[data-model-cad]').click());
+  await page.waitForSelector('[data-cad-dlg][open]', { timeout: 10000 });
+  await page.selectOption('[data-cad-format]', 'dxf');
+  const [ddxf] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('[data-cad-save]')]);
+  const dxfFile = path.join(tmp, 'mw320-' + process.pid + '.dxf'); await ddxf.saveAs(dxfFile);
+  const dxf = fs.readFileSync(dxfFile, 'latin1'); fs.rmSync(dxfFile, { force: true });
+  const hatches = dxf.split(/\r?\n/).reduce((n, l, i, a) => n + (l.trim() === 'HATCH' ? 1 : 0), 0);
+  ok(/A-SUNS/.test(dxf) && hatches >= 1, 'the DXF has solid hatches (' + hatches + ') and the layer A-SUNS');
+  const lines = dxf.split(/\r?\n/); let onSuns = 0; for (let i = 0; i < lines.length - 3; i++) if (lines[i].trim() === 'HATCH') { const seg = lines.slice(i, i + 12).map((x) => x.trim()); if (seg.includes('A-SUNS')) onSuns++; }
+  ok(onSuns >= 1, 'a HATCH entity sits on the layer A-SUNS (' + onSuns + ')');
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.evaluate(() => document.querySelector('[data-save]').click())]);
+  const ifcFile = path.join(tmp, 'mw320-' + process.pid + '.ifc'); await dl.saveAs(ifcFile);
+  ok(/CadCraft_ViewSun/.test(fs.readFileSync(ifcFile, 'latin1')), 'the saved IFC carries CadCraft_ViewSun');
+  await page.evaluate(async (E) => { const SS = await import(E + 'sun-shadows-state.js'); SS.setSunView(window.bimcraftPicture.ext.annoKey(), { on: false, tone: 40 }); SS.setSunTime({ date: '2026-01-05', minutes: 400 }); }, E);   // forget it in this session: only the file may bring it back
+  await page.setInputFiles('[data-file]', ifcFile);
+  await page.waitForTimeout(3000);
+  if (await page.evaluate(() => document.querySelector('[data-plan-wrap]')?.hidden)) await page.click('[data-model-toggle]');   // the file opens in 3D: open the plan
+  await page.waitForSelector('[data-plan-wrap]:not([hidden])', { timeout: 30000 }); await settled(); await page.waitForTimeout(1500);
+  await settled(); await page.waitForTimeout(2000);
+  console.log('   status:', await txt('[data-status]'), '| plan wrap hidden:', await page.evaluate(() => document.querySelector('[data-plan-wrap]')?.hidden)); await shot('5-reopened');
+  await page.waitForTimeout(500);
+  const back = await page.evaluate(() => ({ st: window.bimcraftSunShadows?.state(), on: document.querySelector('[data-sun-on]')?.checked, date: document.querySelector('[data-sun-date]')?.value, tone: document.querySelector('[data-sun-tone]')?.value, sh: !!window.bimcraftPlan?.view?.scene?.sunShadow }));
+  ok(back.on && back.date === '2026-12-21' && back.st?.time?.minutes === 720 && back.tone === '60' && back.sh, 'reopened: switch on, 21 Dec, 12:00, tone 60, shadow drawn', JSON.stringify(back));
+  fs.rmSync(ifcFile, { force: true });
   console.log('== done in ' + Math.round((Date.now() - t0) / 1000) + ' s');
 } catch (e) { fail++; console.log('FAIL exception: ' + e.message.split('\n')[0]); await shot('zz-fail').catch(() => {}); }
 await browser.close();

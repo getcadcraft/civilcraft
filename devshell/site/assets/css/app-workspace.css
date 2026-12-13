@@ -203,7 +203,7 @@ body.shell-autohide.shell-reveal.ws-chrome-on .ws-top { transform: none; }
 .ws-hsplit:hover, .ws-hsplit[data-dragging="true"] { background: var(--ws-hover) !important; }
 .ws-lower-tabs { display: flex; gap: .125rem; }
 .ws-lower-tabs [aria-selected="true"] { font-weight: 600; border-bottom: 2px solid var(--ws-blue); }
-.ws-browser-hint { font-size: 0.625rem; line-height: 0.875rem; color: var(--ws-muted); margin: 0; padding: 0.25rem 0.4375rem; border-bottom: 1px solid var(--ws-line); }
+.ws-browser-hint { font-size: 0.625rem; line-height: 0.875rem; color: var(--ws-muted); margin: 0; padding: 0.25rem 0.75rem; border-bottom: 1px solid var(--ws-line); }
 .ws-model-slot { zoom: .85; }   /* the panel's own content at the palettes' text size (rem layouts kept in proportion) */
 /* the app's panels dressed like the palettes while a layout with palettes is on; in classic and in a panels window they keep their own look */
 body.ws-b-palettes main > aside { border-color: var(--ws-line); border-width: 0; background: var(--ws-panel-bg); }
@@ -431,6 +431,8 @@ body.shell-tb-nogroups :is(.tbx-group > summary, .tbx-group-title) { display: no
 .tr-row { gap: .25rem; padding-block: .25rem; }
 .tr-group { gap: .125rem; padding-inline: .125rem .375rem; margin-right: .125rem; }
 .tr-more { position: relative; align-self: stretch; }
+.ws-split { display: flex; align-items: stretch; }   /* s-2678: a tool and its caret read as one split button */
+.ws-stack .ws-split { height: 1.5625rem; }
 .tr-more > summary { list-style: none; cursor: pointer; display: grid; place-items: center; height: 100%; min-width: .875rem; font-size: .7rem; color: var(--ws-muted); border: 1px solid transparent; border-radius: var(--radius, 2px); }
 .tr-more > summary::-webkit-details-marker { display: none; }
 .tr-more > summary:hover, .tr-more[open] > summary { border-color: var(--ws-line); color: var(--ink); background: var(--sheet); }
@@ -687,6 +689,8 @@ body.ws-skin-pro > .ws-file-menu .ws-file-sep { border-color: var(--pro-line-2);
 html.sc-noshadow .ws-skin-pro .ws-collapsed.ws-peek > .ws-ribbon { box-shadow: none; }
 /* -- the options bar: one quiet line under the ribbon; the tool's name is the only bold thing in it -- */
 .ws-skin-pro .ws-options { height: 1.75rem; min-height: 1.75rem; padding: 0 .625rem; gap: .625rem; background: var(--pro-band); border: 0; border-bottom: 1px solid var(--pro-line); }
+/* FX.1078 (2026-12-11): a tool's option row that is longer than the window wraps onto a second line (.ws-tool-options is flex-wrap). The band was a fixed 1.75rem with its scrollbar hidden, so the second line was cut off and its buttons could not be reached (Pipe at 1280 px, and at 1440 px once the 3D buttons were added). The band now grows to hold its row. */
+.ws-skin-pro .ws-options.ws-has-tool-options { height: auto; padding-block: .125rem; }
 .ws-skin-pro .ws-options strong { font-weight: 700; } .ws-skin-pro .ws-options > span { color: var(--pro-muted); }
 
 /* -- tool rows: the band tone, tools without frames; in the workbench (pro-cad2) each group is named under its tools -- */
@@ -734,7 +738,7 @@ body.ws-skin-pro main > aside:not(.ws-panel-host) > :not(.shell-grip, .shell-flo
 .ws-skin-pro .ws-lower-tabs { align-self: stretch; gap: 0; margin-left: -.5rem; }
 .ws-skin-pro .ws-lower-tabs button { height: 100%; padding: 0 .625rem; border: 0; border-top: 2px solid transparent; border-radius: 0; font-size: .75rem; font-weight: 500; color: var(--pro-muted); }
 .ws-skin-pro .ws-lower-tabs button[aria-selected="true"] { color: var(--pro-ink); font-weight: 600; background: var(--pro-panel); border: 0; border-top: 2px solid var(--pro-accent); }
-.ws-skin-pro .ws-browser-hint { font-size: .6875rem; line-height: 1rem; padding: .375rem .5rem; border-bottom: 1px solid var(--pro-line-2); color: var(--pro-muted); }
+.ws-skin-pro .ws-browser-hint { font-size: .6875rem; line-height: 1rem; padding: .375rem .75rem; border-bottom: 1px solid var(--pro-line-2); color: var(--pro-muted); }
 .ws-skin-pro .ws-rail { background: var(--pro-bar); border-right: 1px solid var(--pro-line); gap: .125rem; padding: .25rem 0; }
 .ws-skin-pro .ws-rail-btn { height: 2rem; margin: 0 .1875rem; border: 0; border-radius: var(--pro-r); color: var(--pro-muted); font-size: 1.0625rem; }
 .ws-skin-pro .ws-rail-btn:hover { background: var(--pro-hover); color: var(--pro-ink); }

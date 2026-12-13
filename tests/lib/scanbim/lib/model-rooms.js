@@ -8,6 +8,7 @@
  *     (their inner faces, anticlockwise; free-standing walls inside a room are its holes); outlines are the building's outer
  *     faces (anticlockwise), one per separate building on the level.
  *   loopAt(loops, p) → the room (or outline) containing p (the smallest), or null
+ *   planLoops(polys, { near: false }) (FX.1107) turns off the weld of a corner that stands a hair off another wall's outline (nearTouch below)
  *   planLoops(polys, { lines }) (0.10, bk-tools-a-10): lines = [[a, b]…] are boundaries with no thickness (room separators, area
  *     boundaries). A line bounds on both of its sides; the part of it inside a wall is ignored; an end that reaches nothing bounds
  *     nothing (the loop goes round it and it is taken out again). With no lines the result is what it always was.
@@ -23,13 +24,16 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const cross = (a, b) => a[0] * b[1] - a[1] * b[0];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 
-export function planLoops(polys, { snap = 1e-3, lines = [] } = {}) {
+export function planLoops(polys, { snap = 1e-3, lines = [], near: weld = true } = {}) {
   const edges = [];
-  for (const p of polys) for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) > EPS) edges.push([a, b]); }
+  const own = [];   // which wall outline each wall edge belongs to
+  polys.forEach((p, pi) => { for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) > EPS) { edges.push([a, b]); own.push(pi); } } });
   const wallEdges = edges.length;   // the edges after these are lines (no thickness)
+  const near = weld ? nearTouch(edges, own) : { welds: [], cuts: [] };   // FX.1107: a corner that stops a hair short of another wall's face (a curved wall's faceted face) is welded to it
   for (const l of lines || []) { const a = l[0], b = l[1]; if (a && b && Math.hypot(b[0] - a[0], b[1] - a[1]) > EPS) edges.push([[a[0], a[1]], [b[0], b[1]]]); }
   // split every edge at the points where others cross or touch it
   const cuts = edges.map(() => [0, 1]);
+  for (const [f, t] of near.cuts) cuts[f].push(t);
   // #1995: only pairs whose boxes meet are tested (every edge against every other was O(n²): 10 s of a 3,400-wall set of sheets). Each box
   // is grown by more than any test below can reach past its edge (t, u within EPS of [0, 1]; collinear ends inside), so the pairs left out
   // are exactly ones the tests turn down: the same cuts, in a different order, which the sort below makes the same.
@@ -55,12 +59,13 @@ export function planLoops(polys, { snap = 1e-3, lines = [] } = {}) {
   const pts = new Map();
   const cells = new Map();
   let nodeN = 0;
+  const redirect = new Map();   // FX.1107: a welded corner's own spot -> the node of the point it is welded to
   const node = (p) => {
     const cx = Math.floor(p[0] / snap), cy = Math.floor(p[1] / snap);
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
       for (const k of cells.get((cx + dx) + ',' + (cy + dy)) || []) {
         const q = pts.get(k);
-        if (Math.abs(q[0] - p[0]) <= snap && Math.abs(q[1] - p[1]) <= snap) return k;
+        if (Math.abs(q[0] - p[0]) <= snap && Math.abs(q[1] - p[1]) <= snap) return redirect.get(k) || k;
       }
     }
     const k = 'n' + (nodeN++);
@@ -70,6 +75,13 @@ export function planLoops(polys, { snap = 1e-3, lines = [] } = {}) {
     cells.get(ck).push(k);
     return k;
   };
+  for (const { v, foot } of near.welds) {   // the weld: the corner's spot answers with the node of the point on the other wall's edge
+    const main = node(foot), k = 'w' + (nodeN++);
+    pts.set(k, [v[0], v[1]]); redirect.set(k, main);
+    const ck = Math.floor(v[0] / snap) + ',' + Math.floor(v[1] / snap);
+    if (!cells.has(ck)) cells.set(ck, []);
+    cells.get(ck).push(k);
+  }
   const pieces = new Map();
   edges.forEach(([a, b], i) => {
     const ts = [...new Set(cuts[i].map((x) => Math.round(x * 1e9) / 1e9))].sort((x, y) => x - y);
@@ -78,7 +90,7 @@ export function planLoops(polys, { snap = 1e-3, lines = [] } = {}) {
       const kp = node(p), kq = node(q);
       if (kp === kq) continue;
       const id = kp < kq ? kp + '|' + kq : kq + '|' + kp;   // ids are 'n<number>': any fixed order of the pair will do
-      if (!pieces.has(id)) pieces.set(id, [kp, kq, i >= wallEdges]);   // a line lying along a wall's face is the wall's face
+      if (!pieces.has(id)) pieces.set(id, [kp, kq, i >= wallEdges, p, q]);   // a line lying along a wall's face is the wall's face
     }
   });
   // which pieces are on the boundary, turned so the free side is on the left
@@ -89,8 +101,8 @@ export function planLoops(polys, { snap = 1e-3, lines = [] } = {}) {
     const a = pts.get(from), b = pts.get(to);
     out.get(from).push({ to, ang: Math.atan2(b[1] - a[1], b[0] - a[0]), used: false });
   };
-  for (const [kp, kq, line] of pieces.values()) {
-    const p = pts.get(kp), q = pts.get(kq), d = sub(q, p), L = Math.hypot(...d);
+  for (const [kp, kq, line, p, q] of pieces.values()) {   // where a piece lies is read from the outlines as drawn (p, q), not from a welded node
+    const d = sub(q, p), L = Math.hypot(...d);
     const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], n = [-d[1] / L, d[0] / L], h = Math.min(0.5, L / 4);
     const left = inside(m[0] + n[0] * h, m[1] + n[1] * h), right = inside(m[0] - n[0] * h, m[1] - n[1] * h);
     if (line) {   // free space on both sides: it bounds both (once each way); inside a wall it bounds nothing
@@ -181,12 +193,58 @@ export function labelPoint(p) {
   for (let i = 0; i + 1 < xs.length; i += 2) if (!best || xs[i + 1] - xs[i] > best[1] - best[0]) best = [xs[i], xs[i + 1]];
   return best ? [(best[0] + best[1]) / 2, c[1]] : c;
 }
+
+/**
+ * FX.1107 (2026-12-11): a partition that ends on a curved wall closed no room. The partition's end is cut on the wall's true circle, but the wall's
+ * outline is a polygon of chords (a few millimetres inside the circle), so the corners of the cut stood a hair off the wall's outline, the two
+ * shared no point, and the loop did not close (16 radial partitions on a circular wall made 2 rooms; ending them 100 mm inside it, where their
+ * sides cross the facets, made 16). A corner of one wall's outline within a few millimetres of another wall's outline edge (but not on it) is
+ * WELDED to the nearest point of that edge: the same node, and the edge is cut there. Where the pieces lie, and which side of them is a wall,
+ * is still read from the outlines as drawn. Returns { welds: [{ v, foot }], cuts: [[edge, t]] }.
+ */
+export const NEAR_TOUCH = 5;
+/** What a curved wall's faceted outline can stand off its true circle (the sag of a facet, about length x turn / 8), capped: more is a real gap. */
+const FACET_TOL_MAX = 30;
+function nearTouch(edges, own) {
+  const res = { welds: [], cuts: [] }, n = own.length;
+  if (n < 2) return res;
+  // per edge: how far a corner may stand off it. A facet of a curve (its neighbours in the outline turn by a few degrees) stands off by its sag.
+  const first = [], last = [];
+  for (let i = 0; i < n; i++) { if (i === 0 || own[i - 1] !== own[i]) first[own[i]] = i; last[own[i]] = i; }
+  const turn = (i, j) => { const u = sub(edges[i][1], edges[i][0]), v = sub(edges[j][1], edges[j][0]); return Math.abs(Math.atan2(cross(u, v), dot(u, v))); };
+  const tol = edges.slice(0, n).map((e, i) => {
+    const o = own[i], prev = i === first[o] ? last[o] : i - 1, next = i === last[o] ? first[o] : i + 1;
+    if (prev === i || next === i) return NEAR_TOUCH;
+    const L = Math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]), th = Math.max(turn(prev, i), turn(i, next));
+    return th > 1e-4 && th < 0.5 && L < 3000 ? Math.max(NEAR_TOUCH, Math.min(FACET_TOL_MAX, 1.25 * L * th / 8)) : NEAR_TOUCH;
+  });
+  const grow = Math.max(...tol), best = new Map();   // corner -> the nearest edge of another outline within its tolerance
+  for (const [i, j] of edgePairs(edges.slice(0, n), grow)) {
+    if (own[i] === own[j]) continue;
+    for (const [e, f] of [[i, j], [j, i]]) {
+      for (const k of [0, 1]) {
+        const v = edges[e][k], [c, d] = edges[f], sg = sub(d, c), L2 = dot(sg, sg);
+        if (L2 < 1e-12) continue;
+        let t = dot(sub(v, c), sg) / L2; t = Math.max(0, Math.min(1, t));
+        const foot = [c[0] + sg[0] * t, c[1] + sg[1] * t], gap = Math.hypot(v[0] - foot[0], v[1] - foot[1]);
+        if (!(gap > 1e-4 && gap <= tol[f])) continue;
+        const kv = v[0] + ',' + v[1] + '|' + own[f], was = best.get(kv);
+        if (!was || gap < was.gap) best.set(kv, { v, foot, f, t, gap });
+      }
+    }
+  }
+  for (const { v, foot, f, t } of best.values()) {
+    res.welds.push({ v, foot });
+    if (t > EPS && t < 1 - EPS) res.cuts.push([f, t, foot]);
+  }
+  return res;
+}
 /** The pairs [i, j] (i < j, each once) of segments whose boxes, grown by 1e-5 of their length + 1e-6, meet: a uniform grid. */
-function edgePairs(edges) {
+function edgePairs(edges, grow = 0) {
   const n = edges.length, bx = new Float64Array(n * 4);
   let sum = 0;
   for (let i = 0; i < n; i++) {
-    const [a, b] = edges[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = 1e-5 * L + 1e-6;
+    const [a, b] = edges[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = 1e-5 * L + 1e-6 + grow;
     bx[4 * i] = Math.min(a[0], b[0]) - m; bx[4 * i + 1] = Math.min(a[1], b[1]) - m; bx[4 * i + 2] = Math.max(a[0], b[0]) + m; bx[4 * i + 3] = Math.max(a[1], b[1]) + m;
     sum += L;
   }

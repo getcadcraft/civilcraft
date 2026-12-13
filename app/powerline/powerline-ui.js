@@ -229,7 +229,7 @@ export function createPowerlines(ctx) {
     updateTools();
     ctx.redraw();
   }
-  try { if (localStorage.getItem(WS_KEY) === 'powerlines') queueMicrotask(() => setActive(true)); } catch { /* private window */ }
+  // owner 2026-12-12: a fresh open always starts in Civil on Home; the workspace is chosen per visit (it used to be restored here, and its context tab then took over the ribbon)
 
   function updateTools() {
     for (const b of root.querySelectorAll('[data-cmd^="pl-"], [data-cmd="powerlines"]')) {

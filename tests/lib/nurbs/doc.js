@@ -26,6 +26,7 @@ import * as S from './surface.js';
 import * as G from './continuity.js';
 import * as T from './trim.js';
 import * as B from './solid.js';
+import * as FM from './formula.js';   // MW.424
 
 const { fail } = C;
 export const FORMAT = 'cadcraft-nurbs';
@@ -59,7 +60,8 @@ export function cleanDoc(x, caps = CAPS) {
     if (it.kind === 'curve') {
       const c = C.cleanCurve(it.curve, { maxCvs: Math.max(0, left) });
       total += c.cvs.length;
-      out.items.push({ id, name, kind: 'curve', curve: c, ...(it.hidden === true ? { hidden: true } : {}) });
+      const fm = FM.cleanFormula(it.formula);   // MW.424
+      out.items.push({ id, name, kind: 'curve', curve: c, ...(fm ? { formula: fm } : {}), ...(it.hidden === true ? { hidden: true } : {}) });
     } else if (it.kind === 'surface') {
       const s = S.cleanSurface(it.surface, { maxCvs: Math.max(0, left) });
       total += s.cvs.length * s.cvs[0].length;
@@ -113,7 +115,8 @@ export function replace(doc, id, geom) {
   const it = item(doc, id);
   if (!it) fail('nurbs.err.no_item');
   const g = it.kind === 'curve' ? C.cleanCurve(geom) : S.cleanSurface(geom);
-  return { ...doc, items: doc.items.map((i) => (i.id === id ? { ...i, [i.kind]: g } : i)) };
+  // MW.424: a curve edited by hand no longer is the formula it was made from
+  return { ...doc, items: doc.items.map((i) => { if (i.id !== id) return i; const c = { ...i, [i.kind]: g }; delete c.formula; return c; }) };
 }
 
 /** Set (or with null clear) a surface's trim: { outer, holes } of [u, v] loops (trim.js). */

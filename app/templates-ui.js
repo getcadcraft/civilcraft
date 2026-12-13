@@ -34,6 +34,9 @@ import { CORRIDOR_LINES } from './corridor.js';
 import { LAYERS } from './scene.js';
 import { ttShapes, regionOutlines, regionHas, regionBounds, makeRegion } from './terrain-regions.js';   // 0.13 FX.779 (+ FX.845: the pick button)
 import { createPointControlsUi } from './point-controls-ui.js';   // 0.13 WB.10
+import * as AD from './apply-draft.js';   // 0.15 FX.1070: a new terrain template is a draft until Apply; a change to an applied one waits
+import { applyBar } from './apply-draft-ui.js';
+import { shapeField } from './shape-pick-ui.js';   // 0.15 FX.1071
 import { stationBox } from './station-box.js';   // 0.13.2 #2564: 10+00 or 1000 in every station box, and a Pick button on the alignment
 
 const STORE = 'civilcraft.templates';
@@ -520,53 +523,53 @@ export function createTemplates(ctx) {
     const mine = (P().state.featureTemplates || []).filter((x) => x.line === f.id);
     const tpls = projectTpls(['pavement', 'end']);
     const out = [el('h3', { className: 'cv-h3', 'data-ft-head': f.id }, t('ft.head')), el('p', { className: 'cv-note' }, t('ft.lede'))];
-    const edit = (id, fn) => P().change(t('ft.undo'), (st) => { const x = (st.featureTemplates || []).find((q) => q.id === id); if (x) fn(x, st); });
-    for (const x of mine) {
+    const auto = () => !!ctx.autoApply?.();
+    const edit = (id, fn) => P().change(t('ft.undo'), (st) => { const x = (st.featureTemplates || []).find((q) => q.id === id); if (x) AD.edit(x, fn, { auto: auto(), st }); });   // 0.15 FX.1088: a draft in place, an applied one on its pending copy
+    for (const x0 of mine) {
+      const x = AD.working(x0);
       const side = el('select', { className: 'cv-select', 'aria-label': t('ft.side', { name: x.name }), 'data-ft-side': x.id }, ...['both', 'L', 'R'].map((v) => el('option', { value: v, selected: x.side === v }, t('ft.side.' + v.toLowerCase()))));
       side.addEventListener('change', () => edit(x.id, (z) => { z.side = side.value; }));
-      const pick = el('select', { className: 'cv-select', 'aria-label': t('ft.tpl', { name: x.name }), 'data-ft-tpl': x.id }, ...tpls.map((y) => el('option', { value: y.id, selected: y.id === x.tpl }, label(y.name))));
-      pick.addEventListener('change', () => edit(x.id, (z) => { z.tpl = pick.value; }));
+      const pick = el('select', { className: 'cv-select', 'aria-label': t('ft.tpl', { name: x.name }), 'data-ft-tpl': x.id }, ...(x.tpl ? [] : [el('option', { value: '', selected: true }, t('ap.choose.tpl'))]), ...tpls.map((y) => el('option', { value: y.id, selected: y.id === x.tpl }, label(y.name))));
+      pick.addEventListener('change', () => pick.value && edit(x.id, (z) => { z.tpl = pick.value; }));
       const nm = el('input', { type: 'text', className: 'cv-input', value: x.name, maxLength: 120, 'aria-label': t('ft.name', { name: x.name }), 'data-ft-name': x.id });
-      nm.addEventListener('change', () => edit(x.id, (z) => { z.name = nm.value.trim().slice(0, 120) || t('ft.name.default'); }));
-      const it = (P().graded().items || []).find((q) => q.id === x.id);
+      nm.addEventListener('change', () => P().change(t('ft.undo'), (st) => { const z = (st.featureTemplates || []).find((q) => q.id === x.id); if (z) { z.name = nm.value.trim().slice(0, 120) || t('ft.name.default'); if (z.pend) z.pend.name = z.name; } }));   // a new name is never held back
+      const it = x0.draft ? null : (P().graded().items || []).find((q) => q.id === x.id);
       out.push(el('div', { className: 'cv-tpl-region', 'data-ft': x.id },
         el('div', { className: 'cv-row' }, nm, icon('bi-trash3', t('ft.remove', { name: x.name }), () => P().change(t('ft.undo'), (st) => { st.featureTemplates = st.featureTemplates.filter((q) => q.id !== x.id); if (!st.featureTemplates.length) delete st.featureTemplates; for (const g of st.featureGroups || []) g.members = g.members.filter((m) => !(m.kind === 'template' && m.id === x.id)); }), { 'ft-remove': x.id })),
         el('div', { className: 'cv-props' }, el('span', { className: 'k' }, t('tpl.tt.l.tpl')), pick, el('span', { className: 'k' }, t('ft.l.side')), side),
         ...(it?.problems?.length ? [el('p', { className: 'cv-report is-error', 'data-ft-problem': x.id }, it.problems[0])] : [])));
     }
     const groups = P().state.featureGroups || [];
+    const waiting = mine.filter((x) => x.draft || x.pend);
+    const ftMissing = (x) => (AD.working(x).tpl ? [] : [t('ap.miss.tpl')]);
+    if (mine.length) out.push(...applyBar({ el, autoApply: ctx.autoApply || (() => false) }, { items: mine, key: 'ft-' + f.id, missing: ftMissing,
+      apply: () => { if (waiting.some((x) => ftMissing(x).length)) return; P().change(t('ap.undo.ft'), (st) => { for (const z of st.featureTemplates || []) if (mine.some((q) => q.id === z.id)) AD.commit(z); }); ctx.say(t('ap.applied', { names: waiting.map((x) => x.name).join(', ') })); },
+      discard: () => { P().change(t('ap.undo.discard'), (st) => { for (const z of st.featureTemplates || []) if (mine.some((q) => q.id === z.id)) { AD.drop(z); } }); ctx.say(t('ap.discarded')); } }));   // 0.15 FX.1088: Apply under the templates
     out.push(el('div', { className: 'cv-actions' },
       btn(t('ft.apply'), () => {
-        P().change(t('ft.undo'), (st) => { const tid = (st.templates || []).find((y) => ['pavement', 'end'].includes(y.kind))?.id || exampleIn(st, 'curb'); const n = st.seq || 1; st.seq = n + 1; (st.featureTemplates ||= []).push({ id: 'ft' + n, name: t('ft.named', { name: f.name, n: mine.length + 1 }), line: f.id, tpl: tid, side: 'both', on: true }); });
+        P().change(t('ft.undo'), (st) => { const tid = (st.templates || []).find((y) => ['pavement', 'end'].includes(y.kind))?.id || exampleIn(st, 'curb'); const n = st.seq || 1; st.seq = n + 1; (st.featureTemplates ||= []).push({ id: 'ft' + n, name: t('ft.named', { name: f.name, n: mine.length + 1 }), line: f.id, side: 'both', on: true, ...(auto() ? { tpl: tid } : { draft: true }) }); });   // 0.15 FX.1088: a new one is a draft with no template chosen, nothing worked out, until Apply
       }, { 'ft-apply': f.id })));
-    if (mine.length && groups.length) {
+    if (mine.some((x) => !x.draft) && groups.length) {
       const g = el('select', { className: 'cv-select', 'aria-label': t('ft.group.pick'), 'data-ft-group': f.id }, ...groups.map((q) => el('option', { value: q.id }, q.name)));
-      out.push(el('div', { className: 'cv-props' }, el('span', { className: 'k' }, t('ft.group')), g, btn(t('ft.group.add'), () => P().change(t('ft.undo'), (st) => { const grp = st.featureGroups.find((q) => q.id === g.value); for (const x of mine) if (grp && !grp.members.some((m) => m.kind === 'template' && m.id === x.id)) grp.members.push({ kind: 'template', id: x.id }); }), { 'ft-group-add': f.id })));
+      out.push(el('div', { className: 'cv-props' }, el('span', { className: 'k' }, t('ft.group')), g, btn(t('ft.group.add'), () => P().change(t('ft.undo'), (st) => { const grp = st.featureGroups.find((q) => q.id === g.value); for (const x of mine.filter((q) => !q.draft)) if (grp && !grp.members.some((m) => m.kind === 'template' && m.id === x.id)) grp.members.push({ kind: 'template', id: x.id }); }), { 'ft-group-add': f.id })));
     }
     return out;
   }
 
-  /** 0.13 FX.845: "pick a shape" beside a shape's list: click a pad, closed feature line, parcel, feature group or terrain outline on the plan (the smallest one under the
-   *  click wins) and it becomes that shape. An empty click says so and waits again. */
-  function pickShape(x, i, k, options) {
-    const s = P().state;
-    const clipOf = (v) => { const [kd, id] = v.split(':'); const tn = kd === 'terrain' ? (s.terrains || []).find((q) => q.id === id) : null; return tn && tn.boundary ? { kind: 'feature', id: tn.boundary, terrain: tn.id } : kd && kd !== 'terrain' ? { kind: kd, id } : null; };
-    const areaOf = (R) => { const b = regionBounds(R); return b ? (b.maxX - b.minX) * (b.maxY - b.minY) : Infinity; };
-    const arm = () => ctx.armPick(t('tpl.tt.shape.pickprompt', { name: x.name }), (pt) => {
-      const w = pt.raw || pt;
-      let best = null;
-      for (const [v, l] of options) {
-        if (!v) continue;
-        const one = P().clipRegion(clipOf(v)), R = one ? makeRegion([one], []) : null;
-        if (!R || !regionHas(R, w.x, w.y)) continue;
-        const a = areaOf(R);
-        if (!best || a < best.a) best = { v, l, a };
-      }
-      if (!best) { arm(); ctx.say(t('tpl.tt.shape.pickmiss')); return; }
-      P().change(t('tpl.undo.tt'), (st) => { const z = st.terrainTemplates[i]; if (z) setShapes(z, ttShapes(z).map((q, m) => (m === k ? { ...q, clip: clipOf(best.v) } : q))); });
-      ctx.say(t('tpl.tt.shape.picked', { n: k + 1, name: x.name, shape: best.l }));
-    });
-    arm();
+  /** 0.15 FX.1070: the shape rows a working copy shows: raw (a row with no `clip` key is not chosen yet; clip null = the whole surface, chosen). */
+  const rowsOf = (w) => (Array.isArray(w.shapes) && w.shapes.length ? w.shapes.map((r) => ({ ...r, hole: !!r.hole })) : w.clip ? [{ clip: w.clip, hole: false }] : []);
+  /** Set a working copy's shapes: strict = the applied form (rows with no shape left out, one outside shape = the single `clip`), else kept as they are (a draft or a pending copy). */
+  function setRows(z, rows, strict) {
+    if (strict) { setShapes(z, rows.filter((r) => r.clip).map((r) => ({ clip: r.clip, hole: r.hole }))); return; }
+    z.clip = rows.find((r) => !r.hole && r.clip)?.clip || null;
+    if (rows.length) z.shapes = rows.map((r) => ({ ...r })); else delete z.shapes;
+  }
+  /** What a terrain template still needs before Apply (words): a surface, and for a new one a shape (or "whole surface" chosen). */
+  function ttMissing(x) {
+    const w = AD.working(x), rows = rowsOf(w), out = [];
+    if (!w.terrain && !w.surface) out.push(t('ap.miss.surface'));
+    if (rows.some((r) => !('clip' in r)) || (x.draft && !rows.length && !w.terrain)) out.push(t('ap.miss.shape'));   // a whole terrain needs no shape of its own
+    return out;
   }
   function terrainBlock() {
     const s = P().state, list = s.terrainTemplates || [], res = P().terrainResults();
@@ -580,37 +583,52 @@ export function createTemplates(ctx) {
       ...(s.featureGroups || []).map((g) => ['group:' + g.id, t('tpl.tt.s.group', { name: g.name })]),   // 0.13 FX.777: a feature group's outline
       ...(s.terrains || []).filter((tn) => tn.boundary).map((tn) => ['terrain:' + tn.id, t('tpl.tt.s.terrain', { name: tn.name })])];   // 0.12 pass 163: a terrain's exterior boundary
     for (const z of zoneObjects()) shapes.push(['top:' + z.id, t('tpl.tt.s.top', { name: z.name })], ['slopes:' + z.id, t('tpl.tt.s.slopes', { name: z.name })]);   // 0.13 FX.779: a pad's ready-made zones
-    const edit = (label, i, fn) => P().change(label, (st) => { fn(st.terrainTemplates[i], st); });
-    list.forEach((x, i) => {
-      const r = res.find((y) => y.id === x.id), tpl = tpls.find((y) => y.id === x.tpl);
+    const auto = () => !!ctx.autoApply?.();
+    const edit = (label, i, fn) => P().change(label, (st) => { const z = st.terrainTemplates[i]; if (z) AD.edit(z, fn, { auto: auto(), st }); });   // 0.15 FX.1070: a draft in place, an applied one on its pending copy
+    list.forEach((x0, i) => {
+      const x = AD.working(x0), strict = () => auto() && !x0.draft;
+      const r = res.find((y) => y.id === x0.id), tpl = tpls.find((y) => y.id === x.tpl);
       const pick = el('select', { className: 'cv-select', 'aria-label': t('tpl.tt.tpl', { name: x.name }), 'data-tt-tpl': x.id }, ...tpls.map((y) => el('option', { value: y.id, selected: y.id === x.tpl }, label(y.name))));
       pick.addEventListener('change', () => edit(t('tpl.undo.tt'), i, (z) => { z.tpl = pick.value; delete z.params; }));
       // 0.13 FX.845: the surface the template lies on: a site surface (existing ground, proposed surface) or a whole terrain, each with its kind in front
-      const cur = x.terrain ? 'tn:' + x.terrain : x.surface === 'fg' ? 'fg' : 'eg', terrs = s.terrains || [];
+      const cur = x.terrain ? 'tn:' + x.terrain : x.surface === 'fg' ? 'fg' : x.surface === 'eg' ? 'eg' : '', terrs = s.terrains || [];   // '' = not chosen yet (a new template takes no default surface)
       const surf = el('select', { className: 'cv-select', 'aria-label': t('tpl.tt.basis.of', { name: x.name }), 'data-tt-surface': x.id },
-        el('option', { value: 'eg', selected: cur === 'eg' }, t('tpl.tt.opt.surface', { name: t('tpl.tt.eg') })), el('option', { value: 'fg', selected: cur === 'fg' }, t('tpl.tt.opt.surface', { name: t('tpl.tt.fg') })),
+        ...(cur === '' ? [el('option', { value: '', selected: true }, t('ap.choose.surface'))] : []), el('option', { value: 'eg', selected: cur === 'eg' }, t('tpl.tt.opt.surface', { name: t('tpl.tt.eg') })), el('option', { value: 'fg', selected: cur === 'fg' }, t('tpl.tt.opt.surface', { name: t('tpl.tt.fg') })),
         ...terrs.map((tn) => el('option', { value: 'tn:' + tn.id, selected: cur === 'tn:' + tn.id }, t('tpl.tt.opt.terrain', { name: tn.name }))),
         ...(x.terrain && !terrs.some((q) => q.id === x.terrain) ? [el('option', { value: cur, selected: true }, t('tpl.tt.prob.nobasis'))] : []));
-      surf.addEventListener('change', () => edit(t('tpl.undo.tt'), i, (z) => { if (surf.value.startsWith('tn:')) z.terrain = surf.value.slice(3); else { delete z.terrain; z.surface = surf.value; } }));
+      surf.addEventListener('change', () => surf.value && edit(t('tpl.undo.tt'), i, (z) => { if (surf.value.startsWith('tn:')) z.terrain = surf.value.slice(3); else { delete z.terrain; z.surface = surf.value; } }));
       // 0.13 FX.779: several shapes, each exterior (lies inside) or interior (a hole)
-      const valueOf = (c) => (c ? (c.terrain ? 'terrain:' + c.terrain : c.kind + ':' + c.id) : '');
       const clipOf = (v) => { const [k, id] = v.split(':'); const tn = k === 'terrain' ? (P().state.terrains || []).find((q) => q.id === id) : null; return tn && tn.boundary ? { kind: 'feature', id: tn.boundary, terrain: tn.id } : k && k !== 'terrain' ? { kind: k, id } : null; };
-      const rows = ttShapes(x);
+      const valueOf = (c) => (c ? (c.terrain ? 'terrain:' + c.terrain : c.kind + ':' + c.id) : '__whole');
+      const rows = rowsOf(x);
+      const areaOf = (R) => { const b = regionBounds(R); return b ? (b.maxX - b.minX) * (b.maxY - b.minY) : Infinity; };
       const shapeRows = rows.map((sh, k) => {
-        const sel = el('select', { className: 'cv-select', 'aria-label': t('tpl.tt.shape.pick', { n: k + 1, name: x.name }), 'data-tt-shape': x.id, 'data-tt-shape-n': String(k) }, ...shapes.filter((q) => q[0] !== '' || rows.length === 1).map(([v, l]) => el('option', { value: v, selected: v === valueOf(sh.clip) }, l)));
-        sel.addEventListener('change', () => edit(t('tpl.undo.tt'), i, (z) => setShapes(z, ttShapes(z).map((q, m) => (m === k ? { ...q, clip: clipOf(sel.value) } : q)))));
-        const mode = el('select', { className: 'cv-select', 'aria-label': t('tpl.tt.shape.mode', { n: k + 1, name: x.name }), 'data-tt-mode': x.id, 'data-tt-mode-n': String(k) }, el('option', { value: 'in', selected: !sh.hole }, t('tpl.tt.mode.in')), el('option', { value: 'out', selected: !!sh.hole }, t('tpl.tt.mode.out')));
-        mode.addEventListener('change', () => edit(t('tpl.undo.tt'), i, (z) => setShapes(z, ttShapes(z).map((q, m) => (m === k ? { ...q, hole: mode.value === 'out' } : q)))));
-        const pk = icon('bi-cursor', t('tpl.tt.shape.pickbtn.of', { n: k + 1, name: x.name }), () => pickShape(x, i, k, [...shapes]), { 'tt-shape-pick': x.id + ':' + k });
-        return el('div', { className: 'cv-row', 'data-tt-shape-row': x.id }, sel, pk, mode, icon('bi-x-lg', t('tpl.tt.shape.remove', { n: k + 1, name: x.name }), () => edit(t('tpl.undo.tt'), i, (z) => setShapes(z, ttShapes(z).filter((_, m) => m !== k))), { 'tt-shape-remove': x.id + ':' + k }));
+        // 0.15 FX.1071: the list (long ones fill when opened, with a filter box), the crosshair Pick button and a typed name
+        const opts = shapes.filter((q) => q[0] !== '' || rows.length === 1).map(([v, l]) => ({ v: v === '' ? '__whole' : v, label: l, name: v === '' ? '' : l.replace(/^[^:]*:\s*/, '') }));
+        const field = shapeField({ el, say: ctx.say, armPick: ctx.armPick, tol: ctx.tol }, { options: opts, value: 'clip' in sh ? valueOf(sh.clip) : '', aria: t('tpl.tt.shape.pick', { n: k + 1, name: x.name }), key: x0.id + ':' + k, noneLabel: t('sp.choose'),
+          hit: (v, w) => { if (v === '__whole') return null; const one = P().clipRegion(clipOf(v)), R = one ? makeRegion([one], []) : null; return R && regionHas(R, w.x, w.y) ? areaOf(R) : null; },
+          onChoose: (v) => edit(t('tpl.undo.tt'), i, (z) => setRows(z, rowsOf(z).map((q, m) => (m === k ? { ...q, clip: v === '__whole' ? null : clipOf(v) } : q)), strict())) });
+        field.select.dataset.ttShape = x0.id; field.select.dataset.ttShapeN = String(k);
+        const pk = field.node.querySelector('[data-sp-pick]'); if (pk) pk.dataset.ttShapePick = x0.id + ':' + k;
+        const mode = el('select', { className: 'cv-select', 'aria-label': t('tpl.tt.shape.mode', { n: k + 1, name: x.name }), 'data-tt-mode': x0.id, 'data-tt-mode-n': String(k) }, el('option', { value: 'in', selected: !sh.hole }, t('tpl.tt.mode.in')), el('option', { value: 'out', selected: !!sh.hole }, t('tpl.tt.mode.out')));
+        mode.addEventListener('change', () => edit(t('tpl.undo.tt'), i, (z) => setRows(z, rowsOf(z).map((q, m) => (m === k ? { ...q, hole: mode.value === 'out' } : q)), strict())));
+        return el('div', { className: 'cv-stack', 'data-tt-shape-row': x0.id }, field.node, el('div', { className: 'cv-row' }, mode, icon('bi-x-lg', t('tpl.tt.shape.remove', { n: k + 1, name: x.name }), () => edit(t('tpl.undo.tt'), i, (z) => setRows(z, rowsOf(z).filter((_, m) => m !== k), strict())), { 'tt-shape-remove': x0.id + ':' + k })));
       });
-      const shape = el('div', { className: 'cv-stack' }, ...(shapeRows.length ? shapeRows : [el('span', { className: 'cv-note' }, t('tpl.tt.shape.none'))]),
-        btn(t('tpl.tt.shape.add'), () => edit(t('tpl.undo.tt'), i, (z) => setShapes(z, [...ttShapes(z), { clip: clipOf((shapes.find((q) => q[0] && !ttShapes(z).some((r) => valueOf(r.clip) === q[0])) || shapes[1] || ['', ''])[0]), hole: ttShapes(z).length > 0 }])), { 'tt-shape-add': x.id }, { disabled: shapes.length < 2 }));
+      const addShape = btn(t('tpl.tt.shape.add'), () => edit(t('tpl.undo.tt'), i, (z) => {
+        const have = rowsOf(z), hole = have.length > 0;
+        if (strict()) { setShapes(z, [...ttShapes(z), { clip: clipOf((shapes.find((q) => q[0] && !ttShapes(z).some((r) => valueOf(r.clip) === q[0])) || shapes[1] || ['', ''])[0]), hole }]); return; }   // the old way, on request: the first shape not used yet
+        setRows(z, [...have, { hole }], false);   // 0.15 FX.1070: a new row takes no shape: the person chooses, picks or types it
+      }), { 'tt-shape-add': x0.id }, { disabled: shapes.length < 2 });
+      const bar = applyBar({ el, autoApply: ctx.autoApply || (() => false) }, { items: [x0], key: x0.id, missing: ttMissing,
+        apply: () => { if (ttMissing(x0).length) return; P().change(t('ap.undo.tt'), (st) => { const z = st.terrainTemplates[i]; if (!z) return; AD.commit(z); setRows(z, rowsOf(z).filter((q) => q.clip), true); z.surface ||= 'eg'; }); ctx.say(t('ap.applied', { names: x.name })); },
+        discard: () => { P().change(t('ap.undo.discard'), (st) => { const z = st.terrainTemplates[i]; if (z) AD.drop(z); }); ctx.say(t('ap.discarded')); } });
+      const shape = el('div', { className: 'cv-stack' }, ...(shapeRows.length ? shapeRows : [el('span', { className: 'cv-note' }, t(x0.draft ? 'ap.shape.none.draft' : 'tpl.tt.shape.none'))]), addShape, ...bar);
       const nm = el('input', { type: 'text', className: 'cv-input', value: x.name, maxLength: 80, 'aria-label': t('tpl.tt.name', { n: i + 1 }), 'data-tt-name': x.id });
-      nm.addEventListener('change', () => edit(t('tpl.undo.tt'), i, (z) => { z.name = nm.value.trim().slice(0, 80) || t('tpl.tt.default', { n: i + 1 }); }));
+      nm.addEventListener('change', () => P().change(t('tpl.undo.tt'), (st) => { const z = st.terrainTemplates[i]; if (z) { z.name = nm.value.trim().slice(0, 80) || t('tpl.tt.default', { n: i + 1 }); if (z.pend) z.pend.name = z.name; } }));   // a new name is never held back
       const box = el('div', { className: 'cv-tpl-region', 'data-tt': x.id },
         el('div', { className: 'cv-row' }, nm, icon('bi-trash3', t('tpl.tt.remove', { name: x.name }), () => P().change(t('tpl.undo.tt'), (st) => { st.terrainTemplates.splice(i, 1); if (!st.terrainTemplates.length) delete st.terrainTemplates; }), { 'tt-remove': x.id })),
-        el('div', { className: 'cv-props' }, el('span', { className: 'k' }, t('tpl.tt.l.tpl')), pick, el('span', { className: 'k' }, t('tpl.tt.l.basis')), surf, el('span', { className: 'k' }, t('tpl.tt.l.shape')), shape));
+        el('div', { className: 'cv-props' }, el('span', { className: 'k' }, t('tpl.tt.l.tpl')), pick, el('span', { className: 'k' }, t('tpl.tt.l.basis')), surf),
+        el('div', { className: 'cv-sp-block' }, el('span', { className: 'k' }, t('tpl.tt.l.shape')), shape));
       for (const p of tpl?.params || []) {
         const v = x.params?.[p.key];
         const inp = ctx.numInput(v === undefined ? '' : String(v), (sv) => { const n = sv.trim() === '' ? null : Number(sv); if (n !== null && !Number.isFinite(n)) return false; edit(t('tpl.undo.param'), i, (z) => { z.params ||= {}; if (n === null) delete z.params[p.key]; else z.params[p.key] = n; if (!Object.keys(z.params).length) delete z.params; }); }, { label: t('tpl.tt.param', { key: p.key, name: x.name }), width: '4rem' });
@@ -630,7 +648,7 @@ export function createTemplates(ctx) {
     });
     out.push(el('div', { className: 'cv-actions' },
       btn(t('tpl.tt.add'), () => {
-        P().change(t('tpl.undo.tt'), (st) => { const tid = (st.templates || []).find((y) => y.kind === 'terrain')?.id || exampleIn(st, 'topsoil'); const n = st.seq || 1; st.seq = n + 1; (st.terrainTemplates ||= []).push({ id: 'tt' + n, name: t('tpl.tt.default', { n: (st.terrainTemplates.length || 0) + 1 }), tpl: tid, surface: 'eg', clip: null }); });
+        P().change(t('tpl.undo.tt'), (st) => { const tid = (st.templates || []).find((y) => y.kind === 'terrain')?.id || exampleIn(st, 'topsoil'); const n = st.seq || 1; st.seq = n + 1; (st.terrainTemplates ||= []).push({ id: 'tt' + n, name: t('tpl.tt.default', { n: (st.terrainTemplates.length || 0) + 1 }), tpl: tid, ...(ctx.autoApply?.() ? { surface: 'eg', clip: null } : { draft: true }) }); });   // 0.15 FX.1070: a new one is a draft (no surface, no shape, nothing computed) until Apply; "Apply each change at once" keeps the old default
       }, { 'tt-add': '' }),
       btn(t('tpl.co.manage'), openManager, { 'tt-manage': '' })));
     return out;
@@ -649,7 +667,7 @@ export function createTemplates(ctx) {
   /** Plan: each terrain template's shape (dashed) with its name, on C-TOPO-TMPL. */
   function sceneItems() {
     const out = [];
-    for (const x of P().state.terrainTemplates || []) {
+    for (const x of P().ttApplied()) {   // 0.15 FX.1070: a draft has no shape on the plan yet
       const R = P().ttRegion(x);
       if (!R) continue;
       const outl = regionOutlines(R);

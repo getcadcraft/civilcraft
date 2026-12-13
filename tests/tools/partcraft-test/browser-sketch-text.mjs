@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-sketch-text.mjs — MW.7 on the page as it ships (https://getcadcraft.com/lab/partcraft, headless Chromium): the Text tool in a
  * sketch. A text is placed with a real click, its words, size, font and style are typed into the panel, the letters are Extruded and

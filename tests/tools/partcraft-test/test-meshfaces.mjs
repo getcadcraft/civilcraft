@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// time-limit: 900
 /**
  * test-meshfaces.mjs — 0.4 part 2, K.2b: named faces and edges on the mesh kernel (meshfaces.js + kernel.js tool surfaces).
  *   - the face and edge tables of four parts (the flange; a block with counterbored and countersunk holes, a linear pattern,

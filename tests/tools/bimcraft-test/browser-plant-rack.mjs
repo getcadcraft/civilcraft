@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /* i18n-ignore-file — developer test. */
 /**
  * browser-plant-rack.mjs (0.13 FX.745 P6a, lane plant-steel): Structure > Pipe rack in BimCraft at https://getcadcraft.com/lab/bimcraft, headless, run as root:

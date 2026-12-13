@@ -122,5 +122,23 @@ console.log('movie file');
   ok((sneaky.match(/<script/g) || []).length === 3, 'text in the data cannot close the script');
 }
 
+console.log('FX.1099: members left out of the erection plan')
+{
+  const m = new Md.Model(Md.starterState('E'));
+  const c = m.change('c', (tx) => tx.addMember({ type: 'column', profile: 'W12x50', start: [0, 0, 0], end: [0, 0, 4000] }));
+  const crane = m.change('k', (tx) => tx.addMember({ type: 'column', profile: 'W12x50', start: [9000, 0, 0], end: [9000, 0, 30000] }));
+  const b = m.change('b', (tx) => tx.addMember({ type: 'beam', profile: 'W16x26', start: [0, 0, 4000], end: [6000, 0, 4000] }));
+  const picksOf = () => { const { b: bb, mk } = prep(m.state); return E.picks(m.state, bb, mk); };
+  ok(picksOf().length === 3, 'FX.1099: three members, three lifts (' + picksOf().length + ')');
+  m.change('out', (tx) => tx.updateMember(crane, { noLift: true }));
+  ok(m.state.members.find((x) => x.id === crane).noLift === true, 'FX.1099: the member keeps the flag');
+  const left = picksOf();
+  ok(left.length === 2 && !left.some((p) => p.id === crane), 'FX.1099: a member left out is not a lift (' + left.map((p) => p.id).join(',') + ')');
+  const back = Md.readModel(JSON.stringify(Md.exportModel ? Md.exportModel(m.state) : m.state));
+  ok((back.state || back).members.find((x) => x.id === crane)?.noLift === true, 'FX.1099: the flag is saved in the file and read back');
+  m.change('in', (tx) => tx.updateMember(crane, { noLift: false }));
+  ok(!('noLift' in m.state.members.find((x) => x.id === crane)) && picksOf().length === 3, 'FX.1099: turned off, it is a lift again and the flag is gone');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

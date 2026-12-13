@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// needs-args: env BEFORE=<copy of modelcraft/dev with the 0.10 writers>
 /**
  * test-writers-11.mjs — 0.11 PERF.26 (ModelCraft part, session perf-finish-11): the OBJ (io/obj.js exportObj), Collada (io.js
  * exportDAE over cc-collada documentParts) and USDA (usd-modelcraft.js saveUsd over cc-usd writeUsdaTo) writers now write into

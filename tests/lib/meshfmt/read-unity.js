@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file — parse-failure diagnostics of a file-format reader: technical English that names the format's own fields and limits (0.14 fixup 2026-12-12, flagged for the owner) */
 /**
  * read-unity.js — Unity asset packages (.unitypackage; CVT.3). A gzip-compressed tar: one folder per asset named by its GUID, holding
  * `asset` (the file's bytes), `asset.meta`, `pathname` (the path inside the project) and often `preview.png`. This lists the assets;

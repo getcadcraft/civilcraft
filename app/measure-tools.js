@@ -15,19 +15,27 @@
  *   labelLines(label, env) → [text, …]          env = { units, resolve(ref) → element | null, zAt(x, y) → z | null }
  *   labelItems(labels, env, mmPerUnit) → plan scene items on layer C-ANNO-LABL (screen, PDF, DXF and DWG draw them)
  *
- * label = { id 'lb<n>', kind 'soe' | 'point' | 'slope', x, y, z? (an elevation it snapped to), show: { n, e, z }, dec (0-4), mm (paper height),
+ * label = { id 'lb<n>', kind 'soe' | 'point' | 'slope' | 'bearing', x, y, z? (an elevation it snapped to), show: { n, e, z }, dec (0-4), mm (paper height),
  *           soe: ref { kind, id | i, name }, sta, off (as placed: kept when the line is gone); slope: x2, y2, z2? }
+ *   bearing (0.15 s-2732): the direction of ONE straight piece of a line, ref + seg (the piece's number: the vertex it starts at; an alignment's own
+ *           straight elements count from 0), x y x2 y2 = the piece as placed (kept when the line is gone), mode 'bearing' | 'azimuth', dist (true = with the
+ *           length). segmentOf(state, ref, seg, alOf) → { a, b } | null finds the piece now, so a moved or edited line moves its label.
+ *   curve (s-2732 follow-up): the same for ONE circular piece (a drawn arc, a parcel / pad / mass / feature-line curve, an alignment curve; a spiral is left
+ *           out), ref + seg, cx cy r turn (+1 left, -1 right) and the ends as placed, curveOf(state, ref, seg, alOf) → { a, b, c, r, turn, delta } | null finds it now.
+ *           `fields` (bearing and curve labels): the ticked fields in the person's order, one to a line (survey-tools.js LINE_FIELDS / CURVE_FIELDS);
+ *           `flip` puts the text on the other side of the line or curve.
  * The station, offset and elevation of a label are worked out again whenever the plan is drawn, so a label follows its line and the surface;
  * an elevation it snapped to (a survey point, a feature line) stays.
  */
 import { t } from './i18n.js';
 import { formatStation, fixed, bearing } from './units.js';
-import { flatten } from './featureline.js';
+import { flatten, arcOf } from './featureline.js';
+import { lineLabelText, linePlacement, curveFacts, curveLines, lineLines, stackPlacement, cleanFields, DEFAULT_CURVE_FIELDS } from './survey-tools.js';   // 0.15 s-2732: bearing / azimuth labels
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const list = (v) => (Array.isArray(v) ? v : []);
 export const LAYER = 'C-ANNO-LABL';
-export const KINDS = ['soe', 'point', 'slope'];
+export const KINDS = ['soe', 'point', 'slope', 'bearing', 'curve'];
 export const MAX_LABELS = 5000;
 
 export function twoPoint(a, b) {
@@ -120,6 +128,7 @@ export function nearestElement(elements, p, tol = Infinity) {
 const cleanName = (v) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80);
 const num = (v, lo, hi, d) => (fin(v) && v >= lo && v <= hi ? v : d);
 const coord = (v) => fin(v) && Math.abs(v) < 1e10;
+const REF_KINDS = ['alignment', 'feature', 'breakline', 'pad', 'parcel', 'mass', 'sectionLine'];
 
 export function cleanLabels(raw, id = (v, pre) => (/^[a-z]+\d+$/.test(String(v)) ? String(v) : pre + '0')) {
   const out = [];
@@ -132,9 +141,25 @@ export function cleanLabels(raw, id = (v, pre) => (/^[a-z]+\d+$/.test(String(v))
       if (!coord(l.x2) || !coord(l.y2) || Math.hypot(l.x2 - l.x, l.y2 - l.y) < 1e-9) continue;
       c.x2 = l.x2; c.y2 = l.y2; if (coord(l.z2)) c.z2 = l.z2;
     }
+    if (l.kind === 'curve') {
+      if (!coord(l.x2) || !coord(l.y2) || !coord(l.cx) || !coord(l.cy) || !fin(l.r) || !(l.r > 0) || l.r > 1e9) continue;
+      c.x2 = l.x2; c.y2 = l.y2; c.cx = l.cx; c.cy = l.cy; c.r = l.r; c.turn = l.turn < 0 ? -1 : 1; c.mode = l.mode === 'azimuth' ? 'azimuth' : 'bearing';
+      c.fields = cleanFields(l.fields, 'curve') || DEFAULT_CURVE_FIELDS.slice();
+      if (l.flip === true) c.flip = true;
+      const r = l.ref && typeof l.ref === 'object' ? l.ref : null;
+      if (r && REF_KINDS.includes(r.kind)) { c.ref = r.kind === 'breakline' ? { kind: r.kind, i: Math.max(0, Math.floor(num(r.i, 0, 1e6, 0))), name: cleanName(r.name) } : { kind: r.kind, id: cleanName(r.id) }; c.seg = Math.max(0, Math.floor(num(l.seg, 0, 1e6, 0))); }
+    }
+    if (l.kind === 'bearing') {
+      const fl = cleanFields(l.fields, 'line'); if (fl && fl.length) c.fields = fl;
+      if (l.flip === true) c.flip = true;
+      if (!coord(l.x2) || !coord(l.y2) || Math.hypot(l.x2 - l.x, l.y2 - l.y) < 1e-9) continue;
+      c.x2 = l.x2; c.y2 = l.y2; c.mode = l.mode === 'azimuth' ? 'azimuth' : 'bearing'; c.dist = l.dist !== false;
+      const r = l.ref && typeof l.ref === 'object' ? l.ref : null;
+      if (r && REF_KINDS.includes(r.kind)) { c.ref = r.kind === 'breakline' ? { kind: r.kind, i: Math.max(0, Math.floor(num(r.i, 0, 1e6, 0))), name: cleanName(r.name) } : { kind: r.kind, id: cleanName(r.id) }; c.seg = Math.max(0, Math.floor(num(l.seg, 0, 1e6, 0))); }
+    }
     if (l.kind === 'soe') {
       const r = l.ref && typeof l.ref === 'object' ? l.ref : null;
-      if (r && ['alignment', 'feature', 'breakline', 'pad', 'parcel', 'mass', 'sectionLine'].includes(r.kind)) c.ref = r.kind === 'breakline' ? { kind: r.kind, i: Math.max(0, Math.floor(num(r.i, 0, 1e6, 0))), name: cleanName(r.name) } : { kind: r.kind, id: cleanName(r.id) };
+      if (r && REF_KINDS.includes(r.kind)) c.ref = r.kind === 'breakline' ? { kind: r.kind, i: Math.max(0, Math.floor(num(r.i, 0, 1e6, 0))), name: cleanName(r.name) } : { kind: r.kind, id: cleanName(r.id) };
       if (fin(l.sta)) c.sta = l.sta;
       if (fin(l.off)) c.off = l.off;
     }
@@ -142,6 +167,120 @@ export function cleanLabels(raw, id = (v, pre) => (/^[a-z]+\d+$/.test(String(v))
   }
   return out.filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i);
 }
+
+
+// ------------------------------------------------------------------ the straight pieces of a line (bearing labels)
+const xy = (p) => ({ x: p.x, y: p.y });
+const rawPts = (state, ref) => {
+  const by = (L) => list(L).find((o) => o && o.id === ref.id);
+  switch (ref.kind) {
+    case 'feature': { const f = by(state?.features); return f ? { pts: list(f.pts), closed: !!f.closed } : null; }
+    case 'pad': { const f = by(state?.pads); return f ? { pts: list(f.pts), closed: true } : null; }
+    case 'parcel': { const f = by(state?.parcels); return f ? { pts: list(f.pts), closed: true } : null; }
+    case 'mass': { const f = by(state?.masses); return f ? { pts: list(f.pts), closed: true } : null; }
+    case 'sectionLine': { const f = by(state?.sectionLines); return f ? { pts: list(f.line), closed: false } : null; }
+    case 'breakline': { const b = list(state?.surface?.breaklines)[ref.i]; return b && String(b.name || '') === String(ref.name || '') ? { pts: list(b.pts), closed: false } : null; }
+    default: return null;
+  }
+};
+/** The straight piece `seg` of a line as { a, b } now, or null (the line or piece is gone, or the piece is a curve). */
+export function segmentOf(state, ref, seg, alOf = null) {
+  if (!ref || !Number.isInteger(seg) || seg < 0) return null;
+  if (ref.kind === 'alignment') {
+    const a = list(state?.alignments).find((o) => o.id === ref.id);
+    let al = null; try { al = a && alOf ? alOf(a) : null; } catch { al = null; }
+    const lines = al && al.ok ? list(al.elements).filter((e) => e.type === 'line') : [];
+    const e = lines[seg];
+    return e && coord(e.p0?.x) && coord(e.p1?.x) ? { a: xy(e.p0), b: xy(e.p1) } : null;
+  }
+  const r = rawPts(state, ref);
+  if (!r) return null;
+  const n = r.pts.length, m = r.closed ? n : n - 1;
+  if (seg >= m) return null;
+  const p = r.pts[seg], q = r.pts[(seg + 1) % n];
+  if (!p || !q || !coord(p.x) || !coord(p.y) || !coord(q.x) || !coord(q.y) || p.b) return null;
+  return Math.hypot(q.x - p.x, q.y - p.y) < 1e-9 ? null : { a: xy(p), b: xy(q) };
+}
+/** Every straight piece of every line, for picking: [{ ref, kind, name, seg, a, b }]. */
+export function straightPieces(state, alOf = null) {
+  const out = [];
+  const add = (kind, ref, name, count) => { for (let i = 0; i < count; i++) { const s = segmentOf(state, ref, i, alOf); if (s) out.push({ ref, kind, name: String(name || ''), seg: i, ...s }); } };
+  for (const a of list(state?.alignments)) { let al = null; try { al = alOf ? alOf(a) : null; } catch { al = null; } if (al && al.ok) add('alignment', { kind: 'alignment', id: a.id }, a.name, list(al.elements).filter((e) => e.type === 'line').length); }
+  for (const f of list(state?.features)) add('feature', { kind: 'feature', id: f.id }, f.name, list(f.pts).length);
+  list(state?.surface?.breaklines).forEach((b, i) => add('breakline', { kind: 'breakline', i, name: String(b?.name || '') }, b?.name, list(b?.pts).length));
+  for (const d of list(state?.pads)) add('pad', { kind: 'pad', id: d.id }, d.name, list(d.pts).length);
+  for (const c of list(state?.parcels)) add('parcel', { kind: 'parcel', id: c.id }, c.name, list(c.pts).length);
+  for (const m of list(state?.masses)) add('mass', { kind: 'mass', id: m.id }, m.name, list(m.pts).length);
+  for (const s of list(state?.sectionLines)) add('sectionLine', { kind: 'sectionLine', id: s.id }, s.name, list(s.line).length);
+  return out;
+}
+/** The piece the point is nearest to (within tol), or null. */
+export function nearestPiece(pieces, p, tol = Infinity) {
+  let best = null;
+  for (const s of list(pieces)) {
+    const dx = s.b.x - s.a.x, dy = s.b.y - s.a.y, L2 = dx * dx + dy * dy, u = Math.max(0, Math.min(1, ((p.x - s.a.x) * dx + (p.y - s.a.y) * dy) / L2));
+    const d = Math.hypot(p.x - s.a.x - dx * u, p.y - s.a.y - dy * u);
+    if (d <= tol && (!best || d < best.d - 1e-12)) best = { piece: s, d };
+  }
+  return best;
+}
+
+/** The circular piece `seg` of a line as { a, b, c, r, turn, delta } now, or null. Alignment: the seg-th ARC element (a spiral is not one). */
+export function curveOf(state, ref, seg, alOf = null) {
+  if (!ref || !Number.isInteger(seg) || seg < 0) return null;
+  if (ref.kind === 'alignment') {
+    const a = list(state?.alignments).find((o) => o.id === ref.id);
+    let al = null; try { al = a && alOf ? alOf(a) : null; } catch { al = null; }
+    const e = al && al.ok ? list(al.elements).filter((x) => x.type === 'arc')[seg] : null;
+    return e && coord(e.p0?.x) && coord(e.p1?.x) && coord(e.c?.x) && e.r > 0 && e.delta > 0 ? { a: xy(e.p0), b: xy(e.p1), c: xy(e.c), r: e.r, turn: e.ccw ? 1 : -1, delta: e.delta } : null;
+  }
+  const r = rawPts(state, ref);
+  if (!r) return null;
+  const n = r.pts.length, m = r.closed ? n : n - 1;
+  if (seg >= m) return null;
+  const p = r.pts[seg], q = r.pts[(seg + 1) % n];
+  if (!p || !q || !coord(p.x) || !coord(p.y) || !coord(q.x) || !coord(q.y)) return null;
+  const A = arcOf(p, q, p.b);
+  return A ? { a: xy(p), b: xy(q), c: { x: A.cx, y: A.cy }, r: A.r, turn: A.sweep >= 0 ? 1 : -1, delta: Math.abs(A.sweep) } : null;
+}
+/** Every circular piece of every line, for picking: [{ ref, kind, name, seg, ...curve }]. */
+export function curvePieces(state, alOf = null) {
+  const out = [];
+  const add = (kind, ref, name, count) => { for (let i = 0; i < count; i++) { const c = curveOf(state, ref, i, alOf); if (c) out.push({ ref, kind, name: String(name || ''), seg: i, ...c }); } };
+  for (const a of list(state?.alignments)) { let al = null; try { al = alOf ? alOf(a) : null; } catch { al = null; } if (al && al.ok) add('alignment', { kind: 'alignment', id: a.id }, a.name, list(al.elements).filter((e) => e.type === 'arc').length); }
+  for (const f of list(state?.features)) add('feature', { kind: 'feature', id: f.id }, f.name, list(f.pts).length);
+  for (const d of list(state?.pads)) add('pad', { kind: 'pad', id: d.id }, d.name, list(d.pts).length);
+  for (const c of list(state?.parcels)) add('parcel', { kind: 'parcel', id: c.id }, c.name, list(c.pts).length);
+  for (const m of list(state?.masses)) add('mass', { kind: 'mass', id: m.id }, m.name, list(m.pts).length);
+  return out;
+}
+/** The curve nearest to a point (within tol): the distance to the arc itself, or to its ends when the point lies past them. */
+export function nearestCurve(pieces, p, tol = Infinity) {
+  let best = null;
+  const TAU = Math.PI * 2, wrap = (a) => { a %= TAU; return a < 0 ? a + TAU : a; };
+  for (const s of list(pieces)) {
+    const a0 = Math.atan2(s.a.y - s.c.y, s.a.x - s.c.x), ang = Math.atan2(p.y - s.c.y, p.x - s.c.x), rel = s.turn > 0 ? wrap(ang - a0) : wrap(a0 - ang);
+    const d = rel <= s.delta ? Math.abs(Math.hypot(p.x - s.c.x, p.y - s.c.y) - s.r) : Math.min(Math.hypot(p.x - s.a.x, p.y - s.a.y), Math.hypot(p.x - s.b.x, p.y - s.b.y));
+    if (d <= tol && (!best || d < best.d - 1e-12)) best = { piece: s, d };
+  }
+  return best;
+}
+const wrapPos = (a) => { const T = Math.PI * 2; a %= T; if (a <= 1e-12) a += T; return a; };
+/** A curve label's curve now (live) or as placed. */
+export function labelCurve(l, env) {
+  const live = l.ref && env.curve ? env.curve(l.ref, l.seg) : null;
+  if (live) return { ...live, live: true };
+  const a = { x: l.x, y: l.y }, b = { x: l.x2, y: l.y2 }, c = { x: l.cx, y: l.cy }, turn = l.turn < 0 ? -1 : 1;
+  const a0 = Math.atan2(a.y - c.y, a.x - c.x), a1 = Math.atan2(b.y - c.y, b.x - c.x);
+  return { a, b, c, r: l.r, turn, delta: wrapPos(turn > 0 ? a1 - a0 : a0 - a1), live: false };
+}
+
+/** A bearing label's piece now: the line's own when it can be found (live), else as placed. */
+export function labelSegment(l, env) {
+  const s = l.ref && env.segment ? env.segment(l.ref, l.seg) : null;
+  return s ? { a: s.a, b: s.b, live: true } : { a: { x: l.x, y: l.y }, b: { x: l.x2, y: l.y2 }, live: false };
+}
+const bearingOpts = (l, env, U) => ({ mode: l.mode === 'azimuth' ? 'azimuth' : 'bearing', dist: l.dist !== false, fmt: env.angleFmt || 'dms', dec: l.dec ?? 2, units: U });
 
 const zHere = (l, env, x, y, own) => (fin(own) ? own : (() => { try { const v = env.zAt ? env.zAt(x, y) : null; return fin(v) ? v : null; } catch { return null; } })());
 
@@ -154,6 +293,12 @@ export function labelStation(l, env) {
 
 export function labelLines(l, env = {}) {
   const U = env.units === 'm' ? 'm' : 'ft', d = l.dec ?? 2;
+  if (l.kind === 'curve') { const g = labelCurve(l, env), f = curveFacts(g); return f ? curveLines(f, { fields: l.fields || DEFAULT_CURVE_FIELDS, mode: l.mode, fmt: env.angleFmt || 'dms', dec: l.dec ?? 2, units: U }) : []; }
+  if (l.kind === 'bearing') {
+    const g = labelSegment(l, env);
+    if (l.fields) return lineLines(g.a, g.b, { fields: l.fields, mode: l.mode === 'azimuth' ? 'azimuth' : 'bearing', fmt: env.angleFmt || 'dms', dec: l.dec ?? 2, units: U });
+    return [lineLabelText(g.a, g.b, bearingOpts(l, env, U))];
+  }
   if (l.kind === 'point') {
     const z = zHere(l, env, l.x, l.y, l.z), out = [];
     if (l.show.n) out.push(t('mt.lb.n', { v: fixed(l.y, d) }));
@@ -194,6 +339,19 @@ export function labelItems(labels, env = {}, mmPerUnit = 1) {
       let rot = m.dir; if (rot > Math.PI / 2) rot -= Math.PI; if (rot < -Math.PI / 2) rot += Math.PI;   // upright
       const nx = -Math.sin(rot), ny = Math.cos(rot);
       items.push({ layer: L, kind: 'text', x: cx + nx * 1.2 * u, y: cy + ny * 1.2 * u, rot, mm, align: 'center', text: lines[0], mask: true });
+      continue;
+    }
+    if (l.kind === 'curve' || (l.kind === 'bearing' && l.fields)) {   // a stacked block, one field to a line, on the convex side (or the flip side)
+      let mid, along, out;
+      if (l.kind === 'curve') { const g = labelCurve(l, env), f = curveFacts(g); if (!f) continue; mid = f.mid; along = f.am + g.turn * Math.PI / 2; out = f.am; }
+      else { const g = labelSegment(l, env); mid = { x: (g.a.x + g.b.x) / 2, y: (g.a.y + g.b.y) / 2 }; along = Math.atan2(g.b.y - g.a.y, g.b.x - g.a.x); out = along + Math.PI / 2; }
+      const sp = stackPlacement(mid, along, out, lines.length, { base: (mm * 0.7 + 0.5) * u, step: mm * 1.5 * u, flip: !!l.flip });
+      lines.forEach((text, i) => items.push({ layer: L, kind: 'text', x: sp.pos[i].x, y: sp.pos[i].y, rot: sp.rot, mm, align: 'center', middle: true, text, mask: false }));
+      continue;
+    }
+    if (l.kind === 'bearing') {
+      const g = labelSegment(l, env), pl = linePlacement(g.a, g.b, (mm * 0.7 + 0.5) * u * (l.flip ? -1 : 1));
+      items.push({ layer: L, kind: 'text', x: pl.x, y: pl.y, rot: pl.rot, mm, align: 'center', middle: true, text: lines[0], mask: false });
       continue;
     }
     if (!lines.length) continue;

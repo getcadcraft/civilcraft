@@ -615,6 +615,18 @@ print(json.dumps({'valid': BRepCheck_Analyzer(s).IsValid(), 'volume': g.Mass()})
     const back = P.readPart(P.toJSON(part));
     ok(JSON.stringify(back.features.find((f) => f.type === 'split')) === JSON.stringify(part.features.find((f) => f.type === 'split')) && allOk(xb(back)) && xb(back).bodies.length === 2, 'saved and read back unchanged: still two bodies');
     ok(P.dependsOn(sp).includes(mid.id) && P.dependsOn(sp).includes(A.id), 'the split depends on its plane and its body');
+    {   // 0.15 MW.640: pieces and connectors: new keys, defaults, the file version rule
+      const d = BD.SPLIT_JOIN_DEFAULTS;
+      ok(d.peg.d === 5 && d.peg.l === 6 && d.dowel.d === 5 && d.dowel.l === 20 && d.clearance === 0.2 && d.perFace === 2 && d.wall === 2 && BD.BODY_DEFAULTS.split().pieces === undefined, 'connector defaults are print-split.js\'s (peg 5 x 6, dowel 5 x 20, clearance 0.2, 2 per face, wall 2); a new Split has no pieces key (Pieces 1)');
+      ok(!BD.usesSplitPieces(part) && P.fileVersion(part) === 8, 'a single split (Pieces 1) still saves as version 8: an older reader opens it unchanged');
+      Object.assign(sp, { pieces: 3, connector: 'peg', connD: 5, connL: 6, clearance: 0.2, perFace: 2, wall: 2 });
+      ok(BD.usesSplitPieces(part) && P.fileVersion(part) === P.VERSION && P.VERSION >= 56 && JSON.parse(P.toJSON(part)).version >= 56, 'Pieces 3 + Peg: the file says version 56 or later, so an older build refuses it');
+      const rb = P.readPart(P.toJSON(part)), sf = rb.features.find((f) => f.type === 'split');
+      ok(sf.pieces === 3 && sf.connector === 'peg' && sf.connD === 5 && sf.perFace === 2, 'saved and read back: pieces and connector kept');
+      let bad = null; for (const [k, v] of [['pieces', 11], ['pieces', 1.5], ['connector', 'glue'], ['perFace', 5]]) { const j = JSON.parse(P.toJSON(part)); j.features.find((f) => f.type === 'split')[k] = v; try { P.readPart(JSON.stringify(j)); bad = `${k}=${v} was accepted`; } catch { /* refused */ } }
+      ok(!bad, 'a damaged pieces count, connector or per-face count is refused when the file opens' + (bad ? ': ' + bad : ''));
+      for (const k of ['pieces', 'connector', 'connD', 'connL', 'clearance', 'perFace', 'wall']) delete sp[k];
+    }
     // keep one side
     sp.keep = 'positive'; r = xb(part);
     ok(allOk(r) && r.bodies.length === 1 && body(r, p1) && rel(r.stats.volume, 60000), 'keep positive side: one body, 60000, same id as before');

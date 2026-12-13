@@ -597,7 +597,12 @@ if (!empty($__build['dir']) && is_file($__build['dir'] . '/app-busy.js') && (!em
         </section>
         <?php endif; ?>
       </fieldset>
-      <fieldset class="shell-set shell-set-wide" data-addons-account-set hidden></fieldset>
+      <?php /* owner 2026-12-12: what the account keeps for the person is its own group in the list, "Account" (first in the Global list; app-settings.js custom groups):
+                 Your account (who is signed in, Sign out, the online profile), Account sync (settings, swatches, palettes, material sets) and Your add-ons. The group's name is lab-only English, like the words of Account sync. */ ?>
+      <!-- i18n-ignore: lab-only English stand-in for the group name (no new key in lang/shell/en.json for a lab-only change) -->
+      <fieldset class="shell-set shell-set-wide" data-sec-group="account" data-sec-group-label="Account" data-sec-order="1" data-account-info-set hidden></fieldset>
+      <fieldset class="shell-set shell-set-wide" data-sec-group="account" data-sec-order="2" data-account-sync-set hidden></fieldset>
+      <fieldset class="shell-set shell-set-wide" data-sec-group="account" data-sec-order="3" data-addons-account-set hidden></fieldset>
       <?php if (!$__shell_07): ?>
       <p class="shell-hint-text" data-wide-only hidden><?= Lang::e('shell.settings.wide_only') ?></p>
       <?php endif; ?>

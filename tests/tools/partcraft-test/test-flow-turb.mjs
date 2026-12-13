@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// module: run by bin/test-partcraft.mjs
 /**
  * test-flow-turb.mjs — turbulence for PartCraft's Flow study (flow-turb.js: steady RANS, Spalart–Allmaras, Spalding wall
  * functions; flow.js eddy collision and slab kernel). Round 5, 2026-10-12. The turbulent option ships as EXPERIMENTAL: it

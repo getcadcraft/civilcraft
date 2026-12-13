@@ -21,6 +21,7 @@ export { makeField, nearest, at } from './field.js';
 export { medialAxis } from './ridge.js';
 export { contours } from './contour.js';
 export { packSettings, unpackSettings, makeRecord, markOf, cleanRecord, cleanKept, checksum, packPicture, unpackPicture, keepOrder, RECORD_MAX, PIC_LONG, PIC_KEEP } from './kept.js';
+export { CUT_KINDS, CUT_MAX, CUT_KEYS, cleanShapes, idsSpec, shapeQuery, newCut, cutDepth, cutBit, moveCut, cutRecord, cutsFromKept, isCutRecord } from './cuts.js';
 export { simplify, flattenBulges, orderPaths, pathLength, bounds } from './geom.js';
 
 import { cleanBitChange } from './post.js';

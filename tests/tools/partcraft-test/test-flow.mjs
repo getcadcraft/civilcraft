@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// module: run by bin/test-partcraft.mjs
 /**
  * test-flow.mjs — PartCraft's Flow study (flow.js lattice Boltzmann D3Q19 TRT, flow-domain.js, flow-study.js,
  * flow-worker.js), checked against closed-form and published benchmark values, errors printed:

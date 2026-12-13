@@ -95,11 +95,32 @@ asm.patterns = []; delete spacer.out;
 ok(throws(() => TB.addColumn(asm, { kind: 'in', inst: 'nope' }), /not in the assembly/), 'a part that is not there is refused');
 ok(TB.groundOut(asm) === false && (plate.out = true, TB.groundOut(asm) === true), 'the fixed part being out is told');
 delete plate.out;
+// lane 3: what follows the row (placing, parts list, file)
+{
+  const BOM = await import(DEV + 'bom.js'), OUT = await import(DEV + 'asm-out.js');
+  const row = TB.addRow(asm, 'Cover out', { [cIn.id]: false });
+  ok(TB.checkTable(asm, row.id).length === 0, 'the Open row has no refusals');
+  const before = BOM.bomRows(asm, new Map()).length;
+  TB.applyRow(asm, row.id);
+  ok(BOM.bomRows(asm, new Map()).length === before - 1, 'the parts list loses the part that is out');
+  const pl = A.placeAll(asm, new Map(), { solve: false });
+  ok(pl.problems.some((p) => p.heldOff === 1), 'the joint of a part that is out is held off, said once');
+  ok(TB.heldOffJoints(asm).get(hinge.id)?.includes('Cover'), 'the joints list gets the reason');
+  ok(A.fileVersion(asm) === 18, 'a file with a table is version 18');
+  const back = A.readAssembly(A.toJSON(asm));
+  ok(back.table.rows.length === asm.table.rows.length && back.table.use === asm.table.use && back.instances.find((i) => i.id === cover.id).out === true, 'table, row in use and out flag survive a save and open');
+  ok(back.seq > Math.max(...back.table.cols.map((c) => +c.id.slice(1)), ...back.table.rows.map((r) => +r.id.slice(1))), 'new ids do not clash with the table ids');
+  ok(throws(() => A.readAssembly(JSON.stringify({ ...JSON.parse(A.toJSON(asm)), version: 19 })), /newer|version/i), 'an older reader refuses a newer file with the usual message');
+  ok(OUT.readTable({ cols: [{ id: 'c1', kind: 'in', inst: 'zz' }], rows: [] }, new Set(['i1']), new Set()) === null, 'a column of a part that is gone is dropped on reading');
+  TB.applyRow(asm, TB.addRowFromNow(asm, 'Back').id); delete cover.out; TB.setCell(asm, row.id, cIn.id, true);
+}
 A.removeInstance(asm, cover.id);
-ok(TB.checkTable(asm).some((x) => /not in the assembly any more/.test(x.reason)), 'a part removed later is named by the check');
-ok(TB.dropGone(asm) === 2 && asm.table.cols.length === 1, 'dropGone removes the columns of the part and of its joint');
+ok(!asm.table.cols.some((c) => c.inst === cover.id), 'removing a part takes its columns');
+ok(TB.checkTable(asm).some((x) => /not in the assembly any more/.test(x.reason)), 'the column of the removed hinge is named by the check');
+ok(TB.dropGone(asm) === 1, 'dropGone removes the column of the joint that went');
+const nRows = asm.table.rows.length;
 TB.deleteRow(asm, asm.table.rows[0].id);
-ok(asm.table.rows.length === 1, 'a row is deleted');
+ok(asm.table.rows.length === nRows - 1, 'a row is deleted');
 
 console.log(`test-asm-table: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

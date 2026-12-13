@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+// module: run by public_html/assets/apps/cadcraft/dev/addons/cabinetcraft/test/test.mjs
 // The CadCraft adapter (hosts/cad.js) against CadCraft's REAL add-on API (cadcraft-api.js), a REAL Doc and the real command line: switched on through the loader, the shop drawings
 // drawn as entities on CC- layers with blocks, real dimensions and hatches in ONE undo step, tagged so Redraw replaces and Erase removes, in a metre drawing as well, the room from a closed
 // polyline (with a bulge and a door block), the cabinets on the 3D tab, the CCDRAW command, and DXF out through CadCraft's own writer.

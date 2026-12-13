@@ -13,6 +13,7 @@
  *                                         cutZ (1200 = the plan's own cut), thinned evenly to `max` (60 000). Float64: a cloud
  *                                         placed in model coordinates far from the origin (a national grid: 4.6e8 mm) would
  *                                         round to 32 mm steps in a Float32Array (0.6.1 FIX-061-SQUARE)
+ *   slicePoints(…, { box: { m, half, hide } })   (0.15 MW.627) only the points the crop box keeps: m = the cloud's positions → the box's own axes (column-major), half = the box's half sizes, hide = keep what is OUTSIDE
  *   new SliceGrid(xy, n, cell)  .nearest(x, y, r) → [x, y] | null   the slice point nearest a plan point within r
  *   squareAngle(xy, n, { cell }) → { angle (degrees, −45…45], strength 0…1, about: [x, y], walls } | null   the walls'
  *                                         direction in the slice: each cell's points fitted with a line (principal axis), long
@@ -35,13 +36,18 @@ export function planMatrix(layerMatrix, modelMatrix, C, storeyWorldMm) {
   return mul4(vToPlan, mul4(inv4(modelMatrix), layerMatrix));
 }
 
-export function slicePoints(pos, n, M, { cutZ = 1200, thick = 100, max = 60000 } = {}) {
+export function slicePoints(pos, n, M, { cutZ = 1200, thick = 100, max = 60000, box = null } = {}) {
   const half = thick / 2, keep = [];
-  const m = M;
+  const m = M, b = box && box.m && box.half ? box : null;
   for (let i = 0; i < n; i++) {
     const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
     const pz = m[2] * x + m[6] * y + m[10] * z + m[14];
     if (pz < cutZ - half || pz > cutZ + half) continue;
+    if (b) {   // the crop box: the point in the box's own axes
+      const q = b.m, lx = q[0] * x + q[4] * y + q[8] * z + q[12], ly = q[1] * x + q[5] * y + q[9] * z + q[13], lz = q[2] * x + q[6] * y + q[10] * z + q[14];
+      const inside = Math.abs(lx) <= b.half[0] && Math.abs(ly) <= b.half[1] && Math.abs(lz) <= b.half[2];
+      if (b.hide ? inside : !inside) continue;
+    }
     keep.push(i);
   }
   const step = keep.length > max ? keep.length / max : 1, cnt = Math.min(keep.length, max);

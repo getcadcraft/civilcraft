@@ -119,3 +119,4 @@ html.cc-phone .cct-totals-own { bottom: var(--shell-bar-h, 3.5rem); }   /* above
 .cct-facts { display: grid; grid-template-columns: minmax(6rem, auto) 1fr; gap: .15rem .75rem; margin: 0; font-variant-numeric: tabular-nums; }
 .cct-facts dt { color: var(--ink-2); }
 .cct-facts dd { margin: 0; overflow-wrap: anywhere; text-align: right; }
+.cct-seltools[hidden] { display: none; }   /* 0.15 MW.604: the app's buttons beside the Ask box's selection line */

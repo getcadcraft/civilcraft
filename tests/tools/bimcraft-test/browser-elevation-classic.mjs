@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /** browser-elevation-classic.mjs — 0.10 BT.10 in the CadCraft classic layout (/lab/bimcraft, headless): Build › Elevation, the project browser row, pick the marker
  *  (Properties: label, Flip the view, Look as far as), Delete, and the help topic place-an-elevation.   node tools/bimcraft-test/browser-elevation-classic.mjs [<shots dir>]   (as root) */
 import { openLab } from './bk-page.mjs';

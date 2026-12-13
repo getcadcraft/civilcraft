@@ -102,12 +102,14 @@ try {
   await page.screenshot({ path: path.join(SHOTS, '03-plan-clipped.png') });
   // mode: keep inside, from the project's block
   await page.evaluate(() => window.civilcraft.command('surface-merge')); await page.waitForTimeout(500);
-  await page.selectOption(`[data-mg-mode="${clip.id}"]`, 'in'); await page.waitForTimeout(600);
+  await page.selectOption(`[data-mg-mode="${clip.id}"]`, 'in'); await page.waitForTimeout(400);
+  await page.click('[data-ap="clips"] [data-ap-apply]'); await page.waitForTimeout(600);   // FX.1070: a change to an applied clip waits for Apply
   ok(near(await zAt(60, 60), 102) && near(await zAt(50, 60), 100) && near(await zAt(130, 60), 104), 'keep only inside: Pad A stands only inside the tank outline, Pad B untouched');
   ok(near((await vols()).rows.find((r) => r[0] === 'p1')[1], 200, 0.5), 'Pad A\'s row follows: 10 x 10 x 2 = 200 cu ft is all it fills')
   await undo();
   await undo();
-  ok(await page.evaluate(() => (window.civilcraft.project.state.merge?.clips || []).length) === 0 && near(await zAt(60, 60), 102), 'undo (twice: mode, then the clip): Pad A whole, no clip');
+  await undo();
+  ok(await page.evaluate(() => (window.civilcraft.project.state.merge?.clips || []).length) === 0 && near(await zAt(60, 60), 102), 'undo (three: Apply of the mode, the waiting mode change, then the clip): Pad A whole, no clip');
   const v2 = await vols();
   ok(near(v2.fill, v0.fill, 1e-9), 'and the earthwork is back to the start (' + v2.fill.toFixed(1) + ')');
   // a corridor-free pad B: the same button for the other pad, other shape
@@ -119,8 +121,10 @@ try {
   await page.evaluate(() => window.civilcraft.command('terrain-templates')); await page.waitForTimeout(400);
   await page.click('[data-tt-add]'); await page.waitForTimeout(500);
   const tt = await page.evaluate(() => window.civilcraft.project.state.terrainTemplates[0].id);
+  await page.click(`[data-tt-shape-add="${tt}"]`); await page.waitForTimeout(300);   // FX.1070: a new template is a draft: shape row, shape, surface, then Apply
   await page.selectOption(`[data-tt-shape="${tt}"]`, 'pad:p1'); await page.waitForTimeout(300);
-  await page.selectOption(`[data-tt-surface="${tt}"]`, 'fg'); await page.waitForTimeout(500);
+  await page.selectOption(`[data-tt-surface="${tt}"]`, 'fg'); await page.waitForTimeout(400);
+  await page.click(`[data-tt="${tt}"] [data-ap-apply]`); await page.waitForTimeout(600);
   await page.evaluate(() => { window.civilcraft.project.setDisplay('secBasis', 'top'); });
   const vTop = await vols();
   await page.evaluate(() => { window.civilcraft.project.setDisplay('secBasis', 'bottom'); });

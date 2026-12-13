@@ -1,9 +1,9 @@
 ---
 title: Carving a relief from a picture or a 3D model, and engraving
-summary: Turn a gray picture or an STL or OBJ model into a 3D relief with a ball, flat or V cutter and a roughing pass, or follow lines at a depth.
+summary: Turn a gray picture, an STL or OBJ model or the 3D solids of your drawing into a 3D relief with a ball, flat or V cutter and a roughing pass, or follow lines at a depth.
 section: tasks
 order: 3
-keywords: relief, depth map, heightmap, grey picture, 3d carving, ball nose, roughing, stepover, scallop, engraving, engrave, gray picture, stl, obj, 3d model, levels, gamma, smoothing, draft, normal, fine, 16-bit
+keywords: relief, from this drawing, 3d solids, depth map, heightmap, grey picture, 3d carving, ball nose, roughing, stepover, scallop, engraving, engrave, gray picture, stl, obj, 3d model, levels, gamma, smoothing, draft, normal, fine, 16-bit
 ---
 
 ## A relief from a picture
@@ -29,6 +29,17 @@ You do not need a second program to make the gray picture first.
 Only what you can see from the chosen side is carved: an undercut is hidden by what is over it. The map has about one cell for each 0.075 mm of the relief, from 200 up to 1200 cells on the long side. A model file can be up to 200 MB and 3 million triangles.
 
 The file is not kept. The add-on remembers its name, the view, the turns and the adjustments; open the file again after reloading.
+
+## A relief from the 3D solids of this drawing
+
+You can carve what you drew without saving an STL first.
+
+1. Draw solids on the drawing's 3D tab.
+2. Under {{ui:What to cut}} choose {{ui:Relief}}. Choose {{ui:All solids}} or {{ui:Only the picked solids}} (pick them on the 3D tab first), then press {{ui:From this drawing}}.
+3. The view, the turns, the width, the depth, the adjustments and the finish work as for a model file. The map is made from the solids as they are now.
+4. After you change the solids, press {{ui:Read again}}. The map does not follow the 3D tab by itself.
+
+When the drawing has no 3D solids the choice is off and the panel says why. The triangles are not kept in the drawing, only the settings; a relief made this way is read again from the solids when you reopen it. Solids from other programs are read too, but only with {{ui:All solids}}; they cannot be picked.
 
 ## Changing a relief later
 

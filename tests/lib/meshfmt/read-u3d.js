@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file — parse-failure diagnostics of a file-format reader: technical English that names the format's own fields and limits (0.14 fixup 2026-12-12, flagged for the owner) */
 /**
  * read-u3d.js — Universal 3D (ECMA-363, 3rd/4th edition; the 3D inside PDF) (CVT.3). Written from the public standard, including its
  * bit-stream clause and reference decoder (Annex A: the 16-bit adaptive arithmetic decoder, dynamic histograms below 0x400, static

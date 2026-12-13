@@ -583,7 +583,7 @@ export function mountRegsUi(api, host) {
       pdfBtn.hidden = !host.pdf;
       const offers = h('div', { class: 'rg-offers', 'data-regs-p-offers': true });
       const fb = filterBar(() => paint(), { compact: true }), F = fb.state;
-      pane.append(h('div', { class: 'rg-set', style: 'padding:.75rem' }, h('h2', { class: 'rg-h', style: 'font-size:1rem' }, t('regs.p.title')), head, offers, fb.el, tree, modeBox, h('div', { class: 'rg-row', style: 'padding:0;flex-wrap:wrap' }, sheet, pdfBtn, reset, settings)));
+      pane.append(h('div', { class: 'rg-set', style: 'padding:.25rem .5rem' }, head, offers, fb.el, tree, modeBox, h('div', { class: 'rg-row', style: 'padding:0;flex-wrap:wrap' }, sheet, pdfBtn, reset, settings)));
       const current = () => drawing() || { packs: activeIds(), rulesOff: [], mode: null };
       let uid = 0;
       const paint = () => {

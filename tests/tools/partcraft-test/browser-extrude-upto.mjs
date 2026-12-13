@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-extrude-upto.mjs — MW.1 on the page as it ships (the mesh kernel, no Exact Solids, no OpenCascade): Extrude's ends
  * "up to a face or plane", "offset from face", "up to vertex" and "up to next face" build on the default kernel. Each end is

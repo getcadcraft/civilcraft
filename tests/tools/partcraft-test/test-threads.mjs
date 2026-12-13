@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// module: run by bin/test-partcraft.mjs
 /**
  * test-threads.mjs — pool.js (solver threads on SharedArrayBuffer + Atomics; Node worker_threads here, Web Workers in the app):
  * the kernels against the one-thread code (bitwise where each output has one writer, 1e-12 where sums are regrouped), the threaded

@@ -26,6 +26,7 @@
 const MAX_HISTORY = 100;
 const EDGE = /^[uv][01]$/;
 const END = /^(start|end)$/;
+const FORMULA_TEXT = ['x', 'y', 'z', 't0', 't1', 'names'];   // MW.424: Curve from formulas: boxes that keep text
 const LOFT_EDGE = ['tangent', 'curvature'];   // MW.408: the loft end conditions that meet a surface edge
 export const ALONG = ['x', 'y', 'z', '-x', '-y', '-z', 'view', 'typed'];   // MW.409
 export const LOFT_KINDS = ['free', 'normal', 'direction', 'tangent', 'curvature'];
@@ -86,7 +87,7 @@ export function argsFor(cmdId, picks, opts = {}) {
     case 'surface.unroll': case 'surface.wrapBack': Object.assign(a, { surface: id(0), curves: picks.slice(1).map((p) => p.id) }); break;   // MW.285
     case 'surface.trimRect': case 'surface.trimCircle': case 'surface.untrim': case 'surface.reverseNormal': case 'surface.isocurve': a.surface = id(0); break;
     case 'surface.extend': Object.assign(a, { surface: id(0), edge: sub(0) }); break;
-    case 'surface.offset': case 'surface.rebuild': case 'surface.insertKnot': case 'surface.elevate': a.surface = id(0); break;
+    case 'surface.offset': case 'surface.rebuild': case 'surface.insertKnot': case 'surface.elevate': case 'surface.net': case 'surface.net_check': case 'surface.remove_spare_knots': a.surface = id(0); break;
     case 'solid.box': case 'solid.cylinder': case 'solid.sphere': break;
     case 'solid.make': case 'curve.edges': a.surfaces = picks.map((p) => p.id); break;
     case 'solid.union': case 'solid.subtract': case 'solid.intersect': Object.assign(a, { a: id(0), b: id(1) }); break;
@@ -121,7 +122,7 @@ export function continuityChoices(cmd, name) {
 function fieldKind(name, v) {
   if (name === 'size') return 'size';   // MW.413: Fillet: Radius | Radius at points | Constant width
   if (name === 'law') return 'law';   // MW.413: Smooth | Straight between the radius points
-  if (name === 'continuity' || name === 'continuityB') return 'continuity';
+  if (name === 'continuity' || name === 'continuityB' || /^continuity[1-4]$/.test(name)) return 'continuity';   // MW.348: Patch: one for each of its four edges
   if (name === 'frame') return 'frame';
   if (name === 'along') return 'along';   // MW.409: Project curve: X, Y, Z, the view or typed
   if (name === 'startKind' || name === 'endKind') return 'endkind';   // MW.408: Loft: how the surface leaves the first / last section
@@ -161,6 +162,13 @@ export class Session {
     if (cmdId === 'surface.network') this.opts.profiles = 2;
     this.onChange('cmd');
     return true;
+  }
+  /** MW.424: open a curve made from formulas again: the boxes hold its formulas and Run rebuilds that curve in place. */
+  editFormula(id) {
+    const it = this.doc.items.find((i) => i.id === id);
+    if (!it || it.kind !== 'curve' || !it.formula || !this.start('curve.formula')) return false;
+    Object.assign(this.opts, it.formula, { curve: id });
+    this.onChange('pick'); return true;
   }
   cancel() { if (this.cmd) { this.cmd = null; this.picks = []; this.points = null; this.opts = {}; this.onChange('cmd'); } }
   need() { return this.cmd ? needsOf(this.N, this.cmd, this.picks, this.points, this.opts) : null; }
@@ -206,6 +214,7 @@ export class Session {
     const hideSize = (name) => fil && (name === 'points' || (name === 'law' && this.opts.size !== 'points') || (name === 'width' && this.opts.size !== 'width') || ((name === 'radius2' || name === 'radius') && this.opts.size === 'width') || (name === 'perEdge'));
     const hideRho = (name) => name === 'rho' && 'section' in this.opts && this.opts.section !== 'conic';   // MW.410: the rho box belongs to Conic
     const hideDir = (name) => this.cmd === 'curve.project' && name === 'dir' && this.opts.along !== 'typed';   // MW.409
+    if (this.cmd === 'curve.formula') return Object.entries(this.opts).filter(([name]) => name !== 'curve' && name !== 'name').map(([name, value]) => ({ name, kind: FORMULA_TEXT.includes(name) ? 'text' : 'number', value }));   // MW.424
     return Object.entries(this.opts).filter(([name]) => name !== unused && !hide(name) && !hideDir(name) && !hideRho(name) && !hideSize(name)).map(([name, value]) => ({ name, kind: name === 'profiles' ? 'int' : fieldKind(name, this.N.tools.COMMANDS[this.cmd].options[name] ?? value), value }));
   }
   /** MW.413: the radius points of a fillet, as rows { t (0–1 along the edge), radius }; the list is kept in order. */
@@ -257,13 +266,17 @@ export class Session {
   }
   /** MW.545: the box that has focus (null for none); the view then tints the face its number belongs to. Draw only: the panel keeps its field. */
   setFocus(name) {
-    const f = name === 'radius' || name === 'distance2' ? name : null;
+    const f = name === 'radius' || name === 'distance2' || /^continuity[1-4]$/.test(name || '') ? name : null;
     if (f === this.focusField) return;
     this.focusField = f; this.onChange('focus');
   }
   /** MW.545: [{ id, text }]: the face each focused number belongs to (the first face of every picked pair has the radius, the second the second distance). */
   sides() {
     const f = this.focusField;
+    if (f && /^continuity[1-4]$/.test(f)) {   // MW.348: Patch: the picked curve whose edge the focused box sets is drawn bold
+      const pk = this.picks[Number(f.slice(-1)) - 1];
+      return this.cmd === 'surface.coons' && pk ? [{ id: pk.id, text: this.opts[f], curve: true }] : [];
+    }
     if (!f || !this.cmd || !('distance2' in this.opts) || this.picks.length < 2) return [];
     const out = [], v = f === 'radius' ? this.opts.radius : this.opts.distance2;
     for (let i = 0; i + 1 < this.picks.length; i += 2) out.push({ id: this.picks[f === 'radius' ? i : i + 1].id, text: String(Math.round(v * 1e6) / 1e6) });
@@ -277,6 +290,7 @@ export class Session {
     const s = String(text ?? '').trim();
     const num = (x) => { const v = Number(String(x).trim().replace(',', '.')); return Number.isFinite(v) ? v : NaN; };
     let v;
+    if (this.cmd === 'curve.formula' && FORMULA_TEXT.includes(name)) { if (s.length > 2000) return { key: 'nurbs.ui.err.option' }; this.opts[name] = s; return null; }   // MW.424: the library reads and words the text
     if (kind === 'continuity') { if (!continuityChoices(this.cmd, name).includes(s)) return { key: 'nurbs.ui.err.continuity' }; v = s; }
     else if (kind === 'along') { if (!ALONG.includes(s)) return { key: 'nurbs.ui.err.option' }; v = s; this.opts.along = s; this.onChange('pick'); return null; }   // MW.409: the typed vector shows only for Typed
     else if (kind === 'frame') { if (!['rmf', 'fixed'].includes(s)) return { key: 'nurbs.ui.err.option' }; v = s; }

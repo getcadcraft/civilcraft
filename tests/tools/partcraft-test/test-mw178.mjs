@@ -171,6 +171,25 @@ export async function runMw178Tests({ ok, section, M = null }) {
   CO.setColor(pd, ['a1'], null);
   ok(!('color' in pd.items[0]), 'Black takes the color off');
   delete part.drawing;
+
+  // 0.14 MW.554: the bodies of one part take the place of the parts (the key is the body's id)
+  section('MW.554 sections of a part cut body by body');
+  const bid = { housing: 'f2', cover: 'f3', shaft: 'f4:2' };
+  const pieces = scene.mesh.pieces.map((p) => ({ ...p, part: bid[Object.keys(ids).find((k) => ids[k] === p.part)] || 'f9' }));
+  const bodyData = (cut) => D.meshViews({ ...scene.mesh, pieces, cut: (v) => C.uncutFor(cut, v) }, { M, section: { of: 'front' }, drawing: { section: { of: 'front' }, views: [{ id: 'v1', type: 'section', look: 'front', at: -4, letter: 'C' }], cut } });
+  let bd = bodyData({ each: true });
+  ok(['f2', 'f3', 'f4:2'].every((k) => (bd.views.section.cuts || []).some((c) => c.part === k)), 'the cut faces belong to bodies: f2, f3 and f4:2 (ids with a colon)');
+  ok((bd.views.v1.cuts || []).some((c) => c.part === 'f4:2'), 'a second section of the same part has them too');
+  const hs = ['f2', 'f3', 'f4:2'].map((k) => C.hatchOf({ each: true }, k, C.bodyPlace(k)));
+  ok(new Set(hs.map((h) => h.angle + '/' + h.spacing)).size === 3, 'three bodies, three different hatches');
+  ok(C.bodyPlace('f3') === 3 && C.bodyPlace('f4:2') === 5 && C.bodyPlace('weird') === 1, 'a body’s place comes from its id, not from its rank: removing a body moves no other hatch');
+  bd = bodyData({ each: true, uncut: ['f4:2'] });
+  ok(!(bd.views.section.cuts || []).some((c) => c.part === 'f4:2') && (bd.views.section.cuts || []).some((c) => c.part === 'f2'), 'a body left uncut has no cut face; the others keep theirs');
+  const rc = C.readCut({ each: true, uncut: ['f4:2', 'bad key!'], hatch: { 'f3@f1#2': { angle: 30, spacing: 2.5 }, f2: { angle: 30, spacing: 0 } } });
+  ok(rc.uncut.join() === 'f4:2' && rc.hatch['f3@f1#2'].angle === 30 && !rc.hatch.f2, 'a file keeps body ids and the hand-set hatch; a bad id or spacing is dropped');
+  ok(C.readCut(undefined) === null && C.hatchOf(null, 'f2', 2).angle === 45, 'a drawing saved before this has no cut: the plain hatch');
+  const one = C.compactMesh({ positions: new Float64Array([9, 9, 9, 0, 0, 0, 1, 0, 0, 0, 1, 0]), indices: new Uint32Array([1, 2, 3]) });
+  ok(one.positions.length === 9 && one.indices.join() === '0,1,2', 'one body’s triangles keep only their own vertices');
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

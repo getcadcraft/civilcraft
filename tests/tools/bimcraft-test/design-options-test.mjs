@@ -90,6 +90,24 @@ export async function designOptionsMode({ APP, ROOT, WebIFC, IfcModel, quiet }) 
   ed.undo();
   ok(sets().length === 2 && sets()[0].options.length === 3 && W().productByGuid(g3) !== null && DO.membership(W()).size === 4, 'one Undo brings everything back', [sets().length, DO.membership(W()).size]);
 
+  console.log('== edit mode, rename, remove (MW.286 lane 3)');
+  ed.modelChange(DO.addSet('Roof', 'Flat')); ed.modelChange(DO.addOption('Roof', 'Pitched'));
+  DO.setEditing('Roof', 'Pitched');
+  const gE = mk([0, 8000], [4000, 8000]);
+  DO.setEditing();
+  const mE = DO.membership(W()).get(W().productByGuid(gE));
+  ok(mE && mE.set === 'Roof' && mE.option === 'Pitched', 'a wall drawn while Pitched is edited belongs to it', mE);
+  ok(DO.membership(W()).size === DO.readSets(W()).reduce((a, x) => a + x.count, 0), 'only the wall was marked (no storey, no property set)');
+  const gAfter = mk([0, 9000], [4000, 9000]);
+  ok(!DO.membership(W()).has(W().productByGuid(gAfter)), 'after Stop editing, new walls are ordinary');
+  ed.modelChange(DO.renameOption('Roof', 'Pitched', 'Gable'));
+  ok(DO.readSets(W()).find((x) => x.set === 'Roof').options.some((o) => o.name === 'Gable' && o.count === 1), 'rename keeps the elements');
+  ok(throws(DO.removeOption('Roof', 'Nope')), 'remove of an unknown option is refused');
+  ed.modelChange(DO.removeOption('Roof', 'Gable'));
+  ok(!DO.membership(W()).has(W().productByGuid(gE)) && W().productByGuid(gE) !== null && DO.readSets(W()).find((x) => x.set === 'Roof').options.length === 1, 'remove: the element goes to the main model');
+  ed.modelChange(DO.removeSet('Roof'));
+  ok(!DO.readSets(W()).some((x) => x.set === 'Roof'), 'delete set');
+
   console.log(`\n${good} passed, ${bad} failed`);
   return bad ? 1 : 0;
 }

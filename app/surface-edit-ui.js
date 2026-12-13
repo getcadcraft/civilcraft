@@ -67,6 +67,44 @@ export function createSurfaceEdit(ctx) {
     setBoundary(t(via === 'drag' ? 'sb.undo.move' : 'sb.undo.type'), next, t('sb.moved', { n: i + 1 }));
     return true;
   }
+  /** 0.15 FX.1072: a surface read from a file as triangles (LandXML) has no boundary of its own: the triangles are the surface. */
+  const isTin = () => !!P().state.surface.tin;
+  /** Remove boundary: the existing ground is triangulated again to its own limits. One undo step. Saved surface edits that no longer fit stay (the Edit surface panel lists them). */
+  function removeBoundary() {
+    if (isTin()) { ctx.say(t('sb.rm.tin')); return false; }
+    if (!boundary()) { ctx.say(t('sb.rm.none')); return false; }
+    P().change(t('sb.undo.rm'), (s) => { s.surface.boundary = null; });
+    if (ctx.selection?.()?.kind === 'sboundary') ctx.select(null);
+    const dormant = (P().eg().report?.edits || []).filter((e) => e.state === 'dormant').length;
+    ctx.say(t('sb.rm.done') + (dormant ? ' ' + t('sb.rm.dormant', { n: dormant }) : ''));
+    render();
+    return true;
+  }
+  /** Extract boundary: only for a surface with NO boundary. The outer loop of the triangles as they are now becomes an ordinary boundary (Edit boundary edits it). One undo step. */
+  async function extractBoundaryCmd() {
+    if (isTin()) { ctx.say(t('sb.ex.tin')); return false; }
+    if (boundary()) { ctx.say(t('sb.ex.has')); return false; }
+    const S = surf();
+    if (!S) { ctx.say(t('sb.ex.nosurface')); return false; }
+    const r = SE.extractBoundary(S);
+    if (!r.boundary) { ctx.say(t(r.why === 'touches' ? 'sb.ex.touches' : 'sb.ex.nosurface')); return false; }
+    if (r.pieces > 1) {
+      const a = await ctx.ask({ title: t('sb.ex.pieces.title'), text: t('sb.ex.pieces.text', { n: r.pieces }), buttons: [['cancel', t('se.cancel'), 'btn-line'], ['go', t('sb.ex.pieces.go'), 'btn-line']] });
+      if (a !== 'go') { ctx.say(t('sb.ex.canceled')); return false; }
+    }
+    setBoundary(t('sb.undo.ex'), r.boundary);
+    ctx.say(t('sb.ex.done', { n: r.boundary.length }) + (r.holes ? ' ' + t('sb.ex.holes', { n: r.holes }) : '') + (r.pieces > 1 ? ' ' + t('sb.ex.cut', { n: r.pieces - 1 }) : '') + (r.boundary.length > 60 ? ' ' + t('sb.ex.many') : ''));
+    selectBoundary();
+    return true;
+  }
+  /** Fewer corners within a distance: optional, off until a distance is typed; a corner goes only when the new side stays inside the triangles. */
+  function simplify(tol) {
+    const b = boundary(), S = surf();
+    if (!b || !S || !(tol > 0)) return;
+    const r = SE.simplifyBoundary(b, tol, S);
+    if (!r.removed) { ctx.say(t('sb.simp.none')); return; }
+    setBoundary(t('sb.undo.simp'), r.boundary, t('sb.simp.done', { n: r.removed, left: r.boundary.length }));
+  }
   function selectBoundary() {
     if (!boundary()) { ctx.say(t('sb.none')); return false; }
     ctx.select({ kind: 'sboundary' });
@@ -105,6 +143,7 @@ export function createSurfaceEdit(ctx) {
     box.replaceChildren(
       el('p', { className: 'cv-note', 'data-sb-facts': '' }, t('sb.facts', { n: b.length, area: areaText(area, U(), 2), len: fixed(per, 2) })),
       el('p', { className: 'cv-note' }, t('sb.lede')),
+      ...(b.length > 60 ? [el('div', { className: 'cv-row', 'data-sb-simplify': '' }, el('span', { className: 'cv-unit' }, t('sb.simp.label')), (() => { const i = el('input', { type: 'number', min: '0', step: 'any', className: 'cv-input', placeholder: t('sb.simp.off'), 'aria-label': t('sb.simp.label'), 'data-sb-simp-d': '' }); i.addEventListener('keydown', (e) => e.stopPropagation()); return i; })(), el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sb-simp-go': '', onclick: (e) => simplify(Number(e.currentTarget.parentElement.querySelector('input').value)) }, t('sb.simp.go')), el('span', { className: 'cv-unit' }, U() === 'm' ? 'm' : 'ft'))] : []),
       el('div', { className: 'cv-actions' },
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sb-add': '', onclick: () => armAdd() }, el('i', { className: 'bi bi-plus-lg', 'aria-hidden': 'true' }), ' ', t('sb.add'))),
       el('table', { className: 'cv-table', 'data-sb-table': '' },
@@ -303,6 +342,8 @@ export function createSurfaceEdit(ctx) {
 
   function command(c) {
     if (c === 'edit-boundary') { selectBoundary(); return true; }
+    if (c === 'remove-boundary') { removeBoundary(); return true; }   // 0.15 FX.1072
+    if (c === 'extract-boundary') { extractBoundaryCmd(); return true; }
     if (c === 'sf-reset') { open(); resetAll(); return true; }
     if (!TOOLS.includes(c)) return false;
     open();
@@ -317,5 +358,5 @@ export function createSurfaceEdit(ctx) {
     }
     dlg?.querySelectorAll('[data-sf-tool]').forEach((b) => b.setAttribute('aria-pressed', String(ctx.tool() === b.dataset.sfTool)));
   }
-  return { command, ownsTool: (tl) => TOOLS.includes(tl), click, finish, pick, grip, props, overlay, updateTools, hints, open, close: shut, edits, describe };
+  return { removeBoundary, extractBoundary: extractBoundaryCmd, command, ownsTool: (tl) => TOOLS.includes(tl), click, finish, pick, grip, props, overlay, updateTools, hints, open, close: shut, edits, describe };
 }

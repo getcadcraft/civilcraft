@@ -236,6 +236,9 @@ export class BitReader {
    * Spec gap: the spec says the RGB value after flag 0x8000 is a BS; files carry a BL with the colour method
    * in its top byte (0xC2 = true colour) — found with true-colour and transparent entities saved by the ODA
    * File Converter in R2004–R2018 (tools/dwg-test/reader-fixture.py): colours and transparency match its DXF.
+   * Spec gap: with 0x4000 (a colour-book colour) the colour is the DBCOLOR object named in the handle stream and no RGB
+   * BL follows, only the transparency BL when 0x2000 is set; the index is AutoCAD's nearest index colour (found with
+   * client drawings whose colour-book hatches came out with every later field shifted: read.js uses the DBCOLOR's RGB).
    */
   ENC() {
     if (this.version < 18) return { color: { index: this.BS() }, transparency: undefined, hasBook: false };
@@ -244,11 +247,9 @@ export class BitReader {
     const index = v & 0x1FF;
     let color;
     let hasBook = false, transparency;
-    if (flags & 0x8000) {
-      const rgb = this.BL() >>> 0;
-      color = colourFromRgbWord(index, rgb);
-      if (flags & 0x4000) hasBook = true;
-    } else color = { index: v & 0xFFF };
+    if (flags & 0x4000) { color = { index }; hasBook = true; }
+    else if (flags & 0x8000) color = colourFromRgbWord(index, this.BL() >>> 0);
+    else color = { index: v & 0xFFF };
     if (flags & 0x2000) transparency = this.BL() >>> 0;
     return { color, transparency, hasBook };
   }

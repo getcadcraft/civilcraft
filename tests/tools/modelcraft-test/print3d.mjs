@@ -102,6 +102,24 @@ export async function run({ ok, close, section, APP, OUT, ROOT }) {
   const mf = X.threeMF(colored, { name: 'Two <cubes> & co', app: 'test' });
   const txt = new TextDecoder().decode(mf);
   ok(txt.includes('3D/3dmodel.model') && txt.includes('unit="millimeter"') && txt.includes('displaycolor="#FF0000FF"') && txt.includes('Two &lt;cubes&gt; &amp; co'), '3MF: model part, millimeters, colors, escaped name');
+  // 0.14 MW.319: objects, one basematerials group, per-triangle colors, names, merge, one color
+  {
+    const T = (txt2, re) => (txt2.match(re) || []).length, dec = (b) => new TextDecoder().decode(b);
+    const tris = [...boxTris(0, 0, 0, 20, 20, 20, { color: '#ff0000' }).map((t, k) => (k < 2 ? { ...t, color: '#ffffff' } : t)).map((t) => ({ ...t, group: 0 })), ...boxTris(30, 0, 0, 40, 10, 10, { color: '#0000ff' }).map((t) => ({ ...t, group: 1 }))];
+    const m = X.weld(X.meshFromTriangles(tris)), parts = X.splitGroups(m, ['Red <box>', 'Blue']);
+    ok(m.groups && m.groups.length === 24 && parts.length === 2 && parts[0].mesh.indices.length === 36 && parts[0].mesh.positions.length === 24, 'groups survive the weld and split into one piece each, with their own points');
+    const o = dec(X.threeMF(m, { name: 'T', objects: parts })), pre = o.slice(o.indexOf('<basematerials'), o.indexOf('</basematerials>'));
+    ok(T(o, /<object /g) === 2 && T(pre, /<base /g) === 3 && T(o, /<basematerials/g) === 1 && o.includes('name="Red &lt;box&gt;"') && T(o, /<triangle [^>]*pid="1" p1=/g) === 12, '3MF objects: two objects, three bases in one group, per-triangle colors only where an object has several: ' + T(o, /<triangle [^>]*pid="1" p1=/g));
+    ok(/<object id="3"[^>]*pid="1" pindex="2"/.test(o) && !/<triangle [^>]*pid=[^>]*>/.test(o.slice(o.indexOf('<object id="3"'))), 'an object of one color: pid and pindex, no per-triangle property');
+    const two = dec(X.threeMF(m, { objects: parts, mergeTo: 2 }));
+    ok(T(two, /<base /g) === 2, 'merge down to 2: two bases');
+    ok(X.mergeColors([{ color: '#ff0000', n: 10 }, { color: '#fe0101', n: 1 }, { color: '#0000ff', n: 5 }], 2).get('#fe0101') === '#ff0000', 'merge: the small near-red joins the red, not the blue');
+    const named = dec(X.threeMF(m, { objects: parts, colorNames: { '#ff0000': 'Red "A"' } }));
+    ok(named.includes('<base name="Red &quot;A&quot;" displaycolor="#FF0000FF"/>') && named.includes('<base name="#0000ff"'), 'color names go into base name, escaped; the rest keep the hex');
+    ok(!dec(X.threeMF(m, { objects: parts, oneColor: true })).includes('basematerials'), 'one color: no color records');
+    const a = X.threeMF(X.weld(X.meshFromTriangles(tris.map(({ group, ...r }) => r))), { name: 'T' }), b = X.threeMF(X.weld(X.meshFromTriangles(tris.map(({ group, ...r }) => r))), { name: 'T', oneColor: false, objects: null });
+    ok(a.length === b.length && a.every((v, k) => v === b[k]) && T(dec(a), /<object /g) === 1, 'no objects given: the single-object file as before');
+  }
   const py = path.join(ROOT, 'tools/modelcraft-test/venv/bin/python');
   if (!fs.existsSync(py)) { console.log('  (skipped: trimesh venv missing)'); return; }
   fs.mkdirSync(OUT, { recursive: true });

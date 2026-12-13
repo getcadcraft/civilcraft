@@ -110,6 +110,7 @@ save('gc-open-box.stl', openBox);
   console.log('     quick part, ' + I.length / 3 + ' triangles: ' + ms.toFixed(0) + ' ms (limit set in geom-check.js: ' + G.QUICK_MAX_TRIS + ' triangles)');
   ok(r.closed && !r.faults.length, 'the 500 000 triangle torus is closed and clean');
   ok(ms < 5000, 'quick part finishes (' + ms.toFixed(0) + ' ms)');
+}
 
 console.log(fails ? fails + ' FAILED' : 'all passed');
 process.exit(fails ? 1 : 0);

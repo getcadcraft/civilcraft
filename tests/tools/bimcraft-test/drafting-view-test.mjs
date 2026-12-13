@@ -156,6 +156,60 @@ export async function draftingViewMode({ APP, WebIFC, IfcModel, quiet }) {
   const specs = DV.packViews(A.w(), [view]);
   ok(JSON.stringify(specs).includes('"radius":150'), 'copied with the view: centre, radius and angles go along');
 
+  // MW.562 lane 2: detail pieces
+  console.log('== MW.562 detail pieces');
+  const PC = await load('drafting-pieces.js');
+  const pv = 'plan:' + L;
+  const rect = (x0, y0, x1, y1) => ({ kind: 'lines', pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], closed: true });
+  const stud = [rect(0, 0, 45, 90), { kind: 'lines', pts: [[0, 0], [45, 90]] }, { kind: 'lines', pts: [[0, 90], [45, 0]] }, { kind: 'arc', center: [22.5, 45], radius: 10, a0: 0, a1: 90 }];
+  const sv = A.ed.modelChange(PC.savePiece({ name: 'Stud', base: [0, 0], items: stud }));
+  ok(sv.piece === 'piece-1' && sv.replaced === false && PC.readPieces(A.w()).length === 1, 'a piece is saved on the project', JSON.stringify(sv));
+  ok(refusal(A.ed, PC.savePiece({ name: ' ', base: [0, 0], items: stud })) === 'model.err.dr.pname' && refusal(A.ed, PC.savePiece({ name: 'x', base: [0, 0], items: [] })) === 'model.err.dr.pempty', 'no name, no items: refused');
+  const nB = A.ed.changes.length;
+  const p1 = A.ed.modelChange(PC.placePiece({ piece: 'piece-1', view: pv, level: L, at: [1000, 1000], angle: 0, mirror: false }));
+  ok(A.ed.changes.length === nB + 1, 'placing is one undo step');
+  const p2 = A.ed.modelChange(PC.placePiece({ piece: 'piece-1', view: pv, level: L, at: [2000, 1000], angle: 90, mirror: false }));
+  const p3 = A.ed.modelChange(PC.placePiece({ piece: 'piece-1', view: pv, level: L, at: [3000, 1000], angle: 0, mirror: true }));
+  const placed = () => DR.readDrafting(A.w()).filter((d) => d.kind === 'piece');
+  ok(placed().length === 3 && placed().every((d) => d.view === pv), 'three places, each one item of its view', String(placed().length));
+  const pcs = PC.readPieces(A.w())[0];
+  const e1 = PC.expandPiece(pcs, placed().find((d) => d.guid === p1.guid)), e2 = PC.expandPiece(pcs, placed().find((d) => d.guid === p2.guid)), e3 = PC.expandPiece(pcs, placed().find((d) => d.guid === p3.guid));
+  ok(near(e1[0].pts[2][0], 1045) && near(e1[0].pts[2][1], 1090), 'placed as drawn: the far corner stands where it was');
+  ok(near(e2[0].pts[2][0], 2000 - 90) && near(e2[0].pts[2][1], 1045), 'turned 90° about the base point', JSON.stringify(e2[0].pts[2]));
+  ok(near(e3[0].pts[2][0], 3000 - 45) && near(e3[0].pts[2][1], 1090), 'mirrored about the vertical through the base', JSON.stringify(e3[0].pts[2]));
+  ok(near(e1[3].a0, 0) && near(e1[3].a1, 90) && near(e3[3].a0, 90) && near(e3[3].a1, 180) && near(e2[3].a0, 90) && near(e2[3].a1, 180), 'an arc keeps its sense when turned or mirrored', JSON.stringify([e1[3], e2[3], e3[3]].map((a) => [a.a0, a.a1])));
+  A.ed.modelChange(DR.changeDrafting([p1.guid], { angle: 180, mirror: true }));
+  { const d = placed().find((x) => x.guid === p1.guid); ok(near(d.angle, 180) && d.mirror === true, 'Properties: angle and mirror change'); }
+  A.ed.modelChange(DR.moveDrafting([p1.guid], 10, 20));
+  { const d = placed().find((x) => x.guid === p1.guid); ok(near(d.x, 1010) && near(d.y, 1020), 'move carries the place'); }
+  const itxt = dec(A.ed.save());
+  ok((itxt.match(/Detail piece/g) || []).length === 3 && /IFCGEOMETRICCURVESET\(\(#\d+(,#\d+){3}\)\)/.test(itxt), 'in the file: each place is an annotation with the piece\'s curves');
+  // edit: the same name replaces, every place follows
+  const ed1 = A.ed.modelChange(PC.savePiece({ name: 'stud', base: [0, 0], items: [...stud, { kind: 'lines', pts: [[0, 45], [45, 45]] }] }));
+  ok(ed1.replaced && ed1.piece === 'piece-1' && PC.readPieces(A.w()).length === 1 && PC.readPieces(A.w())[0].items.length === 5, 'saving under the same name replaces the piece');
+  ok(PC.expandPiece(PC.readPieces(A.w())[0], placed()[1]).length === 5, 'every place now has the extra line');
+  // explode one
+  const ex = A.ed.changes.length;
+  A.ed.modelChange(PC.explodePiece([p2.guid]));
+  ok(A.ed.changes.length === ex + 1 && placed().length === 2, 'explode is one undo step and leaves two places');
+  const plain = DR.readDrafting(A.w()).filter((d) => d.view === pv && d.kind !== 'piece' && d.storey !== undefined);
+  ok(plain.filter((d) => d.kind === 'lines').length === 5 && plain.filter((d) => d.kind === 'arc').length === 1, 'the exploded one is plain lines and an arc', plain.map((d) => d.kind).join());
+  A.ed.modelChange(PC.savePiece({ name: 'Stud', base: [0, 0], items: [...stud, rect(5, 5, 6, 6)] }));
+  ok(placed().length === 2 && PC.expandPiece(PC.readPieces(A.w())[0], placed()[0]).length === 5, 'others still follow after another edit');
+  // order: a hatch and a mask keep theirs
+  A.ed.modelChange(PC.savePiece({ name: 'Brick', base: [0, 0], items: [{ kind: 'hatch', pts: [[0, 0], [100, 0], [100, 50], [0, 50]], pattern: 'diagonal', scale: 1 }, { kind: 'mask', pts: [[10, 10], [40, 10], [40, 40], [10, 40]], edge: true }, rect(0, 0, 100, 50)] }));
+  const brick = PC.readPieces(A.w()).find((p) => p.name === 'Brick');
+  ok(brick.items.map((i) => i.kind).join() === 'hatch,mask,lines', 'hatch and mask keep their order in the piece');
+  const bp = A.ed.modelChange(PC.placePiece({ piece: brick.id, view: pv, level: L, at: [0, 0], angle: 0, mirror: false }));
+  const ge = PC.plainItems(A.w(), [bp.guid, p1.guid]);
+  ok(ge.length === 3 + 5, 'plainItems expands a placed piece for saving again');
+  // reload
+  const re2 = await open(new TextEncoder().encode(dec(A.ed.save())));
+  ok(PC.readPieces(re2.w()).length === 2 && DR.readDrafting(re2.w()).filter((d) => d.kind === 'piece').length === 3, 'saved and opened again: pieces and places are there');
+  // an older reader: a piece item has a curve set it can draw as lines only, the list is ignored (checked by reading the file without the pieces module)
+  ok(refusal(A.ed, PC.placePiece({ piece: 'piece-99', view: pv, level: L, at: [0, 0] })) === 'model.err.dr.pgone', 'a piece that is not there cannot be placed');
+  ok(JSON.stringify(DV.packViews(A.w(), [view])).includes('"piece"') === false, 'views packed for another file carry no placed piece');
+
   console.log(`\n${good} ok, ${bad} failed`);
   return bad ? 1 : 0;
 }

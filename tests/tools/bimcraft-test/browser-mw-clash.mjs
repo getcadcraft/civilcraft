@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-mw-clash.mjs: ORS5.3 (0.13, lane mw-clash) clash groups, saved results and rule sets, in the lab, headless, real clicks.
  *   flock /var/lock/cmp-browser.lock nice -n 10 node tools/bimcraft-test/browser-mw-clash.mjs [--row ORS5.3] [--shots <dir>]

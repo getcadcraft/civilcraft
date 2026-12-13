@@ -288,6 +288,9 @@ ob_start();
 <script type="application/json" id="cc-addons-account"><?= json_embed(['app' => $app['slug'], 'build' => $__build['url'], 'site' => $__site, 'edition' => 'custom', 'paid' => []]) ?></script>
 <script type="module" src="<?= $R ?>assets/js/app-addons-account-mount.js"></script>
 <?php endif; ?>
+<?php if ($__build['is_dev'] || version_compare((string)$__ver, '0.14.2', '>=')): /* owner 2026-12-12 (0.14.2 delta: "Everywhere"): Account sync in Studio and the packed editions too, as app-shell.inc loads it on /use (app-account-sync.js; Settings › Global › Account sync; rules are the server's: /api/v1/sets) */ ?>
+<script type="module" src="<?= $R ?>assets/js/app-account-sync.js"></script>
+<?php endif; ?>
 <?php foreach (AppBuilds::extras($__build) as $__x): /* round 2 shell_PART_2: calc sheets, design reasons, running totals, lessons: same modules as the site */ ?>
 <script type="application/json" id="cc-<?= $__x ?>"><?= json_embed(['app' => $app['slug'], 'appName' => $app['name']]) ?></script>
 <script type="module" src="<?= $R ?>assets/js/app-<?= $__x ?>.js"></script>

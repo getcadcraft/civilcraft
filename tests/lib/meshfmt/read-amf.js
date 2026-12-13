@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file — parse-failure diagnostics of a file-format reader: technical English that names the format's own fields and limits (0.14 fixup 2026-12-12, flagged for the owner) */
 /**
  * read-amf.js — Additive Manufacturing File Format .amf (ISO/ASTM 52915; CVT.3). XML, plain or inside a one-file zip (the standard
  * allows ZIP compression). <amf unit> → <object id> → <mesh> → <vertices><vertex><coordinates><x y z>, <volume> → <triangle><v1 v2 v3>.

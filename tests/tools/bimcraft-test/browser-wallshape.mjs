@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-wallshape.mjs — 0.9 WT.6 in the lab, headless: one wall, its Properties' Shape part: a gable profile typed in the
  * Profile dialog (the 3D body grows to 4500), Undo / Redo, a wall opening (a gap in the plan), a double slant, the attach lists.

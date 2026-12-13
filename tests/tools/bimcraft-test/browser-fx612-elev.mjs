@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-fx612-elev.mjs — FX.612 lane A (suggestion 2190): an elevation is a VIEW in the plan pane, and the floor plans carry its marks.
  * In the real page (/lab/bimcraft, headless): marks for North / East / South / West outside the building on every floor plan, following the

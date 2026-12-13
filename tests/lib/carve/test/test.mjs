@@ -705,6 +705,10 @@ console.log('== a relief from a 3D model (MW.234)');
   const mark = readStl(stlBin([[[0, 0, 0], [10, 0, 0], [10, 1, 5]], [[0, 0, 0], [10, 1, 5], [0, 1, 0]]]));
   const hi = (o) => { const m = modelMap(mark, { width: 10, ...o }); let bi = 0; for (let i = 1; i < m.data.length; i++) if (m.data[i] > m.data[bi]) bi = i; return [(bi % m.w) / m.w > 0.5, Math.floor(bi / m.w) / m.h < 0.5]; };
   ok(hi({})[0] === true && hi({ rz: 180 })[0] === false, 'a turn of 180 about Z moves the high corner to the other side');
+  // MW.639: triangles handed by a host ({ format: 'drawing', n, pos: Float64Array }) give the same map as the same model read from STL
+  const handed = { format: 'drawing', n: pyr.length, pos: Float64Array.from(pyr.flat(2)) };
+  const hm = modelMap(handed, { width: 20, cell: 0.1 }), hs = modelShade(handed, { width: 20, cell: 0.1 });
+  ok(hm.w === a.w && hm.h === a.h && hm.data.every((v, i) => v === a.data[i]) && hs.w > 8, 'MW.639: a model handed over as triangles by the host gives the same map as the STL');
   // slivers: a 20 x 20 sheet cut into 2000 thin strips and a fan of needles leaves no holes
   const slivers = [];
   for (let k = 0; k < 2000; k++) { const x0 = k * 0.01, x1 = (k + 1) * 0.01; slivers.push([[x0, 0, 1], [x1, 0, 1], [x1, 20, 1]], [[x0, 0, 1], [x1, 20, 1], [x0, 20, 1]]); }
@@ -815,6 +819,41 @@ console.log('== MW.506 3D view of the carved block');
   ok(stepFor({ w: 90, h: 90 }, 9000) === 1 && stepFor({ w: 1000, h: 1000 }, 9000) === 11, 'a large field is drawn at a reduced step');
   const c = clampView({ yaw: NaN, pitch: 9, zoom: 99 }); ok(c.pitch <= Math.PI / 2 && c.zoom === 8 && Number.isFinite(c.yaw), 'a view is clamped');
   ok(viewQuads({ w: 1, h: 1, res: 1, z: new Float32Array(1) }).quads.length === 0, 'a field too small to draw gives no quads');
+}
+
+console.log('== MW.506 several cuts in one job');
+{
+  const { newCut, cutRecord, cutsFromKept, moveCut, cutDepth, cutBit, shapeQuery, idsSpec, cleanShapes, cleanRecord, cleanKept } = C;
+  const rect = [[0, 0], [40, 0], [40, 20], [0, 20]];
+  const S0 = { mode: 'vcarve', angle: 60, maxDepth: 2, clear: 'none', clearDia: 6, clearStep: 60, ridgeTol: 0.15, engDepth: 1, engPass: 0.5, engTool: 'ball', relDia: 2, txDepth: 1 };
+  const cutA = newCut(S0, 'Letters', 'layer:TEXT'), cutB = newCut({ ...S0, mode: 'engrave' }, 'Frame', 'ids:3,7,12');
+  ok(cutA.kind === 'vcarve' && cutB.kind === 'engrave' && cutDepth(cutA) === 2 && cutDepth(cutB) === 1, 'a cut keeps its kind and depth');
+  ok(cutBit(cutA).type === 'v' && cutBit(cutB).type === 'ball' && cutBit(cutB).dia === 2, 'a cut has its own bit');
+  const ra = vcarve([rect], { angle: 60, maxDepth: 2, res: 0.1, clear: { mode: 'none' } });
+  const loop2 = [[60, 0], [100, 0], [100, 20], [60, 20]];
+  const eb = engrave([{ pts: loop2, closed: true }], { depth: 1, passDepth: 0.5, tool: { type: 'ball', dia: 2 } });
+  const ops = [...ra.ops, ...eb.ops], box = { x0: -2, y0: -2, x1: 102, y1: 22, res: 0.25 };
+  const both = simulate(ops, box), onlyA = simulate(ra.ops, box), onlyB = simulate(eb.ops, box);
+  const zmin = (Sx, x0, x1) => { let m = 0; for (let j = 0; j < Sx.h; j++) for (let i = 0; i < Sx.w; i++) { const x = Sx.x0 + i * Sx.res; if (x >= x0 && x <= x1) m = Math.min(m, Sx.z[j * Sx.w + i]); } return m; };
+  ok(zmin(both, -2, 45) <= -1.8 && zmin(both, -2, 45) >= -2.05, 'the deepest Z of the V-carve cut in the joined block is about its depth (' + zmin(both, -2, 45).toFixed(2) + ')');
+  ok(Math.abs(zmin(both, 55, 102) + 1) < 0.1, 'the deepest Z of the engrave cut in the joined block is its depth (' + zmin(both, 55, 102).toFixed(2) + ')');
+  ok(zmin(onlyA, 55, 102) === 0 && zmin(onlyB, -2, 45) === 0, 'one cut alone leaves the other\'s place untouched (what the view shows when a cut is chosen)');
+  const bc = { park: true, pause: true, probe: false, plate: 0, skipFirst: true };
+  const g = gcode(ops.map((o, i) => ({ ...o, name: o.id + i })), { feed: 800, plunge: 250, rpm: 12000, name: 'Job', bitChange: bc }, POSTS.grbl);
+  ok(g.stats.changes === ops.length - 1 && g.stats.tools === ops.length, 'one program with a bit change between operations (' + g.stats.changes + ')');
+  ok(g.text.indexOf('vcarve') > 0 && g.text.indexOf('vcarve') < g.text.indexOf('engrave'), 'the cuts are in list order');
+  ok(checkProgram(g.parts, { maxDepth: 2.01 }).ok, 'the check reads the whole program and passes');
+  const list = [cutA, cutB], recs = list.map((c, k) => cutRecord('jabc', list, k).record);
+  ok(recs.every((r) => JSON.stringify(r).length < 2000 && r.relief.length <= 40), 'each kept record is small');
+  const kept = cleanKept(recs.map((r) => cleanRecord(JSON.parse(JSON.stringify(r)))));
+  const back = cutsFromKept(kept);
+  ok(back && back.jobId === 'jabc' && back.cuts.length === 2 && back.cuts[0].name === 'Letters' && back.cuts[1].kind === 'engrave' && back.cuts[1].shapes === 'ids:3,7,12' && back.cuts[0].shapes === 'layer:TEXT', 'the list comes back in order with names, kinds and shapes');
+  ok(back.cuts[0].settings.angle === 60 && back.cuts[0].settings.maxDepth === 2 && back.cuts[1].settings.engDepth === 1 && back.cuts[1].settings.engTool === 'ball', 'and with each cut\'s own settings');
+  ok(cutsFromKept(cleanKept([...recs].reverse().map((r) => cleanRecord(r)))).cuts[0].name === 'Letters', 'order comes from the record, not from the lines');
+  ok(cutsFromKept([{ relief: 'r1', name: 'x', settings: { relWidth: 5 }, n: 1 }]) === null, 'a relief is not a cut');
+  const mv = moveCut(list, 0, 1); ok(mv[0].name === 'Frame' && mv[1].name === 'Letters' && moveCut(list, 0, -1)[0].name === 'Letters', 'reorder moves a cut and stays in range');
+  ok(idsSpec([5, 2, 2, 9]) === 'ids:2,5,9' && idsSpec([]) === null && idsSpec(Array.from({ length: 60 }, (_, i) => 1000 + i)) === null, 'a selection becomes a short text, or none when it will not fit');
+  ok(shapeQuery('ids:2,5').ids.join() === '2,5' && shapeQuery('layer:A').layers.has('A') && Object.keys(shapeQuery('zzz')).length === 0 && cleanShapes('layer:') === 'all', 'shape texts read back safely');
 }
 
 console.log((bad ? 'FAILED ' : 'passed ') + good + ' / ' + (good + bad));

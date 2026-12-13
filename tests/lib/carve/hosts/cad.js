@@ -13,6 +13,7 @@
  *       MW.96: `relief` = { id, record } keeps the lines as that relief: every line carries { v, relief: id } through api.data and the first and last line of each
  *       operation the whole record; only the lines of that id are replaced. Without `relief`, only the lines that belong to no relief are replaced (and erase() takes only those).
  *   host.kept() → [{ relief, name, settings, pic, n }]   host.eraseRelief(id) → n lines   host.reliefOfSelection() → id | null
+ *   host.has3d() → bool    host.mesh({ picked }) → Promise<{ format: 'drawing', n, pos: Float64Array(9n) } | null>   MW.639: the open drawing's 3D solids as triangles (api.solids.mesh)
  *   host.units() → millimetres in one drawing unit    host.selectionSize()
  *   host.start(app) → adds the commands CARVE, CARVEDRAW, CARVEGCODE (the panel's actions without the panel)
  */
@@ -34,9 +35,9 @@ export function detect(api, { t }) {
     id: 'cad',
     units: () => per(),
     selectionSize: () => (api.selection ? api.selection().length : 0),
-    shapes({ selection = false, layers = null } = {}) {
+    shapes({ selection = false, layers = null, ids = null } = {}) {
       const d = doc();
-      const only = selection ? new Set((api.selection ? api.selection() : []).map(Number)) : null;
+      const only = ids ? new Set(ids.map(Number)) : selection ? new Set((api.selection ? api.selection() : []).map(Number)) : null;   // MW.506: ids = the shapes a cut was made for
       const inp = drawingInput(d, { only: only && only.size ? only : null, tol: 0.01 });
       const out = { closed: [], open: [], layers: [], skipped: inp.skipped || {}, mmPer: inp.mmPer };
       for (const s of inp.shapes) {
@@ -48,6 +49,15 @@ export function detect(api, { t }) {
         for (const l of s.loops) (s.closed ? out.closed : out.open).push({ layer: s.layer, pts: flattenBulges(l, s.closed, 0.01) });
       }
       return out;
+    },
+    /** MW.639: does the drawing have 3D solids to read (the 3D tab's, or another program's)? */
+    has3d: () => { const d = doc(); try { return !!(d.model3d && !d.model3d.empty) || !!(d.solids && d.solids.length); } catch { return false; } },
+    /** MW.639: the 3D solids as a model the depth map takes: { format: 'drawing', n, pos: Float64Array(9n) } in drawing units; { picked: true } = those picked on the 3D tab. */
+    async mesh({ picked = false } = {}) {
+      if (!api.solids || typeof api.solids.mesh !== 'function') return null;
+      const r = await api.solids.mesh({ picked });
+      const pos = Float64Array.from(r.positions);
+      return { format: 'drawing', n: r.count, pos, picked: r.picked };
     },
     count: () => mine(doc()).length,
     erase() {
@@ -78,6 +88,25 @@ export function detect(api, { t }) {
           paths.forEach((p, i) => {
             let ent = { type: 'poly', layer, closed: false, pts: p.map((q) => ({ x: (q[0] + origin[0]) * f, y: (q[1] + origin[1]) * f })) };
             if (relief) ent = api.data.set(ent, i === 0 || i === paths.length - 1 ? relief.record : markOf(relief.id));
+            d.add(ent); n++;
+          });
+        }
+      });
+      return { n };
+    },
+    /** MW.506: a job of several cuts in one undo step: groups = [{ ops, relief: { id, record } }]; every line of jobId (ids <jobId>.<n>) goes, then the groups are drawn. */
+    drawCuts(groups, jobId) {
+      const d = doc(), f = 1 / per(), mineJob = (x) => { const r = reliefOf(x); return !!r && r.startsWith(jobId + '.'); };
+      for (const [name, l] of Object.entries(LAYERS)) if (!d.layers.has(name)) d.addLayer({ name, ...l });
+      let n = 0;
+      d.change(t('cad.draw.label'), () => {
+        for (const e of carve(d).filter(mineJob)) d.remove(e.id);
+        for (const { ops, relief } of groups) {
+          const all = [];
+          for (const op of ops) for (const p of op.paths.filter((q) => q.length >= 2)) all.push([LAYER_OF[op.id] || 'CARVE-VCARVE', p]);
+          all.forEach(([layer, p], i) => {
+            let ent = { type: 'poly', layer, closed: false, pts: p.map((q) => ({ x: q[0] * f, y: q[1] * f })) };
+            ent = api.data.set(ent, i === 0 || i === all.length - 1 ? relief.record : markOf(relief.id));
             d.add(ent); n++;
           });
         }

@@ -112,5 +112,25 @@ near(B.brushWeight(1999, 4000, 0), 1, 1e-12, 'hard edge');
   near(s.fill, 3e6 * 300 / 6, 1, 'cutFill: split triangle fill'); near(s.cut, 3e6 * 300 / 6, 1, 'cutFill: split triangle cut');
   near(B.strokeCutFill(P, [300, 300, 300], F, { changed: new Set() }).fill, 0, 0, 'cutFill: only triangles that touch a changed point');
 }
+// ---- MW.626: the dabs of a dragged stroke
+{
+  const d = B.dabsAlong([{ x: 0, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 500 }], 300);
+  near(d.length, 6, 0, 'dabsAlong: 1500 mm at 300 apart is 5 steps, 6 dabs with both ends');
+  near(d[0].x, 0, 1e-9, 'dabsAlong: starts at the first point'); near(d[d.length - 1].y, 500, 1e-9, 'dabsAlong: ends at the last point');
+  const gaps = d.slice(1).map((q, i) => Math.hypot(q.x - d[i].x, q.y - d[i].y));
+  near(Math.max(...gaps), 300, 1e-6, 'dabsAlong: no gap is longer than the step'); near(d[4].x, 1000, 1e-6, 'dabsAlong: the step carries round a corner (the 5th dab is 200 past it)'); near(d[4].y, 200, 1e-6, 'dabsAlong: ... 200 up the second leg');
+  near(B.dabsAlong([{ x: 5, y: 5 }], 300).length, 1, 0, 'dabsAlong: one point is one dab'); near(B.dabsAlong([], 300).length, 0, 0, 'dabsAlong: nothing is nothing');
+  // a path raises the middle of the ridge by about `amount` when each dab is scaled by its spacing share
+  const P = [], F = [];
+  for (let y = 0; y <= 20000; y += 500) for (let x = 0; x <= 20000; x += 500) P.push({ x, y, z: 0 });
+  const n = 41; for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; F.push([a, a + 1, a + n], [a + 1, a + n + 1, a + n]); }
+  const r = 2000, step = r / 3, dabs = B.dabsAlong([{ x: 4000, y: 10000 }, { x: 16000, y: 10000 }], step);
+  const e = B.brushStroke(P, F, { mode: 'raise', at: dabs, r, amount: 500 * (step / r), falloff: 1 });
+  const mid = e.find((q) => P[q.i].x === 10000 && P[q.i].y === 10000), side = e.find((q) => P[q.i].x === 10000 && P[q.i].y === 11500), far = e.find((q) => P[q.i].y === 14000);
+  near(mid.z, 500, 40, 'a 12 m path raises its middle by about the amount (' + Math.round(mid.z) + ')');
+  ok(side.z < mid.z && side.z > 0 && !far, 'the ridge falls away to its sides and ends at the brush edge');
+  const one = B.brushStroke(P, F, { mode: 'raise', at: [{ x: 10000, y: 10000 }], r, amount: 500, falloff: 1 }).find((q) => P[q.i].x === 10000 && P[q.i].y === 10000);
+  near(one.z, 500, 1e-9, 'one click still raises its middle by the amount');
+}
 console.log('terrain-brush-test: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

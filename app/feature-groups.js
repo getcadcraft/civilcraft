@@ -84,7 +84,7 @@ export function installFeatureGroups(Project) {
     return this.memo('group:' + g.id, oneDeps(g, this.state, this.pointsVersion) + (tpls.length ? this.surfaceDeps() + '|' + this.featureTemplateDeps() : ''), () => {
       // 0.13 FX.779: a feature template in the group adds the design lines it makes (flow line, top of curb, daylight line …) as breaklines of the group's surface
       const extra = [];
-      for (const id of tpls) { const ft = (this.state.featureTemplates || []).find((x) => x.id === id); if (ft) this.featureTemplateLines(ft).forEach((b, k) => extra.push({ id: 'f' + (900000000 + extra.length), name: b.name, pts: b.pts, closed: false, use: 'off', __ft: id + ':' + k })); }
+      for (const id of tpls) { const ft = this.ftApplied().find((x) => x.id === id); if (ft) this.featureTemplateLines(ft).forEach((b, k) => extra.push({ id: 'f' + (900000000 + extra.length), name: b.name, pts: b.pts, closed: false, use: 'off', __ft: id + ':' + k })); }
       if (extra.length) tn.features = [...tn.features, ...extra.map((x) => x.id)];
       return buildTerrain(tn, [...(this.state.features || []), ...extra], tn.points.length ? this.points : [], this.state.units);
     });

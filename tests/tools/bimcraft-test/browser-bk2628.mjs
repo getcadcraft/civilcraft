@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-bk2628.mjs — 0.13 BK.26 and BK.28 (session bim-13) in the real page: finish-zone corners picked on the face in an elevation, and the tile
  * set-out (whole and cut tiles, a diagonal pattern) drawn there. Classic layout, a room of four walls, real mouse.

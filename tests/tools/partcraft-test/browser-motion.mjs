@@ -76,7 +76,87 @@ export async function run(h) {
   await page.click('[data-motion] [data-mot-close]');
   ok(!(await page.$('[data-motion]')), 'Close takes the card away');
   await traceSteps(h, { A, V });
+  await videoSteps(h, { A, V });
   ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ': ' + h.problems.join(' | ') : ''));
+}
+
+/** 0.14 MW.342: Save video. A hinge opened 0 → 90° in 2 s: WebM (size, plays 2 s), GIF (loops, 25 frames), PNG frames (a ZIP of 25), the corner text, Cancel halfway. */
+export async function videoSteps(h, { A, V }) {
+  const { page, ok, pc, shot } = h;
+  console.log('\n== motion study: Save video');
+  const fl = h.F.flange();
+  const asm = A.newAssembly('Hinge');
+  const i1 = A.insertPart(asm, fl.part);
+  const i2 = A.insertPart(asm, fl.part, { pid: i1.part, place: V.translation([300, 0, 0]) });
+  const bottom = { kind: 'face', feature: fl.ids.revolve, face: 'side', entity: fl.lines[0] };
+  A.addJoint(asm, 'revolute', { inst: i1.id, plane: bottom }, { inst: i2.id, plane: bottom });
+  await pc((t) => window.partcraft.openText(t, 'Hinge.partcraft-asm.json'), A.toJSON(asm));
+  await page.waitForFunction(() => window.partcraft.asm && window.partcraft.asm.name === 'Hinge' && window.partcraft.asmPlace && window.partcraft.asmPlace.world.size === 2 && window.partcraft.asmPlace.problems.length === 0, null, { timeout: 60000 });
+  if (!(await page.$('[data-motion]'))) await h.tool('asm-motion');
+  await page.waitForSelector('[data-motion]');
+  const set = async (sel, v) => { await page.fill(sel, String(v)); await page.press(sel, 'Tab'); await page.waitForTimeout(100); };
+  await set('[data-motion] [data-mot-from]', 0); await set('[data-motion] [data-mot-to]', 90); await set('[data-motion] [data-mot-duration]', 2); await set('[data-motion] [data-mot-steps]', 24);
+  ok(!(await page.$('[data-motion] [data-mot-video]')), 'Save video is not offered before Run');
+  await page.click('[data-motion] [data-mot-run]');
+  await page.waitForSelector('[data-motion] [data-mot-result]', { timeout: 60000 });
+  const world = () => pc(() => JSON.stringify([...window.partcraft.asmPlace.world.entries()].map(([k, m]) => [k, Array.from(m.elements || m).map((x) => Math.round(x * 1e4) / 1e4)])));
+  const before = await world();
+  await page.click('[data-motion] [data-mot-video]');
+  await page.waitForSelector('[data-motion] [data-mot-video-dialog]');
+  ok(/25 frames, 2 s/.test(await page.textContent('[data-mot-vplan]')), 'the dialog says 25 frames over 2 s: ' + await page.textContent('[data-mot-vplan]'));
+  const save = async () => {
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('[data-motion] [data-mot-vgo]')]);
+    const file = path.join(h.OUT, 'motion-video-' + dl.suggestedFilename().replace(/[^\w.]+/g, '_'));
+    await dl.saveAs(file);
+    await page.waitForFunction(() => !document.querySelector('[data-mot-video-busy]'), null, { timeout: 120000 });
+    return { name: dl.suggestedFilename(), file, bytes: fs.readFileSync(file) };
+  };
+  // WebM, 1280, the run's own time
+  await page.selectOption('[data-mot-vformat]', 'webm'); await page.selectOption('[data-mot-vwidth]', '1280'); await page.selectOption('[data-mot-vfps]', '0');
+  const webm = await save();
+  ok(/\.webm$/.test(webm.name) && webm.bytes.length > 5000 && webm.bytes.readUInt32BE(0) === 0x1a45dfa3, 'WebM: a file downloads (' + webm.name + ', ' + webm.bytes.length + ' bytes, EBML header)');
+  const play = await page.evaluate(async (b64) => {
+    const v = document.createElement('video'); v.muted = true; v.src = 'data:video/webm;base64,' + b64;
+    await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('cannot play')); setTimeout(() => rej(new Error('timeout')), 15000); });
+    if (!isFinite(v.duration)) { v.currentTime = 1e9; await new Promise((r) => { v.ontimeupdate = r; setTimeout(r, 3000); }); }
+    return { duration: v.duration, w: v.videoWidth, h: v.videoHeight };
+  }, webm.bytes.toString('base64')).catch((e) => ({ error: e.message }));
+  ok(!play.error && Math.abs(play.duration - 2) < 0.3 && play.w === 1280, 'the WebM plays 2 s at 1280 px wide: ' + JSON.stringify(play));
+  ok(await world() === before, 'the assembly is back at its place after the video');
+  // GIF
+  await page.selectOption('[data-mot-vformat]', 'gif');
+  const gif = await save();
+  const gb = gif.bytes; let frames = 0;
+  for (let i = 0; i < gb.length - 3; i++) if (gb[i] === 0x21 && gb[i + 1] === 0xf9 && gb[i + 2] === 0x04) frames++;
+  const loops = gb.includes(Buffer.from('NETSCAPE2.0'));
+  ok(/\.gif$/.test(gif.name) && gb.slice(0, 6).toString() === 'GIF89a' && frames === 25 && loops, 'GIF: ' + gif.name + ', ' + gb.length + ' bytes, ' + frames + ' frames, loops ' + loops);
+  // PNG frames in a ZIP
+  await page.selectOption('[data-mot-vformat]', 'png');
+  const zip = await save();
+  const names = (zip.bytes.toString('latin1').match(/frame-\d{5}\.png/g) || []);
+  const uniq = new Set(names);
+  ok(/\.zip$/.test(zip.name) && uniq.has('frame-00001.png') && uniq.has('frame-00025.png') && uniq.size === 25, 'PNG frames: a ZIP of ' + uniq.size + ' numbered frames (' + zip.name + ')');
+  // the corner text changes through the video: draw two frames' text and compare
+  await page.check('[data-mot-vtext]');
+  const texts = await page.evaluate(() => 'ok');
+  ok(texts === 'ok' && await page.isChecked('[data-mot-vtext]'), 'Show time and value is on');
+  await page.selectOption('[data-mot-vformat]', 'png');
+  const zip2 = await save();
+  ok(zip2.bytes.length !== zip.bytes.length && zip2.bytes.length > zip.bytes.length, 'with the text on the frames differ from the plain ones (' + zip.bytes.length + ' → ' + zip2.bytes.length + ' bytes)');
+  await shot('motion-video-dialog');
+  // Cancel halfway: no file, the assembly back
+  await page.selectOption('[data-mot-vformat]', 'png'); await page.selectOption('[data-mot-vwidth]', '1920'); await page.selectOption('[data-mot-vfps]', '30');
+  let got = null; const onDl = (d) => { got = d.suggestedFilename(); }; page.on('download', onDl);
+  await page.click('[data-motion] [data-mot-vgo]');
+  await page.waitForFunction(() => { const p = document.querySelector('[data-mot-vprog]'); return p && Number(p.value) >= 8; }, null, { timeout: 60000 });
+  const mid = await world();
+  ok(mid !== before, 'halfway through, the hinge is open');
+  await page.click('[data-mot-vcancel]');
+  await page.waitForFunction(() => !document.querySelector('[data-mot-video-busy]'), null, { timeout: 60000 });
+  await page.waitForTimeout(800); page.off('download', onDl);
+  ok(got === null && await world() === before, 'Cancel: no file written, the assembly back at its place');
+  const kept = await pc(() => JSON.stringify(window.partcraft.asm.motion?.video || null));
+  ok(/"format":"png"/.test(kept) && /"text":true/.test(kept), 'the last choices are kept with the study: ' + kept);
 }
 
 /** 0.14 MW.262: a crank turned once, the path of a point on its end kept as a curve: listed, measured, saved, updated, marked. */

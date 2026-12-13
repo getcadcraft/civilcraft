@@ -38,6 +38,27 @@ export async function runCamPostTests({ ok, section, near, extra = [] }) {
   const setup0 = { program: 1001, coolant: 'flood', axis: '+y', origin: 'stock-top-min' };
   const prog = (paths, over = {}) => ({ setup: { ...setup0, ...(over.setup || {}) }, model: { stock: over.stock || stockBox }, paths });
   const path1 = (op, tool, moves, rpm = 12000) => ({ op, tool, speeds: { rpm }, moves });
+
+  // ---- 0.14 MW.476: a two-sided job posts once for each side
+  {
+    section('Post: a part cut from both sides (0.14 MW.476)');
+    const mv = (z) => [{ k: 'rapid', p: [0, 0, 5] }, { k: 'feed', p: [0, 0, z], f: 300 }, { k: 'feed', p: [10, 0, z], f: 600 }];
+    const opA = { id: 'oa', name: 'Rough A', type: 'rough3d' }, opB = { id: 'ob', name: 'Rough B', type: 'rough3d', side: 'b' };
+    const two = prog([path1(opA, tools[0], mv(-3)), path1(opB, tools[0], mv(-4))], { setup: { sides: { about: 'x', split: null, overlap: 0.5 } } });
+    const one = prog([path1(opA, tools[0], mv(-3))]);
+    const I = await import(DEV + 'i18n.js');
+    I.init({ locale: 'en', strings: JSON.parse(fs.readFileSync(path.join(DEV, 'lang/en.json'), 'utf8')) });   // the comment line is worded through lang
+    const outs = PO.postSides(two, { post: 'grbl', name: 'Mouse' });
+    ok(outs.length === 2 && outs[0].suffix === '-side-a' && outs[1].suffix === '-side-b', 'two files, named -side-a and -side-b');
+    const la = outs[0].text.split('\n'), lb = outs[1].text.split('\n');
+    ok(/Z-3/.test(outs[0].text) && !/Z-4/.test(outs[0].text) && /Z-4/.test(outs[1].text) && !/Z-3/.test(outs[1].text), 'each file holds only its own side\'s moves');
+    ok(/^\(Side B/.test(lb[0]) && /X/.test(lb[0]) && lb[1] === 'M0', 'side B starts with the turn-over comment and the program stop');
+    ok(!/^\(Side B/.test(la[0]), 'side A has no turn-over comment');
+    const f = PO.postSides({ ...two }, { post: 'fanuc', name: 'Mouse' })[1].text.split('\n');
+    ok(f[0] === '%' && /^\(Side B/.test(f[1]) && f[2] === 'M0', 'a post that opens with % keeps it first');
+    const one1 = PO.postSides(one, { post: 'grbl', name: 'Mouse' });
+    ok(one1.length === 1 && one1[0].suffix === '' && one1[0].text === PO.post(one, { post: 'grbl', name: 'Mouse' }).text, 'one side: one file, byte for byte what post() gives');
+  }
   const cycle = (kind, init, f, holes) => ({ k: 'cycle', kind, init, f, holes });
   const hole = (x, y, z, r, q, ret = 'init') => ({ at: [x, y], top: 0, z, r, q, ret });
   const hand = [

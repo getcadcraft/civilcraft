@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-mw-fbx.mjs — ORS5.2 (0.13, lane mw-fbx): FBX export from the 3D apps, in the real /lab pages. For each app a person exports
  * with the app's own menu or button, the file is saved, and ModelCraft's own FBX reader opens it in the /lab/modelcraft page:

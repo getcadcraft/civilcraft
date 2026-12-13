@@ -179,6 +179,17 @@ export async function designMode({ APP, WebIFC, IfcModel, quiet }) {
   { const total = checks(ed).findings.filter((x) => x.group === 'edges').reduce((s, x) => s + fig(x, 'openLength'), 0);
     ok(total < 14000 - 700, 'a stair rising to the deck\'s edge takes that stretch out of the open length', total); }
 
+  console.log('== FX.1109: a floor plate at its own level is not a raised floor beside the storey below');
+  { const e6 = await fresh(2);
+    doOp(e6, MF.placeDrawnFloor({ storey: lvGuid(e6, 0), points: rect(-1500, -1500, 9500, 7500), kind: 'wood', thickness: 200, offset: 0, use: 'floor' }));
+    doOp(e6, MF.placeDrawnFloor({ storey: lvGuid(e6, 1), points: rect(0, 0, 8000, 6000), kind: 'wood', thickness: 200, offset: 0, use: 'floor' }));
+    const r6 = checks(e6);
+    ok(r6.findings.filter((x) => x.group === 'edges').length === 0, 'an upper floor plate that stands over a wider lower one: no raised-floor edge (the drop is a storey, not a step)', r6.findings.filter((x) => x.group === 'edges').map((x) => [x.kind, fig(x, 'drop')]));
+    // the same level still counts: a deck 900 up on level 1 beside the level-1 plate is judged as before
+    doOp(e6, MF.placeDrawnFloor({ storey: lvGuid(e6, 1), points: rect(9500, 0, 12000, 2500), kind: 'wood', thickness: 150, offset: 900, use: 'floor' }));
+    const g6 = kinds(checks(e6), 'edgelevel').concat(kinds(checks(e6), 'edgeraised'));
+    ok(g6.length >= 1 && near(fig(g6[0], 'drop'), 900), 'a deck 900 above its own level still needs a guard', g6.map((x) => fig(x, 'drop'))); }
+
   console.log('== the add-on hook');
   { const seen = []; const stop = H.onDesignChange(() => seen.push(1));
     const off = H.setDesignProvider({ id: 'a', label: 'A', check: () => ({ findings: [] }) });

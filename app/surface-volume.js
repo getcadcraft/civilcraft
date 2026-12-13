@@ -58,7 +58,7 @@ function planeOf(m, t, cx, cy) {
 }
 
 /** Sutherland–Hodgman: the part of convex polygon `poly` ([x, y, x, y …]) inside the counter-clockwise triangle `tri` ([x0,y0,x1,y1,x2,y2]). */
-function clipTri(poly, tri) {
+export function clipTri(poly, tri) {
   let cur = poly;
   for (let e = 0; e < 3 && cur.length >= 6; e++) {
     const ax = tri[2 * e], ay = tri[2 * e + 1], bx = tri[2 * ((e + 1) % 3)], by = tri[2 * ((e + 1) % 3) + 1];
@@ -73,7 +73,7 @@ function clipTri(poly, tri) {
   }
   return cur.length >= 6 ? cur : null;
 }
-const polyArea = (p) => { let s = 0; const n = p.length / 2; for (let i = 0; i < n; i++) { const j = (i + 1) % n; s += p[2 * i] * p[2 * j + 1] - p[2 * j] * p[2 * i + 1]; } return s / 2; };
+export const polyArea = (p) => { let s = 0; const n = p.length / 2; for (let i = 0; i < n; i++) { const j = (i + 1) % n; s += p[2 * i] * p[2 * j + 1] - p[2 * j] * p[2 * i + 1]; } return s / 2; };
 
 /** Splits a plan polygon with d at its corners by the line d = 0 → { pos, neg, seg } (polygons with d at every corner; seg the zero line's piece or null). */
 function splitZero(xy, d) {
@@ -141,7 +141,7 @@ const insidePoly = (x, y, poly) => { let o = false; for (let i = 0, j = poly.len
 const insideAny = (x, y, polys) => { for (let k = 0; k < polys.length; k++) if (insidePoly(x, y, polys[k])) return true; return false; };
 
 // ---------------------------------------------------------------------------------------------------------------- the two methods
-function prismMethod(A, B, region, keep) {
+function prismMethod(A, B, region, keep, visit = null) {
   const ba = A.bounds, bb = B.bounds;
   let b = { minX: Math.max(ba.minX, bb.minX), minY: Math.max(ba.minY, bb.minY), maxX: Math.min(ba.maxX, bb.maxX), maxY: Math.min(ba.maxY, bb.maxY) };
   if (region?.length) {
@@ -183,7 +183,7 @@ function prismMethod(A, B, region, keep) {
   let maxCut = 0, maxFill = 0, count = 0, truncated = false;
   const pieces = [], zero = [];
   const tiny = 1e-12 * scale * scale;
-  const take = (poly, planeA, planeB) => {
+  const take = (poly, planeA, planeB, ta, tb) => {
     const m = poly.length / 2, d = new Array(m);
     for (let i = 0; i < m; i++) { const x = poly[2 * i], y = poly[2 * i + 1]; d[i] = (planeB.z0 + planeB.gx * x + planeB.gy * y) - (planeA.z0 + planeA.gx * x + planeA.gy * y); }
     const sp = splitZero(poly, d);
@@ -193,6 +193,7 @@ function prismMethod(A, B, region, keep) {
       const pr = prismOf(part);
       if (!(pr.a > tiny)) continue;
       count++;
+      if (visit) visit(part.xy, part.d, planeA, planeB, cx, cy, ta, tb, pr.a);   // FX.1092: the 3D colors read every piece (its corners in coordinates moved by cx, cy)
       let top = 0; for (const v of part.d) top = Math.max(top, Math.abs(v));
       if (sign > 0) { fill.add(pr.v); fillA.add(pr.a); if (top > maxFill) maxFill = top; } else { cut.add(-pr.v); cutA.add(pr.a); if (top > maxCut) maxCut = top; }
       if (keep) {
@@ -225,9 +226,9 @@ function prismMethod(A, B, region, keep) {
           for (const rt of rtris) {
             if (rt.bx1 < px0 || rt.bx0 > px1 || rt.by1 < py0 || rt.by0 > py1) continue;
             const sub = clipTri(poly, rt);
-            if (sub && Math.abs(polyArea(sub)) > tiny) take(sub, pa, pb);
+            if (sub && Math.abs(polyArea(sub)) > tiny) take(sub, pa, pb, ta, tb);
           }
-        } else take(poly, pa, pb);
+        } else take(poly, pa, pb, ta, tb);
       }
     }
   }
@@ -273,6 +274,23 @@ function gridMethod(base, comp, region, cellIn, keep) {
   return { ok: true, method: 'grid', cut: cut.v, fill: fill.v, cutArea: nc * A, fillArea: nf * A, maxCut, maxFill, cell: c, cells, raised, pieces, zero: [], truncated };
 }
 
+/**
+ * FX.1092: the prism method with every piece handed to `visit(xy, d, planeA, planeB, cx, cy, triA, triB, area)` as it is made: xy = the piece's corners
+ * [x, y, …] and d = comparison minus base at each corner, both in coordinates moved by (cx, cy) (add them back for project coordinates); planeA / planeB =
+ * { z0, gx, gy } of the base / comparison triangle (z = z0 + gx·x + gy·y in the moved coordinates); triA / triB = the triangle numbers; area = plan area.
+ * The pieces are exactly the ones the totals come from (split on the zero line of d), so a picture made from them and the panel's figures are one computation.
+ * Returns the same totals as compareSurfaces (keep = false), and `meshes` { A, B } (meshOf) so the caller can read the triangles.
+ */
+export function walkPieces(base, comp, visit, { region = null } = {}) {
+  if (!base || !comp) return { ok: false, why: 'nosurface' };
+  const A = meshOf(base), B = meshOf(comp);
+  const r = prismMethod(A, B, region && region.length ? region : null, false, visit);
+  if (!r.ok) return r;
+  r.net = r.fill - r.cut;
+  r.meshes = { A, B };
+  return r;
+}
+
 /** The whole comparison (see the header). base / comp are tin.js Surfaces. */
 export function compareSurfaces(base, comp, { method = 'prism', cell = 0, region = null, shrink = 0, swell = 0, keep = true } = {}) {
   if (!base || !comp) return { ok: false, why: 'nosurface' };
@@ -308,9 +326,10 @@ export function bandOf(bd, d) { const k = Math.floor(d / bd.step + 1e-9); return
 // ---------------------------------------------------------------------------------------------------------------- the table as CSV
 const q = (v) => { const s = String(v); return /[",\n\r]/.test(s) || /^[=+\-@\t]/.test(s) && !/^[+-]?\d+(\.\d+)?$/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 /** The row labels of the CSV, by key (English; the panel passes its own words from the language system). */
+// i18n-ignore: English fallback words; the panel passes its translated words (surface-volume-ui.js, sv.csv.*)
 export const CSV_WORDS = { item: 'Item', value: 'Value', unit: 'Unit', title: 'Title', base: 'Base surface', comp: 'Comparison surface', outline: 'Outline', method: 'Method', cell: 'Cell size', cells: 'Cells',
-  cut: 'Cut', fill: 'Fill', net: 'Net (fill minus cut)', cutArea: 'Cut area', fillArea: 'Fill area', maxCut: 'Largest depth of cut', maxFill: 'Largest height of fill', shrink: 'Shrink', swell: 'Swell',
-  usable: 'Usable cut after shrink', netAfterShrink: 'Net after shrink (usable cut minus fill)', loose: 'Loose cut after swell', date: 'Worked out' };
+  cut: 'Cut', fill: 'Fill', net: 'Net (fill minus cut)', cutArea: 'Cut area', fillArea: 'Fill area', maxCut: 'Largest depth of cut', maxFill: 'Largest height of fill', shrink: 'Shrink', swell: 'Swell', // i18n-ignore: English fallback words
+  usable: 'Usable cut after shrink', netAfterShrink: 'Net after shrink (usable cut minus fill)', loose: 'Loose cut after swell', date: 'Worked out' }; // i18n-ignore: English fallback words
 /**
  * The result table as CSV. info = { title, base, comp, outline, method, unitLen, unitVol, unitArea, date, words? }; every number is written in full (4 decimals for
  * volumes, areas and depths), in project units cubed / squared, with the unit in its own column. Rows: Item, Value, Unit. `words` = CSV_WORDS in the person's language.
@@ -371,8 +390,10 @@ export function installSurfaceVolume(Project) {
   P.volSurfaces = function () { return this.state.volSurfaces || []; };
   /** [{ key: 'eg' | 'fg' | 'sf<n>', label (name), kind }]: every surface that can be compared (the proposed one only when something grades). */
   P.volChoices = function (words = {}) {
+    // i18n-ignore: English fallback names; the panel passes its translated words (surface-volume-ui.js, sv.eg / sv.fg)
     const out = [{ key: 'eg', kind: 'ground', name: this.state.surface?.name || words.eg || 'Existing ground' }];
     let fg = null; try { fg = this.graded().surface; } catch { fg = null; }
+    // i18n-ignore: English fallback name (see above)
     if (fg) out.push({ key: 'fg', kind: 'proposed', name: words.fg || 'Proposed ground' });
     for (const m of this.extraList()) out.push({ key: m.id, kind: 'extra', name: m.name });
     return out;

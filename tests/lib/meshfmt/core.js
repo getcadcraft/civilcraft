@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file — parse-failure diagnostics of a file-format reader: technical English that names the format's own fields and limits (0.14 fixup 2026-12-12, flagged for the owner) */
 /**
  * core.js — shared parts of the mesh / scene readers (CVT.3 lane B, 0.14): the neutral scene every reader returns, a small XML
  * parser, inflate, matrices. DOM-free; files are untrusted (counts and indices checked, caps).

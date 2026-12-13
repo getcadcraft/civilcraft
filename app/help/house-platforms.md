@@ -16,7 +16,7 @@ Select the pad and set a side to {{ui:Vertical (retaining wall)}} instead of a s
 
 Tick {{ui:Cut and fill map}} under **Show**. The plan is shaded by how deep the cut or fill is, in equal steps (cut warm, fill blue, nearly level pale) with a legend, and **spot levels** are printed on the pad: the change in level at points on a grid, and the deepest cut and the highest fill marked ▲. The cells are the same ones the earthwork volumes use, so the map and the numbers always agree.
 
-In the 3D view, choose **Cut and fill** from the color list to drape the same colors over the ground and the design.
+In the 3D view, choose **Cut and fill** from the color list to color the ground and the design with the same colors, bands and legend (the legend shows in the 3D view too). The colors are worked out for every pixel from the depth between the two surfaces, so a color edge is a clean line at any zoom, however closely you look, and the line between cut and fill falls exactly where the two surfaces cross. They come from the same triangle pieces as {{ui:Volume between surfaces}}, so the picture and the figures agree. Where the surfaces are too large for that (over 400,000 triangles together) the view falls back to the plan's cells.
 
 A swell or shrink factor is in the mass-haul tool (**Design** › {{ui:Mass haul}}); it is not applied to a pad's volumes.
 

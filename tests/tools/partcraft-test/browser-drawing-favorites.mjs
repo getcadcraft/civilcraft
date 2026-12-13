@@ -22,12 +22,12 @@ export async function run(h) {
   const pdraw = () => pc(() => JSON.parse(JSON.stringify(window.partcraft.part.drawing || {})));
   const esc = async () => { await page.focus('[data-sheet] svg'); await page.keyboard.press('Escape'); await wait(150); };
   const favs = () => pc(() => JSON.parse(localStorage.getItem('partcraft.drawingFavorites') || '[]'));
-  const setRa = async (v) => { await pc((v) => { const k = [...document.querySelectorAll('.pc-props .k')].find((e) => /^Ra/.test(e.textContent)); const i = k.nextElementSibling.querySelector('input') || k.nextElementSibling; i.value = String(v); i.dispatchEvent(new Event('change', { bubbles: true })); }, v); await wait(250); await settled(); };
+  const setRa = async (v) => {  await pc((v) => { const k = [...document.querySelectorAll('.pc-props label, .pc-props .k')].find((e) => /^Ra/.test(e.textContent)); const i = document.getElementById(k.htmlFor) || k.nextElementSibling.querySelector('input') || k.nextElementSibling; i.value = String(v); i.dispatchEvent(new Event('change', { bubbles: true })); }, v); await wait(250); await settled(); };
   const pickFile = async (file) => { /* the panel's own file input is created on click: use the chooser */ };
   void pickFile;
   const openPart = async () => {
     await h.open(); await pc(() => window.partcraft.built()); await wait(1500);
-    await pc(() => { const x = document.querySelector('[data-autosave-dialog]'); if (x) { x.close(); x.remove(); } });
+    await pc(() => { const x = document.querySelector('[data-autosave-dialog]'); if (x) { if (x.close) x.close(); x.remove(); } });
     const json = await pc(() => {
       const { P, S } = window.partcraft; const part = P.newPart('Plate');
       const a = S.newSketch(); S.addRect(a, [0, 0], [100, 50]);
@@ -75,15 +75,22 @@ export async function run(h) {
   void before;
 
   console.log('-- 4 a frame and a weld symbol');
-  await menu('fcf'); await clickAtView(20, 30); await page.click('[data-fav-add]'); await page.fill('dialog[open] [data-fav-name]', 'Flat frame'); await page.click('dialog[open] button[data-key="ok"]'); await wait(300);
+  await menu('fcf'); await clickAtView(20, 16); await page.click('[data-fav-add]'); await page.fill('dialog[open] [data-fav-name]', 'Flat frame'); await page.click('dialog[open] button[data-key="ok"]'); await wait(300);
   await esc();
-  await menu('weld'); await clickAtView(60, 30); await page.click('[data-fav-add]'); await page.fill('dialog[open] [data-fav-name]', 'Fillet weld'); await page.click('dialog[open] button[data-key="ok"]'); await wait(300);
+  await menu('weld'); await clickAtView(70, 16); await page.click('[data-fav-add]'); await page.fill('dialog[open] [data-fav-name]', 'Fillet weld'); await page.click('dialog[open] button[data-key="ok"]'); await wait(300);
   await esc();
   ok(await page.isVisible('[data-fav-group="fcf"]') && await page.isVisible('[data-fav-group="weld"]') && await page.isVisible('[data-fav-group="finish"]'), 'each kind has its group');
   await shot('three-groups');
   await page.fill('[data-fav-search]', 'weld'); await wait(300);
   ok(await page.locator('[data-fav-place]').count() === 1, 'the search box narrows the list by name');
   await page.fill('[data-fav-search]', ''); await wait(300);
+
+  console.log('-- 4b right-click menu');
+  { const s = await pc(() => window.partcraft.drawing.sheet.maps.front.toSheet(70, 10)); const p = await toScreen(s[0] + 1, s[1] + 3); const n0 = (await favs()).length;
+    await page.mouse.click(p[0], p[1], { button: 'right' }); await wait(300);
+    const shown = await page.isVisible('[data-fav-menu-add]');
+    ok(shown, 'a right-click on a symbol offers Add to favorites');
+    if (shown) { await page.click('[data-fav-menu-add]'); await page.waitForSelector('dialog[open] [data-fav-name]'); await page.fill('dialog[open] [data-fav-name]', 'Menu one'); await page.click('dialog[open] button[data-key="ok"]'); await wait(300); ok((await favs()).length === n0 + 1, 'the menu entry kept it'); const id = (await favs()).find((x) => x.name === 'Menu one')?.id; if (id) { await page.click(`[data-fav-remove="${id}"]`); await wait(300); } } }
 
   console.log('-- 5 reload');
   await pc(() => window.partcraft.drawing && 0);
@@ -108,9 +115,9 @@ export async function run(h) {
   ok((await favs()).length === 3, 'loading the file brings it back');
 
   console.log('-- 7 from this file, Keep');
-  await pc(() => localStorage.removeItem('partcraft.drawingFavorites'));
-  await pc(() => window.partcraft.renderProps?.()); await page.click('[data-sheet] svg', { position: { x: 5, y: 5 }, force: true }).catch(() => {}); await wait(300);
-  await esc(); await wait(300);
+  for (let i = 0; i < 6 && await page.locator('[data-fav-remove]').count(); i++) { await page.locator('[data-fav-remove]').first().click(); await wait(250); }
+  ok((await favs()).length === 0, 'the list is emptied through Remove');
+  await wait(300);
   const vis = await page.isVisible('[data-fav-from-file] [data-fav-keep]');
   ok(vis, 'with an empty list the drawing\'s favorite shows under From this file');
   if (vis) { await page.click('[data-fav-from-file] [data-fav-keep]'); await wait(300); ok((await favs()).length === 1, 'Keep copies it to the list'); }

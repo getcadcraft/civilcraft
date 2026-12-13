@@ -234,6 +234,35 @@ export async function runAnalysisTests({ ok, section, M, oc }) {
     const au = AN.curvatureHairs(m, { spacing: 4 });
     ok(Math.abs(au.scale * (1 / 20) - 0.08 * au.diag) < 0.1 * 0.08 * au.diag, `auto scale reaches ${au.scale.toFixed(2)} mm of hair per 1/mm`);
   }
+
+  // 0.15 MW.641: continuity over the edges of a solid part (solid-continuity.js), on the mesh kernel (faceted) and the exact kernel
+  section('continuity of the faces of a part (solid-continuity.js)');
+  {
+    const SC = await import(DEV + 'solid-continuity.js');
+    const rad = 2 * Math.PI / 180, dy = Math.tan(rad) * 20;
+    const kinked = () => solid((sk) => { S.addLine(sk, [0, 0], [20, 0]); S.addLine(sk, [20, 0], [40, dy]); S.addLine(sk, [40, dy], [40, -10]); S.addLine(sk, [40, -10], [0, -10]); S.addLine(sk, [0, -10], [0, 0]); }, 10);
+    const filleted = (regen) => { const part = solid((sk) => S.addRect(sk, [0, 0], [40, 30]), 10); const r = regen(part); const e = r.edges.find((x) => x.type === 'line' && Math.abs(x.a[0] - x.b[0]) < 1e-6 && Math.abs(x.a[1] - x.b[1]) < 1e-6); P.addFeature(part, 'fillet', { edges: [B.edgeRef(e)], r: 5 }); return part; };
+    const kernels = [['mesh kernel', (p) => K.regenerate(p, M), true]];
+    if (oc) kernels.push(['exact kernel', (p) => B.regenerateBrep(p, oc), false]);
+    for (const [label, regen, faceted] of kernels) {
+      const box = SC.solidEdgeReport(regen(solid((sk) => S.addRect(sk, [0, 0], [40, 30]), 10)));
+      ok(box.faceted === faceted && box.checked === 0 && box.sharp === 12 && box.misses.length === 0, `${label}: a plain box: its 12 corners are sharp and left out, no misses (checked ${box.checked}, sharp ${box.sharp})`);
+      const fr = SC.solidEdgeReport(regen(filleted(regen)));
+      ok(fr.misses.length === 0 && fr.checked === 2 && fr.edges.every((e) => e.angle < 0.05 && e.cls === 'G1') && fr.sharp >= 8, `${label}: a box with one edge rounded (r 5): the two tangent joins are no miss (angles ${fr.edges.map((e) => e.angle.toFixed(3))}), ${fr.sharp} sharp left out`);
+      const lim = SC.solidEdgeReport(regen(kinked()), { sharpDeg: 1 });
+      ok(lim.misses.length === 0 && lim.checked === 0, `${label}: the sharp-edge limit at 1° leaves the 2° kink out as a corner`);
+      const k = SC.solidEdgeReport(regen(kinked()));
+      ok(k.misses.length === 1 && Math.abs(k.misses[0].angle - 2) < 0.05 && k.misses[0].miss === 'g1' && k.sharp >= 8, `${label}: a plate bent by 2°: one miss at ${k.misses[0]?.angle.toFixed(2)}°`);
+      const pr = SC.continuityProblems(k);
+      ok(pr.length === 1 && pr[0].source.name === 'partcraft.continuity' && pr[0].about[0].kind === 'edge' && pr[0].found.value === 2 && pr[0].msg.key === 'cont.prob.g1' + (faceted ? '.f' : ''), `${label}: it is one Problems line (${pr[0]?.msg.key}) about the edge, ${pr[0]?.found.value}°`);
+      const wide = SC.solidEdgeReport(regen(kinked()), { tol: { g1: 3 } });
+      ok(wide.misses.length === 0 && wide.checked === 1, `${label}: with the angle tolerance at 3° the 2° kink passes`);
+      const g2 = SC.solidEdgeReport(regen(filleted(regen)), { want: 'G2' });
+      if (faceted) ok(g2.misses.length === 0 && g2.unmeasured === 2 && g2.edges.every((e) => e.dk === null), `${label}: G2 is not reported on faceted faces (unmeasured ${g2.unmeasured})`);
+      else ok(g2.misses.length === 2 && g2.misses.every((m) => m.miss === 'g2' && Math.abs(m.dk - 0.2) < 1e-6), `${label}: asked for G2 the round-to-flat joins differ by 1/5 mm⁻¹ (${g2.misses.map((m) => m.dk)})`);
+    }
+    ok(SC.solidEdgeReport(null).checked === 0 && SC.solidEdgeReport({ mesh: null }).misses.length === 0, 'no build: an empty report');
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

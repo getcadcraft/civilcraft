@@ -255,7 +255,7 @@ export function menubar(E) {
     const menus = el('div', { className: 'vw-menus', role: 'menubar', 'aria-label': T('shell.ws.vector.menubar') });
     const title = el('span', { className: 'vw-title' });
     const sh = (sel, cls, label) => el('button', { type: 'button', className: 'ws-shell-btn', 'data-ws-shell': sel, 'aria-label': label, title: label }, blockIcon({ bi: cls, block: 'menubar' }));
-    const right = o.shell === false ? null : el('div', { className: 'vw-right' }, sh('[data-help-open]', 'bi-question-circle', word('shell.ws.help', 'Help')), sh('[data-settings-open]', 'bi-gear', word('shell.ws.settings', 'Settings')));
+    const right = o.shell === false ? null : el('div', { className: 'vw-right' }, sh('[data-ws-report]', 'bi-bug', word('shell.about.report', 'Report a problem')), sh('[data-help-open]', 'bi-question-circle', word('shell.ws.help', 'Help')), sh('[data-settings-open]', 'bi-gear', word('shell.ws.settings', 'Settings')));
     const bar = el('nav', { className: 'vw-menubar ws-block', 'data-ws-blk': 'menubar', 'aria-label': T('shell.ws.vector.menubar') }, menus, title, right);
     host.append(bar);
     const part = { el: bar, menus, title, sig: null, checked: 0, o };

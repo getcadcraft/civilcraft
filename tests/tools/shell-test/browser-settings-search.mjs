@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-settings-search.mjs: MW.11 on the lab pages (headless Chromium): the search box at the top of Settings.
  *   node tools/shell-test/browser-settings-search.mjs [--apps partcraft,cadcraft,bimcraft] [--out <dir>] [--state <file>]

@@ -95,7 +95,7 @@ export function planWater(opt) {
   const net = routeNetwork({
     source: { p: opt.source.p, out: opt.source.out, ...(opt.source.section ? { section: opt.source.section } : {}) }, pipe: true, clearance: opt.clearance ?? 25,
     terminals: fixtures.map((f) => ({ id: f.id, p: f.p, out: f.out, flow: f.units, section: sec(sizeBy(f.units) || R.sizes[R.sizes.length - 1]) })),
-    obstacles, sizeFor, levels: opt.levels,
+    obstacles, sizeFor, levels: opt.levels, zones: opt.zones && opt.zones.length ? opt.zones : undefined,
   });
   if (!net.ok) return { ok: false, runs: [], paths: [], worst: null, failed: net.failed, notes, loop: null, schedule: [] };
   for (const f of net.failed) failed.push(f);

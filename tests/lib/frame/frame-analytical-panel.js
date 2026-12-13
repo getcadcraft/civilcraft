@@ -68,7 +68,8 @@ export function analyticalPanel(ui) {
     if (v.counts.members && !f.fromFile) out.push(nodeForm(f));
     const ifc = A.ifc ? A.ifc.info() : null;
     if (A.ifc && ifc) {
-      if (ifc.has && !f.fromFile) out.push(ui.note(t('frame.ui.am-in-file', { nodes: ifc.nodes, members: ifc.members, supports: ifc.supports }), { 'data-fa-am-infile': '' }));
+      if (ifc.has) out.push(ui.note(t('frame.ui.am-in-file', { nodes: ifc.nodes, members: ifc.members, supports: ifc.supports, plates: ifc.plates || 0, cases: ifc.cases || 0, combos: ifc.combos || 0, loads: ifc.loads || 0 }), { 'data-fa-am-infile': '' }));
+      if (ifc.has && ifc.leftOut) out.push(ui.note(t('frame.ui.am-file-left-out', { n: ifc.leftOut }), { 'data-fa-am-file-leftout': '' }));
       out.push(el('div', { className: 'fa-row' },
         ui.btn(ifc.has ? t('frame.ui.am-ifc-again') : t('frame.ui.am-ifc'), () => { if (A.ifc.write()) host.print(t('frame.ui.am-ifc-done')); }, { disabled: !v.counts.members || !!f.fromFile, 'data-fa-am-ifc': '' }),
         ifc.has ? ui.btn(t('frame.ui.am-ifc-remove'), () => A.ifc.remove(), { 'data-fa-am-ifc-remove': '' }) : null));

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-selfilter.mjs: MW.10 on the page as it ships (https://getcadcraft.com/lab/modelcraft, headless Chromium): the selection filter
  * (faces, edges, vertices, objects) in the Select tool. A box and a group on the ground; real mouse moves, clicks and window drags with

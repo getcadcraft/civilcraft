@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file — parse-failure diagnostics of a file-format reader: technical English that names the format's own fields and limits (0.14 fixup 2026-12-12, flagged for the owner) */
 /**
  * rs-sl1-read.js — the SL1 archive reader (roadmap CVT.3): a zip of config.ini, one gray PNG a layer, optional prusaslicer.ini and thumbnail/*.png.
  * Our own code from the ZIP and PNG specifications and the bytes of a real PrusaSlicer .sl1 (2026-12-10); no other program's source was read.

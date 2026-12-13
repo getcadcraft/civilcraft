@@ -221,6 +221,41 @@ export async function run(h) {
   f = (await pc(() => window.partcraft.part.features)).find((x) => x.align === 'edgeface');
   ok(f && f.gap === 2 && (await lies(22) || await lies(18)), 'saved and opened again: the step is there with its Gap and builds the same');
 
+  console.log('\n== MW.555: Match size, a pin to a hole (diameter to diameter)');
+  const pinPart = (r) => pc((r) => {
+    const { P, S } = window.partcraft;
+    const part = P.newPart('MW555pin');
+    const mk = (cx, rad, extra) => { const sk = S.newSketch(); S.addCircle(sk, [cx, 0], rad); const s = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: sk }); return P.addFeature(part, 'extrude', { sketch: s.id, depth: 20, ...extra }); };
+    mk(60, r); mk(0, 10, { op: 'new' });   // the hole body f2 first, the pin f4 last (the newest body is the one Scale takes)
+    return JSON.stringify(part);
+  }, r);
+  await open(await pinPart(12.5));
+  await menu('scalebody');
+  f = await last();
+  ok(f.type === 'scalebody', `More › Scale body (${f.bodies})`);
+  f = await last();
+  await page.locator('[data-props] label', { hasText: 'Match the size of another body' }).first().click();
+  await built(); await wait();
+  const pinFace = await pc(() => window.partcraft.regen.faces.filter((x) => x.type === 'cylinder').map((x) => ({ at: x.at, body: window.partcraft.regen.faceBody?.[window.partcraft.regen.faces.indexOf(x)] })));
+  await arm('matchA');
+  const hitA = await clickOn(pinFace.filter((x) => x.body === 'f4').map((x) => x.at), (k) => k.type === 'cylinder' && k.body === 'f4');
+  await arm('matchB');
+  const ring = [];   // the hole's wall seen from the view: points round the circle at three depths (either side of the sketch plane)
+  for (const y of [10, -10, 5, -5, 15, -15]) for (let k = 0; k < 24; k++) { const th = k * Math.PI / 12; ring.push([60 + 12.5 * Math.cos(th), y, 12.5 * Math.sin(th)]); }
+  const hitB = await clickOn([...pinFace.filter((x) => x.body === 'f2').map((x) => x.at), ...ring], (k) => k.type === 'cylinder' && k.body === 'f2');
+  f = await last();
+  ok(hitA && hitB && f.match?.a?.face && f.match?.b?.face, `the pin's round face and the hole's clicked (hits ${hitA} ${hitB}): ${JSON.stringify(f.match)} "${await h.statusText()}" ${await results()}`);
+  const wide = async (id) => { const b = await box(id); return b[3] - b[0]; };
+  ok(Math.abs((await wide('f4')) - 25) < 1e-4, `the pin reads 25 across (${await say('f4')}) ${await results()}`);
+  await shot('mw555-match');
+  const savedM = await pc(() => window.partcraft.P.toJSON(window.partcraft.part));
+  await open(savedM);
+  f = (await pc(() => window.partcraft.part.features)).find((x) => x.type === 'scalebody');
+  ok(f?.match?.a?.face && Math.abs((await wide('f4')) - 25) < 1e-4, 'saved and opened again: the step is there, editable, and builds the same');
+  const bigger = JSON.parse(savedM); bigger.features.find((x) => x.type === 'sketch' && JSON.stringify(x).includes('"r":12.5')).sketch.entities.find((x) => x.type === 'circle').r = 15;
+  await open(JSON.stringify(bigger));
+  ok(Math.abs((await wide('f4')) - 30) < 1e-4, `the hole made 30 and rebuilt: the pin reads 30 (${await say('f4')}) ${await results()}`);
+
   console.log('\n== MW.183: a part saved before');
   // written by the released 0.13 files: the body moves there were
   const old = path.join(REPO, 'public_html/assets/apps/partcraft/0.13/');

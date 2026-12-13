@@ -66,8 +66,34 @@ console.log('== taper on the mesh kernel');
   m.f.reverse = false; m.f.taper = 60;
   let rr = run(m);
   ok(rr.results.get(m.f.id).status === 'error' && /taper is too large/.test(msg(rr, m.f)), 'taper 60 at 20 deep is refused: ' + msg(rr, m.f));
-  m.f.taper = 5; m.f.two = true; m.f.depth2 = 5; ok(/one direction/.test(msg(run(m), m.f)), 'two directions refused');
-  m.f.two = false; m.f.end = 'mid'; ok(/one direction/.test(msg(run(m), m.f)), 'mid-plane refused');
+  // 0.14 MW.341: Mid-plane and a second direction go with a taper: two tapered halves from the sketch plane
+  m.f.taper = 5; m.f.two = false; m.f.end = 'mid'; m.f.depth = 20;
+  const rm = good(m, 2 * frustum(40, 30, 10, 5), 1e-9, 'mid-plane 20, taper 5: two frustums of 10');
+  { const pos = rm.mesh.positions; let lo = Infinity, hi = -Infinity, w0 = [Infinity, -Infinity];
+    for (let i = 0; i < pos.length; i += 3) { if (Math.abs(Math.abs(pos[i + 2]) - 10) < 1e-4) { lo = Math.min(lo, pos[i]); hi = Math.max(hi, pos[i]); } if (Math.abs(pos[i + 2]) < 1e-4) { w0[0] = Math.min(w0[0], pos[i]); w0[1] = Math.max(w0[1], pos[i]); } }
+    const e = 40 - 2 * 10 * Math.tan(5 * PI / 180);
+    ok(Math.abs((hi - lo) - e) < 1e-4 && Math.abs((w0[1] - w0[0]) - 40) < 1e-4, `mid-plane: ${(hi - lo).toFixed(4)} wide at each end (${e.toFixed(4)}), ${(w0[1] - w0[0]).toFixed(4)} at the sketch plane`); }
+  m.f.reverse = true; good(m, 2 * frustum(40, 30, 10, 5), 1e-9, 'mid-plane taper, reversed'); m.f.reverse = false;
+  m.f.taper = -5; good(m, 2 * frustum(40, 30, 10, -5), 1e-9, 'mid-plane taper −5: wider at the ends'); m.f.taper = 5;
+  m.f.end = 'blind'; m.f.depth = 10; m.f.two = true; m.f.depth2 = 20;
+  good(m, frustum(40, 30, 10, 5) + frustum(40, 30, 20, 5), 1e-9, 'second direction 20, taper 2 = the first taper');
+  m.f.taper2 = 10; good(m, frustum(40, 30, 10, 5) + frustum(40, 30, 20, 10), 1e-9, 'second direction 20 with Taper 2 of 10°');
+  m.f.reverse = true; good(m, frustum(40, 30, 10, 5) + frustum(40, 30, 20, 10), 1e-9, 'two angles, reversed'); m.f.reverse = false;
+  m.f.taper = 0; good(m, 40 * 30 * 10 + frustum(40, 30, 20, 10), 1e-9, 'no taper on the first side, 10° on the second');
+  m.f.taper = 60; m.f.taper2 = 5; m.f.depth = 60; m.f.depth2 = 5;
+  { const rr2 = run(m); ok(rr2.results.get(m.f.id).status === 'error' && /taper is too large/.test(msg(rr2, m.f)), 'taper 60 at depth 60 on one side is refused: ' + msg(rr2, m.f)); }
+  m.f.end = 'mid'; m.f.two = false; m.f.depth = 60; m.f.taper = 60; delete m.f.taper2;
+  { const rr3 = run(m); ok(rr3.results.get(m.f.id).status === 'error' && /taper is too large/.test(msg(rr3, m.f)), 'mid-plane taper 60 at depth 60 is refused (each half 30): ' + msg(rr3, m.f)); }
+  // a twist goes with a mid-plane taper: the two halves lean in, the turn does not change the volume of the pair much
+  { const t2 = make(rect, { end: 'mid', depth: 20, taper: 5, twist: 30 }); const rt = run(t2);
+    ok(rt.results.get(t2.f.id).status === 'ok' && rel(rt.stats.volume, 2 * frustum(40, 30, 10, 5), 0.02), `twist 30 with a mid-plane taper: ${rt.stats.volume?.toFixed(3)} ${msg(rt, t2.f)}`); if (rt.mesh) closed(rt, 'twist + mid-plane taper'); }
+  // file round trip: Taper 2 and mid + taper are kept; an old one-way taper is the same as before
+  { m.f.end = 'blind'; m.f.two = true; m.f.depth = 10; m.f.depth2 = 20; m.f.taper = 5; m.f.taper2 = 10;
+    const back = P.readPart(P.toJSON(m.part));
+    const g = back.features.find((x) => x.id === m.f.id);
+    ok(g && g.taper2 === 10 && g.taper === 5 && g.two === true, 'Taper 2 survives a save and reload');
+    const old = make(rect, { taper: 5 }); const og = P.readPart(P.toJSON(old.part));
+    ok(!('taper2' in og.features.find((x) => x.id === old.f.id)), 'a one-way taper writes no Taper 2'); }
 }
 {
   // a pocket cut into a block: the block less the frustum
@@ -81,6 +107,10 @@ console.log('== taper on the mesh kernel');
   good({ part, f }, 60 * 50 * 20 - frustum(40, 30, 10, 5), 1e-9, 'a tapered pocket 10 deep');
   const cand = K.regenerate(part, M);
   ok(cand.candidates.get(f.id).map((c) => c.ref.face).join() === 'start,end', 'a tapered feature offers its two ends to sketch on, no leaning side');
+  // 0.14 MW.341: the same pocket as a mid-plane cut: the sketch sits on the block's top (z = 20), so half the cut is in the air
+  f.end = 'mid'; f.depth = 20; f.taper = 5; good({ part, f }, 60 * 50 * 20 - frustum(40, 30, 10, 5), 1e-9, 'a mid-plane tapered cut: the half below the face');
+  f.end = 'blind'; f.two = true; f.depth = 10; f.depth2 = 5; f.taper2 = 10; good({ part, f }, 60 * 50 * 20 - frustum(40, 30, 10, 5), 1e-9, 'a cut with a second direction (it points up, out of the block)');
+  delete f.two; delete f.depth2; delete f.taper2; f.depth = 10;
   f.end = 'through'; f.taper = 3; good({ part, f }, 60 * 50 * 20 - frustum(40, 30, 20, 3) , 1e-9, 'a tapered cut through all');
 }
 {
@@ -204,6 +234,8 @@ console.log('== Exact Solids engine');
     } catch (e) { ok(false, `exact, ${label}: ${e.message}`); }
   };
   await exact(make(rect, { taper: 5 }), frustum(40, 30, 20, 5), 1e-9, 'taper 5 agrees');
+  await exact(make(rect, { taper: 5, end: 'mid' }), 2 * frustum(40, 30, 10, 5), 1e-9, 'mid-plane taper 5 agrees (MW.341)');
+  await exact(make(rect, { taper: 5, depth: 10, two: true, depth2: 20, taper2: 10 }), frustum(40, 30, 10, 5) + frustum(40, 30, 20, 10), 1e-9, 'second direction with two angles agrees (MW.341)');
   await exact(make((sk) => { rect(sk); S.addCircle(sk, [20, 15], 5); }, { taper: 5 }), frustum(40, 30, 20, 5) - PI * 20 / 3 * (25 + (5 + 20 * Math.tan(5 * PI / 180)) ** 2 + 5 * (5 + 20 * Math.tan(5 * PI / 180))), 1e-9, 'a hole leans the other way, as on the mesh kernel');
   await exact(make(circle, { depth: 30, thin: { t: 2, side: 'in' } }), PI * 36 * 30, 1e-9, 'tube');
   await exact(make(L, { depth: 10, thin: { t: 3, side: 'mid' } }), 1500, 1e-9, 'open L');

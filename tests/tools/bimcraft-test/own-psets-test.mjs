@@ -3,7 +3,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export async function ownPsetsMode({ APP }) {
+export async function ownPsetsMode({ APP, WebIFC, IfcModel, quiet }) {
   let bad = 0;
   const ok = (c, label, d = '') => { if (!c) bad++; console.log((c ? '  ok   ' : '  FAIL ') + label + (!c && d !== '' ? ' (' + JSON.stringify(d).slice(0, 400) + ')' : '')); };
   const P = await import(path.join(APP, 'own-psets.js'));
@@ -63,6 +63,68 @@ export async function ownPsetsMode({ APP }) {
   ok(P.isOwn(p, 'handover') && !P.isOwn(p, 'Pset_WallCommon') && P.fits(p, 'Handover', { Installer: 1 }) && !P.fits(p, 'Handover', { Other: 1 }), 'ours when the list names it; a foreign set fits only when its fields do');
   ok(P.columns(p).map((c) => c.name).join() === 'Handover.Installer,Handover.Warranty years,Handover.Checked,Handover.Serial no', 'fields are listed as columns');
   ok(P.KINDS.every((k) => P.IFC_TYPE[k]), 'every kind has an IFC type');
+
+  if (WebIFC && IfcModel) {
+    console.log('== the IFC writer: ten doors, write, undo, save, reopen');
+    const N = await import(path.join(APP, 'new-model.js')), OPS = await import(path.join(APP, 'model-ops.js'));
+    const { IfcEditor } = await import(path.join(APP, 'ifc-edit.js')), { ModelWriter } = await import(path.join(APP, 'model-write.js'));
+    const W = await import(path.join(APP, 'own-psets-ifc.js'));
+    const text = N.newBuilding({ name: 'Own sets', levels: N.stackLevels(1, 3000, (i) => 'Level ' + (i + 1)), fileName: 'o.ifc', now: new Date('2026-12-11T12:00:00Z') });
+    const load = async (bytes) => { const m = await quiet(IfcModel.create)(WebIFC, null); await quiet((b) => m.load(b))(bytes); return m; };
+    const ed = new IfcEditor(WebIFC, await load(new TextEncoder().encode(text)));
+    const L1 = OPS.snapshotModel(ed).levels[0].guid;
+    ed.modelChange(OPS.drawWalls({ storey: L1, segs: [{ a: [0, 0], b: [12000, 0] }], typeKey: 'ext-2x6', height: 3000, extSide: 'right' }));
+    const wall = OPS.snapshotModel(ed).walls[0];
+    for (let i = 0; i < 10; i++) ed.modelChange(OPS.placeOpening({ wall: wall.guid, typeKey: 'door-single', offset: 500 + i * 1100, face: 'left' }));
+    p = A(P.emptyProject(), 'Handover', [{ name: 'Installer', kind: 'text' }, { name: 'Warranty years', kind: 'number', start: 2 }, { name: 'Checked', kind: 'yesno' }]);
+    const w = () => new ModelWriter(ed.W, ed.api, ed.mid);
+    const doors = OPS.snapshotModel(ed).openings?.map((o) => o.guid) || [];
+    ok(doors.length === 10, 'ten doors drawn', doors.length);
+    const run = (changes, proj) => ed.modelChange((e) => { const mw = new ModelWriter(e.W, e.api, e.mid); return mw.run((x) => { if (proj) W.writeList(x, proj); W.applyChanges(x, changes); }); }, { label: 'own sets' });
+    const holders = () => W.readHolders(w(), p);
+    const n0 = ed.changes.length;
+    run(P.putSet(p, 'Handover', doors, []).changes, p);
+    let h = holders();
+    ok(h.length === 10 && h.every((x) => x.sets.Handover.Installer === '' && x.sets.Handover['Warranty years'] === 2 && x.sets.Handover.Checked === false), 'put on ten: each reads back the set with start values', h[0]);
+    ok(W.readList(w()).sets[0].name === 'Handover', 'the list is kept in the file');
+    run(P.setValue(p, 'Handover', 'Installer', 'Ana', doors, h).changes);
+    h = holders();
+    ok(h.every((x) => x.sets.Handover.Installer === 'Ana'), 'one fill sets all ten');
+    ok(ed.changes.length === n0 + 2, 'each bulk write is one undo step', ed.changes.length - n0);
+    ed.undo(); h = holders();
+    ok(h.every((x) => x.sets.Handover.Installer === ''), 'one undo takes the fill back');
+    ed.redo(); h = holders();
+    run(P.addField(p, 'Handover', { name: 'Serial', kind: 'text', start: 'n/a' }, h).changes, (p = P.addField(p, 'Handover', { name: 'Serial', kind: 'text', start: 'n/a' }, h).project));
+    h = holders(); ok(h.every((x) => x.sets.Handover.Serial === 'n/a'), 'a new field shows on all ten');
+    const rn = P.renameField(p, 'Handover', 'Serial', 'Serial no', h); p = rn.project; run(rn.changes, p); h = holders();
+    ok(h.every((x) => x.sets.Handover['Serial no'] === 'n/a' && !('Serial' in x.sets.Handover)), 'a renamed field is followed on all');
+    const sp = P.splitSet(p, 'Handover', ['Checked'], 'Check', h); p = sp.project; run(sp.changes, p); h = holders();
+    ok(h.every((x) => x.sets.Check.Checked === false && !('Checked' in x.sets.Handover)), 'split: Checked is in its own set');
+    const mg = P.mergeSets(p, 'Handover', 'Check', h); p = mg.project; run(mg.changes, p); h = holders();
+    ok(h.every((x) => x.sets.Handover.Checked === false && !x.sets.Check), 'merge puts it back');
+    // a door of another program: a set shared by several elements is copied before a change
+    const mw = w(), idsD = doors.map((g) => mw.productByGuid(g));
+    ed.modelChange((e) => new ModelWriter(e.W, e.api, e.mid).run((x) => { const ps = x.pset('Shared', [['K', 'IFCTEXT', 'v']]); x.relateDef(idsD[0], ps); x.relateDef(idsD[1], ps); }), { label: 'shared' });
+    const sh = { sets: [{ name: 'Shared', fields: [{ name: 'K', kind: 'text' }] }] };
+    run(P.setValue(sh, 'Shared', 'K', 'new', [doors[0]], W.readHolders(w(), sh)).changes);
+    const hv = Object.fromEntries(W.readHolders(w(), sh).map((x) => [x.guid, x.sets.Shared.K]));
+    ok(hv[doors[0]] === 'new' && hv[doors[1]] === 'v', 'a set shared with another element is copied: only the picked one changes', hv);
+    run(P.takeOff(p, 'Handover', doors.slice(0, 3), holders()).changes);
+    ok(holders().length === 7, 'take off from three');
+    run(P.putSet(p, 'Handover', doors.slice(0, 3), holders()).changes);
+    run(P.setValue(p, 'Handover', 'Installer', 'Ana', doors, holders()).changes);
+    const bytes = ed.save();
+    const re = await load(bytes);
+    const w2 = new ModelWriter(WebIFC, re.api || ed.api, re.modelID ?? ed.mid);
+    ok(true, 'saved ' + bytes.length + ' bytes');
+    const txt = new TextDecoder().decode(bytes);
+    ok(/IFCPROPERTYSET\([^;]*'Handover'/.test(txt) && /IFCPROPERTYSINGLEVALUE\('Installer',\$,IFCTEXT\('Ana'\)/.test(txt) && /IFCPROPERTYSINGLEVALUE\('Warranty years',\$,IFCREAL\(2\.?\)/.test(txt) && /IFCBOOLEAN\(\.F\.\)/.test(txt), 'the IFC text holds ordinary property sets, text, real and boolean values');
+    const ed2 = new IfcEditor(WebIFC, re);
+    const wr = new ModelWriter(ed2.W, ed2.api, ed2.mid);
+    const list = W.readList(wr);
+    const back = W.readHolders(wr, list);
+    ok(list.sets.length === 1 && list.sets[0].fields.length === 4 && back.filter((x) => x.sets.Handover).length === 10 && back.every((x) => !x.sets.Handover || x.sets.Handover.Installer === 'Ana'), 'reopened: sets, fields and values are there', { n: back.length, list: list.sets.length });
+  }
   console.log(bad ? bad + ' FAILED' : 'all ok');
   return bad ? 1 : 0;
 }

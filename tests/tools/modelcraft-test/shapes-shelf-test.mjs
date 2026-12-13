@@ -15,7 +15,7 @@ const APP0 = path.join(ROOT, 'public_html/assets/apps/modelcraft/dev');
 export async function run({ ok, close, section, APP = APP0 }) {
   const S = await import(pathToFileURL(path.join(APP, 'shapes-shelf.js')));
   section('Shapes shelf recipes (0.14 MW.445)');
-  ok(S.SHAPES.length >= 40, `at least 40 recipes built (${S.SHAPES.length})`);
+  ok(S.SHAPES.length >= 64, `at least 64 recipes built (${S.SHAPES.length})`);
   ok(new Set(S.SHAPES.map((d) => d.id)).size === S.SHAPES.length, 'recipe ids are unique');
   ok(S.GROUPS.every((g) => S.SHAPES.some((d) => d.group === g)) && S.SHAPES.every((d) => S.GROUPS.includes(d.group)), 'every recipe is in a known group, every group has recipes');
   for (const d of S.SHAPES) {
@@ -105,6 +105,60 @@ export async function run({ ok, close, section, APP = APP0 }) {
   for (let i = 0; i < X.MINE_MAX; i++) X.keepMine(full, 'n' + i, clip);
   ok(X.keepMine(full, 'one more', clip).error === 'full', `the store holds ${X.MINE_MAX} and then says full`);
   ok(X.keepMine({ getItem: () => null, setItem: () => { throw new Error('quota'); } }, 'q', clip).error === 'store', 'a browser that refuses to store gives the code store');
+  // 0.15 MW.608: random size sets, the 22 new recipes, directions and the handle maths
+  const NEW = ['egg', 'paraboloid', 'halfTube', 'roundWedge', 'pencil', 'hourglass', 'vase', 'squareFrustum', 'domeShell', 'squareRing', 'gearBlank', 'hexNut', 'plus', 'doubleArrow', 'slot', 'triangle', 'rightTriangle', 'parallelogram', 'arcBand', 'ramp', 'quarterPipe', 'gable'];
+  ok(NEW.length === 22 && NEW.every((id) => S.shapeSizes(id)), 'the 22 new recipes are all there');
+  ok(S.GROUPS.includes('signs'), 'the signs group exists');
+  let seed = 12345; const rnd = () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
+  for (const d of S.SHAPES) {
+    let bad = 0;
+    for (let r = 0; r < 3; r++) {
+      const sz = Object.fromEntries(S.shapeSizes(d.id).map((q) => [q.k, q.int ? Math.round(q.min + rnd() * (q.max - q.min)) : q.min + rnd() * Math.min(q.max - q.min, 5)]));
+      const c = S.solidCheck(S.makeShape(d.id, sz));
+      if (c.errors.length || Math.abs(c.bbox.min[2]) > 1e-9) bad++;
+    }
+    ok(bad === 0, `${d.id}: three random size sets are closed solids standing on the ground`);
+  }
+  for (const id of NEW) { const c = S.solidCheck(S.makeShape(id, S.defaultSizes(id))); ok(c.volume > 0, `${id}: positive volume at defaults`); }
+  close(S.solidCheck(S.makeShape('ramp', { width: 2, run: 4, height: 1, landing: 0.25 })).volume, 2 * 1 * (4 * 0.25 + 4 * 0.75 / 2), 1e-9, 'ramp volume = section x width');
+  close(S.solidCheck(S.makeShape('triangle', { width: 2, height: 3, thickness: 1 })).volume, 3, 1e-9, 'triangle 2 x 3, thickness 1 = 3');
+  const A = S.shapeSizes('arch');
+  ok(['width', 'height', 'depth'].every((k) => A.find((q) => q.k === k)?.dir), 'arch: width, height, depth have a direction');
+  ok(S.shapeSizes('cylinder').find((q) => q.k === 'radius').dir === 'r', 'cylinder: radius is radial');
+  const P2 = await import(pathToFileURL(path.join(APP, 'shapes-shelf-place.js')));
+  ok(P2.handleSizes('arch').map((q) => q.k).join() === 'width,height,depth', 'arch handles: width, height, depth (the ratio stays in the panel)');
+  const from = S.defaultSizes('arch');
+  close(P2.sizeFromDrag('arch', 'height', from, [0, 0, 0.5]), 3, 1e-12, 'drag up 0.5: height 2.5 -> 3');
+  close(P2.sizeFromDrag('arch', 'width', from, [0.5, 0, 0]), 3, 1e-12, 'width is measured across: drag 0.5 sideways = +1');
+  close(P2.sizeFromDrag('arch', 'height', from, [0, 0, 0.26], 0.25), 2.75, 1e-12, 'snapped to the step');
+  close(P2.sizeFromDrag('arch', 'height', from, [0, 0, 1e9]), 1000, 1e-9, 'clamped to the upper limit');
+  close(P2.sizeFromDrag('arch', 'height', from, [0, 0, -1e9]), 0.001, 1e-12, 'clamped to the lower limit');
+  ok(P2.sizeFromDrag('arch', 'opening', from, [1, 0, 0]) === null, 'a size without a direction has no handle');
+  const M = P2.placeMatrix([5, 5, 0], [0, 0, 1], [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6), 0]);   // turned 30 degrees
+  const ld = P2.localDrag([Math.cos(Math.PI / 6), Math.sin(Math.PI / 6), 0], M);
+  close(ld[0], 1, 1e-12, 'a world drag along the turned x axis is 1 in the shape\'s x'); close(ld[1], 0, 1e-12, '... and 0 across');
+  const hp = P2.handlePoint('arch', from, 'width');
+  ok(hp[0] === 1 && hp[1] === 0 && hp[2] === 1.25, 'width handle at the right edge, half way up');
+  ok(P2.handlePoint('arch', from, 'height')[2] === 2.5, 'height handle at the top');
+  // ---- 0.15 MW.608: the recipe kept with a placed shape (model file), its signature ----
+  section('Shapes shelf recipe kept in the model file (0.15 MW.608)');
+  {
+    const P = await import(pathToFileURL(path.join(APP, 'shapes-shelf-place.js'))), MD = await import(pathToFileURL(path.join(APP, 'model.js')));
+    const sizes = { ...S.defaultSizes('arch'), height: 3 };
+    const m = new MD.Model();
+    const iid = m.change('place', (mm) => { const d = mm.newMeshDef(P.shapeMesh(S.makeShape('arch', sizes)), 'Arch'); d.shape = P.recipeOf('arch', sizes, d.mesh); return mm.place(mm.context([]).def, d.id, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); });
+    const m2 = new MD.Model(); m2.load(JSON.parse(JSON.stringify(m.toJSON())));
+    const d2 = m2.def(m2.context([]).def.insts.get(iid).def);
+    ok(d2.shape && d2.shape.id === 'arch' && d2.shape.sizes.height === 3, 'the recipe and sizes come back from a saved file');
+    ok(d2.shape && P.meshSig(d2.mesh) === d2.shape.sig, 'the signature of the read-back mesh still matches');
+    const j = JSON.parse(JSON.stringify(m.toJSON())); j.defs.find((x) => x.shape).shape = { id: 'a b', sizes: { x: 'q' }, sig: 's' };
+    const m3 = new MD.Model(); m3.load(j);
+    ok(m3.defs.size > 0 && [...m3.defs.values()].every((x) => !x.shape), 'a bad recipe in a file is dropped, the shape stays');
+    const v0 = P.meshSig(d2.mesh); d2.mesh.begin(); d2.mesh.addVertex(9, 9, 9); d2.mesh.end();
+    ok(P.meshSig(d2.mesh) !== v0, 'a mesh edited afterwards has another signature (its handles are gone)');
+    const cp = m.copyClip([], [{ t: 'i', id: iid }]);
+    ok(cp && cp.defs.some((x) => x.shape && x.shape.id === 'arch'), 'a copied shape keeps its recipe');
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

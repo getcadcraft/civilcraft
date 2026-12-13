@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file — parse-failure diagnostics of a file-format reader: technical English that names the format's own fields and limits (0.14 fixup 2026-12-12, flagged for the owner) */
 /**
  * index.js — one door to the mesh / scene readers (CVT.3 lane B). `readMeshFormat(name, bytes)` → scene (see core.js).
  * `MESH_EXTS` lists the extensions this module reads; each reader loads on first use.

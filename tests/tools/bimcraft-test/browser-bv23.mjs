@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-bv23.mjs — 0.13 BV.2 and BV.3 (session bim-13) in the real page, a two-level building, real mouse and keys, headless.
  * BV.2: with the ribbon layout's open view tabs every view is a tab of its own: a floor plan, a ceiling plan, an elevation (from the

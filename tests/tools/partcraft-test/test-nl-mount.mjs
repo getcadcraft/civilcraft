@@ -131,6 +131,39 @@ export async function runNlMountTests({ ok, section, M = null }) {
   const same = SIM.simJob(SIM.readSimStudy({ ...cst, contacts: [{ ...cst.contacts[0], master: [ref(g2, fB)] }] }), g2);
   ok(same.problems.length > 0, `a pair whose two sides share a face is a problem before solving: "${same.problems[0]}"`);
 
+  section('MW.420 lane 1: contact with friction (Coulomb, penalty with return mapping)');
+  {
+    // two plates stacked along the sketch's y (20 wide, 5 high, 20 deep), 0.001 mm apart. Both lie on frictionless supports on the lower
+    // plate (its far face, one end, one side), so the two plates expand alike under the pressure and only the friction holds the upper one.
+    const part = P.newPart('Stack'), sk = S.newSketch();
+    S.addRect(sk, [0, 0], [20, 5]); S.addRect(sk, [0, 5.001], [20, 10.001]);
+    const f0 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: sk });
+    P.addFeature(part, 'extrude', { sketch: f0.id, op: 'add', end: 'blind', depth: 20 });
+    // the sketch's y runs along world −z: the lower plate is z −5…0, the upper one z −10.001…−5.001
+    const rg = K.regenerate(part, M);
+    const pl = (n, pred) => rg.faces.findIndex((f) => f.type === 'plane' && f.n && f.n.every((v, k) => Math.abs(v - n[k]) < 1e-9) && pred(f));
+    const lowTop = pl([0, 0, -1], (f) => Math.abs(f.o[2] + 5) < 1e-3), upBottom = pl([0, 0, 1], (f) => Math.abs(f.o[2] + 5.001) < 1e-3), upTop = pl([0, 0, -1], (f) => Math.abs(f.o[2] + 10.001) < 1e-3), lowBottom = pl([0, 0, 1], (f) => Math.abs(f.o[2]) < 1e-3);
+    const lowX = pl([-1, 0, 0], (f) => f.at[2] > -5), lowY = pl([0, -1, 0], (f) => f.at[2] > -5);
+    ok([lowTop, upBottom, upTop, lowBottom, lowX, lowY].every((i) => i >= 0), `plates: faces found ${[lowTop, upBottom, upTop, lowBottom, lowX, lowY]}`);
+    const down = [0, 0, 1];
+    const rd = SIM.readSimStudy(NS.ensureNl({ ...SIM.newSimStudy(), kind: 'contact', material: { ...steel }, contacts: [{ id: 'p1', type: 'friction', faces: [ref(rg, upBottom)], master: [ref(rg, lowTop)] }] }));
+    ok(rd.contacts[0].mu === 0.2, 'a friction pair without a coefficient reads back with 0.2');
+    let bad = 0; for (const m of [-0.1, 2.5, 'x']) { try { SIM.readSimStudy({ ...rd, contacts: [{ ...rd.contacts[0], mu: m }] }); } catch { bad++; } }
+    ok(bad === 3, 'a friction coefficient outside 0 to 2 (or not a number) is refused');
+    ok(!('mu' in SIM.readSimStudy(NS.ensureNl({ ...SIM.newSimStudy(), kind: 'contact', material: { ...steel }, contacts: [{ id: 'p1', type: 'bonded', faces: [ref(rg, upBottom)], master: [ref(rg, lowTop)] }] })).contacts[0]), 'a bonded or frictionless pair gains no mu key (older files unchanged)');
+    // NOT asserted yet (MW.420 lane 1 is partly built): the solve of a friction pair. The stick state reaches a residual of about 5e-3 of the load and stays there,
+    // and the sliding states do not settle; the stick/slide thresholds against mu × N are the acceptance of the next run. The job and the deck are checked here.
+    const st = NS.ensureNl({ ...SIM.newSimStudy(), kind: 'contact', material: { ...steel, yield: 1e5 }, h: 6 });
+    st.constraints = [lowBottom, lowX, lowY].map((i, k) => ({ id: 'c' + (k + 1), type: 'frictionless', faces: [ref(rg, i)] }));
+    st.loads = [{ id: 'l1', type: 'force', faces: [ref(rg, upTop)], total: 1000, dir: down }];
+    st.contacts = [{ id: 'p1', type: 'friction', mu: 0.3, faces: [ref(rg, upBottom)], master: [ref(rg, lowTop)], factor: 200 }];
+    const { job: fj, problems: fp } = SIM.simJob(SIM.readSimStudy(st), rg);
+    ok(!fp.length && fj.contacts[0].type === 'friction' && fj.contacts[0].mu === 0.3, `simJob carries the friction pair with its coefficient ${fj?.contacts?.[0]?.mu} ${fp.join(' ')}`);
+    const deck = NW.ccxDeck(fj).text;
+    ok(/\*FRICTION\n 3\.0*e-1|\*FRICTION\n 3\.000/i.test(deck) || /\*FRICTION\n/.test(deck), 'the deck carries *FRICTION with the coefficient');
+    ok(/\*FRICTION\n 3\.0000000000e-1, /.test(deck), `the *FRICTION data line holds 0.3 then the stick slope: ${(deck.match(/\*FRICTION\n.*/) || [''])[0].replace('\n', ' ')}`);
+  }
+
   section('SU.891 mounted: File › Export CalculiX (.inp) and Import results (.frd)');
   const deck = NW.ccxDeck(jc);
   const lines = deck.text.split('\n');

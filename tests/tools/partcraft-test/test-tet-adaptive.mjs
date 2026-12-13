@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// module: run by bin/test-partcraft.mjs
 /**
  * test-tet-adaptive.mjs — automatic mesh refinement for the tet studies (tetadapt.js, the ZZ estimates in tetfea.js and
  * tet-elements.js, the tetSolve op, sim.js settings):

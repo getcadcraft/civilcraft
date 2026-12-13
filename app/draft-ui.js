@@ -33,9 +33,10 @@ export function mountDraft(ctx) {
     } else if (ST.tool === 'pad') {
       if (pts.length < 3) { say(t('cv.pad.need3')); return; }
       const c = pts.reduce((m, p) => ({ x: m.x + p.x / pts.length, y: m.y + p.y / pts.length }), { x: 0, y: 0 });
-      const z0 = ctx.eg().surface?.elevationAt(c.x, c.y);
+      const zTyped = pts.find((q) => Number.isFinite(q.z))?.z;   // 0.15 FX.1073: Civil input's typed elevation of a corner is the pad's level
+      const z0 = Number.isFinite(zTyped) ? zTyped : ctx.eg().surface?.elevationAt(c.x, c.y);
       const id = ST.project.nextId('p'), n = s.pads.length + 1;
-      ST.project.change(t('cv.undo.pad.draw'), (st) => st.pads.push({ id, name: t('cv.pad.name', { n }), pts, z: Number(((z0 ?? 0)).toFixed(1)), cut: 2, fill: 3 }));
+      ST.project.change(t('cv.undo.pad.draw'), (st) => st.pads.push({ id, name: t('cv.pad.name', { n }), pts: pts.map((q) => ({ x: q.x, y: q.y })), z: Number(((z0 ?? 0)).toFixed(1)), cut: 2, fill: 3 }));
       ST.sel = { kind: 'pad', id };
       setTool('select'); refresh();
       say(t('cv.pad.drawn', { n, z: fixed(z0 ?? 0, 1) }));
@@ -48,7 +49,7 @@ export function mountDraft(ctx) {
         const ids = pts.map((p) => {
           if (p.sid && N.structures.some((x) => x.id === p.sid)) return p.sid;
           const id = ST.project.nextId('s');
-          N.structures.push({ id, name: t('cv.st.name', { n: N.structures.length + 1 }), x: p.x, y: p.y, rim: null, sumpDepth: 0, dia: defaultStructDia(st.units) });
+          N.structures.push({ id, name: t('cv.st.name', { n: N.structures.length + 1 }), x: p.x, y: p.y, rim: Number.isFinite(p.z) ? p.z : null, sumpDepth: 0, dia: defaultStructDia(st.units) });
           return id;
         });
         for (let i = 0; i + 1 < ids.length; i++) {

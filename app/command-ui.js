@@ -16,7 +16,8 @@ export function mountCommand(ctx) {
       case 'new': case 'close': if (await confirmDiscard()) { ST.project = new Project(); ST.project.state.units = newProjectUnits(); ST.projectTarget = null; rebind(); ST.sel = null; ST.selPvi = -1; ST.lastReport = null; refresh(); view.fit(null); say(t(c === 'close' ? 'cv.close.done' : 'cv.new.done')); window.dispatchEvent(new CustomEvent('cc-doc-new')); } break;   // 0.12 DI.1: the new drawing starts today, by the signed-in person; 0.12 FX.666 (m-1711): Close is the same, back to an empty project (asks about unsaved changes)
       case 'open': if (ctx.fileHost.kind === 'desktop') await openHostFiles(await ctx.fileHost.openFile({ types: ctx.OPEN_TYPES, multiple: true })); else ui.file.click(); break;
       case 'save': await ctx.saveProject(); break;
-      case 'save-older': ctx.saveOlder(); break;   // 0.11 DC.27
+      case 'save-as': ui.saveas?.showModal(); break;   // owner 2026-12-12: the format list; its choices are the commands below
+      case 'save-older': ctx.saveOlder(); break;   // 0.11 DC.27 (a choice in Save as…)
       case 'landxml': ctx.exportLandXml(); break;
       case 'dxf': ctx.exportDxf(); break;
       case 'dwg': ctx.dwgDialog(); break;
@@ -53,7 +54,7 @@ export function mountCommand(ctx) {
         if (ctx.lsUi.command(c)) { refresh(); break; }   // 0.7 LD: landscape, ls-*
         if (ctx.plUi.command(c)) { refresh(); break; }   // 0.7 PL: powerlines, pl-*
         if (ctx.wmUi.command(c) || ctx.issUi.command(c) || ctx.utUi.command(c) || ctx.pkUi.command(c) || ctx.fcUi.command(c) || ctx.ecUi.command(c)) break;   // 0.8 LC.16: water
-        if (ctx.mtUi.command(c)) break;   // 0.12 SU.2032: measure-3d, measure-sta, label-soe, label-point, label-slope, labels
+        if (ctx.mtUi.command(c) || ctx.syUi.command(c)) break;   // 0.12 SU.2032: measure-3d, measure-sta, label-soe, label-point, label-slope, labels
         if (ctx.geoUi.command(c)) break;   // 0.8 round 2 (civil-geo_PART_2): geo-soil, geo-road, geo-survey, geo-mine, geo-link, geo-rail
         if (ctx.moUi.command(c)) break;   // 0.8 EG.58 (civil_PART_3): mass-options
         if (ctx.solarUi.command(c)) break;   // 0.8 EG.15 (civil_PART_3): solar

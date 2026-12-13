@@ -46,5 +46,23 @@ ok(near(planToAcross(jr, [-400, 4100]).across, 4000), 'rotated map');
 // large numbers
 const big = addJog({ a: [1e9, 1e9], b: [1e9 + 1e6, 1e9] }, 5e5, 123.456);
 ok(big && near(planToAcross(big, [1e9 + 7e5, 1e9 + 123.456]).across, 7e5, 1e-3), 'large coordinates');
-console.log(`section-jog: ${pass} passed, ${fail} failed`);
+
+// ---- lane 3: the view piece by piece (section-jog-view.js)
+{
+  const { jogView, clipPolyX } = await import('../../public_html/assets/apps/bimcraft/dev/section-jog-view.js');
+  const dir = [0, 1], right = [1, 0];   // looking +y: view x = plan x
+  const jl = addJog({ a: [0, 0], b: [10000, 0], look: 'left' }, 4000, 1500);
+  // a fake projection: one long wall line across x -2000..12000 and a cut square, at the cut's own distance (o[1])
+  const seen = [];
+  const proj = (o) => { seen.push(o.slice()); return { lines: [[-2000, 0, 12000, 0, 'w' + o[1]]], cuts: [{ key: 'c', loops: [[[0, 0], [10000, 0], [10000, 500], [0, 500]]] }], bounds: { x0: -2000, y0: 0, x1: 12000, y1: 3000 }, n: 1 }; };
+  const v = jogView(jl, proj, dir);
+  ok(seen.length === 2 && seen[0][1] === 0 && seen[1][1] === 1500, 'each piece cut at its own start', seen);
+  const lines = v.lines.filter((l) => l[4] !== 'jog');
+  ok(lines.length === 2 && near(lines[0][0], 0) && near(lines[0][2], 4000) && near(lines[1][0], 4000) && near(lines[1][2], 10000), 'each piece clipped to its stretch (no doubling)', lines);
+  ok(v.cuts.length === 2 && v.cuts.every((c) => c.loops[0].every((q) => q[0] >= -1e-6 && q[0] <= 10000 + 1e-6)), 'cut faces clipped');
+  ok(v.lines.filter((l) => l[4] === 'jog').length === 1 && near(v.lines.find((l) => l[4] === 'jog')[0], 4000), 'one thin step line', v.lines);
+  ok(near(v.bounds.x0, 0) && near(v.bounds.x1, 10000) && v.bounds.y1 === 3000, 'bounds', v.bounds);
+  ok(clipPolyX([[0, 0], [10, 0], [10, 10], [0, 10]], 2, 5).every((q) => q[0] >= 2 && q[0] <= 5), 'polygon clip');
+}
+console.log('section-jog (with view): ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

@@ -434,6 +434,79 @@ export async function runOrs4SheetTests({ ok, section, M }) {
     const got = flat(part);
     ok(got.r.results.get(seam.id).status === 'ok' && got.r.stats.bodies === 1 && near(got.r.stats.bbox.max[2], 54, 1e-4), `a base flange leg and a later wall: the leg runs to z 54 ${got.r.stats.bbox.max[2]}`);
   });
+
+  section('MW.628: tongues and collars');
+  const BA90_20 = 1.3823007675795091;   // 90°, r 0, t 2:   (π/2)(0 + 0.88)
+  const topFace = (r, axis) => { const f = r.faces.filter((x) => x.type === 'plane' && x.n[axis] > 0.99).sort((a, b) => b.area - a.area)[0]; return { name: f.name, at: f.at }; };
+  /** A 60 × 50 plate, 2 thick; an opening 20..40 × 19..31 cut; a tongue 10 wide hinged at x 20, bent up 22 tall (a sharp bend). */
+  const tongue = () => {
+    const part = P.newPart('Tongue');
+    let sk = sketchOn(part, (s) => S.addRect(s, [0, 0], [60, 50])); P.addFeature(part, 'extrude', { sketch: sk.id, depth: 2 });
+    sk = sketchOn(part, (s) => S.addRect(s, [20, 19], [40, 31])); P.addFeature(part, 'extrude', { sketch: sk.id, op: 'cut', end: 'mid', depth: 10 });
+    sk = sketchOn(part, (s) => loop(s, [[0, 0], [20, 0], [20, 22], [18, 22], [18, 2], [0, 2]].map(([x, z]) => [x, -z])), { kind: 'fixed', o: [0, 20, 0], n: [0, 1, 0] });
+    P.addFeature(part, 'extrude', { sketch: sk.id, depth: 10 });
+    return part;
+  };
+  /** A disc of radius 30, 2 thick, with a round collar: bend axis circle at radius 14, inside bend radius 2, wall faces at radius 12 (A) and 10 (B),
+   *  the rim 6 above the top face. step > 0 makes the wall thicker than the sheet on its far face. */
+  const collar = (step = 0) => {
+    const part = P.newPart('Collar');
+    const sk = sketchOn(part, (s) => {
+      S.addLine(s, [0, -5], [0, 35], { construction: true });
+      const l1 = S.addLine(s, [30, 2], [14, 2]), a1 = S.addArc(s, [14, 4], [12, 4], l1.p2), l2 = S.addLine(s, a1.s, [12, 8]), l3 = S.addLine(s, l2.p2, [10 - step, 8]);
+      let l4 = S.addLine(s, l3.p2, [10 - step, 4]);
+      if (step > 0) l4 = S.addLine(s, l4.p2, [10, 4]);
+      const a2 = S.addArc(s, [14, 4], l4.p2, [14, 0]), l5 = S.addLine(s, a2.e, [30, 0]); S.addLine(s, l5.p2, l1.p1);
+    });
+    P.addFeature(part, 'revolve', { sketch: sk.id, angle: 360 });
+    return part;
+  };
+  test('tongue', () => {
+    const part = tongue(); let r = build(part);
+    const cv = P.addFeature(part, 'sheetconvert', { face: topFace(r, 2), r: 0, k: 0.44 });
+    const got = flat(part), info = got.r.results.get(cv.id).info.sheet;
+    ok(info.tongues === 1 && info.bends === 1 && info.collars === 0 && !got.fl.notes.some((n) => /over each other/.test(n)), `Convert reads one tongue: ${JSON.stringify(info)}`);
+    // hand-worked: the plate 3000 less the opening 20 × 12 = 240 and the hinge wall's footprint 2 × 10 = 20, plus the tongue lying back: bend strip 10 × BA and a leg 10 × 20
+    ok(near(W(got.fl), 60) && near(H(got.fl), 50) && near(got.fl.area, 3000 - 260 + 10 * (BA90_20 + 20), 1e-6), `the tongue lies back in its opening: area ${got.fl.area} (${3000 - 260 + 10 * (BA90_20 + 20)})`);
+    const b = got.fl.bends[0];
+    ok(got.fl.bends.length === 1 && near(b.a[0], 18 + BA90_20 / 2, 1e-6) && near(Math.min(b.a[1], b.b[1]), 20) && near(Math.max(b.a[1], b.b[1]), 30), 'one bend line across the tongue, in the middle of its strip');
+    ok(near(Math.max(...got.fl.segs.filter((s) => s.type === 'line').flatMap((s) => [s.a[0], s.b[0]]).filter((x) => x < 40)), 18 + BA90_20 + 20, 1e-6), 'the tip of the tongue reaches 18 + bend allowance + 20 inside the opening (which ends at 40)');
+    const dxf = EX.dxfFlat(got.fl);
+    ok(dxf.counts.bend === 1 && dxf.counts.line >= 12, `DXF: the three-side cut on the outline layer and the bend line on its own (${JSON.stringify(dxf.counts)})`);
+    ok(P.fileVersion(part) === 7 && !('tongues' in cv), 'the part file does not change: Convert saves nothing new (still file version 7)');
+    // a plain edge flange on the plate is not a tongue
+    const pl = plate(); const c2 = P.addFeature(pl.part, 'sheetflange', { edge: pl.edge(2), angle: 90, length: 20 }); build(pl.part);
+    const sol = P.newPart('L'); const sk = sketchOn(sol, (s) => loop(s, [[0, 0], [40, 0], [40, 2], [2, 2], [2, 30], [0, 30]])); P.addFeature(sol, 'extrude', { sketch: sk.id, depth: 50 });
+    const rl = build(sol); const cl = P.addFeature(sol, 'sheetconvert', { face: topFace(rl, 1), r: 2, k: 0.44 });
+    ok(build(sol).results.get(cl.id).info.sheet.tongues === 0 && c2, 'a bent leg at the edge of the sheet is not a tongue');
+  });
+  test('collar', () => {
+    const part = collar(); const r = build(part);
+    const cv = P.addFeature(part, 'sheetconvert', { face: topFace(r, 1), r: 2, k: 0.44 });
+    const got = flat(part), info = got.r.results.get(cv.id).info.sheet;
+    // hand-worked: the bend starts at radius 14; BA = (π/2)(2 + 0.44 × 2) = 4.5238934; the straight wall is 8 − 4 = 4 tall; the hole is 14 − 4.5238934 − 4 = 5.4761066 in radius
+    const rHole = 14 - BA90_22 - 4;
+    ok(info.collars === 1 && info.tongues === 0 && info.bends === 0 && near(info.holes[0], 2 * rHole, 1e-3), `Convert reads one collar, pre-pierced hole ${info.holes} (${(2 * rHole).toFixed(4)}) mm`);
+    const hole = got.fl.segs.filter((s) => s.type === 'circle' && s.r < 29)[0];
+    ok(hole && near(hole.r, rHole, 1e-3) && near(got.fl.area, PI * (900 - rHole * rHole), 2e-4 * 2800), `the flat shows that hole (radius ${hole?.r}), smaller than the 20 mm bore; area ${got.fl.area}`);
+    ok(got.fl.bends.length === 1 && got.fl.bends[0].arc && near(got.fl.bends[0].arc.r, 14 - BA90_22 / 2, 1e-3), 'the bend line is a circle in the middle of the collar bend');
+    const dxf = EX.dxfFlat(got.fl);
+    ok(dxf.counts.circle === 2 && dxf.counts.bend === 1, `DXF: outline circle, pre-pierced hole, and the bend circle on its own layer (${JSON.stringify(dxf.counts)})`);
+    // a thicker wall: refused, with why
+    const bad = collar(0.5); const rb = build(bad); const cb = P.addFeature(bad, 'sheetconvert', { face: topFace(rb, 1), r: 2, k: 0.44 });
+    const m = build(bad).results.get(cb.id);
+    ok(m.status === 'error' && /collar/.test(m.message) && /2\.5 mm/.test(m.message) && /2 mm thick/.test(m.message), `an uneven wall is refused in words: "${m.message}"`);
+    // a collar with a sharp corner: refused, with what to do
+    const sh = P.newPart('Sharp'); const ss = sketchOn(sh, (s) => { S.addLine(s, [0, -5], [0, 35], { construction: true }); loop(s, [[30, 0], [30, 2], [12, 2], [12, 8], [10, 8], [10, 0]]); });
+    P.addFeature(sh, 'revolve', { sketch: ss.id, angle: 360 });
+    const rs = build(sh); const cs = P.addFeature(sh, 'sheetconvert', { face: topFace(rs, 1), r: 2, k: 0.44 });
+    const ms = build(sh).results.get(cs.id);
+    ok(ms.status === 'error' && /sharp corner/.test(ms.message), `a sharp-cornered collar is refused: "${ms.message}"`);
+    // a plain hole is still just a hole
+    const ph = plate(100, 60, 2, 2); const hs2 = sketchOn(ph.part, (s) => S.addCircle(s, [50, 30], 6)); P.addFeature(ph.part, 'extrude', { sketch: hs2.id, op: 'cut', end: 'mid', depth: 10 });
+    const rp = build(ph.part); const cp = P.addFeature(ph.part, 'sheetconvert', { face: topFace(rp, 2), r: 2, k: 0.44 });
+    ok(build(ph.part).results.get(cp.id).info.sheet.collars === 0, 'a plain round hole is not a collar');
+  });
   K.clearCheckpoints();
 }
 

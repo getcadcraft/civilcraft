@@ -48,7 +48,8 @@ for (const f of files) {
   try { list = await plansOf(f); } catch (e) { console.log('(skipped ' + path.basename(f) + ': ' + e.message + ')'); continue; }
   for (const { level, polys } of list) {
     if (!polys.length) continue;
-    const t0 = performance.now(); const a = OLD.planLoops(polys); const t1 = performance.now(); const b = NEW.planLoops(polys); const t2 = performance.now();
+    const t0 = performance.now(); const a = OLD.planLoops(polys); const t1 = performance.now(); const b = NEW.planLoops(polys, { near: false });   // FX.1107: the weld of near corners is a change on purpose (near-touch-1107-test.mjs); this test proves the box grid alone
+    const t2 = performance.now();
     ok(same(a, b), path.basename(f) + ' ' + level + ': the same loops (' + polys.length + ' outlines, ' + (a.rooms?.length || 0) + ' rooms)');
     plans++;
     if (/walls-3500/.test(f)) timed = timed || { level, outlines: polys.length, old: Math.round(t1 - t0), now: Math.round(t2 - t1) };
@@ -66,7 +67,7 @@ for (let k = 0; k < 120; k++) {
   }
   const lines = rnd() < 0.3 ? [[[0, 0], [5000, 5000]], [[2500, 0], [2500, 9000]]] : [];
   // FX.610: the old rounded-key nodes lost joins where a slanted bar's corner fell on a rounding tie; the new loops may then hold MORE (never less)
-  const A = OLD.planLoops(polys, { lines }), B = NEW.planLoops(polys, { lines }), sumA = (L) => L.rooms.reduce((x, r) => x + r.area, 0);
+  const A = OLD.planLoops(polys, { lines }), B = NEW.planLoops(polys, { lines, near: false }), sumA = (L) => L.rooms.reduce((x, r) => x + r.area, 0);
   ok(same(A, B) || (B.rooms.length >= A.rooms.length && B.outlines.length >= A.outlines.length && sumA(B) >= sumA(A) - 1e-6), 'random plan ' + k + ' (' + n + ' bars' + (lines.length ? ', 2 lines' : '') + ')');
 }
 if (timed) console.log(`walls-3500 ${timed.level}: ${timed.outlines} wall outlines, planLoops before ${timed.old} ms, now ${timed.now} ms`);

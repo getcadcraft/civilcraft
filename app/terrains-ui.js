@@ -25,7 +25,8 @@
 import { t } from './i18n.js';
 import { useOf, TERRAIN_USES } from './terrains.js';   // 0.13 FX.845
 import { fixed, unitOf, areaText, volumeText } from './units.js';
-import { nearestOnFeature } from './featureline.js';
+import { nearestOnFeature, FEATURE_DEFAULTS } from './featureline.js';
+import { extractBoundary as outerBoundary } from './surface-edit.js';   // 0.15 FX.1072: Extract boundary / Remove boundary on a terrain
 import { terrainContourItems, terrainLandXml, terrainVolume, terrainDxf } from './terrain-own.js';
 import { cleanMatch } from './terrain-filters.js';   // 0.13 FX.778: the filter 'object is ...' a made terrain keeps   // 0.12 CV.10: a terrain on its own
 import { createFilters } from './terrain-filters-ui.js';   // 0.12 CV.6: tags and filters
@@ -132,6 +133,24 @@ export function createTerrains(ctx) {
       ctx.say(t('tn.points.added', { n, terrain: tn.name }));
     },
     'clear-points': (tn) => { edit(tn.id, t('tn.undo.points'), (x) => { x.points = []; }); ctx.say(t('tn.points.cleared', { terrain: tn.name })); },
+    'boundary-remove': (tn) => {   // 0.15 FX.1072: the terrain ends on its own limits again; the line stays in the drawing
+      const b = tn.boundary && feat(tn.boundary);
+      if (!tn.boundary) { ctx.say(t('sb.rm.none.terrain', { terrain: tn.name })); notice(t('sb.rm.none.terrain', { terrain: tn.name }), tn.id); return; }
+      edit(tn.id, t('sb.undo.rm'), (x) => { x.boundary = null; });
+      const w = t('sb.rm.done.terrain', { terrain: tn.name, name: b?.name || tn.boundary }); ctx.say(w); notice(w, tn.id, 'ok');
+    },
+    'boundary-extract': (tn) => {   // 0.15 FX.1072: only for a terrain with no boundary: its outer triangle edge becomes a closed feature line that is the boundary
+      if (tn.boundary) { const w = t('sb.ex.has.terrain', { terrain: tn.name }); ctx.say(w); notice(w, tn.id); return; }
+      const S = P().terrainBuilt(tn).surface, r = S ? outerBoundary(S) : { boundary: null };
+      if (!r.boundary) { const w = t(r.why === 'touches' ? 'sb.ex.touches' : 'tn.err.nosurface', { name: tn.name }); ctx.say(w); notice(w, tn.id); return; }
+      const fid = P().nextId('f');
+      P().change(t('sb.undo.ex'), (st) => {
+        const x = (st.terrains || []).find((q) => q.id === tn.id); if (!x) return;
+        (st.features ||= []).push({ id: fid, name: t('sb.ex.line', { terrain: tn.name }), pts: r.boundary.map((p) => ({ x: p.x, y: p.y, z: S.elevationAt(p.x, p.y, 1e-6) ?? 0 })), closed: true, use: 'off', daylight: false, cut: FEATURE_DEFAULTS(ctx.units()).cut, fill: FEATURE_DEFAULTS(ctx.units()).fill });
+        x.boundary = fid; x.holes = (x.holes || []).filter((h) => h !== fid);
+      });
+      const w = t('sb.ex.done.terrain', { terrain: tn.name, n: r.boundary.length }) + (r.holes ? ' ' + t('sb.ex.holes', { n: r.holes }) : '') + (r.pieces > 1 ? ' ' + t('sb.ex.cut', { n: r.pieces - 1 }) : ''); ctx.say(w); notice(w, tn.id, 'ok');
+    },
     'boundary-sel': (tn) => { const f = selFeature(); if (!f) { ctx.say(t('tn.need.line')); return; } if (!needClosed(f)) return; addLines(tn.id, [f.id], 'boundary'); ctx.say(t('tn.boundary.set', { name: f.name, terrain: tn.name })); },
     'hole-sel': (tn) => { const f = selFeature(); if (!f) { ctx.say(t('tn.need.line')); return; } if (!needClosed(f)) return; if (tn.boundary === f.id) { ctx.say(t('tn.err.both')); return; } addLines(tn.id, [f.id], 'holes'); ctx.say(t('tn.hole.set', { name: f.name, terrain: tn.name })); },
     draw: (tn) => {
@@ -230,6 +249,8 @@ export function createTerrains(ctx) {
       '-',
       it('boundary-sel', 'bi-bounding-box', t('tn.m.boundary'), f ? null : t('tn.need.line')),
       it('hole-sel', 'bi-record-circle', t('tn.m.hole'), f ? null : t('tn.need.line')),
+      it('boundary-remove', 'bi-dash-square-dotted', t('sb.cmd.rm'), tn.boundary ? null : t('sb.rm.none.terrain', { terrain: tn.name })),   // 0.15 FX.1072
+      it('boundary-extract', 'bi-bounding-box', t('sb.cmd.ex'), tn.boundary ? t('sb.ex.has.terrain', { terrain: tn.name }) : null),
       '-',
       it('up', 'bi-arrow-up', t('tn.m.up'), i > 0 ? null : t('tn.m.first')), it('down', 'bi-arrow-down', t('tn.m.down'), i < n - 1 ? null : t('tn.m.last')),
       it('zoom', 'bi-zoom-in', t('tn.m.zoom')), it('template', 'bi-layers-half', t('tn.m.template')),

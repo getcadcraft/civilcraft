@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-joint-en.mjs — DetailCraft's EN 1993-1-8 connection check in the real app (0.13 FX.745, lane plant-joints).
  *

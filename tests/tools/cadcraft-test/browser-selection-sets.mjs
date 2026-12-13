@@ -123,6 +123,30 @@ try {
   await page.keyboard.press('Control+z'); await wait(400);
   ok((await row()) === '3 objects', 'undo: 3 again', await row());
 
+  console.log('\n== 3b. Add to set, Remove from set, drop on a set (MW.379)');
+  await page.click('[data-selset="A"] [data-selset-pick]'); await wait();
+  await page.evaluate((ids) => window.cadcraft.host.setSelection(new Set([ids.line2, ids.big2])), ids);
+  const undoLen = await page.evaluate(() => window.cadcraft.doc.undoDepth ?? null);
+  await page.click('[data-selset-do="addto"]'); await wait();
+  ok((await row()) === '5 objects', 'two objects selected, Add to set: the count goes up by two without saving again', await row());
+  await page.keyboard.press('Control+z'); await wait(400);
+  ok((await row()) === '3 objects', 'one undo step takes both back out', await row());
+  await page.click('[data-selset="A"] [data-selset-pick]').catch(() => {}); await wait();
+  await page.evaluate((ids) => window.cadcraft.host.setSelection(new Set([ids.line2, ids.big2])), ids);
+  await page.click('[data-selset-do="addto"]'); await wait();
+  await page.evaluate((ids) => window.cadcraft.host.setSelection(new Set([ids.line2])), ids);
+  await page.click('[data-selset-do="removefrom"]'); await wait();
+  ok((await row()) === '4 objects', 'Remove from set takes the selected line out again: 4', await row());
+  await page.keyboard.press('Control+z'); await wait(300); await page.keyboard.press('Control+z'); await wait(400);
+  ok((await row()) === '3 objects', 'back to 3 with two undos', await row());
+  const layerRow = page.locator('[data-layer-row="MARKS"]');
+  if (await layerRow.count()) {
+    await layerRow.dragTo(page.locator('[data-selset="A"]')); await wait(500);
+    ok((await row()) === '4 objects', 'the MARKS layer row dragged onto set A adds its object that is not in it (big2): 4', await row());
+    await page.keyboard.press('Control+z'); await wait(400);
+    ok((await row()) === '3 objects', 'one undo step for the drop', await row());
+  } else console.log('  note: the Layers panel is not open here; the layer-row drop was not run');
+
   console.log('\n== 4. hide, show, isolate, reveal');
   const three = [ids.big1, ids.line1, ids.text];
   await page.click('[data-selset-do="hide"]'); await wait();

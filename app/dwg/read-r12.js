@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file — parse-failure diagnostics of a file-format reader: technical English that names the format's own fields and limits (0.14 fixup 2026-12-12, flagged for the owner) */
 /**
  * read-r12.js — readR12(bytes) → Model, for the DWG files of AutoCAD R10 / R11 / R12 (version strings AC1006 and AC1009).
  * cc-dwg (Apache-2.0). CLEAN ROOM: the ODA "Open Design Specification for .dwg files" v5.4.1 does not describe these

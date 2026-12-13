@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file — parse-failure diagnostics of a file-format reader: technical English that names the format's own fields and limits (0.14 fixup 2026-12-12, flagged for the owner) */
 /**
  * read-blend.js — Blender .blend, mesh objects (CVT.3). From the published structure of the format (the .blend file is a header,
  * then blocks "code, size, old address, SDNA index, count" + data, and a DNA1 block whose SDNA tables describe every struct, so the

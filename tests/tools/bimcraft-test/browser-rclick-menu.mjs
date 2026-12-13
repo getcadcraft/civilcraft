@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-rclick-menu.mjs — 0.13 FX.767: BimCraft's right-click menu on the model, in the real page, /lab, headless.
  * A wall is drawn; a right-click on it in the plan opens the shell's menu with Move ... Pin and Split (a wall); Move starts the move

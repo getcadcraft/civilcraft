@@ -376,7 +376,9 @@
     var settled = false;
     var giveUp = root.setTimeout(function () { if (settled) return; settled = true; pending = false; release(); }, WAIT);
     readKept(ch).then(function (s) {
-      if (settled) return; settled = true; root.clearTimeout(giveUp);
+      // 0.14.1: a read slower than WAIT (a busy desktop window at start) was dropped and the page stayed English on every start. Late: show it now (one reload while untouched, else in place).
+      if (settled) { if (hasAny(s)) show(loc, ch, s); return; }
+      settled = true; root.clearTimeout(giveUp);
       if (hasAny(s)) { revalidate(ch); show(loc, ch, s); return; }
       lsDel(MARK); pending = false; release(); ensure(loc);       // the marker was stale: fetch again
     }, function () { if (settled) return; settled = true; root.clearTimeout(giveUp); lsDel(MARK); pending = false; release(); ensure(loc); });

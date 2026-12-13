@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-pattern-skip.mjs — MW.5 on the page as it ships (https://getcadcraft.com/lab/partcraft, headless Chromium): skip single
  * copies of a linear and a circular pattern. Typed list, the tick boxes, a click on a copy in the 3D view, undo, count shrinking and

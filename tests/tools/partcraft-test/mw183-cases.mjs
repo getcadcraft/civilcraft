@@ -202,4 +202,61 @@ export async function runFrameCases({ ok, section, build, S, P, BD, B, label }) 
     const text = P.toJSON(part), back = P.readPart(text), g = back.features.find((x) => x.id === m.id);
     ok(g.align === 'edgeface' && JSON.parse(text).version >= 21, 'edge onto face saves with a newer version and reads back');
   }
+  // ---- 0.14 MW.555 lane 2: Match size (a Scale body step that follows another body)
+  section(`MW.555 ${label}: Scale body, Match size`);
+  {
+    const { part, A, Bx } = twoBoxes();
+    const r0 = await build(part);
+    const bBox = (r) => boxOf(r, Bx.id);
+    const long = edge(r0, [60, 10, 0], [140, 10, 0]), ref100 = edge(r0, [0, 0, 0], [100, 0, 0]);
+    const m = P.addFeature(part, 'scalebody', { bodies: [Bx.id], match: { a: { edge: B.edgeRef(long) }, b: { edge: B.edgeRef(ref100) }, along: false } });
+    let r = await build(part);
+    // 80 -> 100 is 1.25 in all three directions about B's centre (100, 25, 15): x 50..150, y 25 +- 18.75, z 15 +- 18.75
+    ok(r.results.get(m.id)?.status === 'ok' && near(bBox(r), [50, 6.25, -3.75, 150, 43.75, 33.75], 1e-4), `edge to edge, even: B is 100 long, scaled 1.25 about its centre (${say(r, Bx.id)}) ${why(r)}`);
+    m.match.along = true; r = await build(part);
+    ok(near(bBox(r), [50, 10, 0, 150, 40, 30], 1e-4), `edge to edge, along one direction: only x changes (${say(r, Bx.id)}) ${why(r)}`);
+    const plane = (rr, id, ax, v) => rr.faces.find((x) => x.type === 'plane' && x.name.startsWith(id) && Math.abs(Math.abs(x.n[ax]) - 1) < 1e-9 && Math.abs(x.at[ax] - v) < 1e-6);
+    m.fixed = B.faceRef(plane(r0, Bx.id, 2, 0)); m.match.along = false; r = await build(part);
+    ok(r.results.get(m.id)?.status === 'ok' && near(bBox(r), [50, 6.25, 0, 150, 43.75, 37.5], 1e-4), `a fixed face (z 0) stays: z 0..37.5 (${say(r, Bx.id)}) ${why(r)}`);
+    delete m.fixed;
+    // the distance between two parallel faces: B's x faces 80 apart, A's 100 apart, along x
+    m.match = { a: { faces: [B.faceRef(plane(r0, Bx.id, 0, 60)), B.faceRef(plane(r0, Bx.id, 0, 140))] }, b: { faces: [B.faceRef(plane(r0, A.id, 0, 0)), B.faceRef(plane(r0, A.id, 0, 100))] }, along: true };
+    r = await build(part);
+    ok(r.results.get(m.id)?.status === 'ok' && near(bBox(r), [50, 10, 0, 150, 40, 30], 1e-4), `distance between faces along x: only that size changes (${say(r, Bx.id)}) ${why(r)}`);
+    // the refusals
+    m.match = { a: { edge: B.edgeRef(long) }, b: { edge: B.edgeRef(edge(r0, [60, 10, 0], [60, 40, 0])) }, along: false };
+    r = await build(part);
+    ok(r.results.get(m.id)?.status === 'error' && /depend/.test(msg(r, m)), `a size on the same body is refused: "${msg(r, m)}"`);
+    m.match = { a: { edge: B.edgeRef(long) }, b: { faces: [B.faceRef(plane(r0, A.id, 0, 0)), B.faceRef(plane(r0, A.id, 0, 100))] }, along: false };
+    r = await build(part);
+    ok(r.results.get(m.id)?.status === 'error' && /kind/.test(msg(r, m)), `an edge matched to a distance is refused: "${msg(r, m)}"`);
+    m.match = { a: null, b: null, along: false };
+    r = await build(part);
+    ok(r.results.get(m.id)?.status === 'error', `no sizes picked is refused: "${msg(r, m)}"`);
+    // file: version 21, reads back the same, tampering is refused
+    m.match = { a: { edge: B.edgeRef(long) }, b: { edge: B.edgeRef(ref100) }, along: true };
+    const text = P.toJSON(part), back = P.readPart(text), g = back.features.find((x) => x.id === m.id);
+    ok(JSON.parse(text).version >= 21 && JSON.stringify(g.match) === JSON.stringify(m.match), 'Match size saves with the newer version and reads back');
+    ok(P.toJSON(P.readPart(P.toJSON(back))) === P.toJSON(back), 'and saves the same text again');
+    const q = JSON.parse(text); q.features.find((x) => x.id === m.id).match.a = { faces: [1] };
+    let e = null; try { P.readPart(JSON.stringify(q)); } catch (x) { e = x; }
+    ok(!!e, `a tampered match is refused: ${e?.message || 'it opened'}`);
+  }
+  {
+    // a diameter: a 20 pin (r 10) matched to a 25 hole (r 12.5) in another body; only Even is allowed; follows the hole
+    const part = P.newPart('Pin');
+    const pin = ext(part, (sk) => S.addCircle(sk, [0, 0], 10), 20);
+    const hole = ext(part, (sk) => S.addCircle(sk, [60, 0], 12.5), 20, { op: 'new' });
+    const r0 = await build(part);
+    const rnd = (rr, id) => rr.faces.find((x) => x.type === 'cylinder' && x.name.startsWith(id));
+    const m = P.addFeature(part, 'scalebody', { bodies: [pin.f.id], match: { a: { face: B.faceRef(rnd(r0, pin.f.id)) }, b: { face: B.faceRef(rnd(r0, hole.f.id)) }, along: false } });
+    let r = await build(part);
+    const w = (rr) => { const b = boxOf(rr, pin.f.id); return b[3] - b[0]; };
+    ok(r.results.get(m.id)?.status === 'ok' && Math.abs(w(r) - 25) < 1e-4, `the pin reads 25 across (${say(r, pin.f.id)}) ${why(r)}`);
+    hole.sk.sketch.entities.find((x) => x.type === 'circle').r = 15;
+    r = await build(part);
+    ok(Math.abs(w(r) - 30) < 1e-4, `the hole made 30: the pin follows to 30 (${say(r, pin.f.id)}) ${why(r)}`);
+    m.match.along = true; r = await build(part);
+    ok(r.results.get(m.id)?.status === 'error' && /ellipse/.test(msg(r, m)), `a diameter along one direction is refused: "${msg(r, m)}"`);
+  }
 }

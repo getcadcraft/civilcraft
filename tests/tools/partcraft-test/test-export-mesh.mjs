@@ -119,5 +119,32 @@ ok(M.partScene({ name: 'x\nv 1 1 1' }, mesh).objects[0].color === F.resolveAppea
   for (const k of ['obj', 'glb', 'ply']) { const x = await A.exportBytes({ mesh }, k, 'Block', part); ok(x.ext === k && x.bytes.length > 100 && A.EXPORT_KINDS[k], 'assistants: ' + k); }
 }
 
+// ---- 0.14 MW.319: 3MF keeps the colors there are (one gathering: threeMfObjects)
+{
+  const X = await import(DEV + '/export.js'), AD = await import(DEV + '/asm-drawing.js');
+  const model = (b) => { const z = readZip(b); return z['3D/3dmodel.model']; };
+  const count = (s, re) => (s.match(re) || []).length;
+  const b1 = boxMesh(10, 10, 10);
+  const two = { positions: Float32Array.from([...b1.positions, ...b1.positions.map((v, i) => v + (i % 3 === 0 ? 20 : 0))]), indices: Uint32Array.from([...b1.indices, ...b1.indices.map((v) => v + 8)]), triFace: Int32Array.from([...Array(12).fill(0), ...Array(12).fill(1)]) };
+  const regen = { faceBody: ['f1', 'f2'] }, plain = { name: 'Two', features: [] }, tint = { name: 'Two', features: [], studies: { render: { finish: 'paint-gloss', color: '#ff8000' } } };
+  ok(M.threeMfObjects(plain, regen, two, 'Two') === null, 'no chosen color: no objects (the file stays as before)');
+  const same = X.threeMf(two, 'Two'), again = X.threeMf(two, 'Two', { objects: M.threeMfObjects(plain, regen, two, 'Two') });
+  ok(same.length === again.length && same.every((b, i) => b === again[i]), 'no color: byte for byte the old file');
+  const objs = M.threeMfObjects(tint, regen, two, 'Two');
+  ok(objs.length === 2 && objs.every((o) => o.color === '#ff8000' && o.indices.length === 36 && o.positions.length === 24), 'a tinted two-body part: two objects, each its own points, the finish color');
+  const m = model(X.threeMf(two, 'Two', { objects: objs }));
+  ok(count(m, /<object /g) === 2 && count(m, /<base /g) === 1 && count(m, /pid="1" pindex="0"/g) === 2 && count(m, /<triangle /g) === 24, '3MF read back: two objects, one base, 24 triangles');
+  ok(M.threeMfObjects(tint, regen, { ...two, triFace: Int32Array.from(Array(24).fill(0)) }, 'Two').length === 1, 'one body: one object');
+  const sq = boxMesh(5, 5, 5), I4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  const parts = new Map([['a', { name: 'A', mesh: sq, color: '#ff0000' }], ['b', { name: 'B<&>', mesh: sq, color: '#00ff00' }], ['c', { name: 'C', mesh: sq, color: '#0000ff' }]]);
+  const am = model(AD.assembly3mf('Asm', parts, ['a', 'b', 'c', 'a'].map((pid) => ({ pid, matrix: I4 }))));
+  ok(count(am, /<object /g) === 3 && count(am, /<base /g) === 3 && count(am, /<item /g) === 4 && am.includes('name="B&lt;&amp;&gt;"'), 'assembly: three colored named objects, one base each, four placements');
+  const pm = new Map([['a', { name: 'A', mesh: sq }]]), items = [{ pid: 'a', matrix: I4 }];
+  const old = model(AD.assembly3mf('Asm', pm, items));
+  ok(!old.includes('basematerials') && !old.includes('pid='), 'assembly without colors: no materials');
+  const own = model(AD.assembly3mf('Asm', pm, [{ pid: 'a', matrix: I4 }, { pid: 'a', matrix: I4, color: '#123456' }]));
+  ok(count(own, /<object /g) === 2 && count(own, /<base /g) === 1, 'a copy with its own color is an object of its own');
+}
+
 console.log(`test-export-mesh: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

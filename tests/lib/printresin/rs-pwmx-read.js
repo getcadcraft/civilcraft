@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file — parse-failure diagnostics of a file-format reader: technical English that names the format's own fields and limits (0.14 fixup 2026-12-12, flagged for the owner) */
 /**
  * rs-pwmx-read.js — the Anycubic Photon Workshop reader (roadmap CVT.3): .pwmx and the family that shares its container (.pwms .pwma .pw0 .pwx ...) and .pws (bit planes),
  * file versions 1, 515, 516, 517, 518. Our own code, the writer (rs-pwmx.js) run backwards, from docs/resin-formats/anycubic-pwmx-SPEC.md and the bytes of a real file (a .pwmx

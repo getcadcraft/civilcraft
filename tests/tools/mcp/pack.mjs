@@ -189,6 +189,7 @@ Keep folders out of \`--root\` when that matters.
     cadcraft convert plan.dwg plan.dxf --version 2018
     cadcraft convert *.dwg out --to dxf
     cadcraft plot plan.dwg plan.pdf --all
+    cadcraft plot house.ifc sheets.pdf --all-levels --skip-empty --prefix A- --start 101
     cadcraft check *.dwg --rules rules.json
     cadcraft convert site.civilcraft.json site.xml
     cadcraft convert bracket.partcraft.json bracket.stl

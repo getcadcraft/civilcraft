@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file — parse-failure diagnostics of a file-format reader: technical English that names the format's own fields and limits (0.14 fixup 2026-12-12, flagged for the owner) */
 /**
  * read-off.js — Object File Format .off (Geomview / Princeton Shape Benchmark; CVT.3). Text, line by line: "OFF" (optionally with
  * the prefixes ST texture, C colour, N normal, 4 four-dimensional, n of dimension n), the counts "nVertices nFaces nEdges" (on the

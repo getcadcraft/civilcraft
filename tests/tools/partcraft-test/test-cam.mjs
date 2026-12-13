@@ -35,6 +35,8 @@ export async function runCamTests({ ok, section, near, oc = null, skip = (m) => 
   const P = await import(DEV + 'part.js');
   const F = await import(path.join(HERE, 'fixtures.mjs'));
   if (process.argv.includes('--tabs-only')) { await tabTests({ ok, section, near }, { O, T, C, CP, CS, S }); return; }   // 0.14 MW.472: the tab / ramp / finish checks alone, no solid kernel
+  await sidesTests({ ok, section, near }, { O, C, CP, CS, PO });   // 0.14 MW.476: a part cut from both sides (no solid kernel)
+  if (process.argv.includes('--sides-only')) return;
   await openTests({ ok, section, near }, { O, C, CP, CS, S });   // 0.14 MW.308: open lines, the steady ramp, a side for each outline (no solid kernel)
   if (process.argv.includes('--open-only')) return;
   if (!oc) {
@@ -520,6 +522,7 @@ export async function runCamTests({ ok, section, near, oc = null, skip = (m) => 
   await (await import('./test-cam-multiaxis.mjs')).runCamMultiaxisTests({ ok, section, near });
   // tool libraries and the stock-versus-model colour
   await (await import('./test-cam-library.mjs')).runCamLibraryTests({ ok, section, near });
+  await (await import('./test-cam-machines.mjs')).runCamMachineTests({ ok, section, near });   // 0.14 MW.372
   // second reader: gcode-toolpath (cncjs) on the GRBL text
   {
     const require = createRequire(path.join(HERE, 'package.json'));
@@ -973,4 +976,121 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   await runCamTests({ ok, section, near, keep: process.argv.includes('--keep') });
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
+}
+
+/** A closed box mesh [x0..x1] × [y0..y1] × [z0..z1], triangles facing out → {positions, indices} */
+function boxMesh(x0, y0, z0, x1, y1, z1) {
+  const v = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
+  const q = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [3, 0, 4, 7]];
+  const indices = []; for (const f of q) indices.push(f[0], f[1], f[2], f[0], f[2], f[3]);
+  return { positions: new Float32Array(v.flat()), indices: new Uint32Array(indices) };
+}
+
+async function sidesTests({ ok, section, near }, { C, CP, CS, PO }) {
+  section('CAM: a part cut from both sides (0.14 MW.476, lane 1)');
+  // a slab 80 x 50 x 20 (z 0..20) with a step 40 x 30 x 8 on top (z 20..28): an uneven part, world +Z up
+  const a = boxMesh(0, 0, 0, 80, 50, 20), b = boxMesh(20, 10, 20, 60, 40, 28);
+  const positions = new Float32Array([...a.positions, ...b.positions]);
+  const indices = new Uint32Array([...a.indices, ...[...b.indices].map((i) => i + 8)]);
+  const regen = { mesh: { positions, indices, triFace: new Array(indices.length / 3).fill(0) }, stats: { bbox: { min: [0, 0, 0], max: [80, 50, 28] }, volume: 1 }, faces: [], edges: [], sketches: [] };
+  const mk = (sides) => {
+    const st = C.newStudy();
+    st.setup.axis = '+z'; st.setup.stock = { ...st.setup.stock, mode: 'fixed', kind: 'box', size: [100, 70, 32], top: 2 };
+    if (sides) st.setup.sides = sides;
+    return st;
+  };
+  const one = mk(null), two = mk({ about: 'x', split: null, overlap: 0.5 });
+  const mA = C.machineModel(regen, two.setup), mB = C.machineModel(regen, two.setup, null, 'b');
+  const m1 = C.machineModel(regen, one.setup);
+  ok(mA.side === 'a' && mB.side === 'b' && mA.stock.min.every((v, k) => near(v, mB.stock.min[k], 1e-9)) && mA.stock.max.every((v, k) => near(v, mB.stock.max[k], 1e-9)), 'side B keeps the same stock box and the same work origin corner');
+  ok(JSON.stringify(mA.box) === JSON.stringify(m1.box) && near(mA.heightAt(40, 25 + 10), m1.heightAt(40, 35), 1e-9), 'with Two sides on, side A is the same frame as one side');
+  // top of the part in A is at the bottom in B: z' = 2 zm - z; y' = 2 ym - y
+  const zm = (mA.stock.min[2] + mA.stock.max[2]) / 2, ym = (mA.stock.min[1] + mA.stock.max[1]) / 2;
+  ok(near(mA.top, mA.box.max[2], 1e-9) && near(mB.bottom, 2 * zm - mA.top, 1e-9) && near(mB.top, 2 * zm - mA.bottom, 1e-9), 'a point on top of the part in A is at the bottom in B (turned about the mid height)');
+  const ya = mA.box.min[1] + 25;   // a point across the turn: A's y → 2 ym − y in B
+  ok(near(mB.heightAt(50, 2 * ym - ya), 2 * zm - mA.bottom, 1e-6) && near(mB.heightAt(40, 2 * ym - (mA.box.min[1] + 25)), 2 * zm - mA.bottom, 1e-6), 'turned part: the flat underside is the top seen from B');
+  const mAy = mB.toM([10, 10, 5]), mAx = mA.toM([10, 10, 5]);
+  ok(near(mAy[0], mAx[0]) && near(mAy[1], 2 * ym - mAx[1], 1e-9) && near(mAy[2], 2 * zm - mAx[2], 1e-9), 'toM for B = A point turned about X');
+  const back = mB.toWorld(mAy);
+  ok(back.every((v, k) => near(v, [10, 10, 5][k], 1e-6)), 'toWorld undoes the turn');
+  const twoY = mk({ about: 'y', split: null, overlap: 0.5 });
+  const mBy = C.machineModel(regen, twoY.setup, null, 'b'), p0 = C.machineModel(regen, twoY.setup).toM([10, 10, 5]), xm = (mBy.stock.min[0] + mBy.stock.max[0]) / 2;
+  ok(near(mBy.toM([10, 10, 5])[0], 2 * xm - p0[0], 1e-9), 'about Y: X is mirrored');
+  // depth: every cutting move of a side stays above the split minus overlap
+  const rough = (side) => C.newOp('rough3d', { id: 'r' + side, tool: 'em6', side, params: { stepdown: 4, stepover: 0.5 } });
+  const fin = (side) => C.newOp('parallel', { id: 'f' + side, tool: 'em6', side, params: {} });
+  two.ops = [rough('a'), fin('a'), rough('b'), fin('b')];
+  const prog = CP.generateProgram(two, regen, { model: mA });
+  ok(prog.paths.every((p) => !p.error), 'two-sided program builds: ' + prog.paths.map((p) => p.error || p.op.id + ' ' + p.moves.length).join(', '));
+  const lim = C.sideLimits(mA, two.setup.sides);
+  const lowest = (p) => Math.min(...CP.segments([p]).filter((s) => s.k !== 'rapid').map((s) => Math.min(s.a[2], s.b[2])));
+  ok(near(lim.split, (mA.top + mA.bottom) / 2, 1e-9), 'split default = the middle of the part height');
+  for (const p of prog.paths) {
+    const fl = p.op.side === 'b' ? lim.floorB : lim.floorA;
+    ok(p.moves.length > 0 && lowest(p) >= fl - 1e-6, `${p.op.id}: no cut deeper than the split plus the overlap (${lowest(p).toFixed(3)} >= ${fl.toFixed(3)})`);
+  }
+  // refusals
+  const bad = mk({ about: 'x', split: null, overlap: 0.5 });
+  bad.ops = [C.newOp('turnrough', { id: 'tr', tool: 'em6', side: 'b' }), C.newOp('rough3d', { id: 'rt', tool: 'em6', side: 'b', orient: { tilt: 30, turn: 0 } })];
+  const pb = CP.generateProgram(bad, regen, { model: mA });
+  ok(pb.paths.length === 2 && pb.paths.every((p) => p.error), 'turning and a tilted tool are refused on side B');
+  // the file
+  const j = JSON.parse(JSON.stringify(two));
+  const back2 = C.readStudy(j);
+  ok(JSON.stringify(back2.setup.sides) === JSON.stringify(two.setup.sides) && back2.ops.filter((o) => o.side === 'b').length === 2, 'file round trip keeps sides and each operation side');
+  const oneJ = JSON.parse(JSON.stringify(one));
+  ok(!('sides' in oneJ.setup) && !C.readStudy(oneJ).ops.some((o) => 'side' in o) && !('sides' in C.readStudy(oneJ).setup), 'one-side study: nothing new written');
+  let err = null; try { C.readStudy({ ...j, setup: { ...j.setup, sides: { about: 'z' } } }); } catch (e) { err = e; }
+  ok(!!err, 'a bad turning axis is refused');
+  // one-side programs are identical with and without the code path: same moves for ops with no side
+  const o1 = mk(null); o1.ops = [rough('a')]; delete o1.ops[0].side;
+  const o2 = mk({ about: 'x', split: 1000, overlap: 0.5 }); o2.ops = [rough('a')]; delete o2.ops[0].side;
+  const g1 = CP.generateProgram(o1, regen, { model: C.machineModel(regen, o1.setup) });
+  ok(g1.paths[0].moves.length > 0 && !g1.paths[0].error, 'one-side job generates as before');
+
+  section('CAM: dowel pins for a two-sided job (0.14 MW.476, lane 2)');
+  const pj = mk({ about: 'x', split: null, overlap: 0.5 });
+  pj.setup.stock = { ...pj.setup.stock, size: [140, 70, 32] };
+  const mP = C.machineModel(regen, pj.setup);   // the stock is 20 mm longer each end, room for the pins
+  const drill = pj.tools.find((x) => x.kind === 'drill');
+  ok(!!drill, 'the starter library has a drill for the pin holes');
+  const prop = C.proposePins(mP, pj.setup.sides);
+  ok(prop.length === 2 && prop.every((q) => near(q[1], ym, 1e-9)) && near(prop[0][0], mP.stock0.min[0] + 10, 1e-9) && near(prop[1][0], mP.stock0.max[0] - 10, 1e-9), 'two pins proposed on the turning line, 10 mm in from the stock ends');
+  ok(prop.every((q) => C.pinTwin(mP, pj.setup.sides, q) === null), 'a pin on the line has no twin');
+  const off = [mP.stock0.min[0] + 8, ym - 30];
+  const tw = C.pinTwin(mP, pj.setup.sides, off);
+  ok(tw && near(tw[0], off[0], 1e-12) && near(tw[1], ym + 30, 1e-9), 'a pin off the line has its twin mirrored across it');
+  ok(prop.every((q) => C.pinProblem(mP, pj.setup.sides, q, 3, 6) === null), 'the proposed pins are allowed (outside the part, inside the stock)');
+  ok(!!C.pinProblem(mP, pj.setup.sides, [40, ym], 3, 6), 'a pin on the part is refused with a reason');
+  ok(!!C.pinProblem(mP, pj.setup.sides, [mP.box.min[0] - 2, ym], 3, 6), 'a pin within the pin and tool radius of the part is refused');
+  ok(!!C.pinProblem(mP, pj.setup.sides, [mP.stock0.max[0] + 3, ym], 3, 6) && !!C.pinProblem(mP, pj.setup.sides, [mP.stock0.min[0] + 2, ym], 3, 6), 'a pin outside the stock, or half out of it, is refused');
+  // the program: the pin holes come first on side A as a drill with a cycle
+  pj.setup.sides.pins = prop.map((q) => q.slice()); pj.setup.sides.pinDepth = 6; pj.ops = [rough('a'), rough('b')];
+  const pp = CP.generateProgram(pj, regen, { model: mP });
+  const ph0 = pp.paths[0], cyc = ph0.moves.find((m) => m.k === 'cycle');
+  ok(ph0.op.id === 'pin-holes' && !ph0.error && cyc && cyc.holes.length === 2 && ph0.op.side === 'a', 'the pin holes are the first operation, on side A: ' + (ph0.error || ''));
+  const bot = mP.stock0.min[2];
+  ok(cyc.holes.every((h) => near(h.z, bot - 6, 1e-9) && near(h.at[1], ym, 1e-9)), 'each pin hole goes through the stock and 6 mm into the board');
+  ok(pp.paths.length === 3 && pp.paths.slice(1).every((x) => !x.error), 'the other operations follow');
+  // the post: side A starts with the pin holes, side B has none
+  const sp = PO.postSides({ ...pp, setup: pj.setup }, { post: 'linuxcnc', name: 'Pins' });
+  ok(sp.length === 2 && /G8[13]|G73/.test(sp[0].text) && !/G8[13]|G73/.test(sp[1].text), 'the pin drilling is in the side A file only');
+  // the pin diameter differs from the drill's: the hole is the drill's, the app says so (the diameter is kept in the file)
+  pj.setup.sides.pinDia = drill.d + 2;
+  const pw = CP.generateProgram(pj, regen, { model: mP }).paths[0];
+  ok(pw.warnings.length > 0, 'a pin diameter that is not the drill\'s gives a warning');
+  pj.setup.sides.pinDia = drill.d;
+  // a pin moved onto the part stops the pin operation with the reason; the rest still builds
+  pj.setup.sides.pins = [[40, ym]];
+  const pe = CP.generateProgram(pj, regen, { model: mP });
+  ok(!!pe.paths[0].error && !pe.paths[1].error, 'a pin on the part: the pin operation reports it');
+  // file
+  pj.setup.sides.pins = prop.map((q) => q.slice()); pj.setup.sides.pinTool = drill.id; pj.setup.sides.pinDia = drill.d;
+  const rb = C.readStudy(JSON.parse(JSON.stringify(pj)));
+  const srt = (v) => JSON.stringify(Object.fromEntries(Object.entries(v).sort()));
+  ok(srt(rb.setup.sides) === srt(pj.setup.sides), 'pins, pin tool, diameter and depth survive the file');
+  const noPins = mk({ about: 'x', split: null, overlap: 0.5 }); noPins.ops = [rough('a')];
+  ok(!CP.generateProgram(noPins, regen, { model: mP }).paths.some((x) => x.op.id === 'pin-holes') && !('pins' in JSON.parse(JSON.stringify(noPins)).setup.sides), 'no pins: no pin operation and nothing written');
+  let e2 = null; try { C.readStudy({ ...JSON.parse(JSON.stringify(pj)), setup: { ...JSON.parse(JSON.stringify(pj)).setup, sides: { about: 'x', pins: [[1]] } } }); } catch (e) { e2 = e; }
+  ok(!!e2, 'a bad pin list is refused');
 }

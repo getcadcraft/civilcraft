@@ -32,7 +32,7 @@ try {
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(String(e.message)));
   const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
-  const kids = sel => page.evaluate(sel => [...(document.querySelector(sel)?.children || [])].map(c => c.dataset.mopts || (c.hasAttribute('data-mtyped-row') ? 'typed' : c.hasAttribute('data-model-layout-group') ? 'layout' : c.classList.contains('bc-ao') ? 'annotations' : c.classList.contains('bc-mb-right') ? 'aids' : c.querySelector('[data-model-level]') ? 'level' : c.querySelector('[data-model-viewkind]') ? 'viewkind' : c.tagName)), sel);
+  const kids = sel => page.evaluate(sel => [...(document.querySelector(sel)?.children || [])].map(c => c.dataset.mopts || (c.hasAttribute('data-mtyped-row') ? 'typed' : c.hasAttribute('data-model-layout-group') ? 'layout' : c.hasAttribute('data-ao-bar') ? 'annotations' : c.hasAttribute('data-sun-bar') ? 'sun' : c.hasAttribute('data-st-bar') ? 'structure' : c.classList.contains('bc-ao') ? 'filter' : c.classList.contains('bc-mb-right') ? 'aids' : c.querySelector('[data-model-level]') ? 'level' : c.querySelector('[data-model-viewkind]') ? 'viewkind' : c.tagName)), sel);
   const stripKids = () => kids('.sc-opt-app'), viewKids = () => kids('.sc-view-app');
   const viewBarShown = () => page.evaluate(() => { const b = document.querySelector('.sc-viewbar'); return !!b && !!b.getClientRects().length && !!b.closest('[data-panel="bim"], .sc-frame')?.querySelector('[data-panel="bim"]'); });
   const barShown = () => page.evaluate(() => !!document.querySelector('[data-panel="bim"] [data-modelbar]')?.getClientRects().length);
@@ -52,7 +52,10 @@ try {
   await shot('1-building-empty');
   ok(!(await barShown()), 'Build › Building: BimCraft\'s own Draw bar is not drawn over the view');
   await page.waitForTimeout(800);
-  ok(JSON.stringify(await viewKids()) === JSON.stringify(['level', 'viewkind', 'layout', 'annotations', 'aids']), 'the view bar under the Building holds the level, the view, Plan / Split / 3D, the annotation filter and the drawing aids (owner: option B): ' + JSON.stringify(await viewKids()));
+  // 2026-12-11: every filter group of the view comes (Annotations only, Sun shadows, Structure), each once, in the order of BimCraft's own bar. With only the first
+  // one taken the bar swapped two of them on every frame (tools/super-test/viewbar-steady.mjs watches that).
+  const VIEW_KIDS = ['level', 'viewkind', 'layout', 'annotations', 'sun', 'structure', 'aids'];
+  ok(JSON.stringify(await viewKids()) === JSON.stringify(VIEW_KIDS), 'the view bar under the Building holds the level, the view, Plan / Split / 3D, the view\'s filter groups and the drawing aids (owner: option B): ' + JSON.stringify(await viewKids()));
   ok(await page.evaluate(() => { const b = document.querySelector('.sc-viewbar'); return b.getBoundingClientRect().height <= 34 && getComputedStyle(b).overflowX === 'auto'; }), 'one line, scrolling sideways when narrow');
   ok(await viewBarShown(), 'the view bar shows at the foot of the Building view');
   ok((await stripKids()).length === 0, 'the options strip holds no tool options while no tool runs');
@@ -67,7 +70,7 @@ try {
   await page.waitForTimeout(1000);
   ok(await page.evaluate(() => document.querySelector('[data-mtool="wall"]')?.getAttribute('aria-pressed') === 'true'), 'the wall tool runs');
   ok(JSON.stringify(await stripKids()) === JSON.stringify(['wall', 'typed']), 'its options and the typed length are in the options strip, alone: ' + JSON.stringify(await stripKids()));
-  ok(JSON.stringify(await viewKids()) === JSON.stringify(['level', 'viewkind', 'layout', 'annotations', 'aids']), 'the view controls stay in the view bar');
+  ok(JSON.stringify(await viewKids()) === JSON.stringify(VIEW_KIDS), 'the view controls stay in the view bar');
   ok((await geo()) === geo0, 'no layout shift when the tool starts (options strip, view bar and plan keep their boxes): ' + geo0 + ' / ' + (await geo()));
   ok(!(await barShown()), 'and nothing is drawn over the view');
   const sizes = await page.evaluate(() => [...document.querySelectorAll(':is(.sc-opt-app, .sc-view-app) select, .sc-opt-app input:not([type="checkbox"])')].filter(e => e.getClientRects().length).map(e => Math.round(e.getBoundingClientRect().height)));

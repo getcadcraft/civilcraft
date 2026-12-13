@@ -33,7 +33,9 @@ export async function runScriptFeatureTests({ ok, section }) {
   section('script feature: source, stamp');
   const pysrc = S.sourceFor('python', PY, { count: 5, on: true, label: 'q' });
   ok(pysrc.includes("__result__ = part(count=5, on=True, label=\"q\")\n") && pysrc.trimEnd().endsWith('cs.show(__m)'), 'python source: part() called with keywords after the text, what it returns is shown');
-  ok(S.sourceFor('craft', 'x = 1', { a: 2, s: 'z' }) === 'a = 2; s = "z"; x = 1', 'craft source: assignments on the first line (line numbers stay)');
+  ok(S.sourceFor('craft', 'x = 1', { a: 2, s: 'z' }) === 'preview = false; a = 2; s = "z"; x = 1', 'craft source: the preview flag and the assignments on the first line (line numbers stay)');
+  ok(S.sourceFor('craft', 'x = 1', { a: 2 }, { preview: true }).startsWith('preview = true; a = 2;') && S.sourceFor('lua', 'x', { preview: 3 }) === 'x'.replace('x', 'preview = 3; x'), 'preview flag true on a preview run; a declared value named preview wins');
+  ok(S.sourceFor('python', PY, { count: 5 }, { preview: true }).includes('\npreview = True\n__result__ = part(count=5)') && S.sourceFor('python', PY, { count: 5 }).includes('preview = False'), 'python source: the flag is a global set before part() is called');
   ok(S.paramsRead("w = param('width'); h = param(\"h\"); param('width')").join() === 'h,width', 'params the text reads');
 
   section('script feature: build, skip, cut/add/new');
@@ -113,6 +115,89 @@ export async function runScriptFeatureTests({ ok, section }) {
   const tg = PP.partAdapter.targets(tp);
   ok(tg.has('f9.pitch') && tg.get('f9.pitch').min === 6 && tg.get('f9.pitch').max === 30 && tg.get('f9.count').integer === true && !tg.has('f9.side'), 'params: a script step offers its number values (not its lists) to =expressions');
   tg.get('f9.pitch').set(18); ok(tp.features[0].inputs.pitch === 18, 'params: a tied value is written into the step');
+
+  // ---- 0.15 MW.605: live preview
+  section('script feature: live preview (limit, flag, newest wins, nothing written)');
+  const pcalls = [];
+  const fakeEng = (delay = 0) => ({ run: async (src) => { if (src !== 'x = 1\n') pcalls.push(src); await new Promise((r) => setTimeout(r, delay)); return { ok: true }; }, clear: async () => {}, stop() { pcalls.push('stop'); } });
+  const mkRun = (delay) => R.makeRunner({ engineFor: () => fakeEng(delay) });
+  ok(R.PREVIEW_MS === 400, 'preview limit starts at 400 ms');
+  // the runner's engine hands shown meshes through onDisplay; the injected engine cannot, so a preview of "no shape" is the answer here
+  const rp = mkRun(0);
+  const stepP = S.makeStep({ id: 'p1', lang: 'python', text: PY, op: 'cut' });
+  const stampBefore = stepP.stamp, inBefore = JSON.stringify(stepP.inputs);
+  const r0 = await rp.preview(stepP, { ...stepP.inputs, count: 9 });
+  ok(r0.skipped === 'no_shape' && /preview = True/.test(pcalls[0]) && /part\(count=9,/.test(pcalls[0]), 'preview run: flag true, the dragged value is the one run');
+  ok(stepP.stamp === stampBefore && JSON.stringify(stepP.inputs) === inBefore && !stepP.out, 'preview never writes the step (stamp, inputs, out)');
+  const rslow = mkRun(120);
+  pcalls.length = 0;
+  const ps = [1, 2, 3, 4].map((n) => rslow.preview(stepP, { ...stepP.inputs, count: n }));
+  const outs = await Promise.all(ps);
+  ok(outs.slice(0, 3).every((o) => o.stale) && !outs[3].stale && pcalls.length === 1 && /part\(count=4,/.test(pcalls[0]), 'newest wins while the worker starts: only the last value runs');
+  pcalls.length = 0;
+  const ps2 = [1, 2, 3, 4].map((n, i) => new Promise((go) => setTimeout(go, i * 20)).then(() => rslow.preview(stepP, { ...stepP.inputs, count: n })));
+  const outs2 = await Promise.all(ps2);
+  ok(outs2.slice(0, 3).every((o) => o.stale) && !outs2[3].stale && pcalls.length >= 1 && /part\(count=4,/.test(pcalls[pcalls.length - 1]) && pcalls.length <= 2, 'newest wins when warm: older values are dropped, the last runs (' + pcalls.length + ' run(s))');
+  const rtime = mkRun(300);
+  pcalls.length = 0;
+  const rt = await rtime.preview(stepP, { ...stepP.inputs, count: 2 }, { timeoutMs: 30 });
+  ok(rt.skipped === 'timeout' && pcalls.includes('stop'), 'a preview over its limit is dropped (skipped: timeout) and the worker stopped');
+  const badPv = await rp.preview({ script: { lang: 'python', text: 'x = 1', op: 'cut' } }, {});
+  ok(badPv.error && badPv.error.code === 'no_part', 'a script with no part() gives an error code, nothing runs');
+  // the page's control: shows the preview's shape as the step's body, puts the step's own back
+  const own = { tools: [{ op: 'cut', solid: { type: 'mesh', positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [0, 1, 2] } }] };
+  const stepC = { ...S.makeStep({ id: 'c1', lang: 'python', text: PY, op: 'cut' }), out: own, stamp: 'keepme' };
+  let rebuilds = 0;
+  const fakeRunner = { preview: async (f, v) => (v.count === 99 ? { skipped: 'timeout' } : { ok: true, out: { tools: [{ op: 'cut', solid: { type: 'mesh', positions: [0, 0, 0, 2, 0, 0, 0, 2, 0], indices: [0, 1, 2] } }] } }) };
+  const pc = R.makePreviewControl({ runner: fakeRunner, live: (id) => (id === 'c1' ? stepC : null), rebuild: () => { rebuilds++; } });
+  const sh1 = await pc.show('c1', { count: 3 });
+  ok(sh1.ok && stepC.out !== own && stepC.stamp === 'keepme' && rebuilds === 1 && pc.showing, 'control: the preview is the step body, the stamp stays, the part is rebuilt');
+  const sh2 = await pc.show('c1', { count: 99 });
+  ok(sh2.skipped === 'timeout' && rebuilds === 1, 'control: a skipped preview leaves the last shown body');
+  ok(pc.end({ again: false }) === true && stepC.out === own && !pc.showing && rebuilds === 1, 'control: let go: the step\'s own result is back');
+  ok(pc.end({ again: true }) === false, 'control: nothing to put back the second time');
+  const slowFr = { preview: () => new Promise((ok2) => setTimeout(() => ok2({ ok: true, out: { tools: [] } }), 40)) };
+  const pc2 = R.makePreviewControl({ runner: slowFr, live: () => stepC, rebuild: () => {} });
+  const pend = pc2.show('c1', {}); pc2.end(); const lateR = await pend;
+  ok(lateR.stale && stepC.out === own, 'control: a preview that lands after the value was let go is ignored');
+
+  // ---- 0.15 MW.605: saved script features
+  section('script feature: saved list (add, rename, remove, export, import, bad file)');
+  const SV = await import(DEV + 'script-feature-saved.js');
+  const mem = (() => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), raw: m }; })();
+  const st = SV.makeSavedStore({ storage: mem });
+  ok(st.list().length === 0, 'saved: empty at first');
+  const a1 = st.add({ name: 'Hole row', letters: 'hr', lang: 'python', text: PY, op: 'cut' });
+  ok(a1.ok && a1.item.letters === 'HR' && a1.item.name === 'Hole row', 'saved: added, letters upper-cased');
+  ok(st.add({ name: '', letters: 'A', lang: 'python', text: PY }).error === 'bad_name' && st.add({ name: 'x', letters: '!!', lang: 'python', text: PY }).error === 'bad_letters' && st.add({ name: 'x', letters: 'abc', lang: 'python', text: PY }).item.letters === 'AB', 'saved: no name, no letters refused; letters cut to two');
+  ok(st.add({ name: 'x', letters: 'Q', lang: 'python', text: 'x = 1' }).error === 'no_part' && st.add({ name: 'x', letters: 'Q', lang: 'cobol', text: 'x' }).error === 'bad_file', 'saved: a script that declares nothing usable, an unknown language: refused');
+  const again = SV.makeSavedStore({ storage: mem });
+  ok(again.list().length === 2 && again.list()[0].name === 'Hole row', 'saved: a second store on the same storage (a reload) has them');
+  ok(st.rename(a1.item.id, 'Holes', 'h2').item.letters === 'H2' && st.rename('nope', 'a', 'b').error === 'not_found' && st.rename(a1.item.id, ' ', 'A').error === 'bad_name', 'saved: rename, unknown id, empty name');
+  ok(st.update(a1.item.id, { text: PY + '# changed\n' }).item.text.endsWith('# changed\n') && st.update(a1.item.id, { text: 'nonsense' }).error === 'no_part', 'saved: change the script; a bad one is refused and the old stays');
+  const exp = st.exportText();
+  const ej = JSON.parse(exp);
+  ok(ej.kind === 'pcfeatures' && ej.items.length === 2 && ej.items[0].id === undefined, 'saved: export is one JSON file of the entries');
+  ok(st.remove(a1.item.id).ok && st.list().length === 1 && st.remove(a1.item.id).error === 'not_found', 'saved: remove');
+  const im = st.importText(exp);
+  ok(im.ok && im.added === 1 && im.skipped === 1 && st.list().length === 2, 'saved: import brings the removed one back, the one already there is skipped');
+  ok(st.importText('{not json').error === 'bad_file' && st.importText(JSON.stringify({ kind: 'other', v: 1, items: [] })).error === 'bad_file' && st.importText(JSON.stringify({ kind: 'pcfeatures', v: 2, items: [] })).error === 'bad_file', 'saved: a bad file is refused with a code');
+  const mixed = st.importText(JSON.stringify({ kind: 'pcfeatures', v: 1, items: [{ name: 'a', letters: 'Z', lang: 'lua', text: '-- input k = 2\nx = k' }, { name: 'b', letters: '', lang: 'lua', text: '' }, 7, { name: '<b>c', letters: 'Y', lang: 'craft', text: '% input a = 9 in 1..5' }] }));
+  ok(mixed.ok && mixed.added === 1 && mixed.skipped === 3, 'saved: an import keeps the good entries and counts the bad ones');
+  mem.setItem(SV.STORE_KEY, '{"kind":"pcfeatures","v":1,"items":[{"name":"z","letters":"Z","lang":"python","text":"evil()"}]}');
+  ok(SV.makeSavedStore({ storage: mem }).list().length === 0, 'saved: a damaged stored list reads as empty (checked on read, nothing runs)');
+  ok(SV.makeSavedStore({ storage: null }).add({ name: 'm', letters: 'M', lang: 'python', text: PY }).ok, 'saved: with no storage it still works for this visit');
+
+  // ---- 0.15 MW.605: completion
+  section('script feature: completion words');
+  ok(SV.declaredNames('python', PY).join() === 'count,hole,pitch,side,on,label,n', 'completion: the declared values of a python script');
+  ok(SV.declaredNames('craft', '% input pitch = 12 in 6..30\nx = 1').join() === 'pitch' && SV.declaredNames('python', 'def part(a=', ['count']).join() === 'count', 'completion: craft comment values; a half-typed declaration keeps the last list');
+  const Ed = await import(DEV + 'cs-edit-tools.js');
+  const cp = Ed.completions('mesh', { keywords: ['def'], builtins: [{ name: 'meshCylinder', args: 'r, h, n' }, { name: 'meshMove', args: 'm, x, y, z' }, { name: 'show', args: 'v' }], vars: SV.declaredNames('python', PY), text: PY });
+  ok(cp.filter((c) => c.kind === 'builtin').map((c) => c.label).join() === 'meshMove,meshCylinder' || cp.filter((c) => c.kind === 'builtin').length === 2, 'completion: "mesh" offers the mesh tools with their arguments');
+  ok(cp.find((c) => c.label === 'meshMove').detail.startsWith('meshMove(m, x, y, z)'), 'completion: the arguments are shown');
+  const cv = Ed.completions('co', { vars: SV.declaredNames('python', PY), text: PY });
+  ok(cv[0].label === 'count' && cv[0].kind === 'var', 'completion: the first letters of a declared value offer it first');
 }
 
 if (import.meta.url === 'file://' + process.argv[1]) {

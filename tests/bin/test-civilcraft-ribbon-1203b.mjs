@@ -74,7 +74,7 @@ section('The commands are in the interface');
   ok(ids.every((c) => IN.COMMANDS.some((x) => x.id === 'surface.' + c)), 'each is in the command registry as surface.<name>');
   const tabsOf = (st) => st.tabs.filter((t) => !/landscape|powerlines/.test(t.label));
   const rib = IN.STYLES.ribbon, dra = IN.STYLES.drafting;
-  ok(tabsOf(rib).length === 10 && tabsOf(dra).length === 8, 'tab counts after FX.805: ribbon 10, Drafting 8', [tabsOf(rib).length, tabsOf(dra).length]);
+  ok(tabsOf(rib).length === 11 && tabsOf(dra).length === 9, 'tab counts after FX.805 and the Drawing tab (FX.958): ribbon 11, Drafting 9', [tabsOf(rib).length, tabsOf(dra).length]);
   const on = (st) => st.tabs.map((tb) => [tb.label, tb.panels.flatMap((pn) => [...pn.items.flatMap((i) => (typeof i === 'string' ? [i] : i.id ? [i.id] : i.split || [])), ...(pn.more || [])])]);
   for (const [name, st] of [['ribbon', rib], ['Drafting', dra]]) {
     const where = on(st), hits = (id) => where.filter(([, l]) => l.includes('surface.' + id));

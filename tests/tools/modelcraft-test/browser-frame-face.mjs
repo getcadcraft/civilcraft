@@ -6,6 +6,7 @@
  *   2  Scale along the red axis stretches along its own length
  *   3  a component with three copies at different angles: align one, all three stay put
  *   4  Reset frame, undo and redo both steps
+ *   5 to 8 (0.15 MW.621) a turned STL-like mesh object: aligned, nothing moved; stretch along red, undo, redo; a Mirror modifier carried, an Array refused; save text reopened; Reset frame
  * No console errors.   node tools/modelcraft-test/browser-scale-each.mjs [--out <dir>]
  * Run as root (ModelCraft's test admin, as browser-model08.mjs). Shots in tmp/shots/frame-face.
  */
@@ -173,6 +174,93 @@ try {
   ok(sameW(wB, await allWorld()), 'nothing moved through undo and redo');
   void status;
   await page.screenshot({ path: path.join(OUT, '03-reset.png') });
+
+  console.log('== 5: a turned STL box (a mesh object): Align frame to face, nothing moves');
+  const mk = await page.evaluate(async () => {
+    const map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
+    const MM = await import(Object.entries(map).find(([k]) => /\/modelcraft\/dev\/mesh\.js/.test(k))[1]);
+    const M = window.__M, V = window.__V, mc = window.modelcraft;
+    const cp = [[0, 0, 0], [0.3, 0, 0], [0.3, 0.1, 0], [0, 0.1, 0], [0, 0, 0.05], [0.3, 0, 0.05], [0.3, 0.1, 0.05], [0, 0.1, 0.05]];
+    const quads = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]];
+    const build = (IN) => { const me = new MM.Mesh(); const vi = cp.map((p) => { const q = V.apply(IN, p); return me.addVertex(q[0], q[1], q[2]); }); for (const q of quads) me.addFace(q.map((i) => vi[i])); return me; };
+    const turnB = V.mmul(V.rotation([0, 0, 1], 30 * Math.PI / 180), V.rotation([1, 0, 0], 30 * Math.PI / 180));
+    const out = {};
+    mc.model.change('stl', (m) => { const d = m.newMeshDef(build(turnB), 'Turned STL'); out.mid = m.place(m.root, d.id, V.translation([0, 3, 0])); out.did = d.id; });
+    // a second mesh with a Mirror modifier: half a box turned about red only, so the mirror plane is square to its long edge
+    mc.model.change('half', (m) => { const d = m.newMeshDef(build(V.rotation([1, 0, 0], 0.35)), 'Half'); d.mods = [{ type: 'mirror', on: true, view: true, render: true, params: { x: true, y: false, z: false, merge: true, dist: 0.001 } }]; out.hid = m.place(m.root, d.id, V.translation([0, 6, 0])); out.hdid = d.id; });
+    return out;
+  });
+  const meshState = (id) => page.evaluate((id) => {
+    const m = window.modelcraft.model, V = window.__V, i = m.root.insts.get(id), d = m.defs.get(i.def), S = d.shown, w = [];
+    for (let v = 0; v < S.nv; v++) if (!S.vertDead(v)) w.push(V.apply(i.m, S.pos(v)).map((x) => +x.toFixed(9)));
+    const b = m.bbox(d);
+    return { size: [0, 1, 2].map((k) => +((b.max[k] - b.min[k]) * 1000).toFixed(4)), w: w.sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2]), mods: JSON.stringify(d.mods) };
+  }, id);
+  const pickTop = (id) => page.evaluate(async (id) => {
+    const mc = window.modelcraft, h = mc.host, M = window.__M, m = mc.model, i = m.root.insts.get(id), d = m.defs.get(i.def);
+    h.path = [id]; h.setSel([]);
+    let best = null;
+    for (const [fid, f] of d.faces) { const n = M.faceNormal(d, f); const c = f.loops[0].map((v) => d.verts.get(v)); const mz = c.reduce((s, p) => s + p[2], 0) / c.length; const k = Math.abs(n[2]) + mz * 1e-3; if (!best || k > best.k) best = { fid, k }; }
+    h.setSel([{ t: 'f', id: best.fid }]);
+    await window.ccInput.run('edit.frame-face');
+    h.path = [];
+  }, id);
+  const stepsM = await page.evaluate(() => window.modelcraft.model.undoStack.length);
+  const m0 = await meshState(mk.mid);
+  ok(m0.size[0] > 300.5 || m0.size[1] > 100.5 || m0.size[2] > 50.5, 'the turned STL has a big slanted box: ' + m0.size.join(' x '));
+  await pickTop(mk.mid);
+  const m1 = await meshState(mk.mid);
+  ok(m1.size.every((v, i) => Math.abs(v - [300, 100, 50][i]) < 1e-3), 'the size box hugs the box: ' + m1.size.join(' x '));
+  ok(sameW(m0.w, m1.w), 'no vertex moved in the model (every point, 1e-8)');
+  ok(await page.evaluate(() => window.modelcraft.model.undoStack.length) === stepsM + 1, 'one undo step');
+  await page.screenshot({ path: path.join(OUT, '04-mesh-after.png') });
+
+  console.log('== 6: stretch along red, undo, redo');
+  const worldLen = () => page.evaluate((id) => { const m = window.modelcraft.model, i = m.root.insts.get(id), b = m.bbox(m.defs.get(i.def)); return [0, 1, 2].map((k) => +(Math.hypot(i.m[4 * k], i.m[4 * k + 1], i.m[4 * k + 2]) * (b.max[k] - b.min[k]) * 1000).toFixed(3)); }, mk.mid);
+  await page.evaluate((id) => {
+    const m = window.modelcraft.model, V = window.__V, i = m.root.insts.get(id), d = m.defs.get(i.def);
+    m.change('stretch', (mm) => { const j = mm.root.insts.get(id); j.m = V.mmul(j.m, [2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); });   // what the red scale grip does to a mesh object: its placement grows along its own red
+    return null;
+  }, mk.mid);
+  const st = await worldLen();
+  ok(Math.abs(st[0] - 600) < 1e-2 && Math.abs(st[1] - 100) < 1e-2 && Math.abs(st[2] - 50) < 1e-2, 'it grows along its own edge: 600 x 100 x 50: ' + st.join(' x '));
+  await page.evaluate(() => window.modelcraft.model.undo());
+  ok(sameW(m1.w, (await meshState(mk.mid)).w), 'undo: back to 300 long, nothing moved');
+  await page.evaluate(() => window.modelcraft.model.redo());
+  ok(Math.abs((await worldLen())[0] - 600) < 1e-2, 'redo: 600 long again');
+  await page.evaluate(() => window.modelcraft.model.undo());
+
+  console.log('== 7: a mesh with a Mirror modifier: the mirrored half stays');
+  const h0 = await meshState(mk.hid);
+  ok(h0.w.length > 8, 'the mirrored result has both halves: ' + h0.w.length + ' points');
+  await pickTop(mk.hid);
+  const h1 = await meshState(mk.hid);
+  ok(sameW(h0.w, h1.w), 'every point of the mirrored result is where it was');
+  ok(h1.size.every((v, i) => Math.abs(v - [600, 100, 50][i]) < 1e-3), 'the box hugs both halves: ' + h1.size.join(' x '));
+  // an Array is refused with the reason, nothing changes
+  await page.evaluate((did) => { const m = window.modelcraft.model; m.change('arr', () => { m.defs.get(did).mods = [{ type: 'array', on: true, view: true, render: true, params: { count: 2, mode: 'linear', rel: [1, 0, 0], abs: [0, 0, 0] } }]; }); }, mk.hdid);
+  const stepsR = await page.evaluate(() => window.modelcraft.model.undoStack.length);
+  const hArr = await meshState(mk.hid);
+  await pickTop(mk.hid);
+  ok(sameW(hArr.w, (await meshState(mk.hid)).w) && await page.evaluate(() => window.modelcraft.model.undoStack.length) === stepsR, 'an Array modifier: refused, no point moved, no undo step');
+  await page.evaluate((did) => { const m = window.modelcraft.model; m.change('arr', () => { m.defs.get(did).mods = []; }); }, mk.hdid);
+
+  console.log('== 8: save, reopen, Reset frame');
+  const re = await page.evaluate((id) => {
+    const mc = window.modelcraft, M = window.__M, V = window.__V, j = JSON.parse(mc.model.snapshot());
+    const m2 = new M.Model(); m2.load(j);
+    const i = m2.root.insts.get(id), d = m2.defs.get(i.def), b = m2.bbox(d);
+    return [0, 1, 2].map((k) => +((b.max[k] - b.min[k]) * 1000).toFixed(4));
+  }, mk.mid);
+  ok(re.every((v, i) => Math.abs(v - [300, 100, 50][i]) < 1e-3), 'reopened from the saved text: still 300 x 100 x 50 ' + re.join(' x '));
+  const wR = (await meshState(mk.mid)).w;
+  await page.evaluate((id) => { const h = window.modelcraft.host; h.path = []; h.setSel([{ t: 'i', id }]); window.ccInput.run('edit.frame-reset'); }, mk.mid);
+  const r1 = await meshState(mk.mid);
+  ok(sameW(wR, r1.w), 'Reset frame: no vertex moved');
+  ok(r1.size[0] > 300.5 || r1.size[1] > 100.5 || r1.size[2] > 50.5, 'the box is level with the model again: ' + r1.size.join(' x '));
+  await page.evaluate(() => window.modelcraft.model.undo());
+  ok((await meshState(mk.mid)).size.every((v, i) => Math.abs(v - [300, 100, 50][i]) < 1e-3), 'undo: the true sizes again');
+  await page.screenshot({ path: path.join(OUT, '05-mesh-reset.png') });
   ok(problems.length === 0, 'no console errors', problems.join(' | '));
 } catch (e) { fail++; console.log('  FAIL exception — ' + e.stack); }
 await browser.close();

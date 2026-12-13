@@ -85,6 +85,66 @@ export function removeVertex(b, i) {
   return isSimple(out) ? out : null;
 }
 
+// ---------------------------------------------------------------------------------------------------- extract and simplify (0.15 FX.1072)
+const loopArea = (l) => l.reduce((a, p, i) => { const q = l[(i + 1) % l.length]; return a + (p.x * q.y - q.x * p.y); }, 0) / 2;
+/** Take out the corners that lie exactly on the line between their neighbors (nothing moves; the shape is the same). */
+export function dropCollinear(loop, eps = 1e-9) {
+  let out = loop.map((p) => ({ x: p.x, y: p.y })), again = true;
+  while (again && out.length > 3) {
+    again = false;
+    for (let i = 0; i < out.length && out.length > 3; i++) {
+      const a = out[(i + out.length - 1) % out.length], b = out[i], c = out[(i + 1) % out.length];
+      const L = Math.hypot(c.x - a.x, c.y - a.y), cr = Math.abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+      const dot = (b.x - a.x) * (c.x - a.x) + (b.y - a.y) * (c.y - a.y);
+      if (L > 0 && cr / L <= eps * Math.max(1, L) && dot > 0 && dot < L * L) { out.splice(i, 1); i--; again = true; }
+    }
+  }
+  return out;
+}
+/**
+ * The outer edge of a surface as one boundary (the surface's own triangles, never a bounding box): the outer loops are the edges that belong to one triangle only
+ * (Surface.outline()). A loop that runs counter-clockwise is an outer edge, one that runs clockwise is a hole. A boundary holds ONE outline: with several separate
+ * pieces the largest piece is taken (`pieces` says how many there are), and holes are not part of a boundary (`holes` says how many there are; the hole stays a hole
+ * only if the surface's own settings make it one, e.g. the longest triangle edge).
+ *   → { boundary: [{x, y}] | null, pieces, holes, why? ('none' | 'touches') }
+ */
+export function extractBoundary(surface) {
+  const loops = surface?.nT ? surface.outline() : [];
+  if (!loops.length) return { boundary: null, pieces: 0, holes: 0, why: 'none' };
+  const outer = loops.filter((l) => loopArea(l) > 0).sort((a, b) => loopArea(b) - loopArea(a)), holes = loops.length - outer.length;
+  if (!outer.length) return { boundary: null, pieces: 0, holes, why: 'none' };
+  const b = dropCollinear(outer[0]);
+  if (!isSimple(b)) return { boundary: null, pieces: outer.length, holes, why: 'touches' };
+  return { boundary: b, pieces: outer.length, holes };
+}
+/**
+ * Fewer corners (optional, default off): corners that stay within `tol` of the line between their neighbors are taken out, but only when the new side stays inside the
+ * surface (the side is sampled with surface.elevationAt) and the outline stays simple, so the boundary never moves outside the triangles. → { boundary, removed }
+ */
+export function simplifyBoundary(b, tol, surface) {
+  let out = b.map((p) => ({ x: p.x, y: p.y })), removed = 0;
+  if (!(tol > 0) || out.length <= 4) return { boundary: out, removed };
+  const inside = (p, q) => {
+    const n = Math.min(200, Math.max(2, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / Math.max(tol, 1e-9))));
+    for (let k = 1; k < n; k++) { const u = k / n; if (surface.elevationAt(p.x + (q.x - p.x) * u, p.y + (q.y - p.y) * u, 1e-6) === null) return false; }
+    return true;
+  };
+  let again = true;
+  while (again && out.length > 4) {
+    again = false;
+    for (let i = 0; i < out.length && out.length > 4; i++) {
+      const a = out[(i + out.length - 1) % out.length], v = out[i], c = out[(i + 1) % out.length];
+      const L = Math.hypot(c.x - a.x, c.y - a.y); if (!(L > 0)) continue;
+      const d = Math.abs((v.x - a.x) * (c.y - a.y) - (v.y - a.y) * (c.x - a.x)) / L;
+      if (d > tol || !inside(a, c)) continue;
+      const next = out.filter((_, k) => k !== i);
+      if (!isSimple(next)) continue;
+      out = next; removed++; i--; again = true;
+    }
+  }
+  return { boundary: out, removed };
+}
+
 // ---------------------------------------------------------------------------------------------------- the edits
 export function cleanEdits(list) {
   const out = [];

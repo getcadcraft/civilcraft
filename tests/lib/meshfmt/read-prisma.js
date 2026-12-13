@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file — parse-failure diagnostics of a file-format reader: technical English that names the format's own fields and limits (0.14 fixup 2026-12-12, flagged for the owner) */
 /**
  * read-prisma.js — Prisma3D projects (.prisma: a zip holding "<name>/<name>.proj", res/ textures and a screenshot; CVT.3 wave 2). The .proj is one MessagePack value
  * (a 4-byte prefix first); its layout was worked out from the five sample files:

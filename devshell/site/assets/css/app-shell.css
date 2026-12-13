@@ -835,6 +835,20 @@ html.cc-touch .shell-unit-star { min-width: 2.75rem; }
 .shell-palette-foot { margin: 0; padding: 0 .9rem .45rem; font-size: .75rem; color: var(--ink-2); }
 .shell-set.shell-palette-flash { outline: var(--pen-2) solid var(--layer); outline-offset: .3rem; }
 @media (max-width: 30rem) { .shell-palette-opt { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n k" "g g" "h h"; } }
+.shell-palette-opt { grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-areas: "n g k p" "h h h h" "m m m m"; }
+.shell-palette-matches { grid-area: m; }
+.shell-palette-pin { grid-area: p; padding: 0 .3rem; font: inherit; line-height: 1.2; color: var(--ink-2); background: none; border: 0; cursor: pointer; }
+.shell-palette-pin[aria-pressed="true"] { color: var(--layer); }
+.shell-palette { position: fixed; }
+.shell-palette-input { padding-right: 2.6rem; }
+.shell-palette-gear { position: absolute; top: .55rem; right: .6rem; padding: .1rem .4rem; font: inherit; color: var(--ink-2); background: none; border: 0; cursor: pointer; }
+.shell-palette-options { padding: .5rem .9rem; border-bottom: var(--pen-1) solid var(--line); font-size: var(--fs-sm); display: grid; gap: .35rem; }
+.shell-palette-options[hidden] { display: none; }
+.shell-palette-opt-row { display: grid; grid-template-columns: auto 1fr; gap: 0 .5rem; }
+.shell-palette-opt-row small { grid-column: 2; color: var(--ink-2); }
+.shell-palette-opt-head { margin: .25rem 0 0; font-weight: 600; }
+.shell-palette-own-list { margin: 0; padding-left: 1.1rem; }
+@media (max-width: 30rem) { .shell-palette-opt { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "n k p" "g g g" "h h h" "m m m"; } }
 
 /* ---- Settings › Assistants and the "assistant connected" button (assets/js/host.js; session agents, docs/AGENTS-SPEC.md §7) ---- */
 .shell-assist-groups { display: grid; gap: .35rem; padding-left: 1.4rem; }

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-autosave-terrain-fx775.mjs: 0.13 FX.775 in /lab/bimcraft: a 200k-detail terrain (158k points) and the autosave recovery copy: kept, offered after a reload, restores the terrain. (The file and room helpers come from browser-terrain-fx719.mjs; Terrain tool, Ground detail, LAS)
  * ground, Properties Body = Constant thickness, and the time from file pick to the terrain drawn at 20k, 100k and 200k points.

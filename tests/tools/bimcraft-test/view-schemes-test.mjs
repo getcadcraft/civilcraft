@@ -98,6 +98,23 @@ export async function viewSchemesMode({ APP, WebIFC, IfcModel, quiet }) {
   const B2 = await building();
   B2.ed.modelChange(S.declineReadyMade());
   ok(S.readSchemes(B2.w()).schemes.length === 0 && S.readSchemes(B2.w()).offered, 'declining the offer adds nothing and closes it');
+  // FX.1110: the Project browser remembers "No thanks" by the project's id outside the file, so the file is not changed by it
+  { const B3 = await building(), k = S.projectKey(B3.w()), n0 = B3.ed.changes.length;
+    ok(/^[\w$]{22}$/.test(k) && k === S.projectKey(B3.w()) && !S.readSchemes(B3.w()).offered && B3.ed.changes.length === n0, 'the project has a stable 22-character id to remember an answer by, and asking for it changes nothing', k); }
+  // MW.630: sheets take discipline, tag and stage; three sheets set together; one undo step; a new project has the ready-made schemes
+  { const B4 = await building(), n0 = B4.ed.changes.length;
+    B4.ed.modelChange(S.setViewProps(['sheet:sa1', 'sheet:sa2', 'sheet:sb1'], { discipline: 'Structural' }));
+    const pr = S.readSchemes(B4.w()).props;
+    ok(['sheet:sa1', 'sheet:sa2', 'sheet:sb1'].every((k) => pr[k]?.discipline === 'Structural') && B4.ed.changes.length === n0 + 1, 'three sheets get a discipline in one step', B4.ed.changes.length - n0);
+    const sh = (id, n, d) => ({ isSheet: true, key: 'sheet:' + id, id, name: n, number: n, prefix: n.split('-')[0], discipline: d || '', stage: '', tag: '', sheet: '' });
+    const rows = ['sa1', 'sa2', 'sb1', 'sc1'].map((id) => sh(id, id.toUpperCase() + '-1', pr['sheet:' + id]?.discipline));
+    const g4 = S.groupViews(rows, sch({ groupBy: ['discipline'] }));
+    ok(names(g4.nodes) === 'Structural:3,(none):1', 'a scheme grouped by discipline lists the three sheets under Structural', names(g4.nodes));
+    B4.ed.undo?.();
+    ok(S.readSchemes(B4.w()).props['sheet:sa1'] === undefined || !B4.ed.undo, 'undo takes the three values off together (when the editor has undo here)');
+    B4.ed.modelChange(S.addReadyMade());
+    const rd = S.readSchemes(B4.w());
+    ok(rd.schemes.map((x) => x.name).join() === 'By level,By discipline, then kind' && rd.offered, 'the two ready-made schemes can be written into a new project'); }
   console.log(`\n${good} passed, ${bad} failed`);
   return bad ? 1 : 0;
 }

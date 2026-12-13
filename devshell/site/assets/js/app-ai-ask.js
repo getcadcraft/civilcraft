@@ -9,7 +9,7 @@
  * add-on brings the same engine (owner 2026-11-20). The shell holds no engine; app-ai-ownkey.js is the seam. Plain text only; the box shows which tools were used. Nothing in an answer or a tool result is run or opened.
  *
  *   window.ccAsk = {
- *     attach({ control, context, system, engine, openSettings, selectionLine, onSelection }) → ask   selectionLine() → the line under the
+ *     attach({ control, context, system, engine, openSettings, selectionLine, onSelection, selectionTools }) → ask   selectionLine() → the line under the
  *                                                              question box (what is selected; '' = none), onSelection(fn) says when to read it again;   control = the app's host.control; context() → { document, selection };
  *                                                              system(ctx) → the app's skill-pack text (AC.5); engine = { name, kind, ask | run } (AC.11/AC.7:
  *                                                              ai-ask.js says which shapes); openSettings(path) shows the setting a refused limit names ('caps.dayAmount')
@@ -30,7 +30,7 @@ if (cfg && cfg.app && !window.ccAsk) boot();
 
 function boot() {
   aiStyles();
-  let ask = null, control = null, off = () => {}, draft = '', toSettings = null, starters = [], offOwn = () => {}, selLine = null, offSel = () => {};
+  let ask = null, control = null, off = () => {}, draft = '', toSettings = null, starters = [], offOwn = () => {}, selLine = null, selTools = null, offSel = () => {};
   const assist = mountAssist({ app: cfg.app, appName: cfg.appName });
   let why = null;   // BK.147: the steps shown under "Why did this happen?" (null = not asked)
   assist.on(() => render());
@@ -131,7 +131,8 @@ function boot() {
       h('ul', { class: 'cct-list' }, starters.map((p) => h('li', {}, h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'starter', title: p.description || '', onclick: () => { draft = fill(p); render(); const t = P.body.querySelector('textarea'); if (t) t.focus(); } }, p.title))))));
     const withIt = h('p', { class: 'cct-snip', 'data-k': 'selection', 'aria-live': 'polite' }); fillSel(withIt);   // 0.14 MW.214: what goes with the question
     ta.addEventListener('focus', () => fillSel(withIt));
-    kids.push(h('div', { class: 'cct-f' }, ta), withIt, h('p', { 'data-k': 'mic-note', hidden: true }), h('div', { class: 'cct-bar' }, h('button', { type: 'button', class: 'cct-btn cct-primary btn-plot btn-xs-cc', 'data-k': 'send', onclick: send }, T('shell.ask.send')), micEl(), qs.some((q) => !['working', 'waiting'].includes(q.state)) ? h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'clear', onclick: () => ask.clear() }, T('shell.ask.clear')) : null));
+    const selBar = h('div', { class: 'cct-bar cct-seltools', 'data-k': 'seltools', hidden: true }); fillTools(selBar);   // 0.15 MW.604
+    kids.push(h('div', { class: 'cct-f' }, ta), withIt, selBar, h('p', { 'data-k': 'mic-note', hidden: true }), h('div', { class: 'cct-bar' }, h('button', { type: 'button', class: 'cct-btn cct-primary btn-plot btn-xs-cc', 'data-k': 'send', onclick: send }, T('shell.ask.send')), micEl(), qs.some((q) => !['working', 'waiting'].includes(q.state)) ? h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'clear', onclick: () => ask.clear() }, T('shell.ask.clear')) : null));
     // BK.147 "Why did this happen?" and BK.124 / BK.148 "Report a problem": both work with no assistant connected
     kids.push(h('div', { class: 'cct-bar cct-ask-more' },
       h('button', { type: 'button', class: 'cct-btn btn-line btn-xs-cc', 'data-k': 'why', title: T('shell.assist.why.title'), onclick: () => { why = assist.why(12); render(); } }, h('i', { class: 'bi bi-clock-history', 'aria-hidden': 'true' }), ' ', T('shell.assist.why')),
@@ -160,6 +161,18 @@ function boot() {
     let text = '';
     try { text = selLine ? String(selLine() || '') : ''; } catch (e) { text = ''; }
     el.textContent = text; el.hidden = !text;
+    const bar = (P.body && P.body.querySelector('[data-k="seltools"]')) || null; if (bar) fillTools(bar);
+  }
+  /** 0.15 MW.604: the app's own buttons beside that line (attach's selectionTools() → { chip, actions: [{ key, label, title, disabled, danger, run }] }), e.g. PartCraft's Pin / Add to pinned / Unpin. */
+  function fillTools(bar) {
+    if (!bar) return;
+    let r = null;
+    try { r = selTools ? selTools() : null; } catch (e) { r = null; }
+    const acts = (r && r.actions) || [];
+    const kids = [];
+    if (r && r.chip) kids.push(h('span', { class: 'cct-chip', 'data-k': 'seltools-chip', text: r.chip }));
+    for (const a of acts) kids.push(h('button', { type: 'button', class: 'cct-btn btn-xs-cc ' + (a.danger ? 'btn-danger' : 'btn-line'), 'data-k': 'seltool-' + a.key, title: a.title || '', disabled: !!a.disabled, onclick: () => { try { a.run(); } catch (e) { /* the app's own trouble */ } fillTools(bar); } }, a.label));
+    bar.replaceChildren(...kids); bar.hidden = !kids.length;
   }
 
   /**
@@ -202,8 +215,8 @@ function boot() {
     attach(a = {}) {
       off(); control = a.control || null; toSettings = typeof a.openSettings === 'function' ? a.openSettings : null;
       assist.attach({ control, context: a.context });   // the filter is on the control before a question can be asked
-      offSel(); selLine = typeof a.selectionLine === 'function' ? a.selectionLine : null; offSel = () => {};
-      if (selLine && typeof a.onSelection === 'function') offSel = a.onSelection(() => { const el = P.body.querySelector('[data-k="selection"]'); if (el && !P.panel.hidden) fillSel(el); }) || offSel;
+      offSel(); selLine = typeof a.selectionLine === 'function' ? a.selectionLine : null; selTools = typeof a.selectionTools === 'function' ? a.selectionTools : null; offSel = () => {};
+      if ((selLine || selTools) && typeof a.onSelection === 'function') offSel = a.onSelection(() => { const el = P.body.querySelector('[data-k="selection"]'); if (el && !P.panel.hidden) fillSel(el); }) || offSel;
       ask = createAsk({ control, engine: a.engine || null, context: () => assist.context(), system: a.system, check: (text, q) => assist.check(text, q) });
       off = ask.on(() => render());
       // AC.11: the person's own model answers the box. Inside Studio the engine is Studio's, passed down to this page (the key stays in the hub);

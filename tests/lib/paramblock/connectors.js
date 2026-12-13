@@ -189,19 +189,19 @@ const READY = {
     { name: 'West', x: '0', y: 'Depth / 2', dir: 180, kind: 'desk', mode: 'end', z: 720 }],
   // Parametric desk, L-shaped: the free end of the desk and the end of the return (Left mirrors the desk about its middle)
   '72d29df4-ab78-51b5-9284-e75ac78f7f08': [
-    { name: 'Desk end', x: 'Left * Width', y: 'Depth / 2', dir: '180 - 180 * Left', kind: 'desk', mode: 'end', z: 720 },
-    { name: 'Return end', x: 'Width - ReturnWidth / 2 - Left * (Width - ReturnWidth)', y: '-ReturnLength', dir: '270', kind: 'desk-return', mode: 'end', z: 720 }],
+    { name: 'Desk end', x: 'Left * Width', y: 'Depth / 2', dir: '180 - 180 * Left', kind: 'desk', mode: 'end', z: 720 },   // i18n-ignore: connector names are stored keys of joins, and formulas
+    { name: 'Return end', x: 'Width - ReturnWidth / 2 - Left * (Width - ReturnWidth)', y: '-ReturnLength', dir: '270', kind: 'desk-return', mode: 'end', z: 720 }],   // i18n-ignore: connector name (a stored key) and a formula
   // Conference table: both ends
   '27615369-5eef-5f15-b960-3da42dc6957e': [
     { name: 'East', x: 'Length', y: 'Width / 2', dir: 0, kind: 'desk', mode: 'end', z: 740 },
     { name: 'West', x: '0', y: 'Width / 2', dir: 180, kind: 'desk', mode: 'end', z: 740 }],
   // Cabinet run: both ends of the run
   'e30144c8-d424-5d01-94f6-af8957afa164': [
-    { name: 'East', x: 'Units * UnitWidth', y: '-Depth / 2', dir: 0, kind: 'run', mode: 'end', z: 900 },
+    { name: 'East', x: 'Units * UnitWidth', y: '-Depth / 2', dir: 0, kind: 'run', mode: 'end', z: 900 },   // i18n-ignore: a formula
     { name: 'West', x: '0', y: '-Depth / 2', dir: 180, kind: 'run', mode: 'end', z: 900 }],
 };
-const READY_NAMES = { 'Parametric table, rectangular': '4d0806c2-c7f4-572a-8de5-660bc07d57a3', 'Parametric desk, L-shaped': '72d29df4-ab78-51b5-9284-e75ac78f7f08',
-  'Parametric conference table with chairs': '27615369-5eef-5f15-b960-3da42dc6957e', 'Parametric base cabinet run': 'e30144c8-d424-5d01-94f6-af8957afa164' };
+const READY_NAMES = { 'Parametric table, rectangular': '4d0806c2-c7f4-572a-8de5-660bc07d57a3', 'Parametric desk, L-shaped': '72d29df4-ab78-51b5-9284-e75ac78f7f08',   // i18n-ignore: Library item names, lookup keys
+  'Parametric conference table with chairs': '27615369-5eef-5f15-b960-3da42dc6957e', 'Parametric base cabinet run': 'e30144c8-d424-5d01-94f6-af8957afa164' };   // i18n-ignore: Library item names, lookup keys
 /** The starter connectors for an item: by its uuid, or by the starter block's name (the Library gives each published copy its own uuid). Accepts a uuid text or the item. */
 export function readyConnectors(item) {
   const uuid = typeof item === 'string' ? item : item?.uuid, name = typeof item === 'string' ? '' : item?.name;

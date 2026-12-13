@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-terrain-fx719.mjs: 0.13 FX.719 P1 in /lab/bimcraft (headless, real clicks): Terrain tool, Ground detail, a LAS / E57 / PLY
  * ground, Properties Body = Constant thickness, and the time from file pick to the terrain drawn at 20k, 100k and 200k points.

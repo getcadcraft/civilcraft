@@ -140,6 +140,57 @@ export default async function energyPart({ APP, WebIFC, ok, near, saved, open })
     const sc4 = ES.envelopeSchedule(E.loads(live.e, u4), { t: t2, fmtArea: fa });
     ok(X4.missing === 1 && X4.rows.find((x) => x.id === winId).missing && /env.missing {"n":1}/.test(sc4.line) && sc4.rows.find((r) => r[10] === 'env.src.missing'), 'MW.326: a cleared U on the window: that row is marked missing and the line above the table counts it (1)', sc4.line);
   }
+  // MW.617: a room's own inputs, typed or pasted, kept on the space; the Room loads schedule lists them next to the heat loss and cooling peak
+  {
+    const RS = await import(path.join(APP, 'room-loads-schedule.js'));
+    const t2 = (k, v) => (v ? k + ' ' + JSON.stringify(v) : k), fa = (mm2) => (mm2 / 1e6).toFixed(2);
+    const live = await run();
+    const room = live.e.rooms[0], base = E.loads(live.e, live.u, {})[0];
+    const MWr = (await import(path.join(APP, 'model-write.js'))).ModelWriter, ids = [room.id], readIn = () => E.readRoomInputs(new MWr(WebIFC, live.ed.api, live.ed.mid), ids);
+    ok(readIn().size === 0 && base.own.size === 0, 'MW.617: no own inputs at first: the room uses the project inputs');
+    const n0 = live.ed.changes.length;
+    live.ed.modelChange(E.roomInputsOp([{ guid: room.guid, key: 'ti', value: 24 }, { guid: room.guid, key: 'ach', value: 1 }, { guid: room.guid, key: 'wLights', value: 12 }]), { label: 'x' });
+    ok(live.ed.changes.length === n0 + 1, 'MW.617: three typed values (a paste) are ONE undo step');
+    const own = readIn().get(room.id);
+    ok(own && own.ti === 24 && own.ach === 1 && own.wLights === 12 && Object.keys(own).length === 3, 'MW.617: kept on the room: heating temperature 24, air changes 1, lighting 12 W/m²', own);
+    const R = E.loads(live.e, live.u, {}, { roomInputs: readIn() })[0];
+    ok(R.inputs.ti === 24 && R.inputs.ach === 1 && R.inputs.tiCool === E.INPUTS.tiCool && [...R.own].sort().join() === 'ach,ti,wLights', 'MW.617: the room uses its own and the project\'s for the rest; own says which', [...R.own]);
+    ok(near(R.heat.vent, E.RHO_C * 1 * room.volume * (24 - E.INPUTS.te), 1e-9) && near(R.heat.fabric, R.H.out * (24 - E.INPUTS.te), 1e-9) && R.heat.total > base.heat.total, 'MW.617: the heat loss follows the room\'s inputs (24 °C inside, one air change an hour)');
+    ok(near(R.cool.lights, 12 * room.floorArea, 1e-9) && near(base.cool.lights, E.INPUTS.wLights * room.floorArea, 1e-9), 'MW.617: the lighting load of the cooling peak follows the room\'s W/m²');
+    const sc = RS.roomLoadsSchedule([R], { t: t2, fmtArea: fa, levelName: () => 'Ground' });
+    ok(sc.rows.length === 1 && sc.head.length === 11 && sc.inputCols.length === 6 && sc.data[0].own.slice().sort().join() === 'ach,ti,wLights' && sc.rows[0][3] === '24' && sc.rows[0][9] === String(Math.round(R.heat.total)) && sc.rows[0][10] === String(Math.round(R.cool.total)), 'MW.617: the Room loads schedule: a row per room, six inputs, the heat loss and the cooling peak next to them', sc.rows[0]);
+    live.ed.modelChange(E.roomInputsOp([{ guid: room.guid, key: 'ti', value: '' }]), { label: 'x' });
+    ok(readIn().get(room.id) && readIn().get(room.id).ti === undefined && readIn().get(room.id).ach === 1, 'MW.617: a blank box goes back to the project\'s value for that input only');
+    live.ed.modelChange(E.roomInputsOp([{ guid: room.guid, key: 'ach', value: '' }, { guid: room.guid, key: 'wLights', value: null }]), { label: 'x' });
+    ok(readIn().size === 0, 'MW.617: all cleared: the set is gone, the room uses the project\'s again');
+    live.ed.undo?.();
+    ok(readIn().get(room.id)?.ach === 1, 'MW.617: Undo brings the values back');
+    // U-values pasted into the Envelope schedule: several in ONE undo step
+    {
+      const piece = (re) => live.res0 ? null : live.e.rooms[0].parts.filter((x) => re.test(x.cls));
+      const g = (id) => live.ed.api.GetLine(live.ed.mid, id, false).GlobalId.value;
+      const win = live.e.rooms[0].parts.find((x) => /WINDOW/.test(x.cls)), roof = live.e.rooms[0].parts.find((x) => /SLAB/.test(x.cls) && x.exposure === 'outside');
+      const n1 = live.ed.changes.length;
+      live.ed.modelChange(E.uOps([{ guid: g(win.id), value: 2 }, { guid: g(roof.id), value: '0.15' }]), { label: 'x' });
+      const uu = E.uValues(WebIFC, live.ed.api, live.ed.mid, [...live.e.ids]);
+      ok(live.ed.changes.length === n1 + 1 && uu.get(win.id).u === 2 && uu.get(roof.id).u === 0.15 && uu.get(win.id).source === 'ifc', 'MW.617: two U-values pasted = ONE undo step; both are kept in the IFC');
+      live.ed.undo?.();
+      const uu2 = E.uValues(WebIFC, live.ed.api, live.ed.mid, [...live.e.ids]);
+      ok(uu2.get(win.id).u === 1.4 && uu2.get(roof.id).u === 0.2, 'MW.617: one Undo takes both back');
+      let k2 = null;
+      try { E.uOps([{ guid: g(win.id), value: 2 }, { guid: g(roof.id), value: 99 }]); } catch (e) { k2 = e.key; }
+      ok(k2 === 'energy.err.u', 'MW.617: a bad value anywhere refuses the whole paste');
+    }
+    let key = null;
+    try { E.roomInputsOp([{ guid: room.guid, key: 'ti', value: 80 }]); } catch (e) { key = e.key; }
+    ok(key === 'energy.err.room.range', 'MW.617: a temperature of 80 °C is refused with the limits', key);
+    key = null;
+    try { E.roomInputsOp([{ guid: room.guid, key: 'nope', value: 1 }]); } catch (e) { key = e.key; }
+    ok(key === 'energy.err.room.key', 'MW.617: an unknown input is refused');
+    key = null;
+    try { live.ed.modelChange(E.roomInputsOp([{ guid: 'doesnotexist00000000000', key: 'ti', value: 22 }]), { label: 'x' }); } catch (e) { key = e.key; }
+    ok(key === 'energy.err.gone', 'MW.617: a GlobalId that is no room is refused');
+  }
   // other inputs move it the way the formula says
   const R2 = E.loads(e, u, { te: -10, ach: 1, dd: 3000 })[0];
   ok(near(R2.heat.total, 20.8 * 31 + 5 * 11 + 16.75 * 31, 1e-6) && near(R2.annual, (20.8 + 16.75 + 5 * 11 / 31) * 3000 * 24 / 1000, 1e-6), 'colder (−10 °C), twice the air (1 an hour), 3000 degree-days: as the formula says');

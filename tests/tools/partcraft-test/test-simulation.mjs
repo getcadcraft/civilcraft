@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// module: run by bin/test-partcraft.mjs
 /**
  * test-simulation.mjs — PartCraft's Simulation and Generative kernels (voxel.js, fea.js, mg.js, topopt.js,
  * materials.js, sim.js, sim-worker.js), checked against closed-form references:

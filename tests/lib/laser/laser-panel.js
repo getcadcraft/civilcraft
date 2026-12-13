@@ -893,7 +893,7 @@ export function laserPanel(host) {
   }
   function saveCsv() {
     if (!ck.found?.length) return;
-    const rows = [[t('laser.ck-col-kind'), t('laser.ck-col-value'), t('laser.ck-col-limit'), t('laser.col-layer'), 'X (mm)', 'Y (mm)'], ...ck.found.map((f) => [...kindRow(f), mm3(f.at[0]), mm3(f.at[1])])];
+    const rows = [[t('laser.ck-col-kind'), t('laser.ck-col-value'), t('laser.ck-col-limit'), t('laser.col-layer'), t('laser.ck-col-x'), t('laser.ck-col-y')], ...ck.found.map((f) => [...kindRow(f), mm3(f.at[0]), mm3(f.at[1])])];
     host.download(host.fileName() + '-cut-check.csv', '﻿' + toCsv(rows), 'text/csv');
     host.print?.(t('laser.ck-csv-saved', { n: ck.found.length }));
   }

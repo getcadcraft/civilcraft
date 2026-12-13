@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+// module: run by bin/test-craftscript.mjs
 /**
  * test-craftlib.mjs — CraftScript builder D: every check of the analysis library (docs/SCRIPTING-SPEC.md §4,
  * docs/apps/craftscript.md "The analysis library"). Picked up by bin/test-craftscript.mjs (`--lib` runs only this).

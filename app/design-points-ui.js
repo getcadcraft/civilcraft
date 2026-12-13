@@ -73,7 +73,8 @@ export function createDesignPoints(ctx) {
   function click(h, w) {
     const at = h ? { x: h.x, y: h.y, z: h.z } : { x: w.x, y: w.y, z: undefined };
     let z = zIn.value.trim(), from = '';
-    if (z === '') {
+    if (Number.isFinite(w?.z)) z = w.z;   // 0.15 FX.1073: Civil input's typed elevation beats the box and the ground
+    else if (z === '') {
       if (Number.isFinite(at.z)) { z = at.z; from = h.kind === 'point' ? 'point' : 'snap'; }
       else { const g = ctx.ground(at.x, at.y); if (Number.isFinite(g)) { z = g; from = 'ground'; } else z = ''; }
     }

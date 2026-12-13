@@ -117,3 +117,7 @@
 @keyframes spl-run { from { left: -30%; } to { left: 100%; } }
 @keyframes app-boot-spin { to { transform: rotate(360deg); } }
 @media (max-width: 30rem) { .spl-meta { right: .6rem; top: .5rem; } }
+/* Studio on Android (app-splash.inc sets .spl-flat before the stage is parsed): the logo flat and still. No 3D layers, no camera, nothing animating on the stage:
+   an Android web view draws in the program's own process, and a graphics driver that gives up on the stacked 3D layers closes all of Studio (2026-12-12). */
+.spl-flat .spl-stage { perspective: none; animation: none; }
+.spl-flat .spl-stage *, .spl-flat .spl-status svg { transform: none !important; transform-style: flat !important; will-change: auto !important; animation: none !important; }

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file — parse-failure diagnostics of a file-format reader: technical English that names the format's own fields and limits (0.14 fixup 2026-12-12, flagged for the owner) */
 /**
  * rs-ctb-read.js — the Chitubox family reader (roadmap CVT.3): .cbddlp / .photon (magic 0x12FD0019), CTB version 2 (0x12FD0086, v2), CTB version 3 (0x12FD0086, v3),
  * CTB versions 4 and 5 in the plain layout (0x12FD0106, and 0x12FD0086 with version 4/5, which a real converter's file used) and the encrypted-settings layout (0x12FD0107,

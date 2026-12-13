@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-item-props-open.mjs — FX.727 (s-2340): the selected item's properties are not folded shut. The right panel's Item, Note and Mark
  * sections are data-af-free: open from the start, never shut by another section opening, folded only by their own heading.

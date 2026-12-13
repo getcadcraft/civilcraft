@@ -57,7 +57,7 @@ export function mountShellModules(host, { titleFollow = true, opened } = {}) {
   });
   when('ccAsk', 'ask', () => {
     ccAsk.attach({ control: host.control, context: host.askContext, system: host.skillPack /* the app's skill pack text, AC.5 */,
-                   selectionLine: host.askLine /* optional: "With your question: …" (MW.214) */, onSelection: host.onAskSelection });
+                   selectionLine: host.askLine /* optional: "With your question: …" (MW.214) */, selectionTools: host.askTools /* optional: buttons and a chip beside it (MW.604) */, selectionTools: host.askTools /* optional: buttons and a count beside it (MW.604) */, onSelection: host.onAskSelection });
     ccAsk.registerTools(host.control);
   });
   // when a file opens / saves (the app's own two places):  open: ccCalc.load(file.calcs); ccReasons.load(file.reasons);

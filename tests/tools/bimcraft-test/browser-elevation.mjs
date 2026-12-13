@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-elevation.mjs — the ribbon's Elevation and Tile Views (0.10 BT.10, BT.11) in the real page (/lab/bimcraft, headless), in the
  * "Ribbon and project browser" (docked) layout.

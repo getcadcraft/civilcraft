@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-agent-edit.mjs — the assistant's edit tools in the real app page (0.13 contributor tools): connection_get, connection_set, connection_delete, member_set, member_delete,
  * footing_add, footing_set, bolt_add, called through the page's own dispatcher (window.detailcraftControl.call, Settings › Assistants set to Edit in localStorage), each one undo step

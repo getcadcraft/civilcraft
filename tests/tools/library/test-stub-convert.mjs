@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// needs-args: <input> <out-dir> [--list]
 /**
  * TEST STUB ONLY — not the library converter.
  *

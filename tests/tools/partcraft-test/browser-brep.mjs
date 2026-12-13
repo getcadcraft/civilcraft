@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-brep.mjs — MW.3 on the page as it ships (https://getcadcraft.com/lab/partcraft, headless Chromium, the default mesh kernel):
  * Open a .brep and Export a part to .brep, with the real file dialog route (the hidden file input) and the real download.

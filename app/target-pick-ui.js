@@ -21,8 +21,12 @@ export function targetPickButton(ctx, { what, kinds, onPick }) {
     ctx.say(t('pick.tg.took', { name: hit.name || hit.from.id, kind: t('pick.tg.k.' + hit.what) }));
     onPick(hit);
   });   // Esc: the app ends the pick and says it was canceled; nothing was changed
-  const b = el('button', { type: 'button', className: 'cv-x btn-icon-cc cv-sta-pick', 'data-tg-pick': '', 'aria-label': text, 'data-bs-toggle': 'tooltip', 'data-bs-title': text }, el('i', { className: 'bi bi-crosshair', 'aria-hidden': 'true' }));
-  b.addEventListener('click', arm);
+  return crosshairButton(el, text, arm, { 'data-tg-pick': '' });
+}
+/** The crosshair Pick button every Pick uses (0.15 FX.1071: the clip boundary's and terrain template's shape pick is the same button). */
+export function crosshairButton(el, text, onclick, attrs = {}) {
+  const b = el('button', { type: 'button', className: 'cv-x btn-icon-cc cv-sta-pick', ...attrs, 'aria-label': text, 'data-bs-toggle': 'tooltip', 'data-bs-title': text }, el('i', { className: 'bi bi-crosshair', 'aria-hidden': 'true' }));
+  b.addEventListener('click', onclick);
   return b;
 }
 

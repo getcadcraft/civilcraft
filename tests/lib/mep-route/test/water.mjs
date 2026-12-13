@@ -35,6 +35,13 @@ ok(Math.abs(plan.paths.find((p) => p.id === 'wc').static - ((p0.id === 'wc' ? p0
 ok(plan.runs.every((r) => r.system === 'cw'), 'cold water system');
 ok(!plan.clash, 'no clash');
 
+console.log('== 0.14 MW.352: zones reach the water router (an outside zone costs, never blocks)');
+const args = { source: { p: [0, 2000, 300], out: [1, 0, 0] }, fixtures: fx.map((f, i) => ({ ...f, out: i < 3 ? [0, 1, 0] : [0, -1, 0] })), obstacles: [], rules, pressure: { source: 300, required: 100 }, clearance: 25 };
+const far = planWater({ ...args, zones: [{ box: { min: [-9000, -9000, -9000], max: [9000, -5000, 9000] }, kind: 'outside' }] });
+const lenOf = (p) => p.runs.reduce((n, r) => n + r.points.slice(1).reduce((m, q, i) => m + Math.hypot(q[0] - r.points[i][0], q[1] - r.points[i][1], q[2] - r.points[i][2]), 0), 0);
+ok(far.ok && Math.abs(lenOf(far) / lenOf(plan) - 1) < 0.01, 'an outside zone the runs never meet changes the total length by under 1 % (a zone face is a grid line, so a bend may sit a few mm elsewhere) (' + Math.round(lenOf(far)) + ' / ' + Math.round(lenOf(plan)) + ' mm)');
+const all = planWater({ ...args, zones: [{ box: { min: [-9000, -9000, -9000], max: [9000, 9000, 9000] }, kind: 'outside' }] });
+ok(all.ok, 'a zone over everything still routes (a cost, not a wall)', JSON.stringify(all.failed));
 console.log('== too little pressure, and a hot water return loop');
 const low = planWater({ source: { p: [0, 2000, 300], out: [1, 0, 0] }, fixtures: fx, rules, pressure: { source: 105, required: 100 } });
 ok(!low.ok && low.failed.some((f) => f.error === 'low-pressure' && f.short > 0), 'a source of 105 kPa fails the check and says by how many kPa', JSON.stringify(low.failed));

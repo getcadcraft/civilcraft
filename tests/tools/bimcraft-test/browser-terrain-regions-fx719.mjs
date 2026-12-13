@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-terrain-regions-fx719.mjs: 0.13 FX.719 P2 and FX.720 (lane A) in /lab/bimcraft (headless, real clicks): Build > Region draws a lawn
  * and a gravel area on the ground, Properties shows area / area on the slope / volume, a deeper pad lowers the regions with the grade,

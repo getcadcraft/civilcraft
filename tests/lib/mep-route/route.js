@@ -18,6 +18,11 @@
  *     p = [x, y, z] mm, out = the unit direction the pipe leaves the nozzle in; od = outside diameter (mm)
  *     → { ok: true, points: [[x, y, z]…] (nozzle to nozzle), length, bends, climbs }
  *     | { ok: false, error: 'blocked-start' | 'blocked-end' | 'no-route' | 'too-big' | 'axis' }
+ * 0.14 MW.352: `zones: [{ box: {min,max} | prism: {poly: [[x,y]…], zmin, zmax}, kind: 'ceiling-void' | 'occupied' | 'outside', cost?, under?: 'ceiling' | 'head' }]`.
+ *     A level run (X or Y) costs its length × the zone's cost where it lies in an occupied or outside zone (never infinite, so a route
+ *     is found whenever one was found without zones); a ceiling void costs 1 (the cheap place). Risers and drops are not weighed.
+ *     The zone faces become grid lines. The answer gains `lengths: { total, belowCeiling, belowHead, outside }` (mm, level runs only
+ *     except total; the straight stub out of each port, `lead` long, is left out). No zones → no `lengths`, and the paths are the ones found before zones existed.
  *   legsOf(points) → [{ a, b, axis: 'x'|'y'|'z', len }] · lengthOf(points) · hitsObstacle(points, obstacles, clear) → bool
  */
 
@@ -49,6 +54,47 @@ export function hitsObstacle(points, obstacles, clear = 0) {
   return false;
 }
 
+export const ZONE_COST = { 'ceiling-void': 1, occupied: 6, outside: 12 };
+const zoneBounds = (z) => (z.box ? z.box : z.prism ? { min: [Math.min(...z.prism.poly.map((q) => q[0])), Math.min(...z.prism.poly.map((q) => q[1])), z.prism.zmin], max: [Math.max(...z.prism.poly.map((q) => q[0])), Math.max(...z.prism.poly.map((q) => q[1])), z.prism.zmax] } : null);
+const inPoly = (x, y, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+// a point on a zone face counts as in the zone (a run along the ceiling plane is judged by the room below, the careful way)
+const inZone = (p, z) => (z.box ? [0, 1, 2].every((k) => p[k] >= z.box.min[k] - EPS && p[k] <= z.box.max[k] + EPS) : p[2] >= z.prism.zmin - EPS && p[2] <= z.prism.zmax + EPS && inPoly(p[0], p[1], z.prism.poly));
+const normZones = (zs) => (Array.isArray(zs) ? zs : []).filter((z) => z && (z.box || (z.prism && Array.isArray(z.prism.poly) && z.prism.poly.length >= 3)) && ZONE_COST[z.kind] !== undefined)
+  .map((z) => ({ ...z, cost: Number.isFinite(z.cost) && z.cost >= 1 ? z.cost : ZONE_COST[z.kind], bb: zoneBounds(z) }));
+/** The zone a point lies in that costs most (null = none). */
+const zoneAt = (p, zones) => { let best = null; for (const z of zones) if (inZone(p, z) && (!best || z.cost > best.cost)) best = z; return best; };
+/** The pieces of a route's level legs that lie in an occupied or outside zone: [{ a, b, len, kind, under }] (the legs are cut at every zone face along them, each piece judged at its middle).
+ *  `trim` = [mm, mm] left out at the path's start and end: the straight stub out of a port is not a choice, so it is neither weighed nor reported. */
+export function zoneSegments(points, zonesIn, trim = [0, 0]) {
+  const zones = normZones(zonesIn), out = [], total = lengthOf(points), t0 = Math.max(0, Number(trim[0]) || 0), t1 = total - Math.max(0, Number(trim[1]) || 0);
+  let acc = 0;
+  for (const l of legsOf(points)) {
+    const base = acc; acc += l.len;
+    if (l.axis === 'z') continue;
+    const ax = 'xyz'.indexOf(l.axis), sg = Math.sign(l.b[ax] - l.a[ax]) || 1;
+    // distance along the leg from a: clip to [t0, t1] (leg coordinate = a + sg * d)
+    const dLo = Math.max(0, t0 - base), dHi = Math.min(l.len, t1 - base);
+    if (dHi - dLo < EPS) continue;
+    const pos = (d) => l.a[ax] + sg * d, lo = Math.min(pos(dLo), pos(dHi)), hi = Math.max(pos(dLo), pos(dHi)), cuts = new Set([lo, hi]);
+    for (const z of zones) { for (const v of [z.bb.min[ax], z.bb.max[ax]]) if (v > lo && v < hi) cuts.add(v); if (z.prism && ax < 2) for (const q of z.prism.poly) if (q[ax] > lo && q[ax] < hi) cuts.add(q[ax]); }
+    const c = [...cuts].sort((x, y) => x - y);
+    for (let i = 1; i < c.length; i++) {
+      const m = l.a.slice(); m[ax] = (c[i - 1] + c[i]) / 2;
+      const z = zoneAt(m, zones);
+      if (!z || z.kind === 'ceiling-void') continue;
+      const pa = l.a.slice(), pb = l.a.slice(); pa[ax] = c[i - 1]; pb[ax] = c[i];
+      out.push({ a: pa, b: pb, len: c[i] - c[i - 1], kind: z.kind, under: z.under === 'head' ? 'head' : 'ceiling' });
+    }
+  }
+  return out;
+}
+/** Level-run lengths by zone, mm (see the header); total is every leg, risers and drops included. */
+export function zoneLengths(points, zonesIn, trim = [0, 0]) {
+  const out = { total: lengthOf(points), belowCeiling: 0, belowHead: 0, outside: 0 };
+  for (const g of zoneSegments(points, zonesIn, trim)) out[g.kind === 'outside' ? 'outside' : g.under === 'head' ? 'belowHead' : 'belowCeiling'] += g.len;
+  return out;
+}
+
 class Heap {
   constructor() { this.a = []; }
   get size() { return this.a.length; }
@@ -68,6 +114,7 @@ export function route(opt) {
   const climbCost = Number.isFinite(opt.climbCost) ? opt.climbCost : 0.3;
   const maxNodes = opt.maxNodes || 400000;
   const flat = !!opt.flat;
+  const zones = normZones(opt.zones);
   const obst = (opt.obstacles || []).map((o) => grow(o, clearance));
   const d0 = dirIndex(opt.from.out), d1 = dirIndex(opt.to.out);
   if (d0 < 0 || d1 < 0 || (flat && (d0 > 3 || d1 > 3 || Math.abs(opt.from.p[2] - opt.to.p[2]) > 1e-6))) return { ok: false, error: 'axis' };   // a nozzle must face along X, Y or Z (flat: X or Y, at one height)
@@ -82,6 +129,7 @@ export function route(opt) {
     const set = new Set([s[k], g[k], opt.from.p[k], opt.to.p[k]]);
     for (const b of obst) { set.add(b.min[k]); set.add(b.max[k]); }
     if (k === 2) for (const z of opt.levels || []) set.add(z);
+    for (const z of zones) { set.add(z.bb.min[k]); set.add(z.bb.max[k]); if (z.prism && k < 2) for (const q of z.prism.poly) set.add(q[k]); }
     const sorted = [...set].sort((a, b) => a - b);
     const lo = sorted[0] - minLeg * 2, hi = sorted[sorted.length - 1] + minLeg * 2;   // room to go round the outside
     const all = new Set([...sorted, lo, hi]);
@@ -123,7 +171,9 @@ export function route(opt) {
       const a = at(n.i, n.j, n.k), b = at(ni, nj, nk);
       if (edgeBlocked(a, b)) continue;
       const step = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]) + Math.abs(b[2] - a[2]);
-      const cost = n.g + step * (axisOf(DIRS[d]) === 2 ? 1 + climbCost : 1) + (turn ? bendCost : 0);
+      let zf = 1;
+      if (zones.length && axisOf(DIRS[d]) !== 2) { const z = zoneAt([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], zones); if (z) zf = z.cost; }
+      const cost = n.g + step * (axisOf(DIRS[d]) === 2 ? 1 + climbCost : zf) + (turn ? bendCost : 0);
       const run = turn ? step : n.run + step;
       const kk = key(ni, nj, nk, d, run);
       if (cost < (best.get(kk) ?? Infinity) - 1e-9) {
@@ -154,5 +204,7 @@ export function route(opt) {
     }
   }
   const legs = legsOf(pts);
-  return { ok: true, points: pts, length: legs.reduce((n, l) => n + l.len, 0), bends: legs.length - 1, climbs: legs.filter((l) => l.axis === 'z').length };
+  const res = { ok: true, points: pts, length: legs.reduce((n, l) => n + l.len, 0), bends: legs.length - 1, climbs: legs.filter((l) => l.axis === 'z').length };
+  if (zones.length) res.lengths = zoneLengths(pts, zones, [leads[0], leads[1]]);
+  return res;
 }

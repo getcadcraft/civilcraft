@@ -973,6 +973,8 @@ DECODERS.MLINESTYLE = (r, h, rec, ctx) => {
 
 // ---- 20.4.74 DICTIONARYVAR
 DECODERS.DICTIONARYVAR = (r, h, rec) => { rec.intval = r.RC(); rec.value = r.TV(); };
+// DBCOLOR: a colour-book colour (CMC: index, RGB word, colour and book names), named by an entity's ENC flag 0x4000
+DECODERS.DBCOLOR = (r, h, rec) => { rec.color = r.CMC(); };
 
 // ---- 20.4.75 HATCH
 DECODERS.HATCH = (r, h, rec, ctx) => {

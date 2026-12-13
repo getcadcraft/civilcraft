@@ -18,6 +18,10 @@ import { t } from './i18n.js';
 import { fixed } from './units.js';
 import { orderOf, AREA_METHODS } from './surface-merge.js';
 import { pointInPolygon } from './geom2d.js';
+import { polyArea } from './tin.js';
+import * as AD from './apply-draft.js';   // 0.15 FX.1070: drafts and pending changes
+import { applyBar } from './apply-draft-ui.js';
+import { shapeField } from './shape-pick-ui.js';   // 0.15 FX.1071: pick a shape in the drawing or type its name
 
 export function createMerge(ctx) {
   const { el } = ctx;
@@ -39,10 +43,10 @@ export function createMerge(ctx) {
   /** The closed outlines a clip can take its shape from. */
   function shapes() {
     const s = P().state;
-    return [...(s.features || []).filter((f) => f.closed).map((f) => ({ v: 'feature:' + f.id, label: t('mg.shape.feature', { name: f.name }) })),
-      ...(s.parcels || []).map((x) => ({ v: 'parcel:' + x.id, label: t('mg.shape.parcel', { name: x.name }) })),
-      ...s.pads.map((x) => ({ v: 'pad:' + x.id, label: t('mg.shape.pad', { name: x.name }) })),
-      ...(s.featureGroups || []).map((x) => ({ v: 'group:' + x.id, label: t('mg.shape.group', { name: x.name }) }))];   // 0.13 FX.777
+    return [...(s.features || []).filter((f) => f.closed).map((f) => ({ v: 'feature:' + f.id, name: f.name, label: t('mg.shape.feature', { name: f.name }) })),
+      ...(s.parcels || []).map((x) => ({ v: 'parcel:' + x.id, name: x.name, label: t('mg.shape.parcel', { name: x.name }) })),
+      ...s.pads.map((x) => ({ v: 'pad:' + x.id, name: x.name, label: t('mg.shape.pad', { name: x.name }) })),
+      ...(s.featureGroups || []).map((x) => ({ v: 'group:' + x.id, name: x.name, label: t('mg.shape.group', { name: x.name }) }))];   // 0.13 FX.777
   }
   /** Pass 163 (#2167): do two outlines share any ground? (a vertex of one inside the other, or edges that cross) */
   function ringsTouch(a, b) {
@@ -78,8 +82,14 @@ export function createMerge(ctx) {
   function addClip(target, pick = null) {
     const sh = shapes().filter((x) => !target || x.v !== 'pad:' + target && x.v !== 'feature:' + target && x.v !== 'group:' + target);
     if (!sh.length) { ctx.say(t('mg.clip.noshape')); return; }
-    const id = P().nextId('cl'), [kind, sid] = (pick?.shape || sh[0].v).split(':');
+    const id = P().nextId('cl');
     chooser = null;
+    if (!pick?.shape && !ctx.autoApply?.()) {   // 0.15 FX.1070: a new clip boundary is a draft: no shape taken, nothing cut or computed, until Apply
+      edit(t('mg.undo.clip.add'), (m) => { m.clips.push({ id, name: t('mg.clip.default', { n: m.clips.length + 1 }), draft: true, mode: pick?.mode === 'ground' ? 'ground' : 'out', targets: target ? [target] : null, ...(pick?.mode === 'ground' ? { grid: { method: 'idw' } } : {}) }); });
+      ctx.say(t('ap.clip.drafted'));
+      return;
+    }
+    const [kind, sid] = (pick?.shape || sh[0].v).split(':');
     edit(t('mg.undo.clip.add'), (m) => { m.clips.push({ id, name: t('mg.clip.default', { n: m.clips.length + 1 }), shape: { kind, id: sid }, mode: pick?.mode === 'in' ? 'in' : pick?.mode === 'ground' ? 'ground' : 'out', targets: target ? [target] : null, ...(pick?.mode === 'ground' ? { grid: { method: 'idw' } } : {}) }); });
     const it = target ? (P().graded().items || []).find((x) => x.id === target) : null;
     ctx.say(target && it && !it.clip?.by?.includes(id) ? t('mg.own.miss') : t('mg.clip.added'));
@@ -104,14 +114,30 @@ export function createMerge(ctx) {
         btn(t('mg.choose.cancel'), () => { chooser = null; ctx.refresh(); }, { 'mg-choose-cancel': o.id })));
   }
 
+  /** 0.15 FX.1070: Apply: every draft and pending change that is complete is made in ONE undo step (one rebuild). */
+  function applyClips() {
+    const ready = (P().state.merge?.clips || []).filter((c) => (c.draft || c.pend) && AD.working(c).shape);
+    if (!ready.length) return;
+    const ids = new Set(ready.map((c) => c.id)), names = ready.map((c) => AD.working(c).name);
+    edit(t('ap.undo.clip'), (m) => { for (const c of m.clips) if (ids.has(c.id)) AD.commit(c); });
+    ctx.say(t('ap.applied', { names: names.join(', ') }));
+  }
+  function discardClips() {
+    edit(t('ap.undo.discard'), (m) => { for (const c of m.clips) AD.drop(c); });
+    ctx.say(t('ap.discarded'));
+  }
+
   function clipBox(c, i, objs, sh) {
-    const upd = (label, fn) => edit(label, (m) => { const x = m.clips.find((y) => y.id === c.id); if (x) fn(x, m); });
+    const upd = (label, fn) => edit(label, (m, st) => { const x = m.clips.find((y) => y.id === c.id); if (x) AD.edit(x, fn, { auto: !!ctx.autoApply?.(), st }); });   // 0.15 FX.1070: a draft in place, a change to an applied one waits on a pending copy
+    const raw = c; c = AD.working(c);   // what the panel shows: the pending copy over the applied clip
     const nm = el('input', { type: 'text', className: 'cv-input', value: c.name, maxLength: 80, 'aria-label': t('mg.clip.name', { n: i + 1 }), 'data-mg-name': c.id });
-    nm.addEventListener('change', () => upd(t('mg.undo.clip'), (x) => { x.name = nm.value.trim().slice(0, 80) || t('mg.clip.default', { n: i + 1 }); }));
-    const cur = c.shape.kind + ':' + c.shape.id, gone = !sh.some((x) => x.v === cur);
-    const shape = el('select', { className: 'cv-select', 'aria-label': t('mg.clip.shape.of', { name: c.name }), 'data-mg-shape': c.id },
-      ...(gone ? [el('option', { value: cur, selected: true }, t('mg.clip.gone'))] : []), ...sh.map((x) => el('option', { value: x.v, selected: x.v === cur }, x.label)));
-    shape.addEventListener('change', () => upd(t('mg.undo.clip'), (x) => { const [k, id] = shape.value.split(':'); x.shape = { kind: k, id }; }));
+    nm.addEventListener('change', () => edit(t('mg.undo.clip'), (m) => { const x = m.clips.find((y) => y.id === c.id); if (x) { x.name = nm.value.trim().slice(0, 80) || t('mg.clip.default', { n: i + 1 }); if (x.pend) x.pend.name = x.name; } }));   // a new name is never held back
+    const cur = c.shape ? c.shape.kind + ':' + c.shape.id : '', gone = !!cur && !sh.some((x) => x.v === cur);
+    // 0.15 FX.1071: the list (long lists fill when opened, with a filter box), the crosshair Pick button and a typed name
+    const field = shapeField({ el, say: ctx.say, armPick: ctx.armPick, tol: ctx.tol }, { options: gone ? [{ v: cur, name: '', label: t('mg.clip.gone') }, ...sh] : sh, value: cur, aria: t('mg.clip.shape.of', { name: c.name }), key: c.id,
+      noneLabel: t('sp.choose'), hit: (v, w) => { const [k, id] = v.split(':'), poly = P().mergeShape({ kind: k, id }); return poly && poly.length >= 3 && pointInPolygon(w.x, w.y, poly) ? Math.abs(polyArea(poly)) : null; },
+      onChoose: (v) => upd(t('mg.undo.clip'), (x) => { const [k, id] = v.split(':'); x.shape = { kind: k, id }; }) });
+    const shape = field.select; shape.dataset.mgShape = c.id;
     const mode = el('select', { className: 'cv-select', 'aria-label': t('mg.clip.mode.of', { name: c.name }), 'data-mg-mode': c.id },
       el('option', { value: 'out', selected: c.mode !== 'in' && c.mode !== 'ground' }, t('mg.mode.out')), el('option', { value: 'in', selected: c.mode === 'in' }, t('mg.mode.in')),
       el('option', { value: 'ground', selected: c.mode === 'ground' }, t('mg.mode.ground')));
@@ -129,14 +155,17 @@ export function createMerge(ctx) {
     target.addEventListener('change', () => { if (target.value === '*') return; upd(t('mg.undo.clip'), (x) => { x.targets = target.value ? [target.value] : null; }); });
     const box = el('div', { className: 'cv-tpl-region', 'data-mg-clip': c.id },
       el('div', { className: 'cv-row' }, nm, icon('bi-trash3', t('mg.clip.remove', { name: c.name }), () => edit(t('mg.undo.clip.remove'), (m) => { m.clips = m.clips.filter((y) => y.id !== c.id); }), { 'mg-remove': c.id })),
-      el('div', { className: 'cv-props' }, el('span', { className: 'k' }, t('mg.clip.l.shape')), shape, el('span', { className: 'k' }, t('mg.clip.l.mode')), mode, el('span', { className: 'k' }, t('mg.clip.l.target')), target,
+      el('div', { className: 'cv-sp-block' }, el('span', { className: 'k' }, t('mg.clip.l.shape')), field.node),   // 0.15 FX.1071: the shape control has the full width of the panel
+      el('div', { className: 'cv-props' }, el('span', { className: 'k' }, t('mg.clip.l.mode')), mode, el('span', { className: 'k' }, t('mg.clip.l.target')), target,
         el('span', { className: 'k' }, t('mg.clip.l.grid')), gsel,
         ...(gm === 'idw' || gm === 'polyreg' ? [el('span', { className: 'k' }, t('ui.grid.power')), (() => { const i = gnum('power', t('ui.grid.power'), 1, 10, 'power'); i.dataset.mgGridPower = c.id; return i; })()] : []),
         ...(gm === 'abos' ? [el('span', { className: 'k' }, t('ui.grid.q')), (() => { const i = gnum('q', t('ui.grid.q'), 0.01, 100, 'q'); i.dataset.mgGridQ = c.id; return i; })(), el('span', { className: 'k' }, t('ui.grid.acc')), (() => { const i = gnum('acc', t('ui.grid.acc'), 0, 100, 'acc'); i.dataset.mgGridAcc = c.id; return i; })()] : [])));
     if (gm) box.append(el('p', { className: 'cv-note', 'data-mg-grid-note': c.id }, t(P().state.surface.tin ? 'mg.grid.notin' : 'mg.grid.note')));
+    const shown = raw.draft ? null : raw;   // what the model computes: the applied clip (a draft has none; a pending change is not in it yet)
+    if (!c.shape) return box;   // a draft with no shape yet: the Apply bar says what is missing
     if (gone || !P().mergeShape(c.shape)) box.append(el('p', { className: 'cv-report is-error', 'data-mg-problem': 'noshape' }, t('mg.clip.prob.noshape')));
-    else {
-      if (c.mode === 'ground') { box.append(el('p', { className: 'cv-note', 'data-mg-result': c.id }, t('mg.mode.ground.note'))); return box; }
+    else if (shown) {
+      if (shown.mode === 'ground') { box.append(el('p', { className: 'cv-note', 'data-mg-result': c.id }, t('mg.mode.ground.note'))); return box; }
       const hit = (P().graded().items || []).filter((it) => it.clip?.by?.includes(c.id));
       const txt = hit.length ? hit.map((it) => (it.clip.after > 0 ? t('mg.clip.res.item', { name: it.name, a: fixed(it.clip.before - it.clip.after, 1), left: fixed(it.clip.after, 1), u: areaU() }) : t('mg.clip.res.all', { name: it.name }))).join(' ') : t('mg.clip.res.none');
       box.append(el('p', { className: 'cv-note', 'data-mg-result': c.id }, txt));
@@ -165,6 +194,7 @@ export function createMerge(ctx) {
     if (!clips.length) out.push(el('p', { className: 'cv-note', 'data-mg-none': '' }, t('mg.clips.none')));
     const sh = shapes();
     clips.forEach((c, i) => out.push(clipBox(c, i, objs, sh)));
+    out.push(...applyBar({ el, autoApply: ctx.autoApply || (() => false) }, { items: clips, key: 'clips', missing: (c) => (AD.working(c).shape ? [] : [t('ap.miss.shape')]), apply: applyClips, discard: discardClips }));   // 0.15 FX.1070: Apply sits above Add a clip boundary
     out.push(el('div', { className: 'cv-actions' }, btn(t('mg.clip.add'), () => addClip(null), { 'mg-add': '' }), btn(t('mg.area.add'), () => addClip(null, { mode: 'ground' }), { 'mg-add-area': '' })));
     return out;
   }
@@ -173,7 +203,7 @@ export function createMerge(ctx) {
   function objectBlock(id) {
     const s = P().state, o = objects().find((x) => x.id === id);
     if (!o) return [];
-    const mine = (s.merge?.clips || []).filter((c) => !c.targets || c.targets.includes(id));
+    const mine = (P().mergeApplied()?.clips || []).filter((c) => !c.targets || c.targets.includes(id));   // 0.15 FX.1070: a draft cuts nothing
     const it = (P().graded().items || []).find((x) => x.id === id);
     const out = [el('h3', { className: 'cv-h3', 'data-mg-own': id }, t('mg.head')),
       el('div', { className: 'cv-props' }, el('span', { className: 'k' }, t('mg.col.order')), el('div', { className: 'cv-row' }, orderInput(o), el('span', { className: 'cv-unit' }, t('mg.order.hint'))))];

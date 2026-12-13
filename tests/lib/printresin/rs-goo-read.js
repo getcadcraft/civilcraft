@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file — parse-failure diagnostics of a file-format reader: technical English that names the format's own fields and limits (0.14 fixup 2026-12-12, flagged for the owner) */
 /**
  * rs-goo-read.js — the Elegoo GOO file reader (roadmap CVT.3): the bytes of a .goo in, the print settings, the previews and a lazy layer decoder out.
  * Our own code, the writer (rs-goo.js) run backwards, from Elegoo's published "Goo Format Spec V1.2" and the bytes of a real file (a .goo converted by a

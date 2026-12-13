@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-cad-13.mjs: 0.13 cad-13 real-page runs on /lab/cadcraft: FX.603 (an add-on window closes the start card, real Circuit
  * Simulator add-on), FX.616 (the tiny-plot hint), SU.2177 (TEXTPATH by hand). Headless, test admin session, under the browser lock.

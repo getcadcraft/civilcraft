@@ -132,6 +132,7 @@ export function boringSvg(b, { scale = 24, units = 'm', labels = {} } = {}) {
   if (b.kind === 'probe') return probeSvg(b, { scale, units, labels });
   const pit = b.kind === 'pit';
   const rows = boringRows(b), top = 56, depth = Math.max(b.depth, 1), h = depth * scale, W = 640, x0 = 70, x1 = x0 + (pit && b.length > 0 ? Math.min(260, Math.max(40, b.length * scale)) : 80);   // a pit's graphic column is as wide as the pit is long, to scale, capped
+  // i18n-ignore: English fallback words; the Soils window passes its translated labels (geo-ui.js)
   const L = { depth: 'Depth', soil: 'USCS', desc: 'Description', spt: 'N', water: 'Water', pit: 'Trial pit', ...labels };
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${top + h + 40}" width="${W}" height="${top + h + 40}" role="img" font-family="sans-serif" font-size="11"${pit ? ' data-kind="pit"' : ''}>`,
     `<text x="8" y="18" font-size="14" font-weight="bold">${esc(b.name)}</text><text x="8" y="34">${esc(`${pit ? L.pit + (b.length > 0 ? ' ' + b.length + (b.width > 0 ? ' × ' + b.width : '') : '') + '  ' : ''}x ${b.x.toFixed(2)}  y ${b.y.toFixed(2)}  z ${b.z.toFixed(2)}`)}</text>`,
@@ -251,6 +252,7 @@ export function profileSvg(profile, { vx = 1, width = 700, height = 300, title =
  * points: cleaned borings/pits/probes in `units`; labels: { boring, pit, probe, level, depth, north, legend } words.
  */
 export function investigationPlanSvg(points, { outline = null, units = 'm', labels = {} } = {}) {
+  // i18n-ignore: English fallback words; the Soils window passes its translated labels (geo-ui.js)
   const L = { boring: 'Boring', pit: 'Trial pit', probe: 'Probe', level: 'level', depth: 'depth', north: 'N', legend: 'Legend', ...labels };
   const pts = (points || []).filter((p) => p && fin(p.x) && fin(p.y)), ol = Array.isArray(outline) ? outline.filter((p) => p && fin(p.x) && fin(p.y)) : [];
   const W = 640, H = 480, mx = 60, top = 40, bottom = 70, pw = W - 2 * mx - 120, ph = H - top - bottom;

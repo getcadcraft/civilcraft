@@ -165,6 +165,45 @@ try {
   await open(P.toJSON(b), 'Plain.partcraft.json');
   const plain = await cur();
   ok(plain.version < 30 && !/"shared"|"fav"|buildWhen/.test(JSON.stringify(plain)), 'a part with none saves as before (version ' + plain.version + ')');
+  console.log('\n== 6. 0.14 MW.556: an assembly of two plates that link one file: Update all, one Undo');
+  {
+    const I = await import('../../public_html/assets/apps/partcraft/dev/i18n.js');
+    I.init({ locale: 'en', strings: JSON.parse(fs.readFileSync(new URL('../../public_html/assets/apps/partcraft/dev/lang/en.json', import.meta.url), 'utf8')) });
+    const A = await import('../../public_html/assets/apps/partcraft/dev/assembly.js');
+    const PS = await import('../../public_html/assets/apps/partcraft/dev/params-share.js');
+    const PPm = await import('../../public_html/assets/apps/partcraft/dev/params-part.js');
+    const csv = (w) => `name,value or formula,unit,note,source\r\nwidth,${w},,,\r\n`;
+    const mk = (id) => {
+      const pt = P.newPart('Plate');
+      const sk1 = P.addFeature(pt, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: F.blockSketch(100, 50).sk });
+      const ex = P.addFeature(pt, 'extrude', { sketch: sk1.id, depth: 10 });
+      pt.params = { vars: [], links: [{ target: ex.id + '.depth', expr: 'width / 10' }], shared: PS.readSharedText(csv(100), 'plates.csv', id).shared };
+      PPm.applyPartParams(pt);
+      return pt;
+    };
+    const asm = A.newAssembly('Plates');
+    const i1 = A.insertPart(asm, mk('platea0001')), i2 = A.insertPart(asm, mk('plateb0002'));
+    i2.place = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 200, 0, 0, 1];
+    await page.reload({ waitUntil: 'networkidle' });
+    await handles();
+    await pc((t) => window.partcraft.openText(t, 'Plates.partcraft-asm.json'), A.toJSON(asm));
+    await pc(() => window.partcraft.asmBuilt()); await page.waitForTimeout(300);
+    const depths = () => pc(() => Object.values(window.partcraft.asm.parts).map((p) => p.part.features.find((f) => f.type === 'extrude').depth));
+    ok((await depths()).join() === '10,10', 'the assembly opened with two plates, depth 10 each');
+    ok(await page.locator('[data-asm-shared-file="plates.csv"]').count() === 1, 'the Shared parameters block lists the file once');
+    await put('plates.csv', csv(150));
+    await page.click('[data-asm-shared-update="plates.csv"]');
+    await page.waitForFunction(() => window.partcraft.asm && Object.values(window.partcraft.asm.parts).every((p) => p.part.features.find((f) => f.type === 'extrude').depth === 15), null, { timeout: 15000 });
+    await pc(() => window.partcraft.asmBuilt()); await page.waitForTimeout(300);
+    const line = await page.evaluate(() => document.body.innerText);
+    ok((await depths()).join() === '15,15', 'both plates changed after one Update');
+    ok(/Updated from plates\.csv: 2 parts rebuilt\. width 100 → 150/.test(line), 'the status line names the value and the parts');
+    await shot('asm-shared-updated');
+    await page.click('.pc-tools [data-cmd="undo"]'); await page.waitForTimeout(400);
+    await pc(() => window.partcraft.asmBuilt());
+    ok((await depths()).join() === '10,10', 'one Undo takes both plates back');
+  }
+
   ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ': ' + h.problems.join('; ') : ''));
 } catch (e) { await h.failed(e); }
 await h.finish();

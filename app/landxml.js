@@ -718,8 +718,9 @@ function coordGeomTotalReachesEndpoints(length, els, maxStep) {
   return total.value + total.rounding + ALIGNMENT_FIT_EPSILON >= minChord;
 }
 
+// i18n-ignore: LandXML angularUnit values, file-format tokens
 const RADIANS_PER_LANDXML_ANGLE = {
-  radians: 1, grads: Math.PI / 200, 'decimal degrees': Math.PI / 180, 'decimal dd.mm.ss': Math.PI / 180,
+  radians: 1, grads: Math.PI / 200, 'decimal degrees': Math.PI / 180, 'decimal dd.mm.ss': Math.PI / 180, // i18n-ignore: LandXML file tokens
 };
 
 // LandXML rot controls direction. The numeric delta supplies the sweep magnitude.
@@ -727,6 +728,7 @@ function arcSweepRange(token, angularUnit) {
   const angle = coordGeomMeasure(token), step = coordGeomStep(token);
   if (angle === undefined || !Number.isFinite(step)) return null;
   let magnitude = Math.abs(angle), quantum = step;
+  // i18n-ignore: LandXML angularUnit value, a file-format token
   if (angularUnit === 'decimal dd.mm.ss') {
     if (magnitude > 360) return null;
     const digits = Math.min(100, Math.max(0, -Math.round(Math.log10(step))));

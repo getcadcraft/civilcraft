@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-labelback.mjs — "Label background" for measurements (FX.715; request: the white rectangle behind a
  * measurement covers the linework under it). In a real (headless) browser against /lab: a length is drawn over the plan's

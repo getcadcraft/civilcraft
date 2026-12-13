@@ -290,6 +290,8 @@ export async function egMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
       ed.undo();
       err = null; try { await T.runs_sizes_set.run({ changes: [{ run: 'nope', size: '1' }] }); } catch (e) { err = e; }
       ok(err?.code === 'not_found', 'runs_sizes_set with an unknown run: not_found');
+      err = null; try { await T.ducts_add.run({ source: 'x', terminals: [{ equipment: 'y', airflowLps: 50 }] }); } catch (e) { err = e; }
+      ok(err?.code === 'not_open' && err.next.length >= 1, 'ducts_add with no mounted router (no page): not_open with something to try (MW.352; the lab run is tools/mep-route/browser-ceilings.mjs step 6)');
       err = null; try { await T.loads_set.run({ element: dg }); } catch (e) { err = e; }
       ok(err?.code === 'invalid_argument', 'loads_set with nothing to set: invalid_argument');
       await T.loads_set.run({ element: dg, airflowLps: 90 });
@@ -321,7 +323,7 @@ export async function egMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
       const posted = [];
       const saved = [];
       const ui = UI.mountMepCalc(pane, { w: () => w(), save: async (name, text) => saved.push([name, text]), apply: async (label, op) => ed.modelChange(op, { label }), problems: { source: () => ({ set: (l) => posted.push(l) }) } });
-      ok(find(pane, (n) => n.attrs['data-mepc-tab']).length === 5, 'the pane has five tabs: pipes, ducts, cables, lighting, circuits (0.12 FX.480)');
+      ok(find(pane, (n) => n.attrs['data-mepc-tab']).length === 7, 'the pane has seven tabs: pipes, ducts, ventilation, gas, cables, lighting, circuits (0.12 FX.480; MW.452; MW.574)');
       ui.state.pipes.system = 'zz';
       await click(find(pane, (n) => n.attrs['data-mepc-check'] === 'pipes')[0]);
       ok(/mepc\.err\.norun|no runs/i.test(pane.textContent) && posted.at(-1).length === 0, 'a system with no runs: the pane says so and clears its Problems');

@@ -42,6 +42,7 @@ function clean(s) {
     connectors: rows(o.connectors, 2000, (c) => ({ id: t(c.id, 30), x: num(c.x), y: num(c.y), z: num(c.z) })),
     wires: rows(o.wires, 5000, (w) => ({ id: t(w.id, 30), from: t(w.from, 30), to: t(w.to, 30), od: num(w.od), mm2: num(w.mm2) })),
     options: { clearance: num(op.clearance, 2), cell: num(op.cell, 0), allow: num(op.allow, 15), loop: num(op.loop, 0), slack: num(op.slack, 3), bendFactor: num(op.bendFactor, 4) },
+    via: rows(o.via, 500, (v) => ({ id: t(v.id, 20), bundle: t(v.bundle, 70), x: num(v.x), y: num(v.y), z: num(v.z), size: num(v.size), face: ['+x', '-x', '+y', '-y', '+z', '-z'].includes(v.face) ? v.face : '', box: num(v.box) })),
     view: { az: num(o.view && o.view.az, -35), el: num(o.view && o.view.el, 28) }, system: typeof o.system === 'string' ? o.system.slice(0, 2e6) : '' };
 }
 
@@ -63,6 +64,66 @@ export function mountPanel(root, host) {
 
   const boxesNow = () => [...assembly, ...state.boxes.filter((b) => [b.x0, b.y0, b.z0, b.x1, b.y1, b.z1].every((v) => v !== '')).map((b) => ({ x0: Math.min(b.x0, b.x1), x1: Math.max(b.x0, b.x1), y0: Math.min(b.y0, b.y1), y1: Math.max(b.y0, b.y1), z0: Math.min(b.z0, b.z1), z1: Math.max(b.z0, b.z1) }))];
   const optionsNow = () => ({ ...state.options });
+  // points and clips (0.14 MW.507): state.via rows → bundles for the engine. A bundle is named 'from|to'; its points run from `from` to `to`.
+  const FACE = { '+x': [1, 0, 0], '-x': [-1, 0, 0], '+y': [0, 1, 0], '-y': [0, -1, 0], '+z': [0, 0, 1], '-z': [0, 0, -1] };
+  const viaOk = (v) => v.x !== '' && v.y !== '' && v.z !== '';
+  function bundlesNow() {
+    const m = new Map();
+    for (const v of state.via) {
+      if (!viaOk(v) || !v.bundle.includes('|')) continue;
+      const [from, to] = v.bundle.split('|');
+      if (!m.has(v.bundle)) m.set(v.bundle, { from, to, via: [] });
+      m.get(v.bundle).via.push({ id: v.id, at: [v.x, v.y, v.z], ...(v.size && FACE[v.face] ? { clip: { size: v.size, normal: FACE[v.face] } } : {}) });
+    }
+    return [...m.values()];
+  }
+  const undoStack = [];
+  const snap = () => { undoStack.push(JSON.stringify(state.via)); if (undoStack.length > 100) undoStack.shift(); };
+  const viaChanged = () => { result = null; save(); draw(); };
+  const bundleOpts = () => { const seen = new Set(), out = []; for (const w of state.wires) { if (!w.from || !w.to || w.from === w.to) continue; const k = w.from + '|' + w.to, k2 = w.to + '|' + w.from; if (seen.has(k) || seen.has(k2)) continue; seen.add(k); out.push([k, w.from + ' → ' + w.to]); } return out; };
+  const newId = (p) => { let n = state.via.length + 1; while (state.via.some((v) => v.id === p + n)) n++; return p + n; };
+  const viaPick = { bundle: '', box: 0, face: '+z', size: 10 };
+  const faceCenter = (b, f) => { const c = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2], k = 'xyz'.indexOf(f[1]), r = c.slice(); r[k] = f[0] === '+' ? [b.x1, b.y1, b.z1][k] : [b.x0, b.y0, b.z0][k]; return r; };
+  function addPoint() {
+    const bo = bundleOpts(); const bundle = viaPick.bundle && bo.some((x) => x[0] === viaPick.bundle) ? viaPick.bundle : (bo[0] || [''])[0];
+    if (!bundle) { say(t('err.novia'), true); return; }
+    const [f, to] = bundle.split('|'), c = state.connectors, A = c.find((x) => x.id === f), B = c.find((x) => x.id === to), bx = boxesNow();
+    let p = [0, 0, 0];
+    if (A && B && A.x !== '' && B.x !== '') { p = [(A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2]; if (bx.length) p[2] = Math.max(p[2], ...bx.map((b) => b.z1)) + 10; }
+    snap(); state.via.push({ id: newId('P'), bundle, x: Math.round(p[0]), y: Math.round(p[1]), z: Math.round(p[2]), size: '', face: '', box: '' });
+    viaChanged(); say(t('done.addpoint'));
+  }
+  function addClip() {
+    const bo = bundleOpts(), bundle = viaPick.bundle && bo.some((x) => x[0] === viaPick.bundle) ? viaPick.bundle : (bo[0] || [''])[0], bx = boxesNow(), b = bx[viaPick.box];
+    if (!bundle) { say(t('err.novia'), true); return; }
+    if (!b) { say(t('err.noface'), true); return; }
+    const p = faceCenter(b, viaPick.face);
+    snap(); state.via.push({ id: newId('C'), bundle, x: Math.round(p[0] * 100) / 100, y: Math.round(p[1] * 100) / 100, z: Math.round(p[2] * 100) / 100, size: viaPick.size, face: viaPick.face, box: viaPick.box });
+    viaChanged(); say(t('done.addclip', { size: viaPick.size }));
+  }
+  function viaFold(open) {
+    const bo = bundleOpts(), bx = boxesNow();
+    if (!viaPick.bundle && bo.length) viaPick.bundle = bo[0][0];
+    const rowsEl = state.via.map((v, i) => el('div', { className: 'ecp-row', 'data-ecp-via': v.id },
+      el('strong', {}, (v.size ? t('via.clip', { size: v.size }) : t('via.point')) + ' ' + v.id + ' · ' + v.bundle.replace('|', ' → ')),
+      ...['x', 'y', 'z'].map((k) => field({ label: k, value: v[k], data: 'via.' + i + '.' + k, onchange: (val) => { snap(); v[k] = val; viaChanged(); } })),
+      v.size ? field({ label: t('f.clipsize'), type: 'select', value: String(v.size), options: H.CLIP_SIZES.map((s) => [String(s), s + ' mm']), data: 'via.' + i + '.size', onchange: (val) => { snap(); v.size = Number(val); viaChanged(); } }) : null,
+      button('↑', () => { if (i > 0) { snap(); [state.via[i - 1], state.via[i]] = [state.via[i], state.via[i - 1]]; viaChanged(); } }, { data: 'via.up' }),
+      button('↓', () => { if (i + 1 < state.via.length) { snap(); [state.via[i + 1], state.via[i]] = [state.via[i], state.via[i + 1]]; viaChanged(); } }, { data: 'via.down' }),
+      button(t('act.remove'), () => { snap(); state.via.splice(i, 1); viaChanged(); }, { icon: 'trash', data: 'via.remove' })));
+    return fold('via', t('sec.via'), open, note(t('via.intro')),
+      grid(field({ label: t('f.viabundle'), type: 'select', value: viaPick.bundle, options: bo.length ? bo : [['', '–']], data: 'via.bundle', onchange: (v) => { viaPick.bundle = v; } }),
+        field({ label: t('f.clipbox'), type: 'select', value: String(viaPick.box), options: bx.length ? bx.map((b, i) => [String(i), '#' + (i + 1)]) : [['0', '–']], data: 'via.box', onchange: (v) => { viaPick.box = Number(v); } }),
+        field({ label: t('f.clipface'), type: 'select', value: viaPick.face, options: Object.keys(FACE).map((f) => [f, f]), data: 'via.face', onchange: (v) => { viaPick.face = v; } }),
+        field({ label: t('f.clipsize'), type: 'select', value: String(viaPick.size), options: H.CLIP_SIZES.map((s) => [String(s), s + ' mm']), data: 'via.csize', onchange: (v) => { viaPick.size = Number(v); } })),
+      el('div', { className: 'ecp-row' }, button(t('act.addpoint'), addPoint, { icon: 'geo-alt', data: 'addpoint' }), button(t('act.addclip'), addClip, { icon: 'paperclip', data: 'addclip' }),
+        button(t('act.undo'), () => { const s = undoStack.pop(); if (s === undefined) { say(t('err.noundo'), true); return; } state.via = JSON.parse(s); viaChanged(); say(t('done.undo')); }, { icon: 'arrow-counterclockwise', data: 'via.undo' })),
+      ...rowsEl, note(t('via.nopick')));
+  }
+  function partsList() {
+    const rows = H.clipCounts(bundlesNow());
+    return { rows, text: rows.map((r) => t('parts.clip', { size: r.size, n: r.count })).join('; ') };
+  }
 
   // ------------------------------------------------------------------------------------------------ the picture (a wireframe you can turn)
   function picture() {
@@ -95,6 +156,7 @@ export function mountPanel(root, host) {
     out.route.replaceChildren(
       el('p', { className: 'ecp-big', 'data-ecp-val': 'total' }, t('out.total', { n: r.wires.filter((w) => w.mm !== null).length, m: (total / 1000).toFixed(2) })),
       ...r.problems.map((p) => note(t('prob.' + p.code, { ...p, wires: (p.wires || []).join(', ') }), p.code === 'bend' || p.code === 'od' ? 'warn' : 'err')),
+      partsList().rows.length ? el('p', { 'data-ecp-val': 'parts' }, t('parts.title') + ' ' + partsList().text) : null,
       el('h4', {}, t('out.bundles')),
       table(r.groups.map((g) => [g.from + ' - ' + g.to, String((g.wires || []).length), g.ok ? f1(g.length) : '–', f1(g.od), g.ok ? String(g.bends.length) : '–', g.ok ? (g.bends.every((b) => b.ok) ? t('yes') : t('no')) : '–']), [t('col.bundle'), t('col.wires'), t('col.routed'), t('col.od'), t('col.bends'), t('col.bendok')]),
       el('h4', {}, t('out.wires')),
@@ -108,7 +170,7 @@ export function mountPanel(root, host) {
     const ws = state.wires.filter((w) => w.id && w.from && w.to).map((w) => ({ id: w.id, from: w.from, to: w.to, od: w.od === '' ? 0 : w.od, mm2: w.mm2 === '' ? undefined : w.mm2 }));
     if (!cs.length || !ws.length) { say(t('err.nothing'), true); return; }
     const t0 = Date.now();
-    result = H.routeHarness({ obstacles: boxesNow(), connectors: cs, wires: ws, options: optionsNow() });
+    result = H.routeHarness({ obstacles: boxesNow(), connectors: cs, wires: ws, bundles: bundlesNow(), options: optionsNow() });
     showRoute();
     const n = result.wires.filter((w) => w.mm !== null).length;
     say(t('done.route', { n, groups: result.groups.length, ms: Date.now() - t0 }), result.problems.some((p) => p.code === 'noroute' || p.code === 'connector'));
@@ -165,6 +227,7 @@ export function mountPanel(root, host) {
       out.pic, out.route,
       el('div', { className: 'ecp-row' },
         button(t('act.savelengths'), () => { if (!result) { say(t('route.none'), true); return; } host.download(base() + '.lengths.json', H.lengthsFile(result, state.name), 'application/json'); say(t('done.savelengths')); }, { icon: 'download', data: 'savelengths' }),
+        button(t('act.partscsv'), () => { const rows = H.clipCounts(bundlesNow()); if (!rows.length) { say(t('err.noclips'), true); return; } host.download(base() + ' parts.csv', '\ufeff' + [[t('col.part'), t('col.count')], ...rows.map((r) => [t('parts.clipname', { size: r.size }), r.count])].map((r) => r.join(',')).join('\r\n') + '\r\n', 'text/csv'); say(t('done.partscsv')); }, { icon: 'table', data: 'partscsv' }),
         button(t('act.wirecsv'), () => {
           if (!result) { say(t('route.none'), true); return; }
           const rows = result.wires.map((w) => ({ id: w.id, from: (state.wires.find((x) => x.id === w.id) || {}).from, to: (state.wires.find((x) => x.id === w.id) || {}).to, mm: w.mm, how: w.mm === null ? '' : '3d' }));
@@ -244,7 +307,7 @@ export function mountPanel(root, host) {
     const isOpen = (id, d) => (first ? d : was.has(id));
     root.replaceChildren(el('div', { className: 'ecp', 'data-harness3d': '' },
       note(t('notice'), 'warn'), ...(host.notes || []).map((n) => note(n)),
-      routeFold(isOpen('route', true)), systemFold(isOpen('system', false)),
+      routeFold(isOpen('route', true)), viaFold(isOpen('via', false)), systemFold(isOpen('system', false)),
       el('div', { className: 'ecp-row' },
         button(t('act.example'), () => { state = clean(exampleState((k) => t(k))); assembly = []; assemblyName = ''; result = null; sys = V.cleanSystem(safeJson(state.system)); pickA = ''; pickB = ''; draw(); say(t('done.example')); }, { icon: 'lightbulb', data: 'example' }),
         button(t('act.clear'), () => { state = clean({}); assembly = []; assemblyName = ''; result = null; sys = V.cleanSystem({}); pickA = ''; pickB = ''; draw(); say(t('done.clear')); }, { icon: 'eraser', data: 'clear' })),

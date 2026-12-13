@@ -199,7 +199,7 @@ export function planRefrigerant(opt) {
   const secOf = (cap, u) => { const q = pair(cap, u); return { shape: 'round', w: q.w, h: Math.max(q.liquid.od, q.gas.od), key: q.gas.key + '/' + q.liquid.key, pair: q }; };
   const total = units.reduce((n, u) => n + (u.capacity || 1), 0);
   const net = routeNetwork({
-    source: { p: opt.outdoor.p, out: opt.outdoor.out, section: secOf(total, null) }, pipe: true, clearance: opt.clearance ?? 25, obstacles: opt.obstacles || [],
+    source: { p: opt.outdoor.p, out: opt.outdoor.out, section: secOf(total, null) }, pipe: true, clearance: opt.clearance ?? 25, obstacles: opt.obstacles || [], zones: opt.zones && opt.zones.length ? opt.zones : undefined,
     terminals: units.map((u) => ({ id: u.id, p: u.p, out: u.out, flow: u.capacity || 1, section: secOf(u.capacity || 1, u) })), sizeFor: (c) => secOf(c, null),
   });
   if (!net.ok) return empty(net.failed);

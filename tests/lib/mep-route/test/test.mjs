@@ -5,7 +5,7 @@
  * behind partitions, under a beam and a slab — boxes only, no app. BimCraft's own test (bin/test-bimcraft.mjs --autoroute)
  * draws the same kind of network as runs and saves it as IFC4.
  */
-import { route, legsOf, hitsObstacle } from '../route.js';
+import { route, legsOf, hitsObstacle, zoneLengths } from '../route.js';
 import { routeNetwork, sliceLine, lineLength, selfOverlaps } from '../network.js';
 
 let good = 0, bad = 0;
@@ -82,5 +82,36 @@ const again = routeNetwork({ source: src, terminals, obstacles, sizeFor });
 ok(JSON.stringify(again.runs) === JSON.stringify(N.runs), 'same input → same network');
 const blocked = routeNetwork({ source: src, terminals: [...terminals, { id: 'X', p: [6150, 4000, 3800], out: [0, 0, 1], flow: 100 }], obstacles, sizeFor });
 ok(blocked.ok && blocked.failed.length === 1 && blocked.failed[0].id === 'X' && blocked.runs.filter((r) => r.end === 'terminal').length === 3, 'a terminal inside the beam is listed as failed; the rest is still made', JSON.stringify(blocked.failed));
+console.log('== zones (MW.352): ceiling void, occupied, outside');
+{
+  const A = { from: { p: [0, 0, 1200], out: [1, 0, 0] }, to: { p: [8000, 0, 1200], out: [-1, 0, 0] }, od: 250, minLeg: 600, lead: 300 };
+  const walls = [box([-9000, -1200, 0], [19000, -1000, 3000]), box([-9000, 1000, 0], [19000, 1200, 3000]), box([-9000, -1200, 3000], [19000, 1200, 3300]), box([-9000, -1200, -300], [19000, 1200, 0])];
+  const zOcc = { box: box([1000, -1000, 0], [7000, 1000, 2400]), kind: 'occupied' }, zVoid = { box: box([1000, -1000, 2400], [7000, 1000, 3000]), kind: 'ceiling-void' };
+  const plain = route({ ...A, obstacles: walls });
+  const zoned = route({ ...A, obstacles: walls, zones: [zOcc, zVoid] });
+  ok(plain.ok && zoned.ok && plain.lengths === undefined, 'a route without zones carries no lengths');
+  ok(zoned.ok && zoned.lengths.belowCeiling === 0 && zoned.points.some((p) => p[2] > 2400), 'the cheap path goes up into the void: 0 mm below the ceiling', JSON.stringify(zoned.lengths));
+  ok(zoned.ok && Math.abs(zoned.lengths.total - zoned.length) < 1e-6 && zoneLengths(plain.points, [zOcc, zVoid]).belowCeiling > 5000, 'the same line left at 1200 mm would be reported: ' + Math.round(zoneLengths(plain.points, [zOcc, zVoid]).belowCeiling) + ' mm');
+  const slab = box([3000, -1000, 2400], [4000, 1000, 3000]);   // blocks the void across the room
+  const forced = route({ ...A, obstacles: [...walls, slab], zones: [zOcc, zVoid] });
+  ok(forced.ok && forced.lengths.belowCeiling > 0, 'a blocked void still gives a route, with meters below the ceiling', JSON.stringify(forced.lengths));
+  ok(forced.ok && forced.lengths.belowHead === 0 && forced.lengths.outside === 0, 'and nothing reported under head height or outside');
+  const head = route({ ...A, obstacles: [...walls, slab], zones: [{ ...zOcc, under: 'head' }, zVoid] });
+  ok(head.ok && head.lengths.belowHead === forced.lengths.belowCeiling && head.lengths.belowCeiling === 0, 'an occupied zone marked under: head is counted as below head height');
+  const B = { from: { p: [0, 0, 1000], out: [1, 0, 0] }, to: { p: [6000, 0, 1000], out: [-1, 0, 0] }, od: 250, minLeg: 600, lead: 300 };
+  const pillar = box([2500, -500, -9000], [3500, 500, 9000]);
+  const outsideLow = { box: box([-1000, -50000, -90000], [9000, -500, 90000]), kind: 'outside' };
+  const shortcut = route({ ...B, obstacles: [pillar], zones: [outsideLow] });
+  ok(shortcut.ok && shortcut.lengths.outside === 0, 'an outside shortcut is not taken when the way round inside costs the same or less', JSON.stringify(shortcut.lengths));
+  const wall2 = box([2500, 500, -9000], [3500, 50000, 9000]);
+    const pushed = route({ ...B, obstacles: [pillar, wall2], zones: [outsideLow] });
+  ok(pushed.ok && pushed.lengths.outside > 0, 'when it is the only way, the route goes outside and the meters are named', JSON.stringify(pushed.lengths));
+  ok(route({ ...B, obstacles: [pillar, wall2], zones: [{ box: box([-9000, -9000, -9000], [19000, 9000, 9000]), kind: 'outside', cost: 1000 }] }).ok, 'a very high cost never turns a possible route into none');
+  const pz = route({ ...A, obstacles: walls, zones: [{ prism: { poly: [[1000, -1000], [7000, -1000], [7000, 1000], [1000, 1000]], zmin: 0, zmax: 2400 }, kind: 'occupied' }] });
+  ok(pz.ok && pz.lengths.belowCeiling === 0, 'a prism zone is weighed like a box', JSON.stringify(pz.lengths));
+  const none = route({ ...A, obstacles: walls, zones: [] });
+  ok(JSON.stringify(none) === JSON.stringify(plain), 'zones: [] → byte-equal route to none given');
+  ok(JSON.stringify(plain.points) === '[[0,0,1200],[8000,0,1200]]', 'stored expectation: the plain corridor route is the straight line', JSON.stringify(plain.points));
+}
 console.log((bad ? 'FAILED ' : 'passed ') + good + ' / ' + (good + bad));
 process.exit(bad ? 1 : 0);

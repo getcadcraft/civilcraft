@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// module: run by bin/test-partcraft.mjs
 /**
  * test-sketch-tools.mjs — PartCraft sketch splines, intersections and editing tools (assets/apps/partcraft/dev/
  * sketch-spline.js, sketch-intersect.js, sketch-tools.js and the spline parts of sketch.js / solver.js / brep.js):

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-views09.mjs — BimCraft 0.9 D8.12 (working style, A–D) and SU.1123 in the lab, headless, real clicks (session `bim-views-09`).
  *   node tools/bimcraft-test/browser-views09.mjs [--shots <dir>] [--only w,a,b,c,d,s,t]

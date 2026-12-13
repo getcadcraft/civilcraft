@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-offline.mjs — offline add-ons in a real browser (0.9 OF.1–OF.4; docs/0.9-OFFLINE-ADDONS.md). Run as root.
  *

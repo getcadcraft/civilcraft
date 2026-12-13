@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// module: run by bin/test-partcraft.mjs
 /**
  * test-thermal.mjs — PartCraft's thermal, thermal-stress and buckling kernels (thermal.js, buckling.js, sim-thermal.js,
  * thermal-worker.js, the thermal values in materials.js), checked against closed-form references on exact-kernel blocks:

@@ -41,36 +41,71 @@ const r6 = (v) => Math.round(v * 1e6) / 1e6;
 export function defaults(units) {
   const m = units === 'm';
   return { height: m ? 1.8 : 6, postSize: m ? 0.1 : 0.33, postSpacing: m ? 2.4 : 8, embed: m ? 0.6 : 2, gap: m ? 0.05 : 0.15, maxGap: m ? 0.15 : 0.5, panelThk: m ? 0.03 : 0.1,
-    rails: 2, railSize: m ? 0.05 : 0.17, picketW: m ? 0.09 : 0.3, picketGap: m ? 0.01 : 0.03, gateWidth: m ? 1 : 3.5, doubleFrom: m ? 1.8 : 6, cornerDeg: 20, terrain: 'raked', style: 'panel' };
+    rails: 2, railSize: m ? 0.05 : 0.17, picketW: m ? 0.09 : 0.3, picketGap: m ? 0.01 : 0.03, gateWidth: m ? 1 : 3.5, doubleFrom: m ? 1.8 : 6, cornerDeg: 20, chordTol: m ? 0.03 : 0.1, terrain: 'raked', style: 'panel' };
 }
 
 export function clean(rec, units) {
   if (!rec || typeof rec !== 'object' || !/^fc\d{1,9}$/.test(String(rec.id))) return null;
   const pts = (Array.isArray(rec.pts) ? rec.pts.slice(0, 5000) : []).filter((q) => q && fin(q.x) && fin(q.y) && Math.abs(q.x) < 1e9 && Math.abs(q.y) < 1e9).map((q) => ({ x: q.x, y: q.y }));
   const closed = rec.closed === true;
+  // MW.377: bulges[i] = tan(theta/4) of the segment from pts[i] to the next point (+ anticlockwise, 0 a line; as the wall arcs); smooth = a curve through the points
+  const nSeg = closed ? pts.length : pts.length - 1;
+  const bulges = Array.isArray(rec.bulges) && rec.smooth !== true ? Array.from({ length: Math.max(0, nSeg) }, (_, i) => (fin(rec.bulges[i]) && Math.abs(rec.bulges[i]) <= 1 ? rec.bulges[i] : 0)) : [];
   if (pts.length < (closed ? 3 : 2)) return null;
   const d = defaults(units), pos = (v, dv, max = 1e4) => (fin(v) && v > 0 && v <= max ? v : dv), nn = (v, dv, max = 1e4) => (fin(v) && v >= 0 && v <= max ? v : dv);
   const gates = (Array.isArray(rec.gates) ? rec.gates.slice(0, 200) : []).filter((g) => g && fin(g.s) && g.s >= 0 && fin(g.width) && g.width > 0 && g.width < 1e3)
     .map((g) => ({ s: g.s, width: g.width, name: str(g.name, 60) })).sort((a, b) => a.s - b.s);
-  return { id: String(rec.id), name: str(rec.name) || String(rec.id), pts, closed, style: STYLES.includes(rec.style) ? rec.style : d.style, terrain: TERRAIN.includes(rec.terrain) ? rec.terrain : d.terrain,
+  return { id: String(rec.id), name: str(rec.name) || String(rec.id), pts, closed, bulges: bulges.some((b) => b !== 0) ? bulges : [], smooth: rec.smooth === true && pts.length >= 3, style: STYLES.includes(rec.style) ? rec.style : d.style, terrain: TERRAIN.includes(rec.terrain) ? rec.terrain : d.terrain,
     height: pos(rec.height, d.height, 100), postSize: pos(rec.postSize, d.postSize, 10), postSpacing: pos(rec.postSpacing, d.postSpacing, 1000), embed: nn(rec.embed, d.embed, 100),
     gap: nn(rec.gap, d.gap, 100), maxGap: nn(rec.maxGap, d.maxGap, 100), panelThk: pos(rec.panelThk, d.panelThk, 10), rails: Number.isInteger(rec.rails) && rec.rails >= 1 && rec.rails <= 8 ? rec.rails : d.rails,
-    railSize: pos(rec.railSize, d.railSize, 10), picketW: pos(rec.picketW, d.picketW, 10), picketGap: nn(rec.picketGap, d.picketGap, 10), cornerDeg: nn(rec.cornerDeg, d.cornerDeg, 180), doubleFrom: pos(rec.doubleFrom, d.doubleFrom, 1000), gates, type: str(rec.type, 120), typeRef: /^[0-9a-f-]{8,40}$/i.test(String(rec.typeRef ?? '')) ? String(rec.typeRef) : '' };
+    railSize: pos(rec.railSize, d.railSize, 10), picketW: pos(rec.picketW, d.picketW, 10), picketGap: nn(rec.picketGap, d.picketGap, 10), cornerDeg: nn(rec.cornerDeg, d.cornerDeg, 180), chordTol: pos(rec.chordTol, d.chordTol, 100), doubleFrom: pos(rec.doubleFrom, d.doubleFrom, 1000), gates, type: str(rec.type, 120), typeRef: /^[0-9a-f-]{8,40}$/i.test(String(rec.typeRef ?? '')) ? String(rec.typeRef) : '' };
 }
 
 const lerp = (a, b, f) => ({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f });
+
+/** MW.377: one path segment as { a, b, l (length along it), curved, pt(f) (f 0..1 of the length), tan(f) (heading, radians) }. A line, an arc by bulge, or a piece of a smooth curve (a table of points). */
+function lineSeg(a, b) { const l = Math.hypot(b.x - a.x, b.y - a.y), h = Math.atan2(b.y - a.y, b.x - a.x); return { a, b, l, curved: false, pt: (f) => lerp(a, b, f), tan: () => h }; }
+function arcSeg(a, b, bulge) {
+  const c = Math.hypot(b.x - a.x, b.y - a.y), th = 4 * Math.atan(bulge);
+  if (c < EPS || Math.abs(th) < 1e-9) return lineSeg(a, b);
+  const R = c / (2 * Math.abs(Math.sin(th / 2))), ux = (b.x - a.x) / c, uy = (b.y - a.y) / c, d = (c / 2) / Math.tan(th / 2);
+  const cx = (a.x + b.x) / 2 - uy * d, cy = (a.y + b.y) / 2 + ux * d, a0 = Math.atan2(a.y - cy, a.x - cx), sg = th > 0 ? 1 : -1;
+  return { a, b, l: R * Math.abs(th), curved: true, arc: { cx, cy, r: R, a0, th }, pt: (f) => (f <= 0 ? a : f >= 1 ? b : { x: cx + R * Math.cos(a0 + th * f), y: cy + R * Math.sin(a0 + th * f) }), tan: (f) => a0 + th * f + sg * Math.PI / 2 };
+}
+/** Catmull-Rom piece p1→p2 (p0, p3 the neighbours), tabulated by length. */
+function splineSeg(p0, p1, p2, p3) {
+  const N = 48, tab = [{ x: p1.x, y: p1.y, s: 0 }];
+  const q = (t) => { const t2 = t * t, t3 = t2 * t, w = (a, b, c, d) => 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3); return { x: w(p0.x, p1.x, p2.x, p3.x), y: w(p0.y, p1.y, p2.y, p3.y) }; };
+  for (let i = 1; i <= N; i++) { const p = q(i / N), o = tab[i - 1]; tab.push({ x: p.x, y: p.y, s: o.s + Math.hypot(p.x - o.x, p.y - o.y) }); }
+  const l = tab[N].s, find = (f) => { const s = f * l; let i = 1; while (i < N && tab[i].s < s) i++; const A = tab[i - 1], B = tab[i], u = B.s - A.s > 0 ? (s - A.s) / (B.s - A.s) : 0; return { A, B, u }; };
+  return { a: p1, b: p2, l, curved: true, pt: (f) => { if (f <= 0) return p1; if (f >= 1) return p2; const { A, B, u } = find(f); return { x: A.x + (B.x - A.x) * u, y: A.y + (B.y - A.y) * u }; }, tan: (f) => { const { A, B } = find(Math.min(1, Math.max(0, f))); return Math.atan2(B.y - A.y, B.x - A.x); } };
+}
+/** The pieces of a clean record's path. */
+export function pathSegs(r) {
+  const n = r.pts.length, out = [];
+  const cnt = r.closed ? n : n - 1;
+  for (let i = 0; i < cnt; i++) {
+    const a = r.pts[i], b = r.pts[(i + 1) % n];
+    if (Math.hypot(b.x - a.x, b.y - a.y) <= EPS) continue;
+    if (r.smooth) {
+      const P = (k) => (r.closed ? r.pts[(k + n) % n] : r.pts[Math.min(n - 1, Math.max(0, k))]);
+      out.push(splineSeg(P(i - 1), a, b, P(i + 2)));
+    } else out.push(r.bulges.length && r.bulges[i] ? arcSeg(a, b, r.bulges[i]) : lineSeg(a, b));
+  }
+  return out;
+}
 
 /** The fence of one record on the ground (see the header). Never throws on a clean record. */
 export function build(rec, { zAt = null, units = 'ft' } = {}) {
   const r = clean(rec, units), out = { posts: [], panels: [], rails: [], gates: [], stats: null, problems: [] };
   if (!r) { out.problems.push({ code: 'record' }); out.stats = { length: 0, spans: 0, steps: 0, postsByKind: {}, panelArea: 0, railLength: 0, pickets: 0, maxGap: 0, minGap: 0 }; return out; }
-  const P = r.closed ? [...r.pts, r.pts[0]] : r.pts, segs = [];
+  const segs = pathSegs(r);
   let L = 0;
-  for (let i = 0; i + 1 < P.length; i++) { const l = Math.hypot(P[i + 1].x - P[i].x, P[i + 1].y - P[i].y); if (l > EPS) segs.push({ a: P[i], b: P[i + 1], l, s0: L }); L += l; }
+  for (const g of segs) { g.s0 = L; L += g.l; }
   if (!segs.length) { out.problems.push({ code: 'short' }); out.stats = { length: 0, spans: 0, steps: 0, postsByKind: {}, panelArea: 0, railLength: 0, pickets: 0, maxGap: 0, minGap: 0 }; return out; }
-  const at = (s) => { const g = segs.find((q) => s <= q.s0 + q.l + 1e-7) || segs[segs.length - 1]; return lerp(g.a, g.b, Math.min(1, Math.max(0, (s - g.s0) / g.l))); };
+  const at = (s) => { const g = segs.find((q) => s <= q.s0 + q.l + 1e-7) || segs[segs.length - 1]; return g.pt(Math.min(1, Math.max(0, (s - g.s0) / g.l))); };
   // deflection (degrees) at each vertex station
-  const defl = (i) => { const a = segs[(i + segs.length - 1) % segs.length], b = segs[i % segs.length]; const t1 = Math.atan2(a.b.y - a.a.y, a.b.x - a.a.x), t2 = Math.atan2(b.b.y - b.a.y, b.b.x - b.a.x); let d = Math.abs(t2 - t1) * 180 / Math.PI; if (d > 180) d = 360 - d; return d; };
+  const defl = (i) => { const a = segs[(i + segs.length - 1) % segs.length], b = segs[i % segs.length]; const t1 = a.tan(1), t2 = b.tan(0); let d = Math.abs(t2 - t1) * 180 / Math.PI % 360; if (d > 180) d = 360 - d; return d; };
   // mandatory stations: ends, vertices, gate edges
   const mand = new Map();   // station → { vertex: i | null, gate: true }
   const mark = (s, f) => { const k = r6(s); const cur = mand.get(k) || {}; mand.set(k, { ...cur, ...f }); };
@@ -79,7 +114,8 @@ export function build(rec, { zAt = null, units = 'ft' } = {}) {
   const gates = [];
   for (const g of r.gates) {
     const seg = segs.find((q) => g.s >= q.s0 - 1e-7 && g.s + g.width <= q.s0 + q.l + 1e-7);
-    if (!seg) { out.problems.push({ code: 'gate.span', s: g.s, name: g.name }); continue; }
+    if (!seg) { const cv = segs.find((q) => g.s < q.s0 + q.l - 1e-7 && g.s + g.width > q.s0 + 1e-7 && q.curved); out.problems.push({ code: cv ? 'gate.curve' : 'gate.span', s: g.s, name: g.name }); continue; }
+    if (seg.curved) { out.problems.push({ code: 'gate.curve', s: g.s, name: g.name }); continue; }
     if (gates.some((o) => g.s < o.s + o.width - 1e-7 && o.s < g.s + g.width - 1e-7)) { out.problems.push({ code: 'gate.overlap', s: g.s, name: g.name }); continue; }
     gates.push(g); mark(g.s, { gate: true }); mark(g.s + g.width, { gate: true });
   }
@@ -89,12 +125,19 @@ export function build(rec, { zAt = null, units = 'ft' } = {}) {
   const nodes = [];   // { s, kind }
   const kindOf = (s) => { const m = mand.get(r6(s)); if (!m) return 'line'; if (m.gate) return 'gate'; if (m.vertex != null) { if (!r.closed && (m.vertex === 0 || m.vertex === segs.length)) return 'end'; const i = m.vertex === segs.length ? 0 : m.vertex; return defl(i) >= r.cornerDeg ? 'corner' : 'line'; } return 'line'; };
   const spans = [];   // { s0, s1, gate | null }
+  const devOf = (s0, s1) => { const A = at(s0), B = at(s1), c = Math.hypot(B.x - A.x, B.y - A.y) || 1; let m = 0; for (let k = 1; k < 4; k++) { const p = at(s0 + (s1 - s0) * k / 4); m = Math.max(m, Math.abs((p.x - A.x) * (B.y - A.y) - (p.y - A.y) * (B.x - A.x)) / c); } return m; };
+  const dev = (a, b, n) => { let m = 0; for (let k = 0; k < n; k++) m = Math.max(m, devOf(a + (b - a) * k / n, a + (b - a) * (k + 1) / n)); return m; };
   for (let i = 0; i + 1 < st.length; i++) {
     const a = st[i], b = st[i + 1];
     if (b - a < EPS) continue;
     const gt = gateAt(a, b);
     if (gt) { nodes.push({ s: a }); spans.push({ s0: a, s1: b, gate: gt }); continue; }
-    const n = Math.max(1, Math.ceil((b - a) / r.postSpacing - 1e-9));
+    let n = Math.max(1, Math.ceil((b - a) / r.postSpacing - 1e-9));
+    if (r.style === 'panel' && segs.some((q) => q.curved && a >= q.s0 - 1e-7 && b <= q.s0 + q.l + 1e-7)) {   // straight panels on a curve: shorten the bays until a chord leaves the curve by no more than chordTol
+      const n0 = n;
+      while (n < 400 && dev(a, b, n) > r.chordTol + 1e-9) n++;
+      if (n > n0) out.problems.push({ code: 'chord.tight', s: a, from: n0, to: n, tol: r.chordTol });
+    }
     for (let k = 0; k < n; k++) { nodes.push({ s: a + ((b - a) * k) / n }); spans.push({ s0: a + ((b - a) * k) / n, s1: a + ((b - a) * (k + 1)) / n, gate: null }); }
   }
   nodes.push({ s: L });
@@ -111,10 +154,10 @@ export function build(rec, { zAt = null, units = 'ft' } = {}) {
   // spans → panels / gates
   let maxGap = 0, minGap = Infinity, steps = 0, railLen = 0, pickets = 0, area = 0;
   const top = nodes.map(() => -Infinity);
-  const samples = (a, b, f) => { const o = []; for (let k = 0; k <= 6; k++) { const p = lerp(a, b, k / 6); o.push(f(p, k / 6)); } return o; };
+  const samples = (a, b, f, s0, s1) => { const o = []; for (let k = 0; k <= 6; k++) { const p = s0 === undefined ? lerp(a, b, k / 6) : at(s0 + (s1 - s0) * k / 6); o.push(f(p, k / 6)); } return o; };
   spans.forEach((sp, i) => {
     const a = at(sp.s0), b = at(sp.s1), za = ground[i], zb = ground[i + 1], len = sp.s1 - sp.s0;
-    const gr = samples(a, b, (p) => { const z = zOf(p.x, p.y); return z === null ? za + (zb - za) : z; });
+    const gr = samples(a, b, (p) => { const z = zOf(p.x, p.y); return z === null ? za + (zb - za) : z; }, sp.s0, sp.s1);
     if (sp.gate) {
       const bz = Math.max(za, zb) + r.gap, nx = -(b.y - a.y) / len, ny = (b.x - a.x) / len;
       out.gates.push({ id: r.id + '-g' + (out.gates.length + 1), name: sp.gate.name, a: { x: a.x, y: a.y, z: bz }, b: { x: b.x, y: b.y, z: bz }, width: len, height: r.height, leaves: len >= r.doubleFrom ? 2 : 1, normal: { x: nx, y: ny } });
@@ -127,6 +170,13 @@ export function build(rec, { zAt = null, units = 'ft' } = {}) {
     maxGap = Math.max(maxGap, gMax); minGap = Math.min(minGap, gMin);
     const slope = Math.hypot(len, bb - ba);
     out.panels.push({ id: r.id + '-n' + (out.panels.length + 1), a: { x: a.x, y: a.y, z: ba }, b: { x: b.x, y: b.y, z: bb }, height: r.height, len: slope, plan: len, gapMax: gMax, gapMin: gMin });
+    // MW.377: on a curve a rails / pickets span keeps the points its rails bend through (plan x, y; z follows the panel's bottom by station)
+    let bend = null;
+    if (r.style !== 'panel' && segs.some((q) => q.curved && sp.s0 >= q.s0 - 1e-7 && sp.s1 <= q.s0 + q.l + 1e-7)) {
+      let k = 1; while (k < 64 && devOf(sp.s0, sp.s1) > 0 && dev(sp.s0, sp.s1, k) > r.chordTol / 4 + 1e-9) k++;
+      bend = []; for (let j = 0; j <= k; j++) { const p = at(sp.s0 + len * j / k); bend.push({ x: p.x, y: p.y, f: j / k }); }
+      out.panels.at(-1).curve = bend;
+    }
     area += slope * r.height;
     if (gMax > r.maxGap + 1e-9) out.problems.push({ code: 'gap.wide', panel: out.panels.at(-1).id, gap: gMax, limit: r.maxGap });
     if (gMin < -1e-9) out.problems.push({ code: 'gap.ground', panel: out.panels.at(-1).id, by: -gMin });
@@ -134,7 +184,8 @@ export function build(rec, { zAt = null, units = 'ft' } = {}) {
     if (r.style === 'rails') {
       for (let k = 0; k < r.rails; k++) {
         const f = r.rails === 1 ? 0.5 : k / (r.rails - 1), h = r.railSize / 2 + f * (r.height - r.railSize);
-        out.rails.push({ id: r.id + '-r' + (out.rails.length + 1), a: { x: a.x, y: a.y, z: ba + h }, b: { x: b.x, y: b.y, z: bb + h }, size: r.railSize }); railLen += slope;
+        if (bend) for (let j = 0; j + 1 < bend.length; j++) { const p = bend[j], q = bend[j + 1], z0 = ba + h + (bb - ba) * p.f, z1 = ba + h + (bb - ba) * q.f; out.rails.push({ id: r.id + '-r' + (out.rails.length + 1), a: { x: p.x, y: p.y, z: z0 }, b: { x: q.x, y: q.y, z: z1 }, size: r.railSize }); railLen += Math.hypot(q.x - p.x, q.y - p.y, z1 - z0); }
+        else { out.rails.push({ id: r.id + '-r' + (out.rails.length + 1), a: { x: a.x, y: a.y, z: ba + h }, b: { x: b.x, y: b.y, z: bb + h }, size: r.railSize }); railLen += slope; }
       }
     }
     if (r.style === 'pickets') pickets += Math.max(0, Math.floor((len + r.picketGap) / (r.picketW + r.picketGap) + 1e-9));
@@ -211,12 +262,20 @@ export function pickets(layout, rec) {
   if (!r || r.style !== 'pickets') return [];
   const out = [];
   for (const p of layout.panels) {
-    const L = Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y);
+    const cv = p.curve && p.curve.length > 2 ? p.curve : null;
+    let L = Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y), cum = null;
+    if (cv) { cum = [0]; for (let i = 1; i < cv.length; i++) cum.push(cum[i - 1] + Math.hypot(cv[i].x - cv[i - 1].x, cv[i].y - cv[i - 1].y)); L = cum[cum.length - 1]; }
     const n = Math.max(0, Math.floor((L + r.picketGap) / (r.picketW + r.picketGap) + 1e-9));
     if (!n || out.length + n > 20000) continue;
     const used = n * r.picketW + (n - 1) * r.picketGap, lead = (L - used) / 2;
     for (let i = 0; i < n; i++) {
       const t = (lead + r.picketW / 2 + i * (r.picketW + r.picketGap)) / L;
+      if (cv) {   // MW.377: stand along the bent line, facing along it
+        const d = t * L; let j = 1; while (j < cum.length - 1 && cum[j] < d) j++;
+        const A = cv[j - 1], B = cv[j], u = cum[j] > cum[j - 1] ? (d - cum[j - 1]) / (cum[j] - cum[j - 1]) : 0, sl = Math.hypot(B.x - A.x, B.y - A.y) || 1, f = A.f + (B.f - A.f) * u;
+        out.push({ id: p.id + '-k' + (i + 1), x: r6(A.x + (B.x - A.x) * u), y: r6(A.y + (B.y - A.y) * u), w: r.picketW, z: r6(p.a.z + (p.b.z - p.a.z) * f), height: p.height, panel: p.id, dx: (B.x - A.x) / sl, dy: (B.y - A.y) / sl });
+        continue;
+      }
       out.push({ id: p.id + '-k' + (i + 1), x: r6(p.a.x + (p.b.x - p.a.x) * t), y: r6(p.a.y + (p.b.y - p.a.y) * t), w: r.picketW, z: r6(p.a.z + (p.b.z - p.a.z) * t), height: p.height, panel: p.id, dx: (p.b.x - p.a.x) / L, dy: (p.b.y - p.a.y) / L });
     }
   }

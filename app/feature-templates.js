@@ -31,6 +31,7 @@ import { buildAlignment } from './alignment.js';
 import { buildProfile } from './profile.js';
 import { flatten, strokeDefault } from './featureline.js';
 import { cleanTemplate } from './templates.js';
+import { applied as appliedDrafts } from './apply-draft.js';   // 0.15 FX.1088: a draft or a pending change is not worked out
 
 export const MAX_FT = 400;
 export const SIDES = ['both', 'L', 'R'];
@@ -38,13 +39,14 @@ const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const num = (v, lo, hi) => (fin(v) && v >= lo && v <= hi ? v : undefined);
 const STUB = cleanTemplate({ id: '_stub', name: 'stub', kind: 'end', params: [{ key: 'c', value: 0.001, kind: 'ratio' }], points: [{ code: 'DL', from: '0', kind: 'daylight', cut: 'c', fill: 'c', top: true }], components: [] }, 'ft');
 
-export function cleanFeatureTemplate(o) {
+export function cleanFeatureTemplate(o, draft = false) {
   if (!o || typeof o !== 'object') return null;
-  if (!/^f\d{1,16}$/.test(String(o.line)) || typeof o.tpl !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(o.tpl)) return null;
+  const noTpl = draft && (o.tpl === undefined || o.tpl === null || o.tpl === '');   // 0.15 FX.1088: a draft may have no template chosen yet
+  if (!/^f\d{1,16}$/.test(String(o.line)) || (!noTpl && (typeof o.tpl !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(o.tpl)))) return null;
   const out = {
     id: /^ft\d{1,16}$/.test(String(o.id)) ? String(o.id) : null,
     name: String(o.name ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120) || t('ft.name.default'),
-    line: String(o.line), tpl: o.tpl, side: SIDES.includes(o.side) ? o.side : 'both', on: o.on !== false,
+    line: String(o.line), ...(noTpl ? {} : { tpl: o.tpl }), side: SIDES.includes(o.side) ? o.side : 'both', on: o.on !== false,
   };
   for (const k of ['from', 'to']) { const v = num(Number(o[k]), -1e9, 1e9); if (v !== undefined && o[k] !== null && o[k] !== '') out[k] = v; }
   for (const k of ['cut', 'fill']) { const v = num(Number(o[k]), 0.01, 100); if (v !== undefined && o[k] !== null && o[k] !== '') out[k] = v; }
@@ -52,6 +54,8 @@ export function cleanFeatureTemplate(o) {
 }
 
 export function installFeatureTemplates(Project) {
+  /** 0.15 FX.1088: the feature templates the model works from (drafts left out, pending changes not yet in). */
+  Project.prototype.ftApplied = function () { return appliedDrafts(this.state.featureTemplates || []); };
   /** The feature line as an alignment + design profile, and the assembly that puts the template on its sides. */
   Project.prototype.featureTemplateRig = function (ft) {
     const f = (this.state.features || []).find((x) => x.id === ft.line);
@@ -82,7 +86,7 @@ export function installFeatureTemplates(Project) {
     });
   };
   Project.prototype.featureTemplateItems = function () {
-    return (this.state.featureTemplates || []).filter((ft) => ft.on !== false).map((ft) => ({
+    return this.ftApplied().filter((ft) => ft.on !== false).map((ft) => ({
       id: ft.id, kind: 'ftemplate', name: ft.name, about: { kind: 'ftemplate', id: ft.id }, line: ft.line,
       patch: (surf) => {
         const r = this.featureTemplateRig(ft);
@@ -94,7 +98,7 @@ export function installFeatureTemplates(Project) {
     }));
   };
   Project.prototype.featureTemplateDeps = function () {
-    const L = this.state.featureTemplates || [];
+    const L = this.ftApplied();
     if (!L.length) return '';
     const ids = new Set(L.map((x) => x.line)), tp = new Set(L.map((x) => x.tpl));
     return JSON.stringify(['ft', L, (this.state.features || []).filter((f) => ids.has(f.id)).map((f) => [f.id, f.pts, f.closed, f.stroke]), (this.state.templates || []).filter((x) => tp.has(x.id)), this.state.units]);

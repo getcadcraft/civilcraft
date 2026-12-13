@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// lane: browser
 /**
  * browser-steel-files.mjs: the Steel shop files add-on (addons/steel-files/, never in an app build) in the real /lab pages.
  *   node tools/shell-test/browser-steel-files.mjs [shots-dir]

@@ -161,10 +161,11 @@ try {
   await page.waitForSelector('dialog[open] [data-qc-table]');
   await showSheet('rev-new, page 1').catch(() => {});
   await page.locator('dialog[open] [data-qc-row]', { hasText: 'Rev walls' }).locator('button').first().click();
-  await page.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 10000 });
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(700);   // FX.1123: the panel stays open beside the drawing
+  ok(await page.locator('dialog[open][data-qc-panel]').count() === 1, 'FX.1123: the panel stays open after a line is clicked');
+  await page.click('dialog[open] [data-key="cancel"]');
   const sel = await T(([w]) => ({ sel: window.takeoffcraft.selection().length, expect: window.takeoffcraft.model.state.marks.filter((m) => m.item === w && m.sheet === window.takeoffcraft.sheet()).length }), [ids.w]);
-  ok(sel.sel === 2 && sel.expect === 2, 'clicking the walls line closes the table and selects its 2 marks on the sheet', sel);
+  ok(sel.sel === 2 && sel.expect === 2, 'clicking the walls line selects its 2 marks on the sheet (the panel stays)', sel);
   await shot('qc-04-marks-selected.png');
 
   console.log('\nSave and reopen');

@@ -52,7 +52,7 @@ export const COMMANDS = [
   C('file.open', 'file', 'bi-folder2-open', T('File', 'open'), { defKeys: ['Ctrl+O'] }),
   C('file.save', 'file', 'bi-save', T('File', 'save'), { defKeys: ['Ctrl+S'] }),
   C('file.close', 'file', 'bi-x-square', T('File', 'close')),   // 0.12 FX.666 (m-1711): close the open project
-  C('file.save-older', 'file', 'bi-clock-history', T('File', 'save-older')),   // 0.11 DC.27
+  C('file.save-as', 'file', 'bi-save2', T('File', 'save-as'), { defKeys: ['Ctrl+Shift+S'] }),   // owner 2026-12-12: Save as… (the 0.10 copy is one of its choices; it replaces file.save-older)
   C('export.landxml', 'export', 'bi-filetype-xml', T('Export', 'landxml')),
   C('export.dxf', 'export', 'bi-vector-pen', '[data-dwg] [data-cmd="dxf"]'),   // 0.7.1 71.24: the toolbar's one DWG / DXF button; this command (and its keys) stays
   C('export.dwg', 'export', 'bi-file-earmark-ruled', T('Export', 'dwg')),
@@ -67,8 +67,16 @@ export const COMMANDS = [
   C('cvdraw.line', 'drawing', 'bi-slash-lg', T('Surface', 'dw-line'), { label: 'dw.cmd.line' }),
   C('cvdraw.polyline', 'drawing', 'bi-bezier2', T('Surface', 'dw-polyline'), { label: 'dw.cmd.polyline' }),
   C('cvdraw.arc', 'drawing', 'bi-circle-half', T('Surface', 'dw-arc'), { label: 'dw.cmd.arc' }),
+  C('cvdraw.tarc', 'drawing', 'bi-bezier', T('Surface', 'dw-tarc'), { label: 'dw.cmd.tarc' }),   // 0.15 FX.1075 (s-2678): the tangent arc
+  C('cvdraw.arcser', 'drawing', 'bi-circle-half', T('Surface', 'dw-arcser'), { label: 'dw.cmd.arcser' }),   // s-2678 (12-12): arc by start, end and radius
+  C('cvdraw.arccse', 'drawing', 'bi-circle-half', T('Surface', 'dw-arccse'), { label: 'dw.cmd.arccse' }),   // s-2678: arc by center, start and end
+  C('cvdraw.conic', 'drawing', 'bi-bezier2', T('Surface', 'dw-conic'), { label: 'dw.cmd.conic' }),   // s-2678: the conic arc (a polyline within 1/2000 of the chord of the true curve)
   C('cvdraw.circle', 'drawing', 'bi-circle', T('Surface', 'dw-circle'), { label: 'dw.cmd.circle' }),
+  C('cvdraw.circled', 'drawing', 'bi-circle', T('Surface', 'dw-circled'), { label: 'dw.cmd.circled' }),   // s-2678: circle by center and diameter
+  C('cvdraw.circle2', 'drawing', 'bi-circle', T('Surface', 'dw-circle2'), { label: 'dw.cmd.circle2' }),   // s-2678: circle by the two ends of a diameter
+  C('cvdraw.circle3', 'drawing', 'bi-circle', T('Surface', 'dw-circle3'), { label: 'dw.cmd.circle3' }),   // s-2678: circle through three places
   C('cvdraw.rect', 'drawing', 'bi-square', T('Surface', 'dw-rect'), { label: 'dw.cmd.rect' }),
+  C('cvdraw.fillet', 'drawing', 'bi-bounding-box-circles', T('Surface', 'dw-fillet'), { label: 'dw.cmd.fillet' }),   // 0.15 FX.1075 (s-2678): the arc between two elements
   C('cvdraw.move', 'drawing', 'bi-arrows-move', T('Surface', 'dw-move'), { label: 'dw.cmd.move' }),
   C('cvdraw.copy', 'drawing', 'bi-copy', T('Surface', 'dw-copy'), { label: 'dw.cmd.copy' }),
   C('cvdraw.rotate', 'drawing', 'bi-arrow-repeat', T('Surface', 'dw-rotate'), { label: 'dw.cmd.rotate' }),
@@ -135,6 +143,8 @@ export const COMMANDS = [
   C('surface.triangles', 'surface', 'bi-triangle', '[data-show="triangles"]', { label: 'sp.tb.triangles' }),
   // 0.13.1 s-2582: Edit boundary and the Edit surface commands (surface-edit-ui.js); s-2578: Station and offset input (station-offset-ui.js)
   C('surface.edit-boundary', 'surface', 'bi-bounding-box-circles', T('Surface', 'edit-boundary'), { label: 'sb.tb' }),
+  C('surface.boundary-remove', 'surface', 'bi-dash-square-dotted', T('Surface', 'remove-boundary'), { label: 'sb.cmd.rm' }),   // 0.15 FX.1072 (s-2672)
+  C('surface.boundary-extract', 'surface', 'bi-bounding-box', T('Surface', 'extract-boundary'), { label: 'sb.cmd.ex' }),
   C('surface.tin-tri', 'surface', 'bi-triangle', T('Surface', 'sf-tri'), { label: 'se.tb.tri' }),
   C('surface.tin-add', 'surface', 'bi-plus-circle-dotted', T('Surface', 'sf-add'), { label: 'se.tb.add' }),
   C('surface.tin-rm', 'surface', 'bi-dash-circle-dotted', T('Surface', 'sf-rm'), { label: 'se.tb.rm' }),
@@ -143,7 +153,7 @@ export const COMMANDS = [
   C('surface.tin-unedit', 'surface', 'bi-eraser', T('Surface', 'sf-unedit'), { label: 'se.tb.unedit' }),
   C('surface.tin-reset', 'surface', 'bi-arrow-repeat', T('Surface', 'sf-reset'), { label: 'se.tb.reset' }),
   C('surface.surface-volume', 'surface', 'bi-layers-half', T('Surface', 'surface-volume'), { label: 'sv.tb' }),   // MW.284: Volumes, Between two surfaces (surface-volume-ui.js)
-  C('surface.station-offset', 'surface', 'bi-signpost-2', T('Surface', 'station-offset'), { label: 'so.tb' }),
+  C('surface.station-offset', 'surface', 'bi-signpost-2', T('Surface', 'station-offset'), { label: 'ci.tb' }),
   C('surface.create-points', 'surface', 'bi-plus-circle-dotted', T('Surface', 'create-points'), { label: 'cp.tb' }),   // MW.485: Create points (point-create-ui.js)
   // 0.12 SU.2032 (#2032): the measure and label tools (measure-tools-ui.js; the View group's More menu, also Home on the ribbons)
   C('measure.two-point', 'measure', 'bi-rulers', T('View', 'measure-3d'), { label: 'mt.cmd.measure-3d' }),
@@ -151,7 +161,11 @@ export const COMMANDS = [
   C('measure.label-soe', 'measure', 'bi-tag', T('View', 'label-soe'), { label: 'mt.cmd.label-soe' }),
   C('measure.label-point', 'measure', 'bi-geo', T('View', 'label-point'), { label: 'mt.cmd.label-point' }),
   C('measure.label-slope', 'measure', 'bi-arrow-down-right', T('View', 'label-slope'), { label: 'mt.cmd.label-slope' }),
+  C('measure.label-bearing', 'measure', 'bi-compass', T('View', 'label-bearing'), { label: 'mt.cmd.label-bearing' }),   // 0.15 s-2732: bearing / azimuth labels tied to lines (measure-tools-ui.js)
   C('measure.labels', 'measure', 'bi-tags', T('View', 'labels'), { label: 'mt.cmd.labels' }),
+  // 0.15 s-2732 (Andrew Bay, a land surveyor): the inverse between two points and the best fit of points to a line or a curve (survey-tools-ui.js)
+  C('survey.inverse', 'measure', 'bi-arrow-left-right', T('View', 'inverse'), { label: 'sy.cmd.inverse' }),
+  C('survey.best-fit', 'measure', 'bi-bullseye', T('View', 'best-fit'), { label: 'sy.cmd.best-fit' }),
   C('design.alignment', 'design', 'bi-signpost-split', T('Design', 'alignment'), { defKeys: ['A'] }),
   C('design.alignment-from-line', 'design', 'bi-bezier2', T('Surface', 'alignment-from-line'), { label: 'alfl.tb' }),   // MW.172 (in Surface's More menu, as Offset alignment)
   C('design.pad', 'design', 'bi-square', T('Design', 'pad'), { defKeys: ['G'] }),
@@ -195,7 +209,7 @@ const CTRL_KEYS = Object.fromEntries(Object.entries(DEFAULT_KEYS).filter(([, k])
 const m = (label, items) => ({ label: 'input.m.' + label, items });
 // a panel is [label, items, extra?]: extra = the 0.7 RIBBON-COMPACT fields (mixed, more) of app-input.js
 const tab = (label, panels) => ({ label: 'input.m.' + label, panels: panels.map(([l, items, extra]) => ({ label: 'input.m.' + l, items, ...extra })) });
-const FILE_MENU = ['file.new', 'file.open', 'file.save', 'file.save-older', 'file.close', '-', 'export.pdf', '-', 'app.settings', 'app.palette', 'app.help', 'app.about'];
+const FILE_MENU = ['file.new', 'file.open', 'file.save', 'file.save-as', 'file.close', '-', 'export.pdf', '-', 'app.settings', 'app.palette', 'app.help', 'app.about'];
 // 0.7.1: a tab per workspace (Landscape, Power lines), a group per toolbar menu: the first tool large, the rest small
 const WS_TABS = WS_TOOLS.map(([ws, , panels]) => ({ label: 'input.m.' + ws, panels: panels.map(([l, items]) => ({ label: 'input.m.' + l, items: items.map(([id]) => ws + '.' + id), mixed: true })) }));
 
@@ -204,14 +218,14 @@ const WS_TABS = WS_TOOLS.map(([ws, , panels]) => ({ label: 'input.m.' + ws, pane
 // import and export of that geometry sit together. The tools moved here from Home, Surfaces, Geolocation and Output; each is on exactly one tab.
 // Reports: no report is a command in CivilCraft today (they are panels: the surface report, quantities, Plot), so there is no Reports group yet.
 const GEOMETRY_RIBBON = tab('geometry', [
-  ['points', [{ id: 'surface.design-point', size: 'lg' }, { id: 'surface.point-groups', size: 'sm' }, { id: 'surface.station-offset', size: 'sm' }, { id: 'surface.create-points', size: 'sm' }], { more: ['surface.geo-survey'] }],   // 0.13.1 s-2578: Station and offset input   // FX.805: Survey (civil-geo) came from Home > Create
+  ['points', [{ id: 'surface.design-point', size: 'lg' }, { id: 'surface.point-groups', size: 'sm' }, { id: 'surface.station-offset', size: 'sm' }, { id: 'surface.create-points', size: 'sm' }, { id: 'survey.inverse', size: 'sm' }, { id: 'survey.best-fit', size: 'sm' }], { more: ['surface.geo-survey'] }],   // 0.13.1 s-2578: Station and offset input   // FX.805: Survey (civil-geo) came from Home > Create
   ['alignments', [{ id: 'design.alignment', size: 'lg' }, { id: 'design.alignment-from-line', size: 'sm' }]],
   ['profiles', [{ id: 'design.profile', size: 'lg' }, { id: 'design.pvi-add', size: 'sm' }]],
   ['sections', [{ id: 'surface.sections', size: 'lg' }, { id: 'surface.free-section', size: 'sm' }, { id: 'surface.section-lines', size: 'sm' }, { id: 'surface.sample-lines', size: 'sm' }]],
   ['exchange', [{ id: 'export.landxml', size: 'lg' }, { id: 'gis.import', size: 'sm' }, { id: 'gis.export', size: 'sm' }]],
 ]);
 const GEOMETRY_DRAFTING = tab('geometry', [
-  ['points', ['surface.design-point', 'surface.point-groups', 'surface.station-offset', 'surface.create-points', 'surface.geo-survey']],
+  ['points', ['surface.design-point', 'surface.point-groups', 'surface.station-offset', 'surface.create-points', 'survey.inverse', 'survey.best-fit', 'surface.geo-survey']],
   ['alignments', ['design.alignment', 'design.alignment-from-line']],
   ['profiles', ['design.profile', 'design.pvi-add']],
   ['sections', ['surface.sections', 'surface.free-section', 'surface.section-lines', 'surface.sample-lines']],
@@ -220,11 +234,17 @@ const GEOMETRY_DRAFTING = tab('geometry', [
 
 // 0.14 FX.958 (s-2578): the Drawing tab. Its commands are on this tab alone. Draw: the five tools; Modify: move, copy, rotate, offset; Trace as: feature line, pad, parcel.
 const DRAWING_GROUPS = [
-  ['drawshapes', ['cvdraw.line', 'cvdraw.polyline', 'cvdraw.arc', 'cvdraw.circle', 'cvdraw.rect']],
-  ['modifyshapes', ['cvdraw.move', 'cvdraw.copy', 'cvdraw.rotate', 'cvdraw.offset']],
+  ['drawshapes', ['cvdraw.line', 'cvdraw.polyline', 'cvdraw.arc', 'cvdraw.arcser', 'cvdraw.arccse', 'cvdraw.tarc', 'cvdraw.conic', 'cvdraw.circle', 'cvdraw.circled', 'cvdraw.circle2', 'cvdraw.circle3', 'cvdraw.rect']],
+  ['modifyshapes', ['cvdraw.move', 'cvdraw.copy', 'cvdraw.rotate', 'cvdraw.offset', 'cvdraw.fillet']],
   ['traceshapes', ['cvdraw.to-feature', 'cvdraw.to-pad', 'cvdraw.to-parcel']],
 ];
-const DRAWING_RIBBON = tab('drawing', DRAWING_GROUPS.map(([g, ids]) => [g, ids.map((id, i) => ({ id, size: i === 0 ? 'lg' : 'sm' }))]));
+// s-2678 (Zane, 2026-12-12: "a multi option tool, a v next to it"): in the ribbon the three ways to draw an arc are ONE tool, Arc, with its caret: Arc (3 points), Tangent arc,
+// Arc between elements (the last one used is the face). Arc between elements stays in Modify too. The Drafting menus keep the plain lists.
+const ARC_SPLIT = ['cvdraw.arc', 'cvdraw.arcser', 'cvdraw.arccse', 'cvdraw.tarc', 'cvdraw.fillet', 'cvdraw.conic'];   // s-2678: every method of drawing an arc, in the owner's order
+const CIRCLE_SPLIT = ['cvdraw.circle', 'cvdraw.circled', 'cvdraw.circle2', 'cvdraw.circle3'];   // s-2678: Circle's caret: center / radius, center / diameter, 2 points, 3 points
+const SPLITS = [ARC_SPLIT, CIRCLE_SPLIT];
+const DRAWING_RIBBON = tab('drawing', DRAWING_GROUPS.map(([g, ids]) => [g, ids.filter((id) => g !== 'drawshapes' || !SPLITS.some((sp) => sp.includes(id) && sp[0] !== id))
+  .map((id, i) => (g === 'drawshapes' && SPLITS.some((sp) => sp[0] === id) ? { split: SPLITS.find((sp) => sp[0] === id), size: 'sm' } : { id, size: i === 0 ? 'lg' : 'sm' }))]));
 const DRAWING_DRAFTING = tab('drawing', DRAWING_GROUPS);
 
 // FX.805 (s-2467): the tabs by discipline. One table feeds both styles (the ribbon: first tool large, the next small; Drafting: plain lists), so the
@@ -234,6 +254,7 @@ const DRAWING_DRAFTING = tab('drawing', DRAWING_GROUPS);
 const DISCIPLINES = {
   surfaces: [
     ['editsurface', ['surface.breakline', 'surface.boundary', 'surface.points']],
+    ['boundaryedit', ['surface.boundary-extract', 'surface.boundary-remove']],   // 0.15 FX.1072
     ['tinedit', ['surface.edit-boundary', 'surface.tin-tri', 'surface.tin-add', 'surface.tin-rm'], ['surface.tin-flip', 'surface.tin-line', 'surface.tin-unedit', 'surface.tin-reset']],   // 0.13.1 s-2582
     ['terrains', ['surface.terrains', 'surface.terrain-templates', 'surface.surface-merge', 'surface.ground-contours']],
     ['analyze', ['surface.grades', 'surface.measure', 'surface.eg-earthwork', 'surface.eg-progress'], ['surface.surface-volume', 'surface.geo-soil']],
@@ -273,7 +294,7 @@ export const STYLES = {
         ['modify', ['view.select', 'edit.copy', 'edit.paste', 'edit.duplicate', 'edit.delete']],
         ['view', ['view.fit', 'view.view3d', 'surface.issues']],
         ['clipboard', ['edit.cut', 'edit.paste-in-place', 'edit.my-objects', 'edit.select-all', 'edit.select-none']],
-        ['measure', ['surface.measure', 'measure.two-point', 'measure.station', 'measure.label-soe', 'measure.label-point', 'measure.label-slope', 'measure.labels']],   // 0.12 SU.2032
+        ['measure', ['surface.measure', 'measure.two-point', 'measure.station', 'measure.label-soe', 'measure.label-point', 'measure.label-slope', 'measure.label-bearing', 'measure.labels']],   // 0.12 SU.2032; 0.15 s-2732
       ]),
       // FX.801 (s-2347): Geometry, the tab every discipline shares: points, alignments, profiles, sections, import and export. The tools moved here from Home, Insert and Output (none is copied)
       DRAWING_DRAFTING,   // 0.14 FX.958
@@ -290,7 +311,7 @@ export const STYLES = {
       // 0.13 FX.802 (s-2459): the Feature lines commands
       'surface.fl-trim': ['FLTRIM', 'TRIMLINE'], 'surface.fl-extend': ['FLEXTEND', 'EXTENDLINE'], 'surface.fl-break': ['FLBREAK', 'BREAKFL'], 'surface.fl-join': ['FLJOIN', 'JOINLINES'], 'surface.fl-reverse': ['FLREVERSE', 'REVERSELINE'],
       'surface.fl-terrain': ['FLTERRAIN', 'ADDTOTERRAIN'], 'surface.fl-group': ['FLGROUP', 'ADDTOGROUP'], 'surface.fl-offset': ['FLOFFSET', 'STEPOFFSET'], 'surface.fl-slope': ['FLSLOPE', 'SLOPETOSURFACE'], 'surface.fl-long': ['FLLONG', 'LONGITUDINAL'], 'surface.fl-team': ['FLTEAM', 'TEAMLINES'],
-      'cvdraw.line': ['LINE'], 'cvdraw.polyline': ['PLINE', 'PL', 'POLYLINE'], 'cvdraw.arc': ['ARC'], 'cvdraw.circle': ['CIRCLE'], 'cvdraw.rect': ['RECTANGLE', 'RECTANG', 'REC'],
+      'cvdraw.line': ['LINE'], 'cvdraw.polyline': ['PLINE', 'PL', 'POLYLINE'], 'cvdraw.arc': ['ARC', 'ARC3P'], 'cvdraw.arcser': ['ARCSER', 'ARCRADIUS'], 'cvdraw.arccse': ['ARCCSE', 'ARCCENTER'], 'cvdraw.conic': ['CONICARC', 'CONIC'], 'cvdraw.tarc': ['TANGENTARC', 'TARC', 'ARCT'], 'cvdraw.fillet': ['ARCBETWEEN', 'FILLET'], 'cvdraw.circle': ['CIRCLE'], 'cvdraw.circled': ['CIRCLED', 'CIRCLEDIA'], 'cvdraw.circle2': ['CIRCLE2P', 'CIRCLE2'], 'cvdraw.circle3': ['CIRCLE3P', 'CIRCLE3'], 'cvdraw.rect': ['RECTANGLE', 'RECTANG', 'REC'],
       'cvdraw.move': ['MOVE'], 'cvdraw.copy': ['COPY', 'CO', 'CP'], 'cvdraw.rotate': ['ROTATE', 'RO'], 'cvdraw.offset': ['OFFSET'],
       'cvdraw.to-feature': ['TRACEFEATURE', 'LINETOFL'], 'cvdraw.to-pad': ['TRACEPAD', 'LINETOPAD'], 'cvdraw.to-parcel': ['TRACEPARCEL', 'LINETOPARCEL'],   // 0.14 FX.958
       'surface.breakline': ['BREAKLINE', 'BL'], 'surface.boundary': ['BOUNDARY', 'BO'], 'view.select': ['SELECT'], 'view.fit': ['ZOOM', 'Z', 'ZE', 'FIT'],
@@ -298,12 +319,12 @@ export const STYLES = {
       'surface.grades': ['GRADES', 'SLOPES'], 'surface.points': ['SURFACEPOINTS', 'ADDPOINTS'], 'surface.triangles': ['TRIANGLES', 'SHOWTIN'], 'surface.mass': ['MASS'], 'surface.river': ['RIVER'], 'surface.ground-contours': ['CONTOURSURF', 'TERRAINCONTOURS'], 'surface.corridor-templates': ['TEMPLATES', 'CORRIDORTEMPLATES'], 'surface.terrain-templates': ['TERRAINTEMPLATES'], 'surface.feature-groups': ['FEATUREGROUPS', 'FGROUPS', 'FEATUREGROUP'], 'surface.corridors': ['CORRIDORS', 'CORRIDOR'], 'surface.offset-alignment': ['OFFSETALIGNMENT', 'OFFSETAL', 'OFFSETALIGN'], 'surface.sample-lines': ['SAMPLELINES', 'SAMPLELINE'], 'surface.terrains': ['TERRAINS', 'TERRAIN', 'SURFACES'],'surface.surface-merge': ['MERGE', 'CLIPBOUNDARY', 'SURFACEMERGE'], 'surface.free-section': ['FREESECTION'], 'surface.ramp': ['RAMP'], 'surface.landscape': ['LANDSCAPE'], 'surface.powerlines': ['POWERLINES'], 'edit.undo': ['U', 'UNDO'], 'edit.redo': ['REDO'], 'edit.copy': ['COPYCLIP'], 'edit.cut': ['CUTCLIP'], 'edit.paste': ['PASTECLIP'],
       'edit.paste-in-place': ['PASTEORIG'], 'edit.duplicate': ['DUPLICATE', 'DUP'], 'edit.delete': ['ERASE', 'E', 'DELETE'], 'edit.select-all': ['SELECTALL', 'AI_SELALL'],
       'edit.select-none': ['DESELECT'], 'file.new': ['NEW'], 'file.open': ['OPEN'], 'file.save': ['SAVE', 'QSAVE'], 'export.pdf': ['PLOT', 'PRINT', 'PDF'],
-      'surface.edit-boundary': ['EDITBOUNDARY', 'BOUNDARYEDIT'], 'surface.tin-tri': ['DELETETRIANGLE', 'DELTRI'], 'surface.tin-add': ['ADDSURFACEPOINT', 'TINADDPOINT'], 'surface.tin-rm': ['REMOVESURFACEPOINT', 'TINREMOVEPOINT'], 'surface.tin-flip': ['FLIPEDGE', 'FLIPFACE'],
-      'surface.tin-line': ['DELETEBYLINE', 'DELTRILINE'], 'surface.tin-unedit': ['REMOVEEDITS', 'UNEDIT'], 'surface.tin-reset': ['RETRIANGULATE', 'RESETEDITS'], 'surface.station-offset': ['STAOFFSETINPUT', 'SOINPUT'], 'surface.create-points': ['CREATEPOINTS', 'COGOPOINTS'], 'surface.surface-volume': ['VOLUMEBETWEEN', 'SURFACEVOLUME', 'CUTFILL'],   // 0.13.1 s-2582 / s-2578
-      'export.landxml': ['LANDXML', 'LANDXMLOUT'], 'export.dxf': ['DXFOUT', 'DXF'], 'export.dwg': ['DWGOUT', 'DWG', 'SAVEAS'], 'export.ifc': ['IFCOUT', 'IFC', 'IFCEXPORT'], 'surface.cad-open': ['XATTACH', 'LINEWORK'],
+      'surface.edit-boundary': ['EDITBOUNDARY', 'BOUNDARYEDIT'], 'surface.boundary-remove': ['REMOVEBOUNDARY', 'BOUNDARYREMOVE'], 'surface.boundary-extract': ['EXTRACTBOUNDARY', 'BOUNDARYEXTRACT'], 'surface.tin-tri': ['DELETETRIANGLE', 'DELTRI'], 'surface.tin-add': ['ADDSURFACEPOINT', 'TINADDPOINT'], 'surface.tin-rm': ['REMOVESURFACEPOINT', 'TINREMOVEPOINT'], 'surface.tin-flip': ['FLIPEDGE', 'FLIPFACE'],
+      'surface.tin-line': ['DELETEBYLINE', 'DELTRILINE'], 'surface.tin-unedit': ['REMOVEEDITS', 'UNEDIT'], 'surface.tin-reset': ['RETRIANGULATE', 'RESETEDITS'], 'surface.station-offset': ['CIVILINPUT', 'STAOFFSETINPUT', 'SOINPUT'], 'surface.create-points': ['CREATEPOINTS', 'COGOPOINTS'], 'surface.surface-volume': ['VOLUMEBETWEEN', 'SURFACEVOLUME', 'CUTFILL'],   // 0.13.1 s-2582 / s-2578
+      'export.landxml': ['LANDXML', 'LANDXMLOUT'], 'export.dxf': ['DXFOUT', 'DXF'], 'export.dwg': ['DWGOUT', 'DWG'], 'file.save-as': ['SAVEAS'], 'export.ifc': ['IFCOUT', 'IFC', 'IFCEXPORT'], 'surface.cad-open': ['XATTACH', 'LINEWORK'],
       'gis.import': ['MAPIMPORT', 'IMPORT'], 'gis.export': ['MAPEXPORT', 'EXPORT'], 'gis.crs': ['MAPCSASSIGN', 'CRS', 'COORDINATES'], 'gis.basemap': ['MAP', 'BASEMAP', 'GEOMAP'], 'gis.analysis': ['GISANALYSIS', 'ANALYZE', 'BUFFER'], 'gis.table': ['ATTRIBUTES', 'ATTTABLE', 'TABLE'],
       'app.settings': ['OPTIONS', 'SETTINGS'], 'app.help': ['HELP'],
-      'surface.measure': ['MEASURE', 'DIST'], 'measure.two-point': ['MEASURE3D', 'DIST3D'], 'measure.station': ['STAOFFSET', 'STATIONOFFSET'], 'measure.label-soe': ['LABELSTATION'], 'measure.label-point': ['LABELPOINT'], 'measure.label-slope': ['LABELSLOPE'], 'measure.labels': ['LABELS'],   // 0.12 SU.2032
+      'surface.measure': ['MEASURE', 'DIST'], 'measure.two-point': ['MEASURE3D', 'DIST3D'], 'measure.station': ['STAOFFSET', 'STATIONOFFSET'], 'measure.label-soe': ['LABELSTATION'], 'measure.label-point': ['LABELPOINT'], 'measure.label-slope': ['LABELSLOPE'], 'measure.labels': ['LABELS'], 'measure.label-bearing': ['BEARINGLABEL', 'LABELBEARING', 'LINELABEL', 'CURVELABEL', 'LABELCURVE'], 'survey.inverse': ['INVERSE', 'INV'], 'survey.best-fit': ['BESTFIT', 'FITLINE', 'FITCURVE'],   // 0.12 SU.2032
     },
     mouse: { wheel: 1, zoomSpeed: 1, pan2d: ['middle'], orbit3d: { left: 'none', middle: 'pan', right: 'none' } },
   },
@@ -316,7 +337,7 @@ export const STYLES = {
       tab('home', [
         ['ground', [{ split: ['surface.cad-open', 'surface.scan-start', 'file.open'], size: 'lg' }]],
         ['create', [{ id: 'surface.geo-mine', size: 'lg' }, { id: 'surface.geo-link', size: 'sm' }], { more: ['surface.landscape', 'surface.powerlines'] }],   // FX.805: Pad, Pipe, Feature line and the long list moved to their discipline's tab; what fits no tab stays here
-        ['measure', [{ id: 'surface.measure', size: 'lg' }, { id: 'measure.two-point', size: 'sm' }, { id: 'measure.station', size: 'sm' }, { id: 'measure.labels', size: 'sm' }], { more: ['measure.label-soe', 'measure.label-point', 'measure.label-slope'] }],   // 0.12 SU.2032 (#2032): on Home, not only Surfaces › Analyze
+        ['measure', [{ id: 'surface.measure', size: 'lg' }, { id: 'measure.two-point', size: 'sm' }, { id: 'measure.station', size: 'sm' }, { id: 'measure.labels', size: 'sm' }], { more: ['measure.label-soe', 'measure.label-point', 'measure.label-slope', 'measure.label-bearing'] }],   // 0.12 SU.2032 (#2032): on Home, not only Surfaces › Analyze
       ]),
       DRAWING_RIBBON,   // 0.14 FX.958: the Drawing tab, after Home
       GEOMETRY_RIBBON,

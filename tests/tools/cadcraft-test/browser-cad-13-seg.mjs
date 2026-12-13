@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-cad-13-seg.mjs: 0.13 PERF.28 (cad-13). The segmented redraw cache (view.js segSteps) draws exactly what the whole-drawing build draws, and an edit rebuilds only the
  * segments it touched. A 20,000-object drawing (lines, circles, text, solid hatches over lines, two more layers) in /lab/cadcraft: pixels of the base canvas at extents, zoomed in and turned,

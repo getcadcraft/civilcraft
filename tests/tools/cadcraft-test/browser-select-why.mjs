@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-select-why.mjs — FX.723 (m-1743): a click that takes more than one object says why (one block, or a group), Properties
  * offers Explode / Ungroup, and EXPLODE on grouped objects points to UNGROUP. Lab CadCraft, headless.

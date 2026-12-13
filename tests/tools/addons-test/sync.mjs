@@ -36,7 +36,7 @@ for (const app of fs.readdirSync(APPS).sort()) {
   wrote++;
 }
 const HUB_SRC = path.join(ROOT, 'public_html/assets/scripts/addons-tool-hub.js');
-const HUB_APPS = ['bimcraft', 'cadcraft'];
+const HUB_APPS = ['bimcraft', 'cadcraft', 'partcraft'];
 const wantHub = fs.readFileSync(HUB_SRC);
 for (const app of HUB_APPS) {
   const dst = path.join(APPS, app, 'dev', 'addons', 'tool-hub.js');

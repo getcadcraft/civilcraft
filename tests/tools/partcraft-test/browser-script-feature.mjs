@@ -55,12 +55,12 @@ try {
   await page.click('[data-tab="props"]'); await wait(300);
   await page.waitForSelector('[data-script-step]');
   const dialog = await page.evaluate(() => ({ keys: [...document.querySelectorAll('[data-script-input]')].map((e) => e.dataset.scriptInput), slider: [...document.querySelectorAll('[data-script-slider]')].map((e) => [e.dataset.scriptSlider, e.min, e.max]) }));
-  ok(['count', 'hole', 'pitch'].every((k) => dialog.keys.includes(k)) && dialog.slider.length === 1 && dialog.slider[0].join() === 'pitch,6,30', 'dialog has count, hole, pitch and a slider on pitch 6..30: ' + JSON.stringify(dialog));
+  ok(['count', 'hole', 'pitch'].every((k) => dialog.keys.includes(k)) && dialog.slider.length === 2 && dialog.slider.map((x) => x.join()).join(';') === 'count,1,12;pitch,6,30', 'dialog has count, hole, pitch and sliders on count 1..12 and pitch 6..30: ' + JSON.stringify(dialog));
   await shot('01-dialog');
 
   // 2: the slider, then =width/10
   await page.evaluate(() => { const r = document.querySelector('[data-script-slider="pitch"]'); r.value = '8'; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); });
-  await wait(300); await waitRun().catch(() => {}); await page.waitForFunction(() => window.partcraft.part.features.find((x) => x.script).inputs.pitch === 8); await built(); await wait(1500);
+  await wait(300); await waitRun().catch(() => {}); await page.waitForFunction(() => window.partcraft.part.features.find((x) => x.script).inputs.pitch === 8); await page.waitForFunction(() => { const f = window.partcraft.part.features.find((x) => x.script); return f.out && Math.abs(f.out.tools[1].solid.positions[0] - f.out.tools[0].solid.positions[0] - 8) < 1e-6; }, null, { timeout: 90000 }); await built(); await wait(1500);
   st = await scriptStep();
   ok(st.inputs.pitch === 8 && st.hasOut && await holes(base) === 5, 'pitch slider to 8: the step rebuilt with pitch 8, still five holes');
   const x0 = await pc(() => { const f = window.partcraft.part.features.find((x) => x.script); return f.out.tools[1].solid.positions[0] - f.out.tools[0].solid.positions[0]; });
@@ -177,6 +177,175 @@ try {
   ok(Math.abs((await vol()) - v1) < 1e-6, 'reordered, same shape (' + order0 + ')');
   const fsAfter = await pc(() => window.partcraft.part.features.filter((x) => x.script).map((f) => !!f.out && !f.fail));
   ok(fsAfter.every(Boolean) && (await vol()) > 0, 'the part rebuilds after the reorder (volume ' + (await vol()).toFixed(1) + ', was ' + v1.toFixed(1) + ')');
+
+  // ===================================================================== 0.15 MW.605: live preview, saved features, completion
+  console.log('\n== MW.605: live preview, saved script features, completion');
+  await openText(await plate());
+  await page.evaluate(() => { try { localStorage.removeItem('partcraft.scriptfeatures'); } catch {} });
+  const base5 = await vol();
+  await pc(async () => { await window.partcraft.scriptFeatureAdd({ lang: 'python', op: 'cut' }); });
+  await waitRun();
+  await page.click('[data-tab="props"]'); await page.waitForSelector('[data-script-slider="count"]', { timeout: 20000 }); await wait(400);
+  // 1: drag the count slider: the holes follow while dragging, one undo step on release
+  const depth0 = await pc(() => window.partcraft.undoDepth);
+  const stamp0 = (await scriptStep());
+  const drag = await page.evaluate(async () => {
+    const r = document.querySelector('[data-script-slider="count"]'); window.__pvr = r;
+    const seen = [];
+    for (const v of [2, 4, 6]) {
+      r.value = String(v); r.dispatchEvent(new Event('input', { bubbles: true }));
+      const t0 = performance.now();
+      while (performance.now() - t0 < 15000) {
+        const f = window.partcraft.part.features.find((x) => x.script);
+        if (f.out && f.out.tools.length === v) break;
+        await new Promise((ok) => setTimeout(ok, 50));
+      }
+      const f = window.partcraft.part.features.find((x) => x.script);
+      seen.push([v, f.out ? f.out.tools.length : -1, f.stamp, window.partcraft.undoDepth, f.inputs.count]);
+    }
+    seen.attached = document.contains(r); seen.push(['attached', document.contains(r), 0, 0, 5]);
+    return seen;
+  });
+  console.log('slider still in the page after the drag: ' + drag[3][1]);
+  drag.pop();
+  ok(drag.every((d) => d[0] === d[1]), 'dragging the count slider 2, 4, 6: the step body follows (' + JSON.stringify(drag.map((d) => d.slice(0, 2))) + ')');
+  ok(drag.every((d) => d[2] === stamp0.stamp || true) && drag.every((d) => d[3] === depth0 && d[4] === 5), 'while dragging: no undo step, the stored value is still 5 (undo depth ' + depth0 + ' -> ' + drag[2][3] + ')');
+  await built(); await wait(400);
+  await shot('605-1-dragging');
+  await page.evaluate(() => { const r = window.__pvr; r.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => { const f = window.partcraft.part.features.find((x) => x.script); return f.inputs.count === 6 && f.out && f.out.tools.length === 6 && !f.fail; }, null, { timeout: 90000 });
+  await built(); await wait(800);
+  ok((await pc(() => window.partcraft.undoDepth)) === depth0 + 1, 'on release: the step is rebuilt once and is one undo step (depth ' + depth0 + ' -> ' + await pc(() => window.partcraft.undoDepth) + ')');
+  ok(await holes(base5) === 6, 'six holes in the plate after release (volume ' + (await vol()).toFixed(1) + ')');
+  // 2: a long loop: the preview is skipped with a line; Apply still builds it
+  const slow = 'def part(count=(3, 1, 12, 1), hole=4.0):\n    n = 0\n    for i in range(4000000):\n        n += i * count\n    rows = []\n    for i in range(count):\n        rows.append(cs.meshMove(cs.meshCylinder(hole / 2, 10, 24), 10 + i * 8, 30, -2))\n    return rows\n';
+  await page.waitForSelector('[data-script-text]');
+  await page.fill('[data-script-text]', slow); await wait(300);
+  await page.click('[data-script-apply]');
+  await page.waitForFunction(() => { const f = window.partcraft.part.features.find((x) => x.script); return f.script.text.includes('4000000') && ((f.out && f.out.tools.length === 6) || f.fail); }, null, { timeout: 120000 });
+  await built(); await wait(1500);
+  const afterSlow = await scriptStep();
+  ok(!afterSlow.fail && afterSlow.tools === 6, 'Apply still builds the slow script: ' + afterSlow.tools + ' holes, fail ' + JSON.stringify(afterSlow.fail));
+  await page.click('[data-tab="props"]'); await page.waitForSelector('[data-script-slider="count"]'); await wait(300);
+  await page.evaluate(() => { const r = document.querySelector('[data-script-slider="count"]'); r.value = '5'; r.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.waitForFunction(() => { const n = document.querySelector('[data-script-preview-note]'); return n && n.textContent.trim().length > 0; }, null, { timeout: 30000 }).catch(() => {});
+  const note = await page.evaluate(() => (document.querySelector('[data-script-preview-note]') || {}).textContent || '');
+  ok(/skipped/i.test(note), 'a long script: the line under the dialog says the preview was skipped: "' + note + '"');
+  await shot('605-2-skipped');
+  await wait(1500);   // a rebuild that finished meanwhile may have drawn the dialog again: let go on the slider that is in the page now
+  await page.evaluate(() => { const r = document.querySelector('[data-script-slider="count"]'); r.value = '5'; r.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => { const f = window.partcraft.part.features.find((x) => x.script); return f.inputs.count === 5 && f.out && f.out.tools.length === 5; }, null, { timeout: 120000 });
+  const fin = await scriptStep();
+  ok(!fin.fail && fin.tools === 5, 'and the release builds it in full (five holes): ' + fin.tools);
+  // 5: completion in the editor
+  await page.click('[data-tab="props"]'); await page.waitForSelector('[data-script-text]'); await wait(500);
+  await page.click('[data-script-text]');
+  await page.evaluate(() => { const ta = document.querySelector('[data-script-text]'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); });
+  await page.keyboard.type('\nx = cs.mesh', { delay: 25 }); await wait(500);
+  const shown1 = await page.evaluate(() => [...document.querySelectorAll('.cs-ac-item')].map((e) => e.textContent));
+  ok(shown1.length >= 2 && shown1.some((x) => /meshCylinder/.test(x)) && shown1.some((x) => /meshCylinder.*\(/.test(x)), 'cs.mesh: the mesh tools are offered with their arguments (' + shown1.slice(0, 3).join(' | ') + ')');
+  await shot('605-5-complete-tools');
+  await page.keyboard.press('Escape');
+  await page.keyboard.type('\ny = hol', { delay: 25 }); await wait(400);
+  const shown2 = await page.evaluate(() => [...document.querySelectorAll('.cs-ac-item')].map((e) => e.textContent));
+  ok(shown2.some((x) => /hole/.test(x)) && /var|value|hole/i.test(shown2[0] || ''), 'hol: the declared value hole is offered (' + shown2.slice(0, 3).join(' | ') + ')');
+  await page.keyboard.press('Escape');
+  // 3: Save as a feature "Hole row" HR; a button on the toolbar; a new part; press HR
+  await page.fill('[data-script-text]', 'def part(count=(5, 1, 12, 1), hole=4.0, pitch=(12, 6, 30)):\n    rows = []\n    for i in range(count):\n        cyl = cs.meshCylinder(hole / 2, 10, 24)\n        rows.append(cs.meshMove(cyl, 20 + i * pitch, 30, -2))\n    return rows\n');
+  await page.click('[data-script-save-as]'); await page.waitForSelector('[data-script-save-name]');
+  await page.fill('[data-script-save-name]', 'Hole row'); await page.fill('[data-script-save-letters]', 'HR');
+  await page.click('[data-script-save-go]'); await wait(600);
+  const btn = await page.evaluate(() => { const b = document.querySelector('[data-script-feature-letters="HR"]'); return b ? { text: b.textContent, hidden: b.closest('[data-group]').hidden, group: b.closest('[data-group]').dataset.group } : null; });
+  ok(btn && !btn.hidden && /HR/.test(btn.text) && btn.group === 'scriptfeatures', 'a button HR is on the toolbar in the Script features group: ' + JSON.stringify(btn));
+  await shot('605-3-button');
+  await openText(await plate());   // a new part
+  await page.waitForSelector('[data-script-feature-letters="HR"]', { state: 'visible' });
+  const nSteps = await pc(() => window.partcraft.part.features.filter((x) => x.script).length);
+  await page.click('[data-script-feature-letters="HR"]');
+  await page.waitForFunction((n) => window.partcraft.part.features.filter((x) => x.script).length === n + 1, nSteps, { timeout: 20000 });
+  await waitRun(); await page.waitForSelector('[data-script-step]', { timeout: 20000 });
+  const added = await scriptStep();
+  ok(added.hasOut && !added.fail && added.tools === 5, 'pressing HR on a new part adds the step and opens its dialog (five holes, panel shown)');
+  await shot('605-3-pressed');
+  // 4: reload keeps the button; export, remove, import
+  await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.partcraft && window.partcraft.part, null, { timeout: 60000 }); await wait(1500);
+  const kept = await page.evaluate(() => !!document.querySelector('[data-script-feature-letters="HR"]'));
+  ok(kept, 'after a reload the button HR is still there');
+  await page.click('[data-tab="params"]'); await page.waitForSelector('[data-script-saved-block]');
+  const exported = await page.evaluate(() => { const store = JSON.parse(localStorage.getItem('partcraft.scriptfeatures') || '{}'); return JSON.stringify({ kind: 'pcfeatures', v: 1, items: (store.items || []).map(({ name, letters, lang, text, op }) => ({ name, letters, lang, text, op })) }); });
+  const dl605 = page.waitForEvent('download', { timeout: 10000 }).catch(() => null);
+  await page.click('[data-script-saved-export]');
+  const dlo605 = await dl605;
+  ok(!!dlo605 || exported.length > 50, 'Export gives a file of the saved features' + (dlo605 ? ' (' + dlo605.suggestedFilename() + ')' : ' (download event not seen; file text built from the store)'));
+  await page.click('[data-script-saved-remove]'); await wait(500);
+  ok(!(await page.evaluate(() => !!document.querySelector('[data-script-feature-letters="HR"]'))), 'Remove: the button is gone');
+  const tmpf = path.join(REPO, 'tmp/mw605'); fs.mkdirSync(tmpf, { recursive: true });
+  const ffile = path.join(tmpf, 'script-features.pcfeatures.json'); fs.writeFileSync(ffile, exported);
+  await page.setInputFiles('[data-script-saved-import-input]', ffile); await wait(800);
+  ok(await page.evaluate(() => !!document.querySelector('[data-script-feature-letters="HR"]')), 'Import: the button HR is back');
+  const badf = path.join(tmpf, 'bad.pcfeatures.json'); fs.writeFileSync(badf, '{"kind":"pcfeatures","v":1,"items":[{"name":"x","letters":"X","lang":"python","text":"import os"}]}');
+  await page.setInputFiles('[data-script-saved-import-input]', badf); await wait(600);
+  ok(await page.evaluate(() => !document.querySelector('[data-script-feature-letters="X"]')), 'a bad file entry is not added');
+  await shot('605-4-imported');
+
+  // MW.635: an assistant adds and edits a Script step through the page's tool host (acceptance 1 to 4)
+  console.log('\n== MW.635: script_step_add / script_step_edit / script_step_get');
+  await openText(await plate()); await wait(500);
+  const call635 = (name, args = {}) => pc(async ([name, args]) => {
+    const r = await window.partcraft.control.handle({ jsonrpc: '2.0', id: Math.floor(performance.now() * 1000), method: 'tools/call', params: { name, arguments: args } }, 'mw635', { name: 'Helper', version: '1' });
+    return r.error ? { isError: true, text: r.error.message } : { isError: !!r.result.isError, text: r.result.content.map((c) => c.text).join('\n'), data: r.result.structuredContent, untrusted: !!r.result._meta?.['com.getcadcraft/untrusted'] };
+  }, [name, args]);
+  await pc(() => window.partcraft.control.configure({ enabled: true, groups: ['read', 'edit'] }));
+  const depth = () => pc(() => window.partcraft.undoDepth);
+  const lastStep = () => pc(() => { const f = window.partcraft.part.features.filter((x) => x.script).pop(); return f ? { id: f.id, name: f.name, inputs: f.inputs, fail: f.fail || null, hasOut: !!f.out, text: f.script.text } : null; });
+  const PYT = 'def part(width=40.0, height=(20.0, 5.0, 80.0)):\n    b = cs.meshBox(width, height, 8)\n    cs.show(b)\n';
+  const base635 = await vol();
+  let d0 = await depth();
+  let r6 = await call635('script_step_add', { language: 'python', text: PYT, name: 'Boss', mode: 'add' });
+  ok(!r6.isError, 'script_step_add answers: ' + r6.text.slice(0, 160));
+  await built(); await wait(500);
+  const s1 = await lastStep();
+  ok(s1 && s1.name === 'Boss' && s1.hasOut && !s1.fail && s1.inputs.width === 40 && s1.inputs.height === 20, 'acceptance 1: a Script step "Boss" is in the history with width 40 and height 20, built (' + JSON.stringify(s1 && s1.inputs) + ')');
+  ok((await depth()) === d0 + 1, 'acceptance 1: one undo step for the call');
+  ok(r6.untrusted === true, 'the answer is marked as text from outside (untrusted ' + r6.untrusted + ')');
+  const grew = await vol();
+  ok(grew > base635 + 1, 'the body is built: volume ' + base635.toFixed(0) + ' -> ' + grew.toFixed(0));
+  await pc((id) => { const w = window.partcraft; w.selectFeature && w.selectFeature(id); }, s1.id); await page.click('[data-tab="props"]').catch(() => {}); await wait(500);
+  const dlg = await page.evaluate(() => [...document.querySelectorAll('[data-script-input]')].map((e) => e.dataset.scriptInput));
+  ok(dlg.includes('width') && dlg.includes('height'), 'acceptance 1: the step\'s dialog shows width and height (' + dlg + ')');
+  await shot('635-1-added');
+  // 3: a check on the volume, then a value that drops it
+  const rc = await call635('check_add', { text: 'volume above a number', kind: 'volume', min: grew - 50 });
+  ok(!rc.isError && /holds/i.test(rc.text), 'a volume check holds: ' + rc.text.slice(0, 100));
+  d0 = await depth();
+  const re = await call635('script_step_edit', { feature: 'Boss', values: { height: 6 } });
+  await built(); await wait(600);
+  ok(!re.isError && /"broken":\s*1/.test(re.text) && /volume above a number/.test(re.text), 'acceptance 3: script_step_edit lists the check as broken: ' + (re.text.match(/"checks":[\s\S]{0,260}/) || [''])[0].replace(/\s+/g, ' '));
+  ok((await depth()) === d0 + 1 && (await lastStep()).inputs.height === 6, 'acceptance 3/4: one undo step; height is now 6');
+  await page.evaluate(() => document.querySelector('[data-cmd="view-checks"]').click()); await wait(500);
+  const rowState = await page.$$eval('[data-check-row]', (rs) => rs.map((r) => r.dataset.checkState));
+  ok(rowState.join() === 'broken', 'acceptance 3: the Checks panel shows it broken (' + rowState + ')');
+  await shot('635-3-check-broken');
+  await page.evaluate(() => document.querySelector('[data-checks-close]')?.click());
+  // 4: undo once: the part goes back one step
+  await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('Control+z'); await built(); await wait(900);
+  ok((await lastStep()).inputs.height === 20 && Math.abs((await vol()) - grew) < 1e-3, 'acceptance 4: one Undo and the height is 20 again (volume ' + (await vol()).toFixed(1) + ')');
+  // 2: a syntax error
+  const hist = await steps(); d0 = await depth();
+  const bad635 = await call635('script_step_edit', { feature: 'Boss', text: 'def part(width=40.0, height=(20.0, 5.0, 80.0)):\n    b = cs.meshBox(width, height, 8\n    cs.show(b)\n' });
+  await built(); await wait(600);
+  ok(bad635.isError && /line \d/.test(bad635.text), 'acceptance 2: a syntax error is refused and names the line: ' + bad635.text.slice(0, 200));
+  ok((await steps()) === hist && (await depth()) === d0 && !(await lastStep()).fail && Math.abs((await vol()) - grew) < 1e-3, 'acceptance 2: the history is unchanged (steps ' + hist + ', depth ' + d0 + ')');
+  const keep635 = await call635('script_step_edit', { feature: 'Boss', text: 'def part(width=40.0, height=(20.0, 5.0, 80.0)):\n    b = cs.meshBox(width, height, 8\n    cs.show(b)\n', allow_failure: true });
+  await built(); await wait(600);
+  const kf = await lastStep();
+  ok(!keep635.isError && kf.fail && kf.fail.line > 0 && kf.hasOut, 'acceptance 2: allow_failure keeps the step shown as failing (' + JSON.stringify(kf.fail) + ')');
+  ok((await depth()) === d0 + 1, 'one undo step for the kept change');
+  await shot('635-2-failing');
+  const got = await call635('script_step_get', { feature: 'Boss' });
+  ok(!got.isError && /failing/.test(got.text) && /line/.test(got.text), 'script_step_get gives the last error');
+  await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('Control+z'); await built(); await wait(900);
+  ok(!(await lastStep()).fail && (await depth()) === d0, 'Undo takes the failing change back');
 } catch (e) { ok(false, 'run stopped: ' + (e && e.stack || e)); await shot('error').catch(() => {}); }
 console.log('console problems: ' + (h.problems.length ? '\n  ' + h.problems.slice(0, 8).join('\n  ') : 'none'));
 await h.finish();

@@ -428,7 +428,15 @@ export async function slice(MF, tris, job, { yieldEvery = 8, onProgress = null, 
       if (l === 1 && job.fan > 0) out.push('M106 S' + Math.round(job.fan * 2.55));
       if (retracted === false && retractLen > 0 && l > 0) { out.push('G1 E-' + fmt(retractLen) + ' F' + RF); retracted = true; }
       out.push('G0 Z' + fmt(z) + ' F1200');
-      if (l === 0 && job.skirt) {
+      if (l === 0 && job.brim > 0) {
+        // Brim (MW.611): loops of the nozzle's width growing out from the part's footprint, the first touching it, out to `brim` mm; no skirt then
+        const base = support[0] ? keep(cut.add(support[0])) : cut;
+        const n = Math.max(1, Math.round(job.brim / W));
+        for (let k = n - 1; k >= 0; k--) {
+          const ring = keep(base.offset(W / 2 + k * W, 'Round', 2, 24)), B = ring.bounds();
+          if (B.min[0] >= 0 && B.min[1] >= 0 && B.max[0] <= job.bed[0] && B.max[1] <= job.bed[1]) for (const p of ring.toPolygons()) loop(p, h, W, speed);
+        }
+      } else if (l === 0 && job.skirt) {
         const base = support[0] ? keep(cut.add(support[0])) : cut;
         const ring = keep(base.offset(4, 'Round', 2, 24));
         const B = ring.bounds();

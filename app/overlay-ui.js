@@ -36,6 +36,7 @@ export function mountOverlay(mc) {
     mc.lsUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel);   // 0.7 LD: the selected plant, bed or hedge; the plant under the pointer
     mc.plUi.overlay(ctx, (x, y) => v.toScreen(x, y), C, ST.sel);   // 0.7 PL: the selection, its grips, and what fails (red)
     mc.pfUi.overlay(ctx, (x, y) => v.toScreen(x, y), C);   // 0.8 SU.914 rest: the saved free-section lines
+    mc.syUi.overlay(ctx, (x, y) => v.toScreen(x, y), C);   // 0.15 s-2732: the inverse leg, the best fit and its points
     mc.mtUi.overlay(ctx, (x, y) => v.toScreen(x, y), C);   // 0.12 SU.2032: the line being measured along, the two points, the rubber band
     mc.solarUi.overlay(ctx, (x, y) => v.toScreen(x, y), C);   // 0.8 EG.15: ground PV tables
     mc.geoUi.overlay(ctx, (x, y) => v.toScreen(x, y), C);   // 0.8 EG.10/CV.1 (civil-geo_PART_3): junctions, striping, signs, crossings, turnouts

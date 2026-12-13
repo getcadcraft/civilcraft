@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-clarify.mjs: MW.12 on the page as it ships (https://getcadcraft.com/lab/partcraft, headless Chromium): "clarify selection".
  * A 40 x 30 x 20 box seen from the corner: the pointer over the front face has the back face hidden behind it. Shift+L and a held click

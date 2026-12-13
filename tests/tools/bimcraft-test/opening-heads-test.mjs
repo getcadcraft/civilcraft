@@ -184,6 +184,22 @@ export async function openingHeadsMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   ed = await boot(new TextEncoder().encode(old));
   ok(holes()[0].head === null && holes()[0].lintel === null, 'an opening without the new set reads as flat');
 
+  console.log('== FX.1106: addWallOpening keeps the head, reveal and lintel it is given');
+  ed = await boot(new TextEncoder().encode(N.newBuilding({ name: 'Heads2', levels: N.stackLevels(1, 3000, (i) => 'Level ' + (i + 1)), fileName: 'h2.ifc', now: new Date('2026-12-11T12:00:00Z') })));
+  ed.modelChange(OPS.drawWalls({ storey: snap().levels[0].guid, segs: [{ a: [0, 0], b: [6000, 0] }], typeKey: 'concrete-200', height: 3000 }));
+  g = walls()[0];
+  const n1 = ed.changes.length;
+  ed.modelChange(SH.addWallOpening({ wall: g.guid, offset: 500, width: 1000, height: 2100, sill: 0, head: { kind: 'arch', rise: 200 } }));
+  ok(ed.changes.length === n1 + 1, 'one undo step for an opening made with a head');
+  ok(holes()[0].head?.kind === 'arch' && holes()[0].head.rise === 200, 'an arched opening read back is arched (one call)', JSON.stringify(holes()[0].head));
+  ed.modelChange(SH.addWallOpening({ wall: g.guid, offset: 2000, width: 800, height: 800, sill: 900, head: { kind: 'circle', dia: 800 } }));
+  ok(holes().some((x) => x.head?.kind === 'circle'), 'a round opening read back is round (one call)');
+  ed.modelChange(SH.addWallOpening({ wall: g.guid, offset: 3500, width: 1000, height: 2100, sill: 0, head: { kind: 'halfround' }, reveal: { finish: 'Plaster', depth: 20 }, lintel: { height: 200, bearing: 150, material: 'Concrete' } }));
+  const h3 = holes().find((x) => x.offset === 3500);
+  ok(h3?.head?.kind === 'halfround' && h3.reveal?.finish === 'Plaster' && h3.lintel?.height === 200, 'reveal and lintel given with it are kept too', JSON.stringify([h3?.head, h3?.reveal, h3?.lintel]));
+  ok(refuse(() => ed.modelChange(SH.addWallOpening({ wall: g.guid, offset: 4800, width: 1000, height: 2100, sill: 0, head: { kind: 'arch', rise: 600 } }))) === 'wshape.err.rise', 'a head that does not fit is refused with the same message as a change');
+  ok(holes().length === 3, 'and nothing is left behind by the refused one');
+
   console.log(bad ? 'opening heads: ' + bad + ' FAILED' : 'opening heads: all passed');
   return bad ? 1 : 0;
 }

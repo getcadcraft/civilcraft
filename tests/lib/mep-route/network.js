@@ -31,7 +31,7 @@
  * straight leg of the main has room for the tee).
  * Notes: 'reducer-skipped' (a smaller size had no room past its tee; the bigger size carries on, which is safe).
  */
-import { route, legsOf, lengthOf, hitsObstacle } from './route.js';
+import { zoneLengths, route, legsOf, lengthOf, hitsObstacle } from './route.js';
 
 export const sectionMax = (s) => Math.max(Number(s.w) || 0, Number(s.h) || Number(s.w) || 0);
 export const bendRadiusOf = (s) => (s.shape === 'round' ? 1.5 * s.w : sectionMax(s));
@@ -90,7 +90,7 @@ export function routeNetwork(opt) {
   const mainSec = opt.source.section || opt.sizeFor(total);
   const termSec = (t) => t.section || opt.sizeFor(Number(t.flow));
   const flat = !!opt.flat;   // 0.10 MEP.2: one horizontal plane (a gravity drain's plan); the terminals face along X or Y
-  const common = { flat, levels: opt.levels, bendCost: opt.bendCost, climbCost: opt.climbCost, maxNodes: opt.maxNodes || 3000000 };
+  const common = { flat, levels: opt.levels, zones: opt.zones, bendCost: opt.bendCost, climbCost: opt.climbCost, maxNodes: opt.maxNodes || 3000000 };
   const clearOf = (sec) => halfOf(sec).map((v) => v + clear);
   const legOf = (sec) => 2 * R(sec) + 50;   // two elbows back to back, with a little straight between
   const bendCost = (sec) => (Number.isFinite(opt.bendCost) ? opt.bendCost : 4 * sectionMax(sec) + 200);
@@ -107,7 +107,7 @@ export function routeNetwork(opt) {
   const rMain = route({ from: { p: opt.source.p, out: opt.source.out }, to: { p: first.p, out: first.out }, obstacles: [...obstacles, ...reach], od: sectionMax(mainSec),
     clearance: clearOf(mainSec), minLeg: legOf(mainSec), lead: R(mainSec) + 50, ...common, bendCost: bendCost(mainSec) });
   if (!rMain.ok) return done({ failed: [{ id: first.id, error: rMain.error }] });
-  const main = { role: 'main', points: rMain.points, terminal: first.id, routeSection: mainSec };
+  const main = { role: 'main', points: rMain.points, terminal: first.id, routeSection: mainSec, leads: [R(mainSec) + 50, R(mainSec) + 50] };
   const paths = [main];
   const tees = [];   // { branch (path index), s (along the main), leg, at, sec (branch), m }
   const mainLegs = legsOf(main.points);
@@ -166,7 +166,7 @@ export function routeNetwork(opt) {
       }
     }
     if (!best) { failed.push({ id: t.id, error: lastErr }); continue; }
-    paths.push({ role: 'branch', points: best.pts, terminal: t.id, routeSection: bs });
+    paths.push({ role: 'branch', points: best.pts, terminal: t.id, routeSection: bs, leads: [leadTee, lead] });
     tees.push({ branch: paths.length - 1, s: best.c.s, leg: best.c.li, at: best.c.P, sec: bs, m, flow: Number(t.flow) });
   }
 
@@ -223,5 +223,7 @@ export function routeNetwork(opt) {
   });
   const all = paths.map((p) => legsOf(p.points));
   return { ok: true, runs, paths, tees: tees.map((x) => ({ branch: x.branch, at: x.at, leg: x.leg })), length: all.flat().reduce((n, l) => n + l.len, 0),
-    bends: all.reduce((n, l) => n + Math.max(0, l.length - 1), 0), failed, notes: [...new Set(notes)], clash };
+    bends: all.reduce((n, l) => n + Math.max(0, l.length - 1), 0), failed, notes: [...new Set(notes)], clash,
+    // 0.14 MW.352: with zones, the level meters below the ceiling / below head height / outside, over every path (mm)
+    ...(Array.isArray(opt.zones) && opt.zones.length ? { lengths: paths.reduce((a, p) => { const z = zoneLengths(p.points, opt.zones, p.leads); for (const k in a) a[k] += z[k]; return a; }, { total: 0, belowCeiling: 0, belowHead: 0, outside: 0 }) } : {}) };
 }

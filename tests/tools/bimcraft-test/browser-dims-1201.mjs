@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-dims-1201.mjs — Dimension, Chain, Dimension this wall, Angular, Spot level, Text and Leader in the lab, headless, real clicks (0.12.2 FX.717, lane dims).
  *   flock /var/lock/cmp-browser.lock node tools/bimcraft-test/browser-dims-1201.mjs --shots tmp/shots/s2350-dims

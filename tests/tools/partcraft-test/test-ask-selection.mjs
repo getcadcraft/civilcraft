@@ -70,5 +70,55 @@ ok(line({ multi: [F(cyl), F(top), E(long)] }) === 'With your question: 2 faces a
 ok(line({}) === '', 'nothing selected: no line');
 ok(/23 edges\. The first 20 are sent\./.test(line({ multi: Array.from({ length: 23 }, () => E(long)) })), 'the line says when only 20 are sent');
 
+// 0.15 MW.604: the pinned set
+console.log('pinned set');
+const two = ask({ multi: [F(cyl), F(top)] });
+let pins = A.pinSet([], two.items);
+ok(pins.length === 2 && pins.every((p) => p.kind === 'face' && p.ref.name), 'Pin: two faces become two pins by ref', pins);
+ok(A.pinSet(pins, two.items, true).length === 2, 'Add to pinned: the same faces are not pinned twice');
+pins = A.pinSet(pins, ask({ multi: [E(long)] }).items, true);
+ok(pins.length === 3 && pins[2].kind === 'edge', 'Add to pinned: an edge joins the set', pins.map((p) => p.kind));
+ok(A.pinSet(pins, two.items, false).length === 2, 'Pin without add replaces the set');
+ok(A.pinSet([], ask({ sel: { kind: 'feature', id: ex.id } }).items).length === 0, 'a feature is not pinned');
+ok(A.pinSet([], ask({ multi: Array.from({ length: 23 }, (_, i) => E(i % edges.length)) }).items).length <= A.MAX_ITEMS, 'at most 20 pins');
+let pn = A.pinnedOf({ pins, part, regen });
+ok(pn.items.length === 3 && pn.lost === 0 && pn.items.every((x) => x.pinned && x.handle && x.geom), 'pinnedOf: found again, marked pinned, with facts', pn.items.map((x) => x.handle));
+ok(pn.items[0].geom.type === 'cylinder' || pn.items[0].geom.type === 'flat', 'the facts are the face\'s own');
+// a rebuild that moves faces: the pin follows the ref, not the old index
+const regen2 = { ...regen, faces: [...faces].reverse(), edges: [...edges].reverse() };
+const pn2 = A.pinnedOf({ pins, part, regen: regen2 });
+ok(pn2.lost === 0 && pn2.items.map((x) => x.id).join() === pn.items.map((x) => x.id).join() && pn2.items[0].handle !== pn.items[0].handle, 'after a rebuild that reorders: the same faces, new handles');
+// a face that is gone is kept as lost
+const gone = { ...regen, faces: faces.filter((f) => f.type !== 'cylinder') };
+const pn3 = A.pinnedOf({ pins, part, regen: gone });
+ok(pn3.items.length === 3 && pn3.lost === 1 && pn3.items.find((x) => x.lost).kind === 'face' && !pn3.items.find((x) => x.lost).geom, 'a face that is gone stays in the list as lost', pn3.lost);
+ok(A.pinnedOf({ pins: [], part, regen }).items.length === 0 && A.pinnedOf({}).items.length === 0, 'no pins: empty');
+// the file field: round trip, and a broken entry is dropped
+const back = A.cleanPins(JSON.parse(JSON.stringify(pins)));
+ok(JSON.stringify(back.map((p) => p.ref)) === JSON.stringify(pins.map((p) => p.ref)) && back.length === 3, 'the file field survives a save and read');
+ok(A.cleanPins([{ kind: 'face', ref: { name: 'x', at: [1, 'a', 3] } }, null, { kind: 'edge', ref: { faces: 'no', at: [0, 0, 0] } }, { kind: 'point', at: [1, 2, 3] }, 'x']).length === 1, 'broken pins are dropped, a point is kept');
+ok(A.cleanPins('nope').length === 0 && A.cleanPins(Array.from({ length: 30 }, () => ({ kind: 'point', at: [0, 0, 0] }))).length === 20, 'not a list: nothing; more than 20: 20');
+const Pt = await dev('part.js');
+const rd = Pt.readPart(JSON.parse(JSON.stringify({ ...part, askPins: pins })));
+ok(rd && rd.askPins && rd.askPins.length === 3, 'part.js reads askPins back', rd && rd.askPins);
+const old = Pt.readPart(JSON.parse(JSON.stringify(part)));
+ok(old && old.askPins === undefined, 'a file without pins reads without');
+
+// 0.15 MW.604, lane 2: the picture on a note, the language words, the tools
+const PN = await dev('part-notes.js');
+const jpg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
+const np = JSON.parse(JSON.stringify(part)); np.notes = [];
+const made = PN.addNote(np, { text: 'look', on: { kind: 'face', ref: pins[0].ref }, at: [0, 0, 0], pic: jpg });
+ok(made.pic === jpg && PN.cleanNotes(JSON.parse(JSON.stringify(np.notes)))[0].pic === jpg, 'a note keeps its picture through a save and read');
+ok(!PN.addNote(np, { text: 'x', on: { kind: 'face', ref: pins[0].ref }, at: [0, 0, 0], pic: 'data:text/html;base64,AAAA' }).pic, 'a picture that is not a small JPEG is dropped');
+ok(!PN.addNote(np, { text: 'y', on: { kind: 'face', ref: pins[0].ref }, at: [0, 0, 0], pic: 'data:image/jpeg;base64,' + 'A'.repeat(PN.MAX_PIC) }).pic, 'a picture over the size cap is dropped');
+const NT = await dev('note-tools.js');
+ok(NT.noteRow(np, made).has_picture === true && !('pic' in NT.noteRow(np, made)), 'notes_list says a note has a picture without carrying it');
+const enj = JSON.parse(fs.readFileSync(path.join(ROOT, 'public_html/assets/apps/partcraft/dev/lang/en.json'), 'utf8'));
+const words = ['pc.pin.pin', 'pc.pin.add', 'pc.pin.unpin', 'pc.pin.chip', 'ui.measure.send', 'ui.measure.sent', 'ui.notes.pic.keep', 'ui.tb.editmenu.ask_pin', 'input.cmd.edit.ask-pin', 'input.cmd.edit.ask-unpin'];
+ok(words.every((k) => enj[k] && enj['@context'][k]), 'the words are in the language file, each with its note for translators', words.filter((k) => !enj[k]));
+const agentsSrc = fs.readFileSync(path.join(ROOT, 'public_html/assets/apps/partcraft/dev/agents.js'), 'utf8');
+ok(['selection_pinned', 'measure_last', 'note_picture'].every((n) => agentsSrc.includes("name: '" + n + "'")), 'the three read tools are registered');
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

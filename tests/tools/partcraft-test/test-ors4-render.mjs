@@ -214,6 +214,48 @@ export async function runOrs4RenderTests({ ok, section }) {
     ok(as.items.length === 2 && as.entries.length === 1 && as.entries[0].color === RF.finishById('brass').color, 'an assembly: every placed copy, the material set on the assembly\'s part');
     MAT.setDocumentMaterials([]);
   }
+
+  section('FX.1091: exploded view as shown, Frame choice, Dark studio floor');
+  {
+    // the exploded placement: the Assembly view's own shown placements are drawn while the switch is on
+    const asm2 = A.newAssembly('Exp'); A.insertPart(asm2, P.newPart('Pin')); const pid2 = Object.keys(asm2.parts)[0]; A.insertPart(asm2, null, { pid: pid2 });
+    const ids = asm2.instances.map((i) => i.id), M = (x) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1];
+    const world = new Map(ids.map((id, k) => [id, M(k * 10)])), shown = new Map(ids.map((id, k) => [id, M(k * 10 + 55)]));
+    const eHost = (on) => ({ mode: 'assembly', assembly: () => ({ asm: asm2, builds: new Map([[pid2, { mesh: box(5, 5, 5) }]]), world, shown: on ? shown : world, exploded: on }) });
+    const xs = (h) => WSR.subjects(h)[0].copies.map((c) => c.matrix[12]);
+    ok(WSR.explodedShown(eHost(true)) && !WSR.explodedShown(eHost(false)) && !WSR.explodedShown({ mode: 'model' }), 'the switch is offered only while an exploded view is shown');
+    ok(xs(eHost(true)).join() === '55,65' && xs(eHost(false)).join() === '0,10', 'an exploded view that is shown is drawn as shown (same position along the explosion); not shown: assembled');
+    ok(WSR.DEFAULTS.exploded === true && WSR.cleanChoices({}).exploded === true && WSR.cleanChoices({ exploded: false }).exploded === false, 'the switch is on at the start and kept when off');
+    // frames
+    ok(WSR.DEFAULTS.frame === 'fill' && WSR.cleanChoices({}).frame === 'fill' && WSR.cleanChoices({ lighting: 'daylight', size: 'hd' }).frame === 'fill' && WSR.cleanChoices({ frame: 'sphere' }).frame === 'sphere' && WSR.cleanChoices({ frame: 'zoom' }).frame === 'fill', 'Frame: Fill the picture at the start (also for settings saved before), Whole model kept, junk cleaned');
+    const long = [{ id: 'a', key: 'a', mesh: box(400, 20, 20), matrix: null, look: 'default' }, { id: 'b', key: 'a', mesh: box(400, 20, 20), matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 60, 1], look: 'default' }];
+    const fillS = SC.buildScene(THREE, { items: long, dir: [0.3, 0.4, 1], fit: 'fill' }), sphS = SC.buildScene(THREE, { items: long, dir: [0.3, 0.4, 1], fit: 'sphere' });
+    const pts = [];
+    for (const it of fillS.items) { const q = it.geometry.getAttribute('position'), m = it.matrix; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i); pts.push([0, 1, 2].map((k) => m[k] * x + m[4 + k] * y + m[8 + k] * z + m[12 + k])); } }
+    const ndc = (cam, p) => { const W = cam.world, d = [0, 1, 2].map((k) => p[k] - W[12 + k]); const v = [0, 1, 2].map((c) => W[c * 4] * d[0] + W[c * 4 + 1] * d[1] + W[c * 4 + 2] * d[2]); const P4 = cam.proj; const cl = [0, 1, 2, 3].map((r) => P4[r] * v[0] + P4[4 + r] * v[1] + P4[8 + r] * v[2] + P4[12 + r]); return [cl[0] / cl[3], cl[1] / cl[3], cl[3]]; };
+    for (const lens of ['perspective', 'parallel']) for (const aspect of [1.78, 1, 0.6]) {
+      const mk = (fit) => SC.buildScene(THREE, { items: long, dir: [0.3, 0.4, 1], fit, lens }).camera(aspect);
+      const f = pts.map((p) => ndc(mk('fill'), p)), sp = pts.map((p) => ndc(mk('sphere'), p));
+      const ext = (n) => Math.max(...n.map((v) => Math.max(Math.abs(v[0]), Math.abs(v[1]))));
+      ok(f.every((v) => v[2] > 0 && Math.abs(v[0]) <= 1 + 1e-9 && Math.abs(v[1]) <= 1 + 1e-9) && ext(f) > 0.9 && ext(f) <= 1 / 1.05 + 0.03 && ext(sp) <= ext(f) + 1e-9 && (aspect < 1.5 || ext(sp) < ext(f) - 0.1),
+        `${lens}, aspect ${aspect}: Fill the picture keeps every vertex inside, reaches about 95 % of the frame, and never fills less than the sphere fit (a lot more in a wide picture)`, `${ext(f).toFixed(3)} vs ${ext(sp).toFixed(3)}`);
+    }
+    // the sphere fit is today's camera, exactly
+    const ref = SC.frame({ center: sphS.stage.center, dir: [0.3, 0.4, 1], aspect: 1.5, lens: 'perspective' }), got = sphS.camera(1.5);
+    ok(ref.world.every((v, i) => near(v, got.world[i])) && ref.proj.every((v, i) => near(v, got.proj[i])), 'Whole model, room to turn: the old sphere camera, unchanged');
+    // a part's reduced points keep its bounds
+    const R = SC.reducePoints(Float64Array.from({ length: 30000 }, (_, i) => Math.sin(i * 0.37) * 50 + (i % 3 === 0 ? 100 : 0)), 800);
+    ok(R.length / 3 <= 800 && R.length > 30, 'a big part is cut down to its extreme vertices for the fit');
+    // the floor
+    ok(RF.floorLook('dark-studio') && RF.floorLook('softbox') === null && RF.floorLook('daylight') === null && RF.floorLook('overcast') === null && RF.floorLook('evening') === null, 'only Dark studio has a floor of its own');
+    const fl = RF.floorLook('dark-studio'), lum = (c) => { const n = parseInt(c.slice(1), 16); return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; };
+    ok(lum(fl.color) < 0.15 && lum(fl.color) > 0.03 && fl.metal > 0 && fl.rough < 0.6, 'the Dark studio floor is dark (not black) and slightly shiny');
+    ok(SC.buildScene(THREE, { items: long, floor: fl }).groundLook === fl && SC.buildScene(THREE, { items: long }).groundLook === undefined, 'the scene carries the floor only when one is given');
+    // both engines read that floor: the path tracer's pack and the fast engine's source
+    const PKm = await import(DEV + 'render/pt-pack.js');
+    const rec = (sc) => PKm.materialRecord('__ground', RF.lightingSettings('dark-studio'), sc, null);
+    ok(rec({ groundLook: fl }).some((v, i) => v !== rec({})[i]) && /groundLook/.test(fs.readFileSync(DEV + 'render/render-core.js', 'utf8')) && /groundLook/.test(fs.readFileSync(DEV + 'render/render-pt.js', 'utf8')), 'the floor reaches the path tracer\'s ground material and the fast and WebGL engines\' ground');
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

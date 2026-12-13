@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-plant-supports.mjs — Plant pipe supports in /lab/bimcraft (0.13 FX.746). Run as root, wrapped in
  * `flock /var/lock/cmp-browser.lock`: a signed-in session is minted in-process by tools/addons-test/admin.php.

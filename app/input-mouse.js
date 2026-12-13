@@ -26,4 +26,9 @@ export function panButton(b) { return cur.pan2d.includes(NAME[b]); }
 let dragSel = false;
 export function setDragSelect(on) { dragSel = !!on; }
 export function dragSelect() { return dragSel; }
+/** m-2739 (Ivo, 2026-12-12): Settings › BimCraft › Mouse wheel in 2D. false = automatic (a trackpad's two-finger swipe pans, a mouse wheel zooms:
+ *  wheel-pad.js cannot tell a smooth-scrolling mouse from a trackpad, so that wheel pans); true = the wheel and the swipe always zoom at the pointer. */
+let wheelZoom = false;
+export function setWheelAlwaysZoom(on) { wheelZoom = !!on; }
+export function wheelAlwaysZoom() { return wheelZoom; }
 export function action3d(b) { return cur.orbit3d ? (cur.orbit3d[NAME[b]] || 'none') : null; }

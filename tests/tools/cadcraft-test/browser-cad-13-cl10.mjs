@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /* cad-13 CL.10 probe: Circuit Simulator palettes in PRO-cad1; reports carets per palette group, inset, and takes pictures.
  *   flock /var/lock/cmp-browser.lock node tools/cadcraft-test/browser-cad-13-cl10.mjs [--shots dir] [--layout pro-cad1] */
 import { execFileSync } from 'node:child_process';
@@ -28,6 +29,11 @@ await page.goto('about:blank');   // drop the first load's requests (a held PHP 
 // not 'networkidle': a lab page keeps a request in flight (sync, add-on loads) so it timed out at 30 s on 2026-12-10; the next line waits for the app itself
 await page.goto('https://getcadcraft.com/lab/cadcraft', { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => !!window.cadcraft?.host && !!window.ccAddons, null, { timeout: 30000 });
+// window.ccAddons exists BEFORE the loader has found the add-ons (app-addons.js sets it, then awaits loader.start(): 56 manifests and the installed
+// packages), and setEnabled() of an id it does not know yet answers false and does nothing. The person's switch (Settings > Add-ons) only exists once the
+// list is there, so wait for the list first. (0.14 note: "add-on activation timeout" = this race, not a slow activation: 8 s later circuit was still "off".)
+await page.waitForFunction(() => window.ccAddons.list().some((x) => x.id === 'circuit'), null, { timeout: 60000 });
+await page.evaluate(() => window.ccAddons.loader.whenStarted);   // and let start() finish: a switch thrown while it still activates the others is undone by it
 await page.evaluate(() => window.ccAddons.loader.setEnabled('circuit', true));
 await page.waitForFunction(() => window.ccAddons.list().some((x) => x.id === 'circuit' && x.state === 'active') && !!window.ccCircuit?.panels, null, { timeout: 20000 });
 await page.waitForTimeout(1500);

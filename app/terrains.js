@@ -235,7 +235,10 @@ function preservedTerrainEdges(surf, { rings: [outer, ...holes], sourceSurface }
       const a = offset[i], b = offset[(i + 1) % offset.length];
       for (const section of surfaceSection(surf, a, b, 0, 1)) {
         const line = section.map(({ o, z }) => ({ x: a.x + (b.x - a.x) * o, y: a.y + (b.y - a.y) * o, z }));
-        for (const pts of clipRuns(line, [ring], keep)) lines.push({ name: 'terrain edge', pts, terrainSupport: true });
+        for (const pts of clipRuns(line, [ring], keep)) {
+          // i18n-ignore: internal name of a derived support line, never listed
+          lines.push({ name: 'terrain edge', pts, terrainSupport: true });
+        }
       }
     }
   };

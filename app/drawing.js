@@ -33,6 +33,7 @@ export const NEED = { line: 2, arc: 3, circle: 2, rect: 2 };
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const d2 = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
 const MIN = 1e-9;
+const zOfPt = (...ps) => { const q = ps.find((p) => p && fin(p.z)); return q ? { z: q.z } : {}; };   // 0.15 FX.1073: a typed elevation rides on the clicked place
 
 export const isDrawn = (f) => !!f && SHAPES.includes(f.shape);
 export const drawnShapes = (state) => (state?.features || []).filter(isDrawn);
@@ -42,11 +43,11 @@ function layout(kind, pts, closed) {
   const P = pts.filter((p) => p && fin(p.x) && fin(p.y));
   if (kind === 'line') {
     if (P.length < 2 || !(d2(P[0], P[1]) > MIN)) return { problem: 'dw.bad.line' };
-    return { pts: [{ x: P[0].x, y: P[0].y }, { x: P[1].x, y: P[1].y }], closed: false };
+    return { pts: [{ x: P[0].x, y: P[0].y, ...zOfPt(P[0]) }, { x: P[1].x, y: P[1].y, ...zOfPt(P[1]) }], closed: false };
   }
   if (kind === 'polyline') {
     const out = [];
-    for (const p of P) if (!out.length || d2(out[out.length - 1], p) > MIN) out.push({ x: p.x, y: p.y });
+    for (const p of P) if (!out.length || d2(out[out.length - 1], p) > MIN) out.push({ x: p.x, y: p.y, ...zOfPt(p) });
     const shut = closed === true && out.length >= 3;
     if (shut && d2(out[0], out[out.length - 1]) <= MIN) out.pop();
     if (out.length < (shut ? 3 : 2)) return { problem: 'dw.bad.polyline' };
@@ -56,20 +57,21 @@ function layout(kind, pts, closed) {
     if (P.length < 3) return { problem: 'dw.bad.arc' };
     const [a, m, b] = P, bulge = bulgeThrough(a, m, b);
     if (!bulge || !(d2(a, b) > MIN)) return { problem: 'dw.bad.arc' };   // three places in a line (or the ends on each other) make no arc
-    return { pts: [{ x: a.x, y: a.y, b: bulge }, { x: b.x, y: b.y }], closed: false };
+    return { pts: [{ x: a.x, y: a.y, b: bulge, ...zOfPt(a) }, { x: b.x, y: b.y, ...zOfPt(b) }], closed: false };
   }
   if (kind === 'circle') {
     if (P.length < 2) return { problem: 'dw.bad.circle' };
     const c = P[0], e = P[1], r = d2(c, e);
     if (!(r > MIN)) return { problem: 'dw.bad.circle' };
     // two vertices on opposite ends of a diameter, each the start of a half circle turning left: a closed ring of two arcs (bulge 1 = 180 degrees)
-    return { pts: [{ x: e.x, y: e.y, b: 1 }, { x: 2 * c.x - e.x, y: 2 * c.y - e.y, b: 1 }], closed: true };
+    return { pts: [{ x: e.x, y: e.y, b: 1, ...zOfPt(c, e) }, { x: 2 * c.x - e.x, y: 2 * c.y - e.y, b: 1, ...zOfPt(c, e) }], closed: true };
   }
   if (kind === 'rect') {
     if (P.length < 2) return { problem: 'dw.bad.rect' };
     const [a, b] = P, x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
     if (!(x1 - x0 > MIN) || !(y1 - y0 > MIN)) return { problem: 'dw.bad.rect' };
-    return { pts: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], closed: true };   // counter-clockwise
+    const zz = zOfPt(a, b);
+    return { pts: [{ x: x0, y: y0, ...zz }, { x: x1, y: y0, ...zz }, { x: x1, y: y1, ...zz }, { x: x0, y: y1, ...zz }], closed: true };   // counter-clockwise
   }
   return { problem: 'dw.bad.kind' };
 }
@@ -78,7 +80,7 @@ export function buildShape(kind, pts, { closed = false, zAt = null } = {}) {
   const L = layout(kind, pts, closed);
   if (L.problem) return L;
   const zOf = (p) => { const z = zAt ? zAt(p.x, p.y) : null; return fin(z) ? z : 0; };
-  return { pts: L.pts.map((p) => ({ ...p, z: zOf(p) })), closed: L.closed };
+  return { pts: L.pts.map((p) => ({ ...p, z: fin(p.z) ? p.z : zOf(p) })), closed: L.closed };
 }
 
 /** What to draw while the shape is placed: the clicks so far and the pointer as the next one. */

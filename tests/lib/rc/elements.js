@@ -79,7 +79,8 @@ function barSpec(x, bars, keys, def) {
   const o = { bar: String(x?.bar ?? def.bar) };
   if (!bars.has(o.bar)) return null;
   for (const [k, lo, hi] of keys) { const v = num(x?.[k] ?? def[k], lo, hi); if (v === null) return null; o[k] = k === 'n' || k === 'nw' || k === 'nd' ? Math.round(v) : v; }
-  const rule = keys.some(([k]) => k === 's') ? cleanRule(x?.rule) : null;   // MW.586: written only when it is not today's way
+  let rule = keys.some(([k]) => k === 's') ? cleanRule(x?.rule) : null;   // MW.586: written only when it is not today's way
+  if (!rule && keys.length === 1 && keys[0][0] === 'n' && keys[0][1] === 2) { const q = cleanRule(x?.rule); if (q && q.k === 'clear') rule = q; }   // MW.631: beam main bars: smallest clear gap
   if (rule) o.rule = rule;
   return o;
 }
@@ -335,16 +336,21 @@ export function elementBars(el, ctx) {
       }
       return el.sup[i] > 0 ? { near: i ? L - el.sup[i] : el.sup[i], far: i ? L : 0, len: el.sup[i] } : { near: i ? L : 0, far: i ? L : 0, len: 0 };
     });
-    info.supports = supInfo;
+    info.supports = supInfo; info.ex = ex;
     const x0 = supInfo[0].far + c + st.db, x1 = supInfo[1].far - c - st.db;   // bar ends (outside of a hook leg), inside the stirrups' cover line
     const layer = (role, spec, zc, hookDir) => {
       const b = bars.get(spec.bar);
       const yMax = el.w / 2 - c - st.db - b.db / 2;
-      const ys = spread(-yMax, yMax, spec.n);
+      let ys = spread(-yMax, yMax, spec.n);
+      if (spec.rule) {   // MW.631: the count follows the width inside cover and stirrups (bar diameter counted); a refused rule keeps the typed count
+        const r = setOut(spec.rule, { length: 2 * yMax, s: 0, db: b.db, min: 2 });
+        if (r.ok) ys = r.pos.map((p) => -yMax + p); else setIssues.push({ where: role, code: r.code, vars: r.vars });
+      }
+      const nUse = ys.length;
       const topBar = role === 'top' && el.h - (c + st.db + b.db / 2) > 300;   // ACI ψt / EN poor bond: more than 300 mm of concrete below
-      const clear = spec.n > 1 ? (2 * yMax) / (spec.n - 1) - b.db : Infinity;
+      const clear = nUse > 1 ? (2 * yMax) / (nUse - 1) - b.db : Infinity;
       const o = codeOpts(S, { top: topBar, cover: c + st.db, clear, confined: true });
-      const share = lapShare(LP, spec.n);
+      const share = lapShare(LP, nUse);
       const lapReq = withShare(lapLen(b, { ...o, lapPct: share }), share, S.code !== 'ec2');
       const lapUse = el.lap[role] > 0 ? el.lap[role] : roundUp(lapReq.value);
       const hk = el.ends[role] === 'hook';
@@ -381,7 +387,7 @@ export function elementBars(el, ctx) {
         const avail = s.len > 0 ? s.len - c - st.db : null;
         anchors.push({ role, end: i, bar: spec.bar, req: req.value, provided: avail, hooked: hk, clause: req.clause, terms: req.terms, col: s.col || null, legShort: hk && hookLegOut(b) > room + 1e-6 });
       }
-      info[role] = { ys, z: zc, clear, bar: spec.bar };
+      info[role] = { ys, z: zc, clear, bar: spec.bar, n: nUse, spacing: nUse > 1 ? (2 * yMax) / (nUse - 1) : 0, x0, x1, lapL: lapUse, o: P(0, 0, zc) };   // x0, x1, lapL, o: where a lap may go and the bar's axis (MW.631 lap grip)
     };
     const bb = bars.get(el.bot.bar), tb = bars.get(el.top.bar);
     layer('bot', el.bot, -el.h + c + st.db + bb.db / 2, 1);
@@ -648,10 +654,10 @@ export function checkElement(el, res, ctx) {
     const smax = aci ? Math.min(d / 2, 600) : 0.75 * d;
     out.push(mk('stir-s', 'stir-s', cl('9.7.6.2.2', '9.2.2 (6) (9.6N)'), el.stir.rule ? info.trueS.mid || el.stir.s : el.stir.s, smax, '<=', 'mm', { zone: 'middle' }));
     out.push(mk('stir-s-end', 'stir-s', cl('9.7.6.2.2', '9.2.2 (6) (9.6N)'), el.stir.ends.rule ? info.trueS.ends || el.stir.ends.s : el.stir.ends.s, smax, '<=', 'mm', { zone: 'ends' }));
-    const As = el.bot.n * B(el.bot.bar).area;
+    const As = (info.bot?.n || el.bot.n) * B(el.bot.bar).area;
     const asMin = aci ? Math.max(0.25 * Math.sqrt(S.fc) / S.fy, 1.4 / S.fy) * el.w * d : Math.max(0.26 * fctm(S.fc) / S.fy, 0.0013) * el.w * d;
     out.push(mk('as-min', 'as-min', cl('9.6.1.2', '9.2.1.1 (1) (9.1N)'), As, asMin, '>=', 'mm²', { role: 'bot' }));
-    if (!aci) { const tot = As + el.top.n * B(el.top.bar).area; out.push(mk('as-max', 'as-max', EC2 + ' 9.2.1.1 (3)', tot, 0.04 * el.w * el.h, '<=', 'mm²', {})); }
+    if (!aci) { const tot = As + (info.top?.n || el.top.n) * B(el.top.bar).area; out.push(mk('as-max', 'as-max', EC2 + ' 9.2.1.1 (3)', tot, 0.04 * el.w * el.h, '<=', 'mm²', {})); }
     if (aci && el.h > 900 && el.skin.n === 0) out.push({ id: 'skin', code: 'skin', clause: ACI + ' 9.7.2.3', status: 'fail', severity: 'warning', vars: { h: el.h } });
     out.push(note('ties-hooks', aci ? 'tail' : 'tail', info.tail.clause, { tail: r1(info.tail.value), hook: el.stir.hook }));
   } else if (el.kind === 'column') {
