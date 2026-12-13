@@ -28,9 +28,9 @@ CadCraft Studio carries all eight apps on the desktop. The browser edition is th
 
 | Platform | Status |
 |---|---|
-| [Browser](web/) | 0.14: `civilcraft-browser-edition-v0.14.0.zip` in [Releases](https://github.com/getcadcraft/civilcraft/releases), or build it from a clone ([BUILDING.md](BUILDING.md#the-browser-edition)) |
-| Desktop: [Windows](windows/), [Linux](linux/) | In [CadCraft Studio 0.14](https://github.com/getcadcraft/studio/releases/tag/studio-v0.14.0) (installer, `.deb`, AppImage); not code-signed yet |
-| [macOS](macos/) | In [CadCraft Studio 0.14](https://github.com/getcadcraft/studio/releases/tag/studio-v0.14.0) (universal disk image, signed and notarized by Apple) |
+| [Browser](web/) | 0.14.2: `civilcraft-browser-edition-v0.14.2.zip` in [Releases](https://github.com/getcadcraft/civilcraft/releases), or build it from a clone ([BUILDING.md](BUILDING.md#the-browser-edition)) |
+| Desktop: [Windows](windows/), [Linux](linux/) | In [CadCraft Studio 0.14.2](https://github.com/getcadcraft/studio/releases/tag/studio-v0.14.2) (installer, `.deb`, AppImage); not code-signed yet |
+| [macOS](macos/) | In [CadCraft Studio 0.14.2](https://github.com/getcadcraft/studio/releases/tag/studio-v0.14.2) (universal disk image, signed and notarized by Apple) |
 | [Android](android/) | The Studio APK, on the [download page](https://getcadcraft.com/download#studio) |
 | [iPad](ios/) | From the App Store when it is released; not in the store yet |
 
