@@ -1,7 +1,7 @@
 # Lower a detention basin and read the earthwork
 
 app: civilcraft
-version: 0.13
+version: 0.15
 status: ready
 license: Apache-2.0
 
@@ -15,7 +15,7 @@ Opens a small subdivision with a road corridor and a detention basin (a pad), lo
 
 1. Open CivilCraft (in the browser at https://getcadcraft.com/use/civilcraft, or in CadCraft Studio). Press **Open…** in the Home tab and choose `civilcraft-subdivision.civilcraft.json`.
 2. In the left panel click **Pads**. It lists **Detention basin · EL 296.70** and the **Earthwork** block under it. Read the numbers.
-3. Click **Detention basin**. In Properties type `295` in **Elevation (ft)** and press Enter. Wait a moment while the volumes are worked out again.
+3. Click **Detention basin**. In Properties type `295` in **Elevation (ft)**, press Enter, then press **Apply** (the change waits for it). Wait a moment while the volumes are worked out again.
 4. Click an empty spot of the plan (left of the site) to select nothing, and open **Pads** again if it has folded. Read **Earthwork**.
 
 ## What you should see
@@ -41,4 +41,4 @@ Detention basin: cut 12,162.9 cu yd, fill 0.0 cu yd
 
 The road corridor's numbers do not move; only the basin's cut does.
 
-![Earthwork after the basin is lowered to 295 ft in CivilCraft 0.13](screenshot.png)
+![Earthwork after the basin is lowered to 295 ft in CivilCraft 0.15](screenshot.png)

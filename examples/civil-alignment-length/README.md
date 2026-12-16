@@ -1,7 +1,7 @@
 # An alignment from typed points
 
 app: civilcraft
-version: 0.13
+version: 0.15
 status: ready
 license: Apache-2.0
 
@@ -27,4 +27,4 @@ End station  3+81.34
 
 Check: each tangent is the distance from (6150050, 2080050) to (6150200, 2080200), 212.13 ft; the turn is 90 degrees, so a 100 ft radius takes 100 ft off each tangent and adds a quarter circle of 157.08 ft: 2 × 112.13 + 157.08 = 381.34.
 
-![The alignment and its length in CivilCraft 0.13](screenshot.png)
+![The alignment and its length in CivilCraft 0.15](screenshot.png)

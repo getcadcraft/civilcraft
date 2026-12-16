@@ -1,7 +1,7 @@
 # Compare contouring methods on the sample site
 
 app: civilcraft
-version: 0.13
+version: 0.15
 status: ready
 license: Apache-2.0
 
@@ -15,8 +15,8 @@ No file is needed: the sample site comes with the app (276 points, US feet). `co
 
 1. Open CivilCraft (in the browser at https://getcadcraft.com/use/civilcraft, or in CadCraft Studio). On the "Start with survey points" card press **Try a sample file**, then **Import**.
 2. In the lower left panel open the **Site** tab. Drag the divider above it upward so the panel is tall, and scroll to **Surface**. Read the facts.
-3. Under **Contouring method** choose **Natural neighbor**. Wait for the surface to rebuild and read the report line above the method.
-4. Choose **Minimum curvature**, then **Kriging**, and read the report line each time.
+3. Under **Contouring method** choose **Natural neighbor** and press **Apply** (a change to the surface settings waits for it). Wait for the surface to rebuild and read the report line above the method.
+4. Choose **Minimum curvature** and press **Apply**, then **Kriging** and **Apply**, and read the report line each time.
 
 ## What you should see
 
@@ -31,4 +31,4 @@ Kriging variogram fitted: spherical, range 166.9, sill 13.612.
 
 On this site kriging stays closest to the points. With kriging the surface facts read 1,107 points, 2,076 triangles, elevations 245.42 to 263.80, mean 254.09, 2D area 120,583 sq ft (the gridded surface is trimmed to the points' outline).
 
-![The kriging surface report in CivilCraft 0.13](screenshot.png)
+![The kriging surface report in CivilCraft 0.15](screenshot.png)
